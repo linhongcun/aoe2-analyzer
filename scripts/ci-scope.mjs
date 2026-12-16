@@ -554,8 +554,6 @@ const ownedFeatureCss = new Map([
   ['src/features/civs/components/civ-background.css', /^\.civ-(?:detail-background|background-credit)(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-professional-view.css', /^\.civ-pro(?:-author)?(?=$|\s|[.:#>\[])/],
   ['src/features/civs/components/civ-regional-units.css', /^\.civ-regional-[a-z-]+(?=$|\s|[.:#>\[])/],
-  ['src/features/civs/components/civ-regional-buildings.css', /^\.civ-regional-buildings(?=$|\s|[.:#>\[])/],
-  ['src/features/civs/components/civ-unique-buildings.css', /^\.civ-unique-buildings(?=$|\s|[.:#>\[])/],
 ]);
 
 export function featureCssOnly(path, before, after) {

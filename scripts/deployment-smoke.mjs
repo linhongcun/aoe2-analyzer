@@ -350,11 +350,11 @@ export async function checkSite({ site, version, commit, features = [], diagnost
           if (feature === 'units') {
             await check(page.locator('a[href^="#/unit/"]').first()).toBeVisible();
             await goto('/civ/Poles');
-            await check(page.locator('[data-testid="civ-regional-units"]').locator('a[href="#/unit/1707"]')).toHaveCount(1);
-            await check(page.locator('[data-testid="civ-unique-units"]').locator('a[href="#/unit/1707"]')).toHaveCount(0);
+            await check(page.locator('[data-testid="civ-regional-units"]').locator('a[href="#/unit/1707?civ=Poles"]')).toHaveCount(1);
+            await check(page.locator('[data-testid="civ-unique-units"]').locator('a[href^="#/unit/1707"]')).toHaveCount(0);
             await goto('/civ/Lithuanians');
             await check(page.locator('[data-testid="civ-unique-units"]')).toBeVisible();
-            await check(page.locator('[data-testid="civ-regional-units"]')).toHaveCount(0);
+            await check(page.locator('[data-testid="civ-regional-units"]').locator('a[href="#/unit/1707?civ=Lithuanians"]')).toHaveCount(1);
             await goto('/unit/1707/Lithuanians/4/');
             await check(page.locator('h1').first()).toContainText('波兰翼骑兵');
           }
@@ -362,21 +362,29 @@ export async function checkSite({ site, version, commit, features = [], diagnost
             await check(page.locator('#grid .card').first()).toBeVisible();
             await goto('/civ/Franks');
             const regional = page.locator('[data-testid="civ-regional-units"]');
-            await check(regional.locator('a[href="#/unit/2700"]')).toHaveCount(1);
+            await check(regional.locator('a[href="#/unit/2700?civ=Franks"]')).toHaveCount(1);
+            await check(regional.locator('a[href="#/unit/2701?civ=Franks"]')).toHaveCount(1);
             await goto('/civ/Japanese');
             await check(page.locator('[data-testid="civ-unique-units"]')).toBeVisible();
             await check(page.locator('[data-testid="civ-regional-units"]')).toHaveCount(0);
-            const buildings = page.locator('.sideblk').filter({ has: page.getByRole('heading', { name: '区域建筑', exact: true }) });
-            const unique = page.locator('.sideblk').filter({ has: page.getByRole('heading', { name: '独特建筑', exact: true }) });
+            const buildings = page.locator('[data-testid="civ-regional-buildings"]');
+            const uniqueBuildings = page.locator('[data-testid="civ-unique-buildings"]');
             await check(buildings).toHaveCount(0);
-            await check(unique).toHaveCount(0);
+            await check(uniqueBuildings).toHaveCount(0);
             await goto('/civ/Armenians');
-            await check(buildings.getByRole('link')).toHaveText(['骡车', '强化教堂']);
-            await check(buildings.getByRole('link', { name: '强化教堂', exact: true })).toHaveAttribute('href', '#/building/1806?civ=Armenians&age=3');
-            await check(unique).toHaveCount(0);
+            await check(buildings.locator('.kit-name')).toHaveText(['骡车', '强化教堂']);
+            await check(buildings.locator('.kit-bdesc')).toHaveText([
+              '亚美尼亚和格鲁吉亚的独特移动存放点。用于存放木材、石料、黄金和打猎所获食物。可将其指派到一处资源旁，并使其停留在资源附近直至该处资源被耗尽。',
+              '亚美尼亚和格鲁吉亚的独特修道院。用于训练和升级僧侣。驻守圣物可以产生黄金。村民和修道院单位可以在内部驻扎，获得保护。村民和圣物可提供额外的炮弹。无法被敌方僧侣招降。',
+            ]);
+            await check(buildings.locator('a[href="#/building/1806?civ=Armenians&age=3"]')).toHaveCount(1);
+            await check(uniqueBuildings).toHaveCount(0);
             await goto('/civ/Bulgarians');
-            await check(unique.getByRole('link')).toHaveText(['营垒']);
-            await check(unique.getByRole('link', { name: '营垒', exact: true })).toHaveAttribute('href', '#/building/1251?civ=Bulgarians&age=3');
+            await check(uniqueBuildings.locator('.kit-name')).toHaveText(['营垒']);
+            await check(uniqueBuildings.locator('.kit-bdesc')).toHaveText([
+              '保加利亚独特防御工事，可用于训练独特单位。各单位可在内部进行驻扎，获得保护。远程士兵和村民可发射额外的炮弹。提供 20 人口。无法被敌方僧侣招降。',
+            ]);
+            await check(uniqueBuildings.locator('a[href="#/building/1251?civ=Bulgarians&age=3"]')).toHaveCount(1);
             await check(regional).toHaveCount(0);
             await check(buildings).toHaveCount(0);
           }
@@ -416,9 +424,12 @@ export async function checkSite({ site, version, commit, features = [], diagnost
     }
   }
 }
+function argValue(flag) {
+  const position = process.argv.indexOf(flag);
+  return position >= 0 ? process.argv[position + 1] : undefined;
+}
 async function main() {
-  const position = process.argv.indexOf('--site');
-  const site = position >= 0 ? process.argv[position + 1] : 'https://linhongcun.github.io/aoe2-analyzer/';
+  const site = argValue('--site') ?? argValue('--url') ?? 'https://linhongcun.github.io/aoe2-analyzer/';
   const planPosition = process.argv.indexOf('--plan');
   const path = planPosition >= 0 ? process.argv[planPosition + 1] : process.env.CI_PLAN_PATH;
   const raw = path ? JSON.parse(readFileSync(path, 'utf8')) : { features: [] };

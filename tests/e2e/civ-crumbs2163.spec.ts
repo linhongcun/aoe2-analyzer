@@ -237,7 +237,8 @@ for (const width of widths) {
       await expect(page).toHaveURL(/#\/civ\/Franks$/);
       await expect(page.locator('#detail h1')).toContainText('法兰克');
       await expect(page.locator('nav.crumbs')).toContainText('法兰克');
-      await expect(page.locator('[data-testid="civ-unique-shortcuts"]')).toContainText('掷斧兵');
+      await expect(page.locator('[data-testid="civ-identity-facts"]')).toContainText('西欧');
+      await expect(page.locator('[data-testid="civ-unique-units"]')).toContainText('掷斧兵');
 
       for (const target of crumbTargets) {
         events.length = 0;

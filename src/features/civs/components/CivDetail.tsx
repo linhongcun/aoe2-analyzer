@@ -1,14 +1,16 @@
 import { Fragment, Suspense, useEffect, useMemo, useRef, type ComponentType, type MouseEventHandler } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
-import { civUniqueTechs, civUniqueUnitItems, relatedRegionalUnitItems } from '../../../domain/civKit';
+import { civArchSet } from '../../../domain/civArchitecture';
+import { regionalBuildings } from '../../../domain/civBuildings';
+import { civRegionalUnitItems, civUniqueTechs, civUniqueUnitItems } from '../../../domain/civKit';
 import { catalogCivByRouteEn, civEnCasePath } from '../../../domain/civRoute';
 import { DLCS } from '../../../domain/dlc';
 import { resolveLegacyCivFormationRedirect } from '../../../domain/formationRoute';
 import { civKitTechInsights } from '../../../domain/insights';
 import { AGE_ZH } from '../../../domain/ratings';
 import type { Civ } from '../../../domain/types';
-import { DlcImg, img, TechIcon, UnitIcon } from '../../../shared/ui/art';
+import { DlcImg, img, TechIcon } from '../../../shared/ui/art';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { CopyPageLink, DetailSource } from '../../../shared/ui/DetailBlocks';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
@@ -19,7 +21,6 @@ import { Icon } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import NotFound from '../../../shared/ui/NotFound';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
-import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
 import { session } from '../../../shared/utils/sticky';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
@@ -29,7 +30,7 @@ import { makeCivBrowseRestoreState, readLiveCivBrowseOrigin, updateStoredCivBrow
 import { BonusRows } from './BonusRows';
 import { CivBackground } from './CivBackground';
 import { CivInlineNotes } from './CivInlineNotes';
-import { EmNum, KitUnits } from './CivKitUnits';
+import { EmNum, KitRegionalUnits, KitUnits } from './CivKitUnits';
 import { CivProfileCard } from './CivProfileCard';
 import { CivRegionalBuildings } from './CivRegionalBuildings';
 import { CivUniqueBuildings } from './CivUniqueBuildings';
@@ -40,6 +41,7 @@ import './civ-read.css';
 import './civ-detail-1285.css';
 import './civ-hierarchy.css';
 import './civ-detail-d2.css';
+import './civ-kit.css';
 
 const TAB_ANCHOR: Record<string, string> = { ov: 'identity', data: 'identity', tech: 'kit', techtree: 'techtree', history: 'patches' };
 const CHAPTERS = [['identity', '概览'], ['bonuses', '加成'], ['kit', '兵种与科技'], ['techtree', '科技树'], ['patches', '更新日志'], ['more', '工具 · 阵容推荐']] as const;
@@ -150,7 +152,9 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
 
   const uniqueUnits = core ? civUniqueUnitItems(c.en, core.units, core.fam) : [];
   const uniqueTechs = core ? civUniqueTechs(c.en, core.techs) : [];
-  const regional = core ? relatedRegionalUnitItems(c, core.units, core.techs, core.fam) : [];
+  const regionalUnits = core ? civRegionalUnitItems(c, core.units, core.techs) : [];
+  const regionalBuildingItems = core ? regionalBuildings(c.en, core.buildings) : [];
+  const hasShared = regionalUnits.length > 0 || regionalBuildingItems.length > 0;
   const tools = [
     ['civ-tool-builds', `/sandbox?civ=${c.en}`, '/sandbox', '沙盘推演', 'compass', false],
     ['civ-tool-production', `/production?civ=${c.en}`, '/production', '持续生产', 'factory', false],
@@ -177,51 +181,13 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const chapterItems: DetailChapterItem[] = CHAPTERS.map(([id, label]) => ({
     kind: 'link', id, label, to: { pathname: location.pathname, search: location.search, hash: `#${id}` }, state: chapterState(id), onClick: handleChapterClick(id),
   }));
-  const heroQuick = resources.core.pending ? (
-    <div className="civ-unique-shortcuts is-loading" data-testid="civ-unique-shortcuts">
-      <p>正在加载兵种与科技…</p>
-    </div>
-  ) : resources.core.error ? (
-    <div className="civ-unique-shortcuts is-error" data-testid="civ-unique-shortcuts">
-      <p>兵种与科技读取失败</p>
-      <Link className="civ-quick-retry" to={{ pathname: location.pathname, search: location.search, hash: '#kit' }} state={chapterState('kit')} onClick={handleChapterClick('kit')}>
-        <span>前往重试</span>
-        <Icon name="chevron-right" />
-      </Link>
-    </div>
-  ) : core && (uniqueUnits.length > 0 || uniqueTechs.length > 0) ? (
-    <nav className="civ-unique-shortcuts" data-testid="civ-unique-shortcuts" aria-label="独特内容入口">
-      {uniqueUnits.length > 0 && (
-        <div className="civ-quick-group" data-testid="civ-hero-unique-units">
-          <p>独特单位</p>
-          <div className="civ-quick-links">
-            {uniqueUnits.map(({ u }) => (
-              <Link key={u.id} className="civ-quick-link" to={`/unit/${u.id}?civ=${encodeURIComponent(c.en)}`}>
-                <UnitIcon u={u} />
-                <span>{u.zh}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-      {uniqueTechs.length > 0 && (
-        <div className="civ-quick-group" data-testid="civ-hero-unique-techs">
-          <p>独特科技</p>
-          <div className="civ-quick-links">
-            {uniqueTechs.map((tech) => (
-              <Link key={tech.id} className="civ-quick-link" to={`/tech/${tech.id}`}>
-                <TechIcon t={tech} />
-                <span>{tech.zh}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-    </nav>
-  ) : undefined;
-  const dataBuild = DATA_SOURCES.patch?.build;
+  const arch = civArchSet(c.archSet);
   const heroFacts = (
     <dl className="civ-identity-facts" data-testid="civ-identity-facts">
+      <div className="civ-fact-item is-arch">
+        <dt>建筑风格</dt>
+        <dd className="nw">{arch?.zh ?? ''}</dd>
+      </div>
       <div className="civ-fact-item">
         <dt>文明加成</dt>
         <dd className="num nw">{c.bon.length} 条</dd>
@@ -232,20 +198,51 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
           <dd className="num nw">1 条</dd>
         </div>
       )}
-      {dataBuild != null && (
-        <div className="civ-fact-item">
-          <dt>数据版本</dt>
-          <dd className="num nw">DE {dataBuild}</dd>
-        </div>
-      )}
     </dl>
+  );
+  const techtreeAction = (
+    <Link
+      className="ds-cta-primary civ-techtree-cta"
+      data-testid="civ-head-techtree"
+      to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }}
+      state={chapterState('techtree')}
+      onClick={(event) => {
+        if (location.hash !== '#techtree') toolReturn.captureClick('civ-head-techtree', location.pathname, '#techtree')(event);
+        handleChapterClick('techtree')(event);
+      }}
+    >
+      <Icon name="git-branch" /><span>查看科技树</span>
+    </Link>
   );
   const heroRight = (
     <div className="civ-identity-panel">
       {heroFacts}
-      {heroQuick}
+      <div className="civ-primary-actions">{techtreeAction}</div>
     </div>
   );
+  const uniqueUnitsGroup = (
+    <KitUnits civ={c.en} label="独特单位" hint="本文明专属" lines={uniqueUnits} buildings={core?.buildings ?? null} testId="civ-unique-units" />
+  );
+  const uniqueTechsGroup = uniqueTechs.length > 0 && (
+    <div className="civ-kit-group" data-testid="civ-unique-techs">
+      <h3 className="civ-group-title is-unique"><b>独特科技</b><span>本文明专属</span></h3>
+      {uniqueTechs.map((tech) => (
+        <Fragment key={tech.id}>
+          <Link className="kit-row" to={`/tech/${tech.id}`}>
+            <span className="kit-icons"><TechIcon t={tech} /></span>
+            <span className="kit-meta"><span className="kit-name">{tech.zh}</span><span className="kit-sub"><EmNum text={civDisplayText(tech.desc, c.en, core)} /></span></span>
+            <span className="kit-age">{AGE_ZH[tech.age] ?? ''}</span>
+          </Link>
+          <CivInlineNotes items={civKitTechInsights(c.en, tech.id)} variant="kit" />
+        </Fragment>
+      ))}
+    </div>
+  );
+  const uniqueBuildingsGroup = core ? <CivUniqueBuildings civ={c.en} buildings={core.buildings} /> : null;
+  const regionalUnitsGroup = (
+    <KitRegionalUnits civ={c.en} lines={regionalUnits} buildings={core?.buildings ?? null} testId="civ-regional-units" />
+  );
+  const regionalBuildingsGroup = core ? <CivRegionalBuildings civ={c.en} buildings={core.buildings} /> : null;
 
   return (
     <CivBackground civ={c.en} className="civ-read">
@@ -272,7 +269,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
                 </div>
               </>
             }
-            as="header" artMode="civ" id="identity" className="civ-identity" testId="civ-identity"
+            as="header" artMode="civ" id="identity" className="civ-identity" testId="civ-identity" mediaKey={c.en}
             civArtLayer={<div className="identity-art" aria-hidden="true" />} media={<img className="civ-crest" src={img(`civs/${c.en.toLowerCase()}.webp`)} alt="" />}
             eyebrow={
               <div className="civ-identity-meta">
@@ -281,22 +278,6 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
               </div>
             }
             title={<h1 tabIndex={-1}>{c.zh}<span>{c.en}</span></h1>}
-            meta={
-              <div className="civ-primary-actions">
-                <Link
-                  className="ds-cta-primary civ-techtree-cta"
-                  data-testid="civ-head-techtree"
-                  to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }}
-                  state={chapterState('techtree')}
-                  onClick={(event) => {
-                    if (location.hash !== '#techtree') toolReturn.captureClick('civ-head-techtree', location.pathname, '#techtree')(event);
-                    handleChapterClick('techtree')(event);
-                  }}
-                >
-                  <Icon name="git-branch" /><span>查看科技树</span>
-                </Link>
-              </div>
-            }
             actionsClassName="civ-identity-unique"
             actions={heroRight}
           />
@@ -315,12 +296,20 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
               <BonusRows key={`${c.en}:${location.key}`} c={c} onCaptureLink={bonusReturn.captureLink} />
             </section>
             <section className="civ-kit" id="kit" aria-labelledby="civ-kit-title" data-testid="civ-kit">
-              <h2 id="civ-kit-title" tabIndex={-1}><Icon name="shield" />关键兵种与科技</h2>
-              <p className="note">打开单位资料时保留{c.zh}文明。能造什么、缺什么见下方<Link to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }} state={browseState}>科技树</Link>。</p>
-              {resources.core.pending && <p role="status">正在加载兵种与科技…</p>}
+              <div className="civ-kit-head">
+                <div className="civ-kit-title-main">
+                  <h2 id="civ-kit-title" tabIndex={-1}><Icon name="shield" />关键兵种与科技</h2>
+                  <p className="note">打开单位或建筑详情时会带入{c.zh}。</p>
+                </div>
+                <Link className="civ-kit-tree-link" to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }} state={chapterState('techtree')} onClick={handleChapterClick('techtree')}>
+                  <span>科技树</span>
+                  <Icon name="chevron-right" />
+                </Link>
+              </div>
+              {resources.core.pending && <p className="civ-kit-status" role="status">正在加载兵种、科技和建筑…</p>}
               {resources.core.error && (
                 <div className="civ-core-error" role="alert">
-                  <p>关键兵种与科技读取失败。</p>
+                  <p>兵种、科技和建筑加载失败。</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -328,29 +317,35 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
                       resources.core.retry();
                     }}
                   >
-                    重试兵种与科技
+                    重新加载
                   </button>
                 </div>
               )}
-              <KitUnits civ={c.en} label="独特单位" hint="本文明专属" lines={uniqueUnits} buildings={core?.buildings ?? null} testId="civ-unique-units" />
-              {uniqueTechs.length > 0 && (
-                <div className="civ-kit-group" data-testid="civ-unique-techs">
-                  <p className="civ-group-title"><b>独特科技</b><span>本文明专属</span></p>
-                  {uniqueTechs.map((tech) => (
-                    <Fragment key={tech.id}>
-                      <Link className="kit-row" to={`/tech/${tech.id}`}>
-                        <span className="kit-icons"><TechIcon t={tech} /></span>
-                        <span className="kit-meta"><span className="kit-name">{tech.zh}</span><span className="kit-sub"><EmNum text={civDisplayText(tech.desc, c.en, core)} /></span></span>
-                        <span className="kit-age">{AGE_ZH[tech.age] ?? ''}</span>
-                      </Link>
-                      <CivInlineNotes items={civKitTechInsights(c.en, tech.id)} variant="kit" />
-                    </Fragment>
-                  ))}
+              {core && (
+                <div className="civ-kit-body">
+                  <div className={hasShared ? 'civ-kit-cols' : 'civ-kit-cols is-unique-only'}>
+                    {hasShared ? (
+                      <>
+                        <div className="civ-kit-col is-unique">
+                          {uniqueUnitsGroup}
+                          {uniqueTechsGroup}
+                          {uniqueBuildingsGroup}
+                        </div>
+                        <div className="civ-kit-col is-shared">
+                          {regionalUnitsGroup}
+                          {regionalBuildingsGroup}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {uniqueUnitsGroup}
+                        {uniqueTechsGroup}
+                        {uniqueBuildingsGroup}
+                      </>
+                    )}
+                  </div>
                 </div>
               )}
-              <KitUnits civ={c.en} label="区域单位" hint="与本文明加成或独特科技有关" lines={regional} buildings={core?.buildings ?? null} testId="civ-regional-units" />
-              {core && <CivUniqueBuildings civ={c.en} buildings={core.buildings} />}
-              {core && <CivRegionalBuildings civ={c.en} buildings={core.buildings} />}
             </section>
           </>
         }
