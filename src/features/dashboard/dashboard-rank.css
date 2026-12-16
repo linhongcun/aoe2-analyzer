@@ -283,39 +283,42 @@
     flex: 0 0 auto;
     margin-left: 26px;
   }
-  #dashboard .dash-subcard[data-rank-expanded='true'] .dash-mini-main {
+  #dashboard #dash-polarization .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics {
+    flex: 1 0 100%;
+  }
+  #dashboard #dash-age-windows .dash-subcard[data-rank-expanded='true'] .dash-mini-main {
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr) 60px 44px;
     align-items: center;
     column-gap: var(--space-2);
   }
-  #dashboard .dash-subcard[data-rank-expanded='true'] .dash-rank-badge {
+  #dashboard #dash-age-windows .dash-subcard[data-rank-expanded='true'] .dash-rank-badge {
     display: grid;
     justify-items: start;
     gap: 0;
   }
-  #dashboard .dash-subcard[data-rank-expanded='true'] .dash-civ-link {
+  #dashboard #dash-age-windows .dash-subcard[data-rank-expanded='true'] .dash-civ-link {
     min-width: 0;
   }
-  #dashboard .dash-subcard[data-rank-expanded='true'] .dash-civ-link .ico {
+  #dashboard #dash-age-windows .dash-subcard[data-rank-expanded='true'] .dash-civ-link .ico {
     width: 32px;
     height: 32px;
   }
-  #dashboard .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics {
+  #dashboard #dash-age-windows .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics {
     flex-wrap: nowrap;
     justify-content: flex-end;
     gap: 4px;
     min-width: 0;
   }
-  #dashboard .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics .dash-score-visual,
-  #dashboard .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics .dash-delta-visual {
+  #dashboard #dash-age-windows .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics .dash-score-visual,
+  #dashboard #dash-age-windows .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics .dash-delta-visual {
     display: grid;
     justify-items: end;
     gap: 2px;
     min-width: 52px;
   }
-  #dashboard .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics .dash-score-track,
-  #dashboard .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics .dash-delta-track {
+  #dashboard #dash-age-windows .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics .dash-score-track,
+  #dashboard #dash-age-windows .dash-subcard[data-rank-expanded='true'] .dash-mini-metrics .dash-delta-track {
     width: 52px;
     min-width: 52px;
   }

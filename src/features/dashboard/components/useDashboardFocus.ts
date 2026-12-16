@@ -220,6 +220,19 @@ function sectionTitle(sectionId: string): HTMLElement | null {
   return section?.querySelector<HTMLElement>('h1, h2, h3, [tabindex="-1"]') ?? null;
 }
 
+function bindDashboardUserCancel(cancel: () => void): () => void {
+  window.addEventListener('keydown', cancel, true);
+  window.addEventListener('wheel', cancel, { capture: true, passive: true });
+  window.addEventListener('touchstart', cancel, { capture: true, passive: true });
+  window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
+  return () => {
+    window.removeEventListener('keydown', cancel, true);
+    window.removeEventListener('wheel', cancel, true);
+    window.removeEventListener('touchstart', cancel, true);
+    window.removeEventListener('pointerdown', cancel, true);
+  };
+}
+
 /** Restores the captured source link after browser Back, without overriding a user who has already taken control. */
 export function useDashboardReturnRestore(activeViewKey: string): string | null {
   const location = useLocation();
@@ -234,37 +247,42 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
     let timer = 0;
     let frame = 0;
     const startedAt = Date.now();
-    const clearTimers = () => {
-      if (timer) window.clearTimeout(timer);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-    const cleanup = () => {
-      clearTimers();
-      window.removeEventListener('keydown', cancel, true);
-      window.removeEventListener('wheel', cancel, true);
-      window.removeEventListener('touchstart', cancel, true);
-      window.removeEventListener('pointerdown', cancel, true);
-    };
-    function cancel() {
+    const unbind = bindDashboardUserCancel(() => {
       if (stopped) return;
       stopped = true;
       cleanup();
-    }
+    });
+    const cleanup = () => {
+      if (timer) window.clearTimeout(timer);
+      if (frame) window.cancelAnimationFrame(frame);
+      unbind();
+    };
+    const finish = () => {
+      stopped = true;
+      cleanup();
+    };
     const attempt = () => {
       if (stopped) return;
       const target = findDashboardReturnTarget(snapshot);
       if (target) {
-        stopped = true;
-        cleanup();
         window.scrollTo(0, snapshot.scrollY);
         target.focus({ preventScroll: true });
         ensureUnobscured(target);
+        if (Math.abs(window.scrollY - snapshot.scrollY) <= 1) return finish();
+        const settleEnd = Date.now() + 500;
+        const settleScroll = () => {
+          if (stopped || !target.isConnected || document.activeElement !== target || Date.now() >= settleEnd) return finish();
+          window.scrollTo(0, snapshot.scrollY);
+          ensureUnobscured(target);
+          if (Math.abs(window.scrollY - snapshot.scrollY) <= 1) return finish();
+          frame = window.requestAnimationFrame(settleScroll);
+        };
+        frame = window.requestAnimationFrame(settleScroll);
         return;
       }
       const stillLoading = Boolean(document.querySelector('#dashboard .dash-skeleton[aria-busy="true"], #dashboard .econ-loading[aria-busy="true"]'));
       if ((!stillLoading && Date.now() - startedAt >= 500) || Date.now() - startedAt >= 6000) {
-        stopped = true;
-        cleanup();
+        finish();
         const fallback = sectionTitle(snapshot.sectionId) ?? document.getElementById(`dash-tab-${activeViewKey}`);
         if (fallback) {
           if (!fallback.hasAttribute('tabindex')) fallback.setAttribute('tabindex', '-1');
@@ -276,15 +294,8 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
       }
       timer = window.setTimeout(attempt, 100);
     };
-    window.addEventListener('keydown', cancel, true);
-    window.addEventListener('wheel', cancel, { capture: true, passive: true });
-    window.addEventListener('touchstart', cancel, { capture: true, passive: true });
-    window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
     frame = window.requestAnimationFrame(attempt);
-    return () => {
-      stopped = true;
-      cleanup();
-    };
+    return finish;
   }, [activeViewKey, location.key, location.pathname, navigationType]);
 
   return noticeState?.key === location.key ? noticeState.message : null;
@@ -330,22 +341,15 @@ function scheduleDashboardLayoutAlign(
   let stopped = false;
   let frame = 0;
   let settleFrame = 0;
+  const unbind = bindDashboardUserCancel(() => {
+    stopped = true;
+    cleanup();
+  });
   const cleanup = () => {
     if (frame) window.cancelAnimationFrame(frame);
     if (settleFrame) window.cancelAnimationFrame(settleFrame);
-    window.removeEventListener('keydown', cancel, true);
-    window.removeEventListener('wheel', cancel, true);
-    window.removeEventListener('touchstart', cancel, true);
-    window.removeEventListener('pointerdown', cancel, true);
+    unbind();
   };
-  function cancel() {
-    stopped = true;
-    cleanup();
-  }
-  window.addEventListener('keydown', cancel, true);
-  window.addEventListener('wheel', cancel, { capture: true, passive: true });
-  window.addEventListener('touchstart', cancel, { capture: true, passive: true });
-  window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
   frame = window.requestAnimationFrame(() => {
     frame = 0;
     if (stopped || !dashboardFocusIntentCurrent(intentToken)) {
@@ -392,8 +396,7 @@ export function useDashboardExpandFocus() {
         }
         if (viaKeyboard && button?.isConnected) {
           button.focus({ preventScroll: true });
-          ensureUnobscured(button);
-          return null;
+          if (!scope) ensureUnobscured(button);
         }
         return scope && expectedTop !== null ? { scope, expectedTop } : null;
       }
@@ -412,10 +415,13 @@ export function useDashboardExpandFocus() {
         }
         return { scope, expectedTop };
       }
-      if (!viaKeyboard && topWasHidden && scope) {
+      if (!viaKeyboard && scope) {
         const expectedTop = topbarBottom() + 12;
-        window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
-        return { scope, expectedTop };
+        const rect = scope.getBoundingClientRect();
+        if (topWasHidden || rect.top < expectedTop || rect.top > window.innerHeight - 200) {
+          window.scrollBy(0, rect.top - expectedTop);
+          return { scope, expectedTop };
+        }
       }
       if (viaKeyboard && button?.isConnected) {
         const rows = container ? visibleRows(container) : [];
