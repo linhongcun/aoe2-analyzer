@@ -157,12 +157,12 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await check(page.locator('#bonus .bonusbody [data-usage="sim"]')).toHaveAttribute('data-on', 'true');
       await check(page.locator('#bonus .bonusbody [data-usage="sim"]')).toContainText('研究完成');
       await check(page.locator('#bonus .bonusbody [data-usage="gather"]')).toHaveAttribute('data-on', 'false');
-      await check(page.locator('#bonus .bonusbody [data-usage="gather"]')).toContainText('赠送村民未计入真实成本');
+      await check(page.locator('#bonus .bonusbody [data-usage="gather"]')).toContainText('赠送村民未计入采集模型');
       await goto('/civ/Bengalis/bonus/0');
       await check(page.locator('#bonus .bonusbody [data-usage="sim"]')).toHaveAttribute('data-on', 'true');
       await check(page.locator('#bonus .bonusbody [data-usage="sim"]')).toContainText('到达新时代');
       await check(page.locator('#bonus .bonusbody [data-usage="gather"]')).toHaveAttribute('data-on', 'false');
-      await check(page.locator('#bonus .bonusbody [data-usage="gather"]')).toContainText('赠送村民未计入真实成本');
+      await check(page.locator('#bonus .bonusbody [data-usage="gather"]')).toContainText('赠送村民未计入采集模型');
       for (const index of [0, 1]) {
         await goto('/civ/Armenians/bonus/' + index);
         await check(page.locator('#bonus .bonusbody [data-usage="sim"]')).toHaveAttribute('data-on', 'true');

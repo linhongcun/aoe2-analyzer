@@ -220,7 +220,8 @@ test('加成检索 56/281、城堡 47/17、法兰克两路 2 条回焦、三档�
     await castleRow.scrollIntoViewIfNeeded();
     await castleRow.click();
     await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/3$/);
-    await expect(page.locator('#bonus')).toContainText('暂无已计入的记录，游戏中仍可能生效。');
+    await expect(page.locator('#bonus')).toContainText('这条加成在游戏内生效，本站计算工具目前未计入。');
+    await expect(page.locator('#bonus')).toContainText('游戏数据原始效果（2 条）');
     await page.goBack();
     await expect(page).toHaveURL(/#\/bonuses\?q=%E5%9F%8E%E5%A0%A1$/);
     await expect(page.locator('#blist li')).toHaveCount(17);
@@ -252,16 +253,20 @@ test('加成检索 56/281、城堡 47/17、法兰克两路 2 条回焦、三档�
 
   // 3. 三档证据样本：法兰克骑乘游侠 160->192 与时代注、阿兹特克团队部分计入
   await openHash('/civ/Franks/bonus/2', { ready: '#bonus .bextab', viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('#bonus')).toContainText('已有可计算的效果，具体范围以工具说明为准。');
+  await expect(page.locator('#bonus')).toContainText('选择对应文明和生效时代后，工具会自动计算这项加成。');
+  await expect(page.locator('#bonus [data-usage="simulator"]')).toHaveAttribute('data-on', 'true');
+  await expect(page.locator('#bonus [data-usage="duel"]')).toHaveAttribute('data-on', 'true');
   await expect(page.locator('#bonus .bextab')).toContainText('160');
   await expect(page.locator('#bonus .bextab')).toContainText('192');
   await expect(page.locator('#bonus .bex-age-note')).toHaveText('表中时代指加成生效时间。游侠属于帝王时代。');
 
   await openHash('/civ/Aztecs/bonus/team', { ready: '#bonus .busage', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#bonus')).toContainText('部分计入');
-  await expect(page.locator('#bonus')).toContainText('仅部分工具计入，请查看下方明细。');
+  await expect(page.locator('#bonus')).toContainText('团队加成在 1v1 中对本文明常驻生效。');
+  await expect(page.locator('#bonus [data-usage="relic"]')).toHaveAttribute('data-on', 'true');
+  await expect(page.locator('#bonus [data-usage="sim"]')).toHaveAttribute('data-on', 'false');
   await expect(page.locator('#bonus .busage')).toContainText('圣物收益');
-  await expect(page.locator('#bonus .busage')).toContainText('开局模拟');
+  await expect(page.locator('#bonus .busage')).toContainText('沙盘（开局模拟）');
 
   // 4. 空态恢复与无效直达提示
   await openHash('/bonuses', { ready: '#blist li', viewport: { width: 390, height: 844 } });

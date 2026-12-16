@@ -230,7 +230,9 @@ describe('Issue 1429 全站 56 文明 bonusUsage 接入「阵容新增费用」'
   it('BonusBody 全站数字 .num.nw 不折行、Schema fail-closed 与 311 KB 包体导入隔离', () => {
     const turksHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Turks' }, createElement(BonusBodyContent, { b: byId('Turks-1'), core: CORE, variant: 'evidence' })));
     expect(turksHtml).toContain('data-usage="armyCost" data-on="true"');
-    expect(renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Franks/bonus/2' }, createElement(BonusBody, { b: byId('Franks-2') })))).not.toContain('busage');
+    const franksHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Franks/bonus/2' }, createElement(BonusBody, { b: byId('Franks-2') })));
+    expect(franksHtml).toContain('data-usage="simulator" data-on="true"');
+    expect(franksHtml).toContain('data-usage="duel" data-on="true"');
     for (const b of ALL) {
       if (!bonusUsage(b).some((l) => /\d/.test(l.note))) continue;
       const html = renderToStaticMarkup(createElement(StaticRouter, { location: `/civ/${b.civ}` }, createElement(BonusBody, { b })));
