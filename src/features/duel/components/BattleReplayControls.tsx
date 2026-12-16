@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
-import type { Sim2dReplayMarker } from '../logic/sim2dViewModel';
+import type { Sim2dClearedBanner, Sim2dReplayMarker } from '../logic/sim2dViewModel';
 import { formatGameSeconds } from '../logic/duelTime';
 import { radioKeyboard } from './radioKeyboard';
 
@@ -23,6 +23,7 @@ interface BattleReplayControlsProps {
   readonly phaseLabel: string;
   readonly markers: readonly Sim2dReplayMarker[];
   readonly activeMarkerIndex: number;
+  readonly clearedBanners: readonly Sim2dClearedBanner[];
   readonly onSeek: (t: number) => void;
   readonly onTogglePlay: () => void;
   readonly onReplay: () => void;
@@ -130,6 +131,7 @@ export function BattleReplayControls({
   phaseLabel,
   markers,
   activeMarkerIndex,
+  clearedBanners,
   onSeek,
   onTogglePlay,
   onReplay,
@@ -186,6 +188,16 @@ export function BattleReplayControls({
     }
     return markers.filter((m) => pinnedIds.has(m.id) || chosen.has(m.id));
   })();
+  const hasBuildingCollapsed = markers.some((marker) => marker.kind === 'building-collapsed');
+  const hasEventOffset = markers.some(markerEventDiffers);
+  const markerListClass = [
+    'br-marker-list ds-inline-sm',
+    markers.length >= 4 ? 'is-total-ge4' : `is-count-${markers.length}`,
+    hasBuildingCollapsed ? 'has-building-collapsed' : '',
+    hasEventOffset ? 'has-event-note' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const stepFrame = (direction: -1 | 0 | 1) => {
     if (!frameTimes.length) return;
     if (direction === 0) {
@@ -220,7 +232,7 @@ export function BattleReplayControls({
     <div className="br-playback">
       {markers.length > 0 && (
         <div className="br-markers ds-wrap-sm" role="group" aria-label="关键节点跳转">
-          <div className="br-marker-list ds-inline-sm">
+          <div className={markerListClass}>
             {visibleMarkers.map((marker) => {
               const idx = markers.indexOf(marker);
               const active = idx === activeMarkerIndex;
@@ -267,7 +279,7 @@ export function BattleReplayControls({
         const currentMarker = markers[activeMarkerIndex] ?? markers[0]!;
         const eventNote = markerEventText(currentMarker);
         return (
-          <p className="br-current-node" data-t="replay-current-node">
+          <p className={`br-current-node${hasEventOffset || hasBuildingCollapsed ? ' has-event-reserve' : ''}`} data-t="replay-current-node">
             当前节点 {markerBaseLabel(currentMarker.label)} ·{' '}
             <span className="num nw">{eventNote ?? `${formatGameSeconds(currentMarker.t)} 秒`}</span>
           </p>
@@ -328,6 +340,15 @@ export function BattleReplayControls({
           })}
         </div>
       </div>
+      {clearedBanners.length > 0 && (
+        <div className="br-cleared-strip ds-row-wrap" role="status">
+          {clearedBanners.map((b) => (
+            <span key={`${b.side}-${b.rowIndex}`} className="br-cleared-pill ds-surface" data-t="replay-row-cleared">
+              {b.tag} 前排清空 · {b.name} · <span className="num nw">0/{b.initial}</span> · <span className="num nw">@{Number(b.t.toFixed(2))}s</span>
+            </span>
+          ))}
+        </div>
+      )}
       {markerDialogOpen && <MarkerDialog markers={markers} activeMarkerIndex={activeMarkerIndex} onSeek={onSeek} onClose={closeDialog} />}
     </div>
   );
