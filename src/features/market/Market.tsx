@@ -11,23 +11,46 @@ import {
   type MarketPlan,
 } from '../../domain/market';
 import { CalcDock } from '../../shared/ui/CalcDock';
+import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { ManualShareLink, ToolFooter, ToolGrid, hashShareUrl, useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { MarketComparison } from './MarketComparison';
 import { MarketEditor } from './MarketEditor';
 import { MarketPlanResult } from './MarketPlanResult';
-import { marketFirstErrorId, planKey, planLetter } from './marketView';
+import {
+  areMarketPlansEqual,
+  copyHint,
+  createMarketUndoSnapshot,
+  feedbackCopy,
+  isDefaultMarketConfig,
+  marketFirstErrorId,
+  marketUndoTransition,
+  withinFocusViewport,
+  planKey,
+  planLetter,
+  type MarketUndoFeedback,
+} from './marketView';
 import { useMarketResultJump } from './useMarketResultJump';
 import './market.css';
+import './market-undo.css';
 
-function focusElement(id: string, block: ScrollLogicalPosition = 'center') {
+function focusElement(id: string, block: ScrollLogicalPosition = 'center', fallbackId?: string, scrollId?: string) {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      const element = document.getElementById(id) ?? document.querySelector<HTMLElement>(`[aria-label="${id}"]`);
+      const direct = document.getElementById(id);
+      const fallback = fallbackId ? document.getElementById(fallbackId) : null;
+      const element = direct ?? fallback ?? document.querySelector<HTMLElement>(`[aria-label="${id}"]`);
       if (!element) return;
-      element.scrollIntoView({ block });
+      const scrollElement = (scrollId ? document.getElementById(scrollId) : null) ?? element;
+      if (!withinFocusViewport(scrollElement)) scrollElement.scrollIntoView({ block });
       element.focus({ preventScroll: true });
+      requestAnimationFrame(() => {
+        if (document.activeElement !== element) return;
+        if (withinFocusViewport(scrollElement)) return;
+        scrollElement.scrollIntoView({ block: 'center' });
+        element.focus({ preventScroll: true });
+      });
     });
   });
 }
@@ -65,6 +88,91 @@ function clonePlan(plan: MarketPlan): MarketPlan {
   return structuredClone(plan);
 }
 
+function MarketCopyTools({
+  active,
+  plans,
+  invalid,
+  feedback,
+  onOverwrite,
+  onUndo,
+  onDismiss,
+}: {
+  active: 0 | 1;
+  plans: MarketConfig['plans'];
+  invalid: readonly [boolean, boolean];
+  feedback: MarketUndoFeedback | null;
+  onOverwrite: (source: 0 | 1) => void;
+  onUndo: () => void;
+  onDismiss: () => void;
+}) {
+  const same = areMarketPlansEqual(plans[0], plans[1]);
+  const hint = copyHint(same, invalid);
+  const copy = feedback ? feedbackCopy(feedback, active) : null;
+  return (
+    <div className="market-copy-tools">
+      <div className={`market-copy-row${same ? ' is-same' : ''}`} role="group" aria-label="覆盖方案">
+        {([0, 1] as const).map((source) => {
+          const target = source === 0 ? 1 : 0;
+          const keep = active === source;
+          const noteId = `market-copy-${planKey(source)}-note`;
+          const disabledByState = same || invalid[source];
+          const describedBy = [!same ? noteId : '', hint && disabledByState ? 'market-copy-hint' : ''].filter(Boolean).join(' ') || undefined;
+          return (
+            <div className="market-copy-option" key={source}>
+              <button
+                type="button"
+                className={`btn market-copy-button ${keep ? 'is-keep' : 'is-replace'}`}
+                disabled={same || invalid[source]}
+                aria-describedby={describedBy}
+                onClick={() => onOverwrite(source)}
+              >
+                <Icon name={source === 0 ? 'arrow-right' : 'arrow-left'} />
+                <span>
+                  用 {planLetter(source)} 覆盖 {planLetter(target)}
+                </span>
+              </button>
+              {!same && (
+                <span id={noteId} className={`market-copy-direction ${keep ? 'is-keep' : 'is-replace'}`}>
+                  {keep ? '保留当前案' : '替换当前案'}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {hint && (
+        <p id="market-copy-hint" className={`market-copy-hint${invalid[0] || invalid[1] ? ' is-error' : ''}`}>
+          <Icon name="info" />
+          <span>{hint}</span>
+        </p>
+      )}
+      <div id="market-feedback" className={`market-feedback${feedback ? ' is-visible' : ' is-empty'}`}>
+        <div id="market-feedback-text" className="market-feedback-text" role="status" aria-live="polite" aria-atomic="true" tabIndex={-1}>
+          {copy && (
+            <>
+              <strong>{copy.primary}</strong>
+              <span>{copy.secondary}</span>
+            </>
+          )}
+        </div>
+        {feedback?.status === 'action' && (
+          <div className="market-feedback-actions">
+            <button id="market-undo" type="button" className="market-undo-button" onClick={onUndo}>
+              <Icon name="rotate-ccw" />
+              {feedback.action.type === 'reset' ? '撤销重置' : '撤销覆盖'}
+            </button>
+            <button id="market-dismiss" type="button" className="market-dismiss-button" onClick={onDismiss}>
+              关闭
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const marketSearch = (config: MarketConfig) => '?' + encodeMarket(config);
+
 export default function Market() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -76,6 +184,14 @@ export default function Market() {
   const [lastFields, setLastFields] = useState<Record<0 | 1, string>>({ 0: 'market-civ-a', 1: 'market-civ-b' });
   const [baseOpen, setBaseOpen] = useState<Record<0 | 1, boolean>>({ 0: false, 1: false });
   const [announcement, setAnnouncement] = useState('');
+  const [undoFeedback, setUndoFeedback] = useState<MarketUndoFeedback | null>(null);
+  const [observedSearch, setObservedSearch] = useState(location.search);
+  if (observedSearch !== location.search) {
+    setObservedSearch(location.search);
+    if (undoFeedback && undoFeedback.expectedSearch !== location.search) {
+      setUndoFeedback((current) => marketUndoTransition(current, { type: 'external' }));
+    }
+  }
   const narrow = useMediaQuery('(max-width: 900px)');
   const [sideRef, sideSticky] = useStickyWhenFits<HTMLDivElement>();
   const comparisonOrder = narrow ? [active, active === 0 ? 1 : 0] : [0, 1];
@@ -103,12 +219,14 @@ export default function Market() {
 
   const write = (next: MarketConfig) => {
     resetShare();
-    navigate({ pathname: '/market', search: '?' + encodeMarket(next) }, { replace: true });
+    navigate({ pathname: '/market', search: marketSearch(next) }, { replace: true });
   };
   const updatePlan = (index: 0 | 1, next: MarketPlan) => {
+    setUndoFeedback((current) => marketUndoTransition(current, { type: 'edit' }));
     write({ plans: config.plans.map((plan, planIndex) => (planIndex === index ? next : plan)) as MarketConfig['plans'] });
   };
   const activePlan = config.plans[active]!;
+  const visibleUndoFeedback = undoFeedback?.expectedSearch === location.search && undoFeedback.startKey !== location.key ? undoFeedback : null;
   const markField = (index: 0 | 1, id: string) => setLastFields((current) => ({ ...current, [index]: id }));
   const openIfBaseField = (index: 0 | 1, id: string) => {
     if (id.startsWith(`market-base-${planKey(index)}`)) setBaseOpen((current) => ({ ...current, [index]: true }));
@@ -116,19 +234,38 @@ export default function Market() {
   const focusPlanField = (index: 0 | 1, id = lastFields[index]) => {
     setActive(index);
     openIfBaseField(index, id);
-    focusElement(id);
+    focusElement(id, 'center', `market-civ-${planKey(index)}`);
   };
   const focusFirstError = (index: 0 | 1) => {
     const first = marketFirstErrorId(results[index]!.errors, index, config.plans[index]!);
     focusPlanField(index, first);
   };
+  const snapshotBefore = (action: Parameters<typeof createMarketUndoSnapshot>[0]['action'], next: MarketConfig) =>
+    createMarketUndoSnapshot({
+      action,
+      config,
+      active,
+      baseOpen,
+      lastFields,
+      expectedSearch: marketSearch(next),
+      startKey: location.key,
+    });
   const resetAll = () => {
+    const next = defaultMarketConfig();
+    const makeUndo = !locked && !isDefaultMarketConfig(config);
+    if (makeUndo) {
+      const snapshot = snapshotBefore({ type: 'reset' }, next);
+      setUndoFeedback((current) => marketUndoTransition(current, { type: 'snapshot', snapshot }));
+    } else {
+      setUndoFeedback(null);
+    }
     setActive(0);
     setLastFields({ 0: 'market-civ-a', 1: 'market-civ-b' });
     setBaseOpen({ 0: false, 1: false });
     setAnnouncement('');
-    write(defaultMarketConfig());
-    focusElement('market-civ-a');
+    write(next);
+    if (makeUndo) focusElement('market-undo', 'center', undefined, 'market-feedback');
+    else focusElement('market-civ-a');
   };
   const addOrder = () => {
     const nextIndex = activePlan.orders.length;
@@ -159,12 +296,32 @@ export default function Market() {
     }
   };
   const overwrite = (source: 0 | 1) => {
-    if (marketErrors(config.plans[source]!).length) return;
+    if (marketErrors(config.plans[source]!).length || areMarketPlansEqual(config.plans[0], config.plans[1])) return;
     const target = source === 0 ? 1 : 0;
     const plans = config.plans.map((plan, index) => (index === target ? clonePlan(config.plans[source]!) : plan)) as MarketConfig['plans'];
-    setActive(source);
-    write({ plans });
-    setAnnouncement(`已用方案 ${planLetter(source)} 覆盖方案 ${planLetter(target)}，仍在编辑 ${planLetter(source)}。`);
+    const next = { plans };
+    const snapshot = snapshotBefore({ type: 'overwrite', source, target }, next);
+    setUndoFeedback((current) => marketUndoTransition(current, { type: 'snapshot', snapshot }));
+    setAnnouncement('');
+    write(next);
+    focusElement('market-undo', 'center', undefined, 'market-feedback');
+  };
+  const undoDestructive = () => {
+    if (undoFeedback?.status !== 'action') return;
+    const snapshot = undoFeedback.snapshot;
+    const next = structuredClone(snapshot.config);
+    const expectedSearch = marketSearch(next);
+    setActive(snapshot.active);
+    setLastFields(structuredClone(snapshot.lastFields));
+    setBaseOpen(structuredClone(snapshot.baseOpen));
+    setUndoFeedback((current) => marketUndoTransition(current, { type: 'undo', expectedSearch }));
+    setAnnouncement('');
+    write(next);
+    focusElement('market-feedback-text');
+  };
+  const dismissUndo = () => {
+    setUndoFeedback((current) => marketUndoTransition(current, { type: 'close' }));
+    focusElement(`market-edit-${planKey(active)}`);
   };
   const showDetail = (index: 0 | 1) => {
     setActive(index);
@@ -236,20 +393,21 @@ export default function Market() {
                 <h2 id="market-edit-title">方案 {planLetter(active)} 的条件</h2>
                 <div className="market-switch" role="group" aria-label="编辑方案">
                   {([0, 1] as const).map((index) => (
-                    <button key={index} type="button" aria-pressed={active === index} onClick={() => setActive(index)}>
+                    <button key={index} id={`market-edit-${planKey(index)}`} type="button" aria-pressed={active === index} onClick={() => setActive(index)}>
                       编辑方案 {planLetter(index)}
                     </button>
                   ))}
                 </div>
               </div>
-              <div className="market-copy-row" aria-label="覆盖方案">
-                <button type="button" className="btn" disabled={Boolean(results[0]!.errors.length)} onClick={() => overwrite(0)}>
-                  用 A 覆盖 B
-                </button>
-                <button type="button" className="btn" disabled={Boolean(results[1]!.errors.length)} onClick={() => overwrite(1)}>
-                  用 B 覆盖 A
-                </button>
-              </div>
+              <MarketCopyTools
+                active={active}
+                plans={config.plans}
+                invalid={[Boolean(results[0]!.errors.length), Boolean(results[1]!.errors.length)]}
+                feedback={visibleUndoFeedback}
+                onOverwrite={overwrite}
+                onUndo={undoDestructive}
+                onDismiss={dismissUndo}
+              />
               <MarketEditor
                 key={active}
                 plan={activePlan}

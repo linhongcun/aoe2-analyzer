@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { calculateMarket, defaultMarketPlan, marketErrors, type MarketPlan } from '../../src/domain/market';
+import { calculateMarket, defaultMarketConfig, defaultMarketPlan, marketErrors, type MarketPlan } from '../../src/domain/market';
 import {
+  areMarketPlansEqual,
+  isDefaultMarketConfig,
   marketCompletionPreview,
   marketErrorTargetId,
   marketFailureView,
   marketProgressStatus,
   marketTotalOverflowIndex,
   marketUiError,
+  createMarketUndoSnapshot,
+  marketUndoTransition,
+  type MarketUndoSnapshot,
 } from '../../src/features/market/marketView';
 
-const plan = (extra: Partial<MarketPlan> = {}): MarketPlan => ({
+type PlanPatch = Omit<Partial<MarketPlan>, 'stock' | 'base'> & { stock?: Partial<MarketPlan['stock']>; base?: Partial<MarketPlan['base']> };
+
+const plan = (extra: PlanPatch = {}): MarketPlan => ({
   ...defaultMarketPlan(),
   ...extra,
   stock: { ...defaultMarketPlan().stock, ...extra.stock },
@@ -128,5 +135,103 @@ describe('#2249 市场双案摘要、停点与边界视图规则', () => {
     expect(marketUiError('木材手续费前基价须为 20–9999 的整数。')).toBe('填 20–9,999 的整数。');
     expect(marketUiError('第 2 项数量须为 1–10000 笔的整数。')).toBe('第 2 单组数须为 1–10,000 的整数。');
     expect(marketProgressStatus(plan({ orders: [] }), calculateMarket(plan({ orders: [] })))).toBe('未添加交易');
+  });
+});
+
+describe('市场两案一致判断与单步撤销状态机', () => {
+  it('逐字段比较文明、布尔值、库存与基价原串及订单顺序，不依赖对象键序', () => {
+    const base = plan({ stock: { Gold: '0077' }, base: { Food: '0115' } });
+    const rearranged = JSON.parse(
+      '{"orders":[{"lots":"2","direction":"sell","resource":"Stone"},{"lots":"1","direction":"buy","resource":"Food"}],"base":{"Stone":"130","Wood":"100","Food":"0115"},"stock":{"Stone":"200","Gold":"0077","Wood":"0","Food":"0"},"unique":false,"guilds":false,"civ":"Britons"}',
+    ) as MarketPlan;
+    const variant = (extra: PlanPatch): MarketPlan => ({
+      ...base,
+      ...extra,
+      stock: { ...base.stock, ...extra.stock },
+      base: { ...base.base, ...extra.base },
+    });
+    expect(areMarketPlansEqual(base, rearranged)).toBe(true);
+    expect(areMarketPlansEqual(base, variant({ guilds: true }))).toBe(false);
+    expect(areMarketPlansEqual(base, variant({ unique: true }))).toBe(false);
+    expect(areMarketPlansEqual(base, variant({ civ: 'Franks' }))).toBe(false);
+    expect(areMarketPlansEqual(base, variant({ stock: { Gold: '77' } }))).toBe(false);
+    expect(areMarketPlansEqual(base, variant({ base: { Food: '115' } }))).toBe(false);
+    expect(areMarketPlansEqual(plan({ orders: [] }), plan({ orders: [] }))).toBe(true);
+    expect(areMarketPlansEqual(plan({ orders: [] }), plan({ orders: [{ resource: 'Food', direction: 'buy', lots: '1' }] }))).toBe(false);
+    expect(
+      areMarketPlansEqual(
+        plan({
+          orders: [
+            { resource: 'Stone', direction: 'sell', lots: '2' },
+            { resource: 'Food', direction: 'buy', lots: '1' },
+          ],
+        }),
+        plan({
+          orders: [
+            { resource: 'Food', direction: 'buy', lots: '1' },
+            { resource: 'Stone', direction: 'sell', lots: '2' },
+          ],
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('识别两案分别处于默认配置，输入对象不被修改', () => {
+    const pristine = defaultMarketConfig();
+    const pristineBefore = JSON.stringify(pristine);
+    expect(isDefaultMarketConfig(pristine)).toBe(true);
+    expect(JSON.stringify(pristine)).toBe(pristineBefore);
+
+    const config = defaultMarketConfig();
+    config.plans[1]!.stock.Gold = '1';
+    expect(isDefaultMarketConfig(config)).toBe(false);
+    config.plans[1]!.stock.Gold = '0';
+    expect(isDefaultMarketConfig(config)).toBe(true);
+    config.plans[0]!.stock.Gold = '';
+    expect(isDefaultMarketConfig(config)).toBe(false);
+  });
+
+  const snapshotFor = (config = defaultMarketConfig()): MarketUndoSnapshot =>
+    createMarketUndoSnapshot({
+      action: { type: 'overwrite', source: 0, target: 1 },
+      config,
+      active: 1,
+      baseOpen: { 0: true, 1: false },
+      lastFields: { 0: 'market-civ-a', 1: 'market-order-b-2-lots' },
+      expectedSearch: '?v=1&state=next',
+      startKey: 'start-key',
+    });
+
+  it('快照深拷贝两案、折叠态、原编辑案与原字段且可替换后只撤一步', () => {
+    const config = defaultMarketConfig();
+    const snapshot = snapshotFor(config);
+    config.plans[1]!.stock.Gold = '777';
+    config.plans[1]!.orders[0]!.lots = '9';
+    expect(snapshot.config.plans[1]!.stock.Gold).toBe('0');
+    expect(snapshot.config.plans[1]!.orders[0]!.lots).toBe('2');
+    expect(snapshot.active).toBe(1);
+    expect(snapshot.baseOpen).toEqual({ 0: true, 1: false });
+    expect(snapshot.lastFields[1]).toBe('market-order-b-2-lots');
+
+    const actionState = marketUndoTransition(null, { type: 'snapshot', snapshot });
+    expect(actionState).toMatchObject({ status: 'action', action: { type: 'overwrite', source: 0, target: 1 } });
+    const replacement = snapshotFor(defaultMarketConfig());
+    const replaced = marketUndoTransition(actionState, { type: 'snapshot', snapshot: replacement });
+    expect(replaced?.status).toBe('action');
+    expect(replaced?.status === 'action' && replaced.snapshot).toBe(replacement);
+    const restored = marketUndoTransition(replaced, { type: 'undo', expectedSearch: '?v=1&state=restored' });
+    expect(restored).toMatchObject({ status: 'restored', expectedSearch: '?v=1&state=restored' });
+    expect(restored).not.toHaveProperty('snapshot');
+    expect(marketUndoTransition(restored, { type: 'undo', expectedSearch: '?v=1&state=again' })).toBe(restored);
+  });
+
+  it('编辑、关闭与外部链接变化使快照彻底失效', () => {
+    const actionState = marketUndoTransition(null, { type: 'snapshot', snapshot: snapshotFor() });
+    expect(marketUndoTransition(actionState, { type: 'edit' })).toBeNull();
+    expect(marketUndoTransition(actionState, { type: 'close' })).toBeNull();
+    expect(marketUndoTransition(actionState, { type: 'external' })).toBeNull();
+    expect(marketUndoTransition(null, { type: 'undo', expectedSearch: '?v=1&state=restored' })).toBeNull();
+    const restored = marketUndoTransition(actionState, { type: 'undo', expectedSearch: '?v=1&state=restored' });
+    expect(marketUndoTransition(restored, { type: 'edit' })).toBeNull();
   });
 });
