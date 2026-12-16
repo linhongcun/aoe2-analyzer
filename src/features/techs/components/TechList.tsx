@@ -434,6 +434,7 @@ export default function TechList() {
             />
           ) : core ? (
             <TechCatalogResults
+              key={view}
               items={catalog.items}
               core={core}
               view={view}

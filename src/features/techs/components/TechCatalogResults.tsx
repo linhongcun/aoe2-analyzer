@@ -115,7 +115,7 @@ export default function TechCatalogResults({
         }
 
         return (
-          <article key={id} className={cardCls} data-tech-id={t.id}>
+          <article key={id} className={cardCls} data-tech-id={t.id} data-unique={civ ? 'true' : 'false'}>
             <div className="tech-id">
               <TechIcon t={t} />
               {nameLink}

@@ -454,6 +454,7 @@ export default function UnitList() {
             />
           ) : core ? (
             <UnitCatalogResults
+              key={view}
               items={catalog.items}
               core={core}
               civ={query.civ}
