@@ -59,7 +59,7 @@ export function TechHeroEffectLead({ techId, lead }: TechHeroEffectLeadProps) {
         <span className={`td-hero-lead-text${expanded ? ' is-expanded' : ''}`} id={textId} ref={textRef}>
           {lead.kind !== 'structured' && (
             <>
-              <span className={`td-hero-source is-${lead.kind}`}>{lead.badge}</span>{' '}
+              <span className={`td-hero-source is-${lead.kind}`}>{lead.badge}</span>
             </>
           )}
           <NumWrappedText text={lead.text} />
@@ -67,7 +67,7 @@ export function TechHeroEffectLead({ techId, lead }: TechHeroEffectLeadProps) {
         <span className="td-hero-lead-measure" ref={measureRef} aria-hidden="true">
           {lead.kind !== 'structured' && (
             <>
-              <span className={`td-hero-source is-${lead.kind}`}>{lead.badge}</span>{' '}
+              <span className={`td-hero-source is-${lead.kind}`}>{lead.badge}</span>
             </>
           )}
           <NumWrappedText text={lead.text} />

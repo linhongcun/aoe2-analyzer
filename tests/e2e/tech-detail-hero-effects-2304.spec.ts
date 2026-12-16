@@ -81,7 +81,13 @@ test('页头效果覆盖、移动三段顺序、窄屏指标与桌面布局边�
 
   await page.getByRole('button', { name: '效果', exact: true }).click();
   await expect(page.locator('#tech-research h2')).toBeFocused();
-  await expect(page.locator('[data-t="tech-payoff-link"]')).toHaveAttribute('href', '#/eco-payoff?civ=Byzantines&target=202&age=2');
+  const payoffLink = page.locator('[data-t="tech-payoff-link"]');
+  await expect(payoffLink).toHaveAttribute('href', '#/eco-payoff?civ=Byzantines&target=202&age=2');
+  await payoffLink.click();
+  await expect(page).toHaveURL(/#\/eco-payoff\?civ=Byzantines&target=202&age=2/);
+  await expect(page.locator('#eco-result-title')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#tech h1')).toContainText('双刃斧');
 
   const readPositions = async () => ({
     lead: await docTop(page, '[data-t="hero-effect-lead"]'),
@@ -97,7 +103,13 @@ test('页头效果覆盖、移动三段顺序、窄屏指标与桌面布局边�
   }
   await expect(page.locator('[data-t="catalog-building"]')).toHaveAttribute('href', '#/building/562');
   await openHash('/tech/202?civ=Burmese', { ready: '#tech h1' });
-  await expect(page.locator('[data-t="catalog-building"]')).toHaveAttribute('href', '#/building/562?civ=Burmese');
+  const burmeseBuilding = page.locator('[data-t="catalog-building"]');
+  await expect(burmeseBuilding).toHaveAttribute('href', '#/building/562?civ=Burmese');
+  await burmeseBuilding.click();
+  await expect(page).toHaveURL(/#\/building\/562\?civ=Burmese/);
+  await expect(page.locator('#building h1')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#tech h1')).toContainText('双刃斧');
 
   for (const width of [901, 960]) {
     await page.setViewportSize({ width, height: 844 });

@@ -483,11 +483,13 @@
   color: var(--color-warn);
 }
 
-#tech .td-notes-inline > p.desc + p.td-kicker {
+#tech .td-notes-inline > p.desc + p.td-kicker,
+#tech section#tech-notes > p.desc + p.td-kicker {
   margin-top: 8px;
 }
 
-#tech .td-notes-inline .detail-section {
+#tech .td-notes-inline .detail-section,
+#tech section#tech-notes > .detail-section {
   margin-top: 20px;
 }
 
