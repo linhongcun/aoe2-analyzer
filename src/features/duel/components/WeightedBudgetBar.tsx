@@ -6,6 +6,7 @@ import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
 import { unitTrainCount } from '../../../domain/trainBatch';
 import { fit2dWeightedBudget, WEIGHTED_BUDGET_PRESETS } from '../../../domain/weightedCost';
 import { isUnavail, type SideState } from '../logic/duelSide';
+import { Icon } from '../../../shared/ui/Icon';
 
 export function WeightedBudgetBar({
   bud,
@@ -57,7 +58,8 @@ export function WeightedBudgetBar({
     <div className="wbb" data-t="weighted-budget-bar">
       {narrow && (
         <button type="button" className="wbb-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          加权规则与快捷预算
+          <span>加权规则与快捷预算</span>
+          <Icon name="chevron-down" className="ic wbb-chevron" />
         </button>
       )}
       {(!narrow || open) && (
