@@ -83,8 +83,12 @@ const KIND_ORDER = { page: 0, civ: 2, unit: 3, building: 4, tech: 5, bonus: 6 } 
 export const PY_RESERVE = 5;
 /** issue 2057：与主结果共存时，文明与团队加成最多内联展示条数 */
 export const BONUS_INLINE_LIMIT = 8;
+/** 全局搜索面板内原位分批展开的固定步长。 */
+export const SEARCH_EXPAND_STEP = 30;
 
 export type SearchGroupKey = 'pages' | 'entities' | 'bonuses';
+export type SearchExpandableGroupKey = Exclude<SearchGroupKey, 'bonuses'>;
+export type SearchExpandExtra = Partial<Record<SearchExpandableGroupKey, number>>;
 
 export interface SearchGroup {
   key: SearchGroupKey;
@@ -155,6 +159,7 @@ export function searchGrouped(
   raw: string,
   limit = 30,
   bonusInlineLimit = BONUS_INLINE_LIMIT,
+  expandExtra: SearchExpandExtra = {},
 ): GroupedSearchResult {
   const trimmed = raw.trim();
   const q = norm(raw);
@@ -176,12 +181,21 @@ export function searchGrouped(
   const selectedPrimary = selectWithPyReserve(rankedPrimary, limit);
   const selectedPages = selectedPrimary.filter((x) => x.it.kind === 'page');
   const selectedEntities = selectedPrimary.filter((x) => x.it.kind !== 'page');
+  const initialSelected = new Set(selectedPrimary);
+  const extraCount = (key: SearchExpandableGroupKey) => {
+    const value = expandExtra[key] ?? 0;
+    return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  };
+  const extraFor = (key: SearchExpandableGroupKey, matches: (x: RankedItem) => boolean) =>
+    rankedPrimary.filter((x) => matches(x) && !initialSelected.has(x)).slice(0, extraCount(key));
+  const extraPages = extraFor('pages', (x) => x.it.kind === 'page');
+  const extraEntities = extraFor('entities', (x) => x.it.kind !== 'page');
+  const shownPages = [...selectedPages, ...extraPages];
+  const shownEntities = [...selectedEntities, ...extraEntities];
 
-  const pagesGroup: SearchGroup | null = selectedPages.length
-    ? { key: 'pages', items: selectedPages.map((x) => x.it), shown: selectedPages.length, total: totalPages }
-    : null;
-  const entitiesGroup: SearchGroup | null = selectedEntities.length
-    ? { key: 'entities', items: selectedEntities.map((x) => x.it), shown: selectedEntities.length, total: totalEntities }
+  const pagesGroup: SearchGroup | null = totalPages ? { key: 'pages', items: shownPages.map((x) => x.it), shown: shownPages.length, total: totalPages } : null;
+  const entitiesGroup: SearchGroup | null = totalEntities
+    ? { key: 'entities', items: shownEntities.map((x) => x.it), shown: shownEntities.length, total: totalEntities }
     : null;
 
   const pagesMax = selectedPages.reduce((m, x) => Math.max(m, x.s), 0);

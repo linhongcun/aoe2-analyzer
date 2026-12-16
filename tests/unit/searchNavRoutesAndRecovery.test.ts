@@ -5,12 +5,6 @@
  */
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { civByEn, civs } from '../../src/data';
-import { TECH_AKA, UNIT_ALIASES } from '../../src/data/aliases';
-import { CORE } from '../../src/data/core';
-import { allCivBonuses } from '../../src/domain/civBonus';
-import { collapse } from '../../src/domain/family';
-import { TYPE_ZH } from '../../src/domain/ratings';
 import {
   CHUNK_RELOAD_STORAGE_KEY,
   CHUNK_RELOAD_WINDOW_MS,
@@ -37,7 +31,6 @@ import {
   searchGrouped,
   SIEGE_SEARCH_RAM_UNIT_ID,
   TIER,
-  withSearchPy,
   type SearchItem,
 } from '../../src/domain/search';
 import { canonicalMetaKey, pageKey, sharePageUrl } from '../../src/domain/sharePage';
@@ -45,6 +38,7 @@ import { decideSimCanonical, parseUnitPath, routeWithQueryCiv, unitHashLocation,
 import { hasEntryPlacement, LAZY_COMPONENTS, PAGES, SECTION_GROUPS } from '../../src/shared/nav/pageRegistry';
 import { ALL, HOME_GROUPS, navPlacement } from '../../src/shared/nav/sections';
 import { buildAgeOptions } from '../../src/shared/ui/AgePicker';
+import { buildFullSearchIndex } from './searchTestIndex';
 import {
   installPreloadErrorRecovery,
   isMarkedPreloadError,
@@ -113,94 +107,6 @@ describe('Search scoring, pinyin, aliases & route registry / retirement (#36 / #
     expect(decideSimCanonical('/unit/569/Franks/4/435', r, { civ: 'Franks', age: 4, ids: [435] }).kind).toBe('keep');
   });
 });
-
-function buildFullSearchIndex(): SearchItem[] {
-  const items: SearchItem[] = ALL.filter((s) => !s.status).map((s) => ({
-    kind: 'page',
-    id: s.key,
-    zh: s.label,
-    en: s.en,
-    href: s.path,
-    sub: s.searchSub ?? s.desc,
-    aliases: s.searchAliases ? [...s.searchAliases] : undefined,
-    badge: s.lane === 'wiki' ? '百科' : '工具',
-  }));
-  const searchEntries: SearchItem[] = PAGES.filter((page) => page.searchEntry).map((page) => ({
-    kind: 'page',
-    id: page.key,
-    zh: page.label!,
-    en: page.en!,
-    href: page.path,
-    sub: page.desc!,
-    aliases: page.searchAliases ? [...page.searchAliases] : undefined,
-    badge: '子页',
-  }));
-  civs.forEach((c) =>
-    items.push({
-      kind: 'civ',
-      id: c.en,
-      zh: c.zh,
-      en: c.en,
-      href: `/civ/${c.en}`,
-      sub: c.ty.map((t) => TYPE_ZH[t]).join(' / '),
-      py: c.py,
-      pyi: c.pyi,
-    }),
-  );
-  collapse(CORE.units, CORE.fam).forEach(({ u, elite }) =>
-    items.push({
-      kind: 'unit',
-      id: String(u.id),
-      zh: u.zh,
-      en: u.en,
-      href: `/unit/${u.id}`,
-      sub: elite ? `${u.bz} · 含精锐` : u.bz,
-      alt: elite ? [elite.zh, elite.en.toLowerCase()] : undefined,
-      aliases: UNIT_ALIASES[u.id],
-      keywords: [...new Set([...u.armc, ...(elite?.armc ?? [])].map(([name]) => name).filter((name) => !/^类别\d+$/.test(name)))],
-      py: u.py,
-      pyi: u.pyi,
-      altPy: elite ? [{ py: elite.py, pyi: elite.pyi }] : undefined,
-    }),
-  );
-  CORE.techs.forEach((t) =>
-    items.push({
-      kind: 'tech',
-      id: String(t.id),
-      zh: t.zh,
-      en: t.en,
-      href: `/tech/${t.id}`,
-      sub: t.bz,
-      alt: TECH_AKA[t.id],
-      py: t.py,
-      pyi: t.pyi,
-    }),
-  );
-  CORE.buildings.forEach((b) =>
-    items.push({
-      kind: 'building',
-      id: String(b.id),
-      zh: b.zh,
-      en: b.en,
-      href: `/building/${b.id}`,
-      sub: '建筑',
-      py: b.py,
-      pyi: b.pyi,
-    }),
-  );
-  allCivBonuses(civs).forEach((b) =>
-    items.push({
-      kind: 'bonus',
-      id: b.id,
-      zh: b.zh,
-      en: b.en,
-      href: `/civ/${b.civ}/bonus/${b.idx}`,
-      sub: `${civByEn(b.civ)!.zh} · ${b.team ? '团队加成' : '文明加成'}`,
-      alt: [civByEn(b.civ)!.zh + b.zh],
-    }),
-  );
-  return [...items, ...searchEntries].map(withSearchPy);
-}
 
 describe('Grouped global search: unique groups, dynamic order, primary priority & bonusMore (#2057)', () => {
   const fullIndex = buildFullSearchIndex();

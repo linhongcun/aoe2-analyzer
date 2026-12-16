@@ -290,8 +290,10 @@ test('AgePicker（#1942）：桌面弹层键盘闭环、与 UnitOptionPicker 联
   await page.reload();
   await expectAgeValue(page.locator('#healing-age'), '2');
 
-  // 390px 窄屏抽屉零溢出
+  // 390px 窄屏抽屉零溢出；紧凑布局先展开已收起的条件表单
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('healing-conditions-toggle').click();
+  await expect(page.getByTestId('healing-conditions-form')).toBeVisible();
   await page.locator('#healing-age').click();
   await expect(page.locator('.agep-panel')).toBeVisible();
   await expectNoHorizontalOverflow(page);
