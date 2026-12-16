@@ -33,7 +33,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
-        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue', 'goldTier', 'choiceGoldTiers', 'goldTierGaps', 'batchRoleOverrides'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -107,7 +107,8 @@ describe('Japanese champion-arbalester imperial formation candidate', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2109,
-    });
+      goldTier: 'balanced',
+});
     expect(hca).toEqual({
       id: HCA_ID,
       title: '长戟兵＋重装骑射手＋弹射器巨型投石机',
@@ -117,7 +118,8 @@ describe('Japanese champion-arbalester imperial formation candidate', () => {
 
       playbook: 'imperial-main-force',
       when: '有枪线、已养骑射且有空间才升长戟配重骑射。巨投拆防另占城堡，不挤占日本武士。城堡忙时冠军配劲弩仍是候选。',
-    });
+      goldTier: 'balanced',
+});
     expect(tower).toEqual({
       id: TOWER_ID,
       title: '射箭孔大型箭塔＋劲弩手＋轻型骑兵',
@@ -129,7 +131,8 @@ describe('Japanese champion-arbalester imperial formation candidate', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2109,
-    });
+      goldTier: 'balanced',
+});
     expect(candidate).toEqual({
       id: CANDIDATE_ID,
       title: CANDIDATE_TITLE,

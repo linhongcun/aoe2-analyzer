@@ -79,6 +79,7 @@ describe('Koreans war wagon formation weakness update', () => {
 
         playbook: 'imperial-main-force',
         reviewIssue: 2114,
+        goldTier: 'balanced',
       }),
     );
   });

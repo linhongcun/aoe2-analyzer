@@ -59,7 +59,8 @@ describe('Armenians composite bowman formation choice structure', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2092,
-    });
+      goldTier: 'balanced',
+});
   });
 
   it('projects unit entities in core then choice order with Armenian civ links and no support pivots', async () => {

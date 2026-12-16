@@ -70,7 +70,7 @@ export function FormationRosterCard({
   onEntityClick,
 }: FormationRosterCardProps) {
   const { route } = view;
-  const activeTier = evaluation.activeTier;
+  const rows = evaluation.rows;
   const pureChoice = !route.units.core.length && Boolean(route.units.choices?.length);
   const choiceKindLabel = pureChoice ? '主力方案' : '搭档方案';
   const matchedChoiceIndex = (route.units.choices ?? []).findIndex((group) => {
@@ -119,9 +119,9 @@ export function FormationRosterCard({
         </div>
       </div>
 
-      {activeTier ? (
+      {rows ? (
         <ul className="fm-roster-list" data-testid="fm-roster-list">
-          {activeTier.rows.map((row) => {
+          {rows.map((row) => {
             const unit = catalog.core.unitById[row.unitId];
             const building = unit?.b !== undefined ? catalog.core.buildingById[unit.b] : undefined;
             const entity: FormationEntityLink = {
@@ -186,6 +186,10 @@ export function FormationRosterCard({
       ) : (
         <p className="fm-roster-empty-note">请先修正总兵量或小队锁定，系统将重新分配每行人数。</p>
       )}
+
+      <p className="fm-roster-role-note" data-testid="fm-roster-role-note">
+        按兵种职责生成的整编基准（含少量拆防攻城支点），用于核费与 PK 参照，实战随战损微调
+      </p>
 
       <span className="sr-only" role="status" aria-live="polite" data-testid="fm-pick-live">
         {pickAnnouncement}

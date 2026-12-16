@@ -12,6 +12,7 @@ import { formationAnchor } from '../../../domain/formationRoute';
 import { Icon } from '../../../shared/ui/Icon';
 import type { useFormationsBatchControls } from '../logic/useFormationsBatchControls';
 import type { useFormationsEnemyControls } from '../logic/useFormationsEnemyControls';
+import type { useFormationGoldTierSwitch } from '../logic/useFormationGoldTierSwitch';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
 import { FormationAdviceCard } from './FormationAdviceCard';
 import { FormationBatchCostCard } from './FormationBatchCostCard';
@@ -24,6 +25,7 @@ import { FormationTakeawayCard, type RememberEntityFn } from './FormationTakeawa
 
 type EnemyControls = ReturnType<typeof useFormationsEnemyControls>;
 type BatchControls = ReturnType<typeof useFormationsBatchControls>;
+type GoldTierControls = ReturnType<typeof useFormationGoldTierSwitch>;
 
 interface FormationRoutePanelProps {
   readonly route: CivFormationRoute;
@@ -50,6 +52,7 @@ interface FormationRoutePanelProps {
   readonly onSelectGroup: (groupIndex: number, unitIds: readonly number[], unitNames: string) => void;
   readonly enemyControls: EnemyControls;
   readonly batchControls: BatchControls;
+  readonly goldTierControls: GoldTierControls;
 }
 
 function UnavailableEntityLinks({
@@ -108,6 +111,7 @@ export function FormationRoutePanel({
   onSelectGroup,
   enemyControls,
   batchControls,
+  goldTierControls,
 }: FormationRoutePanelProps) {
   const anchor = formationAnchor(route.id);
   const panelProps = multiRoute ? { id: formationPanelId(route.id), role: 'tabpanel' as const, 'aria-labelledby': formationTabId(route.id) } : {};
@@ -162,6 +166,7 @@ export function FormationRoutePanel({
             <FormationAdviceCard
               directed={directed}
               catalog={catalog}
+              lowTierGoldWarning={batch?.lowTierGoldWarning}
               headingRef={adviceHeadingRef}
               announcement={adviceAnnouncement}
               onAdopt={enemyControls.handleAdoptProposal}
@@ -204,19 +209,16 @@ export function FormationRoutePanel({
           )}
         </div>
 
-        <aside className="formation-side-column" aria-label="档位与成型费用">
-          {evaluation && (
+        <aside className="formation-side-column" aria-label={route.age === 4 ? '黄金档位与成型费用' : '成型费用'}>
+          {evaluation && route.age === 4 && batch?.goldTiers && (
             <FormationGoldTiersPanel
               evaluation={evaluation}
+              goldTiers={batch.goldTiers}
               projectionPending={projectionPending}
-              shiftDraft={batchControls.shiftDraft}
-              shiftDraftError={batchControls.shiftDraftError}
-              hasTotalError={Boolean(batchControls.totalDraftError)}
-              announcement={batchControls.batchAnnouncement}
-              onShiftInputChange={batchControls.handleShiftInputChange}
-              onStepShift={batchControls.handleStepShift}
-              onResetShiftToOne={batchControls.handleResetShiftToOne}
-              onSelectTier={batchControls.handleSelectTier}
+              editorOpen={editorOpen}
+              hasTotalError={Boolean(batchControls.totalDraftError || evaluation.inPlaceError?.kind === 'total-out-of-range')}
+              receipts={goldTierControls.tierReceipts}
+              onSelectTier={goldTierControls.handleSelectTier}
             />
           )}
 
@@ -227,7 +229,7 @@ export function FormationRoutePanel({
               evaluation={evaluation}
               trainTotal={batch.trainTotal}
               projectionPending={projectionPending}
-              hasLocalDraftError={Boolean(batchControls.totalDraftError || batchControls.shiftDraftError)}
+              hasLocalDraftError={Boolean(batchControls.totalDraftError)}
               batchCostOpen={batchCostOpen}
               totalDraft={batchControls.totalDraft}
               totalDraftError={batchControls.totalDraftError}
@@ -238,6 +240,7 @@ export function FormationRoutePanel({
               onToggleUnlockTech={batchControls.handleToggleUnlockTech}
               onToggleCostTech={batchControls.handleToggleCostTech}
               onEntityClick={onEntityClick}
+              announcement={batchControls.batchAnnouncement}
             />
           )}
         </aside>
@@ -252,7 +255,7 @@ export function FormationRoutePanel({
               catalog={catalog}
               editorOpen={editorOpen}
               projectionPending={projectionPending}
-              hasLocalDraftError={Boolean(batchControls.totalDraftError || batchControls.shiftDraftError)}
+              hasLocalDraftError={Boolean(batchControls.totalDraftError)}
               costNotesOpen={costNotesOpen}
               onCostNotesOpenChange={onCostNotesOpenChange}
               onToggleExample={enemyControls.handleToggleExample}

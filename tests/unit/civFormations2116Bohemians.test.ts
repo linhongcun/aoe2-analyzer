@@ -88,7 +88,8 @@ describe('Bohemians halberdier arbalester artillery formation addition', () => {
 
         playbook: 'imperial-main-force',
         when: '敌步兵多先化学接火枪，长戟保护，固定阵地再加炮。强弓能压火枪且存弓多时走原单弓炮组。炮种按实际升级，不重复计化学。',
-      }),
+        goldTier: 'balanced',
+}),
     );
     expect(HANDCANNON_WEAKNESS).toHaveLength(28);
     expect(artillery).toEqual({
@@ -100,7 +101,8 @@ describe('Bohemians halberdier arbalester artillery formation addition', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2116,
-    });
+      goldTier: 'balanced',
+});
     expect([ARTILLERY_TITLE, ARTILLERY_WEAKNESS].map((text) => text.length)).toEqual([15, 50]);
     expect(formationWeaknessLock[ARTILLERY_ID]).toBe(ARTILLERY_WEAKNESS);
     expect('buildings' in artillery).toBe(false);

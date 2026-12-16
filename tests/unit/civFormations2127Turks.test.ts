@@ -89,7 +89,8 @@ describe('Turks hussar handcannon weakness update', () => {
 
       playbook: 'imperial-main-force',
       when: '已有火枪留住，翼骑挡侧，手推炮按推进开。游侠配掷矛且金够才换重装骆驼；长戟护弓时有退路才用已有西帕希骑射。',
-    });
+      goldTier: 'balanced',
+});
     expect(sipahi).toEqual({
       id: SIPAHI_ID,
       title: '西帕希重装骑射手＋翼骑兵',
@@ -99,7 +100,8 @@ describe('Turks hussar handcannon weakness update', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2127,
-    });
+      goldTier: 'balanced',
+});
     expect(existing).toEqual({
       id: EXISTING_ID,
       title: '已有基础的选择：重装骑射手或精锐苏丹亲兵',
@@ -109,7 +111,8 @@ describe('Turks hussar handcannon weakness update', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2127,
-    });
+      goldTier: 'balanced',
+});
     expect(HANDCANNON_WEAKNESS).toHaveLength(54);
     expect(formationWeaknessLock[HANDCANNON_ID]).toBe(HANDCANNON_WEAKNESS);
   });

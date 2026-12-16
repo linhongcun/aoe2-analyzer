@@ -16,6 +16,7 @@ import { InvalidAdjustmentBanner, InvalidBatchLinkBanner, InvalidEnemyBanner } f
 import { buildDisplayedFormationShareParams, enemyToSearchParams } from './logic/formationQueryParams';
 import { useFormationsBatchControls } from './logic/useFormationsBatchControls';
 import { useFormationsEnemyControls, type PendingFormationFocusRequest } from './logic/useFormationsEnemyControls';
+import { useFormationGoldTierSwitch } from './logic/useFormationGoldTierSwitch';
 import { useFormationsOrigin, type FormationAge } from './logic/useFormationsOrigin';
 import { useFormationsProjection } from './logic/useFormationsProjection';
 import { useFormationAgeViewport } from './logic/useFormationAgeViewport';
@@ -28,6 +29,7 @@ import './formations-enemy.css';
 import './formations-path.css';
 import './formations-batch.css';
 import './formations-focus.css';
+import './formations-gold-tiers.css';
 import './formations-age.css';
 
 const AGE_FULL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
@@ -75,7 +77,7 @@ export default function FormationsPage() {
   } = proj;
 
   useEffect(() => {
-    if (queryState.kind !== 'civ' || !queryState.needsCanonicalize) return;
+    if (!queryState.needsCanonicalize || queryState.canonicalSearch === undefined) return;
     navigate({ pathname: '/formations', search: queryState.canonicalSearch }, { replace: true, state: location.state });
   }, [location.state, navigate, queryState]);
 
@@ -142,7 +144,8 @@ export default function FormationsPage() {
   } = ageViewport;
 
   const effectiveDisplayedBundle = pendingAgeTransition ? activeBundle : displayedBundle;
-  const resultProj = pendingAgeTransition ? { ...proj, displayedBundle: effectiveDisplayedBundle } : proj;
+  const effectiveProjectionPending = pendingAgeTransition ? false : projectionPending;
+  const resultProj = pendingAgeTransition ? { ...proj, displayedBundle: effectiveDisplayedBundle, projectionPending: false } : proj;
 
   const { capture: captureReplaceAnchor, markEditorOpen: markReplaceEditorOpen } = useFormationReplaceAnchor({
     rootRef,
@@ -202,9 +205,9 @@ export default function FormationsPage() {
   }, [effectiveDisplayedBundle, entityReturn.ownsRestore, location.key, navigationType, stateFocusRouteId]);
 
   const navigateRouteParams = useCallback(
-    (params: FormationsSearchParams, replace = true, state: unknown = location.state) => {
+    (params: FormationsSearchParams, replace = true, state: unknown = location.state, options?: { skipReplaceAnchor?: boolean }) => {
       const nextSearch = buildFormationsSearch(params);
-      if (replace) captureReplaceAnchor(nextSearch);
+      if (replace && !options?.skipReplaceAnchor) captureReplaceAnchor(nextSearch);
       navigate(`/formations${nextSearch}`, { replace, state });
     },
     [captureReplaceAnchor, location.state, navigate],
@@ -236,6 +239,23 @@ export default function FormationsPage() {
     editorSavedScrollYRef,
     setEditorOpen,
     setAdviceAnnouncement,
+  });
+
+  const goldTierControls = useFormationGoldTierSwitch({
+    search: location.search,
+    locationState: location.state,
+    navigationType,
+    displayedBundle: effectiveDisplayedBundle,
+    activeBundle,
+    projectionPending: effectiveProjectionPending,
+    editorOpen,
+    hasTotalError: Boolean(
+      batchControls.totalDraftError || effectiveDisplayedBundle?.batch?.evaluation.inPlaceError?.kind === 'total-out-of-range',
+    ),
+    clearPreAdoptSnapshot,
+    clearTotalDraft: batchControls.clearTotalDraft,
+    setBatchAnnouncement: batchControls.setBatchAnnouncement,
+    navigateRouteParams,
   });
 
   const keptTotalParam = useCallback((): Partial<FormationsSearchParams> => {
@@ -416,11 +436,11 @@ export default function FormationsPage() {
   });
 
   const copyDisabled = Boolean(
-    !activeCiv || !activeRoute || !effectiveDisplayedBundle || editorOpen || hasConflict || batchControls.hasLocalDraftError || projectionPending,
+    !activeCiv || !activeRoute || !effectiveDisplayedBundle || editorOpen || hasConflict || batchControls.hasLocalDraftError || effectiveProjectionPending,
   );
   const copyDisabledHint = editorOpen
     ? '先提交或取消具体敌情'
-    : projectionPending
+    : effectiveProjectionPending
       ? '正在核对兵种和训练费，完成后再复制链接'
       : !activeCiv || !activeRoute || !effectiveDisplayedBundle
         ? '请先选择有效路线'
@@ -453,6 +473,7 @@ export default function FormationsPage() {
       onSelectGroup={handleSelectGroup}
       enemyControls={enemyControls}
       batchControls={batchControls}
+      goldTierControls={goldTierControls}
     />
   );
 
@@ -482,7 +503,8 @@ export default function FormationsPage() {
       {helpOpen && (
         <section id="fm-help-panel" className="fm-help-panel ds-panel" data-testid="fm-help-panel" aria-label="使用说明">
           <p>
-            适用于一对一常规陆战。先选我方文明，在阵容卡顶部切换时代。切换时代只保留我方文明，更换我方文明只保留时代。只填看到的敌情，确认建议后再选用调整。黄金档位按相同兵量比较，金差以均衡档为准。
+            适用于一对一常规陆战。先选我方文明，在阵容卡顶部切换时代。切换时代只保留我方文明，更换我方文明只保留时代。只填看到的敌情，确认建议后再选用调整。
+            {effectiveAge === 4 ? '黄金档位切换整套阵容。金差按相同兵量与当前方案比较。' : '按节奏与对手反制选线，帝王时代提供黄金档位切换。'}
           </p>
           <button type="button" className="fm-btn fm-btn-sm" onClick={() => setHelpOpen(false)}>
             收起说明
@@ -504,6 +526,7 @@ export default function FormationsPage() {
 
       <FormationsConditionBar
         activeCivEn={activeCivEn}
+        effectiveAge={effectiveAge}
         activeCiv={activeCiv}
         civInvalid={queryState.kind === 'invalid-civ'}
         enemyCivEn={enemyPickerValue}

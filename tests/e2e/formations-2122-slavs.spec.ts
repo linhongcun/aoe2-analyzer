@@ -37,8 +37,8 @@ const ROUTES: readonly RouteDef[] = [
     title: FIRST_TITLE,
     weakness: FIRST_WEAKNESS,
     rows: [
-      { uid: '878', qty: '15' },
-      { uid: '542', qty: '15' },
+      { uid: '878', qty: '20' },
+      { uid: '542', qty: '10' },
     ],
     productionRows: [
       { unit: 878, building: 82, count: '1' },
@@ -50,9 +50,9 @@ const ROUTES: readonly RouteDef[] = [
     title: SECOND_TITLE,
     weakness: SECOND_WEAKNESS,
     rows: [
-      { uid: '567', qty: '10' },
-      { uid: '441', qty: '10' },
-      { uid: '588', qty: '10' },
+      { uid: '567', qty: '12' },
+      { uid: '441', qty: '12' },
+      { uid: '588', qty: '6' },
     ],
     productionRows: [
       { unit: 567, building: 12, count: '1' },
@@ -65,8 +65,8 @@ const ROUTES: readonly RouteDef[] = [
     title: THIRD_TITLE,
     weakness: THIRD_WEAKNESS,
     rows: [
-      { uid: '359', qty: '15' },
-      { uid: '542', qty: '15' },
+      { uid: '359', qty: '20' },
+      { uid: '542', qty: '10' },
     ],
     productionRows: [
       { unit: 359, building: 12, count: '1' },
@@ -315,12 +315,12 @@ test('斯拉夫首卡混编手换掷矛后 377 失效，两宽分别覆盖移除
     await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '精锐掷矛手', '6');
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '878');
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '6');
-    await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-    await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+    await expect(page.locator('#mix-a-qty-0')).toHaveValue('20');
+    await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
     let edited = decodeMixedDuel(hashParams(page));
     expect(edited.input.a.rows).toEqual([
-      { uid: '878', qty: '15' },
-      { uid: '6', qty: '15' },
+      { uid: '878', qty: '20' },
+      { uid: '6', qty: '10' },
     ]);
     await expect(page.locator('.mix-error h2').filter({ hasText: '请修正配置后再计算' })).toBeVisible();
     await expect(page.getByRole('button', { name: calculateName, exact: true })).toBeDisabled();
@@ -339,8 +339,8 @@ test('斯拉夫首卡混编手换掷矛后 377 失效，两宽分别覆盖移除
     edited = decodeMixedDuel(hashParams(page));
     expect(edited.input.a.techs).not.toContain('377');
     expect(edited.input.a.rows).toEqual([
-      { uid: '878', qty: '15' },
-      { uid: '6', qty: '15' },
+      { uid: '878', qty: '20' },
+      { uid: '6', qty: '10' },
     ]);
     await expect(page.locator('.mix-error h2').filter({ hasText: '请修正配置后再计算' })).toHaveCount(0);
     const calculate = page.getByRole('button', { name: calculateName, exact: true });

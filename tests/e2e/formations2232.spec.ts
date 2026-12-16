@@ -1,48 +1,35 @@
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
-import {
-  applyTheme,
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  hashParams,
-  test,
-} from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test } from './fixtures';
 
 const DESKTOP = { width: 1280, height: 900 };
 const MOBILE = { width: 390, height: 844 };
 
-test('法兰克 30 名主流程：试换 1/5、省金 10+20、核费与 PK 落点及返回保态', async ({ page, openHash }) => {
+test('法兰克帝王三档主流程：切高金 569+531、核费与 PK 落点及返回保态', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   const url = '/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&ec=Japanese&ea=4&enemy=283.359&partner=known';
   await openHash(url, { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'light' });
 
-  await expect(page.getByTestId('fm-tier-gold-high')).toContainText('400 金');
-  await expect(page.getByTestId('fm-tier-gold-base')).toContainText('375 金');
-  await expect(page.getByTestId('fm-tier-gold-low')).toContainText('350 金');
-  await expect(page.getByTestId('fm-tier-share-base')).toHaveText('用金占比 15.625%');
+  await expect(page.getByTestId('fm-tier-gold-high')).toContainText('1,500 金');
+  await expect(page.getByTestId('fm-tier-gold-balanced')).toContainText('375 金');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('暂未收录');
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-disabled', 'true');
 
-  await page.getByTestId('fm-shift-input').fill('5');
-  await expect(page).toHaveURL(/k=5/);
-  await expect(page.getByTestId('fm-tier-gold-high')).toContainText('500 金');
-  await expect(page.getByTestId('fm-tier-gold-base')).toContainText('375 金');
-  await expect(page.getByTestId('fm-tier-gold-low')).toContainText('250 金');
-
-  await page.getByTestId('fm-tier-card-low').click();
-  await expect(page).toHaveURL(/tier=low/);
-  await expect(page.getByTestId('fm-roster-qty-531')).toContainText('10 名');
-  await expect(page.getByTestId('fm-roster-qty-546')).toContainText('20 名');
-  await expect(page.getByTestId('fm-tier-card-low')).toContainText('较均衡 −125 金');
-  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('fm-tier-card-high').click();
+  await expect(page).toHaveURL(/route=franks-paladin-skirmisher&pick=531/);
+  await expect(page).toHaveURL(/ec=Japanese/);
+  await expect(page.getByTestId('fm-roster-qty-569')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-531')).toContainText('15 名');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-high')).toBeFocused({ timeout: 10_000 });
 
   await page.getByTestId('fm-batch-cost-toggle').click();
   await expect(page.getByTestId('fm-batch-cost-details')).toBeVisible();
 
   await page.locator('#fm-train-total').click();
   await expect(page).toHaveURL(/#\/production\?.*mode=train-total/);
-  expect(hashParams(page).get('units')).toBe('531:10,546:20');
+  expect(hashParams(page).get('units')).toBe('569:15,531:15');
   await page.goBack();
-  await expect(page).toHaveURL(/tier=low/);
+  await expect(page).toHaveURL(/route=franks-paladin-skirmisher&pick=531/);
   await expect(page.locator('#fm-train-total')).toBeFocused({ timeout: 10_000 });
   await expect(page.getByTestId('fm-batch-cost-details')).toBeVisible();
 
@@ -51,8 +38,8 @@ test('法兰克 30 名主流程：试换 1/5、省金 10+20、核费与 PK 落�
   const landed = decodeMixedDuel(hashParams(page));
   expect(landed.errors).toEqual([]);
   expect(landed.input.a.rows).toEqual([
-    { uid: '531', qty: '10' },
-    { uid: '546', qty: '20' },
+    { uid: '569', qty: '15' },
+    { uid: '531', qty: '15' },
   ]);
   expect(landed.input.b.rows).toEqual([
     { uid: '283', qty: '10' },
@@ -61,42 +48,40 @@ test('法兰克 30 名主流程：试换 1/5、省金 10+20、核费与 PK 落�
   await page.locator('#mix-a-qty-0').fill('18');
   await page.locator('#mix-a-qty-0').press('Enter');
   await page.goBack();
-  await expect(page.getByTestId('fm-roster-qty-531')).toContainText('10 名');
+  await expect(page.getByTestId('fm-roster-qty-569')).toContainText('15 名');
   await expect(page.locator('#fm-duel')).toBeFocused({ timeout: 10_000 });
 });
 
-test('图皮整批余出流程：k=1 仅两档与建议步长 2、k=4 省金 11+19 核费留余与 PK 派 30', async ({ page, openHash }) => {
+test('图皮整批余出流程：默认 15+15 核费留余 1 名且 PK 只派 30', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   const url = '/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier&ec=Franks&ea=4&enemy=569&partner=none';
   await openHash(url, { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'light' });
 
-  await expect(page.getByTestId('fm-tier-card-high')).toHaveCount(0);
-  await expect(page.getByTestId('fm-tier-card-base')).toHaveCount(1);
-  await expect(page.getByTestId('fm-tier-card-low')).toHaveCount(1);
-  await expect(page.getByTestId('fm-tiers-suggest-k')).toContainText('试换 2 名可比较更多档位');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-high')).toContainText('暂未收录');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('暂未收录');
 
-  await page.getByTestId('fm-shift-input').fill('4');
-  await expect(page.getByTestId('fm-tier-card-high')).toHaveCount(1);
-  await page.getByTestId('fm-tier-card-low').click();
-  await expect(page.getByTestId('fm-roster-qty-2581')).toContainText('11 名');
-  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('19 名');
-  await expect(page.getByTestId('fm-batch-total-food')).toContainText('665 食');
-  await expect(page.getByTestId('fm-batch-total-wood')).toContainText('715 木');
-  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('270 金');
+  await expect(page.getByTestId('fm-roster-qty-2581')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-food')).toContainText('525 食');
+  await expect(page.getByTestId('fm-batch-total-wood')).toContainText('695 木');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('360 金');
   await expect(page.getByTestId('fm-cost-surplus-note')).toContainText('实际训练 31 名');
   await expect(page.getByTestId('fm-cost-surplus-note')).toContainText('多出的 1 名留队，不进 PK');
 
   await page.locator('#fm-train-total').click();
   await expect(page).toHaveURL(/#\/production\?.*mode=train-total/);
-  expect(hashParams(page).get('units')).toBe('2581:11,359:19');
+  expect(hashParams(page).get('units')).toBe('2581:15,359:15');
   await page.goBack();
 
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   const duel = decodeMixedDuel(hashParams(page));
   expect(duel.input.a.rows).toEqual([
-    { uid: '2581', qty: '11' },
-    { uid: '359', qty: '19' },
+    { uid: '2581', qty: '15' },
+    { uid: '359', qty: '15' },
   ]);
 });
 
@@ -141,11 +126,11 @@ test('小队锁定、撤销快照、清空敌情保留与失锁清理零误报�
   await expect(page).not.toHaveURL(/lock=/);
   await expect(page.getByTestId('fm-invalid-batch-banner')).toHaveCount(0);
 
-  // 无锁状态下（30 名 k=5 省金 10+15+5），清空敌情完整保留配比
-  await openHash(`${turksUrl}&k=5&tier=low`, { ready: '[data-testid="fm-roster-card"]' });
+  // 无锁状态下清空敌情完整保留已采纳配比
+  await openHash(turksUrl, { ready: '[data-testid="fm-roster-card"]' });
   await page.getByTestId('fm-clear-enemy').click();
   await expect(page).toHaveURL(/hold=330\.5\.36/);
-  await expect(page).toHaveURL(/tier=low/);
+  await expect(page).not.toHaveURL(/[?&](?:k|tier|roster)=/);
   await expect(page.getByTestId('fm-invalid-batch-banner')).toHaveCount(0);
 
   // 亚美尼亚采用 1802+567 + 921 -> 撤销恢复采用前配比且无 567/921 残留
@@ -167,8 +152,8 @@ test('撒克逊人巨投例外与生产弹层 replace+push 返回聚焦闭环、
   const saxonUrl = '/formations?civ=Saxons&age=4&route=saxons-retainer-tower&ec=Franks&ea=4&enemy=569&partner=none';
   await openHash(saxonUrl, { ready: '#fm-duel', viewport: DESKTOP, theme: 'light' });
   await expect(page.locator('#fm-duel')).toContainText('仅测野战单位');
-  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机 15 名不支持 PK');
-  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('只送 15 名野战单位');
+  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机 2 名不支持 PK');
+  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('只送 28 名野战单位');
 
   await page.getByTestId('fm-batch-cost-toggle').click();
   await expect(page.getByTestId('fm-batch-cost-details')).toBeVisible();
@@ -262,17 +247,17 @@ test('付费解锁门控、马普切 1380 估算降级、二类越界与三类�
   await expect(page.locator('#fm-duel')).toBeEnabled();
   await expect(page.locator('#fm-production-confirm')).toBeEnabled();
 
-  // 二类原位越界：n=30, k=5 改 n=8 触发原位报错（不弹坏链横幅）
-  await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&n=8&k=5', {
-    ready: '[data-testid="fm-shift-error"]',
+  // 二类原位越界：n=1 触发原位报错（不弹坏链横幅）
+  await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&n=1', {
+    ready: '[data-testid="fm-total-error"]',
   });
   await expect(page.getByTestId('fm-invalid-batch-banner')).toHaveCount(0);
-  await expect(page.getByTestId('fm-shift-error')).toContainText('可试换 1–3 名');
-  await page.getByTestId('fm-reset-shift').click();
-  await expect(page.getByTestId('fm-shift-error')).toHaveCount(0);
+  await expect(page.getByTestId('fm-total-error')).toContainText('总兵量须为 2–200 的整数');
+  await page.getByTestId('fm-fix-total').click();
+  await expect(page.getByTestId('fm-total-error')).toHaveCount(0);
 
   // 三类坏链恢复与损坏 queue 独立隔离
-  await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&n=30&roster=546:15,531:15', {
+  await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&n=30&lock=36:15', {
     ready: '[data-testid="fm-invalid-batch-banner"]',
   });
   await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
@@ -289,7 +274,7 @@ test('付费解锁门控、马普切 1380 估算降级、二类越界与三类�
 
 test('1280/390/360 浅深双主题核心态、展开核费与弹层态 Axe WCAG 2A/2AA/2.1A/2.1AA 0 违规', async ({ page, openHash }) => {
   test.setTimeout(240_000);
-  const url = '/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&ec=Japanese&ea=4&enemy=283.359&partner=known&k=5&tier=low&roster=531:10,546:20';
+  const url = '/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&ec=Japanese&ea=4&enemy=283.359&partner=known&n=32';
   for (const viewport of [DESKTOP, MOBILE, { width: 360, height: 844 }]) {
     for (const theme of ['light', 'dark'] as const) {
       await openHash(url, { ready: '[data-testid="fm-gold-tiers-panel"]', viewport, theme, waitFonts: true });

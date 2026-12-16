@@ -86,7 +86,8 @@ describe('Poles obuch-arbalest candidate formation', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2091,
-    });
+      goldTier: 'balanced',
+});
     expect(arbalestWinged).toEqual({
       id: 'poles-arbalest-winged-hussar',
       title: '劲弩手＋波兰翼骑',
@@ -96,7 +97,8 @@ describe('Poles obuch-arbalest candidate formation', () => {
 
       playbook: 'imperial-main-force',
       when: '保已有弩群、需机动时转翼骑配劲弩。贵族特权不折翼骑；列克提克遗产另研。没弓基础先沿用骑士，别套游侠或长戟。',
-    });
+      goldTier: 'balanced',
+});
     expect(discountKnights).toEqual({
       id: 'poles-discount-knights',
       title: '贵族特权骑士/重装骑士海＋支援',

@@ -94,7 +94,9 @@ describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
       weakness: FIRST_WEAKNESS,
       playbook: 'imperial-main-force',
       reviewIssue: 2122,
-    });
+      goldTier: 'high',
+      choiceGoldTiers: ['high', 'balanced'],
+});
     expect(second).toEqual({
       id: SECOND_ID,
       title: SECOND_TITLE,
@@ -103,7 +105,8 @@ describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
       weakness: SECOND_WEAKNESS,
       playbook: 'imperial-main-force',
       reviewIssue: 2122,
-    });
+      goldTier: 'high',
+});
     expect(third).toEqual({
       id: THIRD_ID,
       title: THIRD_TITLE,
@@ -112,7 +115,8 @@ describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
       weakness: THIRD_WEAKNESS,
       playbook: 'imperial-main-force',
       when: '已有弩炮先升重弩，骑能直冲改长戟守线。需要机动且城堡可续才换贵族铁骑。弩炮有折扣仍耗木金，怕远程压阵。',
-    });
+      goldTier: 'balanced',
+});
     expect([FIRST_TITLE, FIRST_WEAKNESS, THIRD_TITLE, THIRD_WEAKNESS].map((text) => text.length)).toEqual([17, 43, 10, 33]);
     expect(slavs.routes.flatMap((route) => [route.candidate, route.techs, route.buildings])).toEqual([
       undefined,

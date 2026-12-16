@@ -135,9 +135,9 @@ test('土耳其游侠配掷矛与纯骑/护弓分开、反向行序6.569、两�
     age: '4',
     techs: [],
     rows: [
-      { uid: '330', qty: '10' },
-      { uid: '5', qty: '10' },
-      { uid: '36', qty: '10' },
+      { uid: '330', qty: '14' },
+      { uid: '5', qty: '14' },
+      { uid: '36', qty: '2' },
     ],
   });
   expect(landedDuel.input.b).toMatchObject({
@@ -228,7 +228,7 @@ test('亚美尼亚1802/359/567/921分两步、勃艮第/印度斯坦、跨代、
   // 4. 西西里无 act 独立 field=1 停 331，及敌方 Franks 569+331 显式阻断 PK 不测成纯 569
   await openHash('/formations?civ=Sicilians&age=4&route=sicilians-serjeant-light-cavalry&kind=skirm&eg=1', { ready: '#fm-duel' });
   await expect(page.locator('#fm-duel')).toBeEnabled();
-  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机 10 名不支持 PK');
+  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机 2 名不支持 PK');
   await page.getByTestId('fm-toggle-field-drop').click();
   await expect(page).toHaveURL(/field=1/);
   expect(await readConfirmedProductionHref(page)).not.toContain('331');

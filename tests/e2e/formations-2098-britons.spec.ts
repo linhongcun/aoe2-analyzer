@@ -85,7 +85,9 @@ function expectBritonsDuelQuery(params: URLSearchParams, route: BritonsRoute): v
   expect(decoded.input.a.civ).toBe('Britons');
   expect(decoded.input.a.age).toBe(String(route.age));
   expect(decoded.input.a.techs).toEqual([]);
-  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.length)[idx]! })));
+  expect(decoded.input.a.rows).toEqual(
+    route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.map(({ id }) => id))[idx]! })),
+  );
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('41');
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('331');
   expect(decoded.input.a.buildings).toBeUndefined();
@@ -357,7 +359,7 @@ test('不列颠三路线单位 PK 与持续生产实点带入、参数解码和�
     await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Britons');
     await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', String(route.age));
     await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(route.units.length);
-    const expectedQtys = expectedBaselineQtys(route.units.length);
+    const expectedQtys = expectedBaselineQtys(route.units.map(({ id }) => id));
     for (const [index, unit] of route.units.entries()) {
       await expect(page.locator(`#mix-a-unit-${index}`)).toHaveAttribute('data-value', String(unit.id));
       await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(expectedQtys[index]!);

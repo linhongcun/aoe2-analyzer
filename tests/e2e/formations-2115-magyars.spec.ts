@@ -42,8 +42,8 @@ function expectMagyarsDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '871', qty: '10' },
-    { uid: '474', qty: '10' },
+    { uid: '871', qty: '14' },
+    { uid: '474', qty: '14' },
   ]);
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('331');
   expect(decoded.input.a.buildings).toBeUndefined();
@@ -193,8 +193,8 @@ test('马扎尔双工具默认带入：PK 排除巨投、生产三行且 techs �
   expectMagyarsDuelQuery(hashParams(page));
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '871');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '474');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('14');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('14');
   await expect(page.locator('#mix-a-unit-2')).toHaveCount(0);
   expect(hashParams(page).get('ma') ?? '').not.toContain('331');
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);

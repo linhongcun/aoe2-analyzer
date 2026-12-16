@@ -22,16 +22,16 @@ const REGRESSIONS = [
   {
     id: SAMURAI_ID,
     duelRows: [
-      { uid: '560', qty: '10' },
-      { uid: '546', qty: '10' },
+      { uid: '560', qty: '14' },
+      { uid: '546', qty: '14' },
     ],
     productionRows: '560:82:1,546:101:1,331:82:1',
   },
   {
     id: HCA_ID,
     duelRows: [
-      { uid: '359', qty: '10' },
-      { uid: '474', qty: '10' },
+      { uid: '359', qty: '14' },
+      { uid: '474', qty: '14' },
     ],
     productionRows: '359:12:1,474:87:1,331:82:1',
   },

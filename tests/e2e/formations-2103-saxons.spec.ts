@@ -395,7 +395,7 @@ test('撒克逊四路线双工具实点带入、首卡预算数量与守塔巨�
       ]);
       expect(side.techs).not.toContain('1464');
     } else {
-      const qty = route.production.length === 1 ? '30' : '15';
+      const qty = route.production.length === 1 ? '30' : '28';
       expect(side.rows).toEqual([{ uid: route.uid, qty }]);
       expect(side.rows.map((r) => r.uid)).not.toContain('331');
     }

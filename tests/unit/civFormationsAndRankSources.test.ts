@@ -60,7 +60,7 @@ const pair = <C extends Parameters<typeof quantizeRankMetric>[0]>({ col, before,
 function canonical(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(canonical);
   if (v && typeof v === 'object') {
-    return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key)).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, canonical(x)]));
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue', 'goldTier', 'choiceGoldTiers', 'goldTierGaps', 'batchRoleOverrides'].includes(key)).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, canonical(x)]));
   }
   return v;
 }
@@ -69,7 +69,7 @@ function expectNonWeaknessRoute(civ: string, index: number, order: string[], exp
   const legacyRoutes = legacyFormationRoutes(byCiv.get(civ)?.routes ?? []);
   expect(legacyRoutes.map((route) => route.id)).toEqual(order);
   const route = legacyRoutes[index];
-  const legacyShape = Object.fromEntries(Object.entries(route ?? {}).filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key)));
+  const legacyShape = Object.fromEntries(Object.entries(route ?? {}).filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue', 'goldTier', 'choiceGoldTiers', 'goldTierGaps', 'batchRoleOverrides'].includes(key)));
   expect(Object.keys(legacyShape).sort()).toEqual([...Object.keys(expected), 'weakness'].sort());
   expect(Object.keys(route?.units ?? {}).sort()).toEqual(Object.keys(expected.units).sort());
   expect(legacyShape).toEqual({ ...expected, weakness: route?.weakness });

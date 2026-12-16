@@ -3,7 +3,7 @@ import { civByEn, civs } from '../../../data';
 import type { DirectedActionSelection } from '../../../domain/civFormations';
 import type { EnemyIntel } from '../../../domain/formationEnemyCatalog';
 import { parseFormationsQuery, type FormationBatchQuery, type FormationQueueQuery } from '../../../domain/formationRoute';
-import { FORMATION_BATCH_DEFAULT_SHIFT, FORMATION_BATCH_DEFAULT_TOTAL } from '../../../domain/formationBatchAlloc';
+import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../../domain/formationBatchAlloc';
 import { useCoreTrees, useLazyResource } from '../../../shared/utils/useCoreTrees';
 import { serializeActionKey, serializeBatchKey, serializeEnemyKey, serializeQueueKey } from './formationQueryParams';
 import {
@@ -11,6 +11,7 @@ import {
   clearCachedProjectedRoutes,
   formationProjectionKey,
   getCachedProjectedBundle,
+  getLastCachedAgeBundle,
   getLastCachedRouteBundle,
   loadCivFormations,
   projectFormationWithEnemyCached,
@@ -24,11 +25,7 @@ const DEFAULT_BATCH_QUERY: FormationBatchQuery = {
   kind: 'valid',
   values: {
     total: FORMATION_BATCH_DEFAULT_TOTAL,
-    shift: FORMATION_BATCH_DEFAULT_SHIFT,
-    tier: 'base',
     hasExplicitTotal: false,
-    hasExplicitShift: false,
-    hasExplicitTier: false,
   },
 };
 const DEFAULT_QUEUE_QUERY: FormationQueueQuery = { kind: 'default' };
@@ -75,7 +72,19 @@ export function useFormationsProjection(search: string) {
     if (coreError && !corePending) retryCore();
     if (treesError && !treesPending) retryTrees();
     if (formationsError && !formationsPending) retryFormationsMod();
-  }, [activeCivEn, shouldLoad, coreError, corePending, retryCore, treesError, treesPending, retryTrees, formationsError, formationsPending, retryFormationsMod]);
+  }, [
+    activeCivEn,
+    shouldLoad,
+    coreError,
+    corePending,
+    retryCore,
+    treesError,
+    treesPending,
+    retryTrees,
+    formationsError,
+    formationsPending,
+    retryFormationsMod,
+  ]);
 
   const catalog = useMemo(() => (coreRes.data && treesRes.data ? { core: coreRes.data, trees: treesRes.data } : null), [coreRes.data, treesRes.data]);
   const allRoutes = useMemo(
@@ -207,9 +216,8 @@ export function useFormationsProjection(search: string) {
 
   const activeBundle = cachedBundle ?? (projection.key === projectionKey ? projection.bundle : null);
   useEffect(() => {
-    if (activeBundle && activeCivEn && activeRoute && catalog) {
-      recordLastRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, activeBundle, catalog);
-    }
+    if (!activeBundle || !activeCivEn || !activeRoute || !catalog) return;
+    recordLastRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, activeBundle, catalog);
   }, [activeBundle, activeCivEn, activeRoute, catalog]);
 
   const previousPrefix = activeCivEn && activeRoute ? `${activeCivEn}|${activeRoute.age}|${activeRoute.id}|` : '';
@@ -221,8 +229,17 @@ export function useFormationsProjection(search: string) {
           ? (getLastCachedRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, catalog) ?? null)
           : null
       : null;
-  const displayedBundle = activeBundle ?? pendingSameRouteBundle;
-  const projectionPending = Boolean(!activeBundle && pendingSameRouteBundle);
+  const agePrefix = activeCivEn && activeRoute ? `${activeCivEn}|${activeRoute.age}|` : '';
+  const pendingSameAgeBundle =
+    !activeBundle && activeRoute && agePrefix
+      ? projection.bundle && projection.key.startsWith(agePrefix)
+        ? projection.bundle
+        : catalog
+          ? (getLastCachedAgeBundle(activeCivEn, activeRoute.age, catalog) ?? null)
+          : null
+      : null;
+  const displayedBundle = activeBundle ?? pendingSameRouteBundle ?? pendingSameAgeBundle;
+  const projectionPending = Boolean(!activeBundle && (pendingSameRouteBundle || pendingSameAgeBundle));
   const projectionError = Boolean(projectionKey && projection.key === projectionKey && projection.error);
   const anyResourcePending = corePending || treesPending || formationsPending;
   const anyResourceError = coreError || treesError || formationsError;

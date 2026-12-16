@@ -86,7 +86,8 @@ describe('Varangians gothikon guard formation weakness update', () => {
       weakness: JARL_WEAKNESS,
       playbook: 'imperial-main-force',
       reviewIssue: 2125,
-    });
+      goldTier: 'balanced',
+});
     expect(guard).toEqual({
       id: VG_ID,
       title: VG_TITLE,
@@ -95,7 +96,8 @@ describe('Varangians gothikon guard formation weakness update', () => {
       weakness: VG_WEAKNESS,
       playbook: 'imperial-main-force',
       when: '如有瓦兰吉卫队和兵营，升精锐挡骑，精矛压弓勿挤掉前排。哥瑟砍须另研，默认混编不含，纯陆地不预支鱼场或战斗金。',
-    });
+      goldTier: 'balanced',
+});
     expect(VG_WEAKNESS).toHaveLength(48);
     expect(VG_WEAKNESS).not.toContain('1473');
     expect(VG_WEAKNESS).not.toContain('文德尔传承');

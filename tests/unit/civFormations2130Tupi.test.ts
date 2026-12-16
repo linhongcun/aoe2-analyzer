@@ -86,7 +86,8 @@ describe('Tupi blackwood halberdier weakness update', () => {
 
       playbook: 'imperial-main-force',
       when: '城堡可续才升黑檀木，按批训练，重骑贴近补长戟。箭毒非训练门槛，敌攻城器露侧可走蔷琵，别用弓群贴投石车。',
-    });
+      goldTier: 'balanced',
+});
     expect(champi).toEqual({
       id: CHAMPI_ID,
       title: '精锐蔷琵战士＋投石手',
@@ -96,7 +97,8 @@ describe('Tupi blackwood halberdier weakness update', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2130,
-    });
+      goldTier: 'balanced',
+});
     expect(BLACKWOOD_WEAKNESS).toHaveLength(56);
     expect(formationWeaknessLock[BLACKWOOD_ID]).toBe(BLACKWOOD_WEAKNESS);
   });

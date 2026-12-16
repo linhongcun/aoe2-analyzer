@@ -1,16 +1,16 @@
 /**
- * 阵容推荐同兵量整数分配、受限让位池均衡、千分比占比与生产队列草稿校验。
+ * 阵容推荐同兵量整数分配、职责固定配比、受限让位池、千分比占比与生产队列草稿校验。
  * 严格零外部依赖，可供 UI 与动态分包层共同安全静态导入，不引入 CORE。
  */
 
 export const FORMATION_BATCH_DEFAULT_TOTAL = 30;
 export const FORMATION_BATCH_MAX_TOTAL = 200;
-export const FORMATION_BATCH_DEFAULT_SHIFT = 1;
 export const FORMATION_DUEL_SIM2D_ENTITY_CAP = 120;
 export const FORMATION_PRODUCTION_ROW_LIMIT = 12;
 export const FORMATION_PRODUCTION_BUILDING_MAX = 100;
 
-export type FormationGoldTierId = 'high' | 'base' | 'low';
+export type ImperialGoldTierId = 'high' | 'balanced' | 'low';
+export type FormationBatchRole = 'field' | 'field-heavy' | 'siege-field' | 'siege-burst' | 'siege-anchor-ranged' | 'siege-anchor-push';
 
 export interface FormationBatchRowConstraint {
   readonly unitId: number;
@@ -21,6 +21,8 @@ export interface FormationBatchRowConstraint {
   /** 上游限定可让位行（缺省表示所有其余未锁定可调行均可让位；设置时必须为非空可调行子集）。 */
   readonly allowedDonorIds?: readonly number[];
   readonly unitZh?: string;
+  /** 可选单行职责覆盖；缺省按 route.batchRoleOverrides，再按全局兵种职责表。 */
+  readonly role?: FormationBatchRole;
 }
 
 export interface FormationAllocationSuccess {
@@ -31,7 +33,6 @@ export interface FormationAllocationSuccess {
   readonly qtys: readonly number[];
   readonly adjustableIndices: readonly number[];
   readonly lockedIndices: readonly number[];
-  readonly maxShift: number;
 }
 
 export interface FormationAllocationFailure {
@@ -56,6 +57,237 @@ export interface FormationAllocationFailure {
 
 export type FormationAllocationResult = FormationAllocationSuccess | FormationAllocationFailure;
 
+const MELEE_ELEPHANT_IDS = new Set([1132, 1134, 239, 558]);
+const SIEGE_FIELD_IDS = new Set([279, 542]);
+const SIEGE_BURST_IDS = new Set([280, 588, 1904, 1907]);
+const SIEGE_ANCHOR_RANGED_IDS = new Set([331, 36, 1709, 1942]);
+const SIEGE_ANCHOR_PUSH_IDS = new Set([548, 1923]);
+
+export const DEFAULT_BATCH_ROLE_BY_UNIT_ID: Readonly<Record<number, FormationBatchRole>> = Object.freeze({
+  ...Object.fromEntries([...MELEE_ELEPHANT_IDS].map((unitId) => [unitId, 'field-heavy' as const])),
+  ...Object.fromEntries([...SIEGE_FIELD_IDS].map((unitId) => [unitId, 'siege-field' as const])),
+  ...Object.fromEntries([...SIEGE_BURST_IDS].map((unitId) => [unitId, 'siege-burst' as const])),
+  ...Object.fromEntries([...SIEGE_ANCHOR_RANGED_IDS].map((unitId) => [unitId, 'siege-anchor-ranged' as const])),
+  ...Object.fromEntries([...SIEGE_ANCHOR_PUSH_IDS].map((unitId) => [unitId, 'siege-anchor-push' as const])),
+});
+
+export function defaultFormationBatchRole(unitId: number): FormationBatchRole {
+  return DEFAULT_BATCH_ROLE_BY_UNIT_ID[unitId] ?? 'field';
+}
+
+export function resolveFormationBatchRole(unitId: number, overrides?: Readonly<Record<string, FormationBatchRole>>): FormationBatchRole {
+  return overrides?.[String(unitId)] ?? defaultFormationBatchRole(unitId);
+}
+
+function batchRole(row: FormationBatchRowConstraint, overrides?: Readonly<Record<string, FormationBatchRole>>): FormationBatchRole {
+  return row.role ?? overrides?.[String(row.unitId)] ?? defaultFormationBatchRole(row.unitId);
+}
+
+function compareFrac(n1: bigint, d1: bigint, n2: bigint, d2: bigint): number {
+  const lhs = n1 * d2;
+  const rhs = n2 * d1;
+  return lhs < rhs ? -1 : lhs > rhs ? 1 : 0;
+}
+
+function compareWaterSumToBudget(
+  lamNum: bigint,
+  lamDen: bigint,
+  budgetBig: bigint,
+  weightsBig: readonly bigint[],
+  minsBig: readonly bigint[],
+  maxsBig: readonly bigint[],
+): number {
+  let sumScaled = 0n;
+  for (let i = 0; i < weightsBig.length; i += 1) {
+    const val = lamNum * weightsBig[i]!;
+    const lo = minsBig[i]! * lamDen;
+    const hi = maxsBig[i]! * lamDen;
+    if (val <= lo) sumScaled += lo;
+    else if (val >= hi) sumScaled += hi;
+    else sumScaled += val;
+  }
+  const target = budgetBig * lamDen;
+  return sumScaled < target ? -1 : sumScaled > target ? 1 : 0;
+}
+
+/** 精确有理数分段线性水漫 + 双界 Hamilton 最大余数法；输入权重须为严格正整数。 */
+export function hamiltonBoundedExact(budget: number, weights: readonly number[], mins: readonly number[], maxs: readonly number[]): number[] {
+  const m = weights.length;
+  const minSum = mins.reduce((sum, value) => sum + value, 0);
+  const maxSum = maxs.reduce((sum, value) => sum + value, 0);
+  if (budget <= minSum) return [...mins];
+  if (budget >= maxSum) return [...maxs];
+
+  const budgetBig = BigInt(budget);
+  const weightsBig = weights.map((value) => BigInt(value));
+  const minsBig = mins.map((value) => BigInt(value));
+  const maxsBig = maxs.map((value) => BigInt(value));
+
+  const rawPts: { num: bigint; den: bigint }[] = [];
+  for (let i = 0; i < m; i += 1) {
+    rawPts.push({ num: minsBig[i]!, den: weightsBig[i]! });
+    rawPts.push({ num: maxsBig[i]!, den: weightsBig[i]! });
+  }
+  rawPts.sort((a, b) => compareFrac(a.num, a.den, b.num, b.den));
+  const pts = [rawPts[0]!];
+  for (let i = 1; i < rawPts.length; i += 1) {
+    const prev = pts[pts.length - 1]!;
+    if (compareFrac(prev.num, prev.den, rawPts[i]!.num, rawPts[i]!.den) !== 0) pts.push(rawPts[i]!);
+  }
+
+  let lo = 0;
+  let hi = pts.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    const cmp = compareWaterSumToBudget(pts[mid]!.num, pts[mid]!.den, budgetBig, weightsBig, minsBig, maxsBig);
+    if (cmp <= 0) lo = mid;
+    else hi = mid;
+  }
+
+  const pLo = pts[lo]!;
+  const pHi = pts[lo + 1]!;
+  const exactAtLo = compareWaterSumToBudget(pLo.num, pLo.den, budgetBig, weightsBig, minsBig, maxsBig) === 0;
+  const out = new Array<number>(m).fill(0);
+  const free: number[] = [];
+  let rem = budget;
+  let freeWSum = 0;
+
+  for (let i = 0; i < m; i += 1) {
+    const boundary = exactAtLo ? pLo : pHi;
+    const hitMin = compareFrac(minsBig[i]!, weightsBig[i]!, boundary.num, boundary.den) >= 0;
+    const hitMax = compareFrac(maxsBig[i]!, weightsBig[i]!, pLo.num, pLo.den) <= 0;
+    if (hitMin) {
+      out[i] = mins[i]!;
+      rem -= mins[i]!;
+    } else if (hitMax) {
+      out[i] = maxs[i]!;
+      rem -= maxs[i]!;
+    } else {
+      free.push(i);
+      freeWSum += weights[i]!;
+    }
+  }
+
+  if (free.length > 0) {
+    const rems: { idx: number; numRem: bigint }[] = [];
+    let sumFree = 0;
+    const remBig = BigInt(rem);
+    const wSumBig = BigInt(freeWSum);
+    for (const idx of free) {
+      const prod = remBig * weightsBig[idx]!;
+      const fl = Number(prod / wSumBig);
+      const numRem = prod % wSumBig;
+      out[idx] = fl;
+      sumFree += fl;
+      rems.push({ idx, numRem });
+    }
+    const deficit = rem - sumFree;
+    rems.sort((a, b) => (b.numRem !== a.numRem ? (b.numRem > a.numRem ? 1 : -1) : a.idx - b.idx));
+    for (let k = 0; k < deficit; k += 1) out[rems[k]!.idx] = out[rems[k]!.idx]! + 1;
+  }
+
+  return out;
+}
+
+function clampInt(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function rawBaseWeight(idx: number, roleByIndex: readonly FormationBatchRole[], hasNonElephantField: boolean): number {
+  const role = roleByIndex[idx]!;
+  if (role === 'siege-field') return 1;
+  if (role === 'field-heavy') return hasNonElephantField ? 1 : 2;
+  return 2;
+}
+
+/** 野战池正整数权重合成；只读索引与原始行序，绝不重排输入 rows。 */
+export function computeFieldPoolIntegerWeights(
+  fieldIndices: readonly number[],
+  rows: readonly FormationBatchRowConstraint[],
+  roleOverrides?: Readonly<Record<string, FormationBatchRole>>,
+): number[] {
+  const roleByIndex = rows.map((row) => batchRole(row, roleOverrides));
+  const hasNonElephantField = fieldIndices.some((idx) => roleByIndex[idx] !== 'field-heavy' && rows[idx]!.unitId !== 875);
+  const base = new Map(fieldIndices.map((idx) => [idx, rawBaseWeight(idx, roleByIndex, hasNonElephantField)]));
+  const burstLocal = fieldIndices.filter((idx) => roleByIndex[idx] === 'siege-burst');
+  const nonBurstLocal = fieldIndices.filter((idx) => roleByIndex[idx] !== 'siege-burst');
+  if (!burstLocal.length) return fieldIndices.map((idx) => base.get(idx)!);
+  if (!nonBurstLocal.length) return fieldIndices.map(() => 1);
+  const b = burstLocal.length;
+  const pct = Math.min(80, 20 * b);
+  const rest = 100 - pct;
+  const W = nonBurstLocal.reduce((sum, idx) => sum + base.get(idx)!, 0);
+  return fieldIndices.map((idx) => (roleByIndex[idx] === 'siege-burst' ? pct * W : rest * b * base.get(idx)!));
+}
+
+function allocateSubsetByRole(
+  subsetIndices: readonly number[],
+  budget: number,
+  totalForAnchor: number,
+  rows: readonly FormationBatchRowConstraint[],
+  maxs?: Readonly<Record<number, number>>,
+  roleOverrides?: Readonly<Record<string, FormationBatchRole>>,
+): Map<number, number> {
+  const out = new Map<number, number>();
+  if (!subsetIndices.length) return out;
+  if (subsetIndices.length === 1) {
+    out.set(subsetIndices[0]!, budget);
+    return out;
+  }
+
+  const roleByIndex = rows.map((row) => batchRole(row, roleOverrides));
+  const upper = (idx: number) => maxs?.[idx] ?? budget;
+  const anchorIndices = subsetIndices.filter((idx) => roleByIndex[idx] === 'siege-anchor-ranged' || roleByIndex[idx] === 'siege-anchor-push');
+  const fieldIndices = subsetIndices.filter((idx) => !anchorIndices.includes(idx));
+
+  if (!fieldIndices.length) {
+    const qtys = hamiltonBoundedExact(
+      budget,
+      subsetIndices.map(() => 1),
+      subsetIndices.map((idx) => rows[idx]!.minQty),
+      subsetIndices.map((idx) => upper(idx)),
+    );
+    subsetIndices.forEach((idx, pos) => out.set(idx, qtys[pos]!));
+    return out;
+  }
+
+  const anchorQty = new Map<number, number>();
+  let slack = budget - subsetIndices.reduce((sum, idx) => sum + rows[idx]!.minQty, 0);
+  for (const idx of anchorIndices) {
+    const role = roleByIndex[idx]!;
+    const ideal = role === 'siege-anchor-ranged' ? clampInt(Math.round(totalForAnchor / 15), 1, 5) : clampInt(Math.round(totalForAnchor / 10), 2, 6);
+    const target = Math.min(ideal, upper(idx));
+    const need = Math.max(0, target - rows[idx]!.minQty);
+    const give = Math.min(need, slack, upper(idx) - rows[idx]!.minQty);
+    anchorQty.set(idx, rows[idx]!.minQty + Math.max(0, give));
+    slack -= Math.max(0, give);
+  }
+
+  let fieldBudget = budget - [...anchorQty.values()].reduce((sum, qty) => sum + qty, 0);
+  const fieldMaxSum = fieldIndices.reduce((sum, idx) => sum + upper(idx), 0);
+  if (fieldBudget > fieldMaxSum) {
+    let overflow = fieldBudget - fieldMaxSum;
+    fieldBudget = fieldMaxSum;
+    for (const idx of anchorIndices) {
+      if (overflow <= 0) break;
+      const room = upper(idx) - anchorQty.get(idx)!;
+      const give = Math.min(room, overflow);
+      anchorQty.set(idx, anchorQty.get(idx)! + give);
+      overflow -= give;
+    }
+  }
+
+  const fieldQtys = hamiltonBoundedExact(
+    fieldBudget,
+    computeFieldPoolIntegerWeights(fieldIndices, rows, roleOverrides),
+    fieldIndices.map((idx) => rows[idx]!.minQty),
+    fieldIndices.map((idx) => upper(idx)),
+  );
+  fieldIndices.forEach((idx, pos) => out.set(idx, fieldQtys[pos]!));
+  for (const [idx, qty] of anchorQty) out.set(idx, qty);
+  return out;
+}
+
 function resolveName(row: FormationBatchRowConstraint, nameMap?: Readonly<Record<number, string>>): string {
   return row.unitZh ?? nameMap?.[row.unitId] ?? `单位 ${row.unitId}`;
 }
@@ -68,9 +300,7 @@ function buildBelowMinMessage(
   nameMap?: Readonly<Record<number, string>>,
 ): string {
   if (lockedIndices.length > 0 && adjustableIndices.length > 0) {
-    const lockedDesc = lockedIndices
-      .map((idx) => `${resolveName(rows[idx]!, nameMap)} ${rows[idx]!.lockedQty} 名`)
-      .join('、');
+    const lockedDesc = lockedIndices.map((idx) => `${resolveName(rows[idx]!, nameMap)} ${rows[idx]!.lockedQty} 名`).join('、');
     const allMinOne = adjustableIndices.every((idx) => rows[idx]!.minQty === 1);
     if (allMinOne) {
       return `已锁定${lockedDesc}，其余 ${adjustableIndices.length} 种兵各需至少 1 名。总兵量须为 ${minTotal}–${FORMATION_BATCH_MAX_TOTAL} 的整数。`;
@@ -80,39 +310,22 @@ function buildBelowMinMessage(
   return `总兵量须为 ${minTotal}–${FORMATION_BATCH_MAX_TOTAL} 的整数。`;
 }
 
-/**
- * 确定性两阶段整数基线分配：
- * - 情形一（无受限让位池）：先留锁定行与可调行下限，余量在可调行按原行序均分。
- * - 情形二（含受限让位池）：先对未插入受限锁定行的总兵量按原行序均分得到 before，
- *   再对每个受限锁定行 c 仅从 D_c 内执行带上下界 [minQty, working] 的原序注水均衡扣除，
- *   绝不向 A \ D_c 借兵。
- */
+/** 确定性职责固定配比分配；输出数组位置严格跟随输入 rows 原行序。 */
 export function allocateFormationBatchBaseline(
   rows: readonly FormationBatchRowConstraint[],
   total: number,
   unitNameById?: Readonly<Record<number, string>>,
+  roleOverrides?: Readonly<Record<string, FormationBatchRole>>,
 ): FormationAllocationResult {
   if (!rows.length) {
-    return {
-      ok: false,
-      code: 'invalid-rows',
-      minTotal: 1,
-      maxTotal: FORMATION_BATCH_MAX_TOTAL,
-      message: '当前没有可分配的兵种。',
-    };
+    return { ok: false, code: 'invalid-rows', minTotal: 1, maxTotal: FORMATION_BATCH_MAX_TOTAL, message: '当前没有可分配的兵种。' };
   }
 
   const indexByUnitId = new Map<number, number>();
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i]!;
     if (!Number.isSafeInteger(row.unitId) || row.unitId <= 0 || !Number.isSafeInteger(row.minQty) || row.minQty < 1) {
-      return {
-        ok: false,
-        code: 'invalid-rows',
-        minTotal: rows.length,
-        maxTotal: FORMATION_BATCH_MAX_TOTAL,
-        message: '兵种或最低人数配置无效，请重新选组。',
-      };
+      return { ok: false, code: 'invalid-rows', minTotal: rows.length, maxTotal: FORMATION_BATCH_MAX_TOTAL, message: '兵种或最低人数配置无效，请重新选组。' };
     }
     if (indexByUnitId.has(row.unitId)) {
       return {
@@ -129,12 +342,10 @@ export function allocateFormationBatchBaseline(
   const adjustable: number[] = [];
   const unrestrictedLocked: number[] = [];
   const constrainedLocked: number[] = [];
-
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i]!;
-    if (row.lockedQty === undefined) {
-      adjustable.push(i);
-    } else {
+    if (row.lockedQty === undefined) adjustable.push(i);
+    else {
       if (!Number.isSafeInteger(row.lockedQty) || row.lockedQty < row.minQty) {
         return {
           ok: false,
@@ -153,7 +364,7 @@ export function allocateFormationBatchBaseline(
   const donorPools = new Map<number, number[]>();
   for (const c of constrainedLocked) {
     const rawDonors = rows[c]!.allowedDonorIds ?? [];
-    if (rawDonors.length === 0) {
+    if (!rawDonors.length) {
       return {
         ok: false,
         code: 'invalid-donor-pool',
@@ -192,10 +403,7 @@ export function allocateFormationBatchBaseline(
   }
 
   const lockedIndices = [...unrestrictedLocked, ...constrainedLocked].sort((a, b) => a - b);
-  const minTotal =
-    lockedIndices.reduce((sum, idx) => sum + rows[idx]!.lockedQty!, 0) +
-    adjustable.reduce((sum, idx) => sum + rows[idx]!.minQty, 0);
-
+  const minTotal = lockedIndices.reduce((sum, idx) => sum + rows[idx]!.lockedQty!, 0) + adjustable.reduce((sum, idx) => sum + rows[idx]!.minQty, 0);
   if (minTotal > FORMATION_BATCH_MAX_TOTAL) {
     return {
       ok: false,
@@ -205,7 +413,6 @@ export function allocateFormationBatchBaseline(
       message: `锁定人数与其余必留人数合计已超过 ${FORMATION_BATCH_MAX_TOTAL} 名，请先减少锁定人数。`,
     };
   }
-
   if (!Number.isSafeInteger(total) || total <= 0) {
     return {
       ok: false,
@@ -216,7 +423,6 @@ export function allocateFormationBatchBaseline(
       suggestedTotal: Math.max(minTotal, Math.min(FORMATION_BATCH_MAX_TOTAL, FORMATION_BATCH_DEFAULT_TOTAL)),
     };
   }
-
   if (total < minTotal) {
     return {
       ok: false,
@@ -227,7 +433,6 @@ export function allocateFormationBatchBaseline(
       suggestedTotal: minTotal,
     };
   }
-
   if (total > FORMATION_BATCH_MAX_TOTAL) {
     return {
       ok: false,
@@ -238,19 +443,9 @@ export function allocateFormationBatchBaseline(
       suggestedTotal: FORMATION_BATCH_MAX_TOTAL,
     };
   }
-
-  if (adjustable.length === 0) {
+  if (!adjustable.length) {
     if (total === minTotal) {
-      return {
-        ok: true,
-        total,
-        minTotal,
-        maxTotal: FORMATION_BATCH_MAX_TOTAL,
-        qtys: rows.map((row) => row.lockedQty!),
-        adjustableIndices: [],
-        lockedIndices,
-        maxShift: 0,
-      };
+      return { ok: true, total, minTotal, maxTotal: FORMATION_BATCH_MAX_TOTAL, qtys: rows.map((row) => row.lockedQty!), adjustableIndices: [], lockedIndices };
     }
     return {
       ok: false,
@@ -262,116 +457,52 @@ export function allocateFormationBatchBaseline(
     };
   }
 
+  if (rows.length === 1) {
+    return { ok: true, total, minTotal, maxTotal: FORMATION_BATCH_MAX_TOTAL, qtys: [total], adjustableIndices: adjustable, lockedIndices };
+  }
+
   const qtys = new Array<number>(rows.length).fill(0);
+  const fixedUnrestricted = unrestrictedLocked.reduce((sum, idx) => sum + rows[idx]!.lockedQty!, 0);
 
-  if (constrainedLocked.length === 0) {
-    for (const u of unrestrictedLocked) qtys[u] = rows[u]!.lockedQty!;
-    const remainder = total - minTotal;
-    const baseAdd = Math.floor(remainder / adjustable.length);
-    const extra = remainder % adjustable.length;
-    for (let j = 0; j < adjustable.length; j += 1) {
-      const idx = adjustable[j]!;
-      qtys[idx] = rows[idx]!.minQty + baseAdd + (j < extra ? 1 : 0);
-    }
+  if (!constrainedLocked.length) {
+    for (const idx of unrestrictedLocked) qtys[idx] = rows[idx]!.lockedQty!;
+    const allocated = allocateSubsetByRole(adjustable, total - fixedUnrestricted, total, rows, undefined, roleOverrides);
+    for (const [idx, qty] of allocated) qtys[idx] = qty;
   } else {
-    const preReserved =
-      unrestrictedLocked.reduce((sum, u) => sum + rows[u]!.lockedQty!, 0) +
-      adjustable.reduce((sum, a) => sum + rows[a]!.minQty, 0);
-    const preRem = total - preReserved;
-    const preAdd = Math.floor(preRem / adjustable.length);
-    const preExtra = preRem % adjustable.length;
-
     const working = new Array<number>(rows.length).fill(0);
-    for (const u of unrestrictedLocked) working[u] = rows[u]!.lockedQty!;
-    for (const c of constrainedLocked) working[c] = 0;
-    for (let j = 0; j < adjustable.length; j += 1) {
-      const idx = adjustable[j]!;
-      working[idx] = rows[idx]!.minQty + preAdd + (j < preExtra ? 1 : 0);
-    }
+    for (const idx of unrestrictedLocked) working[idx] = rows[idx]!.lockedQty!;
+    const baseline = allocateSubsetByRole(adjustable, total - fixedUnrestricted, total, rows, undefined, roleOverrides);
+    for (const [idx, qty] of baseline) working[idx] = qty;
 
     for (const c of constrainedLocked) {
       const pool = donorPools.get(c)!;
       const need = rows[c]!.lockedQty!;
-      let totalSlack = 0;
-      let poolSum = 0;
-      let poolMinSum = 0;
-      for (const d of pool) {
-        totalSlack += working[d]! - rows[d]!.minQty;
-        poolSum += working[d]!;
-        poolMinSum += rows[d]!.minQty;
-      }
+      const totalSlack = pool.reduce((sum, idx) => sum + working[idx]! - rows[idx]!.minQty, 0);
       if (need > totalSlack) {
-        const donorNames = pool.map((d) => resolveName(rows[d]!, unitNameById));
-        const message =
-          donorNames.length === 1
-            ? `${donorNames[0]}最多能让出 ${totalSlack} 名，请减少小队人数。`
-            : `${donorNames.join('、')}合计最多能让出 ${totalSlack} 名，请减少小队人数。`;
+        const donorNames = pool.map((idx) => resolveName(rows[idx]!, unitNameById));
         return {
           ok: false,
           code: 'donor-cap-exceeded',
           minTotal,
           maxTotal: FORMATION_BATCH_MAX_TOTAL,
-          message,
-          donorUnitIds: pool.map((d) => rows[d]!.unitId),
+          message:
+            donorNames.length === 1
+              ? `${donorNames[0]}最多能让出 ${totalSlack} 名，请减少小队人数。`
+              : `${donorNames.join('、')}合计最多能让出 ${totalSlack} 名，请减少小队人数。`,
+          donorUnitIds: pool.map((idx) => rows[idx]!.unitId),
           donorMaxGive: totalSlack,
         };
       }
-      const targetSum = poolSum - need;
-      const next = new Map<number, number>();
-      const active = new Set<number>();
-      for (const d of pool) {
-        next.set(d, rows[d]!.minQty);
-        if (working[d]! > rows[d]!.minQty) active.add(d);
-      }
-      let budget = targetSum - poolMinSum;
-      while (budget > 0) {
-        const ordered = pool.filter((d) => active.has(d));
-        const m = ordered.length;
-        if (m === 0) break;
-        let minRoom = Number.POSITIVE_INFINITY;
-        for (const d of ordered) {
-          const room = working[d]! - next.get(d)!;
-          if (room < minRoom) minRoom = room;
-        }
-        const step = Math.floor(budget / m);
-        if (step === 0) {
-          for (let j = 0; j < budget; j += 1) {
-            const d = ordered[j]!;
-            next.set(d, next.get(d)! + 1);
-          }
-          budget = 0;
-        } else {
-          const each = Math.min(step, minRoom);
-          for (const d of ordered) {
-            const updated = next.get(d)! + each;
-            next.set(d, updated);
-            if (updated >= working[d]!) active.delete(d);
-          }
-          budget -= each * m;
-        }
-      }
-      for (const d of pool) working[d] = next.get(d)!;
+      const poolSum = pool.reduce((sum, idx) => sum + working[idx]!, 0);
+      const poolMaxs = Object.fromEntries(pool.map((idx) => [idx, working[idx]!]));
+      const next = allocateSubsetByRole(pool, poolSum - need, total, rows, poolMaxs, roleOverrides);
+      for (const idx of pool) working[idx] = next.get(idx)!;
       working[c] = need;
     }
-
     for (let i = 0; i < rows.length; i += 1) qtys[i] = working[i]!;
   }
 
-  const maxShift =
-    adjustable.length < 2
-      ? 0
-      : adjustable.reduce((best, idx) => Math.max(best, qtys[idx]! - rows[idx]!.minQty), 0);
-
-  return {
-    ok: true,
-    total,
-    minTotal,
-    maxTotal: FORMATION_BATCH_MAX_TOTAL,
-    qtys,
-    adjustableIndices: adjustable,
-    lockedIndices,
-    maxShift,
-  };
+  return { ok: true, total, minTotal, maxTotal: FORMATION_BATCH_MAX_TOTAL, qtys, adjustableIndices: adjustable, lockedIndices };
 }
 
 /** 精确千分比最大余数法（0–1000 整数，总和恒为 1000‰ 即 100.0%，同余按原行序）。 */
@@ -382,160 +513,10 @@ export function computeFormationShareTenths(qtys: readonly number[], total: numb
   const deficit = 1000 - floors.reduce((sum, value) => sum + value, 0);
   remainders.sort((a, b) => (b.rem !== a.rem ? b.rem - a.rem : a.index - b.index));
   const out = [...floors];
-  for (let i = 0; i < deficit && i < remainders.length; i += 1) {
-    out[remainders[i]!.index] = out[remainders[i]!.index]! + 1;
-  }
+  for (let i = 0; i < deficit && i < remainders.length; i += 1) out[remainders[i]!.index] = out[remainders[i]!.index]! + 1;
   return out;
 }
 
 export function formatShareTenths(tenths: number): string {
   return `${(tenths / 10).toFixed(1)}%`;
-}
-
-export interface ProductionQueueDraftRow {
-  readonly unit: number;
-  readonly building: number;
-  readonly count: string;
-}
-
-export interface ProductionQueueBuildingTotal {
-  readonly buildingId: number;
-  readonly buildingZh: string;
-  readonly totalCount: number;
-  readonly activeRowCount: number;
-  readonly repeated: boolean;
-}
-
-export interface ProductionQueueDraftValidation {
-  readonly ok: boolean;
-  readonly rowErrors: readonly (string | null)[];
-  readonly parsedCounts: readonly (number | null)[];
-  readonly allPaused: boolean;
-  readonly globalError: string | null;
-  readonly buildingTotals: readonly ProductionQueueBuildingTotal[];
-  readonly repeatedBuildings: readonly ProductionQueueBuildingTotal[];
-}
-
-const NON_NEG_INT_RE = /^(?:0|[1-9]\d*)$/;
-
-/** 零 CORE 依赖的生产建筑确认弹窗实时校验（0–100 整数、0 暂停、非全零、同建筑合计告警）。 */
-export function validateProductionQueueDraft(
-  rows: readonly ProductionQueueDraftRow[],
-  allowedSitesByUnit: Readonly<Record<number, readonly number[]>>,
-  buildingZhById: Readonly<Record<number, string>>,
-): ProductionQueueDraftValidation {
-  if (rows.length === 0) {
-    return {
-      ok: false,
-      rowErrors: [],
-      parsedCounts: [],
-      allPaused: false,
-      globalError: '当前没有可带入持续生产的兵种。',
-      buildingTotals: [],
-      repeatedBuildings: [],
-    };
-  }
-  if (rows.length > FORMATION_PRODUCTION_ROW_LIMIT) {
-    return {
-      ok: false,
-      rowErrors: rows.map(() => null),
-      parsedCounts: rows.map(() => null),
-      allPaused: false,
-      globalError: `持续生产最多支持 ${FORMATION_PRODUCTION_ROW_LIMIT} 行，请先缩减阵容行数。`,
-      buildingTotals: [],
-      repeatedBuildings: [],
-    };
-  }
-
-  const rowErrors: (string | null)[] = [];
-  const parsedCounts: (number | null)[] = [];
-  let hasRowError = false;
-
-  for (const row of rows) {
-    const allowed = allowedSitesByUnit[row.unit] ?? [];
-    if (!allowed.includes(row.building)) {
-      rowErrors.push('当前训练点不可用，请重新选择。');
-      parsedCounts.push(null);
-      hasRowError = true;
-      continue;
-    }
-    const raw = row.count.trim();
-    if (!NON_NEG_INT_RE.test(raw)) {
-      rowErrors.push(`请输入 0–${FORMATION_PRODUCTION_BUILDING_MAX} 之间的整数，填 0 暂停。`);
-      parsedCounts.push(null);
-      hasRowError = true;
-      continue;
-    }
-    const num = Number(raw);
-    if (!Number.isSafeInteger(num) || num < 0 || num > FORMATION_PRODUCTION_BUILDING_MAX) {
-      rowErrors.push(`请输入 0–${FORMATION_PRODUCTION_BUILDING_MAX} 之间的整数，填 0 暂停。`);
-      parsedCounts.push(null);
-      hasRowError = true;
-      continue;
-    }
-    rowErrors.push(null);
-    parsedCounts.push(num);
-  }
-
-  if (hasRowError) {
-    return {
-      ok: false,
-      rowErrors,
-      parsedCounts,
-      allPaused: false,
-      globalError: null,
-      buildingTotals: [],
-      repeatedBuildings: [],
-    };
-  }
-
-  const allPaused = parsedCounts.every((cnt) => cnt === 0);
-  if (allPaused) {
-    return {
-      ok: false,
-      rowErrors,
-      parsedCounts,
-      allPaused: true,
-      globalError: '全部暂停。至少让一行在产，再去测算。',
-      buildingTotals: [],
-      repeatedBuildings: [],
-    };
-  }
-
-  const order: number[] = [];
-  const byBuilding = new Map<number, { totalCount: number; activeRowCount: number }>();
-  for (let i = 0; i < rows.length; i += 1) {
-    const count = parsedCounts[i]!;
-    if (count <= 0) continue;
-    const bid = rows[i]!.building;
-    if (!byBuilding.has(bid)) {
-      order.push(bid);
-      byBuilding.set(bid, { totalCount: count, activeRowCount: 1 });
-    } else {
-      const prev = byBuilding.get(bid)!;
-      prev.totalCount += count;
-      prev.activeRowCount += 1;
-    }
-  }
-
-  const buildingTotals: ProductionQueueBuildingTotal[] = order.map((buildingId) => {
-    const entry = byBuilding.get(buildingId)!;
-    return {
-      buildingId,
-      buildingZh: buildingZhById[buildingId] ?? `建筑 ${buildingId}`,
-      totalCount: entry.totalCount,
-      activeRowCount: entry.activeRowCount,
-      repeated: entry.activeRowCount > 1,
-    };
-  });
-
-  return {
-    ok: true,
-    rowErrors,
-    parsedCounts,
-    allPaused: false,
-    globalError: null,
-    buildingTotals,
-    repeatedBuildings: buildingTotals.filter((entry) => entry.repeated),
-  };
 }

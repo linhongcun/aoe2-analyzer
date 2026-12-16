@@ -25,8 +25,8 @@ const ROUTES = [
       { id: 542, zh: '重型弩炮' },
     ],
     duelRows: [
-      { uid: '1946', qty: '15' },
-      { uid: '542', qty: '15' },
+      { uid: '1946', qty: '20' },
+      { uid: '542', qty: '10' },
     ],
     productionRows: [
       { unit: 1946, building: 101, count: '1' },
@@ -289,8 +289,8 @@ test('魏首卡双工具默认带入重装黑光铠骑兵与重型弩炮', async
   expectWeiDuelQuery(hashParams(page), ROUTES[0]);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1946');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '542');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('20');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
   await expect(page.locator('#mix-a-unit-2')).toHaveCount(0);
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 

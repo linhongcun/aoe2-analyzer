@@ -131,48 +131,55 @@ test('唯一选代入口：顶栏无旧时代控件、真切代播报重置且�
   await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
 });
 
-test('唯一选档入口：整卡按钮无嵌套控件，静态情形诚实呈现且不伪造可比较档位', async ({ page, openHash }) => {
+test('帝王三档整卡入口：无嵌套控件，缺档诚实禁用且仍可聚焦', async ({ page, openHash }) => {
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav', {
-    ready: '[data-testid="fm-tier-card-base"]',
+    ready: '[data-testid="fm-tier-card-balanced"]',
     viewport: DESKTOP,
     theme: 'light',
   });
   const cards = page.locator('[data-testid^="fm-tier-card-"]');
   await expect(cards).toHaveCount(3);
-  for (const id of ['high', 'base', 'low'] as const) {
+  for (const id of ['high', 'balanced', 'low'] as const) {
     const card = page.getByTestId(`fm-tier-card-${id}`);
     await expect(card).toBeVisible();
     expect(await card.evaluate((el) => el.tagName)).toBe('BUTTON');
-    await expect(card).toHaveAttribute('aria-pressed', id === 'base' ? 'true' : 'false');
+    await expect(card).toHaveAttribute('aria-pressed', id === 'balanced' ? 'true' : 'false');
     await expect(card.locator('button, a, input')).toHaveCount(0);
-    await expect(page.getByTestId(`fm-tier-gold-${id}`)).toContainText('金');
-    await expect(page.getByTestId(`fm-tier-share-${id}`)).toContainText('用金占比');
   }
-  await expect(page.getByTestId('fm-select-tier-low')).toHaveCount(0);
+  await expect(page.getByTestId('fm-tier-gold-high')).toContainText('1,500 金');
+  await expect(page.getByTestId('fm-tier-gold-balanced')).toContainText('375 金');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('暂未收录');
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-disabled', 'true');
 
-  await page.getByTestId('fm-tier-card-low').click();
-  await expect(page).toHaveURL(/tier=low|roster=/);
-  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('fm-tier-card-base')).toHaveAttribute('aria-pressed', 'false');
+  const beforeLowClick = new URL(page.url()).hash;
+  await page.getByTestId('fm-tier-card-low').click({ force: true });
+  await expect(page).toHaveURL(new RegExp(beforeLowClick.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('fm-tier-card-low').focus();
+  await expect(page.getByTestId('fm-tier-card-low')).toBeFocused();
 
   await openHash('/formations?civ=Incas&age=4&route=incas-halberdier-slinger-zero-gold', {
-    ready: '[data-testid="fm-tier-card-base"]',
+    ready: '[data-testid="fm-tier-card-low"]',
     viewport: DESKTOP,
     theme: 'light',
   });
-  await expect(cards).toHaveCount(1);
-  const staticCard = page.getByTestId('fm-tier-card-base');
-  expect(await staticCard.evaluate((el) => el.tagName)).toBe('ARTICLE');
-  await expect(staticCard).not.toHaveAttribute('aria-pressed', /./);
-  await expect(page.getByTestId('fm-tiers-reason')).toContainText('不花金');
+  await expect(cards).toHaveCount(3);
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('0 金');
+  await expect(page.getByTestId('fm-gold-tiers-panel')).toContainText('免金仅指训练补兵不耗金');
 
   await openHash('/formations?civ=Muisca&age=4&route=muisca-arbalester-temple-champi', {
-    ready: '[data-testid="fm-tier-card-base"]',
+    ready: '[data-testid="fm-tier-card-high"]',
     viewport: DESKTOP,
     theme: 'light',
   });
-  expect(await page.getByTestId('fm-tier-card-base').evaluate((el) => el.tagName)).toBe('ARTICLE');
-  await expect(page.getByTestId('fm-tiers-reason')).toContainText('换人不改变金耗');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('fm-tier-card-balanced')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-disabled', 'true');
 });
 
 test('成型费用只有核价出口，持续生产独立在行动区；核费明细关闭严格 0px', async ({ page, openHash }) => {
@@ -227,8 +234,8 @@ test('PK 提示单处呈现、未知敌情禁用且无空对手链接，巨投�
     theme: 'light',
   });
   await expect(page.getByTestId('fm-trebuchet-note')).toHaveCount(1);
-  await expect(page.getByTestId('fm-trebuchet-note')).toHaveText('原队 30 名，巨型投石机 15 名不支持 PK。只送 15 名野战单位，不补足。核费与生产仍保留巨投。');
-  await expect(page.getByText(/巨型投石机 15 名不支持 PK/)).toHaveCount(1);
+  await expect(page.getByTestId('fm-trebuchet-note')).toHaveText('原队 30 名，巨型投石机 2 名不支持 PK。只送 28 名野战单位，不补足。核费与生产仍保留巨投。');
+  await expect(page.getByText(/巨型投石机 2 名不支持 PK/)).toHaveCount(1);
   const href = await page.locator('#fm-duel').getAttribute('href');
   expect(href).toBeTruthy();
   expect(decodeURIComponent(href!)).not.toContain('"uid":"331"');

@@ -74,7 +74,9 @@ function expectRomansDuelQuery(params: URLSearchParams, route: RomansRoute): voi
   expect(decoded.input.a.civ).toBe('Romans');
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
-  expect(decoded.input.a.rows).toEqual(route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.length)[idx]! })));
+  expect(decoded.input.a.rows).toEqual(
+    route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.map(({ id }) => id))[idx]! })),
+  );
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('283');
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');

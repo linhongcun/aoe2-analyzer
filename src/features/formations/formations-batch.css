@@ -62,8 +62,7 @@
   color: var(--color-muted);
 }
 
-.formations-page .fm-stepper-bar,
-.formations-page .fm-shift-bar {
+.formations-page .fm-stepper-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -296,99 +295,6 @@
   min-height: 44px;
   padding: 4px 8px;
   cursor: pointer;
-}
-
-/* 三档用金对照卡 */
-.formations-page .fm-tiers-head {
-  display: grid;
-  gap: 4px;
-}
-
-.formations-page .fm-tiers-head h4,
-.formations-page .fm-cost-head h4 {
-  font-size: var(--fs-h3);
-  color: var(--color-text);
-}
-
-.formations-page .fm-tiers-list {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.formations-page .fm-tier-card {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-2);
-}
-
-.formations-page .fm-tier-card.is-selected {
-  border-width: 2px;
-  border-color: var(--color-accent);
-  background: var(--color-route-current);
-}
-
-.formations-page .fm-tier-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.formations-page .fm-tier-name {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.formations-page .fm-tier-current-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-}
-
-.formations-page .fm-tier-gold {
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.formations-page .fm-tier-gold-delta {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--color-muted);
-}
-
-.formations-page .fm-tier-gold-delta.is-down {
-  color: var(--color-good);
-}
-
-.formations-page .fm-tier-gold-delta.is-up {
-  color: var(--color-warn);
-}
-
-.formations-page .fm-tiers-reason,
-.formations-page .fm-tiers-notice,
-.formations-page .fm-tiers-missing-notes {
-  display: grid;
-  gap: 4px;
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  color: var(--color-text-2);
-  font-size: var(--fs-sm);
-}
-
-.formations-page .fm-tiers-suggest {
-  color: var(--color-accent);
-  font-weight: 600;
 }
 
 /* 本批训练费卡 */

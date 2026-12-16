@@ -1,9 +1,9 @@
 import type { CivFormationRoute, DirectedActionSelection, FormationBatchEvaluation } from '../../../domain/civFormations';
-import { FORMATION_BATCH_DEFAULT_SHIFT, FORMATION_BATCH_DEFAULT_TOTAL, type FormationGoldTierId } from '../../../domain/formationBatchAlloc';
+import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../../domain/formationBatchAlloc';
 import type { EnemyIntel } from '../../../domain/formationEnemyCatalog';
 import {
   formatQueueParam,
-  formatRosterParam,
+  formatUidQtyPairs,
   type FormationActionQuery,
   type FormationBatchQuery,
   type FormationEnemyQuery,
@@ -14,7 +14,7 @@ import {
 } from '../../../domain/formationRoute';
 import type { ProjectedFormationBundle } from './formationsLoader';
 
-export const DEFAULT_BATCH_SERIALIZED_KEY = `v:${FORMATION_BATCH_DEFAULT_TOTAL}|${FORMATION_BATCH_DEFAULT_SHIFT}|base||||`;
+export const DEFAULT_BATCH_SERIALIZED_KEY = `v:${FORMATION_BATCH_DEFAULT_TOTAL}|||`;
 
 export function enemyToSearchParams(enemy: EnemyIntel): Partial<FormationsSearchParams> {
   if (enemy.mode === 'none') return {};
@@ -47,9 +47,6 @@ export function selectionToSearchParams(selection: DirectedActionSelection): Par
 
 export interface BatchSearchInput {
   readonly total: number;
-  readonly shift: number;
-  readonly tier: FormationGoldTierId;
-  readonly roster?: readonly FormationRosterPair[];
   readonly locks?: readonly FormationRosterPair[];
   readonly unlockTechIds?: readonly number[];
   readonly costTechIds?: readonly number[];
@@ -57,19 +54,10 @@ export interface BatchSearchInput {
 
 export function batchToSearchParams(input: BatchSearchInput, options: { readonly fullShare?: boolean } = {}): Partial<FormationsSearchParams> {
   const full = options.fullShare === true;
-  const out: Partial<FormationsSearchParams> = {};
   const includeN = full || input.total !== FORMATION_BATCH_DEFAULT_TOTAL;
-  const includeK = full || input.shift !== FORMATION_BATCH_DEFAULT_SHIFT;
-  const includeTier = full || input.tier !== 'base';
-  const includeRoster = Boolean(input.roster?.length && (full || input.tier !== 'base'));
-
   return {
-    ...out,
     ...(includeN ? { n: input.total } : {}),
-    ...(includeK ? { k: input.shift } : {}),
-    ...(includeTier ? { tier: input.tier } : {}),
-    ...(includeRoster && input.roster ? { roster: formatRosterParam(input.roster) } : {}),
-    ...(input.locks?.length ? { lock: formatRosterParam(input.locks) } : {}),
+    ...(input.locks?.length ? { lock: formatUidQtyPairs(input.locks) } : {}),
     ...(input.unlockTechIds?.length ? { unlock: [...input.unlockTechIds].sort((a, b) => a - b).join('.') } : {}),
     ...(input.costTechIds?.length ? { ctech: [...input.costTechIds].sort((a, b) => a - b).join('.') } : {}),
   };
@@ -79,13 +67,9 @@ export function evaluationToBatchSearchParams(
   evaluation: FormationBatchEvaluation,
   options: { readonly fullShare?: boolean } = {},
 ): Partial<FormationsSearchParams> {
-  const roster = evaluation.activeTier ? evaluation.activeTier.rows.map((r) => ({ uid: r.unitId, qty: r.qty })) : undefined;
   return batchToSearchParams(
     {
       total: evaluation.total,
-      shift: evaluation.shift,
-      tier: evaluation.selectedTierId,
-      roster,
       locks: evaluation.activeLocks,
       unlockTechIds: evaluation.activePaidUnlockIds,
       costTechIds: evaluation.activeCostTechIds,
@@ -126,11 +110,10 @@ export function serializeActionKey(query: FormationActionQuery): string {
 export function serializeBatchKey(query: FormationBatchQuery): string {
   if (query.kind === 'invalid') return `invalid:${query.reason}`;
   const v = query.values;
-  const roster = v.roster?.map((p) => `${p.uid}:${p.qty}`).join(',') ?? '';
   const locks = v.locks?.map((p) => `${p.uid}:${p.qty}`).join(',') ?? '';
   const unlocks = v.unlockTechIds?.join('.') ?? '';
   const ctechs = v.costTechIds?.join('.') ?? '';
-  return `v:${v.total}|${v.shift}|${v.tier}|${roster}|${locks}|${unlocks}|${ctechs}`;
+  return `v:${v.total}|${locks}|${unlocks}|${ctechs}`;
 }
 
 export function serializeQueueKey(query: FormationQueueQuery): string {

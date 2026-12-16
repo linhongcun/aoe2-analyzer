@@ -76,9 +76,9 @@ function expectDuelQuery(params: URLSearchParams, firstRoute: boolean): void {
   expect(decoded.input.a.rows).toEqual(
     firstRoute
       ? [
-          { uid: '1813', qty: '10' },
-          { uid: '24', qty: '10' },
-          { uid: '36', qty: '10' },
+          { uid: '1813', qty: '14' },
+          { uid: '24', qty: '14' },
+          { uid: '36', qty: '2' },
         ]
       : [
           { uid: '359', qty: '15' },

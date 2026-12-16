@@ -110,7 +110,9 @@ describe('Mapuche imperial Bolas Rider hold formation', () => {
 
       playbook: 'imperial-main-force',
       when: '升精锐掷石绳，守点选长戟，保机动且城堡有空再换精锐科那。布图马普占城堡队列，不折长戟，缺骑甲别正撞枪。',
-    });
+      goldTier: 'balanced',
+      choiceGoldTiers: ['balanced', 'high'],
+});
     expect(IMPERIAL_WEAKNESS).toHaveLength(48);
   });
 

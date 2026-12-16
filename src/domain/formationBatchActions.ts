@@ -3,7 +3,7 @@
  * 位于 civFormations.ts 动态分包子树内，严禁被 UI 层静态导入。
  */
 import { DATA_SOURCES } from '../data/sources';
-import type { FormationCatalog } from './civFormations';
+import type { CivFormationContent, CivFormationRoute, FormationCatalog } from './civFormations';
 import { applicableTrainingTechs } from './duelTrainingCost';
 import { fighterFrom } from './duelFighter';
 import {
@@ -19,13 +19,14 @@ import {
 } from './formationBatch';
 import type { FormationQueueQuery, FormationQueueRowSpec } from './formationBatchRoute';
 import type { DirectedFormationProjection, EffectiveEnemySide } from './formationCounters';
+import { buildBatchTrainTotalAction } from './formationBatchTrainTotal';
+import { evaluateImperialGoldTiers, evaluateLowTierGoldWarning, type ImperialGoldTiersProjection, type LowTierGoldWarning } from './formationGoldTiers';
 import { TREBUCHET_UNIT_ID } from './formationEnemyCatalog';
 import { CUMAN_MERCENARY_KIPCHAK_ID } from './gameIds';
 import { encodeMixedDuel, mixedDataVersion } from './mixedDuelParams';
 import { MIXED_RULE, mixedFighterError } from './mixedFight';
 import { calculateProduction, encodeProduction, freeProductionTechs, productionTechs, type ProductionConfig } from './production';
 import { baseStats, makeSimContext } from './simulator';
-import { encodeTrainTotal, TRAIN_TOTAL_QTY_MAX } from './trainTotal';
 import { unitAvailable } from './unitAvailability';
 
 export interface BatchTrainTotalAction {
@@ -80,6 +81,8 @@ export interface BatchProductionAction {
 
 export interface FormationBatchProjection {
   readonly evaluation: FormationBatchEvaluation;
+  readonly goldTiers: ImperialGoldTiersProjection | null;
+  readonly lowTierGoldWarning: LowTierGoldWarning;
   readonly trainTotal: BatchTrainTotalAction;
   readonly duel: BatchDuelAction;
   readonly production: BatchProductionAction;
@@ -123,100 +126,13 @@ export function defaultProductionQueueForUnits(
   return { rowSites, defaultQueue, buildingZhById };
 }
 
-export function buildBatchTrainTotalAction(
-  batch: FormationBatchEvaluation,
-  directed: DirectedFormationProjection,
-): BatchTrainTotalAction {
-  const activeTier = batch.activeTier;
-  const rows = activeTier ? activeTier.rows.map((r) => ({ unitId: r.unitId, qty: r.qty })) : [];
-  const techIds = [...batch.activePaidUnlockIds, ...batch.activeCostTechIds].sort((a, b) => a - b);
-
-  if (directed.adjustmentError) {
-    return { href: undefined, techIds, rows, blockedReason: '请先还原冲突的调整条件后再核对训练总价。', needsUnlock: false, isEstimate: false };
-  }
-  if (batch.linkError) {
-    return { href: undefined, techIds, rows, blockedReason: '请先重设损坏的链接参数后再核对训练总价。', needsUnlock: false, isEstimate: false };
-  }
-  if (batch.inPlaceError) {
-    return { href: undefined, techIds, rows, blockedReason: batch.inPlaceError.message, needsUnlock: false, isEstimate: false };
-  }
-  if (batch.pricingStatus === 'unlock-required') {
-    const names = batch.missingUnlocks.map((u) => u.zh).join('、');
-    return {
-      href: undefined,
-      techIds,
-      rows,
-      blockedReason: `需先确认训练解锁条件（${names}）后再核对训练总价。`,
-      needsUnlock: true,
-      isEstimate: false,
-    };
-  }
-  if (batch.pricingStatus === 'estimate') {
-    return {
-      href: undefined,
-      techIds,
-      rows,
-      blockedReason: '当前含未完整核实的费用减免或科技效果，暂不提供整队精确核费。',
-      needsUnlock: false,
-      isEstimate: true,
-    };
-  }
-  if (batch.pricingStatus === 'unavailable' || !activeTier) {
-    return {
-      href: undefined,
-      techIds,
-      rows,
-      blockedReason: batch.unavailableReason ?? '当前组合暂无法核对训练总价。',
-      needsUnlock: false,
-      isEstimate: false,
-    };
-  }
-  if (rows.length === 0 || rows.length > FORMATION_PRODUCTION_ROW_LIMIT) {
-    return {
-      href: undefined,
-      techIds,
-      rows,
-      blockedReason: `训练总价最多支持 ${FORMATION_PRODUCTION_ROW_LIMIT} 行，请先缩减阵容行数。`,
-      needsUnlock: false,
-      isEstimate: false,
-    };
-  }
-  if (rows.some((r) => r.qty < 1 || r.qty > TRAIN_TOTAL_QTY_MAX)) {
-    return {
-      href: undefined,
-      techIds,
-      rows,
-      blockedReason: `每行人数须为 1–${TRAIN_TOTAL_QTY_MAX} 的整数。`,
-      needsUnlock: false,
-      isEstimate: false,
-    };
-  }
-
-  const encoded = encodeTrainTotal({
-    civ: batch.civ,
-    age: batch.age,
-    ageRaw: null,
-    techs: techIds,
-    rows: rows.map((r) => ({ unit: r.unitId, qty: String(r.qty) })),
-  });
-  return {
-    href: `/production?${encoded}`,
-    techIds,
-    rows,
-    blockedReason: null,
-    needsUnlock: false,
-    isEstimate: false,
-  };
-}
-
 export function buildBatchDuelAction(
   batch: FormationBatchEvaluation,
   directed: DirectedFormationProjection,
   catalog: FormationCatalog,
 ): BatchDuelAction {
   const unitName = (uid: number) => catalog.core.unitById[uid]?.zh ?? `单位 ${uid}`;
-  const activeTier = batch.activeTier;
-  const allRows = activeTier ? activeTier.rows : [];
+  const allRows = batch.rows ?? [];
   const trebRow = allRows.find((r) => r.unitId === TREBUCHET_UNIT_ID);
   const aFieldRows = allRows
     .filter((r) => r.unitId !== TREBUCHET_UNIT_ID)
@@ -290,7 +206,7 @@ export function buildBatchDuelAction(
   }
 
   // 2. 链接错误、调整冲突、敌情错误或原位越界错误
-  if (batch.linkError || batch.inPlaceError || directed.enemyError || directed.adjustmentError || !activeTier) {
+  if (batch.linkError || batch.inPlaceError || directed.enemyError || directed.adjustmentError || !batch.rows) {
     return {
       ...baseResult,
       href: undefined,
@@ -564,11 +480,15 @@ export function projectFormationBatch({
   catalog,
   batchQuery,
   queueQuery,
+  imperialRoutes = [],
+  goldTierGaps,
 }: {
   readonly directed: DirectedFormationProjection;
   readonly catalog: FormationCatalog;
   readonly batchQuery?: EvaluateFormationBatchInput['batchQuery'];
   readonly queueQuery?: FormationQueueQuery;
+  readonly imperialRoutes?: readonly CivFormationRoute[];
+  readonly goldTierGaps?: CivFormationContent['goldTierGaps'];
 }): FormationBatchProjection {
   const evaluation = evaluateFormationBatch({
     civ: directed.ourCiv,
@@ -579,9 +499,24 @@ export function projectFormationBatch({
     optionalFieldDrop: directed.match?.proposal?.optionalFieldDrop,
     adopted: directed.adopted,
     fieldDropActive: directed.fieldDropActive,
+    batchRoleOverrides: directed.route.batchRoleOverrides,
+  });
+  const goldTiers = evaluateImperialGoldTiers({
+    route: directed.route,
+    directed,
+    evaluation,
+    catalog,
+    imperialRoutes,
+    goldTierGaps,
+  });
+  const lowTierGoldWarning = evaluateLowTierGoldWarning({
+    directed,
+    evaluation,
+    catalog,
+    activeTierId: goldTiers?.activeTierId ?? null,
   });
   const trainTotal = buildBatchTrainTotalAction(evaluation, directed);
   const duel = buildBatchDuelAction(evaluation, directed, catalog);
   const production = buildBatchProductionAction(evaluation, directed, catalog, queueQuery);
-  return { evaluation, trainTotal, duel, production };
+  return { evaluation, goldTiers, lowTierGoldWarning, trainTotal, duel, production };
 }

@@ -30,7 +30,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
-        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue', 'goldTier', 'choiceGoldTiers', 'goldTierGaps', 'batchRoleOverrides'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -104,7 +104,8 @@ describe('Incas zero-gold slinger weakness correction', () => {
 
       playbook: 'imperial-main-force',
       when: '城堡产能吃紧转长戟护投石手打骑步。训练本来就免金，安第斯弹弓只另补攻击与近射。重投来先分开，有侧路与金才补蔷琵。',
-    });
+      goldTier: 'low',
+});
     expect(champi).toEqual({
       id: CHAMPI_ID,
       title: '精锐蔷琵战士',

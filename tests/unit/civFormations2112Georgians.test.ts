@@ -27,6 +27,7 @@ const BASELINE_TOWERS: CivFormationRoute = {
 
   playbook: 'imperial-main-force',
   reviewIssue: 2112,
+  goldTier: 'balanced',
 };
 
 function requireGeorgians() {
@@ -82,7 +83,8 @@ describe('Georgians monaspa field formation weakness', () => {
 
       playbook: 'imperial-main-force',
       when: '保住已有骑士，城堡能连续出兵、能集结时改莫纳斯帕。缺城堡别预支人口减免，翼骑配重骑射是另一整组，怕枪阵分割。',
-    });
+      goldTier: 'balanced',
+});
     expect(FIELD_WEAKNESS).toHaveLength(55);
     expect(formationLineup(field)).toEqual([1805]);
   });

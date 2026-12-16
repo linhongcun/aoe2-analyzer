@@ -109,7 +109,8 @@ describe('Wei heavy cavalry heavy scorpion weakness update', () => {
         weakness: LIMITED_GOLD_WEAKNESS,
         playbook: 'imperial-main-force',
         reviewIssue: 2118,
-      }),
+        goldTier: 'balanced',
+}),
     );
     expect(JSON.stringify(zeroGold)).toBe(
       JSON.stringify({
@@ -120,7 +121,8 @@ describe('Wei heavy cavalry heavy scorpion weakness update', () => {
         weakness: ZERO_GOLD_WEAKNESS,
         playbook: 'imperial-main-force',
         reviewIssue: 2118,
-      }),
+        goldTier: 'low',
+}),
     );
     expect(JSON.stringify(xianbei)).toBe(
       JSON.stringify({

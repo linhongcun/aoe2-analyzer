@@ -40,8 +40,8 @@ function expectLiaodaoDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '1922', qty: '15' },
-    { uid: '1907', qty: '15' },
+    { uid: '1922', qty: '24' },
+    { uid: '1907', qty: '6' },
   ]);
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [] });
@@ -144,21 +144,21 @@ async function expectInitialMixedRows(page: Page): Promise<void> {
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1922');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '1907');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('24');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('6');
 }
 
 async function replaceRocketCartWithSkirmisher(page: Page): Promise<void> {
   await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '精锐掷矛手', '6');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1922');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '6');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('24');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('6');
   await expect
     .poll(() => JSON.parse(hashParams(page).get('ma')!).rows)
     .toEqual([
-      { uid: '1922', qty: '15' },
-      { uid: '6', qty: '15' },
+      { uid: '1922', qty: '24' },
+      { uid: '6', qty: '6' },
     ]);
   const sideA = page.locator('.mix-side.side-a');
   const techDetails = sideA.locator('details.mix-techs');
@@ -173,8 +173,8 @@ async function expectRecoveredSkirmisherRows(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1922');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '6');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('24');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('6');
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 }
 

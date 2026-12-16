@@ -1,11 +1,10 @@
 /**
- * 阵容推荐整批 O(n) 计费、三档用金候选枚举与替代试换步长扫描。
+ * 阵容推荐整批 O(n) 计费共享类型与逐行核费工具。
  * 位于 civFormations.ts 动态分包子树内，严禁被 UI 层静态导入。
  */
 import {
   computeFormationShareTenths,
   type FormationBatchRowConstraint,
-  type FormationGoldTierId,
 } from './formationBatchAlloc';
 import { batchesForQty, deliveredQty } from './trainBatch';
 import type { TrainTotalLine } from './trainTotal';
@@ -74,34 +73,13 @@ export interface FormationCostTotals {
   readonly Stone: number;
 }
 
-export interface FormationGoldTierOption {
-  readonly id: FormationGoldTierId;
-  readonly label: string;
-  readonly shortLabel: string;
-  readonly qtys: readonly number[];
-  readonly rows: readonly BilledBatchRow[];
-  readonly total: FormationCostTotals;
-  readonly deltaFromBase: FormationCostTotals;
-  readonly unweightedSum: number;
-  readonly goldSharePct: number | null;
-  readonly totalDeliveredQty: number;
-  readonly totalSurplusQty: number;
-  readonly donorUnitId?: number;
-  readonly donorUnitZh?: string;
-  readonly receiverUnitId?: number;
-  readonly receiverUnitZh?: string;
-  readonly shiftQty: number;
-  readonly changeSummary: string;
-}
-
 export type FormationBatchPricingStatus = 'exact' | 'unlock-required' | 'estimate' | 'unavailable';
 
 export interface FormationBatchInPlaceError {
-  readonly kind: 'total-out-of-range' | 'shift-out-of-range';
+  readonly kind: 'total-out-of-range';
   readonly message: string;
   readonly minTotal?: number;
   readonly suggestedTotal?: number;
-  readonly maxShift?: number;
 }
 
 export function round3(value: number): number {
@@ -197,75 +175,3 @@ export function billRosterFromQuotedLines(
   };
 }
 
-export interface SwapCandidate {
-  readonly qtys: readonly number[];
-  readonly gold: number;
-  readonly donorIdx: number;
-  readonly receiverIdx: number;
-}
-
-export function findHighAndLowForShift(
-  baseQtys: readonly number[],
-  baseGold: number,
-  shift: number,
-  adjustableIndices: readonly number[],
-  constraints: readonly FormationBatchRowConstraint[],
-  quotedLines: readonly QuotedBatchUnitLine[],
-  totalQty: number,
-): { readonly high: SwapCandidate | null; readonly low: SwapCandidate | null; readonly anyBlockedByFloor: boolean } {
-  const seen = new Set<string>([baseQtys.join(',')]);
-  let bestHigh: SwapCandidate | null = null;
-  let bestLow: SwapCandidate | null = null;
-  let anyBlockedByFloor = false;
-
-  for (const donorIdx of adjustableIndices) {
-    const donorMin = constraints[donorIdx]!.minQty;
-    if (baseQtys[donorIdx]! - shift < donorMin) {
-      anyBlockedByFloor = true;
-      continue;
-    }
-    for (const receiverIdx of adjustableIndices) {
-      if (receiverIdx === donorIdx) continue;
-      const cand = [...baseQtys];
-      cand[donorIdx] = cand[donorIdx]! - shift;
-      cand[receiverIdx] = cand[receiverIdx]! + shift;
-      const key = cand.join(',');
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const billed = billRosterFromQuotedLines(quotedLines, cand, constraints, totalQty);
-      const gold = billed.total.Gold;
-      if (gold > baseGold && (!bestHigh || gold > bestHigh.gold)) {
-        bestHigh = { qtys: cand, gold, donorIdx, receiverIdx };
-      }
-      if (gold < baseGold && (!bestLow || gold < bestLow.gold)) {
-        bestLow = { qtys: cand, gold, donorIdx, receiverIdx };
-      }
-    }
-  }
-
-  return { high: bestHigh, low: bestLow, anyBlockedByFloor };
-}
-
-/** 扫描 [1..maxShift]（优先 > k，再 < k）寻找能产生更多档位的最小替代试换步长 k'。 */
-export function findSuggestedShiftK(
-  baseQtys: readonly number[],
-  baseGold: number,
-  currentShift: number,
-  currentTierCount: number,
-  maxShift: number,
-  adjustableIndices: readonly number[],
-  constraints: readonly FormationBatchRowConstraint[],
-  quotedLines: readonly QuotedBatchUnitLine[],
-  totalQty: number,
-): number | null {
-  if (maxShift < 1 || currentTierCount >= 3) return null;
-  const order: number[] = [];
-  for (let k = currentShift + 1; k <= maxShift; k += 1) order.push(k);
-  for (let k = 1; k < currentShift && k <= maxShift; k += 1) order.push(k);
-  for (const k of order) {
-    const found = findHighAndLowForShift(baseQtys, baseGold, k, adjustableIndices, constraints, quotedLines, totalQty);
-    const count = 1 + (found.high ? 1 : 0) + (found.low ? 1 : 0);
-    if (count > currentTierCount) return k;
-  }
-  return null;
-}

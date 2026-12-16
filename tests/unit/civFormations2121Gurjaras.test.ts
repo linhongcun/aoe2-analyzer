@@ -32,7 +32,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
-        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue', 'goldTier', 'choiceGoldTiers', 'goldTierGaps', 'batchRoleOverrides'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -96,7 +96,8 @@ describe('Gurjaras camel elephant-archer imperial formation candidate', () => {
 
       playbook: 'imperial-main-force',
       when: '敌步兵为主、有食金可用骑象射手，翼骑负责机动。骆驼存量可留守，重骑穿线才考虑候选替换。刹帝利减食、边防加近甲，分开算。',
-    });
+      goldTier: 'balanced',
+});
     expect(chakram).toEqual({
       id: CHAKRAM_ID,
       title: '重装骆驼兵＋精锐飞轮刃投掷手',
@@ -106,7 +107,8 @@ describe('Gurjaras camel elephant-archer imperial formation candidate', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2121,
-    });
+      goldTier: 'high',
+});
     expect(candidate).toEqual({
       id: CANDIDATE_ID,
       title: CANDIDATE_TITLE,

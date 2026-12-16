@@ -32,7 +32,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
-        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue', 'goldTier', 'choiceGoldTiers', 'goldTierGaps', 'batchRoleOverrides'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -94,7 +94,8 @@ describe('Persians conditional imperial formation candidate', () => {
       weakness: FIRST_WEAKNESS,
       playbook: 'imperial-main-force',
       when: '骑射止于过渡，有骑士积累再升萨瓦尔，接弩和化学炮。波斯步弓手只让弩免金、增加木耗，炮与重骑仍耗金，木线失守不硬转。',
-    });
+      goldTier: 'balanced',
+});
     expect(castle).toEqual({
       id: CASTLE_ID,
       title: '提前帕提亚骑射手（帝王转萨瓦尔＋免金弩）',

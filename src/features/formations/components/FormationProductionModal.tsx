@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { BatchProductionAction, FormationBatchEvaluation, FormationCatalog } from '../../../domain/civFormations';
-import {
-  FORMATION_PRODUCTION_BUILDING_MAX,
-  validateProductionQueueDraft,
-  type ProductionQueueDraftRow,
-} from '../../../domain/formationBatchAlloc';
+import { FORMATION_PRODUCTION_BUILDING_MAX } from '../../../domain/formationBatchAlloc';
+import { validateProductionQueueDraft, type ProductionQueueDraftRow } from '../../../domain/formationProductionQueue';
 import type { FormationQueueRowSpec } from '../../../domain/formationRoute';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -63,11 +60,11 @@ function ProductionModalInner({
 
   const qtyByUnit = useMemo(() => {
     const map = new Map<number, number>();
-    if (evaluation.activeTier) {
-      for (const row of evaluation.activeTier.rows) map.set(row.unitId, row.qty);
+    if (evaluation.rows) {
+      for (const row of evaluation.rows) map.set(row.unitId, row.qty);
     }
     return map;
-  }, [evaluation.activeTier]);
+  }, [evaluation.rows]);
 
   const validation = useMemo(
     () => validateProductionQueueDraft(drafts, allowedSitesByUnit, production.buildingZhById),
@@ -276,7 +273,7 @@ function ProductionModalInner({
           <p className="fm-modal-foot-note">
             木、金、石单程 <span className="num nw">3 格</span>，农田 <span className="num nw">1 格</span>。
             {production.techNames.length > 0 ? `已计研究：${production.techNames.join('、')}。` : ''}
-            不带敌军、人数、费用档和战斗专属科技。
+            不带敌军、人数和战斗专属科技。
           </p>
         </div>
 

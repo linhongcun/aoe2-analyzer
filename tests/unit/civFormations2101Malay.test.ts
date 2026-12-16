@@ -44,6 +44,7 @@ const BASELINE_LAST: CivFormationRoute = {
 
   playbook: 'imperial-main-force',
   reviewIssue: 2101,
+  goldTier: 'low',
 };
 
 function requireMalayRoutes() {
@@ -127,7 +128,8 @@ describe('Malay elephant-to-arbalester formation transition', () => {
       weakness: MIXED_WEAKNESS,
       playbook: 'imperial-main-force',
       when: '有存弓、折价象和金流才双升，劲弩先清枪，僧侣出现收象。缺金转双手剑前先研强征兵役，未研仍耗金，新训弓始终用金。',
-    });
+      goldTier: 'high',
+});
     const { weakness: currentWeakness, ...currentRest } = swordsman;
     const { weakness: baselineWeakness, ...baselineRest } = BASELINE_LAST;
     expect(currentWeakness).not.toBe(baselineWeakness);

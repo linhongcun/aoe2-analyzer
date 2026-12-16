@@ -74,7 +74,7 @@ function expectDuelQuery(params: URLSearchParams, route: SicilianRoute): void {
   expect(decoded.input.a.civ).toBe('Sicilians');
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
-  const expectedQty = route.id === SERJEANT_ID ? '10' : '15';
+  const expectedQty = route.id === SERJEANT_ID ? '14' : '15';
   expect(decoded.input.a.rows).toEqual(route.units.map((uid) => ({ uid, qty: expectedQty })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [] });
@@ -163,7 +163,7 @@ async function expectMixedRows(page: Page, route: SicilianRoute): Promise<void> 
   await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Sicilians');
   await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(route.units.length);
-  const expectedQty = route.id === SERJEANT_ID ? '10' : '15';
+  const expectedQty = route.id === SERJEANT_ID ? '14' : '15';
   for (const [index, uid] of route.units.entries()) {
     await expect(page.locator(`#mix-a-unit-${index}`)).toHaveAttribute('data-value', uid);
     await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(expectedQty);

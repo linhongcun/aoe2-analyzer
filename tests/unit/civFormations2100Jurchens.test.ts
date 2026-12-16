@@ -92,7 +92,8 @@ describe('Jurchens imperial field formation copy and projections', () => {
 
       playbook: 'imperial-main-force',
       when: '草原枪先升精锐；已有城堡可换铁浮屠，近战盾不挡箭。要压密集阵地才把掷弹兵或重推车接回来，默认两组均不带火药。',
-    });
+      goldTier: 'balanced',
+});
     expect([TITLE, WEAKNESS].map((text) => text.length)).toEqual([18, 55]);
     expect(tower).toEqual({
       id: TOWER_ID,
@@ -104,7 +105,8 @@ describe('Jurchens imperial field formation copy and projections', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2100,
-    });
+      goldTier: 'balanced',
+});
     expect(castle).toEqual({
       id: CASTLE_ID,
       title: '城堡草原枪兵＋提前攻城技师火箭推车／弩炮',

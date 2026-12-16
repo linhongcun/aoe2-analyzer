@@ -33,7 +33,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
-        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue', 'goldTier', 'choiceGoldTiers', 'goldTierGaps', 'batchRoleOverrides'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -97,7 +97,8 @@ describe('Khmer halberdier heavy-scorpion defensive formation', () => {
 
       playbook: 'imperial-main-force',
       when: '有弩炮积累先升重弩炮，能绕侧用翼骑。被重骑直冲改长戟。双箭弩另研，缺站位时先停补攻城器。',
-    });
+      goldTier: 'balanced',
+});
     expect(elephant).toEqual({
       id: ELEPHANT_ID,
       title: '精锐象兵＋精锐掷矛手',
@@ -107,7 +108,8 @@ describe('Khmer halberdier heavy-scorpion defensive formation', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2110,
-    });
+      goldTier: 'balanced',
+});
     expect(halberdier).toEqual({
       id: HALBERDIER_ID,
       title: HALBERDIER_TITLE,
@@ -117,7 +119,8 @@ describe('Khmer halberdier heavy-scorpion defensive formation', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2110,
-    });
+      goldTier: 'balanced',
+});
     expect([ELEPHANT_WEAKNESS, HALBERDIER_TITLE, HALBERDIER_WEAKNESS].map((text) => text.length)).toEqual([41, 13, 32]);
     expect(entry.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect([halberdier.units.choices, halberdier.techs, halberdier.buildings]).toEqual([undefined, undefined, undefined]);

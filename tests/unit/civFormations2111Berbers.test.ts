@@ -29,6 +29,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     reviewIssue: 2111,
+    goldTier: 'balanced',
   },
   {
     id: ZERO_GOLD_ID,
@@ -39,6 +40,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     reviewIssue: 2111,
+    goldTier: 'low',
   },
 ];
 
@@ -103,7 +105,8 @@ describe('Berbers zero-castle genitour camel or champion formation', () => {
 
       playbook: 'imperial-main-force',
       when: '无城堡可沿既有马厩换重装骆驼护标枪骑兵。步兵多且已有剑士才把骆驼换冠军。金断时止补金兵，翼骑另走原第三路。',
-    });
+      goldTier: 'balanced',
+});
     expect([ZERO_CASTLE_TITLE.length, ZERO_CASTLE_WEAKNESS.length]).toEqual([22, 52]);
     expect('buildings' in zeroCastle).toBe(false);
     expect('techs' in zeroCastle).toBe(false);

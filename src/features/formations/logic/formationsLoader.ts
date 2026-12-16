@@ -42,6 +42,7 @@ export function loadCivFormations(): Promise<CivFormationsModule> {
 
 const projectionCache = new WeakMap<Core, WeakMap<Trees, Map<string, ProjectedFormationBundle>>>();
 const lastRouteBundleCache = new WeakMap<Core, WeakMap<Trees, Map<string, ProjectedFormationBundle>>>();
+const lastAgeBundleCache = new WeakMap<Core, WeakMap<Trees, Map<string, ProjectedFormationBundle>>>();
 
 function civCacheFor(catalog: FormationCatalog): Map<string, ProjectedFormationBundle> {
   let byTrees = projectionCache.get(catalog.core);
@@ -69,6 +70,20 @@ function lastRouteCacheFor(catalog: FormationCatalog): Map<string, ProjectedForm
     byTrees.set(catalog.trees, byRoute);
   }
   return byRoute;
+}
+
+function lastAgeCacheFor(catalog: FormationCatalog): Map<string, ProjectedFormationBundle> {
+  let byTrees = lastAgeBundleCache.get(catalog.core);
+  if (!byTrees) {
+    byTrees = new WeakMap<Trees, Map<string, ProjectedFormationBundle>>();
+    lastAgeBundleCache.set(catalog.core, byTrees);
+  }
+  let byAge = byTrees.get(catalog.trees);
+  if (!byAge) {
+    byAge = new Map<string, ProjectedFormationBundle>();
+    byTrees.set(catalog.trees, byAge);
+  }
+  return byAge;
 }
 
 export function formationProjectionKey(
@@ -106,6 +121,7 @@ export function recordLastRouteBundle(
   catalog: FormationCatalog,
 ): void {
   lastRouteCacheFor(catalog).set(`${civ}|${age}|${routeId}|`, bundle);
+  lastAgeCacheFor(catalog).set(`${civ}|${age}|`, bundle);
 }
 
 export function getLastCachedRouteBundle(
@@ -124,11 +140,24 @@ export function getLastCachedRouteBundle(
   return last;
 }
 
+export function getLastCachedAgeBundle(civ: string, age: number, catalog: FormationCatalog): ProjectedFormationBundle | undefined {
+  const prefix = `${civ}|${age}|`;
+  const recorded = lastAgeCacheFor(catalog).get(prefix);
+  if (recorded) return recorded;
+  let last: ProjectedFormationBundle | undefined;
+  for (const [key, bundle] of civCacheFor(catalog)) {
+    if (key.startsWith(prefix)) last = bundle;
+  }
+  return last;
+}
+
 export function clearCachedProjectedRoutes(civ: string, catalog: FormationCatalog): void {
   const cache = civCacheFor(catalog);
   for (const key of [...cache.keys()]) if (key.startsWith(`${civ}|`)) cache.delete(key);
   const lastCache = lastRouteCacheFor(catalog);
   for (const key of [...lastCache.keys()]) if (key.startsWith(`${civ}|`)) lastCache.delete(key);
+  const ageCache = lastAgeCacheFor(catalog);
+  for (const key of [...ageCache.keys()]) if (key.startsWith(`${civ}|`)) ageCache.delete(key);
 }
 
 export async function projectFormationWithEnemyCached(

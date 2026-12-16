@@ -2,43 +2,38 @@ import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { civs, loadTrees } from '../../src/data';
 import { findFormationRoute, projectFormationWithEnemy, type FormationCatalog } from '../../src/domain/civFormations';
-import { validateProductionQueueDraft } from '../../src/domain/formationBatchAlloc';
-import {
-  buildFormationsSearch,
-  buildProductionTargetHref,
-  parseFormationsQuery,
-} from '../../src/domain/formationRoute';
+import { validateProductionQueueDraft } from '../../src/domain/formationProductionQueue';
+import { buildFormationsSearch, buildProductionTargetHref, parseFormationsQuery } from '../../src/domain/formationRoute';
 import { encodeProduction } from '../../src/domain/production';
-import { batchToSearchParams } from '../../src/features/formations/logic/formationQueryParams';
+import { batchToSearchParams, serializeBatchKey } from '../../src/features/formations/logic/formationQueryParams';
 
 const trees = await loadTrees();
 const catalog: FormationCatalog = { core: CORE, trees };
 
-describe('阵容推荐 8 个新增批次与队列 URL 编解码与三类错误分流', () => {
-  it('默认态洁净省略与完整分享链自校验编码', () => {
-    expect(batchToSearchParams({ total: 30, shift: 1, tier: 'base', roster: [{ uid: 531, qty: 15 }, { uid: 546, qty: 15 }] })).toEqual({});
+describe('阵容推荐批次与队列 URL 编解码、旧键剥离与三类错误分流', () => {
+  it('默认态洁净省略，完整分享链仅写 n/lock/unlock/ctech/queue 且绝不复活 k/tier/roster', () => {
+    expect(batchToSearchParams({ total: 30 })).toEqual({});
+    expect(batchToSearchParams({ total: 30 }, { fullShare: true })).toEqual({ n: 30 });
     expect(
       batchToSearchParams(
-        { total: 30, shift: 1, tier: 'base', roster: [{ uid: 531, qty: 15 }, { uid: 546, qty: 15 }] },
+        { total: 32, locks: [{ uid: 36, qty: 9 }], unlockTechIds: [47], costTechIds: [488] },
         { fullShare: true },
       ),
-    ).toEqual({
-      n: 30,
-      k: 1,
-      tier: 'base',
-      roster: '531:15,546:15',
-    });
+    ).toEqual({ n: 32, lock: '36:9', unlock: '47', ctech: '488' });
 
     const search = buildFormationsSearch({
       civ: 'Franks',
       age: 4,
       route: 'franks-throwing-axeman-light-cav',
       n: 30,
-      k: 5,
-      tier: 'low',
-      roster: '531:10,546:20',
+      lock: '531:10',
+      unlock: '47',
+      ctech: '488',
       queue: '531:82:1,546:101:2',
     });
+    expect(search).not.toMatch(/[?&]k=/);
+    expect(search).not.toContain('tier=');
+    expect(search).not.toContain('roster=');
     const parsed = parseFormationsQuery(search, civs);
     expect(parsed.kind).toBe('civ');
     if (parsed.kind === 'civ') {
@@ -46,14 +41,12 @@ describe('阵容推荐 8 个新增批次与队列 URL 编解码与三类错误�
         kind: 'valid',
         values: {
           total: 30,
-          shift: 5,
-          tier: 'low',
-          roster: [
-            { uid: 531, qty: 10 },
-            { uid: 546, qty: 20 },
-          ],
+          locks: [{ uid: 531, qty: 10 }],
+          unlockTechIds: [47],
+          costTechIds: [488],
         },
       });
+      expect(serializeBatchKey(parsed.batch)).toBe('v:30|531:10|47|488');
       expect(parsed.queue).toEqual({
         kind: 'explicit',
         rows: [
@@ -64,19 +57,28 @@ describe('阵容推荐 8 个新增批次与队列 URL 编解码与三类错误�
     }
   });
 
-  it('缺 civ 携带批次键返回 invalid-civ，重复键/非法语法返回 invalid', () => {
+  it('缺 civ 携带新批次键返回 invalid-civ；仅旧键静默剥成 empty 且无孤立问号', () => {
     expect(parseFormationsQuery('?n=30', civs)).toMatchObject({ kind: 'invalid-civ', reason: 'missing-with-batch' });
     expect(parseFormationsQuery('?queue=531:82:1', civs)).toMatchObject({ kind: 'invalid-civ', reason: 'missing-with-batch' });
+    expect(parseFormationsQuery('?k=2&tier=high', civs)).toEqual({
+      kind: 'empty',
+      age: { kind: 'default' },
+      needsCanonicalize: true,
+      canonicalSearch: '',
+    });
+    expect(parseFormationsQuery('?age=4&roster=bad', civs)).toEqual({
+      kind: 'empty',
+      age: { kind: 'explicit', age: 4 },
+      needsCanonicalize: true,
+      canonicalSearch: '?age=4',
+    });
+  });
 
+  it('重复键、非法语法与坏 queue 分流保持隔离', () => {
     for (const bad of [
       '?civ=Franks&n=0',
       '?civ=Franks&n=201',
       '?civ=Franks&n=10&n=20',
-      '?civ=Franks&k=0',
-      '?civ=Franks&k=200',
-      '?civ=Franks&tier=super',
-      '?civ=Franks&n=30&roster=531:10,546:10',
-      '?civ=Franks&n=30&roster=531:15,531:15',
       '?civ=Franks&lock=36:0',
       '?civ=Franks&unlock=47.47',
       '?civ=Franks&ctech=abc',
@@ -102,38 +104,67 @@ describe('阵容推荐 8 个新增批次与队列 URL 编解码与三类错误�
     }
   });
 
-  it('二类原位越界（tier=base 且 k > maxShift）与三类坏链（显式 tier=high 或损坏 roster）严格区分', async () => {
+  it('旧 k/tier/roster 在有效文明、重复、空值与新旧坏参共存时静默剥离，真实坏参仍报错', () => {
+    const legacyOnly = parseFormationsQuery('?civ=Chinese&age=4&k=2&tier=high&roster=559:10,546:8,331:12', civs);
+    expect(legacyOnly).toMatchObject({
+      kind: 'civ',
+      civ: 'Chinese',
+      needsCanonicalize: true,
+      canonicalSearch: '?civ=Chinese&age=4',
+      batch: { kind: 'valid', values: { total: 30, hasExplicitTotal: false } },
+    });
+
+    const repeated = parseFormationsQuery('?civ=Franks&k=&tier=&roster=&k=1&k=2&tier=high&tier=low', civs);
+    expect(repeated).toMatchObject({
+      kind: 'civ',
+      needsCanonicalize: true,
+      canonicalSearch: '?civ=Franks',
+      batch: { kind: 'valid' },
+    });
+
+    const badTotal = parseFormationsQuery('?civ=Franks&k=999&tier=bad&n=0', civs);
+    expect(badTotal.kind).toBe('civ');
+    if (badTotal.kind === 'civ') {
+      expect(badTotal.batch.kind).toBe('invalid');
+      expect(badTotal.canonicalSearch).toBe('?civ=Franks&n=0');
+    }
+
+    const badLock = parseFormationsQuery('?civ=Franks&roster=bad&lock=36:0', civs);
+    expect(badLock.kind).toBe('civ');
+    if (badLock.kind === 'civ') {
+      expect(badLock.batch.kind).toBe('invalid');
+      expect(badLock.queue.kind).toBe('default');
+    }
+
+    const enemyPreserved = parseFormationsQuery('?civ=Chinese&age=4&k=2&ec=Franks&ea=4&enemy=569&partner=none&n=32', civs);
+    expect(enemyPreserved.kind).toBe('civ');
+    if (enemyPreserved.kind === 'civ') {
+      expect(enemyPreserved.batch).toMatchObject({ kind: 'valid', values: { total: 32 } });
+      expect(enemyPreserved.enemy.kind).toBe('valid');
+      expect(enemyPreserved.canonicalSearch).toContain('ec=Franks');
+      expect(enemyPreserved.canonicalSearch).not.toContain('k=');
+    }
+  });
+
+  it('低于职责下限是二类原位纠错，坏锁定参数是三类坏链，严格区分', async () => {
     const route = findFormationRoute('Franks', 'franks-throwing-axeman-light-cav')!;
     const inPlace = (await projectFormationWithEnemy('Franks', route, catalog, {
-      batchQuery: { kind: 'valid', values: { total: 8, shift: 5, tier: 'base', hasExplicitTotal: true, hasExplicitShift: true, hasExplicitTier: false } },
+      batchQuery: { kind: 'valid', values: { total: 1, hasExplicitTotal: true } },
+      includeBatch: true,
     }))!;
     expect(inPlace.batch!.evaluation.linkError).toBeNull();
-    expect(inPlace.batch!.evaluation.inPlaceError?.kind).toBe('shift-out-of-range');
-    expect(inPlace.batch!.evaluation.inPlaceError?.maxShift).toBe(3);
+    expect(inPlace.batch!.evaluation.inPlaceError?.kind).toBe('total-out-of-range');
+    expect(inPlace.batch!.evaluation.inPlaceError?.minTotal).toBe(2);
+    expect(inPlace.batch!.evaluation.inPlaceError?.suggestedTotal).toBe(2);
+    expect(inPlace.batch!.evaluation.rows).toBeNull();
+    expect(inPlace.batch!.evaluation.totals).toBeNull();
 
-    const badTier = (await projectFormationWithEnemy('Franks', route, catalog, {
-      batchQuery: { kind: 'valid', values: { total: 8, shift: 5, tier: 'high', hasExplicitTotal: true, hasExplicitShift: true, hasExplicitTier: true } },
+    const badLock = (await projectFormationWithEnemy('Franks', route, catalog, {
+      batchQuery: { kind: 'valid', values: { total: 30, locks: [{ uid: 531, qty: 10 }], hasExplicitTotal: true } },
+      includeBatch: true,
     }))!;
-    expect(badTier.batch!.evaluation.linkError).not.toBeNull();
-
-    const badRoster = (await projectFormationWithEnemy('Franks', route, catalog, {
-      batchQuery: {
-        kind: 'valid',
-        values: {
-          total: 30,
-          shift: 1,
-          tier: 'base',
-          roster: [
-            { uid: 546, qty: 15 },
-            { uid: 531, qty: 15 },
-          ],
-          hasExplicitTotal: true,
-          hasExplicitShift: false,
-          hasExplicitTier: false,
-        },
-      },
-    }))!;
-    expect(badRoster.batch!.evaluation.linkError).not.toBeNull();
+    expect(badLock.batch!.evaluation.linkError).toBe('链接里的小队锁定参数与当前组合不符。');
+    expect(badLock.batch!.evaluation.inPlaceError).toBeNull();
   });
 
   it('损坏 queue 仅隔离持续生产，不阻断训练总价核费与单位 PK', async () => {

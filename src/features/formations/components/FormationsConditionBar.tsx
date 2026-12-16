@@ -6,6 +6,7 @@ import { Icon } from '../../../shared/ui/Icon';
 
 interface FormationsConditionBarProps {
   readonly activeCivEn: string;
+  readonly effectiveAge: 2 | 3 | 4;
   readonly activeCiv?: Civ;
   readonly civInvalid: boolean;
   readonly enemyCivEn: string;
@@ -18,6 +19,7 @@ interface FormationsConditionBarProps {
 
 export function FormationsConditionBar({
   activeCivEn,
+  effectiveAge,
   activeCiv,
   civInvalid,
   enemyCivEn,
@@ -68,8 +70,14 @@ export function FormationsConditionBar({
         </div>
 
         <p className="formations-reset-hint fm-condition-hint" data-testid="formations-age-reset-hint">
-          <span className="fm-condition-hint-wide">阵容卡顶部切时代，右侧选黄金档位。</span>
-          <span className="fm-condition-hint-narrow">阵容卡顶部切时代，下方选黄金档位。</span>
+          {effectiveAge === 4 && canEditEnemy ? (
+            <>
+              <span className="fm-condition-hint-wide">在右侧按黄金余量切换阵容。</span>
+              <span className="fm-condition-hint-narrow">在本批配兵下方按黄金余量切换阵容。</span>
+            </>
+          ) : (
+            <span>在阵容卡顶部切时代，按敌情选线。</span>
+          )}
         </p>
       </div>
 

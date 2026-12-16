@@ -49,7 +49,8 @@ describe('Magyars huszar heavy-cavalry-archer formation weakness update', () => 
 
       playbook: 'imperial-main-force',
       when: '重骑射保量，有退路让骠骑绕后，重骑贴身改长戟。科维尼安未研仍耗金，反曲弓另研。巨投占城堡时可用马厩翼骑。',
-    });
+      goldTier: 'balanced',
+});
     expect(WEAKNESS).toHaveLength(56);
     expect(formationWeaknessLock[ROUTE_ID]).toBe(WEAKNESS);
     expect('choices' in route.units).toBe(false);
