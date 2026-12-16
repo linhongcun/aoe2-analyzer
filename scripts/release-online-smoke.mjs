@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium, expect } from '@playwright/test';
 
-const site = new URL(process.env.RELEASE_SITE_URL ?? 'https://linhongcun.github.io/aoe2-analyzer/');
+function argValue(flag) {
+  const position = process.argv.indexOf(flag);
+  return position >= 0 ? process.argv[position + 1] : undefined;
+}
+const site = new URL(argValue('--url') ?? process.env.RELEASE_SITE_URL ?? 'https://linhongcun.github.io/aoe2-analyzer/');
 if (!site.pathname.endsWith('/')) site.pathname += '/';
 const version = process.env.RELEASE_VERSION;
 const sha = process.env.EXPECTED_DEPLOYED_SHA;

@@ -35,7 +35,7 @@ import {
   serializeBonusDialogRecoveryIntent,
   type ReloadStorageLike,
 } from '../../src/domain/chunkRecovery';
-import { civUniqueTechs, civUniqueUnitItems, civUniqueUnits, kitUpgradeLabel, relatedRegionalLines, relatedRegionalUnitItems } from '../../src/domain/civKit';
+import { civRegionalUnitItems, civUniqueTechs, civUniqueUnitItems, civUniqueUnits, kitUpgradeLabel, relatedRegionalLines } from '../../src/domain/civKit';
 import { parseRequirements } from '../../src/domain/civRequirements';
 import { regionalUnitLines } from '../../src/domain/civUnits';
 import { DLCS } from '../../src/domain/dlc';
@@ -256,7 +256,7 @@ describe('Civ browse, type taxonomy, return snapshot, kit assembly & metadata (#
     expect(readCivBrowseReturnSnapshots().find((x) => x.id === 'mem-fallback')).toMatchObject({ civ: 'Britons', consumed: true });
   });
 
-  it('verifies civByEn, civ_meta schema, civKit 20 direct / 18 non-direct elites, Jurchens #518 & Tatars #1440', () => {
+  it('verifies civByEn, civ_meta schema, civKit full regional lines, Jurchens #518 & Tatars #1440', () => {
     for (const c of civs) expect(civByEn(c.en)).toBe(c);
     expect([civByEn(''), civByEn('Unknown')]).toEqual([undefined, undefined]);
 
@@ -277,20 +277,35 @@ describe('Civ browse, type taxonomy, return snapshot, kit assembly & metadata (#
     expect(civUniqueTechs('Byzantines', CORE.techs).map((t) => t.zh)).toEqual(['希腊之火', '后勤学']);
     expect(kitUpgradeLabel(CORE.unitById[329]!, undefined, CORE.fam)).toBeUndefined();
 
-    let directElite = 0;
-    let nonDirectElite = 0;
+    const allRegional = new Map(civs.map((c) => [c.en, civRegionalUnitItems(c, CORE.units, CORE.techs)]));
     for (const c of civs) {
-      const items = relatedRegionalUnitItems(c, CORE.units, CORE.techs, CORE.fam);
-      for (const item of items) {
-        if (!item.upgrade) continue;
-        if (CORE.fam.eliteOf[item.u.id]?.id === item.upgrade.id) directElite++;
-        else nonDirectElite++;
-      }
       expect(civUniqueUnitItems(c.en, CORE.units, CORE.fam)).toHaveLength(civUniqueUnits(c.en, CORE.units, CORE.fam).length);
       const expectedUts = techsJson.filter((t) => t.type === 'UniqueTech' && t.civs.includes(c.en)).map((t) => t.id).sort((a, b) => a - b);
       expect(civUniqueTechs(c.en, CORE.techs).map((t) => t.id).sort((a, b) => a - b), c.en).toEqual(expectedUts);
+      const items = allRegional.get(c.en)!;
+      expect(items.map((item) => item.stages.map((stage) => stage.id).join(',')).sort(), c.en).toEqual(
+        regionalUnitLines(c.en, CORE.units).map((line) => line.map((stage) => stage.id).join(',')).sort(),
+      );
+      const firstPlain = items.findIndex((item) => !item.related);
+      expect(items.slice(firstPlain < 0 ? items.length : firstPlain).every((item) => !item.related), c.en).toBe(true);
+      for (let i = 1; i < items.length; i++) {
+        const prev = items[i - 1]!;
+        const cur = items[i]!;
+        if (prev.related === cur.related) expect(prev.root.age < cur.root.age || (prev.root.age === cur.root.age && prev.root.id < cur.root.id), c.en).toBe(true);
+      }
     }
-    expect([directElite, nonDirectElite]).toEqual([20, 18]);
+    const flat = [...allRegional.values()].flat();
+    expect([...allRegional.values()].filter((items) => items.length > 0)).toHaveLength(51);
+    expect(flat).toHaveLength(103);
+    expect(flat.reduce((n, item) => n + item.stages.length, 0)).toBe(179);
+    expect([1, 2, 3, 4].map((len) => flat.filter((item) => item.stages.length === len).length)).toEqual([37, 60, 2, 4]);
+    expect([flat.filter((item) => item.related).length, flat.filter((item) => !item.related).length]).toEqual([57, 46]);
+    for (const en of ['Bulgarians', 'Georgians', 'Japanese', 'Magyars', 'Slavs']) expect(allRegional.get(en), en).toEqual([]);
+    expect(allRegional.get('Aztecs')![0]!.stages.map((u) => u.id)).toEqual([751, 753, 752]);
+    expect(allRegional.get('Incas')![0]!.stages.map((u) => u.id)).toEqual([2550, 2588, 2552, 2554]);
+    expect(allRegional.get('Portuguese')!.map((item) => item.stages.map((u) => u.id))).toEqual([[2700]]);
+    expect(allRegional.get('Cumans')!.find((item) => item.root.id === 329)!.stages.map((u) => u.id)).toEqual([329]);
+    expect(allRegional.get('Dravidians')!.find((item) => item.root.id === 1132)!.stages.map((u) => u.id)).toEqual([1132]);
 
     // Jurchens #518 & Tatars #1440 Silk Armor (687, 30 targets)
     const jur = civsJson.find((c) => c.en === 'Jurchens')!;

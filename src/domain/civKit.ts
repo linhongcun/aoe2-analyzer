@@ -1,6 +1,6 @@
 /**
- * 文明详情套件的装配。只决定哪些区域单位跟本文明加成或独特科技有关。
- * 不改效果、费用或模拟。无法可靠关联的区域单位省略，不靠新的文案猜测补上。
+ * 文明详情套件的装配。列出全部可用区域单位升级线，并客观区分哪些跟本文明加成或独特科技有关。
+ * 不改效果、费用或模拟；关联识别失败时只去掉轻标记，绝不隐藏可用升级线。
  */
 import { DAT } from './datEffects';
 import { regionalUnitLines } from './civUnits';
@@ -56,15 +56,36 @@ export function relatedRegionalLines(civ: Civ, units: readonly Unit[], techs: re
   return lines.filter((line) => line.some((unit) => cited.has(unit.id)));
 }
 
-export function relatedRegionalUnitItems(civ: Civ, units: readonly Unit[], techs: readonly Tech[], fam: Families): KitUnitItem[] {
-  return relatedRegionalLines(civ, units, techs).flatMap((line) => {
-    const base = line[0];
-    if (!base) return [];
-    const tail = line.length > 1 ? line[line.length - 1] : undefined;
-    const upgrade = tail && tail.id !== base.id ? tail : undefined;
-    const upgradeLabel = kitUpgradeLabel(base, upgrade, fam);
-    return [upgrade && upgradeLabel ? { u: base, upgrade, upgradeLabel } : { u: base }];
-  });
+export interface RegionalUnitLineItem {
+  readonly root: Unit;
+  readonly stages: readonly Unit[];
+  readonly related: boolean;
+}
+
+/** 本文明全部可用区域单位升级线（与科技树可用性一致），按加成/独科关联优先、首阶时代升序、首阶 ID 升序排列。 */
+export function civRegionalUnitItems(civ: Civ, units: readonly Unit[], techs: readonly Tech[]): RegionalUnitLineItem[] {
+  const lines = regionalUnitLines(civ.en, units);
+  if (!lines.length) return [];
+  const relatedRoots = new Set<number>();
+  for (const line of relatedRegionalLines(civ, units, techs)) {
+    const root = line[0];
+    if (root) relatedRoots.add(root.id);
+  }
+  const seenRoots = new Set<number>();
+  const items: RegionalUnitLineItem[] = [];
+  for (const line of lines) {
+    const root = line[0];
+    if (!root || seenRoots.has(root.id)) continue;
+    seenRoots.add(root.id);
+    const seenStage = new Set<number>();
+    const stages = line.filter((stage) => {
+      if (seenStage.has(stage.id)) return false;
+      seenStage.add(stage.id);
+      return true;
+    });
+    items.push({ root, stages, related: relatedRoots.has(root.id) });
+  }
+  return items.sort((a, b) => Number(b.related) - Number(a.related) || a.root.age - b.root.age || a.root.id - b.root.id);
 }
 
 function textRegionalIds(civ: Civ, units: readonly Unit[], techs: readonly Tech[]): Set<number> {
