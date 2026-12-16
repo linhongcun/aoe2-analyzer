@@ -137,7 +137,7 @@ export function SandboxMiniPlayer({
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'hidden', 'open', 'style', 'role'],
+      attributeFilter: ['class', 'hidden', 'open', 'style', 'role', 'aria-hidden'],
     });
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
