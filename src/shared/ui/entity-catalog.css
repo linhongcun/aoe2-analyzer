@@ -279,19 +279,6 @@
   color: var(--color-bad);
 }
 
-/* 桌面吸顶工具栏（仅 >= 1024px 且视口高度足够时启用） */
-@media (min-width: 1024px) {
-  .ec-catalog-pane .cat-toolbar-slot.is-sticky-toolbar {
-    position: sticky;
-    top: var(--ec-toolbar-sticky-top, 70px);
-    z-index: 14;
-  }
-
-  .ec-catalog-pane .cat-toolbar-slot.is-sticky-toolbar .cat-filter-card {
-    box-shadow: var(--shadow-2);
-  }
-}
-
 /* 主体布局：桌面并排右栏 / 窄屏单列 */
 .ec-catalog-pane .ec-layout {
   display: grid;
@@ -488,10 +475,10 @@
 /* 桌面并排右栏速览 */
 .ec-catalog-pane .ec-preview-aside {
   position: sticky;
-  top: var(--ec-aside-top, 76px);
+  top: var(--ec-aside-top, var(--nav-h, 64px));
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - var(--ec-aside-top, 76px) - 14px);
+  max-height: calc(100dvh - var(--ec-aside-top, var(--nav-h, 64px)) - 14px);
   border: 1px solid var(--color-border);
   border-radius: 18px;
   background: var(--color-surface);

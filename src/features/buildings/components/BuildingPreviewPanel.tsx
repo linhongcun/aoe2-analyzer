@@ -233,6 +233,7 @@ export default function BuildingPreviewPanel({
                 none="选择文明"
                 allowed={b.civs}
                 value={tools.effectiveCiv}
+                fixedPopover={isDesktop}
                 onChange={(nextCiv) => patchLocal({ civ: nextCiv, age: '', tcChoice: null })}
               />
             )}

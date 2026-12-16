@@ -6,6 +6,7 @@ import {
   getEntityDesktopSnapshot,
   useEntityCatalogHotkeys,
   useEntityCatalogReturnRestore,
+  useEntityCompactFocusGuard,
   useEntityDesktopSideBySide,
   useEntityDrawerLock,
   useEntityPanelFocus,
@@ -153,11 +154,8 @@ export default function TechList() {
   const panelId = useId();
 
   useEntityDrawerLock(narrowModalOpen);
-  useEntityStickyLayout(
-    rootRef,
-    isDesktop,
-    `${filtersOpen}|${previewOpen}|${query.type}|${query.age}|${query.building}|${query.release}|${invalidParams.length}`,
-  );
+  useEntityStickyLayout(rootRef);
+  useEntityCompactFocusGuard(rootRef);
 
   const commitQuery = useCallback(
     (patch: Partial<TechCatalogQuery>) => {

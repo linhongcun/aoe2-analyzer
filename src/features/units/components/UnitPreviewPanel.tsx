@@ -293,6 +293,7 @@ export default function UnitPreviewPanel({
                   none="选择文明"
                   allowed={activeUnit.civs}
                   value={tools.effectiveCiv}
+                  fixedPopover={isDesktop}
                   onChange={(nextCiv) => patchLocal({ civ: nextCiv, age: '' })}
                 />
               )}
@@ -406,6 +407,7 @@ export default function UnitPreviewPanel({
                         none="选择对手文明"
                         allowed={oppAllowedCivs}
                         value={tools.duel.opponentCiv}
+                        fixedPopover={isDesktop}
                         onChange={(nextCiv) => patchLocal({ oppCiv: nextCiv })}
                       />
                     )}
