@@ -21,9 +21,11 @@ async function tokenColor(page: Page, token: string, property: 'color' | 'backgr
 
 async function expectUnitAxeNoNewViolations(page: Page, label: string): Promise<void> {
   const result = await new AxeBuilder({ page }).include('#unit').withTags(axeTags).analyze();
-  const unexpected = result.violations
-    .filter((violation) => violation.id !== 'label-content-name-mismatch')
-    .map((violation) => ({ id: violation.id, impact: violation.impact, nodes: violation.nodes.map((node) => node.target.join(' ')).slice(0, 8) }));
+  const unexpected = result.violations.map((violation) => ({
+    id: violation.id,
+    impact: violation.impact,
+    nodes: violation.nodes.map((node) => node.target.join(' ')).slice(0, 8),
+  }));
   expect(unexpected, `${label} 不应有新增 Axe 违规`).toEqual([]);
 }
 

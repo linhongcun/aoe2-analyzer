@@ -216,7 +216,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </a>
       <header className={`topbar editorial-topbar${isHome ? ' is-home' : ''}`}>
         <div className="topbar-inner">
-          <Link to="/" className="brand" aria-label="帝国时代 II 分析器" data-t="home-brand">
+          <Link to="/" className="brand" aria-label="AoE2 分析器，首页" data-t="home-brand">
             <span className="brand-badge" aria-hidden="true">
               <Icon name="crown" />
             </span>
@@ -309,6 +309,7 @@ export function Layout({ children }: { children: ReactNode }) {
             )}
           </nav>
           <div className="topbar-controls">
+            <style>{'.editorial-topbar .searchbtn kbd[data-shortcut]::before { content: attr(data-shortcut); }'}</style>
             <button
               type="button"
               className="searchbtn"
@@ -316,10 +317,11 @@ export function Layout({ children }: { children: ReactNode }) {
               onPointerEnter={palette.preload}
               onFocus={palette.preload}
               aria-label="全局搜索"
+              aria-keyshortcuts="Meta+K Control+K"
             >
               <Icon name="search" />
               <span>全局搜索</span>
-              <kbd>{searchShortcutLabel()}</kbd>
+              <kbd aria-hidden="true" data-shortcut={searchShortcutLabel()} />
             </button>
             <Link
               to="/about-data"
