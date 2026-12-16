@@ -55,6 +55,8 @@ export function CatalogShell({
   const currentSection = WIKI.find((section) => section.key === current);
   if (!currentSection) throw new Error(`未知百科目录：${current}`);
   const metricValue = __CATALOG_COUNTS__[current];
+  const showMetric = metricUnit.trim().length > 0;
+  const showBannerSide = Boolean(contextLink) || showMetric;
   const clean = heroVariant === 'clean';
   const shellClass = `catalog-shell${mobileDetailCrumbs ? ' catalog-shell--mobile-detail' : ''}${clean ? ' catalog-shell--clean' : ''}`;
 
@@ -80,20 +82,24 @@ export function CatalogShell({
               </div>
               <p className={descriptionClassName ? `note ${descriptionClassName}` : 'note'}>{description}</p>
             </div>
-            <div className="cat-banner-side ds-row">
-              {contextLink && (
-                <Link className="cat-context-link" to={contextLink.to}>
-                  <Icon name={contextLink.icon} className="ic cat-context-icon" />
-                  <span className="cat-context-label">{contextLink.label}</span> <span className="cat-context-count num nw">{contextLink.count}</span>
-                  <Icon name="arrow-right" className="ic cat-context-arrow" />
-                </Link>
-              )}
-              <div className="cat-banner-metric">
-                <strong className="num nw">{metricValue}</strong>
-                <span>{metricUnit}</span>
-                <small>{metricNote}</small>
+            {showBannerSide && (
+              <div className="cat-banner-side ds-row">
+                {contextLink && (
+                  <Link className="cat-context-link" to={contextLink.to}>
+                    <Icon name={contextLink.icon} className="ic cat-context-icon" />
+                    <span className="cat-context-label">{contextLink.label}</span> <span className="cat-context-count num nw">{contextLink.count}</span>
+                    <Icon name="arrow-right" className="ic cat-context-arrow" />
+                  </Link>
+                )}
+                {showMetric && (
+                  <div className="cat-banner-metric">
+                    <strong className="num nw">{metricValue}</strong>
+                    <span>{metricUnit}</span>
+                    <small>{metricNote}</small>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>

@@ -414,7 +414,7 @@ test.describe('issue 2055 资料目录手机端离屏快捷搜索与筛选轻条
     await openHash(page, '/maps', { viewport: { width: 390, height: 844 }, ready: '.cat-toolbar-slot' });
     await scrollPastToolbar(page, '#maps', 600);
     await expect(bar).toHaveCount(0);
-    await page.getByRole('button', { name: '阿拉伯半岛 Arabia', exact: true }).click();
+    await page.locator('[data-map-preview-btn="arabia"]').click();
     await expect(page.locator('#map-details')).toBeVisible();
     await expect(bar).toHaveCount(0);
 

@@ -14,8 +14,9 @@ test('目录 83 图分级统计（4 建模 / 79 基础 / 30 精选）、筛空�
   test.setTimeout(90_000);
   await openHash('/maps', { ready: '[data-testid="map-catalog-page"]', viewport: { width: 1280, height: 900 } });
 
-  // 四格统计：83 / 4 / 79 / 30
-  await expect(page.locator('[data-coverage-card="all"] .map-coverage-count')).toHaveText('83');
+  // 紧凑覆盖统计：全部不重复总数，动态值为 4 / 79 / 30
+  await expect(page.locator('[data-coverage-card="all"] .map-coverage-count')).toHaveCount(0);
+  await expect(page.locator('.map-result-count')).toHaveText('共 83 张地图');
   await expect(page.locator('[data-coverage-card="model"] .map-coverage-count')).toHaveText('4');
   await expect(page.locator('[data-coverage-card="basic"] .map-coverage-count')).toHaveText('79');
   await expect(page.locator('[data-coverage-card="featured"] .map-coverage-count')).toHaveText('30');
@@ -38,7 +39,7 @@ test('目录 83 图分级统计（4 建模 / 79 基础 / 30 精选）、筛空�
   // 清空筛选保留排序
   await page.getByRole('group', { name: '排序方式' }).getByRole('button', { name: '英文名 A–Z' }).click();
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
-  await expect(page.locator('.map-result-count')).toContainText('83 / 83');
+  await expect(page.locator('.map-result-count')).toHaveText('共 83 张地图');
   expect(hashParams(page).get('sort')).toBe('name');
 
   // forest -> 2 项 -> 限 1v1 仅余黑森林 -> 刷新保持黑森林且详情链接直指 size=1v1
@@ -65,7 +66,7 @@ test('目录 83 图分级统计（4 建模 / 79 基础 / 30 精选）、筛空�
   await expect(page.getByTestId('map-copy-filter-link').locator('button')).toBeDisabled();
   await page.getByTestId('map-invalid-chip-coverage').getByRole('button').click();
   await page.getByTestId('map-invalid-chip-group').getByRole('button').click();
-  await expect(page.locator('.map-result-count')).toContainText('83 / 83');
+  await expect(page.locator('.map-result-count')).toHaveText('共 83 张地图');
 });
 
 test('双停靠卡键盘 Enter 到 Tab 直达查看详情、预览甲点乙名同页精准回程与五图核心带参复开（#2240）', async ({ page, openHash }) => {

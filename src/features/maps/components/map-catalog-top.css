@@ -1,0 +1,541 @@
+/* 地图目录移动优先顶部：仅限定目录态 `.map-guide.is-list` 与 `#map-filter-drawer`，不影响详情页和其他百科目录。 */
+
+/* 页头去重后的紧凑间距；面包屑和反馈链接保留 45px 实际命中高度。 */
+.map-guide.is-list .catalog-shell--clean {
+  margin-bottom: 0;
+}
+
+.map-guide.is-list .cat-banner--clean .cat-banner-content {
+  padding: 0 0 var(--space-4);
+}
+
+.map-guide.is-list .cat-banner--clean .cat-banner-top .crumbs-row {
+  align-items: center;
+  padding: 0;
+}
+
+.map-guide.is-list .cat-banner--clean .cat-banner-top nav.crumbs {
+  gap: 2px;
+  padding: 0;
+}
+
+.map-guide.is-list .cat-banner--clean .cat-banner-top nav.crumbs a {
+  position: relative;
+  z-index: 1;
+  justify-content: center;
+  min-width: 45px;
+  min-height: 45px;
+  margin: 0;
+  padding: 0 2px;
+}
+
+.map-guide.is-list .cat-banner--clean .cat-banner-top nav.crumbs a:first-child {
+  justify-content: flex-start;
+  padding-left: 0;
+}
+
+.map-guide.is-list .cat-banner--clean .cat-banner-top nav.crumbs > .ic {
+  pointer-events: none;
+}
+
+main .map-guide.is-list .cat-banner--clean .crumbs-row > a.fbbtn[href] {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  justify-content: center;
+  min-width: 45px;
+  min-height: 45px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-2);
+}
+
+main .map-guide.is-list .cat-banner--clean .crumbs-row > a.fbbtn[href]::before {
+  content: '';
+  position: absolute;
+  inset: 10px 0;
+  z-index: -1;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  pointer-events: none;
+}
+
+main .map-guide.is-list .cat-banner--clean .crumbs-row > a.fbbtn[href]:hover {
+  background: transparent;
+  color: var(--color-text);
+}
+
+main .map-guide.is-list .cat-banner--clean .crumbs-row > a.fbbtn[href]:hover::before {
+  background: var(--color-surface-2);
+}
+
+.map-guide.is-list .cat-banner--clean .cat-banner-top :is(nav.crumbs a, a.fbbtn[href]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 0;
+}
+
+.map-guide.is-list .cat-banner--clean .cat-banner-main {
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.map-guide.is-list .cat-banner--clean .lhead .note {
+  margin-top: var(--space-1);
+  line-height: 1.5;
+}
+
+/* 工具栏：窄屏搜索与筛选同行，资料覆盖和精选组成紧凑控件组。 */
+.map-guide.is-list .map-catalog-toolbar {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.map-guide.is-list .map-filter-card {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+
+.map-guide.is-list .map-filter-row-main {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.map-guide.is-list .map-search-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.map-guide.is-list .map-search-wrap input {
+  font-size: var(--fs-sm);
+}
+
+.map-guide.is-list .map-mobile-filter-btn {
+  flex: 0 0 auto;
+  padding-inline: var(--space-3);
+}
+
+.map-guide.is-list .map-filter-row-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.map-guide.is-list .map-coverage-layout {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.map-guide.is-list .map-coverage-seg {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: stretch;
+  gap: var(--space-1);
+  height: 44px;
+  min-width: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+}
+
+.map-guide.is-list .map-coverage-card {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.map-guide.is-list .map-coverage-seg .map-coverage-card {
+  flex: 1 1 auto;
+}
+
+.map-guide.is-list .map-coverage-seg .map-coverage-card::after {
+  content: '';
+  position: absolute;
+  inset: -5px -4px;
+  border-radius: var(--radius-pill);
+}
+
+.map-guide.is-list .map-coverage-card:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.map-guide.is-list .map-coverage-card.is-active,
+.map-guide.is-list .map-coverage-card.is-active:hover {
+  border-color: var(--color-selected);
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+  font-weight: 700;
+}
+
+.map-guide.is-list .map-coverage-card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.map-guide.is-list .map-coverage-count {
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.map-guide.is-list .map-featured-toggle {
+  flex: 1 1 100%;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-color: var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.map-guide.is-list .map-featured-toggle:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-2);
+}
+
+.map-guide.is-list .map-featured-toggle.is-active,
+.map-guide.is-list .map-featured-toggle.is-active:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.map-guide.is-list .map-featured-toggle .ic {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: var(--color-accent);
+}
+
+.map-guide.is-list .map-featured-track {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+}
+
+.map-guide.is-list .map-featured-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-muted);
+  transition:
+    transform 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.map-guide.is-list .map-featured-toggle.is-active .map-featured-track {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+.map-guide.is-list .map-featured-toggle.is-active .map-featured-thumb {
+  background: var(--color-accent);
+  transform: translateX(14px);
+}
+
+.map-guide.is-list .map-filter-row-sizes {
+  flex: 1 1 100%;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* 结果栏：计数、原生 details 目录说明与视图切换同排；展开说明占整行并顺延结果。 */
+.map-guide.is-list .map-result-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  min-height: 50px;
+  padding: 0 2px;
+}
+
+.map-guide.is-list .map-result-meta {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1;
+  align-items: center;
+  min-height: 50px;
+  min-width: 0;
+}
+
+.map-guide.is-list .map-result-count {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.map-guide.is-list .map-catalog-help {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+  min-width: 0;
+}
+
+.map-guide.is-list .map-catalog-help[open] {
+  grid-column: 1 / -1;
+  grid-row: 1 / span 2;
+  width: 100%;
+}
+
+.map-guide.is-list .map-catalog-help > summary {
+  justify-self: start;
+  margin: 3px 0;
+  white-space: nowrap;
+}
+
+.map-guide.is-list .map-catalog-help[open] > summary {
+  margin-bottom: 6px;
+  margin-left: var(--map-help-offset, 0px);
+}
+
+.map-guide.is-list .map-catalog-help-list {
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 var(--space-1);
+}
+
+.map-guide.is-list .map-result-actions {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 50px;
+  min-width: 0;
+}
+
+.map-guide.is-list .map-result-actions .cat-view-toggle button::after {
+  inset: -5px -4px;
+}
+
+.map-guide.is-list .map-active-bar {
+  min-width: 0;
+}
+
+.map-guide.is-list .map-chip {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.map-guide.is-list .map-chip > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-guide.is-list .map-chip button,
+.map-guide.is-list .map-clear-btn {
+  flex: 0 0 auto;
+}
+
+.map-guide.is-list .map-catalog-layout {
+  margin-top: var(--space-2);
+}
+
+.map-guide.is-list .map-state-actions {
+  width: 100%;
+  justify-content: center;
+}
+
+.map-guide.is-list .map-catalog-grid {
+  padding: 6px 0 0;
+}
+
+/* 560px 起覆盖与精选同排；721px 起加大工具栏间距。 */
+@media (min-width: 560px) {
+  .map-guide.is-list .map-coverage-layout {
+    flex-wrap: nowrap;
+  }
+
+  .map-guide.is-list .map-coverage-seg {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .map-guide.is-list .map-featured-toggle {
+    flex: 0 0 auto;
+  }
+}
+
+@media (min-width: 721px) {
+  .map-guide.is-list .map-catalog-toolbar {
+    gap: var(--space-3);
+  }
+
+  .map-guide.is-list .map-filter-card {
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .map-guide.is-list .map-catalog-layout {
+    margin-top: var(--space-3);
+  }
+}
+
+/* 桌面端主控恢复正文号；901–1080px 人数独立一行，1081px 起与覆盖组同排靠右。 */
+@media (min-width: 901px) {
+  .map-guide.is-list .map-search-wrap input {
+    font-size: var(--fs-body);
+  }
+
+  .map-guide.is-list .map-type-field {
+    flex: 0 0 168px;
+  }
+
+  .map-guide.is-list .map-coverage-layout {
+    flex: 0 1 auto;
+  }
+
+  .map-guide.is-list .map-coverage-seg {
+    flex: 0 1 auto;
+  }
+
+  .map-guide.is-list .map-filter-row-sizes {
+    flex: 1 1 100%;
+  }
+}
+
+@media (min-width: 1081px) {
+  .map-guide.is-list .map-filter-row-secondary {
+    flex-wrap: nowrap;
+  }
+
+  .map-guide.is-list .map-coverage-layout {
+    flex: 1 1 auto;
+  }
+
+  .map-guide.is-list .map-filter-row-sizes {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+}
+
+/* 窄屏保留视图图标但收紧切换内距，给筛选后的较长计数留出单行空间。 */
+@media (max-width: 559px) {
+  .map-guide.is-list .map-result-actions .cat-view-toggle button {
+    min-width: 56px;
+    padding-inline: 6px;
+    gap: var(--space-1);
+  }
+}
+
+@media (min-width: 901px) {
+  .map-guide.is-list .map-catalog-help > summary {
+    margin-left: 20px;
+  }
+
+  .map-guide.is-list .map-catalog-help[open] > summary {
+    margin-left: calc(var(--map-help-offset, 0px) + 20px);
+  }
+}
+
+/* 360–389px 视图切换只留文字，保证计数、目录说明、切换三者同排不遮挡。 */
+@media (max-width: 389px) {
+  .map-guide.is-list .map-result-actions .cat-view-toggle .ic {
+    display: none;
+  }
+
+  .map-guide.is-list .map-result-actions .cat-view-toggle button {
+    min-width: 44px;
+    padding-inline: 4px;
+  }
+
+  .map-guide.is-list .map-state-box {
+    padding-inline: 20px;
+  }
+}
+
+@media (max-width: 720px) {
+  .map-guide.is-list .cat-banner--clean .cat-banner-content {
+    padding-bottom: var(--space-4);
+  }
+
+  .map-guide.is-list .map-filter-row-main {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .map-guide.is-list .map-search-field {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* 抽屉内控件单列通宽，顺序由组件承载；选择器仅限定筛选抽屉。 */
+#map-filter-drawer .map-drawer-section,
+#map-filter-drawer .map-drawer-select-label {
+  min-width: 0;
+}
+
+#map-filter-drawer .map-sort-seg {
+  display: flex;
+  width: 100%;
+}
+
+#map-filter-drawer .map-sort-btn {
+  flex: 1 1 0;
+}
+
+#map-filter-drawer .map-size-pills {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+#map-filter-drawer .map-size-pill {
+  min-width: 0;
+  padding-inline: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-guide.is-list .map-featured-thumb {
+    transition: none;
+  }
+}
