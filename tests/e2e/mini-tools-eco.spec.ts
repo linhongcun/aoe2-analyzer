@@ -188,6 +188,143 @@ test('#2306 市场缺失原单回退文明、重置撤销还原折叠态与写�
   await expect(page.locator('#market-edit-b')).toBeFocused();
 });
 
+test('#2306 市场草稿恢复、只读保留、写入失效与外链边界', async ({ page, context, openHash }) => {
+  test.setTimeout(60_000);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript(() => {
+    const w = window as unknown as { settle?: () => void };
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: () =>
+          new Promise<void>((resolve) => {
+            w.settle = resolve;
+          }),
+      },
+    });
+  });
+  const richOrders = [
+    { resource: 'Stone' as const, direction: 'sell' as const, lots: '30' },
+    { resource: 'Food' as const, direction: 'buy' as const, lots: '1' },
+  ];
+  const richA = { stock: { Stone: '3000', Gold: '150', Wood: '1' }, orders: richOrders };
+  const draftB = { stock: { Gold: '' } };
+  const draftHash = marketHash(richA, draftB);
+  const openFresh = async (hash: string) => {
+    await openHash(hash, { ready: '[data-testid="market-summary-0"]' });
+    await page.reload();
+    await expect(page.locator('[data-testid="market-summary-0"]')).toBeVisible();
+  };
+  const armOverwrite = async () => {
+    await page.getByRole('button', { name: '用 A 覆盖 B', exact: true }).click();
+    await expect(page.locator('#market-undo')).toBeFocused();
+  };
+
+  await openFresh(draftHash);
+  await page.getByRole('button', { name: '编辑方案 B', exact: true }).click();
+  const replaceNote = page.locator('.market-copy-direction.is-replace');
+  const replaceNoteBox = await replaceNote.boundingBox();
+  await page.mouse.click(replaceNoteBox!.x + replaceNoteBox!.width / 2, replaceNoteBox!.y + replaceNoteBox!.height / 2);
+  await expect(page.locator('#market-undo')).toBeFocused();
+  await page.locator('#market-undo').click();
+  await expect(page.locator('#market-stock-b-gold')).toHaveValue('');
+  await expect(page.getByTestId('market-errors-1')).toBeVisible();
+  await expect(page.getByTestId('market-summary-0')).toBeVisible();
+  await expect(page.getByRole('button', { name: '用 A 覆盖 B', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '用 B 覆盖 A', exact: true })).toBeDisabled();
+
+  await armOverwrite();
+  await page.getByRole('button', { name: '编辑方案 A', exact: true }).click();
+  await page.getByRole('button', { name: '编辑方案 B', exact: true }).click();
+  await page.locator('.market-base summary').click();
+  await page.locator('.market-base summary').click();
+  await page.getByRole('button', { name: '看 B 明细', exact: true }).click();
+  await page.getByRole('button', { name: '下一页', exact: true }).click();
+  await expect(page.locator('.market-pagination')).toContainText('2 / 2 页');
+  await page.getByRole('button', { name: '返回编辑 B', exact: true }).click();
+  await page.getByRole('button', { name: '复制两份方案链接', exact: true }).click();
+  await page.waitForTimeout(100);
+  await page.evaluate(() => (window as unknown as { settle?: () => void }).settle?.());
+  await expect(page.locator('#market-undo')).toBeVisible();
+  await page.waitForTimeout(10_500);
+  await expect(page.locator('#market-undo')).toBeVisible();
+  await page.locator('#market-undo').click();
+  await expect(page.locator('#market-feedback-text')).toContainText('已恢复方案 B。');
+
+  const writeCases: Array<[string, () => Promise<void>, string?]> = [
+    ['文明', async () => pickCiv(page, '#market-civ-a', 'Franks')],
+    ['行会', async () => page.getByRole('checkbox', { name: /已研究行会/ }).click()],
+    ['特色科技', async () => page.getByRole('checkbox', { name: /已研究大干道/ }).click(), marketHash({ ...richA, civ: 'Hindustanis' }, draftB)],
+    ['库存', async () => page.locator('#market-stock-a-food').fill('5')],
+    [
+      '基价',
+      async () => {
+        await page.locator('.market-base summary').click();
+        await page.locator('#market-base-a-food').fill('112');
+      },
+    ],
+    [
+      '恢复初始行情',
+      async () => {
+        await page.locator('.market-base summary').click();
+        await page.getByRole('button', { name: '恢复本案初始行情', exact: true }).click();
+      },
+    ],
+    ['添加交易', async () => page.locator('#market-add-a').click()],
+    ['订单方向', async () => page.locator('#market-order-a-1-direction').selectOption('buy')],
+    ['订单资源', async () => page.locator('#market-order-a-1-resource').selectOption('Wood')],
+    ['订单组数', async () => page.locator('#market-order-a-1-lots').fill('2')],
+    ['订单调序', async () => page.getByRole('button', { name: '下移第 1 单', exact: true }).click()],
+    ['订单删除', async () => page.getByRole('button', { name: '删除第 1 单', exact: true }).click()],
+  ];
+  for (const [name, mutate, hash] of writeCases) {
+    await openFresh(hash ?? draftHash);
+    await armOverwrite();
+    await mutate();
+    await expect(page.locator('#market-undo'), name).toHaveCount(0);
+  }
+
+  await openFresh(draftHash);
+  await armOverwrite();
+  const overwritten = await readMarketPlans(page);
+  await page.getByRole('button', { name: '重置两案', exact: true }).click();
+  await expect(page.locator('#market-feedback-text')).toContainText('两案已恢复默认条件。');
+  await page.locator('#market-undo').click();
+  await expect(await readMarketPlans(page)).toEqual(overwritten);
+
+  await openFresh(draftHash);
+  await armOverwrite();
+  await page.getByRole('button', { name: '重置两案', exact: true }).click();
+  await expect(page.locator('#market-undo')).toBeVisible();
+  await page.getByRole('button', { name: '重置两案', exact: true }).click();
+  await expect(page.locator('#market-undo')).toHaveCount(0);
+  await expect(page.locator('#market-civ-a')).toBeFocused();
+
+  await openFresh(draftHash);
+  await armOverwrite();
+  const sharedUrl = page.url();
+  const reopened = await context.newPage();
+  await reopened.goto(sharedUrl);
+  await expect(reopened.locator('[data-testid="market-summary-0"]')).toBeVisible();
+  await expect(reopened.locator('#market-undo')).toHaveCount(0);
+  await reopened.close();
+  await page.locator('.market-page').getByRole('link', { name: '圣物收益', exact: true }).click();
+  await expect(page.locator('[data-testid="relic-rate-Gold"]')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('[data-testid="market-summary-0"]')).toBeVisible();
+  await expect(page.locator('#market-undo')).toHaveCount(0);
+
+  await openFresh(draftHash);
+  await armOverwrite();
+  await page.getByRole('button', { name: '复制两份方案链接', exact: true }).click();
+  await page.waitForTimeout(100);
+  await page.locator('#market-stock-a-food').fill('5');
+  await expect(page.locator('#market-undo')).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { settle?: () => void }).settle?.());
+  await page.waitForTimeout(100);
+  await expect(page.getByText('方案链接已复制，包含两份方案、库存与交易顺序。')).toHaveCount(0);
+});
+
 test('施工时间估算（#227）：非线性多人加速、停采估算、西西里首座/库曼二 TC 与鱼笼/箭塔前置校验', async ({ page, openHash }) => {
   await openHash('/construction', { ready: '[data-testid="construction-seconds"]', viewport: { width: 1280, height: 900 } });
   await expect(page.getByTestId('construction-seconds')).toHaveText('12.5 秒');
