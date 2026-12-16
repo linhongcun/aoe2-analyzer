@@ -243,7 +243,7 @@ test('手机初次高亮、三宽双主题零横溢、数字不折行、热区�
       await expectNoHorizontalOverflow(page, `${width}px ${theme} 契丹套件零横溢`);
       await expectNoWrappedNums(page, '.civ-kit', `${width}px ${theme} 套件数字不折行`);
       await expectUnobscured44Targets(page.locator('#kit a'), `${width}px ${theme} 套件链接连续命中区`);
-      if (width !== 360) await expectAxeClean(page, { include: '.civ-kit', label: `${width}px ${theme} 套件无障碍` });
+      await expectAxeClean(page, { include: '.civ-kit', label: `${width}px ${theme} 套件无障碍` });
     }
   }
 
