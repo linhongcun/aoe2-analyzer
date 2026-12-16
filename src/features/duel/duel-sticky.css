@@ -76,3 +76,9 @@
     cursor: pointer;
   }
 }
+
+@media (max-width: 720px) {
+  #duel .duel-sticky {
+    padding-block: var(--space-1);
+  }
+}
