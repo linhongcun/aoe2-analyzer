@@ -2,9 +2,12 @@ import {
   MARKET_DATA,
   MARKET_LOT_LIMIT,
   MARKET_RESOURCES,
+  STOCK_RESOURCES,
+  defaultMarketPlan,
   marketHasGuilds,
   marketQuote,
   type MarketOrder,
+  type MarketConfig,
   type MarketPlan,
   type MarketQuote,
   type MarketResult,
@@ -16,6 +19,147 @@ export const marketSigned = (value: number) => (value > 0 ? '+' : '') + marketNu
 export const directionName = (direction: MarketOrder['direction']) => (direction === 'buy' ? '买入' : '卖出');
 export const planLetter = (index: number) => (index === 0 ? 'A' : 'B');
 export const planKey = (index: number) => (index === 0 ? 'a' : 'b');
+
+export function areMarketPlansEqual(a: MarketPlan, b: MarketPlan): boolean {
+  if (a.civ !== b.civ || a.guilds !== b.guilds || a.unique !== b.unique) return false;
+  for (const resource of STOCK_RESOURCES) if (a.stock[resource] !== b.stock[resource]) return false;
+  for (const resource of MARKET_RESOURCES) if (a.base[resource] !== b.base[resource]) return false;
+  if (a.orders.length !== b.orders.length) return false;
+  return a.orders.every((order, index) => {
+    const other = b.orders[index];
+    if (!other) return false;
+    return order.direction === other.direction && order.resource === other.resource && order.lots === other.lots;
+  });
+}
+
+export function isDefaultMarketConfig(config: MarketConfig): boolean {
+  const defaults = defaultMarketPlan();
+  return config.plans.every((plan) => areMarketPlansEqual(plan, defaults));
+}
+
+export type MarketUndoAction = { type: 'overwrite'; source: 0 | 1; target: 0 | 1 } | { type: 'reset' };
+
+export interface MarketUndoSnapshot {
+  action: MarketUndoAction;
+  config: MarketConfig;
+  active: 0 | 1;
+  baseOpen: Record<0 | 1, boolean>;
+  lastFields: Record<0 | 1, string>;
+  expectedSearch: string;
+  startKey: string;
+}
+
+export type MarketUndoFeedback =
+  | {
+      status: 'action';
+      action: MarketUndoAction;
+      snapshot: MarketUndoSnapshot;
+      expectedSearch: string;
+      startKey: string;
+    }
+  | {
+      status: 'restored';
+      action: MarketUndoAction;
+      expectedSearch: string;
+      startKey: string;
+    };
+
+export type MarketUndoEvent =
+  { type: 'snapshot'; snapshot: MarketUndoSnapshot } | { type: 'undo'; expectedSearch: string } | { type: 'edit' } | { type: 'close' } | { type: 'external' };
+
+export function createMarketUndoSnapshot({
+  action,
+  config,
+  active,
+  baseOpen,
+  lastFields,
+  expectedSearch,
+  startKey,
+}: Omit<MarketUndoSnapshot, 'config' | 'baseOpen' | 'lastFields'> & {
+  config: MarketConfig;
+  baseOpen: Record<0 | 1, boolean>;
+  lastFields: Record<0 | 1, string>;
+}): MarketUndoSnapshot {
+  return {
+    action,
+    config: structuredClone(config),
+    active,
+    baseOpen: structuredClone(baseOpen),
+    lastFields: structuredClone(lastFields),
+    expectedSearch,
+    startKey,
+  };
+}
+
+export function marketUndoTransition(state: MarketUndoFeedback | null, event: MarketUndoEvent): MarketUndoFeedback | null {
+  switch (event.type) {
+    case 'snapshot':
+      return {
+        status: 'action',
+        action: event.snapshot.action,
+        snapshot: event.snapshot,
+        expectedSearch: event.snapshot.expectedSearch,
+        startKey: event.snapshot.startKey,
+      };
+    case 'undo':
+      if (state?.status !== 'action') return state;
+      return {
+        status: 'restored',
+        action: state.action,
+        expectedSearch: event.expectedSearch,
+        startKey: state.startKey,
+      };
+    case 'edit':
+    case 'close':
+    case 'external':
+      return null;
+  }
+}
+
+function focusViewportBounds() {
+  const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+  const top = Math.max(0, topbarBottom) + 12;
+  let bottom = window.innerHeight - 12;
+  if (window.innerWidth <= 720) {
+    const dock = document.querySelector<HTMLElement>('.tool-head-actions');
+    if (dock) bottom = Math.min(bottom, dock.getBoundingClientRect().top - 12);
+  }
+  return { top, bottom: Math.max(top, bottom) };
+}
+
+export function withinFocusViewport(element: HTMLElement) {
+  const rect = element.getBoundingClientRect();
+  const { top, bottom } = focusViewportBounds();
+  return rect.top >= top && rect.bottom <= bottom;
+}
+
+export function copyHint(same: boolean, invalid: readonly [boolean, boolean]): string {
+  const bothInvalid = invalid[0] && invalid[1];
+  const invalidText = bothInvalid
+    ? '两案都需修正，暂不能覆盖。'
+    : invalid[0]
+      ? 'A 案待修正，暂不能用 A 覆盖 B。'
+      : invalid[1]
+        ? 'B 案待修正，暂不能用 B 覆盖 A。'
+        : '';
+  if (same) return invalidText ? `两案当前条件相同。${invalidText}` : '两案当前条件相同';
+  return invalidText;
+}
+
+export function feedbackCopy(feedback: MarketUndoFeedback, active: 0 | 1): { primary: string; secondary: string } {
+  const editing = `正在编辑 ${planLetter(active)}。`;
+  if (feedback.status === 'restored') {
+    const restored = feedback.action.type === 'reset' ? '已恢复重置前的两案。' : `已恢复方案 ${planLetter(feedback.action.target)}。`;
+    return { primary: restored, secondary: editing };
+  }
+  if (feedback.action.type === 'reset') {
+    return { primary: '两案已恢复默认条件。', secondary: `${editing}修改后将无法撤销。` };
+  }
+  return {
+    primary: `${planLetter(feedback.action.source)} 已保留，${planLetter(feedback.action.target)} 已被覆盖。`,
+    secondary: `${editing}修改后将无法撤销。`,
+  };
+}
 
 export function marketPlannedLots(plan: MarketPlan): number {
   return plan.orders.reduce((sum, order) => {

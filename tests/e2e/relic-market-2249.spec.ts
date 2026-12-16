@@ -1,18 +1,8 @@
+import type { MarketConfig, MarketPlan } from '../../src/domain/market';
 import { expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, expect, pickCiv, test, type Page } from './fixtures';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-type MarketResource = 'Food' | 'Wood' | 'Stone';
-type MarketOrder = { resource: MarketResource; direction: 'buy' | 'sell'; lots: string };
-type MarketPlan = {
-  civ: string;
-  guilds: boolean;
-  unique: boolean;
-  stock: Record<'Food' | 'Wood' | 'Gold' | 'Stone', string>;
-  base: Record<MarketResource, string>;
-  orders: MarketOrder[];
-};
-type MarketConfig = { plans: [MarketPlan, MarketPlan] };
 const defaultMarketPlan = (): MarketPlan => ({
   civ: 'Britons',
   guilds: false,
@@ -230,6 +220,8 @@ test('#2249 圣物剪贴板拒绝给手选框，改值清理且过期异步回�
   await page.getByRole('button', { name: '重置两案', exact: true }).click();
   await expect(marketManual).toHaveCount(0);
   await expect(page.getByText('自动复制失败，请手动复制下方链接。')).toHaveCount(0);
+  await expect(page.locator('#market-undo')).toHaveCount(0);
+  await expect(page.locator('#market-civ-a')).toBeFocused();
 });
 
 test('#2249 市场验收表四行：零成交、两类部分成交与全部成交首停报价', async ({ page, openHash }) => {
@@ -355,8 +347,15 @@ test('#2249 市场双向覆盖独立副本、单案错误另一案照算、库�
   await expect(page.locator('#market-order-a-2-lots')).toBeFocused();
   await page.getByRole('button', { name: '上移第 2 单', exact: true }).click();
   await expect(page.locator('#market-order-a-1-lots')).toBeFocused();
+  await expect(page.getByRole('button', { name: '用 A 覆盖 B', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '用 B 覆盖 A', exact: true })).toBeDisabled();
+  await expect(page.locator('#market-copy-hint')).toHaveText('两案当前条件相同');
+  await page.locator('#market-stock-a-wood').fill('1');
   await page.getByRole('button', { name: '用 A 覆盖 B', exact: true }).click();
-  await expect(page.locator('.market-sr-only')).toHaveText('已用方案 A 覆盖方案 B，仍在编辑 A。');
+  await expect(page.locator('#market-feedback-text')).toContainText('A 已保留，B 已被覆盖。');
+  await expect(page.locator('#market-feedback-text')).toContainText('正在编辑 A。修改后将无法撤销。');
+  await expect(page.locator('#market-undo')).toBeFocused();
+  await expect(page.locator('.market-sr-only')).toHaveText('');
   await page.getByRole('button', { name: '编辑方案 B', exact: true }).click();
   await page.locator('#market-order-b-1-lots').fill('1');
   await expect(page.getByTestId('market-progress-0')).toHaveText('已成交 3 / 3 组');
@@ -381,7 +380,10 @@ test('#2249 市场双向覆盖独立副本、单案错误另一案照算、库�
   await expect(page.locator('#market-stock-b-gold')).toBeFocused();
   await page.locator('#market-stock-b-gold').fill('200');
   await page.getByRole('button', { name: '用 B 覆盖 A', exact: true }).click();
-  await expect(page.locator('.market-sr-only')).toHaveText('已用方案 B 覆盖方案 A，仍在编辑 B。');
+  await expect(page.locator('#market-feedback-text')).toContainText('B 已保留，A 已被覆盖。');
+  await expect(page.locator('#market-feedback-text')).toContainText('正在编辑 B。修改后将无法撤销。');
+  await expect(page.locator('#market-undo')).toBeFocused();
+  await expect(page.locator('.market-sr-only')).toHaveText('');
   await expect(page.getByTestId('market-summary-0')).toContainText('石料净变动 -100');
 
   await openHash(marketHash({ civ: 'Saracens', guilds: true }), { ready: '[data-testid="market-summary-0"]' });
@@ -397,6 +399,7 @@ test('#2249 市场双向覆盖独立副本、单案错误另一案照算、库�
   await page.getByRole('button', { name: '恢复两份默认方案', exact: true }).click();
   await expect(page.getByTestId('market-summary-0')).toBeVisible();
   await expect(page.locator('#market-civ-a')).toBeFocused();
+  await expect(page.locator('#market-undo')).toHaveCount(0);
 });
 
 test('#2249 390 编辑 B 看结果直达当前案首停且不被底栏遮挡，两页窄屏目标不折行', async ({ page, openHash }) => {

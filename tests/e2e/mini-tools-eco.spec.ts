@@ -1,4 +1,29 @@
-import { expect, expectNoHorizontalOverflow, pickAge, pickCiv, test } from './fixtures';
+import type { MarketConfig, MarketPlan } from '../../src/domain/market';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, hashParams, pickAge, pickCiv, test, type Page } from './fixtures';
+
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const defaultMarketPlan = (): MarketPlan => ({
+  civ: 'Britons',
+  guilds: false,
+  unique: false,
+  stock: { Food: '0', Wood: '0', Gold: '0', Stone: '200' },
+  base: { Food: '115', Wood: '100', Stone: '130' },
+  orders: [
+    { resource: 'Stone', direction: 'sell', lots: '2' },
+    { resource: 'Food', direction: 'buy', lots: '1' },
+  ],
+});
+type PlanPatch = Omit<Partial<MarketPlan>, 'stock' | 'base'> & { stock?: Partial<MarketPlan['stock']>; base?: Partial<MarketPlan['base']> };
+function patchPlan(plan: MarketPlan, patch: PlanPatch): MarketPlan {
+  return { ...plan, ...patch, stock: { ...plan.stock, ...patch.stock }, base: { ...plan.base, ...patch.base } };
+}
+function marketHash(editA: PlanPatch = {}, editB: PlanPatch = {}): string {
+  const config: MarketConfig = { plans: [defaultMarketPlan(), defaultMarketPlan()] };
+  config.plans[0] = patchPlan(config.plans[0], editA);
+  config.plans[1] = patchPlan(config.plans[1], editB);
+  return '/market?' + new URLSearchParams({ v: '1', state: JSON.stringify(config) }).toString();
+}
+const readMarketPlans = async (page: Page): Promise<[MarketPlan, MarketPlan]> => (JSON.parse(hashParams(page).get('state')!) as MarketConfig).plans;
 
 test('经济科技收益（#214）：回本估算、分享往返、0 村民边界、字段报错校验与坏链拦截', async ({ page, context, openHash }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -40,7 +65,15 @@ test('市场买卖预算（#215）：顺序失败提示、A/B 双方案萨拉森
   await page.getByRole('button', { name: '下移第 1 单', exact: true }).click();
   await expect(page.getByTestId('market-failure')).toHaveCount(0);
 
+  await expect(page.getByRole('button', { name: '用 A 覆盖 B', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '用 B 覆盖 A', exact: true })).toBeDisabled();
+  await expect(page.locator('#market-copy-hint')).toHaveText('两案当前条件相同');
+  await page.locator('#market-stock-a-wood').fill('1');
   await page.getByRole('button', { name: '用 A 覆盖 B', exact: true }).click();
+  await expect(page.locator('#market-feedback-text')).toContainText('A 已保留，B 已被覆盖。');
+  await expect(page.locator('#market-feedback-text')).toContainText('正在编辑 A。修改后将无法撤销。');
+  await expect(page.locator('#market-undo')).toBeFocused();
+  await expect(page.locator('.market-sr-only')).toHaveText('');
   await page.getByRole('button', { name: '编辑方案 B', exact: true }).click();
   await pickCiv(page, '#market-civ-b', 'Saracens');
   await expect(page.getByRole('checkbox', { name: /已研究行会/ })).toBeDisabled();
@@ -58,6 +91,101 @@ test('市场买卖预算（#215）：顺序失败提示、A/B 双方案萨拉森
   await expect(page.getByRole('alert')).toContainText('方案链接无效');
   await page.getByRole('button', { name: '重置两案', exact: true }).click();
   await expect(page.getByTestId('market-result')).toBeVisible();
+});
+
+test('#2306 市场三视口双主题四种覆盖组合就地撤销、焦点与 Axe', async ({ page, openHash }) => {
+  const sellStone = { resource: 'Stone' as const, direction: 'sell' as const, lots: '2' };
+  const buyFood = { resource: 'Food' as const, direction: 'buy' as const, lots: '1' };
+  const planA = { civ: 'Saracens', stock: { Gold: '150' }, orders: [sellStone, buyFood] };
+  const planB = {
+    civ: 'Hindustanis',
+    unique: true,
+    stock: { Food: '500', Wood: '100', Gold: '777', Stone: '300' },
+    orders: [
+      { resource: 'Wood' as const, direction: 'buy' as const, lots: '2' },
+      { resource: 'Stone' as const, direction: 'sell' as const, lots: '1' },
+      { resource: 'Food' as const, direction: 'buy' as const, lots: '3' },
+    ],
+  };
+  const letter = (index: number) => (index === 0 ? 'A' : 'B');
+  for (const viewport of [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+    { width: 1280, height: 900 },
+  ]) {
+    for (const theme of ['light', 'dark'] as const) {
+      await openHash(marketHash(planA, planB), { ready: '[data-testid="market-summary-0"]', viewport, theme });
+      for (const [step, packed] of [0, 2, 3, 1].entries()) {
+        const edit = packed >> 1;
+        const source = packed & 1;
+        const target = source === 0 ? 1 : 0;
+        await page.getByRole('button', { name: `编辑方案 ${letter(edit)}`, exact: true }).click();
+        const before = await readMarketPlans(page);
+        await page.getByRole('button', { name: `用 ${letter(source)} 覆盖 ${letter(target)}`, exact: true }).click();
+        const feedback = page.locator('#market-feedback-text');
+        await expect(feedback).toContainText(`${letter(source)} 已保留，${letter(target)} 已被覆盖。`);
+        await expect(feedback).toContainText(`正在编辑 ${letter(edit)}。修改后将无法撤销。`);
+        await expect(page.locator(`#market-edit-${edit === 0 ? 'a' : 'b'}`)).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('#market-undo')).toBeFocused();
+        if (step === 0) {
+          const box = await page.locator('#market-undo').boundingBox();
+          expect([box!.width, box!.height].every((size) => size >= 44)).toBe(true);
+          await expectNoHorizontalOverflow(page, `市场撤销 ${viewport.width} ${theme}`);
+          await expectAxeClean(page, { include: 'main', tags: AXE_TAGS, label: `市场撤销 ${viewport.width} ${theme}` });
+        }
+        await page.locator('#market-undo').click();
+        await expect(feedback).toContainText(`已恢复方案 ${letter(target)}。`);
+        await expect(page.locator('#market-feedback-text')).toBeFocused();
+        await expect(await readMarketPlans(page)).toEqual(before);
+        await expect(page.getByRole('button', { name: `用 ${letter(source)} 覆盖 ${letter(target)}`, exact: true })).toBeEnabled();
+      }
+    }
+  }
+});
+
+test('#2306 市场缺失原单回退文明、重置撤销还原折叠态与写入失效', async ({ page, openHash }) => {
+  const orders = [
+    { resource: 'Stone' as const, direction: 'sell' as const, lots: '1' },
+    { resource: 'Food' as const, direction: 'buy' as const, lots: '1' },
+    { resource: 'Wood' as const, direction: 'sell' as const, lots: '3' },
+  ];
+  await openHash(marketHash({}, { stock: { Gold: '777' }, orders }), {
+    ready: '[data-testid="market-summary-0"]',
+    viewport: { width: 390, height: 844 },
+    theme: 'dark',
+  });
+  await page.getByRole('button', { name: '编辑方案 B', exact: true }).click();
+  await page.locator('#market-order-b-3-lots').fill('4');
+  await page.getByRole('button', { name: '用 A 覆盖 B', exact: true }).click();
+  await expect(page.locator('#market-edit-b')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '返回编辑 B', exact: true }).click();
+  await expect(page.locator('#market-civ-b')).toBeFocused();
+  await page.locator('#market-undo').click();
+  await expect(page.locator('#market-order-b-3-lots')).toHaveValue('4');
+  await page.getByRole('button', { name: '看 B 明细', exact: true }).click();
+  await page.getByRole('button', { name: '返回编辑 B', exact: true }).click();
+  await expect(page.locator('#market-order-b-3-lots')).toBeFocused();
+
+  await page.locator('summary').filter({ hasText: '手续费前基价' }).click();
+  await page.locator('#market-base-b-food').fill('112');
+  const beforeReset = await readMarketPlans(page);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.getByRole('button', { name: '重置两案', exact: true }).click();
+  await expect(page.locator('#market-feedback-text')).toContainText('两案已恢复默认条件。');
+  await expect(page.locator('#market-undo')).toBeFocused();
+  await page.locator('#market-undo').click();
+  await expect(await readMarketPlans(page)).toEqual(beforeReset);
+  await expect(page.locator('#market-edit-b')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.market-base')).toHaveJSProperty('open', true);
+  await expect(page.locator('#market-base-b-food')).toHaveValue('112');
+
+  await page.getByRole('button', { name: '用 B 覆盖 A', exact: true }).click();
+  await page.locator('#market-stock-b-food').fill('5');
+  await expect(page.locator('#market-undo')).toHaveCount(0);
+  await page.getByRole('button', { name: '用 B 覆盖 A', exact: true }).click();
+  await page.locator('#market-dismiss').click();
+  await expect(page.locator('#market-undo')).toHaveCount(0);
+  await expect(page.locator('#market-edit-b')).toBeFocused();
 });
 
 test('施工时间估算（#227）：非线性多人加速、停采估算、西西里首座/库曼二 TC 与鱼笼/箭塔前置校验', async ({ page, openHash }) => {

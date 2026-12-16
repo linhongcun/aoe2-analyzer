@@ -1,0 +1,222 @@
+.market-page .market-edit-panel {
+  container-type: inline-size;
+}
+
+.market-page .market-copy-tools {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.market-page .market-copy-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.market-page .market-copy-option {
+  position: relative;
+  min-width: 0;
+}
+
+.market-page .market-copy-button {
+  width: 100%;
+  min-height: 62px;
+  padding: var(--space-2) var(--space-2) var(--space-5);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-body);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.market-page .market-copy-button.is-keep {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.market-page .market-copy-button.is-replace {
+  border-color: var(--color-muted);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+}
+
+.market-page .market-copy-button:hover:not(:disabled) {
+  border-color: var(--color-accent-hover);
+  outline: 1px solid var(--color-accent-hover);
+}
+
+.market-page .market-copy-button:disabled {
+  border-color: var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.market-page .market-copy-row.is-same .market-copy-button {
+  min-height: 46px;
+  padding-block: var(--space-2);
+}
+
+.market-page .market-copy-direction {
+  position: absolute;
+  right: var(--space-2);
+  bottom: 6px;
+  left: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
+
+.market-page .market-copy-direction.is-keep {
+  color: var(--color-accent);
+}
+
+.market-page .market-copy-direction.is-replace {
+  color: var(--color-text-2);
+}
+
+.market-page .market-copy-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.market-page .market-copy-hint.is-error {
+  color: var(--color-bad);
+}
+
+.market-page .market-copy-hint .ic {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.market-page .market-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+
+.market-page .market-feedback.is-empty {
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.market-page .market-feedback-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.market-page .market-feedback-text strong {
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  line-height: 1.35;
+}
+
+.market-page .market-feedback-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.market-page .market-undo-button,
+.market-page .market-dismiss-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 44px;
+  min-height: 46px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.market-page .market-undo-button {
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.market-page .market-undo-button:hover {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+
+.market-page .market-dismiss-button {
+  min-width: 60px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-accent);
+}
+
+.market-page .market-dismiss-button:hover {
+  background: var(--color-surface);
+  color: var(--color-accent-hover);
+}
+
+@container (max-width: 399px) {
+  .market-page .market-feedback {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .market-page .market-feedback-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px;
+    width: 100%;
+  }
+
+  .market-page .market-undo-button,
+  .market-page .market-dismiss-button {
+    width: 100%;
+  }
+
+  .market-page .market-dismiss-button {
+    width: 72px;
+  }
+}
+
+@container (max-width: 319px) {
+  .market-page .market-copy-row {
+    gap: var(--space-3);
+  }
+
+  .market-page .market-copy-button {
+    font-size: var(--fs-sm);
+  }
+}
+
+@container (max-width: 247px) {
+  .market-page .market-copy-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
