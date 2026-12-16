@@ -431,6 +431,7 @@ export default function BuildingList() {
             />
           ) : (
             <BuildingCatalogResults
+              key={view}
               items={catalog.items}
               view={view}
               selectedId={selection.selectedId}
