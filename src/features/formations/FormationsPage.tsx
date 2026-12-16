@@ -352,7 +352,10 @@ export default function FormationsPage() {
       const tab = rootRef.current?.querySelector<HTMLButtonElement>(`#formation-tab-${pending.id}`);
       const strip = tab?.closest('.formation-route-tabs');
       if (strip) strip.scrollLeft = pending.scrollLeft;
-      tab?.focus({ preventScroll: true });
+      const active = document.activeElement;
+      if (!active || active === document.body || (active instanceof HTMLElement && active.closest('.formation-route-tabs'))) {
+        tab?.focus({ preventScroll: true });
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [effectiveDisplayedBundle]);
