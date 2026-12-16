@@ -1,5 +1,5 @@
 /** 地图目录工具栏：互斥资料覆盖、独立精选开关、搜索/筛选、折叠目录说明、结果计数与已选条件芯片条。 */
-import { useLayoutEffect, useRef, useState, type CompositionEvent as ReactCompositionEvent, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CompositionEvent as ReactCompositionEvent, type RefObject } from 'react';
 import { formatMapInt } from '../../../domain/mapMetricFormat';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import { MAP_MATCH_SIZES } from '../../../domain/mapSpatial';
@@ -23,6 +23,8 @@ interface CoverageOptionDef {
   readonly key: MapCoverageFilter;
   readonly title: string;
 }
+
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 const COVERAGE_OPTIONS: readonly CoverageOptionDef[] = [
   { key: 'all', title: '全部' },
@@ -82,7 +84,7 @@ export function MapCatalogToolbar({
   const resultBarRef = useRef<HTMLDivElement>(null);
   const resultMetaRef = useRef<HTMLDivElement>(null);
 
-  useLayoutEffect(() => {
+  useBrowserLayoutEffect(() => {
     const bar = resultBarRef.current;
     const meta = resultMetaRef.current;
     if (!bar || !meta) return;

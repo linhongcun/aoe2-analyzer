@@ -100,11 +100,12 @@ describe('地图页标记 #935 / #1757', () => {
   it('空地址渲染分级地图目录与默认首图速览，彻底移除 SD3 与战术/路位噪声', () => {
     const html = page();
     expect(html).toContain('<h1>地图</h1>');
-    expect(html).toContain(`<strong class="num nw">${catalog.maps.length}</strong><span>张标准随机地图</span>`);
+    expect(html).not.toContain('cat-banner-metric');
     expect(html).toContain('按人数查地形、资源、路线和录像样本。');
     expect(html).not.toContain('收录 <span class="num nw">');
     expect(html).toContain('data-map-id="arabia"');
-    expect(html).toContain(`${catalog.maps.length} / ${catalog.maps.length}`);
+    expect(html).toContain(`共 <span class="num nw">${catalog.maps.length}</span> 张地图`);
+    expect(html).not.toContain(`${catalog.maps.length} / ${catalog.maps.length}`);
     expect(html).toContain('搜地图、中英文名或缩写');
     expect(html).toContain('data-coverage-card="all"');
     expect(html).toContain('data-coverage-card="model"');
