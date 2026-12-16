@@ -238,7 +238,10 @@
 .bonusbody.bonusbody-evidence .bonus-detail-section:first-child {
   margin-top: 0;
 }
-.bonusbody .bonus-coverage-title {
+.bonusbody [data-t='bonus-mention-chips'] .ulink {
+  min-height: 44px;
+}
+.bonusbody h4.bonus-coverage-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -446,6 +449,88 @@
 .bonusbody .datfx[open] > summary {
   border-bottom: 1px solid var(--color-border);
 }
+.bonusbody .bonus-raw-entry {
+  margin: 12px 0;
+  border-radius: var(--radius-sm);
+}
+.bonusbody .bonus-raw-entry h5 {
+  margin: 0 0 8px;
+}
+.bonusbody .bonus-raw-meta {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.bonusbody .bonus-raw-meta > div {
+  display: grid;
+  grid-template-columns: minmax(72px, auto) 1fr;
+  gap: 8px;
+}
+.bonusbody .bonus-raw-meta dt {
+  color: var(--color-muted);
+}
+.bonusbody .bonus-raw-meta dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bonusbody .bonus-raw-unowned {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-muted);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.bonusbody .bonus-raw-unowned .ic {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  color: var(--color-muted);
+}
+.bonusbody .bonus-raw-fx {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}
+.bonusbody .bonus-raw-fx small,
+.bonusbody .bonus-raw-fx code {
+  overflow-wrap: anywhere;
+}
+.bonusbody .bonus-raw-target-title {
+  margin: 10px 0 4px;
+  color: var(--color-muted);
+}
+.bonusbody .bonus-raw-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 2px 4px 2px 0;
+  padding: 0 4px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.bonusbody .bonus-raw-more-targets {
+  margin-top: 4px;
+}
+.bonusbody .bonus-raw-more-targets summary {
+  cursor: pointer;
+}
+.bonusbody .bonus-raw-rules code {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .bonusbody .datfx .bonus-raw-entry {
   margin: 12px;
 }
@@ -513,7 +598,7 @@
 }
 
 @media (max-width: 720px) {
-  .bonusbody .bonus-coverage-title {
+  .bonusbody h4.bonus-coverage-title {
     font-size: 17px;
   }
   .bonusbody .bonus-coverage-lead,

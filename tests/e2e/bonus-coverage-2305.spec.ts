@@ -144,6 +144,97 @@ test('901 px 双栏窄主栏按正文容器宽度切换工具行网格', async (
   expect(wide.columns.split(' ').filter(Boolean)).toHaveLength(3);
 });
 
+async function expandFirstRawTarget(page: Page) {
+  await page.locator('.datfx > summary').click();
+  const first = page.locator('.bonus-raw-target').first();
+  await expect(first).toBeVisible();
+  await first.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+  await page.waitForTimeout(50);
+  return first;
+}
+
+test('冷启动直达原始记录对象触区连续且不误触相邻对象', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+  for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }]) {
+    for (const point of ['center', 'lower'] as const) {
+      await openHash('/civ/Franks/bonus/2', { ready: '.datfx', viewport, theme: 'light' });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.locator('.datfx').first()).toBeVisible({ timeout: 15_000 });
+      await page.evaluate(() => document.fonts.ready);
+      const first = await expandFirstRawTarget(page);
+      if (point === 'center') {
+        const probes = await page.locator('.bonus-raw-target').evaluateAll((els) =>
+          els.slice(0, 12).map((el) => {
+            const rect = el.getBoundingClientRect();
+            const lines: { top: number; bottom: number }[] = [];
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (!node.textContent?.trim()) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              for (const item of [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0)) {
+                if (!lines.some((line) => item.top < line.bottom - 2 && item.bottom > line.top + 2)) lines.push({ top: item.top, bottom: item.bottom });
+              }
+            }
+            return {
+              text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+              x: rect.x,
+              y: rect.y,
+              right: rect.right,
+              bottom: rect.bottom,
+              width: rect.width,
+              height: rect.height,
+              boxes: el.getClientRects().length,
+              lines: lines.length,
+            };
+          }),
+        );
+        expect(probes[0]?.text, `${viewport.width} 首个对象`).toBe('蒙古突骑 #11');
+        for (const probe of probes) {
+          expect(probe.width, `${viewport.width} ${probe.text} 触宽`).toBeGreaterThanOrEqual(44);
+          expect(probe.height, `${viewport.width} ${probe.text} 触高`).toBeGreaterThanOrEqual(44);
+          expect(probe.boxes, `${viewport.width} ${probe.text} 单盒`).toBe(1);
+          expect(probe.lines, `${viewport.width} ${probe.text} 单行`).toBe(1);
+        }
+        const overlaps = probes.slice(1).flatMap((probe, index) => {
+          const prev = probes[index]!;
+          const width = Math.max(0, Math.min(prev.right, probe.right) - Math.max(prev.x, probe.x));
+          const height = Math.max(0, Math.min(prev.bottom, probe.bottom) - Math.max(prev.y, probe.y));
+          return width * height > 0.01 ? [`${prev.text} / ${probe.text}`] : [];
+        });
+        expect(overlaps, `${viewport.width} 相邻对象零重叠`).toEqual([]);
+        await expectNoHorizontalOverflow(page, `${viewport.width} 原始记录横向`);
+      }
+      const box = await first.boundingBox();
+      expect(box, `${viewport.width} 首个对象包围盒`).not.toBeNull();
+      const x = box!.x + box!.width / 2;
+      const y = box!.y + box!.height / 2 + (point === 'lower' ? 18 : 0);
+      await page.mouse.click(x, y);
+      await expect(page, `${viewport.width} ${point} 命中首个对象`).toHaveURL(/#\/unit\/11$/);
+    }
+  }
+});
+
+test('推断词条芯片桌面触高与覆盖主标题字号符合设计', async ({ page, openHash }) => {
+  await openHash('/civ/Franks/bonus/3', { ready: '[data-t="bonus-mention-chips"]', viewport: { width: 1280, height: 900 }, theme: 'light', waitFonts: true });
+  const castle = page.locator('[data-t="bonus-mention-chips"] a[href="#/building/82"]');
+  await expect(castle).toHaveCount(1);
+  const castleBox = await castle.boundingBox();
+  expect(castleBox?.width ?? 0, '1280 城堡芯片触宽').toBeGreaterThanOrEqual(44);
+  expect(castleBox?.height ?? 0, '1280 城堡芯片触高').toBeGreaterThanOrEqual(44);
+  await expect(page.locator('.bonus-coverage-title')).toHaveCSS('font-size', '18px');
+
+  await openHash('/civ/Saracens/bonus/0', { ready: '[data-t="bonus-mention-chips"]', viewport: { width: 1280, height: 900 }, theme: 'light', waitFonts: true });
+  const market = page.locator('[data-t="bonus-mention-chips"] a[href="#/building/84"]');
+  await expect(market).toHaveCount(1);
+  expect((await market.boundingBox())?.height ?? 0, '1280 市场芯片触高').toBeGreaterThanOrEqual(44);
+
+  for (const viewport of [{ width: 360, height: 800 }, { width: 390, height: 844 }]) {
+    await openHash('/civ/Franks/bonus/3', { ready: '.bonus-coverage-title', viewport, theme: 'light', waitFonts: true });
+    await expect(page.locator('.bonus-coverage-title'), `${viewport.width} 覆盖主标题`).toHaveCSS('font-size', '17px');
+  }
+});
+
 test('文明页作用与依据弹窗只保留一枚等级胶囊且短内容无内部滚动', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   for (const viewport of [
