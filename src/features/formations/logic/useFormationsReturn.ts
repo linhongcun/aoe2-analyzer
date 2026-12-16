@@ -258,7 +258,9 @@ export function useFormationsReturn({
       if (needsBatchCostToggle && onRestoreBatchCost) onRestoreBatchCost(latestSnapshot.batchCostOpen);
       const completeRestore = (target: HTMLElement | null) => {
         window.scrollTo(0, latestSnapshot.scrollY);
-        if (target) {
+        const active = document.activeElement;
+        const userFocusPreempted = active instanceof HTMLElement && active !== document.body && active !== target && Boolean(rootRef.current?.contains(active));
+        if (target && !userFocusPreempted) {
           target.setAttribute('data-return-focus', '1');
           target.addEventListener(
             'blur',
@@ -300,7 +302,20 @@ export function useFormationsReturn({
     });
 
     return () => cancelAll(false);
-  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matchedRouteId, matchedToken, onRestoreBatchCost, onRestoreCostNotes, rootRef]);
+  }, [
+    activeRouteId,
+    age,
+    blocked,
+    civ,
+    explicitRouteId,
+    location.key,
+    location.search,
+    matchedRouteId,
+    matchedToken,
+    onRestoreBatchCost,
+    onRestoreCostNotes,
+    rootRef,
+  ]);
 
   const navigateWithReturnSnapshot = useCallback(
     (to: string, opts: NavigateReturnOptions) => {

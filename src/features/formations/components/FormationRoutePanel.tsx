@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import type {
+  CivFormationRoute,
   DirectedFormationProjection,
   FormationBatchProjection,
   FormationCatalog,
@@ -25,9 +26,12 @@ type EnemyControls = ReturnType<typeof useFormationsEnemyControls>;
 type BatchControls = ReturnType<typeof useFormationsBatchControls>;
 
 interface FormationRoutePanelProps {
-  readonly view: FormationRouteView;
-  readonly directed: DirectedFormationProjection;
+  readonly route: CivFormationRoute;
+  readonly view?: FormationRouteView;
+  readonly directed?: DirectedFormationProjection;
   readonly batch?: FormationBatchProjection;
+  readonly stateContent?: ReactNode;
+  readonly preserveMinHeight?: number;
   readonly civ: string;
   readonly catalog: FormationCatalog;
   readonly multiRoute: boolean;
@@ -64,7 +68,13 @@ function UnavailableEntityLinks({
       {entities.map((entity) => {
         const domId = formationEntityDomId(routeId, entity);
         return (
-          <Link key={`${entity.kind}-${entity.id}`} id={domId} className="fm-unit-link" to={entity.href} onClick={(event) => onEntityClick(event, civ, routeId, entity, entity.href, domId)}>
+          <Link
+            key={`${entity.kind}-${entity.id}`}
+            id={domId}
+            className="fm-unit-link"
+            to={entity.href}
+            onClick={(event) => onEntityClick(event, civ, routeId, entity, entity.href, domId)}
+          >
             {entity.zh}
           </Link>
         );
@@ -74,9 +84,12 @@ function UnavailableEntityLinks({
 }
 
 export function FormationRoutePanel({
+  route,
   view,
   directed,
   batch,
+  stateContent,
+  preserveMinHeight,
   civ,
   catalog,
   multiRoute,
@@ -96,35 +109,11 @@ export function FormationRoutePanel({
   enemyControls,
   batchControls,
 }: FormationRoutePanelProps) {
-  const { route } = view;
   const anchor = formationAnchor(route.id);
   const panelProps = multiRoute ? { id: formationPanelId(route.id), role: 'tabpanel' as const, 'aria-labelledby': formationTabId(route.id) } : {};
-  const unavailable = view.unavailable || directed.readiness.status === 'unavailable';
+  const unavailable = Boolean(view && directed && (view.unavailable || directed.readiness.status === 'unavailable'));
   const evaluation = batch?.evaluation;
-
-  if (unavailable) {
-    return (
-      <div className="formation-card formation-warning" data-testid="formation-route-panel" {...panelProps}>
-        <h3 id={anchor} tabIndex={-1} className="fm-route-title-visible">
-          {route.title}
-        </h3>
-        <div role="alert">
-          <h4 className="formation-unavailable-title">这组兵暂时无法测算</h4>
-          <p className="formation-unavailable-body">
-            {directed.readiness.unavailableReason ?? '该路线的核心主力单位在当前游戏数据版本中暂不可用。'}原始兵种：
-            {view.activeUnits.map((unit) => unit.zh).join('、') || '未收录'}。
-          </p>
-        </div>
-        <UnavailableEntityLinks entities={view.activeUnits} civ={civ} routeId={route.id} onEntityClick={onEntityClick} />
-        <div className="formation-state-actions">
-          <Link className="fm-btn fm-btn-sm" to={`/civ/${civ}#techtree`}>
-            <Icon name="git-branch" />
-            查看科技树
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const ready = Boolean(view && directed) && !unavailable;
 
   const handleCloseProductionModal = () => {
     batchControls.setProductionModalOpen(false);
@@ -132,16 +121,44 @@ export function FormationRoutePanel({
   };
 
   return (
-    <div className="fm-route-panel-root" data-testid="formation-route-panel" {...panelProps}>
-      <h3 id={anchor} tabIndex={-1} className="fm-route-anchor-heading">
-        {route.title}
-      </h3>
+    <div
+      className="fm-route-panel-root"
+      data-testid="formation-route-panel"
+      style={preserveMinHeight ? { minHeight: preserveMinHeight } : undefined}
+      {...panelProps}
+    >
+      {view && directed && (
+        <h3 id={anchor} tabIndex={-1} className="fm-route-anchor-heading">
+          {route.title}
+        </h3>
+      )}
 
       <div className="fm-route-layout">
         <div className="fm-route-main">
           {headerControls}
 
-          {!editorOpen && directed.match && (
+          {!ready && stateContent}
+
+          {unavailable && view && directed && (
+            <div className="formation-card formation-warning">
+              <div role="alert">
+                <h4 className="formation-unavailable-title">这组兵暂时无法测算</h4>
+                <p className="formation-unavailable-body">
+                  {directed.readiness.unavailableReason ?? '该路线的核心主力单位在当前游戏数据版本中暂不可用。'}原始兵种：
+                  {view.activeUnits.map((unit) => unit.zh).join('、') || '未收录'}。
+                </p>
+              </div>
+              <UnavailableEntityLinks entities={view.activeUnits} civ={civ} routeId={route.id} onEntityClick={onEntityClick} />
+              <div className="formation-state-actions">
+                <Link className="fm-btn fm-btn-sm" to={`/civ/${civ}#techtree`}>
+                  <Icon name="git-branch" />
+                  查看科技树
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {ready && view && directed && !editorOpen && directed.match && (
             <FormationAdviceCard
               directed={directed}
               catalog={catalog}
@@ -156,27 +173,35 @@ export function FormationRoutePanel({
             />
           )}
 
-          <section className="formation-card fm-roster-shell" aria-label="本批配兵与临时锁定">
-            {evaluation && (
-              <FormationRosterCard
-                view={view}
-                directed={directed}
-                evaluation={evaluation}
-                civ={civ}
-                catalog={catalog}
-                projectionPending={projectionPending}
-                showRouteTitle={showRouteTitle}
-                pickAnnouncement={pickAnnouncement}
-                onSelectGroup={onSelectGroup}
-                onUnlockSquad={batchControls.handleUnlockSquad}
-                onEntityClick={onEntityClick}
-              />
-            )}
+          {ready && view && directed && (
+            <section className="formation-card fm-roster-shell" aria-label="本批配兵与临时锁定">
+              {evaluation && (
+                <FormationRosterCard
+                  view={view}
+                  directed={directed}
+                  evaluation={evaluation}
+                  civ={civ}
+                  catalog={catalog}
+                  projectionPending={projectionPending}
+                  showRouteTitle={showRouteTitle}
+                  pickAnnouncement={pickAnnouncement}
+                  onSelectGroup={onSelectGroup}
+                  onUnlockSquad={batchControls.handleUnlockSquad}
+                  onEntityClick={onEntityClick}
+                />
+              )}
 
-            {evaluation && !editorOpen && (
-              <FormationSquadLockPanel directed={directed} evaluation={evaluation} catalog={catalog} onApplySquadLock={batchControls.handleApplySquadLock} />
-            )}
-          </section>
+              {evaluation && !editorOpen && (
+                <FormationSquadLockPanel
+                  key={`squad-${route.id}`}
+                  directed={directed}
+                  evaluation={evaluation}
+                  catalog={catalog}
+                  onApplySquadLock={batchControls.handleApplySquadLock}
+                />
+              )}
+            </section>
+          )}
         </div>
 
         <aside className="formation-side-column" aria-label="档位与成型费用">
@@ -217,7 +242,7 @@ export function FormationRoutePanel({
           )}
         </aside>
 
-        {batch && (
+        {batch && view && directed && (
           <div className="fm-route-insights">
             <FormationTakeawayCard
               view={view}
@@ -240,6 +265,7 @@ export function FormationRoutePanel({
 
       {batch && evaluation && (
         <FormationProductionModal
+          key={`production-${route.id}`}
           open={batchControls.productionModalOpen}
           evaluation={evaluation}
           production={batch.production}
