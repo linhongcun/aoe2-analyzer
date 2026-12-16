@@ -167,7 +167,7 @@
 
 /* 1v1 0 局静态 RMS 约束占位卡 */
 .map-bf-rms-placeholder {
-  margin-top: var(--space-5);
+  margin-top: 0;
   border-left: 4px solid var(--color-accent);
   gap: var(--space-3);
 }
@@ -208,6 +208,10 @@
 .map-bf-rms-item strong {
   font-size: var(--fs-sm);
   color: var(--color-text);
+}
+
+.map-bf-rms-title-text {
+  min-width: 0;
 }
 
 /* 容器查询断点统一置于样式表末尾（Issue 1997）：保证 901px 内宽 455px 稳守单列、1280px 稳切多列。 */

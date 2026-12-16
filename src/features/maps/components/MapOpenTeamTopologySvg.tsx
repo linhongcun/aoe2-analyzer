@@ -74,15 +74,7 @@ export function MapOpenTeamTopologySvg({
     <TopoCardShell
       headId={`map-open-team-topo-head-${model.mapId}`}
       title="无围墙 2D 开放空间拓扑"
-      pill={
-        <>
-          <span className="num nw">{model.matchSize}</span> ·{' '}
-          <span className="num nw">
-            {model.topology.widthTiles}×{model.topology.heightTiles}
-          </span>{' '}
-          · {roleZh}
-        </>
-      }
+      pill={<>{roleZh}</>}
       svgRole="group"
       titleId={`map-open-team-topo-title-${model.mapId}-${model.matchSize}`}
       svgTitle={`${model.name} ${model.matchSize} 无围墙开放空间比例拓扑图`}
@@ -245,7 +237,7 @@ export function MapOpenTeamTopologySvg({
           onClick={() => onSelectRoute(layout.relicPrimaryRouteId!)}
           onKeyDown={(e) => handleInteractiveKeyDown(e, layout.relicPrimaryRouteId!)}
         >
-          <circle cx={TOPO_VIEWBOX_SIZE / 2} cy={TOPO_VIEWBOX_SIZE / 2} r="34" fill="transparent" />
+          <rect x={TOPO_VIEWBOX_SIZE / 2 - 34} y={TOPO_VIEWBOX_SIZE / 2 - 34} width="68" height="68" fill="transparent" />
           {layout.relics.map((pt, i) => (
             <path
               key={`relic-${i}`}
@@ -266,7 +258,7 @@ export function MapOpenTeamTopologySvg({
         const suffix = node.isSelf ? 'self' : `${node.team === 'self' ? 'ally' : 'enemy'}${node.isSelectedTarget ? ' is-selected' : ''}`;
         const inner = (
           <>
-            {node.boundRouteId && <circle cx={node.tc.x} cy={node.tc.y} r="24" fill="transparent" />}
+            {node.boundRouteId && <rect x={node.tc.x - 32} y={node.tc.y - 32} width="64" height="64" fill="transparent" />}
             {node.isSelf &&
               (isPocket ? (
                 <circle cx={node.tc.x} cy={node.tc.y} r="15.5" className="map-multi-self-ring" />

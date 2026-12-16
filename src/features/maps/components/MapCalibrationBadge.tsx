@@ -9,11 +9,9 @@ import { Icon } from '../../../shared/ui/Icon';
 export interface MapCalibrationBadgeProps {
   readonly summary: MapCalibrationSummary;
   readonly onJumpToProvenance?: () => void;
-  /** 可选小样本态主文案覆盖（服务迁移前阿拉伯 1v1 与黑森林 1v1 小样本态） */
-  readonly smallSampleTextOverride?: string;
 }
 
-export function MapCalibrationBadge({ summary, onJumpToProvenance, smallSampleTextOverride }: MapCalibrationBadgeProps) {
+export function MapCalibrationBadge({ summary, onJumpToProvenance }: MapCalibrationBadgeProps) {
   if (summary.state === 'calibrated') {
     return (
       <button
@@ -55,12 +53,8 @@ export function MapCalibrationBadge({ summary, onJumpToProvenance, smallSampleTe
         <span className="map-cal-badge-main">
           <Icon name="triangle-alert" className="ic map-wb-pill-ic" />
           <span>
-            {smallSampleTextOverride ?? (
-              <>
-                <span className="num nw">{formatMapInt(summary.sampleMatchCount)} 局</span>同版实测 · 未满{' '}
-                <span className="num nw">30 局</span>校准门槛
-              </>
-            )}
+            <span className="num nw">{formatMapInt(summary.sampleMatchCount)} 局</span> · 未满{' '}
+            <span className="num nw">30 局</span>
           </span>
         </span>
         {onJumpToProvenance && (
@@ -81,7 +75,7 @@ export function MapCalibrationBadge({ summary, onJumpToProvenance, smallSampleTe
       <span className="map-cal-badge-main">
         <Icon name="info" className="ic map-wb-pill-ic" />
         <span>
-          <span className="num nw">0 局</span>实测 · 仅 <span className="nw">{summary.scriptFile}</span> 脚本约束
+          <span className="num nw">0 局</span>实测 · 仅脚本约束
         </span>
       </span>
     </span>

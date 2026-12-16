@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type Request } from '@playwright/test';
 
-const PINS = JSON.parse(
-  readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8'),
-) as typeof import('../../data/sources/data_sources.json');
+type SourcePins = { patch: { build: number; date: string } };
+const PINS = JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8')) as SourcePins;
 
 const DATA_VERSION = `DE ${PINS.patch.build}（${PINS.patch.date}）`;
 const PKG_VERSION = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
@@ -170,14 +169,10 @@ test('old #/list and #list redirect to #/civs and show the civ grid', async ({ p
 
 test('old #/tree redirects to #/civs and #/tree/Franks opens the civ tech tree', async ({ page }) => {
   await page.goto('./#/civs');
-  await page.evaluate(() => {
-    location.hash = '/tree';
-  });
+  await page.evaluate(() => { location.hash = '/tree'; });
   await expect(page).toHaveURL(/#\/civs$/);
   await expect(page.locator('#grid .card').first()).toBeVisible();
-  await page.evaluate(() => {
-    location.hash = '/tree/franks';
-  });
+  await page.evaluate(() => { location.hash = '/tree/franks'; });
   await expect(page).toHaveURL(/#\/civ\/Franks#techtree$/);
   await expect(page.locator('.tree .tcell').first()).toBeVisible();
   await page.goBack();
@@ -436,7 +431,7 @@ test('civ bonus rows open evidence dialog and link to bonus detail', async ({ pa
   // 法兰克磨坊科技免费计入开局模拟（研究马轭不扣费）。
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('已计入');
-  await expect(dialog.locator('[data-usage="sim"]')).toContainText('开局模拟');
+  await expect(dialog.locator('[data-usage="sim"]')).toContainText('沙盘（开局模拟）');
   await dialog.getByRole('link', { name: /查看完整详情/ }).click();
   await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/1$/);
   await expect(page.locator('#bonus h1')).toContainText('磨坊科技免费');
@@ -471,10 +466,7 @@ test('bonus detail on mobile', async ({ page }) => {
 test('bonus detail shows game-data source, text-vs-data note and structured eco effects', async ({ page }) => {
   await page.goto('./#/civ/Bengalis/bonus/3');
   await expect(page.getByText('数值来自游戏数据').first()).toBeVisible();
-  await page
-    .getByText(/游戏数据原始效果/)
-    .first()
-    .click();
+  await page.getByText(/游戏数据原始效果/).first().click();
   await expect(page.getByText('#870').first()).toBeVisible();
   await page.goto('./#/civ/Gurjaras/bonus/2');
   await expect(page.getByText('游戏说明文字与游戏数据数值不一致（以游戏数据为准）').first()).toBeVisible();
@@ -540,7 +532,7 @@ test('#22 对建筑射程：主数字下方小字「对建筑 N」，无括号�
   await page.goto('./#/unit/4');
   await expect(page.locator('#unit [data-t="range-building"]')).toHaveCount(0);
   await page.goto('./#/duel?a=1968.Wu.4.f.');
-  await expect(page.locator('#duel-a [data-t="range-building"] .rngb-full')).toHaveText('对建筑 12'); // 默认满科技（#38）
+  await expect(page.locator('#duel-a [data-t="range-building"] .rngb-full')).toHaveText('对建筑 12'); // 默认满科技
   await page.setViewportSize({ width: 390, height: 844 });
   const pk = page.locator('#duel-a [data-t="range-building"]');
   await expect(pk.locator('.rngb-short')).toHaveText('建筑 12');

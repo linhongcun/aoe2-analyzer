@@ -5,7 +5,6 @@ import { MAP_CATALOG as catalog } from '../../../data/mapCatalog';
 import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../../data/mapModels';
 import { resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { hasMapHerdChoice } from '../../../domain/mapHerdPresets';
-import { formatMapInt } from '../../../domain/mapMetricFormat';
 import { getDefaultMatchSizeForMap, isMapMatchSize, MAP_RANKED_SIZE_SPECS } from '../../../domain/mapSpatial';
 import { Icon } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
@@ -20,8 +19,7 @@ import { MapShareCopyControl } from './MapShareCopyControl';
 const LazyMapPhysicalWorkbench = lazy(() => import('./MapPhysicalWorkbench'));
 
 const CHAPTERS = [
-  { id: 'sec-topology', label: '地形示意', short: '地形' },
-  { id: 'sec-distance', label: '空间距离', short: '距离' },
+  { id: 'sec-topology', label: '地形与距离', short: '地形' },
   { id: 'sec-resources', label: '资源分布', short: '资源' },
   { id: 'sec-opening', label: '开局条件', short: '开局' },
   { id: 'sec-provenance', label: '数据口径', short: '口径' },
@@ -35,7 +33,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const isCompactDetail = useMediaQuery('(max-width: 720px)', false);
+  const isCompactDetail = useMediaQuery('(max-width: 900px)', false);
 
   const selected = target.kind === 'valid' ? catalog.maps.find((m) => m.id === target.id) : undefined;
   const availableSizes = useMemo(() => (selected ? getMapAvailableMatchSizes(selected.id) : []), [selected]);
@@ -147,8 +145,8 @@ export function MapDetailView({ target }: MapDetailViewProps) {
           return;
         }
         section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-        const heading = section.querySelector<HTMLElement>('h3, h4, summary');
-        heading?.focus({ preventScroll: true });
+        const focusTarget = section.querySelector<HTMLElement>('h3, h4, summary');
+        focusTarget?.focus({ preventScroll: true });
       });
     },
     [provenanceScopeKey],
@@ -214,7 +212,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
     <section className="pane map-guide is-detail" data-testid="map-detail-page">
       <Breadcrumbs current={selected.name} />
 
-      <div className="map-detail-topbar">
+      <div className={`map-detail-topbar${physicalModel ? ' is-modeled' : ''}`}>
         <button type="button" className="map-back-btn" onClick={handleReturnToCatalog}>
           <Icon name="arrow-left" className="ic" />
           <span>返回目录</span>
@@ -222,7 +220,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
         <MapShareCopyControl kind="detail" canonicalSearch={shareSearch} />
       </div>
 
-      <article id="map-details" data-map-id={selected.id} className="map-detail-article">
+      <article id="map-details" data-map-id={selected.id} className={`map-detail-article${physicalModel ? ' has-workbench' : ''}`}>
         <header className={`map-detail-hero${physicalModel ? ' is-modeled' : ' is-basic'}`}>
           <div className="map-detail-hero-main">
             <div className="map-detail-hero-thumb">
@@ -255,39 +253,14 @@ export function MapDetailView({ target }: MapDetailViewProps) {
                 {physicalModel ? <span className="map-tag map-tag-model">有物理模型</span> : <span className="map-tag">仅基础资料</span>}
                 {selected.featured && <span className="map-tag map-tag-featured">站内精选</span>}
               </div>
-              {isNomad && nomadGridDim && (
-                <p className="map-detail-nomad-note">
-                  无初始城镇中心。名义边长 <span className="num nw">{nominalDim} 格</span>，录像网格 <span className="num nw">{nomadGridDim} 格</span>
-                  。先看散民汇合，再看落城后的距离。
-                </p>
-              )}
             </div>
+            {isNomad && nomadGridDim && (
+              <p className="map-detail-nomad-note">
+                无初始城镇中心。名义边长 <span className="num nw">{nominalDim} 格</span>，录像网格 <span className="num nw">{nomadGridDim} 格</span>
+                。先看散民汇合，再看落城后的距离。
+              </p>
+            )}
           </div>
-
-          {physicalModel && calibration && (
-            <dl className="map-detail-kpis" aria-label="当前地图档位概要">
-              <div className="map-detail-kpi">
-                <dt>当前人数</dt>
-                <dd className="num nw">{activeSize}</dd>
-              </div>
-              <div className="map-detail-kpi">
-                <dt>名义边长</dt>
-                <dd className="num nw">{nominalDim} 格</dd>
-              </div>
-              <div className="map-detail-kpi">
-                <dt>独立对局</dt>
-                <dd>
-                  <span className="num nw">{formatMapInt(calibration.sampleMatchCount)} 局</span>
-                  {calibration.state === 'small_sample' && <small className="map-kpi-limit is-warn">小样本 · 未满 30 局</small>}
-                  {calibration.state === 'rms_only' && <small className="map-kpi-limit">仅脚本约束</small>}
-                </dd>
-              </div>
-              <div className="map-detail-kpi">
-                <dt>数据版本</dt>
-                <dd className="num nw">DE {calibration.dataBuild}</dd>
-              </div>
-            </dl>
-          )}
         </header>
 
         {physicalModel && calibration ? (
@@ -323,17 +296,12 @@ export function MapDetailView({ target }: MapDetailViewProps) {
                     provenanceOpen={provenanceOpen}
                     onProvenanceOpenChange={(nextOpen) => setProvState({ scopeKey: provenanceScopeKey, open: nextOpen })}
                     provenanceDetailsRef={provenanceRef}
-                    mobileAfterControls={isCompactDetail ? sandboxNode : undefined}
+                    mobileAfterSpatial={isCompactDetail ? sandboxNode : undefined}
                   />
                 </Suspense>
               </div>
 
-              <MapDetailRail
-                map={selected}
-                calibration={calibration}
-                sandboxNode={!isCompactDetail ? sandboxNode : undefined}
-                onJumpProvenance={() => jumpToChapter('sec-provenance')}
-              />
+              <MapDetailRail map={selected} sandboxNode={!isCompactDetail ? sandboxNode : undefined} />
             </div>
           </>
         ) : (

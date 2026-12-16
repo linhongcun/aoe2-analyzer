@@ -1,8 +1,6 @@
 /** 地图详情页右侧辅栏与基础地图来源说明块。 */
 import type { ReactNode } from 'react';
 import { MAP_CATALOG as catalog } from '../../../data/mapCatalog';
-import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
-import { formatMapInt } from '../../../domain/mapMetricFormat';
 import { Icon } from '../../../shared/ui/Icon';
 import { stripMapNamePrefix, type MapCatalogItem } from '../mapCatalogParams';
 
@@ -44,46 +42,11 @@ export function MapSourceLinksBlock({ map }: { readonly map: MapCatalogItem }) {
   );
 }
 
-export function MapDetailRail({
-  map,
-  calibration,
-  sandboxNode,
-  onJumpProvenance,
-}: {
-  readonly map: MapCatalogItem;
-  readonly calibration: MapCalibrationSummary;
-  readonly sandboxNode?: ReactNode;
-  readonly onJumpProvenance: () => void;
-}) {
+export function MapDetailRail({ map, sandboxNode }: { readonly map: MapCatalogItem; readonly sandboxNode?: ReactNode }) {
   const shortDesc = stripMapNamePrefix(map.description, map.name);
 
   return (
-    <aside className="map-detail-rail" aria-label="当前资料与侦察说明">
-      <section className="map-rail-card" aria-label="当前资料">
-        <h2 className="map-rail-title">当前资料</h2>
-        <dl className="map-rail-dl">
-          <div>
-            <dt>基础数据</dt>
-            <dd className="num nw">DE {calibration.dataBuild}</dd>
-          </div>
-          <div>
-            <dt>地图脚本</dt>
-            <dd className="nw">{calibration.scriptFile}</dd>
-          </div>
-          <div>
-            <dt>录像样本</dt>
-            <dd className="num nw">
-              {formatMapInt(calibration.sampleMatchCount)} 局
-              {calibration.state === 'small_sample' ? '（小样本）' : calibration.state === 'rms_only' ? '（仅脚本）' : ''}
-            </dd>
-          </div>
-        </dl>
-        <button type="button" className="map-rail-prov-btn" data-testid="map-rail-view-provenance" onClick={onJumpProvenance}>
-          <Icon name="database" className="ic" />
-          <span>查看样本与来源</span>
-        </button>
-      </section>
-
+    <aside className="map-detail-rail" aria-label="沙盘与侦察说明">
       {sandboxNode}
 
       <section className="map-rail-card" aria-label="地形与侦察">

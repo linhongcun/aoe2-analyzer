@@ -24,11 +24,13 @@ export function MapForestChokeRmsPlaceholder({ model, calibration, onSwitchTo4v4
   return (
     <section className="map-wb-card map-bf-rms-placeholder ds-card ds-stack-md" data-testid="map-bf-rms-placeholder">
       <div className="map-wb-card-head ds-row-wrap-between">
-        <h5 className="map-wb-card-title ds-row-sm ds-title-sm">
+        <h4 className="map-wb-card-title ds-row-sm ds-title-sm">
           <Icon name="info" className="ic map-wb-head-ic" />
-          黑森林 <span className="num nw">{model.matchSize}</span> 暂无 <span className="nw">DE {calibration.dataBuild}</span> 实测录像样本（
-          <span className="num nw">0 局</span>）
-        </h5>
+          <span className="map-bf-rms-title-text">
+            黑森林 <span className="num nw">{model.matchSize}</span> 暂无 <span className="nw">DE {calibration.dataBuild}</span> 实测录像样本（
+            <span className="num nw">0 局</span>）
+          </span>
+        </h4>
         <span className="map-wb-pill map-wb-pill-neutral nw">仅 {calibration.scriptFile} 静态约束</span>
       </div>
 
