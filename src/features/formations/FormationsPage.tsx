@@ -5,6 +5,7 @@ import type { EnemyIntel } from '../../domain/formationEnemyCatalog';
 import { buildFormationsSearch, formationAnchor, type FormationsSearchParams } from '../../domain/formationRoute';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
+import { FormationCivNotice } from './components/FormationCivNotice';
 import { FormationCopyLink } from './components/FormationCopyLink';
 import { FormationEnemyBar } from './components/FormationEnemyBar';
 import { FormationEnemyEditor } from './components/FormationEnemyEditor';
@@ -12,17 +13,22 @@ import { FormationOriginBar } from './components/FormationOriginBar';
 import { FormationsConditionBar } from './components/FormationsConditionBar';
 import { FormationsResultContent } from './components/FormationsResultContent';
 import { InvalidAdjustmentBanner, InvalidBatchLinkBanner, InvalidEnemyBanner } from './components/FormationStateCards';
-import { buildFormationShareParams, enemyToSearchParams } from './logic/formationQueryParams';
+import { buildDisplayedFormationShareParams, enemyToSearchParams } from './logic/formationQueryParams';
 import { useFormationsBatchControls } from './logic/useFormationsBatchControls';
-import { useFormationsEnemyControls } from './logic/useFormationsEnemyControls';
+import { useFormationsEnemyControls, type PendingFormationFocusRequest } from './logic/useFormationsEnemyControls';
 import { useFormationsOrigin, type FormationAge } from './logic/useFormationsOrigin';
 import { useFormationsProjection } from './logic/useFormationsProjection';
+import { useFormationAgeViewport } from './logic/useFormationAgeViewport';
+import { useFormationEnemyCivDraft } from './logic/useFormationEnemyCivDraft';
+import { useFormationPendingFocus } from './logic/useFormationPendingFocus';
+import { useFormationReplaceAnchor } from './logic/useFormationReplaceAnchor';
 import { useFormationsReturn } from './logic/useFormationsReturn';
 import './formations.css';
 import './formations-enemy.css';
 import './formations-path.css';
 import './formations-batch.css';
 import './formations-focus.css';
+import './formations-age.css';
 
 const AGE_FULL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
 const NO_ENEMY: EnemyIntel = { mode: 'none' };
@@ -34,7 +40,7 @@ export default function FormationsPage() {
   const enemyHeadingRef = useRef<HTMLHeadingElement>(null);
   const enemyTriggerRef = useRef<HTMLButtonElement>(null);
   const adviceHeadingRef = useRef<HTMLHeadingElement>(null);
-  const pendingFocusRef = useRef<'advice' | 'enemy' | 'trigger' | null>(null);
+  const pendingFocusRef = useRef<PendingFormationFocusRequest | null>(null);
   const editorSavedScrollYRef = useRef<number | null>(null);
   const pendingTabRestoreRef = useRef<{ id: string; scrollLeft: number } | null>(null);
 
@@ -77,12 +83,12 @@ export default function FormationsPage() {
   const editorOpen = editorState.search === location.search && editorState.open;
   const setEditorOpen = useCallback((open: boolean) => setEditorState({ search: location.search, open }), [location.search]);
   const [helpOpen, setHelpOpen] = useState(false);
-  const pendingAgeFocusRef = useRef<FormationAge | null>(null);
   const [pickAnnouncement, setPickAnnouncement] = useState('');
   const [adviceAnnouncement, setAdviceAnnouncement] = useState('');
   const [originAnnouncement, setOriginAnnouncement] = useState('');
-  const [switchNotice, setSwitchNotice] = useState<{ search: string; text: string } | null>(null);
-  const visibleSwitchNotice = switchNotice && switchNotice.search === location.search ? switchNotice.text : null;
+  const [switchNotice, setSwitchNotice] = useState<{ search: string; text: string; kind: 'age' | 'civ' } | null>(null);
+  const visibleAgeSwitchNotice = switchNotice?.kind === 'age' && switchNotice.search === location.search ? switchNotice.text : null;
+  const visibleCivSwitchNotice = switchNotice?.kind === 'civ' && switchNotice.search === location.search ? switchNotice.text : null;
 
   const baseRouteKey = activeCivEn && activeRoute ? `${activeCivEn}|${activeRoute.age}|${activeRoute.id}|${canonicalPick}` : '';
   const [costNotesState, setCostNotesState] = useState<{ key: string; open: boolean }>({ key: '', open: false });
@@ -98,8 +104,8 @@ export default function FormationsPage() {
     civ: activeCivEn,
     age: effectiveAge,
     explicitRouteId,
-    activeRouteId: displayedBundle?.view.route.id ?? null,
-    blocked: !displayedBundle,
+    activeRouteId: activeBundle?.view.route.id ?? null,
+    blocked: !activeBundle,
     costNotesOpen,
     onRestoreCostNotes: setCostNotesOpen,
     batchCostOpen,
@@ -121,40 +127,65 @@ export default function FormationsPage() {
     onRestored: setOriginAnnouncement,
   });
 
+  const ageViewport = useFormationAgeViewport({
+    rootRef,
+    civ: activeCivEn,
+    effectiveAge,
+    ready: Boolean(activeBundle),
+    failed: Boolean(anyResourceError || projectionError),
+  });
+  const {
+    begin: beginAgeViewport,
+    pending: pendingAgeTransition,
+    resumeAfterError: resumeAgeViewportAfterError,
+    shouldSkipScrollTop: shouldSkipAgeScrollTop,
+  } = ageViewport;
+
+  const effectiveDisplayedBundle = pendingAgeTransition ? activeBundle : displayedBundle;
+  const resultProj = pendingAgeTransition ? { ...proj, displayedBundle: effectiveDisplayedBundle } : proj;
+
+  const { capture: captureReplaceAnchor, markEditorOpen: markReplaceEditorOpen } = useFormationReplaceAnchor({
+    rootRef,
+    ageNoticeVisible: Boolean(visibleAgeSwitchNotice),
+    editorOpen,
+    settled: Boolean(activeBundle || projectionError || anyResourceError),
+  });
+
   const stateFocusRouteId = (location.state as { focusFormationRoute?: unknown } | null)?.focusFormationRoute;
   const lastScrollTopKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (navigationType !== 'PUSH' || entityReturn.ownsRestore || (typeof stateFocusRouteId === 'string' && stateFocusRouteId)) return;
+    if (
+      navigationType !== 'PUSH' ||
+      entityReturn.ownsRestore ||
+      shouldSkipAgeScrollTop(location.search) ||
+      (typeof stateFocusRouteId === 'string' && stateFocusRouteId)
+    )
+      return;
     if (lastScrollTopKeyRef.current === location.key) return;
     lastScrollTopKeyRef.current = location.key;
     window.scrollTo(0, 0);
-  }, [entityReturn.ownsRestore, location.key, navigationType, stateFocusRouteId]);
+  }, [entityReturn.ownsRestore, location.key, location.search, navigationType, shouldSkipAgeScrollTop, stateFocusRouteId]);
 
-  useEffect(() => {
-    const targetKind = pendingFocusRef.current;
-    if (!targetKind || editorOpen || !activeBundle) return;
-    const frame = requestAnimationFrame(() => {
-      pendingFocusRef.current = null;
-      if (targetKind === 'trigger') {
-        if (editorSavedScrollYRef.current !== null) {
-          window.scrollTo(0, editorSavedScrollYRef.current);
-          editorSavedScrollYRef.current = null;
-        }
-        enemyTriggerRef.current?.focus({ preventScroll: true });
-        return;
-      }
-      if (targetKind === 'advice' && adviceHeadingRef.current) {
-        adviceHeadingRef.current.focus({ preventScroll: true });
-        return;
-      }
-      enemyHeadingRef.current?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [activeBundle, editorOpen, location.search]);
+  useFormationPendingFocus({
+    activeBundle,
+    editorOpen,
+    locationSearch: location.search,
+    pendingFocusRef,
+    editorSavedScrollYRef,
+    enemyTriggerRef,
+    adviceHeadingRef,
+    enemyHeadingRef,
+  });
 
   const consumedFocusKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (typeof stateFocusRouteId !== 'string' || !stateFocusRouteId || !displayedBundle || displayedBundle.view.route.id !== stateFocusRouteId) return;
+    if (
+      typeof stateFocusRouteId !== 'string' ||
+      !stateFocusRouteId ||
+      !effectiveDisplayedBundle ||
+      effectiveDisplayedBundle.view.route.id !== stateFocusRouteId
+    )
+      return;
     if (navigationType === 'POP' || entityReturn.ownsRestore || consumedFocusKeyRef.current === location.key) return;
     const frame = requestAnimationFrame(() => {
       consumedFocusKeyRef.current = location.key;
@@ -168,13 +199,15 @@ export default function FormationsPage() {
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [displayedBundle, entityReturn.ownsRestore, location.key, navigationType, stateFocusRouteId]);
+  }, [effectiveDisplayedBundle, entityReturn.ownsRestore, location.key, navigationType, stateFocusRouteId]);
 
   const navigateRouteParams = useCallback(
     (params: FormationsSearchParams, replace = true, state: unknown = location.state) => {
-      navigate(`/formations${buildFormationsSearch(params)}`, { replace, state });
+      const nextSearch = buildFormationsSearch(params);
+      if (replace) captureReplaceAnchor(nextSearch);
+      navigate(`/formations${nextSearch}`, { replace, state });
     },
-    [location.state, navigate],
+    [captureReplaceAnchor, location.state, navigate],
   );
 
   const currentBaseParams = useCallback((): FormationsSearchParams => {
@@ -184,7 +217,7 @@ export default function FormationsPage() {
 
   const batchControls = useFormationsBatchControls({
     search: location.search,
-    displayedBundle,
+    displayedBundle: effectiveDisplayedBundle,
     currentBaseParams,
     navigateRouteParams,
     navigateWithReturnSnapshot: entityReturn.navigateWithReturnSnapshot,
@@ -193,7 +226,7 @@ export default function FormationsPage() {
 
   const scopeKey = `${baseRouteKey}|${actionSelection.hold?.join('.') ?? ''}`;
   const enemyControls = useFormationsEnemyControls({
-    displayedBundle,
+    displayedBundle: effectiveDisplayedBundle,
     actionSelection,
     preAdoptSnapshotRef: batchControls.preAdoptSnapshotRef,
     scopeKey,
@@ -206,43 +239,50 @@ export default function FormationsPage() {
   });
 
   const keptTotalParam = useCallback((): Partial<FormationsSearchParams> => {
-    const ev = displayedBundle?.batch?.evaluation;
+    const ev = effectiveDisplayedBundle?.batch?.evaluation;
     return !ev || ev.linkError || ev.total === FORMATION_BATCH_DEFAULT_TOTAL ? {} : { n: ev.total };
-  }, [displayedBundle]);
+  }, [effectiveDisplayedBundle]);
 
   const selectAge = useCallback(
     (nextAge: FormationAge, replace = false) => {
-      if (!replace && nextAge === effectiveAge && !ageInvalid && !routeInvalid && !projectionError) return;
+      if (!replace && nextAge === effectiveAge && !ageInvalid && !routeInvalid) return;
       clearPreAdoptSnapshot();
       setEditorOpen(false);
       const nextSearch = buildFormationsSearch({ ...(activeCivEn ? { civ: activeCivEn } : {}), age: nextAge });
       if (activeCivEn && !replace) {
+        beginAgeViewport(nextAge, nextSearch);
         setSwitchNotice({
+          kind: 'age',
           search: nextSearch,
           text: `已切换到${AGE_FULL[nextAge]}。已重置路线、对手、调整、研究、人数和生产建筑。`,
         });
       }
       navigate(`/formations${nextSearch}`, { replace, state: location.state });
     },
-    [activeCivEn, ageInvalid, clearPreAdoptSnapshot, effectiveAge, location.state, navigate, projectionError, routeInvalid, setEditorOpen],
+    [activeCivEn, ageInvalid, beginAgeViewport, clearPreAdoptSnapshot, effectiveAge, location.state, navigate, routeInvalid, setEditorOpen],
   );
 
   const handleInvalidAgeRecovery = useCallback((nextAge: FormationAge) => selectAge(nextAge, true), [selectAge]);
 
-  useEffect(() => {
-    const pendingAge = pendingAgeFocusRef.current;
-    if (pendingAge === null || pendingAge !== effectiveAge) return;
-    pendingAgeFocusRef.current = null;
-    document.querySelector<HTMLButtonElement>(`[data-testid="fm-tri-age-${pendingAge}"]`)?.focus({ preventScroll: true });
+  const handleSelectAge = useCallback((nextAge: FormationAge) => selectAge(nextAge), [selectAge]);
+
+  const handleDismissAgeNotice = useCallback(() => {
+    setSwitchNotice((current) => (current?.kind === 'age' && current.search === location.search ? null : current));
+    const ageButton = rootRef.current?.querySelector<HTMLButtonElement>(`[data-testid="fm-tri-age-${effectiveAge}"]`);
+    if (ageButton) ageButton.focus({ preventScroll: true });
+    else {
+      const stateHeading = rootRef.current?.querySelector<HTMLElement>('.formation-state-card h2');
+      if (stateHeading) {
+        stateHeading.tabIndex = -1;
+        stateHeading.focus({ preventScroll: true });
+      }
+    }
   }, [effectiveAge, location.search]);
 
-  const handleSelectAge = useCallback(
-    (nextAge: FormationAge) => {
-      pendingAgeFocusRef.current = nextAge;
-      selectAge(nextAge);
-    },
-    [selectAge],
-  );
+  const handleAgeRetry = useCallback(() => {
+    resumeAgeViewportAfterError();
+    handleRetry();
+  }, [handleRetry, resumeAgeViewportAfterError]);
 
   const handlePickCiv = useCallback(
     (nextEn: string) => {
@@ -256,7 +296,7 @@ export default function FormationsPage() {
       setEditorOpen(false);
       const nextSearch = buildFormationsSearch({ civ: nextEn, age: effectiveAge });
       if (activeCivEn) {
-        setSwitchNotice({ search: nextSearch, text: '已更换我方文明。已重置路线、对手、调整、研究、人数和生产建筑。' });
+        setSwitchNotice({ kind: 'civ', search: nextSearch, text: '已更换我方文明。已重置路线、对手、调整、研究、人数和生产建筑。' });
       }
       navigate(`/formations${nextSearch}`);
     },
@@ -271,15 +311,16 @@ export default function FormationsPage() {
       pendingTabRestoreRef.current = { id: nextId, scrollLeft: strip?.scrollLeft ?? 0 };
       clearPreAdoptSnapshot();
       setEditorOpen(false);
-      const validEnemy = displayedBundle?.directed && !displayedBundle.directed.enemyError ? enemyToSearchParams(displayedBundle.directed.enemy) : {};
+      const validEnemy =
+        effectiveDisplayedBundle?.directed && !effectiveDisplayedBundle.directed.enemyError ? enemyToSearchParams(effectiveDisplayedBundle.directed.enemy) : {};
       navigateRouteParams({ civ: activeCivEn, route: nextId, age: effectiveAge, ...validEnemy, ...keptTotalParam() }, true, { formationTabSwitch: true });
     },
-    [activeCivEn, clearPreAdoptSnapshot, displayedBundle, effectiveAge, keptTotalParam, navigateRouteParams, setEditorOpen],
+    [activeCivEn, clearPreAdoptSnapshot, effectiveDisplayedBundle, effectiveAge, keptTotalParam, navigateRouteParams, setEditorOpen],
   );
 
   useEffect(() => {
     const pending = pendingTabRestoreRef.current;
-    if (!pending || !displayedBundle || displayedBundle.view.route.id !== pending.id) return;
+    if (!pending || !effectiveDisplayedBundle || effectiveDisplayedBundle.view.route.id !== pending.id) return;
     pendingTabRestoreRef.current = null;
     const frame = requestAnimationFrame(() => {
       const tab = rootRef.current?.querySelector<HTMLButtonElement>(`#formation-tab-${pending.id}`);
@@ -288,7 +329,7 @@ export default function FormationsPage() {
       tab?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [displayedBundle]);
+  }, [effectiveDisplayedBundle]);
 
   const handleSelectRecoveryRoute = useCallback(
     (chosenId: string) => {
@@ -305,7 +346,8 @@ export default function FormationsPage() {
       if (!activeCivEn || !activeRoute) return;
       clearPreAdoptSnapshot();
       setPickAnnouncement(`已切换为方案 ${groupIndex + 1}：${unitNames}`);
-      const validEnemy = displayedBundle?.directed && !displayedBundle.directed.enemyError ? enemyToSearchParams(displayedBundle.directed.enemy) : {};
+      const validEnemy =
+        effectiveDisplayedBundle?.directed && !effectiveDisplayedBundle.directed.enemyError ? enemyToSearchParams(effectiveDisplayedBundle.directed.enemy) : {};
       navigateRouteParams(
         {
           civ: activeCivEn,
@@ -318,7 +360,7 @@ export default function FormationsPage() {
         true,
       );
     },
-    [activeCivEn, activeRoute, clearPreAdoptSnapshot, displayedBundle, keptTotalParam, navigateRouteParams],
+    [activeCivEn, activeRoute, clearPreAdoptSnapshot, effectiveDisplayedBundle, keptTotalParam, navigateRouteParams],
   );
 
   const handleResetPick = useCallback(() => {
@@ -335,102 +377,52 @@ export default function FormationsPage() {
     [activeRoute, catalog],
   );
 
-  const batchEval = displayedBundle?.batch?.evaluation;
-  const batchProd = displayedBundle?.batch?.production;
+  const batchEval = effectiveDisplayedBundle?.batch?.evaluation;
+  const batchProd = effectiveDisplayedBundle?.batch?.production;
   const hasConflict = Boolean(
-    displayedBundle &&
-    (displayedBundle.directed.enemyError ||
-      displayedBundle.directed.adjustmentError ||
+    effectiveDisplayedBundle &&
+    (effectiveDisplayedBundle.directed.enemyError ||
+      effectiveDisplayedBundle.directed.adjustmentError ||
       batchEval?.linkError ||
       batchEval?.inPlaceError ||
       batchProd?.queueError),
   );
 
-  const shareParams: FormationsSearchParams = useMemo(() => {
-    if (!activeCiv || !activeRoute || !displayedBundle) return {};
-    const dir = displayedBundle.directed;
-    return buildFormationShareParams({
-      civEn: activeCiv.en,
-      age: activeRoute.age,
-      routeId: activeRoute.id,
-      canonicalPick,
-      enemy: dir.enemy,
-      selection: {
-        tight: dir.tightActive,
-        act: dir.adopted ? dir.match?.proposal?.proposedUnits : undefined,
-        field: dir.fieldDropActive,
-        hold: dir.holdActive ? actionSelection.hold : undefined,
-        tech: dir.activeTechIds.length ? dir.activeTechIds : undefined,
-      },
-      evaluation: displayedBundle.batch?.evaluation,
-      activeQueue: displayedBundle.batch?.production.isCustomQueue ? displayedBundle.batch.production.activeQueue : undefined,
-      defaultQueue: displayedBundle.batch?.production.defaultQueue,
-      queueInvalid: Boolean(displayedBundle.batch?.production.queueError),
-    });
-  }, [actionSelection.hold, activeCiv, activeRoute, canonicalPick, displayedBundle]);
-
-  const canEditEnemy = Boolean(activeCiv && displayedBundle && catalog && !routeInvalid && !pickInvalid);
-  const confirmedEnemyCiv =
-    displayedBundle?.directed.enemy.mode === 'specific' && !displayedBundle.directed.enemyError ? displayedBundle.directed.enemy.civ : '';
-  const [enemyCivDraftState, setEnemyCivDraftState] = useState<{ search: string; civ: string } | null>(null);
-  const enemyDraftActive = Boolean(enemyCivDraftState && enemyCivDraftState.search === location.search);
-  const enemyPickerValue = enemyDraftActive ? enemyCivDraftState!.civ : confirmedEnemyCiv;
-  const enemyDraftCiv = enemyDraftActive ? enemyCivDraftState!.civ : '';
-
-  const handlePickEnemyCiv = useCallback(
-    (nextEn: string) => {
-      if (!canEditEnemy) return;
-      if (!nextEn) {
-        setEnemyCivDraftState(null);
-        enemyControls.handleClearEnemy();
-        return;
-      }
-      setEnemyCivDraftState({ search: location.search, civ: nextEn });
-      if (!editorOpen) enemyControls.handleOpenEnemyEditor();
-    },
-    [canEditEnemy, editorOpen, enemyControls, location.search],
+  const shareParams: FormationsSearchParams = useMemo(
+    () => buildDisplayedFormationShareParams({ activeCiv, activeRoute, canonicalPick, displayedBundle: effectiveDisplayedBundle, actionSelection }),
+    [actionSelection, activeCiv, activeRoute, canonicalPick, effectiveDisplayedBundle],
   );
 
-  const handleCancelEnemyEditor = useCallback(() => {
-    setEnemyCivDraftState(null);
-    enemyControls.handleCancelEnemyEditor();
-  }, [enemyControls]);
-
-  const handleOpenEnemyEditor = useCallback(() => {
-    if (!canEditEnemy) return;
-    if (!enemyPickerValue) {
-      document.getElementById('fm-enemy-civ')?.click();
-      return;
-    }
-    enemyControls.handleOpenEnemyEditor();
-  }, [canEditEnemy, enemyControls, enemyPickerValue]);
-
-  useEffect(() => {
-    if (!editorOpen) return;
-    const onDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (document.querySelector('.cp-panel, .up-panel')) return;
-      event.preventDefault();
-      handleCancelEnemyEditor();
-    };
-    document.addEventListener('keydown', onDocumentKeyDown);
-    return () => document.removeEventListener('keydown', onDocumentKeyDown);
-  }, [editorOpen, handleCancelEnemyEditor]);
+  const canEditEnemy = Boolean(activeCiv && effectiveDisplayedBundle && catalog && !routeInvalid && !pickInvalid);
+  const canRenderEnemyWorkspace = Boolean(activeCiv && catalog && !routeInvalid && !pickInvalid && (effectiveDisplayedBundle || pendingAgeTransition));
+  const enemyWorkspaceDisabled = Boolean(pendingAgeTransition);
+  const confirmedEnemyCiv =
+    effectiveDisplayedBundle?.directed.enemy.mode === 'specific' && !effectiveDisplayedBundle.directed.enemyError
+      ? effectiveDisplayedBundle.directed.enemy.civ
+      : '';
+  const { enemyDraftCiv, enemyPickerValue, handleCancelEnemyEditor, handleOpenEnemyEditor, handlePickEnemyCiv } = useFormationEnemyCivDraft({
+    canEditEnemy,
+    confirmedEnemyCiv,
+    editorOpen,
+    enemyControls,
+    locationSearch: location.search,
+    markEditorOpen: markReplaceEditorOpen,
+  });
 
   const copyDisabled = Boolean(
-    !activeCiv || !activeRoute || !displayedBundle || editorOpen || hasConflict || batchControls.hasLocalDraftError || projectionPending,
+    !activeCiv || !activeRoute || !effectiveDisplayedBundle || editorOpen || hasConflict || batchControls.hasLocalDraftError || projectionPending,
   );
   const copyDisabledHint = editorOpen
     ? '先提交或取消具体敌情'
     : projectionPending
       ? '正在核对兵种和训练费，完成后再复制链接'
-      : !activeCiv || !activeRoute || !displayedBundle
+      : !activeCiv || !activeRoute || !effectiveDisplayedBundle
         ? '请先选择有效路线'
         : '当前存在冲突或越界参数，请先更正后再复制链接';
 
   const resultContent = (
     <FormationsResultContent
-      proj={proj}
+      proj={resultProj}
       editorOpen={editorOpen}
       adviceHeadingRef={adviceHeadingRef}
       pickAnnouncement={pickAnnouncement}
@@ -439,6 +431,11 @@ export default function FormationsPage() {
       costNotesOpen={costNotesOpen}
       invalidPickGroupNames={invalidPickGroupNames}
       loadingRouteHint={loadingRouteHint}
+      ageNotice={visibleAgeSwitchNotice}
+      ageTransitionActive={Boolean(pendingAgeTransition)}
+      agePanelMinHeight={pendingAgeTransition?.panelHeight}
+      onDismissAgeNotice={handleDismissAgeNotice}
+      onAgeRetry={handleAgeRetry}
       onBatchCostOpenChange={setBatchCostOpen}
       onCostNotesOpenChange={setCostNotesOpen}
       onEntityClick={entityReturn.rememberEntityClick}
@@ -497,35 +494,26 @@ export default function FormationsPage() {
         onRestoreOrigin={originState.handleRestoreOrigin}
       />
 
-      {visibleSwitchNotice && (
-        <div className="fm-switch-notice">
-          <span role="status" data-testid="fm-switch-notice">
-            {visibleSwitchNotice}
-          </span>
-          <button type="button" className="fm-btn fm-btn-sm" onClick={() => setSwitchNotice(null)}>
-            知道了
-          </button>
-        </div>
-      )}
+      {visibleCivSwitchNotice && <FormationCivNotice text={visibleCivSwitchNotice} onDismiss={() => setSwitchNotice(null)} />}
 
       <FormationsConditionBar
         activeCivEn={activeCivEn}
         activeCiv={activeCiv}
         civInvalid={queryState.kind === 'invalid-civ'}
         enemyCivEn={enemyPickerValue}
-        enemy={displayedBundle?.directed.enemy ?? NO_ENEMY}
+        enemy={effectiveDisplayedBundle?.directed.enemy ?? NO_ENEMY}
         canEditEnemy={canEditEnemy}
         editorOpen={editorOpen}
         onPickCiv={handlePickCiv}
         onPickEnemyCiv={handlePickEnemyCiv}
       />
 
-      {canEditEnemy && displayedBundle && catalog && (
+      {canRenderEnemyWorkspace && catalog && (
         <div className="fm-enemy-workspace" data-testid="fm-enemy-workspace">
           <FormationEnemyBar
-            enemy={displayedBundle.directed.enemy}
+            enemy={effectiveDisplayedBundle?.directed.enemy ?? NO_ENEMY}
             catalog={catalog}
-            holdActive={displayedBundle.directed.holdActive}
+            holdActive={effectiveDisplayedBundle?.directed.holdActive ?? false}
             editorOpen={editorOpen}
             headingRef={enemyHeadingRef}
             triggerRef={enemyTriggerRef}
@@ -533,24 +521,29 @@ export default function FormationsPage() {
             onSubmitKind={enemyControls.handleSubmitKind}
             onClearEnemy={enemyControls.handleClearEnemy}
             onRestoreOriginal={enemyControls.handleRestoreOriginal}
+            interactionDisabled={enemyWorkspaceDisabled}
           />
 
-          {displayedBundle.directed.enemyError && !editorOpen && (
-            <InvalidEnemyBanner reason={displayedBundle.directed.enemyError} onClear={enemyControls.handleClearInvalidEnemy} onEdit={handleOpenEnemyEditor} />
+          {effectiveDisplayedBundle && effectiveDisplayedBundle.directed.enemyError && !editorOpen && (
+            <InvalidEnemyBanner
+              reason={effectiveDisplayedBundle.directed.enemyError}
+              onClear={enemyControls.handleClearInvalidEnemy}
+              onEdit={handleOpenEnemyEditor}
+            />
           )}
 
-          {displayedBundle.directed.adjustmentError && !editorOpen && (
-            <InvalidAdjustmentBanner reason={displayedBundle.directed.adjustmentError} onRestore={enemyControls.handleRestoreOriginal} />
+          {effectiveDisplayedBundle && effectiveDisplayedBundle.directed.adjustmentError && !editorOpen && (
+            <InvalidAdjustmentBanner reason={effectiveDisplayedBundle.directed.adjustmentError} onRestore={enemyControls.handleRestoreOriginal} />
           )}
 
-          {displayedBundle.batch?.evaluation.linkError && !editorOpen && (
-            <InvalidBatchLinkBanner reason={displayedBundle.batch.evaluation.linkError} onReset={batchControls.handleResetBadBatchLink} />
+          {effectiveDisplayedBundle?.batch?.evaluation.linkError && !editorOpen && (
+            <InvalidBatchLinkBanner reason={effectiveDisplayedBundle.batch.evaluation.linkError} onReset={batchControls.handleResetBadBatchLink} />
           )}
 
-          {editorOpen && (
+          {effectiveDisplayedBundle && editorOpen && (
             <FormationEnemyEditor
               key={`${location.search}|${enemyDraftCiv || 'existing'}`}
-              initialEnemy={displayedBundle.directed.enemy}
+              initialEnemy={effectiveDisplayedBundle.directed.enemy}
               draftCiv={enemyDraftCiv}
               catalog={catalog}
               onSubmitSpecific={enemyControls.handleSubmitSpecific}

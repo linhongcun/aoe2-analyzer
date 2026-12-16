@@ -1,9 +1,5 @@
-import type { DirectedActionSelection, FormationBatchEvaluation } from '../../../domain/civFormations';
-import {
-  FORMATION_BATCH_DEFAULT_SHIFT,
-  FORMATION_BATCH_DEFAULT_TOTAL,
-  type FormationGoldTierId,
-} from '../../../domain/formationBatchAlloc';
+import type { CivFormationRoute, DirectedActionSelection, FormationBatchEvaluation } from '../../../domain/civFormations';
+import { FORMATION_BATCH_DEFAULT_SHIFT, FORMATION_BATCH_DEFAULT_TOTAL, type FormationGoldTierId } from '../../../domain/formationBatchAlloc';
 import type { EnemyIntel } from '../../../domain/formationEnemyCatalog';
 import {
   formatQueueParam,
@@ -16,6 +12,7 @@ import {
   type FormationRosterPair,
   type FormationsSearchParams,
 } from '../../../domain/formationRoute';
+import type { ProjectedFormationBundle } from './formationsLoader';
 
 export const DEFAULT_BATCH_SERIALIZED_KEY = `v:${FORMATION_BATCH_DEFAULT_TOTAL}|${FORMATION_BATCH_DEFAULT_SHIFT}|base||||`;
 
@@ -28,10 +25,7 @@ export function enemyToSearchParams(enemy: EnemyIntel): Partial<FormationsSearch
       ...(enemy.exampleActive && !enemy.wing ? { eg: '1' as const } : {}),
     };
   }
-  const enemyIds =
-    enemy.partnerMode === 'known' && enemy.partnerUnitId !== undefined
-      ? `${enemy.mainUnitId}.${enemy.partnerUnitId}`
-      : String(enemy.mainUnitId);
+  const enemyIds = enemy.partnerMode === 'known' && enemy.partnerUnitId !== undefined ? `${enemy.mainUnitId}.${enemy.partnerUnitId}` : String(enemy.mainUnitId);
   return {
     ec: enemy.civ,
     ea: enemy.age,
@@ -61,10 +55,7 @@ export interface BatchSearchInput {
   readonly costTechIds?: readonly number[];
 }
 
-export function batchToSearchParams(
-  input: BatchSearchInput,
-  options: { readonly fullShare?: boolean } = {},
-): Partial<FormationsSearchParams> {
+export function batchToSearchParams(input: BatchSearchInput, options: { readonly fullShare?: boolean } = {}): Partial<FormationsSearchParams> {
   const full = options.fullShare === true;
   const out: Partial<FormationsSearchParams> = {};
   const includeN = full || input.total !== FORMATION_BATCH_DEFAULT_TOTAL;
@@ -88,9 +79,7 @@ export function evaluationToBatchSearchParams(
   evaluation: FormationBatchEvaluation,
   options: { readonly fullShare?: boolean } = {},
 ): Partial<FormationsSearchParams> {
-  const roster = evaluation.activeTier
-    ? evaluation.activeTier.rows.map((r) => ({ uid: r.unitId, qty: r.qty }))
-    : undefined;
+  const roster = evaluation.activeTier ? evaluation.activeTier.rows.map((r) => ({ uid: r.unitId, qty: r.qty })) : undefined;
   return batchToSearchParams(
     {
       total: evaluation.total,
@@ -148,6 +137,36 @@ export function serializeQueueKey(query: FormationQueueQuery): string {
   if (query.kind === 'default') return 'default';
   if (query.kind === 'invalid') return `invalid:${query.reason}`;
   return `q:${formatQueueParam(query.rows)}`;
+}
+
+export function buildDisplayedFormationShareParams(input: {
+  readonly activeCiv?: { readonly en: string };
+  readonly activeRoute?: Pick<CivFormationRoute, 'age' | 'id'> | null;
+  readonly canonicalPick: string;
+  readonly displayedBundle: ProjectedFormationBundle | null;
+  readonly actionSelection: DirectedActionSelection;
+}): FormationsSearchParams {
+  const { activeCiv, activeRoute, canonicalPick, displayedBundle, actionSelection } = input;
+  if (!activeCiv || !activeRoute || !displayedBundle) return {};
+  const dir = displayedBundle.directed;
+  return buildFormationShareParams({
+    civEn: activeCiv.en,
+    age: activeRoute.age,
+    routeId: activeRoute.id,
+    canonicalPick,
+    enemy: dir.enemy,
+    selection: {
+      tight: dir.tightActive,
+      act: dir.adopted ? dir.match?.proposal?.proposedUnits : undefined,
+      field: dir.fieldDropActive,
+      hold: dir.holdActive ? actionSelection.hold : undefined,
+      tech: dir.activeTechIds.length ? dir.activeTechIds : undefined,
+    },
+    evaluation: displayedBundle.batch?.evaluation,
+    activeQueue: displayedBundle.batch?.production.isCustomQueue ? displayedBundle.batch.production.activeQueue : undefined,
+    defaultQueue: displayedBundle.batch?.production.defaultQueue,
+    queueInvalid: Boolean(displayedBundle.batch?.production.queueError),
+  });
 }
 
 export function buildFormationShareParams(input: {

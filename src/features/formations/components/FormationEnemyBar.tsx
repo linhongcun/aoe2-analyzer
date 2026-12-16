@@ -1,12 +1,7 @@
 import { useState, type RefObject } from 'react';
 import { civByEn } from '../../../data';
 import type { FormationCatalog } from '../../../domain/civFormations';
-import {
-  ENEMY_THREAT_KINDS,
-  ENEMY_THREAT_LABELS,
-  type EnemyIntel,
-  type EnemyThreatKind,
-} from '../../../domain/formationEnemyCatalog';
+import { ENEMY_THREAT_KINDS, ENEMY_THREAT_LABELS, type EnemyIntel, type EnemyThreatKind } from '../../../domain/formationEnemyCatalog';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 
@@ -33,6 +28,7 @@ interface FormationEnemyBarProps {
   readonly onSubmitKind: (kind: EnemyThreatKind, wing?: EnemyThreatKind) => void;
   readonly onClearEnemy: () => void;
   readonly onRestoreOriginal: () => void;
+  readonly interactionDisabled?: boolean;
 }
 
 export function FormationEnemyBar({
@@ -46,17 +42,11 @@ export function FormationEnemyBar({
   onSubmitKind,
   onClearEnemy,
   onRestoreOriginal,
+  interactionDisabled = false,
 }: FormationEnemyBarProps) {
   const [quickWingOpen, setQuickWingOpen] = useState(false);
 
-  const statusTag =
-    enemy.mode === 'none'
-      ? '可选'
-      : enemy.mode === 'specific'
-        ? '已侦察'
-        : enemy.wing
-          ? '部分覆盖'
-          : '按大类推演';
+  const statusTag = enemy.mode === 'none' ? '可选' : enemy.mode === 'specific' ? '已侦察' : enemy.wing ? '部分覆盖' : '按大类推演';
 
   const renderSummary = () => {
     if (enemy.mode === 'none') {
@@ -71,9 +61,7 @@ export function FormationEnemyBar({
             {mainLabel}
             {wingLabel ? ` ＋ ${wingLabel}` : ''}
           </span>
-          <span className="fm-enemy-summary-meta">
-            {wingLabel ? '仅知两类 · 未确认具体兵种' : '仅知大类 · 敌方文明、时代和搭档未知'}
-          </span>
+          <span className="fm-enemy-summary-meta">{wingLabel ? '仅知两类 · 未确认具体兵种' : '仅知大类 · 敌方文明、时代和搭档未知'}</span>
         </div>
       );
     }
@@ -119,6 +107,7 @@ export function FormationEnemyBar({
               className={`fm-quick-kind-card${active ? ' is-selected' : ''}`}
               data-testid={`fm-quick-kind-${kind}`}
               aria-pressed={active}
+              disabled={interactionDisabled}
               onClick={() => {
                 setQuickWingOpen(false);
                 onSubmitKind(kind);
@@ -142,6 +131,7 @@ export function FormationEnemyBar({
               type="button"
               className="fm-btn fm-btn-sm"
               data-testid="fm-quick-remove-wing"
+              disabled={interactionDisabled}
               onClick={() => {
                 setQuickWingOpen(false);
                 onSubmitKind(enemy.kind);
@@ -155,6 +145,7 @@ export function FormationEnemyBar({
               className="fm-btn fm-btn-sm"
               data-testid="fm-quick-toggle-wing"
               aria-expanded={quickWingOpen}
+              disabled={interactionDisabled}
               onClick={() => setQuickWingOpen((open) => !open)}
             >
               补充搭档
@@ -168,6 +159,7 @@ export function FormationEnemyBar({
                   type="button"
                   className="fm-kind-btn fm-wing-btn"
                   data-testid={`fm-quick-wing-${wing}`}
+                  disabled={interactionDisabled}
                   onClick={() => {
                     setQuickWingOpen(false);
                     onSubmitKind(enemy.kind, wing);
@@ -184,7 +176,11 @@ export function FormationEnemyBar({
   );
 
   return (
-    <section className={`fm-enemy-bar${enemy.mode === 'none' ? ' is-empty' : ' has-intel'}`} data-testid="fm-enemy-bar" aria-labelledby="fm-enemy-heading">
+    <section
+      className={`fm-enemy-bar${enemy.mode === 'none' ? ' is-empty' : ' has-intel'}${interactionDisabled ? ' is-awaiting-age' : ''}`}
+      data-testid="fm-enemy-bar"
+      aria-labelledby="fm-enemy-heading"
+    >
       <div className="fm-enemy-bar-main">
         <div className="fm-enemy-bar-copy">
           <div className="fm-enemy-title-row">
@@ -209,6 +205,7 @@ export function FormationEnemyBar({
               className="fm-btn fm-btn-primary"
               data-testid="fm-open-enemy-editor"
               aria-expanded={editorOpen}
+              disabled={interactionDisabled}
               onClick={onOpenEditor}
             >
               填写具体兵种
@@ -221,11 +218,12 @@ export function FormationEnemyBar({
                 className="fm-btn"
                 data-testid="fm-edit-enemy"
                 aria-expanded={editorOpen}
+                disabled={interactionDisabled}
                 onClick={onOpenEditor}
               >
                 更改敌情
               </button>
-              <button type="button" className="fm-btn fm-btn-ghost" data-testid="fm-clear-enemy" onClick={onClearEnemy}>
+              <button type="button" className="fm-btn fm-btn-ghost" data-testid="fm-clear-enemy" disabled={interactionDisabled} onClick={onClearEnemy}>
                 清空敌情
               </button>
             </>
@@ -236,7 +234,7 @@ export function FormationEnemyBar({
       {holdActive && (
         <div className="fm-hold-banner" role="status" data-testid="fm-hold-banner">
           <span>保留了你选用的组合</span>
-          <button type="button" className="fm-btn fm-btn-sm" data-testid="fm-restore-original" onClick={onRestoreOriginal}>
+          <button type="button" className="fm-btn fm-btn-sm" data-testid="fm-restore-original" disabled={interactionDisabled} onClick={onRestoreOriginal}>
             <Icon name="rotate-ccw" />
             <span>还原原组合</span>
           </button>
