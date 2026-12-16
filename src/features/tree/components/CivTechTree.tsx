@@ -176,7 +176,7 @@ function TreeCanvas({
                   <Link
                     className="tother-link"
                     to={model.detailTo}
-                    aria-label={`${b.zh}，${model.typeLabel}，${preview.touchPreferred ? '预览建筑' : '打开建筑详情'}。此建筑不在科技树列中。`}
+                    aria-label={`${b.zh}${ident ? `，${ident.label}` : ''}，${preview.touchPreferred ? '预览（预览建筑）' : '详情（打开建筑详情）'}。此建筑不在科技树列中。`}
                     {...preview.bindTrigger({ key, triggerKind: 'offcolumn', entityKind: 'b', id: b.id, model })}
                     onClick={(e) =>
                       onTriggerClick(key, e, {

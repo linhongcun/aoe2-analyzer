@@ -31,13 +31,6 @@ async function tokenColor(page: Page, token: string, property: 'color' | 'backgr
   );
 }
 
-const expectedLabelTargets = [
-  '.et-entry.ds-wrap[data-impact="rework"]:nth-child(1) > .has-vers.et-entry-meta.ds-inline-sm > .et-vers.ds-inline-sm > .et-vtag.is-link[title="在新窗口打开 ageofempires.com 官方更新公告"]',
-  '.et-entry.ds-wrap[data-impact="nerf"] > .has-vers.et-entry-meta.ds-inline-sm > .et-vers.ds-inline-sm > .et-vtag.is-link[title="在新窗口打开 ageofempires.com 官方更新公告"]',
-  '.is-latest > .et-entries > .et-entry.ds-wrap[data-impact="buff"] > .has-vers.et-entry-meta.ds-inline-sm > .et-vers.ds-inline-sm > .et-vtag.is-link[title="在新窗口打开 ageofempires.com 官方更新公告"]',
-  '.et-entry.ds-wrap[data-impact="buff"]:nth-child(1) > .has-vers.et-entry-meta.ds-inline-sm > .et-vers.ds-inline-sm > .et-vtag.is-link[title="在新窗口打开 ageofempires.com 官方更新公告"]',
-  '.et-entry.ds-wrap[data-impact="buff"]:nth-child(2) > .has-vers.et-entry-meta.ds-inline-sm > .et-vers.ds-inline-sm > .et-vtag.is-link[title="在新窗口打开 ageofempires.com 官方更新公告"]',
-];
 const expectedSkeletonTargets: string[] = [];
 
 async function expectBuildingAxeNoNewViolations(page: Page, label: string): Promise<void> {
@@ -48,9 +41,7 @@ async function expectBuildingAxeNoNewViolations(page: Page, label: string): Prom
   expect(unexpected, `${label} 不应有新增 Axe 违规`).toEqual([]);
 
   const mismatch = result.violations.find((violation) => violation.id === 'label-content-name-mismatch');
-  expect(mismatch?.nodes.map((node) => node.target.join(' ')) ?? [], `${label} 既有 label-content-name-mismatch 节点必须逐点一致`).toEqual(
-    expectedLabelTargets,
-  );
+  expect(mismatch?.nodes.map((node) => node.target.join(' ')) ?? [], `${label} label-content-name-mismatch 必须归零`).toEqual([]);
 
   const prohibited = result.violations.find((violation) => violation.id === 'aria-prohibited-attr');
   expect(prohibited?.nodes.map((node) => node.target.join(' ')) ?? [], `${label} aria-prohibited-attr 必须归零`).toEqual(expectedSkeletonTargets);
