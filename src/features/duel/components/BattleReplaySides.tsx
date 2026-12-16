@@ -36,9 +36,9 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
       {sides.map(({ key, label, civZh, rowMetas, data }) => {
         const firstMeta = rowMetas[0];
         const firstUnit = firstMeta ? unitById[firstMeta.uid] : undefined;
+        const sideHasDismount = rowMetas.some((row) => row.hasDismount);
         const hasDis = data.dismountedAlive > 0;
         const frameLoss = getSim2dFrameLossBreakdown(vm, metrics.frameIndex, key);
-        const frameLossParts = costBreakdownParts(frameLoss).join(' · ');
         const oneMaxHp = effectiveOneMaxHp(data.aliveMaxHp, data.maxHp, data.dismountedAlive);
         const pct =
           vm.kind === 'one'
@@ -64,25 +64,24 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                 <span>{vm.kind === 'mixed' ? `${civZh} 混编` : `${firstMeta?.name ?? ''}（${civZh}）`}</span>
               </span>
               <span className="br-side-val" data-t={`replay-${label}`}>
-                {vm.kind === 'one' && hasDis && (
-                  <>
-                    <span className="br-dismount-chip" data-t={`replay-dismount-chip-${key}`}>
-                      下马存活
-                    </span>{' '}
-                  </>
-                )}
                 <span className="num nw">
                   {vm.kind === 'one' ? `${formatHp(data.hp)} / ${formatHp(oneMaxHp)} 生命` : `${data.alive} / ${data.initial} 个单位`}
                 </span>
-                {vm.kind !== 'one' && hasDis && (
-                  <>
-                    {' '}
+              </span>
+              {sideHasDismount && (
+                <span className={`br-side-dismount-row${hasDis ? ' is-live' : ''}`}>
+                  {vm.kind === 'one' && hasDis && (
+                    <span className="br-dismount-chip" data-t={`replay-dismount-chip-${key}`}>
+                      下马存活
+                    </span>
+                  )}
+                  {vm.kind !== 'one' && hasDis && (
                     <span className="br-side-sub is-good num nw">
                       （{vm.kind === 'mixed' ? formatMixedDismountTag(data.dismountedAlive) : formatMountedShort(data.alive, data.dismountedAlive)}）
                     </span>
-                  </>
-                )}
-              </span>
+                  )}
+                </span>
+              )}
             </div>
 
             <div className="br-bar" aria-hidden="true">
@@ -159,8 +158,13 @@ export function BattleReplaySides({ vm, metrics, unitById, budgetMode = 'r' }: B
                   <dd className="br-live-sub num nw">{data.dead > 0 ? `阵亡 ${data.dead}` : '无阵亡'}</dd>
                 )}
                 {frameLoss.total > 0 && (
-                  <dd className="br-live-sub br-loss-breakdown num nw" data-t={`replay-live-lost-breakdown-${key}`}>
-                    {frameLossParts}
+                  <dd className="br-live-sub br-loss-breakdown" data-t={`replay-live-lost-breakdown-${key}`}>
+                    {costBreakdownParts(frameLoss).map((part, idx) => (
+                      <span key={part}>
+                        {idx > 0 ? ' · ' : ''}
+                        <span className="num nw">{part}</span>
+                      </span>
+                    ))}
                   </dd>
                 )}
               </div>

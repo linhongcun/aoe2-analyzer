@@ -16,6 +16,7 @@ import { BattleStageCanvas } from './BattleStageCanvas';
 import { formatGameSeconds } from '../logic/duelTime';
 import '../battle-replay.css';
 import '../battle-replay-retry.css';
+import '../battle-replay-stable.css';
 
 const REPLAY_NOTE_2D =
   '开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散、标准远程溅射友军误伤与本场已计入特色机制；不含建筑、僧侣/建筑治疗、招降与微操躲箭），终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
@@ -157,6 +158,7 @@ function BattleReplay2DStage({
 
   const activePlayback = playback.sig === activeSig ? playback : { sig: activeSig, time: 0, playing: false };
   const duration = vm.summary.duration;
+  const timeSlotCh = formatGameSeconds(duration).split('.')[0]!.length + 3;
   const clampedTime = Math.max(0, Math.min(duration, activePlayback.time));
   const playing = activePlayback.playing && duration > 0;
 
@@ -244,9 +246,9 @@ function BattleReplay2DStage({
               '默认弹道种子'
             )}
           </span>
-          <span className="br-pill ds-surface-2 ds-inline-sm ds-text2-xs">
+          <span className="br-pill br-time-pill ds-surface-2 ds-inline-sm ds-text2-xs">
             当前{' '}
-            <span className="num nw" data-t="replay-time">
+            <span className="num nw" data-t="replay-time" style={{ inlineSize: `calc(${timeSlotCh}ch + 1.3em)` }}>
               {formatGameSeconds(metrics.t)} 秒
             </span>{' '}
             / 终局{' '}
@@ -259,6 +261,21 @@ function BattleReplay2DStage({
 
       <BattleStageCanvas vm={vm} metrics={metrics} showBuildingRanges={showBuildingRanges} showPendingOverlay={showPendingOverlay} />
       <BattleReplaySides vm={vm} metrics={metrics} unitById={unitById} budgetMode={budgetMode} />
+      <BattleReplayControls
+        duration={duration}
+        time={metrics.t}
+        frameTimes={vm.replay.times}
+        playing={playing}
+        speed={speed}
+        phaseLabel={metrics.phase.label}
+        markers={vm.markers}
+        activeMarkerIndex={metrics.activeMarkerIndex}
+        clearedBanners={metrics.clearedBanners}
+        onSeek={seekTo}
+        onTogglePlay={togglePlay}
+        onReplay={() => setPlayback({ sig: activeSig, time: 0, playing: true })}
+        onSpeedChange={setSpeed}
+      />
       <button
         type="button"
         className="br-details-toggle"
@@ -276,20 +293,6 @@ function BattleReplay2DStage({
       >
         {detailsOpen ? '收起并返回战场' : '当前帧明细与图例'}
       </button>
-      <BattleReplayControls
-        duration={duration}
-        time={metrics.t}
-        frameTimes={vm.replay.times}
-        playing={playing}
-        speed={speed}
-        phaseLabel={metrics.phase.label}
-        markers={vm.markers}
-        activeMarkerIndex={metrics.activeMarkerIndex}
-        onSeek={seekTo}
-        onTogglePlay={togglePlay}
-        onReplay={() => setPlayback({ sig: activeSig, time: 0, playing: true })}
-        onSpeedChange={setSpeed}
-      />
 
       <BattleReplayRetryBar
         kind={vm.kind}
