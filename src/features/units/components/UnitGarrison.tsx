@@ -61,7 +61,7 @@ function GarrisonHost({ row }: { row: UnitGarrisonHost }) {
         )}
       </div>
       {row.href && (
-        <Link className="ud-btn" to={row.href} aria-label={`查看${row.building.zh}驻军预览`}>
+        <Link className="ud-btn" to={row.href} aria-label={`查看驻军预览：${row.building.zh}`}>
           查看驻军预览
         </Link>
       )}

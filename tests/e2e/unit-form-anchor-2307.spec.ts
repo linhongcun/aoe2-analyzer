@@ -395,12 +395,12 @@ test('浏览器前进后退恢复滚动、外部冷开与跨兵种次级入口�
   await expect.poll(() => page.evaluate(() => window.scrollY), '单位目录进入回顶').toBe(0);
 
   await openHash('/unit/1759', { ready: '[data-t="peers-table"]' });
-  await page.locator('a[aria-label="查看战车（近战）详情"]').click();
+  await page.locator('[data-t="peers-table"]').getByRole('link', { name: '战车（近战）', exact: true }).click();
   await expect(page).toHaveURL(/#\/unit\/1738/);
   await expect.poll(() => page.evaluate(() => window.scrollY), '同类表另一形态入口回顶').toBe(0);
 
   await openHash('/unit/1759', { ready: '[data-t="peers-table"]' });
-  await page.locator('a[aria-label="查看骑射手详情"]').click();
+  await page.locator('[data-t="peers-table"]').getByRole('link', { name: '骑射手', exact: true }).click();
   await expect(page).toHaveURL(/#\/unit\/39/);
   await expect.poll(() => page.evaluate(() => window.scrollY), '跨兵种同龄标杆入口回顶').toBe(0);
 
