@@ -255,7 +255,7 @@
   outline-offset: 2px;
 }
 
-/* 两栏主网格：桌面 860 / 20 / 320，961–1100 右栏 304 / 间距 16，<= 960 单栏条件提前 */
+/* 两栏主网格：桌面 860 / 20 / 320，961–1100 右栏 304 / 间距 16，<= 960 单栏效果提前 */
 #tech .ds-shell > nav.detail-chapters {
   z-index: 12;
 }
@@ -348,10 +348,19 @@
     grid-column: 2;
     grid-row: 3;
   }
+  #tech .dh-hero.no-media .dh-main > h1,
+  #tech .dh-hero.no-media .dh-main > .td-en,
+  #tech .dh-hero.no-media .dh-main > .td-aka {
+    grid-column: 1;
+  }
   #tech .dh-main > .td-hero-lead-block,
   #tech .dh-main > .td-tags,
   #tech .dh-hero-content > .dh-hero-body > .dh-actions {
     grid-column: 1 / -1;
+  }
+  #tech .td-hero-stats {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 8px;
   }
   #tech .dh-hero .td-icon {
     width: 64px;

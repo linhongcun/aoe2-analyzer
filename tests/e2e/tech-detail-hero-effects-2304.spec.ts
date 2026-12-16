@@ -130,6 +130,34 @@ test('页头效果覆盖、移动三段顺序、窄屏指标与桌面布局边�
   await expectNoWrappedNums(page, '#tech');
 });
 
+test.describe('页头图标失败回退', () => {
+  test.use({ allowConsoleErrors: true });
+
+  test('页头图标加载失败回退无图列且窄屏零溢出', async ({ page }) => {
+    await page.route('**/img/techs/**', (route) => route.abort());
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./#/tech/202', { waitUntil: 'networkidle' });
+    await expect(page.locator('#tech h1')).toBeVisible();
+    await expect(page.locator('.dh-hero.no-media')).toBeVisible();
+    await expect(page.locator('[data-t="hero-effect-lead"]')).toContainText('村民采集木材的速度 +20%。');
+    const geometry = await page.evaluate(() => {
+      const title = document.querySelector('#tech h1')!.getBoundingClientRect();
+      const lead = document.querySelector('[data-t="hero-effect-lead"]')!.getBoundingClientRect();
+      const hero = document.querySelector('.dh-hero-content > .dh-hero-body')!.getBoundingClientRect();
+      return {
+        titleLeft: title.left,
+        leadLeft: lead.left,
+        heroLeft: hero.left,
+        columns: getComputedStyle(document.querySelector('.dh-hero-content > .dh-hero-body')!).gridTemplateColumns,
+      };
+    });
+    expect(geometry.columns).not.toContain('64px');
+    expect(geometry.titleLeft).toBeLessThan(geometry.heroLeft + 20);
+    expect(Math.abs(geometry.titleLeft - geometry.leadLeft)).toBeLessThanOrEqual(1);
+    await expectNoHorizontalOverflow(page, '无图页头回退');
+  });
+});
+
 test('长说明限高展开收起、键盘焦点与同科技切文明状态保持', async ({ page, openHash }) => {
   await openHash('/tech/101', { ready: '#tech h1', viewport: { width: 390, height: 844 }, theme: 'light' });
   const leadText = page.locator('.td-hero-lead-text').first();
