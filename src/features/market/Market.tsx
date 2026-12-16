@@ -35,19 +35,20 @@ import { useMarketResultJump } from './useMarketResultJump';
 import './market.css';
 import './market-undo.css';
 
-function focusElement(id: string, block: ScrollLogicalPosition = 'center', fallbackId?: string) {
+function focusElement(id: string, block: ScrollLogicalPosition = 'center', fallbackId?: string, scrollId?: string) {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       const direct = document.getElementById(id);
       const fallback = fallbackId ? document.getElementById(fallbackId) : null;
       const element = direct ?? fallback ?? document.querySelector<HTMLElement>(`[aria-label="${id}"]`);
       if (!element) return;
-      if (!withinFocusViewport(element)) element.scrollIntoView({ block });
+      const scrollElement = (scrollId ? document.getElementById(scrollId) : null) ?? element;
+      if (!withinFocusViewport(scrollElement)) scrollElement.scrollIntoView({ block });
       element.focus({ preventScroll: true });
       requestAnimationFrame(() => {
         if (document.activeElement !== element) return;
-        if (withinFocusViewport(element)) return;
-        element.scrollIntoView({ block: 'center' });
+        if (withinFocusViewport(scrollElement)) return;
+        scrollElement.scrollIntoView({ block: 'center' });
         element.focus({ preventScroll: true });
       });
     });
@@ -263,7 +264,8 @@ export default function Market() {
     setBaseOpen({ 0: false, 1: false });
     setAnnouncement('');
     write(next);
-    focusElement(makeUndo ? 'market-undo' : 'market-civ-a');
+    if (makeUndo) focusElement('market-undo', 'center', undefined, 'market-feedback');
+    else focusElement('market-civ-a');
   };
   const addOrder = () => {
     const nextIndex = activePlan.orders.length;
@@ -302,7 +304,7 @@ export default function Market() {
     setUndoFeedback((current) => marketUndoTransition(current, { type: 'snapshot', snapshot }));
     setAnnouncement('');
     write(next);
-    focusElement('market-undo');
+    focusElement('market-undo', 'center', undefined, 'market-feedback');
   };
   const undoDestructive = () => {
     if (undoFeedback?.status !== 'action') return;

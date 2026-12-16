@@ -188,6 +188,33 @@ test('#2306 市场缺失原单回退文明、重置撤销还原折叠态与写�
   await expect(page.locator('#market-edit-b')).toBeFocused();
 });
 
+test('#2306 手机中段滚动重置整条反馈完整可见', async ({ page, openHash }) => {
+  for (const viewport of [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    for (const theme of ['light', 'dark'] as const) {
+      await openHash('/market', { ready: '[data-testid="market-summary-0"]', viewport, theme });
+      await page.locator('#market-stock-a-wood').fill('1');
+      await page.evaluate(() => window.scrollTo(0, 400));
+      expect(await page.evaluate(() => window.scrollY)).toBe(400);
+      await page.getByRole('button', { name: '重置两案', exact: true }).click();
+      await expect(page.locator('#market-undo')).toBeFocused();
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const metrics = await page.evaluate(() => {
+        const feedback = document.getElementById('market-feedback')!.getBoundingClientRect();
+        const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+        const top = Math.max(0, topbarBottom) + 12;
+        const dock = document.querySelector('.tool-head-actions')?.getBoundingClientRect();
+        const bottom = Math.min(window.innerHeight - 12, (dock?.top ?? window.innerHeight) - 12);
+        return { top: feedback.top, bottom: feedback.bottom, safeTop: top, safeBottom: bottom, scrollY: window.scrollY };
+      });
+      expect(metrics.top, `${viewport.width} ${theme} 反馈顶边`).toBeGreaterThanOrEqual(metrics.safeTop);
+      expect(metrics.bottom, `${viewport.width} ${theme} 反馈底边`).toBeLessThanOrEqual(metrics.safeBottom);
+    }
+  }
+});
+
 test('#2306 市场草稿恢复、只读保留、写入失效与外链边界', async ({ page, context, openHash }) => {
   test.setTimeout(60_000);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);

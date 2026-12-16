@@ -144,12 +144,18 @@ describe('市场两案一致判断与单步撤销状态机', () => {
     const rearranged = JSON.parse(
       '{"orders":[{"lots":"2","direction":"sell","resource":"Stone"},{"lots":"1","direction":"buy","resource":"Food"}],"base":{"Stone":"130","Wood":"100","Food":"0115"},"stock":{"Stone":"200","Gold":"0077","Wood":"0","Food":"0"},"unique":false,"guilds":false,"civ":"Britons"}',
     ) as MarketPlan;
+    const variant = (extra: PlanPatch): MarketPlan => ({
+      ...base,
+      ...extra,
+      stock: { ...base.stock, ...extra.stock },
+      base: { ...base.base, ...extra.base },
+    });
     expect(areMarketPlansEqual(base, rearranged)).toBe(true);
-    expect(areMarketPlansEqual(base, plan({ guilds: true }))).toBe(false);
-    expect(areMarketPlansEqual(base, plan({ unique: true }))).toBe(false);
-    expect(areMarketPlansEqual(base, plan({ civ: 'Franks' }))).toBe(false);
-    expect(areMarketPlansEqual(base, plan({ stock: { Gold: '77' } }))).toBe(false);
-    expect(areMarketPlansEqual(base, plan({ base: { Food: '115' } }))).toBe(false);
+    expect(areMarketPlansEqual(base, variant({ guilds: true }))).toBe(false);
+    expect(areMarketPlansEqual(base, variant({ unique: true }))).toBe(false);
+    expect(areMarketPlansEqual(base, variant({ civ: 'Franks' }))).toBe(false);
+    expect(areMarketPlansEqual(base, variant({ stock: { Gold: '77' } }))).toBe(false);
+    expect(areMarketPlansEqual(base, variant({ base: { Food: '115' } }))).toBe(false);
     expect(areMarketPlansEqual(plan({ orders: [] }), plan({ orders: [] }))).toBe(true);
     expect(areMarketPlansEqual(plan({ orders: [] }), plan({ orders: [{ resource: 'Food', direction: 'buy', lots: '1' }] }))).toBe(false);
     expect(
