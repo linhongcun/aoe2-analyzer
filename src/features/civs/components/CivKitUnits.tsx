@@ -66,7 +66,7 @@ export function KitUnits({
               </span>
               <span className="kit-meta">
                 <span className="kit-name">{u.zh}</span>
-                <span className="kit-sub">
+                <span className="kit-sub kit-sub-meta">
                   {parts.map((part, index) => (
                     <Fragment key={index}>
                       {index > 0 ? ' ' : null}
@@ -113,7 +113,7 @@ export function KitRegionalUnits({
               </span>
               <span className="kit-meta">
                 <span className="kit-name">{root.zh}</span>
-                <span className="kit-sub">
+                <span className="kit-sub kit-sub-meta">
                   <span className="kit-sub-part">{root.en}</span>
                   {made ? (
                     <>

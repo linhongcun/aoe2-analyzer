@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, pickCiv, test } from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, openHash as openHashPage, pickCiv, test, watchPageErrors } from './fixtures';
 
 const REGIONAL_UNITS = '[data-testid="civ-regional-units"]';
 const REGIONAL_BUILDINGS = '[data-testid="civ-regional-buildings"]';
@@ -44,6 +44,58 @@ function buildingGroup(page: Page, group: BuildingCase['group']) {
 
 async function stageHrefs(page: Page, rootId: number) {
   return page.locator(`${REGIONAL_UNITS} .kit-reg-line[data-root-unit="${rootId}"] .kit-stage-link`).evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+}
+
+async function expectFocusedTargetClear(page: Page, label: string) {
+  const focus = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const nav = document.querySelector('nav.civ-chapters')?.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      href: el.getAttribute('href'),
+      text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      top: rect.top,
+      bottom: rect.bottom,
+      navBottom: nav?.bottom ?? 0,
+      scrollMarginTop: parseFloat(getComputedStyle(el).scrollMarginTop),
+      centerHit: hit instanceof Element && hit.closest('a,button') === el,
+    };
+  });
+  expect(focus, `${label}：当前焦点应存在于套件`).not.toBeNull();
+  expect(focus!.scrollMarginTop, `${label}：焦点滚动留白至少 117px`).toBeGreaterThanOrEqual(117);
+  expect(focus!.top, `${label}：焦点顶部不得进入吸顶区`).toBeGreaterThanOrEqual(focus!.navBottom - 0.51);
+  expect(focus!.centerHit, `${label}：焦点中心点应归属当前链接`).toBe(true);
+  return focus!;
+}
+
+async function lineStartPunctuation(page: Page, scope: string) {
+  return page.locator(scope).evaluateAll((roots) =>
+    roots.flatMap((root) => {
+      const rootRect = root.getBoundingClientRect();
+      const style = getComputedStyle(root);
+      const contentLeft = rootRect.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
+      const firstLineTop = rootRect.top;
+      const found: { char: string; left: number; top: number; text: string }[] = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? '';
+        for (let index = 0; index < text.length; index += 1) {
+          const char = text[index]!;
+          if (!'；;，。、'.includes(char)) continue;
+          const range = document.createRange();
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          const rect = range.getClientRects()[0];
+          if (rect && rect.top > firstLineTop + 3 && rect.left <= contentLeft + 2) {
+            found.push({ char, left: rect.left, top: rect.top, text: (root.textContent ?? '').trim().slice(0, 80) });
+          }
+        }
+      }
+      return found;
+    }),
+  );
 }
 
 async function holdCore(page: Page) {
@@ -155,6 +207,83 @@ test('十座独特与区域建筑完整首段、时代、整行点击与键盘�
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/building\/1021\?civ=Portuguese&age=4$/);
   await expect(page.locator('h1').first()).toContainText('大商站');
+});
+
+test('套件真实 Tab 与 Shift+Tab 反向焦点均避开吸顶章节条', async ({ page, openHash }) => {
+  test.setTimeout(150_000);
+  for (const viewport of [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+  ] as const) {
+    await openHash('/civ/Armenians', { ready: KIT_READY, viewport, theme: 'light', waitFonts: true });
+    await page.locator('nav.civ-chapters a', { hasText: '兵种与科技' }).click();
+    await expect(page.locator('#civ-kit-title')).toBeFocused();
+    await page.waitForTimeout(120);
+
+    for (let index = 0; index < 8; index += 1) await page.keyboard.press('Tab');
+    await expect(page.locator('a[href="#/building/1806?civ=Armenians&age=3"]')).toBeFocused();
+    await expectFocusedTargetClear(page, `${viewport.width}px 强化教堂正向落点`);
+
+    const reverseHrefs = [
+      '#/building/1808?civ=Armenians&age=1',
+      '#/unit/1795?civ=Armenians',
+      '#/tech/921',
+      '#/tech/922',
+    ];
+    for (const [index, href] of reverseHrefs.entries()) {
+      await page.keyboard.press('Shift+Tab');
+      await page.waitForTimeout(100);
+      const focus = await expectFocusedTargetClear(page, `${viewport.width}px 第 ${index + 1} 次 Shift+Tab`);
+      expect(focus.href, `${viewport.width}px 第 ${index + 1} 次 Shift+Tab 焦点目标`).toBe(href);
+    }
+    await expect(page.locator('a[href="#/tech/922"]')).toBeFocused();
+  }
+});
+
+test('亚美尼亚 390 点击后零额外滚动即见区域建筑且科技标点不落行首', async ({ page, openHash, browser }) => {
+  test.setTimeout(150_000);
+  for (const theme of ['light', 'dark'] as const) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const freshPage = await context.newPage();
+    const expectNoErrors = watchPageErrors(freshPage);
+    try {
+      await openHashPage(freshPage, '/civ/Armenians', { ready: KIT_READY, viewport: { width: 390, height: 844 }, theme, waitFonts: true });
+      await freshPage.waitForLoadState('networkidle');
+      await freshPage.locator('nav.civ-chapters a', { hasText: '兵种与科技' }).click();
+      await expect(freshPage.locator('#civ-kit-title')).toBeFocused();
+      await freshPage.waitForTimeout(500);
+
+      const metrics = await freshPage.evaluate(() => {
+        const rectOf = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+        const groupTitle = rectOf('[data-testid="civ-regional-buildings"] .civ-group-title');
+        const muleRow = rectOf('a[href="#/building/1808?civ=Armenians&age=1"]');
+        const muleDesc = rectOf('a[href="#/building/1808?civ=Armenians&age=1"] .kit-bdesc');
+        const nav = rectOf('nav.civ-chapters');
+        return {
+          navBottom: nav?.bottom ?? 0,
+          groupTitleTop: groupTitle?.top ?? Number.POSITIVE_INFINITY,
+          groupTitleBottom: groupTitle?.bottom ?? Number.POSITIVE_INFINITY,
+          muleRowBottom: muleRow?.bottom ?? Number.POSITIVE_INFINITY,
+          muleDescBottom: muleDesc?.bottom ?? Number.POSITIVE_INFINITY,
+        };
+      });
+      expect(metrics.groupTitleTop, `390 ${theme} 区域建筑标题应完整进入吸顶区以下`).toBeGreaterThanOrEqual(metrics.navBottom);
+      expect(metrics.groupTitleTop, `390 ${theme} 区域建筑标题应在点击原始落点提前触达`).toBeLessThanOrEqual(700);
+      expect(metrics.groupTitleBottom, `390 ${theme} 区域建筑标题应完整留在首屏`).toBeLessThanOrEqual(844);
+      expect(metrics.muleRowBottom, `390 ${theme} 骡车完整行应落入首屏`).toBeLessThanOrEqual(844);
+      expect(metrics.muleDescBottom, `390 ${theme} 骡车说明应读完`).toBeLessThanOrEqual(844);
+      expect(await lineStartPunctuation(freshPage, '[data-testid="civ-unique-techs"] .kit-sub'), `390 ${theme} 独特科技标点不落行首`).toEqual([]);
+    } finally {
+      try {
+        expectNoErrors();
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
+  await openHash('/civ/Armenians', { ready: KIT_READY, viewport: { width: 1280, height: 900 }, theme: 'light', waitFonts: true });
+  expect(await lineStartPunctuation(page, '[data-testid="civ-unique-techs"] .kit-sub'), '1280 浅色亚美尼亚独特科技标点不落行首').toEqual([]);
 });
 
 test.describe('核心分包弱网、失败恢复、往返切换与徽章回收', () => {

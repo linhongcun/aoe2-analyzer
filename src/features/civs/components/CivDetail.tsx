@@ -299,7 +299,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
               <div className="civ-kit-head">
                 <div className="civ-kit-title-main">
                   <h2 id="civ-kit-title" tabIndex={-1}><Icon name="shield" />关键兵种与科技</h2>
-                  <p className="note">打开单位或建筑详情时会带入{c.zh}。</p>
+                  <p className="note">打开单位或建筑详情时<span className="nw">会带入{c.zh}。</span></p>
                 </div>
                 <Link className="civ-kit-tree-link" to={{ pathname: location.pathname, search: location.search, hash: '#techtree' }} state={chapterState('techtree')} onClick={handleChapterClick('techtree')}>
                   <span>科技树</span>
