@@ -1,19 +1,16 @@
 import type { Route } from '@playwright/test';
 import civs from '../../data/game/civs.json' with { type: 'json' };
+import { civArchSet } from '../../src/domain/civArchitecture';
 import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, pickCiv, test, type Page } from './fixtures';
 
-const heroUnitLinks = '[data-testid="civ-hero-unique-units"] .civ-quick-link';
-const heroTechLinks = '[data-testid="civ-hero-unique-techs"] .civ-quick-link';
 const bodyUnitLinks = '[data-testid="civ-unique-units"] > a.kit-row';
 const bodyTechLinks = '[data-testid="civ-unique-techs"] > a.kit-row';
 
 async function readUniqueOrder(page: Page) {
   const read = (selector: string) => page.locator(selector).evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
-  const heroUnits = await read(heroUnitLinks);
-  const heroTechs = await read(heroTechLinks);
   const bodyUnits = await read(bodyUnitLinks);
   const bodyTechs = await read(bodyTechLinks);
-  return { hero: [...heroUnits, ...heroTechs], body: [...bodyUnits, ...bodyTechs] };
+  return [...bodyUnits, ...bodyTechs];
 }
 
 async function holdChunk(page: Page, pattern: RegExp) {
@@ -37,37 +34,33 @@ async function holdChunk(page: Page, pattern: RegExp) {
   };
 }
 
-test('D2-1 全部文明官方定位、零目录分类与快捷入口顺序逐项等同正文', async ({ page, openHash }) => {
+test('D2-1 全部文明页头事实同步、快捷入口清零与正文独特组唯一', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   for (const civ of civs) {
-    await openHash(`/civ/${civ.en}`, { ready: '#detail h1', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator(`${heroUnitLinks}, ${heroTechLinks}`).first()).toBeVisible();
+    await openHash(`/civ/${civ.en}`, { ready: bodyUnitLinks, viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('[data-testid="civ-unique-shortcuts"]')).toHaveCount(0);
     await expect(page.locator('.civ-official > span:not(.sr-only)')).toHaveText(civ.desc);
     await expect(page.locator('.civ-tags')).toHaveCount(0);
     await expect(page.locator('.civ-identity')).not.toContainText('目录分类');
+    const facts = page.locator('[data-testid="civ-identity-facts"]');
+    await expect(facts).toContainText('建筑风格');
+    await expect(facts).toContainText(civArchSet(civ.archSet)?.zh ?? '');
+    await expect(facts).toContainText('文明加成');
+    await expect(facts).toContainText(`${civ.bon.length} 条`);
+    if (civ.tb) await expect(facts).toContainText('团队加成');
+    await expect(facts).not.toContainText(/数据版本|DE\s*\d+/);
     const order = await readUniqueOrder(page);
-    expect(order.hero, `${civ.en} 快捷入口顺序应与正文独特组一致`).toEqual(order.body);
-    expect(new Set(order.hero).size, `${civ.en} 快捷入口不得重复精锐或混入区域单位`).toBe(order.hero.length);
+    expect(order.length, `${civ.en} 正文独特单位与独特科技不得为空`).toBeGreaterThan(0);
+    expect(new Set(order).size, `${civ.en} 正文独特入口不得重复精锐或混入区域单位`).toBe(order.length);
     if (civ.en === 'Franks') await expect(page.locator('.civ-dlc')).toContainText('国王时代');
   }
 
-  // 分类差异、版本 0、数据差异、长名与多特色的代表文明再按 360px 检查按钮整体换行且零横溢。
   for (const en of ['Chinese', 'Franks', 'Gurjaras', 'Ethiopians', 'Wu']) {
-    await openHash(`/civ/${en}`, { ready: '#detail h1', viewport: { width: 360, height: 760 } });
-    await expect(page.locator(`${heroUnitLinks}, ${heroTechLinks}`).first()).toBeVisible();
-    await expectNoHorizontalOverflow(page, `${en} 360px 身份卡零横溢`);
-    const outside = await page.locator('.civ-quick-links').evaluateAll((groups) =>
-      groups.flatMap((group) => {
-        const box = group.getBoundingClientRect();
-        return [...group.querySelectorAll('a')]
-          .filter((link) => {
-            const item = link.getBoundingClientRect();
-            return item.left < box.left - 1 || item.right > box.right + 1;
-          })
-          .map((link) => (link.textContent ?? '').trim());
-      }),
-    );
-    expect(outside, `${en} 特色按钮必须整体在组内换行`).toEqual([]);
+    await openHash(`/civ/${en}`, { ready: bodyUnitLinks, viewport: { width: 360, height: 760 } });
+    await expect(page.locator('[data-testid="civ-unique-shortcuts"]')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page, `${en} 360px 页头与正文零横溢`);
+    await expect(page.locator('.civ-identity-panel')).toBeVisible();
+    await expect(page.locator('[data-testid="civ-unique-units"]')).toBeVisible();
   }
 });
 
@@ -97,7 +90,8 @@ test('D2-2 键盘切换文明、保留/降级返回与单位、科技、比较�
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/civ\/Chinese\?civList=/);
   await expect(page.locator('#detail h1')).toContainText('中国');
-  await expect(page.locator('[data-testid="civ-unique-shortcuts"]')).toContainText('诸葛弩');
+  await expect(page.locator('[data-testid="civ-identity-facts"]')).toContainText('东亚');
+  await expect(page.locator('[data-testid="civ-unique-units"]')).toContainText('诸葛弩');
 
   await trigger.focus();
   await page.keyboard.press('Enter');
@@ -107,8 +101,9 @@ test('D2-2 键盘切换文明、保留/降级返回与单位、科技、比较�
   await expect(page).toHaveURL(/#\/civ\/Franks\?civList=/);
   await expect(page.locator('#detail h1')).toContainText('法兰克');
   expect(hashParams(page).get('civList')).toBe('q=Bohemians');
-  await expect(page.locator('[data-testid="civ-unique-shortcuts"]')).toContainText('掷斧兵');
-  await expect(page.locator('[data-testid="civ-unique-shortcuts"]')).not.toContainText('诸葛弩');
+  await expect(page.locator('[data-testid="civ-identity-facts"]')).toContainText('西欧');
+  await expect(page.locator('[data-testid="civ-unique-units"]')).toContainText('掷斧兵');
+  await expect(page.locator('[data-testid="civ-unique-units"]')).not.toContainText('诸葛弩');
 
   // 有效筛选回程与无效降级。
   await page.getByRole('link', { name: '返回筛选结果', exact: true }).click();
@@ -120,15 +115,15 @@ test('D2-2 键盘切换文明、保留/降级返回与单位、科技、比较�
   await openHash('/civ/Franks', { ready: '#detail h1' });
   await expect(page.locator('#civ-list-return-note')).toHaveCount(0);
 
-  // 快捷入口目的地与正文一致；页头不再提供已下线对比入口。
-  await expect(page.locator(heroUnitLinks).first()).toHaveAttribute('href', '#/unit/281?civ=Franks');
-  await page.locator(heroUnitLinks).first().click();
+  // 正文独特单位与独特科技目的地保持精确；页头不再提供重复快捷入口或已下线对比入口。
+  await expect(page.locator(bodyUnitLinks).first()).toHaveAttribute('href', '#/unit/281?civ=Franks');
+  await page.locator(bodyUnitLinks).first().click();
   await expect(page).toHaveURL(/#\/unit\/281\?civ=Franks$/);
   await expect(page.locator('#detail h1, #unit h1').first()).toBeVisible();
 
-  await openHash('/civ/Franks', { ready: '#detail h1' });
-  await expect(page.locator(heroTechLinks).first()).toHaveAttribute('href', '#/tech/1496');
-  await page.locator(heroTechLinks).first().click();
+  await openHash('/civ/Franks', { ready: bodyTechLinks });
+  await expect(page.locator(bodyTechLinks).first()).toHaveAttribute('href', '#/tech/1496');
+  await page.locator(bodyTechLinks).first().click();
   await expect(page).toHaveURL(/#\/tech\/1496$/);
   await expect(page.locator('#tech h1')).toBeVisible();
 
@@ -302,57 +297,59 @@ test.describe('D2-4 复制回退与 core/tree 分层失败恢复（允许预期�
     await expect(fallback).toHaveCount(0);
   });
 
-  test('core 延迟只保留一处正文播报，恢复后快捷组与正文一致', async ({ page, openHash }) => {
+  test('core 延迟只保留一处正文播报，恢复后正文独特组完整', async ({ page, openHash }) => {
     const coreGate = await holdChunk(page, /\/assets\/core-[^/]+\.js(?:\?.*)?$/);
     try {
       await openHash('/civ/Franks', { ready: '#detail h1', viewport: { width: 390, height: 760 } });
       await coreGate.wait();
-      await expect(page.getByTestId('civ-unique-shortcuts')).toContainText('正在加载兵种与科技…');
+      await expect(page.locator('[data-testid="civ-unique-shortcuts"]')).toHaveCount(0);
       await expect(page.locator('#kit [role="status"]')).toHaveCount(1);
-      await expect(page.locator('#kit [role="status"]')).toHaveText('正在加载兵种与科技…');
-      await expect(page.locator('#kit')).not.toContainText('正在加载建筑');
+      await expect(page.locator('#kit [role="status"]')).toHaveText('正在加载兵种、科技和建筑…');
+      await expect(page.locator('[data-testid="civ-unique-units"]')).toHaveCount(0);
+      await expect(page.locator('[data-testid="civ-regional-buildings"]')).toHaveCount(0);
+      await expect(page.locator('[data-testid="civ-identity-facts"]')).toContainText('西欧');
       coreGate.release();
-      await expect(page.locator(heroUnitLinks).first()).toBeVisible();
+      await expect(page.locator(bodyUnitLinks).first()).toBeVisible();
       const order = await readUniqueOrder(page);
-      expect(order.hero).toEqual(order.body);
+      expect(new Set(order).size).toBe(order.length);
     } finally {
       await coreGate.dispose();
     }
   });
 
-  test('core 失败单警告、前往重试聚焦恢复；trees 单独失败保留详情', async ({ page, openHash }) => {
+  test('core 失败单警告、原生重试聚焦恢复；trees 单独失败保留详情', async ({ page, openHash }) => {
     let failCore = true;
     await page.route(/\/assets\/core-[^/]+\.js(?:\?.*)?$/, async (route) => {
       if (failCore) return route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not Found' });
       return route.continue();
     });
     await openHash('/civ/Franks', { ready: '#detail h1', viewport: { width: 390, height: 760 } });
-    await expect(page.getByTestId('civ-unique-shortcuts')).toContainText('兵种与科技读取失败');
+    await expect(page.locator('[data-testid="civ-unique-shortcuts"]')).toHaveCount(0);
     await expect(page.locator('#kit [role="alert"]')).toHaveCount(1);
-    await expect(page.locator('#kit [role="alert"]')).toContainText('关键兵种与科技读取失败。');
-    await expect(page.locator('#kit')).not.toContainText('正在加载兵种与科技');
+    await expect(page.locator('#kit [role="alert"]')).toContainText('兵种、科技和建筑加载失败。');
+    await expect(page.locator('#kit')).not.toContainText('正在加载兵种、科技和建筑');
     await expect(page.locator('#bonuses')).toBeVisible();
-    await page.getByRole('link', { name: '前往重试', exact: true }).click();
-    await expect(page).toHaveURL(/#\/civ\/Franks#kit$/);
-    await expect(page.locator('#civ-kit-title')).toBeFocused();
+    await expect(page.getByRole('link', { name: '前往重试', exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-testid="civ-identity-facts"]')).toContainText('西欧');
 
     failCore = false;
-    await page.getByRole('button', { name: '重试兵种与科技', exact: true }).click();
-    await expect(page.locator(heroUnitLinks).first()).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: '重新加载', exact: true }).click();
+    await expect(page.locator(bodyUnitLinks).first()).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('#civ-kit-title')).toBeFocused();
     const order = await readUniqueOrder(page);
-    expect(order.hero).toEqual(order.body);
+    expect(new Set(order).size).toBe(order.length);
     await page.locator('nav.civ-chapters a', { hasText: '概览' }).click();
     await expect(page).toHaveURL(/#\/civ\/Franks#identity$/);
-    await expect(page.getByTestId('civ-unique-shortcuts')).toContainText('掷斧兵');
+    await expect(page.locator('[data-testid="civ-unique-units"]')).toContainText('掷斧兵');
     await page.unrouteAll({ behavior: 'wait' });
 
     await page.route(/\/assets\/trees-[^/]+\.js(?:\?.*)?$/, (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not Found' }));
     await page.goto('about:blank');
     await openHash('/civ/Franks', { ready: '#detail h1', viewport: { width: 1280, height: 900 } });
     await expect(page.locator('#techtree')).toContainText('科技树资料加载失败，页面其他内容仍可查看。', { timeout: 15_000 });
-    await expect(page.getByTestId('civ-unique-shortcuts')).toContainText('掷斧兵');
+    await expect(page.locator('[data-testid="civ-unique-shortcuts"]')).toHaveCount(0);
     await expect(page.locator(bodyUnitLinks).first()).toBeVisible();
+    await expect(page.locator('[data-testid="civ-regional-units"]')).toBeVisible();
     await expect(page.locator('#bonuses')).toContainText('骑乘单位从封建时代开始生命值');
   });
 });
@@ -364,12 +361,12 @@ test('D2-5 双主题边界宽度零横溢、数字不折行、目标热区与 Ta
     '.civ-top-actions a',
     '.civ-top-actions button',
     '.civ-primary-actions a',
-    '.civ-quick-links a',
+    '#kit a',
     '.civ-profile-card .civ-tool-link',
     '.civ-more-tools a',
   ].join(',');
 
-  await openHash('/civ/Wu', { ready: '#detail h1', viewport: { width: widths[0], height: 820 }, theme: 'light', waitFonts: true });
+  await openHash('/civ/Wu', { ready: bodyUnitLinks, viewport: { width: widths[0], height: 820 }, theme: 'light', waitFonts: true });
   for (const width of widths) {
     await page.setViewportSize({ width, height: 820 });
     await page.waitForTimeout(80);
@@ -380,7 +377,7 @@ test('D2-5 双主题边界宽度零横溢、数字不折行、目标热区与 Ta
         expect(Math.round(heroX), `${width}px 手机页边`).toBe(width <= 374 ? 16 : 20);
       }
       await expectNoHorizontalOverflow(page, `${width}px ${theme} 页面零横溢`);
-      for (const scope of ['.civ-identity', '.civ-profile-card', '.civ-more'])
+      for (const scope of ['.civ-identity', '.civ-kit', '.civ-profile-card', '.civ-more'])
         await expectNoWrappedNums(page, scope, `${width}px ${theme} ${scope} 数字与单位不折行`);
       if (width === 360 || width === 1440) await expectAxeClean(page, { include: '.civ-identity', label: `${width}px ${theme} 身份卡无障碍与对比度` });
       const tooSmall = await page.locator(targetSelector).evaluateAll((els) =>
