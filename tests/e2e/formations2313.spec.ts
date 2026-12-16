@@ -351,14 +351,14 @@ test('提示展开与收起在三宽双主题下零溢出零折行且 Axe 合规
       await expectTouchTargets(page, '[data-testid="formations-result"]', `${viewport.width}px ${theme} 44px 热区`);
       expect(await page.locator('ul[role="status"], ol[role="status"]').count()).toBe(0);
       await expectAxeClean(page, {
-        include: '[data-testid="formations-result"]',
+        include: 'main',
         tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
         label: `${viewport.width}px ${theme} 提示展开 Axe`,
       });
       await page.locator('.fm-age-notice-dismiss').click();
       await expect(page.getByTestId('fm-switch-notice')).toHaveCount(0);
       await expectAxeClean(page, {
-        include: '[data-testid="formations-result"]',
+        include: 'main',
         tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
         label: `${viewport.width}px ${theme} 提示收起 Axe`,
       });

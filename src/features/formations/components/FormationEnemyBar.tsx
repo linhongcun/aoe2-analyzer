@@ -184,10 +184,10 @@ export function FormationEnemyBar({
       <div className="fm-enemy-bar-main">
         <div className="fm-enemy-bar-copy">
           <div className="fm-enemy-title-row">
-            <h4 id="fm-enemy-heading" ref={headingRef} tabIndex={-1} className="fm-enemy-bar-title">
+            <h2 id="fm-enemy-heading" ref={headingRef} tabIndex={-1} className="fm-enemy-bar-title">
               <Icon name="eye" />
               <span>对手主力</span>
-            </h4>
+            </h2>
             <span className={`fm-enemy-status-tag${enemy.mode !== 'none' ? ' is-active' : ''}`} data-testid="fm-enemy-status-tag">
               {statusTag}
             </span>
