@@ -48,7 +48,9 @@ export function MapWorkbenchControls({ capabilities, calibration, state, actions
 
   return (
     <div className="map-wb-controls ds-card ds-stack-md" data-testid="map-wb-controls">
-      <div className={`map-wb-size-row${capabilities.supportsRoleChoice ? ' has-role-choice' : ''}${!isRmsOnly ? ' has-seed-choice' : ''}`}>
+      <div
+        className={`map-wb-size-row${capabilities.supportsRoleChoice ? ' has-role-choice' : ''}${!isRmsOnly ? ' has-seed-choice' : ''}${physicalNote ? ' has-param-note' : ''}`}
+      >
         <div className="map-wb-field map-wb-field-size ds-stack-md">
           <div className="map-wb-size-label-row">
             <h3 id="map-wb-topology-head" className="map-wb-label map-wb-size-heading" tabIndex={-1} aria-label="地形与距离，人数">
@@ -126,9 +128,9 @@ export function MapWorkbenchControls({ capabilities, calibration, state, actions
             </div>
           </div>
         )}
-      </div>
 
-      {physicalNote && <p className={`note map-wb-param-note${isSmallSample ? ' is-small-sample' : ''}`}>{physicalNote}</p>}
+        {physicalNote && <p className={`note map-wb-param-note${isSmallSample ? ' is-small-sample' : ''}`}>{physicalNote}</p>}
+      </div>
 
       {liveNotice && (
         <div className="map-wb-notice-bar is-status ds-row" role="status" aria-live="polite" data-testid="map-wb-status-notice">

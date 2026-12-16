@@ -307,6 +307,9 @@ test('黑森林单局警示保留、模拟零局静态分支完整且溯源双�
   const smallSampleGap = (await measureTopo(page)).sizeToSvg;
   expect(smallSampleGap).toBeLessThanOrEqual(175);
 
+  await openHash('/maps?map=black-forest&size=1v1', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
+  expect((await measureTopo(page)).svgTop).toBeLessThanOrEqual(600);
+
   const manifestReqs: string[] = [];
   page.on('request', (req) => {
     if (/\/assets\/black-forest-[^/]+\.json(?:\?|$)/u.test(req.url())) manifestReqs.push(req.url());

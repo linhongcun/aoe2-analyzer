@@ -244,9 +244,19 @@
   .map-wb-size-row { grid-template-columns: minmax(274px, 4fr) minmax(178px, 3fr); gap: 12px; }
   .map-wb-size-row:not(.has-seed-choice) { grid-template-columns: minmax(274px, 4fr); }
   .map-wb-size-row.has-role-choice { grid-template-columns: minmax(274px, 4fr) minmax(116px, 1.7fr) minmax(178px, 3fr); }
+  .map-wb-size-row.has-param-note:not(.has-role-choice).has-seed-choice {
+    grid-template-columns: minmax(274px, 4fr) minmax(178px, 3fr) minmax(176px, 2.4fr);
+    align-items: center;
+  }
+  .map-wb-size-row.has-param-note:not(.has-role-choice):not(.has-seed-choice) {
+    grid-template-columns: minmax(274px, 4fr) minmax(180px, 2.4fr);
+    align-items: center;
+  }
+  .map-wb-size-row.has-param-note.has-role-choice .map-wb-param-note { grid-column: 1 / -1; }
 }
 
 @container map-wb (max-width: 659px) {
+  .map-wb-size-row.has-param-note:not(.has-role-choice) .map-wb-param-note { margin-top: -6px; }
   .map-wb-size-row.has-role-choice { grid-template-columns: minmax(106px, 2fr) minmax(152px, 3fr); }
   .map-wb-size-row.has-role-choice .map-wb-field-size { grid-column: 1 / -1; }
   .map-wb-size-row:not(.has-role-choice) .map-wb-field-seed {
