@@ -40,13 +40,13 @@ function clamp(value: number, min: number, max: number): number {
  */
 export function measureCatalogStickyBottom(root: HTMLElement | null, isDesktop: boolean): number {
   const headerH = measureTopbarHeight();
-  if (isDesktop) {
-    const visible = findVisibleCompactHead(root);
-    if (!visible) return headerH;
+  const visible = findVisibleCompactHead(root);
+  if (visible) {
     const rect = visible.rect;
     if (rect.top <= headerH + 0.5) return Math.ceil(Math.max(headerH, rect.bottom));
     return headerH;
   }
+  if (isDesktop) return headerH;
   const mobileBar = root?.querySelector<HTMLElement>('[data-cat-mobile-bar="true"]');
   if (mobileBar) {
     const rect = mobileBar.getBoundingClientRect();
@@ -58,7 +58,6 @@ export function measureCatalogStickyBottom(root: HTMLElement | null, isDesktop: 
 /** 回程首帧按完整表头高度预留；布局稳定后的复核仍使用真实吸顶下沿，避免长期计虚高。 */
 export function measureCatalogStickyReserve(root: HTMLElement | null, isDesktop: boolean): number {
   const actual = measureCatalogStickyBottom(root, isDesktop);
-  if (!isDesktop) return actual;
   const visible = findVisibleCompactHead(root);
   if (!visible) return actual;
   return Math.ceil(Math.max(actual, measureTopbarHeight() + visible.rect.height));
@@ -116,8 +115,9 @@ export function restoreEntityCardPosition(
     snapshot?.viewportWidth === window.innerWidth &&
     snapshot.listView === currentView;
 
-  const estimatedTopSafe = isDesktop
-    ? measureCatalogStickyReserve(root, true) + 6
+  const hasCompactHead = Boolean(findVisibleCompactHead(root));
+  const estimatedTopSafe = hasCompactHead || isDesktop
+    ? measureCatalogStickyReserve(root, isDesktop) + 6
     : headerH + (snapshot && (snapshot.scrollY ?? 0) > 200 ? 60 : 8);
 
   if (

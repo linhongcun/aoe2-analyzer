@@ -235,13 +235,36 @@ describe('实体目录宽容器吸顶测量', () => {
     expect(measureCatalogStickyBottom(released.root as unknown as HTMLElement, true)).toBe(64);
   });
 
-  it('回程预留只在桌面宽表可见时包含完整表头，手机轻条分支保持原样', () => {
+  it('回程预留在可见宽表时包含完整表头，无表头手机轻条分支保持原样', () => {
     const unstuck = catalogFixture(rect(220, 260));
     expect(measureCatalogStickyReserve(unstuck.root as unknown as HTMLElement, true)).toBe(104);
+    const noHead = catalogFixture(rect(0, 0));
     const mobileBar = new FakeElement({ attrs: { 'data-cat-mobile-bar': 'true' }, box: rect(0, 92) });
-    unstuck.root.append(mobileBar);
-    expect(measureCatalogStickyReserve(unstuck.root as unknown as HTMLElement, false)).toBe(92);
-    expect(measureCatalogStickyBottom(unstuck.root as unknown as HTMLElement, false)).toBe(92);
+    noHead.root.append(mobileBar);
+    expect(measureCatalogStickyReserve(noHead.root as unknown as HTMLElement, false)).toBe(92);
+    expect(measureCatalogStickyBottom(noHead.root as unknown as HTMLElement, false)).toBe(92);
+  });
+
+  it('非并排宽表可见紧凑表头优先计量，释放后实际下沿不计虚高', () => {
+    header.box = rect(0, 60);
+    const stuck = catalogFixture(rect(60, 100));
+    expect(measureCatalogStickyBottom(stuck.root as unknown as HTMLElement, false)).toBe(100);
+    expect(measureCatalogStickyReserve(stuck.root as unknown as HTMLElement, false)).toBe(100);
+
+    const unstuck = catalogFixture(rect(220, 260));
+    expect(measureCatalogStickyBottom(unstuck.root as unknown as HTMLElement, false)).toBe(60);
+    expect(measureCatalogStickyReserve(unstuck.root as unknown as HTMLElement, false)).toBe(100);
+
+    const partial = catalogFixture(rect(44, 84));
+    expect(measureCatalogStickyBottom(partial.root as unknown as HTMLElement, false)).toBe(84);
+    const released = catalogFixture(rect(19, 59));
+    expect(measureCatalogStickyBottom(released.root as unknown as HTMLElement, false)).toBe(60);
+    expect(measureCatalogStickyReserve(released.root as unknown as HTMLElement, false)).toBe(100);
+
+    const noHead = catalogFixture(rect(0, 0));
+    noHead.root.append(new FakeElement({ attrs: { 'data-cat-mobile-bar': 'true' }, box: rect(0, 92) }));
+    expect(measureCatalogStickyBottom(noHead.root as unknown as HTMLElement, false)).toBe(92);
+    expect(measureCatalogStickyReserve(noHead.root as unknown as HTMLElement, false)).toBe(92);
   });
 
   it('键盘补滚把被盖整行移到表头下沿后，已完整可见时不滚动', () => {
