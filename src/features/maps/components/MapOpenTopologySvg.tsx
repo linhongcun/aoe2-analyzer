@@ -31,11 +31,7 @@ export function MapOpenTopologySvg({ model, layout, seedLabel }: MapOpenTopology
       title="2D 开放空间比例拓扑示意"
       pill={
         <>
-          {seedLabel}档 ·{' '}
-          <span className="num nw">
-            {model.topology.widthTiles}×{model.topology.heightTiles}
-          </span>{' '}
-          开放地形
+          {seedLabel}档
         </>
       }
       svgRole="img"

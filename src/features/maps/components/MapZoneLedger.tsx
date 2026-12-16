@@ -2,6 +2,7 @@
  * 板块二：三分区资源账本与开局规则（Issue 1867 / Issue 1995 / Issue 1996 / Issue 1997）。
  * 100% 动态消费 summarizeZoneResources 与实测 Profile 输出，零硬编码全图矿数。
  */
+import type { ReactNode } from 'react';
 import { resolveMapCalibrationSummary, type MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt, formatMapPercent, formatMapTiles1, getQuantileTierLabels, resolveDualDistance } from '../../../domain/mapMetricFormat';
 import type { MapPhysicalModel, MapZoneResourceSummary } from '../../../domain/mapModel';
@@ -12,6 +13,7 @@ export interface MapZoneLedgerProps {
   readonly model: MapPhysicalModel;
   readonly zoneSummary: MapZoneResourceSummary;
   readonly calibration?: MapCalibrationSummary;
+  readonly herdChoice?: ReactNode;
 }
 
 const FOOD_LABELS: Readonly<Record<'sheep' | 'boar' | 'berries' | 'deer', { readonly name: string; readonly unit: string }>> = {
@@ -27,7 +29,7 @@ function formatRangeInt(min: number, max: number): string {
   return a === b ? formatNumber(a, 0) : `${formatNumber(a, 0)}–${formatNumber(b, 0)}`;
 }
 
-export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedgerProps) {
+export function MapZoneLedger({ model, zoneSummary, calibration, herdChoice }: MapZoneLedgerProps) {
   const { inside, outsideNear, center } = zoneSummary;
   const isOpen = model.topology.enclosedKind === 'open';
   const isForestChoke = model.topology.enclosedKind === 'forest_choke';
@@ -82,6 +84,8 @@ export function MapZoneLedger({ model, zoneSummary, calibration }: MapZoneLedger
           </span>
         ) : null}
       </div>
+
+      {herdChoice}
 
       <div className="map-zone-grid ds-grid-2">
         <div className="map-wb-card map-zone-card ds-card ds-stack-md">

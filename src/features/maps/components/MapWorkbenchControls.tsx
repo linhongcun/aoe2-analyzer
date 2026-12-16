@@ -1,7 +1,7 @@
-/** 纯物理参数共享控制栏：人数、己方站位、距离档位/样本值与起始牲畜。 */
+/** 纯物理参数共享控制栏：人数、己方站位与距离档位/样本值。 */
 import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt, getQuantileTierLabels } from '../../../domain/mapMetricFormat';
-import type { DistanceTier, MapHerdPreset, MapPlayerRole } from '../../../domain/mapModelTypes';
+import type { DistanceTier, MapPlayerRole } from '../../../domain/mapModelTypes';
 import { MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS } from '../../../domain/mapSpatial';
 import { Icon } from '../../../shared/ui/Icon';
 import type { MapWorkbenchCapabilities } from '../mapWorkbenchCapabilities';
@@ -27,12 +27,10 @@ export interface MapWorkbenchControlsProps {
   readonly calibration: MapCalibrationSummary;
   readonly state: MapAnalysisState;
   readonly actions: MapWorkbenchActions;
-  readonly herdPresets: readonly MapHerdPreset[];
-  readonly showHerdChoice: boolean;
   readonly liveNotice: string;
 }
 
-export function MapWorkbenchControls({ capabilities, calibration, state, actions, herdPresets, showHerdChoice, liveNotice }: MapWorkbenchControlsProps) {
+export function MapWorkbenchControls({ capabilities, calibration, state, actions, liveNotice }: MapWorkbenchControlsProps) {
   const activeSpec = MAP_RANKED_SIZE_SPECS[state.size];
   const tierLabels = getQuantileTierLabels(calibration.state);
   const isRmsOnly = calibration.state === 'rms_only';
@@ -46,13 +44,35 @@ export function MapWorkbenchControls({ capabilities, calibration, state, actions
       ? capabilities.isForestChoke && calibration.sampleMatchCount === 1
         ? '小样本 · 仅 1 局，未满 30 局。非排位，探索视野。两个方向仍算同一局，不能代表常态。'
         : `小样本 · 未满 30 局（当前 ${formatMapInt(calibration.sampleMatchCount)} 局）。只列最小、中位与最大值。`
-      : '多局校准 · 档位来自录像分位，不能还原某一局。';
+      : '';
 
   return (
     <div className="map-wb-controls ds-card ds-stack-md" data-testid="map-wb-controls">
-      <div className={`ds-grid-2 map-wb-size-row${capabilities.supportsRoleChoice ? ' has-role-choice' : ''}`}>
+      <div
+        className={`map-wb-size-row${capabilities.supportsRoleChoice ? ' has-role-choice' : ''}${!isRmsOnly ? ' has-seed-choice' : ''}${physicalNote ? ' has-param-note' : ''}`}
+      >
         <div className="map-wb-field map-wb-field-size ds-stack-md">
-          <span className="map-wb-label">人数</span>
+          <div className="map-wb-size-label-row">
+            <h3 id="map-wb-topology-head" className="map-wb-label map-wb-size-heading" tabIndex={-1} aria-label="地形与距离，人数">
+              人数
+            </h3>
+            {capabilities.isScatteredNomad ? (
+              <span className="map-wb-pill map-wb-pill-neutral nw" data-testid="map-wb-nomad-role-badge">
+                3 散民 · 无固定边家或内家
+              </span>
+            ) : state.size === '2v2' ? (
+              <span className="map-wb-pill map-wb-pill-neutral nw" data-testid="map-wb-2v2-role-badge">
+                双边家 · 无内家
+              </span>
+            ) : capabilities.supportsRoleChoice ? (
+              <span className="map-wb-pill map-wb-pill-neutral nw" data-testid="map-wb-team-layout-badge">
+                每队{' '}
+                <span className="num nw">
+                  {activeSpec.flanksPerTeam} 边 {activeSpec.pocketsPerTeam} 内
+                </span>
+              </span>
+            ) : null}
+          </div>
           <div className="map-wb-seg map-wb-size-seg" role="group" aria-label="对局规模">
             {MAP_MATCH_SIZES.filter((sz) => capabilities.availableSizes.includes(sz)).map((sz) => {
               const spec = MAP_RANKED_SIZE_SPECS[sz];
@@ -70,25 +90,9 @@ export function MapWorkbenchControls({ capabilities, calibration, state, actions
           {!capabilities.supportsMultiSize && <p className="note map-wb-size-note">当前地图暂仅含 1v1 物理模型，2v2–4v4 尚未建模。</p>}
         </div>
 
-        {capabilities.isScatteredNomad ? (
-          <div className="map-wb-role-readonly" data-testid="map-wb-nomad-role-badge">
-            <span className="map-wb-pill map-wb-pill-neutral nw">3 散民 · 无固定边家或内家</span>
-          </div>
-        ) : state.size === '2v2' ? (
-          <div className="map-wb-role-readonly" data-testid="map-wb-2v2-role-badge">
-            <span className="map-wb-pill map-wb-pill-neutral nw">双边家 · 无内家</span>
-          </div>
-        ) : null}
-
         {capabilities.supportsRoleChoice && (
           <div className="map-wb-field map-wb-field-role ds-stack-md">
-            <span className="map-wb-label">
-              己方站位（每队{' '}
-              <span className="num nw">
-                {activeSpec.flanksPerTeam} 边 {activeSpec.pocketsPerTeam} 内
-              </span>
-              ）
-            </span>
+            <span className="map-wb-label">己方站位</span>
             <div className="map-wb-seg map-wb-role-seg" role="group" aria-label="己方站位">
               {ROLE_OPTIONS.map(([roleId, label]) => (
                 <button
@@ -104,52 +108,29 @@ export function MapWorkbenchControls({ capabilities, calibration, state, actions
             </div>
           </div>
         )}
+
+        {!isRmsOnly && (
+          <div className="map-wb-field map-wb-field-seed ds-stack-md">
+            <span className="map-wb-label">{seedLabelText}</span>
+            <div className="map-wb-seg map-wb-seed-seg" role="group" aria-label={seedLabelText}>
+              {seedOptions.map(([tier, label]) => (
+                <button
+                  key={tier}
+                  type="button"
+                  className={state.seed === tier ? 'on' : undefined}
+                  aria-pressed={state.seed === tier}
+                  onClick={() => actions.patchState({ seed: tier })}
+                >
+                  <span className="map-wb-seed-main nw">{label}</span>
+                  {!isSmallSample && <span className="map-wb-seed-sub num nw">{tierLabels.tierCode[tier]}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {physicalNote && <p className={`note map-wb-param-note${isSmallSample ? ' is-small-sample' : ''}`}>{physicalNote}</p>}
       </div>
-
-      {(!isRmsOnly || showHerdChoice) && (
-        <div className="map-wb-param-grid">
-          {!isRmsOnly && (
-            <div className="map-wb-field map-wb-field-seed ds-stack-md">
-              <span className="map-wb-label">{seedLabelText}</span>
-              <div className="map-wb-seg map-wb-seed-seg" role="group" aria-label={seedLabelText}>
-                {seedOptions.map(([tier, label]) => (
-                  <button
-                    key={tier}
-                    type="button"
-                    className={state.seed === tier ? 'on' : undefined}
-                    aria-pressed={state.seed === tier}
-                    onClick={() => actions.patchState({ seed: tier })}
-                  >
-                    <span className="map-wb-seed-main nw">{label}</span>
-                    {!isSmallSample && <span className="map-wb-seed-sub num nw">{tierLabels.tierCode[tier]}</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {showHerdChoice && (
-            <div className="map-wb-field map-wb-field-herd ds-stack-md">
-              <span className="map-wb-label">起始牲畜</span>
-              <div className="map-wb-seg" role="group" aria-label="起始牲畜">
-                {herdPresets.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className={state.herd === preset.id ? 'on' : undefined}
-                    aria-pressed={state.herd === preset.id}
-                    onClick={() => actions.patchState({ herd: preset.id })}
-                  >
-                    <span className="num nw">{preset.shortLabelZh}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <p className="note map-wb-param-note">{physicalNote}</p>
-        </div>
-      )}
 
       {liveNotice && (
         <div className="map-wb-notice-bar is-status ds-row" role="status" aria-live="polite" data-testid="map-wb-status-notice">

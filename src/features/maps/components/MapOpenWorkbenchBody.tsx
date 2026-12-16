@@ -1,5 +1,5 @@
 /** 开放图（1v1 / 2v2 / 3v3 / 4v4）纯物理工作台主体编排（Issue 1988 / Issue 1995 / Issue 1996）。 */
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import type { MapPhysicalModel, MapSpatialRouteId, MapZoneResourceSummary } from '../../../domain/mapModelTypes';
 import { Icon } from '../../../shared/ui/Icon';
@@ -14,6 +14,7 @@ import { MapOpen1v1SpatialPanel } from './MapOpen1v1SpatialPanel';
 import { MapOpenTeamRoutesPanel } from './MapOpenTeamRoutesPanel';
 import { MapOpenTeamTopologySvg } from './MapOpenTeamTopologySvg';
 import { MapOpenTopologySvg } from './MapOpenTopologySvg';
+import type { MapSpatialRenderer, MapWorkbenchLayoutRenderer } from './MapWorkbenchLayout';
 import { MapZoneLedger } from './MapZoneLedger';
 
 const renderArabiaOpennessSlot = (props: MapSpecificPhysicalSlotProps) => <MapArabiaOpennessSlot {...props} />;
@@ -27,7 +28,9 @@ export interface MapOpenWorkbenchBodyProps {
   readonly activeSpatialCard: SpatialRoutePairCard | null;
   readonly openTeamLayout: OpenTeamTopologyLayout | null;
   readonly onSelectRoute: (routeId: MapSpatialRouteId) => void;
-  readonly onJumpToProvenance?: () => void;
+  readonly renderLayout?: MapWorkbenchLayoutRenderer;
+  readonly renderSpatial?: MapSpatialRenderer;
+  readonly herdChoice?: ReactNode;
 }
 
 export function MapOpenWorkbenchBody({
@@ -39,44 +42,55 @@ export function MapOpenWorkbenchBody({
   activeSpatialCard,
   openTeamLayout,
   onSelectRoute,
-  onJumpToProvenance,
+  renderLayout,
+  renderSpatial,
+  herdChoice,
 }: MapOpenWorkbenchBodyProps) {
   const isTeam = model.matchSize !== '1v1';
   const openTopoLayout = useMemo(() => (isTeam ? null : computeOpenTopologyLayout({ model, seed: state.seed })), [isTeam, model, state.seed]);
 
-  return (
-    <>
-      <div className="map-wb-spatial-grid map-open-spatial-grid" data-testid="map-open-spatial-section">
-        {isTeam && openTeamLayout ? (
-          <>
-            <MapOpenTeamTopologySvg
-              model={model}
-              role={state.role}
-              seed={state.seed}
-              calibration={calibration}
-              layout={openTeamLayout}
-              activeCard={activeSpatialCard}
-              onSelectRoute={onSelectRoute}
-            />
-            <MapOpenTeamRoutesPanel
-              model={model}
-              role={state.role}
-              seed={state.seed}
-              calibration={calibration}
-              cards={spatialCards}
-              activeRouteId={state.route}
-              onSelectRoute={onSelectRoute}
-              onJumpToProvenance={onJumpToProvenance}
-            />
-          </>
-        ) : openTopoLayout ? (
-          <>
-            <MapOpenTopologySvg model={model} layout={openTopoLayout} seedLabel={formatSeedLabel(state.seed)} />
-            <MapOpen1v1SpatialPanel model={model} seed={state.seed} calibration={calibration} onJumpToProvenance={onJumpToProvenance} />
-          </>
-        ) : null}
-      </div>
+  const topology =
+    isTeam && openTeamLayout ? (
+      <MapOpenTeamTopologySvg
+        model={model}
+        role={state.role}
+        seed={state.seed}
+        calibration={calibration}
+        layout={openTeamLayout}
+        activeCard={activeSpatialCard}
+        onSelectRoute={onSelectRoute}
+      />
+    ) : openTopoLayout ? (
+      <MapOpenTopologySvg model={model} layout={openTopoLayout} seedLabel={formatSeedLabel(state.seed)} />
+    ) : null;
+  const panel =
+    isTeam && openTeamLayout ? (
+      <MapOpenTeamRoutesPanel
+        model={model}
+        role={state.role}
+        seed={state.seed}
+        calibration={calibration}
+        cards={spatialCards}
+        activeRouteId={state.route}
+        onSelectRoute={onSelectRoute}
+      />
+    ) : openTopoLayout ? (
+      <MapOpen1v1SpatialPanel model={model} seed={state.seed} calibration={calibration} />
+    ) : null;
+  const spatial =
+    topology && panel ? (
+      renderSpatial ? (
+        renderSpatial(topology, panel, 'open')
+      ) : (
+        <div className="map-wb-spatial-grid map-open-spatial-grid" data-testid="map-open-spatial-section">
+          {topology}
+          {panel}
+        </div>
+      )
+    ) : null;
 
+  const rest = (
+    <>
       <MapBaseStatsSection
         model={model}
         role={state.role}
@@ -88,7 +102,7 @@ export function MapOpenWorkbenchBody({
         renderSpecificSlot={renderArabiaOpennessSlot}
       />
 
-      <MapZoneLedger model={model} zoneSummary={zoneSummary} />
+      <MapZoneLedger model={model} zoneSummary={zoneSummary} herdChoice={herdChoice} />
 
       {isTeam ? (
         <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-wb-team-scope-note">
@@ -109,6 +123,14 @@ export function MapOpenWorkbenchBody({
           </span>
         </div>
       )}
+    </>
+  );
+
+  if (renderLayout) return <>{renderLayout({ spatial, rest })}</>;
+  return (
+    <>
+      {spatial}
+      {rest}
     </>
   );
 }

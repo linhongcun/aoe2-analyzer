@@ -32,14 +32,7 @@ export function MapTopologySvg({ model, layout, seed, seedLabel, calibration }: 
     <TopoCardShell
       headId={`map-topo-head-${model.mapId}`}
       title="2D 封闭空间比例拓扑示意"
-      pill={
-        <>
-          {seedLabel}（<span className="num nw">{tierLabels.tierCode[seed]}</span>） ·{' '}
-          <span className="num nw">
-            {model.topology.widthTiles}×{model.topology.heightTiles}
-          </span>
-        </>
-      }
+      pill={<>{seedLabel}档</>}
       svgRole="img"
       titleId={`map-topo-title-${model.mapId}`}
       svgTitle={`${model.name} 1v1 比例 2D 拓扑图`}

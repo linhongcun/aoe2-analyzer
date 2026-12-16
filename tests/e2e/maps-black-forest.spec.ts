@@ -233,12 +233,11 @@ test('黑森林五视口 × 双主题零溢出、@container 断点、.num.nw 不
 
       if (vp.width === 1280) {
         expect(await colCount('.map-wb-spatial-grid'), `1280 spatial-grid ${theme}`).toBe(2);
-        expect(await colCount('.map-wb-param-grid'), `1280 param-grid ${theme}`).toBe(2);
+        expect(await colCount('.map-wb-size-row.has-role-choice'), `1280 size-row ${theme}`).toBe(3);
         expect(await colCount('.map-zone-grid'), `1280 zone-grid ${theme}`).toBe(3);
       }
       if (vp.width === 901) {
-        expect(await colCount('.map-wb-size-row.has-role-choice'), `901 size-row ${theme}`).toBe(1);
-        expect(await colCount('.map-wb-param-grid'), `901 param-grid ${theme}`).toBe(1);
+        expect(await colCount('.map-wb-size-row.has-role-choice'), `901 size-row ${theme}`).toBe(2);
         expect(await colCount('.map-wb-spatial-grid'), `901 spatial-grid ${theme}`).toBe(1);
         const topoPos = await page
           .locator('.map-topo-card')

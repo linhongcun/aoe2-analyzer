@@ -219,6 +219,15 @@ test('390 宽移动端沿海中段回程卡位无偏移、抽屉互斥、剪贴�
   await page.getByRole('button', { name: '复制地图资料' }).click();
   await expect(page.getByTestId('map-share-fallback')).toBeVisible();
   await expect(page.getByLabel('手动复制完整链接')).toHaveValue(/#\/maps\?map=arabia&size=2v2$/);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const shareRow = await page.evaluate(() => {
+    const button = document.querySelector('[data-testid="map-copy-detail-link"] .map-share-btn')?.getBoundingClientRect();
+    const fallback = document.querySelector('[data-testid="map-share-fallback"]')?.getBoundingClientRect();
+    if (!button || !fallback) throw new Error('missing share fallback row');
+    return { buttonBottom: button.bottom, fallbackTop: fallback.top, buttonWidth: button.width, fallbackWidth: fallback.width };
+  });
+  expect(shareRow.fallbackTop).toBeGreaterThanOrEqual(shareRow.buttonBottom);
+  expect(shareRow.fallbackWidth).toBeGreaterThan(shareRow.buttonWidth);
 
   // 双宽 × 双主题 Axe 0 违规、零横向溢出、数字不拆行
   for (const theme of THEMES) {
@@ -241,13 +250,18 @@ test('390 宽移动端沿海中段回程卡位无偏移、抽屉互斥、剪贴�
   }
 });
 
-test('章节吸顶导航资源分布与空间距离精准落位并接焦、开放图底部文案同步（#2240）', async ({ page, openHash }) => {
+test('章节吸顶导航四项精准落位并接焦、溯源入口收敛与开放图底部文案同步（Issue 2240）', async ({ page, openHash }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openHash('/maps?map=arabia&size=2v2', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
 
   const chapterNav = page.getByRole('navigation', { name: '地图详情章节' });
+  await expect(chapterNav.getByRole('button')).toHaveCount(4);
+  await expect(chapterNav.getByRole('button', { name: '地形与距离' })).toBeVisible();
+  await expect(chapterNav.getByRole('button', { name: '资源分布' })).toBeVisible();
+  await expect(chapterNav.getByRole('button', { name: '开局条件' })).toBeVisible();
+  await expect(chapterNav.getByRole('button', { name: '数据口径' })).toBeVisible();
 
-  // 1. 点击「资源分布」：真实资源账本落入视口顶部附近（绝不停在 2D 拓扑图）且焦点移入对应标题
+  // 点击「资源分布」：真实资源账本落入视口顶部附近且焦点移入对应标题
   await chapterNav.getByRole('button', { name: '资源分布' }).click();
   await expect(page.locator('#sec-resources')).toHaveAttribute('data-testid', 'map-zone-ledger');
   await expect
@@ -268,13 +282,13 @@ test('章节吸顶导航资源分布与空间距离精准落位并接焦、开�
     .toBeLessThanOrEqual(240);
   await expect(page.locator('#map-wb-zones-head')).toBeFocused();
 
-  // 2. 点击「空间距离」：双距区间条落入视口顶部附近且焦点移入对应标题
-  await chapterNav.getByRole('button', { name: '空间距离' }).click();
-  await expect(page.locator('#sec-distance h4')).toBeFocused();
+  // 点击「地形与距离」：控制区和二维地形同一节落位，焦点进入首个 h3
+  await chapterNav.getByRole('button', { name: '地形与距离' }).click();
+  await expect(page.locator('#sec-topology h3').first()).toBeFocused();
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const el = document.getElementById('sec-distance');
+        const el = document.getElementById('sec-topology');
         return el ? Math.round(el.getBoundingClientRect().top) : -9999;
       }),
     )
@@ -282,18 +296,42 @@ test('章节吸顶导航资源分布与空间距离精准落位并接焦、开�
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const el = document.getElementById('sec-distance');
+        const el = document.getElementById('sec-topology');
         return el ? Math.round(el.getBoundingClientRect().top) : 9999;
       }),
     )
     .toBeLessThanOrEqual(240);
+  await expect(page.locator('#sec-distance [data-testid="map-distance-interval-bar"]')).toBeVisible();
 
-  // 3. 开放图底部说明已同步指向「用沙盘继续研究」卡片
+  // 溯源只保留顶部校准按钮与章节直达，两条路径命中底部同一份第一层摘要
+  const provDetails = page.locator('#map-wb-provenance-details');
+  await expect(provDetails).toHaveCount(1);
+  await page.getByTestId('map-wb-calibration-badge').click();
+  await expect(provDetails).toHaveAttribute('open', '');
+  await expect(provDetails.locator('> summary')).toBeFocused();
+  await provDetails.locator('> summary').click();
+  await expect(provDetails).not.toHaveAttribute('open', '');
+  await chapterNav.getByRole('button', { name: '数据口径' }).click();
+  await expect(provDetails).toHaveAttribute('open', '');
+  await expect(provDetails.locator('> summary')).toBeFocused();
+  await expect(page.locator('[data-testid="map-rail-view-provenance"], [data-testid="map-spatial-jump-provenance"], [data-testid="map-nomad-topo-provenance-btn"]')).toHaveCount(0);
+  await expect(page.locator('.map-detail-kpis, .map-wb-intro, [data-testid="map-wb-provenance-badges"]')).toHaveCount(0);
+
+  // 满校准版本、局数与脚本名在建模详情头到二维图之前的元信息中各出现一次
+  const metaText = await page
+    .locator('.map-detail-topbar, .map-detail-hero, .map-chapter-nav, [data-testid="map-wb-reading-meta"]')
+    .evaluateAll((els) => els.map((el) => el.textContent ?? '').join('\n'));
+  const countText = (needle: string) => metaText.split(needle).length - 1;
+  expect(countText('DE 188329')).toBe(1);
+  expect(countText('65 局')).toBe(1);
+  expect(countText('Arabia.rms')).toBe(1);
+
+  // 开放图底部说明已同步指向「用沙盘继续研究」卡片
   await expect(page.getByTestId('map-wb-team-scope-note')).toContainText('用沙盘继续研究');
   await expect(page.getByTestId('map-wb-team-scope-note')).toContainText('改用 1v1 生成开局方案');
   await expect(page.getByTestId('map-wb-team-scope-note')).not.toContainText('进入沙盘推演');
 
-  // 4. 游牧详情的「资源分布」同样直达游牧资源账本并接焦
+  // 游牧详情的「资源分布」同样直达游牧资源账本并接焦
   await openHash('/maps?map=nomad&size=1v1', { ready: '[data-testid="map-physical-workbench"]', viewport: { width: 1280, height: 900 } });
   await chapterNav.getByRole('button', { name: '资源分布' }).click();
   await expect(page.locator('#sec-resources')).toHaveAttribute('data-testid', 'map-nomad-zone-ledger');
