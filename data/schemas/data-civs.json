@@ -21,6 +21,11 @@
         "minItems": 1,
         "uniqueItems": true
       },
+      "archSet": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 13
+      },
       "desc": {
         "type": "string"
       },
@@ -63,7 +68,7 @@
         "pattern": "^[a-z]*$"
       }
     },
-    "required": ["en", "zh", "ty", "desc", "uu", "ct", "it", "bon", "bonEn", "tb", "tbEn", "op", "py", "pyi"],
+    "required": ["en", "zh", "ty", "archSet", "desc", "uu", "ct", "it", "bon", "bonEn", "tb", "tbEn", "op", "py", "pyi"],
     "additionalProperties": false
   },
   "minItems": 1

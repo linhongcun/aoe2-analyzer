@@ -9,6 +9,7 @@ export interface Civ {
   en: string;
   zh: string;
   ty: CivType[];
+  archSet: number;
   desc: string;
   uu: string;
   ct: string;

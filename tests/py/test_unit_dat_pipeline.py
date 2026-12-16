@@ -383,7 +383,9 @@ class UnitDatPipelineTests(unittest.TestCase):
         fish = self.dat['Tasks']['13']
         self.assertEqual(next(t for t in fish if t['Action'] == 5 and t['Class'] == 5)['Value'], 1.75)
         self.assertAlmostEqual(next(t for t in fish if t['Action'] == 5 and t['Unit'] == 199)['Value'], 1.45, places=5)
-        self.assertIn('dat.v35.%s.json', inspect.getsource(dat_source.parse))
+        self.assertIn('dat.v36.%s.json', inspect.getsource(dat_source.parse))
+        self.assertEqual(len(self.dat['Civs']), 63)
+        self.assertTrue(all(type(c.get('IconSet')) is int for c in self.dat['Civs']))
         self.assertEqual((du[4]['FrameDelay'], du[4]['AttackDelaySeconds']), (15, 0.35))
         self.assertEqual((du[79]['FrameDelay'], du[79]['AttackDelaySeconds']), (0, 0))
 
