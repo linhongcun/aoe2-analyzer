@@ -120,7 +120,7 @@ describe('Formation route URL protocol & legacy redirects', () => {
     const actionDefault = { kind: 'valid', values: { tight: false, field: false } } as const;
     const batchDefault = {
       kind: 'valid',
-      values: { total: 30, shift: 1, tier: 'base', hasExplicitTotal: false, hasExplicitShift: false, hasExplicitTier: false },
+      values: { total: 30, hasExplicitTotal: false },
     } as const;
     const queueDefault = { kind: 'default' } as const;
     expect(parseFormationsQuery('', civs)).toEqual({ kind: 'empty', age: ageDefault });

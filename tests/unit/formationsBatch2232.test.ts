@@ -2,15 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { civs, loadTrees } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
-import {
-  findFormationRoute,
-  projectFormationWithEnemy,
-  type FormationCatalog,
-} from '../../src/domain/civFormations';
-import {
-  allocateFormationBatchBaseline,
-  computeFormationShareTenths,
-} from '../../src/domain/formationBatchAlloc';
+import { findFormationRoute, projectFormationWithEnemy, type FormationCatalog } from '../../src/domain/civFormations';
+import { allocateFormationBatchBaseline, hamiltonBoundedExact } from '../../src/domain/formationBatchAlloc';
 import { billRosterFromQuotedLines, evaluateFormationBatch } from '../../src/domain/formationBatch';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
@@ -130,6 +123,51 @@ describe('同兵量两阶段注水均衡分配与受限让位池不变量', () =
     expect(checked).toBeGreaterThan(100);
   });
 
+  it('BigInt 分段水漫 R1 反例精确命中，随机有界用例与独立连续水漫 oracle 0 反例', () => {
+    expect(hamiltonBoundedExact(10, [1, 1, 1], [5, 2, 2], [10, 10, 10])).toEqual([5, 3, 2]);
+    expect(hamiltonBoundedExact(10, [1, 1, 1], [5, 2, 1], [10, 10, 10])).toEqual([5, 3, 2]);
+    expect(hamiltonBoundedExact(36, [4, 20, 240, 1], [1, 1, 1, 1], [21, 8, 9, 25])).toEqual([15, 8, 9, 4]);
+
+    const continuousWater = (budget: number, weights: readonly number[], mins: readonly number[], maxs: readonly number[]) => {
+      const sumAt = (lambda: number) => weights.reduce((sum, weight, index) => sum + Math.max(mins[index]!, Math.min(maxs[index]!, lambda * weight)), 0);
+      let lo = 0;
+      let hi = Math.max(...weights.map((weight, index) => maxs[index]! / weight));
+      for (let step = 0; step < 100; step += 1) {
+        const mid = (lo + hi) / 2;
+        if (sumAt(mid) <= budget) lo = mid;
+        else hi = mid;
+      }
+      return weights.map((weight, index) => Math.max(mins[index]!, Math.min(maxs[index]!, lo * weight)));
+    };
+
+    let seed = 2340;
+    const rand = (bound: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % bound;
+    };
+    for (let testIndex = 0; testIndex < 500; testIndex += 1) {
+      const m = 1 + rand(8);
+      const weights = Array.from({ length: m }, () => 1 + rand(500));
+      const mins = Array.from({ length: m }, () => 1 + rand(5));
+      const maxs = mins.map((min) => min + rand(31));
+      const minSum = mins.reduce((sum, value) => sum + value, 0);
+      const maxSum = maxs.reduce((sum, value) => sum + value, 0);
+      if (maxSum <= minSum) continue;
+      const budget = minSum + rand(maxSum - minSum + 1);
+      const out = hamiltonBoundedExact(budget, weights, mins, maxs);
+      const continuous = continuousWater(budget, weights, mins, maxs);
+      expect(
+        out.reduce((sum, value) => sum + value, 0),
+        `sum case ${testIndex}`,
+      ).toBe(budget);
+      out.forEach((qty, index) => {
+        expect(qty, `min case ${testIndex}.${index}`).toBeGreaterThanOrEqual(mins[index]!);
+        expect(qty, `max case ${testIndex}.${index}`).toBeLessThanOrEqual(maxs[index]!);
+        expect(Math.abs(qty - continuous[index]!), `water case ${testIndex}.${index}`).toBeLessThan(1 + 1e-8);
+      });
+    }
+  });
+
   it('拒绝重复 unitId、全锁余量与锁定超上限', () => {
     const dup = allocateFormationBatchBaseline(
       [
@@ -160,99 +198,88 @@ describe('同兵量两阶段注水均衡分配与受限让位池不变量', () =
   });
 });
 
-describe('核心标杆算例与边界核验', () => {
-  it('法兰克帝王 531+546：30/k=1、30/k=5、31、3、2 逐项精确吻合', () => {
-    const k1 = evaluateFormationBatch({ civ: 'Franks', age: 4, effectiveOurUnits: [531, 546], catalog });
-    expect(k1.pricingStatus).toBe('exact');
-    expect(k1.tiers.map((t) => t.id)).toEqual(['high', 'base', 'low']);
-    expect(k1.baseTier?.qtys).toEqual([15, 15]);
-    expect(k1.baseTier?.total).toEqual({ Food: 2025, Wood: 0, Gold: 375, Stone: 0 });
-    expect(k1.baseTier?.goldSharePct).toBe(15.625);
-    expect(k1.tiers[0]?.qtys).toEqual([16, 14]);
-    expect(k1.tiers[0]?.total).toEqual({ Food: 2000, Wood: 0, Gold: 400, Stone: 0 });
-    expect(k1.tiers[2]?.qtys).toEqual([14, 16]);
-    expect(k1.tiers[2]?.total).toEqual({ Food: 2050, Wood: 0, Gold: 350, Stone: 0 });
-
-    const k5 = evaluateFormationBatch({
-      civ: 'Franks',
-      age: 4,
-      effectiveOurUnits: [531, 546],
-      catalog,
-      batchQuery: {
-        kind: 'valid',
-        values: { total: 30, shift: 5, tier: 'low', hasExplicitTotal: true, hasExplicitShift: true, hasExplicitTier: true },
-      },
-    });
-    expect(k5.tiers.map((t) => t.total.Gold)).toEqual([500, 375, 250]);
-    expect(k5.activeTier?.qtys).toEqual([10, 20]);
-    expect(k5.activeTier?.deltaFromBase).toEqual({ Food: 125, Wood: 0, Gold: -125, Stone: 0 });
-
-    const n31 = evaluateFormationBatch({
-      civ: 'Franks',
-      age: 4,
-      effectiveOurUnits: [531, 546],
-      catalog,
-      batchQuery: { kind: 'valid', values: { total: 31, shift: 1, tier: 'base', hasExplicitTotal: true, hasExplicitShift: false, hasExplicitTier: false } },
-    });
-    expect(n31.baseTier?.qtys).toEqual([16, 15]);
-
-    const n3 = evaluateFormationBatch({
-      civ: 'Franks',
-      age: 4,
-      effectiveOurUnits: [531, 546],
-      catalog,
-      batchQuery: { kind: 'valid', values: { total: 3, shift: 1, tier: 'base', hasExplicitTotal: true, hasExplicitShift: false, hasExplicitTier: false } },
-    });
-    expect(n3.tiers.map((t) => t.id)).toEqual(['base', 'low']);
-    expect(n3.missingHighReason).toContain('另一行已到下限');
-
-    const n2 = evaluateFormationBatch({
-      civ: 'Franks',
-      age: 4,
-      effectiveOurUnits: [531, 546],
-      catalog,
-      batchQuery: { kind: 'valid', values: { total: 2, shift: 1, tier: 'base', hasExplicitTotal: true, hasExplicitShift: false, hasExplicitTier: false } },
-    });
-    expect(n2.maxShift).toBe(0);
-    expect(n2.hideShiftControl).toBe(true);
-    expect(n2.tiers.map((t) => t.id)).toEqual(['base']);
+describe('兵种职责固定配比核心标杆算例与边界核验', () => {
+  it('职责标杆：溅射 24+6、三行支点 14+14+2、前推支点、近战大象与溅射混合精确吻合', () => {
+    const alloc = (ids: readonly number[], total = 30) => {
+      const res = allocateFormationBatchBaseline(
+        ids.map((unitId) => ({ unitId, minQty: 1 })),
+        total,
+      );
+      expect(res.ok).toBe(true);
+      return res.ok ? res.qtys : [];
+    };
+    expect(alloc([359, 588])).toEqual([24, 6]);
+    expect(alloc([41, 588, 6])).toEqual([12, 6, 12]);
+    expect(alloc([559, 546, 331])).toEqual([14, 14, 2]);
+    expect(alloc([441, 5, 36])).toEqual([14, 14, 2]);
+    expect(alloc([2706, 331])).toEqual([28, 2]);
+    expect(alloc([1923, 1754])).toEqual([3, 27]);
+    expect(alloc([548, 359])).toEqual([3, 27]);
+    expect(alloc([1132, 359])).toEqual([10, 20]);
+    expect(alloc([1132, 875])).toEqual([15, 15]);
+    expect(alloc([1134, 875, 492])).toEqual([6, 12, 12]);
+    expect(alloc([359, 588, 1907])).toEqual([18, 6, 6]);
+    expect(alloc([359, 542, 588])).toEqual([16, 8, 6]);
+    expect(alloc([331, 548], 10)).toEqual([5, 5]);
+    expect(alloc([559, 331, 548])).toEqual([25, 2, 3]);
   });
 
-  it('图皮帝王 2581+359：k=1 仅 2 档并建议 k=2，k=4 省金 11+19 留余 1 且 PK 派 30', async () => {
-    const route = findFormationRoute('Tupi', 'tupi-blackwood-halberdier')!;
-    const k1 = evaluateFormationBatch({ civ: 'Tupi', age: 4, effectiveOurUnits: [2581, 359], catalog });
-    expect(k1.tiers.map((t) => t.id)).toEqual(['base', 'low']);
-    expect(k1.baseTier?.total).toEqual({ Food: 525, Wood: 695, Gold: 360, Stone: 0 });
-    expect(k1.baseTier?.totalDeliveredQty).toBe(31);
-    expect(k1.baseTier?.totalSurplusQty).toBe(1);
-    expect(k1.suggestedShiftK).toBe(2);
+  it('法兰克帝王 531+546：常规双野战行等权，30/31/3/2 逐项精确吻合', () => {
+    const base = evaluateFormationBatch({ civ: 'Franks', age: 4, effectiveOurUnits: [531, 546], catalog });
+    expect(base.pricingStatus).toBe('exact');
+    expect(base.rows?.map((row) => row.qty)).toEqual([15, 15]);
+    expect(base.totals).toEqual({ Food: 2025, Wood: 0, Gold: 375, Stone: 0 });
+    expect(base.goldSharePct).toBe(15.625);
 
-    const k4Bundle = (await projectFormationWithEnemy('Tupi', route, catalog, {
+    const at = (total: number) =>
+      evaluateFormationBatch({
+        civ: 'Franks',
+        age: 4,
+        effectiveOurUnits: [531, 546],
+        catalog,
+        batchQuery: { kind: 'valid', values: { total, hasExplicitTotal: total !== 30 } },
+      });
+    expect(at(31).rows?.map((row) => row.qty)).toEqual([16, 15]);
+    expect(at(3).rows?.map((row) => row.qty)).toEqual([2, 1]);
+    expect(at(2).rows?.map((row) => row.qty)).toEqual([1, 1]);
+    expect(at(1).inPlaceError).toMatchObject({ kind: 'total-out-of-range', minTotal: 2, suggestedTotal: 2 });
+    expect(at(1).rows).toBeNull();
+    expect(at(1).totals).toBeNull();
+  });
+
+  it('图皮帝王 2581+359：30 名 15+15，首行交付 16、实际训练 31、多 1 留队且 PK 只派 30', async () => {
+    const route = findFormationRoute('Tupi', 'tupi-blackwood-halberdier')!;
+    const evalOnly = evaluateFormationBatch({ civ: 'Tupi', age: 4, effectiveOurUnits: [2581, 359], catalog });
+    expect(evalOnly.rows?.map((row) => row.qty)).toEqual([15, 15]);
+    expect(evalOnly.totals).toEqual({ Food: 525, Wood: 695, Gold: 360, Stone: 0 });
+    expect(evalOnly.rows?.[0]).toMatchObject({ billedBatches: 8, deliveredQty: 16, surplusQty: 1 });
+    expect(evalOnly.totalDeliveredQty).toBe(31);
+    expect(evalOnly.totalSurplusQty).toBe(1);
+
+    const bundle = (await projectFormationWithEnemy('Tupi', route, catalog, {
       enemy: { mode: 'specific', civ: 'Franks', age: 4, mainUnitId: 569, partnerMode: 'none', testSeenOnly: false },
-      batchQuery: {
-        kind: 'valid',
-        values: { total: 30, shift: 4, tier: 'low', hasExplicitTotal: true, hasExplicitShift: true, hasExplicitTier: true },
-      },
+      includeBatch: true,
     }))!;
-    const active = k4Bundle.batch!.evaluation.activeTier!;
-    expect(active.qtys).toEqual([11, 19]);
-    expect(active.total).toEqual({ Food: 665, Wood: 715, Gold: 270, Stone: 0 });
-    expect(active.rows[0]?.billedBatches).toBe(6);
-    expect(active.rows[0]?.deliveredQty).toBe(12);
-    expect(active.rows[0]?.surplusQty).toBe(1);
-    expect(active.totalDeliveredQty).toBe(31);
-    expect(k4Bundle.batch!.duel.aFieldTotal).toBe(30);
-    const decoded = decodeMixedDuel(new URLSearchParams(k4Bundle.batch!.duel.href!.split('?')[1]!));
+    expect(bundle.batch!.duel.aFieldTotal).toBe(30);
+    const decoded = decodeMixedDuel(new URLSearchParams(bundle.batch!.duel.href!.split('?')[1]!));
     expect(decoded.errors).toEqual([]);
     expect(decoded.input.a.rows).toEqual([
-      { uid: '2581', qty: '11' },
-      { uid: '359', qty: '19' },
+      { uid: '2581', qty: '15' },
+      { uid: '359', qty: '15' },
     ]);
   });
 
-  it('土耳其帝王 330+5+36：免费化学 47 不入 trainTotal techs，锁 36=9 得 11+10+9 / 11+11+9，n=10 原位报错', async () => {
+  it('土耳其帝王 330+5+36：免费化学不入 trainTotal techs，锁 36=9 保持职责再分配，n=10 原位报错', async () => {
     const route = findFormationRoute('Turks', 'turks-hussar-handcannon')!;
-    const enemy = { mode: 'specific' as const, civ: 'Franks', age: 4 as const, mainUnitId: 569, partnerMode: 'known' as const, partnerUnitId: 6, testSeenOnly: false };
+    const enemy = {
+      mode: 'specific' as const,
+      civ: 'Franks',
+      age: 4 as const,
+      mainUnitId: 569,
+      partnerMode: 'known' as const,
+      partnerUnitId: 6,
+      testSeenOnly: false,
+    };
     const unlocked = (await projectFormationWithEnemy('Turks', route, catalog, {
       enemy,
       selection: { act: [330, 5, 36] },
@@ -260,61 +287,57 @@ describe('核心标杆算例与边界核验', () => {
     }))!;
     expect(unlocked.batch!.evaluation.freeUnlocks.map((u) => u.techId)).toEqual([47]);
     expect(unlocked.batch!.trainTotal.techIds).toEqual([]);
-    expect(unlocked.batch!.evaluation.baseTier?.qtys).toEqual([10, 10, 10]);
+    expect(unlocked.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([14, 14, 2]);
 
     const locked30 = (await projectFormationWithEnemy('Turks', route, catalog, {
       enemy,
       selection: { act: [330, 5, 36] },
-      batchQuery: {
-        kind: 'valid',
-        values: { total: 30, shift: 1, tier: 'base', locks: [{ uid: 36, qty: 9 }], hasExplicitTotal: true, hasExplicitShift: false, hasExplicitTier: false },
-      },
+      batchQuery: { kind: 'valid', values: { total: 30, locks: [{ uid: 36, qty: 9 }], hasExplicitTotal: true } },
+      includeBatch: true,
     }))!;
-    expect(locked30.batch!.evaluation.baseTier?.qtys).toEqual([11, 10, 9]);
-    expect(locked30.batch!.evaluation.tiers.map((t) => t.qtys)).toEqual([
-      [12, 9, 9],
-      [11, 10, 9],
-      [10, 11, 9],
-    ]);
+    expect(locked30.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([11, 10, 9]);
 
     const locked31 = (await projectFormationWithEnemy('Turks', route, catalog, {
       enemy,
       selection: { act: [330, 5, 36] },
-      batchQuery: {
-        kind: 'valid',
-        values: { total: 31, shift: 1, tier: 'base', locks: [{ uid: 36, qty: 9 }], hasExplicitTotal: true, hasExplicitShift: false, hasExplicitTier: false },
-      },
+      batchQuery: { kind: 'valid', values: { total: 31, locks: [{ uid: 36, qty: 9 }], hasExplicitTotal: true } },
+      includeBatch: true,
     }))!;
-    expect(locked31.batch!.evaluation.baseTier?.qtys).toEqual([11, 11, 9]);
+    expect(locked31.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([11, 11, 9]);
 
     const locked10 = (await projectFormationWithEnemy('Turks', route, catalog, {
       enemy,
       selection: { act: [330, 5, 36] },
-      batchQuery: {
-        kind: 'valid',
-        values: { total: 10, shift: 1, tier: 'base', locks: [{ uid: 36, qty: 9 }], hasExplicitTotal: true, hasExplicitShift: false, hasExplicitTier: false },
-      },
+      batchQuery: { kind: 'valid', values: { total: 10, locks: [{ uid: 36, qty: 9 }], hasExplicitTotal: true } },
+      includeBatch: true,
     }))!;
     expect(locked10.batch!.evaluation.linkError).toBeNull();
     expect(locked10.batch!.evaluation.inPlaceError?.kind).toBe('total-out-of-range');
     expect(locked10.batch!.evaluation.inPlaceError?.suggestedTotal).toBe(11);
+    expect(locked10.batch!.evaluation.rows).toBeNull();
   });
 
-  it('零金/同金/3行平局原序决胜/付费解锁门控/马普切1380估算降级/撒克逊巨投/121名回落', async () => {
+  it('零金、同金平局原序、多行原行序、付费解锁门控、马普切1380估算降级、撒克逊巨投与 121 名回落', async () => {
     const incas = evaluateFormationBatch({ civ: 'Incas', age: 4, effectiveOurUnits: [359, 185], catalog });
-    expect(incas.baseTier?.total).toEqual({ Food: 892.5, Wood: 750, Gold: 0, Stone: 0 });
-    expect(incas.tiers.length).toBe(1);
-    expect(incas.hideShiftControl).toBe(true);
+    expect(incas.rows?.map((row) => row.qty)).toEqual([15, 15]);
+    expect(incas.totals).toEqual({ Food: 892.5, Wood: 750, Gold: 0, Stone: 0 });
 
     const muisca = evaluateFormationBatch({ civ: 'Muisca', age: 4, effectiveOurUnits: [492, 2587], catalog });
-    expect(muisca.baseTier?.total.Gold).toBe(1350);
-    expect(muisca.tiers.length).toBe(1);
+    expect(muisca.rows?.map((row) => row.qty)).toEqual([15, 15]);
+    expect(muisca.totals?.Gold).toBe(1350);
 
-    const byz = evaluateFormationBatch({ civ: 'Byzantines', age: 4, effectiveOurUnits: [553, 359, 6], catalog });
-    expect(byz.tiers[0]?.donorUnitId).toBe(359);
-    expect(byz.tiers[0]?.receiverUnitId).toBe(553);
-    expect(byz.tiers[2]?.donorUnitId).toBe(553);
-    expect(byz.tiers[2]?.receiverUnitId).toBe(359);
+    const byz = evaluateFormationBatch({
+      civ: 'Byzantines',
+      age: 4,
+      effectiveOurUnits: [553, 359, 6],
+      catalog,
+      batchQuery: { kind: 'valid', values: { total: 31, hasExplicitTotal: true } },
+    });
+    expect(byz.rows?.map((row) => [row.unitId, row.qty])).toEqual([
+      [553, 11],
+      [359, 10],
+      [6, 10],
+    ]);
 
     const spanishRoute = findFormationRoute('Spanish', 'handcannon-halberdier')!;
     const enemyFranks = { mode: 'specific' as const, civ: 'Franks', age: 4 as const, mainUnitId: 569, partnerMode: 'none' as const, testSeenOnly: false };
@@ -326,7 +349,8 @@ describe('核心标杆算例与边界核验', () => {
 
     const spUnlocked = (await projectFormationWithEnemy('Spanish', spanishRoute, catalog, {
       enemy: enemyFranks,
-      batchQuery: { kind: 'valid', values: { total: 30, shift: 1, tier: 'base', unlockTechIds: [47], hasExplicitTotal: false, hasExplicitShift: false, hasExplicitTier: false } },
+      batchQuery: { kind: 'valid', values: { total: 30, unlockTechIds: [47], hasExplicitTotal: false } },
+      includeBatch: true,
     }))!;
     expect(spUnlocked.batch!.evaluation.pricingStatus).toBe('exact');
     expect(spUnlocked.batch!.trainTotal.techIds).toContain(47);
@@ -336,7 +360,8 @@ describe('核心标杆算例与边界核验', () => {
     const mapucheRoute = findFormationRoute('Mapuche', 'mapuche-imperial-bolas-hold')!;
     const mapEst = (await projectFormationWithEnemy('Mapuche', mapucheRoute, catalog, {
       enemy: enemyFranks,
-      batchQuery: { kind: 'valid', values: { total: 30, shift: 1, tier: 'base', costTechIds: [1380], hasExplicitTotal: false, hasExplicitShift: false, hasExplicitTier: false } },
+      batchQuery: { kind: 'valid', values: { total: 30, costTechIds: [1380], hasExplicitTotal: false } },
+      includeBatch: true,
     }))!;
     expect(mapEst.batch!.evaluation.pricingStatus).toBe('estimate');
     expect(mapEst.batch!.trainTotal.href).toBeUndefined();
@@ -346,23 +371,38 @@ describe('核心标杆算例与边界核验', () => {
     const saxonRoute = findFormationRoute('Saxons', 'saxons-retainer-tower')!;
     const saxon = (await projectFormationWithEnemy('Saxons', saxonRoute, catalog, { enemy: enemyFranks, includeBatch: true }))!;
     expect(saxon.batch!.duel.trebuchetExcluded).toBe(true);
-    expect(saxon.batch!.duel.aFieldTotal).toBe(15);
+    expect(saxon.batch!.duel.aFieldTotal).toBe(28);
     expect(saxon.batch!.duel.label).toBe('仅测野战单位');
     expect(saxon.batch!.trainTotal.rows).toEqual([
-      { unitId: 2706, qty: 15 },
-      { unitId: 331, qty: 15 },
+      { unitId: 2706, qty: 28 },
+      { unitId: 331, qty: 2 },
     ]);
 
     const franksRoute = findFormationRoute('Franks', 'franks-throwing-axeman-light-cav')!;
     const big121 = (await projectFormationWithEnemy('Franks', franksRoute, catalog, {
       enemy: enemyFranks,
-      batchQuery: { kind: 'valid', values: { total: 121, shift: 1, tier: 'base', hasExplicitTotal: true, hasExplicitShift: false, hasExplicitTier: false } },
+      batchQuery: { kind: 'valid', values: { total: 121, hasExplicitTotal: true } },
+      includeBatch: true,
     }))!;
     expect(big121.batch!.duel.href).toBeDefined();
     expect(big121.batch!.duel.fastFallbackNotice).toContain('121 名');
 
     const zeroCostBill = billRosterFromQuotedLines(
-      [{ unitId: 1, unitZh: '零费兵', trainCount: 1, cost: { Food: 0, Wood: 0, Gold: 0, Stone: 0 }, notes: [], pricingProblems: [], status: 'ok', reason: '', needUnlockId: null, unlockName: '', unlockSelectable: false }],
+      [
+        {
+          unitId: 1,
+          unitZh: '零费兵',
+          trainCount: 1,
+          cost: { Food: 0, Wood: 0, Gold: 0, Stone: 0 },
+          notes: [],
+          pricingProblems: [],
+          status: 'ok',
+          reason: '',
+          needUnlockId: null,
+          unlockName: '',
+          unlockSelectable: false,
+        },
+      ],
       [30],
       [{ unitId: 1, minQty: 1 }],
       30,
@@ -372,7 +412,7 @@ describe('核心标杆算例与边界核验', () => {
 });
 
 describe('全库 56 文明 286 完整组不变量扫描', () => {
-  it('全部 286 完整组 × 4 场景：整数和、千分比、快算 vs evaluateTrainTotal 0 偏差、三工具编解码 0 失败', async () => {
+  it('全部 286 完整组 × 4 场景：整数和、千分比、原行序、快算 vs evaluateTrainTotal 0 偏差、三工具编解码 0 失败', async () => {
     expect(civFormationContent.length).toBe(56);
     let groups = 0;
     let cases = 0;
@@ -386,13 +426,10 @@ describe('全库 56 文明 286 完整组不变量扫描', () => {
           const unitIds = [...new Set([...route.units.core, ...group])];
           const probe = evaluateFormationBatch({ civ: civEntry.civ, age: route.age, effectiveOurUnits: unitIds, catalog });
           const unlockTechIds = probe.requiredUnlocks.filter((u) => u.selectable).map((u) => u.techId);
+          const totals = [...new Set([probe.minTotal, 30, 31, 200])];
+          while (totals.length < 4) totals.push(totals[totals.length - 1]!);
 
-          for (const [total, shift] of [
-            [30, 1],
-            [31, 1],
-            [30, 5],
-            [200, 1],
-          ] as const) {
+          for (const total of totals) {
             cases += 1;
             const res = evaluateFormationBatch({
               civ: civEntry.civ,
@@ -403,42 +440,32 @@ describe('全库 56 文明 286 完整组不变量扫描', () => {
                 kind: 'valid',
                 values: {
                   total,
-                  shift,
-                  tier: 'base',
                   hasExplicitTotal: total !== 30,
-                  hasExplicitShift: shift !== 1,
-                  hasExplicitTier: false,
                   ...(unlockTechIds.length ? { unlockTechIds } : {}),
                 },
               },
             });
-            expect(res.pricingStatus, `${civEntry.civ}|${route.id}|${total}/${shift}`).toBe('exact');
+            expect(res.pricingStatus, `${civEntry.civ}|${route.id}|${total}`).toBe('exact');
             expect(res.linkError).toBeNull();
+            expect(res.allocation.ok).toBe(true);
+            expect(res.rows).not.toBeNull();
+            expect(res.rows!.map((row) => row.unitId)).toEqual(unitIds);
+            expect(res.rows!.reduce((sum, row) => sum + row.qty, 0)).toBe(total);
+            expect(res.rows!.every((row) => row.qty >= row.minQty)).toBe(true);
+            expect(res.rows!.reduce((sum, row) => sum + row.shareTenths, 0)).toBe(1000);
 
-            for (const tier of res.tiers) {
-              expect(tier.qtys.reduce((a, b) => a + b, 0)).toBe(total);
-              const tenths = computeFormationShareTenths(tier.qtys, total);
-              expect(tenths.reduce((a, b) => a + b, 0)).toBe(1000);
-
-              const ref = evaluateTrainTotal(catalog, {
-                civ: civEntry.civ,
-                age: route.age,
-                ageRaw: null,
-                techs: [...res.activePaidUnlockIds],
-                rows: tier.rows.map((r) => ({ unit: r.unitId, qty: String(r.qty) })),
-              });
-              expect(ref.invalidTechIds).toEqual([]);
-              expect(tier.total.Food).toBe(ref.total.Food ?? 0);
-              expect(tier.total.Wood).toBe(ref.total.Wood ?? 0);
-              expect(tier.total.Gold).toBe(ref.total.Gold ?? 0);
-              expect(tier.total.Stone).toBe(ref.total.Stone ?? 0);
-            }
-
-            const high = res.tiers.find((t) => t.id === 'high');
-            const base = res.tiers.find((t) => t.id === 'base')!;
-            const low = res.tiers.find((t) => t.id === 'low');
-            if (high) expect(high.total.Gold).toBeGreaterThan(base.total.Gold);
-            if (low) expect(low.total.Gold).toBeLessThan(base.total.Gold);
+            const ref = evaluateTrainTotal(catalog, {
+              civ: civEntry.civ,
+              age: route.age,
+              ageRaw: null,
+              techs: [...res.activePaidUnlockIds],
+              rows: res.rows!.map((r) => ({ unit: r.unitId, qty: String(r.qty) })),
+            });
+            expect(ref.invalidTechIds).toEqual([]);
+            expect(res.totals!.Food).toBe(ref.total.Food ?? 0);
+            expect(res.totals!.Wood).toBe(ref.total.Wood ?? 0);
+            expect(res.totals!.Gold).toBe(ref.total.Gold ?? 0);
+            expect(res.totals!.Stone).toBe(ref.total.Stone ?? 0);
           }
 
           const enemyCiv = civEntry.civ === 'Franks' ? 'Japanese' : 'Franks';
@@ -450,14 +477,11 @@ describe('全库 56 文明 286 完整组不变量扫描', () => {
               kind: 'valid',
               values: {
                 total: 30,
-                shift: 1,
-                tier: 'base',
                 hasExplicitTotal: false,
-                hasExplicitShift: false,
-                hasExplicitTier: false,
                 ...(unlockTechIds.length ? { unlockTechIds } : {}),
               },
             },
+            includeBatch: true,
           }))!;
           expect(projected.batch!.trainTotal.href, `${civEntry.civ}|${route.id}`).toBeDefined();
           expect(projected.batch!.duel.href, `${civEntry.civ}|${route.id}`).toBeDefined();

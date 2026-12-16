@@ -1,10 +1,11 @@
 import type { RefObject } from 'react';
-import type { DirectedFormationProjection, FormationCatalog } from '../../../domain/civFormations';
+import type { DirectedFormationProjection, FormationCatalog, LowTierGoldWarning } from '../../../domain/civFormations';
 import { Icon } from '../../../shared/ui/Icon';
 
 interface FormationAdviceCardProps {
   readonly directed: DirectedFormationProjection;
   readonly catalog: FormationCatalog;
+  readonly lowTierGoldWarning?: LowTierGoldWarning;
   readonly headingRef?: RefObject<HTMLHeadingElement>;
   readonly announcement: string;
   readonly onAdopt: () => void;
@@ -18,6 +19,7 @@ interface FormationAdviceCardProps {
 export function FormationAdviceCard({
   directed,
   catalog,
+  lowTierGoldWarning,
   headingRef,
   announcement,
   onAdopt,
@@ -98,9 +100,20 @@ export function FormationAdviceCard({
         </div>
       )}
 
+      {lowTierGoldWarning?.active && lowTierGoldWarning.warn && (
+        <div id="fm-low-tier-gold-warn" className="fm-low-tier-gold-warn" role="status" data-testid="fm-low-tier-gold-warn">
+          <Icon name="triangle-alert" aria-hidden="true" />
+          <p>
+            <b>当前为缺金 / 断金档。</b>
+            {directed.adopted ? '已选调整需要额外耗金。' : '采纳此调整需额外耗金。'}
+            {!directed.adopted && lowTierGoldWarning.hasTightFallback ? '可先看「金紧或来不及」。' : ''}
+          </p>
+        </div>
+      )}
+
       <div className="fm-advice-actions">
         {hasRowChange && !tight && !directed.adopted && (
-          <button type="button" className="fm-hero-btn fm-hero-btn-primary" data-testid="fm-adopt-proposal" aria-pressed="false" onClick={onAdopt}>
+          <button type="button" className="fm-hero-btn fm-hero-btn-primary" data-testid="fm-adopt-proposal" aria-pressed="false" aria-describedby={lowTierGoldWarning?.active && lowTierGoldWarning.warn && !directed.adopted ? 'fm-low-tier-gold-warn' : undefined} onClick={onAdopt}>
             选用调整
           </button>
         )}

@@ -1,11 +1,33 @@
 import { expect, type Page } from '@playwright/test';
 
-/** 计算给定总兵量下各行的基准整数配比字符串（原行序均分，余数顺次补 1）。 */
-export function expectedBaselineQtys(rowCount: number, total = 30): string[] {
-  if (rowCount <= 0) return [];
-  const base = Math.floor(total / rowCount);
-  const extra = total % rowCount;
-  return Array.from({ length: rowCount }, (_, idx) => String(base + (idx < extra ? 1 : 0)));
+const SPECIAL_BASELINE_QTYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  '1134,492': ['10', '20'],
+  '441,5,36': ['14', '14', '2'],
+  '330,5,36': ['14', '14', '2'],
+  '569,5,36': ['14', '14', '2'],
+  '359,5,36': ['14', '14', '2'],
+  '1946,542': ['20', '10'],
+  '359,542': ['20', '10'],
+  '2706,331': ['28', '2'],
+  '2712,588,6': ['12', '6', '12'],
+});
+const ROLE_BOUND_UNIT_IDS = new Set([239, 558, 1132, 1134, 279, 542, 280, 588, 1904, 1907, 331, 36, 1709, 1942, 548, 1923]);
+
+/** 按兵种职责基准表读取 30 名预期配比；普通全野战组合保持均分，特殊配比逐组显式登记。 */
+export function expectedBaselineQtys(unitIds: readonly (number | string)[], total = 30): string[] {
+  const ids = unitIds.map((id) => Number(id));
+  if (ids.length <= 0 || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) return [];
+  if (ids.length === 1) return [String(total)];
+  const key = ids.join(',');
+  const special = SPECIAL_BASELINE_QTYS[key];
+  if (special) {
+    if (total !== 30) throw new Error(`缺少 ${key} 在 ${total} 名下的独立预期配比`);
+    return [...special];
+  }
+  if (ids.some((id) => ROLE_BOUND_UNIT_IDS.has(id))) throw new Error(`缺少 ${key} 的独立职责配比预期`);
+  const base = Math.floor(total / ids.length);
+  const extra = total % ids.length;
+  return Array.from({ length: ids.length }, (_, idx) => String(base + (idx < extra ? 1 : 0)));
 }
 
 /** 若当前路线处于付费解锁门控态，先断言阻断，再点选「假设已研究{科技名}」解锁。 */

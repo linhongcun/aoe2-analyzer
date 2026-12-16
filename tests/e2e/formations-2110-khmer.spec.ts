@@ -21,8 +21,8 @@ const EXPECTED = [
   {
     id: HUSSAR_ID,
     duelRows: [
-      { uid: '441', qty: '15' },
-      { uid: '542', qty: '15' },
+      { uid: '441', qty: '20' },
+      { uid: '542', qty: '10' },
     ],
     productionRows: [
       { unit: 441, building: 101, count: '1' },
@@ -32,8 +32,8 @@ const EXPECTED = [
   {
     id: ELEPHANT_ID,
     duelRows: [
-      { uid: '1134', qty: '15' },
-      { uid: '6', qty: '15' },
+      { uid: '1134', qty: '10' },
+      { uid: '6', qty: '20' },
     ],
     productionRows: [
       { unit: 1134, building: 101, count: '1' },
@@ -43,8 +43,8 @@ const EXPECTED = [
   {
     id: HALBERDIER_ID,
     duelRows: [
-      { uid: '359', qty: '15' },
-      { uid: '542', qty: '15' },
+      { uid: '359', qty: '20' },
+      { uid: '542', qty: '10' },
     ],
     productionRows: [
       { unit: 359, building: 12, count: '1' },
@@ -216,8 +216,8 @@ test('高棉三卡双工具帝王混编顺序与持续生产建筑行精确回�
   expectKhmerQueries({ duel: `#/duel?${hashParams(page).toString()}`, production: actions.production }, EXPECTED[2]);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '542');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('20');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
   await page.goBack();
   await expect(page.locator('#fm-production-confirm')).toBeVisible();
 

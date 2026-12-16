@@ -35,6 +35,7 @@ const BASELINE_SERJEANT: CivFormationRoute = {
 
   playbook: 'imperial-main-force',
   when: '有前线石料才升卫兵、沿城楼续兵。轻骑找侧路，巨投另占城堡。缺石已有骑士与弩且锁子甲就绪，可转原单重装骑士加劲弩，别假设有翼骑。',
+  goldTier: 'balanced',
 };
 
 function requireSicilians() {
@@ -91,7 +92,8 @@ describe('Sicilians donjon and cavalier-arbalester formations', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2113,
-    });
+      goldTier: 'balanced',
+});
     expect(cavalier).toEqual({
       id: CAVALIER_ID,
       title: CAVALIER_TITLE,
@@ -102,7 +104,8 @@ describe('Sicilians donjon and cavalier-arbalester formations', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2113,
-    });
+      goldTier: 'high',
+});
     expect([DONJON_WEAKNESS.length, CAVALIER_TITLE.length, CAVALIER_WEAKNESS.length]).toEqual([50, 15, 48]);
     expect('buildings' in cavalier).toBe(false);
     expect('candidate' in cavalier).toBe(false);

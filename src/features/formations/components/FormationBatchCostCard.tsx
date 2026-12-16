@@ -2,11 +2,7 @@ import { useRef, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { DATA_PATCH } from '../../../data/sources';
-import type {
-  BatchTrainTotalAction,
-  FormationBatchEvaluation,
-  FormationEntityLink,
-} from '../../../domain/civFormations';
+import type { BatchTrainTotalAction, FormationBatchEvaluation, FormationEntityLink } from '../../../domain/civFormations';
 import { FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
 import type { Cost } from '../../../domain/types';
 import { RK, StatIcon } from '../../../shared/ui/art';
@@ -56,6 +52,7 @@ interface FormationBatchCostCardProps {
   readonly onToggleUnlockTech: (techId: number, zh: string) => void;
   readonly onToggleCostTech: (techId: number, zh: string) => void;
   readonly onEntityClick: RememberEntityFn;
+  readonly announcement: string;
 }
 
 export function FormationBatchCostCard({
@@ -75,10 +72,14 @@ export function FormationBatchCostCard({
   onToggleUnlockTech,
   onToggleCostTech,
   onEntityClick,
+  announcement,
 }: FormationBatchCostCardProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const civZh = civByEn(civ)?.zh ?? civ;
-  const activeTier = evaluation.activeTier;
+  const rows = evaluation.rows;
+  const totals = evaluation.totals;
+  const totalDeliveredQty = rows?.reduce((sum, row) => sum + row.deliveredQty, 0) ?? 0;
+  const totalSurplusQty = rows?.reduce((sum, row) => sum + row.surplusQty, 0) ?? 0;
   const detailsId = `formation-${routeId}-batch-cost-details`;
   const toggleId = `formation-${routeId}-batch-cost-toggle`;
   const canLinkTrainTotal = Boolean(trainTotal.href && !hasLocalDraftError && !projectionPending);
@@ -174,6 +175,14 @@ export function FormationBatchCostCard({
         </div>
       )}
 
+      {evaluation.freeGoldTechHints.length > 0 && (
+        <div className="fm-free-gold-notes" data-testid="fm-cost-free-gold-notes">
+          {evaluation.freeGoldTechHints.map((hint) => (
+            <p key={hint.techId}>{hint.text}</p>
+          ))}
+        </div>
+      )}
+
       {projectionPending ? (
         <div className="fm-batch-pending" role="status" data-testid="fm-cost-pending">
           <p>正在核对兵种和训练费…</p>
@@ -210,7 +219,7 @@ export function FormationBatchCostCard({
       ) : evaluation.pricingStatus === 'estimate' ? (
         <div className="fm-estimate-box" data-testid="fm-batch-estimate">
           <h5>训练费估算</h5>
-          <p className="fm-estimate-lead">含未完整核实的费用减免或科技效果，暂不提供整队精确总额、用金占比和高低档。</p>
+          <p className="fm-estimate-lead">含未完整核实的费用减免或科技效果，暂不提供整队精确总额。</p>
           {evaluation.estimateProblems.length > 0 && (
             <ul className="fm-estimate-problems">
               {evaluation.estimateProblems.map((prob) => (
@@ -218,9 +227,9 @@ export function FormationBatchCostCard({
               ))}
             </ul>
           )}
-          {activeTier && (
+          {rows && (
             <ul className="fm-estimate-subtotals">
-              {activeTier.rows.map((row) => {
+              {rows.map((row) => {
                 const entity: FormationEntityLink = {
                   id: row.unitId,
                   kind: 'unit',
@@ -231,7 +240,13 @@ export function FormationBatchCostCard({
                   <li key={row.unitId}>
                     <span>
                       {row.unitZh} <span className="num nw">{row.qty} 名</span>：
-                      {row.subtotal ? <>已知小计 <CostInline cost={row.subtotal} /></> : '单价未核实'}
+                      {row.subtotal ? (
+                        <>
+                          已知小计 <CostInline cost={row.subtotal} />
+                        </>
+                      ) : (
+                        '单价未核实'
+                      )}
                     </span>
                     <Link
                       className="fm-inline-link"
@@ -266,27 +281,31 @@ export function FormationBatchCostCard({
             </div>
           )}
         </div>
-      ) : activeTier ? (
+      ) : rows && totals ? (
         <>
+          {totalDraftError && (
+            <p className="fm-cost-stale-note" data-testid="fm-cost-stale-note">
+              下方费用仍按上次有效的 <span className="num nw">{evaluation.total} 名</span>计算。
+            </p>
+          )}
           <div className="fm-cost-res-grid" data-testid="fm-batch-cost-totals">
-            {RESOURCES.filter((key) => key !== 'Stone' || activeTier.total.Stone > 0).map((key) => (
+            {RESOURCES.filter((key) => key !== 'Stone' || totals.Stone > 0).map((key) => (
               <div className={`fm-cost-res-item is-res-${key.toLowerCase()}`} key={key}>
                 <span className="fm-cost-res-label">
                   <StatIcon k={RK[key] ?? ''} t="" />
                   {RES_LABEL[key]}
                 </span>
                 <b className="fm-cost-res-num num nw" data-testid={`fm-batch-total-${key.toLowerCase()}`}>
-                  {fmtVal(activeTier.total[key])} {RES_SHORT[key]}
+                  {fmtVal(totals[key])} {RES_SHORT[key]}
                 </b>
               </div>
             ))}
           </div>
 
-          {activeTier.totalSurplusQty > 0 && (
+          {totalSurplusQty > 0 && (
             <p className="fm-surplus-banner" data-testid="fm-cost-surplus-note">
-              目标 <span className="num nw">{evaluation.total} 名</span>，实际训练{' '}
-              <span className="num nw">{activeTier.totalDeliveredQty} 名</span>。多出的{' '}
-              <span className="num nw">{activeTier.totalSurplusQty} 名</span>留队，不进 PK。
+              目标 <span className="num nw">{evaluation.total} 名</span>，实际训练 <span className="num nw">{totalDeliveredQty} 名</span>。多出的{' '}
+              <span className="num nw">{totalSurplusQty} 名</span>留队，不进 PK。
             </p>
           )}
 
@@ -338,14 +357,7 @@ export function FormationBatchCostCard({
               data-testid="fm-train-total-link"
               to={trainTotal.href}
               onClick={(event) =>
-                onEntityClick(
-                  event,
-                  civ,
-                  routeId,
-                  { id: 0, kind: 'unit', zh: '核对训练总价', href: trainTotal.href! },
-                  trainTotal.href,
-                  'fm-train-total',
-                )
+                onEntityClick(event, civ, routeId, { id: 0, kind: 'unit', zh: '核对训练总价', href: trainTotal.href! }, trainTotal.href, 'fm-train-total')
               }
             >
               <Icon name="calculator" />
@@ -371,27 +383,31 @@ export function FormationBatchCostCard({
                 适用条件：<span className="num nw">DE {DATA_PATCH.build}</span> · {civZh} · {AGE_FULL[evaluation.age]}
                 {evaluation.freeUnlocks.length > 0 ? ` · 免费：${evaluation.freeUnlocks.map((u) => u.zh).join('、')}` : ''}
                 {evaluation.activePaidUnlockIds.length > 0
-                  ? ` · 已假设研究：${evaluation.requiredUnlocks.filter((u) => u.selected).map((u) => u.zh).join('、')}`
+                  ? ` · 已假设研究：${evaluation.requiredUnlocks
+                      .filter((u) => u.selected)
+                      .map((u) => u.zh)
+                      .join('、')}`
                   : ''}
                 {evaluation.activeCostTechIds.length > 0
-                  ? ` · 已计科技：${evaluation.costTechOptions.filter((c) => c.selected).map((c) => c.zh).join('、')}`
+                  ? ` · 已计科技：${evaluation.costTechOptions
+                      .filter((c) => c.selected)
+                      .map((c) => c.zh)
+                      .join('、')}`
                   : ''}
               </p>
               <ul className="fm-batch-line-list">
-                {activeTier.rows.map((row) => (
+                {rows.map((row) => (
                   <li className="fm-batch-line-item" key={row.unitId} data-testid={`fm-cost-line-${row.unitId}`}>
                     <div className="fm-batch-line-head">
                       <b>{row.unitZh}</b>
                       <CostInline cost={row.subtotal} />
                     </div>
                     <p>
-                      目标 <span className="num nw">{row.qty} 名</span>，每批{' '}
-                      <span className="num nw">{row.trainCount} 名</span>，每批{' '}
+                      目标 <span className="num nw">{row.qty} 名</span>，每批 <span className="num nw">{row.trainCount} 名</span>，每批{' '}
                       <CostInline cost={row.unitBatchCost} />。
                     </p>
                     <p>
-                      实付 <span className="num nw">{row.billedBatches} 批</span>，产出{' '}
-                      <span className="num nw">{row.deliveredQty} 名</span>，留余{' '}
+                      实付 <span className="num nw">{row.billedBatches} 批</span>，产出 <span className="num nw">{row.deliveredQty} 名</span>，留余{' '}
                       <span className="num nw">{row.surplusQty} 名</span>。
                     </p>
                     {row.notes.length > 0 && <p className="fm-batch-line-notes">{row.notes.join(' ')}</p>}
@@ -403,6 +419,10 @@ export function FormationBatchCostCard({
           </div>
         </>
       ) : null}
+
+      <span className="sr-only" role="status" aria-live="polite" data-testid="fm-batch-live">
+        {announcement}
+      </span>
     </section>
   );
 }

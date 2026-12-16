@@ -32,7 +32,7 @@ function canonical(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
-        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue'].includes(key))
+        .filter(([key]) => !['playbook', 'when', 'keepOrStop', 'next', 'civNote', 'priorTechs', 'reviewIssue', 'goldTier', 'choiceGoldTiers', 'goldTierGaps', 'batchRoleOverrides'].includes(key))
         .map(([key, item]) => [key, canonical(item)]),
     );
   }
@@ -115,7 +115,8 @@ describe('Muisca arbalester front-line choice clarification', () => {
 
       playbook: 'imperial-main-force',
       when: '有弓才接劲弩，敌重骑护弓让神庙护卫在前。能绕弓炮时才用蔷琵替护卫，敌重骑封侧就收回。别按满远防算劲弩。',
-    });
+      goldTier: 'high',
+});
     expect(skirmisher).toEqual({
       id: SKIRMISHER_ID,
       title: '劲弩手＋精锐掷矛手',
@@ -125,7 +126,8 @@ describe('Muisca arbalester front-line choice clarification', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2108,
-    });
+      goldTier: 'balanced',
+});
     expect(champi).toEqual({
       id: CHAMPI_ID,
       title: '精锐蔷琵战士',
@@ -135,7 +137,8 @@ describe('Muisca arbalester front-line choice clarification', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2108,
-    });
+      goldTier: 'balanced',
+});
     expect([TARGET_TITLE, TARGET_WEAKNESS].map((text) => text.length)).toEqual([17, 55]);
     expect([target.candidate, target.techs, target.buildings]).toEqual([undefined, undefined, undefined]);
     for (const route of entry.routes) expect(route.candidate).toBeUndefined();

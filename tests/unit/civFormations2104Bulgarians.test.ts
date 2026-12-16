@@ -38,6 +38,8 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     reviewIssue: 2104,
+    goldTier: 'balanced',
+    choiceGoldTiers: ['balanced', 'high'],
   },
 ];
 
@@ -87,7 +89,9 @@ describe('Bulgarians bagains two-handed swordsman siege formation', () => {
 
       playbook: 'imperial-main-force',
       when: '已有剑士和城堡才把协议加进双手剑。敌军密集且能控火选重投，拆防才用重冲，难控火换重弩炮。无城堡先保免费剑士升级。',
-    });
+      goldTier: 'high',
+      choiceGoldTiers: ["high", "balanced", "high"],
+});
     expect([BAGAINS_TITLE.length, BAGAINS_WEAKNESS.length]).toEqual([8, 57]);
     expect('buildings' in bagains).toBe(false);
     expect('candidate' in bagains).toBe(false);

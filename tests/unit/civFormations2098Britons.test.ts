@@ -43,6 +43,7 @@ const expectedRoutes = [
     playbook: 'imperial-main-force',
     when: '弩群保住、金够才升劲弩，骑能绕才升长戟。城堡要出长弓就少排巨投；没有固定防御目标就不另开攻城线。',
     priorTechs: [100, 197],
+    goldTier: 'balanced',
   },
 ] as const;
 

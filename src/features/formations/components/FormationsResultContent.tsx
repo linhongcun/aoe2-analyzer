@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
 import type { useFormationsBatchControls } from '../logic/useFormationsBatchControls';
 import type { useFormationsEnemyControls } from '../logic/useFormationsEnemyControls';
+import type { useFormationGoldTierSwitch } from '../logic/useFormationGoldTierSwitch';
 import type { FormationAge } from '../logic/useFormationsOrigin';
 import type { useFormationsProjection } from '../logic/useFormationsProjection';
 import { FormationAgeNotice } from './FormationAgeNotice';
@@ -25,6 +26,7 @@ const AGE_FULL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as 
 type Projection = ReturnType<typeof useFormationsProjection>;
 type EnemyControls = ReturnType<typeof useFormationsEnemyControls>;
 type BatchControls = ReturnType<typeof useFormationsBatchControls>;
+type GoldTierControls = ReturnType<typeof useFormationGoldTierSwitch>;
 
 interface FormationsResultContentProps {
   readonly proj: Projection;
@@ -52,6 +54,7 @@ interface FormationsResultContentProps {
   readonly onSelectGroup: (groupIndex: number, unitIds: readonly number[], unitNames: string) => void;
   readonly enemyControls: EnemyControls;
   readonly batchControls: BatchControls;
+  readonly goldTierControls: GoldTierControls;
 }
 
 export function FormationsResultContent({
@@ -80,6 +83,7 @@ export function FormationsResultContent({
   onSelectGroup,
   enemyControls,
   batchControls,
+  goldTierControls,
 }: FormationsResultContentProps) {
   const {
     queryState,
@@ -279,6 +283,7 @@ export function FormationsResultContent({
         onSelectGroup={onSelectGroup}
         enemyControls={enemyControls}
         batchControls={batchControls}
+        goldTierControls={goldTierControls}
       />
     </section>
   );

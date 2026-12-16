@@ -32,11 +32,7 @@ const ROUTE_PANELS = [
     weakness: WEAKNESS,
     blockTitle: '现在出什么 · 主力兵种',
     choices: 0,
-    entityIds: [
-      `formation-${TARGET_ID}-roster-unit-559`,
-      `formation-${TARGET_ID}-roster-unit-546`,
-      `formation-${TARGET_ID}-roster-unit-331`,
-    ],
+    entityIds: [`formation-${TARGET_ID}-roster-unit-559`, `formation-${TARGET_ID}-roster-unit-546`, `formation-${TARGET_ID}-roster-unit-331`],
   },
   {
     id: SECOND_ID,
@@ -44,11 +40,7 @@ const ROUTE_PANELS = [
     weakness: SECOND_WEAKNESS,
     blockTitle: '现在出什么 · 主力兵种',
     choices: 0,
-    entityIds: [
-      `formation-${SECOND_ID}-roster-unit-1903`,
-      `formation-${SECOND_ID}-roster-unit-546`,
-      `formation-${SECOND_ID}-roster-unit-331`,
-    ],
+    entityIds: [`formation-${SECOND_ID}-roster-unit-1903`, `formation-${SECOND_ID}-roster-unit-546`, `formation-${SECOND_ID}-roster-unit-331`],
   },
   {
     id: THIRD_ID,
@@ -77,8 +69,8 @@ function expectChineseDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '559', qty: '10' },
-    { uid: '546', qty: '10' },
+    { uid: '559', qty: '14' },
+    { uid: '546', qty: '14' },
   ]);
   const rowIds = decoded.input.a.rows.map((row) => row.uid);
   expect(rowIds).not.toContain('331');
@@ -314,8 +306,8 @@ test('中国诸葛弩混编 PK 与持续生产实点带入、行配置和正常�
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(2);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '559');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '546');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('14');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('14');
   await expect(page.locator('#mix-a-unit-2')).toHaveCount(0);
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);

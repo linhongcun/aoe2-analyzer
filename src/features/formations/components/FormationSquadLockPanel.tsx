@@ -49,11 +49,11 @@ export function FormationSquadLockPanel({
 
   const currentQtyByUnit = useMemo(() => {
     const map = new Map<number, number>();
-    if (evaluation.activeTier) {
-      for (const row of evaluation.activeTier.rows) map.set(row.unitId, row.qty);
+    if (evaluation.rows) {
+      for (const row of evaluation.rows) map.set(row.unitId, row.qty);
     }
     return map;
-  }, [evaluation.activeTier]);
+  }, [evaluation.rows]);
 
   const unitNameById = useMemo(() => {
     const map: Record<number, string> = {};
@@ -74,14 +74,18 @@ export function FormationSquadLockPanel({
     }
     const constraints: FormationBatchRowConstraint[] = targetUnits.map((uid) => {
       const otherLock = uid === unitId ? parsedQty : evaluation.activeLocks.find((l) => l.uid === uid)?.qty;
+      const existing = evaluation.constraints.find((constraint) => constraint.unitId === uid);
+      const role = directed.route.batchRoleOverrides?.[String(uid)] ?? existing?.role;
       return {
         unitId: uid,
-        minQty: 1,
+        minQty: existing?.minQty ?? 1,
         unitZh: unitNameById[uid],
+        ...(role !== undefined ? { role } : {}),
+        ...(existing?.allowedDonorIds ? { allowedDonorIds: existing.allowedDonorIds } : {}),
         ...(otherLock !== undefined ? { lockedQty: otherLock } : {}),
       };
     });
-    const alloc = allocateFormationBatchBaseline(constraints, evaluation.total, unitNameById);
+    const alloc = allocateFormationBatchBaseline(constraints, evaluation.total, unitNameById, directed.route.batchRoleOverrides);
     if (!alloc.ok) {
       return { ok: false as const, message: alloc.message };
     }
@@ -93,7 +97,7 @@ export function FormationSquadLockPanel({
         return { unitId: uid, unitZh: unitNameById[uid]!, prev, next, delta: next - prev };
       }),
     };
-  }, [currentQtyByUnit, eligible, evaluation.activeLocks, evaluation.total, maxAllowed, open, parsedQty, targetUnits, unitId, unitNameById]);
+  }, [currentQtyByUnit, directed.route.batchRoleOverrides, eligible, evaluation.activeLocks, evaluation.constraints, evaluation.total, maxAllowed, open, parsedQty, targetUnits, unitId, unitNameById]);
 
   if (!eligible || !dropSpec) return null;
 

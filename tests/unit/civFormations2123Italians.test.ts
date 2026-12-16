@@ -85,7 +85,8 @@ describe('Italians genoese and pirotechnia formation weakness updates', () => {
       weakness: GENOESE_WEAKNESS,
       playbook: 'imperial-main-force',
       when: '重骑持续压且有城堡，才让热那亚弩手接手反骑。翼骑绕后，有固定目标再配炮。步兵占主导才换火枪，纯弓不跟着硬换。',
-    });
+      goldTier: 'balanced',
+});
     expect(handCannon).toEqual({
       id: HC_ID,
       title: HC_TITLE,
@@ -94,7 +95,8 @@ describe('Italians genoese and pirotechnia formation weakness updates', () => {
       weakness: HC_WEAKNESS,
       playbook: 'imperial-main-force',
       reviewIssue: 2123,
-    });
+      goldTier: 'balanced',
+});
     expect([GENOESE_WEAKNESS, HC_WEAKNESS].map((text) => text.length)).toEqual([51, 48]);
     expect(italians.routes.flatMap((route) => [route.candidate, route.techs, route.buildings, route.units.choices])).toEqual([
       undefined,

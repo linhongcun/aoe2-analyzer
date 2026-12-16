@@ -7,6 +7,7 @@ import { entityCivLink } from './civRoute';
 import type { FormationGuidance, FormationReadiness } from './formationEconomics';
 import type { Trees } from './types';
 import { unitAvailable } from './unitAvailability';
+import type { ImperialGoldTierId } from './formationBatchAlloc';
 
 export type {
   BatchCostTechOption,
@@ -17,8 +18,9 @@ export type {
   FormationBatchInPlaceError,
   FormationBatchPricingStatus,
   FormationCostTotals,
-  FormationGoldTierOption,
+  FreeGoldTechHint,
   QuotedBatchUnitLine,
+  SingleLineupQuote,
 } from './formationBatch';
 export type {
   BatchDuelAction,
@@ -27,6 +29,12 @@ export type {
   FormationBatchProjection,
   ProductionRowSiteInfo,
 } from './formationBatchActions';
+export type {
+  ImperialGoldTierCardState,
+  ImperialGoldTierId,
+  ImperialGoldTiersProjection,
+  LowTierGoldWarning,
+} from './formationGoldTiers';
 export type {
   FormationGuidance,
   FormationGuidanceView,
@@ -52,6 +60,13 @@ export type {
   SpecificMatchupRule,
 } from './formationCounters';
 
+export type FormationGoldTierGapKind = 'natural-gap' | 'not-curated';
+export interface FormationGoldTierGap {
+  kind: FormationGoldTierGapKind;
+  reason: string;
+}
+export type FormationBatchRole = 'field' | 'field-heavy' | 'siege-field' | 'siege-burst' | 'siege-anchor-ranged' | 'siege-anchor-push';
+
 export interface CivFormationRoute {
   id: string;
   title: string;
@@ -61,6 +76,9 @@ export interface CivFormationRoute {
   techs?: number[];
   weakness: string;
   candidate?: true;
+  goldTier?: ImperialGoldTierId;
+  choiceGoldTiers?: ImperialGoldTierId[];
+  batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>;
   playbook?: string;
   when?: string;
   keepOrStop?: string;
@@ -71,6 +89,7 @@ export interface CivFormationRoute {
 }
 export interface CivFormationContent {
   civ: string;
+  goldTierGaps?: Partial<Record<ImperialGoldTierId, FormationGoldTierGap>>;
   routes: CivFormationRoute[];
 }
 export interface CivFormationPlaybook {
@@ -124,6 +143,10 @@ export function formationRoutesFor(civ: string): CivFormationRoute[] | null {
 
 export function formationRoutesForAge(civ: string, age: 2 | 3 | 4): CivFormationRoute[] {
   return (formationRoutesFor(civ) ?? []).filter((route) => route.age === age);
+}
+
+export function formationGoldTierGapsFor(civ: string): CivFormationContent['goldTierGaps'] | undefined {
+  return civFormationContent.find((entry) => entry.civ === civ)?.goldTierGaps;
 }
 
 export function findFormationRoute(civ: string, routeId: string): CivFormationRoute | undefined {
@@ -436,6 +459,8 @@ export async function projectFormationWithEnemy(
       catalog,
       batchQuery: options.batchQuery,
       queueQuery: options.queueQuery,
+      imperialRoutes: formationRoutesForAge(civ, 4),
+      goldTierGaps: formationGoldTierGapsFor(civ),
     });
     return { view, directed, batch };
   }

@@ -72,7 +72,7 @@ function expectDuelQuery(params: URLSearchParams, route: BurgundianRoute): void 
   expect(decoded.input.a.civ).toBe('Burgundians');
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
-  const expectedQtys = expectedBaselineQtys(route.units.length);
+  const expectedQtys = expectedBaselineQtys(route.units);
   expect(decoded.input.a.rows).toEqual(route.units.map((uid, idx) => ({ uid, qty: expectedQtys[idx]! })));
   expect(decoded.input.a.techs).not.toContain('755');
   expect(decoded.input.a.buildings).toBeUndefined();
@@ -154,7 +154,7 @@ async function expectMixedRows(page: Page, route: BurgundianRoute): Promise<void
   await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Burgundians');
   await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
   await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(route.units.length);
-  const expectedQtys = expectedBaselineQtys(route.units.length);
+  const expectedQtys = expectedBaselineQtys(route.units);
   for (const [index, uid] of route.units.entries()) {
     await expect(page.locator(`#mix-a-unit-${index}`)).toHaveAttribute('data-value', uid);
     await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(expectedQtys[index]!);

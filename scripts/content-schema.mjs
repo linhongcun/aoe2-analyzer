@@ -44,7 +44,6 @@ export function validateDocument(file, data) {
   return { valid: problems.length === 0, problems };
 }
 
-
 const FORMATIONS_FILE = 'data/content/civ-formations.json';
 const FORMATION_PLAYBOOKS_FILE = 'data/content/civ-formation-playbooks.json';
 const FORMATION_COUNTERS_FILE = 'data/content/civ-formation-counters.json';
@@ -75,11 +74,19 @@ export function formationSkeletonProblems({ formations, civs, units, buildings, 
     const basePath = `/playbooks/${playbook.id}`;
     if (playbookById.has(playbook.id)) addPlaybook('duplicate-playbook', `打法模板 id 重复：${playbook.id}`, basePath);
     playbookById.set(playbook.id, playbook);
-    if (armyResearch) for (const tid of playbook.priorTechs ?? []) if (!armyResearch.nodes?.[tid]) addPlaybook('unknown-prior-tech', `打法模板转兵抵扣引用未知研究 ${tid}：${playbook.id}`, basePath);
+    if (armyResearch)
+      for (const tid of playbook.priorTechs ?? [])
+        if (!armyResearch.nodes?.[tid]) addPlaybook('unknown-prior-tech', `打法模板转兵抵扣引用未知研究 ${tid}：${playbook.id}`, basePath);
   }
   for (const entry of formations) {
     const routeIds = new Set();
     const ageGuidance = [];
+    for (const [tier, gap] of Object.entries(entry.goldTierGaps ?? {})) {
+      const covered = entry.routes.some(
+        (route) => route.age === 4 && route.candidate !== true && (route.goldTier === tier || (route.choiceGoldTiers ?? []).includes(tier)),
+      );
+      if (covered) add('gold-tier-gap-conflict', `黄金档位缺口 ${tier} 与已标定路线冲突：${gap.kind}`, `/${entry.civ}/goldTierGaps/${tier}`);
+    }
     for (const route of entry.routes) {
       const basePath = `/${entry.civ}/routes/${route.id}`;
       if (routeIds.has(route.id)) add('duplicate-route', `同文明路线 id 重复：${route.id}`, basePath);
@@ -103,12 +110,31 @@ export function formationSkeletonProblems({ formations, civs, units, buildings, 
         else if (!tech.civs.includes(entry.civ)) add('wrong-civ-tech', `科技 ${tid} 不属于 ${entry.civ}：${route.id}`, basePath);
         else if (!treeHasLitNode(trees?.t?.[entry.civ], 't', tid)) add('unlit-tech', `科技 ${tid} 未在 ${entry.civ} 科技树点亮：${route.id}`, basePath);
       }
-      if (armyResearch) for (const tid of route.priorTechs ?? []) {
-        if (!armyResearch.nodes?.[tid]) add('unknown-prior-tech', `转兵抵扣引用未知研究 ${tid}：${route.id}`, basePath);
+      if (armyResearch)
+        for (const tid of route.priorTechs ?? []) {
+          if (!armyResearch.nodes?.[tid]) add('unknown-prior-tech', `转兵抵扣引用未知研究 ${tid}：${route.id}`, basePath);
+        }
+      const formalImperial = route.age === 4 && route.candidate !== true;
+      if (formalImperial && !route.goldTier) add('missing-gold-tier', `帝王正式路线缺少黄金档位标定：${route.id}`, basePath);
+      if (!formalImperial && (route.goldTier !== undefined || route.choiceGoldTiers !== undefined))
+        add('forbidden-gold-tier', `非帝王正式路线禁止标注黄金档位：${route.id}`, basePath);
+      if (route.choiceGoldTiers !== undefined) {
+        const choiceCount = route.units.choices?.length ?? 0;
+        if (choiceCount < 2 || route.choiceGoldTiers.length !== choiceCount)
+          add('choice-gold-tier-length', `跨档组合标定必须与 choices 等长：${route.id}`, basePath);
+        else if (route.goldTier !== undefined && route.choiceGoldTiers[0] !== route.goldTier)
+          add('choice-gold-tier-default', `跨档组合首项必须等于路线默认黄金档位：${route.id}`, basePath);
+        else if (new Set(route.choiceGoldTiers).size < 2) add('choice-gold-tier-not-cross', `仅真正跨档路线允许填写 choiceGoldTiers：${route.id}`, basePath);
+      }
+      for (const [uidText, role] of Object.entries(route.batchRoleOverrides ?? {})) {
+        const uid = Number(uidText);
+        if (!Number.isSafeInteger(uid) || uid <= 0 || !formationUnitIds(route).includes(uid))
+          add('unknown-batch-role-override-unit', `配兵职责覆盖引用非路线单位 ${uidText}（${role}）：${route.id}`, basePath);
       }
       const playbook = route.playbook === undefined ? undefined : playbookById.get(route.playbook);
       if (route.playbook !== undefined && playbooks !== null && !playbook) add('unknown-playbook', `未知打法模板 ${route.playbook}：${route.id}`, basePath);
-      if (playbook && playbook.age !== route.age) add('playbook-age', `打法模板 ${route.playbook} 时代 ${playbook.age} 与路线时代 ${route.age} 不一致：${route.id}`, basePath);
+      if (playbook && playbook.age !== route.age)
+        add('playbook-age', `打法模板 ${route.playbook} 时代 ${playbook.age} 与路线时代 ${route.age} 不一致：${route.id}`, basePath);
       if (playbooks !== null) {
         const guidance = [route.when ?? playbook?.when, route.keepOrStop ?? playbook?.keepOrStop, route.next ?? playbook?.next];
         if (guidance.some((text) => !text)) add('missing-guidance', `阵容缺少可解析的三段引导：${route.id}`, basePath);
@@ -292,7 +318,9 @@ export function checkDirectory(root = process.cwd()) {
   };
   for (const directory of ['data/content', 'data/game']) walk(join(root, directory));
   if (formationContent && civs && units && buildings && techs && trees) {
-    problems.push(...formationSkeletonProblems({ formations: formationContent, civs, units, buildings, techs, trees, playbooks: formationPlaybooks, armyResearch }));
+    problems.push(
+      ...formationSkeletonProblems({ formations: formationContent, civs, units, buildings, techs, trees, playbooks: formationPlaybooks, armyResearch }),
+    );
     if (formationCounters)
       problems.push(...formationCountersProblems({ counters: formationCounters, formations: formationContent, civs, units, techs, trees, armyResearch }));
   }

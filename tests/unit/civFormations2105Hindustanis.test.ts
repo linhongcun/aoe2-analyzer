@@ -31,6 +31,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     when: '骑压减轻再从骆驼转翼骑掩护火枪，炮按需。遇长戟护弓有城堡可试古拉姆配火枪，换重骑护弓才改帝王骆驼，双金吃紧就停新线。',
+    goldTier: 'balanced',
   },
   {
     id: CAMEL_GHULAM_ID,
@@ -41,6 +42,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     reviewIssue: 2105,
+    goldTier: 'balanced',
   },
 ];
 
@@ -104,7 +106,8 @@ describe('Hindustanis ghulam escort formation', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2105,
-    });
+      goldTier: 'high',
+});
     expect([ESCORT_TITLE.length, ESCORT_WEAKNESS.length]).toEqual([15, 43]);
     expect('candidate' in escort).toBe(false);
     expect('buildings' in escort).toBe(false);

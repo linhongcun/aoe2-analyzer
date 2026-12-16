@@ -86,7 +86,8 @@ describe('Lithuanians leitis escort and winged hussar hand-cannon formations', (
       weakness: LEITIS_WEAKNESS,
       playbook: 'imperial-main-force',
       when: '有城堡且敌高甲再让烈堤司替骑士。弓多用精矛，重骑能贴换长戟。按实驻圣物计攻击，不预设满加成。',
-    });
+      goldTier: 'balanced',
+});
     expect(handCannon).toEqual({
       id: HC_ID,
       title: HC_TITLE,
@@ -95,7 +96,8 @@ describe('Lithuanians leitis escort and winged hussar hand-cannon formations', (
       weakness: HC_WEAKNESS,
       playbook: 'imperial-main-force',
       reviewIssue: 2129,
-    });
+      goldTier: 'balanced',
+});
     expect([LEITIS_TITLE, LEITIS_WEAKNESS, HC_WEAKNESS].map((text) => text.length)).toEqual([15, 53, 55]);
     expect(lithuanians.routes.flatMap((route) => [route.candidate, route.techs, route.buildings])).toEqual([
       undefined,

@@ -107,7 +107,8 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2093,
-    });
+      goldTier: 'balanced',
+});
     expect(TARGET_WEAKNESS).toHaveLength(58);
     expect(chuKoNu.candidate).toBeUndefined();
     expect(fireLancer).toEqual({
@@ -120,7 +121,8 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2093,
-    });
+      goldTier: 'balanced',
+});
     expect(arbalest).toEqual({
       id: THIRD_ID,
       title: THIRD_TITLE,
@@ -131,7 +133,8 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
       playbook: 'imperial-main-force',
       when: '保留靶场弩群，重骑能直冲选长戟，开阔需要追击才换轻骑。城堡供给足再转诸葛弩，不能把火箭术当诸葛弩增益。',
       priorTechs: [100],
-    });
+      goldTier: 'balanced',
+});
   });
 
   it('projects core unit entity links with Chinese civ context and keeps the tower support pivot', async () => {

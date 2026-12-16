@@ -91,7 +91,8 @@ describe('Cumans kipchak formation update and hold-point addition', () => {
 
       playbook: 'imperial-main-force',
       when: '城堡和退路俱有才用钦察接替原后排，翼骑转场。重骑封退路改长戟，缺城堡先沿靶场骑射，别按满护腕算射程。',
-    });
+      goldTier: 'balanced',
+});
     expect(paladin).toEqual({
       id: PALADIN_ID,
       title: '高速游侠＋精锐掷矛手',
@@ -101,7 +102,8 @@ describe('Cumans kipchak formation update and hold-point addition', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2131,
-    });
+      goldTier: 'balanced',
+});
     expect(halberdier).toEqual({
       id: HALBERDIER_ID,
       title: HALBERDIER_TITLE,
@@ -111,7 +113,8 @@ describe('Cumans kipchak formation update and hold-point addition', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2131,
-    });
+      goldTier: 'balanced',
+});
     expect([HUSSAR_WEAKNESS, HALBERDIER_TITLE, HALBERDIER_WEAKNESS].map((text) => text.length)).toEqual([48, 13, 45]);
     expect(formationWeaknessLock[HUSSAR_ID]).toBe(HUSSAR_WEAKNESS);
     expect(formationWeaknessLock[HALBERDIER_ID]).toBe(HALBERDIER_WEAKNESS);

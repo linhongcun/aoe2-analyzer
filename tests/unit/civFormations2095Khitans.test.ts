@@ -26,6 +26,7 @@ const BASELINE_STEPPE: CivFormationRoute = {
 
   playbook: 'imperial-main-force',
   reviewIssue: 2095,
+  goldTier: 'balanced',
 };
 
 function requireKhitans() {
@@ -79,7 +80,9 @@ describe('Khitans liaodao rocket-cart or skirmisher formation', () => {
 
       playbook: 'imperial-main-force',
       when: '已升重装骑射且能拉扯就保留。敌阵地紧密、城堡能续才转辽刀兵护重推车，敌弓多且金紧换精矛，札甲另研。',
-    });
+      goldTier: 'high',
+      choiceGoldTiers: ['high', 'balanced'],
+});
     expect([LIAODAO_TITLE.length, LIAODAO_WEAKNESS.length]).toEqual([18, 49]);
     expect('buildings' in liaodao).toBe(false);
     expect('techs' in liaodao).toBe(false);

@@ -42,14 +42,14 @@ function queryFromHref(href: string): URLSearchParams {
 function expectedRows(routeId: string): { uid: string; qty: string }[] {
   return routeId === FIRST_ID
     ? [
-        { uid: '5', qty: '10' },
-        { uid: '359', qty: '10' },
-        { uid: '36', qty: '10' },
+        { uid: '5', qty: '14' },
+        { uid: '359', qty: '14' },
+        { uid: '36', qty: '2' },
       ]
     : [
-        { uid: '359', qty: '10' },
-        { uid: '492', qty: '10' },
-        { uid: '36', qty: '10' },
+        { uid: '359', qty: '14' },
+        { uid: '492', qty: '14' },
+        { uid: '36', qty: '2' },
       ];
 }
 
@@ -334,9 +334,9 @@ test('波希米亚新卡末行手动换榴弹炮后 PK 重算通过且返回不�
   await expect
     .poll(() => JSON.parse(hashParams(page).get('ma')!).rows)
     .toEqual([
-      { uid: '359', qty: '10' },
-      { uid: '492', qty: '10' },
-      { uid: '1709', qty: '10' },
+      { uid: '359', qty: '14' },
+      { uid: '492', qty: '14' },
+      { uid: '1709', qty: '2' },
     ]);
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: '计算混编结果', exact: true }).click();

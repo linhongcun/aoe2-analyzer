@@ -126,8 +126,8 @@ async function expectDecodedActions(page: Page, expectDuel = false) {
     expect(decodedDuel.errors).toEqual([]);
     expect(decodedDuel.input.a).toMatchObject({ civ: 'Celts', age: '4', techs: [] });
     expect(decodedDuel.input.a.rows).toEqual([
-      { uid: '359', qty: '15' },
-      { uid: '588', qty: '15' },
+      { uid: '359', qty: '24' },
+      { uid: '588', qty: '6' },
     ]);
     expect(decodedDuel.input.a.rows.map((row) => row.uid)).not.toContain('542');
     expect(decodedDuel.input.b).toMatchObject({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
@@ -186,8 +186,8 @@ async function exerciseMixedDuelTool(
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '588');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('24');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('6');
 
   await page.locator('#mix-a-unit-1').click();
   const picker = page.getByRole('dialog', { name: 'A 方第 2 行单位', exact: true });
@@ -196,16 +196,16 @@ async function exerciseMixedDuelTool(
   await expect(picker).toHaveCount(0);
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '542');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('24');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('6');
   await expect
     .poll(() => {
       const raw = hashParams(page).get('ma');
       return raw ? (JSON.parse(raw) as { rows?: unknown }).rows : null;
     })
     .toEqual([
-      { uid: '359', qty: '15' },
-      { uid: '542', qty: '15' },
+      { uid: '359', qty: '24' },
+      { uid: '542', qty: '6' },
     ]);
   await expect(page.getByTestId('mixed-result')).toHaveCount(0);
   await page.getByRole('button', { name: viewport.width >= 721 ? '计算混编结果' : '计算', exact: true }).click();

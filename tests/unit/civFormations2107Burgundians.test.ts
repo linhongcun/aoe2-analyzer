@@ -29,6 +29,7 @@ const BASELINE_PALADIN: CivFormationRoute = {
 
   playbook: 'imperial-main-force',
   reviewIssue: 2107,
+  goldTier: 'high',
 };
 
 function requireBurgundians() {
@@ -84,7 +85,8 @@ describe('Burgundians flemish militia handcannon formation', () => {
 
       playbook: 'imperial-main-force',
       when: '骑士尚少、敌骑能贴时先让兵营出长戟。火枪清枪，炮只按推进补。长戟护弓可试弗拉芒民兵替长戟，纯弓不照搬，毋须革命。',
-    });
+      goldTier: 'balanced',
+});
     expect(flemish).toEqual({
       id: FLEMISH_ID,
       title: FLEMISH_TITLE,
@@ -94,7 +96,8 @@ describe('Burgundians flemish militia handcannon formation', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2107,
-    });
+      goldTier: 'high',
+});
     expect([HALBERDIER_WEAKNESS.length, FLEMISH_TITLE.length, FLEMISH_WEAKNESS.length]).toEqual([52, 22, 48]);
     expect('choices' in flemish.units).toBe(false);
     expect('buildings' in flemish).toBe(false);

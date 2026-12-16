@@ -29,6 +29,8 @@ const BASELINE_WU_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     when: '存弓升劲弩打步兵；弓压重可整组改精矛。已有劲弩对纯骑可选原单长戟护弓，敌骑有弓掩护时不能照搬。',
+    goldTier: 'balanced',
+    choiceGoldTiers: ['balanced', 'low'],
   },
   {
     id: FRONTLINE_ID,
@@ -39,6 +41,7 @@ const BASELINE_WU_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     reviewIssue: 2102,
+    goldTier: 'balanced',
   },
 ];
 
@@ -111,7 +114,8 @@ describe('Wu halberdier-arbalester anti-cavalry formation', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2102,
-    });
+      goldTier: 'balanced',
+});
     expect([HALB_ARB_TITLE.length, HALB_ARB_WEAKNESS.length]).toEqual([10, 39]);
     expect('choices' in halbArb.units).toBe(false);
     expect('buildings' in halbArb).toBe(false);

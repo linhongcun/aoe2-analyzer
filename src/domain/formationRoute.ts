@@ -14,7 +14,7 @@ export {
   BATCH_QUERY_KEYS,
   buildProductionTargetHref,
   formatQueueParam,
-  formatRosterParam,
+  formatUidQtyPairs,
   type FormationBatchQuery,
   type FormationBatchQueryValues,
   type FormationBatchSearchParams,
@@ -67,7 +67,7 @@ export type FormationActionQuery =
   | { readonly kind: 'invalid'; readonly reason: string };
 
 export type FormationsQueryState =
-  | { readonly kind: 'empty'; readonly age: FormationAgeQuery }
+  | { readonly kind: 'empty'; readonly age: FormationAgeQuery; readonly needsCanonicalize?: boolean; readonly canonicalSearch?: string }
   | {
       readonly kind: 'invalid-civ';
       readonly reason:
@@ -80,8 +80,15 @@ export type FormationsQueryState =
         | 'duplicate';
       readonly rawCiv?: string;
       readonly age: FormationAgeQuery;
+      readonly needsCanonicalize?: boolean;
+      readonly canonicalSearch?: string;
     }
-  | { readonly kind: 'invalid-age'; readonly age: Extract<FormationAgeQuery, { readonly kind: 'invalid' }> }
+  | {
+      readonly kind: 'invalid-age';
+      readonly age: Extract<FormationAgeQuery, { readonly kind: 'invalid' }>;
+      readonly needsCanonicalize?: boolean;
+      readonly canonicalSearch?: string;
+    }
   | {
       readonly kind: 'civ';
       readonly civ: string;
@@ -345,8 +352,24 @@ function parseActionParams(params: URLSearchParams, enemyQuery: FormationEnemyQu
   };
 }
 
-export function parseFormationsQuery(search: string, civCatalog: readonly { en: string }[]): FormationsQueryState {
+export function stripLegacyFormationBatchKeys(search: string): { readonly search: string; readonly stripped: boolean } {
   const params = new URLSearchParams(search);
+  let stripped = false;
+  for (const key of ['k', 'tier', 'roster']) {
+    if (params.has(key)) {
+      params.delete(key);
+      stripped = true;
+    }
+  }
+  if (!stripped) return { search, stripped: false };
+  const encoded = params.toString();
+  return { search: encoded ? `?${encoded}` : '', stripped: true };
+}
+
+export function parseFormationsQuery(search: string, civCatalog: readonly { en: string }[]): FormationsQueryState {
+  const legacy = stripLegacyFormationBatchKeys(search);
+  const legacyCanon = legacy.stripped ? { needsCanonicalize: true, canonicalSearch: legacy.search } : {};
+  const params = new URLSearchParams(legacy.search);
   const rawCivs = params.getAll('civ');
   const rawRoutes = params.getAll('route');
   const rawAges = params.getAll('age');
@@ -370,23 +393,23 @@ export function parseFormationsQuery(search: string, civCatalog: readonly { en: 
   const hasEnemyOrAction = [...ENEMY_KEYS, ...ACTION_KEYS].some((key) => params.has(key));
   const hasBatchOrQueue = BATCH_QUERY_KEYS.some((key) => params.has(key));
   if (rawCivs.length === 0) {
-    if (rawRoutes.length > 0) return { kind: 'invalid-civ', reason: 'missing-with-route', age };
-    if (rawPicks.length > 0) return { kind: 'invalid-civ', reason: 'missing-with-pick', age };
-    if (hasEnemyOrAction) return { kind: 'invalid-civ', reason: 'missing-with-enemy', age };
-    if (hasBatchOrQueue) return { kind: 'invalid-civ', reason: 'missing-with-batch', age };
-    if (age.kind === 'invalid') return { kind: 'invalid-age', age };
-    return { kind: 'empty', age };
+    if (rawRoutes.length > 0) return { kind: 'invalid-civ', reason: 'missing-with-route', age, ...legacyCanon };
+    if (rawPicks.length > 0) return { kind: 'invalid-civ', reason: 'missing-with-pick', age, ...legacyCanon };
+    if (hasEnemyOrAction) return { kind: 'invalid-civ', reason: 'missing-with-enemy', age, ...legacyCanon };
+    if (hasBatchOrQueue) return { kind: 'invalid-civ', reason: 'missing-with-batch', age, ...legacyCanon };
+    if (age.kind === 'invalid') return { kind: 'invalid-age', age, ...legacyCanon };
+    return { kind: 'empty', age, ...legacyCanon };
   }
   if (rawCivs.length > 1) {
-    return { kind: 'invalid-civ', reason: 'duplicate', rawCiv: rawCivs[0], age };
+    return { kind: 'invalid-civ', reason: 'duplicate', rawCiv: rawCivs[0], age, ...legacyCanon };
   }
   const rawCiv = rawCivs[0]!;
   if (rawCiv.trim() === '') {
-    return { kind: 'invalid-civ', reason: 'blank', rawCiv, age };
+    return { kind: 'invalid-civ', reason: 'blank', rawCiv, age, ...legacyCanon };
   }
   const matched = catalogCivByRouteEn(civCatalog, rawCiv);
   if (!matched) {
-    return { kind: 'invalid-civ', reason: 'unknown', rawCiv, age };
+    return { kind: 'invalid-civ', reason: 'unknown', rawCiv, age, ...legacyCanon };
   }
 
   let route: FormationsRouteQuery;
@@ -414,14 +437,15 @@ export function parseFormationsQuery(search: string, civCatalog: readonly { en: 
   const batch = parseBatchParams(params);
   const queue = parseQueueParam(params);
 
-  const needsCanonicalize = rawCiv !== matched.en || canonicalEc !== undefined;
+  const needsCanonicalize = legacy.stripped || rawCiv !== matched.en || canonicalEc !== undefined;
   const canonical = new URLSearchParams();
   for (const [key, value] of params.entries()) {
     if (key === 'civ') canonical.append(key, matched.en);
     else if (key === 'ec' && canonicalEc !== undefined) canonical.append(key, canonicalEc);
     else canonical.append(key, value);
   }
-  const canonicalSearch = `?${canonical.toString()}`;
+  const canonicalBody = canonical.toString();
+  const canonicalSearch = canonicalBody ? `?${canonicalBody}` : '';
 
   return {
     kind: 'civ',

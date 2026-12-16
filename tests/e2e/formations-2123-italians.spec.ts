@@ -33,9 +33,9 @@ const ROUTES: readonly RouteDef[] = [
     title: GENOESE_TITLE,
     weakness: GENOESE_WEAKNESS,
     rows: [
-      { uid: '868', qty: '10' },
-      { uid: '441', qty: '10' },
-      { uid: '36', qty: '10' },
+      { uid: '868', qty: '14' },
+      { uid: '441', qty: '14' },
+      { uid: '36', qty: '2' },
     ],
     productionRows: [
       { unit: 868, building: 82, count: '1' },
@@ -48,9 +48,9 @@ const ROUTES: readonly RouteDef[] = [
     title: HC_TITLE,
     weakness: HC_WEAKNESS,
     rows: [
-      { uid: '5', qty: '10' },
-      { uid: '441', qty: '10' },
-      { uid: '36', qty: '10' },
+      { uid: '5', qty: '14' },
+      { uid: '441', qty: '14' },
+      { uid: '36', qty: '2' },
     ],
     productionRows: [
       { unit: 5, building: 87, count: '1' },

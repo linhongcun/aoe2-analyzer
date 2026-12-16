@@ -123,6 +123,7 @@ describe('Saxons arbalester guard formation candidate', () => {
 
         playbook: 'imperial-main-force',
         when: '沿存弓升劲弩。重装骑马弩、精锐瓦兰吉卫队和劲弩三选一。需护弓可查原单候选，不预支盾墙或满额实控建筑折扣。',
+        goldTier: 'balanced',
       },
       {
         id: RETAINER_ID,
@@ -134,6 +135,7 @@ describe('Saxons arbalester guard formation candidate', () => {
 
         playbook: 'imperial-main-force',
         reviewIssue: 2103,
+        goldTier: 'balanced',
       },
       {
         id: TOWER_ID,
@@ -145,6 +147,7 @@ describe('Saxons arbalester guard formation candidate', () => {
 
         playbook: 'imperial-main-force',
         reviewIssue: 2103,
+        goldTier: 'balanced',
       },
     ]);
     expect(guard).toEqual({

@@ -102,7 +102,7 @@ export function computeOriginChanges(
   if (curActionKey !== origin.initialActionKey) {
     const initParts = origin.initialActionKey.split('|');
     const curParts = curActionKey.split('|');
-    if (curParts[0] !== initParts[0]) changes.push('黄金条件');
+    if (curParts[0] !== initParts[0]) changes.push('金紧退路');
     if (curParts[1] !== initParts[1] || curParts[3] !== initParts[3]) changes.push('调整');
     if (curParts[2] !== initParts[2]) changes.push('续训');
     if (curParts[4] !== initParts[4]) changes.push('研究');
@@ -113,10 +113,9 @@ export function computeOriginChanges(
     if (curBatchKey !== initBatchKey) {
       const initParts = initBatchKey.replace(/^v:/, '').split('|');
       const curParts = curBatchKey.replace(/^v:/, '').split('|');
-      if (curParts[0] !== initParts[0] || curParts[1] !== initParts[1]) changes.push('人数');
-      if (curParts[2] !== initParts[2]) changes.push('用金档');
-      if (curParts[4] !== initParts[4]) changes.push('小队锁定');
-      if ((curParts[5] !== initParts[5] || curParts[6] !== initParts[6]) && !changes.includes('研究')) {
+      if (curParts[0] !== initParts[0]) changes.push('人数');
+      if (curParts[1] !== initParts[1]) changes.push('小队锁定');
+      if ((curParts[2] !== initParts[2] || curParts[3] !== initParts[3]) && !changes.includes('研究')) {
         changes.push('研究');
       }
     }

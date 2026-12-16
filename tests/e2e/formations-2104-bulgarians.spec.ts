@@ -46,8 +46,8 @@ function expectBulgariansDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '473', qty: '15' },
-    { uid: '588', qty: '15' },
+    { uid: '473', qty: '24' },
+    { uid: '588', qty: '6' },
   ]);
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('548');
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('542');
@@ -279,8 +279,8 @@ test('保加利亚混编 PK 实点带入、默认空科技与协议勾选、手�
   expectBulgariansDuelQuery(hashParams(page));
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '473');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '588');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('24');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('6');
   await expect(page.locator('#mix-a-tech-686')).not.toBeChecked();
 
   for (const replacement of [
@@ -290,13 +290,13 @@ test('保加利亚混编 PK 实点带入、默认空科技与协议勾选、手�
     await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', replacement.zh, replacement.id);
     await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '473');
     await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', replacement.id);
-    await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-    await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+    await expect(page.locator('#mix-a-qty-0')).toHaveValue('24');
+    await expect(page.locator('#mix-a-qty-1')).toHaveValue('6');
     await expect
       .poll(() => JSON.parse(hashParams(page).get('ma')!).rows)
       .toEqual([
-        { uid: '473', qty: '15' },
-        { uid: replacement.id, qty: '15' },
+        { uid: '473', qty: '24' },
+        { uid: replacement.id, qty: '6' },
       ]);
   }
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);

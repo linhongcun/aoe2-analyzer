@@ -89,7 +89,9 @@ describe('Mongols formation weakness updates', () => {
 
       playbook: 'imperial-main-force',
       when: '已有突骑和退路就留，翼骑掩护，能续双金才换精锐草原枪。缺城堡可沿用重骑射。重冲或重投按需，操练另研。',
-    });
+      goldTier: 'balanced',
+      choiceGoldTiers: ['balanced', 'high'],
+});
     expect(zeroCastle).toEqual({
       id: ZERO_CASTLE_ID,
       title: ZERO_CASTLE_TITLE,
@@ -99,7 +101,9 @@ describe('Mongols formation weakness updates', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2119,
-    });
+      goldTier: 'high',
+      choiceGoldTiers: ['high', 'balanced'],
+});
     expect([MANGUDAI_WEAKNESS, ZERO_CASTLE_WEAKNESS].map((text) => text.length)).toEqual([53, 52]);
     expect(formationWeaknessLock[MANGUDAI_ID]).toBe(MANGUDAI_WEAKNESS);
     expect(formationWeaknessLock[ZERO_CASTLE_ID]).toBe(ZERO_CASTLE_WEAKNESS);

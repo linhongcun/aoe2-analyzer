@@ -68,7 +68,9 @@ describe('Goths huskarl escort formation', () => {
       weakness: WEAKNESS,
       playbook: 'imperial-main-force',
       when: '从城堡版转兵营版先研无政府，精锐另升。长戟挡骑，敌剑士多、金够才换冠军。两兵若同营会排队，炮不在默认组。',
-    });
+      goldTier: 'balanced',
+      choiceGoldTiers: ['balanced', 'high'],
+});
     expect([TITLE, WEAKNESS].map((text) => text.length)).toEqual([14, 58]);
     expect([route.candidate, route.techs, route.buildings]).toEqual([undefined, undefined, undefined]);
     expect(formationLineup(route)).toEqual([761, 359]);

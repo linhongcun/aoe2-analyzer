@@ -34,9 +34,9 @@ function expectPortugueseDuelQuery(params: URLSearchParams): void {
     age: '4',
     techs: [],
     rows: [
-      { uid: '283', qty: '10' },
-      { uid: '5', qty: '10' },
-      { uid: '36', qty: '10' },
+      { uid: '283', qty: '14' },
+      { uid: '5', qty: '14' },
+      { uid: '36', qty: '2' },
     ],
   });
   expect(decoded.input.a.techs).not.toContain('573');

@@ -100,7 +100,8 @@ describe('Spanish four-route weakness copy update', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2126,
-    });
+      goldTier: 'balanced',
+});
     expect(paladin).toEqual({
       id: PALADIN_ID,
       title: '游侠＋精锐掷矛手',
@@ -110,7 +111,8 @@ describe('Spanish four-route weakness copy update', () => {
 
       playbook: 'imperial-main-force',
       when: '骑士量够才点游侠，精矛防弓。若已有征服者、能拉扯就优先留原队，改用翼骑。敌枪阵密且有化学时另走火枪长戟。',
-    });
+      goldTier: 'balanced',
+});
     expect(handcannon).toEqual({
       id: HANDCANNON_ID,
       title: '火枪手＋长戟兵',
@@ -120,7 +122,8 @@ describe('Spanish four-route weakness copy update', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2126,
-    });
+      goldTier: 'balanced',
+});
     expect(hmc).toEqual({
       id: HMC_ID,
       title: '重装骑马弩兵＋翼骑兵',
@@ -130,7 +133,8 @@ describe('Spanish four-route weakness copy update', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2126,
-    });
+      goldTier: 'balanced',
+});
     expect([CONQUISTADOR_WEAKNESS, PALADIN_WEAKNESS, HANDCANNON_WEAKNESS, HMC_WEAKNESS].map((text) => text.length)).toEqual([43, 43, 41, 44]);
     expect(formationWeaknessLock[CONQUISTADOR_ID]).toBe(CONQUISTADOR_WEAKNESS);
     expect(formationWeaknessLock[PALADIN_ID]).toBe(PALADIN_WEAKNESS);

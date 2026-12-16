@@ -31,7 +31,7 @@ function expectMixedAction(href: string, civ: string, age: number, units: readon
   expect(decoded.errors).toEqual([]);
   expect(decoded.input.a.civ).toBe(civ);
   expect(decoded.input.a.age).toBe(String(age));
-  const expectedQtys = expectedBaselineQtys(units.length);
+  const expectedQtys = expectedBaselineQtys(units);
   expect(decoded.input.a.rows).toEqual(units.map((uid, idx) => ({ uid: String(uid), qty: expectedQtys[idx]! })));
   for (const id of requiredTechs) expect(decoded.input.a.techs).toContain(String(id));
   return decoded;
@@ -92,7 +92,7 @@ test('封建默认、时代历史、具体路线时代恢复、复制规范与�
   });
 
   await openHash('/formations', { ready: '[data-testid="formations-empty"]', viewport: DESKTOP, theme: 'light' });
-  await expect(page.getByTestId('formations-empty')).toContainText('选好我方文明后，先看封建时代的配兵。可在阵容卡顶部切换时代，再选黄金档位。');
+  await expect(page.getByTestId('formations-empty')).toContainText('选好我方文明后，先看封建时代的配兵。可在阵容卡顶部切换时代。');
   await expect(page.locator('[data-testid^="fm-tri-age-"]')).toHaveCount(0);
   await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
 

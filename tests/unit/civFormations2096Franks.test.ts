@@ -29,6 +29,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     reviewIssue: 2096,
+    goldTier: 'balanced',
   },
   {
     id: AXEMAN_ID,
@@ -39,6 +40,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     reviewIssue: 2096,
+    goldTier: 'balanced',
   },
 ];
 
@@ -101,7 +103,9 @@ describe('Franks paladin skirmisher or throwing axeman formation', () => {
 
       playbook: 'imperial-main-force',
       when: '有足够骑士与储金才点游侠，精矛压敌弓。枪阵厚且能承受双金和城堡队列再用掷斧替精矛，别两组叠加。',
-    });
+      goldTier: 'balanced',
+      choiceGoldTiers: ['balanced', 'high'],
+});
     expect(mountedCrossbow).toEqual(BASELINE_ROUTES[0]);
     expect(axeman).toEqual(BASELINE_ROUTES[1]);
     expect([PALADIN_TITLE.length, PALADIN_WEAKNESS.length]).toEqual([14, 49]);

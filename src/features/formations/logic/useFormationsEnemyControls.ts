@@ -49,29 +49,20 @@ export function useFormationsEnemyControls({
   }, [displayedBundle]);
 
   /**
-   * 换敌或清空敌情时保留合法我方批次参数：
-   * - 无锁定且链接正常：完整保留 n/k/tier/roster/unlock/ctech/queue（支持清空敌情保留 10+15+5）。
-   * - 存在独立小队锁定时（失去独立小队依据）：导航前预剥失效 lock，并同步剥离旧 roster、复归 tier 省略态，避免触发坏链横幅。
+   * 换敌或清空敌情时保留合法我方批次参数：保留 n/unlock/ctech/queue；
+   * 独立小队锁定失去原依据，导航前一律预剥 lock，避免触发坏链横幅。
    */
   const preservedBatchOnEnemyTransition = useCallback((): Partial<FormationsSearchParams> => {
     const ev = displayedBundle?.batch?.evaluation;
     const prod = displayedBundle?.batch?.production;
     if (!ev || ev.linkError) return {};
     const queuePart = prod && !prod.queueError && prod.isCustomQueue ? queueToSearchParams(prod.activeQueue, prod.defaultQueue) : {};
-    if (ev.activeLocks.length > 0) {
-      return {
-        ...batchToSearchParams({
-          total: ev.total,
-          shift: ev.shift,
-          tier: 'base',
-          unlockTechIds: ev.activePaidUnlockIds,
-          costTechIds: ev.activeCostTechIds,
-        }),
-        ...queuePart,
-      };
-    }
     return {
-      ...evaluationToBatchSearchParams(ev),
+      ...batchToSearchParams({
+        total: ev.total,
+        unlockTechIds: ev.activePaidUnlockIds,
+        costTechIds: ev.activeCostTechIds,
+      }),
       ...queuePart,
     };
   }, [displayedBundle]);
@@ -182,9 +173,6 @@ export function useFormationsEnemyControls({
       preAdoptSnapshotRef.current = {
         scopeKey,
         n: ev.total,
-        k: ev.shift,
-        tier: ev.selectedTierId,
-        roster: ev.selectedTierId !== 'base' && ev.activeTier ? ev.activeTier.rows.map((r) => ({ uid: r.unitId, qty: r.qty })) : undefined,
         locks: ev.activeLocks.length ? ev.activeLocks : undefined,
         unlockTechIds: ev.activePaidUnlockIds.length ? ev.activePaidUnlockIds : undefined,
         costTechIds: ev.activeCostTechIds.length ? ev.activeCostTechIds : undefined,
@@ -213,9 +201,6 @@ export function useFormationsEnemyControls({
         ? {
             ...batchToSearchParams({
               total: snap.n,
-              shift: snap.k,
-              tier: snap.tier,
-              roster: snap.roster,
               locks: snap.locks,
               unlockTechIds: snap.unlockTechIds,
               costTechIds: snap.costTechIds,

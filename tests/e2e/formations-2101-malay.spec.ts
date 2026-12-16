@@ -107,7 +107,7 @@ function expectMalayDuelQuery(params: URLSearchParams, route: RouteDef): void {
     civ: 'Malay',
     age: String(route.age),
     techs: [],
-    rows: route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.length)[idx]! })),
+    rows: route.units.map(({ id }, idx) => ({ uid: String(id), qty: expectedBaselineQtys(route.units.map(({ id }) => id))[idx]! })),
   });
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b).toMatchObject({
@@ -256,8 +256,8 @@ async function expectMixedControls(page: Page): Promise<void> {
   await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '1134');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '492');
-  await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
-  await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('10');
+  await expect(page.locator('#mix-a-qty-1')).toHaveValue('20');
 }
 
 async function visibleTextProblems(page: Page): Promise<unknown[]> {

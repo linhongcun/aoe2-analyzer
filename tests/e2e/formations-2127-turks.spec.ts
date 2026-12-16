@@ -45,9 +45,9 @@ function expectTurksMixedDuelQuery(params: URLSearchParams, routeId: typeof HAND
   expect(decoded.input.a.rows).toEqual(
     routeId === HANDCANNON_ID
       ? [
-          { uid: '441', qty: '10' },
-          { uid: '5', qty: '10' },
-          { uid: '36', qty: '10' },
+          { uid: '441', qty: '14' },
+          { uid: '5', qty: '14' },
+          { uid: '36', qty: '2' },
         ]
       : routeId === SIPAHI_ID
         ? [
@@ -270,7 +270,7 @@ test('土耳其首卡混编 PK 三行与化学生产实点带入精确', async (
   await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '441');
   await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '5');
   await expect(page.locator('#mix-a-unit-2')).toHaveAttribute('data-value', '36');
-  for (const index of [0, 1, 2]) await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue('10');
+  for (const [index, qty] of ['14', '14', '2'].entries()) await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(qty);
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 });
 

@@ -1,14 +1,5 @@
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
-import {
-  applyTheme,
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  hashParams,
-  test,
-  type Page,
-} from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test, type Page } from './fixtures';
 import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const DESKTOP = { width: 1280, height: 900 };
@@ -249,9 +240,9 @@ test('PK 与生产原位改数后返回，恢复展开态、滚动位置与可�
     await expect(costToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(batchToggle).toHaveAttribute('aria-expanded', 'true');
     expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
-    // 原卡仍为 10 名（测算页改数不回写）
+    // 原卡仍为 14 名（测算页改数不回写）
     const restoredDuel = decodeMixedDuel(queryFromHref((await page.locator('#fm-duel').getAttribute('href'))!));
-    expect(restoredDuel.input.a.rows[0]?.qty).toBe('10');
+    expect(restoredDuel.input.a.rows[0]?.qty).toBe('14');
 
     // 失焦即移除 data-return-focus
     await page.getByTestId('fm-help-toggle').focus();
@@ -295,16 +286,14 @@ test('360 / 390 / 1280 浅深双主题 Axe WCAG 2A/2AA/2.1A/2.1AA 0 违规、零
         tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
         label: `${label} Axe`,
       });
-      const tooSmall = await page
-        .locator('[data-testid="formations-page"] :is(button, a, input)')
-        .evaluateAll((els) =>
-          els
-            .filter((el) => {
-              const r = el.getBoundingClientRect();
-              return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44);
-            })
-            .map((el) => (el.textContent ?? '').trim()),
-        );
+      const tooSmall = await page.locator('[data-testid="formations-page"] :is(button, a, input)').evaluateAll((els) =>
+        els
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44);
+          })
+          .map((el) => (el.textContent ?? '').trim()),
+      );
       expect(tooSmall, `${label} 控件热区 >= 44×44`).toEqual([]);
     }
   }

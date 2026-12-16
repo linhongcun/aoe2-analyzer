@@ -92,7 +92,9 @@ describe('Malians gbeto formation partner choices', () => {
 
       playbook: 'imperial-main-force',
       when: '城堡能续才用飞刀女兵。能绕后选轻骑，已有剑士、正面需挡步兵才换冠军。死士强化骑兵，未研不算，双金吃紧停新线。',
-    });
+      goldTier: 'balanced',
+      choiceGoldTiers: ['balanced', 'high'],
+});
     expect(WEAKNESS).toHaveLength(46);
     expect(farimba).toEqual({
       id: SECOND_ROUTE_ID,
@@ -103,7 +105,9 @@ describe('Malians gbeto formation partner choices', () => {
 
       playbook: 'imperial-main-force',
       reviewIssue: 2090,
-    });
+      goldTier: 'high',
+      choiceGoldTiers: ['high', 'balanced'],
+});
 
     const { gbetoView, farimbaView } = await requireMaliansViews();
     expect([gbetoView.unavailable, farimbaView.unavailable]).toEqual([false, false]);

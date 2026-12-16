@@ -85,7 +85,7 @@ function expectWuDuelQuery(params: URLSearchParams, route: WuRoute): void {
   expect(decoded.input.a.civ).toBe('Wu');
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
-  const qtys = expectedBaselineQtys(route.duelUids.length);
+  const qtys = expectedBaselineQtys(route.duelUids);
   expect(decoded.input.a.rows).toEqual(route.duelUids.map((uid, idx) => ({ uid, qty: qtys[idx]! })));
   expect(decoded.input.a.buildings).toBeUndefined();
   expect(decoded.input.b.civ).toBe('Franks');
@@ -382,7 +382,7 @@ test('吴三路线单位 PK 与持续生产实点带入、参数解码和正常�
     await expect(page.locator('#mix-a-civ')).toHaveAttribute('data-value', 'Wu');
     await expect(page.locator('#mix-a-age')).toHaveAttribute('data-value', '4');
     await expect(page.locator('[data-testid^="mix-a-row-"]')).toHaveCount(route.duelUids.length);
-    const expectedQtys = expectedBaselineQtys(route.duelUids.length);
+    const expectedQtys = expectedBaselineQtys(route.duelUids);
     for (const [index, uid] of route.duelUids.entries()) {
       await expect(page.locator(`#mix-a-unit-${index}`)).toHaveAttribute('data-value', uid);
       await expect(page.locator(`#mix-a-qty-${index}`)).toHaveValue(expectedQtys[index]!);

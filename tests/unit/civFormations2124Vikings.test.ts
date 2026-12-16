@@ -84,7 +84,8 @@ describe('Vikings bogsveigar arbalest escort formation', () => {
       weakness: BERSERK_WEAKNESS,
       playbook: 'imperial-main-force',
       reviewIssue: 2124,
-    });
+      goldTier: 'balanced',
+});
     expect(target).toEqual({
       id: TARGET_ID,
       title: TARGET_TITLE,
@@ -93,7 +94,9 @@ describe('Vikings bogsveigar arbalest escort formation', () => {
       weakness: TARGET_WEAKNESS,
       playbook: 'imperial-main-force',
       when: '有弩群先升劲弩，现成长枪防骑。敌步兵压线且有剑士积累和双金才换冠军，博格斯维加尔与酋长在城堡分开研。',
-    });
+      goldTier: 'balanced',
+      choiceGoldTiers: ['balanced', 'high'],
+});
     expect([TARGET_TITLE, TARGET_WEAKNESS].map((text) => text.length)).toEqual([24, 54]);
     expect(vikings.routes.flatMap((route) => [route.candidate, route.techs, route.buildings])).toEqual([
       undefined,

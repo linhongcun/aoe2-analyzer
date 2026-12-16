@@ -35,6 +35,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     when: '已有藤弓和城堡先升精锐，用轻骑转场。重骑封路才按候选换枪守，城堡断产就沿原弩线。免费征招不免单位开支。',
+    goldTier: 'balanced',
   },
   {
     id: ELEPHANT_ID,
@@ -45,6 +46,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     reviewIssue: 2097,
+    goldTier: 'balanced',
   },
   {
     id: DEFENSIVE_ID,
@@ -56,6 +58,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
 
     playbook: 'imperial-main-force',
     reviewIssue: 2097,
+    goldTier: 'balanced',
   },
 ];
 const catalog = { core: CORE, trees: treesJson as unknown as Trees };

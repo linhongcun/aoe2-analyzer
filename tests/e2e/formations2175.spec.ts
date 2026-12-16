@@ -292,7 +292,7 @@ test('动态全量 2N+R 旧链落地对账与代表路线双工具实点验证�
 
   // 代表路线显式选用示例后实点进入单位 PK 与持续生产（含巨投 331 仅测野战提示）
   await openHash('/formations?civ=Saxons&route=saxons-retainer-tower&kind=rush&eg=1', { ready: '#formation-saxons-retainer-tower' });
-  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机 15 名不支持 PK');
+  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机 2 名不支持 PK');
   await page.locator('#fm-duel').click();
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.locator('#duel')).toBeVisible();

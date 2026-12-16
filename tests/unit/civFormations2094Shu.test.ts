@@ -84,7 +84,8 @@ describe('Shu arbalester formation anti-cavalry candidate', () => {
       playbook: 'imperial-main-force',
       when: '有弓量才续劲弩，轻骑侧切。重骑直冲时可参考长戟或白毦候选。弩箭匣强化弓线，盘蛇阵要符合编队条件，塔不算默认火力。',
       priorTechs: [100],
-    });
+      goldTier: 'balanced',
+});
     expect(antiCavalry).toEqual({
       id: CANDIDATE_ROUTE_ID,
       title: CANDIDATE_TITLE,

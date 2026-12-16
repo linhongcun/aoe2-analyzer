@@ -33,9 +33,9 @@ function expectEthiopiansDuelQuery(params: URLSearchParams): void {
   expect(decoded.input.a.age).toBe('4');
   expect(decoded.input.a.techs).toEqual([]);
   expect(decoded.input.a.rows).toEqual([
-    { uid: '492', qty: '10' },
-    { uid: '359', qty: '10' },
-    { uid: '36', qty: '10' },
+    { uid: '492', qty: '14' },
+    { uid: '359', qty: '14' },
+    { uid: '36', qty: '2' },
   ]);
   expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('330');
   expect(decoded.input.a.techs).not.toContain('574');

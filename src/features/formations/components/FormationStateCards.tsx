@@ -19,10 +19,15 @@ function AgeQuickActions({ onSelectAge }: { onSelectAge: (age: 2 | 3 | 4) => voi
 
 export function EmptyFormationState({ age }: { age: 2 | 3 | 4 }) {
   return (
-    <section className="formation-state-card formation-empty-card ds-panel" role="status" data-testid="formations-empty" aria-labelledby="formations-empty-title">
+    <section
+      className="formation-state-card formation-empty-card ds-panel"
+      role="status"
+      data-testid="formations-empty"
+      aria-labelledby="formations-empty-title"
+    >
       <div className="formation-state-copy">
         <h2 id="formations-empty-title">先选一个文明</h2>
-        <p className="formation-state-lead">选好我方文明后，先看{AGE_FULL_LABELS[age]}的配兵。可在阵容卡顶部切换时代，再选黄金档位。</p>
+        <p className="formation-state-lead">选好我方文明后，先看{AGE_FULL_LABELS[age]}的配兵。可在阵容卡顶部切换时代。</p>
       </div>
       <ul className="formation-guide-list">
         <li>
@@ -141,7 +146,9 @@ export function NoRoutesState({ civEn, civZh, age, onSelectAge }: { civEn: strin
   return (
     <section className="formation-state-card formation-empty-card ds-panel" role="status" data-testid="formations-no-routes">
       <div className="formation-state-copy">
-        <h2>{civZh} · {AGE_FULL_LABELS[age]}暂无正式推荐</h2>
+        <h2>
+          {civZh} · {AGE_FULL_LABELS[age]}暂无正式推荐
+        </h2>
         <p className="formation-state-lead">当前时代的配兵依据尚未收录。可以切换时代，或先查看科技树。</p>
       </div>
       <AgeQuickActions onSelectAge={onSelectAge} />
@@ -171,7 +178,9 @@ export function CandidateOnlyState({
   return (
     <section className="formation-state-card formation-empty-card ds-panel" role="status" data-testid="formations-candidate-only">
       <div className="formation-state-copy">
-        <h2>{civZh} · {AGE_FULL_LABELS[age]}暂无正式推荐</h2>
+        <h2>
+          {civZh} · {AGE_FULL_LABELS[age]}暂无正式推荐
+        </h2>
         <p className="formation-state-lead">目前只有候选路线。你可以单独查看，也可以切换时代。</p>
       </div>
       <div className="formation-recovery-list" role="group" aria-label={`${civZh}候选路线`}>
@@ -261,15 +270,7 @@ export function InvalidPickState({
   );
 }
 
-export function InvalidEnemyBanner({
-  reason,
-  onClear,
-  onEdit,
-}: {
-  readonly reason: string;
-  readonly onClear: () => void;
-  readonly onEdit: () => void;
-}) {
+export function InvalidEnemyBanner({ reason, onClear, onEdit }: { readonly reason: string; readonly onClear: () => void; readonly onEdit: () => void }) {
   return (
     <section className="fm-conflict-banner" role="alert" data-testid="fm-invalid-enemy-banner">
       <div className="fm-conflict-copy">
@@ -291,13 +292,7 @@ export function InvalidEnemyBanner({
   );
 }
 
-export function InvalidAdjustmentBanner({
-  reason,
-  onRestore,
-}: {
-  readonly reason: string;
-  readonly onRestore: () => void;
-}) {
+export function InvalidAdjustmentBanner({ reason, onRestore }: { readonly reason: string; readonly onRestore: () => void }) {
   return (
     <section className="fm-conflict-banner" role="alert" data-testid="fm-invalid-adjustment-banner">
       <div className="fm-conflict-copy">
@@ -317,13 +312,7 @@ export function InvalidAdjustmentBanner({
   );
 }
 
-export function InvalidBatchLinkBanner({
-  reason,
-  onReset,
-}: {
-  readonly reason: string;
-  readonly onReset: () => void;
-}) {
+export function InvalidBatchLinkBanner({ reason, onReset }: { readonly reason: string; readonly onReset: () => void }) {
   return (
     <section className="fm-conflict-banner" role="alert" data-testid="fm-invalid-batch-banner">
       <div className="fm-conflict-copy">
@@ -331,12 +320,12 @@ export function InvalidBatchLinkBanner({
           <Icon name="triangle-alert" />
           <span>链接参数不符</span>
         </h4>
-        <p>链接里的兵种、人数或档位与当前组合不符。请重设后再测算。（{reason}）</p>
+        <p>链接里的配兵条件与当前组合不符。请重设后再测算。（{reason}）</p>
       </div>
       <div className="fm-conflict-actions">
         <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-reset-batch-link" onClick={onReset}>
           <Icon name="rotate-ccw" />
-          <span>重设为 30 名均衡档</span>
+          <span>重设为 30 名</span>
         </button>
       </div>
     </section>

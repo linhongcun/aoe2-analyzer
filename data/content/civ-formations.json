@@ -14,7 +14,8 @@
         },
         "weakness": "城堡能持续补兵、战场能拉扯时再延续征服者。翼骑也耗食物，食金或城堡产能吃紧时容易断兵。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2126
+        "reviewIssue": 2126,
+        "goldTier": "balanced"
       },
       {
         "id": "paladin-skirmisher",
@@ -28,7 +29,8 @@
         },
         "weakness": "已有骑士线且敌弓多，可用游侠配掷矛。两线争食，游侠补员费金，别正面久战密集长戟或骆驼。",
         "playbook": "imperial-main-force",
-        "when": "骑士量够才点游侠，精矛防弓。若已有征服者、能拉扯就优先留原队，改用翼骑。敌枪阵密且有化学时另走火枪长戟。"
+        "when": "骑士量够才点游侠，精矛防弓。若已有征服者、能拉扯就优先留原队，改用翼骑。敌枪阵密且有化学时另走火枪长戟。",
+        "goldTier": "balanced"
       },
       {
         "id": "handcannon-halberdier",
@@ -42,7 +44,8 @@
         },
         "weakness": "遇纯重骑压线，升长戟护住火枪，火枪需先研化学。推进慢，提防弓手、骑射和范围攻城器。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2126
+        "reviewIssue": 2126,
+        "goldTier": "balanced"
       },
       {
         "id": "spanish-hmc-hussar",
@@ -56,7 +59,8 @@
         },
         "weakness": "已有骑马弩研究再考虑延续，从零同时升两线花费高、成型慢。怕高远甲重骑贴身和骑射混编压制。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2126
+        "reviewIssue": 2126,
+        "goldTier": "balanced"
       },
       {
         "id": "spanish-feudal-scouts",
@@ -107,7 +111,8 @@
         ],
         "weakness": "箭塔静态且可被绕开，石料与前线安全施工窗口限制推进速度",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2112
+        "reviewIssue": 2112,
+        "goldTier": "balanced"
       },
       {
         "id": "georgians-monaspa-field",
@@ -133,7 +138,8 @@
         ],
         "weakness": "骑射缺扳指、锁甲。莫纳斯帕成群或占高地仍忌长戟。平地遇密集枪弓，能安全展开并控火防误伤才补重型投石车，否则转场",
         "playbook": "imperial-main-force",
-        "when": "保住已有骑士，城堡能连续出兵、能集结时改莫纳斯帕。缺城堡别预支人口减免，翼骑配重骑射是另一整组，怕枪阵分割。"
+        "when": "保住已有骑士，城堡能连续出兵、能集结时改莫纳斯帕。缺城堡别预支人口减免，翼骑配重骑射是另一整组，怕枪阵分割。",
+        "goldTier": "balanced"
       },
       {
         "id": "georgians-feudal-scouts",
@@ -184,7 +190,8 @@
         ],
         "weakness": "遇长戟护弓，留轻骑侧袭，补长戟守线，金足可换冠军。野战精锐火矛兵争木金。巨投少量拆防，PK 不带，生产另占一座城堡。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2093
+        "reviewIssue": 2093,
+        "goldTier": "balanced"
       },
       {
         "id": "china-fire-lancer-tower",
@@ -202,7 +209,8 @@
         ],
         "weakness": "中国没有手推炮和攻城技师，反制敌方火炮需要轻骑接近，受护卫与接敌条件限制",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2093
+        "reviewIssue": 2093,
+        "goldTier": "balanced"
       },
       {
         "id": "china-arbalest-zero-castle",
@@ -226,7 +234,8 @@
         "when": "保留靶场弩群，重骑能直冲选长戟，开阔需要追击才换轻骑。城堡供给足再转诸葛弩，不能把火箭术当诸葛弩增益。",
         "priorTechs": [
           100
-        ]
+        ],
+        "goldTier": "balanced"
       },
       {
         "id": "chinese-feudal-archers",
@@ -272,7 +281,8 @@
         },
         "weakness": "火枪与翼骑同耗食物受经济与金流制约；翼骑前排怕强步兵＋劲弩混编正面绞杀，火枪射速慢须防崩线",
         "playbook": "imperial-main-force",
-        "when": "骑压减轻再从骆驼转翼骑掩护火枪，炮按需。遇长戟护弓有城堡可试古拉姆配火枪，换重骑护弓才改帝王骆驼，双金吃紧就停新线。"
+        "when": "骑压减轻再从骆驼转翼骑掩护火枪，炮按需。遇长戟护弓有城堡可试古拉姆配火枪，换重骑护弓才改帝王骆驼，双金吃紧就停新线。",
+        "goldTier": "balanced"
       },
       {
         "id": "hindustani-camel-ghulam-field",
@@ -291,7 +301,8 @@
         },
         "weakness": "精锐古拉姆依赖城堡产能且缺步兵钢甲，忌与冠军剑士等强近战步兵硬拼",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2105
+        "reviewIssue": 2105,
+        "goldTier": "balanced"
       },
       {
         "id": "hindustani-ghulam-escort",
@@ -312,7 +323,8 @@
         },
         "weakness": "城堡要能补兵，两路都耗双金。长戟护弓时配火枪，重骑护弓时换帝王骆驼，遇冠军护弓别硬接。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2105
+        "reviewIssue": 2105,
+        "goldTier": "high"
       },
       {
         "id": "hindustanis-feudal-scouts",
@@ -359,7 +371,8 @@
         },
         "weakness": "游侠配掷矛，金足可换重装骆驼护火枪，每名多60金。纯重骑须重估前排数量。遇长戟护弓，有退路可用已有西帕希骑射",
         "playbook": "imperial-main-force",
-        "when": "已有火枪留住，翼骑挡侧，手推炮按推进开。游侠配掷矛且金够才换重装骆驼；长戟护弓时有退路才用已有西帕希骑射。"
+        "when": "已有火枪留住，翼骑挡侧，手推炮按推进开。游侠配掷矛且金够才换重装骆驼；长戟护弓时有退路才用已有西帕希骑射。",
+        "goldTier": "balanced"
       },
       {
         "id": "turks-sipahi-cav-archer-field",
@@ -373,7 +386,8 @@
         },
         "weakness": "骑射成型依赖前期靶场、马厩科技与城堡研究西帕希骑兵",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2127
+        "reviewIssue": 2127,
+        "goldTier": "balanced"
       },
       {
         "id": "turks-existing-line-choice",
@@ -392,7 +406,8 @@
         },
         "weakness": "只适合延续已有火枪或骑射残编，从零双铺会因科技和黄金投入过高而拖延",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2127
+        "reviewIssue": 2127,
+        "goldTier": "balanced"
       },
       {
         "id": "turks-feudal-scouts",
@@ -421,7 +436,13 @@
         "playbook": "castle-ca",
         "when": "免费升轻骑，木金足且能拉扯再开骑射。敌骑多让厩转骆驼，掷矛只到基础，重估掩护。别假设有长枪。"
       }
-    ]
+    ],
+    "goldTierGaps": {
+      "low": {
+        "kind": "natural-gap",
+        "reason": "缺长枪兵、长戟兵和精锐掷矛手。断金后仅剩翼骑兵袭扰，难以组成正面免金阵容。"
+      }
+    }
   },
   {
     "civ": "Byzantines",
@@ -443,7 +464,8 @@
         "priorTechs": [
           197,
           98
-        ]
+        ],
+        "goldTier": "balanced"
       },
       {
         "id": "byzantines-halberdier-handcannon-arbalest",
@@ -464,7 +486,8 @@
         },
         "weakness": "火枪与劲弩均畏惧敌方重型投石车、远程攻城器与高远甲重骑切后排",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2132
+        "reviewIssue": 2132,
+        "goldTier": "balanced"
       },
       {
         "id": "byzantines-feudal-skirmisher-spearman",
@@ -518,7 +541,12 @@
         },
         "weakness": "轻骑怕长戟，适合侧袭。遇长戟护弓，步兵升级齐、有余金可换冠军守线，别追骑射。攻城器按需另补。",
         "playbook": "imperial-main-force",
-        "when": "城堡能续才用飞刀女兵。能绕后选轻骑，已有剑士、正面需挡步兵才换冠军。死士强化骑兵，未研不算，双金吃紧停新线。"
+        "when": "城堡能续才用飞刀女兵。能绕后选轻骑，已有剑士、正面需挡步兵才换冠军。死士强化骑兵，未研不算，双金吃紧停新线。",
+        "goldTier": "balanced",
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "malians-farimba-cav-champ-field",
@@ -538,7 +566,12 @@
         },
         "weakness": "死士马厩线需城堡研究且持续耗金，冠军线腿慢怕机动拉扯",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2090
+        "reviewIssue": 2090,
+        "goldTier": "high",
+        "choiceGoldTiers": [
+          "high",
+          "balanced"
+        ]
       },
       {
         "id": "malians-feudal-men-at-arms",
@@ -599,7 +632,8 @@
         },
         "weakness": "有弓群且金足再升精锐象兵和劲弩手。用劲弩清长戟，仍要防僧侣招降",
         "playbook": "imperial-main-force",
-        "when": "有存弓、折价象和金流才双升，劲弩先清枪，僧侣出现收象。缺金转双手剑前先研强征兵役，未研仍耗金，新训弓始终用金。"
+        "when": "有存弓、折价象和金流才双升，劲弩先清枪，僧侣出现收象。缺金转双手剑前先研强征兵役，未研仍耗金，新训弓始终用金。",
+        "goldTier": "high"
       },
       {
         "id": "malay-two-handed-swordsman-sustain",
@@ -612,7 +646,8 @@
         },
         "weakness": "强征兵役要先花食金研究，之后双手剑士补兵免金，仍怕强弓和重骑。断金只能护住已有劲弩，新训仍耗金",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2101
+        "reviewIssue": 2101,
+        "goldTier": "low"
       },
       {
         "id": "malay-feudal-archers",
@@ -648,7 +683,8 @@
         ],
         "weakness": "前推衍生高度依赖石源，卫兵驻楼不增箭仅保基础齐射；怕高射程攻城拆楼与远程拉扯，且出巨投与研征招仍须城堡",
         "playbook": "imperial-main-force",
-        "when": "有前线石料才升卫兵、沿城楼续兵。轻骑找侧路，巨投另占城堡。缺石已有骑士与弩且锁子甲就绪，可转原单重装骑士加劲弩，别假设有翼骑。"
+        "when": "有前线石料才升卫兵、沿城楼续兵。轻骑找侧路，巨投另占城堡。缺石已有骑士与弩且锁子甲就绪，可转原单重装骑士加劲弩，别假设有翼骑。",
+        "goldTier": "balanced"
       },
       {
         "id": "sicilians-donjon-arbalester-light-cavalry",
@@ -665,7 +701,8 @@
         ],
         "weakness": "前推耗石，村民久驻误工。轻骑难切长戟护炮和墙后巨投，斥候线止于轻骑。默认野战不含城楼，缺石可看骑士线",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2113
+        "reviewIssue": 2113,
+        "goldTier": "balanced"
       },
       {
         "id": "sicilians-cavalier-arbalester",
@@ -682,7 +719,8 @@
         ],
         "weakness": "已有骑士线、劲弩和充足黄金，且已在城堡研究锁子甲时再考虑。两兵都耗金，仍怕强弓，野战不计城楼火力",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2113
+        "reviewIssue": 2113,
+        "goldTier": "high"
       },
       {
         "id": "sicilians-feudal-serjeant-push",
@@ -735,7 +773,12 @@
         },
         "weakness": "缺步兵钢甲。城堡可出近卫军，改从兵营出须先在城堡研究无政府。重骑多配长戟，遇强步兵护弓可多花金换冠军。拆防另加手推炮",
         "playbook": "imperial-main-force",
-        "when": "从城堡版转兵营版先研无政府，精锐另升。长戟挡骑，敌剑士多、金够才换冠军。两兵若同营会排队，炮不在默认组。"
+        "when": "从城堡版转兵营版先研无政府，精锐另升。长戟挡骑，敌剑士多、金够才换冠军。两兵若同营会排队，炮不在默认组。",
+        "goldTier": "balanced",
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "goths-feudal-men-at-arms",
@@ -790,7 +833,8 @@
         },
         "weakness": "战车出手慢，须靠长戟掩护。遇步兵护弓且城堡忙，靶场可补劲弩，省木但成群更费金。推进按需另补攻城器。",
         "playbook": "imperial-main-force",
-        "when": "敌近战压线且城堡能续，用长戟给战车争取出手时间。城堡忙而已有弩群才换劲弩，省木不等于成群省金。怕绕后和强攻城。"
+        "when": "敌近战压线且城堡能续，用长戟给战车争取出手时间。城堡忙而已有弩群才换劲弩，省木不等于成群省金。怕绕后和强攻城。",
+        "goldTier": "balanced"
       },
       {
         "id": "koreans-fire-lancer-garrison",
@@ -806,7 +850,8 @@
         ],
         "weakness": "驻军占人口且箭塔耗石，前线施工被骚扰时投入难以回收",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2114
+        "reviewIssue": 2114,
+        "goldTier": "balanced"
       },
       {
         "id": "koreans-feudal-archers",
@@ -856,7 +901,8 @@
         },
         "weakness": "开阔地可单用草原枪。先保前排数量，阵地压制再补掷弹兵或重型火箭推车。四种兵都耗金，铁浮屠的近战盾不挡远程攻击。",
         "playbook": "imperial-main-force",
-        "when": "草原枪先升精锐；已有城堡可换铁浮屠，近战盾不挡箭。要压密集阵地才把掷弹兵或重推车接回来，默认两组均不带火药。"
+        "when": "草原枪先升精锐；已有城堡可换铁浮屠，近战盾不挡箭。要压密集阵地才把掷弹兵或重推车接回来，默认两组均不带火药。",
+        "goldTier": "balanced"
       },
       {
         "id": "jurchens-fire-lancer-tower",
@@ -873,7 +919,8 @@
         ],
         "weakness": "石料紧且城堡挤占塔料，收村驻塔会停工，出塔火矛缺钢甲，翼骑绕切攻城器受护卫与地形限制",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2100
+        "reviewIssue": 2100,
+        "goldTier": "balanced"
       },
       {
         "id": "jurchens-castle-steppe-siege",
@@ -938,7 +985,8 @@
         },
         "weakness": "撒克逊无手推炮，缺鼓风炉与骑兵钢甲",
         "playbook": "imperial-main-force",
-        "when": "沿存弓升劲弩。重装骑马弩、精锐瓦兰吉卫队和劲弩三选一。需护弓可查原单候选，不预支盾墙或满额实控建筑折扣。"
+        "when": "沿存弓升劲弩。重装骑马弩、精锐瓦兰吉卫队和劲弩三选一。需护弓可查原单候选，不预支盾墙或满额实控建筑折扣。",
+        "goldTier": "balanced"
       },
       {
         "id": "saxons-arbalester-guard",
@@ -980,7 +1028,8 @@
         ],
         "weakness": "前线箭塔投入受石料、安全施工窗口和城堡产能限制",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2103
+        "reviewIssue": 2103,
+        "goldTier": "balanced"
       },
       {
         "id": "saxons-arbalester-tower",
@@ -997,7 +1046,8 @@
         ],
         "weakness": "无手推炮，缺鼓风炉与骑兵钢甲；枪兵封侧路时翼骑难切入，拆防仍须预留城堡队列出巨投",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2103
+        "reviewIssue": 2103,
+        "goldTier": "balanced"
       },
       {
         "id": "saxons-feudal-archers",
@@ -1042,7 +1092,8 @@
         },
         "weakness": "游侠耗金，掷矛射程短，怕骑射拉扯。烈堤司无视护甲，可用长戟兵掩护已有火枪手集火。敌少且能安全操作时才考虑僧侣招降",
         "playbook": "imperial-main-force",
-        "when": "有骑士积累再升游侠配精矛。敌烈堤司无视近甲，重估游侠投入，长戟护火枪另走原卡，不能补本族没有的轻骑。"
+        "when": "有骑士积累再升游侠配精矛。敌烈堤司无视近甲，重估游侠投入，长戟护火枪另走原卡，不能补本族没有的轻骑。",
+        "goldTier": "balanced"
       },
       {
         "id": "teutons-halberdier-handcannon",
@@ -1056,7 +1107,8 @@
         },
         "weakness": "长戟与火枪推进缓慢，怕弓手、骑射手和投石车持续拉扯",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2133
+        "reviewIssue": 2133,
+        "goldTier": "balanced"
       },
       {
         "id": "teutons-elite-knight-skirmisher",
@@ -1070,7 +1122,8 @@
         },
         "weakness": "精锐条顿骑士移动慢且依赖城堡产能，怕被长射程弓手拉扯风筝",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2133
+        "reviewIssue": 2133,
+        "goldTier": "balanced"
       },
       {
         "id": "teutons-handcannon-tower-heavy-cavalry",
@@ -1094,7 +1147,8 @@
         ],
         "weakness": "无轻骑且缺畜牧、双金负担重，满科技驻火枪低于弹丸上限；金紧或长戟护炮忌硬起游侠，改留塔外长戟、远程或手推炮",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2133
+        "reviewIssue": 2133,
+        "goldTier": "high"
       },
       {
         "id": "teutons-feudal-scouts",
@@ -1147,7 +1201,12 @@
         },
         "weakness": "对方远程多用掷矛。遇冠军护弓，已升骑士线、金足且城堡能补兵，可用游侠护掷斧。双线耗金，忌硬冲长戟。",
         "playbook": "imperial-main-force",
-        "when": "有足够骑士与储金才点游侠，精矛压敌弓。枪阵厚且能承受双金和城堡队列再用掷斧替精矛，别两组叠加。"
+        "when": "有足够骑士与储金才点游侠，精矛压敌弓。枪阵厚且能承受双金和城堡队列再用掷斧替精矛，别两组叠加。",
+        "goldTier": "balanced",
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "franks-heavy-mounted-crossbow-light-cav",
@@ -1161,7 +1220,8 @@
         },
         "weakness": "骑马弩持续占用木材与黄金，轻骑占用食物",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2096
+        "reviewIssue": 2096,
+        "goldTier": "balanced"
       },
       {
         "id": "franks-throwing-axeman-light-cav",
@@ -1175,7 +1235,8 @@
         },
         "weakness": "掷斧与轻骑共同消耗食物，掷斧另需黄金",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2096
+        "reviewIssue": 2096,
+        "goldTier": "balanced"
       },
       {
         "id": "franks-feudal-scouts",
@@ -1221,7 +1282,8 @@
         },
         "weakness": "侧翼封死、退路可能被骑兵截断时，机动优势难发挥",
         "playbook": "imperial-main-force",
-        "when": "已有藤弓和城堡先升精锐，用轻骑转场。重骑封路才按候选换枪守，城堡断产就沿原弩线。免费征招不免单位开支。"
+        "when": "已有藤弓和城堡先升精锐，用轻骑转场。重骑封路才按候选换枪守，城堡断产就沿原弩线。免费征招不免单位开支。",
+        "goldTier": "balanced"
       },
       {
         "id": "vietnamese-halberdier-rattan",
@@ -1250,7 +1312,8 @@
         },
         "weakness": "象兵怕成群长戟与僧侣牵制，通道狭窄或支援不足时推进容易停滞",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2097
+        "reviewIssue": 2097,
+        "goldTier": "balanced"
       },
       {
         "id": "vietnamese-defensive-tower",
@@ -1267,7 +1330,8 @@
         ],
         "weakness": "缺建筑学与鼓风炉，塔外近战和清炮能力弱，火矛驻塔只适合守点",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2097
+        "reviewIssue": 2097,
+        "goldTier": "balanced"
       },
       {
         "id": "vietnamese-feudal-archers",
@@ -1319,7 +1383,8 @@
         },
         "weakness": "弓多留掷矛，纯重骑压线换长戟。烈堤司靠城堡补兵。每件驻守圣物只给骑士系和烈堤司加一攻，最多加四。攻城另补。",
         "playbook": "imperial-main-force",
-        "when": "有城堡且敌高甲再让烈堤司替骑士。弓多用精矛，重骑能贴换长戟。按实驻圣物计攻击，不预设满加成。"
+        "when": "有城堡且敌高甲再让烈堤司替骑士。弓多用精矛，重骑能贴换长戟。按实驻圣物计攻击，不预设满加成。",
+        "goldTier": "balanced"
       },
       {
         "id": "lithuanians-winged-hussar-handcannon",
@@ -1333,7 +1398,8 @@
         },
         "weakness": "波兰翼骑兵不享圣物加攻，忌硬冲长戟护弓。两线不占城堡队列，但每补一名火枪手仍需 50 金，断金只能用存量火枪。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2129
+        "reviewIssue": 2129,
+        "goldTier": "balanced"
       },
       {
         "id": "lithuanians-feudal-scouts",
@@ -1379,7 +1445,8 @@
         },
         "weakness": "战锤兵与翼骑兵同耗食物且护甲需分线升级，城堡产能不足时成型变慢",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2091
+        "reviewIssue": 2091,
+        "goldTier": "balanced"
       },
       {
         "id": "poles-arbalest-winged-hussar",
@@ -1393,7 +1460,8 @@
         },
         "weakness": "劲弩无波兰专属加成且缺射手锁甲，翼骑也缺骑兵钢甲，正面硬拼需谨慎",
         "playbook": "imperial-main-force",
-        "when": "保已有弩群、需机动时转翼骑配劲弩。贵族特权不折翼骑；列克提克遗产另研。没弓基础先沿用骑士，别套游侠或长戟。"
+        "when": "保已有弩群、需机动时转翼骑配劲弩。贵族特权不折翼骑；列克提克遗产另研。没弓基础先沿用骑士，别套游侠或长戟。",
+        "goldTier": "balanced"
       },
       {
         "id": "poles-discount-knights",
@@ -1478,7 +1546,12 @@
         },
         "weakness": "重骑射缺射手锁甲怕掷矛与长弓，且翼骑前排忌正面硬撞长戟护卫强弓阵",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2104
+        "reviewIssue": 2104,
+        "goldTier": "balanced",
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "bulgarians-bagains-ths-siege",
@@ -1505,7 +1578,13 @@
         ],
         "weakness": "步兵腿短、远甲低，怕强弓。重投清密集兵要控火防误伤，难控可换重弩炮。拆防选重冲。协议须在城堡研究，营垒也不能出巨投",
         "playbook": "imperial-main-force",
-        "when": "已有剑士和城堡才把协议加进双手剑。敌军密集且能控火选重投，拆防才用重冲，难控火换重弩炮。无城堡先保免费剑士升级。"
+        "when": "已有剑士和城堡才把协议加进双手剑。敌军密集且能控火选重投，拆防才用重冲，难控火换重弩炮。无城堡先保免费剑士升级。",
+        "goldTier": "high",
+        "choiceGoldTiers": [
+          "high",
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "bulgarians-feudal-men-at-arms",
@@ -1546,7 +1625,8 @@
         ],
         "weakness": "有退路用骠骑，研究科维尼安军队后才从35食45金改为80食。重骑压线补兵营长戟，巨投占城堡又要机动可先用马厩翼骑",
         "playbook": "imperial-main-force",
-        "when": "重骑射保量，有退路让骠骑绕后，重骑贴身改长戟。科维尼安未研仍耗金，反曲弓另研。巨投占城堡时可用马厩翼骑。"
+        "when": "重骑射保量，有退路让骠骑绕后，重骑贴身改长戟。科维尼安未研仍耗金，反曲弓另研。巨投占城堡时可用马厩翼骑。",
+        "goldTier": "balanced"
       },
       {
         "id": "magyars-feudal-scouts",
@@ -1593,7 +1673,8 @@
         },
         "weakness": "火枪、长戟和密集阵地仍怕范围伤害，炮兵要主动处理共同威胁",
         "playbook": "imperial-main-force",
-        "when": "敌步兵多先化学接火枪，长戟保护，固定阵地再加炮。强弓能压火枪且存弓多时走原单弓炮组。炮种按实际升级，不重复计化学。"
+        "when": "敌步兵多先化学接火枪，长戟保护，固定阵地再加炮。强弓能压火枪且存弓多时走原单弓炮组。炮种按实际升级，不重复计化学。",
+        "goldTier": "balanced"
       },
       {
         "id": "bohemians-halberdier-arbalester-artillery",
@@ -1615,7 +1696,8 @@
         },
         "weakness": "强弓压住火枪且已有弓线时再换劲弩。留出展开空间，少量配炮并控火。预填量不是配比，比较时核对炮种和行序",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2116
+        "reviewIssue": 2116,
+        "goldTier": "balanced"
       },
       {
         "id": "bohemians-feudal-archers",
@@ -1667,7 +1749,8 @@
         },
         "weakness": "两种搭档都耗金，也怕强弓拉扯。已升剑士线优先用冠军剑士，敌方步兵多且城堡能持续补兵时才考虑转精锐豹勇士。",
         "playbook": "imperial-main-force",
-        "when": "存弓可暂留，金与两座兵营够用才转鹰勇士和冠军。城堡能产且敌步兵多可换豹勇士。荣冠战争另付，控不住两条金线先停新线。"
+        "when": "存弓可暂留，金与两座兵营够用才转鹰勇士和冠军。城堡能产且敌步兵多可换豹勇士。荣冠战争另付，控不住两条金线先停新线。",
+        "goldTier": "high"
       },
       {
         "id": "aztecs-eagle-skirmisher",
@@ -1745,7 +1828,8 @@
         ],
         "weakness": "投石手本就免金，安第斯弹弓加攻击、消除最小射程。长戟拦重骑，遇重投分散换位，有金且侧路通才考虑蔷琵。",
         "playbook": "imperial-main-force",
-        "when": "城堡产能吃紧转长戟护投石手打骑步。训练本来就免金，安第斯弹弓只另补攻击与近射。重投来先分开，有侧路与金才补蔷琵。"
+        "when": "城堡产能吃紧转长戟护投石手打骑步。训练本来就免金，安第斯弹弓只另补攻击与近射。重投来先分开，有侧路与金才补蔷琵。",
+        "goldTier": "low"
       },
       {
         "id": "incas-champi-candidate",
@@ -1794,7 +1878,8 @@
         "when": "存弓升劲弩，侧路有空再升鹰线。双金紧遇群弓，靶场改出精矛。胡尔切与霍尔坎均需城堡另研，不把加箭或血量白送。",
         "priorTechs": [
           100
-        ]
+        ],
+        "goldTier": "high"
       },
       {
         "id": "mayans-plumed-archer-halberdier",
@@ -1808,7 +1893,8 @@
         },
         "weakness": "羽箭手依赖城堡产能，费用折扣与资源持续时间加成不等于无成本持续补兵",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2135
+        "reviewIssue": 2135,
+        "goldTier": "balanced"
       },
       {
         "id": "mayans-feudal-archers",
@@ -1888,7 +1974,12 @@
         },
         "weakness": "长戟守点省金。科那缺骑甲，要留拉扯空间。布图马普另花食金研究，未研别算折扣。步兵压线可补投石手。",
         "playbook": "imperial-main-force",
-        "when": "升精锐掷石绳，守点选长戟，保机动且城堡有空再换精锐科那。布图马普占城堡队列，不折长戟，缺骑甲别正撞枪。"
+        "when": "升精锐掷石绳，守点选长戟，保机动且城堡有空再换精锐科那。布图马普占城堡队列，不折长戟，缺骑甲别正撞枪。",
+        "goldTier": "balanced",
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "mapuche-feudal-archers",
@@ -1941,7 +2032,8 @@
         },
         "weakness": "重骑压线优先用神庙护卫挡在劲弩前。蔷琵近远双高甲且省木低操作，遇弓炮轻骑混编可直接顶线，忌正撞重骑。劲弩缺锁甲",
         "playbook": "imperial-main-force",
-        "when": "有弓才接劲弩，敌重骑护弓让神庙护卫在前。能绕弓炮时才用蔷琵替护卫，敌重骑封侧就收回。别按满远防算劲弩。"
+        "when": "有弓才接劲弩，敌重骑护弓让神庙护卫在前。能绕弓炮时才用蔷琵替护卫，敌重骑封侧就收回。别按满远防算劲弩。",
+        "goldTier": "high"
       },
       {
         "id": "muisca-arbalester-skirmisher",
@@ -1955,7 +2047,8 @@
         },
         "weakness": "缺射手锁甲且射程上限不足，零城堡靶场线正面怕枪弓与重骑",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2108
+        "reviewIssue": 2108,
+        "goldTier": "balanced"
       },
       {
         "id": "muisca-champi-barracks",
@@ -1968,7 +2061,8 @@
         },
         "weakness": "纯蔷琵怕重骑、冠军海、火枪与重装骑射，遇硬前排须及时换路",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2108
+        "reviewIssue": 2108,
+        "goldTier": "balanced"
       },
       {
         "id": "muisca-feudal-champi-infantry",
@@ -2000,7 +2094,8 @@
         },
         "weakness": "黑檀木每批40木45金出2名占1人口。玩家曾用纯弓压制，能拉扯就留弓，敌骑贴身补长戟。攻城器暴露且侧路通再用蔷琵",
         "playbook": "imperial-main-force",
-        "when": "城堡可续才升黑檀木，按批训练，重骑贴近补长戟。箭毒非训练门槛，敌攻城器露侧可走蔷琵，别用弓群贴投石车。"
+        "when": "城堡可续才升黑檀木，按批训练，重骑贴近补长戟。箭毒非训练门槛，敌攻城器露侧可走蔷琵，别用弓群贴投石车。",
+        "goldTier": "balanced"
       },
       {
         "id": "tupi-champi-slinger",
@@ -2014,7 +2109,8 @@
         },
         "weakness": "蔷琵必须先安全接敌才能发挥对攻城器的作用",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2130
+        "reviewIssue": 2130,
+        "goldTier": "balanced"
       },
       {
         "id": "tupi-feudal-archers",
@@ -2060,7 +2156,8 @@
         },
         "weakness": "缺轮作使后期食物线偏弱，轻骑封顶且精锐武士与巨投争城堡队列",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2109
+        "reviewIssue": 2109,
+        "goldTier": "balanced"
       },
       {
         "id": "japanese-halberdier-hca-trebuchet",
@@ -2075,7 +2172,8 @@
         },
         "weakness": "纯野战研究费高达8815，成型速度明显慢于武士＋轻骑",
         "playbook": "imperial-main-force",
-        "when": "有枪线、已养骑射且有空间才升长戟配重骑射。巨投拆防另占城堡，不挤占日本武士。城堡忙时冠军配劲弩仍是候选。"
+        "when": "有枪线、已养骑射且有空间才升长戟配重骑射。巨投拆防另占城堡，不挤占日本武士。城堡忙时冠军配劲弩仍是候选。",
+        "goldTier": "balanced"
       },
       {
         "id": "japanese-arbalester-tower",
@@ -2095,7 +2193,8 @@
         ],
         "weakness": "缺建筑学、加热射击与轮作；轻骑封顶，重骑射不可驻塔，枪兵封侧路时难清攻城器，拆防须另配巨投",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2109
+        "reviewIssue": 2109,
+        "goldTier": "balanced"
       },
       {
         "id": "japanese-champion-arbalester",
@@ -2158,7 +2257,8 @@
         },
         "weakness": "双金升级贵，配曹操须护住他保光环。重骑压线且金紧，可让长戟接替整排骑兵。弩炮仍耗金，更费木和人口，部分换防待验",
         "playbook": "imperial-main-force",
-        "when": "鲜卑留存量，别只靠一次蓄力。改重装黑光配重弩炮，双金紧而敌骑多时考虑整排改长戟。若用曹操先保英雄，不默认有光环。"
+        "when": "鲜卑留存量，别只靠一次蓄力。改重装黑光配重弩炮，双金紧而敌骑多时考虑整排改长戟。若用曹操先保英雄，不默认有光环。",
+        "goldTier": "high"
       },
       {
         "id": "wei-heavy-cavalry-elite-skirmisher",
@@ -2172,7 +2272,8 @@
         },
         "weakness": "单金前排持续战损难补，成型前怕强弓与重骑压迫",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2118
+        "reviewIssue": 2118,
+        "goldTier": "balanced"
       },
       {
         "id": "wei-hussar-elite-skirmisher",
@@ -2186,7 +2287,8 @@
         },
         "weakness": "免金残局输出有限，只能牵制控图，不能硬接满金主力",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2118
+        "reviewIssue": 2118,
+        "goldTier": "low"
       },
       {
         "id": "wei-hussar-xianbei",
@@ -2243,7 +2345,8 @@
         "when": "有弓量才续劲弩，轻骑侧切。重骑直冲时可参考长戟或白毦候选。弩箭匣强化弓线，盘蛇阵要符合编队条件，塔不算默认火力。",
         "priorTechs": [
           100
-        ]
+        ],
+        "goldTier": "balanced"
       },
       {
         "id": "shu-arbalester-anti-cavalry",
@@ -2318,7 +2421,12 @@
         },
         "weakness": "吴缺射手锁甲和扳指，劲弩正面怕满配强弓，精锐掷矛又依赖敌弓成群",
         "playbook": "imperial-main-force",
-        "when": "存弓升劲弩打步兵；弓压重可整组改精矛。已有劲弩对纯骑可选原单长戟护弓，敌骑有弓掩护时不能照搬。"
+        "when": "存弓升劲弩打步兵；弓压重可整组改精矛。已有劲弩对纯骑可选原单长戟护弓，敌骑有弓掩护时不能照搬。",
+        "goldTier": "balanced",
+        "choiceGoldTiers": [
+          "balanced",
+          "low"
+        ]
       },
       {
         "id": "wu-jian-heiguang-frontline",
@@ -2337,7 +2445,8 @@
         },
         "weakness": "重装黑光铠骑兵耗金且怕长戟阵；剑士低血变身扣远甲畏强弓齐射，仅作低成本过渡前排",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2102
+        "reviewIssue": 2102,
+        "goldTier": "balanced"
       },
       {
         "id": "wu-halberdier-arbalester",
@@ -2351,7 +2460,8 @@
         },
         "weakness": "已有劲弩遇纯骑，补长戟守线。敌骑有弓手掩护时别照搬，弓手成群再考虑精锐掷矛手。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2102
+        "reviewIssue": 2102,
+        "goldTier": "balanced"
       },
       {
         "id": "wu-feudal-archers",
@@ -2427,7 +2537,8 @@
         "priorTechs": [
           100,
           197
-        ]
+        ],
+        "goldTier": "balanced"
       }
     ]
   },
@@ -2447,7 +2558,8 @@
         },
         "weakness": "弩手帝王上限低且缺护腕，萨瓦尔与手推炮双金投入使长线黄金紧张",
         "playbook": "imperial-main-force",
-        "when": "骑射止于过渡，有骑士积累再升萨瓦尔，接弩和化学炮。波斯步弓手只让弩免金、增加木耗，炮与重骑仍耗金，木线失守不硬转。"
+        "when": "骑射止于过渡，有骑士积累再升萨瓦尔，接弩和化学炮。波斯步弓手只让弩免金、增加木耗，炮与重骑仍耗金，木线失守不硬转。",
+        "goldTier": "balanced"
       },
       {
         "id": "persians-castle-parthian-cav-archer",
@@ -2527,7 +2639,12 @@
         },
         "weakness": "突骑耗金、占城堡队列，缺射手锁甲。能拉扯就保突骑，拆防再补重冲或重投。操练须在城堡研究，默认测算不带攻城器",
         "playbook": "imperial-main-force",
-        "when": "已有突骑和退路就留，翼骑掩护，能续双金才换精锐草原枪。缺城堡可沿用重骑射。重冲或重投按需，操练另研。"
+        "when": "已有突骑和退路就留，翼骑掩护，能续双金才换精锐草原枪。缺城堡可沿用重骑射。重冲或重投按需，操练另研。",
+        "goldTier": "balanced",
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "mongols-hca-zero-castle",
@@ -2548,7 +2665,12 @@
         },
         "weakness": "枪弓堵路难展开时，有重装骑射和余金可用草原枪护卫。没建城堡不能研究征招和操练，拆防可补移速较慢的普通重冲",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2119
+        "reviewIssue": 2119,
+        "goldTier": "high",
+        "choiceGoldTiers": [
+          "high",
+          "balanced"
+        ]
       },
       {
         "id": "mongols-feudal-scouts",
@@ -2593,7 +2715,8 @@
         },
         "weakness": "双金线路持续黄金消耗高且无草原枪兵",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2136
+        "reviewIssue": 2136,
+        "goldTier": "high"
       },
       {
         "id": "huns-hussar-hca",
@@ -2607,7 +2730,8 @@
         },
         "weakness": "翼骑正面弱于重骑，骑射仍耗金。拆塔可选重型冲车或巨投。城堡可出答刺罕骑兵，研究掠夺者后马厩也能出，精锐另升",
         "playbook": "imperial-main-force",
-        "when": "延续骑射群，前排用翼骑省金，不冲枪墙。打塔才加冲车或巨投。答刺罕可从城堡出，掠夺者只负责另开马厩来源。"
+        "when": "延续骑射群，前排用翼骑省金，不冲枪墙。打塔才加冲车或巨投。答刺罕可从城堡出，掠夺者只负责另开马厩来源。",
+        "goldTier": "balanced"
       },
       {
         "id": "huns-feudal-scouts",
@@ -2653,7 +2777,8 @@
         },
         "weakness": "缺步兵锁甲、步兵钢甲、冠军剑士、双人锯、钻井采石法",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2137
+        "reviewIssue": 2137,
+        "goldTier": "high"
       },
       {
         "id": "tatars-steppe-hca-zero-castle",
@@ -2674,7 +2799,12 @@
         },
         "weakness": "无城堡缺征招，PK 要取消丝护甲。攻城武器厂升重型冲车拆防，建城可造巨型投石机，丝护甲和帖木儿攻城术另研。",
         "playbook": "imperial-main-force",
-        "when": "延续骑射升重装，双金能续选草原枪，省金改翼骑。无城堡须去掉预设丝护甲，缺拆防时另升重冲，有城堡再加巨投。"
+        "when": "延续骑射升重装，双金能续选草原枪，省金改翼骑。无城堡须去掉预设丝护甲，缺拆防时另升重冲，有城堡再加巨投。",
+        "goldTier": "high",
+        "choiceGoldTiers": [
+          "high",
+          "balanced"
+        ]
       },
       {
         "id": "tatars-feudal-scouts",
@@ -2726,7 +2856,8 @@
         },
         "weakness": "无骑士系、无长戟兵、缺血统与钻井采金法",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2095
+        "reviewIssue": 2095,
+        "goldTier": "balanced"
       },
       {
         "id": "khitans-liaodao-rocket-cart",
@@ -2747,7 +2878,12 @@
         },
         "weakness": "辽刀兵配火箭推车耗金，怕强弓拉扯。推车打密集阵，缺金反弓可把部分或全部推车换成掷矛手，多补要留人口",
         "playbook": "imperial-main-force",
-        "when": "已升重装骑射且能拉扯就保留。敌阵地紧密、城堡能续才转辽刀兵护重推车，敌弓多且金紧换精矛，札甲另研。"
+        "when": "已升重装骑射且能拉扯就保留。敌阵地紧密、城堡能续才转辽刀兵护重推车，敌弓多且金紧换精矛，札甲另研。",
+        "goldTier": "high",
+        "choiceGoldTiers": [
+          "high",
+          "balanced"
+        ]
       },
       {
         "id": "khitans-feudal-scouts",
@@ -2793,7 +2929,8 @@
         },
         "weakness": "柏柏尔无长戟兵、劲弩手、游侠、重型冲车、重型投石车、大型箭塔与炮塔，缺帕提亚战术、软甲、建筑学与双人锯",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2111
+        "reviewIssue": 2111,
+        "goldTier": "balanced"
       },
       {
         "id": "berbers-camel-genitour-zero-castle",
@@ -2814,7 +2951,8 @@
         },
         "weakness": "敌骑多用折价骆驼。长戟护弓时可换冠军，仍耗金。断金补翼骑，遇强步兵群可补火枪。无城堡不计骆驼回血和征招。",
         "playbook": "imperial-main-force",
-        "when": "无城堡可沿既有马厩换重装骆驼护标枪骑兵。步兵多且已有剑士才把骆驼换冠军。金断时止补金兵，翼骑另走原第三路。"
+        "when": "无城堡可沿既有马厩换重装骆驼护标枪骑兵。步兵多且已有剑士才把骆驼换冠军。金断时止补金兵，翼骑另走原第三路。",
+        "goldTier": "balanced"
       },
       {
         "id": "berbers-hussar-genitour-zero-gold",
@@ -2828,7 +2966,8 @@
         },
         "weakness": "怕贴身最小射程死区卡位、重步海与缺硬攻城手段，遇波斯免金弩配翼骑须分兵拉扯；断金指补兵阶段",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2111
+        "reviewIssue": 2111,
+        "goldTier": "low"
       },
       {
         "id": "berbers-feudal-scouts",
@@ -2875,7 +3014,8 @@
         },
         "weakness": "勃艮第缺血统、扳指、帕提亚、射手锁甲、软甲、攻城技师与重冲/重投/劲弩，手推炮射程12偏短",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2107
+        "reviewIssue": 2107,
+        "goldTier": "high"
       },
       {
         "id": "burgundians-halberdier-handcannon-bbc",
@@ -2890,7 +3030,8 @@
         },
         "weakness": "长戟怕远射，金紧或抗重骑仍可留。遇斥候步兵混编或长戟护弓且金足可试弗拉芒民兵。火枪手推炮耗金，炮量按需调",
         "playbook": "imperial-main-force",
-        "when": "骑士尚少、敌骑能贴时先让兵营出长戟。火枪清枪，炮只按推进补。长戟护弓可试弗拉芒民兵替长戟，纯弓不照搬，毋须革命。"
+        "when": "骑士尚少、敌骑能贴时先让兵营出长戟。火枪清枪，炮只按推进补。长戟护弓可试弗拉芒民兵替长戟，纯弓不照搬，毋须革命。",
+        "goldTier": "balanced"
       },
       {
         "id": "burgundians-flemish-militia-handcannon",
@@ -2904,7 +3045,8 @@
         },
         "weakness": "遇斥候步兵混编或长戟护弓且金足时用民兵护火枪，每名35食25金兵营直训无需革命。别靠民兵硬接纯弓",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2107
+        "reviewIssue": 2107,
+        "goldTier": "high"
       },
       {
         "id": "burgundians-feudal-scouts",
@@ -2951,7 +3093,8 @@
         },
         "weakness": "开阔地用翼骑转场，退路受限可换长戟守点。钦察受城堡产量限制，缺城堡可用靶场重装骑射过渡，仍缺护腕",
         "playbook": "imperial-main-force",
-        "when": "城堡和退路俱有才用钦察接替原后排，翼骑转场。重骑封退路改长戟，缺城堡先沿靶场骑射，别按满护腕算射程。"
+        "when": "城堡和退路俱有才用钦察接替原后排，翼骑转场。重骑封退路改长戟，缺城堡先沿靶场骑射，别按满护腕算射程。",
+        "goldTier": "balanced"
       },
       {
         "id": "cumans-paladin-skirmisher",
@@ -2965,7 +3108,8 @@
         },
         "weakness": "库曼缺护腕且无全部石墙、城门与高级箭塔",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2131
+        "reviewIssue": 2131,
+        "goldTier": "balanced"
       },
       {
         "id": "cumans-halberdier-kipchak",
@@ -2979,7 +3123,8 @@
         },
         "weakness": "重骑压线时长戟能就地拦截，但转场慢。钦察仍要城堡和木金，缺石墙和高级箭塔，别让后排失去退路",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2131
+        "reviewIssue": 2131,
+        "goldTier": "balanced"
       },
       {
         "id": "cumans-feudal-scouts",
@@ -3024,7 +3169,8 @@
         },
         "weakness": "高棉无手推炮、重型投石车、游侠、冠军剑士与骆驼系，缺扳指、步兵钢甲、护卫、软甲、双人锯与行会",
         "playbook": "imperial-main-force",
-        "when": "有弩炮积累先升重弩炮，能绕侧用翼骑。被重骑直冲改长戟。双箭弩另研，缺站位时先停补攻城器。"
+        "when": "有弩炮积累先升重弩炮，能绕侧用翼骑。被重骑直冲改长戟。双箭弩另研，缺站位时先停补攻城器。",
+        "goldTier": "balanced"
       },
       {
         "id": "khmer-elephant-skirmisher",
@@ -3038,7 +3184,8 @@
         },
         "weakness": "精锐象兵怕成群长戟，需掷矛手支援。小股作战要防僧侣招降，狭窄地形难展开，别孤军深入",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2110
+        "reviewIssue": 2110,
+        "goldTier": "balanced"
       },
       {
         "id": "khmer-halberdier-heavy-scorpion",
@@ -3052,7 +3199,8 @@
         },
         "weakness": "有侧路用翼骑绕切，重骑能直冲弩炮时用长戟守线。长戟难挡远程攻城器",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2110
+        "reviewIssue": 2110,
+        "goldTier": "balanced"
       },
       {
         "id": "khmer-feudal-scouts",
@@ -3106,7 +3254,8 @@
         },
         "weakness": "有侧路用翼骑，长戟挡路可换掷矛压弓。无城堡难补马穆鲁克，遇重骑可另试重装骆驼配劲弩。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2120
+        "reviewIssue": 2120,
+        "goldTier": "balanced"
       },
       {
         "id": "saracens-hussar-arbalester-zero-castle",
@@ -3123,7 +3272,8 @@
         "when": "保留弩群升劲弩，翼骑走侧面，长戟挡路别硬切。既有马穆鲁克可用精矛替翼骑压弓，无城堡且骑多先留骆驼。",
         "priorTechs": [
           100
-        ]
+        ],
+        "goldTier": "balanced"
       },
       {
         "id": "saracens-feudal-archers",
@@ -3171,7 +3321,8 @@
         ],
         "weakness": "遇常规无折扣精锐掷矛可切近战态反制，遇高折扣或帝王掷矛仍须轻骑清场；无骑士火枪炮冲车，缺扳指帕提亚钢甲",
         "playbook": "imperial-main-force",
-        "when": "城堡和木金到位才由弩转战车，轻骑花食物绕掷矛。派须另研，形态切换不靠默认 PK 表达，缺退路别硬接骆驼。"
+        "when": "城堡和木金到位才由弩转战车，轻骑花食物绕掷矛。派须另研，形态切换不靠默认 PK 表达，缺退路别硬接骆驼。",
+        "goldTier": "balanced"
       },
       {
         "id": "bengalis-elephant-elephant-archer",
@@ -3189,7 +3340,8 @@
         ],
         "weakness": "大乘仅让村民和僧侣少占10%人口，双象不减费。金紧遇枪兵，留前排象兵，靶场改出精锐掷矛手。补象仍耗食金",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2138
+        "reviewIssue": 2138,
+        "goldTier": "high"
       },
       {
         "id": "bengalis-feudal-archers",
@@ -3234,7 +3386,8 @@
         },
         "weakness": "掷矛手缺两级射手护甲，正面怕强弓；象兵又受长戟与僧侣制约",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2139
+        "reviewIssue": 2139,
+        "goldTier": "balanced"
       },
       {
         "id": "burmese-champion-skirmisher",
@@ -3252,7 +3405,8 @@
         "priorTechs": [
           222,
           207
-        ]
+        ],
+        "goldTier": "balanced"
       },
       {
         "id": "burmese-feudal-men-at-arms",
@@ -3300,7 +3454,8 @@
         },
         "weakness": "无骑士系、翼骑、骆驼、精锐象兵与冲车系，缺血统、骑兵钢甲、帕提亚战术、攻城技师、轮作与钻井采金法",
         "playbook": "imperial-main-force",
-        "when": "近战需要顶线且食金够才补冠军，精矛护侧。已有骑象射手时保留枪卫，敌精矛多、已有乌兹钢且能贴身才换部分冠军。"
+        "when": "近战需要顶线且食金够才补冠军，精矛护侧。已有骑象射手时保留枪卫，敌精矛多、已有乌兹钢且能贴身才换部分冠军。",
+        "goldTier": "balanced"
       },
       {
         "id": "dravidians-halberdier-elephant-archer",
@@ -3314,7 +3469,8 @@
         },
         "weakness": "怕精锐掷矛手成群。已升冠军剑士和乌兹钢、能贴近且有余金时，可用冠军换掉部分长戟兵，留些长戟反骑。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2140
+        "reviewIssue": 2140,
+        "goldTier": "balanced"
       },
       {
         "id": "dravidians-feudal-archers",
@@ -3359,7 +3515,8 @@
         },
         "weakness": "无长枪兵与长戟兵，无骑士、冠军、劲弩、象兵、重投与冲车系，缺鼓风炉、射手锁甲、帕提亚、护卫、软甲、攻城技师、双人锯与行会",
         "playbook": "imperial-main-force",
-        "when": "敌步兵为主、有食金可用骑象射手，翼骑负责机动。骆驼存量可留守，重骑穿线才考虑候选替换。刹帝利减食、边防加近甲，分开算。"
+        "when": "敌步兵为主、有食金可用骑象射手，翼骑负责机动。骆驼存量可留守，重骑穿线才考虑候选替换。刹帝利减食、边防加近甲，分开算。",
+        "goldTier": "balanced"
       },
       {
         "id": "gurjaras-camel-chakram",
@@ -3373,7 +3530,8 @@
         },
         "weakness": "飞轮刃射程和射手护甲有限，遇到满配强弓阵需要前排掩护与接近角度",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2121
+        "reviewIssue": 2121,
+        "goldTier": "high"
       },
       {
         "id": "gurjaras-camel-elephant-archer",
@@ -3440,7 +3598,12 @@
         },
         "weakness": "复合弓射程仅7，怕强弓，难打高抗攻城器。金紧或抗重骑用长戟，金足可换冠军。城堡研究费雷特斯给冠军加血，长戟不受益",
         "playbook": "imperial-main-force",
-        "when": "先保普通复合弓，城堡腾队列升精锐。骑压或已升枪选长戟，接步兵且冠军链已成再换冠军，费雷特斯只加后者。怕强弓和攻城器。"
+        "when": "先保普通复合弓，城堡腾队列升精锐。骑压或已升枪选长戟，接步兵且冠军链已成再换冠军，费雷特斯只加后者。怕强弓和攻城器。",
+        "goldTier": "balanced",
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "armenians-fereters-champion-skirmisher",
@@ -3454,7 +3617,8 @@
         },
         "weakness": "冠军配掷矛腿短且怕被高机动作战拉扯，正面强攻高输出混编时容错较低",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2092
+        "reviewIssue": 2092,
+        "goldTier": "balanced"
       },
       {
         "id": "armenians-feudal-men-at-arms",
@@ -3512,7 +3676,8 @@
         "when": "有长枪和轻投存量再升长戟与重投，近战接触前控火。敌人纵深密、能维持射线时改重弩炮，怕侧袭和远程炮压。",
         "priorTechs": [
           197
-        ]
+        ],
+        "goldTier": "balanced"
       },
       {
         "id": "celts-woad-raider-skirmisher",
@@ -3526,7 +3691,8 @@
         },
         "weakness": "极快产速依赖高村民经济，攻城与成群弓手会压迫节奏",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2089
+        "reviewIssue": 2089,
+        "goldTier": "balanced"
       },
       {
         "id": "celts-feudal-men-at-arms",
@@ -3576,7 +3742,8 @@
         "when": "弩群有量先升劲弩，长枪升长戟须付费，化学后按需配炮。骑常绕后再用重装骆驼，龙脉未研不计减伤。",
         "priorTechs": [
           100
-        ]
+        ],
+        "goldTier": "balanced"
       },
       {
         "id": "ethiopians-siege-onager-skirmisher",
@@ -3591,7 +3758,8 @@
         },
         "weakness": "扭绞机重投链成本高且未成型怕骑兵拉扯；大半径溅射同步放大友伤，严禁混战贴脸盲砸",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2141
+        "reviewIssue": 2141,
+        "goldTier": "balanced"
       },
       {
         "id": "ethiopians-feudal-archers",
@@ -3637,7 +3805,8 @@
         },
         "weakness": "罗马无重投和手推炮，重弩怕敌重投与火炮。可转罗马军配百夫长。未建城堡时，已有骑士线且有余金可补重装骑士",
         "playbook": "imperial-main-force",
-        "when": "保弩炮逐级升级，长戟挡骑。被重投和炮压时分散，已有骑士可补重骑；有城堡再考虑罗马军配百夫长。野战军未研不计提速。"
+        "when": "保弩炮逐级升级，长戟挡骑。被重投和炮压时分散，已有骑士可补重骑；有城堡再考虑罗马军配百夫长。野战军未研不计提速。",
+        "goldTier": "balanced"
       },
       {
         "id": "romans-legionary-centurion-push",
@@ -3651,7 +3820,8 @@
         },
         "weakness": "近战怕枪弓拉扯与分割，百夫长少时难压制。城堡队列忙时先查野战军，未研究就不计训练提速和冲锋",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2142
+        "reviewIssue": 2142,
+        "goldTier": "high"
       },
       {
         "id": "romans-feudal-men-at-arms",
@@ -3707,7 +3877,12 @@
         },
         "weakness": "贵族铁骑怕长戟和骑射，弩炮要护住阵型。换精锐掷矛手能省后排黄金，但会失去弩炮的穿透火力",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2122
+        "reviewIssue": 2122,
+        "goldTier": "high",
+        "choiceGoldTiers": [
+          "high",
+          "balanced"
+        ]
       },
       {
         "id": "slavs-druzhina-infantry-hussar-siege",
@@ -3722,7 +3897,8 @@
         },
         "weakness": "皇家卫队与征招依赖城堡；贴身步兵极易吃满己方重投友伤致自爆，须分线或手动控火",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2122
+        "reviewIssue": 2122,
+        "goldTier": "high"
       },
       {
         "id": "slavs-halberdier-heavy-scorpion",
@@ -3736,7 +3912,8 @@
         },
         "weakness": "已有弩炮时可用长戟拦骑，省下前排黄金但机动性下降。折价弩炮仍耗木金",
         "playbook": "imperial-main-force",
-        "when": "已有弩炮先升重弩，骑能直冲改长戟守线。需要机动且城堡可续才换贵族铁骑。弩炮有折扣仍耗木金，怕远程压阵。"
+        "when": "已有弩炮先升重弩，骑能直冲改长戟守线。需要机动且城堡可续才换贵族铁骑。弩炮有折扣仍耗木金，怕远程压阵。",
+        "goldTier": "balanced"
       },
       {
         "id": "slavs-feudal-scouts",
@@ -3784,7 +3961,8 @@
         },
         "weakness": "对纯重骑可用热那亚弩手，靠城堡补兵、翼骑掩护才能持续射击。敌骑配弓别硬接，手推炮按需拆防或压制攻城器。",
         "playbook": "imperial-main-force",
-        "when": "重骑持续压且有城堡，才让热那亚弩手接手反骑。翼骑绕后，有固定目标再配炮。步兵占主导才换火枪，纯弓不跟着硬换。"
+        "when": "重骑持续压且有城堡，才让热那亚弩手接手反骑。翼骑绕后，有固定目标再配炮。步兵占主导才换火枪，纯弓不跟着硬换。",
+        "goldTier": "balanced"
       },
       {
         "id": "italians-pirotechnia-hc-hussar-bbc",
@@ -3799,7 +3977,8 @@
         },
         "weakness": "强步兵护弓可试火枪。化学解锁，烟火之术须在城堡另研。城堡忙可用靶场补兵，没建城别套用满科技表现。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2123
+        "reviewIssue": 2123,
+        "goldTier": "balanced"
       },
       {
         "id": "italians-feudal-archers",
@@ -3848,7 +4027,8 @@
         "when": "有弩群先升劲弩，长戟护住后排，拆阵加炮。另一路已有重骑火枪，窄口密弓且有城堡余量可用精锐风琴炮替火枪，保留手推炮。",
         "priorTechs": [
           100
-        ]
+        ],
+        "goldTier": "balanced"
       },
       {
         "id": "portuguese-cavalier-gunpowder-bbc",
@@ -3863,7 +4043,8 @@
         },
         "weakness": "耗金高。封闭图窄口步弓密集、城堡有余力且能付升级费，可换精锐风琴炮代火枪，多弹齐射无溅射，留炮拆防。默认PK未选火绳枪",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2143
+        "reviewIssue": 2143,
+        "goldTier": "high"
       },
       {
         "id": "portuguese-feudal-archers",
@@ -3908,7 +4089,8 @@
         },
         "weakness": "维京无长戟兵、火枪手、手推炮、重型投石车、重装骑马弩、翼骑、游侠与骑射",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2124
+        "reviewIssue": 2124,
+        "goldTier": "balanced"
       },
       {
         "id": "vikings-bogsveigar-arbalest-pikeman",
@@ -3929,7 +4111,12 @@
         },
         "weakness": "劲弩缺扳指，长枪不能升长戟。对纯重骑或缺金时用长枪。重骑混弓时，已研酋长且能供双金再考虑冠军。酋长也强化长枪",
         "playbook": "imperial-main-force",
-        "when": "有弩群先升劲弩，现成长枪防骑。敌步兵压线且有剑士积累和双金才换冠军，博格斯维加尔与酋长在城堡分开研。"
+        "when": "有弩群先升劲弩，现成长枪防骑。敌步兵压线且有剑士积累和双金才换冠军，博格斯维加尔与酋长在城堡分开研。",
+        "goldTier": "balanced",
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "vikings-feudal-men-at-arms",
@@ -3977,7 +4164,8 @@
         },
         "weakness": "无劲弩、火枪、手推炮、重骑与游侠。重型投石车自动交战极易误伤前排约姆斯，须控火或拉距。重骑压线且城堡忙时兵营可暂补长戟",
         "playbook": "imperial-main-force",
-        "when": "保留前期轻投，逐级升重投，约姆斯维京要城堡能续，精矛防弓。北方人之怒另研，近战贴住先停火，城堡忙可补长戟。"
+        "when": "保留前期轻投，逐级升重投，约姆斯维京要城堡能续，精矛防弓。北方人之怒另研，近战贴住先停火，城堡忙可补长戟。",
+        "goldTier": "high"
       },
       {
         "id": "danes-hmc-jomsviking-ram",
@@ -3991,7 +4179,8 @@
         },
         "weakness": "重装骑马弩怕重骑、强弓和精锐掷矛，靠约姆斯护住前排。重骑压线且城堡忙时，可从兵营临时补长戟拦骑",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2144
+        "reviewIssue": 2144,
+        "goldTier": "high"
       },
       {
         "id": "danes-feudal-men-at-arms",
@@ -4042,7 +4231,8 @@
         ],
         "weakness": "无冠军劲弩火枪炮重投游侠与钻井采金；混合图靠养鱼场配圣物供金须另计续建伐木工，黄金容错极薄",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2125
+        "reviewIssue": 2125,
+        "goldTier": "balanced"
       },
       {
         "id": "varangians-gothikon-vg-skirmisher",
@@ -4056,7 +4246,8 @@
         },
         "weakness": "重骑压线别让掷矛挤掉前排，每补一名卫队耗45金。定期投斧须在城堡研究哥瑟砍，默认混编未选这项科技",
         "playbook": "imperial-main-force",
-        "when": "如有瓦兰吉卫队和兵营，升精锐挡骑，精矛压弓勿挤掉前排。哥瑟砍须另研，默认混编不含，纯陆地不预支鱼场或战斗金。"
+        "when": "如有瓦兰吉卫队和兵营，升精锐挡骑，精矛压弓勿挤掉前排。哥瑟砍须另研，默认混编不含，纯陆地不预支鱼场或战斗金。",
+        "goldTier": "balanced"
       },
       {
         "id": "varangians-feudal-scouts",
