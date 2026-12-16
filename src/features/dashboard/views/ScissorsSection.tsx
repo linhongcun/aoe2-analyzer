@@ -23,7 +23,8 @@ import {
   DashboardSliceSkeleton,
   landAxisZh,
 } from '../components/DashboardPrimitives';
-import { useDashboardEntryState, useDashboardExpandFocus, useDashboardRetryFocus } from '../components/useDashboardFocus';
+import { DashboardRankBar } from '../components/DashboardRankBar';
+import { focusDashboardSortHeader, useDashboardEntryState, useDashboardExpandFocus, useDashboardRetryFocus } from '../components/useDashboardFocus';
 
 const SORTS: readonly { key: ScissorsSortKey; label: string; mobileLabel: string; direction: 'ascending' | 'descending' }[] = [
   { key: 'drop', label: '落差', mobileLabel: '落差升序', direction: 'ascending' },
@@ -195,7 +196,9 @@ export default function ScissorsSection({
     setEvidenceOpen((current) => ({ ...current, [key]: !current[key] }));
   };
   const changeSort = (next: ScissorsSortKey) => {
-    if (next !== sort) onSortChange(next);
+    if (next === sort) return;
+    onSortChange(next);
+    if (!narrow) focusDashboardSortHeader('dash-scissors');
   };
 
   let body;
@@ -263,7 +266,16 @@ export default function ScissorsSection({
           </span>
           。
         </p>
-        <div ref={tableRef} className="dash-table-wrap ds-surface">
+        {expanded && (
+          <DashboardRankBar
+            title="陆战缺金"
+            count={result.rows.length}
+            unit="国"
+            conditions={[`${EVAL_AGE_SHORT_ZH[age]}时代`, sortMeta.mobileLabel]}
+            onCollapse={() => setExpandedAge(null)}
+          />
+        )}
+        <div ref={tableRef} className="dash-table-wrap ds-surface" data-dash-sticky-table>
           <table className="dash-table dash-scissors-table">
             <thead>
               <tr>
@@ -383,7 +395,13 @@ export default function ScissorsSection({
   }
 
   return (
-    <section id="dash-scissors" className="dash-topic" aria-labelledby="dash-scissors-title">
+    <section
+      id="dash-scissors"
+      className="dash-topic"
+      aria-labelledby="dash-scissors-title"
+      data-dash-rank-scope
+      data-rank-expanded={expanded ? 'true' : undefined}
+    >
       <div className="dash-topic-head dash-filter-row ds-wrap">
         <div>
           <p className="ds-kicker">

@@ -1016,6 +1016,19 @@
 #dashboard {
   font-size: 14px;
 }
+#dashboard .dash-subcard.ds-card {
+  padding: var(--space-4);
+}
+#dashboard .nogold-eco-col.ds-grid.ds-card {
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+@media (max-width: 720px) {
+  #dashboard .nogold-eco-col.ds-grid.ds-card {
+    padding: var(--space-3);
+  }
+}
+
 #dashboard .dash-head h1 {
   font-size: 34px;
 }

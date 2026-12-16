@@ -17,6 +17,7 @@ import {
   DashboardSliceSkeleton,
   navalAxisZh,
 } from '../components/DashboardPrimitives';
+import { DashboardRankBar } from '../components/DashboardRankBar';
 import { useDashboardEntryState, useDashboardExpandFocus, useDashboardRetryFocus } from '../components/useDashboardFocus';
 
 function navalStatusText(status: NavalAxisStatus): string {
@@ -165,7 +166,16 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
           </span>
           。
         </p>
-        <div ref={tableRef} className="dash-table-wrap ds-surface">
+        {expanded && (
+          <DashboardRankBar
+            title={`${EVAL_AGE_SHORT_ZH[age]}海战`}
+            count={result.overall.length}
+            unit="国"
+            conditions={['固定有金', '6 项均分降序']}
+            onCollapse={() => setExpandedAge(null)}
+          />
+        )}
+        <div ref={tableRef} className="dash-table-wrap ds-surface" data-dash-sticky-table>
           <table className="dash-table dash-naval-table">
             <thead>
               <tr>
@@ -275,7 +285,7 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
     );
   }
   return (
-    <section id="dash-naval" className="dash-topic" aria-labelledby="dash-naval-title">
+    <section id="dash-naval" className="dash-topic" aria-labelledby="dash-naval-title" data-dash-rank-scope data-rank-expanded={expanded ? 'true' : undefined}>
       <div className="dash-topic-head">
         <div>
           <p className="ds-kicker">

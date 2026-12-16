@@ -10,6 +10,7 @@ import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { DashboardExpandButton, DashboardRankBadge, DashboardSegmented } from '../components/DashboardPrimitives';
 import { rankCompetition, sliceTopWithTies } from '../../../domain/dashboardRank';
+import { DashboardRankBar } from '../components/DashboardRankBar';
 import { useDashboardEntryState, useDashboardExpandFocus } from '../components/useDashboardFocus';
 import { buildCeilingsItemActions, CeilingsActionBar, CeilingsEmptyState, CeilingsRowMain, CeilingsTopicFrame, CeilingsValue } from './CeilingsShared';
 
@@ -156,61 +157,77 @@ export default function CeilingsDominanceSection({
         </>
       }
     >
-      <div className="ceil-subhead">
-        <h3>各文明第一数量总览</h3>
-        <p>
-          按独立{noun}数排序；并列计入每个领先文明。点文明仅筛下方明细。当前 <span className="num nw">{view.summaries.length}</span> 国上榜。
-        </p>
+      <div className="dash-rank-scope" data-dash-rank-scope data-rank-expanded={expandedCivs ? 'true' : undefined}>
+        <div className="ceil-subhead">
+          <h3>各文明第一数量总览</h3>
+          <p>
+            按独立{noun}数排序；并列计入每个领先文明。点文明仅筛下方明细。当前 <span className="num nw">{view.summaries.length}</span> 国上榜。
+          </p>
+        </div>
+        {expandedCivs && (
+          <DashboardRankBar
+            title="各文明第一数量总览"
+            count={summaryRanked.length}
+            unit="国"
+            conditions={[
+              age === 4 ? '帝王' : age === 3 ? '城堡' : '封建',
+              CATEGORY_LABEL[category],
+              metricCol === 'all' ? '全部指标' : metricLabel(metricCol, category),
+              ...(showLowerForms ? ['含低阶'] : []),
+            ]}
+            onCollapse={() => setExpandedCivs(false)}
+          />
+        )}
+        <div ref={gridRef} className="ceil-civ-grid ds-grid-2">
+          {cards.map(({ rank, tied, item: summary }) => {
+            const active = selectedCiv === summary.civ;
+            const top = rank <= 3;
+            return (
+              <article key={summary.civ} data-dash-row className={`ds-card ds-grid ceil-civ-card${active ? ' active' : ''}${top ? ' top' : ''}`}>
+                <div className="ceil-civ-card-top ds-row">
+                  <DashboardRankBadge rank={rank} tied={tied} />
+                  {top && <Icon name="crown" />}
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    className="ceil-civ-select ds-surface ds-row ds-flex-1"
+                    onClick={() => onSelectedCivChange(active ? null : summary.civ)}
+                  >
+                    <CivIcon c={{ en: summary.civ }} alt="" />
+                    <span>{summary.civZh}</span>
+                  </button>
+                </div>
+                <dl className="ceil-civ-stats ds-grid-2-sm">
+                  <div>
+                    <dt>{noun}</dt>
+                    <dd className="num nw">{summary.lines}</dd>
+                  </div>
+                  <div>
+                    <dt>独占</dt>
+                    <dd className="num nw">{summary.solo}</dd>
+                  </div>
+                  <div>
+                    <dt>并列</dt>
+                    <dd className="num nw">{summary.tied}</dd>
+                  </div>
+                </dl>
+                <Link className="ceil-civ-detail" to={`/civ/${summary.civ}`}>
+                  文明详情 <Icon name="arrow-right" />
+                </Link>
+              </article>
+            );
+          })}
+        </div>
+        <DashboardExpandButton
+          expanded={expandedCivs}
+          total={summaryRanked.length}
+          initialCount={firstSummaryRows.length}
+          onToggle={(viaKeyboard) => {
+            expandFocus({ resolveContainer: () => gridRef.current, expanded: expandedCivs, viaKeyboard });
+            setExpandedCivs(!expandedCivs);
+          }}
+        />
       </div>
-      <div ref={gridRef} className="ceil-civ-grid ds-grid-2">
-        {cards.map(({ rank, tied, item: summary }) => {
-          const active = selectedCiv === summary.civ;
-          const top = rank <= 3;
-          return (
-            <article key={summary.civ} data-dash-row className={`ds-card ds-grid ceil-civ-card${active ? ' active' : ''}${top ? ' top' : ''}`}>
-              <div className="ceil-civ-card-top ds-row">
-                <DashboardRankBadge rank={rank} tied={tied} />
-                {top && <Icon name="crown" />}
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  className="ceil-civ-select ds-surface ds-row ds-flex-1"
-                  onClick={() => onSelectedCivChange(active ? null : summary.civ)}
-                >
-                  <CivIcon c={{ en: summary.civ }} alt="" />
-                  <span>{summary.civZh}</span>
-                </button>
-              </div>
-              <dl className="ceil-civ-stats ds-grid-2-sm">
-                <div>
-                  <dt>{noun}</dt>
-                  <dd className="num nw">{summary.lines}</dd>
-                </div>
-                <div>
-                  <dt>独占</dt>
-                  <dd className="num nw">{summary.solo}</dd>
-                </div>
-                <div>
-                  <dt>并列</dt>
-                  <dd className="num nw">{summary.tied}</dd>
-                </div>
-              </dl>
-              <Link className="ceil-civ-detail" to={`/civ/${summary.civ}`}>
-                文明详情 <Icon name="arrow-right" />
-              </Link>
-            </article>
-          );
-        })}
-      </div>
-      <DashboardExpandButton
-        expanded={expandedCivs}
-        total={summaryRanked.length}
-        initialCount={firstSummaryRows.length}
-        onToggle={(viaKeyboard) => {
-          expandFocus({ resolveContainer: () => gridRef.current, expanded: expandedCivs, viaKeyboard });
-          setExpandedCivs(!expandedCivs);
-        }}
-      />
       {selectedCiv && selectedZh && (
         <div className="ceil-filter-status ds-row-between" role="status" aria-live="polite">
           <span>

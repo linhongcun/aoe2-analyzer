@@ -18,6 +18,7 @@ import {
   DashboardSliceSkeleton,
   deltaToneClass,
 } from '../components/DashboardPrimitives';
+import { DashboardRankBar, dashboardOverviewFullSlots } from '../components/DashboardRankBar';
 import { useDashboardEntryState, useDashboardExpandFocus, useDashboardRetryFocus } from '../components/useDashboardFocus';
 import type { LandFullSliceStates } from './LandWindowsContent';
 import './windows-eco.css';
@@ -145,6 +146,18 @@ export default function AgeWindowsSection({
   const [ecoExpanded, setEcoExpanded] = useDashboardEntryState('windows.eco.expanded', false);
   const ecoTableRef = useRef<HTMLDivElement>(null);
   const expandFocus = useDashboardExpandFocus();
+  const setWindowExpanded = (kind: WindowKind, next: boolean) => {
+    setExpanded((current) => (next ? { feudal: false, castlePeak: false, lateBloom: false, [kind]: true } : { ...current, [kind]: false }));
+  };
+  const selectWindow = (kind: WindowKind, viaKeyboard: boolean) => {
+    expandFocus({
+      resolveContainer: () => document.querySelector<HTMLElement>(`[data-dash-board="${kind}"]`),
+      expanded: false,
+      viaKeyboard,
+      focusMode: 'title',
+    });
+    setWindowExpanded(kind, true);
+  };
 
   const windowsFailure = firstFailure(states, sliceKeys);
   const windowsComputed = useMemo(() => {
@@ -221,13 +234,25 @@ export default function AgeWindowsSection({
         <DashboardSliceSkeleton label="陆战各时代" />
       ) : (
         <div className="dash-subcard-grid ds-grid-3">
-          {WINDOW_CARDS.map(([kind, title, caption]) => {
+          {WINDOW_CARDS.map(([kind, title, caption], cardIndex) => {
             const ranked = result[kind];
             const notIn = kind === 'feudal' ? 0 : civs.length - ranked.length;
+            const activeIndex = WINDOW_CARDS.findIndex(([other]) => expanded[other]);
+            const fullSlots = dashboardOverviewFullSlots(WINDOW_CARDS.length, activeIndex >= 0 ? activeIndex : null);
+            const switching = !expanded[kind] && WINDOW_CARDS.some(([other]) => other !== kind && expanded[other]);
             return (
               <DashboardMiniRankingCard
                 key={kind}
+                className={fullSlots[cardIndex] ? 'dash-overview-full' : ''}
                 title={title}
+                rankTitle={title}
+                rankConditions={['陆战有金', kind === 'feudal' ? '封建 7 项均分' : kind === 'castlePeak' ? '升帝王回落幅度' : '城堡至帝王涨幅']}
+                switchTargets={WINDOW_CARDS.filter(([peer]) => peer !== kind).map(([peer, peerTitle]) => ({
+                  key: peer,
+                  label: peerTitle,
+                  onSelect: (viaKeyboard) => selectWindow(peer, viaKeyboard),
+                }))}
+                focusMode={switching ? 'title' : 'row'}
                 caption={
                   <>
                     {caption} 入选 <span className="num nw">{ranked.length} 国</span>
@@ -241,7 +266,7 @@ export default function AgeWindowsSection({
                 }
                 ranked={ranked}
                 expanded={expanded[kind]}
-                onToggle={() => setExpanded((cur) => ({ ...cur, [kind]: !cur[kind] }))}
+                onToggle={() => setWindowExpanded(kind, !expanded[kind])}
                 boardId={kind}
                 renderMetrics={(row) => metricText(kind, row)}
                 renderEvidence={(row) => <LandWindowEvidence en={row.en} states={states} />}
@@ -254,7 +279,7 @@ export default function AgeWindowsSection({
         </div>
       )}
 
-      <div className="win-eco-cliff" id="dash-windows-eco-cliff">
+      <div className="win-eco-cliff" id="dash-windows-eco-cliff" data-dash-rank-scope data-rank-expanded={ecoExpanded && ecoCliff ? 'true' : undefined}>
         <div className="win-eco-head ds-wrap">
           <div>
             <h3 id="dash-windows-eco-title" tabIndex={-1}>
@@ -283,7 +308,16 @@ export default function AgeWindowsSection({
           <DashboardSliceSkeleton label={`${fromShort}至帝王经济分`} />
         ) : (
           <>
-            <div ref={ecoTableRef} className="dash-table-wrap ds-surface">
+            {ecoExpanded && (
+              <DashboardRankBar
+                title="升帝王经济分变化"
+                count={ecoCliff.ranked.length}
+                unit="国"
+                conditions={[`${fromShort}至帝王`, '有金经济分差升序']}
+                onCollapse={() => setEcoExpanded(false)}
+              />
+            )}
+            <div ref={ecoTableRef} className="dash-table-wrap ds-surface" data-dash-sticky-table>
               <table className="dash-table">
                 <thead>
                   <tr>

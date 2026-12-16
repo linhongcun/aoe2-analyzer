@@ -14,6 +14,7 @@ import {
   DashboardSliceError,
   DashboardSliceSkeleton,
 } from '../components/DashboardPrimitives';
+import { DashboardRankBar } from '../components/DashboardRankBar';
 import { useDashboardEntryState, useDashboardExpandFocus, useDashboardRetryFocus } from '../components/useDashboardFocus';
 import './windows-eco.css';
 
@@ -143,7 +144,16 @@ export default function NoGoldEcoShiftSection({ full, none, age }: { full: CivEv
           </span>
           。
         </p>
-        <div ref={allTableRef} className="dash-table-wrap nogold-eco-all-wrap ds-surface" data-testid="nogold-eco-all-table">
+        {expanded && (
+          <DashboardRankBar
+            title="经济分变化"
+            count={result.allRanked.length}
+            unit="国"
+            conditions={[`${ageZh}时代`, '缺金减有金', '差值降序']}
+            onCollapse={() => setExpandedAge(null)}
+          />
+        )}
+        <div ref={allTableRef} className="dash-table-wrap nogold-eco-all-wrap ds-surface" data-testid="nogold-eco-all-table" data-dash-sticky-table>
           <table className="dash-table">
             <thead>
               <tr>
@@ -227,7 +237,13 @@ export default function NoGoldEcoShiftSection({ full, none, age }: { full: CivEv
   }
 
   return (
-    <section id="dash-nogold-eco" className="dash-topic" aria-labelledby="dash-nogold-eco-title">
+    <section
+      id="dash-nogold-eco"
+      className="dash-topic"
+      aria-labelledby="dash-nogold-eco-title"
+      data-dash-rank-scope
+      data-rank-expanded={expanded ? 'true' : undefined}
+    >
       <div className="dash-topic-head">
         <div>
           <p className="ds-kicker">
