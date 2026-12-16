@@ -436,7 +436,7 @@ test('civ bonus rows open evidence dialog and link to bonus detail', async ({ pa
   // 法兰克磨坊科技免费计入开局模拟（研究马轭不扣费）。
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('已计入');
-  await expect(dialog.locator('[data-usage="sim"]')).toContainText('开局模拟');
+  await expect(dialog.locator('[data-usage="sim"]')).toContainText('沙盘（开局模拟）');
   await dialog.getByRole('link', { name: /查看完整详情/ }).click();
   await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/1$/);
   await expect(page.locator('#bonus h1')).toContainText('磨坊科技免费');

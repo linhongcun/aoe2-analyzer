@@ -61,11 +61,11 @@ export interface BonusUsageLine {
   href?: string;
 }
 export const USAGE_TOOL_ZH: Record<UsageTool, string> = {
-  sim: '开局模拟',
-  gather: '真实成本',
+  sim: '沙盘（开局模拟）',
+  gather: '采集模型',
   cost: '训练费用',
   armyCost: PRODUCTION_MODE_LABELS.army,
-  construction: '施工工具',
+  construction: '多人施工',
   relic: '圣物收益',
   repair: '修理',
 };
@@ -322,7 +322,7 @@ export function bonusUsage(b: CivBonusEnt): BonusUsageLine[] {
   if (b.id === 'Khmer-1')
     return [
       ...usageLines(b as CivBonusEnt & { idx: number }),
-      { tool: 'gather', name: USAGE_TOOL_ZH.gather, on: false, note: '免回仓与农田供给未计入真实成本，仍按原通用采集速度计算' },
+      { tool: 'gather', name: USAGE_TOOL_ZH.gather, on: false, note: '免回仓与农田供给未计入采集模型，仍按原通用采集速度计算' },
     ];
   if (b.id === 'Khmer-0') {
     const context = khmerContext(eco);
@@ -332,7 +332,7 @@ export function bonusUsage(b: CivBonusEnt): BonusUsageLine[] {
   if (b.id === 'Bengalis-0')
     return [
       ...usageLines(b as CivBonusEnt & { idx: number }),
-      { tool: 'gather', name: USAGE_TOOL_ZH.gather, on: false, note: '赠送村民未计入真实成本；单个村民的采集速度不变' },
+      { tool: 'gather', name: USAGE_TOOL_ZH.gather, on: false, note: '赠送村民未计入采集模型；单个村民的采集速度不变' },
     ];
   if (b.id === 'Wei-0')
     return [
@@ -341,7 +341,7 @@ export function bonusUsage(b: CivBonusEnt): BonusUsageLine[] {
         tool: 'gather',
         name: USAGE_TOOL_ZH.gather,
         on: false,
-        note: '赠送村民未计入真实成本；单个村民的采集速度不变',
+        note: '赠送村民未计入采集模型；单个村民的采集速度不变',
       },
     ];
   if (b.id === 'Poles-0' || b.id === 'Poles-2') return usageLines(b as CivBonusEnt & { idx: number });
@@ -385,7 +385,7 @@ function usageLines(b: CivBonusEnt & { idx: number }): BonusUsageLine[] {
   if (listed || counted)
     out.push(
       counted
-        ? { tool: 'cost', name: USAGE_TOOL_ZH.cost, on: true, note: '单位 PK「等资源」与单位详情的真实成本按折后价计算' }
+        ? { tool: 'cost', name: USAGE_TOOL_ZH.cost, on: true, note: '生产与费用、单位 PK「等资源」与单位详情折后训练价按折后价计算' }
         : { tool: 'cost', name: USAGE_TOOL_ZH.cost, on: false, note: '.dat 累计乘数与说明的整数百分比对不上，显示「折扣未计入」，按原价' },
     );
   const ac = armyCostLine(b);
@@ -426,7 +426,7 @@ function teamUsageLines(b: CivBonusEnt): BonusUsageLine[] {
       tool: 'construction',
       name: USAGE_TOOL_ZH.construction,
       on: used,
-      note: used ? '本方常驻团队加成已计入' : '施工工具会套用本方常驻团队加成，但这条改的是建筑的工作速率，不影响建造者速率和施工工期，未计入',
+      note: used ? '本方常驻团队加成已计入' : '多人施工会套用本方常驻团队加成。本条只改变建筑的工作速率，不影响建造者速率和施工工期。',
     });
   }
   if (relicMods.some((m) => m.scope === 'team' && m.civ === b.civ))

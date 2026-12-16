@@ -195,7 +195,7 @@ export function BonusRawEvidenceEntry({
         <div>
           <dt>科技 ID</dt>
           <dd>
-            <code>{entry.tech}</code>
+            <code>#{entry.tech}</code>
           </dd>
         </div>
         <div>

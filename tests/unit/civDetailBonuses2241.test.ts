@@ -184,7 +184,11 @@ describe('Issue 2241 科技树双轴定位、加成回程与证据口径单测',
     const paladinHtml = renderToStaticMarkup(
       createElement(StaticRouter, { location: '/civ/Franks/bonus/2' }, createElement(BonusBodyContent, { b: byId('Franks-2'), core: CORE, head: false })),
     );
-    expect(paladinHtml).toContain('已有可计算的效果，具体范围以工具说明为准。');
+    expect(paladinHtml).toContain('本站计算覆盖');
+    expect(paladinHtml).toContain('选择对应文明和生效时代后，工具会自动计算这项加成。');
+    expect(paladinHtml).toContain('data-usage="simulator" data-on="true"');
+    expect(paladinHtml).toContain('data-usage="duel" data-on="true"');
+    expect(paladinHtml).toContain('href="/simulator?civ=Franks"');
     expect(paladinHtml).toContain('表中时代指加成生效时间。游侠属于帝王时代。');
     expect(paladinHtml).toContain('160');
     expect(paladinHtml).toContain('192');
@@ -192,14 +196,18 @@ describe('Issue 2241 科技树双轴定位、加成回程与证据口径单测',
     const foragerHtml = renderToStaticMarkup(
       createElement(StaticRouter, { location: '/civ/Franks/bonus/0' }, createElement(BonusBodyContent, { b: byId('Franks-0'), core: CORE, head: false })),
     );
-    expect(foragerHtml).toContain('暂无已计入的记录，游戏中仍可能生效。');
-    expect(foragerHtml).toContain('生效时代请以游戏原文为准。');
+    expect(foragerHtml).toContain('这条加成在游戏内生效，本站计算工具目前未计入。');
+    expect(foragerHtml).toContain('未收录结构化对象名单和原始效果记录。生效时代以游戏原文为准。');
+    expect(foragerHtml).not.toContain('暂无结构化对象明细');
+    expect(foragerHtml).not.toContain('暂无本条对应的原始数据记录');
 
     const aztecTeamHtml = renderToStaticMarkup(
       createElement(StaticRouter, { location: '/civ/Aztecs/bonus/team' }, createElement(BonusBodyContent, { b: byId('Aztecs-team'), core: CORE, head: false })),
     );
-    expect(aztecTeamHtml).toContain('仅部分工具计入，请查看下方明细。');
+    expect(aztecTeamHtml).toContain('团队加成在');
+    expect(aztecTeamHtml).toContain('中对本文明常驻生效。');
     expect(aztecTeamHtml).toContain('圣物收益');
-    expect(aztecTeamHtml).toContain('开局模拟');
+    expect(aztecTeamHtml).toContain('沙盘（开局模拟）');
+    expect(aztecTeamHtml.indexOf('data-usage="relic" data-on="true"')).toBeLessThan(aztecTeamHtml.indexOf('data-usage="sim" data-on="false"'));
   });
 });

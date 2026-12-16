@@ -7,6 +7,7 @@
   margin: auto;
   padding: 0;
   overflow: hidden;
+  box-sizing: border-box;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   color: var(--color-text);
@@ -27,9 +28,11 @@
 .civ-bonus-dialog-civ { margin: 0; }
 .civ-bonus-dialog-header h2 { margin: 2px 0 0; font-size: 20px; }
 .civ-bonus-dialog-scroll {
+  min-width: 0;
   min-height: 0;
   padding: 16px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
@@ -59,7 +62,7 @@
 }
 .civ-bonus-dialog-detail { display: inline-flex; align-items: center; }
 .civ-bonus-dialog-close { display: inline-grid; place-items: center; }
-.civ-bonus-dialog :where(a, button):focus-visible { outline: 3px solid var(--color-accent-ring); outline-offset: 2px; }
+.civ-bonus-dialog :where(a, button):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .civ-bonus-dialog-scroll :where(a, summary) {
   display: inline-flex;
   min-height: 44px;
@@ -85,8 +88,8 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.bonus-evidence-section { margin: 24px 0; }
-.bonus-evidence-section > h4 { margin: 0 0 12px; font-size: 1.15rem; }
+.bonus-evidence-section { margin: 16px 0; }
+.bonus-evidence-section > h4 { margin: 0 0 12px; font-size: 16px; }
 .bonus-raw-entry { margin: 12px 0; border-radius: var(--radius-sm); }
 .bonus-raw-entry h5 { margin: 0 0 8px; }
 .bonus-raw-meta {
