@@ -1,5 +1,6 @@
 /** 文明选择器（issue 2028 双模式）：桌面弹层 / 窄屏底部抽屉，支持中英拼音搜索、按资料片分组、双模式筛选与空态原因、键盘导航与焦点陷阱。 */
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { civByEn } from '../../data';
 import {
   buildCivPickerModel,
@@ -11,6 +12,7 @@ import {
 import { CivIcon, DlcImg } from './art';
 import { Icon } from './Icon';
 import { PickerSearchHead, handlePickerKeyDown, usePickerDismiss } from './PickerShell';
+import { useFixedPopover } from './useFixedPopover';
 import { Ban, SearchX } from 'lucide-react';
 
 export { civMatches, enterTarget, type CivPickerScope };
@@ -61,12 +63,14 @@ export interface CivPickerProps {
   allowUnavailable?: boolean;
   /** 模式 2 对照文明上下文：当前主文明英文名，排除自身并展示对照专属说明与搜索主文明空态。 */
   excludeCiv?: string;
+  /** 桌面并排速览栏内按视口固定定位，避免被面板自身滚动区裁切。 */
+  fixedPopover?: boolean;
 }
 
 export function CivPicker({
   id, value, onChange, allowed, none, label, suffix, isEnabled, disabledGroup, disabledNote,
   disabledNoteFor, disabledTitleFor, emptyText, selectedPrefix, hideEmptyIcon, compactTrigger,
-  disabled, invalid, restoreFocusOnSelect = true, onClose, scope, allowUnavailable, excludeCiv,
+  disabled, invalid, restoreFocusOnSelect = true, onClose, scope, allowUnavailable, excludeCiv, fixedPopover = false,
 }: CivPickerProps) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -164,6 +168,9 @@ export function CivPicker({
     input.current?.focus();
   };
 
+  const closeOffscreen = useCallback(() => close(false, 'outside'), [close]);
+  const fixedPopoverLayout = useFixedPopover(open && fixedPopover, btn, panel, closeOffscreen, { maxWidth: 420, maxHeight: 440 });
+
   const sheetTitle = formatCivSheetTitle(label);
   const unitScopeName = scope && 'name' in scope ? scope.name : '';
   const emptyLabel = emptyText ?? none ?? '未选择';
@@ -172,41 +179,19 @@ export function CivPicker({
   const triggerAriaLabel = label === prefixedName ? label : `${label}：${prefixedName}`;
   let idx = -1;
 
-  return (
-    <span className="civpick">
-      <button
-        ref={btn}
-        id={id}
-        type="button"
-        className="cp-trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={triggerAriaLabel}
-        title={compactTrigger ? (cur ? `${cur.zh} ${cur.en}` : (emptyText ?? none)) : undefined}
-        aria-invalid={invalid || undefined}
-        data-value={value}
-        disabled={disabled}
-        onClick={() => {
-          if (disabled) return;
-          if (open) return close(true, 'cancel');
-          const i = model.opts.findIndex((o) => o.en === value);
-          setAct(i < 0 ? 0 : i);
-          openRef.current = true;
-          setOpen(true);
-        }}
-      >
-        {cur && selectedPrefix ? <span className="cp-lab">{selectedPrefix}</span> : null}
-        {cur ? <CivIcon c={cur} /> : hideEmptyIcon ? null : <span className="cp-noico" />}
-        <span className="cp-name">
-          {cur ? cur.zh : (emptyText ?? none)}
-          {cur && !compactTrigger && <small> {cur.en}</small>}
-        </span>
-        <Icon name="chevron-down" />
-      </button>
-      {open && (
-        <>
+  const popoverContent = open ? (
+    <>
           <div ref={mask} className="cp-mask" onMouseDown={(event) => { event.preventDefault(); close(true, 'cancel'); }} />
-          <div ref={panel} className="cp-panel" role="dialog" aria-modal="true" aria-label={label} onKeyDown={onKey}>
+          <div
+            ref={panel}
+            className="cp-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label={label}
+            data-placement={fixedPopover ? fixedPopoverLayout.placement : undefined}
+            style={fixedPopover ? fixedPopoverLayout.style : undefined}
+            onKeyDown={onKey}
+          >
             <div className="cp-sheet-bar">
               <span className="cp-grip" aria-hidden="true" />
               <div className="cp-sheet-head">
@@ -380,8 +365,41 @@ export function CivPicker({
               </div>
             )}
           </div>
-        </>
-      )}
+    </>
+  ) : null;
+
+  return (
+    <span className="civpick">
+      <button
+        ref={btn}
+        id={id}
+        type="button"
+        className="cp-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={triggerAriaLabel}
+        title={compactTrigger ? (cur ? `${cur.zh} ${cur.en}` : (emptyText ?? none)) : undefined}
+        aria-invalid={invalid || undefined}
+        data-value={value}
+        disabled={disabled}
+        onClick={() => {
+          if (disabled) return;
+          if (open) return close(true, 'cancel');
+          const i = model.opts.findIndex((o) => o.en === value);
+          setAct(i < 0 ? 0 : i);
+          openRef.current = true;
+          setOpen(true);
+        }}
+      >
+        {cur && selectedPrefix ? <span className="cp-lab">{selectedPrefix}</span> : null}
+        {cur ? <CivIcon c={cur} /> : hideEmptyIcon ? null : <span className="cp-noico" />}
+        <span className="cp-name">
+          {cur ? cur.zh : (emptyText ?? none)}
+          {cur && !compactTrigger && <small> {cur.en}</small>}
+        </span>
+        <Icon name="chevron-down" />
+      </button>
+      {fixedPopover && popoverContent && typeof document !== 'undefined' ? createPortal(popoverContent, document.body) : popoverContent}
     </span>
   );
 }

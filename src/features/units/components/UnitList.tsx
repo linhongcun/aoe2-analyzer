@@ -6,6 +6,7 @@ import {
   getEntityDesktopSnapshot,
   useEntityCatalogHotkeys,
   useEntityCatalogReturnRestore,
+  useEntityCompactFocusGuard,
   useEntityDesktopSideBySide,
   useEntityDrawerLock,
   useEntityPanelFocus,
@@ -165,11 +166,8 @@ export default function UnitList() {
   const panelId = useId();
 
   useEntityDrawerLock(narrowModalOpen);
-  useEntityStickyLayout(
-    rootRef,
-    isDesktop,
-    `${filtersOpen}|${previewOpen}|${query.civ}|${query.role}|${query.age}|${query.type}|${query.dlc}|${invalidParams.length}`,
-  );
+  useEntityStickyLayout(rootRef);
+  useEntityCompactFocusGuard(rootRef);
 
   const commitQuery = useCallback(
     (patch: Partial<UnitCatalogQuery>) => {

@@ -226,6 +226,7 @@ export default function TechPreviewPanel({
                     none="默认试算（拜占庭）"
                     allowed={tech.civs}
                     value={effectiveLocal.civ}
+                    fixedPopover={isDesktop}
                     onChange={(nextCiv) => patchLocal({ civ: nextCiv, checkedPrereqs: [] })}
                   />
                 )}

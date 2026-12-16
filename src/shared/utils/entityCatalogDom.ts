@@ -6,31 +6,61 @@ export function measureTopbarHeight(): number {
   return h > 0 ? h : 64;
 }
 
+const COMPACT_HEAD_SELECTOR = '.unit-head, .b-head, .tech-head';
+const COMPACT_GRID_SELECTOR = '#ugrid[data-view="compact"], #bgrid[data-view="compact"], #tgrid[data-view="compact"]';
+
+interface VisibleCompactHead {
+  head: HTMLElement;
+  rect: DOMRect;
+}
+
+function findVisibleCompactHead(root: HTMLElement | null): VisibleCompactHead | null {
+  if (!root) return null;
+  for (const head of root.querySelectorAll<HTMLElement>(COMPACT_HEAD_SELECTOR)) {
+    const rect = head.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    const style = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(head) : null;
+    if (style?.display === 'none' || style?.visibility === 'hidden') continue;
+    return { head, rect };
+  }
+  return null;
+}
+
+function maxScrollTop(): number {
+  return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
 /**
  * 测算目录页顶部固定/吸顶遮挡下沿：
- * 桌面端使用吸顶后的实际位置（stickyTop + toolbarHeight），避免 scrollY=0 时尚未吸顶导致测算偏大。
+ * 桌面端读取真实可见且已压到顶栏下沿的紧凑表头；手机轻量吸顶条分支保持原样。
  */
 export function measureCatalogStickyBottom(root: HTMLElement | null, isDesktop: boolean): number {
   const headerH = measureTopbarHeight();
-  if (isDesktop) {
-    const slot = root?.querySelector<HTMLElement>('.cat-toolbar-slot.is-sticky-toolbar');
-    const card = slot?.querySelector<HTMLElement>('.cat-filter-card');
-    if (slot && card) {
-      const cardH = Math.ceil(card.getBoundingClientRect().height);
-      if (cardH > 0) {
-        const computedTop = Number.parseFloat(window.getComputedStyle(slot).top);
-        const stickyTop = Number.isFinite(computedTop) ? computedTop : headerH + 6;
-        return Math.ceil(stickyTop + cardH);
-      }
-    }
+  const visible = findVisibleCompactHead(root);
+  if (visible) {
+    const rect = visible.rect;
+    if (rect.top <= headerH + 0.5) return Math.ceil(Math.max(headerH, rect.bottom));
     return headerH;
   }
+  if (isDesktop) return headerH;
   const mobileBar = root?.querySelector<HTMLElement>('[data-cat-mobile-bar="true"]');
   if (mobileBar) {
     const rect = mobileBar.getBoundingClientRect();
     if (rect.height > 0) return Math.ceil(rect.bottom);
   }
   return headerH;
+}
+
+/** 回程首帧按完整表头高度预留；布局稳定后的复核仍使用真实吸顶下沿，避免长期计虚高。 */
+export function measureCatalogStickyReserve(root: HTMLElement | null, isDesktop: boolean): number {
+  const actual = measureCatalogStickyBottom(root, isDesktop);
+  const visible = findVisibleCompactHead(root);
+  if (!visible) return actual;
+  return Math.ceil(Math.max(actual, measureTopbarHeight() + visible.rect.height));
 }
 
 export function isCatalogOverlayActive(): boolean {
@@ -85,8 +115,9 @@ export function restoreEntityCardPosition(
     snapshot?.viewportWidth === window.innerWidth &&
     snapshot.listView === currentView;
 
-  const estimatedTopSafe = isDesktop
-    ? measureCatalogStickyBottom(root, true) + 6
+  const hasCompactHead = Boolean(findVisibleCompactHead(root));
+  const estimatedTopSafe = hasCompactHead || isDesktop
+    ? measureCatalogStickyReserve(root, isDesktop) + 6
     : headerH + (snapshot && (snapshot.scrollY ?? 0) > 200 ? 60 : 8);
 
   if (
@@ -95,13 +126,13 @@ export function restoreEntityCardPosition(
     snapshot.cardTop >= estimatedTopSafe - 6 &&
     snapshot.cardTop + Math.min(cardRect.height, 80) <= window.innerHeight
   ) {
-    const desiredScrollY = Math.max(0, window.scrollY + (cardRect.top - snapshot.cardTop));
+    const desiredScrollY = clamp(window.scrollY + (cardRect.top - snapshot.cardTop), 0, maxScrollTop());
     window.scrollTo({ top: desiredScrollY, behavior: 'auto' });
     return;
   }
 
-  const topSafe = measureCatalogStickyBottom(root, isDesktop) + 12;
-  const targetY = Math.max(0, window.scrollY + cardRect.top - topSafe);
+  const topSafe = measureCatalogStickyReserve(root, isDesktop) + 12;
+  const targetY = clamp(window.scrollY + cardRect.top - topSafe, 0, maxScrollTop());
   window.scrollTo({ top: targetY, behavior: 'auto' });
 }
 
@@ -163,4 +194,35 @@ export function findFirstVisibleEntityId(root: HTMLElement | null, itemSelector:
     if (!partialFirst) partialFirst = id;
   }
   return partialFirst;
+}
+
+/** 键盘聚焦后按真实吸顶下沿最小补滚；整行可放下时优先完整露出整行，否则优先露出当前控件。 */
+export function revealCatalogKeyboardFocus(root: HTMLElement, target: HTMLElement): boolean {
+  const grid = target.closest<HTMLElement>(COMPACT_GRID_SELECTOR);
+  if (!grid || !root.contains(grid)) return false;
+  const head = grid.querySelector<HTMLElement>(COMPACT_HEAD_SELECTOR);
+  if (!head) return false;
+  const headRect = head.getBoundingClientRect();
+  if (headRect.width <= 0 || headRect.height <= 0) return false;
+  const item = target.closest<HTMLElement>('.ec-item');
+  if (!item || !grid.contains(item)) return false;
+
+  const itemRect = item.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  const topSafe = measureCatalogStickyBottom(root, true) + 6;
+  const bottomSafe = window.innerHeight - 8;
+  const availableHeight = bottomSafe - topSafe;
+  let delta = 0;
+  if (itemRect.height <= availableHeight) {
+    if (itemRect.top < topSafe) delta = itemRect.top - topSafe;
+    else if (itemRect.bottom > bottomSafe) delta = itemRect.bottom - bottomSafe;
+  } else {
+    if (targetRect.top < topSafe) delta = targetRect.top - topSafe;
+    else if (targetRect.bottom > bottomSafe) delta = targetRect.bottom - bottomSafe;
+  }
+  if (Math.abs(delta) < 0.5) return false;
+  const nextY = clamp(window.scrollY + delta, 0, maxScrollTop());
+  if (Math.abs(nextY - window.scrollY) < 0.5) return false;
+  window.scrollTo({ top: nextY, behavior: 'auto' });
+  return true;
 }

@@ -341,6 +341,52 @@
 }
 #units .unit-card-stats dd.is-zero { color: var(--color-muted); font-weight: 500; }
 
+/* 桌面宽容器紧凑吸顶表头：表头与数据行共用同一列轨道和同一侧向总占位 */
+@container ec-results (width > 760px) {
+  #units #ugrid[data-view='compact'] .unit-head {
+    position: sticky;
+    top: var(--ec-header-h, var(--nav-h, 64px));
+    z-index: 8;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) 56px 52px 66px 66px 52px 88px;
+    column-gap: 10px;
+    align-items: center;
+    padding: var(--space-2) 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-surface-2);
+    box-shadow: var(--shadow-1);
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    line-height: 22px;
+  }
+
+  #units #ugrid[data-view='compact'] .unit-row {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) 56px 52px 66px 66px 52px 88px;
+    column-gap: 10px;
+    padding: 10px 14px;
+  }
+
+  #units #ugrid[data-view='compact'] .unit-row:is(.is-selected, .is-return-target) {
+    padding: 10px 13px;
+  }
+
+  #units #ugrid[data-view='compact'] .unit-head > span:last-child {
+    text-align: center;
+  }
+
+  #units #ugrid[data-view='compact'] .unit-row-action {
+    justify-content: center;
+  }
+
+  #units #ugrid[data-view='compact'] .ec-item,
+  #units #ugrid[data-view='compact'] .ec-item .ec-name-link,
+  #units #ugrid[data-view='compact'] .ec-item .ec-preview-trigger {
+    scroll-margin-top: calc(var(--ec-header-h, var(--nav-h, 64px)) + 40px + 8px);
+    scroll-margin-bottom: 8px;
+  }
+}
+
 /* 窄容器紧凑视图：连续分隔行，名称与速览同在首行 */
 @container ec-results (max-width: 760px) {
   #units .unit-head { display: none; }

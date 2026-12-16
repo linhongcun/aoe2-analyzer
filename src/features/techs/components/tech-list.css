@@ -266,6 +266,57 @@
   font-weight: 600;
 }
 
+/* 桌面宽容器紧凑吸顶表头：末列固定 88px，表头与数据行严格同轨 */
+@container ec-results (width > 720px) {
+  #techs #tgrid[data-view='compact'] .tech-head {
+    position: sticky;
+    top: var(--ec-header-h, var(--nav-h, 64px));
+    z-index: 8;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.92fr) minmax(0, 1.1fr) minmax(0, 0.88fr) 88px;
+    column-gap: 10px;
+    align-items: center;
+    padding: var(--space-2) 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-surface-2);
+    box-shadow: var(--shadow-1);
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    line-height: 22px;
+  }
+
+  #techs #tgrid[data-view='compact'] .tech-row {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.92fr) minmax(0, 1.1fr) minmax(0, 0.88fr) 88px;
+    column-gap: 10px;
+    padding: 10px 14px;
+  }
+
+  #techs #tgrid[data-view='compact'] .tech-row:is(.is-selected, .is-return-target) {
+    padding: 10px 13px;
+  }
+
+  #techs #tgrid[data-view='compact'] .tech-head > span,
+  #techs #tgrid[data-view='compact'] .tech-row > * {
+    min-width: 0;
+  }
+
+  #techs #tgrid[data-view='compact'] .tech-head > span:last-child {
+    text-align: center;
+  }
+
+  #techs #tgrid[data-view='compact'] .tech-row-action {
+    justify-content: center;
+  }
+
+  #techs #tgrid[data-view='compact'] .ec-item,
+  #techs #tgrid[data-view='compact'] .ec-item .ec-name-link,
+  #techs #tgrid[data-view='compact'] .ec-item .ec-preview-trigger {
+    scroll-margin-top: calc(var(--ec-header-h, var(--nav-h, 64px)) + 40px + 8px);
+    scroll-margin-bottom: 8px;
+  }
+}
+
 @container ec-results (max-width: 720px) {
   #techs .tech-head { display: none; }
 

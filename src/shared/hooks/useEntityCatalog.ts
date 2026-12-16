@@ -7,6 +7,7 @@ import {
   measureTopbarHeight,
   refineEntityCardPosition,
   restoreEntityCardPosition,
+  revealCatalogKeyboardFocus,
 } from '../utils/entityCatalogDom';
 import { consumeEntityReturnSnapshot, type EntityCatalogRestoreRequest } from '../utils/entityCatalogReturn';
 
@@ -47,35 +48,23 @@ export function useEntityDrawerLock(locked: boolean): void {
   }, [locked]);
 }
 
-/**
- * 桌面并排吸顶工具栏与右栏起始偏移计算：
- * 视口高度 >= H + F + 482 时筛选卡吸顶于 H + 6，右栏起于 H + F + 20；否则随页滚动，右栏起于 H + 12。
- */
-export function useEntityStickyLayout(rootRef: RefObject<HTMLElement>, isDesktop: boolean, layoutDeps: string): void {
+/** 同步三实体目录实际顶栏高度：吸顶表头与桌面右栏都以同一条顶栏下沿为起点。 */
+export function syncEntityStickyLayout(root: HTMLElement): void {
+  const headerH = measureTopbarHeight();
+  root.style.setProperty('--ec-header-h', `${headerH}px`);
+  root.style.setProperty('--ec-aside-top', `${headerH}px`);
+}
+
+/** 顶栏高度在初次布局、字体就绪、尺寸与布局变化时写入目录根；首帧由 CSS 令牌回退承接。 */
+export function useEntityStickyLayout(rootRef: RefObject<HTMLElement>): void {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const syncSticky = () => {
-      const slot = root.querySelector<HTMLElement>('.cat-toolbar-slot');
-      const card = slot?.querySelector<HTMLElement>('.cat-filter-card');
-      const headerH = measureTopbarHeight();
-      root.style.setProperty('--ec-header-h', `${headerH}px`);
-      root.style.setProperty('--ec-toolbar-sticky-top', `${headerH + 6}px`);
-      if (!isDesktop || !slot || !card) {
-        slot?.classList.remove('is-sticky-toolbar');
-        root.style.setProperty('--ec-aside-top', `${headerH + 12}px`);
-        return;
-      }
-      const cardH = Math.ceil(card.getBoundingClientRect().height);
-      const shouldStick = cardH > 0 && window.innerHeight >= headerH + cardH + 482;
-      slot.classList.toggle('is-sticky-toolbar', shouldStick);
-      root.style.setProperty('--ec-aside-top', `${shouldStick ? headerH + cardH + 20 : headerH + 12}px`);
-    };
+    const syncSticky = () => syncEntityStickyLayout(root);
     syncSticky();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(syncSticky) : null;
-    const card = root.querySelector<HTMLElement>('.cat-filter-card');
     const header = document.querySelector<HTMLElement>('header.topbar');
-    if (ro && card) ro.observe(card);
+    if (ro) ro.observe(root);
     if (ro && header) ro.observe(header);
     if (document.fonts && typeof document.fonts.ready?.then === 'function') {
       void document.fonts.ready.then(syncSticky);
@@ -85,7 +74,68 @@ export function useEntityStickyLayout(rootRef: RefObject<HTMLElement>, isDesktop
       ro?.disconnect();
       window.removeEventListener('resize', syncSticky);
     };
-  }, [rootRef, isDesktop, layoutDeps]);
+  }, [rootRef]);
+}
+
+/**
+ * 键盘聚焦宽表行内名称或速览按钮后，在下一帧按真实吸顶下沿做最小补滚。
+ * 指针、滚轮、触摸、非 Tab 按键或卸载都会取消待补滚；返回清理函数便于直接测试取消路径。
+ */
+export function createEntityCompactFocusGuard(
+  root: HTMLElement,
+  reveal: typeof revealCatalogKeyboardFocus = revealCatalogKeyboardFocus,
+): () => void {
+  let keyboardNavigation = false;
+  let frame = 0;
+  const cancelFrame = () => {
+    if (!frame) return;
+    window.cancelAnimationFrame(frame);
+    frame = 0;
+  };
+  const cancelKeyboard = () => {
+    keyboardNavigation = false;
+    cancelFrame();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Tab' && !event.defaultPrevented && !event.isComposing && !isCatalogOverlayActive()) {
+      keyboardNavigation = true;
+      return;
+    }
+    cancelKeyboard();
+  };
+  const onFocusIn = (event: FocusEvent) => {
+    if (!keyboardNavigation) return;
+    keyboardNavigation = false;
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !root.contains(target)) return;
+    if (!target.matches('.ec-name-link, .ec-preview-trigger')) return;
+    cancelFrame();
+    frame = window.requestAnimationFrame(() => {
+      frame = 0;
+      if (document.activeElement !== target || isCatalogOverlayActive()) return;
+      reveal(root, target);
+    });
+  };
+
+  window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('focusin', onFocusIn, true);
+  for (const type of ['pointerdown', 'wheel', 'touchstart'] as const) {
+    window.addEventListener(type, cancelKeyboard, { passive: true, capture: true });
+  }
+  return () => {
+    cancelKeyboard();
+    window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('focusin', onFocusIn, true);
+    for (const type of ['pointerdown', 'wheel', 'touchstart'] as const) window.removeEventListener(type, cancelKeyboard, true);
+  };
+}
+
+export function useEntityCompactFocusGuard(rootRef: RefObject<HTMLElement>): void {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    return createEntityCompactFocusGuard(root);
+  }, [rootRef]);
 }
 
 export function useEntityCatalogHotkeys(args: {
