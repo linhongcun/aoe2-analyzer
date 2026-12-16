@@ -42,10 +42,7 @@
 }
 
 .formations-page .fm-age-step {
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
+  transition: none;
 }
 
 .formations-page .fm-age-step:focus {
