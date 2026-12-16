@@ -126,38 +126,45 @@ async function seekClock(page: Page, clock: string) {
 
 test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () => {
   test('AC-1 桌面 DOM 顺序、双宽度量预算与资源展开上方零漂移', async ({ page, openHash }) => {
-    test.setTimeout(70_000);
+    test.setTimeout(90_000);
     for (const viewport of [
       { width: 1280, height: 900 },
       { width: 1440, height: 900 },
     ]) {
-      await openHash(FRANKS_25, { ready: '[data-testid="sbx-time-player"]', viewport });
-      await expect(page.getByTestId('sbx-time-player')).toHaveCount(1);
-      await expect(page.getByTestId('sbx-mini-player')).toHaveCount(0);
-      const order = await page.locator('#sbx-panel-animation').evaluate((el) => [...el.children].map((child) => child.getAttribute('data-testid')).slice(0, 3));
-      expect(order, `${viewport.width} 动画卡前三项`).toEqual(['sbx-time-player', 'sbx-base-stage', 'sbx-resource-ledger']);
-      const first = await measureReviewSpans(page);
-      expect(first.playerToBase, `${viewport.width} 主播放器至基地底`).toBeLessThanOrEqual(700);
-      expect(first.playerToResources, `${viewport.width} 主播放器至收起资源底`).toBeLessThanOrEqual(836);
+      for (const [planLabel, route] of [
+        ['默认方案', '/sandbox?v=1'],
+        ['法兰克 25 分钟军事产线', FRANKS_25],
+      ] as const) {
+        await openHash(route, { ready: '[data-testid="sbx-time-player"]', viewport });
+        await expect(page.getByTestId('sbx-time-player')).toHaveCount(1);
+        await expect(page.getByTestId('sbx-mini-player')).toHaveCount(0);
+        await expect(page.getByTestId('sbx-result-actions'), `${viewport.width} 桌面不显示结果尾导出`).toBeHidden();
+        const order = await page.locator('#sbx-panel-animation').evaluate((el) => [...el.children].map((child) => child.getAttribute('data-testid')).slice(0, 3));
+        expect(order, `${viewport.width} ${planLabel} 动画卡前三项`).toEqual(['sbx-time-player', 'sbx-base-stage', 'sbx-resource-ledger']);
+        const first = await measureReviewSpans(page);
+        expect(first.playerToBase, `${viewport.width} ${planLabel} 主播放器至基地底`).toBeLessThanOrEqual(700);
+        expect(first.playerToResources, `${viewport.width} ${planLabel} 主播放器至收起资源底`).toBeLessThanOrEqual(836);
 
-      const beforePlayer = first.player;
-      const beforeBase = first.base;
-      await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="sbx-res-tile-food"]')?.click());
-      await expect(page.locator('.sbx-res-detail')).toBeVisible();
-      let now = await measureReviewSpans(page);
-      expectZeroUpperDrift(beforePlayer, now.player, `${viewport.width} 展开食物摘要播放器`);
-      expectZeroUpperDrift(beforeBase, now.base, `${viewport.width} 展开食物摘要基地`);
+        if (route !== FRANKS_25) continue;
+        const beforePlayer = first.player;
+        const beforeBase = first.base;
+        await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="sbx-res-tile-food"]')?.click());
+        await expect(page.locator('.sbx-res-detail')).toBeVisible();
+        let now = await measureReviewSpans(page);
+        expectZeroUpperDrift(beforePlayer, now.player, `${viewport.width} 展开食物摘要播放器`);
+        expectZeroUpperDrift(beforeBase, now.base, `${viewport.width} 展开食物摘要基地`);
 
-      await page.evaluate(() => document.querySelector<HTMLElement>('.sbx-expand-evs-btn')?.click());
-      await expect(page.locator('.sbx-res-detail.is-events-open')).toBeVisible();
-      now = await measureReviewSpans(page);
-      expectZeroUpperDrift(beforePlayer, now.player, `${viewport.width} 展开全部流水播放器`);
-      expectZeroUpperDrift(beforeBase, now.base, `${viewport.width} 展开全部流水基地`);
+        await page.evaluate(() => document.querySelector<HTMLElement>('.sbx-expand-evs-btn')?.click());
+        await expect(page.locator('.sbx-res-detail.is-events-open')).toBeVisible();
+        now = await measureReviewSpans(page);
+        expectZeroUpperDrift(beforePlayer, now.player, `${viewport.width} 展开全部流水播放器`);
+        expectZeroUpperDrift(beforeBase, now.base, `${viewport.width} 展开全部流水基地`);
 
-      await seekClock(page, '18:50');
-      await expect(page.locator('.sbx-res-detail.is-events-open'), `${viewport.width} 切时刻不收起明细`).toBeVisible();
-      await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="sbx-res-tile-food"]')?.click());
-      await expect(page.locator('.sbx-res-detail')).toHaveCount(0);
+        await seekClock(page, '18:50');
+        await expect(page.locator('.sbx-res-detail.is-events-open'), `${viewport.width} 切时刻不收起明细`).toBeVisible();
+        await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="sbx-res-tile-food"]')?.click());
+        await expect(page.locator('.sbx-res-detail')).toHaveCount(0);
+      }
     }
   });
 
@@ -179,6 +186,7 @@ test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () =>
       { width: 390, height: 844 },
     ]) {
       await openHash(FRANKS_25, { ready: '[data-testid="sbx-time-player"]', viewport });
+      await expect(page.getByTestId('sbx-result-actions'), `${viewport.width} 窄屏显示结果尾导出`).toBeVisible();
       const threshold = await miniThreshold(page);
       expect(threshold.target, `${viewport.width} 门槛在动画卡内`).toBeLessThan(threshold.panelLimit);
       await scrollAndSettle(page, threshold.target - 2);
@@ -295,11 +303,15 @@ test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () =>
         tailPosition: getComputedStyle(tail).position,
         beforeProvenance: Boolean(tail.compareDocumentPosition(provenance) & Node.DOCUMENT_POSITION_FOLLOWING),
         headerActionsHeight: actions.getBoundingClientRect().height,
+        headerActionsGap: getComputedStyle(actions).columnGap,
+        tailActionsGap: getComputedStyle(tail.querySelector('.sbx-result-actions-row')!).columnGap,
       };
     });
     expect(positions.tailPosition, '结果尾操作在文档流').not.toBe('fixed');
     expect(positions.beforeProvenance, '结果尾操作位于溯源上方').toBe(true);
     expect(positions.headerActionsHeight, '手机头卡操作单行 44px').toBe(44);
+    expect(positions.headerActionsGap, '390 头卡操作间距').toBe('6px');
+    expect(positions.tailActionsGap, '390 结果尾操作间距').toBe('6px');
 
     await page.evaluate(() => {
       Object.defineProperty(navigator.clipboard, 'writeText', {

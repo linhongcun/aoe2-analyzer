@@ -136,6 +136,11 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-1);
 }
+@media (min-width: 961px) {
+  #builds.pane .sbx-result-actions {
+    display: none;
+  }
+}
 
 /* 单行吸底迷你回看条：不占文档流，也不为正常态预留页面高度。 */
 #builds.pane .sbx-mini-player {
@@ -319,6 +324,10 @@
 }
 
 @media (max-width: 460px) {
+  #builds.pane .cbo-result-head .cbo-actions,
+  #builds.pane .sbx-result-actions-row {
+    gap: 6px;
+  }
   #builds.pane .cbo-result-head .cbo-actions .ic,
   #builds.pane .sbx-result-actions-row .ic,
   #builds.pane .sbx-transport-row .sbx-tbtn:not(.is-primary) .ic {

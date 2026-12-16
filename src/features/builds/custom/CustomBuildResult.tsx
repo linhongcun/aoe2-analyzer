@@ -365,7 +365,11 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
       />
 
       <div className={`cbo-result-body${isDirty ? ' is-stale' : ''}`} data-testid="cbo-result-body">
-        {isDirty && <p className="cbo-stale-body-note">旧方案快照 · 输入已变更，复制、送入 PK 和微调已暂停。</p>}
+        {isDirty && (
+          <p className="cbo-stale-body-note">
+            {isBfTrial ? '旧方案快照 · 输入已变更，复制和微调已暂停。' : '旧方案快照 · 输入已变更，复制、送入 PK 和微调已暂停。'}
+          </p>
+        )}
 
         {v && timeline && order && (
           <>
