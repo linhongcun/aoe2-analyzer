@@ -59,6 +59,7 @@ export function ProductionSummaryPanel({
 
   return (
     <section
+      id="production-summary"
       className={`production-summary is-sticky${hasErrors ? ' is-error' : result.warnings.length > 0 ? ' is-warn' : ''}`}
       aria-labelledby="production-summary-title"
     >

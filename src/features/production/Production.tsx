@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { civAgeRelatedItems } from '../../domain/civAgeHandoff';
@@ -23,8 +23,7 @@ import { DEFAULT_PRODUCTION_SUPPLY, type SupplyFieldErrors } from '../../domain/
 import { CalcDock, type CalcDockAction } from '../../shared/ui/CalcDock';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { ToolGrid, useMediaQuery } from '../../shared/ui/ToolShell';
-import { useBelowViewport } from '../../shared/ui/useBelowViewport';
+import { ToolGrid } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { Loading } from '../../shared/ui/widgets';
 import { ProductionCivSupplySection } from './ProductionCivSupplySection';
@@ -75,31 +74,6 @@ const SUPPLY_JUMP_LABELS: readonly [keyof SupplyFieldErrors, string, string][] =
   ['millCows', 'production-supply-mill-cows', '修正磨坊牛数量'],
   ['tuntianSoldiers', 'production-supply-tuntian-soldiers', '修正屯田陆军存量'],
 ];
-
-function useElementById(id: string): HTMLElement | null {
-  const subscribe = useCallback(
-    (onStoreChange: () => void) => {
-      if (typeof document === 'undefined') return () => {};
-      let current = document.getElementById(id);
-      const check = () => {
-        const next = document.getElementById(id);
-        if (next !== current) {
-          current = next;
-          onStoreChange();
-        }
-      };
-      const observer = new MutationObserver(check);
-      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] });
-      return () => observer.disconnect();
-    },
-    [id],
-  );
-  return useSyncExternalStore(
-    subscribe,
-    () => (typeof document !== 'undefined' ? document.getElementById(id) : null),
-    () => null,
-  );
-}
 
 export default function Production() {
   const location = useLocation();
@@ -249,7 +223,6 @@ function ProductionBody({
 }) {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const isNarrow = useMediaQuery('(max-width: 720px)');
   const [supplyExpanded, setSupplyExpanded] = useAutoExpandSupply(config.supply?.enabled === true, location.search, navigationType);
   const [noticeClear, setNoticeClear] = useState({ search: '', cleared: false });
   const noticeCleared = noticeClear.search === location.search && noticeClear.cleared;
@@ -341,8 +314,6 @@ function ProductionBody({
     return list;
   }, [config.age, config.civ, invalidTechNames.length, rowStates, supplyValidation.fieldErrors]);
 
-  const summaryTitleEl = useElementById('production-summary-title');
-  const summaryBelowViewport = useBelowViewport(summaryTitleEl, isNarrow);
   const ledgerVisible = errors.length === 0 && !relicSurfaceState ? result.supply : undefined;
   const hasDemandErrors = result.errors.some((e) => !supplyValidation.errors.includes(e));
   const dockNote =
@@ -376,11 +347,14 @@ function ProductionBody({
   ];
   const handleReturnEdit = () => stepHistory.focusReturnEdit(fieldErrorTargets);
   const dockActions: CalcDockAction[] = [
-    ...(isNarrow && !summaryBelowViewport
-      ? [{ label: errors.length > 0 ? '去修正' : '返回编辑', icon: (errors.length > 0 ? 'triangle-alert' : 'arrow-up') as CalcDockAction['icon'], onClick: handleReturnEdit }]
-      : []),
-    { label: '复制方案链接', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() },
+    { label: '复制方案链接', actionId: 'copy-link', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() },
   ];
+  const dockReturnAction: CalcDockAction = {
+    label: errors.length > 0 ? '去修正' : '返回编辑',
+    actionId: 'return-edit',
+    icon: (errors.length > 0 ? 'triangle-alert' : 'arrow-up') as CalcDockAction['icon'],
+    onClick: handleReturnEdit,
+  };
 
   return (
     <section className="pane production-page" data-testid="production-page">
@@ -390,7 +364,16 @@ function ProductionBody({
         description="按专用生产建筑座数，估算每分钟资源用量和所需村民。"
         top={<ProductionCrumbs />}
         subnav={<ProductionModeNav targets={productionTargets} />}
-        dock={<CalcDock note={dockNote} resultId="production-summary-title" actions={dockActions} />}
+        dock={
+          <CalcDock
+            note={dockNote}
+            resultId="production-summary-title"
+            alignId="production-summary"
+            criticalSelector=".production-errors ul > li:first-child, .production-empty-box, .supply-pending-main, .production-hero-main"
+            returnAction={dockReturnAction}
+            actions={dockActions}
+          />
+        }
       />
       <ProductionTransferBanner />
       {manualLink && (

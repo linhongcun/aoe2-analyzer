@@ -72,17 +72,15 @@ export function EcoPayoffResult({
   const toneClass = analysis.tone === 'good' ? 'ds-tone-good' : analysis.tone === 'warn' ? 'ds-tone-warn' : analysis.tone === 'bad' ? 'ds-tone-bad' : 'ds-tone-muted';
 
   return (
-    <div
-      className={`eco-results calc-dock-target${hasErrors ? ' is-sticky-error' : ''}`}
-      id="eco-result"
-      tabIndex={-1}
-    >
+    <div className={`eco-results${hasErrors ? ' is-sticky-error' : ''}`} id="eco-result">
       {hasErrors ? (
         <section className="eco-card eco-errors ds-panel" role="alert">
           <div className="eco-error-head">
             <Icon name="circle-alert" />
             <div>
-              <h2 data-testid="eco-lead">{locked ? '方案链接有误' : '当前方案无法计算'}</h2>
+              <h2 id="eco-result-title" className="calc-dock-target" tabIndex={-1} data-testid="eco-lead">
+                {locked ? '方案链接有误' : '当前方案无法计算'}
+              </h2>
               {locked && <p className="eco-error-sub">已暂停编辑和复制。重置后可重新配置。</p>}
             </div>
           </div>
@@ -150,7 +148,9 @@ export function EcoPayoffResult({
                   <p className="eco-identity-meta">
                     {civ?.zh ?? config.civ} · {AGE_ZH[config.age] ?? ''}
                   </p>
-                  <h2 data-testid="eco-lead">{result.target?.zh ?? '经济科技'}</h2>
+                  <h2 id="eco-result-title" className="calc-dock-target" tabIndex={-1} data-testid="eco-lead">
+                    {result.target?.zh ?? '经济科技'}
+                  </h2>
                 </div>
               </div>
               <span className={`ds-pill eco-status-pill ${toneClass}`} data-testid="eco-verdict">
