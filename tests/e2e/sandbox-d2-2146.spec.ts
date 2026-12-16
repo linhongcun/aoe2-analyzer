@@ -49,21 +49,13 @@ async function expectCommonTouchTargets(page: Page, label: string): Promise<void
   expect(bad, label).toEqual([]);
 }
 
-const KNOWN_LABEL_MISMATCH_TARGETS = new Set(['#bociv']);
-
-function isKnownLabelMismatch(target: string): boolean {
-  return KNOWN_LABEL_MISMATCH_TARGETS.has(target);
-}
-
 async function collectUnexpectedAxe(page: Page): Promise<{ id: string; target: string }[]> {
   const result = await new AxeBuilder({ page }).include('#builds').withTags(AXE_TAGS).analyze();
   const unexpected: { id: string; target: string }[] = [];
   for (const violation of result.violations) {
     for (const node of violation.nodes) {
       const target = node.target.join(' ');
-      if (!(violation.id === 'label-content-name-mismatch' && isKnownLabelMismatch(target))) {
-        unexpected.push({ id: violation.id, target });
-      }
+      unexpected.push({ id: violation.id, target });
     }
   }
   return unexpected;
@@ -71,7 +63,7 @@ async function collectUnexpectedAxe(page: Page): Promise<{ id: string; target: s
 
 async function expectSandboxAxeOnlyKnown(page: Page, label: string): Promise<void> {
   const unexpected = await collectUnexpectedAxe(page);
-  expect(unexpected, `${label}：除现网 CivPicker 与既有带卡点原因步骤的精确节点外不应新增 Axe 违规`).toEqual([]);
+  expect(unexpected, `${label}：不应有 Axe 违规`).toEqual([]);
 }
 
 async function expectResponsivePass(page: Page, ready: string, label: string): Promise<void> {
@@ -265,6 +257,6 @@ test('D2-5 十档断点浅深表单与结果：零横溢、数字单行、44px �
   else await firstStep.evaluate((el) => el.removeAttribute('aria-label'));
   expect(
     injected.some((x) => x.id === 'label-content-name-mismatch' && (x.target.includes('data-step="0"') || x.target.includes('注入的不匹配名称'))),
-    '精确白名单必须能拦住新增步骤行 label-content-name-mismatch',
+    '清零后的严格扫描必须能发现新增步骤行 label-content-name-mismatch',
   ).toBe(true);
 });

@@ -92,17 +92,22 @@ function VersionTag({ version, info }: { readonly version: string; readonly info
   if (officialUrl) {
     const ariaLabel = resolved
       ? date
-        ? `${version} 版本（对应正式版本 ${resolved}），${date} 发布，打开官方更新公告（新窗口）`
+        ? `${version} ${date}，版本发布（对应正式版本 ${resolved}），打开官方更新公告（新窗口）`
         : `${version} 版本（对应正式版本 ${resolved}），打开官方更新公告（新窗口）`
       : date
-        ? `${version} 版本，${date} 发布，打开官方更新公告（新窗口）`
+        ? `${version} ${date}，版本发布，打开官方更新公告（新窗口）`
         : `${version} 版本，打开官方更新公告（新窗口）`;
     const title = resolved ? `对应正式版本 ${resolved} · 在新窗口打开 ageofempires.com 官方更新公告` : '在新窗口打开 ageofempires.com 官方更新公告';
     return (
       <a className="et-vtag is-link" href={officialUrl} target="_blank" rel="noopener noreferrer" aria-label={ariaLabel} title={title}>
         <span className="et-vtag-pill ds-surface-2 ds-row-sm">
           <span className="et-ver num nw">{version}</span>
-          {date && <span className="et-vdate num nw">{date}</span>}
+          {date && (
+            <>
+              {' '}
+              <span className="et-vdate num nw">{date}</span>
+            </>
+          )}
           <Icon name="external-link" className="ic et-vtag-ic" />
         </span>
       </a>

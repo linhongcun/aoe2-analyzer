@@ -1,4 +1,5 @@
 /** Issue 1811 同类对照 3 至 4 列属性表。 */
+import { useId, type FocusEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { PeerColumn, PeerComparisonResult } from '../../../domain/unitPeers';
 import type { PeerMetricCell, PeerMetricTextPart } from '../../../domain/unitPeersMetrics';
@@ -12,12 +13,12 @@ function typeShort(type: PeerColumn['unit']['type']): string {
   return '通用';
 }
 
-function CivSummary({ column, cz }: { column: PeerColumn; cz: (en: string) => string | undefined }) {
+function CivSummary({ column, cz, id }: { column: PeerColumn; cz: (en: string) => string | undefined; id?: string }) {
   const unit = column.unit;
   const names = unit.civs.map((en) => cz(en) ?? en);
   const kind = typeShort(unit.type);
   return (
-    <span className="upeers-civs ds-muted-xs">
+    <span id={id} className="upeers-civs ds-muted-xs">
       {kind} · {names.length === 1 ? names[0] : names.length <= 3 ? names.join('、') : null}
       {names.length > 1 && (
         <>
@@ -62,50 +63,85 @@ function CellMain({ rowKey, cell, column }: { rowKey: string; cell: PeerMetricCe
   return <PartsView parts={cell.parts} />;
 }
 
+function revealFocusedColumn(event: FocusEvent<HTMLAnchorElement>) {
+  const link = event.currentTarget;
+  if (!link.matches(':focus-visible')) return;
+  const head = link.closest<HTMLTableCellElement>('th.upeers-unit-head');
+  const wrap = link.closest<HTMLElement>('.upeers-table-wrap');
+  if (!head || !wrap) return;
+  requestAnimationFrame(() => {
+    if (!link.isConnected || document.activeElement !== link || !link.matches(':focus-visible')) return;
+    if (wrap.scrollWidth <= wrap.clientWidth + 1) return;
+    const wrapRect = wrap.getBoundingClientRect();
+    const headRect = head.getBoundingClientRect();
+    const metric = wrap.querySelector<HTMLElement>('.upeers-metric-head');
+    const metricRect = metric?.getBoundingClientRect();
+    const useMetricEdge = !!metric && getComputedStyle(metric).position === 'sticky';
+    const leftEdge = useMetricEdge && metricRect ? metricRect.right : wrapRect.left;
+    const rightEdge = wrapRect.right;
+    let delta = 0;
+    if (headRect.left < leftEdge) delta = headRect.left - leftEdge;
+    else if (headRect.right > rightEdge) delta = headRect.right - rightEdge;
+    if (delta !== 0) wrap.scrollLeft += Math.sign(delta) * Math.ceil(Math.abs(delta));
+  });
+}
+
 function ColumnHead({ column, cz }: { column: PeerColumn; cz: (en: string) => string | undefined }) {
-  const inner = (
-    <span className="upeers-head-inner ds-stack-md">
-      <span className="upeers-head-topline ds-row-wrap">
-        {column.crossAgeWarning && column.role === 'anchor' ? (
-          <span className="upeers-cross-badge">
-            <Icon name="triangle-alert" />
-            跨代标杆
-          </span>
-        ) : (
-          <span className={column.role === 'current' ? 'upeers-current-badge' : 'upeers-role-badge'}>{column.roleLabel}</span>
-        )}
-        {column.crossAgeWarning && column.role !== 'anchor' && (
-          <span className="upeers-cross-badge">
-            <Icon name="triangle-alert" />
-            跨代
-          </span>
-        )}
-      </span>
-      <span className="upeers-head-mainline ds-row">
-        <UnitIcon u={column.unit} />
-        <span className="upeers-head-names ds-stack-md">
-          <span className="upeers-head-zh nw">{column.unit.zh}</span>
-          <span className="upeers-head-en nw">{column.unit.en}</span>
-        </span>
-      </span>
-      <span className="upeers-head-meta ds-stack-md">
-        <span className={`upeers-age num nw${column.crossAgeWarning ? ' is-cross-age' : ''}`}>
-          <AgeImg age={column.displayAge} />
-          {AGE_SHORT_ZH[column.displayAge as 1 | 2 | 3 | 4]}时代
-        </span>
-        <CivSummary column={column} cz={cz} />
-      </span>
-    </span>
-  );
+  const baseId = useId();
+  const roleId = `${baseId}-role`;
+  const enId = `${baseId}-en`;
+  const ageId = `${baseId}-age`;
+  const civsId = `${baseId}-civs`;
+  const zhName = <span className="upeers-head-zh nw">{column.unit.zh}</span>;
   return (
     <th scope="col" className={`upeers-unit-head${column.role === 'current' ? ' is-current' : ''}`}>
-      {column.role === 'current' ? (
-        inner
-      ) : (
-        <Link className="upeers-head-link" to={`/unit/${column.id}`} aria-label={`查看${column.unit.zh}详情`}>
-          {inner}
-        </Link>
-      )}
+      <span className="upeers-head-inner ds-stack-md">
+        <span id={roleId} className="upeers-head-topline ds-row-wrap">
+          {column.crossAgeWarning && column.role === 'anchor' ? (
+            <span className="upeers-cross-badge">
+              <Icon name="triangle-alert" />
+              跨代标杆
+            </span>
+          ) : (
+            <span className={column.role === 'current' ? 'upeers-current-badge' : 'upeers-role-badge'}>{column.roleLabel}</span>
+          )}
+          {column.crossAgeWarning && column.role !== 'anchor' && (
+            <span className="upeers-cross-badge">
+              <Icon name="triangle-alert" />
+              跨代
+            </span>
+          )}
+        </span>
+        <span className="upeers-head-mainline ds-row">
+          <UnitIcon u={column.unit} />
+          <span className="upeers-head-names ds-stack-md">
+            {column.role === 'current' ? (
+              zhName
+            ) : (
+              <Link
+                className="upeers-head-link"
+                to={`/unit/${column.id}`}
+                aria-describedby={`${roleId} ${enId} ${ageId} ${civsId}`}
+                onFocus={revealFocusedColumn}
+              >
+                {zhName}
+              </Link>
+            )}
+            <span id={enId} className="upeers-head-en nw">
+              {column.unit.en}
+            </span>
+          </span>
+        </span>
+        <span className="upeers-head-meta ds-stack-md">
+          <span id={ageId} className={`upeers-age num nw${column.crossAgeWarning ? ' is-cross-age' : ''}`}>
+            <span className="upeers-age-icon" aria-hidden="true">
+              <AgeImg age={column.displayAge} />
+            </span>
+            {AGE_SHORT_ZH[column.displayAge as 1 | 2 | 3 | 4]}时代
+          </span>
+          <CivSummary column={column} cz={cz} id={civsId} />
+        </span>
+      </span>
     </th>
   );
 }
