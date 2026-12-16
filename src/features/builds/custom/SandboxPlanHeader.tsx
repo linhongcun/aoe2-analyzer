@@ -216,7 +216,7 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
         {(shareStatus || shareManualLink) && (
           <div className="cbo-head-share-feedback" data-testid="cbo-head-share-feedback">
             {shareStatus && (
-              <p {...shareStatusProps} className="sbx-share-inline-status">
+              <p {...shareStatusProps} className="cbo-share-status sbx-share-inline-status">
                 {shareStatus}
               </p>
             )}

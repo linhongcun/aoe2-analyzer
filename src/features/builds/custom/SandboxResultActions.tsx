@@ -66,7 +66,7 @@ export function SandboxResultActions({
         )}
       </div>
       {shareStatus && (
-        <p {...shareStatusProps} className="sbx-share-inline-status">
+        <p {...shareStatusProps} className="cbo-share-status sbx-share-inline-status">
           {shareStatus}
         </p>
       )}

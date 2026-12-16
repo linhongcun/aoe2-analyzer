@@ -146,7 +146,7 @@
   color: var(--color-muted);
   font-size: var(--fs-xs);
 }
-#builds.pane .sbx-reading-shell .cbo-result-head .sbx-share-inline-status {
+#builds.pane .sbx-reading-shell .cbo-result-head .cbo-share-status.sbx-share-inline-status {
   color: var(--color-home-hero-text);
 }
 #builds.pane .sbx-share-manual {
@@ -384,13 +384,27 @@
   #builds.pane .sbx-transport-row .sbx-tbtn:not(.is-primary) .ic {
     display: none;
   }
-}
-
-@media (max-width: 390px) {
+  #builds.pane .sbx-base-stage > .sbx-card-head {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
   #builds.pane .sbx-base-head-left {
     flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
   }
   #builds.pane .sbx-base-head-left h4 {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  #builds.pane .sbx-base-stage .sbx-age-pill,
+  #builds.pane .sbx-base-stage .sbx-clock-pill {
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+  #builds.pane .sbx-base-stage .sbx-link-btn {
+    flex: none;
+    padding: 0 8px;
     white-space: nowrap;
   }
 }
