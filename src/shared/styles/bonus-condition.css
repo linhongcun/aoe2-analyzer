@@ -391,7 +391,6 @@
 .bonusbody .bonus-wording {
   margin: 12px 0 0;
   padding: 0;
-  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface-2);
@@ -413,6 +412,11 @@
   line-height: 1.45;
   cursor: pointer;
   list-style: none;
+  border-radius: calc(var(--radius-md) - 1px);
+}
+.bonusbody .datfx[open] > summary,
+.bonusbody .bonus-wording[open] > summary {
+  border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
 }
 .bonusbody .datfx > summary::-webkit-details-marker,
 .bonusbody .bonus-wording > summary::-webkit-details-marker {
