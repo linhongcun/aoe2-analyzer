@@ -15,12 +15,18 @@ async function rowGeometry(page: Page, selector: string, count = 4) {
 
 async function scrollInsideScope(page: Page, scopeSelector: string, offset = 900) {
   await page.evaluate(
-    ([selector, pixels]) => {
-      const scope = document.querySelector(selector);
-      if (!scope) throw new Error(`missing scope ${selector}`);
-      const rect = scope.getBoundingClientRect();
-      window.scrollTo(0, window.scrollY + rect.top + Math.min(pixels, Math.max(300, rect.height / 2)));
-    },
+    ([selector, pixels]) =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const scope = document.querySelector(selector);
+            if (!scope) throw new Error(`missing scope ${selector}`);
+            const rect = scope.getBoundingClientRect();
+            window.scrollTo(0, window.scrollY + rect.top + Math.min(pixels, Math.max(300, rect.height / 2)));
+            requestAnimationFrame(() => resolve());
+          });
+        });
+      }),
     [scopeSelector, offset] as const,
   );
 }
@@ -136,8 +142,11 @@ test('Issue 2310 desktop age rankings use row-major full width columns, switch e
   const visibleTopBefore = await castle.evaluate((node) => node.getBoundingClientRect().top);
   await castle.locator('.dash-expand-btn').click();
   await expect(castle).not.toHaveAttribute('data-rank-expanded', 'true');
-  const visibleTopAfter = await castle.evaluate((node) => node.getBoundingClientRect().top);
-  expect(Math.abs(visibleTopAfter - visibleTopBefore), 'collapsing while the card top is visible preserves its position').toBeLessThan(3);
+  await expect
+    .poll(async () => Math.abs((await castle.evaluate((node) => node.getBoundingClientRect().top)) - visibleTopBefore), {
+      message: 'collapsing while the card top is visible preserves its position',
+    })
+    .toBeLessThan(3);
 
   await castle.locator('.dash-expand-btn').click();
   await expect(castle).toHaveAttribute('data-rank-expanded', 'true');

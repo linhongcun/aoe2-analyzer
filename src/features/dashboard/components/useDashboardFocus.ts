@@ -323,6 +323,52 @@ function rowIdentity(row: HTMLElement): string | null {
   return row.getAttribute('data-dash-return-scope') ?? row.getAttribute('data-en') ?? row.getAttribute('data-team-civ');
 }
 
+function scheduleDashboardLayoutAlign(
+  intentToken: number,
+  run: () => { scope: HTMLElement; expectedTop: number } | null,
+): void {
+  let stopped = false;
+  let frame = 0;
+  let settleFrame = 0;
+  const cleanup = () => {
+    if (frame) window.cancelAnimationFrame(frame);
+    if (settleFrame) window.cancelAnimationFrame(settleFrame);
+    window.removeEventListener('keydown', cancel, true);
+    window.removeEventListener('wheel', cancel, true);
+    window.removeEventListener('touchstart', cancel, true);
+    window.removeEventListener('pointerdown', cancel, true);
+  };
+  function cancel() {
+    stopped = true;
+    cleanup();
+  }
+  window.addEventListener('keydown', cancel, true);
+  window.addEventListener('wheel', cancel, { capture: true, passive: true });
+  window.addEventListener('touchstart', cancel, { capture: true, passive: true });
+  window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
+  frame = window.requestAnimationFrame(() => {
+    frame = 0;
+    if (stopped || !dashboardFocusIntentCurrent(intentToken)) {
+      cleanup();
+      return;
+    }
+    const followUp = run();
+    if (!followUp) {
+      cleanup();
+      return;
+    }
+    const settledY = window.scrollY;
+    settleFrame = window.requestAnimationFrame(() => {
+      settleFrame = 0;
+      if (!stopped && dashboardFocusIntentCurrent(intentToken) && followUp.scope.isConnected && Math.abs(window.scrollY - settledY) <= 1) {
+        const delta = followUp.scope.getBoundingClientRect().top - followUp.expectedTop;
+        if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+      }
+      cleanup();
+    });
+  });
+}
+
 /** Keeps pointer and keyboard users oriented when a long dashboard ranking expands or collapses. */
 export function useDashboardExpandFocus() {
   return useCallback(({ resolveContainer, expanded, viaKeyboard, focusMode = 'row' }: DashboardExpandFocusArgs) => {
@@ -335,70 +381,56 @@ export function useDashboardExpandFocus() {
     const beforeScopeTop = beforeScope?.getBoundingClientRect().top ?? 0;
     const topWasHidden = beforeScope ? beforeScopeTop < topbarBottom() + 12 : false;
     const expanding = !expanded;
-    const intentToken = nextDashboardFocusIntent();
-    let stopped = false;
-    let timer = 0;
-    let frame = 0;
-    const cleanup = () => {
-      if (timer) window.clearTimeout(timer);
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener('keydown', cancel, true);
-      window.removeEventListener('wheel', cancel, true);
-      window.removeEventListener('touchstart', cancel, true);
-      window.removeEventListener('pointerdown', cancel, true);
-    };
-    function cancel() {
-      stopped = true;
-      cleanup();
-    }
-    window.addEventListener('keydown', cancel, true);
-    window.addEventListener('wheel', cancel, { capture: true, passive: true });
-    window.addEventListener('touchstart', cancel, { capture: true, passive: true });
-    window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
-    frame = window.requestAnimationFrame(() => {
-      timer = window.setTimeout(() => {
-        if (stopped || !dashboardFocusIntentCurrent(intentToken)) {
-          cleanup();
-          return;
+    scheduleDashboardLayoutAlign(nextDashboardFocusIntent(), () => {
+      const container = resolveContainer();
+      const scope = container ? dashboardRankScope(container) : null;
+      if (!expanding) {
+        let expectedTop: number | null = null;
+        if (scope) {
+          expectedTop = topWasHidden ? topbarBottom() + 12 : beforeScopeTop;
+          window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
         }
-        const container = resolveContainer();
-        const scope = container ? dashboardRankScope(container) : null;
-        if (!expanding) {
-          if (scope) window.scrollBy(0, scope.getBoundingClientRect().top - (topWasHidden ? topbarBottom() + 12 : beforeScopeTop));
-          if (viaKeyboard && button?.isConnected) {
-            button.focus({ preventScroll: true });
-            ensureUnobscured(button);
-          }
-        } else if (focusMode === 'title') {
-          if (scope) {
-            window.scrollBy(0, scope.getBoundingClientRect().top - (topbarBottom() + 12));
-            const title =
-              scope.querySelector<HTMLElement>('[data-dash-rank-title]') ??
-              scope.querySelector<HTMLElement>('[data-dash-collapsed-title]') ??
-              scope.querySelector<HTMLElement>('h2, h3');
-            if (title) {
-              if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
-              title.focus({ preventScroll: true });
-              ensureUnobscured(title);
-            }
-          }
-        } else if (!viaKeyboard && topWasHidden && scope) {
-          window.scrollBy(0, scope.getBoundingClientRect().top - (topbarBottom() + 12));
-        } else if (viaKeyboard && button?.isConnected) {
-          const rows = container ? visibleRows(container) : [];
-          const row =
-            rows.find((candidate) => {
-              const key = rowIdentity(candidate);
-              return Boolean(key) && !beforeKeys.has(key!);
-            }) ?? rows[Math.min(beforeCount, rows.length - 1)];
-          if (row) focusRow(row);
-          else {
-            button.focus({ preventScroll: true });
-            ensureUnobscured(button);
-          }
+        if (viaKeyboard && button?.isConnected) {
+          button.focus({ preventScroll: true });
+          ensureUnobscured(button);
+          return null;
         }
-        cleanup();
-      }, 30);
+        return scope && expectedTop !== null ? { scope, expectedTop } : null;
+      }
+      if (focusMode === 'title') {
+        if (!scope) return null;
+        const expectedTop = topbarBottom() + 12;
+        window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
+        const title =
+          scope.querySelector<HTMLElement>('[data-dash-rank-title]') ??
+          scope.querySelector<HTMLElement>('[data-dash-collapsed-title]') ??
+          scope.querySelector<HTMLElement>('h2, h3');
+        if (title) {
+          if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
+          title.focus({ preventScroll: true });
+          ensureUnobscured(title);
+        }
+        return { scope, expectedTop };
+      }
+      if (!viaKeyboard && topWasHidden && scope) {
+        const expectedTop = topbarBottom() + 12;
+        window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
+        return { scope, expectedTop };
+      }
+      if (viaKeyboard && button?.isConnected) {
+        const rows = container ? visibleRows(container) : [];
+        const row =
+          rows.find((candidate) => {
+            const key = rowIdentity(candidate);
+            return Boolean(key) && !beforeKeys.has(key!);
+          }) ?? rows[Math.min(beforeCount, rows.length - 1)];
+        if (row) focusRow(row);
+        else {
+          button.focus({ preventScroll: true });
+          ensureUnobscured(button);
+        }
+      }
+      return null;
     });
   }, []);
 }
@@ -428,42 +460,18 @@ export function useDashboardRankCollapse() {
     if (!scope) return;
     const beforeScopeTop = scope.getBoundingClientRect().top;
     const topWasHidden = beforeScopeTop < topbarBottom() + 12;
-    const intentToken = nextDashboardFocusIntent();
-    let stopped = false;
-    let timer = 0;
-    let frame = 0;
-    const cleanup = () => {
-      if (timer) window.clearTimeout(timer);
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener('keydown', cancel, true);
-      window.removeEventListener('wheel', cancel, true);
-      window.removeEventListener('touchstart', cancel, true);
-      window.removeEventListener('pointerdown', cancel, true);
-    };
-    function cancel() {
-      stopped = true;
-      cleanup();
-    }
-    window.addEventListener('keydown', cancel, true);
-    window.addEventListener('wheel', cancel, { capture: true, passive: true });
-    window.addEventListener('touchstart', cancel, { capture: true, passive: true });
-    window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
-    frame = window.requestAnimationFrame(() => {
-      timer = window.setTimeout(() => {
-        if (stopped || !scope.isConnected || !dashboardFocusIntentCurrent(intentToken)) {
-          cleanup();
-          return;
-        }
-        window.scrollBy(0, scope.getBoundingClientRect().top - (topWasHidden ? topbarBottom() + 12 : beforeScopeTop));
-        const title =
-          scope.querySelector<HTMLElement>('[data-dash-collapsed-title]') ?? scope.querySelector<HTMLElement>('h2, h3, [data-dash-rank-origin-title]');
-        if (title) {
-          if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
-          title.focus({ preventScroll: true });
-          ensureUnobscured(title);
-        }
-        cleanup();
-      }, 30);
+    scheduleDashboardLayoutAlign(nextDashboardFocusIntent(), () => {
+      if (!scope.isConnected) return null;
+      const expectedTop = topWasHidden ? topbarBottom() + 12 : beforeScopeTop;
+      window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
+      const title =
+        scope.querySelector<HTMLElement>('[data-dash-collapsed-title]') ?? scope.querySelector<HTMLElement>('h2, h3, [data-dash-rank-origin-title]');
+      if (title) {
+        if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
+        title.focus({ preventScroll: true });
+        ensureUnobscured(title);
+      }
+      return { scope, expectedTop };
     });
   }, []);
 }
