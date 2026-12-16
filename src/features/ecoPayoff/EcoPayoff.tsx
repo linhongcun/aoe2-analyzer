@@ -241,16 +241,19 @@ function EcoPayoffBody({
         dock={
           <CalcDock
             note={shared?.text}
-            resultId="eco-result"
+            resultId="eco-result-title"
+            alignId="eco-result"
+            criticalSelector=".eco-kpi-primary, .eco-state-headline, .eco-error-list > li:first-child"
             actions={[
               {
                 label: '复制方案链接',
+                actionId: 'copy-link',
                 icon: 'copy',
                 primary: true,
                 disabled: errors.length > 0,
                 onClick: () => void copy(),
               },
-              { label: '重置', icon: 'rotate-ccw', onClick: handleReset },
+              { label: '重置', actionId: 'reset', icon: 'rotate-ccw', onClick: handleReset },
             ]}
           />
         }

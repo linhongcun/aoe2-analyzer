@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { expectCriticalThreshold } from './calcDock';
 import {
   applyTheme,
   expect,
@@ -420,6 +421,11 @@ test('2248-5：360px 步进器边缘不串框与 1280/390 双主题严格 Axe �
   await woodInc.click({ position: { x: 2, y: 2 } });
   await expect(page.locator('#eco-worker-Wood')).toHaveValue('11');
   await expect(page.locator('#eco-worker-Wood')).not.toBeFocused();
+  await expectCriticalThreshold(
+    page,
+    { title: '#eco-result-title', critical: '.eco-kpi-primary', scope: '#eco-result' },
+    'eco 360 步进后临界阈值',
+  );
 
   await openHash('/construction', { ready: '[data-testid="construction-seconds"]', viewport: { width: 360, height: 800 }, waitFonts: true });
   await expectNoHorizontalOverflow(page, 'construction 360 light');

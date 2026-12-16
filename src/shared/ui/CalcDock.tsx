@@ -1,6 +1,7 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { measureCalcDockJumpNeeded } from './calcDockGeometry';
 import { Icon, type IconName } from './Icon';
-import { isBelowViewport, useBelowViewport } from './useBelowViewport';
+import { useCalcDockVisibility } from './useCalcDockVisibility';
 import { SHARE_STATUS_PROPS } from './useShareLink';
 import './calcDock.css';
 
@@ -10,20 +11,16 @@ export type CalcDockAction = {
   disabled?: boolean;
   icon?: IconName;
   primary?: boolean;
+  actionId?: string;
 };
 
-/** 计算器页的复制、重置和结果跳转。窄屏固定在底部，宽屏留在页首。 */
-export function CalcDock({ actions, resultId, note }: { actions: CalcDockAction[]; resultId?: string; note?: string }) {
-  const [bottomBar, setBottomBar] = useState<HTMLElement | null>(null);
-  // In a narrow ToolPageHeader the nav is display:contents; its parent paints the bar.
-  const bindBar = useCallback((nav: HTMLElement | null) => setBottomBar(nav?.closest<HTMLElement>('.tool-head-actions') ?? nav), []);
-  // 监听 resultId 对应节点在 DOM 中的挂载/卸载，避免编辑态或异步结果区切换出现漏同步（issue 1760）。
-  const subscribeTarget = useCallback(
+function useElementById(id: string | undefined): HTMLElement | null {
+  const subscribe = useCallback(
     (onStoreChange: () => void) => {
-      if (!resultId || typeof document === 'undefined') return () => {};
-      let current = document.getElementById(resultId);
+      if (!id || typeof document === 'undefined') return () => {};
+      let current = document.getElementById(id);
       const check = () => {
-        const next = document.getElementById(resultId);
+        const next = document.getElementById(id);
         if (next !== current) {
           current = next;
           onStoreChange();
@@ -33,27 +30,99 @@ export function CalcDock({ actions, resultId, note }: { actions: CalcDockAction[
       observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] });
       return () => observer.disconnect();
     },
-    [resultId],
+    [id],
   );
-  const targetEl = useSyncExternalStore(
-    subscribeTarget,
-    () => (resultId ? document.getElementById(resultId) : null),
+  return useSyncExternalStore(
+    subscribe,
+    () => (id && typeof document !== 'undefined' ? document.getElementById(id) : null),
     () => null,
   );
+}
 
-  const belowViewport = useBelowViewport(targetEl, Boolean(resultId), bottomBar);
-  const showJump = Boolean(resultId && targetEl && belowViewport);
+function dockActionIdentity(target: EventTarget | null): string | null {
+  return target instanceof Element ? (target.closest<HTMLElement>('[data-dock-action]')?.dataset.dockAction ?? null) : null;
+}
+
+/** 计算器页的复制、重置和结果跳转。窄屏固定在底部，宽屏留在页首。 */
+export function CalcDock({
+  actions,
+  resultId,
+  alignId,
+  criticalSelector,
+  returnAction,
+  note,
+}: {
+  actions: CalcDockAction[];
+  resultId?: string;
+  /** 跳转对齐的卡片容器；缺省时直接对齐 resultId 元素。 */
+  alignId?: string;
+  /** 当前状态必须完整露出的首项核心读数。 */
+  criticalSelector?: string;
+  /** 与「看结果」共用同一可见性口径的窄屏返回动作。 */
+  returnAction?: CalcDockAction;
+  note?: string;
+}) {
+  const [bottomBar, setBottomBar] = useState<HTMLElement | null>(null);
+  const pressRef = useRef<string | null>(null);
+  // In a narrow ToolPageHeader the nav is display:contents; its parent paints the bar.
+  const bindBar = useCallback((nav: HTMLElement | null) => setBottomBar(nav?.closest<HTMLElement>('.tool-head-actions') ?? nav), []);
+  const targetEl = useElementById(resultId);
+  const alignEl = useElementById(alignId);
+  const scopeEl = alignEl ?? targetEl;
+  const jumpNeeded = useCalcDockVisibility({
+    targetEl,
+    bottomBar,
+    criticalSelector,
+    scopeEl,
+    enabled: Boolean(resultId),
+  });
+  const showJump = Boolean(resultId && targetEl && jumpNeeded);
 
   const jump = () => {
     if (!resultId) return;
     const target = document.getElementById(resultId);
-    if (!target || !isBelowViewport(target, bottomBar)) return;
+    const align = (alignId ? document.getElementById(alignId) : null) ?? target;
+    if (!target || !align || !measureCalcDockJumpNeeded(target, bottomBar, criticalSelector, align)) return;
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const gapText = getComputedStyle(document.documentElement).getPropertyValue('--space-6');
+    const gap = Number.parseFloat(gapText) || 24;
+    const top = window.scrollY + align.getBoundingClientRect().top - topbarBottom - gap;
+    window.scrollTo({ left: window.scrollX, top: Math.max(0, top), behavior: reduced ? 'auto' : 'smooth' });
     target.focus({ preventScroll: true });
   };
+
+  const onPointerDownCapture = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) {
+      pressRef.current = null;
+      return;
+    }
+    const identity = dockActionIdentity(event.target);
+    pressRef.current = identity;
+  };
+  const onPointerCancelCapture = () => {
+    pressRef.current = null;
+  };
+  const onClickCapture = (event: ReactMouseEvent<HTMLElement>) => {
+    const press = pressRef.current;
+    pressRef.current = null;
+    if (!press || event.detail === 0) return;
+    const current = dockActionIdentity(event.target);
+    if (!current || current === press) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   return (
-    <nav ref={bindBar} className="calc-dock" aria-label="方案操作" data-testid="calc-dock">
+    <nav
+      ref={bindBar}
+      className="calc-dock"
+      aria-label="方案操作"
+      data-testid="calc-dock"
+      onPointerDownCapture={onPointerDownCapture}
+      onPointerCancelCapture={onPointerCancelCapture}
+      onClickCapture={onClickCapture}
+    >
       {note && (
         <p className="calc-dock-note" {...SHARE_STATUS_PROPS}>
           {note}
@@ -61,16 +130,29 @@ export function CalcDock({ actions, resultId, note }: { actions: CalcDockAction[
       )}
       <div className="calc-dock-actions">
         {showJump && (
-          <button type="button" className="calc-dock-jump" onClick={jump}>
+          <button type="button" className="calc-dock-jump" data-dock-action="jump" onClick={jump}>
             <Icon name="arrow-down" />
             看结果
           </button>
         )}
-        {actions.map((action) => (
+        {!showJump && returnAction && (
+          <button
+            type="button"
+            className={`${returnAction.primary ? 'btn btn-primary' : 'btn btn-secondary'} calc-dock-return`}
+            data-dock-action={returnAction.actionId ?? 'return'}
+            disabled={returnAction.disabled}
+            onClick={returnAction.onClick}
+          >
+            {returnAction.icon && <Icon name={returnAction.icon} />}
+            {returnAction.label}
+          </button>
+        )}
+        {actions.map((action, index) => (
           <button
             key={action.label}
             type="button"
             className={action.primary ? 'btn btn-primary' : 'btn btn-secondary'}
+            data-dock-action={action.actionId ?? `action-${index}:${action.label}`}
             disabled={action.disabled}
             onClick={action.onClick}
           >
