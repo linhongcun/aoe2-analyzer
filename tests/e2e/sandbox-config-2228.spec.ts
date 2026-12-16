@@ -383,6 +383,8 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
 
     await expect(page.locator('.cbo-summary-grid')).toContainText('首批渔船 约');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('首渔船');
+    await expect(page.getByTestId('sbx-ms-end_vils'), '渔船不占军事首兵 KPI').toBeVisible();
+    await expect(page.getByTestId('sbx-ms-first_unit')).toHaveCount(0);
     await page.getByTestId('sbx-edit-config-btn').click();
     await expect(page.getByTestId('cbo-start-target')).toContainText('经济产出 · 村民 2.4 人/分、渔船 1.5 个/分');
     await expect(page.getByTestId('cbo-start-target')).toContainText('无军队生产');

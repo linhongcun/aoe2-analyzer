@@ -89,10 +89,10 @@
   font: inherit; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; cursor: pointer;
 }
 .tlc-unlock-btn:hover { background: var(--color-accent-soft); }
-.tlc-unlock-btn .ic, .tlc-ctx-badge .ic, .tlc-ctx-jump .ic, .tlc-bn-pill-inner .ic, .tlc-foot .tl-est .ic {
+.tlc-unlock-btn .ic, .tlc-ctx-badge .ic, .tlc-ctx-jump .ic, .tlc-foot .tl-est .ic {
   width: 14px; height: 14px; flex: none;
 }
-.tlc-unlock-btn:focus-visible, .tlc-ctx-jump:focus-visible, .tlc-bn-pill:focus-visible {
+.tlc-unlock-btn:focus-visible, .tlc-ctx-jump:focus-visible {
   outline: 2px solid var(--color-focus); outline-offset: 2px;
 }
 
@@ -164,22 +164,7 @@
 }
 .tlc-ctx-jump:hover { background: var(--color-bad-soft); }
 
-/* —— 分区 2：画布外上方主卡点跳步轨 —— */
-.tlc-top-rail { display: flex; flex-wrap: wrap; align-items: center; }
-.tlc-bn-pill {
-  display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; max-width: 100%;
-  padding: 6px 0; margin-block: -6px; border: 0; background: transparent; font: inherit; cursor: pointer; text-align: left;
-}
-.tlc-bn-pill-inner {
-  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 28px; padding: 3px 10px;
-  border: 1px solid color-mix(in srgb, var(--color-bad) 45%, transparent); border-radius: var(--radius-pill);
-  background: var(--color-bad-soft); color: var(--color-bad); font-size: var(--fs-xs); font-weight: 700; line-height: 1.35;
-}
-.tlc-bn-pill:hover .tlc-bn-pill-inner { border-color: var(--color-bad); }
-.tlc-bn-pill-sep { display: inline-block; width: 1px; height: 12px; background: color-mix(in srgb, var(--color-bad) 45%, transparent); }
-.tlc-bn-pill-step { display: inline-flex; align-items: center; gap: 3px; }
-
-/* —— 分区 3：SVG 实算曲线主画布与微轨 —— */
+/* —— 分区 2：SVG 实算曲线主画布与微轨 —— */
 .tlc-svg-wrap {
   position: relative; width: 100%; min-width: 0;
   border: 1px solid var(--color-line); border-radius: var(--radius-md);
@@ -294,10 +279,6 @@
   .tlc-foot-right { justify-content: space-between; }
   .tlc-foot .tl-est { margin-left: auto; }
 }
-@media (max-width: 480px) {
-  .tlc-bn-pill-sep { display: none; }
-}
-
 /* 魏赠村明细（原 wei.css 并入，issue 2012） */
 .tl-wei-grants p { margin: 0; }
 .tl-wei-grants ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }

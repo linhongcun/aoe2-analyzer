@@ -1,4 +1,18 @@
-import type { SandboxPlaybackStatus } from '../../../domain/sandboxTimelineContract';
+import type { SandboxPlaybackStatus, SandboxReadingTab } from '../../../domain/sandboxTimelineContract';
+
+export function resolveSandboxMiniPlayerEligibility({
+  blocked,
+  isFeasible,
+  effectiveEndTenth,
+  activeTab,
+}: {
+  readonly blocked: boolean;
+  readonly isFeasible: boolean;
+  readonly effectiveEndTenth: number;
+  readonly activeTab: SandboxReadingTab;
+}): boolean {
+  return !blocked && isFeasible && effectiveEndTenth > 0 && activeTab === 'animation';
+}
 
 export interface SandboxMiniPlayerVisibilityInput {
   readonly eligible: boolean;

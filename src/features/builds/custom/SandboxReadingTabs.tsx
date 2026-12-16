@@ -1,54 +1,67 @@
-import type { KeyboardEvent } from 'react';
+/** 「沙盘动画 / 步骤清单 / 经济曲线」等权三页签：WAI-ARIA tablist、roving tabindex 与方向键循环。 */
+import { useRef, type KeyboardEvent } from 'react';
 import type { SandboxReadingTab } from '../../../domain/sandboxTimelineContract';
-import { Icon } from '../../../shared/ui/Icon';
+import { Icon, type IconName } from '../../../shared/ui/Icon';
+
+export const SANDBOX_READING_TABS: readonly { readonly id: SandboxReadingTab; readonly label: string; readonly icon: IconName }[] = [
+  { id: 'animation', label: '沙盘动画', icon: 'play' },
+  { id: 'steps', label: '步骤清单', icon: 'list-ordered' },
+  { id: 'chart', label: '经济曲线', icon: 'chart-scatter' },
+];
 
 export function SandboxReadingTabs({
   activeTab,
-  onSwitch,
+  onSelect,
 }: {
   readonly activeTab: SandboxReadingTab;
-  readonly onSwitch: (tab: SandboxReadingTab) => void;
+  readonly onSelect: (tab: SandboxReadingTab) => void;
 }) {
-  const switchTab = (next: SandboxReadingTab) => {
-    onSwitch(next);
+  const refs = useRef<Partial<Record<SandboxReadingTab, HTMLButtonElement | null>>>({});
+  const select = (tab: SandboxReadingTab) => {
+    onSelect(tab);
+    requestAnimationFrame(() => refs.current[tab]?.focus({ preventScroll: true }));
   };
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
-    event.preventDefault();
-    const next = event.key === 'Home' ? 'animation' : event.key === 'End' ? 'steps' : activeTab === 'animation' ? 'steps' : 'animation';
-    switchTab(next);
-    document.getElementById(`sbx-tab-${next}`)?.focus();
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+    const pos = SANDBOX_READING_TABS.findIndex((t) => t.id === activeTab);
+    if (pos < 0) return;
+    e.preventDefault();
+    let nextPos = pos;
+    if (e.key === 'ArrowLeft') nextPos = (pos + SANDBOX_READING_TABS.length - 1) % SANDBOX_READING_TABS.length;
+    if (e.key === 'ArrowRight') nextPos = (pos + 1) % SANDBOX_READING_TABS.length;
+    if (e.key === 'Home') nextPos = 0;
+    if (e.key === 'End') nextPos = SANDBOX_READING_TABS.length - 1;
+    const next = SANDBOX_READING_TABS[nextPos];
+    if (next && next.id !== activeTab) select(next.id);
+    else if (next) refs.current[next.id]?.focus({ preventScroll: true });
   };
+
   return (
-    <div className="sbx-view-tabs" role="tablist" aria-label="方案阅读视图" onKeyDown={handleKeyDown}>
-      <button
-        id="sbx-tab-animation"
-        type="button"
-        role="tab"
-        className={`sbx-tab-btn${activeTab === 'animation' ? ' is-on' : ''}`}
-        aria-selected={activeTab === 'animation'}
-        aria-controls="sbx-panel-animation"
-        tabIndex={activeTab === 'animation' ? 0 : -1}
-        data-testid="sbx-tab-animation"
-        onClick={() => switchTab('animation')}
-      >
-        <Icon name="eye" />
-        <span>沙盘动画</span>
-      </button>
-      <button
-        id="sbx-tab-steps"
-        type="button"
-        role="tab"
-        className={`sbx-tab-btn${activeTab === 'steps' ? ' is-on' : ''}`}
-        aria-selected={activeTab === 'steps'}
-        aria-controls="sbx-panel-steps"
-        tabIndex={activeTab === 'steps' ? 0 : -1}
-        data-testid="sbx-tab-steps"
-        onClick={() => switchTab('steps')}
-      >
-        <Icon name="list" />
-        <span>步骤清单</span>
-      </button>
+    <div className="sbx-reading-tabs" role="tablist" aria-label="结果阅读方式" data-testid="sbx-reading-tabs" onKeyDown={handleKeyDown}>
+      {SANDBOX_READING_TABS.map((tab) => {
+        const active = tab.id === activeTab;
+        return (
+          <button
+            key={tab.id}
+            ref={(el) => {
+              refs.current[tab.id] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`sbx-tab-${tab.id}`}
+            aria-selected={active}
+            aria-controls={`sbx-panel-${tab.id}`}
+            tabIndex={active ? 0 : -1}
+            className={`sbx-reading-tab${active ? ' is-on' : ''}`}
+            data-testid={`sbx-tab-${tab.id}`}
+            onClick={() => onSelect(tab.id)}
+          >
+            <Icon name={tab.icon} />
+            <span>{tab.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

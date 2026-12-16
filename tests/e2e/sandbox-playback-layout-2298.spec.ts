@@ -8,7 +8,6 @@ const LAYOUT_TARGETS = [
   ['villagers', '[data-testid="sbx-base-villagers"]'],
   ['buildings', '[data-testid="sbx-base-buildings"]'],
   ['army', '[data-testid="sbx-base-army"]'],
-  ['instant', '[data-testid="sbx-base-instant-events"]'],
   ['resources', '[data-testid="sbx-resource-ledger"]'],
   ['player', '[data-testid="sbx-time-player"]'],
 ] as const;
@@ -47,8 +46,8 @@ async function installLayoutSampler(page: Page) {
         .map((el) => `${el.getAttribute('data-vil-bucket')}:${clean(el.querySelector('strong')?.textContent)}`)
         .join('|'),
       buildings: clean(document.querySelector('[data-testid="sbx-base-buildings"]')?.textContent),
-      army: clean(document.querySelector('[data-testid="sbx-base-army"] .sbx-army-rows')?.textContent),
-      instant: [...document.querySelectorAll('[data-testid="sbx-base-instant-events"] li')].map((el) => clean(el.textContent)).join('|'),
+      army: clean(document.querySelector('[data-testid="sbx-base-army"]')?.textContent),
+      instant: clean(document.querySelector('[data-testid="sbx-base-instant-events"]')?.textContent),
       resources: [...document.querySelectorAll('.sbx-res-tile')].map((el) => clean(el.textContent)).join('|'),
       detail: clean(document.querySelector('.sbx-res-detail')?.textContent),
     });
@@ -163,7 +162,8 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
     await seekClock(page, '18:50');
     await page.getByTestId('sbx-rate-4').click();
     await page.getByTestId('sbx-time-player').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(120);
+    // 等待有意对齐播放器触发的平滑滚动完全停下；采样只覆盖播放本身。
+    await page.waitForTimeout(600);
 
     await installLayoutSampler(page);
     await page.getByTestId('sbx-btn-play').click();
@@ -183,6 +183,10 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
     await pauseIfPlaying(page);
     expect(await page.evaluate(() => scrollY), '暂停续播不得拉动页面').toBe(samples.at(-1)!.scrollY);
 
+    await expect(
+      page.locator('[data-testid^="sbx-growth-"], .is-growth-pill, [data-testid="sbx-base-stage"] .is-grow-hit'),
+      'Axe 前等待 1150ms  transient 生长反馈完全沉降',
+    ).toHaveCount(0, { timeout: 3000 });
     await expectAxeClean(page, { include: '[data-testid="sbx-base-stage"]', tags: AXE_TAGS, label: '基地稳定布局 Axe' });
     await expectNoHorizontalOverflow(page, '1280 无横向溢出');
   });
@@ -193,7 +197,8 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
     await seekClock(page, '18:50');
     await page.getByTestId('sbx-rate-12').click();
     await page.getByTestId('sbx-time-player').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(120);
+    // 等待有意对齐播放器触发的平滑滚动完全停下；采样只覆盖播放本身。
+    await page.waitForTimeout(600);
 
     await installLayoutSampler(page);
     await page.getByTestId('sbx-btn-play').click();
@@ -223,7 +228,8 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
     await expect(page.locator('.sbx-res-detail')).toBeVisible();
     await page.getByTestId('sbx-rate-4').click();
     await page.getByTestId('sbx-time-player').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(120);
+    // 等待有意对齐播放器触发的平滑滚动完全停下；采样只覆盖播放本身。
+    await page.waitForTimeout(600);
 
     await installLayoutSampler(page);
     await page.getByTestId('sbx-btn-play').click();
@@ -281,44 +287,41 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
       { width: 390, height: 844 },
     ]) {
       await openHash(FRANKS_25, { ready: '[data-testid="sbx-time-player"]', viewport });
+      await seekClock(page, '0:10');
+      await expect(page.locator('[data-testid="sbx-base-instant-events"] .sbx-event-chip'), `${viewport.width} 无事件时不捏造结算胶囊`).toHaveCount(0);
+      await expect(page.getByTestId('sbx-base-instant-events'), `${viewport.width} 无事件静默占位`).toHaveText('近 5 秒');
+
       await seekClock(page, '19:08.6');
       await page.waitForTimeout(140);
       const instant = await page.evaluate(() => {
-        const sc = document.querySelector('.sbx-instant-scroll');
-        const sr = sc?.getBoundingClientRect();
-        const rows = [...document.querySelectorAll('[data-testid="sbx-base-instant-events"] li')].map((li) => {
-          const r = li.getBoundingClientRect();
-          return {
-            text: (li.textContent ?? '').replace(/\s+/g, ' ').trim(),
-            fullyVisible: Boolean(sr && r.top >= sr.top - 0.5 && r.bottom <= sr.bottom + 0.5),
-          };
-        });
+        const el = document.querySelector('[data-testid="sbx-base-instant-events"]');
+        const bar = document.querySelector('.sbx-base-step-bar');
+        const er = el?.getBoundingClientRect();
+        const br = bar?.getBoundingClientRect();
         return {
-          rows,
-          countText: (document.querySelector('.sbx-instant-count')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-          role: sc?.getAttribute('role'),
-          tabIndex: sc?.getAttribute('tabindex'),
-          overflowing: Boolean(sc && sc.scrollHeight > sc.clientHeight + 1),
+          text: (el?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          chips: [...document.querySelectorAll('[data-testid="sbx-base-instant-events"] .sbx-event-chip')].map((chip) =>
+            (chip.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          ),
+          inside: Boolean(er && br && er.top >= br.top - 0.5 && er.bottom <= br.bottom + 0.5),
+          independentScrollBox: Boolean(document.querySelector('.sbx-instant-box, .sbx-instant-scroll')),
         };
       });
-      expect(instant.countText, `${viewport.width} 结算计数`).toBe('共 5 项');
-      expect(instant.rows[0]?.text ?? '', `${viewport.width} 最新结算在最前`).toContain('农田');
-      for (const key of ['农田', '骑士', '自动补房']) {
-        expect(
-          instant.rows.some((row) => row.fullyVisible && row.text.includes(key)),
-          `${viewport.width} 当刻关键结算 ${key} 完整可见`,
-        ).toBe(true);
+      expect(instant.text, `${viewport.width} 近 5 秒结算并入步条`).toContain('近 5 秒');
+      expect(instant.inside, `${viewport.width} 结算行不超出定高步条`).toBe(true);
+      expect(instant.independentScrollBox, `${viewport.width} 不再有独立结算滚盒`).toBe(false);
+      expect(instant.chips[0] ?? '', `${viewport.width} 最新结算聚合在最前`).toContain('农田 ×2');
+      if (viewport.width < 720) {
+        expect(instant.chips.length, `${viewport.width} 窄屏最多 3 条结算加 1 枚剩余计数`).toBeLessThanOrEqual(4);
+        expect(instant.chips.filter((chip) => !chip.startsWith('+')).length, `${viewport.width} 窄屏结算本体限量`).toBeLessThanOrEqual(3);
+        expect(instant.chips.join(' '), `${viewport.width} 窄屏保留溢出计数`).toContain('+');
+      } else {
+        expect(instant.chips, `${viewport.width} 19:08.6 五项关键结算合并`).toHaveLength(5);
+        expect(instant.chips.at(-1) ?? '', `${viewport.width} 同窗最早事件排在最后`).toContain('村民');
+        expect(instant.chips.join(' '), `${viewport.width} 重复农田合并计数`).toContain('农田 ×2');
+        for (const key of ['村民', '修道院', '自动补房', '骑士']) expect(instant.chips.join(' '), `${viewport.width} 当刻关键结算 ${key}`).toContain(key);
       }
-      expect(instant.role, `${viewport.width} 结算滚动区语义`).toBe('group');
-      expect(instant.tabIndex === '0', `${viewport.width} 结算溢出时可键盘访问`).toBe(instant.overflowing);
-
-      const scroller = page.locator('.sbx-instant-scroll');
-      await scroller.focus();
-      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
-      expect(await scroller.evaluate((el) => el.scrollTop), `${viewport.width} 键盘可滚动结算`).toBeGreaterThan(0);
-      await seekClock(page, '19:33.4');
-      await page.waitForTimeout(140);
-      expect(await scroller.evaluate((el) => el.scrollTop), `${viewport.width} 新结算不沿用旧滚动位置`).toBe(0);
+      expect(await page.locator('.sbx-instant-box, .sbx-instant-scroll').count(), `${viewport.width} 旧 112px 结算框移除`).toBe(0);
 
       await page.getByTestId('sbx-res-tile-stone').click();
       await page.waitForTimeout(140);
@@ -379,17 +382,15 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
 
     await seekClock(page, '19:33.4');
     await page.waitForTimeout(160);
-    const regions = await page.evaluate(() =>
-      [...document.querySelectorAll('.sbx-bldg-list-slot, .sbx-army-list-slot, .sbx-instant-scroll')].map((el) => ({
-        label: el.getAttribute('aria-label'),
-        role: el.getAttribute('role'),
-        tabIndex: el.getAttribute('tabindex'),
-        overflowing: el.scrollHeight > el.clientHeight + 1,
-      })),
+    const internalScrollers = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-testid="sbx-base-stage"] *')].flatMap((el) => {
+        const style = getComputedStyle(el);
+        const scrollable =
+          (style.overflowY === 'auto' || style.overflowY === 'scroll' || style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+          (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+        return scrollable ? [el.className || el.tagName] : [];
+      }),
     );
-    for (const region of regions) {
-      expect(region.role, `${region.label} 滚动区语义`).toBe('group');
-      expect(region.tabIndex === '0', `${region.label} 仅实际溢出时停靠`).toBe(region.overflowing);
-    }
+    expect(internalScrollers, '基地内部可滚盒数必须为 0').toEqual([]);
   });
 });

@@ -1,35 +1,8 @@
-/* 「沙盘动画」单卡、卡底播放栏、关键节点时间轴与同刻轻芯片。
- * 全部颜色走 tokens.css 语义令牌。 */
+/* 「沙盘动画」卡底播放栏、关键节点时间轴与步骤详情同刻轻芯片。
+ * 基地与资源卡面的完成态样式集中在 sandboxPlanView2341.css。 */
 
-#builds.pane .sbx-animation-card {
-  gap: 16px;
-  padding: 20px;
-}
-#builds.pane .sbx-base-stage,
-#builds.pane .sbx-animation-card > .sbx-res-card {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-#builds.pane .sbx-animation-card > .sbx-res-card {
-  padding: 16px 0 0;
-  border: 0;
-  border-top: 1px solid var(--color-line);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-#builds.pane .sbx-base-mid-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  min-width: 0;
-}
-#builds.pane .sbx-base-mid-grid > .sbx-base-section {
-  min-width: 0;
-}
-#builds.pane .sbx-base-sametick,
-#builds.pane .sbx-detail-sametick {
+/* 步骤详情内同刻切换与资源核账用途胶囊 */
+#builds.pane .sbx-reading-shell .sbx-detail-sametick {
   display: grid;
   gap: 6px;
   padding: var(--space-2) var(--space-3);
@@ -38,12 +11,12 @@
   font-size: var(--fs-xs);
   color: var(--color-text-2);
 }
-#builds.pane .sbx-same-tick-btns {
+#builds.pane .sbx-reading-shell .sbx-same-tick-btns {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-#builds.pane .sbx-sib-btn {
+#builds.pane .sbx-reading-shell .sbx-sib-btn {
   min-height: 44px;
   min-width: 44px;
   padding: 0 12px;
@@ -54,192 +27,22 @@
   font-size: var(--fs-xs);
   font-weight: 600;
 }
-#builds.pane .sbx-sib-btn.is-on {
+#builds.pane .sbx-reading-shell .sbx-sib-btn.is-on {
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-
-/* 此刻的基地 */
-#builds.pane .sbx-base-head-left {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-#builds.pane .sbx-link-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  color: var(--color-accent);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-}
-#builds.pane .sbx-base-step-bar {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-2);
-  height: 76px;
-  padding: var(--space-2) var(--space-3);
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  font-size: var(--fs-sm);
-  box-sizing: border-box;
-}
-#builds.pane .sbx-base-step-copy {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-#builds.pane .sbx-base-step-note {
-  min-width: 0;
-}
-#builds.pane .sbx-base-sametick {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
-  align-items: center;
-  align-self: center;
-  gap: 6px;
-  padding: 0;
-  background: transparent;
-}
-#builds.pane .sbx-base-sametick .sbx-same-tick-btns {
-  flex-wrap: nowrap;
-}
-#builds.pane .sbx-base-step-tag {
-  font-weight: 700;
-  color: var(--color-accent);
-}
-#builds.pane .sbx-base-delta {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
-}
-#builds.pane .sbx-base-section {
-  display: grid;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-line);
-}
-#builds.pane .sbx-sec-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-#builds.pane .sbx-sec-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--color-text);
-}
-#builds.pane .sbx-sec-meta {
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-#builds.pane .sbx-vil-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-  gap: var(--space-2);
-}
-#builds.pane .sbx-vil-bucket {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: var(--space-2);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-}
-#builds.pane .sbx-vil-bucket.is-zero {
-  opacity: 0.65;
-}
-#builds.pane .sbx-vil-bucket-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  font-size: var(--fs-xs);
-}
-#builds.pane .sbx-vil-dots {
-  display: grid;
-  align-items: start;
-  min-width: 0;
-}
-#builds.pane .sbx-vil-dot-row {
-  grid-area: 1 / 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  align-items: center;
-  align-self: start;
-  gap: 3px;
-  min-width: 0;
-}
-#builds.pane .sbx-vil-dot-row.is-layout-measure {
-  visibility: hidden;
-  pointer-events: none;
-}
-#builds.pane .sbx-vil-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-#builds.pane .sbx-vil-more {
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-#builds.pane .sbx-bldg-cols {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-#builds.pane .sbx-bldg-group {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-}
-#builds.pane .sbx-sub-kicker {
+#builds.pane .sbx-reading-shell .sbx-sub-kicker {
   font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--color-muted);
 }
-#builds.pane .sbx-chip-list {
+#builds.pane .sbx-reading-shell .sbx-chip-list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-#builds.pane .sbx-bldg-list-slot {
-  display: flex;
-  flex-direction: column;
-  height: 82px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-#builds.pane .sbx-bldg-list-slot > .sbx-muted-empty,
-#builds.pane .sbx-army-list-slot > .sbx-muted-empty {
-  margin: auto;
-}
-#builds.pane .sbx-chip {
+#builds.pane .sbx-reading-shell .sbx-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -250,104 +53,14 @@
   color: var(--color-text);
   font-size: var(--fs-xs);
 }
-#builds.pane .sbx-chip.is-accent {
-  border-color: var(--color-accent-border);
-  background: var(--color-accent-soft);
-}
-#builds.pane .sbx-chip.is-warn {
-  border-color: var(--color-warn);
-  background: var(--color-warn-soft);
-}
-#builds.pane .sbx-army-list-slot {
-  display: flex;
-  flex-direction: column;
-  height: 96px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-#builds.pane .sbx-army-rows {
-  display: grid;
-  gap: 6px;
-}
-#builds.pane .sbx-army-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-}
-#builds.pane .sbx-army-name {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-}
-#builds.pane .sbx-army-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-#builds.pane .sbx-army-pill {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-#builds.pane .sbx-army-pill.is-accent {
-  border-color: var(--color-accent-border);
-  color: var(--color-accent);
-}
-#builds.pane .sbx-army-pill.is-warn {
-  border-color: var(--color-warn);
-  color: var(--color-warn);
-}
-#builds.pane .sbx-scout-note,
-#builds.pane .sbx-muted-empty {
+#builds.pane .sbx-reading-shell .sbx-muted-empty {
   margin: 0;
   font-size: var(--fs-xs);
   color: var(--color-muted);
-}
-#builds.pane .sbx-instant-box {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 6px;
-  height: 112px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  box-sizing: border-box;
-}
-#builds.pane .sbx-instant-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-#builds.pane .sbx-instant-count {
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-#builds.pane .sbx-instant-scroll {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-#builds.pane .sbx-instant-list {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 2px;
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
 }
 
 /* 卡底播放控制栏 */
-#builds.pane .sbx-animation-bar {
+#builds.pane .sbx-reading-shell .sbx-animation-bar {
   display: grid;
   gap: 10px;
   margin: 4px -8px -8px;
@@ -357,13 +70,13 @@
   background: var(--color-surface-2);
   min-width: 0;
 }
-#builds.pane .sbx-timeline-axis {
+#builds.pane .sbx-reading-shell .sbx-timeline-axis {
   display: grid;
   gap: 0;
   min-width: 0;
   overflow-x: clip;
 }
-#builds.pane .sbx-slider {
+#builds.pane .sbx-reading-shell .sbx-slider {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -373,12 +86,12 @@
   touch-action: pan-y;
   user-select: none;
 }
-#builds.pane .sbx-slider:focus-visible {
+#builds.pane .sbx-reading-shell .sbx-slider:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
-#builds.pane .sbx-slider-track {
+#builds.pane .sbx-reading-shell .sbx-slider-track {
   position: relative;
   flex: 1 1 0;
   width: auto;
@@ -386,7 +99,7 @@
   height: 6px;
   border-radius: var(--radius-pill);
 }
-#builds.pane .sbx-slider-track::before {
+#builds.pane .sbx-reading-shell .sbx-slider-track::before {
   content: '';
   position: absolute;
   inset: 1px 0;
@@ -394,14 +107,14 @@
   background: var(--color-chevron);
   opacity: 0.55;
 }
-#builds.pane .sbx-slider-fill {
+#builds.pane .sbx-reading-shell .sbx-slider-fill {
   position: relative;
   z-index: 1;
   height: 6px;
   border-radius: var(--radius-pill);
   background: var(--color-accent);
 }
-#builds.pane .sbx-marker-dot {
+#builds.pane .sbx-reading-shell .sbx-marker-dot {
   position: absolute;
   top: 50%;
   z-index: 2;
@@ -412,7 +125,7 @@
   background: var(--color-chevron);
   transform: translate(-50%, -50%);
 }
-#builds.pane .sbx-slider-thumb {
+#builds.pane .sbx-reading-shell .sbx-slider-thumb {
   position: absolute;
   top: 50%;
   z-index: 3;
@@ -424,26 +137,26 @@
   transform: translate(-50%, -50%);
   box-shadow: var(--shadow-1);
 }
-#builds.pane .sbx-marker-row {
+#builds.pane .sbx-reading-shell .sbx-marker-row {
   position: relative;
   height: 44px;
   margin: 0 10px;
   min-width: 0;
 }
-#builds.pane .sbx-marker-leaders {
+#builds.pane .sbx-reading-shell .sbx-marker-leaders {
   position: absolute;
-  top: -22px;
+  top: -24px;
   left: 0;
   width: 100%;
-  height: 32px;
+  height: 35px;
   overflow: visible;
   pointer-events: none;
 }
-#builds.pane .sbx-marker-leaders line {
+#builds.pane .sbx-reading-shell .sbx-marker-leaders line {
   stroke: var(--color-chevron);
   stroke-width: 1;
 }
-#builds.pane .sbx-marker-btn {
+#builds.pane .sbx-reading-shell .sbx-marker-btn {
   position: absolute;
   top: 0;
   z-index: 1;
@@ -467,30 +180,30 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#builds.pane .sbx-marker-time {
+#builds.pane .sbx-reading-shell .sbx-marker-time {
   margin-top: 2px;
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--color-muted);
 }
-#builds.pane .sbx-marker-btn:hover .sbx-marker-time {
+#builds.pane .sbx-reading-shell .sbx-marker-btn:hover .sbx-marker-time {
   color: var(--color-accent);
 }
-#builds.pane .sbx-marker-btn:hover {
+#builds.pane .sbx-reading-shell .sbx-marker-btn:hover {
   border-color: var(--color-accent-border);
   background: var(--color-accent-soft);
   color: var(--color-accent);
 }
 
-#builds.pane .sbx-animation-controls {
+#builds.pane .sbx-reading-shell .sbx-animation-controls {
   display: grid;
   grid-template-columns: auto minmax(280px, 1fr) auto;
   align-items: center;
   gap: 8px var(--space-3);
   min-width: 0;
 }
-#builds.pane .sbx-clock-edit-group {
+#builds.pane .sbx-reading-shell .sbx-clock-edit-group {
   display: flex;
   grid-column: 1;
   grid-row: 1;
@@ -499,9 +212,7 @@
   gap: 6px;
   min-width: 0;
 }
-#builds.pane .sbx-play-state,
-#builds.pane .sbx-age-pill,
-#builds.pane .sbx-clock-pill {
+#builds.pane .sbx-reading-shell .sbx-play-state {
   display: inline-flex;
   align-items: center;
   padding: 2px 10px;
@@ -511,11 +222,11 @@
   background: var(--color-surface);
   color: var(--color-text-2);
 }
-#builds.pane .sbx-play-state.is-playing {
+#builds.pane .sbx-reading-shell .sbx-play-state.is-playing {
   background: var(--color-good-soft);
   color: var(--color-good);
 }
-#builds.pane .sbx-clock-input {
+#builds.pane .sbx-reading-shell .sbx-clock-input {
   width: 8.6ch;
   min-height: 44px;
   padding: 2px 6px;
@@ -528,15 +239,15 @@
   font-weight: 800;
   line-height: 1.1;
 }
-#builds.pane .sbx-clock-input.is-invalid {
+#builds.pane .sbx-reading-shell .sbx-clock-input.is-invalid {
   border-color: var(--color-bad);
 }
-#builds.pane .sbx-clock-sep {
+#builds.pane .sbx-reading-shell .sbx-clock-sep {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
   color: var(--color-muted);
 }
-#builds.pane .sbx-clock-go {
+#builds.pane .sbx-reading-shell .sbx-clock-go {
   min-height: 44px;
   min-width: 56px;
   padding: 0 var(--space-3);
@@ -546,14 +257,14 @@
   color: var(--color-on-accent);
   font-weight: 700;
 }
-#builds.pane .sbx-clock-err {
+#builds.pane .sbx-reading-shell .sbx-clock-err {
   grid-column: 1 / -1;
   grid-row: 2;
   margin: 0;
   font-size: var(--fs-xs);
   color: var(--color-bad);
 }
-#builds.pane .sbx-transport-row {
+#builds.pane .sbx-reading-shell .sbx-transport-row {
   display: grid;
   grid-column: 2;
   grid-row: 1;
@@ -561,7 +272,7 @@
   gap: 6px;
   min-width: 0;
 }
-#builds.pane .sbx-tbtn {
+#builds.pane .sbx-reading-shell .sbx-tbtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -577,16 +288,16 @@
   font-weight: 600;
   white-space: nowrap;
 }
-#builds.pane .sbx-tbtn.is-primary {
+#builds.pane .sbx-reading-shell .sbx-tbtn.is-primary {
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-#builds.pane .sbx-tbtn:disabled {
+#builds.pane .sbx-reading-shell .sbx-tbtn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
-#builds.pane .sbx-rate-row {
+#builds.pane .sbx-reading-shell .sbx-rate-row {
   display: flex;
   grid-column: 3;
   grid-row: 1;
@@ -594,16 +305,16 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
-#builds.pane .sbx-rate-lbl {
+#builds.pane .sbx-reading-shell .sbx-rate-lbl {
   font-size: var(--fs-xs);
   color: var(--color-muted);
   white-space: nowrap;
 }
-#builds.pane .sbx-rate-seg {
+#builds.pane .sbx-reading-shell .sbx-rate-seg {
   display: inline-flex;
   gap: 4px;
 }
-#builds.pane .sbx-rate-btn {
+#builds.pane .sbx-reading-shell .sbx-rate-btn {
   min-height: 44px;
   min-width: 44px;
   padding: 0 12px;
@@ -614,133 +325,121 @@
   font-size: var(--fs-xs);
   font-weight: 700;
 }
-#builds.pane .sbx-rate-btn.is-on {
+#builds.pane .sbx-reading-shell .sbx-rate-btn.is-on {
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
 
 @media (min-width: 1101px) {
-  #builds.pane .sbx-vil-grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
-  #builds.pane .sbx-transport-row {
+  #builds.pane .sbx-reading-shell .sbx-transport-row {
     display: flex;
     justify-content: center;
   }
-  #builds.pane .sbx-tbtn {
+  #builds.pane .sbx-reading-shell .sbx-tbtn {
     flex: 0 1 auto;
     min-width: 104px;
   }
 }
 @media (max-width: 1100px) {
-  #builds.pane .sbx-base-mid-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  #builds.pane .sbx-vil-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  #builds.pane .sbx-animation-controls {
+  #builds.pane .sbx-reading-shell .sbx-animation-controls {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  #builds.pane .sbx-clock-edit-group {
+  #builds.pane .sbx-reading-shell .sbx-clock-edit-group {
     grid-column: 1;
     grid-row: 1;
   }
-  #builds.pane .sbx-rate-row {
+  #builds.pane .sbx-reading-shell .sbx-rate-row {
     grid-column: 2;
     grid-row: 1;
   }
-  #builds.pane .sbx-transport-row {
+  #builds.pane .sbx-reading-shell .sbx-transport-row {
     grid-column: 1 / -1;
     grid-row: 2;
   }
-  #builds.pane .sbx-clock-err {
+  #builds.pane .sbx-reading-shell .sbx-clock-err {
     grid-column: 1 / -1;
     grid-row: 3;
   }
 }
 @media (max-width: 720px) {
-  #builds.pane .sbx-animation-card {
-    gap: 12px;
-    padding: 14px;
+  #builds.pane .sbx-reading-shell .sbx-animation-bar {
+    gap: 8px;
   }
-  #builds.pane .sbx-animation-card > .sbx-res-card {
-    padding: 12px 0 0;
+  #builds.pane .sbx-reading-shell .sbx-animation-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 6px;
+    row-gap: 6px;
   }
-  #builds.pane .sbx-base-step-bar {
+  #builds.pane .sbx-reading-shell .sbx-clock-edit-group {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    height: 112px;
-  }
-  #builds.pane .sbx-base-step-copy {
-    min-height: 0;
-  }
-  #builds.pane .sbx-base-sametick {
-    align-self: end;
-    justify-content: flex-start;
-  }
-  #builds.pane .sbx-vil-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  #builds.pane .sbx-vil-bucket:nth-child(-n + 4) {
-    grid-column: span 3;
-  }
-  #builds.pane .sbx-vil-bucket:nth-child(n + 5) {
-    grid-column: span 2;
-  }
-  #builds.pane .sbx-bldg-cols {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  #builds.pane .sbx-bldg-group:nth-child(3) {
-    grid-column: 1 / -1;
-  }
-  #builds.pane .sbx-animation-controls {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  #builds.pane .sbx-clock-edit-group,
-  #builds.pane .sbx-rate-row,
-  #builds.pane .sbx-transport-row,
-  #builds.pane .sbx-clock-err {
     grid-column: 1;
-  }
-  #builds.pane .sbx-clock-edit-group {
     grid-row: 1;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 22px 20px;
+    align-content: center;
+    align-items: center;
+    column-gap: 5px;
+    row-gap: 1px;
   }
-  #builds.pane .sbx-clock-err {
+  #builds.pane .sbx-reading-shell .sbx-play-state {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+    padding-inline: 6px;
+  }
+  #builds.pane .sbx-reading-shell .sbx-clock-input {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    width: 7.8ch;
+    padding-inline: 4px;
+    font-size: 15px;
+  }
+  #builds.pane .sbx-reading-shell .sbx-clock-sep {
+    grid-column: 2;
     grid-row: 2;
   }
-  #builds.pane .sbx-transport-row {
+  #builds.pane .sbx-reading-shell .sbx-clock-go {
+    grid-column: 1 / -1;
     grid-row: 3;
   }
-  #builds.pane .sbx-rate-row {
-    grid-row: 4;
-    justify-content: space-between;
+  #builds.pane .sbx-reading-shell .sbx-rate-row {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 0;
+  }
+  #builds.pane .sbx-reading-shell .sbx-rate-lbl {
+    display: none;
+  }
+  #builds.pane .sbx-reading-shell .sbx-rate-seg {
+    gap: 2px;
+  }
+  #builds.pane .sbx-reading-shell .sbx-rate-btn {
+    min-width: 44px;
+    padding-inline: 8px;
+  }
+  #builds.pane .sbx-reading-shell .sbx-transport-row {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  #builds.pane .sbx-reading-shell .sbx-clock-err {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
 }
 @media (max-width: 600px) {
-  #builds.pane .sbx-rate-lbl,
-  #builds.pane .sbx-tbtn,
-  #builds.pane .sbx-marker-btn {
+  #builds.pane .sbx-reading-shell .sbx-rate-lbl,
+  #builds.pane .sbx-reading-shell .sbx-tbtn,
+  #builds.pane .sbx-reading-shell .sbx-marker-btn {
     font-size: 12px;
   }
 }
-@media (max-width: 420px) {
-  #builds.pane .sbx-base-step-bar {
-    height: 112px;
-  }
-}
 @media (max-width: 380px) {
-  #builds.pane .sbx-animation-bar {
+  #builds.pane .sbx-reading-shell .sbx-animation-bar {
     margin-inline: -6px;
     padding-inline: 6px;
   }
-  #builds.pane .sbx-clock-input {
-    width: 9ch;
-    font-size: 16px;
-  }
-  #builds.pane .sbx-clock-go {
+  #builds.pane .sbx-reading-shell .sbx-clock-go {
     min-width: 44px;
     padding-inline: 8px;
   }

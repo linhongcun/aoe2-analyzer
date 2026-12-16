@@ -1,365 +1,383 @@
 /**
- * 「沙盘动画」页签左栏上部：此刻的基地状态。
- * 按同一 0.1 秒模型时刻展示时代、当前原步与分民差、7 桶村民（含每人视觉标记）、建筑待建/施工/已成、
- * 军队排队/在训/已成军与近期关键结算说明。
+ * 「此刻的基地」：当前步骤摘要、固定四资源村民桶、统一建筑/军队图标网格与近 5 秒关键结算胶囊。
+ * 整方案实体槽位与峰值测量层固定几何，连续播放只改内容、不改布局高度。
  */
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import type { Core } from '../../../data';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import type { BuildSimObservationTrace } from '../../../domain/buildSimObservationTypes';
 import type { TimelineSeriesVillagers } from '../../../domain/buildSimTimelineSeries';
+import { resolveStartingScoutUnitId } from '../../../domain/mapModel';
+import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
 import type { SandboxBaseStateAt } from '../../../domain/sandboxRollingLedger';
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
+import { StatIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import { formatCashflowLabel } from './sandboxCashflowLabel';
-import { ScrollRegion } from './ScrollRegion';
-import { AGE_FULL_ZH } from '../timelineChartModel';
+import { SandboxBuildingGrid, SandboxUnitGrid, type BuildingSlot, type UnitSlot } from './SandboxBaseEntityGrid';
+import { buildSandboxGrowthFrame, useSandboxGrowth } from './useSandboxGrowth';
 
-const VIL_BUCKETS = [
-  { key: 'food', label: '食物', colorVar: 'var(--res-food)' },
-  { key: 'wood', label: '木材', colorVar: 'var(--res-wood)' },
-  { key: 'gold', label: '黄金', colorVar: 'var(--res-gold)' },
-  { key: 'stone', label: '石料', colorVar: 'var(--res-stone)' },
-  { key: 'build', label: '施工', colorVar: 'var(--color-accent)' },
-  { key: 'harassed', label: '受扰转场', colorVar: 'var(--color-warn)' },
-  { key: 'idle', label: '闲置', colorVar: 'var(--color-muted)' },
-] as const;
-
-const fmtDelta = (n: number) => (n > 0 ? `+${n}` : String(n));
-
-const RES_ROWS = [
-  { key: 'food', short: '食' },
-  { key: 'wood', short: '木' },
-  { key: 'gold', short: '金' },
-  { key: 'stone', short: '石' },
-] as const;
-
-interface RecentEventAggregate {
-  readonly key: string;
-  readonly labelZh: string;
-  readonly count: number;
-  readonly delta: { food: number; wood: number; gold: number; stone: number };
-  readonly lastSeq: number;
-}
-
-function aggregateRecentKeyEvents(events: SandboxBaseStateAt['recentKeyEvents'], core: Core): readonly RecentEventAggregate[] {
-  const byLabel = new Map<string, { labelZh: string; count: number; delta: { food: number; wood: number; gold: number; stone: number }; lastSeq: number }>();
-  for (const ev of events) {
-    const formatted = formatCashflowLabel(ev.labelZh, core);
-    const trailingCount = /\s*×(\d+)$/.exec(formatted);
-    const baseLabel = trailingCount ? formatted.slice(0, trailingCount.index) : formatted;
-    const key = `${ev.kind}|${baseLabel}`;
-    const item = byLabel.get(key) ?? { labelZh: baseLabel, count: 0, delta: { food: 0, wood: 0, gold: 0, stone: 0 }, lastSeq: 0 };
-    item.count += ev.count ?? (trailingCount ? Number(trailingCount[1]) : 1);
-    item.delta.food += ev.delta.food;
-    item.delta.wood += ev.delta.wood;
-    item.delta.gold += ev.delta.gold;
-    item.delta.stone += ev.delta.stone;
-    item.lastSeq = Math.max(item.lastSeq, ev.seq);
-    byLabel.set(key, item);
-  }
-  return [...byLabel.entries()].map(([key, item]) => ({ key, ...item })).sort((a, b) => b.lastSeq - a.lastSeq);
-}
-
-export interface SandboxBaseStageProps {
+interface Props {
   readonly base: SandboxBaseStateAt;
+  readonly observationTrace: BuildSimObservationTrace | null;
   readonly activeStep: SandboxOrderedStepItem | null;
   readonly orderedSteps: readonly SandboxOrderedStepItem[];
-  readonly displayTenth: number;
   readonly villagerPeak: TimelineSeriesVillagers;
   readonly core: Core;
-  readonly onInspectStep: (stepIndex: number) => void;
-  readonly onSelectSameTickStep: (stepIndex: number) => void;
+  readonly goalCiv: string;
+  readonly resultGeneration: number;
+  readonly isBfTrial: boolean;
+  readonly suppressGrowth?: boolean;
+  readonly onInspectStep: (stepIdx: number) => void;
+  readonly onSelectSameTickStep: (stepIdx: number) => void;
 }
 
-function SandboxStepBar({
-  step,
-  orderedSteps,
-  displayTenth,
-  onSelectSameTickStep,
-}: {
-  readonly step: SandboxOrderedStepItem;
-  readonly orderedSteps: readonly SandboxOrderedStepItem[];
-  readonly displayTenth: number;
-  readonly onSelectSameTickStep?: (stepIndex: number) => void;
-}) {
+type VilKey = 'food' | 'wood' | 'gold' | 'stone';
+const VIL_META: readonly { readonly key: VilKey; readonly icon: 'food' | 'wood' | 'gold' | 'stone'; readonly zh: string }[] = [
+  { key: 'food', icon: 'food', zh: '食物' },
+  { key: 'wood', icon: 'wood', zh: '木材' },
+  { key: 'gold', icon: 'gold', zh: '黄金' },
+  { key: 'stone', icon: 'stone', zh: '石料' },
+];
+const DELTA_ZH: Readonly<Record<keyof TimelineSeriesVillagers, string>> = {
+  food: '食物',
+  wood: '木材',
+  gold: '黄金',
+  stone: '石料',
+  build: '施工',
+  harassed: '受扰',
+  idle: '闲置',
+};
+const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US');
+
+function orderedBuildingIds(obs: BuildSimObservationTrace | null, base: SandboxBaseStateAt): number[] {
+  if (!obs) return base.buildings.map((row) => row.buildingId).sort((a, b) => a - b);
+  const first = new Map<number, number>();
+  const add = (id: number, at: number) => first.set(id, Math.min(first.get(id) ?? Infinity, at));
+  for (const row of obs.buildings) add(row.buildingId, row.queuedAt);
+  for (const act of obs.stepActions) if (act.kind === 'build' && act.entityId !== undefined) add(act.entityId, act.queuedAt);
+  return [...first.entries()].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(([id]) => id);
+}
+
+function orderedUnitIds(obs: BuildSimObservationTrace | null, base: SandboxBaseStateAt): number[] {
+  if (!obs) return base.units.map((row) => row.unitId).sort((a, b) => a - b);
+  const first = new Map<number, number>();
+  for (const row of obs.units) first.set(row.unitId, Math.min(first.get(row.unitId) ?? Infinity, row.queuedAt));
+  return [...first.entries()].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(([id]) => id);
+}
+
+function VillagerDots({ count, peak, growthDelta }: { readonly count: number; readonly peak: number; readonly growthDelta: number }) {
+  const shown = Math.min(24, Math.max(0, count));
+  const measure = Math.min(24, Math.max(1, Math.max(peak, count)));
+  const newStart = growthDelta > 0 ? Math.max(0, shown - growthDelta) : shown;
+  return (
+    <span className="sbx-vil-dot-wrap">
+      <span className="sbx-vil-dot-row is-layout-measure" aria-hidden="true">
+        {Array.from({ length: measure }, (_, i) => (
+          <i key={i} className="sbx-vil-dot" />
+        ))}
+        {Math.max(peak, count) > 24 && <span className="sbx-vil-more num nw">+{Math.max(peak, count) - 24}</span>}
+      </span>
+      <span className="sbx-vil-dot-row" aria-hidden="true">
+        {Array.from({ length: shown }, (_, i) => (
+          <i key={`${i}-${growthDelta}-${shown}`} className={`sbx-vil-dot${i >= newStart ? ' is-new' : ''}`} />
+        ))}
+        {count > 24 && <span className="sbx-vil-more num nw">+{count - 24}</span>}
+      </span>
+    </span>
+  );
+}
+
+function stepLine(activeStep: SandboxOrderedStepItem | null) {
+  if (!activeStep) {
+    return {
+      tag: '开局',
+      note: '按播放或下一步开始查看方案。',
+      detail: '',
+      siblings: [] as SandboxOrderedStepItem[],
+    };
+  }
+  const detail = activeStep.sameTickTotal > 1 ? `同刻第 ${activeStep.sameTickPos} / ${activeStep.sameTickTotal} 步` : formatSandboxClock(activeStep.startAtSec);
+  return { tag: `第 ${activeStep.displayStepNo} 步`, note: activeStep.noteZh, detail, siblings: [] as SandboxOrderedStepItem[] };
+}
+
+export function SandboxBaseStage(props: Props) {
+  const { base, observationTrace, activeStep, orderedSteps, villagerPeak, core, goalCiv, resultGeneration, isBfTrial, suppressGrowth = false } = props;
+  const growthFrame = useMemo(() => buildSandboxGrowthFrame(base, resultGeneration), [base, resultGeneration]);
+  const growth = useSandboxGrowth(growthFrame, { suppressed: suppressGrowth });
+  const narrowItems = useMediaQuery('(max-width: 1060px)');
+
+  const line = stepLine(activeStep);
   const sameTickSiblings = useMemo(() => {
-    if (step.sameTickTotal <= 1 || displayTenth !== step.startAtTenth) return [];
-    return orderedSteps.filter((s) => s.sameTickGroupKey === step.sameTickGroupKey);
-  }, [orderedSteps, step, displayTenth]);
-  const deltaParts = step.deltaFromPrevStep
-    ? VIL_BUCKETS.filter((b) => step.deltaFromPrevStep![b.key] !== 0).map((b) => `${b.label} ${fmtDelta(step.deltaFromPrevStep![b.key])}`)
-    : [];
+    if (!activeStep || activeStep.sameTickTotal <= 1) return [];
+    if (Math.abs(activeStep.startAtSec - base.atSec) > 0.05) return [];
+    return orderedSteps.filter((item) => item.sameTickGroupKey === activeStep.sameTickGroupKey);
+  }, [activeStep, base.atSec, orderedSteps]);
 
-  return (
-    <div className="sbx-base-step-bar">
-      <ScrollRegion className="sbx-base-step-copy" label="当前步骤说明" resetKey={step.stepIndex}>
-        <span className="sbx-base-step-tag num nw">第 {step.displayStepNo} 步</span> <span className="sbx-base-step-note">{step.noteZh || '村民分配'}</span>
-        {deltaParts.length > 0 && (
-          <span className="sbx-base-delta" data-testid="sbx-base-vil-delta">
-            比上一步：
-            {deltaParts.map((part) => (
-              <span key={part} className="num nw">
-                {part}
-              </span>
-            ))}
-          </span>
-        )}
-      </ScrollRegion>
-      {sameTickSiblings.length > 1 && (
-        <div className="sbx-base-sametick" data-testid="sbx-base-same-tick">
-          <span>
-            同刻 <span className="num nw">{sameTickSiblings.length}</span> 步
-          </span>
-          <div className="sbx-same-tick-btns">
-            {sameTickSiblings.map((sib) => {
-              const selected = step.stepIndex === sib.stepIndex;
-              return (
-                <button
-                  key={sib.stepIndex}
-                  type="button"
-                  className={`sbx-sib-btn num nw${selected ? ' is-on' : ''}`}
-                  aria-pressed={selected}
-                  aria-label={`切换到第 ${sib.displayStepNo} 步`}
-                  data-testid={`sbx-base-sib-${sib.stepIndex}`}
-                  onClick={() => onSelectSameTickStep?.(sib.stepIndex)}
-                >
-                  {sib.displayStepNo}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
+  const recentEvents = useMemo(() => {
+    const byLabel = new Map<string, { key: string; seqs: number[]; label: string; count: number; lastSeq: number }>();
+    for (const ev of base.recentKeyEvents) {
+      const formatted = formatCashflowLabel(ev.labelZh, core);
+      const trailingCount = /\s*×(\d+)$/.exec(formatted);
+      const label = trailingCount ? formatted.slice(0, trailingCount.index) : formatted;
+      const key = `${ev.kind}|${label}`;
+      const row = byLabel.get(key) ?? { key, seqs: [], label, count: 0, lastSeq: 0 };
+      row.count += ev.count ?? (trailingCount ? Number(trailingCount[1]) : 1);
+      row.seqs.push(ev.seq);
+      row.lastSeq = Math.max(row.lastSeq, ev.seq);
+      byLabel.set(key, row);
+    }
+    return [...byLabel.values()].sort((a, b) => b.lastSeq - a.lastSeq);
+  }, [base.recentKeyEvents, core]);
+
+  const deltaItems = useMemo(() => {
+    if (!activeStep?.deltaFromPrevStep) return [];
+    return (Object.keys(DELTA_ZH) as (keyof TimelineSeriesVillagers)[])
+      .map((key) => ({ key, zh: DELTA_ZH[key], delta: activeStep.deltaFromPrevStep?.[key] ?? 0 }))
+      .filter((row) => row.delta !== 0);
+  }, [activeStep]);
+
+  const buildingSlots = useMemo<BuildingSlot[]>(() => {
+    const rows = new Map(base.buildings.map((row) => [row.buildingId, row]));
+    return orderedBuildingIds(observationTrace, base).map((buildingId) => {
+      const row = rows.get(buildingId) ?? null;
+      return { buildingId, row, visible: Boolean(row && row.pending + row.building + row.done > 0) };
+    });
+  }, [base, observationTrace]);
+
+  const buildingTotals = useMemo(
+    () =>
+      buildingSlots.reduce(
+        (acc, slot) => {
+          if (!slot.row) return acc;
+          acc.pending += slot.row.pending;
+          acc.building += slot.row.building;
+          acc.done += slot.row.done;
+          return acc;
+        },
+        { pending: 0, building: 0, done: 0 },
+      ),
+    [buildingSlots],
   );
-}
 
-function VillagerDotRows({ count, peak, colorVar }: { readonly count: number; readonly peak: number; readonly colorVar: string }) {
-  const showDotCount = Math.min(count, 24);
-  const peakDotCount = Math.min(Math.max(peak, count), 24);
-  const peakTotal = Math.max(peak, count);
-  return (
-    <div className="sbx-vil-dots" aria-hidden="true">
-      <span className="sbx-vil-dot-row is-layout-measure">
-        {Array.from({ length: peakDotCount }, (_, idx) => (
-          <i key={idx} className="sbx-vil-dot" style={{ background: colorVar }} />
-        ))}
-        {peakTotal > peakDotCount && <span className="sbx-vil-more num nw">+{peakTotal - peakDotCount}</span>}
-      </span>
-      <span className="sbx-vil-dot-row">
-        {Array.from({ length: showDotCount }, (_, idx) => (
-          <i key={idx} className="sbx-vil-dot" style={{ background: colorVar }} />
-        ))}
-        {count > showDotCount && <span className="sbx-vil-more num nw">+{count - showDotCount}</span>}
-      </span>
-    </div>
-  );
-}
+  const scoutUnitId = useMemo(() => (base.startingScoutCount > 0 ? resolveStartingScoutUnitId(goalCiv, core) : null), [base.startingScoutCount, goalCiv, core]);
+  const unitSlots = useMemo<UnitSlot[]>(() => {
+    const rows = new Map(base.units.map((row) => [row.unitId, row]));
+    const trainedIds = orderedUnitIds(observationTrace, base).filter((id) => id !== scoutUnitId);
+    const ids = scoutUnitId !== null ? [scoutUnitId, ...trainedIds] : trainedIds;
+    return ids.map((unitId) => {
+      const row = rows.get(unitId) ?? null;
+      const initialCount = unitId === scoutUnitId ? base.startingScoutCount : 0;
+      return { unitId, row, visible: Boolean((row && row.queued + row.training + row.done > 0) || initialCount > 0), initialCount };
+    });
+  }, [base, observationTrace, scoutUnitId]);
 
-export function SandboxBaseStage({
-  base,
-  activeStep,
-  orderedSteps,
-  displayTenth,
-  villagerPeak,
-  core,
-  onInspectStep,
-  onSelectSameTickStep,
-}: SandboxBaseStageProps) {
-  const v = base.villagers;
-  const pendingBuildings = base.buildings.filter((b) => b.pending > 0);
-  const activeBuildings = base.buildings.filter((b) => b.building > 0);
-  const doneBuildings = base.buildings.filter((b) => b.done > 0);
-  const recentKeyEvents = useMemo(() => aggregateRecentKeyEvents(base.recentKeyEvents, core), [base.recentKeyEvents, core]);
+  const hasNonGatherEver = villagerPeak.build + villagerPeak.harassed + villagerPeak.idle > 0;
+  const nonGatherNow = [
+    { key: 'build', zh: '施工', count: base.villagers.build },
+    { key: 'harassed', zh: '受扰转场', count: base.villagers.harassed },
+    { key: 'idle', zh: '闲置', count: base.villagers.idle },
+  ].filter((row) => row.count > 0);
+  const recentEventLimit = narrowItems ? 3 : 5;
+  const growthPillActive =
+    growth.forward &&
+    (growth.aliveVillagersDelta !== 0 ||
+      growth.villagers.food !== 0 ||
+      growth.villagers.wood !== 0 ||
+      growth.villagers.gold !== 0 ||
+      growth.villagers.stone !== 0);
+
+  const scoutNote = isBfTrial
+    ? '初始不计成军'
+    : base.startingScoutCount === 0
+      ? '本次开局无初始侦察单位。'
+      : scoutUnitId === null
+        ? '初始侦察类型待核实'
+        : '初始不计成军，PK 导出可选。';
 
   return (
-    <section className="sbx-base-stage" aria-labelledby="sbx-base-heading" data-testid="sbx-base-stage">
-      <div className="sbx-card-head">
-        <div className="sbx-base-head-left">
-          <h4 id="sbx-base-heading">此刻的基地</h4>
-          <span className="sbx-age-pill" data-testid="sbx-base-age">
-            {AGE_FULL_ZH[base.reachedAge]}
-          </span>
-          <span className="sbx-clock-pill num nw" data-testid="sbx-base-clock">
-            {formatSandboxClock(base.atSec)}
-          </span>
-        </div>
+    <section className="sbx-base-stage" data-testid="sbx-base-stage" aria-label="此刻的基地">
+      <div className="sbx-base-head">
+        <h4>
+          此刻的基地
+          <span className="sbx-base-age-chip">{`${base.reachedAge === 1 ? '黑暗' : base.reachedAge === 2 ? '封建' : base.reachedAge === 3 ? '城堡' : '帝王'}时代`}</span>
+          <span className="sbx-base-time num nw">{formatSandboxClock(base.atSec)}</span>
+        </h4>
         {activeStep && (
-          <button type="button" className="sbx-link-btn" data-testid="sbx-inspect-step-btn" onClick={() => onInspectStep(activeStep.stepIndex)}>
-            <span>看这一步</span>
+          <button type="button" className="sbx-base-step-jump" data-testid="sbx-inspect-step-btn" onClick={() => props.onInspectStep(activeStep.stepIndex)}>
+            看这一步
             <Icon name="arrow-right" />
           </button>
         )}
       </div>
 
-      {activeStep && <SandboxStepBar step={activeStep} orderedSteps={orderedSteps} displayTenth={displayTenth} onSelectSameTickStep={onSelectSameTickStep} />}
-
-      {/* 1. 村民 7 桶互斥分拆 + 每人视觉标记 */}
-      <div className="sbx-base-section" data-testid="sbx-base-villagers">
-        <div className="sbx-sec-head">
-          <span className="sbx-sec-title">
-            <Icon name="users" /> 村民分工
-          </span>
-          <span className="sbx-sec-meta num nw">
-            共 {base.aliveVillagers} 名存活民 · {base.activeTcCount} TC
-          </span>
-        </div>
-        <div className="sbx-vil-grid">
-          {VIL_BUCKETS.map((b) => {
-            const count = v[b.key];
-            return (
-              <div key={b.key} className={`sbx-vil-bucket${count === 0 ? ' is-zero' : ''}`} data-vil-bucket={b.key}>
-                <div className="sbx-vil-bucket-head">
-                  <span className="sbx-vil-lbl">{b.label}</span>
-                  <strong className="num nw">{count} 人</strong>
-                </div>
-                <VillagerDotRows count={count} peak={villagerPeak[b.key]} colorVar={b.colorVar} />
-              </div>
-            );
-          })}
+      <div
+        className="sbx-base-step-bar"
+        data-testid="sbx-base-step-bar"
+        style={{ '--sametick-w': sameTickSiblings.length > 1 ? `${36 + sameTickSiblings.length * 48}px` : '0px' } as CSSProperties}
+      >
+        <div className="sbx-base-step-copy">
+          <div className="sbx-base-step-main">
+            <strong className="sbx-base-step-tag">{line.tag}</strong>
+            <span className="sbx-base-step-note">{line.note}</span>
+            {sameTickSiblings.length > 1 && (
+              <span
+                className="sbx-base-sametick"
+                data-testid="sbx-base-same-tick"
+                aria-label={`同刻第 ${activeStep?.sameTickPos ?? 1} / ${activeStep?.sameTickTotal ?? 1} 步`}
+              >
+                <span className="sbx-base-sametick-label num nw">同刻</span>
+                {sameTickSiblings.map((item) => (
+                  <button
+                    key={item.stepIndex}
+                    type="button"
+                    data-testid={`sbx-base-sib-${item.stepIndex}`}
+                    className={`sbx-sib-btn num${item.stepIndex === activeStep?.stepIndex ? ' is-on' : ''}`}
+                    aria-pressed={item.stepIndex === activeStep?.stepIndex}
+                    onClick={() => props.onSelectSameTickStep(item.stepIndex)}
+                  >
+                    {item.displayStepNo}
+                  </button>
+                ))}
+              </span>
+            )}
+          </div>
+          <div className="sbx-base-step-subline">
+            {deltaItems.length > 0 && (
+              <span className="sbx-base-step-delta">
+                比上一步{' '}
+                {deltaItems.slice(0, 2).map((row, i) => (
+                  <span
+                    key={`${row.key}-${growthPillActive ? growth.atTenth : 'stable'}`}
+                    className={`sbx-step-delta-item num nw${row.delta > 0 ? ' is-plus' : ' is-minus'}${growthPillActive ? ' is-growth-pill' : ''}`}
+                  >
+                    {i > 0 ? ' ' : ''}
+                    {row.zh} {row.delta > 0 ? '+' : ''}
+                    {fmtInt(row.delta)}
+                  </span>
+                ))}
+                {deltaItems.length > 2 && (
+                  <span className={`sbx-step-delta-item num nw${growthPillActive ? ' is-growth-pill' : ''}`}>+{deltaItems.length - 2} 项</span>
+                )}
+              </span>
+            )}
+            <span className="sbx-base-instant-inline" data-testid="sbx-base-instant-events" aria-label="近 5 秒关键结算">
+              <span className="sbx-instant-prefix">近 5 秒</span>
+              {recentEvents.slice(0, recentEventLimit).map((row) => (
+                <span
+                  key={`${row.key}-${growthPillActive ? growth.atTenth : 'stable'}`}
+                  className={`sbx-event-chip${row.seqs.some((seq) => growth.newEventSeqs.includes(seq)) ? ' is-growth-pill' : ''}`}
+                >
+                  {row.label}
+                  {row.count > 1 && <span className="num nw"> ×{row.count}</span>}
+                </span>
+              ))}
+              {recentEvents.length > recentEventLimit && <span className="sbx-event-chip num nw">+{recentEvents.length - recentEventLimit} 项</span>}
+            </span>
+          </div>
         </div>
       </div>
 
       <div className="sbx-base-mid-grid">
-        {/* 2. 建筑：待建 / 施工 / 已成 */}
-        <div className="sbx-base-section" data-testid="sbx-base-buildings">
-          <div className="sbx-sec-head">
-            <span className="sbx-sec-title">
-              <Icon name="hammer" /> 建筑状态
-            </span>
-            <span className="sbx-sec-meta num nw">
-              待建 {pendingBuildings.reduce((s, b) => s + b.pending, 0)} · 施工 {activeBuildings.reduce((s, b) => s + b.building, 0)} · 已成{' '}
-              {doneBuildings.reduce((s, b) => s + b.done, 0)}
-            </span>
-          </div>
-          <div className="sbx-bldg-cols">
-            <div className="sbx-bldg-group">
-              <span className="sbx-sub-kicker">待建</span>
-              <ScrollRegion className="sbx-bldg-list-slot" label="待建建筑列表">
-                {pendingBuildings.length > 0 ? (
-                  <div className="sbx-chip-list">
-                    {pendingBuildings.map((b) => (
-                      <span key={`p-${b.buildingId}`} className="sbx-chip is-warn">
-                        <span>{core.buildingById[b.buildingId]?.zh ?? `建筑 ${b.buildingId}`}</span>
-                        <span className="num nw">×{b.pending}</span>
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="sbx-muted-empty">无</span>
-                )}
-              </ScrollRegion>
-            </div>
-            <div className="sbx-bldg-group">
-              <span className="sbx-sub-kicker">施工中</span>
-              <ScrollRegion className="sbx-bldg-list-slot" label="施工建筑列表">
-                {activeBuildings.length > 0 ? (
-                  <div className="sbx-chip-list">
-                    {activeBuildings.map((b) => (
-                      <span key={`b-${b.buildingId}`} className="sbx-chip is-accent">
-                        <span>{core.buildingById[b.buildingId]?.zh ?? `建筑 ${b.buildingId}`}</span>
-                        <span className="num nw">×{b.building}</span>
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="sbx-muted-empty">无</span>
-                )}
-              </ScrollRegion>
-            </div>
-            <div className="sbx-bldg-group">
-              <span className="sbx-sub-kicker">已建成</span>
-              <ScrollRegion className="sbx-bldg-list-slot" label="已建成建筑列表">
-                {doneBuildings.length > 0 ? (
-                  <div className="sbx-chip-list">
-                    {doneBuildings.map((b) => (
-                      <span key={`d-${b.buildingId}`} className="sbx-chip">
-                        <span>{core.buildingById[b.buildingId]?.zh ?? `建筑 ${b.buildingId}`}</span>
-                        <span className="num nw">×{b.done}</span>
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="sbx-muted-empty">无</span>
-                )}
-              </ScrollRegion>
-            </div>
-          </div>
-        </div>
-
-        {/* 3. 人口与军队：排队 / 在训 / 已成军 / 可战 */}
-        <div className="sbx-base-section" data-testid="sbx-base-army">
-          <div className="sbx-sec-head">
-            <span className="sbx-sec-title">
-              <Icon name="swords" /> 人口与军队
-            </span>
-            <span className="sbx-sec-meta num nw">
-              人口 {base.popUsed}/{base.popCap} · 已成军 {base.combatArmyDone} · 可战 {base.fightableCount}
+        <div className="sbx-base-villagers" data-testid="sbx-base-villagers">
+          <div className="sbx-base-subhead">
+            <h5>
+              <Icon name="users" />
+              村民分工
+              {growth.aliveVillagersDelta !== 0 && (
+                <span
+                  key={`total-${growth.aliveVillagersDelta}-${growth.atTenth}`}
+                  className={`sbx-growth-total num nw${growth.aliveVillagersDelta > 0 ? ' is-plus' : ' is-minus'}`}
+                  aria-hidden="true"
+                >
+                  {growth.aliveVillagersDelta > 0 ? '+' : ''}
+                  {growth.aliveVillagersDelta}
+                </span>
+              )}
+            </h5>
+            <span className="sbx-base-vil-total num nw">
+              {base.aliveVillagers === 0 ? '此刻暂无村民' : `${fmtInt(base.aliveVillagers)} 村民`} · {fmtInt(base.activeTcCount)} 城镇中心
             </span>
           </div>
-          <ScrollRegion className="sbx-army-list-slot" label="军队生产列表">
-            {base.units.length > 0 ? (
-              <div className="sbx-army-rows">
-                {base.units.map((u) => {
-                  const name = core.unitById[u.unitId]?.zh ?? `单位 ${u.unitId}`;
-                  return (
-                    <div key={u.unitId} className="sbx-army-row" data-army-unit={u.unitId}>
-                      <span className="sbx-army-name">{name}</span>
-                      <div className="sbx-army-stats">
-                        <span className="sbx-army-pill num nw">已成军 {u.done}</span>
-                        {u.training > 0 && <span className="sbx-army-pill is-accent num nw">在训 {u.training}</span>}
-                        {u.queued > 0 && <span className="sbx-army-pill is-warn num nw">排队 {u.queued}</span>}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="sbx-muted-empty">此刻暂无非村民军事或辅助单位队列与成军。</p>
-            )}
-          </ScrollRegion>
-          <p className="sbx-scout-note">
-            {base.startingScoutCount > 0 ? (
-              <>
-                初始侦察 <span className="num nw">{base.startingScoutCount} 名</span> 默认不计入成军与 PK（导出时可按需勾选）。
-              </>
-            ) : (
-              '本次开局无初始侦察单位。'
-            )}
-          </p>
-        </div>
-      </div>
-
-      {/* 4. 近期关键结算（例常采集交存由下方资源账本逐笔核对） */}
-      <div className="sbx-instant-box" data-testid="sbx-base-instant-events">
-        <div className="sbx-instant-head">
-          <span className="sbx-sub-kicker">近 5 秒关键结算</span>
-          <span className="sbx-instant-count num nw">共 {recentKeyEvents.length} 项</span>
-        </div>
-        <ScrollRegion
-          className="sbx-instant-scroll"
-          label="近期关键结算列表"
-          resetKey={recentKeyEvents.map((ev) => `${ev.key}:${ev.count}:${ev.lastSeq}`).join('|')}
-        >
-          {recentKeyEvents.length > 0 ? (
-            <ul className="sbx-instant-list">
-              {recentKeyEvents.map((ev) => {
-                const parts = RES_ROWS.filter((r) => Math.abs(ev.delta[r.key]) > 1e-6).map((r) => `${r.short} ${fmtDelta(Math.round(ev.delta[r.key]))}`);
-                return (
-                  <li key={ev.key}>
-                    <span>
-                      {ev.labelZh}
-                      {ev.count > 1 && <span className="num nw"> ×{ev.count}</span>}
+          <div className="sbx-vil-grid">
+            {VIL_META.map((meta) => {
+              const count = base.villagers[meta.key];
+              const delta = growth.villagers[meta.key];
+              return (
+                <div key={meta.key} className={`sbx-vil-bucket${count === 0 ? ' is-zero' : ''}${delta !== 0 ? ' is-grow-hit' : ''}`} data-vil-bucket={meta.key}>
+                  {delta !== 0 && (
+                    <span
+                      key={`${meta.key}-${delta}-${growth.atTenth}`}
+                      className={`sbx-vil-growth num nw${delta > 0 ? ' is-plus' : ' is-minus'}`}
+                      aria-hidden="true"
+                      data-testid={`sbx-growth-villager-${meta.key}`}
+                    >
+                      {delta > 0 ? '+' : ''}
+                      {delta}
                     </span>
-                    {parts.length > 0 && <span className="num nw">（{parts.join(' · ')}）</span>}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="sbx-muted-empty">近 5 秒暂无建造、训练、研究或交易结算；采集交存见资源区。</p>
+                  )}
+                  <div className="sbx-vil-title">
+                    <StatIcon k={meta.icon} t={meta.zh} />
+                    <span>{meta.zh}</span>
+                    <strong className="num nw">
+                      <>{fmtInt(count)} 人</>
+                    </strong>
+                  </div>
+                  <VillagerDots count={count} peak={villagerPeak[meta.key]} growthDelta={delta} />
+                </div>
+              );
+            })}
+          </div>
+          {hasNonGatherEver && (
+            <div className="sbx-vil-status-row" data-testid="sbx-vil-status-row">
+              {nonGatherNow.length === 0 ? (
+                <span className="sbx-vil-status-empty">此刻全员在采</span>
+              ) : (
+                nonGatherNow.map((row) => (
+                  <span key={row.key} className="sbx-vil-status-chip num nw">
+                    {row.zh} {fmtInt(row.count)} 人
+                  </span>
+                ))
+              )}
+            </div>
           )}
-        </ScrollRegion>
+        </div>
+
+        <div className="sbx-base-buildings" data-testid="sbx-base-buildings">
+          <div className="sbx-base-subhead">
+            <h5>
+              <Icon name="hammer" />
+              建筑
+            </h5>
+            <span className="sbx-entity-summary num nw">
+              待建 {fmtInt(buildingTotals.pending)} · 施工 {fmtInt(buildingTotals.building)} · 已建成 {fmtInt(buildingTotals.done)}
+            </span>
+          </div>
+          <SandboxBuildingGrid slots={buildingSlots} core={core} growth={growth} />
+        </div>
+
+        <div className="sbx-base-army" data-testid="sbx-base-army">
+          <div className="sbx-base-subhead">
+            <h5>
+              <Icon name="swords" />
+              军队
+            </h5>
+            <span className="sbx-entity-summary num nw">
+              人口 {fmtInt(base.popUsed)}/{fmtInt(base.popCap)} · 已成军 {fmtInt(base.combatArmyDone)} · 可战 {fmtInt(base.fightableCount)}
+            </span>
+          </div>
+          {unitSlots.length > 0 ? (
+            <>
+              <SandboxUnitGrid slots={unitSlots} core={core} growth={growth} />
+              <p className="sbx-scout-note">{scoutNote}</p>
+            </>
+          ) : (
+            <>
+              <p className="sbx-army-empty">尚未排产战斗单位。</p>
+              {base.startingScoutCount === 0 && <p className="sbx-scout-note">{scoutNote}</p>}
+            </>
+          )}
+        </div>
       </div>
     </section>
   );

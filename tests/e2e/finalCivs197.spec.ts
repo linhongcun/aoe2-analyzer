@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import civs from '../../data/game/civs.json' with { type: 'json' };
+import { activateSandboxChart } from './fixtures';
 
 const CIVS = [
   { en: 'Poles', zh: '波兰', note: '未指定农田与大庄园的邻接' },
@@ -34,7 +35,7 @@ for (const width of [360, 375, 390, 1280])
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(page.locator('#cbo-result-heading')).toContainText(civ.zh);
         await expect(page.locator('.cbo-result')).toBeVisible();
-        await expect(page.locator('[data-testid="timeline-chart"]')).toBeVisible();
+        await activateSandboxChart(page);
         await layout(page);
         if (width === 360 && theme === 'light')
           expect((await new AxeBuilder({ page }).include('.cbo-result').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);

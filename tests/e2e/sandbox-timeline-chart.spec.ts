@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, pickCiv, test, type Page } from './fixtures';
+import { activateSandboxChart, expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, pickCiv, test, type Page } from './fixtures';
 
 async function assertNoSvgRectOverlap(page: Page, selector: string, label: string) {
   const rects = await page.locator(selector).evaluateAll((els) =>
@@ -34,9 +34,10 @@ async function assertAllChartButtonsTouchReady(page: Page) {
 
 test('AC-2 方案 A 四维键盘切换、折线/堆叠闭合、防白板与 P2-3 自动回显后再切换', async ({ page, openHash }) => {
   await openHash('/sandbox?v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&ev=gr:720:c,rs:630:w:4:30', {
-    ready: '[data-testid="timeline-chart"]',
+    ready: '[data-testid="sbx-time-player"]',
     viewport: { width: 1280, height: 900 },
   });
+  await activateSandboxChart(page);
 
   // 确认已全量替换旧甘特且无双套切换开关
   await expect(page.locator('.tl-row, .tl-bar')).toHaveCount(0);
@@ -92,9 +93,10 @@ test('AC-2 方案 A 四维键盘切换、折线/堆叠闭合、防白板与 P2-3
 
 test('AC-3 & AC-4 跨维读数条、锁定与键盘步进播报、骚扰落点与卡点跳步解耦', async ({ page, openHash }) => {
   await openHash('/sandbox?v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&ev=gr:720:c,rs:630:w:4:30', {
-    ready: '[data-testid="timeline-chart"]',
+    ready: '[data-testid="sbx-time-player"]',
     viewport: { width: 1280, height: 900 },
   });
+  await activateSandboxChart(page);
 
   const readout = page.getByTestId('tl-readout');
   await expect(readout).toContainText('默认 · 到达城堡');
@@ -129,12 +131,15 @@ test('AC-3 & AC-4 跨维读数条、锁定与键盘步进播报、骚扰落点�
   await expect(readout).toContainText('默认 · 到达城堡');
   await expect(page.getByTestId('tlc-unlock')).toHaveCount(0);
 
-  // 点击顶轨主卡点胶囊跳步 -> URL 写入 ?step= 且画布绘制反向选中步骤竖线
-  const topBnBtn = page.getByTestId('tlc-top-bn-jump');
-  await expect(topBnBtn).toBeVisible();
-  await topBnBtn.click();
+  // 顶部重复主卡点轨已移除；页头唯一主卡点跳步切到步骤清单并卸载图表
+  await expect(page.locator('.tlc-top-rail')).toHaveCount(0);
+  await expect(page.getByTestId('sbx-top-bottleneck-btn')).toHaveCount(1);
+  await page.getByTestId('sbx-top-bottleneck-btn').click();
   await expect.poll(() => hashParams(page.url()).get('step')).not.toBeNull();
-  await expect(page.locator('[data-selected-step-line]')).toHaveCount(1);
+  await expect(page.getByTestId('sbx-tab-steps')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('timeline-chart')).toHaveCount(0);
+  await activateSandboxChart(page);
+  await expect(page.locator('[data-selected-step-line]'), '回曲线后保留跳步选中竖线').toHaveCount(1);
 
   // 估算弹窗保留正常
   await page.getByRole('button', { name: '估算', exact: true }).click();
@@ -148,6 +153,7 @@ test('AC-5 自由推演 hz=25 纵深延展分界线与 cbo-horizon-snap 数值�
     viewport: { width: 1280, height: 900 },
   });
 
+  await activateSandboxChart(page);
   await expect(page.locator('[data-horizon-divider]')).toHaveCount(1);
   await expect(page.locator('[data-series="stone"]')).toHaveCount(1);
   await expect(page.locator('[data-bonus-marker]').first()).toBeAttached();
@@ -171,32 +177,48 @@ test('AC-5 自由推演 hz=25 纵深延展分界线与 cbo-horizon-snap 数值�
 
   // 未开 hz 时不误触发 cbo-horizon-snap 与分界线
   await openHash('/sandbox?mode=custom&v=1&civ=Bengalis&map=arena&bld=82:1&prod=83:109:1,1759:82:1', {
-    ready: '[data-testid="timeline-chart"]',
+    ready: '[data-testid="sbx-time-player"]',
   });
+  await activateSandboxChart(page);
   await expect(page.getByTestId('cbo-horizon-snap')).toHaveCount(0);
   await expect(page.locator('[data-horizon-divider]')).toHaveCount(0);
 });
 
 test('AC-6 同页调参保留已选维度且 URL 零侵入', async ({ page, openHash }) => {
   await openHash('/sandbox?v=1&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1', {
-    ready: '[data-testid="timeline-chart"]',
+    ready: '[data-testid="sbx-time-player"]',
     viewport: { width: 1280, height: 900 },
   });
+  await activateSandboxChart(page);
   const dimGroup = page.getByRole('radiogroup', { name: '时间线曲线维度' });
   await dimGroup.getByRole('radio', { name: '实时库存' }).click();
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
 
+  // 未改配置的同代编辑返回：恢复经济曲线页签与已选维度。
+  await page.getByTestId('sbx-edit-config-btn').click();
+  await page.getByTestId('sbx-return-plan-btn').click();
+  await expect(page.getByTestId('sbx-tab-chart')).toHaveAttribute('aria-selected', 'true');
+  await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
+
+  // 走距会触发新一代实算：按 D1 默认回到动画/12×；chartPrefs 作为阅读偏好仍然保留。
   await page.getByTestId('sbx-edit-config-btn').click();
   await page.getByTestId('cbo-adv-toggle').click();
   await page.getByRole('radio', { name: '远', exact: true }).click();
   await expect.poll(() => hashParams(page.url()).get('dist')).toBe('7');
   await page.getByTestId('sbx-return-plan-btn').click();
+  await expect(page.getByTestId('sbx-tab-animation')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('sbx-rate-12')).toHaveAttribute('aria-checked', 'true');
+  await activateSandboxChart(page);
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
 
+  // 文明替换会按既有规则即时重算为新一代：回动画/12×；曲线偏好仍不写入 URL 且保留。
   await page.getByTestId('sbx-edit-config-btn').click();
   await pickCiv(page, '#bociv', 'Bengalis');
   await expect.poll(() => hashParams(page.url()).get('civ')).toBe('Bengalis');
   await page.getByTestId('sbx-return-plan-btn').click();
+  await expect(page.getByTestId('sbx-tab-animation')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('sbx-rate-12')).toHaveAttribute('aria-checked', 'true');
+  await activateSandboxChart(page);
   await expect(dimGroup.getByRole('radio', { name: '实时库存' })).toHaveAttribute('aria-checked', 'true');
 
   const params = hashParams(page.url());
@@ -214,7 +236,8 @@ test('AC-7 四宽双主题（1280/960/390/360 x 浅深）零溢出、零折行�
 
   for (const theme of ['light', 'dark'] as const) {
     for (const width of [1280, 960, 390, 360] as const) {
-      await openHash(routes[0], { ready: '[data-testid="timeline-chart"]', viewport: { width, height: 900 }, theme });
+      await openHash(routes[0], { ready: '[data-testid="sbx-time-player"]', viewport: { width, height: 900 }, theme });
+      await activateSandboxChart(page);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectNoHorizontalOverflow(page);
       await expectNoWrappedNums(page, '#builds');
@@ -223,16 +246,14 @@ test('AC-7 四宽双主题（1280/960/390/360 x 浅深）零溢出、零折行�
       await assertAllChartButtonsTouchReady(page);
 
       if (width === 390 || width === 1280) {
-        const axe = await new AxeBuilder({ page })
-          .include('[data-testid="timeline-chart"]')
-          .withTags(['wcag2a', 'wcag2aa'])
-          .analyze();
+        const axe = await new AxeBuilder({ page }).include('[data-testid="timeline-chart"]').withTags(['wcag2a', 'wcag2aa']).analyze();
         expect(axe.violations, `${theme}@${width} Axe 违规`).toEqual([]);
       }
     }
 
     // 360px 不列颠无自动造房卡人口压测 + 触控锁定/解锁
-    await openHash(routes[1], { ready: '[data-testid="timeline-chart"]', viewport: { width: 360, height: 844 }, theme });
+    await openHash(routes[1], { ready: '[data-testid="sbx-time-player"]', viewport: { width: 360, height: 844 }, theme });
+    await activateSandboxChart(page);
     await expectNoHorizontalOverflow(page);
     await expectNoWrappedNums(page, '#builds');
     await assertNoSvgRectOverlap(page, '[data-x-tick]', `${theme}@360 卡人口 X 轴刻度`);
@@ -250,9 +271,10 @@ test('AC-7 四宽双主题（1280/960/390/360 x 浅深）零溢出、零折行�
 
   // <=720px 下 .tl-card 纵向 padding > 0
   await openHash('/sandbox?v=1&civ=Bengalis&map=arena&bld=82:1&prod=83:109:1,1759:82:1', {
-    ready: '[data-testid="timeline-chart"]',
+    ready: '[data-testid="sbx-time-player"]',
     viewport: { width: 390, height: 844 },
   });
+  await activateSandboxChart(page);
   const customPad = await page.locator('.tl-card').evaluate((el) => {
     const cs = getComputedStyle(el);
     return [parseFloat(cs.paddingTop), parseFloat(cs.paddingBottom)];

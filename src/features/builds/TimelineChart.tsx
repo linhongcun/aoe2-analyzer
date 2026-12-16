@@ -357,29 +357,7 @@ export function TimelineChart({
           )}
         </div>
 
-        {/* 分区 2：画布外上方方案级主卡点独立跳步胶囊 */}
-        {tagged && (
-          <div className="tlc-top-rail">
-            <button
-              type="button"
-              className="tlc-bn-pill"
-              data-testid="tlc-top-bn-jump"
-              onClick={() => onSelectStep?.(tagged.step)}
-            >
-              <span className="tlc-bn-pill-inner">
-                <Icon name="triangle-alert" />
-                <span className="tlc-bn-pill-main">主卡点：{tagged.label}</span>
-                <span className="tlc-bn-pill-sep" aria-hidden="true" />
-                <span className="tlc-bn-pill-step">
-                  <span className="nw">第 {tagged.step + 1} 步</span>
-                  <Icon name="arrow-right" />
-                </span>
-              </span>
-            </button>
-          </div>
-        )}
-
-        {/* 分区 3：SVG 实算曲线与底部紧凑事件微轨 */}
+        {/* 分区 2：SVG 实算曲线与底部紧凑事件微轨 */}
         <TimelineChartSvg
           dim={dim}
           shape={shape}

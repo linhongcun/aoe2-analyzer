@@ -276,9 +276,14 @@ export function BuildMineDepletionCard({
   const goldTiles = mapModel ? mapModel.zones.inside.gold.clusters.reduce((s, c) => s + c.tiles, 0) : null;
   const stoneTiles = mapModel ? mapModel.zones.inside.stone.clusters.reduce((s, c) => s + c.tiles, 0) : null;
 
+  const shortStatus = (status: MineDepletionStatus) =>
+    status === 'safe' ? '未触顶' : status === 'approaching' ? '接近上限' : status === 'depleted' ? '已触顶' : '待核验';
+  const statusCls = (status: MineDepletionStatus) =>
+    status === 'safe' ? 'is-good' : status === 'approaching' ? 'is-warn' : status === 'depleted' ? 'is-bad' : 'is-neutral';
+
   return (
-    <section className="bo-mine-card" aria-labelledby="bo-mine-card-title" data-testid="build-mine-depletion-card">
-      <div className="bo-mine-head">
+    <details className="bo-mine-card" data-testid="build-mine-depletion-card">
+      <summary className="bo-mine-head bo-mine-summary" data-testid="bo-mine-summary">
         <div className="bo-mine-title-row">
           <Icon name="database" />
           <h3 id="bo-mine-card-title">
@@ -289,11 +294,23 @@ export function BuildMineDepletionCard({
                 : '墙内安全矿消耗与扩张拐点'}
           </h3>
         </div>
-        <div className="bo-mine-badges">
+        <div className="bo-mine-badges bo-mine-summary-statuses">
+          <span className={`bo-map-pill nw ${statusCls(report.gold.status)}`} data-testid="bo-mine-summary-gold">
+            金 · {shortStatus(report.gold.status)}
+          </span>
+          <span className={`bo-map-pill nw ${statusCls(report.stone.status)}`} data-testid="bo-mine-summary-stone">
+            石 · {shortStatus(report.stone.status)}
+          </span>
           <span className="bo-map-pill is-link nw">
             {report.mapName} <span className="num nw">1v1</span> ·{' '}
             {mineAreaMode === 'forest_choke' ? '单局中位' : `${BUILD_MAP_TIER_LABELS[tier]}档位`}
           </span>
+        </div>
+        <Icon name="chevron-down" className="ic bo-mine-summary-chevron" />
+      </summary>
+
+      <div className="bo-mine-detail-body">
+        <div className="bo-mine-badges bo-mine-script-badge">
           <span className="bo-map-pill nw">
             {mineAreaMode === 'open'
               ? `按 ${scriptBase} 主矿毛量估算`
@@ -302,37 +319,37 @@ export function BuildMineDepletionCard({
                 : '按 RMS 名义毛量估算'}
           </span>
         </div>
-      </div>
 
-      <p className="bo-mine-boundary">
-        {mineAreaMode === 'open' ? (
-          <>
-            独立追踪村民矿源毛实采（不含初始库存、市场买卖、采石副产金、科技返金、赠资与圣物产金）；容量取自 {scriptBase} 主矿名义毛量估算（主金{' '}
-            <span className="num nw">{goldTiles ?? 7} 块</span> <span className="num nw">{fmtInt(report.gold.cap ?? 5600)} 金</span> / 主石{' '}
-            <span className="num nw">{stoneTiles ?? 5} 块</span> <span className="num nw">{fmtInt(report.stone.cap ?? 1750)} 石</span>
-            ），开放图资源暴露须主动防骚扰，超主矿后须转本侧副/三金或副石。
-            {!allowExtrapolation ? '经典模板已按模拟时间线实采核算，无落地后稳态外推。' : ''}
-          </>
-        ) : mineAreaMode === 'forest_choke' ? (
-          <>
-            独立追踪村民矿源毛实采（不含初始库存、市场买卖、采石副产金、科技返金、赠资与圣物产金）；容量取自 {scriptBase} 主空地名义毛量估算（主金+副金{' '}
-            <span className="num nw">{goldTiles ?? 11} 块</span> <span className="num nw">{fmtInt(report.gold.cap ?? 8800)} 金</span> / 主石{' '}
-            <span className="num nw">{stoneTiles ?? 5} 块</span> <span className="num nw">{fmtInt(report.stone.cap ?? 1750)} 石</span>
-            ），单局样本不代表所有林道封闭或外圈刷矿变体。
-          </>
-        ) : (
-          <>
-            独立追踪村民矿源毛实采（不含初始库存、市场买卖、采石副产金、科技返金、赠资与圣物产金）；容量取自 {scriptBase}{' '}
-            名义毛量估算，未计极端种子矿点刷到墙外或被树阻挡。
-            {!allowExtrapolation ? '经典模板按已模拟时间线实采核算，无落地持续稳态外推。' : ''}
-          </>
-        )}
-      </p>
+        <p className="bo-mine-boundary">
+          {mineAreaMode === 'open' ? (
+            <>
+              独立追踪村民矿源毛实采（不含初始库存、市场买卖、采石副产金、科技返金、赠资与圣物产金）；容量取自 {scriptBase} 主矿名义毛量估算（主金{' '}
+              <span className="num nw">{goldTiles ?? 7} 块</span> <span className="num nw">{fmtInt(report.gold.cap ?? 5600)} 金</span> / 主石{' '}
+              <span className="num nw">{stoneTiles ?? 5} 块</span> <span className="num nw">{fmtInt(report.stone.cap ?? 1750)} 石</span>
+              ），开放图资源暴露须主动防骚扰，超主矿后须转本侧副/三金或副石。
+              {!allowExtrapolation ? '经典模板已按模拟时间线实采核算，无落地后稳态外推。' : ''}
+            </>
+          ) : mineAreaMode === 'forest_choke' ? (
+            <>
+              独立追踪村民矿源毛实采（不含初始库存、市场买卖、采石副产金、科技返金、赠资与圣物产金）；容量取自 {scriptBase} 主空地名义毛量估算（主金+副金{' '}
+              <span className="num nw">{goldTiles ?? 11} 块</span> <span className="num nw">{fmtInt(report.gold.cap ?? 8800)} 金</span> / 主石{' '}
+              <span className="num nw">{stoneTiles ?? 5} 块</span> <span className="num nw">{fmtInt(report.stone.cap ?? 1750)} 石</span>
+              ），单局样本不代表所有林道封闭或外圈刷矿变体。
+            </>
+          ) : (
+            <>
+              独立追踪村民矿源毛实采（不含初始库存、市场买卖、采石副产金、科技返金、赠资与圣物产金）；容量取自 {scriptBase}{' '}
+              名义毛量估算，未计极端种子矿点刷到墙外或被树阻挡。
+              {!allowExtrapolation ? '经典模板按已模拟时间线实采核算，无落地持续稳态外推。' : ''}
+            </>
+          )}
+        </p>
 
-      <div className="bo-mine-grid">
-        <MineResourceCard item={report.gold} notes={report.nonMineNotes} allowExtrapolation={allowExtrapolation} mineAreaMode={mineAreaMode} tileCount={goldTiles} />
-        <MineResourceCard item={report.stone} notes={report.nonMineNotes} allowExtrapolation={allowExtrapolation} mineAreaMode={mineAreaMode} tileCount={stoneTiles} />
+        <div className="bo-mine-grid">
+          <MineResourceCard item={report.gold} notes={report.nonMineNotes} allowExtrapolation={allowExtrapolation} mineAreaMode={mineAreaMode} tileCount={goldTiles} />
+          <MineResourceCard item={report.stone} notes={report.nonMineNotes} allowExtrapolation={allowExtrapolation} mineAreaMode={mineAreaMode} tileCount={stoneTiles} />
+        </div>
       </div>
-    </section>
+    </details>
   );
 }

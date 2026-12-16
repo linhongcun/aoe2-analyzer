@@ -2,7 +2,12 @@ import { createElement } from 'react';
 import { act, create } from 'react-test-renderer';
 import { describe, expect, it } from 'vitest';
 import { SandboxMiniPlayerBar } from '../../src/features/builds/custom/SandboxMiniPlayer';
-import { resolveSandboxMiniPlayerVisibility, sandboxMiniPlayIcon, sandboxMiniPlayLabel } from '../../src/features/builds/custom/sandboxMiniPlayerModel';
+import {
+  resolveSandboxMiniPlayerEligibility,
+  resolveSandboxMiniPlayerVisibility,
+  sandboxMiniPlayIcon,
+  sandboxMiniPlayLabel,
+} from '../../src/features/builds/custom/sandboxMiniPlayerModel';
 import { SandboxResultActions, sandboxExportBlocked, sandboxResultDuelDisabled } from '../../src/features/builds/custom/SandboxResultActions';
 
 const visibleGeometry = {
@@ -28,6 +33,16 @@ describe('沙盘迷你回看条显隐模型', () => {
     expect(resolveSandboxMiniPlayerVisibility({ ...visibleGeometry, overlayOpen: true })).toBe(false);
     expect(resolveSandboxMiniPlayerVisibility({ ...visibleGeometry, inputFocused: true })).toBe(false);
     expect(resolveSandboxMiniPlayerVisibility({ ...visibleGeometry, eligible: false })).toBe(false);
+  });
+
+  it('调用方仅在无阻断、可行、有正终点且活动页签为动画时给迷你条 eligible', () => {
+    const base = { blocked: false, isFeasible: true, effectiveEndTenth: 1000 };
+    expect(resolveSandboxMiniPlayerEligibility({ ...base, activeTab: 'animation' })).toBe(true);
+    expect(resolveSandboxMiniPlayerEligibility({ ...base, activeTab: 'steps' })).toBe(false);
+    expect(resolveSandboxMiniPlayerEligibility({ ...base, activeTab: 'chart' })).toBe(false);
+    expect(resolveSandboxMiniPlayerEligibility({ ...base, activeTab: 'animation', blocked: true })).toBe(false);
+    expect(resolveSandboxMiniPlayerEligibility({ ...base, activeTab: 'animation', isFeasible: false })).toBe(false);
+    expect(resolveSandboxMiniPlayerEligibility({ ...base, activeTab: 'animation', effectiveEndTenth: 0 })).toBe(false);
   });
 
   it('播放状态只派生标签与图标，不复制播放状态机', () => {

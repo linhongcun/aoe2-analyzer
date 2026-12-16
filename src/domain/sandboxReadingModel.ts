@@ -291,3 +291,19 @@ export function resolveMilestones(params: {
     { id: 'end', labelZh: '终点', atSec: r1(effectiveEndSec), emptyTextZh: '无终点' },
   ];
 }
+
+/** 计算整方案村民分工峰值，用于结果视图固定测量层（不改模拟事实）。 */
+export function resolveSandboxVillagerPeak(series: { readonly samples: readonly { readonly villagers: TimelineSeriesVillagers }[] } | null | undefined): TimelineSeriesVillagers {
+  const peak = { food: 0, wood: 0, gold: 0, stone: 0, build: 0, harassed: 0, idle: 0 };
+  if (!series) return peak;
+  for (const sample of series.samples) {
+    peak.food = Math.max(peak.food, sample.villagers.food);
+    peak.wood = Math.max(peak.wood, sample.villagers.wood);
+    peak.gold = Math.max(peak.gold, sample.villagers.gold);
+    peak.stone = Math.max(peak.stone, sample.villagers.stone);
+    peak.build = Math.max(peak.build, sample.villagers.build);
+    peak.harassed = Math.max(peak.harassed, sample.villagers.harassed);
+    peak.idle = Math.max(peak.idle, sample.villagers.idle);
+  }
+  return peak;
+}

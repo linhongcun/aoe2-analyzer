@@ -1,4 +1,6 @@
 import {
+  activateSandboxAnimation,
+  activateSandboxChart,
   ensureSandboxSummaryOpen,
   expect,
   expectAxeClean,
@@ -50,18 +52,16 @@ async function expectNoPracticeResidue(page: Page, label: string) {
 async function expectSingleColumnWidth(page: Page, label: string) {
   const m = await page.evaluate(() => {
     const main = document.querySelector('.sbx-read-main')?.getBoundingClientRect();
-    const animation = document.querySelector('.sbx-animation-card')?.getBoundingClientRect();
-    const steps = document.querySelector('#sbx-panel-steps')?.getBoundingClientRect();
+    const activePanel = document.querySelector('[role="tabpanel"]:not([hidden])')?.getBoundingClientRect();
     return {
       main: main ? { left: main.left, width: main.width } : null,
-      animation: animation ? { left: animation.left, width: animation.width } : null,
-      steps: steps ? { left: steps.left, width: steps.width } : null,
+      panel: activePanel ? { left: activePanel.left, width: activePanel.width } : null,
       playerCols: document.querySelectorAll('.sbx-player-col').length,
     };
   });
   expect(m.playerCols, `${label} 无右栏`).toBe(0);
   expect(m.main, `${label} 阅读主栏存在`).not.toBeNull();
-  const panel = m.animation ?? m.steps;
+  const panel = m.panel;
   expect(panel, `${label} 当前面板存在`).not.toBeNull();
   expect(Math.abs(panel!.width - m.main!.width), `${label} 面板与主栏同宽`).toBeLessThanOrEqual(1.1);
   expect(Math.abs(panel!.left - m.main!.left), `${label} 面板与主栏左缘对齐`).toBeLessThanOrEqual(1.1);
@@ -196,7 +196,7 @@ test.describe('Issue #2235/#2284 · 沙盘方案同刻对齐阅读视图、滚�
       await expect(page.getByTestId('sbx-ms-first_unit')).toBeVisible();
       await expect(page.getByTestId('sbx-ms-end')).toBeVisible();
 
-      await expect(page.getByTestId('sbx-ms-last_unit')).toBeVisible();
+      await expect(page.getByTestId('sbx-ms-last_unit')).toHaveCount(0);
       await expect(page.getByTestId('sbx-marker-feudal')).toContainText('点封建');
       await expect(page.getByTestId('sbx-marker-feudal')).toContainText('10:26.1');
       if (label === '25 分钟') {
@@ -209,22 +209,26 @@ test.describe('Issue #2235/#2284 · 沙盘方案同刻对齐阅读视图、滚�
         await expect(page.getByTestId('sbx-marker-first_unit')).toHaveCount(0);
       }
 
-      await expect(page.locator('.sbx-milestones')).toBeVisible();
+      await expect(page.getByTestId('sbx-kpi-grid')).toBeVisible();
       await expect(page.getByTestId('sbx-ms-reach_age')).toContainText(label === '25 分钟' ? '19:08' : '未到达');
       if (label === '16 分钟') {
         await expect(page.getByTestId('sbx-ms-first_unit')).toContainText('未成可战兵');
         await expect(page.getByTestId('sbx-ms-end')).toContainText('16:00');
-        await expect(page.getByTestId('sbx-summary-preview')).toContainText('观察期内未到达城堡');
       }
 
-      await expect(page.locator('.sbx-summary-details')).not.toHaveAttribute('open', '');
+      await expect(page.getByTestId('sbx-summary-toggle')).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByTestId('sbx-plan-audit')).toHaveCount(0);
       await page.getByTestId('sbx-summary-toggle').click();
-      await expect(page.locator('.sbx-summary-details')).toHaveAttribute('open', '');
+      await expect(page.getByTestId('sbx-summary-toggle')).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByTestId('sbx-plan-audit')).toBeVisible();
+      await expect(page.getByTestId('sbx-ms-last_unit')).toBeVisible();
       await expect(page.locator('.cbo-summary-grid')).toBeVisible();
-      if (label === '16 分钟') await expect(page.locator('.cbo-summary-grid')).toContainText('到达时 未取得');
-      else await expect(page.locator('.cbo-summary-grid')).toContainText('到达时');
+      if (label === '16 分钟') {
+        await expect(page.locator('.cbo-summary-grid')).toContainText('观察期内未到达城堡');
+        await expect(page.locator('.cbo-summary-grid')).toContainText('到达时 未取得');
+      } else await expect(page.locator('.cbo-summary-grid')).toContainText('到达时');
       await page.getByTestId('sbx-summary-toggle').click();
-      await expect(page.locator('.sbx-summary-details')).not.toHaveAttribute('open', '');
+      await expect(page.getByTestId('sbx-plan-audit')).toHaveCount(0);
     }
   });
 
@@ -342,6 +346,16 @@ test.describe('Issue #2235/#2284 · 沙盘方案同刻对齐阅读视图、滚�
     await expect(page.getByTestId('sbx-rate-4')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('sbx-clock-input')).toHaveValue('12:34.5');
 
+    await activateSandboxChart(page);
+    await page.locator('[data-dim="stock"]').click();
+    await expect(page.locator('[data-dim="stock"]')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('sbx-edit-config-btn').click();
+    await page.getByTestId('sbx-return-plan-btn').click();
+    await expect(page.getByTestId('sbx-tab-chart'), '同代编辑返回恢复经济曲线页签').toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('timeline-chart')).toBeVisible();
+    await expect(page.locator('[data-dim="stock"]'), '同代编辑返回保留曲线维度偏好').toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#sbx-panel-chart')).toHaveAttribute('data-current-clock', '12:34.5');
+
     await page.getByTestId('sbx-edit-config-btn').click();
     await page.getByRole('radiogroup', { name: '目标时代' }).getByRole('radio', { name: '帝王时代' }).click();
     await page.getByTestId('sbx-return-plan-btn').click();
@@ -351,6 +365,11 @@ test.describe('Issue #2235/#2284 · 沙盘方案同刻对齐阅读视图、滚�
     await expect(page.getByTestId('cbo-horizon-duel-btn')).toBeDisabled();
     await expect(page.getByRole('textbox', { name: '手动复制开局链接' })).toHaveCount(0);
     expect(hashParams(page.url()).get('age')).not.toBe('4');
+
+    await activateSandboxAnimation(page);
+    await seekClock(page, '0:00');
+    await seekClock(page, '1:15.1');
+    await expect(page.locator('[data-testid^="sbx-growth-"]'), '过期快照严格向前也不弹生长反馈').toHaveCount(0);
 
     await page.getByTestId('sbx-edit-config-btn').click();
     await page.getByRole('radiogroup', { name: '目标时代' }).getByRole('radio', { name: '城堡时代' }).click();
@@ -369,6 +388,8 @@ test.describe('Issue #2235/#2284 · 沙盘方案同刻对齐阅读视图、滚�
     await expect(page.getByTestId('sbx-tab-animation')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('sbx-rate-12')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('sbx-rate-4')).toHaveAttribute('aria-checked', 'false');
+    await activateSandboxChart(page);
+    await expect(page.locator('[data-dim="stock"]'), '新一代方案沿用曲线显示偏好但重置阅读位置').toHaveAttribute('aria-checked', 'true');
   });
 
   test('链路 6：360/390/1280/1440 浅深双主题全宽布局、摘要展开、触控目标、数字不换行与 Axe 零违规', async ({ page, openHash }) => {

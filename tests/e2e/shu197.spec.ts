@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { activateSandboxChart } from './fixtures';
 
 for (const width of [360, 375, 390, 1280])
   for (const theme of ['light', 'dark'])
@@ -13,7 +14,7 @@ for (const width of [360, 375, 390, 1280])
       await page.goto('./#/sandbox?v=1&civ=Shu&age=2&bld=87:2&prod=83:109:1,4:87:2');
       await expect(page.locator('#cbo-result-heading')).toContainText('蜀');
       await expect(page.locator('.cbo-result')).toBeVisible();
-      await expect(page.locator('[data-testid="timeline-chart"]')).toBeVisible();
+      await activateSandboxChart(page);
       await page.getByRole('button', { name: '估算', exact: true }).click();
       await expect(page.getByRole('dialog', { name: '估算说明' })).toContainText('伐木有效收入');
       await page.getByRole('button', { name: '估算', exact: true }).click();
