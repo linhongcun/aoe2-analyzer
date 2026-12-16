@@ -109,7 +109,7 @@ test.describe('Issue #2234：四张建模地图 16 档矩阵、黑森林林道�
     await expect(mineCard).not.toContainText(/Arena\.rms|墙内|典型档位/);
     await expect(page.getByRole('button', { name: /送入单位 PK/ })).toHaveCount(0);
 
-    // 1.5) 黑森林 1v1 开启观察终点 hz=20：延展终点卡严禁渲染死 PK 按钮，手机端底部操作栏保持可见
+    // 1.5) 黑森林 1v1 开启观察终点 hz=20：延展终点卡严禁渲染死 PK 按钮，手机端结果尾仅保留两键
     await openHash('/sandbox?v=1&civ=Franks&map=black-forest&size=1v1&trial=bf_1v1&hz=20', {
       ready: '[data-testid="cbo-horizon-snap"]',
       viewport: { width: 1280, height: 900 },
@@ -120,7 +120,17 @@ test.describe('Issue #2234：四张建模地图 16 档矩阵、黑森林林道�
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByTestId('cbo-horizon-duel-btn')).toHaveCount(0);
-    await expect(page.locator('.cbo-mobile-actions').first()).toBeVisible();
+    await expect(page.locator('.cbo-mobile-actions')).toHaveCount(0);
+    await expect(page.getByTestId('sbx-result-actions')).toBeVisible();
+    await expect(page.getByTestId('sbx-tail-edit')).toBeVisible();
+    await expect(page.getByTestId('sbx-tail-copy')).toBeVisible();
+    await expect(page.getByTestId('sbx-tail-duel')).toHaveCount(0);
+
+    await page.getByTestId('sbx-tail-edit').click();
+    await page.getByRole('radiogroup', { name: '目标时代' }).getByRole('radio', { name: '帝王时代' }).click();
+    await page.getByTestId('sbx-return-plan-btn').click();
+    await expect(page.locator('.cbo-stale-body-note')).toHaveText('旧方案快照 · 输入已变更，复制和微调已暂停。');
+    await expect(page.getByRole('button', { name: /送入单位 PK/ })).toHaveCount(0);
 
     // 2) 未证实水域（船坞战船 539:45:1）目标在黑森林不静默删除，给出「缺少可用水域依据」阻断说明
     await openHash('/sandbox?map=black-forest&size=1v1&trial=bf_1v1&civ=Franks&age=2&prod=83:109:1,539:45:1', {

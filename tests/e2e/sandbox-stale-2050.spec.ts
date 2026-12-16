@@ -222,13 +222,14 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
   test('AC4：手机 390/360 与平板 768 首屏吸底重算、不挡导航抽屉及竞技场 CivPicker 抽屉不被裁切', async ({ page, openHash }) => {
     test.setTimeout(90_000);
 
-    // 1. 手机 390×844 首屏吸底重算 + 不遮挡主导航抽屉 + 恢复 2 键底栏
+    // 1. 手机 390×844 首屏吸底重算 + 不遮挡主导航抽屉 + 恢复后不再出现旧导出底栏
     await openHash('/sandbox?v=1&civ=Franks&age=3', {
       ready: '.cbo-result',
       viewport: { width: 390, height: 844 },
     });
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(page.locator('.cbo-mobile-actions button')).toHaveCount(2);
+    await expect(page.locator('.cbo-mobile-actions')).toHaveCount(0);
+    await expect(page.getByTestId('sbx-result-actions')).toBeVisible();
 
     await page.getByTestId('sbx-edit-config-btn').click();
     await page.getByRole('radiogroup', { name: '目标时代' }).getByRole('radio', { name: '帝王时代' }).click();
@@ -252,12 +253,13 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await page.locator('.nav-backdrop').click({ position: { x: 10, y: 200 } });
     await expect(nav).toBeHidden();
 
-    // 点击底栏一键重算并恢复 2 键底栏
+    // 点击底栏一键重算，恢复新鲜态后仅保留文档流结果尾操作
     await mobileRegen.click();
     await expectFresh(page);
     await expect(page.getByRole('heading', { name: /法兰克 · 帝王 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('cbo-mobile-stale-bar')).toHaveCount(0);
-    await expect(page.locator('.cbo-mobile-actions button')).toHaveCount(2);
+    await expect(page.locator('.cbo-mobile-actions')).toHaveCount(0);
+    await expect(page.getByTestId('sbx-result-actions')).toBeVisible();
 
     // 2. 360×844 极窄屏零溢出
     await page.setViewportSize({ width: 360, height: 844 });
@@ -268,13 +270,13 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await expect(page.getByTestId('cbo-mobile-stale-bar')).toBeVisible();
     await expectNoHorizontalOverflow(page, '360 过期吸底条无横向溢出');
 
-    // 3. 平板 768×900 单栏断点：新鲜态保留复制/PK 底栏，过期态替换为吸底重算条
+    // 3. 平板 768×900 单栏断点：新鲜态只留结果尾操作，过期态替换为吸底重算条
     await page.setViewportSize({ width: 768, height: 900 });
     await expect(page.getByTestId('cbo-mobile-stale-bar')).toBeVisible();
     await page.getByTestId('cbo-mobile-regenerate').click();
     await expectFresh(page);
-    await expect(page.locator('.cbo-mobile-actions')).toBeVisible();
-    await expect(page.locator('.cbo-mobile-actions button')).toHaveCount(2);
+    await expect(page.locator('.cbo-mobile-actions')).toHaveCount(0);
+    await expect(page.getByTestId('sbx-result-actions')).toBeVisible();
 
     // 4. 竞技场移动端过期态打开 CivPicker 抽屉不被 filter 包含块裁切
     await openHash('/sandbox?v=1&map=arena&civ=Spanish&age=3&bld=101:2&prod=83:109:1,38:101:2', {

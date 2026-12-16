@@ -41,6 +41,9 @@ export interface SandboxPlanHeaderProps {
   readonly blocked: boolean;
   readonly shareCopied: boolean;
   readonly shareDescribed: string | undefined;
+  readonly shareStatus: string;
+  readonly shareStatusProps: Record<string, unknown>;
+  readonly shareManualLink: string | null;
   readonly originBanner: string | null;
   readonly originHref: string | null;
   readonly milestones: readonly SandboxMilestoneItem[];
@@ -80,6 +83,9 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
     blocked,
     shareCopied,
     shareDescribed,
+    shareStatus,
+    shareStatusProps,
+    shareManualLink,
     originBanner,
     originHref,
     milestones,
@@ -189,7 +195,7 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
                 : '未通过可行性门槛'}
           </span>
         )}
-        <div className="cbo-actions">
+        <div className={`cbo-actions${isBfTrial ? ' is-bf' : ''}`}>
           <button type="button" className="cbo-edit" data-testid="sbx-edit-config-btn" onClick={onEdit}>
             <Icon name="filter" /> 修改配置
           </button>
@@ -207,6 +213,18 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
             />
           )}
         </div>
+        {(shareStatus || shareManualLink) && (
+          <div className="cbo-head-share-feedback" data-testid="cbo-head-share-feedback">
+            {shareStatus && (
+              <p {...shareStatusProps} className="cbo-share-status sbx-share-inline-status">
+                {shareStatus}
+              </p>
+            )}
+            {shareManualLink && (
+              <textarea className="sbx-share-manual" aria-label="手动复制开局链接" readOnly value={shareManualLink} onFocus={(e) => e.currentTarget.select()} />
+            )}
+          </div>
+        )}
       </header>
 
       {originBanner && (

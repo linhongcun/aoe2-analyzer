@@ -312,12 +312,6 @@ export function SandboxMobileResultBar({
   solverError,
   isSolving,
   canRegenerate,
-  blocked,
-  shareCopied,
-  shareDescribed,
-  isBfTrial,
-  duelOpen,
-  hasTimeline,
   resultStatus,
   mobileStaleMessage,
   summaryTargetZh,
@@ -325,8 +319,6 @@ export function SandboxMobileResultBar({
   onEdit,
   onGenerate,
   onOpenSummary,
-  onCopy,
-  onOpenDuelCurrent,
 }: {
   readonly isDirty: boolean;
   readonly previewInvalid: boolean;
@@ -334,12 +326,6 @@ export function SandboxMobileResultBar({
   readonly solverError: boolean;
   readonly isSolving: boolean;
   readonly canRegenerate: boolean;
-  readonly blocked: boolean;
-  readonly shareCopied: boolean;
-  readonly shareDescribed: string | undefined;
-  readonly isBfTrial: boolean;
-  readonly duelOpen: boolean;
-  readonly hasTimeline: boolean;
   readonly resultStatus: CustomBuildPlanResult['status'];
   readonly mobileStaleMessage: string;
   readonly summaryTargetZh: string;
@@ -347,12 +333,13 @@ export function SandboxMobileResultBar({
   readonly onEdit: () => void;
   readonly onGenerate?: () => void;
   readonly onOpenSummary?: () => void;
-  readonly onCopy: () => void;
-  readonly onOpenDuelCurrent: (el: HTMLElement | null) => void;
 }) {
+  const shouldRender = previewInvalid || solverError || isDirty || resultStatus !== 'feasible';
+  if (!shouldRender) return null;
+
   return (
     <div
-      className={`cbo-mobile-actions${isDirty ? ' is-stale' : ''}${previewInvalid ? ' is-invalid' : ''}${solverError ? ' is-error' : ''}${!isBfTrial && duelOpen ? ' is-popup-open' : ''}`}
+      className={`cbo-mobile-actions${isDirty ? ' is-stale' : ''}${previewInvalid ? ' is-invalid' : ''}${solverError ? ' is-error' : ''}`}
       data-testid={isDirty ? 'cbo-mobile-stale-bar' : undefined}
     >
       {previewInvalid ? (
@@ -403,25 +390,7 @@ export function SandboxMobileResultBar({
             <Icon name="refresh-cw" /> 重新生成方案
           </button>
         </>
-      ) : isBfTrial ? (
-        <>
-          <button type="button" className="cbo-mobile-secondary" onClick={onEdit}>
-            修改配置<small>返回黑森林试算</small>
-          </button>
-          <button type="button" className="cbo-mobile-primary" disabled={blocked} aria-describedby={shareDescribed} onClick={onCopy}>
-            <Icon name={shareCopied ? 'check' : 'copy'} /> {shareCopied ? '已复制' : '复制试算链接'}
-          </button>
-        </>
-      ) : (
-        <>
-          <button type="button" disabled={blocked} aria-describedby={shareDescribed} onClick={onCopy}>
-            <Icon name="copy" /> 复制链接
-          </button>
-          <button type="button" className="cbo-mobile-primary" disabled={blocked || !hasTimeline} aria-describedby={shareDescribed} onClick={(e) => onOpenDuelCurrent(e.currentTarget)}>
-            <Icon name="swords" /> 送入 PK
-          </button>
-        </>
-      )}
+      ) : null}
     </div>
   );
 }

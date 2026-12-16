@@ -5,6 +5,19 @@ import { resolveTimelineKeyMarkers } from './sandboxTimelineMarkers';
 import { SandboxTimePlayer } from './SandboxTimePlayer';
 import type { SandboxReadingState } from './useSandboxReadingState';
 
+export function useSandboxStepAvailability(reading: SandboxReadingState) {
+  const firstStep = reading.orderedSteps[0];
+  const lastStep = reading.orderedSteps[reading.orderedSteps.length - 1];
+  return {
+    canStepPrev: Boolean(
+      firstStep && (reading.currentTenth > firstStep.startAtTenth || (reading.selectedStepIndex !== null && reading.selectedStepIndex !== firstStep.stepIndex)),
+    ),
+    canStepNext: Boolean(
+      lastStep && (reading.currentTenth < lastStep.startAtTenth || (reading.selectedStepIndex !== null && reading.selectedStepIndex !== lastStep.stepIndex)),
+    ),
+  };
+}
+
 export function SandboxResultTimePlayer({
   reading,
   canPlay,
@@ -16,8 +29,7 @@ export function SandboxResultTimePlayer({
   readonly timeline: BuildTimeline | null;
   readonly firstCombatUnitAt: number | null;
 }) {
-  const firstStep = reading.orderedSteps[0];
-  const lastStep = reading.orderedSteps[reading.orderedSteps.length - 1];
+  const { canStepPrev, canStepNext } = useSandboxStepAvailability(reading);
   const keyMarkers = useMemo(
     () => resolveTimelineKeyMarkers(timeline, reading.plan.effectiveEndSec, firstCombatUnitAt),
     [timeline, reading.plan.effectiveEndSec, firstCombatUnitAt],
@@ -30,8 +42,8 @@ export function SandboxResultTimePlayer({
       playback={reading.playback}
       rate={reading.rate}
       canPlay={canPlay}
-      canStepPrev={Boolean(firstStep && (reading.currentTenth > firstStep.startAtTenth || (reading.selectedStepIndex !== null && reading.selectedStepIndex !== firstStep.stepIndex)))}
-      canStepNext={Boolean(lastStep && (reading.currentTenth < lastStep.startAtTenth || (reading.selectedStepIndex !== null && reading.selectedStepIndex !== lastStep.stepIndex)))}
+      canStepPrev={canStepPrev}
+      canStepNext={canStepNext}
       keyMarkers={keyMarkers}
       onSeekSec={(sec, opts) => reading.seekSec(sec, opts)}
       onPause={() => reading.pause(`已暂停在 ${formatSandboxClock(reading.currentSec)}`)}

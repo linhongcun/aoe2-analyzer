@@ -19,6 +19,7 @@ import './sandboxMaps.css';
 import './sandboxStartEditor.css';
 import './sandboxTimelineView.css';
 import './sandboxAnimationBar.css';
+import './sandboxReview.css';
 import { createCustomBuildCatalog } from './customBuildCatalog';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildResult } from './CustomBuildResult';
@@ -216,6 +217,10 @@ export default function CustomBuildPlanner({
   const totalVillagers = planner.preview.mode === 'plan' && planner.preview.ok ? planner.preview.steady.requiredTotalVillagers : null;
   const isReadingPlan = bundle?.kind === 'plan' && !editingPlan && !hasMapRequestError && !hasOpeningDecodeError && !bfValidationError;
   const showSetupBar = !bundle || editingPlan;
+  const hasResultFixedBar =
+    isReadingPlan &&
+    bundle?.kind === 'plan' &&
+    (openingBlocked || effectiveInvalidHorizon || !planner.preview.ok || Boolean(planner.solveError) || planner.isDirty || bundle.result.status !== 'feasible');
   const invalidText = hasMapRequestError
     ? '待处理'
     : opening.playability.kind === 'restricted_nomad'
@@ -240,7 +245,9 @@ export default function CustomBuildPlanner({
     opening.playability.kind === 'map_conflict';
   return (
     <div
-      className={`cbo ds-grid${summaryOpen ? ' is-summary-open' : ''}${inputFocused ? ' is-input-focused' : ''}`}
+      className={`cbo ds-grid${summaryOpen ? ' is-summary-open' : ''}${inputFocused ? ' is-input-focused' : ''}${showSetupBar ? ' has-setup-mobile-bar' : ''}${
+        bundle?.kind === 'nomad_trial' ? ' has-nomad-mobile-bar' : ''
+      }${hasResultFixedBar ? ' has-result-mobile-bar' : ''}`}
       data-civ={draft.civ}
       data-sandbox-replay-state={planner.replayState}
     >

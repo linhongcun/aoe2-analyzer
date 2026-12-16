@@ -249,14 +249,17 @@ test('外部骚扰 3 选预设、互斥清空、多文明补营与旧自由推�
 test('自由推演结果操作栏、不可行回焦锚点、库曼延展与单方案送入单位 PK', async ({ browser, page, openHash }) => {
   test.setTimeout(120_000);
 
-  // 1. /builds 旧路径透传 + 库曼封建双 TC 延展 20:00 快照 + 390px 吸底 2 键等分
+  // 1. /builds 旧路径透传 + 库曼封建双 TC 延展 20:00 快照 + 390px 文档流结果尾操作
   await openHash('/builds?mode=custom&v=1&civ=Cumans&age=2&bld=109%3A1&prod=83%3A109%3A2&hz=20', {
     ready: '[data-testid="cbo-horizon-snap"]',
     viewport: { width: 390, height: 844 },
   });
   await expect(page).toHaveURL(/#\/sandbox\?v=1&civ=Cumans/);
   await expect(page.getByTestId('cbo-horizon-snap')).toContainText('20:00');
-  await expect(page.locator('.cbo-mobile-actions button')).toHaveCount(2);
+  await expect(page.locator('.cbo-mobile-actions')).toHaveCount(0);
+  await expect(page.getByTestId('sbx-result-actions')).toBeVisible();
+  await expect(page.getByTestId('sbx-tail-copy')).toBeEnabled();
+  await expect(page.getByTestId('sbx-tail-duel')).toBeEnabled();
   await expect(page.getByTestId('cbo-lock-ab')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 
