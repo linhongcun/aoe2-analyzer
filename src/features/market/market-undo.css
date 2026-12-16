@@ -16,8 +16,12 @@
 }
 
 .market-page .market-copy-option {
-  position: relative;
+  display: grid;
   min-width: 0;
+}
+
+.market-page .market-copy-option > * {
+  grid-area: 1 / 1;
 }
 
 .market-page .market-copy-button {
@@ -63,10 +67,8 @@
 }
 
 .market-page .market-copy-direction {
-  position: absolute;
-  right: var(--space-2);
-  bottom: 6px;
-  left: var(--space-2);
+  align-self: end;
+  margin: 0 var(--space-2) var(--space-1);
   color: var(--color-muted);
   font-size: var(--fs-xs);
   line-height: 1.2;
@@ -104,6 +106,7 @@
 
 .market-page .market-feedback {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -122,7 +125,7 @@
 
 .market-page .market-feedback-text {
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
   min-width: 0;
   color: var(--color-text-2);
   font-size: var(--fs-sm);
