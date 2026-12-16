@@ -372,8 +372,7 @@
   #tech h2 {
     font-size: 19px;
   }
-  #tech .td-section,
-  #tech .td-research-card {
+  #tech #tech-research {
     padding: 16px;
   }
 }

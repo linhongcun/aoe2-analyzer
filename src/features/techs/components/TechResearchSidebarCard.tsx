@@ -136,15 +136,13 @@ export function TechResearchSidebarCard({
     el?.click();
   };
 
-  const toolCtaLabel = !hasEntries
-    ? '查看游戏说明'
-    : !selectedCiv
-      ? '选择研究文明'
-      : qualification?.status !== 'available' || priceSchedule?.kind === 'too-early'
-        ? '查看对象条件'
-        : hasSelectedTarget
-          ? '查看前后值'
-          : '选择试算对象';
+  const toolCtaLabel = !selectedCiv
+    ? '选择研究文明'
+    : qualification?.status !== 'available' || priceSchedule?.kind === 'too-early'
+      ? '查看对象条件'
+      : hasSelectedTarget
+        ? '查看前后值'
+        : '选择试算对象';
 
   const hasFreeBand = priceSchedule?.kind === 'ready' && priceSchedule.bands.some((b) => b.quote.free);
 
