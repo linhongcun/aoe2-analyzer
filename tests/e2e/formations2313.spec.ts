@@ -239,6 +239,110 @@ test('同路线带敌情缓存不冒充重置结果，等待中滚轮移动后�
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 });
 
+test('路线恢复入口往返切代不再恢复隐藏标题焦点', async ({ page, openHash }) => {
+  await openHash('/formations?civ=Franks&route=invalid-route', {
+    ready: '[data-testid="formations-invalid-route"]',
+    viewport: { width: 390, height: 844 },
+    theme: 'light',
+  });
+  await page.locator('.formation-recovery-btn[data-route-id="franks-paladin-skirmisher"]').click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Franks&route=franks-paladin-skirmisher$/);
+  await expect(page.locator('#formation-franks-paladin-skirmisher')).toBeFocused();
+
+  await page.evaluate(() => window.scrollTo(0, 325));
+  await page.getByTestId('fm-tri-age-2').click();
+  await waitSwitchedRoster(page);
+  await page.getByTestId('fm-tri-age-4').click();
+  await waitSwitchedRoster(page);
+
+  await expect(page.getByTestId('fm-tri-age-4')).toBeFocused();
+  await expect(page.locator('#formation-franks-paladin-skirmisher')).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.fm-age-notice-dismiss')).toBeFocused();
+});
+
+test('未缓存切代尊重加载期移到另一时代格的键盘焦点', async ({ page, openHash }) => {
+  test.setTimeout(60_000);
+  await openHash('/formations?civ=Franks&age=2', { ready: '.fm-roster-row', viewport: { width: 390, height: 844 }, theme: 'light' });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 50 });
+  await page.evaluate(() => window.scrollTo(0, 325));
+  await page.getByTestId('fm-tri-age-4').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fm-age-transition-loading')).toBeVisible({ timeout: 5_000 });
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('fm-tri-age-3')).toBeFocused();
+  await waitSwitchedRoster(page);
+  await expect(page.getByTestId('fm-tri-age-3'), '加载期主动移到城堡格后不得被拉回帝王格').toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=3$/, { timeout: 15_000 });
+  await waitSwitchedRoster(page);
+  await expect(page.getByTestId('fm-tri-age-3')).toBeFocused();
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+});
+
+test('未缓存切代尊重加载期 PageDown 翻页滚动', async ({ page, openHash }) => {
+  test.setTimeout(60_000);
+  await openHash('/formations?civ=Franks&age=2', { ready: '.fm-roster-row', viewport: { width: 390, height: 844 }, theme: 'light' });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 50 });
+  await page.evaluate(() => window.scrollTo(0, 325));
+  await page.getByTestId('fm-tri-age-4').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fm-age-transition-loading')).toBeVisible({ timeout: 5_000 });
+
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 10_000 }).toBeGreaterThan(700);
+  const userScrolledY = await page.evaluate(() => window.scrollY);
+  await waitSwitchedRoster(page);
+  await page.waitForTimeout(120);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - userScrolledY), 'PageDown 后不得被切代锚点拉回').toBeLessThanOrEqual(2);
+  await expect(page.getByTestId('fm-tri-age-4')).toBeFocused();
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+});
+
+test('减少动态效果下撒克逊移动切代几何稳定且首行留足底部安全区', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+  for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+    for (const startY of [0, 347] as const) {
+      await openHash('/formations?civ=Saxons&age=2', { ready: '.fm-roster-row', viewport: { width: 360, height: 800 }, theme: 'light' });
+      await page.emulateMedia({ reducedMotion });
+      await page.evaluate((y) => window.scrollTo(0, y), startY);
+      await page.waitForTimeout(40);
+      await page.getByTestId('fm-tri-age-4').click();
+      await waitSwitchedRoster(page);
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const after = await measureStepper(page);
+      expect(after.firstBottom, `${reducedMotion} / scrollY=${startY} 稳定帧首行不得越过 784px 安全线`).toBeLessThanOrEqual(784);
+      expectSafeGeometry(after, `${reducedMotion} / scrollY=${startY}`);
+
+      const stepGeometry = await page.evaluate(() => {
+        const styles = [...document.querySelectorAll<HTMLElement>('.fm-age-step')].map((el) => {
+          const cs = getComputedStyle(el);
+          const vertical = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+          const horizontal = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+          return { current: el.classList.contains('is-current'), vertical, horizontal, transitionProperty: cs.transitionProperty };
+        });
+        const current = styles.find((item) => item.current);
+        const rest = styles.filter((item) => !item.current);
+        return {
+          current,
+          rest,
+          verticalDelta: current ? Math.max(...rest.map((item) => Math.abs(item.vertical - current.vertical))) : 999,
+          horizontalDelta: current ? Math.max(...rest.map((item) => Math.abs(item.horizontal - current.horizontal))) : 999,
+        };
+      });
+      expect(stepGeometry.verticalDelta, '选中与未选中格垂直几何总量一致').toBeLessThanOrEqual(0.01);
+      expect(stepGeometry.horizontalDelta, '选中与未选中格内容宽度一致').toBeLessThanOrEqual(0.01);
+      expect(stepGeometry.current?.transitionProperty ?? '').not.toContain('all');
+      expect(stepGeometry.current?.transitionProperty ?? '').not.toContain('padding');
+      expect(stepGeometry.current?.transitionProperty ?? '').not.toContain('border-width');
+    }
+  }
+});
+
 test('真切代 PUSH 一次，后退恢复条件和滚位，前进不强制回顶', async ({ page, openHash }) => {
   await openHash('/formations?civ=Franks&age=2&kind=rush&n=36', { ready: '.fm-roster-row', viewport: { width: 390, height: 844 }, theme: 'light' });
   const originalHash = await page.evaluate(() => location.hash);

@@ -41,6 +41,13 @@
   background: var(--color-surface-2);
 }
 
+.formations-page .fm-age-step {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
 .formations-page .fm-age-step:focus {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
@@ -57,6 +64,10 @@
 }
 
 @media (max-width: 720px) {
+  .formations-page .fm-age-step.is-current {
+    padding: 7px 7px 5px;
+  }
+
   .formations-page .fm-switch-notice.fm-age-notice {
     gap: 6px;
     padding: 6px 6px 6px 8px;

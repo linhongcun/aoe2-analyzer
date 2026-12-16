@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { computeFormationAgeScrollDelta } from '../../src/features/formations/logic/useFormationAgeViewport';
+import {
+  computeFormationAgeScrollDelta,
+  shouldCancelFormationAgeAnchorKey,
+  shouldRestoreFormationAgeFocus,
+} from '../../src/features/formations/logic/useFormationAgeViewport';
 
 describe('computeFormationAgeScrollDelta', () => {
   it('只抵消步骤条上方高度变化并保持原视口位置', () => {
@@ -48,5 +52,37 @@ describe('computeFormationAgeScrollDelta', () => {
         viewportHeight: 800,
       }),
     ).toBe(427.5);
+  });
+});
+
+describe('shouldCancelFormationAgeAnchorKey', () => {
+  it('时代按钮上的翻页与组内移焦键取消自动滚动锚定', () => {
+    for (const key of ['PageDown', 'PageUp', 'Home', 'End', 'ArrowLeft', 'ArrowRight']) {
+      expect(shouldCancelFormationAgeAnchorKey(key, { inAgeControl: true, inInteractive: true }), key).toBe(true);
+    }
+  });
+
+  it('时代按钮上的确认键不算用户离开，普通按钮也不能豁免翻页键', () => {
+    expect(shouldCancelFormationAgeAnchorKey(' ', { inAgeControl: true, inInteractive: true })).toBe(false);
+    expect(shouldCancelFormationAgeAnchorKey('Enter', { inAgeControl: true, inInteractive: true })).toBe(false);
+    expect(shouldCancelFormationAgeAnchorKey('PageDown', { inAgeControl: false, inInteractive: true })).toBe(true);
+  });
+
+  it('非交互空白处的页面滚动键仍取消锚定，控件自身的方向键不误判', () => {
+    expect(shouldCancelFormationAgeAnchorKey('ArrowDown', { inAgeControl: false, inInteractive: false })).toBe(true);
+    expect(shouldCancelFormationAgeAnchorKey('ArrowDown', { inAgeControl: false, inInteractive: true })).toBe(false);
+  });
+});
+
+describe('shouldRestoreFormationAgeFocus', () => {
+  it('无干预、body 失焦或焦点仍在目标时代格时维持目标焦点', () => {
+    expect(shouldRestoreFormationAgeFocus({ hasActiveElement: false, activeIsBody: false, activeInsideStepper: false, activeIsTargetAge: false })).toBe(true);
+    expect(shouldRestoreFormationAgeFocus({ hasActiveElement: true, activeIsBody: true, activeInsideStepper: false, activeIsTargetAge: false })).toBe(true);
+    expect(shouldRestoreFormationAgeFocus({ hasActiveElement: true, activeIsBody: false, activeInsideStepper: true, activeIsTargetAge: true })).toBe(true);
+  });
+
+  it('尊重用户主动移到另一时代格或步骤条外控件的焦点', () => {
+    expect(shouldRestoreFormationAgeFocus({ hasActiveElement: true, activeIsBody: false, activeInsideStepper: true, activeIsTargetAge: false })).toBe(false);
+    expect(shouldRestoreFormationAgeFocus({ hasActiveElement: true, activeIsBody: false, activeInsideStepper: false, activeIsTargetAge: false })).toBe(false);
   });
 });

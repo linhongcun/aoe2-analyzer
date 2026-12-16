@@ -6,6 +6,8 @@ const TOP_SAFE_GAP_PX = 12;
 const BOTTOM_SAFE_GAP_PX = 16;
 const SAFETY_INTERIOR_PX = 0.5;
 const PAGE_SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+const STEPPER_FOCUS_MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+const ALWAYS_SCROLL_CANCEL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End']);
 
 export interface FormationAgeViewportMeasurement {
   readonly beforeTop: number;
@@ -13,6 +15,32 @@ export interface FormationAgeViewportMeasurement {
   readonly firstBottom: number;
   readonly safeTop: number;
   readonly viewportHeight: number;
+}
+
+export interface FormationAgeViewportKeyContext {
+  readonly inAgeControl: boolean;
+  readonly inInteractive: boolean;
+}
+
+export function shouldCancelFormationAgeAnchorKey(key: string, context: FormationAgeViewportKeyContext): boolean {
+  const pageScrollKey = PAGE_SCROLL_KEYS.has(key);
+  const stepperFocusMoveKey = STEPPER_FOCUS_MOVE_KEYS.has(key);
+  if (!pageScrollKey && !stepperFocusMoveKey) return false;
+  if (context.inAgeControl) return key !== ' ';
+  if (ALWAYS_SCROLL_CANCEL_KEYS.has(key)) return true;
+  if (context.inInteractive) return false;
+  return pageScrollKey;
+}
+
+export interface FormationAgeFocusSnapshot {
+  readonly hasActiveElement: boolean;
+  readonly activeIsBody: boolean;
+  readonly activeInsideStepper: boolean;
+  readonly activeIsTargetAge: boolean;
+}
+
+export function shouldRestoreFormationAgeFocus(snapshot: FormationAgeFocusSnapshot): boolean {
+  return !snapshot.hasActiveElement || snapshot.activeIsBody || (snapshot.activeInsideStepper && snapshot.activeIsTargetAge);
 }
 
 export function computeFormationAgeScrollDelta(measurement: FormationAgeViewportMeasurement): number {
@@ -110,10 +138,9 @@ export function useFormationAgeViewport({ rootRef, civ, effectiveAge, ready, fai
       if (!exemptInteractiveArea(event.target)) cancel();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!PAGE_SCROLL_KEYS.has(event.key)) return;
-      if (exemptInteractiveArea(event.target)) return;
-      if (event.target instanceof HTMLElement && event.target.closest('button, a, input, select, textarea, [role="button"]')) return;
-      cancel();
+      const inAgeControl = exemptInteractiveArea(event.target);
+      const inInteractive = event.target instanceof HTMLElement && Boolean(event.target.closest('button, a, input, select, textarea, [role="button"]'));
+      if (shouldCancelFormationAgeAnchorKey(event.key, { inAgeControl, inInteractive })) cancel();
     };
     window.addEventListener('wheel', cancel, { passive: true });
     window.addEventListener('touchmove', cancel, { passive: true });
@@ -152,8 +179,15 @@ export function useFormationAgeViewport({ rootRef, civ, effectiveAge, ready, fai
     }
 
     const active = document.activeElement;
-    const focusStillAvailable = !active || active === document.body || (active instanceof HTMLElement && Boolean(active.closest('.fm-age-stepper')));
-    if (current.anchorEnabled && focusStillAvailable) formationAgeButton(root, current.age)?.focus({ preventScroll: true });
+    const targetButton = formationAgeButton(root, current.age);
+    const activeStepButton = active instanceof HTMLElement ? active.closest<HTMLButtonElement>('.fm-age-step') : null;
+    const shouldRestoreFocus = shouldRestoreFormationAgeFocus({
+      hasActiveElement: Boolean(active),
+      activeIsBody: active === document.body,
+      activeInsideStepper: Boolean(activeStepButton),
+      activeIsTargetAge: activeStepButton === targetButton,
+    });
+    if (shouldRestoreFocus) targetButton?.focus({ preventScroll: true });
     if (failed) {
       updatePending({ ...current, status: 'error-settled' });
       return;

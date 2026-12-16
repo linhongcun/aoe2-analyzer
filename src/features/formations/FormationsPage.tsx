@@ -257,7 +257,13 @@ export default function FormationsPage() {
           text: `已切换到${AGE_FULL[nextAge]}。已重置路线、对手、调整、研究、人数和生产建筑。`,
         });
       }
-      navigate(`/formations${nextSearch}`, { replace, state: location.state });
+      const nextState = (() => {
+        if (!location.state || typeof location.state !== 'object' || !('focusFormationRoute' in location.state)) return location.state;
+        const rest = { ...(location.state as Record<string, unknown>) };
+        delete rest.focusFormationRoute;
+        return Object.keys(rest).length > 0 ? rest : null;
+      })();
+      navigate(`/formations${nextSearch}`, { replace, state: nextState });
     },
     [activeCivEn, ageInvalid, beginAgeViewport, clearPreAdoptSnapshot, effectiveAge, location.state, navigate, routeInvalid, setEditorOpen],
   );
