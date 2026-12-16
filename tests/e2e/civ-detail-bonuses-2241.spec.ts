@@ -220,7 +220,8 @@ test('加成检索 56/281、城堡 47/17、法兰克两路 2 条回焦、三档�
     await castleRow.scrollIntoViewIfNeeded();
     await castleRow.click();
     await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/3$/);
-    await expect(page.locator('#bonus')).toContainText('暂无已计入的记录，游戏中仍可能生效。');
+    await expect(page.locator('#bonus')).toContainText('这条加成在游戏内生效，本站计算工具目前未计入。');
+    await expect(page.locator('#bonus')).toContainText('游戏数据原始效果（2 条）');
     await page.goBack();
     await expect(page).toHaveURL(/#\/bonuses\?q=%E5%9F%8E%E5%A0%A1$/);
     await expect(page.locator('#blist li')).toHaveCount(17);

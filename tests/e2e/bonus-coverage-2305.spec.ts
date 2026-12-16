@@ -70,6 +70,26 @@ async function assertRepresentativeCopy(page: Page, key: string): Promise<void> 
   await expect(page.locator('[data-usage="building"]')).toContainText('按文明和时代计算适用建筑的属性。');
 }
 
+async function expectMinRenderedFont(page: Page, selector: string, label: string): Promise<void> {
+  const small = await page.locator(selector).first().evaluate((root) => {
+    const out: string[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    let el = walker.nextNode() as HTMLElement | null;
+    while (el) {
+      const ownText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim().length > 0);
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const fontSize = Number.parseFloat(style.fontSize);
+      if (ownText && rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && fontSize < 12) {
+        out.push(`${el.tagName}.${String(el.className)}:${style.fontSize}:${el.textContent?.trim().slice(0, 32) ?? ''}`);
+      }
+      el = walker.nextNode() as HTMLElement | null;
+    }
+    return out.slice(0, 12);
+  });
+  expect(small, label).toEqual([]);
+}
+
 async function openEvidenceDialog(page: Page, bonusId: string) {
   const trigger = page.locator(`[data-bonus-id="${bonusId}"]`).getByRole('button', { name: /作用与依据/u });
   await trigger.click();
@@ -99,6 +119,7 @@ test('六类代表加成详情在三种宽度双主题下结构、文案、无�
         await expectNoHorizontalOverflow(page, label);
         await expectNoWrappedNums(page, '#bonus', `${label} 数字不折行`);
         await expectAxeClean(page, { tags: AXE_TAGS, label: `${label} Axe` });
+        await expectMinRenderedFont(page, '#bonus', `${label} 渲染字号不低于 12px`);
       }
     }
   }
@@ -148,6 +169,7 @@ test('文明页作用与依据弹窗只保留一枚等级胶囊且短内容无�
       expect(metrics.scrollHeight, `${viewport.width} ${theme} 短内容纵向`).toBeLessThanOrEqual(metrics.clientHeight + 1);
       await expectUnobscured44Targets(dialog.locator('.civ-bonus-dialog-detail, .civ-bonus-dialog-close'), `${viewport.width} ${theme} 弹窗操作区`);
       await expectAxeClean(page, { tags: AXE_TAGS, label: `${viewport.width} ${theme} 弹窗 Axe` });
+      await expectMinRenderedFont(page, 'dialog[open]', `${viewport.width} ${theme} 弹窗渲染字号不低于 12px`);
       if (viewport.width === 390 && theme === 'light') {
         await expect(dialog.locator('#civ-bonus-dialog-title')).toBeFocused();
         await page.keyboard.press('Tab');
