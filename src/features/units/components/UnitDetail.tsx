@@ -147,7 +147,7 @@ export default function UnitDetail() {
     const q = next.toString();
     nav({ pathname: loc.pathname, search: q ? `?${q}` : '' }, { state: loc.state });
   };
-  const { markRankQuerySync, activateHistory } = useUnitDetailScroll(loc, {
+  const { markRankQuerySync, activateHistory, captureFormSwitch } = useUnitDetailScroll(loc, {
     unitId: u?.id,
     workspace,
     hasSavedReverseReaderLocation,
@@ -337,6 +337,7 @@ export default function UnitDetail() {
                 setCiv={setCiv}
                 targetLinkFor={targetLinkFor}
                 onTransitionNotice={handleTransitionNotice}
+                captureFormSwitch={captureFormSwitch}
                 openSimWithPreset={openSimWithPreset}
               />
             </section>

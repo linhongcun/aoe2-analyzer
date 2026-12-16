@@ -1,9 +1,11 @@
 /** 单位画像内的武器与对比类型切换控件、独立普通/精锐档位切换及单类型静态参照条。 */
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Unit, UnitForm } from '../../../domain/types';
 import type { PeerRadarReferenceModel } from '../../../domain/unitPeerRadar';
 import type { PeerComparisonResult } from '../../../domain/unitPeers';
 import { Icon } from '../../../shared/ui/Icon';
+import { UNIT_FORM_FOCUS_SELECTORS, type UnitFormAnchorRequest } from '../unitFormAnchor';
 
 export interface TargetLinkSpec {
   readonly to: string;
@@ -23,6 +25,11 @@ export interface UnitFormArchetypeSwitchProps {
   readonly referenceState: 'ready' | 'loading' | 'error' | 'no-table';
   readonly targetLinkFor: (targetId: number) => TargetLinkSpec;
   readonly onTransitionNotice?: (targetId: number, notice: string | null) => void;
+  readonly captureFormSwitch?: (request: UnitFormAnchorRequest) => void;
+}
+
+function plainLinkClick(event: ReactMouseEvent<HTMLAnchorElement>): boolean {
+  return event.button === 0 && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
 }
 
 function DenominatorCopy({
@@ -62,13 +69,35 @@ function TierRadiogroup({
   isE,
   baseLink,
   eliteLink,
+  baseTierId,
+  eliteTierId,
   onSelect,
+  captureFormSwitch,
 }: {
   isE: boolean;
   baseLink: TargetLinkSpec;
   eliteLink: TargetLinkSpec;
+  baseTierId: number;
+  eliteTierId: number;
   onSelect?: (targetId: number, notice: string | null) => void;
+  captureFormSwitch?: (request: UnitFormAnchorRequest) => void;
 }) {
+  const clickTier = (event: ReactMouseEvent<HTMLAnchorElement>, checked: boolean, targetId: number, link: TargetLinkSpec) => {
+    if (checked) {
+      if (plainLinkClick(event)) event.preventDefault();
+      return;
+    }
+    if (plainLinkClick(event)) {
+      captureFormSwitch?.({ targetUnitId: targetId, focusSelector: UNIT_FORM_FOCUS_SELECTORS.tier, anchorEl: event.currentTarget });
+    }
+    onSelect?.(targetId, link.notice);
+  };
+  const keyDownTier = (event: ReactKeyboardEvent<HTMLAnchorElement>, checked: boolean) => {
+    if (event.key !== ' ') return;
+    event.preventDefault();
+    if (!checked) event.currentTarget.click();
+  };
+
   return (
     <div className="eseg ud-tier-eseg" role="radiogroup" aria-label="普通或精锐">
       <Link
@@ -77,7 +106,8 @@ function TierRadiogroup({
         className={isE ? undefined : 'on'}
         to={baseLink.to}
         state={baseLink.state}
-        onClick={() => onSelect?.(0, baseLink.notice)}
+        onClick={(event) => clickTier(event, !isE, baseTierId, baseLink)}
+        onKeyDown={(event) => keyDownTier(event, !isE)}
       >
         普通
       </Link>
@@ -87,7 +117,8 @@ function TierRadiogroup({
         className={isE ? 'on' : undefined}
         to={eliteLink.to}
         state={eliteLink.state}
-        onClick={() => onSelect?.(1, eliteLink.notice)}
+        onClick={(event) => clickTier(event, isE, eliteTierId, eliteLink)}
+        onKeyDown={(event) => keyDownTier(event, isE)}
       >
         精锐
       </Link>
@@ -107,6 +138,7 @@ export function UnitFormArchetypeSwitch({
   referenceState,
   targetLinkFor,
   onTransitionNotice,
+  captureFormSwitch,
 }: UnitFormArchetypeSwitchProps) {
   const form = owner.form;
   const showTier = Boolean(elite && (!alternate || alternate.kind === 'weapon'));
@@ -115,10 +147,29 @@ export function UnitFormArchetypeSwitch({
   const baseLink = showTier ? targetLinkFor(baseTierId) : null;
   const eliteLink = showTier ? targetLinkFor(eliteTierId) : null;
 
-  const notify = (idx: number, notice: string | null) => {
-    const tid = idx === 0 ? baseTierId : eliteTierId;
-    onTransitionNotice?.(tid, notice);
+  const notify = (targetId: number, notice: string | null) => {
+    onTransitionNotice?.(targetId, notice);
   };
+  const clickFormLink = (event: ReactMouseEvent<HTMLAnchorElement>, active: boolean, targetId: number, notice: string | null, focusSelector: string) => {
+    if (active) {
+      if (plainLinkClick(event)) event.preventDefault();
+      return;
+    }
+    if (plainLinkClick(event)) captureFormSwitch?.({ targetUnitId: targetId, focusSelector, anchorEl: event.currentTarget });
+    onTransitionNotice?.(targetId, notice);
+  };
+  const tierGroup =
+    showTier && baseLink && eliteLink ? (
+      <TierRadiogroup
+        isE={isE}
+        baseLink={baseLink}
+        eliteLink={eliteLink}
+        baseTierId={baseTierId}
+        eliteTierId={eliteTierId}
+        onSelect={notify}
+        captureFormSwitch={captureFormSwitch}
+      />
+    ) : null;
 
   // 1. 孟加拉战车：武器与对比类型合并切换 + 独立普通/精锐档位
   if (form?.kind === 'weapon') {
@@ -132,7 +183,7 @@ export function UnitFormArchetypeSwitch({
             <span className="ud-arch-kicker">武器与对比类型</span>
             <DenominatorCopy peerReference={peerReference} referenceState={referenceState} includeOtherFormNote />
           </div>
-          {showTier && baseLink && eliteLink && <TierRadiogroup isE={isE} baseLink={baseLink} eliteLink={eliteLink} onSelect={notify} />}
+          {tierGroup}
         </div>
         <div className="ud-weapon-cards" role="group" aria-label="武器与对比类型">
           <Link
@@ -141,7 +192,7 @@ export function UnitFormArchetypeSwitch({
             aria-current={!isMelee ? 'page' : undefined}
             className={`ud-weapon-card${!isMelee ? ' is-active' : ''}`}
             data-weapon="ranged"
-            onClick={() => onTransitionNotice?.(owner.id, rangedLink.notice)}
+            onClick={(event) => clickFormLink(event, !isMelee, owner.id, rangedLink.notice, UNIT_FORM_FOCUS_SELECTORS.weapon)}
           >
             <span className="ud-weapon-head">
               <Icon name="bow-arrow" />
@@ -159,7 +210,7 @@ export function UnitFormArchetypeSwitch({
             aria-current={isMelee ? 'page' : undefined}
             className={`ud-weapon-card${isMelee ? ' is-active' : ''}`}
             data-weapon="melee"
-            onClick={() => onTransitionNotice?.(form.id, meleeLink.notice)}
+            onClick={(event) => clickFormLink(event, isMelee, form.id, meleeLink.notice, UNIT_FORM_FOCUS_SELECTORS.weapon)}
           >
             <span className="ud-weapon-head">
               <Icon name="sword" />
@@ -194,7 +245,7 @@ export function UnitFormArchetypeSwitch({
               state={focusLink.state}
               aria-current={!isBarrage ? 'page' : undefined}
               className={`ud-form-pill${!isBarrage ? ' is-active' : ''}`}
-              onClick={() => onTransitionNotice?.(owner.id, focusLink.notice)}
+              onClick={(event) => clickFormLink(event, !isBarrage, owner.id, focusLink.notice, UNIT_FORM_FOCUS_SELECTORS.barrage)}
             >
               集中射击
             </Link>
@@ -203,7 +254,7 @@ export function UnitFormArchetypeSwitch({
               state={barrageLink.state}
               aria-current={isBarrage ? 'page' : undefined}
               className={`ud-form-pill${isBarrage ? ' is-active' : ''}`}
-              onClick={() => onTransitionNotice?.(form.id, barrageLink.notice)}
+              onClick={(event) => clickFormLink(event, isBarrage, form.id, barrageLink.notice, UNIT_FORM_FOCUS_SELECTORS.barrage)}
             >
               掩护
             </Link>
@@ -230,12 +281,12 @@ export function UnitFormArchetypeSwitch({
             <span className="ud-arch-meta">骑乘阵亡后单向下马，不能重新上马。</span>
           </div>
           <div className="ud-arch-actions">
-            {showTier && baseLink && eliteLink && <TierRadiogroup isE={isE} baseLink={baseLink} eliteLink={eliteLink} onSelect={notify} />}
+            {tierGroup}
             <Link
               className="ud-btn ud-dismount-link"
               to={otherLink.to}
               state={otherLink.state}
-              onClick={() => onTransitionNotice?.(otherId, otherLink.notice)}
+              onClick={(event) => clickFormLink(event, false, otherId, otherLink.notice, UNIT_FORM_FOCUS_SELECTORS.dismount)}
             >
               <Icon name={isDismount ? 'arrow-left' : 'arrow-right'} />
               {isDismount ? '查看骑乘资料' : '查看下马资料'}
@@ -263,7 +314,7 @@ export function UnitFormArchetypeSwitch({
             </>
           )}
         </div>
-        {showTier && baseLink && eliteLink && <TierRadiogroup isE={isE} baseLink={baseLink} eliteLink={eliteLink} onSelect={notify} />}
+        {tierGroup}
       </div>
     </div>
   );

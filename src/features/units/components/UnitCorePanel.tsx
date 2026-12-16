@@ -12,6 +12,7 @@ import { AgeImg, CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { openUnitCivFrom } from '../unitCivGuide';
+import type { UnitFormAnchorRequest } from '../unitFormAnchor';
 import type { UnitCoreStateResult } from '../useUnitCoreState';
 import { DisplayedReloadNote } from './DisplayedReloadNote';
 import { FormDifference } from './UnitForms';
@@ -50,6 +51,7 @@ export interface UnitCorePanelProps {
   readonly setCiv: (en: string) => void;
   readonly targetLinkFor: (targetId: number) => TargetLinkSpec;
   readonly onTransitionNotice?: (targetId: number, notice: string | null) => void;
+  readonly captureFormSwitch?: (request: UnitFormAnchorRequest) => void;
   readonly openSimWithPreset: (civ: string, age: number, techIds: readonly number[]) => void;
 }
 
@@ -67,6 +69,7 @@ export function UnitCorePanel({
   setCiv,
   targetLinkFor,
   onTransitionNotice,
+  captureFormSwitch,
   openSimWithPreset,
 }: UnitCorePanelProps) {
   const { treesPending, treesError, retryTrees } = resources;
@@ -231,6 +234,7 @@ export function UnitCorePanel({
         referenceState={referenceState}
         targetLinkFor={targetLinkFor}
         onTransitionNotice={onTransitionNotice}
+        captureFormSwitch={captureFormSwitch}
       />
 
       {preview?.mode === 'full-tech' && preview.fullTechSummary && (
