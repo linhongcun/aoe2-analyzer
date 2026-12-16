@@ -1,0 +1,83 @@
+.formations-page .fm-switch-notice.fm-age-notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 8px 4px 12px;
+  border: 1px solid var(--color-accent-ring);
+  border-inline-start: 4px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-route-current);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.formations-page .fm-age-notice-text {
+  min-width: 0;
+}
+
+.formations-page .fm-age-notice-lead {
+  color: var(--color-on-route-current);
+  font-weight: 700;
+}
+
+.formations-page .fm-age-notice-reset-part {
+  display: inline-block;
+}
+
+.formations-page .fm-age-notice-dismiss {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-color: var(--color-accent-border);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  border-radius: var(--radius-sm);
+}
+
+.formations-page .fm-age-notice-dismiss:hover:not(:disabled) {
+  background: var(--color-surface-2);
+}
+
+.formations-page .fm-age-step {
+  transition: none;
+}
+
+.formations-page .fm-age-step:focus {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.formations-page .fm-age-transition-loading {
+  display: flex;
+  align-items: center;
+  min-height: 220px;
+}
+
+.formations-page .fm-enemy-bar.is-awaiting-age {
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .formations-page .fm-age-step.is-current {
+    padding: 7px 7px 5px;
+  }
+
+  .formations-page .fm-switch-notice.fm-age-notice {
+    gap: 6px;
+    padding: 6px 6px 6px 8px;
+  }
+
+  .formations-page .fm-age-notice-dismiss {
+    min-width: 60px;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 389px) {
+  .formations-page .fm-age-notice-lead {
+    display: block;
+  }
+}
