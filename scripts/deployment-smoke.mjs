@@ -60,9 +60,15 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       diagnostics.phase('navigate', { route });
       await page.goto(url.href);
       diagnostics.phase('footer-visible');
-      await check(page.locator('[data-t="footer-app-version"]').first()).toBeVisible();
+      const footerVersion = page.locator('[data-t="footer-app-version"]').first();
+      await check(footerVersion).toBeAttached();
+      if (!(await footerVersion.isVisible())) {
+        const aboutToggle = page.locator('.civ-about-toggle').first();
+        if (await aboutToggle.isVisible()) await aboutToggle.click();
+      }
+      await check(footerVersion).toBeVisible();
       diagnostics.phase('footer-version');
-      const actualVersion = await page.locator('[data-t="footer-app-version"]').first().textContent();
+      const actualVersion = await footerVersion.textContent();
       diagnostics.phase('footer-build');
       const actualBuild = await page.locator('[data-t="footer-build"]').first().textContent();
       diagnostics.phase('footer-assert');
