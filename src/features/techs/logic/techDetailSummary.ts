@@ -51,16 +51,57 @@ export function buildTechHeroHighlight(tech: Tech, entries: readonly TechEffectE
   return { label: '目录覆盖', value: `文明 ${validCivCount}/${totalCivCount}` };
 }
 
-export function buildTechHeroShortEffect(tech: Tech, entries: readonly TechEffectEntry[]): string {
-  if (tech.id === 34) return '';
+function buildStructuredTechHeroShortEffect(tech: Tech, entries: readonly TechEffectEntry[]): string {
   if (tech.id === BLOODLINES_TECH_ID) return '骑乘单位生命值 +20。';
   if (tech.id === WHEELBARROW_TECH_ID || tech.id === HAND_CART_TECH_ID) return '村民与骡车移速 ×1.10；另有村民运载量提升说明。';
-  if (tech.id === REDEMPTION_TECH_ID) return '本项改变招降范围和条件，详见游戏说明。';
   if (entries.length === 1 && entries[0]!.kind === 'base' && tech.id !== THUMB_RING_TECH_ID) {
     const clause = effectClause(entries[0]!.parts, (text) => techEffectText(tech.id, text));
     if (clause && clause.length <= 42) return `${clause}。`;
   }
   return '';
+}
+
+export function normalizeTechHeroDescription(text: string): string {
+  return text
+    .split('\n')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export type TechHeroEffectKind = 'structured' | 'description' | 'approximate' | 'boundary';
+
+export interface TechHeroEffectLead {
+  readonly kind: TechHeroEffectKind;
+  readonly badge: string;
+  readonly text: string;
+}
+
+export function buildTechHeroEffectLead(tech: Tech, entries: readonly TechEffectEntry[]): TechHeroEffectLead {
+  const structured = buildStructuredTechHeroShortEffect(tech, entries);
+  if (structured) return { kind: 'structured', badge: '结构化效果', text: structured };
+  if (tech.id === SPIES_TECH_ID) {
+    return {
+      kind: 'boundary',
+      badge: '游戏说明 · 资料边界',
+      text: '间谍按敌方村民人数计费，叛徒按模式单独计费。当前版本的游戏说明不完整。',
+    };
+  }
+  const text = normalizeTechHeroDescription(tech.desc);
+  if (tech.id === THUMB_RING_TECH_ID) {
+    return {
+      kind: 'approximate',
+      badge: '游戏内说明（近似）',
+      text: `${text} 精确攻击间隔以「效果与依据」中的系数为准。`,
+    };
+  }
+  return { kind: 'description', badge: '游戏说明', text };
+}
+
+export function buildTechHeroShortEffect(tech: Tech, entries: readonly TechEffectEntry[]): string {
+  return buildTechHeroEffectLead(tech, entries).text;
 }
 
 export interface TechEffectHighlightTile {

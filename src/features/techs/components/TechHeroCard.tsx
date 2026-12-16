@@ -9,7 +9,8 @@ import { Icon } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { TreeSummaryReturn } from '../../../shared/ui/TreeSummaryReturn';
 import { NumWrappedText } from '../../../shared/ui/widgets';
-import { buildTechHeroHighlight, buildTechHeroShortEffect, SPIES_TECH_ID, techAgeTagLabel } from '../logic/techDetailSummary';
+import { buildTechHeroEffectLead, buildTechHeroHighlight, SPIES_TECH_ID, techAgeTagLabel } from '../logic/techDetailSummary';
+import { TechHeroEffectLead } from './TechHeroEffectLead';
 
 export interface TechHeroCardProps {
   readonly tech: Tech;
@@ -42,7 +43,7 @@ export function TechHeroCard({
 }: TechHeroCardProps) {
   const mark = techTypeMark(tech.type);
   const ageLabel = techAgeTagLabel(tech);
-  const shortEffect = buildTechHeroShortEffect(tech, entries);
+  const effectLead = buildTechHeroEffectLead(tech, entries);
   const highlight = buildTechHeroHighlight(tech, entries, validCivCount, totalCivCount);
   const buildingOwned = Boolean(building && selectedCiv && building.civs.includes(selectedCiv));
   const buildingHref = building ? (buildingOwned ? `/building/${building.id}?civ=${encodeURIComponent(selectedCiv)}` : `/building/${building.id}`) : null;
@@ -74,11 +75,7 @@ export function TechHeroCard({
       summary={
         <>
           {aliases.length > 0 && <p className="td-aka">又名：{aliases.join('、')}</p>}
-          {shortEffect && (
-            <p className="td-hero-lead">
-              <NumWrappedText text={shortEffect} />
-            </p>
-          )}
+          <TechHeroEffectLead key={tech.id} techId={tech.id} lead={effectLead} />
         </>
       }
       tags={

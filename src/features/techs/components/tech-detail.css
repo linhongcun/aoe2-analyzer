@@ -76,13 +76,6 @@
   font-size: 13px;
 }
 
-#tech .td-hero-lead {
-  margin: 8px 0 0;
-  color: var(--color-text-2);
-  font-size: 15px;
-  font-weight: 500;
-}
-
 #tech .td-tags {
   display: flex;
   flex-wrap: wrap;
@@ -262,7 +255,7 @@
   outline-offset: 2px;
 }
 
-/* 两栏主网格：桌面 860 / 20 / 320，961–1100 右栏 304 / 间距 16，<= 960 单栏条件提前 */
+/* 两栏主网格：桌面 860 / 20 / 320，961–1100 右栏 304 / 间距 16，<= 960 单栏效果提前 */
 #tech .ds-shell > nav.detail-chapters {
   z-index: 12;
 }
@@ -292,15 +285,14 @@
   #tech .ds-grid.has-aside {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: none;
+    grid-template-rows: none;
   }
   #tech .ds-grid.has-aside > .ds-main,
+  #tech .ds-grid.has-aside > .ds-main-rest,
   #tech .ds-grid.has-aside > .ds-aside {
     grid-area: auto;
   }
-  #tech .ds-grid.is-tech-order > .ds-aside {
-    order: -1;
-  }
-  #tech .ds-aside-sticky {
+  #tech .td-research .td-research-card {
     position: static;
   }
   #tech .dh-hero-content > .dh-hero-body {
@@ -326,7 +318,7 @@
 }
 
 @media (max-height: 740px) {
-  #tech .ds-aside-sticky {
+  #tech .td-research .td-research-card {
     position: static;
   }
 }
@@ -336,6 +328,39 @@
     grid-template-columns: 64px minmax(0, 1fr);
     gap: var(--space-3);
     padding: 14px 13px;
+  }
+  #tech .dh-hero-content > .dh-hero-body > .dh-media {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+  #tech .dh-hero-content > .dh-hero-body > .dh-main {
+    display: contents;
+  }
+  #tech .dh-main > h1 {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #tech .dh-main > .td-en {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  #tech .dh-main > .td-aka {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  #tech .dh-hero.no-media .dh-main > h1,
+  #tech .dh-hero.no-media .dh-main > .td-en,
+  #tech .dh-hero.no-media .dh-main > .td-aka {
+    grid-column: 1;
+  }
+  #tech .dh-main > .td-hero-lead-block,
+  #tech .dh-main > .td-tags,
+  #tech .dh-hero-content > .dh-hero-body > .dh-actions {
+    grid-column: 1 / -1;
+  }
+  #tech .td-hero-stats {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 8px;
   }
   #tech .dh-hero .td-icon {
     width: 64px;
@@ -347,8 +372,7 @@
   #tech h2 {
     font-size: 19px;
   }
-  #tech .td-section,
-  #tech .td-research-card {
+  #tech #tech-research {
     padding: 16px;
   }
 }
@@ -358,7 +382,19 @@
     gap: 6px;
   }
   #tech .td-hero-stats {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 8px;
+  }
+  #tech .td-hero-stat {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: 6px;
+    padding: 8px;
+  }
+  #tech .td-hero-stat-key {
+    grid-column: 1 / -1;
   }
 }
 
@@ -384,7 +420,7 @@
   justify-content: space-between;
   gap: 8px 12px;
   margin-top: var(--space-4);
-  padding-top: var(--space-3);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--color-line);
 }
 
@@ -429,6 +465,35 @@
 
 #tech .td-link-btn:hover {
   background: var(--color-link-soft);
+}
+
+/* 合并进效果卡的中英文游戏说明 */
+#tech .td-notes-inline > p.desc,
+#tech section#tech-notes > p.desc,
+#tech .td-truncated-source p.desc {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+#tech .td-truncated-warning {
+  color: var(--color-warn);
+}
+
+#tech .td-notes-inline > p.desc + p.td-kicker,
+#tech section#tech-notes > p.desc + p.td-kicker {
+  margin-top: 8px;
+}
+
+#tech .td-notes-inline .detail-section,
+#tech section#tech-notes > .detail-section {
+  margin-top: 20px;
+}
+
+#tech .td-truncated-source {
+  margin-top: 12px;
 }
 
 /* URL 错误横幅 */
