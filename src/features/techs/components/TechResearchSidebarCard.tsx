@@ -290,13 +290,15 @@ export function TechResearchSidebarCard({
           ) : null}
         </div>
 
-        <div className="td-side-block td-side-tool" data-t="sidebar-tool-cta">
-          <p className="td-side-label">用工具继续研究</p>
-          <button type="button" className="ds-cta-primary td-side-cta-btn" onClick={selectedCiv || !hasEntries ? onToolCta : focusCivPicker}>
-            <span>{toolCtaLabel}</span>
-            <Icon name="arrow-right" />
-          </button>
-        </div>
+        {hasEntries && (
+          <div className="td-side-block td-side-tool" data-t="sidebar-tool-cta">
+            <p className="td-side-label">用工具继续研究</p>
+            <button type="button" className="ds-cta-primary td-side-cta-btn" onClick={selectedCiv ? onToolCta : focusCivPicker}>
+              <span>{toolCtaLabel}</span>
+              <Icon name="arrow-right" />
+            </button>
+          </div>
+        )}
 
         {building && (
           <div className="td-side-block td-side-place" data-t="catalog-place">

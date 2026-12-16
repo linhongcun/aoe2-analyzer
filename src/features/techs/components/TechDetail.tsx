@@ -1,9 +1,10 @@
 import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { civByEn, civs } from '../../../data';
+import { civByEn, civs, type Core } from '../../../data';
 import { TECH_AKA } from '../../../data/aliases';
 import { classifyTechDataConsumption } from '../../../domain/techDetailCost';
 import { techTypeMark } from '../../../domain/techDetailView';
+import type { Tech } from '../../../domain/types';
 import { TechReleaseBadge } from '../../../shared/ui/art';
 import { CivAvailability } from '../../../shared/ui/CivAvailability';
 import { DetailSource } from '../../../shared/ui/DetailBlocks';
@@ -30,6 +31,66 @@ import { TechResearchSidebarCard } from './TechResearchSidebarCard';
 import { useTechDetailController } from './useTechDetailController';
 import '../../../shared/ui/detailHeaderChips.css';
 import './tech-detail.css';
+
+interface TechNotesContentProps {
+  readonly tech: Tech;
+  readonly core: Core;
+  readonly ageTech: 101 | 102 | 103 | null;
+  readonly affectsHref: string;
+}
+
+function TechNotesContent({ tech, core, ageTech, affectsHref }: TechNotesContentProps) {
+  if (tech.id === 408) {
+    return (
+      <>
+        <p className="desc" data-t="spies-dynamic-note">
+          目录列出的是单价。间谍按敌方村民人数计费，叛徒按模式单独计费，无法给出固定总价。
+        </p>
+        <details className="td-source td-truncated-source" data-t="spies-truncated-source">
+          <summary>
+            <Icon name="chevron-right" />
+            <span>查看残缺原文</span>
+          </summary>
+          <p className="td-kicker td-truncated-warning">当前版本的中英文原文均有截断。</p>
+          <p className="desc">
+            <Linked text={tech.desc} nl wrapNums />
+          </p>
+          <p className="td-kicker" lang="en">
+            {tech.descEn.replace(/\n/g, ' ')}
+          </p>
+        </details>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {tech.desc.trim() && (
+        <>
+          <p className="desc">
+            <Linked text={tech.desc} nl wrapNums />
+          </p>
+          <p className="td-kicker" lang="en">
+            {tech.descEn.replace(/\n/g, ' ')}
+          </p>
+        </>
+      )}
+      {tech.id === 437 && (
+        <p className="note">
+          上方百分比为游戏内近似说明；请按具体规则的精确间隔系数阅读。
+          <Link className="community-tool-entry" to={`/tech/${tech.id}${affectsHref}`}>
+            查看精确间隔与DE来源
+          </Link>
+        </p>
+      )}
+      {(tech.id === 45 || tech.id === 46) && <ConversionTechLink />}
+      <MarketFeeTechLinks techId={tech.id} />
+      {tech.id === 93 && <BallisticsBoundaryNote techs={core.techs} />}
+      {ageTech !== null && <AgeBuildingRequirements techId={ageTech} buildings={core.buildings} />}
+      {tech.id === 884 && <ChargeAttack710 />}
+    </>
+  );
+}
 
 export default function TechDetail() {
   const { id = '' } = useParams();
@@ -94,13 +155,21 @@ export default function TechDetail() {
       ? [{ kind: 'button' as const, id: 'tech-population-changes', label: '人口空间', onClick: () => ctrl.jumpToChapter('population') }]
       : []),
     ...(ctrl.rawEntries.length > 0 ? [{ kind: 'button' as const, id: 'affects', label: '作用对象', onClick: () => ctrl.jumpToChapter('affects') }] : []),
-    ...(ctrl.hasNotes ? [{ kind: 'button' as const, id: 'tech-notes', label: '说明', onClick: () => ctrl.jumpToChapter('notes') }] : []),
+    ...(ctrl.rawEntries.length > 0 && ctrl.hasNotes
+      ? [{ kind: 'button' as const, id: 'tech-notes', label: '说明', onClick: () => ctrl.jumpToChapter('notes') }]
+      : []),
     { kind: 'button', id: 'tech-links', label: '研究关系', onClick: () => ctrl.jumpToChapter('links') },
     { kind: 'button', id: 'tech-civs', label: '文明', onClick: () => ctrl.jumpToChapter('civs') },
     { kind: 'button', id: 'tech-history', label: '更新资料', onClick: () => ctrl.jumpToChapter('history') },
   ];
 
   const conflictCivObjs = ctrl.conflictCivs.map((en) => civByEn(en)).filter((c): c is NonNullable<typeof c> => Boolean(c));
+  const notesContent = <TechNotesContent tech={tech} core={core} ageTech={ctrl.ageTech} affectsHref={ctrl.affectsHref} />;
+  const mergedNotesContent = (
+    <div className="td-notes-inline" id="tech-notes">
+      {notesContent}
+    </div>
+  );
 
   return (
     <section id="tech" className="pane td">
@@ -145,7 +214,7 @@ export default function TechDetail() {
             </div>
           ) : undefined
         }
-        mobileOrder="aside-first"
+        mobileOrder="main-first"
         asideStickyMode="self"
         aside={
           <TechResearchSidebarCard
@@ -172,22 +241,24 @@ export default function TechDetail() {
         }
         asideLabel="研究条件"
         main={
+          <TechEffectsSection
+            tech={tech}
+            entries={ctrl.rawEntries}
+            units={core.units}
+            unitById={core.unitById}
+            fam={core.fam}
+            techs={core.techs}
+            allGroupCount={ctrl.allGroupCount}
+            scopeGroupCount={ctrl.scopeGroupCount}
+            civZh={ctrl.selectedCiv ? (civByEn(ctrl.selectedCiv)?.zh ?? ctrl.selectedCiv) : null}
+            hasPartialPreview={Boolean(ctrl.costChanges || ctrl.popChanges)}
+            hasNotes={ctrl.hasNotes}
+            onJumpNotes={() => ctrl.jumpToChapter('notes')}
+            notesContent={ctrl.rawEntries.length === 0 ? mergedNotesContent : undefined}
+          />
+        }
+        mainRest={
           <>
-            <TechEffectsSection
-              tech={tech}
-              entries={ctrl.rawEntries}
-              units={core.units}
-              unitById={core.unitById}
-              fam={core.fam}
-              techs={core.techs}
-              allGroupCount={ctrl.allGroupCount}
-              scopeGroupCount={ctrl.scopeGroupCount}
-              civZh={ctrl.selectedCiv ? (civByEn(ctrl.selectedCiv)?.zh ?? ctrl.selectedCiv) : null}
-              hasPartialPreview={Boolean(ctrl.costChanges || ctrl.popChanges)}
-              hasNotes={ctrl.hasNotes}
-              onJumpNotes={() => ctrl.jumpToChapter('notes')}
-            />
-
             {ctrl.costChanges && (
               <TechCostChanges key={tech.id} view={ctrl.costChanges} unitById={core.unitById} buildingById={core.buildingById} techById={core.techById} />
             )}
@@ -235,32 +306,10 @@ export default function TechDetail() {
               />
             )}
 
-            {ctrl.hasNotes && (
+            {ctrl.rawEntries.length > 0 && ctrl.hasNotes && (
               <section className="td-section ds-panel" id="tech-notes" aria-label={tech.id === 437 ? '游戏内说明（近似）' : '游戏说明'}>
                 <h2 tabIndex={-1}>{tech.id === 437 ? '游戏内说明（近似）' : '游戏说明'}</h2>
-                {tech.desc.trim() && (
-                  <>
-                    <p className="desc">
-                      <Linked text={tech.desc} nl />
-                    </p>
-                    <p className="td-kicker" lang="en">
-                      {tech.descEn.replace(/\n/g, ' ')}
-                    </p>
-                  </>
-                )}
-                {tech.id === 437 && (
-                  <p className="note">
-                    上方百分比为游戏内近似说明；请按具体规则的精确间隔系数阅读。
-                    <Link className="community-tool-entry" to={`/tech/${tech.id}${ctrl.affectsHref}`}>
-                      查看精确间隔与DE来源
-                    </Link>
-                  </p>
-                )}
-                {(tech.id === 45 || tech.id === 46) && <ConversionTechLink />}
-                <MarketFeeTechLinks techId={tech.id} />
-                {tech.id === 93 && <BallisticsBoundaryNote techs={core.techs} />}
-                {ctrl.ageTech !== null && <AgeBuildingRequirements techId={ctrl.ageTech} buildings={core.buildings} />}
-                {tech.id === 884 && <ChargeAttack710 />}
+                {notesContent}
               </section>
             )}
 

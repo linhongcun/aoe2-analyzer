@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { TechEffectEntry } from '../../../domain/techDetailView';
 import { browseAffected, browseGroupCount, effectClause, thumbRingSourceSentence } from '../../../domain/techDetailView';
 import { ARMC_CLASS_NOTE } from '../../../domain/affects';
@@ -7,7 +8,7 @@ import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { techEffectText } from '../techEffectText';
-import { buildTechEffectHighlights, buildWheelbarrowCarryNote, REDEMPTION_TECH_ID, techZhByEn, THUMB_RING_TECH_ID } from '../logic/techDetailSummary';
+import { buildTechEffectHighlights, buildWheelbarrowCarryNote, techZhByEn, THUMB_RING_TECH_ID } from '../logic/techDetailSummary';
 import { ThumbRingEffectText } from './ThumbRingEffectText';
 
 export interface TechEffectsSectionProps {
@@ -23,6 +24,7 @@ export interface TechEffectsSectionProps {
   readonly hasPartialPreview: boolean;
   readonly hasNotes: boolean;
   readonly onJumpNotes: () => void;
+  readonly notesContent?: ReactNode;
 }
 
 function sourceRuleText(clause: string, rofVs: readonly number[] | undefined): string {
@@ -48,6 +50,7 @@ export function TechEffectsSection({
   hasPartialPreview,
   hasNotes,
   onJumpNotes,
+  notesContent,
 }: TechEffectsSectionProps) {
   const badgeText = entries.length > 0 ? '结构化效果' : hasPartialPreview ? '局部预览' : '文字说明';
   const highlights = buildTechEffectHighlights(tech, entries, allGroupCount, scopeGroupCount, civZh);
@@ -104,15 +107,7 @@ export function TechEffectsSection({
           })}
         </div>
       ) : (
-        <div className="td-text-only-box ds-subcard" data-t="effect-text-only">
-          <p>
-            {tech.id === REDEMPTION_TECH_ID
-              ? '本项改变招降范围和条件，详见游戏说明。'
-              : hasPartialPreview
-                ? '以下展示可核对的局部样本，完整说明请查看游戏说明。'
-                : '暂未收录结构化作用名单，请查看游戏说明。'}
-          </p>
-        </div>
+        notesContent
       )}
 
       {carryNote && (
@@ -157,12 +152,18 @@ export function TechEffectsSection({
       )}
 
       <div className="td-section-foot">
-        <span className="td-kicker">
+        <span className="td-kicker" data-t="effect-coverage-note">
           <span className="num nw">{`DE ${DATA_SOURCES.patch?.build ?? ''}`}</span>
           {' · '}
-          {entries.length > 0 ? <span className="num nw">{`${entries.length} 条效果规则`}</span> : <span>仅文字说明</span>}
+          {entries.length > 0 ? (
+            <span className="num nw">{`${entries.length} 条效果规则`}</span>
+          ) : hasPartialPreview ? (
+            <span>仅展示部分样本</span>
+          ) : (
+            <span>暂无结构化作用名单</span>
+          )}
         </span>
-        {hasNotes && (
+        {entries.length > 0 && hasNotes && (
           <button type="button" className="td-link-btn" onClick={onJumpNotes}>
             查看游戏说明
           </button>
