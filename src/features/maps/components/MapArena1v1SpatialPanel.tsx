@@ -10,7 +10,6 @@ export interface MapArena1v1SpatialPanelProps {
   readonly model: MapPhysicalModel;
   readonly seed: DistanceTier;
   readonly calibration: MapCalibrationSummary;
-  readonly onJumpToProvenance?: () => void;
 }
 
 interface SpatialItem {
@@ -42,7 +41,7 @@ function kindMeta(kind: MapDualReadoutKind): { readonly cls: string; readonly pi
   return { cls: 'is-unknown', pillCls: 'map-wb-pill-neutral', icon: 'info', text: '未采样' };
 }
 
-export function MapArena1v1SpatialPanel({ model, seed, calibration, onJumpToProvenance }: MapArena1v1SpatialPanelProps) {
+export function MapArena1v1SpatialPanel({ model, seed, calibration }: MapArena1v1SpatialPanelProps) {
   const seedLabel = formatSeedLabel(seed);
   const tierLabels = getQuantileTierLabels(calibration.state);
   const d = model.distances;
@@ -145,15 +144,6 @@ export function MapArena1v1SpatialPanel({ model, seed, calibration, onJumpToProv
           </section>
         ))}
       </div>
-      {onJumpToProvenance && calibration.sampleMatchCount > 0 && (
-        <button type="button" className="map-spatial-anchor-btn" data-testid="map-spatial-jump-provenance" onClick={onJumpToProvenance}>
-          <span>
-            查看本档 <span className="num nw">{formatMapInt(calibration.sampleMatchCount)} 局</span>极值{' '}
-            <span className="num nw">min–max</span> 与官方录像溯源清单
-          </span>
-          <Icon name="arrow-right" className="ic map-wb-inline-ic" />
-        </button>
-      )}
     </section>
   );
 }

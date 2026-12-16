@@ -7,12 +7,29 @@
   border-color: var(--color-accent-border);
 }
 
-/* 行 0：对局规模与条件站位 */
+/* 行 0：对局规模、条件站位与距离档位 */
 .map-wb-size-row {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-items: end;
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-line);
+  gap: 10px;
+  align-items: start;
+  min-width: 0;
+}
+.map-wb-size-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  min-width: 0;
+}
+.map-wb-size-heading {
+  margin: 0;
+  border-radius: var(--radius-sm);
+}
+.map-wb-size-label-row .map-wb-pill {
+  min-height: 20px;
+  padding: 1px 7px;
+  line-height: 1.35;
 }
 .map-wb-size-seg button {
   display: flex;
@@ -223,8 +240,23 @@
 .map-wb-scope-note { margin-top: var(--space-5); }
 
 /* 容器查询断点统一置于文件末尾（Issue 1995） */
-@container map-wb (min-width: 541px) {
-  .map-wb-size-row { grid-template-columns: minmax(0, 1.45fr) auto; }
-  .map-wb-size-row.has-role-choice { grid-template-columns: minmax(0, 1.45fr) minmax(210px, 0.85fr); }
-  .map-wb-role-readonly { justify-content: flex-end; min-height: 48px; }
+@container map-wb (min-width: 660px) {
+  .map-wb-size-row { grid-template-columns: minmax(274px, 4fr) minmax(178px, 3fr); gap: 12px; }
+  .map-wb-size-row:not(.has-seed-choice) { grid-template-columns: minmax(274px, 4fr); }
+  .map-wb-size-row.has-role-choice { grid-template-columns: minmax(274px, 4fr) minmax(116px, 1.7fr) minmax(178px, 3fr); }
+}
+
+@container map-wb (max-width: 659px) {
+  .map-wb-size-row.has-role-choice { grid-template-columns: minmax(106px, 2fr) minmax(152px, 3fr); }
+  .map-wb-size-row.has-role-choice .map-wb-field-size { grid-column: 1 / -1; }
+  .map-wb-size-row:not(.has-role-choice) .map-wb-field-seed {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  .map-wb-seg button,
+  .map-wb-size-seg button,
+  .map-wb-role-seg button,
+  .map-wb-seed-seg button { min-height: 44px; }
 }

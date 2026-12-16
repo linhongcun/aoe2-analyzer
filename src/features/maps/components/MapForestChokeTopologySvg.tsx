@@ -146,15 +146,7 @@ export function MapForestChokeTopologySvg({
     <TopoCardShell
       headId={`map-bf-topo-head-${model.mapId}`}
       title="2D 树海与林间隘口拓扑图"
-      pill={
-        <>
-          <span className="num nw">{model.matchSize}</span> ·{' '}
-          <span className="num nw">
-            {model.topology.widthTiles}×{model.topology.heightTiles}
-          </span>{' '}
-          · {roleZh}
-        </>
-      }
+      pill={<>{roleZh}</>}
       svgRole="group"
       titleId={`map-bf-topo-title-${model.mapId}-${model.matchSize}`}
       svgTitle={`${model.name} ${model.matchSize} 树海与林间隘口 2D 拓扑图`}
@@ -261,7 +253,7 @@ export function MapForestChokeTopologySvg({
           onClick={() => onSelectRoute(layout.relicPrimaryRouteId!)}
           onKeyDown={(e) => onActivateKey(e, () => onSelectRoute(layout.relicPrimaryRouteId!))}
         >
-          <circle cx={TOPO_VIEWBOX_SIZE / 2} cy={TOPO_VIEWBOX_SIZE / 2} r="36" fill="transparent" />
+          <rect x={TOPO_VIEWBOX_SIZE / 2 - 34} y={TOPO_VIEWBOX_SIZE / 2 - 34} width="68" height="68" fill="transparent" />
           {layout.relics.map((pt, i) => (
             <path
               key={`relic-${i}`}
@@ -285,7 +277,7 @@ export function MapForestChokeTopologySvg({
         const textCls = isSoloSelf ? 'map-bf-node-text-solo-self' : `map-multi-node-text-${suffix}`;
         const inner = (
           <>
-            {node.boundRouteId && <circle cx={node.tc.x} cy={node.tc.y} r="24" fill="transparent" />}
+            {node.boundRouteId && <rect x={node.tc.x - 32} y={node.tc.y - 32} width="64" height="64" fill="transparent" />}
             {node.isSelf &&
               (isPocket ? (
                 <circle cx={node.tc.x} cy={node.tc.y} r="15.5" className="map-multi-self-ring" />

@@ -2,9 +2,24 @@
 .map-wb-spatial-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  gap: 10px;
   align-items: start;
-  margin-top: var(--space-5);
+  margin-top: 0;
+}
+.map-wb-spatial-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.map-topo-card {
+  padding: 12px;
+  gap: var(--space-2);
+}
+.map-topo-figure-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
 }
 .map-topo-frame {
   width: 100%;
@@ -208,29 +223,12 @@
   color: var(--color-muted);
   line-height: 1.45;
 }
-.map-spatial-anchor-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-2);
-  color: var(--color-link);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: left;
-  white-space: normal;
-  cursor: pointer;
-}
-.map-spatial-anchor-btn:hover { background: var(--color-link-soft); border-color: var(--color-link); }
-
 /* 容器查询断点置于文件末尾（Issue 1995）：消除 901px 单列下拓扑误吸顶。 */
 @container map-wb (min-width: 660px) {
-  .map-wb-spatial-grid { grid-template-columns: 1.06fr 0.94fr; }
-  .map-topo-card { position: sticky; top: calc(var(--nav-h) + 12px); }
+  .map-wb-spatial-grid {
+    grid-template-columns: 1.06fr 0.94fr;
+    gap: var(--space-4);
+  }
+  .map-wb-spatial-side { gap: var(--space-4); }
+  .map-topo-card { gap: 10px; position: sticky; top: calc(var(--nav-h) + 66px); }
 }

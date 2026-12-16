@@ -15,6 +15,7 @@ import { MapForestChokeEcoMiniCards, MapForestChokePhysicalSlot } from './MapFor
 import { MapForestChokeRmsPlaceholder } from './MapForestChokeRmsPlaceholder';
 import { MapForestChokeRoutesPanel } from './MapForestChokeRoutesPanel';
 import { MapForestChokeTopologySvg } from './MapForestChokeTopologySvg';
+import type { MapSpatialRenderer, MapWorkbenchLayoutRenderer } from './MapWorkbenchLayout';
 import { MapZoneLedger } from './MapZoneLedger';
 
 interface MapForestChokeWorkbenchBodyProps {
@@ -23,7 +24,9 @@ interface MapForestChokeWorkbenchBodyProps {
   readonly actions: MapWorkbenchActions;
   readonly calibration: MapCalibrationSummary;
   readonly zoneSummary: MapZoneResourceSummary;
-  readonly onJumpToProvenance?: () => void;
+  readonly renderLayout?: MapWorkbenchLayoutRenderer;
+  readonly renderSpatial?: MapSpatialRenderer;
+  readonly herdChoice?: ReactNode;
 }
 
 const renderForestEcoMiniCards = (props: MapSpecificPhysicalSlotProps) => <MapForestChokeEcoMiniCards {...props} />;
@@ -36,7 +39,9 @@ export function MapForestChokeWorkbenchBody({
   actions,
   calibration,
   zoneSummary,
-  onJumpToProvenance,
+  renderLayout,
+  renderSpatial,
+  herdChoice,
 }: MapForestChokeWorkbenchBodyProps) {
   const isRmsOnly = calibration.state === 'rms_only';
 
@@ -79,53 +84,71 @@ export function MapForestChokeWorkbenchBody({
             ]),
       ];
 
-  return (
+  const topology =
+    !isRmsOnly && topoLayout ? (
+      <MapForestChokeTopologySvg
+        model={model}
+        role={state.role}
+        seed={state.seed}
+        calibration={calibration}
+        layout={topoLayout}
+        activeCard={activeCard}
+        onSelectRoute={actions.selectRoute}
+      />
+    ) : null;
+  const panel =
+    !isRmsOnly && topoLayout ? (
+      <MapForestChokeRoutesPanel
+        model={model}
+        role={state.role}
+        seed={state.seed}
+        calibration={calibration}
+        cards={routeCards}
+        activeRouteId={activeCard?.primaryRouteId ?? state.route}
+        onSelectRoute={actions.selectRoute}
+      />
+    ) : null;
+  const spatial = isRmsOnly ? (
+    <MapForestChokeRmsPlaceholder model={model} calibration={calibration} onSwitchTo4v4={() => actions.switchSize('4v4')} />
+  ) : topology && panel ? (
+    renderSpatial ? (
+      renderSpatial(topology, panel, 'forest')
+    ) : (
+      <div className="map-wb-spatial-grid">
+        {topology}
+        {panel}
+      </div>
+    )
+  ) : null;
+
+  const rest = (
     <>
-      {isRmsOnly ? (
-        <MapForestChokeRmsPlaceholder model={model} calibration={calibration} onSwitchTo4v4={() => actions.switchSize('4v4')} />
-      ) : (
-        <>
-          {topoLayout && (
-            <div className="map-wb-spatial-grid">
-              <MapForestChokeTopologySvg
-                model={model}
-                role={state.role}
-                seed={state.seed}
-                calibration={calibration}
-                layout={topoLayout}
-                activeCard={activeCard}
-                onSelectRoute={actions.selectRoute}
-              />
-              <MapForestChokeRoutesPanel
-                model={model}
-                role={state.role}
-                seed={state.seed}
-                calibration={calibration}
-                cards={routeCards}
-                activeRouteId={activeCard?.primaryRouteId ?? state.route}
-                onSelectRoute={actions.selectRoute}
-                onJumpToProvenance={onJumpToProvenance}
-              />
-            </div>
-          )}
-          <MapBaseStatsSection
-            model={model}
-            role={state.role}
-            seed={state.seed}
-            calibration={calibration}
-            sectionTitle="黑森林基地资源距离、主金方位与林道隘口实测"
-            renderGoldExposureExtra={renderForestEcoMiniCards}
-            renderSpecificSlot={renderForestPhysicalSlot}
-          />
-        </>
+      {!isRmsOnly && (
+        <MapBaseStatsSection
+          model={model}
+          role={state.role}
+          seed={state.seed}
+          calibration={calibration}
+          sectionTitle="黑森林基地资源距离、主金方位与林道隘口实测"
+          renderGoldExposureExtra={renderForestEcoMiniCards}
+          renderSpecificSlot={renderForestPhysicalSlot}
+        />
       )}
 
-      <MapZoneLedger model={model} zoneSummary={zoneSummary} calibration={calibration} />
+      <MapZoneLedger model={model} zoneSummary={zoneSummary} calibration={calibration} herdChoice={herdChoice} />
 
       <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-wb-forest-scope-note">
         <Icon name="info" className="ic map-wb-inline-ic" />
         <span>{scopeNoteContent}</span>
       </div>
+    </>
+  );
+
+  if (renderLayout) return <>{renderLayout({ spatial, rest })}</>;
+  return (
+    <>
+      {spatial}
+      {rest}
     </>
   );
 }

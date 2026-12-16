@@ -212,14 +212,14 @@
 
 .map-nomad-kpi-3 {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
   gap: var(--space-2);
   margin: 0;
   min-width: 0;
 }
 .map-nomad-fish-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(208px, 1fr));
   gap: var(--space-2);
   min-width: 0;
 }
@@ -264,12 +264,8 @@
 /* 容器查询断点：严格置于文件末尾（Issue 1998，不碰 .map-zone-grid grid-template-columns）。 */
 @container map-wb (min-width: 460px) {
   .map-nomad-close-grid,
-  .map-nomad-kv-grid,
-  .map-nomad-fish-split {
+  .map-nomad-kv-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .map-nomad-kpi-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @container map-wb (min-width: 660px) {

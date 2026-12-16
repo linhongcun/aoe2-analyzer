@@ -6,7 +6,6 @@ import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummar
 import { formatMapTiles1, getQuantileTierLabels } from '../../../domain/mapMetricFormat';
 import type { DistanceTier, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import { getSpatialRoute } from '../../../domain/mapSpatial';
-import { Icon } from '../../../shared/ui/Icon';
 import { buildNomadTopologyLayout } from '../mapNomadTopologyLayout';
 import { MapDualMetricReadout } from './MapDualMetricReadout';
 import { TopoCardShell, TopoLabelLayer, TopoScaleBar } from './MapTopologySvgBase';
@@ -15,10 +14,9 @@ export interface MapNomadTopologySvgProps {
   readonly model: MapPhysicalModel;
   readonly seed: DistanceTier;
   readonly calibration: MapCalibrationSummary;
-  readonly onJumpToProvenance?: () => void;
 }
 
-export function MapNomadTopologySvg({ model, seed, calibration, onJumpToProvenance }: MapNomadTopologySvgProps) {
+export function MapNomadTopologySvg({ model, seed, calibration }: MapNomadTopologySvgProps) {
   const layout = buildNomadTopologyLayout(model, seed);
   if (!layout) return null;
 
@@ -59,27 +57,16 @@ export function MapNomadTopologySvg({ model, seed, calibration, onJumpToProvenan
           </span>
         </div>
       </div>
-      {onJumpToProvenance && (
-        <button
-          type="button"
-          className="map-spatial-anchor-btn"
-          data-testid="map-nomad-topo-provenance-btn"
-          onClick={onJumpToProvenance}
-        >
-          <span>查看全部 min–max 极值口径与 {calibration.sampleMatchCount} 局官方录像溯源清单</span>
-          <Icon name="chevron-down" className="ic map-wb-inline-ic" />
-        </button>
-      )}
     </div>
   );
 
   return (
     <TopoCardShell
       headId="map-nomad-topo-head"
-      title={`标准游牧 ${model.matchSize} 环海陆岛统计拓扑`}
+      title="环海陆岛统计拓扑"
       pill={
         <>
-          <span className="num nw">{tierLabels.tierCode[seed]}</span> 档 · <span className="num nw">{layout.actualGridDim}×{layout.actualGridDim}</span>
+          <span className="num nw">{tierLabels.tierCode[seed]}</span> 档
         </>
       }
       svgRole="img"

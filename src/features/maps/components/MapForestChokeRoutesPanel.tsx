@@ -26,7 +26,6 @@ interface MapForestChokeRoutesPanelProps {
   readonly cards: readonly ForestChokeRouteCard[];
   readonly activeRouteId: MapSpatialRouteId | null;
   readonly onSelectRoute: (routeId: MapSpatialRouteId) => void;
-  readonly onJumpToProvenance?: () => void;
 }
 
 export function MapForestChokeRoutesPanel({
@@ -37,7 +36,6 @@ export function MapForestChokeRoutesPanel({
   cards,
   activeRouteId,
   onSelectRoute,
-  onJumpToProvenance,
 }: MapForestChokeRoutesPanelProps) {
   const headId = `map-bf-routes-head-${model.mapId}`;
   const rolePillZh = model.matchSize === '1v1' ? '1v1 单人' : model.matchSize === '2v2' ? '双边家' : role === 'pocket' ? '内家' : '边家';
@@ -217,16 +215,6 @@ export function MapForestChokeRoutesPanel({
           );
         })}
       </div>
-
-      {onJumpToProvenance && calibration.sampleMatchCount > 0 && (
-        <button type="button" className="map-spatial-anchor-btn" data-testid="map-spatial-jump-provenance" onClick={onJumpToProvenance}>
-          <span>
-            查看本档 <span className="num nw">{formatMapInt(calibration.sampleMatchCount)} 局</span>极值{' '}
-            <span className="num nw">min–max</span> 与官方录像溯源清单
-          </span>
-          <Icon name="arrow-right" className="ic map-wb-inline-ic" />
-        </button>
-      )}
     </section>
   );
 }

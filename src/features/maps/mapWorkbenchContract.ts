@@ -29,6 +29,6 @@ export interface MapPhysicalWorkbenchProps {
   readonly provenanceOpen?: boolean;
   readonly onProvenanceOpenChange?: (open: boolean) => void;
   readonly provenanceDetailsRef?: RefObject<HTMLDetailsElement>;
-  /** 窄屏在条件条下方直显的沙盘去向卡槽。 */
-  readonly mobileAfterControls?: ReactNode;
+  /** 窄屏在地形与空间距离区之后直显的沙盘去向卡槽。 */
+  readonly mobileAfterSpatial?: ReactNode;
 }

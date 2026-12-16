@@ -85,10 +85,10 @@ export function TopoCardShell({
   return (
     <section className="map-wb-card map-topo-card ds-card ds-stack-md" aria-labelledby={headId}>
       <div className="map-wb-card-head ds-row-wrap-between">
-        <h5 id={headId} className="map-wb-card-title ds-row-sm ds-title-sm">
+        <h4 id={headId} className="map-wb-card-title ds-row-sm ds-title-sm">
           <Icon name="compass" className="ic map-wb-head-ic" />
           {title}
-        </h5>
+        </h4>
         <span className="map-wb-pill map-wb-pill-link nw">{pill}</span>
       </div>
       <div className="map-topo-frame">
@@ -105,6 +105,7 @@ export function TopoCardShell({
           {children}
         </svg>
       </div>
+      <p className="note map-topo-figure-note">按模型绘制，位置仅作示意。距离请看实测读数。</p>
       {afterFrame}
       <ul className="map-topo-legend ds-wrap ds-list-reset ds-text2-xs" aria-label={legendAriaLabel}>
         {legendItems.map((item) => (
