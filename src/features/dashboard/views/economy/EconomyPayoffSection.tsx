@@ -7,7 +7,7 @@ import { RES_ZH } from '../../../../domain/ratings';
 import { DashboardSegmented } from '../../components/DashboardPrimitives';
 import { TechIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
-import { CivChipLink, EconomyCard, EconomyRankingList, EconomySection, Num, joinWarnings } from './economyShared';
+import { CivChipLink, EconomyCard, EconomyRankedCard, EconomyRankingList, EconomySection, Num, joinWarnings } from './economyShared';
 import { useDashboardEntryState } from '../../components/useDashboardFocus';
 
 export default function EconomySectionB({
@@ -86,8 +86,19 @@ export default function EconomySectionB({
           </div>
         </EconomyCard>
       </div>
-      <div className="econ-payoff-layout ds-grid-2">
-        <EconomyCard title={direction === 'fast' ? '回本最快' : '回本最慢'} note="大量常规并列文明默认折叠为 1 行，展开可查看全部。">
+      <div className={`econ-payoff-layout ds-grid-2${expanded ? ' econ-rank-layout-expanded' : ''}`}>
+        <EconomyRankedCard
+          title={direction === 'fast' ? '回本最快' : '回本最慢'}
+          note="大量常规并列文明默认折叠为 1 行，展开可查看全部。"
+          expanded={expanded}
+          onCollapse={() => setExpanded(false)}
+          rankTitle={direction === 'fast' ? '回本最快' : '回本最慢'}
+          count={ranked.length}
+          unit="文明"
+          conditions={[result.techZh, '10 名村民', '单程 3 格']}
+          twoColumn
+          boardId="economy-payoff"
+        >
           <EconomyRankingList
             ranked={ranked}
             collapsed={collapsed}
@@ -109,7 +120,7 @@ export default function EconomySectionB({
               );
             }}
           />
-        </EconomyCard>
+        </EconomyRankedCard>
         <div className="econ-bucket-column ds-grid">
           <EconomyCard
             className="econ-good-card"

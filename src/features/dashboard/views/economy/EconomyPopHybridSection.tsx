@@ -12,7 +12,7 @@ import {
 import { CivIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
 import { DashboardSegmented } from '../../components/DashboardPrimitives';
-import { EconomyCard, EconomyRankingList, EconomySection, Num, fmt2, fmtCompact } from './economyShared';
+import { EconomyCard, EconomyRankedCard, EconomyRankingList, EconomySection, Num, fmt2, fmtCompact } from './economyShared';
 import { useDashboardEntryState } from '../../components/useDashboardFocus';
 
 const RES_OPTIONS: readonly { value: GatherRes; label: string }[] = Object.freeze([
@@ -107,8 +107,8 @@ export default function EconomyPopHybridSection({
       title="200 人口空间效率与混合图食物木耗"
       desc="把帝王采集速率除以实际占用人口，并与军队扩容/军队副产严格分栏；同步对比混合图农田与养鱼场的每千食木耗及渔船航距衰减。"
     >
-      <div className="econ-pop-grid">
-        <EconomyCard
+      <div className={`econ-pop-grid${expanded ? ' econ-rank-layout-expanded' : ''}`}>
+        <EconomyRankedCard
           icon={<Icon name="users" />}
           title={
             <>
@@ -121,6 +121,14 @@ export default function EconomyPopHybridSection({
               <Num>1.0</Num>。
             </>
           }
+          expanded={expanded}
+          onCollapse={() => setExpanded(false)}
+          rankTitle="村民每经济人口采集榜"
+          count={currentRanking.ranked.length}
+          unit="国"
+          conditions={['帝王', RES_OPTIONS.find((option) => option.value === resource)?.label ?? resource, resource === 'Food' ? '单程 1 格' : '单程 3 格']}
+          twoColumn
+          boardId="economy-pop-gather"
         >
           <DashboardSegmented<GatherRes> label="资源切换" value={resource} options={RES_OPTIONS} onChange={onResourceChange} />
           <EconomyRankingList
@@ -157,7 +165,7 @@ export default function EconomyPopHybridSection({
               );
             }}
           />
-        </EconomyCard>
+        </EconomyRankedCard>
 
         <EconomyCard
           icon={<Icon name="shield" />}

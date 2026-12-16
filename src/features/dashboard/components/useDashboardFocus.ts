@@ -15,11 +15,53 @@ function topbarBottom(): number {
   return document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
 }
 
+function dashboardRankScope(container: HTMLElement): HTMLElement {
+  return container.closest<HTMLElement>('[data-dash-rank-scope]') ?? container;
+}
+
+function rankContextHeight(element: HTMLElement): number {
+  if (element.closest('[data-dash-rank-bar]')) return 0;
+  const scope = element.closest<HTMLElement>('[data-dash-rank-scope][data-rank-expanded="true"]');
+  const bar = scope?.querySelector<HTMLElement>('[data-dash-rank-bar]');
+  return bar && visible(bar) ? bar.getBoundingClientRect().height : 0;
+}
+
+function stickyTableHeadHeight(element: HTMLElement): number {
+  if (element.closest('thead')) return 0;
+  const wrap = element.closest<HTMLElement>('[data-dash-sticky-table]');
+  const cell = wrap?.querySelector<HTMLElement>('thead th');
+  if (!wrap || !cell || window.getComputedStyle(cell).position !== 'sticky') return 0;
+  return cell.closest('thead')?.getBoundingClientRect().height ?? 0;
+}
+
+function withinActiveStickyLayer(element: HTMLElement): boolean {
+  if (element.closest('[data-dash-rank-bar]')) return true;
+  const header = element.closest('th');
+  return Boolean(header && header.closest('[data-dash-sticky-table]') && window.getComputedStyle(header).position === 'sticky');
+}
+
+let dashboardFocusIntentSerial = 0;
+
+function nextDashboardFocusIntent(): number {
+  dashboardFocusIntentSerial += 1;
+  return dashboardFocusIntentSerial;
+}
+
+function dashboardFocusIntentCurrent(token: number): boolean {
+  return token === dashboardFocusIntentSerial;
+}
+
 function ensureUnobscured(element: HTMLElement): void {
-  const safeTop = topbarBottom() + 12;
+  const edgeMargin = withinActiveStickyLayer(element) ? 0 : 12;
+  const safeTop = topbarBottom() + edgeMargin + rankContextHeight(element) + stickyTableHeadHeight(element);
   const rect = element.getBoundingClientRect();
   if (rect.top < safeTop) window.scrollBy(0, rect.top - safeTop);
   else if (rect.bottom > window.innerHeight - 12) window.scrollBy(0, rect.bottom - window.innerHeight + 12);
+}
+
+/** Reveals a dashboard focus target below the active sticky context and table-header layers. */
+export function ensureDashboardElementUnobscured(element: HTMLElement): void {
+  ensureUnobscured(element);
 }
 
 function cloneEntryValue<T>(value: T): T {
@@ -178,6 +220,19 @@ function sectionTitle(sectionId: string): HTMLElement | null {
   return section?.querySelector<HTMLElement>('h1, h2, h3, [tabindex="-1"]') ?? null;
 }
 
+function bindDashboardUserCancel(cancel: () => void): () => void {
+  window.addEventListener('keydown', cancel, true);
+  window.addEventListener('wheel', cancel, { capture: true, passive: true });
+  window.addEventListener('touchstart', cancel, { capture: true, passive: true });
+  window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
+  return () => {
+    window.removeEventListener('keydown', cancel, true);
+    window.removeEventListener('wheel', cancel, true);
+    window.removeEventListener('touchstart', cancel, true);
+    window.removeEventListener('pointerdown', cancel, true);
+  };
+}
+
 /** Restores the captured source link after browser Back, without overriding a user who has already taken control. */
 export function useDashboardReturnRestore(activeViewKey: string): string | null {
   const location = useLocation();
@@ -192,37 +247,42 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
     let timer = 0;
     let frame = 0;
     const startedAt = Date.now();
-    const clearTimers = () => {
-      if (timer) window.clearTimeout(timer);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-    const cleanup = () => {
-      clearTimers();
-      window.removeEventListener('keydown', cancel, true);
-      window.removeEventListener('wheel', cancel, true);
-      window.removeEventListener('touchstart', cancel, true);
-      window.removeEventListener('pointerdown', cancel, true);
-    };
-    function cancel() {
+    const unbind = bindDashboardUserCancel(() => {
       if (stopped) return;
       stopped = true;
       cleanup();
-    }
+    });
+    const cleanup = () => {
+      if (timer) window.clearTimeout(timer);
+      if (frame) window.cancelAnimationFrame(frame);
+      unbind();
+    };
+    const finish = () => {
+      stopped = true;
+      cleanup();
+    };
     const attempt = () => {
       if (stopped) return;
       const target = findDashboardReturnTarget(snapshot);
       if (target) {
-        stopped = true;
-        cleanup();
         window.scrollTo(0, snapshot.scrollY);
         target.focus({ preventScroll: true });
         ensureUnobscured(target);
+        if (Math.abs(window.scrollY - snapshot.scrollY) <= 1) return finish();
+        const settleEnd = Date.now() + 500;
+        const settleScroll = () => {
+          if (stopped || !target.isConnected || document.activeElement !== target || Date.now() >= settleEnd) return finish();
+          window.scrollTo(0, snapshot.scrollY);
+          ensureUnobscured(target);
+          if (Math.abs(window.scrollY - snapshot.scrollY) <= 1) return finish();
+          frame = window.requestAnimationFrame(settleScroll);
+        };
+        frame = window.requestAnimationFrame(settleScroll);
         return;
       }
       const stillLoading = Boolean(document.querySelector('#dashboard .dash-skeleton[aria-busy="true"], #dashboard .econ-loading[aria-busy="true"]'));
       if ((!stillLoading && Date.now() - startedAt >= 500) || Date.now() - startedAt >= 6000) {
-        stopped = true;
-        cleanup();
+        finish();
         const fallback = sectionTitle(snapshot.sectionId) ?? document.getElementById(`dash-tab-${activeViewKey}`);
         if (fallback) {
           if (!fallback.hasAttribute('tabindex')) fallback.setAttribute('tabindex', '-1');
@@ -234,15 +294,8 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
       }
       timer = window.setTimeout(attempt, 100);
     };
-    window.addEventListener('keydown', cancel, true);
-    window.addEventListener('wheel', cancel, { capture: true, passive: true });
-    window.addEventListener('touchstart', cancel, { capture: true, passive: true });
-    window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
     frame = window.requestAnimationFrame(attempt);
-    return () => {
-      stopped = true;
-      cleanup();
-    };
+    return finish;
   }, [activeViewKey, location.key, location.pathname, navigationType]);
 
   return noticeState?.key === location.key ? noticeState.message : null;
@@ -263,6 +316,7 @@ export interface DashboardExpandFocusArgs {
   readonly resolveContainer: () => HTMLElement | null;
   readonly expanded: boolean;
   readonly viaKeyboard: boolean;
+  readonly focusMode?: 'row' | 'title';
 }
 
 function focusRow(row: HTMLElement): void {
@@ -276,54 +330,154 @@ function focusRow(row: HTMLElement): void {
   ensureUnobscured(focusTarget);
 }
 
-/** Keeps keyboard users oriented when a long dashboard ranking expands or collapses. */
+function rowIdentity(row: HTMLElement): string | null {
+  return row.getAttribute('data-dash-return-scope') ?? row.getAttribute('data-en') ?? row.getAttribute('data-team-civ');
+}
+
+function scheduleDashboardLayoutAlign(
+  intentToken: number,
+  run: () => { scope: HTMLElement; expectedTop: number } | null,
+): void {
+  let stopped = false;
+  let frame = 0;
+  let settleFrame = 0;
+  const unbind = bindDashboardUserCancel(() => {
+    stopped = true;
+    cleanup();
+  });
+  const cleanup = () => {
+    if (frame) window.cancelAnimationFrame(frame);
+    if (settleFrame) window.cancelAnimationFrame(settleFrame);
+    unbind();
+  };
+  frame = window.requestAnimationFrame(() => {
+    frame = 0;
+    if (stopped || !dashboardFocusIntentCurrent(intentToken)) {
+      cleanup();
+      return;
+    }
+    const followUp = run();
+    if (!followUp) {
+      cleanup();
+      return;
+    }
+    const settledY = window.scrollY;
+    settleFrame = window.requestAnimationFrame(() => {
+      settleFrame = 0;
+      if (!stopped && dashboardFocusIntentCurrent(intentToken) && followUp.scope.isConnected && Math.abs(window.scrollY - settledY) <= 1) {
+        const delta = followUp.scope.getBoundingClientRect().top - followUp.expectedTop;
+        if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+      }
+      cleanup();
+    });
+  });
+}
+
+/** Keeps pointer and keyboard users oriented when a long dashboard ranking expands or collapses. */
 export function useDashboardExpandFocus() {
-  return useCallback(({ resolveContainer, expanded, viaKeyboard }: DashboardExpandFocusArgs) => {
-    if (!viaKeyboard) return;
+  return useCallback(({ resolveContainer, expanded, viaKeyboard, focusMode = 'row' }: DashboardExpandFocusArgs) => {
     const button = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     const beforeContainer = resolveContainer();
-    const beforeCount = beforeContainer ? visibleRows(beforeContainer).length : 0;
+    const beforeRows = beforeContainer ? visibleRows(beforeContainer) : [];
+    const beforeCount = beforeRows.length;
+    const beforeKeys = new Set(beforeRows.map(rowIdentity).filter((key): key is string => Boolean(key)));
+    const beforeScope = beforeContainer ? dashboardRankScope(beforeContainer) : null;
+    const beforeScopeTop = beforeScope?.getBoundingClientRect().top ?? 0;
+    const topWasHidden = beforeScope ? beforeScopeTop < topbarBottom() + 12 : false;
     const expanding = !expanded;
-    let stopped = false;
-    let timer = 0;
-    let frame = 0;
-    const cleanup = () => {
-      if (timer) window.clearTimeout(timer);
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener('keydown', cancel, true);
-      window.removeEventListener('wheel', cancel, true);
-      window.removeEventListener('touchstart', cancel, true);
-      window.removeEventListener('pointerdown', cancel, true);
-    };
-    function cancel() {
-      stopped = true;
-      cleanup();
-    }
-    window.addEventListener('keydown', cancel, true);
-    window.addEventListener('wheel', cancel, { capture: true, passive: true });
-    window.addEventListener('touchstart', cancel, { capture: true, passive: true });
-    window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
-    frame = window.requestAnimationFrame(() => {
-      timer = window.setTimeout(() => {
-        if (stopped || !button?.isConnected) {
-          cleanup();
-          return;
+    scheduleDashboardLayoutAlign(nextDashboardFocusIntent(), () => {
+      const container = resolveContainer();
+      const scope = container ? dashboardRankScope(container) : null;
+      if (!expanding) {
+        let expectedTop: number | null = null;
+        if (scope) {
+          expectedTop = topWasHidden ? topbarBottom() + 12 : beforeScopeTop;
+          window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
         }
-        if (!expanding) {
+        if (viaKeyboard && button?.isConnected) {
+          button.focus({ preventScroll: true });
+          if (!scope) ensureUnobscured(button);
+        }
+        return scope && expectedTop !== null ? { scope, expectedTop } : null;
+      }
+      if (focusMode === 'title') {
+        if (!scope) return null;
+        const expectedTop = topbarBottom() + 12;
+        window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
+        const title =
+          scope.querySelector<HTMLElement>('[data-dash-rank-title]') ??
+          scope.querySelector<HTMLElement>('[data-dash-collapsed-title]') ??
+          scope.querySelector<HTMLElement>('h2, h3');
+        if (title) {
+          if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
+          title.focus({ preventScroll: true });
+          ensureUnobscured(title);
+        }
+        return { scope, expectedTop };
+      }
+      if (!viaKeyboard && scope) {
+        const expectedTop = topbarBottom() + 12;
+        const rect = scope.getBoundingClientRect();
+        if (topWasHidden || rect.top < expectedTop || rect.top > window.innerHeight - 200) {
+          window.scrollBy(0, rect.top - expectedTop);
+          return { scope, expectedTop };
+        }
+      }
+      if (viaKeyboard && button?.isConnected) {
+        const rows = container ? visibleRows(container) : [];
+        const row =
+          rows.find((candidate) => {
+            const key = rowIdentity(candidate);
+            return Boolean(key) && !beforeKeys.has(key!);
+          }) ?? rows[Math.min(beforeCount, rows.length - 1)];
+        if (row) focusRow(row);
+        else {
           button.focus({ preventScroll: true });
           ensureUnobscured(button);
-        } else {
-          const container = resolveContainer();
-          const rows = container ? visibleRows(container) : [];
-          const row = rows[Math.min(beforeCount, rows.length - 1)];
-          if (row) focusRow(row);
-          else {
-            button.focus({ preventScroll: true });
-            ensureUnobscured(button);
-          }
         }
-        cleanup();
-      }, 30);
+      }
+      return null;
+    });
+  }, []);
+}
+
+/** After a table-sort history mutation, returns to the section start and focuses the active sortable header cell. */
+export function focusDashboardSortHeader(sectionId: string): void {
+  const intentToken = nextDashboardFocusIntent();
+  window.requestAnimationFrame(() => {
+    window.setTimeout(() => {
+      if (!dashboardFocusIntentCurrent(intentToken)) return;
+      const section = document.getElementById(sectionId);
+      if (!section) return;
+      window.scrollBy(0, section.getBoundingClientRect().top - (topbarBottom() + 12));
+      const header = section.querySelector<HTMLElement>('thead th[aria-sort]');
+      if (!header) return;
+      if (!header.hasAttribute('tabindex')) header.setAttribute('tabindex', '-1');
+      header.focus({ preventScroll: true });
+      ensureUnobscured(header);
+    }, 30);
+  });
+}
+
+/** Returns an expanded ranking to its own top after its sticky collapse control unmounts. */
+export function useDashboardRankCollapse() {
+  return useCallback((resolveScope: () => HTMLElement | null) => {
+    const scope = resolveScope();
+    if (!scope) return;
+    const beforeScopeTop = scope.getBoundingClientRect().top;
+    const topWasHidden = beforeScopeTop < topbarBottom() + 12;
+    scheduleDashboardLayoutAlign(nextDashboardFocusIntent(), () => {
+      if (!scope.isConnected) return null;
+      const expectedTop = topWasHidden ? topbarBottom() + 12 : beforeScopeTop;
+      window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
+      const title =
+        scope.querySelector<HTMLElement>('[data-dash-collapsed-title]') ?? scope.querySelector<HTMLElement>('h2, h3, [data-dash-rank-origin-title]');
+      if (title) {
+        if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
+        title.focus({ preventScroll: true });
+        ensureUnobscured(title);
+      }
+      return { scope, expectedTop };
     });
   }, []);
 }

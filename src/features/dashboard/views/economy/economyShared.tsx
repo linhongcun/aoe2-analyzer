@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardRankBadge } from '../../components/DashboardPrimitives';
+import { DashboardRankBar, type DashboardRankSwitchTarget } from '../../components/DashboardRankBar';
 import type { CollapsedRanking } from '../../../../domain/dashboardEconomyTypes';
 import type { RankedRow } from '../../../../domain/dashboardRank';
 import { useDashboardExpandFocus } from '../../components/useDashboardFocus';
@@ -78,22 +79,76 @@ export function EconomyCard({
   note,
   children,
   className = '',
+  rankScope = false,
+  rankExpanded = false,
+  hideHeading = false,
+  rankBoardId,
+  twoColumn = false,
 }: {
   icon?: ReactNode;
   title: ReactNode;
   note?: ReactNode;
   children: ReactNode;
   className?: string;
+  rankScope?: boolean;
+  rankExpanded?: boolean;
+  hideHeading?: boolean;
+  rankBoardId?: string;
+  twoColumn?: boolean;
 }) {
   return (
-    <article className={`econ-card ${className}`.trim()}>
-      <h3>
+    <article
+      className={`econ-card ${className}`.trim()}
+      data-dash-rank-scope={rankScope ? '' : undefined}
+      data-rank-expanded={rankExpanded ? 'true' : undefined}
+      data-econ-board={rankBoardId}
+      data-rank-two-col={twoColumn ? 'true' : undefined}
+    >
+      <h3 className={hideHeading ? 'dash-rank-hidden-heading' : undefined} data-dash-collapsed-title>
         {icon}
         <span className="econ-heading-text">{title}</span>
       </h3>
       {note && <p className="econ-card-note ds-text2-xs">{note}</p>}
       {children}
     </article>
+  );
+}
+
+export function EconomyRankedCard({
+  expanded,
+  onCollapse,
+  rankTitle,
+  count,
+  unit,
+  conditions,
+  switchTargets = [],
+  twoColumn = false,
+  boardId,
+  children,
+  ...cardProps
+}: {
+  expanded: boolean;
+  onCollapse: (viaKeyboard: boolean) => void;
+  rankTitle: string;
+  count: number;
+  unit: string;
+  conditions: readonly string[];
+  switchTargets?: readonly DashboardRankSwitchTarget[];
+  twoColumn?: boolean;
+  boardId: string;
+  children: ReactNode;
+  icon?: ReactNode;
+  title: ReactNode;
+  note?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <EconomyCard {...cardProps} rankScope rankExpanded={expanded} hideHeading={expanded} rankBoardId={boardId} twoColumn={twoColumn}>
+      {expanded && (
+        <DashboardRankBar title={rankTitle} count={count} unit={unit} conditions={conditions} switchTargets={switchTargets} onCollapse={onCollapse} />
+      )}
+      {children}
+    </EconomyCard>
   );
 }
 
@@ -120,14 +175,18 @@ export function EconomyRankingList<T>({
   renderRow,
   empty,
   totalUnitLabel = '文明',
+  focusMode = 'row',
+  manageFocus = true,
 }: {
   ranked: readonly RankedRow<T>[];
   collapsed: CollapsedRanking<T>;
   expanded: boolean;
-  onToggle: () => void;
+  onToggle: (viaKeyboard: boolean) => void;
   renderRow: (row: RankedRow<T>) => ReactNode;
   empty?: ReactNode;
   totalUnitLabel?: string;
+  focusMode?: 'row' | 'title';
+  manageFocus?: boolean;
 }) {
   const listRef = useRef<HTMLOListElement>(null);
   const expandFocus = useDashboardExpandFocus();
@@ -154,19 +213,23 @@ export function EconomyRankingList<T>({
           </li>
         )}
       </ol>
-      {ranked.length > rows.length || collapsed.baselineGroup ? (
+      {ranked.length > collapsed.rows.length || collapsed.baselineGroup ? (
         <button
           type="button"
           className="btn btn-secondary econ-expand"
           aria-expanded={expanded}
           onClick={(event) => {
-            expandFocus({ resolveContainer: () => listRef.current, expanded, viaKeyboard: event.detail === 0 });
-            onToggle();
+            if (manageFocus) expandFocus({ resolveContainer: () => listRef.current, expanded, viaKeyboard: event.detail === 0, focusMode });
+            onToggle(event.detail === 0);
           }}
         >
           <span className="econ-btn-label">
             {expanded ? (
-              '收起并列组'
+              collapsed.baselineGroup ? (
+                '收起并列组'
+              ) : (
+                '收起至首组'
+              )
             ) : (
               <>
                 展开全部{' '}

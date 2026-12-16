@@ -7,8 +7,15 @@ import { DashboardSliceError, DashboardSliceSkeleton } from '../../components/Da
 import { BuildingIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
 import { AGE_ZH } from '../../../../domain/ratings';
-import { useDashboardEntryState } from '../../components/useDashboardFocus';
-import { EconomyCard, EconomyRankingList, EconomySection, Num, fmt2, fmtCompact } from './economyShared';
+import { dashboardOverviewFullSlots, type DashboardRankSwitchTarget } from '../../components/DashboardRankBar';
+import { useDashboardEntryState, useDashboardExpandFocus } from '../../components/useDashboardFocus';
+import { EconomyCard, EconomyRankedCard, EconomyRankingList, EconomySection, Num, fmt2, fmtCompact } from './economyShared';
+
+const PEER_LABEL: Readonly<Record<ConstructionBenchmarkResult['benchmark']['key'], string>> = Object.freeze({
+  castle: '城堡',
+  tower: '瞭望箭塔',
+  tc: '额外城镇中心',
+});
 
 function constructionHrefWithTc(href: string, tc: '0' | '1'): string {
   const [path, query = ''] = href.split('?');
@@ -17,13 +24,26 @@ function constructionHrefWithTc(href: string, tc: '0' | '1'): string {
   return `${path}?${params.toString()}`;
 }
 
-function ConstructionBenchmarkCard({ ctx, result }: { ctx: EconomyContext; result: ConstructionBenchmarkResult }) {
-  const [expandedMap, setExpandedMap] = useDashboardEntryState<Record<string, boolean>>('economy.construction.expanded', {});
+function ConstructionBenchmarkCard({
+  ctx,
+  result,
+  expanded,
+  onToggle,
+  switchTargets,
+  className = '',
+}: {
+  ctx: EconomyContext;
+  result: ConstructionBenchmarkResult;
+  expanded: boolean;
+  onToggle: (next: boolean, viaKeyboard: boolean, manageFocus?: boolean) => void;
+  switchTargets: readonly DashboardRankSwitchTarget[];
+  className?: string;
+}) {
   const benchmark = result.benchmark;
-  const expanded = expandedMap[benchmark.key] === true;
   const building = ctx.core.buildingById[benchmark.buildingId];
   return (
-    <EconomyCard
+    <EconomyRankedCard
+      className={className}
       icon={building ? <BuildingIcon b={building} /> : undefined}
       title={benchmark.label}
       note={
@@ -31,12 +51,22 @@ function ConstructionBenchmarkCard({ ctx, result }: { ctx: EconomyContext; resul
           固定 <Num>4 村民</Num>同建（已有首座城镇中心）；耗时精确到 <Num>0.01 秒</Num>合并并列，避免细微浮点误差造成假排名。
         </>
       }
+      expanded={expanded}
+      onCollapse={() => onToggle(false, false, false)}
+      rankTitle={benchmark.label}
+      count={result.ranked.length}
+      unit="文明"
+      conditions={['4 村民同建', '已有首座城镇中心']}
+      switchTargets={switchTargets}
+      twoColumn
+      boardId={`construction-${benchmark.key}`}
     >
       <EconomyRankingList
         ranked={result.ranked}
         collapsed={result.collapsed}
         expanded={expanded}
-        onToggle={() => setExpandedMap((current) => ({ ...current, [benchmark.key]: !expanded }))}
+        manageFocus={false}
+        onToggle={(viaKeyboard) => onToggle(!expanded, viaKeyboard, true)}
         renderRow={(rankedRow) => {
           const row = rankedRow.item;
           return (
@@ -56,7 +86,7 @@ function ConstructionBenchmarkCard({ ctx, result }: { ctx: EconomyContext; resul
           );
         }}
       />
-    </EconomyCard>
+    </EconomyRankedCard>
   );
 }
 
@@ -77,6 +107,31 @@ export default function EconomyConstructionSection({
 }) {
   const stoneRows = useMemo(() => computeBuildingStoneDiscounts(ctx), [ctx]);
   const durabilityRows = useMemo(() => computeBuildingDurability(ctx), [ctx]);
+  const [expandedMap, setExpandedMap] = useDashboardEntryState<Record<string, boolean>>('economy.construction.expanded', {});
+  const expandFocus = useDashboardExpandFocus();
+  const activeBenchmark = constructionResults?.find((result) => expandedMap[result.benchmark.key] === true)?.benchmark.key ?? null;
+  const activeIndex = constructionResults?.findIndex((result) => result.benchmark.key === activeBenchmark) ?? -1;
+  const constructionCardCount = (constructionResults?.length ?? 0) + (donjon?.row ? 1 : 0);
+  const fullSlots = dashboardOverviewFullSlots(constructionCardCount, activeIndex >= 0 ? activeIndex : null);
+  const activate = (benchmarkKey: ConstructionBenchmarkResult['benchmark']['key'], next: boolean, viaKeyboard: boolean, manageFocus = true) => {
+    const switching = next && activeBenchmark !== null && activeBenchmark !== benchmarkKey;
+    if (manageFocus) {
+      expandFocus({
+        resolveContainer: () => document.querySelector<HTMLElement>(`[data-econ-board="construction-${benchmarkKey}"]`),
+        expanded: !next,
+        viaKeyboard,
+        focusMode: switching ? 'title' : 'row',
+      });
+    }
+    setExpandedMap((current) => {
+      const updated = { ...current };
+      if (next) {
+        for (const key of Object.keys(PEER_LABEL)) delete updated[key];
+      }
+      updated[benchmarkKey] = next;
+      return updated;
+    });
+  };
   return (
     <EconomySection
       id="dash-econ-construction"
@@ -97,11 +152,29 @@ export default function EconomyConstructionSection({
         <DashboardSliceSkeleton label="多人施工工期" />
       ) : (
         <div className="econ-construction-grid ds-grid-2">
-          {constructionResults.map((result) => (
-            <ConstructionBenchmarkCard key={result.benchmark.key} ctx={ctx} result={result} />
+          {constructionResults.map((result, index) => (
+            <ConstructionBenchmarkCard
+              key={result.benchmark.key}
+              ctx={ctx}
+              result={result}
+              expanded={expandedMap[result.benchmark.key] === true}
+              onToggle={(next, viaKeyboard, manage) => activate(result.benchmark.key, next, viaKeyboard, manage)}
+              className={fullSlots[index] ? 'dash-overview-full' : ''}
+              switchTargets={constructionResults
+                .filter((peer) => peer.benchmark.key !== result.benchmark.key)
+                .map((peer) => ({
+                  key: peer.benchmark.key,
+                  label: PEER_LABEL[peer.benchmark.key],
+                  onSelect: (viaKeyboard) => activate(peer.benchmark.key, true, viaKeyboard),
+                }))}
+            />
           ))}
           {donjon?.row && (
-            <EconomyCard title="西西里城楼对照" note="封建替代防御建筑单独展示，不混入常规城堡/箭塔/TC 榜。">
+            <EconomyCard
+              className={fullSlots[constructionResults.length] ? 'dash-overview-full' : ''}
+              title="西西里城楼对照"
+              note="封建替代防御建筑单独展示，不混入常规城堡/箭塔/TC 榜。"
+            >
               <p>
                 <strong className="econ-accent">
                   <Num>{fmt2(donjon.row.displaySeconds)} 秒</Num>

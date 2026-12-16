@@ -8,6 +8,7 @@ import { AgePicker, type AgePickerOption } from '../../../shared/ui/AgePicker';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
+import { DashboardRankBar, type DashboardRankSwitchTarget } from './DashboardRankBar';
 import { captureDashboardCivNavigation, useDashboardExpandFocus } from './useDashboardFocus';
 
 export function readDashboardFocusSection(state: unknown): string | null {
@@ -291,6 +292,11 @@ export function DashboardMiniRankingCard<T extends { en: string }>({
   onEvidenceToggle,
   headerExtra,
   className = '',
+  rankTitle,
+  rankConditions = [],
+  rankUnit = '国',
+  switchTargets = [],
+  focusMode = 'row',
 }: {
   title: string;
   caption: ReactNode;
@@ -306,6 +312,11 @@ export function DashboardMiniRankingCard<T extends { en: string }>({
   onEvidenceToggle?: (row: T) => void;
   headerExtra?: ReactNode;
   className?: string;
+  rankTitle?: string;
+  rankConditions?: readonly string[];
+  rankUnit?: string;
+  switchTargets?: readonly DashboardRankSwitchTarget[];
+  focusMode?: 'row' | 'title';
 }) {
   const narrow = useMediaQuery('(max-width: 720px)');
   const initialCount = sliceTopWithTies(ranked, narrow ? 5 : 8).length;
@@ -314,9 +325,24 @@ export function DashboardMiniRankingCard<T extends { en: string }>({
   const expandFocus = useDashboardExpandFocus();
   const leaders = ranked.filter((row) => row.rank === 1).map((row) => row.item.en);
   return (
-    <article className={`dash-subcard ${className ? `${className} ` : ''}ds-card`} data-dash-board={boardId}>
+    <article
+      className={`dash-subcard ${className ? `${className} ` : ''}ds-card`}
+      data-dash-board={boardId}
+      data-dash-rank-scope
+      data-rank-expanded={expanded ? 'true' : undefined}
+    >
+      {expanded && (
+        <DashboardRankBar
+          title={rankTitle ?? title}
+          count={ranked.length}
+          unit={rankUnit}
+          conditions={rankConditions}
+          switchTargets={switchTargets}
+          onCollapse={() => onToggle()}
+        />
+      )}
       <header className="dash-subcard-head ds-row-between">
-        <h3>{title}</h3>
+        <h3 data-dash-collapsed-title>{title}</h3>
         <span className="dash-count-pill num nw">
           已显示 {shown.length} / {ranked.length} 国
         </span>
@@ -368,7 +394,7 @@ export function DashboardMiniRankingCard<T extends { en: string }>({
         total={ranked.length}
         initialCount={initialCount}
         onToggle={(viaKeyboard) => {
-          expandFocus({ resolveContainer: () => listRef.current, expanded, viaKeyboard });
+          expandFocus({ resolveContainer: () => listRef.current, expanded, viaKeyboard, focusMode });
           onToggle();
         }}
       />

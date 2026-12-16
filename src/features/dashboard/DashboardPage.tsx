@@ -16,9 +16,10 @@ import { BreadcrumbsRow } from '../../shared/ui/layout';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import { DashboardSliceSkeleton, readDashboardFocusSection } from './components/DashboardPrimitives';
-import { useDashboardReturnCapture, useDashboardReturnRestore } from './components/useDashboardFocus';
+import { ensureDashboardElementUnobscured, useDashboardReturnCapture, useDashboardReturnRestore } from './components/useDashboardFocus';
 import { DASHBOARD_VIEWS, type DashboardViewDef, type DashboardViewParamsOptions } from './dashboardRegistry';
 import './dashboard-shell.css';
+import './dashboard-rank.css';
 
 const RELATED_LINKS = [
   { to: '/duel', label: '进一步验算具体兵种对拼：单位 PK' },
@@ -96,6 +97,38 @@ function useDashboardBreakpointFocusRescue() {
   }, []);
 }
 
+function useDashboardKeyboardFocusVisibility() {
+  useEffect(() => {
+    let tabNavigation = false;
+    let frame = 0;
+    const noteKeydown = (event: KeyboardEvent) => {
+      tabNavigation = event.key === 'Tab';
+    };
+    const notePointer = () => {
+      tabNavigation = false;
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (!tabNavigation || !(event.target instanceof HTMLElement) || !event.target.closest('#dashboard')) return;
+      tabNavigation = false;
+      const target = event.target;
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (document.activeElement === target) ensureDashboardElementUnobscured(target);
+      });
+    };
+    document.addEventListener('keydown', noteKeydown, true);
+    document.addEventListener('pointerdown', notePointer, true);
+    document.addEventListener('focusin', onFocusIn, true);
+    return () => {
+      document.removeEventListener('keydown', noteKeydown, true);
+      document.removeEventListener('pointerdown', notePointer, true);
+      document.removeEventListener('focusin', onFocusIn, true);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+}
+
 function DashboardBreadcrumbs() {
   return (
     <BreadcrumbsRow>
@@ -114,6 +147,7 @@ function DashboardBreadcrumbs() {
 
 export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: readonly DashboardViewDef[] }) {
   useDashboardBreakpointFocusRescue();
+  useDashboardKeyboardFocusVisibility();
   const location = useLocation();
   const navigate = useNavigate();
   const resolved = resolveDashboardQuery(location.search, views, location.hash);

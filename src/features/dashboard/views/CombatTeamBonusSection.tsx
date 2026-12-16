@@ -10,6 +10,7 @@ import {
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { DashboardCivName, DashboardSegmented } from '../components/DashboardPrimitives';
+import { DashboardRankBar } from '../components/DashboardRankBar';
 import { useDashboardEntryState, useDashboardExpandFocus } from '../components/useDashboardFocus';
 
 type CategoryFilter = 'all' | TeamBonusCategory;
@@ -122,7 +123,14 @@ export function CombatTeamBonusSection({
   };
 
   return (
-    <section className="dash-topic combat-topic" id="dash-combat-team-bonuses" aria-labelledby="combat-team-title" data-testid="combat-team-bonuses">
+    <section
+      className="dash-topic combat-topic"
+      id="dash-combat-team-bonuses"
+      aria-labelledby="combat-team-title"
+      data-testid="combat-team-bonuses"
+      data-dash-rank-scope
+      data-rank-expanded={expanded && visible.length > 0 ? 'true' : undefined}
+    >
       <header className="dash-topic-head">
         <div>
           <p className="ds-kicker">
@@ -211,6 +219,20 @@ export function CombatTeamBonusSection({
         条 · 已显示 <span className="num nw">{visible.length}</span> 条；工具已计入 <span className="num nw">{catalog.countsByLevel.all}</span>、部分计入{' '}
         <span className="num nw">{catalog.countsByLevel.part}</span>、仅文字说明 <span className="num nw">{catalog.countsByLevel.none}</span>
       </div>
+      {expanded && visible.length > 0 && (
+        <DashboardRankBar
+          title="1v1 本方团队加成"
+          count={filtered.length}
+          unit="条"
+          conditions={[
+            category === 'all' ? '全部类别' : TEAM_BONUS_CATEGORY_LABELS[category],
+            ...(waterOnly ? ['只看水图'] : []),
+            ...(ageOnly ? ['有时代限制'] : []),
+            ...(query ? [`搜索「${query}」`] : []),
+          ]}
+          onCollapse={() => setExpandedMap((current) => ({ ...current, [filterKey]: false }))}
+        />
+      )}
       {visible.length ? (
         <div ref={gridRef} className="combat-card-grid combat-team-grid ds-grid-2">
           {visible.map((row) => (

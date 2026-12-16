@@ -720,6 +720,7 @@
   .econ-a1-grid,
   .econ-production-grid,
   .econ-construction-grid,
+  .econ-payoff-layout,
   .econ-pop-grid,
   .econ-hybrid-grid {
     grid-template-columns: 1fr;
