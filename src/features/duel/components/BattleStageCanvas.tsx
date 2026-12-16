@@ -117,16 +117,6 @@ export function BattleStageCanvas({ vm, metrics, showBuildingRanges = true, show
       data-env-elevation={env?.elevation ?? 'flat'}
       data-env-tf={env?.effectiveTf ?? 'open'}
     >
-      {metrics.clearedBanners.length > 0 && (
-        <div className="br-cleared-strip ds-row-wrap" role="status">
-          {metrics.clearedBanners.map((b) => (
-            <span key={`${b.side}-${b.rowIndex}`} className="br-cleared-pill ds-surface" data-t="replay-row-cleared">
-              {b.tag} 前排清空 · {b.name} · <span className="num nw">0/{b.initial}</span> · <span className="num nw">@{Number(b.t.toFixed(2))}s</span>
-            </span>
-          ))}
-        </div>
-      )}
-
       <div className="br-canvas-host" ref={hostRef} style={{ height: size.height }}>
         <canvas
           ref={canvasRef}
