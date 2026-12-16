@@ -330,26 +330,6 @@
   background: var(--civ-lift);
   white-space: nowrap;
 }
-.civ-read .sideblk {
-  margin: 0 0 16px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.civ-read .sideblk h4 {
-  margin: 0 0 8px;
-  color: var(--civ-ink-2);
-  font-size: 13px;
-}
-.civ-read .sideblk .ulink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin: 0 12px 8px 0;
-  color: var(--civ-ink);
-}
 .civ-more, .civ-patches { margin-top: 20px; }
 .civ-patches .et-title {
   margin: 0;

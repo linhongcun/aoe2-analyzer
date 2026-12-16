@@ -1,27 +1,7 @@
-import { Link } from 'react-router-dom';
 import { uniqueBuildings } from '../../../domain/civBuildings';
 import type { Building } from '../../../domain/types';
-import { SideBlock } from '../../../shared/ui/layout';
-import { BuildingIcon } from '../../../shared/ui/art';
-import './civ-unique-buildings.css';
+import { KitBuildings } from './CivKitBuildings';
 
-export function CivUniqueBuildings({ civ, buildings }: { civ: string; buildings: readonly Building[] | null }) {
-  const list = buildings ? uniqueBuildings(civ, buildings) : [];
-  if (buildings && !list.length) return null;
-  return (
-    <SideBlock title="独特建筑">
-      {!buildings ? (
-        <p role="status">正在加载独特建筑…</p>
-      ) : (
-        <div className="uchips civ-unique-buildings">
-          {list.map((b) => (
-            <Link key={b.id} className="ulink" to={`/building/${b.id}?${new URLSearchParams({ civ, age: String(b.age) })}`}>
-              <BuildingIcon b={b} />
-              {b.zh}
-            </Link>
-          ))}
-        </div>
-      )}
-    </SideBlock>
-  );
+export function CivUniqueBuildings({ civ, buildings }: { civ: string; buildings: readonly Building[] }) {
+  return <KitBuildings civ={civ} list={uniqueBuildings(civ, buildings)} label="独特建筑" hint="本文明专属" toneClass="is-unique" testId="civ-unique-buildings" />;
 }

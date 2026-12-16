@@ -18,7 +18,7 @@ from res_names import RES_ZH  # noqa: E402
 import techs_build  # noqa: E402
 
 
-def _run_civs_build(civ_spec, zh, en, corrections_override=None):
+def _run_civs_build(civ_spec, zh, en, corrections_override=None, dat_civs_override=None):
     with tempfile.TemporaryDirectory() as d:
         root = Path(d)
         (root / 'data/sources').mkdir(parents=True)
@@ -27,6 +27,9 @@ def _run_civs_build(civ_spec, zh, en, corrections_override=None):
         cache.mkdir()
         for fn, val in (('data.json', {'civs': civ_spec}), ('zh.json', zh), ('en.json', en)):
             (cache / fn).write_text(json.dumps(val, ensure_ascii=False), encoding='utf-8')
+        dat_civs = dat_civs_override if dat_civs_override is not None else [{'Name': k, 'IconSet': (i % 13) + 1} for i, k in enumerate(civ_spec)]
+        dat_fixture = root / 'dat-civs.json'
+        dat_fixture.write_text(json.dumps(dat_civs, ensure_ascii=False), encoding='utf-8')
         meta = json.loads((ROOT / 'data/sources/civ_meta.json').read_text(encoding='utf-8'))
         (root / 'data/sources/civ_meta.json').write_text(json.dumps({k: meta[k] for k in civ_spec}, ensure_ascii=False), encoding='utf-8')
         corr_path = root / 'data/sources/civ_text_corrections.json'
@@ -34,7 +37,8 @@ def _run_civs_build(civ_spec, zh, en, corrections_override=None):
             corr_path.write_bytes((ROOT / 'data/sources/civ_text_corrections.json').read_bytes())
         else:
             corr_path.write_text(json.dumps(corrections_override, ensure_ascii=False), encoding='utf-8')
-        res = subprocess.run([sys.executable, str(ROOT / 'scripts/civs_build.py')], cwd=root, env={**os.environ, 'AOE_CACHE': str(cache)}, capture_output=True, text=True, check=False)
+        env = {**os.environ, 'AOE_CACHE': str(cache), 'AOE_DAT_CIVS_JSON': str(dat_fixture)}
+        res = subprocess.run([sys.executable, str(ROOT / 'scripts/civs_build.py')], cwd=root, env=env, capture_output=True, text=True, check=False)
         out = root / 'data/game/civs.json'
         return res, json.loads(out.read_text(encoding='utf-8')) if out.exists() else None
 
@@ -259,6 +263,47 @@ class CatalogBuildTests(unittest.TestCase):
                 self.assertIn(needle, r_bad.stderr)
                 self.assertIsNone(o_bad)
 
+    def test_civs_build_archset_dat_mapping_and_fail_closed(self):
+        def mk_text(desc, bonus, uu, ct, it, tb, unique_label, tech_label, team_label):
+            return f'{desc}<br>\n• {bonus}<br>\n<b>{unique_label}</b>{uu}<br>\n<b>{tech_label}</b><br>\n• {ct}<br>\n• {it}<br>\n<b>{team_label}</b>{tb}'
+
+        names = ['Britons', 'Franks', 'Byzantines', 'Mayans']
+        civ_spec = {k: {'help_string_id': i * 2 + 1, 'name_string_id': i * 2 + 2} for i, k in enumerate(names)}
+        zh, en = {}, {}
+        for i, k in enumerate(names):
+            zh[str(i * 2 + 1)] = mk_text(f'{k}定位', '加成', f'{k}独特单位', '城科 (说明)', '帝科 (说明)', '团队加成', '独特单位：', '独特科技：', '团队加成：')
+            zh[str(i * 2 + 2)] = f'{k}中文'
+            en[str(i * 2 + 1)] = mk_text(f'{k} desc', 'bonus', f'{k} UU', 'Castle (desc)', 'Imp (desc)', 'team', 'Unique Unit:', 'Unique Techs:', 'Team Bonus:')
+            en[str(i * 2 + 2)] = k
+        alias_rows = [
+            {'Name': 'British', 'IconSet': 2},
+            {'Name': 'French', 'IconSet': 2},
+            {'Name': 'Byzantine', 'IconSet': 6},
+            {'Name': 'Mayan', 'IconSet': 5},
+            {'Name': 'Gaia', 'IconSet': 2},
+        ]
+        res, out = _run_civs_build(civ_spec, zh, en, {}, alias_rows)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        by_en = {c['en']: c for c in out}
+        self.assertEqual({k: by_en[k]['archSet'] for k in names}, {'Britons': 2, 'Franks': 2, 'Byzantines': 6, 'Mayans': 5})
+
+        valid_rows = [{'Name': 'British', 'IconSet': 2}, {'Name': 'French', 'IconSet': 2}, {'Name': 'Byzantine', 'IconSet': 6}, {'Name': 'Mayan', 'IconSet': 5}]
+        fail_cases = [
+            ('missing dat IconSet for civilizations: Mayans', valid_rows[:-1]),
+            ('Britons: duplicate dat civilization mapping for IconSet', valid_rows + [{'Name': 'Britons', 'IconSet': 2}]),
+            ('dat Civs payload must be a list', {'Civs': valid_rows}),
+        ]
+        for invalid in (None, True, 1.5, 0, 14):
+            rows = valid_rows[:1] + valid_rows[1:]
+            rows[0] = {'Name': 'British', 'IconSet': invalid}
+            fail_cases.append((f'Britons: invalid dat IconSet {invalid!r}', rows))
+        for needle, rows in fail_cases:
+            with self.subTest(needle=needle):
+                r_bad, o_bad = _run_civs_build(civ_spec, zh, en, {}, rows)
+                self.assertNotEqual(r_bad.returncode, 0)
+                self.assertIn(needle, r_bad.stderr)
+                self.assertIsNone(o_bad)
+
     def test_tech_text_corrections_and_committed_data_invariants(self):
         # 1) 带真实上游科技夹具的 techs_build 正例 + 全分支 fail-closed（assertRaisesRegex 锁具体分支）+ 上游漂移拦截（不调用 .dat）
         real_corr = json.loads((ROOT / 'data/sources/tech_text_corrections.json').read_text(encoding='utf-8'))
@@ -334,10 +379,18 @@ class CatalogBuildTests(unittest.TestCase):
         self.assertEqual((by_en['Saracens']['tb'], by_en['Saracens']['tbEn']), ('步弓手和掷矛手对建筑的攻击力 +3', 'Foot Archers and Skirmishers +3 attack vs. buildings'))
         self.assertEqual(by_en['Chinese']['bon'][2], '城镇中心的视野 +7，提供的人口空间 +15')
         self.assertEqual(by_en['Saxons']['bon'][0], '磨坊、木料和采矿场建成后，提供的食物 +35、石料 +10')
+        arch_counts = {}
         for c in civs:
+            self.assertIs(type(c['archSet']), int, c['en'])
+            self.assertGreaterEqual(c['archSet'], 1, c['en'])
+            self.assertLessEqual(c['archSet'], 13, c['en'])
+            arch_counts[c['archSet']] = arch_counts.get(c['archSet'], 0) + 1
             for txt in [c['ct'], c['it'], c['tb'], *c['bon']]:
                 self.assertNotIn('骑兵单位', txt, c['en'])
                 self.assertNotIn('骑马单位', txt, c['en'])
+        self.assertEqual([arch_counts.get(i, 0) for i in range(1, 14)], [3, 5, 10, 4, 2, 8, 4, 6, 2, 3, 2, 4, 3])
+        for en, arch_set in {'Aztecs': 5, 'Britons': 2, 'Franks': 2, 'Byzantines': 6, 'Mayans': 5, 'Incas': 12, 'Danes': 13, 'Khitans': 3}.items():
+            self.assertEqual(by_en[en]['archSet'], arch_set, en)
         techs = json.loads((ROOT / 'data/game/techs.json').read_text(encoding='utf-8'))
         t_by_id = {t['id']: t for t in techs}
         self.assertEqual(t_by_id[875]['desc'], '民兵系、火矛兵和瓦兰吉卫队的远程护甲 +1。')

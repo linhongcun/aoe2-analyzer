@@ -64,7 +64,9 @@ test('文明详情客观资料、三档加成、退役保护与七工具入口�
   await expect(page.getByTestId('civ-identity-facts')).toContainText('4 条');
   await expect(page.getByTestId('civ-identity-facts')).toContainText('团队加成');
   await expect(page.getByTestId('civ-identity-facts')).toContainText('1 条');
-  await expect(page.getByTestId('civ-identity-facts')).toContainText(/数据版本\s*DE\s+\d+/);
+  await expect(page.getByTestId('civ-identity-facts')).toContainText('建筑风格');
+  await expect(page.getByTestId('civ-identity-facts')).toContainText('西欧');
+  await expect(page.getByTestId('civ-identity-facts')).not.toContainText(/数据版本|DE\s*\d+/);
   await expect(page.locator('#detail a[href*="/compare"]')).toHaveCount(0);
   await expect(page.getByTestId('civ-bonuses-catalog-link')).toHaveAttribute('href', '#/bonuses?q=%E6%B3%95%E5%85%B0%E5%85%8B');
   await expect(page.locator('[data-bonus-id="Franks-0"] [data-bonus-level]')).toHaveText('仅文本', { timeout: 10_000 });
