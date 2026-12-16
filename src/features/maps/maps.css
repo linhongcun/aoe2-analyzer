@@ -20,109 +20,6 @@
   border: 0;
 }
 
-/* 资料覆盖四格与范围释义 */
-.map-catalog-toolbar {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-
-.map-coverage-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.map-coverage-card {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-height: 84px;
-  padding: 12px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 18px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.14s ease,
-    box-shadow 0.14s ease;
-}
-
-.map-coverage-card:hover {
-  border-color: var(--color-accent-border);
-  box-shadow: var(--shadow-1);
-}
-
-.map-coverage-card.is-active {
-  border: 2px solid var(--color-accent);
-  background: var(--color-accent-soft);
-}
-
-.map-coverage-card.is-toggle.is-active {
-  border-color: var(--color-selected);
-  background: var(--color-selected);
-  color: var(--color-on-selected);
-}
-
-.map-coverage-card:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.map-coverage-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.map-coverage-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  color: var(--color-accent);
-}
-
-.map-coverage-card.is-toggle.is-active .map-coverage-icon {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-.map-coverage-count {
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.1;
-}
-
-.map-coverage-title {
-  font-size: var(--fs-body);
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.map-coverage-sub {
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
-  line-height: 1.35;
-}
-
-.map-coverage-card.is-toggle.is-active .map-coverage-sub {
-  color: var(--color-on-selected);
-  opacity: 0.9;
-}
-
-.map-scope-note {
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: var(--fs-sm);
-}
-
 /* 筛选卡：搜索、类型、人数、排序与分享 */
 .map-filter-card {
   display: grid;
@@ -399,12 +296,6 @@
   font-size: var(--fs-body);
   font-weight: 700;
   color: var(--color-text);
-}
-
-.map-result-hint {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: var(--fs-sm);
 }
 
 .map-active-bar {
@@ -1199,9 +1090,6 @@
 
 /* 响应式：<=900 与 <=720 */
 @media (max-width: 900px) {
-  .map-coverage-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .map-catalog-grid.is-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1213,15 +1101,6 @@
 @media (max-width: 720px) {
   .map-catalog-grid.is-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .map-filter-row-main {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .map-search-field,
-  .map-type-field {
-    flex: 0 0 auto;
-    min-width: 0;
   }
   .map-guide .cat-banner h1 {
     font-size: var(--fs-page-h1-sm);

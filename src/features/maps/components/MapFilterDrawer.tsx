@@ -5,7 +5,14 @@ import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import { MAP_MATCH_SIZES } from '../../../domain/mapSpatial';
 import { DRAWER_FOCUSABLE_SELECTOR, trapFocusTab } from '../../../shared/ui/focusTrap';
 import { Icon } from '../../../shared/ui/Icon';
-import { MAP_GROUP_LABELS, MAP_GROUP_ORDER, type MapCatalogFilterState, type MapCatalogSort, type MapGroupKey } from '../mapCatalogParams';
+import {
+  countActiveCatalogFilters,
+  MAP_GROUP_LABELS,
+  MAP_GROUP_ORDER,
+  type MapCatalogFilterState,
+  type MapCatalogSort,
+  type MapGroupKey,
+} from '../mapCatalogParams';
 import { MapShareCopyControl } from './MapShareCopyControl';
 
 export interface MapFilterDrawerProps {
@@ -39,6 +46,7 @@ export function MapFilterDrawer({
 }: MapFilterDrawerProps) {
   if (!open || typeof document === 'undefined') return null;
 
+  const resultLabel = hasInvalidParams ? '无效条件' : countActiveCatalogFilters(state) > 0 ? `${matchCount} / ${totalCount} 张地图` : `共 ${totalCount} 张地图`;
   const titleId = 'map-filter-drawer-title';
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     trapFocusTab(event, panelRef.current, DRAWER_FOCUSABLE_SELECTOR);
@@ -59,9 +67,7 @@ export function MapFilterDrawer({
         <div className="map-preview-head">
           <div className="map-preview-titles">
             <h2 id={titleId}>地图筛选</h2>
-            <small className="num nw">
-              {matchCount} / {totalCount} 张地图
-            </small>
+            <small className="num nw">{resultLabel}</small>
           </div>
           <button ref={closeBtnRef} type="button" className="map-preview-close" aria-label="关闭地图筛选" onClick={onClose}>
             <Icon name="x" className="ic" />
@@ -70,22 +76,6 @@ export function MapFilterDrawer({
         </div>
 
         <div className="map-filter-drawer-body">
-          <div className="map-drawer-section">
-            <span className="map-drawer-label">排序方式</span>
-            <div className="map-sort-seg" role="group" aria-label="排序方式">
-              <button type="button" className="map-sort-btn" aria-pressed={state.sort === 'default'} onClick={() => onChangeSort('default')}>
-                默认
-              </button>
-              <button type="button" className="map-sort-btn" aria-pressed={state.sort === 'name'} onClick={() => onChangeSort('name')}>
-                英文名 A–Z
-              </button>
-            </div>
-          </div>
-
-          <div className="map-drawer-section">
-            <MapShareCopyControl kind="catalog" canonicalSearch={canonicalSearch} disabled={hasInvalidParams} className="is-drawer" />
-          </div>
-
           <div className="map-drawer-section">
             <label className="map-drawer-select-label">
               <span>地图类型</span>
@@ -112,6 +102,22 @@ export function MapFilterDrawer({
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="map-drawer-section">
+            <span className="map-drawer-label">排序方式</span>
+            <div className="map-sort-seg" role="group" aria-label="排序方式">
+              <button type="button" className="map-sort-btn" aria-pressed={state.sort === 'default'} onClick={() => onChangeSort('default')}>
+                默认
+              </button>
+              <button type="button" className="map-sort-btn" aria-pressed={state.sort === 'name'} onClick={() => onChangeSort('name')}>
+                英文名 A–Z
+              </button>
+            </div>
+          </div>
+
+          <div className="map-drawer-section">
+            <MapShareCopyControl kind="catalog" canonicalSearch={canonicalSearch} disabled={hasInvalidParams} className="is-drawer" />
           </div>
 
           <div className="map-drawer-foot">

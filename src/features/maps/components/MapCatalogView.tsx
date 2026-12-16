@@ -38,6 +38,7 @@ import { MapCatalogToolbar, type MapRemovableChipKey } from './MapCatalogToolbar
 import { MapFilterDrawer } from './MapFilterDrawer';
 import { MapMobileQuickBar } from './MapMobileQuickBar';
 import { MapQuickPreview } from './MapQuickPreview';
+import './map-catalog-top.css';
 
 const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const DESKTOP_QUERY = '(min-width: 901px)';
@@ -452,8 +453,8 @@ export function MapCatalogView() {
         current="maps"
         title="地图"
         en="MAPS"
-        metricUnit="张标准随机地图"
-        metricNote="AoE2 Companion 固定版本"
+        metricUnit=""
+        metricNote={null}
         heroVariant="clean"
         description="按人数查地形、资源、路线和录像样本。"
         toolbar={

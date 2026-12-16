@@ -1,10 +1,10 @@
-/** 地图目录工具栏：资料覆盖四格、范围释义、搜索/类型/人数/排序/复制筛选链接、结果计数与已选条件芯片条。 */
-import { useState, type CompositionEvent as ReactCompositionEvent, type RefObject } from 'react';
+/** 地图目录工具栏：互斥资料覆盖、独立精选开关、搜索/筛选、折叠目录说明、结果计数与已选条件芯片条。 */
+import { useLayoutEffect, useRef, useState, type CompositionEvent as ReactCompositionEvent, type RefObject } from 'react';
 import { formatMapInt } from '../../../domain/mapMetricFormat';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import { MAP_MATCH_SIZES } from '../../../domain/mapSpatial';
-import { CatalogViewToggle } from '../../../shared/ui/CatalogShell';
-import { Icon, type IconName } from '../../../shared/ui/Icon';
+import { CatalogHelp, CatalogViewToggle, type CatalogHelpItem } from '../../../shared/ui/CatalogShell';
+import { Icon } from '../../../shared/ui/Icon';
 import {
   getCoverageScopeNote,
   MAP_GROUP_LABELS,
@@ -19,19 +19,15 @@ import {
 } from '../mapCatalogParams';
 import { MapShareCopyControl } from './MapShareCopyControl';
 
-interface CoverageCardDef {
-  readonly key: MapCoverageFilter | 'featured';
+interface CoverageOptionDef {
+  readonly key: MapCoverageFilter;
   readonly title: string;
-  readonly sub: string;
-  readonly icon: IconName;
-  readonly isToggle?: boolean;
 }
 
-const COVERAGE_CARDS: readonly CoverageCardDef[] = [
-  { key: 'all', title: '全部地图', sub: '标准随机地图', icon: 'map' },
-  { key: 'model', title: '有物理模型', sub: '按人数查资源和距离', icon: 'chart-scatter' },
-  { key: 'basic', title: '仅基础资料', sub: '特点与地形侦察', icon: 'book-open' },
-  { key: 'featured', title: '站内精选', sub: '可与其他条件叠加', icon: 'flag', isToggle: true },
+const COVERAGE_OPTIONS: readonly CoverageOptionDef[] = [
+  { key: 'all', title: '全部' },
+  { key: 'model', title: '有物理模型' },
+  { key: 'basic', title: '仅基础资料' },
 ];
 
 export type MapRemovableChipKey = 'q' | 'coverage' | 'featured' | 'group' | 'forSize';
@@ -83,7 +79,26 @@ export function MapCatalogToolbar({
 }: MapCatalogToolbarProps) {
   const [composing, setComposing] = useState(false);
   const [imeDraft, setImeDraft] = useState('');
+  const resultBarRef = useRef<HTMLDivElement>(null);
+  const resultMetaRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const bar = resultBarRef.current;
+    const meta = resultMetaRef.current;
+    if (!bar || !meta) return;
+    const update = () => {
+      const gap = Number.parseFloat(getComputedStyle(bar).columnGap) || 0;
+      bar.style.setProperty('--map-help-offset', `${meta.getBoundingClientRect().width + gap}px`);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(meta);
+    return () => observer.disconnect();
+  }, []);
+
   const hasInvalid = invalidParams.length > 0;
+  const hasActiveFilters = activeFilterCount > 0;
 
   const handleCompStart = (event: ReactCompositionEvent<HTMLInputElement>) => {
     setComposing(true);
@@ -116,38 +131,20 @@ export function MapCatalogToolbar({
     chips.push({ key: 'forSize', label: `人数：${state.forSize}`, removeLabel: `移除人数 ${state.forSize}` });
   }
 
+  const helpItems: readonly CatalogHelpItem[] = [
+    { title: '资料来源', body: '标准随机地图来自 AoE2 Companion 固定版本。' },
+    { title: '资料范围', body: getCoverageScopeNote(state.coverage) },
+    {
+      title: '筛选地图',
+      body: isDesktop ? '站内精选可与任一资料范围叠加。' : '点「筛选」选择地图类型或人数。站内精选可与任一资料范围叠加。',
+    },
+    { title: '查看地图', body: '点卡面看速览，点地图名称或「查看详情」读完整资料。' },
+  ];
+
+  const formatCoverageCount = (key: Exclude<MapCoverageFilter, 'all'> | 'featured') => (hasInvalid ? '—' : formatMapInt(counts[key]));
+
   return (
     <div ref={toolbarSlotRef} className="map-catalog-toolbar">
-      <div className="map-coverage-grid" role="group" aria-label="资料覆盖分级">
-        {COVERAGE_CARDS.map((card) => {
-          const count = counts[card.key];
-          const active = card.isToggle ? state.featured : state.coverage === card.key;
-          return (
-            <button
-              key={card.key}
-              type="button"
-              className={`map-coverage-card${active ? ' is-active' : ''}${card.isToggle ? ' is-toggle' : ''}`}
-              data-coverage-card={card.key}
-              aria-pressed={active}
-              onClick={() => {
-                if (card.isToggle) onUpdateFilter({ featured: !state.featured });
-                else onUpdateFilter({ coverage: card.key as MapCoverageFilter });
-              }}
-            >
-              <span className="map-coverage-top">
-                <span className="map-coverage-icon">
-                  <Icon name={card.icon} className="ic" />
-                </span>
-                <span className="map-coverage-count num nw">{hasInvalid ? '—' : formatMapInt(count)}</span>
-              </span>
-              <span className="map-coverage-title">{card.title}</span>
-              <span className="map-coverage-sub">{card.sub}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="map-scope-note">{getCoverageScopeNote(state.coverage)}</p>
-
       <div className="map-filter-card">
         <div className="map-filter-row-main">
           <label className="map-search-field">
@@ -160,7 +157,7 @@ export function MapCatalogToolbar({
                 type="search"
                 autoComplete="off"
                 value={composing ? imeDraft : state.q}
-                placeholder="搜地图、中英文名或缩写"
+                placeholder={isDesktop ? '搜地图、中英文名或缩写' : '搜中英文名或缩写'}
                 onCompositionStart={handleCompStart}
                 onCompositionEnd={handleCompEnd}
                 onChange={(event) => {
@@ -177,17 +174,19 @@ export function MapCatalogToolbar({
             </span>
           </label>
 
-          <label className="map-type-field">
-            <span className="map-sr">地图类型</span>
-            <select aria-label="地图类型" value={state.group} onChange={(event) => onUpdateFilter({ group: event.target.value as MapGroupKey | 'all' })}>
-              <option value="all">全部类型</option>
-              {MAP_GROUP_ORDER.map((key) => (
-                <option key={key} value={key}>
-                  {MAP_GROUP_LABELS[key]}
-                </option>
-              ))}
-            </select>
-          </label>
+          {isDesktop && (
+            <label className="map-type-field">
+              <span className="map-sr">地图类型</span>
+              <select aria-label="地图类型" value={state.group} onChange={(event) => onUpdateFilter({ group: event.target.value as MapGroupKey | 'all' })}>
+                <option value="all">全部类型</option>
+                {MAP_GROUP_ORDER.map((key) => (
+                  <option key={key} value={key}>
+                    {MAP_GROUP_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           {isDesktop ? (
             <>
@@ -226,45 +225,86 @@ export function MapCatalogToolbar({
           )}
         </div>
 
-        {isDesktop && (
-          <div className="map-filter-row-sizes">
-            <span className="map-filter-sub-label">有资料的人数</span>
-            <div className="map-size-pills" role="group" aria-label="有资料的人数">
-              <button type="button" className="map-size-pill" aria-pressed={state.forSize === ''} onClick={() => onUpdateFilter({ forSize: '' })}>
-                不限
-              </button>
-              {MAP_MATCH_SIZES.map((sz: MapMatchSize) => (
-                <button
-                  key={sz}
-                  type="button"
-                  className="map-size-pill num nw"
-                  aria-pressed={state.forSize === sz}
-                  onClick={() => onUpdateFilter({ forSize: sz })}
-                >
-                  {sz}
-                </button>
-              ))}
+        <div className="map-filter-row-secondary">
+          <div className="map-coverage-layout">
+            <div className="map-coverage-seg" role="group" aria-label="资料覆盖分级">
+              {COVERAGE_OPTIONS.map((option) => {
+                const active = state.coverage === option.key;
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    className={`map-coverage-card${active ? ' is-active' : ''}`}
+                    data-coverage-card={option.key}
+                    aria-pressed={active}
+                    onClick={() => onUpdateFilter({ coverage: option.key })}
+                  >
+                    <span className="map-coverage-title">{option.title}</span>
+                    {option.key !== 'all' && <span className="map-coverage-count num nw">{formatCoverageCount(option.key)}</span>}
+                  </button>
+                );
+              })}
             </div>
+            <button
+              type="button"
+              className={`map-coverage-card is-toggle map-featured-toggle${state.featured ? ' is-active' : ''}`}
+              data-coverage-card="featured"
+              aria-pressed={state.featured}
+              onClick={() => onUpdateFilter({ featured: !state.featured })}
+            >
+              <Icon name="flag" className="ic" />
+              <span className="map-coverage-title">站内精选</span>
+              <span className="map-coverage-count num nw">{formatCoverageCount('featured')}</span>
+              <span className="map-featured-track" aria-hidden="true">
+                <span className="map-featured-thumb" />
+              </span>
+            </button>
           </div>
-        )}
+
+          {isDesktop && (
+            <div className="map-filter-row-sizes">
+              <span className="map-filter-sub-label">有资料的人数</span>
+              <div className="map-size-pills" role="group" aria-label="有资料的人数">
+                <button type="button" className="map-size-pill" aria-pressed={state.forSize === ''} onClick={() => onUpdateFilter({ forSize: '' })}>
+                  不限
+                </button>
+                {MAP_MATCH_SIZES.map((sz: MapMatchSize) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    className="map-size-pill num nw"
+                    aria-pressed={state.forSize === sz}
+                    onClick={() => onUpdateFilter({ forSize: sz })}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="map-result-bar">
-        <div className="map-result-meta">
+      <div ref={resultBarRef} className="map-result-bar">
+        <div ref={resultMetaRef} className="map-result-meta">
           <h2 ref={resultsHeadingRef} className="map-result-count" tabIndex={-1}>
             {hasInvalid ? (
               '无效条件'
-            ) : (
+            ) : hasActiveFilters ? (
               <>
                 <span className="num nw">
                   {formatMapInt(matchCount)} / {formatMapInt(totalCount)}
                 </span>{' '}
                 张地图
               </>
+            ) : (
+              <>
+                共 <span className="num nw">{formatMapInt(totalCount)}</span> 张地图
+              </>
             )}
           </h2>
-          <p className="map-result-hint">点卡面看速览，点地图名称或「查看详情」读完整资料。</p>
         </div>
+        <CatalogHelp items={helpItems} className="map-catalog-help" listClassName="map-catalog-help-list" />
         <div className="map-result-actions">
           <CatalogViewToggle value={view} onChange={onChangeView} />
         </div>
@@ -288,17 +328,19 @@ export function MapCatalogToolbar({
               </button>
             </span>
           ))}
-          <button
-            type="button"
-            className="map-clear-btn"
-            onClick={() => {
-              setComposing(false);
-              setImeDraft('');
-              onClearFilters();
-            }}
-          >
-            清空筛选
-          </button>
+          {(matchCount > 0 || hasInvalid) && (
+            <button
+              type="button"
+              className="map-clear-btn"
+              onClick={() => {
+                setComposing(false);
+                setImeDraft('');
+                onClearFilters();
+              }}
+            >
+              清空筛选
+            </button>
+          )}
         </div>
       )}
     </div>

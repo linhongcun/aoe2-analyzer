@@ -54,7 +54,8 @@ interface MobileSnapshot {
   readonly hash: string;
   readonly mainTextLen: number;
   readonly searchVisible: boolean;
-  readonly typeVisible: boolean;
+  readonly filterVisible: boolean;
+  readonly toolbarTypeSelects: number;
   readonly catalogVisible: boolean;
   readonly totalButtons: number;
   readonly visibleButtons: number;
@@ -91,7 +92,7 @@ async function readMobileSnapshot(page: Page): Promise<MobileSnapshot> {
     const main = document.querySelector('main');
     const labels = [...(main?.querySelectorAll('label') ?? [])];
     const searchControl = labels.find((l) => (l.textContent ?? '').includes('搜索地图'))?.querySelector('input') ?? null;
-    const typeControl = labels.find((l) => (l.textContent ?? '').includes('地图类型'))?.querySelector('select') ?? null;
+    const filterControl = main?.querySelector('.map-catalog-toolbar button[aria-controls="map-filter-drawer"]') ?? null;
     const catalog = main?.querySelector('nav[aria-label="选择地图"]') ?? null;
     const buttons = [...(catalog?.querySelectorAll('button') ?? [])];
     const visibleButtons = buttons.filter((b) => isVis(b) && (b.textContent ?? '').trim().length > 0).length;
@@ -99,7 +100,8 @@ async function readMobileSnapshot(page: Page): Promise<MobileSnapshot> {
       hash: window.location.hash,
       mainTextLen: (main?.textContent ?? '').trim().length,
       searchVisible: isVis(searchControl),
-      typeVisible: isVis(typeControl),
+      filterVisible: isVis(filterControl),
+      toolbarTypeSelects: main?.querySelectorAll('.map-catalog-toolbar .map-type-field select').length ?? 0,
       catalogVisible: isVis(catalog),
       totalButtons: buttons.length,
       visibleButtons,
@@ -110,7 +112,7 @@ async function readMobileSnapshot(page: Page): Promise<MobileSnapshot> {
 }
 
 function formatMobileSnapshot(s: MobileSnapshot): string {
-  return `hash="${s.hash}" mainTextLen=${s.mainTextLen} 搜索地图=${s.searchVisible} 地图类型=${s.typeVisible} 选择地图=${s.catalogVisible} 可见地图按钮=${s.visibleButtons}/${s.totalButtons} 详情可见=${s.detailVisible} 工作台数=${s.workbenchCount}`;
+  return `hash="${s.hash}" mainTextLen=${s.mainTextLen} 搜索地图=${s.searchVisible} 筛选按钮=${s.filterVisible} 工具栏类型下拉数=${s.toolbarTypeSelects} 选择地图=${s.catalogVisible} 可见地图按钮=${s.visibleButtons}/${s.totalButtons} 详情可见=${s.detailVisible} 工作台数=${s.workbenchCount}`;
 }
 
 export async function verifyMapsMobileCatalogReady(page: Page, opts: MapsMobileReadyOptions = {}): Promise<void> {
@@ -144,7 +146,7 @@ export async function verifyMapsMobileCatalogReady(page: Page, opts: MapsMobileR
           );
           return 'terminal';
         }
-        return snap.mainTextLen > 0 && snap.searchVisible && snap.typeVisible && snap.catalogVisible && snap.visibleButtons > 0 ? 'ready' : 'waiting';
+        return snap.mainTextLen > 0 && snap.searchVisible && snap.filterVisible && snap.toolbarTypeSelects === 0 && snap.catalogVisible && snap.visibleButtons > 0 ? 'ready' : 'waiting';
       }, pollOptions(opts.timeout))
       .not.toBe('waiting');
   } catch {
@@ -442,7 +444,7 @@ export async function prepareMapsDesktopReady(page: Page, opts: MapsDesktopReady
 
 export async function prepareMapsStaticPage(page: Page): Promise<void> {
   const width = page.viewportSize()?.width ?? 1280;
-  if (width < 900) {
+  if (width <= 900) {
     await verifyMapsMobileCatalogReady(page);
     return;
   }
