@@ -14,6 +14,12 @@ import { WeightedBudgetBar } from './WeightedBudgetBar';
 import { CapActionText } from './CapActionText';
 import '../cap-compare.css';
 
+const splitSource = (text: string) => {
+  const index = text.indexOf(' · ');
+  if (index < 0) return { label: text, value: '' };
+  return { label: text.slice(0, index), value: text.slice(index + 3) };
+};
+
 export function DuelModeParams({
   mode,
   eq,
@@ -89,6 +95,7 @@ export function DuelModeParams({
     </div>
   );
   if (mode !== 'n' && !eq) return null;
+  const equalSource = splitSource(mode === 't' ? timeSourceText : budgetSourceText);
   return (
     <div className="duel-config" data-t="duel-config" role="group" aria-labelledby="duel-config-label">
       <span id="duel-config-label" className="duel-config-label">{mode === 'n' ? '群战数量' : '等资源口径'}</span>
@@ -121,8 +128,11 @@ export function DuelModeParams({
                 <Icon name="clock" className="ic" />等采集时间
               </button>
             </span>
-            <span className="duel-param-source" data-t="duel-eq-source">
-              {mode === 't' ? '按采集时间换算' : '按预算换算'} · {mode === 't' ? timeSourceText : budgetSourceText}
+            <span className={mode === 't' ? 'duel-param-source is-time' : 'duel-param-source'} data-t="duel-eq-source">
+              <span className="duel-param-conversion">{mode === 't' ? '按采集时间换算' : '按预算换算'} · </span>
+              <span className="duel-param-source-label">{equalSource.label}</span>
+              {equalSource.value && <span className="duel-param-source-sep" aria-hidden="true"> · </span>}
+              {equalSource.value && <span className="duel-param-source-value num nw">{equalSource.value}</span>}
             </span>
           </div>
           {(mode === 'r' || mode === 'w') && (
@@ -142,7 +152,7 @@ export function DuelModeParams({
             <div className="rc-budget" data-t="rc-budget">
               <span className="rc-budget-summary">
                 村民时间{' '}
-                {hasNumericErrors ? <b data-t="rc-budget-text" className="rc-budget-invalid">待修正输入</b> : <b data-t="rc-budget-text">{`${vils} 个村民 × ${fmtClock(mins * 60)}`}</b>}
+                {hasNumericErrors ? <b data-t="rc-budget-text" className="rc-budget-invalid">待修正输入</b> : <b data-t="rc-budget-text" className="num nw">{`${vils} 个村民 × ${fmtClock(mins * 60)}`}</b>}
               </span>
               <DuelNumericField fieldKey="vil" label="村民" value={fieldVal('vil', vils)} invalid={activeDrafts.vil !== undefined} stepper onChange={onNumericChange} />
               <DuelNumericField fieldKey="min" label="分钟" value={fieldVal('min', mins)} invalid={activeDrafts.min !== undefined} stepper onChange={onNumericChange} />
