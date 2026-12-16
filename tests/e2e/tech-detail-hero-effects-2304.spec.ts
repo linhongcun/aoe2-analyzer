@@ -124,6 +124,7 @@ test('页头效果覆盖、移动三段顺序、窄屏指标与桌面布局边�
     });
     expect(narrowOrder.areas).toBe('none');
     expect(narrowOrder.research).toBeLessThan(narrowOrder.conditions);
+    await expect(page.locator('.td-hero-lead-text').first()).toHaveCSS('-webkit-line-clamp', '2');
   }
 
   for (const width of [961, 1280]) {
@@ -137,6 +138,7 @@ test('页头效果覆盖、移动三段顺序、窄屏指标与桌面布局边�
     });
     expect(Math.abs(desktopOrder.researchTop - desktopOrder.conditionsTop)).toBeLessThanOrEqual(2);
     expect(desktopOrder.conditionsLeft).toBeGreaterThanOrEqual(desktopOrder.researchRight);
+    await expect(page.locator('.td-hero-lead-text').first()).toHaveCSS('-webkit-line-clamp', width === 961 ? '4' : '2');
   }
   await expectNoHorizontalOverflow(page);
   await expectNoWrappedNums(page, '#tech');
