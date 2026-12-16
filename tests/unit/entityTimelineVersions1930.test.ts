@@ -280,6 +280,12 @@ describe('issue 1930 EntityTimeline SSR 三态渲染、页脚独立门控与降�
           date: null,
           officialUrl: 'javascript:alert(1)',
         },
+        '99994': {
+          date: null,
+          officialUrl: 'https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-99994/',
+          resolvedVersion: '99995',
+          note: '测试映射',
+        },
       },
     };
     const record: TimelineRecord = {
@@ -292,7 +298,7 @@ describe('issue 1930 EntityTimeline SSR 三态渲染、页脚独立门控与降�
           entries: [
             { versions: ['188329', '5.3', '5.2'], text: '官方直达', impact: 'buff' },
             { versions: ['151401', '36909', '47725'], text: '别名映射', impact: 'rework' },
-            { versions: ['99991'], text: '无日期外链兜底', impact: 'other' },
+            { versions: ['99991', '99994'], text: '无日期外链兜底', impact: 'other' },
           ],
         },
         {
@@ -319,19 +325,21 @@ describe('issue 1930 EntityTimeline SSR 三态渲染、页脚独立门控与降�
     expect(html).toContain('<span class="et-group-date nw"><span class="num">2026-02</span> 发售</span>');
     expect(html).toContain('<span class="et-group-date nw"><span class="num">2015-11</span> 发售</span>');
 
-    // 全部 13 个版本均保留精确 .et-ver.num.nw 子节点
-    expect(html.match(/class="et-ver num nw"/g)).toHaveLength(13);
+    // 全部 14 个版本均保留精确 .et-ver.num.nw 子节点
+    expect(html.match(/class="et-ver num nw"/g)).toHaveLength(14);
 
-    // 态 A：DE 188329、HD 5.3/5.2、无日期兜底 99991、别名映射 151401/36909/47725 共 7 枚外链
-    expect(html.match(/class="et-vtag is-link"/g)).toHaveLength(7);
-    expect(html).toContain('aria-label="188329 版本，2026-10-27 发布，打开官方更新公告（新窗口）"');
+    // 态 A：DE 188329、HD 5.3/5.2、无日期兜底 99991/99994、别名映射 151401/36909/47725 共 8 枚外链
+    expect(html.match(/class="et-vtag is-link"/g)).toHaveLength(8);
+    expect(html).toContain('aria-label="188329 2026-10-27，版本发布，打开官方更新公告（新窗口）"');
     expect(html).toContain('title="在新窗口打开 ageofempires.com 官方更新公告"');
     expect(html).toContain('aria-label="99991 版本，打开官方更新公告（新窗口）"');
-    expect(html).toContain('aria-label="151401 版本（对应正式版本 153015），2025-08-12 发布，打开官方更新公告（新窗口）"');
+    expect(html).toContain('aria-label="151401 2025-08-12，版本发布（对应正式版本 153015），打开官方更新公告（新窗口）"');
     expect(html).toContain('title="对应正式版本 153015 · 在新窗口打开 ageofempires.com 官方更新公告"');
-    expect(html).toContain('aria-label="36909 版本（对应正式版本 36906），2020-04-29 发布，打开官方更新公告（新窗口）"');
-    expect(html).toContain('aria-label="47725 版本（对应正式版本 44725），2021-01-25 发布，打开官方更新公告（新窗口）"');
-    expect(html.match(/class="[^"]*\bic et-vtag-ic\b[^"]*"/g)).toHaveLength(7);
+    expect(html).toContain('aria-label="36909 2020-04-29，版本发布（对应正式版本 36906），打开官方更新公告（新窗口）"');
+    expect(html).toContain('aria-label="47725 2021-01-25，版本发布（对应正式版本 44725），打开官方更新公告（新窗口）"');
+    expect(html.match(/class="[^"]*\bic et-vtag-ic\b[^"]*"/g)).toHaveLength(8);
+    expect(html).toContain('aria-label="99994 版本（对应正式版本 99995），打开官方更新公告（新窗口）"');
+    expect(html).toContain('<span class="et-ver num nw">188329</span> <span class="et-vdate num nw">2026-10-27</span>');
 
     // 态 B：4.8、1.0b、99992（非法 URL 降级）共 3 枚不可点胶囊
     expect(html.match(/<span class="et-vtag">/g)).toHaveLength(3);

@@ -8,9 +8,7 @@ const modeBtn = (page: Page, name: '基础属性' | '文明加成' | '帝王满�
 
 async function expectUnitCleanAxe(page: Page, label: string): Promise<void> {
   const result = await new AxeBuilder({ page }).include('#unit').withTags(axeTags).analyze();
-  const unexpected = result.violations
-    .filter((v) => v.id !== 'label-content-name-mismatch')
-    .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 6) }));
+  const unexpected = result.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 6) }));
   expect(unexpected, `${label} Axe 零违规`).toEqual([]);
 }
 
