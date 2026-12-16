@@ -216,12 +216,14 @@ test('#6 手机点击导航遮罩关闭抽屉并恢复菜单按钮焦点', async
   await expect(trigger).toBeFocused();
 });
 
-test('#6 沙盘自由推演操作栏不会遮挡手机导航的外观按钮', async ({ page }) => {
+test('#6 沙盘迷你回看条不会遮挡手机导航的外观按钮', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await ready(page, 'sandbox?v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2', '.cbo-result');
-  await expect(page.locator('.cbo-mobile-actions')).toBeVisible();
+  await ready(page, 'sandbox?v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2', '[data-testid="sbx-time-player"]');
+  await page.locator('.sbx-base-mid-grid').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('sbx-mini-player')).toBeVisible();
   await page.getByRole('button', { name: '菜单', exact: true }).click();
   const nav = page.getByRole('dialog', { name: '主导航', exact: true });
+  await expect(page.getByTestId('sbx-mini-player')).toHaveCount(0);
   await nav.getByRole('radio', { name: '深色', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await nav.getByRole('radio', { name: '浅色', exact: true }).click();

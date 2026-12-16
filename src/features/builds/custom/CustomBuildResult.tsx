@@ -28,8 +28,10 @@ import { ResultAdvancedNodes } from './ResultAdvancedNodes';
 import { SandboxBaseStage } from './SandboxBaseStage';
 import { SandboxDuelExportModal } from './SandboxDuelExportModal';
 import { buildSandboxReturnMapHref, formatOriginBannerZh } from './sandboxMapCodec';
+import { SandboxMiniPlayer } from './SandboxMiniPlayer';
 import { SandboxPlanHeader } from './SandboxPlanHeader';
 import { SandboxResourceLedger } from './SandboxResourceLedger';
+import { SandboxResultActions, sandboxExportBlocked } from './SandboxResultActions';
 import {
   evaluateSandboxMineDepletion,
   SandboxHorizonSnapCard,
@@ -96,7 +98,8 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   const duel = useSandboxDuelModal();
 
   const previewInvalid = hasInvalidHorizon || hasOpeningBlocked || !previewOk;
-  const blocked = result.status !== 'feasible' || previewInvalid || isDirty || isSolving || solverError;
+  const blocked = sandboxExportBlocked({ isDirty, previewInvalid, solverError, resultStatus: result.status, isSolving });
+  const hasFixedResultBar = previewInvalid || solverError || isDirty || result.status !== 'feasible';
   const canRegenerate = !isSolving && !previewInvalid && Boolean(onGenerate);
   const wasInfeasible = result.status !== 'feasible';
   const isBfTrial = trialKind === 'bf_1v1';
@@ -116,8 +119,9 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     stateKey: shareQuery,
     maxLength: 1000,
     successMessage: isBfTrial ? '已复制黑森林 1v1 单局样本试算。' : '已复制方案链接。',
-    failureMessage: isBfTrial ? '未能自动复制。黑森林 1v1 单局样本试算。已选中完整链接，请手动复制。' : '未能自动复制。已选中完整链接，请手动复制。',
+    failureMessage: isBfTrial ? '未能自动复制黑森林 1v1 单局试算链接。请从下方文本框复制完整链接。' : '未能自动复制。请从下方文本框复制完整链接。',
   });
+  const [shareTrigger, setShareTrigger] = useState<'head' | 'tail' | null>(null);
   const shareReset = share.reset;
   const duelOpen = duel.open;
   const duelClose = duel.close;
@@ -128,12 +132,24 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   }, [blocked, shareReset, duelOpen, duelClose]);
   useEffect(() => {
     if (!share.copied) return;
-    const timer = setTimeout(share.reset, 2000);
+    const timer = setTimeout(() => {
+      shareReset();
+      setShareTrigger(null);
+    }, 2000);
     return () => clearTimeout(timer);
-  }, [share.copied, share.reset]);
-  const copy = () => {
-    if (!blocked) void share.copy(customBuildShareUrl(shareQuery, document.baseURI));
+  }, [share.copied, shareReset]);
+  const copy = (trigger: 'head' | 'tail' = 'head') => {
+    if (!blocked) {
+      setShareTrigger(trigger);
+      void share.copy(customBuildShareUrl(shareQuery, document.baseURI));
+    }
   };
+  const headShareCopied = shareTrigger === 'head' && share.copied;
+  const headShareStatus = shareTrigger === 'head' ? share.status : '';
+  const headShareManualLink = shareTrigger === 'head' ? share.manualLink : '';
+  const tailShareCopied = shareTrigger === 'tail' && share.copied;
+  const tailShareStatus = shareTrigger === 'tail' ? share.status : '';
+  const tailShareManualLink = shareTrigger === 'tail' ? share.manualLink : '';
 
   const series = useMemo(() => (timeline && v ? (timeline.timelineSeries ?? fallbackTimelineSeriesFromSteps(timeline, v)) : null), [timeline, v]);
   const villagerPeak = useMemo<TimelineSeriesVillagers>(() => {
@@ -168,6 +184,8 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     restoredSnapshot: restoredReading,
     onSaveSnapshot: onSaveReading,
   });
+
+  const miniEligible = !blocked && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0 && reading.activeTab === 'animation';
 
   const { stepsAnchorCompensation, beginCurveCommit, releaseCurveAnchorCompensation } = useCurveCommitAnchor(reading.activeTab, resultGeneration);
 
@@ -275,7 +293,10 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   };
 
   return (
-    <section className={`cbo-result sbx-reading-shell${isDirty ? ' is-stale' : ''}`} aria-labelledby="cbo-result-heading">
+    <section
+      className={`cbo-result sbx-reading-shell${isDirty ? ' is-stale' : ''}${hasFixedResultBar ? ' sbx-has-result-bar' : ''}`}
+      aria-labelledby="cbo-result-heading"
+    >
       <SandboxPlanHeader
         resultGeneration={resultGeneration}
         targetReachedInWindow={targetReachedInWindow}
@@ -296,8 +317,11 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         isDirty={isDirty}
         wasInfeasible={wasInfeasible}
         blocked={blocked}
-        shareCopied={share.copied}
+        shareCopied={headShareCopied}
         shareDescribed={shareDescribed}
+        shareStatus={headShareStatus}
+        shareStatusProps={share.statusProps}
+        shareManualLink={headShareManualLink}
         originBanner={originBanner}
         originHref={originHref}
         milestones={milestones}
@@ -308,7 +332,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         targetSteady={targetSteady}
         buildingCostSummary={buildingCostSummary}
         onEdit={handleEditClick}
-        onCopy={copy}
+        onCopy={() => copy('head')}
         onOpenDuelCurrent={openDuelCurrent}
         onSeekMilestone={(item) =>
           item.atSec !== null && reading.seekSec(item.atSec, { announce: `已定位至${item.labelZh} ${formatSandboxClock(item.atSec)}` })
@@ -330,9 +354,9 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         canRegenerate={canRegenerate}
         suppressAlert={suppressAlert}
         outOfRangeNotice={reading.outOfRangeNotice}
-        shareStatus={share.status}
+        shareStatus=""
         shareStatusProps={share.statusProps}
-        shareManualLink={share.manualLink}
+        shareManualLink=""
         onGenerate={onGenerate}
         onEdit={handleEditClick}
         onResetOverrides={resetOverrides}
@@ -356,6 +380,12 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
             <div className="sbx-read-main">
               {reading.activeTab === 'animation' ? (
                 <div id="sbx-panel-animation" role="tabpanel" aria-labelledby="sbx-tab-animation" className="sbx-card sbx-animation-card">
+                  <SandboxResultTimePlayer
+                    reading={reading}
+                    canPlay={!isDirty && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0}
+                    timeline={timeline}
+                    firstCombatUnitAt={firstCombatUnitAt}
+                  />
                   <SandboxBaseStage
                     base={baseState}
                     activeStep={reading.focusedStep}
@@ -373,11 +403,11 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                     core={core}
                     onSeekSec={(sec, opts) => reading.seekSec(sec, opts)}
                   />
-                  <SandboxResultTimePlayer
+                  <SandboxMiniPlayer
+                    key={miniEligible ? 'on' : 'off'}
                     reading={reading}
                     canPlay={!isDirty && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0}
-                    timeline={timeline}
-                    firstCombatUnitAt={firstCombatUnitAt}
+                    eligible={miniEligible}
                   />
                 </div>
               ) : (
@@ -484,12 +514,25 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                 />
               </Suspense>
             )}
-            <p className="cbo-provenance ds-muted-xs">
-              目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span>
-              。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
-            </p>
           </>
         )}
+        <SandboxResultActions
+          isBfTrial={isBfTrial}
+          blocked={blocked}
+          hasTimeline={Boolean(v && timeline && order)}
+          shareCopied={tailShareCopied}
+          shareDescribed={shareDescribed}
+          shareStatus={tailShareStatus}
+          shareStatusProps={share.statusProps}
+          shareManualLink={tailShareManualLink}
+          onEdit={handleEditClick}
+          onCopy={() => copy('tail')}
+          onOpenDuelCurrent={openDuelCurrent}
+        />
+        <p className="cbo-provenance ds-muted-xs">
+          目标导向求解引擎实时推算 · 数据版本 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span>
+          。同一构建与同一数据版本下，分享链接可完整重现当前配置与实算时间线；跨补丁不承诺秒数一致。
+        </p>
       </div>
 
       <div className="sr-only" aria-live="polite" data-testid="sbx-reading-live">
@@ -503,12 +546,6 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         solverError={solverError}
         isSolving={isSolving}
         canRegenerate={canRegenerate}
-        blocked={blocked}
-        shareCopied={share.copied}
-        shareDescribed={shareDescribed}
-        isBfTrial={isBfTrial}
-        duelOpen={duel.open}
-        hasTimeline={Boolean(timeline)}
         resultStatus={result.status}
         mobileStaleMessage={mobileStaleMessage}
         summaryTargetZh={summaryTargetZh}
@@ -516,8 +553,6 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         onEdit={handleEditClick}
         onGenerate={onGenerate}
         onOpenSummary={onOpenSummary}
-        onCopy={copy}
-        onOpenDuelCurrent={openDuelCurrent}
       />
 
       {!isBfTrial && !isDirty && duel.open && timeline && (
