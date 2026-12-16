@@ -23,7 +23,8 @@ test('标准随机地图目录：83 张地图、分级建模微标、双停靠�
 }) => {
   await openHash('/maps', { ready: '#map-details', viewport: { width: 1280, height: 900 } });
   await expect(page.getByRole('heading', { level: 1, name: '地图', exact: true })).toBeVisible();
-  await expect(page.locator('.cat-banner-metric')).toContainText('83');
+  await expect(page.locator('.cat-banner-metric')).toHaveCount(0);
+  await expect(page.locator('.map-result-count')).toHaveText('共 83 张地图');
   await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
   await expect(page.locator('[data-testid="map-sd3"], [data-testid="map-tactics"], [data-testid="map-positions"]')).toHaveCount(0);
 
