@@ -108,3 +108,7 @@
   .calc-dock { display: none !important; }
   body:has(.calc-dock) { padding-bottom: 0; }
 }
+
+@media (min-width: 721px) {
+  .calc-dock .calc-dock-return { display: none !important; }
+}

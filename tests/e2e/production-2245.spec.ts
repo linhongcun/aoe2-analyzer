@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { dockButtonMetrics, expectCalcDockMatchesGeometry } from './calcDock';
 import {
   applyTheme,
   expect,
@@ -173,6 +174,17 @@ test('2245-2：增删空表撤销、12 行上限、坏链不污染草稿、多�
   await expect(page.locator('#production-count-1')).toBeFocused();
   await page.locator('#production-count-1').fill('1');
   await expect(page.getByTestId('production-total')).toHaveText('合计 30 人');
+  const dockMetrics = await expectCalcDockMatchesGeometry(
+    page,
+    {
+      title: '#production-summary-title',
+      critical: '.production-errors ul > li:first-child, .production-empty-box, .supply-pending-main, .production-hero-main',
+      scope: '#production-summary',
+    },
+    'production 390 修正后底栏',
+  );
+  const leftActions = ['看结果', '返回编辑', '去修正'].filter((label) => dockButtonMetrics(dockMetrics, label));
+  expect(leftActions, 'production 390 左侧动作严格互斥').toHaveLength(1);
 });
 
 test('2245-3：科技联选与免费项、穆伊斯卡换产地差额与撤销', async ({ page, openHash }) => {
