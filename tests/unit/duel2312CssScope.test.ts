@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error CI policy is a native Node module without a declaration.
 import { duelCssOnly } from '../../scripts/ci-scope.mjs';
 
 describe('duel 2312 stylesheet scope', () => {
