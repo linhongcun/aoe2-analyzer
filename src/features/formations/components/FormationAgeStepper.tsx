@@ -1,3 +1,4 @@
+import { useRef, useState, type KeyboardEvent } from 'react';
 import type { CivFormationRoute, FormationCatalog } from '../../../domain/civFormations';
 
 const STAGES = [2, 3, 4] as const;
@@ -29,6 +30,9 @@ interface FormationAgeStepperProps {
 }
 
 export function FormationAgeStepper({ allRoutes, effectiveAge, catalog, onSelectAge }: FormationAgeStepperProps) {
+  const buttonRefs = useRef(new Map<FormationAge, HTMLButtonElement | null>());
+  const [focusAgeState, setFocusAgeState] = useState<{ effective: FormationAge; focus: FormationAge }>({ effective: effectiveAge, focus: effectiveAge });
+  const tabbableAge = focusAgeState.effective === effectiveAge ? focusAgeState.focus : effectiveAge;
   const primaries = new Map<FormationAge, CivFormationRoute | null>();
   const formalCounts = new Map<FormationAge, number>();
   for (const age of STAGES) {
@@ -67,6 +71,18 @@ export function FormationAgeStepper({ allRoutes, effectiveAge, catalog, onSelect
     return { age, formalCount, skeleton, transition, empty: false };
   });
 
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, age: FormationAge) => {
+    const index = STAGES.indexOf(age);
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = (index + 1) % STAGES.length;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIndex = (index - 1 + STAGES.length) % STAGES.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = STAGES.length - 1;
+    if (nextIndex < 0) return;
+    event.preventDefault();
+    buttonRefs.current.get(STAGES[nextIndex]!)?.focus();
+  };
+
   return (
     <div className="fm-age-stepper" data-testid="fm-age-stepper" role="group" aria-label="选择时代">
       {models.map((stage, index) => {
@@ -74,14 +90,20 @@ export function FormationAgeStepper({ allRoutes, effectiveAge, catalog, onSelect
         return (
           <button
             key={stage.age}
+            ref={(node) => {
+              buttonRefs.current.set(stage.age, node);
+            }}
             type="button"
             className={`fm-age-step${current ? ' is-current' : ''}${stage.empty ? ' is-empty' : ''}`}
             data-testid={`fm-tri-age-${stage.age}`}
             aria-current={current ? 'step' : undefined}
+            tabIndex={tabbableAge === stage.age ? 0 : -1}
+            onFocus={() => setFocusAgeState({ effective: effectiveAge, focus: stage.age })}
             onClick={() => {
               if (current) return;
               onSelectAge(stage.age);
             }}
+            onKeyDown={(event) => onKeyDown(event, stage.age)}
           >
             <span className="fm-age-step-top">
               <span className="fm-age-step-num num nw">{index + 1}</span>

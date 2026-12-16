@@ -3,15 +3,18 @@ import type { DirectedActionSelection } from '../../../domain/civFormations';
 import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../../domain/formationBatchAlloc';
 import type { EnemyIntel, EnemyThreatKind } from '../../../domain/formationEnemyCatalog';
 import type { FormationsSearchParams } from '../../../domain/formationRoute';
-import {
-  batchToSearchParams,
-  enemyToSearchParams,
-  evaluationToBatchSearchParams,
-  queueToSearchParams,
-  selectionToSearchParams,
-} from './formationQueryParams';
+import { batchToSearchParams, enemyToSearchParams, evaluationToBatchSearchParams, queueToSearchParams, selectionToSearchParams } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
 import type { PreAdoptBatchSnapshot } from './useFormationsBatchControls';
+
+export interface PendingFormationFocusRequest {
+  readonly kind: 'advice' | 'enemy' | 'trigger';
+  readonly source: HTMLElement | null;
+}
+
+function currentFocusSource(): HTMLElement | null {
+  return document.activeElement instanceof HTMLElement ? document.activeElement : null;
+}
 
 interface UseFormationsEnemyControlsOptions {
   readonly displayedBundle: ProjectedFormationBundle | null;
@@ -20,7 +23,7 @@ interface UseFormationsEnemyControlsOptions {
   readonly scopeKey: string;
   readonly currentBaseParams: () => FormationsSearchParams;
   readonly navigateRouteParams: (params: FormationsSearchParams, replace?: boolean, state?: unknown) => void;
-  readonly pendingFocusRef: MutableRefObject<'advice' | 'enemy' | 'trigger' | null>;
+  readonly pendingFocusRef: MutableRefObject<PendingFormationFocusRequest | null>;
   readonly editorSavedScrollYRef: MutableRefObject<number | null>;
   readonly setEditorOpen: (open: boolean) => void;
   readonly setAdviceAnnouncement: (text: string) => void;
@@ -41,9 +44,7 @@ export function useFormationsEnemyControls({
   const nextHoldOnTransition = useCallback((): string | undefined => {
     const dir = displayedBundle?.directed;
     if (!dir || dir.adjustmentError) return undefined;
-    const changed =
-      dir.effectiveOurUnits.length !== dir.defaultUnits.length ||
-      dir.effectiveOurUnits.some((id, idx) => id !== dir.defaultUnits[idx]);
+    const changed = dir.effectiveOurUnits.length !== dir.defaultUnits.length || dir.effectiveOurUnits.some((id, idx) => id !== dir.defaultUnits[idx]);
     return changed ? dir.effectiveOurUnits.join('.') : undefined;
   }, [displayedBundle]);
 
@@ -99,7 +100,7 @@ export function useFormationsEnemyControls({
   }, [editorSavedScrollYRef, setEditorOpen]);
 
   const handleCancelEnemyEditor = useCallback(() => {
-    pendingFocusRef.current = 'trigger';
+    pendingFocusRef.current = { kind: 'trigger', source: currentFocusSource() };
     setEditorOpen(false);
   }, [pendingFocusRef, setEditorOpen]);
 
@@ -107,7 +108,7 @@ export function useFormationsEnemyControls({
     (kind: EnemyThreatKind, wing?: EnemyThreatKind) => {
       preAdoptSnapshotRef.current = null;
       const hold = nextHoldOnTransition();
-      pendingFocusRef.current = 'advice';
+      pendingFocusRef.current = { kind: 'advice', source: currentFocusSource() };
       setEditorOpen(false);
       navigateRouteParams({
         ...currentBaseParams(),
@@ -117,22 +118,14 @@ export function useFormationsEnemyControls({
         ...preservedBatchOnEnemyTransition(),
       });
     },
-    [
-      currentBaseParams,
-      navigateRouteParams,
-      nextHoldOnTransition,
-      pendingFocusRef,
-      preAdoptSnapshotRef,
-      preservedBatchOnEnemyTransition,
-      setEditorOpen,
-    ],
+    [currentBaseParams, navigateRouteParams, nextHoldOnTransition, pendingFocusRef, preAdoptSnapshotRef, preservedBatchOnEnemyTransition, setEditorOpen],
   );
 
   const handleSubmitSpecific = useCallback(
     (enemy: Extract<EnemyIntel, { readonly mode: 'specific' }>) => {
       preAdoptSnapshotRef.current = null;
       const hold = nextHoldOnTransition();
-      pendingFocusRef.current = 'advice';
+      pendingFocusRef.current = { kind: 'advice', source: currentFocusSource() };
       setEditorOpen(false);
       navigateRouteParams({
         ...currentBaseParams(),
@@ -141,40 +134,24 @@ export function useFormationsEnemyControls({
         ...preservedBatchOnEnemyTransition(),
       });
     },
-    [
-      currentBaseParams,
-      navigateRouteParams,
-      nextHoldOnTransition,
-      pendingFocusRef,
-      preAdoptSnapshotRef,
-      preservedBatchOnEnemyTransition,
-      setEditorOpen,
-    ],
+    [currentBaseParams, navigateRouteParams, nextHoldOnTransition, pendingFocusRef, preAdoptSnapshotRef, preservedBatchOnEnemyTransition, setEditorOpen],
   );
 
   const handleClearEnemy = useCallback(() => {
     preAdoptSnapshotRef.current = null;
     const hold = nextHoldOnTransition();
-    pendingFocusRef.current = 'enemy';
+    pendingFocusRef.current = { kind: 'enemy', source: currentFocusSource() };
     setEditorOpen(false);
     navigateRouteParams({
       ...currentBaseParams(),
       ...(hold ? { hold } : {}),
       ...preservedBatchOnEnemyTransition(),
     });
-  }, [
-    currentBaseParams,
-    navigateRouteParams,
-    nextHoldOnTransition,
-    pendingFocusRef,
-    preAdoptSnapshotRef,
-    preservedBatchOnEnemyTransition,
-    setEditorOpen,
-  ]);
+  }, [currentBaseParams, navigateRouteParams, nextHoldOnTransition, pendingFocusRef, preAdoptSnapshotRef, preservedBatchOnEnemyTransition, setEditorOpen]);
 
   const handleClearInvalidEnemy = useCallback(() => {
     preAdoptSnapshotRef.current = null;
-    pendingFocusRef.current = 'enemy';
+    pendingFocusRef.current = { kind: 'enemy', source: currentFocusSource() };
     setEditorOpen(false);
     navigateRouteParams({
       ...currentBaseParams(),
@@ -186,7 +163,7 @@ export function useFormationsEnemyControls({
   const handleRestoreOriginal = useCallback(() => {
     preAdoptSnapshotRef.current = null;
     const validEnemyParams = displayedBundle?.directed && !displayedBundle.directed.enemyError ? enemyToSearchParams(displayedBundle.directed.enemy) : {};
-    pendingFocusRef.current = Object.keys(validEnemyParams).length ? 'advice' : 'enemy';
+    pendingFocusRef.current = { kind: Object.keys(validEnemyParams).length ? 'advice' : 'enemy', source: currentFocusSource() };
     setAdviceAnnouncement('已还原原组合');
     navigateRouteParams({
       ...currentBaseParams(),
@@ -229,7 +206,7 @@ export function useFormationsEnemyControls({
     if (!dir) return;
     const snap = preAdoptSnapshotRef.current;
     preAdoptSnapshotRef.current = null;
-    pendingFocusRef.current = 'advice';
+    pendingFocusRef.current = { kind: 'advice', source: currentFocusSource() };
     setAdviceAnnouncement('已撤销调整，保留本次敌情。');
     const restoredBatch: Partial<FormationsSearchParams> =
       snap && snap.scopeKey === scopeKey
@@ -252,7 +229,17 @@ export function useFormationsEnemyControls({
       ...(actionSelection.hold?.length ? { hold: actionSelection.hold.join('.') } : {}),
       ...restoredBatch,
     });
-  }, [actionSelection.hold, currentBaseParams, displayedBundle, navigateRouteParams, pendingFocusRef, preAdoptSnapshotRef, preservedTotalOnly, scopeKey, setAdviceAnnouncement]);
+  }, [
+    actionSelection.hold,
+    currentBaseParams,
+    displayedBundle,
+    navigateRouteParams,
+    pendingFocusRef,
+    preAdoptSnapshotRef,
+    preservedTotalOnly,
+    scopeKey,
+    setAdviceAnnouncement,
+  ]);
 
   const handleToggleTight = useCallback(() => {
     const dir = displayedBundle?.directed;
@@ -275,9 +262,7 @@ export function useFormationsEnemyControls({
     if (!dir) return;
     const nextField = !dir.fieldDropActive;
     const dropUnitId = dir.match?.proposal?.optionalFieldDrop?.unitId;
-    const unitName = dropUnitId
-      ? (displayedBundle?.directed.effectiveOurEntities.find((e) => e.id === dropUnitId)?.zh ?? '拆防单位')
-      : '拆防单位';
+    const unitName = dropUnitId ? (displayedBundle?.directed.effectiveOurEntities.find((e) => e.id === dropUnitId)?.zh ?? '拆防单位') : '拆防单位';
     setAdviceAnnouncement(nextField ? `已单独停补${unitName}` : `已恢复${unitName}`);
     navigateRouteParams({
       ...currentBaseParams(),
