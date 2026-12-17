@@ -1,20 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import raw from '../../data/game/relic_income.json';
+import { civs } from '../../src/data';
 import {
   calculateRelicIncome,
   newRelicIncomeConfig,
   validateRelicIncomeConfig,
+  type RelicAtheism,
   type RelicIncomeConfig,
   type RelicIncomeData,
 } from '../../src/domain/relicIncome';
 import {
   firstRelicErrorId,
   isRelicCountQuickValue,
-  relicCountNumber,
+  isRelicGrandTrunkRoadConflict,
+  RELIC_ATHEISM_ERROR,
+  RELIC_CIV_ERROR,
   RELIC_COUNT_ERROR,
+  RELIC_FALLBACK_ERROR,
   RELIC_MINUTES_ERROR,
   RELIC_TARGET_ERROR,
+  RELIC_TRUNK_ERROR,
+  relicCountNumber,
+  relicErrorText,
+  relicResultErrorText,
   relicTimelineRows,
+  showRelicGrandTrunkRoad,
 } from '../../src/features/relicIncome/relicIncomeView';
 
 const data = raw as unknown as RelicIncomeData;
@@ -40,6 +50,62 @@ describe('#2249 圣物收益输入与时间对照视图规则', () => {
     expect(firstRelicErrorId([RELIC_MINUTES_ERROR])).toBe('relic-minutes');
     expect(firstRelicErrorId([RELIC_TARGET_ERROR])).toBe('relic-target');
     expect(firstRelicErrorId(['大干道仅适用于印度斯坦。'])).toBe('relic-grand-trunk-road');
+  });
+  it('大干道仅对印度斯坦或已勾选冲突态显示，非印度斯坦常规态隐藏', () => {
+    const nonHindustanis = civs.filter((c) => c.en !== 'Hindustanis');
+    expect(nonHindustanis.length).toBe(civs.length - 1);
+    for (const civ of nonHindustanis) {
+      expect(showRelicGrandTrunkRoad({ civ: civ.en, grandTrunkRoad: false })).toBe(false);
+      expect(isRelicGrandTrunkRoadConflict({ civ: civ.en, grandTrunkRoad: false })).toBe(false);
+      expect(showRelicGrandTrunkRoad({ civ: civ.en, grandTrunkRoad: true })).toBe(true);
+      expect(isRelicGrandTrunkRoadConflict({ civ: civ.en, grandTrunkRoad: true })).toBe(true);
+    }
+    expect(showRelicGrandTrunkRoad({ civ: 'Hindustanis', grandTrunkRoad: false })).toBe(true);
+    expect(isRelicGrandTrunkRoadConflict({ civ: 'Hindustanis', grandTrunkRoad: false })).toBe(false);
+    expect(showRelicGrandTrunkRoad({ civ: 'Hindustanis', grandTrunkRoad: true })).toBe(true);
+    expect(isRelicGrandTrunkRoadConflict({ civ: 'Hindustanis', grandTrunkRoad: true })).toBe(false);
+  });
+  it('六类字段与未知错误按规格转为行内提示、结果说明与首错目标', () => {
+    const cases = [
+      [config({ civ: 'Atlantis' }), 'relic-civ', RELIC_CIV_ERROR, '请重新选择本方文明。'],
+      [config({ count: '-1' }), 'relic-count', RELIC_COUNT_ERROR, '请检查生效件数。'],
+      [config({ minutes: '-1' }), 'relic-minutes', RELIC_MINUTES_ERROR, '请检查持续游戏分钟。'],
+      [config({ target: '-1' }), 'relic-target', RELIC_TARGET_ERROR, '请检查每游戏分钟的目标黄金。'],
+      [config({ civ: 'Franks', grandTrunkRoad: true }), 'relic-grand-trunk-road', RELIC_TRUNK_ERROR, '请取消大干道或改选印度斯坦。'],
+      [config({ atheism: 'bad' as RelicAtheism }), 'relic-atheism', RELIC_ATHEISM_ERROR, '请重新选择对手无神论状态。'],
+    ] as const;
+    for (const [sample, expectedId, expectedFieldText, expectedResultText] of cases) {
+      const errors = validateRelicIncomeConfig(sample);
+      expect(errors).toHaveLength(1);
+      expect(firstRelicErrorId(errors)).toBe(expectedId);
+      expect(relicErrorText(errors[0]!)).toBe(expectedFieldText);
+      expect(relicResultErrorText(errors)).toBe(expectedResultText);
+      expect(relicErrorText(errors[0]!)).not.toContain('切回');
+      expect(relicResultErrorText(errors)).not.toContain('切回');
+    }
+    expect(firstRelicErrorId(['未知错误'])).toBe('relic-civ');
+    expect(relicErrorText('未知错误')).toBe(RELIC_FALLBACK_ERROR);
+    expect(relicResultErrorText(['未知错误'])).toBe(RELIC_FALLBACK_ERROR);
+    expect(relicResultErrorText([])).toBe(RELIC_FALLBACK_ERROR);
+  });
+  it('复合错误按校验顺序逐项定位首错，修正前项后推进到后项', () => {
+    const allBad = validateRelicIncomeConfig(
+      config({ civ: 'BadCiv', count: '-1', minutes: '-1', target: '-1', grandTrunkRoad: true, atheism: 'bad' as RelicAtheism }),
+    );
+    expect(allBad.map((err) => firstRelicErrorId([err]))).toEqual([
+      'relic-civ',
+      'relic-count',
+      'relic-minutes',
+      'relic-target',
+      'relic-grand-trunk-road',
+      'relic-atheism',
+    ]);
+    const countAndTrunk = validateRelicIncomeConfig(config({ civ: 'Franks', count: '-1', grandTrunkRoad: true }));
+    expect(firstRelicErrorId(countAndTrunk)).toBe('relic-count');
+    expect(relicResultErrorText(countAndTrunk)).toBe('请检查生效件数。');
+    const trunkOnly = validateRelicIncomeConfig(config({ civ: 'Franks', count: '1', grandTrunkRoad: true }));
+    expect(firstRelicErrorId(trunkOnly)).toBe('relic-grand-trunk-road');
+    expect(relicResultErrorText(trunkOnly)).toBe('请取消大干道或改选印度斯坦。');
   });
   it('勃艮第 2 件 7.5 分钟时间对照按同一未取整速率计算并列终点', () => {
     const result = calculateRelicIncome(config({ civ: 'Burgundians', count: '2', minutes: '7.5', target: '100' }), data);

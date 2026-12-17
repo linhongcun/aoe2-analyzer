@@ -1,8 +1,17 @@
+import { useLayoutEffect } from 'react';
 import { civByEn } from '../../data';
 import { RELIC_ATHEISM_OPTIONS, RELIC_INPUT_MAX, type RelicAtheism, type RelicIncomeConfig } from '../../domain/relicIncome';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { makeFieldHint } from '../../shared/ui/ToolShell';
-import { relicAtheismNames, relicErrorText, relicFieldForError, relicQuickSelected, type RelicFieldKey } from './relicIncomeView';
+import {
+  isRelicGrandTrunkRoadConflict,
+  relicAtheismNames,
+  relicErrorText,
+  relicFieldForError,
+  relicQuickSelected,
+  showRelicGrandTrunkRoad,
+  type RelicFieldKey,
+} from './relicIncomeView';
 
 const quickCounts = [1, 2, 3, 4, 5] as const;
 
@@ -22,16 +31,36 @@ export function RelicEditor({
   config: RelicIncomeConfig;
   errors: readonly string[];
   locked: boolean;
-  update: (next: RelicIncomeConfig) => void;
+  update: (next: RelicIncomeConfig, focusTarget?: string) => void;
 }) {
   const errorFor = (field: RelicFieldKey) => errors.find((message) => relicFieldForError(message) === field);
-  const countError = makeFieldHint('relic-error-count', errorFor('count'));
-  const minutesError = makeFieldHint('relic-error-minutes', errorFor('minutes'));
-  const targetError = makeFieldHint('relic-error-target', errorFor('target'));
+  const civMessage = errorFor('civ');
+  const countMessage = errorFor('count');
+  const minutesMessage = errorFor('minutes');
+  const targetMessage = errorFor('target');
   const trunkMessage = errorFor('grandTrunkRoad');
+  const atheismMessage = errorFor('atheism');
+
+  const civError = makeFieldHint('relic-error-civ', civMessage ? relicErrorText(civMessage) : undefined);
+  const countError = makeFieldHint('relic-error-count', countMessage ? relicErrorText(countMessage) : undefined);
+  const minutesError = makeFieldHint('relic-error-minutes', minutesMessage ? relicErrorText(minutesMessage) : undefined);
+  const targetError = makeFieldHint('relic-error-target', targetMessage ? relicErrorText(targetMessage) : undefined);
   const trunkError = makeFieldHint('relic-error-grand-trunk-road', trunkMessage ? relicErrorText(trunkMessage) : undefined);
-  const invalidCiv = Boolean(errorFor('civ'));
+  const atheismError = makeFieldHint('relic-error-atheism', atheismMessage ? relicErrorText(atheismMessage) : undefined);
+  const invalidCiv = Boolean(civMessage);
   const selectedCiv = civByEn(config.civ);
+  const showTrunk = showRelicGrandTrunkRoad(config);
+  const trunkConflict = isRelicGrandTrunkRoadConflict(config);
+
+  useLayoutEffect(() => {
+    const trigger = document.getElementById('relic-civ');
+    if (!trigger) return;
+    if (civMessage) trigger.setAttribute('aria-describedby', 'relic-error-civ');
+    else trigger.removeAttribute('aria-describedby');
+    return () => {
+      trigger.removeAttribute('aria-describedby');
+    };
+  }, [civMessage]);
 
   return (
     <section className="relic-card relic-editor" aria-labelledby="relic-input-title" data-testid="relic-editor">
@@ -55,19 +84,46 @@ export function RelicEditor({
               invalid={invalidCiv}
               onChange={(civ) => update({ ...config, civ })}
             />
-            <p className="relic-team-note">{teamNote(config.civ)}</p>
+            {civError.hint ?? <p className="relic-team-note">{teamNote(config.civ)}</p>}
           </div>
-          <label className="relic-check" htmlFor="relic-grand-trunk-road">
-            <input
-              id="relic-grand-trunk-road"
-              type="checkbox"
-              checked={config.grandTrunkRoad}
-              {...trunkError.props}
-              onChange={(event) => update({ ...config, grandTrunkRoad: event.target.checked })}
-            />
-            <span>本方已研究大干道（仅印度斯坦）</span>
-          </label>
-          {trunkError.hint}
+          {showTrunk &&
+            (trunkConflict ? (
+              <div className="relic-conflict" data-testid="relic-trunk-conflict">
+                <label className="relic-check" htmlFor="relic-grand-trunk-road">
+                  <input
+                    id="relic-grand-trunk-road"
+                    type="checkbox"
+                    checked={config.grandTrunkRoad}
+                    {...trunkError.props}
+                    onChange={(event) => update({ ...config, grandTrunkRoad: event.target.checked }, event.target.checked ? undefined : 'relic-civ')}
+                  />
+                  <span>本方已研究大干道（仅印度斯坦）</span>
+                </label>
+                {trunkError.hint}
+                <div className="relic-conflict-actions">
+                  <button type="button" className="relic-conflict-btn" onClick={() => update({ ...config, grandTrunkRoad: false }, 'relic-civ')}>
+                    取消大干道
+                  </button>
+                  <button type="button" className="relic-conflict-btn" onClick={() => update({ ...config, civ: 'Hindustanis' }, 'relic-grand-trunk-road')}>
+                    改选印度斯坦
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <label className="relic-check" htmlFor="relic-grand-trunk-road">
+                  <input
+                    id="relic-grand-trunk-road"
+                    type="checkbox"
+                    checked={config.grandTrunkRoad}
+                    {...trunkError.props}
+                    onChange={(event) => update({ ...config, grandTrunkRoad: event.target.checked })}
+                  />
+                  <span>本方已研究大干道（仅印度斯坦）</span>
+                </label>
+                {trunkError.hint}
+              </>
+            ))}
         </section>
 
         <section className="relic-input-group" aria-labelledby="relic-count-time-title">
@@ -136,6 +192,7 @@ export function RelicEditor({
             <span className="relic-sr-only">对手无神论状态</span>
             <select
               id="relic-atheism"
+              {...atheismError.props}
               aria-label="无神论状态"
               value={config.atheism}
               onChange={(event) => update({ ...config, atheism: event.target.value as RelicAtheism })}
@@ -150,6 +207,7 @@ export function RelicEditor({
                 </option>
               ))}
             </select>
+            {atheismError.hint}
           </label>
           <p className="relic-note">仅算 1v1。状态未知或有变化时，金、食暂停计算。</p>
         </section>

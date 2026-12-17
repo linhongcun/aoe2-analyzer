@@ -3,6 +3,18 @@ import type { RelicAtheism, RelicIncomeConfig, RelicIncomeResult } from '../../d
 export const RELIC_COUNT_ERROR = '圣物数量须为 0–1000000 的整数。';
 export const RELIC_MINUTES_ERROR = '持续时长须为 0–1000000 的有限游戏分钟。';
 export const RELIC_TARGET_ERROR = '目标金耗须为 0–1000000 的有限数。';
+export const RELIC_CIV_ERROR = '文明不存在，请重新选择。';
+export const RELIC_TRUNK_ERROR = '当前文明无法研究大干道。';
+export const RELIC_ATHEISM_ERROR = '无神论状态无效，请重新选择。';
+export const RELIC_FALLBACK_ERROR = '请检查圣物条件。';
+
+export function showRelicGrandTrunkRoad(config: Pick<RelicIncomeConfig, 'civ' | 'grandTrunkRoad'>): boolean {
+  return config.civ === 'Hindustanis' || config.grandTrunkRoad === true;
+}
+
+export function isRelicGrandTrunkRoadConflict(config: Pick<RelicIncomeConfig, 'civ' | 'grandTrunkRoad'>): boolean {
+  return config.civ !== 'Hindustanis' && config.grandTrunkRoad === true;
+}
 
 export const relicAtheismNames: Record<RelicAtheism, string> = {
   none: '未生效（默认假设）',
@@ -46,9 +58,32 @@ export function relicFieldId(field: RelicFieldKey): string {
   )[field];
 }
 
+const FIELD_ERROR_TEXT: Record<RelicFieldKey, string> = {
+  civ: RELIC_CIV_ERROR,
+  count: RELIC_COUNT_ERROR,
+  minutes: RELIC_MINUTES_ERROR,
+  target: RELIC_TARGET_ERROR,
+  grandTrunkRoad: RELIC_TRUNK_ERROR,
+  atheism: RELIC_ATHEISM_ERROR,
+  other: RELIC_FALLBACK_ERROR,
+};
+
+const RESULT_ERROR_TEXT: Record<RelicFieldKey, string> = {
+  civ: '请重新选择本方文明。',
+  count: '请检查生效件数。',
+  minutes: '请检查持续游戏分钟。',
+  target: '请检查每游戏分钟的目标黄金。',
+  grandTrunkRoad: '请取消大干道或改选印度斯坦。',
+  atheism: '请重新选择对手无神论状态。',
+  other: RELIC_FALLBACK_ERROR,
+};
+
 export function relicErrorText(message: string): string {
-  if (message.startsWith('大干道仅适用于')) return '请取消大干道，或切回印度斯坦。';
-  return message;
+  return FIELD_ERROR_TEXT[relicFieldForError(message)];
+}
+
+export function relicResultErrorText(errors: readonly string[]): string {
+  return RESULT_ERROR_TEXT[relicFieldForError(errors[0] ?? '')];
 }
 
 export function firstRelicErrorId(errors: readonly string[]): string {
