@@ -210,10 +210,10 @@ describe('三时代阵容全量合法性与双向链接', () => {
         .flatMap((entry) => entry.routes)
         .filter((route) => route.candidate === true)
         .map((route) => route.id),
-    ).toEqual(['aztecs-eagle-skirmisher', 'incas-champi-candidate', 'gurjaras-camel-elephant-archer']);
+    ).toEqual(['aztecs-eagle-skirmisher', 'incas-champi-candidate']);
   });
 
-  it('全部 375 个组合单位时代合法、投影就绪、前置链接与双工具解码零缺项', async () => {
+  it('全部 403 个组合单位时代合法、投影就绪、前置链接与双工具解码零缺项', async () => {
     let groupCount = 0;
     const trebuchetRoutes: string[] = [];
     for (const entry of civFormationContent) {
@@ -280,7 +280,7 @@ describe('三时代阵容全量合法性与双向链接', () => {
         }
       }
     }
-    expect(groupCount).toBe(390);
+    expect(groupCount).toBe(403);
     expect(trebuchetRoutes).toHaveLength(12);
   }, 90000);
 
@@ -424,7 +424,7 @@ describe('三时代代表路径精确锁定', () => {
       ['mapuche-kona-slinger', [2566, 185]],
     ]);
     const imperialFormal = formationRoutesForAge('Mapuche', 4).filter((route) => route.candidate !== true);
-    expect(imperialFormal.map((route) => route.id)).toEqual(['mapuche-imperial-bolas-hold']);
+    expect(imperialFormal.map((route) => route.id)).toEqual(['mapuche-imperial-bolas-hold', 'mapuche-halberdier-skirmisher-zero-gold']);
     const route = imperialFormal[0]!;
     const first = await projection('Mapuche', route, null);
     expect(first.activeUnits.map((unit) => unit.id)).toEqual([2571, 359]);

@@ -50,7 +50,7 @@ function expectCanonicalDigest(value: unknown, expected: string): void {
 function requireMuisca() {
   const entry = civFormationContent.find((item) => item.civ === 'Muisca');
   const [guardSlinger, target, skirmisher, champi] = legacyFormationRoutes(entry?.routes ?? []);
-  if (!entry || !guardSlinger || !target || !skirmisher || !champi || entry.routes.length !== 5) throw new Error('missing Muisca formation routes');
+  if (!entry || !guardSlinger || !target || !skirmisher || !champi || entry.routes.length !== 6) throw new Error('missing Muisca formation routes');
   return { entry, guardSlinger, target, skirmisher, champi };
 }
 
@@ -94,6 +94,7 @@ describe('Muisca arbalester front-line choice clarification', () => {
       'muisca-arbalester-temple-champi',
       'muisca-arbalester-skirmisher',
       'muisca-champi-barracks',
+      'muisca-skirmisher-slinger-pikeman-zero-gold',
       'muisca-feudal-champi-infantry',
     ]);
     expect(guardSlinger).toEqual({

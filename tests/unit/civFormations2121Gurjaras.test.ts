@@ -92,6 +92,7 @@ describe('Gurjaras camel elephant-archer imperial formation candidate', () => {
       title: '刹帝利折价翼骑兵＋边防部队精锐骑象射手',
       age: 4,
       units: { core: [441, 875] },
+      techs: [835, 836],
       weakness: '无长枪兵与长戟兵，无骑士、冠军、劲弩、象兵、重投与冲车系，缺鼓风炉、射手锁甲、帕提亚、护卫、软甲、攻城技师、双人锯与行会',
 
       playbook: 'imperial-main-force',
@@ -103,6 +104,7 @@ describe('Gurjaras camel elephant-archer imperial formation candidate', () => {
       title: '重装骆驼兵＋精锐飞轮刃投掷手',
       age: 4,
       units: { core: [330, 1743] },
+      techs: [835, 836],
       weakness: '飞轮刃射程和射手护甲有限，遇到满配强弓阵需要前排掩护与接近角度',
 
       playbook: 'imperial-main-force',
@@ -114,27 +116,37 @@ describe('Gurjaras camel elephant-archer imperial formation candidate', () => {
       title: CANDIDATE_TITLE,
       age: 4,
       units: { core: [330, 875] },
+      techs: [835, 836],
       weakness: CANDIDATE_WEAKNESS,
-      candidate: true,
 
       playbook: 'imperial-main-force',
-      reviewIssue: 2121,
+      reviewIssue: 2363,
+      goldTier: 'high',
     });
     expect([CANDIDATE_TITLE, CANDIDATE_WEAKNESS].map((text) => text.length)).toEqual([16, 48]);
-    expect([candidate.units.choices, candidate.techs, candidate.buildings]).toEqual([undefined, undefined, undefined]);
-    expect(entry.routes.map((route) => route.candidate === true)).toEqual([false, false, true, false, false]);
-    expectCanonicalDigest([hussar, chakram], '028407bd47039a5b3cba56cf46f00c7adc90391c6b9d6a3d37f8d251880e2c87');
+    expect([candidate.units.choices, candidate.techs, candidate.buildings]).toEqual([undefined, [835, 836], undefined]);
+    expect(entry.routes.map((route) => route.candidate === true)).toEqual([false, false, false, false, false]);
+    expect(entry.goldTierGaps).toEqual({
+      low: {
+        kind: 'natural-gap',
+        reason: '缺长枪兵、长戟兵、鼓风炉和射手锁甲。断金后仅剩折价翼骑兵多线袭扰，难以组成正面免金阵容。',
+      },
+    });
+    expectCanonicalDigest([hussar, chakram], 'afcba2ccd0f21fa08647c0069836016c531f42a4dab4a81d00103703c442b642');
   });
 
   it('projects the camel elephant-archer mix with frontier guards but without Kshatriyas preselected', async () => {
     const { candidate } = await requireViews();
-    expect([candidate.unavailable, candidate.candidate, candidate.ageLabel]).toEqual([false, true, '帝王时代']);
+    expect([candidate.unavailable, candidate.candidate, candidate.ageLabel]).toEqual([false, false, '帝王时代']);
     expect(candidate.coreUnits.map((item) => [item.id, item.zh, item.href])).toEqual([
       [330, '重装骆驼兵', '/unit/330?civ=Gurjaras'],
       [875, '精锐骑象射手', '/unit/875?civ=Gurjaras'],
     ]);
     expect(candidate.choiceGroups).toEqual([]);
-    expect(candidate.supportEntities).toEqual([]);
+    expect(candidate.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
+      { id: 835, kind: 'tech', zh: '刹帝利', href: '/tech/835?civ=Gurjaras' },
+      { id: 836, kind: 'tech', zh: '边防部队', href: '/tech/836?civ=Gurjaras' },
+    ]);
     const input = mixedInput(candidate);
     expect(input.a).toMatchObject({
       civ: 'Gurjaras',

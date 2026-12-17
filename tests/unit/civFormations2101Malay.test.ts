@@ -99,26 +99,34 @@ function expectProduction(view: FormationRouteView, href: string, rows: { unit: 
 describe('Malay elephant-to-arbalester formation transition', () => {
   it('locks the three-route order, exact fields and unchanged baseline route structure', () => {
     const { malay, elephant, mixed, swordsman } = requireMalayRoutes();
-    expect(malay.routes).toHaveLength(4);
+    expect(malay.routes).toHaveLength(5);
     expect(malay.routes.map((route) => route.id)).toEqual([
       'malay-battle-elephant-progression',
       'malay-elite-elephant-arbalester',
       'malay-two-handed-swordsman-sustain',
+      'malay-elephant-skirmisher-halb-arb',
       'malay-feudal-archers',
     ]);
-    expect(malay.routes.map((route) => route.title)).toEqual([ELEPHANT_TITLE, MIXED_TITLE, SWORDSMAN_TITLE, '封建步弓压制']);
-    expect(malay.routes.map((route) => route.age)).toEqual([3, 4, 4, 2]);
-    expect(malay.routes.map((route) => route.candidate === true)).toEqual([false, false, false, false]);
-    expect(malay.routes.map((route) => route.units)).toEqual([{ core: [1132] }, { core: [1134, 492] }, { core: [473] }, { core: [4] }]);
+    expect(malay.routes.map((route) => route.title)).toEqual([ELEPHANT_TITLE, MIXED_TITLE, SWORDSMAN_TITLE, '折价精锐象兵＋精锐掷矛手／长戟兵＋劲弩手', '封建步弓压制']);
+    expect(malay.routes.map((route) => route.age)).toEqual([3, 4, 4, 4, 2]);
+    expect(malay.routes.map((route) => route.candidate === true)).toEqual([false, false, false, false, false]);
+    expect(malay.routes.map((route) => route.units)).toEqual([
+      { core: [1132] },
+      { core: [1134, 492] },
+      { core: [473] },
+      { core: [], choices: [[1134, 6], [359, 492]] },
+      { core: [4] },
+    ]);
     expect(malay.routes.map((route) => route.weakness)).toEqual([
       ELEPHANT_WEAKNESS,
       MIXED_WEAKNESS,
       SWORDSMAN_WEAKNESS,
+      '象兵缺血统与后两级骑甲，怕长戟围杀与僧侣招降；拆防按需补手推炮',
       '怕斥候近身与掷矛手反制，木金断供时难以维持弓群',
     ]);
     expect([MIXED_TITLE, MIXED_WEAKNESS, SWORDSMAN_WEAKNESS].map((text) => text.length)).toEqual([8, 31, 47]);
-    for (const route of malay.routes) expect([route.units.choices, route.buildings, route.candidate]).toEqual([undefined, undefined, undefined]);
-    expect(malay.routes.map((route) => route.techs)).toEqual([undefined, undefined, [625], undefined]);
+    for (const route of malay.routes) expect([route.buildings, route.candidate]).toEqual([undefined, undefined]);
+    expect(malay.routes.map((route) => route.techs)).toEqual([undefined, undefined, [625], undefined, undefined]);
 
     expect(elephant).toEqual(BASELINE_FIRST);
     expect(mixed).toEqual({

@@ -166,14 +166,14 @@ async function expectNoClippedKeyText(page: Page, label: string): Promise<void> 
 
 async function expectImperialPanel(page: Page): Promise<void> {
   const result = page.getByTestId('formations-result');
-  await expect(result.getByRole('tab')).toHaveCount(0);
+  await expect(result.getByRole('tab')).toHaveCount(2);
   await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
 
   const panel = page.getByTestId('formation-route-panel');
-  expect(await panel.getAttribute('id')).toBeNull();
-  expect(await panel.getAttribute('role')).toBeNull();
-  expect(await panel.getAttribute('aria-labelledby')).toBeNull();
-  await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
+  await expect(panel).toHaveAttribute('id', `formation-panel-${TARGET_ID}`);
+  await expect(panel).toHaveAttribute('role', 'tabpanel');
+  await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${TARGET_ID}`);
+  await expect(page.locator('[role="tabpanel"]')).toHaveCount(1);
   await expect(panel.locator(`#formation-${TARGET_ID}`)).toHaveText(TARGET_TITLE);
   await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
   await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);

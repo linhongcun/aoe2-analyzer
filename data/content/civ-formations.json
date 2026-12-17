@@ -843,6 +843,29 @@
         ]
       },
       {
+        "id": "malay-elephant-skirmisher-halb-arb",
+        "title": "折价精锐象兵＋精锐掷矛手／长戟兵＋劲弩手",
+        "age": 4,
+        "units": {
+          "core": [],
+          "choices": [
+            [
+              1134,
+              6
+            ],
+            [
+              359,
+              492
+            ]
+          ]
+        },
+        "weakness": "象兵缺血统与后两级骑甲，怕长戟围杀与僧侣招降；拆防按需补手推炮",
+        "playbook": "imperial-main-force",
+        "when": "常规金流默认零城堡折价精锐象兵配精锐掷矛省金推进；遇僧侣或重枪墙可切免费步甲长戟配劲弩手。",
+        "reviewIssue": 2363,
+        "goldTier": "balanced"
+      },
+      {
         "id": "malay-feudal-archers",
         "title": "封建步弓压制",
         "age": 2,
@@ -2646,6 +2669,25 @@
         "goldTier": "balanced"
       },
       {
+        "id": "mayans-halberdier-skirmisher-zero-gold",
+        "title": "长戟兵＋胡尔切精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [
+            359,
+            6
+          ]
+        },
+        "techs": [
+          485
+        ],
+        "weakness": "无骑兵缺机动切攻城，胡尔切须城堡研究；免金仅指训练 0 金，胡尔切与升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时启用，长戟前置挡骑，胡尔切副弹丸精锐掷矛拉高断金输出。",
+        "reviewIssue": 2363,
+        "goldTier": "low"
+      },
+      {
         "id": "mayans-feudal-archers",
         "title": "封建步弓压制",
         "age": 2,
@@ -2721,6 +2763,10 @@
             ]
           ]
         },
+        "techs": [
+          1379,
+          1380
+        ],
         "weakness": "长戟守点省金。科那缺骑甲，要留拉扯空间。布图马普另花食金研究，未研别算折扣。步兵压线可补投石手。",
         "playbook": "imperial-main-force",
         "when": "升精锐掷石绳，守点选长戟，保机动且城堡有空再换精锐科那。布图马普占城堡队列，不折长戟，缺骑甲别正撞枪。",
@@ -2729,6 +2775,32 @@
           "balanced",
           "high"
         ]
+      },
+      {
+        "id": "mapuche-halberdier-skirmisher-zero-gold",
+        "title": "75血长戟兵＋突袭精锐掷矛手／投石手",
+        "age": 4,
+        "units": {
+          "core": [
+            359
+          ],
+          "choices": [
+            [
+              6
+            ],
+            [
+              185
+            ]
+          ]
+        },
+        "techs": [
+          1379
+        ],
+        "weakness": "无轻骑且掷矛与投石手缺护腕；免金仅指训练 0 金，突袭与升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时默认75血长戟前置配突袭精锐掷矛；遇强步兵海切免金投石手。",
+        "reviewIssue": 2363,
+        "goldTier": "low"
       },
       {
         "id": "mapuche-feudal-archers",
@@ -2812,6 +2884,29 @@
         "playbook": "imperial-main-force",
         "reviewIssue": 2108,
         "goldTier": "balanced"
+      },
+      {
+        "id": "muisca-skirmisher-slinger-pikeman-zero-gold",
+        "title": "精锐掷矛手＋投石手／长枪兵＋精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [],
+          "choices": [
+            [
+              6,
+              185
+            ],
+            [
+              358,
+              6
+            ]
+          ]
+        },
+        "weakness": "无轻骑且止步长枪兵，缺射手锁甲与鼓风炉；免金仅指训练 0 金，瓦拉卡斯与升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时默认精矛前置配瓦拉卡斯投石手打阵地；遇重骑突进切长枪兵配精矛反骑。",
+        "reviewIssue": 2363,
+        "goldTier": "low"
       },
       {
         "id": "muisca-feudal-champi-infantry",
@@ -3332,6 +3427,33 @@
         "goldTier": "balanced"
       },
       {
+        "id": "wu-halberdier-onager-ranged",
+        "title": "长戟兵＋中型投石车＋劲弩手／精锐火焰弓箭手",
+        "age": 4,
+        "units": {
+          "core": [
+            359,
+            550
+          ],
+          "choices": [
+            [
+              492
+            ],
+            [
+              1970
+            ]
+          ]
+        },
+        "weakness": "双金高耗且缺射手锁甲与扳指，中投须防误伤前排长戟；拆防另配牵引抛石机",
+        "playbook": "imperial-main-force",
+        "when": "黄金充足时默认长戟护居中中投配劲弩正面破阵，严守中投居中；遇强弓或高甲集群可切精锐火焰弓箭手。",
+        "reviewIssue": 2363,
+        "goldTier": "high",
+        "batchRoleOverrides": {
+          "550": "siege-burst"
+        }
+      },
+      {
         "id": "wu-feudal-archers",
         "title": "封建步弓压制",
         "age": 2,
@@ -3843,6 +3965,9 @@
             ]
           ]
         },
+        "techs": [
+          1007
+        ],
         "weakness": "无骑士系、无长戟兵、缺血统与钻井采金法",
         "playbook": "imperial-main-force",
         "reviewIssue": 2095,
@@ -3865,6 +3990,9 @@
             ]
           ]
         },
+        "techs": [
+          1006
+        ],
         "weakness": "辽刀兵配火箭推车耗金，怕强弓拉扯。推车打密集阵，缺金反弓可把部分或全部推车换成掷矛手，多补要留人口",
         "playbook": "imperial-main-force",
         "when": "已升重装骑射且能拉扯就保留。敌阵地紧密、城堡能续才转辽刀兵护重推车，敌弓多且金紧换精矛，札甲另研。",
@@ -3873,6 +4001,32 @@
           "high",
           "balanced"
         ]
+      },
+      {
+        "id": "khitans-pikeman-skirmisher-hussar-zero-gold",
+        "title": "双攻札甲长枪兵＋精锐掷矛手／翼骑兵",
+        "age": 4,
+        "units": {
+          "core": [
+            358
+          ],
+          "choices": [
+            [
+              6
+            ],
+            [
+              441
+            ]
+          ]
+        },
+        "techs": [
+          1006
+        ],
+        "weakness": "缺长戟兵与血统；免金仅指训练 0 金，札甲与升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时默认双倍近战攻配札甲反伤长枪前置加精矛；内战或追击切翼骑，严禁翼骑前置。",
+        "reviewIssue": 2363,
+        "goldTier": "low"
       },
       {
         "id": "khitans-feudal-scouts",
@@ -4535,6 +4689,29 @@
         "goldTier": "high"
       },
       {
+        "id": "bengalis-halberdier-trash-zero-gold",
+        "title": "长戟兵＋精锐掷矛手／轻型骑兵",
+        "age": 4,
+        "units": {
+          "core": [
+            359
+          ],
+          "choices": [
+            [
+              6
+            ],
+            [
+              546
+            ]
+          ]
+        },
+        "weakness": "止步轻骑、长戟缺步兵钢甲且掷矛缺扳指；免金仅指训练 0 金，升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时默认长戟前置配精锐掷矛拉扯；需正面站桩或追击切攻城切轻骑，严禁轻骑前置。",
+        "reviewIssue": 2363,
+        "goldTier": "low"
+      },
+      {
         "id": "bengalis-feudal-archers",
         "title": "封建步弓压制",
         "age": 2,
@@ -4813,6 +4990,10 @@
             875
           ]
         },
+        "techs": [
+          835,
+          836
+        ],
         "weakness": "无长枪兵与长戟兵，无骑士、冠军、劲弩、象兵、重投与冲车系，缺鼓风炉、射手锁甲、帕提亚、护卫、软甲、攻城技师、双人锯与行会",
         "playbook": "imperial-main-force",
         "when": "敌步兵为主、有食金可用骑象射手，翼骑负责机动。骆驼存量可留守，重骑穿线才考虑候选替换。刹帝利减食、边防加近甲，分开算。",
@@ -4828,6 +5009,10 @@
             1743
           ]
         },
+        "techs": [
+          835,
+          836
+        ],
         "weakness": "飞轮刃射程和射手护甲有限，遇到满配强弓阵需要前排掩护与接近角度",
         "playbook": "imperial-main-force",
         "reviewIssue": 2121,
@@ -4843,10 +5028,14 @@
             875
           ]
         },
+        "techs": [
+          835,
+          836
+        ],
         "weakness": "重骑反复穿线且黄金充足才换双金。刹帝利和边防部队须在城堡分别研究。续产另勾刹帝利，只减食不减金。",
-        "candidate": true,
         "playbook": "imperial-main-force",
-        "reviewIssue": 2121
+        "reviewIssue": 2363,
+        "goldTier": "high"
       },
       {
         "id": "gurjaras-feudal-camel-scout",
@@ -4874,7 +5063,13 @@
         "playbook": "castle-camels",
         "when": "有敌骑就留骆驼线，群弓且侧路通可改施里瓦姆沙。能稳定供食金再加骑象射手，缺长枪不照搬枪墙。"
       }
-    ]
+    ],
+    "goldTierGaps": {
+      "low": {
+        "kind": "natural-gap",
+        "reason": "缺长枪兵、长戟兵、鼓风炉和射手锁甲。断金后仅剩折价翼骑兵多线袭扰，难以组成正面免金阵容。"
+      }
+    }
   },
   {
     "civ": "Armenians",

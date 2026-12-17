@@ -153,4 +153,11 @@ export const formationWeaknessLock = {
   'tatars-halberdier-trash-zero-gold': '缺步兵锁甲与步兵钢甲，首选纯近战怕强弓；免金仅指训练 0 金，丝护甲与升级费另计',
   'armenians-halberdier-skirmisher-zero-gold': '无翼骑、缺扳指且纯步兵缺机动切攻城；免金仅指训练 0 金，升级费另计',
   'berbers-heavy-camel-camel-archer-high-gold': '双金高耗，中型投石车须防误伤前排重骆；无重投且缺双人锯，拆防另配手推炮或巨投',
+  'mayans-halberdier-skirmisher-zero-gold': '无骑兵缺机动切攻城，胡尔切须城堡研究；免金仅指训练 0 金，胡尔切与升级费另计',
+  'mapuche-halberdier-skirmisher-zero-gold': '无轻骑且掷矛与投石手缺护腕；免金仅指训练 0 金，突袭与升级费另计',
+  'muisca-skirmisher-slinger-pikeman-zero-gold': '无轻骑且止步长枪兵，缺射手锁甲与鼓风炉；免金仅指训练 0 金，瓦拉卡斯与升级费另计',
+  'khitans-pikeman-skirmisher-hussar-zero-gold': '缺长戟兵与血统；免金仅指训练 0 金，札甲与升级费另计',
+  'bengalis-halberdier-trash-zero-gold': '止步轻骑、长戟缺步兵钢甲且掷矛缺扳指；免金仅指训练 0 金，升级费另计',
+  'wu-halberdier-onager-ranged': '双金高耗且缺射手锁甲与扳指，中投须防误伤前排长戟；拆防另配牵引抛石机',
+  'malay-elephant-skirmisher-halb-arb': '象兵缺血统与后两级骑甲，怕长戟围杀与僧侣招降；拆防按需补手推炮',
 } as const;

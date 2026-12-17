@@ -135,7 +135,7 @@ test('穆伊斯卡四路线旧锚点单向落地、封建默认入口、帝王�
   await openHash(directRoute(TARGET_ID), { ready: `#formation-${TARGET_ID}`, viewport });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(3);
+  await expect(tabs).toHaveCount(4);
   for (const [index, title] of IMPERIAL_TITLES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
     await expect(tabs.nth(index)).toHaveAttribute('aria-controls', `formation-panel-${IMPERIAL_ROUTE_IDS[index]}`);
@@ -162,21 +162,22 @@ test('穆伊斯卡四路线旧锚点单向落地、封建默认入口、帝王�
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(1)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(SKIRMISHER_ID));
+  const lowId = 'muisca-skirmisher-slinger-pikeman-zero-gold';
   await page.keyboard.press('End');
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(tabUrl(CHAMPI_ID));
+  await expect(tabs.nth(3)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(lowId));
   await page.keyboard.press('ArrowLeft');
-  await expect(tabs.nth(1)).toBeFocused();
-  await expect(page).toHaveURL(tabUrl(SKIRMISHER_ID));
-  await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(2)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(CHAMPI_ID));
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.nth(3)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(lowId));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(0)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(TARGET_ID));
   await page.keyboard.press('ArrowLeft');
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(tabUrl(CHAMPI_ID));
+  await expect(tabs.nth(3)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(lowId));
 
   await openHash(directRoute(CASTLE_ID), { ready: `#formation-${CASTLE_ID}`, viewport });
   await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
