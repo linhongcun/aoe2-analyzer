@@ -13,6 +13,9 @@ import {
   fmtExactSeconds,
   fmtFixed2,
   formatEcoParseError,
+  hasPositiveResourceGain,
+  hasSingleRateChange,
+  partitionPayoffResources,
 } from './ecoPayoffFormat';
 
 const PCT_RE = /([+\-\u2212]?\d+(?:\.\d+)?%)/g;
@@ -34,6 +37,8 @@ export interface EcoPayoffResultProps {
   hasInvalidKnown: boolean;
   hasNoTargets: boolean;
   firstFieldErrorId: string | null;
+  idleRatesOpen: boolean;
+  onToggleIdleRates: () => void;
   returnLabel: string;
   onReturnToInput: () => void;
   onReset: () => void;
@@ -53,6 +58,8 @@ export function EcoPayoffResult({
   hasInvalidKnown,
   hasNoTargets,
   firstFieldErrorId,
+  idleRatesOpen,
+  onToggleIdleRates,
   returnLabel,
   onReturnToInput,
   onReset,
@@ -67,8 +74,8 @@ export function EcoPayoffResult({
   const targetUnavailable = !locked && result.errors.some((e) => e.includes('当前文明或时代不可用') && !e.startsWith('已有科技'));
   const analysis = analyzePayoffWindow(result, config.minutes);
   const civ = civByEn(config.civ);
-  const activeResources = result.resources.filter((r) => r.workers > 0 || r.gainPerMinute > 0 || r.gain > 0);
-  const summaryResources = activeResources.length > 0 ? activeResources : result.resources;
+  const { visible: visibleResources, idle: idleResources } = partitionPayoffResources(result.resources);
+  const idleNames = idleResources.map((r) => RES_ZH[r.key]).join('、');
   const toneClass = analysis.tone === 'good' ? 'ds-tone-good' : analysis.tone === 'warn' ? 'ds-tone-warn' : analysis.tone === 'bad' ? 'ds-tone-bad' : 'ds-tone-muted';
 
   return (
@@ -256,27 +263,33 @@ export function EcoPayoffResult({
                 <h3>完成后多采多少</h3>
                 <span className="eco-uncosted-tag">累计未扣研究费用</span>
               </div>
-              <div className="eco-gain-rows">
-                {summaryResources.map((r) => (
-                  <div className="eco-gain-row ds-inset" key={r.key}>
-                    <div className="eco-gain-res">
-                      <StatIcon k={RK[r.key] ?? ''} t="" />
-                      <span>{RES_ZH[r.key]}</span>
-                      <span className="eco-gain-workers num nw">{r.workers} 人</span>
-                    </div>
-                    <div className="eco-gain-nums">
-                      <div>
-                        <span className="eco-gain-label">每分钟</span>
-                        <strong className="num nw">{fmtFixed2(r.gainPerMinute)}</strong>
+              {visibleResources.length > 0 ? (
+                <div className="eco-gain-rows" data-testid="eco-gain-rows">
+                  {visibleResources.map((r) => (
+                    <div className="eco-gain-row ds-inset" key={r.key} data-testid={'eco-summary-' + r.key}>
+                      <div className="eco-gain-res">
+                        <StatIcon k={RK[r.key] ?? ''} t="" />
+                        <span>{RES_ZH[r.key]}</span>
+                        <span className="eco-gain-workers num nw">{r.workers} 人</span>
                       </div>
-                      <div>
-                        <span className="eco-gain-label">期内累计</span>
-                        <strong className="num nw">{fmtFixed2(r.gain)}</strong>
+                      <div className="eco-gain-nums">
+                        <div>
+                          <span className="eco-gain-label">每分钟</span>
+                          <strong className="num nw">{fmtFixed2(r.gainPerMinute)}</strong>
+                        </div>
+                        <div>
+                          <span className="eco-gain-label">期内累计</span>
+                          <strong className="num nw">{fmtFixed2(r.gain)}</strong>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="eco-empty-note" data-testid="eco-summary-empty">
+                  分配村民后，可查看每分钟和期内增量。
+                </p>
+              )}
             </div>
 
             <div className="eco-card-foot">
@@ -321,51 +334,123 @@ export function EcoPayoffResult({
             <p className="note">研究期间村民照常采集，完成后开始累计额外收入。</p>
           </section>
 
-          <section className="eco-card ds-panel">
+          <section className="eco-card ds-panel" data-testid="eco-detail-section">
             <div className="eco-section-bar">
               <h2>逐资源收入与增量</h2>
               <span className="eco-uncosted-tag">累计未扣研究费用</span>
             </div>
-            <div className="eco-resource-grid">
-              {result.resources.map((r) => (
-                <article className="eco-resource ds-inset" key={r.key} data-testid={'eco-resource-' + r.key}>
-                  <h3>
-                    <StatIcon k={RK[r.key] ?? ''} t="" />
-                    <span>{RES_ZH[r.key]}</span>
-                    <span className="eco-resource-workers num nw">{r.workers} 人</span>
-                  </h3>
-                  <dl>
-                    <div>
-                      <dt>单人研究前</dt>
-                      <dd className="num nw">{fmtFixed2(r.beforeRate * 60)} / 分钟</dd>
-                    </div>
-                    <div>
-                      <dt>单人完成后</dt>
-                      <dd className="num nw">{fmtFixed2(r.afterRate * 60)} / 分钟</dd>
-                    </div>
-                    <div>
-                      <dt>总收入 · 研究前</dt>
-                      <dd className="num nw">{fmtFixed2(r.beforeIncome)} / 分钟</dd>
-                    </div>
-                    <div>
-                      <dt>总收入 · 完成后</dt>
-                      <dd className="num nw">{fmtFixed2(r.afterIncome)} / 分钟</dd>
-                    </div>
-                    <div>
-                      <dt>每分钟增量</dt>
-                      <dd className="num nw">{fmtFixed2(r.gainPerMinute)}</dd>
-                    </div>
-                    <div className="is-emph">
-                      <dt>期内累计</dt>
-                      <dd className="num nw" data-testid={'eco-gain-' + r.key}>
-                        {fmtFixed2(r.gain)}
-                      </dd>
-                    </div>
-                  </dl>
-                </article>
-              ))}
-            </div>
-            <p className="note">各资源分别核对，不直接相加。</p>
+            {visibleResources.length > 0 ? (
+              <div
+                className={`eco-resource-grid${visibleResources.length % 2 === 1 ? ' is-odd' : ''}`}
+                data-testid="eco-resource-grid"
+              >
+                {visibleResources.map((r) => (
+                  <article className="eco-resource ds-inset" key={r.key} data-testid={'eco-resource-' + r.key}>
+                    <h3>
+                      <StatIcon k={RK[r.key] ?? ''} t="" />
+                      <span>{RES_ZH[r.key]}</span>
+                      <span className="eco-resource-workers num nw">{r.workers} 人</span>
+                    </h3>
+                    <dl>
+                      <div>
+                        <dt>单人研究前</dt>
+                        <dd className="num nw">{fmtFixed2(r.beforeRate * 60)} / 分钟</dd>
+                      </div>
+                      <div>
+                        <dt>单人完成后</dt>
+                        <dd className="num nw">{fmtFixed2(r.afterRate * 60)} / 分钟</dd>
+                      </div>
+                      <div>
+                        <dt>总收入 · 研究前</dt>
+                        <dd className="num nw">{fmtFixed2(r.beforeIncome)} / 分钟</dd>
+                      </div>
+                      <div>
+                        <dt>总收入 · 完成后</dt>
+                        <dd className="num nw">{fmtFixed2(r.afterIncome)} / 分钟</dd>
+                      </div>
+                      <div>
+                        <dt>每分钟增量</dt>
+                        <dd className="num nw">{fmtFixed2(r.gainPerMinute)}</dd>
+                      </div>
+                      <div className={`eco-resource-total${hasPositiveResourceGain(r) ? ' is-emph' : ''}`}>
+                        <dt>期内累计</dt>
+                        <dd className="num nw" data-testid={'eco-gain-' + r.key}>
+                          {fmtFixed2(r.gain)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="eco-empty-note" data-testid="eco-detail-empty">
+                四项资源均未分配村民，暂无总收入与增量。
+              </p>
+            )}
+            {idleResources.length > 0 && (
+              <div className="eco-idle-rates" data-testid="eco-idle-rates">
+                <button
+                  type="button"
+                  className="eco-idle-toggle"
+                  aria-expanded={idleRatesOpen}
+                  aria-controls="eco-rate-list"
+                  data-testid="eco-idle-toggle"
+                  onClick={onToggleIdleRates}
+                >
+                  <span className="eco-idle-toggle-text">
+                    <span className="eco-idle-action">{idleRatesOpen ? '收起单人采集率' : '查看单人采集率'}</span>
+                    <span className="eco-idle-summary">
+                      无人采集（<span className="num nw">{idleResources.length} 项</span>）{idleNames}
+                    </span>
+                  </span>
+                  <Icon name="chevron-down" />
+                </button>
+                <div id="eco-rate-list" className="eco-rate-panel" hidden={!idleRatesOpen}>
+                  <table className="eco-rate-table" aria-label="无人采集资源的单人采集率">
+                    <thead>
+                      <tr>
+                        <th scope="col">资源</th>
+                        <th scope="col">
+                          研究前<span className="nw"> / 分钟</span>
+                        </th>
+                        <th scope="col">
+                          完成后<span className="nw"> / 分钟</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {idleResources.map((r) => {
+                        const changed = hasSingleRateChange(r);
+                        return (
+                          <tr key={r.key} data-rate-changed={changed ? 'true' : undefined}>
+                            <th scope="row">
+                              <span className="eco-rate-res">
+                                <StatIcon k={RK[r.key] ?? ''} t="" />
+                                <span>{RES_ZH[r.key]}</span>
+                                <span className="eco-rate-workers num nw">{r.workers} 人</span>
+                              </span>
+                            </th>
+                            <td className="num nw">{fmtFixed2(r.beforeRate * 60)}</td>
+                            <td className={`num nw${changed ? ' is-changed' : ''}`}>
+                              {changed ? (
+                                <span className="eco-rate-changed">
+                                  <Icon name="arrow-right" />
+                                  <span className="sr-only">速率有变化，</span>
+                                  <span>{fmtFixed2(r.afterRate * 60)}</span>
+                                </span>
+                              ) : (
+                                fmtFixed2(r.afterRate * 60)
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+            <p className="note eco-detail-note">各资源分别核对，不直接相加。</p>
           </section>
 
           {result.warnings.length > 0 && (
