@@ -274,6 +274,7 @@
 #builds.pane .sbx-reading-shell .sbx-kpi-res-item .si {
   width: 16px;
   height: 16px;
+  margin-right: 0;
 }
 
 /* —— 唯一主卡点与折叠核对 —— */
@@ -1128,7 +1129,7 @@
     font-size: 12px;
   }
   #builds.pane .sbx-reading-shell .sbx-kpi-res-item {
-    gap: 2px;
+    gap: 3px;
   }
   #builds.pane .sbx-reading-shell .sbx-kpi-res-item .si {
     width: 12px;
