@@ -103,6 +103,30 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await expect(scoutCard).toContainText('初始 1');
     await expect(scoutCard).toContainText(/成军 [1-9]/);
     await expect(page.locator('[data-testid="sbx-base-army"] .sbx-scout-note').first()).toHaveText('初始不计成军，PK 导出可选');
+
+    await openHash(MILITARY_25, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 360, height: 844 }, waitFonts: true });
+    const armyMetrics = await page.getByTestId('sbx-unit-icon-grid').evaluate((grid) => {
+      const visibleCard = grid.querySelector('.sbx-entity-card:not(.is-ghost)');
+      if (!(visibleCard instanceof HTMLElement)) throw new Error('missing visible unit card');
+      return { gridWidth: grid.clientWidth, gridHeight: grid.clientHeight, cardWidth: visibleCard.getBoundingClientRect().width };
+    });
+    expect(Math.abs(armyMetrics.cardWidth - armyMetrics.gridWidth), '360px 单一可见兵种铺满军队网格整行').toBeLessThanOrEqual(1);
+    expect(armyMetrics.gridHeight, '铺满整行仍保留整方案单位占位行高').toBe(118);
+
+    const endMetrics = await page.getByTestId('sbx-ms-end').evaluate((cell) => {
+      const sub = cell.querySelector('.sbx-kpi-end-sub');
+      const endPart = [...cell.querySelectorAll('.sbx-kpi-end-part')].at(-1);
+      if (!(sub instanceof HTMLElement) || !(endPart instanceof HTMLElement)) throw new Error('missing end allocation subline');
+      return {
+        horizontalOverflow: sub.scrollWidth - sub.clientWidth,
+        verticalOverflow: sub.scrollHeight - sub.clientHeight,
+        endPartBottom: endPart.getBoundingClientRect().bottom,
+        cellBottom: cell.getBoundingClientRect().bottom,
+      };
+    });
+    expect(endMetrics.horizontalOverflow, '360px 末兵与终点副注不横向裁切').toBeLessThanOrEqual(1);
+    expect(endMetrics.verticalOverflow, '360px 末兵与终点副注不竖向裁切').toBeLessThanOrEqual(1);
+    expect(endMetrics.endPartBottom, '360px 终点时刻完整落在末期分配格内').toBeLessThanOrEqual(endMetrics.cellBottom + 1);
   });
 
   test('生长反馈只在严格向前出现，倒退静默且减动态保留静态徽标', async ({ page, openHash }) => {

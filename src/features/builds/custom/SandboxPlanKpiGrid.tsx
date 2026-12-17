@@ -146,8 +146,16 @@ export function SandboxPlanKpiGrid({
             </span>
           ))}
         </strong>
-        <span className="sbx-kpi-sub num nw">
-          {lastCombatUnitAt !== null && `末兵 ${formatSandboxClock(lastCombatUnitAt)} · `}终点 {formatSandboxClock(effectiveEndSec)}
+        <span className="sbx-kpi-sub sbx-kpi-end-sub">
+          {lastCombatUnitAt !== null && (
+            <>
+              <span className="sbx-kpi-end-part num nw">{`末兵 ${formatSandboxClock(lastCombatUnitAt)}`}</span>
+              <span className="sbx-kpi-end-sep" aria-hidden="true">
+                ·
+              </span>
+            </>
+          )}
+          <span className="sbx-kpi-end-part num nw">{`终点 ${formatSandboxClock(effectiveEndSec)}`}</span>
         </span>
       </KpiButton>
     </div>

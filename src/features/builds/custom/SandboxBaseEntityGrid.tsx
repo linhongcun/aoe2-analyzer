@@ -122,12 +122,15 @@ export function SandboxUnitGrid({
   readonly core: Core;
   readonly growth: SandboxGrowthDiff;
 }) {
+  const slotVisible = (slot: UnitSlot) => Boolean(slot.visible && (slot.row || slot.initialCount > 0));
+  const visibleCount = slots.filter(slotVisible).length;
+  const singleVisibleFirst = slots.length > 1 && visibleCount === 1 && slots[0] !== undefined && slotVisible(slots[0]);
   return (
-    <div className={`sbx-entity-grid${slots.length === 1 ? ' is-single' : ''}`} data-testid="sbx-unit-icon-grid">
+    <div className={`sbx-entity-grid${slots.length === 1 ? ' is-single' : ''}${singleVisibleFirst ? ' is-single-visible' : ''}`} data-testid="sbx-unit-icon-grid">
       {slots.map((slot) => {
         const row = slot.row;
         const name = core.unitById[slot.unitId]?.zh ?? `单位 ${slot.unitId}`;
-        const visible = Boolean(slot.visible && (row || slot.initialCount > 0));
+        const visible = slotVisible(slot);
         const entityGrowth = row ? growthForEntity(growth.units, 'unit', slot.unitId) : null;
         const stateClass = entityGrowth?.delta ? ' is-grow-hit' : '';
         return (
