@@ -40,10 +40,11 @@ const BASELINE_LAST: CivFormationRoute = {
   title: SWORDSMAN_TITLE,
   age: 4,
   units: { core: [473] },
+  techs: [625],
   weakness: '强征兵役需额外食金，双手剑士又怕强弓风筝与重骑冲击',
 
   playbook: 'imperial-main-force',
-  reviewIssue: 2101,
+  reviewIssue: 2344,
   goldTier: 'low',
 };
 
@@ -116,8 +117,8 @@ describe('Malay elephant-to-arbalester formation transition', () => {
       '怕斥候近身与掷矛手反制，木金断供时难以维持弓群',
     ]);
     expect([MIXED_TITLE, MIXED_WEAKNESS, SWORDSMAN_WEAKNESS].map((text) => text.length)).toEqual([8, 31, 47]);
-    for (const route of malay.routes)
-      expect([route.units.choices, route.buildings, route.techs, route.candidate]).toEqual([undefined, undefined, undefined, undefined]);
+    for (const route of malay.routes) expect([route.units.choices, route.buildings, route.candidate]).toEqual([undefined, undefined, undefined]);
+    expect(malay.routes.map((route) => route.techs)).toEqual([undefined, undefined, [625], undefined]);
 
     expect(elephant).toEqual(BASELINE_FIRST);
     expect(mixed).toEqual({
@@ -129,7 +130,7 @@ describe('Malay elephant-to-arbalester formation transition', () => {
       playbook: 'imperial-main-force',
       when: '有存弓、折价象和金流才双升，劲弩先清枪，僧侣出现收象。缺金转双手剑前先研强征兵役，未研仍耗金，新训弓始终用金。',
       goldTier: 'high',
-});
+    });
     const { weakness: currentWeakness, ...currentRest } = swordsman;
     const { weakness: baselineWeakness, ...baselineRest } = BASELINE_LAST;
     expect(currentWeakness).not.toBe(baselineWeakness);
@@ -149,7 +150,10 @@ describe('Malay elephant-to-arbalester formation transition', () => {
     ]);
     expect(entityFacts(swordsman)).toEqual([{ id: 473, zh: '双手剑士', href: '/unit/473?civ=Malay' }]);
     expect([elephant.choiceGroups, mixed.choiceGroups, swordsman.choiceGroups]).toEqual([[], [], []]);
-    expect([elephant.supportEntities, mixed.supportEntities, swordsman.supportEntities]).toEqual([[], [], []]);
+    expect([elephant.supportEntities, mixed.supportEntities]).toEqual([[], []]);
+    expect(swordsman.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
+      { id: 625, kind: 'tech', zh: '强征兵役', href: '/tech/625?civ=Malay' },
+    ]);
   });
 
   it('decodes the Castle elephant single-resource duel and production defaults', async () => {

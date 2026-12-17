@@ -238,6 +238,39 @@
         "goldTier": "balanced"
       },
       {
+        "id": "china-cavalier-chu-ko-nu",
+        "title": "重装骑士＋精锐诸葛弩＋巨型投石机",
+        "age": 4,
+        "units": {
+          "core": [
+            283,
+            559,
+            331
+          ]
+        },
+        "weakness": "双金高耗，缺游侠、软甲与攻城技师；火箭术不强化诸葛弩",
+        "playbook": "imperial-main-force",
+        "when": "黄金充足且需骑兵前排与巨投推进时启用；敌长戟密集先保诸葛弩阵型，金流不稳退回轻骑主路。",
+        "reviewIssue": 2344,
+        "goldTier": "high"
+      },
+      {
+        "id": "china-halberdier-skirmisher-zero-gold",
+        "title": "长戟兵＋精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [
+            359,
+            6
+          ]
+        },
+        "weakness": "纯步兵缺机动切攻城器；免金仅指训练 0 金，升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时启用，长戟在前挡骑、精锐掷矛反弓；有金后回均衡主力。",
+        "reviewIssue": 2344,
+        "goldTier": "low"
+      },
+      {
         "id": "chinese-feudal-archers",
         "title": "封建步弓压制",
         "age": 2,
@@ -410,6 +443,23 @@
         "goldTier": "balanced"
       },
       {
+        "id": "turks-heavy-camel-handcannon-bbc",
+        "title": "重装骆驼兵＋火枪手＋手推炮",
+        "age": 4,
+        "units": {
+          "core": [
+            330,
+            5,
+            36
+          ]
+        },
+        "weakness": "双金高耗；近战接敌须手控手推炮点后排，防自动友伤",
+        "playbook": "imperial-main-force",
+        "when": "对重骑＋掷矛且金足窗口启用，严格重装骆驼在前承伤；开阔地已走西帕希可平行升档。",
+        "reviewIssue": 2344,
+        "goldTier": "high"
+      },
+      {
         "id": "turks-feudal-scouts",
         "title": "封建斥候袭扰",
         "age": 2,
@@ -488,6 +538,22 @@
         "playbook": "imperial-main-force",
         "reviewIssue": 2132,
         "goldTier": "balanced"
+      },
+      {
+        "id": "byzantines-halberdier-skirmisher-zero-gold",
+        "title": "折扣长戟兵＋折扣精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [
+            359,
+            6
+          ]
+        },
+        "weakness": "缺切攻城机动，只能极低耗撑线；免金仅指训练 0 金，升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭后用折扣长戟挡骑、折扣精锐掷矛反弓；高金不硬凑，有金仍回甲胄主线。",
+        "reviewIssue": 2344,
+        "goldTier": "low"
       },
       {
         "id": "byzantines-feudal-skirmisher-spearman",
@@ -646,8 +712,11 @@
         },
         "weakness": "强征兵役要先花食金研究，之后双手剑士补兵免金，仍怕强弓和重骑。断金只能护住已有劲弩，新训仍耗金",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2101,
-        "goldTier": "low"
+        "reviewIssue": 2344,
+        "goldTier": "low",
+        "techs": [
+          625
+        ]
       },
       {
         "id": "malay-feudal-archers",
@@ -1220,8 +1289,11 @@
         },
         "weakness": "骑马弩持续占用木材与黄金，轻骑占用食物",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2096,
-        "goldTier": "balanced"
+        "reviewIssue": 2344,
+        "goldTier": "balanced",
+        "techs": [
+          1496
+        ]
       },
       {
         "id": "franks-throwing-axeman-light-cav",
@@ -1237,6 +1309,22 @@
         "playbook": "imperial-main-force",
         "reviewIssue": 2096,
         "goldTier": "balanced"
+      },
+      {
+        "id": "franks-halberdier-light-cavalry-zero-gold",
+        "title": "长戟兵＋轻型骑兵",
+        "age": 4,
+        "units": {
+          "core": [
+            359,
+            546
+          ]
+        },
+        "weakness": "纯近战零远程，怕强弓与强步兵；免金仅指训练 0 金，升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "断金后长戟在前承伤、轻骑绕切攻城器；仍有圣物或市场金时优先保 25 金掷斧＋轻骑。",
+        "reviewIssue": 2344,
+        "goldTier": "low"
       },
       {
         "id": "franks-feudal-scouts",
@@ -1629,6 +1717,55 @@
         "goldTier": "balanced"
       },
       {
+        "id": "magyars-paladin-hca-trebuchet",
+        "title": "游侠＋反曲弓重装骑射手＋巨型投石机",
+        "age": 4,
+        "units": {
+          "core": [
+            569,
+            474,
+            331
+          ]
+        },
+        "techs": [
+          515
+        ],
+        "weakness": "双金高研费，忌长戟海正撞；游侠与骑射持续吃金",
+        "playbook": "imperial-main-force",
+        "when": "金足推进时游侠承伤、反曲弓重装骑射手输出、巨投拆防；金流下滑或城堡产能不足退回骠骑主路。",
+        "reviewIssue": 2344,
+        "goldTier": "high"
+      },
+      {
+        "id": "magyars-huszar-trash-zero-gold",
+        "title": "免金骠骑＋精锐掷矛／长戟前置",
+        "age": 4,
+        "units": {
+          "core": [],
+          "choices": [
+            [
+              871,
+              6
+            ],
+            [
+              359,
+              871
+            ]
+          ]
+        },
+        "buildings": [
+          82
+        ],
+        "techs": [
+          514
+        ],
+        "weakness": "城堡产能受限且须先研 514；免金仅指训练 0 金，升级与特科费另计",
+        "playbook": "imperial-main-force",
+        "when": "默认免金骠骑＋精锐掷矛，残局抗重骑切长戟在前；须先研科维尼安军队并以城堡续兵。",
+        "reviewIssue": 2344,
+        "goldTier": "low"
+      },
+      {
         "id": "magyars-feudal-scouts",
         "title": "封建斥候袭扰",
         "age": 2,
@@ -1813,23 +1950,80 @@
         "when": "城堡持续出枪兵长，弓多才加精矛。未有城堡时留弩配长枪守线。若对手放风筝，停追收阵。"
       },
       {
-        "id": "incas-halberdier-slinger-zero-gold",
-        "title": "折价长戟兵＋零金安第斯投石手",
+        "id": "incas-kamayuk-ranged-trebuchet",
+        "title": "精锐印加枪兵长＋掷矛／投石手＋巨型投石机",
         "age": 4,
         "units": {
-          "core": [
-            359,
-            185
+          "core": [],
+          "choices": [
+            [
+              881,
+              6,
+              331
+            ],
+            [
+              881,
+              185,
+              331
+            ]
           ]
         },
         "techs": [
           516,
           517
         ],
-        "weakness": "投石手本就免金，安第斯弹弓加攻击、消除最小射程。长戟拦重骑，遇重投分散换位，有金且侧路通才考虑蔷琵。",
+        "weakness": "巨投与枪兵长争城堡队列，远程搭档需按敌情切换",
         "playbook": "imperial-main-force",
-        "when": "城堡产能吃紧转长戟护投石手打骑步。训练本来就免金，安第斯弹弓只另补攻击与近射。重投来先分开，有侧路与金才补蔷琵。",
-        "goldTier": "low"
+        "when": "枪兵长在前承伤，按敌弓或步兵压力选精锐掷矛或零金投石手，巨投少量拆防。",
+        "reviewIssue": 2344,
+        "goldTier": "balanced"
+      },
+      {
+        "id": "incas-kamayuk-arbalester-trebuchet",
+        "title": "精锐印加枪兵长＋劲弩手＋巨型投石机",
+        "age": 4,
+        "units": {
+          "core": [
+            881,
+            492,
+            331
+          ]
+        },
+        "techs": [
+          517
+        ],
+        "weakness": "缺骑兵机动，枪兵长依赖城堡产能，双金续兵压力大",
+        "playbook": "imperial-main-force",
+        "when": "金足推进时精锐印加枪兵长在前、劲弩输出、巨投拆防；敌强骑机动或城堡不足退回均衡。",
+        "reviewIssue": 2344,
+        "goldTier": "high"
+      },
+      {
+        "id": "incas-halberdier-slinger-zero-gold",
+        "title": "折价长戟兵＋精锐掷矛／零金投石手",
+        "age": 4,
+        "units": {
+          "core": [
+            359
+          ],
+          "choices": [
+            [
+              6
+            ],
+            [
+              185
+            ]
+          ]
+        },
+        "techs": [
+          516,
+          517
+        ],
+        "weakness": "无马厩轻骑缺机动切攻城；免金仅指训练 0 金，升级与特科费另计",
+        "playbook": "imperial-main-force",
+        "when": "默认折价长戟＋安第斯精锐掷矛，反步兵切零金投石手；织物盾与安第斯弹弓另研。",
+        "goldTier": "low",
+        "reviewIssue": 2344
       },
       {
         "id": "incas-champi-candidate",
@@ -2325,34 +2519,9 @@
     "civ": "Shu",
     "routes": [
       {
-        "id": "shu-crossbow-arbalester",
-        "title": "已有步弓转劲弩（可配警戒箭塔＋轻型骑兵）",
-        "age": 4,
-        "units": {
-          "core": [
-            492,
-            546
-          ]
-        },
-        "buildings": [
-          234
-        ],
-        "techs": [
-          1069
-        ],
-        "weakness": "无步弓不强转。轻骑追击，警戒箭塔守点。缺铸铁、鼓风炉和血统。弩箭匣占城堡研究，不享弓科折扣，在此强化劲弩、不强化塔。",
-        "playbook": "imperial-main-force",
-        "when": "有弓量才续劲弩，轻骑侧切。重骑直冲时可参考长戟或白毦候选。弩箭匣强化弓线，盘蛇阵要符合编队条件，塔不算默认火力。",
-        "priorTechs": [
-          100
-        ],
-        "goldTier": "balanced"
-      },
-      {
         "id": "shu-arbalester-anti-cavalry",
         "title": "已有步弓升劲弩，长戟兵或精锐白毦兵护弓",
         "age": 4,
-        "candidate": true,
         "units": {
           "core": [
             492
@@ -2371,7 +2540,57 @@
         ],
         "weakness": "重骑压线，先用兵营长戟护弓。城堡有空且金够再换白毦。盘蛇阵须在城堡研究，长戟与白毦靠近同类或彼此才加生命。",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2094
+        "reviewIssue": 2344,
+        "when": "长戟护弓作均衡主推，金足且重骑压线换精锐白毦；盘蛇阵须先研并保持同类聚拢。",
+        "goldTier": "balanced",
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
+      },
+      {
+        "id": "shu-crossbow-arbalester",
+        "title": "已有步弓转劲弩（可配警戒箭塔＋轻型骑兵）",
+        "age": 4,
+        "units": {
+          "core": [
+            492,
+            546
+          ]
+        },
+        "buildings": [
+          234
+        ],
+        "techs": [
+          1069
+        ],
+        "weakness": "无步弓不强转。轻骑追击，警戒箭塔守点。缺铸铁、鼓风炉和血统。弩箭匣占城堡研究，不享弓科折扣，在此强化劲弩、不强化塔。",
+        "playbook": "imperial-main-force",
+        "when": "有弓量才续劲弩，轻骑侧切。重骑直冲时可参考长戟或白毦变体。弩箭匣强化弓线，盘蛇阵要符合编队条件，塔不算默认火力。",
+        "priorTechs": [
+          100
+        ],
+        "goldTier": "balanced",
+        "reviewIssue": 2344
+      },
+      {
+        "id": "shu-halberdier-skirmisher-zero-gold",
+        "title": "盘蛇长戟兵＋精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [
+            359,
+            6
+          ]
+        },
+        "techs": [
+          1070
+        ],
+        "weakness": "纯步兵缺机动切攻城且无弩炮线；免金仅指训练 0 金，升级与特科费另计",
+        "playbook": "imperial-main-force",
+        "when": "断金后用盘蛇长戟挡骑、精锐掷矛反弓，保持同类聚拢吃生命加成；有金回劲弩主线。",
+        "reviewIssue": 2344,
+        "goldTier": "low"
       },
       {
         "id": "shu-feudal-archers",
@@ -2539,6 +2758,41 @@
           197
         ],
         "goldTier": "balanced"
+      },
+      {
+        "id": "britons-champion-arbalester",
+        "title": "冠军剑士＋劲弩手",
+        "age": 4,
+        "units": {
+          "core": [
+            567,
+            492
+          ]
+        },
+        "weakness": "敌重骑压阵须退回长戟＋劲弩，双金续兵压力大",
+        "playbook": "imperial-main-force",
+        "when": "遇高远甲步兵、近卫军、精锐鹰或掷矛海时启用，冠军满甲在前、劲弩后排输出。",
+        "reviewIssue": 2344,
+        "goldTier": "high"
+      },
+      {
+        "id": "britons-halberdier-skirmisher-zero-gold",
+        "title": "长戟兵＋精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [
+            359,
+            6
+          ]
+        },
+        "techs": [
+          3
+        ],
+        "weakness": "纯步兵缺机动切攻城器；免金仅指训练 0 金，升级与特科费另计",
+        "playbook": "imperial-main-force",
+        "when": "断金后长戟在前挡骑、精锐掷矛反弓；研英皇侍卫后 9 射程，未研 8 射程且缺扳指。",
+        "reviewIssue": 2344,
+        "goldTier": "low"
       }
     ]
   },
@@ -2559,7 +2813,11 @@
         "weakness": "弩手帝王上限低且缺护腕，萨瓦尔与手推炮双金投入使长线黄金紧张",
         "playbook": "imperial-main-force",
         "when": "骑射止于过渡，有骑士积累再升萨瓦尔，接弩和化学炮。波斯步弓手只让弩免金、增加木耗，炮与重骑仍耗金，木线失守不硬转。",
-        "goldTier": "balanced"
+        "goldTier": "balanced",
+        "techs": [
+          488
+        ],
+        "reviewIssue": 2344
       },
       {
         "id": "persians-castle-parthian-cav-archer",
@@ -2578,29 +2836,39 @@
         "when": "有退路先用骑射，帕提亚战术能早研但会停靶场。掷矛集中且侧路通再用骑士或轻骑，升帝别继续挤占转型金。"
       },
       {
-        "id": "persians-halberdier-crossbow-savar-hand-cannon",
-        "title": "缺金时长戟兵护弩手守线，人口紧且有金用萨瓦尔配火枪手",
+        "id": "persians-savar-handcannon",
+        "title": "萨瓦尔＋火枪手",
         "age": 4,
         "units": {
-          "core": [],
-          "choices": [
-            [
-              359,
-              24
-            ],
-            [
-              1813,
-              5
-            ]
+          "core": [
+            1813,
+            5
+          ]
+        },
+        "weakness": "双金高耗，火枪须先研化学；忌硬冲密集长戟",
+        "playbook": "imperial-main-force",
+        "when": "黄金充足且需零木耗双兵推进时启用，萨瓦尔在前吸收伤害、火枪手反步兵；金弱回均衡免金弩。",
+        "reviewIssue": 2344,
+        "goldTier": "high"
+      },
+      {
+        "id": "persians-halberdier-crossbow-zero-gold",
+        "title": "长戟兵＋免金弩手",
+        "age": 4,
+        "units": {
+          "core": [
+            359,
+            24
           ]
         },
         "techs": [
           488
         ],
-        "weakness": "长戟护弩费食木、占人口。研究波斯步弓手后弩手才免训练金，生产页须手动勾选。火枪需化学，替换弩手，不加炮",
-        "candidate": true,
+        "weakness": "打高远甲刮痧且木负荷高；免金仅指训练 0 金，升级与特科费另计",
         "playbook": "imperial-main-force",
-        "reviewIssue": 2106
+        "when": "先研波斯步弓手让弩手 50 木 0 金，再以长戟挡骑、弩手输出；无城堡或未研特科不能当免金路。",
+        "reviewIssue": 2344,
+        "goldTier": "low"
       },
       {
         "id": "persians-feudal-scouts",

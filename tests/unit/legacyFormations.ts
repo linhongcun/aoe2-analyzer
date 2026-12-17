@@ -1,6 +1,6 @@
 import type { CivFormationRoute } from '../../src/domain/civFormations';
 
-/** v0.212.2 既有 145 条阵容路线 ID；用于迁移期精确隔离旧卡回归与新增三时代卡。 */
+/** v0.212.2 既有阵容中仍保留的 144 条路线 ID；用于迁移期精确隔离旧卡回归与新增三时代卡。 */
 export const LEGACY_FORMATION_ROUTE_IDS = new Set([
   'conquistador-hussar',
   'paladin-skirmisher',
@@ -94,7 +94,6 @@ export const LEGACY_FORMATION_ROUTE_IDS = new Set([
   'britons-imperial-arbalester-halberdier',
   'persian-savar-crossbow-bombard',
   'persians-castle-parthian-cav-archer',
-  'persians-halberdier-crossbow-savar-hand-cannon',
   'mongols-mangudai-steppe-siege',
   'mongols-hca-zero-castle',
   'huns-paladin-hca',

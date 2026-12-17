@@ -217,13 +217,11 @@ describe('三时代阵容全量合法性与双向链接', () => {
       'aztecs-eagle-skirmisher',
       'incas-champi-candidate',
       'japanese-champion-arbalester',
-      'shu-arbalester-anti-cavalry',
-      'persians-halberdier-crossbow-savar-hand-cannon',
       'gurjaras-camel-elephant-archer',
     ]);
   });
 
-  it('全部 286 个组合单位时代合法、投影就绪、前置链接与双工具解码零缺项', async () => {
+  it('全部 301 个组合单位时代合法、投影就绪、前置链接与双工具解码零缺项', async () => {
     let groupCount = 0;
     const trebuchetRoutes: string[] = [];
     for (const entry of civFormationContent) {
@@ -290,8 +288,8 @@ describe('三时代阵容全量合法性与双向链接', () => {
         }
       }
     }
-    expect(groupCount).toBe(286);
-    expect(trebuchetRoutes).toHaveLength(7);
+    expect(groupCount).toBe(301);
+    expect(trebuchetRoutes).toHaveLength(12);
   }, 90000);
 
   it('内容体积、跨代文案去重与禁用词守门', () => {

@@ -34,7 +34,7 @@ test('解锁门控与估算态诚实报价：当前不精确则无金差，切�
   await expect(page.getByTestId('fm-batch-estimate')).toHaveCount(0);
   await expect(page.getByTestId('fm-tier-gold-high')).toContainText('1,425 金');
 
-  await openHash('/formations?civ=Persians&age=4&route=persians-halberdier-crossbow-savar-hand-cannon', {
+  await openHash('/formations?civ=Persians&age=4&route=persians-savar-handcannon', {
     ready: '[data-testid="fm-gold-tiers-panel"]',
     viewport: DESKTOP,
     theme: 'light',
