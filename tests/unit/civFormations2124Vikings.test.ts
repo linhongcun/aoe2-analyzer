@@ -73,6 +73,7 @@ describe('Vikings bogsveigar arbalest escort formation', () => {
     expect(vikings.routes.map((route) => route.id)).toEqual([
       'vikings-berserk-skirmisher-siege',
       'vikings-bogsveigar-arbalest-pikeman',
+      'vikings-pikeman-skirmisher-zero-gold',
       'vikings-feudal-men-at-arms',
       'vikings-castle-crossbow-pikemen',
     ]);
@@ -106,13 +107,18 @@ describe('Vikings bogsveigar arbalest escort formation', () => {
       undefined,
       undefined,
       undefined,
+      [463],
+      undefined,
+      undefined,
       undefined,
       undefined,
       undefined,
       undefined,
       undefined,
     ]);
-    expect(vikings.routes.map(formationLineup)).toEqual([[694, 6], [492, 358], [75], [24, 358]]);
+    expect(vikings.routes.map(formationLineup)).toEqual([[694, 6], [492, 358], [358, 6], [75], [24, 358]]);
+    const low = vikings.routes[2]!;
+    expect([low.id, low.reviewIssue, low.goldTier, low.choiceGoldTiers]).toEqual(['vikings-pikeman-skirmisher-zero-gold', 2358, 'low', undefined]);
   });
 
   it('projects target core and two escort choices with only pikeman as the default', async () => {

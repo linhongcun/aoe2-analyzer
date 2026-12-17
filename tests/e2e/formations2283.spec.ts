@@ -324,12 +324,12 @@ test('单正式路线与候选路线标题只可见一次，隐藏锚点仍可�
   });
   await expectSingleVisibleRouteTitle(page, '封建斥候袭扰', 'formation-franks-feudal-scouts');
 
-  await openHash('/formations?civ=Goths&age=4', {
-    ready: '#formation-goths-huskarl-halberdier',
+  await openHash('/formations?civ=Franks&age=3', {
+    ready: '#formation-franks-castle-knights',
     viewport: DESKTOP,
     theme: 'light',
   });
-  await expectSingleVisibleRouteTitle(page, '精锐近卫军＋长戟兵／冠军剑士', 'formation-goths-huskarl-halberdier');
+  await expectSingleVisibleRouteTitle(page, '城堡骑士压迫', 'formation-franks-castle-knights');
 
   await openHash('/formations?civ=Incas&age=4&route=incas-champi-candidate', {
     ready: '#formation-incas-champi-candidate',

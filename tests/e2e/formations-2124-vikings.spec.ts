@@ -9,10 +9,13 @@ import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers
 const CIV = 'Vikings';
 const BERSERK_ID = 'vikings-berserk-skirmisher-siege';
 const TARGET_ID = 'vikings-bogsveigar-arbalest-pikeman';
+const LOW_ID = 'vikings-pikeman-skirmisher-zero-gold';
 const BERSERK_TITLE = '酋长精锐狂战士＋精锐掷矛手';
 const TARGET_TITLE = '博格斯维加尔劲弩手＋酋长护卫（长枪兵／冠军剑士）';
+const LOW_TITLE = '酋长高血长枪兵＋精锐掷矛手';
 const BERSERK_WEAKNESS = '维京无长戟兵、火枪手、手推炮、重型投石车、重装骑马弩、翼骑、游侠与骑射';
 const TARGET_WEAKNESS = '劲弩缺扳指，长枪不能升长戟。对纯重骑或缺金时用长枪。重骑混弓时，已研酋长且能供双金再考虑冠军。酋长也强化长枪';
+const LOW_WEAKNESS = '缺长戟，纯步兵缺机动切攻城；免金仅指训练 0 金，酋长研究费与升级费另计';
 const MATRIX = [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
@@ -62,6 +65,23 @@ const ROUTES: readonly RouteDef[] = [
     productionRows: [
       { unit: 492, building: 87, count: '1' },
       { unit: 358, building: 12, count: '1' },
+    ],
+  },
+  {
+    id: LOW_ID,
+    title: LOW_TITLE,
+    weakness: LOW_WEAKNESS,
+    units: [
+      { id: 358, zh: '长枪兵' },
+      { id: 6, zh: '精锐掷矛手' },
+    ],
+    rows: [
+      { uid: '358', qty: '15' },
+      { uid: '6', qty: '15' },
+    ],
+    productionRows: [
+      { unit: 358, building: 12, count: '1' },
+      { unit: 6, building: 87, count: '1' },
     ],
   },
 ];
@@ -184,7 +204,7 @@ async function expectTargetChoicePanel(page: Page): Promise<void> {
   await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
 }
 
-test('维京原锚点单向 replace、中性入口、双签切换与第二卡三单位精确回焦', async ({ page, openHash }) => {
+test('维京原锚点单向 replace、中性入口、三签切换与第二卡三单位精确回焦', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const viewport of MATRIX) {
     await openHash('/civs', { ready: '#grid .card', viewport, theme: 'light' });
@@ -204,14 +224,20 @@ test('维京原锚点单向 replace、中性入口、双签切换与第二卡三
     await expect(page).toHaveURL(/#\/formations\?civ=Vikings&age=4$/);
     await expect(page.locator(`#formation-${BERSERK_ID}`)).toBeVisible();
     const tabs = page.getByTestId('formations-result').getByRole('tab');
-    await expect(tabs).toHaveCount(2);
+    await expect(tabs).toHaveCount(3);
     await expect(tabs.nth(0)).toContainText(BERSERK_TITLE);
     await expect(tabs.nth(1)).toContainText(TARGET_TITLE);
+    await expect(tabs.nth(2)).toContainText(LOW_TITLE);
     await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
     await tabs.nth(1).click();
     await expect(page).toHaveURL(tabUrlPattern(TARGET_ROUTE));
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
     await expectTargetChoicePanel(page);
+    await tabs.nth(2).click();
+    await expect(page).toHaveURL(tabUrlPattern(ROUTES[2]));
+    await expect(page.locator('.fm-weakness-text')).toHaveText(LOW_WEAKNESS);
+    await expect(page.locator(`#formation-${LOW_ID}-support-tech-463`)).toHaveAttribute('href', '#/tech/463?civ=Vikings');
+    await expect(page.locator(`#formation-${LOW_ID}-support-tech-463`)).toContainText('酋长');
     await tabs.nth(0).click();
     await expect(page).toHaveURL(tabUrlPattern(BERSERK_ROUTE));
     await expect(page.locator('.fm-weakness-text')).toHaveText(BERSERK_WEAKNESS);

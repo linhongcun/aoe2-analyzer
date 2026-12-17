@@ -8,7 +8,9 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 
 const CIV = 'Goths';
 const ROUTE_ID = 'goths-huskarl-halberdier';
+const LOW_ROUTE_ID = 'goths-halberdier-skirmisher-zero-gold';
 const TITLE = '精锐近卫军＋长戟兵／冠军剑士';
+const LOW_TITLE = '折扣长戟兵＋精锐掷矛手';
 const WEAKNESS = '缺步兵钢甲。城堡可出近卫军，改从兵营出须先在城堡研究无政府。重骑多配长戟，遇强步兵护弓可多花金换冠军。拆防另加手推炮';
 const MATRIX = [
   { width: 1280, height: 900 },
@@ -128,6 +130,10 @@ async function expectGothsPanel(page: Page): Promise<void> {
   await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
   await expect(panel.locator('.fm-weakness-text')).toHaveText(WEAKNESS);
   await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
+  await expect(panel.locator(`#formation-${ROUTE_ID}-support-tech-16`)).toHaveAttribute('href', '#/tech/16?civ=Goths');
+  await expect(panel.locator(`#formation-${ROUTE_ID}-support-tech-16`)).toContainText('无政府');
+  await expect(panel.locator(`#formation-${ROUTE_ID}-support-tech-457`)).toHaveAttribute('href', '#/tech/457?civ=Goths');
+  await expect(panel.locator(`#formation-${ROUTE_ID}-support-tech-457`)).toContainText('井喷');
   await expect(panel.locator('#fm-duel')).toBeDisabled();
   expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
@@ -157,7 +163,7 @@ async function expectAnarchyInvalidFirstRow(page: Page): Promise<void> {
   await expect(page.locator('.production-errors')).toContainText('当前方案无法计算');
 }
 
-test('哥特原锚点直达单卡、无路线签 tabpanel 与三单位精确回焦', async ({ page, openHash }) => {
+test('哥特原锚点直达首卡、双路线签 tabpanel 与三单位精确回焦', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const viewport of MATRIX) {
     await openHash('/civs', { ready: '#grid .card', viewport, theme: 'light' });
@@ -174,9 +180,20 @@ test('哥特原锚点直达单卡、无路线签 tabpanel 与三单位精确回�
     await page.getByTestId('fm-tri-age-4').click();
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4$`));
     await expectGothsPanel(page);
-    await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
-    await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
-    await expect(page.locator('.formation-route-tabs')).toHaveCount(0);
+    const tabs = page.getByTestId('formations-result').getByRole('tab');
+    await expect(tabs).toHaveCount(2);
+    await expect(tabs.nth(0)).toContainText(TITLE);
+    await expect(tabs.nth(1)).toContainText(LOW_TITLE);
+    await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('formation-route-panel')).toHaveAttribute('role', 'tabpanel');
+    await expect(page.getByTestId('formation-route-panel')).toHaveAttribute('aria-labelledby', `formation-tab-${ROUTE_ID}`);
+    await tabs.nth(1).click();
+    await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${LOW_ROUTE_ID}$`));
+    await expect(page.locator(`#formation-${LOW_ROUTE_ID}`)).toHaveText(LOW_TITLE);
+    await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+    await tabs.nth(0).click();
+    await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
+    await expectGothsPanel(page);
 
     if (viewport.width === 1280) {
       for (const unit of [
@@ -303,7 +320,7 @@ test('哥特默认长戟路径取消无政府后改城堡 555 恢复合计', asy
   await expect(page.getByTestId('production-total')).toBeVisible();
 });
 
-test('哥特单卡双宽双主题 58 字短板完整、无横溢且数字不折行', async ({ page, openHash }) => {
+test('哥特首卡双宽双主题 58 字短板完整、无横溢且数字不折行', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   for (const viewport of MATRIX) {
     for (const theme of ['light', 'dark'] as const) {

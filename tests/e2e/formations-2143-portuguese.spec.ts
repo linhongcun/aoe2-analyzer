@@ -7,6 +7,7 @@ import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures
 
 const ROUTE_ID = 'portuguese-cavalier-gunpowder-bbc';
 const FIRST_ROUTE_ID = 'portuguese-arbalest-halberdier-bbc';
+const LOW_ROUTE_ID = 'portuguese-halberdier-skirmisher-zero-gold';
 const DIRECT_ROUTE = `/formations?civ=Portuguese&route=${ROUTE_ID}`;
 const ENEMY_ROUTE = `${DIRECT_ROUTE}&kind=rush&eg=1`;
 const WEAKNESS = '耗金高。封闭图窄口步弓密集、城堡有余力且能付升级费，可换精锐风琴炮代火枪，多弹齐射无溅射，留炮拆防。默认PK未选火绳枪';
@@ -86,7 +87,7 @@ function expectPortugueseProductionQuery(params: URLSearchParams): void {
   expect(decoded.config.rows.map((row) => row.unit)).not.toContain(1003);
 }
 
-test('葡萄牙重骑火枪手推炮新旧入口单向落地、双路线切换与 59 字短板双宽双主题排版', async ({ page, openHash }) => {
+test('葡萄牙重骑火枪手推炮新旧入口单向落地、三路线切换与 59 字短板双宽双主题排版', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   for (const viewport of MATRIX) {
     for (const theme of THEMES) {
@@ -103,13 +104,16 @@ test('葡萄牙重骑火枪手推炮新旧入口单向落地、双路线切换�
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       const result = page.getByTestId('formations-result');
       const tabs = result.getByRole('tab');
-      await expect(tabs).toHaveCount(2);
+      await expect(tabs).toHaveCount(3);
       await expect(tabs.nth(0)).toContainText('折价劲弩手＋长戟兵＋火绳枪手推炮');
       await expect(tabs.nth(1)).toContainText('折价重装骑士＋火绳枪火枪手＋火绳枪手推炮');
+      await expect(tabs.nth(2)).toContainText('长戟兵＋精锐掷矛手');
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(result.locator('[data-testid="formation-route-panel"] [aria-current="step"]')).toContainText('帝王时代');
       await expect(result.locator('[data-testid="formation-route-panel"] .fm-pill-candidate')).toHaveCount(0);
       await expect(page.locator(`#formation-${ROUTE_ID}-support-tech-47`)).toHaveAttribute('href', '#/tech/47?civ=Portuguese');
+      await expect(page.locator(`#formation-${ROUTE_ID}-support-tech-573`)).toHaveAttribute('href', '#/tech/573?civ=Portuguese');
+      await expect(page.locator(`#formation-${ROUTE_ID}-support-tech-573`)).toContainText('火绳枪');
       await expect(page.locator(`#formation-${ROUTE_ID}-support-unit-283`)).toHaveAttribute('href', '#/unit/283?civ=Portuguese');
 
       await tabs.nth(0).click();
@@ -117,6 +121,12 @@ test('葡萄牙重骑火枪手推炮新旧入口单向落地、双路线切换�
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('折价劲弩手＋长戟兵＋火绳枪手推炮');
       await expect(page.locator('.fm-weakness-text')).toHaveText(FIRST_WEAKNESS);
+      await expect(page.locator(`#formation-${FIRST_ROUTE_ID}-support-tech-573`)).toHaveAttribute('href', '#/tech/573?civ=Portuguese');
+
+      await tabs.nth(2).click();
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&age=4&route=${LOW_ROUTE_ID}$`));
+      await expect(page.locator(`#formation-${LOW_ROUTE_ID}`)).toHaveText('长戟兵＋精锐掷矛手');
+      await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
 
       await tabs.nth(1).click();
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Portuguese&age=4&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));

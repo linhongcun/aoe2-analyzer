@@ -420,8 +420,8 @@ describe('兵种职责固定配比核心标杆算例与边界核验', () => {
   });
 });
 
-describe('全库 56 文明 364 完整组不变量扫描', () => {
-  it('全部 364 完整组 × 4 场景：整数和、千分比、原行序、快算 vs evaluateTrainTotal 0 偏差、三工具编解码 0 失败', async () => {
+describe('全库 56 文明 375 完整组不变量扫描', () => {
+  it('全部 375 完整组 × 4 场景：整数和、千分比、原行序、快算 vs evaluateTrainTotal 0 偏差、三工具编解码 0 失败', async () => {
     expect(civFormationContent.length).toBe(56);
     let groups = 0;
     let cases = 0;
@@ -503,8 +503,8 @@ describe('全库 56 文明 364 完整组不变量扫描', () => {
       }
     }
 
-    expect(groups).toBe(364);
-    expect(cases).toBe(1456);
+    expect(groups).toBe(375);
+    expect(cases).toBe(1500);
     expect(civs.length).toBe(56);
   }, 30000);
 });

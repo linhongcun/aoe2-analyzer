@@ -7,9 +7,11 @@ import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers
 
 const ROUTE_ID = 'malians-light-cavalry-gbeto';
 const SECOND_ROUTE_ID = 'malians-farimba-cav-champ-field';
+const LOW_ROUTE_ID = 'malians-pikeman-light-cavalry-zero-gold';
 const DIRECT_ROUTE = `/formations?civ=Malians&route=${ROUTE_ID}`;
 const TITLE = '精锐飞刀女兵配轻型骑兵或冠军剑士';
 const SECOND_TITLE = '死士骑兵／冠军剑士';
+const LOW_TITLE = '高远甲长枪兵＋死士轻型骑兵';
 const WEAKNESS = '轻骑怕长戟，适合侧袭。遇长戟护弓，步兵升级齐、有余金可换冠军守线，别追骑射。攻城器按需另补。';
 const SECOND_WEAKNESS = '死士马厩线需城堡研究且持续耗金，冠军线腿慢怕机动拉扯';
 const MATRIX = [
@@ -147,9 +149,10 @@ async function expectFormationHitTargets(page: Page, label: string): Promise<voi
 async function expectFirstCardStructure(page: Page): Promise<void> {
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(3);
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(TITLE);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SECOND_TITLE);
+  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText(LOW_TITLE);
   await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'false');
   await expect(result.locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
@@ -231,12 +234,12 @@ test('马里飞刀阵容三项单位资料 Enter 回焦、唯一实体 ID 与方
   }
 });
 
-test('马里双路线键盘循环切换、次路线原组合与次路线冠军独立回焦', async ({ page, openHash }) => {
+test('马里三路线键盘循环切换、断金独科支点与次路线冠军独立回焦', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   await openHash(DIRECT_ROUTE, { ready: `#formation-${ROUTE_ID}`, viewport: { width: 390, height: 844 }, theme: 'dark' });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(3);
   await tabs.nth(0).focus();
 
   await page.keyboard.press('ArrowRight');
@@ -245,17 +248,24 @@ test('马里双路线键盘循环切换、次路线原组合与次路线冠军�
   await expect(tabs.nth(1)).toBeFocused();
 
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(tabUrlPattern());
-  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
-  await expect(tabs.nth(0)).toBeFocused();
+  await expect(page).toHaveURL(tabUrlPattern(LOW_ROUTE_ID));
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(2)).toBeFocused();
+  await expect(page.locator(`#formation-${LOW_ROUTE_ID}-support-tech-577`)).toHaveAttribute('href', '#/tech/577?civ=Malians');
+  await expect(page.locator(`#formation-${LOW_ROUTE_ID}-support-tech-577`)).toContainText('死士');
 
   await page.keyboard.press('End');
-  await expect(page).toHaveURL(tabUrlPattern(SECOND_ROUTE_ID));
-  await expect(tabs.nth(1)).toBeFocused();
+  await expect(page).toHaveURL(tabUrlPattern(LOW_ROUTE_ID));
+  await expect(tabs.nth(2)).toBeFocused();
 
   await page.keyboard.press('Home');
   await expect(page).toHaveURL(tabUrlPattern());
   await expect(tabs.nth(0)).toBeFocused();
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(page).toHaveURL(tabUrlPattern(LOW_ROUTE_ID));
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(2)).toBeFocused();
 
   await page.keyboard.press('ArrowLeft');
   await expect(page).toHaveURL(tabUrlPattern(SECOND_ROUTE_ID));

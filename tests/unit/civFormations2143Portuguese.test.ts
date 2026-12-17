@@ -35,6 +35,7 @@ describe('Portuguese cavalier gunpowder bombard cannon formation', () => {
     expect(portuguese.routes.map((route) => route.id)).toEqual([
       'portuguese-arbalest-halberdier-bbc',
       'portuguese-cavalier-gunpowder-bbc',
+      'portuguese-halberdier-skirmisher-zero-gold',
       'portuguese-feudal-archers',
       'portuguese-castle-crossbowmen',
     ]);
@@ -43,6 +44,7 @@ describe('Portuguese cavalier gunpowder bombard cannon formation', () => {
       title: '折价劲弩手＋长戟兵＋火绳枪手推炮',
       age: 4,
       units: { core: [492, 359, 36] },
+      techs: [573],
       weakness: FIRST_WEAKNESS,
 
       playbook: 'imperial-main-force',
@@ -54,7 +56,9 @@ describe('Portuguese cavalier gunpowder bombard cannon formation', () => {
     expect(cavalier.title).toBe('折价重装骑士＋火绳枪火枪手＋火绳枪手推炮');
     expect(cavalier.age).toBe(4);
     expect(cavalier.units).toEqual({ core: [283, 5, 36] });
-    expect([cavalier.techs, cavalier.buildings, cavalier.candidate]).toEqual([undefined, undefined, undefined]);
+    expect([cavalier.techs, cavalier.buildings, cavalier.candidate]).toEqual([[573], undefined, undefined]);
+    const low = portuguese.routes[2]!;
+    expect([low.id, low.units, low.techs, low.reviewIssue, low.goldTier, low.choiceGoldTiers]).toEqual(['portuguese-halberdier-skirmisher-zero-gold', { core: [359, 6] }, undefined, 2358, 'low', undefined]);
   });
 
   it('locks the 59-character final weakness copy', () => {
@@ -73,7 +77,7 @@ describe('Portuguese cavalier gunpowder bombard cannon formation', () => {
       { id: 5, zh: '火枪手', href: '/unit/5?civ=Portuguese' },
       { id: 36, zh: '手推炮', href: '/unit/36?civ=Portuguese' },
     ]);
-    expect(view.supportEntities).toEqual([]);
+    expect(view.supportEntities).toEqual([{ id: 573, kind: 'tech', zh: '火绳枪', href: '/tech/573?civ=Portuguese', unavailable: false }]);
   });
 
   it('keeps the default mixed duel projection free of Arquebus and Organ Gun', async () => {

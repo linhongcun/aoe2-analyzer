@@ -76,10 +76,11 @@ describe('Mongols formation weakness updates', () => {
     expect(mongols.routes.map((route) => route.id)).toEqual([
       'mongols-mangudai-steppe-siege',
       'mongols-hca-zero-castle',
+      'mongols-pikeman-hussar-zero-gold',
       'mongols-feudal-scouts',
       'mongols-castle-cavalry-archers',
     ]);
-    expect(mongols.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(mongols.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(mangudai).toEqual({
       id: MANGUDAI_ID,
       title: MANGUDAI_TITLE,
@@ -111,6 +112,8 @@ describe('Mongols formation weakness updates', () => {
     expect('techs' in mangudai).toBe(false);
     expect('buildings' in zeroCastle).toBe(false);
     expect('techs' in zeroCastle).toBe(false);
+    const low = mongols.routes[2]!;
+    expect([low.id, low.units, low.techs, low.reviewIssue, low.goldTier, low.choiceGoldTiers]).toEqual(['mongols-pikeman-hussar-zero-gold', { core: [358], choices: [[441], [6]] }, undefined, 2358, 'low', undefined]);
   });
 
   it('locks inverted choice order and independent entity links for shared hussar and steppe-lancer units', async () => {
