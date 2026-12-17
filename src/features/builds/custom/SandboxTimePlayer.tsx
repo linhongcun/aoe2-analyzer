@@ -217,11 +217,11 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
         </div>
         {markerLayout.length > 0 && (
           <div className="sbx-marker-row" data-testid="sbx-marker-row">
-            <svg className="sbx-marker-leaders" width="100%" height="32" viewBox={`0 0 ${trackWidth} 32`} preserveAspectRatio="none" aria-hidden="true">
+            <svg className="sbx-marker-leaders" width="100%" height="35" viewBox={`0 0 ${trackWidth} 35`} preserveAspectRatio="none" aria-hidden="true">
               {markerLayout
                 .filter((x) => x.needsLeader)
                 .map((x) => (
-                  <line key={x.marker.id} x1={x.anchorX} y1="0" x2={x.centerX} y2="21" />
+                  <line key={x.marker.id} x1={x.anchorX} y1="0" x2={x.centerX} y2="24" />
                 ))}
             </svg>
             {markerLayout.map((x) => (

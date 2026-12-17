@@ -3,11 +3,8 @@ import type { HarassmentTimelineWindow } from '../../src/domain/buildHarassmentT
 import type { TimelineSeriesSample } from '../../src/domain/buildSim';
 import { analyzeSeriesFeatures } from '../../src/features/builds/timelineChartModel';
 import type { Bottleneck, TimelineView } from '../../src/features/builds/timelineModel';
-import {
-  contextMeasureStateKey,
-  enumerateNonGatherMeasureStates,
-  enumerateTimelineContextMeasureStates,
-} from '../../src/features/builds/timelineReadoutModel';
+import { resolveSandboxWaitHint } from '../../src/features/builds/custom/sandboxWaitHint';
+import { contextMeasureStateKey, enumerateNonGatherMeasureStates, enumerateTimelineContextMeasureStates } from '../../src/features/builds/timelineReadoutModel';
 
 function sample(atSec: number, patch: Partial<TimelineSeriesSample> = {}): TimelineSeriesSample {
   return {
@@ -110,5 +107,30 @@ describe('Issue 2285 读数面板方案级排版样本', () => {
     expect(states.some((s) => s.bottleneck === null && s.harass.length === 1)).toBe(true);
     expect(states.some((s) => s.bottleneck === bn && s.harass.length === 2)).toBe(true);
     expect(enumerateTimelineContextMeasureStates(viewWith([]), [])).toEqual([]);
+  });
+});
+
+describe('Issue 2341 沙盘等待提示严格窗口', () => {
+  const waitBn: Bottleneck = {
+    type: 'resource_short',
+    from: 756.2,
+    to: 769.5,
+    sec: 13.3,
+    label: '木材差 35 · 约 0:13',
+    reasonZh: '缺资源',
+    step: 23,
+    resource: 'wood',
+    shortfall: 35,
+  };
+  const emptyStock = { food: 0, wood: 0, gold: 0, stone: 0 };
+
+  it('提示端严格限定 [from,to)，不沿用图表前后 0.5 秒预览容差', () => {
+    const v = viewWith([waitBn]);
+    const at = (currentSec: number) => resolveSandboxWaitHint({ v, activeStep: null, currentSec, currentStock: emptyStock });
+    expect(at(755.7), '12:35.7 不得提前预告第 24 步').toBeNull();
+    expect(at(756.1), '起点前最后一刻仍静默').toBeNull();
+    expect(at(756.2)).toMatchObject({ resource: 'wood', shortfall: 35, stepIndex: 23, stepNo: 24 });
+    expect(at(769.4)).not.toBeNull();
+    expect(at(769.5), '终点本身按半开区间撤下').toBeNull();
   });
 });

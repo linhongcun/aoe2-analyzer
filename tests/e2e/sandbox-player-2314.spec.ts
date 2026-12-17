@@ -69,6 +69,8 @@ async function miniThreshold(page: Page) {
       midLimit,
       panelLimit,
       innerHeight: window.innerHeight,
+      midWidth: mid.getBoundingClientRect().width,
+      midHeight: mid.getBoundingClientRect().height,
     };
   });
 }
@@ -139,7 +141,9 @@ test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () =>
         await expect(page.getByTestId('sbx-time-player')).toHaveCount(1);
         await expect(page.getByTestId('sbx-mini-player')).toHaveCount(0);
         await expect(page.getByTestId('sbx-result-actions'), `${viewport.width} 桌面不显示结果尾导出`).toBeHidden();
-        const order = await page.locator('#sbx-panel-animation').evaluate((el) => [...el.children].map((child) => child.getAttribute('data-testid')).slice(0, 3));
+        const order = await page
+          .locator('#sbx-panel-animation')
+          .evaluate((el) => [...el.children].map((child) => child.getAttribute('data-testid')).slice(0, 3));
         expect(order, `${viewport.width} ${planLabel} 动画卡前三项`).toEqual(['sbx-time-player', 'sbx-base-stage', 'sbx-resource-ledger']);
         const first = await measureReviewSpans(page);
         expect(first.playerToBase, `${viewport.width} ${planLabel} 主播放器至基地底`).toBeLessThanOrEqual(700);
@@ -188,6 +192,8 @@ test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () =>
       await openHash(FRANKS_25, { ready: '[data-testid="sbx-time-player"]', viewport });
       await expect(page.getByTestId('sbx-result-actions'), `${viewport.width} 窄屏显示结果尾导出`).toBeVisible();
       const threshold = await miniThreshold(page);
+      expect(threshold.midWidth, `${viewport.width} 迷你条锚点宽度为正`).toBeGreaterThan(0);
+      expect(threshold.midHeight, `${viewport.width} 迷你条锚点高度为正`).toBeGreaterThan(0);
       expect(threshold.target, `${viewport.width} 门槛在动画卡内`).toBeLessThan(threshold.panelLimit);
       await scrollAndSettle(page, threshold.target - 2);
       await expect(page.getByTestId('sbx-mini-player'), `${viewport.width} 门槛前 2px 隐藏`).toHaveCount(0);
@@ -281,8 +287,10 @@ test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () =>
     await expect(page.getByRole('tab', { name: '沙盘动画', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('sbx-mini-player'), '回到动画页按几何恢复').toBeVisible();
 
-    await page.locator('[data-testid="timeline-chart"]').scrollIntoViewIfNeeded();
-    await expect(page.getByTestId('sbx-mini-player'), '进入曲线区隐藏').toHaveCount(0);
+    await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="sbx-tab-chart"]')?.click());
+    await expect(page.getByRole('tab', { name: '经济曲线', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('timeline-chart')).toBeVisible();
+    await expect(page.getByTestId('sbx-mini-player'), '切到经济曲线立即隐藏').toHaveCount(0);
     expect(await visibleBottomBarCount(page), '曲线区可见底栏至多一条').toBeLessThanOrEqual(1);
   });
 
@@ -304,6 +312,7 @@ test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () =>
         beforeProvenance: Boolean(tail.compareDocumentPosition(provenance) & Node.DOCUMENT_POSITION_FOLLOWING),
         headerActionsHeight: actions.getBoundingClientRect().height,
         headerActionsGap: getComputedStyle(actions).columnGap,
+        headerActionWidths: [...actions.querySelectorAll('button')].map((button) => button.getBoundingClientRect().width),
         tailActionsGap: getComputedStyle(tail.querySelector('.sbx-result-actions-row')!).columnGap,
       };
     });
@@ -311,7 +320,12 @@ test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () =>
     expect(positions.beforeProvenance, '结果尾操作位于溯源上方').toBe(true);
     expect(positions.headerActionsHeight, '手机头卡操作单行 44px').toBe(44);
     expect(positions.headerActionsGap, '390 头卡操作间距').toBe('6px');
+    expect(Math.max(...positions.headerActionWidths) - Math.min(...positions.headerActionWidths), '390 头卡三操作等宽').toBeLessThanOrEqual(0.5);
     expect(positions.tailActionsGap, '390 结果尾操作间距').toBe('6px');
+    expect(await page.locator('.sbx-result-actions-row > button').count(), '常规结果尾保留原三键且不重复文字导出').toBe(3);
+    expect(await page.locator('.cbo-result-head > button, .cbo-result-head .cbo-actions > button').count(), '常规页头含修改配置共四键').toBe(4);
+    await expect(page.getByTestId('sbx-copy-text')).toBeVisible();
+    await expect(page.locator('.sbx-result-actions')).not.toContainText('复制为文字');
 
     await page.evaluate(() => {
       Object.defineProperty(navigator.clipboard, 'writeText', {
@@ -335,7 +349,8 @@ test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () =>
     await expect(page.getByTestId('sbx-tail-duel')).toHaveCount(0);
     await expect(page.getByTestId('sbx-tail-copy')).toContainText('复制试算链接');
     expect(await page.locator('.sbx-result-actions-row > button').count(), '黑森林结果尾只有两键').toBe(2);
-    expect(await page.locator('.cbo-result-head .cbo-actions > button').count(), '黑森林头卡只有两键').toBe(2);
+    expect(await page.locator('.cbo-result-head .cbo-actions > button').count(), '黑森林头卡操作组只有复制文字与复制链接').toBe(2);
+    expect(await page.locator('.cbo-result-head > button, .cbo-result-head .cbo-actions > button').count(), '黑森林页头含修改配置共三键').toBe(3);
 
     await openHash(FRANKS_25, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 390, height: 844 } });
     await page.getByTestId('sbx-edit-config-btn').click();
@@ -429,8 +444,10 @@ test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () =>
       }
     }
     await openHash(FRANKS_25, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 1280, height: 900 }, theme: 'dark', waitFonts: true });
+    await page.waitForTimeout(600);
     await expectAxeClean(page, { include: '.cbo-result', tags: AXE_TAGS, label: '1280 深色结果区 Axe' });
     await openHash(FRANKS_25, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 390, height: 844 }, theme: 'light', waitFonts: true });
+    await page.waitForTimeout(600);
     await expectAxeClean(page, { include: '.cbo-result', tags: AXE_TAGS, label: '390 浅色结果区 Axe' });
   });
 });

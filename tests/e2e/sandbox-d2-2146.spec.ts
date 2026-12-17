@@ -131,7 +131,7 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   await openHash(RESULT_HASH, { ready: '.cbo-result-head', viewport: { width: 1280, height: 900 }, waitFonts: true });
 
   await expect(page.locator('.cbo-result-head h3')).toHaveText('法兰克 · 城堡 · 标准开局');
-  await expect(page.locator('.cbo-result-head .cbo-status')).toHaveText('实算可行');
+  await expect(page.locator('.cbo-result-head .sbx-plan-conditions > .cbo-status')).toHaveText('实算可行');
   await ensureSandboxSummaryOpen(page);
   await expect(page.locator('.cbo-summary-grid section').nth(0).locator('h4')).toHaveText('到达城堡');
   await expect(page.getByTestId('sbx-tab-animation')).toHaveAttribute('aria-selected', 'true');
@@ -166,6 +166,7 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   await expect(badStep).toHaveAttribute('aria-expanded', 'false');
 
   // 定位末兵时刻再送入单位 PK -> 核对完整 PK URL 跳转
+  await ensureSandboxSummaryOpen(page);
   await page.getByTestId('sbx-ms-last_unit').click();
   await page.getByTestId('cbo-steady-duel-btn').click();
   const goDuel = page.getByTestId('sde-go-duel');
@@ -183,7 +184,7 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
     await expect(page.locator('.cbo-result-head h3')).toHaveText(item.title);
     await ensureSandboxSummaryOpen(page);
     await expect(page.locator('.cbo-summary-grid section').nth(0).locator('h4')).toHaveText(item.first);
-    await expect(page.locator('.cbo-result-head .cbo-status')).toHaveText('实算可行');
+    await expect(page.locator('.cbo-result-head .sbx-plan-conditions > .cbo-status')).toHaveText('实算可行');
   }
 });
 
@@ -194,7 +195,7 @@ test('D2-3 未通过门槛与过期态共用结果总览带，390px 固定条不
     viewport: { width: 1280, height: 900 },
   });
   await expect(page.getByRole('alert')).toHaveCount(1);
-  await expect(page.locator('.cbo-result-head .cbo-status')).toHaveText('未通过可行性门槛');
+  await expect(page.locator('.cbo-result-head .sbx-plan-conditions > .cbo-status')).toHaveText('未通过可行性门槛');
   await expect(page.locator('.cbo-banner.is-alert li')).toHaveCount(5);
   await expect(page.locator('.cbo-result-head .cbo-copy')).toBeDisabled();
   await expect(page.getByTestId('cbo-steady-duel-btn')).toBeDisabled();

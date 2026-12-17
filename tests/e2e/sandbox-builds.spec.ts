@@ -1,4 +1,4 @@
-import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, pickCiv, test } from './fixtures';
+import { activateSandboxChart, ensureSandboxSummaryOpen, expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, pickCiv, test } from './fixtures';
 
 test('沙盘单一自由推演直达、零模式切换栏、顶部文明/地图环境条、页底折叠说明与文明详情直达', async ({ page, openHash }) => {
   await openHash('/sandbox', { ready: '.cbo-layout', viewport: { width: 1280, height: 900 } });
@@ -59,12 +59,19 @@ test('旧经典与 mode=ab 链接优雅降级：清洗 URL、唯一提示条、�
   await expect(page.getByTestId('bo-legacy-notice')).toContainText('经典开局预设已下线，已为您进入自由推演。');
 
   // 4. 旧 mode=ab 携带有效方案 A（含默认 age=3 规范省略）-> 剥离 mode/b_*，自动求解且持久保留唯一提示条
-  await openHash(
-    '/sandbox?mode=ab&v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2&b_civ=Mayans&b_bld=109:2',
-    { ready: '.cbo-result', viewport: { width: 1280, height: 900 } },
-  );
+  await openHash('/sandbox?mode=ab&v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2&b_civ=Mayans&b_bld=109:2', {
+    ready: '.cbo-result',
+    viewport: { width: 1280, height: 900 },
+  });
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect.poll(() => [hashParams(page.url()).get('mode'), hashParams(page.url()).get('b_civ'), hashParams(page.url()).get('b_bld'), hashParams(page.url()).get('age')]).toEqual([null, null, null, null]);
+  await expect
+    .poll(() => [
+      hashParams(page.url()).get('mode'),
+      hashParams(page.url()).get('b_civ'),
+      hashParams(page.url()).get('b_bld'),
+      hashParams(page.url()).get('age'),
+    ])
+    .toEqual([null, null, null, null]);
   await expect.poll(() => hashParams(page.url()).get('civ')).toBe('Franks');
   await expect(page.getByTestId('bo-legacy-notice')).toHaveText('方案对比功能已下线，已保留方案 A 配置并进入自由推演；如需对比多套方案，可打开两个标签页。');
 
@@ -103,18 +110,20 @@ test('旧经典与 mode=ab 链接优雅降级：清洗 URL、唯一提示条、�
 test('自由推演代表文明机制实算无回归（魏 / 孟加拉 / 高棉 / 萨拉森 / 土耳其）', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   const cases = [
-    { query: 'v=1&civ=Wei&age=3&tech=202,14', assertText: '魏' },
-    { query: 'v=1&civ=Bengalis&age=3&bld=82:1&prod=83:109:1,1759:82:1', assertText: '时代赠村' },
-    { query: 'v=1&civ=Khmer&age=3&bld=101:2&prod=83:109:1,38:101:2', assertText: '高棉' },
-    { query: 'v=1&civ=Saracens&age=3&bld=101:2&prod=83:109:1,38:101:2&mkt=sell-stone:2:1', assertText: '费率 5%' },
-    { query: 'v=1&civ=Turks&age=4&bld=87:1,49:1&tech=202,203&prod=83:109:1,5:87:1,36:49:1', assertText: '化学（土耳其到帝免费）' },
+    { query: 'v=1&civ=Wei&age=3&tech=202,14', assertText: '魏', civText: '魏' },
+    { query: 'v=1&civ=Bengalis&age=3&bld=82:1&prod=83:109:1,1759:82:1', assertText: '时代赠村', civText: '孟加拉' },
+    { query: 'v=1&civ=Khmer&age=3&bld=101:2&prod=83:109:1,38:101:2', assertText: '高棉', civText: '高棉' },
+    { query: 'v=1&civ=Saracens&age=3&bld=101:2&prod=83:109:1,38:101:2&mkt=sell-stone:2:1', assertText: '费率 5%', civText: '萨拉森' },
+    { query: 'v=1&civ=Turks&age=4&bld=87:1,49:1&tech=202,203&prod=83:109:1,5:87:1,36:49:1', assertText: '化学（土耳其到帝免费）', civText: '土耳其' },
   ] as const;
 
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const c of cases) {
     await openHash(`/sandbox?${c.query}`, { ready: '.cbo-result' });
+    await expect(page.locator('#cbo-result-heading'), '等待本 case 新方案而非上一 hash 旧结果').toContainText(c.civText);
+    await ensureSandboxSummaryOpen(page);
     await expect(page.locator('.cbo-result')).toContainText(c.assertText);
-    await expect(page.getByTestId('timeline-chart')).toBeVisible();
+    await activateSandboxChart(page);
     await expect(page.getByRole('alert')).toHaveCount(0);
   }
 });

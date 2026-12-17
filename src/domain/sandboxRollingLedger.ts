@@ -29,11 +29,7 @@ const SPEND_KINDS: ReadonlySet<SimCashflowEventKind> = new Set([
   'age_up_start',
 ]);
 
-const GRANT_KINDS: ReadonlySet<SimCashflowEventKind> = new Set([
-  'post_tc_grant',
-  'age_up_grant',
-  'tech_reward',
-]);
+const GRANT_KINDS: ReadonlySet<SimCashflowEventKind> = new Set(['post_tc_grant', 'age_up_grant', 'tech_reward']);
 
 export interface SpendPurposeBreakdown {
   readonly labelZh: string;
@@ -138,9 +134,7 @@ export function computeRollingResourceLedger(
     };
   }
 
-  const openingSample: TimelineSeriesSample | null = includesZeroSec
-    ? null
-    : findTimelineSeriesSampleAt(series.samples, windowStartSec);
+  const openingSample: TimelineSeriesSample | null = includesZeroSec ? null : findTimelineSeriesSampleAt(series.samples, windowStartSec);
   const closingSample: TimelineSeriesSample | null = findTimelineSeriesSampleAt(series.samples, t);
 
   if ((!includesZeroSec && !openingSample) || !closingSample) {
@@ -190,9 +184,7 @@ export function computeRollingResourceLedger(
     prevEvent = latestEvent;
     latestEvent = ev;
 
-    const inWindow = includesZeroSec
-      ? ev.atSec >= -EPS && ev.atSec <= t + EPS
-      : ev.atSec > windowStartSec + EPS && ev.atSec <= t + EPS;
+    const inWindow = includesZeroSec ? ev.atSec >= -EPS && ev.atSec <= t + EPS : ev.atSec > windowStartSec + EPS && ev.atSec <= t + EPS;
     if (!inWindow) continue;
 
     windowEvents.push(ev);
@@ -223,12 +215,7 @@ export function computeRollingResourceLedger(
   const residualError = Math.abs(computedClosing - closing);
   const complete = obs.ledgerComplete && residualError <= 1e-4;
   const roundedCheck =
-    Math.round(opening) +
-    Math.round(gatheredIn) +
-    Math.round(otherGrants) +
-    Math.round(marketNet) -
-    Math.round(paidOut) -
-    Math.round(stockLoss);
+    Math.round(opening) + Math.round(gatheredIn) + Math.round(otherGrants) + Math.round(marketNet) - Math.round(paidOut) - Math.round(stockLoss);
   const roundingTailNote = complete && roundedCheck !== Math.round(closing);
 
   const spendByPurpose: SpendPurposeBreakdown[] = [...purposeMap.entries()]
@@ -286,8 +273,7 @@ export function resolveBaseStateAt(
       : { food: 0, wood: 0, gold: 0, stone: 0, build: 0, harassed: 0, idle: 0 };
 
   const aliveVillagers =
-    sample?.aliveVillagers ??
-    villagers.food + villagers.wood + villagers.gold + villagers.stone + villagers.build + villagers.harassed + villagers.idle;
+    sample?.aliveVillagers ?? villagers.food + villagers.wood + villagers.gold + villagers.stone + villagers.build + villagers.harassed + villagers.idle;
 
   const bMap = new Map<number, { pending: number; building: number; done: number; builders: number }>();
   const ensureB = (bid: number) => {
@@ -300,8 +286,18 @@ export function resolveBaseStateAt(
   };
 
   if (obs) {
+    /** 展示端去重键：同一建筑实体在生命周期记录与步骤动作里都出现时，按栋消耗重叠数。 */
+    const pendingOverlapByKey = new Map<string, number>();
+    const overlapKey = (buildingId: number, stepIndex: number, queuedAt: number, paidAt: number | null) =>
+      `${buildingId}|${stepIndex}|${r1(queuedAt)}|${paidAt === null ? 'x' : r1(paidAt)}`;
+
     for (let i = 0; i < obs.buildings.length; i++) {
       const b = obs.buildings[i]!;
+      const isUnpaidStepPending = b.source === 'step' && b.stepIndex !== null && b.queuedAt <= t + EPS && (b.paidAt === null || b.paidAt > t + EPS);
+      if (isUnpaidStepPending) {
+        const key = overlapKey(b.buildingId, b.stepIndex!, b.queuedAt, b.paidAt);
+        pendingOverlapByKey.set(key, (pendingOverlapByKey.get(key) ?? 0) + 1);
+      }
       if (b.doneAt !== null && b.doneAt <= t + EPS) {
         ensureB(b.buildingId).done += 1;
       } else if (b.paidAt !== null && b.paidAt <= t + EPS) {
@@ -316,7 +312,11 @@ export function resolveBaseStateAt(
       const act = obs.stepActions[i]!;
       if (act.kind !== 'build' || act.entityId === undefined) continue;
       if (act.queuedAt <= t + EPS && (act.paidAt === null || act.paidAt > t + EPS)) {
-        ensureB(act.entityId).pending += act.count;
+        const key = overlapKey(act.entityId, act.stepIndex, act.queuedAt, act.paidAt);
+        const overlap = Math.min(act.count, pendingOverlapByKey.get(key) ?? 0);
+        if (overlap > 0) pendingOverlapByKey.set(key, (pendingOverlapByKey.get(key) ?? 0) - overlap);
+        const displayPending = Math.max(0, act.count - overlap);
+        if (displayPending > 0) ensureB(act.entityId).pending += displayPending;
       }
     }
   }
@@ -351,7 +351,7 @@ export function resolveBaseStateAt(
   const buildings: BaseBuildingGroup[] = [...bMap.entries()]
     .filter(([, v]) => v.pending + v.building + v.done > 0)
     .map(([buildingId, v]) => ({ buildingId, ...v }))
-    .sort((a, b) => (b.building - a.building) || (b.pending - a.pending) || a.buildingId - b.buildingId);
+    .sort((a, b) => b.building - a.building || b.pending - a.pending || a.buildingId - b.buildingId);
 
   let combatArmyDone = 0;
   let computedFightable = 0;
@@ -375,7 +375,7 @@ export function resolveBaseStateAt(
     activeTcCount: sample?.activeTcCount ?? snap?.activeTcCount ?? 1,
     aliveVillagers,
     villagers,
-    popUsed: sample?.popUsed ?? (aliveVillagers + combatArmyDone + (snap?.startingScoutCount ?? 1)),
+    popUsed: sample?.popUsed ?? aliveVillagers + combatArmyDone + (snap?.startingScoutCount ?? 1),
     popCap: sample?.popCap ?? 5,
     combatArmyDone: sample?.combatArmyCount ?? combatArmyDone,
     fightableCount: options?.fightableCount ?? computedFightable,

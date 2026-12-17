@@ -1,12 +1,4 @@
-import {
-  applyTheme,
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  test,
-  THEMES,
-} from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, test, THEMES } from './fixtures';
 
 const READY = '[data-testid="build-map-env-bar"]';
 
@@ -23,10 +15,7 @@ test.describe('Issue #2234：四张建模地图 16 档矩阵、黑森林林道�
     await expect(arenaLink).toContainText('改用 1v1 生成开局方案');
     await arenaLink.click();
     await expect(page.getByTestId('sbx-origin-banner')).toContainText('竞技场 3v3 内家');
-    await expect(page.getByTestId('sbx-origin-return-link')).toHaveAttribute(
-      'href',
-      '#/maps?map=arena&size=3v3&role=pocket&seed=min&herd=cow',
-    );
+    await expect(page.getByTestId('sbx-origin-return-link')).toHaveAttribute('href', '#/maps?map=arena&size=3v3&role=pocket&seed=min&herd=cow');
     await expect(page.locator('.cbo-result')).toHaveCount(0);
 
     // 2) 黑森林 4v4 偏远 -> 明示改用 1v1 单局试算（不带 tier）-> 实算 -> 返回原资料回 4v4 偏远
@@ -67,10 +56,7 @@ test.describe('Issue #2234：四张建模地图 16 档矩阵、黑森林林道�
     await replay.close();
   });
 
-  test('黑森林 1v1 单局试算：林道 69.01/63.79/5/86.26 秒、6 项可走站距、无石墙串味、无 PK 与未证实水域拦截', async ({
-    page,
-    openHash,
-  }) => {
+  test('黑森林 1v1 单局试算：林道 69.01/63.79/5/86.26 秒、6 项可走站距、无石墙串味、无 PK 与未证实水域拦截', async ({ page, openHash }) => {
     test.setTimeout(90_000);
 
     // 1) 黑森林 1v1 带 tier=max 拒算 -> 点击改用单局值试算 -> 实算
@@ -104,9 +90,17 @@ test.describe('Issue #2234：四张建模地图 16 档矩阵、黑森林林道�
     // 矿耗卡诚实标注单局样本与 Black_Forest.rms，无 Arena.rms/墙内/典型档位 串味；无单位 PK 入口
     const mineCard = page.getByTestId('build-mine-depletion-card');
     await expect(mineCard).toBeVisible();
+    await expect(mineCard, '黑森林矿量核对默认折叠').not.toHaveAttribute('open', '');
+    await expect(page.getByTestId('bo-mine-summary-gold')).toContainText(/^金 · (未触顶|接近上限|已触顶|待核验)$/);
+    await expect(page.getByTestId('bo-mine-summary-stone')).toContainText(/^石 · (未触顶|接近上限|已触顶|待核验)$/);
+    await page.getByTestId('bo-mine-summary').click();
+    await expect(mineCard).toHaveAttribute('open', '');
     await expect(mineCard).toContainText('主空地名义矿量参照（单局样本）');
     await expect(mineCard).toContainText('Black_Forest.rms');
     await expect(mineCard).not.toContainText(/Arena\.rms|墙内|典型档位/);
+    await expect(page.locator('.cbo-result-head')).toContainText('黑森林 1v1 · 单局样本试算');
+    await expect(page.getByTestId('sbx-bf-sample-strip')).toHaveText(/单局中位 · 非排位 · 探索视野（对局 526233032）· 两个方向只算一局/);
+    await expect(page.locator('.sbx-plan-conditions')).not.toContainText('两个方向只算一局');
     await expect(page.getByRole('button', { name: /送入单位 PK/ })).toHaveCount(0);
 
     // 1.5) 黑森林 1v1 开启观察终点 hz=20：延展终点卡严禁渲染死 PK 按钮，手机端结果尾仅保留两键
@@ -141,10 +135,7 @@ test.describe('Issue #2234：四张建模地图 16 档矩阵、黑森林林道�
     await expect(page.getByTestId('bf-goal-validation-notice')).toContainText('本局两家均未观察到家池');
   });
 
-  test('标准游牧 1v1 落城首民试算：法兰克三档精准时刻、单次扣费、缺木/石/食缺口恢复与离开游牧确认', async ({
-    page,
-    openHash,
-  }) => {
+  test('标准游牧 1v1 落城首民试算：法兰克三档精准时刻、单次扣费、缺木/石/食缺口恢复与离开游牧确认', async ({ page, openHash }) => {
     test.setTimeout(90_000);
 
     // 1) 法兰克中档关织布 -> 约 3:02.43，3 至 4 民，结束库存 150/200/100/200，无 PK
@@ -196,10 +187,7 @@ test.describe('Issue #2234：四张建模地图 16 档矩阵、黑森林林道�
     await expect(page.getByTestId('cbo-opening-title-pill')).toContainText('游牧');
   });
 
-  test('坏链 Fail-Closed 与防 solving 死锁（含 v=1&map=black-forest 单条合并、v=1&map=nomad 零预支与非法 tier/map）', async ({
-    page,
-    openHash,
-  }) => {
+  test('坏链 Fail-Closed 与防 solving 死锁（含 v=1&map=black-forest 单条合并、v=1&map=nomad 零预支与非法 tier/map）', async ({ page, openHash }) => {
     const cases: readonly [string, string][] = [
       ['/sandbox?v=1&map=black-forest&civ=Franks', '这是旧版分享链接'],
       ['/sandbox?v=1&map=nomad&civ=Franks', '这是旧版分享链接'],
@@ -227,10 +215,7 @@ test.describe('Issue #2234：四张建模地图 16 档矩阵、黑森林林道�
     await expect(page.getByTestId('cbo-start-input-wood')).toHaveValue('200');
   });
 
-  test('390px 窄屏「初始情况」单行不折行（含长徽章自定义开局 · 基于无初始资源）与双宽浅深 Axe WCAG 2A/2AA 零违规', async ({
-    page,
-    openHash,
-  }) => {
+  test('390px 窄屏「初始情况」单行不折行（含长徽章自定义开局 · 基于无初始资源）与双宽浅深 Axe WCAG 2A/2AA 零违规', async ({ page, openHash }) => {
     test.setTimeout(90_000);
 
     // 1) 390px 窄屏长徽章「自定义开局 · 基于无初始资源」下，验证「初始情况」h3 严格单行、零横向溢出

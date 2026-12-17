@@ -61,12 +61,38 @@ export function watchPageErrors(page: Page): () => void {
   return () => expect(errors, '隔离页面不应出现运行时或控制台错误').toEqual([]);
 }
 
-/** 确保方案摘要四卡已展开；同页 hash/主题切换复用 React 树时不会误把已展开摘要再次收起。 */
+/** 确保方案核对详情已展开；同页 hash/主题切换复用 React 树时不会误把已展开详情再次收起。 */
 export async function ensureSandboxSummaryOpen(page: Page): Promise<void> {
-  const details = page.locator('.sbx-summary-details');
-  await expect(details).toBeVisible();
-  if ((await details.getAttribute('open')) === null) await page.getByTestId('sbx-summary-toggle').click();
-  await expect(page.locator('.cbo-summary-grid')).toBeVisible();
+  const toggle = page.getByTestId('sbx-summary-toggle');
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(page.getByTestId('sbx-plan-audit')).toBeVisible();
+}
+
+
+/** 切到经济曲线页签；默认先证明动画/步骤内容中不再常驻图表，再等待唯一图表挂载。 */
+export async function activateSandboxChart(page: Page, opts: { expectAbsent?: boolean } = {}): Promise<void> {
+  if (opts.expectAbsent !== false) await expect(page.getByTestId('timeline-chart')).toHaveCount(0);
+  await page.getByTestId('sbx-tab-chart').click();
+  await expect(page.getByTestId('sbx-tab-chart')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('timeline-chart')).toBeVisible();
+  await expect(page.locator('#sbx-panel-chart')).not.toHaveAttribute('hidden', '');
+}
+
+/** 切到步骤清单页签并等待唯一步骤清单挂载。 */
+export async function activateSandboxSteps(page: Page): Promise<void> {
+  await page.getByTestId('sbx-tab-steps').click();
+  await expect(page.getByTestId('sbx-tab-steps')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#sbx-panel-steps .sbx-steps-wrap')).toBeVisible();
+  await expect(page.locator('#sbx-panel-steps')).not.toHaveAttribute('hidden', '');
+}
+
+/** 切回沙盘动画页签并等待主播放器挂载。 */
+export async function activateSandboxAnimation(page: Page): Promise<void> {
+  await page.getByTestId('sbx-tab-animation').click();
+  await expect(page.getByTestId('sbx-tab-animation')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('sbx-time-player')).toBeVisible();
+  await expect(page.locator('#sbx-panel-animation')).not.toHaveAttribute('hidden', '');
 }
 
 /** 提取 HashRouter URL 中 `?` 后的查询参数（支持传入 URL 字符串或 Playwright Page）。 */

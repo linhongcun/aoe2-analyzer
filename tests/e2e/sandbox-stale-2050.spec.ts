@@ -111,7 +111,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
       ready: '[data-testid="sandbox-map-strategy"]',
       viewport: { width: 1280, height: 900 },
     });
-    await expect(page.locator('.cbo-result-head .note')).toContainText('0 鹿');
+    await expect(page.locator('.cbo-result-head')).toContainText('推鹿 0');
     await ensureSandboxSummaryOpen(page);
     await expect(page.locator('.cbo-summary-grid')).toContainText('只产村民，无首兵');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('只产村民，无首兵 不适用');
@@ -129,8 +129,8 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
 
     // 全部 5 类旧结果快照保持一致，零卡内自相矛盾
     await expectStale(page);
-    await expect(page.locator('.cbo-result-head .note')).toContainText('0 鹿');
-    await expect(page.locator('.cbo-result-head .note')).not.toContainText('3 鹿');
+    await expect(page.locator('.cbo-result-head')).toContainText('推鹿 0');
+    await expect(page.locator('.cbo-result-head')).not.toContainText('推鹿 3');
     await ensureSandboxSummaryOpen(page);
     await expect(page.locator('.cbo-summary-grid')).toContainText('只产村民，无首兵');
     await expect(page.locator('.cbo-summary-grid')).not.toContainText('首批骑士');
@@ -154,7 +154,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await page.getByTestId('cbo-stale-regenerate').click();
     await expectFresh(page);
     await expect(page.getByRole('heading', { name: /法兰克 · 帝王 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('.cbo-result-head .note')).toContainText('3 鹿');
+    await expect(page.locator('.cbo-result-head')).toContainText('推鹿 3');
     await expect(page.getByRole('button', { name: '城堡补民增加' })).toBeVisible();
     await expect(page.getByRole('button', { name: '城堡补民增加' })).toBeEnabled();
     await expect(arenaAgeGroup.getByRole('radio', { name: '帝王' })).toHaveAttribute('aria-checked', 'true');
@@ -211,6 +211,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await expect(copyBtn).toBeEnabled();
     await expect(steadyDuelBtn).toBeEnabled();
 
+    await ensureSandboxSummaryOpen(page);
     await page.getByTestId('sbx-ms-last_unit').click();
     await steadyDuelBtn.click();
     const modal = page.getByTestId('sde-modal');
@@ -332,7 +333,7 @@ test.describe('Issue 2050 · 沙盘旧结果过期标识、出口禁用、快照
     await page.getByTestId('sbx-return-plan-btn').click();
     await expectFresh(page);
     await expect(page.getByRole('heading', { name: /不列颠 · 城堡 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('.cbo-result-head .note')).toContainText('近 2 格');
+    await expect(page.locator('.cbo-result-head')).toContainText('走距 近 2 格');
     await expect.poll(() => hashParams(page.url()).get('dist')).toBe('2');
     await expect.poll(() => hashParams(page.url()).get('age')).toBeNull();
   });

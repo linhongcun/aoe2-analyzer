@@ -1,4 +1,5 @@
 import {
+  activateSandboxChart,
   ensureSandboxSummaryOpen,
   expect,
   expectNoHorizontalOverflow,
@@ -74,6 +75,7 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
   await expect(page.locator('.cbo-result .cbo-status.is-good').first()).toHaveText('实算可行');
   await expect(page.locator('.cbo-actions button')).toHaveCount(3);
   await expect(page.getByTestId('cbo-lock-ab')).toHaveCount(0);
+  await activateSandboxChart(page);
   await expect(page.locator('[data-series="stone"]')).toHaveCount(1);
   await ensureSandboxSummaryOpen(page);
   await expect(page.locator('.cbo-summary-grid')).toContainText('时代赠村');
@@ -88,7 +90,8 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
   // 匈奴封建斥候免房与高棉免前置提示
   await openHash('/sandbox?v=1&civ=Huns&age=2&bld=101:1&prod=83:109:1,448:101:1', { ready: '.cbo-result', viewport: { width: 1280, height: 900 } });
   await expect(page.getByRole('heading', { name: /匈奴 · 封建 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('.cbo-result-head')).toContainText('匈奴不需要');
+  await expect(page.locator('.cbo-result-head')).toContainText('匈奴无需造房');
+  await activateSandboxChart(page);
   await expect(page.locator('[data-series="stone"]')).toHaveCount(0);
 
   await page.getByTestId('sbx-edit-config-btn').click();
@@ -106,10 +109,10 @@ test('自由推演推鹿摘要胶囊、默认折叠标量微调（无四维分�
   await page.getByRole('radio', { name: '3 鹿' }).click();
   await page.getByTestId('sbx-return-plan-btn').click();
   await expect(page.getByTestId('cbo-stale-badge')).toBeVisible();
-  await expect(page.locator('.cbo-result-head .note')).toContainText('0 鹿');
+  await expect(page.locator('.cbo-result-head')).toContainText('推鹿 0');
   await page.getByTestId('cbo-stale-regenerate').click();
   await expect.poll(() => hashParams(page.url()).get('deer')).toBe('3');
-  await expect(page.locator('.cbo-result-head .note')).toContainText('3 鹿');
+  await expect(page.locator('.cbo-result-head')).toContainText('推鹿 3');
 
   const ovToggle = page.getByTestId('cbo-overrides-toggle');
   await expect(ovToggle).toHaveAttribute('aria-expanded', 'false');

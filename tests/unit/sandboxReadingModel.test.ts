@@ -14,6 +14,7 @@ import {
   isWithinEffectiveWindow,
   resolveActiveStepAt,
   resolveMilestones,
+  resolveSandboxVillagerPeak,
   stepNavigationTarget,
 } from '../../src/domain/sandboxReadingModel';
 import { effectiveTimelineEndSec } from '../../src/domain/sandboxSnapshot';
@@ -219,6 +220,15 @@ describe('沙盘同刻阅读模型与五定位里程碑', () => {
         selectedStepIndex: 43,
         filter: 'key' as const,
       };
+      const chartRestored = { ...restored, activeTab: 'chart' as const };
+      const chartHarness = renderReadingHarness({ ...baseInput, restoredSnapshot: chartRestored });
+      try {
+        expect(chartHarness.reading.activeTab).toBe('chart');
+        expect(chartHarness.reading.currentTenth).toBe(11734);
+      } finally {
+        chartHarness.unmount();
+      }
+
       const second = renderReadingHarness({ ...baseInput, restoredSnapshot: restored });
       try {
         expect(second.reading.rate).toBe(4);
@@ -226,6 +236,10 @@ describe('沙盘同刻阅读模型与五定位里程碑', () => {
         expect(second.reading.activeTab).toBe('steps');
         expect(second.reading.selectedStepIndex).toBe(43);
         expect(second.reading.filter).toBe('key');
+
+        act(() => second.reading.setActiveTab('chart'));
+        expect(second.reading.activeTab).toBe('chart');
+        expect(second.reading.playback).toBe('paused');
 
         act(() => second.reading.setRate(1));
         expect(second.reading.rate).toBe(1);
@@ -239,6 +253,22 @@ describe('沙盘同刻阅读模型与五定位里程碑', () => {
         second.unmount();
         Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument });
       }
+    });
+  });
+
+  describe('resolveSandboxVillagerPeak #2341', () => {
+    it('按整方案样本分别保留七类分工峰值，缺序列时安全归零', () => {
+      const zero = { food: 0, wood: 0, gold: 0, stone: 0, build: 0, harassed: 0, idle: 0 };
+      expect(resolveSandboxVillagerPeak(null)).toEqual(zero);
+      expect(
+        resolveSandboxVillagerPeak({
+          samples: [
+            { villagers: { ...zero, food: 8, build: 2 } },
+            { villagers: { ...zero, food: 5, wood: 12, harassed: 1 } },
+            { villagers: { ...zero, gold: 3, idle: 1 } },
+          ],
+        }),
+      ).toEqual({ food: 8, wood: 12, gold: 3, stone: 0, build: 2, harassed: 1, idle: 1 });
     });
   });
 });

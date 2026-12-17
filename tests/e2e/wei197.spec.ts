@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { activateSandboxChart } from './fixtures';
 
 const housingNote = '满住房仍计入赠送';
 const overflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -25,6 +26,7 @@ for (const width of [360, 375, 390, 1280])
       await page.addInitScript((t) => localStorage.setItem('aoe2-theme', t), theme);
       await page.goto('./#/sandbox?v=1&civ=Wei&age=3&tech=202,14');
       await expect(page.locator('#cbo-result-heading')).toContainText('魏');
+      await activateSandboxChart(page);
       await expect(page.locator('.tl-wei-grants')).toBeVisible();
       await expect(page.locator('[data-t="bonus-villager-event"]')).toHaveCount(2);
       await expect(page.locator('[data-t="bonus-villager-event"]').first()).toContainText('1个村民');

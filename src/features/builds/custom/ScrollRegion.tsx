@@ -5,11 +5,13 @@ export interface ScrollRegionProps {
   readonly label: string;
   readonly testId?: string;
   readonly resetKey?: string | number | null;
+  readonly onEscape?: () => void;
   readonly children: ReactNode;
 }
 
-export function ScrollRegion({ className, label, testId, resetKey, children }: ScrollRegionProps) {
+export function ScrollRegion({ className, label, testId, resetKey, onEscape, children }: ScrollRegionProps) {
   const nodeRef = useRef<HTMLDivElement | null>(null);
+  const measureRef = useRef<(() => void) | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const [overflowing, setOverflowing] = useState(false);
 
@@ -23,6 +25,7 @@ export function ScrollRegion({ className, label, testId, resetKey, children }: S
       const next = node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1;
       setOverflowing((prev) => (prev === next ? prev : next));
     };
+    measureRef.current = update;
     const frame = requestAnimationFrame(update);
     const settle = window.setTimeout(update, 150);
     const resizeObserver = new ResizeObserver(update);
@@ -30,6 +33,7 @@ export function ScrollRegion({ className, label, testId, resetKey, children }: S
     const mutationObserver = new MutationObserver(update);
     mutationObserver.observe(node, { childList: true, subtree: true, characterData: true, attributes: true });
     cleanupRef.current = () => {
+      measureRef.current = null;
       cancelAnimationFrame(frame);
       window.clearTimeout(settle);
       resizeObserver.disconnect();
@@ -49,9 +53,16 @@ export function ScrollRegion({ className, label, testId, resetKey, children }: S
   useEffect(() => {
     const node = nodeRef.current;
     if (node) node.scrollTop = 0;
+    const frame = requestAnimationFrame(() => measureRef.current?.());
+    return () => cancelAnimationFrame(frame);
   }, [resetKey]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && onEscape) {
+      event.preventDefault();
+      onEscape();
+      return;
+    }
     if (event.target !== event.currentTarget) return;
     const node = event.currentTarget;
     const lineStep = 40;

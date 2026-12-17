@@ -36,6 +36,8 @@ export interface Bottleneck {
   step: number;
   /** 资源类卡点：缺的是哪种资源；城镇中心忙：忙什么。用于摘要按同类合计 */
   resource?: Res;
+  /** 资源类卡点记录的缺口量（若模拟器提供） */
+  shortfall?: number;
   busy?: Anomaly['busy'];
   /** 只在摘要 top 上有：同类等待在整个开局里的合计秒数（Steve 规则 2） */
   total?: number;
@@ -305,6 +307,7 @@ export function buildView(tl: BuildTimeline, unitName: (id: string) => string): 
         reasonZh: a.reasonZh,
         step: s.index,
         ...(a.resource ? { resource: a.resource } : {}),
+        ...(a.shortfall !== undefined ? { shortfall: a.shortfall } : {}),
         ...(a.busy ? { busy: a.busy } : {}),
       });
     }

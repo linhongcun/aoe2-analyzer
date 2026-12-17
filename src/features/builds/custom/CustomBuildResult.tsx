@@ -1,54 +1,45 @@
 /**
  * 沙盘单方案同刻阅读视图主容器：
- * 串联五定位结果头、双页签（沙盘动画 / 步骤清单）、动画卡底栏播放器、受控四维曲线、
- * 延展终点快照与同刻单位 PK 导出。
+ * 串联四格页头、三页签（沙盘动画 / 步骤清单 / 经济曲线）、同刻播放器、
+ * 图标化基地、资源账本、延展终点快照与同刻单位 PK 导出。
  */
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { civByEn } from '../../../data';
-import { clampStrategyAge, getSandboxEconomyMapModel, isSandboxFullPlanMapModel } from '../../../domain/buildMapEnv';
+import { getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import { findTimelineSeriesSampleAt } from '../../../domain/buildSim';
-import type { TimelineSeriesVillagers } from '../../../domain/buildSimTimelineSeries';
 import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { evaluateUnitCombatEligibility, findFirstCombatUnitTime, formatSandboxClock, lastCombatBatchDoneAt } from '../../../domain/sandboxDuelExport';
-import { isWithinEffectiveWindow, resolveMilestones } from '../../../domain/sandboxReadingModel';
+import { isWithinEffectiveWindow, resolveMilestones, resolveSandboxVillagerPeak } from '../../../domain/sandboxReadingModel';
+import { isTimelineCombatUnit } from '../../../domain/buildSimTimelineSeries';
 import { resolveBaseStateAt } from '../../../domain/sandboxRollingLedger';
 import { effectiveTimelineEndSec, extractSandboxSnapshotAt } from '../../../domain/sandboxSnapshot';
-import { useShareLink } from '../../../shared/ui/useShareLink';
-import { BuildMineDepletionCard } from '../BuildMineDepletionCard';
-import { HarassmentReceiptStrip } from '../HarassmentReceiptStrip';
 import { TimelineChart } from '../TimelineChart';
 import { fallbackTimelineSeriesFromSteps, resolveDefaultCursor } from '../timelineChartModel';
 import { buildView } from '../timelineModel';
-import { BlackForestTrialPanel } from './BlackForestTrialPanel';
-import { countDraftOverrides, customBuildConfigKey, customBuildShareUrl, hasCustomOverrides } from './customBuildCodec';
-import { CustomBuildOverrides } from './CustomBuildOverrides';
+import { countDraftOverrides, customBuildConfigKey, hasCustomOverrides } from './customBuildCodec';
 import { previewSteadyState, targetAgeTiming } from './plannerAdapter';
-import { ResultAdvancedNodes } from './ResultAdvancedNodes';
 import { SandboxBaseStage } from './SandboxBaseStage';
 import { SandboxDuelExportModal } from './SandboxDuelExportModal';
 import { buildSandboxReturnMapHref, formatOriginBannerZh } from './sandboxMapCodec';
 import { SandboxMiniPlayer } from './SandboxMiniPlayer';
+import { resolveSandboxMiniPlayerEligibility } from './sandboxMiniPlayerModel';
 import { SandboxPlanHeader } from './SandboxPlanHeader';
 import { SandboxResourceLedger } from './SandboxResourceLedger';
 import { SandboxResultActions, sandboxExportBlocked } from './SandboxResultActions';
-import {
-  evaluateSandboxMineDepletion,
-  SandboxHorizonSnapCard,
-  SandboxMobileResultBar,
-  SandboxResultBanners,
-  summarizeDraftBuildingCost,
-} from './SandboxResultFooter';
+import { evaluateSandboxMineDepletion, SandboxMobileResultBar, SandboxResultBanners, summarizeDraftBuildingCost } from './SandboxResultFooter';
 import { resolveSandboxStartState } from './sandboxStartState';
+import { SandboxResultSecondaryPanels } from './SandboxResultSecondaryPanels';
 import { SandboxResultTimePlayer } from './SandboxResultTimePlayer';
 import { SandboxReadingTabs } from './SandboxReadingTabs';
 import { SandboxStepList } from './SandboxStepList';
 import type { CustomBuildResultProps } from './customBuildResultTypes';
 import { useCurveCommitAnchor } from './useCurveCommitAnchor';
 import { useSandboxDuelModal } from './useSandboxDuelModal';
+import { useSandboxOpeningText } from './useSandboxOpeningText';
 import { useSandboxReadingState } from './useSandboxReadingState';
+import { useSandboxResultSharing } from './useSandboxResultSharing';
 
-const LazySandboxMapStrategySlot = lazy(() => import('../strategy/SandboxMapStrategySlot'));
 const AGE_SHORT: Record<2 | 3 | 4, string> = { 2: '封建', 3: '城堡', 4: '帝王' };
 
 export function CustomBuildResult(props: CustomBuildResultProps) {
@@ -115,57 +106,14 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   const startScouts = result.milestones?.startingMilitary ?? resultOpening.scouts;
   const resultHeadingText = `${civByEn(draft.civ)?.zh ?? '通用文明'} · ${AGE_SHORT[draft.targetAge]} · ${resultOpening.displayTitleZh}`;
 
-  const share = useShareLink({
-    stateKey: shareQuery,
-    maxLength: 1000,
-    successMessage: isBfTrial ? '已复制黑森林 1v1 单局样本试算。' : '已复制方案链接。',
-    failureMessage: isBfTrial ? '未能自动复制黑森林 1v1 单局试算链接。请从下方文本框复制完整链接。' : '未能自动复制。请从下方文本框复制完整链接。',
-  });
-  const [shareTrigger, setShareTrigger] = useState<'head' | 'tail' | null>(null);
-  const shareReset = share.reset;
   const duelOpen = duel.open;
   const duelClose = duel.close;
   useEffect(() => {
-    if (!blocked) return;
-    shareReset();
-    if (duelOpen) duelClose(false);
-  }, [blocked, shareReset, duelOpen, duelClose]);
-  useEffect(() => {
-    if (!share.copied) return;
-    const timer = setTimeout(() => {
-      shareReset();
-      setShareTrigger(null);
-    }, 2000);
-    return () => clearTimeout(timer);
-  }, [share.copied, shareReset]);
-  const copy = (trigger: 'head' | 'tail' = 'head') => {
-    if (!blocked) {
-      setShareTrigger(trigger);
-      void share.copy(customBuildShareUrl(shareQuery, document.baseURI));
-    }
-  };
-  const headShareCopied = shareTrigger === 'head' && share.copied;
-  const headShareStatus = shareTrigger === 'head' ? share.status : '';
-  const headShareManualLink = shareTrigger === 'head' ? share.manualLink : '';
-  const tailShareCopied = shareTrigger === 'tail' && share.copied;
-  const tailShareStatus = shareTrigger === 'tail' ? share.status : '';
-  const tailShareManualLink = shareTrigger === 'tail' ? share.manualLink : '';
+    if (blocked && duelOpen) duelClose(false);
+  }, [blocked, duelOpen, duelClose]);
 
   const series = useMemo(() => (timeline && v ? (timeline.timelineSeries ?? fallbackTimelineSeriesFromSteps(timeline, v)) : null), [timeline, v]);
-  const villagerPeak = useMemo<TimelineSeriesVillagers>(() => {
-    const peak = { food: 0, wood: 0, gold: 0, stone: 0, build: 0, harassed: 0, idle: 0 };
-    if (!series) return peak;
-    for (const sample of series.samples) {
-      peak.food = Math.max(peak.food, sample.villagers.food);
-      peak.wood = Math.max(peak.wood, sample.villagers.wood);
-      peak.gold = Math.max(peak.gold, sample.villagers.gold);
-      peak.stone = Math.max(peak.stone, sample.villagers.stone);
-      peak.build = Math.max(peak.build, sample.villagers.build);
-      peak.harassed = Math.max(peak.harassed, sample.villagers.harassed);
-      peak.idle = Math.max(peak.idle, sample.villagers.idle);
-    }
-    return peak;
-  }, [series]);
+  const villagerPeak = useMemo(() => resolveSandboxVillagerPeak(series), [series]);
   const effectiveEndSec = useMemo(() => (timeline ? effectiveTimelineEndSec(timeline) : 0), [timeline]);
   const defaultAnchorSec = useMemo(() => (v && series ? resolveDefaultCursor(v, series).sec : effectiveEndSec), [v, series, effectiveEndSec]);
   const configKey = useMemo(() => customBuildConfigKey(draft), [draft]);
@@ -185,7 +133,12 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     onSaveSnapshot: onSaveReading,
   });
 
-  const miniEligible = !blocked && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0 && reading.activeTab === 'animation';
+  const miniEligible = resolveSandboxMiniPlayerEligibility({
+    blocked,
+    isFeasible: result.status === 'feasible',
+    effectiveEndTenth: reading.plan.effectiveEndTenth,
+    activeTab: reading.activeTab,
+  });
 
   const { stepsAnchorCompensation, beginCurveCommit, releaseCurveAnchorCompensation } = useCurveCommitAnchor(reading.activeTab, resultGeneration);
 
@@ -197,7 +150,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     () => (timeline ? lastCombatBatchDoneAt(timeline, { core, trees: ctx.trees, civ: goal.civ, lookup: snapshotLookup, maxSec: effectiveEndSec }) : null),
     [timeline, core, ctx.trees, goal.civ, snapshotLookup, effectiveEndSec],
   );
-  const hasMilitaryLine = Boolean(result.goal.steadyProduction?.some((line) => line.unitId !== 83));
+  const hasMilitaryLine = Boolean(result.goal.steadyProduction?.some((line) => isTimelineCombatUnit(line.unitId)));
   const milestones = useMemo(
     () =>
       timeline
@@ -241,10 +194,9 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   const targetPreview = useMemo(() => previewSteadyState(ctx, draft), [ctx, draft]);
   const targetSteady = targetPreview.mode === 'plan' && targetPreview.ok ? targetPreview.steady : null;
   const walkLabel = draft.dist === 2 ? '近 2 格' : draft.dist === 4 ? '中 4 格' : draft.dist === 7 ? '远 7 格' : `${draft.dist} 格`;
-  const houseLabel = timeline?.noHouses || goal.civ === 'Huns' ? '匈奴不需要' : draft.house ? '开' : '关';
+  const houseLabel = timeline?.noHouses || goal.civ === 'Huns' ? '匈奴无需造房' : draft.house ? '自动造房 开' : '自动造房 关';
   const overrideCount = countDraftOverrides(draft.overrides);
   const mapModel = getSandboxEconomyMapModel(draft.mapId);
-  const isFullPlanMap = isSandboxFullPlanMapModel(mapModel);
   const herdPreset = mapModel && hasMapHerdChoice(mapModel) ? resolveMapHerdPreset(mapModel, draft.herd) : null;
   const originBanner = formatOriginBannerZh(draft.mapOrigin ?? null, draft.mapId);
   const originHref = draft.mapOrigin ? buildSandboxReturnMapHref({ origin: draft.mapOrigin, mapId: draft.mapId }) : null;
@@ -259,6 +211,46 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   );
   const shareDescribed = blocked ? 'cbo-share-disabled-note' : undefined;
   const mobileStaleMessage = hasInvalidHorizon ? '观察终点有误，修正后可重算' : !previewOk ? '上方配置有冲突，修正后可重算' : '旧结果已过期';
+  const firstCombatUnitZh = useMemo(() => {
+    if (!timeline?.observationTrace || firstCombatUnitAt === null) return null;
+    const ids = timeline.observationTrace.units
+      .filter((row) => row.doneAt !== null && Math.abs(row.doneAt - firstCombatUnitAt) <= 0.05 && isTimelineCombatUnit(row.unitId))
+      .map((row) => row.unitId);
+    const names = [...new Set(ids.map((id) => core.unitById[id]?.zh).filter((x): x is string => Boolean(x)))];
+    return names.length > 0 ? names.join('、') : null;
+  }, [timeline, firstCombatUnitAt, core]);
+  const openingText = useSandboxOpeningText({
+    timeline,
+    v,
+    series,
+    effectiveEndSec,
+    clickAt: timing.click,
+    reachAt: timing.at,
+    draft,
+    targetZh,
+    openingTitle: resultOpening.displayTitleZh,
+    isBfTrial,
+    mapModel,
+    firstCombatUnitAt,
+    firstCombatUnitZh,
+    hasMilitaryLine,
+    lastCombatUnitAt,
+    goalCiv: goal.civ,
+    orderedSteps: reading.orderedSteps,
+  });
+  const {
+    share,
+    openingTextShare,
+    copy,
+    copyOpeningText,
+    closeOpeningTextManual,
+    headShareCopied,
+    headShareStatus,
+    headShareManualLink,
+    tailShareCopied,
+    tailShareStatus,
+    tailShareManualLink,
+  } = useSandboxResultSharing({ shareQuery, resultGeneration, isBfTrial, blocked, openingText });
 
   const handleEditClick = () => {
     reading.notifyEnterEdit();
@@ -322,6 +314,10 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         shareStatus={headShareStatus}
         shareStatusProps={share.statusProps}
         shareManualLink={headShareManualLink}
+        textCopied={openingTextShare.copied}
+        textStatus={openingTextShare.status}
+        textStatusProps={openingTextShare.statusProps}
+        textManual={openingTextShare.manualLink || null}
         originBanner={originBanner}
         originHref={originHref}
         milestones={milestones}
@@ -333,6 +329,8 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         buildingCostSummary={buildingCostSummary}
         onEdit={handleEditClick}
         onCopy={() => copy('head')}
+        onCopyText={copyOpeningText}
+        onCloseTextManual={closeOpeningTextManual}
         onOpenDuelCurrent={openDuelCurrent}
         onSeekMilestone={(item) =>
           item.atSec !== null && reading.seekSec(item.atSec, { announce: `已定位至${item.labelZh} ${formatSandboxClock(item.atSec)}` })
@@ -375,53 +373,73 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
           <>
             <SandboxReadingTabs
               activeTab={reading.activeTab}
-              onSwitch={(next) => {
+              onSelect={(next) => {
                 releaseCurveAnchorCompensation();
                 reading.setActiveTab(next);
               }}
             />
 
             <div className="sbx-read-main">
-              {reading.activeTab === 'animation' ? (
-                <div id="sbx-panel-animation" role="tabpanel" aria-labelledby="sbx-tab-animation" className="sbx-card sbx-animation-card">
-                  <SandboxResultTimePlayer
-                    reading={reading}
-                    canPlay={!isDirty && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0}
-                    timeline={timeline}
-                    firstCombatUnitAt={firstCombatUnitAt}
-                  />
-                  <SandboxBaseStage
-                    base={baseState}
-                    activeStep={reading.focusedStep}
-                    orderedSteps={reading.orderedSteps}
-                    displayTenth={reading.displayTenth}
-                    villagerPeak={villagerPeak}
-                    core={core}
-                    onInspectStep={(stepIdx) => jumpToStep(stepIdx)}
-                    onSelectSameTickStep={(idx) => reading.selectStep(idx, { seekToStart: true })}
-                  />
-                  <SandboxResourceLedger
-                    obs={timeline.observationTrace}
-                    series={series}
-                    currentSec={reading.displaySec}
-                    core={core}
-                    onSeekSec={(sec, opts) => reading.seekSec(sec, opts)}
-                  />
-                  <SandboxMiniPlayer
-                    key={miniEligible ? 'on' : 'off'}
-                    reading={reading}
-                    canPlay={!isDirty && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0}
-                    eligible={miniEligible}
-                  />
-                </div>
-              ) : (
-                <div
-                  id="sbx-panel-steps"
-                  role="tabpanel"
-                  aria-labelledby="sbx-tab-steps"
-                  data-current-clock={formatSandboxClock(reading.displaySec)}
-                  style={{ paddingBottom: stepsAnchorCompensation > 0 ? stepsAnchorCompensation : undefined }}
-                >
+              <div
+                id="sbx-panel-animation"
+                role="tabpanel"
+                aria-labelledby="sbx-tab-animation"
+                className="sbx-card sbx-animation-card"
+                data-current-clock={formatSandboxClock(reading.displaySec)}
+                hidden={reading.activeTab !== 'animation'}
+              >
+                {reading.activeTab === 'animation' && (
+                  <>
+                    <SandboxResultTimePlayer
+                      reading={reading}
+                      canPlay={!isDirty && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0}
+                      timeline={timeline}
+                      firstCombatUnitAt={firstCombatUnitAt}
+                    />
+                    <SandboxBaseStage
+                      base={baseState}
+                      observationTrace={timeline.observationTrace ?? null}
+                      activeStep={reading.focusedStep}
+                      orderedSteps={reading.orderedSteps}
+                      villagerPeak={villagerPeak}
+                      core={core}
+                      goalCiv={goal.civ}
+                      resultGeneration={resultGeneration}
+                      isBfTrial={isBfTrial}
+                      suppressGrowth={isDirty || result.status !== 'feasible'}
+                      onInspectStep={(stepIdx) => jumpToStep(stepIdx)}
+                      onSelectSameTickStep={(idx) => reading.selectStep(idx, { seekToStart: false, announce: '已切换同刻步骤，时钟不变。' })}
+                    />
+                    <SandboxResourceLedger
+                      obs={timeline.observationTrace}
+                      series={series}
+                      currentSec={reading.displaySec}
+                      core={core}
+                      v={v}
+                      activeStep={reading.focusedStep}
+                      currentStock={currentStock}
+                      onSeekSec={(sec, opts) => reading.seekSec(sec, opts)}
+                      onJumpStep={jumpToStep}
+                    />
+                    <SandboxMiniPlayer
+                      key={miniEligible ? 'on' : 'off'}
+                      reading={reading}
+                      canPlay={!isDirty && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0}
+                      eligible={miniEligible}
+                    />
+                  </>
+                )}
+              </div>
+
+              <div
+                id="sbx-panel-steps"
+                role="tabpanel"
+                aria-labelledby="sbx-tab-steps"
+                data-current-clock={formatSandboxClock(reading.displaySec)}
+                hidden={reading.activeTab !== 'steps'}
+                style={{ paddingBottom: reading.activeTab === 'steps' && stepsAnchorCompensation > 0 ? stepsAnchorCompensation : undefined }}
+              >
+                {reading.activeTab === 'steps' && (
                   <SandboxStepList
                     order={order}
                     timeline={timeline}
@@ -441,83 +459,65 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                     onSeekKeepStep={(sec, announce) => reading.seekSec(sec, { keepSelectedStep: true, announce })}
                     onCurveAnchorRelease={releaseCurveAnchorCompensation}
                   />
-                </div>
-              )}
+                )}
+              </div>
+
+              <div
+                id="sbx-panel-chart"
+                role="tabpanel"
+                aria-labelledby="sbx-tab-chart"
+                data-current-clock={formatSandboxClock(reading.displaySec)}
+                hidden={reading.activeTab !== 'chart'}
+              >
+                {reading.activeTab === 'chart' && (
+                  <TimelineChart
+                    v={v}
+                    tl={timeline}
+                    selectedStep={reading.selectedStepIndex}
+                    showAssume={showAssume}
+                    setShowAssume={setShowAssume}
+                    chartMode="custom"
+                    onSelectStep={jumpToStep}
+                    controlledSec={reading.currentSec}
+                    isControlledLocked={reading.isCursorLocked}
+                    onSeekSec={handleCurveSeek}
+                    onUnlockCursor={handleCurveUnlock}
+                    onAnnounce={reading.announce}
+                    prefs={chartPrefs}
+                    onPrefsChange={onChartPrefsChange}
+                  />
+                )}
+              </div>
             </div>
 
-            <TimelineChart
-              v={v}
-              tl={timeline}
-              selectedStep={reading.selectedStepIndex}
-              showAssume={showAssume}
-              setShowAssume={setShowAssume}
-              chartMode="custom"
-              onSelectStep={jumpToStep}
-              controlledSec={reading.currentSec}
-              isControlledLocked={reading.isCursorLocked}
-              onSeekSec={handleCurveSeek}
-              onUnlockCursor={handleCurveUnlock}
-              onAnnounce={reading.announce}
-              prefs={chartPrefs}
-              onPrefsChange={onChartPrefsChange}
-            />
-
-            {horizonEndSnap && timeline.macroTrace && (
-              <SandboxHorizonSnapCard
-                horizonEndSnap={horizonEndSnap}
-                timeline={timeline}
-                core={core}
-                isBfTrial={isBfTrial}
-                blocked={blocked}
-                shareDescribed={shareDescribed}
-                renderSnapshotActions={renderSnapshotActions}
-                onOpenDuelEndpoint={openDuelEndpoint}
-              />
-            )}
-
-            {isBfTrial && mapModel && blackForestChoke && (
-              <BlackForestTrialPanel model={mapModel} choke={blackForestChoke} deerCount={draft.deer} civZh={civ?.zh ?? '通用文明'} />
-            )}
-            {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
-            <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
-            {result.feasibilityNotes.length > 0 && (
-              <ol className="cbo-turning ds-grid-sm">
-                {result.feasibilityNotes.slice(0, 3).map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ol>
-            )}
-            <CustomBuildOverrides
+            <SandboxResultSecondaryPanels
               draft={draft}
               result={result}
               baseline={baseline}
               recommendations={recommendations}
-              disabled={isDirty}
+              timeline={timeline}
+              core={core}
+              ctx={ctx}
+              horizonEndSnap={horizonEndSnap}
+              mapModel={mapModel}
+              blackForestChoke={blackForestChoke}
+              mineReport={mineReport}
+              depletedSteps={depletedSteps}
+              civZh={civ?.zh ?? '通用文明'}
+              goalCiv={goal.civ}
+              startScouts={startScouts}
+              isBfTrial={isBfTrial}
+              blocked={blocked}
+              isDirty={isDirty}
+              suppressAlert={suppressAlert}
+              shareDescribed={shareDescribed}
+              renderSnapshotActions={renderSnapshotActions}
+              onOpenDuelEndpoint={openDuelEndpoint}
               updateOverrides={updateOverrides}
               resetOverrides={resetOverrides}
+              onAddGoldRelocate={onAddGoldRelocate}
+              onRevealHarassment={onRevealHarassment}
             />
-            {timeline.harassmentReport && (
-              <HarassmentReceiptStrip report={timeline.harassmentReport} replayedLockedBaseline={Boolean(result.replayedLockedBaseline)} />
-            )}
-            {isFullPlanMap && mapModel && (
-              <Suspense fallback={<div className="sbx-ms-skeleton" role="status" aria-label="正在加载地图策略摘要" />}>
-                <LazySandboxMapStrategySlot
-                  model={mapModel}
-                  core={core}
-                  trees={ctx.trees}
-                  civ={goal.civ}
-                  tier={draft.tier}
-                  herd={draft.herd}
-                  planTargetAge={clampStrategyAge(draft.targetAge)}
-                  startingScoutCount={startScouts}
-                  suppressAlert={suppressAlert || result.status !== 'feasible'}
-                  hasInvalidHarassment={false}
-                  harassmentEvents={draft.harassmentEvents}
-                  onAddGoldRelocate={onAddGoldRelocate}
-                  onRevealHarassment={onRevealHarassment}
-                />
-              </Suspense>
-            )}
           </>
         )}
         <SandboxResultActions

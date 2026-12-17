@@ -1,20 +1,22 @@
-/**
- * 沙盘方案阅读视图顶部：结果头、五定位里程碑条、主卡点一键定位与方案摘要四卡。
- */
-import { useState } from 'react';
+/** 沙盘方案页头：浅色单卡、四格核心 KPI、唯一主卡点入口与默认折叠的方案核对详情。 */
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Core } from '../../../data';
+import { BLACK_FOREST_1V1_SAMPLE_MATCH_ID } from '../../../domain/blackForestTrial';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
 import type { MapPhysicalModel } from '../../../domain/mapModel';
 import type { BuildTimeline, TimelineSeriesSample } from '../../../domain/buildSim';
+import { findTimelineSeriesSampleAt } from '../../../domain/buildSimTimelineSeries';
 import type { CustomBuildPlanResult, SteadyStateSummary } from '../../../domain/customBuildPlanner';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { isTimelineCombatUnit } from '../../../domain/buildSimTimelineSeries';
 import type { SandboxMilestoneItem } from '../../../domain/sandboxReadingModel';
 import { Icon } from '../../../shared/ui/Icon';
-import { mmss, rangeText, summaryText, type TimelineView } from '../timelineModel';
+import { mmss, rangeText, summaryParts, summaryText, type TimelineView } from '../timelineModel';
 import type { CustomBuildDraft } from './customBuildCodec';
 import type { targetAgeTiming } from './plannerAdapter';
 import { SandboxDuelLaunchButton } from './SandboxDuelLaunchButton';
+import { SandboxPlanKpiGrid } from './SandboxPlanKpiGrid';
 
 const RES4 = ['food', 'wood', 'gold', 'stone'] as const;
 const fmtApprox = (t: number | null) => (t === null ? '不适用' : `约 ${mmss(t)}`);
@@ -44,6 +46,10 @@ export interface SandboxPlanHeaderProps {
   readonly shareStatus: string;
   readonly shareStatusProps: Record<string, unknown>;
   readonly shareManualLink: string | null;
+  readonly textCopied: boolean;
+  readonly textStatus: string;
+  readonly textStatusProps: Record<string, unknown>;
+  readonly textManual: string | null;
   readonly originBanner: string | null;
   readonly originHref: string | null;
   readonly milestones: readonly SandboxMilestoneItem[];
@@ -55,9 +61,40 @@ export interface SandboxPlanHeaderProps {
   readonly buildingCostSummary: string;
   readonly onEdit: () => void;
   readonly onCopy: () => void;
+  readonly onCopyText: () => void;
+  readonly onCloseTextManual: () => void;
   readonly onOpenDuelCurrent: (triggerEl: HTMLElement | null) => void;
   readonly onSeekMilestone: (item: SandboxMilestoneItem) => void;
   readonly onJumpBottleneck: (stepIndex: number) => void;
+}
+
+function ManualOpeningText({ value, onClose }: { readonly value: string; readonly onClose: () => void }) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.select();
+  }, [value]);
+  return (
+    <div className="sbx-opening-manual-wrap" data-testid="sbx-opening-manual-wrap">
+      <textarea
+        ref={ref}
+        className="sbx-opening-manual"
+        aria-label="手动复制开局清单"
+        readOnly
+        value={value}
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            onClose();
+          }
+        }}
+      />
+      <button type="button" className="sbx-opening-manual-close" onClick={onClose}>
+        收起清单
+      </button>
+    </div>
+  );
 }
 
 export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
@@ -86,6 +123,10 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
     shareStatus,
     shareStatusProps,
     shareManualLink,
+    textCopied,
+    textStatus,
+    textStatusProps,
+    textManual,
     originBanner,
     originHref,
     milestones,
@@ -97,6 +138,8 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
     buildingCostSummary,
     onEdit,
     onCopy,
+    onCopyText,
+    onCloseTextManual,
     onOpenDuelCurrent,
     onSeekMilestone,
     onJumpBottleneck,
@@ -112,17 +155,31 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
   const completionEvents = lastBuildingDoneAt === null ? [] : targetBuildingEvents.filter((event) => Math.abs(event.doneAt - lastBuildingDoneAt) < 0.05);
   const builders = completionEvents.reduce((sum, event) => sum + event.builders, 0);
   const buildSeconds = completionEvents.length ? Math.round(Math.max(...completionEvents.map((event) => event.doneAt - event.startedAt))) : 0;
-  const targetProductionKeys = new Set(
-    (result.goal.steadyProduction ?? []).filter((line) => line.unitId !== 83).map((line) => `${line.unitId}@${line.buildingId}`),
+  const hasMilitaryLine = Boolean(result.goal.steadyProduction?.some((line) => isTimelineCombatUnit(line.unitId)));
+  const productionLines = result.goal.steadyProduction ?? [];
+  const auditProductionKeys = new Set(productionLines.filter((line) => line.unitId !== 83).map((line) => `${line.unitId}@${line.buildingId}`));
+  const combatProductionKeys = new Set(productionLines.filter((line) => isTimelineCombatUnit(line.unitId)).map((line) => `${line.unitId}@${line.buildingId}`));
+  const completedAuditBatches = (timeline?.customTrace?.productionBatches ?? []).filter(
+    (batch) => batch.doneAt !== null && auditProductionKeys.has(`${batch.unitId}@${batch.buildingId}`),
   );
-  const completedBatches = (timeline?.customTrace?.productionBatches ?? []).filter(
-    (batch) => batch.doneAt !== null && batch.unitId !== 83 && targetProductionKeys.has(`${batch.unitId}@${batch.buildingId}`),
+  const completedCombatBatches = (timeline?.customTrace?.productionBatches ?? []).filter(
+    (batch) => batch.doneAt !== null && combatProductionKeys.has(`${batch.unitId}@${batch.buildingId}`),
   );
-  const firstOutputAt = completedBatches.length ? Math.min(...completedBatches.map((batch) => batch.doneAt ?? Number.POSITIVE_INFINITY)) : null;
-  const firstOutputBatches = firstOutputAt === null ? [] : completedBatches.filter((batch) => Math.abs((batch.doneAt ?? 0) - firstOutputAt) < 0.05);
+  const firstOutputAt = completedAuditBatches.length ? Math.min(...completedAuditBatches.map((batch) => batch.doneAt ?? Number.POSITIVE_INFINITY)) : null;
+  const firstOutputBatches = firstOutputAt === null ? [] : completedAuditBatches.filter((batch) => Math.abs((batch.doneAt ?? 0) - firstOutputAt) < 0.05);
   const firstOutputUnitZh = [...new Set(firstOutputBatches.map((batch) => core.unitById[batch.unitId]?.zh ?? '单位'))].join('、');
-  const hasNonVillagerProduction = Boolean(result.goal.steadyProduction?.some((line) => line.unitId !== 83));
-  const firstOutputText = firstOutputAt !== null ? `首批${firstOutputUnitZh}` : hasNonVillagerProduction ? '首批尚未完成' : '只产村民，无首兵';
+  const firstCombatAt = completedCombatBatches.length ? Math.min(...completedCombatBatches.map((batch) => batch.doneAt ?? Number.POSITIVE_INFINITY)) : null;
+  const firstCombatUnitZh =
+    firstCombatAt === null
+      ? null
+      : [
+          ...new Set(
+            completedCombatBatches
+              .filter((batch) => Math.abs((batch.doneAt ?? 0) - firstCombatAt) < 0.05)
+              .map((batch) => core.unitById[batch.unitId]?.zh ?? '单位'),
+          ),
+        ].join('、');
+  const firstOutputText = firstOutputAt !== null ? `首批${firstOutputUnitZh}` : auditProductionKeys.size > 0 ? '首批尚未完成' : '只产村民，无首兵';
   const sumT = v ? summaryText(v.top, targetZh) : { main: '没有卡点', sub: '' };
   const bonusCount = timeline?.bonusVillagerEvents?.reduce((s, x) => s + x.count, 0) ?? 0;
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -132,75 +189,76 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
     setSummaryOpen(false);
   }
 
-  const steadyText = result.steadyState ? (result.steadyState.coversSteadySpend ? '已接轨' : '存在缺口') : '分民未知';
-  const steadyWindowText =
-    milestone?.steadyWindowVerified === undefined ? '连续 3 批未取得' : milestone.steadyWindowVerified ? '连续 3 批通过' : '连续 3 批未通过';
-  const summaryPreviewItems =
-    solverError || isDirty || result.status !== 'feasible' || !targetReachedInWindow
-      ? [solverError ? '生成失败' : isDirty ? '旧方案快照' : result.status !== 'feasible' ? '未通过门槛' : `观察期内未到达${targetZh}`]
-      : [
-          targetSample ? `到达时 ${targetSample.aliveVillagers} 村民` : '到达人数未知',
-          v ? `城镇中心闲置约 ${mmss(v.tcIdleTotal)}` : '城镇中心闲置未知',
-          steadyWindowText,
-          steadyText,
-        ];
+  const effectiveEndSec = timeline?.timelineSeries?.endSec ?? timeline?.steps.at(-1)?.startAt ?? 0;
+  const endSample = timeline?.timelineSeries ? findTimelineSeriesSampleAt(timeline.timelineSeries.samples, effectiveEndSec) : null;
+  const clickSample = timeline?.timelineSeries && timing.click !== null ? findTimelineSeriesSampleAt(timeline.timelineSeries.samples, timing.click) : null;
+  const lastUnitAt = milestones.find((item) => item.id === 'last_unit')?.atSec ?? null;
+  const top = v?.top ?? null;
+  const topCause = top ? summaryParts(top, targetZh).reason : '';
+  const topDuration = !top
+    ? ''
+    : top.type === 'pop_block'
+      ? `约 ${mmss(top.from)} 起`
+      : top.type === 'timeout'
+        ? ''
+        : `同类累计约 ${mmss(top.total ?? top.sec)}`;
+  const copyTextButtonRef = useRef<HTMLButtonElement | null>(null);
+  const closeTextManual = () => {
+    onCloseTextManual();
+    requestAnimationFrame(() => copyTextButtonRef.current?.focus({ preventScroll: true }));
+  };
+
+  const hasHeadFeedback = Boolean(shareStatus || shareManualLink || textStatus || textManual);
+  const hasTrialStrip = isBfTrial;
+
+  const statusNode = solverError ? (
+    <span className="cbo-status is-bad">生成失败</span>
+  ) : isDirty ? (
+    <>
+      <span className="cbo-status is-stale" data-testid="cbo-stale-badge">
+        <Icon name="clock" /> 方案已过期
+      </span>
+      {wasInfeasible && (
+        <span className="cbo-status is-stale-prev" data-testid="cbo-stale-prev-status">
+          原未通过门槛
+        </span>
+      )}
+    </>
+  ) : (
+    <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>
+      {result.status === 'feasible'
+        ? isBfTrial
+          ? '单局样本下的开局估算'
+          : '实算可行'
+        : result.status === 'no_legal_action'
+          ? '没有可行的第一步'
+          : '未通过可行性门槛'}
+    </span>
+  );
 
   return (
     <>
-      <header className="cbo-result-head ds-row-wrap">
-        <div>
-          <h3 id="cbo-result-heading" tabIndex={-1}>
-            {resultHeadingText}
-          </h3>
-          <p className="note">
-            {mapModel && (
-              <>
-                {mapModel.name} <span className="num nw">1v1</span> ·{' '}
-                {isBfTrial ? '单局中位 · 非排位 · 探索视野（对局 526233032）· 两个方向只算一局' : BUILD_MAP_TIER_LABELS[draft.tier]} ·{' '}
-                {herdShortLabelZh && (
-                  <>
-                    <span className="num nw">{herdShortLabelZh}</span> ·{' '}
-                  </>
-                )}
-              </>
-            )}
-            目标 {targetZh}时代 · 数据 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 走距 <span className="num nw">{walkLabel}</span> ·{' '}
-            <span className="num nw">{draft.deer} 鹿</span> · 自动造房 {houseLabel}
-          </p>
-        </div>
-        <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">
-          {isBfTrial ? '黑森林 1v1 · 单局样本试算' : overrideCount > 0 ? `自由推演 · 含手动微调（${overrideCount} 项）` : '自由推演 · 引擎求解'}
-        </span>
-        {solverError ? (
-          <span className="cbo-status is-bad">生成失败</span>
-        ) : isDirty ? (
-          <>
-            <span className="cbo-status is-stale" data-testid="cbo-stale-badge">
-              <Icon name="clock" /> 方案已过期
-            </span>
-            {wasInfeasible && (
-              <span className="cbo-status is-stale-prev" data-testid="cbo-stale-prev-status">
-                原未通过门槛
-              </span>
-            )}
-          </>
-        ) : (
-          <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>
-            {result.status === 'feasible'
-              ? isBfTrial
-                ? '单局样本下的开局估算'
-                : '实算可行'
-              : result.status === 'no_legal_action'
-                ? '没有可行的第一步'
-                : '未通过可行性门槛'}
-          </span>
-        )}
+      <header className={`cbo-result-head sbx-plan-head${hasHeadFeedback ? ' has-feedback' : ''}${hasTrialStrip ? ' has-trial' : ''}`}>
+        <button type="button" className="cbo-edit" data-testid="sbx-edit-config-btn" onClick={onEdit}>
+          <Icon name="arrow-left" /> 修改配置
+        </button>
+        <h3 id="cbo-result-heading" tabIndex={-1}>
+          {resultHeadingText}
+        </h3>
         <div className={`cbo-actions${isBfTrial ? ' is-bf' : ''}`}>
-          <button type="button" className="cbo-edit" data-testid="sbx-edit-config-btn" onClick={onEdit}>
-            <Icon name="filter" /> 修改配置
+          <button
+            ref={copyTextButtonRef}
+            type="button"
+            className="sbx-copy-text"
+            data-testid="sbx-copy-text"
+            disabled={blocked}
+            aria-describedby={shareDescribed}
+            onClick={onCopyText}
+          >
+            <Icon name={textCopied ? 'check' : 'copy'} /> {textCopied ? '已复制文字' : '复制为文字'}
           </button>
           <button type="button" className="cbo-copy" disabled={blocked} aria-describedby={shareDescribed} onClick={onCopy}>
-            <Icon name={shareCopied ? 'check' : 'copy'} /> {shareCopied ? '已复制' : isBfTrial ? '复制试算链接' : '复制链接'}
+            <Icon name={shareCopied ? 'check' : 'link'} /> {shareCopied ? '已复制链接' : isBfTrial ? '复制试算链接' : '复制链接'}
           </button>
           {!isBfTrial && (
             <SandboxDuelLaunchButton
@@ -213,100 +271,113 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
             />
           )}
         </div>
-        {(shareStatus || shareManualLink) && (
+
+        <div className="sbx-plan-conditions">
+          {statusNode}
+          {(isBfTrial || overrideCount > 0) && (
+            <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">
+              {isBfTrial ? '黑森林 1v1 · 单局样本试算' : `含手动微调（${overrideCount} 项）`}
+            </span>
+          )}
+          {!isBfTrial && (
+            <span className="sbx-condition-chip">
+              {mapModel ? (
+                <>
+                  {mapModel.name} <span className="num nw">1v1</span>
+                  {` · ${BUILD_MAP_TIER_LABELS[draft.tier]}`}
+                </>
+              ) : (
+                '通用地图'
+              )}
+            </span>
+          )}
+          {herdShortLabelZh && <span className="sbx-condition-chip num nw">{herdShortLabelZh}</span>}
+          <span className="sbx-condition-chip num nw">走距 {walkLabel}</span>
+          <span className="sbx-condition-chip num nw">推鹿 {draft.deer}</span>
+          <span className="sbx-condition-chip">{houseLabel}</span>
+        </div>
+
+        {(shareStatus || shareManualLink || textStatus || textManual) && (
           <div className="cbo-head-share-feedback" data-testid="cbo-head-share-feedback">
+            {textStatus && (
+              <p {...textStatusProps} className="cbo-share-status sbx-share-inline-status">
+                {textStatus}
+              </p>
+            )}
             {shareStatus && (
               <p {...shareStatusProps} className="cbo-share-status sbx-share-inline-status">
                 {shareStatus}
               </p>
             )}
-            {shareManualLink && (
+            {textManual && <ManualOpeningText value={textManual} onClose={closeTextManual} />}
+            {!textManual && shareManualLink && (
               <textarea className="sbx-share-manual" aria-label="手动复制开局链接" readOnly value={shareManualLink} onFocus={(e) => e.currentTarget.select()} />
             )}
           </div>
         )}
-      </header>
 
-      {originBanner && (
-        <div className="sbx-origin-bar" data-testid="cbo-result-origin-banner">
-          <Icon name="git-branch" />
-          <span>{originBanner}</span>
-          {originHref && (
-            <Link className="bo-map-model-link nw" to={originHref}>
-              返回原资料
-              <Icon name="arrow-right" />
-            </Link>
-          )}
-        </div>
-      )}
+        {hasTrialStrip && (
+          <div className="sbx-bf-sample-strip" data-testid="sbx-bf-sample-strip">
+            单局中位 · 非排位 · 探索视野（对局 <span className="num nw">{BLACK_FOREST_1V1_SAMPLE_MATCH_ID}</span>）· 两个方向只算一局
+          </div>
+        )}
 
-      {timeline && milestones.length > 0 && (
-        <div className="sbx-milestones-wrap" data-testid="sbx-milestones-wrap">
-          <div className="sbx-milestones" role="group" aria-label="关键时刻定位">
-            {milestones.map((item) => {
-              const isCurrent = item.atSec !== null && Math.abs(activeSec - item.atSec) <= 0.05;
-              return item.atSec !== null ? (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`sbx-mile-btn${isCurrent ? ' is-active' : ''}`}
-                  data-testid={`sbx-ms-${item.id}`}
-                  aria-pressed={isCurrent}
-                  onClick={() => onSeekMilestone(item)}
-                >
-                  <span className="sbx-mile-lbl">{item.labelZh}</span>
-                  <strong className="sbx-mile-time num nw">{formatSandboxClock(item.atSec)}</strong>
+        {timeline && milestones.length > 0 && (
+          <SandboxPlanKpiGrid
+            milestones={milestones}
+            clickSample={clickSample}
+            reachSample={targetSample}
+            endSample={endSample}
+            effectiveEndSec={effectiveEndSec}
+            hasMilitaryLine={hasMilitaryLine}
+            firstUnitZh={firstCombatUnitZh}
+            lastCombatUnitAt={lastUnitAt}
+            activeSec={activeSec}
+            onJump={(sec) => {
+              const item = milestones.find((x) => x.atSec !== null && Math.abs((x.atSec ?? 0) - sec) <= 0.05) ?? milestones.find((x) => x.id === 'end');
+              if (item) onSeekMilestone(item);
+            }}
+          />
+        )}
+
+        {timeline && v && (
+          <div className="sbx-plan-bottomline">
+            <div className="sbx-bn-strip" data-testid="sbx-bn-strip">
+              {top ? (
+                <button type="button" className="sbx-bn-jump" data-testid="sbx-top-bottleneck-btn" onClick={() => onJumpBottleneck(top.step)}>
+                  <Icon name="triangle-alert" />
+                  <span>
+                    主卡点 · <span className="nw">{topCause}</span>
+                    {topDuration && (
+                      <span className="sbx-bn-duration">
+                        {' '}
+                        · <span className="num nw">{topDuration}</span>
+                      </span>
+                    )}{' '}
+                    · 第 <span className="num nw">{top.step + 1}</span> 步
+                  </span>
+                  <Icon name="arrow-right" />
                 </button>
               ) : (
-                <div key={item.id} className="sbx-mile-btn is-empty" data-testid={`sbx-ms-${item.id}`}>
-                  <span className="sbx-mile-lbl">{item.labelZh}</span>
-                  <span className="sbx-mile-empty">{item.emptyTextZh}</span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="sbx-bn-strip" data-testid="sbx-bn-strip">
-            {v?.top ? (
-              <button type="button" className="sbx-bn-jump" data-testid="sbx-top-bottleneck-btn" onClick={() => onJumpBottleneck(v.top!.step)}>
-                <Icon name="triangle-alert" />
-                <span>
-                  主卡点{'\u3000'}
-                  <span className="num nw">第 {v.top.step + 1} 步</span>
-                  {'\u3000'}
-                  <span className="num nw">{formatSandboxClock(timeline.steps[v.top.step]?.startAt ?? v.top.from)}</span>
-                  {'\u3000'}
-                  {v.top.label.split(' · ').map((seg, idx) => (
-                    <span key={idx}>
-                      {idx > 0 ? '\u3000' : ''}
-                      <span className="num nw">{seg}</span>
-                    </span>
-                  ))}
+                <span className="sbx-bn-none">
+                  <Icon name="check" /> 无卡点
                 </span>
-                <Icon name="arrow-right" />
-              </button>
-            ) : (
-              <span className="sbx-bn-none">
-                <Icon name="check" /> 没有卡点
-              </span>
-            )}
+              )}
+            </div>
+            <button
+              type="button"
+              className="sbx-summary-toggle"
+              data-testid="sbx-summary-toggle"
+              aria-expanded={summaryOpen}
+              onClick={() => setSummaryOpen((x) => !x)}
+            >
+              方案核对详情
+              <Icon name="chevron-down" />
+            </button>
           </div>
-        </div>
-      )}
-
-      {v && timeline && (
-        <details className="sbx-summary-details" open={summaryOpen} onToggle={(e) => setSummaryOpen(e.currentTarget.open)}>
-          <summary className="sbx-summary-toggle" data-testid="sbx-summary-toggle">
-            <span>方案摘要</span>
-            <span className="sbx-summary-preview" data-testid="sbx-summary-preview">
-              {summaryPreviewItems.map((item, idx) => (
-                <span key={item} className={`num nw sbx-summary-preview-item sbx-summary-preview-item-${idx + 1}`}>
-                  {item}
-                </span>
-              ))}
-            </span>
-            <Icon name="chevron-down" />
-          </summary>
-          <div className="cbo-summary-grid ds-grid-2-sm">
+        )}
+        {v && timeline && summaryOpen && (
+          <div className="cbo-summary-grid ds-grid-2-sm sbx-plan-audit-open" data-testid="sbx-plan-audit">
             <section>
               <h4>到达{targetZh}</h4>
               <strong className="num nw">{result.status === 'feasible' ? fmtApprox(timing.at) : '未通过门槛'}</strong>
@@ -370,6 +441,21 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
                   {milestone?.steadyWindowVerified === undefined ? '未取得' : milestone.steadyWindowVerified ? '通过' : '未通过'}
                 </span>
               </span>
+              {hasMilitaryLine &&
+                (lastUnitAt !== null ? (
+                  <button
+                    type="button"
+                    className="sbx-ms-last-unit"
+                    data-testid="sbx-ms-last_unit"
+                    onClick={() => onSeekMilestone(milestones.find((x) => x.id === 'last_unit')!)}
+                  >
+                    末兵完成 <span className="num nw">{formatSandboxClock(lastUnitAt)}</span>
+                  </button>
+                ) : (
+                  <span className="sbx-ms-last-empty num nw" data-testid="sbx-ms-last_unit">
+                    末兵完成 {milestones.find((item) => item.id === 'last_unit')?.emptyTextZh ?? '未成可战兵'}
+                  </span>
+                ))}
             </section>
             <section>
               <h4>主要卡点与闲置</h4>
@@ -426,7 +512,20 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
               </span>
             </section>
           </div>
-        </details>
+        )}
+      </header>
+
+      {originBanner && (
+        <div className="sbx-origin-bar" data-testid="cbo-result-origin-banner">
+          <Icon name="git-branch" />
+          <span>{originBanner}</span>
+          {originHref && (
+            <Link className="bo-map-model-link nw" to={originHref}>
+              返回原资料
+              <Icon name="arrow-right" />
+            </Link>
+          )}
+        </div>
       )}
     </>
   );

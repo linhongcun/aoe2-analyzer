@@ -92,6 +92,8 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       const solveFreeBuild = async (query) => {
         await goto(`/sandbox?${query}`);
         await check(page.locator('.cbo-result')).toBeVisible();
+        await check(page.locator('[data-testid="timeline-chart"]')).toHaveCount(0);
+        await page.getByTestId('sbx-tab-chart').click();
         await check(page.locator('[data-testid="timeline-chart"]')).toBeVisible();
         await check(page.locator('[role="alert"]')).toHaveCount(0);
         return (await page.locator('.cbo-result').textContent()) ?? '';
@@ -119,11 +121,13 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await solveFreeBuild('v=1&civ=Franks&map=arabia&bld=101:2&prod=83:109:1,38:101:2');
       await check(page.locator('[data-testid="sandbox-map-strategy"]')).toBeVisible();
 
-      // B. 自由推演 3 键操作栏与单方案一键送入 #/duel（无旧模式切换 tablist，保留方案阅读双页签）
+      // B. 自由推演 3 键操作栏与单方案一键送入 #/duel（无旧模式切换 tablist，保留方案阅读三页签）
       await check(page.getByRole('tablist', { name: '沙盘推演模式' })).toHaveCount(0);
-      await check(page.getByRole('tablist', { name: '方案阅读视图' })).toBeVisible();
+      await check(page.getByRole('tablist', { name: '结果阅读方式' })).toBeVisible();
       await check(page.locator('[data-testid="cbo-lock-ab"]')).toHaveCount(0);
       await check(page.locator('.cbo-actions button')).toHaveCount(3);
+      await page.locator('[data-testid="sbx-summary-toggle"]').click();
+      await check(page.locator('[data-testid="sbx-ms-last_unit"]')).toBeVisible();
       await page.locator('[data-testid="sbx-ms-last_unit"]').click();
       await page.locator('[data-testid="cbo-steady-duel-btn"]').click();
       await check(page.locator('[data-testid="sde-modal"]')).toBeVisible();
@@ -225,7 +229,9 @@ export async function checkSite({ site, version, commit, features = [], diagnost
 
         await goto('/sandbox?mode=ab&v=1&bo=drush-fc&b_civ=Mayans');
         await check(page).toHaveURL(/#\/sandbox$/);
-        await check(page.locator('[data-testid="bo-legacy-notice"]')).toContainText('方案对比功能已下线，已为您进入自由推演；如需对比多套方案，可打开两个标签页。');
+        await check(page.locator('[data-testid="bo-legacy-notice"]')).toContainText(
+          '方案对比功能已下线，已为您进入自由推演；如需对比多套方案，可打开两个标签页。',
+        );
         await check(page.locator('[role="alert"]')).toHaveCount(0);
         await check(page.locator('[data-testid="sandbox-ab-workbench"]')).toHaveCount(0);
         await check(page.locator('.cbo-result')).toHaveCount(0);
@@ -233,7 +239,9 @@ export async function checkSite({ site, version, commit, features = [], diagnost
         await goto('/sandbox?mode=ab&v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&b_civ=Mayans&b_bld=109:2');
         await check(page).not.toHaveURL(/mode=ab|b_civ=|b_bld=/);
         await check(page.locator('.cbo-result')).toBeVisible();
-        await check(page.locator('[data-testid="bo-legacy-notice"]')).toContainText('方案对比功能已下线，已保留方案 A 配置并进入自由推演；如需对比多套方案，可打开两个标签页。');
+        await check(page.locator('[data-testid="bo-legacy-notice"]')).toContainText(
+          '方案对比功能已下线，已保留方案 A 配置并进入自由推演；如需对比多套方案，可打开两个标签页。',
+        );
         await check(page.locator('[role="alert"]')).toHaveCount(0);
         console.log('Verified legacy classic and mode=ab link degradation across custom and /builds redirect');
       } else if (feature === 'patches') {
