@@ -148,7 +148,7 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await seekClock(page, '12:49.5');
     await expect(page.getByTestId('sbx-wait-hint'), '实付后不再把累计延迟当当前等待').toHaveCount(0);
 
-    await seekClock(page, '17:00');
+    await seekClock(page, '16:00');
     await expect(page.getByTestId('sbx-spend-summary')).toContainText('城堡时代 食 800 · 金 200');
     await expect(page.getByTestId('sbx-spend-summary'), '同一笔多资源支出不得跨资源重复计数').not.toContainText('城堡时代 ×2');
 

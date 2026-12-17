@@ -138,11 +138,11 @@ export function SandboxPlanKpiGrid({
       )}
 
       <KpiButton testId="sbx-ms-end" label="末期分配" current={isCurrent(end)} atSec={end?.atSec ?? effectiveEndSec} onJump={onJump}>
-        <strong className="sbx-kpi-main sbx-kpi-end-res num nw">
+        <strong className="sbx-kpi-main sbx-kpi-end-res">
           {RES4.map(([key, zh]) => (
             <span key={key} className="sbx-kpi-res-item">
               <StatIcon k={key} t={zh} />
-              {fmtInt(endAllocation[key])}
+              <span className="num nw">{fmtInt(endAllocation[key])}</span>
             </span>
           ))}
         </strong>
