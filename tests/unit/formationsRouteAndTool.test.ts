@@ -161,7 +161,7 @@ describe('Formation route URL protocol & legacy redirects', () => {
     expect(parseFormationsQuery('?civ=Armenians&pick=359&pick=567', civs)).toMatchObject({ pick: { kind: 'invalid', reason: 'duplicate' } });
   });
 
-  it('decodes the complete 1,724-case link matrix including 238 historical entries without silent correction', () => {
+  it('decodes the complete 1,726-case link matrix including 238 historical entries without silent correction', () => {
     const postPhaseOneRouteIds = new Set([
       'hindustani-ghulam-escort',
       'malay-elite-elephant-arbalester',
@@ -314,7 +314,7 @@ describe('Formation route URL protocol & legacy redirects', () => {
       tally('invalidPick');
     }
 
-    expect(counts).toEqual({ ageOnly: 336, open: 616, invalidRoute: 288, invalidAge: 144, invalidPick: 340, legacy: 238, total: 1724 });
+    expect(counts).toEqual({ ageOnly: 336, open: 617, invalidRoute: 288, invalidAge: 144, invalidPick: 341, legacy: 238, total: 1726 });
   });
 
   it('builds share URLs for root and subpath deployments and formats feedback link', () => {

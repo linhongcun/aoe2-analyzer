@@ -9,14 +9,18 @@ import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers
 const HUSSAR_ID = 'khmer-hussar-heavy-scorpion';
 const ELEPHANT_ID = 'khmer-elephant-skirmisher';
 const HALBERDIER_ID = 'khmer-halberdier-heavy-scorpion';
+const HIGH_ID = 'khmer-elephant-heavy-scorpion';
+const LOW_ID = 'khmer-halberdier-trash-zero-gold';
 const HUSSAR_TITLE = '翼骑兵＋重型弩炮';
 const ELEPHANT_TITLE = '精锐象兵＋精锐掷矛手';
 const HALBERDIER_TITLE = '守线 · 长戟兵＋重型弩炮';
+const HIGH_TITLE = '精锐象兵＋重型弩炮';
+const LOW_TITLE = '长戟兵＋翼骑兵／精锐掷矛手';
 const ELEPHANT_WEAKNESS = '精锐象兵怕成群长戟，需掷矛手支援。小股作战要防僧侣招降，狭窄地形难展开，别孤军深入';
 const HALBERDIER_WEAKNESS = '有侧路用翼骑绕切，重骑能直冲弩炮时用长戟守线。长戟难挡远程攻城器';
 const FRANKS_ROWS = [{ uid: '569', qty: '10' }];
-const ROUTE_IDS = [HUSSAR_ID, ELEPHANT_ID, HALBERDIER_ID] as const;
-const TITLES = [HUSSAR_TITLE, ELEPHANT_TITLE, HALBERDIER_TITLE] as const;
+const ROUTE_IDS = [HUSSAR_ID, ELEPHANT_ID, HALBERDIER_ID, HIGH_ID, LOW_ID] as const;
+const TITLES = [HUSSAR_TITLE, ELEPHANT_TITLE, HALBERDIER_TITLE, HIGH_TITLE, LOW_TITLE] as const;
 const EXPECTED = [
   {
     id: HUSSAR_ID,
@@ -49,6 +53,28 @@ const EXPECTED = [
     productionRows: [
       { unit: 359, building: 12, count: '1' },
       { unit: 542, building: 49, count: '1' },
+    ],
+  },
+  {
+    id: HIGH_ID,
+    duelRows: [
+      { uid: '1134', qty: '15' },
+      { uid: '542', qty: '15' },
+    ],
+    productionRows: [
+      { unit: 1134, building: 101, count: '1' },
+      { unit: 542, building: 49, count: '1' },
+    ],
+  },
+  {
+    id: LOW_ID,
+    duelRows: [
+      { uid: '359', qty: '15' },
+      { uid: '441', qty: '15' },
+    ],
+    productionRows: [
+      { unit: 359, building: 12, count: '1' },
+      { unit: 441, building: 101, count: '1' },
     ],
   },
 ] as const;
@@ -124,7 +150,7 @@ function expectKhmerQueries(actions: { duel: string | null; production: string }
   expect(production.config.rows).toEqual([...expected.productionRows]);
 }
 
-test('高棉三路线旧锚点单向落地、中性入口、三签切换且全为正式路线', async ({ page, openHash }) => {
+test('高棉五路线旧锚点单向落地、中性入口、五签切换且三档全为正式路线', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   for (const id of ROUTE_IDS) {
     await openHash('/about-data', { ready: 'main', viewport });
@@ -146,7 +172,7 @@ test('高棉三路线旧锚点单向落地、中性入口、三签切换且全�
   await openHash(directRoute(HALBERDIER_ID), { ready: `#formation-${HALBERDIER_ID}`, viewport });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(3);
+  await expect(tabs).toHaveCount(5);
   for (const [index, title] of TITLES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
   await expect(page.getByTestId('formations-page').locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
@@ -154,6 +180,23 @@ test('高棉三路线旧锚点单向落地、中性入口、三签切换且全�
   await expect(page.locator('.fm-weakness-text')).toHaveText(HALBERDIER_WEAKNESS);
   await expect(page.locator(`#formation-${HALBERDIER_ID}-roster-unit-359`)).toContainText('长戟兵');
   await expect(page.locator(`#formation-${HALBERDIER_ID}-roster-unit-542`)).toContainText('重型弩炮');
+
+  await page.getByTestId('fm-tier-card-high').click();
+  await expect(page).toHaveURL(tabUrl(HIGH_ID));
+  await expect(page.locator(`#formation-${HIGH_ID}`)).toHaveText(HIGH_TITLE);
+  await expect(page.getByTestId('fm-roster-qty-1134')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-542')).toContainText('15 名');
+
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(tabUrl(LOW_ID));
+  await expect(page.locator(`#formation-${LOW_ID}`)).toHaveText(LOW_TITLE);
+  const lowChoices = page.locator('.fm-choice-inline .ux-choice');
+  await expect(lowChoices).toHaveCount(2);
+  await expect(lowChoices.nth(0)).toContainText('翼骑兵');
+  await expect(lowChoices.nth(1)).toContainText('精锐掷矛手');
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-441')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
 
   await tabs.nth(1).click();
   await expect(page).toHaveURL(tabUrl(ELEPHANT_ID));
@@ -163,14 +206,14 @@ test('高棉三路线旧锚点单向落地、中性入口、三签切换且全�
   await expect(tabs.nth(0)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
   await page.keyboard.press('End');
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(tabUrl(HALBERDIER_ID));
+  await expect(tabs.nth(4)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(LOW_ID));
   await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(0)).toBeFocused();
   await expect(page).toHaveURL(tabUrl(HUSSAR_ID));
   await page.keyboard.press('ArrowLeft');
-  await expect(tabs.nth(2)).toBeFocused();
-  await expect(page).toHaveURL(tabUrl(HALBERDIER_ID));
+  await expect(tabs.nth(4)).toBeFocused();
+  await expect(page).toHaveURL(tabUrl(LOW_ID));
 });
 
 test('高棉第 1/3 卡共现重型弩炮独立回焦且互不抢焦', async ({ page, openHash }) => {
@@ -199,7 +242,7 @@ test('高棉第 1/3 卡共现重型弩炮独立回焦且互不抢焦', async ({ 
   }
 });
 
-test('高棉三卡双工具帝王混编顺序与持续生产建筑行精确回归', async ({ page, openHash }) => {
+test('高棉五卡双工具帝王混编顺序与持续生产建筑行精确回归', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const expected of EXPECTED) {
     await openHash(directRoute(expected.id), { ready: `#formation-${expected.id}`, viewport });

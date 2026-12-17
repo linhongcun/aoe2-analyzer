@@ -4,16 +4,23 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test } from './fixtures';
-import { expectCandidateSwitchState, expectedBaselineQtys, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
+import { expectedBaselineQtys, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const TARGET_ROUTE_ID = 'poles-obuch-arbalest';
 const SECOND_ROUTE_ID = 'poles-arbalest-winged-hussar';
 const DIRECT_TARGET_ROUTE = `/formations?civ=Poles&route=${TARGET_ROUTE_ID}`;
-const TARGET_WEAKNESS = '奥布奇须接敌破甲，劲弩手要及时跟进。城堡排队、双金续兵压力大，需机动时选翼骑。';
-const ROUTE_TITLES = ['精锐奥布奇＋波兰翼骑', '劲弩手＋波兰翼骑', '贵族特权骑士/重装骑士海＋支援', '精锐奥布奇战锤兵＋劲弩手'] as const;
-const ROUTE_IDS = ['poles-obuch-winged-hussar', SECOND_ROUTE_ID, 'poles-discount-knights', TARGET_ROUTE_ID] as const;
-const IMPERIAL_ROUTE_IDS = ['poles-obuch-winged-hussar', SECOND_ROUTE_ID, TARGET_ROUTE_ID] as const;
-const IMPERIAL_ROUTE_TITLES = [ROUTE_TITLES[0], ROUTE_TITLES[1], ROUTE_TITLES[3]] as const;
+const TARGET_WEAKNESS = '剥甲协同正面强，但城堡产能受限；劲弩缺射手锁甲，遇长程拉扯或重投补手推炮';
+const LOW_ROUTE_ID = 'poles-pikeman-winged-hussar-zero-gold';
+const ROUTE_TITLES = [
+  '精锐奥布奇＋波兰翼骑',
+  '劲弩手＋波兰翼骑',
+  '贵族特权骑士/重装骑士海＋支援',
+  '精锐奥布奇战锤兵＋劲弩手',
+  '长枪兵＋列克提克波兰翼骑兵',
+] as const;
+const ROUTE_IDS = ['poles-obuch-winged-hussar', SECOND_ROUTE_ID, 'poles-discount-knights', TARGET_ROUTE_ID, LOW_ROUTE_ID] as const;
+const IMPERIAL_ROUTE_IDS = ['poles-obuch-winged-hussar', SECOND_ROUTE_ID, TARGET_ROUTE_ID, LOW_ROUTE_ID] as const;
+const IMPERIAL_ROUTE_TITLES = [ROUTE_TITLES[0], ROUTE_TITLES[1], ROUTE_TITLES[3], ROUTE_TITLES[4]] as const;
 const ROUTES = [
   {
     id: TARGET_ROUTE_ID,
@@ -138,20 +145,14 @@ function expectPolesProductionQuery(params: URLSearchParams, route: PolesRoute):
 async function expectSelectedTab(page: Page, index: number): Promise<void> {
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(4);
   const panel = result.locator('[data-testid="formation-route-panel"]');
   await expect(panel).toHaveCount(1);
-  if (index === 2) {
-    await expect(result.locator('[role="tab"][aria-selected="true"]')).toHaveCount(0);
-    expect(await panel.getAttribute('role')).toBeNull();
-    expect(await panel.getAttribute('aria-labelledby')).toBeNull();
-    return;
-  }
   const selected = result.locator('[role="tab"][aria-selected="true"][tabindex="0"]');
   await expect(selected).toHaveCount(1);
   await expect(tabs.nth(index)).toHaveAttribute('aria-selected', 'true');
   await expect(tabs.nth(index)).toHaveAttribute('tabindex', '0');
-  for (const [other, routeId] of IMPERIAL_ROUTE_IDS.slice(0, 2).entries()) {
+  for (const [other, routeId] of IMPERIAL_ROUTE_IDS.entries()) {
     if (other !== index) await expect(tabs.nth(other)).toHaveAttribute('tabindex', '-1');
     const controls = await tabs.nth(other).getAttribute('aria-controls');
     expect(controls).toBe(`formation-panel-${routeId}`);
@@ -161,8 +162,10 @@ async function expectSelectedTab(page: Page, index: number): Promise<void> {
   await expect(selected).toHaveAttribute('aria-controls', `formation-panel-${IMPERIAL_ROUTE_IDS[index]}`);
 }
 
-async function expectCandidateBadgeState(page: Page, selectedIndex: number): Promise<void> {
-  await expectCandidateSwitchState(page, TARGET_ROUTE_ID, selectedIndex === 2);
+async function expectNoCandidateState(page: Page): Promise<void> {
+  await expect(page.locator('[data-testid^="fm-open-candidate-"]')).toHaveCount(0);
+  await expect(page.getByTestId('fm-back-to-formal-route')).toHaveCount(0);
+  await expect(page.getByTestId('formation-route-panel').locator('.fm-pill-candidate')).toHaveCount(0);
 }
 
 async function expectEntityReturn(page: Page, route: PolesRoute, unit: { id: number; zh: string }): Promise<void> {
@@ -234,10 +237,10 @@ async function visibleTextProblems(page: Page): Promise<unknown[]> {
     );
 }
 
-test('波兰第 4 条候选直达、两个旧锚点单向 replace、正式双签键盘循环与候选往返', async ({ page, openHash }) => {
+test('波兰高金直达、三个锚点单向 replace、正式四签键盘循环与三档切换', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash('/civs', { ready: '#grid .card', viewport: { width: 1280, height: 900 }, theme: 'light' });
-  for (const routeId of [TARGET_ROUTE_ID, SECOND_ROUTE_ID] as const) {
+  for (const routeId of [TARGET_ROUTE_ID, SECOND_ROUTE_ID, LOW_ROUTE_ID] as const) {
     await openHash(`/civ/Poles#formation-${routeId}`, { ready: `#formation-${routeId}` });
     await expect(page).toHaveURL(directUrlPattern(routeId));
     await expect(page.locator(`#formation-${routeId}`)).toBeFocused();
@@ -248,68 +251,67 @@ test('波兰第 4 条候选直达、两个旧锚点单向 replace、正式双签
   await openHash(DIRECT_TARGET_ROUTE, { ready: `#formation-${TARGET_ROUTE_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
-  for (const [index, title] of IMPERIAL_ROUTE_TITLES.slice(0, 2).entries()) await expect(tabs.nth(index)).toContainText(title);
+  await expect(tabs).toHaveCount(4);
+  for (const [index, title] of IMPERIAL_ROUTE_TITLES.entries()) await expect(tabs.nth(index)).toContainText(title);
   await expect(page.locator(`#formation-${TARGET_ROUTE_ID}`)).toHaveText(ROUTE_TITLES[3]);
   await expect(page.locator('.fm-weakness-text')).toHaveText(TARGET_WEAKNESS);
   await expect(page.locator('#fm-duel')).toBeDisabled();
   expect(await page.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(page.locator('#fm-production-confirm')).toHaveCount(1);
   await expectSelectedTab(page, 2);
-  await expectCandidateBadgeState(page, 2);
+  await expectNoCandidateState(page);
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText(ROUTE_TITLES[4]);
+
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(tabUrlPattern(LOW_ROUTE_ID));
+  await expectSelectedTab(page, 3);
+  await expectNoCandidateState(page);
+  await expect(page.getByTestId('fm-roster-qty-358')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-1707')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
 
   await tabs.nth(0).click();
   await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[0]));
   await expectSelectedTab(page, 0);
-  await expectCandidateBadgeState(page, 0);
+  await expectNoCandidateState(page);
 
   await tabs.nth(0).focus();
   await page.keyboard.press('End');
-  await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[1]));
-  await expect(tabs.nth(1)).toBeFocused();
-  await expectSelectedTab(page, 1);
-  await expectCandidateBadgeState(page, 1);
+  await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[3]));
+  await expect(tabs.nth(3)).toBeFocused();
+  await expectSelectedTab(page, 3);
+  await expectNoCandidateState(page);
 
   await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[0]));
   await expect(tabs.nth(0)).toBeFocused();
   await expectSelectedTab(page, 0);
-  await expectCandidateBadgeState(page, 0);
 
   await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[1]));
-  await expect(tabs.nth(1)).toBeFocused();
-  await expectSelectedTab(page, 1);
+  await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[3]));
+  await expect(tabs.nth(3)).toBeFocused();
+  await expectSelectedTab(page, 3);
 
   await page.keyboard.press('ArrowUp');
-  await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[0]));
-  await expect(tabs.nth(0)).toBeFocused();
-  await expectSelectedTab(page, 0);
-  await expectCandidateBadgeState(page, 0);
+  await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[2]));
+  await expect(tabs.nth(2)).toBeFocused();
+  await expectSelectedTab(page, 2);
 
   await page.keyboard.press('ArrowDown');
-  await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[1]));
-  await expect(tabs.nth(1)).toBeFocused();
-  await expectSelectedTab(page, 1);
-  await expectCandidateBadgeState(page, 1);
+  await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[3]));
+  await expect(tabs.nth(3)).toBeFocused();
+  await expectSelectedTab(page, 3);
 
   await page.keyboard.press('Home');
   await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[0]));
   await expect(tabs.nth(0)).toBeFocused();
   await expectSelectedTab(page, 0);
-  await expectCandidateBadgeState(page, 0);
 
-  const openCandidate = page.getByTestId(`fm-open-candidate-${TARGET_ROUTE_ID}`);
-  await openCandidate.focus();
-  await page.keyboard.press('Enter');
+  await page.getByTestId('fm-tier-card-high').click();
   await expect(page).toHaveURL(tabUrlPattern(TARGET_ROUTE_ID));
-  await expectCandidateBadgeState(page, 2);
-  await expect(page.locator(`#formation-${TARGET_ROUTE_ID}`)).toBeFocused({ timeout: 10_000 });
-  await tabs.nth(0).focus();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(tabUrlPattern(IMPERIAL_ROUTE_IDS[0]));
-  await expectCandidateBadgeState(page, 0);
-  await expect(tabs.nth(0)).toBeFocused({ timeout: 10_000 });
+  await expectSelectedTab(page, 2);
+  await expect(page.getByTestId('fm-tier-card-high')).toBeFocused({ timeout: 10_000 });
 
   await openHash(directRoute(ROUTE_IDS[2]), { ready: `#formation-${ROUTE_IDS[2]}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
@@ -317,7 +319,7 @@ test('波兰第 4 条候选直达、两个旧锚点单向 replace、正式双签
   await expect(page.locator('[aria-current="step"]')).toContainText('城堡时代');
 });
 
-test('波兰候选与原劲弩路线单位资料回焦、混编 PK 与持续生产实点解码和产出（双宽双主题）', async ({ page, openHash }) => {
+test('波兰高金与原劲弩路线单位资料回焦、混编 PK 与持续生产实点解码和产出（双宽双主题）', async ({ page, openHash }) => {
   test.setTimeout(600_000);
   for (const viewport of FUNCTION_MATRIX) {
     for (const theme of THEMES) {
@@ -349,7 +351,7 @@ test('波兰候选与原劲弩路线单位资料回焦、混编 PK 与持续生�
   }
 });
 
-test('波兰帝王三签长名在 7 个宽度双主题完整换行、无横滚无截断且热区达到 44×44', async ({ page, openHash }) => {
+test('波兰帝王四签长名在 7 个宽度双主题完整换行、无横滚无截断且热区达到 44×44', async ({ page, openHash }) => {
   test.setTimeout(420_000);
   for (const width of RESPONSIVE_WIDTHS) {
     for (const theme of THEMES) {
@@ -361,10 +363,9 @@ test('波兰帝王三签长名在 7 个宽度双主题完整换行、无横滚�
         waitFonts: true,
       });
       const result = page.getByTestId('formations-result');
-      await expect(result.getByRole('tab')).toHaveCount(2);
+      await expect(result.getByRole('tab')).toHaveCount(4);
       await expectSelectedTab(page, 2);
-      await expectCandidateBadgeState(page, 2);
-      await expect(page.getByTestId('formation-route-panel').locator('.fm-pill-candidate')).toHaveText('候选路线');
+      await expectNoCandidateState(page);
       await expect(page.locator('.fm-weakness-text')).toHaveText(TARGET_WEAKNESS);
       expect(await visibleTextProblems(page), `${label} 文本完整无裁切`).toEqual([]);
       await expectNoHorizontalOverflow(page, `${label} 阵容页无横向溢出`);

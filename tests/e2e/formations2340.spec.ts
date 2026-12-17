@@ -349,6 +349,67 @@ test('拜占庭零金低档正式可用且高金诚实未收录', async ({ page,
   await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
 });
 
+test('第 2 批日本高金同档双选与高棉断金同档双选三档联动', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+  await openHash('/formations?civ=Japanese&age=4', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.locator('[data-testid^="fm-tier-card-"]')).toHaveCount(3);
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-high')).toContainText('冠军剑士＋劲弩手');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('长戟兵＋精锐掷矛手');
+
+  await page.getByTestId('fm-tier-card-high').click();
+  await expect(page).toHaveURL(/route=japanese-champion-arbalester/);
+  await expect(page).not.toHaveURL(/pick=/);
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  const japaneseChoices = page.locator('.fm-choice-inline .ux-choice');
+  await expect(japaneseChoices).toHaveCount(2);
+  await expect(japaneseChoices.nth(0)).toContainText('劲弩手');
+  await expect(japaneseChoices.nth(1)).toContainText('重装骑射手');
+  await expect(page.getByTestId('fm-roster-qty-567')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-492')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('975 金');
+
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/route=japanese-champion-arbalester&pick=474/);
+  await expect(page.getByTestId('fm-roster-qty-567')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-474')).toContainText('15 名');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(/route=japanese-halberdier-skirmisher-zero-gold/);
+  await expect(page).not.toHaveURL(/pick=/);
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+
+  await openHash('/formations?civ=Khmer&age=4', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'dark' });
+  await expect(page.getByTestId('fm-tier-card-high')).toContainText('精锐象兵＋重型弩炮');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('长戟兵＋翼骑兵');
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(/route=khmer-halberdier-trash-zero-gold/);
+  await expect(page).not.toHaveURL(/pick=/);
+  const khmerChoices = page.locator('.fm-choice-inline .ux-choice');
+  await expect(khmerChoices).toHaveCount(2);
+  await expect(khmerChoices.nth(0)).toContainText('翼骑兵');
+  await expect(khmerChoices.nth(1)).toContainText('精锐掷矛手');
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-441')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/route=khmer-halberdier-trash-zero-gold&pick=6/);
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+
+  await page.getByTestId('fm-tier-card-high').click();
+  await expect(page).toHaveURL(/route=khmer-elephant-heavy-scorpion/);
+  await expect(page).not.toHaveURL(/pick=/);
+  await expect(page.getByTestId('fm-roster-qty-1134')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-542')).toContainText('15 名');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('旧 k、tier、roster 静默剥离且与真实坏参隔离', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash('/formations?civ=Chinese&age=4&k=2&tier=high&roster=559:10,546:8,331:12', { ready: '[data-testid="fm-gold-tiers-panel"]' });

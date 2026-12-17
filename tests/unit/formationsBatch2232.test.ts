@@ -210,6 +210,9 @@ describe('兵种职责固定配比核心标杆算例与边界核验', () => {
     };
     expect(alloc([359, 588])).toEqual([24, 6]);
     expect(alloc([41, 588, 6])).toEqual([12, 6, 12]);
+    expect(alloc([1134, 542])).toEqual([15, 15]);
+    expect(alloc([1706, 5, 1709])).toEqual([14, 14, 2]);
+    expect(alloc([330, 588, 6])).toEqual([12, 6, 12]);
     expect(alloc([559, 546, 331])).toEqual([14, 14, 2]);
     expect(alloc([441, 5, 36])).toEqual([14, 14, 2]);
     expect(alloc([2706, 331])).toEqual([28, 2]);
@@ -411,8 +414,8 @@ describe('兵种职责固定配比核心标杆算例与边界核验', () => {
   });
 });
 
-describe('全库 56 文明 301 完整组不变量扫描', () => {
-  it('全部 301 完整组 × 4 场景：整数和、千分比、原行序、快算 vs evaluateTrainTotal 0 偏差、三工具编解码 0 失败', async () => {
+describe('全库 56 文明 315 完整组不变量扫描', () => {
+  it('全部 315 完整组 × 4 场景：整数和、千分比、原行序、快算 vs evaluateTrainTotal 0 偏差、三工具编解码 0 失败', async () => {
     expect(civFormationContent.length).toBe(56);
     let groups = 0;
     let cases = 0;
@@ -494,8 +497,8 @@ describe('全库 56 文明 301 完整组不变量扫描', () => {
       }
     }
 
-    expect(groups).toBe(301);
-    expect(cases).toBe(1204);
+    expect(groups).toBe(315);
+    expect(cases).toBe(1260);
     expect(civs.length).toBe(56);
   }, 30000);
 });
