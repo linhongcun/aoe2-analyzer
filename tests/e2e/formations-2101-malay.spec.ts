@@ -175,7 +175,7 @@ async function expectRouteState(page: Page, index: number, focused = false, expe
   }
   const visibleIndex = IMPERIAL_ROUTES.findIndex((item) => item.id === route.id);
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(3);
   for (const [tabIndex, item] of IMPERIAL_ROUTES.entries()) {
     await expect(tabs.nth(tabIndex).locator('.formation-tab-title')).toHaveText(item.title);
     await expect(tabs.nth(tabIndex)).toHaveAttribute('aria-controls', `formation-panel-${item.id}`);
@@ -323,17 +323,23 @@ test('马来三条正式路线旧锚点单向落地、封建默认入口、帝�
   await page.keyboard.press('ArrowRight');
   await expectRouteState(page, 2, true, true, true);
   await page.keyboard.press('ArrowRight');
+  await expect(page).toHaveURL(tabUrlPattern('malay-elephant-skirmisher-halb-arb'));
+  await expect(tabs.nth(2)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expectRouteState(page, 1, true, true, true);
   await page.keyboard.press('ArrowLeft');
-  await expectRouteState(page, 2, true, true, true);
+  await expect(page).toHaveURL(tabUrlPattern('malay-elephant-skirmisher-halb-arb'));
+  await expect(tabs.nth(2)).toBeFocused();
   await page.keyboard.press('Home');
   await expectRouteState(page, 1, true, true, true);
   await page.keyboard.press('End');
-  await expectRouteState(page, 2, true, true, true);
+  await expect(page).toHaveURL(tabUrlPattern('malay-elephant-skirmisher-halb-arb'));
+  await expect(tabs.nth(2)).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expectRouteState(page, 1, true, true, true);
-  await page.keyboard.press('ArrowDown');
   await expectRouteState(page, 2, true, true, true);
+  await page.keyboard.press('ArrowDown');
+  await expect(page).toHaveURL(tabUrlPattern('malay-elephant-skirmisher-halb-arb'));
+  await expect(tabs.nth(2)).toBeFocused();
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 });
 

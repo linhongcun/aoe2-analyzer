@@ -98,11 +98,12 @@ describe('Wu halberdier-arbalester anti-cavalry formation', () => {
       'wu-ranged-by-opponent',
       'wu-jian-heiguang-frontline',
       'wu-halberdier-arbalester',
+      'wu-halberdier-onager-ranged',
       'wu-feudal-archers',
       'wu-castle-crossbowmen',
     ]);
-    expect(wu.routes.map((route) => route.age)).toEqual([4, 4, 4, 2, 3]);
-    expect(wu.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(wu.routes.map((route) => route.age)).toEqual([4, 4, 4, 4, 2, 3]);
+    expect(wu.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(ranged).toEqual(BASELINE_WU_ROUTES[0]);
     expect(frontline).toEqual(BASELINE_WU_ROUTES[1]);
     expect(halbArb).toEqual({

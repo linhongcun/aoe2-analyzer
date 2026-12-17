@@ -252,15 +252,25 @@ test('候选路线零高亮、切回正式路线与 n 低于新下限回退默�
   await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
   await expect(page.locator('.fm-pill-candidate')).toHaveCount(0);
 
-  await openHash('/formations?civ=Gurjaras&age=4&route=gurjaras-camel-elephant-archer', {
+  await openHash('/formations?civ=Incas&age=4&route=incas-champi-candidate', {
     ready: '[data-testid="fm-gold-tiers-panel"]',
     viewport: DESKTOP,
     theme: 'light',
   });
   await expect(page.locator('[data-testid^="fm-tier-card-"][aria-pressed="true"]')).toHaveCount(0);
   await page.getByTestId('fm-tier-card-balanced').click();
-  await expect(page).toHaveURL(/route=gurjaras-hussar-elephant-archer/);
+  await expect(page).toHaveURL(/route=incas-kamayuk-ranged-trebuchet/);
   await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+
+  await openHash('/formations?civ=Gurjaras&age=4&route=gurjaras-camel-elephant-archer', {
+    ready: '[data-testid="fm-gold-tiers-panel"]',
+    viewport: DESKTOP,
+    theme: 'light',
+  });
+  await expect(page.locator('.fm-pill-candidate')).toHaveCount(0);
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('天然缺档');
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-disabled', 'true');
 
   await openHash('/formations?civ=Malay&age=4&route=malay-two-handed-swordsman-sustain&n=1', {
     ready: '[data-testid="fm-gold-tiers-panel"]',

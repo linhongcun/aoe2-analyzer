@@ -101,7 +101,7 @@ test('孟加拉双象新旧入口单向落地、双路线切换与 51 字短板�
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Bengalis&route=${ROUTE_ID}$`));
       const result = page.getByTestId('formations-result');
       const tabs = result.getByRole('tab');
-      await expect(tabs).toHaveCount(2);
+      await expect(tabs).toHaveCount(3);
       await expect(tabs.nth(0)).toContainText('零粮精锐战车（近远双态）＋轻型骑兵');
       await expect(tabs.nth(1)).toContainText('大乘双象：精锐象兵＋精锐骑象射手');
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');

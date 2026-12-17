@@ -22,6 +22,7 @@ const BASELINE_STEPPE: CivFormationRoute = {
   title: '草原枪／翼骑配骆驼投石机',
   age: 4,
   units: { core: [1923], choices: [[1372], [441]] },
+  techs: [1007],
   weakness: STEPPE_WEAKNESS,
 
   playbook: 'imperial-main-force',
@@ -66,16 +67,18 @@ describe('Khitans liaodao rocket-cart or skirmisher formation', () => {
     expect(khitans.routes.map((route) => route.id)).toEqual([
       'khitans-steppe-mounted-trebuchet',
       'khitans-liaodao-rocket-cart',
+      'khitans-pikeman-skirmisher-hussar-zero-gold',
       'khitans-feudal-scouts',
       'khitans-castle-cavalry-archers',
     ]);
-    expect(khitans.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(khitans.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(steppe).toEqual(BASELINE_STEPPE);
     expect(liaodao).toEqual({
       id: LIAODAO_ID,
       title: LIAODAO_TITLE,
       age: 4,
       units: { core: [1922], choices: [[1907], [6]] },
+      techs: [1006],
       weakness: LIAODAO_WEAKNESS,
 
       playbook: 'imperial-main-force',
@@ -85,7 +88,7 @@ describe('Khitans liaodao rocket-cart or skirmisher formation', () => {
 });
     expect([LIAODAO_TITLE.length, LIAODAO_WEAKNESS.length]).toEqual([18, 49]);
     expect('buildings' in liaodao).toBe(false);
-    expect('techs' in liaodao).toBe(false);
+    expect(liaodao.techs).toEqual([1006]);
     expect('candidate' in liaodao).toBe(false);
   });
 
@@ -97,7 +100,9 @@ describe('Khitans liaodao rocket-cart or skirmisher formation', () => {
       [{ id: 1907, zh: '重型火箭推车', href: '/unit/1907?civ=Khitans' }],
       [{ id: 6, zh: '精锐掷矛手', href: '/unit/6?civ=Khitans' }],
     ]);
-    expect(liaodao.supportEntities).toEqual([]);
+    expect(liaodao.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
+      { id: 1006, kind: 'tech', zh: '札甲', href: '/tech/1006?civ=Khitans' },
+    ]);
     expect(liaodao.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 

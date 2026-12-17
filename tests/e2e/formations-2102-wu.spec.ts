@@ -133,7 +133,7 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
 
 async function expectTabOrder(page: Page): Promise<void> {
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(3);
+  await expect(tabs).toHaveCount(4);
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(RANGED_ROUTE.title);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(FRONTLINE_ROUTE.title);
   await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText(HALB_ARB_ROUTE.title);
@@ -253,23 +253,30 @@ async function expectFocusedSelectedTab(page: Page, route: WuRoute): Promise<voi
 
 async function exerciseKeyboardTabs(page: Page): Promise<void> {
   const tabs = page.getByTestId('formations-result').getByRole('tab');
+  const highUrl = /#\/formations\?civ=Wu&age=4&route=wu-halberdier-onager-ranged$/;
   await tabs.nth(0).focus();
   await page.keyboard.press('ArrowRight');
   await expectFocusedSelectedTab(page, FRONTLINE_ROUTE);
   await page.keyboard.press('ArrowRight');
   await expectFocusedSelectedTab(page, HALB_ARB_ROUTE);
   await page.keyboard.press('ArrowRight');
+  await expect(page).toHaveURL(highUrl);
+  await expect(tabs.nth(3)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expectFocusedSelectedTab(page, RANGED_ROUTE);
   await page.keyboard.press('ArrowLeft');
-  await expectFocusedSelectedTab(page, HALB_ARB_ROUTE);
+  await expect(page).toHaveURL(highUrl);
+  await expect(tabs.nth(3)).toBeFocused();
   await page.keyboard.press('Home');
   await expectFocusedSelectedTab(page, RANGED_ROUTE);
   await page.keyboard.press('End');
-  await expectFocusedSelectedTab(page, HALB_ARB_ROUTE);
+  await expect(page).toHaveURL(highUrl);
+  await expect(tabs.nth(3)).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expectFocusedSelectedTab(page, FRONTLINE_ROUTE);
-  await page.keyboard.press('ArrowDown');
   await expectFocusedSelectedTab(page, HALB_ARB_ROUTE);
+  await page.keyboard.press('ArrowDown');
+  await expect(page).toHaveURL(highUrl);
+  await expect(tabs.nth(3)).toBeFocused();
 }
 
 async function expectEntityRoundTrip(

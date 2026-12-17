@@ -190,6 +190,15 @@ test('帝王三档整卡入口：无嵌套控件，缺档诚实禁用且仍可�
   await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('fm-tier-card-balanced')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-low')).not.toHaveAttribute('aria-disabled', 'true');
+
+  await openHash('/formations?civ=Gurjaras&age=4&route=gurjaras-camel-elephant-archer', {
+    ready: '[data-testid="fm-tier-card-high"]',
+    viewport: DESKTOP,
+    theme: 'light',
+  });
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-balanced')).not.toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-disabled', 'true');
 });
 

@@ -71,14 +71,16 @@ describe('Mapuche imperial Bolas Rider hold formation', () => {
       'mapuche-kona-bolas',
       'mapuche-kona-slinger',
       'mapuche-imperial-bolas-hold',
+      'mapuche-halberdier-skirmisher-zero-gold',
       'mapuche-feudal-archers',
     ]);
-    expect(mapuche.routes.map((route) => route.age)).toEqual([3, 3, 4, 2]);
-    expect(mapuche.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(mapuche.routes.map((route) => route.age)).toEqual([3, 3, 4, 4, 2]);
+    expect(mapuche.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(mapuche.routes.map((route) => [route.buildings, route.techs])).toEqual([
       [undefined, undefined],
       [undefined, undefined],
-      [undefined, undefined],
+      [undefined, [1379, 1380]],
+      [undefined, [1379]],
       [undefined, undefined],
     ]);
     expect(konaBolas).toEqual({
@@ -106,6 +108,7 @@ describe('Mapuche imperial Bolas Rider hold formation', () => {
       title: IMPERIAL_TITLE,
       age: 4,
       units: { core: [2571], choices: [[359], [2568]] },
+      techs: [1379, 1380],
       weakness: IMPERIAL_WEAKNESS,
 
       playbook: 'imperial-main-force',
@@ -124,7 +127,10 @@ describe('Mapuche imperial Bolas Rider hold formation', () => {
       [{ id: 359, zh: '长戟兵', href: '/unit/359?civ=Mapuche' }],
       [{ id: 2568, zh: '精锐科那', href: '/unit/2568?civ=Mapuche' }],
     ]);
-    expect(imperial.supportEntities).toEqual([]);
+    expect(imperial.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
+      { id: 1379, kind: 'tech', zh: '突袭', href: '/tech/1379?civ=Mapuche' },
+      { id: 1380, kind: 'tech', zh: '布图马普', href: '/tech/1380?civ=Mapuche' },
+    ]);
     expect(imperial.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 
