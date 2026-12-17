@@ -1,4 +1,4 @@
-import type { EcoPayoffConfig, EcoPayoffResult } from '../../domain/ecoPayoff';
+import type { EcoPayoffConfig, EcoPayoffResult, PayoffResource } from '../../domain/ecoPayoff';
 import type { ProductionContext } from '../../domain/production';
 import { fmtClock } from '../../domain/realCost';
 import type { Tech } from '../../domain/types';
@@ -211,4 +211,33 @@ export function parseWorkerCount(raw: string): number | null {
   if (!/^\d+$/.test(raw)) return null;
   const n = Number(raw);
   return Number.isSafeInteger(n) && n >= 0 && n <= 200 ? n : null;
+}
+
+export interface PartitionedPayoffResources {
+  visible: PayoffResource[];
+  idle: PayoffResource[];
+}
+
+export function partitionPayoffResources(resources: readonly PayoffResource[]): PartitionedPayoffResources {
+  const gained: PayoffResource[] = [];
+  const activeZero: PayoffResource[] = [];
+  const idle: PayoffResource[] = [];
+  for (const r of resources) {
+    if (r.gain > 0 || r.gainPerMinute > 0) {
+      gained.push(r);
+    } else if (r.workers > 0 || r.beforeIncome > 0 || r.afterIncome > 0) {
+      activeZero.push(r);
+    } else {
+      idle.push(r);
+    }
+  }
+  return { visible: [...gained, ...activeZero], idle };
+}
+
+export function hasPositiveResourceGain(resource: Pick<PayoffResource, 'gain'>): boolean {
+  return resource.gain > ZERO_EPS;
+}
+
+export function hasSingleRateChange(resource: Pick<PayoffResource, 'beforeRate' | 'afterRate'>): boolean {
+  return Math.abs(resource.afterRate - resource.beforeRate) > ZERO_EPS;
 }

@@ -1,7 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadCore, loadTrees } from '../../src/data';
 import { calculateConstruction, DEFAULT_CONSTRUCTION, type ConstructionConfig } from '../../src/domain/construction';
-import { calculateEcoPayoff, DEFAULT_PAYOFF, payoffAvailable, type EcoPayoffConfig } from '../../src/domain/ecoPayoff';
+import {
+  calculateEcoPayoff,
+  DEFAULT_PAYOFF,
+  payoffAvailable,
+  type EcoPayoffConfig,
+  type PayoffResource,
+} from '../../src/domain/ecoPayoff';
 import type { ProductionContext } from '../../src/domain/production';
 import {
   durationBarPercent,
@@ -20,6 +26,9 @@ import {
   findMissingPrereqTechs,
   fmtFixed2,
   formatEcoParseError,
+  hasPositiveResourceGain,
+  hasSingleRateChange,
+  partitionPayoffResources,
   parseWorkerCount,
 } from '../../src/features/ecoPayoff/ecoPayoffFormat';
 
@@ -117,6 +126,94 @@ describe('经济科技收益界面格式化与窗口判定', () => {
     expect(parseWorkerCount('201')).toBeNull();
     expect(parseWorkerCount('-1')).toBeNull();
     expect(fmtFixed2(-0)).toBe('0.00');
+  });
+
+  it('资源分组排序、同档稳定、全空全满、仅每分钟为正、零人有收入、极小值与原数组不变', () => {
+    const rDefault = calculateEcoPayoff(ctx, ecoPlan());
+    const pDefault = partitionPayoffResources(rDefault.resources);
+    expect(pDefault.visible.map((r) => r.key)).toEqual(['Wood']);
+    expect(pDefault.idle.map((r) => r.key)).toEqual(['Food', 'Gold', 'Stone']);
+    expect(rDefault.resources.map((r) => r.key)).toEqual(['Food', 'Wood', 'Gold', 'Stone']);
+    expect(hasPositiveResourceGain(pDefault.visible[0]!)).toBe(true);
+    expect(hasSingleRateChange(pDefault.visible[0]!)).toBe(true);
+    expect(hasSingleRateChange(pDefault.idle[0]!)).toBe(false);
+
+    // 混合有增量 + 零增量，且同档保持食、木、金、石稳定
+    const rMix = calculateEcoPayoff(
+      ctx,
+      ecoPlan({ target: 55, workers: { Food: '12', Wood: '10', Gold: '6', Stone: '0' } }),
+    );
+    const pMix = partitionPayoffResources(rMix.resources);
+    expect(pMix.visible.map((r) => r.key)).toEqual(['Gold', 'Food', 'Wood']);
+    expect(pMix.idle.map((r) => r.key)).toEqual(['Stone']);
+    expect(hasPositiveResourceGain(pMix.visible[0]!)).toBe(true);
+    expect(hasPositiveResourceGain(pMix.visible[1]!)).toBe(false);
+
+    // 全员有人零增量与无人采集但受目标科技影响（双刃斧 0 木 / 大干道 0 金）
+    const rNoGain = calculateEcoPayoff(ctx, ecoPlan({ workers: { Food: '10', Wood: '0', Gold: '0', Stone: '0' } }));
+    const pNoGain = partitionPayoffResources(rNoGain.resources);
+    expect(pNoGain.visible.map((r) => r.key)).toEqual(['Food']);
+    expect(pNoGain.idle.map((r) => r.key)).toEqual(['Wood', 'Gold', 'Stone']);
+    expect(hasSingleRateChange(pNoGain.idle.find((r) => r.key === 'Wood')!)).toBe(true);
+
+    const rGtr = calculateEcoPayoff(
+      ctx,
+      ecoPlan({ civ: 'Hindustanis', age: 3, target: 506, workers: { Food: '10', Wood: '10', Gold: '0', Stone: '0' } }),
+    );
+    const pGtr = partitionPayoffResources(rGtr.resources);
+    expect(pGtr.visible.map((r) => r.key)).toEqual(['Food', 'Wood']);
+    expect(pGtr.idle.map((r) => r.key)).toEqual(['Gold', 'Stone']);
+    expect(hasSingleRateChange(pGtr.idle.find((r) => r.key === 'Gold')!)).toBe(true);
+
+    // 研究尚未完成：仅每分钟增量为正仍排首位，期内累计 0.00 不加正收益强调色
+    const rShort = calculateEcoPayoff(
+      ctx,
+      ecoPlan({ minutes: '0.3', workers: { Food: '10', Wood: '10', Gold: '0', Stone: '0' } }),
+    );
+    const pShort = partitionPayoffResources(rShort.resources);
+    expect(pShort.visible.map((r) => r.key)).toEqual(['Wood', 'Food']);
+    expect(pShort.visible[0]!.gainPerMinute).toBeGreaterThan(0);
+    expect(pShort.visible[0]!.gain).toBe(0);
+    expect(hasPositiveResourceGain(pShort.visible[0]!)).toBe(false);
+
+    // 全空与全满
+    const rZero = calculateEcoPayoff(ctx, ecoPlan({ workers: { Food: '0', Wood: '0', Gold: '0', Stone: '0' } }));
+    const pZero = partitionPayoffResources(rZero.resources);
+    expect(pZero.visible).toEqual([]);
+    expect(pZero.idle.map((r) => r.key)).toEqual(['Food', 'Wood', 'Gold', 'Stone']);
+
+    const rFull = calculateEcoPayoff(ctx, ecoPlan({ workers: { Food: '8', Wood: '10', Gold: '6', Stone: '4' } }));
+    const pFull = partitionPayoffResources(rFull.resources);
+    expect(pFull.visible.map((r) => r.key)).toEqual(['Wood', 'Food', 'Gold', 'Stone']);
+    expect(pFull.idle).toEqual([]);
+
+    // 合成样例：零人但有收入、多项有增量同档保序、极小值判定、输入冻结不被原地改动
+    const makeRes = (key: PayoffResource['key'], patch: Partial<PayoffResource> = {}): PayoffResource => ({
+      key,
+      workers: 0,
+      beforeRate: 0.3,
+      afterRate: 0.3,
+      beforeIncome: 0,
+      afterIncome: 0,
+      gainPerMinute: 0,
+      gain: 0,
+      cost: 0,
+      ...patch,
+    });
+    const synthetic = Object.freeze([
+      makeRes('Food', { workers: 0, beforeIncome: 12, afterIncome: 12 }),
+      makeRes('Wood', { workers: 0, afterRate: 0.3 + 1e-12 }),
+      makeRes('Gold', { workers: 1, gain: 1e-12, afterRate: 0.3 + 1e-8 }),
+      makeRes('Stone', { workers: 2, gain: 1e-8, gainPerMinute: 0.5 }),
+    ]);
+    const pSyn = partitionPayoffResources(synthetic);
+    expect(pSyn.visible.map((r) => r.key)).toEqual(['Gold', 'Stone', 'Food']);
+    expect(pSyn.idle.map((r) => r.key)).toEqual(['Wood']);
+    expect(synthetic.map((r) => r.key)).toEqual(['Food', 'Wood', 'Gold', 'Stone']);
+    expect(hasPositiveResourceGain(synthetic[2]!)).toBe(false);
+    expect(hasPositiveResourceGain(synthetic[3]!)).toBe(true);
+    expect(hasSingleRateChange(synthetic[1]!)).toBe(false);
+    expect(hasSingleRateChange(synthetic[2]!)).toBe(true);
   });
 });
 

@@ -23,7 +23,7 @@ import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { hashShareUrl, makeFieldHint, ManualShareLink, ToolFooter, ToolGrid, useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
-import { analyzePayoffWindow, findMissingPrereqTechs } from './ecoPayoffFormat';
+import { analyzePayoffWindow, findMissingPrereqTechs, partitionPayoffResources } from './ecoPayoffFormat';
 import { EcoPayoffResult } from './EcoPayoffResult';
 import { EcoPayoffStepper } from './EcoPayoffStepper';
 import { EcoPayoffTechsCard } from './EcoPayoffTechsCard';
@@ -49,6 +49,7 @@ export default function EcoPayoff() {
   const location = useLocation();
   const navigate = useNavigate();
   const decoded = useMemo(() => decodeEcoPayoff(location.search), [location.search]);
+  const [editId, setEditId] = useState(0);
 
   const { copy: copyLink, status, manualLink, reset: resetShare } = useShareLink({
     stateKey: JSON.stringify([location.key, location.search, decoded.config]),
@@ -89,22 +90,32 @@ export default function EcoPayoff() {
     );
   }
 
-  const write = (config: EcoPayoffConfig) => {
+  const write = (config: EcoPayoffConfig, isInternalEdit = false) => {
+    const nextEditId = editId + 1;
+    setEditId(nextEditId);
     resetShare();
-    navigate({ pathname: '/eco-payoff', search: '?' + encodeEcoPayoff(config) }, { replace: true });
+    navigate(
+      { pathname: '/eco-payoff', search: '?' + encodeEcoPayoff(config) },
+      { replace: true, state: isInternalEdit ? { ecoEditId: nextEditId } : null },
+    );
   };
   const update = (config: EcoPayoffConfig) => {
-    if (!decoded.errors.length) write(config);
+    if (!decoded.errors.length) write(config, true);
   };
+  const isInternalEditNav =
+    editId > 0 &&
+    Boolean(location.state && typeof location.state === 'object' && (location.state as { ecoEditId?: unknown }).ecoEditId === editId);
 
   return (
     <EcoPayoffBody
       ctx={context}
       config={decoded.config}
       parseErrors={decoded.errors}
+      navToken={`${location.key}|${location.search}`}
+      isInternalEditNav={isInternalEditNav}
       update={update}
       reset={() => {
-        write({ ...DEFAULT_PAYOFF, workers: { ...DEFAULT_PAYOFF.workers } });
+        write({ ...DEFAULT_PAYOFF, workers: { ...DEFAULT_PAYOFF.workers } }, false);
         requestAnimationFrame(() => focusElementById('eco-civ'));
       }}
       copy={() => copyLink(() => hashShareUrl('/eco-payoff', encodeEcoPayoff(decoded.config)))}
@@ -113,27 +124,30 @@ export default function EcoPayoff() {
   );
 }
 
-function EcoPayoffBody({
-  ctx,
-  config,
-  parseErrors,
-  update,
-  reset,
-  copy,
-  shared,
-}: {
+interface EcoPayoffBodyProps {
   ctx: ProductionContext;
   config: EcoPayoffConfig;
   parseErrors: string[];
+  navToken: string;
+  isInternalEditNav: boolean;
   update: (c: EcoPayoffConfig) => void;
   reset: () => void;
   copy: () => Promise<unknown>;
   shared: { text: string; link: string } | null;
-}) {
+}
+
+function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, update, reset, copy, shared }: EcoPayoffBodyProps) {
   const isNarrow = useMediaQuery('(max-width: 900px)');
   const [techsOpenOverride, setTechsOpenOverride] = useState<boolean | null>(null);
+  const [idleRatesOpen, setIdleRatesOpen] = useState(false);
+  const [observedNav, setObservedNav] = useState(navToken);
   const [lastEdited, setLastEdited] = useState<FocusOrigin | null>(null);
   const manualRef = useRef<HTMLDivElement>(null);
+
+  if (observedNav !== navToken) {
+    setObservedNav(navToken);
+    if (!isInternalEditNav) setIdleRatesOpen(false);
+  }
 
   useEffect(() => {
     if (!shared?.link) return;
@@ -192,6 +206,10 @@ function EcoPayoffBody({
   }
 
   const analysis = analyzePayoffWindow(result, config.minutes);
+  const idleResourceCount = partitionPayoffResources(result.resources).idle.length;
+  if (idleRatesOpen && errors.length === 0 && idleResourceCount === 0) {
+    setIdleRatesOpen(false);
+  }
   const relatedLinks = civAgeRelatedItems('/production', '持续生产工具', config.civ, config.age, !locked);
 
   const applyEdit = (next: EcoPayoffConfig, origin: FocusOrigin) => {
@@ -201,6 +219,7 @@ function EcoPayoffBody({
 
   const handleReset = () => {
     setLastEdited(null);
+    setIdleRatesOpen(false);
     reset();
   };
 
@@ -456,6 +475,8 @@ function EcoPayoffBody({
           hasInvalidKnown={hasInvalidKnown}
           hasNoTargets={!hasAnySelectableTarget}
           firstFieldErrorId={firstFieldErrorId}
+          idleRatesOpen={idleRatesOpen}
+          onToggleIdleRates={() => setIdleRatesOpen((open) => !open)}
           returnLabel={lastEdited ? '返回刚改的条件' : '返回采集人数'}
           onReturnToInput={handleReturnToInput}
           onReset={handleReset}
