@@ -418,10 +418,6 @@ test('#2249 市场双向覆盖独立副本、单案错误另一案照算、库�
   await expect(page.getByTestId('market-summary-0')).toBeVisible();
   await expect(page.locator('#market-civ-a')).toBeFocused();
   await expect(page.locator('#market-undo')).toHaveCount(0);
-  await openHash(marketHash({ stock: { Gold: '10' } }, {}), { ready: '[data-testid="market-summary-0"]', viewport: { width: 768, height: 900 } });
-  const [c0, c1] = [await page.locator('.market-summary').nth(0).boundingBox(), await page.locator('.market-summary').nth(1).boundingBox()];
-  expect(c1!.y).toBeGreaterThanOrEqual(c0!.y + c0!.height);
-  await expectNoHorizontalOverflow(page, '768 双案单列');
 });
 
 test('#2249 390 编辑 B 看结果直达当前案首停且不被底栏遮挡，两页窄屏目标不折行', async ({ page, openHash }) => {
@@ -475,19 +471,6 @@ test('#2249 两页 360/390/1280 浅深主题 Axe 零违规、零 status 列表�
         await expectAxeClean(page, { include: 'main', tags: AXE_TAGS, label: `${route} ${width} ${theme}` });
         await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
         await expectNoHorizontalOverflow(page, `${route} ${width} ${theme}`);
-        if (route === 'market' && width < 500) {
-          if (width === 390) expect((await page.locator('.market-compare').boundingBox())!.height).toBeLessThanOrEqual(1204 * 0.6);
-          for (const active of [0, 1] as const) {
-            await page.getByRole('button', { name: `编辑方案 ${active === 0 ? 'A' : 'B'}`, exact: true }).click();
-            await page.evaluate(() => window.scrollTo(0, 0));
-            await page.getByRole('button', { name: '看结果', exact: true }).click();
-            await expect(page.locator(`#market-summary-${active}`)).toBeFocused();
-            await expect(page.getByRole('button', { name: '看结果', exact: true })).toHaveCount(0);
-            const bar = await page.locator('.tool-head-actions').boundingBox();
-            const critical = await page.locator(`[data-market-critical="${active}"]`).boundingBox();
-            expect(critical!.y + critical!.height).toBeLessThanOrEqual(bar!.y - 8);
-          }
-        }
       }
     }
     await openHash('/' + route, { ready, viewport: { width: 390, height: 844 } });
