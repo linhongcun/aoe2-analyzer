@@ -5,23 +5,25 @@ import { customBuildShareUrl } from './customBuildCodec';
 
 export function useSandboxResultSharing({
   shareQuery,
+  resultGeneration,
   isBfTrial,
   blocked,
   openingText,
 }: {
   readonly shareQuery: string;
+  readonly resultGeneration: number;
   readonly isBfTrial: boolean;
   readonly blocked: boolean;
   readonly openingText: string;
 }) {
   const share = useShareLink({
-    stateKey: shareQuery,
+    stateKey: `${shareQuery}:gen-${resultGeneration}`,
     maxLength: 1000,
     successMessage: isBfTrial ? '已复制黑森林 1v1 单局样本试算。' : '已复制方案链接。',
     failureMessage: isBfTrial ? '未能自动复制黑森林 1v1 单局试算链接。请从下方文本框复制完整链接。' : '未能自动复制。请从下方文本框复制完整链接。',
   });
   const openingTextShare = useShareLink({
-    stateKey: `${shareQuery}:opening-text`,
+    stateKey: `${shareQuery}:gen-${resultGeneration}:opening-text`,
     successMessage: '已复制开局清单。',
     failureMessage: '未能自动复制，请手动复制清单。',
     invalidMessage: '暂时无法生成清单，请重新生成方案。',

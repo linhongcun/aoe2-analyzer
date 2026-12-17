@@ -127,12 +127,8 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
   return (
     <section className="sbx-card sbx-res-card" aria-labelledby="sbx-res-heading" data-testid="sbx-resource-ledger">
       <div className="sbx-card-head">
-        <div>
-          <h4 id="sbx-res-heading">资源库存</h4>
-          <p className="sbx-card-sub">
-            {spendWindowZh} · 点资源核账（时刻 <span className="num nw">{formatSandboxClock(currentSec)}</span> 结算后）
-          </p>
-        </div>
+        <h4 id="sbx-res-heading">资源库存</h4>
+        <p className="sbx-card-sub">{spendWindowZh} · 点资源核账</p>
       </div>
 
       <div className="sbx-res-grid">

@@ -897,7 +897,9 @@
   font-size: var(--fs-sm);
 }
 #builds.pane .sbx-reading-shell .sbx-res-card .sbx-card-sub {
+  margin: 0;
   font-size: var(--fs-xs);
+  white-space: nowrap;
 }
 #builds.pane .sbx-reading-shell .sbx-res-grid {
   gap: 8px;
@@ -963,18 +965,6 @@
 #builds.pane .sbx-reading-shell .sbx-wait-slot {
   height: 44px;
   overflow: hidden;
-}
-
-@media (min-width: 721px) {
-  #builds.pane .sbx-reading-shell .sbx-res-card .sbx-card-head > div {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 8px;
-  }
-  #builds.pane .sbx-reading-shell .sbx-res-card .sbx-card-head .sbx-card-sub {
-    margin-top: 0;
-  }
 }
 
 @media (max-width: 960px) {
@@ -1183,8 +1173,8 @@
     gap: 3px;
   }
   #builds.pane .sbx-reading-shell .sbx-kpi-res-item .si {
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
   }
   #builds.pane .sbx-reading-shell .sbx-plan-bottomline {
     align-items: flex-start;

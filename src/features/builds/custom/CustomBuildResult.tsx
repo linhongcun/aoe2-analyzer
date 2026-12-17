@@ -250,7 +250,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     tailShareCopied,
     tailShareStatus,
     tailShareManualLink,
-  } = useSandboxResultSharing({ shareQuery, isBfTrial, blocked, openingText });
+  } = useSandboxResultSharing({ shareQuery, resultGeneration, isBfTrial, blocked, openingText });
 
   const handleEditClick = () => {
     reading.notifyEnterEdit();

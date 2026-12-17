@@ -159,6 +159,14 @@ export function SandboxBaseStage(props: Props) {
       ),
     [buildingSlots],
   );
+  const buildingSummary = useMemo(() => {
+    const parts = [
+      buildingTotals.pending > 0 ? `待建 ${fmtInt(buildingTotals.pending)}` : null,
+      buildingTotals.building > 0 ? `施工 ${fmtInt(buildingTotals.building)}` : null,
+      buildingTotals.done > 0 ? `已建成 ${fmtInt(buildingTotals.done)}` : null,
+    ].filter((part): part is string => part !== null);
+    return parts.length > 0 ? parts.join(' · ') : '待建 0 · 施工 0 · 已建成 0';
+  }, [buildingTotals]);
 
   const scoutUnitId = useMemo(() => (base.startingScoutCount > 0 ? resolveStartingScoutUnitId(goalCiv, core) : null), [base.startingScoutCount, goalCiv, core]);
   const unitSlots = useMemo<UnitSlot[]>(() => {
@@ -349,9 +357,7 @@ export function SandboxBaseStage(props: Props) {
               <Icon name="hammer" />
               建筑
             </h5>
-            <span className="sbx-entity-summary num nw">
-              待建 {fmtInt(buildingTotals.pending)} · 施工 {fmtInt(buildingTotals.building)} · 已建成 {fmtInt(buildingTotals.done)}
-            </span>
+            <span className="sbx-entity-summary num nw">{buildingSummary}</span>
           </div>
           <SandboxBuildingGrid slots={buildingSlots} core={core} growth={growth} />
         </div>

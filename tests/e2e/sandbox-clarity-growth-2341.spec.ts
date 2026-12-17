@@ -28,6 +28,7 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await expect(page.getByTestId('sbx-ms-first_unit')).toHaveCount(0);
     await expect(page.getByTestId('sbx-ms-end')).toContainText('末期分配');
     await expect(page.getByTestId('sbx-top-bottleneck-btn')).toHaveCount(1);
+    await expect(page.locator('.sbx-res-card .sbx-card-sub')).toHaveText('近 1 分钟 · 点资源核账');
 
     const tabBox = await page.getByTestId('sbx-reading-tabs').boundingBox();
     expect(tabBox!.width, '桌面三页签总宽').toBeLessThanOrEqual(436);
@@ -67,6 +68,8 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     expect(await documentHeight(page), '390×844 法兰克标准城堡动画页纵深').toBeLessThanOrEqual(2600);
     const mobileTabs = await page.getByTestId('sbx-reading-tabs').boundingBox();
     expect(mobileTabs!.height, '手机三页签仍单行').toBeLessThanOrEqual(44.5);
+    const allocIcon = await page.locator('.sbx-kpi-res-item .si').first().boundingBox();
+    expect(allocIcon?.width, '≤420px 末期分配资源图标').toBe(14);
     await expectNoHorizontalOverflow(page, '390 三页签页无横向溢出');
   });
 
@@ -83,6 +86,8 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await seekClock(page, '25:00');
 
     await expect(page.getByTestId('sbx-building-icon-grid')).toBeVisible();
+    await expect(page.locator('[data-testid="sbx-base-buildings"] .sbx-entity-summary')).toHaveText('施工 1 · 已建成 39');
+    await expect(page.locator('[data-testid="sbx-base-buildings"] .sbx-entity-summary'), '建筑汇总省略零值状态').not.toContainText('待建 0');
     expect(await page.locator('[data-testid="sbx-building-icon-grid"] img').count(), '建筑使用游戏图标').toBeGreaterThan(0);
     await expect(page.locator('[data-building-id="70"]')).toContainText('已建成');
     await expect(page.locator('[data-testid="sbx-base-army"] .sbx-entity-summary')).toContainText('已成军 17');
