@@ -8,18 +8,26 @@ import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers
 const TARGET_ID = 'china-chu-ko-nu';
 const SECOND_ID = 'china-fire-lancer-tower';
 const THIRD_ID = 'china-arbalest-zero-castle';
+const HIGH_ID = 'china-cavalier-chu-ko-nu';
+const LOW_ID = 'china-halberdier-skirmisher-zero-gold';
 const TARGET_TITLE = '精锐诸葛弩＋轻骑兵＋巨型投石机';
 const SECOND_TITLE = '前线大型箭塔＋驻扎精锐火矛兵＋轻型骑兵＋巨投';
 const THIRD_TITLE = '靶场满配劲弩';
+const HIGH_TITLE = '重装骑士＋精锐诸葛弩＋巨型投石机';
+const LOW_TITLE = '长戟兵＋精锐掷矛手';
 const WEAKNESS = '遇长戟护弓，留轻骑侧袭，补长戟守线，金足可换冠军。野战精锐火矛兵争木金。巨投少量拆防，PK 不带，生产另占一座城堡。';
 const SECOND_WEAKNESS = '中国没有手推炮和攻城技师，反制敌方火炮需要轻骑接近，受护卫与接敌条件限制';
 const THIRD_WEAKNESS = '劲弩手单轮对高远甲重骑输出弱于精锐诸葛弩，且缺少手推炮与攻城技师';
+const HIGH_WEAKNESS = '双金高耗，缺游侠、软甲与攻城技师；火箭术不强化诸葛弩';
+const LOW_WEAKNESS = '纯步兵缺机动切攻城器；免金仅指训练 0 金，升级费另计';
 const TARGET_ROUTE = `/formations?civ=Chinese&route=${TARGET_ID}`;
 const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
 const TARGET_URL = new RegExp(`#\\/formations\\?civ=Chinese&route=${TARGET_ID}$`);
 const TARGET_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${TARGET_ID}$`);
 const SECOND_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${SECOND_ID}$`);
 const THIRD_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${THIRD_ID}$`);
+const HIGH_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${HIGH_ID}$`);
+const LOW_TAB_URL = new RegExp(`#\\/formations\\?civ=Chinese&age=4&route=${LOW_ID}$`);
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 const INFANTRY_IDS = ['359', '567', '1903'];
@@ -49,6 +57,22 @@ const ROUTE_PANELS = [
     blockTitle: '现在出什么 · 必配主力',
     choices: 2,
     entityIds: [`formation-${THIRD_ID}-roster-unit-492`, `formation-${THIRD_ID}-roster-unit-546`],
+  },
+  {
+    id: HIGH_ID,
+    title: HIGH_TITLE,
+    weakness: HIGH_WEAKNESS,
+    blockTitle: '现在出什么 · 主力兵种',
+    choices: 0,
+    entityIds: [`formation-${HIGH_ID}-roster-unit-283`, `formation-${HIGH_ID}-roster-unit-559`, `formation-${HIGH_ID}-roster-unit-331`],
+  },
+  {
+    id: LOW_ID,
+    title: LOW_TITLE,
+    weakness: LOW_WEAKNESS,
+    blockTitle: '现在出什么 · 主力兵种',
+    choices: 0,
+    entityIds: [`formation-${LOW_ID}-roster-unit-359`, `formation-${LOW_ID}-roster-unit-6`],
   },
 ] as const;
 const [TARGET_PANEL] = ROUTE_PANELS;
@@ -172,10 +196,12 @@ async function expectNoClippedKeyText(page: Page, label: string): Promise<void> 
 
 async function expectTabOrder(page: Page): Promise<void> {
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(3);
+  await expect(tabs).toHaveCount(5);
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(TARGET_TITLE);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SECOND_TITLE);
   await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText(THIRD_TITLE);
+  await expect(tabs.nth(3).locator('.formation-tab-title')).toHaveText(HIGH_TITLE);
+  await expect(tabs.nth(4).locator('.formation-tab-title')).toHaveText(LOW_TITLE);
 }
 
 async function expectRoutePanel(page: Page, route: RoutePanel): Promise<void> {
@@ -264,6 +290,14 @@ test('中国诸葛弩旧锚点与中性入口落地、三路线独立结构与�
   await tabs.nth(2).click();
   await expect(page).toHaveURL(THIRD_TAB_URL);
   await expectRoutePanel(page, ROUTE_PANELS[2]);
+
+  await tabs.nth(3).click();
+  await expect(page).toHaveURL(HIGH_TAB_URL);
+  await expectRoutePanel(page, ROUTE_PANELS[3]);
+
+  await tabs.nth(4).click();
+  await expect(page).toHaveURL(LOW_TAB_URL);
+  await expectRoutePanel(page, ROUTE_PANELS[4]);
 
   await tabs.nth(0).click();
   await expect(page).toHaveURL(TARGET_TAB_URL);

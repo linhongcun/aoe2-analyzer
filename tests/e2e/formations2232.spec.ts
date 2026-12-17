@@ -11,8 +11,9 @@ test('法兰克帝王三档主流程：切高金 569+531、核费与 PK 落点�
 
   await expect(page.getByTestId('fm-tier-gold-high')).toContainText('1,500 金');
   await expect(page.getByTestId('fm-tier-gold-balanced')).toContainText('375 金');
-  await expect(page.getByTestId('fm-tier-card-low')).toContainText('暂未收录');
-  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('长戟兵＋轻型骑兵');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('0 金');
+  await expect(page.getByTestId('fm-tier-card-low')).not.toHaveAttribute('aria-disabled', 'true');
 
   await page.getByTestId('fm-tier-card-high').click();
   await expect(page).toHaveURL(/route=franks-paladin-skirmisher&pick=531/);

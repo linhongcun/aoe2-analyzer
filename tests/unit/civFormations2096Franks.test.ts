@@ -25,10 +25,11 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     title: '重装骑马弩＋轻骑',
     age: 4,
     units: { core: [2701, 546] },
+    techs: [1496],
     weakness: MOUNTED_CROSSBOW_WEAKNESS,
 
     playbook: 'imperial-main-force',
-    reviewIssue: 2096,
+    reviewIssue: 2344,
     goldTier: 'balanced',
   },
   {
@@ -90,10 +91,11 @@ describe('Franks paladin skirmisher or throwing axeman formation', () => {
       'franks-paladin-skirmisher',
       'franks-heavy-mounted-crossbow-light-cav',
       'franks-throwing-axeman-light-cav',
+      'franks-halberdier-light-cavalry-zero-gold',
       'franks-feudal-scouts',
       'franks-castle-knights',
     ]);
-    expect(franks.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(franks.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(paladin).toEqual({
       id: PALADIN_ID,
       title: PALADIN_TITLE,
@@ -105,9 +107,20 @@ describe('Franks paladin skirmisher or throwing axeman formation', () => {
       when: '有足够骑士与储金才点游侠，精矛压敌弓。枪阵厚且能承受双金和城堡队列再用掷斧替精矛，别两组叠加。',
       goldTier: 'balanced',
       choiceGoldTiers: ['balanced', 'high'],
-});
+    });
     expect(mountedCrossbow).toEqual(BASELINE_ROUTES[0]);
     expect(axeman).toEqual(BASELINE_ROUTES[1]);
+    expect(franks.routes.find((route) => route.id === 'franks-halberdier-light-cavalry-zero-gold')).toEqual({
+      id: 'franks-halberdier-light-cavalry-zero-gold',
+      title: '长戟兵＋轻型骑兵',
+      age: 4,
+      units: { core: [359, 546] },
+      weakness: '纯近战零远程，怕强弓与强步兵；免金仅指训练 0 金，升级费另计',
+      playbook: 'imperial-main-force',
+      when: '断金后长戟在前承伤、轻骑绕切攻城器；仍有圣物或市场金时优先保 25 金掷斧＋轻骑。',
+      reviewIssue: 2344,
+      goldTier: 'low',
+    });
     expect([PALADIN_TITLE.length, PALADIN_WEAKNESS.length]).toEqual([14, 49]);
     expect('buildings' in paladin).toBe(false);
     expect('techs' in paladin).toBe(false);
@@ -170,6 +183,25 @@ describe('Franks paladin skirmisher or throwing axeman formation', () => {
     expect(decodeMixed(axeman).input.a.rows).toEqual([
       { uid: '531', qty: '10' },
       { uid: '546', qty: '10' },
+    ]);
+  });
+
+  it('exposes the mounted-crossbow unique tech and projects the new zero-gold low tier in strict row order', async () => {
+    const { franks } = requireFranks();
+    const low = franks.routes.find((route) => route.id === 'franks-halberdier-light-cavalry-zero-gold')!;
+    const [mountedCrossbowView, lowView] = await projectFormationRoutes('Franks', [BASELINE_ROUTES[0]!, low], catalog);
+    expect(mountedCrossbowView?.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
+      { id: 1496, kind: 'tech', zh: '王家敕令骑兵', href: '/tech/1496?civ=Franks' },
+    ]);
+
+    const decoded = decodeMixed(lowView!);
+    expect(decoded.input.a.rows).toEqual([
+      { uid: '359', qty: '10' },
+      { uid: '546', qty: '10' },
+    ]);
+    expectProduction(lowView!, '/production?civ=Franks&age=4&walk=3&farm=1&techs=&rows=359%3A12%3A1%2C546%3A101%3A1', [
+      { unit: 359, building: 12, count: '1' },
+      { unit: 546, building: 101, count: '1' },
     ]);
   });
 });

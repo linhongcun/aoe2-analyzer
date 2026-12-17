@@ -341,6 +341,7 @@ test('马来三卡四个单位资料实点往返精准回焦，工具链接保�
   test.setTimeout(180_000);
   for (const route of ROUTES) {
     await openHash(directRoute(route.id), { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
+    if (route.id === SWORDSMAN_ID) await expect(page.locator(`#formation-${SWORDSMAN_ID}-support-tech-625`)).toContainText('强征兵役');
     const initialActions = await readActionHrefs(page);
     expect(initialActions.duel).toBeNull();
     expectMalayProductionQuery(queryFromHref(initialActions.production), route);

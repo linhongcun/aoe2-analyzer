@@ -94,6 +94,8 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
       'china-chu-ko-nu',
       'china-fire-lancer-tower',
       'china-arbalest-zero-castle',
+      'china-cavalier-chu-ko-nu',
+      'china-halberdier-skirmisher-zero-gold',
       'chinese-feudal-archers',
       'chinese-castle-crossbowmen',
     ]);
@@ -108,7 +110,7 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
       playbook: 'imperial-main-force',
       reviewIssue: 2093,
       goldTier: 'balanced',
-});
+    });
     expect(TARGET_WEAKNESS).toHaveLength(58);
     expect(chuKoNu.candidate).toBeUndefined();
     expect(fireLancer).toEqual({
@@ -122,7 +124,7 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
       playbook: 'imperial-main-force',
       reviewIssue: 2093,
       goldTier: 'balanced',
-});
+    });
     expect(arbalest).toEqual({
       id: THIRD_ID,
       title: THIRD_TITLE,
@@ -134,7 +136,29 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
       when: '保留靶场弩群，重骑能直冲选长戟，开阔需要追击才换轻骑。城堡供给足再转诸葛弩，不能把火箭术当诸葛弩增益。',
       priorTechs: [100],
       goldTier: 'balanced',
-});
+    });
+    expect(chinese.routes.find((route) => route.id === 'china-cavalier-chu-ko-nu')).toEqual({
+      id: 'china-cavalier-chu-ko-nu',
+      title: '重装骑士＋精锐诸葛弩＋巨型投石机',
+      age: 4,
+      units: { core: [283, 559, 331] },
+      weakness: '双金高耗，缺游侠、软甲与攻城技师；火箭术不强化诸葛弩',
+      playbook: 'imperial-main-force',
+      when: '黄金充足且需骑兵前排与巨投推进时启用；敌长戟密集先保诸葛弩阵型，金流不稳退回轻骑主路。',
+      reviewIssue: 2344,
+      goldTier: 'high',
+    });
+    expect(chinese.routes.find((route) => route.id === 'china-halberdier-skirmisher-zero-gold')).toEqual({
+      id: 'china-halberdier-skirmisher-zero-gold',
+      title: '长戟兵＋精锐掷矛手',
+      age: 4,
+      units: { core: [359, 6] },
+      weakness: '纯步兵缺机动切攻城器；免金仅指训练 0 金，升级费另计',
+      playbook: 'imperial-main-force',
+      when: '金矿枯竭或须零金撑线时启用，长戟在前挡骑、精锐掷矛反弓；有金后回均衡主力。',
+      reviewIssue: 2344,
+      goldTier: 'low',
+    });
   });
 
   it('projects core unit entity links with Chinese civ context and keeps the tower support pivot', async () => {
@@ -170,5 +194,36 @@ describe('Chinese Chu Ko Nu formation frontline guidance', () => {
     expect([currentView?.duelHref, currentView?.productionHref]).toEqual([baselineView?.duelHref, baselineView?.productionHref]);
     expect(currentView?.route.weakness).toBe(TARGET_WEAKNESS);
     expect(baselineView?.route.weakness).toBe(BASELINE_WEAKNESS);
+  });
+
+  it('projects the new high and zero-gold tiers in strict frontline and production row order', async () => {
+    const { chinese } = requireChineseRoutes();
+    const high = chinese.routes.find((route) => route.id === 'china-cavalier-chu-ko-nu')!;
+    const low = chinese.routes.find((route) => route.id === 'china-halberdier-skirmisher-zero-gold')!;
+    const [highView, lowView] = await projectFormationRoutes('Chinese', [high, low], catalog);
+
+    const highDuel = decodeMixedDuel(new URL(`https://test.local${highView?.duelHref}`).searchParams);
+    expect(highDuel.errors).toEqual([]);
+    expect(highDuel.input.a.rows).toEqual([
+      { uid: '283', qty: '10' },
+      { uid: '559', qty: '10' },
+    ]);
+    expect(highDuel.input.a.rows.map((row) => row.uid)).not.toContain('331');
+    expect(decodeProduction(new URL(`https://test.local${highView?.productionHref}`).search).config.rows).toEqual([
+      { unit: 283, building: 101, count: '1' },
+      { unit: 559, building: 82, count: '1' },
+      { unit: 331, building: 82, count: '1' },
+    ]);
+
+    const lowDuel = decodeMixedDuel(new URL(`https://test.local${lowView?.duelHref}`).searchParams);
+    expect(lowDuel.errors).toEqual([]);
+    expect(lowDuel.input.a.rows).toEqual([
+      { uid: '359', qty: '10' },
+      { uid: '6', qty: '10' },
+    ]);
+    expect(decodeProduction(new URL(`https://test.local${lowView?.productionHref}`).search).config.rows).toEqual([
+      { unit: 359, building: 12, count: '1' },
+      { unit: 6, building: 87, count: '1' },
+    ]);
   });
 });

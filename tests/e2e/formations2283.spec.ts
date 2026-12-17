@@ -148,9 +148,20 @@ test('帝王三档整卡入口：无嵌套控件，缺档诚实禁用且仍可�
   }
   await expect(page.getByTestId('fm-tier-gold-high')).toContainText('1,500 金');
   await expect(page.getByTestId('fm-tier-gold-balanced')).toContainText('375 金');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('长戟兵＋轻型骑兵');
+  await expect(page.getByTestId('fm-tier-card-low')).not.toHaveAttribute('aria-disabled', 'true');
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(/route=franks-halberdier-light-cavalry-zero-gold/);
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+
+  await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier', {
+    ready: '[data-testid="fm-tier-card-low"]',
+    viewport: DESKTOP,
+    theme: 'light',
+  });
   await expect(page.getByTestId('fm-tier-card-low')).toContainText('暂未收录');
   await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-disabled', 'true');
-
   const beforeLowClick = new URL(page.url()).hash;
   await page.getByTestId('fm-tier-card-low').click({ force: true });
   await expect(page).toHaveURL(new RegExp(beforeLowClick.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
@@ -164,9 +175,9 @@ test('帝王三档整卡入口：无嵌套控件，缺档诚实禁用且仍可�
     viewport: DESKTOP,
     theme: 'light',
   });
-  await expect(cards).toHaveCount(3);
-  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('[data-testid^="fm-tier-card-"]')).toHaveCount(3);
+  await expect(page.getByTestId('fm-tier-card-high')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-balanced')).not.toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('fm-tier-card-low')).toContainText('0 金');
   await expect(page.getByTestId('fm-gold-tiers-panel')).toContainText('免金仅指训练补兵不耗金');
@@ -272,7 +283,7 @@ test('敌情快捷按钮全宽零溢出零撞叠，901px 时代计数零溢边',
     waitFonts: true,
   });
   await expect(page.getByTestId('fm-enemy-bar')).toHaveClass(/is-empty/);
-  await expect(page.getByTestId('fm-tri-age-4').locator('.fm-age-step-count')).toHaveText('共 3 条');
+  await expect(page.getByTestId('fm-tri-age-4').locator('.fm-age-step-count')).toHaveText('共 4 条');
 
   for (const width of [901, 960, 1040, 1101, 1280, 1440] as const) {
     await page.setViewportSize({ width, height: 800 });
@@ -313,16 +324,19 @@ test('单正式路线与候选路线标题只可见一次，隐藏锚点仍可�
   });
   await expectSingleVisibleRouteTitle(page, '封建斥候袭扰', 'formation-franks-feudal-scouts');
 
-  await openHash('/formations?civ=Incas&age=4', {
-    ready: '#formation-incas-halberdier-slinger-zero-gold',
+  await openHash('/formations?civ=Goths&age=4', {
+    ready: '#formation-goths-huskarl-halberdier',
     viewport: DESKTOP,
     theme: 'light',
   });
-  await expectSingleVisibleRouteTitle(page, '折价长戟兵＋零金安第斯投石手', 'formation-incas-halberdier-slinger-zero-gold');
+  await expectSingleVisibleRouteTitle(page, '精锐近卫军＋长戟兵／冠军剑士', 'formation-goths-huskarl-halberdier');
 
-  await page.getByTestId('fm-open-candidate-incas-champi-candidate').click();
-  await expect(page).toHaveURL(/#\/formations\?civ=Incas&age=4&route=incas-champi-candidate$/);
-  await expectSingleVisibleRouteTitle(page, '精锐蔷琵战士', 'formation-incas-champi-candidate');
+  await openHash('/formations?civ=Japanese&age=4&route=japanese-champion-arbalester', {
+    ready: '#formation-japanese-champion-arbalester',
+    viewport: DESKTOP,
+    theme: 'light',
+  });
+  await expectSingleVisibleRouteTitle(page, '兵营冠军剑士配靶场劲弩手', 'formation-japanese-champion-arbalester');
 });
 
 test('双宽双主题响应式显著压缩、零横溢零折行、44×44 热区与 WCAG 2.1 零违规', async ({ page, openHash }) => {

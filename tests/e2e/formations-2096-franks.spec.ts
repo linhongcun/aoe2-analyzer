@@ -5,6 +5,7 @@ import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers
 const PALADIN_ID = 'franks-paladin-skirmisher';
 const MOUNTED_CROSSBOW_ID = 'franks-heavy-mounted-crossbow-light-cav';
 const AXEMAN_ID = 'franks-throwing-axeman-light-cav';
+const LOW_ID = 'franks-halberdier-light-cavalry-zero-gold';
 const PALADIN_ROUTE = `/formations?civ=Franks&route=${PALADIN_ID}`;
 const PALADIN_ENEMY_ROUTE = `${PALADIN_ROUTE}&kind=rush&eg=1`;
 const PALADIN_URL = new RegExp(`#\\/formations\\?civ=Franks&route=${PALADIN_ID}$`);
@@ -17,6 +18,7 @@ const ROUTES = [
   { id: PALADIN_ID, title: PALADIN_TITLE, age: '帝王时代' },
   { id: MOUNTED_CROSSBOW_ID, title: '重装骑马弩＋轻骑', age: '帝王时代' },
   { id: AXEMAN_ID, title: '精锐掷斧＋轻骑', age: '帝王时代' },
+  { id: LOW_ID, title: '长戟兵＋轻型骑兵', age: '帝王时代' },
 ] as const;
 
 function routePattern(routeId: string): RegExp {
@@ -71,7 +73,7 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
 
 async function expectTabOrder(page: Page): Promise<void> {
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(3);
+  await expect(tabs).toHaveCount(4);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
   }
@@ -168,7 +170,7 @@ async function expectRecoveredAxemanRows(page: Page): Promise<void> {
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 }
 
-test('法兰克三锚点单向落地、中性入口、三签顺序与首卡精确结构', async ({ page, openHash }) => {
+test('法兰克四锚点单向落地、中性入口、四签顺序与首卡精确结构', async ({ page, openHash }) => {
   test.setTimeout(210_000);
   const viewport = { width: 1280, height: 900 };
   await openHash('/about-data', { ready: '#about-data .src-table', viewport, theme: 'light' });
@@ -196,6 +198,11 @@ test('法兰克三锚点单向落地、中性入口、三签顺序与首卡精�
   await tabs.nth(2).click();
   await expect(page).toHaveURL(tabRoutePattern(AXEMAN_ID));
   await expect(page.locator(`#formation-${AXEMAN_ID}`)).toHaveText(ROUTES[2].title);
+  await tabs.nth(3).click();
+  await expect(page).toHaveURL(tabRoutePattern(LOW_ID));
+  await expect(page.locator(`#formation-${LOW_ID}`)).toHaveText(ROUTES[3].title);
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+  await expect(page.getByTestId('formation-route-panel').locator('.fm-weakness-text')).toContainText('纯近战零远程');
 });
 
 test('法兰克共现精锐掷斧兵在首卡与第三卡资料往返均独立精准回焦', async ({ page, openHash }) => {

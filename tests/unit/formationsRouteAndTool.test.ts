@@ -161,7 +161,7 @@ describe('Formation route URL protocol & legacy redirects', () => {
     expect(parseFormationsQuery('?civ=Armenians&pick=359&pick=567', civs)).toMatchObject({ pick: { kind: 'invalid', reason: 'duplicate' } });
   });
 
-  it('decodes the complete 1,729-case link matrix including 238 historical entries without silent correction', () => {
+  it('decodes the complete 1,724-case link matrix including 238 historical entries without silent correction', () => {
     const postPhaseOneRouteIds = new Set([
       'hindustani-ghulam-escort',
       'malay-elite-elephant-arbalester',
@@ -185,7 +185,7 @@ describe('Formation route URL protocol & legacy redirects', () => {
     ]);
 
     const entries = civFormationContent.flatMap((entry) => legacyFormationRoutes(entry.routes).map((route) => ({ civ: entry.civ, route })));
-    expect(entries).toHaveLength(145);
+    expect(entries).toHaveLength(144);
     expect(entries.filter(({ route }) => !postPhaseOneRouteIds.has(route.id))).toHaveLength(126);
     const counts: Record<'ageOnly' | 'open' | 'invalidRoute' | 'invalidAge' | 'invalidPick' | 'legacy' | 'total', number> = {
       ageOnly: 0,
@@ -206,7 +206,7 @@ describe('Formation route URL protocol & legacy redirects', () => {
       if (state.kind !== 'civ') throw new Error(`expected civ state for ${search}, got ${state.kind}`);
       return state;
     };
-    const ownedRoute = (civ: string, routeId: string) => entries.find((entry) => entry.civ === civ && entry.route.id === routeId)?.route;
+    const ownedRoute = (civ: string, routeId: string) => civFormationContent.find((entry) => entry.civ === civ)?.routes.find((route) => route.id === routeId);
 
     const validateAgeOnly = (civ: string, search: string, age?: 2 | 3 | 4, historical = false) => {
       tally('ageOnly', historical);
@@ -301,8 +301,10 @@ describe('Formation route URL protocol & legacy redirects', () => {
     for (const [civ, routeId, group] of [
       ['Georgians', 'georgians-monaspa-field', [441, 474]],
       ['Malians', 'malians-farimba-cav-champ-field', [283, 330]],
-      ['Persians', 'persians-halberdier-crossbow-savar-hand-cannon', [359, 24]],
-      ['Persians', 'persians-halberdier-crossbow-savar-hand-cannon', [1813, 5]],
+      ['Magyars', 'magyars-huszar-trash-zero-gold', [871, 6]],
+      ['Magyars', 'magyars-huszar-trash-zero-gold', [359, 871]],
+      ['Incas', 'incas-kamayuk-ranged-trebuchet', [881, 6, 331]],
+      ['Incas', 'incas-kamayuk-ranged-trebuchet', [881, 185, 331]],
     ] as const) {
       const route = ownedRoute(civ, routeId)!;
       expect(route.units.choices).toContainEqual(group);
@@ -312,7 +314,7 @@ describe('Formation route URL protocol & legacy redirects', () => {
       tally('invalidPick');
     }
 
-    expect(counts).toEqual({ ageOnly: 336, open: 620, invalidRoute: 290, invalidAge: 145, invalidPick: 338, legacy: 238, total: 1729 });
+    expect(counts).toEqual({ ageOnly: 336, open: 616, invalidRoute: 288, invalidAge: 144, invalidPick: 340, legacy: 238, total: 1724 });
   });
 
   it('builds share URLs for root and subpath deployments and formats feedback link', () => {
@@ -448,11 +450,15 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
       }
     }
     expect(trebuchetRoutes.sort()).toEqual([
+      'china-cavalier-chu-ko-nu',
       'china-chu-ko-nu',
       'china-fire-lancer-tower',
+      'incas-kamayuk-arbalester-trebuchet',
+      'incas-kamayuk-ranged-trebuchet',
       'japanese-halberdier-hca-trebuchet',
       'japanese-samurai-light-cavalry',
       'magyars-huszar-hca',
+      'magyars-paladin-hca-trebuchet',
       'saxons-retainer-tower',
       'sicilians-serjeant-light-cavalry',
     ]);

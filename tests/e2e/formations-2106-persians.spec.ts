@@ -1,10 +1,4 @@
-import {
-  ensureBatchUnlocked,
-  expectCandidateKeyboardRoundTrip,
-  expectCandidateSwitchState,
-  openProductionViaConfirm,
-  readConfirmedProductionHref,
-} from './helpers/formationActions';
+import { ensureBatchUnlocked, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,12 +8,14 @@ import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures
 
 const FIRST_ID = 'persian-savar-crossbow-bombard';
 const CASTLE_ID = 'persians-castle-parthian-cav-archer';
-const CANDIDATE_ID = 'persians-halberdier-crossbow-savar-hand-cannon';
+const HIGH_ID = 'persians-savar-handcannon';
+const LOW_ID = 'persians-halberdier-crossbow-zero-gold';
 const FIRST_TITLE = '萨瓦尔＋弩手＋手推炮';
 const CASTLE_TITLE = '提前帕提亚骑射手（帝王转萨瓦尔＋免金弩）';
-const CANDIDATE_TITLE = '缺金时长戟兵护弩手守线，人口紧且有金用萨瓦尔配火枪手';
-const CANDIDATE_WEAKNESS = '长戟护弩费食木、占人口。研究波斯步弓手后弩手才免训练金，生产页须手动勾选。火枪需化学，替换弩手，不加炮';
-const ROUTE_IDS = [FIRST_ID, CASTLE_ID, CANDIDATE_ID] as const;
+const HIGH_TITLE = '萨瓦尔＋火枪手';
+const LOW_TITLE = '长戟兵＋免金弩手';
+const LOW_WEAKNESS = '打高远甲刮痧且木负荷高；免金仅指训练 0 金，升级与特科费另计';
+const ROUTE_IDS = [FIRST_ID, CASTLE_ID, HIGH_ID, LOW_ID] as const;
 const viewport = { width: 1280, height: 900 };
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -157,7 +153,24 @@ async function mixedCombatSnapshot(page: Page): Promise<string[]> {
 
 const mixedATechs = (page: Page) => decodeMixedDuel(hashParams(page)).input.a.techs;
 
-test('波斯三路线旧锚点单向落地、封建默认入口、单正式路线候选按钮鼠标键盘往返', async ({ page, openHash }) => {
+async function expectImperialTabState(page: Page, selectedId: string): Promise<void> {
+  const result = page.getByTestId('formations-result');
+  const tabs = result.getByRole('tab');
+  await expect(tabs).toHaveCount(3);
+  for (const [index, title] of [FIRST_TITLE, HIGH_TITLE, LOW_TITLE].entries()) {
+    await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
+  }
+  await expect(page.locator(`#formation-tab-${selectedId}`)).toHaveAttribute('aria-selected', 'true');
+  const panel = page.getByTestId('formation-route-panel');
+  await expect(panel).toHaveAttribute('id', `formation-panel-${selectedId}`);
+  await expect(panel).toHaveAttribute('role', 'tabpanel');
+  await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${selectedId}`);
+  await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
+  await expect(page.locator('[data-testid^="fm-open-candidate-"]')).toHaveCount(0);
+  await expect(page.getByTestId('fm-back-to-formal-route')).toHaveCount(0);
+}
+
+test('波斯四路线旧锚点单向落地、封建默认入口、帝王三签与化学解锁', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   for (const id of ROUTE_IDS) {
     await openHash('/about-data', { ready: 'main', viewport });
@@ -174,24 +187,34 @@ test('波斯三路线旧锚点单向落地、封建默认入口、单正式路�
   await expect(page.locator('#formation-persians-feudal-scouts')).toBeVisible();
 
   await openHash(directRoute(FIRST_ID), { ready: `#formation-${FIRST_ID}`, viewport });
-  const result = page.getByTestId('formations-result');
-  await expect(result.getByRole('tab')).toHaveCount(0);
-  await expectCandidateSwitchState(page, CANDIDATE_ID, false);
+  await expectImperialTabState(page, FIRST_ID);
   await expect(page.locator(`#formation-${FIRST_ID}`)).toHaveText(FIRST_TITLE);
+  await expect(page.locator(`#formation-${FIRST_ID}-support-tech-488`)).toContainText('波斯步弓手');
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
 
-  const openCandidate = page.getByTestId(`fm-open-candidate-${CANDIDATE_ID}`);
-  await openCandidate.click();
-  await expect(page).toHaveURL(tabUrl(CANDIDATE_ID));
-  await expectCandidateSwitchState(page, CANDIDATE_ID, true);
-  await expect(page.locator(`#formation-${CANDIDATE_ID}`)).toHaveText(CANDIDATE_TITLE);
-  await expect(page.locator('.fm-weakness-text')).toHaveText(CANDIDATE_WEAKNESS);
-  await expect(page.locator('.fm-choice-inline .ux-choice')).toHaveCount(2);
-  await expect(page.locator(`#formation-${CANDIDATE_ID}-support-tech-488`)).toContainText('波斯步弓手');
+  const tabs = page.getByTestId('formations-result').getByRole('tab');
+  await tabs.nth(1).click();
+  await expect(page).toHaveURL(tabUrl(HIGH_ID));
+  await expectImperialTabState(page, HIGH_ID);
+  await expect(page.locator(`#formation-${HIGH_ID}`)).toHaveText(HIGH_TITLE);
+  await expect(page.getByTestId('fm-unlock-gate-card')).toBeVisible();
+  await ensureBatchUnlocked(page);
+  await expect(page.getByTestId('fm-roster-qty-1813')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-5')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('1,875 金');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByTestId('fm-back-to-formal-route').click();
-  await expect(page).toHaveURL(tabUrl(FIRST_ID));
-  await expectCandidateSwitchState(page, CANDIDATE_ID, false);
-  await expectCandidateKeyboardRoundTrip(page, CANDIDATE_ID, tabUrl(CANDIDATE_ID), tabUrl(FIRST_ID));
+  await tabs.nth(2).click();
+  await expect(page).toHaveURL(tabUrl(LOW_ID));
+  expect(page.url()).not.toContain('unlock=');
+  await expectImperialTabState(page, LOW_ID);
+  await expect(page.locator(`#formation-${LOW_ID}`)).toHaveText(LOW_TITLE);
+  await expect(page.locator(`#formation-${LOW_ID}-support-tech-488`)).toContainText('波斯步弓手');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('675 金');
+  await page.getByTestId('fm-cost-tech-488').click();
+  await expect(page).toHaveURL(/ctech=488/);
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
 
   await openHash(directRoute(CASTLE_ID), { ready: `#formation-${CASTLE_ID}`, viewport });
   await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
@@ -199,12 +222,14 @@ test('波斯三路线旧锚点单向落地、封建默认入口、单正式路�
   await expect(page.locator('[aria-current="step"]')).toContainText('城堡时代');
 });
 
-test('波斯第 1/3 卡共现弩手与萨瓦尔独立回焦且恢复滚位', async ({ page, openHash }) => {
+test('波斯三档共现弩手、萨瓦尔与火枪手独立回焦且恢复滚位', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   for (const [routeId, otherRouteId, unitId, zh] of [
-    [FIRST_ID, CANDIDATE_ID, 24, '弩手'],
-    [FIRST_ID, CANDIDATE_ID, 1813, '萨瓦尔'],
-    [CANDIDATE_ID, FIRST_ID, 24, '弩手'],
+    [FIRST_ID, LOW_ID, 24, '弩手'],
+    [FIRST_ID, HIGH_ID, 1813, '萨瓦尔'],
+    [LOW_ID, FIRST_ID, 24, '弩手'],
+    [HIGH_ID, FIRST_ID, 1813, '萨瓦尔'],
+    [HIGH_ID, FIRST_ID, 5, '火枪手'],
   ] as const) {
     await openHash(directRoute(routeId), { ready: `#formation-${routeId}`, viewport });
     const entity = page.locator(`#formation-${routeId}-roster-unit-${unitId}`);
@@ -221,28 +246,11 @@ test('波斯第 1/3 卡共现弩手与萨瓦尔独立回焦且恢复滚位', asy
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
     await expect(page.locator(`#formation-${otherRouteId}-roster-unit-${unitId}`)).toHaveCount(0);
   }
-
-  await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport });
-  await expect(page.locator(`#formation-${CANDIDATE_ID}-roster-unit-1813`)).toHaveCount(0);
-  await page.getByTestId('fm-choice-1').click();
-  await expect(page).toHaveURL(/pick=1813(?:%2E|\.)5/);
-  const savar = page.locator(`#formation-${CANDIDATE_ID}-roster-unit-1813`);
-  await expect(savar).toContainText('萨瓦尔');
-  await savar.scrollIntoViewIfNeeded();
-  const savarScrollY = await page.evaluate(() => window.scrollY);
-  await savar.click();
-  await expect(page.locator('#unit h1')).toBeVisible({ timeout: 15_000 });
-  expect(new URL(page.url()).hash).toBe('#/unit/1813?civ=Persians');
-  await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Persians&age=4&route=${CANDIDATE_ID}&pick=1813(?:%2E|\\.)5$`));
-  await expect(savar).toBeFocused({ timeout: 10_000 });
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(savarScrollY);
-  await expect(page.locator(`#formation-${FIRST_ID}-roster-unit-1813`)).toHaveCount(0);
 });
 
-test('波斯候选双工具默认首组、波斯步弓手手动支点与第二组替换不污染返回链接', async ({ page, openHash }) => {
+test('波斯零金双工具默认带入、波斯步弓手手动支点与萨瓦尔火枪替换不污染返回链接', async ({ page, openHash }) => {
   test.setTimeout(240_000);
-  await openHash(enemyRoute(CANDIDATE_ID), { ready: '#fm-duel', viewport });
+  await openHash(enemyRoute(LOW_ID), { ready: '#fm-duel', viewport });
   await expect(page.locator('[data-testid="fm-unlock-gate-card"]')).toHaveCount(0);
   const initialActions = await readActionHrefs(page);
   expect(initialActions.duel).toBeTruthy();
@@ -285,7 +293,7 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
   await expect.poll(() => mixedATechs(page)).toContain('488');
   await page.goBack();
-  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(LOW_ID));
 
   const switchToSecondGroup = async () => {
     await page.locator('.mix-side.side-a').getByRole('button', { name: '当前时代科技', exact: true }).click();
@@ -324,7 +332,7 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(LOW_ID));
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), false);
@@ -343,13 +351,13 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
 
   await page.goBack();
-  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(LOW_ID));
   expect(await readActionHrefs(page)).toEqual(initialActions);
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   expectDuelQuery(hashParams(page), false);
   await page.goBack();
-  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(LOW_ID));
 
   await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
@@ -407,12 +415,12 @@ test('波斯候选双工具默认首组、波斯步弓手手动支点与第二�
   expect(hashParams(page).get('techs')).toBe('47');
 
   await page.goBack();
-  await expect(page).toHaveURL(enemyUrl(CANDIDATE_ID));
+  await expect(page).toHaveURL(enemyUrl(LOW_ID));
   expect(await readActionHrefs(page)).toEqual(initialActions);
   expectProductionQuery(queryFromHref((await readActionHrefs(page)).production), false);
 });
 
-test('波斯原攻城路线生产回归与候选长文双宽双主题完整排版', async ({ page, openHash }) => {
+test('波斯原攻城路线生产回归与零金路线双宽双主题完整排版', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash(enemyRoute(FIRST_ID), { ready: '[data-testid="fm-unlock-gate-card"]', viewport });
   await ensureBatchUnlocked(page);
@@ -426,9 +434,9 @@ test('波斯原攻城路线生产回归与候选长文双宽双主题完整排�
     [390, 844],
   ] as const) {
     for (const theme of ['light', 'dark'] as const) {
-      await openHash(directRoute(CANDIDATE_ID), { ready: `#formation-${CANDIDATE_ID}`, viewport: { width, height }, theme, waitFonts: true });
-      await expect(page.locator('.fm-weakness-text')).toHaveText(CANDIDATE_WEAKNESS);
-      await expect(page.locator('.fm-choice-inline .ux-choice')).toHaveCount(2);
+      await openHash(directRoute(LOW_ID), { ready: `#formation-${LOW_ID}`, viewport: { width, height }, theme, waitFonts: true });
+      await expect(page.locator('.fm-weakness-text')).toHaveText(LOW_WEAKNESS);
+      await expect(page.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
       await expectNoHorizontalOverflow(page, `${width}px ${theme} 波斯阵容页无横向溢出`);
     }
   }

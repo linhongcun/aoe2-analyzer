@@ -76,10 +76,11 @@ describe('Turks hussar handcannon weakness update', () => {
       'turks-hussar-handcannon',
       'turks-sipahi-cav-archer-field',
       'turks-existing-line-choice',
+      'turks-heavy-camel-handcannon-bbc',
       'turks-feudal-scouts',
       'turks-castle-lightcav-cavalry-archers',
     ]);
-    expect(turks.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(turks.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(handcannon).toEqual({
       id: HANDCANNON_ID,
       title: '翼骑兵＋火枪手＋手推炮',
@@ -90,7 +91,7 @@ describe('Turks hussar handcannon weakness update', () => {
       playbook: 'imperial-main-force',
       when: '已有火枪留住，翼骑挡侧，手推炮按推进开。游侠配掷矛且金够才换重装骆驼；长戟护弓时有退路才用已有西帕希骑射。',
       goldTier: 'balanced',
-});
+    });
     expect(sipahi).toEqual({
       id: SIPAHI_ID,
       title: '西帕希重装骑射手＋翼骑兵',
@@ -101,7 +102,7 @@ describe('Turks hussar handcannon weakness update', () => {
       playbook: 'imperial-main-force',
       reviewIssue: 2127,
       goldTier: 'balanced',
-});
+    });
     expect(existing).toEqual({
       id: EXISTING_ID,
       title: '已有基础的选择：重装骑射手或精锐苏丹亲兵',
@@ -112,7 +113,18 @@ describe('Turks hussar handcannon weakness update', () => {
       playbook: 'imperial-main-force',
       reviewIssue: 2127,
       goldTier: 'balanced',
-});
+    });
+    expect(turks.routes.find((route) => route.id === 'turks-heavy-camel-handcannon-bbc')).toEqual({
+      id: 'turks-heavy-camel-handcannon-bbc',
+      title: '重装骆驼兵＋火枪手＋手推炮',
+      age: 4,
+      units: { core: [330, 5, 36] },
+      weakness: '双金高耗；近战接敌须手控手推炮点后排，防自动友伤',
+      playbook: 'imperial-main-force',
+      when: '对重骑＋掷矛且金足窗口启用，严格重装骆驼在前承伤；开阔地已走西帕希可平行升档。',
+      reviewIssue: 2344,
+      goldTier: 'high',
+    });
     expect(HANDCANNON_WEAKNESS).toHaveLength(54);
     expect(formationWeaknessLock[HANDCANNON_ID]).toBe(HANDCANNON_WEAKNESS);
   });
@@ -183,5 +195,27 @@ describe('Turks hussar handcannon weakness update', () => {
     expect(existing.duelHref).not.toContain('557');
     expect(existing.productionHref).not.toContain('557');
     expectProduction(existing, '/production?civ=Turks&age=4&walk=3&farm=1&techs=&rows=474%3A87%3A1', [], [{ unit: 474, building: 87, count: '1' }]);
+  });
+
+  it('decodes the new heavy-camel high tier in strict row order with chemistry production', async () => {
+    const { turks } = requireTurks();
+    const route = turks.routes.find((item) => item.id === 'turks-heavy-camel-handcannon-bbc')!;
+    const [view] = await projectFormationRoutes('Turks', [route], catalog);
+    if (!view?.duelHref || !view.productionHref) throw new Error('missing Turks high-tier projection links');
+    expectMixedDuel(view, HANDCANNON_A_TECHS, [
+      { uid: '330', qty: '10' },
+      { uid: '5', qty: '10' },
+      { uid: '36', qty: '10' },
+    ]);
+    expectProduction(
+      view,
+      '/production?civ=Turks&age=4&walk=3&farm=1&techs=47&rows=330%3A101%3A1%2C5%3A87%3A1%2C36%3A49%3A1',
+      [47],
+      [
+        { unit: 330, building: 101, count: '1' },
+        { unit: 5, building: 87, count: '1' },
+        { unit: 36, building: 49, count: '1' },
+      ],
+    );
   });
 });
