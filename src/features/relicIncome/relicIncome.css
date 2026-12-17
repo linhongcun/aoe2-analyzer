@@ -18,9 +18,10 @@
   min-height: 44px;
   font: inherit;
 }
-.relic-income :is(button, input, select, textarea, summary, a):focus-visible {
+.relic-income :is(button, input, select, textarea, summary, a):focus-visible,
+.relic-income [data-relic-focus='true']:focus {
   outline: 2px solid var(--color-focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
   box-shadow: var(--focus-ring);
 }
 .relic-columns {
@@ -111,7 +112,7 @@
   background-color: var(--color-control);
   color: var(--color-text);
 }
-.relic-settings input[aria-invalid='true'] {
+.relic-settings :is(input:not([type='checkbox']), select)[aria-invalid='true'] {
   border-color: var(--color-bad);
   background: var(--color-bad-soft);
 }
@@ -125,23 +126,25 @@
   display: flex !important;
   grid-template-columns: none;
   align-items: center;
-  gap: var(--space-3) !important;
-  min-height: 44px;
+  gap: var(--space-2) !important;
+  min-height: 46px;
+  color: var(--color-text);
   cursor: pointer;
 }
 .relic-check input[type='checkbox'] {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  flex: 0 0 44px;
-  margin: -12px 0;
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  min-height: 46px;
+  flex: 0 0 46px;
+  margin: 0;
   padding: 0;
   appearance: none;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   cursor: pointer;
 }
@@ -171,6 +174,48 @@
   font-size: var(--fs-sm);
   font-weight: 500;
   line-height: 1.45;
+}
+.relic-income .relic-conflict {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bad-soft);
+}
+.relic-income .relic-conflict .eco-field-error {
+  margin-bottom: var(--space-2);
+}
+.relic-income .relic-conflict-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.relic-income .relic-conflict-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 44px;
+  min-height: 46px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+.relic-income .relic-conflict-btn:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+.relic-income .relic-conflict-btn:active:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 .relic-quick {
   display: grid;
@@ -482,6 +527,23 @@
   background: var(--color-bad-soft);
   color: var(--color-text);
 }
+.relic-error h3 {
+  color: var(--color-bad);
+}
+.relic-error .btn {
+  min-height: 46px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+.relic-error .btn:hover:not(:disabled) {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
 .relic-load-state {
   border: 1px solid var(--color-border);
   background: var(--color-surface-2);
@@ -601,6 +663,12 @@
   }
 }
 
+@media (max-width: 340px) {
+  .relic-income .relic-conflict-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .relic-income .relic-provenance a {
   position: relative;
   z-index: 1;
@@ -609,12 +677,28 @@
   min-height: 44px;
 }
 
-.relic-income .crumbs a {
+.relic-income nav.crumbs a {
   position: relative;
   z-index: 1;
   display: inline-flex;
   align-items: center;
+  min-width: 46px;
   min-height: 46px;
+}
+
+.relic-income .crumbs-row > a.fbbtn[href] {
+  position: relative;
+  z-index: 1;
+}
+
+.relic-income .crumbs-row > a.fbbtn[href]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 46px;
+  transform: translateY(-50%);
 }
 
 @media (min-width: 901px) {

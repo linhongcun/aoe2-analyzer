@@ -3,7 +3,7 @@ import { civByEn } from '../../data';
 import type { RelicIncomeConfig, RelicIncomeData, RelicIncomeResult, RelicResource } from '../../domain/relicIncome';
 import { RK, StatIcon } from '../../shared/ui/art';
 import type { RelicIncomeStatus } from './useRelicIncomeData';
-import { relicAtheismSummary, relicCountNumber, relicMinutesNumber, relicTargetNumber, relicTimelineRows } from './relicIncomeView';
+import { relicAtheismSummary, relicCountNumber, relicMinutesNumber, relicResultErrorText, relicTargetNumber, relicTimelineRows } from './relicIncomeView';
 
 const resourceNames: Record<RelicResource, string> = { Gold: '黄金', Food: '食物', Wood: '木材', Stone: '石料' };
 const resourceUnits: Record<RelicResource, string> = { Gold: '金', Food: '食物', Wood: '木材', Stone: '石料' };
@@ -88,7 +88,7 @@ export function RelicResult({
   onFixInput: () => void;
 }) {
   const paused = result?.status === 'paused';
-  const title = errors.length ? '输入有误，已暂停计算' : paused ? '黄金与食物已暂停' : '分资源收入';
+  const title = !errors.length && paused ? '黄金与食物已暂停' : '分资源收入';
   const statusText = errors.length ? '待确认' : paused ? '待确认' : '1v1 · 固定圣物';
   const busy = loadStatus === 'loading' || loadStatus === 'retrying';
   const minutes = relicMinutesNumber(config.minutes);
@@ -140,7 +140,7 @@ export function RelicResult({
       ) : errors.length ? (
         <div className="relic-error" role="alert" data-relic-critical>
           <h3>输入有误，已暂停计算</h3>
-          <p>修正输入后自动恢复；当前不显示收入、覆盖或时间对照。</p>
+          <p>{relicResultErrorText(errors)}</p>
           <button className="btn" type="button" onClick={onFixInput}>
             修正输入
           </button>
