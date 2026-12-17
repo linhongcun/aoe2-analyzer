@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { dockButtonMetrics, expectCalcDockMatchesGeometry } from './calcDock';
+import { dockButtonMetrics, expectCalcDockMatchesGeometry, settleCalcDock } from './calcDock';
 import {
   applyTheme,
   expect,
@@ -118,6 +118,14 @@ test('2245-1：勃艮第三组固定回归差额、一步撤销、手填置零�
 test('2245-2：增删空表撤销、12 行上限、坏链不污染草稿、多错顺序定位与手机回焦', async ({ page, openHash }) => {
   // 默认法兰克：新增后撤销、删最后一行进空表后撤销恢复原行与原默认地址
   await openHash('/production', { ready: '[data-testid="production-total"]', viewport: { width: 1280, height: 900 } });
+  await page.getByRole('button', { name: '需求 1 建筑数减 1', exact: true }).click();
+  await expect(page.getByTestId('production-total')).toHaveText('合计 0 人');
+  await expect(page.getByTestId('production-paused-note')).toHaveText('全部产线已暂停，当前没有持续资源开销。');
+  await expect(page.getByTestId('production-step-diff')).not.toContainText('-0');
+  await expect(page.getByTestId('production-step-announcement')).not.toContainText('-0');
+  await page.getByTestId('production-undo-btn').click();
+  await expect(page.getByTestId('production-total')).toHaveText('合计 5 人');
+
   await page.getByRole('button', { name: '添加需求', exact: true }).click();
   await expect(page.getByTestId('production-row')).toHaveCount(2);
   await page.getByTestId('production-undo-btn').click();
@@ -174,6 +182,7 @@ test('2245-2：增删空表撤销、12 行上限、坏链不污染草稿、多�
   await expect(page.locator('#production-count-1')).toBeFocused();
   await page.locator('#production-count-1').fill('1');
   await expect(page.getByTestId('production-total')).toHaveText('合计 30 人');
+  await settleCalcDock(page);
   const dockMetrics = await expectCalcDockMatchesGeometry(
     page,
     {

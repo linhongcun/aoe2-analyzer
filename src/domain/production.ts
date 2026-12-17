@@ -481,7 +481,8 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
     const spend = spendTotals[key];
     const income = ratePerMinute(gather.rate[task[key]], 1);
     const villagers = income > 0 && Number.isFinite(income) ? spend / income : 0;
-    return { key, spend, income, villagers, rounded: Math.ceil(villagers - 1e-9) };
+    const rounded = villagers > 0 ? Math.max(0, Math.ceil(villagers - 1e-9)) : 0;
+    return { key, spend, income, villagers, rounded };
   });
   const supplyLedger =
     effectiveSupplyConfig && supplyGather

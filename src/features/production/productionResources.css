@@ -1,0 +1,329 @@
+/* 持续生产与阵容补给共享资源卡网格及无开销单人速率折叠区；按内容区实际宽度切列，仅消费 tokens.css 令牌。 */
+
+[data-testid='production-page'] #production-summary .production-paused-note {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+[data-testid='production-page'] #production-summary .production-resources-block,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resources-block {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] > .production-resources-block,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] > .supply-ledger {
+  margin-top: var(--space-3);
+}
+
+[data-testid='production-page'] #production-summary .production-resources,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+}
+
+[data-testid='production-page'] #production-summary .production-resource,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource {
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  gap: 6px;
+}
+
+[data-testid='production-page'] #production-summary .production-resource.res-food,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource.res-food {
+  border-left-color: var(--res-food);
+}
+
+[data-testid='production-page'] #production-summary .production-resource.res-wood,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource.res-wood {
+  border-left-color: var(--res-wood);
+}
+
+[data-testid='production-page'] #production-summary .production-resource.res-gold,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource.res-gold {
+  border-left-color: var(--res-gold);
+}
+
+[data-testid='production-page'] #production-summary .production-resource.res-stone,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource.res-stone {
+  border-left-color: var(--res-stone);
+}
+
+[data-testid='production-page'] #production-summary .production-resource-head,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+[data-testid='production-page'] #production-summary .production-resource-head h3,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-sm);
+}
+
+[data-testid='production-page'] #production-summary .production-resource-head .si,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource-head .si {
+  width: 16px;
+  height: 16px;
+}
+
+[data-testid='production-page'] #production-summary .production-resource-head > strong,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource-head > strong,
+[data-testid='production-page'] #production-summary .supply-resource-head > strong,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .supply-resource-head > strong {
+  color: var(--color-accent);
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+[data-testid='production-page'] #production-summary .supply-resource-head > strong.is-covered,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .supply-resource-head > strong.is-covered {
+  color: var(--color-good);
+}
+
+[data-testid='production-page'] #production-summary .production-resource-meta,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-3);
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+
+[data-testid='production-page'] #production-summary .production-resource-meta > span,
+[data-testid='production-page'] #production-summary .production-resource-meta > small,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource-meta > span,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource-meta > small {
+  white-space: nowrap;
+}
+
+@container (min-width: 288px) {
+  [data-testid='production-page'] #production-summary .production-resources:not(.is-ledger),
+  [data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resources:not(.is-ledger) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-testid='production-page'] #production-summary .production-resources:not(.is-ledger) > .production-resource:last-child:nth-child(odd),
+  [data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resources:not(.is-ledger) > .production-resource:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  [data-testid='production-page'] #production-summary .production-resources:not(.is-ledger) > .production-resource:not(:last-child:nth-child(odd)) .production-resource-meta,
+  [data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resources:not(.is-ledger) > .production-resource:not(:last-child:nth-child(odd)) .production-resource-meta {
+    display: grid;
+    gap: 2px;
+  }
+
+  [data-testid='production-page'] #production-summary .production-resources:not(.is-ledger) > .production-resource:not(:last-child:nth-child(odd)) .production-resource-meta > span,
+  [data-testid='production-page'] #production-summary .production-resources:not(.is-ledger) > .production-resource:not(:last-child:nth-child(odd)) .production-resource-meta > small,
+  [data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resources:not(.is-ledger) > .production-resource:not(:last-child:nth-child(odd)) .production-resource-meta > span,
+  [data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resources:not(.is-ledger) > .production-resource:not(:last-child:nth-child(odd)) .production-resource-meta > small {
+    white-space: normal;
+  }
+}
+
+@container (min-width: 380px) {
+  [data-testid='production-page'] #production-summary .production-resources.is-ledger,
+  [data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resources.is-ledger {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-testid='production-page'] #production-summary .production-resources.is-ledger > .production-resource:last-child:nth-child(odd),
+  [data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resources.is-ledger > .production-resource:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* —— 无开销资源单人采集率折叠区 —— */
+[data-testid='production-page'] #production-summary .production-rates,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-rates {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+[data-testid='production-page'] #production-summary .production-rates-summary,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-rates-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  list-style: none;
+}
+
+[data-testid='production-page'] #production-summary .production-rates-summary::-webkit-details-marker,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-rates-summary::-webkit-details-marker {
+  display: none;
+}
+
+[data-testid='production-page'] #production-summary .production-rates-summary:hover,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-rates-summary:hover {
+  background: var(--color-surface-2);
+}
+
+[data-testid='production-page'] #production-summary .production-rates-summary:focus-visible,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-rates-summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+[data-testid='production-page'] #production-summary .production-rates[open] > .production-rates-summary,
+[data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-rates[open] > .production-rates-summary {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.production-rates-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.production-rates-title {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.3;
+}
+
+.production-rates-names {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.production-rates-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+.production-rates-toggle-close {
+  display: none;
+}
+
+.production-rates[open] .production-rates-toggle-open {
+  display: none;
+}
+
+.production-rates[open] .production-rates-toggle-close {
+  display: inline;
+}
+
+.production-rates-chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  transition: transform 0.16s ease;
+}
+
+.production-rates[open] .production-rates-chevron {
+  transform: rotate(180deg);
+}
+
+.production-rates-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.production-rate-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
+  padding: 10px 12px;
+  border-top: 1px solid var(--color-line);
+  font-size: var(--fs-xs);
+}
+
+.production-rate-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.production-rate-res .si {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.production-rate-name {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.production-rate-task {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+
+.production-rate-val {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  margin-left: auto;
+  text-align: right;
+}
+
+.production-rate-income {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+
+.production-rate-income b {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.production-rate-meta {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+
+@container (max-width: 319px) {
+  [data-testid='production-page'] #production-summary .production-rates-summary,
+  [data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-rates-summary,
+  .production-rate-row {
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 720px) {
+  [data-testid='production-page'] #production-summary .production-resource-head > strong,
+  [data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .production-resource-head > strong,
+  [data-testid='production-page'] #production-summary .supply-resource-head > strong,
+  [data-testid='army-supply-page'] [aria-labelledby='army-supply-result-title'] .supply-resource-head > strong {
+    font-size: 18px;
+  }
+}

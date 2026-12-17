@@ -37,4 +37,7 @@ export function formatClock(seconds: number, { rounding = 'floor', hours = false
 export const ratePerMinute = (count: number, seconds: number): number => (seconds > 0 ? (count * SECONDS_PER_MINUTE) / seconds : 0);
 
 /** 生产与聚落训练秒数/倍率通用格式：最多两位小数并去掉尾随零。 */
-export const formatProductionNumber = (value: number): string => value.toLocaleString('zh-CN', { maximumFractionDigits: 2, minimumFractionDigits: 0 });
+export const formatProductionNumber = (value: number): string => {
+  const safe = value === 0 ? 0 : value;
+  return safe.toLocaleString('zh-CN', { maximumFractionDigits: 2, minimumFractionDigits: 0 });
+};

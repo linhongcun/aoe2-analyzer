@@ -2,7 +2,7 @@ import { civByEn } from '../../data';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import { DEFAULT_PRODUCTION, type ProductionConfig, type ProductionResult } from '../../domain/production';
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../domain/productionSupplyTypes';
-import { AGE_ZH, RES_ZH } from '../../domain/ratings';
+import { AGE_ZH } from '../../domain/ratings';
 import { Icon } from '../../shared/ui/Icon';
 import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { ProductionRelicPendingCard, RelicLiveAnnouncement, SUPPLY_PENDING_BADGE, type RelicRetryHandlers } from './ProductionRelicStatus';
@@ -56,6 +56,7 @@ export function ProductionSummaryPanel({
   const activeRows = result.lines.filter((line) => line.count > 0).length;
   const pausedRows = result.lines.filter((line) => line.count === 0).length;
   const supplyReady = Boolean(!hasErrors && !relicSurfaceState && result.supply && config.supply?.enabled);
+  const villagerResources = result.resources.filter((item) => item.rounded > 0);
 
   return (
     <section
@@ -172,26 +173,15 @@ export function ProductionSummaryPanel({
                 <span className="num nw">{num(result.supply.population.total)} 人口</span>
               </p>
             )}
-            {result.total > 0 && (
+            {villagerResources.length >= 2 && (
               <div className="production-dist">
                 <div className="production-dist-bar" aria-hidden="true">
-                  {result.resources
-                    .filter((item) => item.rounded > 0)
-                    .map((item) => (
-                      <span
-                        key={item.key}
-                        className={`production-dist-seg res-${item.key.toLowerCase()}`}
-                        style={{ flexGrow: item.rounded }}
-                      />
-                    ))}
-                </div>
-                <div className="production-dist-legend">
-                  {result.resources.map((item) => (
-                    <span key={item.key} className="production-dist-item">
-                      <span className={`production-res-dot res-${item.key.toLowerCase()}`} aria-hidden="true" />
-                      <span>{RES_ZH[item.key]}</span>
-                      <b className="num nw">{item.rounded}</b>
-                    </span>
+                  {villagerResources.map((item) => (
+                    <span
+                      key={item.key}
+                      className={`production-dist-seg res-${item.key.toLowerCase()}`}
+                      style={{ flexGrow: item.rounded }}
+                    />
                   ))}
                 </div>
               </div>
@@ -199,6 +189,11 @@ export function ProductionSummaryPanel({
           </div>
 
           {stepDiff && <ProductionStepDiffCard diff={stepDiff} onUndo={onUndoStep} />}
+          {activeRows === 0 && (
+            <p className="note production-paused-note" data-testid="production-paused-note">
+              全部产线已暂停，当前没有持续资源开销。
+            </p>
+          )}
 
           {result.supply && config.supply ? (
             <ProductionSupplyLedger result={result.supply} supply={config.supply} />

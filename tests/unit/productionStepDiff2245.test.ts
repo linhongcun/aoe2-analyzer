@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import trees from '../../data/game/trees.json';
 import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
+import { formatProductionNumber } from '../../src/domain/formatTime';
 import { calculateProduction, DEFAULT_PRODUCTION, type ProductionConfig, type ProductionContext } from '../../src/domain/production';
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../src/domain/productionSupplyTypes';
 import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import type { Trees } from '../../src/domain/types';
 import { armySupplyHref } from '../../src/features/production/armySupplyCodec';
 import { resolveArmySupplyReturnTarget } from '../../src/features/production/ProductionModeNav';
+import { partitionProductionResources } from '../../src/features/production/productionResourceGroups';
 import {
   computeProductionStepDiff,
   formatSignedDelta,
@@ -192,5 +194,79 @@ describe('issue 2245：持续生产上一步差额、撤销边界、补给回程
     });
     expect(targets.total?.subtitle).toBe('2 行待填');
     expect(targets.army?.subtitle).toBe('同文明时代新账');
+  });
+
+  it('1 座减至 0 座停产步骤差额与数字格式化均输出正零且不出现负零', () => {
+    const paused: ProductionConfig = { ...DEFAULT_PRODUCTION, rows: [{ unit: 83, building: 109, count: '0' }] };
+    const diff = computeProductionStepDiff(ctx, makeRecord(DEFAULT_PRODUCTION, paused, 'count', 0), paused, null, false);
+    expect(diff).not.toBeNull();
+    expect(Object.is(diff!.afterTotal, 0)).toBe(true);
+    expect(diff!.totalDelta).toBe(-5);
+    const food = diff!.resources.find((r) => r.key === 'Food');
+    expect(food).toBeDefined();
+    expect(Object.is(food!.afterVillagers, 0)).toBe(true);
+    expect(formatProductionNumber(food!.afterVillagers)).toBe('0');
+    expect(formatProductionNumber(-0)).toBe('0');
+    expect(formatProductionNumber(-5)).toBe('-5');
+  });
+
+  it('主显与无开销资源分组严格遵守被抵扣必显护栏与三层固定顺序', () => {
+    const base = calculateProduction(ctx, DEFAULT_PRODUCTION);
+    const basePart = partitionProductionResources(base.resources);
+    expect(basePart.active.map((x) => [x.resource.key, x.tier])).toEqual([['Food', 'villagers']]);
+    expect(basePart.inactive.map((x) => x.key)).toEqual(['Wood', 'Gold', 'Stone']);
+
+    const portFeitCfg: ProductionConfig = {
+      civ: 'Portuguese',
+      age: 4,
+      techs: [],
+      walk: 3,
+      farm: 1,
+      rows: [{ unit: 38, building: 101, count: '1' }],
+      supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, civSpecific: { feitoria: '2' } },
+    };
+    const portRes = calculateProduction(ctx, portFeitCfg, { relicData });
+    const portPart = partitionProductionResources(portRes.supply!.resources, portRes.supply!.externalItems, portRes.supply!.byproductItems);
+    expect(portPart.active.map((x) => [x.resource.key, x.tier])).toEqual([
+      ['Food', 'covered-spend'],
+      ['Gold', 'covered-spend'],
+      ['Wood', 'zero-spend-supply'],
+      ['Stone', 'zero-spend-supply'],
+    ]);
+    expect(portPart.inactive).toEqual([]);
+
+    const pausedRelicsCfg: ProductionConfig = {
+      ...DEFAULT_PRODUCTION,
+      rows: [{ unit: 83, building: 109, count: '0' }],
+      supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, relics: '3' },
+    };
+    const pausedRelics = calculateProduction(ctx, pausedRelicsCfg, { relicData });
+    const pausedPart = partitionProductionResources(
+      pausedRelics.supply!.resources,
+      pausedRelics.supply!.externalItems,
+      pausedRelics.supply!.byproductItems,
+    );
+    expect(pausedPart.active.map((x) => [x.resource.key, x.tier])).toEqual([['Gold', 'zero-spend-supply']]);
+    expect(pausedPart.inactive.map((x) => x.key)).toEqual(['Food', 'Wood', 'Stone']);
+
+    const synthetic = partitionProductionResources(
+      [
+        { key: 'Stone', spend: 0, rounded: 0 },
+        { key: 'Gold', spend: 100, rounded: 0 },
+        { key: 'Wood', spend: 0, rounded: 0 },
+        { key: 'Food', spend: 120, rounded: 5 },
+      ],
+      [
+        { sourceKind: 'relic', resource: 'Gold', amount: 100, label: '圣物', count: 4 },
+        { sourceKind: 'facility', resource: 'Stone', amount: 0, label: '空外供', count: 0 },
+      ],
+      [{ source: 'Food', target: 'Wood', amount: 40, ratio: 1 / 3, label: '采果副产' }],
+    );
+    expect(synthetic.active.map((x) => [x.resource.key, x.tier])).toEqual([
+      ['Food', 'villagers'],
+      ['Gold', 'covered-spend'],
+      ['Wood', 'zero-spend-supply'],
+    ]);
+    expect(synthetic.inactive.map((x) => x.key)).toEqual(['Stone']);
   });
 });

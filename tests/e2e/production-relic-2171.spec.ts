@@ -70,10 +70,15 @@ async function expectNoIncompleteLedger(page: Page) {
     'production-supply-ledger',
     'supply-kpi-strip',
     'supply-pure-banner',
+    'production-rates',
     'production-resource-Food',
     'production-resource-Wood',
     'production-resource-Gold',
     'production-resource-Stone',
+    'production-rate-Food',
+    'production-rate-Wood',
+    'production-rate-Gold',
+    'production-rate-Stone',
   ];
   for (const testId of hidden) await expect(page.getByTestId(testId)).toHaveCount(0);
 }
@@ -99,6 +104,9 @@ async function installRelicFrameWatch(page: Page) {
       '[data-testid="production-resource-Wood"]',
       '[data-testid="production-resource-Gold"]',
       '[data-testid="production-resource-Stone"]',
+      '[data-testid="production-rates"]',
+      '[data-testid^="production-rate-"]',
+      '.production-dist-bar',
     ];
     const check = (kind: string) => {
       const stateNode = document.querySelector<HTMLElement>('[data-testid="supply-relic-pending"], [data-testid="production-pending-badge"]');
@@ -156,10 +164,16 @@ async function expectBurgundiansRelicLedger(page: Page) {
   const resources: [string, string[]][] = [
     ['production-resource-Food', ['毛需求', '360 / 分钟', '圣物抵扣（4 件）', '−80 / 分钟', '净缺口', '280 / 分钟', '10 人']],
     ['production-resource-Gold', ['毛需求', '300 / 分钟', '圣物抵扣（4 件）', '−120 / 分钟', '净缺口', '180 / 分钟', '11 人']],
-    ['production-resource-Wood', ['0 人', '无持续消耗与外部供给']],
-    ['production-resource-Stone', ['0 人', '无持续消耗与外部供给']],
   ];
   for (const [testId, texts] of [...summary, ...resources]) for (const text of texts) await expect(page.getByTestId(testId)).toContainText(text);
+  await expect(page.getByTestId('production-resource-Wood')).toHaveCount(0);
+  await expect(page.getByTestId('production-resource-Stone')).toHaveCount(0);
+  const rates = page.getByTestId('production-rates');
+  await expect(rates).not.toHaveAttribute('open', '');
+  await rates.locator('summary').click();
+  await expect(page.getByTestId('production-rate-Wood')).toContainText('18.1 / 分钟');
+  await expect(page.getByTestId('production-rate-Stone')).toContainText('17.01 / 分钟');
+  await rates.locator('summary').click();
 }
 
 const GOTHS_ROWS = [

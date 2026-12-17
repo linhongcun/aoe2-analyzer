@@ -1,13 +1,13 @@
-import { Icon } from '../../shared/ui/Icon';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import type { ProductionResult } from '../../domain/production';
 import { RES_ZH } from '../../domain/ratings';
-import type { GatherRes } from '../../domain/realCost';
 import type { ProductionSupplyConfig, SupplyByproductItem, SupplyExternalItem } from '../../domain/productionSupplyTypes';
+import { Icon } from '../../shared/ui/Icon';
+import { ProductionInactiveRates } from './ProductionInactiveRates';
+import { partitionProductionResources } from './productionResourceGroups';
 import { FOOD_TASK_LABELS } from './productionSupplyCopy';
 
 const popText = (value: number) => `${num(value)} 人口`;
-const WORKER_ZH: Record<GatherRes, string> = { Food: '农夫', Wood: '伐木工', Gold: '金矿工', Stone: '石工' };
 
 function externalItemLabel(item: SupplyExternalItem, supply: ProductionSupplyConfig, ratioGold: number) {
   if (item.sourceKind === 'relic') {
@@ -98,6 +98,7 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
   const khitanPasture = Boolean(result.civMeta?.khitanPasture && supply.foodTask === 'farm');
   const savedPop = result.savedPopulation;
   const savedPopClass = savedPop > 0 ? 'is-positive' : savedPop < 0 ? 'is-warn' : '';
+  const { active, inactive } = partitionProductionResources(result.resources, result.externalItems, result.byproductItems);
 
   return (
     <div className="supply-ledger" data-testid="production-supply-ledger">
@@ -169,38 +170,44 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
         </section>
       </div>
       </details>
-      <div className="production-resources is-ledger">
-        {result.resources.map((resource) => {
-          const external = result.externalItems.filter((item) => item.resource === resource.key && item.amount > 0);
-          const byproduct = result.byproductItems.filter((item) => item.target === resource.key && item.amount > 0);
-          const triggered = result.byproductItems.filter(
-            (item) => item.source === resource.key && item.amount > 0 && (item.kind === 'vineyards' || item.kind === 'paper-money'),
-          );
-          const inactive = resource.spend <= 0 && external.length === 0 && byproduct.length === 0;
-          const covered = !inactive && resource.rounded === 0 && (resource.spend > 0 || resource.surplus > 0);
-          const hasAura = churchAura.includes(resource.key);
-          const zeroSpendSurplus = resource.spend <= 0 && resource.rounded === 0 && resource.surplus > 0;
-          return (
-            <article
-              className={`ds-grid production-resource supply-resource res-${resource.key.toLowerCase()}${inactive ? ' is-compact' : ''}`}
-              key={resource.key}
-              data-testid={'production-resource-' + resource.key}
-            >
-              <div className="supply-resource-head ds-row-wrap-between">
-                <h3>
-                  {RES_ZH[resource.key]}
-                  {resource.key === 'Food' && <span className="supply-mini-badge">{khitanPasture ? '农田估算' : FOOD_TASK_LABELS[supply.foodTask]}</span>}
-                  {hasAura && <span className="supply-mini-badge is-aura num nw">教堂光环 ×{churchMul}</span>}
-                </h3>
-                <div className="supply-resource-count ds-row">
-                  {covered && <span className="supply-covered-badge">外部已覆盖</span>}
-                  <strong className={`production-number${covered ? ' is-covered' : ''}`}>{resource.rounded} 人</strong>
-                </div>
-              </div>
-              {inactive ? (
-                <p className="note">无持续消耗与外部供给</p>
-              ) : (
+      <div className="production-resources-block">
+        {active.length > 0 && (
+          <div className="production-resources is-ledger">
+            {active.map(({ resource, tier, external, byproduct }) => {
+              const triggered = result.byproductItems.filter(
+                (item) => item.source === resource.key && item.amount > 0 && (item.kind === 'vineyards' || item.kind === 'paper-money'),
+              );
+              const covered = tier !== 'villagers';
+              const hasAura = churchAura.includes(resource.key);
+              const zeroSpendSurplus = tier === 'zero-spend-supply';
+              const rateContextSuffix = hasAura ? (
                 <>
+                  （原 <span className="num nw">{num(resource.baseIncome)}</span>）
+                </>
+              ) : churchAura.length > 0 ? (
+                '（未覆盖光环）'
+              ) : resource.key === 'Food' && khitanPasture ? (
+                '（牧场未定量替代）'
+              ) : null;
+              return (
+                <article
+                  className={`ds-grid production-resource supply-resource res-${resource.key.toLowerCase()}`}
+                  key={resource.key}
+                  data-testid={'production-resource-' + resource.key}
+                >
+                  <div className="supply-resource-head">
+                    <div className="supply-resource-title">
+                      <h3>
+                        <span>{RES_ZH[resource.key]}</span>
+                        {resource.key === 'Food' && (
+                          <span className="supply-mini-badge">{khitanPasture ? '农田估算' : FOOD_TASK_LABELS[supply.foodTask]}</span>
+                        )}
+                        {hasAura && <span className="supply-mini-badge is-aura num nw">教堂光环 ×{churchMul}</span>}
+                      </h3>
+                      {covered && <span className="supply-covered-badge">外部已覆盖</span>}
+                    </div>
+                    <strong className={`production-number num nw${covered ? ' is-covered' : ''}`}>{resource.rounded} 人</strong>
+                  </div>
                   <dl className="supply-resource-lines ds-grid-sm">
                     <div>
                       <dt>毛需求</dt>
@@ -231,22 +238,18 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
                     )}
                   </dl>
                   {zeroSpendSurplus ? (
-                    <small>
-                      所需{WORKER_ZH[resource.key]} <span className="num nw">0 人</span> · 盈余单列不折算为村民
-                    </small>
+                    <div className="supply-resource-foot">
+                      <small>
+                        每村民 <span className="production-number num nw">{num(resource.income)} / 分钟</span>
+                        {rateContextSuffix}
+                      </small>
+                      <small>盈余单列不折算为村民</small>
+                    </div>
                   ) : (
                     <small>
-                      理论 <span className="production-number">{num(resource.villagers)} 人</span> · 每村民{' '}
-                      <span className="production-number">{num(resource.income)} / 分钟</span>
-                      {hasAura ? (
-                        <>
-                          （原 <span className="num nw">{num(resource.baseIncome)}</span>）
-                        </>
-                      ) : churchAura.length > 0 ? (
-                        '（未覆盖光环）'
-                      ) : resource.key === 'Food' && khitanPasture ? (
-                        '（牧场未定量替代）'
-                      ) : null}
+                      理论 <span className="production-number num nw">{num(resource.villagers)} 人</span> · 每村民{' '}
+                      <span className="production-number num nw">{num(resource.income)} / 分钟</span>
+                      {rateContextSuffix}
                     </small>
                   )}
                   {triggered.map((item) => (
@@ -264,11 +267,12 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
                       <span className="num nw">{result.pureShips.ships} 艘</span>
                     </small>
                   )}
-                </>
-              )}
-            </article>
-          );
-        })}
+                </article>
+              );
+            })}
+          </div>
+        )}
+        <ProductionInactiveRates items={inactive} supplyMeta={{ foodTask: supply.foodTask, khitanPasture, churchAura, churchMul }} />
       </div>
     </div>
   );

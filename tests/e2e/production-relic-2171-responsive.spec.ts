@@ -35,6 +35,7 @@ async function expectNoIncompleteLedger(page: Parameters<typeof openHashInPage>[
     'production-supply-ledger',
     'supply-kpi-strip',
     'supply-pure-banner',
+    'production-rates',
     'production-resource-Food',
     'production-resource-Wood',
     'production-resource-Gold',
