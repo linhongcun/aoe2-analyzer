@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Core } from '../../../data';
 import { AGE_SHORT_ZH, AGE_ZH } from '../../../domain/ratings';
@@ -130,6 +130,29 @@ export function TechResearchSidebarCard({
     setPayoffCheckedState({ key: payoffScopeKey, ids: [...next] });
   };
 
+  const pendingClearFocusTechRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!selectedCiv && pendingClearFocusTechRef.current === tech.id) {
+      pendingClearFocusTechRef.current = null;
+      const frame = window.requestAnimationFrame(() => {
+        const trigger = document.querySelector<HTMLButtonElement>('#tech-conditions #affciv');
+        if (trigger?.isConnected) {
+          trigger.focus({ preventScroll: true });
+        }
+      });
+      return () => {
+        window.cancelAnimationFrame(frame);
+      };
+    }
+    pendingClearFocusTechRef.current = null;
+  }, [selectedCiv, tech.id]);
+
+  const handleClearCiv = () => {
+    pendingClearFocusTechRef.current = tech.id;
+    onCivChange('');
+  };
+
   const focusCivPicker = () => {
     const el = document.getElementById('affciv');
     el?.focus();
@@ -152,7 +175,7 @@ export function TechResearchSidebarCard({
         <div className="td-card-head">
           <h2 className="ds-card-title">研究条件</h2>
           {selectedCiv && (
-            <button type="button" className="td-clear-mini" onClick={() => onCivChange('')}>
+            <button type="button" className="td-clear-mini" onClick={handleClearCiv}>
               清除文明
             </button>
           )}
@@ -221,11 +244,6 @@ export function TechResearchSidebarCard({
               <p>{`${qualification.civZh}无法研究${tech.zh}。`}</p>
               <p className="td-kicker">保留目录资料，可改选其他文明。</p>
               {qualification.franksBloodlinesNote && <p className="td-kicker">骑兵生命值加成来自文明本身。</p>}
-              <div className="td-cond-actions">
-                <button type="button" className="ds-cta-secondary" onClick={() => onCivChange('')}>
-                  清除文明
-                </button>
-              </div>
             </div>
           ) : qualification?.status === 'available' && priceSchedule ? (
             <div className="td-cond-ready" data-t="cond-available">
