@@ -34,6 +34,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     title: '马镫骑兵＋重骑射',
     age: 4,
     units: { core: [474], choices: [[441], [283]] },
+    techs: [685],
     weakness: '重骑射缺射手锁甲怕掷矛与长弓，且翼骑前排忌正面硬撞长戟护卫强弓阵',
 
     playbook: 'imperial-main-force',
@@ -74,9 +75,10 @@ describe('Bulgarians bagains two-handed swordsman siege formation', () => {
       'bulgarians-krepost-konnik',
       'bulgarians-stirrups-cav-hca-siege',
       'bulgarians-bagains-ths-siege',
+      'bulgarians-halberdier-trash-zero-gold',
       'bulgarians-feudal-men-at-arms',
     ]);
-    expect(bulgarians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(bulgarians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(krepost).toEqual(BASELINE_ROUTES[0]);
     expect(stirrups).toEqual(BASELINE_ROUTES[1]);
     expect(bagains).toEqual({

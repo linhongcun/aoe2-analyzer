@@ -145,4 +145,12 @@ export const formationWeaknessLock = {
   'danes-halberdier-skirmisher-zero-gold': '纯步兵缺机动切攻城；免金仅指训练 0 金，哈马思克与升级费另计',
   'varangians-vg-cavalier': '双金高耗且忌纯长戟海硬冲；卫队必须前置承伤，缺远程后排',
   'varangians-halberdier-trash-zero-gold': '首选纯近战怕强弓；免金仅指训练 0 金，升级费另计',
+  'burgundians-halberdier-trash-zero-gold': '翼骑缺血统，掷矛缺扳指与射手锁甲，葡萄园副产金另计；免金仅指训练 0 金，升级费另计',
+  'slavs-halberdier-trash-zero-gold': '掷矛缺护腕与扳指，皇家卫队须城堡研究；免金仅指训练 0 金，皇家卫队与升级费另计',
+  'bulgarians-halberdier-trash-zero-gold': '缺射手锁甲与双人锯，首选纯近战怕强弓；免金仅指训练 0 金，马镫与升级费另计',
+  'sicilians-halberdier-trash-zero-gold': '止步轻骑、掷矛缺扳指与射手锁甲；免金仅指训练 0 金，升级费另计',
+  'romans-halberdier-trash-zero-gold': '止步轻骑、掷矛缺扳指与护腕；免金仅指训练 0 金，升级费另计',
+  'tatars-halberdier-trash-zero-gold': '缺步兵锁甲与步兵钢甲，首选纯近战怕强弓；免金仅指训练 0 金，丝护甲与升级费另计',
+  'armenians-halberdier-skirmisher-zero-gold': '无翼骑、缺扳指且纯步兵缺机动切攻城；免金仅指训练 0 金，升级费另计',
+  'berbers-heavy-camel-camel-archer-high-gold': '双金高耗，中型投石车须防误伤前排重骆；无重投且缺双人锯，拆防另配手推炮或巨投',
 } as const;

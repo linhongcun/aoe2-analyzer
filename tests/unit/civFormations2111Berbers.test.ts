@@ -25,6 +25,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     title: '折价翼骑兵＋精锐骆驼射手',
     age: 4,
     units: { core: [441, 1009] },
+    techs: [579],
     weakness: CAMEL_ARCHER_WEAKNESS,
 
     playbook: 'imperial-main-force',
@@ -90,10 +91,11 @@ describe('Berbers zero-castle genitour camel or champion formation', () => {
       'berbers-hussar-camel-archer',
       'berbers-camel-genitour-zero-castle',
       'berbers-hussar-genitour-zero-gold',
+      'berbers-heavy-camel-camel-archer-high-gold',
       'berbers-feudal-scouts',
       'berbers-castle-knights',
     ]);
-    expect(berbers.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(berbers.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(camelArcher).toEqual(BASELINE_ROUTES[0]);
     expect(zeroGold).toEqual(BASELINE_ROUTES[1]);
     expect(zeroCastle).toEqual({

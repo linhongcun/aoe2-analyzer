@@ -503,8 +503,8 @@ describe('全库 56 文明 375 完整组不变量扫描', () => {
       }
     }
 
-    expect(groups).toBe(375);
-    expect(cases).toBe(1500);
+    expect(groups).toBe(390);
+    expect(cases).toBe(1560);
     expect(civs.length).toBe(56);
   }, 30000);
 });

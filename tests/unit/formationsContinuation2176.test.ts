@@ -191,7 +191,7 @@ describe('续升付费账本全量守门', () => {
         }
       }
     }
-    expect(groupCount).toBe(375);
+    expect(groupCount).toBe(390);
   }, 90000);
 
   it('合法明示条件保留差异口径，跨组账外明示不回归', () => {

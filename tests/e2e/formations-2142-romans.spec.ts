@@ -169,9 +169,10 @@ test('罗马双路线新旧入口单向落地、切换与 51/45 字短板双宽�
       await expect(page).toHaveURL(directUrlPattern(FIRST_ROUTE));
       const result = page.getByTestId('formations-result');
       const tabs = result.getByRole('tab');
-      await expect(tabs).toHaveCount(2);
+      await expect(tabs).toHaveCount(3);
       await expect(tabs.nth(0)).toContainText(FIRST_ROUTE.title);
       await expect(tabs.nth(1)).toContainText(SECOND_ROUTE.title);
+      await expect(tabs.nth(2)).toContainText('双倍甲长戟兵＋精锐掷矛手／轻型骑兵');
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'false');
       await expect(result.locator('[data-testid="formation-route-panel"] [aria-current="step"]')).toContainText('帝王时代');

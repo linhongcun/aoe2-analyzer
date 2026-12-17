@@ -71,10 +71,11 @@ describe('Burgundians flemish militia handcannon formation', () => {
       'burgundians-paladin-handcannon-bbc',
       'burgundians-halberdier-handcannon-bbc',
       'burgundians-flemish-militia-handcannon',
+      'burgundians-halberdier-trash-zero-gold',
       'burgundians-feudal-scouts',
       'burgundians-castle-knights',
     ]);
-    expect(burgundians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(burgundians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(paladin).toEqual(BASELINE_PALADIN);
     expect(halberdier).toEqual({
       id: HALBERDIER_ID,

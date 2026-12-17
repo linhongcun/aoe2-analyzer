@@ -103,10 +103,11 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
 
 async function expectTabOrder(page: Page): Promise<void> {
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(3);
+  await expect(tabs).toHaveCount(4);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
   }
+  await expect(tabs.nth(3).locator('.formation-tab-title')).toHaveText('长戟兵＋精锐掷矛手／翼骑兵');
 }
 
 async function expectRouteCard(page: Page, route: BurgundianRoute): Promise<void> {
