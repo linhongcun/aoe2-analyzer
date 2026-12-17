@@ -13,14 +13,17 @@ export function MixedTrainingAction({
   input,
   transfer,
   focusField,
+  pending = false,
 }: {
   side: 'a' | 'b';
   input: MixedSideInput;
   transfer: MixedTrainingTransfer;
   focusField: (id: string) => void;
+  pending?: boolean;
 }) {
   const label = `${side.toUpperCase()} 方`;
   const titleId = `mix-${side}-training-title`;
+  if (pending) return null;
   if ('neutral' in transfer) {
     return (
       <p className="note mix-training-neutral" data-t="mix-training-pure-bldg">

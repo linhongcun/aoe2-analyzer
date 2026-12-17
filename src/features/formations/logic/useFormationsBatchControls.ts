@@ -1,7 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState, type RefObject } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
 import {
-  allocateFormationBatchBaseline,
   FORMATION_BATCH_DEFAULT_TOTAL,
   FORMATION_BATCH_MAX_TOTAL,
 } from '../../../domain/formationBatchAlloc';
@@ -9,30 +8,15 @@ import {
   buildFormationsSearch,
   buildProductionTargetHref,
   type FormationQueueRowSpec,
-  type FormationRosterPair,
   type FormationsSearchParams,
 } from '../../../domain/formationRoute';
-import {
-  batchToSearchParams,
-  enemyToSearchParams,
-  queueToSearchParams,
-  selectionToSearchParams,
-} from './formationQueryParams';
+import { batchToSearchParams, queueToSearchParams } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
 import type { NavigateReturnOptions } from './useFormationsReturn';
 
-export interface PreAdoptBatchSnapshot {
-  readonly scopeKey: string;
-  readonly n: number;
-  readonly locks?: readonly FormationRosterPair[];
-  readonly unlockTechIds?: readonly number[];
-  readonly costTechIds?: readonly number[];
-  readonly queue?: readonly FormationQueueRowSpec[];
-}
-
 export interface LocalDraftError {
   readonly message: string;
-  readonly suggestedValue?: number;
+  readonly restoreTotal: number;
 }
 
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
@@ -41,14 +25,16 @@ interface UseFormationsBatchControlsOptions {
   readonly search: string;
   readonly displayedBundle: ProjectedFormationBundle | null;
   readonly currentBaseParams: () => FormationsSearchParams;
-  readonly navigateRouteParams: (params: FormationsSearchParams, replace?: boolean, state?: unknown, options?: { skipReplaceAnchor?: boolean }) => void;
+  readonly navigateRouteParams: (params: FormationsSearchParams, replace?: boolean, state?: unknown) => void;
   readonly navigateWithReturnSnapshot: (to: string, opts: NavigateReturnOptions) => void;
 }
 
-function currentBatchParams(evaluation: FormationBatchEvaluation, overrides: Partial<{ total: number; locks: readonly FormationRosterPair[]; unlockTechIds: readonly number[]; costTechIds: readonly number[] }> = {}) {
+function currentBatchParams(
+  evaluation: FormationBatchEvaluation,
+  overrides: Partial<{ total: number; unlockTechIds: readonly number[]; costTechIds: readonly number[] }> = {},
+) {
   return batchToSearchParams({
     total: overrides.total ?? evaluation.total,
-    locks: overrides.locks ?? evaluation.activeLocks,
     unlockTechIds: overrides.unlockTechIds ?? evaluation.activePaidUnlockIds,
     costTechIds: overrides.costTechIds ?? evaluation.activeCostTechIds,
   });
@@ -61,63 +47,48 @@ export function useFormationsBatchControls({
   navigateRouteParams,
   navigateWithReturnSnapshot,
 }: UseFormationsBatchControlsOptions) {
-  const preAdoptSnapshotRef = useRef<PreAdoptBatchSnapshot | null>(null);
-  const clearPreAdoptSnapshot = useCallback(() => {
-    preAdoptSnapshotRef.current = null;
-  }, []);
   const [batchAnnouncement, setBatchAnnouncement] = useState('');
   const [modalState, setModalState] = useState<{ key: string; open: boolean }>({ key: '', open: false });
   const productionModalOpen = modalState.key === search && modalState.open;
   const setProductionModalOpen = useCallback((open: boolean) => setModalState({ key: search, open }), [search]);
   const [totalDraftState, setTotalDraftState] = useState<{ search: string; value: string } | null>(null);
+  const [liftNoticeState, setLiftNoticeState] = useState<{ search: string; text: string } | null>(null);
 
-  const evaluation = displayedBundle?.batch?.evaluation ?? null;
+  const evaluation = displayedBundle?.batch.evaluation ?? null;
   const totalDraft = totalDraftState && totalDraftState.search === search ? totalDraftState.value : String(evaluation?.total ?? FORMATION_BATCH_DEFAULT_TOTAL);
+  const minTotalLiftNotice = liftNoticeState && liftNoticeState.search === search ? liftNoticeState.text : null;
 
   let totalDraftError: LocalDraftError | null = null;
   if (totalDraftState && totalDraftState.search === search && evaluation) {
     const trimmed = totalDraftState.value.trim();
-    if (!POSITIVE_INT_RE.test(trimmed)) {
+    const validInt = POSITIVE_INT_RE.test(trimmed);
+    const parsed = validInt ? Number(trimmed) : NaN;
+    if (!validInt || !Number.isSafeInteger(parsed) || parsed < evaluation.minTotal || parsed > FORMATION_BATCH_MAX_TOTAL) {
       totalDraftError = {
-        message: `总兵量须为 ${evaluation.minTotal}–${FORMATION_BATCH_MAX_TOTAL} 的整数。`,
-        suggestedValue: Math.max(evaluation.minTotal, Math.min(FORMATION_BATCH_MAX_TOTAL, FORMATION_BATCH_DEFAULT_TOTAL)),
+        message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数。仍按 ${evaluation.total} 名计算。`,
+        restoreTotal: evaluation.total,
       };
-    } else {
-      const parsed = Number(trimmed);
-      if (!Number.isSafeInteger(parsed) || parsed < evaluation.minTotal || parsed > FORMATION_BATCH_MAX_TOTAL) {
-        const probe = allocateFormationBatchBaseline(evaluation.constraints, parsed);
-        totalDraftError = {
-          message: !probe.ok ? probe.message : `总兵量须为 ${evaluation.minTotal}–${FORMATION_BATCH_MAX_TOTAL} 的整数。`,
-          suggestedValue: !probe.ok ? probe.suggestedTotal : evaluation.minTotal,
-        };
-      }
     }
   }
   const hasLocalDraftError = Boolean(totalDraftError);
 
+  const recordMinTotalLift = useCallback((nextSearch: string, minTotal: number, nextN: number) => {
+    setLiftNoticeState({
+      search: nextSearch,
+      text: `新搭配至少需要 ${minTotal} 名，已按 ${nextN} 名显示。`,
+    });
+  }, []);
+
+  const clearMinTotalLift = useCallback(() => setLiftNoticeState(null), []);
+
   const buildUpstreamParams = useCallback((): FormationsSearchParams => {
     const rawBase = currentBaseParams();
     const curSearch = new URLSearchParams(search);
-    const base: FormationsSearchParams = !curSearch.has('age') && curSearch.has('route') ? { ...rawBase, age: undefined } : rawBase;
-    const dir = displayedBundle?.directed;
-    if (!dir) return base;
-    return {
-      ...base,
-      ...(!dir.enemyError ? enemyToSearchParams(dir.enemy) : {}),
-      ...(!dir.adjustmentError
-        ? selectionToSearchParams({
-            tight: dir.tightActive,
-            act: dir.adopted ? dir.match?.proposal?.proposedUnits : undefined,
-            field: dir.fieldDropActive,
-            hold: dir.holdActive ? dir.baseUnits : undefined,
-            tech: dir.activeTechIds.length ? dir.activeTechIds : undefined,
-          })
-        : {}),
-    };
-  }, [currentBaseParams, displayedBundle, search]);
+    return !curSearch.has('age') && curSearch.has('route') ? { ...rawBase, age: undefined } : rawBase;
+  }, [currentBaseParams, search]);
 
   const currentQueueParams = useCallback((): Partial<FormationsSearchParams> => {
-    const prod = displayedBundle?.batch?.production;
+    const prod = displayedBundle?.batch.production;
     if (!prod || prod.queueError || !prod.isCustomQueue) return {};
     return queueToSearchParams(prod.activeQueue, prod.defaultQueue);
   }, [displayedBundle]);
@@ -126,13 +97,14 @@ export function useFormationsBatchControls({
     (nextTotal: number) => {
       if (!evaluation) return;
       setTotalDraftState(null);
+      setLiftNoticeState(null);
       navigateRouteParams({
         ...buildUpstreamParams(),
         ...currentBatchParams(evaluation, { total: nextTotal }),
         ...currentQueueParams(),
       });
     },
-    [buildUpstreamParams, currentBatchParams, currentQueueParams, evaluation, navigateRouteParams],
+    [buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams],
   );
 
   const handleTotalInputChange = useCallback(
@@ -158,37 +130,12 @@ export function useFormationsBatchControls({
     [commitTotal, evaluation, totalDraftError],
   );
 
-  const handleApplySquadLock = useCallback(
-    (unitId: number, lockedQty: number, unitZh: string, restoreFromFieldDrop = false) => {
-      if (!evaluation) return;
-      const upstream = buildUpstreamParams();
-      if (restoreFromFieldDrop) delete (upstream as Record<string, unknown>).field;
-      const nextLocks = [...evaluation.activeLocks.filter((lock) => lock.uid !== unitId), { uid: unitId, qty: lockedQty }];
-      setTotalDraftState(null);
-      setBatchAnnouncement(restoreFromFieldDrop ? `已恢复${unitZh}并锁定 ${lockedQty} 名` : `已锁定${unitZh} ${lockedQty} 名`);
-      navigateRouteParams({
-        ...upstream,
-        ...currentBatchParams(evaluation, { locks: nextLocks }),
-        ...(restoreFromFieldDrop ? {} : currentQueueParams()),
-      });
-    },
-    [buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams],
-  );
-
-  const handleUnlockSquad = useCallback(
-    (unitId: number, unitZh: string) => {
-      if (!evaluation) return;
-      const nextLocks = evaluation.activeLocks.filter((lock) => lock.uid !== unitId);
-      setTotalDraftState(null);
-      setBatchAnnouncement(`已取消锁定${unitZh}`);
-      navigateRouteParams({
-        ...buildUpstreamParams(),
-        ...currentBatchParams(evaluation, { locks: nextLocks }),
-        ...currentQueueParams(),
-      });
-    },
-    [buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams],
-  );
+  const handleRestoreValidTotal = useCallback((inputRef?: RefObject<HTMLInputElement>) => {
+    setTotalDraftState(null);
+    requestAnimationFrame(() => {
+      inputRef?.current?.focus({ preventScroll: true });
+    });
+  }, []);
 
   const handleToggleUnlockTech = useCallback(
     (techId: number, zh: string) => {
@@ -222,6 +169,7 @@ export function useFormationsBatchControls({
 
   const handleResetBadBatchLink = useCallback(() => {
     setTotalDraftState(null);
+    setLiftNoticeState(null);
     setBatchAnnouncement('已重设为 30 名。');
     navigateRouteParams({ ...buildUpstreamParams() });
   }, [buildUpstreamParams, navigateRouteParams]);
@@ -235,7 +183,7 @@ export function useFormationsBatchControls({
 
   const handleConfirmProduction = useCallback(
     (rows: readonly FormationQueueRowSpec[]) => {
-      if (!displayedBundle?.batch || !evaluation) return;
+      if (!displayedBundle || !evaluation) return;
       const prod = displayedBundle.batch.production;
       const nextQueue = queueToSearchParams(rows, prod.defaultQueue);
       const prevQueue = currentQueueParams();
@@ -262,8 +210,6 @@ export function useFormationsBatchControls({
   const clearTotalDraft = useCallback(() => setTotalDraftState(null), []);
 
   return {
-    preAdoptSnapshotRef,
-    clearPreAdoptSnapshot,
     batchAnnouncement,
     setBatchAnnouncement,
     productionModalOpen,
@@ -271,11 +217,13 @@ export function useFormationsBatchControls({
     totalDraft,
     totalDraftError,
     hasLocalDraftError,
+    minTotalLiftNotice,
+    recordMinTotalLift,
+    clearMinTotalLift,
     clearTotalDraft,
     handleTotalInputChange,
     handleStepTotal,
-    handleApplySquadLock,
-    handleUnlockSquad,
+    handleRestoreValidTotal,
     handleToggleUnlockTech,
     handleToggleCostTech,
     handleResetBadBatchLink,

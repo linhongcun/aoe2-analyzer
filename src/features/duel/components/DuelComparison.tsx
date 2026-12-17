@@ -102,27 +102,32 @@ export function MixedDuelSummaryCard({
   input,
   view,
   investment,
+  pending = false,
 }: {
   side: 'a' | 'b';
   input: MixedSideInput;
   view: MixedSideView;
   investment: MixedInvestment;
+  pending?: boolean;
 }) {
   const civ = civByEn(input.civ);
   const firstRow = view.rows[0];
   const firstBuilding = view.buildings?.[0];
   const pureBuilding = input.rows.length === 0 && Boolean(input.buildings?.length);
-  const title = firstRow?.unit?.zh ?? firstBuilding?.building?.zh ?? '待配置';
+  const title = pending ? '待配置对手' : (firstRow?.unit?.zh ?? firstBuilding?.building?.zh ?? '待配置');
   const extraRows = Math.max(0, input.rows.length - 1);
   const techCount = new Set(input.techs.filter(Boolean)).size;
-  const invalid = !view.army;
+  const invalid = !pending && !view.army;
   const entityText = invalid ? '待修正' : `${view.entityCounts?.entityTotal ?? view.total ?? 0} 个`;
   return (
-    <article className={`duel-compare-card mix-compare-card duel-compare-${side} mix-compare-${side} side-${side} is-mixed`} data-t={`mix-compare-${side}`}>
+    <article
+      className={`duel-compare-card mix-compare-card duel-compare-${side} mix-compare-${side} side-${side} is-mixed${pending ? ' is-pending' : ''}`}
+      data-t={`mix-compare-${side}`}
+    >
       <div className="duel-compare-top">
-        {firstRow?.unit ? (
+        {!pending && firstRow?.unit ? (
           <UnitIcon u={firstRow.unit} big />
-        ) : firstBuilding ? (
+        ) : !pending && firstBuilding ? (
           <BuildingThumb pic={firstBuilding.building?.pic} size="md" />
         ) : (
           <span className="duel-compare-emptyicon" aria-hidden="true"><Icon name="castle" /></span>
@@ -132,39 +137,61 @@ export function MixedDuelSummaryCard({
             <span className={`ds-pill civ-side-badge is-${side}`}>{side.toUpperCase()} 方</span>
             <span>{title}</span>
           </h2>
-          <p>
-            {civ && <CivIcon c={civ} alt="" />}
-            <span className="nw">{civ?.zh ?? input.civ}</span>
-            <span aria-hidden="true">·</span>
-            <span className="nw">{AGE_ZH[Number(input.age)] ?? '时代待修正'}</span>
-          </p>
-          <small className="duel-compare-price duel-compare-mixcomp">
-            <span className="duel-compare-mixkind num nw">{pureBuilding ? '纯建筑' : extraRows ? `另 ${extraRows} 行` : '野战配置'}</span>
-            <span className="duel-compare-sep" aria-hidden="true"> · </span>
-            <span className="num nw">{view.entityCounts?.fieldTotal ?? 0} 野战</span>
-            <span className="duel-compare-sep" aria-hidden="true"> · </span>
-            <span className="num nw">{view.entityCounts?.buildingCount ?? 0} 建筑</span>
-            <span className="duel-compare-sep" aria-hidden="true"> · </span>
-            <span className="num nw">{view.entityCounts?.combatGarrisonCount ?? 0} 驻军</span>
-          </small>
+          {pending ? (
+            <p>
+              <span className="nw">{AGE_ZH[Number(input.age)] ?? '帝王时代'}</span>
+            </p>
+          ) : (
+            <p>
+              {civ && <CivIcon c={civ} alt="" />}
+              <span className="nw">{civ?.zh ?? input.civ}</span>
+              <span aria-hidden="true">·</span>
+              <span className="nw">{AGE_ZH[Number(input.age)] ?? '时代待修正'}</span>
+            </p>
+          )}
+          {!pending && (
+            <small className="duel-compare-price duel-compare-mixcomp">
+              <span className="duel-compare-mixkind num nw">{pureBuilding ? '纯建筑' : extraRows ? `另 ${extraRows} 行` : '野战配置'}</span>
+              <span className="duel-compare-sep" aria-hidden="true"> · </span>
+              <span className="num nw">{view.entityCounts?.fieldTotal ?? 0} 野战</span>
+              <span className="duel-compare-sep" aria-hidden="true"> · </span>
+              <span className="num nw">{view.entityCounts?.buildingCount ?? 0} 建筑</span>
+              <span className="duel-compare-sep" aria-hidden="true"> · </span>
+              <span className="num nw">{view.entityCounts?.combatGarrisonCount ?? 0} 驻军</span>
+            </small>
+          )}
         </div>
-        <button type="button" id={`mix-compare-edit-${side}`} className="duel-compare-edit" aria-label={`编辑 ${side.toUpperCase()} 方`} onClick={() => focusById(pureBuilding || !input.rows.length ? `mix-${side}-civ` : `mix-${side}-unit-0`)}>
+        <button
+          type="button"
+          id={`mix-compare-edit-${side}`}
+          className="duel-compare-edit"
+          aria-label={`编辑 ${side.toUpperCase()} 方`}
+          onClick={() => focusById(pending || pureBuilding || !input.rows.length ? `mix-${side}-civ` : `mix-${side}-unit-0`)}
+        >
           编辑
           <Icon name="chevron-down" className="ic" />
         </button>
       </div>
-      <dl className="duel-compare-metrics">
-        <Metric label="配置实体" value={entityText} invalid={invalid} />
-        <Metric label="配置投入" value={investment.complete ? formatHp(investment.total.total) : '暂无法核算'} invalid={!investment.complete} />
-        <Metric label="已选科技" value={`${techCount} 项`} invalid={invalid} />
-      </dl>
-      {investment.complete && (
-        <p className="duel-compare-breakdown">
-          野战 <span className="num nw">{formatCostAcc(investment.field)}</span> · 建筑 <span className="num nw">{formatCostAcc(investment.buildings)}</span> · 驻军{' '}
-          <span className="num nw">{formatCostAcc(investment.garrison)}</span>
+      {pending ? (
+        <p className="duel-compare-pending" data-testid={`mix-compare-pending-${side}`}>
+          配置完成后可核对双方投入
         </p>
+      ) : (
+        <>
+          <dl className="duel-compare-metrics">
+            <Metric label="配置实体" value={entityText} invalid={invalid} />
+            <Metric label="配置投入" value={investment.complete ? formatHp(investment.total.total) : '暂无法核算'} invalid={!investment.complete} />
+            <Metric label="已选科技" value={`${techCount} 项`} invalid={invalid} />
+          </dl>
+          {investment.complete && (
+            <p className="duel-compare-breakdown">
+              野战 <span className="num nw">{formatCostAcc(investment.field)}</span> · 建筑 <span className="num nw">{formatCostAcc(investment.buildings)}</span> · 驻军{' '}
+              <span className="num nw">{formatCostAcc(investment.garrison)}</span>
+            </p>
+          )}
+          {invalid && <p className="duel-compare-warning">待修正：修正本方配置后可核对训练费用。</p>}
+        </>
       )}
-      {invalid && <p className="duel-compare-warning">待修正：修正本方配置后可核对训练费用。</p>}
     </article>
   );
 }

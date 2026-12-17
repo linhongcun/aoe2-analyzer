@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
 
 export function MixedSubmitBar({
+  bPending = false,
   canCompute,
   legacy,
   running,
@@ -12,6 +13,7 @@ export function MixedSubmitBar({
   onCompute,
   onShare,
 }: {
+  bPending?: boolean;
   canCompute: boolean;
   legacy: boolean;
   running: boolean;
@@ -25,7 +27,7 @@ export function MixedSubmitBar({
     <>
       <div className="mix-calculate" ref={calcRef}>
         <div>
-          <strong>{canCompute ? '双方配置已就绪' : legacy ? '等待按新规则重算' : '配置尚未就绪'}</strong>
+          <strong>{bPending ? '等待配置 B 方' : canCompute ? '双方配置已就绪' : legacy ? '等待按新规则重算' : '配置尚未就绪'}</strong>
         </div>
         <button type="button" className="pri" disabled={!canCompute || running} onClick={onCompute}>
           <Icon name="calculator" />
@@ -38,7 +40,7 @@ export function MixedSubmitBar({
         </button>
       </div>
       <p className="note">链接只带配置，打开后重新计算。设备异常导致的回落可能不同。</p>
-      {!canCompute && !legacy && <p className="note">修正配置后即可计算和复制链接。</p>}
+      {!canCompute && !legacy && <p className="note">{bPending ? '选好对手后即可计算和复制链接。' : '修正配置后即可计算和复制链接。'}</p>}
       {shareFallback && canCompute && (
         <div className="mix-share-fallback" data-t="mix-share-fallback">
           <label>

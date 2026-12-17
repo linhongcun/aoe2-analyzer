@@ -101,7 +101,7 @@ export function useFormationAgeViewport({ rootRef, civ, effectiveAge, ready, fai
     (age: FormationAge, search: string) => {
       if (!civ) return;
       const root = rootRef.current;
-      const stepper = root?.querySelector<HTMLElement>('.fm-age-stepper');
+      const stepper = root?.querySelector<HTMLElement>('.fm-age-radiogroup');
       if (!root || !stepper) return;
       nextTokenRef.current += 1;
       updatePending({
@@ -133,7 +133,7 @@ export function useFormationAgeViewport({ rootRef, civ, effectiveAge, ready, fai
       const current = pendingRef.current;
       if (current?.token === waitingToken && current.status === 'waiting') updatePending({ ...current, anchorEnabled: false });
     };
-    const exemptInteractiveArea = (target: EventTarget | null) => target instanceof Element && Boolean(target.closest('.fm-age-stepper, .fm-age-notice'));
+    const exemptInteractiveArea = (target: EventTarget | null) => target instanceof Element && Boolean(target.closest('.fm-age-radiogroup'));
     const onPointerDown = (event: PointerEvent) => {
       if (!exemptInteractiveArea(event.target)) cancel();
     };
@@ -162,7 +162,7 @@ export function useFormationAgeViewport({ rootRef, civ, effectiveAge, ready, fai
     const current = pendingRef.current;
     if (!root || !current || current.token !== pending.token) return;
 
-    const stepper = root.querySelector<HTMLElement>('.fm-age-stepper');
+    const stepper = root.querySelector<HTMLElement>('.fm-age-radiogroup');
     const panel = root.querySelector<HTMLElement>('[data-testid="formation-route-panel"]') ?? root;
     const firstBottomEl = targetBottomWithin(panel);
     if (current.anchorEnabled && stepper && firstBottomEl) {
@@ -202,7 +202,7 @@ export function useFormationAgeViewport({ rootRef, civ, effectiveAge, ready, fai
   const resumeAfterError = useCallback(() => {
     const current = pendingRef.current;
     if (current?.status !== 'error-settled') return;
-    const beforeTop = rootRef.current?.querySelector<HTMLElement>('.fm-age-stepper')?.getBoundingClientRect().top;
+    const beforeTop = rootRef.current?.querySelector<HTMLElement>('.fm-age-radiogroup')?.getBoundingClientRect().top;
     updatePending({ ...current, beforeTop: beforeTop ?? current.beforeTop, status: 'waiting', anchorEnabled: true });
   }, [rootRef, updatePending]);
 

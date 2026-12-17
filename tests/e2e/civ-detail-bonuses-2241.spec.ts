@@ -99,11 +99,10 @@ test('文明详情客观资料、三档加成、退役保护与七工具入口�
       await expect(page).toHaveURL(urlRe);
       await expect(page.locator(readySel).first()).toBeVisible({ timeout: 20_000 });
       if (testId === 'civ-tool-formations') {
-        const altTab = page.locator('#formation-tab-franks-throwing-axeman-light-cav');
-        if (await altTab.count()) {
-          await altTab.click();
-          await expect(page).toHaveURL(/route=franks-throwing-axeman-light-cav/);
-        }
+        const lowTick = page.getByTestId('fm-gold-tick-low');
+        await expect(lowTick).toBeVisible();
+        await lowTick.click();
+        await expect(page).toHaveURL(/route=franks-halberdier-light-cavalry-zero-gold/);
       }
       await page.goBack();
       await expect(page).toHaveURL(/#\/civ\/Franks$/);

@@ -9,16 +9,11 @@ import {
   FORMATION_PRODUCTION_ROW_LIMIT,
 } from './formationBatchAlloc';
 
-export const BATCH_QUERY_KEYS = ['n', 'lock', 'unlock', 'ctech', 'queue'] as const;
-const BATCH_CORE_KEYS = ['n', 'lock', 'unlock', 'ctech'] as const;
+export const BATCH_QUERY_KEYS = ['n', 'unlock', 'ctech', 'queue'] as const;
+const BATCH_CORE_KEYS = ['n', 'unlock', 'ctech'] as const;
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
 const NON_NEG_INT_RE = /^(?:0|[1-9]\d*)$/;
 const POSITIVE_INT_LIST_RE = /^[1-9]\d*(?:\.[1-9]\d*)*$/;
-
-export interface FormationRosterPair {
-  readonly uid: number;
-  readonly qty: number;
-}
 
 export interface FormationQueueRowSpec {
   readonly unit: number;
@@ -29,7 +24,6 @@ export interface FormationQueueRowSpec {
 export interface FormationBatchQueryValues {
   readonly total: number;
   readonly hasExplicitTotal: boolean;
-  readonly locks?: readonly FormationRosterPair[];
   readonly unlockTechIds?: readonly number[];
   readonly costTechIds?: readonly number[];
 }
@@ -45,7 +39,6 @@ export type FormationQueueQuery =
 
 export interface FormationBatchSearchParams {
   readonly n?: number | string;
-  readonly lock?: string;
   readonly unlock?: string;
   readonly ctech?: string;
   readonly queue?: string;
@@ -81,30 +74,12 @@ function parseDotIds(raw: string): { readonly ok: true; readonly ids: number[] }
   return { ok: true, ids };
 }
 
-function parseUidQtyPairs(raw: string, maxQty: number): { readonly ok: true; readonly pairs: FormationRosterPair[] } | { readonly ok: false } {
-  if (!raw) return { ok: false };
-  const items = raw.split(',');
-  const seen = new Set<number>();
-  const pairs: FormationRosterPair[] = [];
-  for (const item of items) {
-    const parts = item.split(':');
-    if (parts.length !== 2) return { ok: false };
-    const uid = parseStrictPositiveInt(parts[0]!, Number.MAX_SAFE_INTEGER);
-    const qty = parseStrictPositiveInt(parts[1]!, maxQty);
-    if (uid === null || qty === null || seen.has(uid)) return { ok: false };
-    seen.add(uid);
-    pairs.push({ uid, qty });
-  }
-  return pairs.length > 0 ? { ok: true, pairs } : { ok: false };
-}
-
 export function parseBatchParams(params: URLSearchParams): FormationBatchQuery {
   for (const key of BATCH_CORE_KEYS) {
     if (params.getAll(key).length > 1) return { kind: 'invalid', reason: `链接参数 ${key} 重复。` };
   }
 
   const nP = singleKey(params, 'n');
-  const lockP = singleKey(params, 'lock');
   const unlockP = singleKey(params, 'unlock');
   const ctechP = singleKey(params, 'ctech');
 
@@ -116,14 +91,6 @@ export function parseBatchParams(params: URLSearchParams): FormationBatchQuery {
     if (parsed === null) return { kind: 'invalid', reason: '链接中的总兵量格式或范围无效。' };
     total = parsed;
     hasExplicitTotal = true;
-  }
-
-  let locks: FormationRosterPair[] | undefined;
-  if (lockP.present) {
-    if (lockP.duplicate) return { kind: 'invalid', reason: '小队锁定参数重复。' };
-    const parsed = parseUidQtyPairs(lockP.value, FORMATION_BATCH_MAX_TOTAL);
-    if (!parsed.ok) return { kind: 'invalid', reason: '链接中的小队锁定参数格式无效。' };
-    locks = parsed.pairs;
   }
 
   let unlockTechIds: number[] | undefined;
@@ -147,7 +114,6 @@ export function parseBatchParams(params: URLSearchParams): FormationBatchQuery {
     values: {
       total,
       hasExplicitTotal,
-      ...(locks ? { locks } : {}),
       ...(unlockTechIds ? { unlockTechIds } : {}),
       ...(costTechIds ? { costTechIds } : {}),
     },
@@ -180,10 +146,6 @@ export function parseQueueParam(params: URLSearchParams): FormationQueueQuery {
   return { kind: 'explicit', rows };
 }
 
-export function formatUidQtyPairs(pairs: readonly FormationRosterPair[]): string {
-  return pairs.map((item) => `${item.uid}:${item.qty}`).join(',');
-}
-
 export function formatQueueParam(rows: readonly FormationQueueRowSpec[]): string {
   return rows.map((row) => `${row.unit}:${row.building}:${row.count}`).join(',');
 }
@@ -208,7 +170,6 @@ export function buildProductionTargetHref(
 
 export function appendBatchSearchParams(query: URLSearchParams, params: FormationBatchSearchParams): void {
   if (params.n !== undefined) query.set('n', String(params.n));
-  if (params.lock !== undefined) query.set('lock', params.lock);
   if (params.unlock !== undefined) query.set('unlock', params.unlock);
   if (params.ctech !== undefined) query.set('ctech', params.ctech);
   if (params.queue !== undefined) query.set('queue', params.queue);

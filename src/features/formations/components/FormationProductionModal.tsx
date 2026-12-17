@@ -134,7 +134,7 @@ function ProductionModalInner({
       >
         <div className="fm-modal-head">
           <div>
-            <h4 id="fm-prod-modal-title">确认生产建筑</h4>
+            <h2 id="fm-prod-modal-title">确认生产建筑</h2>
             <p className="fm-modal-sub">只带我方兵种和生产条件。人数供对照，建筑各自专用。</p>
           </div>
           <button type="button" className="fm-modal-close" aria-label="关闭确认生产建筑窗口" onClick={onClose}>
@@ -273,7 +273,7 @@ function ProductionModalInner({
           <p className="fm-modal-foot-note">
             木、金、石单程 <span className="num nw">3 格</span>，农田 <span className="num nw">1 格</span>。
             {production.techNames.length > 0 ? `已计研究：${production.techNames.join('、')}。` : ''}
-            不带敌军、人数和战斗专属科技。
+            不带入本批人数和战斗专属科技。
           </p>
         </div>
 

@@ -2,19 +2,12 @@
 import { FORMATION_PRODUCTION_ROW_LIMIT } from './formationBatchAlloc';
 import type { FormationBatchEvaluation } from './formationBatch';
 import type { BatchTrainTotalAction } from './formationBatchActions';
-import type { DirectedFormationProjection } from './formationCounters';
 import { encodeTrainTotal, TRAIN_TOTAL_QTY_MAX } from './trainTotal';
 
-export function buildBatchTrainTotalAction(
-  batch: FormationBatchEvaluation,
-  directed: DirectedFormationProjection,
-): BatchTrainTotalAction {
+export function buildBatchTrainTotalAction(batch: FormationBatchEvaluation): BatchTrainTotalAction {
   const rows = batch.rows ? batch.rows.map((r) => ({ unitId: r.unitId, qty: r.qty })) : [];
   const techIds = [...batch.activePaidUnlockIds, ...batch.activeCostTechIds].sort((a, b) => a - b);
 
-  if (directed.adjustmentError) {
-    return { href: undefined, techIds, rows, blockedReason: '请先还原冲突的调整条件后再核对训练总价。', needsUnlock: false, isEstimate: false };
-  }
   if (batch.linkError) {
     return { href: undefined, techIds, rows, blockedReason: '请先重设损坏的链接参数后再核对训练总价。', needsUnlock: false, isEstimate: false };
   }
@@ -27,7 +20,7 @@ export function buildBatchTrainTotalAction(
       href: undefined,
       techIds,
       rows,
-      blockedReason: `需先确认训练解锁条件（${names}）后再核对训练总价。`,
+      blockedReason: `需先确认${names}，才能核费并带入其他工具。`,
       needsUnlock: true,
       isEstimate: false,
     };
@@ -47,7 +40,7 @@ export function buildBatchTrainTotalAction(
       href: undefined,
       techIds,
       rows,
-      blockedReason: batch.unavailableReason ?? '当前组合暂无法核对训练总价。',
+      blockedReason: batch.unavailableReason ?? '当前搭配暂时无法核费。',
       needsUnlock: false,
       isEstimate: false,
     };
@@ -89,4 +82,3 @@ export function buildBatchTrainTotalAction(
     isEstimate: false,
   };
 }
-

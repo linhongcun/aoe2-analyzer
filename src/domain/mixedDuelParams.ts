@@ -146,9 +146,20 @@ export function isPureMixedDuelEntry(params: URLSearchParams): boolean {
   return seen;
 }
 
-export function decodeMixedDuel(params: URLSearchParams): {
-  input: MixedDuelInput; errors: string[]; sharedErrors: string[]; sideErrors: Record<'a' | 'b', string[]>; legacy: boolean;
-} {
+export interface MixedDuelDecodeResult {
+  input: MixedDuelInput;
+  errors: string[];
+  sharedErrors: string[];
+  sideErrors: Record<'a' | 'b', string[]>;
+  legacy: boolean;
+  bPending: boolean;
+}
+
+export interface EncodeMixedDuelOptions {
+  readonly omitB?: boolean;
+}
+
+export function decodeMixedDuel(params: URLSearchParams): MixedDuelDecodeResult {
   const sharedErrors: string[] = [], sideErrors = { a: [] as string[], b: [] as string[] };
   const known = new Set(['m', 'rule', 'data', 'ma', 'mb', 'seed', 'ff', 'el', 'tf']);
   for (const key of new Set(params.keys())) {
@@ -195,22 +206,33 @@ export function decodeMixedDuel(params: URLSearchParams): {
   const elevation: 'a' | 'b' | undefined = rawEl === 'a' || rawEl === 'b' ? rawEl : undefined;
   const rawTf = params.getAll('tf').length === 1 ? params.get('tf') : null;
   const terrainFormation: 'staggered' | 'chokepoint' | undefined = rawTf === 's' ? 'staggered' : rawTf === 'c' ? 'chokepoint' : undefined;
+  const aSide = side('a');
+  const canBePendingB =
+    rule === MIXED_RULE &&
+    !params.has('mb') &&
+    params.has('ma') &&
+    sharedErrors.length === 0 &&
+    sideErrors.a.length === 0;
+  const bPending = canBePendingB;
+  const bSide: MixedSideInput = bPending
+    ? { civ: '', age: /^[1-4]$/.test(aSide.age) ? aSide.age : '4', techs: [], rows: [] }
+    : side('b');
   const input: MixedDuelInput = {
     rule,
     data,
-    a: side('a'),
-    b: side('b'),
+    a: aSide,
+    b: bSide,
     ...(seed !== undefined ? { seed } : {}),
     ...(friendlyFireOff ? { friendlyFire: false as const } : {}),
     ...(elevation ? { elevation } : {}),
     ...(terrainFormation ? { terrainFormation } : {}),
   };
   const errors = [...sharedErrors, ...sideErrors.a, ...sideErrors.b];
-  return { input, errors, sharedErrors, sideErrors, legacy: isLegacyMixedRule(rule) && !errors.length };
+  return { input, errors, sharedErrors, sideErrors, legacy: isLegacyMixedRule(rule) && !errors.length, bPending };
 }
 
-export const emptyMixedDuelDecode = (data: string): ReturnType<typeof decodeMixedDuel> => ({
-  input: emptyMixedDuel(data), errors: [], sharedErrors: [], sideErrors: { a: [], b: [] }, legacy: false,
+export const emptyMixedDuelDecode = (data: string): MixedDuelDecodeResult => ({
+  input: emptyMixedDuel(data), errors: [], sharedErrors: [], sideErrors: { a: [], b: [] }, legacy: false, bPending: false,
 });
 
 function hasRawSideMatch(params: URLSearchParams, pred: (obj: Record<string, unknown>) => boolean): boolean {
@@ -275,14 +297,15 @@ const serializeMixedSide = (side: MixedSideInput): MixedSideInput => {
   };
 };
 
-export const encodeMixedDuel = (input: MixedDuelInput): URLSearchParams => {
-  const out = new URLSearchParams({
+export const encodeMixedDuel = (input: MixedDuelInput, options?: EncodeMixedDuelOptions): URLSearchParams => {
+  const base: Record<string, string> = {
     m: 'mix',
     rule: input.rule,
     data: input.data,
     ma: JSON.stringify(serializeMixedSide(input.a)),
-    mb: JSON.stringify(serializeMixedSide(input.b)),
-  });
+  };
+  if (!options?.omitB) base.mb = JSON.stringify(serializeMixedSide(input.b));
+  const out = new URLSearchParams(base);
   if (typeof input.seed === 'number' && Number.isSafeInteger(input.seed) && input.seed >= 1 && input.seed <= MIXED_SEED_MAX && input.seed !== MIXED_DEFAULT_SEED) {
     out.set('seed', String(input.seed));
   }
@@ -299,6 +322,9 @@ export const encodeMixedDuel = (input: MixedDuelInput): URLSearchParams => {
   }
   return out;
 };
+
+export const encodeMixedDuelPendingB = (input: Omit<MixedDuelInput, 'b'>): URLSearchParams =>
+  encodeMixedDuel({ ...input, b: emptyMixedSide() }, { omitB: true });
 
 export function mixedDataVersion(sources: { patch?: { build: number }; sources?: Record<string, { commit: string; sha256?: string }> }): string {
   const pins = Object.entries(sources.sources ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([n, p]) => `${n}:${p.sha256 ?? p.commit}`);

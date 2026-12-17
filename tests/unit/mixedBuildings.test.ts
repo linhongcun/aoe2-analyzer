@@ -97,6 +97,7 @@ describe('issue 2075: mixedDuelParams buildings codec, isolation & swap symmetry
       sharedErrors: [],
       sideErrors: { a: [], b: [] },
       legacy: false,
+      bPending: false,
     });
 
     const swapped = swapMixedDuelInput(withBldg);

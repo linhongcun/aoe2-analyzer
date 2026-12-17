@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { civs, loadTrees } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
-import { findFormationRoute, projectFormationWithEnemy, type FormationCatalog } from '../../src/domain/civFormations';
+import { findFormationRoute, projectFormationBundle, type FormationCatalog } from '../../src/domain/civFormations';
 import { allocateFormationBatchBaseline, hamiltonBoundedExact } from '../../src/domain/formationBatchAlloc';
 import { billRosterFromQuotedLines, evaluateFormationBatch } from '../../src/domain/formationBatch';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
@@ -265,65 +265,33 @@ describe('兵种职责固定配比核心标杆算例与边界核验', () => {
     expect(evalOnly.totalDeliveredQty).toBe(31);
     expect(evalOnly.totalSurplusQty).toBe(1);
 
-    const bundle = (await projectFormationWithEnemy('Tupi', route, catalog, {
-      enemy: { mode: 'specific', civ: 'Franks', age: 4, mainUnitId: 569, partnerMode: 'none', testSeenOnly: false },
-      includeBatch: true,
-    }))!;
-    expect(bundle.batch!.duel.aFieldTotal).toBe(30);
-    const decoded = decodeMixedDuel(new URLSearchParams(bundle.batch!.duel.href!.split('?')[1]!));
+    const bundle = (await projectFormationBundle('Tupi', route, catalog))!;
+    expect(bundle.batch.duel.aFieldTotal).toBe(30);
+    const duelParams = new URLSearchParams(bundle.batch.duel.href!.split('?')[1]!);
+    expect(duelParams.has('mb')).toBe(false);
+    const decoded = decodeMixedDuel(duelParams);
     expect(decoded.errors).toEqual([]);
+    expect(decoded.bPending).toBe(true);
     expect(decoded.input.a.rows).toEqual([
       { uid: '2581', qty: '15' },
       { uid: '359', qty: '15' },
     ]);
   });
 
-  it('土耳其帝王 330+5+36：免费化学不入 trainTotal techs，锁 36=9 保持职责再分配，n=10 原位报错', async () => {
+  it('土耳其帝王 330+5+36：免费化学不入 trainTotal techs，低人数原位报错不中断投影', async () => {
     const route = findFormationRoute('Turks', 'turks-hussar-handcannon')!;
-    const enemy = {
-      mode: 'specific' as const,
-      civ: 'Franks',
-      age: 4 as const,
-      mainUnitId: 569,
-      partnerMode: 'known' as const,
-      partnerUnitId: 6,
-      testSeenOnly: false,
-    };
-    const unlocked = (await projectFormationWithEnemy('Turks', route, catalog, {
-      enemy,
-      selection: { act: [330, 5, 36] },
-      includeBatch: true,
-    }))!;
-    expect(unlocked.batch!.evaluation.freeUnlocks.map((u) => u.techId)).toEqual([47]);
-    expect(unlocked.batch!.trainTotal.techIds).toEqual([]);
-    expect(unlocked.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([14, 14, 2]);
+    const unlocked = (await projectFormationBundle('Turks', route, catalog))!;
+    expect(unlocked.batch.evaluation.freeUnlocks.map((u) => u.techId)).toEqual([47]);
+    expect(unlocked.batch.trainTotal.techIds).toEqual([]);
+    expect(unlocked.batch.evaluation.rows?.map((row) => row.qty)).toEqual([14, 14, 2]);
 
-    const locked30 = (await projectFormationWithEnemy('Turks', route, catalog, {
-      enemy,
-      selection: { act: [330, 5, 36] },
-      batchQuery: { kind: 'valid', values: { total: 30, locks: [{ uid: 36, qty: 9 }], hasExplicitTotal: true } },
-      includeBatch: true,
+    const low2 = (await projectFormationBundle('Turks', route, catalog, {
+      batchQuery: { kind: 'valid', values: { total: 2, hasExplicitTotal: true } },
     }))!;
-    expect(locked30.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([11, 10, 9]);
-
-    const locked31 = (await projectFormationWithEnemy('Turks', route, catalog, {
-      enemy,
-      selection: { act: [330, 5, 36] },
-      batchQuery: { kind: 'valid', values: { total: 31, locks: [{ uid: 36, qty: 9 }], hasExplicitTotal: true } },
-      includeBatch: true,
-    }))!;
-    expect(locked31.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([11, 11, 9]);
-
-    const locked10 = (await projectFormationWithEnemy('Turks', route, catalog, {
-      enemy,
-      selection: { act: [330, 5, 36] },
-      batchQuery: { kind: 'valid', values: { total: 10, locks: [{ uid: 36, qty: 9 }], hasExplicitTotal: true } },
-      includeBatch: true,
-    }))!;
-    expect(locked10.batch!.evaluation.linkError).toBeNull();
-    expect(locked10.batch!.evaluation.inPlaceError?.kind).toBe('total-out-of-range');
-    expect(locked10.batch!.evaluation.inPlaceError?.suggestedTotal).toBe(11);
-    expect(locked10.batch!.evaluation.rows).toBeNull();
+    expect(low2.batch.evaluation.linkError).toBeNull();
+    expect(low2.batch.evaluation.inPlaceError?.kind).toBe('total-out-of-range');
+    expect(low2.batch.evaluation.inPlaceError?.suggestedTotal).toBe(3);
+    expect(low2.batch.evaluation.rows).toBeNull();
   });
 
   it('零金、同金平局原序、多行原行序、付费解锁门控、马普切1380估算降级、撒克逊巨投与 121 名回落', async () => {
@@ -349,52 +317,46 @@ describe('兵种职责固定配比核心标杆算例与边界核验', () => {
     ]);
 
     const spanishRoute = findFormationRoute('Spanish', 'handcannon-halberdier')!;
-    const enemyFranks = { mode: 'specific' as const, civ: 'Franks', age: 4 as const, mainUnitId: 569, partnerMode: 'none' as const, testSeenOnly: false };
-    const spLocked = (await projectFormationWithEnemy('Spanish', spanishRoute, catalog, { enemy: enemyFranks, includeBatch: true }))!;
-    expect(spLocked.batch!.evaluation.pricingStatus).toBe('unlock-required');
-    expect(spLocked.batch!.trainTotal.href).toBeUndefined();
-    expect(spLocked.batch!.duel.href).toBeUndefined();
-    expect(spLocked.batch!.production.canOpenModal).toBe(false);
+    const spLocked = (await projectFormationBundle('Spanish', spanishRoute, catalog))!;
+    expect(spLocked.batch.evaluation.pricingStatus).toBe('unlock-required');
+    expect(spLocked.batch.trainTotal.href).toBeUndefined();
+    expect(spLocked.batch.duel.href).toBeUndefined();
+    expect(spLocked.batch.production.canOpenModal).toBe(false);
 
-    const spUnlocked = (await projectFormationWithEnemy('Spanish', spanishRoute, catalog, {
-      enemy: enemyFranks,
+    const spUnlocked = (await projectFormationBundle('Spanish', spanishRoute, catalog, {
       batchQuery: { kind: 'valid', values: { total: 30, unlockTechIds: [47], hasExplicitTotal: false } },
-      includeBatch: true,
     }))!;
-    expect(spUnlocked.batch!.evaluation.pricingStatus).toBe('exact');
-    expect(spUnlocked.batch!.trainTotal.techIds).toContain(47);
-    expect(spUnlocked.batch!.duel.href).toBeDefined();
-    expect(spUnlocked.batch!.duel.aTechIds).not.toContain(47);
+    expect(spUnlocked.batch.evaluation.pricingStatus).toBe('exact');
+    expect(spUnlocked.batch.trainTotal.techIds).toContain(47);
+    expect(spUnlocked.batch.duel.href).toBeDefined();
+    expect(spUnlocked.batch.duel.href).not.toContain('mb=');
+    expect(spUnlocked.batch.duel.aTechIds).not.toContain(47);
 
     const mapucheRoute = findFormationRoute('Mapuche', 'mapuche-imperial-bolas-hold')!;
-    const mapEst = (await projectFormationWithEnemy('Mapuche', mapucheRoute, catalog, {
-      enemy: enemyFranks,
+    const mapEst = (await projectFormationBundle('Mapuche', mapucheRoute, catalog, {
       batchQuery: { kind: 'valid', values: { total: 30, costTechIds: [1380], hasExplicitTotal: false } },
-      includeBatch: true,
     }))!;
-    expect(mapEst.batch!.evaluation.pricingStatus).toBe('estimate');
-    expect(mapEst.batch!.trainTotal.href).toBeUndefined();
-    expect(mapEst.batch!.duel.href).toBeDefined();
-    expect(mapEst.batch!.production.canOpenModal).toBe(true);
+    expect(mapEst.batch.evaluation.pricingStatus).toBe('estimate');
+    expect(mapEst.batch.trainTotal.href).toBeUndefined();
+    expect(mapEst.batch.duel.href).toBeDefined();
+    expect(mapEst.batch.production.canOpenModal).toBe(true);
 
     const saxonRoute = findFormationRoute('Saxons', 'saxons-retainer-tower')!;
-    const saxon = (await projectFormationWithEnemy('Saxons', saxonRoute, catalog, { enemy: enemyFranks, includeBatch: true }))!;
-    expect(saxon.batch!.duel.trebuchetExcluded).toBe(true);
-    expect(saxon.batch!.duel.aFieldTotal).toBe(28);
-    expect(saxon.batch!.duel.label).toBe('仅测野战单位');
-    expect(saxon.batch!.trainTotal.rows).toEqual([
+    const saxon = (await projectFormationBundle('Saxons', saxonRoute, catalog))!;
+    expect(saxon.batch.duel.trebuchetExcluded).toBe(true);
+    expect(saxon.batch.duel.aFieldTotal).toBe(28);
+    expect(saxon.batch.duel.label).toBe('仅测野战单位');
+    expect(saxon.batch.trainTotal.rows).toEqual([
       { unitId: 2706, qty: 28 },
       { unitId: 331, qty: 2 },
     ]);
 
     const franksRoute = findFormationRoute('Franks', 'franks-throwing-axeman-light-cav')!;
-    const big121 = (await projectFormationWithEnemy('Franks', franksRoute, catalog, {
-      enemy: enemyFranks,
+    const big121 = (await projectFormationBundle('Franks', franksRoute, catalog, {
       batchQuery: { kind: 'valid', values: { total: 121, hasExplicitTotal: true } },
-      includeBatch: true,
     }))!;
-    expect(big121.batch!.duel.href).toBeDefined();
-    expect(big121.batch!.duel.fastFallbackNotice).toContain('121 名');
+    expect(big121.batch.duel.href).toBeDefined();
+    expect(big121.batch.duel.fastFallbackNotice).toBe('野战单位超过 120 名，单位 PK 将使用快速解析。');
 
     const zeroCostBill = billRosterFromQuotedLines(
       [
@@ -425,7 +387,6 @@ describe('全库 56 文明 403 完整组不变量扫描', () => {
     expect(civFormationContent.length).toBe(56);
     let groups = 0;
     let cases = 0;
-    const enemy = { mode: 'specific' as const, civ: 'Franks', age: 4 as const, mainUnitId: 569, partnerMode: 'none' as const, testSeenOnly: false };
 
     for (const civEntry of civFormationContent) {
       for (const route of civEntry.routes) {
@@ -477,11 +438,8 @@ describe('全库 56 文明 403 完整组不变量扫描', () => {
             expect(res.totals!.Stone).toBe(ref.total.Stone ?? 0);
           }
 
-          const enemyCiv = civEntry.civ === 'Franks' ? 'Japanese' : 'Franks';
-          const enemyUnit = route.age === 2 ? 4 : route.age === 3 ? 38 : enemyCiv === 'Japanese' ? 283 : 569;
-          const projected = (await projectFormationWithEnemy(civEntry.civ, route, catalog, {
+          const projected = (await projectFormationBundle(civEntry.civ, route, catalog, {
             pick: group.length ? group : undefined,
-            enemy: { ...enemy, civ: enemyCiv, age: route.age, mainUnitId: enemyUnit },
             batchQuery: {
               kind: 'valid',
               values: {
@@ -490,15 +448,17 @@ describe('全库 56 文明 403 完整组不变量扫描', () => {
                 ...(unlockTechIds.length ? { unlockTechIds } : {}),
               },
             },
-            includeBatch: true,
           }))!;
-          expect(projected.batch!.trainTotal.href, `${civEntry.civ}|${route.id}`).toBeDefined();
-          expect(projected.batch!.duel.href, `${civEntry.civ}|${route.id}`).toBeDefined();
-          expect(projected.batch!.production.href, `${civEntry.civ}|${route.id}`).toBeDefined();
-          const prodDecoded = decodeProduction(projected.batch!.production.href!.split('?')[1]!);
+          expect(projected.batch.trainTotal.href, `${civEntry.civ}|${route.id}`).toBeDefined();
+          expect(projected.batch.duel.href, `${civEntry.civ}|${route.id}`).toBeDefined();
+          expect(projected.batch.production.href, `${civEntry.civ}|${route.id}`).toBeDefined();
+          const prodDecoded = decodeProduction(projected.batch.production.href!.split('?')[1]!);
           expect(prodDecoded.errors).toEqual([]);
-          const duelDecoded = decodeMixedDuel(new URLSearchParams(projected.batch!.duel.href!.split('?')[1]!));
+          const duelParams = new URLSearchParams(projected.batch.duel.href!.split('?')[1]!);
+          expect(duelParams.has('mb'), `${civEntry.civ}|${route.id}`).toBe(false);
+          const duelDecoded = decodeMixedDuel(duelParams);
           expect(duelDecoded.errors, `${civEntry.civ}|${route.id}`).toEqual([]);
+          expect(duelDecoded.bPending, `${civEntry.civ}|${route.id}`).toBe(true);
         }
       }
     }

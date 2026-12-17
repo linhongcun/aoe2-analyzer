@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import treesJson from '../../data/game/trees.json';
 import { civFormationContent } from '../../src/data/civFormations';
 import { CORE } from '../../src/data/core';
-import { projectFormationRoutes, projectFormationWithEnemy, type FormationRouteView } from '../../src/domain/civFormations';
+import { projectFormationRoutes, projectFormationBundle, type FormationRouteView } from '../../src/domain/civFormations';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
@@ -203,7 +203,7 @@ describe('Shu arbalester formation anti-cavalry promotion', () => {
   it('projects the promoted white-feather high pick and the new zero-gold low tier exactly', async () => {
     const { shu, antiCavalry } = requireShu();
     const low = shu.routes.find((route) => route.id === 'shu-halberdier-skirmisher-zero-gold')!;
-    const highPick = await projectFormationWithEnemy('Shu', antiCavalry, catalog, { pick: '1961' });
+    const highPick = await projectFormationBundle('Shu', antiCavalry, catalog, { pick: '1961' });
     expectShuDuel(highPick!.view, CANDIDATE_DUEL_TECHS, [
       { uid: '492', qty: '10' },
       { uid: '1961', qty: '10' },

@@ -10,6 +10,7 @@ import {
   emptyMixedDuelDecode,
   emptyMixedSide,
   encodeMixedDuel,
+  encodeMixedDuelPendingB,
   isMixedDuelLink,
   isPureMixedDuelEntry,
   mixedDataVersion,
@@ -23,7 +24,7 @@ import {
 import { DUEL_DEFAULT_SEED } from '../../src/domain/duelParams';
 import { formatMixedTechEffectText } from '../../src/features/duel/components/MixedSideEditor';
 import { buildExitSingleDuelParams } from '../../src/features/duel/logic/mixedDuel';
-import { mixedFight, type MixedFighter, type MixedFightResult } from '../../src/domain/mixedFight';
+import { MIXED_RULE, mixedFight, type MixedFighter, type MixedFightResult } from '../../src/domain/mixedFight';
 import { resolveUnitOrForm } from '../../src/domain/unitForm';
 import { unitOptionLabel } from '../../src/domain/unitOptionLabel';
 import { buildDefaultMixedDuelParams, buildEnterMixedParams } from '../../src/features/duel/logic/duelKiteView';
@@ -88,7 +89,14 @@ describe('mixedDuel adapter, strict URL codec & UI summaries (#1054 / #1635 / #1
   it('roundtrips mixed URL params, cleans legacy team, detects malformed/pure entries & data version pins', () => {
     const inp = sampleMix();
     const q = encodeMixedDuel(inp);
-    expect(decodeMixedDuel(new URLSearchParams(q.toString()))).toEqual({ input: inp, errors: [], legacy: false, sharedErrors: [], sideErrors: { a: [], b: [] } });
+    expect(decodeMixedDuel(new URLSearchParams(q.toString()))).toEqual({
+      input: inp,
+      errors: [],
+      legacy: false,
+      sharedErrors: [],
+      sideErrors: { a: [], b: [] },
+      bPending: false,
+    });
     expect(mixedRawTeamDirty(q)).toBe(false);
 
     const legacyQ = encodeMixedDuel(inp);
@@ -97,26 +105,115 @@ describe('mixedDuel adapter, strict URL codec & UI summaries (#1054 / #1635 / #1
     expect(decodeMixedDuel(legacyQ).errors).toEqual([]);
 
     const q1 = encodeMixedDuel({ ...inp, rule: 'queue-v1', data: 'old' });
-    expect(decodeMixedDuel(q1)).toMatchObject({ legacy: true, errors: [] });
+    expect(decodeMixedDuel(q1)).toMatchObject({ legacy: true, errors: [], bPending: false });
     const q2 = encodeMixedDuel({ ...inp, rule: 'frontline-v2', data: 'old' });
-    expect(decodeMixedDuel(q2)).toMatchObject({ legacy: true, errors: [] });
+    expect(decodeMixedDuel(q2)).toMatchObject({ legacy: true, errors: [], bPending: false });
     const qBad = encodeMixedDuel({ ...inp, rule: 'unknown-v9', data: 'old' });
-    expect(decodeMixedDuel(qBad)).toMatchObject({ legacy: false, sharedErrors: ['规则版本不受支持：unknown-v9'] });
+    expect(decodeMixedDuel(qBad)).toMatchObject({ legacy: false, bPending: false, sharedErrors: ['规则版本不受支持：unknown-v9'] });
 
     const brokenA = encodeMixedDuel(inp);
     brokenA.set('ma', '{');
-    expect(decodeMixedDuel(brokenA)).toMatchObject({ input: { b: inp.b }, sideErrors: { a: ['A 方链接 JSON 格式损坏'], b: [] } });
+    expect(decodeMixedDuel(brokenA)).toMatchObject({ input: { b: inp.b }, bPending: false, sideErrors: { a: ['A 方链接 JSON 格式损坏'], b: [] } });
 
-    for (const k of ['rule', 'data', 'ma', 'mb']) {
+    for (const k of ['rule', 'data', 'ma']) {
       const m = encodeMixedDuel(inp);
       m.delete(k);
       expect(decodeMixedDuel(m).errors.length).toBeGreaterThan(0);
     }
+
+    // 13-row single-side bPending truth table
+    const pendingAge3 = encodeMixedDuelPendingB({ rule: MIXED_RULE, data: 'fixed-data', a: { ...inp.a, age: '3' } });
+    expect(pendingAge3.has('mb')).toBe(false);
+    expect(pendingAge3.get('rule')).toBe(MIXED_RULE);
+    expect(decodeMixedDuel(pendingAge3)).toEqual({
+      input: {
+        ...emptyMixedDuel('fixed-data'),
+        a: { ...inp.a, age: '3' },
+        b: { civ: '', age: '3', techs: [], rows: [] },
+      },
+      errors: [],
+      sharedErrors: [],
+      sideErrors: { a: [], b: [] },
+      legacy: false,
+      bPending: true,
+    });
+
+    const pendingBadAge = encodeMixedDuelPendingB({ rule: MIXED_RULE, data: 'fixed-data', a: { ...inp.a, age: 'bad' } });
+    expect(decodeMixedDuel(pendingBadAge)).toMatchObject({
+      bPending: true,
+      legacy: false,
+      errors: [],
+      input: { b: { civ: '', age: '4', techs: [], rows: [] } },
+    });
+
+    // Legacy rule missing mb must NOT enter bPending or legacy
+    const legacyMissingB = encodeMixedDuel({ ...inp, rule: 'queue-v1', data: 'old' });
+    legacyMissingB.delete('mb');
+    expect(decodeMixedDuel(legacyMissingB)).toMatchObject({
+      bPending: false,
+      legacy: false,
+      sharedErrors: [],
+      sideErrors: { a: [], b: ['B 方链接 JSON 格式损坏'] },
+    });
+
+    // Empty mb=, broken mb={, invalid field mb={"civ":1}, duplicate mb
+    const emptyMb = encodeMixedDuel(inp);
+    emptyMb.set('mb', '');
+    expect(decodeMixedDuel(emptyMb)).toMatchObject({ bPending: false, sideErrors: { a: [], b: ['B 方链接 JSON 格式损坏'] } });
+
+    const brokenMb = encodeMixedDuel(inp);
+    brokenMb.set('mb', '{');
+    expect(decodeMixedDuel(brokenMb)).toMatchObject({ bPending: false, sideErrors: { a: [], b: ['B 方链接 JSON 格式损坏'] } });
+
+    const badFieldMb = encodeMixedDuel(inp);
+    badFieldMb.set('mb', JSON.stringify({ civ: 1 }));
+    const badFieldRes = decodeMixedDuel(badFieldMb);
+    expect(badFieldRes.bPending).toBe(false);
+    expect(badFieldRes.sideErrors.b.length).toBeGreaterThan(0);
+
+    const dupMb = encodeMixedDuel(inp);
+    dupMb.append('mb', dupMb.get('mb')!);
+    const dupRes = decodeMixedDuel(dupMb);
+    expect(dupRes.bPending).toBe(false);
+    expect(dupRes.sideErrors.b.length).toBeGreaterThan(0);
+
+    // Missing ma, broken ma + missing mb, bad rule + missing mb, missing data + missing mb
+    const missingMa = encodeMixedDuel(inp);
+    missingMa.delete('ma');
+    expect(decodeMixedDuel(missingMa)).toMatchObject({ bPending: false, sideErrors: { a: ['A 方链接 JSON 格式损坏'], b: [] } });
+
+    const brokenMaNoMb = encodeMixedDuelPendingB({ rule: MIXED_RULE, data: 'fixed-data', a: inp.a });
+    brokenMaNoMb.set('ma', '{');
+    expect(decodeMixedDuel(brokenMaNoMb)).toMatchObject({
+      bPending: false,
+      sideErrors: { a: ['A 方链接 JSON 格式损坏'], b: ['B 方链接 JSON 格式损坏'] },
+    });
+
+    const badRuleNoMb = encodeMixedDuelPendingB({ rule: MIXED_RULE, data: 'fixed-data', a: inp.a });
+    badRuleNoMb.set('rule', 'unknown');
+    expect(decodeMixedDuel(badRuleNoMb)).toMatchObject({
+      bPending: false,
+      sideErrors: { a: [], b: ['B 方链接 JSON 格式损坏'] },
+    });
+    expect(decodeMixedDuel(badRuleNoMb).sharedErrors.length).toBeGreaterThan(0);
+
+    const noDataNoMb = encodeMixedDuelPendingB({ rule: MIXED_RULE, data: 'fixed-data', a: inp.a });
+    noDataNoMb.delete('data');
+    expect(decodeMixedDuel(noDataNoMb)).toMatchObject({
+      bPending: false,
+      sharedErrors: ['缺少链接数据版本标识'],
+      sideErrors: { a: [], b: ['B 方链接 JSON 格式损坏'] },
+    });
+
+    const omitBOpt = encodeMixedDuel(inp, { omitB: true });
+    expect(omitBOpt.has('mb')).toBe(false);
+    expect(decodeMixedDuel(omitBOpt).bPending).toBe(true);
+
     for (const raw of ['m=mix', 'm=mix&', '&m=mix', 'm=%6dix']) expect(isPureMixedDuelEntry(new URLSearchParams(raw))).toBe(true);
     for (const raw of ['', 'm=1', 'm=Mix', 'm=mix&m=n', 'm=mix&x=1', 'm=mix&ma=']) expect(isPureMixedDuelEntry(new URLSearchParams(raw))).toBe(false);
     expect(isMixedDuelLink(new URLSearchParams('m=n&na=20'))).toBe(false);
     expect(mixedDataVersion({ patch: { build: 188329 }, sources: { tree: { commit: 'abc' }, dat: { commit: 'def', sha256: 'hash' } } })).toBe('DE-188329|dat:hash|tree:abc');
-    expect(emptyMixedDuelDecode('fixed-data')).toMatchObject({ errors: [], input: { data: 'fixed-data', a: { rows: [] } } });
+    expect(emptyMixedDuelDecode('fixed-data')).toMatchObject({ errors: [], bPending: false, input: { data: 'fixed-data', a: { rows: [] } } });
   });
 
   it('produces mixed summaries, active preset state, disambiguated subtitles & default mixed params', () => {

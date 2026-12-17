@@ -7,9 +7,9 @@ import { usePreviousHistoryEntry, type NavigationEntry } from '../../../shared/u
 export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>, scope = 'our') =>
   scope === 'our' ? `formation-${routeId}-${entity.kind}-${entity.id}` : `formation-${routeId}-${scope}-${entity.kind}-${entity.id}`;
 
-/** v4 实体/科技树/测算返回快照：绑定完整 25 键 search、核费抽屉、费用依据展开态与目标焦点。 */
+/** v5 实体/科技树/测算返回快照：绑定完整 8 键 search、唯一明细抽屉展开态与目标焦点。 */
 export interface FormationsEntityReturnSnapshot {
-  readonly version: 4;
+  readonly version: 5;
   readonly token: string;
   readonly sourceKey: string;
   readonly sourceIdx: number | null;
@@ -17,8 +17,7 @@ export interface FormationsEntityReturnSnapshot {
   readonly age: 2 | 3 | 4;
   readonly routeId: string;
   readonly search: string;
-  readonly costNotesOpen: boolean;
-  readonly batchCostOpen: boolean;
+  readonly detailsOpen: boolean;
   readonly domId: string;
   readonly scrollY: number;
   readonly expectedPathname: string;
@@ -70,7 +69,7 @@ function readStoredSnapshot(
   const value = entry?.usr?.formationsEntityReturn as Partial<FormationsEntityReturnSnapshot> | undefined;
   const entryIdx = typeof entry?.idx === 'number' && Number.isFinite(entry.idx) ? entry.idx : null;
   if (
-    value?.version !== 4 ||
+    value?.version !== 5 ||
     value.civ !== civ ||
     value.age !== age ||
     value.search !== search ||
@@ -80,8 +79,7 @@ function readStoredSnapshot(
     (value.sourceIdx !== null && typeof value.sourceIdx !== 'number') ||
     value.sourceIdx !== entryIdx ||
     typeof value.routeId !== 'string' ||
-    typeof value.costNotesOpen !== 'boolean' ||
-    typeof value.batchCostOpen !== 'boolean' ||
+    typeof value.detailsOpen !== 'boolean' ||
     typeof value.domId !== 'string' ||
     typeof value.scrollY !== 'number' ||
     typeof value.expectedPathname !== 'string' ||
@@ -130,10 +128,8 @@ interface UseFormationsReturnOptions {
   explicitRouteId?: string;
   activeRouteId: string | null;
   blocked: boolean;
-  costNotesOpen: boolean;
-  onRestoreCostNotes: (open: boolean) => void;
-  batchCostOpen?: boolean;
-  onRestoreBatchCost?: (open: boolean) => void;
+  detailsOpen: boolean;
+  onRestoreDetailsOpen: (open: boolean) => void;
 }
 
 export function useFormationsReturn({
@@ -143,10 +139,8 @@ export function useFormationsReturn({
   explicitRouteId,
   activeRouteId,
   blocked,
-  costNotesOpen,
-  onRestoreCostNotes,
-  batchCostOpen = false,
-  onRestoreBatchCost,
+  detailsOpen,
+  onRestoreDetailsOpen,
 }: UseFormationsReturnOptions) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -155,12 +149,10 @@ export function useFormationsReturn({
 
   const arrivalKey = `${location.key}:${civ}:${age}:${explicitRouteId ?? ''}:${location.search}`;
   const currentArrivalKeyRef = useRef(arrivalKey);
-  const costNotesOpenRef = useRef(costNotesOpen);
-  const batchCostOpenRef = useRef(batchCostOpen);
+  const detailsOpenRef = useRef(detailsOpen);
   useLayoutEffect(() => {
-    costNotesOpenRef.current = costNotesOpen;
-    batchCostOpenRef.current = batchCostOpen;
-  }, [batchCostOpen, costNotesOpen]);
+    detailsOpenRef.current = detailsOpen;
+  }, [detailsOpen]);
 
   const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, location.search, location.key, explicitRouteId, previous) : undefined;
   const matchedToken = matched?.token ?? null;
@@ -252,14 +244,13 @@ export function useFormationsReturn({
         return;
       }
 
-      const needsCostNotesToggle = latestSnapshot.costNotesOpen !== costNotesOpenRef.current;
-      if (needsCostNotesToggle) onRestoreCostNotes(latestSnapshot.costNotesOpen);
-      const needsBatchCostToggle = latestSnapshot.batchCostOpen !== batchCostOpenRef.current;
-      if (needsBatchCostToggle && onRestoreBatchCost) onRestoreBatchCost(latestSnapshot.batchCostOpen);
+      const needsDetailsToggle = latestSnapshot.detailsOpen !== detailsOpenRef.current;
+      if (needsDetailsToggle) onRestoreDetailsOpen(latestSnapshot.detailsOpen);
       const completeRestore = (target: HTMLElement | null) => {
         window.scrollTo(0, latestSnapshot.scrollY);
         const active = document.activeElement;
-        const userFocusPreempted = active instanceof HTMLElement && active !== document.body && active !== target && Boolean(rootRef.current?.contains(active));
+        const userFocusPreempted =
+          active instanceof HTMLElement && active !== document.body && active !== target && Boolean(rootRef.current?.contains(active));
         if (target && !userFocusPreempted) {
           target.setAttribute('data-return-focus', '1');
           target.addEventListener(
@@ -277,7 +268,7 @@ export function useFormationsReturn({
       };
 
       const exactTarget = findInRoot(latestSnapshot.domId);
-      if (!needsCostNotesToggle && !needsBatchCostToggle && exactTarget && exactTarget.getClientRects().length) {
+      if (!needsDetailsToggle && exactTarget && exactTarget.getClientRects().length) {
         completeRestore(exactTarget);
         return;
       }
@@ -312,8 +303,7 @@ export function useFormationsReturn({
     location.search,
     matchedRouteId,
     matchedToken,
-    onRestoreBatchCost,
-    onRestoreCostNotes,
+    onRestoreDetailsOpen,
     rootRef,
   ]);
 
@@ -331,7 +321,7 @@ export function useFormationsReturn({
       const token = `${documentToken}${sourceKey}:${++nextToken}`;
       const target = splitRouteTarget(to);
       const snapshot: FormationsEntityReturnSnapshot = {
-        version: 4,
+        version: 5,
         token,
         sourceKey,
         sourceIdx,
@@ -339,8 +329,7 @@ export function useFormationsReturn({
         age,
         routeId: opts.routeId,
         search,
-        costNotesOpen: costNotesOpenRef.current,
-        batchCostOpen: batchCostOpenRef.current,
+        detailsOpen: detailsOpenRef.current,
         domId: opts.domId,
         scrollY: window.scrollY,
         expectedPathname: target.pathname,

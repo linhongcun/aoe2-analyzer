@@ -1,53 +1,20 @@
-import type { CivFormationRoute, DirectedActionSelection, FormationBatchEvaluation } from '../../../domain/civFormations';
+import type { CivFormationRoute, FormationBatchEvaluation } from '../../../domain/civFormations';
 import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../../domain/formationBatchAlloc';
-import type { EnemyIntel } from '../../../domain/formationEnemyCatalog';
 import {
   formatQueueParam,
-  formatUidQtyPairs,
-  type FormationActionQuery,
   type FormationBatchQuery,
-  type FormationEnemyQuery,
   type FormationQueueQuery,
   type FormationQueueRowSpec,
-  type FormationRosterPair,
   type FormationsSearchParams,
 } from '../../../domain/formationRoute';
 import type { ProjectedFormationBundle } from './formationsLoader';
 
-export const DEFAULT_BATCH_SERIALIZED_KEY = `v:${FORMATION_BATCH_DEFAULT_TOTAL}|||`;
-
-export function enemyToSearchParams(enemy: EnemyIntel): Partial<FormationsSearchParams> {
-  if (enemy.mode === 'none') return {};
-  if (enemy.mode === 'kind') {
-    return {
-      kind: enemy.kind,
-      ...(enemy.wing ? { wing: enemy.wing } : {}),
-      ...(enemy.exampleActive && !enemy.wing ? { eg: '1' as const } : {}),
-    };
-  }
-  const enemyIds = enemy.partnerMode === 'known' && enemy.partnerUnitId !== undefined ? `${enemy.mainUnitId}.${enemy.partnerUnitId}` : String(enemy.mainUnitId);
-  return {
-    ec: enemy.civ,
-    ea: enemy.age,
-    enemy: enemyIds,
-    partner: enemy.partnerMode,
-    ...(enemy.partnerMode === 'unknown' && enemy.testSeenOnly ? { seen: '1' as const } : {}),
-  };
-}
-
-export function selectionToSearchParams(selection: DirectedActionSelection): Partial<FormationsSearchParams> {
-  return {
-    ...(selection.tight ? { tight: '1' as const } : {}),
-    ...(selection.act?.length ? { act: selection.act.join('.') } : {}),
-    ...(selection.field ? { field: '1' as const } : {}),
-    ...(selection.hold?.length ? { hold: selection.hold.join('.') } : {}),
-    ...(selection.tech?.length ? { tech: selection.tech.join('.') } : {}),
-  };
+export function fmtVal(value: number): string {
+  return value.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
 }
 
 export interface BatchSearchInput {
   readonly total: number;
-  readonly locks?: readonly FormationRosterPair[];
   readonly unlockTechIds?: readonly number[];
   readonly costTechIds?: readonly number[];
 }
@@ -57,7 +24,6 @@ export function batchToSearchParams(input: BatchSearchInput, options: { readonly
   const includeN = full || input.total !== FORMATION_BATCH_DEFAULT_TOTAL;
   return {
     ...(includeN ? { n: input.total } : {}),
-    ...(input.locks?.length ? { lock: formatUidQtyPairs(input.locks) } : {}),
     ...(input.unlockTechIds?.length ? { unlock: [...input.unlockTechIds].sort((a, b) => a - b).join('.') } : {}),
     ...(input.costTechIds?.length ? { ctech: [...input.costTechIds].sort((a, b) => a - b).join('.') } : {}),
   };
@@ -70,7 +36,6 @@ export function evaluationToBatchSearchParams(
   return batchToSearchParams(
     {
       total: evaluation.total,
-      locks: evaluation.activeLocks,
       unlockTechIds: evaluation.activePaidUnlockIds,
       costTechIds: evaluation.activeCostTechIds,
     },
@@ -93,27 +58,12 @@ export function queueToSearchParams(
   return { queue: formatQueueParam(rows) };
 }
 
-export function serializeEnemyKey(query: FormationEnemyQuery): string {
-  if (query.kind === 'none') return 'none';
-  if (query.kind === 'invalid') return `invalid:${query.reason}`;
-  const intel = query.intel;
-  if (intel.mode === 'kind') return `k:${intel.kind}:${intel.wing ?? ''}:${intel.exampleActive ? 1 : 0}`;
-  return `s:${intel.civ}:${intel.age}:${intel.mainUnitId}:${intel.partnerMode}:${intel.partnerUnitId ?? ''}:${intel.testSeenOnly ? 1 : 0}`;
-}
-
-export function serializeActionKey(query: FormationActionQuery): string {
-  if (query.kind === 'invalid') return `invalid:${query.reason}`;
-  const v = query.values;
-  return `${v.tight ? 1 : 0}|${v.act?.join('.') ?? ''}|${v.field ? 1 : 0}|${v.hold?.join('.') ?? ''}|${v.tech?.join('.') ?? ''}`;
-}
-
 export function serializeBatchKey(query: FormationBatchQuery): string {
   if (query.kind === 'invalid') return `invalid:${query.reason}`;
   const v = query.values;
-  const locks = v.locks?.map((p) => `${p.uid}:${p.qty}`).join(',') ?? '';
   const unlocks = v.unlockTechIds?.join('.') ?? '';
   const ctechs = v.costTechIds?.join('.') ?? '';
-  return `v:${v.total}|${locks}|${unlocks}|${ctechs}`;
+  return `v:${v.total}|${unlocks}|${ctechs}`;
 }
 
 export function serializeQueueKey(query: FormationQueueQuery): string {
@@ -127,28 +77,18 @@ export function buildDisplayedFormationShareParams(input: {
   readonly activeRoute?: Pick<CivFormationRoute, 'age' | 'id'> | null;
   readonly canonicalPick: string;
   readonly displayedBundle: ProjectedFormationBundle | null;
-  readonly actionSelection: DirectedActionSelection;
 }): FormationsSearchParams {
-  const { activeCiv, activeRoute, canonicalPick, displayedBundle, actionSelection } = input;
+  const { activeCiv, activeRoute, canonicalPick, displayedBundle } = input;
   if (!activeCiv || !activeRoute || !displayedBundle) return {};
-  const dir = displayedBundle.directed;
   return buildFormationShareParams({
     civEn: activeCiv.en,
     age: activeRoute.age,
     routeId: activeRoute.id,
     canonicalPick,
-    enemy: dir.enemy,
-    selection: {
-      tight: dir.tightActive,
-      act: dir.adopted ? dir.match?.proposal?.proposedUnits : undefined,
-      field: dir.fieldDropActive,
-      hold: dir.holdActive ? actionSelection.hold : undefined,
-      tech: dir.activeTechIds.length ? dir.activeTechIds : undefined,
-    },
-    evaluation: displayedBundle.batch?.evaluation,
-    activeQueue: displayedBundle.batch?.production.isCustomQueue ? displayedBundle.batch.production.activeQueue : undefined,
-    defaultQueue: displayedBundle.batch?.production.defaultQueue,
-    queueInvalid: Boolean(displayedBundle.batch?.production.queueError),
+    evaluation: displayedBundle.batch.evaluation,
+    activeQueue: displayedBundle.batch.production.isCustomQueue ? displayedBundle.batch.production.activeQueue : undefined,
+    defaultQueue: displayedBundle.batch.production.defaultQueue,
+    queueInvalid: Boolean(displayedBundle.batch.production.queueError),
   });
 }
 
@@ -157,8 +97,6 @@ export function buildFormationShareParams(input: {
   readonly age: 2 | 3 | 4;
   readonly routeId: string;
   readonly canonicalPick: string;
-  readonly enemy: EnemyIntel;
-  readonly selection: DirectedActionSelection;
   readonly evaluation?: FormationBatchEvaluation;
   readonly activeQueue?: readonly FormationQueueRowSpec[];
   readonly defaultQueue?: readonly FormationQueueRowSpec[];
@@ -169,8 +107,6 @@ export function buildFormationShareParams(input: {
     age: input.age,
     route: input.routeId,
     ...(input.canonicalPick ? { pick: input.canonicalPick } : {}),
-    ...enemyToSearchParams(input.enemy),
-    ...selectionToSearchParams(input.selection),
     ...(input.evaluation && !input.evaluation.linkError ? evaluationToBatchSearchParams(input.evaluation, { fullShare: true }) : {}),
     ...(!input.queueInvalid && input.activeQueue?.length ? queueToSearchParams(input.activeQueue, input.defaultQueue) : {}),
   };

@@ -11,7 +11,7 @@ import {
   type FormationAllocationResult,
   type FormationBatchRowConstraint,
 } from './formationBatchAlloc';
-import type { FormationBatchQuery, FormationBatchQueryValues, FormationRosterPair } from './formationBatchRoute';
+import type { FormationBatchQuery, FormationBatchQueryValues } from './formationBatchRoute';
 import {
   billRosterFromQuotedLines,
   type BatchCostTechOption,
@@ -22,7 +22,6 @@ import {
   type FormationCostTotals,
   type QuotedBatchUnitLine,
 } from './formationBatchTiers';
-import type { OptionalFieldDropSpec } from './formationCounters';
 import { freeProductionTechs, productionBuildings } from './production';
 import { makeSimContext } from './simulator';
 import { unitTrainCount } from './trainBatch';
@@ -84,8 +83,6 @@ export interface QuoteFormationBatchLineupInput {
   readonly catalog: FormationCatalog;
   readonly activePaidUnlockIds?: readonly number[];
   readonly activeCostTechIds?: readonly number[];
-  readonly locks?: readonly FormationRosterPair[];
-  readonly allowedDonorIdsByUnit?: Readonly<Record<number, readonly number[]>>;
   readonly minQtyByUnit?: Readonly<Record<number, number>>;
   readonly batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>;
 }
@@ -96,8 +93,6 @@ export interface FormationBatchEvaluation extends SingleLineupQuote {
   readonly maxTotal: number;
   readonly linkError: string | null;
   readonly inPlaceError: FormationBatchInPlaceError | null;
-  readonly lockableUnitIds: readonly number[];
-  readonly activeLocks: readonly FormationRosterPair[];
 }
 
 export interface EvaluateFormationBatchInput {
@@ -106,10 +101,6 @@ export interface EvaluateFormationBatchInput {
   readonly effectiveOurUnits: readonly number[];
   readonly catalog: FormationCatalog;
   readonly batchQuery?: FormationBatchQuery;
-  readonly optionalFieldDrop?: OptionalFieldDropSpec;
-  readonly adopted?: boolean;
-  readonly fieldDropActive?: boolean;
-  readonly allowedDonorIdsByUnit?: Readonly<Record<number, readonly number[]>>;
   readonly minQtyByUnit?: Readonly<Record<number, number>>;
   readonly batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>;
 }
@@ -212,8 +203,6 @@ export function quoteFormationBatchLineup({
   catalog,
   activePaidUnlockIds = [],
   activeCostTechIds = [],
-  locks = [],
-  allowedDonorIdsByUnit,
   minQtyByUnit,
   batchRoleOverrides,
 }: QuoteFormationBatchLineupInput): SingleLineupQuote {
@@ -221,7 +210,6 @@ export function quoteFormationBatchLineup({
   const context = buildBatchTechContext(catalog, civ, age, unitIds);
   const paidUnlockIds = uniqueSorted(activePaidUnlockIds);
   const costTechIds = uniqueSorted(activeCostTechIds);
-  const lockMap = new Map(locks.map((pair) => [pair.uid, pair.qty]));
 
   const requiredUnlocks: BatchUnlockOption[] = [...context.reqUnlockMap.entries()]
     .sort((a, b) => a[0] - b[0])
@@ -285,16 +273,12 @@ export function quoteFormationBatchLineup({
   }
 
   const constraints: FormationBatchRowConstraint[] = unitIds.map((uid) => {
-    const lockedQty = lockMap.get(uid);
-    const allowedDonors = lockedQty !== undefined ? allowedDonorIdsByUnit?.[uid] : undefined;
     const role = batchRoleOverrides?.[String(uid)];
     return {
       unitId: uid,
       minQty: minQtyByUnit?.[uid] ?? 1,
       unitZh: unitNameById[uid],
       ...(role !== undefined ? { role } : {}),
-      ...(lockedQty !== undefined ? { lockedQty } : {}),
-      ...(allowedDonors !== undefined ? { allowedDonorIds: allowedDonors } : {}),
     };
   });
   const allocation = allocateFormationBatchBaseline(constraints, total, unitNameById, batchRoleOverrides);
@@ -332,17 +316,13 @@ const DEFAULT_BATCH_VALUES: FormationBatchQueryValues = {
   hasExplicitTotal: false,
 };
 
-/** URL 感知的一层薄封装：先校验链接内科技/锁定合法性，再调用唯一单真源报价。 */
+/** URL 感知的一层薄封装：先校验链接内科技合法性，再调用唯一单真源报价。 */
 export function evaluateFormationBatch({
   civ,
   age,
   effectiveOurUnits,
   catalog,
   batchQuery,
-  optionalFieldDrop,
-  adopted = false,
-  fieldDropActive = false,
-  allowedDonorIdsByUnit,
   minQtyByUnit,
   batchRoleOverrides,
 }: EvaluateFormationBatchInput): FormationBatchEvaluation {
@@ -373,28 +353,6 @@ export function evaluateFormationBatch({
     }
   }
 
-  const lockableUnitIds: number[] = [];
-  if (
-    optionalFieldDrop &&
-    !fieldDropActive &&
-    (!optionalFieldDrop.requireAdopted || adopted) &&
-    effectiveOurUnits.includes(optionalFieldDrop.unitId) &&
-    effectiveOurUnits.length > 1
-  ) {
-    lockableUnitIds.push(optionalFieldDrop.unitId);
-  }
-  const lockableSet = new Set(lockableUnitIds);
-  const activeLocks: FormationRosterPair[] = [];
-  if (!linkError && values.locks?.length) {
-    for (const pair of values.locks) {
-      if (!lockableSet.has(pair.uid)) {
-        linkError = '链接里的小队锁定参数与当前组合不符。';
-        break;
-      }
-      activeLocks.push(pair);
-    }
-  }
-
   const quote = quoteFormationBatchLineup({
     civ,
     age,
@@ -403,8 +361,6 @@ export function evaluateFormationBatch({
     catalog,
     activePaidUnlockIds: linkError ? [] : activePaidUnlockIds,
     activeCostTechIds: linkError ? [] : activeCostTechIds,
-    locks: linkError ? [] : activeLocks,
-    allowedDonorIdsByUnit,
     minQtyByUnit,
     batchRoleOverrides,
   });
@@ -435,8 +391,6 @@ export function evaluateFormationBatch({
     maxTotal: FORMATION_BATCH_MAX_TOTAL,
     linkError,
     inPlaceError,
-    lockableUnitIds,
-    activeLocks: linkError ? [] : activeLocks,
   };
 }
 
