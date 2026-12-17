@@ -190,7 +190,7 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
 
       <div className="sbx-spend-line" data-testid="sbx-spend-summary" aria-label={`${spendWindowZh}支出用途`}>
         {spendIncomplete ? (
-          <span className="sbx-spend-missing">缺记录 · 无法核对本段支出。</span>
+          <span className="sbx-spend-missing">缺记录 · 无法核对本段支出</span>
         ) : (
           spendEntries.length > 0 && (
             <>

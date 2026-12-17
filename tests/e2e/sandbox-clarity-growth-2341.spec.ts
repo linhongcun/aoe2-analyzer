@@ -97,7 +97,7 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     const scoutCard = page.locator('[data-unit-id="448"]');
     await expect(scoutCard).toContainText('初始 1');
     await expect(scoutCard).toContainText(/成军 [1-9]/);
-    await expect(page.locator('[data-testid="sbx-base-army"]')).toContainText('初始不计成军，PK 导出可选。');
+    await expect(page.locator('[data-testid="sbx-base-army"] .sbx-scout-note').first()).toHaveText('初始不计成军，PK 导出可选');
   });
 
   test('生长反馈只在严格向前出现，倒退静默且减动态保留静态徽标', async ({ page, openHash }) => {

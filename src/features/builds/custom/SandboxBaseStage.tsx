@@ -193,7 +193,7 @@ export function SandboxBaseStage(props: Props) {
       ? '本次开局无初始侦察单位。'
       : scoutUnitId === null
         ? '初始侦察类型待核实'
-        : '初始不计成军，PK 导出可选。';
+        : '初始不计成军，PK 导出可选';
 
   return (
     <section className="sbx-base-stage" data-testid="sbx-base-stage" aria-label="此刻的基地">
