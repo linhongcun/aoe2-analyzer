@@ -124,6 +124,8 @@ describe('Vietnamese halberdier-rattan candidate formation', () => {
       'vietnamese-halberdier-rattan',
       'vietnamese-elephant-skirmisher',
       'vietnamese-defensive-tower',
+      'vietnamese-elephant-rattan-arbalester',
+      'vietnamese-halberdier-imperial-skirmisher-zero-gold',
       'vietnamese-feudal-archers',
       'vietnamese-castle-crossbowmen',
     ]);
@@ -132,17 +134,22 @@ describe('Vietnamese halberdier-rattan candidate formation', () => {
       id: HALBERDIER_ID,
       title: HALBERDIER_TITLE,
       age: 4,
-      candidate: true,
       units: { core: [359, 1131] },
+      techs: [629],
       weakness: HALBERDIER_WEAKNESS,
 
       playbook: 'imperial-main-force',
-      reviewIssue: 2097,
+      reviewIssue: 2352,
+      goldTier: 'balanced',
     });
     expect(elephant).toEqual(BASELINE_ROUTES[1]!);
     expect(defensive).toEqual(BASELINE_ROUTES[2]!);
-    expect(vietnamese.routes.map((route) => route.age)).toEqual([4, 4, 4, 4, 2, 3]);
-    expect(vietnamese.routes.map((route) => route.candidate === true)).toEqual([false, true, false, false, false, false]);
+    const high = vietnamese.routes[4]!;
+    const low = vietnamese.routes[5]!;
+    expect([high.goldTier, high.techs, high.units]).toEqual(['high', [628], { core: [1134], choices: [[1131], [492]] }]);
+    expect([low.goldTier, low.techs, low.units]).toEqual(['low', [629], { core: [359, 1155] }]);
+    expect(vietnamese.routes.map((route) => route.age)).toEqual([4, 4, 4, 4, 4, 4, 2, 3]);
+    expect(vietnamese.routes.map((route) => route.candidate === true)).toEqual([false, false, false, false, false, false, false, false]);
     expect(HALBERDIER_WEAKNESS).toHaveLength(46);
     expect([HALBERDIER_WEAKNESS.includes('/'), HALBERDIER_WEAKNESS.includes('+')]).toEqual([false, false]);
   });
@@ -151,7 +158,7 @@ describe('Vietnamese halberdier-rattan candidate formation', () => {
     const { lightCav, halberdier, elephant, defensive } = await requireVietnameseViews();
     expect([lightCav.unavailable, halberdier.unavailable, elephant.unavailable, defensive.unavailable]).toEqual([false, false, false, false]);
     expect([lightCav.ageLabel, halberdier.ageLabel, elephant.ageLabel, defensive.ageLabel]).toEqual(['帝王时代', '帝王时代', '帝王时代', '帝王时代']);
-    expect([lightCav.candidate, halberdier.candidate, elephant.candidate, defensive.candidate]).toEqual([false, true, false, false]);
+    expect([lightCav.candidate, halberdier.candidate, elephant.candidate, defensive.candidate]).toEqual([false, false, false, false]);
     expect([lightCav.actionHint, halberdier.actionHint, elephant.actionHint, defensive.actionHint]).toEqual([
       ACTION_HINT,
       ACTION_HINT,
@@ -175,7 +182,10 @@ describe('Vietnamese halberdier-rattan candidate formation', () => {
       { id: 546, zh: '轻型骑兵', href: '/unit/546?civ=Vietnamese' },
     ]);
     expect([lightCav.choiceGroups, halberdier.choiceGroups, elephant.choiceGroups, defensive.choiceGroups]).toEqual([[], [], [], []]);
-    expect([lightCav.supportEntities, halberdier.supportEntities, elephant.supportEntities]).toEqual([[], [], []]);
+    expect([lightCav.supportEntities, elephant.supportEntities]).toEqual([[], []]);
+    expect(halberdier.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
+      { id: 629, kind: 'tech', zh: '纸币', href: '/tech/629?civ=Vietnamese' },
+    ]);
     expect(defensive.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
       { id: 235, kind: 'building', zh: '大型箭塔', href: '/building/235?civ=Vietnamese' },
     ]);

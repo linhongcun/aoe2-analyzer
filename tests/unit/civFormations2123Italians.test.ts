@@ -74,6 +74,8 @@ describe('Italians genoese and pirotechnia formation weakness updates', () => {
     expect(italians.routes.map((route) => route.id)).toEqual([
       'italians-genoese-hussar-bbc',
       'italians-pirotechnia-hc-hussar-bbc',
+      'italians-champion-hc-cavalier-genoese',
+      'italians-pikeman-hussar-zero-gold',
       'italians-feudal-archers',
       'italians-castle-crossbowmen',
     ]);
@@ -86,7 +88,7 @@ describe('Italians genoese and pirotechnia formation weakness updates', () => {
       playbook: 'imperial-main-force',
       when: '重骑持续压且有城堡，才让热那亚弩手接手反骑。翼骑绕后，有固定目标再配炮。步兵占主导才换火枪，纯弓不跟着硬换。',
       goldTier: 'balanced',
-});
+    });
     expect(handCannon).toEqual({
       id: HC_ID,
       title: HC_TITLE,
@@ -96,27 +98,35 @@ describe('Italians genoese and pirotechnia formation weakness updates', () => {
       playbook: 'imperial-main-force',
       reviewIssue: 2123,
       goldTier: 'balanced',
-});
+    });
     expect([GENOESE_WEAKNESS, HC_WEAKNESS].map((text) => text.length)).toEqual([51, 48]);
-    expect(italians.routes.flatMap((route) => [route.candidate, route.techs, route.buildings, route.units.choices])).toEqual([
+    const high = italians.routes[2]!;
+    const low = italians.routes[3]!;
+    expect([high.goldTier, high.techs, high.units]).toEqual([
+      'high',
+      undefined,
+      {
+        core: [],
+        choices: [
+          [567, 5],
+          [283, 868],
+        ],
+      },
+    ]);
+    expect([low.goldTier, low.techs, low.units]).toEqual(['low', undefined, { core: [358, 441] }]);
+    expect(italians.routes.flatMap((route) => [route.candidate, route.techs, route.buildings])).toEqual(Array(18).fill(undefined));
+    expect(italians.routes.map((route) => route.units.choices)).toEqual([
       undefined,
       undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
+      [
+        [567, 5],
+        [283, 868],
+      ],
       undefined,
       undefined,
       undefined,
     ]);
-    expect(italians.routes.map(formationLineup)).toEqual([[868, 441, 36], [5, 441, 36], [4], [24]]);
+    expect(italians.routes.map(formationLineup)).toEqual([[868, 441, 36], [5, 441, 36], [567, 5], [358, 441], [4], [24]]);
   });
 
   it('projects the unchanged unit entities in order with no support entities', async () => {

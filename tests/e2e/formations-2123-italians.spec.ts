@@ -186,9 +186,11 @@ test('意大利原锚点单向 replace、中性入口、双签切换与共现单
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4$`));
     await expectRoutePanel(page, GENOESE_ROUTE);
     const tabs = page.getByTestId('formations-result').getByRole('tab');
-    await expect(tabs).toHaveCount(2);
+    await expect(tabs).toHaveCount(4);
     await expect(tabs.nth(0)).toContainText(GENOESE_TITLE);
     await expect(tabs.nth(1)).toContainText(HC_TITLE);
+    await expect(tabs.nth(2)).toContainText('冠军剑士＋烟火火枪手／重装骑士＋精锐热那亚弩手');
+    await expect(tabs.nth(3)).toContainText('长枪兵＋翼骑兵');
     await tabs.nth(1).click();
     await expect(page).toHaveURL(tabUrlPattern(HC_ROUTE));
     await expectRoutePanel(page, HC_ROUTE);

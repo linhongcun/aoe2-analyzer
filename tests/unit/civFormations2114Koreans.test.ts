@@ -55,10 +55,16 @@ describe('Koreans war wagon formation weakness update', () => {
     expect(koreans.routes.map((route) => route.id)).toEqual([
       'koreans-war-wagon-halberdier',
       'koreans-fire-lancer-garrison',
+      'koreans-fire-lancer-wagon-arbalester',
+      'koreans-halberdier-skirmisher-zero-gold',
       'koreans-feudal-archers',
       'koreans-castle-crossbowmen',
     ]);
-    expect(koreans.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(koreans.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+    const high = koreans.routes[2]!;
+    const low = koreans.routes[3]!;
+    expect([high.goldTier, high.techs, high.units]).toEqual(['high', undefined, { core: [1903], choices: [[829], [492]] }]);
+    expect([low.goldTier, low.techs, low.units]).toEqual(['low', undefined, { core: [359, 6] }]);
     expect(warWagon.id).toBe(WAR_WAGON_ID);
     expect(warWagon.title).toBe(WAR_WAGON_TITLE);
     expect(warWagon.age).toBe(4);
@@ -75,6 +81,7 @@ describe('Koreans war wagon formation weakness update', () => {
         age: 4,
         units: { core: [1903] },
         buildings: [235],
+        techs: [486],
         weakness: FIRE_LANCER_WEAKNESS,
 
         playbook: 'imperial-main-force',
@@ -134,6 +141,7 @@ describe('Koreans war wagon formation weakness update', () => {
     expect(fireLancer.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([{ id: 1903, zh: '精锐火矛兵', href: '/unit/1903?civ=Koreans' }]);
     expect(fireLancer.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
       { id: 235, kind: 'building', zh: '大型箭塔', href: '/building/235?civ=Koreans' },
+      { id: 486, kind: 'tech', zh: '邑城', href: '/tech/486?civ=Koreans' },
     ]);
     expectProduction(fireLancer, '/production?civ=Koreans&age=4&walk=3&farm=1&techs=&rows=1903%3A12%3A1', [{ unit: 1903, building: 12, count: '1' }]);
   });

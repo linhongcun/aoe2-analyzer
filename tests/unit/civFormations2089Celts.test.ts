@@ -19,10 +19,14 @@ describe('Celts halberdier siege formation choices', () => {
     expect(celts.routes.map((route) => route.id)).toEqual([
       'celts-halberdier-siege-deathball',
       'celts-woad-raider-skirmisher',
+      'celts-champion-siege-push',
+      'celts-halberdier-skirmisher-zero-gold',
       'celts-feudal-men-at-arms',
       'celts-castle-pikeman-mangonel',
     ]);
     expect(celts.routes.map((route) => [route.age, route.candidate === true])).toEqual([
+      [4, false],
+      [4, false],
       [4, false],
       [4, false],
       [2, false],
@@ -30,11 +34,25 @@ describe('Celts halberdier siege formation choices', () => {
     ]);
     const first = celts.routes[0]!;
     const second = celts.routes[1]!;
+    const high = celts.routes[2]!;
+    const low = celts.routes[3]!;
     expect(first.units).toEqual({ core: [359], choices: [[588], [542]] });
     expect(formationLineup(first)).toEqual([359, 588]);
     expect(formationLineup(first)).not.toContain(542);
     expect(second.units).toEqual({ core: [534, 6] });
     expect(first.weakness).toBe(CELTS_FIRST_WEAKNESS);
+    expect([high.goldTier, high.techs, high.units]).toEqual([
+      'high',
+      [5],
+      {
+        core: [],
+        choices: [
+          [567, 588, 542],
+          [567, 548, 588],
+        ],
+      },
+    ]);
+    expect([low.goldTier, low.techs, low.units]).toEqual(['low', undefined, { core: [359, 6] }]);
 
     const [view] = await projectFormationRoutes('Celts', [first], catalog);
     expect(view).toBeDefined();

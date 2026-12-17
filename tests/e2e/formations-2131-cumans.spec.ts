@@ -134,10 +134,12 @@ async function expectRouteCard(page: Page, route: CumansRoute): Promise<void> {
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(3);
+  await expect(tabs).toHaveCount(5);
   for (const [index, item] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(item.title);
   }
+  await expect(tabs.nth(3).locator('.formation-tab-title')).toHaveText('游侠＋精锐钦察／游侠＋重投＋精锐钦察');
+  await expect(tabs.nth(4).locator('.formation-tab-title')).toHaveText('长戟兵＋大草原翼骑兵／精锐掷矛手');
   await expect(tabs.nth(ROUTES.findIndex((item) => item.id === route.id))).toHaveAttribute('aria-selected', 'true');
   await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);

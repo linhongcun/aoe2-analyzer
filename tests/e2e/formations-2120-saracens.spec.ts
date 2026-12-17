@@ -127,9 +127,11 @@ async function expectRouteCard(page: Page, route: SaracensRoute): Promise<void> 
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(4);
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(FIRST_TITLE);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SECOND_TITLE);
+  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText('翼骑重投马穆鲁克／冠军剑士马穆鲁克');
+  await expect(tabs.nth(3).locator('.formation-tab-title')).toHaveText('长枪兵＋翼骑兵／精锐掷矛手');
   await expect(tabs.nth(route.id === FIRST_ID ? 0 : 1)).toHaveAttribute('aria-selected', 'true');
   await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);

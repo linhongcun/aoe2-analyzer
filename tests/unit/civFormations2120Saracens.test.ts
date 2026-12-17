@@ -75,10 +75,26 @@ describe('Saracens mameluke choice formation update', () => {
     expect(saracens.routes.map((route) => route.id)).toEqual([
       'saracens-hussar-mameluke',
       'saracens-hussar-arbalester-zero-castle',
+      'saracens-mameluke-so-champion',
+      'saracens-pikeman-trash-zero-gold',
       'saracens-feudal-archers',
       'saracens-castle-crossbowmen',
     ]);
-    expect(saracens.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(saracens.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+    const high = saracens.routes[2]!;
+    const low = saracens.routes[3]!;
+    expect([high.goldTier, high.techs, high.units]).toEqual([
+      'high',
+      undefined,
+      {
+        core: [],
+        choices: [
+          [441, 588, 556],
+          [567, 556],
+        ],
+      },
+    ]);
+    expect([low.goldTier, low.techs, low.units]).toEqual(['low', undefined, { core: [358], choices: [[441], [6]] }]);
     expect(mameluke).toEqual({
       id: MAMELUKE_ID,
       title: MAMELUKE_TITLE,
@@ -89,7 +105,7 @@ describe('Saracens mameluke choice formation update', () => {
       playbook: 'imperial-main-force',
       reviewIssue: 2120,
       goldTier: 'balanced',
-});
+    });
     expect(zeroCastle).toEqual({
       id: ZERO_CASTLE_ID,
       title: ZERO_CASTLE_TITLE,
@@ -101,7 +117,7 @@ describe('Saracens mameluke choice formation update', () => {
       when: '保留弩群升劲弩，翼骑走侧面，长戟挡路别硬切。既有马穆鲁克可用精矛替翼骑压弓，无城堡且骑多先留骆驼。',
       priorTechs: [100],
       goldTier: 'balanced',
-});
+    });
     expect([MAMELUKE_TITLE, MAMELUKE_WEAKNESS].map((text) => text.length)).toEqual([16, 42]);
     expect(formationWeaknessLock[MAMELUKE_ID]).toBe(MAMELUKE_WEAKNESS);
     expect('techs' in mameluke).toBe(false);
