@@ -8,16 +8,19 @@ import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers
 const HANDCANNON_ID = 'turks-hussar-handcannon';
 const SIPAHI_ID = 'turks-sipahi-cav-archer-field';
 const EXISTING_ID = 'turks-existing-line-choice';
+const HIGH_ID = 'turks-heavy-camel-handcannon-bbc';
 const HANDCANNON_ROUTE = `/formations?civ=Turks&route=${HANDCANNON_ID}`;
 const EXISTING_ROUTE = `/formations?civ=Turks&route=${EXISTING_ID}`;
 const HANDCANNON_WEAKNESS = '游侠配掷矛，金足可换重装骆驼护火枪，每名多60金。纯重骑须重估前排数量。遇长戟护弓，有退路可用已有西帕希骑射';
 const SIPAHI_WEAKNESS = '骑射成型依赖前期靶场、马厩科技与城堡研究西帕希骑兵';
 const EXISTING_WEAKNESS = '只适合延续已有火枪或骑射残编，从零双铺会因科技和黄金投入过高而拖延';
+const HIGH_WEAKNESS = '双金高耗；近战接敌须手控手推炮点后排，防自动友伤';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
   { id: HANDCANNON_ID, title: '翼骑兵＋火枪手＋手推炮', weakness: HANDCANNON_WEAKNESS },
   { id: SIPAHI_ID, title: '西帕希重装骑射手＋翼骑兵', weakness: SIPAHI_WEAKNESS },
   { id: EXISTING_ID, title: '已有基础的选择：重装骑射手或精锐苏丹亲兵', weakness: EXISTING_WEAKNESS },
+  { id: HIGH_ID, title: '重装骆驼兵＋火枪手＋手推炮', weakness: HIGH_WEAKNESS },
 ] as const;
 
 function routePattern(routeId: string): RegExp {
@@ -148,7 +151,7 @@ async function expectRouteCard(page: Page, route: (typeof ROUTES)[number]): Prom
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(3);
+  await expect(tabs).toHaveCount(4);
   for (const [index, item] of ROUTES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(item.title);
   await expect(tabs.nth(ROUTES.findIndex((item) => item.id === route.id))).toHaveAttribute('aria-selected', 'true');
   await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
@@ -179,7 +182,7 @@ async function expectEntityRoundTrip(page: Page, routeId: string, unit: { id: nu
   await expect(entity).toBeFocused({ timeout: 10_000 });
 }
 
-test('土耳其三锚点单向落地、中性入口与三签切换', async ({ page, openHash }) => {
+test('土耳其四锚点单向落地、中性入口、高金友伤边界与 natural-gap 档位', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   const viewport = { width: 1280, height: 900 };
   await openHash('/about-data', { ready: '#about-data .src-table', viewport, theme: 'light' });
@@ -199,9 +202,12 @@ test('土耳其三锚点单向落地、中性入口与三签切换', async ({ pa
   await expect(page).toHaveURL(/#\/formations\?civ=Turks&age=4$/);
   await expect(page.locator(`#formation-${HANDCANNON_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectRouteCard(page, ROUTES[0]);
+  await expect(page.getByTestId('fm-tier-card-high')).toContainText('重装骆驼兵＋火枪手＋手推炮');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('天然缺档');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('缺长枪兵、长戟兵和精锐掷矛手');
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  for (const index of [1, 2, 0]) {
+  for (const index of [1, 2, 3, 0]) {
     await tabs.nth(index).click();
     await expect(page).toHaveURL(tabRoutePattern(ROUTES[index]!.id));
     await expectRouteCard(page, ROUTES[index]!);

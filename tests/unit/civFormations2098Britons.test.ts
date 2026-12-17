@@ -45,6 +45,29 @@ const expectedRoutes = [
     priorTechs: [100, 197],
     goldTier: 'balanced',
   },
+  {
+    id: 'britons-champion-arbalester',
+    title: '冠军剑士＋劲弩手',
+    age: 4,
+    units: { core: [567, 492] },
+    weakness: '敌重骑压阵须退回长戟＋劲弩，双金续兵压力大',
+    playbook: 'imperial-main-force',
+    when: '遇高远甲步兵、近卫军、精锐鹰或掷矛海时启用，冠军满甲在前、劲弩后排输出。',
+    reviewIssue: 2344,
+    goldTier: 'high',
+  },
+  {
+    id: 'britons-halberdier-skirmisher-zero-gold',
+    title: '长戟兵＋精锐掷矛手',
+    age: 4,
+    units: { core: [359, 6] },
+    techs: [3],
+    weakness: '纯步兵缺机动切攻城器；免金仅指训练 0 金，升级与特科费另计',
+    playbook: 'imperial-main-force',
+    when: '断金后长戟在前挡骑、精锐掷矛反弓；研英皇侍卫后 9 射程，未研 8 射程且缺扳指。',
+    reviewIssue: 2344,
+    goldTier: 'low',
+  },
 ] as const;
 
 function requireBritonsRoutes() {
@@ -111,9 +134,11 @@ describe('Britons archer progression formations', () => {
       'britons-archer-progression',
       'britons-castle-crossbow-pikeman',
       'britons-imperial-arbalester-halberdier',
+      'britons-champion-arbalester',
+      'britons-halberdier-skirmisher-zero-gold',
     ]);
-    expect(britons.routes.map((route) => route.title)).toEqual(['步弓系延续', '弩手＋长枪兵', '劲弩手＋长戟兵']);
-    expect(britons.routes.map((route) => route.age)).toEqual([2, 3, 4]);
+    expect(britons.routes.map((route) => route.title)).toEqual(['步弓系延续', '弩手＋长枪兵', '劲弩手＋长戟兵', '冠军剑士＋劲弩手', '长戟兵＋精锐掷矛手']);
+    expect(britons.routes.map((route) => route.age)).toEqual([2, 3, 4, 4, 4]);
     expect([feudal.candidate, castle.candidate, imperial.candidate]).toEqual([undefined, undefined, undefined]);
     expect([feudal.units.choices, castle.units.choices, imperial.units.choices]).toEqual([undefined, undefined, undefined]);
     expect([feudal.buildings, feudal.techs, castle.buildings, castle.techs, imperial.buildings, imperial.techs]).toEqual([
@@ -125,6 +150,10 @@ describe('Britons archer progression formations', () => {
       undefined,
     ]);
     expect([feudal.units, castle.units, imperial.units]).toEqual([{ core: [4] }, { core: [24, 358] }, { core: [492, 359] }]);
+    expect(britons.routes.slice(3).map((route) => [route.units, route.techs])).toEqual([
+      [{ core: [567, 492] }, undefined],
+      [{ core: [359, 6] }, [3]],
+    ]);
     expect([feudal.weakness, castle.weakness, imperial.weakness]).toEqual([
       '封建无射程优势，成群近战逼近时依赖阵地与拉扯操作',
       CASTLE_WEAKNESS,
@@ -197,6 +226,43 @@ describe('Britons archer progression formations', () => {
     expectProduction(imperialView, '/production?civ=Britons&age=4&walk=3&farm=1&techs=&rows=492%3A87%3A1%2C359%3A12%3A1', 4, [
       { unit: 492, building: 87, count: '1' },
       { unit: 359, building: 12, count: '1' },
+    ]);
+  });
+
+  it('decodes the new high and zero-gold imperial tiers in strict row order with the Yeomen support entity', async () => {
+    const { britons } = requireBritonsRoutes();
+    const high = britons.routes.find((route) => route.id === 'britons-champion-arbalester')!;
+    const low = britons.routes.find((route) => route.id === 'britons-halberdier-skirmisher-zero-gold')!;
+    const [highView, lowView] = await projectFormationRoutes('Britons', [high, low], catalog);
+    expectMixedDuel(
+      highView!,
+      '4',
+      ['3', '47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '602', '875'],
+      [
+        { uid: '567', qty: '10' },
+        { uid: '492', qty: '10' },
+      ],
+    );
+    expectProduction(highView!, '/production?civ=Britons&age=4&walk=3&farm=1&techs=&rows=567%3A12%3A1%2C492%3A87%3A1', 4, [
+      { unit: 567, building: 12, count: '1' },
+      { unit: 492, building: 87, count: '1' },
+    ]);
+
+    expectMixedDuel(
+      lowView!,
+      '4',
+      ['3', '47', '67', '68', '74', '75', '76', '77', '199', '200', '201', '211', '212', '215', '219', '602'],
+      [
+        { uid: '359', qty: '10' },
+        { uid: '6', qty: '10' },
+      ],
+    );
+    expect(lowView!.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
+      { id: 3, kind: 'tech', zh: '英皇侍卫', href: '/tech/3?civ=Britons' },
+    ]);
+    expectProduction(lowView!, '/production?civ=Britons&age=4&walk=3&farm=1&techs=&rows=359%3A12%3A1%2C6%3A87%3A1', 4, [
+      { unit: 359, building: 12, count: '1' },
+      { unit: 6, building: 87, count: '1' },
     ]);
   });
 });

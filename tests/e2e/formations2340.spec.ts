@@ -149,15 +149,31 @@ test('法兰克 pick 精确为 531；亚美尼亚切档保留敌情与人数且�
   await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('中国同档三条正式路线不回跳首条，激活卡跟随当前路线', async ({ page, openHash }) => {
-  test.setTimeout(120_000);
+test('中国三档全齐切换且均衡三条正式路线不回跳首条', async ({ page, openHash }) => {
+  test.setTimeout(150_000);
   await openHash('/formations?civ=Chinese&age=4', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('fm-tier-card-balanced')).toContainText('精锐诸葛弩＋轻骑兵＋巨型投石机');
-  for (const id of ['high', 'low'] as const) {
-    await expect(page.getByTestId(`fm-tier-card-${id}`)).toContainText('暂未收录');
-    await expect(page.getByTestId(`fm-tier-card-${id}`)).toHaveAttribute('aria-disabled', 'true');
-  }
+  await expect(page.getByTestId('fm-tier-card-high')).toContainText('重装骑士＋精锐诸葛弩＋巨型投石机');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('长戟兵＋精锐掷矛手');
 
+  await page.getByTestId('fm-tier-card-high').click();
+  await expect(page).toHaveURL(/route=china-cavalier-chu-ko-nu/);
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-roster-qty-283')).toContainText('14 名');
+  await expect(page.getByTestId('fm-roster-qty-559')).toContainText('14 名');
+  await expect(page.getByTestId('fm-roster-qty-331')).toContainText('2 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('1,940 金');
+
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(/route=china-halberdier-skirmisher-zero-gold/);
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+
+  await page.getByTestId('fm-tier-card-balanced').click();
+  await expect(page).toHaveURL(/route=china-chu-ko-nu/);
   await page.locator('#formation-tab-china-fire-lancer-tower').click();
   await expect(page).toHaveURL(/route=china-fire-lancer-tower/);
   await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
@@ -234,7 +250,7 @@ test('候选路线零高亮、切回正式路线与 n 低于新下限回退默�
   await expect(page.getByTestId('fm-gold-tiers-panel')).toContainText('原兵量不足，已改为 30 名。');
   await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
-  await expect(page.getByTestId('fm-roster-qty-185')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('15 名');
   await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
   await expect(page.locator('.fm-pill-candidate')).toHaveCount(0);
 
@@ -260,6 +276,77 @@ test('候选路线零高亮、切回正式路线与 n 低于新下限回退默�
   await expect(page.getByTestId('fm-gold-tiers-panel')).toContainText('原兵量不足，已改为 30 名。');
   await expect(page.getByTestId('fm-roster-qty-1134')).toContainText('10 名');
   await expect(page.getByTestId('fm-roster-qty-492')).toContainText('20 名');
+});
+
+test('波斯正式三档拆分与省金特科、蜀转正跨档变体切换', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+  await openHash('/formations?civ=Persians&age=4&route=persians-savar-handcannon&unlock=47', {
+    ready: '[data-testid="fm-gold-tiers-panel"]',
+    viewport: DESKTOP,
+    theme: 'light',
+  });
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-roster-qty-1813')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-5')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('1,875 金');
+
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(/route=persians-halberdier-crossbow-zero-gold/);
+  await expect(page).not.toHaveURL(/(?:unlock|ctech)=/);
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-24')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('675 金');
+  await page.getByTestId('fm-cost-tech-488').click();
+  await expect(page).toHaveURL(/ctech=488/);
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+
+  await page.getByTestId('fm-tier-card-balanced').click();
+  await expect(page).toHaveURL(/route=persian-savar-crossbow-bombard/);
+  await expect(page).not.toHaveURL(/(?:unlock|ctech)=/);
+  await expect(page.getByTestId('fm-unlock-gate-card')).toBeVisible();
+  await page.getByTestId('fm-assume-unlock-47').click();
+  await expect(page).toHaveURL(/unlock=47/);
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('2,130 金');
+  await expect(page.getByTestId('fm-roster-qty-1813')).toContainText('14 名');
+  await expect(page.getByTestId('fm-roster-qty-24')).toContainText('14 名');
+  await expect(page.getByTestId('fm-roster-qty-36')).toContainText('2 名');
+
+  await openHash('/formations?civ=Shu&age=4', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'dark' });
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-balanced')).toContainText('劲弩手＋长戟兵');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('675 金');
+  await page.getByTestId('fm-tier-card-high').click();
+  await expect(page).toHaveURL(/route=shu-arbalester-anti-cavalry&pick=1961/);
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-high')).toContainText('劲弩手＋精锐白毦兵');
+  await expect(page.getByTestId('fm-roster-qty-492')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-1961')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('900 金');
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(/route=shu-halberdier-skirmisher-zero-gold/);
+  await expect(page).not.toHaveURL(/pick=/);
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+});
+
+test('拜占庭零金低档正式可用且高金诚实未收录', async ({ page, openHash }) => {
+  await openHash('/formations?civ=Byzantines&age=4&route=byzantines-cataphract', {
+    ready: '[data-testid="fm-gold-tiers-panel"]',
+    viewport: DESKTOP,
+    theme: 'light',
+  });
+  await expect(page.getByTestId('fm-tier-card-high')).toContainText('暂未收录');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('折扣长戟兵＋折扣精锐掷矛手');
+
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(/route=byzantines-halberdier-skirmisher-zero-gold/);
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#formation-byzantines-halberdier-skirmisher-zero-gold')).toHaveText('折扣长戟兵＋折扣精锐掷矛手');
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
 });
 
 test('旧 k、tier、roster 静默剥离且与真实坏参隔离', async ({ page, openHash }) => {

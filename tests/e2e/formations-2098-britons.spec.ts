@@ -53,6 +53,11 @@ const ROUTES = [
   },
 ] as const;
 const [FEUDAL_ROUTE, CASTLE_ROUTE, IMPERIAL_ROUTE] = ROUTES;
+const IMPERIAL_ALTERNATES = [
+  { id: 'britons-champion-arbalester', title: '冠军剑士＋劲弩手' },
+  { id: 'britons-halberdier-skirmisher-zero-gold', title: '长戟兵＋精锐掷矛手' },
+] as const;
+
 type BritonsRoute = (typeof ROUTES)[number];
 
 function directRoute(route: BritonsRoute): string {
@@ -142,9 +147,19 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
   return { duel, production };
 }
 
-async function expectNoRouteTabs(page: Page): Promise<void> {
-  await expect(page.getByTestId('formations-result').getByRole('tab')).toHaveCount(0);
-  await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
+async function expectRouteTabs(page: Page, route: BritonsRoute): Promise<void> {
+  const result = page.getByTestId('formations-result');
+  if (route.age !== 4) {
+    await expect(result.getByRole('tab')).toHaveCount(0);
+    await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
+    return;
+  }
+  const tabs = result.getByRole('tab');
+  await expect(tabs).toHaveCount(3);
+  await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(IMPERIAL_ROUTE.title);
+  await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(IMPERIAL_ALTERNATES[0].title);
+  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText(IMPERIAL_ALTERNATES[1].title);
+  await expect(page.locator(`#formation-tab-${IMPERIAL_ROUTE.id}`)).toHaveAttribute('aria-selected', 'true');
 }
 
 function ageRadio(page: Page, age: 2 | 3 | 4) {
@@ -152,7 +167,7 @@ function ageRadio(page: Page, age: 2 | 3 | 4) {
 }
 
 async function expectSelectedAge(page: Page, route: BritonsRoute): Promise<void> {
-  await expectNoRouteTabs(page);
+  await expectRouteTabs(page, route);
   await expect(ageRadio(page, route.age)).toHaveAttribute('aria-current', 'step');
   for (const other of ROUTES) if (other.age !== route.age) await expect(ageRadio(page, other.age)).not.toHaveAttribute('aria-current', /./);
 }
@@ -161,9 +176,15 @@ async function expectRoutePanel(page: Page, route: BritonsRoute): Promise<void> 
   await expectSelectedAge(page, route);
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
-  expect(await panel.getAttribute('id')).toBeNull();
-  expect(await panel.getAttribute('role')).toBeNull();
-  expect(await panel.getAttribute('aria-labelledby')).toBeNull();
+  if (route.age === 4) {
+    await expect(panel).toHaveAttribute('id', `formation-panel-${IMPERIAL_ROUTE.id}`);
+    await expect(panel).toHaveAttribute('role', 'tabpanel');
+    await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${IMPERIAL_ROUTE.id}`);
+  } else {
+    expect(await panel.getAttribute('id')).toBeNull();
+    expect(await panel.getAttribute('role')).toBeNull();
+    expect(await panel.getAttribute('aria-labelledby')).toBeNull();
+  }
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
   await expect(panel.locator('[aria-current="step"]')).toContainText(route.ageLabel);
   await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
@@ -320,6 +341,44 @@ test('不列颠三时代旧锚点单向落地、中性入口、时代键盘激�
     const initialActions = await readActionHrefs(page);
     for (const unit of route.units) await expectEntityRoundTrip(page, route, unit, initialActions);
   }
+});
+
+test('不列颠帝王三档签切换、备选锚点与零金低档结构', async ({ page, openHash }) => {
+  test.setTimeout(150_000);
+  const viewport = { width: 1280, height: 900 };
+  for (const route of IMPERIAL_ALTERNATES) {
+    await openHash('/about-data', { ready: 'main', viewport });
+    await page.goto(`./#/civ/Britons#formation-${route.id}`);
+    await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Britons&route=${route.id}$`));
+    await expect(page.locator(`#formation-${route.id}`)).toBeFocused({ timeout: 15_000 });
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/about-data$/, { timeout: 10_000 });
+  }
+
+  await openHash('/formations?civ=Britons&age=4', { ready: `[data-testid="fm-tier-card-high"]`, viewport, theme: 'light' });
+  await expectRouteTabs(page, IMPERIAL_ROUTE);
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-high')).toContainText(IMPERIAL_ALTERNATES[0].title);
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText(IMPERIAL_ALTERNATES[1].title);
+
+  const tabs = page.getByTestId('formations-result').getByRole('tab');
+  await tabs.nth(1).click();
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Britons&age=4&route=${IMPERIAL_ALTERNATES[0].id}$`));
+  await expect(page.locator(`#formation-${IMPERIAL_ALTERNATES[0].id}`)).toHaveText(IMPERIAL_ALTERNATES[0].title);
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-roster-qty-567')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-492')).toContainText('15 名');
+
+  await tabs.nth(2).click();
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Britons&age=4&route=${IMPERIAL_ALTERNATES[1].id}$`));
+  await expect(page.locator(`#formation-${IMPERIAL_ALTERNATES[1].id}`)).toHaveText(IMPERIAL_ALTERNATES[1].title);
+  await expect(page.locator(`#formation-${IMPERIAL_ALTERNATES[1].id}-support-tech-3`)).toContainText('英皇侍卫');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
+
+  await tabs.nth(0).click();
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Britons&age=4&route=${IMPERIAL_ROUTE.id}$`));
+  await expectRoutePanel(page, IMPERIAL_ROUTE);
 });
 
 test('不列颠三路线单位 PK 与持续生产实点带入、参数解码和正常产出', async ({ page, openHash }) => {

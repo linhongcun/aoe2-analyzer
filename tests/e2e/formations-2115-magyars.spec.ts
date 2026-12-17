@@ -6,10 +6,14 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 
 const ROUTE_ID = 'magyars-huszar-hca';
+const HIGH_ID = 'magyars-paladin-hca-trebuchet';
+const LOW_ID = 'magyars-huszar-trash-zero-gold';
 const DIRECT_ROUTE = `/formations?civ=Magyars&route=${ROUTE_ID}`;
 const ENEMY_ROUTE = `/formations?civ=Magyars&route=${ROUTE_ID}&kind=rush&eg=1`;
 const DIRECT_URL = new RegExp(`#\\/formations\\?civ=Magyars&route=${ROUTE_ID}$`);
 const TITLE = '城堡＋精锐马扎尔骠骑＋重装骑射手＋巨投';
+const HIGH_TITLE = '游侠＋反曲弓重装骑射手＋巨型投石机';
+const LOW_TITLE = '免金骠骑＋精锐掷矛／长戟前置';
 const WEAKNESS = '有退路用骠骑，研究科维尼安军队后才从35食45金改为80食。重骑压线补兵营长戟，巨投占城堡又要机动可先用马厩翼骑';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ENTITIES = [
@@ -25,6 +29,10 @@ type EntityKind = (typeof ENTITIES)[number]['kind'];
 
 function entityDomId(kind: EntityKind, id: number): string {
   return `formation-${ROUTE_ID}-${kind === 'unit' ? 'roster-unit' : `support-${kind}`}-${id}`;
+}
+
+function tabUrlPattern(routeId: string): RegExp {
+  return new RegExp(`#\\/formations\\?civ=Magyars&age=4&route=${routeId}$`);
 }
 
 function queryFromHref(href: string): URLSearchParams {
@@ -104,9 +112,16 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
 async function expectMagyarsCard(page: Page): Promise<void> {
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
-  await expect(result.getByRole('tab')).toHaveCount(0);
+  const tabs = result.getByRole('tab');
+  await expect(tabs).toHaveCount(3);
+  for (const [index, title] of [TITLE, HIGH_TITLE, LOW_TITLE].entries()) {
+    await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
+  }
+  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
   await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
-  await expect(panel).not.toHaveAttribute('role', 'tabpanel');
+  await expect(panel).toHaveAttribute('id', `formation-panel-${ROUTE_ID}`);
+  await expect(panel).toHaveAttribute('role', 'tabpanel');
+  await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${ROUTE_ID}`);
   await expect(panel.locator(`#formation-${ROUTE_ID}`)).toHaveText(TITLE);
   await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
   await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
@@ -145,7 +160,7 @@ async function expectEntityRoundTrip(
   expect(await readActionHrefs(page)).toEqual(initialActions);
 }
 
-test('马扎尔旧锚点直达单卡标题、无签结构、中性入口与 56 字短板', async ({ page, openHash }) => {
+test('马扎尔旧锚点直达首卡标题、三签结构、三档入口与 56 字短板', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   const viewport = { width: 1280, height: 900 };
   await openHash('/about-data', { ready: '#about-data .src-table', viewport, theme: 'light' });
@@ -164,6 +179,31 @@ test('马扎尔旧锚点直达单卡标题、无签结构、中性入口与 56 �
   await page.getByTestId('fm-tri-age-4').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Magyars&age=4$/);
   await expect(page.locator(`#formation-${ROUTE_ID}`)).toBeVisible({ timeout: 15_000 });
+  await expectMagyarsCard(page);
+  await expect(page.getByTestId('fm-tier-card-high')).toContainText(HIGH_TITLE);
+  await expect(page.getByTestId('fm-tier-card-low')).toContainText('精锐马扎尔骠骑＋精锐掷矛手');
+
+  const tabs = page.getByTestId('formations-result').getByRole('tab');
+  await tabs.nth(1).click();
+  await expect(page).toHaveURL(tabUrlPattern(HIGH_ID));
+  await expect(page.locator(`#formation-${HIGH_ID}`)).toHaveText(HIGH_TITLE);
+  await expect(page.locator(`#formation-${HIGH_ID}-support-tech-515`)).toContainText('反曲弓');
+  await expect(page.locator(`#formation-${HIGH_ID}-support-tech-514`)).toHaveCount(0);
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+
+  await tabs.nth(2).click();
+  await expect(page).toHaveURL(tabUrlPattern(LOW_ID));
+  await expect(page.locator(`#formation-${LOW_ID}`)).toHaveText(LOW_TITLE);
+  await expect(page.getByTestId('formation-route-panel').locator('.fm-choice-inline .ux-choice')).toHaveCount(2);
+  await expect(page.locator(`#formation-${LOW_ID}-support-tech-514`)).toContainText('科维尼安军队');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('675 金');
+  await page.getByTestId('fm-cost-tech-514').click();
+  await expect(page).toHaveURL(/ctech=514/);
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
+
+  await tabs.nth(0).click();
+  await expect(page).toHaveURL(tabUrlPattern(ROUTE_ID));
   await expectMagyarsCard(page);
 });
 

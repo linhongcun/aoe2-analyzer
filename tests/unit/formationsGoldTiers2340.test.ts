@@ -36,13 +36,13 @@ async function project(
 }
 
 describe('2340 全库帝王黄金档位内容契约', () => {
-  it('56 文明、246 路线、286 组合、124 条帝王正式路线、160 组正式变体与 9 条候选全部吻合', () => {
+  it('56 文明、259 路线、301 组合、139 条帝王正式路线、179 组正式变体与 7 条候选全部吻合', () => {
     expect(civFormationContent.length).toBe(56);
-    expect(civFormationContent.reduce((sum, entry) => sum + entry.routes.length, 0)).toBe(246);
+    expect(civFormationContent.reduce((sum, entry) => sum + entry.routes.length, 0)).toBe(259);
     expect(civFormationContent.reduce((sum, entry) => sum + entry.routes.reduce((n, route) => n + Math.max(1, route.units.choices?.length ?? 0), 0), 0)).toBe(
-      286,
+      301,
     );
-    expect(civFormationContent.flatMap((entry) => entry.routes).filter((route) => route.candidate === true).length).toBe(9);
+    expect(civFormationContent.flatMap((entry) => entry.routes).filter((route) => route.candidate === true).length).toBe(7);
 
     let imperialRoutes = 0;
     let imperialVariants = 0;
@@ -83,12 +83,12 @@ describe('2340 全库帝王黄金档位内容契约', () => {
         expect(mappedTiers.has(tier), `${entry.civ} gap ${tier}`).toBe(false);
       }
     }
-    expect(imperialRoutes).toBe(124);
-    expect(imperialVariants).toBe(160);
-    expect(crossTierChoiceRoutes).toBe(15);
+    expect(imperialRoutes).toBe(139);
+    expect(imperialVariants).toBe(179);
+    expect(crossTierChoiceRoutes).toBe(16);
   });
 
-  it('全部 160 组正式变体的档位标注与有效耗金统一口径逐项自洽', () => {
+  it('全部 179 组正式变体的档位标注与有效耗金统一口径逐项自洽', () => {
     const anchorIds = new Set([331, 36, 1709, 1942, 548, 1923]);
     let checked = 0;
     for (const entry of civFormationContent) {
@@ -119,10 +119,10 @@ describe('2340 全库帝王黄金档位内容契约', () => {
         }
       }
     }
-    expect(checked).toBe(160);
+    expect(checked).toBe(179);
   });
 
-  it('攻城器 36 条与近战象兵 6 条覆盖全集互不重叠，1942 预留职责正确', () => {
+  it('攻城器 41 条与近战象兵 6 条覆盖全集互不重叠，1942 预留职责正确', () => {
     const siegeIds = new Set([279, 280, 331, 36, 548, 542, 588, 1709, 1904, 1907, 1923, 1942]);
     const meleeElephantIds = new Set([1132, 1134, 239, 558]);
     const siegeRoutes = new Set<string>();
@@ -134,7 +134,7 @@ describe('2340 全库帝王黄金档位内容契约', () => {
         if (ids.size && [...ids].some((id) => meleeElephantIds.has(id))) elephantRoutes.add(`${entry.civ}/${route.id}`);
       }
     }
-    expect(siegeRoutes.size).toBe(36);
+    expect(siegeRoutes.size).toBe(41);
     expect(elephantRoutes.size).toBe(6);
     expect([...siegeRoutes].filter((id) => elephantRoutes.has(id))).toEqual([]);
 
@@ -174,8 +174,13 @@ describe('2340 全库帝王黄金档位内容契约', () => {
     }
 
     const chinaImperial = civFormationContent.find((entry) => entry.civ === 'Chinese')!.routes.filter((route) => route.age === 4 && route.candidate !== true);
-    expect(chinaImperial.length).toBeGreaterThanOrEqual(3);
-    expect(chinaImperial.every((route) => route.goldTier === 'balanced')).toBe(true);
+    expect(chinaImperial.map((route) => [route.id, route.goldTier])).toEqual([
+      ['china-chu-ko-nu', 'balanced'],
+      ['china-fire-lancer-tower', 'balanced'],
+      ['china-arbalest-zero-castle', 'balanced'],
+      ['china-cavalier-chu-ko-nu', 'high'],
+      ['china-halberdier-skirmisher-zero-gold', 'low'],
+    ]);
   });
 });
 
@@ -211,7 +216,7 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
     if (lowHighCard.status === 'available') expect(lowHighCard.goldDelta).toBe(2050);
   });
 
-  it('法兰克 pick=531 高金变体与默认均衡变体严格分列，低价位 not-curated', async () => {
+  it('法兰克 pick=531 高金变体、默认均衡变体与正式零金低档严格分列', async () => {
     const bundle = await project('Franks', 'franks-paladin-skirmisher', { pick: '531' });
     const gt = bundle.batch!.goldTiers!;
     expect(gt.activeTierId).toBe('high');
@@ -234,7 +239,14 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
       expect(balancedCard.quote.totals?.Gold).toBe(1125);
       expect(balancedCard.goldDelta).toBe(-375);
     }
-    expect(lowCard).toMatchObject({ status: 'not-curated', reason: '该档位阵容暂未收录' });
+    expect(lowCard.status).toBe('available');
+    if (lowCard.status === 'available') {
+      expect(lowCard.targetRouteId).toBe('franks-halberdier-light-cavalry-zero-gold');
+      expect(lowCard.displayTitle).toBe('长戟兵＋轻型骑兵');
+      expect(lowCard.quote.rows?.map((row) => row.qty)).toEqual([15, 15]);
+      expect(lowCard.quote.totals?.Gold).toBe(0);
+      expect(lowCard.goldDelta).toBe(-1500);
+    }
   });
 
   it('中国同档多路线不回跳首条，土耳其 natural-gap 与候选 0 高亮正确', async () => {
@@ -246,8 +258,8 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
       expect(chinaBalanced.targetRouteId).toBe('china-fire-lancer-tower');
       expect(chinaBalanced.displayTitle).toBe('前线大型箭塔＋驻扎精锐火矛兵＋轻型骑兵＋巨投');
     }
-    expect(china.batch!.goldTiers!.cards[0].status).toBe('not-curated');
-    expect(china.batch!.goldTiers!.cards[2].status).toBe('not-curated');
+    expect(china.batch!.goldTiers!.cards[0]).toMatchObject({ status: 'available', targetRouteId: 'china-cavalier-chu-ko-nu' });
+    expect(china.batch!.goldTiers!.cards[2]).toMatchObject({ status: 'available', targetRouteId: 'china-halberdier-skirmisher-zero-gold' });
 
     const turks = await project('Turks', 'turks-hussar-handcannon');
     expect(turks.batch!.goldTiers!.cards[2]).toMatchObject({
@@ -255,7 +267,7 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
       reason: '缺长枪兵、长戟兵和精锐掷矛手。断金后仅剩翼骑兵袭扰，难以组成正面免金阵容。',
     });
 
-    const candidate = await project('Persians', 'persians-halberdier-crossbow-savar-hand-cannon');
+    const candidate = await project('Incas', 'incas-champi-candidate');
     const candidateGt = candidate.batch!.goldTiers!;
     expect(candidateGt.activeTierId).toBeNull();
     expect(candidateGt.isCandidateView).toBe(true);
@@ -263,9 +275,19 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
     const balanced = candidateGt.cards[1];
     expect(balanced.status).toBe('available');
     if (balanced.status === 'available') {
-      expect(balanced.targetRouteId).toBe('persian-savar-crossbow-bombard');
-      expect(balanced.quote.pricingStatus).toBe('unlock-required');
-      expect(balanced.goldDelta).toBeNull();
+      expect(balanced.targetRouteId).toBe('incas-kamayuk-ranged-trebuchet');
+      expect(balanced.quote.pricingStatus).toBe('exact');
+      expect(balanced.goldDelta).toBe(70);
+    }
+
+    const persianHigh = await project('Persians', 'persians-savar-handcannon');
+    const persianBalanced = persianHigh.batch!.goldTiers!.cards[1];
+    expect(persianHigh.batch!.goldTiers!.activeTierId).toBe('high');
+    expect(persianBalanced.status).toBe('available');
+    if (persianBalanced.status === 'available') {
+      expect(persianBalanced.targetRouteId).toBe('persian-savar-crossbow-bombard');
+      expect(persianBalanced.quote.pricingStatus).toBe('unlock-required');
+      expect(persianBalanced.goldDelta).toBeNull();
     }
   });
 
@@ -359,7 +381,7 @@ describe('2340 省金档新增耗金预警', () => {
   it('候选、高/均衡档与金紧退路不触发省金预警', async () => {
     const high = await project('Wei', 'wei-heavy-cavalry-heavy-scorpion', { enemy: { mode: 'kind', kind: 'infantry', exampleActive: false } });
     expect(high.batch!.lowTierGoldWarning.active).toBe(false);
-    const candidate = await project('Persians', 'persians-halberdier-crossbow-savar-hand-cannon', {
+    const candidate = await project('Incas', 'incas-champi-candidate', {
       enemy: { mode: 'kind', kind: 'infantry', exampleActive: false },
     });
     expect(candidate.batch!.lowTierGoldWarning.active).toBe(false);
