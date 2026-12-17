@@ -37,6 +37,13 @@ export function isDefaultMarketConfig(config: MarketConfig): boolean {
   return config.plans.every((plan) => areMarketPlansEqual(plan, defaults));
 }
 
+export function shouldMergeMarketComparison(plans: readonly MarketPlan[], results: readonly MarketResult[]): boolean {
+  const [planA, planB] = plans;
+  const [resultA, resultB] = results;
+  if (plans.length !== 2 || results.length !== 2 || !planA || !planB || !resultA || !resultB) return false;
+  return areMarketPlansEqual(planA, planB) && resultA.errors.length === 0 && resultB.errors.length === 0;
+}
+
 export type MarketUndoAction = { type: 'overwrite'; source: 0 | 1; target: 0 | 1 } | { type: 'reset' };
 
 export interface MarketUndoSnapshot {
