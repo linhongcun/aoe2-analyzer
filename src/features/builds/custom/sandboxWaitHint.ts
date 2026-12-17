@@ -83,5 +83,5 @@ export function resolveSandboxWaitHint({
 export function formatSandboxWaitSeconds(sec: number | null): string | null {
   if (sec === null || !Number.isFinite(sec)) return null;
   if (sec < 1) return '不足 1 秒';
-  return `${Math.ceil(sec - EPS)} 秒`;
+  return `${Math.max(1, Math.round(sec))} 秒`;
 }

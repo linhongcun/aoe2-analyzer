@@ -99,6 +99,8 @@ test.describe('Issue #2234：四张建模地图 16 档矩阵、黑森林林道�
     await expect(mineCard).toContainText('Black_Forest.rms');
     await expect(mineCard).not.toContainText(/Arena\.rms|墙内|典型档位/);
     await expect(page.locator('.cbo-result-head')).toContainText('黑森林 1v1 · 单局样本试算');
+    await expect(page.getByTestId('sbx-bf-sample-strip')).toHaveText(/单局中位 · 非排位 · 探索视野（对局 526233032）· 两个方向只算一局/);
+    await expect(page.locator('.sbx-plan-conditions')).not.toContainText('两个方向只算一局');
     await expect(page.getByRole('button', { name: /送入单位 PK/ })).toHaveCount(0);
 
     // 1.5) 黑森林 1v1 开启观察终点 hz=20：延展终点卡严禁渲染死 PK 按钮，手机端结果尾仅保留两键

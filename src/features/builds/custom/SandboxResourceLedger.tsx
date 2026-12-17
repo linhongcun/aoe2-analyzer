@@ -109,21 +109,16 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
     });
   };
 
-  const spendRows = new Map<string, { label: string; count: number; parts: Partial<Record<Res, number>> }>();
+  const spendRows = new Map<string, { label: string; parts: Partial<Record<Res, number>> }>();
   for (const meta of RES_META) {
     for (const item of ledgers[meta.key].spendByPurpose) {
       const label = formatCashflowLabel(item.labelZh, core, { stripSingleCount: true });
-      const row = spendRows.get(label) ?? { label, count: 0, parts: {} };
-      row.count = Math.max(row.count, item.count);
+      const row = spendRows.get(label) ?? { label, parts: {} };
       row.parts[meta.key] = (row.parts[meta.key] ?? 0) + item.amount;
       spendRows.set(label, row);
     }
   }
-  const spendEntries = [...spendRows.values()].sort(
-    (a, b) =>
-      Math.max(...Object.values(b.parts).map((n) => n ?? 0)) - Math.max(...Object.values(a.parts).map((n) => n ?? 0)) ||
-      a.label.localeCompare(b.label, 'zh-Hans-CN'),
-  );
+  const spendEntries = [...spendRows.values()];
   const spendLimit = narrowSpend ? 1 : 3;
   const spendIncomplete = RES_META.some((meta) => !ledgers[meta.key].complete);
   const spendWindowZh = ledgers.food.includesZeroSec ? '开局至今' : '近 1 分钟';
@@ -197,7 +192,7 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
               <span className="sbx-spend-label">{spendWindowZh}花在：</span>
               {spendEntries.slice(0, spendLimit).map((row) => (
                 <span key={row.label} className="sbx-spend-item num nw">
-                  {row.count > 1 ? `${row.label} ×${row.count}` : row.label}{' '}
+                  {row.label}{' '}
                   {RES_META.filter((meta) => row.parts[meta.key] !== undefined)
                     .map((meta) => `${meta.short} ${fmtInt(row.parts[meta.key] ?? 0)}`)
                     .join(' · ')}
@@ -303,7 +298,6 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
                     {activeLedger.spendByPurpose.map((p) => (
                       <span key={p.labelZh} className="sbx-chip">
                         <span>{formatCashflowLabel(p.labelZh, core, { stripSingleCount: true })}</span>
-                        {p.count > 1 && <span className="num nw">×{p.count}</span>}
                         <span className="num nw is-spend">-{fmtInt(p.amount)}</span>
                       </span>
                     ))}

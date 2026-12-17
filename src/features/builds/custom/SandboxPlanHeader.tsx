@@ -209,6 +209,7 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
   };
 
   const hasHeadFeedback = Boolean(shareStatus || shareManualLink || textStatus || textManual);
+  const hasTrialStrip = isBfTrial;
 
   const statusNode = solverError ? (
     <span className="cbo-status is-bad">生成失败</span>
@@ -237,7 +238,7 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
 
   return (
     <>
-      <header className={`cbo-result-head sbx-plan-head${hasHeadFeedback ? ' has-feedback' : ''}`}>
+      <header className={`cbo-result-head sbx-plan-head${hasHeadFeedback ? ' has-feedback' : ''}${hasTrialStrip ? ' has-trial' : ''}`}>
         <button type="button" className="cbo-edit" data-testid="sbx-edit-config-btn" onClick={onEdit}>
           <Icon name="arrow-left" /> 修改配置
         </button>
@@ -278,24 +279,18 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
               {isBfTrial ? '黑森林 1v1 · 单局样本试算' : `含手动微调（${overrideCount} 项）`}
             </span>
           )}
-          <span className="sbx-condition-chip">
-            {mapModel ? (
-              <>
-                {mapModel.name} <span className="num nw">1v1</span>
-                {isBfTrial ? (
-                  <>
-                    {' · 单局中位 · 非排位 · 探索视野（对局 '}
-                    <span className="num nw">{BLACK_FOREST_1V1_SAMPLE_MATCH_ID}</span>
-                    {'）· 两个方向只算一局'}
-                  </>
-                ) : (
-                  ` · ${BUILD_MAP_TIER_LABELS[draft.tier]}`
-                )}
-              </>
-            ) : (
-              '通用地图'
-            )}
-          </span>
+          {!isBfTrial && (
+            <span className="sbx-condition-chip">
+              {mapModel ? (
+                <>
+                  {mapModel.name} <span className="num nw">1v1</span>
+                  {` · ${BUILD_MAP_TIER_LABELS[draft.tier]}`}
+                </>
+              ) : (
+                '通用地图'
+              )}
+            </span>
+          )}
           {herdShortLabelZh && <span className="sbx-condition-chip num nw">{herdShortLabelZh}</span>}
           <span className="sbx-condition-chip num nw">走距 {walkLabel}</span>
           <span className="sbx-condition-chip num nw">推鹿 {draft.deer}</span>
@@ -318,6 +313,12 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
             {!textManual && shareManualLink && (
               <textarea className="sbx-share-manual" aria-label="手动复制开局链接" readOnly value={shareManualLink} onFocus={(e) => e.currentTarget.select()} />
             )}
+          </div>
+        )}
+
+        {hasTrialStrip && (
+          <div className="sbx-bf-sample-strip" data-testid="sbx-bf-sample-strip">
+            单局中位 · 非排位 · 探索视野（对局 <span className="num nw">{BLACK_FOREST_1V1_SAMPLE_MATCH_ID}</span>）· 两个方向只算一局
           </div>
         )}
 

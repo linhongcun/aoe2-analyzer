@@ -133,12 +133,13 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await openHash(STANDARD, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 1280, height: 900 } });
     await seekClock(page, '0:30');
     await expect(page.getByTestId('sbx-spend-summary')).toContainText('开局至今花在：');
-    await expect(page.getByTestId('sbx-spend-summary')).toContainText('村民 ×2 食 100');
+    await expect(page.getByTestId('sbx-spend-summary')).toContainText('村民 食 100');
+    await expect(page.getByTestId('sbx-spend-summary'), '支出用途不额外暴露支付事件次数').not.toContainText('村民 ×2');
     await expect(page.getByTestId('sbx-wait-hint')).toHaveCount(0);
 
     await seekClock(page, '12:36.2');
     await expect(page.getByTestId('sbx-spend-summary')).toContainText('近 1 分钟花在：');
-    await expect(page.getByTestId('sbx-wait-hint')).toContainText('此刻等待：木材差 35');
+    await expect(page.getByTestId('sbx-wait-hint')).toContainText('此刻等待：木材差 35 · 约再等 13 秒（第 24 步）');
     await expect(page.getByTestId('sbx-wait-hint')).toContainText('第 24 步');
     await page.getByTestId('sbx-wait-hint').click();
     await expect(page.getByTestId('sbx-tab-steps')).toHaveAttribute('aria-selected', 'true');

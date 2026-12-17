@@ -184,6 +184,36 @@
     'bottom bottom bottom'
     'audit audit audit';
 }
+#builds.pane .sbx-reading-shell .cbo-result-head.has-trial {
+  grid-template-areas:
+    'edit title actions'
+    'conditions conditions conditions'
+    'trial trial trial'
+    'kpi kpi kpi'
+    'bottom bottom bottom'
+    'audit audit audit';
+}
+#builds.pane .sbx-reading-shell .cbo-result-head.has-feedback.has-trial {
+  grid-template-areas:
+    'edit title actions'
+    'conditions conditions conditions'
+    'feedback feedback feedback'
+    'trial trial trial'
+    'kpi kpi kpi'
+    'bottom bottom bottom'
+    'audit audit audit';
+}
+#builds.pane .sbx-reading-shell .sbx-bf-sample-strip {
+  grid-area: trial;
+  min-width: 0;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-size: var(--fs-xs);
+  font-weight: 750;
+  line-height: 1.35;
+}
 
 /* —— 四格核心 KPI —— */
 #builds.pane .sbx-reading-shell .sbx-kpi-grid {
@@ -1095,6 +1125,27 @@
       'bottom bottom'
       'audit audit';
   }
+  #builds.pane .sbx-reading-shell .cbo-result-head.has-trial {
+    grid-template-areas:
+      'edit title'
+      'conditions conditions'
+      'actions actions'
+      'trial trial'
+      'kpi kpi'
+      'bottom bottom'
+      'audit audit';
+  }
+  #builds.pane .sbx-reading-shell .cbo-result-head.has-feedback.has-trial {
+    grid-template-areas:
+      'edit title'
+      'conditions conditions'
+      'actions actions'
+      'feedback feedback'
+      'trial trial'
+      'kpi kpi'
+      'bottom bottom'
+      'audit audit';
+  }
   #builds.pane .sbx-reading-shell .cbo-result-head h3 {
     font-size: 18px;
   }
@@ -1252,7 +1303,6 @@
   }
 }
 @media (max-width: 460px) {
-  #builds.pane .sbx-reading-shell .cbo-result-head .cbo-edit .ic,
   #builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions .ic {
     display: none;
   }
