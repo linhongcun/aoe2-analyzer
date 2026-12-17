@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, pickCiv, test } from './fixtures';
+import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, pickCiv, test, watchPageErrors } from './fixtures';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -234,6 +234,216 @@ test('双宽双主题无障碍门禁：Axe WCAG 2A/2AA/2.1A/2.1AA 0 违规、ul/
         await assertTechA11y(page, `${theme} @${viewport.width} ${route}`);
         await expectNoHorizontalOverflow(page);
         await expectNoWrappedNums(page, '#tech');
+      }
+    }
+  }
+});
+
+test('研究条件卡单清除文明：全状态按钮计数、不可研究纯事实与纠偏按钮保留', async ({ page, openHash }) => {
+  const viewports = [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ] as const;
+
+  const singleClearRoutes = [
+    { route: '/tech/435?civ=Franks', ready: '[data-t="cond-unavailable"]' },
+    { route: '/tech/435?civ=Franks&age=3', ready: '[data-t="cond-unavailable"]' },
+    { route: '/tech/435?civ=Britons', ready: '[data-t="cond-unavailable"]' },
+    { route: '/tech/493?civ=Britons', ready: '[data-t="cond-unavailable"]' },
+    { route: '/tech/435?civ=Huns', ready: '[data-t="cond-available"]' },
+    { route: '/tech/435?civ=Chinese&age=3', ready: '[data-t="cond-available"]' },
+    { route: '/tech/47?civ=Turks', ready: '[data-t="cond-available"]' },
+    { route: '/tech/435?civ=Huns&age=1', ready: '[data-t="cond-too-early"]' },
+    { route: '/tech/321?civ=Franks', ready: '[data-t="cond-conflict"]' },
+  ] as const;
+
+  for (const viewport of viewports) {
+    for (const item of singleClearRoutes) {
+      await openHash(item.route, { ready: item.ready, viewport });
+      const clearBtns = page.locator('#tech-conditions').getByRole('button', { name: '清除文明', exact: true });
+      await expect(clearBtns, `${viewport.width} ${item.route}`).toHaveCount(1);
+      await expect(page.locator('#tech-conditions .td-card-head .td-clear-mini')).toHaveCount(1);
+    }
+
+    for (const route of ['/tech/435', '/tech/435?age=3'] as const) {
+      await openHash(route, { ready: '[data-t="cond-unselected"]', viewport });
+      await expect(page.locator('#tech-conditions').getByRole('button', { name: '清除文明', exact: true }), `${viewport.width} ${route}`).toHaveCount(0);
+      await expect(page.locator('#affciv')).not.toBeFocused();
+    }
+  }
+
+  // 不可研究态纯事实结构与专属说明核验
+  await openHash('/tech/435?civ=Franks', { ready: '[data-t="cond-unavailable"]', viewport: { width: 1280, height: 900 } });
+  const franksBox = page.locator('[data-t="cond-unavailable"]');
+  await expect(franksBox.locator('button')).toHaveCount(0);
+  await expect(franksBox.locator('.td-cond-actions')).toHaveCount(0);
+  await expect(franksBox).toContainText('不可研究');
+  await expect(franksBox).toContainText('法兰克无法研究血统。');
+  await expect(franksBox).toContainText('保留目录资料，可改选其他文明。');
+  await expect(franksBox).toContainText('骑兵生命值加成来自文明本身。');
+
+  for (const sample of [
+    { route: '/tech/435?civ=Britons', text: '不列颠无法研究血统。' },
+    { route: '/tech/493?civ=Britons', text: '不列颠无法研究骑士精神。' },
+  ] as const) {
+    await openHash(sample.route, { ready: '[data-t="cond-unavailable"]', viewport: { width: 1280, height: 900 } });
+    const box = page.locator('[data-t="cond-unavailable"]');
+    await expect(box.locator('button')).toHaveCount(0);
+    await expect(box.locator('.td-cond-actions')).toHaveCount(0);
+    await expect(box).toContainText(sample.text);
+    await expect(box).toContainText('保留目录资料，可改选其他文明。');
+    await expect(box).not.toContainText('骑兵生命值加成来自文明本身。');
+  }
+
+  // 时代过早与资格待核的操作按钮保留可用
+  await openHash('/tech/435?civ=Huns&age=1', { ready: '[data-t="cond-too-early"]', viewport: { width: 1280, height: 900 } });
+  const switchAgeBtn = page.locator('[data-t="cond-switch-age"]');
+  await expect(switchAgeBtn).toHaveText('改为封建时代');
+  await switchAgeBtn.click();
+  await expect(page).toHaveURL(/#\/tech\/435\?civ=Huns&age=2$/);
+
+  await openHash('/tech/321?civ=Franks', { ready: '[data-t="cond-conflict"]', viewport: { width: 1280, height: 900 } });
+  const conflictChangeBtn = page.locator('[data-t="cond-conflict"] .td-cond-actions').getByRole('button', { name: '改选文明', exact: true });
+  await expect(conflictChangeBtn).toBeVisible();
+  await conflictChangeBtn.click();
+  await expect(page.locator('#tech-conditions .cp-panel')).toBeVisible();
+});
+
+test('研究条件卡清除文明交互：鼠标/触摸/键盘回焦、保留时代、重开弹层零溢出与来源返回', async ({ browser, page, openHash }) => {
+  const triggerModes = [
+    { viewport: { width: 1280, height: 900 }, route: '/tech/435?civ=Franks&age=3', expectedUrl: /#\/tech\/435\?age=3$/, mode: 'click' as const },
+    { viewport: { width: 1280, height: 900 }, route: '/tech/435?civ=Franks', expectedUrl: /#\/tech\/435$/, mode: 'enter' as const },
+    { viewport: { width: 1280, height: 900 }, route: '/tech/435?civ=Chinese&age=3', expectedUrl: /#\/tech\/435\?age=3$/, mode: 'space' as const },
+    { viewport: { width: 390, height: 844 }, route: '/tech/435?civ=Franks&age=3', expectedUrl: /#\/tech\/435\?age=3$/, mode: 'click' as const },
+    { viewport: { width: 390, height: 844 }, route: '/tech/435?civ=Huns', expectedUrl: /#\/tech\/435$/, mode: 'enter' as const },
+    { viewport: { width: 390, height: 844 }, route: '/tech/435?civ=Chinese&age=3', expectedUrl: /#\/tech\/435\?age=3$/, mode: 'space' as const },
+  ] as const;
+
+  for (const item of triggerModes) {
+    await openHash(item.route, { ready: '[data-t="cond-unavailable"], [data-t="cond-available"]', viewport: item.viewport });
+    const clearBtn = page.locator('#tech-conditions .td-clear-mini');
+    const affciv = page.locator('#affciv');
+    await clearBtn.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    if (item.mode !== 'click') await clearBtn.focus();
+    const before = await page.evaluate(() => ({
+      scrollY: window.scrollY,
+      affcivTop: document.getElementById('affciv')!.getBoundingClientRect().top,
+    }));
+
+    if (item.mode === 'click') {
+      await clearBtn.click();
+    } else if (item.mode === 'enter') {
+      await clearBtn.press('Enter');
+    } else {
+      await clearBtn.press('Space');
+    }
+
+    await expect(page).toHaveURL(item.expectedUrl);
+    await expect(page.locator('#tech-conditions').getByRole('button', { name: '清除文明', exact: true })).toHaveCount(0);
+    await expect(affciv).toBeFocused();
+    await expect(affciv).toHaveAttribute('aria-label', '研究文明：不指定');
+    await expect(page.locator('#tech-conditions .cp-panel')).toHaveCount(0);
+
+    const after = await page.evaluate(() => ({
+      scrollY: window.scrollY,
+      affcivTop: document.getElementById('affciv')!.getBoundingClientRect().top,
+    }));
+    expect(Math.abs(after.scrollY - before.scrollY), `${item.viewport.width} ${item.mode} scrollY`).toBeLessThanOrEqual(2);
+    expect(Math.abs(after.affcivTop - before.affcivTop), `${item.viewport.width} ${item.mode} affcivTop`).toBeLessThanOrEqual(2);
+
+    // 紧接按 Enter 展开选择器、聚焦搜索框、弹层零横向溢出且可改选文明
+    await page.keyboard.press('Enter');
+    const panel = page.locator('#tech-conditions .cp-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('.cp-q')).toBeFocused();
+    await expectNoHorizontalOverflow(page, `${item.viewport.width} ${item.mode} 重开弹层`);
+    const panelBounds = await panel.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, vw: window.innerWidth };
+    });
+    expect(panelBounds.left, `${item.viewport.width} ${item.mode} left`).toBeGreaterThanOrEqual(0);
+    expect(panelBounds.right, `${item.viewport.width} ${item.mode} right`).toBeLessThanOrEqual(panelBounds.vw + 1);
+
+    await panel.locator('.cp-opt[data-civ="Huns"]').click();
+    await expect(page).toHaveURL(/civ=Huns/);
+  }
+
+  // 触摸轻触清除文明验证（独立 hasTouch 上下文）
+  const touchContext = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  try {
+    const touchPage = await touchContext.newPage();
+    const assertNoErrors = watchPageErrors(touchPage);
+    await touchPage.goto(new URL('#/tech/435?civ=Franks&age=3', page.url()).href);
+    await expect(touchPage.locator('[data-t="cond-unavailable"]')).toBeVisible();
+    const touchClear = touchPage.locator('#tech-conditions .td-clear-mini');
+    await touchClear.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await touchClear.tap();
+    await expect(touchPage).toHaveURL(/#\/tech\/435\?age=3$/);
+    await expect(touchPage.locator('#affciv')).toBeFocused();
+    await expect(touchPage.locator('#affciv')).toHaveAttribute('aria-label', '研究文明：不指定');
+    await expect(touchPage.locator('#tech-conditions .cp-panel')).toHaveCount(0);
+    assertNoErrors();
+  } finally {
+    await touchContext.close();
+  }
+
+  // 从法兰克科技树不可用项汇总进入 -> 清除文明 -> 刷新与历史前进/后退不抢焦 -> 返回法兰克科技树
+  await openHash('/civ/Franks#techtree', { ready: '.tree .tcell', viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: '不可用项汇总', exact: true }).click();
+  await page.locator('.tsum-item[href*="/tech/435"]').first().click();
+  await expect(page.locator('[data-t="cond-unavailable"]')).toBeVisible();
+  await page.locator('#tech-conditions .td-clear-mini').click();
+  await expect(page).toHaveURL(/#\/tech\/435$/);
+  await expect(page.locator('#affciv')).toBeFocused();
+  await page.reload();
+  await expect(page.locator('[data-t="cond-unselected"]')).toBeVisible();
+  await expect(page.locator('#affciv')).not.toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/civ\/Franks#techtree/);
+  await page.goForward();
+  await expect(page).toHaveURL(/#\/tech\/435$/);
+  await expect(page.locator('[data-t="cond-unselected"]')).toBeVisible();
+  await expect(page.locator('#affciv')).not.toBeFocused();
+  await expect(page.locator('.tree-summary-return')).toContainText('返回法兰克科技树');
+  await page.locator('.tree-summary-return').click();
+  await expect(page).toHaveURL(/#\/civ\/Franks#techtree/);
+
+  // 930 宽单列区间保持左缘定位且无横向溢出
+  await openHash('/tech/435?age=3', { ready: '#affciv', viewport: { width: 930, height: 844 } });
+  await page.locator('#affciv').click();
+  const singleColPanel = page.locator('#tech-conditions .cp-panel');
+  await expect(singleColPanel).toBeVisible();
+  await expectNoHorizontalOverflow(page, '930 宽单列文明弹层');
+  const singleColPos = await singleColPanel.evaluate((el) => ({
+    left: getComputedStyle(el).left,
+    rectRight: el.getBoundingClientRect().right,
+    vw: window.innerWidth,
+  }));
+  expect(singleColPos.left).toBe('0px');
+  expect(singleColPos.rectRight).toBeLessThanOrEqual(singleColPos.vw + 1);
+});
+
+test('研究条件卡双宽双主题热区、防溢出与不可研究态 Axe 零违规', async ({ page, openHash }) => {
+  const routes = [
+    { route: '/tech/435?civ=Franks&age=3', ready: '[data-t="cond-unavailable"]' },
+    { route: '/tech/493?civ=Britons', ready: '[data-t="cond-unavailable"]' },
+    { route: '/tech/435?age=3', ready: '[data-t="cond-unselected"]' },
+  ] as const;
+  for (const theme of ['light', 'dark'] as const) {
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ] as const) {
+      for (const item of routes) {
+        await openHash(item.route, { ready: item.ready, viewport, theme });
+        await expectUnobscured44Targets(page.locator('#affciv'), `${theme} @${viewport.width} ${item.route} #affciv`);
+        const clearBtn = page.locator('#tech-conditions .td-clear-mini');
+        if ((await clearBtn.count()) > 0) {
+          await expectUnobscured44Targets(clearBtn, `${theme} @${viewport.width} ${item.route} .td-clear-mini`);
+        }
+        await expectNoHorizontalOverflow(page, `${theme} @${viewport.width} ${item.route}`);
+        await expectNoWrappedNums(page, '#tech', `${theme} @${viewport.width} ${item.route}`);
+        await assertTechA11y(page, `${theme} @${viewport.width} ${item.route}`);
       }
     }
   }

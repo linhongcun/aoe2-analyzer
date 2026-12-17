@@ -568,6 +568,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-height: 44px;
 }
 
 #tech .td-card-head .ds-card-title {
@@ -615,6 +616,13 @@
   background: var(--color-surface);
   color: var(--color-text);
   border-color: var(--color-border);
+}
+
+@media (min-width: 961px) {
+  #tech-conditions #affciv ~ .cp-panel {
+    left: auto;
+    right: 0;
+  }
 }
 
 #tech .td-cond-body {

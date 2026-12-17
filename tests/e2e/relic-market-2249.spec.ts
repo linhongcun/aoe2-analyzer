@@ -32,6 +32,13 @@ function marketHash(editA: PlanPatch = {}, editB: PlanPatch = {}): string {
 function relicUrl(civ: string, count: string, minutes = '10', target = '0', atheism = 'none', gtr = '0'): string {
   return `/relic-income?v=1&civ=${civ}&count=${count}&minutes=${minutes}&target=${target}&gtr=${gtr}&atheism=${atheism}`;
 }
+async function expectRelicErrorAlert(page: Page, detail: string) {
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.getByRole('alert')).toContainText('输入有误，已暂停计算');
+  await expect(page.getByRole('alert')).toContainText(detail);
+  await expect(page.locator('#relic-result-title')).toHaveText('分资源收入');
+  await expect(page.getByTestId('relic-result').getByText('输入有误，已暂停计算')).toHaveCount(1);
+}
 async function summaryBox(page: Page) {
   const bar = await page.locator('.tool-head-actions').boundingBox();
   const critical = await page.locator('[data-market-critical="1"], [data-relic-critical]').first().boundingBox();
@@ -52,14 +59,14 @@ test('#2249 圣物快捷与手填同值、非法输入逐字段暂停、零值�
     await expect(page.getByRole('button', { name: '1 件', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByRole('button', { name: '5 件', exact: true })).toHaveAttribute('aria-pressed', 'false');
   }
-  await expect(page.getByRole('alert')).toContainText('输入有误，已暂停计算');
+  await expectRelicErrorAlert(page, '请检查生效件数。');
   await expect(page.getByText('圣物数量须为 0–1000000 的整数。')).toBeVisible();
   await expect(page.locator('#relic-count')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.locator('#relic-minutes')).not.toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
   await page.getByRole('textbox', { name: '已生效圣物数量', exact: true }).fill('');
   await expect(page.getByRole('textbox', { name: '已生效圣物数量', exact: true })).toHaveValue('');
-  await expect(page.getByRole('alert')).toContainText('输入有误，已暂停计算');
+  await expectRelicErrorAlert(page, '请检查生效件数。');
   await page.getByRole('button', { name: '修正输入', exact: true }).click();
   await expect(page.locator('#relic-count')).toBeFocused();
   await page.getByRole('textbox', { name: '已生效圣物数量', exact: true }).fill('0');
@@ -123,10 +130,17 @@ test('#2249 圣物文明特例、无神论暂停复开、干道冲突、旧链�
 
   await openHash(relicUrl('Hindustanis', '1', '10', '0', 'none', '1'), { ready: '[data-testid="relic-rate-Gold"]' });
   await pickCiv(page, '#relic-civ', 'Franks');
-  await expect(page.getByText('请取消大干道，或切回印度斯坦。')).toBeVisible();
+  await expect(page.locator('#relic-error-grand-trunk-road')).toHaveText('当前文明无法研究大干道。');
+  await expect(page.getByRole('alert')).toContainText('请取消大干道或改选印度斯坦。');
   await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
-  await page.getByRole('checkbox', { name: '本方已研究大干道（仅印度斯坦）', exact: true }).uncheck();
+  const trunkCheck = page.getByRole('checkbox', { name: '本方已研究大干道（仅印度斯坦）', exact: true });
+  await expect(trunkCheck).toBeChecked();
+  await trunkCheck.click();
+  await expect(trunkCheck).toHaveCount(0);
+  await expect(page.locator('#relic-civ')).toBeFocused();
+  await expect(page).toHaveURL(/civ=Franks.*gtr=0/);
   await expect(page.getByTestId('relic-rate-Gold')).toHaveText('30 金／游戏分钟');
+  await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeEnabled();
 
   await openHash(relicUrl('Burgundians', '0', '0', '100', 'multiple'), { ready: '#relic-result-title' });
   await expect(page.locator('#relic-result-title')).toHaveText('黄金与食物已暂停');
@@ -496,4 +510,98 @@ test('#2249/#2171/#2245 跨页勃艮第双马厩并产：圣物 4/2/4/关闭对�
   await expect(page.getByTestId('production-total')).toHaveText('合计 21 人', { timeout: 15_000 });
   await page.getByRole('checkbox', { name: '启用多元供给与文明采集修正' }).uncheck();
   await expect(page.getByTestId('production-total')).toHaveText('合计 30 人', { timeout: 15_000 });
+});
+
+test('圣物大干道显隐防误选、印度斯坦定量护栏、旧冲突链一键修复与双宽同步安全聚焦', async ({ page, context, openHash }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const trunk = page.getByRole('checkbox', { name: '本方已研究大干道（仅印度斯坦）', exact: true });
+  const copyBtn = page.getByRole('button', { name: '复制方案链接', exact: true });
+  const fixBtn = page.getByRole('button', { name: '修正输入', exact: true });
+  const expectIds = async (pairs: readonly (readonly [string, string])[]) => {
+    for (const [id, text] of pairs) await expect(page.getByTestId(id)).toHaveText(text);
+  };
+  const evalFix = (click: boolean) =>
+    page.evaluate((doClick) => {
+      if (doClick) [...document.querySelectorAll<HTMLButtonElement>('.relic-error button')].find((el) => el.textContent?.trim() === '修正输入')!.click();
+      const top = (document.querySelector<HTMLElement>('header.topbar')?.getBoundingClientRect().bottom ?? 0) + 8;
+      const bar = document.querySelector<HTMLElement>('.tool-head-actions'), br = bar?.getBoundingClientRect();
+      const bottom = (bar && br && br.height > 0 && getComputedStyle(bar).position === 'fixed' ? br.top : window.innerHeight) - 8;
+      return { id: document.activeElement?.id ?? '', y: window.scrollY, top, bottom, box: document.querySelector<HTMLElement>('[data-testid="relic-trunk-conflict"]')?.getBoundingClientRect() };
+    }, click);
+  await openHash('/relic-income', { ready: '[data-testid="relic-rate-Gold"]', viewport: { width: 1280, height: 900 } });
+  await expect(trunk).toHaveCount(0);
+  await expectIds([['relic-rate-Gold', '30 金／游戏分钟']]);
+  await expect(copyBtn).toBeEnabled();
+  for (const civ of ['Aztecs', 'Burgundians', 'Lithuanians', 'Armenians']) { await pickCiv(page, '#relic-civ', civ); await expect(trunk).toHaveCount(0); }
+  await pickCiv(page, '#relic-civ', 'Hindustanis');
+  await trunk.check();
+  await expect(trunk).toBeFocused();
+  await expectIds([['relic-rate-Gold', '33 金／游戏分钟'], ['relic-total-Gold', '330 金']]);
+  await page.locator('.relic-details summary').first().click();
+  await expect(page.getByTestId('relic-source-grandTrunkRoad-Gold')).toContainText('倍率 1.1');
+  await trunk.uncheck();
+  await expect(trunk).toBeVisible();
+  await expectIds([['relic-rate-Gold', '30 金／游戏分钟']]);
+  await trunk.check();
+  await page.getByRole('combobox', { name: '无神论状态', exact: true }).selectOption('one');
+  await expectIds([['relic-rate-Gold', '16.5 金／游戏分钟'], ['relic-total-Gold', '165 金']]);
+  await copyBtn.click();
+  const shared = await page.evaluate(() => navigator.clipboard.readText());
+  expect(shared).toMatch(/civ=Hindustanis.*gtr=1/);
+  await page.goto(shared);
+  await expectIds([['relic-rate-Gold', '16.5 金／游戏分钟']]);
+  const burgConflict = relicUrl('Burgundians', '3', '20', '60', 'one', '1');
+  await openHash(burgConflict, { ready: '[data-testid="relic-trunk-conflict"]', viewport: { width: 1280, height: 900 } });
+  await expect(page).toHaveURL(/civ=Burgundians.*gtr=1/);
+  await expectRelicErrorAlert(page, '请取消大干道或改选印度斯坦。');
+  expect(await trunk.evaluate((el) => [el.getAttribute('aria-invalid'), el.getAttribute('aria-describedby')])).toEqual(['true', 'relic-error-grand-trunk-road']);
+  const beforeScroll = await page.evaluate(() => window.scrollY);
+  expect(await evalFix(true)).toMatchObject({ id: 'relic-grand-trunk-road', y: beforeScroll });
+  await page.getByRole('button', { name: '取消大干道', exact: true }).click();
+  await expect(trunk).toHaveCount(0);
+  await expect(page.locator('#relic-civ')).toBeFocused();
+  await expect(page.locator('.cp-panel')).toHaveCount(0);
+  await expect(page).toHaveURL(/civ=Burgundians&count=3&minutes=20&target=60&gtr=0&atheism=one/);
+  await expectIds([['relic-rate-Gold', '45 金／游戏分钟'], ['relic-rate-Food', '30 食物／游戏分钟'], ['relic-covered', '45 金'], ['relic-gap', '15 金']]);
+  await expect(copyBtn).toBeEnabled();
+  for (const theme of ['light', 'dark'] as const) {
+    await openHash(burgConflict, { ready: '[data-testid="relic-trunk-conflict"]', viewport: { width: 390, height: 844 }, theme });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole('button', { name: '看结果', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+    expect((await evalFix(true)).id).toBe('relic-grand-trunk-road');
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const s = await evalFix(false);
+    expect(s.id === 'relic-grand-trunk-road' && s.box!.top >= s.top - 1 && s.box!.bottom <= s.bottom + 1).toBe(true);
+    await expectNoHorizontalOverflow(page, `390 ${theme} 冲突无横溢`);
+    await expectNoWrappedNums(page, '[data-testid="relic-income-page"]', `390 ${theme} 冲突数字`);
+    await expectAxeClean(page, { include: 'main', tags: AXE_TAGS, label: `390 ${theme} 冲突 Axe` });
+    await expectUnobscured44Targets(page.locator('[data-testid="relic-income-page"] :is(button,input,select,a):visible'), `390 ${theme} 冲突热区`);
+  }
+  await trunk.focus();
+  for (const label of ['取消大干道', '改选印度斯坦']) { await page.keyboard.press('Tab'); await expect(page.getByRole('button', { name: label, exact: true })).toBeFocused(); }
+  await page.keyboard.press('Enter');
+  await expect(trunk).toBeFocused();
+  await expect(trunk).toBeChecked();
+  expect(await trunk.evaluate((el) => [el.getAttribute('aria-invalid'), el.getAttribute('aria-describedby')])).toEqual([null, null]);
+  await expect(page).toHaveURL(/civ=Hindustanis&count=3&minutes=20&target=60&gtr=1&atheism=one/);
+  await expectIds([['relic-rate-Gold', '49.5 金／游戏分钟'], ['relic-total-Gold', '990 金'], ['relic-gap', '10.5 金']]);
+  await openHash(relicUrl('Franks', '1', '10', '0', 'none', '1'), { ready: '[data-testid="relic-trunk-conflict"]', viewport: { width: 1280, height: 900 } });
+  const countInput = page.getByRole('textbox', { name: '已生效圣物数量', exact: true });
+  await countInput.fill('-1');
+  await expectRelicErrorAlert(page, '请检查生效件数。');
+  await fixBtn.click();
+  await expect(page.locator('#relic-count')).toBeFocused();
+  await countInput.fill('1');
+  await expect(page.locator('#relic-count')).not.toHaveAttribute('aria-invalid', 'true');
+  await expectRelicErrorAlert(page, '请取消大干道或改选印度斯坦。');
+  await fixBtn.click();
+  await expect(trunk).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(trunk).toHaveCount(0);
+  await expect(page.locator('#relic-civ')).toBeFocused();
+  await expect(page).toHaveURL(/civ=Franks&count=1&minutes=10&target=0&gtr=0&atheism=none/);
+  await openHash('/relic-income?gtr=1', { ready: '#relic-bad-link-title' });
+  await expect(page.getByRole('alert')).toContainText('方案链接损坏，已暂停编辑和计算');
+  await expect(page.getByTestId('relic-trunk-conflict')).toHaveCount(0);
 });

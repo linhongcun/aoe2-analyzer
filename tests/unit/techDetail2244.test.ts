@@ -359,6 +359,8 @@ describe('科技详情 #2244 纯领域与数据核验', () => {
     expect(bad.errors.map((e) => e.display)).toEqual(['时代重复 · 3、4', '对象无效 · u99999', '章节不存在 · missing', '未知参数 · foo=1']);
     expect(buildCleanTechShareSearch(bad)).toBe('?civ=Mongols');
     expect(buildTechDetailSearch('?age=3&age=4&civ=Mongols', { removeKey: 'age' })).toBe('?civ=Mongols');
+    expect(buildTechDetailSearch('?civ=Franks&age=3', { civ: null })).toBe('?age=3');
+    expect(buildTechDetailSearch('?civ=Franks', { civ: null })).toBe('');
     expect(buildSiblingTechHref(249, 'Mongols', 3)).toBe('/tech/249?civ=Mongols&age=3');
 
     // 蒙古血统选弓兵搜「蒙古突骑」-> 切中国筛空仍保留词与类别

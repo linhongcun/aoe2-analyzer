@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   calculateRelicIncome,
@@ -21,15 +21,50 @@ import { useRelicIncomeData } from './useRelicIncomeData';
 import { useRelicResultJump } from './useRelicResultJump';
 import './relicIncome.css';
 
-function focusSoon(id: string, scroll = true) {
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      const element = document.getElementById(id);
-      if (!element) return;
-      if (scroll) element.scrollIntoView({ block: 'center' });
-      element.focus({ preventScroll: true });
-    });
-  });
+function focusSafeViewportBounds(): { top: number; bottom: number } {
+  const topbar = document.querySelector<HTMLElement>('header.topbar');
+  const topbarRect = topbar?.getBoundingClientRect();
+  const topbarBottom = topbar?.isConnected && topbarRect && topbarRect.height > 0 ? Math.max(0, topbarRect.bottom) : 0;
+  const top = topbarBottom + 8;
+
+  const actions = document.querySelector<HTMLElement>('.tool-head-actions');
+  const actionsRect = actions?.getBoundingClientRect();
+  const fixedBottom =
+    actions?.isConnected && actionsRect && actionsRect.height > 0 && getComputedStyle(actions).position === 'fixed' ? actionsRect.top : window.innerHeight;
+  return { top, bottom: Math.max(top, fixedBottom - 8) };
+}
+
+function measureBlockFor(element: HTMLElement): HTMLElement {
+  return element.closest<HTMLElement>('.relic-conflict') ?? element.closest<HTMLElement>('.relic-field') ?? element.closest<HTMLElement>('label') ?? element;
+}
+
+function scrollIntoSafeViewport(control: HTMLElement, block: HTMLElement) {
+  const { top, bottom } = focusSafeViewportBounds();
+  const safeHeight = bottom - top;
+  const blockRect = block.getBoundingClientRect();
+  if (blockRect.top >= top && blockRect.bottom <= bottom) return;
+
+  const targetRect = blockRect.height <= safeHeight ? blockRect : control.getBoundingClientRect();
+  let delta = targetRect.top + targetRect.height / 2 - (top + safeHeight / 2);
+  if (targetRect.top - delta < top) delta = targetRect.top - top;
+
+  const nextY = Math.max(0, window.scrollY + delta);
+  if (Math.abs(nextY - window.scrollY) > 0.5) {
+    window.scrollTo({ top: nextY, behavior: 'instant' as ScrollBehavior });
+  }
+}
+
+function applyFocusRing(element: HTMLElement) {
+  element.setAttribute('data-relic-focus', 'true');
+  element.addEventListener('blur', () => element.removeAttribute('data-relic-focus'), { once: true });
+}
+
+function focusControlNow(id: string, fallbackId = 'relic-civ', showRing = true) {
+  const element = document.getElementById(id) ?? (fallbackId ? document.getElementById(fallbackId) : null);
+  if (!element) return;
+  scrollIntoSafeViewport(element, measureBlockFor(element));
+  if (showRing) applyFocusRing(element);
+  element.focus({ preventScroll: true });
 }
 
 export default function RelicIncome() {
@@ -38,6 +73,7 @@ export default function RelicIncome() {
   const decoded = useMemo(() => decodeRelicIncome(location.search), [location.search]);
   const hasLegacyAllies = useMemo(() => hasLegacyRelicAllyParams(location.search), [location.search]);
   const [draft, setDraft] = useState<{ search: string; config: RelicIncomeConfig } | null>(null);
+  const pendingFocusRef = useRef<{ id: string; expectedKey: string } | null>(null);
   const relic = useRelicIncomeData(true);
 
   useEffect(() => {
@@ -47,9 +83,21 @@ export default function RelicIncome() {
   }, [draft, decoded, hasLegacyAllies, location.search, navigate]);
 
   const config = draft?.search === location.search ? draft.config : decoded.config;
+  const configKey = encodeRelicIncome(config);
   const locked = decoded.structuralErrors.length > 0;
   const result = relic.data ? calculateRelicIncome(config, relic.data) : null;
   const errors = [...decoded.structuralErrors, ...validateRelicIncomeConfig(config)];
+
+  useLayoutEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending || locked) return;
+    if (configKey !== pending.expectedKey) {
+      pendingFocusRef.current = null;
+      return;
+    }
+    pendingFocusRef.current = null;
+    focusControlNow(pending.id, 'relic-civ', true);
+  }, [configKey, locked, location.search]);
   const shareStateKey = JSON.stringify([location.search, config]);
   const {
     copy: copyLink,
@@ -78,15 +126,24 @@ export default function RelicIncome() {
     resetShare();
     navigate({ pathname: '/relic-income', search: '?' + encodeRelicIncome(next) }, { replace: true });
   };
-  const update = (next: RelicIncomeConfig) => {
+  const update = (next: RelicIncomeConfig, focusTarget?: string) => {
     if (locked) return;
     resetShare();
+    pendingFocusRef.current = focusTarget ? { id: focusTarget, expectedKey: encodeRelicIncome(next) } : null;
     if (validateRelicIncomeConfig(next).length) setDraft({ search: location.search, config: next });
     else write(next);
   };
   const reset = () => {
-    write(newRelicIncomeConfig());
-    focusSoon('relic-civ');
+    const next = newRelicIncomeConfig();
+    const nextKey = encodeRelicIncome(next);
+    if (!locked && configKey === nextKey) {
+      pendingFocusRef.current = null;
+      write(next);
+      focusControlNow('relic-civ', 'relic-civ', true);
+      return;
+    }
+    pendingFocusRef.current = { id: 'relic-civ', expectedKey: nextKey };
+    write(next);
   };
   const copy = async () => {
     if (!errors.length && relic.data) await copyLink(() => relicIncomeShareUrl(config, document.baseURI));
@@ -136,10 +193,10 @@ export default function RelicIncome() {
             loadStatus={relic.status}
             result={result}
             errors={errors}
-            onBackToEdit={() => focusSoon('relic-civ')}
-            onConfirmAtheism={() => focusSoon('relic-atheism')}
+            onBackToEdit={() => focusControlNow('relic-civ', 'relic-civ', true)}
+            onConfirmAtheism={() => focusControlNow('relic-atheism', 'relic-civ', true)}
             onRetry={relic.retry}
-            onFixInput={() => focusSoon(firstRelicErrorId(errors))}
+            onFixInput={() => focusControlNow(firstRelicErrorId(errors), 'relic-civ', true)}
           />
         </ToolGrid>
       )}
