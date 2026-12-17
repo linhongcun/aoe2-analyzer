@@ -15,6 +15,8 @@ const ROUTES = [
   { id: CASTLE_ID, title: '城堡草原枪兵＋提前攻城技师火箭推车／弩炮', age: '城堡时代' },
 ] as const;
 const IMPERIAL_ROUTES = ROUTES.slice(0, 2);
+const HIGH_ID = 'jurchens-iron-pagoda-fire-lancer-steppe';
+const LOW_ID = 'jurchens-halberdier-trash-zero-gold';
 const MATRIX_WIDTHS = [360, 390, 720, 721, 900, 901, 1280] as const;
 
 function directUrlPattern(routeId = TARGET_ID): RegExp {
@@ -86,7 +88,7 @@ async function expectReadableText(locator: Locator, label: string): Promise<void
   expect(metrics.whiteSpace, `${label} 允许自然换行`).not.toBe('nowrap');
 }
 
-async function expectSelectedTabState(page: Page, routeId: string, visibleCount = 2): Promise<void> {
+async function expectSelectedTabState(page: Page, routeId: string, visibleCount = 4): Promise<void> {
   const result = page.getByTestId('formations-result');
   const selected = result.locator('[role="tab"][aria-selected="true"][tabindex="0"]');
   await expect(selected).toHaveCount(1);
@@ -139,8 +141,11 @@ async function expectNeighborRouteCard(page: Page, routeId: typeof TOWER_ID | ty
       ? [`formation-${TOWER_ID}-roster-unit-1903`, `formation-${TOWER_ID}-roster-unit-441`]
       : [`formation-${CASTLE_ID}-roster-unit-1370`, `formation-${CASTLE_ID}-roster-unit-1904`],
   );
-  if (routeId === TOWER_ID) await expect(panel.locator(`#formation-${TOWER_ID}-support-building-235`)).toHaveAttribute('href', '#/building/235?civ=Jurchens');
-  else await expect(panel.locator(`#formation-${CASTLE_ID}-support-tech-377`)).toHaveAttribute('href', '#/tech/377?civ=Jurchens');
+  if (routeId === TOWER_ID) {
+    await expect(panel.locator(`#formation-${TOWER_ID}-support-building-235`)).toHaveAttribute('href', '#/building/235?civ=Jurchens');
+    await expect(panel.locator(`#formation-${TOWER_ID}-support-tech-996`)).toHaveAttribute('href', '#/tech/996?civ=Jurchens');
+    await expect(panel.locator(`#formation-${TOWER_ID}-support-tech-996`)).toContainText('强化堡垒');
+  } else await expect(panel.locator(`#formation-${CASTLE_ID}-support-tech-377`)).toHaveAttribute('href', '#/tech/377?civ=Jurchens');
 }
 
 async function openUnitAndBack(page: Page, id: number, zh: string, mode: 'click' | 'enter', returnPattern: RegExp = directUrlPattern()): Promise<void> {
@@ -186,10 +191,12 @@ test('女真旧锚点单向落地、封建默认入口与帝王双签精确顺�
 
   await openHash('/formations?civ=Jurchens&age=4', { ready: `#formation-${TARGET_ID}`, viewport: { width: 390, height: 844 }, theme: 'dark' });
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(4);
   for (const [index, route] of IMPERIAL_ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
   }
+  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText('精锐铁浮屠＋精锐草原枪兵／精锐火矛兵＋精锐草原枪兵');
+  await expect(tabs.nth(3).locator('.formation-tab-title')).toHaveText('长戟兵＋翼骑兵／精锐掷矛手');
   await expectSelectedTabState(page, TARGET_ID);
   await expect(page.locator('.fm-pill-candidate')).toHaveCount(0);
   await tabs.nth(0).focus();
@@ -197,18 +204,30 @@ test('女真旧锚点单向落地、封建默认入口与帝王双签精确顺�
   await expect(page).toHaveURL(tabUrlPattern(TOWER_ID));
   await expect(tabs.nth(1)).toBeFocused();
   await expectSelectedTabState(page, TOWER_ID);
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await expect(page).toHaveURL(tabUrlPattern(HIGH_ID));
+  await expect(tabs.nth(2)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page).toHaveURL(tabUrlPattern(LOW_ID));
+  await expect(tabs.nth(3)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(tabUrlPattern());
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(tabUrlPattern(TOWER_ID));
-  await expect(tabs.nth(1)).toBeFocused();
-  await page.keyboard.press('ArrowUp');
+  await expect(page).toHaveURL(tabUrlPattern(LOW_ID));
+  await expect(tabs.nth(3)).toBeFocused();
+  await page.keyboard.press('Home');
   await expect(page).toHaveURL(tabUrlPattern());
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('End');
-  await expect(page).toHaveURL(tabUrlPattern(TOWER_ID));
-  await expect(tabs.nth(1)).toBeFocused();
+  await expect(page).toHaveURL(tabUrlPattern(LOW_ID));
+  await expect(tabs.nth(3)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(page).toHaveURL(tabUrlPattern(HIGH_ID));
+  await expect(tabs.nth(2)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page).toHaveURL(tabUrlPattern(LOW_ID));
+  await expect(tabs.nth(3)).toBeFocused();
   await page.keyboard.press('Home');
   await expect(page).toHaveURL(tabUrlPattern());
   await expect(tabs.nth(0)).toBeFocused();

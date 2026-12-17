@@ -100,19 +100,25 @@ function expectProduction(view: FormationRouteView, href: string, rowsText: stri
   expect(decoded.config).toMatchObject({ civ: 'Saxons', age: view.route.age, walk: 3, farm: 1, techs: [], rows });
 }
 
-describe('Saxons arbalester guard formation candidate', () => {
-  it('locks exact four-route order, Imperial ages, candidate isolation, and the three pre-existing route records', () => {
+describe('Saxons arbalester guard formation conversion', () => {
+  it('locks exact eight-route order, Imperial ages, zero remaining candidates, and the three pre-existing route records', () => {
     const { saxons, guard } = requireSaxonsRoutes();
     expect(saxons.routes.map((route) => route.id)).toEqual([
       'saxons-mounted-crossbow-field',
+      'saxons-halberdier-onager-arbalester',
       'saxons-arbalester-guard',
       'saxons-retainer-tower',
       'saxons-arbalester-tower',
+      'saxons-halberdier-skirmisher-zero-gold',
       'saxons-feudal-archers',
       'saxons-castle-crossbowmen',
     ]);
-    expect(saxons.routes.map((route) => route.age)).toEqual([4, 4, 4, 4, 2, 3]);
-    expect(saxons.routes.map((route) => route.candidate)).toEqual([undefined, true, undefined, undefined, undefined, undefined]);
+    expect(saxons.routes.map((route) => route.age)).toEqual([4, 4, 4, 4, 4, 4, 2, 3]);
+    expect(saxons.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
+    const high = saxons.routes[1]!;
+    const low = saxons.routes[5]!;
+    expect([high.goldTier, high.units, high.techs, high.reviewIssue, high.batchRoleOverrides, high.choiceGoldTiers]).toEqual(['high', { core: [359, 550, 492] }, [1464], 2355, { '550': 'siege-burst' }, undefined]);
+    expect([low.goldTier, low.units, low.techs, low.reviewIssue, low.choiceGoldTiers]).toEqual(['low', { core: [359, 6] }, [1464], 2355, undefined]);
     expect(legacyFormationRoutes(saxons.routes).filter((route) => route.id !== GUARD_ID)).toEqual([
       {
         id: FIELD_ID,
@@ -131,6 +137,7 @@ describe('Saxons arbalester guard formation candidate', () => {
         age: 4,
         units: { core: [2706, 331] },
         buildings: [235],
+        techs: [1464],
         weakness: '前线箭塔投入受石料、安全施工窗口和城堡产能限制',
 
         playbook: 'imperial-main-force',
@@ -154,13 +161,15 @@ describe('Saxons arbalester guard formation candidate', () => {
       id: GUARD_ID,
       title: GUARD_TITLE,
       age: 4,
-      candidate: true,
-      units: { core: [492], choices: [[359], [2704]] },
+      units: { core: [], choices: [[359, 492], [2704, 492]] },
       techs: [1464],
       weakness: GUARD_WEAKNESS,
 
       playbook: 'imperial-main-force',
-      reviewIssue: 2103,
+      when: '重骑压线先用长戟护劲弩；黄金充足且敌长戟或超远程拉扯时，切精锐瓦兰吉卫队前置突破。',
+      reviewIssue: 2355,
+      goldTier: 'balanced',
+      choiceGoldTiers: ['balanced', 'high'],
     });
     expect([GUARD_TITLE.length, GUARD_WEAKNESS.length]).toEqual([28, 45]);
   });
@@ -169,11 +178,17 @@ describe('Saxons arbalester guard formation candidate', () => {
     const { field, guard, retainer, tower } = await requireSaxonsViews();
     expect([field.unavailable, guard.unavailable, retainer.unavailable, tower.unavailable]).toEqual([false, false, false, false]);
     expect([field.ageLabel, guard.ageLabel, retainer.ageLabel, tower.ageLabel]).toEqual(['帝王时代', '帝王时代', '帝王时代', '帝王时代']);
-    expect([field.candidate, guard.candidate, retainer.candidate, tower.candidate]).toEqual([false, true, false, false]);
-    expect(guard.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([{ id: 492, zh: '劲弩手', href: '/unit/492?civ=Saxons' }]);
+    expect([field.candidate, guard.candidate, retainer.candidate, tower.candidate]).toEqual([false, false, false, false]);
+    expect(guard.coreUnits).toEqual([]);
     expect(guard.choiceGroups.map((group) => group.map(({ id, zh, href }) => ({ id, zh, href })))).toEqual([
-      [{ id: 359, zh: '长戟兵', href: '/unit/359?civ=Saxons' }],
-      [{ id: 2704, zh: '精锐瓦兰吉卫队', href: '/unit/2704?civ=Saxons' }],
+      [
+        { id: 359, zh: '长戟兵', href: '/unit/359?civ=Saxons' },
+        { id: 492, zh: '劲弩手', href: '/unit/492?civ=Saxons' },
+      ],
+      [
+        { id: 2704, zh: '精锐瓦兰吉卫队', href: '/unit/2704?civ=Saxons' },
+        { id: 492, zh: '劲弩手', href: '/unit/492?civ=Saxons' },
+      ],
     ]);
     expect(guard.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
       { id: 1464, kind: 'tech', zh: '盾墙', href: '/tech/1464?civ=Saxons' },
@@ -201,18 +216,18 @@ describe('Saxons arbalester guard formation candidate', () => {
     expectProduction(field, '/production?civ=Saxons&age=4&walk=3&farm=1&techs=&rows=2701%3A87%3A1', '2701:87:1', [{ unit: 2701, building: 87, count: '1' }]);
   });
 
-  it('decodes the candidate as Arbalester plus Halberdier without Varangian or Shield Wall in either tool', async () => {
+  it('decodes the converted guard as Halberdier plus Arbalester without Varangian or Shield Wall in either tool', async () => {
     const { guard } = await requireSaxonsViews();
     expectMixedDuel(guard, GUARD_DUEL_TECHS, [
-      { uid: '492', qty: '10' },
       { uid: '359', qty: '10' },
+      { uid: '492', qty: '10' },
     ]);
     const decoded = decodeMixedDuel(hrefParams(guard.duelHref!));
     expect(decoded.input.a.rows.map((row) => row.uid)).not.toContain('2704');
     expect(decoded.input.a.techs).not.toContain('1464');
-    expectProduction(guard, '/production?civ=Saxons&age=4&walk=3&farm=1&techs=&rows=492%3A87%3A1%2C359%3A12%3A1', '492:87:1,359:12:1', [
-      { unit: 492, building: 87, count: '1' },
+    expectProduction(guard, '/production?civ=Saxons&age=4&walk=3&farm=1&techs=&rows=359%3A12%3A1%2C492%3A87%3A1', '359:12:1,492:87:1', [
       { unit: 359, building: 12, count: '1' },
+      { unit: 492, building: 87, count: '1' },
     ]);
     const production = decodeProduction(new URL(`https://test.local${guard.productionHref}`).search);
     expect(production.config.rows.map((row) => row.unit)).not.toContain(2704);

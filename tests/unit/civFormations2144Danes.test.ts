@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import treesJson from '../../data/game/trees.json';
 import { civFormationContent } from '../../src/data/civFormations';
 import { CORE } from '../../src/data/core';
-import { projectFormationRoutes, type FormationRouteView } from '../../src/domain/civFormations';
+import { projectFormationRoutes, type CivFormationRoute, type FormationRouteView } from '../../src/domain/civFormations';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
@@ -74,9 +74,16 @@ describe('Danes formation castle-pressure guidance', () => {
     expect(danes.routes.map((route) => route.id)).toEqual([
       'danes-jomsviking-so-skirmisher',
       'danes-hmc-jomsviking-ram',
+      'danes-halberdier-so-skirmisher',
+      'danes-jomsviking-skirmisher',
+      'danes-halberdier-skirmisher-zero-gold',
       'danes-feudal-men-at-arms',
       'danes-castle-long-swordsmen',
     ]);
+    const [balancedMain, balancedParallel, low] = danes.routes.slice(2, 5) as [CivFormationRoute, CivFormationRoute, CivFormationRoute];
+    expect([balancedMain.goldTier, balancedMain.units, balancedMain.techs, balancedMain.reviewIssue, balancedMain.choiceGoldTiers]).toEqual(['balanced', { core: [359, 588, 6] }, [1484, 1483], 2355, undefined]);
+    expect([balancedParallel.goldTier, balancedParallel.units, balancedParallel.techs, balancedParallel.reviewIssue, balancedParallel.choiceGoldTiers]).toEqual(['balanced', { core: [2712, 6] }, [1484], 2355, undefined]);
+    expect([low.goldTier, low.units, low.techs, low.reviewIssue, low.choiceGoldTiers]).toEqual(['low', { core: [359, 6] }, [1484], 2355, undefined]);
     expect(hold).toMatchObject({
       id: 'danes-jomsviking-so-skirmisher',
       title: '精锐约姆斯维京＋北方人之怒重型投石车＋精锐掷矛手',
@@ -95,14 +102,7 @@ describe('Danes formation castle-pressure guidance', () => {
       reviewIssue: 2144,
     });
     expect(mobile.units).toEqual({ core: [2701, 2712] });
-    expect([hold.techs, hold.buildings, hold.candidate, mobile.techs, mobile.buildings, mobile.candidate]).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    expect([hold.techs, hold.buildings, hold.candidate, mobile.techs, mobile.buildings, mobile.candidate]).toEqual([[1484, 1483], undefined, undefined, [1484], undefined, undefined]);
   });
 
   it('locks the final 59/47-character weakness copy', () => {
@@ -131,7 +131,11 @@ describe('Danes formation castle-pressure guidance', () => {
       { id: 2701, zh: '重装骑马弩兵', href: '/unit/2701?civ=Danes' },
       { id: 2712, zh: '精锐约姆斯维京', href: '/unit/2712?civ=Danes' },
     ]);
-    expect([holdView.supportEntities, mobileView.supportEntities]).toEqual([[], []]);
+    expect(holdView.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([
+      { id: 1484, kind: 'tech', zh: '哈马思克', href: '/tech/1484?civ=Danes' },
+      { id: 1483, kind: 'tech', zh: '北方人之怒', href: '/tech/1483?civ=Danes' },
+    ]);
+    expect(mobileView.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([{ id: 1484, kind: 'tech', zh: '哈马思克', href: '/tech/1484?civ=Danes' }]);
   });
 
   it('keeps mixed duel projections on preset combat techs without adding halberdiers', async () => {

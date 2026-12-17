@@ -98,9 +98,11 @@ test('达罗毗荼长戟骑象新旧入口单向落地、双路线切换与 48 �
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&route=${ROUTE_ID}$`));
       const result = page.getByTestId('formations-result');
       const tabs = result.getByRole('tab');
-      await expect(tabs).toHaveCount(2);
+      await expect(tabs).toHaveCount(4);
       await expect(tabs.nth(0)).toContainText('冠军剑士＋精锐掷矛手');
       await expect(tabs.nth(1)).toContainText('长戟兵＋精锐骑象射手');
+      await expect(tabs.nth(2)).toContainText('长戟／冠军剑士＋重型投石车＋精锐骑象射手');
+      await expect(tabs.nth(3)).toContainText('乌兹钢长戟兵＋精锐掷矛手');
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(result.locator('[data-testid="formation-route-panel"] [aria-current="step"]')).toContainText('帝王时代');
       await expect(result.locator('[data-testid="formation-route-panel"] .fm-pill-candidate')).toHaveCount(0);
@@ -109,12 +111,17 @@ test('达罗毗荼长戟骑象新旧入口单向落地、双路线切换与 48 �
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&age=4&route=${FIRST_ROUTE_ID}$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('冠军剑士＋精锐掷矛手');
+      await expect(page.locator(`#formation-${FIRST_ROUTE_ID}-support-tech-832`)).toHaveAttribute('href', '#/tech/832?civ=Dravidians');
+      await expect(page.locator(`#formation-${FIRST_ROUTE_ID}-support-tech-832`)).toContainText('乌兹钢');
       await expect(page.locator('.fm-weakness-text')).toHaveText(FIRST_WEAKNESS);
 
       await tabs.nth(1).click();
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Dravidians&age=4&route=${ROUTE_ID}$`));
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${ROUTE_ID}`)).toHaveText('长戟兵＋精锐骑象射手');
+      await expect(page.locator(`#formation-${ROUTE_ID}-support-tech-831`)).toHaveAttribute('href', '#/tech/831?civ=Dravidians');
+      await expect(page.locator(`#formation-${ROUTE_ID}-support-tech-831`)).toContainText('医疗部队');
+      await expect(page.locator(`#formation-${ROUTE_ID}-support-tech-832`)).toHaveAttribute('href', '#/tech/832?civ=Dravidians');
       const weakness = page.locator('.fm-weakness-text');
       await expect(weakness).toHaveText(WEAKNESS);
       const metrics = await weakness.evaluate((el) => {

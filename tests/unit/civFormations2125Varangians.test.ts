@@ -74,9 +74,15 @@ describe('Varangians gothikon guard formation weakness update', () => {
     expect(varangians.routes.map((route) => route.id)).toEqual([
       'varangians-jarl-hussar-siege',
       'varangians-gothikon-vg-skirmisher',
+      'varangians-vg-cavalier',
+      'varangians-halberdier-trash-zero-gold',
       'varangians-feudal-scouts',
       'varangians-castle-knights',
     ]);
+    const high = varangians.routes[2]!;
+    const low = varangians.routes[3]!;
+    expect([high.goldTier, high.units, high.techs, high.reviewIssue, high.choiceGoldTiers]).toEqual(['high', { core: [2704, 283] }, [1473, 1474], 2355, undefined]);
+    expect([low.goldTier, low.units, low.techs, low.reviewIssue, low.choiceGoldTiers]).toEqual(['low', { core: [359], choices: [[441], [6]] }, undefined, 2355, undefined]);
     expect(jarl).toEqual({
       id: JARL_ID,
       title: JARL_TITLE,
@@ -93,6 +99,7 @@ describe('Varangians gothikon guard formation weakness update', () => {
       title: VG_TITLE,
       age: 4,
       units: { core: [2704, 6] },
+      techs: [1474],
       weakness: VG_WEAKNESS,
       playbook: 'imperial-main-force',
       when: '如有瓦兰吉卫队和兵营，升精锐挡骑，精矛压弓勿挤掉前排。哥瑟砍须另研，默认混编不含，纯陆地不预支鱼场或战斗金。',
@@ -101,8 +108,9 @@ describe('Varangians gothikon guard formation weakness update', () => {
     expect(VG_WEAKNESS).toHaveLength(48);
     expect(VG_WEAKNESS).not.toContain('1473');
     expect(VG_WEAKNESS).not.toContain('文德尔传承');
-    expect([jarl.candidate, jarl.techs, guard.candidate, guard.techs, guard.buildings, guard.units.choices]).toEqual(Array(6).fill(undefined));
-    expect(varangians.routes.map(formationLineup)).toEqual([[2709, 441], [2704, 6], [448], [38]]);
+    expect([jarl.candidate, jarl.techs, guard.candidate, guard.buildings, guard.units.choices]).toEqual(Array(5).fill(undefined));
+    expect(guard.techs).toEqual([1474]);
+    expect(varangians.routes.map(formationLineup)).toEqual([[2709, 441], [2704, 6], [2704, 283], [359, 441], [448], [38]]);
   });
 
   it('projects jarl support fish trap and unchanged unit links', async () => {
@@ -117,7 +125,7 @@ describe('Varangians gothikon guard formation weakness update', () => {
       { id: 2704, zh: '精锐瓦兰吉卫队', href: '/unit/2704?civ=Varangians' },
       { id: 6, zh: '精锐掷矛手', href: '/unit/6?civ=Varangians' },
     ]);
-    expect(guard.supportEntities).toEqual([]);
+    expect(guard.supportEntities).toEqual([{ id: 1474, kind: 'tech', zh: '哥瑟砍', href: '/tech/1474?civ=Varangians', unavailable: false }]);
   });
 
   it('decodes both mixed duels and keeps gothikon unchecked by default', async () => {

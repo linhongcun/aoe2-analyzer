@@ -155,20 +155,20 @@ test('帝王三档整卡入口：无嵌套控件，缺档诚实禁用且仍可�
   await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
 
-  await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier', {
-    ready: '[data-testid="fm-tier-card-low"]',
+  await openHash('/formations?civ=Byzantines&age=4&route=byzantines-cataphract', {
+    ready: '[data-testid="fm-tier-card-high"]',
     viewport: DESKTOP,
     theme: 'light',
   });
-  await expect(page.getByTestId('fm-tier-card-low')).toContainText('暂未收录');
-  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-disabled', 'true');
-  const beforeLowClick = new URL(page.url()).hash;
-  await page.getByTestId('fm-tier-card-low').click({ force: true });
-  await expect(page).toHaveURL(new RegExp(beforeLowClick.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('fm-tier-card-high')).toContainText('暂未收录');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-disabled', 'true');
+  const beforeHighClick = new URL(page.url()).hash;
+  await page.getByTestId('fm-tier-card-high').click({ force: true });
+  await expect(page).toHaveURL(new RegExp(beforeHighClick.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('fm-tier-card-low').focus();
-  await expect(page.getByTestId('fm-tier-card-low')).toBeFocused();
+  await page.getByTestId('fm-tier-card-high').focus();
+  await expect(page.getByTestId('fm-tier-card-high')).toBeFocused();
 
   await openHash('/formations?civ=Incas&age=4&route=incas-halberdier-slinger-zero-gold', {
     ready: '[data-testid="fm-tier-card-low"]',
@@ -331,12 +331,12 @@ test('单正式路线与候选路线标题只可见一次，隐藏锚点仍可�
   });
   await expectSingleVisibleRouteTitle(page, '精锐近卫军＋长戟兵／冠军剑士', 'formation-goths-huskarl-halberdier');
 
-  await openHash('/formations?civ=Saxons&age=4&route=saxons-arbalester-guard', {
-    ready: '#formation-saxons-arbalester-guard',
+  await openHash('/formations?civ=Incas&age=4&route=incas-champi-candidate', {
+    ready: '#formation-incas-champi-candidate',
     viewport: DESKTOP,
     theme: 'light',
   });
-  await expectSingleVisibleRouteTitle(page, '劲弩手配长戟兵挡重骑，遇长戟护弓且有金改配精锐瓦兰吉卫队', 'formation-saxons-arbalester-guard');
+  await expectSingleVisibleRouteTitle(page, '精锐蔷琵战士', 'formation-incas-champi-candidate');
 });
 
 test('双宽双主题响应式显著压缩、零横溢零折行、44×44 热区与 WCAG 2.1 零违规', async ({ page, openHash }) => {

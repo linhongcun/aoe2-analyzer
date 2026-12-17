@@ -29,7 +29,7 @@ function requireJurchensRoutes() {
 }
 
 async function requireJurchensViews(routes?: CivFormationRoute[]) {
-  const source = routes ?? requireJurchensRoutes().jurchens.routes;
+  const source = routes ?? legacyFormationRoutes(requireJurchensRoutes().jurchens.routes);
   const [fieldView, towerView, castleView] = await projectFormationRoutes('Jurchens', source, catalog);
   if (
     !fieldView?.duelHref ||
@@ -79,10 +79,16 @@ describe('Jurchens imperial field formation copy and projections', () => {
     expect(jurchens.routes.map((route) => route.id)).toEqual([
       'jurchens-steppe-siege-field',
       'jurchens-fire-lancer-tower',
+      'jurchens-iron-pagoda-fire-lancer-steppe',
+      'jurchens-halberdier-trash-zero-gold',
       'jurchens-castle-steppe-siege',
       'jurchens-feudal-scouts',
     ]);
-    expect(jurchens.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(jurchens.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+    const high = jurchens.routes[2]!;
+    const low = jurchens.routes[3]!;
+    expect([high.goldTier, high.techs, high.units, high.reviewIssue, high.choiceGoldTiers]).toEqual(['high', undefined, { core: [], choices: [[1910, 1372], [1903, 1372]] }, 2355, undefined]);
+    expect([low.goldTier, low.techs, low.units, low.reviewIssue, low.choiceGoldTiers]).toEqual(['low', undefined, { core: [359], choices: [[441], [6]] }, 2355, undefined]);
     expect(field).toEqual({
       id: TARGET_ID,
       title: TITLE,
@@ -101,6 +107,7 @@ describe('Jurchens imperial field formation copy and projections', () => {
       age: 4,
       units: { core: [1903, 441] },
       buildings: [235],
+      techs: [996],
       weakness: TOWER_WEAKNESS,
 
       playbook: 'imperial-main-force',
@@ -175,6 +182,7 @@ describe('Jurchens imperial field formation copy and projections', () => {
         age: 4,
         units: { core: [1903, 441] },
         buildings: [235],
+        techs: [996],
         weakness: TOWER_WEAKNESS,
         playbook: 'imperial-main-force',
         reviewIssue: 2100,
@@ -202,6 +210,7 @@ describe('Jurchens imperial field formation copy and projections', () => {
     ]);
     expect(current.towerView.supportEntities.map(entitySnapshot)).toEqual([
       { id: 235, kind: 'building', zh: '大型箭塔', href: '/building/235?civ=Jurchens', unavailable: false },
+      { id: 996, kind: 'tech', zh: '强化堡垒', href: '/tech/996?civ=Jurchens', unavailable: false },
     ]);
     expect(current.towerView.productionHref).toBe('/production?civ=Jurchens&age=4&walk=3&farm=1&techs=&rows=1903%3A12%3A1%2C441%3A101%3A1');
     const towerDuel = decodedMixed(current.towerView);
