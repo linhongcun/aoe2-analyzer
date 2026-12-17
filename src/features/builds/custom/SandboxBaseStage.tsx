@@ -15,6 +15,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import { formatCashflowLabel } from './sandboxCashflowLabel';
 import { SandboxBuildingGrid, SandboxUnitGrid, type BuildingSlot, type UnitSlot } from './SandboxBaseEntityGrid';
+import { growthActivationTenth, sandboxGrowthKeys, type SandboxGrowthDiff } from './sandboxGrowth';
 import { buildSandboxGrowthFrame, useSandboxGrowth } from './useSandboxGrowth';
 
 interface Props {
@@ -49,6 +50,22 @@ const DELTA_ZH: Readonly<Record<keyof TimelineSeriesVillagers, string>> = {
   idle: '闲置',
 };
 const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US');
+
+function isGatherKey(key: keyof TimelineSeriesVillagers): key is VilKey {
+  return key === 'food' || key === 'wood' || key === 'gold' || key === 'stone';
+}
+
+function deltaActivationTenth(key: keyof TimelineSeriesVillagers, growth: SandboxGrowthDiff): number {
+  return isGatherKey(key) ? growthActivationTenth(growth, sandboxGrowthKeys.villager(key)) : growth.atTenth;
+}
+
+function eventChipActivationTenth(seqs: readonly number[], growth: SandboxGrowthDiff): number {
+  let atTenth = 0;
+  for (const seq of seqs) {
+    if (growth.newEventSeqs.includes(seq)) atTenth = Math.max(atTenth, growthActivationTenth(growth, sandboxGrowthKeys.event(seq)));
+  }
+  return atTenth;
+}
 
 function orderedBuildingIds(obs: BuildSimObservationTrace | null, base: SandboxBaseStateAt): number[] {
   if (!obs) return base.buildings.map((row) => row.buildingId).sort((a, b) => a - b);
@@ -256,7 +273,7 @@ export function SandboxBaseStage(props: Props) {
                 比上一步{' '}
                 {deltaItems.slice(0, 2).map((row, i) => (
                   <span
-                    key={`${row.key}-${growthPillActive ? growth.atTenth : 'stable'}`}
+                    key={`${row.key}-${growthPillActive ? deltaActivationTenth(row.key, growth) : 'stable'}`}
                     className={`sbx-step-delta-item num nw${row.delta > 0 ? ' is-plus' : ' is-minus'}${growthPillActive ? ' is-growth-pill' : ''}`}
                   >
                     {i > 0 ? ' ' : ''}
@@ -273,7 +290,7 @@ export function SandboxBaseStage(props: Props) {
               <span className="sbx-instant-prefix">近 5 秒</span>
               {recentEvents.slice(0, recentEventLimit).map((row) => (
                 <span
-                  key={`${row.key}-${growthPillActive ? growth.atTenth : 'stable'}`}
+                  key={`${row.key}-${eventChipActivationTenth(row.seqs, growth) || 'stable'}`}
                   className={`sbx-event-chip${row.seqs.some((seq) => growth.newEventSeqs.includes(seq)) ? ' is-growth-pill' : ''}`}
                 >
                   {row.label}
@@ -294,7 +311,7 @@ export function SandboxBaseStage(props: Props) {
               村民分工
               {growth.aliveVillagersDelta !== 0 && (
                 <span
-                  key={`total-${growth.aliveVillagersDelta}-${growth.atTenth}`}
+                  key={`total-${growth.aliveVillagersDelta}-${growthActivationTenth(growth, sandboxGrowthKeys.alive)}`}
                   className={`sbx-growth-total num nw${growth.aliveVillagersDelta > 0 ? ' is-plus' : ' is-minus'}`}
                   aria-hidden="true"
                 >
@@ -315,7 +332,7 @@ export function SandboxBaseStage(props: Props) {
                 <div key={meta.key} className={`sbx-vil-bucket${count === 0 ? ' is-zero' : ''}${delta !== 0 ? ' is-grow-hit' : ''}`} data-vil-bucket={meta.key}>
                   {delta !== 0 && (
                     <span
-                      key={`${meta.key}-${delta}-${growth.atTenth}`}
+                      key={`${meta.key}-${delta}-${growthActivationTenth(growth, sandboxGrowthKeys.villager(meta.key))}`}
                       className={`sbx-vil-growth num nw${delta > 0 ? ' is-plus' : ' is-minus'}`}
                       aria-hidden="true"
                       data-testid={`sbx-growth-villager-${meta.key}`}

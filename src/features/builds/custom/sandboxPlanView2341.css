@@ -695,6 +695,7 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
+  padding-right: 36px;
   color: var(--color-text-2);
   font-size: var(--fs-xs);
   font-weight: 750;
@@ -704,7 +705,7 @@
   height: 15px;
 }
 #builds.pane .sbx-reading-shell .sbx-vil-title strong {
-  margin-left: auto;
+  margin-left: 0;
   color: var(--color-text);
   font-family: var(--font-num);
   font-size: var(--fs-sm);
@@ -850,6 +851,7 @@
   color: var(--color-text-2);
   font-size: var(--fs-xs);
   font-weight: 750;
+  line-height: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -857,6 +859,7 @@
   color: var(--color-text);
   font-size: var(--fs-xs);
   font-weight: 850;
+  line-height: 15px;
 }
 #builds.pane .sbx-reading-shell .sbx-entity-badges {
   display: flex;
@@ -868,9 +871,11 @@
   white-space: nowrap;
 }
 #builds.pane .sbx-reading-shell .sbx-entity-badge {
+  flex: 0 0 auto;
   color: var(--color-accent);
   font-size: var(--fs-xs);
   font-weight: 750;
+  line-height: 15px;
 }
 #builds.pane .sbx-reading-shell .sbx-entity-badge.is-pending {
   color: var(--color-warn);
@@ -879,16 +884,17 @@
   color: var(--color-muted);
 }
 #builds.pane .sbx-reading-shell .sbx-entity-growth {
-  position: absolute;
-  top: 4px;
-  right: 5px;
-  z-index: 1;
-  padding: 1px 4px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 15px;
+  padding: 0 4px;
   border-radius: var(--radius-sm);
   background: var(--color-accent);
   color: var(--color-on-accent);
   font-size: var(--fs-xs);
   font-weight: 850;
+  line-height: 15px;
   transform-origin: center bottom;
 }
 #builds.pane .sbx-reading-shell .sbx-entity-growth.is-minus {
@@ -1008,10 +1014,26 @@
   text-align: left;
   white-space: nowrap;
 }
-#builds.pane .sbx-reading-shell .sbx-wait-hint span {
+#builds.pane .sbx-reading-shell .sbx-wait-hint .ic {
+  flex: 0 0 auto;
+}
+#builds.pane .sbx-reading-shell .sbx-wait-copy {
+  display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#builds.pane .sbx-reading-shell .sbx-wait-main {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+#builds.pane .sbx-reading-shell .sbx-wait-step {
+  flex: 0 0 auto;
+  margin-left: 2px;
 }
 
 /* —— 生长反馈：只动 transform / opacity / 描边高亮 —— */
@@ -1330,5 +1352,13 @@
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  #builds.pane .sbx-reading-shell .sbx-wait-hint {
+    gap: 4px;
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+  #builds.pane .sbx-reading-shell .sbx-wait-arrow {
+    display: none;
   }
 }

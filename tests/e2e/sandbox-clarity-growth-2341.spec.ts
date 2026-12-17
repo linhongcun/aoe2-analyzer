@@ -3,6 +3,7 @@ import { activateSandboxAnimation, activateSandboxSteps, expect, expectAxeClean,
 const STANDARD = '/sandbox?v=1&civ=Franks';
 const MILITARY_25 = '/sandbox?v=1&civ=Franks&age=3&bld=101:1,104:1&tech=14,202&prod=83:109:1,38:101:1,125:104:1&hz=25';
 const TRAINED_SCOUT = '/sandbox?v=1&civ=Franks&age=3&bld=101:1&prod=83:109:1,448:101:5';
+const ARCHERY_ZERO_PIC = '/sandbox?v=1&civ=Britons&age=2&bld=87:2&prod=83:109:1,4:87:2';
 const MINE_35 = '/sandbox?v=1&civ=Franks&map=arabia&age=4&bld=101:3&prod=83:109:1,38:101:3&hz=35';
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -15,6 +16,46 @@ async function seekClock(page: Page, clock: string) {
 
 async function documentHeight(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollHeight);
+}
+
+async function clickNextUntilClock(page: Page, clock: string, maxClicks = 30) {
+  const input = page.getByTestId('sbx-clock-input');
+  for (let i = 0; i < maxClicks; i++) {
+    if ((await input.inputValue()) === clock) return;
+    const next = page.getByTestId('sbx-btn-next');
+    if (await next.isDisabled()) break;
+    await next.click();
+    await page.waitForTimeout(25);
+  }
+  await expect(input, `实点「下一步」应能到达 ${clock}`).toHaveValue(clock);
+}
+
+async function expectRectanglesDisjoint(page: Page, firstSelector: string, secondSelector: string, label: string) {
+  const metrics = await page.evaluate(
+    ([first, second]) => {
+      const read = (selector: string) => {
+        const el = document.querySelector(selector);
+        if (!el) throw new Error(`missing rectangle target ${selector}`);
+        const rect = el.getBoundingClientRect();
+        return {
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+          text: (el.textContent ?? '').trim(),
+        };
+      };
+      const a = read(first);
+      const b = read(second);
+      const width = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+      const height = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      return { area: width * height, width, height, a, b };
+    },
+    [firstSelector, secondSelector] as const,
+  );
+  expect(metrics.area, `${label} 矩形交集面积；${JSON.stringify(metrics)}`).toBe(0);
 }
 
 test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () => {
@@ -105,6 +146,7 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await expect(page.locator('[data-testid="sbx-base-army"] .sbx-scout-note').first()).toHaveText('初始不计成军，PK 导出可选');
 
     await openHash(MILITARY_25, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 360, height: 844 }, waitFonts: true });
+    await expect(page.locator('[data-testid="sbx-unit-icon-grid"] .sbx-entity-card'), '整方案单位占位槽需先就绪').toHaveCount(4);
     const armyMetrics = await page.getByTestId('sbx-unit-icon-grid').evaluate((grid) => {
       const visibleCard = grid.querySelector('.sbx-entity-card:not(.is-ghost)');
       if (!(visibleCard instanceof HTMLElement)) throw new Error('missing visible unit card');
@@ -155,6 +197,118 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await expect(foodBadge).toHaveText('+4');
     expect(await foodBadge.evaluate((el) => getComputedStyle(el).animationName), '减动态无位移动画').toBe('none');
     expect(await page.locator('.is-grow-hit').count(), '减动态保留静态边框高亮').toBeGreaterThan(0);
+  });
+
+  test('增量徽标在三宽双动效模式下与人数和实体名零矩形重叠', async ({ page, openHash }) => {
+    test.setTimeout(150_000);
+    const viewports = [
+      { label: '1280×900 浅', viewport: { width: 1280, height: 900 }, theme: 'light' as const },
+      { label: '390×844 深', viewport: { width: 390, height: 844 }, theme: 'dark' as const },
+      { label: '360×800 浅', viewport: { width: 360, height: 800 }, theme: 'light' as const },
+    ];
+    for (const reducedMotion of [false, true] as const) {
+      await page.emulateMedia({ reducedMotion: reducedMotion ? 'reduce' : 'no-preference' });
+      for (const item of viewports) {
+        const mode = reducedMotion ? '减动' : '普通';
+        await openHash(STANDARD, { ready: '[data-testid="sbx-time-player"]', viewport: item.viewport, theme: item.theme, waitFonts: true });
+        await expect(page.getByTestId('sbx-ms-end_vils'), `${item.label} ${mode} 标准方案就绪`).toBeVisible();
+        await seekClock(page, '0:00');
+        await clickNextUntilClock(page, '1:15.1');
+        await page.waitForTimeout(320);
+
+        const foodBadge = page.getByTestId('sbx-growth-villager-food');
+        await expect(foodBadge, `${item.label} ${mode} 食物增量`).toHaveText('+4');
+        await expect(page.getByTestId('sbx-growth-building-70'), `${item.label} ${mode} 房屋增量`).toHaveText('建成 +2');
+        const animationName = await foodBadge.evaluate((el) => getComputedStyle(el).animationName);
+        if (reducedMotion) expect(animationName, `${item.label} 减动无位移动画`).toBe('none');
+        else expect(animationName, `${item.label} 普通模式保留位移动画`).not.toBe('none');
+        await expectRectanglesDisjoint(
+          page,
+          '[data-testid="sbx-growth-villager-food"]',
+          '[data-vil-bucket="food"] .sbx-vil-title strong',
+          `${item.label} ${mode} 食物 +4 与 6 人`,
+        );
+        await expectRectanglesDisjoint(
+          page,
+          '[data-testid="sbx-growth-building-70"]',
+          '[data-building-id="70"] .sbx-entity-name',
+          `${item.label} ${mode} 建成 +2 与房屋名称`,
+        );
+
+        await openHash(MILITARY_25, { ready: '[data-testid="sbx-time-player"]', viewport: item.viewport, theme: item.theme, waitFonts: true });
+        await expect(page.getByTestId('sbx-ms-first_unit'), `${item.label} ${mode} 军事方案就绪`).toBeVisible();
+        await seekClock(page, '0:00');
+        await seekClock(page, '19:48.5');
+        await page.waitForTimeout(320);
+        await expect(page.getByTestId('sbx-growth-unit-125'), `${item.label} ${mode} 僧侣在训增量`).toHaveText('在训 +1');
+        await expectRectanglesDisjoint(
+          page,
+          '[data-testid="sbx-growth-unit-125"]',
+          '[data-unit-id="125"] .sbx-entity-name',
+          `${item.label} ${mode} 在训 +1 与僧侣名称`,
+        );
+      }
+    }
+  });
+
+  test('相邻建筑与军队变化各自保留完整反馈窗口', async ({ page, openHash }) => {
+    test.setTimeout(30_000);
+    await openHash(MILITARY_25, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 390, height: 844 }, theme: 'dark' });
+    await expect(page.getByTestId('sbx-ms-first_unit')).toBeVisible();
+    await seekClock(page, '19:08.4');
+    await page.getByTestId('sbx-rate-12').click();
+    await page.getByTestId('sbx-btn-play').click();
+    await expect(page.getByTestId('sbx-growth-unit-125'), '僧侣在训反馈出现').toHaveText('在训 +1', { timeout: 7000 });
+    await expect(page.getByTestId('sbx-growth-building-104'), '修道院建成反馈不得被后续单位反馈提前清掉').toHaveText('建成 +1');
+    await page.getByTestId('sbx-btn-play').click();
+  });
+
+  test('靶场零号美术图标不回退锤子', async ({ page, openHash }) => {
+    await openHash(ARCHERY_ZERO_PIC, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 1280, height: 900 } });
+    await page.getByTestId('sbx-ms-end').click();
+    const archery = page.locator('[data-building-id="87"]');
+    await expect(archery).toContainText('靶场');
+    await expect(archery.locator('img[src*="buildings/0.webp"]'), '靶场 pic=0 也是有效游戏图标').toHaveCount(1);
+    await expect(archery.locator('.sbx-entity-icon .ic'), '靶场不得回退共享锤子图标').toHaveCount(0);
+  });
+
+  test('等待提示严格按起点出现且窄屏步号完整露出', async ({ page, openHash }) => {
+    test.setTimeout(45_000);
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 360, height: 800 },
+    ]) {
+      await openHash(STANDARD, { ready: '[data-testid="sbx-time-player"]', viewport, waitFonts: true });
+      await expect(page.getByTestId('sbx-ms-end_vils')).toBeVisible();
+      await seekClock(page, '12:35.7');
+      await expect(page.getByTestId('sbx-wait-hint'), `${viewport.width} 下 12:35.7 不提前预告第 24 步`).toHaveCount(0);
+      await seekClock(page, '12:36.1');
+      await expect(page.getByTestId('sbx-wait-hint'), `${viewport.width} 下 12:36.1 仍不提前预告`).toHaveCount(0);
+      await seekClock(page, '12:36.2');
+      await expect(page.getByTestId('sbx-wait-hint')).toContainText('此刻等待：木材差 35');
+      await page.getByTestId('sbx-wait-hint').scrollIntoViewIfNeeded();
+      const geometry = await page.getByTestId('sbx-wait-hint').evaluate((button) => {
+        const step = button.querySelector('[data-testid="sbx-wait-step"]');
+        if (!(step instanceof HTMLElement)) throw new Error('missing wait hint step suffix');
+        const btn = button.getBoundingClientRect();
+        const box = step.getBoundingClientRect();
+        const centerHit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return {
+          buttonWidth: btn.width,
+          buttonHeight: btn.height,
+          stepWidth: box.width,
+          stepInside: box.left >= btn.left - 0.5 && box.right <= btn.right + 0.5 && box.top >= btn.top - 0.5 && box.bottom <= btn.bottom + 0.5,
+          stepText: (step.textContent ?? '').trim(),
+          stepOverflow: step.scrollWidth - step.clientWidth,
+          centerHit: centerHit === step || step.contains(centerHit),
+        };
+      });
+      expect(geometry.buttonHeight, `${viewport.width} 等待提示按钮热区高度`).toBeGreaterThanOrEqual(44);
+      expect(geometry.stepText, `${viewport.width} 步号文本`).toBe('（第 24 步）');
+      expect(geometry.stepInside, `${viewport.width} 步号完整落在按钮内；${JSON.stringify(geometry)}`).toBe(true);
+      expect(geometry.stepOverflow, `${viewport.width} 步号自身无截断`).toBeLessThanOrEqual(0);
+      expect(geometry.centerHit, `${viewport.width} 步号中心可命中`).toBe(true);
+    }
   });
 
   test('资源支出、真实缺口跳步与核账切换后的键盘停靠/Esc 回焦', async ({ page, openHash }) => {

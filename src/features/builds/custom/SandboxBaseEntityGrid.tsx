@@ -3,7 +3,7 @@ import type { Core } from '../../../data';
 import type { BaseBuildingGroup, BaseUnitGroup } from '../../../domain/sandboxRollingLedger';
 import { BuildingIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import { growthForEntity, type SandboxGrowthDiff } from './sandboxGrowth';
+import { growthActivationTenth, growthForEntity, sandboxGrowthKeys, type SandboxGrowthDiff } from './sandboxGrowth';
 
 const zhCount = (n: number) => Math.round(n).toLocaleString('en-US');
 
@@ -24,12 +24,16 @@ function growthBadgeText(kind: 'building' | 'unit', phase: string, delta: number
   return `${label} +${delta}`;
 }
 
+function entityGrowthAtTenth(kind: 'building' | 'unit', id: number, growth: SandboxGrowthDiff): number {
+  return growthActivationTenth(growth, kind === 'building' ? sandboxGrowthKeys.building(id) : sandboxGrowthKeys.unit(id));
+}
+
 function GrowthBadge({ kind, id, growth }: { readonly kind: 'building' | 'unit'; readonly id: number; readonly growth: SandboxGrowthDiff }) {
   const row = growthForEntity(kind === 'building' ? growth.buildings : growth.units, kind, id);
   if (!row) return null;
   return (
     <span
-      key={`${kind}-${id}-${row.phase}-${row.delta}-${growth.atTenth}`}
+      key={`${kind}-${id}-${row.phase}-${row.delta}-${entityGrowthAtTenth(kind, id, growth)}`}
       className={`sbx-entity-growth${row.delta > 0 ? ' is-plus' : ' is-minus'}`}
       aria-hidden="true"
       data-testid={`sbx-growth-${kind}-${id}`}
@@ -71,9 +75,8 @@ export function SandboxBuildingGrid({
           >
             {visible && row && (
               <>
-                <GrowthBadge kind="building" id={slot.buildingId} growth={growth} />
-                <span className="sbx-entity-icon" key={`building-icon-${entityGrowth ? `${entityGrowth.phase}-${entityGrowth.delta}-${growth.atTenth}` : 'stable'}`}>
-                  {core.buildingById[slot.buildingId]?.pic ? (
+                <span className="sbx-entity-icon" key={`building-icon-${entityGrowth ? `${entityGrowth.phase}-${entityGrowth.delta}-${entityGrowthAtTenth('building', slot.buildingId, growth)}` : 'stable'}`}>
+                  {core.buildingById[slot.buildingId]?.pic !== undefined && core.buildingById[slot.buildingId]?.pic !== null ? (
                     <BuildingIcon b={core.buildingById[slot.buildingId]!} />
                   ) : (
                     <Icon name="hammer" />
@@ -86,6 +89,7 @@ export function SandboxBuildingGrid({
                   </strong>
                 )}
                 <span className="sbx-entity-badges">
+                  <GrowthBadge kind="building" id={slot.buildingId} growth={growth} />
                   {row.building > 0 && (
                     <span className="sbx-entity-badge is-building num nw">
                       施工 {zhCount(row.building)}
@@ -137,9 +141,8 @@ export function SandboxUnitGrid({
           <div key={slot.unitId} className={`sbx-entity-card is-unit${visible ? '' : ' is-ghost'}${stateClass}`} data-unit-id={slot.unitId} aria-hidden={visible ? undefined : true}>
             {visible && (
               <>
-                <GrowthBadge kind="unit" id={slot.unitId} growth={growth} />
-                <span className="sbx-entity-icon" key={`unit-icon-${entityGrowth ? `${entityGrowth.phase}-${entityGrowth.delta}-${growth.atTenth}` : 'stable'}`}>
-                  {core.unitById[slot.unitId]?.pic ? (
+                <span className="sbx-entity-icon" key={`unit-icon-${entityGrowth ? `${entityGrowth.phase}-${entityGrowth.delta}-${entityGrowthAtTenth('unit', slot.unitId, growth)}` : 'stable'}`}>
+                  {core.unitById[slot.unitId]?.pic !== undefined && core.unitById[slot.unitId]?.pic !== null ? (
                     <UnitIcon u={core.unitById[slot.unitId]!} />
                   ) : (
                     <Icon name="swords" />
@@ -147,6 +150,7 @@ export function SandboxUnitGrid({
                 </span>
                 <span className="sbx-entity-name">{name}</span>
                 <span className="sbx-entity-badges">
+                  <GrowthBadge kind="unit" id={slot.unitId} growth={growth} />
                   {slot.initialCount > 0 && (
                     <span className="sbx-entity-badge is-initial num nw" data-testid={`sbx-initial-scout-${slot.unitId}`}>
                       初始 {zhCount(slot.initialCount)}

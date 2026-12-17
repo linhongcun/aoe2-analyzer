@@ -95,10 +95,10 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
   const activeMeta = expandedRes ? RES_META.find((r) => r.key === expandedRes)! : null;
   const narrowSpend = useMediaQuery('(max-width: 1060px)');
   const waitHint = resolveSandboxWaitHint({ v, activeStep, currentSec, currentStock });
-  const waitText = waitHint
+  const waitMainText = waitHint
     ? `此刻等待：${waitHint.resourceZh}差 ${Math.max(1, Math.ceil(waitHint.shortfall - 1e-6))}${
         formatSandboxWaitSeconds(waitHint.waitSec) ? ` · 约再等 ${formatSandboxWaitSeconds(waitHint.waitSec)}` : ''
-      }（第 ${waitHint.stepNo} 步）`
+      }`
     : null;
 
   const closeDetail = (res: Res) => {
@@ -202,11 +202,16 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
 
       {reserveWaitSlot ? (
         <div className="sbx-wait-slot" data-testid="sbx-wait-hint-slot">
-          {waitHint && waitText && (
+          {waitHint && waitMainText && (
             <button type="button" className="sbx-wait-hint" data-testid="sbx-wait-hint" onClick={() => onJumpStep(waitHint.stepIndex)}>
               <Icon name="triangle-alert" />
-              <span>{waitText}</span>
-              <Icon name="arrow-right" />
+              <span className="sbx-wait-copy">
+                <span className="sbx-wait-main">{waitMainText}</span>
+                <span className="sbx-wait-step num nw" data-testid="sbx-wait-step">
+                  （第 {waitHint.stepNo} 步）
+                </span>
+              </span>
+              <Icon name="arrow-right" className="ic sbx-wait-arrow" />
             </button>
           )}
         </div>

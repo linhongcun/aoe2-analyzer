@@ -1,4 +1,4 @@
-/** #2341 页头四格 KPI 映射：军事/纯经济第三格、缺值逐字文案、整格定位与当前项标记。 */
+/** Issue 2341 页头四格 KPI 映射：军事/纯经济第三格、缺值逐字文案、整格定位与当前项标记。 */
 import { createElement } from 'react';
 import { act, create } from 'react-test-renderer';
 import { describe, expect, it } from 'vitest';

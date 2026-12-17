@@ -1,8 +1,17 @@
-/** #2341 生长 diff 与展示端待建去重：严格向前、分工/存活分离、状态优先级、倒退静默与重叠逐栋消耗。 */
+/** Issue 2341 生长 diff 与展示端待建去重：严格向前、分工/存活分离、状态优先级、倒退静默与重叠逐栋消耗。 */
 import { describe, expect, it } from 'vitest';
 import type { BuildSimObservationTrace } from '../../src/domain/buildSimObservationTypes';
 import { resolveBaseStateAt } from '../../src/domain/sandboxRollingLedger';
-import { compareSandboxGrowthFrames, hasSandboxGrowthFeedback, type SandboxGrowthFrame } from '../../src/features/builds/custom/sandboxGrowth';
+import {
+  compareSandboxGrowthFrames,
+  composeSandboxGrowthDiff,
+  growthActivationTenth,
+  hasSandboxGrowthFeedback,
+  mergeSandboxGrowthItems,
+  pruneSandboxGrowthItems,
+  sandboxGrowthKeys,
+  type SandboxGrowthFrame,
+} from '../../src/features/builds/custom/sandboxGrowth';
 
 const villagers = { food: 0, wood: 0, gold: 0, stone: 0, build: 0, harassed: 0, idle: 0 };
 function frame(overrides: Partial<SandboxGrowthFrame>): SandboxGrowthFrame {
@@ -105,6 +114,39 @@ describe('compareSandboxGrowthFrames #2341', () => {
       frame({ atTenth: 110, buildings: [{ buildingId: 50, pending: 1, building: 0, done: 0, builders: 0 }] }),
     );
     expect(reduction.buildings).toEqual([{ entityKind: 'building', entityId: 50, phase: 'pending', delta: -1 }]);
+  });
+
+  it('相邻实体反馈按键合并、独立到期且同键替换不重排他项', () => {
+    const buildingDiff = compareSandboxGrowthFrames(
+      frame({ atTenth: 100, buildings: [{ buildingId: 104, pending: 0, building: 1, done: 0, builders: 1 }] }),
+      frame({ atTenth: 110, buildings: [{ buildingId: 104, pending: 0, building: 0, done: 1, builders: 0 }] }),
+    );
+    const unitDiff = compareSandboxGrowthFrames(
+      frame({ atTenth: 110 }),
+      frame({ atTenth: 111, units: [{ unitId: 125, queued: 0, training: 1, done: 0, fightableDone: 0 }] }),
+    );
+    const first = mergeSandboxGrowthItems([], buildingDiff, 1000, 1150);
+    const mergedItems = mergeSandboxGrowthItems(first, unitDiff, 1014, 1150);
+    const merged = composeSandboxGrowthDiff(mergedItems);
+
+    expect(merged.buildings).toEqual([{ entityKind: 'building', entityId: 104, phase: 'done', delta: 1 }]);
+    expect(merged.units).toEqual([{ entityKind: 'unit', entityId: 125, phase: 'training', delta: 1 }]);
+    expect(growthActivationTenth(merged, sandboxGrowthKeys.building(104))).toBe(110);
+    expect(growthActivationTenth(merged, sandboxGrowthKeys.unit(125))).toBe(111);
+
+    const afterFirstExpiry = composeSandboxGrowthDiff(pruneSandboxGrowthItems(mergedItems, 2150));
+    expect(afterFirstExpiry.buildings).toEqual([]);
+    expect(afterFirstExpiry.units).toEqual([{ entityKind: 'unit', entityId: 125, phase: 'training', delta: 1 }]);
+
+    const replacementDiff = compareSandboxGrowthFrames(
+      frame({ atTenth: 111, units: [{ unitId: 125, queued: 0, training: 1, done: 0, fightableDone: 0 }] }),
+      frame({ atTenth: 112, units: [{ unitId: 125, queued: 0, training: 0, done: 1, fightableDone: 1 }] }),
+    );
+    const replaced = composeSandboxGrowthDiff(mergeSandboxGrowthItems(mergedItems, replacementDiff, 1020, 1150));
+    expect(replaced.buildings).toHaveLength(1);
+    expect(replaced.units).toEqual([{ entityKind: 'unit', entityId: 125, phase: 'done', delta: 1 }]);
+    expect(growthActivationTenth(replaced, sandboxGrowthKeys.building(104))).toBe(110);
+    expect(growthActivationTenth(replaced, sandboxGrowthKeys.unit(125))).toBe(112);
   });
 });
 

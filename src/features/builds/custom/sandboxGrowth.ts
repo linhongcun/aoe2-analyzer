@@ -35,7 +35,30 @@ export interface SandboxGrowthDiff {
   readonly buildings: readonly SandboxEntityGrowth[];
   readonly units: readonly SandboxEntityGrowth[];
   readonly newEventSeqs: readonly number[];
+  /** 合并后的各项反馈各自当前激活帧，避免新实体导致既有反馈重播。 */
+  readonly activationTenths?: Readonly<Record<string, number>>;
 }
+
+interface SandboxGrowthItemBase {
+  readonly key: string;
+  readonly atTenth: number;
+  readonly expiresAtMs: number;
+}
+
+export type SandboxGrowthItem =
+  | (SandboxGrowthItemBase & { readonly kind: 'alive'; readonly delta: number })
+  | (SandboxGrowthItemBase & { readonly kind: 'villager'; readonly bucket: SandboxGatherBucket; readonly delta: number })
+  | (SandboxGrowthItemBase & { readonly kind: 'building'; readonly row: SandboxEntityGrowth })
+  | (SandboxGrowthItemBase & { readonly kind: 'unit'; readonly row: SandboxEntityGrowth })
+  | (SandboxGrowthItemBase & { readonly kind: 'event'; readonly seq: number });
+
+export const sandboxGrowthKeys = {
+  alive: 'alive-villagers',
+  villager: (bucket: SandboxGatherBucket) => `villager-${bucket}`,
+  building: (entityId: number) => `building-${entityId}`,
+  unit: (entityId: number) => `unit-${entityId}`,
+  event: (seq: number) => `event-${seq}`,
+} as const;
 
 const BUCKETS: readonly SandboxGatherBucket[] = ['food', 'wood', 'gold', 'stone'];
 const EMPTY_VILLAGER_DELTA: Readonly<Record<SandboxGatherBucket, number>> = { food: 0, wood: 0, gold: 0, stone: 0 };
@@ -115,6 +138,65 @@ export function hasSandboxGrowthFeedback(diff: SandboxGrowthDiff): boolean {
     diff.forward &&
     (diff.aliveVillagersDelta !== 0 || BUCKETS.some((bucket) => diff.villagers[bucket] !== 0) || diff.buildings.length > 0 || diff.units.length > 0)
   );
+}
+
+export function sandboxGrowthItemsFromDiff(diff: SandboxGrowthDiff, nowMs: number, ttlMs: number): readonly SandboxGrowthItem[] {
+  if (!diff.forward) return [];
+  const expiresAtMs = nowMs + ttlMs;
+  const items: SandboxGrowthItem[] = [];
+  const base = { atTenth: diff.atTenth, expiresAtMs };
+  if (diff.aliveVillagersDelta !== 0) items.push({ ...base, key: sandboxGrowthKeys.alive, kind: 'alive', delta: diff.aliveVillagersDelta });
+  for (const bucket of BUCKETS) {
+    const delta = diff.villagers[bucket];
+    if (delta !== 0) items.push({ ...base, key: sandboxGrowthKeys.villager(bucket), kind: 'villager', bucket, delta });
+  }
+  for (const row of diff.buildings) items.push({ ...base, key: sandboxGrowthKeys.building(row.entityId), kind: 'building', row });
+  for (const row of diff.units) items.push({ ...base, key: sandboxGrowthKeys.unit(row.entityId), kind: 'unit', row });
+  for (const seq of diff.newEventSeqs) items.push({ ...base, key: sandboxGrowthKeys.event(seq), kind: 'event', seq });
+  return items;
+}
+
+export function pruneSandboxGrowthItems(items: readonly SandboxGrowthItem[], nowMs: number): readonly SandboxGrowthItem[] {
+  return items.filter((item) => item.expiresAtMs > nowMs);
+}
+
+export function mergeSandboxGrowthItems(
+  active: readonly SandboxGrowthItem[],
+  diff: SandboxGrowthDiff,
+  nowMs: number,
+  ttlMs: number,
+): readonly SandboxGrowthItem[] {
+  const merged = new Map(pruneSandboxGrowthItems(active, nowMs).map((item) => [item.key, item]));
+  for (const item of sandboxGrowthItemsFromDiff(diff, nowMs, ttlMs)) merged.set(item.key, item);
+  return [...merged.values()];
+}
+
+export function composeSandboxGrowthDiff(items: readonly SandboxGrowthItem[]): SandboxGrowthDiff {
+  if (items.length === 0) return emptySandboxGrowthDiff();
+  const villagers = { ...EMPTY_VILLAGER_DELTA };
+  const buildings: SandboxEntityGrowth[] = [];
+  const units: SandboxEntityGrowth[] = [];
+  const newEventSeqs: number[] = [];
+  const activationTenths: Record<string, number> = {};
+  let aliveVillagersDelta = 0;
+  let atTenth = 0;
+  for (const item of items) {
+    activationTenths[item.key] = item.atTenth;
+    atTenth = Math.max(atTenth, item.atTenth);
+    if (item.kind === 'alive') aliveVillagersDelta = item.delta;
+    else if (item.kind === 'villager') villagers[item.bucket] = item.delta;
+    else if (item.kind === 'building') buildings.push(item.row);
+    else if (item.kind === 'unit') units.push(item.row);
+    else newEventSeqs.push(item.seq);
+  }
+  buildings.sort((a, b) => a.entityId - b.entityId);
+  units.sort((a, b) => a.entityId - b.entityId);
+  newEventSeqs.sort((a, b) => a - b);
+  return { forward: true, atTenth, aliveVillagersDelta, villagers, buildings, units, newEventSeqs, activationTenths };
+}
+
+export function growthActivationTenth(diff: SandboxGrowthDiff, key: string): number {
+  return diff.activationTenths?.[key] ?? diff.atTenth;
 }
 
 export function growthForEntity(rows: readonly SandboxEntityGrowth[], entityKind: 'building' | 'unit', entityId: number): SandboxEntityGrowth | null {

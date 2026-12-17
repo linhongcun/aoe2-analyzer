@@ -1,4 +1,4 @@
-/** #2341「复制为文字」纯序列化：同刻全保留、确定性重复、匈奴/黑森林/观察期外与延展摘要。 */
+/** Issue 2341「复制为文字」纯序列化：同刻全保留、确定性重复、匈奴/黑森林/观察期外与延展摘要。 */
 import { describe, expect, it } from 'vitest';
 import type { SandboxOrderedStepItem } from '../../src/domain/sandboxTimelineContract';
 import { serializeOpeningPlan, type OpeningTextFacts } from '../../src/features/builds/custom/serializeOpening';

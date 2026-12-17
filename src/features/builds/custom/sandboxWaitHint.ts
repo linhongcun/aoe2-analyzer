@@ -1,8 +1,7 @@
 /** 当刻真实缺口提示：只看已排队未付款动作与命中的资源卡点，不把整局累计等待误当倒计时。 */
 import type { Res, Stock } from '../../../domain/buildSim';
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
-import { findContextBottleneck } from '../timelineChartModel';
-import { RES_ZH, type TimelineView } from '../timelineModel';
+import { pickReason, RES_ZH, type Bottleneck, type TimelineView } from '../timelineModel';
 
 export interface SandboxWaitHint {
   readonly resource: Res;
@@ -15,6 +14,20 @@ export interface SandboxWaitHint {
 
 const RES4: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const EPS = 1e-6;
+
+function withinStrictBottleneckWindow(currentSec: number, bottleneck: Pick<Bottleneck, 'from' | 'to'>): boolean {
+  return currentSec + EPS >= bottleneck.from && currentSec < bottleneck.to;
+}
+
+function findStrictContextBottleneck(v: TimelineView, currentSec: number): Bottleneck | null {
+  const hits = v.bottlenecks.filter((b) => withinStrictBottleneckWindow(currentSec, b));
+  if (hits.length === 0) return null;
+  if (v.top) {
+    const topHit = hits.find((b) => b.from === v.top!.from && b.to === v.top!.to && b.type === v.top!.type && b.step === v.top!.step);
+    if (topHit) return topHit;
+  }
+  return pickReason(hits);
+}
 
 function positiveShortfall(cost: Readonly<Stock>, stock: Readonly<Stock>): { resource: Res; shortfall: number } | null {
   let best: { resource: Res; shortfall: number } | null = null;
@@ -44,9 +57,15 @@ export function resolveSandboxWaitHint({
       const shortage = positiveShortfall(action.cost, currentStock);
       if (!shortage) continue;
       const matching = v.bottlenecks.find(
-        (b) => b.type === 'resource_short' && b.step === activeStep.stepIndex && b.resource === shortage.resource && currentSec >= b.from - 0.5 && currentSec <= b.to + 0.5,
+        (b) =>
+          b.type === 'resource_short' && b.step === activeStep.stepIndex && b.resource === shortage.resource && withinStrictBottleneckWindow(currentSec, b),
       );
-      const waitSec = action.paidAt !== null && action.paidAt > currentSec + EPS ? Math.max(0, action.paidAt - currentSec) : matching ? Math.max(0, matching.to - currentSec) : null;
+      const waitSec =
+        action.paidAt !== null && action.paidAt > currentSec + EPS
+          ? Math.max(0, action.paidAt - currentSec)
+          : matching
+            ? Math.max(0, matching.to - currentSec)
+            : null;
       return {
         resource: shortage.resource,
         resourceZh: RES_ZH[shortage.resource],
@@ -58,7 +77,7 @@ export function resolveSandboxWaitHint({
     }
   }
 
-  const context = findContextBottleneck(v, currentSec);
+  const context = findStrictContextBottleneck(v, currentSec);
   if (!context || context.type !== 'resource_short' || !context.resource) return null;
   if ((context.shortfall ?? 0) <= EPS) return null;
   const step = activeStep && activeStep.stepIndex === context.step ? activeStep : null;
