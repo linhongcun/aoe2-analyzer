@@ -98,9 +98,11 @@ async function expectTargetCard(page: Page): Promise<void> {
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(4);
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(TARGET_TITLE);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SECOND_TITLE);
+  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText('精锐火矛兵＋精锐高丽战车／折木劲弩手');
+  await expect(tabs.nth(3).locator('.formation-tab-title')).toHaveText('折木长戟兵＋折木精锐掷矛手');
   await expect(page.locator(`#formation-tab-${TARGET_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${TARGET_ID}`);
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${TARGET_ID}`);
@@ -168,6 +170,8 @@ test('高丽战车旧锚点单向落地、中性入口、两签切换与 49 字�
   await expect(page.locator(`#formation-${SECOND_ID}`)).toHaveText(SECOND_TITLE);
   await expect(page.locator('.fm-weakness-text')).toHaveText(SECOND_WEAKNESS);
   await expect(page.locator(`#formation-${SECOND_ID}-support-building-235`)).toHaveAttribute('href', '#/building/235?civ=Koreans');
+  await expect(page.locator(`#formation-${SECOND_ID}-support-tech-486`)).toHaveAttribute('href', '#/tech/486?civ=Koreans');
+  await expect(page.locator(`#formation-${SECOND_ID}-support-tech-486`)).toContainText('邑城');
   await tabs.nth(0).click();
   await expect(page).toHaveURL(TARGET_TAB_URL);
   await expectTargetCard(page);

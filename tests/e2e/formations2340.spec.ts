@@ -410,6 +410,51 @@ test('第 2 批日本高金同档双选与高棉断金同档双选三档联动',
   await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('第 3 批阿兹特克均衡重投居中、凯尔特高金双选与越南高金三档联动', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+  await openHash('/formations?civ=Aztecs&age=4', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.locator('[data-testid^="fm-tier-card-"]')).toHaveCount(3);
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('fm-tier-card-balanced').click();
+  await expect(page).toHaveURL(/route=aztecs-pikeman-so-jaguar-skirmisher/);
+  await expect(page).not.toHaveURL(/pick=/);
+  await expect(page.getByTestId('fm-roster-qty-358')).toContainText('12 名');
+  await expect(page.getByTestId('fm-roster-qty-588')).toContainText('6 名');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('12 名');
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/route=aztecs-pikeman-so-jaguar-skirmisher&pick=726\.6/);
+  await expect(page.getByTestId('fm-roster-qty-726')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('15 名');
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(/route=aztecs-pikeman-skirmisher-zero-gold/);
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+
+  await openHash('/formations?civ=Celts&age=4', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'dark' });
+  await page.getByTestId('fm-tier-card-high').click();
+  await expect(page).toHaveURL(/route=celts-champion-siege-push/);
+  await expect(page.getByTestId('fm-roster-qty-567')).toContainText('16 名');
+  await expect(page.getByTestId('fm-roster-qty-588')).toContainText('6 名');
+  await expect(page.getByTestId('fm-roster-qty-542')).toContainText('8 名');
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/route=celts-champion-siege-push&pick=567\.548\.588/);
+  await expect(page.getByTestId('fm-roster-qty-567')).toContainText('22 名');
+  await expect(page.getByTestId('fm-roster-qty-548')).toContainText('3 名');
+  await expect(page.getByTestId('fm-roster-qty-588')).toContainText('5 名');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+
+  await openHash('/formations?civ=Vietnamese&age=4', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'light' });
+  await page.getByTestId('fm-tier-card-high').click();
+  await expect(page).toHaveURL(/route=vietnamese-elephant-rattan-arbalester/);
+  await expect(page.getByTestId('fm-roster-qty-1134')).toContainText('10 名');
+  await expect(page.getByTestId('fm-roster-qty-1131')).toContainText('20 名');
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/route=vietnamese-elephant-rattan-arbalester&pick=492/);
+  await expect(page.getByTestId('fm-roster-qty-1134')).toContainText('10 名');
+  await expect(page.getByTestId('fm-roster-qty-492')).toContainText('20 名');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('旧 k、tier、roster 静默剥离且与真实坏参隔离', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   await openHash('/formations?civ=Chinese&age=4&k=2&tier=high&roster=559:10,546:8,331:12', { ready: '[data-testid="fm-gold-tiers-panel"]' });

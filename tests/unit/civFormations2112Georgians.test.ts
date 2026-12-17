@@ -67,10 +67,26 @@ describe('Georgians monaspa field formation weakness', () => {
     expect(georgians.routes.map((route) => route.id)).toEqual([
       'monaspa-towers',
       'georgians-monaspa-field',
+      'georgians-cavalry-so-ranged',
+      'georgians-halberdier-hussar-zero-gold',
       'georgians-feudal-scouts',
       'georgians-castle-knights',
     ]);
-    expect(georgians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(georgians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+    const high = georgians.routes[2]!;
+    const low = georgians.routes[3]!;
+    expect([high.goldTier, high.techs, high.units]).toEqual([
+      'high',
+      [924],
+      {
+        core: [],
+        choices: [
+          [441, 588, 474],
+          [1805, 588, 6],
+        ],
+      },
+    ]);
+    expect([low.goldTier, low.techs, low.units]).toEqual(['low', [924], { core: [359, 441] }]);
     expect(towers).toEqual(BASELINE_TOWERS);
     expect(field).toEqual({
       id: FIELD_ID,
@@ -84,7 +100,7 @@ describe('Georgians monaspa field formation weakness', () => {
       playbook: 'imperial-main-force',
       when: '保住已有骑士，城堡能连续出兵、能集结时改莫纳斯帕。缺城堡别预支人口减免，翼骑配重骑射是另一整组，怕枪阵分割。',
       goldTier: 'balanced',
-});
+    });
     expect(FIELD_WEAKNESS).toHaveLength(55);
     expect(formationLineup(field)).toEqual([1805]);
   });

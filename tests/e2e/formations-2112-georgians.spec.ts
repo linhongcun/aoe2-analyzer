@@ -60,11 +60,13 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
   return { duel, production };
 }
 
+const TAB_TITLES = ['精锐莫纳斯帕＋箭塔', FIELD_TITLE, '翼骑兵＋重投＋重装骑射手／莫纳斯帕＋重投＋精矛', '长戟兵＋阿兹瑙里翼骑兵'] as const;
+
 async function expectTabOrder(page: Page): Promise<void> {
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(2);
-  for (const [index, route] of ROUTES.entries()) {
-    await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
+  await expect(tabs).toHaveCount(4);
+  for (const [index, title] of TAB_TITLES.entries()) {
+    await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(title);
   }
 }
 

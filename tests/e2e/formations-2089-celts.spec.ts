@@ -58,9 +58,11 @@ async function expectCeltsFirstCard(page: Page) {
   const result = page.getByTestId('formations-result');
   await expect(result).toBeVisible();
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(4);
   await expect(page.locator(`#formation-tab-${ROUTE_ID}`)).toContainText('长戟兵＋重型投石车／重型弩炮');
   await expect(page.locator(`#formation-tab-${SECOND_ROUTE_ID}`)).toContainText('精锐靛蓝突袭者＋精锐掷矛手');
+  await expect(page.locator('#formation-tab-celts-champion-siege-push')).toContainText('冠军剑士＋狂暴重投＋狂暴重弩炮／重冲＋重投');
+  await expect(page.locator('#formation-tab-celts-halberdier-skirmisher-zero-gold')).toContainText('长戟兵＋精锐掷矛手');
   await expect(result.locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
   await expect(page.locator(`#formation-tab-${ROUTE_ID}`)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-tab-${SECOND_ROUTE_ID}`)).toHaveAttribute('aria-selected', 'false');

@@ -78,10 +78,26 @@ describe('Cumans kipchak formation update and hold-point addition', () => {
       'cumans-hussar-kipchak',
       'cumans-paladin-skirmisher',
       'cumans-halberdier-kipchak',
+      'cumans-paladin-kipchak-so',
+      'cumans-halberdier-trash-zero-gold',
       'cumans-feudal-scouts',
       'cumans-castle-knights',
     ]);
-    expect(cumans.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(cumans.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
+    const high = cumans.routes[3]!;
+    const low = cumans.routes[4]!;
+    expect([high.goldTier, high.techs, high.units]).toEqual([
+      'high',
+      undefined,
+      {
+        core: [],
+        choices: [
+          [569, 1233],
+          [569, 588, 1233],
+        ],
+      },
+    ]);
+    expect([low.goldTier, low.techs, low.units]).toEqual(['low', undefined, { core: [359], choices: [[441], [6]] }]);
     expect(hussar).toEqual({
       id: HUSSAR_ID,
       title: '高速翼骑兵＋精锐钦察',
@@ -92,7 +108,7 @@ describe('Cumans kipchak formation update and hold-point addition', () => {
       playbook: 'imperial-main-force',
       when: '城堡和退路俱有才用钦察接替原后排，翼骑转场。重骑封退路改长戟，缺城堡先沿靶场骑射，别按满护腕算射程。',
       goldTier: 'balanced',
-});
+    });
     expect(paladin).toEqual({
       id: PALADIN_ID,
       title: '高速游侠＋精锐掷矛手',
@@ -103,7 +119,7 @@ describe('Cumans kipchak formation update and hold-point addition', () => {
       playbook: 'imperial-main-force',
       reviewIssue: 2131,
       goldTier: 'balanced',
-});
+    });
     expect(halberdier).toEqual({
       id: HALBERDIER_ID,
       title: HALBERDIER_TITLE,
@@ -114,7 +130,7 @@ describe('Cumans kipchak formation update and hold-point addition', () => {
       playbook: 'imperial-main-force',
       reviewIssue: 2131,
       goldTier: 'balanced',
-});
+    });
     expect([HUSSAR_WEAKNESS, HALBERDIER_TITLE, HALBERDIER_WEAKNESS].map((text) => text.length)).toEqual([48, 13, 45]);
     expect(formationWeaknessLock[HUSSAR_ID]).toBe(HUSSAR_WEAKNESS);
     expect(formationWeaknessLock[HALBERDIER_ID]).toBe(HALBERDIER_WEAKNESS);
