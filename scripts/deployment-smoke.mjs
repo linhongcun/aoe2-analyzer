@@ -121,11 +121,13 @@ export async function checkSite({ site, version, commit, features = [], diagnost
       await solveFreeBuild('v=1&civ=Franks&map=arabia&bld=101:2&prod=83:109:1,38:101:2');
       await check(page.locator('[data-testid="sandbox-map-strategy"]')).toBeVisible();
 
-      // B. 自由推演 3 键操作栏与单方案一键送入 #/duel（无旧模式切换 tablist，保留方案阅读双页签）
+      // B. 自由推演 3 键操作栏与单方案一键送入 #/duel（无旧模式切换 tablist，保留方案阅读三页签）
       await check(page.getByRole('tablist', { name: '沙盘推演模式' })).toHaveCount(0);
-      await check(page.getByRole('tablist', { name: '方案阅读视图' })).toBeVisible();
+      await check(page.getByRole('tablist', { name: '结果阅读方式' })).toBeVisible();
       await check(page.locator('[data-testid="cbo-lock-ab"]')).toHaveCount(0);
       await check(page.locator('.cbo-actions button')).toHaveCount(3);
+      await page.locator('[data-testid="sbx-summary-toggle"]').click();
+      await check(page.locator('[data-testid="sbx-ms-last_unit"]')).toBeVisible();
       await page.locator('[data-testid="sbx-ms-last_unit"]').click();
       await page.locator('[data-testid="cbo-steady-duel-btn"]').click();
       await check(page.locator('[data-testid="sde-modal"]')).toBeVisible();
