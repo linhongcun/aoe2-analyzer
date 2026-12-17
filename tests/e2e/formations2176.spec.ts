@@ -160,7 +160,7 @@ test('同代标签键盘循环、切组独立重算、分享刷新与双工具�
   await openHash('/formations?civ=Armenians&age=4', { ready: `#formation-${ARMENIAN_ROUTE}` });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(3);
   await expect(page.locator(`#formation-tab-${ARMENIAN_ROUTE}`)).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator(`#formation-tab-${ARMENIAN_ROUTE}`)).toHaveAttribute('aria-controls', `formation-panel-${ARMENIAN_ROUTE}`);
 

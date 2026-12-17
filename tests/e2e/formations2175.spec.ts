@@ -79,7 +79,7 @@ test('S0–S8 状态机、旧地址单向兼容、?tab=formations 保留具体�
   await openHash('/formations?civ=Armenians&age=4', { ready: '[data-testid="formations-result"]' });
   await expect(page).toHaveURL(/#\/formations\?civ=Armenians&age=4$/);
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(3);
   await expect(page.locator('.formation-weakness')).toContainText('核心短板');
   await expect(page.locator('.formation-weakness')).toContainText(armeniansRoutes[0]!.weakness);
   await tabs.first().focus();
