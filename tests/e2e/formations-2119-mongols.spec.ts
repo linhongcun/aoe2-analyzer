@@ -7,13 +7,16 @@ import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers
 
 const MANGUDAI_ID = 'mongols-mangudai-steppe-siege';
 const ZERO_CASTLE_ID = 'mongols-hca-zero-castle';
+const LOW_ID = 'mongols-pikeman-hussar-zero-gold';
 const MANGUDAI_ROUTE = `/formations?civ=Mongols&route=${MANGUDAI_ID}`;
 const MANGUDAI_TAB_URL = new RegExp(`#\\/formations\\?civ=Mongols&age=4&route=${MANGUDAI_ID}$`);
 const ZERO_CASTLE_TAB_URL = new RegExp(`#\\/formations\\?civ=Mongols&age=4&route=${ZERO_CASTLE_ID}$`);
 const MANGUDAI_TITLE = '精锐蒙古突骑＋翼骑兵／精锐草原枪兵＋操练攻城器';
 const ZERO_CASTLE_TITLE = '重装骑射手＋精锐草原枪兵／翼骑兵';
+const LOW_TITLE = '长枪兵＋高血翼骑兵／精锐掷矛手';
 const MANGUDAI_WEAKNESS = '突骑耗金、占城堡队列，缺射手锁甲。能拉扯就保突骑，拆防再补重冲或重投。操练须在城堡研究，默认测算不带攻城器';
 const ZERO_CASTLE_WEAKNESS = '枪弓堵路难展开时，有重装骑射和余金可用草原枪护卫。没建城堡不能研究征招和操练，拆防可补移速较慢的普通重冲';
+const LOW_WEAKNESS = '缺长戟与骑兵钢甲，首选纯近战怕强弓；免金仅指训练 0 金，升级费另计';
 const SIEGE_UNIT_IDS = ['35', '36', '279', '542', '548', '588', '331', '1709'];
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
@@ -54,6 +57,25 @@ const ROUTES = [
       { unit: 1372, building: 101, count: '1' },
     ],
     productionRowsRaw: '474:87:1,1372:101:1',
+  },
+  {
+    id: LOW_ID,
+    title: LOW_TITLE,
+    weakness: LOW_WEAKNESS,
+    units: [
+      { id: 358, zh: '长枪兵' },
+      { id: 441, zh: '翼骑兵' },
+      { id: 6, zh: '精锐掷矛手' },
+    ],
+    duelRows: [
+      { uid: '358', qty: '15' },
+      { uid: '441', qty: '15' },
+    ],
+    productionRows: [
+      { unit: 358, building: 12, count: '1' },
+      { unit: 441, building: 101, count: '1' },
+    ],
+    productionRowsRaw: '358:12:1,441:101:1',
   },
 ] as const;
 
@@ -134,9 +156,10 @@ async function expectRouteCard(page: Page, route: MongolsRoute): Promise<void> {
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(3);
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(MANGUDAI_TITLE);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(ZERO_CASTLE_TITLE);
+  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText(LOW_TITLE);
   await expect(page.locator(`#formation-tab-${route.id}`)).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toHaveAttribute('id', `formation-panel-${route.id}`);
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${route.id}`);
@@ -199,7 +222,7 @@ async function expectDefaultProductionControls(page: Page, route: MongolsRoute):
   expect(rowUnits.filter((id) => SIEGE_UNIT_IDS.includes(id))).toEqual([]);
 }
 
-test('蒙古两条旧锚点单向 replace、中性入口、两签切换与逐字短板', async ({ page, openHash }) => {
+test('蒙古三条锚点单向 replace、中性入口、三签切换与逐字短板', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   const viewport = { width: 1280, height: 900 };
   for (const route of ROUTES) {
@@ -225,19 +248,22 @@ test('蒙古两条旧锚点单向 replace、中性入口、两签切换与逐字
   await tabs.nth(1).click();
   await expect(page).toHaveURL(ZERO_CASTLE_TAB_URL);
   await expectRouteCard(page, ROUTES[1]);
+  await tabs.nth(2).click();
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Mongols&age=4&route=${LOW_ID}$`));
+  await expectRouteCard(page, ROUTES[2]);
   await tabs.nth(0).click();
   await expect(page).toHaveURL(MANGUDAI_TAB_URL);
   await expectRouteCard(page, ROUTES[0]);
 });
 
-test('蒙古共现翼骑兵与草原枪兵在双卡分别往返独立精确回焦', async ({ page, openHash }) => {
+test('蒙古共现前排与远程分支在三卡分别往返独立精确回焦', async ({ page, openHash }) => {
   test.setTimeout(300_000);
   const viewport = { width: 1280, height: 900 };
   for (const route of ROUTES) {
     await openHash(`/formations?civ=Mongols&route=${route.id}`, { ready: `#formation-${route.id}`, viewport, theme: 'light' });
     await expectRouteCard(page, route);
-    const activeUnit = route.id === MANGUDAI_ID ? { id: 441, zh: '翼骑兵' } : { id: 1372, zh: '精锐草原枪兵' };
-    const alternateUnit = route.id === MANGUDAI_ID ? { id: 1372, zh: '精锐草原枪兵' } : { id: 441, zh: '翼骑兵' };
+    const activeUnit = route.id === ZERO_CASTLE_ID ? { id: 1372, zh: '精锐草原枪兵' } : { id: 441, zh: '翼骑兵' };
+    const alternateUnit = route.id === MANGUDAI_ID ? { id: 1372, zh: '精锐草原枪兵' } : route.id === ZERO_CASTLE_ID ? { id: 441, zh: '翼骑兵' } : { id: 6, zh: '精锐掷矛手' };
     await expectEntityRoundTrip(page, route, activeUnit);
     await expect(page.locator(`#formation-${route.id}-roster-unit-${alternateUnit.id}`)).toHaveCount(0);
     await page.getByTestId('fm-choice-1').click();
@@ -246,7 +272,7 @@ test('蒙古共现翼骑兵与草原枪兵在双卡分别往返独立精确回�
   }
 });
 
-test('蒙古两卡双工具默认带入方案一且均不预装攻城器', async ({ page, openHash }) => {
+test('蒙古三卡双工具默认带入方案一且均不预装攻城器', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   for (const route of ROUTES) {
     await openHash(`/formations?civ=Mongols&route=${route.id}&kind=rush&eg=1`, {

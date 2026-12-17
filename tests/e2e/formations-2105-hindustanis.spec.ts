@@ -58,6 +58,20 @@ const ROUTES = [
     defaultCount: 1,
     mainHeading: '现在出什么 · 必配主力',
   },
+  {
+    id: 'hindustanis-pikeman-trash-zero-gold',
+    title: '长枪兵＋翼骑兵／精锐掷矛手',
+    age: '帝王时代',
+    weakness: '缺长戟与步兵钢甲，首选纯近战怕强弓；免金仅指训练 0 金，升级费另计',
+    units: [
+      { id: 358, zh: '长枪兵' },
+      { id: 441, zh: '翼骑兵' },
+      { id: 6, zh: '精锐掷矛手' },
+    ],
+    choiceCount: 2,
+    defaultCount: 1,
+    mainHeading: '现在出什么 · 必配主力',
+  },
 ] as const;
 type HindustaniRoute = (typeof ROUTES)[number];
 const ESCORT = ROUTES[2];
@@ -148,7 +162,7 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
 
 async function expectTabOrder(page: Page): Promise<void> {
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(3);
+  await expect(tabs).toHaveCount(4);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
   }
@@ -169,7 +183,7 @@ async function expectRouteCard(page: Page, route: HindustaniRoute): Promise<void
   const choices = panel.locator('.fm-choice-inline .ux-choice');
   await expect(choices).toHaveCount(route.choiceCount);
   const activeUnits = route.id === HANDCANNON_ID ? [...route.units] : route.id === CAMEL_GHULAM_ID ? [route.units[0]] : [route.units[0], route.units[1]];
-  if (route.id === CAMEL_GHULAM_ID || route.id === ESCORT_ID) {
+  if (route.id !== HANDCANNON_ID) {
     await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
     await expect(choices.nth(0)).toContainText(route.id === CAMEL_GHULAM_ID ? route.units[0].zh : route.units[1].zh);
     await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
@@ -186,6 +200,10 @@ async function expectRouteCard(page: Page, route: HindustaniRoute): Promise<void
   await expect(panel.locator('#fm-duel')).toBeDisabled();
   expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);
+  if (route.id === HANDCANNON_ID) {
+    await expect(panel.locator(`#formation-${route.id}-support-tech-507`)).toHaveAttribute('href', '#/tech/507?civ=Hindustanis');
+    await expect(panel.locator(`#formation-${route.id}-support-tech-507`)).toContainText('印度火铳');
+  }
   const unlockGate = panel.locator('[data-testid="fm-unlock-gate-card"]');
   const unlockGateCount = await unlockGate.count();
   expect(unlockGateCount).toBeLessThanOrEqual(1);
@@ -285,7 +303,7 @@ async function expectRecoveredCamelRows(page: Page): Promise<void> {
   await expect(page.locator('#duel [role="alert"]')).toHaveCount(0);
 }
 
-test('印度斯坦三锚点单向落地、中性入口、三签顺序与三张卡默认标记数量', async ({ page, openHash }) => {
+test('印度斯坦四锚点单向落地、中性入口、四签顺序与四张卡默认标记数量', async ({ page, openHash }) => {
   test.setTimeout(240_000);
   const viewport = { width: 1280, height: 900 };
   await openHash('/about-data', { ready: '#about-data .src-table', viewport, theme: 'light' });
@@ -314,6 +332,9 @@ test('印度斯坦三锚点单向落地、中性入口、三签顺序与三张�
   await expect(page).toHaveURL(ESCORT_TAB_URL);
   await expectRouteCard(page, ESCORT);
   await expect(ESCORT.weakness).toHaveLength(43);
+  await tabs.nth(3).click();
+  await expect(page).toHaveURL(tabRoutePattern(ROUTES[3].id));
+  await expectRouteCard(page, ROUTES[3]);
 });
 
 test('印度斯坦跨卡同名单位资料后退均精准回焦本卡实体且动作链接无污染', async ({ page, openHash }) => {
@@ -503,7 +524,7 @@ test.describe('印度斯坦阵容读取失败恢复', () => {
   });
 });
 
-test('印度斯坦三卡七组断点浅深主题完整排版、零横溢、数字零折行与热区无遮挡', async ({ page, openHash }) => {
+test('印度斯坦四卡七组断点浅深主题完整排版、零横溢、数字零折行与热区无遮挡', async ({ page, openHash }) => {
   test.setTimeout(600_000);
   for (const width of MATRIX_WIDTHS) {
     for (const theme of THEMES) {

@@ -19,7 +19,7 @@ const catalog = { core: CORE, trees: treesJson as unknown as Trees };
 function requireGothsRoute() {
   const goths = civFormationContent.find((entry) => entry.civ === CIV);
   const route = goths?.routes[0];
-  if (!goths || !route || goths.routes.length !== 3) throw new Error('missing Goths formation route');
+  if (!goths || !route || goths.routes.length !== 4) throw new Error('missing Goths formation route');
   return { goths, route };
 }
 
@@ -59,12 +59,13 @@ function expectMixed(view: FormationRouteView) {
 describe('Goths huskarl escort formation', () => {
   it('locks the single formal route, exact copy, choices and default lineup', () => {
     const { goths, route } = requireGothsRoute();
-    expect(goths.routes.map((item) => item.id)).toEqual(['goths-huskarl-halberdier', 'goths-feudal-men-at-arms', 'goths-castle-long-swordsmen']);
+    expect(goths.routes.map((item) => item.id)).toEqual(['goths-huskarl-halberdier', 'goths-halberdier-skirmisher-zero-gold', 'goths-feudal-men-at-arms', 'goths-castle-long-swordsmen']);
     expect(route).toEqual({
       id: ROUTE_ID,
       title: TITLE,
       age: 4,
       units: { core: [761], choices: [[359], [567]] },
+      techs: [16, 457],
       weakness: WEAKNESS,
       playbook: 'imperial-main-force',
       when: '从城堡版转兵营版先研无政府，精锐另升。长戟挡骑，敌剑士多、金够才换冠军。两兵若同营会排队，炮不在默认组。',
@@ -72,7 +73,9 @@ describe('Goths huskarl escort formation', () => {
       choiceGoldTiers: ['balanced', 'high'],
 });
     expect([TITLE, WEAKNESS].map((text) => text.length)).toEqual([14, 58]);
-    expect([route.candidate, route.techs, route.buildings]).toEqual([undefined, undefined, undefined]);
+    expect([route.candidate, route.techs, route.buildings]).toEqual([undefined, [16, 457], undefined]);
+    const low = goths.routes[1]!;
+    expect([low.id, low.units, low.techs, low.reviewIssue, low.goldTier, low.choiceGoldTiers]).toEqual(['goths-halberdier-skirmisher-zero-gold', { core: [359, 6] }, undefined, 2358, 'low', undefined]);
     expect(formationLineup(route)).toEqual([761, 359]);
   });
 
@@ -84,7 +87,10 @@ describe('Goths huskarl escort formation', () => {
       [{ id: 359, zh: '长戟兵', href: '/unit/359?civ=Goths' }],
       [{ id: 567, zh: '冠军剑士', href: '/unit/567?civ=Goths' }],
     ]);
-    expect(view.supportEntities).toEqual([]);
+    expect(view.supportEntities).toEqual([
+      { id: 16, kind: 'tech', zh: '无政府', href: '/tech/16?civ=Goths', unavailable: false },
+      { id: 457, kind: 'tech', zh: '井喷', href: '/tech/457?civ=Goths', unavailable: false },
+    ]);
     expect(view.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
   });
 

@@ -453,11 +453,11 @@ test('阵容单路线、无路线与无效路线 POP 恢复早停且不拖强制
     { width: 390, height: 844 },
   ]) {
     await sourceSearchRoundTrip(page, {
-      hash: '/formations?civ=Goths&route=goths-huskarl-halberdier',
+      hash: '/formations?civ=Franks&age=3&route=franks-castle-knights',
       ready: '[data-testid="formation-route-panel"]',
       scroll: 240,
       viewport,
-      url: /#\/formations\?civ=Goths&route=goths-huskarl-halberdier/,
+      url: /#\/formations\?civ=Franks&age=3&route=franks-castle-knights/,
       trigger: 'header.topbar .searchbtn',
     });
     expect(await page.locator('[role="tablist"]').count()).toBe(0);

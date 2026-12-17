@@ -7,6 +7,7 @@ import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers
 
 const ROUTE_ID = 'huns-hussar-hca';
 const FIRST_ROUTE_ID = 'huns-paladin-hca';
+const LOW_ROUTE_ID = 'huns-halberdier-hussar-zero-gold';
 const DIRECT_ROUTE = `/formations?civ=Huns&route=${ROUTE_ID}`;
 const WEAKNESS = '翼骑正面弱于重骑，骑射仍耗金。拆塔可选重型冲车或巨投。城堡可出答刺罕骑兵，研究掠夺者后马厩也能出，精锐另升';
 const FIRST_WEAKNESS = '双金线路持续黄金消耗高且无草原枪兵';
@@ -92,9 +93,10 @@ test('匈奴翼骑线新旧入口单向落地、双骑射线切换与 53 字短�
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Huns&route=${ROUTE_ID}$`));
       const result = page.getByTestId('formations-result');
       const tabs = result.getByRole('tab');
-      await expect(tabs).toHaveCount(2);
+      await expect(tabs).toHaveCount(3);
       await expect(tabs.nth(0)).toContainText('游侠＋折价重装骑射手');
       await expect(tabs.nth(1)).toContainText('翼骑兵＋折价重装骑射手');
+      await expect(tabs.nth(2)).toContainText('长戟兵＋翼骑兵／精锐掷矛手');
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(result.locator('[data-testid="formation-route-panel"] [aria-current="step"]')).toContainText('帝王时代');
       await expect(result.locator('[data-testid="formation-route-panel"] .fm-pill-candidate')).toHaveCount(0);
@@ -104,6 +106,12 @@ test('匈奴翼骑线新旧入口单向落地、双骑射线切换与 53 字短�
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('游侠＋折价重装骑射手');
       await expect(page.locator('.fm-weakness-text')).toHaveText(FIRST_WEAKNESS);
+
+      await tabs.nth(2).click();
+      await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Huns&age=4&route=${LOW_ROUTE_ID}$`));
+      await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator(`#formation-${LOW_ROUTE_ID}`)).toHaveText('长戟兵＋翼骑兵／精锐掷矛手');
+      await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
 
       await tabs.nth(1).click();
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Huns&age=4&route=${ROUTE_ID}$`));

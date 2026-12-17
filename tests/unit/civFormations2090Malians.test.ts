@@ -11,6 +11,7 @@ import { legacyFormationRoutes } from './legacyFormations';
 
 const ROUTE_ID = 'malians-light-cavalry-gbeto';
 const SECOND_ROUTE_ID = 'malians-farimba-cav-champ-field';
+const LOW_ROUTE_ID = 'malians-pikeman-light-cavalry-zero-gold';
 const TITLE = '精锐飞刀女兵配轻型骑兵或冠军剑士';
 const WEAKNESS = '轻骑怕长戟，适合侧袭。遇长戟护弓，步兵升级齐、有余金可换冠军守线，别追骑射。攻城器按需另补。';
 const SECOND_TITLE = '死士骑兵／冠军剑士';
@@ -80,6 +81,7 @@ describe('Malians gbeto formation partner choices', () => {
     expect(malians.routes.map((route) => route.id)).toEqual([
       'malians-light-cavalry-gbeto',
       'malians-farimba-cav-champ-field',
+      'malians-pikeman-light-cavalry-zero-gold',
       'malians-feudal-men-at-arms',
       'malians-castle-long-swordsmen',
     ]);
@@ -108,6 +110,8 @@ describe('Malians gbeto formation partner choices', () => {
       goldTier: 'high',
       choiceGoldTiers: ['high', 'balanced'],
 });
+    const low = malians.routes[2]!;
+    expect([low.id, low.units, low.techs, low.reviewIssue, low.goldTier, low.choiceGoldTiers]).toEqual([LOW_ROUTE_ID, { core: [358, 546] }, [577], 2358, 'low', undefined]);
 
     const { gbetoView, farimbaView } = await requireMaliansViews();
     expect([gbetoView.unavailable, farimbaView.unavailable]).toEqual([false, false]);

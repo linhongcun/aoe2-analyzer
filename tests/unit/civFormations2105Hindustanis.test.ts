@@ -27,6 +27,7 @@ const BASELINE_ROUTES: CivFormationRoute[] = [
     title: '火枪手＋翼骑兵＋手推炮',
     age: 4,
     units: { core: [5, 441, 36] },
+    techs: [507],
     weakness: HANDCANNON_WEAKNESS,
 
     playbook: 'imperial-main-force',
@@ -91,10 +92,11 @@ describe('Hindustanis ghulam escort formation', () => {
       'hindustani-handcannon-hussar',
       'hindustani-camel-ghulam-field',
       'hindustani-ghulam-escort',
+      'hindustanis-pikeman-trash-zero-gold',
       'hindustanis-feudal-scouts',
       'hindustanis-castle-camels',
     ]);
-    expect(hindustanis.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(hindustanis.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(handcannon).toEqual(BASELINE_ROUTES[0]);
     expect(camelGhulam).toEqual(BASELINE_ROUTES[1]);
     expect(escort).toEqual({
@@ -112,6 +114,8 @@ describe('Hindustanis ghulam escort formation', () => {
     expect('candidate' in escort).toBe(false);
     expect('buildings' in escort).toBe(false);
     expect('techs' in escort).toBe(false);
+    const low = hindustanis.routes[3]!;
+    expect([low.id, low.units, low.techs, low.reviewIssue, low.goldTier, low.choiceGoldTiers]).toEqual(['hindustanis-pikeman-trash-zero-gold', { core: [358], choices: [[441], [6]] }, undefined, 2358, 'low', undefined]);
   });
 
   it('locks appended-route unit detail links and mixed-choice presentation facts', async () => {
@@ -131,6 +135,7 @@ describe('Hindustanis ghulam escort formation', () => {
 
   it('decodes route one as handcannon,hussar and bombard-cannon mixed duel plus chemistry production', async () => {
     const { handcannon } = await requireViews();
+    expect(handcannon.supportEntities).toEqual([{ id: 507, kind: 'tech', zh: '印度火铳', href: '/tech/507?civ=Hindustanis', unavailable: false }]);
     const decoded = decodeMixed(handcannon);
     expect(decoded.input.a.civ).toBe('Hindustanis');
     expect(decoded.input.a.age).toBe('4');
