@@ -9,10 +9,16 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 const CIV = 'Lithuanians';
 const LEITIS_ID = 'lithuanians-leitis-skirmisher';
 const HC_ID = 'lithuanians-winged-hussar-handcannon';
+const HIGH_ID = 'lithuanians-leitis-handcannon';
+const LOW_ID = 'lithuanians-halberdier-skirmisher-zero-gold';
 const LEITIS_TITLE = '精锐烈堤司配精锐掷矛手或长戟兵';
 const HC_TITLE = '波兰翼骑兵＋火枪手';
 const LEITIS_WEAKNESS = '弓多留掷矛，纯重骑压线换长戟。烈堤司靠城堡补兵。每件驻守圣物只给骑士系和烈堤司加一攻，最多加四。攻城另补。';
 const HC_WEAKNESS = '波兰翼骑兵不享圣物加攻，忌硬冲长戟护弓。两线不占城堡队列，但每补一名火枪手仍需 50 金，断金只能用存量火枪。';
+const HIGH_TITLE = '精锐烈堤司＋火枪手';
+const LOW_TITLE = '塔盾长戟兵＋塔盾精锐掷矛手';
+const HIGH_WEAKNESS = '烈堤司受城堡产能约束且忌密集长戟；火枪须先研化学';
+const LOW_WEAKNESS = '纯步兵缺机动切攻城器；免金仅指训练 0 金，塔盾与升级费另计';
 const INVALID_AFTER_HALBERDIER = ['47', '199', '200', '201', '211', '212', '219', '437'];
 const HALBERDIER_FULL_TECHS = ['39', '67', '68', '74', '76', '80', '81', '82', '215', '435', '602', '692'];
 const MATRIX = [
@@ -59,8 +65,36 @@ const ROUTES: readonly RouteDef[] = [
       { unit: 5, building: 87, count: '1' },
     ],
   },
+  {
+    id: HIGH_ID,
+    title: HIGH_TITLE,
+    weakness: HIGH_WEAKNESS,
+    rows: [
+      { uid: '1236', qty: '15' },
+      { uid: '5', qty: '15' },
+    ],
+    productionTechs: [47],
+    productionRows: [
+      { unit: 1236, building: 82, count: '1' },
+      { unit: 5, building: 87, count: '1' },
+    ],
+  },
+  {
+    id: LOW_ID,
+    title: LOW_TITLE,
+    weakness: LOW_WEAKNESS,
+    rows: [
+      { uid: '359', qty: '15' },
+      { uid: '6', qty: '15' },
+    ],
+    productionTechs: [],
+    productionRows: [
+      { unit: 359, building: 12, count: '1' },
+      { unit: 6, building: 87, count: '1' },
+    ],
+  },
 ];
-const [LEITIS_ROUTE, HC_ROUTE] = ROUTES;
+const [LEITIS_ROUTE, HC_ROUTE, HIGH_ROUTE, LOW_ROUTE] = ROUTES;
 
 function directRoute(route: RouteDef): string {
   return `/formations?civ=${CIV}&route=${route.id}`;
@@ -206,7 +240,7 @@ async function expectLeitisChoicePanel(page: Page): Promise<void> {
   await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
 }
 
-test('立陶宛原锚点单向 replace、中性入口、双签切换与首卡三单位精确回焦', async ({ page, openHash }) => {
+test('立陶宛原锚点单向 replace、中性入口、四签切换与首卡三单位精确回焦', async ({ page, openHash }) => {
   test.setTimeout(300_000);
   for (const viewport of MATRIX) {
     await openHash('/civs', { ready: '#grid .card', viewport, theme: 'light' });
@@ -226,9 +260,11 @@ test('立陶宛原锚点单向 replace、中性入口、双签切换与首卡三
     await expect(page).toHaveURL(/#\/formations\?civ=Lithuanians&age=4(?:&unlock=\d+)?$/);
     await expectLeitisChoicePanel(page);
     const tabs = page.getByTestId('formations-result').getByRole('tab');
-    await expect(tabs).toHaveCount(2);
+    await expect(tabs).toHaveCount(4);
     await expect(tabs.nth(0)).toContainText(LEITIS_TITLE);
     await expect(tabs.nth(1)).toContainText(HC_TITLE);
+    await expect(tabs.nth(2)).toContainText(HIGH_TITLE);
+    await expect(tabs.nth(3)).toContainText(LOW_TITLE);
     await tabs.nth(1).click();
     await expect(page).toHaveURL(tabUrlPattern(HC_ROUTE));
     await expect(page.locator(`#formation-${HC_ID}`)).toHaveText(HC_TITLE);
@@ -256,6 +292,21 @@ test('立陶宛原锚点单向 replace、中性入口、双签切换与首卡三
       await page.getByTestId('fm-choice-0').click();
       await expect(page).not.toHaveURL(/pick=/);
       expect(await readActionHrefs(page)).toEqual(initialActions);
+
+      await openHash(`${directRoute(HIGH_ROUTE)}&unlock=47`, { ready: `#formation-${HIGH_ID}`, viewport, theme: 'light' });
+      await expect(page.locator(`#formation-${HIGH_ID}`)).toHaveText(HIGH_TITLE);
+      await expect(page.locator('.fm-weakness-text')).toHaveText(HIGH_WEAKNESS);
+      await expect(page.getByTestId('fm-roster-qty-1236')).toContainText('15 名');
+      await expect(page.getByTestId('fm-roster-qty-5')).toContainText('15 名');
+      await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+
+      await page.getByTestId('fm-tier-card-low').click();
+      await expect(page).toHaveURL(tabUrlPattern(LOW_ROUTE));
+      await expect(page.locator(`#formation-${LOW_ID}`)).toHaveText(LOW_TITLE);
+      await expect(page.locator('.fm-weakness-text')).toHaveText(LOW_WEAKNESS);
+      await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+      await expect(page.getByTestId('fm-roster-qty-6')).toContainText('15 名');
+      await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
     }
   }
 });
@@ -395,7 +446,7 @@ test('立陶宛双卡生产默认、首卡手换长戟空科技与次卡化学�
   expectLithuaniansProductionQuery(queryFromHref(secondActions.production), HC_ROUTE);
 });
 
-test('立陶宛双卡双宽双主题 53/55 字短板完整、无横溢且数字不折行', async ({ page, openHash }) => {
+test('立陶宛四卡双宽双主题短板完整、无横溢且数字不折行', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   for (const viewport of MATRIX) {
     for (const theme of ['light', 'dark'] as const) {

@@ -213,15 +213,13 @@ describe('三时代阵容全量合法性与双向链接', () => {
     ).toEqual([
       'saxons-arbalester-guard',
       'vietnamese-halberdier-rattan',
-      'poles-obuch-arbalest',
       'aztecs-eagle-skirmisher',
       'incas-champi-candidate',
-      'japanese-champion-arbalester',
       'gurjaras-camel-elephant-archer',
     ]);
   });
 
-  it('全部 301 个组合单位时代合法、投影就绪、前置链接与双工具解码零缺项', async () => {
+  it('全部 315 个组合单位时代合法、投影就绪、前置链接与双工具解码零缺项', async () => {
     let groupCount = 0;
     const trebuchetRoutes: string[] = [];
     for (const entry of civFormationContent) {
@@ -288,7 +286,7 @@ describe('三时代阵容全量合法性与双向链接', () => {
         }
       }
     }
-    expect(groupCount).toBe(301);
+    expect(groupCount).toBe(315);
     expect(trebuchetRoutes).toHaveLength(12);
   }, 90000);
 

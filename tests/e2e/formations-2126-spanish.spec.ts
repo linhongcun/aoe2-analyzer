@@ -9,6 +9,8 @@ const CONQUISTADOR_ID = 'conquistador-hussar';
 const PALADIN_ID = 'paladin-skirmisher';
 const HANDCANNON_ID = 'handcannon-halberdier';
 const HMC_ID = 'spanish-hmc-hussar';
+const HIGH_ID = 'spanish-paladin-handcannon';
+const LOW_ID = 'spanish-halberdier-skirmisher-zero-gold';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
   {
@@ -72,6 +74,38 @@ const ROUTES = [
       { unit: 441, building: 101, count: '1' },
     ],
     productionRowsText: '2701:87:1,441:101:1',
+    productionTechs: '',
+    productionTechIds: [],
+  },
+  {
+    id: HIGH_ID,
+    title: '游侠＋火枪手',
+    weakness: '双金高耗且忌硬冲密集长戟；火枪须先研化学，拆防另补手推炮',
+    rows: [
+      { uid: '569', qty: '15' },
+      { uid: '5', qty: '15' },
+    ],
+    productionRows: [
+      { unit: 569, building: 101, count: '1' },
+      { unit: 5, building: 87, count: '1' },
+    ],
+    productionRowsText: '569:101:1,5:87:1',
+    productionTechs: '47',
+    productionTechIds: [47],
+  },
+  {
+    id: LOW_ID,
+    title: '长戟兵＋精锐掷矛手',
+    weakness: '纯步兵缺机动切攻城器；免金仅指训练 0 金，升级费另计',
+    rows: [
+      { uid: '359', qty: '15' },
+      { uid: '6', qty: '15' },
+    ],
+    productionRows: [
+      { unit: 359, building: 12, count: '1' },
+      { unit: 6, building: 87, count: '1' },
+    ],
+    productionRowsText: '359:12:1,6:87:1',
     productionTechs: '',
     productionTechIds: [],
   },
@@ -157,7 +191,7 @@ async function expectRouteCard(page: Page, route: SpanishRoute): Promise<void> {
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(4);
+  await expect(tabs).toHaveCount(6);
   for (const [index, item] of ROUTES.entries()) await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(item.title);
   await expect(tabs.nth(ROUTES.findIndex((item) => item.id === route.id))).toHaveAttribute('aria-selected', 'true');
   await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
@@ -211,7 +245,7 @@ async function expectHussarRoundTrip(page: Page, route: SpanishRoute, useTabUrl 
   await expect(entity).toBeFocused({ timeout: 10_000 });
 }
 
-test('西班牙四锚点单向落地、中性入口与四签切换', async ({ page, openHash }) => {
+test('西班牙六锚点单向落地、中性入口与六签切换', async ({ page, openHash }) => {
   test.setTimeout(210_000);
   const viewport = { width: 1280, height: 900 };
   await openHash('/about-data', { ready: '#about-data .src-table', viewport, theme: 'light' });
@@ -233,7 +267,7 @@ test('西班牙四锚点单向落地、中性入口与四签切换', async ({ pa
   await expectRouteCard(page, ROUTES[0]);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  for (const index of [1, 2, 3, 0]) {
+  for (const index of [1, 2, 3, 4, 5, 0]) {
     await tabs.nth(index).click();
     await expect(page).toHaveURL(tabRoutePattern(ROUTES[index]!.id));
     await expectRouteCard(page, ROUTES[index]!);
@@ -260,7 +294,7 @@ test('西班牙共现翼骑兵在征服者卡与骑马弩卡独立回焦且动�
   expect(await readActionHrefs(page)).toEqual(hmcActions);
 });
 
-test('西班牙四卡双工具默认带入逐项精确且仅火枪卡生产带化学', async ({ page, openHash }) => {
+test('西班牙六卡双工具默认带入逐项精确且仅火枪卡生产带化学', async ({ page, openHash }) => {
   test.setTimeout(420_000);
   for (const route of ROUTES) {
     await openHash(`/formations?civ=Spanish&route=${route.id}`, { ready: `#formation-${route.id}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
@@ -297,7 +331,7 @@ test('西班牙四卡双工具默认带入逐项精确且仅火枪卡生产带�
   }
 });
 
-test('西班牙四卡 1280 与 390 双宽浅深主题零横溢且数字零折行', async ({ page, openHash }) => {
+test('西班牙六卡 1280 与 390 双宽浅深主题零横溢且数字零折行', async ({ page, openHash }) => {
   test.setTimeout(360_000);
   for (const route of ROUTES) {
     for (const viewport of [

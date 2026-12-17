@@ -7,6 +7,8 @@ import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, te
 
 const FIRST_ID = 'bohemians-handcannon-halberdier';
 const TARGET_ID = 'bohemians-halberdier-arbalester-artillery';
+const HIGH_ID = 'bohemians-hussite-wagon-handcannon-houfnice';
+const LOW_ID = 'bohemians-halberdier-skirmisher-zero-gold';
 const FIRST_ROUTE = `/formations?civ=Bohemians&route=${FIRST_ID}`;
 const TARGET_ROUTE = `/formations?civ=Bohemians&route=${TARGET_ID}`;
 const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
@@ -18,10 +20,16 @@ const FIRST_TITLE = '火枪手＋长戟兵＋手推炮';
 const TARGET_TITLE = '长戟兵＋劲弩手＋手推炮／榴弹炮';
 const FIRST_WEAKNESS = '火枪、长戟和密集阵地仍怕范围伤害，炮兵要主动处理共同威胁';
 const TARGET_WEAKNESS = '强弓压住火枪且已有弓线时再换劲弩。留出展开空间，少量配炮并控火。预填量不是配比，比较时核对炮种和行序';
+const HIGH_TITLE = '精锐胡斯派战车＋火枪手＋榴弹炮';
+const LOW_TITLE = '长戟兵＋精锐掷矛手';
+const HIGH_WEAKNESS = '战车受城堡产能约束且推进偏慢；榴弹炮与火枪须先研化学，防多线绕袭';
+const LOW_WEAKNESS = '纯步兵缺机动切攻城器；免金仅指训练 0 金，升级费另计';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTES = [
   { id: FIRST_ID, title: FIRST_TITLE, weakness: FIRST_WEAKNESS },
   { id: TARGET_ID, title: TARGET_TITLE, weakness: TARGET_WEAKNESS },
+  { id: HIGH_ID, title: HIGH_TITLE, weakness: HIGH_WEAKNESS },
+  { id: LOW_ID, title: LOW_TITLE, weakness: LOW_WEAKNESS },
 ] as const;
 
 function routePattern(routeId: string): RegExp {
@@ -128,7 +136,7 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
 
 async function expectTabOrder(page: Page): Promise<void> {
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(4);
   for (const [index, route] of ROUTES.entries()) {
     await expect(tabs.nth(index).locator('.formation-tab-title')).toHaveText(route.title);
   }
@@ -138,7 +146,7 @@ async function expectRouteCard(page: Page, routeId: string): Promise<void> {
   await expectTabOrder(page);
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
-  const route = routeId === FIRST_ID ? ROUTES[0] : ROUTES[1];
+  const route = ROUTES.find((item) => item.id === routeId)!;
   await expect(result.locator('[role="tab"][aria-selected="true"][tabindex="0"]')).toHaveCount(1);
   await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(page.locator(`#formation-tab-${routeId}`)).toHaveAttribute('aria-selected', 'true');
@@ -146,18 +154,14 @@ async function expectRouteCard(page: Page, routeId: string): Promise<void> {
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${routeId}`);
   await expect(panel.locator(`#formation-${routeId}`)).toHaveText(route.title);
   await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
-  if (routeId === FIRST_ID) {
-    await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
-    await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
-    await expect(panel.locator('.fm-roster-unit-link')).toHaveCount(3);
-  } else {
-    await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
-    const choices = panel.locator('.fm-choice-inline .ux-choice');
-    await expect(choices).toHaveCount(2);
+  await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
+  const choices = panel.locator('.fm-choice-inline .ux-choice');
+  await expect(choices).toHaveCount(routeId === TARGET_ID ? 2 : 0);
+  if (routeId === TARGET_ID) {
     await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
     await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'false');
-    await expect(panel.locator('.fm-roster-unit-link')).toHaveCount(3);
   }
+  await expect(panel.locator('.fm-roster-unit-link')).toHaveCount(routeId === LOW_ID ? 2 : 3);
   await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
   await expect(panel.locator('#fm-duel')).toBeDisabled();
   expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
@@ -213,7 +217,7 @@ async function expectDefaultProductionControls(page: Page, routeId: string): Pro
   }
 }
 
-test('波希米亚两条旧锚点单向落地、中性入口、两签切换与零候选徽标', async ({ page, openHash }) => {
+test('波希米亚四条帝王锚点单向落地、中性入口、四签切换与零候选徽标', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   const viewport = { width: 1280, height: 900 };
   for (const route of ROUTES) {
@@ -242,6 +246,20 @@ test('波希米亚两条旧锚点单向落地、中性入口、两签切换与�
   await tabs.nth(0).click();
   await expect(page).toHaveURL(FIRST_TAB_URL);
   await expectRouteCard(page, FIRST_ID);
+
+  await openHash(`/formations?civ=Bohemians&age=4&route=${HIGH_ID}&unlock=47`, { ready: `#formation-${HIGH_ID}`, viewport, theme: 'light' });
+  await expectRouteCard(page, HIGH_ID);
+  await expect(page.getByTestId('fm-roster-qty-1706')).toContainText('14 名');
+  await expect(page.getByTestId('fm-roster-qty-5')).toContainText('14 名');
+  await expect(page.getByTestId('fm-roster-qty-1709')).toContainText('2 名');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Bohemians&age=4&route=${LOW_ID}$`));
+  await expectRouteCard(page, LOW_ID);
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
 });
 
 test('波希米亚共现单位双卡独立回焦且查看榴弹炮不改默认动作链接', async ({ page, openHash }) => {

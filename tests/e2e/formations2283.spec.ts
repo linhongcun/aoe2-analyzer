@@ -331,12 +331,12 @@ test('单正式路线与候选路线标题只可见一次，隐藏锚点仍可�
   });
   await expectSingleVisibleRouteTitle(page, '精锐近卫军＋长戟兵／冠军剑士', 'formation-goths-huskarl-halberdier');
 
-  await openHash('/formations?civ=Japanese&age=4&route=japanese-champion-arbalester', {
-    ready: '#formation-japanese-champion-arbalester',
+  await openHash('/formations?civ=Saxons&age=4&route=saxons-arbalester-guard', {
+    ready: '#formation-saxons-arbalester-guard',
     viewport: DESKTOP,
     theme: 'light',
   });
-  await expectSingleVisibleRouteTitle(page, '兵营冠军剑士配靶场劲弩手', 'formation-japanese-champion-arbalester');
+  await expectSingleVisibleRouteTitle(page, '劲弩手配长戟兵挡重骑，遇长戟护弓且有金改配精锐瓦兰吉卫队', 'formation-saxons-arbalester-guard');
 });
 
 test('双宽双主题响应式显著压缩、零横溢零折行、44×44 热区与 WCAG 2.1 零违规', async ({ page, openHash }) => {

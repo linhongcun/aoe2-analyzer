@@ -7,6 +7,8 @@ import { expect, expectNoHorizontalOverflow, hashParams, test } from './fixtures
 
 const ROUTE_ID = 'ethiopians-arbalester-halberdier-bbc';
 const SECOND_ROUTE_ID = 'ethiopians-siege-onager-skirmisher';
+const HIGH_ROUTE_ID = 'ethiopians-heavy-camel-siege-onager-skirmisher';
+const LOW_ROUTE_ID = 'ethiopians-halberdier-skirmisher-zero-gold';
 const DIRECT_ROUTE = `/formations?civ=Ethiopians&route=${ROUTE_ID}`;
 const ENEMY_ROUTE = `${DIRECT_ROUTE}&kind=rush&eg=1`;
 const WEAKNESS = '仅长枪升级免费，长戟须付费升级，正面护弓炮。重骑常绕侧可从马厩补重装骆驼追防，城堡研究龙脉后才少受骑乘单位3点伤害';
@@ -87,7 +89,7 @@ function expectEthiopiansProductionQuery(params: URLSearchParams): void {
   expect(decoded.config.techs).not.toContain(575);
 }
 
-test('埃塞俄比亚劲弩长戟手推炮新旧入口单向落地、双路线切换与 57 字短板双宽双主题排版', async ({ page, openHash }) => {
+test('埃塞俄比亚劲弩长戟手推炮新旧入口单向落地、四路线切换与三档排版', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   for (const viewport of MATRIX) {
     for (const theme of THEMES) {
@@ -104,9 +106,11 @@ test('埃塞俄比亚劲弩长戟手推炮新旧入口单向落地、双路线�
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
       const result = page.getByTestId('formations-result');
       const tabs = result.getByRole('tab');
-      await expect(tabs).toHaveCount(2);
+      await expect(tabs).toHaveCount(4);
       await expect(tabs.nth(0)).toContainText('高射速劲弩手＋长戟兵＋扭绞机手推炮');
       await expect(tabs.nth(1)).toContainText('窄口与反高远甲切大溅射重投');
+      await expect(tabs.nth(2)).toContainText('龙脉重装骆驼＋扭绞机重投＋精锐掷矛手');
+      await expect(tabs.nth(3)).toContainText('长戟兵＋精锐掷矛手');
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(result.locator('[data-testid="formation-route-panel"] [aria-current="step"]')).toContainText('帝王时代');
       await expect(result.locator('[data-testid="formation-route-panel"] .fm-pill-candidate')).toHaveCount(0);
@@ -116,6 +120,22 @@ test('埃塞俄比亚劲弩长戟手推炮新旧入口单向落地、双路线�
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${SECOND_ROUTE_ID}`)).toHaveText('窄口与反高远甲切大溅射重投，按需极速弯刀反制敌炮');
       await expect(page.locator('.fm-weakness-text')).toHaveText(SECOND_WEAKNESS);
+
+      if (viewport.width === 1280 && theme === 'light') {
+        await page.getByTestId('fm-tier-card-high').click();
+        await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${HIGH_ROUTE_ID}$`));
+        await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByTestId('fm-roster-qty-330')).toContainText('12 名');
+        await expect(page.getByTestId('fm-roster-qty-588')).toContainText('6 名');
+        await expect(page.getByTestId('fm-roster-qty-6')).toContainText('12 名');
+
+        await page.getByTestId('fm-tier-card-low').click();
+        await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${LOW_ROUTE_ID}$`));
+        await expect(tabs.nth(3)).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+        await expect(page.getByTestId('fm-roster-qty-6')).toContainText('15 名');
+        await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+      }
 
       await tabs.nth(0).click();
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Ethiopians&age=4&route=${ROUTE_ID}(?:&unlock=\\d+)?$`));
