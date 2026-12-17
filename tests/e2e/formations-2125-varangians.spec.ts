@@ -184,12 +184,16 @@ test('瓦兰吉原锚点单向 replace、中性入口、双签切换、养鱼场
     await expect(page.locator(`#formation-${JARL_ID}-support-building-199`)).toHaveAttribute('href', '#/building/199?civ=Varangians');
     await expect(page.locator(`#formation-${JARL_ID}-support-building-199`)).toContainText('养鱼场');
     const tabs = page.getByTestId('formations-result').getByRole('tab');
-    await expect(tabs).toHaveCount(2);
+    await expect(tabs).toHaveCount(4);
     await expect(tabs.nth(0)).toContainText(JARL_TITLE);
     await expect(tabs.nth(1)).toContainText(VG_TITLE);
+    await expect(tabs.nth(2)).toContainText('哥瑟砍精锐瓦兰吉卫队＋文德尔传承重装骑士');
+    await expect(tabs.nth(3)).toContainText('长戟兵＋翼骑兵／精锐掷矛手');
     await tabs.nth(1).click();
     await expect(page).toHaveURL(tabUrlPattern(VG_ROUTE));
     await expectRoutePanel(page, VG_ROUTE);
+    await expect(page.locator(`#formation-${VG_ID}-support-tech-1474`)).toHaveAttribute('href', '#/tech/1474?civ=Varangians');
+    await expect(page.locator(`#formation-${VG_ID}-support-tech-1474`)).toContainText('哥瑟砍');
     await expect(page.locator('.fm-weakness-text')).not.toContainText('1473');
     await expect(page.locator('.fm-weakness-text')).not.toContainText('文德尔传承');
     await tabs.nth(0).click();

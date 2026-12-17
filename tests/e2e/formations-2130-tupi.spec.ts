@@ -26,6 +26,7 @@ const ROUTES = [
       { unit: 359, building: 12, count: '1' },
     ],
     productionRowsText: '2581:82:1,359:12:1',
+    supportTechs: [{ id: 1393, zh: '箭毒' }],
   },
   {
     id: CHAMPI_ID,
@@ -40,6 +41,7 @@ const ROUTES = [
       { unit: 185, building: 87, count: '1' },
     ],
     productionRowsText: '2554:12:1,185:87:1',
+    supportTechs: [{ id: 1392, zh: '卡西克' }],
   },
 ] as const;
 
@@ -123,15 +125,21 @@ async function expectRouteCard(page: Page, route: TupiRoute): Promise<void> {
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(4);
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(ROUTES[0].title);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(ROUTES[1].title);
+  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText('长戟兵＋中投＋精锐黑檀木步弓手／劲弩手／蔷琵黑檀木');
+  await expect(tabs.nth(3).locator('.formation-tab-title')).toHaveText('长戟兵＋投石手／精锐掷矛手');
   await expect(tabs.nth(route.id === BLACKWOOD_ID ? 0 : 1)).toHaveAttribute('aria-selected', 'true');
   await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${route.id}`)).toHaveText(route.title);
   await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
   await expect(panel.locator('.fm-choice-inline .ux-choice')).toHaveCount(0);
   await expect(panel.locator('.fm-weakness-text')).toHaveText(route.weakness);
+  for (const tech of route.supportTechs) {
+    await expect(panel.locator(`#formation-${route.id}-support-tech-${tech.id}`)).toHaveAttribute('href', `#/tech/${tech.id}?civ=Tupi`);
+    await expect(panel.locator(`#formation-${route.id}-support-tech-${tech.id}`)).toContainText(tech.zh);
+  }
   await expect(panel.locator('#fm-duel')).toBeDisabled();
   expect(await panel.locator('#fm-duel').getAttribute('href')).toBeNull();
   await expect(panel.locator('#fm-production-confirm')).toHaveCount(1);

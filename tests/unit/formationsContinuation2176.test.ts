@@ -135,7 +135,7 @@ function zeroConfig(civ: string, age: number, units: readonly number[]) {
 }
 
 describe('续升付费账本全量守门', () => {
-  it('全部 341 组逐组校验自动推导，合法明示条件逐组在付费账内', () => {
+  it('全部 364 组逐组校验自动推导，合法明示条件逐组在付费账内', () => {
     const annotated = civFormationContent.flatMap((entry) =>
       entry.routes.filter((route) => route.priorTechs !== undefined).map((route) => [`${entry.civ}/${route.id}`, route.priorTechs!] as const),
     );
@@ -191,7 +191,7 @@ describe('续升付费账本全量守门', () => {
         }
       }
     }
-    expect(groupCount).toBe(341);
+    expect(groupCount).toBe(364);
   }, 90000);
 
   it('合法明示条件保留差异口径，跨组账外明示不回归', () => {

@@ -101,9 +101,11 @@ test('缅甸冠军掷矛新旧入口单向落地、双路线切换与 55 字短�
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Burmese&route=${ROUTE_ID}$`));
       const result = page.getByTestId('formations-result');
       const tabs = result.getByRole('tab');
-      await expect(tabs).toHaveCount(2);
+      await expect(tabs).toHaveCount(4);
       await expect(tabs.nth(0)).toContainText('精锐象兵＋精锐掷矛手');
       await expect(tabs.nth(1)).toContainText('冠军剑士＋精锐掷矛手');
+      await expect(tabs.nth(2)).toContainText('精锐象兵＋中投＋重型弩炮');
+      await expect(tabs.nth(3)).toContainText('长戟兵＋曼尼普尔翼骑兵');
       await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect(result.locator('[data-testid="formation-route-panel"] [aria-current="step"]')).toContainText('帝王时代');
       await expect(result.locator('[data-testid="formation-route-panel"] .fm-pill-candidate')).toHaveCount(0);
@@ -112,6 +114,10 @@ test('缅甸冠军掷矛新旧入口单向落地、双路线切换与 55 字短�
       await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=Burmese&age=4&route=${FIRST_ROUTE_ID}$`));
       await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator(`#formation-${FIRST_ROUTE_ID}`)).toHaveText('精锐象兵＋精锐掷矛手');
+      await expect(page.locator(`#formation-${FIRST_ROUTE_ID}-support-tech-626`)).toHaveAttribute('href', '#/tech/626?civ=Burmese');
+      await expect(page.locator(`#formation-${FIRST_ROUTE_ID}-support-tech-626`)).toContainText('象轿');
+      await expect(page.locator(`#formation-${FIRST_ROUTE_ID}-support-tech-627`)).toHaveAttribute('href', '#/tech/627?civ=Burmese');
+      await expect(page.locator(`#formation-${FIRST_ROUTE_ID}-support-tech-627`)).toContainText('曼尼普尔马');
       await expect(page.locator('.fm-weakness-text')).toHaveText(FIRST_WEAKNESS);
 
       await tabs.nth(1).click();

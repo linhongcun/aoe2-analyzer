@@ -73,15 +73,22 @@ describe('Tupi blackwood halberdier weakness update', () => {
     expect(tupi.routes.map((route) => route.id)).toEqual([
       'tupi-blackwood-halberdier',
       'tupi-champi-slinger',
+      'tupi-halberdier-onager-blackwood',
+      'tupi-halberdier-slinger-skirmisher-zero-gold',
       'tupi-feudal-archers',
       'tupi-castle-crossbowmen',
     ]);
-    expect(tupi.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(tupi.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+    const high = tupi.routes[2]!;
+    const low = tupi.routes[3]!;
+    expect([high.goldTier, high.units, high.techs, high.reviewIssue, high.batchRoleOverrides, high.choiceGoldTiers]).toEqual(['high', { core: [], choices: [[359, 550, 2581], [359, 550, 492], [2554, 2581]] }, [1393], 2355, { '550': 'siege-burst' }, undefined]);
+    expect([low.goldTier, low.units, low.techs, low.reviewIssue, low.choiceGoldTiers]).toEqual(['low', { core: [359], choices: [[185], [6]] }, undefined, 2355, undefined]);
     expect(blackwood).toEqual({
       id: BLACKWOOD_ID,
       title: '精锐黑檀木步弓手＋长戟兵',
       age: 4,
       units: { core: [2581, 359] },
+      techs: [1393],
       weakness: BLACKWOOD_WEAKNESS,
 
       playbook: 'imperial-main-force',
@@ -93,6 +100,7 @@ describe('Tupi blackwood halberdier weakness update', () => {
       title: '精锐蔷琵战士＋投石手',
       age: 4,
       units: { core: [2554, 185] },
+      techs: [1392],
       weakness: CHAMPI_WEAKNESS,
 
       playbook: 'imperial-main-force',
@@ -108,9 +116,10 @@ describe('Tupi blackwood halberdier weakness update', () => {
     for (const view of [blackwood, champi]) {
       expect([view.unavailable, view.ageLabel, view.candidate]).toEqual([false, '帝王时代', false]);
       expect(view.choiceGroups).toEqual([]);
-      expect(view.supportEntities).toEqual([]);
       expect(view.actionHint).toBe('按本文明与当前时代带入主力混编 PK 与持续生产。');
     }
+    expect(blackwood.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([{ id: 1393, kind: 'tech', zh: '箭毒', href: '/tech/1393?civ=Tupi' }]);
+    expect(champi.supportEntities.map(({ id, kind, zh, href }) => ({ id, kind, zh, href }))).toEqual([{ id: 1392, kind: 'tech', zh: '卡西克', href: '/tech/1392?civ=Tupi' }]);
     expect(blackwood.coreUnits.map(({ id, zh, href }) => ({ id, zh, href }))).toEqual([
       { id: 2581, zh: '精锐黑檀木步弓手', href: '/unit/2581?civ=Tupi' },
       { id: 359, zh: '长戟兵', href: '/unit/359?civ=Tupi' },

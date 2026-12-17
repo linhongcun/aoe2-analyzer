@@ -58,11 +58,11 @@ test('图皮整批余出流程：默认 15+15 核费留余 1 名且 PK 只派 30
   const url = '/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier&ec=Franks&ea=4&enemy=569&partner=none';
   await openHash(url, { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'light' });
 
-  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-high')).not.toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('fm-tier-card-low')).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.getByTestId('fm-tier-card-high')).toContainText('暂未收录');
-  await expect(page.getByTestId('fm-tier-card-low')).toContainText('暂未收录');
+  await expect(page.getByTestId('fm-tier-card-low')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('fm-tier-card-high')).not.toContainText('暂未收录');
+  await expect(page.getByTestId('fm-tier-card-low')).not.toContainText('暂未收录');
 
   await expect(page.getByTestId('fm-roster-qty-2581')).toContainText('15 名');
   await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');

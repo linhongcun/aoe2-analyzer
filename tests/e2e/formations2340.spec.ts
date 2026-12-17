@@ -213,20 +213,18 @@ test('土耳其 natural-gap 与未收录档禁用但可聚焦，点击触屏键�
   await expectNoTierNavigation(page, turksHash);
   await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
 
-  await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier', {
+  await openHash('/formations?civ=Byzantines&age=4&route=byzantines-cataphract', {
     ready: '[data-testid="fm-gold-tiers-panel"]',
     viewport: DESKTOP,
     theme: 'dark',
   });
-  for (const id of ['high', 'low'] as const) {
-    const card = page.getByTestId(`fm-tier-card-${id}`);
-    await expect(card).toContainText('暂未收录');
-    await expect(card).toContainText('该档位阵容暂未收录');
-    await expect(card).toHaveAttribute('aria-disabled', 'true');
-  }
-  const tupiHash = new URL(page.url()).hash;
-  await page.getByTestId('fm-tier-card-high').click({ force: true });
-  await expectNoTierNavigation(page, tupiHash);
+  const notCurated = page.getByTestId('fm-tier-card-high');
+  await expect(notCurated).toContainText('暂未收录');
+  await expect(notCurated).toContainText('该档位阵容暂未收录');
+  await expect(notCurated).toHaveAttribute('aria-disabled', 'true');
+  const byzantinesHash = new URL(page.url()).hash;
+  await notCurated.click({ force: true });
+  await expectNoTierNavigation(page, byzantinesHash);
   await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -254,14 +252,14 @@ test('候选路线零高亮、切回正式路线与 n 低于新下限回退默�
   await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
   await expect(page.locator('.fm-pill-candidate')).toHaveCount(0);
 
-  await openHash('/formations?civ=Saxons&age=4&route=saxons-arbalester-guard', {
+  await openHash('/formations?civ=Gurjaras&age=4&route=gurjaras-camel-elephant-archer', {
     ready: '[data-testid="fm-gold-tiers-panel"]',
     viewport: DESKTOP,
     theme: 'light',
   });
   await expect(page.locator('[data-testid^="fm-tier-card-"][aria-pressed="true"]')).toHaveCount(0);
   await page.getByTestId('fm-tier-card-balanced').click();
-  await expect(page).toHaveURL(/route=saxons-mounted-crossbow-field/);
+  await expect(page).toHaveURL(/route=gurjaras-hussar-elephant-archer/);
   await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
 
   await openHash('/formations?civ=Malay&age=4&route=malay-two-handed-swordsman-sustain&n=1', {
@@ -453,6 +451,72 @@ test('第 3 批阿兹特克均衡重投居中、凯尔特高金双选与越南�
   await expect(page.getByTestId('fm-roster-qty-1134')).toContainText('10 名');
   await expect(page.getByTestId('fm-roster-qty-492')).toContainText('20 名');
   await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('第 4 批撒克逊高金中投三行与转正跨档、图皮 550 三分支与丹麦双均衡联动', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+  await openHash('/formations?civ=Saxons&age=4', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('fm-tier-card-high').click();
+  await expect(page).toHaveURL(/route=saxons-halberdier-onager-arbalester/);
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('12 名');
+  await expect(page.getByTestId('fm-roster-qty-550')).toContainText('6 名');
+  await expect(page.getByTestId('fm-roster-qty-492')).toContainText('12 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('1,350 金');
+
+  await openHash('/formations?civ=Saxons&age=4&route=saxons-arbalester-guard', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-492')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('675 金');
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/route=saxons-arbalester-guard&pick=2704\.492/);
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('fm-roster-qty-2704')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-492')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('1,350 金');
+  await page.getByTestId('fm-choice-0').click();
+  await expect(page).not.toHaveURL(/pick=/);
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('675 金');
+
+  await openHash('/formations?civ=Tupi&age=4', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'dark' });
+  await page.getByTestId('fm-tier-card-high').click();
+  await expect(page).toHaveURL(/route=tupi-halberdier-onager-blackwood/);
+  await expect(page).not.toHaveURL(/pick=/);
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('12 名');
+  await expect(page.getByTestId('fm-roster-qty-550')).toContainText('6 名');
+  await expect(page.getByTestId('fm-roster-qty-2581')).toContainText('12 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('1,080 金');
+  await page.getByTestId('fm-choice-1').click();
+  await expect(page).toHaveURL(/route=tupi-halberdier-onager-blackwood&pick=359\.550\.492/);
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('1,350 金');
+  await page.getByTestId('fm-choice-2').click();
+  await expect(page).toHaveURL(/route=tupi-halberdier-onager-blackwood&pick=2554\.2581/);
+  await expect(page.getByTestId('fm-roster-qty-2554')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-2581')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('735 金');
+  await expect(page.getByTestId('fm-tier-card-high')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(/route=tupi-halberdier-slinger-skirmisher-zero-gold/);
+  await expect(page).not.toHaveURL(/pick=/);
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
+
+  await openHash('/formations?civ=Danes&age=4&route=danes-halberdier-so-skirmisher', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'dark' });
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('12 名');
+  await expect(page.getByTestId('fm-roster-qty-588')).toContainText('6 名');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('12 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('810 金');
+  await openHash('/formations?civ=Danes&age=4&route=danes-jomsviking-skirmisher', { ready: '[data-testid="fm-gold-tiers-panel"]', viewport: DESKTOP, theme: 'dark' });
+  await expect(page.getByTestId('fm-tier-card-balanced')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-roster-qty-2712')).toContainText('15 名');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('15 名');
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('225 金');
+  await page.getByTestId('fm-tier-card-low').click();
+  await expect(page).toHaveURL(/route=danes-halberdier-skirmisher-zero-gold/);
+  await expect(page.getByTestId('fm-batch-total-gold')).toContainText('0 金');
 });
 
 test('旧 k、tier、roster 静默剥离且与真实坏参隔离', async ({ page, openHash }) => {

@@ -1,10 +1,14 @@
-import { expectCandidateSwitchState, openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
+import { openProductionViaConfirm, readConfirmedProductionHref } from './helpers/formationActions';
 import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets, hashParams, test, type Locator, type Page } from './fixtures';
 
 const FIELD_ID = 'saxons-mounted-crossbow-field';
 const GUARD_ID = 'saxons-arbalester-guard';
 const RETAINER_ID = 'saxons-retainer-tower';
 const TOWER_ID = 'saxons-arbalester-tower';
+const HIGH_ID = 'saxons-halberdier-onager-arbalester';
+const LOW_ID = 'saxons-halberdier-skirmisher-zero-gold';
+const HIGH_TITLE = '长戟兵＋中置中型投石车＋劲弩手';
+const LOW_TITLE = '盾墙长戟兵＋精锐掷矛手';
 const ROUTE_IDS = [FIELD_ID, GUARD_ID, RETAINER_ID, TOWER_ID] as const;
 const TITLES = [
   '满配重装骑马弩兵／精锐瓦兰吉卫队或劲弩手',
@@ -46,12 +50,6 @@ async function readActionHrefs(page: Page): Promise<{ duel: string | null; produ
 async function expectSelectedTabState(page: Page, routeId: string): Promise<void> {
   const result = page.getByTestId('formations-result');
   const panel = page.getByTestId('formation-route-panel');
-  if (routeId === GUARD_ID) {
-    await expect(result.locator('[role="tab"][aria-selected="true"]')).toHaveCount(0);
-    expect(await panel.getAttribute('role')).toBeNull();
-    expect(await panel.getAttribute('aria-labelledby')).toBeNull();
-    return;
-  }
   const selected = result.locator('[role="tab"][aria-selected="true"][tabindex="0"]');
   await expect(selected).toHaveCount(1);
   await expect(selected).toHaveAttribute('id', `formation-tab-${routeId}`);
@@ -60,18 +58,14 @@ async function expectSelectedTabState(page: Page, routeId: string): Promise<void
   await expect(panel).toHaveAttribute('aria-labelledby', `formation-tab-${routeId}`);
 }
 
-async function expectCandidateBadgeState(page: Page, candidateSelected: boolean): Promise<void> {
-  await expectCandidateSwitchState(page, GUARD_ID, candidateSelected);
-}
-
 async function expectGuardPanel(page: Page): Promise<void> {
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(3);
-  await expect(tabs.locator('.formation-tab-title')).toHaveText([TITLES[0], TITLES[2], TITLES[3]]);
+  await expect(tabs).toHaveCount(6);
+  await expect(tabs.locator('.formation-tab-title')).toHaveText([TITLES[0], HIGH_TITLE, TITLES[1], TITLES[2], TITLES[3], LOW_TITLE]);
   await expectSelectedTabState(page, GUARD_ID);
-  await expectCandidateBadgeState(page, true);
   const panel = page.getByTestId('formation-route-panel');
+  await expect(panel.locator('.fm-pill-candidate')).toHaveCount(0);
   await expect(panel.locator(`#formation-${GUARD_ID}`)).toHaveText(GUARD_TITLE);
   await expect(panel.locator('[aria-current="step"]')).toContainText('帝王时代');
   await expect(panel.locator('#fm-roster-heading')).toContainText('本批配兵');
@@ -88,7 +82,7 @@ async function expectGuardPanel(page: Page): Promise<void> {
   await expect(panel.locator('#fm-production-confirm')).toContainText('持续生产');
   await expect(panel.locator('#fm-empty-duel-hint')).toContainText('尚未确认对手主力');
   const entityIds = await panel.locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => el.id));
-  expect(entityIds).toEqual([`formation-${GUARD_ID}-roster-unit-492`, `formation-${GUARD_ID}-roster-unit-359`]);
+  expect(entityIds).toEqual([`formation-${GUARD_ID}-roster-unit-359`, `formation-${GUARD_ID}-roster-unit-492`]);
   await expect(panel.locator(`#formation-${GUARD_ID}-roster-unit-2704`)).toHaveCount(0);
 }
 
@@ -138,8 +132,8 @@ function expectGuardDuelParams(params: URLSearchParams, secondUid: '359' | '2704
   expect(side.civ).toBe('Saxons');
   expect(side.age).toBe('4');
   expect(side.rows).toEqual([
-    { uid: '492', qty: '15' },
     { uid: secondUid, qty: '15' },
+    { uid: '492', qty: '15' },
   ]);
   expect(side.techs).not.toContain('1464');
   expect(side.buildings).toBeUndefined();
@@ -193,7 +187,7 @@ async function expectNoClippedKeyText(page: Page, label: string): Promise<void> 
   expect(clipped, `${label} 关键文案无截断`).toEqual([]);
 }
 
-test('撒克逊四条锚点单向落地、中性入口默认首路与正式三签键盘循环与候选分流', async ({ page, openHash }) => {
+test('撒克逊四条锚点单向落地、中性入口默认首路与正式六签键盘循环', async ({ page, openHash }) => {
   test.setTimeout(180_000);
   const viewport = { width: 1280, height: 900 };
   for (const id of ROUTE_IDS) {
@@ -213,54 +207,56 @@ test('撒克逊四条锚点单向落地、中性入口默认首路与正式三�
   await expect(page).toHaveURL(/#\/formations\?civ=Saxons&age=4$/);
   await expect(page.locator(`#formation-${FIELD_ID}`)).toBeVisible({ timeout: 15_000 });
   await expectSelectedTabState(page, FIELD_ID);
-  await expectCandidateBadgeState(page, false);
+  await expect(page.locator('.fm-pill-candidate')).toHaveCount(0);
 
   const tabs = page.getByTestId('formations-result').getByRole('tab');
-  await expect(tabs.locator('.formation-tab-title')).toHaveText([TITLES[0], TITLES[2], TITLES[3]]);
+  await expect(tabs.locator('.formation-tab-title')).toHaveText([TITLES[0], HIGH_TITLE, TITLES[1], TITLES[2], TITLES[3], LOW_TITLE]);
   await tabs.nth(0).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(tabRouteUrl(RETAINER_ID));
+  await expect(page).toHaveURL(tabRouteUrl(HIGH_ID));
   await expect(tabs.nth(1)).toBeFocused();
-  await expectCandidateBadgeState(page, false);
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(tabRouteUrl(TOWER_ID));
+  await expect(page).toHaveURL(tabRouteUrl(GUARD_ID));
   await expect(tabs.nth(2)).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(tabRouteUrl(FIELD_ID));
-  await expect(tabs.nth(0)).toBeFocused();
-  await page.keyboard.press('ArrowDown');
   await expect(page).toHaveURL(tabRouteUrl(RETAINER_ID));
-  await expect(tabs.nth(1)).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(page).toHaveURL(tabRouteUrl(FIELD_ID));
-  await expect(tabs.nth(0)).toBeFocused();
-  await page.keyboard.press('End');
+  await expect(tabs.nth(3)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(tabRouteUrl(TOWER_ID));
-  await expect(tabs.nth(2)).toBeFocused();
-  await page.keyboard.press('Home');
+  await expect(tabs.nth(4)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page).toHaveURL(tabRouteUrl(LOW_ID));
+  await expect(tabs.nth(5)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(tabRouteUrl(FIELD_ID));
   await expect(tabs.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowLeft');
+  await expect(page).toHaveURL(tabRouteUrl(LOW_ID));
+  await expect(tabs.nth(5)).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(page).toHaveURL(tabRouteUrl(FIELD_ID));
+  await expect(tabs.nth(0)).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page).toHaveURL(tabRouteUrl(LOW_ID));
+  await expect(tabs.nth(5)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
   await expect(page).toHaveURL(tabRouteUrl(TOWER_ID));
-  await expect(tabs.nth(2)).toBeFocused();
+  await expect(tabs.nth(4)).toBeFocused();
   await expectSelectedTabState(page, TOWER_ID);
-  await expectCandidateBadgeState(page, false);
+  await expect(page.locator('.fm-pill-candidate')).toHaveCount(0);
 
-  const openCandidate = page.getByTestId(`fm-open-candidate-${GUARD_ID}`);
-  await openCandidate.focus();
-  await page.keyboard.press('Enter');
+  await page.locator(`#formation-tab-${GUARD_ID}`).click();
   await expect(page).toHaveURL(tabRouteUrl(GUARD_ID));
   await expectSelectedTabState(page, GUARD_ID);
-  await expectCandidateBadgeState(page, true);
-  await expect(page.locator(`#formation-${GUARD_ID}`)).toBeFocused({ timeout: 10_000 });
+  await expect(page.locator('.fm-pill-candidate')).toHaveCount(0);
   await tabs.nth(0).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(tabRouteUrl(FIELD_ID));
   await expectSelectedTabState(page, FIELD_ID);
-  await expectCandidateBadgeState(page, false);
+  await expect(page.locator('.fm-pill-candidate')).toHaveCount(0);
 });
 
-test('撒克逊候选面板结构、全实体跨卡独立回焦与动作链接零污染', async ({ page, openHash }) => {
+test('撒克逊转正卫队面板结构、全实体跨卡独立回焦与动作链接零污染', async ({ page, openHash }) => {
   test.setTimeout(300_000);
   const viewport = { width: 1280, height: 900 };
   await openHash(GUARD_ROUTE, { ready: `#formation-${GUARD_ID}`, viewport, theme: 'light' });
@@ -275,18 +271,18 @@ test('撒克逊候选面板结构、全实体跨卡独立回焦与动作链接�
         ['unit', 492, '劲弩手'],
       ] as const,
       choiceAlternates: [
-        [1, 2704, '精锐瓦兰吉卫队'],
-        [2, 492, '劲弩手'],
+        [1, 2704, '精锐瓦兰吉卫队', '2704'],
+        [2, 492, '劲弩手', '492'],
       ] as const,
     },
     {
       id: GUARD_ID,
       entities: [
-        ['unit', 492, '劲弩手'],
         ['unit', 359, '长戟兵'],
+        ['unit', 492, '劲弩手'],
         ['tech', 1464, '盾墙'],
       ] as const,
-      choiceAlternates: [[1, 2704, '精锐瓦兰吉卫队']] as const,
+      choiceAlternates: [[1, 2704, '精锐瓦兰吉卫队', '2704.492']] as const,
     },
     {
       id: RETAINER_ID,
@@ -317,11 +313,11 @@ test('撒克逊候选面板结构、全实体跨卡独立回焦与动作链接�
       await clickEntityAndBack(page, route.id, kind, id, zh);
       expect(await readActionHrefs(page)).toEqual(initialActions);
     }
-    for (const [choiceIndex, id, zh] of route.choiceAlternates) {
+    for (const [choiceIndex, id, zh, pick] of route.choiceAlternates) {
       await expect(activeEntity('unit', id)).toHaveCount(0);
       await page.getByTestId(`fm-choice-${choiceIndex}`).click();
-      await expect(page).toHaveURL(new RegExp(`pick=${id}`));
-      const altPattern = new RegExp(`#\\/formations\\?civ=Saxons&age=4&route=${route.id}&pick=${id}$`);
+      await expect(page).toHaveURL(new RegExp(`pick=${pick.replace('.', '\\.')}`));
+      const altPattern = new RegExp(`#\\/formations\\?civ=Saxons&age=4&route=${route.id}&pick=${pick.replace('.', '\\.')}$`);
       await expect(activeEntity('unit', id)).toContainText(zh);
       await clickEntityAndBack(page, route.id, 'unit', id, zh, altPattern);
       await page.getByTestId('fm-choice-0').click();
@@ -339,10 +335,10 @@ test('撒克逊四路线双工具实点带入、首卡预算数量与守塔巨�
     {
       id: GUARD_ID,
       mixed: true,
-      rows: '492:87:1,359:12:1',
+      rows: '359:12:1,492:87:1',
       production: [
-        ['492', '87'],
         ['359', '12'],
+        ['492', '87'],
       ],
     },
     {
@@ -388,11 +384,17 @@ test('撒克逊四路线双工具实点带入、首卡预算数量与守塔巨�
     await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
     const side = mixedSide(hashParams(page));
     if (route.mixed) {
-      const second = route.id === GUARD_ID ? '359' : '441';
-      expect(side.rows).toEqual([
-        { uid: '492', qty: '15' },
-        { uid: second, qty: '15' },
-      ]);
+      expect(side.rows).toEqual(
+        route.id === GUARD_ID
+          ? [
+              { uid: '359', qty: '15' },
+              { uid: '492', qty: '15' },
+            ]
+          : [
+              { uid: '492', qty: '15' },
+              { uid: '441', qty: '15' },
+            ],
+      );
       expect(side.techs).not.toContain('1464');
     } else {
       const qty = route.production.length === 1 ? '30' : '28';
@@ -404,7 +406,7 @@ test('撒克逊四路线双工具实点带入、首卡预算数量与守塔巨�
   }
 });
 
-test('撒克逊候选混编盾墙初入、手勾、当前时代科技与瓦兰吉手动换兵三态', async ({ page, openHash }) => {
+test('撒克逊卫队混编盾墙初入、手勾、当前时代科技与瓦兰吉手动换兵三态', async ({ page, openHash }) => {
   test.setTimeout(300_000);
   await openHash(GUARD_ENEMY_ROUTE, { ready: '#fm-duel', viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
@@ -413,8 +415,8 @@ test('撒克逊候选混编盾墙初入、手勾、当前时代科技与瓦兰�
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
   expectGuardDuelParams(hashParams(page));
-  await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '492');
-  await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '359');
+  await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '359');
+  await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '492');
   await expect(page.locator('#mix-a-qty-0')).toHaveValue('15');
   await expect(page.locator('#mix-a-qty-1')).toHaveValue('15');
   await expect(page.locator('[data-t="pk-modeled-card"]')).toHaveCount(0);
@@ -450,11 +452,11 @@ test('撒克逊候选混编盾墙初入、手勾、当前时代科技与瓦兰�
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
   expectGuardDuelParams(hashParams(page));
-  await pickUnitInDialog(page, '#mix-a-unit-1', 'A 方第 2 行单位', '精锐瓦兰吉卫队', '2704');
-  await expect(page.locator('#mix-a-unit-1')).toHaveAttribute('data-value', '2704');
+  await pickUnitInDialog(page, '#mix-a-unit-0', 'A 方第 1 行单位', '精锐瓦兰吉卫队', '2704');
+  await expect(page.locator('#mix-a-unit-0')).toHaveAttribute('data-value', '2704');
   expect(mixedSide(hashParams(page)).rows).toEqual([
-    { uid: '492', qty: '15' },
     { uid: '2704', qty: '15' },
+    { uid: '492', qty: '15' },
   ]);
   await expect.poll(() => mixedSide(hashParams(page)).techs).not.toContain('1464');
   await openSideATechs(page);
@@ -473,32 +475,32 @@ test('撒克逊候选混编盾墙初入、手勾、当前时代科技与瓦兰�
   expectGuardDuelParams(queryFromHref(restored.duel!));
 });
 
-test('撒克逊候选持续生产手动换精锐瓦兰吉卫队且后退不污染默认链接', async ({ page, openHash }) => {
+test('撒克逊卫队持续生产手动换精锐瓦兰吉卫队且后退不污染默认链接', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   await openHash(GUARD_ROUTE, { ready: `#formation-${GUARD_ID}`, viewport: { width: 1280, height: 900 }, theme: 'light' });
   const initialActions = await readActionHrefs(page);
-  expectProductionParams(queryFromHref(initialActions.production), '492:87:1,359:12:1');
+  expectProductionParams(queryFromHref(initialActions.production), '359:12:1,492:87:1');
   await openProductionViaConfirm(page);
   await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
-  expectProductionParams(hashParams(page), '492:87:1,359:12:1');
-  await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '492');
-  await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '359');
-  await expect(page.locator('#production-building-0')).toHaveValue('87');
-  await expect(page.locator('#production-building-1')).toHaveValue('12');
-  await pickUnitInDialog(page, '#production-unit-1', '需求 2 单位', '精锐瓦兰吉卫队', '2704');
-  await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '2704');
-  await expect(page.locator('#production-building-1')).toHaveValue('12');
-  await expect(page.locator('#production-count-1')).toHaveValue('1');
-  await expect.poll(() => hashParams(page).get('rows')).toBe('492:87:1,2704:12:1');
+  expectProductionParams(hashParams(page), '359:12:1,492:87:1');
+  await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '359');
+  await expect(page.locator('#production-unit-1')).toHaveAttribute('data-value', '492');
+  await expect(page.locator('#production-building-0')).toHaveValue('12');
+  await expect(page.locator('#production-building-1')).toHaveValue('87');
+  await pickUnitInDialog(page, '#production-unit-0', '需求 1 单位', '精锐瓦兰吉卫队', '2704');
+  await expect(page.locator('#production-unit-0')).toHaveAttribute('data-value', '2704');
+  await expect(page.locator('#production-building-0')).toHaveValue('12');
+  await expect(page.locator('#production-count-0')).toHaveValue('1');
+  await expect.poll(() => hashParams(page).get('rows')).toBe('2704:12:1,492:87:1');
   expect(hashParams(page).get('techs')).toBe('');
   await page.goBack();
   await expect(page).toHaveURL(routeUrl(GUARD_ID), { timeout: 10_000 });
   const restored = await readActionHrefs(page);
   expect(restored).toEqual(initialActions);
-  expectProductionParams(queryFromHref(restored.production), '492:87:1,359:12:1');
+  expectProductionParams(queryFromHref(restored.production), '359:12:1,492:87:1');
 });
 
-test('撒克逊候选七档宽度双主题长文完整换行、零横溢、数字零折行与热区无遮挡', async ({ page, openHash }) => {
+test('撒克逊卫队七档宽度双主题长文完整换行、零横溢、数字零折行与热区无遮挡', async ({ page, openHash }) => {
   test.setTimeout(360_000);
   for (const width of MATRIX_WIDTHS) {
     for (const theme of ['light', 'dark'] as const) {
