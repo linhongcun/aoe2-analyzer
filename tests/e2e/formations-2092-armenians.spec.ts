@@ -9,6 +9,7 @@ const TARGET_ID = 'armenians-composite-bowman-infantry';
 const SECOND_ID = 'armenians-fereters-champion-skirmisher';
 const TARGET_TITLE = '精锐复合弓箭手＋长戟兵／费雷特斯冠军剑士';
 const SECOND_TITLE = '费雷特斯冠军剑士＋精锐掷矛手';
+const LOW_TITLE = '长戟兵＋精锐掷矛手';
 const WEAKNESS = '复合弓射程仅7，怕强弓，难打高抗攻城器。金紧或抗重骑用长戟，金足可换冠军。城堡研究费雷特斯给冠军加血，长戟不受益';
 const TARGET_ROUTE = `/formations?civ=Armenians&route=${TARGET_ID}`;
 const TARGET_ENEMY_ROUTE = `${TARGET_ROUTE}&kind=rush&eg=1`;
@@ -182,9 +183,10 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   await openHash(TARGET_ROUTE, { ready: `#formation-${TARGET_ID}`, viewport });
   const result = page.getByTestId('formations-result');
   const tabs = result.getByRole('tab');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(3);
   await expect(tabs.nth(0).locator('.formation-tab-title')).toHaveText(TARGET_TITLE);
   await expect(tabs.nth(1).locator('.formation-tab-title')).toHaveText(SECOND_TITLE);
+  await expect(tabs.nth(2).locator('.formation-tab-title')).toHaveText(LOW_TITLE);
   await expect(result.locator('.fm-pill-candidate')).toHaveCount(0);
   await expectTabPanelSameTitle(page, TARGET_TITLE);
 
@@ -194,18 +196,22 @@ test('亚美尼亚旧锚点与中性入口落地、路线键盘循环、分组�
   await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   await expectTabPanelSameTitle(page, SECOND_TITLE);
   await page.keyboard.press('ArrowRight');
+  await expect(tabs.nth(2)).toBeFocused();
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await expectTabPanelSameTitle(page, LOW_TITLE);
+  await page.keyboard.press('ArrowRight');
   await expect(tabs.nth(0)).toBeFocused();
   await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowLeft');
-  await expect(tabs.nth(1)).toBeFocused();
-  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(2)).toBeFocused();
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Home');
   await expect(tabs.nth(0)).toBeFocused();
   await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('End');
-  await expect(tabs.nth(1)).toBeFocused();
-  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
-  await expectTabPanelSameTitle(page, SECOND_TITLE);
+  await expect(tabs.nth(2)).toBeFocused();
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await expectTabPanelSameTitle(page, LOW_TITLE);
 
   await tabs.nth(0).click();
   await expect(page).toHaveURL(TARGET_TAB_URL);

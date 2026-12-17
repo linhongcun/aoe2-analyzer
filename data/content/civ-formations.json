@@ -916,6 +916,29 @@
         "goldTier": "high"
       },
       {
+        "id": "sicilians-halberdier-trash-zero-gold",
+        "title": "减伤长戟兵＋轻型骑兵／精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [
+            359
+          ],
+          "choices": [
+            [
+              546
+            ],
+            [
+              6
+            ]
+          ]
+        },
+        "weakness": "止步轻骑、掷矛缺扳指与射手锁甲；免金仅指训练 0 金，升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时首选减伤长戟配轻骑正面强打，长戟必须前置；遇强弓压线切精锐掷矛手。",
+        "reviewIssue": 2361,
+        "goldTier": "low"
+      },
+      {
         "id": "sicilians-feudal-serjeant-push",
         "title": "封建萨金特前推",
         "age": 2,
@@ -2048,6 +2071,9 @@
             ]
           ]
         },
+        "techs": [
+          685
+        ],
         "weakness": "重骑射缺射手锁甲怕掷矛与长弓，且翼骑前排忌正面硬撞长戟护卫强弓阵",
         "playbook": "imperial-main-force",
         "reviewIssue": 2104,
@@ -2089,6 +2115,29 @@
           "balanced",
           "high"
         ]
+      },
+      {
+        "id": "bulgarians-halberdier-trash-zero-gold",
+        "title": "长戟兵＋马镫翼骑兵／精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [
+            359
+          ],
+          "choices": [
+            [
+              441
+            ],
+            [
+              6
+            ]
+          ]
+        },
+        "weakness": "缺射手锁甲与双人锯，首选纯近战怕强弓；免金仅指训练 0 金，马镫与升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时首选马镫翼骑分支，长戟必须前置；遇强弓或波兰践踏压线切精锐掷矛手。",
+        "reviewIssue": 2361,
+        "goldTier": "low"
       },
       {
         "id": "bulgarians-feudal-men-at-arms",
@@ -3689,6 +3738,9 @@
             474
           ]
         },
+        "techs": [
+          688
+        ],
         "weakness": "缺步兵锁甲、步兵钢甲、冠军剑士、双人锯、钻井采石法",
         "playbook": "imperial-main-force",
         "reviewIssue": 2137,
@@ -3719,6 +3771,29 @@
           "high",
           "balanced"
         ]
+      },
+      {
+        "id": "tatars-halberdier-trash-zero-gold",
+        "title": "长戟兵＋丝护甲翼骑兵／精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [
+            359
+          ],
+          "choices": [
+            [
+              441
+            ],
+            [
+              6
+            ]
+          ]
+        },
+        "weakness": "缺步兵锁甲与步兵钢甲，首选纯近战怕强弓；免金仅指训练 0 金，丝护甲与升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时首选丝护甲翼骑配合高地加成，长戟必须前置；遇强弓压线切精锐掷矛手。",
+        "reviewIssue": 2361,
+        "goldTier": "low"
       },
       {
         "id": "tatars-feudal-scouts",
@@ -3841,6 +3916,9 @@
             1009
           ]
         },
+        "techs": [
+          579
+        ],
         "weakness": "柏柏尔无长戟兵、劲弩手、游侠、重型冲车、重型投石车、大型箭塔与炮塔，缺帕提亚战术、软甲、建筑学与双人锯",
         "playbook": "imperial-main-force",
         "reviewIssue": 2111,
@@ -3882,6 +3960,36 @@
         "playbook": "imperial-main-force",
         "reviewIssue": 2111,
         "goldTier": "low"
+      },
+      {
+        "id": "berbers-heavy-camel-camel-archer-high-gold",
+        "title": "折价重装骆驼兵＋精锐骆驼射手／配中型投石车",
+        "age": 4,
+        "units": {
+          "core": [],
+          "choices": [
+            [
+              330,
+              1009
+            ],
+            [
+              330,
+              550,
+              1009
+            ]
+          ]
+        },
+        "techs": [
+          579
+        ],
+        "weakness": "双金高耗，中型投石车须防误伤前排重骆；无重投且缺双人锯，拆防另配手推炮或巨投",
+        "playbook": "imperial-main-force",
+        "when": "黄金充裕且城堡就绪时出折价重骆配精锐骆驼射手并研马格里布骆驼回血；遇密集步弓阵切含中型投石车分支破阵。",
+        "reviewIssue": 2361,
+        "goldTier": "high",
+        "batchRoleOverrides": {
+          "550": "siege-burst"
+        }
       },
       {
         "id": "berbers-feudal-scouts",
@@ -3961,6 +4069,29 @@
         "playbook": "imperial-main-force",
         "reviewIssue": 2107,
         "goldTier": "high"
+      },
+      {
+        "id": "burgundians-halberdier-trash-zero-gold",
+        "title": "长戟兵＋精锐掷矛手／翼骑兵",
+        "age": 4,
+        "units": {
+          "core": [
+            359
+          ],
+          "choices": [
+            [
+              6
+            ],
+            [
+              441
+            ]
+          ]
+        },
+        "weakness": "翼骑缺血统，掷矛缺扳指与射手锁甲，葡萄园副产金另计；免金仅指训练 0 金，升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时默认长戟配精锐掷矛手，严禁翼骑前置；敌出双金强冲或需机动绕切再切翼骑分支。",
+        "reviewIssue": 2361,
+        "goldTier": "low"
       },
       {
         "id": "burgundians-feudal-scouts",
@@ -4790,6 +4921,22 @@
         "goldTier": "balanced"
       },
       {
+        "id": "armenians-halberdier-skirmisher-zero-gold",
+        "title": "长戟兵＋精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [
+            359,
+            6
+          ]
+        },
+        "weakness": "无翼骑、缺扳指且纯步兵缺机动切攻城；免金仅指训练 0 金，升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时启用，满攻防长戟前置挡骑、满护腕铁匠铺精锐掷矛反弓；费雷特斯不强化长戟。",
+        "reviewIssue": 2361,
+        "goldTier": "low"
+      },
+      {
         "id": "armenians-feudal-men-at-arms",
         "title": "封建武士压制",
         "age": 2,
@@ -5080,6 +5227,29 @@
         "goldTier": "high"
       },
       {
+        "id": "romans-halberdier-trash-zero-gold",
+        "title": "双倍甲长戟兵＋精锐掷矛手／轻型骑兵",
+        "age": 4,
+        "units": {
+          "core": [
+            359
+          ],
+          "choices": [
+            [
+              6
+            ],
+            [
+              546
+            ]
+          ]
+        },
+        "weakness": "止步轻骑、掷矛缺扳指与护腕；免金仅指训练 0 金，升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时默认双倍甲长戟前置配精锐掷矛手，严禁轻骑前置；需机动追击或切攻城再切轻骑分支。",
+        "reviewIssue": 2361,
+        "goldTier": "low"
+      },
+      {
         "id": "romans-feudal-men-at-arms",
         "title": "封建武士压制",
         "age": 2,
@@ -5151,6 +5321,9 @@
             588
           ]
         },
+        "techs": [
+          513
+        ],
         "weakness": "皇家卫队与征招依赖城堡；贴身步兵极易吃满己方重投友伤致自爆，须分线或手动控火",
         "playbook": "imperial-main-force",
         "reviewIssue": 2122,
@@ -5166,10 +5339,39 @@
             542
           ]
         },
+        "techs": [
+          513
+        ],
         "weakness": "已有弩炮时可用长戟拦骑，省下前排黄金但机动性下降。折价弩炮仍耗木金",
         "playbook": "imperial-main-force",
         "when": "已有弩炮先升重弩，骑能直冲改长戟守线。需要机动且城堡可续才换贵族铁骑。弩炮有折扣仍耗木金，怕远程压阵。",
         "goldTier": "balanced"
+      },
+      {
+        "id": "slavs-halberdier-trash-zero-gold",
+        "title": "皇家卫队长戟兵＋翼骑兵／精锐掷矛手",
+        "age": 4,
+        "units": {
+          "core": [
+            359
+          ],
+          "choices": [
+            [
+              441
+            ],
+            [
+              6
+            ]
+          ]
+        },
+        "techs": [
+          513
+        ],
+        "weakness": "掷矛缺护腕与扳指，皇家卫队须城堡研究；免金仅指训练 0 金，皇家卫队与升级费另计",
+        "playbook": "imperial-main-force",
+        "when": "金矿枯竭或须零金撑线时首选皇家卫队践踏长戟配翼骑，长戟必须前置；遇免金弩或强弓压线切精锐掷矛手。",
+        "reviewIssue": 2361,
+        "goldTier": "low"
       },
       {
         "id": "slavs-feudal-scouts",

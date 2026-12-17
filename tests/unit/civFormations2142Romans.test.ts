@@ -59,6 +59,7 @@ describe('Romans formation transition guidance', () => {
     expect(romans.routes.map((route) => route.id)).toEqual([
       'romans-halberdier-heavy-scorpion',
       'romans-legionary-centurion-push',
+      'romans-halberdier-trash-zero-gold',
       'romans-feudal-men-at-arms',
       'romans-castle-swordsman-scorpions',
     ]);

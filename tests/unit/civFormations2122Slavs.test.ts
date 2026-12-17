@@ -83,6 +83,7 @@ describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
       'slavs-boyar-heavy-scorpion',
       'slavs-druzhina-infantry-hussar-siege',
       'slavs-halberdier-heavy-scorpion',
+      'slavs-halberdier-trash-zero-gold',
       'slavs-feudal-scouts',
       'slavs-castle-knight-scorpions',
     ]);
@@ -102,6 +103,7 @@ describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
       title: SECOND_TITLE,
       age: 4,
       units: { core: [567, 441, 588] },
+      techs: [513],
       weakness: SECOND_WEAKNESS,
       playbook: 'imperial-main-force',
       reviewIssue: 2122,
@@ -112,6 +114,7 @@ describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
       title: THIRD_TITLE,
       age: 4,
       units: { core: [359, 542] },
+      techs: [513],
       weakness: THIRD_WEAKNESS,
       playbook: 'imperial-main-force',
       when: '已有弩炮先升重弩，骑能直冲改长戟守线。需要机动且城堡可续才换贵族铁骑。弩炮有折扣仍耗木金，怕远程压阵。',
@@ -123,10 +126,13 @@ describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
       undefined,
       undefined,
       undefined,
+      [513],
       undefined,
       undefined,
+      [513],
       undefined,
       undefined,
+      [513],
       undefined,
       undefined,
       undefined,
@@ -135,7 +141,7 @@ describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
       undefined,
       undefined,
     ]);
-    expect(slavs.routes.map(formationLineup)).toEqual([[878, 542], [567, 441, 588], [359, 542], [448], [38, 279]]);
+    expect(slavs.routes.map(formationLineup)).toEqual([[878, 542], [567, 441, 588], [359, 542], [359, 441], [448], [38, 279]]);
   });
 
   it('projects first-card core and two choice groups with only choice one as default', async () => {
@@ -153,7 +159,10 @@ describe('Slavs boyar, druzhina and halberdier-scorpion formations', () => {
     ]);
     expect(third.choiceGroups).toEqual([]);
     expect(third.actionHint).toBe('按本文明与当前时代带入主力混编 PK 与持续生产。');
-    expect([first.supportEntities, third.supportEntities]).toEqual([[], []]);
+    expect([first.supportEntities, third.supportEntities]).toEqual([
+      [],
+      [{ id: 513, kind: 'tech', zh: '皇家卫队', href: '/tech/513?civ=Slavs', unavailable: false }],
+    ]);
   });
 
   it('decodes all three imperial mixed duels and production links with empty production techs', async () => {

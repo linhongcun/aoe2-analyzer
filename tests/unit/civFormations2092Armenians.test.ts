@@ -36,6 +36,7 @@ describe('Armenians composite bowman formation choice structure', () => {
     expect(armenians.routes.map((route) => route.id)).toEqual([
       'armenians-composite-bowman-infantry',
       'armenians-fereters-champion-skirmisher',
+      'armenians-halberdier-skirmisher-zero-gold',
       'armenians-feudal-men-at-arms',
       'armenians-castle-long-swordsmen',
     ]);

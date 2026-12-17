@@ -77,10 +77,11 @@ describe('Sicilians donjon and cavalier-arbalester formations', () => {
       'sicilians-serjeant-light-cavalry',
       'sicilians-donjon-arbalester-light-cavalry',
       'sicilians-cavalier-arbalester',
+      'sicilians-halberdier-trash-zero-gold',
       'sicilians-feudal-serjeant-push',
       'sicilians-castle-knights',
     ]);
-    expect(sicilians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(sicilians.routes.map((route) => route.candidate)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(serjeant).toEqual(BASELINE_SERJEANT);
     expect(donjon).toEqual({
       id: DONJON_ID,

@@ -36,11 +36,11 @@ async function project(
 }
 
 describe('2340 全库帝王黄金档位内容契约', () => {
-  it('56 文明、310 路线、375 组合、194 条帝王正式路线、258 组正式变体与 3 条候选全部吻合', () => {
+  it('56 文明、318 路线、390 组合、202 条帝王正式路线、273 组正式变体与 3 条候选全部吻合', () => {
     expect(civFormationContent.length).toBe(56);
-    expect(civFormationContent.reduce((sum, entry) => sum + entry.routes.length, 0)).toBe(310);
+    expect(civFormationContent.reduce((sum, entry) => sum + entry.routes.length, 0)).toBe(318);
     expect(civFormationContent.reduce((sum, entry) => sum + entry.routes.reduce((n, route) => n + Math.max(1, route.units.choices?.length ?? 0), 0), 0)).toBe(
-      375,
+      390,
     );
     expect(civFormationContent.flatMap((entry) => entry.routes).filter((route) => route.candidate === true).length).toBe(3);
 
@@ -83,12 +83,12 @@ describe('2340 全库帝王黄金档位内容契约', () => {
         expect(mappedTiers.has(tier), `${entry.civ} gap ${tier}`).toBe(false);
       }
     }
-    expect(imperialRoutes).toBe(194);
-    expect(imperialVariants).toBe(258);
+    expect(imperialRoutes).toBe(202);
+    expect(imperialVariants).toBe(273);
     expect(crossTierChoiceRoutes).toBe(17);
   });
 
-  it('全部 258 组正式变体的档位标注与有效耗金统一口径逐项自洽', () => {
+  it('全部 273 组正式变体的档位标注与有效耗金统一口径逐项自洽', () => {
     const anchorIds = new Set([331, 36, 1709, 1942, 548, 1923]);
     let checked = 0;
     for (const entry of civFormationContent) {
@@ -119,10 +119,10 @@ describe('2340 全库帝王黄金档位内容契约', () => {
         }
       }
     }
-    expect(checked).toBe(258);
+    expect(checked).toBe(273);
   });
 
-  it('攻城器 54 条与近战象兵 9 条覆盖全集，高棉与缅甸象兵攻城组合相交', () => {
+  it('攻城器 55 条与近战象兵 9 条覆盖全集，高棉与缅甸象兵攻城组合相交', () => {
     const siegeIds = new Set([279, 280, 331, 36, 548, 542, 550, 588, 1709, 1904, 1907, 1923, 1942]);
     const meleeElephantIds = new Set([1132, 1134, 239, 558]);
     const siegeRoutes = new Set<string>();
@@ -134,7 +134,7 @@ describe('2340 全库帝王黄金档位内容契约', () => {
         if (ids.size && [...ids].some((id) => meleeElephantIds.has(id))) elephantRoutes.add(`${entry.civ}/${route.id}`);
       }
     }
-    expect(siegeRoutes.size).toBe(54);
+    expect(siegeRoutes.size).toBe(55);
     expect(elephantRoutes.size).toBe(9);
     expect([...siegeRoutes].filter((id) => elephantRoutes.has(id))).toEqual(['Khmer/khmer-elephant-heavy-scorpion', 'Burmese/burmese-elephant-onager-scorpion']);
 
@@ -293,36 +293,22 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
 
   it('第 2 批 7 国三档全齐、同档双选不跨档且关键配比精确', async () => {
     const expected = {
-      Spanish: ['spanish-paladin-handcannon', 'spanish-halberdier-skirmisher-zero-gold'],
-      Lithuanians: ['lithuanians-leitis-handcannon', 'lithuanians-halberdier-skirmisher-zero-gold'],
-      Poles: ['poles-obuch-arbalest', 'poles-pikeman-winged-hussar-zero-gold'],
-      Japanese: ['japanese-champion-arbalester', 'japanese-halberdier-skirmisher-zero-gold'],
-      Bohemians: ['bohemians-hussite-wagon-handcannon-houfnice', 'bohemians-halberdier-skirmisher-zero-gold'],
-      Khmer: ['khmer-elephant-heavy-scorpion', 'khmer-halberdier-trash-zero-gold'],
+      Spanish: ['spanish-paladin-handcannon', 'spanish-halberdier-skirmisher-zero-gold'], Lithuanians: ['lithuanians-leitis-handcannon', 'lithuanians-halberdier-skirmisher-zero-gold'],
+      Poles: ['poles-obuch-arbalest', 'poles-pikeman-winged-hussar-zero-gold'], Japanese: ['japanese-champion-arbalester', 'japanese-halberdier-skirmisher-zero-gold'],
+      Bohemians: ['bohemians-hussite-wagon-handcannon-houfnice', 'bohemians-halberdier-skirmisher-zero-gold'], Khmer: ['khmer-elephant-heavy-scorpion', 'khmer-halberdier-trash-zero-gold'],
       Ethiopians: ['ethiopians-heavy-camel-siege-onager-skirmisher', 'ethiopians-halberdier-skirmisher-zero-gold'],
     } as const;
     for (const [civ, [highId, lowId]] of Object.entries(expected)) {
       const entry = civFormationContent.find((item) => item.civ === civ)!;
       const imperial = entry.routes.filter((route) => route.age === 4 && route.candidate !== true);
-      expect(imperial.find((route) => route.goldTier === 'high')?.id, `${civ} high`).toBe(highId);
-      expect(
-        imperial.some((route) => route.goldTier === 'balanced'),
-        `${civ} balanced`,
-      ).toBe(true);
-      expect(imperial.find((route) => route.goldTier === 'low')?.id, `${civ} low`).toBe(lowId);
-      expect(entry.goldTierGaps, civ).toBeUndefined();
+      expect([imperial.find((route) => route.goldTier === 'high')?.id, imperial.some((route) => route.goldTier === 'balanced'), imperial.find((route) => route.goldTier === 'low')?.id, entry.goldTierGaps], civ).toEqual([highId, true, lowId, undefined]);
     }
-
     const japanese = findFormationRoute('Japanese', 'japanese-champion-arbalester')!;
-    expect(japanese.units).toEqual({ core: [567], choices: [[492], [474]] });
-    expect(japanese.choiceGoldTiers).toBeUndefined();
+    expect([japanese.units, japanese.choiceGoldTiers]).toEqual([{ core: [567], choices: [[492], [474]] }, undefined]);
     const khmerLow = findFormationRoute('Khmer', 'khmer-halberdier-trash-zero-gold')!;
-    expect(khmerLow.units).toEqual({ core: [359], choices: [[441], [6]] });
-    expect(khmerLow.choiceGoldTiers).toBeUndefined();
-
+    expect([khmerLow.units, khmerLow.choiceGoldTiers]).toEqual([{ core: [359], choices: [[441], [6]] }, undefined]);
     const khmer = await project('Khmer', 'khmer-elephant-heavy-scorpion');
-    expect(khmer.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([15, 15]);
-    expect(khmer.batch!.goldTiers?.activeTierId).toBe('high');
+    expect([khmer.batch!.evaluation.rows?.map((row) => row.qty), khmer.batch!.goldTiers?.activeTierId]).toEqual([[15, 15], 'high']);
     const bohemians = await project('Bohemians', 'bohemians-hussite-wagon-handcannon-houfnice');
     expect(bohemians.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([14, 14, 2]);
     const ethiopians = await project('Ethiopians', 'ethiopians-heavy-camel-siege-onager-skirmisher');
@@ -343,53 +329,29 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
     for (const [civ, [highId, balancedId, lowId]] of Object.entries(expected)) {
       const entry = civFormationContent.find((item) => item.civ === civ)!;
       const imperial = entry.routes.filter((route) => route.age === 4 && route.candidate !== true);
-      expect(imperial.some((route) => route.id === highId && route.goldTier === 'high'), `${civ} high`).toBe(true);
-      expect(imperial.some((route) => route.id === balancedId && route.goldTier === 'balanced'), `${civ} balanced`).toBe(true);
-      expect(imperial.some((route) => route.id === lowId && route.goldTier === 'low'), `${civ} low`).toBe(true);
+      for (const [id, tier] of [[highId, 'high'], [balancedId, 'balanced'], [lowId, 'low']] as const) expect(imperial.some((route) => route.id === id && route.goldTier === tier), `${civ} ${tier}`).toBe(true);
       expect(entry.goldTierGaps, civ).toBeUndefined();
     }
-
     expect(findFormationRoute('Koreans', 'koreans-fire-lancer-garrison')?.techs).toEqual([486]);
     const vietnameseGuard = findFormationRoute('Vietnamese', 'vietnamese-halberdier-rattan')!;
     expect([vietnameseGuard.candidate, vietnameseGuard.techs, vietnameseGuard.goldTier, vietnameseGuard.reviewIssue]).toEqual([undefined, [629], 'balanced', 2352]);
     for (const [civ, routeId, units] of [
-      ['Koreans', 'koreans-fire-lancer-wagon-arbalester', { core: [1903], choices: [[829], [492]] }],
-      ['Vietnamese', 'vietnamese-elephant-rattan-arbalester', { core: [1134], choices: [[1131], [492]] }],
-      ['Aztecs', 'aztecs-pikeman-so-jaguar-skirmisher', { core: [], choices: [[358, 588, 6], [726, 6]] }],
-      ['Georgians', 'georgians-cavalry-so-ranged', { core: [], choices: [[441, 588, 474], [1805, 588, 6]] }],
-      ['Cumans', 'cumans-paladin-kipchak-so', { core: [], choices: [[569, 1233], [569, 588, 1233]] }],
-      ['Cumans', 'cumans-halberdier-trash-zero-gold', { core: [359], choices: [[441], [6]] }],
-      ['Saracens', 'saracens-mameluke-so-champion', { core: [], choices: [[441, 588, 556], [567, 556]] }],
-      ['Saracens', 'saracens-pikeman-trash-zero-gold', { core: [358], choices: [[441], [6]] }],
-      ['Celts', 'celts-champion-siege-push', { core: [], choices: [[567, 588, 542], [567, 548, 588]] }],
-      ['Italians', 'italians-champion-hc-cavalier-genoese', { core: [], choices: [[567, 5], [283, 868]] }],
+      ['Koreans', 'koreans-fire-lancer-wagon-arbalester', { core: [1903], choices: [[829], [492]] }], ['Vietnamese', 'vietnamese-elephant-rattan-arbalester', { core: [1134], choices: [[1131], [492]] }],
+      ['Aztecs', 'aztecs-pikeman-so-jaguar-skirmisher', { core: [], choices: [[358, 588, 6], [726, 6]] }], ['Georgians', 'georgians-cavalry-so-ranged', { core: [], choices: [[441, 588, 474], [1805, 588, 6]] }],
+      ['Cumans', 'cumans-paladin-kipchak-so', { core: [], choices: [[569, 1233], [569, 588, 1233]] }], ['Cumans', 'cumans-halberdier-trash-zero-gold', { core: [359], choices: [[441], [6]] }],
+      ['Saracens', 'saracens-mameluke-so-champion', { core: [], choices: [[441, 588, 556], [567, 556]] }], ['Saracens', 'saracens-pikeman-trash-zero-gold', { core: [358], choices: [[441], [6]] }],
+      ['Celts', 'celts-champion-siege-push', { core: [], choices: [[567, 588, 542], [567, 548, 588]] }], ['Italians', 'italians-champion-hc-cavalier-genoese', { core: [], choices: [[567, 5], [283, 868]] }],
     ] as const) {
       const route = findFormationRoute(civ, routeId)!;
-      expect(route.units, routeId).toEqual(units);
-      expect(route.choiceGoldTiers, routeId).toBeUndefined();
+      expect([route.units, route.choiceGoldTiers], routeId).toEqual([units, undefined]);
     }
-    expect(findFormationRoute('Saracens', 'saracens-mameluke-so-champion')?.techs).toBeUndefined();
-    expect(findFormationRoute('Cumans', 'cumans-halberdier-trash-zero-gold')?.techs).toBeUndefined();
-    expect(findFormationRoute('Italians', 'italians-champion-hc-cavalier-genoese')?.techs).toBeUndefined();
+    expect([findFormationRoute('Saracens', 'saracens-mameluke-so-champion')?.techs, findFormationRoute('Cumans', 'cumans-halberdier-trash-zero-gold')?.techs, findFormationRoute('Italians', 'italians-champion-hc-cavalier-genoese')?.techs]).toEqual([undefined, undefined, undefined]);
     expect(civFormationContent.flatMap((entry) => entry.routes).some((route) => route.techs?.includes(47))).toBe(false);
-
-    const vietnamese = await project('Vietnamese', 'vietnamese-elephant-rattan-arbalester');
-    expect(vietnamese.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([10, 20]);
-    const celtsMain = await project('Celts', 'celts-champion-siege-push');
-    expect(celtsMain.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([16, 6, 8]);
-    const celtsRam = await project('Celts', 'celts-champion-siege-push', { pick: '567.548.588' });
-    expect(celtsRam.batch!.evaluation.rows?.map((row) => row.qty)).toEqual([22, 3, 5]);
-    for (const [civ, routeId, pick] of [
-      ['Aztecs', 'aztecs-pikeman-so-jaguar-skirmisher', undefined],
-      ['Georgians', 'georgians-cavalry-so-ranged', undefined],
-      ['Cumans', 'cumans-paladin-kipchak-so', '569.588.1233'],
-      ['Saracens', 'saracens-mameluke-so-champion', undefined],
-    ] as const) {
-      const bundle = await project(civ, routeId, { pick });
-      expect(
-        bundle.batch!.evaluation.rows?.map((row) => row.qty),
-        `${civ}/${routeId}`,
-      ).toEqual([12, 6, 12]);
+    expect((await project('Vietnamese', 'vietnamese-elephant-rattan-arbalester')).batch!.evaluation.rows?.map((row) => row.qty)).toEqual([10, 20]);
+    expect((await project('Celts', 'celts-champion-siege-push')).batch!.evaluation.rows?.map((row) => row.qty)).toEqual([16, 6, 8]);
+    expect((await project('Celts', 'celts-champion-siege-push', { pick: '567.548.588' })).batch!.evaluation.rows?.map((row) => row.qty)).toEqual([22, 3, 5]);
+    for (const [civ, routeId, pick] of [['Aztecs', 'aztecs-pikeman-so-jaguar-skirmisher', undefined], ['Georgians', 'georgians-cavalry-so-ranged', undefined], ['Cumans', 'cumans-paladin-kipchak-so', '569.588.1233'], ['Saracens', 'saracens-mameluke-so-champion', undefined]] as const) {
+      expect((await project(civ, routeId, { pick })).batch!.evaluation.rows?.map((row) => row.qty), `${civ}/${routeId}`).toEqual([12, 6, 12]);
     }
   });
 
@@ -439,50 +401,73 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
 
   it('第 5 批 8 国三档全齐、断金行序与 4 条独科补标精确', async () => {
     const expected = {
-      Hindustanis: ['hindustanis-pikeman-trash-zero-gold', { core: [358], choices: [[441], [6]] }, undefined],
-      Goths: ['goths-halberdier-skirmisher-zero-gold', { core: [359, 6] }, undefined],
-      Teutons: ['teutons-halberdier-skirmisher-zero-gold', { core: [359, 6] }, undefined],
-      Mongols: ['mongols-pikeman-hussar-zero-gold', { core: [358], choices: [[441], [6]] }, undefined],
-      Huns: ['huns-halberdier-hussar-zero-gold', { core: [359], choices: [[441], [6]] }, undefined],
-      Malians: ['malians-pikeman-light-cavalry-zero-gold', { core: [358, 546] }, [577]],
-      Vikings: ['vikings-pikeman-skirmisher-zero-gold', { core: [358, 6] }, [463]],
-      Portuguese: ['portuguese-halberdier-skirmisher-zero-gold', { core: [359, 6] }, undefined],
+      Hindustanis: ['hindustanis-pikeman-trash-zero-gold', { core: [358], choices: [[441], [6]] }, undefined], Goths: ['goths-halberdier-skirmisher-zero-gold', { core: [359, 6] }, undefined],
+      Teutons: ['teutons-halberdier-skirmisher-zero-gold', { core: [359, 6] }, undefined], Mongols: ['mongols-pikeman-hussar-zero-gold', { core: [358], choices: [[441], [6]] }, undefined],
+      Huns: ['huns-halberdier-hussar-zero-gold', { core: [359], choices: [[441], [6]] }, undefined], Malians: ['malians-pikeman-light-cavalry-zero-gold', { core: [358, 546] }, [577]],
+      Vikings: ['vikings-pikeman-skirmisher-zero-gold', { core: [358, 6] }, [463]], Portuguese: ['portuguese-halberdier-skirmisher-zero-gold', { core: [359, 6] }, undefined],
     } as const;
     for (const [civ, [routeId, units, techs]] of Object.entries(expected)) {
       const entry = civFormationContent.find((item) => item.civ === civ)!;
-      const imperial = entry.routes.filter((route) => route.age === 4 && route.candidate !== true);
-      expect(imperial.at(-1)?.id, `${civ} low appended`).toBe(routeId);
+      expect(entry.routes.filter((route) => route.age === 4 && route.candidate !== true).at(-1)?.id, `${civ} low appended`).toBe(routeId);
       const route = findFormationRoute(civ, routeId)!;
-      expect([route.age, route.goldTier, route.reviewIssue, route.choiceGoldTiers], routeId).toEqual([4, 'low', 2358, undefined]);
-      expect(route.units, routeId).toEqual(units);
-      expect(route.techs, routeId).toEqual(techs);
-      expect(route.techs?.includes(47) ?? false, routeId).toBe(false);
+      expect([route.age, route.goldTier, route.reviewIssue, route.choiceGoldTiers, route.units, route.techs, route.techs?.includes(47) ?? false], routeId).toEqual([4, 'low', 2358, undefined, units, techs, false]);
       expect(entry.goldTierGaps, civ).toBeUndefined();
       const bundle = await project(civ, routeId);
       expect(bundle.batch!.goldTiers!.cards.map((card) => card.status), civ).toEqual(['available', 'available', 'available']);
       expect(bundle.batch!.goldTiers!.cards[2]).toMatchObject({ active: true, targetRouteId: routeId });
-      expect(bundle.batch!.evaluation.rows?.map((row) => row.qty), `${civ} 15+15`).toEqual([15, 15]);
-      expect(bundle.batch!.evaluation.totals?.Gold, `${civ} 0 gold`).toBe(0);
+      expect([bundle.batch!.evaluation.rows?.map((row) => row.qty), bundle.batch!.evaluation.totals?.Gold], civ).toEqual([[15, 15], 0]);
     }
-    for (const [civ, routeId] of [
-      ['Hindustanis', 'hindustanis-pikeman-trash-zero-gold'],
-      ['Mongols', 'mongols-pikeman-hussar-zero-gold'],
-      ['Huns', 'huns-halberdier-hussar-zero-gold'],
-    ] as const) {
+    for (const [civ, routeId, spear] of [['Hindustanis', 'hindustanis-pikeman-trash-zero-gold', 358], ['Mongols', 'mongols-pikeman-hussar-zero-gold', 358], ['Huns', 'huns-halberdier-hussar-zero-gold', 359]] as const) {
       const skirmisher = await project(civ, routeId, { pick: '6' });
-      expect(skirmisher.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), `${civ} skirmisher`).toEqual([
-        [civ === 'Hindustanis' || civ === 'Mongols' ? 358 : 359, 15],
-        [6, 15],
-      ]);
-      expect(skirmisher.batch!.evaluation.totals?.Gold, `${civ} skirmisher 0 gold`).toBe(0);
+      expect([skirmisher.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), skirmisher.batch!.evaluation.totals?.Gold], civ).toEqual([[[spear, 15], [6, 15]], 0]);
       expect(skirmisher.batch!.goldTiers?.cards[2]).toMatchObject({ active: true, targetRouteId: routeId, targetPick: '6' });
     }
-    for (const [routeId, techs] of [
-      ['hindustani-handcannon-hussar', [507]],
-      ['goths-huskarl-halberdier', [16, 457]],
-      ['portuguese-arbalest-halberdier-bbc', [573]],
-      ['portuguese-cavalier-gunpowder-bbc', [573]],
-    ] as const) {
+    for (const [routeId, techs] of [['hindustani-handcannon-hussar', [507]], ['goths-huskarl-halberdier', [16, 457]], ['portuguese-arbalest-halberdier-bbc', [573]], ['portuguese-cavalier-gunpowder-bbc', [573]]] as const) {
+      expect(civFormationContent.flatMap((entry) => entry.routes).find((route) => route.id === routeId)?.techs, routeId).toEqual(techs);
+    }
+  });
+
+  it('第 6 批 8 国三档全齐、断金行序、柏柏尔 550 覆写与 5 条独科补标精确', async () => {
+    const lowCivs = {
+      Burgundians: ['burgundians-halberdier-trash-zero-gold', { core: [359], choices: [[6], [441]] }, undefined, '441', [359, 441]],
+      Slavs: ['slavs-halberdier-trash-zero-gold', { core: [359], choices: [[441], [6]] }, [513], '6', [359, 6]],
+      Bulgarians: ['bulgarians-halberdier-trash-zero-gold', { core: [359], choices: [[441], [6]] }, undefined, '6', [359, 6]],
+      Sicilians: ['sicilians-halberdier-trash-zero-gold', { core: [359], choices: [[546], [6]] }, undefined, '6', [359, 6]],
+      Romans: ['romans-halberdier-trash-zero-gold', { core: [359], choices: [[6], [546]] }, undefined, '546', [359, 546]],
+      Tatars: ['tatars-halberdier-trash-zero-gold', { core: [359], choices: [[441], [6]] }, undefined, '6', [359, 6]],
+      Armenians: ['armenians-halberdier-skirmisher-zero-gold', { core: [359, 6] }, undefined, undefined, undefined],
+    } as const;
+    for (const [civ, [routeId, units, techs, altPick, altIds]] of Object.entries(lowCivs)) {
+      const entry = civFormationContent.find((item) => item.civ === civ)!;
+      expect(entry.routes.filter((route) => route.age === 4 && route.candidate !== true).at(-1)?.id, `${civ} appended`).toBe(routeId);
+      const route = findFormationRoute(civ, routeId)!;
+      expect([route.age, route.goldTier, route.reviewIssue, route.choiceGoldTiers, route.units, route.techs], routeId).toEqual([4, 'low', 2361, undefined, units, techs]);
+      expect(entry.goldTierGaps, civ).toBeUndefined();
+      const bundle = await project(civ, routeId);
+      expect(bundle.batch!.goldTiers!.cards.map((card) => card.status), civ).toEqual(['available', 'available', 'available']);
+      expect(bundle.batch!.goldTiers!.cards[2]).toMatchObject({ active: true, targetRouteId: routeId });
+      expect([bundle.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), bundle.batch!.evaluation.totals?.Gold], civ).toEqual([[[359, 15], ['choices' in units ? units.choices[0][0] : 6, 15]], 0]);
+      if (altPick && altIds) {
+        const alt = await project(civ, routeId, { pick: altPick });
+        expect([alt.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), alt.batch!.evaluation.totals?.Gold], `${civ} alt`).toEqual([[[altIds[0], 15], [altIds[1], 15]], 0]);
+        expect(alt.batch!.goldTiers?.cards[2]).toMatchObject({ active: true, targetRouteId: routeId, targetPick: altPick });
+      }
+    }
+    const berbersEntry = civFormationContent.find((item) => item.civ === 'Berbers')!;
+    const berbersRoute = findFormationRoute('Berbers', 'berbers-heavy-camel-camel-archer-high-gold')!;
+    expect(berbersEntry.routes.filter((route) => route.age === 4 && route.candidate !== true).at(-1)?.id).toBe('berbers-heavy-camel-camel-archer-high-gold');
+    expect([berbersRoute.age, berbersRoute.goldTier, berbersRoute.reviewIssue, berbersRoute.choiceGoldTiers, berbersRoute.units, berbersRoute.techs, berbersRoute.batchRoleOverrides]).toEqual([
+      4, 'high', 2361, undefined, { core: [], choices: [[330, 1009], [330, 550, 1009]] }, [579], { 550: 'siege-burst' },
+    ]);
+    expect(berbersEntry.goldTierGaps).toBeUndefined();
+    const berbersBase = await project('Berbers', 'berbers-heavy-camel-camel-archer-high-gold');
+    expect(berbersBase.batch!.goldTiers!.cards.map((card) => card.status)).toEqual(['available', 'available', 'available']);
+    expect(berbersBase.batch!.goldTiers!.cards[0]).toMatchObject({ active: true, targetRouteId: 'berbers-heavy-camel-camel-archer-high-gold' });
+    expect([berbersBase.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), berbersBase.batch!.evaluation.totals?.Gold]).toEqual([[[330, 15], [1009, 15]], 1620]);
+    const berbersOnager = await project('Berbers', 'berbers-heavy-camel-camel-archer-high-gold', { pick: '330.550.1009' });
+    expect([berbersOnager.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), berbersOnager.batch!.evaluation.totals?.Gold]).toEqual([[[330, 12], [550, 6], [1009, 12]], 2106]);
+    expect(berbersOnager.batch!.goldTiers!.cards[0]).toMatchObject({ active: true, targetRouteId: 'berbers-heavy-camel-camel-archer-high-gold', targetPick: '330.550.1009' });
+    for (const [routeId, techs] of [['slavs-druzhina-infantry-hussar-siege', [513]], ['slavs-halberdier-heavy-scorpion', [513]], ['bulgarians-stirrups-cav-hca-siege', [685]], ['tatars-keshik-hca-trebuchet', [688]], ['berbers-hussar-camel-archer', [579]]] as const) {
       expect(civFormationContent.flatMap((entry) => entry.routes).find((route) => route.id === routeId)?.techs, routeId).toEqual(techs);
     }
   });

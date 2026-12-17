@@ -237,10 +237,11 @@ test('斯拉夫原锚点单向 replace、中性入口、三签切换与共现弩
     await expect(page).toHaveURL(new RegExp(`#\\/formations\\?civ=${CIV}&age=4$`));
     await expectFirstChoicePanel(page);
     const tabs = page.getByTestId('formations-result').getByRole('tab');
-    await expect(tabs).toHaveCount(3);
+    await expect(tabs).toHaveCount(4);
     await expect(tabs.nth(0)).toContainText(FIRST_TITLE);
     await expect(tabs.nth(1)).toContainText(SECOND_TITLE);
     await expect(tabs.nth(2)).toContainText(THIRD_TITLE);
+    await expect(tabs.nth(3)).toContainText('皇家卫队长戟兵＋翼骑兵／精锐掷矛手');
     for (const [index, route] of ROUTES.entries()) {
       await tabs.nth(index).click();
       await expect(page).toHaveURL(tabUrlPattern(route));

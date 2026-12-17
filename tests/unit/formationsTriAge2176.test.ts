@@ -280,7 +280,7 @@ describe('三时代阵容全量合法性与双向链接', () => {
         }
       }
     }
-    expect(groupCount).toBe(375);
+    expect(groupCount).toBe(390);
     expect(trebuchetRoutes).toHaveLength(12);
   }, 90000);
 
