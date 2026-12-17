@@ -1124,8 +1124,15 @@
     font-size: 19px;
   }
   #builds.pane .sbx-reading-shell .sbx-kpi-end-res {
-    gap: 6px;
-    font-size: 17px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  #builds.pane .sbx-reading-shell .sbx-kpi-res-item {
+    gap: 2px;
+  }
+  #builds.pane .sbx-reading-shell .sbx-kpi-res-item .si {
+    width: 12px;
+    height: 12px;
   }
   #builds.pane .sbx-reading-shell .sbx-plan-bottomline {
     align-items: flex-start;
