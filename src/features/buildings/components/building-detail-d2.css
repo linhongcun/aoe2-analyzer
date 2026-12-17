@@ -200,16 +200,23 @@
 
 /* —— 吸顶章节条集成唯一文明选择器 —— */
 #building.bd nav.detail-chapters.bd-jump {
+  position: sticky;
+  top: var(--detail-nav-top, var(--nav-h));
+  z-index: 4;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px var(--space-3);
+  width: 100%;
+  margin: 0;
+  padding: 6px max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
   overflow: visible;
   -webkit-mask-image: none;
   mask-image: none;
-  padding-block: 6px;
+  border: 0;
   border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
   background: var(--color-bg);
 }
 #building.bd nav.detail-chapters.bd-jump:has(.cp-panel) {
@@ -274,6 +281,10 @@
   outline: 3px solid var(--color-focus);
   outline-offset: -2px;
   border-radius: var(--radius-pill);
+}
+#building.bd nav.bd-jump .bd-jump-track > .bd-jump-btn[aria-current='location']:focus-visible {
+  outline: 3px solid var(--color-on-selected);
+  outline-offset: -4px;
 }
 
 /* —— 章节条内文明选择器真实按钮类名隔离 —— */
@@ -381,8 +392,65 @@
   font-size: 20px;
   line-height: 1.3;
 }
+#building.bd #building-workspace > h2 {
+  margin: 0 0 var(--space-2);
+}
+#building.bd #building-workspace .bd-workspace-status {
+  margin: 0;
+  max-width: 46rem;
+  color: var(--color-text-2);
+  font-size: 15px;
+  line-height: 1.6;
+}
+#building.bd #building-workspace .bd-workspace-status > p {
+  margin: 0;
+  max-width: none;
+  color: inherit;
+}
+#building.bd #building-workspace .bd-workspace-warn {
+  color: var(--color-warn);
+  font-weight: 600;
+}
+#building.bd #building-workspace .bd-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
 #building.bd #building-workspace .bd-btn {
+  min-height: 48px;
+  padding: 0 var(--space-5);
   border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+#building.bd #building-workspace .bd-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+#building.bd #building-workspace .bd-btn.bd-workspace-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+#building.bd #building-workspace .bd-btn.bd-workspace-primary:hover {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+#building.bd #building-workspace .bd-btn.bd-workspace-btn {
+  color: var(--color-text);
+}
+#building.bd .bd-cost-col .bd-tools-wrap {
+  margin-top: 0;
+}
+#building.bd .bd-cost-col .bd-tools-ready:last-child,
+#building.bd .bd-cost-col > :last-child {
+  margin-bottom: 0;
 }
 
 /* —— 限域覆盖共享 detail-shell.css 901px 断点：901–959px 单列、721–959px 侧栏两列、>=960px 320px/20px 双栏 —— */
@@ -599,6 +667,19 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+}
+
+@media (max-width: 480px) {
+  #building.bd #building-workspace .bd-workspace-status {
+    font-size: 14px;
+  }
+  #building.bd #building-workspace .bd-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #building.bd #building-workspace .bd-btn {
+    width: 100%;
   }
 }
 

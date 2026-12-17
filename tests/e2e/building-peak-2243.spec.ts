@@ -63,8 +63,11 @@ test.describe('建筑详情七轴文明峰值、联动条件与工具闭环', ()
     const overviewHref = await page.getByTestId('building-construction-entry').getAttribute('href');
     expect(overviewHref).toContain('building=109&civ=Britons&age=3&techs=&builders=4&baseline=1&tc=1');
 
-    // 打开模拟器核对施工链接完全一致
-    await page.locator('[data-t="sidebar-open-sim"]').click();
+    // 打开模拟器核对施工链接完全一致，且侧栏已彻底移除重复模拟入口
+    await expect(page.locator('[data-t="sidebar-open-sim"]')).toHaveCount(0);
+    await expect(page.getByTestId('building-workspace-sim')).toHaveCount(1);
+    await page.getByTestId('building-workspace-sim').click();
+    await expect(page.locator('#building-sim')).toBeFocused();
     await expect(page.locator('[data-t="sim-construction-entry"]')).toHaveAttribute('href', overviewHref!);
 
     // 驻军 0 -> 1 箭数变为 1，基础攻击仍为 5
@@ -141,9 +144,18 @@ test.describe('建筑详情七轴文明峰值、联动条件与工具闭环', ()
     await expect(page.locator('[data-t="dock-note"]')).toContainText('普通船坞的目录记录为攻击 3、射程 6，不代表能够开火');
     await expect(page.locator('[data-stat="atk"] [data-t="stat-value"]')).toHaveText('不适用');
 
-    await openHash('/building/199', { ready: '[data-t="construction-unsupported"]', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('[data-t="construction-unsupported"]')).toContainText('养鱼场由渔船建造，不支持村民施工');
-    await expect(page.getByTestId('building-construction-guide')).toHaveCount(0);
+    for (const fishRoute of ['/building/199', '/building/199?civ=Franks', '/building/199?civ=Fake'] as const) {
+      await openHash(fishRoute, { ready: '[data-t="construction-unsupported"]', viewport: { width: 1280, height: 900 } });
+      await expect(page.locator('[data-t="construction-unsupported"]')).toContainText('养鱼场由渔船建造，不支持村民施工');
+      await expect(page.getByTestId('building-construction-guide')).toHaveCount(0);
+      await expect(page.locator('.bd-cost-col .bd-tools-wrap')).toHaveCount(0);
+      await expect(page.locator('.bd-cost-col .bd-tools-heading')).toHaveCount(0);
+      await expect(page.locator('.bd-cost-col .bd-tools-stack')).toHaveCount(0);
+      await expect(page.locator('[data-t="sidebar-open-sim"]')).toHaveCount(0);
+      await expect(page.getByTestId('building-workspace-sim')).toHaveCount(1);
+    }
+    await page.getByTestId('building-workspace-sim').click();
+    await expect(page.locator('#building-sim')).toBeVisible();
 
     // 4. 炮塔 236 西班牙解锁确认流 + 模拟器取消 47 化学级联移除 64 炮塔
     await openHash('/building/236?civ=Spanish&age=4', { ready: '[data-t="construction-shape-unlock"]', viewport: { width: 1280, height: 900 } });

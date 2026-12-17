@@ -32,12 +32,12 @@ function setCssVar(el: HTMLElement | null, name: string, value: string): void {
 export interface BuildingChapterCivBarProps {
   readonly items: readonly DetailChapterItem[];
   readonly routeKey: string;
-  readonly clearBelowId?: string;
   readonly buildingId: number;
   readonly buildingZh: string;
   readonly allowedCivs: readonly string[];
   readonly civ: string | null;
   readonly invalidCiv: boolean;
+  readonly emptyText?: string;
   readonly onChangeCiv: (en: string) => void;
   readonly onCloseCiv: (reason: CivPickerCloseReason) => void;
 }
@@ -45,12 +45,12 @@ export interface BuildingChapterCivBarProps {
 export function BuildingChapterCivBar({
   items,
   routeKey,
-  clearBelowId,
   buildingId,
   buildingZh,
   allowedCivs,
   civ,
   invalidCiv,
+  emptyText,
   onChangeCiv,
   onCloseCiv,
 }: BuildingChapterCivBarProps) {
@@ -109,13 +109,6 @@ export function BuildingChapterCivBar({
       syncFade();
 
       const boundary = (nav.getBoundingClientRect().bottom || FALLBACK_NAV_BOTTOM_PX) + 12;
-      if (clearBelowId) {
-        const clearEl = getById(clearBelowId);
-        if (clearEl && clearEl.getBoundingClientRect().top <= boundary + ACTIVE_TOLERANCE_PX) {
-          setActiveId(null);
-          return;
-        }
-      }
 
       const mountedIds = itemIds.filter((id) => getById(id) !== null);
       if (!mountedIds.length) {
@@ -181,10 +174,6 @@ export function BuildingChapterCivBar({
       const el = getById(id);
       if (el) observer?.observe(el);
     }
-    if (clearBelowId) {
-      const clearEl = getById(clearBelowId);
-      if (clearEl) observer?.observe(clearEl);
-    }
 
     return () => {
       scheduleRef.current = null;
@@ -197,7 +186,7 @@ export function BuildingChapterCivBar({
       observer?.disconnect();
       if (frame && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(frame);
     };
-  }, [clearBelowId, firstId, itemIds, routeKey]);
+  }, [firstId, itemIds, routeKey]);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -265,6 +254,7 @@ export function BuildingChapterCivBar({
           allowed={allowedCivs}
           scope={{ kind: 'building', name: buildingZh }}
           none="未指定文明"
+          emptyText={emptyText}
           invalid={invalidCiv}
           compactTrigger
         />

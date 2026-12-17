@@ -14,6 +14,7 @@ import type { BuildingRankVerifyRequest } from './components/BuildingCivRank';
 import type { BuildingCivUnlockNotice, BuildingToolTarget } from './components/BuildingCostSidebarCard';
 import type { BuildingHeroJumpTarget } from './components/BuildingHeroSummary';
 import { POP_ANCHOR } from './components/BuildingPeakPortrait';
+import { preferredScrollBehavior, runWorkspaceFocusIntent, type WorkspaceFocusIntent } from './workspaceFocus';
 
 const ANCHOR: Record<BuildingAnchor, string> = {
   prod: 'building-prod',
@@ -41,9 +42,13 @@ export function useBuildingDetailController(input: {
   const params = new URLSearchParams(loc.search);
   const view = buildingSurface(tab, host);
 
-  const [scrollRequest, setScrollRequest] = useState<{ target: string; seq: number; focusHeading?: boolean } | null>(null);
+  const [scrollRequest, setScrollRequest] = useState<{ target: string; seq: number; focusHeading?: boolean; smooth?: boolean } | null>(null);
   const lastScrolledSeq = useRef(0);
   const scrolledSurfaceRef = useRef<string | null>(null);
+  const [workspaceFocusIntent, setWorkspaceFocusIntent] = useState<WorkspaceFocusIntent | null>(null);
+  const workspaceFocusSeqRef = useRef(0);
+  const consumedFocusSeqRef = useRef(0);
+  const activeFocusCleanupRef = useRef<(() => void) | null>(null);
   const routeScrollTarget = typeof (loc.state as { scrollTo?: string } | null)?.scrollTo === 'string' ? (loc.state as { scrollTo: string }).scrollTo : null;
   const [unlockNotice, setUnlockNotice] = useState<BuildingCivUnlockNotice | null>(null);
   const [liveStatus, setLiveStatus] = useState('');
@@ -62,11 +67,22 @@ export function useBuildingDetailController(input: {
     setVerifyRequest(null);
     setFocusUnlock(false);
     setUnlockNotice(null);
+    setWorkspaceFocusIntent(null);
   }
+
+  const cancelWorkspaceFocus = useCallback(() => {
+    activeFocusCleanupRef.current?.();
+    activeFocusCleanupRef.current = null;
+    setWorkspaceFocusIntent(null);
+  }, []);
 
   useEffect(() => {
     pendingFullOnCivRef.current = false;
-    return () => clearBuildingCivGuide();
+    return () => {
+      clearBuildingCivGuide();
+      activeFocusCleanupRef.current?.();
+      activeFocusCleanupRef.current = null;
+    };
   }, [currentBuildingId]);
 
   useEffect(() => {
@@ -80,13 +96,34 @@ export function useBuildingDetailController(input: {
     const node = document.getElementById(scrollRequest.target);
     if (!node) return;
     lastScrolledSeq.current = scrollRequest.seq;
-    node.scrollIntoView({ block: 'start' });
+    node.scrollIntoView({ block: 'start', behavior: scrollRequest.smooth ? preferredScrollBehavior() : 'auto' });
     if (scrollRequest.focusHeading) {
       const heading = node.querySelector<HTMLElement>('h2, h3') ?? node;
       if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
       heading.focus({ preventScroll: true });
     }
   }, [scrollRequest, loc.search, tab, b?.id]);
+
+  useEffect(() => {
+    if (!b || !workspaceFocusIntent) return;
+    if (workspaceFocusIntent.buildingId !== b.id) return;
+    if (workspaceFocusIntent.seq === consumedFocusSeqRef.current) return;
+    if (view.surface !== workspaceFocusIntent.targetSurface) return;
+    if (tab === 'garrison' && !host) return;
+    consumedFocusSeqRef.current = workspaceFocusIntent.seq;
+    if (view.surface === 'sim' || view.surface === 'garrison') {
+      scrolledSurfaceRef.current = `${b.id}:${view.surface}`;
+    } else {
+      scrolledSurfaceRef.current = null;
+    }
+    activeFocusCleanupRef.current?.();
+    const cleanup = runWorkspaceFocusIntent(workspaceFocusIntent);
+    activeFocusCleanupRef.current = cleanup;
+    return () => {
+      cleanup();
+      if (activeFocusCleanupRef.current === cleanup) activeFocusCleanupRef.current = null;
+    };
+  }, [b, host, tab, view.surface, workspaceFocusIntent]);
 
   useEffect(() => {
     if (!b || (tab === 'garrison' && !host)) return;
@@ -138,23 +175,49 @@ export function useBuildingDetailController(input: {
     };
   }, [b, loc.key]);
 
-  const scrollTo = useCallback((target: string, focusHeading = false) => {
+  const scrollTo = useCallback((target: string, focusHeading = false, smooth = false) => {
+    const behavior: ScrollBehavior = smooth ? preferredScrollBehavior() : 'auto';
     const node = document.getElementById(target);
     if (node) {
-      node.scrollIntoView({ block: 'start' });
+      node.scrollIntoView({ block: 'start', behavior });
       if (focusHeading) {
         const heading = node.querySelector<HTMLElement>('h2, h3') ?? node;
         if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
         heading.focus({ preventScroll: true });
       }
     } else {
-      setScrollRequest((prev) => ({ target, seq: (prev?.seq ?? 0) + 1, focusHeading }));
+      setScrollRequest((prev) => ({ target, seq: (prev?.seq ?? 0) + 1, focusHeading, smooth }));
     }
   }, []);
 
   const go = (patch: Record<string, string | null>, replace = false) => {
     if (patch.civ !== undefined) setUnlockNotice(null);
     nav({ pathname: loc.pathname, search: patchBuildingSearch(loc.search, patch) }, replace ? { replace: true } : undefined);
+  };
+
+  const openWorkspaceSurface = (target: 'sim' | 'garrison') => {
+    if (!b) return;
+    if (target === 'garrison' && !host) return;
+    if (target !== 'sim') setFocusUnlock(false);
+    workspaceFocusSeqRef.current += 1;
+    setWorkspaceFocusIntent({ buildingId: b.id, seq: workspaceFocusSeqRef.current, kind: target, targetSurface: target });
+    if (view.surface !== target) go({ tab: target });
+  };
+
+  const openUnlockPanel = () => {
+    if (!b) return;
+    setFocusUnlock(true);
+    workspaceFocusSeqRef.current += 1;
+    setWorkspaceFocusIntent({ buildingId: b.id, seq: workspaceFocusSeqRef.current, kind: 'unlock', targetSurface: 'sim' });
+    if (view.surface !== 'sim') go({ tab: 'sim' });
+  };
+
+  const returnToOverview = () => {
+    if (!b) return;
+    setFocusUnlock(false);
+    workspaceFocusSeqRef.current += 1;
+    setWorkspaceFocusIntent({ buildingId: b.id, seq: workspaceFocusSeqRef.current, kind: 'return', targetSurface: 'overview' });
+    if (view.surface !== 'overview') go({ tab: 'ov' });
   };
 
   const handleCivChange = (en: string) => {
@@ -365,6 +428,10 @@ export function useBuildingDetailController(input: {
     verifyRequest,
     scrollTo,
     go,
+    openWorkspaceSurface,
+    openUnlockPanel,
+    returnToOverview,
+    cancelWorkspaceFocus,
     handleCivChange,
     handleCivClose,
     handleSelectBase,

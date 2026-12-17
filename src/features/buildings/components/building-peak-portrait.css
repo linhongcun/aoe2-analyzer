@@ -508,9 +508,6 @@
   width: 100%;
   justify-content: center;
 }
-#building.bd .bd-tool-sim-unselected {
-  margin-top: var(--space-2);
-}
 #building.bd .bd-share-card .share-image {
   margin-top: var(--space-3);
 }
@@ -733,9 +730,13 @@
 }
 
 /* —— 焦点轮廓与减少动态 —— */
-#building.bd :is(button, a, input, select, summary):focus-visible {
+#building.bd :is(button, a, input, select, summary):focus-visible,
+#building.bd :is(#building-sim, #building-garrison, #building-shape-unlock-panel):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
+}
+#building.bd :is(#building-sim, #building-garrison, #building-shape-unlock-panel):focus:not(:focus-visible) {
+  outline: none;
 }
 @media (max-width: 720px) {
   #building.bd .bd-modal-backdrop {

@@ -17,6 +17,7 @@ import type { DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { DetailShell } from '../../../shared/ui/DetailShell';
 import '../../../shared/ui/detailHeaderChips.css';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
+import { Icon } from '../../../shared/ui/Icon';
 import NotFound from '../../../shared/ui/NotFound';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { Linked, Loading } from '../../../shared/ui/widgets';
@@ -173,6 +174,7 @@ export default function BuildingDetail() {
     ...(
       [
         ['building-core', '属性', null],
+        ['building-workspace', '工作区', null],
         ['building-catalog-section', '生产与研究', 'ov'],
         ['building-notes', '说明', 'ov'],
         ['repair-cost', '修复费用', 'ov'],
@@ -184,8 +186,9 @@ export default function BuildingDetail() {
       id: target,
       label,
       onClick: () => {
+        ctrl.cancelWorkspaceFocus();
         if (next && view.surface !== 'overview') ctrl.go({ tab: 'ov' });
-        ctrl.scrollTo(target);
+        ctrl.scrollTo(target, false, target === 'building-workspace');
       },
     })),
     {
@@ -193,13 +196,36 @@ export default function BuildingDetail() {
       id: 'building-history',
       label: '更新日志',
       onClick: () => {
+        ctrl.cancelWorkspaceFocus();
         activateHistory();
         if (tab !== 'history') ctrl.go({ tab: 'history' });
       },
     },
   ];
 
-  const workspaceStatus = `${host ? '查看科技效果，或配置驻军预览。' : '查看科技效果。'}${civ ? '' : '未指定文明时需先选择文明。'}`;
+  const workspacePrimaryNote = civ ? (
+    view.surface === 'sim' ? (
+      '正在本页模拟建筑科技。返回概览时保留调整。'
+    ) : (
+      '在本页模拟，沿用已选文明、时代与科技。返回概览时保留调整。'
+    )
+  ) : unavailableCiv ? (
+    <>
+      <strong className="bd-workspace-warn">
+        {unavailableCiv.zh}无法建造{b.zh}。
+      </strong>
+      可在模拟面板中改选能建造它的文明。
+    </>
+  ) : (
+    '可在模拟面板中选择文明。'
+  );
+  const workspaceGarrisonNote = host
+    ? civ
+      ? view.surface === 'garrison'
+        ? '正在预览驻军配置。'
+        : '也可单独配置驻军预览。'
+      : `预览驻军需先在上方选择能建${b.zh}的文明。`
+    : null;
   const activeModalCell =
     ctrl.holdersModal && ctrl.holdersModal.buildingId === b.id ? (portrait.cells.find((c) => c.key === ctrl.holdersModal!.axis) ?? null) : null;
 
@@ -226,12 +252,12 @@ export default function BuildingDetail() {
           <BuildingChapterCivBar
             items={chapterItems}
             routeKey={`${b.id}:${view.surface}`}
-            clearBelowId={view.surface === 'overview' ? undefined : 'building-workspace'}
             buildingId={b.id}
             buildingZh={b.zh}
             allowedCivs={uniqueCivs}
             civ={civ}
             invalidCiv={Boolean(condition.invalidCivKind)}
+            emptyText={unavailableCiv ? '改选文明' : undefined}
             onChangeCiv={ctrl.handleCivChange}
             onCloseCiv={ctrl.handleCivClose}
           />
@@ -294,11 +320,7 @@ export default function BuildingDetail() {
                   ctrl.scrollTo('building-core');
                 }
               }}
-              onOpenUnlockPanel={() => {
-                ctrl.setFocusUnlock(true);
-                ctrl.go({ tab: 'sim' });
-              }}
-              onOpenSim={() => ctrl.go({ tab: 'sim' })}
+              onOpenUnlockPanel={ctrl.openUnlockPanel}
               onGuideSelect={ctrl.handleGuideSelect}
             />
             <BuildingDetailShareCard
@@ -317,19 +339,52 @@ export default function BuildingDetail() {
           <>
             <section className="bd-entry ds-panel" id="building-workspace" aria-label="工作区">
               <h2>工作区</h2>
-              <p data-t="workspace-status">{workspaceStatus}</p>
+              <div className="bd-workspace-status" id="building-workspace-status" data-t="workspace-status">
+                <p>{workspacePrimaryNote}</p>
+                {workspaceGarrisonNote && <p>{workspaceGarrisonNote}</p>}
+              </div>
               <div className="bd-tools ds-row-wrap">
-                <button type="button" className="bd-btn" onClick={() => ctrl.go({ tab: view.surface === 'overview' ? 'sim' : 'ov' })}>
-                  {view.surface === 'overview' ? '打开科技模拟器' : '返回概览'}
-                </button>
+                {view.surface === 'overview' ? (
+                  <button
+                    id="building-open-sim"
+                    type="button"
+                    className="bd-btn bd-workspace-primary"
+                    data-t="workspace-open-sim"
+                    data-testid="building-workspace-sim"
+                    aria-describedby="building-workspace-status"
+                    onClick={() => ctrl.openWorkspaceSurface('sim')}
+                  >
+                    <Icon name="flask-conical" />
+                    <span>打开建筑科技模拟</span>
+                  </button>
+                ) : (
+                  <button type="button" className="bd-btn bd-workspace-btn" data-t="workspace-return" onClick={ctrl.returnToOverview}>
+                    返回概览
+                  </button>
+                )}
                 {host && view.surface !== 'garrison' && (
-                  <button type="button" className="bd-btn" onClick={() => ctrl.go({ tab: 'garrison' })}>
+                  <button
+                    type="button"
+                    className="bd-btn bd-workspace-btn"
+                    data-t="workspace-open-garrison"
+                    aria-describedby="building-workspace-status"
+                    onClick={() => ctrl.openWorkspaceSurface('garrison')}
+                  >
                     配置驻军预览
                   </button>
                 )}
                 {view.surface === 'garrison' && (
-                  <button type="button" className="bd-btn" onClick={() => ctrl.go({ tab: 'sim' })}>
-                    打开科技模拟器
+                  <button
+                    id="building-open-sim"
+                    type="button"
+                    className="bd-btn bd-workspace-primary"
+                    data-t="workspace-open-sim"
+                    data-testid="building-workspace-sim"
+                    aria-describedby="building-workspace-status"
+                    onClick={() => ctrl.openWorkspaceSurface('sim')}
+                  >
+                    <Icon name="flask-conical" />
+                    <span>打开建筑科技模拟</span>
                   </button>
                 )}
               </div>
@@ -383,7 +438,7 @@ export default function BuildingDetail() {
         fullWidth={
           <>
             {view.surface === 'sim' && (
-              <div className="bd-workspace ds-surface" id="building-sim">
+              <div className="bd-workspace ds-surface" id="building-sim" role="region" aria-label="建筑科技模拟" tabIndex={-1}>
                 <Suspense fallback={<Loading />}>
                   <BuildingSimulator
                     b={b}
@@ -395,7 +450,7 @@ export default function BuildingDetail() {
               </div>
             )}
             {view.surface === 'garrison' && (
-              <div className="bd-workspace ds-surface" id="building-garrison">
+              <div className="bd-workspace ds-surface" id="building-garrison" role="region" aria-label="驻军预览" tabIndex={-1}>
                 {civ ? (
                   <Suspense fallback={<Loading />}>
                     <GarrisonPreview b={b} />
