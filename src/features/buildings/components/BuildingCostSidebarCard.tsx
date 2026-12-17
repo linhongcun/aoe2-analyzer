@@ -43,7 +43,6 @@ export interface BuildingCostSidebarCardProps {
   readonly onCompareCurrentAgeCost?: (trigger: HTMLElement | null) => void;
   readonly onFocusAgeControl: () => void;
   readonly onOpenUnlockPanel: () => void;
-  readonly onOpenSim: () => void;
   readonly onGuideSelect: (target: BuildingToolTarget, trigger: HTMLElement | null) => void;
 }
 
@@ -97,7 +96,6 @@ export function BuildingCostSidebarCard({
   onCompareCurrentAgeCost,
   onFocusAgeControl,
   onOpenUnlockPanel,
-  onOpenSim,
   onGuideSelect,
 }: BuildingCostSidebarCardProps) {
   const guideDescId = useId();
@@ -110,6 +108,12 @@ export function BuildingCostSidebarCard({
   const showGuideGroup = !civ && (constructionSupported || healingState.supported);
   const copy = buildGuideCopy(singleOwnerZh, unavailableCivName, constructionSupported && healingState.supported);
   const activeUnlockNotice = unlockNotice && unlockNotice.scopeKey === `${b.id}:${civ ?? ''}` ? unlockNotice : null;
+  const showConstructionReady = constructionPlan.status === 'ready' && Boolean(constructionPlan.href);
+  const showTcFeudalBlocked = constructionPlan.status === 'tc-feudal-blocked';
+  const showShapeUnlock = constructionPlan.status === 'needs-shape-unlock';
+  const showHealingItem = healingState.supported;
+  const hasCivToolStackItems = showConstructionReady || showTcFeudalBlocked || showShapeUnlock || showHealingItem || showSiege;
+  const showToolsWrap = civ ? hasCivToolStackItems || Boolean(activeUnlockNotice) : showSiege || showGuideGroup;
   const civZh = civ ? (civByEn(civ)?.zh ?? civ) : null;
   const hasDiscountOrChange =
     effectiveCost !== null && (effectiveCost.deltas.length > 0 || effectiveCost.appliedSources.length > 0 || effectiveCost.undecodedTechNames.length > 0);
@@ -261,211 +265,199 @@ export function BuildingCostSidebarCard({
         </dl>
       )}
 
-      <div className="bd-tools-wrap" data-t={civ && constructionPlan.status === 'ready' ? 'construction-entry-block' : undefined}>
-        <h3 className="bd-tools-heading">用工具继续研究</h3>
+      {showToolsWrap && (
+        <div className="bd-tools-wrap" data-t={civ && constructionPlan.status === 'ready' ? 'construction-entry-block' : undefined}>
+          <h3 className="bd-tools-heading">用工具继续研究</h3>
 
-        {civ ? (
-          <>
-            <div className="bd-tools-stack">
-              {constructionPlan.status === 'ready' && constructionPlan.href && (
-                <div className="bd-tool-item">
-                  <Link
-                    id="building-construction-entry"
-                    className="bd-btn ds-cta-primary bd-tool-full"
-                    to={constructionPlan.href}
-                    data-t="construction-entry"
-                    data-testid="building-construction-entry"
-                  >
-                    <Icon name="users" />
-                    <span>比较多人施工</span>
-                  </Link>
-                  <p className="bd-kicker bd-tool-note" data-t="construction-note">
-                    {b.id === TOWN_CENTER_ID ? (constructionPlan.isStartTownCenter ? '起始首座 · ' : '额外一座 · ') : ''}4 人对 1 人 ·{' '}
-                    {selectedTechCount > 0 ? `带入 ${selectedTechCount} 项科技` : '未选科技'}
-                  </p>
-                </div>
-              )}
-
-              {constructionPlan.status === 'tc-feudal-blocked' && (
-                <div className="bd-tool-item bd-tool-blocked" data-t="construction-tc-blocked">
-                  <p className="bd-kicker">{constructionPlan.reason}</p>
-                  <button
-                    id="building-construction-entry"
-                    type="button"
-                    className="bd-btn bd-tool-full"
-                    data-testid="building-construction-entry"
-                    onClick={onFocusAgeControl}
-                  >
-                    改选时代
-                  </button>
-                </div>
-              )}
-
-              {constructionPlan.status === 'needs-shape-unlock' && (
-                <div className="bd-tool-item bd-tool-blocked" data-t="construction-shape-unlock">
-                  <p className="bd-kicker">{constructionPlan.reason}</p>
-                  <button
-                    id="building-construction-entry"
-                    type="button"
-                    className="bd-btn bd-tool-full"
-                    data-testid="building-construction-entry"
-                    onClick={onOpenUnlockPanel}
-                  >
-                    查看解锁条件
-                  </button>
-                </div>
-              )}
-
-              {healingState.supported && (
-                <div className="bd-tool-item" data-t="healing-tool-item">
-                  {healingState.status === 'ready' && healingState.href ? (
-                    <>
-                      <Link id="building-healing-entry" className="bd-btn bd-tool-full" to={healingState.href} data-testid="building-healing-entry">
-                        <Icon name="heart-pulse" />
-                        <span>算驻军回血</span>
+          {civ ? (
+            <>
+              {hasCivToolStackItems && (
+                <div className="bd-tools-stack">
+                  {showConstructionReady && constructionPlan.href && (
+                    <div className="bd-tool-item">
+                      <Link
+                        id="building-construction-entry"
+                        className="bd-btn ds-cta-primary bd-tool-full"
+                        to={constructionPlan.href}
+                        data-t="construction-entry"
+                        data-testid="building-construction-entry"
+                      >
+                        <Icon name="users" />
+                        <span>比较多人施工</span>
                       </Link>
-                      {healingState.summary && (
-                        <p className="bd-kicker bd-tool-note" data-t="healing-summary">
-                          {healingState.summary}
-                        </p>
-                      )}
-                    </>
-                  ) : healingState.status === 'error' ? (
-                    <div className="bd-inline-notice is-warn" role="alert" data-t="healing-error">
-                      <span>驻军回血数据未能读取，请重试。</span>
-                      <button type="button" className="bd-btn" data-t="healing-retry" onClick={healingState.retry}>
-                        <Icon name="rotate-ccw" />
-                        <span>重试</span>
+                      <p className="bd-kicker bd-tool-note" data-t="construction-note">
+                        {b.id === TOWN_CENTER_ID ? (constructionPlan.isStartTownCenter ? '起始首座 · ' : '额外一座 · ') : ''}4 人对 1 人 ·{' '}
+                        {selectedTechCount > 0 ? `带入 ${selectedTechCount} 项科技` : '未选科技'}
+                      </p>
+                    </div>
+                  )}
+
+                  {showTcFeudalBlocked && (
+                    <div className="bd-tool-item bd-tool-blocked" data-t="construction-tc-blocked">
+                      <p className="bd-kicker">{constructionPlan.reason}</p>
+                      <button
+                        id="building-construction-entry"
+                        type="button"
+                        className="bd-btn bd-tool-full"
+                        data-testid="building-construction-entry"
+                        onClick={onFocusAgeControl}
+                      >
+                        改选时代
                       </button>
                     </div>
-                  ) : healingState.status === 'no-target' ? (
-                    <p className="bd-kicker" data-t="healing-no-target">
-                      当前条件没有可用的回血目标。
-                    </p>
-                  ) : (
-                    <p className="bd-kicker" data-t="healing-loading">
-                      正在读取驻军回血数据…
-                    </p>
+                  )}
+
+                  {showShapeUnlock && (
+                    <div className="bd-tool-item bd-tool-blocked" data-t="construction-shape-unlock">
+                      <p className="bd-kicker">{constructionPlan.reason}</p>
+                      <button
+                        id="building-construction-entry"
+                        type="button"
+                        className="bd-btn bd-tool-full"
+                        data-testid="building-construction-entry"
+                        onClick={onOpenUnlockPanel}
+                      >
+                        查看解锁条件
+                      </button>
+                    </div>
+                  )}
+
+                  {showHealingItem && (
+                    <div className="bd-tool-item" data-t="healing-tool-item">
+                      {healingState.status === 'ready' && healingState.href ? (
+                        <>
+                          <Link id="building-healing-entry" className="bd-btn bd-tool-full" to={healingState.href} data-testid="building-healing-entry">
+                            <Icon name="heart-pulse" />
+                            <span>算驻军回血</span>
+                          </Link>
+                          {healingState.summary && (
+                            <p className="bd-kicker bd-tool-note" data-t="healing-summary">
+                              {healingState.summary}
+                            </p>
+                          )}
+                        </>
+                      ) : healingState.status === 'error' ? (
+                        <div className="bd-inline-notice is-warn" role="alert" data-t="healing-error">
+                          <span>驻军回血数据未能读取，请重试。</span>
+                          <button type="button" className="bd-btn" data-t="healing-retry" onClick={healingState.retry}>
+                            <Icon name="rotate-ccw" />
+                            <span>重试</span>
+                          </button>
+                        </div>
+                      ) : healingState.status === 'no-target' ? (
+                        <p className="bd-kicker" data-t="healing-no-target">
+                          当前条件没有可用的回血目标。
+                        </p>
+                      ) : (
+                        <p className="bd-kicker" data-t="healing-loading">
+                          正在读取驻军回血数据…
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {showSiege && (
+                    <div className="bd-tool-item">
+                      <Link className="bd-btn bd-tool-full" to={`/siege?bldg=${b.id}`} data-testid="building-siege-entry">
+                        <Icon name="hammer" />
+                        <span>算攻城拆这座</span>
+                      </Link>
+                      <p className="bd-kicker bd-tool-note">仅带入{b.zh}，按通用目标计算。</p>
+                    </div>
                   )}
                 </div>
               )}
 
+              {activeUnlockNotice && (
+                <p className="bd-unlock-status" data-t="civ-unlock-status" role="status" aria-live="polite">
+                  <Icon name="check" className="ic" />
+                  <span>
+                    {activeUnlockNotice.fromUnavailable
+                      ? `已切换为${activeUnlockNotice.civName}，点「${activeUnlockNotice.targetLabel}」进入。`
+                      : `已选定${activeUnlockNotice.civName}，点「${activeUnlockNotice.targetLabel}」进入。`}
+                  </span>
+                </p>
+              )}
+            </>
+          ) : (
+            <>
               {showSiege && (
-                <div className="bd-tool-item">
-                  <Link className="bd-btn bd-tool-full" to={`/siege?bldg=${b.id}`} data-testid="building-siege-entry">
-                    <Icon name="hammer" />
-                    <span>算攻城拆这座</span>
+                <div className="bd-tools-ready" data-t="tools-ready-group">
+                  <div className="bd-tools-group-head">
+                    <span className="bd-tools-ready-label">
+                      <Icon name="check" className="ic" />
+                      立即可用
+                    </span>
+                    <span className="bd-tools-group-meta">无需选择文明</span>
+                  </div>
+                  <Link className="bd-btn bd-btn-ready" to={`/siege?bldg=${b.id}`} data-testid="building-siege-entry">
+                    <span className="bd-tool-main">
+                      <Icon name="hammer" className="ic" />
+                      算攻城拆这座
+                    </span>
+                    <Icon name="arrow-right" className="ic bd-tool-arrow" />
                   </Link>
                   <p className="bd-kicker bd-tool-note">仅带入{b.zh}，按通用目标计算。</p>
                 </div>
               )}
 
-              <div className="bd-tool-item">
-                <button type="button" className="bd-btn bd-tool-full" data-t="sidebar-open-sim" onClick={onOpenSim}>
-                  <Icon name="flask-conical" />
-                  <span>科技模拟器</span>
-                </button>
-                <p className="bd-kicker bd-tool-note">沿用当前时代与科技。</p>
-              </div>
-            </div>
-
-            {activeUnlockNotice && (
-              <p className="bd-unlock-status" data-t="civ-unlock-status" role="status" aria-live="polite">
-                <Icon name="check" className="ic" />
-                <span>
-                  {activeUnlockNotice.fromUnavailable
-                    ? `已切换为${activeUnlockNotice.civName}，点「${activeUnlockNotice.targetLabel}」进入。`
-                    : `已选定${activeUnlockNotice.civName}，点「${activeUnlockNotice.targetLabel}」进入。`}
-                </span>
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            {showSiege && (
-              <div className="bd-tools-ready" data-t="tools-ready-group">
-                <div className="bd-tools-group-head">
-                  <span className="bd-tools-ready-label">
-                    <Icon name="check" className="ic" />
-                    立即可用
-                  </span>
-                  <span className="bd-tools-group-meta">无需选择文明</span>
+              {showGuideGroup && (
+                <div className={`bd-tools-guide${isUnavailable ? ' is-unavailable' : ''}`} data-t="tools-civ-guide-group" data-guide-mode={guideMode}>
+                  <div className="bd-tools-group-head">
+                    <span className="bd-tools-guide-title">
+                      <Icon name={isUnavailable ? 'triangle-alert' : 'flag'} className="ic" />
+                      {copy.title}
+                    </span>
+                  </div>
+                  <p id={guideDescId} className="bd-tools-guide-desc" data-t="construction-needs-civ">
+                    {copy.desc}
+                  </p>
+                  <div className="bd-tools-guide-list">
+                    {constructionSupported && (
+                      <button
+                        type="button"
+                        className="bd-btn bd-btn-guide"
+                        data-t="construction-guide"
+                        data-testid="building-construction-guide"
+                        aria-describedby={guideDescId}
+                        onClick={(e) => onGuideSelect('construction', e.currentTarget)}
+                      >
+                        <span className="bd-tool-main">
+                          <Icon name="users" className="ic" />
+                          比较多人施工
+                        </span>{' '}
+                        <span className="bd-guide-cue">
+                          {copy.cue}
+                          <Icon name="arrow-right" className="ic bd-tool-arrow" />
+                        </span>
+                      </button>
+                    )}
+                    {healingState.supported && (
+                      <button
+                        type="button"
+                        className="bd-btn bd-btn-guide"
+                        data-t="healing-guide"
+                        data-testid="building-healing-guide"
+                        aria-describedby={guideDescId}
+                        onClick={(e) => onGuideSelect('healing', e.currentTarget)}
+                      >
+                        <span className="bd-tool-main">
+                          <Icon name="heart-pulse" className="ic" />
+                          算驻军回血
+                        </span>{' '}
+                        <span className="bd-guide-cue">
+                          {copy.cue}
+                          <Icon name="arrow-right" className="ic bd-tool-arrow" />
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <Link className="bd-btn bd-btn-ready" to={`/siege?bldg=${b.id}`} data-testid="building-siege-entry">
-                  <span className="bd-tool-main">
-                    <Icon name="hammer" className="ic" />
-                    算攻城拆这座
-                  </span>
-                  <Icon name="arrow-right" className="ic bd-tool-arrow" />
-                </Link>
-                <p className="bd-kicker bd-tool-note">仅带入{b.zh}，按通用目标计算。</p>
-              </div>
-            )}
-
-            {showGuideGroup && (
-              <div className={`bd-tools-guide${isUnavailable ? ' is-unavailable' : ''}`} data-t="tools-civ-guide-group" data-guide-mode={guideMode}>
-                <div className="bd-tools-group-head">
-                  <span className="bd-tools-guide-title">
-                    <Icon name={isUnavailable ? 'triangle-alert' : 'flag'} className="ic" />
-                    {copy.title}
-                  </span>
-                </div>
-                <p id={guideDescId} className="bd-tools-guide-desc" data-t="construction-needs-civ">
-                  {copy.desc}
-                </p>
-                <div className="bd-tools-guide-list">
-                  {constructionSupported && (
-                    <button
-                      type="button"
-                      className="bd-btn bd-btn-guide"
-                      data-t="construction-guide"
-                      data-testid="building-construction-guide"
-                      aria-describedby={guideDescId}
-                      onClick={(e) => onGuideSelect('construction', e.currentTarget)}
-                    >
-                      <span className="bd-tool-main">
-                        <Icon name="users" className="ic" />
-                        比较多人施工
-                      </span>{' '}
-                      <span className="bd-guide-cue">
-                        {copy.cue}
-                        <Icon name="arrow-right" className="ic bd-tool-arrow" />
-                      </span>
-                    </button>
-                  )}
-                  {healingState.supported && (
-                    <button
-                      type="button"
-                      className="bd-btn bd-btn-guide"
-                      data-t="healing-guide"
-                      data-testid="building-healing-guide"
-                      aria-describedby={guideDescId}
-                      onClick={(e) => onGuideSelect('healing', e.currentTarget)}
-                    >
-                      <span className="bd-tool-main">
-                        <Icon name="heart-pulse" className="ic" />
-                        算驻军回血
-                      </span>{' '}
-                      <span className="bd-guide-cue">
-                        {copy.cue}
-                        <Icon name="arrow-right" className="ic bd-tool-arrow" />
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div className="bd-tool-item bd-tool-sim-unselected">
-              <button type="button" className="bd-btn bd-tool-full" data-t="sidebar-open-sim" onClick={onOpenSim}>
-                <Icon name="flask-conical" />
-                <span>科技模拟器</span>
-              </button>
-              <p className="bd-kicker bd-tool-note">可在面板中选择文明。</p>
-            </div>
-          </>
-        )}
-      </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

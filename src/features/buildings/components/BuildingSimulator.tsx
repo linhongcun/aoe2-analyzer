@@ -45,6 +45,7 @@ export default function BuildingSimulator({
   const uniqueCivs = useMemo(() => [...new Set(b.civs)], [b.civs]);
   const requested = q.get('civ');
   const civ = requested && uniqueCivs.includes(requested) ? requested : null;
+  const unavailable = !civ && Boolean(requested && civByEn(requested));
   const hasLegacyTeam = q.has('team');
 
   useEffect(() => {
@@ -67,6 +68,7 @@ export default function BuildingSimulator({
             allowed={uniqueCivs}
             scope={{ kind: 'building', name: b.zh }}
             none="未指定文明"
+            emptyText={unavailable ? '改选文明' : undefined}
             onChange={(en) => {
               if (!en) return;
               const search = patchBuildingSearch(loc.search, { tab: 'sim', civ: en });
@@ -258,7 +260,14 @@ export default function BuildingSimulator({
       )}
 
       {constructionPlan.status === 'needs-shape-unlock' && (
-        <div id="building-shape-unlock-panel" className={`bd-unlock-panel${focusUnlock ? ' is-highlighted' : ''}`} data-t="sim-shape-unlock-panel">
+        <div
+          id="building-shape-unlock-panel"
+          className={`bd-unlock-panel${focusUnlock ? ' is-highlighted' : ''}`}
+          role="region"
+          aria-label="施工形态解锁条件"
+          tabIndex={-1}
+          data-t="sim-shape-unlock-panel"
+        >
           <h3>施工形态解锁条件</h3>
           <p>{constructionPlan.reason}</p>
           <ul className="bd-unlock-list">
@@ -324,6 +333,7 @@ export default function BuildingSimulator({
         目录基础 / 当前设置下的近似模拟值 / 对照
       </p>
       <SimPanel
+        panelTitle="建筑科技模拟"
         civs={uniqueCivs}
         minAge={minAge}
         civ={civ}
