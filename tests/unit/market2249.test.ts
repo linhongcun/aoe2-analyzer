@@ -11,6 +11,7 @@ import {
   marketUiError,
   createMarketUndoSnapshot,
   marketUndoTransition,
+  shouldMergeMarketComparison,
   type MarketUndoSnapshot,
 } from '../../src/features/market/marketView';
 
@@ -233,5 +234,85 @@ describe('市场两案一致判断与单步撤销状态机', () => {
     expect(marketUndoTransition(null, { type: 'undo', expectedSearch: '?v=1&state=restored' })).toBeNull();
     const restored = marketUndoTransition(actionState, { type: 'undo', expectedSearch: '?v=1&state=restored' });
     expect(marketUndoTransition(restored, { type: 'edit' })).toBeNull();
+  });
+});
+
+describe('市场同条件合并展示判定', () => {
+  const canMerge = (a: MarketPlan, b: MarketPlan) => shouldMergeMarketComparison([a, b], [calculateMarket(a), calculateMarket(b)]);
+
+  it('四类有效相同态与特殊费率均合并，单案错、双方同错与异常长度均不合并', () => {
+    const validStates: MarketPlan[] = [
+      plan(),
+      plan({
+        orders: [
+          { resource: 'Stone', direction: 'sell', lots: '2' },
+          { resource: 'Food', direction: 'buy', lots: '2' },
+        ],
+      }),
+      plan({ stock: { Stone: '0' } }),
+      plan({ orders: [] }),
+      plan({ civ: 'Hindustanis', unique: true }),
+      plan({ civ: 'Saracens' }),
+    ];
+    for (const state of validStates) {
+      expect(canMerge(state, structuredClone(state))).toBe(true);
+    }
+
+    const badOrder = plan({
+      orders: [
+        { resource: 'Stone', direction: 'sell', lots: '0' },
+        { resource: 'Food', direction: 'buy', lots: '1' },
+      ],
+    });
+    const badStock = plan({ stock: { Gold: '' } });
+    expect(canMerge(badOrder, plan())).toBe(false);
+    expect(canMerge(plan(), badStock)).toBe(false);
+    expect(areMarketPlansEqual(badOrder, structuredClone(badOrder))).toBe(true);
+    expect(canMerge(badOrder, structuredClone(badOrder))).toBe(false);
+    expect(shouldMergeMarketComparison([plan()], [calculateMarket(plan())])).toBe(false);
+  });
+
+  it('四组余额或汇总碰巧相等的条件差异反例及基价、原始写法、科技差异均保持双卡', () => {
+    const base = plan();
+    const diffCivSameFee = plan({ civ: 'Franks' });
+    expect(calculateMarket(base).delta).toEqual(calculateMarket(diffCivSameFee).delta);
+    expect(canMerge(base, diffCivSameFee)).toBe(false);
+
+    const diffStepsSameFinalStock = plan({
+      stock: { Food: '0', Wood: '0', Gold: '181', Stone: '0' },
+      orders: [{ resource: 'Food', direction: 'buy', lots: '1' }],
+    });
+    expect(calculateMarket(base).stock).toEqual(calculateMarket(diffStepsSameFinalStock).stock);
+    expect(canMerge(base, diffStepsSameFinalStock)).toBe(false);
+
+    const foodThenWood = plan({
+      stock: { Food: '0', Wood: '0', Gold: '300', Stone: '0' },
+      orders: [
+        { resource: 'Food', direction: 'buy', lots: '1' },
+        { resource: 'Wood', direction: 'buy', lots: '1' },
+      ],
+    });
+    const woodThenFood = plan({
+      stock: { Food: '0', Wood: '0', Gold: '300', Stone: '0' },
+      orders: [
+        { resource: 'Wood', direction: 'buy', lots: '1' },
+        { resource: 'Food', direction: 'buy', lots: '1' },
+      ],
+    });
+    expect(calculateMarket(foodThenWood).delta).toEqual(calculateMarket(woodThenFood).delta);
+    expect(canMerge(foodThenWood, woodThenFood)).toBe(false);
+
+    const diffFeeSameEnd = plan({
+      civ: 'Saracens',
+      stock: { Food: '0', Wood: '0', Gold: '152', Stone: '0' },
+      orders: [{ resource: 'Food', direction: 'buy', lots: '1' }],
+    });
+    expect(calculateMarket(base).stock).toEqual(calculateMarket(diffFeeSameEnd).stock);
+    expect(canMerge(base, diffFeeSameEnd)).toBe(false);
+
+    expect(canMerge(base, plan({ base: { Stone: '131' } }))).toBe(false);
+    expect(canMerge(base, plan({ stock: { Gold: '00' } }))).toBe(false);
+    expect(canMerge(base, plan({ guilds: true }))).toBe(false);
+    expect(canMerge(plan({ civ: 'Hindustanis', unique: false }), plan({ civ: 'Hindustanis', unique: true }))).toBe(false);
   });
 });

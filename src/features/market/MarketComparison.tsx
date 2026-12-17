@@ -11,6 +11,7 @@ import {
   marketProgressStatus,
   marketSigned,
   planLetter,
+  shouldMergeMarketComparison,
 } from './marketView';
 
 export function MarketComparison({
@@ -30,14 +31,16 @@ export function MarketComparison({
   onFixPlan: (index: 0 | 1) => void;
   onReturnOrder: (index: 0 | 1, order: number) => void;
 }) {
+  const merged = shouldMergeMarketComparison(plans, results);
+  const visibleIndices = merged ? [active] : order;
   return (
     <section className="market-panel market-compare" aria-labelledby="market-compare-title">
       <div className="market-section-head">
         <h2 id="market-compare-title">方案对照</h2>
-        <p>各案独立计算，报价含手续费</p>
+        <p>{merged ? '条件相同，改任一案即展开对照。报价含手续费' : '各案独立计算，报价含手续费'}</p>
       </div>
-      <div className="market-comparison">
-        {order.map((index) => {
+      <div className={`market-comparison${merged ? ' is-merged' : ''}`}>
+        {visibleIndices.map((index) => {
           const plan = plans[index]!;
           const result = results[index]!;
           const letter = planLetter(index);
@@ -48,16 +51,20 @@ export function MarketComparison({
           const invalid = result.errors.length > 0;
           return (
             <article
-              className={`market-summary is-plan-${letter.toLowerCase()}${invalid ? ' is-error' : ''}${active === index ? ' is-active' : ''}`}
-              key={letter}
+              className={
+                merged
+                  ? 'market-summary is-merged'
+                  : `market-summary is-plan-${letter.toLowerCase()}${invalid ? ' is-error' : ''}${active === index ? ' is-active' : ''}`
+              }
+              key={merged ? 'merged' : letter}
               data-testid={`market-summary-${index}`}
             >
               <div className="market-summary-head">
                 <h3 id={`market-summary-${index}`} className="calc-dock-target" tabIndex={-1}>
-                  方案 {letter}
+                  {merged ? 'A、B 相同' : `方案 ${letter}`}
                 </h3>
                 <div className="market-pills">
-                  {active === index && <span className="market-editing-pill">编辑中</span>}
+                  {(merged || active === index) && <span className="market-editing-pill">{merged ? `正在编辑 ${letter}` : '编辑中'}</span>}
                   <span
                     className={`market-status-pill is-${status === '全部成交' ? 'good' : status === '待修正' ? 'bad' : status === '未添加交易' ? 'neutral' : 'warn'}`}
                     data-testid={`market-status-pill-${index}`}

@@ -344,8 +344,50 @@
   gap: var(--space-4);
 }
 @container (min-width: 560px) {
-  .market-comparison {
+  .market-comparison:where(:not(.is-merged)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .market-summary.is-merged {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: var(--space-6);
+  }
+  .market-summary.is-merged .market-summary-head {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .market-summary.is-merged .market-civ-line {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .market-summary.is-merged .market-progress,
+  .market-summary.is-merged .market-empty {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .market-summary.is-merged .market-stop,
+  .market-summary.is-merged .market-next {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  .market-summary.is-merged .market-totals {
+    grid-column: 2;
+    grid-row: 2 / 6;
+    align-self: start;
+  }
+  .market-summary.is-merged .market-totals > div:first-child {
+    border-top: 0;
+  }
+  .market-summary.is-merged .market-detail-link {
+    grid-column: 1;
+    grid-row: 5;
+    align-self: end;
+    margin-top: 0;
+  }
+}
+@container (max-width: 559px) {
+  .market-summary.is-merged .market-totals > div {
+    padding: var(--space-1) 0;
   }
 }
 .market-summary {
@@ -363,6 +405,12 @@
 }
 .market-summary.is-plan-b {
   border-top: 3px solid var(--color-link);
+}
+.market-summary.is-merged {
+  border-top: 3px solid var(--color-text-2);
+}
+.market-summary.is-merged .market-summary-head h3 {
+  scroll-margin-top: 176px;
 }
 .market-summary.is-active {
   border-color: var(--color-accent-border);

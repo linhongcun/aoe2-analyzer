@@ -384,7 +384,10 @@ test('#2249 市场双向覆盖独立副本、单案错误另一案照算、库�
   await expect(page.locator('#market-feedback-text')).toContainText('正在编辑 B。修改后将无法撤销。');
   await expect(page.locator('#market-undo')).toBeFocused();
   await expect(page.locator('.market-sr-only')).toHaveText('');
-  await expect(page.getByTestId('market-summary-0')).toContainText('石料净变动 -100');
+  await expect(page.locator('.market-summary')).toHaveCount(1);
+  await expect(page.locator('#market-summary-1')).toHaveText('A、B 相同');
+  await expect(page.locator('#market-summary-0')).toHaveCount(0);
+  await expect(page.getByTestId('market-summary-1')).toContainText('石料净变动 -100');
 
   await openHash(marketHash({ civ: 'Saracens', guilds: true }), { ready: '[data-testid="market-summary-0"]' });
   await page.getByRole('button', { name: '编辑方案 A', exact: true }).click();
@@ -397,9 +400,14 @@ test('#2249 市场双向覆盖独立副本、单案错误另一案照算、库�
   await expect(page.getByRole('alert')).toContainText('方案链接无效或版本不支持');
   await expect(page.getByRole('alert')).toContainText('两案均已暂停编辑和计算。重置后将恢复两份默认方案。');
   await page.getByRole('button', { name: '恢复两份默认方案', exact: true }).click();
+  await expect(page.locator('.market-summary')).toHaveCount(1);
   await expect(page.getByTestId('market-summary-0')).toBeVisible();
   await expect(page.locator('#market-civ-a')).toBeFocused();
   await expect(page.locator('#market-undo')).toHaveCount(0);
+  await openHash(marketHash({ stock: { Gold: '10' } }, {}), { ready: '[data-testid="market-summary-0"]', viewport: { width: 768, height: 900 } });
+  const [c0, c1] = [await page.locator('.market-summary').nth(0).boundingBox(), await page.locator('.market-summary').nth(1).boundingBox()];
+  expect(c1!.y).toBeGreaterThanOrEqual(c0!.y + c0!.height);
+  await expectNoHorizontalOverflow(page, '768 双案单列');
 });
 
 test('#2249 390 编辑 B 看结果直达当前案首停且不被底栏遮挡，两页窄屏目标不折行', async ({ page, openHash }) => {
@@ -446,29 +454,31 @@ test('#2249 390 编辑 B 看结果直达当前案首停且不被底栏遮挡，�
 
 test('#2249 两页 360/390/1280 浅深主题 Axe 零违规、零 status 列表与触控热区', async ({ page, openHash }) => {
   for (const route of ['relic-income', 'market'] as const) {
+    const ready = route === 'market' ? '.market-summary' : '[data-testid="relic-rate-Gold"]';
     for (const width of [360, 390, 1280]) {
       for (const theme of ['light', 'dark'] as const) {
-        await openHash('/' + route, {
-          ready: route === 'market' ? '[data-testid="market-summary-0"]' : '[data-testid="relic-rate-Gold"]',
-          viewport: { width, height: width > 500 ? 900 : 844 },
-          theme,
-        });
+        await openHash('/' + route, { ready, viewport: { width, height: width > 500 ? 900 : 844 }, theme });
         await expectAxeClean(page, { include: 'main', tags: AXE_TAGS, label: `${route} ${width} ${theme}` });
         await expect(page.locator('ul[role="status"], ol[role="status"]')).toHaveCount(0);
         await expectNoHorizontalOverflow(page, `${route} ${width} ${theme}`);
+        if (route === 'market' && width < 500) {
+          if (width === 390) expect((await page.locator('.market-compare').boundingBox())!.height).toBeLessThanOrEqual(1204 * 0.6);
+          for (const active of [0, 1] as const) {
+            await page.getByRole('button', { name: `编辑方案 ${active === 0 ? 'A' : 'B'}`, exact: true }).click();
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await page.getByRole('button', { name: '看结果', exact: true }).click();
+            await expect(page.locator(`#market-summary-${active}`)).toBeFocused();
+            await expect(page.getByRole('button', { name: '看结果', exact: true })).toHaveCount(0);
+            const bar = await page.locator('.tool-head-actions').boundingBox();
+            const critical = await page.locator(`[data-market-critical="${active}"]`).boundingBox();
+            expect(critical!.y + critical!.height).toBeLessThanOrEqual(bar!.y - 8);
+          }
+        }
       }
     }
-    await openHash('/' + route, {
-      ready: route === 'market' ? '[data-testid="market-summary-0"]' : '[data-testid="relic-rate-Gold"]',
-      viewport: { width: 390, height: 844 },
-    });
+    await openHash('/' + route, { ready, viewport: { width: 390, height: 844 } });
     for (const details of await page.locator('[data-testid$="-page"] details').all()) await details.evaluate((el: HTMLDetailsElement) => (el.open = true));
-    await expectUnobscured44Targets(
-      page.locator(
-        '[data-testid$="-page"] button:visible, [data-testid$="-page"] input:visible, [data-testid$="-page"] select:visible, [data-testid$="-page"] textarea:visible, [data-testid$="-page"] summary:visible, [data-testid$="-page"] a:visible',
-      ),
-      `${route} 390 控件命中区`,
-    );
+    await expectUnobscured44Targets(page.locator('[data-testid$="-page"] :is(button, input, select, textarea, summary, a):visible'), `${route} 390 控件命中区`);
   }
 });
 

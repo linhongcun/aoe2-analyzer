@@ -1,5 +1,7 @@
 import type { MarketConfig, MarketPlan } from '../../src/domain/market';
-import { expect, expectAxeClean, expectNoHorizontalOverflow, hashParams, pickAge, pickCiv, test, type Page } from './fixtures';
+import type { Page } from './fixtures';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectUnobscured44Targets } from './fixtures';
+import { hashParams, pickAge, pickCiv, test } from './fixtures';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const defaultMarketPlan = (): MarketPlan => ({
@@ -127,6 +129,8 @@ test('#2306 市场三视口双主题四种覆盖组合就地撤销、焦点与 A
         await expect(feedback).toContainText(`正在编辑 ${letter(edit)}。修改后将无法撤销。`);
         await expect(page.locator(`#market-edit-${edit === 0 ? 'a' : 'b'}`)).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('#market-undo')).toBeFocused();
+        await expect(page.locator('.market-summary')).toHaveCount(1);
+        await expect(page.locator(`#market-summary-${edit}`)).toHaveText('A、B 相同');
         if (step === 0) {
           const box = await page.locator('#market-undo').boundingBox();
           expect([box!.width, box!.height].every((size) => size >= 44)).toBe(true);
@@ -134,6 +138,7 @@ test('#2306 市场三视口双主题四种覆盖组合就地撤销、焦点与 A
           await expectAxeClean(page, { include: 'main', tags: AXE_TAGS, label: `市场撤销 ${viewport.width} ${theme}` });
         }
         await page.locator('#market-undo').click();
+        await expect(page.locator('.market-summary')).toHaveCount(2);
         await expect(feedback).toContainText(`已恢复方案 ${letter(target)}。`);
         await expect(page.locator('#market-feedback-text')).toBeFocused();
         await expect(await readMarketPlans(page)).toEqual(before);
@@ -332,6 +337,7 @@ test('#2306 市场草稿恢复、只读保留、写入失效与外链边界', as
   const sharedUrl = page.url();
   const reopened = await context.newPage();
   await reopened.goto(sharedUrl);
+  await expect(reopened.locator('.market-summary')).toHaveCount(1);
   await expect(reopened.locator('[data-testid="market-summary-0"]')).toBeVisible();
   await expect(reopened.locator('#market-undo')).toHaveCount(0);
   await reopened.close();
@@ -350,6 +356,84 @@ test('#2306 市场草稿恢复、只读保留、写入失效与外链边界', as
   await page.evaluate(() => (window as unknown as { settle?: () => void }).settle?.());
   await page.waitForTimeout(100);
   await expect(page.getByText('方案链接已复制，包含两份方案、库存与交易顺序。')).toHaveCount(0);
+});
+
+test('市场同条件合并单卡：展开收合、反例护栏、逐案修错与四类有效态手机跳转', async ({ page, openHash }) => {
+  test.setTimeout(60_000);
+  const o = (direction: 'buy' | 'sell', resource: 'Food' | 'Wood' | 'Stone', lots: string) => ({ direction, resource, lots });
+  const [cards, sub, ready] = [page.locator('.market-summary'), page.locator('.market-compare .market-section-head p'), '.market-summary'];
+  const btn = (name: string) => page.getByRole('button', { name, exact: true });
+  const merged = async (i: 0 | 1, text?: string) => {
+    const l = i ? 'B' : 'A';
+    await Promise.all([expect(cards).toHaveCount(1), expect(page.locator(`#market-summary-${i}`)).toHaveText('A、B 相同')]);
+    await Promise.all([expect(page.locator('.market-editing-pill')).toHaveText(`正在编辑 ${l}`), expect(btn(`看 ${l} 明细`)).toBeVisible()]);
+    await expect(sub).toHaveText('条件相同，改任一案即展开对照。报价含手续费');
+    if (text) await expect(page.getByTestId(`market-summary-${i}`)).toContainText(text);
+  };
+  await openHash('/market', { ready, viewport: { width: 1280, height: 900 } });
+  await merged(0);
+  await btn('编辑方案 B').click();
+  await merged(1);
+  await btn('编辑方案 A').click();
+  const goldA = page.locator('#market-stock-a-gold');
+  await goldA.fill('10');
+  await Promise.all([expect(goldA).toBeFocused(), expect(cards).toHaveCount(2), expect(sub).toHaveText('各案独立计算，报价含手续费')]);
+  await Promise.all([expect(page.getByTestId('market-summary-0')).toContainText('41 金'), expect(page.getByTestId('market-summary-1')).toContainText('31 金')]);
+  await goldA.fill('0');
+  await expect(goldA).toBeFocused();
+  await merged(0);
+  await openHash(marketHash({ base: { Stone: '131' } }, { base: { Stone: '131' } }), { ready });
+  await btn('编辑方案 B').click();
+  await page.locator('.market-base summary').click();
+  await merged(1, '期末有 32 金');
+  await btn('重置两案').click();
+  await merged(0, '期末有 31 金');
+  await page.locator('#market-undo').click();
+  await merged(1, '期末有 32 金');
+  await expect(page.locator('.market-base')).toHaveJSProperty('open', true);
+  const [f1, w1, bad] = [o('buy', 'Food', '1'), o('buy', 'Wood', '1'), { orders: [o('sell', 'Stone', '0'), o('buy', 'Food', '1')] }];
+  for (const h of [
+    marketHash({}, { civ: 'Franks' }),
+    marketHash({}, { stock: { Gold: '181', Stone: '0' }, orders: [f1] }),
+    marketHash({ stock: { Gold: '300', Stone: '0' }, orders: [f1, w1] }, { stock: { Gold: '300', Stone: '0' }, orders: [w1, f1] }),
+    marketHash({}, { civ: 'Saracens', stock: { Gold: '152', Stone: '0' }, orders: [f1] }),
+    marketHash({ base: { Stone: '131' } }, {}),
+    marketHash({ stock: { Gold: '00' } }, {}),
+    marketHash(bad, bad),
+  ]) {
+    await openHash(h, { ready });
+    await Promise.all([expect(cards).toHaveCount(2), expect(sub).toHaveText('各案独立计算，报价含手续费')]);
+  }
+  await page.locator('.market-comparison').getByRole('button', { name: '修正方案 A', exact: true }).click();
+  await page.locator('#market-order-a-1-lots').fill('2');
+  await expect(cards).toHaveCount(2);
+  await page.locator('.market-comparison').getByRole('button', { name: '修正方案 B', exact: true }).click();
+  await page.locator('#market-order-b-1-lots').fill('2');
+  await merged(1);
+  for (const [patch, label, n] of [
+    [{ orders: [o('sell', 'Stone', '2'), o('buy', 'Food', '2')] }, '部分成交', 2],
+    [{ stock: { Stone: '0' } }, '零成交', 1],
+    [{ orders: [] }, '未添加交易', 0],
+  ] as Array<[PlanPatch, string, number]>) {
+    await openHash(marketHash(patch, patch), { ready, viewport: { width: 360, height: 800 }, theme: 'dark' });
+    await btn('编辑方案 A').click();
+    await merged(0);
+    if (n) await btn(`回第 ${n} 单`).click();
+    else await expect(page.locator('.market-compare .market-empty')).toHaveText('未添加交易。添加一单一组即可试算。');
+    if (n) await expect(page.locator(`#market-order-a-${n}-lots`)).toBeFocused();
+    else await expect(page.locator('.market-progress, .market-stop, .market-next')).toHaveCount(0);
+    await btn('编辑方案 B').click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await btn('看结果').click();
+    await Promise.all([expect(page.locator('#market-summary-1')).toBeFocused(), expect(btn('看结果')).toHaveCount(0)]);
+    const [bar, critical] = [await page.locator('.tool-head-actions').boundingBox(), await page.locator('[data-market-critical="1"]').boundingBox()];
+    expect(critical!.y + critical!.height, label).toBeLessThanOrEqual(bar!.y - 8);
+    if (n) await btn(`回第 ${n} 单`).click();
+    if (n) await expect(page.locator(`#market-order-b-${n}-lots`)).toBeFocused();
+    await expectNoWrappedNums(page, '.market-compare', `360 ${label}`);
+    await expectUnobscured44Targets(page.locator('.market-compare button:visible'), `360 ${label} 按钮`);
+    await expectAxeClean(page, { include: 'main', tags: AXE_TAGS, label: `360 ${label} Axe` });
+  }
 });
 
 test('施工时间估算（#227）：非线性多人加速、停采估算、西西里首座/库曼二 TC 与鱼笼/箭塔前置校验', async ({ page, openHash }) => {
