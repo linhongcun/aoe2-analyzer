@@ -56,11 +56,11 @@ describe('双厩骑士起点到目标摘要模型', () => {
     return { draft, preview };
   };
 
-  it('稳态 41 人与逐项全额 42 人严格分列', () => {
+  it('稳态 39 人与逐项全额 40 人严格分列', () => {
     const { draft, preview } = makePreview();
-    expect(preview.steady.requiredTotalVillagers).toBe(41);
-    expect(preview.steady.landingVillagers).toEqual({ food: 18, wood: 5, gold: 18, stone: 0 });
-    expect(preview.steady.requiredVillagersCeil).toEqual({ food: 18, wood: 5, gold: 19, stone: 0 });
+    expect(preview.steady.requiredTotalVillagers).toBe(39);
+    expect(preview.steady.landingVillagers).toEqual({ food: 17, wood: 4, gold: 18, stone: 0 });
+    expect(preview.steady.requiredVillagersCeil).toEqual({ food: 18, wood: 4, gold: 18, stone: 0 });
     const model = buildSandboxGoalSummary({
       draft,
       normalized: preview.normalized,
@@ -68,9 +68,9 @@ describe('双厩骑士起点到目标摘要模型', () => {
       start: resolveSandboxStartState('Franks', null, core, trees),
       core,
     });
-    expect(model.requiredTotalVillagers).toBe(41);
-    expect(model.ceilTotalVillagers).toBe(42);
-    expect(model.ceilVillagers).toEqual({ food: 18, wood: 5, gold: 19, stone: 0 });
+    expect(model.requiredTotalVillagers).toBe(39);
+    expect(model.ceilTotalVillagers).toBe(40);
+    expect(model.ceilVillagers).toEqual({ food: 18, wood: 4, gold: 18, stone: 0 });
   });
 
   it('目标建筑合并起始城镇中心与持续训练所需，木材拆出训练住房续田', () => {
@@ -121,11 +121,11 @@ describe('双厩骑士起点到目标摘要模型', () => {
     expect(preview.steady.totalSpendPerMin.food).toBeCloseTo(360, 4);
     expect(preview.steady.totalSpendPerMin.wood).toBeCloseTo(89.6, 4);
     expect(preview.steady.totalSpendPerMin.gold).toBeCloseTo(300, 4);
-    expect(preview.steady.effectiveIncomePerMin.gold).toBeCloseTo(297.39, 2);
-    expect(model.resources.gold.coveragePct).toBeCloseTo(99.13, 2);
-    expect(model.resources.gold.shortagePerMin).toBeCloseTo(2.61, 2);
-    expect(preview.steady.effectiveIncomePerMin.food).toBeCloseTo(374.86, 2);
-    expect(preview.steady.effectiveIncomePerMin.wood).toBeCloseTo(95.64, 2);
+    expect(preview.steady.effectiveIncomePerMin.gold).toBeCloseTo(305.8, 2);
+    expect(model.resources.gold.coveragePct).toBeCloseTo(101.93, 2);
+    expect(model.resources.gold.shortagePerMin).toBeCloseTo(0, 2);
+    expect(preview.steady.effectiveIncomePerMin.food).toBeCloseTo(354.03, 2);
+    expect(preview.steady.effectiveIncomePerMin.wood).toBeCloseTo(97.74, 2);
     expect(model.woodSplit).toMatchObject({ training: 0 });
     expect(model.woodSplit.houses).toBeCloseTo(32, 4);
     expect(model.woodSplit.farms).toBeCloseTo(57.6, 4);
@@ -168,20 +168,20 @@ describe('双厩骑士起点到目标摘要模型', () => {
     for (const row of [
       {
         count: 1,
-        total: 25,
-        landing: { food: 12, wood: 4, gold: 9, stone: 0 },
-        ceil: { food: 12, wood: 4, gold: 10, stone: 0 },
+        total: 23,
+        landing: { food: 12, wood: 3, gold: 8, stone: 0 },
+        ceil: { food: 12, wood: 3, gold: 9, stone: 0 },
         need: { food: 240, wood: 60.4, gold: 150 },
-        output: { food: 249.9, wood: 76.51, gold: 148.7 },
+        output: { food: 249.9, wood: 74.55, gold: 149.2 },
         woodSplit: { houses: 22, farms: 38.4 },
       },
       {
         count: 3,
-        total: 58,
-        landing: { food: 23, wood: 7, gold: 28, stone: 0 },
-        ceil: { food: 24, wood: 7, gold: 28, stone: 0 },
+        total: 56,
+        landing: { food: 23, wood: 5, gold: 28, stone: 0 },
+        ceil: { food: 24, wood: 6, gold: 28, stone: 0 },
         need: { food: 480, wood: 118.8, gold: 450 },
-        output: { food: 478.98, wood: 133.9, gold: 462.61 },
+        output: { food: 478.98, wood: 118.17, gold: 462.39 },
         woodSplit: { houses: 42, farms: 76.8 },
       },
     ] as const) {

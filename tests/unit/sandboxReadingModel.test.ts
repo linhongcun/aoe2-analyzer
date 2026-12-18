@@ -47,7 +47,7 @@ function franksCastlePlan(horizonSec: number) {
 }
 
 describe('沙盘同刻阅读模型与五定位里程碑', () => {
-  it('法兰克 25 分钟：startAt 稳定排序、7 组 15 步同刻、前后步导航与原序分民差', () => {
+  it('法兰克 25 分钟：startAt 稳定排序、6 组 13 步同刻、前后步导航与原序分民差', () => {
     const res = franksCastlePlan(1500);
     expect(res.status).toBe('feasible');
     const order = res.order!;
@@ -55,41 +55,41 @@ describe('沙盘同刻阅读模型与五定位里程碑', () => {
     const endSec = effectiveTimelineEndSec(tl);
     const items = buildOrderedStepItems(order, tl, 1, endSec);
 
-    expect(items.length).toBe(46);
+    expect(items.length).toBe(45);
     expect(items.every((it) => it.resultGeneration === 1)).toBe(true);
 
     const pos20 = items.findIndex((it) => it.stepIndex === 19);
     const pos21 = items.findIndex((it) => it.stepIndex === 20);
     expect(pos20).toBeLessThan(pos21);
-    expect(items[pos20]!.startAtSec).toBe(601.1);
-    expect(items[pos21]!.startAtSec).toBe(601.2);
+    expect(items[pos20]!.startAtSec).toBe(575.2);
+    expect(items[pos21]!.startAtSec).toBe(575.2);
 
     const multiTickItems = items.filter((it) => it.sameTickTotal > 1);
     const multiGroups = new Set(multiTickItems.map((it) => it.sameTickGroupKey));
-    expect(multiGroups.size).toBe(7);
-    expect(multiTickItems.length).toBe(15);
+    expect(multiGroups.size).toBe(6);
+    expect(multiTickItems.length).toBe(13);
 
-    const step44 = items.find((it) => it.stepIndex === 43)!;
-    const step45 = items.find((it) => it.stepIndex === 44)!;
-    const step46 = items.find((it) => it.stepIndex === 45)!;
-    expect(step44.sameTickTotal).toBe(3);
-    expect(step44.sameTickPos).toBe(1);
-    expect(step45.sameTickPos).toBe(2);
-    expect(step46.sameTickPos).toBe(3);
-
-    expect(stepNavigationTarget(items, step44.startAtTenth, step44.stepIndex, 'next')?.stepIndex).toBe(44);
-    expect(stepNavigationTarget(items, step45.startAtTenth, step45.stepIndex, 'next')?.stepIndex).toBe(45);
-    expect(stepNavigationTarget(items, step46.startAtTenth, step46.stepIndex, 'prev')?.stepIndex).toBe(44);
-    expect(resolveActiveStepAt(items, 1173.4)?.stepIndex).toBe(45);
-
-    const step41 = items.find((it) => it.stepIndex === 40)!;
     const step42 = items.find((it) => it.stepIndex === 41)!;
     const step43 = items.find((it) => it.stepIndex === 42)!;
-    expect(Math.round(step42.preStock.wood)).toBe(285);
-    expect(Math.round(step43.preStock.wood)).toBe(225);
-    expect(step41.actions.length).toBeGreaterThan(0);
-    expect(step41.startAtSec).toBe(1148.3);
-    expect(step41.actions[0]!.paidAt).toBe(1148.4);
+    const step44 = items.find((it) => it.stepIndex === 43)!;
+    expect(step42.sameTickTotal).toBe(3);
+    expect(step42.sameTickPos).toBe(1);
+    expect(step43.sameTickPos).toBe(2);
+    expect(step44.sameTickPos).toBe(3);
+
+    expect(stepNavigationTarget(items, step42.startAtTenth, step42.stepIndex, 'next')?.stepIndex).toBe(42);
+    expect(stepNavigationTarget(items, step43.startAtTenth, step43.stepIndex, 'next')?.stepIndex).toBe(43);
+    expect(stepNavigationTarget(items, step44.startAtTenth, step44.stepIndex, 'prev')?.stepIndex).toBe(42);
+    expect(resolveActiveStepAt(items, 1105.1)?.stepIndex).toBe(43);
+
+    const step39 = items.find((it) => it.stepIndex === 38)!;
+    const step40 = items.find((it) => it.stepIndex === 39)!;
+    const step41 = items.find((it) => it.stepIndex === 40)!;
+    expect(Math.round(step40.preStock.wood)).toBe(325);
+    expect(Math.round(step41.preStock.wood)).toBe(265);
+    expect(step39.actions.length).toBeGreaterThan(0);
+    expect(step39.startAtSec).toBe(1080.2);
+    expect(step39.actions[0]!.paidAt).toBe(1080.2);
 
     expect(items.find((it) => it.stepIndex === 0)!.deltaFromPrevStep).toBeNull();
     const s1 = items.find((it) => it.stepIndex === 1)!;
@@ -100,13 +100,13 @@ describe('沙盘同刻阅读模型与五定位里程碑', () => {
       timeline: tl,
       targetAge: 3,
       effectiveEndSec: endSec,
-      firstCombatUnitAt: 1178.4,
-      lastCombatUnitAt: 1478.4,
+      firstCombatUnitAt: 1110.1,
+      lastCombatUnitAt: 1470.1,
       hasMilitaryLine: true,
     });
     expect(ms.map((m) => m.id)).toEqual(['click_age', 'reach_age', 'first_unit', 'last_unit', 'end']);
-    expect(ms[2]!.atSec).toBe(1178.4);
-    expect(ms[3]!.atSec).toBe(1478.4);
+    expect(ms[2]!.atSec).toBe(1110.1);
+    expect(ms[3]!.atSec).toBe(1470.1);
   });
 
   it('短观察期只保留窗口内里程碑，目标到达样本不得越过有效终点夹取', () => {

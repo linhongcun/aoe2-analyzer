@@ -277,10 +277,22 @@ export function SandboxHorizonSnapCard({
           <div className="cbo-horizon-snap-item ds-subcard">
             <dt>扣除经济投入后净余</dt>
             <dd className="num nw">{fmtInt(netEcoSurplusOf(horizonEndSnap.economy))}</dd>
-            <dd className="cbo-horizon-snap-sub">
-              经济投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentEco))}</span> · 新田{' '}
-              <span className="num nw">{timeline.macroTrace.autoFarmsBuilt}</span> / 补房{' '}
-              <span className="num nw">{timeline.macroTrace.autoHousesBuilt}</span>
+            <dd className="cbo-horizon-snap-sub cbo-horizon-snap-eco-sub" data-testid="cbo-horizon-eco-sub">
+              <span className="cbo-horizon-snap-group">
+                经济投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentEco))}</span>
+              </span>
+              <span className="cbo-horizon-snap-group cbo-horizon-snap-counts">
+                <span className="num nw">新田 {timeline.macroTrace.autoFarmsBuilt}</span>
+                <span className="num nw">补房 {timeline.macroTrace.autoHousesBuilt}</span>
+                <span className="num nw" data-testid="cbo-horizon-auto-camps">
+                  自动增营{' '}
+                  {typeof timeline.macroTrace.autoCampsBuilt === 'number' &&
+                  Number.isFinite(timeline.macroTrace.autoCampsBuilt) &&
+                  timeline.macroTrace.autoCampsBuilt >= 0
+                    ? Math.floor(timeline.macroTrace.autoCampsBuilt)
+                    : '缺记录'}
+                </span>
+              </span>
             </dd>
           </div>
           <div className="cbo-horizon-snap-item ds-subcard">

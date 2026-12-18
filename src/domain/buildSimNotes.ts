@@ -1,13 +1,13 @@
 /** Civilization-specific disclosures, in the same prefix / row / mechanism / tail order as the simulator. */
 import { buildOrders as ALL_BOS } from '../data/buildOrders';
-import { armenianContext, ARMENIAN_CART_NOTE, ARMENIAN_RESEARCH_NOTE } from './armenianEconomy';
+import { armenianCartNote, armenianContext, ARMENIAN_RESEARCH_NOTE } from './armenianEconomy';
 import { bengaliRewardFamily, BENGALI_KNIGHT_TEMPLATE_NOTE, BENGALI_SPAWN_NOTE } from './bengaliEconomy';
 import type { EcoData, EffectRow } from './buildSim';
 import * as rules from './buildSimCivRules';
 import { RES234_IRRELEVANT_TECH, simScope, techAtomicOk } from './buildSimCoverage';
 import { applyEffects, baseMods, RES_HUNT_FOOD } from './buildSimEffects';
 import { chineseNotes } from './chineseEconomy';
-import { georgianContext, GEORGIAN_CART_NOTE, GEORGIAN_START_NOTE } from './georgianEconomy';
+import { georgianCartNote, georgianContext, GEORGIAN_START_NOTE } from './georgianEconomy';
 import { gurjaraNotes } from './gurjaraEconomy';
 import { jurchenNotes } from './jurchenEconomy';
 import { khmerContext, khmerNotes } from './khmerEconomy';
@@ -55,13 +55,13 @@ const CIV_NOTES: ReadonlyMap<string, CivNotes> = new Map([
       },
     },
   ],
-  ['Armenians', { prefix: ({ eco }) => (!armenianContext(eco).reasons.length ? [ARMENIAN_CART_NOTE, ARMENIAN_RESEARCH_NOTE] : []) }],
+  ['Armenians', { prefix: ({ eco }) => (!armenianContext(eco).reasons.length ? [armenianCartNote(eco), ARMENIAN_RESEARCH_NOTE] : []) }],
   [
     'Georgians',
     {
       prefix: ({ eco }) => {
         const ctx = georgianContext(eco);
-        return !ctx.reasons.length ? [...(ctx.start ? [GEORGIAN_START_NOTE] : []), GEORGIAN_CART_NOTE] : [];
+        return !ctx.reasons.length ? [...(ctx.start ? [GEORGIAN_START_NOTE] : []), georgianCartNote(eco)] : [];
       },
     },
   ],

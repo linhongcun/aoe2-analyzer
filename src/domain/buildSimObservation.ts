@@ -4,6 +4,7 @@
  */
 import type { Action } from './buildOrder';
 import type { Stock } from './buildSim';
+import type { CampResourceTask } from './buildSimCampSlots';
 import type { SimCashflowEvent } from './buildSimLedgerTypes';
 import type {
   BuildSimObservationTrace,
@@ -25,6 +26,8 @@ interface MutableBuildingRecord {
   paidAt: number | null;
   doneAt: number | null;
   builders: number;
+  campTask?: CampResourceTask | null;
+  cashflowSeqs?: readonly number[];
 }
 
 interface MutableUnitRecord {
@@ -80,11 +83,13 @@ export interface BuildSimObservationRecorder {
       readonly queuedAt: number;
       readonly paidAt: number;
       readonly builders: number;
+      readonly campTask?: CampResourceTask | null;
+      readonly cashflowSeqs?: readonly number[];
     },
   ): void;
   updateConstructionBuilders(construction: object, builders: number): void;
   completeBuildingConstruction(construction: object, doneAt: number): void;
-  startSecondaryCamp(buildingId: number, paidAt: number, builders: number): void;
+  startSecondaryCamp(buildingId: number, paidAt: number, builders: number, cashflowSeqs?: readonly number[]): void;
   completeSecondaryCamp(doneAt: number): void;
   addUnitQueued(input: {
     readonly unitId: number;
@@ -208,6 +213,8 @@ export function createBuildSimObservationRecorder(preSpendStock: Readonly<Stock>
         paidAt: r1(input.paidAt),
         doneAt: null,
         builders: Math.max(1, Math.round(input.builders)),
+        ...(input.campTask !== undefined ? { campTask: input.campTask } : {}),
+        ...(input.cashflowSeqs !== undefined ? { cashflowSeqs: [...input.cashflowSeqs] } : {}),
       };
       buildings.push(rec);
       buildingByConstruction.set(construction, rec);
@@ -220,7 +227,7 @@ export function createBuildSimObservationRecorder(preSpendStock: Readonly<Stock>
       const rec = buildingByConstruction.get(construction);
       if (rec && rec.doneAt === null) rec.doneAt = r1(doneAt);
     },
-    startSecondaryCamp(buildingId, paidAt, builders) {
+    startSecondaryCamp(buildingId, paidAt, builders, cashflowSeqs) {
       const rec: MutableBuildingRecord = {
         id: nextBuildingId++,
         buildingId,
@@ -230,6 +237,8 @@ export function createBuildSimObservationRecorder(preSpendStock: Readonly<Stock>
         paidAt: r1(paidAt),
         doneAt: null,
         builders: Math.max(1, Math.round(builders)),
+        campTask: 'gold',
+        ...(cashflowSeqs !== undefined ? { cashflowSeqs: [...cashflowSeqs] } : {}),
       };
       buildings.push(rec);
       activeSecondaryCamp = rec;

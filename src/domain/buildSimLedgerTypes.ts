@@ -3,11 +3,13 @@
  * 零运行期依赖，供 buildSim、沙盘首步「开局收支」与后续同刻对齐模块直接消费。
  */
 import type { Stock } from './buildSim';
+import type { CampResourceTask } from './buildSimCampSlots';
 
 export type SimCashflowEventKind =
   | 'build_foundation'
   | 'auto_house'
   | 'auto_farm'
+  | 'auto_camp'
   | 'train_start'
   | 'research_start'
   | 'age_up_start'
@@ -38,6 +40,10 @@ export interface SimCashflowEvent {
   readonly after: Readonly<Stock>;
   /** 面向展示的稳定短标签（如「房屋 ×2」「村民 ×1」「织布机」「首座城镇中心」） */
   readonly labelZh: string;
+  /** 一期 issue 2387：营地建造来源（规划建营 / 延展自动增营 / 次金补营） */
+  readonly campSource?: 'step' | 'auto_camp' | 'secondary_camp';
+  /** 一期 issue 2387：本次建营实际归属的单一资源工种 */
+  readonly campTask?: CampResourceTask;
 }
 
 /** 专供首步「开局收支」展开区消费的轻量结构化视图（由 cashflowEvents 直接投影） */

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
-import { formatCashflowLabel } from '../../src/features/builds/custom/sandboxCashflowLabel';
+import { formatCashflowEventLabel, formatCashflowLabel } from '../../src/features/builds/custom/sandboxCashflowLabel';
 
 describe('formatCashflowLabel', () => {
   it('本地化建筑、单位、科技与升级全部 4 类原始占位符（含/不含 ×1 与 ×2）', () => {
@@ -76,5 +76,44 @@ describe('formatCashflowLabel', () => {
     for (const label of preserved) {
       expect(formatCashflowLabel(label, CORE)).toBe(label);
     }
+  });
+
+  it('formatCashflowEventLabel 先本地化实体占位符再拼接建营来源与多工种归属括号，旧记录缺归属省括号', () => {
+    const lumberZh = CORE.buildingById[562]!.zh;
+    const miningZh = CORE.buildingById[584]!.zh;
+    const muleZh = CORE.buildingById[1808]!.zh;
+    const settlementZh = CORE.buildingById[2556]!.zh;
+
+    expect(
+      formatCashflowEventLabel(
+        { labelZh: '建筑 562', kind: 'auto_camp', entityId: 562, campSource: 'auto_camp', campTask: 'wood' },
+        CORE,
+      ),
+    ).toBe(`自动增营 · ${lumberZh}`);
+    expect(
+      formatCashflowEventLabel(
+        { labelZh: '建筑 584', kind: 'build_foundation', entityId: 584, campSource: 'step', campTask: 'gold' },
+        CORE,
+      ),
+    ).toBe(`规划建营 · ${miningZh}（采金）`);
+    expect(
+      formatCashflowEventLabel(
+        { labelZh: '建筑 1808', kind: 'auto_camp', entityId: 1808, campSource: 'auto_camp', campTask: 'stone' },
+        CORE,
+      ),
+    ).toBe(`自动增营 · ${muleZh}（采石）`);
+    expect(
+      formatCashflowEventLabel(
+        { labelZh: '建筑 2556', kind: 'auto_camp', entityId: 2556, campSource: 'auto_camp', campTask: 'wood' },
+        CORE,
+      ),
+    ).toBe(`自动增营 · ${settlementZh}（伐木）`);
+    // 旧记录缺失 campTask 时安全省略用途括号
+    expect(
+      formatCashflowEventLabel(
+        { labelZh: '建筑 584', kind: 'auto_camp', entityId: 584, campSource: 'auto_camp' },
+        CORE,
+      ),
+    ).toBe(`自动增营 · ${miningZh}`);
   });
 });

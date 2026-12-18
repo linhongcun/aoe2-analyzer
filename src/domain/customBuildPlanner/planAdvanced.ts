@@ -3,6 +3,7 @@ import type { Action, Task } from '../buildOrder';
 import type { EcoData, Res, Stock } from '../buildSim';
 import { effectiveTcWoodCost } from '../buildSimMacro';
 import { estimateMarketOrdersDelta } from '../buildSimMarket';
+import type { CampResourceTask } from '../buildSimCampSlots';
 import type {
   BuilderPlan,
   CustomMarketOrder,
@@ -12,6 +13,7 @@ import type {
   NormalizedMarketGoal,
   PlanParams,
 } from './types';
+import { maybeEmitLandingCampExpansions, type CivCampPhysicsSnapshot } from './planCampExpansion';
 import { HEAVY_IDS, planHeavyReturn, resOf, totalBuildingStoneNeed, type createPlanWriter } from './planHelpers';
 
 const MARKET_RES_ZH = { Food: '食物', Wood: '木材', Stone: '石料' } as const;
@@ -125,7 +127,7 @@ export function emitFeudalTransitionLoop(input: {
   unitWoodCost: number;
   alloc: Record<Task, number>;
   state: { assigned: number; farmsPlanned: number; transitionFarmsPlanned: number };
-  campOnce: (kind: 'mill' | 'lumber' | 'mining') => Action[];
+  campOnce: (kind: CampResourceTask | 'mill' | 'lumber' | 'mining') => Action[];
   addQueue: (count: number, task: Task, note: string, extra?: Action[]) => void;
   addSame: (note: string, actions: Action[]) => void;
   addGradualFarms: (count: number, batch: number, note: string, minWood?: number) => void;
@@ -174,10 +176,10 @@ export function emitFeudalTransitionLoop(input: {
     let extra: Action[] = [];
     if (wantStonePre && nextVil >= stoneStartVil && now.stone < feudalSplit.stone) {
       task = 'stone';
-      extra = campOnce('mining');
+      extra = campOnce('stone');
     } else if (wantGoldPre && nextVil >= goldStartVil && now.gold < feudalSplit.gold) {
       task = 'gold';
-      extra = campOnce('mining');
+      extra = campOnce('gold');
     } else if (now.wood < feudalSplit.wood) {
       task = 'wood';
     } else if (state.farmsPlanned < feudalFarmCap) {
@@ -221,6 +223,7 @@ export function appendCastleLanding(input: {
   castleHeavy: { buildingId: number; count: number }[];
   castleResearchBuys: CustomMarketOrder[];
   builderPlans: BuilderPlan[];
+  campPhysics?: CivCampPhysicsSnapshot;
 }) {
   const {
     goal,
@@ -236,8 +239,9 @@ export function appendCastleLanding(input: {
     castleHeavy,
     castleResearchBuys,
     builderPlans,
+    campPhysics,
   } = input;
-  const { alloc, builtCounts, state, addQueue, addSame, safeMove, safeTransfer, addGradualFarms } = writer;
+  const { alloc, builtCounts, state, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, campOnce } = writer;
 
   const castleActs: Action[] = [];
   for (const o of castleResearchBuys) {
@@ -261,11 +265,11 @@ export function appendCastleLanding(input: {
   }
   if (wantStonePre && params.stoneStartVil > castleClick) {
     const moveSt = safeMove('wood', 'stone', 2).length ? safeMove('wood', 'stone', 2) : safeMove('hunt', 'stone', 2);
-    if (moveSt.length) addSame('采石起点延后，升城前夕紧急调人采石。', moveSt);
+    if (moveSt.length) addSame('采石起点延后，升城前夕紧急调人采石。', [...moveSt, ...campOnce('stone')]);
   }
   if (wantGoldPre && params.goldStartVil > castleClick) {
     const moveG = safeMove('wood', 'gold', 2).length ? safeMove('wood', 'gold', 2) : safeMove('hunt', 'gold', 2);
-    if (moveG.length) addSame('采金起点延后，升城前夕紧急调人采金。', moveG);
+    if (moveG.length) addSame('采金起点延后，升城前夕紧急调人采金。', [...moveG, ...campOnce('gold')]);
   }
   addSame('到达城堡时代，立即开工重型与城堡目标建筑。', castleActs.length ? castleActs : [{ type: 'lure', target: 'deer' }], 'castle');
   emitMarketTrades(addSame, goal.market, 'castle-arrival');
@@ -295,6 +299,14 @@ export function appendCastleLanding(input: {
     }
     const finalMove = safeTransfer(params.landing, 'farm');
     if (finalMove.length) addSame('调整至城堡稳态村民分配。', finalMove);
+  }
+  const lateMineCamps: Action[] = [
+    ...(params.landing.gold > 0 ? campOnce('gold') : []),
+    ...(params.landing.stone > 0 ? campOnce('stone') : []),
+  ];
+  if (lateMineCamps.length) addSame('补建稳态矿区交存营地。', lateMineCamps);
+  if (campPhysics) {
+    maybeEmitLandingCampExpansions({ goal, alloc: params.landing, estCurrentSec: 1050, physics: campPhysics, writer });
   }
   const trainActs: Action[] = goal.steadyProduction.filter((r) => r.unitId !== 83).map((r) => ({ type: 'train', unit: r.unitId, count: r.count }));
   if (trainActs.length) addSame('产地就绪后启动首轮稳态军事训练。', trainActs);
@@ -363,9 +375,10 @@ export function appendFeudalLanding(input: {
   feudalResearchWood: number;
   finalVils: number;
   builderPlans: BuilderPlan[];
+  campPhysics?: CivCampPhysicsSnapshot;
 }) {
-  const { goal, params, writer, feudalHeavy, deferredFeudalBuilds = [], feudalResearchWood, finalVils, builderPlans } = input;
-  const { alloc, state, addQueue, addSame, safeTransfer, addGradualFarms } = writer;
+  const { goal, params, writer, feudalHeavy, deferredFeudalBuilds = [], feudalResearchWood, finalVils, builderPlans, campPhysics } = input;
+  const { alloc, state, addQueue, addSame, safeTransfer, addGradualFarms, campOnce } = writer;
   emitMarketTrades(addSame, goal.market, 'feudal-market');
   if (feudalHeavy.length) {
     const { queuedFuture, nonLockedTransfer, simAfterLock } = planHeavyReturn(feudalHeavy, alloc, state.assigned, finalVils, 0, params, builderPlans);
@@ -409,6 +422,14 @@ export function appendFeudalLanding(input: {
     if (moreFarms > 0) addGradualFarms(moreFarms, 1, '继续补齐全部稳态农田。', Math.max(params.landing.wood, 6));
     const finalMove = safeTransfer(params.landing, 'farm');
     if (finalMove.length) addSame('调整至封建稳态分配。', finalMove);
+  }
+  const feudalLateCamps: Action[] = [
+    ...(params.landing.gold > 0 ? campOnce('gold') : []),
+    ...(params.landing.stone > 0 ? campOnce('stone') : []),
+  ];
+  if (feudalLateCamps.length) addSame('补建稳态矿区交存营地。', feudalLateCamps);
+  if (campPhysics) {
+    maybeEmitLandingCampExpansions({ goal, alloc: params.landing, estCurrentSec: 750, physics: campPhysics, writer });
   }
   const trainActs: Action[] = goal.steadyProduction.filter((r) => r.unitId !== 83).map((r) => ({ type: 'train', unit: r.unitId, count: r.count }));
   if (trainActs.length) addSame('产地就绪后启动首轮稳态军事训练。', trainActs);

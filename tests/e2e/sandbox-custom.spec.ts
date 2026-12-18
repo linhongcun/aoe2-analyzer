@@ -64,8 +64,8 @@ test('自由推演孟加拉标杆全路径、核心 3 项首屏、高级设置�
   await page.getByRole('button', { name: /双刃斧/ }).click();
   await page.getByRole('switch', { name: /计入扩人口房屋与农田续种木耗/ }).click();
   await expect(page.getByTestId('cbo-allocation-food').locator('> strong')).toHaveText('6 人');
-  await expect(page.getByTestId('cbo-allocation-wood').locator('> strong')).toHaveText('9 人');
-  await expect(page.getByTestId('cbo-allocation-gold').locator('> strong')).toHaveText('9 人');
+  await expect(page.getByTestId('cbo-allocation-wood').locator('> strong')).toHaveText('8 人');
+  await expect(page.getByTestId('cbo-allocation-gold').locator('> strong')).toHaveText('8 人');
   await expect(page.getByTestId('cbo-allocation-stone').locator('> strong')).toHaveText('0 人');
 
   await page.getByRole('button', { name: /双刃斧/ }).click();

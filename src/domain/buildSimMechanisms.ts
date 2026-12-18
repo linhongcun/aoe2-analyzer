@@ -33,14 +33,14 @@ import * as rules from './buildSimCivRules';
 import { weiRewardFamily, WEI_SPAWN_ASSUMPTION, WEI_KNIGHT_TEMPLATE_NOTE } from './weiEconomy';
 import { bengaliRewardFamily, BENGALI_SPAWN_ASSUMPTION, BENGALI_KNIGHT_TEMPLATE_NOTE } from './bengaliEconomy';
 import {
+  armenianAssumption,
   armenianContext,
   armenianBuildOrder,
   armenianResearchBonus,
   ARMENIAN_RESEARCH_IDS,
-  ARMENIAN_ASSUMPTION,
   ARMENIAN_RESEARCH_NOTE,
 } from './armenianEconomy';
-import { georgianContext, georgianBuildOrder, GEORGIAN_ASSUMPTION } from './georgianEconomy';
+import { georgianAssumption, georgianContext, georgianBuildOrder } from './georgianEconomy';
 import { slavicContext, slavicFarmRate, slavicHasFarmAssignment, SLAVIC_FARM_NOTE, SLAVIC_FARM_DETAIL, SLAVIC_TEAM_NOTE } from './slavicEconomy';
 import { khmerContext, khmerRowClass, khmerFarmRate, khmerBuildingReady, khmerModel } from './khmerEconomy';
 import { chineseContext, chinesePopulation, chineseStartingVillagers, chineseRowAllowed, chineseModel } from './chineseEconomy';
@@ -218,7 +218,7 @@ export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
     prepare: armenianBuildOrder,
     deferAgeTechs: ARMENIAN_RESEARCH_IDS,
     researchRewards: ({ scope, tech, age, applied }) => armenianResearchBonus(scope.armenians, tech, age, applied),
-    assumptions: ({ eco }) => (armenianContext(eco).infrastructure ? [ARMENIAN_ASSUMPTION, ARMENIAN_RESEARCH_NOTE] : []),
+    assumptions: ({ eco }) => (armenianContext(eco).infrastructure ? [armenianAssumption(eco), ARMENIAN_RESEARCH_NOTE] : []),
   },
   Georgians: {
     source: MODEL_SOURCE_BY_CIV.Georgians!,
@@ -227,9 +227,7 @@ export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
     startingBuildings: ({ georgians }) => (georgians?.start ? [1808] : []),
     assumptions: ({ eco }) => {
       const context = georgianContext(eco);
-      return context.infrastructure
-        ? [context.start ? GEORGIAN_ASSUMPTION : GEORGIAN_ASSUMPTION.replace('起始免费骡车已作为完成实体和一种时代前置；', '未应用起始免费骡车；')]
-        : [];
+      return context.infrastructure ? [georgianAssumption(eco, context)] : [];
     },
   },
   Slavs: {

@@ -263,7 +263,7 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
     ]) {
       await openHash(FRANKS_25, { ready: '[data-testid="sbx-time-player"]', viewport });
       await page.locator('.sbx-base-step-bar').scrollIntoViewIfNeeded();
-      for (const clock of ['10:01.2', '16:28.4', '19:33.4']) {
+      for (const clock of ['9:35.2', '15:20.1', '18:25.1']) {
         await seekClock(page, clock);
         await page.locator('.sbx-base-step-bar').scrollIntoViewIfNeeded();
         await page.waitForTimeout(100);
@@ -291,7 +291,7 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
       await expect(page.locator('[data-testid="sbx-base-instant-events"] .sbx-event-chip'), `${viewport.width} 无事件时不捏造结算胶囊`).toHaveCount(0);
       await expect(page.getByTestId('sbx-base-instant-events'), `${viewport.width} 无事件静默占位`).toHaveText('近 5 秒');
 
-      await seekClock(page, '19:08.6');
+      await seekClock(page, '18:00.4');
       await page.waitForTimeout(140);
       const instant = await page.evaluate(() => {
         const el = document.querySelector('[data-testid="sbx-base-instant-events"]');
@@ -310,15 +310,15 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
       expect(instant.text, `${viewport.width} 近 5 秒结算并入步条`).toContain('近 5 秒');
       expect(instant.inside, `${viewport.width} 结算行不超出定高步条`).toBe(true);
       expect(instant.independentScrollBox, `${viewport.width} 不再有独立结算滚盒`).toBe(false);
-      expect(instant.chips[0] ?? '', `${viewport.width} 最新结算聚合在最前`).toContain('农田 ×2');
+      expect(instant.chips[0] ?? '', `${viewport.width} 最新结算聚合在最前`).toContain('农田 ×3');
       if (viewport.width < 720) {
         expect(instant.chips.length, `${viewport.width} 窄屏最多 3 条结算加 1 枚剩余计数`).toBeLessThanOrEqual(4);
         expect(instant.chips.filter((chip) => !chip.startsWith('+')).length, `${viewport.width} 窄屏结算本体限量`).toBeLessThanOrEqual(3);
         expect(instant.chips.join(' '), `${viewport.width} 窄屏保留溢出计数`).toContain('+');
       } else {
-        expect(instant.chips, `${viewport.width} 19:08.6 五项关键结算合并`).toHaveLength(5);
+        expect(instant.chips, `${viewport.width} 18:00.4 五项关键结算合并`).toHaveLength(5);
         expect(instant.chips.at(-1) ?? '', `${viewport.width} 同窗最早事件排在最后`).toContain('村民');
-        expect(instant.chips.join(' '), `${viewport.width} 重复农田合并计数`).toContain('农田 ×2');
+        expect(instant.chips.join(' '), `${viewport.width} 重复农田合并计数`).toContain('农田 ×3');
         for (const key of ['村民', '修道院', '自动补房', '骑士']) expect(instant.chips.join(' '), `${viewport.width} 当刻关键结算 ${key}`).toContain(key);
       }
       expect(await page.locator('.sbx-instant-box, .sbx-instant-scroll').count(), `${viewport.width} 旧 112px 结算框移除`).toBe(0);
@@ -361,7 +361,7 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
 
     await openHash(FRANKS_25, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 1280, height: 900 } });
     const dotRows: Record<string, Record<string, number>> = {};
-    for (const clock of ['19:08.4', '19:33.4']) {
+    for (const clock of ['18:00.4', '18:25.1']) {
       await seekClock(page, clock);
       await page.waitForTimeout(100);
       dotRows[clock] = await page.evaluate(() => {
@@ -376,11 +376,11 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
       const sameMoment = Object.values(dotRows[clock]);
       expect(range(sameMoment), `${clock} 各村民桶首行圆点基线`).toBeLessThanOrEqual(0.75);
     }
-    for (const key of Object.keys(dotRows['19:08.4'])) {
-      expect(Math.abs((dotRows['19:33.4'][key] ?? 0) - dotRows['19:08.4']![key]!), `${key} 圆点首行在换行变化时不漂移`).toBeLessThanOrEqual(0.75);
+    for (const key of Object.keys(dotRows['18:00.4'])) {
+      expect(Math.abs((dotRows['18:25.1'][key] ?? 0) - dotRows['18:00.4']![key]!), `${key} 圆点首行在换行变化时不漂移`).toBeLessThanOrEqual(0.75);
     }
 
-    await seekClock(page, '19:33.4');
+    await seekClock(page, '18:25.1');
     await page.waitForTimeout(160);
     const internalScrollers = await page.evaluate(() =>
       [...document.querySelectorAll('[data-testid="sbx-base-stage"] *')].flatMap((el) => {

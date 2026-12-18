@@ -259,9 +259,11 @@ export function createWorkerEventScheduler(
     scheduleDirty = false;
   };
 
+  const workerDropSec = (w: ScheduledWorker, ti: number) => ((w.dropSecOverride ?? -1) >= 0 ? w.dropSecOverride! : dropSec[ti]!);
+
   const finishGatherStep = (w: ScheduledWorker, ti: number, c: number, depleted: boolean, onDeposit: DepositCallback): boolean => {
     const cap = carryCap[ti]!;
-    const dSec = dropSec[ti]!;
+    const dSec = workerDropSec(w, ti);
     if (c >= capMinusEps[ti]! && cap > EPS) {
       if (canDep[ti] === 0) {
         w.carried = cap;
@@ -438,7 +440,7 @@ export function createWorkerEventScheduler(
               const amount = w.carried;
               w.carried = 0;
               if (amount > EPS) emitDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, amount);
-              const dSec = dropSec[ti]!;
+              const dSec = workerDropSec(w, ti);
               w.phase = dSec <= EPS ? WorkerPhase.Gathering : WorkerPhase.WalkBack;
               w.walkLeft = dSec <= EPS ? 0 : dSec;
             } else {

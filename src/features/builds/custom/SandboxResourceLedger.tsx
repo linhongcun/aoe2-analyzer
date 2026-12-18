@@ -1,7 +1,7 @@
 /**
  * 「沙盘动画」页签左栏下部：四项实时库存卡与近 1 分钟 (t-60, t] / [0, t] 滚动收支原位核账。
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Core } from '../../../data';
 import type { Res, Stock } from '../../../domain/buildSim';
 import type { SimCashflowEvent } from '../../../domain/buildSimLedgerTypes';
@@ -14,7 +14,8 @@ import { StatIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import type { TimelineView } from '../timelineModel';
-import { formatCashflowLabel } from './sandboxCashflowLabel';
+import { buildSpendSummaryEntries } from '../sandboxSpendSummary';
+import { formatCashflowEventLabel } from './sandboxCashflowLabel';
 import { formatSandboxWaitSeconds, resolveSandboxWaitHint } from './sandboxWaitHint';
 import { ScrollRegion } from './ScrollRegion';
 
@@ -57,21 +58,30 @@ function EventJumpRow({
   ev,
   res,
   core,
-  onSeekSec,
+  onSeekEvent,
 }: {
   readonly tag: string;
   readonly ev: SimCashflowEvent;
   readonly res: Res;
   readonly core?: Core;
-  readonly onSeekSec: (sec: number, opts?: { readonly announce?: string }) => void;
+  readonly onSeekEvent: (ev: SimCashflowEvent, res: Res, label: string, scopeAttr: string) => void;
 }) {
   const clock = formatSandboxClock(ev.atSec);
   const delta = ev.delta[res];
-  const label = formatCashflowLabel(ev.labelZh, core);
+  const label = formatCashflowEventLabel(ev, core);
+  const resZh = RES_META.find((m) => m.key === res)?.zh ?? '';
+  const scopeAttr = tag === '上一笔' ? 'prev' : 'latest';
   return (
     <div className="sbx-ev-jump-row">
       <span className="sbx-ev-tag">{tag}</span>
-      <button type="button" className="sbx-ev-time-btn num nw" onClick={() => onSeekSec(ev.atSec, { announce: `已定位至 ${clock} ${label}` })}>
+      <button
+        type="button"
+        className="sbx-ev-time-btn num nw"
+        data-ev-scope={scopeAttr}
+        data-ev-seq={ev.seq}
+        aria-label={`定位至 ${clock} ${label} ${resZh} ${fmtSignedInt(delta)}`}
+        onClick={() => onSeekEvent(ev, res, label, scopeAttr)}
+      >
         {clock}
       </button>
       <span className="sbx-ev-lbl">{label}</span>
@@ -81,8 +91,16 @@ function EventJumpRow({
 }
 
 export function SandboxResourceLedger({ obs, series, currentSec, core, v, activeStep, currentStock, onSeekSec, onJumpStep }: SandboxResourceLedgerProps) {
-  const [expandedRes, setExpandedRes] = useState<Res | null>(null);
-  const [showAllEvents, setShowAllEvents] = useState(false);
+  const [expandedState, setExpandedState] = useState<{ obs: BuildSimObservationTrace | null | undefined; res: Res | null; showAll: boolean }>({
+    obs,
+    res: null,
+    showAll: false,
+  });
+  const [compactMeasureKey, setCompactMeasureKey] = useState<string | null>(null);
+  const spendLineRef = useRef<HTMLDivElement | null>(null);
+
+  const expandedRes = expandedState.obs === obs ? expandedState.res : null;
+  const showAllEvents = expandedState.obs === obs ? expandedState.showAll : false;
 
   const ledgers: Record<Res, RollingResourceLedger> = {
     food: computeRollingResourceLedger(obs, series, currentSec, 'food'),
@@ -102,27 +120,49 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
     : null;
 
   const closeDetail = (res: Res) => {
-    setExpandedRes(null);
-    setShowAllEvents(false);
+    setExpandedState({ obs, res: null, showAll: false });
     requestAnimationFrame(() => {
       document.querySelector<HTMLElement>(`[data-testid="sbx-res-tile-${res}"]`)?.focus({ preventScroll: true });
     });
   };
 
-  const spendRows = new Map<string, { label: string; parts: Partial<Record<Res, number>> }>();
-  for (const meta of RES_META) {
-    for (const item of ledgers[meta.key].spendByPurpose) {
-      const label = formatCashflowLabel(item.labelZh, core, { stripSingleCount: true });
-      const row = spendRows.get(label) ?? { label, parts: {} };
-      row.parts[meta.key] = (row.parts[meta.key] ?? 0) + item.amount;
-      spendRows.set(label, row);
-    }
-  }
-  const spendEntries = [...spendRows.values()];
+  const handleSeekEvent = (ev: SimCashflowEvent, res: Res, label: string, scopeAttr: string) => {
+    const clock = formatSandboxClock(ev.atSec);
+    onSeekSec(ev.atSec, { announce: `已定位至 ${clock} ${label}` });
+    requestAnimationFrame(() => {
+      const sameBtn =
+        document.querySelector<HTMLElement>(`[data-ev-scope="${scopeAttr}"][data-ev-seq="${ev.seq}"]`) ??
+        document.querySelector<HTMLElement>(`[data-ev-seq="${ev.seq}"]`);
+      if (sameBtn) sameBtn.focus({ preventScroll: true });
+      else document.querySelector<HTMLElement>(`[data-testid="sbx-res-tile-${res}"]`)?.focus({ preventScroll: true });
+    });
+  };
+
+  const spendEntries = buildSpendSummaryEntries(ledgers, core);
   const spendLimit = narrowSpend ? 1 : 3;
+  const visibleSpendEntries = spendEntries.slice(0, spendLimit);
   const spendIncomplete = RES_META.some((meta) => !ledgers[meta.key].complete);
   const spendWindowZh = ledgers.food.includesZeroSec ? '开局至今' : '近 1 分钟';
   const reserveWaitSlot = v.bottlenecks.some((b) => b.type === 'resource_short');
+  const spendMeasureKey = `${spendLimit}|${visibleSpendEntries.map((e) => `${e.groupKey}:${e.amountsText}`).join('|')}`;
+  const compactSpendLabels = compactMeasureKey === spendMeasureKey;
+  const canShortenSpend = visibleSpendEntries.some((e) => e.level2Label !== e.level1Label);
+
+  useEffect(() => {
+    if (!canShortenSpend) return;
+    const el = spendLineRef.current;
+    if (!el) return;
+    const check = () => {
+      if (el.scrollWidth > el.clientWidth + 1) setCompactMeasureKey(spendMeasureKey);
+    };
+    const raf = requestAnimationFrame(check);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+    };
+  }, [spendMeasureKey, canShortenSpend]);
 
   return (
     <section className="sbx-card sbx-res-card" aria-labelledby="sbx-res-heading" data-testid="sbx-resource-ledger">
@@ -145,8 +185,7 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
               onClick={() => {
                 if (expandedRes === item.key) closeDetail(item.key);
                 else {
-                  setExpandedRes(item.key);
-                  setShowAllEvents(false);
+                  setExpandedState({ obs, res: item.key, showAll: false });
                 }
               }}
             >
@@ -179,19 +218,17 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
         })}
       </div>
 
-      <div className="sbx-spend-line" data-testid="sbx-spend-summary" aria-label={`${spendWindowZh}支出用途`}>
+      <div ref={spendLineRef} className="sbx-spend-line" data-testid="sbx-spend-summary" aria-label={`${spendWindowZh}支出用途`}>
         {spendIncomplete ? (
           <span className="sbx-spend-missing">缺记录 · 无法核对本段支出</span>
         ) : (
           spendEntries.length > 0 && (
             <>
               <span className="sbx-spend-label">{spendWindowZh}花在：</span>
-              {spendEntries.slice(0, spendLimit).map((row) => (
-                <span key={row.label} className="sbx-spend-item num nw">
-                  {row.label}{' '}
-                  {RES_META.filter((meta) => row.parts[meta.key] !== undefined)
-                    .map((meta) => `${meta.short} ${fmtInt(row.parts[meta.key] ?? 0)}`)
-                    .join(' · ')}
+              {visibleSpendEntries.map((row) => (
+                <span key={row.groupKey} className="sbx-spend-item" aria-label={row.ariaLabel} title={row.ariaLabel}>
+                  <span>{compactSpendLabels ? row.level2Label : row.level1Label}</span>{' '}
+                  <span className="num nw">{row.amountsText}</span>
                 </span>
               ))}
               {spendEntries.length > spendLimit && <span className="sbx-spend-more num nw">+{spendEntries.length - spendLimit} 项</span>}
@@ -297,8 +334,8 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
                   <span className="sbx-sub-kicker">本段支出用途</span>
                   <div className="sbx-chip-list">
                     {activeLedger.spendByPurpose.map((p) => (
-                      <span key={p.labelZh} className="sbx-chip">
-                        <span>{formatCashflowLabel(p.labelZh, core, { stripSingleCount: true })}</span>
+                      <span key={p.groupKey ?? p.labelZh} className="sbx-chip">
+                        <span>{formatCashflowEventLabel(p, core, { stripSingleCount: true, includeCampTask: true })}</span>
                         <span className="num nw is-spend">-{fmtInt(p.amount)}</span>
                       </span>
                     ))}
@@ -309,9 +346,11 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
               {activeLedger.roundingTailNote && <p className="sbx-tail-note">各项分别取整，尾差来自显示精度。</p>}
 
               <div className="sbx-last-events">
-                {activeLedger.prevEvent && <EventJumpRow tag="上一笔" ev={activeLedger.prevEvent} res={activeMeta.key} core={core} onSeekSec={onSeekSec} />}
+                {activeLedger.prevEvent && (
+                  <EventJumpRow tag="上一笔" ev={activeLedger.prevEvent} res={activeMeta.key} core={core} onSeekEvent={handleSeekEvent} />
+                )}
                 {activeLedger.latestEvent ? (
-                  <EventJumpRow tag="本笔" ev={activeLedger.latestEvent} res={activeMeta.key} core={core} onSeekSec={onSeekSec} />
+                  <EventJumpRow tag="本笔" ev={activeLedger.latestEvent} res={activeMeta.key} core={core} onSeekEvent={handleSeekEvent} />
                 ) : (
                   <p className="sbx-muted-empty">尚无收支记录</p>
                 )}
@@ -319,7 +358,12 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
 
               {activeLedger.windowEvents.length > 0 && (
                 <div className="sbx-all-evs-wrap">
-                  <button type="button" className="sbx-expand-evs-btn" aria-expanded={showAllEvents} onClick={() => setShowAllEvents((x) => !x)}>
+                  <button
+                    type="button"
+                    className="sbx-expand-evs-btn"
+                    aria-expanded={showAllEvents}
+                    onClick={() => setExpandedState((prev) => ({ obs, res: expandedRes, showAll: prev.obs === obs ? !prev.showAll : true }))}
+                  >
                     <span>
                       {showAllEvents ? '收起' : '展开'}本段 <span className="num nw">{activeLedger.windowEvents.length}</span> 笔收支
                     </span>
@@ -330,13 +374,16 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
                       {activeLedger.windowEvents.map((ev) => {
                         const d = ev.delta[activeMeta.key];
                         const clock = formatSandboxClock(ev.atSec);
-                        const label = formatCashflowLabel(ev.labelZh, core);
+                        const label = formatCashflowEventLabel(ev, core, { includeCampTask: true });
                         return (
                           <li key={ev.seq}>
                             <button
                               type="button"
                               className="sbx-ev-time-btn num nw"
-                              onClick={() => onSeekSec(ev.atSec, { announce: `已定位至 ${clock} ${label}` })}
+                              data-ev-scope="list"
+                              data-ev-seq={ev.seq}
+                              aria-label={`定位至 ${clock} ${label} ${activeMeta.zh} ${fmtSignedInt(d)}`}
+                              onClick={() => handleSeekEvent(ev, activeMeta.key, label, 'list')}
                             >
                               {clock}
                             </button>

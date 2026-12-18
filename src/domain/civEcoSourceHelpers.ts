@@ -153,7 +153,8 @@ export function rewriteMuleCartBuildOrder(order: BuildOrder, eco: EcoData, disco
     const actions = step.actions.map((action) => {
       if (action.type !== 'build' || ![562, 584].includes(action.building)) return action;
       local = true;
-      return { ...action, building: 1808 };
+      const campTask = action.campTask ?? (action.building === 562 ? 'wood' : undefined);
+      return { ...action, building: 1808, ...(campTask ? { campTask } : {}) };
     });
     const adapted = step.note
       ?.replace(/((?:\d+|一|两|二|三|四|五|六|七|八|九|十)\s*)座(?=伐木场|采矿场|金矿营地)/g, '$1辆')

@@ -262,3 +262,27 @@ export function transferDistanceTiles(fromZone: ResourceZone, toZone: ResourceZo
 
 /** 开局首羊归位延迟距离（tiles）：通用移速 0.8 下为 5.0 游戏秒，仅作用于 t < openingSheepReadyAt 的早期吃羊窗口。 */
 export const OPENING_SHEEP_SEARCH_TILES = 4.0;
+
+export {
+  BERRIES_MAX_EFFECTIVE_CAMPS,
+  CAMP_SLOT_BASE_TILES,
+  WALK_TILES_SCALE_CONFIG,
+  allowedCampTasksForBuilding,
+  assignWorkerCampSlot,
+  campDropWalkTiles,
+  canBuildingServeCampTask,
+  computeOuterWorkerRatePerSec,
+  computeTaskTotalRatePerMin,
+  computeTaskTotalRatePerSec,
+  effectiveCampWorkerRatePerSec,
+  isCampResourceTask,
+  isExpandableCampTask,
+  isMultiTaskCampBuilding,
+  slotBaseTiles,
+  walkTilesScale,
+  type ActiveCampZone,
+  type CampResourceTask,
+  type CampTaskCounts,
+  type ExpandableCampTask,
+  type WorkerCampSlotAssignment,
+} from './buildSimCampSlots';

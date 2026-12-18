@@ -12,22 +12,22 @@ const ups = Object.fromEntries((units as { id: number; up?: unknown }[]).filter(
 const sim = (bo: BuildOrder, civ = 'Britons', p = {}) => simulateBuild(bo, civ, E, ups, p);
 type GoldenRow = [string, string, number, [string, number, number, number, number][], number, number, [number, number, number, number]];
 const GOLDEN: GoldenRow[] = [
-  ['Britons', 'archers-19', 0.1, [['feudal', 425.1, 555.1, 0, 0]], 11, 755.2, [575, 270, 85, 200]],
-  ['Britons', 'drush-fc', 0, [['feudal', 625, 755, 0, 4], ['castle', 895, 1055, 46, 50]], 14, 1090, [1114, 887, 150, 200]],
-  ['Britons', 'fast-castle-boom', 90.5, [['feudal', 590.5, 720.5, 50.9, 59.1], ['castle', 820.7, 980.7, 78.4, 87.3]], 13, 1080.7, [1065, 470, 120, 200]],
-  ['Britons', 'fast-castle-knights', 90.5, [['feudal', 590.5, 720.5, 50.9, 59.1], ['castle', 820.7, 980.7, 78.4, 87.3]], 14, 1092.4, [1205, 5, 130, 200]],
-  ['Britons', 'feudal-drush-18', 12.9, [['feudal', 412.9, 542.9, 7.2, 64.1]], 12, 593, [365, 125, 10, 200]],
-  ['Britons', 'hybrid-fish-18', 0, [['feudal', 454.4, 584.4, 4.3, 31.7]], 9, 584.5, [160, 395, 130, 200]],
-  ['Britons', 'maa-archers-18', 44.2, [['feudal', 444.2, 574.2, 19.1, 50.1]], 12, 891.4, [615, 0, 30, 200]],
-  ['Britons', 'scouts-18', 0, [['feudal', 400.1, 530.1, 0, 0]], 13, 734.5, [640, 5, 50, 200]],
-  ['Spanish', 'archers-19', 46.9, [['feudal', 471.9, 601.9, 3.6, 1.9]], 11, 802, [445, 340, 125, 200]],
-  ['Spanish', 'drush-fc', 27.5, [['feudal', 652.5, 782.5, 3.1, 10.3], ['castle', 885.1, 1045.1, 13.8, 51.1]], 14, 1080.1, [630, 857, 140, 200]],
-  ['Spanish', 'fast-castle-boom', 96.5, [['feudal', 596.5, 726.5, 50, 55.3], ['castle', 830.7, 990.7, 51.6, 81]], 13, 1113.9, [835, 480, 170, 200]],
-  ['Spanish', 'fast-castle-knights', 96.5, [['feudal', 596.5, 726.5, 50, 55.3], ['castle', 830.7, 990.7, 51.6, 81]], 14, 1088.6, [885, 5, 170, 200]],
-  ['Spanish', 'feudal-drush-18', 68.6, [['feudal', 468.6, 598.6, 1.4, 10.6]], 12, 648.7, [245, 195, 50, 200]],
-  ['Spanish', 'hybrid-fish-18', 25.4, [['feudal', 511.4, 641.4, 5.2, 16.7]], 9, 641.5, [182, 485, 190, 200]],
-  ['Spanish', 'maa-archers-18', 48.2, [['feudal', 448.2, 578.2, 0.5, 46.1]], 12, 882.3, [205, 10, 90, 200]],
-  ['Spanish', 'scouts-18', 5.6, [['feudal', 442.5, 572.5, 1.3, 2]], 13, 744.9, [490, 15, 110, 200]],
+  ['Britons', 'archers-19', 0.1, [['feudal', 425.1, 555.1, 0, 0]], 11, 755.2, [585, 430, 105, 200]],
+  ['Britons', 'drush-fc', 0, [['feudal', 625, 755, 0, 4], ['castle', 895, 1055, 46, 50]], 14, 1090, [1175, 1097, 150, 200]],
+  ['Britons', 'fast-castle-boom', 42.6, [['feudal', 542.6, 672.6, 13, 13.8], ['castle', 746.7, 906.7, 22.4, 31.1]], 13, 1006.7, [750, 495, 140, 200]],
+  ['Britons', 'fast-castle-knights', 42.6, [['feudal', 542.6, 672.6, 13, 13.8], ['castle', 746.7, 906.7, 22.4, 31.1]], 14, 991, [750, 0, 140, 200]],
+  ['Britons', 'feudal-drush-18', 12.9, [['feudal', 412.9, 542.9, 7.2, 0.6]], 12, 593, [365, 215, 10, 200]],
+  ['Britons', 'hybrid-fish-18', 0, [['feudal', 450, 580, 2.9, 4.4]], 9, 580.1, [175, 435, 170, 200]],
+  ['Britons', 'maa-archers-18', 25.1, [['feudal', 425.1, 555.1, 0, 0]], 12, 820.1, [470, 80, 50, 200]],
+  ['Britons', 'scouts-18', 0, [['feudal', 400.1, 530.1, 0, 0]], 13, 680.9, [525, 5, 50, 200]],
+  ['Spanish', 'archers-19', 44.6, [['feudal', 469.6, 599.6, 1.2, 1.8]], 11, 799.7, [445, 490, 145, 200]],
+  ['Spanish', 'drush-fc', 30.5, [['feudal', 655.5, 785.5, 6.1, 10.2], ['castle', 885.1, 1045.1, 15.6, 51.1]], 14, 1080.1, [641, 1057, 140, 200]],
+  ['Spanish', 'fast-castle-boom', 46.3, [['feudal', 546.3, 676.3, 16.7, 10.1], ['castle', 778.9, 938.9, 6.7, 6.3]], 13, 1038.9, [615, 605, 190, 200]],
+  ['Spanish', 'fast-castle-knights', 46.3, [['feudal', 546.3, 676.3, 16.7, 10.1], ['castle', 778.9, 938.9, 6.7, 6.3]], 14, 1018.9, [615, 90, 190, 200]],
+  ['Spanish', 'feudal-drush-18', 68.6, [['feudal', 468.6, 598.6, 1.4, 1.7]], 12, 648.7, [245, 295, 50, 200]],
+  ['Spanish', 'hybrid-fish-18', 25.4, [['feudal', 506.2, 636.2, 0, 2.8]], 9, 636.3, [165, 535, 190, 200]],
+  ['Spanish', 'maa-archers-18', 48.2, [['feudal', 448.2, 578.2, 0.5, 0.9]], 12, 843.2, [195, 100, 110, 200]],
+  ['Spanish', 'scouts-18', 5.6, [['feudal', 442.5, 572.5, 1.3, 2]], 13, 702.9, [355, 5, 110, 200]],
 ];
 
 describe('golden numeric benchmarks (Britons & Spanish, default params)', () => {
@@ -216,12 +216,16 @@ describe('#42 P0 buildSim 文明加成不得静默忽略', () => {
   it('丹麦人交食物 +5%（1494 / res 299）：到封建早于通用 726.5 秒', () => expect(feudal('Danes')).toBeLessThan(feudal('Generic')));
   it('去掉 1494 后到封建应更慢（加成确实生效）', () => expect(feudal('Danes', without('Danes', 1494))).toBeGreaterThan(feudal('Danes')));
   it('马来升级时代时间 ×0.6（634）：到封建早于不列颠', () => expect(feudal('Malay')).toBeLessThan(feudal('Britons')));
-  it('意大利升级时代 −15%、穆伊斯卡进城堡黄金 −50%：到城堡时库存比通用多', () => {
-    const end = (civ: string) => simulateBuild(fcb, civ, E, ups, { walkTiles: 4 }).steps.at(-1)!.stock;
-    const g = end('Generic');
-    expect(end('Italians').food - g.food).toBeGreaterThanOrEqual(Math.round(500 * 0.15) + Math.round(800 * 0.15) - 2);
-    expect(end('Muisca').gold - g.gold).toBe(100);
-    expect(castle('Italians')).toBeLessThanOrEqual(castle('Generic'));
+  it('意大利升级时代 −15%、穆伊斯卡进城堡黄金 −50%：到城堡更快且库存优势真实落地', () => {
+    const run = (civ: string) => simulateBuild(fcb, civ, E, ups, { walkTiles: 4 }, { recordCashflow: true });
+    const gRun = run('Generic');
+    const itRun = run('Italians');
+    const ageFood = (r: ReturnType<typeof run>) =>
+      (r.cashflowEvents ?? []).filter((e) => e.kind === 'age_up_start').reduce((sum, e) => sum - e.delta.food, 0);
+    expect(Math.round(ageFood(gRun) - ageFood(itRun))).toBe(Math.round(500 * 0.15) + Math.round(800 * 0.15));
+    expect(itRun.steps.at(-1)!.stock.food).toBeGreaterThan(gRun.steps.at(-1)!.stock.food);
+    expect(run('Muisca').steps.at(-1)!.stock.gold - gRun.steps.at(-1)!.stock.gold).toBe(100);
+    expect(castle('Italians')).toBeLessThan(castle('Generic'));
   });
   it('初始资源：波斯 +50 食 +50 木只算一次；阿兹特克 +50 金；埃塞俄比亚开局 +100 食 +100 金', () => {
     const s0 = (civ: string) => simulateBuild(fcb, civ, E, ups).steps[0]!.stock;
@@ -257,12 +261,14 @@ describe('#42 P0 buildSim 文明加成不得静默忽略', () => {
     expect(feudal('Malay', e)).toBe(feudal('Malay', without('Malay', 634)));
     expect(simSupport(e, 'Malay', buildOrders).supported).toBe(false);
   });
-  // Kent 草稿（#43 comment 6106496636）
-  it('高棉 fast-castle-boom 距离 4：食物不是瓶颈（只缺木）', () => {
+  // Kent 草稿（#43 comment 6106496636；营地槽位校准后伐木提速使点击城堡提前，高棉农田免行进仍显著缩短食物等待并早于通用到城）
+  it('高棉 fast-castle-boom 距离 4：农田免行进显著缓解食物短缺并早于通用到城堡', () => {
     const r = simulateBuild(fcb, 'Khmer', E, ups, { walkTiles: 4 });
-    expect(r.steps.flatMap((s) => s.anomalies.filter((a) => a.type === 'resource_short').map((a) => (a as { resource?: string }).resource))).not.toContain(
-      'food',
-    );
+    const g = simulateBuild(fcb, 'Generic', E, ups, { walkTiles: 4 });
+    const foodWait = (tl: ReturnType<typeof simulateBuild>) =>
+      tl.steps.flatMap((s) => s.anomalies.filter((a) => a.type === 'resource_short' && a.resource === 'food')).reduce((s, a) => s + (a.waitSec ?? 0), 0);
+    expect(foodWait(r)).toBeLessThan(foodWait(g));
+    expect(castle('Khmer')).toBeLessThan(castle('Generic'));
   });
   it.todo('高棉：农田为瓶颈的开局里，去掉 654 必须让结果变慢（证明后再把高棉放出来）');
   // 波斯 TC 工作速度（409：黑暗 109 ×1.05、封建 71 ×1.10、城堡 141 ×1.15）：村民训练与升时代研究都按当前城镇中心计

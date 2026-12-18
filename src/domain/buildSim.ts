@@ -15,6 +15,22 @@ import type {
 } from './buildHarassmentTypes';
 import { createMineExtractionTracker, type BuildMineralExtraction, type MineCapsInput } from './buildMineDepletion';
 import type { Action, BuildOrder, Task } from './buildOrder';
+import { createCampOwnershipTracker, type UnboundCampBindingContext } from './buildSimCampOwnership';
+import {
+  CAMP_PAYBACK_DEFAULTS,
+  resolveCampBuildingForTask,
+  selectBestAutoCampExpansion,
+  type AutoCampCandidateInput,
+} from './buildSimCampPayback';
+import {
+  EXPANDABLE_CAMP_TASKS,
+  allowedCampTasksForBuilding,
+  campDropWalkTiles,
+  canBuildingServeCampTask,
+  isCampResourceTask,
+  type CampResourceTask,
+  type ExpandableCampTask,
+} from './buildSimCampSlots';
 import { hasUniqueMayanTree } from './buildSimCivRules';
 import { simScope, simSupport, techAtomicOk } from './buildSimCoverage';
 import { applyEffects, applyMod, baseMods, RES_HUNT_FOOD, RES_START } from './buildSimEffects';
@@ -310,6 +326,7 @@ export interface MacroHorizonTrace {
   readonly samples: readonly MacroLedgerSample[];
   readonly autoFarmsBuilt: number;
   readonly autoHousesBuilt: number;
+  readonly autoCampsBuilt?: number;
   readonly concurrentAutoHouseEvents: number;
   readonly farmReseedWoodSpent: number;
 }
@@ -357,13 +374,18 @@ export const ASSUMPTIONS = [
   '离散搬运与强交：采集民采满单趟携带量并走回投放点后整趟入库，不按连续滴灌提前入账；仅城镇中心周边食物（羊、野猪、鹿、农田）在点时代或造村民缺食物时允许强交，远端木、金、石、浆果与渔船严禁强交。',
   '农田实战校准：农田计入标准 3×3 田内走动、翻地换位与边缘回仓折损，并受农田建筑供给上限约束（通用无独轮约 6 人种田供 1 座城镇中心不断产）；按固定游戏数据规律近似，非客户端逐帧录屏统计。',
   '行军与引猪：新村民赴远端资源区、跨资源区转岗（按正交路径估算）与开局找羊均计真实移动耗时，在途零产出且跨资源转岗不结算未交仓余量；引野猪扣 1 名村民往返工时，推鹿默认由斥候完成、不扣村民工时。',
-  '营地完工门控与距离：近/中/远预设与滑块同步缩放林、果、金、石、猪到城镇中心距离及营地回仓距离；伐木场、采矿营地、磨坊、大庄园、骡车（不含采果）与聚落完工前，对应采集民按回城镇中心远距交仓，完工后切回营地近距；未建多矿簇二维坐标与骡车完工后搬迁。',
+  '无营地时按地图站距回城镇中心，未设站距时按走距估算。有营地后，走距只调整摆位松紧，以 4 格为基准，不再叠加地图站距。',
+  '同一营地内，伐木从第 3 人、第 5 人和第 7 人起逐档变慢。采金和采石各从第 5 人和第 7 人起逐档变慢。同一片浆果只用一个交仓点，从第 5 人起更拥挤。',
+  '转采次金后，原主金营地不再适用。次金营地完工前回城镇中心交金。采果要等磨坊、大庄园或聚落完工。',
+  '开工时按实际造价扣费。施工村民暂停采集，少采的资源不另扣。完工后开始分流。',
+  '暂未计入林线后退及就近补建伐木场、骡车贴林前移和多圈农田的走距差异。',
+  '未模拟多矿簇二维坐标。',
   '资源边界与微操：经典模板默认资源点不耗尽（自定义规划器另计有限自然食物池与腐损），城镇中心下泛称肉类按牧羊速率计；不计建筑摆位与逐帧拉扯等微操耗时。',
   '建造时间：n 个村民同建一座建筑用时 = 建造时间 × 3 ÷ (n + 2)；没有指定建造者时借 1 名村民建造，建完回原任务。',
   '自动补房：人口余量 ≤ 2 且没有在建房子时，借 1 名村民（优先伐木者）盖房，木材够 25 才盖（开局文字只写「按需盖房」的部分）。',
   '升级时代须先建完前置建筑（.dat 时代科技前置：封建/城堡/帝王各需前一时代任两种建筑，或城堡/营垒），没建完就等待并记为卡点；第二、三座城镇中心建成后不额外产村民。',
   '文明加成只计采集速率、携带量、移速、费用、训练/研究/建造时间、起始资源、免费科技；团队加成默认不计。',
-  '误差带：同一开局分别用近（2 格）和远（7 格）预设同步缩放未覆写资源点与营地回仓距离再跑两次，取早晚差值，前后不对称。',
+  '分别按近 2 格和远 7 格重算，调整未设站距的路程及营地摆位。到达时间可能提前或推迟，幅度可以不同。',
 ];
 
 const TICK = 0.1;
@@ -437,6 +459,8 @@ interface Construction {
   step: number;
   p?: Pending;
   auto?: boolean;
+  autoCampTask?: ExpandableCampTask;
+  autoCampIsSecondaryGold?: boolean;
 }
 
 const legacyCache = new WeakMap<EcoData, Map<string, boolean>>();
@@ -524,8 +548,12 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const legacy = legacyCiv(eco, civ);
   const scope = simScope(eco, [bo], civ);
   const mechanism = civMechanism(civ);
+  const campTracker = createCampOwnershipTracker();
   const fullCustom = custom && 'naturalFood' in custom ? custom : undefined;
-  const customRuntime = fullCustom === undefined ? undefined : createCustomSimRuntime(fullCustom);
+  const customRuntime =
+    fullCustom === undefined
+      ? undefined
+      : createCustomSimRuntime(fullCustom, { hasBerriesDropOff: () => campTracker.effectiveCampCount('berries') > 0 });
   const includeAgeClickPop = Boolean(fullCustom || (custom && 'includeAgeClickPop' in custom && custom.includeAgeClickPop));
   const mineCaps = custom && 'mineCaps' in custom ? custom.mineCaps : undefined;
   const doneTechs = new Set<number>(fullCustom?.initialCompletedTechs ?? []);
@@ -632,8 +660,48 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const alloc = Object.fromEntries(ALLOC_KEYS.map((t) => [t, 0])) as Record<Task, number>;
   const sd = resolveSiteDistances(P.walkTiles, P.siteDistances);
   const villagerSpeed = () => eco.villager.speed * m.speed;
-  const pool = createWorkerPool(alloc, sd, villagerSpeed(), ledger ? (res, amt) => ledger.onNonHarassmentDiscard(res, amt) : undefined);
+  let harassmentRt: ReturnType<typeof createHarassmentRuntime> | null = null;
+  const getFallbackTcTiles = (task: CampResourceTask) =>
+    task === 'gold' && harassmentRt?.isSecondaryGoldActive() ? harassmentRt.secondaryGoldToTcTiles() : sd[task];
+  const slotPhysicsRef: { fn?: () => void } = {};
+  const pool = createWorkerPool(
+    alloc,
+    sd,
+    villagerSpeed(),
+    ledger ? (res, amt) => ledger.onNonHarassmentDiscard(res, amt) : undefined,
+    {
+      getWalkTiles: () => P.walkTiles,
+      getSpeed: villagerSpeed,
+      getActiveZones: (task) => campTracker.activeZonesForTask(task),
+      getFallbackTcTiles,
+      ensurePhysicsCache: () => slotPhysicsRef.fn?.(),
+    },
+  );
   workerPool = pool;
+  const buildUnboundCampCtx = (): UnboundCampBindingContext => {
+    const spd = villagerSpeed();
+    const pWood = calcGatherWorkCarry(eco, m, ECO_TASK.wood);
+    const pGold = calcGatherWorkCarry(eco, m, ECO_TASK.gold);
+    const pStone = calcGatherWorkCarry(eco, m, ECO_TASK.stone);
+    const pBerries = calcGatherWorkCarry(eco, m, ECO_TASK.berries);
+    return {
+      activeWorkersByTask: { wood: alloc.wood, gold: alloc.gold, stone: alloc.stone, berries: alloc.berries },
+      physicsByTask: {
+        wood: { workRate: pWood.workRate, carry: pWood.carry, speed: spd },
+        gold: { workRate: pGold.workRate, carry: pGold.carry, speed: spd },
+        stone: { workRate: pStone.workRate, carry: pStone.carry, speed: spd },
+        berries: { workRate: pBerries.workRate, carry: pBerries.carry, speed: spd },
+      },
+      walkTiles: P.walkTiles,
+      siteDistances: { wood: sd.wood, gold: getFallbackTcTiles('gold'), stone: sd.stone, berries: sd.berries },
+    };
+  };
+  const tryBindUnboundCamps = () => {
+    if (campTracker.unboundActiveCampCount() > 0 && campTracker.bindUnboundActiveCamps(buildUnboundCampCtx())) {
+      pool.invalidateCache();
+      if (customRuntime) pool.markScheduleDirty();
+    }
+  };
 
   let idleVils = 0,
     born = 0,
@@ -644,8 +712,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   for (const st of bo.steps) for (const a of st.actions) if (a.type === 'gather' && !a.from) for (let i = 0; i < a.count; i++) queue.push(a.task);
   const assign = (at = 0) => {
     const t = queue.shift();
-    if (t) pool.spawn(t, at, villagerSpeed());
-    else idleVils++;
+    if (t) {
+      pool.spawn(t, at, villagerSpeed());
+      tryBindUnboundCamps();
+    } else idleVils++;
     born++;
     if (customRuntime) pool.markScheduleDirty();
     return t ?? null;
@@ -662,6 +732,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const seriesRecorder = recordTimelineSeries ? createTimelineSeriesRecorder() : null;
   let completedCombatArmy = 0;
   let landingCapturedAt: number | null = null;
+  let landingEffectiveCampsSnapshot: Readonly<Record<ExpandableCampTask, number>> | undefined;
   for (let i = 0; i < startVils; i++) assign(0);
   const tcPopulation = mechanism.townCenterPopulation?.(scope) ?? 5;
   let popCap = Math.min(200, startTcCount * tcPopulation + m.popBonus);
@@ -693,9 +764,11 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   for (const building of opening ? opening.startingBuildings : (mechanism.startingBuildings?.(scope) ?? [])) {
     built.set(building, (built.get(building) ?? 0) + 1);
     if (building === TC) tcBuiltCount++;
+    if (allowedCampTasksForBuilding(building).length > 0) campTracker.registerStartingFreeCamp(building);
     buildingsDone.push({ building, at: 0 });
     obsRecorder?.addInitialBuilding(building);
   }
+  tryBindUnboundCamps();
   const housePaidAt: number[] = [];
   const unitQueues = new Map<number, { p: Pending; left: number; unit: number; transitionIndex?: number; obsUnit?: MutableUnitHandle }[]>();
   const unitBusy = new Map<
@@ -838,6 +911,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       overrideTask: fullCustom?.dynamicAssignOverride,
     });
     pool.spawn(task, at, villagerSpeed());
+    tryBindUnboundCamps();
     born++;
     if (customRuntime) pool.markScheduleDirty();
     return task;
@@ -948,12 +1022,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     }
     for (const bid of opening?.deferredOnFirstTc.bonusBuildings ?? []) {
       built.set(bid, (built.get(bid) ?? 0) + 1);
+      if (allowedCampTasksForBuilding(bid).length > 0) campTracker.registerStartingFreeCamp(bid);
       buildingsDone.push({ building: bid, at: r1(at) });
     }
+    tryBindUnboundCamps();
     resetRateCache();
   };
 
-  let harassmentRt: ReturnType<typeof createHarassmentRuntime> | null = null;
   const computeTaskPhysics = (task: Task): TaskPhysicsEntry => {
     const { workRate: wr, carry } = calcGatherWorkCarry(eco, m, ECO_TASK[task]);
     const spd = villagerSpeed();
@@ -964,14 +1039,14 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       const gatherSec = Math.max(1e-9, (effRate > 1e-9 ? carry / effRate : 0) - 2 * rawTrip.dropSec);
       return { fillRate: effRate > 1e-9 ? (m.farmNoWalk ? effRate : carry / gatherSec) : 0, carryCap: carry, dropSec: rawTrip.dropSec, directDeposit: m.farmNoWalk, canDeposit };
     }
-    const dTiles =
-      task === 'gold' && harassmentRt?.isSecondaryGoldActive()
-        ? harassmentRt.isSecondaryGoldCampCompleted()
-          ? P.walkTiles
-          : harassmentRt.secondaryGoldToTcTiles()
-        : dropOffWalkTiles(task, built, P.walkTiles, P.nearTiles, sd, m.farmNoWalk);
+    if (isCampResourceTask(task)) {
+      const dTiles = campTracker.effectiveCampCount(task) > 0 ? campDropWalkTiles(task, 0, P.walkTiles) : getFallbackTcTiles(task);
+      return { fillRate: wr, carryCap: carry, dropSec: spd > 1e-9 ? dTiles / spd : 0, directDeposit: false, canDeposit };
+    }
+    const dTiles = dropOffWalkTiles(task, built, P.walkTiles, P.nearTiles, sd, m.farmNoWalk);
     return { fillRate: wr, carryCap: carry, dropSec: spd > 1e-9 ? dTiles / spd : 0, directDeposit: false, canDeposit };
   };
+  slotPhysicsRef.fn = () => pool.ensureCache(computeTaskPhysics);
   const depositResource = (task: Task, res: Res, amount: number, insideGoldPart?: number) => {
     const depBonus = 1 + (m.depositBonus[res] ?? 0);
     const netAmount = amount * depBonus;
@@ -1037,6 +1112,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         }
       : undefined;
   if (hasHarassment && ledger) {
+    let secondaryCampPaidAt = 0;
+    let secondaryCampSeqs: number[] = [];
     harassmentRt = createHarassmentRuntime({
       events: P.harassmentEvents!,
       civ,
@@ -1057,16 +1134,42 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       afford,
       pay: (cost, buildingId, builderCount) => {
         const bid = buildingId ?? 584;
-        pay(
+        const seq = pay(
           cost,
           'secondary_camp',
-          cashflow ? { stepIndex: null, kind: 'build_foundation', meta: { entityKind: 'building', entityId: bid, count: 1, labelZh: bid === 2556 ? '次金聚落' : '次金采矿营地' } } : undefined,
+          cashflow
+            ? {
+                stepIndex: null,
+                kind: 'build_foundation',
+                meta: {
+                  entityKind: 'building',
+                  entityId: bid,
+                  count: 1,
+                  labelZh: bid === 2556 ? '次金聚落' : bid === 1808 ? '次金骡车' : '次金采矿营地',
+                  campSource: 'secondary_camp',
+                  campTask: 'gold',
+                },
+              }
+            : undefined,
         );
-        obsRecorder?.startSecondaryCamp(bid, cashflowAtSec, builderCount ?? 1);
+        secondaryCampPaidAt = cashflowAtSec;
+        secondaryCampSeqs = seq !== null ? [seq] : [];
+        obsRecorder?.startSecondaryCamp(bid, cashflowAtSec, builderCount ?? 1, secondaryCampSeqs);
+      },
+      onSecondaryGoldStart: () => {
+        campTracker.enterSecondaryGoldIsolation();
+        pool.markCampSlotsDirty('gold');
       },
       onCampBuildingBuilt: (id, popAdded) => {
         built.set(id, (built.get(id) ?? 0) + 1);
-        buildingsDone.push({ building: id, at: r1(tickNow + TICK) });
+        const doneSec = r1(tickNow + TICK);
+        buildingsDone.push({ building: id, at: doneSec });
+        campTracker.completeSecondaryGoldCamp({
+          buildingId: id,
+          paidAt: secondaryCampPaidAt,
+          doneAt: doneSec,
+          cashflowSeqs: secondaryCampSeqs,
+        });
         obsRecorder?.completeSecondaryCamp(cashflowAtSec);
         if (popAdded > 0) popCap = Math.min(200, popCap + popAdded);
       },
@@ -1166,7 +1269,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     for (let ai = 0; ai < st.actions.length; ai++) {
       const a = st.actions[ai]!;
       if (a.type === 'gather') {
-        if (a.from) pool.transfer(a.from === 'hunt' ? ['hunt', 'sheep', 'boar', 'deer'] : [a.from], a.task, a.count, t, villagerSpeed(), customRuntime?.releaseFarmPlot);
+        if (a.from) {
+          pool.transfer(a.from === 'hunt' ? ['hunt', 'sheep', 'boar', 'deer'] : [a.from], a.task, a.count, t, villagerSpeed(), customRuntime?.releaseFarmPlot);
+          tryBindUnboundCamps();
+        }
         continue;
       }
       if (a.type === 'lure') {
@@ -1541,6 +1647,16 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
               : a.type === 'upgrade'
                 ? classifySpendCategory('up', a.unit, eco)
                 : 'eco';
+      const stepAllowedCampTasks = a.type === 'build' ? allowedCampTasksForBuilding(a.building) : [];
+      const isStepCampBuild = stepAllowedCampTasks.length > 0;
+      const stepCampTask: CampResourceTask | undefined =
+        a.type === 'build' && isStepCampBuild
+          ? a.campTask && canBuildingServeCampTask(a.building, a.campTask)
+            ? a.campTask
+            : stepAllowedCampTasks.length === 1
+              ? stepAllowedCampTasks[0]
+              : undefined
+          : undefined;
       const cfEntry: { stepIndex: number | null; kind: SimCashflowEventKind; meta: CashflowEventMeta } | undefined = cashflow
         ? a.type === 'build'
           ? {
@@ -1556,6 +1672,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
                     : a.building === HOUSE_ID
                       ? `房屋 ×${a.count ?? 1}`
                       : `建筑 ${a.building}${(a.count ?? 1) > 1 ? ` ×${a.count}` : ''}`,
+                ...(isStepCampBuild ? { campSource: 'step' as const } : {}),
+                ...(stepCampTask !== undefined ? { campTask: stepCampTask } : {}),
               },
             }
           : a.type === 'train'
@@ -1584,10 +1702,24 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           | Construction[]
           | null
           | undefined;
+        const cfSeqs = cfSeq !== null ? [cfSeq] : [];
         if (locked) {
           for (const item of locked) {
             const origins = customRuntime!.lockedOriginsOf(item);
             if (origins) pool.lockForConstruction(item, origins, customRuntime!.releaseFarmPlot);
+            if (isStepCampBuild) {
+              campTracker.registerCampConstruction({
+                constructionRef: item,
+                buildingId: a.building,
+                source: 'step',
+                explicitTask: stepCampTask ?? null,
+                queuedAt: startAt[p.step] ?? cashflowAtSec,
+                paidAt: cashflowAtSec,
+                stepIndex: p.step,
+                cashflowSeqs: cfSeqs,
+                isSecondaryGold: stepCampTask === 'gold' && Boolean(harassmentRt?.isSecondaryGoldActive()),
+              });
+            }
             obsRecorder?.bindBuildingConstruction(item, {
               buildingId: a.building,
               stepIndex: p.step,
@@ -1595,6 +1727,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
               queuedAt: startAt[p.step] ?? cashflowAtSec,
               paidAt: cashflowAtSec,
               builders: Math.max(1, customRuntime!.lockedBuilderCountOf(item)),
+              ...(isStepCampBuild ? { campTask: stepCampTask ?? null, cashflowSeqs: cfSeqs } : {}),
             });
           }
           constructions.push(...locked);
@@ -1602,6 +1735,19 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           for (let k = 0; k < n; k++) {
             const item: Construction = { building: a.building, progress: 0, bt, step: p.step, p };
             constructions.push(item);
+            if (isStepCampBuild) {
+              campTracker.registerCampConstruction({
+                constructionRef: item,
+                buildingId: a.building,
+                source: 'step',
+                explicitTask: stepCampTask ?? null,
+                queuedAt: startAt[p.step] ?? cashflowAtSec,
+                paidAt: cashflowAtSec,
+                stepIndex: p.step,
+                cashflowSeqs: cfSeqs,
+                isSecondaryGold: stepCampTask === 'gold' && Boolean(harassmentRt?.isSecondaryGoldActive()),
+              });
+            }
             obsRecorder?.bindBuildingConstruction(item, {
               buildingId: a.building,
               stepIndex: p.step,
@@ -1609,6 +1755,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
               queuedAt: startAt[p.step] ?? cashflowAtSec,
               paidAt: cashflowAtSec,
               builders: Math.max(1, alloc.build),
+              ...(isStepCampBuild ? { campTask: stepCampTask ?? null, cashflowSeqs: cfSeqs } : {}),
             });
           }
         }
@@ -1692,6 +1839,92 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           deficit--;
         }
       }
+      if (tick % 10 === 0 && payQ.length === 0 && tcBuiltCount > 0) {
+        const remainingWindowSec = horizonLimit !== undefined ? Math.max(0, horizonLimit - t) : CAMP_PAYBACK_DEFAULTS.defaultSteadyRemainSec;
+        const speed = villagerSpeed();
+        const campCandidates: AutoCampCandidateInput[] = [];
+        for (const task of EXPANDABLE_CAMP_TASKS) {
+          const workerCount = alloc[task];
+          const currentCamps = campTracker.effectiveCampCount(task);
+          const buildingCampsInFlight = campTracker.buildingCampCount(task);
+          if (currentCamps < 1 || buildingCampsInFlight > 0 || workerCount < 3) continue;
+          const campBid = resolveCampBuildingForTask(civ, task);
+          const { workRate, carry } = calcGatherWorkCarry(eco, m, ECO_TASK[task]);
+          campCandidates.push({
+            task,
+            buildingId: campBid,
+            workerCount,
+            currentCamps,
+            buildingCampsInFlight,
+            workRate,
+            carry,
+            speed,
+            depositBonusMul: 1 + (m.depositBonus[task] ?? 0),
+            walkTiles: P.walkTiles,
+            campCost: costOf('building', campBid),
+            campBuildTimeSec: buildingTime(campBid, eco.buildings[campBid]?.buildTime ?? 35),
+            builderMultiplier,
+            remainingWindowSec,
+          });
+        }
+        const chosenCamp = campCandidates.length > 0 ? selectBestAutoCampExpansion(stock, campCandidates) : null;
+        if (chosenCamp) {
+          const autoSeq = pay(
+            chosenCamp.campCost,
+            'eco',
+            cashflow
+              ? {
+                  stepIndex: null,
+                  kind: 'auto_camp',
+                  meta: {
+                    entityKind: 'building',
+                    entityId: chosenCamp.buildingId,
+                    count: 1,
+                    labelZh: `建筑 ${chosenCamp.buildingId}`,
+                    campSource: 'auto_camp',
+                    campTask: chosenCamp.task,
+                  },
+                }
+              : undefined,
+          );
+          const isSecGold = chosenCamp.task === 'gold' && Boolean(harassmentRt?.isSecondaryGoldActive());
+          const autoCampItem: Construction = {
+            building: chosenCamp.buildingId,
+            progress: 0,
+            bt: buildingTime(chosenCamp.buildingId, eco.buildings[chosenCamp.buildingId]?.buildTime ?? 35),
+            step: -1,
+            auto: true,
+            autoCampTask: chosenCamp.task,
+            autoCampIsSecondaryGold: isSecGold,
+          };
+          const borrowed = pool.borrow(chosenCamp.task, customRuntime?.releaseFarmPlot);
+          if (borrowed) autoCampItem.borrowed = borrowed;
+          constructions.push(autoCampItem);
+          const seqs = autoSeq !== null ? [autoSeq] : [];
+          campTracker.registerCampConstruction({
+            constructionRef: autoCampItem,
+            buildingId: chosenCamp.buildingId,
+            source: 'auto_camp',
+            explicitTask: chosenCamp.task,
+            queuedAt: cashflowAtSec,
+            paidAt: cashflowAtSec,
+            stepIndex: null,
+            cashflowSeqs: seqs,
+            isSecondaryGold: isSecGold,
+          });
+          obsRecorder?.bindBuildingConstruction(autoCampItem, {
+            buildingId: chosenCamp.buildingId,
+            stepIndex: null,
+            source: 'auto_camp',
+            queuedAt: cashflowAtSec,
+            paidAt: cashflowAtSec,
+            builders: 1,
+            campTask: chosenCamp.task,
+            cashflowSeqs: seqs,
+          });
+          didSimEvent = true;
+        }
+      }
     } else if (tcBuiltCount > 0 && P.autoHouses && popCap < 200 && popCap - popUsed() <= autoHouseMargin && !constructions.some((c) => c.building === HOUSE_ID)) {
       payAutoHouse();
     }
@@ -1709,7 +1942,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             c.progress += c.bt > 0 ? (TICK * (builders + 2) * builderMultiplier) / (3 * c.bt) : 1;
           } else {
             if (!c.borrowed) {
-              const g = (c.auto ? { task: (c.building === 50 ? 'farm' : 'wood') as Task } : (c.step >= 0 ? bo.steps[c.step]! : undefined)?.actions.find((x) => x.type === 'gather' && !x.from)) as
+              const g = (c.auto ? { task: (c.autoCampTask ?? (c.building === 50 ? 'farm' : 'wood')) as Task } : (c.step >= 0 ? bo.steps[c.step]! : undefined)?.actions.find((x) => x.type === 'gather' && !x.from)) as
                 | { task: Task }
                 | undefined;
               const borrowed = pool.borrow(g?.task, customRuntime?.releaseFarmPlot);
@@ -1731,6 +1964,12 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           const returned = customRuntime?.completeConstruction(c, t, alloc);
           if (returned) pool.releaseLocked(c, returned, t, villagerSpeed());
           built.set(c.building, (built.get(c.building) ?? 0) + 1);
+          if (allowedCampTasksForBuilding(c.building).length > 0) {
+            campTracker.completeCampConstruction(c, r1(t));
+            tryBindUnboundCamps();
+            if (c.autoCampTask) macroLedger?.noteAutoCampBuilt();
+            if (customRuntime) pool.markScheduleDirty();
+          }
           if (ALL_DROP_OFF_BUILDING_IDS.has(c.building)) pool.invalidateCache();
           if (c.building === 50 && customRuntime) pool.markScheduleDirty();
           if (!c.auto) buildingsDone.push({ building: c.building, at: r1(t) });
@@ -1938,7 +2177,11 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       customRuntime.fillSteadySlots(steadySlotDriver, 'non_tc');
     }
     const stepsFinished = nextStep >= nSteps && completedStepsCount === nSteps && !(drainPaidBirth && tcState?.kind === 'vil');
-    if (stepsFinished && landingCapturedAt === null) landingCapturedAt = r1(t);
+    if (stepsFinished && landingCapturedAt === null) {
+      landingCapturedAt = r1(t);
+      const snapCounts = campTracker.effectiveCountsSnapshot();
+      landingEffectiveCampsSnapshot = { wood: snapCounts.wood, gold: snapCounts.gold, stone: snapCounts.stone };
+    }
     const atHorizon = horizonLimit !== undefined && Math.abs(t - horizonLimit) <= 1e-9;
     let borrowedBuilders = -1;
     const getBorrowedBuilders = () => {
@@ -2153,7 +2396,18 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     return xs.length && xs.every((x) => x !== undefined) ? Math.max(...(xs as number[])) : null;
   });
   customRuntime?.noteMetrics(idleList, stepAnoms.flat(), villagerEvents, firstPopReadyAt);
-  const customTrace = customRuntime?.finish(t, steadyObserverVils, { food: FOOD.reduce((s, k) => s + alloc[k], 0), wood: alloc.wood, gold: alloc.gold, stone: alloc.stone });
+  const finalLandingCamps =
+    landingEffectiveCampsSnapshot ??
+    (() => {
+      const s = campTracker.effectiveCountsSnapshot();
+      return { wood: s.wood, gold: s.gold, stone: s.stone };
+    })();
+  const customTrace = customRuntime?.finish(
+    t,
+    steadyObserverVils,
+    { food: FOOD.reduce((s, k) => s + alloc[k], 0), wood: alloc.wood, gold: alloc.gold, stone: alloc.stone },
+    finalLandingCamps,
+  );
   if (mineTracker) {
     let marketGoldNet = 0,
       marketStoneNet = 0;

@@ -83,7 +83,7 @@ describe('自定义开局目录、适配器与石料轨', () => {
     expect(goalFromDraft({ ...bengalisDraft(), tcVillagers: 0 }).steadyProduction!.some((x) => x.unitId === 83)).toBe(false);
 
     const pOff = previewSteadyState(ctx, d0);
-    expect(pOff.ok && pOff.mode === 'plan' && pOff.steady.requiredVillagersCeil).toEqual({ food: 6, wood: 9, gold: 10, stone: 0 });
+    expect(pOff.ok && pOff.mode === 'plan' && pOff.steady.requiredVillagersCeil).toEqual({ food: 6, wood: 8, gold: 9, stone: 0 });
 
     const pOn = previewSteadyState(ctx, { ...d0, maintenance: true });
     expect(

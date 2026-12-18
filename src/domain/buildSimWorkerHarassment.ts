@@ -183,7 +183,7 @@ export interface HarassmentWorkerTickContext {
   readonly onRetreatDeposit: (w: WorkerAgent) => number;
   readonly onRecordWorkerSec: (bucket: 'retreat' | 'shelter' | 'returnWalk' | 'relocate' | 'buildCamp', amount: number) => void;
   readonly onRetreatArrived: (workerId: number, deposited: number) => void;
-  readonly onReturnCompleted: (workerId: number, tickEnd: number) => void;
+  readonly onReturnCompleted: (workerId: number, tickEnd: number, taskIdx?: number) => void;
   readonly onArrivedSecondaryGold: (w: WorkerAgent, fromRelocate: boolean) => void;
   readonly onCampBuilderTick: () => void;
 }
@@ -191,7 +191,7 @@ export interface HarassmentWorkerTickContext {
 function finishReturnToGather(w: WorkerAgent, ctx: HarassmentWorkerTickContext): void {
   setWorkerPhase(w, WorkerPhase.Gathering);
   w.carryTaskIdx = w.taskIdx;
-  ctx.onReturnCompleted(w.id, ctx.tickEnd);
+  ctx.onReturnCompleted(w.id, ctx.tickEnd, w.taskIdx);
   if (w.taskIdx === TASK_INDEX.gold && ctx.secondaryGoldPendingArrival) ctx.onArrivedSecondaryGold(w, false);
 }
 
@@ -295,8 +295,9 @@ export function walkWorkerFromGoldToNewTask(w: WorkerAgent, speed: number, activ
 export function clampGoldWalkToDropWorkers(workers: readonly WorkerAgent[], maxDropSec: number): void {
   for (let i = 0; i < workers.length; i++) {
     const w = workers[i]!;
-    if (!w.borrowed && w.taskIdx === TASK_INDEX.gold && w.phase === WorkerPhase.WalkToDrop && w.carryTaskIdx === TASK_INDEX.gold && w.walkLeft > maxDropSec) {
-      w.walkLeft = maxDropSec;
+    if (!w.borrowed && w.taskIdx === TASK_INDEX.gold && w.phase === WorkerPhase.WalkToDrop && w.carryTaskIdx === TASK_INDEX.gold) {
+      const limit = (w.dropSecOverride ?? -1) >= 0 ? w.dropSecOverride! : maxDropSec;
+      if (w.walkLeft > limit) w.walkLeft = limit;
     }
   }
 }

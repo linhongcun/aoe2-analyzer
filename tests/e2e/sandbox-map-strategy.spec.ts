@@ -289,7 +289,7 @@ test.describe('Issue 1989 · 沙盘地图策略推演 AC1–AC9 端到端实测'
     const ctxCustomErr = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const pageCustomErr = await ctxCustomErr.newPage();
     await pageCustomErr.route(/\/assets\/relicIncome-[^/]+\.js(?:\?.*)?$/, (route) => route.abort());
-    await pageCustomErr.goto('./#/sandbox?v=1&civ=Spanish&map=arena&age=3&bld=82:4&prod=83:109:1');
+    await pageCustomErr.goto('./#/sandbox?v=1&civ=Spanish&map=arena&age=2&bld=101:2&prod=83:109:1,448:101:2&ov=fv:14');
     await expect(pageCustomErr.locator('.cbo-result')).toBeVisible({ timeout: 25_000 });
     await expect(pageCustomErr.getByRole('alert')).toHaveCount(1);
     await pageCustomErr.getByTestId('sbx-ms-toggle').click();

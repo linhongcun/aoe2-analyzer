@@ -1,6 +1,7 @@
 /** Evidence pinned DE185872; runtime DE188329 Armenian infrastructure and three independently removable bonus groups. */
 import type { BuildOrder } from './buildOrder';
 import type { EcoData } from './buildSim';
+import { roundHalfPrice } from './roundHalfPrice';
 import {
   canonicalEqual,
   datCmd,
@@ -23,10 +24,24 @@ export interface ArmenianContext {
   relic: boolean;
   reasons: string[];
 }
-export const ARMENIAN_CART_NOTE = '伐木场、采矿场逐次改为付费骡车；行走距离固定，移动和自动复用未模拟';
+export const ARMENIAN_CART_NOTE =
+  '用骡车替代伐木场和采矿场，每辆需 15 食物、60 木材。每辆只服务伐木、采金或采石中的一种，回仓路程随拥挤程度变化。未模拟骡车移动、贴林前移或跨区复用。';
 export const ARMENIAN_RESEARCH_NOTE = '伐木、采矿科技增强仅在对应研究完成后计入';
 export const ARMENIAN_ASSUMPTION =
-  '每个原营地建造动作均新增一辆付费骡车，不假定移动或复用。浆果与农田科技仍用磨坊；骡车只算一种时代前置建筑。施工沿用本站模型，未经当前客户端实测。';
+  `${ARMENIAN_CART_NOTE}浆果和农田科技仍用磨坊。骡车只算一种时代前置建筑。施工耗时按模型估算，未经客户端实测。`;
+
+export function armenianCartNote(eco: EcoData): string {
+  const ctx = armenianContext(eco);
+  const base = eco.buildings[1808]?.cost;
+  const discount = ctx.discount ? (eco.civEco.Armenians?.find((row) => row.tech === 958)?.effects[0]?.v ?? 1) : 1;
+  const food = roundHalfPrice((base?.Food ?? 20) * discount);
+  const wood = roundHalfPrice((base?.Wood ?? 80) * discount);
+  return `用骡车替代伐木场和采矿场，每辆需 ${food} 食物、${wood} 木材。每辆只服务伐木、采金或采石中的一种，回仓路程随拥挤程度变化。未模拟骡车移动、贴林前移或跨区复用。`;
+}
+
+export function armenianAssumption(eco: EcoData): string {
+  return `${armenianCartNote(eco)}浆果和农田科技仍用磨坊。骡车只算一种时代前置建筑。施工耗时按模型估算，未经客户端实测。`;
+}
 export const ARMENIAN_CONTEXT_REASON = '亚美尼亚骡车或经济科技缺少完整已核来源，未计入';
 export const ARMENIAN_RESEARCH_IDS = [960, 961, 962, 963, 964, 965, 966] as const;
 const RELIC_IDS = [949, 957];

@@ -213,6 +213,10 @@ export interface SteadyStateSummary {
   incomePerVilPerMin: Record<Res, number>;
   /** 仅用于墙内安全矿 +60 分钟外推：按矿源毛消耗口径（含玛雅 1/mayanProductivity，排除马里存金加成） */
   mineGrossDrainPerVilPerMin?: { gold: number; stone: number };
+  /** 生成前按常规分流估算的有效营地数 */
+  estimatedCamps?: Readonly<Record<'wood' | 'gold' | 'stone', number>>;
+  /** 生成后按开局真实落地刻已完工有效营地数核验 */
+  actualCamps?: Readonly<Record<'wood' | 'gold' | 'stone', number>>;
   requiredVillagersExact: Record<Res, number>;
   requiredVillagersCeil: Record<Res, number>;
   requiredTotalVillagers: number;
@@ -477,6 +481,7 @@ export interface CustomTimelineTrace {
   steadyObserverVils: number;
   observationEndAt: number;
   landingVillagers?: Record<Res, number>;
+  landingEffectiveCamps?: Readonly<Record<'wood' | 'gold' | 'stone', number>>;
   transitionBatches?: TransitionBatch[];
   techDoneAt?: Record<number, number>;
 }

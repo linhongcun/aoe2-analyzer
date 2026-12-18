@@ -4,6 +4,7 @@ import { civNoHouses, type EcoData } from '../buildSim';
 import type { Trees } from '../types';
 import type { BuilderPlan, NormalizedCustomBuildGoal, PlanParams, SteadyStateSummary } from './types';
 import { freeEcoTechIds } from './steadyState';
+import { buildCivCampPhysicsSnapshot, maybeEmitPlannedCampExpansion, plannedCampRemainingWindowSec } from './planCampExpansion';
 import { emitOpeningSteps } from './planOpening';
 import {
   appendCastleLanding,
@@ -55,10 +56,13 @@ export function generateCandidatePlan(
   const freeAtImperial = goal.targetAge === 4 && goal.civ === 'Bengalis' ? 2 : 0;
   const landingTotal = RES4.reduce((s, r) => s + params.landing[r], 0);
   const finalVils = goal.targetAge === 4 ? Math.max(imperialClick + freeAtImperial, landingTotal) : Math.max(castleClick + freeAtCastle, landingTotal);
-  const writer = createPlanWriter(goal.civ, goal.opening.townCenterCount);
+  const freeCampBuildings = [...goal.opening.startingBuildings, ...goal.opening.deferredOnFirstTc.bonusBuildings];
+  const writer = createPlanWriter(goal.civ, goal.opening.townCenterCount, freeCampBuildings);
   const { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, campOnce } = writer;
   const builderPlans: BuilderPlan[] = [];
   const autoFreeTechs = new Set(freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team));
+  const allPlanTechs = [...new Set([...goal.techs.effectiveEcoTechs, ...autoFreeTechs])];
+  const campPhysics = buildCivCampPhysicsSnapshot(eco, goal, allPlanTechs);
   const explicitTechSet = new Set(goal.techs.ecoTechs);
   const needResearchTech = (id: number) => !autoFreeTechs.has(id) || explicitTechSet.has(id);
   const ftBudget = feudalTransitionBudget(goal.feudalTransition, eco, goal.civ);
@@ -127,9 +131,9 @@ export function generateCandidatePlan(
     if (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0) {
       addQueue(Math.min(2, room()), goal.mapFood.boar > 0 ? 'boar' : 'hunt', '补充吃肉村民并引第二头野猪。', lureActsForDark());
     }
-    if (!hasWoodCamp && room() > 0) addQueue(1, 'wood', '木材就绪后建伐木场并继续伐木。', campOnce('lumber'));
+    if (!hasWoodCamp && room() > 0) addQueue(1, 'wood', '木材就绪后建伐木场并继续伐木。', campOnce('wood'));
   } else {
-    addQueue(Math.min(earlyWood, room()), 'wood', '新村民去伐木并建伐木场。', campOnce('lumber'));
+    addQueue(Math.min(earlyWood, room()), 'wood', '新村民去伐木并建伐木场。', campOnce('wood'));
     if (goal.mapFood.boar > 0) addQueue(Math.min(1, room()), 'boar', '一名村民引第一头野猪。', [{ type: 'lure', target: 'boar' }]);
   }
   const berryTask: Task = goal.mapFood.berries > 0 ? 'berries' : 'hunt';
@@ -166,19 +170,20 @@ export function generateCandidatePlan(
           ? 1
           : Math.min(3, Math.max(1, params.landing.gold))
       : 0;
-  const baseDarkWood = goal.targetAge >= 3 ? Math.min(7, Math.max(5, click - 15)) : 4;
+  const extraDarkCampWood = darkStoneTarget > 0 && darkGoldTarget > 0 ? 1 : 0;
+  const baseDarkWood = goal.targetAge >= 3 ? Math.min(7, Math.max(5 + extraDarkCampWood, click - 15 + extraDarkCampWood)) : 4;
   const darkWoodTarget = lowPostTcWood ? Math.max(5, baseDarkWood) : baseDarkWood;
   const darkSplit = fitSplit(click, { wood: darkWoodTarget, gold: darkGoldTarget, stone: darkStoneTarget }, params.phaseSplits.dark ?? {});
 
   if (lowPostTcWood) {
     if (onlyLoomGold && room() > 0) addQueue(1, 'gold', '提前派 1 名村民采金备足织布机黄金。');
     if (goal.mapFood.berries > 0 && room() > 0) addQueue(Math.min(2, room()), 'berries', '先派村民采浆果等待磨坊木材。');
-    if (room() > 0) addQueue(Math.min(1, room()), berryTask, '木材就绪后建磨坊并继续采浆果。', campOnce('mill'));
+    if (room() > 0) addQueue(Math.min(1, room()), berryTask, '木材就绪后建磨坊并继续采浆果。', campOnce('berries'));
     if (goal.mapFood.berries > 0 && room() > 0) addQueue(Math.min(2, room()), 'berries', '补充浆果采集村民。');
   } else if (goal.targetAge >= 3) {
     if (isChinese && (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0))
       addQueue(Math.min(2, room()), goal.mapFood.boar > 0 ? 'boar' : 'hunt', '中国低起始木先补吃肉村民再建磨坊。', lureActsForDark());
-    addQueue(Math.min(1, room()), berryTask, '建磨坊并开始采浆果。', campOnce('mill'));
+    addQueue(Math.min(1, room()), berryTask, '建磨坊并开始采浆果。', campOnce('berries'));
     if (!isChinese && (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0))
       addQueue(Math.min(2, room()), goal.mapFood.boar > 0 ? 'boar' : 'hunt', '补充吃肉村民并继续引猪推鹿。', lureActsForDark());
     const preBerry = wantStonePre && params.stoneStartVil <= 15 ? 2 : 3;
@@ -186,7 +191,7 @@ export function generateCandidatePlan(
   } else {
     if (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0)
       addQueue(Math.min(isChinese ? 3 : 4, room()), goal.mapFood.boar > 0 ? 'boar' : 'hunt', '优先集中吃肉并引第二头野猪。', lureActsForDark());
-    if (room() > 0) addQueue(Math.min(1, room()), berryTask, '木材就绪后建磨坊补足封建前置。', campOnce('mill'));
+    if (room() > 0) addQueue(Math.min(1, room()), berryTask, '木材就绪后建磨坊补足封建前置。', campOnce('berries'));
     if (goal.mapFood.berries > 0 && click >= 21 && room() > 0) addQueue(Math.min(3, room()), 'berries', '高人口点封前补充浆果采集村民。');
   }
 
@@ -230,10 +235,10 @@ export function generateCandidatePlan(
     if (goal.targetAge >= 3 && now.wood < Math.min(4, darkSplit.wood) && state.assigned >= woodFillVil) task = 'wood';
     else if (wantStonePre && nextVil >= params.stoneStartVil && now.stone < darkSplit.stone) {
       task = 'stone';
-      extra = campOnce('mining');
+      extra = campOnce('stone');
     } else if (wantGoldPre && nextVil >= params.goldStartVil && now.gold < darkSplit.gold) {
       task = 'gold';
-      extra = onlyLoomGold ? [] : campOnce('mining');
+      extra = onlyLoomGold ? [] : campOnce('gold');
     } else if (now.wood < darkSplit.wood && state.assigned >= woodFillVil) task = 'wood';
     addQueue(
       1,
@@ -270,8 +275,12 @@ export function generateCandidatePlan(
       : 0;
   const feudalResearchSplit = fitSplit(click, { wood: feudalResearchWood, gold: feudalResearchGold, stone: feudalResearchStone });
   const researchActs: Action[] = [...safeTransfer(feudalResearchSplit, 'hunt')];
-  const needMiningNow = (feudalResearchSplit.gold > 0 || feudalResearchSplit.stone > 0) && campOnce('mining').length > 0;
-  if (needMiningNow && !needBarracks) researchActs.push(...campOnce('mining'));
+  const needGoldCampNow = feudalResearchSplit.gold > 0 && writer.plannedCampCount('gold') === 0;
+  const needStoneCampNow = feudalResearchSplit.stone > 0 && writer.plannedCampCount('stone') === 0;
+  if (!needBarracks) {
+    if (needGoldCampNow) researchActs.push(...campOnce('gold'));
+    if (needStoneCampNow) researchActs.push(...campOnce('stone'));
+  }
   addSame('升封途中调配木石金为封建建筑与过渡田备料。', researchActs);
   if (goal.targetAge === 2 && goal.mapFood.berries > 0 && alloc.berries < 4 && meatSum(alloc) > 2) {
     const toBerries = safeMove('hunt', 'berries', Math.min(4 - alloc.berries, meatSum(alloc) - 2));
@@ -282,7 +291,13 @@ export function generateCandidatePlan(
     const addB = Math.max(0, reqBarracks - (builtCounts.get(12) ?? 0));
     if (addB > 0) addSame('升封途中建造兵营，到达封建即可直接起产地。', [{ type: 'build', building: 12, count: addB }]);
   }
-  if (needMiningNow && needBarracks && campOnce('mining').length > 0) addSame('兵营开工后补建采矿营地。', campOnce('mining'));
+  if (needBarracks) {
+    const postBarracksCamps: Action[] = [
+      ...(feudalResearchSplit.gold > 0 ? campOnce('gold') : []),
+      ...(feudalResearchSplit.stone > 0 ? campOnce('stone') : []),
+    ];
+    if (postBarracksCamps.length > 0) addSame('兵营开工后补建采矿营地。', postBarracksCamps);
+  }
   const remTransition = Math.max(0, params.transitionFarms - state.transitionFarmsPlanned);
   if (goal.targetAge === 2 && remTransition >= 1) {
     const preFeudalCap = params.landing.gold > 0 ? Math.min(remTransition, 2) : Math.min(remTransition, 3);
@@ -350,7 +365,7 @@ export function generateCandidatePlan(
 
   // --- 5) 目标封建 vs 目标城堡/帝王收尾 ---
   if (goal.targetAge === 2) {
-    appendFeudalLanding({ goal, params, writer, feudalHeavy, deferredFeudalBuilds, feudalResearchWood, finalVils, builderPlans });
+    appendFeudalLanding({ goal, params, writer, feudalHeavy, deferredFeudalBuilds, feudalResearchWood, finalVils, builderPlans, campPhysics });
   } else {
     const goldCapPreCastle = extraMktGoldVils > 0 ? 6 + extraMktGoldVils : goal.targetAge === 4 ? 5 : 3;
     const baseGoldTarget =
@@ -390,10 +405,10 @@ export function generateCandidatePlan(
         let extra: Action[] = [];
         if (wantStonePre && nextVil >= params.stoneStartVil && now.stone < feudalSplit.stone) {
           task = 'stone';
-          extra = campOnce('mining');
+          extra = campOnce('stone');
         } else if (wantGoldPre && nextVil >= params.goldStartVil && now.gold < feudalSplit.gold) {
           task = 'gold';
-          extra = campOnce('mining');
+          extra = campOnce('gold');
         } else if (now.wood < feudalSplit.wood) task = 'wood';
         else if (instantFreeFeudal) task = goal.mapFood.berries > 0 && alloc.berries < 4 ? 'berries' : 'hunt';
         else {
@@ -464,12 +479,26 @@ export function generateCandidatePlan(
           })
         : rawResearchTarget;
     const researchMoveActs = safeTransfer(researchTarget, state.farmsPlanned > 0 ? 'farm' : 'hunt');
-    if ((researchTarget.gold > 0 || researchTarget.stone > 0) && campOnce('mining').length) researchMoveActs.push(...campOnce('mining'));
+    if (researchTarget.gold > 0) researchMoveActs.push(...campOnce('gold'));
+    if (researchTarget.stone > 0) researchMoveActs.push(...campOnce('stone'));
     for (const def of deferredFeudalBuilds) {
       const missing = Math.max(0, def.count - Math.max(0, (builtCounts.get(def.buildingId) ?? 0) - 1));
       if (missing > 0) researchMoveActs.push({ type: 'build', building: def.buildingId, count: missing });
     }
     addSame('升城途中调配木金石并补全封建产地建筑。', researchMoveActs);
+    const farmsLeftPreCastle = Math.max(0, params.landing.food - state.farmsPlanned);
+    let plannedExtraCampWood = 0;
+    if (alloc.wood >= 7 && (goal.horizonSec !== undefined || (castleWoodNeed < 350 && farmsLeftPreCastle <= 5))) {
+      const emitted = maybeEmitPlannedCampExpansion({
+        task: 'wood',
+        workerCount: alloc.wood,
+        remainingWindowSec: plannedCampRemainingWindowSec(goal, 820, 220),
+        physics: campPhysics,
+        writer,
+        maxTotalCamps: 2,
+      });
+      if (emitted) plannedExtraCampWood += campPhysics.byTask.wood.campCost.wood;
+    }
     const castleResearchOrders = marketOrdersForTiming(goal.market, 'castle-research');
     const castleResearchSells = castleResearchOrders.filter((o) => o.direction === 'sell');
     const castleResearchBuys = castleResearchOrders.filter((o) => o.direction === 'buy');
@@ -481,7 +510,7 @@ export function generateCandidatePlan(
     }
 
     const reserveFarmsForPostCastle = castleWoodNeed >= 250 ? Math.min(4, Math.max(0, params.landing.food - state.farmsPlanned)) : 0;
-    const woodBudgetFarms = Math.max(1, Math.floor(Math.max(0, castleResearchWood * 50 - castleWoodNeed - 80) / 60));
+    const woodBudgetFarms = Math.max(1, Math.floor(Math.max(0, castleResearchWood * 50 - castleWoodNeed - plannedExtraCampWood - 80) / 60));
     const castleWindowFarms = Math.min(woodBudgetFarms, Math.max(0, params.landing.food - state.farmsPlanned - reserveFarmsForPostCastle));
     if (castleWindowFarms > 0) addGradualFarms(castleWindowFarms, 1, '升城途中渐进铺设城堡稳态农田。', Math.max(7, castleResearchWood));
 
@@ -505,6 +534,7 @@ export function generateCandidatePlan(
         needResearchTech,
         builderPlans,
         deferredFeudalBuilds,
+        campPhysics,
       });
     } else {
       appendCastleLanding({
@@ -521,6 +551,7 @@ export function generateCandidatePlan(
         castleHeavy,
         castleResearchBuys,
         builderPlans,
+        campPhysics,
       });
     }
   }

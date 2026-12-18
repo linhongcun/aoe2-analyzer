@@ -145,7 +145,7 @@ describe('骚扰模拟：守恒、算例 ①②③、重叠免疫与转次金状
     expect(r4.workerSeconds.total).toBeCloseTo(230.4, 1);
     expect(r9.workerSeconds.total).toBeCloseTo(403.2, 1);
     expect(rG.workerSeconds.total).toBeCloseTo(135.2, 1);
-    expect(rG.receipts[0]?.type === 'raid_shelter' ? rG.receipts[0].depositedOnArrival : 0).toBeCloseTo(11.856, 3);
+    expect(rG.receipts[0]?.type === 'raid_shelter' ? rG.receipts[0].depositedOnArrival : 0).toBeCloseTo(10.032, 3);
 
     // 算例 ②
     const sd = resolveSiteDistances(4);

@@ -3,21 +3,24 @@
  * 由最终完整重放产出并挂于 BuildTimeline.observationTrace，供动画基地状态、步骤实付与近 1 分钟账本共享。
  */
 import type { Stock } from './buildSim';
+import type { CampResourceTask } from './buildSimCampSlots';
 import type { SimCashflowEvent } from './buildSimLedgerTypes';
 
 /**
- * 建筑全生命周期记录：覆盖初始建筑、手动建造、自动补房、自动新田与骚扰次金补营。
+ * 建筑全生命周期记录：覆盖初始建筑、手动建造、自动补房、自动新田、自动增营与骚扰次金补营。
  * 单步多栋按 count 逐栋拆分为独立记录，与 Construction 实例一一绑定。
  */
 export interface SimBuildingLifecycleRecord {
   readonly id: number;
   readonly buildingId: number;
   readonly stepIndex: number | null;
-  readonly source: 'initial' | 'step' | 'auto_house' | 'auto_farm' | 'secondary_camp';
+  readonly source: 'initial' | 'step' | 'auto_house' | 'auto_farm' | 'auto_camp' | 'secondary_camp';
   readonly queuedAt: number;
   readonly paidAt: number | null;
   readonly doneAt: number | null;
   readonly builders: number;
+  readonly campTask?: CampResourceTask | null;
+  readonly cashflowSeqs?: readonly number[];
 }
 
 /** 单位队列/训练/完工记录：精确分离排队、在训与已成军。 */

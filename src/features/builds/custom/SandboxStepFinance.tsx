@@ -4,7 +4,7 @@ import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
 import { Icon } from '../../../shared/ui/Icon';
 import { RES_ZH } from '../timelineModel';
-import { formatCashflowLabel } from './sandboxCashflowLabel';
+import { formatCashflowEventLabel } from './sandboxCashflowLabel';
 
 const RES4: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const EPS = 1e-6;
@@ -85,6 +85,7 @@ export function SandboxStepFinance({
                           const row = document.querySelector<HTMLElement>(`[data-step="${item.stepIndex}"]`);
                           const target =
                             row?.querySelector<HTMLElement>('[data-subev-kind="pay"]') ??
+                            row?.querySelector<HTMLElement>('[data-testid="sbx-paid-ev-time-btn"]') ??
                             row?.querySelector<HTMLElement>('[data-subev-kind="click"]') ??
                             row?.querySelector<HTMLElement>('.tl-step');
                           target?.focus({ preventScroll: true });
@@ -111,18 +112,35 @@ export function SandboxStepFinance({
                     {act.kind === 'train' ? '付款后按产线排队，训练完成才计入已成军。' : ''}
                   </span>
                 </div>
-                {evs.map((ev) => (
-                  <div key={ev.seq} className="sbx-paid-ev">
-                    <span className="num nw">{formatSandboxClock(ev.atSec)}</span>
-                    <span>{formatCashflowLabel(ev.labelZh, core)}</span>
-                    {RES4.filter((r) => Math.abs(ev.delta[r]) > 1e-6).map((r) => (
-                      <span key={r} className="num nw">
-                        {RES_ZH[r]} {fmtStockInt(ev.before[r])} 至 {fmtStockInt(ev.after[r])}（
-                        {ev.delta[r] > 0 ? `+${fmtStockInt(ev.delta[r])}` : fmtStockInt(ev.delta[r])}）
-                      </span>
-                    ))}
-                  </div>
-                ))}
+                {evs.map((ev) => {
+                  const clock = formatSandboxClock(ev.atSec);
+                  const fullLabel = formatCashflowEventLabel(ev, core);
+                  const nonZeroRes = RES4.filter((r) => Math.abs(ev.delta[r]) > 1e-6);
+                  const deltaDesc = nonZeroRes
+                    .map((r) => `${RES_ZH[r]} ${ev.delta[r] > 0 ? `+${fmtStockInt(ev.delta[r])}` : fmtStockInt(ev.delta[r])}`)
+                    .join(' ');
+                  return (
+                    <div key={ev.seq} className="sbx-paid-ev">
+                      <button
+                        type="button"
+                        className="sbx-ev-time-btn num nw"
+                        data-testid="sbx-paid-ev-time-btn"
+                        data-paid-ev-seq={ev.seq}
+                        aria-label={`定位至 ${clock} ${fullLabel}${deltaDesc ? ` ${deltaDesc}` : ''}`}
+                        onClick={() => onSeekKeepStep(ev.atSec, `已定位至 ${clock} ${fullLabel}`)}
+                      >
+                        {clock}
+                      </button>
+                      <span className="sbx-paid-ev-label">{fullLabel}</span>
+                      {nonZeroRes.map((r) => (
+                        <span key={r} className="num nw">
+                          {RES_ZH[r]} {fmtStockInt(ev.before[r])} 至 {fmtStockInt(ev.after[r])}（
+                          {ev.delta[r] > 0 ? `+${fmtStockInt(ev.delta[r])}` : fmtStockInt(ev.delta[r])}）
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })}
               </div>
             );
           })

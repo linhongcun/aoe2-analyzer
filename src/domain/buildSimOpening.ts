@@ -3,6 +3,7 @@
  * 纯领域模块：零 React、零 features/、零静态 JSON 依赖。
  */
 import type { EffectRow, Res, Stock } from './buildSim';
+import type { CampResourceTask } from './buildSimCampSlots';
 import type { OpeningLedgerSummary, SimCashflowEvent, SimCashflowEventKind } from './buildSimLedgerTypes';
 
 const RES_LIST: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
@@ -158,6 +159,8 @@ export interface CashflowEventMeta {
   readonly entityId?: number;
   readonly count?: number;
   readonly labelZh: string;
+  readonly campSource?: 'step' | 'auto_camp' | 'secondary_camp';
+  readonly campTask?: CampResourceTask;
 }
 
 const SPEND_KINDS = new Set<SimCashflowEventKind>([
@@ -212,6 +215,8 @@ export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendP
       delta: cloneStock(delta),
       after,
       labelZh: meta.labelZh,
+      ...(meta.campSource !== undefined ? { campSource: meta.campSource } : {}),
+      ...(meta.campTask !== undefined ? { campTask: meta.campTask } : {}),
     });
     return seq;
   };
