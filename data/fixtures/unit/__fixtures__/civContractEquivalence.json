@@ -2046,7 +2046,7 @@
           },
           "stock": {
             "food": 80,
-            "wood": 227,
+            "wood": 237,
             "gold": 12,
             "stone": 200
           },
@@ -2055,8 +2055,8 @@
             "cap": 35
           },
           "villagers": {
-            "food": 13,
-            "wood": 7,
+            "food": 12,
+            "wood": 8,
             "gold": 2,
             "stone": 0,
             "build": 0,
@@ -2086,7 +2086,7 @@
           },
           "stock": {
             "food": 175,
-            "wood": 317,
+            "wood": 327,
             "gold": 52,
             "stone": 200
           },
@@ -2126,7 +2126,7 @@
           },
           "stock": {
             "food": 175,
-            "wood": 142,
+            "wood": 152,
             "gold": 52,
             "stone": 200
           },
@@ -8777,7 +8777,7 @@
           },
           "stock": {
             "food": 70,
-            "wood": 230,
+            "wood": 240,
             "gold": 10,
             "stone": 200
           },
@@ -8786,8 +8786,8 @@
             "cap": 30
           },
           "villagers": {
-            "food": 13,
-            "wood": 7,
+            "food": 12,
+            "wood": 8,
             "gold": 2,
             "stone": 0,
             "build": 0,
@@ -8817,7 +8817,7 @@
           },
           "stock": {
             "food": 165,
-            "wood": 275,
+            "wood": 285,
             "gold": 50,
             "stone": 200
           },
@@ -8853,11 +8853,11 @@
           },
           "errSec": {
             "early": 0.5,
-            "late": 13.2
+            "late": 3.3
           },
           "stock": {
             "food": 165,
-            "wood": 100,
+            "wood": 110,
             "gold": 50,
             "stone": 200
           },

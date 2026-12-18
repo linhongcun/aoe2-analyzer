@@ -31,6 +31,8 @@ import { buildCivCampPhysicsSnapshot } from '../../src/domain/customBuildPlanner
 import { withActualLanding } from '../../src/domain/customBuildPlanner/steadyState';
 import { validateCustomBuildGoal } from '../../src/domain/customBuildPlanner/validateGoal';
 import { projectMapToNaturalFoodConfig } from '../../src/domain/mapModel';
+import { resolveBaseStateAt } from '../../src/domain/sandboxRollingLedger';
+import { findTimelineSeriesSampleAt } from '../../src/domain/buildSimTimelineSeries';
 
 const eco = ECO as unknown as EcoData;
 const ups = Object.fromEntries(CORE.units.filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
@@ -272,7 +274,16 @@ describe('#2387 特殊文明边界、骚扰排槽与 steadyState/C7 同源', () 
       steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
     });
     expect(nomadGeo.status).toBe('feasible');
-    expect(nomadGeo.timeline?.buildingsDone.some((b) => b.building === 109)).toBe(true);
+    const firstTcDone = nomadGeo.timeline?.buildingsDone.find((b) => b.building === 109)?.at;
+    expect(firstTcDone).toBeDefined();
+    const muleRec = nomadGeo.timeline?.observationTrace?.buildings.find((b) => b.buildingId === 1808);
+    expect(muleRec).toMatchObject({ source: 'initial', paidAt: null, queuedAt: firstTcDone, doneAt: firstTcDone });
+    const beforeTcBase = resolveBaseStateAt(nomadGeo.timeline?.observationTrace, nomadGeo.timeline?.timelineSeries, null, firstTcDone! - 5);
+    const afterTcBase = resolveBaseStateAt(nomadGeo.timeline?.observationTrace, nomadGeo.timeline?.timelineSeries, null, firstTcDone! + 5);
+    const lateBase = resolveBaseStateAt(nomadGeo.timeline?.observationTrace, nomadGeo.timeline?.timelineSeries, null, 600);
+    expect(beforeTcBase.buildings.find((b) => b.buildingId === 1808)).toBeUndefined();
+    expect(afterTcBase.buildings.find((b) => b.buildingId === 1808)?.done).toBe(1);
+    expect(lateBase.buildings.find((b) => b.buildingId === 1808)?.done).toBe(1);
   });
 
   it('landingEffectiveCamps 捕获于开局落地刻不被延展 auto_camp 污染，且 withActualLanding 四字段恒等自洽', () => {
@@ -344,5 +355,84 @@ describe('#2387 特殊文明边界、骚扰排槽与 steadyState/C7 同源', () 
       expect(end.harassmentDiscarded[r]).toBe(0);
       expect(Math.abs(end.gatheredTotal[r] - (end.deposited[r] + end.inHand[r]))).toBeLessThan(1e-4);
     }
+  });
+
+  it('P1-1/P1-2/P1-3：延展 auto_camp 严格晚于落地、稳态四字段一致、规划采金营地借金工且日本主场景净收益超越首三营地折扣', () => {
+    const arabia = getMapPhysicalModel('arabia')!;
+    const mainGoal = (civ: string) => ({
+      civ,
+      targetAge: 3 as const,
+      mapPresetId: 'arabia' as const,
+      mapFood: projectMapToNaturalFoodConfig(arabia),
+      mapContext: { mapId: 'arabia' as const, mineCaps: mapNominalMineCaps(arabia) ?? undefined },
+      milestoneBuildings: [
+        { buildingId: 109, count: 2 },
+        { buildingId: 87, count: 2 },
+      ],
+      steadyProduction: [
+        { unitId: 83, buildingId: 109, count: 1 },
+        { unitId: 4, buildingId: 87, count: 2 },
+      ],
+      techs: { loom: 'dark' as const, ecoTechs: [] },
+      simParams: { walkTiles: 4, siteDistances: extractMapSiteDistances(arabia) },
+      horizonSec: 1500,
+    });
+    const sum4 = (s: { food: number; wood: number; gold: number; stone: number }) => s.food + s.wood + s.gold + s.stone;
+
+    // P1-1: 亚美尼亚 & 穆伊斯卡延展自动增营绝不早于真实落地，且 landingEffectiveCamps 与 steadyState 严格一致
+    for (const civ of ['Armenians', 'Muisca']) {
+      const res = planCustomBuild(ctx, mainGoal(civ));
+      expect(res.status).toBe('feasible');
+      const tl = res.timeline!;
+      const landingEnd = tl.timelineSeries!.landingEndSec;
+      const autoCamps = (tl.observationTrace?.buildings ?? []).filter((b) => b.source === 'auto_camp');
+      for (const camp of autoCamps) {
+        expect(camp.paidAt).not.toBeNull();
+        expect(camp.paidAt!).toBeGreaterThanOrEqual(landingEnd - 1e-9);
+      }
+      expect(res.steadyState?.actualCamps).toEqual(tl.customTrace?.landingEffectiveCamps);
+      const recomputed = withActualLanding(res.steadyState!, res.steadyState!.landingVillagers, tl.customTrace!.landingEffectiveCamps);
+      expect(res.steadyState?.effectiveIncomePerMin).toEqual(recomputed.effectiveIncomePerMin);
+      expect(res.steadyState?.incomePerVilPerMin).toEqual(recomputed.incomePerVilPerMin);
+      expect(res.steadyState?.mineGrossDrainPerVilPerMin).toEqual(recomputed.mineGrossDrainPerVilPerMin);
+    }
+
+    // P1-2 & P1-3: 通用 vs 日本主场景对照
+    const gen = planCustomBuild(ctx, mainGoal('Generic'));
+    const jp = planCustomBuild(ctx, mainGoal('Japanese'));
+    expect(gen.status).toBe('feasible');
+    expect(jp.status).toBe('feasible');
+    for (const res of [gen, jp]) {
+      const tl = res.timeline!;
+      const obs = tl.observationTrace!;
+      const series = tl.timelineSeries!;
+      expect(res.steadyState?.actualCamps).toEqual(tl.customTrace?.landingEffectiveCamps);
+      // P1-2: 第 2 座规划采金营地（584, campTask==='gold'）开工时有在岗金工，真实借出金工而非木工/农民
+      const goldCamps = obs.buildings.filter((b) => b.source === 'step' && b.buildingId === 584 && b.campTask === 'gold');
+      expect(goldCamps.length).toBeGreaterThanOrEqual(2);
+      const secondGold = goldCamps[1]!;
+      const stepVils = tl.steps[secondGold.stepIndex!]!.villagers;
+      const atPaid = findTimelineSeriesSampleAt(series.samples, secondGold.paidAt!)!.villagers;
+      expect(stepVils.gold).toBeGreaterThanOrEqual(5);
+      expect(atPaid.gold).toBe(stepVils.gold - 1);
+      expect(atPaid.food).toBe(stepVils.food);
+      expect(atPaid.build).toBeGreaterThanOrEqual(stepVils.build + 1);
+    }
+
+    // P1-3: 日本更早建第 2 座伐木场，且总采集差与净余差均显著超越初始三座营地一次性 150 木折扣
+    const genWood2 = gen.timeline!.observationTrace!.buildings.filter((b) => b.source === 'step' && b.buildingId === 562)[1]!;
+    const jpWood2 = jp.timeline!.observationTrace!.buildings.filter((b) => b.source === 'step' && b.buildingId === 562)[1]!;
+    expect(jpWood2.paidAt!).toBeLessThan(genWood2.paidAt! - 180);
+    const genLast = gen.timeline!.macroTrace!.samples.at(-1)!;
+    const jpLast = jp.timeline!.macroTrace!.samples.at(-1)!;
+    const genGathered = sum4(genLast.cumulativeGathered);
+    const jpGathered = sum4(jpLast.cumulativeGathered);
+    const genSurplus = genGathered - sum4(genLast.spentEco);
+    const jpSurplus = jpGathered - sum4(jpLast.spentEco);
+    expect(jpGathered - genGathered).toBeGreaterThan(150);
+    expect(jpSurplus - genSurplus).toBeGreaterThan(150);
+    const genArchers = gen.timeline!.observationTrace!.units.filter((u) => u.unitId === 4 && u.doneAt !== null && u.doneAt <= 1500.01).length;
+    const jpArchers = jp.timeline!.observationTrace!.units.filter((u) => u.unitId === 4 && u.doneAt !== null && u.doneAt <= 1500.01).length;
+    expect(jpArchers).toBeGreaterThanOrEqual(genArchers);
   });
 });

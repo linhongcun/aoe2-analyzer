@@ -507,6 +507,13 @@
       ]
     },
     "Poles/maa-archers-18": {
+      "ageUps": [
+        {
+          "age": "feudal",
+          "clickAt": 448.2,
+          "reachAt": 578.2
+        }
+      ],
       "steps": [
         {
           "doneAt": 29.9,
@@ -593,7 +600,7 @@
           "doneAt": 738.8,
           "stock": {
             "food": 70,
-            "wood": 230,
+            "wood": 240,
             "gold": 10,
             "stone": 200
           }
@@ -601,8 +608,8 @@
         {
           "doneAt": 803.2,
           "stock": {
-            "food": 165,
-            "wood": 310,
+            "food": 155,
+            "wood": 320,
             "gold": 50,
             "stone": 200
           }
@@ -610,18 +617,11 @@
         {
           "doneAt": 873.2,
           "stock": {
-            "food": 165,
-            "wood": 135,
+            "food": 155,
+            "wood": 145,
             "gold": 50,
             "stone": 200
           }
-        }
-      ],
-      "ageUps": [
-        {
-          "age": "feudal",
-          "clickAt": 448.2,
-          "reachAt": 578.2
         }
       ]
     },
@@ -1258,6 +1258,13 @@
       ]
     },
     "Romans/maa-archers-18": {
+      "ageUps": [
+        {
+          "age": "feudal",
+          "clickAt": 434.6,
+          "reachAt": 564.6
+        }
+      ],
       "steps": [
         {
           "doneAt": 28.5,
@@ -1344,7 +1351,7 @@
           "doneAt": 703.9,
           "stock": {
             "food": 70,
-            "wood": 230,
+            "wood": 240,
             "gold": 10,
             "stone": 200
           }
@@ -1353,7 +1360,7 @@
           "doneAt": 787.3,
           "stock": {
             "food": 175,
-            "wood": 285,
+            "wood": 295,
             "gold": 50,
             "stone": 200
           }
@@ -1362,17 +1369,10 @@
           "doneAt": 825.4,
           "stock": {
             "food": 175,
-            "wood": 110,
+            "wood": 120,
             "gold": 50,
             "stone": 200
           }
-        }
-      ],
-      "ageUps": [
-        {
-          "age": "feudal",
-          "clickAt": 434.6,
-          "reachAt": 564.6
         }
       ]
     },

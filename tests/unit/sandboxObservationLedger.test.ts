@@ -96,7 +96,7 @@ describe('沙盘同刻观测账本与唯一相位时钟守恒', () => {
     expect(effectiveTimelineEndSec(tl)).toBe(1500);
     expect(timelineEndSec(tl)).toBe(1500);
     expect(series.endSec).toBe(1500);
-    expect(series.landingEndSec).toBe(1273);
+    expect(series.landingEndSec).toBe(1171);
 
     // 全部 15,001 个 0.1s 位置四资源守恒
     assertFullConservation(tl, '法兰克25分钟', 1);
@@ -133,10 +133,10 @@ describe('沙盘同刻观测账本与唯一相位时钟守恒', () => {
     // 19:40.0 (1180.0s) 近 1 分钟木账守恒核验
     const wood1180 = computeRollingResourceLedger(obs, series, 1180, 'wood');
     expect(wood1180.complete).toBe(true);
-    expect(Math.round(wood1180.opening)).toBe(25);
-    expect(Math.round(wood1180.gatheredIn)).toBe(120);
-    expect(Math.round(wood1180.paidOut)).toBe(85);
-    expect(Math.round(wood1180.closing)).toBe(60);
+    expect(Math.round(wood1180.opening)).toBe(35);
+    expect(Math.round(wood1180.gatheredIn)).toBe(130);
+    expect(Math.round(wood1180.paidOut)).toBe(25);
+    expect(Math.round(wood1180.closing)).toBe(140);
     expect(wood1180.residualError).toBeLessThan(1e-5);
 
     // 18:25.1 (1105.1s) 同刻 2 块续田连续记账 + 骑士在训 1 / 已成军 0

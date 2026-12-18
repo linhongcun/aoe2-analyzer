@@ -127,7 +127,7 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await seekClock(page, '25:00');
 
     await expect(page.getByTestId('sbx-building-icon-grid')).toBeVisible();
-    await expect(page.locator('[data-testid="sbx-base-buildings"] .sbx-entity-summary')).toContainText('已建成 44');
+    await expect(page.locator('[data-testid="sbx-base-buildings"] .sbx-entity-summary')).toContainText('已建成 43');
     await expect(page.locator('[data-testid="sbx-base-buildings"] .sbx-entity-summary'), '建筑汇总省略零值状态').not.toContainText('待建 0');
     expect(await page.locator('[data-testid="sbx-building-icon-grid"] img').count(), '建筑使用游戏图标').toBeGreaterThan(0);
     await expect(page.locator('[data-building-id="70"]')).toContainText('已建成');
@@ -238,7 +238,7 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
         await openHash(MILITARY_25, { ready: '[data-testid="sbx-time-player"]', viewport: item.viewport, theme: item.theme, waitFonts: true });
         await expect(page.getByTestId('sbx-ms-first_unit'), `${item.label} ${mode} 军事方案就绪`).toBeVisible();
         await seekClock(page, '0:00');
-        await seekClock(page, '18:40');
+        await seekClock(page, '18:40.1');
         await page.waitForTimeout(320);
         await expect(page.getByTestId('sbx-growth-unit-125'), `${item.label} ${mode} 僧侣在训增量`).toHaveText('在训 +1');
         await expectRectanglesDisjoint(

@@ -112,3 +112,36 @@ export function formatAutoCampBuildingLabel(
     { stripSingleCount: true, includeCampTask },
   );
 }
+
+const RES4_LIST: readonly ('food' | 'wood' | 'gold' | 'stone')[] = ['food', 'wood', 'gold', 'stone'];
+const SPEND_EPS = 1e-9;
+
+export interface AutoCampPaymentResolution {
+  readonly costs: readonly { readonly res: 'food' | 'wood' | 'gold' | 'stone'; readonly amount: number }[];
+  readonly missingRecord: boolean;
+}
+
+/**
+ * 核对单条自动增营的实付流水引用：仅当账本完整、实付时刻合法且全部 cashflowSeqs 均能查到真实扣款记录时，才允许开放核账跳时。
+ */
+export function resolveAutoCampPayment(
+  record: { readonly paidAt: number | null; readonly cashflowSeqs?: readonly number[] },
+  cfBySeq: ReadonlyMap<number, { readonly delta: Readonly<Record<'food' | 'wood' | 'gold' | 'stone', number>> }>,
+  ledgerComplete: boolean,
+): AutoCampPaymentResolution {
+  const seqs = record.cashflowSeqs ?? [];
+  const costsMap: Partial<Record<'food' | 'wood' | 'gold' | 'stone', number>> = {};
+  let matched = 0;
+  for (const seq of seqs) {
+    const ev = cfBySeq.get(seq);
+    if (!ev) continue;
+    matched++;
+    for (const r of RES4_LIST) {
+      if (ev.delta[r] < -SPEND_EPS) costsMap[r] = (costsMap[r] ?? 0) + -ev.delta[r];
+    }
+  }
+  const costs = RES4_LIST.filter((r) => (costsMap[r] ?? 0) > SPEND_EPS).map((r) => ({ res: r, amount: costsMap[r]! }));
+  const hasVerifiableSpend = seqs.length > 0 && matched === seqs.length && costs.length > 0;
+  const missingRecord = !ledgerComplete || record.paidAt === null || !Number.isFinite(record.paidAt) || !hasVerifiableSpend;
+  return { costs: missingRecord ? [] : costs, missingRecord };
+}

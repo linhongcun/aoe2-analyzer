@@ -310,7 +310,7 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
       expect(instant.text, `${viewport.width} 近 5 秒结算并入步条`).toContain('近 5 秒');
       expect(instant.inside, `${viewport.width} 结算行不超出定高步条`).toBe(true);
       expect(instant.independentScrollBox, `${viewport.width} 不再有独立结算滚盒`).toBe(false);
-      expect(instant.chips[0] ?? '', `${viewport.width} 最新结算聚合在最前`).toContain('农田 ×3');
+      expect(instant.chips[0] ?? '', `${viewport.width} 最新结算聚合在最前`).toContain('农田 ×2');
       if (viewport.width < 720) {
         expect(instant.chips.length, `${viewport.width} 窄屏最多 3 条结算加 1 枚剩余计数`).toBeLessThanOrEqual(4);
         expect(instant.chips.filter((chip) => !chip.startsWith('+')).length, `${viewport.width} 窄屏结算本体限量`).toBeLessThanOrEqual(3);
@@ -318,7 +318,7 @@ test.describe('Issue 2298 · 沙盘连续播放布局稳定', () => {
       } else {
         expect(instant.chips, `${viewport.width} 18:00.4 五项关键结算合并`).toHaveLength(5);
         expect(instant.chips.at(-1) ?? '', `${viewport.width} 同窗最早事件排在最后`).toContain('村民');
-        expect(instant.chips.join(' '), `${viewport.width} 重复农田合并计数`).toContain('农田 ×3');
+        expect(instant.chips.join(' '), `${viewport.width} 重复农田合并计数`).toContain('农田 ×2');
         for (const key of ['村民', '修道院', '自动补房', '骑士']) expect(instant.chips.join(' '), `${viewport.width} 当刻关键结算 ${key}`).toContain(key);
       }
       expect(await page.locator('.sbx-instant-box, .sbx-instant-scroll').count(), `${viewport.width} 旧 112px 结算框移除`).toBe(0);

@@ -62,6 +62,7 @@ export interface MutableUnitHandle {
 
 export interface BuildSimObservationRecorder {
   addInitialBuilding(buildingId: number): void;
+  addDeferredFreeBuilding(buildingId: number, doneAt: number): void;
   recordStepPreStock(stepIndex: number, stock: Readonly<Stock>): void;
   registerStepAction(
     stepIndex: number,
@@ -153,6 +154,19 @@ export function createBuildSimObservationRecorder(preSpendStock: Readonly<Stock>
         queuedAt: 0,
         paidAt: 0,
         doneAt: 0,
+        builders: 0,
+      });
+    },
+    addDeferredFreeBuilding(buildingId, doneAt) {
+      const sec = r1(doneAt);
+      buildings.push({
+        id: nextBuildingId++,
+        buildingId,
+        stepIndex: null,
+        source: 'initial',
+        queuedAt: sec,
+        paidAt: null,
+        doneAt: sec,
         builders: 0,
       });
     },

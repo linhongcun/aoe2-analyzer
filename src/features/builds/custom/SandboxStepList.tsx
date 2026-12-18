@@ -19,11 +19,10 @@ import { AGE_FULL_ZH } from '../timelineChartModel';
 import { stepEntities, villagerGroups } from '../timelineFollowups';
 import { mmss, noteParts, prereqDetail, ROW_SEG_MAX, rowSegments, segLabel, type TimelineView } from '../timelineModel';
 import { OpeningLedgerSection } from './OpeningLedgerSection';
-import { formatAutoCampBuildingLabel } from './sandboxCashflowLabel';
+import { formatAutoCampBuildingLabel, resolveAutoCampPayment } from './sandboxCashflowLabel';
 import { SandboxStepFinance } from './SandboxStepFinance';
 
 const EPS = 1e-6;
-const RES4: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const RES_SHORT: Readonly<Record<Res, string>> = { food: '食', wood: '木', gold: '金', stone: '石' };
 const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US');
 
@@ -425,17 +424,8 @@ export function SandboxStepList(props: SandboxStepListProps) {
               <ul className="sbx-ext-camp-list" data-testid="sbx-ext-camp-list">
                 {autoCamps.map((b) => {
                   const fullLabel = formatAutoCampBuildingLabel(b.buildingId, b.campTask, core, true);
-                  const missingRecord = !obs?.ledgerComplete || b.paidAt === null || !Number.isFinite(b.paidAt);
+                  const { costs: costItems, missingRecord } = resolveAutoCampPayment(b, cfBySeq, Boolean(obs?.ledgerComplete));
                   const paidClock = !missingRecord ? formatSandboxClock(b.paidAt!) : null;
-                  const costs: Partial<Record<Res, number>> = {};
-                  for (const seq of b.cashflowSeqs ?? []) {
-                    const ev = cfBySeq.get(seq);
-                    if (!ev) continue;
-                    for (const r of RES4) {
-                      if (ev.delta[r] < -EPS) costs[r] = (costs[r] ?? 0) + -ev.delta[r];
-                    }
-                  }
-                  const costItems = RES4.filter((r) => (costs[r] ?? 0) > EPS).map((r) => ({ res: r, amount: costs[r]! }));
                   const costDesc = costItems.map((c) => `-${fmtInt(c.amount)} ${RES_SHORT[c.res]}`).join(' ');
                   const stillBuilding = !missingRecord && (b.doneAt === null || b.doneAt > effectiveEndSec + EPS);
                   const doneClock = !missingRecord && !stillBuilding && b.doneAt !== null ? formatSandboxClock(b.doneAt) : null;

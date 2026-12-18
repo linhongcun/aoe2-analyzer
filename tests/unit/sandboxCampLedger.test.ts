@@ -15,6 +15,7 @@ import { planCustomBuild, type CustomBuildPlannerContext } from '../../src/domai
 import { georgianAssumption, georgianContext } from '../../src/domain/georgianEconomy';
 import { buildSpendPurposeGroupKey, computeRollingResourceLedger } from '../../src/domain/sandboxRollingLedger';
 import { buildSpendSummaryEntries } from '../../src/features/builds/sandboxSpendSummary';
+import { resolveAutoCampPayment } from '../../src/features/builds/custom/sandboxCashflowLabel';
 
 const eco = ECO as unknown as EcoData;
 let ctx: CustomBuildPlannerContext;
@@ -174,5 +175,34 @@ describe('#2387 账本隔离、复合 groupKey、双资源骡车与未完工边�
     expect(footerSrc).not.toMatch(/from\s+['"][^'"]*(?:buildSim|customBuildPlanner|data\/core)['"]/);
     expect(footerSrc).toContain('同一营地人多时，外侧村民回仓更慢');
     expect(footerSrc).toContain('只有剩余时间内预计能收回造价和停采损失时，才会增建');
+  });
+
+  it('P2-2：自动增营 cashflowSeqs 指向缺失或无扣款事件时禁用跳时并按缺记录兜底', () => {
+    const cfBySeq = new Map([
+      [10, { delta: { food: -15, wood: -60, gold: 0, stone: 0 } }],
+      [11, { delta: { food: 0, wood: 0, gold: 0, stone: 0 } }],
+    ]);
+    // 正常记录：解析出完整食+木扣款并允许跳时
+    expect(resolveAutoCampPayment({ paidAt: 1184, cashflowSeqs: [10] }, cfBySeq, true)).toEqual({
+      costs: [
+        { res: 'food', amount: 15 },
+        { res: 'wood', amount: 60 },
+      ],
+      missingRecord: false,
+    });
+    // 损坏引用（seq 不存在）即使 ledgerComplete=true 且 paidAt 合法，也必须禁用跳时且清空金额
+    expect(resolveAutoCampPayment({ paidAt: 1184, cashflowSeqs: [999] }, cfBySeq, true)).toEqual({
+      costs: [],
+      missingRecord: true,
+    });
+    // 空引用或无实际负扣款事件同样按缺记录兜底
+    expect(resolveAutoCampPayment({ paidAt: 1184, cashflowSeqs: [] }, cfBySeq, true)).toEqual({
+      costs: [],
+      missingRecord: true,
+    });
+    expect(resolveAutoCampPayment({ paidAt: 1184, cashflowSeqs: [11] }, cfBySeq, true)).toEqual({
+      costs: [],
+      missingRecord: true,
+    });
   });
 });

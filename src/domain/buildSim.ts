@@ -459,6 +459,7 @@ interface Construction {
   step: number;
   p?: Pending;
   auto?: boolean;
+  campTask?: CampResourceTask;
   autoCampTask?: ExpandableCampTask;
   autoCampIsSecondaryGold?: boolean;
 }
@@ -1024,6 +1025,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       built.set(bid, (built.get(bid) ?? 0) + 1);
       if (allowedCampTasksForBuilding(bid).length > 0) campTracker.registerStartingFreeCamp(bid);
       buildingsDone.push({ building: bid, at: r1(at) });
+      obsRecorder?.addDeferredFreeBuilding(bid, at);
     }
     tryBindUnboundCamps();
     resetRateCache();
@@ -1733,7 +1735,14 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           constructions.push(...locked);
         } else {
           for (let k = 0; k < n; k++) {
-            const item: Construction = { building: a.building, progress: 0, bt, step: p.step, p };
+            const item: Construction = {
+              building: a.building,
+              progress: 0,
+              bt,
+              step: p.step,
+              p,
+              ...(stepCampTask !== undefined ? { campTask: stepCampTask } : {}),
+            };
             constructions.push(item);
             if (isStepCampBuild) {
               campTracker.registerCampConstruction({
@@ -1839,7 +1848,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           deficit--;
         }
       }
-      if (tick % 10 === 0 && payQ.length === 0 && tcBuiltCount > 0) {
+      if (landingCapturedAt !== null && tick % 10 === 0 && payQ.length === 0 && tcBuiltCount > 0) {
         const remainingWindowSec = horizonLimit !== undefined ? Math.max(0, horizonLimit - t) : CAMP_PAYBACK_DEFAULTS.defaultSteadyRemainSec;
         const speed = villagerSpeed();
         const campCandidates: AutoCampCandidateInput[] = [];
@@ -1942,10 +1951,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             c.progress += c.bt > 0 ? (TICK * (builders + 2) * builderMultiplier) / (3 * c.bt) : 1;
           } else {
             if (!c.borrowed) {
-              const g = (c.auto ? { task: (c.autoCampTask ?? (c.building === 50 ? 'farm' : 'wood')) as Task } : (c.step >= 0 ? bo.steps[c.step]! : undefined)?.actions.find((x) => x.type === 'gather' && !x.from)) as
-                | { task: Task }
-                | undefined;
-              const borrowed = pool.borrow(g?.task, customRuntime?.releaseFarmPlot);
+              const stepGatherTask = (
+                c.step >= 0 ? bo.steps[c.step]!.actions.find((x) => x.type === 'gather' && !x.from) : undefined
+              ) as { task: Task } | undefined;
+              const preferredTask: Task | undefined = c.auto
+                ? ((c.autoCampTask ?? (c.building === 50 ? 'farm' : 'wood')) as Task)
+                : (c.campTask ?? stepGatherTask?.task);
+              const borrowed = pool.borrow(preferredTask, customRuntime?.releaseFarmPlot);
               if (borrowed) c.borrowed = borrowed;
               else continue;
             }

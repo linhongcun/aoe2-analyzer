@@ -148,29 +148,29 @@ test.describe('Issue #2235/#2284 · 沙盘方案同刻对齐阅读视图、滚�
       await expect(page.locator(`[data-step="${idx}"]`)).toHaveAttribute('data-selected', 'true');
     }
 
-    await page.locator('[data-step="41"] .tl-step').click();
-    await expectFinCurrent(page, 41, '18:25.1');
-    const siblingButtons = page.locator('[data-step="41"] .sbx-detail-sametick button');
+    await page.locator('[data-step="40"] .tl-step').click();
+    await expectFinCurrent(page, 40, '18:25.1');
+    const siblingButtons = page.locator('[data-step="40"] .sbx-detail-sametick button');
     await expect(siblingButtons).toHaveCount(3);
     const scrollBefore = await page.evaluate(() => scrollY);
     await siblingButtons.nth(1).click();
     await page.waitForTimeout(80);
-    await expect(page.locator('[data-step="42"]')).toHaveAttribute('data-selected', 'true');
-    await expectFinCurrent(page, 42, '18:25.1');
+    await expect(page.locator('[data-step="41"]')).toHaveAttribute('data-selected', 'true');
+    await expectFinCurrent(page, 41, '18:25.1');
     expect(await page.evaluate(() => scrollY), '同刻切步不得滚动').toBe(scrollBefore);
-    await expect(page.evaluate(() => document.activeElement?.closest('[data-step]')?.getAttribute('data-step'))).resolves.toBe('42');
+    await expect(page.evaluate(() => document.activeElement?.closest('[data-step]')?.getAttribute('data-step'))).resolves.toBe('41');
 
     await page.getByTestId('sbx-tab-animation').click();
     await expect(page.getByTestId('sbx-clock-input')).toHaveValue('18:25.1');
     await expect(page.locator('[data-testid="sbx-base-same-tick"]')).toBeVisible();
     await expect(page.locator('[data-testid="sbx-base-same-tick"] button')).toHaveCount(3);
-    await expect(page.getByTestId('sbx-base-sib-42')).toHaveClass(/is-on/);
-    await page.getByTestId('sbx-base-sib-43').click();
-    await expect(page.locator('.sbx-base-step-tag')).toContainText('第 44 步');
-    await page.getByTestId('sbx-btn-prev').click();
+    await expect(page.getByTestId('sbx-base-sib-41')).toHaveClass(/is-on/);
+    await page.getByTestId('sbx-base-sib-42').click();
     await expect(page.locator('.sbx-base-step-tag')).toContainText('第 43 步');
+    await page.getByTestId('sbx-btn-prev').click();
+    await expect(page.locator('.sbx-base-step-tag')).toContainText('第 42 步');
     await page.getByTestId('sbx-btn-next').click();
-    await expect(page.locator('.sbx-base-step-tag')).toContainText('第 44 步');
+    await expect(page.locator('.sbx-base-step-tag')).toContainText('第 43 步');
 
     await seekClock(page, '18:25.2');
     await expect(page.locator('[data-testid="sbx-base-same-tick"]')).toHaveCount(0);
@@ -321,11 +321,11 @@ test.describe('Issue #2235/#2284 · 沙盘方案同刻对齐阅读视图、滚�
       });
     });
 
-    await openHash(`${FRANKS_25}&step=41`, { ready: '[data-testid="sbx-tab-steps"]', viewport: { width: 1280, height: 900 } });
+    await openHash(`${FRANKS_25}&step=40`, { ready: '[data-testid="sbx-tab-steps"]', viewport: { width: 1280, height: 900 } });
     await expect(page.getByTestId('sbx-tab-steps')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('[data-step="40"]')).toHaveAttribute('data-selected', 'true');
-    await expect(page.locator('#sbx-panel-steps')).toHaveAttribute('data-current-clock', '18:00.4');
-    await expectFinCurrent(page, 40, '18:00.4');
+    await expect(page.locator('[data-step="39"]')).toHaveAttribute('data-selected', 'true');
+    await expect(page.locator('#sbx-panel-steps')).toHaveAttribute('data-current-clock', '18:00.3');
+    await expectFinCurrent(page, 39, '18:00.3');
 
     await page.locator('.cbo-result-head .cbo-copy').click();
     await expect(page.getByRole('textbox', { name: '手动复制开局链接' })).toBeVisible();
@@ -334,8 +334,8 @@ test.describe('Issue #2235/#2284 · 沙盘方案同刻对齐阅读视图、滚�
     await expect(page.getByTestId('sbx-edit-return-bar')).toBeVisible();
     await page.getByTestId('sbx-return-plan-btn').click();
     await expect(page.getByTestId('sbx-tab-steps')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('[data-step="40"]')).toHaveAttribute('data-selected', 'true');
-    await expect(page.locator('#sbx-panel-steps')).toHaveAttribute('data-current-clock', '18:00.4');
+    await expect(page.locator('[data-step="39"]')).toHaveAttribute('data-selected', 'true');
+    await expect(page.locator('#sbx-panel-steps')).toHaveAttribute('data-current-clock', '18:00.3');
 
     await page.getByTestId('sbx-tab-animation').click();
     await page.getByTestId('sbx-rate-4').click();

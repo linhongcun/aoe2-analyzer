@@ -282,6 +282,16 @@ export function generateCandidatePlan(
     if (needStoneCampNow) researchActs.push(...campOnce('stone'));
   }
   addSame('升封途中调配木石金为封建建筑与过渡田备料。', researchActs);
+  if (goal.targetAge >= 3 && alloc.wood >= 8) {
+    maybeEmitPlannedCampExpansion({
+      task: 'wood',
+      workerCount: alloc.wood,
+      remainingWindowSec: Math.min(plannedCampRemainingWindowSec(goal, 575, 310), 310),
+      physics: campPhysics,
+      writer,
+      maxTotalCamps: 2,
+    });
+  }
   if (goal.targetAge === 2 && goal.mapFood.berries > 0 && alloc.berries < 4 && meatSum(alloc) > 2) {
     const toBerries = safeMove('hunt', 'berries', Math.min(4 - alloc.berries, meatSum(alloc) - 2));
     if (toBerries.length) addSame('升封途中补充浆果采集村民。', toBerries);
