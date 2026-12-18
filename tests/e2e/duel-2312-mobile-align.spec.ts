@@ -236,7 +236,7 @@ test('单价基价划线、每批语义、无孤立每名与不可训练摘要�
   await expect(page.locator('[data-t="mix-compare-a"] .metric-count dd')).toHaveText('待修正');
   await expect(page.locator('[data-t="mix-compare-a"] .metric-investment dd')).toHaveText('1350');
   await expect(page.locator('[data-t="mix-compare-a"] .duel-compare-warning')).toContainText('待修正：修正本方配置后可核对训练费用。');
-  await expect(page.locator('[data-t="mix-compare-b"] .metric-count dd')).toHaveText('10 个');
+  await expect(page.locator('[data-t="mix-compare-b"] .metric-count dd')).toHaveText('10 名');
 });
 
 test('加权折叠箭头、720/721 明细、780/781 浮栏与 900/901 表单边界', async ({ page, openHash }) => {

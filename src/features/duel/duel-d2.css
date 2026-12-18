@@ -1445,6 +1445,9 @@
   line-height: 1.45;
 }
 #duel.pane .duel-compare-price-label { color: var(--color-text-2); font-weight: 600; }
+#duel.pane .duel-compare-mixcomp { gap: 2px 0; line-height: 16px; }
+#duel.pane .duel-compare-mixkind { font-weight: 600; }
+#duel.pane .duel-compare-mixcomp .duel-compare-sep { white-space: pre; }
 #duel.pane .duel-compare-price .pk-price {
   display: inline-flex;
   align-items: baseline;
@@ -1538,6 +1541,12 @@
   font-size: var(--fs-xs);
   line-height: 1.45;
 }
+#duel.pane .duel-compare-breakdown-group {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+#duel.pane .duel-compare-breakdown-sep { white-space: pre; }
 #duel.pane .duel-compare-warning {
   grid-row: 4;
   display: flex;
@@ -1671,6 +1680,7 @@
   }
   #duel.pane .duel-compare-metric.metric-techs { grid-column: 1 / -1; grid-row: 3; }
   #duel.pane .duel-compare-metric.metric-count dd { font-size: 18px; line-height: 24px; }
+  #duel.pane .mix-compare-card .duel-compare-metric.metric-count { gap: var(--space-1); }
   #duel.pane .mix-compare-card .duel-compare-metric.metric-count dd { font-size: var(--fs-body); }
   #duel.pane .duel-compare-metric.metric-techs dd { font-size: var(--fs-sm); line-height: 24px; }
   #duel.pane .duel-compare-metric.metric-investment dd { margin-top: 2px; font-size: var(--fs-body); line-height: 20px; text-align: left; }
@@ -1689,10 +1699,13 @@
     line-height: 16px;
   }
   #duel.pane .duel-compare-mixcomp {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: flex-start;
+    align-self: start;
     gap: 2px var(--space-2);
+    line-height: 16px;
   }
   #duel.pane .duel-compare-mixcomp .duel-compare-sep { display: none; }
 }

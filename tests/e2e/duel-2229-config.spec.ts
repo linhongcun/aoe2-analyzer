@@ -351,8 +351,7 @@ test('纯建筑失效科技定向清理与建筑驻军分项投入、圣物不�
   await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('mix-a-tech-summary');
   expect(JSON.parse(hashParams(page.url()).get('ma')!).techs).toEqual(['322']);
   await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeEnabled();
-  await expect(page.locator('[data-t="mix-compare-a"]')).toContainText('纯建筑');
-  await expect(page.locator('[data-t="mix-compare-a"]')).toContainText('0 野战 · 1 建筑 · 0 驻军');
+  await expect(page.locator('[data-t="mix-compare-a"] .duel-compare-mixcomp')).toHaveText('纯建筑');
 
   const garrisonSide = {
     civ: 'Japanese',
@@ -362,7 +361,7 @@ test('纯建筑失效科技定向清理与建筑驻军分项投入、圣物不�
     buildings: [{ bid: '82', pos: 'rear', garrison: [{ uid: '492', qty: '5', entry: 'enter' }] }],
   };
   await openHash(mixedLink(garrisonSide, attacker), { ready: '[data-t="mix-compare-a"]' });
-  await expect(page.locator('[data-t="mix-compare-a"]')).toContainText('0 野战 · 1 建筑 · 5 驻军');
+  await expect(page.locator('[data-t="mix-compare-a"] .duel-compare-mixcomp')).toHaveText('纯建筑 · 1 建筑 · 5 驻军');
   await expect(page.locator('[data-t="mix-compare-a"] .metric-investment dd')).toHaveText('1000');
   await expect(page.locator('[data-t="mix-compare-a"] .duel-compare-breakdown')).toContainText('建筑 650石');
   await expect(page.locator('[data-t="mix-compare-a"] .duel-compare-breakdown')).toContainText('驻军 350（125木 + 225金）');

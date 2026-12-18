@@ -38,7 +38,7 @@ test('场景 1：零建筑默认折叠 + 纯建筑守波 + 科技预设 + 近射
   // 纯建筑守波中性训练提示、无阻断黄卡
   await expect(page.locator('[data-t="mix-training-pure-bldg"]')).toContainText('纯建筑守波不适用野战训练总价');
   await expect(page.locator('.mix-side.side-a .mix-training.is-blocked')).toHaveCount(0);
-  await expect(page.locator('[data-t="mix-compare-a"]')).toContainText('0 野战 · 1 建筑 · 10 驻军');
+  await expect(page.locator('[data-t="mix-compare-a"] .duel-compare-mixcomp')).toHaveText('纯建筑 · 1 建筑 · 10 驻军');
 
   // 未点近射孔时折叠摘要栏显示死角短标
   await expect(page.locator('[data-t="mix-a-bldg-deadzone-0"]')).toContainText('死角 1 格');
