@@ -23,6 +23,7 @@ import { makeCustomSimOptions, startVillagersFor } from './planHelpers';
 import { generateCandidatePlan } from './planGenerator';
 import { applyFeedback, evaluatePlan, initialParams, makeBlocker, mergeFoodBudget, milestonePop } from './evaluatePlan';
 import { extractFastImperialMilestones, extractFeudalTransitionMilestones, extractMarketSummary, targetAgeKey } from './evaluateAdvanced';
+import { evaluateTargetPhaseSplitLockBlockers } from './phaseSplitLocks';
 
 const SOLVER_RES: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const stockClone = (x: Stock): Stock => ({ ...x });
@@ -313,11 +314,10 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     : checkSemantics(chosenPlan.order, ref, { allowNoHouses: goal.civ === 'Huns', allowDelayedOpeningHouse, startVils }).errors;
   const finalErrors = [...finalShape, ...finalSemantic];
   const finalTimeline = finalErrors.length ? null : simulateBuild(chosenPlan.order, simCiv, eco, upgrades, goal.simParams, finalCustom);
-  const evaluated = finalTimeline ? evaluatePlan(goal, steady, finalErrors, finalTimeline) : finalEval;
+  const horizonLandingOverride = hasHorizon && finalEval ? finalEval.actualSteady.landingVillagers : undefined;
+  const evaluated = finalTimeline ? evaluatePlan(goal, steady, finalErrors, finalTimeline, horizonLandingOverride) : finalEval;
   const baselineFeasible = finalEval?.feasible ?? false;
   const hardTimeout = Boolean(finalTimeline?.anomalies.some((a) => a.type === 'timeout'));
-  const feasible =
-    hasActiveHarassment || hasHorizon ? baselineFeasible && finalErrors.length === 0 && finalTimeline !== null && !hardTimeout : (evaluated?.feasible ?? false);
   const finalSteady =
     hasHorizon && finalEval
       ? finalTimeline?.customTrace?.landingEffectiveCamps || finalTimeline?.customTrace?.landingFarmAnchors !== undefined
@@ -329,7 +329,18 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
           )
         : finalEval.actualSteady
       : (evaluated?.actualSteady ?? steady);
-  const finalBlockers = hasHorizon && baselineFeasible ? (finalEval?.blockers ?? []) : (evaluated?.blockers ?? []);
+  const lockCheckLanding = (hasActiveHarassment || hasHorizon) && finalEval ? finalEval.actualSteady.landingVillagers : finalSteady.landingVillagers;
+  const finalLockBlockers = evaluateTargetPhaseSplitLockBlockers(goal, lockCheckLanding);
+  const baseBlockers = hasHorizon && baselineFeasible ? (finalEval?.blockers ?? []) : (evaluated?.blockers ?? []);
+  const finalBlockers =
+    finalLockBlockers.length > 0 && !baseBlockers.some((b) => b.code === 'override_conflict')
+      ? [...baseBlockers, ...finalLockBlockers]
+      : baseBlockers;
+  const feasible =
+    finalLockBlockers.length === 0 &&
+    (hasActiveHarassment || hasHorizon
+      ? baselineFeasible && finalErrors.length === 0 && finalTimeline !== null && !hardTimeout
+      : (evaluated?.feasible ?? false));
   const steadyWindowVerified =
     hasHorizon && baselineFeasible ? true : (finalTimeline?.customTrace?.slotVerifications ?? []).every((x) => x.continuous && x.maxGapSec <= 2 + 1e-9);
 

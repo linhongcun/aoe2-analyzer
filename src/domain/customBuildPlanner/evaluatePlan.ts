@@ -4,6 +4,7 @@ import type { NormalizedCustomBuildGoal, PlanBlocker, PlanParams, PopSnapshot } 
 import { computeSteadyState, naturalFoodBudget, withActualLanding } from './steadyState';
 import { HEAVY_IDS, postTargetBuildVils, startVillagersFor, totalBuildingStoneNeed } from './planHelpers';
 import { allocateLanding, checkPhaseSplitConflicts, computeAdvancedSeeds, evaluateMarketBlockers, targetAgeKey, type TargetAgeKey } from './evaluateAdvanced';
+import { evaluateTargetPhaseSplitLockBlockers } from './phaseSplitLocks';
 
 const RES: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const stockSum = (x: Stock) => x.food + x.wood + x.gold + x.stone;
@@ -169,10 +170,11 @@ export function evaluatePlan(
   steady: ReturnType<typeof computeSteadyState>,
   orderErrors: string[],
   timeline: BuildTimeline,
+  landingVillagersOverride?: Readonly<Record<Res, number>>,
 ): { blockers: PlanBlocker[]; penalty: number; feasible: boolean; actualSteady: ReturnType<typeof computeSteadyState> } {
   const out: PlanBlocker[] = [];
   const trace = timeline.customTrace;
-  const actualLanding = trace?.landingVillagers ?? { food: 0, wood: 0, gold: 0, stone: 0 };
+  const actualLanding = landingVillagersOverride ?? trace?.landingVillagers ?? { food: 0, wood: 0, gold: 0, stone: 0 };
   const actualSteady = withActualLanding(steady, actualLanding, trace?.landingEffectiveCamps, trace?.landingFarmAnchors);
 
   // C1-C4: 严格零绕过（仅非标准开局消费扣除开场物理必然等待窗口后的有效指标，守住标准开局含中国基线）
@@ -267,9 +269,10 @@ export function evaluatePlan(
     );
   }
 
-  // C8: 农田休耕断粮门禁 + 关键动作资源阻塞诊断
+  // C8: 农田休耕断粮门禁 + 目标阶段实际落地分民硬锁核验 + 关键动作资源阻塞诊断
   if ((trace?.farms.fallowVillagerSeconds ?? 0) > 15 + 1e-9)
     out.push(makeBlocker('farm_fallow', `农田休耕/断粮 ${trace!.farms.fallowVillagerSeconds.toFixed(1)} 村民秒。`, '增加伐木村民保障续田木材。', 'wood'));
+  out.push(...evaluateTargetPhaseSplitLockBlockers(goal, actualLanding));
 
   const hasCoreFailure = out.length > 0;
   const heavyEntityIds = new Set(['82', '109', '1251']);
@@ -301,7 +304,12 @@ export function evaluatePlan(
   const blockers = [...unique.values()];
   let penalty = orderErrors.length * 1000;
   for (const b of blockers) {
-    penalty += b.code === 'timeout' || b.code === 'missing_building' ? 500 : b.code === 'steady_gap' || b.code === 'resource_short' ? 200 : 80;
+    penalty +=
+      b.code === 'timeout' || b.code === 'missing_building' || b.code === 'override_conflict'
+        ? 500
+        : b.code === 'steady_gap' || b.code === 'resource_short'
+          ? 200
+          : 80;
     if (b.shortfall > 0) penalty += Math.min(150, Math.round(b.shortfall / 10));
   }
   penalty += Math.round(timeline.tcIdleTotal * 2);

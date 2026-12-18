@@ -318,7 +318,59 @@ describe('Issue 2388 R1 复核返修回归（3 P1 + 2 P2）', () => {
     expect(defFeas.milestones?.castleReach?.at).toBe(noRetryFeas.milestones?.castleReach?.at);
     expect(defFeas.trace?.landingVillagers).toEqual(noRetryFeas.trace?.landingVillagers);
 
-    // 4) 无锁城堡 3-TC（与上面单锁同源的法兰克无锁方案）：正常求解返回可行解
+    // 4) R2 P1-3 反例：castle.food=22、castle.wood=15(+3)、castle.wood=8 与带 horizonSec 延展落地硬锁校验
+    for (const maxIterations of [12, 24]) {
+      for (const opts of [undefined, { initialSeedOffset: {} }] as const) {
+        const food22 = solveCustomBuildPlan(plannerCtx, { ...baseGoal, maxIterations, overrides: { phaseSplits: { castle: { food: 22 } } } }, opts);
+        expect(food22.status).toBe('feasible');
+        expect(food22.blockers).toEqual([]);
+        expect(food22.trace?.landingVillagers?.food).toBe(22);
+        expect(food22.steadyState?.landingVillagers.food).toBe(22);
+        expect(food22.milestones?.landingVillagers.food).toBe(22);
+      }
+
+      const wood15 = solveCustomBuildPlan(
+        plannerCtx,
+        { ...baseGoal, maxIterations, overrides: { phaseSplits: { castle: { wood: 15 } } } },
+        { initialSeedOffset: { feudalClickVilsDelta: 3 } },
+      );
+      if (wood15.status === 'feasible') {
+        expect(wood15.trace?.landingVillagers?.wood).toBe(15);
+        expect(wood15.steadyState?.landingVillagers.wood).toBe(15);
+        expect(wood15.milestones?.landingVillagers.wood).toBe(15);
+      } else {
+        expect(wood15.blockers.some((b) => b.code === 'override_conflict' && b.resource === 'wood')).toBe(true);
+        expect(wood15.timeline).not.toBeNull();
+      }
+
+      const wood8 = solveCustomBuildPlan(plannerCtx, { ...baseGoal, maxIterations, overrides: { phaseSplits: { castle: { wood: 8 } } } });
+      if (wood8.status === 'feasible') {
+        expect(wood8.steadyState?.landingVillagers.wood).toBe(8);
+      } else {
+        expect(wood8.blockers.length).toBeGreaterThan(0);
+      }
+    }
+
+    // 5) 带 horizonSec 延展时硬锁仅校验落地分民，不把延展新增村民算进硬锁
+    const food22Hz25 = solveCustomBuildPlan(plannerCtx, {
+      ...baseGoal,
+      maxIterations: 12,
+      overrides: { phaseSplits: { castle: { food: 22 } } },
+      horizonSec: 1500,
+    });
+    expect(food22Hz25.status).toBe('feasible');
+    expect(food22Hz25.blockers).toEqual([]);
+    expect(food22Hz25.steadyState?.landingVillagers.food).toBe(22);
+    expect(food22Hz25.milestones?.landingVillagers.food).toBe(22);
+    expect(food22Hz25.trace?.landingVillagers?.food).toBeGreaterThan(22);
+
+    // 6) 合规双马厩全锁与无锁城堡 3-TC：正常可行且完全满足锁定
+    const full2s = solveCustomBuildPlan(plannerCtx, {
+      ...feasibleGoal,
+      overrides: { phaseSplits: { castle: { food: 18, wood: 4, gold: 18, stone: 0 } } },
+    });
+    expect(full2s.status).toBe('feasible');
+    expect(full2s.steadyState?.landingVillagers).toEqual({ food: 18, wood: 4, gold: 18, stone: 0 });
     const unlockedRes = solveCustomBuildPlan(plannerCtx, { ...baseGoal, maxIterations: 24 });
     expect(unlockedRes.status).toBe('feasible');
     expect(unlockedRes.trace?.landingVillagers?.wood).toBeGreaterThanOrEqual(5);
