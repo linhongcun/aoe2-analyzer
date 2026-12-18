@@ -1,4 +1,4 @@
-import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, test } from './fixtures';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, hashParams, pickCiv, test } from './fixtures';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] as const;
 
@@ -90,10 +90,14 @@ test.describe('攻城与驻军回血改版验收（#2247）', () => {
     for (const width of [360, 390] as const) {
       await openHash('/siege', { ready: '[data-testid="siege-result"]', viewport: { width, height: 844 } });
       await expectNoHorizontalOverflow(page, `siege-first-screen-${width}`);
-      // 360/390 首屏结论与操作完全在视口内或核心结论不超出首屏
+      // 360/390 首屏结论与操作完全在视口内或核心结论不超出首屏，守方行单行附注未计驻军
       const heroBox = await page.getByTestId('siege-result').boundingBox();
       expect(heroBox?.y ?? 999).toBeLessThan(320);
       expect((heroBox?.y ?? 0) + (heroBox?.height ?? 0)).toBeLessThan(844);
+      await expect(page.getByTestId('siege-garrison-inline')).toBeVisible();
+      await expect(page.getByTestId('siege-garrison-inline')).toContainText('未计驻军');
+      const targetRowBox = await page.getByTestId('siege-cond-target').boundingBox();
+      expect(targetRowBox?.height ?? 999).toBeLessThanOrEqual(24);
 
       await page.getByTestId('siege-conditions-toggle').click();
       await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
@@ -252,6 +256,203 @@ test.describe('攻城与驻军回血改版验收（#2247）', () => {
         tags: [...AXE_TAGS],
         label: `${route}-${width}-${theme}`,
       });
+    }
+  });
+
+  test('攻城：驻军说明替代假开关、零副作用开合、目标与文明精准跟随及口径一致', async ({ page, openHash }) => {
+    test.setTimeout(120_000);
+
+    // 1. 默认 4 台攻城锤拆城堡：无假复选框与旧文案、常显结论、四处口径一致
+    await openHash('/siege?unit=1258&n=4&bldg=82', { ready: '[data-testid="siege-result"]', viewport: { width: 1280, height: 900 } });
+    await expect(page.getByTestId('siege-game-seconds')).toHaveText('40');
+    await expect(page.getByTestId('siege-hits')).toHaveText('9');
+    await expect(page.getByTestId('siege-real-seconds')).toHaveText('23.5');
+    await expect(page.locator('main')).not.toContainText('驻满村民');
+    await expect(page.getByRole('checkbox', { name: /驻满/ })).toHaveCount(0);
+    await expect(page.getByRole('switch', { name: /驻满/ })).toHaveCount(0);
+
+    const note = page.getByTestId('siege-garrison-note');
+    const why = page.getByTestId('siege-garrison-why');
+    const summary = why.locator('summary');
+    await expect(note).toContainText('拆除用时按未驻军计算。');
+    await expect(why).not.toHaveAttribute('open', '');
+    await expect(summary).not.toHaveAttribute('role');
+    await expect(summary).not.toHaveAttribute('aria-expanded');
+    const summaryBox = await summary.boundingBox();
+    expect(summaryBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(summaryBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    // 静态结论文本不响应点击
+    await note.locator('.siege-garrison-lead').click();
+    await expect(why).not.toHaveAttribute('open', '');
+
+    // 守方行内附注、计算方式专句、页底模型说明与相关入口链接一致
+    await expect(page.getByTestId('siege-cond-target')).toContainText('通用 · 城堡时代 · 城堡 · 未计驻军');
+    await expect(page.getByTestId('siege-garrison-inline')).toContainText('未计驻军');
+    await page.locator('[data-testid="siege-calc-details"] > summary').click();
+    await expect(page.getByTestId('siege-garrison-calc')).toHaveText('按未驻军计算，不计驻军额外火力、守方反击或村民维修。');
+    const modelDetails = page.getByTestId('siege-model-details');
+    await modelDetails.locator('summary').click();
+    await expect(modelDetails).toContainText(
+      '不含行军走位、打包或展开切换、攻击前摇、弹道飞行时间、村民维修与敌方反击。可驻军的防御建筑和港口均按未驻军计算，分享链接不含驻军信息。',
+    );
+    await expect(modelDetails).not.toContainText('驻满村民');
+    await expect(page.getByRole('link', { name: '查看攻城锤详情' })).toHaveAttribute('href', /#\/unit\/1258$/);
+    await expect(page.getByRole('link', { name: '查看城堡详情' })).toHaveAttribute('href', /#\/building\/82$/);
+    await expect(page.getByRole('link', { name: '驻军回血（默认条件）' })).toHaveAttribute('href', /#\/garrison-healing$/);
+
+    // 2. 开合零副作用：不改结果、输入、URL、history.length 与分享提示，支持键盘 Enter/Space
+    await page.getByTestId('siege-share-btn').click();
+    const statusBefore = await page.getByTestId('siege-share-status').textContent();
+    const urlBefore = page.url();
+    const historyBefore = await page.evaluate(() => window.history.length);
+
+    await summary.click();
+    await expect(why).toHaveAttribute('open', '');
+    await expect(why).toContainText('这里按理想齐射估算用时。计算建筑生命和护甲时，计入所选防御科技，不计驻军。');
+    await expect(why).toContainText('不模拟驻军额外火力、守方反击、攻方减员或村民出城维修。分享链接不含驻军信息。');
+    expect(page.url()).toBe(urlBefore);
+    expect(await page.evaluate(() => window.history.length)).toBe(historyBefore);
+    await expect(page.getByTestId('siege-game-seconds')).toHaveText('40');
+    await expect(page.locator('#siege-count')).toHaveValue('4');
+    await expect(page.getByTestId('siege-share-status')).toHaveText(statusBefore ?? '');
+
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(why).not.toHaveAttribute('open', '');
+    await expect(summary).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(why).toHaveAttribute('open', '');
+    await expect(summary).toBeFocused();
+
+    // 3. 真实防御科技仍可勾选重算且保持展开态
+    const defTechs = page.getByTestId('siege-defender-techs');
+    await defTechs.getByRole('checkbox', { name: /石工术/ }).check();
+    await expect(page.getByTestId('siege-target-hp')).toHaveText('5280 HP');
+    await expect(page.getByTestId('siege-hits')).toHaveText('10');
+    await expect(page.getByTestId('siege-game-seconds')).toHaveText('45');
+    expect(hashParams(page).get('armor')).toBe('50');
+    await expect(why).toHaveAttribute('open', '');
+
+    await defTechs.getByRole('checkbox', { name: /围墙/ }).check();
+    await expect(page.getByTestId('siege-target-hp')).toHaveText('6389 HP');
+    await expect(page.getByTestId('siege-hits')).toHaveText('12');
+    await expect(page.getByTestId('siege-game-seconds')).toHaveText('55');
+    expect(hashParams(page).get('armor')).toBe('50,379');
+    await defTechs.getByRole('checkbox', { name: /建筑学/ }).check();
+    expect(hashParams(page).get('armor')).toBe('50,51,379');
+
+    // 4. 目标切换复位收起 & 排除兵营/石墙/高棉房屋/不可建组合
+    await page.getByTestId('siege-compare-row-109').click();
+    await expect(note).toBeVisible();
+    await expect(why).not.toHaveAttribute('open', '');
+    await summary.click();
+    await expect(why).toHaveAttribute('open', '');
+    await page.getByTestId('siege-compare-row-82').click();
+    await expect(why).not.toHaveAttribute('open', '');
+
+    for (const id of ['12', '117']) {
+      await page.locator('#siege-building').selectOption(id);
+      await expect(note).toHaveCount(0);
+      await expect(page.getByTestId('siege-garrison-inline')).toHaveCount(0);
+      await expect(page.getByTestId('siege-garrison-calc')).toHaveCount(0);
+    }
+
+    await page.locator('#siege-building').selectOption('45');
+    await expect(note).toBeVisible();
+    await expect(page.getByTestId('siege-garrison-inline')).toBeVisible();
+
+    await page.locator('#siege-building').selectOption('70');
+    await pickCiv(page, '#siege-defender-civ', 'Khmer');
+    await expect(note).toHaveCount(0);
+    await expect(page.getByTestId('siege-garrison-inline')).toHaveCount(0);
+
+    await page.locator('#siege-building').selectOption('1665');
+    await pickCiv(page, '#siege-defender-civ', 'Sicilians');
+    await expect(note).toBeVisible();
+    await summary.click();
+    await expect(why).toHaveAttribute('open', '');
+    await pickCiv(page, '#siege-defender-civ', 'Franks');
+    await expect(note).toHaveCount(0);
+    await expect(page.getByTestId('siege-garrison-inline')).toHaveCount(0);
+    await pickCiv(page, '#siege-defender-civ', 'Sicilians');
+    await expect(note).toBeVisible();
+    await expect(why).not.toHaveAttribute('open', '');
+
+    // 5. 抽查波斯堡垒、中国长城、女真强化堡垒
+    await openHash('/siege?unit=1258&n=4&bldg=82&dciv=Persians', { ready: '[data-testid="siege-defender-techs"]' });
+    await page.getByTestId('siege-defender-techs').getByRole('checkbox', { name: /堡垒/ }).check();
+    expect(hashParams(page).get('armor')).toBe('7');
+
+    await openHash('/siege?unit=1258&n=4&bldg=79&dciv=Chinese', { ready: '[data-testid="siege-defender-techs"]' });
+    await page.getByTestId('siege-defender-techs').getByRole('checkbox', { name: /长城/ }).check();
+    expect(hashParams(page).get('armor')).toBe('462');
+
+    await openHash('/siege?unit=1258&n=4&bldg=82&dciv=Jurchens&bage=4', { ready: '[data-testid="siege-defender-techs"]' });
+    await page
+      .getByTestId('siege-defender-techs')
+      .getByRole('checkbox', { name: /强化堡垒/ })
+      .check();
+    expect(hashParams(page).get('armor')).toBe('996');
+
+    // 6. 冷开分享链接默认收起
+    await openHash('/siege?unit=1258&n=4&bldg=82', { ready: '[data-testid="siege-garrison-why"]' });
+    await page.reload();
+    await expect(page.getByTestId('siege-garrison-why')).not.toHaveAttribute('open', '');
+  });
+
+  test('攻城：牵引抛石机 1942 驻军口径、手机折叠收起复位与展开态双主题 Axe 零违规', async ({ page, openHash }) => {
+    test.setTimeout(120_000);
+
+    // 吴牵引抛石机 1942：360/390 首屏 < 844px、守方行单行含未计驻军、计算方式专句位于卧虎提示之前
+    for (const width of [360, 390] as const) {
+      await openHash('/siege?unit=1942&n=4&bldg=82&civ=Wu', { ready: '[data-testid="siege-result"]', viewport: { width, height: 844 } });
+      await expectNoHorizontalOverflow(page, `siege-1942-${width}`);
+      const heroBox = await page.getByTestId('siege-result').boundingBox();
+      expect(heroBox?.y ?? 999).toBeLessThan(320);
+      expect((heroBox?.y ?? 0) + (heroBox?.height ?? 0)).toBeLessThan(844);
+      await expect(page.getByTestId('siege-garrison-inline')).toBeVisible();
+      const rowBox = await page.getByTestId('siege-cond-target').boundingBox();
+      expect(rowBox?.height ?? 999).toBeLessThanOrEqual(24);
+    }
+    await page.locator('[data-testid="siege-calc-details"] > summary').click();
+    const calcNote = page.getByTestId('siege-garrison-calc');
+    const wuNote = page.locator('.siege-wu-note');
+    await expect(calcNote).toBeVisible();
+    await expect(wuNote).toBeVisible();
+    const calcBox = await calcNote.boundingBox();
+    const wuBox = await wuNote.boundingBox();
+    expect((calcBox?.y ?? 999) < (wuBox?.y ?? 0)).toBe(true);
+
+    // 手机收起再开调整条件自动复位 + 桌面与手机展开态浅深双主题 Axe 0 违规
+    for (const [width, height, theme] of [
+      [1280, 900, 'light'],
+      [1280, 900, 'dark'],
+      [390, 844, 'light'],
+      [390, 844, 'dark'],
+      [360, 844, 'light'],
+      [360, 844, 'dark'],
+    ] as const) {
+      await openHash('/siege?unit=1258&n=4&bldg=82', { ready: '[data-testid="siege-result"]', viewport: { width, height }, theme });
+      await applyTheme(page, theme);
+      if (width < 1024) {
+        const toggle = page.getByTestId('siege-conditions-toggle');
+        if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+      }
+      const why = page.getByTestId('siege-garrison-why');
+      if ((await why.getAttribute('open')) === null) await why.locator('summary').click();
+      await expect(why).toHaveAttribute('open', '');
+      await expectNoHorizontalOverflow(page, `siege-garrison-open-${width}-${theme}`);
+      await expectAxeClean(page, {
+        include: 'main',
+        tags: [...AXE_TAGS],
+        label: `siege-garrison-open-${width}-${theme}`,
+      });
+      if (width === 390 && theme === 'light') {
+        await page.getByTestId('siege-conditions-collapse').click();
+        await page.getByTestId('siege-conditions-toggle').click();
+        await expect(page.getByTestId('siege-garrison-why')).not.toHaveAttribute('open', '');
+      }
     }
   });
 });

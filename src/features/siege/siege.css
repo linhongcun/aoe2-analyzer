@@ -126,7 +126,6 @@
   margin-bottom: 0;
 }
 .siege-field > label:not(.siege-check),
-.siege-label,
 .siege-field legend {
   display: block;
   font-size: var(--fs-xs);
@@ -309,11 +308,59 @@
   color: var(--color-warn);
   margin-top: var(--space-2);
 }
-.siege-notice {
+.siege-garrison {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--color-text-2);
+}
+.siege-garrison-lead {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  margin-top: 6px;
+  margin: 0;
+  font-weight: 600;
+}
+.siege-garrison-lead .ic {
+  margin-top: 3px;
+  color: var(--color-muted);
+}
+.siege-garrison-why {
+  margin: var(--space-1) 0 0 var(--space-6);
+}
+.siege-garrison-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  color: var(--color-accent);
+  cursor: pointer;
+  list-style: none;
+}
+.siege-garrison-summary:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.siege-garrison-summary::marker,
+.siege-garrison-summary::-webkit-details-marker {
+  display: none;
+}
+.siege-garrison-why[open] .siege-garrison-chevron {
+  transform: rotate(180deg);
+}
+.siege-garrison-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.siege-garrison-body p {
+  margin: 0;
 }
 
 /* 单一错误播报横幅 */

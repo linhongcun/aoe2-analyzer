@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import garrisonGeneral from '../../data/game/garrison_general.json';
 import { CORE } from '../../src/data/core';
-import { loadTrees } from '../../src/data';
+import { civs, loadTrees } from '../../src/data';
+import { buildingCanAttack } from '../../src/domain/buildingSim';
 import { calculateSiege, decodeSiege, type SiegeResult } from '../../src/domain/siege';
 import { calculateGarrisonHealing, DEFAULT_HEALING_CONFIG, type HealingComparison } from '../../src/domain/garrisonHealing';
 import {
@@ -8,6 +10,7 @@ import {
   resolveSiegeInterval,
   siegeBarPercent,
   siegeSharePolicy,
+  siegeShowsGarrisonNote,
   siegeTimeDelta,
 } from '../../src/features/siege/siegeDisplay';
 import {
@@ -81,6 +84,55 @@ describe('Siege display helpers (#2247)', () => {
       expect(res.hits).toBe(1);
       expect(res.gameSeconds).toBe(0);
       expect(resolveSiegeInterval(ram, castle, cfg, res, catalog)).toBe(5);
+    }
+  });
+
+  it('matches exact 11 garrisonable attacking buildings and defender civ buildability against garrison_general.json', () => {
+    const units = garrisonGeneral.units as Record<string, { capacity?: number; garrisonType?: number }>;
+    const expectedIds = [45, 79, 82, 109, 234, 235, 236, 1189, 1251, 1665, 1806];
+    const expectedSet = new Set(expectedIds);
+
+    expect(CORE.buildings).toHaveLength(38);
+    const matchedIds: number[] = [];
+    for (const b of CORE.buildings) {
+      const gg = units[String(b.id)];
+      const ggExpected = (gg?.capacity ?? 0) > 0 && (gg?.garrisonType ?? 0) > 0 && buildingCanAttack(b);
+      const actual = siegeShowsGarrisonNote(b, '');
+      expect(actual).toBe(ggExpected);
+      expect(siegeShowsGarrisonNote(b)).toBe(actual);
+      if (actual) matchedIds.push(b.id);
+    }
+    expect(matchedIds.sort((a, b) => a - b)).toEqual(expectedIds);
+
+    // 6 座纯生产留驻 / 修道院建筑排除
+    for (const id of [12, 49, 84, 87, 101, 104]) {
+      expect(siegeShowsGarrisonNote(CORE.buildingById[id]!, '')).toBe(false);
+    }
+    // 3 座文明特例无攻击建筑（瞿折罗磨坊、高棉房屋、图皮聚落）排除
+    expect(siegeShowsGarrisonNote(CORE.buildingById[68]!, 'Gurjaras')).toBe(false);
+    expect(siegeShowsGarrisonNote(CORE.buildingById[70]!, 'Khmer')).toBe(false);
+    expect(siegeShowsGarrisonNote(CORE.buildingById[2556]!, 'Tupi')).toBe(false);
+
+    // 西西里城楼 1665（基础 atk=0）命中；不可建守方文明组合排除
+    const donjon = CORE.buildingById[1665]!;
+    expect(donjon.atk).toBe(0);
+    expect(siegeShowsGarrisonNote(donjon, '')).toBe(true);
+    expect(siegeShowsGarrisonNote(donjon, 'Sicilians')).toBe(true);
+    expect(siegeShowsGarrisonNote(donjon, 'Franks')).toBe(false);
+
+    expect(siegeShowsGarrisonNote(CORE.buildingById[117]!, 'Goths')).toBe(false);
+    expect(siegeShowsGarrisonNote(CORE.buildingById[1251]!, 'Franks')).toBe(false);
+    expect(siegeShowsGarrisonNote(CORE.buildingById[1251]!, 'Bulgarians')).toBe(true);
+    expect(siegeShowsGarrisonNote(CORE.buildingById[1189]!, 'Franks')).toBe(false);
+    expect(siegeShowsGarrisonNote(CORE.buildingById[1189]!, 'Malay')).toBe(true);
+    expect(siegeShowsGarrisonNote(CORE.buildingById[1806]!, 'Franks')).toBe(false);
+    expect(siegeShowsGarrisonNote(CORE.buildingById[1806]!, 'Armenians')).toBe(true);
+
+    // 遍历全部 38 建筑 × 全文明守方可建性矩阵
+    for (const b of CORE.buildings) {
+      for (const civ of civs) {
+        expect(siegeShowsGarrisonNote(b, civ.en)).toBe(expectedSet.has(b.id) && b.civs.includes(civ.en));
+      }
     }
   });
 });

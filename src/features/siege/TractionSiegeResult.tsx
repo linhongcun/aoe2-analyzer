@@ -7,7 +7,7 @@ import { UnitIcon } from '../../shared/ui/art';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { Icon } from '../../shared/ui/Icon';
 import { SiegeResultFoot, SiegeTwoLineConditions, SiegeUnbreakableSection, SiegeVerifiedBody } from './SiegeResultCard';
-import { formatSiegeSeconds, siegeUnbuildableReason } from './siegeDisplay';
+import { formatSiegeSeconds, siegeShowsGarrisonNote, siegeUnbuildableReason } from './siegeDisplay';
 
 const zhCiv = (en: string) => (en ? (civByEn(en)?.zh ?? en) : '不限文明');
 
@@ -134,6 +134,7 @@ export function TractionSiegeResult({
         interval={interval ?? u.rof}
         hitsLabel="齐射轮数"
         shotLabel="单发主弹伤害"
+        showGarrisonNote={siegeShowsGarrisonNote(b, config.dciv)}
         zeroRealAsZero
         extraHowNotes={
           <div className="siege-how" data-testid="siege-how">

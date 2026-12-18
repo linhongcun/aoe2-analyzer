@@ -128,7 +128,6 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   const [conditionsOpen, setConditionsOpen] = useState(false);
   const [filterRevision, setFilterRevision] = useState(0);
   const [budgetRetryKey, setBudgetRetryKey] = useState(0);
-  const [garrison, setGarrison] = useState(false);
 
   const lastEditedIdRef = useRef<string | null>(null);
   const condToggleBtnRef = useRef<HTMLButtonElement>(null);
@@ -211,7 +210,6 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
     if (nextDecoded.trimmedTechs.length > 0 || nextDecoded.trimmedArmor.length > 0) {
       setTrimNotice({ search: nextSearch, techIds: nextDecoded.trimmedTechs, armorIds: nextDecoded.trimmedArmor });
     } else if (trimNotice) setTrimNotice(null);
-    if (next.bldg !== config.bldg) setGarrison(false);
     if (nextSearch !== location.search) navigate({ pathname: '/siege', search: nextSearch }, { replace: true });
   };
 
@@ -428,12 +426,10 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
         armorTechNames={armorTechNames}
         trimmedArmorIds={trimmedArmorIds}
         techById={core.techById}
-        garrison={garrison}
         onBuildingChange={(bldg) => update({ bldg })}
         onDefenderCivChange={(dciv) => update({ dciv })}
         onTargetAgeChange={(bage) => update({ bage })}
         onArmorChange={(armor) => update({ armor })}
-        onGarrisonChange={setGarrison}
         onFieldTouch={(id) => {
           lastEditedIdRef.current = id;
         }}

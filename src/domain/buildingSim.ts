@@ -30,7 +30,7 @@ const OFFENSIVE_BUILDING_STATS: ReadonlySet<Effect['s']> = new Set(['atk', 'rng'
  * 判断建筑是否具备攻击能力。
  * 不能仅看基础 b.atk === 0：西西里城楼（1665）基础 atk=0，但含 5 项攻击类别及 minr=1、rof=2，随时代加成获得攻击力。
  */
-function buildingCanAttack(b: Pick<Building, 'atk' | 'rng' | 'minr' | 'rof' | 'atks'>): boolean {
+export function buildingCanAttack(b: Pick<Building, 'atk' | 'rng' | 'minr' | 'rof' | 'atks'>): boolean {
   return b.atk > 0 || b.rng > 0 || b.minr > 0 || b.rof > 0 || (b.atks?.length ?? 0) > 0;
 }
 
