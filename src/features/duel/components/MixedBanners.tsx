@@ -10,6 +10,7 @@ import type { MixedFieldError } from '../logic/mixedDuel';
 export type MixedNotice = { kind: 'status' | 'error'; text: string };
 
 export function MixedBanners({
+  bPending = false,
   legacy,
   dataMismatch,
   dataVersion,
@@ -27,6 +28,7 @@ export function MixedBanners({
   onRetry,
   onFocusField,
 }: {
+  bPending?: boolean;
   legacy: boolean;
   dataMismatch: boolean;
   dataVersion: string;
@@ -63,6 +65,11 @@ export function MixedBanners({
             按新规则载入并计算
           </button>
         </section>
+      )}
+      {bPending && ready && !protocolErrors.length && !legacy && !dataMismatch && !viewError && (
+        <p className="mix-info" role="status" data-testid="mix-b-pending-banner">
+          A 方已带入。请在 B 方选择文明并添加兵种，也可配置防御建筑。
+        </p>
       )}
       {notice && (
         <p role={notice.kind === 'error' ? 'alert' : 'status'} className={notice.kind === 'error' ? 'mix-error' : 'mix-info'}>

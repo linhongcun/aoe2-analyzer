@@ -86,7 +86,7 @@ export function SimConfigCard({
   const hasCmpCandidates = cmpAllowed.length > 0;
   const detailHref = entityCivLink('unit', activeUnit.id, state.civ);
   const ageOptions = [1, 2, 3, 4].filter((a) => a >= minAge);
-  const presetAges = [2, 3, 4].filter((a) => a >= minAge);
+  const presetAges = [2, 3].filter((a) => a >= minAge);
 
   return (
     <section className="simw-config ds-panel" aria-labelledby="simw-step1-title" data-t="simw-config">
@@ -190,17 +190,17 @@ export function SimConfigCard({
       <div className="simw-preset-row">
         <span className="simw-label simw-label-sr-mobile">一键预设</span>
         <div className="simw-presets" role="group" aria-label="一键预设">
-          <button type="button" className="is-primary" disabled={isUntrainable} onClick={(e) => onApplyPreset('all', e.currentTarget)}>
-            满科技
-          </button>
-          <button type="button" disabled={isUntrainable} onClick={(e) => onApplyPreset('clear', e.currentTarget)}>
-            清空
-          </button>
           {presetAges.map((a) => (
             <button key={a} type="button" disabled={isUntrainable} onClick={(e) => onApplyPreset(a, e.currentTarget)}>
               {AGE_ZH[a]!.slice(0, 2)}预设
             </button>
           ))}
+          <button type="button" className="is-primary" disabled={isUntrainable} onClick={(e) => onApplyPreset('all', e.currentTarget)}>
+            帝王满科技
+          </button>
+          <button type="button" disabled={isUntrainable} onClick={(e) => onApplyPreset('clear', e.currentTarget)}>
+            清空
+          </button>
         </div>
       </div>
 

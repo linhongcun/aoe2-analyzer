@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import treesJson from '../../data/game/trees.json';
 import { civFormationContent } from '../../src/data/civFormations';
 import { CORE } from '../../src/data/core';
-import { projectFormationRoutes, projectFormationWithEnemy, type FormationRouteView } from '../../src/domain/civFormations';
+import { projectFormationRoutes, projectFormationBundle, type FormationRouteView } from '../../src/domain/civFormations';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
@@ -192,7 +192,7 @@ describe('Magyars huszar heavy-cavalry-archer formation weakness update', () => 
       ['building', 82],
       ['tech', 514],
     ]);
-    const antiCavalry = await projectFormationWithEnemy('Magyars', low, catalog, { pick: '359.871' });
+    const antiCavalry = await projectFormationBundle('Magyars', low, catalog, { pick: '359.871' });
     const antiDuel = decodeMixedDuel(paramsOf(antiCavalry!.view.duelHref!));
     expect(antiDuel.input.a.rows).toEqual([
       { uid: '359', qty: '10' },

@@ -22,6 +22,7 @@ import { StatRows, type StatRow } from './SimPanelStats';
 import { SimResearchSummaryCard } from './SimResearchSummary';
 import { SimTeamBonusCard, ownSimTeamBonuses, type SimTeamBonusItem } from './SimTeamBonusCard';
 import { SimTechGroupList } from './SimTechGroups';
+import './sim-presets.css';
 
 export { ArmorClasses, BonusTable, CLASS_AKA };
 export type { SimTeamBonusItem, StatRow };
@@ -114,12 +115,13 @@ export default function SimPanel(p: SimPanelProps) {
       )}
       <div className="bar">
         {!p.embedded && (
-          <>
-            文明 <CivPicker id="simciv" label="文明" value={p.civ} onChange={(en) => p.go(en, p.age, p.sel)} allowed={p.civs} scope={p.entityScope} />{' '}
-          </>
+          <div className="simp-field">
+            <span>文明</span>
+            <CivPicker id="simciv" label="文明" value={p.civ} onChange={(en) => p.go(en, p.age, p.sel)} allowed={p.civs} scope={p.entityScope} />
+          </div>
         )}
         {!p.hideAge && (
-          <>
+          <div className="simp-field">
             <label className="sim-age-label" htmlFor={p.embedded ? p.embedded + '-age' : 'simage'}>
               时代
             </label>
@@ -139,26 +141,33 @@ export default function SimPanel(p: SimPanelProps) {
                 );
               }}
             />
-          </>
+          </div>
         )}
-        <button onClick={() => p.go(p.civ, 4, withExtra(allNumeric(p.avail), 'all'))}>满科技</button>
-        <button onClick={() => p.go(p.civ, p.age, [])}>清空</button>
-        {[2, 3, 4]
-          .filter((a) => a >= p.minAge)
-          .map((a) => (
-            <button
-              key={a}
-              onClick={() => {
-                const ag = Math.max(p.minAge, a);
-                p.go(p.civ, ag, withExtra(presetUpTo(p.avail, ag, p.civ), ag));
-              }}
-            >
-              {AGE_ZH[a]!.slice(0, 2)}预设
-            </button>
-          ))}{' '}
+        <div className="simp-presets" role="group" aria-label="一键预设">
+          {[2, 3]
+            .filter((a) => a >= p.minAge)
+            .map((a) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => {
+                  const ag = Math.max(p.minAge, a);
+                  p.go(p.civ, ag, withExtra(presetUpTo(p.avail, ag, p.civ), ag));
+                }}
+              >
+                {AGE_ZH[a]!.slice(0, 2)}预设
+              </button>
+            ))}
+          <button type="button" className="is-primary" onClick={() => p.go(p.civ, 4, withExtra(allNumeric(p.avail), 'all'))}>
+            帝王满科技
+          </button>
+          <button type="button" onClick={() => p.go(p.civ, p.age, [])}>
+            清空
+          </button>
+        </div>
         {!p.embedded && (
-          <>
-            对比{' '}
+          <div className="simp-field">
+            <span>对比</span>
             <CivPicker
               id="simcmp"
               label="对比文明"
@@ -170,7 +179,7 @@ export default function SimPanel(p: SimPanelProps) {
               none="不对比"
               suffix="满科技"
             />
-          </>
+          </div>
         )}
       </div>
       {p.civNotes.length > 0 && (

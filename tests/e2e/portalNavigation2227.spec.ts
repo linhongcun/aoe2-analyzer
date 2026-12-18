@@ -367,7 +367,8 @@ test('单位 PK、阵容多路线与已生成沙盘后退恢复地址、内容�
       url: /#\/formations\?civ=Franks&route=franks-heavy-mounted-crossbow-light-cav/,
       trigger: 'header.topbar .searchbtn',
     });
-    await expect(page.locator('#formation-tab-franks-heavy-mounted-crossbow-light-cav')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('formation-route-panel')).toBeVisible();
+    await expect(page.locator('#formation-franks-heavy-mounted-crossbow-light-cav')).toBeVisible();
     await sourceSearchRoundTrip(page, {
       hash: '/sandbox?v=1&civ=Franks&bld=101%3A1%2C104%3A1&tech=14%2C202&prod=83%3A109%3A1%2C38%3A101%3A1%2C125%3A104%3A1&hz=25',
       ready: '.cbo-result',

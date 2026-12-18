@@ -104,7 +104,7 @@ test('单位模拟器研究费用、科技折后价与本方常驻团队加成�
   const khmerTeam = page.locator('[data-t="sim-team-own"]');
   await expect(khmerTeam).toContainText('已自动计入');
   await expect(khmerTeam).toContainText('高棉');
-  await page.locator('#sim .bar').getByRole('button', { name: '满科技', exact: true }).click();
+  await page.locator('#sim .bar').getByRole('group', { name: '一键预设' }).getByRole('button', { name: '帝王满科技', exact: true }).click();
   await expect(page.locator('#sim table.simtab tr', { hasText: '射程' }).locator('b')).toHaveText('9');
 
   await openHash('/unit/542/Romans/4/47,377,883?tab=sim', { ready: '#sim .simtab' });

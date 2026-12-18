@@ -197,18 +197,18 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   await expect(patches.locator('.et-vdate').first()).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
   await expect(patches.locator('a.et-vtag.is-link').first()).toHaveAttribute('href', /^https:\/\/www\.ageofempires\.com\/news\//);
 
-  // 魏旧阵容锚点单向迁至独立工具 #/formations，文明详情本身不再包含 #formations 章节。
-  await openHash('/civ/Wei#formations', { ready: '#formation-wei-feudal-scouts' });
+  // 魏旧阵容锚点单向迁至独立工具 #/formations（默认落帝王首路），文明详情本身不再包含 #formations 章节。
+  await openHash('/civ/Wei#formations', { ready: '#formation-wei-heavy-cavalry-heavy-scorpion' });
   await expect(page).toHaveURL(/#\/formations\?civ=Wei$/);
-  await expect(page.locator('#formation-wei-feudal-scouts')).toBeVisible();
-  await page.getByTestId('fm-tri-age-4').click();
-  await expect(page).toHaveURL(/#\/formations\?civ=Wei&age=4$/);
+  await expect(page.locator('#formation-wei-heavy-cavalry-heavy-scorpion')).toBeVisible();
   const formations = page.getByTestId('formations-result');
-  await expect(formations.getByRole('tab')).toHaveCount(3);
-  await formations.getByRole('tab').nth(1).click();
-  await expect(formations.locator('#fm-roster-heading')).toContainText('本批配兵');
-  await expect(formations.locator('#fm-duel')).toBeDisabled();
-  expect(await formations.locator('#fm-duel').getAttribute('href')).toBeNull();
+  await expect(formations.getByTestId('fm-gold-slider')).toHaveAttribute('data-tier', 'high');
+  await formations.getByTestId('fm-gold-tick-balanced').click();
+  await expect(formations.locator('#formation-wei-heavy-cavalry-elite-skirmisher')).toBeVisible();
+  await expect(formations.getByTestId('fm-roster-list')).toBeVisible();
+  const weiDuelHref = await formations.locator('#fm-duel').getAttribute('href');
+  expect(weiDuelHref).toMatch(/^#\/duel\?m=mix&/);
+  expect(weiDuelHref).not.toContain('mb=');
   await expect(formations.locator('#fm-production-confirm')).toHaveAttribute('data-production-href', /\/production\?civ=Wei/);
 
   // 页末工具区 4 项与右栏 3 项顺序和参数完全一致，右栏不再包含阵容预热区或已下线对比入口。
@@ -223,9 +223,9 @@ test('D2-3 科技树键盘直达、逐章当前项、依据/日志/阵容与四�
   ] as const;
   expect(expectedTools).toHaveLength(4);
   for (const [testId, href] of expectedTools) await expect(page.getByTestId(testId)).toHaveAttribute('href', href);
-  await expect(page.locator('.civ-more-lead')).toHaveText('只带入法兰克，不预设地图、时代、资源、科技、兵量或敌情。');
+  await expect(page.locator('.civ-more-lead')).toHaveText('只带入法兰克，不预设地图、时代、资源、科技或兵量。');
   await expect(page.locator('.civ-more-notes p')).toHaveCount(1);
-  await expect(page.locator('.civ-more-notes p').first()).toHaveText('阵容推荐提供配兵建议，默认时代和路线由工具确定。');
+  await expect(page.locator('.civ-more-notes p').first()).toHaveText('阵容推荐默认显示帝王时代，可切换时代和调整兵量。');
   const expectedProfileTools = [
     ['civ-profile-tool-builds', '#/sandbox?civ=Franks'],
     ['civ-profile-tool-production', '#/production?civ=Franks'],

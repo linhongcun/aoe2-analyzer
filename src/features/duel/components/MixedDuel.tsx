@@ -1,6 +1,5 @@
 /**
- * issue 2016：混编对战主页面。
- * 接入 2D Web Worker 引擎 + 配套快照承接（P1-1）、update(next, { preserveSeed? }) 三路区分（P1-2）、冷载占位不挂 mixed-result（P2-1）。
+ * 混编对战主页面：接入 2D Web Worker 引擎、快照承接、单侧待选（bPending）与冷载占位。
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
@@ -28,6 +27,8 @@ import type { Unit } from '../../../domain/types';
 import { unitOptionLabel } from '../../../domain/unitOptionLabel';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
+import { useMixedAutoSanitize } from '../hooks/useMixedAutoSanitize';
+import type { MixedExitMode } from '../hooks/useMixedDuelExit';
 import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
 import { buildMixedBattleEnvView } from '../logic/duelEnvView';
 import { buildDefaultMixedDuelParams, mixedSideCanKite } from '../logic/duelKiteView';
@@ -35,15 +36,15 @@ import { MIXED_READY_SUMMARY, MIXED_STALE_SUMMARY, summarizeSim2dMixed } from '.
 import { reconcileDuelModeMemory, type DuelModeMemory } from '../logic/duelModeMemory';
 import { mixedSideInvestment } from '../logic/duelInvestment';
 import { mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
-import { resolveMixedSide, stripIneligibleMixedRelics } from '../logic/mixedDuel';
+import { resolveMixedSide } from '../logic/mixedDuel';
 import { aggregateMixedTechFieldErrors, analyzeMixedTechIssues } from '../logic/mixedInvalidTechs';
-import { buildMixedFallbackOutcome, buildMixedSimSetup, sanitizeMixedDuelBuildings, type MixedSimMeta } from '../logic/mixedBuildingsSanitize';
+import { buildMixedFallbackOutcome, buildMixedSimSetup, type MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import { mixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { buildSim2dKiteSummary, deriveSim2dOpeningSummary, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
 import type { TopMode } from './DuelModeBar';
 import type { MixedNotice } from './MixedBanners';
-import { MixedDuelInteraction, type MixedExitMode } from './MixedDuelInteraction';
+import { MixedDuelInteraction } from './MixedDuelInteraction';
 import type { MixedReceiptPhase } from './MixedTechReceipt';
 import '../mixed-duel.css';
 import '../mixed-buildings.css';
@@ -74,7 +75,7 @@ export function MixedDuel({
   const raw = params.toString();
   const pureEntry = isPureMixedDuelEntry(params);
   const decoded = useMemo(() => (pureEntry ? EMPTY_MIXED_DECODE : decodeMixedDuel(params)), [params, pureEntry]);
-  const { input: decodedInput, errors: protocolErrors, sharedErrors, sideErrors, legacy } = decoded;
+  const { input: decodedInput, errors: protocolErrors, sharedErrors, sideErrors, legacy, bPending } = decoded;
   const rawRelicsDirty = useMemo(() => !pureEntry && mixedRawRelicsDirty(params), [params, pureEntry]);
   const rawTeamDirty = useMemo(() => !pureEntry && mixedRawTeamDirty(params), [params, pureEntry]);
   const rawBuildingsDirty = useMemo(() => !pureEntry && mixedRawBuildingsDirty(params), [params, pureEntry]);
@@ -132,60 +133,23 @@ export function MixedDuel({
       b: rawView.b ? { ...rawView.b, errors: aggregateMixedTechFieldErrors('b', rawView.b.errors, techAnalysis.b) } : rawView.b,
     };
   }, [rawView, techAnalysis]);
-  const fields = [...(view?.a?.errors ?? []), ...(view?.b?.errors ?? [])];
+  const fields = [...(view?.a?.errors ?? []), ...(bPending ? [] : (view?.b?.errors ?? []))];
   const ready = !!core && !!ctx && !loadError && !pureEntry;
-  const canCompute = ready && !legacy && !protocolErrors.length && !dataMismatch && !view?.error && !!view?.a?.army && !!view.b?.army;
+  const canCompute = ready && !bPending && !legacy && !protocolErrors.length && !dataMismatch && !view?.error && !!view?.a?.army && !!view.b?.army;
   const mixedHasModeledSplash = Boolean(view?.a && view.b && mixedDuelHasModeledSplash(view.a, view.b));
   const effectiveFf = mixedHasModeledSplash ? input.friendlyFire !== false : true;
   const envView = useMemo(() => buildMixedBattleEnvView(input, view), [input, view]);
 
-  useEffect(() => {
-    if (pureEntry || protocolErrors.length || legacy || dataMismatch) return;
-    const needsCore =
-      rawRelicsDirty ||
-      rawBuildingsDirty ||
-      Boolean(input.a.relics) ||
-      Boolean(input.b.relics) ||
-      Boolean(input.a.buildings?.length) ||
-      Boolean(input.b.buildings?.length) ||
-      input.friendlyFire === false;
-    if (needsCore && (!core || !trees) && !loadError) return;
-    const isExternalLoad = raw !== lastSelfWrittenRawRef.current;
-    const bldgClean = isExternalLoad && core && trees ? sanitizeMixedDuelBuildings({ core, trees }, input) : { input, changed: false };
-    const baseInput = bldgClean.input;
-    const nextA = core ? stripIneligibleMixedRelics(core, baseInput.a) : baseInput.a;
-    const nextB = core ? stripIneligibleMixedRelics(core, baseInput.b) : baseInput.b;
-    const stripFf = baseInput.friendlyFire === false && canCompute && !mixedHasModeledSplash;
-    const nextFf = stripFf ? undefined : baseInput.friendlyFire;
-    const buildingsCleaned = rawBuildingsDirty || bldgClean.changed;
-    if (
-      !sanitized.positions.length &&
-      !rawRelicsDirty &&
-      !buildingsCleaned &&
-      !rawSeedDirty &&
-      !rawFfDirty &&
-      !rawEnvDirty &&
-      !stripFf &&
-      nextA.relics === baseInput.a.relics &&
-      nextB.relics === baseInput.b.relics &&
-      !rawTeamDirty
-    )
-      return;
-    const encoded = encodeMixedDuel({
-      ...baseInput,
-      a: nextA,
-      b: nextB,
-      ...(nextFf === false ? { friendlyFire: false as const } : { friendlyFire: undefined }),
-    });
-    lastSelfWrittenRawRef.current = encoded.toString();
-    const stateObj: Record<string, unknown> = {};
-    if (replacedPositions.length) stateObj.duelMixedUnitReplaced = replacedPositions;
-    if (buildingsCleaned) stateObj.duelMixedBuildingsCleaned = true;
-    setParams(encoded, { replace: true, ...(Object.keys(stateObj).length ? { state: stateObj } : {}) });
-  }, [
-    sanitized,
-    input,
+  useMixedAutoSanitize({
+    pureEntry,
+    protocolErrorCount: protocolErrors.length,
+    legacy,
+    dataMismatch,
+    bPending,
     raw,
+    input,
+    sanitizedPositions: sanitized.positions,
+    replacedPositions,
     rawRelicsDirty,
     rawBuildingsDirty,
     rawTeamDirty,
@@ -197,13 +161,9 @@ export function MixedDuel({
     core,
     trees,
     loadError,
-    protocolErrors.length,
-    legacy,
-    dataMismatch,
+    lastSelfWrittenRawRef,
     setParams,
-    replacedPositions,
-    pureEntry,
-  ]);
+  });
 
   const training = useMemo(() => {
     if (!core || !trees || !view?.a || !view.b) return null;
@@ -303,11 +263,11 @@ export function MixedDuel({
   }, [input.a.kite, input.b.kite, view]);
 
   const shouldRun = canCompute && (autoEligible || computeSig === raw);
-  const stale = !shouldRun && hasRun;
+  const stale = !bPending && !shouldRun && hasRun;
 
   const batchBaseSig = useMemo(
-    () => `${encodeMixedDuel({ ...input, seed: undefined }).toString()}|ff=${Number(effectiveFf)}|seed=${seed}`,
-    [input, effectiveFf, seed],
+    () => `${encodeMixedDuel({ ...input, seed: undefined }, { omitB: bPending }).toString()}|ff=${Number(effectiveFf)}|seed=${seed}`,
+    [input, bPending, effectiveFf, seed],
   );
 
   const simSetup = useMemo<{ meta: MixedSimMeta; input: Sim2dInput } | null>(() => {
@@ -406,7 +366,6 @@ export function MixedDuel({
               ? 'stale'
               : 'idle';
 
-
   useEffect(() => {
     if (!shareFallback) return;
     const el = shareFallbackRef.current;
@@ -442,11 +401,13 @@ export function MixedDuel({
       ? { summary: MIXED_STALE_SUMMARY, tone: 'stale' as const, targetEl: calcEl, ariaLabel: '混编配置已变化提醒' }
       : { summary: MIXED_READY_SUMMARY, tone: 'ready' as const, targetEl: calcEl, ariaLabel: '混编配置已就绪提示' };
   }, [canCompute, fallbackError, resolvedBundle, shouldRun, stale, resultEl, calcEl]);
+
   return (
     <MixedDuelInteraction
       raw={raw}
       input={input}
       seed={seed}
+      bPending={bPending}
       modeMemory={modeMemory}
       setParams={setParams}
       core={core}
@@ -487,8 +448,6 @@ export function MixedDuel({
       shareFallback={shareFallback}
       exitMode={exitMode}
       techObjectHints={techObjectHints}
-      resultEl={resultEl}
-      calcEl={calcEl}
       pendingModeFocusRef={pendingModeFocusRef}
       setComputeSig={setComputeSig}
       setAutoEligible={setAutoEligible}
@@ -507,7 +466,6 @@ export function MixedDuel({
       pendingKeyboardExitRef={pendingKeyboardExitRef}
       shareFallbackRef={shareFallbackRef}
       lastEditRef={lastEditRef}
-      resultNodeRef={resultNodeRef}
       resultHeading={resultHeading}
       configError={configError}
       pendingResultFocusRef={pendingResultFocusRef}
@@ -517,4 +475,3 @@ export function MixedDuel({
     />
   );
 }
-

@@ -69,7 +69,7 @@ for (const [hash, sel] of ROUTES) {
 
 test('Franks Paladin full tech = 192 HP', async ({ page }) => {
   await page.goto('./#unit/569/Franks/4?tab=sim');
-  await page.getByRole('button', { name: '满科技' }).click();
+  await page.locator('#sim .bar').getByRole('group', { name: '一键预设' }).getByRole('button', { name: '帝王满科技', exact: true }).click();
   const hp = page.locator('.simtab tr').nth(1).locator('td');
   await expect(hp.nth(1)).toHaveText(/^160\s*\+32$/); // 基础列：基础值 + 绿色增量
   await expect(hp.nth(1).locator('.up')).toHaveText('+32');
@@ -246,7 +246,7 @@ test('buildings list filters by type', async ({ page }) => {
 
 test('building simulator: Britons Castle full tech, URL state', async ({ page }) => {
   await page.goto('./#/building/82?tab=sim&civ=Britons');
-  await page.getByRole('button', { name: '满科技' }).click();
+  await page.locator('#sim .bar').getByRole('group', { name: '一键预设' }).getByRole('button', { name: '帝王满科技', exact: true }).click();
   const hp = page.locator('.simtab tr').nth(1).locator('td');
   await expect(hp.nth(1)).toHaveText(/^4800\s*\+2227\.68$/);
   await expect(hp.nth(2)).toHaveText('7027.68');
@@ -267,7 +267,7 @@ test('building simulator: prerequisite chain (Bracer selects Fletching + Bodkin)
 
 test('bonus damage is a separate section from self stats (unit + building sim)', async ({ page }) => {
   await page.goto('./#/building/82?tab=sim&civ=Britons');
-  await page.getByRole('button', { name: '满科技' }).click();
+  await page.locator('#sim .bar').getByRole('group', { name: '一键预设' }).getByRole('button', { name: '帝王满科技', exact: true }).click();
   await expect(page.locator('.simtab')).not.toContainText('加成');
   const bt = page.locator('#sim .bonustab');
   await expect(bt.locator('tr', { hasText: '船只' }).locator('td').nth(1)).toHaveText(/^0\s*\+4$/);

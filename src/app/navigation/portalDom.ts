@@ -287,13 +287,7 @@ function formationsPageReady(sourceFullUrl: string): boolean {
   const routeId = params.get('route');
   if (!routeId) return true;
   const anchor = document.getElementById(`formation-${routeId}`);
-  if (!anchor || !panel.contains(anchor)) return false;
-  const tablist = document.querySelector('[role="tablist"]');
-  if (tablist) {
-    const tab = document.getElementById(`formation-tab-${routeId}`);
-    if (!tab || tab.getAttribute('aria-selected') !== 'true' || tab.getAttribute('aria-controls') !== `formation-panel-${routeId}`) return false;
-  }
-  return true;
+  return Boolean(anchor && panel.contains(anchor));
 }
 
 function sandboxPageReady(hadResult: boolean): boolean {

@@ -78,7 +78,7 @@ export function RelicCountSelector({ variant, side, value, maxRelics, perRelicAt
         ) : variant === 'sim' ? (
           <>
             每件使骑士系和烈堤司攻击 <span className="num nw">+{perRelicAtk}</span>，最多 <span className="num nw">+{maxAtk}</span>
-            （城堡时代起）。满科技、时代预设和清空都不改这里。
+            （城堡时代起）。帝王满科技、时代预设和清空都不改这里。
           </>
         ) : variant === 'duel' ? (
           <>

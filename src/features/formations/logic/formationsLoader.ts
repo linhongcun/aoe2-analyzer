@@ -1,22 +1,19 @@
 import type { Core } from '../../../data/core';
 import type {
   CivFormationRoute,
-  DirectedActionSelection,
-  DirectedFormationProjection,
   FormationBatchProjection,
   FormationCatalog,
   FormationRouteView,
+  ImperialGoldTierId,
 } from '../../../domain/civFormations';
 import type { FormationBatchQuery, FormationQueueQuery } from '../../../domain/formationRoute';
-import type { EnemyIntel } from '../../../domain/formationEnemyCatalog';
 import type { Trees } from '../../../domain/types';
 
 export type CivFormationsModule = typeof import('../../../domain/civFormations');
 
 export interface ProjectedFormationBundle {
   readonly view: FormationRouteView;
-  readonly directed: DirectedFormationProjection;
-  readonly batch?: FormationBatchProjection;
+  readonly batch: FormationBatchProjection;
 }
 
 export let civFormationsCache: CivFormationsModule | null = null;
@@ -91,12 +88,10 @@ export function formationProjectionKey(
   age: number,
   routeId: string,
   pickKey: string,
-  enemyKey = '',
-  actionKey = '',
   batchKey = '',
   queueKey = '',
 ): string {
-  return `${civ}|${age}|${routeId}|${pickKey}|${enemyKey}|${actionKey}|${batchKey}|${queueKey}`;
+  return `${civ}|${age}|${routeId}|${pickKey}|${batchKey}|${queueKey}`;
 }
 
 export function getCachedProjectedBundle(
@@ -104,13 +99,11 @@ export function getCachedProjectedBundle(
   age: number,
   routeId: string,
   pickKey: string,
-  enemyKey: string,
-  actionKey: string,
   catalog: FormationCatalog,
   batchKey = '',
   queueKey = '',
 ): ProjectedFormationBundle | undefined {
-  return civCacheFor(catalog).get(formationProjectionKey(civ, age, routeId, pickKey, enemyKey, actionKey, batchKey, queueKey));
+  return civCacheFor(catalog).get(formationProjectionKey(civ, age, routeId, pickKey, batchKey, queueKey));
 }
 
 export function recordLastRouteBundle(
@@ -160,51 +153,62 @@ export function clearCachedProjectedRoutes(civ: string, catalog: FormationCatalo
   for (const key of [...ageCache.keys()]) if (key.startsWith(`${civ}|`)) ageCache.delete(key);
 }
 
-export async function projectFormationWithEnemyCached(
+export async function projectFormationBundleCached(
   mod: CivFormationsModule,
   civ: string,
   route: CivFormationRoute,
   pickKey: string,
   rawPick: string | null,
-  enemyKey: string,
-  actionKey: string,
   options: {
-    enemy: EnemyIntel;
-    enemySyntaxError?: string | null;
-    actionSyntaxError?: string | null;
-    selection?: DirectedActionSelection;
-    batchKey?: string;
-    queueKey?: string;
-    batchQuery?: FormationBatchQuery;
-    queueQuery?: FormationQueueQuery;
-    includeBatch?: boolean;
+    readonly batchKey?: string;
+    readonly queueKey?: string;
+    readonly batchQuery?: FormationBatchQuery;
+    readonly queueQuery?: FormationQueueQuery;
   },
   catalog: FormationCatalog,
 ): Promise<ProjectedFormationBundle> {
   const cache = civCacheFor(catalog);
-  const key = formationProjectionKey(
-    civ,
-    route.age,
-    route.id,
-    pickKey,
-    enemyKey,
-    actionKey,
-    options.batchKey ?? '',
-    options.queueKey ?? '',
-  );
+  const key = formationProjectionKey(civ, route.age, route.id, pickKey, options.batchKey ?? '', options.queueKey ?? '');
   const cached = cache.get(key);
   if (cached) return cached;
-  const bundle = await mod.projectFormationWithEnemy(civ, route, catalog, {
+  const bundle = await mod.projectFormationBundle(civ, route, catalog, {
     pick: rawPick,
-    enemy: options.enemy,
-    enemySyntaxError: options.enemySyntaxError,
-    actionSyntaxError: options.actionSyntaxError,
-    selection: options.selection,
     batchQuery: options.batchQuery,
     queueQuery: options.queueQuery,
-    includeBatch: options.includeBatch,
   });
   if (!bundle) throw new Error('formation pick rejected');
   cache.set(key, bundle);
   return bundle;
+}
+
+/** 纯内存查找某文明帝王时代指定黄金档的首套正式搭配（零 CORE 依赖）。 */
+export function findFirstImperialTierTarget(
+  routes: readonly CivFormationRoute[] | null,
+  tierId: ImperialGoldTierId,
+): { readonly routeId: string; readonly pick: string; readonly minTotal: number } | null {
+  if (!routes) return null;
+  for (const route of routes) {
+    if (route.age !== 4 || route.candidate === true) continue;
+    const count = Math.max(1, route.units.choices?.length ?? 0);
+    for (let choiceIndex = 0; choiceIndex < count; choiceIndex += 1) {
+      const optionTier = route.choiceGoldTiers?.[choiceIndex] ?? route.goldTier;
+      if (optionTier !== tierId) continue;
+      const group = route.units.choices?.[choiceIndex];
+      const unitIds = new Set([...route.units.core, ...(group ?? [])]);
+      return {
+        routeId: route.id,
+        pick: choiceIndex > 0 && group ? group.join('.') : '',
+        minTotal: unitIds.size,
+      };
+    }
+  }
+  return null;
+}
+
+/** 查指定路线的最小合法兵量（去重单位数）。 */
+export function minTotalForRouteLineup(route: CivFormationRoute | undefined, pick = ''): number {
+  if (!route) return 1;
+  const groups = route.units.choices ?? [];
+  const group = pick ? groups.find((g) => g.join('.') === pick) : groups[0];
+  return new Set([...route.units.core, ...(group ?? [])]).size || 1;
 }

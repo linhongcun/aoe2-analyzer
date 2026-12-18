@@ -33,28 +33,27 @@ export function expectedBaselineQtys(unitIds: readonly (number | string)[], tota
   return Array.from({ length: ids.length }, (_, idx) => String(base + (idx < extra ? 1 : 0)));
 }
 
-/** 若当前路线处于付费解锁门控态，先断言阻断，再点选「假设已研究{科技名}」解锁。 */
+/** 若当前路线处于付费解锁门控态，先断言阻断，再点选「假设已研究{科技名}」开关解锁。 */
 export async function ensureBatchUnlocked(page: Page): Promise<boolean> {
-  const gate = page.getByTestId('fm-unlock-gate-card');
   await page
     .waitForFunction(
       () => {
-        const gateEl = document.querySelector('[data-testid="fm-unlock-gate-card"]');
+        const pendingSwitch = document.querySelector('[data-testid^="fm-assume-unlock-"][aria-checked="false"]');
         const production = document.querySelector('#fm-production-confirm');
-        return Boolean(gateEl) || (production instanceof HTMLButtonElement && !production.disabled);
+        return Boolean(pendingSwitch) || (production instanceof HTMLButtonElement && !production.disabled);
       },
       undefined,
       { timeout: 15_000 },
     )
     .catch(() => undefined);
-  if ((await gate.count()) === 0) return false;
-  await expect(gate).toBeVisible();
+  const pending = page.locator('[data-testid^="fm-assume-unlock-"][aria-checked="false"]');
+  const count = await pending.count();
+  if (count === 0) return false;
+  await expect(page.getByTestId('fm-unlock-required-note')).toBeVisible();
   await expect(page.locator('#fm-production-confirm')).toBeDisabled();
   await expect(page.locator('#fm-duel')).toBeDisabled();
-  const buttons = gate.locator('[data-testid^="fm-assume-unlock-"]');
-  const count = await buttons.count();
   for (let i = 0; i < count; i += 1) {
-    await gate.locator('[data-testid^="fm-assume-unlock-"]').first().click();
+    await page.locator('[data-testid^="fm-assume-unlock-"][aria-checked="false"]').first().click();
   }
   await expect(page.locator('#fm-production-confirm')).toBeEnabled({ timeout: 15_000 });
   return true;
@@ -94,14 +93,9 @@ export async function expectCandidateSwitchState(page: Page, candidateRouteId: s
   const back = page.getByTestId('fm-back-to-formal-route');
   const panel = page.getByTestId('formation-route-panel');
   if (active) {
-    const singleFormal = (await page.getByTestId('formations-result').getByRole('tab').count()) === 0;
     await expect(open).toHaveCount(0);
-    if (singleFormal) {
-      await expect(back).toBeVisible();
-      await expect(back).toContainText('返回正式路线');
-    } else {
-      await expect(back).toHaveCount(0);
-    }
+    await expect(back).toBeVisible();
+    await expect(back).toContainText('返回正式路线');
     await expect(panel.locator('.fm-pill-candidate')).toHaveCount(1);
     await expect(panel.locator('.fm-pill-candidate')).toHaveText('候选路线');
   } else {

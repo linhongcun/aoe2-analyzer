@@ -361,7 +361,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
             <EntityTimeline id="patches" testId="civ-patches" className="civ-patches" headingLevel={2} state={timeline} />
             <section className="civ-more" id="more" data-testid="civ-more">
               <h2 id="civ-more-title" tabIndex={-1}>用工具继续研究</h2>
-              <p className="civ-more-lead">只带入{c.zh}，不预设地图、时代、资源、科技、兵量或敌情。</p>
+              <p className="civ-more-lead">只带入{c.zh}，不预设地图、时代、资源、科技或兵量。</p>
               {toolReturn.notice && (
                 <p className="civ-more-return-notice" role="status" aria-live="polite">
                   {toolReturn.notice}
@@ -382,7 +382,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
                 ))}
               </div>
               <div className="civ-more-notes">
-                <p>阵容推荐提供配兵建议，默认时代和路线由工具确定。</p>
+                <p>阵容推荐默认显示帝王时代，可切换时代和调整兵量。</p>
               </div>
             </section>
           </>

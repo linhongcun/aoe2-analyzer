@@ -138,8 +138,8 @@ function buildActionHeader(
     }
   } else if (action.scope === 'clear') {
     actionLabel = '清空';
-  } else if (action.scope === 'all') {
-    actionLabel = '满科技';
+  } else if (action.scope === 'all' || action.scope === 4) {
+    actionLabel = '帝王满科技';
   } else {
     actionLabel = `${AGE_ZH[action.scope]?.slice(0, 2) ?? ''}预设`;
   }

@@ -6,20 +6,18 @@ import { formatMixedUnitReplacedNote } from '../../../domain/duelBudget';
 import { emptyMixedDuel, encodeMixedDuel, mixedDataVersion, type MixedDuelInput } from '../../../domain/mixedDuelParams';
 import { MIXED_RULE, type MixedFightResult } from '../../../domain/mixedFight';
 import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
-import type { Mode } from '../../../domain/duelState';
 import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { CivArtCredit } from '../../../shared/ui/CivArtCredit';
 import { Icon } from '../../../shared/ui/Icon';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
+import { useMixedDuelExit, type MixedExitMode } from '../hooks/useMixedDuelExit';
 import type { UseSim2dBatchController, UseSim2dRunState } from '../hooks/useSim2dEngine';
 import { patchMixedEnvInput, resolveMixedEnvFallbackKind, type DuelBattleEnvView } from '../logic/duelEnvView';
 import type { DuelSummary } from '../logic/duelSummary';
 import type { DuelStickyTone } from './DuelStickyResult';
 import {
-  markDuelInternalNavigation,
-  recordMixedFirstRowsAsGroup,
   setMixedRowQtySource,
   swapDuelGroupMemory,
   swapMixedQtyMemory,
@@ -28,11 +26,11 @@ import {
 import type { MixedInvestment } from '../logic/duelInvestment';
 import { swapMixedDuelInput } from '../logic/duelSwap';
 import { collectModeledSplashNames, hasJurchenFriendlyFireReduction, mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
-import { buildExitSingleDuelParams, canRecoverSingleDuelSide, resolveMixedSide, type MixedFieldError, type MixedSideView } from '../logic/mixedDuel';
+import { resolveMixedSide, type MixedFieldError, type MixedSideView } from '../logic/mixedDuel';
 import { mixedObjectChangeHint, type MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
 import type { MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
-import { MIXED_ENGINE_MODEL_LABEL, nextRandomSeed, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
+import { MIXED_ENGINE_MODEL_LABEL, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { BattleEnvBar } from './BattleEnvBar';
 import { MixedDuelSummaryCard } from './DuelComparison';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
@@ -41,13 +39,13 @@ import { DuelStickyResult } from './DuelStickyResult';
 import { FriendlyFireToggle } from './FriendlyFireToggle';
 import { MixedBanners, type MixedNotice } from './MixedBanners';
 import { MixedExitConfirm } from './MixedExitConfirm';
-import { MixedResult, MixedRules } from './MixedResult';
+import { MixedRules } from './MixedResult';
+import { MixedResultSection } from './MixedResultSection';
 import { MixedSideEditor } from './MixedSideEditor';
 import { MixedSubmitBar } from './MixedSubmitBar';
 import type { MixedReceiptPhase } from './MixedTechReceipt';
 
 const DATA_VERSION = mixedDataVersion(DATA_SOURCES);
-export type MixedExitMode = Exclude<Mode, 't' | 'w'>;
 type CoreData = NonNullable<CoreTreesResources['core']['data']>;
 type MixedViewState = { a: MixedSideView | null; b: MixedSideView | null; error: string } | null;
 type MixedBundle = { meta: MixedSimMeta; outcome: DuelResolvedOutcome } | null;
@@ -55,7 +53,7 @@ type StateSetter<T> = Dispatch<SetStateAction<T>>;
 type StickyState = { summary: DuelSummary; tone: DuelStickyTone; targetEl: HTMLElement | null; ariaLabel: string } | null;
 
 interface MixedDuelInteractionProps {
-  raw: string; input: MixedDuelInput; seed: number; modeMemory: DuelModeMemory; setParams: SetURLSearchParams;
+  raw: string; input: MixedDuelInput; seed: number; bPending: boolean; modeMemory: DuelModeMemory; setParams: SetURLSearchParams;
   core: CoreData | null; ctx: SimContext | null; view: MixedViewState;
   techAnalysis: { a: MixedTechIssueAnalysis; b: MixedTechIssueAnalysis } | null;
   training: { a: MixedTrainingTransfer; b: MixedTrainingTransfer } | null;
@@ -71,7 +69,6 @@ interface MixedDuelInteractionProps {
   replacedPositions: readonly string[]; showBuildingsCleanedBanner: boolean;
   notice: MixedNotice | null; shareFallback: string; exitMode: MixedExitMode | null;
   techObjectHints: Partial<Record<'a' | 'b', string>>;
-  resultEl: HTMLElement | null; calcEl: HTMLDivElement | null;
   pendingModeFocusRef?: MutableRefObject<TopMode | null>;
   setComputeSig: StateSetter<string | null>; setAutoEligible: StateSetter<boolean>; setHasRun: StateSetter<boolean>;
   setPendingUserEditRaw: StateSetter<string | null>; setPendingSeedRaw: StateSetter<string | null>; setPendingUpgradeRaw: StateSetter<string | null>;
@@ -80,14 +77,14 @@ interface MixedDuelInteractionProps {
   setTechObjectHints: StateSetter<Partial<Record<'a' | 'b', string>>>;
   shareRequestRef: MutableRefObject<number>; originFocusRef: MutableRefObject<HTMLElement | null>; pendingKeyboardExitRef: MutableRefObject<boolean>;
   shareFallbackRef: RefObject<HTMLTextAreaElement>; lastEditRef: MutableRefObject<{ side: 'a' | 'b'; id?: string } | null>;
-  resultNodeRef: MutableRefObject<HTMLElement | null>; resultHeading: RefObject<HTMLHeadingElement>; configError: RefObject<HTMLElement>;
+  resultHeading: RefObject<HTMLHeadingElement>; configError: RefObject<HTMLElement>;
   pendingResultFocusRef: MutableRefObject<{ signature: string; scroll: boolean } | null>; upgradeFocusRef: MutableRefObject<string | null>;
   lastSelfWrittenRawRef: MutableRefObject<string | null>; bindResultEl: (el: HTMLElement | null) => void;
 }
 
 export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   const {
-    raw, input, seed, modeMemory, setParams, core, ctx, view, techAnalysis, training, unitEntries, formatUnitLabel, investments,
+    raw, input, seed, bPending, modeMemory, setParams, core, ctx, view, techAnalysis, training, unitEntries, formatUnitLabel, investments,
     ready, legacy, dataMismatch, loadError, protocolErrors, fields, canCompute, shouldRun, stale, mixedHasModeledSplash, effectiveFf,
     envView, aEntityTotal, bEntityTotal, predictedOverCap, receiptPhase, runState, batch, matchedBundle, fallbackError, resolvedBundle,
     hasVisibleResult, stickyState, retryResources, replacedPositions, showBuildingsCleanedBanner, notice, shareFallback, exitMode, techObjectHints,
@@ -96,7 +93,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     lastEditRef, resultHeading, configError, pendingResultFocusRef, upgradeFocusRef, lastSelfWrittenRawRef, bindResultEl,
   } = props;
 
-  const nonSeedRaw = useMemo(() => encodeMixedDuel({ ...input, seed: undefined }).toString(), [input]);
+  const nonSeedRaw = useMemo(() => encodeMixedDuel({ ...input, seed: undefined }, { omitB: bPending }).toString(), [input, bPending]);
   const pendingDetFocusRef = useRef<string | null>(null);
   const resolvedStochasticRolls = resolvedBundle?.outcome.engineKind === 'sim2d' ? resolvedBundle.outcome.sim2d?.summary.stochasticRolls : undefined;
   const isReadyDeterministic = resolvedStochasticRolls === 0;
@@ -178,7 +175,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         /* ignore */
       }
     }
-    const nextParams = encodeMixedDuel(sanitizedNext),
+    const omitB = bPending && opts?.editSide !== 'b';
+    const nextParams = encodeMixedDuel(sanitizedNext, { omitB }),
       nextRaw = nextParams.toString();
     if (nextRaw === raw) return null;
     if (shouldRun) setHasRun(true);
@@ -202,7 +200,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   };
   const applyInstantToggle = (nextInput: MixedDuelInput) => {
     if (!shouldRun) return update(nextInput, { preserveSeed: true });
-    const nextParams = encodeMixedDuel(nextInput),
+    const nextParams = encodeMixedDuel(nextInput, { omitB: bPending }),
       nextRaw = nextParams.toString();
     if (nextRaw === raw) return;
     setHasRun(true);
@@ -249,72 +247,25 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     lastSelfWrittenRawRef.current = signature;
     setParams(nextParams, { replace: true });
   };
-  const hasAnyBuildings = Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0);
-  const exit = (mode: MixedExitMode, viaKeyboard = false) => {
-    const requireQty = mode === 'n';
-    const invalidQtySide = requireQty
-      ? (['a', 'b'] as const).find((side) => {
-          const qty = input[side].rows[0]?.qty ?? '';
-          return !/^[1-9]\d*$/.test(qty) || Number(qty) > 200;
-        })
-      : undefined;
-    if (invalidQtySide) {
-      if (pendingModeFocusRef) pendingModeFocusRef.current = null;
-      pendingKeyboardExitRef.current = false;
-      focusField(`mix-${invalidQtySide}-qty-0`);
-      return setNotice({ kind: 'error', text: `首行数量无效，未带入该数量。群战沿用 ${modeMemory.group.na} 对 ${modeMemory.group.nb}。` });
-    }
-    if (
-      !input.a.rows[0] ||
-      !input.b.rows[0] ||
-      !ready ||
-      !core ||
-      !ctx ||
-      protocolErrors.length ||
-      dataMismatch ||
-      !canRecoverSingleDuelSide(ctx, core, input.a, requireQty) ||
-      !canRecoverSingleDuelSide(ctx, core, input.b, requireQty)
-    ) {
-      if (pendingModeFocusRef) pendingModeFocusRef.current = null;
-      pendingKeyboardExitRef.current = false;
-      return setNotice({ kind: 'error', text: '无法恢复单兵种：请先为双方配置有效的第一行与共享上下文，再切换模式。' });
-    }
-    if (pendingModeFocusRef) pendingModeFocusRef.current = viaKeyboard ? mode : null;
-    pendingKeyboardExitRef.current = false;
-    const hasInvalidQty = (['a', 'b'] as const).some((side) => {
-      const qty = input[side].rows[0]?.qty ?? '';
-      return !/^[1-9]\d*$/.test(qty) || Number(qty) > 200;
-    });
-    const invalidQtyText = hasInvalidQty ? `首行数量无效，未带入该数量。群战沿用 ${modeMemory.group.na} 对 ${modeMemory.group.nb}。` : null;
-    recordMixedFirstRowsAsGroup(modeMemory, input);
-    const nextParams = buildExitSingleDuelParams(core, input, view, mode);
-    markDuelInternalNavigation(modeMemory, nextParams);
-    setParams(nextParams, invalidQtyText ? { state: { duelMixedQtyNotice: invalidQtyText } } : undefined);
-  };
-  const requestExit = (mode: MixedExitMode, trigger: HTMLElement, viaKeyboard = false) => {
-    originFocusRef.current = trigger;
-    if (!input.a.rows[0] || !input.b.rows[0]) {
-      if (pendingModeFocusRef) pendingModeFocusRef.current = null;
-      pendingKeyboardExitRef.current = false;
-      const missingSide = !input.a.rows[0] ? 'a' : 'b';
-      focusField(`mix-${missingSide}-add`);
-      const label = missingSide.toUpperCase();
-      return setNotice({
-        kind: 'error',
-        text: hasAnyBuildings ? `${label} 方缺少野战单位，请先添加兵种。驻军不能代替首行。` : '无法恢复单兵种：空军队没有可保留的第一行，请先添加单位。',
-      });
-    }
-    if (input.a.rows.length > 1 || input.b.rows.length > 1 || hasAnyBuildings) {
-      pendingKeyboardExitRef.current = viaKeyboard;
-      setExitMode(mode);
-    } else exit(mode, viaKeyboard);
-  };
-  const closeConfirm = () => {
-    if (pendingModeFocusRef) pendingModeFocusRef.current = null;
-    pendingKeyboardExitRef.current = false;
-    setExitMode(null);
-    requestAnimationFrame(() => originFocusRef.current?.focus());
-  };
+
+  const { exit, requestExit, closeConfirm, invalidQtyText } = useMixedDuelExit({
+    input,
+    view,
+    core,
+    ctx,
+    ready,
+    protocolErrorCount: protocolErrors.length,
+    dataMismatch,
+    modeMemory,
+    pendingModeFocusRef,
+    originFocusRef,
+    pendingKeyboardExitRef,
+    setExitMode,
+    setNotice,
+    setParams,
+    focusField,
+  });
+
   const share = async (kind: 'config' | 'result' = 'config') => {
     if (!canCompute) return;
     const url = window.location.href,
@@ -352,6 +303,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       techAnalysis={techAnalysis?.[side]}
       techObjectHint={techObjectHints[side] ?? null}
       modeMemory={modeMemory}
+      pending={side === 'b' && bPending}
       onChange={(value, message, opts) => {
         if (input[side].rows[0]?.qty !== value.rows[0]?.qty) setMixedRowQtySource(modeMemory, side, value.rows[0]?.qty ?? '');
         const objectHint = mixedObjectChangeHint(core!, input[side], value);
@@ -389,6 +341,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       )}
       <MixedRules />
       <MixedBanners
+        bPending={bPending}
         legacy={legacy}
         dataMismatch={dataMismatch}
         dataVersion={DATA_VERSION}
@@ -433,7 +386,10 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
               id="mix-swap"
               className="mix-swap"
               aria-label="互换 A、B 双方"
+              disabled={bPending}
+              aria-disabled={bPending || undefined}
               onClick={() => {
+                if (bPending) return;
                 swapDuelGroupMemory(modeMemory);
                 swapMixedQtyMemory(modeMemory);
                 setTechObjectHints((current) => ({ a: current.b, b: current.a }));
@@ -448,7 +404,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
                 互换 A / B 双方
               </span>
             </button>
-            {investments && <MixedDuelSummaryCard side="b" input={input.b} view={view.b!} investment={investments.b} />}
+            {investments && <MixedDuelSummaryCard side="b" input={input.b} view={view.b!} investment={investments.b} pending={bPending} />}
             <div className="mix-form-slot mix-form-a">{renderSide('a')}</div>
             <div className="mix-form-slot mix-form-b">{renderSide('b')}</div>
           </div>
@@ -474,6 +430,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         />
       )}
       <MixedSubmitBar
+        bPending={bPending}
         canCompute={canCompute}
         legacy={legacy}
         running={shouldRun && !matchedBundle}
@@ -483,74 +440,31 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         onCompute={() => compute(false)}
         onShare={() => share('config')}
       />
-      <div className="mix-result-anchor" aria-live="polite" aria-atomic="true">
-        {!shouldRun && (
-          <p className="mix-info" role="status">
-            {legacy ? '按新规则计算后，结果会显示在这里。' : stale ? '配置已变化，请重新计算。' : '尚未计算；修改配置后旧结果立即失效，请重新计算。'}
-          </p>
-        )}
-        {shouldRun && !matchedBundle && (
-          <div className="posbox duel-sim2d-boot" data-t="duel-sim2d-boot" role="status">
-            正在计算本次对局…
-          </div>
-        )}
-        {fallbackError && (
-          <div role="alert" className="mix-error">
-            <h2 ref={resultHeading} tabIndex={-1}>
-              结果未生成
-            </h2>
-            <p>{fallbackError.reason}</p>
-          </div>
-        )}
-      </div>
-      {resolvedBundle && (
-        <MixedResult
-          outcome={resolvedBundle.outcome}
-          input={resolvedBundle.meta.input}
-          a={resolvedBundle.meta.aView}
-          b={resolvedBundle.meta.bView}
-          envView={resolvedBundle.meta.envView}
-          friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies}
-          onRestoreFriendlyFire={() => updateFriendlyFire(true)}
-          showPendingOverlay={runState.showPendingOverlay}
-          onRetrySeed={() => {
-            if (!isReadyDeterministic) updateSeed(nextRandomSeed(seed));
-          }}
-          onResetSeed={() => {
-            if (isReadyDeterministic && nonSeedRaw !== raw) pendingDetFocusRef.current = nonSeedRaw;
-            updateSeed(undefined);
-          }}
-          onRetrySim2d={runState.retry}
-          batch={batch}
-          formatUnitLabel={formatUnitLabel}
-          resultElRef={bindResultEl}
-          headingRef={resultHeading}
-          onEdit={(capSide) => {
-            if (capSide) {
-              const buildingButton =
-                (input[capSide].buildings?.length ?? 0) > 0 ? document.querySelector<HTMLElement>(`[data-t="mix-${capSide}-bldg-slot-0"] .mix-bldg-summary-btn`) : null;
-              if (buildingButton) {
-                buildingButton.scrollIntoView({
-                  block: 'center',
-                  behavior: typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-                });
-                buildingButton.focus({ preventScroll: true });
-                return;
-              }
-              if (document.getElementById(`mix-${capSide}-qty-0`)) {
-                focusField(`mix-${capSide}-qty-0`);
-                return;
-              }
-            }
-            const edit = lastEditRef.current,
-              target = edit?.id ? document.getElementById(edit.id) : null;
-            if (target && edit?.id) focusField(edit.id);
-            else if (edit?.id) focusField('duel-mode-mix');
-            else focusField(`mix-${edit?.side ?? capSide ?? 'a'}-civ`);
-          }}
-          onShare={() => share('result')}
-        />
-      )}
+      <MixedResultSection
+        bPending={bPending}
+        shouldRun={shouldRun}
+        legacy={legacy}
+        stale={stale}
+        matchedBundle={matchedBundle}
+        fallbackError={fallbackError}
+        resolvedBundle={resolvedBundle}
+        runState={runState}
+        batch={batch}
+        input={input}
+        raw={raw}
+        nonSeedRaw={nonSeedRaw}
+        seed={seed}
+        isReadyDeterministic={isReadyDeterministic}
+        formatUnitLabel={formatUnitLabel}
+        bindResultEl={bindResultEl}
+        resultHeading={resultHeading}
+        lastEditRef={lastEditRef}
+        pendingDetFocusRef={pendingDetFocusRef}
+        focusField={focusField}
+        updateFriendlyFire={updateFriendlyFire}
+        updateSeed={updateSeed}
+        onShareResult={() => share('result')}
+      />
       <p className="note mix-footer" data-t="mix-footer">
         固定数据 <span className="num nw">DE {DATA_SOURCES.patch?.build ?? '待确认'}</span> ·{' '}
         {hasVisibleResult ? (
@@ -568,14 +482,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
           input={input}
           view={view}
           core={core}
-          invalidQtyText={
-            (['a', 'b'] as const).some((side) => {
-              const qty = input[side].rows[0]?.qty ?? '';
-              return !/^[1-9]\d*$/.test(qty) || Number(qty) > 200;
-            })
-              ? `首行数量无效，未带入该数量。群战沿用 ${modeMemory.group.na} 对 ${modeMemory.group.nb}。`
-              : null
-          }
+          invalidQtyText={invalidQtyText}
           onCancel={closeConfirm}
           onConfirm={() => {
             const t = exitMode;

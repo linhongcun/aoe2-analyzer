@@ -325,6 +325,7 @@
 }
 #simwork .simw-presets button:disabled {
   background: var(--color-surface-2);
+  border-color: var(--color-border);
   color: var(--color-muted);
   cursor: not-allowed;
 }
@@ -569,8 +570,11 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(44px, 1fr);
-    gap: 4px;
+    gap: var(--space-1);
     width: 100%;
+  }
+  #simwork .simw-presets:has(> button:nth-child(4)) {
+    grid-template-columns: minmax(44px, 1fr) minmax(44px, 1fr) minmax(44px, 1.25fr) minmax(44px, 0.75fr);
   }
   #simwork .simw-presets button {
     padding: 0 2px;

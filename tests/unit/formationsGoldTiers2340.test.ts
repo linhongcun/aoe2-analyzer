@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { loadTrees } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
-import { findFormationRoute, projectFormationWithEnemy, type FormationCatalog } from '../../src/domain/civFormations';
-import { evaluateLowTierGoldWarning } from '../../src/domain/formationGoldTiers';
+import { findFormationRoute, projectFormationBundle, type FormationCatalog } from '../../src/domain/civFormations';
+import { IMPERIAL_GOLD_TIER_ORDER } from '../../src/domain/formationGoldTiers';
 import { quoteFormationBatchLineup } from '../../src/domain/formationBatch';
 import { resolveFormationBatchRole } from '../../src/domain/formationBatchAlloc';
 import { evaluateTrainTotal } from '../../src/domain/trainTotal';
 import type { FormationBatchQuery } from '../../src/domain/formationRoute';
-import type { EnemyIntel } from '../../src/domain/formationEnemyCatalog';
 
 const trees = await loadTrees();
 const catalog: FormationCatalog = { core: CORE, trees };
@@ -21,15 +20,13 @@ const batch = (values: Partial<Extract<FormationBatchQuery, { kind: 'valid' }>['
 async function project(
   civ: string,
   routeId: string,
-  options: { pick?: string | readonly number[]; batchQuery?: FormationBatchQuery; enemy?: EnemyIntel } = {},
+  options: { pick?: string | readonly number[]; batchQuery?: FormationBatchQuery } = {},
 ) {
   const route = findFormationRoute(civ, routeId);
   expect(route, `${civ}/${routeId}`).toBeTruthy();
-  const bundle = await projectFormationWithEnemy(civ, route!, catalog, {
+  const bundle = await projectFormationBundle(civ, route!, catalog, {
     pick: options.pick ?? null,
-    enemy: options.enemy,
     batchQuery: options.batchQuery,
-    includeBatch: true,
   });
   expect(bundle?.batch).toBeTruthy();
   return bundle!;
@@ -175,60 +172,62 @@ describe('2340 全库帝王黄金档位内容契约', () => {
 });
 
 describe('2340 帝王黄金档位投影与唯一报价', () => {
-  it('魏帝王三档双向精确报价、人数与金差完全符合 2050/975/0', async () => {
+  it('魏帝王三档升序（low/balanced/high）双向精确报价、人数与金差完全符合 0/975/2050', async () => {
+    expect(IMPERIAL_GOLD_TIER_ORDER).toEqual(['low', 'balanced', 'high']);
     const high = await project('Wei', 'wei-heavy-cavalry-heavy-scorpion');
-    const gt = high.batch!.goldTiers!;
+    const gt = high.batch.goldTiers!;
     expect(gt.activeTierId).toBe('high');
-    expect(gt.cards.map((card) => card.status)).toEqual(['available', 'available', 'available']);
-    const [highCard, balancedCard, lowCard] = gt.cards;
-    expect([highCard.status, balancedCard.status, lowCard.status]).toEqual(['available', 'available', 'available']);
-    if (highCard.status === 'available') expect([highCard.active, highCard.quote.rows?.map((r) => r.qty), highCard.quote.totals?.Gold]).toEqual([true, [20, 10], 2050]);
-    if (balancedCard.status === 'available') expect([balancedCard.quote.totals?.Gold, balancedCard.goldDelta]).toEqual([975, -1075]);
-    if (lowCard.status === 'available') expect([lowCard.quote.totals?.Gold, lowCard.goldDelta]).toEqual([0, -2050]);
+    expect(gt.slots.map((slot) => slot.tierId)).toEqual(['low', 'balanced', 'high']);
+    expect(gt.slots.map((slot) => slot.status)).toEqual(['available', 'available', 'available']);
+    const [lowSlot, balancedSlot, highSlot] = gt.slots;
+    expect([lowSlot.status, balancedSlot.status, highSlot.status]).toEqual(['available', 'available', 'available']);
+    if (highSlot.status === 'available') expect([highSlot.active, highSlot.quote.rows?.map((r) => r.qty), highSlot.quote.totals?.Gold]).toEqual([true, [20, 10], 2050]);
+    if (balancedSlot.status === 'available') expect([balancedSlot.quote.totals?.Gold, balancedSlot.goldDelta]).toEqual([975, -1075]);
+    if (lowSlot.status === 'available') expect([lowSlot.quote.totals?.Gold, lowSlot.goldDelta]).toEqual([0, -2050]);
 
     const low = await project('Wei', 'wei-hussar-elite-skirmisher');
-    const lowGt = low.batch!.goldTiers!;
+    const lowGt = low.batch.goldTiers!;
     expect(lowGt.activeTierId).toBe('low');
-    const lowHighCard = lowGt.cards[0];
-    expect(lowHighCard.status).toBe('available');
-    if (lowHighCard.status === 'available') expect(lowHighCard.goldDelta).toBe(2050);
+    const lowHighSlot = lowGt.slots[2];
+    expect(lowHighSlot.status).toBe('available');
+    if (lowHighSlot.status === 'available') expect(lowHighSlot.goldDelta).toBe(2050);
   });
 
   it('法兰克 pick=531 高金变体、默认均衡变体与正式零金低档严格分列', async () => {
     const bundle = await project('Franks', 'franks-paladin-skirmisher', { pick: '531' });
-    const gt = bundle.batch!.goldTiers!;
+    const gt = bundle.batch.goldTiers!;
     expect(gt.activeTierId).toBe('high');
-    const [highCard, balancedCard, lowCard] = gt.cards;
-    expect([highCard.status, balancedCard.status, lowCard.status]).toEqual(['available', 'available', 'available']);
-    if (highCard.status === 'available') expect([highCard.active, highCard.displayTitle, highCard.targetPick, highCard.quote.rows?.map((r) => r.qty), highCard.quote.totals?.Gold]).toEqual([true, '游侠＋精锐掷斧兵', '531', [15, 15], 1500]);
-    if (balancedCard.status === 'available') expect([balancedCard.targetRouteId, balancedCard.targetPick, balancedCard.displayTitle, balancedCard.quote.totals?.Gold, balancedCard.goldDelta]).toEqual(['franks-paladin-skirmisher', '', '游侠＋精锐掷矛手', 1125, -375]);
-    if (lowCard.status === 'available') expect([lowCard.targetRouteId, lowCard.displayTitle, lowCard.quote.rows?.map((r) => r.qty), lowCard.quote.totals?.Gold, lowCard.goldDelta]).toEqual(['franks-halberdier-light-cavalry-zero-gold', '长戟兵＋轻型骑兵', [15, 15], 0, -1500]);
+    const [lowSlot, balancedSlot, highSlot] = gt.slots;
+    expect([lowSlot.status, balancedSlot.status, highSlot.status]).toEqual(['available', 'available', 'available']);
+    if (highSlot.status === 'available') expect([highSlot.active, highSlot.displayTitle, highSlot.targetPick, highSlot.quote.rows?.map((r) => r.qty), highSlot.quote.totals?.Gold]).toEqual([true, '游侠＋精锐掷斧兵', '531', [15, 15], 1500]);
+    if (balancedSlot.status === 'available') expect([balancedSlot.targetRouteId, balancedSlot.targetPick, balancedSlot.displayTitle, balancedSlot.quote.totals?.Gold, balancedSlot.goldDelta]).toEqual(['franks-paladin-skirmisher', '', '游侠＋精锐掷矛手', 1125, -375]);
+    if (lowSlot.status === 'available') expect([lowSlot.targetRouteId, lowSlot.displayTitle, lowSlot.quote.rows?.map((r) => r.qty), lowSlot.quote.totals?.Gold, lowSlot.goldDelta]).toEqual(['franks-halberdier-light-cavalry-zero-gold', '长戟兵＋轻型骑兵', [15, 15], 0, -1500]);
   });
 
   it('中国同档多路线不回跳首条，土耳其 natural-gap 与候选 0 高亮正确', async () => {
     const china = await project('Chinese', 'china-fire-lancer-tower');
-    const chinaBalanced = china.batch!.goldTiers!.cards[1];
+    const chinaBalanced = china.batch.goldTiers!.slots[1];
     expect(chinaBalanced.status).toBe('available');
     if (chinaBalanced.status === 'available') {
       expect(chinaBalanced.active).toBe(true);
       expect(chinaBalanced.targetRouteId).toBe('china-fire-lancer-tower');
       expect(chinaBalanced.displayTitle).toBe('前线大型箭塔＋驻扎精锐火矛兵＋轻型骑兵＋巨投');
     }
-    expect(china.batch!.goldTiers!.cards[0]).toMatchObject({ status: 'available', targetRouteId: 'china-cavalier-chu-ko-nu' });
-    expect(china.batch!.goldTiers!.cards[2]).toMatchObject({ status: 'available', targetRouteId: 'china-halberdier-skirmisher-zero-gold' });
+    expect(china.batch.goldTiers!.slots[2]).toMatchObject({ status: 'available', targetRouteId: 'china-cavalier-chu-ko-nu' });
+    expect(china.batch.goldTiers!.slots[0]).toMatchObject({ status: 'available', targetRouteId: 'china-halberdier-skirmisher-zero-gold' });
 
     const turks = await project('Turks', 'turks-hussar-handcannon');
-    expect(turks.batch!.goldTiers!.cards[2]).toMatchObject({
+    expect(turks.batch.goldTiers!.slots[0]).toMatchObject({
       status: 'natural-gap',
       reason: '缺长枪兵、长戟兵和精锐掷矛手。断金后仅剩翼骑兵袭扰，难以组成正面免金阵容。',
     });
 
     const candidate = await project('Incas', 'incas-champi-candidate');
-    const candidateGt = candidate.batch!.goldTiers!;
+    const candidateGt = candidate.batch.goldTiers!;
     expect(candidateGt.activeTierId).toBeNull();
     expect(candidateGt.isCandidateView).toBe(true);
-    for (const card of candidateGt.cards) if (card.status === 'available') expect(card.active).toBe(false);
-    const balanced = candidateGt.cards[1];
+    for (const slot of candidateGt.slots) if (slot.status === 'available') expect(slot.active).toBe(false);
+    const balanced = candidateGt.slots[1];
     expect(balanced.status).toBe('available');
     if (balanced.status === 'available') {
       expect(balanced.targetRouteId).toBe('incas-kamayuk-ranged-trebuchet');
@@ -237,8 +236,8 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
     }
 
     const persianHigh = await project('Persians', 'persians-savar-handcannon');
-    const persianBalanced = persianHigh.batch!.goldTiers!.cards[1];
-    expect(persianHigh.batch!.goldTiers!.activeTierId).toBe('high');
+    const persianBalanced = persianHigh.batch.goldTiers!.slots[1];
+    expect(persianHigh.batch.goldTiers!.activeTierId).toBe('high');
     expect(persianBalanced.status).toBe('available');
     if (persianBalanced.status === 'available') {
       expect(persianBalanced.targetRouteId).toBe('persian-savar-crossbow-bombard');
@@ -345,7 +344,7 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
 
     const saxons = await project('Saxons', 'saxons-halberdier-onager-arbalester');
     expect([saxons.batch!.evaluation.rows?.map((row) => row.qty), saxons.batch!.evaluation.totals?.Gold]).toEqual([[12, 6, 12], 1350]);
-    expect(saxons.batch!.goldTiers?.cards[0]).toMatchObject({ active: true, targetRouteId: 'saxons-halberdier-onager-arbalester' });
+    expect(saxons.batch.goldTiers?.slots[2]).toMatchObject({ active: true, targetRouteId: 'saxons-halberdier-onager-arbalester' });
     for (const [civ, routeId, pick, qtys, gold] of [
       ['Tupi', 'tupi-halberdier-onager-blackwood', undefined, [12, 6, 12], 1080], ['Tupi', 'tupi-halberdier-onager-blackwood', '359.550.492', [12, 6, 12], 1350], ['Tupi', 'tupi-halberdier-onager-blackwood', '2554.2581', [15, 15], 735],
       ['Burmese', 'burmese-elephant-onager-scorpion', undefined, [12, 6, 12], 2550], ['Burmese', 'burmese-elephant-onager-scorpion', '1134.542', [15, 15], 2175],
@@ -369,14 +368,14 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
       expect([route.age, route.goldTier, route.reviewIssue, route.choiceGoldTiers, route.units, route.techs, route.techs?.includes(47) ?? false], routeId).toEqual([4, 'low', 2358, undefined, units, techs, false]);
       expect(entry.goldTierGaps, civ).toBeUndefined();
       const bundle = await project(civ, routeId);
-      expect(bundle.batch!.goldTiers!.cards.map((card) => card.status), civ).toEqual(['available', 'available', 'available']);
-      expect(bundle.batch!.goldTiers!.cards[2]).toMatchObject({ active: true, targetRouteId: routeId });
-      expect([bundle.batch!.evaluation.rows?.map((row) => row.qty), bundle.batch!.evaluation.totals?.Gold], civ).toEqual([[15, 15], 0]);
+      expect(bundle.batch.goldTiers!.slots.map((slot) => slot.status), civ).toEqual(['available', 'available', 'available']);
+      expect(bundle.batch.goldTiers!.slots[0]).toMatchObject({ active: true, targetRouteId: routeId });
+      expect([bundle.batch.evaluation.rows?.map((row) => row.qty), bundle.batch.evaluation.totals?.Gold], civ).toEqual([[15, 15], 0]);
     }
     for (const [civ, routeId, spear] of [['Hindustanis', 'hindustanis-pikeman-trash-zero-gold', 358], ['Mongols', 'mongols-pikeman-hussar-zero-gold', 358], ['Huns', 'huns-halberdier-hussar-zero-gold', 359]] as const) {
       const skirmisher = await project(civ, routeId, { pick: '6' });
-      expect([skirmisher.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), skirmisher.batch!.evaluation.totals?.Gold], civ).toEqual([[[spear, 15], [6, 15]], 0]);
-      expect(skirmisher.batch!.goldTiers?.cards[2]).toMatchObject({ active: true, targetRouteId: routeId, targetPick: '6' });
+      expect([skirmisher.batch.evaluation.rows?.map((row) => [row.unitId, row.qty]), skirmisher.batch.evaluation.totals?.Gold], civ).toEqual([[[spear, 15], [6, 15]], 0]);
+      expect(skirmisher.batch.goldTiers?.slots[0]).toMatchObject({ active: true, targetRouteId: routeId, targetPick: '6' });
     }
     for (const [routeId, techs] of [['hindustani-handcannon-hussar', [507]], ['goths-huskarl-halberdier', [16, 457]], ['portuguese-arbalest-halberdier-bbc', [573]], ['portuguese-cavalier-gunpowder-bbc', [573]]] as const) {
       expect(civFormationContent.flatMap((entry) => entry.routes).find((route) => route.id === routeId)?.techs, routeId).toEqual(techs);
@@ -400,13 +399,13 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
       expect([route.age, route.goldTier, route.reviewIssue, route.choiceGoldTiers, route.units, route.techs], routeId).toEqual([4, 'low', 2361, undefined, units, techs]);
       expect(entry.goldTierGaps, civ).toBeUndefined();
       const bundle = await project(civ, routeId);
-      expect(bundle.batch!.goldTiers!.cards.map((card) => card.status), civ).toEqual(['available', 'available', 'available']);
-      expect(bundle.batch!.goldTiers!.cards[2]).toMatchObject({ active: true, targetRouteId: routeId });
-      expect([bundle.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), bundle.batch!.evaluation.totals?.Gold], civ).toEqual([[[359, 15], ['choices' in units ? units.choices[0][0] : 6, 15]], 0]);
+      expect(bundle.batch.goldTiers!.slots.map((slot) => slot.status), civ).toEqual(['available', 'available', 'available']);
+      expect(bundle.batch.goldTiers!.slots[0]).toMatchObject({ active: true, targetRouteId: routeId });
+      expect([bundle.batch.evaluation.rows?.map((row) => [row.unitId, row.qty]), bundle.batch.evaluation.totals?.Gold], civ).toEqual([[[359, 15], ['choices' in units ? units.choices[0][0] : 6, 15]], 0]);
       if (altPick && altIds) {
         const alt = await project(civ, routeId, { pick: altPick });
-        expect([alt.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), alt.batch!.evaluation.totals?.Gold], `${civ} alt`).toEqual([[[altIds[0], 15], [altIds[1], 15]], 0]);
-        expect(alt.batch!.goldTiers?.cards[2]).toMatchObject({ active: true, targetRouteId: routeId, targetPick: altPick });
+        expect([alt.batch.evaluation.rows?.map((row) => [row.unitId, row.qty]), alt.batch.evaluation.totals?.Gold], `${civ} alt`).toEqual([[[altIds[0], 15], [altIds[1], 15]], 0]);
+        expect(alt.batch.goldTiers?.slots[0]).toMatchObject({ active: true, targetRouteId: routeId, targetPick: altPick });
       }
     }
     const berbersEntry = civFormationContent.find((item) => item.civ === 'Berbers')!;
@@ -417,12 +416,12 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
     ]);
     expect(berbersEntry.goldTierGaps).toBeUndefined();
     const berbersBase = await project('Berbers', 'berbers-heavy-camel-camel-archer-high-gold');
-    expect(berbersBase.batch!.goldTiers!.cards.map((card) => card.status)).toEqual(['available', 'available', 'available']);
-    expect(berbersBase.batch!.goldTiers!.cards[0]).toMatchObject({ active: true, targetRouteId: 'berbers-heavy-camel-camel-archer-high-gold' });
-    expect([berbersBase.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), berbersBase.batch!.evaluation.totals?.Gold]).toEqual([[[330, 15], [1009, 15]], 1620]);
+    expect(berbersBase.batch.goldTiers!.slots.map((slot) => slot.status)).toEqual(['available', 'available', 'available']);
+    expect(berbersBase.batch.goldTiers!.slots[2]).toMatchObject({ active: true, targetRouteId: 'berbers-heavy-camel-camel-archer-high-gold' });
+    expect([berbersBase.batch.evaluation.rows?.map((row) => [row.unitId, row.qty]), berbersBase.batch.evaluation.totals?.Gold]).toEqual([[[330, 15], [1009, 15]], 1620]);
     const berbersOnager = await project('Berbers', 'berbers-heavy-camel-camel-archer-high-gold', { pick: '330.550.1009' });
-    expect([berbersOnager.batch!.evaluation.rows?.map((row) => [row.unitId, row.qty]), berbersOnager.batch!.evaluation.totals?.Gold]).toEqual([[[330, 12], [550, 6], [1009, 12]], 2106]);
-    expect(berbersOnager.batch!.goldTiers!.cards[0]).toMatchObject({ active: true, targetRouteId: 'berbers-heavy-camel-camel-archer-high-gold', targetPick: '330.550.1009' });
+    expect([berbersOnager.batch.evaluation.rows?.map((row) => [row.unitId, row.qty]), berbersOnager.batch.evaluation.totals?.Gold]).toEqual([[[330, 12], [550, 6], [1009, 12]], 2106]);
+    expect(berbersOnager.batch.goldTiers!.slots[2]).toMatchObject({ active: true, targetRouteId: 'berbers-heavy-camel-camel-archer-high-gold', targetPick: '330.550.1009' });
     for (const [routeId, techs] of [['slavs-druzhina-infantry-hussar-siege', [513]], ['slavs-halberdier-heavy-scorpion', [513]], ['bulgarians-stirrups-cav-hca-siege', [685]], ['tatars-keshik-hca-trebuchet', [688]], ['berbers-hussar-camel-archer', [579]]] as const) {
       expect(civFormationContent.flatMap((entry) => entry.routes).find((route) => route.id === routeId)?.techs, routeId).toEqual(techs);
     }
@@ -442,16 +441,16 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
       const route = findFormationRoute(civ, routeId)!;
       expect([route.age, route.goldTier, route.reviewIssue, route.choiceGoldTiers, route.units, route.techs], routeId).toEqual([4, 'low', 2363, undefined, units, techs]);
       const base = await project(civ, routeId);
-      expect([base.batch!.goldTiers!.cards.map((c) => c.status), base.batch!.evaluation.rows?.map((r) => [r.unitId, r.qty]), base.batch!.evaluation.totals?.Gold], civ).toEqual([['available', 'available', 'available'], [[baseIds[0], 15], [baseIds[1], 15]], 0]);
+      expect([base.batch.goldTiers!.slots.map((s) => s.status), base.batch.evaluation.rows?.map((r) => [r.unitId, r.qty]), base.batch.evaluation.totals?.Gold], civ).toEqual([['available', 'available', 'available'], [[baseIds[0], 15], [baseIds[1], 15]], 0]);
       if (altPick && altIds) {
         const alt = await project(civ, routeId, { pick: altPick });
-        expect([alt.batch!.evaluation.rows?.map((r) => [r.unitId, r.qty]), alt.batch!.evaluation.totals?.Gold], `${civ} alt`).toEqual([[[altIds[0], 15], [altIds[1], 15]], 0]);
+        expect([alt.batch.evaluation.rows?.map((r) => [r.unitId, r.qty]), alt.batch.evaluation.totals?.Gold], `${civ} alt`).toEqual([[[altIds[0], 15], [altIds[1], 15]], 0]);
       }
     }
     const gurjarasPromoted = findFormationRoute('Gurjaras', 'gurjaras-camel-elephant-archer')!;
     expect([gurjarasPromoted.candidate, gurjarasPromoted.goldTier, gurjarasPromoted.techs, gurjarasPromoted.reviewIssue]).toEqual([undefined, 'high', [835, 836], 2363]);
     const gurjarasProj = await project('Gurjaras', 'gurjaras-camel-elephant-archer');
-    expect([gurjarasProj.batch!.goldTiers!.activeTierId, gurjarasProj.batch!.goldTiers!.cards.map((c) => c.status), gurjarasProj.batch!.evaluation.rows?.map((r) => [r.unitId, r.qty]), gurjarasProj.batch!.evaluation.totals?.Gold]).toEqual(['high', ['available', 'available', 'natural-gap'], [[330, 15], [875, 15]], 2100]);
+    expect([gurjarasProj.batch.goldTiers!.activeTierId, gurjarasProj.batch.goldTiers!.slots.map((s) => s.status), gurjarasProj.batch.evaluation.rows?.map((r) => [r.unitId, r.qty]), gurjarasProj.batch.evaluation.totals?.Gold]).toEqual(['high', ['natural-gap', 'available', 'available'], [[330, 15], [875, 15]], 2100]);
     const wuRoute = findFormationRoute('Wu', 'wu-halberdier-onager-ranged')!;
     expect([wuRoute.goldTier, wuRoute.choiceGoldTiers, wuRoute.techs, wuRoute.batchRoleOverrides]).toEqual(['high', undefined, undefined, { 550: 'siege-burst' }]);
     for (const [pick, ids] of [[undefined, [359, 550, 492]], ['1970', [359, 550, 1970]]] as const) {
@@ -469,16 +468,16 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
     }
   });
 
-  it('inPlaceError 下 currentHasExactQuote=false，目标卡金差全空且绝不把未知当 0', async () => {
+  it('inPlaceError 下 currentHasExactQuote=false，目标档位金差全空且绝不把未知当 0', async () => {
     const bundle = await project('Wei', 'wei-heavy-cavalry-heavy-scorpion', { batchQuery: batch({ total: 1, hasExplicitTotal: true }) });
-    const evaluation = bundle.batch!.evaluation;
-    const gt = bundle.batch!.goldTiers!;
+    const evaluation = bundle.batch.evaluation;
+    const gt = bundle.batch.goldTiers!;
     expect(evaluation.inPlaceError?.kind).toBe('total-out-of-range');
     expect(evaluation.rows).toBeNull();
     expect(evaluation.totals).toBeNull();
     expect(gt.currentHasExactQuote).toBe(false);
-    for (const card of gt.cards) {
-      if (card.status === 'available' && !card.active) expect(card.goldDelta).toBeNull();
+    for (const slot of gt.slots) {
+      if (slot.status === 'available' && !slot.active) expect(slot.goldDelta).toBeNull();
     }
   });
 
@@ -518,57 +517,5 @@ describe('2340 帝王黄金档位投影与唯一报价', () => {
     const tupi = await project('Tupi', 'tupi-champi-slinger');
     expect(tupi.batch!.evaluation.totals?.Gold).toBeGreaterThan(0);
     expect(tupi.batch!.goldTiers?.activeTierId).toBe('balanced');
-  });
-});
-
-describe('2340 省金档新增耗金预警', () => {
-  it('马来省金对攻城器：探测解锁 47 后在未选/已选强征兵役两种状态均准确触发', async () => {
-    const enemy = { mode: 'kind' as const, kind: 'siege' as const, exampleActive: false };
-    const before = await project('Malay', 'malay-two-handed-swordsman-sustain', { enemy });
-    expect(before.batch!.lowTierGoldWarning).toMatchObject({ active: true, warn: true, adopted: false, hasTightFallback: false, probedUnlockIds: [47] });
-    expect(before.directed.match?.proposal?.addedIds).toEqual([36]);
-
-    const freeTech = await project('Malay', 'malay-two-handed-swordsman-sustain', { enemy, batchQuery: batch({ costTechIds: [625] }) });
-    expect(freeTech.batch!.lowTierGoldWarning).toMatchObject({ active: true, warn: true, probedUnlockIds: [47] });
-  });
-
-  it('魏省金对步兵正例、对快攻反例；合成 tightFallback 时仅透传真实存在标志', async () => {
-    const infantry = await project('Wei', 'wei-hussar-elite-skirmisher', { enemy: { mode: 'kind', kind: 'infantry', exampleActive: false } });
-    expect(infantry.batch!.lowTierGoldWarning).toMatchObject({ active: true, warn: true, hasTightFallback: false, probedUnlockIds: [] });
-    expect(infantry.directed.match?.proposal?.addedIds).toEqual([24]);
-
-    const rush = await project('Wei', 'wei-hussar-elite-skirmisher', { enemy: { mode: 'kind', kind: 'rush', exampleActive: false } });
-    expect(rush.batch!.lowTierGoldWarning).toMatchObject({ active: true, warn: false, hasTightFallback: false });
-    expect(rush.directed.match?.proposal?.addedIds).toEqual([359]);
-
-    const directed = {
-      ...infantry.directed,
-      match: {
-        ...infantry.directed.match!,
-        proposal: {
-          ...infantry.directed.match!.proposal!,
-          tightFallback: { headline: '金紧先守', reason: '合成单测验证标志位。' },
-        },
-      },
-    };
-    const synthetic = evaluateLowTierGoldWarning({ directed, evaluation: infantry.batch!.evaluation, catalog, activeTierId: 'low' });
-    expect(synthetic.warn).toBe(true);
-    expect(synthetic.hasTightFallback).toBe(true);
-  });
-
-  it('候选、高/均衡档与金紧退路不触发省金预警', async () => {
-    const high = await project('Wei', 'wei-heavy-cavalry-heavy-scorpion', { enemy: { mode: 'kind', kind: 'infantry', exampleActive: false } });
-    expect(high.batch!.lowTierGoldWarning.active).toBe(false);
-    const candidate = await project('Incas', 'incas-champi-candidate', {
-      enemy: { mode: 'kind', kind: 'infantry', exampleActive: false },
-    });
-    expect(candidate.batch!.lowTierGoldWarning.active).toBe(false);
-    const tight = await project('Wei', 'wei-hussar-elite-skirmisher', {
-      enemy: { mode: 'kind', kind: 'infantry', exampleActive: false },
-    });
-    const directed = { ...tight.directed, tightActive: true };
-    const warning = evaluateLowTierGoldWarning({ directed, evaluation: tight.batch!.evaluation, catalog, activeTierId: 'low' });
-    expect(warning.active).toBe(false);
-    expect(warning.warn).toBe(false);
   });
 });

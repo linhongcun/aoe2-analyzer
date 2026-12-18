@@ -287,8 +287,12 @@ describe('Issue 1912 科技模拟器独立工作台领域状态机', () => {
     // 带费用科技的单位（例如哥特步兵/骑士或马莱象兵或拜占庭/法兰克等带造价折扣科技的单位）
     const gothChamp = mustReady('?u=74&civ=Goths&age=4&techs=');
     const fullGoth = applyWorkbenchPreset(gothChamp, 'all', catalog, ctx);
+    const impGoth = applyWorkbenchPreset(gothChamp, 4, catalog, ctx);
     const expectedAll = new Set([...allNumeric(gothChamp.avail), ...presetCostTechIds(gothChamp.costTechs, 'all')]);
     expect([...fullGoth.sel].sort((a, b) => a - b)).toEqual([...expectedAll].sort((a, b) => a - b));
+    expect(fullGoth.age).toBe(4);
+    expect(impGoth.age).toBe(fullGoth.age);
+    expect([...impGoth.sel].sort((a, b) => a - b)).toEqual([...fullGoth.sel].sort((a, b) => a - b));
     const castlePreset = applyWorkbenchPreset(gothChamp, 3, catalog, ctx);
     const expectedCastle = new Set([...presetUpTo(gothChamp.avail, 3, 'Goths'), ...presetCostTechIds(gothChamp.costTechs, 3)]);
     expect([...castlePreset.sel].sort((a, b) => a - b)).toEqual([...expectedCastle].sort((a, b) => a - b));
