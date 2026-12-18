@@ -221,6 +221,14 @@
   .fm-bill-head { padding-top: var(--space-4); }
   .fm-price-item strong { font-size: 22px; }
 }
+@media (max-width: 720px) {
+  .formations-page header.tool-head .tool-head-main { align-items: center; }
+  .formations-page header.tool-head .tool-head-copy { flex: 1 1 auto; }
+  .formations-page header.tool-head .tool-head-actions {
+    position: static; inset: auto; padding: 0; border: 0;
+    background: transparent; box-shadow: none; justify-content: flex-end;
+  }
+}
 @media (max-width: 500px) {
   .formations-page { --fm-gutter: 16px; }
   .fm-age-ico { width: 18px; height: 18px; }
