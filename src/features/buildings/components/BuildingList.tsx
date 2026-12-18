@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import type { CatalogResultState } from '../../../domain/catalogResultCount';
 import { CatalogShell, useCatalogFilterFold } from '../../../shared/ui/CatalogShell';
 import { EntityStateBox } from '../../../shared/ui/EntityCatalogParts';
 import {
@@ -328,7 +329,14 @@ export default function BuildingList() {
 
   const unlabeledCount = (core?.buildings ?? []).filter((b) => b.dlc == null).length;
   const activeFilterCount = [query.type, query.age, query.produces, query.dlc].filter(Boolean).length;
-  const countText = corePending ? '读取中' : coreError ? '加载失败' : hasInvalidFilters ? '条件有误' : `${catalog.items.length} / ${catalog.total}`;
+  const filtered = Boolean(query.q.trim() || activeFilterCount > 0);
+  const resultState: CatalogResultState = corePending
+    ? { kind: 'status', label: '读取中' }
+    : coreError
+      ? { kind: 'status', label: '加载失败' }
+      : hasInvalidFilters
+        ? { kind: 'status', label: '条件有误' }
+        : { kind: 'count', matched: catalog.items.length, total: catalog.total, unit: '座建筑', filtered };
   const hasSidePanel = isDesktop && previewOpen;
 
   return (
@@ -337,8 +345,6 @@ export default function BuildingList() {
         current="buildings"
         title="建筑"
         en="Buildings"
-        metricUnit="座建筑"
-        metricNote="基于静态游戏数据"
         description="查建造成本、工期和可生产、研究的项目。"
         toolbar={
           <BuildingCatalogToolbar
@@ -348,7 +354,7 @@ export default function BuildingList() {
             view={view}
             filtersOpen={filtersOpen}
             panelId={panelId}
-            countText={countText}
+            resultState={resultState}
             blockedOrLoading={blockedOrLoading}
             shareSearch={canonicalShareSearch}
             searchRef={searchRef}

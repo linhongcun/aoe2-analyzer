@@ -25,10 +25,10 @@ async function expectCivs(page: Page, names: string[], filtered: boolean) {
   await expect
     .poll(() => page.locator('#grid .card').evaluateAll((cards) => cards.map((card) => card.getAttribute('data-civ')).sort()))
     .toEqual([...names].sort());
-  if (filtered) await expect(page.locator('#cnt')).toHaveText(`${names.length} / ${civs.length}`);
+  if (filtered) await expect(page.locator('#cnt')).toHaveText(`${names.length} / ${civs.length} 个文明`);
   else {
-    await expect(page.locator('#cnt')).toHaveText(`${civs.length} / ${civs.length}`);
-    await expect(page.locator('.cat-banner-metric strong')).toHaveText(String(civs.length));
+    await expect(page.locator('#cnt')).toHaveText(`共 ${civs.length} 个文明`);
+    await expect(page.locator('.cat-banner-metric')).toHaveCount(0);
   }
 }
 

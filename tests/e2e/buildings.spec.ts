@@ -3,10 +3,11 @@ import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, hashPar
 test('建筑目录：38 座卡片、类型/时代/首发筛选、拼音检索与会话保持（#881）', async ({ page, openHash }) => {
   await openHash('/buildings', { ready: '#bgrid .b-card', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#buildings h1')).toHaveText('建筑');
-  await expect(page.locator('#bcnt')).toHaveText('38 / 38 座建筑');
+  await expect(page.locator('#bcnt')).toHaveText('共 38 座建筑');
   const help = page.locator('#buildings .cat-result-help');
   await expect(help).not.toHaveAttribute('open', '');
   await help.locator('> summary').click();
+  await expect(help).toContainText('基于静态游戏数据。基础造价不含折扣。');
   await expect(page.getByRole('navigation', { name: '时代升级说明' }).getByRole('link', { name: '封建时代说明', exact: true })).toHaveAttribute(
     'href',
     '#/tech/101',
@@ -17,7 +18,7 @@ test('建筑目录：38 座卡片、类型/时代/首发筛选、拼音检索与
   await page.getByRole('group', { name: '类别' }).getByRole('button', { name: '军事', exact: true }).click();
   await expect(page.locator('#bcnt')).toHaveText('9 / 38 座建筑');
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
-  await expect(page.locator('#bcnt')).toHaveText('38 / 38 座建筑');
+  await expect(page.locator('#bcnt')).toHaveText('共 38 座建筑');
 
   // 拼音检索 -> 卡面速览不导航、名称进详情 -> 返回保留搜索词
   for (const query of ['兵营', 'bingying', 'by']) {

@@ -8,13 +8,16 @@ const uniqueCount = techs.filter((t) => t.type === 'UniqueTech').length;
 test('科技目录：总数、类别/时代/首发筛选、拼音与同名消歧（堡垒）、会话保持（#883/#972）', async ({ page, openHash }) => {
   await openHash('/techs', { ready: '#tgrid .tech-row', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#techs h1')).toHaveText('科技');
-  await expect(page.locator('#tcnt')).toHaveText(`${total} / ${total} 项科技`);
+  await expect(page.locator('#tcnt')).toHaveText(`共 ${total} 项科技`);
+  const defaultSortBtn = page.getByRole('button', { name: '默认排序：按首发版本顺序', exact: true });
+  await expect(defaultSortBtn).toHaveText('默认');
+  await expect(defaultSortBtn).toHaveAttribute('title', '默认排序：按首发版本顺序');
 
   // 独特科技筛选与清空
   await page.locator('#tt button[data-v="UniqueTech"]').click();
   await expect(page.locator('#tcnt')).toHaveText(`${uniqueCount} / ${total} 项科技`);
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
-  await expect(page.locator('#tcnt')).toHaveText(`${total} / ${total} 项科技`);
+  await expect(page.locator('#tcnt')).toHaveText(`共 ${total} 项科技`);
 
   // 拼音检索 -> 卡面速览不导航、名称进详情 -> 返回保留筛选
   await page.locator('#tq').fill('yhsw');

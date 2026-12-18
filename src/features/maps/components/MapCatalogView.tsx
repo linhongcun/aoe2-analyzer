@@ -453,8 +453,6 @@ export function MapCatalogView() {
         current="maps"
         title="地图"
         en="MAPS"
-        metricUnit=""
-        metricNote={null}
         heroVariant="clean"
         description="按人数查地形、资源、路线和录像样本。"
         toolbar={

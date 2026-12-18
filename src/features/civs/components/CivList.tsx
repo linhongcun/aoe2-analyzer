@@ -10,8 +10,9 @@ import {
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { civs } from '../../../data';
 import { EMPTY_CIV_FILTERS, readCivRequirements, resolveRequirements, searchRequirements, type RequirementCondition, type RequirementRef } from '../../../domain/civRequirements';
+import type { CatalogResultState } from '../../../domain/catalogResultCount';
 import { scrollToCatalogToolbar } from '../../../shared/ui/CatalogMobileBar';
-import { CatalogResultBar, CatalogShell, CatalogToolbar, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
+import { CatalogResultBar, CatalogResultCount, CatalogShell, CatalogToolbar, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
 import { DRAWER_FOCUSABLE_SELECTOR, trapFocusTab } from '../../../shared/ui/focusTrap';
 import { resolveCatalogSelection, transitionCatalogViewport } from '../../../shared/utils/catalogSelection';
 import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
@@ -362,8 +363,13 @@ export default function CivList() {
     [isDesktop],
   );
 
-  const countText = result.loading ? '加载中' : result.blocked ? '条件无效' : reqLoadError ? '加载失败' : `${result.civs.length} / ${civs.length}`;
-  const unitText = result.loading ? '正在核对科技树可用性' : result.blocked ? '存在无效条件' : reqLoadError ? '科技树加载失败' : '个文明';
+  const resultSummary: CatalogResultState = result.loading
+    ? { kind: 'status', label: '加载中', detail: '正在核对科技树可用性' }
+    : result.blocked
+      ? { kind: 'status', label: '条件无效', detail: '存在无效条件' }
+      : reqLoadError
+        ? { kind: 'status', label: '加载失败', detail: '科技树加载失败' }
+        : { kind: 'count', matched: result.civs.length, total: civs.length, unit: '个文明', filtered: active };
   const showQuickError = anyCoreTreesError && !filterOpen && !reqLoadError;
   const hasDesktopPanel = isDesktop && (filterOpen || detailOpen || (result.loading && !userClosed));
 
@@ -373,11 +379,9 @@ export default function CivList() {
         current="civs"
         title="文明"
         en="Civilizations"
-        metricUnit="个文明"
-        metricNote="基于静态游戏数据"
         description="查文明定位、加成、特色单位与科技，按所需单位与科技组合筛选。"
         heroVariant="clean"
-        contextLink={{ to: '/bonuses', icon: 'crown', label: '按文明加成反查', count: `${__CATALOG_COUNTS__.bonuses} 条` }}
+        contextLink={{ to: '/bonuses', icon: 'crown', label: '按文明加成反查' }}
         toolbar={
           <CatalogToolbar
             className="civ-toolbar"
@@ -409,14 +413,7 @@ export default function CivList() {
             }
             resultBar={
               <CatalogResultBar
-                count={
-                  <>
-                    <span id="cnt" className="cat-result-cnt num nw" role="status" aria-live="polite">
-                      {countText}
-                    </span>
-                    <span className="cat-result-unit nw">{unitText}</span>
-                  </>
-                }
+                count={<CatalogResultCount id="cnt" state={resultSummary} />}
                 actions={<CatalogViewToggle value={view} onChange={setView} />}
                 activeBar={
                   active ? (
@@ -510,8 +507,7 @@ export default function CivList() {
           selected={selectedTokens}
           options={options}
           optionMatchesCount={optionMatches.length}
-          resultSummaryCount={countText}
-          resultSummaryUnit={unitText}
+          resultSummary={resultSummary}
           shareSearch={canonicalShareSearch}
           shareDisabled={unverified}
           closeRef={filterCloseRef}

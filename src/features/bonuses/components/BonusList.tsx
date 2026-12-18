@@ -4,11 +4,12 @@ import { Link, useLocation } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import { allCivBonuses, BONUS_CATS, type CivBonusEnt } from '../../../domain/civBonus';
 import { bonusLevel, LEVEL_ZH, type BonusLevel } from '../../../domain/bonusUsage';
+import type { CatalogResultState } from '../../../domain/catalogResultCount';
 import { CivIcon } from '../../../shared/ui/art';
 import { BonusText } from '../../../shared/ui/BonusBody';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
-import { CatalogShell } from '../../../shared/ui/CatalogShell';
+import { CatalogResultCount, CatalogShell } from '../../../shared/ui/CatalogShell';
 import { SearchInput } from '../../../shared/ui/widgets';
 import { useSticky } from '../../../shared/utils/sticky';
 import {
@@ -37,30 +38,38 @@ function matchLevel(b: CivBonusEnt, lv: string) {
   return lv === 'none' ? levelOf(b) === 'none' : levelOf(b) !== 'none';
 }
 
+const BONUS_NARROW_QUERY = '(max-width: 720px)';
+
 function useBonusStick(root: RefObject<HTMLElement | null>, filter: RefObject<HTMLElement | null>, search: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const host = root.current;
     const header = document.querySelector('header.topbar');
     if (!host) return;
+    const media = window.matchMedia(BONUS_NARROW_QUERY);
+    let observedBar: Element | null = null;
+    const observer = new ResizeObserver(() => apply());
+    const syncObserve = () => {
+      const targetBar = media.matches ? search.current : filter.current;
+      const nextObserved = targetBar && getComputedStyle(targetBar).display !== 'contents' ? targetBar : null;
+      if (nextObserved === observedBar) return;
+      observer.disconnect();
+      if (header && getComputedStyle(header).display !== 'contents') observer.observe(header);
+      if (nextObserved) observer.observe(nextObserved);
+      observedBar = nextObserved;
+    };
     const apply = () => {
+      syncObserve();
       const headerH = header?.getBoundingClientRect().height ?? 0;
-      const narrow = window.matchMedia('(max-width: 700px)').matches;
-      const bar = narrow ? search.current : filter.current;
+      const bar = media.matches ? search.current : filter.current;
       host.style.setProperty('--bon-stick', `${headerH}px`);
       host.style.setProperty('--bon-filter-h', `${bar?.getBoundingClientRect().height ?? 0}px`);
     };
     apply();
-    const observer = new ResizeObserver(apply);
-    const watch = (el: Element | null) => {
-      if (!el || getComputedStyle(el).display === 'contents') return;
-      observer.observe(el);
-    };
-    watch(header);
-    watch(filter.current);
-    watch(search.current);
+    media.addEventListener('change', apply);
     window.addEventListener('resize', apply);
     return () => {
       observer.disconnect();
+      media.removeEventListener('change', apply);
       window.removeEventListener('resize', apply);
     };
   }, [root, filter, search]);
@@ -161,7 +170,7 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
   const [narrow, setNarrow] = useState(false);
   useBonusStick(rootRef, filterRef, searchRef);
   useLayoutEffect(() => {
-    const query = window.matchMedia('(max-width: 720px)');
+    const query = window.matchMedia(BONUS_NARROW_QUERY);
     const apply = () => setNarrow(query.matches);
     apply();
     query.addEventListener('change', apply);
@@ -211,24 +220,25 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     link?.focus({ preventScroll: true });
   };
   const noticeText = showInvalidNotice ? invalidNotice : bonusReturn.returnNotice;
+  const resultState: CatalogResultState = {
+    kind: 'count',
+    matched: matched.length,
+    total: ALL.length,
+    unit: '条',
+    filtered: filtering,
+    secondary: { count: filtering ? groups.length : civs.length, unit: '个文明' },
+  };
   return (
     <section id="bonuses" className="pane" ref={rootRef}>
       <CatalogShell
         current="bonuses"
         title="文明加成"
         en="Civ Bonuses"
-        metricUnit="条加成"
-        metricNote={
-          <>
-            <span className="num nw">{civs.length}</span> 个文明 · 1v1 口径
-          </>
-        }
         description="查游戏原文、作用对象和工具计入范围。"
         contextLink={{
           to: '/civs',
           icon: 'shield',
           label: '浏览全部文明',
-          count: `${__CATALOG_COUNTS__.civs} 个`,
         }}
       />
       {noticeText && (
@@ -292,23 +302,10 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
               ]}
             />
           </div>
-          <span id="bcnt" className="note" tabIndex={-1} aria-live="polite">
-            {filtering ? (
-              <>
-                <span className="num nw">
-                  {matched.length} / {ALL.length} 条
-                </span>
-                {' · '}
-                <span className="num nw">{groups.length} 个文明</span>
-              </>
-            ) : (
-              <>
-                <span className="num nw">{ALL.length} 条</span>
-                {' · '}
-                <span className="num nw">{civs.length} 个文明</span>
-              </>
-            )}
-          </span>
+        </div>
+        <div className="bon-result-row">
+          <CatalogResultCount id="bcnt" tabIndex={-1} state={resultState} />
+          <span className="bon-result-scope">1v1 口径</span>
         </div>
       </div>
       {groups.length === 0 ? (

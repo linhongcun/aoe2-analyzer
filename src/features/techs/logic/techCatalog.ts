@@ -7,7 +7,7 @@ import { filterTechList, techBuildingOptions } from '../components/techQuery';
 export type TechSort = 'default' | 'time' | 'civs';
 
 export const TECH_SORT_OPTIONS: readonly EntitySortOption<TechSort>[] = [
-  { value: 'default', label: '默认', ariaLabel: '默认排序' },
+  { value: 'default', label: '默认', ariaLabel: '默认排序：按首发版本顺序' },
   { value: 'time', label: '按研究时间', ariaLabel: '按研究时间：研究时间从短到长' },
   { value: 'civs', label: '按可用文明', ariaLabel: '按可用文明：可研究文明从多到少' },
 ];

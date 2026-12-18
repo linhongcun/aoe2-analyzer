@@ -12,9 +12,9 @@ test('从骑士(41)加血统(31)选柏柏尔切排序视图、筛失切中国、
 
   // 骑士 41 -> 加血统 31（含柏柏尔/中国/马扎尔，不含法兰克/孟加拉）
   await toggleQuickReq(page, '骑士');
-  await expect(page.locator('#cnt')).toHaveText('41 / 56');
+  await expect(page.locator('#cnt')).toHaveText('41 / 56 个文明');
   await toggleQuickReq(page, '血统');
-  await expect(page.locator('#cnt')).toHaveText('31 / 56');
+  await expect(page.locator('#cnt')).toHaveText('31 / 56 个文明');
   const ids = await page.locator('#grid > .card').evaluateAll((els) => els.map((e) => e.getAttribute('data-civ')));
   expect(ids).toEqual(expect.arrayContaining(['Berbers', 'Chinese', 'Magyars']));
   expect(ids).not.toContain('Franks');
@@ -37,7 +37,7 @@ test('从骑士(41)加血统(31)选柏柏尔切排序视图、筛失切中国、
   // 搜中国仅剩 1 项：桌面自动切至中国，详情/两工具/科技全部指向中国，零柏柏尔/土堡残留
   const search = page.getByRole('searchbox', { name: '搜索文明', exact: true });
   await search.fill('中国');
-  await expect(page.locator('#cnt')).toHaveText('1 / 56');
+  await expect(page.locator('#cnt')).toHaveText('1 / 56 个文明');
   await expect(page.locator('#grid .card')).toHaveCount(1);
   await expect(preview).toContainText('中国');
   await expect(preview).toContainText('长城');
@@ -50,7 +50,7 @@ test('从骑士(41)加血统(31)选柏柏尔切排序视图、筛失切中国、
 
   // 不经零结果直接清空筛选：中国仍在结果集内，保留选中中国
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
-  await expect(page.locator('#cnt')).toHaveText('56 / 56');
+  await expect(page.locator('#cnt')).toHaveText('共 56 个文明');
   await expect(preview).toContainText('中国');
 
   // 切至按定位排序后在网格与紧凑双视图分别筛空：撤除所有旧详情/工具链接，键盘 Tab 无法触达旧入口
@@ -58,7 +58,7 @@ test('从骑士(41)加血统(31)选柏柏尔切排序视图、筛失切中国、
   for (const viewLabel of ['网格', '紧凑'] as const) {
     await page.getByRole('button', { name: viewLabel, exact: true }).click();
     await search.fill('xxxz0zxx');
-    await expect(page.locator('#cnt')).toHaveText('0 / 56');
+    await expect(page.locator('#cnt')).toHaveText('0 / 56 个文明');
     await expect(page.getByTestId('civ-empty')).toBeVisible();
     await expect(preview).toBeHidden();
     await expect(page.locator('#civ-preview a[href], #civ-preview button')).toHaveCount(0);
@@ -69,7 +69,7 @@ test('从骑士(41)加血统(31)选柏柏尔切排序视图、筛失切中国、
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => document.activeElement?.closest('#civ-preview') !== null)).toBe(false);
     await emptyReset.click();
-    await expect(page.locator('#cnt')).toHaveText('56 / 56');
+    await expect(page.locator('#cnt')).toHaveText('共 56 个文明');
     // 清空后保持按定位排序，桌面首项为孟加拉
     await expect(page.locator('#grid > .card').first()).toHaveAttribute('data-civ', 'Bengalis');
     await expect(preview).toContainText('孟加拉');
@@ -94,7 +94,7 @@ test('输入法组词、候选别名和尚、静态分享复开、无效排序�
     setter.call(inp, 'falan');
     inp.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true, data: 'falan' }));
   });
-  await expect(page.locator('#cnt')).toHaveText('56 / 56');
+  await expect(page.locator('#cnt')).toHaveText('共 56 个文明');
   await expect(page).not.toHaveURL(/[?&]q=/);
   await page.evaluate(() => {
     const inp = document.getElementById('q') as HTMLInputElement;
@@ -102,7 +102,7 @@ test('输入法组词、候选别名和尚、静态分享复开、无效排序�
     setter.call(inp, '法兰克');
     inp.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '法兰克' }));
   });
-  await expect(page.locator('#cnt')).toHaveText('1 / 56');
+  await expect(page.locator('#cnt')).toHaveText('1 / 56 个文明');
   await expect(page.locator('#grid .card').first()).toHaveAttribute('data-civ', 'Franks');
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
 
@@ -156,14 +156,14 @@ test('输入法组词、候选别名和尚、静态分享复开、无效排序�
   await expect(page.locator('#civ-preview a[href], #civ-preview button')).toHaveCount(0);
   await expect(page.locator('.civ-copy-filter .detail-copy-button')).toBeDisabled();
   await page.getByRole('button', { name: '移除无效条件 1', exact: true }).click();
-  await expect(page.locator('#cnt')).toHaveText('41 / 56');
+  await expect(page.locator('#cnt')).toHaveText('41 / 56 个文明');
   await expect(page.locator('.civ-copy-filter .detail-copy-button')).toBeEnabled();
 });
 
 test('手机 390 紧凑中段马扎尔：两种详情入口 × 站内返回与浏览器后退均精确保位与回焦（#2238）', async ({ page, openHash }) => {
   await openHash('/civs?req=u%3A38%2Ct%3A435', { ready: '#grid .card', viewport: { width: 390, height: 844 } });
   await page.getByRole('button', { name: '紧凑', exact: true }).click();
-  await expect(page.locator('#cnt')).toHaveText('31 / 56');
+  await expect(page.locator('#cnt')).toHaveText('31 / 56 个文明');
 
   const magyars = page.locator('#grid .card[data-civ="Magyars"]');
   const malians = page.locator('#grid .card[data-civ="Malians"]');
@@ -294,7 +294,7 @@ test('科技树慢载与失败重试、无必备条件时局部科技资料失�
 
   failTrees = false;
   await p1.getByTestId('requirements-error').getByRole('button', { name: '重试', exact: true }).click();
-  await expect(p1.locator('#cnt')).toHaveText('31 / 56');
+  await expect(p1.locator('#cnt')).toHaveText('31 / 56 个文明');
   await expect(p1.locator('#grid .card')).toHaveCount(31);
   await ctx1.close();
 

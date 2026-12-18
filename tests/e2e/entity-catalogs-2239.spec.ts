@@ -51,7 +51,7 @@ async function readCatalogMetrics(page: Page, grid: string, row: string) {
 test.describe('Issue #2239 单位、建筑、科技目录统一筛选、排序、速览与带参操作', () => {
   test('单位目录：163 系列、骑士排序、帝王 25->554 切档、工具直达、空集撤旧入口与双种回程', async ({ page, openHash }) => {
     await openHash('/units', { ready: '#ugrid .unit-row', viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('#ucnt')).toHaveText('163 / 163');
+    await expect(page.locator('#ucnt')).toHaveText('共 163 个系列');
     await expect(page.locator('#unit-preview')).toBeVisible();
 
     // 搜骑士 -> 默认 38,283,569,25 -> 按生命 569,283,38,25 -> 按总价 25,38,283,569
@@ -104,10 +104,10 @@ test.describe('Issue #2239 单位、建筑、科技目录统一筛选、排序�
 
     // 切黑暗时代归零 -> 立即卸载旧速览和旧链接 -> 清空恢复 163
     await page.locator('#units .unit-filters-secondary [role="radio"]', { hasText: '黑暗' }).click();
-    await expect(page.locator('#ucnt')).toHaveText('0 / 163');
+    await expect(page.locator('#ucnt')).toHaveText('0 / 163 个系列');
     await expect(page.locator('#unit-preview')).toHaveCount(0);
     await page.getByTestId('units-empty').getByRole('button', { name: '清空筛选' }).click();
-    await expect(page.locator('#ucnt')).toHaveText('163 / 163');
+    await expect(page.locator('#ucnt')).toHaveText('共 163 个系列');
 
     // 深链重开 + 站内返回与浏览器后退（含短页触底完整露出与焦点恢复）
     await openHash('/units?q=%E9%AA%91%E5%A3%AB&age=3&sort=cost', { ready: '#ugrid .unit-row', viewport: { width: 1280, height: 900 } });
@@ -172,7 +172,7 @@ test.describe('Issue #2239 单位、建筑、科技目录统一筛选、排序�
     await expect(page.getByTestId('ec-invalid-chip')).toContainText('主研究建筑无效 · 50');
     await expect(page.locator('#tech-preview')).toHaveCount(0);
     await page.getByRole('button', { name: '移除主研究建筑', exact: true }).click();
-    await expect(page.locator('#tcnt')).toHaveText('199 / 199 项科技');
+    await expect(page.locator('#tcnt')).toHaveText('共 199 项科技');
 
     // 伐木场 562 按时长排序：202(25s), 203(50s), 221(100s)
     await openHash('/techs?building=562&sort=time', { ready: '#tgrid .tech-row', viewport: { width: 1280, height: 900 } });
