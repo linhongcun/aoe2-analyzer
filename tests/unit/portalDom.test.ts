@@ -203,6 +203,25 @@ describe('portalDom 恢复终态', () => {
     expect(pageReadyForRestore(recordFor('/formations?civ=Britons'), main as unknown as HTMLElement)).toBe(false);
   });
 
+  it('阵容成功态不依赖 tablist，有无无关 tablist 均判定就绪', () => {
+    const panel = el(main, 'section', { 'data-testid': 'formation-route-panel' });
+    el(panel, 'div', { id: 'formation-britons-halberdier-arbalest' });
+    expect(
+      pageReadyForRestore(
+        recordFor('/formations?civ=Britons&age=4&route=britons-halberdier-arbalest'),
+        main as unknown as HTMLElement,
+      ),
+    ).toBe(true);
+
+    el(main, 'div', { role: 'tablist' });
+    expect(
+      pageReadyForRestore(
+        recordFor('/formations?civ=Britons&age=4&route=britons-halberdier-arbalest'),
+        main as unknown as HTMLElement,
+      ),
+    ).toBe(true);
+  });
+
   it('沙盘 data-sandbox-replay-state=error 是失败终态', () => {
     const root = el(main, 'div', { 'data-sandbox-replay-state': 'error' });
     el(root, 'button', {}, '重试');

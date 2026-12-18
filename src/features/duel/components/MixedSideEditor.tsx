@@ -99,6 +99,7 @@ export function MixedSideEditor({
   techAnalysis,
   techObjectHint,
   modeMemory,
+  pending = false,
   onChange,
 }: {
   side: 'a' | 'b';
@@ -114,6 +115,7 @@ export function MixedSideEditor({
   techAnalysis?: MixedTechIssueAnalysis;
   techObjectHint?: string | null;
   modeMemory?: DuelModeMemory;
+  pending?: boolean;
   onChange: (next: MixedSideInput, announcement?: string, opts?: { preserveSeed?: boolean }) => void;
 }) {
   const prefix = `mix-${side}`,
@@ -237,7 +239,7 @@ export function MixedSideEditor({
             compactTrigger
             onChange={(civ) => emitChange({ ...input, civ })}
           />
-          {fieldErrors('civ')}
+          {!pending && fieldErrors('civ')}
         </div>
         <div>
           <label htmlFor={`${prefix}-age`}>本方共用时代</label>
@@ -284,7 +286,7 @@ export function MixedSideEditor({
           </p>
         ))}
       <div id={`${prefix}-rows`} tabIndex={-1}>
-        {fieldErrors('rows')}
+        {!pending && fieldErrors('rows')}
         {input.rows.map((row, i) => (
           <MixedRowCard
             key={i}
@@ -319,7 +321,7 @@ export function MixedSideEditor({
           />
         ))}
       </div>
-      {!input.rows.length && (
+      {!pending && !input.rows.length && (
         <p className="mix-info">
           {hasBuildings
             ? '当前为纯建筑守波配置（0 行野战兵）；如需野战协同可点击下方「添加兵种」。'
@@ -450,7 +452,7 @@ export function MixedSideEditor({
           </div>
           <MixedTeamChecklist prefix={prefix} label={label} own={ownTeam} />
         </details>
-        <MixedTrainingAction side={side} input={input} transfer={transfer} focusField={focusField} />
+        <MixedTrainingAction side={side} input={input} transfer={transfer} focusField={focusField} pending={pending} />
       </div>
     </section>
   );

@@ -8,6 +8,7 @@ import type { FormationGuidance, FormationReadiness } from './formationEconomics
 import type { Trees } from './types';
 import { unitAvailable } from './unitAvailability';
 import type { ImperialGoldTierId } from './formationBatchAlloc';
+import { TREBUCHET_UNIT_ID } from './gameIds';
 
 export type {
   BatchCostTechOption,
@@ -30,10 +31,10 @@ export type {
   ProductionRowSiteInfo,
 } from './formationBatchActions';
 export type {
-  ImperialGoldTierCardState,
+  FormalLineupOption,
   ImperialGoldTierId,
+  ImperialGoldTierSlot,
   ImperialGoldTiersProjection,
-  LowTierGoldWarning,
 } from './formationGoldTiers';
 export type {
   FormationGuidance,
@@ -44,21 +45,6 @@ export type {
   FormationReadinessQueue,
   FormationReadinessView,
 } from './formationEconomics';
-export type {
-  CivFormationCountersData,
-  CounterMatchInput,
-  CounterMatchResult,
-  CounterProposalSpec,
-  DeclaredTechExceptionSpec,
-  DirectedActionSelection,
-  DirectedDuelResult,
-  DirectedFormationProjection,
-  EffectiveEnemySide,
-  OptionalFieldDropSpec,
-  ResolvedCounterProposal,
-  SingleThreatOverride,
-  SpecificMatchupRule,
-} from './formationCounters';
 
 export type FormationGoldTierGapKind = 'natural-gap' | 'not-curated';
 export interface FormationGoldTierGap {
@@ -208,7 +194,7 @@ function actionHint(route: CivFormationRoute, combatCount: number, selectedGroup
 }
 
 function combatLineup(ids: readonly number[]): number[] {
-  const withoutTrebuchet = ids.filter((id) => id !== 331);
+  const withoutTrebuchet = ids.filter((id) => id !== TREBUCHET_UNIT_ID);
   return withoutTrebuchet.length ? withoutTrebuchet : [...ids];
 }
 
@@ -217,7 +203,7 @@ function routeGuidance(civ: string, route: CivFormationRoute): FormationGuidance
   const zh = civByEn(civ)?.zh ?? civ;
   const issue = route.reviewIssue ?? playbook?.reviewIssue ?? 2176;
   return {
-    when: route.when ?? playbook?.when ?? '先确认当前资源、生产建筑与敌军组成，再按本路线投入。',
+    when: route.when ?? playbook?.when ?? '先确认当前资源和生产建筑，再按本路线投入。',
     keepOrStop: route.keepOrStop ?? playbook?.keepOrStop ?? '保留仍能作战的旧兵，停止补给无法升级或不合战局的分线。',
     nextLabel: route.age === 2 ? '到城堡时代后' : route.age === 3 ? '到帝王时代后' : '换兵前再看',
     next: route.next ?? playbook?.next ?? '升级或换兵前重新核对时代、科技、建筑与持续供给。',
@@ -381,7 +367,7 @@ export async function projectFormationRoute(
   return createProjector(civ, catalog, mod)(route, options.groupIndex ?? pick.groupIndex);
 }
 
-/** Independent readiness entry for future directed-enemy work; it never falls back to partial lineups. */
+/** Independent readiness entry; it never falls back to partial lineups. */
 export async function projectFormationReadiness(
   civ: string,
   age: 2 | 3 | 4,
@@ -419,52 +405,45 @@ export async function projectFormationReadiness(
   });
 }
 
-/** 统一异步投影入口：将对敌匹配、同兵量比价与三工具定向实算保持在 civFormations 唯一动态分包子树内。 */
-export async function projectFormationWithEnemy(
+/** 统一无敌情异步投影入口：将同兵量比价、黄金档位、换搭配与三工具直达保持在 civFormations 唯一动态分包子树内。 */
+export async function projectFormationBundle(
   civ: string,
   route: CivFormationRoute,
   catalog: FormationCatalog,
   options: {
-    pick?: string | readonly number[] | null;
-    groupIndex?: number;
-    enemy?: import('./formationEnemyCatalog').EnemyIntel;
-    enemySyntaxError?: string | null;
-    actionSyntaxError?: string | null;
-    selection?: import('./formationCounters').DirectedActionSelection;
-    batchQuery?: import('./formationBatchRoute').FormationBatchQuery;
-    queueQuery?: import('./formationBatchRoute').FormationQueueQuery;
-    includeBatch?: boolean;
+    readonly pick?: string | readonly number[] | null;
+    readonly groupIndex?: number;
+    readonly batchQuery?: import('./formationBatchRoute').FormationBatchQuery;
+    readonly queueQuery?: import('./formationBatchRoute').FormationQueueQuery;
   } = {},
 ): Promise<{
   readonly view: FormationRouteView;
-  readonly directed: import('./formationCounters').DirectedFormationProjection;
-  readonly batch?: import('./formationBatchActions').FormationBatchProjection;
+  readonly batch: import('./formationBatchActions').FormationBatchProjection;
 } | null> {
-  const view = await projectFormationRoute(civ, route, catalog, { pick: options.pick, groupIndex: options.groupIndex });
-  if (!view) return null;
-  const { projectDirectedFormationActions } = await import('./formationCounters');
-  const directed = projectDirectedFormationActions({
-    view,
-    ourCiv: civ,
-    enemy: options.enemy ?? { mode: 'none' },
-    enemySyntaxError: options.enemySyntaxError ?? null,
-    actionSyntaxError: options.actionSyntaxError ?? null,
-    selection: options.selection ?? {},
+  const pick =
+    typeof options.pick === 'string' || options.pick == null
+      ? resolveFormationPick(route, options.pick ?? null)
+      : resolveFormationPick(route, options.pick);
+  if (!pick.ok) return null;
+  const selectedGroupIndex = options.groupIndex ?? pick.groupIndex;
+  const mod = await loadProjectorModules();
+  const view = createProjector(civ, catalog, mod)(route, selectedGroupIndex);
+  const group = route.units.choices?.[selectedGroupIndex];
+  const activePick = selectedGroupIndex > 0 && group ? group.join('.') : '';
+  const effectiveUnitIds = unique([...route.units.core, ...(group ?? route.units.choices?.[0] ?? [])]);
+  const { projectFormationBatch } = await import('./formationBatchActions');
+  const batch = projectFormationBatch({
+    civ,
+    route,
+    effectiveUnitIds,
+    activePick,
     catalog,
+    batchQuery: options.batchQuery,
+    queueQuery: options.queueQuery,
+    ageRoutes: formationRoutesForAge(civ, route.age),
+    goldTierGaps: formationGoldTierGapsFor(civ),
   });
-  if (options.includeBatch || options.batchQuery !== undefined || options.queueQuery !== undefined) {
-    const { projectFormationBatch } = await import('./formationBatchActions');
-    const batch = projectFormationBatch({
-      directed,
-      catalog,
-      batchQuery: options.batchQuery,
-      queueQuery: options.queueQuery,
-      imperialRoutes: formationRoutesForAge(civ, 4),
-      goldTierGaps: formationGoldTierGapsFor(civ),
-    });
-    return { view, directed, batch };
-  }
-  return { view, directed };
+  return { view, batch };
 }
 
 /** Project default first-group routes. Heavy calculators stay behind dynamic imports. */

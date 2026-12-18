@@ -1,89 +1,72 @@
-import type { ReactNode, RefObject } from 'react';
+import type { FormalLineupOption } from '../../../domain/civFormations';
+import type { useFormationGoldSlider } from '../logic/useFormationGoldSlider';
 import type { useFormationsBatchControls } from '../logic/useFormationsBatchControls';
-import type { useFormationsEnemyControls } from '../logic/useFormationsEnemyControls';
-import type { useFormationGoldTierSwitch } from '../logic/useFormationGoldTierSwitch';
 import type { FormationAge } from '../logic/useFormationsOrigin';
 import type { useFormationsProjection } from '../logic/useFormationsProjection';
-import { FormationAgeNotice } from './FormationAgeNotice';
-import { FormationAgeStepper } from './FormationAgeStepper';
+import type { RememberEntityFn } from './FormationLineupCard';
 import { FormationRoutePanel } from './FormationRoutePanel';
-import { FormationCandidateSwitch, FormationRouteTabs } from './FormationRouteTabs';
 import {
   CandidateOnlyState,
   EmptyFormationState,
   ErrorFormationState,
-  InvalidPickState,
   InvalidAgeState,
+  InvalidCivState,
+  InvalidPickState,
   InvalidRouteState,
   LoadingFormationState,
   NoRoutesState,
-  InvalidCivState,
 } from './FormationStateCards';
-import type { RememberEntityFn } from './FormationTakeawayCard';
 
 const AGE_FULL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
 
 type Projection = ReturnType<typeof useFormationsProjection>;
-type EnemyControls = ReturnType<typeof useFormationsEnemyControls>;
 type BatchControls = ReturnType<typeof useFormationsBatchControls>;
-type GoldTierControls = ReturnType<typeof useFormationGoldTierSwitch>;
+type GoldSliderControls = ReturnType<typeof useFormationGoldSlider>;
 
 interface FormationsResultContentProps {
   readonly proj: Projection;
-  readonly editorOpen: boolean;
-  readonly adviceHeadingRef: RefObject<HTMLHeadingElement>;
-  readonly pickAnnouncement: string;
-  readonly adviceAnnouncement: string;
-  readonly batchCostOpen: boolean;
-  readonly costNotesOpen: boolean;
+  readonly detailsOpen: boolean;
   readonly invalidPickGroupNames: readonly string[];
   readonly loadingRouteHint?: string;
-  readonly ageNotice: string | null;
   readonly ageTransitionActive: boolean;
   readonly agePanelMinHeight?: number;
-  readonly onDismissAgeNotice: () => void;
+  readonly batchControls: BatchControls;
+  readonly goldSlider: GoldSliderControls;
+  readonly onPickCiv: (civEn: string) => void;
   readonly onAgeRetry: () => void;
-  readonly onBatchCostOpenChange: (open: boolean) => void;
-  readonly onCostNotesOpenChange: (open: boolean) => void;
+  readonly onDetailsOpenChange: (open: boolean) => void;
   readonly onEntityClick: RememberEntityFn;
-  readonly onSelectAge: (age: FormationAge) => void;
   readonly onRecoverAge: (age: FormationAge) => void;
-  readonly onSelectTab: (routeId: string) => void;
   readonly onSelectRecoveryRoute: (routeId: string) => void;
   readonly onResetPick: () => void;
-  readonly onSelectGroup: (groupIndex: number, unitIds: readonly number[], unitNames: string) => void;
-  readonly enemyControls: EnemyControls;
-  readonly batchControls: BatchControls;
-  readonly goldTierControls: GoldTierControls;
+  readonly onSelectGroup: (groupIndex: number, unitIds: readonly number[]) => void;
+  readonly onSelectLineupOption: (option: FormalLineupOption) => void;
+  readonly onOpenCandidate: (routeId: string) => void;
+  readonly onBackToFormal: () => void;
+  readonly onNavigateTool: (href: string, domId: string) => void;
 }
 
 export function FormationsResultContent({
   proj,
-  editorOpen,
-  adviceHeadingRef,
-  pickAnnouncement,
-  adviceAnnouncement,
-  batchCostOpen,
-  costNotesOpen,
+  detailsOpen,
   invalidPickGroupNames,
   loadingRouteHint,
-  ageNotice,
   ageTransitionActive,
   agePanelMinHeight,
-  onDismissAgeNotice,
+  batchControls,
+  goldSlider,
+  onPickCiv,
   onAgeRetry,
-  onBatchCostOpenChange,
-  onCostNotesOpenChange,
+  onDetailsOpenChange,
   onEntityClick,
-  onSelectAge,
   onRecoverAge,
-  onSelectTab,
   onSelectRecoveryRoute,
   onResetPick,
   onSelectGroup,
-  enemyControls,
-  batchControls,
-  goldTierControls,
+  onSelectLineupOption,
+  onOpenCandidate,
+  onBackToFormal,
+  onNavigateTool,
 }: FormationsResultContentProps) {
   const {
     queryState,
@@ -111,30 +94,18 @@ export function FormationsResultContent({
     displayedBundle,
   } = proj;
 
-  const withFallbackNotice = (content: ReactNode) =>
-    ageNotice ? (
-      <>
-        <FormationAgeNotice text={ageNotice} onDismiss={onDismissAgeNotice} />
-        {content}
-      </>
-    ) : (
-      content
-    );
-
-  if (queryState.kind === 'empty') return withFallbackNotice(<EmptyFormationState age={effectiveAge} />);
-  if (queryState.kind === 'invalid-civ') return withFallbackNotice(<InvalidCivState />);
-  if (ageInvalid) return withFallbackNotice(<InvalidAgeState onSelectAge={onRecoverAge} />);
+  if (queryState.kind === 'empty') return <EmptyFormationState onPickCiv={onPickCiv} />;
+  if (queryState.kind === 'invalid-civ') return <InvalidCivState onPickCiv={onPickCiv} />;
+  if (ageInvalid) return <InvalidAgeState onSelectAge={onRecoverAge} />;
   if (!activeCiv || needsCanonicalize) {
-    return withFallbackNotice(
-      activeCiv ? (
-        <LoadingFormationState civZh={activeCiv.zh} ageLabel={AGE_FULL[effectiveAge]} routeHint={loadingRouteHint} retrying={false} />
-      ) : (
-        <InvalidCivState />
-      ),
+    return activeCiv ? (
+      <LoadingFormationState civZh={activeCiv.zh} ageLabel={AGE_FULL[effectiveAge]} routeHint={loadingRouteHint} retrying={false} />
+    ) : (
+      <InvalidCivState onPickCiv={onPickCiv} />
     );
   }
   if (formationsError && !formationsPending) {
-    return withFallbackNotice(
+    return (
       <ErrorFormationState
         civEn={activeCiv.en}
         civZh={activeCiv.zh}
@@ -142,48 +113,46 @@ export function FormationsResultContent({
         routeHint={loadingRouteHint ?? activeRoute?.title}
         retrying={isRetrying}
         onRetry={handleRetry}
-      />,
+      />
     );
   }
   if (!formationsData) {
-    return withFallbackNotice(
-      <LoadingFormationState civZh={activeCiv.zh} ageLabel={AGE_FULL[effectiveAge]} routeHint={loadingRouteHint} retrying={isRetrying} />,
-    );
+    return <LoadingFormationState civZh={activeCiv.zh} ageLabel={AGE_FULL[effectiveAge]} routeHint={loadingRouteHint} retrying={isRetrying} />;
   }
-  if (!allRoutes?.length) return withFallbackNotice(<NoRoutesState civEn={activeCiv.en} civZh={activeCiv.zh} age={effectiveAge} onSelectAge={onRecoverAge} />);
+  if (!allRoutes?.length) return <NoRoutesState civEn={activeCiv.en} civZh={activeCiv.zh} age={effectiveAge} onSelectAge={onRecoverAge} />;
   if (routeInvalid) {
-    return withFallbackNotice(<InvalidRouteState civZh={activeCiv.zh} routes={allRoutes} onSelectRoute={onSelectRecoveryRoute} onSelectAge={onRecoverAge} />);
+    return <InvalidRouteState civZh={activeCiv.zh} routes={allRoutes} onSelectRoute={onSelectRecoveryRoute} onSelectAge={onRecoverAge} />;
   }
-  if (!ageRoutes.length) return withFallbackNotice(<NoRoutesState civEn={activeCiv.en} civZh={activeCiv.zh} age={effectiveAge} onSelectAge={onRecoverAge} />);
+  if (!ageRoutes.length) return <NoRoutesState civEn={activeCiv.en} civZh={activeCiv.zh} age={effectiveAge} onSelectAge={onRecoverAge} />;
   if (candidateOnly) {
-    return withFallbackNotice(
+    return (
       <CandidateOnlyState
         civZh={activeCiv.zh}
         age={effectiveAge}
         candidates={candidateRoutes}
         onSelectRoute={onSelectRecoveryRoute}
         onSelectAge={onRecoverAge}
-      />,
+      />
     );
   }
   if (activeRoute && pickInvalid) {
-    return withFallbackNotice(
+    return (
       <InvalidPickState
         route={activeRoute}
         groupNames={invalidPickGroupNames}
         onResetPick={onResetPick}
         onSelectGroup={(index) => {
           const group = activeRoute.units.choices?.[index] ?? [];
-          onSelectGroup(index, group, invalidPickGroupNames[index] ?? group.join('＋'));
+          onSelectGroup(index, group);
         }}
-      />,
+      />
     );
   }
 
   const loadOrError = Boolean((anyResourceError && !anyResourcePending) || projectionError);
   const canUseAgeShell = Boolean(ageTransitionActive && catalog && activeRoute);
   if (loadOrError && !canUseAgeShell) {
-    return withFallbackNotice(
+    return (
       <ErrorFormationState
         civEn={activeCiv.en}
         civZh={activeCiv.zh}
@@ -191,32 +160,25 @@ export function FormationsResultContent({
         routeHint={loadingRouteHint ?? activeRoute?.title}
         retrying={isRetrying}
         onRetry={handleRetry}
-      />,
+      />
     );
   }
   if (!catalog || !activeRoute) {
-    return withFallbackNotice(
-      <LoadingFormationState civZh={activeCiv.zh} ageLabel={AGE_FULL[effectiveAge]} routeHint={loadingRouteHint} retrying={isRetrying} />,
-    );
+    return <LoadingFormationState civZh={activeCiv.zh} ageLabel={AGE_FULL[effectiveAge]} routeHint={loadingRouteHint} retrying={isRetrying} />;
   }
 
   const ageMismatch = queryState.kind === 'civ' && queryState.age.kind === 'explicit' && queryState.age.age !== activeRoute.age;
-  const formalAgeRoutes = ageRoutes.filter((route) => route.candidate !== true);
-  const candidateActive = activeRoute.candidate === true;
-  const multiFormalRoute = !candidateActive && formalAgeRoutes.length > 1;
-  const formalTabs = formalAgeRoutes.map((route) => ({ id: route.id, title: route.title }));
-  const candidateTabs = candidateRoutes.map((route) => ({ id: route.id, title: route.title }));
 
   if (!displayedBundle && !canUseAgeShell) {
     return (
-      <section className="formations-result-card ds-panel" data-testid="formations-result">
+      <section className="formations-result-card" data-testid="formations-result">
         {ageMismatch && (
           <p className="formation-age-restore-note" role="status" data-testid="formation-age-restore-note">
             已按这条路线恢复到{AGE_FULL[activeRoute.age]}。复制链接会保留这个时代。
           </p>
         )}
-        <div className="formation-card formation-panel-loading" role="status">
-          正在加载当前路线…
+        <div className="formation-state-card formation-loading-card ds-panel" role="status" data-testid="formations-loading">
+          <p className="formation-state-lead">正在加载阵容…</p>
         </div>
       </section>
     );
@@ -227,18 +189,18 @@ export function FormationsResultContent({
       civEn={activeCiv.en}
       civZh={activeCiv.zh}
       ageLabel={AGE_FULL[effectiveAge]}
-      routeHint={loadingRouteHint ?? activeRoute.title}
+      routeHint={loadingRouteHint ?? activeRoute?.title}
       retrying={isRetrying}
       onRetry={onAgeRetry}
     />
   ) : !displayedBundle ? (
-    <div className="formation-card formation-panel-loading fm-age-transition-loading" role="status">
-      正在加载当前路线…
+    <div className="formation-state-card formation-loading-card fm-age-transition-loading ds-panel" role="status">
+      <p className="formation-state-lead">正在加载阵容…</p>
     </div>
   ) : null;
 
   return (
-    <section className="formations-result-card ds-panel" data-testid="formations-result">
+    <section className="formations-result-card" data-testid="formations-result">
       {ageMismatch && (
         <p className="formation-age-restore-note" role="status" data-testid="formation-age-restore-note">
           已按这条路线恢复到{AGE_FULL[activeRoute.age]}。复制链接会保留这个时代。
@@ -246,44 +208,24 @@ export function FormationsResultContent({
       )}
 
       <FormationRoutePanel
+        civ={activeCiv.en}
+        civZh={activeCiv.zh}
         route={activeRoute}
-        view={displayedBundle?.view}
-        directed={displayedBundle?.directed}
-        batch={displayedBundle?.batch}
+        bundle={displayedBundle}
+        candidateRoutes={candidateRoutes}
+        catalog={catalog}
         stateContent={stateContent}
         preserveMinHeight={agePanelMinHeight}
-        civ={activeCiv.en}
-        catalog={catalog}
-        multiRoute={multiFormalRoute}
-        showRouteTitle={formalAgeRoutes.length === 1 || candidateActive}
-        headerControls={
-          <>
-            <FormationAgeStepper key={activeCiv.en} allRoutes={allRoutes} effectiveAge={effectiveAge} catalog={catalog} onSelectAge={onSelectAge} />
-            {ageNotice && <FormationAgeNotice text={ageNotice} onDismiss={onDismissAgeNotice} />}
-            <FormationRouteTabs routes={formalTabs} activeId={activeRoute.id} onSelect={onSelectTab} />
-            <FormationCandidateSwitch
-              activeRouteId={activeRoute.id}
-              formalRoutes={formalTabs}
-              candidateRoutes={candidateTabs}
-              singleFormal={formalTabs.length === 1}
-              onSelect={onSelectTab}
-            />
-          </>
-        }
-        editorOpen={editorOpen}
         projectionPending={projectionPending}
-        adviceHeadingRef={adviceHeadingRef}
-        pickAnnouncement={pickAnnouncement}
-        adviceAnnouncement={adviceAnnouncement}
-        batchCostOpen={batchCostOpen}
-        costNotesOpen={costNotesOpen}
-        onBatchCostOpenChange={onBatchCostOpenChange}
-        onCostNotesOpenChange={onCostNotesOpenChange}
-        onEntityClick={onEntityClick}
-        onSelectGroup={onSelectGroup}
-        enemyControls={enemyControls}
+        detailsOpen={detailsOpen}
         batchControls={batchControls}
-        goldTierControls={goldTierControls}
+        goldSlider={goldSlider}
+        onDetailsOpenChange={onDetailsOpenChange}
+        onSelectLineupOption={onSelectLineupOption}
+        onOpenCandidate={onOpenCandidate}
+        onBackToFormal={onBackToFormal}
+        onNavigateTool={onNavigateTool}
+        onEntityClick={onEntityClick}
       />
     </section>
   );

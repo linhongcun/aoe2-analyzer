@@ -8,11 +8,11 @@ import { CORE } from '../../src/data/core';
 import {
   findFormationRoute,
   formationRoutesForAge,
+  projectFormationBundle,
   projectFormationRoute,
   projectFormationRoutes,
   resolveFormationPick,
   type CivFormationRoute,
-  type FormationRouteView,
 } from '../../src/domain/civFormations';
 import {
   buildFormationsSearch,
@@ -27,7 +27,7 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
 import { matchesCivToolReturn } from '../../src/features/civs/components/useCivToolReturn';
-import { describeFormationActions } from '../../src/features/formations/logic/formationActions';
+import { describeBatchFormationActions } from '../../src/features/formations/logic/formationActions';
 import { feedbackUrl } from '../../src/shared/utils/feedback';
 import { legacyFormationRoutes } from './legacyFormations';
 
@@ -116,8 +116,6 @@ describe('Formation route URL protocol & legacy redirects', () => {
   it('parses /formations query states including canonicalization and error boundaries', () => {
     const ageDefault = { kind: 'default' } as const;
     const pickDefault = { kind: 'default' } as const;
-    const enemyNone = { kind: 'none' } as const;
-    const actionDefault = { kind: 'valid', values: { tight: false, field: false } } as const;
     const batchDefault = {
       kind: 'valid',
       values: { total: 30, hasExplicitTotal: false },
@@ -139,23 +137,23 @@ describe('Formation route URL protocol & legacy redirects', () => {
 
     expect(parseFormationsQuery('?civ=armenians', civs)).toEqual({
       kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians',
-      route: { kind: 'default' }, age: ageDefault, pick: pickDefault, enemy: enemyNone, action: actionDefault, batch: batchDefault, queue: queueDefault,
+      route: { kind: 'default' }, age: ageDefault, pick: pickDefault, batch: batchDefault, queue: queueDefault,
     });
     expect(parseFormationsQuery('?civ=armenians&route=&age=3&pick=359', civs)).toEqual({
       kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=&age=3&pick=359',
-      route: { kind: 'invalid', reason: 'blank' }, age: { kind: 'explicit', age: 3 }, pick: { kind: 'explicit', raw: '359' }, enemy: enemyNone, action: actionDefault, batch: batchDefault, queue: queueDefault,
+      route: { kind: 'invalid', reason: 'blank' }, age: { kind: 'explicit', age: 3 }, pick: { kind: 'explicit', raw: '359' }, batch: batchDefault, queue: queueDefault,
     });
     expect(parseFormationsQuery('?civ=armenians&route=a&route=b', civs)).toEqual({
       kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=a&route=b',
-      route: { kind: 'invalid', reason: 'duplicate' }, age: ageDefault, pick: pickDefault, enemy: enemyNone, action: actionDefault, batch: batchDefault, queue: queueDefault,
+      route: { kind: 'invalid', reason: 'duplicate' }, age: ageDefault, pick: pickDefault, batch: batchDefault, queue: queueDefault,
     });
     expect(parseFormationsQuery('?civ=Armenians&route=armenians-composite-bowman-infantry', civs)).toEqual({
       kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&route=armenians-composite-bowman-infantry',
-      route: { kind: 'explicit', routeId: 'armenians-composite-bowman-infantry' }, age: ageDefault, pick: pickDefault, enemy: enemyNone, action: actionDefault, batch: batchDefault, queue: queueDefault,
+      route: { kind: 'explicit', routeId: 'armenians-composite-bowman-infantry' }, age: ageDefault, pick: pickDefault, batch: batchDefault, queue: queueDefault,
     });
     expect(parseFormationsQuery('?civ=Armenians&age=foo&pick=', civs)).toEqual({
       kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&age=foo&pick=',
-      route: { kind: 'default' }, age: { kind: 'invalid', reason: 'unknown' }, pick: { kind: 'invalid', reason: 'blank' }, enemy: enemyNone, action: actionDefault, batch: batchDefault, queue: queueDefault,
+      route: { kind: 'default' }, age: { kind: 'invalid', reason: 'unknown' }, pick: { kind: 'invalid', reason: 'blank' }, batch: batchDefault, queue: queueDefault,
     });
     expect(parseFormationsQuery('?civ=Armenians&pick=359&pick=567', civs)?.kind).toBe('civ');
     expect(parseFormationsQuery('?civ=Armenians&pick=359&pick=567', civs)).toMatchObject({ pick: { kind: 'invalid', reason: 'duplicate' } });
@@ -399,8 +397,7 @@ describe('Single dynamic chunk & zero heavy static dependency guards', () => {
     const formationsStatic = reachableFrom('src/features/formations/FormationsPage.tsx', staticGraph);
     const forbiddenList = [
       'src/domain/civFormations.ts', 'src/data/civFormations.ts', 'data/content/civ-formations.json',
-      'src/domain/formationCounters.ts', 'src/domain/formationCounterDerive.ts', 'src/domain/formationDirectedProjector.ts',
-      'src/data/civFormationCounters.ts', 'data/content/civ-formation-counters.json', 'src/domain/formationEconomics.ts',
+      'data/content/civ-formation-counters.json', 'src/domain/formationEconomics.ts',
       'src/domain/armyCost.ts', 'src/data/armyResearch.ts', 'src/domain/duelBudget.ts', 'src/domain/duelFighter.ts',
       'src/data/eco.ts', 'data/game/eco.json', 'src/domain/production.ts', 'src/domain/mixedFight.ts',
       'src/domain/simulator.ts', 'src/data/core.ts',
@@ -428,24 +425,40 @@ describe('Single dynamic chunk & zero heavy static dependency guards', () => {
 });
 
 describe('Formation actions description, Trebuchet 331 exceptions, partial support & choice-1 fixture', () => {
-  it('verifies all live routes and exact 7 Trebuchet 331 exceptions with zero unexpected partial warnings', async () => {
+  it('verifies all 325 live routes and exact 11 Trebuchet 331 exceptions with single-side PK links', async () => {
     const catalog = { core: CORE, trees };
     const trebuchetRoutes: string[] = [];
     for (const entry of civFormationContent) {
-      const views = await projectFormationRoutes(entry.civ, entry.routes, catalog);
-      for (const view of views) {
-        const desc = describeFormationActions(entry.civ, view, catalog);
-        expect(desc.duelHref, view.route.id).toBe(view.duelHref);
-        expect(desc.productionHref, view.route.id).toBe(view.productionHref);
-        expect(desc.partialNotes, view.route.id).toEqual([]);
-        const defaultUnits = [...new Set([...view.route.units.core, ...(view.route.units.choices?.[0] ?? [])])];
+      for (const route of entry.routes) {
+        let bundle = (await projectFormationBundle(entry.civ, route, catalog))!;
+        const requiredUnlockIds = bundle.batch.evaluation.requiredUnlocks.map((u) => u.techId);
+        if (requiredUnlockIds.length > 0) {
+          bundle = (await projectFormationBundle(entry.civ, route, catalog, {
+            batchQuery: { kind: 'valid', values: { total: 30, hasExplicitTotal: false, unlockTechIds: requiredUnlockIds } },
+          }))!;
+        }
+        const desc = describeBatchFormationActions(bundle.batch);
+        expect(bundle.batch.evaluation.pricingStatus, route.id).toBe('exact');
+        expect(desc.duelHref, route.id).toBeTruthy();
+        expect(desc.productionHref, route.id).toBeTruthy();
+        expect(desc.partialNotes, route.id).toEqual([]);
+
+        const duelParams = new URL(`https://test.local${desc.duelHref}`).searchParams;
+        expect(duelParams.has('mb'), `${route.id} omits mb`).toBe(false);
+        const decodedDuel = decodeMixedDuel(duelParams);
+        expect(decodedDuel.errors, route.id).toEqual([]);
+        expect(decodedDuel.bPending, route.id).toBe(true);
+
+        const defaultUnits = [...new Set([...route.units.core, ...(route.units.choices?.[0] ?? [])])];
         if (defaultUnits.includes(331)) {
-          trebuchetRoutes.push(view.route.id);
-          expect(desc.trebuchetNote, view.route.id).toBe('巨型投石机只带入生产，不参与本次 PK。');
-          expect(desc.duelUnitIds, view.route.id).not.toContain(331);
-          expect(desc.productionUnitIds, view.route.id).toContain(331);
+          trebuchetRoutes.push(route.id);
+          expect(bundle.batch.duel.trebuchetExcluded, route.id).toBe(true);
+          expect(desc.trebuchetNote, route.id).toBeTruthy();
+          expect(bundle.batch.duel.aFieldRows.map((r) => r.unitId), route.id).not.toContain(331);
+          expect(bundle.batch.production.rowSites.map((r) => r.unitId), route.id).toContain(331);
         } else {
-          expect(desc.trebuchetNote, view.route.id).toBeNull();
+          expect(bundle.batch.duel.trebuchetExcluded, route.id).toBe(false);
+          expect(desc.trebuchetNote, route.id).toBeNull();
         }
       }
     }
@@ -464,10 +477,10 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
     ]);
   }, 30000);
 
-  it('rejects unmodeled single-unit m=1, bare /duel, bare /production and reports partial-support reasons', async () => {
+  it('rejects unmodeled single-unit fixture and cross-age partial fixture without crashing', async () => {
     const catalog = { core: CORE, trees };
 
-    // Single-unit unmodeled route (Monk 125 -> projectFormationRoutes emits m=1)
+    // Single-unit unmodeled route (Monk 125)
     const monkRoute: CivFormationRoute = {
       id: 'fixture-monk-only',
       title: '僧侣夹具',
@@ -475,24 +488,11 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
       units: { core: [125] },
       weakness: '测试短板',
     };
-    const [monkView] = await projectFormationRoutes('Aztecs', [monkRoute], catalog);
-    expect(monkView!.duelHref).toContain('&m=1');
-    const monkActions = describeFormationActions('Aztecs', monkView!, catalog);
+    const monkBundle = (await projectFormationBundle('Aztecs', monkRoute, catalog))!;
+    const monkActions = describeBatchFormationActions(monkBundle.batch);
     expect(monkActions.duelHref).toBeUndefined();
-    expect(monkActions.duelMode).toBeNull();
-    expect(monkActions.productionHref).toBe(monkView!.productionHref);
-    expect(monkActions.partialNotes.some((n) => n.includes('单位 PK 暂不可测算') && n.includes('战斗模型不支持'))).toBe(true);
-
-    // Bare /duel and bare /production (no rows=)
-    const bareView: FormationRouteView = {
-      ...monkView!,
-      duelHref: '/duel',
-      productionHref: '/production?civ=Aztecs&age=3',
-    };
-    const bareActions = describeFormationActions('Aztecs', bareView, catalog);
-    expect(bareActions.duelHref).toBeUndefined();
-    expect(bareActions.productionHref).toBeUndefined();
-    expect(bareActions.partialNotes.some((n) => n.includes('持续生产暂不可测算') && n.includes('无对应训练建筑'))).toBe(true);
+    expect(monkActions.duelBlockedReason).toContain('战斗模型不支持');
+    expect(monkActions.productionHref).toBeTruthy();
 
     // Partial support: one available Feudal unit (4 Archer) + one Imperial-only unit (569 Paladin)
     const partialRoute: CivFormationRoute = {
@@ -502,15 +502,14 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
       units: { core: [4, 569] },
       weakness: '测试短板',
     };
-    const [partialView] = await projectFormationRoutes('Franks', [partialRoute], catalog);
-    const partialActions = describeFormationActions('Franks', partialView!, catalog);
-    expect(partialView!.unavailable).toBe(true);
-    expect(partialView!.readiness.status).toBe('unavailable');
+    const partialBundle = (await projectFormationBundle('Franks', partialRoute, catalog))!;
+    const partialActions = describeBatchFormationActions(partialBundle.batch);
+    expect(partialBundle.view.unavailable).toBe(true);
+    expect(partialBundle.view.readiness.status).toBe('unavailable');
+    expect(partialBundle.batch.evaluation.pricingStatus).toBe('unavailable');
     expect(partialActions.duelHref).toBeUndefined();
+    expect(partialActions.canOpenProductionModal).toBe(false);
     expect(partialActions.productionHref).toBeUndefined();
-    expect(partialActions.duelMode).toBeNull();
-    expect(partialActions.duelUnitIds).toEqual([]);
-    expect(partialActions.productionUnitIds).toEqual([]);
   });
 
   it('locks Armenians choice-1 default projection fixture (1802 + 359, excluding 567)', async () => {

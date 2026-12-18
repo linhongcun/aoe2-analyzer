@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import treesJson from '../../data/game/trees.json';
 import { civFormationContent } from '../../src/data/civFormations';
 import { CORE } from '../../src/data/core';
-import { projectFormationRoutes, projectFormationWithEnemy, type CivFormationRoute, type FormationRouteView } from '../../src/domain/civFormations';
+import { projectFormationRoutes, projectFormationBundle, type CivFormationRoute, type FormationRouteView } from '../../src/domain/civFormations';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { calculateProduction, decodeProduction, DEFAULT_PRODUCTION } from '../../src/domain/production';
 import type { Trees } from '../../src/domain/types';
@@ -223,7 +223,7 @@ describe('Incas imperial gold tiers and zero-gold partner choices', () => {
       ],
     });
 
-    const slingerPick = await projectFormationWithEnemy('Incas', low, catalog, { pick: '185' });
+    const slingerPick = await projectFormationBundle('Incas', low, catalog, { pick: '185' });
     const slingerInput = mixedInput(slingerPick!.view);
     expect(slingerInput.a).toMatchObject({
       civ: 'Incas',
@@ -263,7 +263,7 @@ describe('Incas imperial gold tiers and zero-gold partner choices', () => {
       { unit: 331, building: 82, count: '1' },
     ]);
 
-    const second = await projectFormationWithEnemy('Incas', balanced, catalog, { pick: '881.185.331' });
+    const second = await projectFormationBundle('Incas', balanced, catalog, { pick: '881.185.331' });
     const secondInput = mixedInput(second!.view);
     expect(secondInput.a.rows).toEqual([
       { uid: '881', qty: '10' },

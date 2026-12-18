@@ -1,5 +1,5 @@
 /**
- * 阵容推荐三处测算工具（训练总价、单位 PK、持续生产）的独立校验与 URL 构造。
+ * 阵容推荐三处测算工具（训练总价、单位 PK 单侧、持续生产）的独立校验与 URL 构造。
  * 位于 civFormations.ts 动态分包子树内，严禁被 UI 层静态导入。
  */
 import { DATA_SOURCES } from '../data/sources';
@@ -18,12 +18,15 @@ import {
   type FormationBatchEvaluation,
 } from './formationBatch';
 import type { FormationQueueQuery, FormationQueueRowSpec } from './formationBatchRoute';
-import type { DirectedFormationProjection, EffectiveEnemySide } from './formationCounters';
 import { buildBatchTrainTotalAction } from './formationBatchTrainTotal';
-import { evaluateImperialGoldTiers, evaluateLowTierGoldWarning, type ImperialGoldTiersProjection, type LowTierGoldWarning } from './formationGoldTiers';
-import { TREBUCHET_UNIT_ID } from './formationEnemyCatalog';
-import { CUMAN_MERCENARY_KIPCHAK_ID } from './gameIds';
-import { encodeMixedDuel, mixedDataVersion } from './mixedDuelParams';
+import {
+  buildFormalLineupOptions,
+  evaluateImperialGoldTiers,
+  type FormalLineupOption,
+  type ImperialGoldTiersProjection,
+} from './formationGoldTiers';
+import { CUMAN_MERCENARY_KIPCHAK_ID, TREBUCHET_UNIT_ID } from './gameIds';
+import { encodeMixedDuelPendingB, mixedDataVersion } from './mixedDuelParams';
 import { MIXED_RULE, mixedFighterError } from './mixedFight';
 import { calculateProduction, encodeProduction, freeProductionTechs, productionTechs, type ProductionConfig } from './production';
 import { baseStats, makeSimContext } from './simulator';
@@ -44,16 +47,13 @@ export interface BatchDuelAction {
   readonly aFieldRows: readonly { readonly unitId: number; readonly unitZh: string; readonly qty: number }[];
   readonly aFieldTotal: number;
   readonly aTechIds: readonly number[];
-  readonly bSide: EffectiveEnemySide | null;
   readonly trebuchetExcluded: boolean;
   readonly trebuchetQty: number;
   readonly trebuchetNote: string | null;
   readonly fastFallbackNotice: string | null;
   readonly blockedReason: string | null;
   readonly needsUnlock: boolean;
-  readonly enemyGateHint: string | null;
   readonly ourUnsupportedUnits: readonly string[];
-  readonly enemyUnsupportedUnits: readonly string[];
   readonly ourTooManyRows: boolean;
 }
 
@@ -80,9 +80,11 @@ export interface BatchProductionAction {
 }
 
 export interface FormationBatchProjection {
+  readonly displayTitle: string;
+  readonly activePick: string;
   readonly evaluation: FormationBatchEvaluation;
   readonly goldTiers: ImperialGoldTiersProjection | null;
-  readonly lowTierGoldWarning: LowTierGoldWarning;
+  readonly lineupOptions: readonly FormalLineupOption[];
   readonly trainTotal: BatchTrainTotalAction;
   readonly duel: BatchDuelAction;
   readonly production: BatchProductionAction;
@@ -126,12 +128,7 @@ export function defaultProductionQueueForUnits(
   return { rowSites, defaultQueue, buildingZhById };
 }
 
-export function buildBatchDuelAction(
-  batch: FormationBatchEvaluation,
-  directed: DirectedFormationProjection,
-  catalog: FormationCatalog,
-): BatchDuelAction {
-  const unitName = (uid: number) => catalog.core.unitById[uid]?.zh ?? `单位 ${uid}`;
+export function buildBatchDuelAction(batch: FormationBatchEvaluation, catalog: FormationCatalog): BatchDuelAction {
   const allRows = batch.rows ?? [];
   const trebRow = allRows.find((r) => r.unitId === TREBUCHET_UNIT_ID);
   const aFieldRows = allRows
@@ -144,7 +141,7 @@ export function buildBatchDuelAction(
     ? `原队 ${batch.total} 名，巨型投石机 ${trebuchetQty} 名不支持 PK。只送 ${aFieldTotal} 名野战单位，不补足。核费与生产仍保留巨投。`
     : null;
 
-  // 计算 A 方 PK 有效科技：显式战斗科技 + 对野战行适用的已选费用科技（严禁传入 unlock）
+  // 计算 A 方 PK 有效科技：仅包含对野战行适用的已选费用科技（严禁传入 unlock）
   const simCtx = makeSimContext(catalog.core.techs, catalog.trees);
   const duelEligibleCostIds: number[] = [];
   if (batch.activeCostTechIds.length > 0 && aFieldRows.length > 0) {
@@ -160,35 +157,30 @@ export function buildBatchDuelAction(
       if (eligibleSet.has(tid)) duelEligibleCostIds.push(tid);
     }
   }
-  const aTechIds = [...new Set([...(directed.adjustmentError ? [] : directed.activeTechIds), ...duelEligibleCostIds])].sort((a, b) => a - b);
-  const bSide = directed.duel.bSide;
+  const aTechIds = [...new Set(duelEligibleCostIds)].sort((a, b) => a - b);
 
   const baseResult = {
-    label: trebuchetExcluded ? '仅测野战单位' : bSide?.isExample ? '用示例试算 PK' : '带入单位 PK',
+    label: trebuchetExcluded ? '仅测野战单位' : '单位 PK',
     aFieldRows,
     aFieldTotal,
     aTechIds,
-    bSide,
     trebuchetExcluded,
     trebuchetQty,
     trebuchetNote,
     fastFallbackNotice:
       aFieldTotal > FORMATION_DUEL_SIM2D_ENTITY_CAP
-        ? `我方 ${aFieldTotal} 名，超过 ${FORMATION_DUEL_SIM2D_ENTITY_CAP} 个实体，改用快速解析。人数不变。`
+        ? '野战单位超过 120 名，单位 PK 将使用快速解析。'
         : null,
   };
 
-  // 1. 付费训练解锁未确认门控（严格优先，杜绝与上方「暂时不能训练」矛盾）
   if (batch.pricingStatus === 'unlock-required') {
     const names = batch.missingUnlocks.map((u) => u.zh).join('、');
     return {
       ...baseResult,
       href: undefined,
-      blockedReason: `需要先确认训练解锁条件（${names}）后再带入单位 PK。`,
+      blockedReason: `需先确认${names}，才能核费并带入其他工具。`,
       needsUnlock: true,
-      enemyGateHint: null,
       ourUnsupportedUnits: [],
-      enemyUnsupportedUnits: [],
       ourTooManyRows: false,
     };
   }
@@ -198,28 +190,22 @@ export function buildBatchDuelAction(
       href: undefined,
       blockedReason: batch.unavailableReason ?? '当前组合存在不可训练的兵种，暂不能带入单位 PK。',
       needsUnlock: false,
-      enemyGateHint: null,
       ourUnsupportedUnits: [],
-      enemyUnsupportedUnits: [],
       ourTooManyRows: false,
     };
   }
 
-  // 2. 链接错误、调整冲突、敌情错误或原位越界错误
-  if (batch.linkError || batch.inPlaceError || directed.enemyError || directed.adjustmentError || !batch.rows) {
+  if (batch.linkError || batch.inPlaceError || !batch.rows) {
     return {
       ...baseResult,
       href: undefined,
       blockedReason: batch.inPlaceError?.message ?? '请先更正冲突或越界参数后再带入单位 PK。',
       needsUnlock: false,
-      enemyGateHint: null,
       ourUnsupportedUnits: [],
-      enemyUnsupportedUnits: [],
       ourTooManyRows: false,
     };
   }
 
-  // 3. 我方野战单位校验
   const ourUnsupportedUnits: string[] = [];
   if (aFieldRows.length === 0) {
     ourUnsupportedUnits.push('我方没有可测的野战单位。');
@@ -236,62 +222,13 @@ export function buildBatchDuelAction(
   }
 
   const ourTooManyRows = aFieldRows.length > 3;
-
-  // 4. 敌情门槛
-  if (!bSide) {
-    let enemyGateHint = '尚未确认对手主力，暂不能定向 PK。在上方「对手主力」中填写敌情。';
-    if (directed.enemy.mode === 'kind' && directed.enemy.wing !== undefined) {
-      enemyGateHint = '只报两个大类时不配示例，请改填具体敌方兵种后再试算对战。';
-    } else if (directed.enemy.mode === 'kind' && !directed.enemy.exampleActive) {
-      enemyGateHint = '只知道对手类型。选用具名示例后才能试算。';
-    } else if (directed.enemy.mode === 'specific' && directed.enemy.partnerMode === 'unknown' && !directed.enemy.testSeenOnly) {
-      enemyGateHint = '还不清楚对手的搭档。只测所见主力会漏算搭档。';
-    }
-    return {
-      ...baseResult,
-      href: undefined,
-      blockedReason: ourTooManyRows
-        ? '野战单位超过 3 行，请先调整组合。'
-        : ourUnsupportedUnits.length > 0
-          ? ourUnsupportedUnits[0]!
-          : null,
-      needsUnlock: false,
-      enemyGateHint,
-      ourUnsupportedUnits,
-      enemyUnsupportedUnits: [],
-      ourTooManyRows,
-    };
-  }
-
-  // 5. B 方核验
-  const enemyUnsupportedUnits: string[] = [];
-  if (bSide.unitIds.length === 0 || bSide.unitIds.length > 3) {
-    enemyUnsupportedUnits.push('敌方兵种行数超出单位 PK 限制。');
-  } else {
-    for (const uid of bSide.unitIds) {
-      const unit = catalog.core.unitById[uid];
-      if (!unit || uid === CUMAN_MERCENARY_KIPCHAK_ID || !unitAvailable(catalog, bSide.civ, uid, bSide.age)) {
-        enemyUnsupportedUnits.push(`${unitName(uid)}（敌方文明或时代不可用）`);
-        continue;
-      }
-      if (uid === TREBUCHET_UNIT_ID) {
-        enemyUnsupportedUnits.push('对手有巨型投石机，无法完整带入。请核对敌情。');
-        continue;
-      }
-      const err = mixedFighterError(fighterFrom(unit, baseStats(unit)));
-      if (err !== null) enemyUnsupportedUnits.push(`${unitName(uid)}（战斗模型不支持，请核对敌情）`);
-    }
-  }
-
   if (ourTooManyRows) {
     return {
       ...baseResult,
       href: undefined,
       blockedReason: '野战单位超过 3 行，请先调整组合。',
       needsUnlock: false,
-      enemyGateHint: null,
       ourUnsupportedUnits,
-      enemyUnsupportedUnits,
       ourTooManyRows: true,
     };
   }
@@ -300,26 +237,12 @@ export function buildBatchDuelAction(
     return {
       ...baseResult,
       href: undefined,
-      blockedReason: ourUnsupportedUnits.length === 1 && aFieldRows.length === 0
-        ? ourUnsupportedUnits[0]!
-        : `单位 PK 暂不可测算：${ourUnsupportedUnits.join('、')}。`,
+      blockedReason:
+        ourUnsupportedUnits.length === 1 && aFieldRows.length === 0
+          ? ourUnsupportedUnits[0]!
+          : `单位 PK 暂不可测算：${ourUnsupportedUnits.join('、')}。`,
       needsUnlock: false,
-      enemyGateHint: null,
       ourUnsupportedUnits,
-      enemyUnsupportedUnits,
-      ourTooManyRows: false,
-    };
-  }
-
-  if (enemyUnsupportedUnits.length > 0) {
-    return {
-      ...baseResult,
-      href: undefined,
-      blockedReason: enemyUnsupportedUnits.join(' '),
-      needsUnlock: false,
-      enemyGateHint: null,
-      ourUnsupportedUnits,
-      enemyUnsupportedUnits,
       ourTooManyRows: false,
     };
   }
@@ -330,14 +253,12 @@ export function buildBatchDuelAction(
       href: undefined,
       blockedReason: '我方野战总人数须为 1–200 名。',
       needsUnlock: false,
-      enemyGateHint: null,
       ourUnsupportedUnits,
-      enemyUnsupportedUnits,
       ourTooManyRows: false,
     };
   }
 
-  const encoded = encodeMixedDuel({
+  const encoded = encodeMixedDuelPendingB({
     rule: MIXED_RULE,
     data: mixedDataVersion(DATA_SOURCES),
     a: {
@@ -346,12 +267,6 @@ export function buildBatchDuelAction(
       techs: aTechIds.map(String),
       rows: aFieldRows.map((r) => ({ uid: String(r.unitId), qty: String(r.qty) })),
     },
-    b: {
-      civ: bSide.civ,
-      age: String(bSide.age),
-      techs: [],
-      rows: bSide.unitIds.map((uid) => ({ uid: String(uid), qty: '10' })),
-    },
   });
 
   return {
@@ -359,16 +274,13 @@ export function buildBatchDuelAction(
     href: `/duel?${encoded.toString()}`,
     blockedReason: null,
     needsUnlock: false,
-    enemyGateHint: null,
     ourUnsupportedUnits: [],
-    enemyUnsupportedUnits: [],
     ourTooManyRows: false,
   };
 }
 
 export function buildBatchProductionAction(
   batch: FormationBatchEvaluation,
-  directed: DirectedFormationProjection,
   catalog: FormationCatalog,
   queueQuery: FormationQueueQuery = { kind: 'default' },
 ): BatchProductionAction {
@@ -406,13 +318,12 @@ export function buildBatchProductionAction(
     needsUnlock,
   });
 
-  if (directed.adjustmentError) return baseBlocked('请先还原冲突的调整条件后再测算持续生产。');
   if (batch.linkError) return baseBlocked('请先重设损坏的链接参数后再测算持续生产。');
   if (batch.inPlaceError) return baseBlocked(batch.inPlaceError.message);
 
   if (batch.pricingStatus === 'unlock-required') {
     const names = batch.missingUnlocks.map((u) => u.zh).join('、');
-    return baseBlocked(`需要先确认训练解锁条件（${names}）后再测算持续生产。`, true);
+    return baseBlocked(`需先确认${names}，才能核费并带入其他工具。`, true);
   }
   if (batch.pricingStatus === 'unavailable') {
     return baseBlocked(batch.unavailableReason ?? '当前组合存在不可训练的兵种，暂不能测算持续生产。');
@@ -474,49 +385,60 @@ export function buildBatchProductionAction(
   };
 }
 
-/** 统一装配同兵量计费与三处测算工具投影，挂在 projectFormationWithEnemy 的返回值上。 */
+/** 统一装配同兵量计费、黄金档位、换搭配与三处测算工具投影，挂在 projectFormationBundle 的返回值上。 */
 export function projectFormationBatch({
-  directed,
+  civ,
+  route,
+  effectiveUnitIds,
+  activePick,
   catalog,
   batchQuery,
   queueQuery,
-  imperialRoutes = [],
+  ageRoutes = [],
   goldTierGaps,
 }: {
-  readonly directed: DirectedFormationProjection;
+  readonly civ: string;
+  readonly route: CivFormationRoute;
+  readonly effectiveUnitIds: readonly number[];
+  readonly activePick: string;
   readonly catalog: FormationCatalog;
   readonly batchQuery?: EvaluateFormationBatchInput['batchQuery'];
   readonly queueQuery?: FormationQueueQuery;
-  readonly imperialRoutes?: readonly CivFormationRoute[];
+  readonly ageRoutes?: readonly CivFormationRoute[];
   readonly goldTierGaps?: CivFormationContent['goldTierGaps'];
 }): FormationBatchProjection {
   const evaluation = evaluateFormationBatch({
-    civ: directed.ourCiv,
-    age: directed.ourAge,
-    effectiveOurUnits: directed.effectiveOurUnits,
+    civ,
+    age: route.age,
+    effectiveOurUnits: effectiveUnitIds,
     catalog,
     batchQuery,
-    optionalFieldDrop: directed.match?.proposal?.optionalFieldDrop,
-    adopted: directed.adopted,
-    fieldDropActive: directed.fieldDropActive,
-    batchRoleOverrides: directed.route.batchRoleOverrides,
+    batchRoleOverrides: route.batchRoleOverrides,
   });
   const goldTiers = evaluateImperialGoldTiers({
-    route: directed.route,
-    directed,
+    civ,
+    route,
+    activePick,
     evaluation,
     catalog,
-    imperialRoutes,
+    imperialRoutes: route.age === 4 ? ageRoutes : [],
     goldTierGaps,
   });
-  const lowTierGoldWarning = evaluateLowTierGoldWarning({
-    directed,
-    evaluation,
-    catalog,
-    activeTierId: goldTiers?.activeTierId ?? null,
-  });
-  const trainTotal = buildBatchTrainTotalAction(evaluation, directed);
-  const duel = buildBatchDuelAction(evaluation, directed, catalog);
-  const production = buildBatchProductionAction(evaluation, directed, catalog, queueQuery);
-  return { evaluation, goldTiers, lowTierGoldWarning, trainTotal, duel, production };
+  const lineupOptions =
+    route.candidate === true
+      ? []
+      : buildFormalLineupOptions({
+          routes: ageRoutes,
+          age: route.age,
+          tierId: route.age === 4 ? (goldTiers?.activeTierId ?? null) : null,
+          activeRouteId: route.id,
+          activePick,
+          catalog,
+        });
+  const names = effectiveUnitIds.map((uid) => catalog.core.unitById[uid]?.zh ?? `单位 ${uid}`);
+  const displayTitle = route.units.choices?.length ? names.join('＋') : route.title;
+  const trainTotal = buildBatchTrainTotalAction(evaluation);
+  const duel = buildBatchDuelAction(evaluation, catalog);
+  const production = buildBatchProductionAction(evaluation, catalog, queueQuery);
+  return { displayTitle, activePick, evaluation, goldTiers, lineupOptions, trainTotal, duel, production };
 }

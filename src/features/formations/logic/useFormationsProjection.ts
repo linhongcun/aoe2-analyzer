@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { civByEn, civs } from '../../../data';
-import type { DirectedActionSelection } from '../../../domain/civFormations';
-import type { EnemyIntel } from '../../../domain/formationEnemyCatalog';
-import { parseFormationsQuery, type FormationBatchQuery, type FormationQueueQuery } from '../../../domain/formationRoute';
 import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../../domain/formationBatchAlloc';
+import { parseFormationsQuery, type FormationBatchQuery, type FormationQueueQuery } from '../../../domain/formationRoute';
 import { useCoreTrees, useLazyResource } from '../../../shared/utils/useCoreTrees';
-import { serializeActionKey, serializeBatchKey, serializeEnemyKey, serializeQueueKey } from './formationQueryParams';
+import { serializeBatchKey, serializeQueueKey } from './formationQueryParams';
 import {
   civFormationsCache,
   clearCachedProjectedRoutes,
@@ -14,13 +12,12 @@ import {
   getLastCachedAgeBundle,
   getLastCachedRouteBundle,
   loadCivFormations,
-  projectFormationWithEnemyCached,
+  projectFormationBundleCached,
   recordLastRouteBundle,
   type ProjectedFormationBundle,
 } from './formationsLoader';
 import type { FormationAge } from './useFormationsOrigin';
 
-const NO_ENEMY: EnemyIntel = { mode: 'none' };
 const DEFAULT_BATCH_QUERY: FormationBatchQuery = {
   kind: 'valid',
   values: {
@@ -46,7 +43,7 @@ export function useFormationsProjection(search: string) {
   const queryAge = validQueryAge(queryState.age);
   const activeCivEn = queryState.kind === 'civ' ? queryState.civ : '';
   const activeCiv = activeCivEn ? civByEn(activeCivEn) : undefined;
-  const needsCanonicalize = queryState.kind === 'civ' && queryState.needsCanonicalize;
+  const needsCanonicalize = Boolean(queryState.needsCanonicalize);
   const shouldLoad = Boolean(activeCivEn && activeCiv && !needsCanonicalize && !ageInvalid);
 
   const { core: coreRes, trees: treesRes, retry: retryCoreTrees } = useCoreTrees(shouldLoad);
@@ -97,7 +94,7 @@ export function useFormationsProjection(search: string) {
     formationsData && queryState.kind === 'civ' && (queryState.route.kind === 'invalid' || (explicitRouteId !== undefined && explicitRoute === null)),
   );
 
-  const effectiveAge: FormationAge = explicitRoute?.age ?? queryAge ?? 2;
+  const effectiveAge: FormationAge = explicitRoute?.age ?? queryAge ?? 4;
   const ageRoutes = useMemo(() => (allRoutes ?? []).filter((route) => route.age === effectiveAge), [allRoutes, effectiveAge]);
   const formalRoutes = useMemo(() => ageRoutes.filter((route) => route.candidate !== true), [ageRoutes]);
   const candidateRoutes = useMemo(() => ageRoutes.filter((route) => route.candidate === true), [ageRoutes]);
@@ -116,33 +113,20 @@ export function useFormationsProjection(search: string) {
   const canonicalPick = selectedGroupIndex > 0 ? selectedGroupIds.join('.') : '';
   const rawPickForProjection = pickQuery.kind === 'explicit' ? pickQuery.raw : null;
 
-  const enemyQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.enemy : { kind: 'none' as const }), [queryState]);
-  const actionQuery = useMemo(
-    () => (queryState.kind === 'civ' ? queryState.action : { kind: 'valid' as const, values: { tight: false, field: false } }),
-    [queryState],
-  );
   const batchQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.batch : DEFAULT_BATCH_QUERY), [queryState]);
   const queueQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.queue : DEFAULT_QUEUE_QUERY), [queryState]);
-  const enemyIntel: EnemyIntel = useMemo(() => (enemyQuery.kind === 'valid' ? enemyQuery.intel : NO_ENEMY), [enemyQuery]);
-  const enemySyntaxError = enemyQuery.kind === 'invalid' ? enemyQuery.reason : null;
-  const actionSyntaxError = actionQuery.kind === 'invalid' ? actionQuery.reason : null;
-  const actionSelection: DirectedActionSelection = useMemo(() => (actionQuery.kind === 'valid' ? actionQuery.values : {}), [actionQuery]);
 
-  const enemyKey = serializeEnemyKey(enemyQuery);
-  const actionKey = serializeActionKey(actionQuery);
   const batchKey = serializeBatchKey(batchQuery);
   const queueKey = serializeQueueKey(queueQuery);
   const projectionKey =
-    activeRoute && !pickInvalid
-      ? formationProjectionKey(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, enemyKey, actionKey, batchKey, queueKey)
-      : '';
+    activeRoute && !pickInvalid ? formationProjectionKey(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, batchKey, queueKey) : '';
 
   const cachedBundle = useMemo(
     () =>
       projectionKey && catalog && activeRoute
-        ? (getCachedProjectedBundle(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, enemyKey, actionKey, catalog, batchKey, queueKey) ?? null)
+        ? (getCachedProjectedBundle(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, catalog, batchKey, queueKey) ?? null)
         : null,
-    [actionKey, activeCivEn, activeRoute, batchKey, canonicalPick, catalog, enemyKey, projectionKey, queueKey],
+    [activeCivEn, activeRoute, batchKey, canonicalPick, catalog, projectionKey, queueKey],
   );
 
   const [projection, setProjection] = useState<ProjectionState>(INITIAL_PROJECTION);
@@ -155,25 +139,13 @@ export function useFormationsProjection(search: string) {
     if (cachedBundle) return;
     let live = true;
     const seq = ++projectionSeqRef.current;
-    projectFormationWithEnemyCached(
+    projectFormationBundleCached(
       formationsData,
       activeCivEn,
       activeRoute,
       canonicalPick,
       rawPickForProjection,
-      enemyKey,
-      actionKey,
-      {
-        enemy: enemyIntel,
-        enemySyntaxError,
-        actionSyntaxError,
-        selection: actionSelection,
-        batchKey,
-        queueKey,
-        batchQuery,
-        queueQuery,
-        includeBatch: true,
-      },
+      { batchKey, queueKey, batchQuery, queueQuery },
       catalog,
     ).then(
       (bundle) => {
@@ -191,9 +163,6 @@ export function useFormationsProjection(search: string) {
       live = false;
     };
   }, [
-    actionKey,
-    actionSelection,
-    actionSyntaxError,
     activeCivEn,
     activeRoute,
     batchKey,
@@ -201,9 +170,6 @@ export function useFormationsProjection(search: string) {
     cachedBundle,
     canonicalPick,
     catalog,
-    enemyIntel,
-    enemyKey,
-    enemySyntaxError,
     formationsData,
     pickInvalid,
     projectionAttempt,
@@ -276,17 +242,14 @@ export function useFormationsProjection(search: string) {
     routeInvalid,
     effectiveAge,
     ageRoutes,
+    formalRoutes,
     candidateRoutes,
     activeRoute,
     candidateOnly,
     pickInvalid,
     canonicalPick,
-    enemyQuery,
-    actionQuery,
-    actionSelection,
     batchQuery,
     queueQuery,
-    enemyKey,
     batchKey,
     queueKey,
     activeBundle,
