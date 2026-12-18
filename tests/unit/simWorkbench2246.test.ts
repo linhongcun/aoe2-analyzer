@@ -19,6 +19,7 @@ import { SimLiveSummaryBar } from '../../src/features/simulator/components/SimLi
 import { buildSimStepDiff, type SimComparableSnapshot } from '../../src/features/simulator/components/simWorkbenchDiff';
 import { buildSelectedTechReceipt, buildSimTechGroups } from '../../src/features/simulator/components/simWorkbenchTechView';
 import { buildSimulatorDuelHref, explainUrlAdjustments, formatActiveTransitionNotice } from '../../src/features/simulator/components/simWorkbenchUrlAudit';
+import { RelicCountSelector } from '../../src/shared/ui/RelicCountSelector';
 import { ctx } from './helpers';
 
 const catalog: SimCatalogInput = {
@@ -286,5 +287,77 @@ describe('Issue 2246 科技模拟器并排工作台视图与差额模型', () =>
     );
     expect(barPaidHtml).toContain('已核小计');
     expect(barPaidHtml).toContain('220 食');
+  });
+
+  it('帝王满科技动作名、同代与跨代差额播报及圣物提示变体隔离', () => {
+    const emptyImp = mustReady('?u=38&civ=Franks&age=4&techs=');
+    const fullImp = applyWorkbenchPreset(emptyImp, 'all', catalog, ctx);
+    const fullFrom4 = applyWorkbenchPreset(emptyImp, 4, catalog, ctx);
+    expect(fullImp.age).toBe(4);
+    expect([...fullImp.sel].sort((a, b) => a - b)).toEqual([39, 67, 68, 75, 80, 81, 82]);
+    expect([...fullFrom4.sel].sort((a, b) => a - b)).toEqual([...fullImp.sel].sort((a, b) => a - b));
+
+    const sameAgeDiff = buildSimStepDiff(makeSnapshot(emptyImp), makeSnapshot(fullImp), { kind: 'preset', scope: 'all' }, CORE.techById)!;
+    const sameAgeDiff4 = buildSimStepDiff(makeSnapshot(emptyImp), makeSnapshot(fullFrom4), { kind: 'preset', scope: 4 }, CORE.techById)!;
+    expect(sameAgeDiff.actionLabel).toBe('帝王满科技');
+    expect(sameAgeDiff4.actionLabel).toBe('帝王满科技');
+    expect(sameAgeDiff.ageTransitionLabel).toBeNull();
+    expect(sameAgeDiff.announceText).toBe(
+      '本次差额：帝王满科技，攻击 10 至 14 点（本次 +4，较基础 +4），另有 4 项变化，实付 +1545 食 · +695 金，目录时长 +445 秒。',
+    );
+    expect(sameAgeDiff4.announceText).toBe(sameAgeDiff.announceText);
+
+    const castlePreset = applyWorkbenchPreset(emptyImp, 3, catalog, ctx);
+    const crossAgeDiff = buildSimStepDiff(makeSnapshot(castlePreset), makeSnapshot(fullImp), { kind: 'preset', scope: 'all' }, CORE.techById)!;
+    expect(crossAgeDiff.actionLabel).toBe('帝王满科技');
+    expect(crossAgeDiff.ageTransitionLabel).toBe('城堡 至 帝王，整套重算');
+    expect(crossAgeDiff.costDiffText).toBe('实付 +625 食 · +425 金');
+    expect(crossAgeDiff.timeDiffText).toBe('目录时长 +175 秒');
+    expect(crossAgeDiff.announceText).toBe(
+      '本次差额：帝王满科技，城堡 至 帝王，整套重算，攻击 12 至 14 点（本次 +2，较基础 +4），另有 3 项变化，实付 +625 食 · +425 金，目录时长 +175 秒。',
+    );
+
+    const repeatFullDiff = buildSimStepDiff(makeSnapshot(fullImp), makeSnapshot(fullImp), { kind: 'preset', scope: 'all' }, CORE.techById)!;
+    expect(repeatFullDiff.actionLabel).toBe('帝王满科技');
+    expect(repeatFullDiff.ageTransitionLabel).toBeNull();
+    expect(repeatFullDiff.hasChanges).toBe(false);
+
+    const darkVil = mustReady('?u=83&civ=Franks&age=1&techs=');
+    const fullVil = applyWorkbenchPreset(darkVil, 'all', catalog, ctx);
+    const darkCrossDiff = buildSimStepDiff(makeSnapshot(darkVil), makeSnapshot(fullVil), { kind: 'preset', scope: 'all' }, CORE.techById)!;
+    expect(darkCrossDiff.actionLabel).toBe('帝王满科技');
+    expect(darkCrossDiff.ageTransitionLabel).toBe('黑暗 至 帝王，整套重算');
+
+    const simHint = renderToStaticMarkup(
+      createElement(RelicCountSelector, { variant: 'sim', value: 4, maxRelics: 4, perRelicAtk: 1, maxAtk: 4, ageLocked: false, onChange: () => {} }),
+    );
+    const duelHint = renderToStaticMarkup(
+      createElement(RelicCountSelector, {
+        variant: 'duel',
+        side: 'a',
+        value: 4,
+        maxRelics: 4,
+        perRelicAtk: 1,
+        maxAtk: 4,
+        ageLocked: false,
+        onChange: () => {},
+      }),
+    );
+    const mixedHint = renderToStaticMarkup(
+      createElement(RelicCountSelector, {
+        variant: 'mixed',
+        side: 'a',
+        value: 4,
+        maxRelics: 4,
+        perRelicAtk: 1,
+        maxAtk: 4,
+        ageLocked: false,
+        matchedUnits: ['游侠'],
+        onChange: () => {},
+      }),
+    );
+    expect(simHint).toContain('（城堡时代起）。帝王满科技、时代预设和清空都不改这里。');
+    expect(duelHint).toContain('（城堡时代起）。满科技和时代预设不改这里。');
+    expect(mixedHint).toContain('；满科技不改这里。');
   });
 });

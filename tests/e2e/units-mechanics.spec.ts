@@ -51,7 +51,7 @@ test('多形态子形态解锁模拟器（#1221/#1456）与升级路线（#10/#1
   await openHash('/unit/1740?tab=sim', { ready: '#sim .simtab', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('[data-t="sim-form-banner"]')).toContainText('主动切换 · 近战模式');
   await expect(page.locator('[data-trait="blast"]')).toBeVisible();
-  await page.locator('#sim .bar').getByRole('button', { name: '满科技', exact: true }).click();
+  await page.locator('#sim .bar').getByRole('group', { name: '一键预设' }).getByRole('button', { name: '帝王满科技', exact: true }).click();
   await expect(page.locator('#sim .simtab')).toContainText('135');
   await expect(page.locator('#sim .simtab')).toContainText('16');
   await page.getByRole('radio', { name: '普通', exact: true }).click();
@@ -63,7 +63,7 @@ test('多形态子形态解锁模拟器（#1221/#1456）与升级路线（#10/#1
   await openHash('/unit/1253?tab=sim', { ready: '#sim .simtab' });
   await expect(page.locator('.ud-age-changes [data-age-before]')).toHaveText('3');
   await expect(page.locator('.ud-age-changes [data-age-after]')).toHaveText('5');
-  await page.locator('#sim .bar').getByRole('button', { name: '满科技', exact: true }).click();
+  await page.locator('#sim .bar').getByRole('group', { name: '一键预设' }).getByRole('button', { name: '帝王满科技', exact: true }).click();
   await expect(page.locator('#sim .simtab')).toContainText('50');
 
   // 升级路线：波斯重装骑士末级萨瓦尔带「波斯」标签 + 蔷琵同代参考入口
