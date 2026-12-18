@@ -151,11 +151,13 @@ test('文明目录 Direction 2 通透页头、内联快速筛选与响应式列�
   }
   await expect(page.locator('.civ-quick')).toBeHidden();
 
-  // 6. 其他目录同为无装饰图内容页头，且保留目录图标与规模统计。
+  // 6. 其他目录同为无装饰图内容页头，保留目录图标且总数收口至结果栏。
   await openHash('/units', { ready: '#ugrid .unit-row', viewport: { width: 1280, height: 900 } });
   await expect(page.locator('.cat-banner-art')).toHaveCount(0);
   await expect(page.locator('.cat-icon')).toBeVisible();
-  await expect(page.locator('.cat-banner-metric')).toContainText('个单位系列');
+  await expect(page.locator('.cat-banner-metric')).toHaveCount(0);
+  await expect(page.locator('#ucnt')).toHaveText(/^共 \d+ 个系列$/);
+  await expect(page.locator('#units .cat-result-scope')).toHaveText('按升级系列折叠计数');
 });
 
 test('文明详情页头切换、查看科技树主 CTA、大小写规范化、空态回退与情境工具入口（#77/#974/#477/#1829）', async ({ page, openHash }) => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import type { CatalogResultState } from '../../../domain/catalogResultCount';
 import { CatalogShell, useCatalogFilterFold } from '../../../shared/ui/CatalogShell';
 import { EntityStateBox } from '../../../shared/ui/EntityCatalogParts';
 import {
@@ -352,7 +353,14 @@ export default function UnitList() {
     return map;
   }, [activeEntry, activeUnit]);
 
-  const countText = corePending ? '读取中' : coreError ? '加载失败' : hasInvalidFilters ? '条件有误' : `${catalog.items.length} / ${catalog.total}`;
+  const filtered = Boolean(query.q.trim() || activeFilterCount > 0);
+  const resultState: CatalogResultState = corePending
+    ? { kind: 'status', label: '读取中' }
+    : coreError
+      ? { kind: 'status', label: '加载失败' }
+      : hasInvalidFilters
+        ? { kind: 'status', label: '条件有误' }
+        : { kind: 'count', matched: catalog.items.length, total: catalog.total, unit: '个系列', filtered };
   const hasSidePanel = isDesktop && previewOpen;
 
   return (
@@ -361,8 +369,6 @@ export default function UnitList() {
         current="units"
         title="单位"
         en="Units"
-        metricUnit="个单位系列"
-        metricNote="按升级系列折叠计数"
         description="按系列查属性、造价和训练条件。"
         toolbar={
           <UnitCatalogToolbar
@@ -371,7 +377,7 @@ export default function UnitList() {
             view={view}
             filtersOpen={filtersOpen}
             panelId={panelId}
-            countText={countText}
+            resultState={resultState}
             blockedOrLoading={blockedOrLoading}
             shareSearch={canonicalShareSearch}
             searchRef={searchRef}

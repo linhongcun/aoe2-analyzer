@@ -1,5 +1,6 @@
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { civByEn } from '../../../data';
+import type { CatalogResultState } from '../../../domain/catalogResultCount';
 import { DLCS } from '../../../domain/dlc';
 import { AGE_ZH } from '../../../domain/ratings';
 import { UNIT_ROLE_ZH, type UnitRole } from '../../../domain/unitRoles';
@@ -8,6 +9,7 @@ import {
   CatalogFilterToggle,
   CatalogHelp,
   CatalogResultBar,
+  CatalogResultCount,
   CatalogToolbar,
   CatalogViewToggle,
   type CatalogHelpItem,
@@ -33,7 +35,7 @@ const UNIT_HELP_ITEMS: readonly CatalogHelpItem[] = [
   { title: '交互说明', body: '点卡面看速览，点中英文名称进详情。' },
   {
     title: '属性口径',
-    body: '按系列计数，生命、攻击、近战护甲、穿刺护甲、射程和每批造价不含折扣。',
+    body: '按升级系列折叠计数，生命、攻击、近战护甲、穿刺护甲、射程和每批造价不含折扣。',
   },
   { title: '兵种分类', body: '兵种可交叉，骑射同时属于骑兵和弓兵。' },
   {
@@ -52,7 +54,7 @@ interface UnitCatalogToolbarProps {
   view: 'grid' | 'compact';
   filtersOpen: boolean;
   panelId: string;
-  countText: string;
+  resultState: CatalogResultState;
   blockedOrLoading: boolean;
   shareSearch: string;
   searchRef: RefObject<HTMLInputElement>;
@@ -73,7 +75,7 @@ export default function UnitCatalogToolbar({
   view,
   filtersOpen,
   panelId,
-  countText,
+  resultState,
   blockedOrLoading,
   shareSearch,
   searchRef,
@@ -243,14 +245,8 @@ export default function UnitCatalogToolbar({
       }
       resultBar={
         <CatalogResultBar
-          count={
-            <>
-              <span id="ucnt" className="cat-result-cnt num nw" role="status" aria-live="polite">
-                {countText}
-              </span>
-              {!blockedOrLoading && <span className="cat-result-unit nw">个系列</span>}
-            </>
-          }
+          count={<CatalogResultCount id="ucnt" state={resultState} />}
+          scopeNote="按升级系列折叠计数"
           help={<CatalogHelp items={UNIT_HELP_ITEMS} className="unit-help" listClassName="unit-help-list" />}
           actions={<CatalogViewToggle value={view} onChange={onChangeView} />}
           activeBar={<EntityActiveFilterBar chips={activeChips} invalidParams={invalidChipItems} onReset={onReset} />}

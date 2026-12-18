@@ -1,8 +1,10 @@
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
+import type { CatalogResultState } from '../../../domain/catalogResultCount';
 import type { RequirementContext, RequirementOption, RequirementRef } from '../../../domain/civRequirements';
 import { DLCS } from '../../../domain/dlc';
 import { TYPE_ZH } from '../../../domain/ratings';
 import type { CivType } from '../../../domain/types';
+import { CatalogResultCount } from '../../../shared/ui/CatalogShell';
 import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
 import { BROWSE_SORT_OPTIONS, requirementKindLabel, requirementToken, type BrowseFilters, type BrowseSort } from '../logic/browse';
 
@@ -19,8 +21,7 @@ interface CivFilterPanelProps {
   selected: ReadonlySet<string>;
   options: RequirementOption[];
   optionMatchesCount: number;
-  resultSummaryCount: string;
-  resultSummaryUnit: string;
+  resultSummary: CatalogResultState;
   shareSearch: string;
   shareDisabled: boolean;
   closeRef: RefObject<HTMLButtonElement>;
@@ -44,8 +45,7 @@ export default function CivFilterPanel({
   selected,
   options,
   optionMatchesCount,
-  resultSummaryCount,
-  resultSummaryUnit,
+  resultSummary,
   shareSearch,
   shareDisabled,
   closeRef,
@@ -71,8 +71,7 @@ export default function CivFilterPanel({
           <div className="civ-drawer-top">
             <div className="civ-drawer-summary ds-row-between">
               <div className="civ-drawer-count">
-                <span className="num nw">{resultSummaryCount}</span>
-                <span className="civ-drawer-unit nw">{resultSummaryUnit}</span>
+                <CatalogResultCount state={resultSummary} live={false} />
               </div>
               <CopyPageLink
                 label="复制筛选链接"

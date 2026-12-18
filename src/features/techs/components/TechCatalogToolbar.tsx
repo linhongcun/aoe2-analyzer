@@ -1,5 +1,6 @@
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import type { Core } from '../../../data';
+import type { CatalogResultState } from '../../../domain/catalogResultCount';
 import { DLCS } from '../../../domain/dlc';
 import { AGE_ZH } from '../../../domain/ratings';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
@@ -7,6 +8,7 @@ import {
   CatalogFilterToggle,
   CatalogHelp,
   CatalogResultBar,
+  CatalogResultCount,
   CatalogToolbar,
   CatalogViewToggle,
   type CatalogHelpItem,
@@ -50,7 +52,7 @@ interface TechCatalogToolbarProps {
   view: 'grid' | 'compact';
   filtersOpen: boolean;
   panelId: string;
-  countText: string;
+  resultState: CatalogResultState;
   blockedOrLoading: boolean;
   shareSearch: string;
   searchRef: RefObject<HTMLInputElement>;
@@ -74,7 +76,7 @@ export default function TechCatalogToolbar({
   view,
   filtersOpen,
   panelId,
-  countText,
+  resultState,
   blockedOrLoading,
   shareSearch,
   searchRef,
@@ -234,17 +236,8 @@ export default function TechCatalogToolbar({
       }
       resultBar={
         <CatalogResultBar
-          count={
-            <span id="tcnt" className="cat-result-cnt" role="status" aria-live="polite">
-              <span className="num nw">{countText}</span>
-              {!blockedOrLoading && (
-                <>
-                  {' '}
-                  <span className="cat-result-unit nw">项科技</span>
-                </>
-              )}
-            </span>
-          }
+          count={<CatalogResultCount id="tcnt" state={resultState} />}
+          scopeNote="默认按首发版本排序"
           help={<CatalogHelp items={TECH_HELP_ITEMS} />}
           actions={<CatalogViewToggle value={view} onChange={onChangeView} />}
           activeBar={<EntityActiveFilterBar chips={activeChips} invalidParams={invalidChipItems} onReset={onReset} />}

@@ -6,13 +6,14 @@ const paladin = units.find((u) => u.id === 569)!;
 
 test('单位目录总数、帮助口径折叠、兵种/文明/拼音筛选、精锐标记与会话保持（#14/#879/#196）', async ({ page, openHash }) => {
   await openHash('/units', { ready: '#ugrid .unit-row', viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('#ucnt')).toHaveText('163 / 163');
+  await expect(page.locator('#ucnt')).toHaveText('共 163 个系列');
 
-  // 帮助折叠口径（近战护甲/穿刺护甲、无旧称远程护甲）
+  // 帮助折叠口径（按升级系列折叠计数、近战护甲/穿刺护甲、无旧称远程护甲）
   const help = page.locator('#units .unit-help');
   await expect(help).not.toHaveAttribute('open');
   await page.locator('#units .unit-help > summary').click();
   const helpList = page.locator('#units .unit-help-list');
+  await expect(helpList).toContainText('按升级系列折叠计数');
   await expect(helpList).toContainText('近战护甲');
   await expect(helpList).toContainText('穿刺护甲');
   await expect(helpList).not.toContainText('远程护甲');
@@ -20,9 +21,9 @@ test('单位目录总数、帮助口径折叠、兵种/文明/拼音筛选、精
 
   // 兵种筛选 + 清空
   await page.locator('#urole').selectOption('cavalry');
-  await expect(page.locator('#ucnt')).toHaveText('57 / 163');
+  await expect(page.locator('#ucnt')).toHaveText('57 / 163 个系列');
   await page.getByRole('button', { name: '清空筛选', exact: true }).click();
-  await expect(page.locator('#ucnt')).toHaveText('163 / 163');
+  await expect(page.locator('#ucnt')).toHaveText('共 163 个系列');
 
   // 中文/拼音/首字母/俗称检索 + 精锐精确命中 + 空态重置
   for (const query of ['蒙古突骑', 'menggutuqi', 'mgtq']) {
@@ -38,9 +39,9 @@ test('单位目录总数、帮助口径折叠、兵种/文明/拼音筛选、精
   await expect(page.locator('#ugrid .unit-row')).toHaveAttribute('data-unit-id', '569');
   await expect(page.locator('.unit-zh')).toHaveText(paladin.zh);
   await page.locator('#uq').fill('tuqi');
-  await expect(page.locator('#ucnt')).toHaveText('0 / 163');
+  await expect(page.locator('#ucnt')).toHaveText('0 / 163 个系列');
   await page.locator('.unit-filter-empty button').click();
-  await expect(page.locator('#ucnt')).toHaveText('163 / 163');
+  await expect(page.locator('#ucnt')).toHaveText('共 163 个系列');
 
   // 选文明 Mongols -> 卡面速览不导航、名称链携带 ?civ=Mongols -> 返回目录保留筛选状态
   await pickCiv(page, '#uciv', 'Mongols');

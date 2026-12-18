@@ -766,16 +766,8 @@
 }
 #list .civ-drawer-count {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-text);
-}
-#list .civ-drawer-unit {
-  color: var(--color-muted);
-  font-size: var(--fs-sm);
-  font-weight: 400;
+  align-items: center;
+  min-width: 0;
 }
 #list .civ-drawer-sort {
   margin-bottom: 0;

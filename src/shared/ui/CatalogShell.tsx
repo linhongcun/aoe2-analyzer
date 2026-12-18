@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { isCatalogResultZero, type CatalogResultState } from '../../domain/catalogResultCount';
 import { WIKI } from '../nav/sections';
 import { CatalogMobileBar, type CatalogMobileBarConfig } from './CatalogMobileBar';
 import { Icon, type IconName } from './Icon';
@@ -13,7 +14,6 @@ interface CatalogContextLink {
   to: string;
   icon: IconName;
   label: string;
-  count: string;
 }
 
 interface CatalogShellProps {
@@ -22,15 +22,13 @@ interface CatalogShellProps {
   en: string;
   description: ReactNode;
   descriptionClassName?: string;
-  metricUnit: string;
-  metricNote: ReactNode;
-  /** 仅文明与文明加成目录传入，渲染于横幅右区指标卡旁（移动端排于指标条下方）。 */
+  /** 仅文明与文明加成目录传入，渲染于页头右区（移动端独占一行）。 */
   contextLink?: CatalogContextLink;
   /** 适用页把既有搜索/筛选/命中计数/清空/视图切换组合成插槽传入（bonuses 例外）；shell 只排版，不读取其数据。 */
   toolbar?: ReactNode;
   /** 仅 maps 窄屏详情面：保留 DOM，但 CSS 收成面包屑行。 */
   mobileDetailCrumbs?: boolean;
-  /** 窄屏（<=720px）目录工具栏离屏后的固定轻条配置（issue 2055）；未传则不启用。 */
+  /** 窄屏（<=720px）目录工具栏离屏后的固定轻条配置；未传则不启用。 */
   mobileQuickBar?: CatalogMobileBarConfig;
   /** 页头形态：默认与文明目录 clean 均为无氛围图页头；clean 保留文明目录现有紧凑排版。 */
   heroVariant?: 'banner' | 'clean';
@@ -42,8 +40,6 @@ export function CatalogShell({
   en,
   description,
   descriptionClassName,
-  metricUnit,
-  metricNote,
   contextLink,
   toolbar,
   mobileDetailCrumbs = false,
@@ -54,9 +50,6 @@ export function CatalogShell({
   const slotRef = useRef<HTMLDivElement>(null);
   const currentSection = WIKI.find((section) => section.key === current);
   if (!currentSection) throw new Error(`未知百科目录：${current}`);
-  const metricValue = __CATALOG_COUNTS__[current];
-  const showMetric = metricUnit.trim().length > 0;
-  const showBannerSide = Boolean(contextLink) || showMetric;
   const clean = heroVariant === 'clean';
   const shellClass = `catalog-shell${mobileDetailCrumbs ? ' catalog-shell--mobile-detail' : ''}${clean ? ' catalog-shell--clean' : ''}`;
 
@@ -82,22 +75,13 @@ export function CatalogShell({
               </div>
               <p className={descriptionClassName ? `note ${descriptionClassName}` : 'note'}>{description}</p>
             </div>
-            {showBannerSide && (
+            {contextLink && (
               <div className="cat-banner-side ds-row">
-                {contextLink && (
-                  <Link className="cat-context-link" to={contextLink.to}>
-                    <Icon name={contextLink.icon} className="ic cat-context-icon" />
-                    <span className="cat-context-label">{contextLink.label}</span> <span className="cat-context-count num nw">{contextLink.count}</span>
-                    <Icon name="arrow-right" className="ic cat-context-arrow" />
-                  </Link>
-                )}
-                {showMetric && (
-                  <div className="cat-banner-metric">
-                    <strong className="num nw">{metricValue}</strong>
-                    <span>{metricUnit}</span>
-                    <small>{metricNote}</small>
-                  </div>
-                )}
+                <Link className="cat-context-link" to={contextLink.to}>
+                  <Icon name={contextLink.icon} className="ic cat-context-icon" />
+                  <span className="cat-context-label">{contextLink.label}</span>
+                  <Icon name="arrow-right" className="ic cat-context-arrow" />
+                </Link>
               </div>
             )}
           </div>
@@ -178,18 +162,80 @@ export const CatalogFilterToggle = forwardRef<HTMLButtonElement, CatalogFilterTo
   );
 });
 
+interface CatalogResultCountProps {
+  id?: string;
+  state: CatalogResultState;
+  live?: boolean;
+  tabIndex?: number;
+  className?: string;
+}
+
+export function CatalogResultCount({ id, state, live = true, tabIndex, className }: CatalogResultCountProps) {
+  const zero = isCatalogResultZero(state);
+  return (
+    <span
+      id={id}
+      tabIndex={tabIndex}
+      className={cx('cat-result-cnt', state.kind === 'status' && 'is-status', className)}
+      role={live ? 'status' : undefined}
+      aria-live={live ? 'polite' : undefined}
+      aria-atomic={live ? 'true' : undefined}
+    >
+      {state.kind === 'status' ? (
+        <>
+          <span className="cat-count-status">{state.label}</span>
+          {state.detail && (
+            <>
+              {' '}
+              <span className="cat-count-status-detail">{state.detail}</span>
+            </>
+          )}
+        </>
+      ) : state.filtered ? (
+        <>
+          <strong className={cx('cat-count-main num nw', zero && 'is-zero')}>{state.matched}</strong>
+          {' / '}
+          <span className="cat-count-ref num nw">{`${state.total} ${state.unit}`}</span>
+          {state.secondary && (
+            <>
+              {' · '}
+              <span className="cat-count-extra num nw">{`${state.secondary.count} ${state.secondary.unit}`}</span>
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="cat-count-prefix nw">共</span>{' '}
+          <strong className={cx('cat-count-main num nw', zero && 'is-zero')}>{state.total}</strong>{' '}
+          <span className="cat-count-unit nw">{state.unit}</span>
+          {state.secondary && (
+            <>
+              {' · '}
+              <span className="cat-count-extra num nw">{`${state.secondary.count} ${state.secondary.unit}`}</span>
+            </>
+          )}
+        </>
+      )}
+    </span>
+  );
+}
+
 interface CatalogResultBarProps {
   count: ReactNode;
+  scopeNote?: ReactNode;
   help?: ReactNode;
   actions: ReactNode;
   activeBar?: ReactNode;
   className?: string;
 }
 
-export function CatalogResultBar({ count, help, actions, activeBar, className }: CatalogResultBarProps) {
+export function CatalogResultBar({ count, scopeNote, help, actions, activeBar, className }: CatalogResultBarProps) {
   return (
     <div className={cx('cat-result-bar', className)} data-cat-toolbar="result-bar">
-      <div className="cat-result-count">{count}</div>
+      <div className={cx('cat-result-count', Boolean(scopeNote) && 'has-scope')}>
+        {count}
+        {scopeNote && <span className="cat-result-scope">{scopeNote}</span>}
+      </div>
       <div className="cat-result-help-slot">{help}</div>
       <div className="cat-result-actions">{actions}</div>
       {activeBar}

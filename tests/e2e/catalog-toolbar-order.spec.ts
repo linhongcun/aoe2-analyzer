@@ -55,6 +55,8 @@ for (const viewport of [
         await expect(count).toBeVisible();
         await expect(count).toHaveAttribute('role', 'status');
         await expect(count).toHaveAttribute('aria-live', 'polite');
+        await expect(count).toHaveAttribute('aria-atomic', 'true');
+        await expect(count).toHaveText(/^共 \d+ (个文明|个系列|座建筑|项科技)$/);
         const { itemBox } = await expectCatalogOrder(page, item);
         await expectNoHorizontalOverflow(page, `${item.name}目录无横向滚动`);
         await expectNoWrappedNums(page, `${item.root} [data-cat-toolbar="result-bar"]`, `${item.name}结果栏数字不折行`);
@@ -121,7 +123,7 @@ test('单位筛选计数、生效摘要与清空后回焦搜索框', async ({ pa
   await active.getByRole('button', { name: '清空筛选', exact: true }).click();
   await expect(active).toHaveCount(0);
   await expect(page.locator('#uq')).toBeFocused();
-  await expect(page.locator('#ucnt')).toHaveText(/^\d+ \/ \d+$/);
+  await expect(page.locator('#ucnt')).toHaveText(/^共 \d+ 个系列$/);
 });
 
 test('建筑筛选计数、生效摘要与清空后回焦搜索框', async ({ page, openHash }) => {

@@ -930,6 +930,18 @@
   color: var(--color-on-selected);
 }
 
+/* 三实体桌面视图按钮实体 44px 连续命中区，与手机及文明一致 */
+@media (min-width: 721px) {
+  .ec-catalog-pane [data-cat-toolbar='result-bar'] .cat-view-toggle button {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .ec-catalog-pane [data-cat-toolbar='result-bar'] .cat-view-toggle button::after {
+    inset: 0;
+  }
+}
+
 /* 移动端响应式与防空洞规则 */
 @media (max-width: 720px) {
   .ec-catalog-pane .catalog-shell {
