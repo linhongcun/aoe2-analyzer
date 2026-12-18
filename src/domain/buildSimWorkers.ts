@@ -438,6 +438,7 @@ export function createWorkerPool(
     resumeWoodZoneFromMuleRelocate: (campId: number): number => {
       const n = resumeWoodZoneFromMuleRelocateInPool(workers, campId, sched);
       slotDirtyMask |= 1 << WOOD_IDX;
+      ensureCampSlotsSynced('wood');
       return n;
     },
     countZoneWorkers: (campId: number): number => {

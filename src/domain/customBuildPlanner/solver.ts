@@ -3,7 +3,7 @@ import { checkSemantics, checkShape, type BuildOrder } from '../buildOrder';
 import { ECO } from '../../data/eco';
 import { buildingAge, trainingUnitAge } from '../availabilityAge';
 import { productionTechAge } from '../productionTechAge';
-import { simulateBuild, type Stock, type UpgradeData } from '../buildSim';
+import { simulateBuild, type Res, type Stock, type UpgradeData } from '../buildSim';
 import { hasActiveHarassmentEvents } from '../buildHarassment';
 import { simSupport } from '../buildSimCoverage';
 import { constructionTownCenterBuildTime } from '../buildTimeFacts';
@@ -24,6 +24,7 @@ import { generateCandidatePlan } from './planGenerator';
 import { applyFeedback, evaluatePlan, initialParams, makeBlocker, mergeFoodBudget, milestonePop } from './evaluatePlan';
 import { extractFastImperialMilestones, extractFeudalTransitionMilestones, extractMarketSummary, targetAgeKey } from './evaluateAdvanced';
 
+const SOLVER_RES: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const stockClone = (x: Stock): Stock => ({ ...x });
 
 function buildRefData(ctx: CustomBuildPlannerContext, civ: string) {
@@ -134,10 +135,28 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
 
   if (goal.overrides.stoneStartVil === undefined) params.stoneStartVil += options.initialSeedOffset?.stoneStartVilDelay ?? 0;
   if (goal.overrides.goldStartVil === undefined) params.goldStartVil += options.initialSeedOffset?.goldStartVilDelay ?? 0;
+  const ovSplits = goal.overrides.phaseSplits;
+  const hasAnyPhaseSplitLock = Boolean(
+    ovSplits &&
+      (['dark', 'feudal', 'castle', 'imperial'] as const).some((phase) => {
+        const lock = ovSplits[phase];
+        return Boolean(lock && SOLVER_RES.some((r) => lock[r] !== undefined));
+      }),
+  );
   if (goal.overrides.feudalClickVils === undefined && options.initialSeedOffset?.feudalClickVilsDelta) {
-    const d = options.initialSeedOffset.feudalClickVilsDelta;
-    params.feudalClickVils = Math.min(34, params.feudalClickVils + d);
-    params.landing.wood += d;
+    const darkLock = ovSplits?.dark ?? {};
+    const feudalLock = ovSplits?.feudal ?? {};
+    const landingLock = goal.targetAge === 4 ? (ovSplits?.imperial ?? {}) : goal.targetAge === 3 ? (ovSplits?.castle ?? {}) : feudalLock;
+    const allLocked = (lock: Partial<Record<Res, number>>) => SOLVER_RES.every((r) => lock[r] !== undefined);
+    const targetRes = landingLock.wood === undefined ? 'wood' : SOLVER_RES.find((r) => landingLock[r] === undefined);
+    if (targetRes !== undefined && !allLocked(darkLock) && !(goal.targetAge >= 3 && allLocked(feudalLock))) {
+      const nextClick = Math.min(34, params.feudalClickVils + options.initialSeedOffset.feudalClickVilsDelta);
+      const actualDelta = Math.max(0, nextClick - params.feudalClickVils);
+      if (actualDelta > 0) {
+        params.feudalClickVils = nextClick;
+        params.landing[targetRes] += actualDelta;
+      }
+    }
   }
 
   const ref = buildRefData(ctx, goal.civ);
@@ -258,7 +277,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     !options.initialSeedOffset &&
     goal.targetAge === 3 &&
     goal.overrides.feudalClickVils === undefined &&
-    !goal.overrides.phaseSplits?.dark &&
+    !hasAnyPhaseSplitLock &&
     maxIterations >= 12
   ) {
     for (const delta of [1, 3]) {

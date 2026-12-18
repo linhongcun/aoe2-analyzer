@@ -2,7 +2,7 @@
  * 工人池营地槽位分流、多圈农田走距/装包速率同步与伐木骡车前移停复工纯辅助（Issue 2388）。
  * 从 buildSimWorkers 拆分出状态同步逻辑，严守前置 sched.flushWorker(w) 与防覆写 mulePrevPhase 不变量。
  */
-import { assignWorkerCampSlot, type ActiveCampZone, type CampResourceTask } from './buildSimCampSlots';
+import { assignWorkerCampSlot, campDropWalkTiles, type ActiveCampZone, type CampResourceTask } from './buildSimCampSlots';
 import { farmRingForOrdinal, type FarmRingIndex } from './buildSimFarmRings';
 import { isHarassmentLockedPhase } from './buildSimWorkerHarassment';
 import type { ScheduledWorker } from './buildSimWorkerHeap';
@@ -92,6 +92,89 @@ export function syncCampTaskSlotsForPool(
   const walkTiles = campSlots.getWalkTiles();
   const fallbackTcTiles = campSlots.getFallbackTcTiles(task);
   const speed = campSlots.getSpeed();
+
+  if (ti === WOOD_IDX && campSlots.getMuleRelocateUntil) {
+    const getUntil = campSlots.getMuleRelocateUntil;
+    const runningZones: ActiveCampZone[] = [];
+    let hasRelocatingZone = false;
+    for (let zi = 0; zi < activeZones.length; zi++) {
+      const z = activeZones[zi]!;
+      if (getUntil(z.campId) !== null) hasRelocatingZone = true;
+      else runningZones.push(z);
+    }
+    let hasPausedWorker = false;
+    for (let i = 0; i < eligible.length; i++) {
+      if (eligible[i]!.phase === WorkerPhase.MuleRelocating) {
+        hasPausedWorker = true;
+        break;
+      }
+    }
+    if (hasRelocatingZone || hasPausedWorker) {
+      const pausedCountByCampId = new Map<number, number>();
+      const activeWorkers: ScheduledWorker[] = [];
+      for (let i = 0; i < eligible.length; i++) {
+        const w = eligible[i]!;
+        if (w.phase === WorkerPhase.MuleRelocating) {
+          // 冻结并锁定前移停工者的原营地归属与占位，杜绝跨区改写与级联停工
+          const lockedCampId = w.muleRelocateCampId > 0 ? w.muleRelocateCampId : w.campId;
+          if (lockedCampId > 0) {
+            w.campId = lockedCampId;
+            pausedCountByCampId.set(lockedCampId, (pausedCountByCampId.get(lockedCampId) ?? 0) + 1);
+          }
+        } else {
+          activeWorkers.push(w);
+        }
+      }
+      if (runningZones.length > 0) {
+        for (let idx = 0; idx < activeWorkers.length; idx++) {
+          const w = activeWorkers[idx]!;
+          const slot = assignWorkerCampSlot({ task, ordinalInTask: idx, activeZones: runningZones, walkTiles, fallbackTcTiles, speed });
+          w.dropSecOverride = slot.dropSec;
+          w.fillRateOverride = undefined;
+          w.campZoneIndex = slot.zoneIndex;
+          w.campSlotRank = slot.rank;
+          w.campId = slot.campId ?? -1;
+          w.farmRing = -1;
+        }
+        return;
+      }
+      // 仅当全部木区都在前移（如单伐木骡车）时，新入木工才归属到前移车并在冻结占位后顺延秩次再安全暂停
+      const effK = activeZones.length;
+      for (let idx = 0; idx < activeWorkers.length; idx++) {
+        const w = activeWorkers[idx]!;
+        if (effK <= 0) {
+          const dTiles = Math.max(0, fallbackTcTiles);
+          w.dropSecOverride = speed > EPS ? dTiles / speed : 0;
+          w.fillRateOverride = undefined;
+          w.campZoneIndex = -1;
+          w.campSlotRank = -1;
+          w.campId = -1;
+          w.farmRing = -1;
+          continue;
+        }
+        const zone = activeZones[idx % effK]!;
+        const rank = (pausedCountByCampId.get(zone.campId) ?? 0) + Math.floor(idx / effK);
+        const dTiles = campDropWalkTiles(task, rank, walkTiles, zone.extraZoneTiles);
+        w.dropSecOverride = speed > EPS ? dTiles / speed : 0;
+        w.fillRateOverride = undefined;
+        w.campZoneIndex = zone.zoneIndex;
+        w.campSlotRank = rank;
+        w.campId = zone.campId;
+        w.farmRing = -1;
+        const until = getUntil(w.campId);
+        if (until !== null) {
+          sched.flushWorker(w);
+          w.mulePrevPhase = w.phase;
+          w.phase = WorkerPhase.MuleRelocating;
+          w.muleRelocateCampId = w.campId;
+          w.muleRelocateUntil = until;
+          sched.unschedule(w);
+        }
+      }
+      return;
+    }
+  }
+
   for (let idx = 0; idx < eligible.length; idx++) {
     const w = eligible[idx]!;
     const slot = assignWorkerCampSlot({ task, ordinalInTask: idx, activeZones, walkTiles, fallbackTcTiles, speed });
@@ -101,18 +184,6 @@ export function syncCampTaskSlotsForPool(
     w.campSlotRank = slot.rank;
     w.campId = slot.campId ?? -1;
     w.farmRing = -1;
-    // 若新出生或刚转入的木工被分配至正在骡车前移的 campId，且当前尚未停工，先 flush 再安全暂停（严禁覆写已停工者的 mulePrevPhase）
-    if (ti === WOOD_IDX && w.campId > 0 && w.phase !== WorkerPhase.MuleRelocating && campSlots.getMuleRelocateUntil) {
-      const until = campSlots.getMuleRelocateUntil(w.campId);
-      if (until !== null) {
-        sched.flushWorker(w);
-        w.mulePrevPhase = w.phase;
-        w.phase = WorkerPhase.MuleRelocating;
-        w.muleRelocateCampId = w.campId;
-        w.muleRelocateUntil = until;
-        sched.unschedule(w);
-      }
-    }
   }
 }
 

@@ -149,7 +149,8 @@ export function checkShape(bo: unknown, options: { minStartVils?: number } = {})
               !isInt(a.building) ||
               (a.count !== undefined && !isInt(a.count, 1)) ||
               (a.campTask !== undefined && (typeof a.campTask !== 'string' || !isCampAssignmentTask(a.campTask))) ||
-              (a.campRefresh !== undefined && typeof a.campRefresh !== 'boolean')
+              (a.campRefresh !== undefined && typeof a.campRefresh !== 'boolean') ||
+              (a.campRefresh === true && a.count !== undefined && a.count !== 1)
             )
               e.push(`${q} build 字段无效`);
             break;

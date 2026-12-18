@@ -1266,7 +1266,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const actionCost = (a: Action): Stock => {
     if (a.type === 'build') {
       const c = costOf('building', a.building);
-      const n = a.count ?? 1;
+      const n = a.campRefresh ? 1 : (a.count ?? 1);
       return { food: c.food * n, wood: c.wood * n, gold: c.gold * n, stone: c.stone * n };
     }
     if (a.type === 'train') return costOf('unit', a.unit);
@@ -1752,6 +1752,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
                 ? stepAllowedCampTasks[0]
                 : undefined
             : undefined;
+      const effectiveBuildCount = a.type === 'build' ? (a.campRefresh ? 1 : (a.count ?? 1)) : 1;
       const cfEntry: { stepIndex: number | null; kind: SimCashflowEventKind; meta: CashflowEventMeta } | undefined = cashflow
         ? a.type === 'build'
           ? {
@@ -1760,13 +1761,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
               meta: {
                 entityKind: 'building',
                 entityId: a.building,
-                count: a.count ?? 1,
+                count: effectiveBuildCount,
                 labelZh:
                   a.building === TC && tcBuiltCount === 0
                     ? '首座城镇中心'
                     : a.building === HOUSE_ID
-                      ? `房屋 ×${a.count ?? 1}`
-                      : `建筑 ${a.building}${(a.count ?? 1) > 1 ? ` ×${a.count}` : ''}`,
+                      ? `房屋 ×${effectiveBuildCount}`
+                      : `建筑 ${a.building}${effectiveBuildCount > 1 ? ` ×${effectiveBuildCount}` : ''}`,
                 ...(isStepCampBuild ? { campSource: 'step' as const } : {}),
                 ...(stepCampTask !== undefined ? { campTask: stepCampTask } : {}),
                 ...(stepRefreshTarget !== null
@@ -1798,7 +1799,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       payQ.shift();
       pushBlockedAnoms(p, t, true);
       if (a.type === 'build') {
-        const n = a.count ?? 1,
+        const n = effectiveBuildCount,
           bt = buildingTime(a.building);
         obsRecorder?.noteActionStarted(p.obsAction, t);
         if (a.building === TC && (tcBuiltCount > 0 || constructions.some((x) => x.building === TC))) macroLedger?.noteExtraTcStart(t);
@@ -1970,8 +1971,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
 
     if (tick % 10 === 0 && payQ.length === 0 && tcBuiltCount > 0) {
       const remainingWindowSec =
-        horizonActive && landingCapturedAt !== null && horizonLimit !== undefined
-          ? Math.max(0, horizonLimit - t)
+        horizonLimit !== undefined
+          ? horizonActive && landingCapturedAt !== null
+            ? Math.max(0, horizonLimit - t)
+            : Math.min(CAMP_PAYBACK_DEFAULTS.defaultSteadyRemainSec, Math.max(0, horizonLimit - t))
           : CAMP_PAYBACK_DEFAULTS.defaultSteadyRemainSec;
       const speed = villagerSpeed();
       const autoCandidates: Phase2AutoActionCandidate[] = [];

@@ -206,16 +206,37 @@ export interface MuleRelocateMarkerResolution {
 
 /**
  * 核对单条伐木骡车贴林前移（mule_relocate）零费标记引用：
- * 仅当账本完整、起移时刻合法且 cashflowSeq 命中真实 mule_relocate 标记事件时，才允许开放核账跳时。
+ * 仅当账本完整、起移时刻合法且 cashflowSeq 命中真实、同刻、同区、同营地且零变动的 mule_relocate 标记事件时，才允许开放核账跳时。
  */
 export function resolveMuleRelocateMarker(
-  record: { readonly startedAt: number; readonly downtimeSec: number; readonly cashflowSeq: number },
-  cfBySeq: ReadonlyMap<number, { readonly kind: SimCashflowEventKind; readonly relocateDowntimeSec?: number }>,
+  record: {
+    readonly startedAt: number;
+    readonly downtimeSec: number;
+    readonly cashflowSeq: number;
+    readonly campId?: number;
+    readonly zoneIndex?: number;
+  },
+  cfBySeq: ReadonlyMap<
+    number,
+    {
+      readonly kind: SimCashflowEventKind;
+      readonly atSec?: number;
+      readonly campId?: number;
+      readonly zoneIndex?: number;
+      readonly delta?: Readonly<Stock>;
+      readonly relocateDowntimeSec?: number;
+    }
+  >,
   ledgerComplete: boolean,
 ): MuleRelocateMarkerResolution {
   const ev = cfBySeq.get(record.cashflowSeq);
-  const validEv = Boolean(ev && ev.kind === 'mule_relocate');
+  const timeMatches = ev?.atSec === undefined || (Number.isFinite(ev.atSec) && Math.abs(ev.atSec - record.startedAt) <= 1e-6);
+  const zoneMatches = ev?.zoneIndex === undefined || record.zoneIndex === undefined || ev.zoneIndex === record.zoneIndex;
+  const campMatches = ev?.campId === undefined || record.campId === undefined || ev.campId === record.campId;
+  const zeroDelta =
+    ev?.delta === undefined || RES4_LIST.every((r) => Number.isFinite(ev.delta![r]) && Math.abs(ev.delta![r]) <= SPEND_EPS);
+  const validEv = Boolean(ev && ev.kind === 'mule_relocate' && timeMatches && zoneMatches && campMatches && zeroDelta);
   const missingRecord = !ledgerComplete || !Number.isFinite(record.startedAt) || !validEv;
-  const downtimeSec = ev?.relocateDowntimeSec ?? record.downtimeSec;
+  const downtimeSec = !missingRecord && ev?.relocateDowntimeSec !== undefined ? ev.relocateDowntimeSec : record.downtimeSec;
   return { missingRecord, downtimeSec };
 }
