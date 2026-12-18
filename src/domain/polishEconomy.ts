@@ -193,7 +193,7 @@ export function polishBuildOrder(order: BuildOrder, civ: string, eco: EcoData): 
     const actions = step.actions.map((action) => {
       if (action.type !== 'build' || !MILLS.includes(action.building)) return action;
       changed = true;
-      return { ...action, building: context.infrastructure!.folwarks[Math.min(age, 3) - 1]!.unit };
+      return { ...action, building: context.infrastructure!.folwarks[Math.min(age, 3) - 1]!.unit, campTask: action.campTask ?? 'berries' };
     });
     const note = step.note?.replace(/磨坊/g, '大庄园');
     if (note !== step.note) changed = true;

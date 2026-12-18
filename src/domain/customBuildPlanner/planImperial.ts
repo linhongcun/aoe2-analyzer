@@ -4,6 +4,7 @@ import type { EcoData } from '../buildSim';
 import { MARKET_DATA } from '../market';
 import type { BuilderPlan, NormalizedCustomBuildGoal, PlanParams } from './types';
 import { emitMarketTrades, marketStonePlan, needsMarketBuilding } from './planAdvanced';
+import { maybeEmitLandingCampExpansions, type CivCampPhysicsSnapshot } from './planCampExpansion';
 import { fitSplit, HEAVY_IDS, planHeavyReturn, RES4, resOf, splitOfAlloc } from './planHelpers';
 import type { createPlanWriter } from './planHelpers';
 
@@ -68,9 +69,23 @@ export function appendImperialStages(input: {
   needResearchTech: (id: number) => boolean;
   builderPlans: BuilderPlan[];
   deferredFeudalBuilds: { buildingId: number; count: number }[];
+  campPhysics?: CivCampPhysicsSnapshot;
 }) {
-  const { goal, params, eco, writer, castleClick, imperialClick, finalVils, freeAtCastle, freeAtImperial, needResearchTech, builderPlans, deferredFeudalBuilds } =
-    input;
+  const {
+    goal,
+    params,
+    eco,
+    writer,
+    castleClick,
+    imperialClick,
+    finalVils,
+    freeAtCastle,
+    freeAtImperial,
+    needResearchTech,
+    builderPlans,
+    deferredFeudalBuilds,
+    campPhysics,
+  } = input;
   const { alloc, builtCounts, state, addQueue, addSame, safeTransfer, addGradualFarms, campOnce } = writer;
   const freeChem = hasFreeChemistry(eco, goal.civ);
   const freeGuilds = hasFreeGuilds(eco, goal.civ);
@@ -129,7 +144,7 @@ export function appendImperialStages(input: {
     let extra: Action[] = [];
     if (now.gold < castleSplit.gold) {
       task = 'gold';
-      extra = campOnce('mining');
+      extra = campOnce('gold');
     } else if (now.wood < castleSplit.wood || instantFreeCastle) {
       task = 'wood';
     } else {
@@ -206,6 +221,15 @@ export function appendImperialStages(input: {
   } else {
     const finalMove = safeTransfer(fitSplit(state.assigned, params.landing, params.phaseSplits.imperial ?? {}), 'farm');
     if (finalMove.length) addSame('调整至帝王稳态村民分配。', finalMove);
+  }
+
+  const impLateCamps: Action[] = [
+    ...(params.landing.gold > 0 ? campOnce('gold') : []),
+    ...(params.landing.stone > 0 ? campOnce('stone') : []),
+  ];
+  if (impLateCamps.length) addSame('补建帝王矿区交存营地。', impLateCamps);
+  if (campPhysics) {
+    maybeEmitLandingCampExpansions({ goal, alloc: params.landing, estCurrentSec: 1380, physics: campPhysics, writer });
   }
 
   // 6) 首轮帝王主力训练（依赖化学的单位自动等待化学完工）

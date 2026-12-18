@@ -7,7 +7,7 @@ import { useMemo, useRef, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { BuildOrder } from '../../../domain/buildOrder';
-import type { BuildTimeline, OpeningLedgerSummary, Stock } from '../../../domain/buildSim';
+import type { BuildTimeline, OpeningLedgerSummary, Res, Stock } from '../../../domain/buildSim';
 import type { EnclosedKind } from '../../../domain/mapModelTypes';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
 import type { SandboxOrderedStepItem, SandboxStepFilter } from '../../../domain/sandboxTimelineContract';
@@ -19,9 +19,12 @@ import { AGE_FULL_ZH } from '../timelineChartModel';
 import { stepEntities, villagerGroups } from '../timelineFollowups';
 import { mmss, noteParts, prereqDetail, ROW_SEG_MAX, rowSegments, segLabel, type TimelineView } from '../timelineModel';
 import { OpeningLedgerSection } from './OpeningLedgerSection';
+import { formatAutoCampBuildingLabel, resolveAutoCampPayment } from './sandboxCashflowLabel';
 import { SandboxStepFinance } from './SandboxStepFinance';
 
 const EPS = 1e-6;
+const RES_SHORT: Readonly<Record<Res, string>> = { food: '食', wood: '木', gold: '金', stone: '石' };
+const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US');
 
 export interface SandboxStepListProps {
   readonly order: BuildOrder;
@@ -45,6 +48,7 @@ export interface SandboxStepListProps {
   readonly onFilterChange: (filter: SandboxStepFilter) => void;
   readonly onSelectStep: (stepIndex: number | null) => void;
   readonly onSeekKeepStep: (sec: number, announce: string) => void;
+  readonly onSeekFree?: (sec: number, announce: string) => void;
   readonly onCurveAnchorRelease?: () => void;
 }
 
@@ -66,6 +70,7 @@ export function SandboxStepList(props: SandboxStepListProps) {
     onFilterChange,
     onSelectStep,
     onSeekKeepStep,
+    onSeekFree,
     onCurveAnchorRelease,
   } = props;
 
@@ -386,24 +391,92 @@ export function SandboxStepList(props: SandboxStepListProps) {
         </section>
       ))}
 
-      {lastStep && effectiveEndSec > lastStep.startAtSec + EPS && (
-        <section className="sbx-tail-section" data-testid="sbx-post-steps-tail">
-          <h4>末步已开始 · 在途与延展段</h4>
-          <p className="note">
-            第 <span className="num nw">{lastStep.displayStepNo}</span> 步始于 <span className="num nw">{formatSandboxClock(lastStep.startAtSec)}</span>
-            {hasHorizonExt ? (
-              <>
-                ，实际开局落地 <span className="num nw">{formatSandboxClock(landingEndSec)}</span>，此后至{' '}
-                <span className="num nw">{formatSandboxClock(effectiveEndSec)}</span> 为延展段（继续更新生产与经济，不补造清单行）。
-              </>
-            ) : (
-              <>
-                ，至 <span className="num nw">{formatSandboxClock(effectiveEndSec)}</span> 完成剩余在途建造与训练。
-              </>
+      {lastStep && effectiveEndSec > lastStep.startAtSec + EPS && (() => {
+        const obs = timeline.observationTrace;
+        const autoCamps = (obs?.buildings ?? [])
+          .filter((b) => b.source === 'auto_camp')
+          .sort((a, b) => (a.paidAt ?? Number.POSITIVE_INFINITY) - (b.paidAt ?? Number.POSITIVE_INFINITY) || a.id - b.id);
+        const cfBySeq = new Map((obs?.cashflowEvents ?? []).map((e) => [e.seq, e]));
+        return (
+          <section className="sbx-tail-section" data-testid="sbx-post-steps-tail">
+            <h4>末步已开始 · 在途与延展段</h4>
+            <p className="note">
+              第 <span className="num nw">{lastStep.displayStepNo}</span> 步始于 <span className="num nw">{formatSandboxClock(lastStep.startAtSec)}</span>
+              {hasHorizonExt ? (
+                autoCamps.length > 0 ? (
+                  <>
+                    ，实际开局落地 <span className="num nw">{formatSandboxClock(landingEndSec)}</span>，此后至{' '}
+                    <span className="num nw">{formatSandboxClock(effectiveEndSec)}</span> 为延展段。自动增营不另编步骤。
+                  </>
+                ) : (
+                  <>
+                    ，实际开局落地 <span className="num nw">{formatSandboxClock(landingEndSec)}</span>，此后至{' '}
+                    <span className="num nw">{formatSandboxClock(effectiveEndSec)}</span> 为延展段（继续更新生产与经济，不补造清单行）。
+                  </>
+                )
+              ) : (
+                <>
+                  ，至 <span className="num nw">{formatSandboxClock(effectiveEndSec)}</span> 完成剩余在途建造与训练。
+                </>
+              )}
+            </p>
+            {autoCamps.length > 0 && (
+              <ul className="sbx-ext-camp-list" data-testid="sbx-ext-camp-list">
+                {autoCamps.map((b) => {
+                  const fullLabel = formatAutoCampBuildingLabel(b.buildingId, b.campTask, core, true);
+                  const { costs: costItems, missingRecord } = resolveAutoCampPayment(b, cfBySeq, Boolean(obs?.ledgerComplete));
+                  const paidClock = !missingRecord ? formatSandboxClock(b.paidAt!) : null;
+                  const costDesc = costItems.map((c) => `-${fmtInt(c.amount)} ${RES_SHORT[c.res]}`).join(' ');
+                  const stillBuilding = !missingRecord && (b.doneAt === null || b.doneAt > effectiveEndSec + EPS);
+                  const doneClock = !missingRecord && !stillBuilding && b.doneAt !== null ? formatSandboxClock(b.doneAt) : null;
+                  return (
+                    <li key={b.id} className="sbx-ext-camp-row" data-testid="sbx-ext-camp-row">
+                      {paidClock !== null ? (
+                        <button
+                          type="button"
+                          className="sbx-ev-time-btn num nw"
+                          data-testid="sbx-ext-camp-time-btn"
+                          aria-label={`定位至 ${paidClock} ${fullLabel}${costDesc ? ` ${costDesc}` : ''}`}
+                          onClick={() => {
+                            releaseCurveAnchor();
+                            if (onSeekFree) onSeekFree(b.paidAt!, `已定位至 ${paidClock} ${fullLabel}`);
+                            else onSeekKeepStep(b.paidAt!, `已定位至 ${paidClock} ${fullLabel}`);
+                          }}
+                        >
+                          {paidClock}
+                        </button>
+                      ) : (
+                        <span className="sbx-ext-camp-time-missing num nw">缺记录</span>
+                      )}
+                      <span className="sbx-ext-camp-label">{fullLabel}</span>
+                      {costItems.length > 0 && (
+                        <span className="sbx-ext-camp-costs">
+                          {costItems.map((c) => (
+                            <span key={c.res} className="sbx-ext-camp-cost num nw is-spend">
+                              -{fmtInt(c.amount)} {RES_SHORT[c.res]}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                      <span className="sbx-ext-camp-status">
+                        {missingRecord ? (
+                          '完工时间缺记录'
+                        ) : stillBuilding ? (
+                          '终点仍在施工'
+                        ) : (
+                          <>
+                            <span className="num nw">{doneClock}</span> 完工
+                          </>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </p>
-        </section>
-      )}
+          </section>
+        );
+      })()}
 
       <details className="tl-extra-controls">
         <summary>时间线分段、操作与村民生产</summary>

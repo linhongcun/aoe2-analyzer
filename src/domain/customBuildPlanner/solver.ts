@@ -18,7 +18,7 @@ import type {
   PlannerRunOptions,
 } from './types';
 import { validateCustomBuildGoal } from './validateGoal';
-import { computeSteadyState, farmCapacityModel, naturalFoodBudget } from './steadyState';
+import { computeSteadyState, farmCapacityModel, naturalFoodBudget, withActualLanding } from './steadyState';
 import { makeCustomSimOptions, startVillagersFor } from './planHelpers';
 import { generateCandidatePlan } from './planGenerator';
 import { applyFeedback, evaluatePlan, initialParams, makeBlocker, mergeFoodBudget, milestonePop } from './evaluatePlan';
@@ -281,7 +281,12 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const hardTimeout = Boolean(finalTimeline?.anomalies.some((a) => a.type === 'timeout'));
   const feasible =
     hasActiveHarassment || hasHorizon ? baselineFeasible && finalErrors.length === 0 && finalTimeline !== null && !hardTimeout : (evaluated?.feasible ?? false);
-  const finalSteady = hasHorizon && finalEval ? finalEval.actualSteady : (evaluated?.actualSteady ?? steady);
+  const finalSteady =
+    hasHorizon && finalEval
+      ? finalTimeline?.customTrace?.landingEffectiveCamps
+        ? withActualLanding(finalEval.actualSteady, finalEval.actualSteady.landingVillagers, finalTimeline.customTrace.landingEffectiveCamps)
+        : finalEval.actualSteady
+      : (evaluated?.actualSteady ?? steady);
   const finalBlockers = hasHorizon && baselineFeasible ? (finalEval?.blockers ?? []) : (evaluated?.blockers ?? []);
   const steadyWindowVerified =
     hasHorizon && baselineFeasible ? true : (finalTimeline?.customTrace?.slotVerifications ?? []).every((x) => x.continuous && x.maxGapSec <= 2 + 1e-9);

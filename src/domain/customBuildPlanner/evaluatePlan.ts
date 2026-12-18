@@ -173,7 +173,7 @@ export function evaluatePlan(
   const out: PlanBlocker[] = [];
   const trace = timeline.customTrace;
   const actualLanding = trace?.landingVillagers ?? { food: 0, wood: 0, gold: 0, stone: 0 };
-  const actualSteady = withActualLanding(steady, actualLanding);
+  const actualSteady = withActualLanding(steady, actualLanding, trace?.landingEffectiveCamps);
 
   // C1-C4: 严格零绕过（仅非标准开局消费扣除开场物理必然等待窗口后的有效指标，守住标准开局含中国基线）
   const isNonStandardOpening = goal.opening.config.preset !== 'standard' || goal.opening.isCustomized;

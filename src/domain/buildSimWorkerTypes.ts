@@ -56,6 +56,12 @@ export interface WorkerAgent {
   carryTaskIdx: number;
   /** 当前 carried 中采自墙内主金/次金的数量（默认 0；用于墙外三金混合背包精确拆账） */
   insideGoldCarried: number;
+  /** 一期 issue 2387：当前槽位精确单程回仓耗时（秒）；未设置或 < 0 时回退工种级标量 dropSec[ti] */
+  dropSecOverride?: number;
+  /** 一期 issue 2387：当前分配的活跃营地分区号（0-based；回 TC 或未绑定为 -1），供二期 issue 2388 林线账本消费 */
+  campZoneIndex?: number;
+  /** 一期 issue 2387：当前分配的单营地内 0-based 槽位序（回 TC 或未绑定为 -1），供 borrow 外侧工位优先借工消费 */
+  campSlotRank?: number;
 }
 
 export interface FishingShipAgent {

@@ -13,7 +13,7 @@ import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineCont
 import { StatIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
-import { formatCashflowLabel } from './sandboxCashflowLabel';
+import { formatCashflowEventLabel } from './sandboxCashflowLabel';
 import { SandboxBuildingGrid, SandboxUnitGrid, type BuildingSlot, type UnitSlot } from './SandboxBaseEntityGrid';
 import { growthActivationTenth, sandboxGrowthKeys, type SandboxGrowthDiff } from './sandboxGrowth';
 import { buildSandboxGrowthFrame, useSandboxGrowth } from './useSandboxGrowth';
@@ -134,10 +134,10 @@ export function SandboxBaseStage(props: Props) {
   const recentEvents = useMemo(() => {
     const byLabel = new Map<string, { key: string; seqs: number[]; label: string; count: number; lastSeq: number }>();
     for (const ev of base.recentKeyEvents) {
-      const formatted = formatCashflowLabel(ev.labelZh, core);
+      const formatted = formatCashflowEventLabel(ev, core, { includeCampTask: false });
       const trailingCount = /\s*×(\d+)$/.exec(formatted);
       const label = trailingCount ? formatted.slice(0, trailingCount.index) : formatted;
-      const key = `${ev.kind}|${label}`;
+      const key = `${ev.kind}|${ev.entityId ?? ''}|${ev.campTask ?? ''}|${label}`;
       const row = byLabel.get(key) ?? { key, seqs: [], label, count: 0, lastSeq: 0 };
       row.count += ev.count ?? (trailingCount ? Number(trailingCount[1]) : 1);
       row.seqs.push(ev.seq);

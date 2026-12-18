@@ -4,6 +4,7 @@
  * 步骤以「当前村民数」为主键（与社区写法一致：6 → 羊、+3 → 木……），可选时代事件标记。
  */
 import { AGE_BY_TECH, HOUSE_ID } from './gameIds';
+import { isCampResourceTask, type CampResourceTask } from './buildSimCampSlots';
 
 /** 村民任务。hunt = 城镇中心下的肉类（羊/野猪/鹿），sheep/boar/deer 为更细的写法，统计时都计入食物 */
 export type Task = 'sheep' | 'boar' | 'deer' | 'hunt' | 'berries' | 'farm' | 'fish' | 'wood' | 'gold' | 'stone' | 'build';
@@ -17,7 +18,7 @@ export const PHASES: readonly Phase[] = ['feudal-click', 'feudal', 'castle-click
 export type Action =
   /** 新村民（无 from）或已有村民（from）去做 task */
   | { type: 'gather'; task: Task; count: number; from?: Task }
-  | { type: 'build'; building: number; count?: number }
+  | { type: 'build'; building: number; count?: number; campTask?: CampResourceTask }
   | { type: 'train'; unit: number; count?: number }
   | { type: 'research'; tech: number }
   /** 单位升级（如民兵 → 武士），unit 为升级后的单位 id */
@@ -144,7 +145,12 @@ export function checkShape(bo: unknown, options: { minStartVils?: number } = {})
               e.push(`${q} gather 字段无效`);
             break;
           case 'build':
-            if (!isInt(a.building) || (a.count !== undefined && !isInt(a.count, 1))) e.push(`${q} build 字段无效`);
+            if (
+              !isInt(a.building) ||
+              (a.count !== undefined && !isInt(a.count, 1)) ||
+              (a.campTask !== undefined && (typeof a.campTask !== 'string' || !isCampResourceTask(a.campTask)))
+            )
+              e.push(`${q} build 字段无效`);
             break;
           case 'train':
             if (!isInt(a.unit) || (a.count !== undefined && !isInt(a.count, 1))) e.push(`${q} train 字段无效`);

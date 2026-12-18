@@ -457,6 +457,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                     onFilterChange={reading.setFilter}
                     onSelectStep={(idx) => reading.selectStep(idx, { seekToStart: true })}
                     onSeekKeepStep={(sec, announce) => reading.seekSec(sec, { keepSelectedStep: true, announce })}
+                    onSeekFree={(sec, announce) => reading.seekSec(sec, { announce })}
                     onCurveAnchorRelease={releaseCurveAnchorCompensation}
                   />
                 )}

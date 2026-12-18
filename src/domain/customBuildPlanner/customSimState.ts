@@ -1,8 +1,9 @@
 // buildSim 自定义模式运行时；游戏数值全部由 CustomSimOptions 传入。
 import type { Task } from '../buildOrder';
 import type { Res, Stock, VillagerEvent } from '../buildSim';
+import type { ExpandableCampTask } from '../buildSimCampSlots';
 import { requiredTrainingUnlockTech } from '../trainingUnlocks';
-import { createNaturalFoodRuntime, type BuiltMap } from './naturalFoodRuntime';
+import { createNaturalFoodRuntime, type BuiltMap, type NaturalFoodRuntimeCampOptions } from './naturalFoodRuntime';
 import type { BuildingWorkEvent, CustomSimOptions, CustomTimelineTrace, ProductionBatch, SlotVerification, TransitionBatch } from './types';
 
 type Alloc = Record<Task, number>;
@@ -23,8 +24,8 @@ function takeFrom(alloc: Alloc, task: Task, want: number): number {
   return n;
 }
 
-export function createCustomSimRuntime(custom: CustomSimOptions) {
-  const food = createNaturalFoodRuntime(custom.naturalFood, custom.farm);
+export function createCustomSimRuntime(custom: CustomSimOptions, campOptions?: NaturalFoodRuntimeCampOptions) {
+  const food = createNaturalFoodRuntime(custom.naturalFood, custom.farm, campOptions);
   const completedTechs = new Set<number>(custom.initialCompletedTechs ?? []);
   const techDoneAt = new Map<number, number>((custom.initialCompletedTechs ?? []).map((id) => [id, 0]));
   const ftConfig = custom.feudalTransition ?? null;
@@ -312,7 +313,12 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
     },
     naturalFoodState: food.naturalFoodState,
     farmState: food.farmState,
-    finish(at: number, steadyObserverVils: number, landingVillagers: Record<Res, number>): CustomTimelineTrace {
+    finish(
+      at: number,
+      steadyObserverVils: number,
+      landingVillagers: Record<Res, number>,
+      landingEffectiveCamps?: Readonly<Record<ExpandableCampTask, number>>,
+    ): CustomTimelineTrace {
       return {
         buildingEvents, productionBatches: desired.flatMap((s) => s.batches), slotVerifications: desired.map(verification),
         farms: food.farmTrace(), naturalFood: food.naturalFoodTrace(), activeTcCount: completionTimes.get(109)?.length ?? 0,
@@ -321,6 +327,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions) {
         ...(effectiveDarkMaxSingleTcIdleSec !== undefined ? { effectiveDarkMaxSingleTcIdleSec: r1(effectiveDarkMaxSingleTcIdleSec) } : {}),
         ...(effectivePreTargetAgePopBlockSec !== undefined ? { effectivePreTargetAgePopBlockSec: r1(effectivePreTargetAgePopBlockSec) } : {}),
         steadyObserverVils, observationEndAt: r1(at), landingVillagers,
+        ...(landingEffectiveCamps !== undefined ? { landingEffectiveCamps } : {}),
         ...(ftConfig || transitionBatches.length ? { transitionBatches } : {}),
         ...(techDoneAt.size ? { techDoneAt: Object.fromEntries(techDoneAt) } : {}),
       };

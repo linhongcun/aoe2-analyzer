@@ -1,6 +1,7 @@
 /** Evidence pinned DE185872; runtime DE188329 Georgian infrastructure and independently removable source groups. */
 import type { BuildOrder } from './buildOrder';
 import type { EcoData } from './buildSim';
+import { roundHalfPrice } from './roundHalfPrice';
 import {
   canonicalEqual,
   datCmd,
@@ -23,10 +24,23 @@ export interface GeorgianContext {
   elevation: boolean;
   reasons: string[];
 }
-export const GEORGIAN_START_NOTE = '开局已有1辆免费骡车，不占人口；原营地动作仍逐次新增付费骡车';
-export const GEORGIAN_CART_NOTE = '伐木场、采矿场逐次改为付费骡车，每辆80木、20食物；行走距离固定，移动和自动复用未模拟';
+export const GEORGIAN_START_NOTE = '开局已有 1 辆免费骡车，不占人口，计为一种时代前置建筑。';
+export const GEORGIAN_CART_NOTE =
+  '后续建造骡车替代伐木场和采矿场，每辆需 20 食物、80 木材。每辆只服务一个工种，回仓路程随拥挤程度变化。未模拟骡车移动、贴林前移或跨区复用。';
 export const GEORGIAN_ASSUMPTION =
-  '起始免费骡车已作为完成实体和一种时代前置；每个原营地建造动作仍新增一辆付费骡车。浆果与农田科技仍用磨坊。施工沿用本站模型，未经当前客户端实测；教堂范围经济未纳入当前模板。';
+  `${GEORGIAN_START_NOTE}${GEORGIAN_CART_NOTE}浆果和农田科技仍用磨坊。施工耗时按模型估算，未经客户端实测。未计入教堂范围内的经济加成。`;
+
+export function georgianCartNote(eco: EcoData): string {
+  const cost = eco.buildings[1808]?.cost;
+  const food = roundHalfPrice(cost?.Food ?? 20);
+  const wood = roundHalfPrice(cost?.Wood ?? 80);
+  return `后续建造骡车替代伐木场和采矿场，每辆需 ${food} 食物、${wood} 木材。每辆只服务一个工种，回仓路程随拥挤程度变化。未模拟骡车移动、贴林前移或跨区复用。`;
+}
+
+export function georgianAssumption(eco: EcoData, context: GeorgianContext = georgianContext(eco)): string {
+  const prefix = context.start ? GEORGIAN_START_NOTE : '未应用起始免费骡车。';
+  return `${prefix}${georgianCartNote(eco)}浆果和农田科技仍用磨坊。施工耗时按模型估算，未经客户端实测。未计入教堂范围内的经济加成。`;
+}
 export const GEORGIAN_CONTEXT_REASON = '格鲁吉亚骡车或加成缺少完整已核来源，未计入';
 export const GEORGIAN_CHURCH_REASON = '强化教堂范围经济不在当前开局模型内，未计入';
 const SOURCE_IDS = [925, 926, 934];

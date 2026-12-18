@@ -138,5 +138,5 @@ test('2284 回归：越界 step 提示默认时刻并从分享 URL 清除', asyn
   await page.waitForTimeout(500);
   await expect(page.getByTestId('sbx-step-out-of-range')).toContainText('未找到这一步，已返回默认时刻。');
   await expect(page.getByTestId('sbx-tab-animation')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('sbx-clock-input')).toHaveValue('19:08.3');
+  await expect(page.getByTestId('sbx-clock-input')).toHaveValue('18:00');
 });

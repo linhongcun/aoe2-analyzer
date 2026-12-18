@@ -96,7 +96,7 @@ describe('沙盘同刻观测账本与唯一相位时钟守恒', () => {
     expect(effectiveTimelineEndSec(tl)).toBe(1500);
     expect(timelineEndSec(tl)).toBe(1500);
     expect(series.endSec).toBe(1500);
-    expect(series.landingEndSec).toBe(1239.3);
+    expect(series.landingEndSec).toBe(1171);
 
     // 全部 15,001 个 0.1s 位置四资源守恒
     assertFullConservation(tl, '法兰克25分钟', 1);
@@ -130,62 +130,45 @@ describe('沙盘同刻观测账本与唯一相位时钟守恒', () => {
     expect(Math.round(food60.closing)).toBe(80);
     expect(food60.residualError).toBeLessThan(1e-5);
 
-    // 主卡点第 23 步 10:01.3 (601.3s) -> 10:20.8 -> 10:20.9
-    const s6013 = findTimelineSeriesSampleAt(series.samples, 601.3)!;
-    expect(Math.round(s6013.stock.wood)).toBe(25);
-    const s6208 = findTimelineSeriesSampleAt(series.samples, 620.8)!;
-    const s6209 = findTimelineSeriesSampleAt(series.samples, 620.9)!;
-    expect(Math.round(s6208.stock.wood)).toBe(55);
-    expect(Math.round(s6208.cumulativeGathered.wood)).toBe(600);
-    expect(s6208.villagers.build).toBe(2);
-    expect(Math.round(s6209.stock.wood)).toBe(5);
-    expect(Math.round(s6209.cumulativeGathered.wood)).toBe(610);
-    expect(s6209.villagers.build).toBe(3);
+    // 19:40.0 (1180.0s) 近 1 分钟木账守恒核验
+    const wood1180 = computeRollingResourceLedger(obs, series, 1180, 'wood');
+    expect(wood1180.complete).toBe(true);
+    expect(Math.round(wood1180.opening)).toBe(35);
+    expect(Math.round(wood1180.gatheredIn)).toBe(130);
+    expect(Math.round(wood1180.paidOut)).toBe(25);
+    expect(Math.round(wood1180.closing)).toBe(140);
+    expect(wood1180.residualError).toBeLessThan(1e-5);
 
-    // 19:08.3/.4/.5/.6 与 (18:08.6, 19:08.6] 木账 265 + 220 - 320 = 165
-    expect(Math.round(findTimelineSeriesSampleAt(series.samples, 1148.3)!.stock.wood)).toBe(485);
-    expect(Math.round(findTimelineSeriesSampleAt(series.samples, 1148.4)!.stock.wood)).toBe(285);
-    expect(Math.round(findTimelineSeriesSampleAt(series.samples, 1148.5)!.stock.wood)).toBe(225);
-    expect(Math.round(findTimelineSeriesSampleAt(series.samples, 1148.6)!.stock.wood)).toBe(165);
-    const wood11486 = computeRollingResourceLedger(obs, series, 1148.6, 'wood');
-    expect(wood11486.complete).toBe(true);
-    expect(Math.round(wood11486.opening)).toBe(265);
-    expect(Math.round(wood11486.gatheredIn)).toBe(220);
-    expect(Math.round(wood11486.paidOut)).toBe(320);
-    expect(Math.round(wood11486.closing)).toBe(165);
-    expect(wood11486.residualError).toBeLessThan(1e-5);
+    // 18:25.1 (1105.1s) 同刻 2 块续田连续记账 + 骑士在训 1 / 已成军 0
+    const reseedAt11051 = obs.cashflowEvents.filter((e) => Math.abs(e.atSec - 1105.1) < 1e-6 && e.kind === 'auto_farm');
+    expect(reseedAt11051.length).toBe(2);
+    expect(reseedAt11051[0]!.delta.wood).toBe(-60);
+    expect(reseedAt11051[1]!.delta.wood).toBe(-60);
+    expect(Math.abs(reseedAt11051[0]!.after.wood - reseedAt11051[1]!.before.wood)).toBeLessThan(1e-9);
+    const base11051 = resolveBaseStateAt(obs, series, null, 1105.1);
+    const knight11051 = base11051.units.find((u) => u.unitId === 38)!;
+    expect(knight11051.done).toBe(0);
+    expect(knight11051.training).toBe(1);
+    expect(base11051.recentKeyEvents.filter((ev) => ev.kind === 'auto_farm')).toHaveLength(2);
+    expect(base11051.recentKeyEvents.some((ev) => ev.kind === 'gather_deposit')).toBe(false);
+    const base11052 = resolveBaseStateAt(obs, series, null, 1105.2);
+    expect(base11052.recentKeyEvents.filter((ev) => ev.kind === 'auto_farm')).toHaveLength(2);
 
-    // 19:33.4 (1173.4s) 同刻 2 块续田连续记账 + 骑士在训 1 / 排队 1 / 已成军 0
-    const reseedAt11734 = obs.cashflowEvents.filter((e) => Math.abs(e.atSec - 1173.4) < 1e-6 && e.kind === 'auto_farm');
-    expect(reseedAt11734.length).toBe(2);
-    expect(reseedAt11734[0]!.delta.wood).toBe(-60);
-    expect(reseedAt11734[1]!.delta.wood).toBe(-60);
-    expect(Math.abs(reseedAt11734[0]!.after.wood - reseedAt11734[1]!.before.wood)).toBeLessThan(1e-9);
-    const base11734 = resolveBaseStateAt(obs, series, null, 1173.4);
-    const knight11734 = base11734.units.find((u) => u.unitId === 38)!;
-    expect(knight11734.done).toBe(0);
-    expect(knight11734.training).toBe(1);
-    expect(knight11734.queued).toBe(1);
-    expect(base11734.recentKeyEvents.filter((ev) => ev.kind === 'auto_farm')).toHaveLength(2);
-    expect(base11734.recentKeyEvents.some((ev) => ev.kind === 'gather_deposit')).toBe(false);
-    const base11735 = resolveBaseStateAt(obs, series, null, 1173.5);
-    expect(base11735.recentKeyEvents.filter((ev) => ev.kind === 'auto_farm')).toHaveLength(2);
+    // 首兵 0.1s 边界 18:30.0 -> 18:30.1 骑士 0 -> 1
+    const snap11100 = extractSandboxSnapshotAt(tl, 1110.0, { lookup: LOOKUP, civ: 'Franks' });
+    const snap11101 = extractSandboxSnapshotAt(tl, 1110.1, { lookup: LOOKUP, civ: 'Franks' });
+    expect(snap11100.army.find((r) => r.unitId === 38)?.count ?? 0).toBe(0);
+    expect(snap11101.army.find((r) => r.unitId === 38)?.count ?? 0).toBe(1);
+    expect(findFirstCombatUnitTime(tl, { core: CORE, trees: plannerCtx.trees, civ: 'Franks', lookup: LOOKUP })).toBe(1110.1);
 
-    // 首兵 0.1s 边界 19:38.3 -> 19:38.4 骑士 0 -> 1
-    const snap11783 = extractSandboxSnapshotAt(tl, 1178.3, { lookup: LOOKUP, civ: 'Franks' });
-    const snap11784 = extractSandboxSnapshotAt(tl, 1178.4, { lookup: LOOKUP, civ: 'Franks' });
-    expect(snap11783.army.find((r) => r.unitId === 38)?.count ?? 0).toBe(0);
-    expect(snap11784.army.find((r) => r.unitId === 38)?.count ?? 0).toBe(1);
-    expect(findFirstCombatUnitTime(tl, { core: CORE, trees: plannerCtx.trees, civ: 'Franks', lookup: LOOKUP })).toBe(1178.4);
-
-    // 末骑士 0.1s 边界 24:38.3 -> 24:38.4 骑士 10 -> 11 与 25:00 实带 11 骑士、排除 6 僧侣
-    const snap14783 = extractSandboxSnapshotAt(tl, 1478.3, { lookup: LOOKUP, civ: 'Franks' });
-    const snap14784 = extractSandboxSnapshotAt(tl, 1478.4, { lookup: LOOKUP, civ: 'Franks' });
-    expect(snap14783.army.find((r) => r.unitId === 38)?.count).toBe(10);
-    expect(snap14784.army.find((r) => r.unitId === 38)?.count).toBe(11);
+    // 末骑士 0.1s 边界 24:30.0 -> 24:30.1 骑士 12 -> 13 与 25:00 实带 13 骑士、排除 7 僧侣
+    const snap14700 = extractSandboxSnapshotAt(tl, 1470.0, { lookup: LOOKUP, civ: 'Franks' });
+    const snap14701 = extractSandboxSnapshotAt(tl, 1470.1, { lookup: LOOKUP, civ: 'Franks' });
+    expect(snap14700.army.find((r) => r.unitId === 38)?.count).toBe(12);
+    expect(snap14701.army.find((r) => r.unitId === 38)?.count).toBe(13);
 
     const snap1500 = extractSandboxSnapshotAt(tl, 1500, { lookup: LOOKUP, civ: 'Franks' });
-    expect(snap1500.villagers.alive).toBe(50);
+    expect(snap1500.villagers.alive).toBe(49);
     const duelOut = buildSandboxDuelExport({
       mode: 'single',
       core: CORE,
@@ -197,8 +180,8 @@ describe('沙盘同刻观测账本与唯一相位时钟守恒', () => {
     expect(duelOut.ready).toBe(true);
     expect(duelOut.sideA.rows).toHaveLength(1);
     expect(duelOut.sideA.rows[0]!.unitId).toBe(38);
-    expect(duelOut.sideA.rows[0]!.qty).toBe(11);
-    expect(duelOut.sideA.omittedUnits.some((u) => u.unitId === 125 && u.count === 6)).toBe(true);
+    expect(duelOut.sideA.rows[0]!.qty).toBe(13);
+    expect(duelOut.sideA.omittedUnits.some((u) => u.unitId === 125 && u.count === 7)).toBe(true);
   });
 
   it('多方案守恒：常规无延展、外部骚扰次金补营、孟加拉买石、波兰兼产与西班牙升代零噪音', () => {

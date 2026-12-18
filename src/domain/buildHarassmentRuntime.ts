@@ -8,7 +8,7 @@ import type { SiteDistances } from './buildSimPhysics';
 import { normalizeMiningDropOffBuilding, resolveGoldRelocateDistances, sortHarassmentEventsDeterministic, type IndexedHarassmentEvent } from './buildHarassment';
 import { buildHarassmentReport, createSimResourceLedger, type MutableGoldState, type MutableRaidState, type SimResourceLedger } from './buildHarassmentLedger';
 import type { BuildHarassmentReport, HarassmentEvent, HarassmentLedgerSnapshot, HarassmentMapGoldDefaults, HarassmentMultiTcHooks } from './buildHarassmentTypes';
-import { TASK_INDEX, WorkerPhase, type DepositCallback, type WorkerAgent } from './buildSimWorkerTypes';
+import { TASK_INDEX, WORKER_TASKS, WorkerPhase, type DepositCallback, type WorkerAgent } from './buildSimWorkerTypes';
 import {
   applyGoldRelocateToWorkers, applyRaidShelterToWorkers, isHarassmentLockedPhase, isHarassmentProtectedWorker,
   setWorkerPhase, siteToTcTilesForTask, type HarassmentWorkerTickContext, type ShelterDistanceContext,
@@ -26,6 +26,8 @@ const RES_KEYS: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 export interface HarassmentRuntimePoolApi {
   readonly workers: WorkerAgent[];
   invalidateCache(): void;
+  markCampSlotsDirty?(task?: Task): void;
+  ensureCampSlotsSynced?(task?: Task): void;
   setSecondaryGoldDistance(tiles: number | null): void;
   depositWorkerNow(w: WorkerAgent, onDeposit: DepositCallback, outsideThirdGoldActive: boolean): number;
   walkWorkerFromGoldToNewTask(w: WorkerAgent, speed: number): void;
@@ -53,6 +55,7 @@ export interface HarassmentRuntimeEnv {
   readonly afford: (cost: Stock) => boolean;
   readonly pay: (cost: Stock, buildingId?: number, builderCount?: number) => void;
   readonly onCampBuildingBuilt: (buildingId: number, popAdded: number) => void;
+  readonly onSecondaryGoldStart?: () => void;
   readonly onDeposit: DepositCallback;
   readonly lockedOriginCount?: (task: Task) => number;
 }
@@ -116,13 +119,21 @@ export function createHarassmentRuntime(env: HarassmentRuntimeEnv) {
       if (i < builderCount) { setWorkerPhase(w, WorkerPhase.BuildSecondaryCamp); w.carryTaskIdx = TASK_INDEX.gold; }
       else assignGatherOrDrop(w, goldCap, secDropSec);
     }
+    env.pool.markCampSlotsDirty?.('gold');
     hadActivitySinceCapture = true;
   };
 
   const releaseArrivedToGather = (gs: MutableGoldState, arrived: readonly WorkerAgent[]) => {
     const goldCap = env.getGoldCarryCap(), speed = env.getVillagerSpeed();
-    const dropSec = speed > EPS ? (secondaryGoldCampCompleted ? env.walkTiles : gs.distances.secondaryGoldToTcTiles) / speed : 0;
-    for (let i = 0; i < arrived.length; i++) assignGatherOrDrop(arrived[i]!, goldCap, dropSec);
+    const fallbackDropSec = speed > EPS ? (secondaryGoldCampCompleted ? env.walkTiles : gs.distances.secondaryGoldToTcTiles) / speed : 0;
+    for (let i = 0; i < arrived.length; i++) setWorkerPhase(arrived[i]!, WorkerPhase.Gathering);
+    env.pool.markCampSlotsDirty?.('gold');
+    env.pool.ensureCampSlotsSynced?.('gold');
+    for (let i = 0; i < arrived.length; i++) {
+      const w = arrived[i]!;
+      const dSec = secondaryGoldCampCompleted && (w.dropSecOverride ?? -1) >= 0 ? w.dropSecOverride! : fallbackDropSec;
+      assignGatherOrDrop(w, goldCap, dSec);
+    }
   };
 
   const triggerRaidEvent = (rs: MutableRaidState, t: number) => {
@@ -155,12 +166,14 @@ export function createHarassmentRuntime(env: HarassmentRuntimeEnv) {
       if (!set) workerActiveRaids.set(wid, (set = new Set()));
       set.add(rs);
     }
+    env.pool.markCampSlotsDirty?.(ev.task);
     hadActivitySinceCapture = true;
   };
 
   const triggerGoldRelocateEvent = (gs: MutableGoldState) => {
     gs.triggered = true; secondaryGoldActive = true; secondaryGoldCampCompleted = false;
     outsideThirdGoldActive = gs.distances.isOutsideWallThirdGold || Boolean(gs.distances.excludesInsideGoldCap);
+    env.onSecondaryGoldStart?.();
     env.pool.setSecondaryGoldDistance(gs.distances.secondaryGoldToTcTiles);
     env.pool.invalidateCache();
     const speed = env.getVillagerSpeed(), relocateSec = speed > EPS ? gs.distances.relocateWalkTiles / speed : 0;
@@ -168,6 +181,7 @@ export function createHarassmentRuntime(env: HarassmentRuntimeEnv) {
     gs.campCost = cloneStock(env.getCampCost(gs.campBuildingId));
     gs.campBuildTime = env.getCampBuildTime(gs.campBuildingId);
     const res = applyGoldRelocateToWorkers(env.pool.workers, relocateSec);
+    env.pool.markCampSlotsDirty?.('gold');
     gs.relocatedMiners = res.relocatedMiners; gs.carriedPreservedGold = res.carriedPreservedGold;
     gs.delayedToFirstArrival = res.relocatedMiners === 0;
     gs.internalStatus = gs.event.campStrategy === 'walk_tc' ? 'walk_tc' : 'pending_arrival';
@@ -195,10 +209,11 @@ export function createHarassmentRuntime(env: HarassmentRuntimeEnv) {
     onRetreatDeposit: (w) => env.pool.depositWorkerNow(w, env.onDeposit, outsideThirdGoldActive),
     onRecordWorkerSec: (bucket, amount) => { workerSec[bucket] += amount; hadActivitySinceCapture = true; },
     onRetreatArrived: (workerId, deposited) => { const rs = workerLatestRaid.get(workerId); if (rs && deposited > EPS) rs.depositedOnArrival += deposited; },
-    onReturnCompleted: (workerId, atEnd) => {
+    onReturnCompleted: (workerId, atEnd, taskIdx) => {
       const set = workerActiveRaids.get(workerId);
       if (set) { for (const rs of set) if (atEnd > rs.windowEndSec) rs.windowEndSec = atEnd; workerActiveRaids.delete(workerId); }
       workerLatestRaid.delete(workerId);
+      env.pool.markCampSlotsDirty?.(taskIdx !== undefined ? WORKER_TASKS[taskIdx] : undefined);
     },
     onArrivedSecondaryGold: (w) => { if (!arrivedSecondaryGold.includes(w)) arrivedSecondaryGold.push(w); },
     onCampBuilderTick: () => { tickCampBuilders++; },
@@ -222,6 +237,7 @@ export function createHarassmentRuntime(env: HarassmentRuntimeEnv) {
           if (w.taskIdx === TASK_INDEX.gold) setWorkerPhase(w, WorkerPhase.Gathering);
           else env.pool.walkWorkerFromGoldToNewTask(w, speed);
         }
+        env.pool.markCampSlotsDirty?.('gold');
         if (speed > EPS) env.pool.clampGoldWalkToDrop(env.walkTiles / speed);
       }
     }

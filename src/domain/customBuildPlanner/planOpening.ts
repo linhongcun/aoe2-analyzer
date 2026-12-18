@@ -4,6 +4,7 @@
  */
 import type { Action, Task } from '../buildOrder';
 import type { EcoData } from '../buildSim';
+import { canBuildingServeCampTask, isCampResourceTask } from '../buildSimCampSlots';
 import { evaluateZeroTcOpening, type ZeroTcFeasibilityCheck } from '../sandboxStartConfig';
 import type { Trees } from '../types';
 import type { BuilderPlan, NormalizedCustomBuildGoal } from './types';
@@ -86,11 +87,12 @@ export function emitOpeningSteps(input: {
       const seq = check.campSequence;
       const firstCamp = seq[0]!;
       const firstTask: Task = firstCamp.gatherTaskAfterBuilt;
+      const firstCampTask = isCampResourceTask(firstTask) && canBuildingServeCampTask(firstCamp.buildingId, firstTask) ? firstTask : undefined;
       emit(
         startVils,
         [
           { type: 'gather', task: firstTask, count: startVils },
-          { type: 'build', building: firstCamp.buildingId, count: 1 },
+          { type: 'build', building: firstCamp.buildingId, count: 1, ...(firstCampTask ? { campTask: firstCampTask } : {}) },
         ],
         '通用无城开局，先建交存建筑以采集首城所需资源。',
       );
@@ -104,9 +106,16 @@ export function emitOpeningSteps(input: {
       let prevCampId = firstCamp.buildingId;
       for (let i = 1; i < seq.length; i++) {
         const camp = seq[i]!;
-        addSame('前置交存建筑完工后补建下一处交存点。', [{ type: 'build', building: camp.buildingId, count: 1 }], undefined, {
-          waitForBuilt: [prevCampId],
-        });
+        const cTask =
+          isCampResourceTask(camp.gatherTaskAfterBuilt) && canBuildingServeCampTask(camp.buildingId, camp.gatherTaskAfterBuilt)
+            ? camp.gatherTaskAfterBuilt
+            : undefined;
+        addSame(
+          '前置交存建筑完工后补建下一处交存点。',
+          [{ type: 'build', building: camp.buildingId, count: 1, ...(cTask ? { campTask: cTask } : {}) }],
+          undefined,
+          { waitForBuilt: [prevCampId] },
+        );
         builderPlans.push({
           buildingId: camp.buildingId,
           builders: 1,

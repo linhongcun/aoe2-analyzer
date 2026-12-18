@@ -4,9 +4,10 @@
  */
 import type { Task } from './buildOrder';
 import type { Stock } from './buildSim';
+import { assignWorkerCampSlot, type ActiveCampZone, type CampResourceTask } from './buildSimCampSlots';
 import { OPENING_SHEEP_SEARCH_TILES, TASK_ZONE, transferDistanceTiles, zoneDistanceTiles, type SiteDistances } from './buildSimPhysics';
 import {
-  clampGoldWalkToDropWorkers, depositWorkerBag, isHarassmentProtectedWorker, isShelteringPhase, setWorkerPhase,
+  clampGoldWalkToDropWorkers, depositWorkerBag, isHarassmentLockedPhase, isHarassmentProtectedWorker, isShelteringPhase, setWorkerPhase,
   stepHarassmentWorkerTick, sumPoolCarriedByRes, tickRedirectedWalkToDrop, TRANSFER_PHASE_PRIORITY,
   transferRelocateGoldWorker, walkOrGather, walkWorkerFromGoldToNewTask as walkGoldWorkerToNewTask,
   type HarassmentWorkerTickContext,
@@ -21,11 +22,23 @@ import {
 export { WORKER_TASKS, WORKER_TASK_COUNT, TASK_INDEX, TASK_RES, WorkerPhase };
 export type { WorkerAgent, FishingShipAgent, TaskPhysicsEntry, WorkerFoodDraw, FishingShipPhysics, DepositCallback, NonHarassmentDiscardCallback };
 
-const { build: BUILD_IDX, sheep: SHEEP_IDX, hunt: HUNT_IDX, farm: FARM_IDX, fish: FISH_IDX, gold: GOLD_IDX } = TASK_INDEX;
+const { build: BUILD_IDX, sheep: SHEEP_IDX, hunt: HUNT_IDX, berries: BERRIES_IDX, farm: FARM_IDX, fish: FISH_IDX, wood: WOOD_IDX, gold: GOLD_IDX, stone: STONE_IDX } = TASK_INDEX;
+const CAMP_TASK_IDXS = [BERRIES_IDX, WOOD_IDX, GOLD_IDX, STONE_IDX] as const;
+const ALL_CAMP_SLOT_MASK = (1 << BERRIES_IDX) | (1 << WOOD_IDX) | (1 << GOLD_IDX) | (1 << STONE_IDX);
+const isCampTaskIdx = (ti: number): boolean => ti === BERRIES_IDX || ti === WOOD_IDX || ti === GOLD_IDX || ti === STONE_IDX;
+const isExpandableTaskIdx = (ti: number): boolean => ti === WOOD_IDX || ti === GOLD_IDX || ti === STONE_IDX;
 const FORCE_DROP_ORDER = [TASK_INDEX.sheep, TASK_INDEX.hunt, TASK_INDEX.boar, TASK_INDEX.deer, TASK_INDEX.farm] as const;
 const FORCE_DROP_SET = new Set<number>(FORCE_DROP_ORDER);
 const LURE_BOAR_ORDER = [TASK_INDEX.boar, TASK_INDEX.hunt, TASK_INDEX.sheep, TASK_INDEX.deer] as const;
 const EPS = 1e-9;
+
+export interface WorkerPoolCampSlotProvider {
+  readonly getWalkTiles: () => number;
+  readonly getSpeed: () => number;
+  readonly getActiveZones: (task: CampResourceTask) => readonly ActiveCampZone[];
+  readonly getFallbackTcTiles: (task: CampResourceTask) => number;
+  readonly ensurePhysicsCache?: () => void;
+}
 
 export interface WorkerPoolTickHarassmentCtx {
   readonly speed: number;
@@ -35,14 +48,18 @@ export interface WorkerPoolTickHarassmentCtx {
 }
 
 export function createWorkerPool(
-  alloc: Record<Task, number>, siteDistances: Readonly<SiteDistances>, baseOpeningSpeed: number, onNonHarassmentDiscard?: NonHarassmentDiscardCallback,
+  alloc: Record<Task, number>,
+  siteDistances: Readonly<SiteDistances>,
+  baseOpeningSpeed: number,
+  onNonHarassmentDiscard?: NonHarassmentDiscardCallback,
+  campSlots?: WorkerPoolCampSlotProvider,
 ) {
   const workers: ScheduledWorker[] = [];
   const ships: FishingShipAgent[] = [];
   const lockedByConstruction = new Map<object, ScheduledWorker[]>();
   const openingSheepReadyAt = baseOpeningSpeed > EPS ? OPENING_SHEEP_SEARCH_TILES / baseOpeningSpeed : 0;
   const activeDistances: SiteDistances = { ...siteDistances };
-  let secondaryGoldTiles: number | null = null, nextWorkerId = 1, cacheDirty = true;
+  let secondaryGoldTiles: number | null = null, nextWorkerId = 1, cacheDirty = true, slotDirtyMask = ALL_CAMP_SLOT_MASK;
 
   const fillRate = new Float64Array(WORKER_TASK_COUNT);
   const carryCap = new Float64Array(WORKER_TASK_COUNT);
@@ -51,9 +68,64 @@ export function createWorkerPool(
   const canDep = new Uint8Array(WORKER_TASK_COUNT).fill(1);
   const sched = createWorkerEventScheduler(workers, fillRate, carryCap, dropSec, directDep, canDep);
 
+  const resetWorkerCampSlot = (w: WorkerAgent) => {
+    w.dropSecOverride = -1;
+    w.campZoneIndex = -1;
+    w.campSlotRank = -1;
+  };
+  const markCampSlotsDirty = (task?: Task) => {
+    if (task === undefined) { slotDirtyMask |= ALL_CAMP_SLOT_MASK; return; }
+    const ti = TASK_INDEX[task];
+    if (isCampTaskIdx(ti)) slotDirtyMask |= 1 << ti;
+  };
+  const syncCampTaskSlots = (ti: number) => {
+    slotDirtyMask &= ~(1 << ti);
+    if (!campSlots || !isCampTaskIdx(ti)) return;
+    const task = WORKER_TASKS[ti] as CampResourceTask;
+    const eligible: ScheduledWorker[] = [];
+    let ordered = true, prevId = -1;
+    for (let i = 0; i < workers.length; i++) {
+      const w = workers[i]!;
+      if (w.taskIdx !== ti) continue;
+      if (w.borrowed || isHarassmentLockedPhase(w.phase)) { resetWorkerCampSlot(w); continue; }
+      if (w.id < prevId) ordered = false;
+      prevId = w.id;
+      eligible.push(w);
+    }
+    if (!ordered && eligible.length > 1) eligible.sort((a, b) => a.id - b.id);
+    if (eligible.length === 0) return;
+    const activeZones = campSlots.getActiveZones(task);
+    const walkTiles = campSlots.getWalkTiles();
+    const fallbackTcTiles = campSlots.getFallbackTcTiles(task);
+    const speed = campSlots.getSpeed();
+    for (let idx = 0; idx < eligible.length; idx++) {
+      const w = eligible[idx]!;
+      const slot = assignWorkerCampSlot({ task, ordinalInTask: idx, activeZones, walkTiles, fallbackTcTiles, speed });
+      w.dropSecOverride = slot.dropSec;
+      w.campZoneIndex = slot.zoneIndex;
+      w.campSlotRank = slot.rank;
+    }
+  };
+  const ensureCampSlotsSynced = (task?: Task) => {
+    if (!campSlots) return;
+    if (cacheDirty && campSlots.ensurePhysicsCache) campSlots.ensurePhysicsCache();
+    if (task !== undefined) {
+      const ti = TASK_INDEX[task];
+      if (isCampTaskIdx(ti) && (slotDirtyMask & (1 << ti)) !== 0) syncCampTaskSlots(ti);
+      return;
+    }
+    if (slotDirtyMask === 0) return;
+    for (let i = 0; i < CAMP_TASK_IDXS.length; i++) {
+      const ti = CAMP_TASK_IDXS[i]!;
+      if ((slotDirtyMask & (1 << ti)) !== 0) syncCampTaskSlots(ti);
+    }
+  };
+  const workerDropSec = (w: WorkerAgent, ti: number) => ((w.dropSecOverride ?? -1) >= 0 ? w.dropSecOverride! : dropSec[ti]!);
+
   const setSecondaryGoldDistance = (tiles: number | null) => {
     secondaryGoldTiles = tiles;
     activeDistances.gold = tiles === null ? siteDistances.gold : tiles;
+    slotDirtyMask |= 1 << GOLD_IDX;
   };
   const discardBag = (w: WorkerAgent) => {
     if (w.carried > EPS) { const r = TASK_RES[w.carryTaskIdx]; if (r) onNonHarassmentDiscard?.(r, w.carried); }
@@ -76,6 +148,7 @@ export function createWorkerPool(
       fillRate[ti] = e.fillRate; carryCap[ti] = e.carryCap; dropSec[ti] = e.dropSec; directDep[ti] = e.directDeposit ? 1 : 0; canDep[ti] = e.canDeposit === false ? 0 : 1;
     }
     cacheDirty = false;
+    slotDirtyMask |= ALL_CAMP_SLOT_MASK;
     sched.syncCapCache();
   };
   const applyOpeningSheepGuard = (w: WorkerAgent, ti: number, t: number) => {
@@ -92,12 +165,18 @@ export function createWorkerPool(
   const byTransferOrder = (a: ScheduledWorker, b: ScheduledWorker) =>
     TRANSFER_PHASE_PRIORITY[a.phase] - TRANSFER_PHASE_PRIORITY[b.phase] || a.carried - b.carried || a.id - b.id;
   const activeByTask = (ti: number) => workers.filter((w) => !w.borrowed && w.taskIdx === ti);
-  const pickUnprotected = (ti: number, skipLure: boolean): ScheduledWorker | null => {
+  const pickUnprotected = (ti: number, skipLure: boolean, preferOuterRank = false): ScheduledWorker | null => {
     let chosen: ScheduledWorker | null = null;
     for (let i = 0; i < workers.length; i++) {
       const w = workers[i]!;
       if (w.borrowed || w.taskIdx !== ti || isHarassmentProtectedWorker(w) || (skipLure && w.phase === WorkerPhase.LureBoar)) continue;
-      if (!chosen || (skipLure ? w.carried < chosen.carried || (w.carried === chosen.carried && w.id < chosen.id) : w.id < chosen.id)) chosen = w;
+      if (!chosen) { chosen = w; continue; }
+      if (preferOuterRank && isExpandableTaskIdx(ti)) {
+        const wr = w.campSlotRank ?? -1, cr = chosen.campSlotRank ?? -1;
+        if (wr > cr || (wr === cr && (w.carried < chosen.carried || (w.carried === chosen.carried && w.id < chosen.id)))) chosen = w;
+      } else if (skipLure ? w.carried < chosen.carried || (w.carried === chosen.carried && w.id < chosen.id) : w.id < chosen.id) {
+        chosen = w;
+      }
     }
     return chosen;
   };
@@ -122,11 +201,13 @@ export function createWorkerPool(
     const w: ScheduledWorker = {
       id: nextWorkerId++, taskIdx: ti, phase: WorkerPhase.Gathering, walkLeft: 0, carried: 0, borrowed: false, walkTotal: 0,
       shelterUntil: 0, pendingShelterSec: 0, carryTaskIdx: ti, insideGoldCarried: 0,
+      dropSecOverride: -1, campZoneIndex: -1, campSlotRank: -1,
       lastTick: sched.curTick, nextTick: 0, heapIdx: -1, inEager: false, resPool: -1, reserved: 0,
     };
     assignZoneArrival(w, task, t, speed);
     workers.push(w);
     alloc[task]++;
+    if (isCampTaskIdx(ti)) slotDirtyMask |= 1 << ti;
     sched.scheduleIfReady(w);
   };
 
@@ -151,6 +232,9 @@ export function createWorkerPool(
         alloc[fromTask]--;
         alloc[toTask]++;
         w.taskIdx = toIdx;
+        resetWorkerCampSlot(w);
+        if (isCampTaskIdx(fromIdx)) slotDirtyMask |= 1 << fromIdx;
+        if (isCampTaskIdx(toIdx)) slotDirtyMask |= 1 << toIdx;
         if (isShelteringPhase(w.phase) || w.phase === WorkerPhase.BuildSecondaryCamp || redirectedDrop) continue;
         if (w.phase === WorkerPhase.RelocateGold) { transferRelocateGoldWorker(w, toIdx, toZone, siteDistances, activeDistances, speed, t, applyOpeningSheepGuard); continue; }
         if (!sameRes || toDirect) discardBag(w);
@@ -185,17 +269,20 @@ export function createWorkerPool(
 
   const borrow = (preferredTask: Task | undefined, releaseFarmPlot?: (workerId: number) => void): WorkerAgent | null => {
     sched.flushAll();
+    ensureCampSlotsSynced();
     let targetIdx = preferredTask && preferredTask !== 'build' && countAvailableForLock(preferredTask) > 0 ? TASK_INDEX[preferredTask] : largestBorrowableNonBuildTask();
     if (targetIdx < 0) return null;
-    let chosen = pickUnprotected(targetIdx, true) ?? pickUnprotected(targetIdx, false);
+    let chosen = pickUnprotected(targetIdx, true, true) ?? pickUnprotected(targetIdx, false, true);
     if (!chosen) {
       targetIdx = largestBorrowableNonBuildTask();
       if (targetIdx < 0) return null;
-      chosen = pickUnprotected(targetIdx, true) ?? pickUnprotected(targetIdx, false);
+      chosen = pickUnprotected(targetIdx, true, true) ?? pickUnprotected(targetIdx, false, true);
     }
     if (!chosen) return null;
     if (chosen.taskIdx === FARM_IDX) dropFarmPlot(chosen.id, releaseFarmPlot);
     chosen.borrowed = true;
+    resetWorkerCampSlot(chosen);
+    if (isCampTaskIdx(targetIdx)) slotDirtyMask |= 1 << targetIdx;
     sched.unschedule(chosen);
     discardBag(chosen);
     alloc[WORKER_TASKS[targetIdx]!]--;
@@ -208,6 +295,7 @@ export function createWorkerPool(
     w.insideGoldCarried = 0;
     walkOrGather(w, secondaryGoldTiles !== null && w.taskIdx === GOLD_IDX ? activeDistances.gold : 0, speed, () => applyOpeningSheepGuard(w, w.taskIdx, t));
     alloc[WORKER_TASKS[w.taskIdx]!]++;
+    if (isCampTaskIdx(w.taskIdx)) slotDirtyMask |= 1 << w.taskIdx;
     sched.scheduleIfReady(w as ScheduledWorker);
   };
 
@@ -222,6 +310,8 @@ export function createWorkerPool(
       for (let k = 0; k < Math.min(want, cands.length); k++) {
         const w = cands[k]!;
         if (w.taskIdx === FARM_IDX) dropFarmPlot(w.id, releaseFarmPlot);
+        resetWorkerCampSlot(w);
+        if (isCampTaskIdx(w.taskIdx)) slotDirtyMask |= 1 << w.taskIdx;
         sched.unschedule(w);
         discardBag(w);
         const idx = workers.indexOf(w);
@@ -243,6 +333,8 @@ export function createWorkerPool(
         const w = locked[cursor++]!;
         w.taskIdx = w.carryTaskIdx = ti;
         w.carried = w.insideGoldCarried = 0;
+        resetWorkerCampSlot(w);
+        if (isCampTaskIdx(ti)) slotDirtyMask |= 1 << ti;
         assignZoneArrival(w, taskKey, t, speed);
         workers.push(w);
         sched.scheduleIfReady(w);
@@ -282,6 +374,7 @@ export function createWorkerPool(
   };
 
   const tickWorkers = (tick: number, onDeposit: DepositCallback, foodDraw?: WorkerFoodDraw, harassmentCtx?: WorkerPoolTickHarassmentCtx): boolean => {
+    ensureCampSlotsSynced();
     if (harassmentCtx === undefined) return sched.tick(tick, onDeposit, foodDraw);
     sched.flushAll();
     sched.markDirty();
@@ -298,7 +391,7 @@ export function createWorkerPool(
       if (!res) continue;
       if (w.phase === WorkerPhase.Gathering) {
         const task = WORKER_TASKS[ti]!, want = fillRate[ti]! * tick;
-        const cap = carryCap[ti]!, dSec = dropSec[ti]!;
+        const cap = carryCap[ti]!, dSec = workerDropSec(w, ti);
         if (canDep[ti] === 0 && cap > EPS && w.carried >= cap - EPS) {
           w.carried = cap;
           if (ti === GOLD_IDX) w.insideGoldCarried = Math.min(w.insideGoldCarried, cap);
@@ -332,7 +425,7 @@ export function createWorkerPool(
           const amount = w.carried;
           w.carried = 0;
           if (amount > EPS) depositWorkerBag(w, amount, onDeposit, outsideThirdGoldActive);
-          const dSec = dropSec[ti]!;
+          const dSec = workerDropSec(w, ti);
           w.phase = dSec <= EPS ? WorkerPhase.Gathering : WorkerPhase.WalkBack;
           w.walkLeft = dSec <= EPS ? 0 : dSec;
         } else {
@@ -350,7 +443,9 @@ export function createWorkerPool(
     /** 只读观测底层工人数组（不触发 sched.flushAll，专供 timelineSeries 分桶统计，严禁调用方写改）。 */
     peekWorkers: (): readonly WorkerAgent[] => workers,
     ships,
-    invalidateCache: () => (cacheDirty = true),
+    invalidateCache: () => { cacheDirty = true; slotDirtyMask |= ALL_CAMP_SLOT_MASK; },
+    markCampSlotsDirty,
+    ensureCampSlotsSynced,
     markScheduleDirty: sched.markDirty,
     setSecondaryGoldDistance,
     depositWorkerNow,
@@ -359,7 +454,12 @@ export function createWorkerPool(
       walkGoldWorkerToNewTask(w, speed, activeDistances);
       sched.scheduleIfReady(w as ScheduledWorker);
     },
-    clampGoldWalkToDrop: (maxDropSec: number) => { sched.flushAll(); clampGoldWalkToDropWorkers(workers, maxDropSec); sched.markDirty(); },
+    clampGoldWalkToDrop: (maxDropSec: number) => {
+      sched.flushAll();
+      ensureCampSlotsSynced('gold');
+      clampGoldWalkToDropWorkers(workers, maxDropSec);
+      sched.markDirty();
+    },
     countAvailableForLock,
     sumCarriedByRes: () => { sched.flushAll(); return sumPoolCarriedByRes(workers, ships); },
     ensureCache, spawn, transfer, startLureBoar, borrow, releaseBorrowed, lockForConstruction, releaseLocked, tryForceDropFood, tickWorkers,

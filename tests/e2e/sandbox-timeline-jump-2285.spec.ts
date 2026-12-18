@@ -457,34 +457,36 @@ test.describe('Issue 2285 · 经济曲线读数下置与全轴防跳动', () => 
     await expectNoHorizontalOverflow(page, '390 延展提示横向溢出');
   });
 
-  test('AC-4：主卡点和当刻卡点双入口均跳至 URL step=51 并选中第 51 步', async ({ page, openHash }) => {
+  test('AC-4：主卡点和当刻卡点双入口均跳至 URL step=24 并选中对应步', async ({ page, openHash }) => {
     await openHash(HARASS_ROUTE, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 1280, height: 800 }, waitFonts: true });
     await activateSandboxChart(page);
     await expect(page.locator('.tlc-top-rail'), '曲线顶部不再渲染重复主卡点轨').toHaveCount(0);
     await expect(page.getByTestId('sbx-top-bottleneck-btn'), '页头主卡点入口唯一').toHaveCount(1);
     await page.getByTestId('sbx-top-bottleneck-btn').click();
     await expect(page.getByRole('tab', { name: '步骤清单', exact: true })).toHaveAttribute('aria-selected', 'true');
-    expect(hashParams(page).get('step'), '主卡点 URL step').toBe('51');
-    await expect(page.locator('[data-step="50"]')).toHaveAttribute('data-selected', 'true');
-    await expect(page.locator('[data-step="50"] .tl-step')).toBeFocused();
-    await expect(page.locator('[data-step="50"] .tl-step')).toBeVisible();
+    expect(hashParams(page).get('step'), '主卡点 URL step').toBe('24');
+    await expect(page.locator('[data-step="23"]')).toHaveAttribute('data-selected', 'true');
+    await expect(page.locator('[data-step="23"] .tl-step')).toBeFocused();
+    await expect(page.locator('[data-step="23"] .tl-step')).toBeVisible();
 
     await openHash(HARASS_ROUTE, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 1280, height: 800 }, waitFonts: true });
     await activateSandboxChart(page);
     await centerCurve(page);
-    const box = await page.locator('svg.tlc-svg').boundingBox();
-    await page.mouse.click(box!.x + box!.width * 0.92, box!.y + box!.height * 0.45);
+    const topBand = await page.locator('svg.tlc-svg rect.tlc-bn-top').boundingBox();
+    expect(topBand, '主卡点区间应已渲染').not.toBeNull();
+    await page.mouse.click(topBand!.x + topBand!.width / 2, topBand!.y + topBand!.height * 0.45);
     await page.waitForTimeout(80);
-    const jump = page.getByRole('button', { name: /跳至第 51 步/ });
+    const jump = page.getByTestId('tlc-ctx-bn-jump');
     await expect(jump).toBeVisible();
+    await expect(jump).toContainText('跳至第 24 步');
     const jb = await jump.boundingBox();
     expect(jb!.width, '当刻跳步宽').toBeGreaterThanOrEqual(44);
     expect(jb!.height, '当刻跳步高').toBeGreaterThanOrEqual(44);
     await jump.click();
-    expect(hashParams(page).get('step'), '当刻卡点 URL step').toBe('51');
-    await expect(page.locator('[data-step="50"]')).toHaveAttribute('data-selected', 'true');
-    await expect(page.locator('[data-step="50"] .tl-step')).toBeFocused();
-    await expect(page.locator('[data-step="50"] .tl-step')).toBeVisible();
+    expect(hashParams(page).get('step'), '当刻卡点 URL step').toBe('24');
+    await expect(page.locator('[data-step="23"]')).toHaveAttribute('data-selected', 'true');
+    await expect(page.locator('[data-step="23"] .tl-step')).toBeFocused();
+    await expect(page.locator('[data-step="23"] .tl-step')).toBeVisible();
   });
 
   test('AC-5：8 断点 × 浅深主题零横溢、零数字折行、Axe 与 status 结构合规', async ({ page, openHash }) => {

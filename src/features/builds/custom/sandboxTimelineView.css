@@ -406,8 +406,58 @@
 #builds.pane .sbx-reading-shell .sbx-paid-ev {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
   color: var(--color-text-2);
+}
+#builds.pane .sbx-reading-shell .sbx-paid-ev-label {
+  color: var(--color-text);
+  font-weight: 600;
+}
+#builds.pane .sbx-reading-shell .sbx-ext-camp-list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+#builds.pane .sbx-reading-shell .sbx-ext-camp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--fs-xs);
+}
+#builds.pane .sbx-reading-shell .sbx-ext-camp-time-missing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 56px;
+  padding: 0 10px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font-weight: 600;
+}
+#builds.pane .sbx-reading-shell .sbx-ext-camp-label {
+  color: var(--color-text);
+  font-weight: 600;
+}
+#builds.pane .sbx-reading-shell .sbx-ext-camp-costs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+#builds.pane .sbx-reading-shell .sbx-ext-camp-cost.is-spend {
+  color: var(--color-bad);
+  font-weight: 700;
+}
+#builds.pane .sbx-reading-shell .sbx-ext-camp-status {
+  color: var(--color-muted);
 }
 #builds.pane .sbx-reading-shell .sbx-fin-empty,
 #builds.pane .sbx-reading-shell .sbx-tail-note {
@@ -505,6 +555,15 @@
   }
   #builds.pane .sbx-reading-shell .sbx-res-detail.is-events-open {
     height: 420px;
+  }
+  #builds.pane .sbx-reading-shell .sbx-all-evs-list li .sbx-ev-after {
+    flex-basis: 100%;
+    padding-left: calc(56px + var(--space-2));
+    color: var(--color-muted);
+  }
+  #builds.pane .sbx-reading-shell .sbx-ext-camp-status {
+    flex-basis: 100%;
+    padding-left: calc(56px + var(--space-2));
   }
 }
 @media (max-width: 600px) {

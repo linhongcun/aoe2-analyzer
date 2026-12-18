@@ -183,7 +183,8 @@ export function mapucheBuildOrder(order: BuildOrder, civ: string, eco: EcoData):
     const actions = step.actions.map((action) => {
       if (action.type !== 'build' || ![68, 562, 584].includes(action.building)) return action;
       changed = true;
-      return { ...action, building: 2556 };
+      const campTask = action.campTask ?? (action.building === 562 ? 'wood' : action.building === 68 ? 'berries' : undefined);
+      return { ...action, building: 2556, ...(campTask ? { campTask } : {}) };
     });
     const note = step.note?.replace(/磨坊|伐木场|采矿场|金矿营地/g, '聚落');
     if (note !== step.note) changed = true;

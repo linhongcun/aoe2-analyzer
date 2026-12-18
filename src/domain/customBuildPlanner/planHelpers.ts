@@ -1,6 +1,11 @@
 /** 候选开局生成器的辅助纯函数：资源分配、步骤写入器、重型建筑返工计划与仿真选项构建。 */
 import type { Action, Step, Task } from '../buildOrder';
 import type { EcoData, Res } from '../buildSim';
+import {
+  allowedCampTasksForBuilding,
+  canBuildingServeCampTask,
+  type CampResourceTask,
+} from '../buildSimCampSlots';
 import type { ResolvedOpeningState } from '../sandboxStartConfig';
 import type { BuilderPlan, CustomSimOptions, NormalizedCustomBuildGoal, PlanParams, SteadyStateSummary } from './types';
 import { FORAGE_BUSH_FOOD } from './steadyState';
@@ -54,8 +59,16 @@ export function fitSplit(total: number, base: Partial<Record<Res, number>>, lock
   return out;
 }
 
-function campId(civ: string, kind: 'mill' | 'lumber' | 'mining') {
-  return normalizeCivBuilding(civ, kind === 'mill' ? 68 : kind === 'lumber' ? 562 : 584).building;
+function campIdForTask(civ: string, task: CampResourceTask): number {
+  const baseId = task === 'berries' ? 68 : task === 'wood' ? 562 : 584;
+  return normalizeCivBuilding(civ, baseId).building;
+}
+
+function normalizeCampTaskArg(kind: CampResourceTask | 'mill' | 'lumber' | 'mining'): CampResourceTask {
+  if (kind === 'mill') return 'berries';
+  if (kind === 'lumber') return 'wood';
+  if (kind === 'mining') return 'gold';
+  return kind;
 }
 
 function buildingStoneCost(eco: EcoData, civ: string, id: number): number {
@@ -154,10 +167,19 @@ export function castleResearchSplit(
   return { wood, split: fitSplit(castleClick, { food: minFood, wood, gold, stone }) };
 }
 
-export function createPlanWriter(civ: string, startTcCount = 1) {
+export function createPlanWriter(civ: string, startTcCount = 1, freeStartingCampBuildings: readonly number[] = []) {
   const steps: Step[] = [];
   const alloc = emptyAlloc();
   const builtCounts = new Map<number, number>(startTcCount > 0 ? [[109, startTcCount]] : []);
+  const plannedCampsByTask: Record<CampResourceTask, number> = { wood: 0, gold: 0, stone: 0, berries: 0 };
+  const freeUnboundCamps: number[] = [];
+  for (const bid of freeStartingCampBuildings) {
+    const allowed = allowedCampTasksForBuilding(bid);
+    if (allowed.length === 0) continue;
+    builtCounts.set(bid, (builtCounts.get(bid) ?? 0) + 1);
+    if (allowed.length === 1) plannedCampsByTask[allowed[0]!]++;
+    else freeUnboundCamps.push(bid);
+  }
   const state = { assigned: 0, farmsPlanned: 0, transitionFarmsPlanned: 0 };
   const addBuilt = (id: number, count = 1) => builtCounts.set(id, (builtCounts.get(id) ?? 0) + count);
   const emit = (vils: number, actions: Action[], note: string, phase?: Step['phase'], extra: Partial<Step> = {}) => {
@@ -166,8 +188,15 @@ export function createPlanWriter(civ: string, startTcCount = 1) {
         if (!a.from) state.assigned += a.count;
         applyGather(alloc, a);
       } else if (a.type === 'build') {
-        addBuilt(a.building, a.count ?? 1);
-        if (a.building === 50) state.farmsPlanned += a.count ?? 1;
+        const cnt = a.count ?? 1;
+        addBuilt(a.building, cnt);
+        if (a.building === 50) state.farmsPlanned += cnt;
+        if (a.campTask && canBuildingServeCampTask(a.building, a.campTask)) {
+          plannedCampsByTask[a.campTask] += cnt;
+        } else {
+          const allowed = allowedCampTasksForBuilding(a.building);
+          if (allowed.length === 1) plannedCampsByTask[allowed[0]!] += cnt;
+        }
       }
     }
     steps.push({ vils, actions, note, ...(phase ? { phase } : {}), ...extra });
@@ -243,11 +272,20 @@ export function createPlanWriter(civ: string, startTcCount = 1) {
       left -= batch;
     }
   };
-  const campOnce = (kind: 'mill' | 'lumber' | 'mining'): Action[] => {
-    const id = campId(civ, kind);
-    return (builtCounts.get(id) ?? 0) > 0 ? [] : [{ type: 'build', building: id }];
+  const campOnce = (kind: CampResourceTask | 'mill' | 'lumber' | 'mining'): Action[] => {
+    const task = normalizeCampTaskArg(kind);
+    if (plannedCampsByTask[task] > 0) return [];
+    const freeIdx = freeUnboundCamps.findIndex((bid) => canBuildingServeCampTask(bid, task));
+    if (freeIdx >= 0) {
+      freeUnboundCamps.splice(freeIdx, 1);
+      plannedCampsByTask[task] += 1;
+      return [];
+    }
+    const id = campIdForTask(civ, task);
+    return [{ type: 'build', building: id, campTask: task }];
   };
-  return { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, campOnce };
+  const plannedCampCount = (task: CampResourceTask): number => plannedCampsByTask[task];
+  return { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, campOnce, plannedCampCount };
 }
 
 export function planHeavyReturn(

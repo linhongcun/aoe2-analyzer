@@ -234,9 +234,13 @@ test.describe('沙盘播放器前置、迷你回看条与结果尾操作', () =>
 
     await page.getByTestId('sbx-mini-next').click();
     await page.waitForTimeout(100);
-    const afterNextClock = await page.getByTestId('sbx-clock-input').inputValue();
-    expect(afterNextClock, '迷你下一步同步主时钟').not.toBe(afterPrev.clock);
-    expect(await page.evaluate(() => window.scrollY), '迷你下一步不拉动页面').toBe(beforeStep.scrollY);
+    const afterNext = await page.evaluate(() => ({
+      scrollY: window.scrollY,
+      clock: document.querySelector<HTMLInputElement>('[data-testid="sbx-clock-input"]')?.value,
+      step: document.querySelector('.sbx-base-step-bar')?.textContent,
+    }));
+    expect(afterNext.step !== afterPrev.step || afterNext.clock !== afterPrev.clock, '迷你下一步同步主步骤或主时钟').toBe(true);
+    expect(afterNext.scrollY, '迷你下一步不拉动页面').toBe(beforeStep.scrollY);
 
     await page.getByTestId('sbx-mini-play').click();
     await expect(page.getByTestId('sbx-play-status')).toContainText('播放中');

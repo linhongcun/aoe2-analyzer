@@ -3,6 +3,7 @@
  * 零 React、零 features/、零静态 CORE 依赖；全程使用未舍入双精度算术，仅展示层取整。
  */
 import type { Res } from './buildSim';
+import type { CampResourceTask } from './buildSimCampSlots';
 import type { SimCashflowEvent, SimCashflowEventKind } from './buildSimLedgerTypes';
 import type { BuildSimObservationTrace } from './buildSimObservationTypes';
 import {
@@ -24,6 +25,7 @@ const SPEND_KINDS: ReadonlySet<SimCashflowEventKind> = new Set([
   'build_foundation',
   'auto_house',
   'auto_farm',
+  'auto_camp',
   'train_start',
   'research_start',
   'age_up_start',
@@ -35,6 +37,22 @@ export interface SpendPurposeBreakdown {
   readonly labelZh: string;
   readonly amount: number;
   readonly count: number;
+  readonly groupKey?: string;
+  readonly kind?: SimCashflowEventKind;
+  readonly entityId?: number;
+  readonly campSource?: 'step' | 'auto_camp' | 'secondary_camp';
+  readonly campTask?: CampResourceTask;
+  readonly maxSeq?: number;
+}
+
+export function buildSpendPurposeGroupKey(input: {
+  readonly kind: SimCashflowEventKind;
+  readonly labelZh: string;
+  readonly entityId?: number;
+  readonly campSource?: 'step' | 'auto_camp' | 'secondary_camp';
+  readonly campTask?: CampResourceTask;
+}): string {
+  return `${input.kind}|${input.campSource ?? ''}|${input.entityId ?? ''}|${input.campTask ?? ''}|${input.labelZh}`;
 }
 
 export interface RollingResourceLedger {
@@ -170,7 +188,20 @@ export function computeRollingResourceLedger(
   let marketNet = 0;
   let paidOut = 0;
   let stockLoss = 0;
-  const purposeMap = new Map<string, { amount: number; count: number }>();
+  const purposeMap = new Map<
+    string,
+    {
+      labelZh: string;
+      amount: number;
+      count: number;
+      groupKey: string;
+      kind: SimCashflowEventKind;
+      entityId?: number;
+      campSource?: 'step' | 'auto_camp' | 'secondary_camp';
+      campTask?: CampResourceTask;
+      maxSeq: number;
+    }
+  >();
   const windowEvents: SimCashflowEvent[] = [];
   let prevEvent: SimCashflowEvent | null = null;
   let latestEvent: SimCashflowEvent | null = null;
@@ -199,13 +230,24 @@ export function computeRollingResourceLedger(
     } else if (SPEND_KINDS.has(ev.kind)) {
       const spend = -d;
       paidOut += spend;
-      const key = ev.labelZh;
+      const key = buildSpendPurposeGroupKey(ev);
       const cur = purposeMap.get(key);
       if (cur) {
         cur.amount += spend;
         cur.count += 1;
+        if (ev.seq > cur.maxSeq) cur.maxSeq = ev.seq;
       } else {
-        purposeMap.set(key, { amount: spend, count: 1 });
+        purposeMap.set(key, {
+          labelZh: ev.labelZh,
+          amount: spend,
+          count: 1,
+          groupKey: key,
+          kind: ev.kind,
+          ...(ev.entityId !== undefined ? { entityId: ev.entityId } : {}),
+          ...(ev.campSource !== undefined ? { campSource: ev.campSource } : {}),
+          ...(ev.campTask !== undefined ? { campTask: ev.campTask } : {}),
+          maxSeq: ev.seq,
+        });
       }
     }
   }
@@ -218,9 +260,19 @@ export function computeRollingResourceLedger(
     Math.round(opening) + Math.round(gatheredIn) + Math.round(otherGrants) + Math.round(marketNet) - Math.round(paidOut) - Math.round(stockLoss);
   const roundingTailNote = complete && roundedCheck !== Math.round(closing);
 
-  const spendByPurpose: SpendPurposeBreakdown[] = [...purposeMap.entries()]
-    .map(([labelZh, entry]) => ({ labelZh, amount: entry.amount, count: entry.count }))
-    .sort((a, b) => b.amount - a.amount || a.labelZh.localeCompare(b.labelZh));
+  const spendByPurpose: SpendPurposeBreakdown[] = [...purposeMap.values()]
+    .map((entry) => ({
+      labelZh: entry.labelZh,
+      amount: entry.amount,
+      count: entry.count,
+      groupKey: entry.groupKey,
+      kind: entry.kind,
+      ...(entry.entityId !== undefined ? { entityId: entry.entityId } : {}),
+      ...(entry.campSource !== undefined ? { campSource: entry.campSource } : {}),
+      ...(entry.campTask !== undefined ? { campTask: entry.campTask } : {}),
+      maxSeq: entry.maxSeq,
+    }))
+    .sort((a, b) => b.amount - a.amount || a.labelZh.localeCompare(b.labelZh) || (a.groupKey ?? '').localeCompare(b.groupKey ?? ''));
 
   return {
     res,

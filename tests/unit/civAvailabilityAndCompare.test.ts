@@ -178,9 +178,9 @@ describe('#42 & #799 Build-sim civ mechanics: Huns, Spanish, Goths, v0.6/v0.7 ci
     ).toBe('开局 3 个村民：去吃羊；城镇中心立即排村民。');
     expect(civSimNotes(E, 'Huns')).toContain('马的食物未计入');
     expect([reach('scouts-18', 'Huns', 'feudal'), reach('drush-fc', 'Huns', 'castle'), reach('fast-castle-boom', 'Huns', 'castle')]).toEqual([
-      expect.closeTo(556.2, 1),
+      expect.closeTo(554.9, 1),
       expect.closeTo(1055.0, 1),
-      expect.closeTo(946.6, 1),
+      expect.closeTo(917.4, 1),
     ]);
   });
 
@@ -190,7 +190,7 @@ describe('#42 & #799 Build-sim civ mechanics: Huns, Spanish, Goths, v0.6/v0.7 ci
       for (const e of r.effects) expect(['handled', 'irrelevant']).toContain(classifyCivEffect(e, r as { source?: string; tech?: number }, scope).kind);
     expect(runBuild('feudal-drush-18', 'Spanish').steps.at(-1)!.stock.gold - runBuild('feudal-drush-18', 'Generic').steps.at(-1)!.stock.gold).toBe(40);
     expect(runBuild('drush-fc', 'Spanish').ageUps[1]!.clickAt).toBeLessThan(runBuild('drush-fc', 'Generic').ageUps[1]!.clickAt);
-    expect(runBuild('maa-archers-18', 'Spanish').steps[8]!.startAt - runBuild('maa-archers-18', 'Generic').steps[8]!.startAt).toBeCloseTo(-36.4, 0);
+    expect(runBuild('maa-archers-18', 'Spanish').steps[8]!.startAt - runBuild('maa-archers-18', 'Generic').steps[8]!.startAt).toBeCloseTo(-29.4, 0);
 
     // Goths hunt + animalFood + instant Loom (343) + Dark/Feudal militia cost
     const gHunt = gatherRate(E, 'Goths', 'hunt');
@@ -226,7 +226,7 @@ describe('#42 & #799 Build-sim civ mechanics: Huns, Spanish, Goths, v0.6/v0.7 ci
     expect(reach('feudal-drush-18', 'Malay', 'feudal')).toBeLessThan(reach('feudal-drush-18', 'Malay', 'feudal', without('Malay', 634)));
     expect(reach('feudal-drush-18', 'Italians', 'feudal')).toBeLessThan(reach('feudal-drush-18', 'Italians', 'feudal', noTree('Italians')));
     expect(reach('fast-castle-boom', 'Danes', 'feudal')).toBeLessThan(reach('fast-castle-boom', 'Danes', 'feudal', without('Danes', 1494)));
-    expect([reach('drush-fc', 'Incas', 'feudal'), reach('drush-fc', 'Incas', 'castle')]).toEqual([expect.closeTo(781.4, 1), expect.closeTo(1070.1, 1)]);
+    expect([reach('drush-fc', 'Incas', 'feudal'), reach('drush-fc', 'Incas', 'castle')]).toEqual([expect.closeTo(776.4, 1), expect.closeTo(1070.1, 1)]);
     const persF = runBuild('fast-castle-boom', 'Persians').ageUps.find((a) => a.age === 'feudal')!;
     expect(Math.abs(persF.reachAt - persF.clickAt - 130 / 1.05)).toBeLessThanOrEqual(0.11);
 

@@ -29,7 +29,7 @@ export function SandboxScienceFooter() {
         <p>
           <strong>计算依据：</strong>
           基于固定 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> 游戏数据确定性推算村民采集、交仓、建造、自然食物腐损、外部骚扰停工及多{' '}
-          <span className="nw">TC</span> 自动扩田补房，所有到达时刻与分民均由当前参数实时计算，同一版本下结果完全一致。
+          <span className="nw">TC</span> 自动扩田、补房和增营，所有到达时刻与分民均由当前参数实时计算，同一版本下结果完全一致。
         </p>
         <p>
           <strong>地图距离：</strong>
@@ -52,18 +52,30 @@ export function SandboxScienceFooter() {
               <span className="num nw">
                 {formatMapTiles1(arenaSec.range.min)}–{formatMapTiles1(arenaSec.range.max)} 格
               </span>
-              ）；
+              ）。
             </>
           ) : (
             <>
-              竞技场 <span className="num nw">1v1</span> 取自脚本约束区间；
+              竞技场 <span className="num nw">1v1</span> 取自脚本约束区间。
             </>
           )}
-          通用陆图按默认走距估算，地图站距仅注入一次，不重复扣行军。
+        </p>
+        <p>
+          <strong>回仓距离：</strong>
+          无营地时按地图站距回城镇中心，未设站距时按走距估算。有营地后，走距只调整摆位松紧，以 <span className="num nw">4 格</span>为基准，不再叠加地图站距。
+        </p>
+        <p>
+          <strong>营地分流：</strong>
+          同一营地人多时，外侧村民回仓更慢。新营地完工后，同工种村民均匀分流。只有剩余时间内预计能收回造价和停采损失时，才会增建。
+        </p>
+        <p>
+          <strong>交仓限制：</strong>
+          每座采矿场、每座聚落或每辆骡车只服务一个工种。骡车不收浆果，同一片果丛多建磨坊也不会增加采集位置。
         </p>
         <p>
           <strong>未包含内容：</strong>
-          不含敌方兵力路径与拉扯战损、地形障碍绕行、超过 <span className="num nw">3 座 TC</span> 或超过 <span className="num nw">35 分钟</span>的后帝王战局，也不做对局胜率预测。
+          不含敌方兵力路径与拉扯战损、地形障碍绕行、超过 <span className="num nw">3 座 TC</span> 或超过 <span className="num nw">35 分钟</span>
+          的后帝王战局，也不做对局胜率预测。暂未计入林线后退及就近补建伐木场、骡车贴林前移和多圈农田的走距差异。
         </p>
       </div>
     </details>

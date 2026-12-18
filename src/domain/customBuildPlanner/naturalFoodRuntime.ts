@@ -54,7 +54,11 @@ function reachablePool(pool: FoodPool, unlockedCount: number): number {
   return Math.max(0, Math.min(pool.remaining, unlockedCount * pool.decayedUnitFood - pool.drawnGross));
 }
 
-export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: CustomFarmConfig) {
+export interface NaturalFoodRuntimeCampOptions {
+  readonly hasBerriesDropOff?: () => boolean;
+}
+
+export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: CustomFarmConfig, options?: NaturalFoodRuntimeCampOptions) {
   const pools: Record<FoodKind, FoodPool> = {
     sheep: makePool(natural.sheep, natural.animalFood.sheep, natural.decay.sheep),
     boar: makePool(natural.boar, natural.animalFood.boar, natural.decay.boar),
@@ -92,6 +96,7 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
   const unlockedMeat = (kind: MeatKind, born: number) => (kind === 'sheep' ? sheepPool.count : kind === 'boar' ? boarUnlocked(born) : deerUnlocked(born));
 
   const berriesUnlocked = (built: BuiltMap) => {
+    if (options?.hasBerriesDropOff) return options.hasBerriesDropOff();
     if (millBuilt) return true;
     for (let i = 0; i < MILL_IDS.length; i++) {
       if ((built.get(MILL_IDS[i]!) ?? 0) > 0) return (millBuilt = true);

@@ -188,6 +188,7 @@ export function createMacroLedgerRecorder(opts: { horizonSec: number; startVilla
   let firstExtraTcStartAt: number | null = null;
   let autoFarmsBuilt = 0;
   let autoHousesBuilt = 0;
+  let autoCampsBuilt = 0;
   let concurrentAutoHouseEvents = 0;
   let farmReseedWoodSpent = 0;
   let dirty = true;
@@ -231,6 +232,11 @@ export function createMacroLedgerRecorder(opts: { horizonSec: number; startVilla
   const noteAutoHouseBuilt = (wasConcurrent: boolean) => {
     autoHousesBuilt++;
     if (wasConcurrent) concurrentAutoHouseEvents++;
+    dirty = true;
+  };
+
+  const noteAutoCampBuilt = () => {
+    autoCampsBuilt++;
     dirty = true;
   };
 
@@ -283,6 +289,7 @@ export function createMacroLedgerRecorder(opts: { horizonSec: number; startVilla
     samples,
     autoFarmsBuilt,
     autoHousesBuilt,
+    autoCampsBuilt,
     concurrentAutoHouseEvents,
     farmReseedWoodSpent: r1(farmReseedWoodSpent),
   });
@@ -295,6 +302,7 @@ export function createMacroLedgerRecorder(opts: { horizonSec: number; startVilla
     noteExtraTcStart,
     noteAutoFarmBuilt,
     noteAutoHouseBuilt,
+    noteAutoCampBuilt,
     noteFarmReseedWood,
     recordSampleIfNeeded,
     finish,
