@@ -23,6 +23,7 @@ import {
   formatSiegeExact,
   formatSiegeRealSeconds,
   formatSiegeSeconds,
+  siegeShowsGarrisonNote,
   siegeUnbuildableReason,
   siegeUntrainableReason,
   type SiegeConditionSummary,
@@ -114,6 +115,7 @@ export function SiegeTwoLineConditions({
 }) {
   const atkCivZh = config.civ ? (civByEn(config.civ)?.zh ?? config.civ) : '不限文明';
   const defCivZh = config.dciv ? (civByEn(config.dciv)?.zh ?? config.dciv) : '通用';
+  const showGarrisonNote = siegeShowsGarrisonNote(b, config.dciv);
   return (
     <div className="siege-cond-lines" data-testid="siege-conditions">
       <div className="siege-cond-row">
@@ -140,6 +142,15 @@ export function SiegeTwoLineConditions({
               <span>{armorTechNames.join('、')}</span>
             </>
           )}
+          {showGarrisonNote && (
+            <>
+              {' '}
+              <span className="nw" data-testid="siege-garrison-inline">
+                <span aria-hidden="true">· </span>
+                未计驻军
+              </span>
+            </>
+          )}
         </span>
       </div>
       {(bdr || regen || extraBadge) && (
@@ -158,6 +169,7 @@ export function SiegeVerifiedBody({
   interval,
   hitsLabel,
   shotLabel,
+  showGarrisonNote,
   zeroRealAsZero = false,
   extraHowNotes,
 }: {
@@ -166,6 +178,7 @@ export function SiegeVerifiedBody({
   interval: number;
   hitsLabel: string;
   shotLabel: string;
+  showGarrisonNote: boolean;
   zeroRealAsZero?: boolean;
   extraHowNotes?: ReactNode;
 }) {
@@ -299,6 +312,7 @@ export function SiegeVerifiedBody({
           </p>
           {result.bdr && <SiegeBdrCallout bdr={result.bdr} />}
           {result.regen && <SiegeRegenCallout regen={result.regen} showWithoutRegen={result.hits > 1} />}
+          {showGarrisonNote && <p data-testid="siege-garrison-calc">按未驻军计算，不计驻军额外火力、守方反击或村民维修。</p>}
           {extraHowNotes}
         </div>
       </details>
@@ -426,7 +440,7 @@ export function SiegeResultCard({
       <section className="siege-result" data-testid="siege-result" aria-labelledby="siege-result-title">
         {identity(true)}
         <SiegeTwoLineConditions b={b} config={config} attackTechNames={attackTechNames} armorTechNames={armorTechNames} bdr={result.bdr} regen={result.regen} />
-        <SiegeVerifiedBody result={result} count={config.n} interval={interval ?? u.rof} hitsLabel="轮数" shotLabel="单击伤害" />
+        <SiegeVerifiedBody result={result} count={config.n} interval={interval ?? u.rof} hitsLabel="轮数" shotLabel="单击伤害" showGarrisonNote={siegeShowsGarrisonNote(b, config.dciv)} />
         {actionsSlot}
         <SiegeResultFoot showSpeedFormula />
       </section>
