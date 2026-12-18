@@ -45,7 +45,7 @@ export interface PolishContext {
   reasons: string[];
 }
 export const POLISH_SOURCE_REASON = '波兰大庄园或采石产金缺少完整已核来源，未计入';
-export const POLISH_OPENING_NOTE = '磨坊逐次改为大庄园，建成提供5人口；农田即时收获未计入';
+export const POLISH_OPENING_NOTE = '磨坊改为大庄园。每座建成后增加 5 人口，可扩农田首圈。农田即时收获未计入。';
 export const POLISH_STONE_NOTE = '采石兼产黄金按连续收入估算；当前8个模板均无采石分工';
 export const POLISH_FARM_NOTE = '当前模板未指定农田与大庄园的邻接，不计农田即时收获';
 export const POLISH_MODEL_NOTE =

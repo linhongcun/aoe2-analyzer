@@ -64,6 +64,7 @@ export function buildSpendSummaryEntries(
 
   for (const meta of RES_META) {
     for (const item of ledgers[meta.key].spendByPurpose) {
+      if (item.kind === 'mule_relocate' || item.campSource === 'mule_relocate') continue;
       const groupKey = keyForBreakdown(item);
       let row = rows.get(groupKey);
       if (!row) {

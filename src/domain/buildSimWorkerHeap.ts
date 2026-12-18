@@ -7,14 +7,15 @@ import {
   WORKER_TASK_COUNT,
   WorkerPhase,
   type DepositCallback,
-  type FishingShipAgent,
   type WorkerAgent,
   type WorkerFoodDraw,
 } from './buildSimWorkerTypes';
+export { advanceFishingShips } from './buildSimFishingShips';
 
 const EPS = 1e-9;
 const FARM_IDX = 5;
 const FISH_IDX = 6;
+const WOOD_IDX = 7;
 const BUILD_IDX = 10;
 
 export interface ScheduledWorker extends WorkerAgent {
@@ -142,6 +143,8 @@ export function createWorkerEventScheduler(
     }
   };
 
+  const workerFillStep = (w: ScheduledWorker, ti: number) => (w.fillRateOverride !== undefined ? w.fillRateOverride * baseTick : fillStep[ti]!);
+
   const flushWorker = (w: ScheduledWorker) => {
     if (w.heapIdx < 0) return;
     releaseRes(w);
@@ -150,7 +153,7 @@ export function createWorkerEventScheduler(
     if (elapsed <= 0 || w.borrowed || w.nextTick >= 1e9) return;
     const ti = w.taskIdx;
     if (w.phase === WorkerPhase.Gathering) {
-      const want = elapsed * fillStep[ti]!;
+      const want = elapsed * workerFillStep(w, ti);
       if (lastFoodDraw && ti === FARM_IDX) {
         w.carried += lastFoodDraw.drawFarm(w.id, want).gained;
       } else if (lastFoodDraw && ti < FARM_IDX) {
@@ -194,7 +197,7 @@ export function createWorkerEventScheduler(
         insertEagerOrdered(w);
         return;
       }
-      const step = fillStep[ti]!;
+      const step = workerFillStep(w, ti);
       if (foodDraw && ti < FARM_IDX) {
         const rem = foodDraw.naturalReachable ? foodDraw.naturalReachable(ti) : 0;
         if (rem === -2 || (rem === -3 && w.carried <= EPS)) {
@@ -207,7 +210,7 @@ export function createWorkerEventScheduler(
           let eagerStep = 0;
           for (let i = 0; i < eagerList.length; i++) {
             const ew = eagerList[i]!;
-            if (p === 3 ? ew.taskIdx === 4 : ew.taskIdx < 4) eagerStep += fillStep[ew.taskIdx]!;
+            if (p === 3 ? ew.taskIdx === 4 : ew.taskIdx < 4) eagerStep += workerFillStep(ew, ew.taskIdx);
           }
           const kPool = Math.floor((rem - poolReserved[p]! - EPS) / (step + eagerStep));
           if (kPool >= 2) {
@@ -270,8 +273,11 @@ export function createWorkerEventScheduler(
         return true;
       }
       const overflow = c > cap ? c - cap : 0;
+      if (ti === WOOD_IDX) w.woodDepositCampId = w.campId ?? -1;
       if (dSec <= EPS) {
-        onDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, cap);
+        const woodCampId = ti === WOOD_IDX && (w.woodDepositCampId ?? 0) > 0 ? w.woodDepositCampId! : undefined;
+        if (ti === WOOD_IDX) w.woodDepositCampId = 0;
+        onDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, cap, undefined, woodCampId);
         w.carried = overflow;
         return false;
       }
@@ -282,9 +288,12 @@ export function createWorkerEventScheduler(
     }
     if (depleted && c > EPS) {
       if (canDep[ti] === 0) return true;
+      if (ti === WOOD_IDX) w.woodDepositCampId = w.campId ?? -1;
       if (dSec <= EPS) {
         w.carried = 0;
-        onDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, c);
+        const woodCampId = ti === WOOD_IDX && (w.woodDepositCampId ?? 0) > 0 ? w.woodDepositCampId! : undefined;
+        if (ti === WOOD_IDX) w.woodDepositCampId = 0;
+        onDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, c, undefined, woodCampId);
         return false;
       }
       w.phase = WorkerPhase.WalkToDrop;
@@ -327,7 +336,7 @@ export function createWorkerEventScheduler(
             if (w.carried > EPS) upper += w.carried;
           } else if (w.phase === WorkerPhase.Gathering) {
             let est = w.carried;
-            if (w.heapIdx >= 0 && w.nextTick < 1e9 && curTick > w.lastTick) est += (curTick - w.lastTick) * fillStep[ti]!;
+            if (w.heapIdx >= 0 && w.nextTick < 1e9 && curTick > w.lastTick) est += (curTick - w.lastTick) * workerFillStep(w, ti);
             if (est > EPS) upper += est;
           }
         }
@@ -362,9 +371,9 @@ export function createWorkerEventScheduler(
 
       const eagerLen = eagerList.length;
       let hadDeposit = eagerLen > 0;
-      const emitDeposit: DepositCallback = (task, res, amount, insideGoldPart) => {
+      const emitDeposit: DepositCallback = (task, res, amount, insideGoldPart, woodCampId) => {
         hadDeposit = true;
-        onDeposit(task, res, amount, insideGoldPart);
+        onDeposit(task, res, amount, insideGoldPart, woodCampId);
       };
       if (eagerLen > 0) {
         const drawNatIdx = foodDraw?.drawNaturalIdx;
@@ -372,7 +381,7 @@ export function createWorkerEventScheduler(
         for (let i = 0; i < eagerLen; i++) {
           const w = eagerList[i]!;
           const ti = w.taskIdx;
-          const want = fillStep[ti]!;
+          const want = workerFillStep(w, ti);
           if (directDep[ti] === 1) {
             const gained = foodDraw && ti === FARM_IDX ? foodDraw.drawFarm(w.id, want).gained : want;
             if (gained > EPS) emitDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, gained);
@@ -417,7 +426,7 @@ export function createWorkerEventScheduler(
         w.lastTick = curTick;
         const ti = w.taskIdx;
         if (w.phase === WorkerPhase.Gathering) {
-          const want = elapsed * fillStep[ti]!;
+          const want = elapsed * workerFillStep(w, ti);
           let actual = want;
           let depleted = false;
           if (foodDraw && ti <= FARM_IDX && ti !== FISH_IDX) {
@@ -439,7 +448,11 @@ export function createWorkerEventScheduler(
             if (w.phase === WorkerPhase.WalkToDrop) {
               const amount = w.carried;
               w.carried = 0;
-              if (amount > EPS) emitDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, amount);
+              if (amount > EPS) {
+                const woodCampId = ti === WOOD_IDX && (w.woodDepositCampId ?? 0) > 0 ? w.woodDepositCampId! : undefined;
+                if (ti === WOOD_IDX) w.woodDepositCampId = 0;
+                emitDeposit(WORKER_TASKS[ti]!, TASK_RES[ti]!, amount, undefined, woodCampId);
+              }
               const dSec = workerDropSec(w, ti);
               w.phase = dSec <= EPS ? WorkerPhase.Gathering : WorkerPhase.WalkBack;
               w.walkLeft = dSec <= EPS ? 0 : dSec;
@@ -455,43 +468,4 @@ export function createWorkerEventScheduler(
       return hadDeposit;
     },
   };
-}
-
-export function advanceFishingShips(
-  ships: FishingShipAgent[],
-  tick: number,
-  fillRate: number,
-  carryCap: number,
-  dropSec: number,
-  onDeposit: (amount: number) => void,
-) {
-  if (ships.length === 0 || !(fillRate > EPS) || !(carryCap > EPS)) return;
-  for (let i = 0; i < ships.length; i++) {
-    const s = ships[i]!;
-    if (s.phase === WorkerPhase.Gathering) {
-      s.carried += fillRate * tick;
-      if (s.carried >= carryCap - EPS) {
-        const overflow = Math.max(0, s.carried - carryCap);
-        s.carried = carryCap;
-        if (dropSec <= EPS) {
-          onDeposit(carryCap);
-          s.carried = overflow;
-        } else {
-          s.phase = WorkerPhase.WalkToDrop;
-          s.walkLeft = dropSec;
-        }
-      }
-    } else if ((s.walkLeft -= tick) <= EPS) {
-      if (s.phase === WorkerPhase.WalkToDrop) {
-        const amount = s.carried;
-        s.carried = 0;
-        if (amount > EPS) onDeposit(amount);
-        s.phase = dropSec <= EPS ? WorkerPhase.Gathering : WorkerPhase.WalkBack;
-        s.walkLeft = dropSec <= EPS ? 0 : dropSec;
-      } else {
-        s.phase = WorkerPhase.Gathering;
-        s.walkLeft = 0;
-      }
-    }
-  }
 }

@@ -318,6 +318,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions, campOptions?: N
       steadyObserverVils: number,
       landingVillagers: Record<Res, number>,
       landingEffectiveCamps?: Readonly<Record<ExpandableCampTask, number>>,
+      landingFarmAnchors?: number,
     ): CustomTimelineTrace {
       return {
         buildingEvents, productionBatches: desired.flatMap((s) => s.batches), slotVerifications: desired.map(verification),
@@ -328,6 +329,7 @@ export function createCustomSimRuntime(custom: CustomSimOptions, campOptions?: N
         ...(effectivePreTargetAgePopBlockSec !== undefined ? { effectivePreTargetAgePopBlockSec: r1(effectivePreTargetAgePopBlockSec) } : {}),
         steadyObserverVils, observationEndAt: r1(at), landingVillagers,
         ...(landingEffectiveCamps !== undefined ? { landingEffectiveCamps } : {}),
+        ...(landingFarmAnchors !== undefined ? { landingFarmAnchors } : {}),
         ...(ftConfig || transitionBatches.length ? { transitionBatches } : {}),
         ...(techDoneAt.size ? { techDoneAt: Object.fromEntries(techDoneAt) } : {}),
       };

@@ -98,7 +98,7 @@
           "doneAt": 829.7,
           "stock": {
             "food": 445,
-            "wood": 525,
+            "wood": 485,
             "gold": 105,
             "stone": 200
           }
@@ -208,7 +208,7 @@
           "doneAt": 875.5,
           "stock": {
             "food": 410,
-            "wood": 777,
+            "wood": 737,
             "gold": 100,
             "stone": 200
           }
@@ -217,7 +217,7 @@
           "doneAt": 835.6,
           "stock": {
             "food": 560,
-            "wood": 582,
+            "wood": 532,
             "gold": 130,
             "stone": 200
           }
@@ -226,7 +226,7 @@
           "doneAt": 1070.1,
           "stock": {
             "food": 560,
-            "wood": 582,
+            "wood": 532,
             "gold": 130,
             "stone": 200
           }
@@ -235,7 +235,7 @@
           "doneAt": 1105.1,
           "stock": {
             "food": 720,
-            "wood": 1162,
+            "wood": 1032,
             "gold": 150,
             "stone": 200
           }
@@ -347,7 +347,7 @@
           }
         },
         {
-          "doneAt": 767.7,
+          "doneAt": 779.1,
           "stock": {
             "food": 565,
             "wood": 305,
@@ -358,17 +358,17 @@
         {
           "doneAt": 938.9,
           "stock": {
-            "food": 610,
+            "food": 655,
             "wood": 15,
-            "gold": 220,
+            "gold": 230,
             "stone": 200
           }
         },
         {
-          "doneAt": 1038.9,
+          "doneAt": 1055.2,
           "stock": {
             "food": 615,
-            "wood": 605,
+            "wood": 505,
             "gold": 150,
             "stone": 200
           }
@@ -507,13 +507,6 @@
       ]
     },
     "Poles/maa-archers-18": {
-      "ageUps": [
-        {
-          "age": "feudal",
-          "clickAt": 448.2,
-          "reachAt": 578.2
-        }
-      ],
       "steps": [
         {
           "doneAt": 29.9,
@@ -609,7 +602,7 @@
           "doneAt": 803.2,
           "stock": {
             "food": 155,
-            "wood": 320,
+            "wood": 290,
             "gold": 50,
             "stone": 200
           }
@@ -618,10 +611,17 @@
           "doneAt": 873.2,
           "stock": {
             "food": 155,
-            "wood": 145,
+            "wood": 115,
             "gold": 50,
             "stone": 200
           }
+        }
+      ],
+      "ageUps": [
+        {
+          "age": "feudal",
+          "clickAt": 448.2,
+          "reachAt": 578.2
         }
       ]
     },
@@ -736,7 +736,7 @@
           }
         },
         {
-          "doneAt": 692.6,
+          "doneAt": 693.8,
           "stock": {
             "food": 345,
             "wood": 0,
@@ -849,7 +849,7 @@
           "doneAt": 776.4,
           "stock": {
             "food": 445,
-            "wood": 470,
+            "wood": 440,
             "gold": 105,
             "stone": 200
           }
@@ -959,7 +959,7 @@
           "doneAt": 849.3,
           "stock": {
             "food": 390,
-            "wood": 742,
+            "wood": 712,
             "gold": 90,
             "stone": 200
           }
@@ -968,7 +968,7 @@
           "doneAt": 813.6,
           "stock": {
             "food": 640,
-            "wood": 547,
+            "wood": 507,
             "gold": 130,
             "stone": 200
           }
@@ -977,7 +977,7 @@
           "doneAt": 1055.9,
           "stock": {
             "food": 640,
-            "wood": 547,
+            "wood": 507,
             "gold": 130,
             "stone": 200
           }
@@ -986,7 +986,7 @@
           "doneAt": 1090.9,
           "stock": {
             "food": 820,
-            "wood": 1177,
+            "wood": 1057,
             "gold": 150,
             "stone": 200
           }
@@ -1098,10 +1098,10 @@
           }
         },
         {
-          "doneAt": 748,
+          "doneAt": 752.3,
           "stock": {
             "food": 602,
-            "wood": 325,
+            "wood": 305,
             "gold": 170,
             "stone": 200
           }
@@ -1109,17 +1109,17 @@
         {
           "doneAt": 909.2,
           "stock": {
-            "food": 672,
+            "food": 682,
             "wood": 5,
-            "gold": 220,
+            "gold": 230,
             "stone": 200
           }
         },
         {
-          "doneAt": 1004.5,
+          "doneAt": 1018.1,
           "stock": {
             "food": 625,
-            "wood": 595,
+            "wood": 485,
             "gold": 150,
             "stone": 200
           }
@@ -1258,13 +1258,6 @@
       ]
     },
     "Romans/maa-archers-18": {
-      "ageUps": [
-        {
-          "age": "feudal",
-          "clickAt": 434.6,
-          "reachAt": 564.6
-        }
-      ],
       "steps": [
         {
           "doneAt": 28.5,
@@ -1360,7 +1353,7 @@
           "doneAt": 787.3,
           "stock": {
             "food": 175,
-            "wood": 295,
+            "wood": 285,
             "gold": 50,
             "stone": 200
           }
@@ -1369,10 +1362,17 @@
           "doneAt": 825.4,
           "stock": {
             "food": 175,
-            "wood": 120,
+            "wood": 110,
             "gold": 50,
             "stone": 200
           }
+        }
+      ],
+      "ageUps": [
+        {
+          "age": "feudal",
+          "clickAt": 434.6,
+          "reachAt": 564.6
         }
       ]
     },
@@ -1478,7 +1478,7 @@
           }
         },
         {
-          "doneAt": 666.4,
+          "doneAt": 667.6,
           "stock": {
             "food": 490,
             "wood": 90,
@@ -1487,7 +1487,7 @@
           }
         },
         {
-          "doneAt": 685,
+          "doneAt": 686.3,
           "stock": {
             "food": 385,
             "wood": 5,

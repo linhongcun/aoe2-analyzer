@@ -174,7 +174,7 @@ describe('#2387 账本隔离、复合 groupKey、双资源骡车与未完工边�
     const footerSrc = readFileSync(resolve('src/features/builds/SandboxScienceFooter.tsx'), 'utf8');
     expect(footerSrc).not.toMatch(/from\s+['"][^'"]*(?:buildSim|customBuildPlanner|data\/core)['"]/);
     expect(footerSrc).toContain('同一营地人多时，外侧村民回仓更慢');
-    expect(footerSrc).toContain('只有剩余时间内预计能收回造价和停采损失时，才会增建');
+    expect(footerSrc).toContain('预计在剩余时间内能收回造价和停采损失时，才会增营、刷新或前移');
   });
 
   it('P2-2：自动增营 cashflowSeqs 指向缺失或无扣款事件时禁用跳时并按缺记录兜底', () => {

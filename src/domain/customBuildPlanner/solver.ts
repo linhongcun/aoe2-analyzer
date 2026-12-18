@@ -3,7 +3,7 @@ import { checkSemantics, checkShape, type BuildOrder } from '../buildOrder';
 import { ECO } from '../../data/eco';
 import { buildingAge, trainingUnitAge } from '../availabilityAge';
 import { productionTechAge } from '../productionTechAge';
-import { simulateBuild, type Stock, type UpgradeData } from '../buildSim';
+import { simulateBuild, type Res, type Stock, type UpgradeData } from '../buildSim';
 import { hasActiveHarassmentEvents } from '../buildHarassment';
 import { simSupport } from '../buildSimCoverage';
 import { constructionTownCenterBuildTime } from '../buildTimeFacts';
@@ -23,7 +23,9 @@ import { makeCustomSimOptions, startVillagersFor } from './planHelpers';
 import { generateCandidatePlan } from './planGenerator';
 import { applyFeedback, evaluatePlan, initialParams, makeBlocker, mergeFoodBudget, milestonePop } from './evaluatePlan';
 import { extractFastImperialMilestones, extractFeudalTransitionMilestones, extractMarketSummary, targetAgeKey } from './evaluateAdvanced';
+import { evaluateTargetPhaseSplitLockBlockers } from './phaseSplitLocks';
 
+const SOLVER_RES: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const stockClone = (x: Stock): Stock => ({ ...x });
 
 function buildRefData(ctx: CustomBuildPlannerContext, civ: string) {
@@ -134,6 +136,29 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
 
   if (goal.overrides.stoneStartVil === undefined) params.stoneStartVil += options.initialSeedOffset?.stoneStartVilDelay ?? 0;
   if (goal.overrides.goldStartVil === undefined) params.goldStartVil += options.initialSeedOffset?.goldStartVilDelay ?? 0;
+  const ovSplits = goal.overrides.phaseSplits;
+  const hasAnyPhaseSplitLock = Boolean(
+    ovSplits &&
+      (['dark', 'feudal', 'castle', 'imperial'] as const).some((phase) => {
+        const lock = ovSplits[phase];
+        return Boolean(lock && SOLVER_RES.some((r) => lock[r] !== undefined));
+      }),
+  );
+  if (goal.overrides.feudalClickVils === undefined && options.initialSeedOffset?.feudalClickVilsDelta) {
+    const darkLock = ovSplits?.dark ?? {};
+    const feudalLock = ovSplits?.feudal ?? {};
+    const landingLock = goal.targetAge === 4 ? (ovSplits?.imperial ?? {}) : goal.targetAge === 3 ? (ovSplits?.castle ?? {}) : feudalLock;
+    const allLocked = (lock: Partial<Record<Res, number>>) => SOLVER_RES.every((r) => lock[r] !== undefined);
+    const targetRes = landingLock.wood === undefined ? 'wood' : SOLVER_RES.find((r) => landingLock[r] === undefined);
+    if (targetRes !== undefined && !allLocked(darkLock) && !(goal.targetAge >= 3 && allLocked(feudalLock))) {
+      const nextClick = Math.min(34, params.feudalClickVils + options.initialSeedOffset.feudalClickVilsDelta);
+      const actualDelta = Math.max(0, nextClick - params.feudalClickVils);
+      if (actualDelta > 0) {
+        params.feudalClickVils = nextClick;
+        params.landing[targetRes] += actualDelta;
+      }
+    }
+  }
 
   const ref = buildRefData(ctx, goal.civ);
   const upgrades = buildUpgradeData(ctx);
@@ -248,6 +273,19 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     if (goal.targetAge === 4 && noImproveStreak >= 3 && seenBefore) break;
     if (!applyFeedback(goal, steady, params, evaluation.blockers, timeline, eco, stalled)) break;
   }
+  if (
+    !(finalEval?.feasible) &&
+    !options.initialSeedOffset &&
+    goal.targetAge === 3 &&
+    goal.overrides.feudalClickVils === undefined &&
+    !hasAnyPhaseSplitLock &&
+    maxIterations >= 12
+  ) {
+    for (const delta of [1, 3]) {
+      const retry = solveCustomBuildPlan(ctx, rawGoal, { ...options, initialSeedOffset: { feudalClickVilsDelta: delta } });
+      if (retry.status === 'feasible') return retry;
+    }
+  }
 
   // 仅终态跑 1 次含近 2 格 / 远 7 格误差带的完整重放（两段式 horizonSec 仅在此阶段注入，严禁进入阶段 1 搜索循环）
   const chosenPlan = bestPlan!;
@@ -276,18 +314,33 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     : checkSemantics(chosenPlan.order, ref, { allowNoHouses: goal.civ === 'Huns', allowDelayedOpeningHouse, startVils }).errors;
   const finalErrors = [...finalShape, ...finalSemantic];
   const finalTimeline = finalErrors.length ? null : simulateBuild(chosenPlan.order, simCiv, eco, upgrades, goal.simParams, finalCustom);
-  const evaluated = finalTimeline ? evaluatePlan(goal, steady, finalErrors, finalTimeline) : finalEval;
+  const horizonLandingOverride = hasHorizon && finalEval ? finalEval.actualSteady.landingVillagers : undefined;
+  const evaluated = finalTimeline ? evaluatePlan(goal, steady, finalErrors, finalTimeline, horizonLandingOverride) : finalEval;
   const baselineFeasible = finalEval?.feasible ?? false;
   const hardTimeout = Boolean(finalTimeline?.anomalies.some((a) => a.type === 'timeout'));
-  const feasible =
-    hasActiveHarassment || hasHorizon ? baselineFeasible && finalErrors.length === 0 && finalTimeline !== null && !hardTimeout : (evaluated?.feasible ?? false);
   const finalSteady =
     hasHorizon && finalEval
-      ? finalTimeline?.customTrace?.landingEffectiveCamps
-        ? withActualLanding(finalEval.actualSteady, finalEval.actualSteady.landingVillagers, finalTimeline.customTrace.landingEffectiveCamps)
+      ? finalTimeline?.customTrace?.landingEffectiveCamps || finalTimeline?.customTrace?.landingFarmAnchors !== undefined
+        ? withActualLanding(
+            finalEval.actualSteady,
+            finalEval.actualSteady.landingVillagers,
+            finalTimeline.customTrace.landingEffectiveCamps,
+            finalTimeline.customTrace.landingFarmAnchors,
+          )
         : finalEval.actualSteady
       : (evaluated?.actualSteady ?? steady);
-  const finalBlockers = hasHorizon && baselineFeasible ? (finalEval?.blockers ?? []) : (evaluated?.blockers ?? []);
+  const lockCheckLanding = (hasActiveHarassment || hasHorizon) && finalEval ? finalEval.actualSteady.landingVillagers : finalSteady.landingVillagers;
+  const finalLockBlockers = evaluateTargetPhaseSplitLockBlockers(goal, lockCheckLanding);
+  const baseBlockers = hasHorizon && baselineFeasible ? (finalEval?.blockers ?? []) : (evaluated?.blockers ?? []);
+  const finalBlockers =
+    finalLockBlockers.length > 0 && !baseBlockers.some((b) => b.code === 'override_conflict')
+      ? [...baseBlockers, ...finalLockBlockers]
+      : baseBlockers;
+  const feasible =
+    finalLockBlockers.length === 0 &&
+    (hasActiveHarassment || hasHorizon
+      ? baselineFeasible && finalErrors.length === 0 && finalTimeline !== null && !hardTimeout
+      : (evaluated?.feasible ?? false));
   const steadyWindowVerified =
     hasHorizon && baselineFeasible ? true : (finalTimeline?.customTrace?.slotVerifications ?? []).every((x) => x.continuous && x.maxGapSec <= 2 + 1e-9);
 

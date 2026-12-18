@@ -218,8 +218,10 @@ describe('19 个文明物理力学与反事实对照', () => {
 
     const fcb = boById('fast-castle-boom');
     const sic = sim(fcb, 'Sicilians');
+    const sicNo770 = sim(fcb, 'Sicilians', withoutTechs('Sicilians', [770]));
     expect(sic.steps[0]!.stock.stone).toBe(300);
-    expect(sic.steps.at(-1)!.doneAt).toBeLessThan(sim(fcb, 'Sicilians', withoutTechs('Sicilians', [770])).steps.at(-1)!.doneAt);
+    const lastTcDone = (tl: ReturnType<typeof sim>) => tl.buildingsDone.filter((b) => b.building === 109).at(-1)!.at;
+    expect(lastTcDone(sic)).toBeLessThan(lastTcDone(sicNo770));
 
     const row704 = E.civEco.Tatars!.find((r) => (r as { tech?: number }).tech === 704)!;
     const p216 = row704.effects.find((x) => x.res === 216)!.v!;

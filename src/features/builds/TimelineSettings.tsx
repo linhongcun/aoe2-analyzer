@@ -50,7 +50,7 @@ export function TimelineSettings({
         {isModeled
           ? `已应用${mapCapability?.mapNameZh ?? '地图'}站距。无营地时按地图距离回城镇中心。`
           : '无营地时，按走距估算回城镇中心的路程。'}
-        有营地后按拥挤程度算回仓路程。以 <span className="num nw">4 格</span>为基准，只调整摆位松紧。羊和农田仍按近距计。
+        有营地后按拥挤程度算回仓路程。以 <span className="num nw">4 格</span>为基准，只调整摆位松紧。羊按近距计。林线后退和外圈农田的额外走距不随滑块变化。
         {!q.house && ' · 关闭后可查看卡人口位置'}
       </span>
     </div>

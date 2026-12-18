@@ -12,22 +12,22 @@ const ups = Object.fromEntries((units as { id: number; up?: unknown }[]).filter(
 const sim = (bo: BuildOrder, civ = 'Britons', p = {}) => simulateBuild(bo, civ, E, ups, p);
 type GoldenRow = [string, string, number, [string, number, number, number, number][], number, number, [number, number, number, number]];
 const GOLDEN: GoldenRow[] = [
-  ['Britons', 'archers-19', 0.1, [['feudal', 425.1, 555.1, 0, 0]], 11, 755.2, [585, 430, 105, 200]],
-  ['Britons', 'drush-fc', 0, [['feudal', 625, 755, 0, 4], ['castle', 895, 1055, 46, 50]], 14, 1090, [1175, 1097, 150, 200]],
-  ['Britons', 'fast-castle-boom', 42.6, [['feudal', 542.6, 672.6, 13, 13.8], ['castle', 746.7, 906.7, 22.4, 31.1]], 13, 1006.7, [750, 495, 140, 200]],
-  ['Britons', 'fast-castle-knights', 42.6, [['feudal', 542.6, 672.6, 13, 13.8], ['castle', 746.7, 906.7, 22.4, 31.1]], 14, 991, [750, 0, 140, 200]],
+  ['Britons', 'archers-19', 0.1, [['feudal', 425.1, 555.1, 0, 0]], 11, 755.2, [585, 370, 105, 200]],
+  ['Britons', 'drush-fc', 0, [['feudal', 625, 755, 0, 4], ['castle', 895, 1055, 46, 50]], 14, 1090, [1175, 987, 150, 200]],
+  ['Britons', 'fast-castle-boom', 42.6, [['feudal', 542.6, 672.6, 13, 13.8], ['castle', 759.4, 919.4, 24.5, 28.7]], 13, 1019.4, [810, 465, 140, 200]],
+  ['Britons', 'fast-castle-knights', 42.6, [['feudal', 542.6, 672.6, 13, 13.8], ['castle', 759.4, 919.4, 24.5, 28.7]], 14, 1030.6, [955, 0, 160, 200]],
   ['Britons', 'feudal-drush-18', 12.9, [['feudal', 412.9, 542.9, 7.2, 0.6]], 12, 593, [365, 215, 10, 200]],
-  ['Britons', 'hybrid-fish-18', 0, [['feudal', 450, 580, 2.9, 4.4]], 9, 580.1, [175, 435, 170, 200]],
-  ['Britons', 'maa-archers-18', 25.1, [['feudal', 425.1, 555.1, 0, 0]], 12, 820.1, [470, 90, 50, 200]],
-  ['Britons', 'scouts-18', 0, [['feudal', 400.1, 530.1, 0, 0]], 13, 680.9, [525, 5, 50, 200]],
-  ['Spanish', 'archers-19', 44.6, [['feudal', 469.6, 599.6, 1.2, 1.8]], 11, 799.7, [445, 490, 145, 200]],
-  ['Spanish', 'drush-fc', 30.5, [['feudal', 655.5, 785.5, 6.1, 10.2], ['castle', 885.1, 1045.1, 15.6, 51.1]], 14, 1080.1, [641, 1057, 140, 200]],
-  ['Spanish', 'fast-castle-boom', 46.3, [['feudal', 546.3, 676.3, 16.7, 10.1], ['castle', 778.9, 938.9, 6.7, 6.3]], 13, 1038.9, [615, 605, 190, 200]],
-  ['Spanish', 'fast-castle-knights', 46.3, [['feudal', 546.3, 676.3, 16.7, 10.1], ['castle', 778.9, 938.9, 6.7, 6.3]], 14, 1018.9, [615, 90, 190, 200]],
+  ['Britons', 'hybrid-fish-18', 0, [['feudal', 450, 580, 2.9, 4.4]], 9, 580.1, [175, 415, 170, 200]],
+  ['Britons', 'maa-archers-18', 25.1, [['feudal', 425.1, 555.1, 0, 0]], 12, 820.1, [470, 60, 50, 200]],
+  ['Britons', 'scouts-18', 0, [['feudal', 400.1, 530.1, 0, 0]], 13, 682.1, [525, 5, 50, 200]],
+  ['Spanish', 'archers-19', 44.6, [['feudal', 469.6, 599.6, 1.2, 1.8]], 11, 799.7, [445, 440, 145, 200]],
+  ['Spanish', 'drush-fc', 30.5, [['feudal', 655.5, 785.5, 6.1, 10.2], ['castle', 885.1, 1045.1, 15.6, 51.1]], 14, 1080.1, [641, 947, 140, 200]],
+  ['Spanish', 'fast-castle-boom', 46.3, [['feudal', 546.3, 676.3, 16.7, 10.1], ['castle', 778.9, 938.9, 6.7, 10.3]], 13, 1055.2, [615, 505, 190, 200]],
+  ['Spanish', 'fast-castle-knights', 46.3, [['feudal', 546.3, 676.3, 16.7, 10.1], ['castle', 778.9, 938.9, 6.7, 10.3]], 14, 1023.2, [615, 0, 190, 200]],
   ['Spanish', 'feudal-drush-18', 68.6, [['feudal', 468.6, 598.6, 1.4, 1.7]], 12, 648.7, [245, 295, 50, 200]],
-  ['Spanish', 'hybrid-fish-18', 25.4, [['feudal', 506.2, 636.2, 0, 2.8]], 9, 636.3, [165, 535, 190, 200]],
-  ['Spanish', 'maa-archers-18', 48.2, [['feudal', 448.2, 578.2, 0.5, 0.9]], 12, 843.2, [185, 110, 110, 200]],
-  ['Spanish', 'scouts-18', 5.6, [['feudal', 442.5, 572.5, 1.3, 2]], 13, 702.9, [355, 5, 110, 200]],
+  ['Spanish', 'hybrid-fish-18', 25.4, [['feudal', 506.2, 636.2, 0, 2.8]], 9, 636.3, [165, 515, 190, 200]],
+  ['Spanish', 'maa-archers-18', 48.2, [['feudal', 448.2, 578.2, 0.5, 0.9]], 12, 843.2, [185, 90, 110, 200]],
+  ['Spanish', 'scouts-18', 5.6, [['feudal', 442.5, 572.5, 1.3, 2]], 13, 704.2, [385, 5, 110, 200]],
 ];
 
 describe('golden numeric benchmarks (Britons & Spanish, default params)', () => {

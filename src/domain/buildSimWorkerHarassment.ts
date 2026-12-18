@@ -29,18 +29,20 @@ export function walkOrGather(w: WorkerAgent, distTiles: number, speed: number, o
 /** D2 躲 TC 确定性选人序：尚未躲避者优先 -> 步态序 -> id 升序。 */
 export const RAID_PHASE_PRIORITY: Readonly<Record<WorkerPhase, number>> = {
   [WorkerPhase.Gathering]: 0, [WorkerPhase.WalkBack]: 1, [WorkerPhase.WalkToDrop]: 2, [WorkerPhase.WalkToSite]: 3,
-  [WorkerPhase.RelocateGold]: 4, [WorkerPhase.LureBoar]: 5, [WorkerPhase.WalkBackFromShelter]: 6,
-  [WorkerPhase.RetreatToTc]: 7, [WorkerPhase.Sheltering]: 8, [WorkerPhase.BuildSecondaryCamp]: 99,
+  [WorkerPhase.RelocateGold]: 4, [WorkerPhase.MuleRelocating]: 5, [WorkerPhase.LureBoar]: 6, [WorkerPhase.WalkBackFromShelter]: 7,
+  [WorkerPhase.RetreatToTc]: 8, [WorkerPhase.Sheltering]: 9, [WorkerPhase.BuildSecondaryCamp]: 99,
 };
 
-/** TRD v2 P1-2(c) 转岗候选排序：普通步态 0-4 严格优先于骚扰/转场/补营步态（无骚扰时与 byCarryAsc 逐位一致）。 */
+/** TRD v2 P1-2(c) 转岗候选排序：普通步态 0-4 严格优先于骚扰/转场/补营/停工步态（无骚扰时与 byCarryAsc 逐位一致）。 */
 export const TRANSFER_PHASE_PRIORITY: Readonly<Record<WorkerPhase, number>> = {
   [WorkerPhase.Gathering]: 0, [WorkerPhase.WalkToSite]: 0, [WorkerPhase.WalkToDrop]: 0, [WorkerPhase.WalkBack]: 0,
-  [WorkerPhase.LureBoar]: 1, [WorkerPhase.RelocateGold]: 2, [WorkerPhase.WalkBackFromShelter]: 3,
+  [WorkerPhase.LureBoar]: 1, [WorkerPhase.RelocateGold]: 2, [WorkerPhase.MuleRelocating]: 2, [WorkerPhase.WalkBackFromShelter]: 3,
   [WorkerPhase.RetreatToTc]: 4, [WorkerPhase.Sheltering]: 5, [WorkerPhase.BuildSecondaryCamp]: 6,
 };
 
-export const isHarassmentLockedPhase = (phase: WorkerPhase): boolean => phase >= WorkerPhase.RetreatToTc;
+/** 收窄为真实骚扰/转场/次金施工锁定步态 [5..9]，严格排除 MuleRelocating(10) 防多林区级联停工与账本误延迟。 */
+export const isHarassmentLockedPhase = (phase: WorkerPhase): boolean =>
+  phase >= WorkerPhase.RetreatToTc && phase <= WorkerPhase.BuildSecondaryCamp;
 export const isShelteringPhase = (phase: WorkerPhase): boolean =>
   phase === WorkerPhase.RetreatToTc || phase === WorkerPhase.Sheltering || phase === WorkerPhase.WalkBackFromShelter;
 /** 不可被 borrow / lockForConstruction 抽调的受保护工人（含躲避/转场/建营及怀揣旧金改岗回 TC 途中）。 */
@@ -137,6 +139,11 @@ export function applyRaidShelterToWorkers(
     if (w.phase === WorkerPhase.RetreatToTc) { w.pendingShelterSec = Math.max(w.pendingShelterSec, event.durationSec); overlapMerged = true; continue; }
     if (w.phase === WorkerPhase.Sheltering) { w.shelterUntil = Math.max(w.shelterUntil, r1(t) + event.durationSec); overlapMerged = true; continue; }
     if (w.phase === WorkerPhase.WalkBackFromShelter) overlapMerged = true;
+    if (w.phase === WorkerPhase.MuleRelocating) {
+      w.muleRelocateCampId = -1;
+      w.muleRelocateUntil = 0;
+      w.mulePrevPhase = undefined;
+    }
     const retSec = retreatDurationSec(w, event.task, speed, ctx);
     if (retSec <= EPS) {
       if (w.carried > EPS) immediateDeposited += depositImmediate(w);
@@ -252,6 +259,12 @@ export function depositWorkerBag(w: WorkerAgent, amount: number, onDeposit: Depo
     const insidePart = outsideThirdGoldActive ? Math.min(amount, Math.max(0, w.insideGoldCarried)) : undefined;
     w.insideGoldCarried = Math.max(0, w.insideGoldCarried - (insidePart ?? amount));
     onDeposit(WORKER_TASKS[carryIdx]!, 'gold', amount, insidePart);
+    return amount;
+  }
+  if (carryRes === 'wood') {
+    const woodCampId = (w.woodDepositCampId ?? 0) > 0 ? w.woodDepositCampId! : null;
+    w.woodDepositCampId = 0;
+    onDeposit(WORKER_TASKS[carryIdx]!, 'wood', amount, undefined, woodCampId);
     return amount;
   }
   onDeposit(WORKER_TASKS[carryIdx]!, carryRes, amount);

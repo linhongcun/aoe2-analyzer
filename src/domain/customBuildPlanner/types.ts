@@ -6,6 +6,7 @@ import type { Core } from '../../data';
 import type { BuildOrder, Task } from '../buildOrder';
 import type { BuildTimeline, EcoData, Res, SimParams, Stock, UpgradeData } from '../buildSim';
 import type { OpeningLedgerSummary, SimCashflowEvent } from '../buildSimLedgerTypes';
+import type { BuildSimPhase2PolicyOptions } from '../buildSimWoodline';
 import type { BuildSimLedgerOptions } from '../buildHarassmentTypes';
 import type { MineCapsInput } from '../buildMineDepletion';
 import type { DistanceTier, MapHerdPresetId, MapPhysicalModel } from '../mapModelTypes';
@@ -164,7 +165,7 @@ export type ValidationResult = { ok: true; normalized: NormalizedCustomBuildGoal
 
 export interface PlannerRunOptions {
   /** 仅用于验证闭环纠偏的初始种子偏移；用户 overrides 永不静默改写。 */
-  initialSeedOffset?: { stoneStartVilDelay?: number; goldStartVilDelay?: number };
+  initialSeedOffset?: { stoneStartVilDelay?: number; goldStartVilDelay?: number; feudalClickVilsDelta?: number };
   /** 是否记录每轮迭代轻量摘要，默认 true。 */
   recordIterationTrace?: boolean;
 }
@@ -217,6 +218,9 @@ export interface SteadyStateSummary {
   estimatedCamps?: Readonly<Record<'wood' | 'gold' | 'stone', number>>;
   /** 生成后按开局真实落地刻已完工有效营地数核验 */
   actualCamps?: Readonly<Record<'wood' | 'gold' | 'stone', number>>;
+  farmNoWalk?: boolean;
+  estimatedFarmAnchors?: number;
+  actualFarmAnchors?: number;
   requiredVillagersExact: Record<Res, number>;
   requiredVillagersCeil: Record<Res, number>;
   requiredTotalVillagers: number;
@@ -416,6 +420,8 @@ export interface CustomSimOptions extends BuildSimLedgerOptions {
   recordMacroTrace?: boolean;
   /** 仅用于确定性控制算例夹具：覆写纵深新增村民的动态配工任务（生产 UI 恒为 undefined） */
   dynamicAssignOverride?: Task;
+  /** 二期领域层内部测试策略选项（不暴露至 UI 或 URL） */
+  phase2Policy?: BuildSimPhase2PolicyOptions;
   /** 动态配工稳态配比参考（由 makeCustomSimOptions 从 steady 派生） */
   dynamicTargetHint?: {
     readonly requiredExact: Readonly<Record<Res, number>>;
@@ -482,6 +488,7 @@ export interface CustomTimelineTrace {
   observationEndAt: number;
   landingVillagers?: Record<Res, number>;
   landingEffectiveCamps?: Readonly<Record<'wood' | 'gold' | 'stone', number>>;
+  landingFarmAnchors?: number;
   transitionBatches?: TransitionBatch[];
   techDoneAt?: Record<number, number>;
 }

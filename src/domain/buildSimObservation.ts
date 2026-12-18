@@ -4,14 +4,15 @@
  */
 import type { Action } from './buildOrder';
 import type { Stock } from './buildSim';
-import type { CampResourceTask } from './buildSimCampSlots';
 import type { SimCashflowEvent } from './buildSimLedgerTypes';
 import type {
   BuildSimObservationTrace,
+  MuleRelocationLifecycleRecord,
   SimBuildingLifecycleRecord,
   SimStepActionRecord,
   SimUnitLifecycleRecord,
 } from './buildSimObservationTypes';
+import type { CampAssignmentTask } from './buildSimWoodline';
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const zeroStock = (): Stock => ({ food: 0, wood: 0, gold: 0, stone: 0 });
@@ -26,8 +27,28 @@ interface MutableBuildingRecord {
   paidAt: number | null;
   doneAt: number | null;
   builders: number;
-  campTask?: CampResourceTask | null;
+  campTask?: CampAssignmentTask | null;
   cashflowSeqs?: readonly number[];
+  campId?: number;
+  zoneIndex?: number;
+  replacesCampId?: number | null;
+  retiredAt?: number | null;
+}
+
+interface MutableMuleRelocationRecord {
+  readonly id: number;
+  readonly campId: number;
+  readonly zoneIndex: number;
+  readonly buildingId: 1808;
+  readonly startedAt: number;
+  resumedAt: number | null;
+  readonly downtimeSec: number;
+  downtimeVilSec: number;
+  readonly cashflowSeq: number;
+}
+
+export interface MutableMuleRelocationHandle {
+  readonly record: MutableMuleRelocationRecord;
 }
 
 interface MutableUnitRecord {
@@ -84,12 +105,25 @@ export interface BuildSimObservationRecorder {
       readonly queuedAt: number;
       readonly paidAt: number;
       readonly builders: number;
-      readonly campTask?: CampResourceTask | null;
+      readonly campTask?: CampAssignmentTask | null;
       readonly cashflowSeqs?: readonly number[];
+      readonly campId?: number;
+      readonly zoneIndex?: number;
+      readonly replacesCampId?: number | null;
     },
   ): void;
   updateConstructionBuilders(construction: object, builders: number): void;
   completeBuildingConstruction(construction: object, doneAt: number): void;
+  noteCampRetired(campId: number, retiredAt: number): void;
+  startMuleRelocation(input: {
+    readonly campId: number;
+    readonly zoneIndex: number;
+    readonly startedAt: number;
+    readonly downtimeSec: number;
+    readonly cashflowSeq: number;
+  }): MutableMuleRelocationHandle;
+  updateMuleRelocationDowntime(handle: MutableMuleRelocationHandle | undefined, downtimeVilSec: number): void;
+  completeMuleRelocation(handle: MutableMuleRelocationHandle | undefined, resumedAt: number, downtimeVilSec: number): void;
   startSecondaryCamp(buildingId: number, paidAt: number, builders: number, cashflowSeqs?: readonly number[]): void;
   completeSecondaryCamp(doneAt: number): void;
   addUnitQueued(input: {
@@ -139,10 +173,12 @@ export function createBuildSimObservationRecorder(preSpendStock: Readonly<Stock>
   const buildings: MutableBuildingRecord[] = [];
   const units: MutableUnitRecord[] = [];
   const stepActions: MutableStepActionHandle[] = [];
+  const muleRelocations: MutableMuleRelocationRecord[] = [];
   const buildingByConstruction = new WeakMap<object, MutableBuildingRecord>();
   let activeSecondaryCamp: MutableBuildingRecord | null = null;
   let nextBuildingId = 1;
   let nextUnitId = 1;
+  let nextRelocId = 1;
 
   return {
     addInitialBuilding(buildingId) {
@@ -229,6 +265,9 @@ export function createBuildSimObservationRecorder(preSpendStock: Readonly<Stock>
         builders: Math.max(1, Math.round(input.builders)),
         ...(input.campTask !== undefined ? { campTask: input.campTask } : {}),
         ...(input.cashflowSeqs !== undefined ? { cashflowSeqs: [...input.cashflowSeqs] } : {}),
+        ...(input.campId !== undefined ? { campId: input.campId } : {}),
+        ...(input.zoneIndex !== undefined ? { zoneIndex: input.zoneIndex } : {}),
+        ...(input.replacesCampId !== undefined ? { replacesCampId: input.replacesCampId } : {}),
       };
       buildings.push(rec);
       buildingByConstruction.set(construction, rec);
@@ -240,6 +279,39 @@ export function createBuildSimObservationRecorder(preSpendStock: Readonly<Stock>
     completeBuildingConstruction(construction, doneAt) {
       const rec = buildingByConstruction.get(construction);
       if (rec && rec.doneAt === null) rec.doneAt = r1(doneAt);
+    },
+    noteCampRetired(campId, retiredAt) {
+      for (let i = buildings.length - 1; i >= 0; i--) {
+        const b = buildings[i]!;
+        if (b.campId === campId && b.retiredAt == null) {
+          b.retiredAt = r1(retiredAt);
+          break;
+        }
+      }
+    },
+    startMuleRelocation(input) {
+      const rec: MutableMuleRelocationRecord = {
+        id: nextRelocId++,
+        campId: input.campId,
+        zoneIndex: input.zoneIndex,
+        buildingId: 1808,
+        startedAt: r1(input.startedAt),
+        resumedAt: null,
+        downtimeSec: r1(input.downtimeSec),
+        downtimeVilSec: 0,
+        cashflowSeq: input.cashflowSeq,
+      };
+      muleRelocations.push(rec);
+      return { record: rec };
+    },
+    updateMuleRelocationDowntime(handle, downtimeVilSec) {
+      if (!handle) return;
+      handle.record.downtimeVilSec = r1(downtimeVilSec);
+    },
+    completeMuleRelocation(handle, resumedAt, downtimeVilSec) {
+      if (!handle) return;
+      if (handle.record.resumedAt === null) handle.record.resumedAt = r1(resumedAt);
+      handle.record.downtimeVilSec = r1(downtimeVilSec);
     },
     startSecondaryCamp(buildingId, paidAt, builders, cashflowSeqs) {
       const rec: MutableBuildingRecord = {
@@ -293,6 +365,7 @@ export function createBuildSimObservationRecorder(preSpendStock: Readonly<Stock>
         buildings,
         units,
         stepActions,
+        ...(muleRelocations.length > 0 ? { muleRelocations: muleRelocations as readonly MuleRelocationLifecycleRecord[] } : {}),
         ledgerComplete,
       };
     },

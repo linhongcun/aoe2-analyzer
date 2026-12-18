@@ -286,3 +286,21 @@ export {
   type ExpandableCampTask,
   type WorkerCampSlotAssignment,
 } from './buildSimCampSlots';
+export {
+  FARM_RING_CONFIG,
+  calibratedFarmRingTrip,
+  computeMultiRingFarmRates,
+  farmRingExtraWalkTiles,
+  farmRingForOrdinal,
+  type CalibratedFarmRingInput,
+  type CalibratedFarmRingTrip,
+  type FarmRingIndex,
+  type MultiRingFarmRateSummary,
+} from './buildSimFarmRings';
+export {
+  WOODLINE_DEGRADATION_CONFIG,
+  computeWoodlineExtraTiles,
+  computeWoodlineGrossDelta,
+  woodDropWalkTiles,
+  type CampAssignmentTask,
+} from './buildSimWoodline';

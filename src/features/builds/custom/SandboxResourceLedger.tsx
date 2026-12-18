@@ -15,7 +15,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import type { TimelineView } from '../timelineModel';
 import { buildSpendSummaryEntries } from '../sandboxSpendSummary';
-import { formatCashflowEventLabel } from './sandboxCashflowLabel';
+import { formatCashflowEventLabel, formatCashflowEventSubnote, formatDowntimeSec } from './sandboxCashflowLabel';
 import { formatSandboxWaitSeconds, resolveSandboxWaitHint } from './sandboxWaitHint';
 import { ScrollRegion } from './ScrollRegion';
 
@@ -111,6 +111,12 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
 
   const activeLedger = expandedRes ? ledgers[expandedRes] : null;
   const activeMeta = expandedRes ? RES_META.find((r) => r.key === expandedRes)! : null;
+  const activeCashflowCount = activeLedger
+    ? (activeLedger.windowCashflowCount ?? activeLedger.windowEvents.filter((e) => e.kind !== 'mule_relocate').length)
+    : 0;
+  const activeRelocateCount = activeLedger
+    ? (activeLedger.windowRelocateCount ?? activeLedger.windowEvents.filter((e) => e.kind === 'mule_relocate').length)
+    : 0;
   const narrowSpend = useMediaQuery('(max-width: 1060px)');
   const waitHint = resolveSandboxWaitHint({ v, activeStep, currentSec, currentStock });
   const waitMainText = waitHint
@@ -311,8 +317,8 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
                 )}
                 <div>
                   <dt>已付费用</dt>
-                  <dd className="num nw is-spend" data-testid="sbx-recon-paid">
-                    -{fmtInt(activeLedger.paidOut)}
+                  <dd className={`num nw${activeLedger.paidOut > 1e-6 ? ' is-spend' : ''}`} data-testid="sbx-recon-paid">
+                    {fmtPaid(activeLedger.paidOut)}
                   </dd>
                 </div>
                 {activeLedger.stockLoss > 1e-6 && (
@@ -345,27 +351,43 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
 
               {activeLedger.roundingTailNote && <p className="sbx-tail-note">各项分别取整，尾差来自显示精度。</p>}
 
-              <div className="sbx-last-events">
-                {activeLedger.prevEvent && (
-                  <EventJumpRow tag="上一笔" ev={activeLedger.prevEvent} res={activeMeta.key} core={core} onSeekEvent={handleSeekEvent} />
-                )}
-                {activeLedger.latestEvent ? (
-                  <EventJumpRow tag="本笔" ev={activeLedger.latestEvent} res={activeMeta.key} core={core} onSeekEvent={handleSeekEvent} />
-                ) : (
-                  <p className="sbx-muted-empty">尚无收支记录</p>
-                )}
-              </div>
+              {(activeLedger.prevEvent || activeLedger.latestEvent || activeRelocateCount === 0) && (
+                <div className="sbx-last-events">
+                  {activeLedger.prevEvent && (
+                    <EventJumpRow tag="上一笔" ev={activeLedger.prevEvent} res={activeMeta.key} core={core} onSeekEvent={handleSeekEvent} />
+                  )}
+                  {activeLedger.latestEvent ? (
+                    <EventJumpRow tag="本笔" ev={activeLedger.latestEvent} res={activeMeta.key} core={core} onSeekEvent={handleSeekEvent} />
+                  ) : (
+                    activeRelocateCount === 0 && <p className="sbx-muted-empty">尚无收支记录</p>
+                  )}
+                </div>
+              )}
 
               {activeLedger.windowEvents.length > 0 && (
                 <div className="sbx-all-evs-wrap">
                   <button
                     type="button"
                     className="sbx-expand-evs-btn"
+                    data-testid="sbx-expand-evs-btn"
                     aria-expanded={showAllEvents}
                     onClick={() => setExpandedState((prev) => ({ obs, res: expandedRes, showAll: prev.obs === obs ? !prev.showAll : true }))}
                   >
                     <span>
-                      {showAllEvents ? '收起' : '展开'}本段 <span className="num nw">{activeLedger.windowEvents.length}</span> 笔收支
+                      {showAllEvents ? '收起' : '展开'}本段{' '}
+                      {activeCashflowCount > 0 && activeRelocateCount > 0 ? (
+                        <>
+                          <span className="num nw">{activeCashflowCount}</span> 笔收支 · <span className="num nw">{activeRelocateCount}</span> 次前移
+                        </>
+                      ) : activeCashflowCount === 0 && activeRelocateCount > 0 ? (
+                        <>
+                          <span className="num nw">{activeRelocateCount}</span> 次前移
+                        </>
+                      ) : (
+                        <>
+                          <span className="num nw">{activeCashflowCount}</span> 笔收支
+                        </>
+                      )}
                     </span>
                     <Icon name="chevron-down" />
                   </button>
@@ -375,23 +397,33 @@ export function SandboxResourceLedger({ obs, series, currentSec, core, v, active
                         const d = ev.delta[activeMeta.key];
                         const clock = formatSandboxClock(ev.atSec);
                         const label = formatCashflowEventLabel(ev, core, { includeCampTask: true });
+                        const isMuleReloc = ev.kind === 'mule_relocate';
+                        const subnote = formatCashflowEventSubnote(ev);
+                        const ariaDetail = isMuleReloc
+                          ? `停工 ${formatDowntimeSec(ev.relocateDowntimeSec ?? 5)} 秒`
+                          : `${activeMeta.zh} ${fmtSignedInt(d)}`;
                         return (
-                          <li key={ev.seq}>
+                          <li key={ev.seq} className={isMuleReloc ? 'is-neutral-marker' : undefined}>
                             <button
                               type="button"
                               className="sbx-ev-time-btn num nw"
                               data-ev-scope="list"
                               data-ev-seq={ev.seq}
-                              aria-label={`定位至 ${clock} ${label} ${activeMeta.zh} ${fmtSignedInt(d)}`}
+                              aria-label={`定位至 ${clock} ${label} ${ariaDetail}`}
                               onClick={() => handleSeekEvent(ev, activeMeta.key, label, 'list')}
                             >
                               {clock}
                             </button>
                             <span className="sbx-ev-lbl">{label}</span>
-                            <span className={`num nw${d < 0 ? ' is-spend' : ' is-gain'}`}>{fmtSignedInt(d)}</span>
+                            {isMuleReloc ? (
+                              <span className="sbx-ev-neutral num nw">0 木 · 0 食</span>
+                            ) : (
+                              <span className={`num nw${d < 0 ? ' is-spend' : ' is-gain'}`}>{fmtSignedInt(d)}</span>
+                            )}
                             <span className="sbx-ev-after num nw">
                               {fmtInt(ev.before[activeMeta.key])} 至 {fmtInt(ev.after[activeMeta.key])}
                             </span>
+                            {subnote && <span className="sbx-ev-subnote">{subnote}</span>}
                           </li>
                         );
                       })}

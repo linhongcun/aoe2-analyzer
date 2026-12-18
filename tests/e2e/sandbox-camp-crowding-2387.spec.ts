@@ -25,21 +25,23 @@ test.describe('Issue #2387 · 营地槽位拥挤衰减与多营地分流', () =>
     test.setTimeout(90_000);
     await openHash(FRANKS_3TC_25, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 1280, height: 900 }, theme: 'light', waitFonts: true });
 
-    // 1) 底部折叠模型说明逐字文案
+    // 1) 底部折叠模型说明逐字文案（含二期 8 段）
     const scienceFooter = page.getByTestId('sandbox-science-footer');
     await scienceFooter.locator('summary').click();
     await expect(scienceFooter).toContainText('同一营地人多时，外侧村民回仓更慢');
-    await expect(scienceFooter).toContainText('只有剩余时间内预计能收回造价和停采损失时，才会增建');
+    await expect(scienceFooter).toContainText('预计在剩余时间内能收回造价和停采损失时，才会增营、刷新或前移');
     await expect(scienceFooter).toContainText('每座采矿场、每座聚落或每辆骡车只服务一个工种');
-    await expect(scienceFooter).toContainText('暂未计入林线后退及就近补建伐木场');
+    await expect(scienceFooter).toContainText('每消耗 600 木，单程多走 1 格，最多增加 6 格');
     await scienceFooter.locator('summary').click();
 
-    // 2) 终点快照显式展示「自动增营 >= 1」
+    // 2) 终点快照显式展示「自动增营」与二期延展计数（长窗触发自动增营或林线刷新）
     await page.getByTestId('sbx-summary-toggle').click();
     await page.getByTestId('sbx-horizon-snap-toggle').click();
     const autoCampsBadge = page.getByTestId('cbo-horizon-auto-camps');
     await expect(autoCampsBadge).toBeVisible();
-    await expect(autoCampsBadge).toContainText(/自动增营\s+[1-9]\d*/);
+    await expect(autoCampsBadge).toContainText(/自动增营\s+\d+/);
+    const snapCardText = await page.getByTestId('cbo-horizon-snap').innerText();
+    expect(snapCardText).toMatch(/自动增营\s+[1-9]\d*|刷新伐木场\s+[1-9]\d*|补农田交存点\s+[1-9]\d*/);
     await page.getByTestId('sbx-summary-toggle').click();
 
     // 3) 切到步骤页，验证延展自动增营清单与跳时聚焦
@@ -62,15 +64,15 @@ test.describe('Issue #2387 · 营地槽位拥挤衰减与多营地分流', () =>
     const gathered = await num('sbx-recon-in');
     const paid = Math.abs(await num('sbx-recon-paid'));
     const closing = await num('sbx-recon-closing');
-    expect(opening + gathered - paid, '自动增营窗口木材核账必须零残差闭合').toBe(closing);
-    await expect(page.getByTestId('sbx-res-detail-wood')).toContainText('自动增营');
+    expect(opening + gathered - paid, '延展自动建营/刷新窗口木材核账必须零残差闭合').toBe(closing);
+    await expect(page.getByTestId('sbx-res-detail-wood')).toContainText(/自动增营|刷新贴林/);
 
     // Esc 回焦至木材资源卡，然后回拖至 1:00 验证账本按时刻重建
     await page.getByTestId('sbx-res-detail-wood').focus();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('sbx-res-tile-wood')).toBeFocused();
     await seekClock(page, '1:00');
-    await expect(page.getByTestId('sbx-spend-summary')).not.toContainText('自动增营');
+    await expect(page.getByTestId('sbx-spend-summary')).not.toContainText(/自动增营|刷新贴林/);
 
     await expectNoHorizontalOverflow(page, '1280 浅色无横向溢出');
     await expectNoWrappedNums(page, '[data-testid="sbx-resource-ledger"]', '1280 浅色数字不折行');

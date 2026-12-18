@@ -263,18 +263,18 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await ensureSandboxSummaryOpen(page);
 
     const resultGrid = page.locator('.cbo-summary-grid');
-    await expect(resultGrid).toContainText('目标稳态 17/4/18/0 · 共 39 人');
-    await expect(resultGrid).toContainText('点击升级 约 17:35 · 39 村民');
-    await expect(resultGrid).toContainText('到达时 10/11/18/0 · 共 39 人');
+    await expect(resultGrid).toContainText('目标稳态 18/4/18/0 · 共 40 人');
+    await expect(resultGrid).toContainText('点击升级 约 18:00 · 40 村民');
+    await expect(resultGrid).toContainText('到达时 11/11/18/0 · 共 40 人');
     await expect(resultGrid).toContainText('建造 0 · 受扰 0 · 闲置 0');
-    await expect(resultGrid).toContainText('末步采集 17/4/18/0');
-    await expect(resultGrid).toContainText('首批骑士 约 20:45');
+    await expect(resultGrid).toContainText('末步采集 18/4/18/0');
+    await expect(resultGrid).toContainText('首批骑士 约 21:10');
     await expect(resultGrid).toContainText('连续 3 批验证 通过');
 
     await page.getByTestId('sbx-edit-config-btn').click();
-    await expect(page.getByTestId('cbo-time-card')).toContainText('约 20:15');
+    await expect(page.getByTestId('cbo-time-card')).toContainText('约 20:40');
     await expect(page.getByTestId('cbo-time-card')).toContainText('马厩 × 2 骑士');
-    await expect(page.getByTestId('cbo-start-target')).toContainText(`3 人 ${ARROW} 39 人`);
+    await expect(page.getByTestId('cbo-start-target')).toContainText(`3 人 ${ARROW} 40 人`);
     await expect(page.getByTestId('cbo-start-target')).toContainText(`1 座 ${ARROW} 4 座`);
     await expect(page.getByTestId('cbo-start-target')).toContainText('城镇中心 ×1、马厩 ×2、铁匠铺 ×1');
     await expect(page.getByTestId('cbo-start-target')).toContainText('骑士 4 个/分');
@@ -283,7 +283,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await expect(page.getByTestId('cbo-start-target')).toContainText(`金 100 ${ARROW} 300`);
     await expect(page.locator('.cbo-manual-cost')).toContainText('500 木');
 
-    await expect(page.getByTestId('cbo-allocation-food').locator('> strong')).toHaveText('17 人');
+    await expect(page.getByTestId('cbo-allocation-food').locator('> strong')).toHaveText('18 人');
     await expect(page.getByTestId('cbo-allocation-wood').locator('> strong')).toHaveText('4 人');
     await expect(page.getByTestId('cbo-allocation-gold').locator('> strong')).toHaveText('18 人');
     await expect(page.getByTestId('cbo-allocation-stone').locator('> strong')).toHaveText('0 人');
@@ -320,7 +320,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await expect(page.getByRole('heading', { name: /法兰克 · 城堡 · 标准开局/ })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('cbo-stale-badge')).toHaveCount(0);
     await ensureSandboxSummaryOpen(page);
-    await expect(page.locator('.cbo-summary-grid')).toContainText('约 17:50');
+    await expect(page.locator('.cbo-summary-grid')).toContainText('约 17:52');
     await expect(page.locator('.cbo-actions .cbo-copy')).toBeEnabled();
     await expect(page.getByTestId('cbo-steady-duel-btn')).toBeEnabled();
     expect(hashParams(page.url()).get('prod')).toBe('83:109:1,38:101:1');
@@ -329,7 +329,7 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await page.getByTestId('cbo-steady-duel-btn').click();
     const modal = page.getByTestId('sde-modal');
     await expect(modal).toBeVisible();
-    await modal.locator('#sde-time-input').fill('19:20.1');
+    await modal.locator('#sde-time-input').fill('19:22.3');
     await expect(modal.getByTestId('sde-row-a-38')).toContainText('骑士');
     await expect(modal.getByTestId('sde-row-a-38')).toContainText('4 人');
     await modal.getByTestId('sde-go-duel').click();
@@ -340,16 +340,16 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     await expect(page.locator('.cbo')).toHaveAttribute('data-sandbox-replay-state', 'ready', { timeout: 20_000 });
     await expect(page.locator('.cbo-result')).toBeVisible();
     await ensureSandboxSummaryOpen(page);
-    await expect(page.locator('.cbo-summary-grid')).toContainText('约 17:50');
+    await expect(page.locator('.cbo-summary-grid')).toContainText('约 17:52');
 
     const replayContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const replay = await replayContext.newPage();
     await replay.goto(`./#${DOUBLE_STABLE_HASH}`);
     await expect(replay.locator('.cbo-result')).toBeVisible({ timeout: 20_000 });
     await ensureSandboxSummaryOpen(replay);
-    await expect(replay.locator('.cbo-summary-grid')).toContainText('约 20:15');
+    await expect(replay.locator('.cbo-summary-grid')).toContainText('约 20:40');
     await replay.getByTestId('sbx-edit-config-btn').click();
-    await expect(replay.getByTestId('cbo-start-target')).toContainText(`3 人 ${ARROW} 39 人`);
+    await expect(replay.getByTestId('cbo-start-target')).toContainText(`3 人 ${ARROW} 40 人`);
     await replayContext.close();
   });
 
@@ -361,11 +361,11 @@ test.describe('Issue 2228 · 沙盘两段配置、起点到目标摘要与失效
     });
     await ensureSandboxSummaryOpen(page);
 
-    await expect(page.locator('.cbo-summary-grid')).toContainText('首批民兵 约 19:46');
+    await expect(page.locator('.cbo-summary-grid')).toContainText('首批民兵 约 20:11');
     await page.getByTestId('cbo-steady-duel-btn').click();
     const modal = page.getByTestId('sde-modal');
     await expect(modal).toBeVisible();
-    await modal.locator('#sde-time-input').fill('19:47');
+    await modal.locator('#sde-time-input').fill('20:12');
     await expect(modal.getByTestId('sde-row-a-74')).toContainText('民兵');
     await expect(modal.getByTestId('sde-row-a-74')).toContainText('1 人');
     await expect(modal.getByTestId('sde-rows-a')).not.toContainText('骑士');

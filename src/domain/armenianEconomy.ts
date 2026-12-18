@@ -25,7 +25,7 @@ export interface ArmenianContext {
   reasons: string[];
 }
 export const ARMENIAN_CART_NOTE =
-  '用骡车替代伐木场和采矿场，每辆需 15 食物、60 木材。每辆只服务伐木、采金或采石中的一种，回仓路程随拥挤程度变化。未模拟骡车移动、贴林前移或跨区复用。';
+  '用骡车替代伐木场和采矿场，每辆需 15 食物、60 木材。每辆只服务伐木、采金或采石中的一种，回仓路程随拥挤程度变化。已模拟伐木骡车贴林前移和本区短暂停工。未模拟跨区自动复用。';
 export const ARMENIAN_RESEARCH_NOTE = '伐木、采矿科技增强仅在对应研究完成后计入';
 export const ARMENIAN_ASSUMPTION =
   `${ARMENIAN_CART_NOTE}浆果和农田科技仍用磨坊。骡车只算一种时代前置建筑。施工耗时按模型估算，未经客户端实测。`;
@@ -36,7 +36,7 @@ export function armenianCartNote(eco: EcoData): string {
   const discount = ctx.discount ? (eco.civEco.Armenians?.find((row) => row.tech === 958)?.effects[0]?.v ?? 1) : 1;
   const food = roundHalfPrice((base?.Food ?? 20) * discount);
   const wood = roundHalfPrice((base?.Wood ?? 80) * discount);
-  return `用骡车替代伐木场和采矿场，每辆需 ${food} 食物、${wood} 木材。每辆只服务伐木、采金或采石中的一种，回仓路程随拥挤程度变化。未模拟骡车移动、贴林前移或跨区复用。`;
+  return `用骡车替代伐木场和采矿场，每辆需 ${food} 食物、${wood} 木材。每辆只服务伐木、采金或采石中的一种，回仓路程随拥挤程度变化。已模拟伐木骡车贴林前移和本区短暂停工。未模拟跨区自动复用。`;
 }
 
 export function armenianAssumption(eco: EcoData): string {

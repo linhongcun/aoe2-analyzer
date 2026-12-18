@@ -55,7 +55,7 @@ describe('沙盘同刻阅读模型与五定位里程碑', () => {
     const endSec = effectiveTimelineEndSec(tl);
     const items = buildOrderedStepItems(order, tl, 1, endSec);
 
-    expect(items.length).toBe(44);
+    expect(items.length).toBe(41);
     expect(items.every((it) => it.resultGeneration === 1)).toBe(true);
 
     const pos20 = items.findIndex((it) => it.stepIndex === 19);
@@ -69,26 +69,25 @@ describe('沙盘同刻阅读模型与五定位里程碑', () => {
     expect(multiGroups.size).toBe(6);
     expect(multiTickItems.length).toBe(13);
 
-    const step41 = items.find((it) => it.stepIndex === 40)!;
-    const step42 = items.find((it) => it.stepIndex === 41)!;
-    const step43 = items.find((it) => it.stepIndex === 42)!;
-    expect(step41.sameTickTotal).toBe(3);
-    expect(step41.sameTickPos).toBe(1);
-    expect(step42.sameTickPos).toBe(2);
-    expect(step43.sameTickPos).toBe(3);
-
-    expect(stepNavigationTarget(items, step41.startAtTenth, step41.stepIndex, 'next')?.stepIndex).toBe(41);
-    expect(stepNavigationTarget(items, step42.startAtTenth, step42.stepIndex, 'next')?.stepIndex).toBe(42);
-    expect(stepNavigationTarget(items, step43.startAtTenth, step43.stepIndex, 'prev')?.stepIndex).toBe(41);
-    expect(resolveActiveStepAt(items, 1105.1)?.stepIndex).toBe(42);
-
+    const step38 = items.find((it) => it.stepIndex === 37)!;
     const step39 = items.find((it) => it.stepIndex === 38)!;
     const step40 = items.find((it) => it.stepIndex === 39)!;
-    expect(Math.round(step39.preStock.wood)).toBe(400);
-    expect(Math.round(step40.preStock.wood)).toBe(315);
-    expect(step39.actions.length).toBeGreaterThan(0);
-    expect(step39.startAtSec).toBe(1080.2);
-    expect(step39.actions[0]!.paidAt).toBe(1080.2);
+    expect(step38.sameTickTotal).toBe(3);
+    expect(step38.sameTickPos).toBe(1);
+    expect(step39.sameTickPos).toBe(2);
+    expect(step40.sameTickPos).toBe(3);
+
+    expect(stepNavigationTarget(items, step38.startAtTenth, step38.stepIndex, 'next')?.stepIndex).toBe(38);
+    expect(stepNavigationTarget(items, step39.startAtTenth, step39.stepIndex, 'next')?.stepIndex).toBe(39);
+    expect(stepNavigationTarget(items, step40.startAtTenth, step40.stepIndex, 'prev')?.stepIndex).toBe(38);
+    expect(resolveActiveStepAt(items, 1105.1)?.stepIndex).toBe(39);
+
+    const step37 = items.find((it) => it.stepIndex === 36)!;
+    expect(Math.round(step37.preStock.wood)).toBe(425);
+    expect(Math.round(step38.preStock.wood)).toBe(315);
+    expect(step37.actions.length).toBeGreaterThan(0);
+    expect(step37.startAtSec).toBe(1080);
+    expect(step37.actions[0]!.paidAt).toBe(1080.1);
 
     expect(items.find((it) => it.stepIndex === 0)!.deltaFromPrevStep).toBeNull();
     const s1 = items.find((it) => it.stepIndex === 1)!;

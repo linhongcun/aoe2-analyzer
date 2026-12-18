@@ -173,14 +173,19 @@ describe('sandboxMacroHorizon: BRD control, 25:00 causal invariance, ledger, mul
     });
     for (const r of [rStage1, r20, r25, r1Tc]) expect(r.status).toBe('feasible');
     expect(r25.milestones?.castleReach?.at).toBe(rStage1.milestones?.castleReach?.at);
-    const firstR25AutoCampAt = r25.timeline!.observationTrace?.cashflowEvents.find((e) => e.kind === 'auto_camp')?.atSec ?? 1200;
+    const firstR25AutoCampAt =
+      r25.timeline!.observationTrace?.cashflowEvents.find(
+        (e) => e.kind === 'auto_camp' || e.kind === 'auto_wood_refresh' || e.kind === 'auto_farm_anchor',
+      )?.atSec ?? 1200;
     const preAutoCampCheckSec = Math.min(1200, Math.round((firstR25AutoCampAt - 0.1) * 10) / 10);
     for (const sec of [0, 600, 960, preAutoCampCheckSec]) {
       expect(extractSandboxSnapshotAt(r25.timeline!, sec).economy.stock).toEqual(extractSandboxSnapshotAt(r20.timeline!, sec).economy.stock);
     }
-    // 25:00 剩余采集窗长于 20:00，延展自动增营在长窗触发而短窗临近终点时克制不建
-    expect(r20.timeline!.macroTrace?.autoCampsBuilt ?? 0).toBe(0);
-    expect(r25.timeline!.macroTrace?.autoCampsBuilt ?? 0).toBeGreaterThanOrEqual(1);
+    // 25:00 剩余采集窗长于 20:00，延展自动增营/刷新在长窗触发而短窗临近终点时克制不建
+    const autoCount = (m?: { autoCampsBuilt?: number; woodlineRefreshes?: number; autoFarmAnchorsBuilt?: number }) =>
+      (m?.autoCampsBuilt ?? 0) + (m?.woodlineRefreshes ?? 0) + (m?.autoFarmAnchorsBuilt ?? 0);
+    expect(autoCount(r20.timeline!.macroTrace)).toBe(0);
+    expect(autoCount(r25.timeline!.macroTrace)).toBeGreaterThanOrEqual(1);
     expect(total4Stock(extractSandboxSnapshotAt(r25.timeline!, 1500).economy.cumulativeGathered)).toBeGreaterThan(
       total4Stock(extractSandboxSnapshotAt(r1Tc.timeline!, 1500).economy.cumulativeGathered),
     );

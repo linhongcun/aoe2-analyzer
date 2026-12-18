@@ -265,7 +265,7 @@ function simLine(b: CivBonusEnt): BonusUsageLine | null {
       tool: 'sim',
       name,
       on,
-      note: on ? '已计入起始免费骡车与逐次付费骡车；移动和自动复用未模拟' : '暂不支持该文明，整页按通用文明计算，本条未计入',
+      note: on ? '已计入起始免费骡车与逐次付费骡车；已模拟伐木骡车贴林前移和本区短暂停工；未模拟跨区自动复用' : '暂不支持该文明，整页按通用文明计算，本条未计入',
     };
   }
   if (b.id === 'Armenians-1') {
@@ -289,7 +289,7 @@ function simLine(b: CivBonusEnt): BonusUsageLine | null {
       on: true,
       note:
         b.id === 'Armenians-0'
-          ? '已计入逐次付费骡车费用；移动和自动复用未模拟'
+          ? '已计入逐次付费骡车费用；已模拟伐木骡车贴林前移和本区短暂停工；未模拟跨区自动复用'
           : b.id === 'Wei-0'
             ? WEI_SPAWN_NOTE
             : b.id === 'Bengalis-0'

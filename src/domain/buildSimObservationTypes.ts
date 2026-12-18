@@ -3,24 +3,30 @@
  * 由最终完整重放产出并挂于 BuildTimeline.observationTrace，供动画基地状态、步骤实付与近 1 分钟账本共享。
  */
 import type { Stock } from './buildSim';
-import type { CampResourceTask } from './buildSimCampSlots';
 import type { SimCashflowEvent } from './buildSimLedgerTypes';
+import type { CampAssignmentTask, MuleRelocationLifecycleRecord } from './buildSimWoodline';
+
+export type { MuleRelocationLifecycleRecord };
 
 /**
- * 建筑全生命周期记录：覆盖初始建筑、手动建造、自动补房、自动新田、自动增营与骚扰次金补营。
+ * 建筑全生命周期记录：覆盖初始建筑、手动建造、自动补房、自动新田、自动增营、次金补营、林线刷新与自动补农田锚点。
  * 单步多栋按 count 逐栋拆分为独立记录，与 Construction 实例一一绑定。
  */
 export interface SimBuildingLifecycleRecord {
   readonly id: number;
   readonly buildingId: number;
   readonly stepIndex: number | null;
-  readonly source: 'initial' | 'step' | 'auto_house' | 'auto_farm' | 'auto_camp' | 'secondary_camp';
+  readonly source: 'initial' | 'step' | 'auto_house' | 'auto_farm' | 'auto_camp' | 'secondary_camp' | 'auto_wood_refresh' | 'auto_farm_anchor';
   readonly queuedAt: number;
   readonly paidAt: number | null;
   readonly doneAt: number | null;
   readonly builders: number;
-  readonly campTask?: CampResourceTask | null;
+  readonly campTask?: CampAssignmentTask | null;
   readonly cashflowSeqs?: readonly number[];
+  readonly campId?: number;
+  readonly zoneIndex?: number;
+  readonly replacesCampId?: number | null;
+  readonly retiredAt?: number | null;
 }
 
 /** 单位队列/训练/完工记录：精确分离排队、在训与已成军。 */
@@ -62,6 +68,8 @@ export interface BuildSimObservationTrace {
   readonly buildings: readonly SimBuildingLifecycleRecord[];
   readonly units: readonly SimUnitLifecycleRecord[];
   readonly stepActions: readonly SimStepActionRecord[];
+  /** 二期 Issue 2388：本次推演记录的全部伐木骡车贴林前移生命周期记录（按起移与 seq 升序） */
+  readonly muleRelocations?: readonly MuleRelocationLifecycleRecord[];
   /** 是否完整记录了本轮全部 7 类库存变动点 */
   readonly ledgerComplete: boolean;
 }
