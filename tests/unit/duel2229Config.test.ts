@@ -15,8 +15,15 @@ import {
   setMixedRowQtySource,
   swapDuelGroupMemory,
 } from '../../src/features/duel/logic/duelModeMemory';
-import { mixedSideInvestment, singleInvestmentDetailText, singleSideInvestment } from '../../src/features/duel/logic/duelInvestment';
-import { analyzeMixedTechIssues, mixedObjectChangeHint, removeMixedInapplicableTechs } from '../../src/features/duel/logic/mixedInvalidTechs';
+import {
+  buildMixedSummaryViewModel,
+  formatCostParts,
+  isMixedTechErrorField,
+  mixedSideInvestment,
+  singleInvestmentDetailText,
+  singleSideInvestment,
+} from '../../src/features/duel/logic/duelInvestment';
+import { aggregateMixedTechFieldErrors, analyzeMixedTechIssues, mixedObjectChangeHint, removeMixedInapplicableTechs } from '../../src/features/duel/logic/mixedInvalidTechs';
 import { resolveExitDroppedTechs, resolveExitRetainedTechs, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
 import { ctx } from './helpers';
@@ -172,6 +179,93 @@ describe('issue 2229 investment readouts', () => {
     expect(investment.buildings.total).toBe(200);
     expect(investment.garrison.total).toBe(0);
     expect(investment.total.total).toBe(200);
+  });
+
+  it('rejects empty, blank, over-cap, duplicate and invalid building sides while keeping tech-only totals', () => {
+    const cases: MixedSideInput[] = [
+      { civ: 'Franks', age: '4', techs: [], rows: [] },
+      { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '', qty: '' }] },
+      { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }, { uid: '', qty: '1' }] },
+      { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '0' }] },
+      { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '201' }] },
+      { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '120' }, { uid: '6', qty: '90' }] },
+      { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }, { uid: '569', qty: '5' }] },
+      { civ: 'Franks', age: '2', techs: [], rows: [], buildings: [{ bid: '82', pos: 'front' }] },
+      { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }], buildings: [{ bid: '82', pos: 'front', garrison: [{ uid: '4', qty: '21', entry: 'enter' }] }] },
+    ];
+    for (const input of cases) {
+      expect(mixedSideInvestment(resolveMixedSide(ctx, CORE, input, 'a'), input).complete).toBe(false);
+    }
+
+    const techOnlyInput: MixedSideInput = {
+      civ: 'Franks',
+      age: '4',
+      techs: ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212'],
+      rows: [{ uid: '569', qty: '10' }],
+    };
+    const rawView = resolveMixedSide(ctx, CORE, techOnlyInput, 'a');
+    expect(mixedSideInvestment(rawView, techOnlyInput)).toMatchObject({ complete: true, total: { total: 1350 } });
+    const aggView = { ...rawView, errors: aggregateMixedTechFieldErrors('a', rawView.errors, analyzeMixedTechIssues(CORE, techOnlyInput, rawView)) };
+    expect(mixedSideInvestment(aggView, techOnlyInput)).toMatchObject({ complete: true, total: { total: 1350 } });
+
+    const overAgeTechInput: MixedSideInput = { civ: 'Franks', age: '3', techs: ['75'], rows: [{ uid: '38', qty: '10' }] };
+    const overAgeRaw = resolveMixedSide(ctx, CORE, overAgeTechInput, 'a');
+    const overAgeAgg = { ...overAgeRaw, errors: aggregateMixedTechFieldErrors('a', overAgeRaw.errors, analyzeMixedTechIssues(CORE, overAgeTechInput, overAgeRaw)) };
+    expect(mixedSideInvestment(overAgeAgg, overAgeTechInput).complete).toBe(true);
+    expect(isMixedTechErrorField('mix-a-techs')).toBe(true);
+    expect(isMixedTechErrorField('mix-a-invalid-tech-summary')).toBe(true);
+    expect(isMixedTechErrorField('mix-b-tech-conditions-summary')).toBe(true);
+    expect(isMixedTechErrorField('mix-a-qty-0')).toBe(false);
+  });
+
+  it('formats pure resource parts and builds mixed summary view models across all states', () => {
+    expect(formatCostParts({ Food: 600, Wood: 0, Gold: 750, Stone: 0, total: 1350 })).toBe('600食 + 750金');
+    expect(formatCostParts({ Food: 0, Wood: 275, Gold: 0, Stone: 100, total: 375 })).toBe('275木 + 100石');
+    expect(formatCostParts({ Food: 0, Wood: 0, Gold: 0, Stone: 650, total: 650 })).toBe('650石');
+    expect(formatCostParts({ Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 })).toBe('0');
+
+    const summarize = (input: MixedSideInput, pending = false) => {
+      const raw = resolveMixedSide(ctx, CORE, input, 'a');
+      const view = { ...raw, errors: aggregateMixedTechFieldErrors('a', raw.errors, analyzeMixedTechIssues(CORE, input, raw)) };
+      return buildMixedSummaryViewModel(input, view, mixedSideInvestment(view, input), pending);
+    };
+
+    expect(summarize({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] })).toMatchObject({
+      kind: 'pure-field', isPureField: true, kindLabel: '纯野战', extraRowsLabel: null, compItems: [],
+      countLabel: '野战兵力', countValue: '10 名', investmentValue: '1350',
+      breakdownItems: [{ key: 'field', label: null, value: '600食 + 750金' }],
+    });
+    expect(summarize({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }, { uid: '6', qty: '10' }] })).toMatchObject({
+      kind: 'pure-field', kindLabel: '纯野战', extraRowsLabel: '另 1 行', countLabel: '野战兵力', countValue: '20 名',
+      investmentValue: '1950', breakdownItems: [{ key: 'field', label: null, value: '850食 + 350木 + 750金' }],
+    });
+    expect(summarize({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }], buildings: [{ bid: '82', pos: 'front' }] })).toMatchObject({
+      kind: 'field-buildings', kindLabel: '阵地混编', compItems: ['10 野战', '1 建筑'], countLabel: '配置实体', countValue: '11 个',
+      investmentValue: '2000', breakdownItems: [{ key: 'field', label: '野战', value: '1350（600食 + 750金）' }, { key: 'buildings', label: '建筑', value: '650石' }],
+    });
+    expect(summarize({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }], buildings: [{ bid: '82', pos: 'front', garrison: [{ uid: '4', qty: '5', entry: 'enter' }] }] })).toMatchObject({
+      kind: 'field-buildings', kindLabel: '阵地混编', compItems: ['10 野战', '1 建筑', '5 驻军'], countLabel: '配置实体', countValue: '16 个',
+      investmentValue: '2350', breakdownItems: [
+        { key: 'field', label: '野战', value: '1350（600食 + 750金）' },
+        { key: 'buildings', label: '建筑', value: '650石' },
+        { key: 'garrison', label: '驻军', value: '350（125木 + 225金）' },
+      ],
+    });
+    expect(summarize({ civ: 'Franks', age: '4', techs: [], rows: [], buildings: [{ bid: '109', pos: 'front' }] })).toMatchObject({
+      kind: 'pure-building', kindLabel: '纯建筑', compItems: [], countLabel: '配置实体', countValue: '1 个',
+      investmentValue: '375', breakdownItems: [{ key: 'buildings', label: '建筑', value: '275木 + 100石' }],
+    });
+    expect(summarize({ civ: 'Armenians', age: '4', techs: [], rows: [], buildings: [{ bid: '1806', pos: 'front', garrison: [{ uid: '285', qty: '1', entry: 'deposit' }] }] })).toMatchObject({
+      kind: 'pure-building', kindLabel: '纯建筑', compItems: ['1 圣物'], countLabel: '配置实体', countValue: '1 个',
+      investmentValue: '200', breakdownItems: [{ key: 'buildings', label: '建筑', value: '200木' }],
+    });
+    expect(summarize({ civ: 'Franks', age: '4', techs: [], rows: [] })).toMatchObject({
+      kind: 'empty', kindLabel: '待配置', countValue: '待修正', investmentValue: '暂无法核算', breakdownItems: [], showWarning: true,
+    });
+    expect(summarize({ civ: 'Franks', age: '4', techs: ['39', '47', '67', '68', '75', '80', '81', '82', '199', '200', '211', '212'], rows: [{ uid: '569', qty: '10' }] })).toMatchObject({
+      kind: 'invalid', kindLabel: '配置待修正', countValue: '待修正', investmentValue: '1350', investmentInvalid: false, breakdownItems: [], showWarning: true,
+    });
+    expect(summarize({ civ: '', age: '4', techs: [], rows: [] }, true)).toMatchObject({ kind: 'pending', isPureField: false });
   });
 
 

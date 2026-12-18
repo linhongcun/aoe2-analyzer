@@ -1,14 +1,19 @@
 /** 单位 PK 双方首屏对照卡头。表单只保留编辑控件，读数在此唯一展示。 */
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { civByEn } from '../../../data';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
 import { AGE_ZH } from '../../../domain/ratings';
 import { CivIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { isUnavail, type SideState } from '../logic/duelSide';
-import { formatHp } from '../../../domain/hpFormat';
 import { unitTrainCount } from '../../../domain/trainBatch';
-import { formatCostAcc, singleInvestmentDetailText, singleInvestmentPrimaryText, type MixedInvestment, type SingleInvestment } from '../logic/duelInvestment';
+import {
+  buildMixedSummaryViewModel,
+  singleInvestmentDetailText,
+  singleInvestmentPrimaryText,
+  type MixedInvestment,
+  type SingleInvestment,
+} from '../logic/duelInvestment';
 import type { MixedSideView } from '../logic/mixedDuel';
 import { BuildingThumb } from './BuildingOptionPicker';
 import { PkCost } from './PkCost';
@@ -113,12 +118,9 @@ export function MixedDuelSummaryCard({
   const civ = civByEn(input.civ);
   const firstRow = view.rows[0];
   const firstBuilding = view.buildings?.[0];
-  const pureBuilding = input.rows.length === 0 && Boolean(input.buildings?.length);
   const title = pending ? '待配置对手' : (firstRow?.unit?.zh ?? firstBuilding?.building?.zh ?? '待配置');
-  const extraRows = Math.max(0, input.rows.length - 1);
   const techCount = new Set(input.techs.filter(Boolean)).size;
-  const invalid = !pending && !view.army;
-  const entityText = invalid ? '待修正' : `${view.entityCounts?.entityTotal ?? view.total ?? 0} 个`;
+  const summary = buildMixedSummaryViewModel(input, view, investment, pending);
   return (
     <article
       className={`duel-compare-card mix-compare-card duel-compare-${side} mix-compare-${side} side-${side} is-mixed${pending ? ' is-pending' : ''}`}
@@ -151,13 +153,23 @@ export function MixedDuelSummaryCard({
           )}
           {!pending && (
             <small className="duel-compare-price duel-compare-mixcomp">
-              <span className="duel-compare-mixkind num nw">{pureBuilding ? '纯建筑' : extraRows ? `另 ${extraRows} 行` : '野战配置'}</span>
-              <span className="duel-compare-sep" aria-hidden="true"> · </span>
-              <span className="num nw">{view.entityCounts?.fieldTotal ?? 0} 野战</span>
-              <span className="duel-compare-sep" aria-hidden="true"> · </span>
-              <span className="num nw">{view.entityCounts?.buildingCount ?? 0} 建筑</span>
-              <span className="duel-compare-sep" aria-hidden="true"> · </span>
-              <span className="num nw">{view.entityCounts?.combatGarrisonCount ?? 0} 驻军</span>
+              <span className="duel-compare-mixkind num nw">
+                {summary.kindLabel}
+                {summary.extraRowsLabel && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    {summary.extraRowsLabel}
+                  </>
+                )}
+              </span>
+              {summary.compItems.map((item) => (
+                <Fragment key={item}>
+                  <span className="duel-compare-sep" aria-hidden="true">
+                    {' · '}
+                  </span>
+                  <span className="num nw">{item}</span>
+                </Fragment>
+              ))}
             </small>
           )}
         </div>
@@ -166,7 +178,7 @@ export function MixedDuelSummaryCard({
           id={`mix-compare-edit-${side}`}
           className="duel-compare-edit"
           aria-label={`编辑 ${side.toUpperCase()} 方`}
-          onClick={() => focusById(pending || pureBuilding || !input.rows.length ? `mix-${side}-civ` : `mix-${side}-unit-0`)}
+          onClick={() => focusById(pending || !input.rows.length ? `mix-${side}-civ` : `mix-${side}-unit-0`)}
         >
           编辑
           <Icon name="chevron-down" className="ic" />
@@ -179,17 +191,28 @@ export function MixedDuelSummaryCard({
       ) : (
         <>
           <dl className="duel-compare-metrics">
-            <Metric label="配置实体" value={entityText} invalid={invalid} />
-            <Metric label="配置投入" value={investment.complete ? formatHp(investment.total.total) : '暂无法核算'} invalid={!investment.complete} />
-            <Metric label="已选科技" value={`${techCount} 项`} invalid={invalid} />
+            <Metric label={summary.countLabel} value={summary.countValue} invalid={summary.countInvalid} />
+            <Metric label="配置投入" value={summary.investmentValue} invalid={summary.investmentInvalid} />
+            <Metric label="已选科技" value={`${techCount} 项`} invalid={summary.techInvalid} />
           </dl>
-          {investment.complete && (
+          {summary.breakdownItems.length > 0 && (
             <p className="duel-compare-breakdown">
-              野战 <span className="num nw">{formatCostAcc(investment.field)}</span> · 建筑 <span className="num nw">{formatCostAcc(investment.buildings)}</span> · 驻军{' '}
-              <span className="num nw">{formatCostAcc(investment.garrison)}</span>
+              {summary.breakdownItems.map((item, index) => (
+                <span key={item.key} className="duel-compare-breakdown-group">
+                  <span className="duel-compare-breakdown-item">
+                    {item.label ? `${item.label} ` : ''}
+                    <span className="num nw">{item.value}</span>
+                  </span>
+                  {index < summary.breakdownItems.length - 1 && (
+                    <span className="duel-compare-breakdown-sep" aria-hidden="true">
+                      {' · '}
+                    </span>
+                  )}
+                </span>
+              ))}
             </p>
           )}
-          {invalid && <p className="duel-compare-warning">待修正：修正本方配置后可核对训练费用。</p>}
+          {summary.showWarning && <p className="duel-compare-warning">待修正：修正本方配置后可核对训练费用。</p>}
         </>
       )}
     </article>
