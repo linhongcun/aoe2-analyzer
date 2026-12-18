@@ -6,21 +6,34 @@ import {
   BERRIES_MAX_EFFECTIVE_CAMPS,
   CAMP_TASK_TIE_ORDER,
   allowedCampTasksForBuilding,
-  canBuildingServeCampTask,
   computeTaskTotalRatePerSec,
   type ActiveCampZone,
   type CampResourceTask,
   type CampTaskCounts,
   type ExpandableCampTask,
 } from './buildSimCampSlots';
+import { countEligibleFarmAnchorsFromEntities } from './buildSimFarmRings';
+import {
+  WOODLINE_DEGRADATION_CONFIG,
+  canBuildingServeCampAssignment,
+  computeWoodlineExtraTiles,
+  type CampAssignmentTask,
+  type WoodlineZoneState,
+} from './buildSimWoodline';
 
-export type CampEntitySource = 'step' | 'auto_camp' | 'secondary_camp' | 'starting_free';
+export type CampEntitySource =
+  | 'step'
+  | 'auto_camp'
+  | 'secondary_camp'
+  | 'starting_free'
+  | 'auto_wood_refresh'
+  | 'auto_farm_anchor';
 export type CampEntityStatus = 'queued' | 'building' | 'active' | 'retired';
 
 export interface CampEntity {
   readonly campId: number;
   readonly buildingId: number;
-  readonly task: CampResourceTask | null;
+  readonly task: CampAssignmentTask | null;
   readonly source: CampEntitySource;
   readonly status: CampEntityStatus;
   readonly queuedAt: number;
@@ -30,10 +43,10 @@ export interface CampEntity {
   readonly cashflowSeqs: readonly number[];
   readonly isSecondaryGold: boolean;
   readonly zoneIndex: number | null;
-  /** 二期 issue 2388 预留位：一期恒为 0 */
   readonly extraZoneTiles: number;
-  /** 二期 issue 2388 预留位：一期恒为 null */
+  readonly grossWoodExtracted: number;
   readonly retiredAt: number | null;
+  readonly replacesCampId: number | null;
 }
 
 export interface UnboundCampBindingContext {
@@ -43,20 +56,25 @@ export interface UnboundCampBindingContext {
   readonly siteDistances: Readonly<Record<CampResourceTask, number>>;
 }
 
+export interface RegisterCampConstructionInput {
+  readonly constructionRef: object;
+  readonly buildingId: number;
+  readonly source: Exclude<CampEntitySource, 'starting_free'>;
+  readonly explicitTask?: CampAssignmentTask | null;
+  readonly queuedAt: number;
+  readonly paidAt: number;
+  readonly stepIndex: number | null;
+  readonly cashflowSeqs: readonly number[];
+  readonly isSecondaryGold?: boolean;
+  readonly replacesCampId?: number | null;
+}
+
 export interface CampOwnershipTracker {
-  registerStartingFreeCamp(buildingId: number, explicitTask?: CampResourceTask | null): CampEntity;
-  registerCampConstruction(input: {
-    readonly constructionRef: object;
-    readonly buildingId: number;
-    readonly source: Exclude<CampEntitySource, 'starting_free'>;
-    readonly explicitTask?: CampResourceTask | null;
-    readonly queuedAt: number;
-    readonly paidAt: number;
-    readonly stepIndex: number | null;
-    readonly cashflowSeqs: readonly number[];
-    readonly isSecondaryGold?: boolean;
-  }): CampEntity;
+  registerStartingFreeCamp(buildingId: number, explicitTask?: CampAssignmentTask | null): CampEntity;
+  registerCampConstruction(input: RegisterCampConstructionInput): CampEntity;
+  registerCampConstructionPhase2(input: RegisterCampConstructionInput): CampEntity;
   completeCampConstruction(constructionRef: object, doneAt: number, ctx?: UnboundCampBindingContext): CampEntity | null;
+  completeCampConstructionPhase2(constructionRef: object, doneAt: number, ctx?: UnboundCampBindingContext): CampEntity | null;
   enterSecondaryGoldIsolation(): void;
   completeSecondaryGoldCamp(input: {
     readonly buildingId: number;
@@ -71,19 +89,22 @@ export interface CampOwnershipTracker {
   activeZonesForTask(task: CampResourceTask): readonly ActiveCampZone[];
   effectiveCountsSnapshot(): CampTaskCounts;
   allCamps(): readonly CampEntity[];
+  recordWoodZoneGrossExtraction(campId: number, grossWoodDelta: number): boolean;
+  setZoneExtraTiles(campId: number, extraWoodlineTiles: number): void;
+  retireCampForWoodlineRefresh(oldCampId: number, retiredAt: number): void;
+  completeWoodlineRefresh(constructionRef: object, doneAt: number): { readonly newCamp: CampEntity; readonly retiredCampId: number } | null;
+  resetWoodlineForMuleRelocate(campId: number): boolean;
+  countEligibleFarmAnchors(built: ReadonlyMap<number, number>): number;
+  woodlineZoneStates(relocating?: ReadonlyMap<number, { readonly startedAt: number; readonly until: number }>): readonly WoodlineZoneState[];
   verifyCapacityInvariant(built: ReadonlyMap<number, number>): boolean;
 }
 
-export interface Phase2CampOwnershipExtension extends CampOwnershipTracker {
-  setZoneExtraTiles(campId: number, extraWoodlineTiles: number): void;
-  retireCampForWoodlineRefresh(oldCampId: number, retiredAt: number): void;
-  countEligibleFarmAnchors(built: ReadonlyMap<number, number>): number;
-}
+export type Phase2CampOwnershipExtension = CampOwnershipTracker;
 
 interface MutableCampEntity {
   readonly campId: number;
   readonly buildingId: number;
-  task: CampResourceTask | null;
+  task: CampAssignmentTask | null;
   readonly source: CampEntitySource;
   status: CampEntityStatus;
   readonly queuedAt: number;
@@ -94,13 +115,15 @@ interface MutableCampEntity {
   readonly isSecondaryGold: boolean;
   zoneIndex: number | null;
   extraZoneTiles: number;
+  grossWoodExtracted: number;
   retiredAt: number | null;
+  replacesCampId: number | null;
 }
 
 const EPS = 1e-9;
 
-function normalizeInitialTask(buildingId: number, explicitTask?: CampResourceTask | null): CampResourceTask | null {
-  if (explicitTask && canBuildingServeCampTask(buildingId, explicitTask)) {
+function normalizeInitialTask(buildingId: number, explicitTask?: CampAssignmentTask | null): CampAssignmentTask | null {
+  if (explicitTask && canBuildingServeCampAssignment(buildingId, explicitTask)) {
     return explicitTask;
   }
   const allowed = allowedCampTasksForBuilding(buildingId);
@@ -255,10 +278,85 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
     return boundAny;
   };
 
+  const findById = (campId: number): MutableCampEntity | undefined => entities.find((e) => e.campId === campId);
+
+  const registerCampConstructionImpl = (input: RegisterCampConstructionInput): CampEntity => {
+    const task = normalizeInitialTask(input.buildingId, input.explicitTask);
+    const rec: MutableCampEntity = {
+      campId: nextCampId++,
+      buildingId: input.buildingId,
+      task,
+      source: input.source,
+      status: 'building',
+      queuedAt: input.queuedAt,
+      paidAt: input.paidAt,
+      doneAt: null,
+      stepIndex: input.stepIndex,
+      cashflowSeqs: [...input.cashflowSeqs],
+      isSecondaryGold: Boolean(input.isSecondaryGold),
+      zoneIndex: null,
+      extraZoneTiles: 0,
+      grossWoodExtracted: 0,
+      retiredAt: null,
+      replacesCampId: input.replacesCampId ?? null,
+    };
+    entities.push(rec);
+    byConstruction.set(input.constructionRef, rec);
+    return rec;
+  };
+
+  const retireCampForWoodlineRefresh = (oldCampId: number, retiredAt: number): void => {
+    const oldRec = findById(oldCampId);
+    if (!oldRec || oldRec.status !== 'active' || oldRec.task !== 'wood') return;
+    oldRec.status = 'retired';
+    oldRec.retiredAt = retiredAt;
+    oldRec.zoneIndex = null;
+  };
+
+  const completeWoodlineRefresh = (constructionRef: object, doneAt: number): { readonly newCamp: CampEntity; readonly retiredCampId: number } | null => {
+    const rec = byConstruction.get(constructionRef);
+    if (!rec || rec.replacesCampId === null) return null;
+    const oldRec = findById(rec.replacesCampId);
+    if (!oldRec || oldRec.status !== 'active' || oldRec.task !== 'wood') return null;
+    const inheritedZone = oldRec.zoneIndex ?? nextZoneIndexByTask.wood++;
+    retireCampForWoodlineRefresh(oldRec.campId, doneAt);
+    rec.status = 'active';
+    rec.doneAt = doneAt;
+    rec.task = 'wood';
+    rec.zoneIndex = inheritedZone;
+    rec.grossWoodExtracted = 0;
+    rec.extraZoneTiles = 0;
+    return { newCamp: rec, retiredCampId: oldRec.campId };
+  };
+
+  const completeCampConstructionImpl = (constructionRef: object, doneAt: number, ctx?: UnboundCampBindingContext): CampEntity | null => {
+    const rec = byConstruction.get(constructionRef);
+    if (!rec) return null;
+    if (rec.status === 'active') return rec;
+    if (rec.replacesCampId !== null) {
+      const refreshed = completeWoodlineRefresh(constructionRef, doneAt);
+      if (refreshed) return refreshed.newCamp;
+      rec.replacesCampId = null;
+    }
+    rec.status = 'active';
+    rec.doneAt = doneAt;
+    if (rec.task === 'farm') return rec;
+    if (rec.task !== null) {
+      rec.zoneIndex = nextZoneIndexByTask[rec.task]++;
+    } else {
+      unboundActiveCount++;
+      if (ctx) {
+        const chosen = pickBestTaskForUnbound(rec, ctx);
+        if (chosen !== null) assignTaskToActiveEntity(rec, chosen);
+      }
+    }
+    return rec;
+  };
+
   return {
     registerStartingFreeCamp(buildingId, explicitTask = null) {
       const task = normalizeInitialTask(buildingId, explicitTask);
-      const zoneIndex = task !== null ? nextZoneIndexByTask[task]++ : null;
+      const zoneIndex = task !== null && task !== 'farm' ? nextZoneIndexByTask[task]++ : null;
       const rec: MutableCampEntity = {
         campId: nextCampId++,
         buildingId,
@@ -273,53 +371,19 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
         isSecondaryGold: false,
         zoneIndex,
         extraZoneTiles: 0,
+        grossWoodExtracted: 0,
         retiredAt: null,
+        replacesCampId: null,
       };
       entities.push(rec);
       if (task === null) unboundActiveCount++;
       return rec;
     },
 
-    registerCampConstruction(input) {
-      const task = normalizeInitialTask(input.buildingId, input.explicitTask);
-      const rec: MutableCampEntity = {
-        campId: nextCampId++,
-        buildingId: input.buildingId,
-        task,
-        source: input.source,
-        status: 'building',
-        queuedAt: input.queuedAt,
-        paidAt: input.paidAt,
-        doneAt: null,
-        stepIndex: input.stepIndex,
-        cashflowSeqs: [...input.cashflowSeqs],
-        isSecondaryGold: Boolean(input.isSecondaryGold),
-        zoneIndex: null,
-        extraZoneTiles: 0,
-        retiredAt: null,
-      };
-      entities.push(rec);
-      byConstruction.set(input.constructionRef, rec);
-      return rec;
-    },
-
-    completeCampConstruction(constructionRef, doneAt, ctx) {
-      const rec = byConstruction.get(constructionRef);
-      if (!rec) return null;
-      if (rec.status === 'active') return rec;
-      rec.status = 'active';
-      rec.doneAt = doneAt;
-      if (rec.task !== null) {
-        rec.zoneIndex = nextZoneIndexByTask[rec.task]++;
-      } else {
-        unboundActiveCount++;
-        if (ctx) {
-          const chosen = pickBestTaskForUnbound(rec, ctx);
-          if (chosen !== null) assignTaskToActiveEntity(rec, chosen);
-        }
-      }
-      return rec;
-    },
+    registerCampConstruction: registerCampConstructionImpl,
+    registerCampConstructionPhase2: registerCampConstructionImpl,
+    completeCampConstruction: completeCampConstructionImpl,
+    completeCampConstructionPhase2: completeCampConstructionImpl,
 
     enterSecondaryGoldIsolation() {
       secondaryGoldIsolated = true;
@@ -341,7 +405,9 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
         isSecondaryGold: true,
         zoneIndex,
         extraZoneTiles: 0,
+        grossWoodExtracted: 0,
         retiredAt: null,
+        replacesCampId: null,
       };
       entities.push(rec);
       return rec;
@@ -355,7 +421,7 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
       let count = 0;
       for (let i = 0; i < entities.length; i++) {
         const e = entities[i]!;
-        if (e.status !== 'building' || e.task !== task) continue;
+        if (e.status !== 'building' || e.task !== task || e.replacesCampId !== null) continue;
         if (task === 'gold' && secondaryGoldIsolated && !e.isSecondaryGold) continue;
         count++;
       }
@@ -375,12 +441,80 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
 
     allCamps: () => entities,
 
+    recordWoodZoneGrossExtraction(campId, grossWoodDelta) {
+      if (!(grossWoodDelta > 0)) return false;
+      const rec = findById(campId);
+      if (!rec || rec.status !== 'active' || rec.task !== 'wood') return false;
+      rec.grossWoodExtracted += grossWoodDelta;
+      const nextExtra = computeWoodlineExtraTiles(rec.grossWoodExtracted);
+      if (Math.abs(nextExtra - rec.extraZoneTiles) > EPS) {
+        rec.extraZoneTiles = nextExtra;
+        return true;
+      }
+      return false;
+    },
+
+    setZoneExtraTiles(campId, extraWoodlineTiles) {
+      const rec = findById(campId);
+      if (!rec || rec.status !== 'active' || rec.task !== 'wood') return;
+      rec.extraZoneTiles = Number.isFinite(extraWoodlineTiles)
+        ? Math.min(WOODLINE_DEGRADATION_CONFIG.maxExtraTiles, Math.max(0, extraWoodlineTiles))
+        : 0;
+    },
+
+    retireCampForWoodlineRefresh,
+    completeWoodlineRefresh,
+
+    resetWoodlineForMuleRelocate(campId) {
+      const rec = findById(campId);
+      if (!rec || rec.buildingId !== 1808 || rec.task !== 'wood' || rec.status !== 'active') return false;
+      rec.grossWoodExtracted = 0;
+      rec.extraZoneTiles = 0;
+      return true;
+    },
+
+    countEligibleFarmAnchors(built) {
+      return countEligibleFarmAnchorsFromEntities(built, entities);
+    },
+
+    woodlineZoneStates(relocating) {
+      const inFlight = new Set<number>();
+      for (let i = 0; i < entities.length; i++) {
+        const e = entities[i]!;
+        if (e.status === 'building' && e.replacesCampId !== null) inFlight.add(e.replacesCampId);
+      }
+      const out: WoodlineZoneState[] = [];
+      for (let i = 0; i < entities.length; i++) {
+        const e = entities[i]!;
+        if (e.status !== 'active' || e.task !== 'wood' || e.zoneIndex === null) continue;
+        const rel = relocating?.get(e.campId);
+        out.push({
+          campId: e.campId,
+          zoneIndex: e.zoneIndex,
+          buildingId: e.buildingId,
+          grossWoodExtracted: e.grossWoodExtracted,
+          extraWoodlineTiles: e.extraZoneTiles,
+          refreshInFlight: inFlight.has(e.campId),
+          relocatingUntil: rel ? rel.until : null,
+          relocateStartedAt: rel ? rel.startedAt : null,
+        });
+      }
+      out.sort((a, b) => a.zoneIndex - b.zoneIndex || a.campId - b.campId);
+      return out;
+    },
+
     verifyCapacityInvariant(built) {
       const assignedByBuilding = new Map<number, number>();
       for (let i = 0; i < entities.length; i++) {
         const e = entities[i]!;
+        if (e.status === 'retired') {
+          if (e.zoneIndex !== null) return false;
+          assignedByBuilding.set(e.buildingId, (assignedByBuilding.get(e.buildingId) ?? 0) + 1);
+          continue;
+        }
         if (e.status !== 'active' || e.task === null) continue;
-        if (!canBuildingServeCampTask(e.buildingId, e.task)) return false;
+        if (!canBuildingServeCampAssignment(e.buildingId, e.task)) return false;
+        if (e.buildingId === 1808 && (e.task === 'berries' || e.task === 'farm')) return false;
         assignedByBuilding.set(e.buildingId, (assignedByBuilding.get(e.buildingId) ?? 0) + 1);
       }
       for (const [bid, assigned] of assignedByBuilding) {

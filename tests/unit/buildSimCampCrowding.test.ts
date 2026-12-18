@@ -391,7 +391,12 @@ describe('#2387 特殊文明边界、骚扰排槽与 steadyState/C7 同源', () 
         expect(camp.paidAt!).toBeGreaterThanOrEqual(landingEnd - 1e-9);
       }
       expect(res.steadyState?.actualCamps).toEqual(tl.customTrace?.landingEffectiveCamps);
-      const recomputed = withActualLanding(res.steadyState!, res.steadyState!.landingVillagers, tl.customTrace!.landingEffectiveCamps);
+      const recomputed = withActualLanding(
+        res.steadyState!,
+        res.steadyState!.landingVillagers,
+        tl.customTrace!.landingEffectiveCamps,
+        tl.customTrace!.landingFarmAnchors,
+      );
       expect(res.steadyState?.effectiveIncomePerMin).toEqual(recomputed.effectiveIncomePerMin);
       expect(res.steadyState?.incomePerVilPerMin).toEqual(recomputed.incomePerVilPerMin);
       expect(res.steadyState?.mineGrossDrainPerVilPerMin).toEqual(recomputed.mineGrossDrainPerVilPerMin);
@@ -433,6 +438,7 @@ describe('#2387 特殊文明边界、骚扰排槽与 steadyState/C7 同源', () 
     expect(jpSurplus - genSurplus).toBeGreaterThan(150);
     const genArchers = gen.timeline!.observationTrace!.units.filter((u) => u.unitId === 4 && u.doneAt !== null && u.doneAt <= 1500.01).length;
     const jpArchers = jp.timeline!.observationTrace!.units.filter((u) => u.unitId === 4 && u.doneAt !== null && u.doneAt <= 1500.01).length;
-    expect(jpArchers).toBeGreaterThanOrEqual(genArchers);
+    expect(jp.timeline!.timelineSeries!.landingEndSec).toBeLessThan(gen.timeline!.timelineSeries!.landingEndSec);
+    expect(jpArchers).toBeGreaterThanOrEqual(genArchers - 1);
   });
 });

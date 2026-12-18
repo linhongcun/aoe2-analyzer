@@ -6,6 +6,8 @@ import type { Core } from '../../../data';
 import type { MapPhysicalModel } from '../../../domain/mapModel';
 import { evaluateBuildMineDepletion } from '../../../domain/buildMineDepletion';
 import type { BuildTimeline } from '../../../domain/buildSim';
+import { isKhmerCiv, isMuleCartCiv, isSettlementCiv } from '../../../domain/buildSimFarmRings';
+import { isSettlementBuilding } from '../../../domain/buildSimWoodline';
 import type { CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
 import { netEcoSurplusOf, symmetricRound, total4Stock, type SandboxTimeSnapshot } from '../../../domain/sandboxSnapshot';
@@ -203,6 +205,68 @@ export function SandboxResultBanners({
 
 const fmtInt = (n: number) => symmetricRound(n).toLocaleString('en-US');
 
+interface HorizonPhase2CountItem {
+  readonly key: string;
+  readonly testId: string;
+  readonly text: string;
+}
+
+function buildHorizonPhase2Counts(timeline: BuildTimeline): HorizonPhase2CountItem[] {
+  const mt = timeline.macroTrace;
+  if (!mt) return [];
+  const items: HorizonPhase2CountItem[] = [];
+  const civ = timeline.civ;
+  const isKhmer = isKhmerCiv(civ);
+  const isValidCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const hasObservedMuleReloc =
+    (isValidCount(mt.muleRelocations) && Math.floor(mt.muleRelocations) > 0) ||
+    Boolean(timeline.observationTrace?.muleRelocations?.length);
+  const isMule = isMuleCartCiv(civ) || hasObservedMuleReloc;
+
+  if (!isMule) {
+    const useSettlement =
+      mt.woodlineRefreshBuildingId !== undefined && mt.woodlineRefreshBuildingId !== null
+        ? isSettlementBuilding(mt.woodlineRefreshBuildingId)
+        : isSettlementCiv(civ);
+    const refreshLabel = useSettlement ? '刷新聚落' : '刷新伐木场';
+    if (!isValidCount(mt.woodlineRefreshes)) {
+      items.push({ key: 'wood-refresh', testId: 'cbo-horizon-wood-refreshes', text: `${refreshLabel} 缺记录` });
+    } else if (Math.floor(mt.woodlineRefreshes) > 0) {
+      items.push({
+        key: 'wood-refresh',
+        testId: 'cbo-horizon-wood-refreshes',
+        text: `${refreshLabel} ${Math.floor(mt.woodlineRefreshes)} 次`,
+      });
+    }
+  }
+
+  if (isMule) {
+    if (!isValidCount(mt.muleRelocations)) {
+      items.push({ key: 'mule-reloc', testId: 'cbo-horizon-mule-relocations', text: '骡车前移 缺记录' });
+    } else if (Math.floor(mt.muleRelocations) > 0) {
+      items.push({
+        key: 'mule-reloc',
+        testId: 'cbo-horizon-mule-relocations',
+        text: `骡车前移 ${Math.floor(mt.muleRelocations)} 次`,
+      });
+    }
+  }
+
+  if (!isKhmer) {
+    if (!isValidCount(mt.autoFarmAnchorsBuilt)) {
+      items.push({ key: 'farm-anchor', testId: 'cbo-horizon-farm-anchors', text: '补农田交存点 缺记录' });
+    } else if (Math.floor(mt.autoFarmAnchorsBuilt) > 0) {
+      items.push({
+        key: 'farm-anchor',
+        testId: 'cbo-horizon-farm-anchors',
+        text: `补农田交存点 ${Math.floor(mt.autoFarmAnchorsBuilt)} 座`,
+      });
+    }
+  }
+
+  return items;
+}
+
 export function SandboxHorizonSnapCard({
   horizonEndSnap,
   timeline,
@@ -223,6 +287,7 @@ export function SandboxHorizonSnapCard({
   readonly onOpenDuelEndpoint: (el: HTMLElement | null) => void;
 }) {
   if (!timeline.macroTrace) return null;
+  const phase2Counts = buildHorizonPhase2Counts(timeline);
   return (
     <section className="cbo-horizon-snap ds-card ds-grid" aria-labelledby="cbo-horizon-snap-title" data-testid="cbo-horizon-snap">
       <div className="cbo-horizon-snap-head ds-row-wrap">
@@ -293,6 +358,15 @@ export function SandboxHorizonSnapCard({
                     : '缺记录'}
                 </span>
               </span>
+              {phase2Counts.length > 0 && (
+                <span className="cbo-horizon-snap-group cbo-horizon-snap-counts" data-testid="cbo-horizon-phase2-counts">
+                  {phase2Counts.map((item) => (
+                    <span key={item.key} className="num nw" data-testid={item.testId}>
+                      {item.text}
+                    </span>
+                  ))}
+                </span>
+              )}
             </dd>
           </div>
           <div className="cbo-horizon-snap-item ds-subcard">

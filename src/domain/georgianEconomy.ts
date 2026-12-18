@@ -26,7 +26,7 @@ export interface GeorgianContext {
 }
 export const GEORGIAN_START_NOTE = '开局已有 1 辆免费骡车，不占人口，计为一种时代前置建筑。';
 export const GEORGIAN_CART_NOTE =
-  '后续建造骡车替代伐木场和采矿场，每辆需 20 食物、80 木材。每辆只服务一个工种，回仓路程随拥挤程度变化。未模拟骡车移动、贴林前移或跨区复用。';
+  '后续建造骡车替代伐木场和采矿场，每辆需 20 食物、80 木材。每辆只服务一个工种，回仓路程随拥挤程度变化。已模拟伐木骡车贴林前移和本区短暂停工。未模拟跨区自动复用。';
 export const GEORGIAN_ASSUMPTION =
   `${GEORGIAN_START_NOTE}${GEORGIAN_CART_NOTE}浆果和农田科技仍用磨坊。施工耗时按模型估算，未经客户端实测。未计入教堂范围内的经济加成。`;
 
@@ -34,7 +34,7 @@ export function georgianCartNote(eco: EcoData): string {
   const cost = eco.buildings[1808]?.cost;
   const food = roundHalfPrice(cost?.Food ?? 20);
   const wood = roundHalfPrice(cost?.Wood ?? 80);
-  return `后续建造骡车替代伐木场和采矿场，每辆需 ${food} 食物、${wood} 木材。每辆只服务一个工种，回仓路程随拥挤程度变化。未模拟骡车移动、贴林前移或跨区复用。`;
+  return `后续建造骡车替代伐木场和采矿场，每辆需 ${food} 食物、${wood} 木材。每辆只服务一个工种，回仓路程随拥挤程度变化。已模拟伐木骡车贴林前移和本区短暂停工。未模拟跨区自动复用。`;
 }
 
 export function georgianAssumption(eco: EcoData, context: GeorgianContext = georgianContext(eco)): string {

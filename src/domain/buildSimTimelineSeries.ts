@@ -97,7 +97,7 @@ export function classifyWorkerPoolBuckets(
     const w = workers[i]!;
     if (w.borrowed || w.phase === WorkerPhase.BuildSecondaryCamp) {
       build++;
-    } else if (w.phase >= WorkerPhase.RetreatToTc) {
+    } else if (w.phase >= WorkerPhase.RetreatToTc && w.phase !== WorkerPhase.MuleRelocating) {
       harassed++;
     } else {
       const res = TASK_RES[w.taskIdx];

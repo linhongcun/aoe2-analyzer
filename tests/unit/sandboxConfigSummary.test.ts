@@ -56,10 +56,10 @@ describe('双厩骑士起点到目标摘要模型', () => {
     return { draft, preview };
   };
 
-  it('稳态 39 人与逐项全额 40 人严格分列', () => {
+  it('稳态 40 人与逐项全额 40 人（含二圈农田外溢）严格分列', () => {
     const { draft, preview } = makePreview();
-    expect(preview.steady.requiredTotalVillagers).toBe(39);
-    expect(preview.steady.landingVillagers).toEqual({ food: 17, wood: 4, gold: 18, stone: 0 });
+    expect(preview.steady.requiredTotalVillagers).toBe(40);
+    expect(preview.steady.landingVillagers).toEqual({ food: 18, wood: 4, gold: 18, stone: 0 });
     expect(preview.steady.requiredVillagersCeil).toEqual({ food: 18, wood: 4, gold: 18, stone: 0 });
     const model = buildSandboxGoalSummary({
       draft,
@@ -68,7 +68,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
       start: resolveSandboxStartState('Franks', null, core, trees),
       core,
     });
-    expect(model.requiredTotalVillagers).toBe(39);
+    expect(model.requiredTotalVillagers).toBe(40);
     expect(model.ceilTotalVillagers).toBe(40);
     expect(model.ceilVillagers).toEqual({ food: 18, wood: 4, gold: 18, stone: 0 });
   });
@@ -124,7 +124,7 @@ describe('双厩骑士起点到目标摘要模型', () => {
     expect(preview.steady.effectiveIncomePerMin.gold).toBeCloseTo(305.8, 2);
     expect(model.resources.gold.coveragePct).toBeCloseTo(101.93, 2);
     expect(model.resources.gold.shortagePerMin).toBeCloseTo(0, 2);
-    expect(preview.steady.effectiveIncomePerMin.food).toBeCloseTo(354.03, 2);
+    expect(preview.steady.effectiveIncomePerMin.food).toBeCloseTo(366.88, 2);
     expect(preview.steady.effectiveIncomePerMin.wood).toBeCloseTo(97.74, 2);
     expect(model.woodSplit).toMatchObject({ training: 0 });
     expect(model.woodSplit.houses).toBeCloseTo(32, 4);
@@ -177,11 +177,11 @@ describe('双厩骑士起点到目标摘要模型', () => {
       },
       {
         count: 3,
-        total: 56,
-        landing: { food: 23, wood: 5, gold: 28, stone: 0 },
-        ceil: { food: 24, wood: 6, gold: 28, stone: 0 },
+        total: 57,
+        landing: { food: 25, wood: 5, gold: 27, stone: 0 },
+        ceil: { food: 25, wood: 6, gold: 28, stone: 0 },
         need: { food: 480, wood: 118.8, gold: 450 },
-        output: { food: 478.98, wood: 118.17, gold: 462.39 },
+        output: { food: 484.77, wood: 118.17, gold: 446.73 },
         woodSplit: { houses: 42, farms: 76.8 },
       },
     ] as const) {

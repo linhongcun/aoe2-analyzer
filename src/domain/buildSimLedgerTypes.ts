@@ -3,13 +3,16 @@
  * 零运行期依赖，供 buildSim、沙盘首步「开局收支」与后续同刻对齐模块直接消费。
  */
 import type { Stock } from './buildSim';
-import type { CampResourceTask } from './buildSimCampSlots';
+import type { CampAssignmentTask } from './buildSimWoodline';
 
 export type SimCashflowEventKind =
   | 'build_foundation'
   | 'auto_house'
   | 'auto_farm'
   | 'auto_camp'
+  | 'auto_wood_refresh'
+  | 'mule_relocate'
+  | 'auto_farm_anchor'
   | 'train_start'
   | 'research_start'
   | 'age_up_start'
@@ -40,10 +43,18 @@ export interface SimCashflowEvent {
   readonly after: Readonly<Stock>;
   /** 面向展示的稳定短标签（如「房屋 ×2」「村民 ×1」「织布机」「首座城镇中心」） */
   readonly labelZh: string;
-  /** 一期 issue 2387：营地建造来源（规划建营 / 延展自动增营 / 次金补营） */
-  readonly campSource?: 'step' | 'auto_camp' | 'secondary_camp';
-  /** 一期 issue 2387：本次建营实际归属的单一资源工种 */
-  readonly campTask?: CampResourceTask;
+  /** 营地/锚点建造或前移来源 */
+  readonly campSource?: 'step' | 'auto_camp' | 'secondary_camp' | 'auto_wood_refresh' | 'mule_relocate' | 'auto_farm_anchor';
+  /** 本次建营/锚点实际归属的单一任务（含二期农田交存点 'farm'） */
+  readonly campTask?: CampAssignmentTask;
+  /** 二期 Issue 2388：关联活跃营地实体 ID */
+  readonly campId?: number;
+  /** 二期 Issue 2388：关联伐木分区号 */
+  readonly zoneIndex?: number;
+  /** 二期 Issue 2388：仅 mule_relocate，本次本区伐木停工秒数（5 / 4.5 / 4.1） */
+  readonly relocateDowntimeSec?: number;
+  /** 二期 Issue 2388：仅 auto_wood_refresh 且为聚落 2556 时置 true，供核账副句区分 */
+  readonly retiresSettlement?: boolean;
 }
 
 /** 专供首步「开局收支」展开区消费的轻量结构化视图（由 cashflowEvents 直接投影） */

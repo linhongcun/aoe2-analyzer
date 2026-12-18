@@ -13,6 +13,7 @@ import type { CustomBuildDraft } from './customBuildCodec';
 import { targetAgeTiming, type PlannerPreview } from './plannerAdapter';
 import { buildSandboxGoalSummary, SUMMARY_RES, summaryUnitName, type SummaryProductionLine } from './sandboxSummaryModel';
 import { resolveSandboxStartState, sandboxContextLabel } from './sandboxStartState';
+import { buildSteadyModelNotes } from './sandboxSteadyNotes';
 
 const RES_ZH: Record<Res, string> = { food: '食物', wood: '木材', gold: '黄金', stone: '石料' };
 const RES_SHORT: Record<Res, string> = { food: '食', wood: '木', gold: '金', stone: '石' };
@@ -446,8 +447,7 @@ export function SteadyStateCard({
             <details className="cbo-model-notes">
               <summary><Icon name="info" /> 模型说明 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 确定性经济模拟与边界</summary>
               <ul>
-                <li>生成前按常规分流估算，生成后按落地时各工种已完工的营地核对分民。增建时机和停采时长以推演为准。</li>
-                {(steady.warnings.length ? steady.warnings : ['部分文明特殊机制未计入时会在结果区明确提示；团队加成默认不计。']).map((line) => (
+                {buildSteadyModelNotes(steady, draft.civ).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>

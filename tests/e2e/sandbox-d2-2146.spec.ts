@@ -136,9 +136,9 @@ test('D2-2 结果总览带三时代、成功态、键盘步骤与完整复制/PK
   await expect(page.locator('.cbo-summary-grid section').nth(0).locator('h4')).toHaveText('到达城堡');
   await expect(page.getByTestId('sbx-tab-animation')).toHaveAttribute('aria-selected', 'true');
 
-  // 切至步骤清单，校验 49 步在各断点零溢出、零数字折行且可键盘展开
+  // 切至步骤清单，校验 51 步在各断点零溢出、零数字折行且可键盘展开
   await page.getByTestId('sbx-tab-steps').click();
-  await expect(page.locator('.tl-step')).toHaveCount(49);
+  await expect(page.locator('.tl-step')).toHaveCount(51);
   for (const width of [360, 390, 720, 900, 1280, 1440] as const) {
     await page.setViewportSize({ width, height: width <= 720 ? 844 : 900 });
     await expectNoHorizontalOverflow(page, `${width}px 步骤清单无横溢`);

@@ -189,6 +189,12 @@ export function createMacroLedgerRecorder(opts: { horizonSec: number; startVilla
   let autoFarmsBuilt = 0;
   let autoHousesBuilt = 0;
   let autoCampsBuilt = 0;
+  let woodlineRefreshes = 0;
+  let woodlineRefreshWoodSpent = 0;
+  let woodlineRefreshBuildingId: number | null = null;
+  let muleRelocations = 0;
+  let muleRelocationDowntimeVilSec = 0;
+  let autoFarmAnchorsBuilt = 0;
   let concurrentAutoHouseEvents = 0;
   let farmReseedWoodSpent = 0;
   let dirty = true;
@@ -237,6 +243,34 @@ export function createMacroLedgerRecorder(opts: { horizonSec: number; startVilla
 
   const noteAutoCampBuilt = () => {
     autoCampsBuilt++;
+    dirty = true;
+  };
+
+  const noteWoodlineRefreshWoodSpent = (woodSpent: number, buildingId: number) => {
+    if (woodSpent > EPS) woodlineRefreshWoodSpent += woodSpent;
+    if (woodlineRefreshBuildingId === null) woodlineRefreshBuildingId = buildingId;
+    dirty = true;
+  };
+
+  const noteWoodlineRefreshCompleted = (buildingId: number) => {
+    woodlineRefreshes++;
+    woodlineRefreshBuildingId = buildingId;
+    dirty = true;
+  };
+
+  const noteMuleRelocationCompleted = () => {
+    muleRelocations++;
+    dirty = true;
+  };
+
+  const addMuleRelocationDowntimeVilSec = (dtVilSec: number) => {
+    if (!(dtVilSec > EPS)) return;
+    muleRelocationDowntimeVilSec += dtVilSec;
+    dirty = true;
+  };
+
+  const noteAutoFarmAnchorBuilt = () => {
+    autoFarmAnchorsBuilt++;
     dirty = true;
   };
 
@@ -290,6 +324,12 @@ export function createMacroLedgerRecorder(opts: { horizonSec: number; startVilla
     autoFarmsBuilt,
     autoHousesBuilt,
     autoCampsBuilt,
+    woodlineRefreshes,
+    woodlineRefreshWoodSpent: r1(woodlineRefreshWoodSpent),
+    woodlineRefreshBuildingId,
+    muleRelocations,
+    muleRelocationDowntimeVilSec: r1(muleRelocationDowntimeVilSec),
+    autoFarmAnchorsBuilt,
     concurrentAutoHouseEvents,
     farmReseedWoodSpent: r1(farmReseedWoodSpent),
   });
@@ -303,6 +343,11 @@ export function createMacroLedgerRecorder(opts: { horizonSec: number; startVilla
     noteAutoFarmBuilt,
     noteAutoHouseBuilt,
     noteAutoCampBuilt,
+    noteWoodlineRefreshWoodSpent,
+    noteWoodlineRefreshCompleted,
+    noteMuleRelocationCompleted,
+    addMuleRelocationDowntimeVilSec,
+    noteAutoFarmAnchorBuilt,
     noteFarmReseedWood,
     recordSampleIfNeeded,
     finish,

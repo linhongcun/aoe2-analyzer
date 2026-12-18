@@ -3,8 +3,8 @@
  * 纯领域模块：零 React、零 features/、零静态 JSON 依赖。
  */
 import type { EffectRow, Res, Stock } from './buildSim';
-import type { CampResourceTask } from './buildSimCampSlots';
 import type { OpeningLedgerSummary, SimCashflowEvent, SimCashflowEventKind } from './buildSimLedgerTypes';
+import type { CampAssignmentTask } from './buildSimWoodline';
 
 const RES_LIST: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
 const EPS = 1e-9;
@@ -159,8 +159,12 @@ export interface CashflowEventMeta {
   readonly entityId?: number;
   readonly count?: number;
   readonly labelZh: string;
-  readonly campSource?: 'step' | 'auto_camp' | 'secondary_camp';
-  readonly campTask?: CampResourceTask;
+  readonly campSource?: 'step' | 'auto_camp' | 'secondary_camp' | 'auto_wood_refresh' | 'mule_relocate' | 'auto_farm_anchor';
+  readonly campTask?: CampAssignmentTask;
+  readonly campId?: number;
+  readonly zoneIndex?: number;
+  readonly relocateDowntimeSec?: number;
+  readonly retiresSettlement?: boolean;
 }
 
 const SPEND_KINDS = new Set<SimCashflowEventKind>([
@@ -217,6 +221,10 @@ export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendP
       labelZh: meta.labelZh,
       ...(meta.campSource !== undefined ? { campSource: meta.campSource } : {}),
       ...(meta.campTask !== undefined ? { campTask: meta.campTask } : {}),
+      ...(meta.campId !== undefined ? { campId: meta.campId } : {}),
+      ...(meta.zoneIndex !== undefined ? { zoneIndex: meta.zoneIndex } : {}),
+      ...(meta.relocateDowntimeSec !== undefined ? { relocateDowntimeSec: meta.relocateDowntimeSec } : {}),
+      ...(meta.retiresSettlement !== undefined ? { retiresSettlement: meta.retiresSettlement } : {}),
     });
     return seq;
   };

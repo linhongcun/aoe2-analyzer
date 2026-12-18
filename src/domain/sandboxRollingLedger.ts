@@ -3,7 +3,6 @@
  * 零 React、零 features/、零静态 CORE 依赖；全程使用未舍入双精度算术，仅展示层取整。
  */
 import type { Res } from './buildSim';
-import type { CampResourceTask } from './buildSimCampSlots';
 import type { SimCashflowEvent, SimCashflowEventKind } from './buildSimLedgerTypes';
 import type { BuildSimObservationTrace } from './buildSimObservationTypes';
 import {
@@ -13,6 +12,7 @@ import {
   type TimelineSeriesTrace,
   type TimelineSeriesVillagers,
 } from './buildSimTimelineSeries';
+import type { CampAssignmentTask } from './buildSimWoodline';
 import type { SandboxTimeSnapshot } from './sandboxSnapshotCore';
 
 const EPS = 1e-6;
@@ -26,6 +26,8 @@ const SPEND_KINDS: ReadonlySet<SimCashflowEventKind> = new Set([
   'auto_house',
   'auto_farm',
   'auto_camp',
+  'auto_wood_refresh',
+  'auto_farm_anchor',
   'train_start',
   'research_start',
   'age_up_start',
@@ -40,8 +42,8 @@ export interface SpendPurposeBreakdown {
   readonly groupKey?: string;
   readonly kind?: SimCashflowEventKind;
   readonly entityId?: number;
-  readonly campSource?: 'step' | 'auto_camp' | 'secondary_camp';
-  readonly campTask?: CampResourceTask;
+  readonly campSource?: SimCashflowEvent['campSource'];
+  readonly campTask?: CampAssignmentTask;
   readonly maxSeq?: number;
 }
 
@@ -49,8 +51,8 @@ export function buildSpendPurposeGroupKey(input: {
   readonly kind: SimCashflowEventKind;
   readonly labelZh: string;
   readonly entityId?: number;
-  readonly campSource?: 'step' | 'auto_camp' | 'secondary_camp';
-  readonly campTask?: CampResourceTask;
+  readonly campSource?: SimCashflowEvent['campSource'];
+  readonly campTask?: CampAssignmentTask;
 }): string {
   return `${input.kind}|${input.campSource ?? ''}|${input.entityId ?? ''}|${input.campTask ?? ''}|${input.labelZh}`;
 }
@@ -76,6 +78,10 @@ export interface RollingResourceLedger {
   readonly prevEvent: SimCashflowEvent | null;
   readonly latestEvent: SimCashflowEvent | null;
   readonly windowEvents: readonly SimCashflowEvent[];
+  /** 二期 Issue 2388：本窗真实非零收支笔数（不含 mule_relocate 零费标记） */
+  readonly windowCashflowCount: number;
+  /** 二期 Issue 2388：本窗伐木骡车前移零费标记次数（仅 wood 可能 > 0，其他资源恒为 0） */
+  readonly windowRelocateCount: number;
 }
 
 export interface BaseBuildingGroup {
@@ -149,6 +155,8 @@ export function computeRollingResourceLedger(
       prevEvent: null,
       latestEvent: null,
       windowEvents: [],
+      windowCashflowCount: 0,
+      windowRelocateCount: 0,
     };
   }
 
@@ -177,6 +185,8 @@ export function computeRollingResourceLedger(
       prevEvent: null,
       latestEvent: null,
       windowEvents: [],
+      windowCashflowCount: 0,
+      windowRelocateCount: 0,
     };
   }
 
@@ -197,12 +207,14 @@ export function computeRollingResourceLedger(
       groupKey: string;
       kind: SimCashflowEventKind;
       entityId?: number;
-      campSource?: 'step' | 'auto_camp' | 'secondary_camp';
-      campTask?: CampResourceTask;
+      campSource?: SimCashflowEvent['campSource'];
+      campTask?: CampAssignmentTask;
       maxSeq: number;
     }
   >();
   const windowEvents: SimCashflowEvent[] = [];
+  let windowCashflowCount = 0;
+  let windowRelocateCount = 0;
   let prevEvent: SimCashflowEvent | null = null;
   let latestEvent: SimCashflowEvent | null = null;
 
@@ -210,15 +222,25 @@ export function computeRollingResourceLedger(
     const ev = obs.cashflowEvents[i]!;
     if (ev.atSec > t + EPS) break;
     const d = ev.delta[res];
-    if (Math.abs(d) <= ZERO_EPS) continue;
+    const isWoodMuleRelocate = res === 'wood' && ev.kind === 'mule_relocate';
+    if (Math.abs(d) <= ZERO_EPS && !isWoodMuleRelocate) continue;
+
+    const inWindow = includesZeroSec ? ev.atSec >= -EPS && ev.atSec <= t + EPS : ev.atSec > windowStartSec + EPS && ev.atSec <= t + EPS;
+    if (isWoodMuleRelocate) {
+      if (inWindow) {
+        windowEvents.push(ev);
+        windowRelocateCount += 1;
+      }
+      continue;
+    }
 
     prevEvent = latestEvent;
     latestEvent = ev;
 
-    const inWindow = includesZeroSec ? ev.atSec >= -EPS && ev.atSec <= t + EPS : ev.atSec > windowStartSec + EPS && ev.atSec <= t + EPS;
     if (!inWindow) continue;
 
     windowEvents.push(ev);
+    windowCashflowCount += 1;
     if (ev.kind === 'gather_deposit') {
       gatheredIn += d;
     } else if (GRANT_KINDS.has(ev.kind)) {
@@ -295,6 +317,8 @@ export function computeRollingResourceLedger(
     prevEvent,
     latestEvent,
     windowEvents,
+    windowCashflowCount,
+    windowRelocateCount,
   };
 }
 

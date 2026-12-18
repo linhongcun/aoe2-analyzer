@@ -119,10 +119,10 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await openHash(MILITARY_25, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 1280, height: 900 } });
     await expect(page.getByTestId('sbx-ms-first_unit'), '有军事产线第三格必须是首批出兵').toBeVisible();
     await expect(page.getByTestId('sbx-ms-end_vils')).toHaveCount(0);
-    await seekClock(page, '15:25');
+    await seekClock(page, '15:45');
     const farmCard = page.locator('[data-building-id="50"]');
     await expect(farmCard).toContainText('已建成');
-    await expect(farmCard).toContainText('施工 2');
+    await expect(farmCard).toContainText('施工 1');
     await expect(farmCard).toContainText('待建 1');
     await seekClock(page, '25:00');
 
@@ -139,7 +139,7 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await expect(page.locator('[data-testid="sbx-base-army"]')).toContainText('初始不计成军');
 
     await openHash(TRAINED_SCOUT, { ready: '[data-testid="sbx-time-player"]', viewport: { width: 1280, height: 900 } });
-    await seekClock(page, '25:00');
+    await page.getByTestId('sbx-ms-end').click();
     const scoutCard = page.locator('[data-unit-id="448"]');
     await expect(scoutCard).toContainText('初始 1');
     await expect(scoutCard).toContainText(/成军 [1-9]/);
@@ -280,12 +280,12 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     ]) {
       await openHash(STANDARD, { ready: '[data-testid="sbx-time-player"]', viewport, waitFonts: true });
       await expect(page.getByTestId('sbx-ms-end_vils')).toBeVisible();
-      await seekClock(page, '14:40');
-      await expect(page.getByTestId('sbx-wait-hint'), `${viewport.width} 下 14:40 不提前预告第 33 步`).toHaveCount(0);
-      await seekClock(page, '14:40.4');
-      await expect(page.getByTestId('sbx-wait-hint'), `${viewport.width} 下 14:40.4 仍不提前预告`).toHaveCount(0);
-      await seekClock(page, '14:40.5');
-      await expect(page.getByTestId('sbx-wait-hint')).toContainText('此刻等待：木材差 40');
+      await seekClock(page, '15:05');
+      await expect(page.getByTestId('sbx-wait-hint'), `${viewport.width} 下 15:05 不提前预告第 36 步`).toHaveCount(0);
+      await seekClock(page, '15:05.5');
+      await expect(page.getByTestId('sbx-wait-hint'), `${viewport.width} 下 15:05.5 仍不提前预告`).toHaveCount(0);
+      await seekClock(page, '15:05.6');
+      await expect(page.getByTestId('sbx-wait-hint')).toContainText('此刻等待：木材差 50');
       await page.getByTestId('sbx-wait-hint').scrollIntoViewIfNeeded();
       const geometry = await page.getByTestId('sbx-wait-hint').evaluate((button) => {
         const step = button.querySelector('[data-testid="sbx-wait-step"]');
@@ -304,7 +304,7 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
         };
       });
       expect(geometry.buttonHeight, `${viewport.width} 等待提示按钮热区高度`).toBeGreaterThanOrEqual(44);
-      expect(geometry.stepText, `${viewport.width} 步号文本`).toBe('（第 33 步）');
+      expect(geometry.stepText, `${viewport.width} 步号文本`).toBe('（第 36 步）');
       expect(geometry.stepInside, `${viewport.width} 步号完整落在按钮内；${JSON.stringify(geometry)}`).toBe(true);
       expect(geometry.stepOverflow, `${viewport.width} 步号自身无截断`).toBeLessThanOrEqual(0);
       expect(geometry.centerHit, `${viewport.width} 步号中心可命中`).toBe(true);
@@ -320,23 +320,23 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     await expect(page.getByTestId('sbx-spend-summary'), '支出用途不额外暴露支付事件次数').not.toContainText('村民 ×2');
     await expect(page.getByTestId('sbx-wait-hint')).toHaveCount(0);
 
-    await seekClock(page, '14:40.5');
+    await seekClock(page, '15:05.6');
     await expect(page.getByTestId('sbx-spend-summary')).toContainText('近 1 分钟花在：');
-    await expect(page.getByTestId('sbx-wait-hint')).toContainText('此刻等待：木材差 40');
-    await expect(page.getByTestId('sbx-wait-hint')).toContainText('第 33 步');
+    await expect(page.getByTestId('sbx-wait-hint')).toContainText('此刻等待：木材差 50');
+    await expect(page.getByTestId('sbx-wait-hint')).toContainText('第 36 步');
     await page.getByTestId('sbx-wait-hint').click();
     await expect(page.getByTestId('sbx-tab-steps')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('[data-step="32"] .tl-step')).toBeFocused();
+    await expect(page.locator('[data-step="35"] .tl-step')).toBeFocused();
 
     await activateSandboxAnimation(page);
-    await seekClock(page, '14:48.9');
+    await seekClock(page, '15:20.1');
     await expect(page.getByTestId('sbx-wait-hint'), '实付后不再把累计延迟当当前等待').toHaveCount(0);
 
-    await seekClock(page, '15:10');
+    await seekClock(page, '15:25');
     await expect(page.getByTestId('sbx-spend-summary')).toContainText('城堡时代 食 800 · 金 200');
     await expect(page.getByTestId('sbx-spend-summary'), '同一笔多资源支出不得跨资源重复计数').not.toContainText('城堡时代 ×2');
 
-    await seekClock(page, '14:40.5');
+    await seekClock(page, '15:05.6');
     await page.getByTestId('sbx-res-tile-stone').click();
     await expect(page.locator('.sbx-res-detail')).toBeVisible();
     await page.getByTestId('sbx-res-tile-food').click();
@@ -358,7 +358,7 @@ test.describe('Issue #2341 · 等权读法、基地生长与开局清单', () =>
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).not.toContain('\r');
     expect(copied).toContain('法兰克 · 城堡 · 标准开局');
-    expect(copied).toContain('点击城堡 14:49');
+    expect(copied).toContain('点击城堡 15:05.5');
     expect(copied).toContain('分民顺序为食物 / 木材 / 黄金 / 石料。');
     expect(copied).toContain('黑暗时代\n1. [0:00]');
     expect(copied.trimEnd()).toMatch(/AoE2 DE \d+ · 确定性经济模拟，仅供方案分析与比较。$/);

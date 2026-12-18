@@ -529,6 +529,18 @@
 }
 
 /* 响应式断点 */
+#builds.pane .sbx-reading-shell .sbx-all-evs-list li .sbx-ev-subnote {
+  flex-basis: 100%;
+  padding-left: calc(56px + var(--space-2));
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  line-height: 1.45;
+}
+#builds.pane .sbx-reading-shell .sbx-ev-neutral,
+#builds.pane .sbx-reading-shell .sbx-ext-cost-neutral {
+  color: var(--color-text-2);
+  font-weight: 600;
+}
 @media (max-width: 960px) {
   #builds.pane .sbx-reading-shell .sbx-reading-shell {
     padding-bottom: calc(96px + env(safe-area-inset-bottom));

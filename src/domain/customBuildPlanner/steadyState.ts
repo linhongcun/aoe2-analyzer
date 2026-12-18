@@ -2,16 +2,13 @@
 import { evaluateFarmFood } from '../foodAmountFacts';
 import { estimateSteadyEffectiveCamps } from '../buildSimCampPayback';
 import { EXPANDABLE_CAMP_TASKS, computeTaskTotalRatePerMin, type ExpandableCampTask } from '../buildSimCampSlots';
-import { calibratedFarmTrip } from '../buildSimPhysics';
 import { calculateProduction, productionTechs, type ProductionConfig } from '../production';
 import { applyEffects, baseMods } from '../buildSimEffects';
-import { civMechanism, mechanismFarmRate, mechanismRowAllowed, mechanismTeamRowAllowed, rowApplication } from '../buildSimMechanisms';
-import { hasUniqueMayanTree } from '../buildSimCivRules';
-import { simScope, techAtomicOk } from '../buildSimCoverage';
 import type { EcoData, Res, Stock } from '../buildSim';
 import type { CustomBuildPlannerContext, FoodBudgetReport, NaturalFoodSourceReport, NormalizedCustomBuildGoal, SteadyStateSummary } from './types';
-import { buildCivCampPhysicsSnapshot, type CivCampPhysicsSnapshot } from './planCampExpansion';
+import { buildCivCampPhysicsSnapshot, evalFarmTaskSteady, type CivCampPhysicsSnapshot } from './planCampExpansion';
 import { hasFreeGuilds } from './planImperial';
+import { filterSandboxProductionWarnings } from './sandboxProductionWarnings';
 
 const steadyCampPhysicsCache = new WeakMap<SteadyStateSummary, CivCampPhysicsSnapshot>();
 
@@ -61,69 +58,6 @@ export function farmCapacityModel(ctx: CustomBuildPlannerContext, goal: Normaliz
       return Number.isFinite(cap) ? cap : base;
     },
   };
-}
-
-function buildSimSteadyRates(eco: EcoData, goal: NormalizedCustomBuildGoal, allTechs: number[]) {
-  const civ = goal.civ;
-  const m = baseMods();
-  const scope = simScope(eco, [], civ);
-  const mech = civMechanism(civ);
-  m.farmNoWalk = !!mech.farmNoWalk?.(scope);
-  const uniqueMayanTree = hasUniqueMayanTree(eco);
-  const uniqueMayanTeam = (eco.civEco.Mayans ?? []).filter((row) => row.source === 'team').length === 1;
-  const rows = (eco.civEco[civ] ?? []).filter(
-    (r) =>
-      (goal.simParams.team || r.source !== 'team') &&
-      r.age <= goal.targetAge &&
-      !mech.deferAgeTechs?.includes(r.tech ?? -1) &&
-      mechanismRowAllowed(r, scope, uniqueMayanTree) &&
-      mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) &&
-      techAtomicOk(r, scope),
-  );
-  for (const r of rows) {
-    applyEffects(
-      m,
-      r.effects.filter((e) => e.kind !== 'freeTech'),
-      rowApplication(civ, r, scope, 'timeline', () => true),
-    );
-  }
-  const applied = new Set<number>();
-  for (const id of allTechs) {
-    if (applied.has(id)) continue;
-    applied.add(id);
-    const et = eco.ecoTechs[id];
-    if (et) applyEffects(m, et.effects);
-    else if (id === 506 && civ === 'Hindustanis' && eco.civEcoTechs?.[506]) {
-      applyEffects(
-        m,
-        eco.civEcoTechs[506].effects.filter((e) => e.kind === 'attr' && e.target === 'task:gold'),
-      );
-    }
-  }
-  const farmRateMin = (): number => {
-    const base = eco.villager.tasks.farm!;
-    const wr = base.workRate * (m.rate.farm ?? 1) * (m.rate.villager ?? 1) * (m.mayanProductivity.farm ?? 1);
-    const carry = base.carry * (m.carry.farm ?? 1) * (m.carry.villager ?? 1) + (m.carry['add:farm'] ?? 0) + (m.carry['add:villager'] ?? 0);
-    const speed = eco.villager.speed * m.speed;
-    const avg = calibratedFarmTrip({
-      workRate: wr,
-      carry,
-      speed,
-      nearTiles: goal.simParams.nearTiles,
-      farmNoWalk: m.farmNoWalk,
-      supplyCap: Number.POSITIVE_INFINITY,
-    }).rawRate;
-    const perSec = mechanismFarmRate(scope, 'farm', avg);
-    return perSec * (1 + (m.depositBonus.food ?? 0)) * 60;
-  };
-  const campPhysics = buildCivCampPhysicsSnapshot(eco, goal, allTechs);
-  const baseHouseWood = stockOf(eco.buildings[70]?.cost as Record<string, number>).wood || 25;
-  const houseClassMul = m.buildingWoodCost[eco.buildings[70]?.class ?? -1] ?? 1;
-  const houseWood = Math.round(baseHouseWood * (m.costMul['unit:70']?.all ?? 1) * (m.costMul['unit:70']?.wood ?? 1) * houseClassMul);
-  const baseFarmWood = stockOf(eco.buildings[50]?.cost as Record<string, number>).wood || 60;
-  const farmClassMul = m.buildingWoodCost[eco.buildings[50]?.class ?? -1] ?? 1;
-  const farmWood = Math.round(baseFarmWood * (m.costMul['unit:50']?.all ?? 1) * (m.costMul['unit:50']?.wood ?? 1) * farmClassMul);
-  return { farmPerMin: farmRateMin(), campPhysics, houseWood: Math.max(1, houseWood), farmWood: Math.max(1, farmWood) };
 }
 
 function evalCampTaskSteady(
@@ -218,7 +152,7 @@ function productionLines(ctx: CustomBuildPlannerContext, goal: NormalizedCustomB
         spendPerMin,
       };
     }),
-    warnings: result.warnings.filter((w) => w !== '磨坊科技的农田食物容量收益未计入；本模型不计农田补种，重犁携带量效果仍按数据计入。'),
+    warnings: filterSandboxProductionWarnings(ctx, config, result.warnings, eco),
   };
 }
 
@@ -226,30 +160,41 @@ export function withActualLanding(
   steady: SteadyStateSummary,
   actualLanding: Record<Res, number>,
   actualCamps?: Readonly<Record<ExpandableCampTask, number>>,
+  actualFarmAnchors?: number,
 ): SteadyStateSummary {
   const phys = steadyCampPhysicsCache.get(steady);
+  const effective: Stock = {
+    food: actualLanding.food * steady.incomePerVilPerMin.food,
+    wood: actualLanding.wood * steady.incomePerVilPerMin.wood,
+    gold: actualLanding.gold * steady.incomePerVilPerMin.gold,
+    stone: actualLanding.stone * steady.incomePerVilPerMin.stone,
+  };
+  const incomePerVil: Record<Res, number> = {
+    food: steady.incomePerVilPerMin.food,
+    wood: steady.incomePerVilPerMin.wood,
+    gold: steady.incomePerVilPerMin.gold,
+    stone: steady.incomePerVilPerMin.stone,
+  };
+  const mineGross = steady.mineGrossDrainPerVilPerMin
+    ? { gold: steady.mineGrossDrainPerVilPerMin.gold, stone: steady.mineGrossDrainPerVilPerMin.stone }
+    : undefined;
+
+  if (phys && actualFarmAnchors !== undefined) {
+    if (actualLanding.food > 0) {
+      const evFood = evalFarmTaskSteady(phys, actualLanding.food, actualFarmAnchors);
+      effective.food = evFood.totalPerMin;
+      incomePerVil.food = evFood.totalPerMin / actualLanding.food;
+    } else {
+      effective.food = 0;
+    }
+  }
   if (phys && actualCamps) {
-    const effective: Stock = {
-      food: actualLanding.food * steady.incomePerVilPerMin.food,
-      wood: 0,
-      gold: 0,
-      stone: 0,
-    };
-    const incomePerVil: Record<Res, number> = {
-      food: steady.incomePerVilPerMin.food,
-      wood: steady.incomePerVilPerMin.wood,
-      gold: steady.incomePerVilPerMin.gold,
-      stone: steady.incomePerVilPerMin.stone,
-    };
-    const mineGross = {
-      gold: steady.mineGrossDrainPerVilPerMin?.gold ?? 0,
-      stone: steady.mineGrossDrainPerVilPerMin?.stone ?? 0,
-    };
+    const nextMine = mineGross ?? { gold: 0, stone: 0 };
     for (const task of EXPANDABLE_CAMP_TASKS) {
       const ev = evalCampTaskSteady(phys, task, actualLanding[task], actualCamps[task]);
       effective[task] = ev.totalPerMin;
       incomePerVil[task] = ev.avgPerVilPerMin;
-      if (task === 'gold' || task === 'stone') mineGross[task] = ev.grossDrainPerVilPerMin;
+      if (task === 'gold' || task === 'stone') nextMine[task] = ev.grossDrainPerVilPerMin;
     }
     const covers = RES.every((r) => effective[r] + 1e-9 >= steady.totalSpendPerMin[r] * 0.98);
     const out: SteadyStateSummary = {
@@ -257,20 +202,22 @@ export function withActualLanding(
       landingVillagers: { ...actualLanding },
       effectiveIncomePerMin: effective,
       incomePerVilPerMin: incomePerVil,
-      mineGrossDrainPerVilPerMin: mineGross,
+      mineGrossDrainPerVilPerMin: nextMine,
       actualCamps: { wood: actualCamps.wood, gold: actualCamps.gold, stone: actualCamps.stone },
+      ...(actualFarmAnchors !== undefined ? { actualFarmAnchors } : {}),
       coversSteadySpend: covers,
     };
     steadyCampPhysicsCache.set(out, phys);
     return out;
   }
-  const effective = Object.fromEntries(RES.map((r) => [r, actualLanding[r] * steady.incomePerVilPerMin[r]])) as Stock;
   const covers = RES.every((r) => effective[r] + 1e-9 >= steady.totalSpendPerMin[r] * 0.98);
   const out: SteadyStateSummary = {
     ...steady,
     landingVillagers: { ...actualLanding },
     effectiveIncomePerMin: effective,
+    incomePerVilPerMin: incomePerVil,
     ...(actualCamps ? { actualCamps: { wood: actualCamps.wood, gold: actualCamps.gold, stone: actualCamps.stone } } : {}),
+    ...(actualFarmAnchors !== undefined ? { actualFarmAnchors } : {}),
     coversSteadySpend: covers,
   };
   if (phys) steadyCampPhysicsCache.set(out, phys);
@@ -281,7 +228,8 @@ export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: Normali
   const autoFree = freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team);
   const allTechs = [...new Set([...goal.techs.effectiveEcoTechs, ...goal.techs.requiredUnlockTechs, ...autoFree])];
   const { lines, warnings } = productionLines(ctx, goal, eco, allTechs);
-  const { farmPerMin, campPhysics, houseWood, farmWood } = buildSimSteadyRates(eco, goal, allTechs);
+  const campPhysics = buildCivCampPhysicsSnapshot(eco, goal, allTechs);
+  const { houseWood, farmWood, farmNoWalk } = campPhysics.farm;
   const training = zero();
   for (const line of lines) addStock(training, line.spendPerMin);
   const house = zero();
@@ -295,11 +243,13 @@ export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: Normali
   addStock(total, house);
   addStock(total, farm);
 
+  const plannedExtraTcs = goal.requiredBuildings.find((x) => x.buildingId === 109)?.count ?? 0;
+  const estFarmAnchors = Math.max(1, goal.opening.townCenterCount) + plannedExtraTcs + 1;
   const estLandingSec = goal.targetAge === 2 ? 750 : goal.targetAge === 3 ? 1050 : 1400;
   const steadyRemainWin = goal.horizonSec !== undefined ? Math.max(240, goal.horizonSec - estLandingSec) : 300;
   const kEst: Record<ExpandableCampTask, number> = { wood: 1, gold: 1, stone: 1 };
   const incomes: Record<Res, number> = {
-    food: farmPerMin,
+    food: evalFarmTaskSteady(campPhysics, 1, estFarmAnchors).avgPerVilPerMin,
     wood: evalCampTaskSteady(campPhysics, 'wood', 1, 1).avgPerVilPerMin,
     gold: evalCampTaskSteady(campPhysics, 'gold', 1, 1).avgPerVilPerMin,
     stone: evalCampTaskSteady(campPhysics, 'stone', 1, 1).avgPerVilPerMin,
@@ -313,6 +263,13 @@ export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: Normali
 
   for (let iter = 0; iter < 6; iter++) {
     let changed = false;
+    const nFoodEst = total.food > 1e-9 ? Math.max(1, exact.food) : 0;
+    const evFood = evalFarmTaskSteady(campPhysics, nFoodEst, estFarmAnchors);
+    const nextExactFood = total.food > 1e-9 && evFood.avgPerVilPerMin > 1e-9 ? total.food / evFood.avgPerVilPerMin : 0;
+    if (Math.abs(nextExactFood - exact.food) > 0.05) changed = true;
+    incomes.food = evFood.avgPerVilPerMin;
+    exact.food = nextExactFood;
+
     for (const task of EXPANDABLE_CAMP_TASKS) {
       const p = campPhysics.byTask[task];
       const nEst = total[task] > 1e-9 ? Math.max(1, exact[task]) : 0;
@@ -362,7 +319,7 @@ export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: Normali
     return landing;
   };
   const effectiveForLanding = (landing: Stock): Stock => ({
-    food: landing.food * farmPerMin,
+    food: evalFarmTaskSteady(campPhysics, landing.food, estFarmAnchors).totalPerMin,
     wood: evalCampTaskSteady(campPhysics, 'wood', landing.wood, kEst.wood).totalPerMin,
     gold: evalCampTaskSteady(campPhysics, 'gold', landing.gold, kEst.gold).totalPerMin,
     stone: evalCampTaskSteady(campPhysics, 'stone', landing.stone, kEst.stone).totalPerMin,
@@ -378,8 +335,9 @@ export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: Normali
     totalVillagers += 1;
     landing = allocate(totalVillagers);
   }
-  const finalEffective: Stock = { food: landing.food * farmPerMin, wood: 0, gold: 0, stone: 0 };
-  const finalIncomes: Record<Res, number> = { food: farmPerMin, wood: incomes.wood, gold: incomes.gold, stone: incomes.stone };
+  const evFinalFood = evalFarmTaskSteady(campPhysics, landing.food, estFarmAnchors);
+  const finalEffective: Stock = { food: evFinalFood.totalPerMin, wood: 0, gold: 0, stone: 0 };
+  const finalIncomes: Record<Res, number> = { food: evFinalFood.avgPerVilPerMin, wood: incomes.wood, gold: incomes.gold, stone: incomes.stone };
   const mineGrossDrainPerVilPerMin = { gold: 0, stone: 0 };
   for (const task of EXPANDABLE_CAMP_TASKS) {
     const ev = evalCampTaskSteady(campPhysics, task, landing[task], kEst[task]);
@@ -395,6 +353,8 @@ export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: Normali
     incomePerVilPerMin: finalIncomes,
     mineGrossDrainPerVilPerMin,
     estimatedCamps: { ...kEst },
+    farmNoWalk,
+    estimatedFarmAnchors: estFarmAnchors,
     requiredVillagersExact: exact,
     requiredVillagersCeil: ceil,
     requiredTotalVillagers: totalVillagers,

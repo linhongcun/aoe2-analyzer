@@ -4,6 +4,7 @@ import type { EcoData, Res } from '../buildSim';
 import {
   allowedCampTasksForBuilding,
   canBuildingServeCampTask,
+  isCampResourceTask,
   type CampResourceTask,
 } from '../buildSimCampSlots';
 import type { ResolvedOpeningState } from '../sandboxStartConfig';
@@ -191,7 +192,7 @@ export function createPlanWriter(civ: string, startTcCount = 1, freeStartingCamp
         const cnt = a.count ?? 1;
         addBuilt(a.building, cnt);
         if (a.building === 50) state.farmsPlanned += cnt;
-        if (a.campTask && canBuildingServeCampTask(a.building, a.campTask)) {
+        if (a.campTask && isCampResourceTask(a.campTask) && canBuildingServeCampTask(a.building, a.campTask)) {
           plannedCampsByTask[a.campTask] += cnt;
         } else {
           const allowed = allowedCampTasksForBuilding(a.building);

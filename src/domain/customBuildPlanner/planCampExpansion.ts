@@ -19,10 +19,12 @@ import { simScope, techAtomicOk } from '../buildSimCoverage';
 import { applyEffects, baseMods } from '../buildSimEffects';
 import {
   civMechanism,
+  mechanismFarmRate,
   mechanismRowAllowed,
   mechanismTeamRowAllowed,
   rowApplication,
 } from '../buildSimMechanisms';
+import { computeMultiRingFarmRates } from '../buildSimFarmRings';
 import { resolveSiteDistances, type SiteDistances } from '../buildSimPhysics';
 import { applyAggregatedResource } from '../unitCost';
 import type { NormalizedCustomBuildGoal } from './types';
@@ -41,11 +43,24 @@ export interface CampTaskPhysicsParams {
   readonly campBuildTimeSec: number;
 }
 
+export interface FarmSteadyPhysicsParams {
+  readonly workRate: number;
+  readonly carry: number;
+  readonly speed: number;
+  readonly nearTiles: number;
+  readonly farmNoWalk: boolean;
+  readonly depositBonusMul: number;
+  readonly resolveEffectiveRate: (rawRate: number) => number;
+  readonly houseWood: number;
+  readonly farmWood: number;
+}
+
 export interface CivCampPhysicsSnapshot {
   readonly walkTiles: number;
   readonly siteDistances: Readonly<SiteDistances>;
   readonly builderMultiplier: number;
   readonly byTask: Readonly<Record<ExpandableCampTask, CampTaskPhysicsParams>>;
+  readonly farm: FarmSteadyPhysicsParams;
 }
 
 function discountedBuildingCost(eco: EcoData, m: ReturnType<typeof baseMods>, scope: ReturnType<typeof simScope>, civ: string, id: number): Stock {
@@ -149,6 +164,23 @@ export function buildCivCampPhysicsSnapshot(
     };
   };
 
+  const farmBase = eco.villager.tasks.farm!;
+  const farmWorkRate = farmBase.workRate * (m.rate.farm ?? 1) * (m.rate.villager ?? 1) * (m.mayanProductivity.farm ?? 1);
+  const farmCarry =
+    farmBase.carry * (m.carry.farm ?? 1) * (m.carry.villager ?? 1) + (m.carry['add:farm'] ?? 0) + (m.carry['add:villager'] ?? 0);
+  const baseHouseWood = (eco.buildings[70]?.cost as Record<string, number> | undefined)?.Wood || 25;
+  const houseClassMul = m.buildingWoodCost[eco.buildings[70]?.class ?? -1] ?? 1;
+  const houseWood = Math.max(
+    1,
+    Math.round(baseHouseWood * (m.costMul['unit:70']?.all ?? 1) * (m.costMul['unit:70']?.wood ?? 1) * houseClassMul),
+  );
+  const baseFarmWood = (eco.buildings[50]?.cost as Record<string, number> | undefined)?.Wood || 60;
+  const farmClassMul = m.buildingWoodCost[eco.buildings[50]?.class ?? -1] ?? 1;
+  const farmWood = Math.max(
+    1,
+    Math.round(baseFarmWood * (m.costMul['unit:50']?.all ?? 1) * (m.costMul['unit:50']?.wood ?? 1) * farmClassMul),
+  );
+
   return {
     walkTiles: goal.simParams.walkTiles,
     siteDistances: resolveSiteDistances(goal.simParams.walkTiles, goal.simParams.siteDistances),
@@ -158,7 +190,54 @@ export function buildCivCampPhysicsSnapshot(
       gold: makeTask('gold'),
       stone: makeTask('stone'),
     },
+    farm: {
+      workRate: farmWorkRate,
+      carry: farmCarry,
+      speed,
+      nearTiles: goal.simParams.nearTiles,
+      farmNoWalk: m.farmNoWalk,
+      depositBonusMul: 1 + (m.depositBonus.food ?? 0),
+      resolveEffectiveRate: (rawRate: number) => mechanismFarmRate(scope, 'farm', rawRate),
+      houseWood,
+      farmWood,
+    },
   };
+}
+
+/** 同源稳态多圈农田速率评估（支持连续人数用于定点迭代，整数人数与 computeMultiRingFarmRates 逐位等价）。 */
+export function evalFarmTaskSteady(
+  phys: CivCampPhysicsSnapshot,
+  workerCount: number,
+  farmAnchors: number,
+): { totalPerMin: number; avgPerVilPerMin: number } {
+  const f = phys.farm;
+  const n = Math.max(0, workerCount);
+  const evalInt = (cnt: number) =>
+    computeMultiRingFarmRates({
+      farmCount: cnt,
+      farmAnchors,
+      workRate: f.workRate,
+      carry: f.carry,
+      speed: f.speed,
+      nearTiles: f.nearTiles,
+      farmNoWalk: f.farmNoWalk,
+      depositBonusMul: f.depositBonusMul,
+      resolveEffectiveRate: f.resolveEffectiveRate,
+    });
+  if (n <= 1e-9) {
+    const ref = evalInt(1);
+    return { totalPerMin: 0, avgPerVilPerMin: ref.avgPerVilPerMin };
+  }
+  const full = Math.floor(n);
+  const frac = n - full;
+  if (frac <= 1e-12) {
+    const res = evalInt(full);
+    return { totalPerMin: res.totalPerMin, avgPerVilPerMin: res.avgPerVilPerMin };
+  }
+  const baseTotal = full > 0 ? evalInt(full).totalPerMin : 0;
+  const nextTotal = evalInt(full + 1).totalPerMin;
+  const totalPerMin = baseTotal + frac * (nextTotal - baseTotal);
+  return { totalPerMin, avgPerVilPerMin: totalPerMin / n };
 }
 
 export interface PlannedCampExpansionWriter {

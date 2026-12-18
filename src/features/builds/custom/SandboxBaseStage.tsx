@@ -134,7 +134,7 @@ export function SandboxBaseStage(props: Props) {
   const recentEvents = useMemo(() => {
     const byLabel = new Map<string, { key: string; seqs: number[]; label: string; count: number; lastSeq: number }>();
     for (const ev of base.recentKeyEvents) {
-      const formatted = formatCashflowEventLabel(ev, core, { includeCampTask: false });
+      const formatted = formatCashflowEventLabel(ev, core, { includeCampTask: false, forCapsule: true });
       const trailingCount = /\s*×(\d+)$/.exec(formatted);
       const label = trailingCount ? formatted.slice(0, trailingCount.index) : formatted;
       const key = `${ev.kind}|${ev.entityId ?? ''}|${ev.campTask ?? ''}|${label}`;

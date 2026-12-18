@@ -14,8 +14,8 @@ test('沙盘单一自由推演直达、零模式切换栏、顶部文明/地图�
   await expect(footer).not.toHaveAttribute('open', '');
   await footer.locator('summary').click();
   await expect(footer).toHaveAttribute('open', '');
-  await expect(footer).toContainText('计算依据：');
-  await expect(footer).toContainText('未包含内容：');
+  await expect(footer).toContainText('固定游戏数据：');
+  await expect(footer).toContainText('模拟边界：');
 
   await pickCiv(page, '#bociv', 'Franks');
   await expect.poll(() => hashParams(page.url()).get('civ')).toBe('Franks');

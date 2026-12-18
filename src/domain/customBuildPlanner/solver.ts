@@ -134,6 +134,11 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
 
   if (goal.overrides.stoneStartVil === undefined) params.stoneStartVil += options.initialSeedOffset?.stoneStartVilDelay ?? 0;
   if (goal.overrides.goldStartVil === undefined) params.goldStartVil += options.initialSeedOffset?.goldStartVilDelay ?? 0;
+  if (goal.overrides.feudalClickVils === undefined && options.initialSeedOffset?.feudalClickVilsDelta) {
+    const d = options.initialSeedOffset.feudalClickVilsDelta;
+    params.feudalClickVils = Math.min(34, params.feudalClickVils + d);
+    params.landing.wood += d;
+  }
 
   const ref = buildRefData(ctx, goal.civ);
   const upgrades = buildUpgradeData(ctx);
@@ -248,6 +253,19 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     if (goal.targetAge === 4 && noImproveStreak >= 3 && seenBefore) break;
     if (!applyFeedback(goal, steady, params, evaluation.blockers, timeline, eco, stalled)) break;
   }
+  if (
+    !(finalEval?.feasible) &&
+    !options.initialSeedOffset &&
+    goal.targetAge === 3 &&
+    goal.overrides.feudalClickVils === undefined &&
+    !goal.overrides.phaseSplits?.dark &&
+    maxIterations >= 12
+  ) {
+    for (const delta of [1, 3]) {
+      const retry = solveCustomBuildPlan(ctx, rawGoal, { ...options, initialSeedOffset: { feudalClickVilsDelta: delta } });
+      if (retry.status === 'feasible') return retry;
+    }
+  }
 
   // 仅终态跑 1 次含近 2 格 / 远 7 格误差带的完整重放（两段式 horizonSec 仅在此阶段注入，严禁进入阶段 1 搜索循环）
   const chosenPlan = bestPlan!;
@@ -283,8 +301,13 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     hasActiveHarassment || hasHorizon ? baselineFeasible && finalErrors.length === 0 && finalTimeline !== null && !hardTimeout : (evaluated?.feasible ?? false);
   const finalSteady =
     hasHorizon && finalEval
-      ? finalTimeline?.customTrace?.landingEffectiveCamps
-        ? withActualLanding(finalEval.actualSteady, finalEval.actualSteady.landingVillagers, finalTimeline.customTrace.landingEffectiveCamps)
+      ? finalTimeline?.customTrace?.landingEffectiveCamps || finalTimeline?.customTrace?.landingFarmAnchors !== undefined
+        ? withActualLanding(
+            finalEval.actualSteady,
+            finalEval.actualSteady.landingVillagers,
+            finalTimeline.customTrace.landingEffectiveCamps,
+            finalTimeline.customTrace.landingFarmAnchors,
+          )
         : finalEval.actualSteady
       : (evaluated?.actualSteady ?? steady);
   const finalBlockers = hasHorizon && baselineFeasible ? (finalEval?.blockers ?? []) : (evaluated?.blockers ?? []);
