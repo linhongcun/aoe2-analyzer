@@ -12,7 +12,7 @@ import { ECO } from '../../src/data/eco';
 import treesJson from '../../data/game/trees.json';
 import { checkShape, type BuildOrder } from '../../src/domain/buildOrder';
 import { simulateBuild, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
-import { DEFAULT_SITE_DISTANCES } from '../../src/domain/buildSimPhysics';
+import { SITE_DISTANCE_PRESETS } from '../../src/domain/buildSimPhysics';
 import { createWorkerPool } from '../../src/domain/buildSimWorkers';
 import { TASK_INDEX, WorkerPhase } from '../../src/domain/buildSimWorkerTypes';
 import { resolveOpeningState } from '../../src/domain/sandboxStartConfig';
@@ -155,13 +155,13 @@ describe('Issue 2388 R1 复核返修回归（3 P1 + 2 P2）', () => {
   });
 
   it('P1-2：木区骡车前移期间多区隔离（转岗/借工不扩散停工、亚美尼亚 498s 避袭不污染前移民秒）', () => {
-    const alloc = { sheep: 0, boar: 0, hunt: 0, berries: 0, farm: 0, fish: 0, wood: 0, gold: 0, stone: 0, build: 0 };
+    const alloc = { sheep: 0, boar: 0, deer: 0, hunt: 0, berries: 0, farm: 0, fish: 0, wood: 0, gold: 0, stone: 0, build: 0 };
     const relocatingUntil = new Map<number, number>();
     const activeZones = [
       { campId: 1, buildingId: 1808, task: 'wood' as const, zoneIndex: 0, extraZoneTiles: 0, isSecondaryGold: false },
       { campId: 2, buildingId: 1808, task: 'wood' as const, zoneIndex: 1, extraZoneTiles: 1, isSecondaryGold: false },
     ];
-    const pool = createWorkerPool(alloc, DEFAULT_SITE_DISTANCES, 0.8, undefined, {
+    const pool = createWorkerPool(alloc, SITE_DISTANCE_PRESETS.mid, 0.8, undefined, {
       getWalkTiles: () => 4,
       getSpeed: () => 0.8,
       getActiveZones: (task) => (task === 'wood' ? activeZones : []),
@@ -281,7 +281,7 @@ describe('Issue 2388 R1 复核返修回归（3 P1 + 2 P2）', () => {
       // 即使调用方直接传 initialSeedOffset，也不得破坏 castle.wood=5 硬锁
       const directOffset = solveCustomBuildPlan(plannerCtx, lockedGoal, { initialSeedOffset: { feudalClickVilsDelta: 3 } });
       if (directOffset.status === 'feasible') {
-        expect(directOffset.trace?.landingVillagers.wood).toBe(5);
+        expect(directOffset.trace?.landingVillagers?.wood).toBe(5);
       } else {
         expect(directOffset.bestAttempt?.params.landing.wood).toBe(5);
       }
@@ -321,7 +321,7 @@ describe('Issue 2388 R1 复核返修回归（3 P1 + 2 P2）', () => {
     // 4) 无锁城堡 3-TC（与上面单锁同源的法兰克无锁方案）：正常求解返回可行解
     const unlockedRes = solveCustomBuildPlan(plannerCtx, { ...baseGoal, maxIterations: 24 });
     expect(unlockedRes.status).toBe('feasible');
-    expect(unlockedRes.trace?.landingVillagers.wood).toBeGreaterThanOrEqual(5);
+    expect(unlockedRes.trace?.landingVillagers?.wood).toBeGreaterThanOrEqual(5);
   });
 
   it('P2-1 & P2-2：显式 campRefresh 限制单座与 resolveMuleRelocateMarker 同类错指交叉校验', () => {

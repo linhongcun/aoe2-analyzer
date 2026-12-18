@@ -6,6 +6,7 @@
  * 4. 统一付费流水引用守卫 resolveAutoCampPayment 与零费前移标记守卫 resolveMuleRelocateMarker，禁止缺记录假跳时。
  */
 import type { Core } from '../../../data';
+import type { Stock } from '../../../domain/buildSim';
 import { isMultiTaskCampBuilding } from '../../../domain/buildSimCampSlots';
 import type { SimCashflowEvent, SimCashflowEventKind } from '../../../domain/buildSimLedgerTypes';
 import { CAMP_ASSIGNMENT_LABEL_ZH, type CampAssignmentTask } from '../../../domain/buildSimWoodline';

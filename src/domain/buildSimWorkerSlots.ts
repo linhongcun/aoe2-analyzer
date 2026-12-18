@@ -116,7 +116,8 @@ export function syncCampTaskSlotsForPool(
         const w = eligible[i]!;
         if (w.phase === WorkerPhase.MuleRelocating) {
           // 冻结并锁定前移停工者的原营地归属与占位，杜绝跨区改写与级联停工
-          const lockedCampId = w.muleRelocateCampId > 0 ? w.muleRelocateCampId : w.campId;
+          const relocCampId = w.muleRelocateCampId ?? -1;
+          const lockedCampId = relocCampId > 0 ? relocCampId : (w.campId ?? -1);
           if (lockedCampId > 0) {
             w.campId = lockedCampId;
             pausedCountByCampId.set(lockedCampId, (pausedCountByCampId.get(lockedCampId) ?? 0) + 1);
