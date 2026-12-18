@@ -1,6 +1,6 @@
 /** 攻城拆建筑页面的攻守口径说明、空态文案、前置链提示、跨时代成长说明、来源识别、分享策略与差值格式化纯函数。 */
 import { civByEn } from '../../data';
-import { buildingBase } from '../../domain/buildingSim';
+import { buildingBase, buildingCanAttack } from '../../domain/buildingSim';
 import { ageAutoGenericFx } from '../../domain/genericEffects';
 import { prereqChain } from '../../domain/prereq';
 import {
@@ -259,6 +259,11 @@ export function siegeDefenderTechNotes(
   if (selectedArmor.includes(996)) selectedUniqueNotes.push('强化堡垒：每游戏分钟回复 500 HP（约 8.33 HP/秒），上限不超过满血。');
   if (selectedArmor.includes(462)) selectedUniqueNotes.push('长城：城墙与箭塔生命 +30%。');
   return { hoardingsNote, selectedUniqueNotes };
+}
+
+/** 目标建筑是否适用攻城驻军说明：可驻军且具备攻击能力，且当前守方文明可建造。 */
+export function siegeShowsGarrisonNote(b: Pick<Building, 'gar' | 'atk' | 'rng' | 'minr' | 'rof' | 'atks' | 'civs'>, defenderCiv = ''): boolean {
+  return b.gar > 0 && buildingCanAttack(b) && (!defenderCiv || b.civs.includes(defenderCiv));
 }
 
 /** 纯造价攻方科技的条件提示（如瞿折罗刹帝利）。 */

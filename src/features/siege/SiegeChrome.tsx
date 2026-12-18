@@ -127,7 +127,7 @@ export function SiegePageFooter({ u, b }: { u: Unit; b: Building }) {
         <p>
           固定数据版本：DE Update {__DATA_SOURCES__.patch.build}。按理想射击间隔与完整命中逐轮求解，首轮在 t = 0 发生，游戏秒 = (轮数 − 1) × 间隔，现实秒按标准 1.7 倍速换算。
         </p>
-        <p>不含行军走位、打包或展开切换、攻击前摇、弹道飞行时间、村民维修与敌方反击。驻满村民仅作提示，不参与计算和分享。</p>
+        <p>不含行军走位、打包或展开切换、攻击前摇、弹道飞行时间、村民维修与敌方反击。可驻军的防御建筑和港口均按未驻军计算，分享链接不含驻军信息。</p>
         <p>
           <Link className="ulink" to="/about-data">
             查看本站数据来源

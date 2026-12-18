@@ -5,7 +5,7 @@ import type { Building, Tech } from '../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
-import { siegeDefenderCivNote, siegeDefenderTechNotes } from './siegeDisplay';
+import { siegeDefenderCivNote, siegeDefenderTechNotes, siegeShowsGarrisonNote } from './siegeDisplay';
 
 const METRIC_TOKEN_RE = /(\+\d+\/\+\d+|\+?\d+(?:\.\d+)?(?:\s*HP(?:\/(?:游戏)?[分秒])?|%))/g;
 
@@ -33,12 +33,10 @@ interface SiegeTargetPanelProps {
   armorTechNames: readonly string[];
   trimmedArmorIds?: readonly number[];
   techById: Record<number, Tech>;
-  garrison: boolean;
   onBuildingChange: (bldg: number) => void;
   onDefenderCivChange: (dciv: string) => void;
   onTargetAgeChange: (bage: SiegeTargetAge) => void;
   onArmorChange: (armor: number[]) => void;
-  onGarrisonChange: (checked: boolean) => void;
   onFieldTouch?: (fieldId: string) => void;
 }
 
@@ -53,17 +51,16 @@ export function SiegeTargetPanel({
   armorTechNames,
   trimmedArmorIds,
   techById,
-  garrison,
   emptyArmorNote,
   onBuildingChange,
   onDefenderCivChange,
   onTargetAgeChange,
   onArmorChange,
-  onGarrisonChange,
   onFieldTouch,
 }: SiegeTargetPanelProps) {
   const dcivNote = siegeDefenderCivNote(selectedBuilding, defenderCiv);
   const { hoardingsNote, selectedUniqueNotes } = siegeDefenderTechNotes(armorTechs, selectedArmor);
+  const showGarrisonNote = siegeShowsGarrisonNote(selectedBuilding, defenderCiv);
 
   return (
     <section className="siege-panel ds-panel" aria-labelledby="siege-target-title">
@@ -179,26 +176,22 @@ export function SiegeTargetPanel({
         )}
       </fieldset>
 
-      {selectedBuilding.gar > 0 && (
-        <div className="siege-field">
-          <span className="siege-label">驻军说明</span>
-          <label className={garrison ? 'siege-check siege-check-active ds-surface ds-row' : 'siege-check ds-surface ds-row'}>
-            <input
-              type="checkbox"
-              checked={garrison}
-              onChange={(e) => {
-                onFieldTouch?.('siege-building');
-                onGarrisonChange(e.target.checked);
-              }}
-            />
-            驻满村民（仅说明）
-          </label>
-          {garrison && (
-            <p className="siege-note siege-notice">
-              <Icon name="circle-alert" />
-              <span>驻满村民：不参与计算与分享（暂无可核实数据，用时按未驻军计）。</span>
-            </p>
-          )}
+      {showGarrisonNote && (
+        <div className="siege-garrison" key={selectedBuilding.id} data-testid="siege-garrison-note">
+          <p className="siege-garrison-lead">
+            <Icon name="info" />
+            <span>拆除用时按未驻军计算。</span>
+          </p>
+          <details className="siege-garrison-why" data-testid="siege-garrison-why">
+            <summary className="siege-garrison-summary">
+              <span>为什么未计驻军</span>
+              <Icon name="chevron-down" className="ic siege-garrison-chevron" />
+            </summary>
+            <div className="siege-garrison-body">
+              <p>这里按理想齐射估算用时。计算建筑生命和护甲时，计入所选防御科技，不计驻军。</p>
+              <p>不模拟驻军额外火力、守方反击、攻方减员或村民出城维修。分享链接不含驻军信息。</p>
+            </div>
+          </details>
         </div>
       )}
     </section>
