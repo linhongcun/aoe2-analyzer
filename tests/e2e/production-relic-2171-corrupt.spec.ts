@@ -38,6 +38,7 @@ async function expectNoIncompleteLedger(page: Page) {
     'production-supply-ledger',
     'supply-kpi-strip',
     'supply-pure-banner',
+    'production-rates',
     'production-resource-Food',
     'production-resource-Wood',
     'production-resource-Gold',

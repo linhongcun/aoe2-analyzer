@@ -276,8 +276,8 @@
 }
 .supply-ledger {
   display: grid;
-  gap: var(--space-4);
-  margin: var(--space-3) 0 var(--space-4);
+  gap: var(--space-3);
+  margin: 0;
 }
 .supply-kpi-strip {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -330,8 +330,18 @@
 .supply-resource {
   align-content: start;
 }
-.supply-resource.is-compact {
+.supply-resource-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--space-2);
+}
+.supply-resource-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
 }
 .supply-resource-head h3 {
   display: flex;
@@ -339,13 +349,15 @@
   gap: var(--space-2);
   flex-wrap: wrap;
 }
-.supply-resource-count {
-  flex-shrink: 0;
-}
 .supply-resource-head .production-number {
-  font-size: var(--fs-num-xl);
+  flex-shrink: 0;
+  font-size: 21px;
   color: var(--color-accent);
   line-height: 1.2;
+}
+.supply-resource-foot {
+  display: grid;
+  gap: 2px;
 }
 .supply-resource-lines,
 .supply-resource-lines dt,
@@ -355,12 +367,14 @@
 }
 .supply-resource-lines > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: var(--space-3);
+  gap: 2px var(--space-3);
   min-width: 0;
 }
 .supply-resource-lines dd {
+  margin-left: auto;
   text-align: right;
   font-weight: 650;
 }
@@ -389,8 +403,7 @@
   .supply-kpi-strip > section:first-child {
     grid-column: 1 / -1;
   }
-  .supply-grid-2,
-  .production-resources.is-ledger {
+  .supply-grid-2 {
     grid-template-columns: minmax(0, 1fr);
   }
   .feitoria-rates-grid,

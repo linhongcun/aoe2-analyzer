@@ -445,7 +445,8 @@ section.production-page[data-testid='production-page'] .production-summary [data
   gap: 2px;
 }
 .production-dist-seg {
-  min-width: 6px;
+  flex: 0 1 0;
+  min-width: 0;
 }
 .production-dist-seg.res-food,
 .production-res-dot.res-food {
@@ -462,18 +463,6 @@ section.production-page[data-testid='production-page'] .production-summary [data
 .production-dist-seg.res-stone,
 .production-res-dot.res-stone {
   background: var(--res-stone);
-}
-.production-dist-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
-}
-.production-dist-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
 }
 .production-res-dot {
   width: 8px;
@@ -596,48 +585,6 @@ section.production-page[data-testid='production-page'] .production-summary [data
   margin: 0;
   color: var(--color-text-2);
   font-size: var(--fs-xs);
-}
-
-/* —— 四格资源明细 —— */
-section.production-page[data-testid='production-page'] .production-summary .production-resources:not(.is-ledger) {
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3);
-}
-section.production-page[data-testid='production-page'] .production-summary .production-resources:not(.is-ledger) > .production-resource {
-  padding: var(--space-3);
-  border-left-width: 4px;
-  border-radius: var(--radius-md);
-  gap: 6px;
-}
-.production-resource-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.production-resource-head h3 {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--fs-sm);
-}
-.production-resource-head .si {
-  width: 16px;
-  height: 16px;
-}
-section.production-page[data-testid='production-page'] .production-summary .production-resources:not(.is-ledger) > .production-resource .production-resource-head > strong {
-  color: var(--color-accent);
-  font-size: 21px;
-  line-height: 1.2;
-}
-.production-resource.is-zero .production-resource-head > strong {
-  color: var(--color-muted);
-}
-.production-resource-meta {
-  display: grid;
-  gap: 2px;
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
 }
 
 /* —— 错误定位与科技无效项 —— */
@@ -794,9 +741,6 @@ section.production-page[data-testid='production-page'] .production-summary .prod
   }
   section.production-page[data-testid='production-page'] .production-summary [data-testid='production-total'] {
     font-size: 38px;
-  }
-  section.production-page[data-testid='production-page'] .production-summary .production-resources:not(.is-ledger) > .production-resource .production-resource-head > strong {
-    font-size: 18px;
   }
   .production-step-diff-row {
     grid-template-columns: minmax(42px, auto) minmax(0, 1fr) minmax(0, 1fr);

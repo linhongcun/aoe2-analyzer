@@ -436,4 +436,14 @@ describe('trainTotal, trainCompare, cross-mode transfers & drafts (#459 / #978 /
     const vikDraft = plan({ civ: 'Vikings', age: 3, techs: [202, 213, 249], rows: [{ unit: 4, building: 87, count: '2' }] });
     expect(applyProductionDraft(ctx, trainTotalToProduction(ctx, { ...emptyTrainTotal('Vikings', 3), rows: [{ unit: 4, qty: '10' }] }).config, vikDraft).config.techs).toEqual([202]);
   });
+
+  it('全部产线暂停为 0 座时四项资源取整人数与合计均为正零', () => {
+    const paused = calculateProduction(ctx, plan({ rows: [{ unit: 83, building: 109, count: '0' }] }));
+    expect(paused.errors).toEqual([]);
+    expect(Object.is(paused.total, 0)).toBe(true);
+    for (const res of paused.resources) {
+      expect(Object.is(res.rounded, 0)).toBe(true);
+      expect(res.income).toBeGreaterThan(0);
+    }
+  });
 });
