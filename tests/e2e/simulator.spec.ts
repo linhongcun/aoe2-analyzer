@@ -55,7 +55,7 @@ test('独立科技模拟器（#970/#1912）：单位/文明/时代切换、满�
   await expect.poll(() => [hashParams(page).get('civ'), hashParams(page).get('age')]).toEqual(['Britons', '3']);
   // 不列颠城堡步弓手含箭羽（基础 4 + 城堡文明 +1 + 箭羽 +1 = 6），点满科技升满帝王射程 10，清空归 0 项
   await expect(page.locator('#simwork .simtab tr', { hasText: '射程' }).locator('b')).toHaveText('6');
-  await page.locator('#simwork .simw-presets').getByRole('button', { name: '满科技', exact: true }).click();
+  await page.locator('#simwork .simw-presets').getByRole('button', { name: '帝王满科技', exact: true }).click();
   await expect(page.locator('#simwork .simtab tr', { hasText: '射程' }).locator('b')).toHaveText('10');
   await page.locator('#simwork .simw-presets').getByRole('button', { name: '清空', exact: true }).click();
   await expect(page.locator('#simwork .sim-summary-title')).toContainText('0 项');
@@ -114,7 +114,7 @@ test('弹道学适用范围限定（#1328）：撒克逊扈从仅蓄力适用且
   await expect(row).toHaveCount(1);
   await expect(row.locator('.tag')).toHaveText('仅文本');
   await expect(row.locator('[data-t="sim-scope-note"]')).toHaveText('仅蓄力远程攻击适用。普通攻击不受影响。');
-  await page.locator('#sim .bar').getByRole('button', { name: '满科技', exact: true }).click();
+  await page.locator('#sim .bar').getByRole('group', { name: '一键预设' }).getByRole('button', { name: '帝王满科技', exact: true }).click();
   await expect(row).not.toHaveClass(/\bon\b/);
 
   // 步弓手（4）保持常规弹道学；意大利火枪手（5）与拜占庭喷火船（529）移除弹道学
