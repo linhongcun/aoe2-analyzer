@@ -56,10 +56,7 @@
   min-width: 44px; min-height: 44px; padding: 0 var(--space-4);
   border: 1px solid transparent; border-radius: var(--radius-pill);
   background: transparent; color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 650; cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .fm-age-step { transition: none; }
+  transition: none;
 }
 .fm-age-step:hover:not(:disabled):not(.is-active) { background: var(--color-surface); color: var(--color-text); }
 .fm-age-step.is-active { background: var(--color-selected); color: var(--color-on-selected); box-shadow: var(--shadow-1); }
