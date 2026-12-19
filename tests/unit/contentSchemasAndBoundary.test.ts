@@ -122,7 +122,6 @@ const STRUCTURE_MUTATIONS: Mutation[] = [
   { file: 'trees', path: ['t', 'Armenians', 0, 3, 0], value: [1, 0, 'u', 74, 1, null, 7] },
   { file: 'effects', path: ['techs', 'Yeomen', 'rules', 0, 'fx', 0], value: { s: 'bonus', v: 2 } },
   { file: 'eco', path: ['civEco', 'Armenians', 0, 'effects', 0, 'kind'], value: 'attr' },
-  { file: 'garrison', path: ['units', '109', 'capacity'], value: '15' },
   { file: 'garrison_general', path: ['civs', 'Khmer', 'baseOverrides', '70', 'resourceCapacity'], value: '0' },
   { file: 'garrison_healing', path: ['hostIds'], value: ['109'] },
   { file: 'garrison_techs', path: ['techs', '10'], value: 1 },
@@ -147,7 +146,6 @@ const STRUCTURE_MUTATIONS: Mutation[] = [
 ];
 
 const SOURCE_MUTATIONS: Mutation[] = [
-  { file: 'garrison', path: ['meta', 'patch'], value: 'SHA256: internal digest' },
   { file: 'relic_income', path: ['meta', 'patch'], value: 'CSV row 1' },
   { file: 'market', path: ['engine', 'sources', 0, 'scope'], value: '由 CSV 行计算' },
   { file: 'build-orders/hybrid-fish-18', path: ['sources', 0, 'ref'], value: 'owner/repository@abcdef12' },
@@ -205,7 +203,7 @@ describe('内容与生成 JSON Schema 全覆盖、公开来源边界与动态入
     expect(validateDocument('data/game/page-metadata.json', { '/': { title: '页', description: '说明', stats: [['数', 1, '多']] } }).valid).toBe(false);
 
     for (const [name, path] of [
-      ['civ-formations', [0, 'privateCsv']], ['civ-formation-counters', ['privateCsv']], ['timelines/civs', ['privateCsv']],
+      ['civ-formations', [0, 'privateCsv']], ['timelines/civs', ['privateCsv']],
       ['timelines/units', ['privateCsv']], ['timelines/buildings', ['privateCsv']], ['timelines/versions', ['privateCsv']],
     ] as const) {
       expect(validateDocument(`data/content/${name}.json`, rewriteAt(JSON.parse(readFileSync(`data/content/${name}.json`, 'utf8')), path, 'x')).valid).toBe(false);

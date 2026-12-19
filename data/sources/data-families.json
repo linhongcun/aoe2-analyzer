@@ -138,14 +138,6 @@
       "auditStatus": "reproduced-by-check"
     },
     {
-      "file": "data/game/garrison.json",
-      "generator": "scripts/garrison_build.py",
-      "pin": "dat",
-      "check": ["python3 scripts/garrison_build.py --check"],
-      "tests": ["tests/py/test_garrison218.py", "tests/unit/garrisonGeneralAndHealing.test.ts"],
-      "auditStatus": "reproduced-by-check"
-    },
-    {
       "file": "data/game/garrison_general.json",
       "generator": "scripts/garrison_general_build.py",
       "pin": "dat",

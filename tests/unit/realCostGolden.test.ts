@@ -25,6 +25,78 @@ const TIME = [
 const BUDGET = [100, 1000, 3000, 10000];
 /** 单位行 [折后价, 未取整折后价, 单个总村民秒, 等采集时间派出数量×5, 等资源派出数量×4]；另有 `rate|文明|时代` 行记采集速率 */
 type Row = unknown[];
+interface EncodedGolden {
+  _civs: string[];
+  _base: Record<string, Row>;
+  _diff: Record<string, Row>;
+}
+
+function compactRow(isRate: boolean, row: Row): Row {
+  if (isRate) return row;
+  const [cost, exact, total, times, budgets] = row;
+  return JSON.stringify(cost) === JSON.stringify(exact) ? [cost, total, times, budgets] : row;
+}
+
+function expandRow(isRate: boolean, row: Row): Row {
+  return isRate || row.length !== 4 ? row : [row[0], row[0], row[1], row[2], row[3]];
+}
+
+function encodeGolden(rows: Record<string, Row>): EncodedGolden {
+  const groups = new Map<string, [string, Row][]>();
+  for (const [k, row] of Object.entries(rows)) {
+    const [prefix, , age] = k.split('|');
+    const gk = `${prefix}|${age}`;
+    let list = groups.get(gk);
+    if (!list) {
+      list = [];
+      groups.set(gk, list);
+    }
+    list.push([k, compactRow(prefix === 'rate', row)]);
+  }
+  const _base: Record<string, Row> = {};
+  const _diff: Record<string, Row> = {};
+  for (const [gk, entries] of groups) {
+    const counts = new Map<string, number>();
+    for (const [, r] of entries) {
+      const s = JSON.stringify(r);
+      counts.set(s, (counts.get(s) ?? 0) + 1);
+    }
+    let modeStr = '';
+    let modeCount = -1;
+    for (const [s, cnt] of counts) {
+      if (cnt > modeCount) {
+        modeCount = cnt;
+        modeStr = s;
+      }
+    }
+    _base[gk] = JSON.parse(modeStr) as Row;
+    for (const [k, r] of entries) {
+      if (JSON.stringify(r) !== modeStr) _diff[k] = r;
+    }
+  }
+  return { _civs: (civsRaw as { en: string }[]).map((c) => c.en), _base, _diff };
+}
+
+function decodeGolden(encoded: EncodedGolden): Record<string, Row> {
+  const out: Record<string, Row> = {};
+  for (const [baseKey, baseRow] of Object.entries(encoded._base)) {
+    const [prefix, age] = baseKey.split('|');
+    const isRate = prefix === 'rate';
+    for (const civ of encoded._civs) {
+      const k = `${prefix}|${civ}|${age}`;
+      const raw = Object.hasOwn(encoded._diff, k) ? encoded._diff[k]! : baseRow;
+      out[k] = expandRow(isRate, raw);
+    }
+  }
+  for (const k of Object.keys(encoded._diff)) {
+    if (!Object.hasOwn(out, k)) throw new Error(`Orphan _diff key: ${k}`);
+  }
+  return out;
+}
+
+function readGolden(): Record<string, Row> {
+  return decodeGolden(JSON.parse(readFileSync(FIXTURE, 'utf8')) as EncodedGolden);
+}
 
 function compute(): Record<string, Row> {
   const out: Record<string, Row> = {};
@@ -52,8 +124,8 @@ function compute(): Record<string, Row> {
 
 describe('真实成本与 PK 派出数量 6,048 行金标准对照', () => {
   const got = compute();
-  if (process.env.REAL_COST_GOLDEN_RECORD) writeFileSync(FIXTURE, JSON.stringify(got) + '\n');
-  const want = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, Row>;
+  if (process.env.REAL_COST_GOLDEN_RECORD) writeFileSync(FIXTURE, JSON.stringify(encodeGolden(got)) + '\n');
+  const want = readGolden();
 
   it('用例清单一致（全部文明 × 26 单位 × 4 时代，另加每文明每时代的采集速率）', () => {
     expect(Object.keys(got).sort()).toEqual(Object.keys(want).sort());
@@ -86,7 +158,7 @@ describe('真实成本与 PK 派出数量 6,048 行金标准对照', () => {
 
 // 独立抽查不调用计算函数：固定目录基价 × 已审核 .dat 原始乘数
 describe('真实成本金标准抽查对照公开 .dat 乘数', () => {
-  const want = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, Row>;
+  const want = readGolden();
   it.each([
     ['74|Goths|4', { Food: 50 * 0.700367, Gold: 20 * 0.700367 }, '民兵 50 食 20 金；哥特帝王 .dat 原始乘数 0.700367，显示仍为35食14金'],
     ['280|Dravidians|3', { Gold: 135, Wood: 160 * 0.666667 }, '德罗毗荼攻城器木材原始乘数 0.666667'],

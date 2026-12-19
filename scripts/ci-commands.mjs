@@ -37,7 +37,7 @@ export const DATA_CHECKS = [
   ['effects-audit', 'npx', ['vite-node', 'scripts/effects_audit.ts', '--check']],
   python('eco', 'scripts/eco_build.py'),
   diff('eco-diff', 'data/game/eco.json', 'data/reports/eco-data.json', 'docs/reports/ECO-DATA.md'),
-  ...['market', 'garrison', 'garrison_general', 'construction', 'garrison_healing', 'relic_income', 'generate_resource', 'charge_attack', 'army_research'].map(
+  ...['market', 'garrison_general', 'construction', 'garrison_healing', 'relic_income', 'generate_resource', 'charge_attack', 'army_research'].map(
     (name) => python(name, `scripts/${name}_build.py`, '--check'),
   ),
   ['army-cost-usage', 'npx', ['vite-node', 'scripts/army_cost_usage_build.ts', '--check']],

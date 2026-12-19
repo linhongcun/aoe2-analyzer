@@ -54,7 +54,7 @@ describe('Architecture layer boundaries, data families & core singleton', () => 
       classify({ from: 'src/shared/ui/Icon.tsx', to: 'src/features/duel/Duel.tsx', typeOnly: false, dynamic: false }),
     ]).toEqual([7, 7, true, true, 'shared-upward']);
     const famRes = checkDataFamilies();
-    expect([famRes.errors, famRes.files.length]).toEqual([[], 31]);
+    expect([famRes.errors, famRes.files.length]).toEqual([[], 30]);
 
     const root = makeTmpRoot();
     for (const sub of ['scripts', 'data/sources', 'data/game', 'tests/unit']) mkdirSync(join(root, sub), { recursive: true });

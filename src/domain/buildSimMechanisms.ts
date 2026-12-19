@@ -85,7 +85,7 @@ const MODEL_SOURCE_BY_CIV: Readonly<Record<string, ModelSource>> = {
   Armenians: EVIDENCE_MODEL_SOURCE('data/evidence/armenians197-source.json'),
   Georgians: EVIDENCE_MODEL_SOURCE('data/evidence/georgians197-source.json'),
   Khmer: EVIDENCE_MODEL_SOURCE('data/evidence/khmer197-source.json'),
-  Slavs: EVIDENCE_MODEL_SOURCE('data/evidence/slavs197-source.json'),
+  Slavs: EVIDENCE_MODEL_SOURCE('data/game/eco.json'),
 };
 interface CivMechanism {
   source: ModelSource;
