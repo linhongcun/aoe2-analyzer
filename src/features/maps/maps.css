@@ -244,6 +244,7 @@ main .map-guide.is-list .cat-banner--clean .crumbs-row > a.fbbtn[href]:hover::be
   .map-search-wrap kbd { display: none; }
 }
 @media (max-width: 720px) {
+  .map-guide.ec-catalog-pane .cat-banner .lhead .note { display: block; }
   .map-catalog-grid.is-grid { grid-template-columns: minmax(0, 1fr); }
   .map-guide .cat-banner h1 { font-size: var(--fs-page-h1-sm); }
 }

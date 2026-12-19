@@ -134,6 +134,7 @@
   text-align: left;
   text-decoration: none;
   cursor: default;
+  scroll-margin-top: var(--civ-sticky-top, 80px);
   transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
 }
 #list #grid > .card:hover { transform: none; }
@@ -356,7 +357,20 @@
 .civ-preview-more-body h5 { margin: var(--space-3) 0 var(--space-1); color: var(--color-text); font-size: var(--fs-sm); }
 #list .civ-quick-error { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: 44px; color: var(--color-bad); font-size: var(--fs-sm); }
 
-/* 网格响应式列数 */
+/* 桌面条件吸顶筛选卡、侧栏避让与网格响应式列数 */
+@media (min-width: 1024px) {
+  #list > .catalog-shell--clean { display: contents; }
+  #list .cat-toolbar-slot { margin-bottom: var(--space-5); }
+  #list .cat-toolbar-slot.is-sticky-toolbar,
+  #list .cat-toolbar-slot.is-sticky-toolbar > .civ-toolbar { display: contents; }
+  #list .cat-toolbar-slot.is-sticky-toolbar .cat-filter-card {
+    position: sticky;
+    top: calc(var(--civ-header-h, 64px) + 4px);
+    z-index: 12;
+  }
+  #list .cat-toolbar-slot.is-sticky-toolbar .cat-result-bar { margin-bottom: var(--space-3); }
+  #list .civ-layout.has-side-panel { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }
+}
 @container civ-results (min-width: 796px) {
   #list .civ-layout.has-side-panel #grid[data-view='grid'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -384,6 +398,7 @@
 }
 #list #grid[data-view='grid'][data-count='1'] { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 720px) {
+  #list.ec-catalog-pane .cat-banner .lhead .note { display: block; }
   #list .cat-filter-card { padding: 10px; }
   #list .civ-toolbar-main .ec-search input { padding-right: 12px; }
   #list .civ-toolbar-main .ec-search kbd { display: none; }

@@ -136,6 +136,61 @@ export default function CivList() {
 
   const active = Boolean(filters.q.trim() || filters.ty || filters.dlc || conditions.length);
   const filterCount = (filters.ty ? 1 : 0) + (filters.dlc ? 1 : 0) + conditions.length;
+
+  const stickyLayoutDeps = `${Boolean(context)}:${anyCoreTreesError}:${reqLoadError}:${filterCount}`;
+  useEffect(() => {
+    const root = ctrl.rootRef.current;
+    if (!root) return;
+    const syncSticky = () => {
+      const slot = root.querySelector<HTMLElement>('.cat-toolbar-slot');
+      const card = slot?.querySelector<HTMLElement>('.cat-filter-card');
+      const headerH = measureTopbarHeight();
+      root.style.setProperty('--civ-header-h', `${headerH}px`);
+      if (!ctrl.isDesktop || !slot || !card) {
+        slot?.classList.remove('is-sticky-toolbar');
+        const top = `${headerH + 16}px`;
+        root.style.setProperty('--civ-sticky-top', top);
+        root.style.setProperty('--ec-aside-top', top);
+        return;
+      }
+      const cardH = Math.ceil(card.getBoundingClientRect().height);
+      const shouldStick = cardH > 0 && cardH <= 235 && window.innerHeight - headerH - cardH > 548;
+      slot.classList.toggle('is-sticky-toolbar', shouldStick);
+      const top = `${shouldStick ? headerH + 4 + cardH + 12 : headerH + 16}px`;
+      root.style.setProperty('--civ-sticky-top', top);
+      root.style.setProperty('--ec-aside-top', top);
+    };
+    syncSticky();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(syncSticky) : null;
+    const card = root.querySelector<HTMLElement>('.cat-filter-card');
+    const header = document.querySelector<HTMLElement>('header.topbar');
+    if (ro && card) ro.observe(card);
+    if (ro && header) ro.observe(header);
+    window.addEventListener('resize', syncSticky, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncSticky);
+    };
+  }, [ctrl.rootRef, ctrl.isDesktop, stickyLayoutDeps]);
+
+  useEffect(() => {
+    if (!ctrl.isDesktop || !ctrl.returnTargetId) return;
+    const targetId = ctrl.returnTargetId;
+    let raf1 = 0;
+    let raf2 = 0;
+    const adjust = () => {
+      const root = ctrl.rootRef.current;
+      const stickyCard = root?.querySelector<HTMLElement>('.cat-toolbar-slot.is-sticky-toolbar .cat-filter-card');
+      const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
+      const targetCard = root?.querySelector<HTMLElement>(`#grid > .card[data-civ="${escaped}"]`);
+      if (!stickyCard || !targetCard) return;
+      const safeTop = Math.ceil(stickyCard.getBoundingClientRect().bottom) + 12;
+      const rect = targetCard.getBoundingClientRect();
+      if (rect.top < safeTop) window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - safeTop), behavior: 'auto' });
+    };
+    raf1 = window.requestAnimationFrame(() => { raf2 = window.requestAnimationFrame(adjust); });
+    return () => { window.cancelAnimationFrame(raf1); window.cancelAnimationFrame(raf2); };
+  }, [ctrl.isDesktop, ctrl.returnTargetId, ctrl.rootRef]);
   const resolved = context ? resolveRequirements(conditions, context) : [];
   const selectedTokens = new Set(conditions.map((item) => item.token));
   const optionTrim = optionQuery.trim();

@@ -87,6 +87,7 @@ export function MapArenaPhysicalSlot({ model, role, seed, calibration }: MapSpec
           </div>
           <MapRatioBar
             ariaLabel={`3:2 占 ${formatMapPercent(relicSplit.split32Ratio.ratio)}、4:1 占 ${formatMapPercent(relicSplit.split41Ratio.ratio)}、5:0 占 ${formatMapPercent(relicSplit.split50Ratio.ratio)}`}
+            countUnit="局"
             items={[
               { key: '32', segClass: 'is-good', label: <span className="num nw">3:2 均衡</span>, ratio: relicSplit.split32Ratio.ratio, count: relicSplit.split32Ratio.count, total: relicSplit.split32Ratio.total },
               { key: '41', segClass: 'is-accent', label: <span className="num nw">4:1 偏置</span>, ratio: relicSplit.split41Ratio.ratio, count: relicSplit.split41Ratio.count, total: relicSplit.split41Ratio.total },

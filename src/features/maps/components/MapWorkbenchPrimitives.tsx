@@ -29,12 +29,14 @@ export function MapRatioBar({
   legendClass = 'map-ratio-legend',
   legendTestId,
   showLegend = true,
+  countUnit,
 }: {
   readonly ariaLabel: string;
   readonly items: readonly RatioSegmentItem[];
   readonly legendClass?: string;
   readonly legendTestId?: string;
   readonly showLegend?: boolean;
+  readonly countUnit?: string;
 }) {
   return (
     <>
@@ -51,7 +53,10 @@ export function MapRatioBar({
               <span>{it.label}</span>
               <strong className="num nw">{formatMapPercent(it.ratio)}</strong>
               {it.count !== undefined && it.total !== undefined && (
-                <span className="map-stat-count num nw">{it.count}/{it.total}</span>
+                <span className="map-stat-count num nw">
+                  {it.count}/{it.total}
+                  {countUnit ? ` ${countUnit}` : ''}
+                </span>
               )}
             </li>
           ))}
