@@ -111,7 +111,7 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
       ) : !result ? (
         <DashboardSliceSkeleton label={`${ageZh}海战`} />
       ) : (
-        <div className="dash-rank-scope" data-dash-rank-scope data-rank-expanded={expanded ? 'true' : undefined}>
+        <div className="dash-rank-scope" data-dash-rank-scope data-dash-rank-origin-title="dash-naval-title" data-rank-expanded={expanded ? 'true' : undefined}>
           <div className="dash-naval-leaders ds-grid-2">
             {result.leaders.map((leader) => {
               const axis = NAVAL_AXES.find((i) => i.key === leader.axis)!;

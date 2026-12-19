@@ -102,7 +102,7 @@ export function CombatTeamBonusSection({
         </>
       }
     >
-      <div className="dash-rank-scope" data-testid="combat-team-bonuses" data-dash-rank-scope data-rank-expanded={expanded && visible.length > 0 ? 'true' : undefined}>
+      <div className="dash-rank-scope" data-testid="combat-team-bonuses" data-dash-rank-scope data-dash-rank-origin-title="combat-team-title" data-rank-expanded={expanded && visible.length > 0 ? 'true' : undefined}>
         <div className="combat-redline soft" role="note">
           <Icon name="info" />
           <p>

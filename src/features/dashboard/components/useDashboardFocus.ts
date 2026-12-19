@@ -38,6 +38,27 @@ export function ensureDashboardElementUnobscured(el: HTMLElement): void {
   else if (rect.bottom > window.innerHeight - 12) window.scrollBy(0, rect.bottom - window.innerHeight + 12);
 }
 
+function findVisibleHeading(root: HTMLElement | null, selectors: readonly string[]): HTMLElement | null {
+  if (!root) return null;
+  for (const selector of selectors) {
+    const match = Array.from(root.querySelectorAll<HTMLElement>(selector)).find(visible);
+    if (match) return match;
+  }
+  return null;
+}
+
+function resolveRankOriginHeading(scope: HTMLElement): HTMLElement | null {
+  const explicitId = scope.getAttribute('data-dash-rank-origin-title');
+  if (explicitId) {
+    const explicit = document.getElementById(explicitId);
+    if (explicit && visible(explicit)) return explicit;
+  }
+  return (
+    findVisibleHeading(scope, ['[data-dash-collapsed-title]', '[data-dash-rank-origin-title]', 'h2', 'h3']) ??
+    findVisibleHeading(scope.closest<HTMLElement>('section'), ['header h2', 'h2', 'h3'])
+  );
+}
+
 function focusHeadingTarget(el: HTMLElement | null): void {
   if (!el) return;
   if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
@@ -290,7 +311,7 @@ export function useDashboardExpandFocus() {
         if (!scope) return null;
         const expectedTop = topbarBottom() + 12;
         window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
-        focusHeadingTarget(scope.querySelector<HTMLElement>('[data-dash-rank-title], [data-dash-collapsed-title], h2, h3'));
+        focusHeadingTarget(findVisibleHeading(scope, ['[data-dash-rank-title]', '[data-dash-collapsed-title]', 'h2', 'h3']));
         return { scope, expectedTop };
       }
       if (!viaKeyboard && scope) {
@@ -340,14 +361,19 @@ export function useDashboardRankCollapse() {
   return useCallback((resolveScope: () => HTMLElement | null) => {
     const scope = resolveScope();
     if (!scope) return;
-    const beforeTop = scope.getBoundingClientRect().top;
+    const explicitId = scope.getAttribute('data-dash-rank-origin-title');
+    const explicit = explicitId ? document.getElementById(explicitId) : null;
+    const anchor = explicit && visible(explicit) ? explicit : scope;
+    const beforeTop = anchor.getBoundingClientRect().top;
     const topHidden = beforeTop < topbarBottom() + 12;
     scheduleLayoutAlign(nextIntent(), () => {
       if (!scope.isConnected) return null;
+      const target = resolveRankOriginHeading(scope);
+      const alignEl = target && !scope.contains(target) ? target : scope;
       const expectedTop = topHidden ? topbarBottom() + 12 : beforeTop;
-      window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
-      focusHeadingTarget(scope.querySelector<HTMLElement>('[data-dash-collapsed-title], h2, h3, [data-dash-rank-origin-title]'));
-      return { scope, expectedTop };
+      window.scrollBy(0, alignEl.getBoundingClientRect().top - expectedTop);
+      focusHeadingTarget(target);
+      return { scope: alignEl, expectedTop };
     });
   }, []);
 }

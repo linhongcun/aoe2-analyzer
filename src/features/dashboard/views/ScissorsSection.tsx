@@ -152,7 +152,7 @@ export default function ScissorsSection({
       ) : !result ? (
         <DashboardSliceSkeleton label={`${ageZh}缺金榜`} />
       ) : (
-        <div className="dash-rank-scope" data-dash-rank-scope data-rank-expanded={expanded ? 'true' : undefined}>
+        <div className="dash-rank-scope" data-dash-rank-scope data-dash-rank-origin-title="dash-scissors-title" data-rank-expanded={expanded ? 'true' : undefined}>
           {(() => {
             const ranked = result.rankings[sort];
             const initialCount = sliceTopWithTies(ranked, narrow ? 5 : 8).length;

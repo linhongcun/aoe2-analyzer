@@ -90,7 +90,7 @@ export default function NoGoldEcoShiftSection({ full, none, age }: { full: CivEv
       ) : !result ? (
         <DashboardSliceSkeleton label={`${ageZh}时代经济轴缺金变化`} />
       ) : (
-        <div className="dash-rank-scope" data-dash-rank-scope data-rank-expanded={expanded ? 'true' : undefined}>
+        <div className="dash-rank-scope" data-dash-rank-scope data-dash-rank-origin-title="dash-nogold-eco-title" data-rank-expanded={expanded ? 'true' : undefined}>
           {(() => {
             const initialRows = sliceTopWithTies(result.allRanked, 5);
             const shownRows = expanded ? result.allRanked : initialRows;

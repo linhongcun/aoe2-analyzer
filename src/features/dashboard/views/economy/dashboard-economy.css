@@ -165,9 +165,14 @@
   .econ-pop-link { grid-column: 1 / -1; display: inline-flex; align-items: center; }
 }
 @media (max-width: 480px) {
+  .econ-view { gap: 22px; }
   .econ-anchor-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .econ-anchor-nav button { min-height: 44px; font-size: var(--fs-xs); }
+  .econ-card { padding: 13px; }
+  .econ-rank-row { grid-template-columns: 1fr; gap: 6px; }
+  .econ-discount-row, .econ-payoff-row { grid-template-columns: 1fr; align-items: start; }
+  .econ-discount-row > *, .econ-payoff-row > * { grid-column: 1 / -1; }
   .econ-lithuania-grid, .econ-hybrid-fish-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .econ-relic-row { grid-template-columns: 1fr; }
-  .econ-card { padding: 12px; }
   .econ-passive-row, .econ-three-group { padding: 10px; }
 }
