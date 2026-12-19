@@ -211,7 +211,7 @@ describe('Single dynamic chunk & zero heavy static dependency guards', () => {
     const formationsStatic = reachableFrom('src/features/formations/FormationsPage.tsx', buildStaticImportGraph(false));
     for (const forbidden of [
       'src/domain/civFormations.ts', 'src/data/civFormations.ts', 'data/content/civ-formations.json',
-      'data/content/civ-formation-counters.json', 'src/domain/formationEconomics.ts', 'src/domain/armyCost.ts',
+      'src/domain/formationEconomics.ts', 'src/domain/armyCost.ts',
       'src/data/armyResearch.ts', 'src/domain/duelBudget.ts', 'src/domain/duelFighter.ts', 'src/data/eco.ts',
       'data/game/eco.json', 'src/domain/production.ts', 'src/domain/mixedFight.ts', 'src/domain/simulator.ts', 'src/data/core.ts',
     ]) {

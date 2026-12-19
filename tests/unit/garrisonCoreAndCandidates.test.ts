@@ -6,7 +6,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import auditInput from '../../data/sources/garrison_audit.json';
 import auditReport from '../../data/reports/garrison-audit.json';
-import { buildAudit, parseAuditUrl, validateInput } from '../../scripts/garrison_audit';
+import { buildAudit, parseAuditUrl, summarizeAudit, validateInput } from '../../scripts/garrison_audit';
 import { civs, loadCore, loadTrees } from '../../src/data';
 import { CUMAN_MERCENARY_KIPCHAK_ID, ELITE_KIPCHAK_ID, FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../../src/domain/gameIds';
 import { isSuppressedGarrisonUnit, unitAvailable } from '../../src/domain/garrison/snapshot';
@@ -48,6 +48,7 @@ describe('Garrison model audit (#1062) & legacy/general coverage contract (#905 
   it('reproduces all 30 PRD audit configs, totalProjectiles & rejects forged/drifted inputs or URLs', async () => {
     const audit = await buildAudit(auditInput);
     expect([audit.meta, audit.samples.length, new Set(auditReport.samples.map((s) => s.url)).size]).toEqual([auditReport.meta, 30, 30]);
+    expect(summarizeAudit(audit)).toEqual(auditReport);
     expect(audit.samples.map((s) => s.model.totalProjectiles)).toEqual([
       1, 2, 3, 4, 5, 5, 5, 4, 4, 1, 1, 5, 21, 0, 9, 10, 10, 8, 8, 8, 8, 14, 17, 18, 13, 17, 18, 0, 6, 5,
     ]);

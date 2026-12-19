@@ -1,5 +1,4 @@
 /** #1062: pinned, offline model audit. No game-client evidence is inferred. */
-import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -39,7 +38,6 @@ export function validateInput(input: unknown): asserts input is AuditInput {
   if (input.patch !== sourcePin.patch.build || input.datSha256 !== data.meta.sha256)
     throw new Error('Audit pin differs from current data; do not silently upgrade evidence');
 }
-const sha256 = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const fields = [
   'id',
   'type',
@@ -310,6 +308,25 @@ export async function buildAudit(input: unknown) {
   };
 }
 
+export function summarizeAudit(audit: Awaited<ReturnType<typeof buildAudit>>) {
+  return {
+    meta: audit.meta,
+    samples: audit.samples.map((s) => ({
+      id: s.id,
+      buildingId: s.buildingId,
+      url: s.url,
+      config: s.config,
+      modelSummary: {
+        baseProjectiles: s.model.baseProjectiles,
+        totalProjectiles: s.model.totalProjectiles,
+        maxProjectiles: s.model.maxProjectiles,
+        capacity: s.model.capacity,
+      },
+      status: s.evidence.status,
+    })),
+  };
+}
+
 export async function runAudit(check: boolean, root = process.cwd()) {
   const inputPath = resolve(root, 'data/sources/garrison_audit.json');
   const input: unknown = JSON.parse(readFileSync(inputPath, 'utf8'));
@@ -333,30 +350,14 @@ export async function runAudit(check: boolean, root = process.cwd()) {
   )
     .trim()
     .split('\n');
-  const fingerprints = Object.fromEntries(
-    paths.map((path) => {
-      const bytes = readFileSync(resolve(root, path));
-      const pinned = execFileSync('git', ['show', `${input.modelRevision}:${path}`], { cwd: root, maxBuffer: 32 * 1024 * 1024 });
-      if (!bytes.equals(pinned)) throw new Error(`Model revision mismatch: ${path}`);
-      return [path, sha256(bytes)];
-    }),
-  );
+  for (const path of paths) {
+    const bytes = readFileSync(resolve(root, path));
+    const pinned = execFileSync('git', ['show', `${input.modelRevision}:${path}`], { cwd: root, maxBuffer: 32 * 1024 * 1024 });
+    if (!bytes.equals(pinned)) throw new Error(`Model revision mismatch: ${path}`);
+  }
   execFileSync('python3', ['scripts/garrison_general_build.py', '--check'], { cwd: root, stdio: 'inherit' });
   const audit = await buildAudit(input);
-  const output =
-    JSON.stringify(
-      {
-        ...audit,
-        fingerprints: {
-          model: fingerprints,
-          input: sha256(readFileSync(inputPath)),
-          generator: sha256(readFileSync(resolve(root, 'scripts/garrison_audit.ts'))),
-          schema: sha256(readFileSync(resolve(root, 'data/schemas/garrison-audit-input.json'))),
-        },
-      },
-      null,
-      2,
-    ) + '\n';
+  const output = JSON.stringify(summarizeAudit(audit), null, 2) + '\n';
   const path = resolve(root, 'data/reports/garrison-audit.json');
   if (check) {
     if (readFileSync(path, 'utf8') !== output) throw new Error('Garrison audit is stale; regenerate and review');

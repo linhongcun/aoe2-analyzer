@@ -105,7 +105,7 @@ describe('DE 188329 数据版本 pin、来源访问器与效果审计复现', ()
     const drav = resolve(ctx, CORE.unitById, { uid: 873, civ: 'Dravidians', age: 3, techs: [] }, 569);
     expect(!isUnavail(drav) && [drav.F.hp, drav.F.cost, drav.S.hp]).toEqual([220, { Food: 70, Gold: 80 }, 220]);
 
-    for (const name of ['eco', 'market', 'garrison', 'garrison_general', 'garrison_healing', 'construction', 'relic_income', 'generate_resource']) {
+    for (const name of ['eco', 'market', 'garrison_general', 'garrison_healing', 'construction', 'relic_income', 'generate_resource']) {
       const data = JSON.parse(readFileSync(`data/game/${name}.json`, 'utf8')) as { meta?: { patch?: string; datSha256?: string; sha256?: string } };
       expect(data.meta?.patch, name).toBe('DE Update 188329 (2026-10-28)');
       if (data.meta?.datSha256 !== undefined) expect(data.meta.datSha256, name).toBe(DAT_SHA);

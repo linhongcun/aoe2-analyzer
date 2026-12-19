@@ -61,12 +61,6 @@
       "kind": "generator"
     },
     {
-      "script": "scripts/garrison_build.py",
-      "args": [],
-      "when": "always",
-      "kind": "generator"
-    },
-    {
       "script": "scripts/garrison_general_build.py",
       "args": [],
       "when": "always",
