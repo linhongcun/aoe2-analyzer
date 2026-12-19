@@ -17,11 +17,11 @@ export const uniqueIds = (ids: readonly number[]) => [...new Set(ids)];
 export const nonZeroCost = (cost: Cost | null | undefined): Cost =>
   Object.fromEntries(Object.entries(cost ?? {}).filter(([, value]) => (value ?? 0) > 0)) as Cost;
 
-export function buildStaticImportGraph(): Map<string, string[]> {
+export function buildStaticImportGraph(includeDynamicAndType = false): Map<string, string[]> {
   const adj = new Map<string, string[]>();
   for (const file of sourceFiles()) {
     for (const edge of parseImports(file)) {
-      if (!edge.to || edge.typeOnly || edge.dynamic) continue;
+      if (!edge.to || (!includeDynamicAndType && (edge.typeOnly || edge.dynamic))) continue;
       let list = adj.get(edge.from);
       if (!list) {
         list = [];

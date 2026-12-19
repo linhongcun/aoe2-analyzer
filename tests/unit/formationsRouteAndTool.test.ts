@@ -1,301 +1,166 @@
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 // @ts-expect-error 纯 JS 分层脚本
 import { parseImports, ROOT, sourceFiles } from '../../scripts/check-layers.mjs';
-import { civs, loadTrees } from '../../src/data';
+import { civs } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
-import { CORE } from '../../src/data/core';
 import {
-  findFormationRoute,
-  formationRoutesForAge,
-  projectFormationBundle,
-  projectFormationRoute,
-  projectFormationRoutes,
-  resolveFormationPick,
+  findFormationRoute, formationRoutesForAge, projectFormationBundle,
+  projectFormationRoute, projectFormationRoutes, resolveFormationPick,
   type CivFormationRoute,
 } from '../../src/domain/civFormations';
 import {
-  buildFormationsSearch,
-  buildFormationsShareUrl,
-  formationAnchor,
-  isFormationAnchorHash,
-  parseFormationAnchorId,
-  parseFormationsQuery,
-  resolveLegacyCivFormationRedirect,
+  buildFormationsSearch, buildFormationsShareUrl, formationAnchor,
+  isFormationAnchorHash, parseFormationAnchorId, parseFormationsQuery, resolveLegacyCivFormationRedirect,
 } from '../../src/domain/formationRoute';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
-import type { Trees } from '../../src/domain/types';
 import { matchesCivToolReturn } from '../../src/features/civs/components/useCivToolReturn';
 import { describeBatchFormationActions } from '../../src/features/formations/logic/formationActions';
 import { feedbackUrl } from '../../src/shared/utils/feedback';
+import { buildStaticImportGraph, CORE_CATALOG, reachableFrom } from './helpers/coreContext';
 import { legacyFormationRoutes } from './legacyFormations';
 
-let trees: Trees;
-
-beforeAll(async () => {
-  trees = await loadTrees();
-});
-
-function buildImportGraph(includeDynamicAndType: boolean): Map<string, string[]> {
-  const adj = new Map<string, string[]>();
-  for (const file of sourceFiles()) {
-    for (const edge of parseImports(file)) {
-      if (!edge.to) continue;
-      if (!includeDynamicAndType && (edge.typeOnly || edge.dynamic)) continue;
-      let list = adj.get(edge.from);
-      if (!list) {
-        list = [];
-        adj.set(edge.from, list);
-      }
-      list.push(edge.to);
-    }
-  }
-  return adj;
-}
-
-function reachableFrom(entry: string, adj: Map<string, string[]>): Set<string> {
-  const seen = new Set<string>([entry]);
-  const queue = [entry];
-  for (let head = 0; head < queue.length; head++) {
-    const cur = queue[head]!;
-    for (const next of adj.get(cur) ?? []) {
-      if (seen.has(next)) continue;
-      seen.add(next);
-      queue.push(next);
-    }
-  }
-  return seen;
-}
+const AGE_DEF = { kind: 'default' } as const;
+const PICK_DEF = { kind: 'default' } as const;
+const BATCH_DEF = { kind: 'valid', values: { total: 30, hasExplicitTotal: false } } as const;
+const QUEUE_DEF = { kind: 'default' } as const;
 
 describe('Formation route URL protocol & legacy redirects', () => {
   it('parses formation anchors safely including malformed percent-encoding', () => {
-    expect(isFormationAnchorHash('#formations')).toBe(true);
-    expect(isFormationAnchorHash('#formation-britons-feudal-archer')).toBe(true);
-    expect(isFormationAnchorHash('#techtree')).toBe(false);
+    expect([isFormationAnchorHash('#formations'), isFormationAnchorHash('#formation-britons-feudal-archer'), isFormationAnchorHash('#techtree')]).toEqual([true, true, false]);
     expect(formationAnchor('abc')).toBe('formation-abc');
-    expect(parseFormationAnchorId('#formations')).toBeNull();
-    expect(parseFormationAnchorId('#formation-britons-feudal-archer')).toBe('britons-feudal-archer');
-    expect(parseFormationAnchorId('#formation-')).toBe('');
-    expect(parseFormationAnchorId('#formation-a%20b')).toBe('a b');
-    // Malformed percent-encoding must not throw URIError
-    expect(parseFormationAnchorId('#formation-%E0%A4%A')).toBe('%E0%A4%A');
+    expect([
+      parseFormationAnchorId('#formations'),
+      parseFormationAnchorId('#formation-britons-feudal-archer'),
+      parseFormationAnchorId('#formation-'),
+      parseFormationAnchorId('#formation-a%20b'),
+      parseFormationAnchorId('#formation-%E0%A4%A'),
+    ]).toEqual([null, 'britons-feudal-archer', '', 'a b', '%E0%A4%A']);
   });
 
-  it('resolves legacy civ formation redirects by priority and preserves non-formation anchors', () => {
-    expect(resolveLegacyCivFormationRedirect('Armenians', '', '#formation-armenians-composite-bowman-infantry')).toEqual({
-      to: '/formations?civ=Armenians&route=armenians-composite-bowman-infantry',
-      focusRouteId: 'armenians-composite-bowman-infantry',
-    });
-    expect(resolveLegacyCivFormationRedirect('Britons', '?tab=techtree', '#formation-britons-feudal-archer')).toEqual({
-      to: '/formations?civ=Britons&route=britons-feudal-archer',
-      focusRouteId: 'britons-feudal-archer',
-    });
-    expect(resolveLegacyCivFormationRedirect('Britons', '', '#formation-')).toEqual({
-      to: '/formations?civ=Britons&route=',
-    });
-    expect(resolveLegacyCivFormationRedirect('Britons', '', '#formation-%E0%A4%A')).toEqual({
-      to: '/formations?civ=Britons&route=%25E0%25A4%25A',
-      focusRouteId: '%E0%A4%A',
-    });
-    expect(resolveLegacyCivFormationRedirect('Armenians', '', '#formations')).toEqual({
-      to: '/formations?civ=Armenians',
-    });
-    expect(resolveLegacyCivFormationRedirect('Armenians', '?tab=formations', '')).toEqual({
-      to: '/formations?civ=Armenians',
-    });
-    expect(resolveLegacyCivFormationRedirect('Armenians', '?tab=formations', '#')).toEqual({
-      to: '/formations?civ=Armenians',
-    });
-    expect(resolveLegacyCivFormationRedirect('Armenians', '?tab=formations', '#techtree')).toBeNull();
-    expect(resolveLegacyCivFormationRedirect('Armenians', '?tab=formations', '#history')).toBeNull();
-    expect(resolveLegacyCivFormationRedirect('Armenians', '?tab=formations', '#bonuses')).toBeNull();
-    expect(resolveLegacyCivFormationRedirect('Armenians', '?civList=q%3DFranks', '#techtree')).toBeNull();
+  it.each<[string, string, string, ReturnType<typeof resolveLegacyCivFormationRedirect>]>([
+    ['Armenians', '', '#formation-armenians-composite-bowman-infantry', { to: '/formations?civ=Armenians&route=armenians-composite-bowman-infantry', focusRouteId: 'armenians-composite-bowman-infantry' }],
+    ['Britons', '?tab=techtree', '#formation-britons-feudal-archer', { to: '/formations?civ=Britons&route=britons-feudal-archer', focusRouteId: 'britons-feudal-archer' }],
+    ['Britons', '', '#formation-', { to: '/formations?civ=Britons&route=' }],
+    ['Britons', '', '#formation-%E0%A4%A', { to: '/formations?civ=Britons&route=%25E0%25A4%25A', focusRouteId: '%E0%A4%A' }],
+    ['Armenians', '', '#formations', { to: '/formations?civ=Armenians' }],
+    ['Armenians', '?tab=formations', '', { to: '/formations?civ=Armenians' }],
+    ['Armenians', '?tab=formations', '#', { to: '/formations?civ=Armenians' }],
+    ['Armenians', '?tab=formations', '#techtree', null],
+    ['Armenians', '?tab=formations', '#history', null],
+    ['Armenians', '?tab=formations', '#bonuses', null],
+    ['Armenians', '?civList=q%3DFranks', '#techtree', null],
+  ])('resolves legacy redirect (%s, %j, %j)', (civ, search, hash, expected) => {
+    expect(resolveLegacyCivFormationRedirect(civ, search, hash)).toEqual(expected);
   });
 
-  it('parses /formations query states including canonicalization and error boundaries', () => {
-    const ageDefault = { kind: 'default' } as const;
-    const pickDefault = { kind: 'default' } as const;
-    const batchDefault = {
-      kind: 'valid',
-      values: { total: 30, hasExplicitTotal: false },
-    } as const;
-    const queueDefault = { kind: 'default' } as const;
-    expect(parseFormationsQuery('', civs)).toEqual({ kind: 'empty', age: ageDefault });
-    expect(parseFormationsQuery('?age=3', civs)).toEqual({ kind: 'empty', age: { kind: 'explicit', age: 3 } });
-    expect(parseFormationsQuery('?age=1', civs)).toEqual({ kind: 'invalid-age', age: { kind: 'invalid', reason: 'unknown' } });
-    expect(parseFormationsQuery('?age=', civs)).toEqual({ kind: 'invalid-age', age: { kind: 'invalid', reason: 'blank' } });
-    expect(parseFormationsQuery('?age=2&age=3', civs)).toEqual({ kind: 'invalid-age', age: { kind: 'invalid', reason: 'duplicate' } });
-    expect(parseFormationsQuery('?civ=', civs)).toEqual({ kind: 'invalid-civ', reason: 'blank', rawCiv: '', age: ageDefault });
-    expect(parseFormationsQuery('?civ=   ', civs)).toEqual({ kind: 'invalid-civ', reason: 'blank', rawCiv: '   ', age: ageDefault });
-    expect(parseFormationsQuery('?civ=Atlantis', civs)).toEqual({ kind: 'invalid-civ', reason: 'unknown', rawCiv: 'Atlantis', age: ageDefault });
-    expect(parseFormationsQuery('?route=britons-feudal-archer', civs)).toEqual({ kind: 'invalid-civ', reason: 'missing-with-route', age: ageDefault });
-    expect(parseFormationsQuery('?route=', civs)).toEqual({ kind: 'invalid-civ', reason: 'missing-with-route', age: ageDefault });
-    expect(parseFormationsQuery('?pick=359', civs)).toEqual({ kind: 'invalid-civ', reason: 'missing-with-pick', age: ageDefault });
-    expect(parseFormationsQuery('?civ=Franks&civ=Britons', civs)).toEqual({ kind: 'invalid-civ', reason: 'duplicate', rawCiv: 'Franks', age: ageDefault });
-    expect(parseFormationsQuery('?civ=Franks&civ=Franks', civs)).toEqual({ kind: 'invalid-civ', reason: 'duplicate', rawCiv: 'Franks', age: ageDefault });
+  it.each<[string, unknown]>([
+    ['', { kind: 'empty', age: AGE_DEF }],
+    ['?age=3', { kind: 'empty', age: { kind: 'explicit', age: 3 } }],
+    ['?age=1', { kind: 'invalid-age', age: { kind: 'invalid', reason: 'unknown' } }],
+    ['?age=', { kind: 'invalid-age', age: { kind: 'invalid', reason: 'blank' } }],
+    ['?age=2&age=3', { kind: 'invalid-age', age: { kind: 'invalid', reason: 'duplicate' } }],
+    ['?civ=', { kind: 'invalid-civ', reason: 'blank', rawCiv: '', age: AGE_DEF }],
+    ['?civ=   ', { kind: 'invalid-civ', reason: 'blank', rawCiv: '   ', age: AGE_DEF }],
+    ['?civ=Atlantis', { kind: 'invalid-civ', reason: 'unknown', rawCiv: 'Atlantis', age: AGE_DEF }],
+    ['?route=britons-feudal-archer', { kind: 'invalid-civ', reason: 'missing-with-route', age: AGE_DEF }],
+    ['?route=', { kind: 'invalid-civ', reason: 'missing-with-route', age: AGE_DEF }],
+    ['?pick=359', { kind: 'invalid-civ', reason: 'missing-with-pick', age: AGE_DEF }],
+    ['?civ=Franks&civ=Britons', { kind: 'invalid-civ', reason: 'duplicate', rawCiv: 'Franks', age: AGE_DEF }],
+    ['?civ=Franks&civ=Franks', { kind: 'invalid-civ', reason: 'duplicate', rawCiv: 'Franks', age: AGE_DEF }],
+    ['?civ=armenians', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians', route: { kind: 'default' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF }],
+    ['?civ=armenians&route=&age=3&pick=359', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=&age=3&pick=359', route: { kind: 'invalid', reason: 'blank' }, age: { kind: 'explicit', age: 3 }, pick: { kind: 'explicit', raw: '359' }, batch: BATCH_DEF, queue: QUEUE_DEF }],
+    ['?civ=armenians&route=a&route=b', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=a&route=b', route: { kind: 'invalid', reason: 'duplicate' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF }],
+    ['?civ=Armenians&route=armenians-composite-bowman-infantry', { kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&route=armenians-composite-bowman-infantry', route: { kind: 'explicit', routeId: 'armenians-composite-bowman-infantry' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF }],
+    ['?civ=Armenians&age=foo&pick=', { kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&age=foo&pick=', route: { kind: 'default' }, age: { kind: 'invalid', reason: 'unknown' }, pick: { kind: 'invalid', reason: 'blank' }, batch: BATCH_DEF, queue: QUEUE_DEF }],
+  ])('parses /formations query %j', (search, expected) => {
+    expect(parseFormationsQuery(search, civs)).toEqual(expected);
+  });
 
-    expect(parseFormationsQuery('?civ=armenians', civs)).toEqual({
-      kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians',
-      route: { kind: 'default' }, age: ageDefault, pick: pickDefault, batch: batchDefault, queue: queueDefault,
-    });
-    expect(parseFormationsQuery('?civ=armenians&route=&age=3&pick=359', civs)).toEqual({
-      kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=&age=3&pick=359',
-      route: { kind: 'invalid', reason: 'blank' }, age: { kind: 'explicit', age: 3 }, pick: { kind: 'explicit', raw: '359' }, batch: batchDefault, queue: queueDefault,
-    });
-    expect(parseFormationsQuery('?civ=armenians&route=a&route=b', civs)).toEqual({
-      kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=a&route=b',
-      route: { kind: 'invalid', reason: 'duplicate' }, age: ageDefault, pick: pickDefault, batch: batchDefault, queue: queueDefault,
-    });
-    expect(parseFormationsQuery('?civ=Armenians&route=armenians-composite-bowman-infantry', civs)).toEqual({
-      kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&route=armenians-composite-bowman-infantry',
-      route: { kind: 'explicit', routeId: 'armenians-composite-bowman-infantry' }, age: ageDefault, pick: pickDefault, batch: batchDefault, queue: queueDefault,
-    });
-    expect(parseFormationsQuery('?civ=Armenians&age=foo&pick=', civs)).toEqual({
-      kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&age=foo&pick=',
-      route: { kind: 'default' }, age: { kind: 'invalid', reason: 'unknown' }, pick: { kind: 'invalid', reason: 'blank' }, batch: batchDefault, queue: queueDefault,
-    });
-    expect(parseFormationsQuery('?civ=Armenians&pick=359&pick=567', civs)?.kind).toBe('civ');
-    expect(parseFormationsQuery('?civ=Armenians&pick=359&pick=567', civs)).toMatchObject({ pick: { kind: 'invalid', reason: 'duplicate' } });
+  it('rejects duplicate pick query parameter', () => {
+    expect(parseFormationsQuery('?civ=Armenians&pick=359&pick=567', civs)).toMatchObject({ kind: 'civ', pick: { kind: 'invalid', reason: 'duplicate' } });
   });
 
   it('decodes the complete 1,726-case link matrix including 238 historical entries without silent correction', () => {
     const postPhaseOneRouteIds = new Set([
-      'hindustani-ghulam-escort',
-      'malay-elite-elephant-arbalester',
-      'sicilians-cavalier-arbalester',
-      'saxons-arbalester-guard',
-      'vietnamese-halberdier-rattan',
-      'poles-obuch-arbalest',
-      'bohemians-halberdier-arbalester-artillery',
-      'mapuche-imperial-bolas-hold',
-      'japanese-champion-arbalester',
-      'shu-arbalester-anti-cavalry',
-      'wu-halberdier-arbalester',
-      'britons-castle-crossbow-pikeman',
-      'britons-imperial-arbalester-halberdier',
-      'persians-halberdier-crossbow-savar-hand-cannon',
-      'burgundians-flemish-militia-handcannon',
-      'cumans-halberdier-kipchak',
-      'khmer-halberdier-heavy-scorpion',
-      'gurjaras-camel-elephant-archer',
-      'slavs-halberdier-heavy-scorpion',
+      'hindustani-ghulam-escort', 'malay-elite-elephant-arbalester', 'sicilians-cavalier-arbalester', 'saxons-arbalester-guard',
+      'vietnamese-halberdier-rattan', 'poles-obuch-arbalest', 'bohemians-halberdier-arbalester-artillery', 'mapuche-imperial-bolas-hold',
+      'japanese-champion-arbalester', 'shu-arbalester-anti-cavalry', 'wu-halberdier-arbalester', 'britons-castle-crossbow-pikeman',
+      'britons-imperial-arbalester-halberdier', 'persians-halberdier-crossbow-savar-hand-cannon', 'burgundians-flemish-militia-handcannon',
+      'cumans-halberdier-kipchak', 'khmer-halberdier-heavy-scorpion', 'gurjaras-camel-elephant-archer', 'slavs-halberdier-heavy-scorpion',
     ]);
-
     const entries = civFormationContent.flatMap((entry) => legacyFormationRoutes(entry.routes).map((route) => ({ civ: entry.civ, route })));
     expect(entries).toHaveLength(144);
     expect(entries.filter(({ route }) => !postPhaseOneRouteIds.has(route.id))).toHaveLength(126);
-    const counts: Record<'ageOnly' | 'open' | 'invalidRoute' | 'invalidAge' | 'invalidPick' | 'legacy' | 'total', number> = {
-      ageOnly: 0,
-      open: 0,
-      invalidRoute: 0,
-      invalidAge: 0,
-      invalidPick: 0,
-      legacy: 0,
-      total: 0,
-    };
+    const counts = { ageOnly: 0, open: 0, invalidRoute: 0, invalidAge: 0, invalidPick: 0, legacy: 0, total: 0 };
     const tally = (kind: keyof typeof counts, historical = false) => {
       if (kind !== 'legacy' && kind !== 'total') counts[kind] += 1;
       counts.total += 1;
       if (historical) counts.legacy += 1;
     };
     const civState = (search: string) => {
-      const state = parseFormationsQuery(search, civs);
-      if (state.kind !== 'civ') throw new Error(`expected civ state for ${search}, got ${state.kind}`);
-      return state;
+      const st = parseFormationsQuery(search, civs);
+      if (st.kind !== 'civ') throw new Error(`expected civ state for ${search}, got ${st.kind}`);
+      return st;
     };
-    const ownedRoute = (civ: string, routeId: string) => civFormationContent.find((entry) => entry.civ === civ)?.routes.find((route) => route.id === routeId);
+    const ownedRoute = (civ: string, routeId: string) => civFormationContent.find((e) => e.civ === civ)?.routes.find((r) => r.id === routeId);
 
     const validateAgeOnly = (civ: string, search: string, age?: 2 | 3 | 4, historical = false) => {
       tally('ageOnly', historical);
-      const state = civState(search);
-      expect(state.civ).toBe(civ);
-      expect(state.route).toEqual({ kind: 'default' });
-      expect(state.pick).toEqual({ kind: 'default' });
-      if (age === undefined) expect(state.age).toEqual({ kind: 'default' });
-      else expect(state.age).toEqual({ kind: 'explicit', age });
-      expect(formationRoutesForAge(civ, age ?? 2).some((route) => route.candidate !== true)).toBe(true);
+      const st = civState(search);
+      expect([st.civ, st.route, st.pick, st.age]).toEqual([civ, { kind: 'default' }, PICK_DEF, age === undefined ? AGE_DEF : { kind: 'explicit', age }]);
+      expect(formationRoutesForAge(civ, age ?? 2).some((r) => r.candidate !== true)).toBe(true);
     };
-
     const validateOpen = (civ: string, routeId: string, search: string, pick?: string, expectedGroupIndex = 0, historical = false) => {
       tally('open', historical);
-      const state = civState(search);
-      expect(state.civ).toBe(civ);
-      expect(state.route).toEqual({ kind: 'explicit', routeId });
-      const route = ownedRoute(civ, routeId);
+      const st = civState(search);
+      expect([st.civ, st.route]).toEqual([civ, { kind: 'explicit', routeId }]);
+      const route = ownedRoute(civ, routeId)!;
       expect(route, `${civ}/${routeId}`).toBeTruthy();
-      const resolution = resolveFormationPick(route!, pick ?? null);
-      expect(resolution.ok, `${civ}/${routeId}/${pick ?? '默认'}`).toBe(true);
-      if (!resolution.ok) throw new Error(`pick rejected for ${routeId}`);
-      expect(resolution.groupIndex).toBe(expectedGroupIndex);
-      const group = route!.units.choices?.[resolution.groupIndex] ?? [];
-      expect(resolution.units).toEqual([...new Set([...route!.units.core, ...group])]);
+      const res = resolveFormationPick(route, pick ?? null);
+      expect(res.ok, `${civ}/${routeId}/${pick ?? '默认'}`).toBe(true);
+      if (!res.ok) throw new Error(`pick rejected for ${routeId}`);
+      expect(res.groupIndex).toBe(expectedGroupIndex);
+      expect(res.units).toEqual([...new Set([...route.units.core, ...(route.units.choices?.[res.groupIndex] ?? [])])]);
     };
 
     for (const civ of civs) {
       validateAgeOnly(civ.en, `?civ=${civ.en}`);
-      for (const [search, hash] of [
-        ['?tab=formations', ''],
-        ['', '#formations'],
-      ] as const) {
-        const redirect = resolveLegacyCivFormationRedirect(civ.en, search, hash);
-        expect(redirect?.to).toBe(`/formations?civ=${civ.en}`);
+      for (const [search, hash] of [['?tab=formations', ''], ['', '#formations']] as const) {
+        expect(resolveLegacyCivFormationRedirect(civ.en, search, hash)?.to).toBe(`/formations?civ=${civ.en}`);
         validateAgeOnly(civ.en, `?civ=${civ.en}`, undefined, true);
       }
       for (const age of [2, 3, 4] as const) validateAgeOnly(civ.en, `?civ=${civ.en}&age=${age}`, age);
     }
-
     for (const { civ, route } of entries) {
-      const redirect = resolveLegacyCivFormationRedirect(civ, '', `#formation-${route.id}`);
-      expect(redirect).toEqual({ to: `/formations?civ=${civ}&route=${route.id}`, focusRouteId: route.id });
+      expect(resolveLegacyCivFormationRedirect(civ, '', `#formation-${route.id}`)).toEqual({ to: `/formations?civ=${civ}&route=${route.id}`, focusRouteId: route.id });
       validateOpen(civ, route.id, `?civ=${civ}&route=${route.id}`, undefined, 0, !postPhaseOneRouteIds.has(route.id));
       validateOpen(civ, route.id, `?civ=${civ}&route=${route.id}`);
       validateOpen(civ, route.id, `?civ=${civ}&age=2&route=${route.id}`);
 
       const wrongCiv = civs.find((item) => item.en !== civ)!.en;
-      const wrongState = civState(`?civ=${wrongCiv}&route=${route.id}`);
-      expect(ownedRoute(wrongState.civ, route.id)).toBeUndefined();
+      expect(ownedRoute(civState(`?civ=${wrongCiv}&route=${route.id}`).civ, route.id)).toBeUndefined();
       tally('invalidRoute');
-
-      const duplicateAge = civState(`?civ=${civ}&route=${route.id}&age=2&age=3`);
-      expect(duplicateAge.age).toEqual({ kind: 'invalid', reason: 'duplicate' });
+      expect(civState(`?civ=${civ}&route=${route.id}&age=2&age=3`).age).toEqual({ kind: 'invalid', reason: 'duplicate' });
       tally('invalidAge');
-
-      const duplicateRoute = civState(`?civ=${civ}&route=${route.id}&route=${route.id}`);
-      expect(duplicateRoute.route).toEqual({ kind: 'invalid', reason: 'duplicate' });
+      expect(civState(`?civ=${civ}&route=${route.id}&route=${route.id}`).route).toEqual({ kind: 'invalid', reason: 'duplicate' });
       tally('invalidRoute');
-
-      const blankPick = civState(`?civ=${civ}&age=${route.age}&route=${route.id}&pick=`);
-      expect(blankPick.pick).toEqual({ kind: 'invalid', reason: 'blank' });
+      expect(civState(`?civ=${civ}&age=${route.age}&route=${route.id}&pick=`).pick).toEqual({ kind: 'invalid', reason: 'blank' });
       tally('invalidPick');
-
       if (!route.units.choices?.length) {
-        const corePick = String(route.units.core[0]);
-        expect(resolveFormationPick(route, corePick)).toMatchObject({ ok: false, reason: 'no-choices' });
+        expect(resolveFormationPick(route, String(route.units.core[0]))).toMatchObject({ ok: false, reason: 'no-choices' });
         tally('invalidPick');
-      }
-    }
-
-    for (const { civ, route } of entries) {
-      if (!route.units.choices?.length) {
         validateOpen(civ, route.id, `?civ=${civ}&age=${route.age}&route=${route.id}`);
       } else {
         for (const [groupIndex, group] of route.units.choices.entries()) {
           const pick = group.join('.');
           validateOpen(civ, route.id, `?civ=${civ}&age=${route.age}&route=${route.id}&pick=${pick}`, pick, groupIndex);
+          expect(civState(`?civ=${civ}&age=${route.age}&route=${route.id}&pick=${pick}&pick=${pick}`).pick).toEqual({ kind: 'invalid', reason: 'duplicate' });
+          tally('invalidPick');
         }
       }
     }
-
-    for (const { route } of entries) {
-      for (const group of route.units.choices ?? []) {
-        const pick = group.join('.');
-        const repeated = civState(`?civ=${entries.find((entry) => entry.route === route)!.civ}&age=${route.age}&route=${route.id}&pick=${pick}&pick=${pick}`);
-        expect(repeated.pick).toEqual({ kind: 'invalid', reason: 'duplicate' });
-        tally('invalidPick');
-      }
-    }
-
     for (const [civ, routeId, group] of [
       ['Georgians', 'georgians-monaspa-field', [441, 474]],
       ['Malians', 'malians-farimba-cav-champ-field', [283, 330]],
@@ -311,114 +176,53 @@ describe('Formation route URL protocol & legacy redirects', () => {
       expect(resolveFormationPick(route, String(group[0]))).toMatchObject({ ok: false, reason: 'partial' });
       tally('invalidPick');
     }
-
     expect(counts).toEqual({ ageOnly: 336, open: 617, invalidRoute: 288, invalidAge: 144, invalidPick: 341, legacy: 238, total: 1726 });
   });
 
-  it('builds share URLs for root and subpath deployments and formats feedback link', () => {
-    expect(buildFormationsSearch({ civ: 'Armenians', route: 'armenians-composite-bowman-infantry' })).toBe(
-      '?civ=Armenians&route=armenians-composite-bowman-infantry',
-    );
+  it('builds share URLs for root and subpath deployments, formats feedback link & matches civ tool return', () => {
+    expect(buildFormationsSearch({ civ: 'Armenians', route: 'armenians-composite-bowman-infantry' })).toBe('?civ=Armenians&route=armenians-composite-bowman-infantry');
     expect(buildFormationsSearch({ civ: 'Armenians', age: 4, route: 'armenians-composite-bowman-infantry', pick: '567' })).toBe(
       '?civ=Armenians&age=4&route=armenians-composite-bowman-infantry&pick=567',
     );
     expect(buildFormationsShareUrl('http://localhost:4173/#/formations?civ=Britons', { civ: 'Britons', route: 'britons-feudal-archer' })).toBe(
       'http://localhost:4173/#/formations?civ=Britons&route=britons-feudal-archer',
     );
-    expect(
-      buildFormationsShareUrl('https://linhongcun.github.io/aoe2-analyzer/#/formations?civ=Britons', {
-        civ: 'Britons',
-        route: 'britons-feudal-archer',
-      }),
-    ).toBe('https://linhongcun.github.io/aoe2-analyzer/#/formations?civ=Britons&route=britons-feudal-archer');
-
-    const fb = feedbackUrl({
-      pathname: '/formations',
-      search: '?civ=Armenians&route=armenians-composite-bowman-infantry',
-      href: 'https://example.test/#/formations?civ=Armenians',
-      ua: 'test-ua',
-    });
-    const fbParams = new URL(fb).searchParams;
+    expect(buildFormationsShareUrl('https://linhongcun.github.io/aoe2-analyzer/#/formations?civ=Britons', { civ: 'Britons', route: 'britons-feudal-archer' })).toBe(
+      'https://linhongcun.github.io/aoe2-analyzer/#/formations?civ=Britons&route=britons-feudal-archer',
+    );
+    const fbParams = new URL(feedbackUrl({ pathname: '/formations', search: '?civ=Armenians&route=armenians-composite-bowman-infantry', href: 'https://example.test/#/formations?civ=Armenians', ua: 'test-ua' })).searchParams;
     expect(fbParams.get('title')).toBe('页面 formations');
     expect(fbParams.get('body')).toContain('文明：Armenians');
-  });
 
-  it('matches civ neutral tool return across replace tab switches in /formations', () => {
-    const snap = {
-      sourceKey: 'k1',
-      sourcePath: '/civ/Armenians',
-      sourceSearch: '',
-      sourceHash: '#more',
-      sourceIdx: 2,
-      civ: 'Armenians',
-      targetTestId: 'civ-tool-formations',
-      destinationPath: '/formations',
-      scrollY: 1800,
-    };
-    expect(
-      matchesCivToolReturn(
-        snap,
-        { civ: 'Armenians', key: 'k1', pathname: '/civ/Armenians', search: '', hash: '#more' },
-        { idx: 3, pathname: '/formations' },
-        { key: 'k1', idx: 2 },
-      ),
-    ).toBe(true);
-    expect(
-      matchesCivToolReturn(
-        snap,
-        { civ: 'Armenians', key: 'k1', pathname: '/civ/Armenians', search: '', hash: '#more' },
-        { idx: 4, pathname: '/formations' },
-        { key: 'k1', idx: 2 },
-      ),
-    ).toBe(false);
-    expect(
-      matchesCivToolReturn(
-        snap,
-        { civ: 'Armenians', key: 'k1', pathname: '/civ/Armenians', search: '', hash: '#more' },
-        { idx: 3, pathname: '/compare' },
-        { key: 'k1', idx: 2 },
-      ),
-    ).toBe(false);
+    const snap = { sourceKey: 'k1', sourcePath: '/civ/Armenians', sourceSearch: '', sourceHash: '#more', sourceIdx: 2, civ: 'Armenians', targetTestId: 'civ-tool-formations', destinationPath: '/formations', scrollY: 1800 };
+    const loc = { civ: 'Armenians', key: 'k1', pathname: '/civ/Armenians', search: '', hash: '#more' };
+    expect(matchesCivToolReturn(snap, loc, { idx: 3, pathname: '/formations' }, { key: 'k1', idx: 2 })).toBe(true);
+    expect(matchesCivToolReturn(snap, loc, { idx: 4, pathname: '/formations' }, { key: 'k1', idx: 2 })).toBe(false);
+    expect(matchesCivToolReturn(snap, loc, { idx: 3, pathname: '/compare' }, { key: 'k1', idx: 2 })).toBe(false);
   });
 });
 
 describe('Single dynamic chunk & zero heavy static dependency guards', () => {
-  it('keeps CivDetailPage completely isolated from civFormations and features/formations', () => {
-    const fullGraph = buildImportGraph(true);
-    const civReachable = reachableFrom('src/app/CivDetailPage.tsx', fullGraph);
-    expect(civReachable.has('src/domain/civFormations.ts')).toBe(false);
-    expect(civReachable.has('src/data/civFormations.ts')).toBe(false);
-    expect(civReachable.has('data/content/civ-formations.json')).toBe(false);
+  it('keeps CivDetailPage isolated and FormationsPage static runtime graph free of heavy calculators', () => {
+    const civReachable = reachableFrom('src/app/CivDetailPage.tsx', buildStaticImportGraph(true));
+    for (const p of ['src/domain/civFormations.ts', 'src/data/civFormations.ts', 'data/content/civ-formations.json']) expect(civReachable.has(p)).toBe(false);
     expect([...civReachable].filter((file) => file.startsWith('src/features/formations/'))).toEqual([]);
-  });
 
-  it('keeps FormationsPage static runtime graph free of civFormations and heavy calculators', () => {
-    const staticGraph = buildImportGraph(false);
-    const formationsStatic = reachableFrom('src/features/formations/FormationsPage.tsx', staticGraph);
-    const forbiddenList = [
+    const formationsStatic = reachableFrom('src/features/formations/FormationsPage.tsx', buildStaticImportGraph(false));
+    for (const forbidden of [
       'src/domain/civFormations.ts', 'src/data/civFormations.ts', 'data/content/civ-formations.json',
-      'data/content/civ-formation-counters.json', 'src/domain/formationEconomics.ts',
-      'src/domain/armyCost.ts', 'src/data/armyResearch.ts', 'src/domain/duelBudget.ts', 'src/domain/duelFighter.ts',
-      'src/data/eco.ts', 'data/game/eco.json', 'src/domain/production.ts', 'src/domain/mixedFight.ts',
-      'src/domain/simulator.ts', 'src/data/core.ts',
-    ];
-    for (const forbidden of forbiddenList) {
+      'data/content/civ-formation-counters.json', 'src/domain/formationEconomics.ts', 'src/domain/armyCost.ts',
+      'src/data/armyResearch.ts', 'src/domain/duelBudget.ts', 'src/domain/duelFighter.ts', 'src/data/eco.ts',
+      'data/game/eco.json', 'src/domain/production.ts', 'src/domain/mixedFight.ts', 'src/domain/simulator.ts', 'src/data/core.ts',
+    ]) {
       expect(formationsStatic.has(forbidden), `FormationsPage 静态图不得直达 ${forbidden}`).toBe(false);
     }
 
-    // Only formationsLoader.ts may runtime-import src/domain/civFormations.ts
-    const runtimeConsumers: string[] = [];
-    for (const file of sourceFiles()) {
-      for (const edge of parseImports(file)) {
-        if (!edge.typeOnly && edge.to === 'src/domain/civFormations.ts') {
-          runtimeConsumers.push(edge.from);
-        }
-      }
-    }
+    const runtimeConsumers = sourceFiles().flatMap((file: string) =>
+      parseImports(file).filter((e: { typeOnly: boolean; to: string | null }) => !e.typeOnly && e.to === 'src/domain/civFormations.ts').map((e: { from: string }) => e.from),
+    );
     expect(runtimeConsumers).toEqual(['src/features/formations/logic/formationsLoader.ts']);
-    // Ensure formationActions.ts imports civFormations only as type
-    const actionEdges = parseImports(join(ROOT, 'src/features/formations/logic/formationActions.ts'));
-    for (const edge of actionEdges) {
+    for (const edge of parseImports(join(ROOT, 'src/features/formations/logic/formationActions.ts'))) {
       if (edge.to === 'src/domain/civFormations.ts') expect(edge.typeOnly).toBe(true);
     }
   });
@@ -426,14 +230,13 @@ describe('Single dynamic chunk & zero heavy static dependency guards', () => {
 
 describe('Formation actions description, Trebuchet 331 exceptions, partial support & choice-1 fixture', () => {
   it('verifies all 325 live routes and exact 11 Trebuchet 331 exceptions with single-side PK links', async () => {
-    const catalog = { core: CORE, trees };
     const trebuchetRoutes: string[] = [];
     for (const entry of civFormationContent) {
       for (const route of entry.routes) {
-        let bundle = (await projectFormationBundle(entry.civ, route, catalog))!;
+        let bundle = (await projectFormationBundle(entry.civ, route, CORE_CATALOG))!;
         const requiredUnlockIds = bundle.batch.evaluation.requiredUnlocks.map((u) => u.techId);
         if (requiredUnlockIds.length > 0) {
-          bundle = (await projectFormationBundle(entry.civ, route, catalog, {
+          bundle = (await projectFormationBundle(entry.civ, route, CORE_CATALOG, {
             batchQuery: { kind: 'valid', values: { total: 30, hasExplicitTotal: false, unlockTechIds: requiredUnlockIds } },
           }))!;
         }
@@ -446,8 +249,7 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
         const duelParams = new URL(`https://test.local${desc.duelHref}`).searchParams;
         expect(duelParams.has('mb'), `${route.id} omits mb`).toBe(false);
         const decodedDuel = decodeMixedDuel(duelParams);
-        expect(decodedDuel.errors, route.id).toEqual([]);
-        expect(decodedDuel.bPending, route.id).toBe(true);
+        expect([decodedDuel.errors, decodedDuel.bPending], route.id).toEqual([[], true]);
 
         const defaultUnits = [...new Set([...route.units.core, ...(route.units.choices?.[0] ?? [])])];
         if (defaultUnits.includes(331)) {
@@ -457,122 +259,63 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
           expect(bundle.batch.duel.aFieldRows.map((r) => r.unitId), route.id).not.toContain(331);
           expect(bundle.batch.production.rowSites.map((r) => r.unitId), route.id).toContain(331);
         } else {
-          expect(bundle.batch.duel.trebuchetExcluded, route.id).toBe(false);
-          expect(desc.trebuchetNote, route.id).toBeNull();
+          expect([bundle.batch.duel.trebuchetExcluded, desc.trebuchetNote], route.id).toEqual([false, null]);
         }
       }
     }
     expect(trebuchetRoutes.sort()).toEqual([
-      'china-cavalier-chu-ko-nu',
-      'china-chu-ko-nu',
-      'china-fire-lancer-tower',
-      'incas-kamayuk-arbalester-trebuchet',
-      'incas-kamayuk-ranged-trebuchet',
-      'japanese-halberdier-hca-trebuchet',
-      'japanese-samurai-light-cavalry',
-      'magyars-huszar-hca',
-      'magyars-paladin-hca-trebuchet',
-      'saxons-retainer-tower',
-      'sicilians-serjeant-light-cavalry',
+      'china-cavalier-chu-ko-nu', 'china-chu-ko-nu', 'china-fire-lancer-tower', 'incas-kamayuk-arbalester-trebuchet',
+      'incas-kamayuk-ranged-trebuchet', 'japanese-halberdier-hca-trebuchet', 'japanese-samurai-light-cavalry',
+      'magyars-huszar-hca', 'magyars-paladin-hca-trebuchet', 'saxons-retainer-tower', 'sicilians-serjeant-light-cavalry',
     ]);
   }, 30000);
 
-  it('rejects unmodeled single-unit fixture and cross-age partial fixture without crashing', async () => {
-    const catalog = { core: CORE, trees };
-
-    // Single-unit unmodeled route (Monk 125)
-    const monkRoute: CivFormationRoute = {
-      id: 'fixture-monk-only',
-      title: '僧侣夹具',
-      age: 3,
-      units: { core: [125] },
-      weakness: '测试短板',
-    };
-    const monkBundle = (await projectFormationBundle('Aztecs', monkRoute, catalog))!;
-    const monkActions = describeBatchFormationActions(monkBundle.batch);
+  it('rejects unmodeled single-unit fixture, cross-age partial fixture & locks Armenians choice-1 fixture', async () => {
+    const monkRoute: CivFormationRoute = { id: 'fixture-monk-only', title: '僧侣夹具', age: 3, units: { core: [125] }, weakness: '测试短板' };
+    const monkActions = describeBatchFormationActions((await projectFormationBundle('Aztecs', monkRoute, CORE_CATALOG))!.batch);
     expect(monkActions.duelHref).toBeUndefined();
     expect(monkActions.duelBlockedReason).toContain('战斗模型不支持');
     expect(monkActions.productionHref).toBeTruthy();
 
-    // Partial support: one available Feudal unit (4 Archer) + one Imperial-only unit (569 Paladin)
-    const partialRoute: CivFormationRoute = {
-      id: 'fixture-partial-age',
-      title: '部分时代可用夹具',
-      age: 2,
-      units: { core: [4, 569] },
-      weakness: '测试短板',
-    };
-    const partialBundle = (await projectFormationBundle('Franks', partialRoute, catalog))!;
+    const partialRoute: CivFormationRoute = { id: 'fixture-partial-age', title: '部分时代可用夹具', age: 2, units: { core: [4, 569] }, weakness: '测试短板' };
+    const partialBundle = (await projectFormationBundle('Franks', partialRoute, CORE_CATALOG))!;
     const partialActions = describeBatchFormationActions(partialBundle.batch);
-    expect(partialBundle.view.unavailable).toBe(true);
-    expect(partialBundle.view.readiness.status).toBe('unavailable');
-    expect(partialBundle.batch.evaluation.pricingStatus).toBe('unavailable');
-    expect(partialActions.duelHref).toBeUndefined();
-    expect(partialActions.canOpenProductionModal).toBe(false);
-    expect(partialActions.productionHref).toBeUndefined();
-  });
+    expect([partialBundle.view.unavailable, partialBundle.view.readiness.status, partialBundle.batch.evaluation.pricingStatus]).toEqual([true, 'unavailable', 'unavailable']);
+    expect([partialActions.duelHref, partialActions.canOpenProductionModal, partialActions.productionHref]).toEqual([undefined, false, undefined]);
 
-  it('locks Armenians choice-1 default projection fixture (1802 + 359, excluding 567)', async () => {
-    const catalog = { core: CORE, trees };
-    const fixtureRoute: CivFormationRoute = {
-      id: 'armenians-composite-bowman-infantry',
-      title: '复合弓手配步兵',
-      age: 4,
-      units: { core: [1802], choices: [[359], [567]] },
-      weakness: '测试夹具短板',
-    };
-    const [view] = await projectFormationRoutes('Armenians', [fixtureRoute], catalog);
+    const fixtureRoute: CivFormationRoute = { id: 'armenians-composite-bowman-infantry', title: '复合弓手配步兵', age: 4, units: { core: [1802], choices: [[359], [567]] }, weakness: '测试夹具短板' };
+    const [view] = await projectFormationRoutes('Armenians', [fixtureRoute], CORE_CATALOG);
     expect(view!.unavailable).toBe(false);
     expect(view!.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
-
-    const duelParams = new URL(`https://test.local${view!.duelHref}`).searchParams;
-    const decodedDuel = decodeMixedDuel(duelParams);
-    expect(decodedDuel.errors).toEqual([]);
-    expect(decodedDuel.input.a.rows).toEqual([
-      { uid: '1802', qty: '10' },
-      { uid: '359', qty: '10' },
-    ]);
-
+    const decodedDuel = decodeMixedDuel(new URL(`https://test.local${view!.duelHref}`).searchParams);
+    expect([decodedDuel.errors, decodedDuel.input.a.rows]).toEqual([[], [{ uid: '1802', qty: '10' }, { uid: '359', qty: '10' }]]);
     const decodedProd = decodeProduction(new URL(`https://test.local${view!.productionHref}`).search);
-    expect(decodedProd.errors).toEqual([]);
-    expect(decodedProd.config.rows).toEqual([
-      { unit: 1802, building: 82, count: '1' },
-      { unit: 359, building: 12, count: '1' },
-    ]);
+    expect([decodedProd.errors, decodedProd.config.rows]).toEqual([[], [{ unit: 1802, building: 82, count: '1' }, { unit: 359, building: 12, count: '1' }]]);
     expect(decodedDuel.input.a.rows.map((r) => r.uid)).not.toContain('567');
     expect(decodedProd.config.rows.map((r) => r.unit)).not.toContain(567);
   });
 
   it('derives automatic continuation ledgers and preserves validated explicit assumptions', async () => {
-    const catalog = { core: CORE, trees };
-    const annotated = civFormationContent.flatMap((entry) => entry.routes).filter((route) => Object.hasOwn(route, 'priorTechs'));
-    expect(annotated).toHaveLength(17);
-
-    const chinaRoute = findFormationRoute('Chinese', 'china-arbalest-zero-castle')!;
-    expect((await projectFormationRoute('Chinese', chinaRoute, catalog, { pick: '359' }))?.readiness.continuation).toEqual({
-      priorLabels: ['弩手'],
-      remainingCost: { Food: 773.5, Gold: 884 },
-    });
+    expect(civFormationContent.flatMap((entry) => entry.routes).filter((route) => Object.hasOwn(route, 'priorTechs'))).toHaveLength(17);
+    const china = await projectFormationRoute('Chinese', findFormationRoute('Chinese', 'china-arbalest-zero-castle')!, CORE_CATALOG, { pick: '359' });
+    expect(china?.readiness.continuation).toEqual({ priorLabels: ['弩手'], remainingCost: { Food: 773.5, Gold: 884 } });
 
     const vikingsRoute = findFormationRoute('Vikings', 'vikings-bogsveigar-arbalest-pikeman')!;
-    const vikings = await projectFormationRoute('Vikings', vikingsRoute, catalog);
+    const vikings = await projectFormationRoute('Vikings', vikingsRoute, CORE_CATALOG);
     expect(vikings?.readiness.continuation).toEqual({ priorLabels: ['弩手'], remainingCost: { Food: 610, Gold: 440 } });
     expect(vikings?.readiness.upgradeContinuationNote).toBe('若已完成弩手升级，还需 610 食物 440 黄金。');
-    expect((await projectFormationRoute('Vikings', vikingsRoute, catalog, { pick: '567' }))?.readiness.continuation).toEqual({
-      priorLabels: ['弩手', '长剑士'],
-      remainingCost: { Food: 1300, Gold: 800 },
+    expect((await projectFormationRoute('Vikings', vikingsRoute, CORE_CATALOG, { pick: '567' }))?.readiness.continuation).toEqual({
+      priorLabels: ['弩手', '长剑士'], remainingCost: { Food: 1300, Gold: 800 },
     });
 
-    const spanishRoute = findFormationRoute('Spanish', 'paladin-skirmisher')!;
-    const spanish = await projectFormationRoute('Spanish', spanishRoute, catalog);
+    const spanish = await projectFormationRoute('Spanish', findFormationRoute('Spanish', 'paladin-skirmisher')!, CORE_CATALOG);
     expect(spanish?.readiness.continuation).toEqual({ priorLabels: ['重装骑士'], remainingCost: { Food: 1300, Wood: 230, Gold: 880 } });
 
     const saxonsRoute = findFormationRoute('Saxons', 'saxons-mounted-crossbow-field')!;
-    expect((await projectFormationRoute('Saxons', saxonsRoute, catalog))?.readiness.continuation).toBeNull();
-    expect((await projectFormationRoute('Saxons', saxonsRoute, catalog, { pick: '2704' }))?.readiness.continuation).toBeNull();
-    expect((await projectFormationRoute('Saxons', saxonsRoute, catalog, { pick: '492' }))?.readiness.continuation).toEqual({
-      priorLabels: ['弩手'],
-      remainingCost: { Food: 450, Gold: 350 },
+    expect((await projectFormationRoute('Saxons', saxonsRoute, CORE_CATALOG))?.readiness.continuation).toBeNull();
+    expect((await projectFormationRoute('Saxons', saxonsRoute, CORE_CATALOG, { pick: '2704' }))?.readiness.continuation).toBeNull();
+    expect((await projectFormationRoute('Saxons', saxonsRoute, CORE_CATALOG, { pick: '492' }))?.readiness.continuation).toEqual({
+      priorLabels: ['弩手'], remainingCost: { Food: 450, Gold: 350 },
     });
   });
 });
