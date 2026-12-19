@@ -2,10 +2,9 @@
 import { useMemo, type Ref, type RefObject } from 'react';
 import type { DuelCapPatch } from '../../../domain/duelCapCompare';
 import type { Mode } from '../../../domain/duelState';
-import { formatHp } from '../../../domain/hpFormat';
 import type { SimContext } from '../../../domain/simulator';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
-import { formatMountedShort, formatShareGroupAlive, mountedAliveOf } from '../logic/dismountFormat';
+import { formatMountedShort, formatShareGroupAlive } from '../logic/dismountFormat';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { standingOpeningDelta } from '../logic/duelKiteView';
 import { duelOutcomeTitle } from '../logic/duelOutcomeCopy';
@@ -22,7 +21,7 @@ import { DamageBreakdown } from './DamageBreakdown';
 import { DuelAnalysisLinks } from './DuelAnalysisLinks';
 import { GroupFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
-import { DuelOutcomeHeader } from './DuelOutcomeHeader';
+import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
 import { DuelComputeMsNote, DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { GroupTimeline } from './DuelTimeline';
@@ -81,7 +80,7 @@ export function Group({
   const disengagedAt = s ? (sim!.kiteSummary.disengagedAt ?? s.duration) : (fbGroup?.contact.kite?.disengagedAt ?? fbGroup?.duration ?? 0);
   const aAlive = s ? s.a.total.alive : fbGroup!.aAlive, bAlive = s ? s.b.total.alive : fbGroup!.bAlive;
   const hasAnyDis = Boolean(s && (s.a.total.dismountedAlive > 0 || s.b.total.dismountedAlive > 0));
-  const winnerTotals = s ? (s.winner === 'b' ? s.b.total : s.a.total) : null;
+  const winnerTotals = s && (s.winner === 'a' || s.winner === 'b') ? s[s.winner].total : null;
   const shareMode = s ? 'sim2d' : outcome.engineKind === 'analytic-fallback' ? 'analytic-fallback' : 'static-fallback';
   const shareStats: [string, string | number][] = s
     ? [[shareDurationLabel(s.status, 'sim2d'), `${formatGameSeconds(s.duration)} 游戏秒`], ['A 存活', formatShareGroupAlive(s.a.total.alive, s.a.total.dismountedAlive)], ['B 存活', formatShareGroupAlive(s.b.total.alive, s.b.total.dismountedAlive)]]
@@ -89,20 +88,14 @@ export function Group({
 
   return (
     <div id="duel-res" className="posbox" ref={resultElRef}>
-      {s && winnerTotals ? (
+      {s ? (
         <DuelOutcomeHeader
           title={duelOutcomeTitle(s.status, s.winner, (s.winner === 'a' ? A : B).u.zh)} model="2D 逐单位仿真" tone={summary.winner} neutral={s.status !== 'win'}
           headingRef={headingRef} onBackToConfig={onBackToConfig}
-          durationText={<>含接近 <span className="num nw">{formatGameSeconds(s.duration)}</span> 游戏秒</>}
+          durationText={<>含接近 <span className="num nw">{formatGameSeconds(s.duration)} 游戏秒</span></>}
           primaryMetric={
-            s.status === 'win' ? (
-              <>
-                <strong className="num nw">终局存活 {winnerTotals.alive} / {winnerTotals.initial}</strong>
-                <small>
-                  终局生命 <span className="num nw">{formatHp(winnerTotals.hp)}</span>
-                  {winnerTotals.dismountedAlive > 0 ? ` · ${mountedAliveOf(winnerTotals.alive, winnerTotals.dismountedAlive)} 骑乘 + ${winnerTotals.dismountedAlive} 下马` : ''}
-                </small>
-              </>
+            s.status === 'win' && winnerTotals ? (
+              <FinalMetric kind="group" {...winnerTotals} />
             ) : (
               <><strong className="num nw">A 余 {s.a.total.alive} · B 余 {s.b.total.alive}</strong><small>停止时存活读数</small></>
             )
