@@ -1,6 +1,6 @@
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from './radioKeyboard';
-import '../ranged-kite.css';
+import '../duel-extras.css';
 
 export interface RangedModeToggleProps {
   side: 'a' | 'b';

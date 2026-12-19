@@ -7,7 +7,7 @@ import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
 import { Icon } from '../../../shared/ui/Icon';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { radioKeyboard } from './radioKeyboard';
-import '../battle-env.css';
+import '../duel-extras.css';
 
 export interface BattleEnvBarProps {
   readonly envView: DuelBattleEnvView;

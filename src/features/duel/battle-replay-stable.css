@@ -1,575 +1,233 @@
-/* issue 2303：单位 PK 2D 回放防垂直跳动稳定布局；选择器严格限定 #duel.pane 且不使用相邻组合符。 */
-
-/* 回放主网格：桌面左战场左控制、右战损；右栏超高由控制行余量吸收。 */
+/* 单位 PK 2D 回放防垂直跳动稳定布局；选择器严格限定 #duel.pane 且不使用相邻组合符，字号恒 >= 12px。 */
+/* —— 回放主网格：桌面左战场左控制、右战损；右栏超高由控制行余量吸收 —— */
 #duel.pane .battle-replay:not(.br-fallback) {
-  scroll-margin-top: 68px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  grid-template-areas:
-    'head head'
+  scroll-margin-top: 68px; display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-areas: 'head head'
     'stage sides'
     'playback sides'
     'details details'
     'retry retry'
     'note note';
-  grid-template-rows: max-content max-content minmax(max-content, 1fr) max-content max-content max-content;
-  column-gap: 24px;
-  align-items: start;
+  grid-template-rows: max-content max-content minmax(max-content, 1fr) max-content max-content max-content; column-gap: 24px; align-items: start;
   align-content: start;
 }
-#duel.pane .battle-replay:not(.br-fallback) > .br-head {
-  grid-area: head;
-}
-#duel.pane .battle-replay:not(.br-fallback) > .br-stage-wrap {
-  grid-area: stage;
-}
-#duel.pane .battle-replay:not(.br-fallback) > .br-sides {
-  grid-area: sides;
-}
-#duel.pane .battle-replay:not(.br-fallback) > .br-playback {
-  grid-area: playback;
-}
-#duel.pane .battle-replay:not(.br-fallback) > .br-details-toggle {
-  grid-area: details;
-}
-#duel.pane .battle-replay:not(.br-fallback) > .br-retry-wrap {
-  grid-area: retry;
-}
-#duel.pane .battle-replay:not(.br-fallback) > .br-note {
-  grid-area: note;
-}
-
-/* 顶部状态栏：桌面单行、窄屏两行；行内不因文案或数字位数换行。 */
+#duel.pane .battle-replay:not(.br-fallback) > .br-head { grid-area: head; }
+#duel.pane .battle-replay:not(.br-fallback) > .br-stage-wrap { grid-area: stage; }
+#duel.pane .battle-replay:not(.br-fallback) > .br-sides { grid-area: sides; }
+#duel.pane .battle-replay:not(.br-fallback) > .br-playback { grid-area: playback; }
+#duel.pane .battle-replay:not(.br-fallback) > .br-details-toggle { grid-area: details; }
+#duel.pane .battle-replay:not(.br-fallback) > .br-retry-wrap { grid-area: retry; }
+#duel.pane .battle-replay:not(.br-fallback) > .br-note { grid-area: note; }
+/* —— 顶部状态栏：桌面单行、窄屏两行；行内不因文案或数字位数换行 —— */
 #duel.pane .battle-replay:not(.br-fallback) .br-head {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  min-width: 0;
-  margin-bottom: var(--space-3);
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; margin-bottom: var(--space-3);
 }
-#duel.pane .battle-replay:not(.br-fallback) .br-head-left,
-#duel.pane .battle-replay:not(.br-fallback) .br-meta {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  min-width: 0;
-  white-space: nowrap;
+#duel.pane .battle-replay:not(.br-fallback) .br-head-left, #duel.pane .battle-replay:not(.br-fallback) .br-meta {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; white-space: nowrap;
 }
-#duel.pane .battle-replay:not(.br-fallback) .br-head-left {
-  gap: 8px;
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-meta {
-  gap: 8px;
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-head-left > *,
-#duel.pane .battle-replay:not(.br-fallback) .br-meta > * {
+#duel.pane .battle-replay:not(.br-fallback) .br-head-left > *, #duel.pane .battle-replay:not(.br-fallback) .br-meta > *,
+#duel.pane .battle-replay:not(.br-fallback) .br-phase, #duel.pane .battle-replay:not(.br-fallback) .br-time-pill {
   flex: 0 0 auto;
 }
-#duel.pane .battle-replay:not(.br-fallback) .duel-replay-title,
-#duel.pane .battle-replay:not(.br-fallback) .br-phase,
-#duel.pane .battle-replay:not(.br-fallback) .br-pill,
-#duel.pane .battle-replay:not(.br-fallback) .br-range-toggle {
+#duel.pane .battle-replay:not(.br-fallback) .duel-replay-title, #duel.pane .battle-replay:not(.br-fallback) .br-phase,
+#duel.pane .battle-replay:not(.br-fallback) .br-pill, #duel.pane .battle-replay:not(.br-fallback) .br-range-toggle {
   white-space: nowrap;
 }
-#duel.pane .battle-replay:not(.br-fallback) .br-phase {
-  flex: 0 0 auto;
+#duel.pane .battle-replay:not(.br-fallback) [data-t='replay-time'], #duel.pane .battle-replay:not(.br-fallback) [data-t='replay-duration'] {
+  display: inline-block; box-sizing: border-box; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-#duel.pane .battle-replay:not(.br-fallback) .br-time-pill {
-  flex: 0 0 auto;
+#duel.pane .battle-replay:not(.br-fallback) [data-t='replay-time'] { text-align: right; }
+/* —— 战损侧栏与卡头：名称区固定，下马行自首帧预留 —— */
+#duel.pane .battle-replay:not(.br-fallback) .br-sides, #duel.pane .battle-replay:not(.br-fallback) .br-sides.ds-grid-2 {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; margin-top: 0;
 }
-#duel.pane .battle-replay:not(.br-fallback) [data-t='replay-time'] {
-  display: inline-block;
-  box-sizing: border-box;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-#duel.pane .battle-replay:not(.br-fallback) [data-t='replay-duration'] {
-  display: inline-block;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* 战损侧栏与卡头：名称区固定，读数列固定；下马行按兵种能力从首帧预留。 */
-#duel.pane .battle-replay:not(.br-fallback) .br-sides,
-#duel.pane .battle-replay:not(.br-fallback) .br-sides.ds-grid-2 {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  min-width: 0;
-  margin-top: 0;
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-loss-rule {
-  grid-column: 1 / -1;
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-side-card {
-  min-width: 0;
-}
+#duel.pane .battle-replay:not(.br-fallback) .br-loss-rule { grid-column: 1 / -1; }
+#duel.pane .battle-replay:not(.br-fallback) .br-side-card { min-width: 0; }
 #duel.pane .battle-replay:not(.br-fallback) .br-side-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 2px;
-  margin-bottom: var(--space-2);
+  display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 2px; margin-bottom: var(--space-2);
 }
-#duel.pane .battle-replay:not(.br-fallback) .br-side-title {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-side-title > span:last-child {
-  flex: 1 1 0;
-  min-width: 0;
-}
+#duel.pane .battle-replay:not(.br-fallback) .br-side-title { display: flex; flex-wrap: nowrap; align-items: center; min-width: 0; overflow-wrap: break-word; }
+#duel.pane .battle-replay:not(.br-fallback) .br-side-title > span:last-child { flex: 1 1 0; min-width: 0; }
 #duel.pane .battle-replay:not(.br-fallback) .br-side-val {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: flex-start;
-  min-width: 0;
-  white-space: nowrap;
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; min-width: 0; white-space: nowrap;
 }
 #duel.pane .battle-replay:not(.br-fallback) .br-side-dismount-row {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  min-height: 26px;
-  line-height: 1.2;
-  white-space: nowrap;
+  grid-column: 1 / -1; display: flex; align-items: center; min-height: 26px; line-height: 1.2; white-space: nowrap;
 }
-
-/* 关键节点：整局定版，不随当前可见节点文案临时改行。 */
-#duel.pane .battle-replay:not(.br-fallback) .br-playback {
-  min-width: 0;
-  align-self: start;
-}
+/* —— 关键节点与播放控制：整局定版不随可见节点改行 —— */
+#duel.pane .battle-replay:not(.br-fallback) .br-playback { min-width: 0; align-self: start; }
 #duel.pane .battle-replay:not(.br-fallback) .br-markers {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(68px, auto);
-  align-items: stretch;
-  gap: 6px;
-  max-width: 100%;
-  margin-top: var(--space-3);
-  padding-bottom: 0;
-  overflow: visible;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(68px, auto); align-items: stretch; gap: 6px; max-width: 100%; margin-top: var(--space-3);
+  padding-bottom: 0; overflow: visible;
 }
-#duel.pane .battle-replay:not(.br-fallback) .br-marker-list {
-  display: grid;
-  align-items: stretch;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-total-ge4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-count-1 {
-  grid-template-columns: minmax(0, 1fr);
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-count-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-count-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
+#duel.pane .battle-replay:not(.br-fallback) .br-marker-list { display: grid; align-items: stretch; gap: 6px; min-width: 0; max-width: 100%; }
+#duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-total-ge4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-count-1 { grid-template-columns: minmax(0, 1fr); }
+#duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-count-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-count-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#duel.pane .battle-replay:not(.br-fallback) .br-marker-list.has-building-collapsed { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #duel.pane .battle-replay:not(.br-fallback) .br-marker {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  min-width: 0;
-  min-height: 46px;
-  padding: 5px 8px;
-  line-height: 1.2;
-  text-align: center;
-  white-space: normal;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; min-height: 46px; padding: 5px 8px;
+  line-height: 1.2; text-align: center; white-space: normal;
 }
-#duel.pane .battle-replay:not(.br-fallback) .br-marker-label {
-  max-width: 100%;
-  overflow-wrap: break-word;
+#duel.pane .battle-replay:not(.br-fallback) .br-marker-label { max-width: 100%; overflow-wrap: break-word; }
+#duel.pane .battle-replay:not(.br-fallback) .br-marker-time, #duel.pane .battle-replay:not(.br-fallback) .br-marker-event-time {
+  display: block; max-width: 100%; margin-left: 0; line-height: 1.2; white-space: nowrap;
 }
-#duel.pane .battle-replay:not(.br-fallback) .br-marker-time,
-#duel.pane .battle-replay:not(.br-fallback) .br-marker-event-time {
-  display: block;
-  max-width: 100%;
-  margin-left: 0;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-marker-more {
-  align-self: center;
-  min-width: 68px;
-  min-height: 46px;
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-current-node {
-  min-height: 1.25em;
-  margin: 4px 0;
-  font-size: var(--fs-sm);
-  line-height: 1.25;
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-scrubber {
-  margin-top: var(--space-2);
-}
-#duel.pane .battle-replay:not(.br-fallback) .br-range {
-  min-height: 46px;
-}
+#duel.pane .battle-replay:not(.br-fallback) .br-marker-more { align-self: center; min-width: 68px; min-height: 46px; }
+#duel.pane .battle-replay:not(.br-fallback) .br-current-node { min-height: 1.25em; margin: 4px 0; font-size: var(--fs-sm); line-height: 1.25; }
+#duel.pane .battle-replay:not(.br-fallback) .br-scrubber { margin-top: var(--space-2); }
+#duel.pane .battle-replay:not(.br-fallback) .br-range { min-height: 46px; }
 #duel.pane .battle-replay:not(.br-fallback) .br-controls {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: var(--space-2);
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: var(--space-2);
 }
-#duel.pane .battle-replay:not(.br-fallback) .br-actions {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-}
+#duel.pane .battle-replay:not(.br-fallback) .br-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 #duel.pane .battle-replay:not(.br-fallback) .br-cleared-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 4px 0 0;
-  padding: 4px 0 0;
-  border-top: 1px solid var(--color-line);
+  display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid var(--color-line);
 }
-
+/* —— 宽屏与平板稳定网格 —— */
 @media (min-width: 1111px) {
   #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-total-ge4:not(.has-building-collapsed) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr);
   }
 }
-
 @media (min-width: 721px) {
-  #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-count-2 {
-    grid-template-columns: repeat(2, minmax(184px, 1fr));
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-count-3 {
-    grid-template-columns: minmax(0, 1fr) minmax(184px, 1fr) minmax(0, 1fr);
-  }
+  #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-count-2 { grid-template-columns: repeat(2, minmax(184px, 1fr)); }
+  #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-count-3 { grid-template-columns: minmax(0, 1fr) minmax(184px, 1fr) minmax(0, 1fr); }
   #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.has-building-collapsed .br-marker,
   #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.has-event-note .br-marker {
     min-height: 56px;
   }
 }
-
 @media (max-width: 1110px) {
-  #duel.pane .battle-replay:not(.br-fallback) {
-    grid-template-columns: minmax(0, 1fr) 282px;
-    column-gap: 18px;
-  }
+  #duel.pane .battle-replay:not(.br-fallback) { grid-template-columns: minmax(0, 1fr) 282px; column-gap: 18px; }
 }
-
-/* 721–960 单栏平板：战场后直接接播放控制，战损及动态块全部在控制下方。 */
-@media (min-width: 721px) and (max-width: 960px) {
-  #duel.pane .battle-replay:not(.br-fallback) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'head'
-      'stage'
-      'playback'
-      'sides'
-      'details'
-      'retry'
-      'note';
-    grid-template-rows: repeat(6, max-content);
-    row-gap: var(--space-3);
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-sides,
-  #duel.pane .battle-replay:not(.br-fallback) .br-sides.ds-grid-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-side-head {
-    grid-template-columns: minmax(0, 1fr) 10em;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-side-val {
-    justify-content: flex-end;
-  }
-}
-
-/* 节点在 721–1110 固定 2×2；建筑倒塌局在全部宽度固定 2×2。 */
 @media (min-width: 721px) and (max-width: 1110px) {
-  #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-total-ge4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-total-ge4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-#duel.pane .battle-replay:not(.br-fallback) .br-marker-list.has-building-collapsed {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* ≤960 顶部两行分区；行内不换行，时间槽按终局时长预留。 */
 @media (max-width: 960px) {
   #duel.pane .battle-replay:not(.br-fallback) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'head'
-      'stage'
-      'sides'
-      'playback'
-      'details'
-      'retry'
-      'note';
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'stage' 'sides' 'playback' 'details' 'retry' 'note';
     grid-template-rows: repeat(6, max-content);
   }
-  #duel.pane .battle-replay:not(.br-fallback) .br-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    margin-bottom: 0;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-head-left,
-  #duel.pane .battle-replay:not(.br-fallback) .br-meta {
-    width: 100%;
-    min-width: 0;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-time-pill {
-    margin-left: auto;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-sides,
-  #duel.pane .battle-replay:not(.br-fallback) .br-sides.ds-grid-2 {
-    margin-top: 0;
-  }
+  #duel.pane .battle-replay:not(.br-fallback) .br-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 0; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-head-left, #duel.pane .battle-replay:not(.br-fallback) .br-meta { width: 100%; min-width: 0; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-time-pill { margin-left: auto; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-sides, #duel.pane .battle-replay:not(.br-fallback) .br-sides.ds-grid-2 { margin-top: 0; }
 }
-
 @media (min-width: 721px) and (max-width: 960px) {
-  #duel.pane .battle-replay:not(.br-fallback) {
-    grid-template-areas:
-      'head'
-      'stage'
-      'playback'
-      'sides'
-      'details'
-      'retry'
-      'note';
+  #duel.pane .battle-replay:not(.br-fallback) { grid-template-areas: 'head' 'stage' 'playback' 'sides' 'details' 'retry' 'note'; row-gap: var(--space-3); }
+  #duel.pane .battle-replay:not(.br-fallback) .br-sides, #duel.pane .battle-replay:not(.br-fallback) .br-sides.ds-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  #duel.pane .battle-replay:not(.br-fallback) .br-side-head { grid-template-columns: minmax(0, 1fr) 10em; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-side-val { justify-content: flex-end; }
 }
-
 @media (min-width: 541px) and (max-width: 720px) {
-  #duel.pane .battle-replay:not(.br-fallback) {
-    row-gap: var(--space-3);
-  }
+  #duel.pane .battle-replay:not(.br-fallback) { row-gap: var(--space-3); }
 }
-
-/* ≤720 手机顺序：状态、战场、紧凑战损、播放控制、明细入口。 */
+/* —— <=720 移动端紧凑战损、折叠明细与播放控件 —— */
 @media (max-width: 720px) {
   #duel.pane .battle-replay:not(.br-fallback) {
-    row-gap: 4px;
-    max-width: none;
-    margin-block: 4px var(--space-3);
-    margin-inline: calc(0px - var(--space-4));
-    padding: 6px 8px;
-    border-inline: 0;
+    row-gap: 4px; max-width: none; margin-block: 4px var(--space-3); margin-inline: calc(0px - var(--space-4)); padding: 6px 8px; border-inline: 0;
     border-radius: 0;
   }
-  #duel.pane .battle-replay:not(.br-fallback) .br-head {
-    gap: 2px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .duel-replay-title {
-    font-size: 13px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-phase,
-  #duel.pane .battle-replay:not(.br-fallback) .br-pill {
-    font-size: var(--fs-xs);
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-sides,
-  #duel.pane .battle-replay:not(.br-fallback) .br-sides.ds-grid-2 {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-side-card {
-    padding: 3px 6px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-side-head {
-    grid-template-columns: minmax(0, 1fr) 9.5em;
-    gap: 1px 4px;
-    margin-bottom: 1px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-side-val {
-    justify-content: flex-end;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-live-grid {
-    grid-template-columns: minmax(0, 41fr) minmax(0, 87fr) minmax(0, 72fr);
-    gap: 3px;
-    margin-bottom: 0;
-  }
-  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-cell {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    grid-template-rows: 1.2em 1.2em;
-    column-gap: 2px;
-    row-gap: 1px;
-    align-items: baseline;
-    padding: 1px 3px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-cell dt {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    font-size: 12px;
-    line-height: 1.2;
-    white-space: nowrap;
-  }
-  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-cell dd {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.2;
-  }
-  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-val {
-    grid-column: 1;
-    grid-row: 2;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.2;
-  }
-  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-sub {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: end;
-    text-align: right;
-    font-size: 12px;
-    line-height: 1.2;
-  }
-  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-cell dd.br-live-sub:not(:nth-of-type(2)) {
+  #duel.pane .battle-replay:not(.br-fallback) .br-head { gap: 2px; }
+  #duel.pane .battle-replay:not(.br-fallback) .duel-replay-title { font-size: 13px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-phase, #duel.pane .battle-replay:not(.br-fallback) .br-pill { padding: 2px 7px; font-size: var(--fs-xs); }
+  #duel.pane .battle-replay:not(.br-fallback) .br-stage-wrap { padding: 3px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-meta { gap: 4px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-details-toggle { display: inline-flex; margin-top: 0; }
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-legend,
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-range-toggle,
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-loss-rule,
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-facts,
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-bldg-rows,
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-mix-rows,
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-loss-breakdown, #duel.pane .battle-replay:not(.br-fallback) .br-bar,
+  #duel.pane .battle-replay:not(.br-fallback) .br-ticks {
     display: none;
   }
-  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-live-cell {
+  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-legend, #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-loss-rule,
+  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-facts, #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-loss-breakdown {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    padding: 5px 6px;
   }
-  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-live-cell dd.br-live-sub:not(:nth-of-type(2)) {
-    display: block;
+  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-range-toggle { display: inline-flex; }
+  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-bldg-rows, #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-mix-rows {
+    display: grid;
   }
-  #duel.pane .battle-replay:not(.br-fallback) .br-markers {
-    gap: 4px;
-    margin-top: 2px;
+  #duel.pane .battle-replay:not(.br-fallback) .br-sides, #duel.pane .battle-replay:not(.br-fallback) .br-sides.ds-grid-2 {
+    grid-template-columns: minmax(0, 1fr); gap: 4px;
   }
-  #duel.pane .battle-replay:not(.br-fallback) .br-marker-list {
-    gap: 4px;
+  #duel.pane .battle-replay:not(.br-fallback) .br-side-card { padding: 3px 6px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-side-head { grid-template-columns: minmax(0, 1fr) 9.5em; gap: 1px 4px; margin-bottom: 1px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-side-title, #duel.pane .battle-replay:not(.br-fallback) .br-side-val { font-size: var(--fs-xs); }
+  #duel.pane .battle-replay:not(.br-fallback) .br-side-title img { width: 16px; height: 16px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-side-badge { min-width: 18px; height: 18px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-side-val { justify-content: flex-end; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-live-grid { grid-template-columns: minmax(0, 41fr) minmax(0, 87fr) minmax(0, 72fr); gap: 3px; margin-bottom: 0; }
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-cell {
+    display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: 1.2em 1.2em; column-gap: 2px; row-gap: 1px;
+    align-items: baseline; padding: 1px 3px;
   }
-  #duel.pane .battle-replay:not(.br-fallback) .br-marker {
-    min-height: 46px;
-    padding: 4px 7px;
-    font-size: 12px;
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-cell dt {
+    grid-column: 1 / -1; grid-row: 1; font-size: 12px; line-height: 1.2; white-space: nowrap;
   }
-  #duel.pane .battle-replay:not(.br-fallback) .br-marker .br-marker-time,
-  #duel.pane .battle-replay:not(.br-fallback) .br-marker .br-marker-event-time {
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-cell dd { margin: 0; font-size: 12px; line-height: 1.2; }
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-val {
+    grid-column: 1; grid-row: 2; font-size: 12px; font-weight: 700; line-height: 1.2;
+  }
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-sub {
+    grid-column: 2; grid-row: 2; justify-self: end; text-align: right; font-size: 12px; line-height: 1.2;
+  }
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-cell dd.br-live-sub:not(:nth-of-type(2)) { display: none; }
+  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-live-cell {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 5px 6px;
+  }
+  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-live-cell dd.br-live-sub:not(:nth-of-type(2)) { display: block; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-markers, #duel.pane .battle-replay:not(.br-fallback) .br-marker-list { gap: 4px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-markers { margin-top: 2px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-marker { min-height: 46px; padding: 4px 6px; font-size: 12px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-marker .br-marker-time, #duel.pane .battle-replay:not(.br-fallback) .br-marker .br-marker-event-time {
     display: none;
   }
   #duel.pane .battle-replay:not(.br-fallback) .br-current-node {
-    margin: 2px 0;
-    font-size: var(--fs-xs);
-    font-weight: 650;
-    line-height: 1.25;
+    margin: 2px 0; color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 650; line-height: 1.25;
   }
-  #duel.pane .battle-replay:not(.br-fallback) .br-scrubber {
-    margin-top: 0;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-controls {
-    gap: 4px;
-    margin-top: 0;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-actions {
-    gap: 4px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-btn {
-    padding: 0 9px;
-    font-size: 12px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-speed {
-    width: auto;
-    flex: none;
-    justify-content: flex-start;
-    gap: 2px;
-    padding: 2px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-speed button {
-    flex: 0 0 44px;
-    padding: 0 4px;
-  }
+  #duel.pane .battle-replay:not(.br-fallback) .br-scrubber { margin-top: 0; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-controls, #duel.pane .battle-replay:not(.br-fallback) .br-actions { gap: 4px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-controls { margin-top: 0; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-btn { padding: 0 9px; font-size: 12px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-speed { width: auto; flex: none; justify-content: flex-start; gap: 2px; padding: 2px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-speed button { flex: 0 0 44px; padding: 0 4px; }
 }
-
-/* ≤540 节点固定 2×2；展开建筑明细后射程开关独立占第三行。 */
 @media (max-width: 540px) {
-  #duel.pane .battle-replay:not(.br-fallback) .br-head-left {
-    justify-content: space-between;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-total-ge4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-meta {
-    flex-wrap: wrap;
-  }
-  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-range-toggle {
-    order: 3;
-    flex-basis: 100%;
-    justify-content: center;
-  }
-  #duel.pane .battle-replay:not(.br-fallback).is-details-open [data-t='replay-seed-pill'] {
-    order: 1;
-  }
-  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-time-pill {
-    order: 2;
-  }
+  #duel.pane .battle-replay:not(.br-fallback) .br-head-left { justify-content: space-between; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-marker-list.is-total-ge4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-meta { flex-wrap: wrap; }
+  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-range-toggle { order: 3; flex-basis: 100%; justify-content: center; }
+  #duel.pane .battle-replay:not(.br-fallback).is-details-open [data-t='replay-seed-pill'] { order: 1; }
+  #duel.pane .battle-replay:not(.br-fallback).is-details-open .br-time-pill { order: 2; }
 }
-
 @media (min-width: 390px) and (max-width: 540px) {
-  #duel.pane .battle-replay:not(.br-fallback) .br-head-left,
-  #duel.pane .battle-replay:not(.br-fallback) .br-meta {
-    gap: 4px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-head .br-pill {
-    gap: 3px;
-    padding: 2px 6px;
-  }
+  #duel.pane .battle-replay:not(.br-fallback) .br-head-left, #duel.pane .battle-replay:not(.br-fallback) .br-meta { gap: 4px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-head .br-pill { gap: 3px; padding: 2px 6px; }
 }
-
-/* 最窄档压缩胶囊外观但不小于 12px，种子保留全文。 */
 @media (max-width: 389px) {
-  #duel.pane .battle-replay:not(.br-fallback) .br-head-left,
-  #duel.pane .battle-replay:not(.br-fallback) .br-meta {
-    gap: 2px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-head .br-phase {
-    padding: 2px 5px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-head .br-pill {
-    gap: 2px;
-    padding: 2px 1px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-head [data-t='replay-seed-pill'] {
-    padding-inline: 0;
-    border-color: transparent;
-    background: transparent;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-side-card {
-    padding-inline: 2px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback) .br-live-grid {
-    gap: 2px;
-  }
-  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-cell {
-    padding-inline: 1px;
-  }
+  #duel.pane .battle-replay:not(.br-fallback) .br-head-left, #duel.pane .battle-replay:not(.br-fallback) .br-meta { gap: 2px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-head .br-phase { padding: 2px 5px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-head .br-pill { gap: 2px; padding: 2px 1px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-head [data-t='replay-seed-pill'] { padding-inline: 0; border-color: transparent; background: transparent; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-side-card { padding-inline: 2px; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-live-grid { gap: 2px; }
+  #duel.pane .battle-replay:not(.br-fallback):not(.is-details-open) .br-live-cell { padding-inline: 1px; }
 }
-
-/* 双时间节点在易折行宽档自首帧预留两行半高。 */
+@media (max-width: 375px) {
+  #duel.pane .battle-replay:not(.br-fallback) .br-marker { padding: 4px 3px; }
+}
 @media (max-width: 600px), (min-width: 961px) and (max-width: 1110px) {
-  #duel.pane .battle-replay:not(.br-fallback) .br-current-node.has-event-reserve {
-    min-height: 2.5em;
-  }
+  #duel.pane .battle-replay:not(.br-fallback) .br-current-node.has-event-reserve { min-height: 2.5em; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  #duel.pane .battle-replay:not(.br-fallback) .br-bar-fill {
-    transition: none;
-  }
+  #duel.pane .battle-replay:not(.br-fallback) .br-bar-fill { transition: none; }
 }

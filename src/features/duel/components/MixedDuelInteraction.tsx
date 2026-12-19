@@ -1,6 +1,5 @@
-/** 混编对战交互与结果视图：动作、编辑器、提交条、结果与退出确认（由 MixedDuel 数据/引擎快照驱动）。 */
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
+/** 混编对战交互与结果视图：动作、编辑器、提交条、结果与退出确认。 */
+import { useLayoutEffect, useMemo, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
 import type { SetURLSearchParams } from 'react-router-dom';
 import { formatMixedUnitReplacedNote } from '../../../domain/duelBudget';
 import { emptyMixedDuel, encodeMixedDuel, mixedDataVersion, type MixedDuelInput } from '../../../domain/mixedDuelParams';
@@ -9,33 +8,27 @@ import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
 import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { CivArtCredit } from '../../../shared/ui/CivArtCredit';
-import { Icon } from '../../../shared/ui/Icon';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { useMixedDuelExit, type MixedExitMode } from '../hooks/useMixedDuelExit';
 import type { UseSim2dBatchController, UseSim2dRunState } from '../hooks/useSim2dEngine';
 import { patchMixedEnvInput, resolveMixedEnvFallbackKind, type DuelBattleEnvView } from '../logic/duelEnvView';
-import type { DuelSummary } from '../logic/duelSummary';
-import type { DuelStickyTone } from './DuelStickyResult';
-import {
-  setMixedRowQtySource,
-  swapDuelGroupMemory,
-  swapMixedQtyMemory,
-  type DuelModeMemory,
-} from '../logic/duelModeMemory';
 import type { MixedInvestment } from '../logic/duelInvestment';
+import { setMixedRowQtySource, swapDuelGroupMemory, swapMixedQtyMemory, type DuelModeMemory } from '../logic/duelModeMemory';
+import type { DuelSummary } from '../logic/duelSummary';
 import { swapMixedDuelInput } from '../logic/duelSwap';
 import { collectModeledSplashNames, hasJurchenFriendlyFireReduction, mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
+import type { MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import { resolveMixedSide, type MixedFieldError, type MixedSideView } from '../logic/mixedDuel';
 import { mixedObjectChangeHint, type MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
-import type { MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MIXED_ENGINE_MODEL_LABEL, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { BattleEnvBar } from './BattleEnvBar';
 import { MixedDuelSummaryCard } from './DuelComparison';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
 import { DuelPageHead } from './DuelPageHead';
-import { DuelStickyResult } from './DuelStickyResult';
+import { SwapSidesButton, useDeterministicSeedFocus } from './DuelSharedParts';
+import { DuelStickyResult, type DuelStickyTone } from './DuelStickyResult';
 import { FriendlyFireToggle } from './FriendlyFireToggle';
 import { MixedBanners, type MixedNotice } from './MixedBanners';
 import { MixedExitConfirm } from './MixedExitConfirm';
@@ -95,57 +88,14 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
 
   const nonSeedRaw = useMemo(() => encodeMixedDuel({ ...input, seed: undefined }, { omitB: bPending }).toString(), [input, bPending]);
   const pendingDetFocusRef = useRef<string | null>(null);
-  const resolvedStochasticRolls = resolvedBundle?.outcome.engineKind === 'sim2d' ? resolvedBundle.outcome.sim2d?.summary.stochasticRolls : undefined;
-  const isReadyDeterministic = resolvedStochasticRolls === 0;
-
-  useEffect(() => {
-    const pending = pendingDetFocusRef.current;
-    if (pending === null) return;
-    if (pending !== nonSeedRaw || stale || fallbackError) {
-      pendingDetFocusRef.current = null;
-      return;
-    }
-    if (!resolvedBundle) return;
-    const outcome = resolvedBundle.outcome;
-    if (outcome.engineKind !== 'sim2d' || !outcome.sim2d) {
-      pendingDetFocusRef.current = null;
-      return;
-    }
-    if (outcome.isCustomSeed || outcome.configSig !== pending) return;
-    pendingDetFocusRef.current = null;
-    if (outcome.sim2d.summary.stochasticRolls !== 0) return;
-    const detEl = document.querySelector<HTMLElement>('#duel [data-t="replay-deterministic"]');
-    if (!detEl) return;
-    const active = document.activeElement as HTMLElement | null;
-    if (!active || active === document.body || active === document.documentElement || detEl.contains(active)) {
-      detEl.focus({ preventScroll: true });
-    }
-  }, [resolvedBundle, nonSeedRaw, stale, fallbackError]);
-
-  useEffect(
-    () => () => {
-      pendingDetFocusRef.current = null;
-    },
-    [],
-  );
+  const isReadyDeterministic = resolvedBundle?.outcome.engineKind === 'sim2d' && resolvedBundle.outcome.sim2d?.summary.stochasticRolls === 0;
+  useDeterministicSeedFocus({ pendingRef: pendingDetFocusRef, expectedSig: nonSeedRaw, outcome: resolvedBundle?.outcome, readySig: nonSeedRaw, blocked: stale || Boolean(fallbackError) });
 
   const latestRawRef = useRef(raw);
   const noticeRafRef = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    latestRawRef.current = raw;
-  }, [raw]);
-  useLayoutEffect(
-    () => () => {
-      if (noticeRafRef.current !== null) cancelAnimationFrame(noticeRafRef.current);
-    },
-    [],
-  );
-  const cancelPendingNotice = () => {
-    if (noticeRafRef.current !== null) {
-      cancelAnimationFrame(noticeRafRef.current);
-      noticeRafRef.current = null;
-    }
-  };
+  useLayoutEffect(() => { latestRawRef.current = raw; }, [raw]);
+  useLayoutEffect(() => () => { if (noticeRafRef.current !== null) cancelAnimationFrame(noticeRafRef.current); }, []);
+  const cancelPendingNotice = () => { if (noticeRafRef.current !== null) { cancelAnimationFrame(noticeRafRef.current); noticeRafRef.current = null; } };
   const scheduleStatusNotice = (message: string, targetRaw: string) => {
     cancelPendingNotice();
     noticeRafRef.current = requestAnimationFrame(() => {
@@ -154,9 +104,18 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     });
   };
 
+  const commitInstantParams = (nextParams: URLSearchParams) => {
+    const nextRaw = nextParams.toString();
+    if (nextRaw === raw) return;
+    setHasRun(true);
+    setPendingSeedRaw(nextRaw);
+    setComputeSig(nextRaw);
+    lastSelfWrittenRawRef.current = nextRaw;
+    setParams(nextParams, { replace: true });
+  };
   const rememberEdit = (side?: 'a' | 'b') => {
-    const active = document.activeElement as HTMLElement | null,
-      sideHost = active?.closest('.mix-side');
+    const active = document.activeElement as HTMLElement | null;
+    const sideHost = active?.closest('.mix-side');
     const detected = side ?? (sideHost ? (sideHost.classList.contains('side-b') ? 'b' : 'a') : undefined);
     if (!detected && !active?.closest('[data-testid="mixed-duel"]')) return;
     lastEditRef.current = { side: detected ?? lastEditRef.current?.side ?? 'a', ...(active?.id ? { id: active.id } : {}) };
@@ -168,16 +127,13 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     let sanitizedNext: MixedDuelInput = opts?.preserveSeed ? next : { ...next, seed: undefined };
     if (sanitizedNext.friendlyFire === false && core && ctx) {
       try {
-        const nextA = resolveMixedSide(ctx, core, sanitizedNext.a, 'a');
-        const nextB = resolveMixedSide(ctx, core, sanitizedNext.b, 'b');
-        if (!mixedDuelHasModeledSplash(nextA, nextB)) sanitizedNext = { ...sanitizedNext, friendlyFire: undefined };
-      } catch {
-        /* ignore */
-      }
+        if (!mixedDuelHasModeledSplash(resolveMixedSide(ctx, core, sanitizedNext.a, 'a'), resolveMixedSide(ctx, core, sanitizedNext.b, 'b'))) {
+          sanitizedNext = { ...sanitizedNext, friendlyFire: undefined };
+        }
+      } catch { /* ignore */ }
     }
-    const omitB = bPending && opts?.editSide !== 'b';
-    const nextParams = encodeMixedDuel(sanitizedNext, { omitB }),
-      nextRaw = nextParams.toString();
+    const nextParams = encodeMixedDuel(sanitizedNext, { omitB: bPending && opts?.editSide !== 'b' });
+    const nextRaw = nextParams.toString();
     if (nextRaw === raw) return null;
     if (shouldRun) setHasRun(true);
     setAutoEligible(false);
@@ -187,28 +143,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     setParams(nextParams, { replace: true });
     return nextRaw;
   };
-  const updateSeed = (nextSeed: number | undefined) => {
-    if (!canCompute) return;
-    const nextParams = encodeMixedDuel({ ...input, seed: nextSeed }),
-      nextRaw = nextParams.toString();
-    if (nextRaw === raw) return;
-    setHasRun(true);
-    setPendingSeedRaw(nextRaw);
-    setComputeSig(nextRaw);
-    lastSelfWrittenRawRef.current = nextRaw;
-    setParams(nextParams, { replace: true });
-  };
-  const applyInstantToggle = (nextInput: MixedDuelInput) => {
-    if (!shouldRun) return update(nextInput, { preserveSeed: true });
-    const nextParams = encodeMixedDuel(nextInput, { omitB: bPending }),
-      nextRaw = nextParams.toString();
-    if (nextRaw === raw) return;
-    setHasRun(true);
-    setPendingSeedRaw(nextRaw);
-    setComputeSig(nextRaw);
-    lastSelfWrittenRawRef.current = nextRaw;
-    setParams(nextParams, { replace: true });
-  };
+  const updateSeed = (nextSeed: number | undefined) => { if (canCompute) commitInstantParams(encodeMixedDuel({ ...input, seed: nextSeed })); };
+  const applyInstantToggle = (nextInput: MixedDuelInput) => (shouldRun ? commitInstantParams(encodeMixedDuel(nextInput, { omitB: bPending })) : update(nextInput, { preserveSeed: true }));
   const updateFriendlyFire = (nextOn: boolean) => applyInstantToggle(nextOn ? { ...input, friendlyFire: undefined } : { ...input, friendlyFire: false });
   const focusField = (id: string) => {
     const el = document.getElementById(id);
@@ -228,8 +164,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   };
   const upgrade = () => {
     if (!legacy || !ready) return;
-    const nextParams = encodeMixedDuel({ ...input, rule: MIXED_RULE, data: DATA_VERSION }),
-      signature = nextParams.toString();
+    const nextParams = encodeMixedDuel({ ...input, rule: MIXED_RULE, data: DATA_VERSION });
+    const signature = nextParams.toString();
     setNotice(null);
     setAutoEligible(false);
     setPendingUserEditRaw(signature);
@@ -249,27 +185,14 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   };
 
   const { exit, requestExit, closeConfirm, invalidQtyText } = useMixedDuelExit({
-    input,
-    view,
-    core,
-    ctx,
-    ready,
-    protocolErrorCount: protocolErrors.length,
-    dataMismatch,
-    modeMemory,
-    pendingModeFocusRef,
-    originFocusRef,
-    pendingKeyboardExitRef,
-    setExitMode,
-    setNotice,
-    setParams,
-    focusField,
+    input, view, core, ctx, ready, protocolErrorCount: protocolErrors.length, dataMismatch, modeMemory,
+    pendingModeFocusRef, originFocusRef, pendingKeyboardExitRef, setExitMode, setNotice, setParams, focusField,
   });
 
   const share = async (kind: 'config' | 'result' = 'config') => {
     if (!canCompute) return;
-    const url = window.location.href,
-      request = ++shareRequestRef.current;
+    const url = window.location.href;
+    const request = ++shareRequestRef.current;
     const current = () => request === shareRequestRef.current && window.location.href === url;
     try {
       await navigator.clipboard.writeText(url);
@@ -323,41 +246,19 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
           <DuelModeBar
             active="mix"
             tabTargetId="mix-a-civ"
-            onSelect={(nextMode, trigger, viaKeyboard) => {
-              if (nextMode !== 'mix') requestExit(nextMode, trigger, viaKeyboard);
-            }}
+            onSelect={(nextMode, trigger, viaKeyboard) => { if (nextMode !== 'mix') requestExit(nextMode, trigger, viaKeyboard); }}
           />
         }
       />
-      {replacedPositions.length > 0 && (
-        <p className="note" role="status" data-t="duel-unit-replaced">
-          {formatMixedUnitReplacedNote(replacedPositions)}
-        </p>
-      )}
-      {showBuildingsCleanedBanner && (
-        <p className="mix-info" role="status" data-t="duel-buildings-cleaned">
-          链接中部分不适用于当前文明/时代、超容量或超限的防御建筑配置已自动清理。
-        </p>
-      )}
+      {replacedPositions.length > 0 && <p className="note" role="status" data-t="duel-unit-replaced">{formatMixedUnitReplacedNote(replacedPositions)}</p>}
+      {showBuildingsCleanedBanner && <p className="mix-info" role="status" data-t="duel-buildings-cleaned">链接中部分不适用于当前文明/时代、超容量或超限的防御建筑配置已自动清理。</p>}
       <MixedRules />
       <MixedBanners
-        bPending={bPending}
-        legacy={legacy}
-        dataMismatch={dataMismatch}
-        dataVersion={DATA_VERSION}
-        input={input}
-        ready={ready}
-        loadError={loadError}
-        notice={notice}
-        protocolErrors={protocolErrors}
-        viewError={view?.error ?? ''}
-        fields={fields}
-        configErrorRef={configError}
-        onUpgrade={upgrade}
-        onResetBroken={() => update(emptyMixedDuel(DATA_VERSION))}
-        onConfirmDataVersion={() => update({ ...input, data: DATA_VERSION })}
-        onRetry={retryResources}
-        onFocusField={focusField}
+        bPending={bPending} legacy={legacy} dataMismatch={dataMismatch} dataVersion={DATA_VERSION} input={input}
+        ready={ready} loadError={loadError} notice={notice} protocolErrors={protocolErrors} viewError={view?.error ?? ''}
+        fields={fields} configErrorRef={configError} onUpgrade={upgrade}
+        onResetBroken={() => update(emptyMixedDuel(DATA_VERSION))} onConfirmDataVersion={() => update({ ...input, data: DATA_VERSION })}
+        onRetry={retryResources} onFocusField={focusField}
       />
       <DuelStickyResult
         summary={stickyState?.summary ?? null}
@@ -367,12 +268,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         ariaLabel={stickyState?.ariaLabel}
         action={
           stickyState && stickyState.tone !== 'result'
-            ? {
-                label: stickyState.tone === 'stale' ? '重新计算' : '计算',
-                icon: stickyState.tone === 'stale' ? 'rotate-ccw' : 'calculator',
-                iconPosition: 'before',
-                onClick: () => compute(true),
-              }
+            ? { label: stickyState.tone === 'stale' ? '重新计算' : '计算', icon: stickyState.tone === 'stale' ? 'rotate-ccw' : 'calculator', iconPosition: 'before', onClick: () => compute(true) }
             : undefined
         }
       />
@@ -381,13 +277,10 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
           <legend className="sr-only">双方混编配置</legend>
           <div className="mix-sides">
             {investments && <MixedDuelSummaryCard side="a" input={input.a} view={view.a!} investment={investments.a} />}
-            <button
-              type="button"
+            <SwapSidesButton
+              variant="mix"
               id="mix-swap"
-              className="mix-swap"
-              aria-label="互换 A、B 双方"
               disabled={bPending}
-              aria-disabled={bPending || undefined}
               onClick={() => {
                 if (bPending) return;
                 swapDuelGroupMemory(modeMemory);
@@ -395,15 +288,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
                 setTechObjectHints((current) => ({ a: current.b, b: current.a }));
                 update(swapMixedDuelInput(input), { preserveSeed: true });
               }}
-            >
-              <Icon name="arrow-left-right" />
-              <span className="mix-swap-short" aria-hidden="true">
-                互换
-              </span>
-              <span className="mix-swap-long" aria-hidden="true">
-                互换 A / B 双方
-              </span>
-            </button>
+            />
             {investments && <MixedDuelSummaryCard side="b" input={input.b} view={view.b!} investment={investments.b} pending={bPending} />}
             <div className="mix-form-slot mix-form-a">{renderSide('a')}</div>
             <div className="mix-form-slot mix-form-b">{renderSide('b')}</div>
@@ -430,65 +315,28 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         />
       )}
       <MixedSubmitBar
-        bPending={bPending}
-        canCompute={canCompute}
-        legacy={legacy}
-        running={shouldRun && !matchedBundle}
-        shareFallback={shareFallback}
-        calcRef={setCalcEl}
-        shareFallbackRef={shareFallbackRef}
-        onCompute={() => compute(false)}
-        onShare={() => share('config')}
+        bPending={bPending} canCompute={canCompute} legacy={legacy} running={shouldRun && !matchedBundle}
+        shareFallback={shareFallback} calcRef={setCalcEl} shareFallbackRef={shareFallbackRef}
+        onCompute={() => compute(false)} onShare={() => share('config')}
       />
       <MixedResultSection
-        bPending={bPending}
-        shouldRun={shouldRun}
-        legacy={legacy}
-        stale={stale}
-        matchedBundle={matchedBundle}
-        fallbackError={fallbackError}
-        resolvedBundle={resolvedBundle}
-        runState={runState}
-        batch={batch}
-        input={input}
-        raw={raw}
-        nonSeedRaw={nonSeedRaw}
-        seed={seed}
-        isReadyDeterministic={isReadyDeterministic}
-        formatUnitLabel={formatUnitLabel}
-        bindResultEl={bindResultEl}
-        resultHeading={resultHeading}
-        lastEditRef={lastEditRef}
-        pendingDetFocusRef={pendingDetFocusRef}
-        focusField={focusField}
-        updateFriendlyFire={updateFriendlyFire}
-        updateSeed={updateSeed}
-        onShareResult={() => share('result')}
+        bPending={bPending} shouldRun={shouldRun} legacy={legacy} stale={stale} matchedBundle={matchedBundle}
+        fallbackError={fallbackError} resolvedBundle={resolvedBundle} runState={runState} batch={batch}
+        input={input} raw={raw} nonSeedRaw={nonSeedRaw} seed={seed} isReadyDeterministic={isReadyDeterministic}
+        formatUnitLabel={formatUnitLabel} bindResultEl={bindResultEl} resultHeading={resultHeading}
+        lastEditRef={lastEditRef} pendingDetFocusRef={pendingDetFocusRef} focusField={focusField}
+        updateFriendlyFire={updateFriendlyFire} updateSeed={updateSeed} onShareResult={() => share('result')}
       />
       <p className="note mix-footer" data-t="mix-footer">
         固定数据 <span className="num nw">DE {DATA_SOURCES.patch?.build ?? '待确认'}</span> ·{' '}
-        {hasVisibleResult ? (
-          MIXED_ENGINE_MODEL_LABEL[resolvedBundle!.outcome.engineKind]
-        ) : (
-          <>
-            单侧 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>以内运行 2D 逐单位仿真（超限回落快速解析）
-          </>
-        )}{' '}
+        {hasVisibleResult ? MIXED_ENGINE_MODEL_LABEL[resolvedBundle!.outcome.engineKind] : <>单侧 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>以内运行 2D 逐单位仿真（超限回落快速解析）</>}{' '}
         · 拐点、盈亏平衡可在单兵种模式查看。
       </p>
       {core && view?.a && view.b && <CivArtCredit civs={[input.a.civ, input.b.civ]} />}
       {exitMode && core && (
         <MixedExitConfirm
-          input={input}
-          view={view}
-          core={core}
-          invalidQtyText={invalidQtyText}
-          onCancel={closeConfirm}
-          onConfirm={() => {
-            const t = exitMode;
-            setExitMode(null);
-            exit(t, true);
-          }}
+          input={input} view={view} core={core} invalidQtyText={invalidQtyText} onCancel={closeConfirm}
+          onConfirm={() => { const t = exitMode; setExitMode(null); exit(t, true); }}
         />
       )}
     </section>

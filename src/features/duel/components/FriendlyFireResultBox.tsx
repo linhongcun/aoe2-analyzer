@@ -4,7 +4,7 @@ import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import type { FriendlyFireResultView } from '../logic/friendlyFireView';
 import type { DuelEngineKind } from '../logic/sim2dAdapter';
-import '../friendly-fire.css';
+import '../duel-extras.css';
 
 export interface FriendlyFireResultBoxProps {
   readonly engineKind: DuelEngineKind;
