@@ -1,6 +1,4 @@
-/**
- * issue 2016：2D 战场 Canvas 绘制原语与特效/弹道/HUD 层（纯令牌、零 Unicode 箭头）。
- */
+/** 2D 战场 Canvas 绘制原语与特效/弹道/HUD 层（纯令牌、零 Unicode 箭头）。 */
 import {
   SIM2D_EFFECT_KIND,
   SIM2D_EFFECT_STRIDE,
@@ -11,9 +9,9 @@ import {
   type Sim2dReplay,
   type Sim2dUnitMeta,
 } from '../../../domain/sim2d/types';
-import type { Sim2dPalette } from './sim2dPalette';
 import { drawBuildingEffect } from './sim2dCanvasBuildings';
 import { drawStatusAndChargeEffect } from './sim2dCanvasStatus';
+import type { Sim2dPalette } from './sim2dPalette';
 
 export interface Sim2dCamera {
   readonly width: number;
@@ -24,6 +22,78 @@ export interface Sim2dCamera {
   readonly gridStep: number;
   readonly toX: (wx: number) => number;
   readonly toY: (wy: number) => number;
+}
+
+export const TWO_PI = Math.PI * 2;
+export const isAliveUnitState = (st: number | undefined): boolean => st !== SIM2D_UNIT_STATE.Dead && st !== SIM2D_UNIT_STATE.Unborn;
+
+export function strokeArc(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  start: number,
+  end: number,
+  color: string,
+  lineWidth: number,
+  alpha = 1,
+  dash?: number[],
+) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = lineWidth;
+  if (dash) ctx.setLineDash(dash);
+  ctx.beginPath();
+  ctx.arc(x, y, r, start, end);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawHealthBar(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  barW: number,
+  barH: number,
+  hpRatio: number,
+  palette: Sim2dPalette,
+  borderWidth = 0,
+) {
+  ctx.fillStyle = palette.control;
+  ctx.fillRect(bx, by, barW, barH);
+  ctx.fillStyle = hpRatio > 0.5 ? palette.hpGood : hpRatio > 0.25 ? palette.hpWarn : palette.hpBad;
+  ctx.fillRect(bx, by, barW * hpRatio, barH);
+  if (borderWidth > 0) {
+    ctx.strokeStyle = palette.border;
+    ctx.lineWidth = borderWidth;
+    ctx.strokeRect(bx, by, barW, barH);
+  }
+}
+
+export function drawCrossMark(ctx: CanvasRenderingContext2D, sx: number, sy: number, half: number, color: string, lineWidth?: number) {
+  ctx.strokeStyle = color;
+  if (lineWidth !== undefined) ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  ctx.moveTo(sx - half, sy - half);
+  ctx.lineTo(sx + half, sy + half);
+  ctx.moveTo(sx + half, sy - half);
+  ctx.lineTo(sx - half, sy + half);
+  ctx.stroke();
+}
+
+export function drawCrossPlus(ctx: CanvasRenderingContext2D, cx: number, cy: number, arm: number, color: string, lineWidth: number, alpha = 1) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  ctx.moveTo(cx - arm, cy);
+  ctx.lineTo(cx + arm, cy);
+  ctx.moveTo(cx, cy - arm);
+  ctx.lineTo(cx, cy + arm);
+  ctx.stroke();
+  ctx.restore();
 }
 
 export function drawVectorArrow(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, head: number) {
@@ -56,7 +126,7 @@ export function drawUnitShape(
   if (rPx >= 9 && icon) {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(sx, sy, Math.max(2, rPx - 1.5), 0, Math.PI * 2);
+    ctx.arc(sx, sy, Math.max(2, rPx - 1.5), 0, TWO_PI);
     ctx.clip();
     ctx.drawImage(icon, sx - rPx, sy - rPx, rPx * 2, rPx * 2);
     ctx.restore();
@@ -65,7 +135,7 @@ export function drawUnitShape(
   ctx.fillStyle = sideColor;
   ctx.beginPath();
   if (u.ranged) {
-    ctx.arc(sx, sy, Math.max(compact ? 2.3 : 3, rPx * 0.68), 0, Math.PI * 2);
+    ctx.arc(sx, sy, Math.max(compact ? 2.3 : 3, rPx * 0.68), 0, TWO_PI);
   } else {
     const d = Math.max(compact ? 2.7 : 4, rPx * 0.78);
     ctx.moveTo(sx, sy - d);
@@ -97,19 +167,16 @@ export function drawFacingMarker(
   const sin = Math.sin(facing);
   const tipOut = compact ? Math.max(2.4, rPx * 0.62) : 5.5;
   const baseOut = compact ? 0.6 : 1.2;
-  const tx = sx + cos * (rPx + tipOut);
-  const ty = sy + sin * (rPx + tipOut);
-  const bx = sx + cos * (rPx + baseOut);
-  const by = sy + sin * (rPx + baseOut);
-  const halfW = compact ? Math.min(2.8, Math.max(1.6, rPx * 0.34)) : Math.min(4.2, Math.max(2.6, rPx * 0.34));
-  const px = -sin * halfW;
-  const py = cos * halfW;
+  const tx = sx + cos * (rPx + tipOut), ty = sy + sin * (rPx + tipOut);
+  const bx = sx + cos * (rPx + baseOut), by = sy + sin * (rPx + baseOut);
+  const halfW = Math.min(compact ? 2.8 : 4.2, Math.max(compact ? 1.6 : 2.6, rPx * 0.34));
+  const px = -sin * halfW, py = cos * halfW;
 
   if (side === 'a') {
     ctx.strokeStyle = sideColor;
     ctx.lineWidth = compact ? 1.4 : 2.2;
     ctx.beginPath();
-    ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
+    ctx.arc(sx, sy, rPx, 0, TWO_PI);
     ctx.stroke();
     ctx.fillStyle = sideColor;
     ctx.beginPath();
@@ -122,12 +189,12 @@ export function drawFacingMarker(
     ctx.strokeStyle = surfaceColor;
     ctx.lineWidth = compact ? 2.2 : 3.4;
     ctx.beginPath();
-    ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
+    ctx.arc(sx, sy, rPx, 0, TWO_PI);
     ctx.stroke();
     ctx.strokeStyle = sideColor;
     ctx.lineWidth = compact ? 1.3 : 2;
     ctx.beginPath();
-    ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
+    ctx.arc(sx, sy, rPx, 0, TWO_PI);
     ctx.stroke();
     ctx.lineWidth = compact ? 1.2 : 1.8;
     ctx.beginPath();
@@ -144,8 +211,7 @@ function hasNearbyEnemy(replay: Sim2dReplay, frameBase: number, sideCode: number
     const u = units[i]!;
     if ((u.side === 'a' ? 0 : 1) === sideCode) continue;
     const off = (frameBase + i) * SIM2D_UNIT_FRAME_STRIDE;
-    const st = unitFrames[off + 4];
-    if (st === SIM2D_UNIT_STATE.Dead || st === SIM2D_UNIT_STATE.Unborn) continue;
+    if (!isAliveUnitState(unitFrames[off + 4])) continue;
     if (Math.hypot(unitFrames[off]! - px, unitFrames[off + 1]! - py) <= 0.25 + u.outlineRadius) return true;
   }
   return false;
@@ -162,14 +228,12 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
     const angle = replay.effects[off + 3]!;
     const kindCode = replay.effects[off + 4]!;
     const ageRatio = Math.max(0, Math.min(1, replay.effects[off + 5]!));
+    const fade = 1 - ageRatio;
+    const baseAlpha = Math.max(0.1, fade);
     ctx.save();
-    ctx.globalAlpha = Math.max(0.1, 1 - ageRatio);
+    ctx.globalAlpha = baseAlpha;
     if (kindCode === SIM2D_EFFECT_KIND.Trample || kindCode === SIM2D_EFFECT_KIND.Splash) {
-      ctx.strokeStyle = kindCode === SIM2D_EFFECT_KIND.Splash ? palette.hpBad : palette.hpWarn;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(ex, ey, Math.max(6, radWorld * cam.scale * (0.55 + 0.45 * ageRatio)), 0, Math.PI * 2);
-      ctx.stroke();
+      strokeArc(ctx, ex, ey, Math.max(6, radWorld * cam.scale * (0.55 + 0.45 * ageRatio)), 0, TWO_PI, kindCode === SIM2D_EFFECT_KIND.Splash ? palette.hpBad : palette.hpWarn, 2, baseAlpha);
     } else if (kindCode === SIM2D_EFFECT_KIND.PassThroughRay) {
       const lenPx = Math.max(10, radWorld * cam.scale);
       ctx.strokeStyle = palette.hpWarn;
@@ -179,89 +243,36 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
       ctx.lineTo(ex + Math.cos(angle) * lenPx, ey + Math.sin(angle) * lenPx);
       ctx.stroke();
     } else if (kindCode === SIM2D_EFFECT_KIND.Death) {
-      ctx.strokeStyle = palette.muted;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(ex, ey, 5 + ageRatio * 9, 0, Math.PI * 2);
-      ctx.stroke();
+      strokeArc(ctx, ex, ey, 5 + ageRatio * 9, 0, TWO_PI, palette.muted, 1.4, baseAlpha);
     } else if (kindCode === SIM2D_EFFECT_KIND.ShieldBlock) {
-      ctx.strokeStyle = palette.shield;
-      ctx.globalAlpha = 0.85 * (1 - ageRatio);
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(ex, ey, Math.max(7, radWorld * cam.scale * (0.75 + 0.35 * ageRatio)), angle - 0.9, angle + 0.9);
-      ctx.stroke();
+      strokeArc(ctx, ex, ey, Math.max(7, radWorld * cam.scale * (0.75 + 0.35 * ageRatio)), angle - 0.9, angle + 0.9, palette.shield, 2.4, 0.85 * fade);
     } else if (kindCode === SIM2D_EFFECT_KIND.Dismount) {
-      ctx.strokeStyle = palette.hpGood;
-      ctx.globalAlpha = 0.85 * (1 - ageRatio);
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      ctx.arc(ex, ey, Math.max(8, radWorld * cam.scale * (0.6 + 0.7 * ageRatio)), 0, Math.PI * 2);
-      ctx.stroke();
+      strokeArc(ctx, ex, ey, Math.max(8, radWorld * cam.scale * (0.6 + 0.7 * ageRatio)), 0, TWO_PI, palette.hpGood, 1.8, 0.85 * fade, [4, 3]);
     } else if (kindCode === SIM2D_EFFECT_KIND.ChargeBurst) {
-      ctx.strokeStyle = palette.hpWarn;
-      ctx.globalAlpha = 0.9 * (1 - ageRatio);
-      ctx.lineWidth = 2.4;
       const r1 = Math.max(8, radWorld * cam.scale * (0.55 + 0.45 * ageRatio));
-      ctx.beginPath();
-      ctx.arc(ex, ey, r1, angle - 0.85, angle + 0.85);
-      ctx.stroke();
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(ex, ey, r1 + 4, angle - 0.65, angle + 0.65);
-      ctx.stroke();
+      strokeArc(ctx, ex, ey, r1, angle - 0.85, angle + 0.85, palette.hpWarn, 2.4, 0.9 * fade);
+      strokeArc(ctx, ex, ey, r1 + 4, angle - 0.65, angle + 0.65, palette.hpWarn, 1.5, 0.9 * fade);
     } else if (kindCode === SIM2D_EFFECT_KIND.ArmorStrip) {
-      ctx.strokeStyle = palette.hpWarn;
-      ctx.globalAlpha = 0.9 * (1 - ageRatio);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(ex, ey, Math.max(6, radWorld * cam.scale), -Math.PI * 0.65, -Math.PI * 0.05);
-      ctx.stroke();
+      strokeArc(ctx, ex, ey, Math.max(6, radWorld * cam.scale), -Math.PI * 0.65, -Math.PI * 0.05, palette.hpWarn, 2, 0.9 * fade);
     } else if (kindCode === SIM2D_EFFECT_KIND.HussiteMitigate) {
-      ctx.strokeStyle = palette.sideB;
-      ctx.globalAlpha = 0.85 * (1 - ageRatio);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(ex, ey, Math.max(7, radWorld * cam.scale * (0.7 + 0.35 * ageRatio)), angle - 0.85, angle + 0.85);
-      ctx.stroke();
+      strokeArc(ctx, ex, ey, Math.max(7, radWorld * cam.scale * (0.7 + 0.35 * ageRatio)), angle - 0.85, angle + 0.85, palette.sideB, 2, 0.85 * fade);
     } else if (kindCode === SIM2D_EFFECT_KIND.MeleeShieldBlock) {
       const r1 = Math.max(8, radWorld * cam.scale * (0.7 + 0.45 * ageRatio));
-      ctx.strokeStyle = palette.shield;
-      ctx.globalAlpha = 0.92 * (1 - ageRatio);
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.arc(ex, ey, r1, angle - 0.85, angle + 0.85);
-      ctx.stroke();
-      ctx.globalAlpha = 0.62 * (1 - ageRatio);
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(ex, ey, r1 + 4.5, angle - 0.7, angle + 0.7);
-      ctx.stroke();
+      strokeArc(ctx, ex, ey, r1, angle - 0.85, angle + 0.85, palette.shield, 2.6, 0.92 * fade);
+      strokeArc(ctx, ex, ey, r1 + 4.5, angle - 0.7, angle + 0.7, palette.shield, 1.6, 0.62 * fade);
     } else if (kindCode === SIM2D_EFFECT_KIND.MeleeReflect) {
       const lenPx = Math.max(10, Math.min(28, radWorld * cam.scale));
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      const tx = ex + cos * lenPx;
-      const ty = ey + sin * lenPx;
-      const mx = ex + cos * lenPx * 0.5 - sin * 3.5;
-      const my = ey + sin * lenPx * 0.5 + cos * 3.5;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
       ctx.strokeStyle = palette.hpBad;
-      ctx.globalAlpha = 0.92 * (1 - ageRatio);
+      ctx.globalAlpha = 0.92 * fade;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(ex, ey);
-      ctx.lineTo(mx, my);
-      ctx.lineTo(tx, ty);
+      ctx.lineTo(ex + cos * lenPx * 0.5 - sin * 3.5, ey + sin * lenPx * 0.5 + cos * 3.5);
+      ctx.lineTo(ex + cos * lenPx, ey + sin * lenPx);
       ctx.stroke();
     } else if (kindCode === SIM2D_EFFECT_KIND.AuraLost) {
-      ctx.strokeStyle = palette.muted;
-      ctx.globalAlpha = 0.75 * (1 - ageRatio);
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([5, 4]);
-      ctx.beginPath();
-      ctx.arc(ex, ey, Math.max(12, radWorld * cam.scale * (0.45 + 0.65 * ageRatio)), 0, Math.PI * 2);
-      ctx.stroke();
+      strokeArc(ctx, ex, ey, Math.max(12, radWorld * cam.scale * (0.45 + 0.65 * ageRatio)), 0, TWO_PI, palette.muted, 1.8, 0.75 * fade, [5, 4]);
     } else if (!drawBuildingEffect(ctx, ex, ey, radWorld, kindCode, ageRatio, cam, palette)) {
       drawStatusAndChargeEffect(ctx, ex, ey, radWorld, kindCode, ageRatio, cam, palette);
     }
@@ -273,15 +284,11 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
   const pEnd = replay.projFrameOffsets[f + 1] ?? pStart;
   for (let p = pStart; p < pEnd; p++) {
     const off = p * SIM2D_PROJ_STRIDE;
-    const wx = replay.projectiles[off]!;
-    const wy = replay.projectiles[off + 1]!;
-    const vx = replay.projectiles[off + 2]!;
-    const vy = replay.projectiles[off + 3]!;
-    const sideCode = replay.projectiles[off + 4]!;
-    const kindCode = replay.projectiles[off + 5]!;
+    const wx = replay.projectiles[off]!, wy = replay.projectiles[off + 1]!;
+    const vx = replay.projectiles[off + 2]!, vy = replay.projectiles[off + 3]!;
+    const sideCode = replay.projectiles[off + 4]!, kindCode = replay.projectiles[off + 5]!;
     const progress = Math.max(0, Math.min(1, replay.projectiles[off + 6]!));
-    const sx = cam.toX(wx);
-    const sy = cam.toY(wy);
+    const sx = cam.toX(wx), sy = cam.toY(wy);
     const arcLift = kindCode === SIM2D_PROJ_KIND.Stone ? 18 : kindCode === SIM2D_PROJ_KIND.Bolt || kindCode === SIM2D_PROJ_KIND.Bullet ? 0 : 7;
     const liftPx = arcLift * Math.sin(Math.PI * progress);
     const color = sideCode === 0 ? palette.sideA : palette.sideB;
@@ -293,49 +300,43 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
       ctx.globalAlpha = 0.3;
       ctx.fillStyle = palette.muted;
       ctx.beginPath();
-      ctx.ellipse(sx, sy, 4.5, 2.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy, 4.5, 2.2, 0, 0, TWO_PI);
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(sx, sy - liftPx, 3.6, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (kindCode === SIM2D_PROJ_KIND.Secondary) {
-      ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.88;
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([2.5, 2]);
-      ctx.beginPath();
-      ctx.moveTo(sx - (vx / vLen) * tailLen, sy - liftPx - (vy / vLen) * tailLen);
-      ctx.lineTo(sx, sy - liftPx);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(sx, sy - liftPx, 1.4, 0, Math.PI * 2);
+      ctx.arc(sx, sy - liftPx, 3.6, 0, TWO_PI);
       ctx.fill();
     } else {
+      const isSec = kindCode === SIM2D_PROJ_KIND.Secondary;
       ctx.strokeStyle = color;
-      ctx.lineWidth = kindCode === SIM2D_PROJ_KIND.Bullet ? 2.4 : 1.8;
+      if (isSec) { ctx.globalAlpha = 0.88; ctx.setLineDash([2.5, 2]); }
+      ctx.lineWidth = isSec ? 1.2 : kindCode === SIM2D_PROJ_KIND.Bullet ? 2.4 : 1.8;
       ctx.beginPath();
       ctx.moveTo(sx - (vx / vLen) * tailLen, sy - liftPx - (vy / vLen) * tailLen);
       ctx.lineTo(sx, sy - liftPx);
       ctx.stroke();
+      if (isSec) ctx.setLineDash([]);
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(sx, sy - liftPx, 2, 0, Math.PI * 2);
+      ctx.arc(sx, sy - liftPx, isSec ? 1.4 : 2, 0, TWO_PI);
       ctx.fill();
     }
     if (progress >= 0.88 && kindCode !== SIM2D_PROJ_KIND.Stone && !hasNearbyEnemy(replay, frameBase, sideCode, wx, wy)) {
-      ctx.strokeStyle = palette.muted;
-      ctx.globalAlpha = 0.55;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 4 + (progress - 0.88) * 35, 0, Math.PI * 2);
-      ctx.stroke();
+      strokeArc(ctx, sx, sy, 4 + (progress - 0.88) * 35, 0, TWO_PI, palette.muted, 1.2, 0.55);
     }
     ctx.restore();
   }
+}
+
+function drawHudBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, palette: Sim2dPalette, alpha: number) {
+  ctx.fillStyle = palette.surface;
+  ctx.globalAlpha = alpha;
+  ctx.fillRect(x, y, w, h);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = palette.border;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 }
 
 export function drawCanvasHud(ctx: CanvasRenderingContext2D, cam: Sim2dCamera, palette: Sim2dPalette, envWatermark = '开阔平地 2D') {
@@ -343,14 +344,7 @@ export function drawCanvasHud(ctx: CanvasRenderingContext2D, cam: Sim2dCamera, p
   const barPx = Math.max(24, Math.min(110, gridStep * scale));
   const hudY = height - 14;
   ctx.save();
-  ctx.fillStyle = palette.surface;
-  ctx.globalAlpha = 0.88;
-  ctx.fillRect(8, hudY - 18, barPx + 42, 22);
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = palette.border;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(8.5, hudY - 17.5, barPx + 41, 21);
-
+  drawHudBox(ctx, 8, hudY - 18, barPx + 42, 22, palette, 0.88);
   ctx.strokeStyle = palette.text;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -366,28 +360,19 @@ export function drawCanvasHud(ctx: CanvasRenderingContext2D, cam: Sim2dCamera, p
   ctx.font = `600 11px ${palette.fontNum}`;
   ctx.fillText(`${gridStep} 格`, 19 + barPx, hudY - 3);
 
-  const rightText = envWatermark;
   ctx.font = `500 11px ${palette.fontSans}`;
-  const midW = ctx.measureText(rightText).width;
+  const midW = ctx.measureText(envWatermark).width;
   const totalHudW = midW + 106;
   const rx = Math.max(barPx + 58, width - totalHudW - 8);
   if (rx + totalHudW <= width - 4) {
-    ctx.fillStyle = palette.surface;
-    ctx.globalAlpha = 0.85;
-    ctx.fillRect(rx, hudY - 18, totalHudW, 22);
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = palette.border;
-    ctx.strokeRect(rx + 0.5, hudY - 17.5, totalHudW - 1, 21);
-
+    drawHudBox(ctx, rx, hudY - 18, totalHudW, 22, palette, 0.85);
     ctx.fillStyle = palette.sideA;
     ctx.fillText('A 侧', rx + 6, hudY - 3);
     ctx.strokeStyle = palette.sideA;
     ctx.lineWidth = 1.4;
     drawVectorArrow(ctx, rx + 30, hudY - 7, rx + 44, hudY - 7, 4);
-
     ctx.fillStyle = palette.muted;
-    ctx.fillText(rightText, rx + 49, hudY - 3);
-
+    ctx.fillText(envWatermark, rx + 49, hudY - 3);
     const bArrX = rx + 54 + midW;
     ctx.strokeStyle = palette.sideB;
     drawVectorArrow(ctx, bArrX + 14, hudY - 7, bArrX, hudY - 7, 4);
@@ -397,14 +382,9 @@ export function drawCanvasHud(ctx: CanvasRenderingContext2D, cam: Sim2dCamera, p
     const compactW = midW + 16;
     const cx = Math.max(barPx + 56, width - compactW - 8);
     if (cx + compactW <= width - 4) {
-      ctx.fillStyle = palette.surface;
-      ctx.globalAlpha = 0.88;
-      ctx.fillRect(cx, hudY - 18, compactW, 22);
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = palette.border;
-      ctx.strokeRect(cx + 0.5, hudY - 17.5, compactW - 1, 21);
+      drawHudBox(ctx, cx, hudY - 18, compactW, 22, palette, 0.88);
       ctx.fillStyle = palette.text2;
-      ctx.fillText(rightText, cx + 8, hudY - 3);
+      ctx.fillText(envWatermark, cx + 8, hudY - 3);
     }
   }
   ctx.restore();

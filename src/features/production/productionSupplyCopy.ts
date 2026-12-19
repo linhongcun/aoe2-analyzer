@@ -19,16 +19,10 @@ export const SUPPLY_COUNT_ERRORS = {
   tuntianSoldiers: '合资格陆军存量须为 0–200 的整数。',
 } as const;
 export const FOOD_TASK_LABELS: Record<FoodGatherTask, string> = {
-  farm: '农田',
-  berries: '浆果丛',
-  sheep: '牧羊',
-  hunt: '狩猎',
-  fish: '村民岸鱼',
+  farm: '农田', berries: '浆果丛', sheep: '牧羊', hunt: '狩猎', fish: '村民岸鱼',
 };
 export const FISH_SOURCE_LABELS = {
-  deep: '深海鱼（×1.75）',
-  trap: '养鱼场（×1.45）',
-  shore: '岸鱼（×1.0）',
+  deep: '深海鱼（×1.75）', trap: '养鱼场（×1.45）', shore: '岸鱼（×1.0）',
 } as const;
 
 export type RelicSurfaceState = 'pending' | 'loading' | 'retrying' | 'error';
@@ -40,10 +34,12 @@ export interface RelicDataPhase {
   loading: boolean;
   error: boolean;
 }
+export interface RelicReadiness { count: number | null; state: RelicReadinessState; }
 
-export interface RelicReadiness {
-  count: number | null;
-  state: RelicReadinessState;
+export function relicSurfaceStateOf(readiness: RelicReadiness): RelicSurfaceState | undefined {
+  return readiness.state === 'pending' || readiness.state === 'loading' || readiness.state === 'retrying' || readiness.state === 'error'
+    ? readiness.state
+    : undefined;
 }
 
 /** 只有启用且合法圣物数大于 0 时，净账才必须等待圣物固定数据；其他供给输入错误仍先走原校验。 */
@@ -58,25 +54,12 @@ export function relicSupplyReadiness(supply: ProductionSupplyConfig | undefined,
   return { count, state: 'pending' };
 }
 
+const waitingBody = (count: number) => `${count} 件圣物尚未计入。加载完成后会按最新设置自动计算。`;
+
 export const SUPPLY_RELIC_STATE_COPY: Record<RelicSurfaceState, { title: string; strip: string; short: string; body: (count: number) => string }> = {
-  pending: {
-    title: '圣物数据待加载',
-    strip: '圣物数据待加载 · 暂不能分民',
-    short: '待加载',
-    body: (count) => `${count} 件圣物尚未计入。加载完成后会按最新设置自动计算。`,
-  },
-  loading: {
-    title: '正在加载圣物数据…',
-    strip: '正在加载圣物数据 · 暂不能分民',
-    short: '加载中',
-    body: (count) => `${count} 件圣物尚未计入。加载完成后会按最新设置自动计算。`,
-  },
-  retrying: {
-    title: '正在重新加载圣物数据…',
-    strip: '正在重新加载圣物数据 · 暂不能分民',
-    short: '重试中',
-    body: (count) => `${count} 件圣物尚未计入。加载完成后会按最新设置自动计算。`,
-  },
+  pending: { title: '圣物数据待加载', strip: '圣物数据待加载 · 暂不能分民', short: '待加载', body: waitingBody },
+  loading: { title: '正在加载圣物数据…', strip: '正在加载圣物数据 · 暂不能分民', short: '加载中', body: waitingBody },
+  retrying: { title: '正在重新加载圣物数据…', strip: '正在重新加载圣物数据 · 暂不能分民', short: '重试中', body: waitingBody },
   error: {
     title: '圣物数据加载失败',
     strip: '圣物数据加载失败 · 暂不能分民',
@@ -89,7 +72,6 @@ export const SUPPLY_RELIC_ZERO_ERROR_NOTE = '当前方案不使用圣物，计�
 export const SUPPLY_RELIC_RETRY_LABEL = '重新加载圣物数据';
 export const SUPPLY_RELIC_RETRYING_LABEL = '正在重新加载…';
 export const SUPPLY_PENDING_BADGE = '暂不能分民';
-
 export const ARMY_SUPPLY_TECH_NOTE = '军团模式供给科技（钓线、刺网、大干道、大乘佛教及文明专属供给科技）仅按显式勾选生效，不将文明可研自动当作已研。';
 
 export function supplyHeadBadge(
@@ -127,8 +109,7 @@ export function supplyHeadBadge(
     parts.push(soldiers > 0 ? `屯田 ${soldiers} 兵` : '屯田');
   }
   if (config.civ === 'Khitans' && supply.foodTask === 'farm') parts.push('牧场按农田估算');
-  if (!parts.length) return '已启用 · 仅采集修正';
-  return `已启用 · ${parts.join(' · ')}`;
+  return parts.length ? `已启用 · ${parts.join(' · ')}` : '已启用 · 仅采集修正';
 }
 
 export function relicBadgeText(
@@ -144,17 +125,12 @@ export function relicBadgeText(
   if (!data) return (state && SUPPLY_RELIC_STATE_COPY[state].short) ?? '待加载';
   const gtr = config.civ === 'Hindustanis' && config.age >= 3 && (supply.grandTrunkRoad === true || config.techs.includes(506));
   const rates = productionRelicRates(config.civ, gtr, supply.atheism, data);
-  const parts: string[] = [];
-  if (rates.Gold) parts.push(`+${num(rates.Gold)} 金`);
-  if (rates.Food) parts.push(`+${num(rates.Food)} 食`);
+  const parts = [...(rates.Gold ? [`+${num(rates.Gold)} 金`] : []), ...(rates.Food ? [`+${num(rates.Food)} 食`] : [])];
   return parts.length ? `每件 ${parts.join(' ')}/分` : '每件 0 / 分';
 }
 
-export function fishingBadgeText(shipsInvalid: boolean, foodPerShip: number, goldPerShip: number): string {
-  if (shipsInvalid) return '待修正船数';
-  if (goldPerShip > 0) return `单船 ${num(foodPerShip)} 食 + ${num(goldPerShip)} 金/分`;
-  return `单船 ${num(foodPerShip)} 食/分`;
-}
+export const fishingBadgeText = (shipsInvalid: boolean, foodPerShip: number, goldPerShip: number): string =>
+  shipsInvalid ? '待修正船数' : goldPerShip > 0 ? `单船 ${num(foodPerShip)} 食 + ${num(goldPerShip)} 金/分` : `单船 ${num(foodPerShip)} 食/分`;
 
 export function relicCivHints(config: ProductionConfig, supply: ProductionSupplyConfig, data: RelicIncomeData | null): string[] {
   if (!data) return [];
@@ -170,16 +146,13 @@ export function relicCivHints(config: ProductionConfig, supply: ProductionSupply
     );
   }
   if (config.civ === 'Aztecs' && rates.Gold !== undefined) {
-    const mul = data.modifiers.aztecs.displayValue.toFixed(2);
-    hints.push(`已自动套用阿兹特克团队加成：圣物产金 ×${mul}（约 ${num(rates.Gold)} 金/分/件）。`);
+    hints.push(`已自动套用阿兹特克团队加成：圣物产金 ×${data.modifiers.aztecs.displayValue.toFixed(2)}（约 ${num(rates.Gold)} 金/分/件）。`);
   }
   if (config.civ === 'Hindustanis' && config.age >= 3 && rates.Gold !== undefined) {
     const mul = data.modifiers.grandTrunkRoad.displayValue.toFixed(2);
     hints.push(gtr ? `已计入大干道：圣物产金 ×${mul}（${num(rates.Gold)} 金/分/件）。` : `勾选「大干道」后圣物产金 ×${mul}。`);
   }
-  if (config.civ === 'Armenians' && count > 0) {
-    hints.push('亚美尼亚免费圣物如已存放，请直接计入上方数量，系统不另加 1 件。');
-  }
+  if (config.civ === 'Armenians' && count > 0) hints.push('亚美尼亚免费圣物如已存放，请直接计入上方数量，系统不另加 1 件。');
   return hints;
 }
 
@@ -193,10 +166,10 @@ const FISHING_CIV_HINTS: Readonly<Record<string, string>> = {
 };
 
 export function fishingCivHints(config: ProductionConfig, ratioGold: number): string[] {
-  const hints: string[] = [];
-  if (FISHING_CIV_HINTS[config.civ]) hints.push(FISHING_CIV_HINTS[config.civ]!);
-  if (config.civ === 'Varangians' && ratioGold > 0) hints.push(`已自动套用瓦兰吉捕鱼副产黄金（+${num(ratioGold * 100)}%），仅在外供账本入账一次。`);
-  return hints;
+  return [
+    ...(FISHING_CIV_HINTS[config.civ] ? [FISHING_CIV_HINTS[config.civ]!] : []),
+    ...(config.civ === 'Varangians' && ratioGold > 0 ? [`已自动套用瓦兰吉捕鱼副产黄金（+${num(ratioGold * 100)}%），仅在外供账本入账一次。`] : []),
+  ];
 }
 
 const VILLAGER_CIV_NOTES: Readonly<Record<string, string>> = {
@@ -236,8 +209,8 @@ export function villagerCivNotes(config: ProductionConfig, supply: ProductionSup
 }
 
 export function foodTaskOptionText(config: ProductionConfig, task: FoodGatherTask, compact = false): string {
-  const near = task === 'farm' || task === 'berries' || task === 'sheep';
   if (task === 'farm' && config.civ === 'Khmer') return '农田（高棉免回仓）';
+  const near = task === 'farm' || task === 'berries' || task === 'sheep';
   const distance = near ? `${compact ? '近点' : '沿用近点'} ${config.farm} 格` : `${compact ? '远点' : '沿用远点'} ${config.walk} 格`;
   return `${FOOD_TASK_LABELS[task]}（${task === 'farm' ? '默认 · ' : ''}${distance}）`;
 }

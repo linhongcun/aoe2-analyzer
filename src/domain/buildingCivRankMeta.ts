@@ -1,20 +1,20 @@
-/** issue 1393：建筑详情「各文明满科技对照」列元数据、格式化、量化、排序与链接构建纯函数。 */
+/** 建筑详情「各文明满科技对照」列元数据、格式化、量化、排序与链接构建纯函数。 */
 import { GARRISON_HOST_IDS } from '../data/garrisonHosts';
 import { buildingAge } from './availabilityAge';
-import {
-  computeRankAgeBounds,
-  filterCivRankRows,
-  fmtTrim,
-  isCivRankBestCell,
-  sortCivRankRows,
-  type CivRankColMetaBase,
-  type CivRankFilterResult,
-  type SortDir,
-} from './civRankShared';
 import { TOWN_CENTER_ID } from './buildTimeFacts';
 import { constructionLink, type ConstructionContext } from './construction';
 import { defaultGarrisonRows, writeGeneralGarrison } from './garrisonUrl';
 import { formatHp } from './hpFormat';
+import { fmtTrim } from './shared/formatNumbers';
+import {
+  computeRankAgeBounds,
+  filterRankRows,
+  isRankBestCell,
+  sortRankRows,
+  type RankColMetaBase,
+  type RankFilterResult,
+  type SortDir,
+} from './shared/rankViewHelpers';
 import type { Building, Trees } from './types';
 
 export type { SortDir };
@@ -24,7 +24,7 @@ export type BuildingRankMetricCol =
 export type BuildingRankSortCol = BuildingRankMetricCol | 'civ';
 export type BuildingOpenSlot = 'sim' | 'garrison' | 'construction';
 
-export interface BuildingRankColMeta extends CivRankColMetaBase<BuildingRankMetricCol> {
+export interface BuildingRankColMeta extends RankColMetaBase<BuildingRankMetricCol> {
   widthPx: number;
 }
 
@@ -87,11 +87,8 @@ export interface BuildingCivRankRowShape {
 
 export const supportsBuildingCivRank = (b: Pick<Building, 'civs'> | null | undefined): boolean => !!b && Array.isArray(b.civs) && b.civs.length >= 2;
 
-export function buildingRankCategory(b: Pick<Building, 'id' | 'gar'>): BuildingRankCategory {
-  if (CAT_A_BUILDING_IDS.has(b.id)) return 'A';
-  if (CAT_B_BUILDING_IDS.has(b.id)) return 'B';
-  return GARRISON_HOST_SET.has(b.id) || b.gar > 0 ? 'C' : 'D';
-}
+export const buildingRankCategory = (b: Pick<Building, 'id' | 'gar'>): BuildingRankCategory =>
+  CAT_A_BUILDING_IDS.has(b.id) ? 'A' : CAT_B_BUILDING_IDS.has(b.id) ? 'B' : GARRISON_HOST_SET.has(b.id) || b.gar > 0 ? 'C' : 'D';
 
 export function buildingRankVisibleCols(b: Pick<Building, 'id' | 'gar' | 'cost'>): BuildingRankMetricCol[] {
   const cat = buildingRankCategory(b);
@@ -134,20 +131,20 @@ export function quantizeBuildingRankMetric(col: BuildingRankMetricCol, value: nu
 }
 
 export const sortBuildingCivRankRows = <Row extends BuildingCivRankRowShape>(rows: readonly Row[], col: BuildingRankSortCol, dir: SortDir): Row[] =>
-  sortCivRankRows(rows, col, dir, quantizeBuildingRankMetric);
+  sortRankRows(rows, col, dir, quantizeBuildingRankMetric);
 
 export const isBuildingRankBestCell = (
   result: { bestValues: Partial<Record<BuildingRankMetricCol, number>> },
   col: BuildingRankMetricCol,
   value: number | null,
-): boolean => isCivRankBestCell(result.bestValues, col, value, quantizeBuildingRankMetric);
+): boolean => isRankBestCell(result.bestValues, col, value, quantizeBuildingRankMetric);
 
 export const filterBuildingCivRankRows = <Row extends { civ: string; civZh: string }>(
   rows: readonly Row[],
   rawQuery: string,
   b: Pick<Building, 'zh' | 'civs'>,
   age: number,
-): CivRankFilterResult<Row> => filterCivRankRows(rows, rawQuery, b, age, '建造');
+): RankFilterResult<Row> => filterRankRows(rows, rawQuery, b, age, '建造');
 
 export const buildBuildingRankSimHref = (buildingId: number, row: Pick<BuildingCivRankRowShape, 'civ' | 'simTechIds'>, age: number): string =>
   `/building/${buildingId}?${new URLSearchParams({ tab: 'sim', civ: row.civ, age: String(age), techs: row.simTechIds.join(',') }).toString()}`;

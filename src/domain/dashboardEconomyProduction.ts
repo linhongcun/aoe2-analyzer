@@ -1,21 +1,17 @@
-/** issue 1796 板块 C1/C3：固定双建筑产能标杆与 1v1 圣物收入。 */
+/** 经济看板板块 C1/C3：固定双建筑产能标杆与 1v1 圣物收入。 */
 import { civs } from '../data';
-import type { Trees } from './types';
-import type { Core } from '../data/core';
-import { calculateProduction, encodeProduction, productionBuildings, type ProductionConfig } from './production';
-import { calculateRelicIncome, encodeRelicIncome, type RelicIncomeConfig, type RelicIncomeData } from './relicIncome';
-import { rankCompetition, type RankedRow } from './dashboardRank';
 import {
   collapseRankingForSummary,
   ECONOMY_RELIC_BASELINE,
   type CollapsedRanking,
+  type EconomyContext,
   type ProductionBenchmarkMeta,
 } from './dashboardEconomyTypes';
+import { calculateProduction, encodeProduction, productionBuildings, type ProductionConfig } from './production';
+import { calculateRelicIncome, encodeRelicIncome, type RelicIncomeConfig, type RelicIncomeData } from './relicIncome';
+import { rankCompetition, type RankedRow } from './shared/rankViewHelpers';
 
-export interface EconomyContext {
-  readonly core: Core;
-  readonly trees: Trees;
-}
+export type { EconomyContext };
 
 export interface ProductionBenchmarkRow {
   readonly civ: string;
@@ -31,7 +27,6 @@ export interface ProductionBenchmarkRow {
   readonly cost: Readonly<Record<string, number>>;
   readonly href: string;
 }
-
 export interface ProductionBenchmarkResult {
   readonly benchmark: ProductionBenchmarkMeta;
   readonly rows: readonly ProductionBenchmarkRow[];
@@ -40,52 +35,6 @@ export interface ProductionBenchmarkResult {
   readonly speedCollapsed: CollapsedRanking<ProductionBenchmarkRow>;
   readonly villagerCollapsed: CollapsedRanking<ProductionBenchmarkRow>;
 }
-
-export function computeProductionBenchmark(ctx: EconomyContext, benchmark: ProductionBenchmarkMeta): ProductionBenchmarkResult {
-  const unit = ctx.core.unitById[benchmark.unit];
-  if (!unit) throw new Error(`Unknown production benchmark unit ${benchmark.unit}`);
-  const rows: ProductionBenchmarkRow[] = [];
-  for (const civ of civs) {
-    const cfg: ProductionConfig = {
-      civ: civ.en,
-      age: benchmark.age,
-      walk: 3,
-      farm: 1,
-      techs: [],
-      rows: [{ unit: benchmark.unit, building: benchmark.building, count: benchmark.count }],
-    };
-    if (!productionBuildings(ctx, cfg, unit).includes(benchmark.building)) continue;
-    const result = calculateProduction(ctx, cfg);
-    if (result.errors.length || !result.lines.length) continue;
-    const line = result.lines[0]!;
-    const exactVillagers = result.resources.reduce((sum, row) => sum + row.villagers, 0);
-    rows.push({
-      civ: civ.en,
-      civZh: civ.zh,
-      seconds: line.seconds,
-      seconds100: Math.round(line.seconds * 100),
-      perMinute: line.perMinute,
-      trainCount: line.trainCount,
-      villagers: result.total,
-      exactVillagers,
-      exactVillagers100: Math.round(exactVillagers * 100),
-      resourceBreakdown: Object.fromEntries(result.resources.filter((row) => row.rounded > 0).map((row) => [row.key, row.rounded])),
-      cost: line.cost,
-      href: `/production?${encodeProduction(cfg)}`,
-    });
-  }
-  const speedRanked = rankCompetition(rows, (row) => row.seconds100, (a, b) => a.seconds100 - b.seconds100 || a.villagers - b.villagers || a.civ.localeCompare(b.civ));
-  const villagerRanked = rankCompetition(rows, (row) => row.villagers, (a, b) => a.villagers - b.villagers || a.exactVillagers100 - b.exactVillagers100 || a.civ.localeCompare(b.civ));
-  return {
-    benchmark,
-    rows,
-    speedRanked,
-    villagerRanked,
-    speedCollapsed: collapseRankingForSummary(speedRanked, { limit: 6, maxInlineTie: 6 }),
-    villagerCollapsed: collapseRankingForSummary(villagerRanked, { limit: 6, maxInlineTie: 6 }),
-  };
-}
-
 export interface RelicLeverageRow {
   readonly civ: string;
   readonly civZh: string;
@@ -116,16 +65,67 @@ export interface RelicLeverageResult {
   readonly hindustanisGtrGoldTotal: number;
 }
 
-function relicCfg(civ: string, count: string, grandTrunkRoad = false): RelicIncomeConfig {
+export function computeProductionBenchmark(ctx: EconomyContext, benchmark: ProductionBenchmarkMeta): ProductionBenchmarkResult {
+  const unit = ctx.core.unitById[benchmark.unit];
+  if (!unit) throw new Error(`Unknown production benchmark unit ${benchmark.unit}`);
+  const rows: ProductionBenchmarkRow[] = [];
+  for (const civ of civs) {
+    const cfg: ProductionConfig = {
+      civ: civ.en,
+      age: benchmark.age,
+      walk: 3,
+      farm: 1,
+      techs: [],
+      rows: [{ unit: benchmark.unit, building: benchmark.building, count: benchmark.count }],
+    };
+    if (!productionBuildings(ctx, cfg, unit).includes(benchmark.building)) continue;
+    const result = calculateProduction(ctx, cfg);
+    if (result.errors.length || !result.lines.length) continue;
+    const line = result.lines[0]!;
+    const exactVillagers = result.resources.reduce((sum, row) => sum + row.villagers, 0);
+    rows.push({
+      civ: civ.en,
+      civZh: civ.zh,
+      seconds: line.seconds,
+      seconds100: Math.round(line.seconds * 100),
+      perMinute: line.perMinute,
+      trainCount: line.trainCount,
+      villagers: result.total,
+      exactVillagers,
+      exactVillagers100: Math.round(exactVillagers * 100),
+      resourceBreakdown: Object.fromEntries(result.resources.filter((r) => r.rounded > 0).map((r) => [r.key, r.rounded])),
+      cost: line.cost,
+      href: `/production?${encodeProduction(cfg)}`,
+    });
+  }
+  const speedRanked = rankCompetition(
+    rows,
+    (r) => r.seconds100,
+    (a, b) => a.seconds100 - b.seconds100 || a.villagers - b.villagers || a.civ.localeCompare(b.civ),
+  );
+  const villagerRanked = rankCompetition(
+    rows,
+    (r) => r.villagers,
+    (a, b) => a.villagers - b.villagers || a.exactVillagers100 - b.exactVillagers100 || a.civ.localeCompare(b.civ),
+  );
   return {
-    civ,
-    count,
-    minutes: ECONOMY_RELIC_BASELINE.minutes,
-    target: ECONOMY_RELIC_BASELINE.target,
-    grandTrunkRoad,
-    atheism: ECONOMY_RELIC_BASELINE.atheism,
+    benchmark,
+    rows,
+    speedRanked,
+    villagerRanked,
+    speedCollapsed: collapseRankingForSummary(speedRanked, { limit: 6, maxInlineTie: 6 }),
+    villagerCollapsed: collapseRankingForSummary(villagerRanked, { limit: 6, maxInlineTie: 6 }),
   };
 }
+
+const relicCfg = (civ: string, count: string, grandTrunkRoad = false): RelicIncomeConfig => ({
+  civ,
+  count,
+  minutes: ECONOMY_RELIC_BASELINE.minutes,
+  target: ECONOMY_RELIC_BASELINE.target,
+  grandTrunkRoad,
+  atheism: ECONOMY_RELIC_BASELINE.atheism,
+});
 
 export function computeRelicLeverage(data: RelicIncomeData): RelicLeverageResult {
   const rows: RelicLeverageRow[] = [];
@@ -150,27 +150,29 @@ export function computeRelicLeverage(data: RelicIncomeData): RelicLeverageResult
     });
   }
   const specialRows = rows.filter((row) => row.kind !== 'baseline');
-  const tiers: LithuanianRelicTier[] = [];
-  for (const count of ['1', '2', '3', '4'] as const) {
+  const lithuanianTiers: LithuanianRelicTier[] = (['1', '2', '3', '4'] as const).flatMap((count) => {
     const cfg = relicCfg('Lithuanians', count);
-    const result = calculateRelicIncome(cfg, data);
-    if (result.status !== 'valid' || !result.lithuanian) continue;
-    tiers.push({
-      count,
-      bonus: result.lithuanian.bonus,
-      cap: result.lithuanian.cap,
-      goldPerMinute: result.resources.Gold.perMinute ?? 0,
-      goldTotal: result.resources.Gold.total ?? 0,
-      href: `/relic-income?${encodeRelicIncome(cfg)}`,
-    });
-  }
+    const r = calculateRelicIncome(cfg, data);
+    return r.status === 'valid' && r.lithuanian
+      ? [
+          {
+            count,
+            bonus: r.lithuanian.bonus,
+            cap: r.lithuanian.cap,
+            goldPerMinute: r.resources.Gold.perMinute ?? 0,
+            goldTotal: r.resources.Gold.total ?? 0,
+            href: `/relic-income?${encodeRelicIncome(cfg)}`,
+          },
+        ]
+      : [];
+  });
   const hinduCfg = relicCfg('Hindustanis', ECONOMY_RELIC_BASELINE.count, true);
   const hinduResult = calculateRelicIncome(hinduCfg, data);
   return {
     rows,
     specialRows,
     baselineCount: rows.length - specialRows.length,
-    lithuanianTiers: tiers,
+    lithuanianTiers,
     hindustanisGtrHref: `/relic-income?${encodeRelicIncome(hinduCfg)}`,
     hindustanisGtrGoldPerMinute: hinduResult.status === 'valid' ? (hinduResult.resources.Gold.perMinute ?? 0) : 0,
     hindustanisGtrGoldTotal: hinduResult.status === 'valid' ? (hinduResult.resources.Gold.total ?? 0) : 0,

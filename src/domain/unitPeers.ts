@@ -1,12 +1,12 @@
-/** Issue 1811 单位同类对照解析与单位 PK 带入规格。纯领域函数，目录数据全部由调用方传入。 */
+/** 单位同类对照解析与单位 PK 带入规格。纯领域函数，目录数据全部由调用方传入。 */
 import { displayUnitAge, SPEARMAN_UNIT_ID } from './availabilityAge';
-import { buildFamilies, type Families } from './family';
 import { replaceDuelUnitId } from './duelBudget';
 import { unitHasNormalAttack } from './duelFighter';
 import { DUEL_NUMERIC_BOUNDS } from './duelParams';
 import { fmtSide, type Mode, type TechSpec } from './duelState';
+import { buildFamilies, type Families } from './family';
 import type { Unit, UnitForm } from './types';
-import { resolveUnitOrForm } from './unitForm';
+import { resolveUnitOrForm, type ResolvedUnitOrForm } from './unitForm';
 import {
   ARCHETYPE_POOLS,
   DUPLICATE_TO_CANONICAL,
@@ -36,7 +36,6 @@ export interface PeerColumn {
   readonly displayAge: number;
   readonly crossAgeWarning: boolean;
 }
-
 export interface PeerConfusableNotice {
   readonly otherId: number;
   readonly otherZh: string;
@@ -45,7 +44,6 @@ export interface PeerConfusableNotice {
   readonly reason: string;
   readonly ctaLabel: string;
 }
-
 export interface PeerComparisonResult {
   readonly archetype: UnitPeerArchetype;
   readonly archetypeZh: string;
@@ -58,12 +56,10 @@ export interface PeerComparisonResult {
   readonly trebuchetFootnote: boolean;
   readonly freeSummonUnitId: number | null;
 }
-
 export interface ResolveUnitPeersOptions {
   readonly unitById?: Readonly<Record<number, Unit>>;
   readonly fam?: Families;
 }
-
 export interface PeerDuelSpec {
   readonly href: string;
   readonly civA: string;
@@ -76,68 +72,36 @@ export interface PeerDuelSpec {
 }
 
 const canonicalId = (id: number) => DUPLICATE_TO_CANONICAL[id] ?? id;
-
-function unitIndex(allUnits: readonly Unit[]): Record<number, Unit> {
-  const byId: Record<number, Unit> = {};
-  allUnits.forEach((unit) => {
-    byId[unit.id] = unit;
-  });
-  return byId;
-}
+const unitIndex = (allUnits: readonly Unit[]): Record<number, Unit> => Object.fromEntries(allUnits.map((u) => [u.id, u]));
+const ROLE_LABELS: Partial<Record<PeerColumnRole, string>> = { form: '另一形态', next: '下一阶', elite: '精锐升级', replace: '直接替换' };
 
 function seriesRootId(unitId: number, byId: Readonly<Record<number, Unit>>, fam: Families): number {
-  const initial = byId[canonicalId(unitId)] ?? byId[unitId];
-  if (!initial) return unitId;
-  let current: Unit = initial;
+  let current = byId[canonicalId(unitId)] ?? byId[unitId];
+  if (!current) return unitId;
   for (let step = 0; step < 10; step++) {
-    let nextId: number | null = null;
-    if (current.from_ !== null && byId[current.from_]) nextId = canonicalId(current.from_);
-    else if (fam.baseOf[current.id]) nextId = canonicalId(fam.baseOf[current.id]!.id);
-    if (nextId === null || nextId === current.id) break;
-    const nextUnit: Unit | undefined = byId[nextId];
-    if (!nextUnit) break;
-    current = nextUnit;
+    const nextId: number | null =
+      current.from_ !== null && byId[current.from_] ? canonicalId(current.from_) : fam.baseOf[current.id] ? canonicalId(fam.baseOf[current.id]!.id) : null;
+    if (nextId === null || nextId === current.id || !byId[nextId]) break;
+    current = byId[nextId]!;
   }
   return current.id;
 }
 
-function canonicalEliteMap(fam: Families): Readonly<Record<number, number>> {
-  const out: Record<number, number> = {};
-  for (const [baseIdText, elite] of Object.entries(fam.eliteOf)) {
-    const baseId = canonicalId(Number(baseIdText));
-    const eliteId = canonicalId(elite.id);
-    out[baseId] ??= eliteId;
-  }
-  return out;
-}
+const archetypeOfOwner = (owner: Unit, byId: Readonly<Record<number, Unit>>, fam: Families): UnitPeerArchetype | null =>
+  SERIES_BASE_ARCHETYPE[seriesRootId(owner.id, byId, fam)] ?? null;
 
-function archetypeOfOwner(owner: Unit, byId: Readonly<Record<number, Unit>>, fam: Families): UnitPeerArchetype | null {
-  const rootId = seriesRootId(owner.id, byId, fam);
-  return SERIES_BASE_ARCHETYPE[rootId] ?? null;
-}
-
-export function isExcludedPeerUnit(id: number): boolean {
-  return EXCLUDED_PEER_UNIT_IDS.has(id);
-}
+export const isExcludedPeerUnit = (id: number): boolean => EXCLUDED_PEER_UNIT_IDS.has(id);
 
 export function unitPeerArchetypeOf(unit: Unit, allUnits: readonly Unit[], options?: ResolveUnitPeersOptions): UnitPeerArchetype | null {
   const byId = options?.unitById ?? unitIndex(allUnits);
   const fam = options?.fam ?? buildFamilies(allUnits, byId);
   const resolved = resolveUnitOrForm(allUnits, byId, unit.id);
   if (!resolved || EXCLUDED_PEER_UNIT_IDS.has(resolved.owner.id)) return null;
-  const canonUnitId = canonicalId(resolved.unit.id);
-  return MULTIFORM_PEERS[canonUnitId]?.archetype ?? archetypeOfOwner(resolved.owner, byId, fam);
+  return MULTIFORM_PEERS[canonicalId(resolved.unit.id)]?.archetype ?? archetypeOfOwner(resolved.owner, byId, fam);
 }
 
-function roleLabel(role: PeerColumnRole, crossAge: boolean, current: boolean, isSubform: boolean): string {
-  if (current) return isSubform ? '当前形态' : '当前单位';
-  if (role === 'form') return '另一形态';
-  if (role === 'anchor') return crossAge ? '跨代标杆' : '同龄标杆';
-  if (role === 'next') return '下一阶';
-  if (role === 'elite') return '精锐升级';
-  if (role === 'replace') return '直接替换';
-  return '同类竞品';
-}
+const roleLabel = (role: PeerColumnRole, crossAge: boolean, current: boolean, isSubform: boolean) =>
+  current ? (isSubform ? '当前形态' : '当前单位') : role === 'anchor' ? (crossAge ? '跨代标杆' : '同龄标杆') : (ROLE_LABELS[role] ?? '同类竞品');
 
 function resolveReferenceSelection(
   canonUnitId: number,
@@ -147,44 +111,59 @@ function resolveReferenceSelection(
   fam: Families,
 ): readonly (readonly [number, PeerColumnRole])[] {
   const multiform = MULTIFORM_PEERS[canonUnitId];
-  if (multiform) {
+  if (multiform)
     return [
       [multiform.siblingFormId, 'form'],
       [multiform.anchorId, 'anchor'],
       [multiform.peerId, 'peer'],
-    ] as const;
-  }
-  const explicit = EXPLICIT_PEERS[canonOwnerId];
-  if (explicit) return explicit;
+    ];
+  if (EXPLICIT_PEERS[canonOwnerId]) return EXPLICIT_PEERS[canonOwnerId]!;
   const pool = ARCHETYPE_POOLS[archetype];
   const owner = byId[canonOwnerId];
   if (!pool || !owner) return [];
   const isImp = owner.age >= 4;
   const refs: [number, PeerColumnRole][] = [[isImp ? pool.anchor4 : pool.anchor3, 'anchor']];
-  const eliteId = canonicalEliteMap(fam)[canonOwnerId];
-  if (!isImp && eliteId) refs.push([eliteId, 'elite']);
+  const eliteMap: Record<number, number> = {};
+  for (const [baseIdText, elite] of Object.entries(fam.eliteOf)) eliteMap[canonicalId(Number(baseIdText))] ??= canonicalId(elite.id);
+  if (!isImp && eliteMap[canonOwnerId]) refs.push([eliteMap[canonOwnerId]!, 'elite']);
   for (const candidate of isImp ? pool.pool4 : pool.pool3) {
     if (refs.length >= 3) break;
-    if (candidate === canonOwnerId || refs.some(([id]) => id === candidate)) continue;
-    refs.push([candidate, 'peer']);
+    if (candidate !== canonOwnerId && !refs.some(([id]) => id === candidate)) refs.push([candidate, 'peer']);
   }
   return refs;
+}
+
+function makeColumn(res: ResolvedUnitOrForm, role: PeerColumnRole, currentAge?: number): PeerColumn {
+  const displayAge = displayUnitAge(res.unit.id, res.unit.age);
+  const current = currentAge === undefined;
+  const crossAgeWarning = !current && role !== 'next' && role !== 'elite' && displayAge > currentAge;
+  return {
+    id: res.unit.id,
+    unit: res.unit,
+    owner: res.owner,
+    isSubform: res.isSubform,
+    ...(res.alternate ? { formKind: res.alternate.kind } : {}),
+    role,
+    roleLabel: roleLabel(role, crossAgeWarning, current, res.isSubform),
+    displayAge,
+    crossAgeWarning,
+  };
 }
 
 function confusableNoticeFor(unit: Unit, allUnits: readonly Unit[], byId: Readonly<Record<number, Unit>>): PeerConfusableNotice | null {
   if (!(PEER_CONFUSABLE_IDS as readonly number[]).includes(unit.id)) return null;
   const otherId = unit.id === 441 ? 1707 : 441;
-  const resolved = resolveUnitOrForm(allUnits, byId, otherId);
-  const other = resolved?.unit;
-  if (!other) return null;
-  return {
-    otherId,
-    otherZh: other.zh,
-    otherEn: other.en,
-    title: `别和 ${other.zh}（${other.en}）混淆`,
-    reason: PEER_CONFUSABLE_REASON,
-    ctaLabel: `查看${other.zh}详情`,
-  };
+  const other = resolveUnitOrForm(allUnits, byId, otherId)?.unit;
+  return other
+    ? {
+        otherId,
+        otherZh: other.zh,
+        otherEn: other.en,
+        title: `别和 ${other.zh}（${other.en}）混淆`,
+        reason: PEER_CONFUSABLE_REASON,
+        ctaLabel: `查看${other.zh}详情`,
+      }
+    : null;
 }
 
 /** 解析当前单位的同类对照表。返回 null 表示该单位属于六个显式排除项或资料无法安全闭合。 */
@@ -193,78 +172,47 @@ export function resolveUnitPeers(unit: Unit, allUnits: readonly Unit[], options?
   const fam = options?.fam ?? buildFamilies(allUnits, byId);
   const resolved = resolveUnitOrForm(allUnits, byId, unit.id);
   if (!resolved || EXCLUDED_PEER_UNIT_IDS.has(resolved.owner.id)) return null;
-  const { owner, isSubform } = resolved;
   const canonUnitId = canonicalId(resolved.unit.id);
-  const canonOwnerId = canonicalId(owner.id);
   const multiform = MULTIFORM_PEERS[canonUnitId];
-  const archetype = multiform?.archetype ?? archetypeOfOwner(owner, byId, fam);
+  const archetype = multiform?.archetype ?? archetypeOfOwner(resolved.owner, byId, fam);
   if (!archetype) return null;
-  const referenceIds = resolveReferenceSelection(canonUnitId, canonOwnerId, archetype, byId, fam);
+  const referenceIds = resolveReferenceSelection(canonUnitId, canonicalId(resolved.owner.id), archetype, byId, fam);
   if (referenceIds.length < 2) return null;
 
-  const currentDisplayAge = displayUnitAge(unit.id, unit.age);
-  const columns: PeerColumn[] = [
-    {
-      id: unit.id,
-      unit,
-      owner,
-      isSubform,
-      ...(resolved.alternate ? { formKind: resolved.alternate.kind } : {}),
-      role: 'current',
-      roleLabel: roleLabel('current', false, true, isSubform),
-      displayAge: currentDisplayAge,
-      crossAgeWarning: false,
-    },
-  ];
+  const first = makeColumn({ ...resolved, unit }, 'current');
+  const columns: PeerColumn[] = [first];
   const seenIds = new Set<number>([unit.id]);
   const seenEn = new Set<string>([unit.en]);
   for (const [referenceId, role] of referenceIds) {
-    const reference = resolveUnitOrForm(allUnits, byId, referenceId);
-    if (!reference || seenIds.has(reference.unit.id) || seenEn.has(reference.unit.en)) continue;
-    seenIds.add(reference.unit.id);
-    seenEn.add(reference.unit.en);
-    const refDisplayAge = displayUnitAge(reference.unit.id, reference.unit.age);
-    const crossAgeWarning = role !== 'next' && role !== 'elite' && refDisplayAge > currentDisplayAge;
-    columns.push({
-      id: reference.unit.id,
-      unit: reference.unit,
-      owner: reference.owner,
-      isSubform: reference.isSubform,
-      ...(reference.alternate ? { formKind: reference.alternate.kind } : {}),
-      role,
-      roleLabel: roleLabel(role, crossAgeWarning, false, reference.isSubform),
-      displayAge: refDisplayAge,
-      crossAgeWarning,
-    });
+    const ref = resolveUnitOrForm(allUnits, byId, referenceId);
+    if (!ref || seenIds.has(ref.unit.id) || seenEn.has(ref.unit.en)) continue;
+    seenIds.add(ref.unit.id);
+    seenEn.add(ref.unit.en);
+    columns.push(makeColumn(ref, role, first.displayAge));
   }
   if (columns.length < 3 || columns.length > 4) return null;
 
   const template = resolvePeerMetricTemplate(canonUnitId, archetype);
   const isMultiform = Boolean(multiform);
-  const rows = buildPeerMetricRows(archetype, template, columns, isMultiform);
   return {
     archetype,
     archetypeZh: UNIT_PEER_ARCHETYPE_META[archetype].zh,
     template,
     isMultiform,
-    isDismountSubform: isSubform && resolved.alternate?.kind === 'dismount',
+    isDismountSubform: resolved.isSubform && resolved.alternate?.kind === 'dismount',
     columns,
-    rows,
+    rows: buildPeerMetricRows(archetype, template, columns, isMultiform),
     confusableNotice: confusableNoticeFor(unit, allUnits, byId),
-    trebuchetFootnote: columns.some((column) => column.unit.id === 331),
+    trebuchetFootnote: columns.some((c) => c.unit.id === 331),
     freeSummonUnitId: unit.id === 1260 ? 1260 : null,
   };
 }
 
-function duelMinAge(owner: Pick<Unit, 'id' | 'age'>, civ: string): number {
-  return owner.id === SPEARMAN_UNIT_ID && civ !== 'Armenians' ? Math.max(owner.age, 2) : owner.age;
-}
+const duelMinAge = (owner: Pick<Unit, 'id' | 'age'>, civ: string) =>
+  owner.id === SPEARMAN_UNIT_ID && civ !== 'Armenians' ? Math.max(owner.age, 2) : owner.age;
 
-/** 解析一键 PK 栏默认参照对手：多形态优先选中同龄标杆（其次任意非姊妹形态），非多形态保持首项零回归。 */
-export function resolveDefaultPeerPkCandidate(candidates: readonly PeerColumn[], isMultiform: boolean): PeerColumn | undefined {
-  if (!isMultiform) return candidates[0];
-  return candidates.find((column) => column.role === 'anchor') ?? candidates.find((column) => column.role !== 'form') ?? candidates[0];
-}
+export const resolveDefaultPeerPkCandidate = (candidates: readonly PeerColumn[], isMultiform: boolean): PeerColumn | undefined =>
+  isMultiform ? (candidates.find((c) => c.role === 'anchor') ?? candidates.find((c) => c.role !== 'form') ?? candidates[0]) : candidates[0];
 
 /** 构造同类对照一键带入单位 PK 的规范 URL 与摘要参数。 */
 export function buildPeerDuelSpec(colA: PeerColumn, colB: PeerColumn, unitById: Readonly<Record<number, Unit>>, contextCiv?: string): PeerDuelSpec | null {
@@ -273,14 +221,11 @@ export function buildPeerDuelSpec(colA: PeerColumn, colB: PeerColumn, unitById: 
   const effUidB = replaceDuelUnitId(colB.id);
   const effOwnerA = unitById[replaceDuelUnitId(colA.owner.id)] ?? colA.owner;
   const effOwnerB = unitById[replaceDuelUnitId(colB.owner.id)] ?? colB.owner;
-
   const civA = contextCiv && effOwnerA.civs.includes(contextCiv) ? contextCiv : effOwnerA.civs[0]!;
   const civB = effOwnerB.civs.includes(civA) ? civA : contextCiv && effOwnerB.civs.includes(contextCiv) ? contextCiv : effOwnerB.civs[0]!;
   const age = Math.max(1, Math.min(4, Math.max(duelMinAge(effOwnerA, civA), duelMinAge(effOwnerB, civB))));
   const techs: TechSpec = age === 4 ? 'f' : 'c';
-  const suicide = colA.unit.rof <= 0 || colB.unit.rof <= 0;
-  const uniqueHero = colA.unit.cls.includes(36) || colB.unit.cls.includes(36);
-  const single = suicide || uniqueHero;
+  const single = colA.unit.rof <= 0 || colB.unit.rof <= 0 || colA.unit.cls.includes(36) || colB.unit.cls.includes(36);
   const mode: Mode = single ? '1' : 'r';
   const params = new URLSearchParams({
     a: fmtSide({ uid: effUidA, civ: civA, age, ageSet: true, techs }),
@@ -289,7 +234,7 @@ export function buildPeerDuelSpec(colA: PeerColumn, colB: PeerColumn, unitById: 
     ...(single ? {} : { bud: String(DUEL_NUMERIC_BOUNDS.bud.def) }),
   });
   return {
-    href: `/duel?${params.toString()}`,
+    href: `/duel?${params}`,
     civA,
     civB,
     age,
@@ -305,7 +250,5 @@ export function buildPeerManualDuelHref(colA: PeerColumn, contextCiv?: string): 
   if (!unitHasNormalAttack({ atks: safeAtks(colA.unit) })) return null;
   const civA = contextCiv && colA.owner.civs.includes(contextCiv) ? contextCiv : colA.owner.civs[0]!;
   const age = Math.max(1, Math.min(4, duelMinAge(colA.owner, civA)));
-  const techs: TechSpec = age === 4 ? 'f' : 'c';
-  const params = new URLSearchParams({ a: fmtSide({ uid: colA.id, civ: civA, age, ageSet: true, techs }) });
-  return `/duel?${params.toString()}`;
+  return `/duel?${new URLSearchParams({ a: fmtSide({ uid: colA.id, civ: civA, age, ageSet: true, techs: age === 4 ? 'f' : 'c' }) })}`;
 }

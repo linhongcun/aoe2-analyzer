@@ -1,156 +1,75 @@
 /** 单位 PK 单兵与混编共用的轻量表现原语与状态钩子（不触碰域逻辑）。 */
 import { useCallback, useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
+import type { DuelCapPatch } from '../../../domain/duelCapCompare';
+import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
-import { formatComputeMs } from '../logic/duelTime';
+import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
+import type { DuelBattleEnvView } from '../logic/duelEnvView';
+import { formatComputeMs, formatGameSeconds } from '../logic/duelTime';
+import type { MixedSideEntityCounts } from '../logic/mixedBuildings';
 import type { DuelResolvedOutcome } from '../logic/sim2dAdapter';
+import { BattleReplay } from './BattleReplay';
+import { DuelReplayMissing } from './DuelReplayMissing';
 
-/** 2D 回放跳转回调函数句柄，消除单兵/群战/混编三处重复 ref/callback 样板。 */
 export function useReplaySeek() {
   const seekRef = useRef<((t: number) => void) | undefined>(undefined);
-  const onSeekReady = useCallback((seek: ((t: number) => void) | undefined) => {
-    seekRef.current = seek;
-  }, []);
+  const onSeekReady = useCallback((seek: ((t: number) => void) | undefined) => { seekRef.current = seek; }, []);
   const seekTime = useCallback((t: number) => seekRef.current?.(t), []);
   return { onSeekReady, seekTime };
 }
 
-/** 确定性对局恢复默认种子后的无障碍焦点回收（单兵舞台与混编交互共用）。 */
 export function useDeterministicSeedFocus({
-  pendingRef,
-  expectedSig,
-  outcome,
-  readySig,
-  blocked = false,
+  pendingRef, expectedSig, outcome, readySig, blocked = false,
 }: {
-  pendingRef: MutableRefObject<string | null>;
-  expectedSig: string;
-  outcome: DuelResolvedOutcome | null | undefined;
-  readySig: string;
-  blocked?: boolean;
+  pendingRef: MutableRefObject<string | null>; expectedSig: string; outcome: DuelResolvedOutcome | null | undefined; readySig: string; blocked?: boolean;
 }) {
   useEffect(() => {
     const pending = pendingRef.current;
     if (pending === null) return;
-    if (pending !== expectedSig || blocked) {
-      pendingRef.current = null;
-      return;
-    }
+    if (pending !== expectedSig || blocked) { pendingRef.current = null; return; }
     if (!outcome) return;
-    if (outcome.engineKind !== 'sim2d' || !outcome.sim2d) {
-      pendingRef.current = null;
-      return;
-    }
+    if (outcome.engineKind !== 'sim2d' || !outcome.sim2d) { pendingRef.current = null; return; }
     if (outcome.isCustomSeed || outcome.configSig !== readySig) return;
     pendingRef.current = null;
     if (outcome.sim2d.summary.stochasticRolls !== 0) return;
     const detEl = document.querySelector<HTMLElement>('#duel [data-t="replay-deterministic"]');
     if (!detEl) return;
     const active = document.activeElement as HTMLElement | null;
-    if (!active || active === document.body || active === document.documentElement || detEl.contains(active)) {
-      detEl.focus({ preventScroll: true });
-    }
+    if (!active || active === document.body || active === document.documentElement || detEl.contains(active)) detEl.focus({ preventScroll: true });
   }, [pendingRef, expectedSig, outcome, readySig, blocked]);
-
-  useEffect(
-    () => () => {
-      pendingRef.current = null;
-    },
-    [pendingRef],
-  );
+  useEffect(() => () => { pendingRef.current = null; }, [pendingRef]);
 }
 
-/** 双方互换按钮（单兵与混编共用圆章视觉与无障碍标签）。 */
-export function SwapSidesButton({
-  variant,
-  id,
-  disabled = false,
-  onClick,
-}: {
-  variant: 'duel' | 'mix';
-  id?: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
+export function SwapSidesButton({ variant, id, disabled = false, onClick }: { variant: 'duel' | 'mix'; id?: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      id={id}
-      className={`${variant}-swap`}
-      aria-label="互换 A、B 双方"
-      disabled={disabled}
-      aria-disabled={disabled || undefined}
-      onClick={onClick}
-    >
+    <button type="button" id={id} className={`${variant}-swap`} aria-label="互换 A、B 双方" disabled={disabled} aria-disabled={disabled || undefined} onClick={onClick}>
       <Icon name="arrow-left-right" />
-      <span className={`${variant}-swap-short`} aria-hidden="true">
-        互换
-      </span>
-      <span className={`${variant}-swap-long`} aria-hidden="true">
-        互换 A / B 双方
-      </span>
+      <span className={`${variant}-swap-short`} aria-hidden="true">互换</span>
+      <span className={`${variant}-swap-long`} aria-hidden="true">互换 A / B 双方</span>
     </button>
   );
 }
 
-/** 通用整数步进三件套（单兵参数条与混编行数量共用）。 */
 export function NumericStepper({
-  wrapClass,
-  btnClass,
-  inputId,
-  inputClass,
-  value,
-  min,
-  max,
-  decLabel,
-  incLabel,
-  inputAriaLabel,
-  invalid,
-  describedBy,
-  onChange,
+  wrapClass, btnClass, inputId, inputClass, value, min, max, decLabel, incLabel, inputAriaLabel, invalid, describedBy, onChange,
 }: {
-  wrapClass: string;
-  btnClass?: string;
-  inputId: string;
-  inputClass: string;
-  value: string;
-  min: number;
-  max: number;
-  decLabel: string;
-  incLabel: string;
-  inputAriaLabel?: string;
-  invalid?: boolean;
-  describedBy?: string;
-  onChange: (next: string) => void;
+  wrapClass: string; btnClass?: string; inputId: string; inputClass: string; value: string; min: number; max: number;
+  decLabel: string; incLabel: string; inputAriaLabel?: string; invalid?: boolean; describedBy?: string; onChange: (next: string) => void;
 }) {
-  const step = (delta: -1 | 1) => {
-    const cur = /^-?\d+$/.test(value) ? Number(value) : min;
-    onChange(String(Math.min(max, Math.max(min, cur + delta))));
-  };
+  const step = (delta: -1 | 1) => onChange(String(Math.min(max, Math.max(min, (/^-?\d+$/.test(value) ? Number(value) : min) + delta))));
   return (
     <span className={wrapClass}>
-      <button type="button" tabIndex={-1} className={btnClass} aria-label={decLabel} onClick={() => step(-1)}>
-        −
-      </button>
+      <button type="button" tabIndex={-1} className={btnClass} aria-label={decLabel} onClick={() => step(-1)}>−</button>
       <input
-        id={inputId}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        className={inputClass}
-        value={value}
-        aria-label={inputAriaLabel}
-        aria-invalid={invalid ? 'true' : undefined}
-        aria-describedby={describedBy}
+        id={inputId} type="text" inputMode="numeric" autoComplete="off" className={inputClass} value={value}
+        aria-label={inputAriaLabel} aria-invalid={invalid ? 'true' : undefined} aria-describedby={describedBy}
         onChange={(e) => onChange(e.target.value)}
       />
-      <button type="button" tabIndex={-1} className={btnClass} aria-label={incLabel} onClick={() => step(1)}>
-        +
-      </button>
+      <button type="button" tabIndex={-1} className={btnClass} aria-label={incLabel} onClick={() => step(1)}>+</button>
     </span>
   );
 }
 
-/** 诊断用本机计算耗时提示行（单兵/群战/混编共用）。 */
 export function DuelComputeMsNote({ computeMs }: { computeMs: number | undefined }) {
   if (computeMs === undefined || !Number.isFinite(computeMs)) return null;
   return (
@@ -160,7 +79,6 @@ export function DuelComputeMsNote({ computeMs }: { computeMs: number | undefined
   );
 }
 
-/** 结果下部双栏壳（左伤害/战损分析，右环境/分享/预算上下文）。 */
 export function DuelResultLower({ analysis, context }: { analysis: ReactNode; context: ReactNode }) {
   return (
     <div className="duel-result-lower">
@@ -168,4 +86,62 @@ export function DuelResultLower({ analysis, context }: { analysis: ReactNode; co
       <div className="duel-result-context">{context}</div>
     </div>
   );
+}
+
+/** 2D 关键时刻药丸（首次开火 / 近战接敌，供群战与混编共用）。 */
+export function DuelKeyTimePills({ firstFireAt, meleeContactAt, extra }: { firstFireAt: number | null; meleeContactAt: number | null; extra?: ReactNode }) {
+  return (
+    <>
+      {firstFireAt !== null && <span>首次开火 <span className="num nw">{formatGameSeconds(firstFireAt)}</span> 秒</span>}
+      {meleeContactAt !== null && <span>近战接敌 <span className="num nw">{formatGameSeconds(meleeContactAt)}</span> 秒</span>}
+      {extra}
+    </>
+  );
+}
+
+/** 统一回放舞台 / 缺失占位 / 超限与异常回落槽（单兵 1v1、群战、混编三方共用）。 */
+export function DuelReplaySlot({
+  outcome, unitById, envView, friendlyFireOnAllies, hasModeledSplash, hasConfiguredBuildings, budgetMode,
+  showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch, onSeekReady, onEditConfig, editLabel,
+  capCompare, onApplyCapPatch, mixed, mixedEntityCounts,
+}: {
+  outcome: DuelResolvedOutcome;
+  unitById: Record<number, Unit>;
+  envView?: DuelBattleEnvView;
+  friendlyFireOnAllies?: boolean;
+  hasModeledSplash?: boolean;
+  hasConfiguredBuildings?: boolean;
+  budgetMode?: 'r' | 'w' | 't';
+  showPendingOverlay?: boolean;
+  onRetrySeed?: () => void;
+  onResetSeed?: () => void;
+  onRetrySim2d?: () => void;
+  batch?: UseSim2dBatchController;
+  onSeekReady?: (seek: ((t: number) => void) | undefined) => void;
+  onEditConfig?: () => void;
+  editLabel?: string;
+  capCompare?: DuelResolvedOutcome['capCompare'];
+  onApplyCapPatch?: (patch: DuelCapPatch) => void;
+  mixed?: boolean;
+  mixedEntityCounts?: { a?: MixedSideEntityCounts; b?: MixedSideEntityCounts };
+}) {
+  if (outcome.sim2d) {
+    return outcome.sim2d.viewModel ? (
+      <BattleReplay
+        vm={outcome.sim2d.viewModel} activeSig={outcome.configSig} unitById={unitById} seed={outcome.seed} isCustomSeed={outcome.isCustomSeed}
+        friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} budgetMode={budgetMode}
+        showPendingOverlay={showPendingOverlay} onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} batch={batch} onSeekReady={onSeekReady}
+      />
+    ) : (
+      <DuelReplayMissing onRetry={onRetrySim2d} />
+    );
+  }
+  return outcome.fallbackNotice ? (
+    <BattleReplay
+      fallback={outcome.fallbackNotice} envView={envView} hasConfiguredBuildings={hasConfiguredBuildings}
+      onRetry={onRetrySim2d} onEditConfig={onEditConfig} editLabel={editLabel}
+      capCompare={capCompare} capResetKey={capCompare ? outcome.configSig : undefined} onApplyCapPatch={onApplyCapPatch}
+      mixed={mixed} mixedEntityCounts={mixedEntityCounts}
+    />
+  ) : null;
 }

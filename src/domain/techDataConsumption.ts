@@ -1,5 +1,5 @@
 /**
- * issue 1448：全站科技的数据消费分类与底部 DetailSource 三态说明（纯函数）。
+ * 全站科技的数据消费分类与底部 DetailSource 三态说明（纯函数）。
  * 严格按站内工具/数据层实际解码消费的规则类目自动推导，零硬编码科技 ID；
  * 绝不以 dat.eco.length > 0 冒充已编码，仅不透明 res:33 与未消费杂项资源槽归入 unencoded。
  */
@@ -30,14 +30,12 @@ export interface RelicModifierSummary {
   resources?: readonly number[];
   value?: number;
 }
-
 export interface RelicDataSummary {
   modifiers?: Readonly<Record<string, RelicModifierSummary | undefined>>;
 }
 
 function readRelicTechIds(raw: unknown): ReadonlySet<number> {
-  if (!raw || typeof raw !== 'object') return new Set();
-  const mods = (raw as RelicDataSummary).modifiers;
+  const mods = raw && typeof raw === 'object' ? (raw as RelicDataSummary).modifiers : undefined;
   if (!mods || typeof mods !== 'object') return new Set();
   const ids = new Set<number>();
   for (const m of Object.values(mods)) {
@@ -84,7 +82,6 @@ export interface TechDataConsumption {
   hasUndecoded: boolean;
   sourceNote: string;
 }
-
 export interface TechConsumptionDeps {
   dat?: DatFile;
   eco?: EcoDataView;
@@ -94,54 +91,48 @@ export interface TechConsumptionDeps {
   buildingById?: Readonly<Record<number, Building>>;
 }
 
-export function validCostEffectsOf(datEco: readonly DatEco[]): DatEco[] {
-  return datEco.filter((e) => isUnitCostAttribute(e.a) && TECH_COST_OPS.has(e.op) && (e.t?.length ?? 0) > 0);
-}
+export const validCostEffectsOf = (datEco: readonly DatEco[]): DatEco[] =>
+  datEco.filter((e) => isUnitCostAttribute(e.a) && TECH_COST_OPS.has(e.op) && (e.t?.length ?? 0) > 0);
 
-export function validPopulationEffectsOf(datEco: readonly DatEco[]): DatEco[] {
-  return datEco.filter(
-    (e) => e.a === POPULATION_SPACE_ATTR && e.op === 'set' && typeof e.v === 'number' && Number.isFinite(e.v) && e.v < 0 && (e.t?.length ?? 0) > 0,
-  );
-}
+export const validPopulationEffectsOf = (datEco: readonly DatEco[]): DatEco[] =>
+  datEco.filter((e) => e.a === POPULATION_SPACE_ATTR && e.op === 'set' && typeof e.v === 'number' && Number.isFinite(e.v) && e.v < 0 && (e.t?.length ?? 0) > 0);
 
-const DOMAIN_LABEL: Record<TechAdoptedDomain | TechNoticeDomain, { label: string; isToolName: boolean }> = {
-  market: { label: '市场', isToolName: true },
-  'eco-payoff': { label: '经济收益', isToolName: true },
-  production: { label: '持续生产', isToolName: true },
-  construction: { label: '多人施工', isToolName: true },
-  'real-cost': { label: '真实成本', isToolName: false },
-  'relic-income': { label: '圣物收益', isToolName: true },
-  'eco-farm': { label: '农田食物量', isToolName: false },
-  'eco-fishing': { label: '渔船采集', isToolName: false },
-  'eco-build': { label: '开局模拟', isToolName: true },
-  'garrison-healing': { label: '驻军回血', isToolName: true },
-  'building-garrison': { label: '建筑驻军', isToolName: false },
-  'building-civ-rank': { label: '建筑满科技对照', isToolName: false },
-  conversion: { label: '招降说明与阵容账本', isToolName: false },
-  'army-cost': { label: '阵容账本', isToolName: true },
-  'unit-sim-notice': { label: '单位科技模拟器', isToolName: false },
-  'duel-unmodeled': { label: '单位 PK', isToolName: false },
-  'unit-civ-rank-notice': { label: '单位满科技对照', isToolName: false },
-  'ballistics-notice': { label: '单位 PK 与科技模拟器', isToolName: false },
-  'building-sim-notice': { label: '建筑模拟器', isToolName: false },
-  'building-combat-notice': { label: '建筑满科技对照', isToolName: false },
+const DOMAIN_LABEL: Record<TechAdoptedDomain | TechNoticeDomain, readonly [string, boolean]> = {
+  market: ['市场', true],
+  'eco-payoff': ['经济收益', true],
+  production: ['持续生产', true],
+  construction: ['多人施工', true],
+  'real-cost': ['真实成本', false],
+  'relic-income': ['圣物收益', true],
+  'eco-farm': ['农田食物量', false],
+  'eco-fishing': ['渔船采集', false],
+  'eco-build': ['开局模拟', true],
+  'garrison-healing': ['驻军回血', true],
+  'building-garrison': ['建筑驻军', false],
+  'building-civ-rank': ['建筑满科技对照', false],
+  conversion: ['招降说明与阵容账本', false],
+  'army-cost': ['阵容账本', true],
+  'unit-sim-notice': ['单位科技模拟器', false],
+  'duel-unmodeled': ['单位 PK', false],
+  'unit-civ-rank-notice': ['单位满科技对照', false],
+  'ballistics-notice': ['单位 PK 与科技模拟器', false],
+  'building-sim-notice': ['建筑模拟器', false],
+  'building-combat-notice': ['建筑满科技对照', false],
 };
 
 function formatConsumers(domains: readonly (TechAdoptedDomain | TechNoticeDomain)[]): string {
   const unique = [...new Set(domains)];
-  const labels = unique.map((d) => DOMAIN_LABEL[d].label);
-  const appendTool = unique.length > 0 && unique.every((d) => DOMAIN_LABEL[d].isToolName);
-  const joinAnd = (left: string, right: string) => (/[A-Za-z0-9]$/.test(left) ? `${left} 与${right}` : `${left}与${right}`);
-  let text: string;
-  if (labels.length <= 1) {
-    text = labels[0] ?? '站内';
-  } else if (labels.some((l) => l.includes('与'))) {
-    text = labels.join('、');
-  } else if (labels.length === 2) {
-    text = joinAnd(labels[0]!, labels[1]!);
-  } else {
-    text = joinAnd(labels.slice(0, -1).join('、'), labels[labels.length - 1]!);
-  }
+  const labels = unique.map((d) => DOMAIN_LABEL[d][0]);
+  const appendTool = unique.length > 0 && unique.every((d) => DOMAIN_LABEL[d][1]);
+  const joinAnd = (l: string, r: string) => (/[A-Za-z0-9]$/.test(l) ? `${l} 与${r}` : `${l}与${r}`);
+  const text =
+    labels.length <= 1
+      ? (labels[0] ?? '站内')
+      : labels.some((l) => l.includes('与'))
+        ? labels.join('、')
+        : labels.length === 2
+          ? joinAnd(labels[0]!, labels[1]!)
+          : joinAnd(labels.slice(0, -1).join('、'), labels[labels.length - 1]!);
   return appendTool ? `${text}工具` : text;
 }
 
@@ -152,12 +143,7 @@ export function classifyTechDataConsumption(
   deps: TechConsumptionDeps = {},
 ): TechDataConsumption {
   if (hasSimEntries) {
-    return {
-      kind: 'simulated',
-      domains: [],
-      hasUndecoded: false,
-      sourceNote: '结构化效果与科技模拟器同源；未编码效果以游戏说明为准',
-    };
+    return { kind: 'simulated', domains: [], hasUndecoded: false, sourceNote: '结构化效果与科技模拟器同源；未编码效果以游戏说明为准' };
   }
 
   const dat = deps.dat ?? DAT;
@@ -169,24 +155,15 @@ export function classifyTechDataConsumption(
   const hasUnitTarget = (ids: readonly number[] | undefined): boolean =>
     Boolean(ids?.length && (deps.unitById ? ids.some((id) => !!deps.unitById![id]) : !deps.buildingById));
   const hasBuildingTarget = (ids: readonly number[] | undefined): boolean =>
-    Boolean(ids?.length && (deps.buildingById ? ids.some((id) => !!deps.buildingById![id]) : false));
+    Boolean(ids?.length && deps.buildingById && ids.some((id) => !!deps.buildingById![id]));
   const techOwnedByEntity = (civs: readonly string[]) => !tech.civs?.length || tech.civs.some((c) => civs.includes(c));
-  const hasMultiCivUnitTarget = (ids: readonly number[] | undefined): boolean =>
+  const hasMultiCiv = <T extends { civs: readonly string[] }>(ids: readonly number[] | undefined, map?: Readonly<Record<number, T>>): boolean =>
     Boolean(
       ids?.length &&
-      deps.unitById &&
+      map &&
       ids.some((id) => {
-        const u = deps.unitById![id];
-        return Boolean(u && u.civs.length >= 2 && techOwnedByEntity(u.civs));
-      }),
-    );
-  const hasMultiCivBuildingTarget = (ids: readonly number[] | undefined): boolean =>
-    Boolean(
-      ids?.length &&
-      deps.buildingById &&
-      ids.some((id) => {
-        const b = deps.buildingById![id];
-        return Boolean(b && b.civs.length >= 2 && techOwnedByEntity(b.civs));
+        const e = map[id];
+        return Boolean(e && e.civs.length >= 2 && techOwnedByEntity(e.civs));
       }),
     );
 
@@ -195,19 +172,18 @@ export function classifyTechDataConsumption(
     const targetIds = [...new Set(costEffects.flatMap((e) => e.t ?? []))];
     const hasUnit = hasUnitTarget(targetIds);
     const hasBuilding = hasBuildingTarget(targetIds);
-    const domains: TechConsumedDomain[] = [];
-    if (hasUnit) domains.push('cost-unit');
-    if (hasBuilding) domains.push('cost-building');
+    const domains: TechConsumedDomain[] = [...(hasUnit ? (['cost-unit'] as const) : []), ...(hasBuilding ? (['cost-building'] as const) : [])];
     if (!domains.length) domains.push('cost-unit');
-
-    const invalidCostOp = datEco.some((e) => isUnitCostAttribute(e.a) && !TECH_COST_OPS.has(e.op));
-    const hasUndecoded = hasResMarker || invalidCostOp;
+    const hasUndecoded = hasResMarker || datEco.some((e) => isUnitCostAttribute(e.a) && !TECH_COST_OPS.has(e.op));
     const scopeLabel = hasUnit && hasBuilding ? '训练与建造' : hasBuilding ? '建造' : '训练';
-    const sourceNote = hasUndecoded
-      ? `部分${scopeLabel}费用已按固定数据编码；其余效果以游戏说明为准`
-      : `${scopeLabel}费用已按固定数据编码；未在站内消费的效果以游戏说明为准`;
-
-    return { kind: 'cost', domains, hasUndecoded, sourceNote };
+    return {
+      kind: 'cost',
+      domains,
+      hasUndecoded,
+      sourceNote: hasUndecoded
+        ? `部分${scopeLabel}费用已按固定数据编码；其余效果以游戏说明为准`
+        : `${scopeLabel}费用已按固定数据编码；未在站内消费的效果以游戏说明为准`,
+    };
   }
 
   const adopted: TechAdoptedDomain[] = [];
@@ -215,54 +191,41 @@ export function classifyTechDataConsumption(
   const inEcoTechs = Object.hasOwn(ecoData.ecoTechs, String(tech.id));
   const inCivEcoTechs = Boolean(ecoData.civEcoTechs && Object.hasOwn(ecoData.civEcoTechs, String(tech.id)));
   const ecoEffects = ecoData.ecoTechs[tech.id]?.effects ?? [];
-
   const isMarket =
     (inEcoTechs || inCivEcoTechs) && datEco.some((e) => (e.res === TRADE_FEE_RES || e.res === TRIBUTE_TAX_RES) && e.op === 'set' && Number.isFinite(e.v));
 
-  if (inCivEcoTechs) {
-    // 文明专属采集科技由持续生产按需采用，不进入经济收益工具（ecoPayoff）
-    adopted.push('production');
-  }
-
+  if (inCivEcoTechs) adopted.push('production');
   if (isMarket) adopted.push('market');
-
-  const relicTechIds = deps.relic === undefined ? DEFAULT_RELIC_TECH_IDS : readRelicTechIds(deps.relic);
-  if (relicTechIds.has(tech.id)) adopted.push('relic-income');
+  if ((deps.relic === undefined ? DEFAULT_RELIC_TECH_IDS : readRelicTechIds(deps.relic)).has(tech.id)) adopted.push('relic-income');
 
   if (inEcoTechs && !isMarket) {
-    const isEcoPayoff = ecoEffects.some((e) => e.kind === 'attr' && e.attr === 'workRate' && PAYOFF_GATHER_TARGETS.has(e.target ?? ''));
-    const isFarmFood = ecoEffects.some((e) => e.kind === 'res' && e.res === FARM_FOOD_RES);
-    const hasFarmCarry = ecoEffects.some((e) => e.kind === 'attr' && e.target === 'task:farm' && e.attr === 'carry' && (e.v ?? 0) > 0);
-    const isFishing =
-      ecoEffects.some((e) => e.target === `class:${FISHING_SHIP_CLASS}`) || datEco.some((e) => (e.a === 13 || e.a === 14) && e.cls === FISHING_SHIP_CLASS);
-
-    // 时代升级科技与战船升级在开局模拟仅读取研究费用与时间，不结算 ecoTechs.effects，不计入已消费效果编码
-    if (isEcoPayoff) {
-      // 7 项伐木/采矿科技同步被经济收益、持续生产、多人施工、真实成本与开局模拟五处采集模型采用
+    if (ecoEffects.some((e) => e.kind === 'attr' && e.attr === 'workRate' && PAYOFF_GATHER_TARGETS.has(e.target ?? ''))) {
       adopted.push('eco-payoff', 'production', 'construction', 'real-cost', 'eco-build');
-    } else if (isFarmFood) {
-      // 磨坊农田容量仅由农田食物量采用；仅带 task:farm carry 增量的科技（如重犁）额外被持续生产、多人施工与开局模拟采用（真实成本默认农田步距 0 不受 carry 影响）
+    } else if (ecoEffects.some((e) => e.kind === 'res' && e.res === FARM_FOOD_RES)) {
       adopted.push('eco-farm');
-      if (hasFarmCarry) adopted.push('production', 'construction', 'eco-build');
-    } else if (isFishing) {
+      if (ecoEffects.some((e) => e.kind === 'attr' && e.target === 'task:farm' && e.attr === 'carry' && (e.v ?? 0) > 0)) {
+        adopted.push('production', 'construction', 'eco-build');
+      }
+    } else if (
+      ecoEffects.some((e) => e.target === `class:${FISHING_SHIP_CLASS}`) ||
+      datEco.some((e) => (e.a === 13 || e.a === 14) && e.cls === FISHING_SHIP_CLASS)
+    ) {
       adopted.push('eco-fishing', 'eco-build');
     }
   }
 
-  // 与 production.ts 和 buildingCivRank.ts:201,238 保持一致：
-  // 含有效建筑工作效率效果的科技由持续生产采用（含未解码资源标记时按估算计入）；
-  // 含正倍率 a:13 的特色科技同步由建筑满科技对照读取作提示
-  const hasBuildingWorkRate =
+  const isUniqueOrUnspecified = tech.type === undefined || tech.type === 'UniqueTech';
+  if (
     !inEcoTechs &&
     datEco.some(
       (e) => e.a === 13 && TECH_COST_OPS.has(e.op) && Number.isFinite(e.v) && ((e.op !== 'mul' && e.op !== 'set') || e.v > 0) && hasBuildingTarget(e.t),
-    );
-  if (hasBuildingWorkRate) {
+    )
+  ) {
     adopted.push('production');
-    const isUniqueWorkRateRank =
-      (tech.type === undefined || tech.type === 'UniqueTech') &&
-      datEco.some((e) => e.a === 13 && e.op === 'mul' && e.v > 0 && (deps.buildingById ? hasMultiCivBuildingTarget(e.t) : true));
-    if (isUniqueWorkRateRank) {
+    if (
+      isUniqueOrUnspecified &&
+      datEco.some((e) => e.a === 13 && e.op === 'mul' && e.v > 0 && (deps.buildingById ? hasMultiCiv(e.t, deps.buildingById) : true))
+    ) {
       notices.push('building-combat-notice');
     }
   }
@@ -271,26 +234,22 @@ export function classifyTechDataConsumption(
     adopted.push('garrison-healing');
   }
 
-  const garrisonIds = deps.garrisonNumericTechIds ?? GARRISON_NUMERIC_EFFECT_TECH_IDS;
-  const hasBuildingExtraProj = datEco.some((e) => e.a !== undefined && BUILDING_GARRISON_ATTRS.has(e.a) && TECH_COST_OPS.has(e.op) && hasBuildingTarget(e.t));
-  if (garrisonIds.has(tech.id) || hasBuildingExtraProj) {
+  if (
+    (deps.garrisonNumericTechIds ?? GARRISON_NUMERIC_EFFECT_TECH_IDS).has(tech.id) ||
+    datEco.some((e) => e.a !== undefined && BUILDING_GARRISON_ATTRS.has(e.a) && TECH_COST_OPS.has(e.op) && hasBuildingTarget(e.t))
+  ) {
     adopted.push('building-garrison');
   }
-  const hasBuildingCivRankExtraProj =
-    (tech.type === undefined || tech.type === 'UniqueTech') &&
-    datEco.some((e) => e.a === 102 && e.op === 'add' && e.v > 0 && (deps.buildingById ? hasMultiCivBuildingTarget(e.t) : hasBuildingTarget(e.t)));
-  if (hasBuildingCivRankExtraProj) {
+  if (
+    isUniqueOrUnspecified &&
+    datEco.some((e) => e.a === 102 && e.op === 'add' && e.v > 0 && (deps.buildingById ? hasMultiCiv(e.t, deps.buildingById) : hasBuildingTarget(e.t)))
+  ) {
     adopted.push('building-civ-rank');
   }
 
-  // 与 conversion.ts / armyCost.ts:169-175 保持一致：纯 178/179 归招降说明与阵容账本；混合抗招降槽位与其余招降规则由阵容账本采用
   const hasMixedConvertResist =
     Boolean(datTech) &&
-    resistDelta({
-      ...datTech!,
-      rules: [],
-      eco: datEco.filter((e) => e.res === CONVERT_RESIST_MIN_RES || e.res === CONVERT_RESIST_MAX_RES),
-    }) !== null;
+    resistDelta({ ...datTech!, rules: [], eco: datEco.filter((e) => e.res === CONVERT_RESIST_MIN_RES || e.res === CONVERT_RESIST_MAX_RES) }) !== null;
   if (resistDelta(datTech) !== null) {
     adopted.push('conversion');
   } else if (
@@ -301,17 +260,18 @@ export function classifyTechDataConsumption(
     adopted.push('army-cost');
   }
 
-  const hasPopulationSpace = validPopulationEffectsOf(datEco).some((e) => {
-    if (!e.t?.length) return false;
-    if (!deps.unitById) return hasUnitTarget(e.t);
-    return e.t.some((id) => {
-      const u = deps.unitById![id];
-      return Boolean(u && techOwnedByEntity(u.civs));
-    });
-  });
-  if (hasPopulationSpace && !adopted.includes('army-cost')) {
-    adopted.push('army-cost');
-  }
+  const hasPopulationSpace = validPopulationEffectsOf(datEco).some((e) =>
+    Boolean(
+      e.t?.length &&
+      (deps.unitById
+        ? e.t.some((id) => {
+            const u = deps.unitById![id];
+            return Boolean(u && techOwnedByEntity(u.civs));
+          })
+        : hasUnitTarget(e.t)),
+    ),
+  );
+  if (hasPopulationSpace && !adopted.includes('army-cost')) adopted.push('army-cost');
 
   const poisonScope = dat.projectilePoison?.[tech.en];
   const passThroughScope = dat.projectilePassThrough?.[tech.en];
@@ -328,13 +288,8 @@ export function classifyTechDataConsumption(
       ]
     : [];
 
-  // 独立科技模拟器仅对弹道学与投射物追踪/弹速科技展示数据驱动 scopeNote；其余单位未建模战斗机制仅由单位 PK（duelUnmodeled）读取提示
-  if (tech.id === BALLISTICS_TECH_ID && Boolean(dat.ballistics)) {
-    notices.push('ballistics-notice');
-  }
-  if ((guidanceScope?.units.length ?? 0) > 0) {
-    notices.push('unit-sim-notice');
-  }
+  if (tech.id === BALLISTICS_TECH_ID && Boolean(dat.ballistics)) notices.push('ballistics-notice');
+  if ((guidanceScope?.units.length ?? 0) > 0) notices.push('unit-sim-notice');
 
   const duelUnmodeledTargetIds = [
     ...datEco.filter((e) => e.a !== undefined && UNIT_COMBAT_NOTICE_ATTRS.has(e.a) && TECH_COST_OPS.has(e.op)).flatMap((e) => e.t ?? []),
@@ -343,54 +298,41 @@ export function classifyTechDataConsumption(
     ...(guidanceScope?.units ?? []),
     ...scriptedTargetIds,
   ];
-  const hasDuelUnmodeled =
+  if (
     hasUnitTarget(duelUnmodeledTargetIds) ||
     (poisonScope?.units.length ?? 0) > 0 ||
     (passThroughScope?.units.length ?? 0) > 0 ||
     (guidanceScope?.units.length ?? 0) > 0 ||
-    Boolean(scriptedScope && (!deps.unitById || scriptedTargetIds.length > 0));
-  if (hasDuelUnmodeled) {
+    Boolean(scriptedScope && (!deps.unitById || scriptedTargetIds.length > 0))
+  ) {
     notices.push('duel-unmodeled');
-    if (hasMultiCivUnitTarget(duelUnmodeledTargetIds)) {
-      notices.push('unit-civ-rank-notice');
-    }
+    if (hasMultiCiv(duelUnmodeledTargetIds, deps.unitById)) notices.push('unit-civ-rank-notice');
   }
 
-  if ((poisonScope?.buildings.length ?? 0) > 0 || (guidanceScope?.buildings.length ?? 0) > 0) {
-    notices.push('building-sim-notice');
-  }
+  if ((poisonScope?.buildings.length ?? 0) > 0 || (guidanceScope?.buildings.length ?? 0) > 0) notices.push('building-sim-notice');
 
   const hasGuidanceBuildingRank =
-    (tech.type === undefined || tech.type === 'UniqueTech') &&
+    isUniqueOrUnspecified &&
     (guidanceScope?.buildings.length ?? 0) > 0 &&
-    (deps.buildingById ? hasMultiCivBuildingTarget(guidanceScope!.buildings) : true);
-  const hasBuildingCombatNotice =
-    datEco.some((e) => e.a !== undefined && BUILDING_COMBAT_NOTICE_ATTRS.has(e.a) && TECH_COST_OPS.has(e.op) && hasBuildingTarget(e.t)) ||
-    (poisonScope?.buildings.length ?? 0) > 0 ||
-    (passThroughScope?.buildings.length ?? 0) > 0 ||
-    hasGuidanceBuildingRank;
-  if (hasBuildingCombatNotice && !notices.includes('building-combat-notice')) {
+    (deps.buildingById ? hasMultiCiv(guidanceScope!.buildings, deps.buildingById) : true);
+  if (
+    (datEco.some((e) => e.a !== undefined && BUILDING_COMBAT_NOTICE_ATTRS.has(e.a) && TECH_COST_OPS.has(e.op) && hasBuildingTarget(e.t)) ||
+      (poisonScope?.buildings.length ?? 0) > 0 ||
+      (passThroughScope?.buildings.length ?? 0) > 0 ||
+      hasGuidanceBuildingRank) &&
+    !notices.includes('building-combat-notice')
+  ) {
     notices.push('building-combat-notice');
   }
 
   const domains: TechConsumedDomain[] = [...adopted, ...notices];
   if (domains.length > 0) {
     const withGap = (subject: string, verb: string) => (/[A-Za-z0-9]$/.test(subject) ? `${subject} ${verb}` : `${subject}${verb}`);
-    const clauses: string[] = [];
-    if (adopted.length > 0) clauses.push(withGap(formatConsumers(adopted), '已采用固定数据编码'));
-    if (notices.length > 0) clauses.push(withGap(formatConsumers(notices), '已读取固定数据编码作机制提示'));
-    return {
-      kind: 'consumed',
-      domains,
-      hasUndecoded: hasResMarker,
-      sourceNote: `本页不逐条模拟属性；${clauses.join('，')}，其余效果以游戏说明为准`,
-    };
+    const clauses: string[] = [
+      ...(adopted.length > 0 ? [withGap(formatConsumers(adopted), '已采用固定数据编码')] : []),
+      ...(notices.length > 0 ? [withGap(formatConsumers(notices), '已读取固定数据编码作机制提示')] : []),
+    ];
+    return { kind: 'consumed', domains, hasUndecoded: hasResMarker, sourceNote: `本页不逐条模拟属性；${clauses.join('，')}，其余效果以游戏说明为准` };
   }
-
-  return {
-    kind: 'unencoded',
-    domains: [],
-    hasUndecoded: hasResMarker,
-    sourceNote: '这条科技没有已解码数值规则，以游戏说明为准',
-  };
+  return { kind: 'unencoded', domains: [], hasUndecoded: hasResMarker, sourceNote: '这条科技没有已解码数值规则，以游戏说明为准' };
 }

@@ -1,48 +1,25 @@
-import { Icon } from '../../shared/ui/Icon';
-import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
-import { TechIcon, UnitIcon } from '../../shared/ui/art';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import type { ProductionConfig, ProductionContext } from '../../domain/production';
 import { parseSupplyCount, validateProductionSupply } from '../../domain/productionSupply';
 import { fishingShipUnitRates, fishingTechEarliestAge, normalizedFishTechs } from '../../domain/productionSupplyGather';
 import {
-  SUPPLY_FISH_WALKS,
-  SUPPLY_RELIC_MAX,
-  SUPPLY_SHIP_MAX,
-  type FishingSource,
-  type FoodGatherTask,
-  type ProductionSupplyConfig,
-  type ProductionSupplyLedger,
+  SUPPLY_FISH_WALKS, SUPPLY_RELIC_MAX, SUPPLY_SHIP_MAX,
+  type FishingSource, type FoodGatherTask, type ProductionSupplyConfig, type ProductionSupplyLedger,
 } from '../../domain/productionSupplyTypes';
+import type { RelicIncomeLoadState } from '../../shared/hooks/useRelicIncomeData';
+import { TechIcon, UnitIcon } from '../../shared/ui/art';
+import { Icon } from '../../shared/ui/Icon';
+import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { RelicRetryButton, type RelicRetryHandlers } from './ProductionRelicStatus';
 import { SupplyStepperField } from './ProductionResources';
-import type { RelicIncomeLoadState } from '../../shared/hooks/useRelicIncomeData';
 import {
-  ARMY_SUPPLY_TECH_NOTE,
-  FISH_SOURCE_LABELS,
-  FOOD_TASK_LABELS,
-  SUPPLY_COUNT_ERRORS,
-  fishingBadgeText,
-  fishingCivHints,
-  foodTaskOptionText,
-  relicBadgeText,
-  relicCivHints,
-  villagerCivNotes,
-  SUPPLY_RELIC_ZERO_ERROR_NOTE,
+  ARMY_SUPPLY_TECH_NOTE, FISH_SOURCE_LABELS, FOOD_TASK_LABELS, SUPPLY_COUNT_ERRORS, SUPPLY_RELIC_ZERO_ERROR_NOTE,
+  fishingBadgeText, fishingCivHints, foodTaskOptionText, relicBadgeText, relicCivHints, relicSurfaceStateOf, villagerCivNotes,
   type RelicReadiness,
 } from './productionSupplyCopy';
 
 export function ProductionSupplySections({
-  ctx,
-  config,
-  supply,
-  ledger,
-  onSupply,
-  relic,
-  mode,
-  syncedTechs = new Set<number>(),
-  readiness,
-  relicRetryHandlers,
+  ctx, config, supply, ledger, onSupply, relic, mode, syncedTechs = new Set<number>(), readiness, relicRetryHandlers,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -59,16 +36,11 @@ export function ProductionSupplySections({
   const patch = (part: Partial<ProductionSupplyConfig>) => onSupply({ ...supply, ...part, enabled: true });
   const relicInvalid = Boolean(validation.fieldErrors.relics);
   const shipsInvalid = Boolean(validation.fieldErrors.ships);
-  const relicSurfaceState =
-    readiness.state === 'pending' || readiness.state === 'loading' || readiness.state === 'retrying' || readiness.state === 'error'
-      ? readiness.state
-      : undefined;
+  const relicSurfaceState = relicSurfaceStateOf(readiness);
 
   const shipRates = fishingShipUnitRates(config.civ, config.age, supply);
-  const fishShipUnit = ctx.core.unitById[13];
-  const villagerUnit = ctx.core.unitById[83];
-  const mahayanaTech = ctx.core.techById[834];
-  const gtrTech = ctx.core.techById[506];
+  const fishShipUnit = ctx.core.unitById[13], villagerUnit = ctx.core.unitById[83];
+  const mahayanaTech = ctx.core.techById[834], gtrTech = ctx.core.techById[506];
   const relicHints = relic.data && !relic.error && !relicInvalid ? relicCivHints(config, supply, relic.data) : [];
   const fishHints = fishingCivHints(config, shipRates.ratioGold);
   const vilNotes = villagerCivNotes(config, supply);
@@ -80,24 +52,16 @@ export function ProductionSupplySections({
     const checked = supply.fishTechs.includes(id);
     const earliest = fishingTechEarliestAge(ctx, config.civ, id);
     const usable = earliest <= config.age;
-    const label = id === 906 ? '钓线' : '刺网';
     const tech = ctx.core.techById[id];
     return (
       <label className={`production-checkbox supply-tech${usable ? '' : ' is-disabled'}`} key={id}>
         <input
-          type="checkbox"
-          checked={checked}
-          disabled={!usable}
-          onChange={() => {
-            const next = checked
-              ? supply.fishTechs.filter((item) => item !== id && (id !== 906 || item !== 65))
-              : normalizedFishTechs([...supply.fishTechs, id]);
-            patch({ fishTechs: next });
-          }}
+          type="checkbox" checked={checked} disabled={!usable}
+          onChange={() => patch({ fishTechs: checked ? supply.fishTechs.filter((item) => item !== id && (id !== 906 || item !== 65)) : normalizedFishTechs([...supply.fishTechs, id]) })}
         />
         {tech && <TechIcon t={tech} />}
         <span>
-          {label}
+          {id === 906 ? '钓线' : '刺网'}
           {checked && syncedTechs.has(id) && <em className="supply-synced">同步自原账本</em>}
           {!usable && <small>{earliest <= 4 ? `${['', '黑暗', '封建', '城堡', '帝王'][earliest]}时代解锁` : '当前文明不可研究'}</small>}
         </span>
@@ -109,25 +73,16 @@ export function ProductionSupplySections({
     <>
       <section className="supply-section ds-grid" aria-labelledby="supply-relic-title">
         <div className="supply-section-head ds-row-wrap-between">
-          <h3 id="supply-relic-title">
-            <Icon name="church" />
-            圣物供给
-          </h3>
+          <h3 id="supply-relic-title"><Icon name="church" />圣物供给</h3>
           <span className={`supply-badge num nw${relicInvalid || supply.atheism || relic.error ? ' is-warn' : ''}`}>
             {relicBadgeText(config, supply, relic.data, relic.error, relicSurfaceState, relicInvalid)}
           </span>
         </div>
         <div className="supply-grid-2 ds-grid-2">
           <SupplyStepperField
-            id="production-supply-relics"
-            label={<>圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）</>}
-            value={supply.relics}
-            max={SUPPLY_RELIC_MAX}
-            inputLabel="圣物数量"
-            unitName="圣物数量"
-            invalid={relicInvalid}
-            errorText={SUPPLY_COUNT_ERRORS.relics}
-            describedBy={relicSurfaceState ? 'production-supply-relic-status' : undefined}
+            id="production-supply-relics" label={<>圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）</>}
+            value={supply.relics} max={SUPPLY_RELIC_MAX} inputLabel="圣物数量" unitName="圣物数量" invalid={relicInvalid}
+            errorText={SUPPLY_COUNT_ERRORS.relics} describedBy={relicSurfaceState ? 'production-supply-relic-status' : undefined}
             onChange={(relics) => patch({ relics })}
           />
           <label className="production-field">
@@ -144,86 +99,45 @@ export function ProductionSupplySections({
             <RelicRetryButton relic={relic} origin="panel" handlers={relicRetryHandlers} className="btn supply-relic-retry is-panel" />
           </div>
         )}
-        {relicHints.map((hint) => (
-          <p className="note" key={hint}>
-            {hint}
-          </p>
-        ))}
+        {relicHints.map((hint) => <p className="note" key={hint}>{hint}</p>)}
       </section>
 
       <section className="supply-section ds-grid" aria-labelledby="supply-fish-title">
         <div className="supply-section-head ds-row-wrap-between">
-          <h3 id="supply-fish-title">
-            {fishShipUnit ? <UnitIcon u={fishShipUnit} /> : <Icon name="filter" />}
-            捕鱼船供给
-          </h3>
+          <h3 id="supply-fish-title">{fishShipUnit ? <UnitIcon u={fishShipUnit} /> : <Icon name="filter" />}捕鱼船供给</h3>
           <span className={`supply-badge num nw${shipsInvalid ? ' is-warn' : ''}`} data-testid="supply-fish-badge">
             {fishingBadgeText(shipsInvalid, shipRates.foodPerShipPerMin, shipRates.goldPerShipPerMin)}
           </span>
         </div>
         <div className="supply-grid-2 ds-grid-2">
           <SupplyStepperField
-            id="production-supply-ships"
-            label={<>捕鱼船数量（<span className="num nw">0–{SUPPLY_SHIP_MAX}</span>）</>}
-            value={supply.ships}
-            max={SUPPLY_SHIP_MAX}
-            inputLabel="捕鱼船数量"
-            unitName="捕鱼船数量"
-            invalid={shipsInvalid}
-            errorText={SUPPLY_COUNT_ERRORS.ships}
-            onChange={(ships) => patch({ ships })}
+            id="production-supply-ships" label={<>捕鱼船数量（<span className="num nw">0–{SUPPLY_SHIP_MAX}</span>）</>}
+            value={supply.ships} max={SUPPLY_SHIP_MAX} inputLabel="捕鱼船数量" unitName="捕鱼船数量" invalid={shipsInvalid}
+            errorText={SUPPLY_COUNT_ERRORS.ships} onChange={(ships) => patch({ ships })}
           />
           <label className="production-field">
             鱼源类型
             <select aria-label="鱼源类型" value={supply.fishSource} onChange={(event) => patch({ fishSource: event.target.value as FishingSource })}>
-              {Object.entries(FISH_SOURCE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
+              {Object.entries(FISH_SOURCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
           <label className="production-field">
             渔船单程距离
             <select aria-label="渔船单程距离" value={supply.fishWalk} onChange={(event) => patch({ fishWalk: Number(event.target.value) })}>
-              {SUPPLY_FISH_WALKS.map((distance) => (
-                <option key={distance} value={distance}>
-                  {distance} 格
-                </option>
-              ))}
+              {SUPPLY_FISH_WALKS.map((distance) => <option key={distance} value={distance}>{distance} 格</option>)}
             </select>
           </label>
-          <div className="production-field supply-techs">
-            <span>码头渔船科技</span>
-            <div>
-              {fishTechButton(906)}
-              {fishTechButton(65)}
-            </div>
-          </div>
+          <div className="production-field supply-techs"><span>码头渔船科技</span><div>{fishTechButton(906)}{fishTechButton(65)}</div></div>
         </div>
-        {fishHints.map((hint) => (
-          <p className="note" key={hint}>
-            {hint}
-          </p>
-        ))}
+        {fishHints.map((hint) => <p className="note" key={hint}>{hint}</p>)}
         {supply.enabled && !shipsInvalid && ledger?.pureShips && (
           <p className="supply-pure-banner ds-text2-sm" data-testid="supply-pure-banner">
             {foodRow && foodRow.netGap <= 0 && shipCount > 0 ? (
-              <>
-                当前 <span className="num nw">{shipCount} 艘</span>渔船已完全覆盖{' '}
-                <span className="num nw">{num(ledger.pureShips.foodGapAfterOtherExternal)} 食/分</span> 需求（纯船至少需{' '}
-                <span className="num nw">{ledger.pureShips.ships} 艘</span>）。
-              </>
+              <>当前 <span className="num nw">{shipCount} 艘</span>渔船已完全覆盖 <span className="num nw">{num(ledger.pureShips.foodGapAfterOtherExternal)} 食/分</span> 需求（纯船至少需 <span className="num nw">{ledger.pureShips.ships} 艘</span>）。</>
             ) : ledger.pureShips.hasOtherFoodExternal ? (
-              <>
-                扣除圣物等其他外供后余 <span className="num nw">{num(ledger.pureShips.foodGapAfterOtherExternal)} 食/分</span>，纯靠当前规格渔船需{' '}
-                <span className="num nw">{ledger.pureShips.ships} 艘</span>即可覆盖全部食物需求。
-              </>
+              <>扣除圣物等其他外供后余 <span className="num nw">{num(ledger.pureShips.foodGapAfterOtherExternal)} 食/分</span>，纯靠当前规格渔船需 <span className="num nw">{ledger.pureShips.ships} 艘</span>即可覆盖全部食物需求。</>
             ) : (
-              <>
-                纯靠当前规格渔船需 <span className="num nw">{ledger.pureShips.ships} 艘</span>即可覆盖{' '}
-                <span className="num nw">{num(ledger.pureShips.foodGapAfterOtherExternal)} 食/分</span> 全部食物需求。
-              </>
+              <>纯靠当前规格渔船需 <span className="num nw">{ledger.pureShips.ships} 艘</span>即可覆盖 <span className="num nw">{num(ledger.pureShips.foodGapAfterOtherExternal)} 食/分</span> 全部食物需求。</>
             )}
           </p>
         )}
@@ -231,53 +145,32 @@ export function ProductionSupplySections({
 
       <section className="supply-section ds-grid" aria-labelledby="supply-food-title">
         <div className="supply-section-head ds-row-wrap-between">
-          <h3 id="supply-food-title">
-            {villagerUnit ? <UnitIcon u={villagerUnit} /> : <Icon name="info" />}
-            村民食物来源与采集修正
-          </h3>
+          <h3 id="supply-food-title">{villagerUnit ? <UnitIcon u={villagerUnit} /> : <Icon name="info" />}村民食物来源与采集修正</h3>
         </div>
         <div className={`ds-grid-2 supply-grid-2${hasExtraFoodControl ? '' : ' is-single'}`}>
           <label className="production-field">
             村民食物采集方式
             <select aria-label="村民食物采集方式" value={supply.foodTask} onChange={(event) => patch({ foodTask: event.target.value as FoodGatherTask })}>
-              {(Object.keys(FOOD_TASK_LABELS) as FoodGatherTask[]).map((task) => (
-                <option key={task} value={task}>
-                  {foodTaskOptionText(config, task, hasExtraFoodControl)}
-                </option>
-              ))}
+              {(Object.keys(FOOD_TASK_LABELS) as FoodGatherTask[]).map((task) => <option key={task} value={task}>{foodTaskOptionText(config, task, hasExtraFoodControl)}</option>)}
             </select>
           </label>
           {config.civ === 'Bengalis' && config.age >= 4 && (
             <label className="production-checkbox supply-mahayana">
               <input type="checkbox" checked={supply.mahayana} onChange={(event) => patch({ mahayana: event.target.checked })} />
               {mahayanaTech && <TechIcon t={mahayanaTech} />}
-              <span>
-                大乘佛教（村民占 <span className="num nw">0.9 人口</span>）
-                {supply.mahayana && syncedTechs.has(834) && <em className="supply-synced">同步自原账本</em>}
-              </span>
+              <span>大乘佛教（村民占 <span className="num nw">0.9 人口</span>）{supply.mahayana && syncedTechs.has(834) && <em className="supply-synced">同步自原账本</em>}</span>
             </label>
           )}
           {mode === 'army' && config.civ === 'Hindustanis' && config.age >= 3 && (
             <label className="production-checkbox supply-grand-trunk">
               <input type="checkbox" checked={supply.grandTrunkRoad === true} onChange={(event) => patch({ grandTrunkRoad: event.target.checked })} />
               {gtrTech && <TechIcon t={gtrTech} />}
-              <span>
-                大干道（采金效率提升 · 圣物金 <span className="num nw">×1.10</span>）
-                {supply.grandTrunkRoad === true && syncedTechs.has(506) && <em className="supply-synced">同步自原账本</em>}
-              </span>
+              <span>大干道（采金效率提升 · 圣物金 <span className="num nw">×1.10</span>）{supply.grandTrunkRoad === true && syncedTechs.has(506) && <em className="supply-synced">同步自原账本</em>}</span>
             </label>
           )}
         </div>
         {mode === 'army' && <p className="note">{ARMY_SUPPLY_TECH_NOTE}</p>}
-        {vilNotes.length > 0 && (
-          <ul className="supply-note-list">
-            {vilNotes.map((note) => (
-              <li key={note}>
-                <ProductionWarningText text={note} />
-              </li>
-            ))}
-          </ul>
-        )}
+        {vilNotes.length > 0 && <ul className="supply-note-list">{vilNotes.map((note) => <li key={note}><ProductionWarningText text={note} /></li>)}</ul>}
       </section>
     </>
   );

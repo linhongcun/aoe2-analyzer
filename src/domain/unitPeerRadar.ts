@@ -1,5 +1,5 @@
 /** 同类雷达逐轴帝王满科技聚合引擎：主体去重、先文明平均再单位等权、全并列峰值与未舍入阈值判定。 */
-import { civByEn } from '../data';
+import { civZhOf } from './shared/formatNumbers';
 import type { SimContext } from './simulator';
 import type { StatSet, Tech, Trees, Unit } from './types';
 import { buildUnitCorePreview, EPSILON } from './unitCorePreview';
@@ -20,13 +20,11 @@ export interface PeerDedupColumn {
   readonly included: boolean;
   readonly excludedReason: 'same-owner-other-form' | null;
 }
-
 export interface PeerAxisCivSample {
   readonly civ: string;
   readonly civZh: string;
   readonly value: number;
 }
-
 export interface PeerAxisSubjectStat {
   readonly column: PeerColumn;
   readonly canonicalOwnerId: number;
@@ -38,7 +36,6 @@ export interface PeerAxisSubjectStat {
   readonly excludedCount: number;
   readonly excludedReason: string | null;
 }
-
 export interface PeerPeakHolder {
   readonly unitId: number;
   readonly unitZh: string;
@@ -47,10 +44,8 @@ export interface PeerPeakHolder {
   readonly civZh: string;
   readonly value: number;
 }
-
 export type PeerAxisStatus = 'ready' | 'all-zero' | 'signed-only' | 'insufficient-sample' | 'no-table';
 export type PeerThresholdFlag = 'high' | 'low' | 'normal' | 'none';
-
 export interface PeerAxisAggregate {
   readonly key: PeerStatAxisKey;
   readonly inRadar: boolean;
@@ -64,7 +59,6 @@ export interface PeerAxisAggregate {
   readonly minValue: number | null;
   readonly peakHolders: readonly PeerPeakHolder[];
 }
-
 export interface PeerRadarReferenceModel {
   readonly unitId: number;
   readonly archetype: UnitPeerArchetype | null;
@@ -74,19 +68,14 @@ export interface PeerRadarReferenceModel {
   readonly uniformDenominator: { readonly subjects: number; readonly combos: number } | null;
   readonly axes: Readonly<Record<PeerStatAxisKey, PeerAxisAggregate>>;
 }
-
 export interface RawAxisSample {
   readonly value: number | null;
   readonly missingReason: string | null;
 }
-
 type FullTechAxisSnapshot = Readonly<Record<PeerStatAxisKey, RawAxisSample>>;
 
 const snapshotCache = new WeakMap<Trees, WeakMap<Tech[], Map<string, FullTechAxisSnapshot>>>();
-
-function canonicalOwnerIdOf(ownerId: number): number {
-  return DUPLICATE_TO_CANONICAL[ownerId] ?? ownerId;
-}
+const scalar = (val: number): RawAxisSample => (Number.isFinite(val) ? { value: val, missingReason: null } : { value: null, missingReason: '非有限值' });
 
 /** 从原始或模拟完成后的属性快照提取 8 轴未舍入实算值；simulate 的 SimStats.rof 已除过 rofx，严禁二次相除。 */
 export function extractRawAxisSamples(
@@ -94,26 +83,11 @@ export function extractRawAxisSamples(
   stats: Pick<StatSet, 'hp' | 'atk' | 'ma' | 'pa' | 'spd' | 'los' | 'rng' | 'rof'>,
 ): FullTechAxisSnapshot {
   const hasAttack = unitHasAttack(unit);
-
-  let dps: RawAxisSample;
-  if (!hasAttack) {
-    dps = { value: null, missingReason: '无普通攻击' };
-  } else if (!(unit.rof > 0) || !(stats.rof > 0)) {
-    dps = { value: null, missingReason: '无持续攻击间隔' };
-  } else {
-    const raw = stats.atk / stats.rof;
-    dps = Number.isFinite(raw) ? { value: raw, missingReason: null } : { value: null, missingReason: '非有限值' };
-  }
-
-  const atk: RawAxisSample = !hasAttack
+  const dps: RawAxisSample = !hasAttack
     ? { value: null, missingReason: '无普通攻击' }
-    : Number.isFinite(stats.atk)
-      ? { value: stats.atk, missingReason: null }
-      : { value: null, missingReason: '非有限值' };
-
-  const scalar = (val: number): RawAxisSample =>
-    Number.isFinite(val) ? { value: val, missingReason: null } : { value: null, missingReason: '非有限值' };
-
+    : !(unit.rof > 0) || !(stats.rof > 0)
+      ? { value: null, missingReason: '无持续攻击间隔' }
+      : scalar(stats.atk / stats.rof);
   return {
     dps,
     hp: scalar(stats.hp),
@@ -121,7 +95,7 @@ export function extractRawAxisSamples(
     pa: scalar(stats.pa),
     spd: scalar(stats.spd),
     los: scalar(stats.los),
-    atk,
+    atk: hasAttack ? scalar(stats.atk) : { value: null, missingReason: '无普通攻击' },
     rng: scalar(stats.rng),
   };
 }
@@ -134,9 +108,7 @@ function getFullTechSnapshot(ctx: SimContext, unit: Unit, owner: Unit, civ: stri
   const cacheKey = `${unit.id}|${owner.id}|${civ}`;
   const cached = byKey.get(cacheKey);
   if (cached) return cached;
-
-  const preview = buildUnitCorePreview({ ctx, unit, owner, civ, mode: 'full-tech' });
-  const snap = extractRawAxisSamples(unit, preview.simStats);
+  const snap = extractRawAxisSamples(unit, buildUnitCorePreview({ ctx, unit, owner, civ, mode: 'full-tech' }).simStats);
   byKey.set(cacheKey, snap);
   return snap;
 }
@@ -145,57 +117,44 @@ function getFullTechSnapshot(ctx: SimContext, unit: Unit, owner: Unit, civ: stri
 export function deduplicatePeerColumns(columns: readonly PeerColumn[]): readonly PeerDedupColumn[] {
   const seen = new Set<number>();
   return columns.map((column, index) => {
-    const canonicalOwnerId = canonicalOwnerIdOf(column.owner.id);
-    if (index === 0) {
-      seen.add(canonicalOwnerId);
-      return { column, canonicalOwnerId, included: true, excludedReason: null };
-    }
-    if (seen.has(canonicalOwnerId)) {
-      return { column, canonicalOwnerId, included: false, excludedReason: 'same-owner-other-form' };
-    }
+    const canonicalOwnerId = DUPLICATE_TO_CANONICAL[column.owner.id] ?? column.owner.id;
+    if (index > 0 && seen.has(canonicalOwnerId)) return { column, canonicalOwnerId, included: false, excludedReason: 'same-owner-other-form' };
     seen.add(canonicalOwnerId);
     return { column, canonicalOwnerId, included: true, excludedReason: null };
   });
 }
 
 /** 未舍入交叉乘法高低阈值判定：仅六雷达轴、无负值且 M > EPS 时生效，4X >= 5M 为高，5X <= 4M 为低。 */
-export function evaluatePeerThreshold(
-  current: number | null,
-  mean: number | null,
-  hasNegative: boolean,
-  inRadar: boolean,
-): PeerThresholdFlag {
-  if (!inRadar || hasNegative || current === null || mean === null) return 'none';
-  if (!Number.isFinite(current) || !Number.isFinite(mean) || mean <= EPSILON) return 'none';
+export function evaluatePeerThreshold(current: number | null, mean: number | null, hasNegative: boolean, inRadar: boolean): PeerThresholdFlag {
+  if (!inRadar || hasNegative || current === null || mean === null || !Number.isFinite(current) || !Number.isFinite(mean) || mean <= EPSILON) return 'none';
   const tol = Math.max(1, Math.abs(mean)) * 1e-12;
-  if (4 * current >= 5 * mean - tol) return 'high';
-  if (5 * current <= 4 * mean + tol) return 'low';
-  return 'normal';
+  return 4 * current >= 5 * mean - tol ? 'high' : 5 * current <= 4 * mean + tol ? 'low' : 'normal';
 }
 
-function emptyAxes(status: PeerAxisStatus): Record<PeerStatAxisKey, PeerAxisAggregate> {
-  const out = {} as Record<PeerStatAxisKey, PeerAxisAggregate>;
-  for (const key of PEER_ALL_AXIS_ORDER) {
-    out[key] = {
-      key,
-      inRadar: RADAR_AXIS_SET.has(key),
-      status,
-      subjectCount: 0,
-      comboCount: 0,
-      currentIncluded: false,
-      subjects: [],
-      peak: null,
-      mean: null,
-      minValue: null,
-      peakHolders: [],
-    };
-  }
-  return out;
-}
+const emptyAxis = (
+  key: PeerStatAxisKey,
+  status: PeerAxisStatus,
+  subjects: readonly PeerAxisSubjectStat[] = [],
+  subjectCount = 0,
+  comboCount = 0,
+  currentIncluded = false,
+): PeerAxisAggregate => ({
+  key,
+  inRadar: RADAR_AXIS_SET.has(key),
+  status,
+  subjectCount,
+  comboCount,
+  currentIncluded,
+  subjects,
+  peak: null,
+  mean: null,
+  minValue: null,
+  peakHolders: [],
+});
 
 /** 构建当前同类对照表的逐轴帝王满科技参照模型（独立于用户当前所选文明、时代、科技与 PK 对手）。 */
 export function buildPeerRadarReference(peer: PeerComparisonResult | null, ctx: SimContext): PeerRadarReferenceModel {
-  if (!peer || peer.columns.length === 0) {
+  if (!peer || !peer.columns.length) {
     return {
       unitId: -1,
       archetype: null,
@@ -203,31 +162,28 @@ export function buildPeerRadarReference(peer: PeerComparisonResult | null, ctx: 
       dedupColumns: [],
       keptSubjectCount: 0,
       uniformDenominator: null,
-      axes: emptyAxes('no-table'),
+      axes: Object.fromEntries(PEER_ALL_AXIS_ORDER.map((k) => [k, emptyAxis(k, 'no-table')])) as Record<PeerStatAxisKey, PeerAxisAggregate>,
     };
   }
-
-  const dedupColumns = deduplicatePeerColumns(peer.columns);
-  const kept = dedupColumns.filter((item) => item.included);
-
+  const dedupColumns = deduplicatePeerColumns(peer.columns),
+    kept = dedupColumns.filter((i) => i.included);
   const sampledBySubject = kept.map((entry, idx) => {
     const uniqueCivs = [...new Set(entry.column.owner.civs)];
-    const civSnaps = uniqueCivs.map((civ) => ({
-      civ,
-      civZh: civByEn(civ)?.zh ?? civ,
-      snap: getFullTechSnapshot(ctx, entry.column.unit, entry.column.owner, civ),
-    }));
-    return { entry, isCurrent: idx === 0, totalCivs: uniqueCivs.length, civSnaps };
+    return {
+      entry,
+      isCurrent: idx === 0,
+      totalCivs: uniqueCivs.length,
+      civSnaps: uniqueCivs.map((civ) => ({ civ, civZh: civZhOf(civ), snap: getFullTechSnapshot(ctx, entry.column.unit, entry.column.owner, civ) })),
+    };
   });
 
   const axes = {} as Record<PeerStatAxisKey, PeerAxisAggregate>;
   for (const key of PEER_ALL_AXIS_ORDER) {
-    const inRadar = RADAR_AXIS_SET.has(key);
     const subjects: PeerAxisSubjectStat[] = sampledBySubject.map(({ entry, isCurrent, totalCivs, civSnaps }) => {
       const civSamples: PeerAxisCivSample[] = [];
-      let excludedCount = 0;
-      let firstReason: string | null = null;
-      let sum = 0;
+      let excludedCount = 0,
+        firstReason: string | null = null,
+        sum = 0;
       for (const item of civSnaps) {
         const sample = item.snap[key];
         if (sample.value !== null) {
@@ -238,73 +194,51 @@ export function buildPeerRadarReference(peer: PeerComparisonResult | null, ctx: 
           if (!firstReason && sample.missingReason) firstReason = sample.missingReason;
         }
       }
-      const validCount = civSamples.length;
       return {
         column: entry.column,
         canonicalOwnerId: entry.canonicalOwnerId,
         isCurrent,
-        validCount,
+        validCount: civSamples.length,
         totalCivs,
-        unitMean: validCount > 0 ? sum / validCount : null,
+        unitMean: civSamples.length ? sum / civSamples.length : null,
         civSamples,
         excludedCount,
         excludedReason: firstReason,
       };
     });
-
     const validSubjects = subjects.filter((s) => s.validCount > 0 && s.unitMean !== null);
-    const subjectCount = validSubjects.length;
-    const comboCount = validSubjects.reduce((acc, s) => acc + s.validCount, 0);
-    const currentIncluded = (subjects[0]?.validCount ?? 0) > 0;
-
+    const subjectCount = validSubjects.length,
+      comboCount = validSubjects.reduce((a, s) => a + s.validCount, 0),
+      currentIncluded = (subjects[0]?.validCount ?? 0) > 0;
     if (subjectCount < 3) {
-      axes[key] = {
-        key,
-        inRadar,
-        status: 'insufficient-sample',
-        subjectCount,
-        comboCount,
-        currentIncluded,
-        subjects,
-        peak: null,
-        mean: null,
-        minValue: null,
-        peakHolders: [],
-      };
+      axes[key] = emptyAxis(key, 'insufficient-sample', subjects, subjectCount, comboCount, currentIncluded);
       continue;
     }
 
-    const mean = validSubjects.reduce((acc, s) => acc + s.unitMean!, 0) / subjectCount;
-    let peak = -Infinity;
-    let minValue = Infinity;
-    for (const subject of validSubjects) {
-      for (const sample of subject.civSamples) {
+    const mean = validSubjects.reduce((a, s) => a + s.unitMean!, 0) / subjectCount;
+    let peak = -Infinity,
+      minValue = Infinity;
+    for (const s of validSubjects)
+      for (const sample of s.civSamples) {
         if (sample.value > peak) peak = sample.value;
         if (sample.value < minValue) minValue = sample.value;
       }
-    }
-
-    const peakHolders: PeerPeakHolder[] = [];
-    for (const subject of validSubjects) {
-      for (const sample of subject.civSamples) {
-        if (Math.abs(sample.value - peak) <= EPSILON) {
-          peakHolders.push({
-            unitId: subject.column.id,
-            unitZh: subject.column.unit.zh,
-            isSubform: subject.column.isSubform,
-            civ: sample.civ,
-            civZh: sample.civZh,
-            value: sample.value,
-          });
-        }
-      }
-    }
-
-    const status: PeerAxisStatus = minValue < -EPSILON ? 'signed-only' : peak <= EPSILON ? 'all-zero' : 'ready';
+    const peakHolders: PeerPeakHolder[] = validSubjects.flatMap((s) =>
+      s.civSamples
+        .filter((sp) => Math.abs(sp.value - peak) <= EPSILON)
+        .map((sp) => ({
+          unitId: s.column.id,
+          unitZh: s.column.unit.zh,
+          isSubform: s.column.isSubform,
+          civ: sp.civ,
+          civZh: sp.civZh,
+          value: sp.value,
+        })),
+    );
     axes[key] = {
       key,
-      inRadar,
-      status,
+      inRadar: RADAR_AXIS_SET.has(key),
+      status: minValue < -EPSILON ? 'signed-only' : peak <= EPSILON ? 'all-zero' : 'ready',
       subjectCount,
       comboCount,
       currentIncluded,
@@ -316,20 +250,17 @@ export function buildPeerRadarReference(peer: PeerComparisonResult | null, ctx: 
     };
   }
 
-  const firstAxis = axes[PEER_ALL_AXIS_ORDER[0]!];
+  const first = axes[PEER_ALL_AXIS_ORDER[0]!];
   const allUniform =
-    firstAxis.subjectCount >= 3 &&
-    PEER_ALL_AXIS_ORDER.every(
-      (k) => axes[k].subjectCount === firstAxis.subjectCount && axes[k].comboCount === firstAxis.comboCount && axes[k].currentIncluded,
-    );
-
+    first.subjectCount >= 3 &&
+    PEER_ALL_AXIS_ORDER.every((k) => axes[k].subjectCount === first.subjectCount && axes[k].comboCount === first.comboCount && axes[k].currentIncluded);
   return {
     unitId: peer.columns[0]!.id,
     archetype: peer.archetype,
     archetypeZh: peer.archetypeZh,
     dedupColumns,
     keptSubjectCount: kept.length,
-    uniformDenominator: allUniform ? { subjects: firstAxis.subjectCount, combos: firstAxis.comboCount } : null,
+    uniformDenominator: allUniform ? { subjects: first.subjectCount, combos: first.comboCount } : null,
     axes,
   };
 }

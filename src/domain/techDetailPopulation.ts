@@ -1,13 +1,14 @@
 /**
- * Issue 1499：科技详情正文「人口空间变化」结构化视图模型（纯函数，零硬编码科技 ID）。
+ * 科技详情正文「人口空间变化」结构化视图模型（纯函数，零硬编码科技 ID）。
  * 按固定 effects.json 中属性 110 的设定值与目录单位归属动态推导，供 TechPopulationChanges 与 SSR 共用。
  */
-import { civByEn, type Core } from '../data';
+import { type Core } from '../data';
 import { ECO, type EcoDataView } from '../data/eco';
 import { encodeArmyCost } from './armyCostConfig';
 import { entityCivLink } from './civRoute';
 import { DAT, type DatFile } from './datEffects';
 import { DEFAULT_PRODUCTION, productionBuildings } from './production';
+import { civZhOf, fmtTrim } from './shared/formatNumbers';
 import { validPopulationEffectsOf } from './techDataConsumption';
 import type { Tech, Trees, Unit } from './types';
 
@@ -23,13 +24,11 @@ export interface TechPopulationUnitItem {
   buildingZh: string;
   href: string;
 }
-
 export interface TechPopulationBuildingGroup {
   buildingId: number;
   buildingZh: string;
   units: TechPopulationUnitItem[];
 }
-
 export interface TechPopulationRuleGroup {
   value: number;
   pop: number;
@@ -43,13 +42,11 @@ export interface TechPopulationRuleGroup {
   previewSubgroups: TechPopulationBuildingGroup[];
   extraSubgroups: TechPopulationBuildingGroup[];
 }
-
 export interface TechPopulationAction {
   kind: 'army-cost';
   label: string;
   to: string;
 }
-
 export interface TechPopulationChangeView {
   ownerCivEn: string | null;
   ownerCivZh: string | null;
@@ -57,11 +54,6 @@ export interface TechPopulationChangeView {
   totalUnits: number;
   groups: TechPopulationRuleGroup[];
   action: TechPopulationAction | null;
-}
-
-function formatNumber(n: number): string {
-  const rounded = Math.round(n * 1000) / 1000;
-  return Object.is(rounded, -0) ? '0' : String(rounded);
 }
 
 /** 解析单位在指定文明与时代下可训练的首个建筑 ID，兼顾客户端（trees 已加载）与 SSR（trees 为 null）。 */
@@ -86,8 +78,8 @@ export function resolveProductionBuilding(
 }
 
 function lineageMeta(unit: Unit, unitById: Readonly<Record<number, Unit>>): { rootAge: number; rootId: number; depth: number } {
-  let cur = unit;
-  let depth = 0;
+  let cur = unit,
+    depth = 0;
   const seen = new Set<number>([cur.id]);
   while (cur.from_ != null) {
     const parent = unitById[cur.from_];
@@ -102,21 +94,15 @@ function lineageMeta(unit: Unit, unitById: Readonly<Record<number, Unit>>): { ro
 function sortByLineage(units: readonly Unit[], unitById: Readonly<Record<number, Unit>>): Unit[] {
   const meta = new Map(units.map((u) => [u.id, lineageMeta(u, unitById)]));
   return [...units].sort((a, b) => {
-    const ma = meta.get(a.id)!;
-    const mb = meta.get(b.id)!;
+    const ma = meta.get(a.id)!,
+      mb = meta.get(b.id)!;
     return ma.rootAge - mb.rootAge || ma.rootId - mb.rootId || ma.depth - mb.depth || a.age - b.age || a.id - b.id;
   });
 }
 
-function cleanBuildingName(unit: Unit, core: Pick<Core, 'buildingById'>): string {
-  return core.buildingById[unit.b]?.zh ?? unit.bz.replace(/\s+/g, '');
-}
-
 function formatDeltaPercent(pop: number): string {
   const delta = Math.round((pop - 1) * 1000) / 10;
-  if (delta < 0) return `-${formatNumber(Math.abs(delta))}%`;
-  if (delta > 0) return `+${formatNumber(delta)}%`;
-  return '0%';
+  return delta < 0 ? `-${fmtTrim(Math.abs(delta), 3)}%` : delta > 0 ? `+${fmtTrim(delta, 3)}%` : '0%';
 }
 
 function pickRepresentativeUnit(
@@ -127,16 +113,14 @@ function pickRepresentativeUnit(
   trees: Trees | null,
   ecoData: EcoDataView,
 ): Unit | null {
-  const tiers: readonly Unit[][] = [
+  const tiers = [
     sortedUnits.filter((u) => u.from_ == null && u.age <= tech.age),
     sortedUnits.filter((u) => u.from_ == null && u.age > tech.age),
     sortedUnits.filter((u) => u.from_ != null),
   ];
   for (const tier of tiers) {
     for (const u of tier) {
-      if (resolveProductionBuilding(u, ownerCivEn, Math.max(tech.age, u.age), tech.id, core, trees, ecoData) !== null) {
-        return u;
-      }
+      if (resolveProductionBuilding(u, ownerCivEn, Math.max(tech.age, u.age), tech.id, core, trees, ecoData) !== null) return u;
     }
   }
   return null;
@@ -151,14 +135,11 @@ export function buildTechPopulationChangeView(
   deps: { dat?: DatFile; eco?: EcoDataView } = {},
 ): TechPopulationChangeView | null {
   if (hasSimEntries) return null;
-  const dat = deps.dat ?? DAT;
-  const ecoData = deps.eco ?? ECO;
-  const datEco = dat.techs[tech.en]?.eco ?? [];
-  const popEffects = validPopulationEffectsOf(datEco);
+  const popEffects = validPopulationEffectsOf((deps.dat ?? DAT).techs[tech.en]?.eco ?? []);
   if (!popEffects.length) return null;
 
   const ownerCivEn = tech.civs.length === 1 ? tech.civs[0]! : null;
-  const ownerCivZh = ownerCivEn ? (civByEn(ownerCivEn)?.zh ?? ownerCivEn) : null;
+  const ownerCivZh = ownerCivEn ? civZhOf(ownerCivEn) : null;
 
   // 按 .dat 顺序确定每个受影响目录单位的最终设定值，确保单单位不跨组重复计数。
   const finalValueByUnit = new Map<number, number>();
@@ -168,10 +149,7 @@ export function buildTechPopulationChangeView(
     if (!valueOrder.includes(vNorm)) valueOrder.push(vNorm);
     for (const uid of e.t ?? []) {
       const u = core.unitById[uid];
-      if (!u) continue;
-      const owned = ownerCivEn ? u.civs.includes(ownerCivEn) : u.civs.some((c) => tech.civs.includes(c));
-      if (!owned) continue;
-      finalValueByUnit.set(uid, vNorm);
+      if (u && (ownerCivEn ? u.civs.includes(ownerCivEn) : u.civs.some((c) => tech.civs.includes(c)))) finalValueByUnit.set(uid, vNorm);
     }
   }
   if (!finalValueByUnit.size) return null;
@@ -180,21 +158,17 @@ export function buildTechPopulationChangeView(
   const allUnits: Unit[] = [];
 
   for (const vNorm of valueOrder) {
-    const matchedUnits: Unit[] = [];
-    for (const [uid, val] of finalValueByUnit) {
-      if (val === vNorm) matchedUnits.push(core.unitById[uid]!);
-    }
+    const matchedUnits = [...finalValueByUnit.entries()].flatMap(([uid, val]) => (val === vNorm ? [core.unitById[uid]!] : []));
     if (!matchedUnits.length) continue;
 
     const sorted = sortByLineage(matchedUnits, core.unitById);
     allUnits.push(...sorted);
-
     const items: TechPopulationUnitItem[] = sorted.map((u) => ({
       id: u.id,
       zh: u.zh,
       age: u.age,
       buildingId: u.b,
-      buildingZh: cleanBuildingName(u, core),
+      buildingZh: core.buildingById[u.b]?.zh ?? u.bz.replace(/\s+/g, ''),
       href: entityCivLink('unit', u.id, ownerCivEn ?? undefined),
     }));
 
@@ -207,12 +181,12 @@ export function buildTechPopulationChangeView(
     const subgroups = [...byBuilding.values()];
     const layout: TechPopulationRuleGroup['layout'] = items.length >= TECH_POP_GROUP_MIN_UNITS && subgroups.length > 1 ? 'grouped' : 'flat';
     const shouldCollapse = items.length > TECH_POP_COLLAPSE_THRESHOLD;
-
     const pop = Math.round(Math.abs(vNorm) * 1e6) / 1e6;
+
     groups.push({
       value: vNorm,
       pop,
-      popText: `${formatNumber(pop)} 人口`,
+      popText: `${fmtTrim(pop, 3)} 人口`,
       deltaText: formatDeltaPercent(pop),
       layout,
       units: items,
@@ -223,39 +197,32 @@ export function buildTechPopulationChangeView(
       extraSubgroups: layout === 'grouped' && shouldCollapse ? subgroups.slice(1) : [],
     });
   }
-
   if (!groups.length) return null;
 
-  const sortedAll = sortByLineage(allUnits, core.unitById);
-  let action: TechPopulationAction | null = null;
-  if (ownerCivEn) {
-    const rep = pickRepresentativeUnit(sortedAll, tech, ownerCivEn, core, trees, ecoData);
-    if (rep) {
-      const probeAge = Math.max(tech.age, rep.age);
-      action = {
-        kind: 'army-cost',
-        label: '在阵容账本中试算',
-        to:
-          '/production?' +
-          encodeArmyCost({
-            civ: ownerCivEn,
-            age: String(probeAge),
-            rows: [{ unit: rep.id, qty: '1' }],
-            done: [],
-            targets: [`t:${tech.id}`],
-          }),
-      };
-    }
-  }
-
-  const introText = ownerCivZh
-    ? `固定数据已编码；以下按${ownerCivZh}可用单位过滤，不列他国专属或不可用单位。`
-    : '固定数据已编码；以下按可用文明过滤可训练单位，不列他国专属或不可用单位。';
+  const rep = ownerCivEn ? pickRepresentativeUnit(sortByLineage(allUnits, core.unitById), tech, ownerCivEn, core, trees, deps.eco ?? ECO) : null;
+  const action: TechPopulationAction | null =
+    ownerCivEn && rep
+      ? {
+          kind: 'army-cost',
+          label: '在阵容账本中试算',
+          to:
+            '/production?' +
+            encodeArmyCost({
+              civ: ownerCivEn,
+              age: String(Math.max(tech.age, rep.age)),
+              rows: [{ unit: rep.id, qty: '1' }],
+              done: [],
+              targets: [`t:${tech.id}`],
+            }),
+        }
+      : null;
 
   return {
     ownerCivEn,
     ownerCivZh,
-    introText,
+    introText: ownerCivZh
+      ? `固定数据已编码；以下按${ownerCivZh}可用单位过滤，不列他国专属或不可用单位。`
+      : '固定数据已编码；以下按可用文明过滤可训练单位，不列他国专属或不可用单位。',
     totalUnits: allUnits.length,
     groups,
     action,

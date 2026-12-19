@@ -1,7 +1,4 @@
-/**
- * Issue 1456：全部 .form 子形态的纯领域解析、属性投影与三类语义元数据（零 React/UI 依赖）。
- * 仅由懒加载功能路由引用，不计入主包体积。
- */
+/** 全部 .form 子形态的纯领域解析、属性投影与三类语义元数据（零 React/UI 依赖）。 */
 import type { Unit, UnitForm } from './types';
 
 export type FormKind = UnitForm['kind'];
@@ -17,7 +14,6 @@ export interface FormKindMeta {
   simBackLabel: string;
 }
 
-/** 按 form.kind 派生的三类统一语义与展示文案（严格按 Issue 1456 体验设计表一.1）。 */
 export const FORM_KIND_META: Record<FormKind, FormKindMeta> = {
   weapon: {
     icon: 'move-horizontal',
@@ -58,10 +54,7 @@ export interface ResolvedUnitOrForm {
   isSubform: boolean;
 }
 
-/**
- * 将目录父单位与嵌套 .form 投影为完整的运行时 Unit 对象。
- * 显式逐项覆写全部可选 .dat 字段并清除仅属父单位的字段，杜绝缺省字段隐式回落继承父单位属性。
- */
+/** 将目录父单位与嵌套 .form 投影为完整的运行时 Unit 对象（显式构造，杜绝隐式继承父单位可选字段）。 */
 export function projectSubformUnit(owner: Unit, form: UnitForm): Unit {
   return {
     id: form.id,
@@ -99,7 +92,6 @@ export function projectSubformUnit(owner: Unit, form: UnitForm): Unit {
     cls: form.cls,
     combatAbility: form.combatAbility,
     datClass: form.datClass,
-    auraTasks: undefined,
     accuracyDispersion: form.accuracyDispersion,
     collisionRadiusX: form.collisionRadiusX,
     collisionRadiusY: form.collisionRadiusY,
@@ -111,71 +103,30 @@ export function projectSubformUnit(owner: Unit, form: UnitForm): Unit {
     friendlyFireDamage: form.friendlyFireDamage,
     totalProjectiles: form.totalProjectiles,
     hasSecondaryProjectile: form.hasSecondaryProjectile,
-    secondaryProjectile: undefined,
     projectilePassThrough: form.projectilePassThrough,
     projectilePassThroughRatio: form.projectilePassThroughRatio,
     attackDelaySeconds: form.attackDelaySeconds,
     frameDelay: form.frameDelay,
     garrisonCapacity: form.garrisonCapacity,
-    form: undefined,
-    rngBd: undefined,
-    displayedReloadTime: undefined,
-    trainCount: undefined,
-    conversionResistance: undefined,
-    bengaliConversion: undefined,
-    casterTasks: undefined,
-    chargeType: undefined,
-    chargeEvent: undefined,
-    chargeTarget: undefined,
-    maxCharge: undefined,
-    rechargeRate: undefined,
-    rechargeDuration: undefined,
-    chargeMultiProjectiles: undefined,
-    onHitEffect: undefined,
-    damagedTargetBonus: undefined,
-    lowHpTransform: undefined,
-    deathHealAura: undefined,
-    regenRate: undefined,
-    formOrigin: {
-      ownerId: owner.id,
-      ownerZh: owner.zh,
-      ownerCost: owner.cost,
-      ownerTt: owner.tt,
-      ownerBz: owner.bz,
-      kind: form.kind,
-    },
+    formOrigin: { ownerId: owner.id, ownerZh: owner.zh, ownerCost: owner.cost, ownerTt: owner.tt, ownerBz: owner.bz, kind: form.kind },
   };
 }
 
-/** 按目录数组顺序解析单位或子形态（同子形态多父单位时稳定归属首个目录父单位，如 1252 → 1225）。 */
-export function resolveUnitOrForm(units: readonly Unit[], unitById: Record<number, Unit>, id: number | undefined): ResolvedUnitOrForm | undefined {
-  if (id === undefined || !Number.isInteger(id)) return undefined;
-  const direct = unitById[id];
+function finishResolve(direct: Unit | undefined, findOwner: () => Unit | undefined): ResolvedUnitOrForm | undefined {
   if (direct) return { owner: direct, alternate: undefined, unit: direct, isSubform: false };
-  const owner = units.find((u) => u.form?.id === id);
-  if (!owner?.form) return undefined;
-  return { owner, alternate: owner.form, unit: projectSubformUnit(owner, owner.form), isSubform: true };
+  const owner = findOwner();
+  return owner?.form ? { owner, alternate: owner.form, unit: projectSubformUnit(owner, owner.form), isSubform: true } : undefined;
 }
 
-/** 仅持 unitById 映射时的子形态解析入口（JS 整数键升序遍历与目录城堡优先顺序一致）。 */
-export function resolveUnitOrFormFromMap(byId: Record<number, Unit>, id: number | undefined): ResolvedUnitOrForm | undefined {
-  if (id === undefined || !Number.isInteger(id)) return undefined;
-  const direct = byId[id];
-  if (direct) return { owner: direct, alternate: undefined, unit: direct, isSubform: false };
-  const owner = Object.values(byId).find((u) => u.form?.id === id);
-  if (!owner?.form) return undefined;
-  return { owner, alternate: owner.form, unit: projectSubformUnit(owner, owner.form), isSubform: true };
-}
+export const resolveUnitOrForm = (units: readonly Unit[], unitById: Record<number, Unit>, id: number | undefined): ResolvedUnitOrForm | undefined =>
+  id !== undefined && Number.isInteger(id) ? finishResolve(unitById[id], () => units.find((u) => u.form?.id === id)) : undefined;
 
-/** 返回全部以指定子形态 ID 为 .form 的目录父单位（例如 1252 返回城堡 1225 与营垒 1254）。 */
-export function findFormOwnersForSubform(units: readonly Unit[], subId: number): Unit[] {
-  return units.filter((u) => u.form?.id === subId);
-}
+export const resolveUnitOrFormFromMap = (byId: Record<number, Unit>, id: number | undefined): ResolvedUnitOrForm | undefined =>
+  id !== undefined && Number.isInteger(id) ? finishResolve(byId[id], () => Object.values(byId).find((u) => u.form?.id === id)) : undefined;
 
-/** 单位 PK 等资源（m=r）与等采集时间（m=t）共用的子形态原单位造价口径说明。 */
-export function subformBudgetNote(origin: NonNullable<Unit['formOrigin']>): string {
-  if (origin.kind === 'dismount') {
-    return `下马步兵由骑乘单位阵亡生成、无独立造价；派出数量与训练投入暂按骑乘原单位「${origin.ownerZh}」造价折算，不含骑乘阶段战力与一次研究费用。`;
-  }
-  return `本形态不可直接训练，派出数量与训练投入按原单位「${origin.ownerZh}」训练价计算，不含一次研究费用。`;
-}
+export const findFormOwnersForSubform = (units: readonly Unit[], subId: number): Unit[] => units.filter((u) => u.form?.id === subId);
+
+export const subformBudgetNote = (origin: NonNullable<Unit['formOrigin']>): string =>
+  origin.kind === 'dismount'
+    ? `下马步兵由骑乘单位阵亡生成、无独立造价；派出数量与训练投入暂按骑乘原单位「${origin.ownerZh}」造价折算，不含骑乘阶段战力与一次研究费用。`
+    : `本形态不可直接训练，派出数量与训练投入按原单位「${origin.ownerZh}」训练价计算，不含一次研究费用。`;

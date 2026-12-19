@@ -2,6 +2,7 @@
 import { civByEn } from '../data';
 import { militaryTechAge } from './availabilityAge';
 import { prereqChain } from './prereq';
+import { civZhOf } from './shared/formatNumbers';
 import { applicableSimCostTechs, mergeSimCostTechs } from './simEffectiveCost';
 import { parseUnitPath, simTechs, unitPath, type SimContext } from './simulator';
 import type { Tech, Unit } from './types';
@@ -22,25 +23,39 @@ export interface ResolvedUnitCoreRoute {
   readonly waitingTrees: boolean;
 }
 
-function toParams(search: string): URLSearchParams {
-  return new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
-}
-
-function formatSearch(params: URLSearchParams): string {
+const toParams = (search: string) => new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+const formatSearch = (params: URLSearchParams) => {
   const q = params.toString();
   return q ? `?${q}` : '';
-}
+};
+const sameSortedIds = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-function sameSortedIds(a: readonly number[], b: readonly number[]): boolean {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
+function makeRoute(overrides: Partial<ResolvedUnitCoreRoute> & Pick<ResolvedUnitCoreRoute, 'activeAge'>): ResolvedUnitCoreRoute {
+  return {
+    effectiveCiv: null,
+    cannotTrain: false,
+    invalidCivEn: null,
+    hasUnknownCivInput: false,
+    mode: 'base',
+    activeSelIds: [],
+    hasEncodedRoute: false,
+    needsCanonicalReplace: false,
+    canonicalTarget: null,
+    removedTechNames: [],
+    waitingTrees: false,
+    ...overrides,
+  };
 }
 
 function selectableIdSetFor(ctx: SimContext, unit: Unit, civ: string): Set<number> {
   const avail = simTechs(ctx, unit, civ);
   const costTechs = unit.formOrigin ? [] : applicableSimCostTechs(ctx, unit, civ);
   const costIds = new Set(costTechs.map((item) => item.tech.id));
-  const merged = mergeSimCostTechs(avail, costTechs);
-  return new Set(merged.filter((row) => row.ef !== null || costIds.has(row.t.id)).map((row) => row.t.id));
+  return new Set(
+    mergeSimCostTechs(avail, costTechs)
+      .filter((row) => row.ef !== null || costIds.has(row.t.id))
+      .map((row) => row.t.id),
+  );
 }
 
 /** 按目标文明科技树、时代上限与前置闭包剪枝校验自选科技列表（不自动补回缺失前置）。 */
@@ -53,44 +68,30 @@ export function sanitizeTechSelectionWithPrereqs(
   selectedIds: readonly number[],
   techById: Readonly<Record<number, Tech>>,
 ): { nextAge: number; keptIds: number[]; removedTechs: Tech[] } {
-  const natAge = unitCoreNaturalAge(civ, owner);
-  const nextAge = Math.max(natAge, Math.min(4, Math.floor(requestedAge)));
-  const selectable = selectableIdSetFor(ctx, unit, civ);
-  const unique = [...new Set(selectedIds)];
-
-  const kept = new Set<number>();
+  const nextAge = Math.max(unitCoreNaturalAge(civ, owner), Math.min(4, Math.floor(requestedAge)));
+  const selectable = selectableIdSetFor(ctx, unit, civ),
+    unique = [...new Set(selectedIds)],
+    kept = new Set<number>();
   for (const id of unique) {
     const tech = techById[id];
-    if (tech && selectable.has(id) && militaryTechAge(civ, id, tech.age) <= nextAge) {
-      kept.add(id);
-    }
+    if (tech && selectable.has(id) && militaryTechAge(civ, id, tech.age) <= nextAge) kept.add(id);
   }
-
-  let changed = true;
-  while (changed) {
+  for (let changed = true; changed;) {
     changed = false;
     for (const id of [...kept]) {
       const tech = techById[id];
-      if (!tech) {
-        kept.delete(id);
-        changed = true;
-        continue;
-      }
-      const chain = prereqChain(tech, techById as Record<number, Tech>);
-      if (chain.some((pre) => selectable.has(pre.id) && !kept.has(pre.id))) {
+      if (!tech || prereqChain(tech, techById as Record<number, Tech>).some((pre) => selectable.has(pre.id) && !kept.has(pre.id))) {
         kept.delete(id);
         changed = true;
       }
     }
   }
-
   const keptIds = [...kept].sort((a, b) => a - b);
   const removedTechs = unique
     .filter((id) => !kept.has(id))
     .sort((a, b) => a - b)
     .map((id) => techById[id])
-    .filter((tech): tech is Tech => tech !== undefined);
-
+    .filter((t): t is Tech => t !== undefined);
   return { nextAge, keptIds, removedTechs };
 }
 
@@ -106,135 +107,58 @@ export function resolveUnitCoreRouteState(input: {
   techById: Readonly<Record<number, Tech>>;
 }): ResolvedUnitCoreRoute {
   const { pathname, search, unit, owner, isSubform, simCtx, treesReady, techById } = input;
-  const rt = parseUnitPath(pathname);
-  const params = toParams(search);
+  const rt = parseUnitPath(pathname),
+    params = toParams(search);
   const isSingleCiv = isSubform || owner.civs.length === 1;
   const canTrainCiv = (en: string) => owner.civs.includes(en);
   const defaultNatAge = Math.max(1, Math.min(4, owner.age));
 
-  const rawPathCiv = rt?.civ?.trim() ?? '';
-  const rawQueryCiv = params.get('civ')?.trim() ?? '';
-  const pathCiv = rawPathCiv ? civByEn(rawPathCiv) : undefined;
-  const queryCiv = rawQueryCiv ? civByEn(rawQueryCiv) : undefined;
-  const hasUnknownPathCiv = rawPathCiv !== '' && !pathCiv;
-  const hasUnknownQueryCiv = rawQueryCiv !== '' && !queryCiv;
+  const rawPathCiv = rt?.civ?.trim() ?? '',
+    rawQueryCiv = params.get('civ')?.trim() ?? '';
+  const pathCiv = rawPathCiv ? civByEn(rawPathCiv) : undefined,
+    queryCiv = rawQueryCiv ? civByEn(rawQueryCiv) : undefined;
+  const hasUnknownPathCiv = rawPathCiv !== '' && !pathCiv,
+    hasUnknownQueryCiv = rawQueryCiv !== '' && !queryCiv;
   const hasUnknownCivInput = hasUnknownPathCiv || hasUnknownQueryCiv;
 
-  // 1. 未知路径文明：强制忽略附着时代/科技段，按 queryCiv 合法性 fail-closed 降级
   if (hasUnknownPathCiv) {
     const cleanParams = toParams(search);
     cleanParams.delete('preset');
     cleanParams.delete('relics');
-
-    if (queryCiv && canTrainCiv(queryCiv.en)) {
+    const validQuery = queryCiv && canTrainCiv(queryCiv.en);
+    if (validQuery) {
       if (isSingleCiv) cleanParams.delete('civ');
       else cleanParams.set('civ', queryCiv.en);
-      const target = { pathname: `/unit/${unit.id}`, search: formatSearch(cleanParams) };
-      return {
-        effectiveCiv: queryCiv.en,
-        cannotTrain: false,
-        invalidCivEn: null,
-        hasUnknownCivInput: true,
-        mode: 'base',
-        activeAge: unitCoreNaturalAge(queryCiv.en, owner),
-        activeSelIds: [],
-        hasEncodedRoute: false,
-        needsCanonicalReplace: target.pathname !== pathname || target.search !== search,
-        canonicalTarget: target,
-        removedTechNames: [],
-        waitingTrees: false,
-      };
-    }
-
-    if (queryCiv && !canTrainCiv(queryCiv.en)) {
-      cleanParams.set('civ', queryCiv.en);
-      const target = { pathname: `/unit/${unit.id}`, search: formatSearch(cleanParams) };
-      return {
-        effectiveCiv: null,
-        cannotTrain: true,
-        invalidCivEn: queryCiv.en,
-        hasUnknownCivInput: true,
-        mode: 'base',
-        activeAge: defaultNatAge,
-        activeSelIds: [],
-        hasEncodedRoute: false,
-        needsCanonicalReplace: target.pathname !== pathname || target.search !== search,
-        canonicalTarget: target,
-        removedTechNames: [],
-        waitingTrees: false,
-      };
-    }
-
-    cleanParams.delete('civ');
+    } else if (queryCiv) cleanParams.set('civ', queryCiv.en);
+    else cleanParams.delete('civ');
     const target = { pathname: `/unit/${unit.id}`, search: formatSearch(cleanParams) };
-    return {
-      effectiveCiv: null,
-      cannotTrain: false,
-      invalidCivEn: null,
+    return makeRoute({
+      effectiveCiv: validQuery ? queryCiv.en : null,
+      cannotTrain: Boolean(queryCiv && !validQuery),
+      invalidCivEn: queryCiv && !validQuery ? queryCiv.en : null,
       hasUnknownCivInput: true,
-      mode: 'base',
-      activeAge: defaultNatAge,
-      activeSelIds: [],
-      hasEncodedRoute: false,
+      activeAge: validQuery ? unitCoreNaturalAge(queryCiv.en, owner) : defaultNatAge,
       needsCanonicalReplace: target.pathname !== pathname || target.search !== search,
       canonicalTarget: target,
-      removedTechNames: [],
-      waitingTrees: false,
-    };
+    });
   }
 
-  // 2. 已知路径文明
-  let effectiveCiv: string | null;
-  let forceReplaceFromFallback = false;
-
+  let effectiveCiv: string | null,
+    forceReplaceFromFallback = false;
   if (pathCiv) {
-    if (canTrainCiv(pathCiv.en)) {
-      effectiveCiv = pathCiv.en;
-    } else if (!isSingleCiv && queryCiv && canTrainCiv(queryCiv.en)) {
+    if (canTrainCiv(pathCiv.en)) effectiveCiv = pathCiv.en;
+    else if (!isSingleCiv && queryCiv && canTrainCiv(queryCiv.en)) {
       effectiveCiv = queryCiv.en;
       forceReplaceFromFallback = true;
-    } else {
-      return {
-        effectiveCiv: null,
-        cannotTrain: true,
-        invalidCivEn: pathCiv.en,
-        hasUnknownCivInput,
-        mode: 'base',
-        activeAge: defaultNatAge,
-        activeSelIds: [],
-        hasEncodedRoute: false,
-        needsCanonicalReplace: false,
-        canonicalTarget: null,
-        removedTechNames: [],
-        waitingTrees: false,
-      };
-    }
+    } else return makeRoute({ cannotTrain: true, invalidCivEn: pathCiv.en, hasUnknownCivInput, activeAge: defaultNatAge });
   } else if (queryCiv) {
-    if (!canTrainCiv(queryCiv.en)) {
-      return {
-        effectiveCiv: null,
-        cannotTrain: true,
-        invalidCivEn: queryCiv.en,
-        hasUnknownCivInput: false,
-        mode: 'base',
-        activeAge: defaultNatAge,
-        activeSelIds: [],
-        hasEncodedRoute: false,
-        needsCanonicalReplace: false,
-        canonicalTarget: null,
-        removedTechNames: [],
-        waitingTrees: false,
-      };
-    }
+    if (!canTrainCiv(queryCiv.en)) return makeRoute({ cannotTrain: true, invalidCivEn: queryCiv.en, activeAge: defaultNatAge });
     effectiveCiv = queryCiv.en;
-  } else {
-    effectiveCiv = isSingleCiv ? (owner.civs[0] ?? null) : null;
-  }
+  } else effectiveCiv = isSingleCiv ? (owner.civs[0] ?? null) : null;
 
   const hasEncodedRoute = Boolean(rt && (rt.age !== undefined || rt.ids.length > 0) && effectiveCiv);
   const natAge = effectiveCiv ? unitCoreNaturalAge(effectiveCiv, owner) : defaultNatAge;
 
-  // 3. 未编码基础路径：严格保持 base 口径，仅清理未知 ?civ=、冗余 ?civ= 或非法 ?preset=
   if (!hasEncodedRoute) {
     const cleanParams = toParams(search);
     let dirty = forceReplaceFromFallback;
@@ -255,60 +179,34 @@ export function resolveUnitCoreRouteState(input: {
       cleanParams.delete('relics');
       cleanParams.set('civ', effectiveCiv);
       targetPath = `/unit/${unit.id}`;
-    } else if (hasUnknownQueryCiv) {
-      targetPath = `/unit/${unit.id}`;
-    }
+    } else if (hasUnknownQueryCiv) targetPath = `/unit/${unit.id}`;
     const targetSearch = formatSearch(cleanParams);
     const needsCanonicalReplace = dirty && (targetPath !== pathname || targetSearch !== search);
-    return {
+    return makeRoute({
       effectiveCiv,
-      cannotTrain: false,
-      invalidCivEn: null,
       hasUnknownCivInput,
-      mode: 'base',
       activeAge: natAge,
-      activeSelIds: [],
-      hasEncodedRoute: false,
       needsCanonicalReplace,
       canonicalTarget: needsCanonicalReplace ? { pathname: targetPath, search: targetSearch } : null,
-      removedTechNames: [],
-      waitingTrees: false,
-    };
+    });
   }
 
-  // 4. 编码路径等待科技树就绪：保留原地址与待恢复意图，绝不改写 URL
   if (!treesReady || !simCtx || !effectiveCiv || !rt) {
-    return {
+    return makeRoute({
       effectiveCiv,
-      cannotTrain: false,
-      invalidCivEn: null,
       hasUnknownCivInput,
-      mode: 'base',
       activeAge: Math.max(natAge, Math.min(4, Math.floor(rt?.age ?? natAge))),
-      activeSelIds: [],
       hasEncodedRoute: true,
-      needsCanonicalReplace: false,
-      canonicalTarget: null,
-      removedTechNames: [],
       waitingTrees: true,
-    };
+    });
   }
 
-  // 5. 编码路径科技树已就绪：时代钳制、前置闭包剪枝、空满科技 preset=full 区分与规范地址生成
-  const { nextAge, keptIds, removedTechs } = sanitizeTechSelectionWithPrereqs(
-    simCtx,
-    unit,
-    owner,
-    effectiveCiv,
-    rt.age ?? natAge,
-    rt.ids,
-    techById,
-  );
+  const { nextAge, keptIds, removedTechs } = sanitizeTechSelectionWithPrereqs(simCtx, unit, owner, effectiveCiv, rt.age ?? natAge, rt.ids, techById);
   const fullTechIds = resolveUnitCoreFullTechIds(simCtx, unit, owner, effectiveCiv);
-  const isZeroTechFull = keptIds.length === 0 && nextAge === 4 && fullTechIds.length === 0 && params.get('preset') === 'full';
+  const isZeroTechFull = !keptIds.length && nextAge === 4 && !fullTechIds.length && params.get('preset') === 'full';
   const mode: UnitCoreMode = isZeroTechFull
     ? 'full-tech'
-    : keptIds.length === 0
+    : !keptIds.length
       ? 'civ-bonus'
       : nextAge === 4 && fullTechIds.length > 0 && sameSortedIds(keptIds, fullTechIds)
         ? 'full-tech'
@@ -318,16 +216,11 @@ export function resolveUnitCoreRouteState(input: {
   cleanParams.delete('civ');
   if (isZeroTechFull) cleanParams.set('preset', 'full');
   else cleanParams.delete('preset');
-
-  const canonicalPathname = unitPath(unit.id, effectiveCiv, nextAge, keptIds);
-  const canonicalSearch = formatSearch(cleanParams);
-  const samePathIgnoringTrailingSlash = canonicalPathname.replace(/\/$/, '') === pathname.replace(/\/$/, '');
-  const needsCanonicalReplace = !samePathIgnoringTrailingSlash || canonicalSearch !== search;
-
-  return {
+  const canonicalPathname = unitPath(unit.id, effectiveCiv, nextAge, keptIds),
+    canonicalSearch = formatSearch(cleanParams);
+  const needsCanonicalReplace = canonicalPathname.replace(/\/$/, '') !== pathname.replace(/\/$/, '') || canonicalSearch !== search;
+  return makeRoute({
     effectiveCiv,
-    cannotTrain: false,
-    invalidCivEn: null,
     hasUnknownCivInput,
     mode,
     activeAge: nextAge,
@@ -336,8 +229,7 @@ export function resolveUnitCoreRouteState(input: {
     needsCanonicalReplace,
     canonicalTarget: needsCanonicalReplace ? { pathname: canonicalPathname, search: canonicalSearch } : null,
     removedTechNames: removedTechs.map((t) => t.zh),
-    waitingTrees: false,
-  };
+  });
 }
 
 /** 武器形态切换、普通/精锐切档与升级路线跳转的统一迁移计算（继承合法文明与配置意图）。 */
@@ -357,76 +249,39 @@ export function buildUnitTargetTransition(input: {
   params.delete('civ');
   params.delete('preset');
   params.delete('relics');
-  const inSim = params.get('tab') === 'sim';
-  const targetIsSingleCiv = Boolean(targetUnit.formOrigin) || targetOwner.civs.length === 1;
+  const inSim = params.get('tab') === 'sim',
+    targetIsSingleCiv = Boolean(targetUnit.formOrigin) || targetOwner.civs.length === 1;
 
   if (currentCiv && !targetOwner.civs.includes(currentCiv)) {
-    const civZh = civByEn(currentCiv)?.zh ?? currentCiv;
-    return {
-      pathname: `/unit/${targetUnit.id}`,
-      search: formatSearch(params),
-      notice: `${civZh}无法训练${targetUnit.zh}，已切至基础属性。`,
-    };
+    return { pathname: `/unit/${targetUnit.id}`, search: formatSearch(params), notice: `${civZhOf(currentCiv)}无法训练${targetUnit.zh}，已切至基础属性。` };
   }
-
   const nextCiv = currentCiv ?? (targetIsSingleCiv ? (targetOwner.civs[0] ?? null) : null);
   if (currentMode === 'base' || !nextCiv) {
     if (nextCiv && !targetIsSingleCiv) params.set('civ', nextCiv);
-    return {
-      pathname: `/unit/${targetUnit.id}`,
-      search: formatSearch(params),
-      notice: null,
-    };
+    return { pathname: `/unit/${targetUnit.id}`, search: formatSearch(params), notice: null };
   }
-
   if (currentMode === 'full-tech') {
-    if (simCtx) {
-      const nextFullIds = resolveUnitCoreFullTechIds(simCtx, targetUnit, targetOwner, nextCiv);
-      if (nextFullIds.length === 0 && !inSim) params.set('preset', 'full');
-      return {
-        pathname: unitPath(targetUnit.id, nextCiv, 4, nextFullIds),
-        search: formatSearch(params),
-        notice: null,
-      };
-    }
-    return {
-      pathname: unitPath(targetUnit.id, nextCiv, 4, []),
-      search: formatSearch(params),
-      notice: null,
-    };
+    const nextFullIds = simCtx ? resolveUnitCoreFullTechIds(simCtx, targetUnit, targetOwner, nextCiv) : [];
+    if (simCtx && !nextFullIds.length && !inSim) params.set('preset', 'full');
+    return { pathname: unitPath(targetUnit.id, nextCiv, 4, nextFullIds), search: formatSearch(params), notice: null };
   }
-
-  const targetNatAge = unitCoreNaturalAge(nextCiv, targetOwner);
-  if (currentMode === 'civ-bonus') {
-    const nextAge = Math.max(targetNatAge, Math.min(4, Math.floor(currentAge)));
-    return {
-      pathname: unitPath(targetUnit.id, nextCiv, nextAge, []),
-      search: formatSearch(params),
-      notice: null,
-    };
-  }
-
+  const nextAgeFallback = Math.max(unitCoreNaturalAge(nextCiv, targetOwner), Math.min(4, Math.floor(currentAge)));
+  if (currentMode === 'civ-bonus') return { pathname: unitPath(targetUnit.id, nextCiv, nextAgeFallback, []), search: formatSearch(params), notice: null };
   if (simCtx) {
-    const { nextAge, keptIds, removedTechs } = sanitizeTechSelectionWithPrereqs(
-      simCtx,
-      targetUnit,
-      targetOwner,
-      nextCiv,
-      currentAge,
-      currentSelIds,
-      techById,
-    );
-    const notice = removedTechs.length ? `已移除不适用的科技：${removedTechs.map((t) => t.zh).join('、')}。` : null;
+    const { nextAge, keptIds, removedTechs } = sanitizeTechSelectionWithPrereqs(simCtx, targetUnit, targetOwner, nextCiv, currentAge, currentSelIds, techById);
     return {
       pathname: unitPath(targetUnit.id, nextCiv, nextAge, keptIds),
       search: formatSearch(params),
-      notice,
+      notice: removedTechs.length ? `已移除不适用的科技：${removedTechs.map((t) => t.zh).join('、')}。` : null,
     };
   }
-
-  const nextAge = Math.max(targetNatAge, Math.min(4, Math.floor(currentAge)));
   return {
-    pathname: unitPath(targetUnit.id, nextCiv, nextAge, [...new Set(currentSelIds)].sort((a, b) => a - b)),
+    pathname: unitPath(
+      targetUnit.id,
+      nextCiv,
+      nextAgeFallback,
+      [...new Set(currentSelIds)].sort((a, b) => a - b),
+    ),
     search: formatSearch(params),
     notice: null,
   };

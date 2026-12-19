@@ -3,23 +3,16 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { civAgeRelatedItems } from '../../domain/civAgeHandoff';
 import {
-  BUILDING_LIMIT,
-  DEFAULT_PRODUCTION,
-  calculateProduction,
-  decodeProduction,
-  effectiveProductionTechs,
-  encodeProduction,
-  freeProductionTechs,
-  productionBuildings,
-  productionTechs,
-  productionUnits,
-  type ProductionConfig,
-  type ProductionContext,
+  BUILDING_LIMIT, DEFAULT_PRODUCTION, calculateProduction, decodeProduction, effectiveProductionTechs,
+  encodeProduction, freeProductionTechs, productionBuildings, productionTechs, productionUnits,
+  type ProductionConfig, type ProductionContext,
 } from '../../domain/production';
 import { productionMode, PRODUCTION_MODE_LABELS, selectedProductionMode } from '../../domain/productionMode';
 import { validateProductionSupply } from '../../domain/productionSupply';
 import { normalizeProductionSupplyForContext } from '../../domain/productionSupplyCodec';
 import { DEFAULT_PRODUCTION_SUPPLY, type SupplyFieldErrors } from '../../domain/productionSupplyTypes';
+import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
+import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { CalcDock, type CalcDockAction } from '../../shared/ui/CalcDock';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
@@ -29,18 +22,14 @@ import { Loading } from '../../shared/ui/widgets';
 import { ProductionCivSupplySection } from './ProductionCivSupplySection';
 import { ProductionCompareError } from './ProductionCompareError';
 import {
-  markLegacyProductionEdit,
-  readProductionDrafts,
-  resetProductionDraft,
-  saveProductionDraft,
-  syncProductionControlledArrival,
-  type ProductionDrafts,
+  markLegacyProductionEdit, readProductionDrafts, resetProductionDraft, saveProductionDraft,
+  syncProductionControlledArrival, type ProductionDrafts,
 } from './productionDrafts';
 import { ProductionCrumbs, ProductionLoadPane, ProductionModeNav } from './ProductionModeNav';
 import { ProductionDemandsSection, ProductionFooter, ProductionSettingsCard, type ProductionRowState } from './ProductionRowCard';
 import { matchProductionLines } from './productionStepDiff';
 import { ProductionSummaryPanel } from './ProductionSummaryPanel';
-import { relicSupplyReadiness } from './productionSupplyCopy';
+import { relicSupplyReadiness, relicSurfaceStateOf } from './productionSupplyCopy';
 import { ProductionSupplyPanel, SupplyUrlNotice, useAutoExpandSupply } from './ProductionSupplyPanel';
 import { buildProductionTargets } from './productionTargets';
 import { ProductionTechs } from './ProductionTechs';
@@ -48,8 +37,6 @@ import { ProductionTrainCompare } from './ProductionTrainCompare';
 import { decodeTrainCompare } from './trainCompareCodec';
 import { TrainTotal, TrainTotalLinkError } from './TrainTotal';
 import { stripSupplyGtr, useProductionActions } from './useProductionActions';
-import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
-import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { useProductionFieldReveal } from './useProductionFieldReveal';
 import { useProductionStepHistory, type ProductionFieldJumpTarget } from './useProductionStepHistory';
 import { useRelicRetryFocus } from './useRelicRetryFocus';
@@ -85,43 +72,20 @@ export default function Production() {
   const { context, error } = useCoreTreesContext();
   const errors = mode.kind === 'error' ? mode.errors : (decoded?.errors ?? []);
   const title = PRODUCTION_MODE_LABELS[selectedProductionMode(mode)];
-  if (mode.kind === 'army')
-    return (
-      <Suspense fallback={<Loading />}>
-        <ArmyCost context={context} loadingError={error} />
-      </Suspense>
-    );
-  if (mode.kind === 'supply')
-    return (
-      <Suspense fallback={<Loading />}>
-        <ArmySupply context={context} loadingError={error} />
-      </Suspense>
-    );
+  if (mode.kind === 'army') return <Suspense fallback={<Loading />}><ArmyCost context={context} loadingError={error} /></Suspense>;
+  if (mode.kind === 'supply') return <Suspense fallback={<Loading />}><ArmySupply context={context} loadingError={error} /></Suspense>;
   if (mode.kind === 'error' && mode.subject === 'total') return <TrainTotalLinkError key={location.search} errors={errors} />;
   if (errors.length) return <ProductionCompareError key={location.search} errors={errors} />;
   if (error || !context) {
-    return (
-      <ProductionLoadPane
-        title={title}
-        error={Boolean(error)}
-        errorText="生产资料加载失败，请刷新页面重试。"
-        loadingText="正在加载文明、单位与生产资料。"
-      />
-    );
+    return <ProductionLoadPane title={title} error={Boolean(error)} errorText="生产资料加载失败，请刷新页面重试。" loadingText="正在加载文明、单位与生产资料。" />;
   }
-  return mode.kind === 'legacy' ? (
-    <LegacyProduction context={context} migration={migration} />
-  ) : mode.kind === 'total' ? (
-    <TrainTotal context={context} migration={migration} />
-  ) : (
-    <ProductionTrainCompare context={context} config={decoded!.config!} />
-  );
+  return mode.kind === 'legacy' ? <LegacyProduction context={context} migration={migration} />
+    : mode.kind === 'total' ? <TrainTotal context={context} migration={migration} />
+    : <ProductionTrainCompare context={context} config={decoded!.config!} />;
 }
 
 function LegacyProduction({ context, migration }: { context: ProductionContext; migration?: ProductionDrafts['lastContextChange'] }) {
-  const location = useLocation(),
-    navigate = useNavigate(),
-    navigationType = useNavigationType();
+  const location = useLocation(), navigate = useNavigate(), navigationType = useNavigationType();
   const decodedRaw = useMemo(() => decodeProduction(location.search), [location.search]);
   const normalized = useMemo(() => normalizeProductionSupplyForContext(context, decodedRaw.config), [context, decodedRaw.config]);
   const decoded = useMemo(() => ({ ...decodedRaw, config: normalized.config }), [decodedRaw, normalized.config]);
@@ -136,10 +100,8 @@ function LegacyProduction({ context, migration }: { context: ProductionContext; 
     [observed.key, location.key, rawCounts, location.search],
   );
   const config = useMemo(
-    () =>
-      Object.keys(activeDrafts).length === 0
-        ? decoded.config
-        : { ...decoded.config, rows: decoded.config.rows.map((r, i) => (Object.hasOwn(activeDrafts, i) ? { ...r, count: activeDrafts[i]! } : r)) },
+    () => Object.keys(activeDrafts).length === 0 ? decoded.config
+      : { ...decoded.config, rows: decoded.config.rows.map((r, i) => (Object.hasOwn(activeDrafts, i) ? { ...r, count: activeDrafts[i]! } : r)) },
     [decoded.config, activeDrafts],
   );
   const share = useShareLink({
@@ -148,48 +110,29 @@ function LegacyProduction({ context, migration }: { context: ProductionContext; 
     failureMessage: '自动复制失败，请手动复制下方链接。',
   });
   const resetShare = share.reset;
-  const update = useCallback(
-    (next: ProductionConfig, reset = false, explicitSearch?: string) => {
-      const nextDrafts: Record<number, string> = {};
-      const urlConfig: ProductionConfig = {
-        ...next,
-        rows: next.rows.map((r, i) => (/[,:]/.test(r.count) ? ((nextDrafts[i] = r.count), { ...r, count: '' }) : r)),
-      };
-      const nextSearch = explicitSearch !== undefined ? explicitSearch : '?' + encodeProduction(urlConfig);
-      if (reset) resetProductionDraft(config);
-      else markLegacyProductionEdit(nextSearch, config, next);
-      setRawCounts({ search: nextSearch, drafts: nextDrafts });
-      if (nextSearch !== location.search) navigate({ pathname: '/production', search: nextSearch }, { replace: true, state: location.state });
-      else syncProductionControlledArrival(nextSearch);
-      resetShare();
-    },
-    [config, location.search, location.state, navigate, resetShare],
-  );
+  const update = useCallback((next: ProductionConfig, reset = false, explicitSearch?: string) => {
+    const nextDrafts: Record<number, string> = {};
+    const urlConfig: ProductionConfig = { ...next, rows: next.rows.map((r, i) => (/[,:]/.test(r.count) ? ((nextDrafts[i] = r.count), { ...r, count: '' }) : r)) };
+    const nextSearch = explicitSearch !== undefined ? explicitSearch : '?' + encodeProduction(urlConfig);
+    if (reset) resetProductionDraft(config);
+    else markLegacyProductionEdit(nextSearch, config, next);
+    setRawCounts({ search: nextSearch, drafts: nextDrafts });
+    if (nextSearch !== location.search) navigate({ pathname: '/production', search: nextSearch }, { replace: true, state: location.state });
+    else syncProductionControlledArrival(nextSearch);
+    resetShare();
+  }, [config, location.search, location.state, navigate, resetShare]);
+
   return (
     <ProductionBody
-      context={context}
-      migration={migration}
-      config={config}
-      linkErrors={decoded.errors}
-      supplyNotices={normalized.supplyNotices}
-      update={update}
-      shareStatus={share.status}
-      manualLink={share.manualLink}
+      context={context} migration={migration} config={config} linkErrors={decoded.errors}
+      supplyNotices={normalized.supplyNotices} update={update} shareStatus={share.status} manualLink={share.manualLink}
       share={() => share.copy(() => hashShareUrl('/production', encodeProduction(config)))}
     />
   );
 }
 
 function ProductionBody({
-  context: ctx,
-  migration,
-  config,
-  linkErrors,
-  supplyNotices,
-  update,
-  share,
-  shareStatus,
-  manualLink,
+  context: ctx, migration, config, linkErrors, supplyNotices, update, share, shareStatus, manualLink,
 }: {
   context: ProductionContext;
   migration?: ProductionDrafts['lastContextChange'];
@@ -213,65 +156,42 @@ function ProductionBody({
     [ctx, config],
   );
   const relicReadiness = relicSupplyReadiness(config.supply, relic, supplyValidation.errors.length === 0);
-  const relicSurfaceState =
-    relicReadiness.state === 'pending' || relicReadiness.state === 'loading' || relicReadiness.state === 'retrying' || relicReadiness.state === 'error'
-      ? relicReadiness.state
-      : undefined;
+  const relicSurfaceState = relicSurfaceStateOf(relicReadiness);
   const errors = useMemo(() => [...linkErrors, ...result.errors], [linkErrors, result.errors]);
 
-  useEffect(() => {
-    if (!linkErrors.length && !result.errors.length) saveProductionDraft(config);
-  }, [config, linkErrors.length, result.errors.length]);
+  useEffect(() => { if (!linkErrors.length && !result.errors.length) saveProductionDraft(config); }, [config, linkErrors.length, result.errors.length]);
 
   const productionTargets = useMemo(
-    () =>
-      buildProductionTargets({
-        ctx,
-        current: 'legacy',
-        search: location.search,
-        productionConfig: config,
-        drafts: { ...readProductionDrafts(), lastContextChange: migration },
-      }),
+    () => buildProductionTargets({ ctx, current: 'legacy', search: location.search, productionConfig: config, drafts: { ...readProductionDrafts(), lastContextChange: migration } }),
     [ctx, config, location.search, migration],
   );
   const relicRetryHandlers = useRelicRetryFocus({ relic, expanded: supplyExpanded, search: location.search, summaryTitleId: 'production-summary-title' });
   const units = useMemo(() => productionUnits(ctx, config), [ctx, config]);
   const unitEntries = useMemo(() => units.map((u) => ({ u })), [units]);
   const rowStates = useMemo(
-    () =>
-      config.rows.map((row, index) => {
-        const unit = ctx.core.unitById[row.unit];
-        const buildings = unit ? productionBuildings(ctx, config, unit) : [];
-        return {
-          row,
-          index,
-          unit,
-          buildings,
-          unitInvalid: !units.some((u) => u.id === row.unit),
-          buildingInvalid: !buildings.includes(row.building),
-          countInvalid: !/^\d+$/.test(row.count) || +row.count > BUILDING_LIMIT,
-        };
-      }),
+    () => config.rows.map((row, index) => {
+      const unit = ctx.core.unitById[row.unit];
+      const buildings = unit ? productionBuildings(ctx, config, unit) : [];
+      return {
+        row, index, unit, buildings,
+        unitInvalid: !units.some((u) => u.id === row.unit),
+        buildingInvalid: !buildings.includes(row.building),
+        countInvalid: !/^\d+$/.test(row.count) || +row.count > BUILDING_LIMIT,
+      };
+    }),
     [ctx, config, units],
   );
   const rowLines = useMemo(() => matchProductionLines(config, result, rowStates), [config, result, rowStates]);
   const applyUpdate = useProductionFieldReveal(config, rowStates, supplyValidation.fieldErrors, (next) => update(next));
 
   const stepHistory = useProductionStepHistory({
-    ctx,
-    config,
-    locationSearch: location.search,
-    locationKey: location.key,
-    navigationType,
-    linkErrors,
-    relicData: relic.data,
-    relicBlocked: Boolean(relicSurfaceState),
+    ctx, config, locationSearch: location.search, locationKey: location.key, navigationType, linkErrors,
+    relicData: relic.data, relicBlocked: Boolean(relicSurfaceState),
     onRestoreUndo: (prevConfig, prevSearch) => update(prevConfig, false, prevSearch),
     onExpandSupply: () => setSupplyExpanded(true),
   });
 
-  const available = productionTechs(ctx, config),
-    free = freeProductionTechs(ctx, config);
+  const available = productionTechs(ctx, config), free = freeProductionTechs(ctx, config);
   const availableIdSet = useMemo(() => new Set(available.map((t) => t.id)), [available]);
   const invalidTechNames = useMemo(
     () => config.techs.filter((id) => !availableIdSet.has(id)).map((id) => ctx.core.techById[id]?.zh ?? `科技 ${id}`),
@@ -287,38 +207,22 @@ function ProductionBody({
       if (s.buildingInvalid) list.push({ id: `production-building-${s.index}`, label: `修正需求 ${s.index + 1} 专用生产建筑` });
       if (s.countInvalid) list.push({ id: `production-count-${s.index}`, label: `修正需求 ${s.index + 1} 建筑数量` });
     }
-    for (const [key, id, label] of SUPPLY_JUMP_LABELS) {
-      if (supplyValidation.fieldErrors[key]) list.push({ id, label, inSupply: true });
-    }
+    for (const [key, id, label] of SUPPLY_JUMP_LABELS) if (supplyValidation.fieldErrors[key]) list.push({ id, label, inSupply: true });
     if (invalidTechNames.length > 0) list.push({ id: 'production-techs-remove-invalid', label: '移除不可用科技' });
     return list;
   }, [config.age, config.civ, invalidTechNames.length, rowStates, supplyValidation.fieldErrors]);
 
   const ledgerVisible = errors.length === 0 && !relicSurfaceState ? result.supply : undefined;
   const hasDemandErrors = result.errors.some((e) => !supplyValidation.errors.includes(e));
-  const dockNote =
-    linkErrors.length > 0
-      ? '请先修正链接错误，再复制方案。'
-      : hasDemandErrors
-        ? '请先修正生产需求中的错误，再复制方案。'
-        : supplyValidation.errors.length > 0
-          ? '请先修正多元供给设置中的错误，再复制方案。'
-          : shareStatus;
+  const dockNote = linkErrors.length > 0 ? '请先修正链接错误，再复制方案。'
+    : hasDemandErrors ? '请先修正生产需求中的错误，再复制方案。'
+    : supplyValidation.errors.length > 0 ? '请先修正多元供给设置中的错误，再复制方案。'
+    : shareStatus;
   const selected = effectiveProductionTechs(ctx, config);
-  const gtrSyncedOnly =
-    config.civ === 'Hindustanis' && config.age >= 3 && config.supply?.enabled === true && config.supply.grandTrunkRoad === true && !selected.has(506);
+  const gtrSyncedOnly = config.civ === 'Hindustanis' && config.age >= 3 && config.supply?.enabled === true && config.supply.grandTrunkRoad === true && !selected.has(506);
   const techSelected = gtrSyncedOnly ? new Set([...selected, 506]) : selected;
   const syncedSupplyTechs = gtrSyncedOnly ? new Set([506]) : undefined;
-
-  const actions = useProductionActions({
-    ctx,
-    config,
-    locationSearch: location.search,
-    gtrSyncedOnly,
-    stepHistory,
-    update,
-    applyUpdate,
-  });
+  const actions = useProductionActions({ ctx, config, locationSearch: location.search, gtrSyncedOnly, stepHistory, update, applyUpdate });
 
   const related = [
     { to: '/market', label: '市场买卖预算' },
@@ -327,40 +231,24 @@ function ProductionBody({
   ];
   const handleReturnEdit = () => stepHistory.focusReturnEdit(fieldErrorTargets);
   const applyTechs = (techs: number[], stripSupply = false) =>
-    actions.applyGlobalUpdate(
-      normalizeProductionSupplyForContext(ctx, {
-        ...config,
-        techs,
-        ...(stripSupply && config.supply ? { supply: stripSupplyGtr(config.supply) } : {}),
-      }).config,
-    );
+    actions.applyGlobalUpdate(normalizeProductionSupplyForContext(ctx, { ...config, techs, ...(stripSupply && config.supply ? { supply: stripSupplyGtr(config.supply) } : {}) }).config);
   const removeInvalidTechs = () => applyTechs(config.techs.filter((id) => availableIdSet.has(id)));
-  const dockActions: CalcDockAction[] = [
-    { label: '复制方案链接', actionId: 'copy-link', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() },
-  ];
+  const dockActions: CalcDockAction[] = [{ label: '复制方案链接', actionId: 'copy-link', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() }];
   const dockReturnAction: CalcDockAction = {
-    label: errors.length > 0 ? '去修正' : '返回编辑',
-    actionId: 'return-edit',
-    icon: (errors.length > 0 ? 'triangle-alert' : 'arrow-up') as CalcDockAction['icon'],
-    onClick: handleReturnEdit,
+    label: errors.length > 0 ? '去修正' : '返回编辑', actionId: 'return-edit',
+    icon: (errors.length > 0 ? 'triangle-alert' : 'arrow-up') as CalcDockAction['icon'], onClick: handleReturnEdit,
   };
 
   return (
     <section className="pane production-page" data-testid="production-page">
       <ToolPageHeader
-        className="prod-head"
-        title={PRODUCTION_MODE_LABELS.legacy}
-        description="按专用生产建筑座数，估算每分钟资源用量和所需村民。"
-        top={<ProductionCrumbs />}
-        subnav={<ProductionModeNav targets={productionTargets} />}
+        className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} description="按专用生产建筑座数，估算每分钟资源用量和所需村民。"
+        top={<ProductionCrumbs />} subnav={<ProductionModeNav targets={productionTargets} />}
         dock={
           <CalcDock
-            note={dockNote}
-            resultId="production-summary-title"
-            alignId="production-summary"
+            note={dockNote} resultId="production-summary-title" alignId="production-summary"
             criticalSelector=".production-errors ul > li:first-child, .production-empty-box, .supply-pending-main, .production-hero-main"
-            returnAction={dockReturnAction}
-            actions={dockActions}
+            returnAction={dockReturnAction} actions={dockActions}
           />
         }
       />
@@ -376,16 +264,8 @@ function ProductionBody({
           }}
         />
       )}
-      <ProductionSettingsCard
-        config={config}
-        onContextChange={actions.normalizeContextUpdate}
-        onDistanceChange={(part) => actions.applyGlobalUpdate({ ...config, ...part })}
-      />
-      {actions.activeContextNotice && (
-        <p className="production-context-notice" role="status">
-          {actions.activeContextNotice}
-        </p>
-      )}
+      <ProductionSettingsCard config={config} onContextChange={actions.normalizeContextUpdate} onDistanceChange={(part) => actions.applyGlobalUpdate({ ...config, ...part })} />
+      {actions.activeContextNotice && <p className="production-context-notice" role="status">{actions.activeContextNotice}</p>}
       <ToolGrid className="production-workspace-grid">
         <div className="production-conditions">
           <ProductionDemandsSection

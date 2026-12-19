@@ -2,85 +2,37 @@ import { civByEn } from '../data';
 import type { TechSpec } from './duelState';
 import { applicableTrainingTechs, selectTrainingIds } from './duelTrainingCost';
 import {
-  DEFAULT_PRODUCTION,
-  DEFAULT_PRODUCTION_COUNT,
-  effectiveProductionTechs,
-  freeProductionTechs,
-  productionBuildings,
-  productionTechs,
-  type ProductionConfig,
-  type ProductionContext,
+  DEFAULT_PRODUCTION, DEFAULT_PRODUCTION_COUNT, effectiveProductionTechs, freeProductionTechs,
+  productionBuildings, productionTechs, type ProductionConfig, type ProductionContext,
 } from './production';
 import { makeSimContext, simTechs } from './simulator';
 import { emptyTrainTotal, evaluateTrainTotal, type TrainTotalConfig } from './trainTotal';
 import type { Unit } from './types';
 
-export interface TransferSkippedRow {
-  name: string;
-  reason: 'current' | 'pending' | 'target';
-}
-
-export interface ProductionContextChange {
-  kind: 'civ' | 'age' | 'both';
-  fromCiv: string;
-  toCiv: string;
-  fromAge: number;
-  toAge: number;
-}
+export interface TransferSkippedRow { name: string; reason: 'current' | 'pending' | 'target'; }
+export interface ProductionContextChange { kind: 'civ' | 'age' | 'both'; fromCiv: string; toCiv: string; fromAge: number; toAge: number; }
 export interface ProductionRestoredLine {
-  unitId: number;
-  name: string;
-  qty?: string;
-  buildingId?: number;
-  buildingName?: string;
-  count?: string;
-  paused?: boolean;
-  originalBuildingUnavailable?: boolean;
+  unitId: number; name: string; qty?: string; buildingId?: number; buildingName?: string;
+  count?: string; paused?: boolean; originalBuildingUnavailable?: boolean;
 }
-export interface ProductionPendingLine {
-  unitId: number;
-  name: string;
-  kind: 'qty' | 'default-building';
-  buildingName?: string;
-}
+export interface ProductionPendingLine { unitId: number; name: string; kind: 'qty' | 'default-building'; buildingName?: string; }
 export type ProductionTransferNotice =
   | { source: 'duel'; side: 'a' | 'b'; civ: string; age: number; unit: string; qty: string }
   | { source: 'mixed-duel'; side: 'a' | 'b'; civ: string; age: number; count: number; search: string; pricing: string[]; unlocks: string[]; omitted: string[] }
   | {
-      source: 'total' | 'production';
-      count: number;
-      skipped: TransferSkippedRow[];
-      transferKind?: 'initial' | 'restored' | 'mixed';
-      civ?: string;
-      age?: number;
-      techNames?: string[];
-      contextChange?: ProductionContextChange;
-      restoredLines?: ProductionRestoredLine[];
-      pendingLines?: ProductionPendingLine[];
-      walk?: number;
-      farm?: number;
+      source: 'total' | 'production'; count: number; skipped: TransferSkippedRow[]; transferKind?: 'initial' | 'restored' | 'mixed';
+      civ?: string; age?: number; techNames?: string[]; contextChange?: ProductionContextChange;
+      restoredLines?: ProductionRestoredLine[]; pendingLines?: ProductionPendingLine[]; walk?: number; farm?: number;
     }
   | { source: 'train-compare'; unitName: string; n: number; civNames: string[] }
   | { source: 'army-cost'; civ: string; age: number; rowCount: number; doneCount: number; targetCount: number };
+export interface ProductionTransfer<T> { config: T; notice: ProductionTransferNotice | null; }
 
-export interface ProductionTransfer<T> {
-  config: T;
-  notice: ProductionTransferNotice | null;
-}
-
-function shell(civ: string, age: number, techs: number[] = []): ProductionConfig {
-  return { ...DEFAULT_PRODUCTION, civ, age, techs, rows: [] };
-}
-
-function totalTechs(ctx: ProductionContext, config: TrainTotalConfig): number[] {
-  return evaluateTrainTotal(ctx, config)
-    .techs.filter((choice) => choice.selected && choice.selectable && !choice.free && !choice.invalidReason)
-    .map((choice) => choice.id);
-}
-
-function notice(source: 'total' | 'production', count: number, skipped: TransferSkippedRow[]): ProductionTransferNotice | null {
-  return count || skipped.length ? { source, count, skipped } : null;
-}
+const shell = (civ: string, age: number, techs: number[] = []): ProductionConfig => ({ ...DEFAULT_PRODUCTION, civ, age, techs, rows: [] });
+const totalTechs = (ctx: ProductionContext, config: TrainTotalConfig): number[] =>
+  evaluateTrainTotal(ctx, config).techs.filter((c) => c.selected && c.selectable && !c.free && !c.invalidReason).map((c) => c.id);
+const notice = (source: 'total' | 'production', count: number, skipped: TransferSkippedRow[]): ProductionTransferNotice | null =>
+  count || skipped.length ? { source, count, skipped } : null;
 
 export function duelToTrainTotal(
   ctx: ProductionContext,
@@ -88,71 +40,46 @@ export function duelToTrainTotal(
 ): ProductionTransfer<TrainTotalConfig> {
   const { unit, civ, age } = source;
   const sim = makeSimContext(ctx.core.techs, ctx.trees);
-  const selected =
-    source.selected ??
-    selectTrainingIds(
-      source.techs,
-      simTechs(sim, unit, civ),
-      age,
-      applicableTrainingTechs(sim, unit, civ, age),
-      civ,
-      unit.id,
-      unit.chargeType ?? 0,
-      unit.combatAbility ?? 0,
-      unit.cls,
-    );
+  const selected = source.selected ?? selectTrainingIds(
+    source.techs, simTechs(sim, unit, civ), age, applicableTrainingTechs(sim, unit, civ, age),
+    civ, unit.id, unit.chargeType ?? 0, unit.combatAbility ?? 0, unit.cls,
+  );
   const explicit = Array.isArray(source.techs) ? source.techs : [];
   const config = { ...emptyTrainTotal(civ, age), rows: [{ unit: unit.id, qty: String(source.count) }], techs: [...new Set([...selected, ...explicit])] };
   config.techs = evaluateTrainTotal(ctx, config)
-    .techs.filter(
-      (choice) =>
-        choice.selectable && !choice.free && !choice.invalidReason && (selected.has(choice.id) || (choice.panel === 'unlock' && explicit.includes(choice.id))),
-    )
-    .map((choice) => choice.id);
+    .techs.filter((c) => c.selectable && !c.free && !c.invalidReason && (selected.has(c.id) || (c.panel === 'unlock' && explicit.includes(c.id))))
+    .map((c) => c.id);
   return { config, notice: { source: 'duel', side: source.side, civ, age, unit: unit.zh, qty: String(source.count) } };
 }
 
 export function trainTotalToProduction(ctx: ProductionContext, source: TrainTotalConfig): ProductionTransfer<ProductionConfig> {
   const config = shell(civByEn(source.civ) ? source.civ : DEFAULT_PRODUCTION.civ, source.age ?? DEFAULT_PRODUCTION.age);
   const evaluated = evaluateTrainTotal(ctx, source);
-  const selected = evaluated.techs
-    .filter((choice) => choice.selected && !choice.invalidReason && (choice.selectable || choice.free))
-    .map((choice) => choice.id);
-  const available = new Set(productionTechs(ctx, config).map((tech) => tech.id));
+  const available = new Set(productionTechs(ctx, config).map((t) => t.id));
   const free = freeProductionTechs(ctx, config);
-  config.techs = selected.filter((id) => available.has(id) && !free.has(id));
+  config.techs = evaluated.techs.filter((c) => c.selected && !c.invalidReason && (c.selectable || c.free)).map((c) => c.id).filter((id) => available.has(id) && !free.has(id));
   const skipped: TransferSkippedRow[] = [];
   for (const [index, line] of evaluated.lines.entries()) {
-    if (line.status === 'pending') {
-      skipped.push({ name: '', reason: 'pending' });
-    } else if (evaluated.blocked.length || line.status === 'unavail' || !line.unit) {
-      skipped.push({ name: line.unit?.zh ?? `单位 ${source.rows[index]!.unit}`, reason: 'current' });
-    } else {
+    if (line.status === 'pending') skipped.push({ name: '', reason: 'pending' });
+    else if (evaluated.blocked.length || line.status === 'unavail' || !line.unit) skipped.push({ name: line.unit?.zh ?? `单位 ${source.rows[index]!.unit}`, reason: 'current' });
+    else {
       const building = productionBuildings(ctx, config, line.unit)[0];
       if (building == null) skipped.push({ name: line.unit.zh, reason: 'target' });
-      else if (!config.rows.some((row) => row.unit === line.unit!.id)) config.rows.push({ unit: line.unit.id, building, count: DEFAULT_PRODUCTION_COUNT });
+      else if (!config.rows.some((r) => r.unit === line.unit!.id)) config.rows.push({ unit: line.unit.id, building, count: DEFAULT_PRODUCTION_COUNT });
     }
   }
   const carried = config.rows.length;
-  if (!carried) config.rows = DEFAULT_PRODUCTION.rows.map((row) => ({ ...row }));
+  if (!carried) config.rows = DEFAULT_PRODUCTION.rows.map((r) => ({ ...r }));
   return { config, notice: notice('total', carried, skipped) };
 }
 
 export function isDefaultProduction(config: ProductionConfig): boolean {
-  const defaults = DEFAULT_PRODUCTION;
+  const d = DEFAULT_PRODUCTION;
   const techs = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b).join(',');
   return (
-    config.civ === defaults.civ &&
-    config.age === defaults.age &&
-    config.walk === defaults.walk &&
-    config.farm === defaults.farm &&
-    techs(config.techs) === techs(defaults.techs) &&
-    !config.supply?.enabled &&
-    config.rows.length === defaults.rows.length &&
-    config.rows.every((row, index) => {
-      const expected = defaults.rows[index]!;
-      return row.unit === expected.unit && row.building === expected.building && row.count === expected.count;
-    })
+    config.civ === d.civ && config.age === d.age && config.walk === d.walk && config.farm === d.farm &&
+    techs(config.techs) === techs(d.techs) && !config.supply?.enabled && config.rows.length === d.rows.length &&
+    config.rows.every((r, i) => r.unit === d.rows[i]!.unit && r.building === d.rows[i]!.building && r.count === d.rows[i]!.count)
   );
 }
 

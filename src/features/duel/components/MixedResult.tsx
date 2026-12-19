@@ -25,12 +25,10 @@ import {
 } from '../logic/sim2dAdapter';
 import { getSim2dFrameMetrics } from '../logic/sim2dViewModel';
 import { BattleEnvResultBanner } from './BattleEnvResultBanner';
-import { BattleReplay } from './BattleReplay';
 import { MixedContact, Sim2dMixedSummary } from './ContactSummary';
 import { DuelFinalLosses } from './DuelFinalLosses';
 import { DuelOutcomeHeader } from './DuelOutcomeHeader';
-import { DuelReplayMissing } from './DuelReplayMissing';
-import { DuelComputeMsNote, DuelResultLower, useReplaySeek } from './DuelSharedParts';
+import { DuelComputeMsNote, DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { GroupTimeline } from './DuelTimeline';
 import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
@@ -80,19 +78,9 @@ export function MixedResult(props: MixedResultProps) {
   if (!props.outcome.sim2d && (!props.outcome.mixedFallback || props.outcome.mixedFallback.status === 'error')) {
     return (
       <MixedStaticBuildingFallback
-        outcome={props.outcome}
-        input={props.input}
-        a={props.a}
-        b={props.b}
-        envView={props.envView}
+        {...props}
         hasModeledSplash={mixedDuelHasModeledSplash(props.a, props.b)}
         friendlyFireOnAllies={props.friendlyFireOnAllies ?? true}
-        formatUnitLabel={props.formatUnitLabel}
-        resultElRef={props.resultElRef}
-        headingRef={props.headingRef}
-        onRetrySim2d={props.onRetrySim2d}
-        onEdit={props.onEdit}
-        onShare={props.onShare}
       />
     );
   }
@@ -130,25 +118,15 @@ function MixedResultContent({
 
   const sidePairs = useMemo(() => ([['a', a], ['b', b]] as const), [a, b]);
   const unmodeledEntries = useMemo(
-    () =>
-      sidePairs.flatMap(([side, sv]) =>
-        sv.rows.flatMap((row, i) =>
-          row.resolved
-            ? [{ side, badge: `${side.toUpperCase()}${i + 1}`, unit: row.resolved.u, civ: row.resolved.civ, age: row.resolved.age, selectedTechs: selectedTechsOf(row.resolved), assumeHit: fighterUsesAssumeHit(row.resolved.F), rowIndex: i, count: sv.army?.[i]?.count ?? (Number(input[side].rows[i]?.qty) || 1) }]
-            : [],
-        ),
-      ),
+    () => sidePairs.flatMap(([side, sv]) => sv.rows.flatMap((row, i) =>
+      row.resolved ? [{ side, badge: `${side.toUpperCase()}${i + 1}`, unit: row.resolved.u, civ: row.resolved.civ, age: row.resolved.age, selectedTechs: selectedTechsOf(row.resolved), assumeHit: fighterUsesAssumeHit(row.resolved.F), rowIndex: i, count: sv.army?.[i]?.count ?? (Number(input[side].rows[i]?.qty) || 1) }] : [],
+    )),
     [sidePairs, input],
   );
   const vgSides = useMemo(
-    () =>
-      sidePairs.flatMap(([side, sv]) =>
-        sv.rows.flatMap((row, i) =>
-          row.resolved
-            ? [{ rowKey: `${side}-${i}-${row.resolved.u.id}`, k: side, rowLabel: `${side.toUpperCase()}${i + 1} · ${row.resolved.u.zh}`, unitId: row.resolved.u.id, civ: row.resolved.civ, age: row.resolved.age, rof: row.resolved.S.rof, seconds: sim?.replay ? computeSim2dEngagedSeconds(sim.replay, side, i) : (fb?.contact[side][i]?.meleeUnitSeconds ?? 0) }]
-            : [],
-        ),
-      ),
+    () => sidePairs.flatMap(([side, sv]) => sv.rows.flatMap((row, i) =>
+      row.resolved ? [{ rowKey: `${side}-${i}-${row.resolved.u.id}`, k: side, rowLabel: `${side.toUpperCase()}${i + 1} · ${row.resolved.u.zh}`, unitId: row.resolved.u.id, civ: row.resolved.civ, age: row.resolved.age, rof: row.resolved.S.rof, seconds: sim?.replay ? computeSim2dEngagedSeconds(sim.replay, side, i) : (fb?.contact[side][i]?.meleeUnitSeconds ?? 0) }] : [],
+    )),
     [sidePairs, sim, fb],
   );
   const unitById = useMemo(
@@ -157,47 +135,30 @@ function MixedResultContent({
   );
   const standingDeltaVolleys = useMemo(() => (!sim && fb ? standingOpeningDelta(a.army!, b.army!, fb.contact) : 0), [sim, fb, a.army, b.army]);
 
-  const toSimLines = (sv: MixedSideView) =>
-    sv.army!.map((row, i) => {
-      const r = sv.rows[i]?.resolved;
-      return { fighter: row.fighter, count: row.count, trample: r?.trample, rangedSplash: r?.rangedSplash, passThrough: r?.passThrough };
-    });
-  const toContactLines = (sv: MixedSideView, side: 'a' | 'b') =>
-    sv.army!.map((row, i) => {
-      const r = sv.rows[i]?.resolved;
-      return { fighter: row.fighter, count: row.count, trample: r?.trample, rangedSplash: r?.rangedSplash, passThrough: r?.passThrough, ...fb!.contact[side][i]! };
-    });
+  const toSimLines = (sv: MixedSideView) => sv.army!.map((row, i) => ({ fighter: row.fighter, count: row.count, trample: sv.rows[i]?.resolved?.trample, rangedSplash: sv.rows[i]?.resolved?.rangedSplash, passThrough: sv.rows[i]?.resolved?.passThrough }));
+  const toContactLines = (sv: MixedSideView, side: 'a' | 'b') => toSimLines(sv).map((line, i) => ({ ...line, ...fb!.contact[side][i]! }));
 
   const title = duelOutcomeTitle(status, winner, winner === 'a' || winner === 'b' ? (civByEn(input[winner].civ)?.zh ?? input[winner].civ) : '', true);
   const capEditSide = outcome.fallbackNotice?.kind === 'over-unit-cap' ? (outcome.fallbackNotice.nb - outcome.fallbackNotice.limit > outcome.fallbackNotice.na - outcome.fallbackNotice.limit ? 'b' : 'a') : undefined;
-  const aInfo = pickRangedInfo(a.army!, aArmyData, a);
-  const bInfo = pickRangedInfo(b.army!, bArmyData, b);
+  const aInfo = pickRangedInfo(a.army!, aArmyData, a), bInfo = pickRangedInfo(b.army!, bArmyData, b);
   const hasModeledSplash = mixedDuelHasModeledSplash(a, b);
   const hasConfiguredBuildings = Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0);
   const buildingTag = sim ? formatShareBuildingTag(sim.summary.a, sim.summary.b) : hasConfiguredBuildings ? '含阵地' : undefined;
-  const shareNote = buildShareNote(
-    outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash,
-    envView, outcome.fallbackNotice?.reason, buildingTag, sim ? sim.summary.stochasticRolls > 0 : undefined,
-  );
+  const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash, envView, outcome.fallbackNotice?.reason, buildingTag, sim ? sim.summary.stochasticRolls > 0 : undefined);
   const eyebrowText = outcome.engineKind === 'sim2d' && envView && !envView.isDefault
     ? `混编结果 · 2D 逐单位仿真（${envView.shortLabel}）`
     : `混编结果 · ${MIXED_ENGINE_MODEL_LABEL[outcome.engineKind]}`;
-  const aDisTotal = aArmyData.total.dismountedAlive ?? 0;
-  const bDisTotal = bArmyData.total.dismountedAlive ?? 0;
+  const aDisTotal = aArmyData.total.dismountedAlive ?? 0, bDisTotal = bArmyData.total.dismountedAlive ?? 0;
   const winnerTotal = winner === 'a' ? aArmyData.total : winner === 'b' ? bArmyData.total : null;
   const winnerDis = winnerTotal?.dismountedAlive ?? 0;
 
   return (
     <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">
       <DuelOutcomeHeader
-        title={title}
-        model={MIXED_ENGINE_MODEL_LABEL[outcome.engineKind]}
-        tone={status === 'win' && (winner === 'a' || winner === 'b') ? winner : 'draw'}
-        neutral={status !== 'win'}
+        title={title} model={MIXED_ENGINE_MODEL_LABEL[outcome.engineKind]}
+        tone={status === 'win' && (winner === 'a' || winner === 'b') ? winner : 'draw'} neutral={status !== 'win'}
         eyebrow={<span className="mix-eyebrow" data-t="mix-result-eyebrow">{eyebrowText}</span>}
-        headingRef={headingRef}
-        headingId="mix-result-title"
-        onBackToConfig={onEdit}
+        headingRef={headingRef} headingId="mix-result-title" onBackToConfig={onEdit}
         durationText={<>{sim ? '含接近' : outcome.engineKind === 'analytic-fallback' ? '估算' : '静态对照'} <span className="num nw">{formatGameSeconds(duration)}</span> 游戏秒</>}
         primaryMetric={
           status === 'win' && winnerTotal ? (
@@ -206,21 +167,15 @@ function MixedResultContent({
               <small>终局生命 <span className="num nw">{formatHp(winnerTotal.hp)}</span>{winnerDis > 0 ? ` · ${formatMixedDismountTag(winnerDis)}` : ''}</small>
             </>
           ) : (
-            <>
-              <strong className="num nw">A 余 {aArmyData.total.alive} · B 余 {bArmyData.total.alive}</strong>
-              <small>{status === 'draw' ? '双方均无存活' : '停止时存活读数'}</small>
-            </>
+            <><strong className="num nw">A 余 {aArmyData.total.alive} · B 余 {bArmyData.total.alive}</strong><small>{status === 'draw' ? '双方均无存活' : '停止时存活读数'}</small></>
           )
         }
-        secondaryMetrics={
-          sim ? (
-            <>
-              {sim.summary.keyTimes.firstFireAt !== null && <span>首次开火 <span className="num nw">{formatGameSeconds(sim.summary.keyTimes.firstFireAt)}</span> 秒</span>}
-              {sim.summary.keyTimes.meleeContactAt !== null && <span>近战接敌 <span className="num nw">{formatGameSeconds(sim.summary.keyTimes.meleeContactAt)}</span> 秒</span>}
-              {(aDisTotal > 0 || bDisTotal > 0) && <span>A {formatMixedDismountTag(aDisTotal)} · B {formatMixedDismountTag(bDisTotal)}</span>}
-            </>
-          ) : undefined
-        }
+        secondaryMetrics={sim ? (
+          <DuelKeyTimePills
+            firstFireAt={sim.summary.keyTimes.firstFireAt} meleeContactAt={sim.summary.keyTimes.meleeContactAt}
+            extra={(aDisTotal > 0 || bDisTotal > 0) && <span>A {formatMixedDismountTag(aDisTotal)} · B {formatMixedDismountTag(bDisTotal)}</span>}
+          />
+        ) : undefined}
       />
 
       {status === 'disengaged' ? (
@@ -231,87 +186,34 @@ function MixedResultContent({
 
       <MixedMechNotes a={a} b={b} aTotal={aArmyData.total.initial} bTotal={bArmyData.total.initial} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
       <DuelUnmodeledNotes
-        mixed
-        group
-        entries={unmodeledEntries}
-        vgSides={vgSides}
-        engineKind={outcome.engineKind}
-        activeSim2dMechs={sim?.activeSim2dMechs}
-        specialTelemetry={sim?.summary.specialTelemetry}
-        simSummary={sim?.summary}
-        fallbackLimit={outcome.fallbackNotice?.limit}
-        fallbackReason={outcome.fallbackNotice?.reason}
+        mixed group entries={unmodeledEntries} vgSides={vgSides} engineKind={outcome.engineKind}
+        activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={sim?.summary.specialTelemetry}
+        simSummary={sim?.summary} fallbackLimit={outcome.fallbackNotice?.limit} fallbackReason={outcome.fallbackNotice?.reason}
       />
       <FriendlyFireResultBox
-        engineKind={outcome.engineKind}
-        friendlyFireOnAllies={friendlyFireOnAllies}
-        hasModeledSplash={hasModeledSplash}
-        result={sim ? buildMixedFriendlyFireResultView(sim.summary, a, b) : null}
-        onRestore={onRestoreFriendlyFire}
+        engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash}
+        result={sim ? buildMixedFriendlyFireResultView(sim.summary, a, b) : null} onRestore={onRestoreFriendlyFire}
       />
-
+      <DuelReplaySlot
+        outcome={outcome} unitById={unitById} envView={envView} friendlyFireOnAllies={friendlyFireOnAllies}
+        hasModeledSplash={hasModeledSplash} hasConfiguredBuildings={hasConfiguredBuildings} showPendingOverlay={showPendingOverlay}
+        onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} onRetrySim2d={onRetrySim2d} batch={batch} onSeekReady={onSeekReady}
+        onEditConfig={() => onEdit(capEditSide)}
+        editLabel={outcome.fallbackNotice?.kind === 'over-unit-cap' ? (hasConfiguredBuildings ? '修改建筑与驻军' : '修改混编配置') : undefined}
+        mixed mixedEntityCounts={{ a: a.entityCounts, b: b.entityCounts }}
+      />
       {sim ? (
-        <>
-          {sim.viewModel ? (
-            <BattleReplay
-              vm={sim.viewModel}
-              activeSig={outcome.configSig}
-              unitById={unitById}
-              seed={outcome.seed}
-              isCustomSeed={outcome.isCustomSeed}
-              friendlyFireOnAllies={friendlyFireOnAllies}
-              hasModeledSplash={hasModeledSplash}
-              showPendingOverlay={showPendingOverlay}
-              onRetrySeed={onRetrySeed}
-              onResetSeed={onResetSeed}
-              batch={batch}
-              onSeekReady={onSeekReady}
-            />
-          ) : (
-            <DuelReplayMissing onRetry={onRetrySim2d} />
-          )}
-          <Sim2dMixedSummary
-            summary={sim.summary}
-            kiteSummary={sim.kiteSummary}
-            opening={sim.opening}
-            friendlyFireOnAllies={friendlyFireOnAllies}
-            hasModeledSplash={hasModeledSplash}
-            envView={envView}
-            a={toSimLines(a)}
-            b={toSimLines(b)}
-          />
-        </>
+        <Sim2dMixedSummary summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening} friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} envView={envView} a={toSimLines(a)} b={toSimLines(b)} />
       ) : (
-        <>
-          {outcome.fallbackNotice && (
-            <BattleReplay
-              fallback={outcome.fallbackNotice}
-              envView={envView}
-              hasConfiguredBuildings={hasConfiguredBuildings}
-              onRetry={onRetrySim2d}
-              onEditConfig={() => onEdit(capEditSide)}
-              editLabel={outcome.fallbackNotice.kind === 'over-unit-cap' ? (hasConfiguredBuildings ? '修改建筑与驻军' : '修改混编配置') : undefined}
-              mixed
-              mixedEntityCounts={{ a: a.entityCounts, b: b.entityCounts }}
-            />
-          )}
-          {fb && <MixedContact value={fb.contact} status={fb.status} a={toContactLines(a, 'a')} b={toContactLines(b, 'b')} standingDeltaVolleys={standingDeltaVolleys} />}
-        </>
+        fb && <MixedContact value={fb.contact} status={fb.status} a={toContactLines(a, 'a')} b={toContactLines(b, 'b')} standingDeltaVolleys={standingDeltaVolleys} />
       )}
-
       <DuelResultLower
         analysis={
           <>
             {(['a', 'b'] as const).map((side) => (
               <ArmyResult
-                key={side}
-                side={side}
-                value={side === 'a' ? aArmyData : bArmyData}
-                view={side === 'a' ? a : b}
-                input={input}
-                replay={sim?.replay}
-                buildingsExcludedByFallback={outcome.engineKind !== 'sim2d' && hasConfiguredBuildings}
-                formatUnitLabel={formatUnitLabel}
+                key={side} side={side} value={side === 'a' ? aArmyData : bArmyData} view={side === 'a' ? a : b} input={input}
+                replay={sim?.replay} buildingsExcludedByFallback={outcome.engineKind !== 'sim2d' && hasConfiguredBuildings} formatUnitLabel={formatUnitLabel}
               />
             ))}
             {sim && sim2dTimeline && (
@@ -326,8 +228,7 @@ function MixedResultContent({
           <>
             <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={outcome.fallbackNotice?.kind} />
             <ShareImage
-              title={`${sideRoleLabel(input.a)} 对 ${sideRoleLabel(input.b)}：${title}`}
-              mode={outcome.engineKind}
+              title={`${sideRoleLabel(input.a)} 对 ${sideRoleLabel(input.b)}：${title}`} mode={outcome.engineKind}
               stats={[
                 [shareDurationLabel(status, outcome.engineKind), `${formatGameSeconds(duration)} 游戏秒`],
                 ['A 存活', sim?.summary.a.buildings?.length ? formatShareSideWithBuildings(sim.summary.a) : formatShareMixedAlive(aArmyData.total.alive, aArmyData.total.initial, aDisTotal)],
@@ -340,16 +241,7 @@ function MixedResultContent({
               <button type="button" onClick={() => onEdit()}><Icon name="arrow-left" />修改配置</button>
               <button type="button" className="pri" onClick={onShare}><Icon name="copy" />复制结果分享链接</button>
             </div>
-            <MixedInputSnapshot
-              outcome={outcome}
-              input={input}
-              a={a}
-              b={b}
-              envView={envView}
-              hasModeledSplash={hasModeledSplash}
-              friendlyFireOnAllies={friendlyFireOnAllies}
-              formatUnitLabel={formatUnitLabel}
-            />
+            <MixedInputSnapshot outcome={outcome} input={input} a={a} b={b} envView={envView} hasModeledSplash={hasModeledSplash} friendlyFireOnAllies={friendlyFireOnAllies} formatUnitLabel={formatUnitLabel} />
           </>
         }
       />

@@ -4,7 +4,6 @@ import {
   SIM2D_SIDE_SPECIAL_STRIDE,
   SIM2D_UNIT_FRAME_STRIDE,
   SIM2D_UNIT_STATE,
-  type Sim2dEvent,
   type Sim2dReplay,
   type Sim2dRowInput,
   type Sim2dSide,
@@ -28,7 +27,6 @@ const EPS = 1e-6;
 const fmtMarkerSec = (t: number) => String(Number(t.toFixed(2)));
 const isUnitOnField = (state: number | undefined): boolean => state !== SIM2D_UNIT_STATE.Dead && state !== SIM2D_UNIT_STATE.Unborn;
 
-/** 向上取帧对齐：找最小 f 使 times[f] >= t - 1e-6，钳至 frameCount - 1。 */
 export function alignEventFrame(times: Float64Array, t: number): number {
   const n = times.length;
   if (n <= 1) return 0;
@@ -85,13 +83,11 @@ export function scanBlindZoneFrames(replay: Sim2dReplay, aRows: readonly Sim2dRo
   if (hasAnyMinRange) {
     for (let f = 0; f < frameCount; f++) {
       const base = f * unitCount;
-      let aliveA = 0, aliveB = 0, blindA = 0, blindB = 0;
-      let minMr: number | null = null;
+      let aliveA = 0, aliveB = 0, blindA = 0, blindB = 0, minMr: number | null = null;
       for (let i = 0; i < unitCount; i++) {
         const u = units[i]!, uOff = (base + i) * SIM2D_UNIT_FRAME_STRIDE;
         if (!isUnitOnField(unitFrames[uOff + 4]) || !isFiringShooter(u)) continue;
-        if (u.side === 'a') aliveA++;
-        else aliveB++;
+        if (u.side === 'a') aliveA++; else aliveB++;
         const mr = unitMinRanges[i]!;
         if (mr <= 0) continue;
         const ux = unitFrames[uOff]!, uy = unitFrames[uOff + 1]!;
@@ -107,18 +103,16 @@ export function scanBlindZoneFrames(replay: Sim2dReplay, aRows: readonly Sim2dRo
         }
         if (hasTooClose && !hasInBand) {
           blindUnitMask[base + i] = 1;
-          if (u.side === 'a') blindA++;
-          else blindB++;
+          if (u.side === 'a') blindA++; else blindB++;
           if (minMr === null || mr < minMr) minMr = mr;
         }
       }
-      const aBlind = blindA > 0, bBlind = blindB > 0;
-      const aAll = aliveA > 0 && blindA === aliveA, bAll = aliveB > 0 && blindB === aliveB;
-      if (aBlind || bBlind) {
-        frameBlindSide[f] = aBlind && bBlind ? 'both' : aBlind ? 'a' : 'b';
+      if (blindA > 0 || blindB > 0) {
+        frameBlindSide[f] = blindA > 0 && blindB > 0 ? 'both' : blindA > 0 ? 'a' : 'b';
         frameBlindMinRange[f] = minMr;
         if (firstBlindFrame === null) firstBlindFrame = f;
       }
+      const aAll = aliveA > 0 && blindA === aliveA, bAll = aliveB > 0 && blindB === aliveB;
       if (aAll || bAll) frameAllBlindSide[f] = aAll && bAll ? 'both' : aAll ? 'a' : 'b';
     }
   }
@@ -139,10 +133,8 @@ export function buildRetreatCapLines(summary: Sim2dSummary, replay: Sim2dReplay)
       if (x !== null) lines.push({ side, x, hit: true });
     } else if (k.triggered && k.retreated > EPS) {
       const anchorX = computeSideAnchorX(replay, side, lastFrame);
-      if (anchorX !== null) {
-        const projectedX = side === 'a' ? anchorX - (RETREAT_CAP - k.retreated) : anchorX + (RETREAT_CAP - k.retreated);
-        if (Number.isFinite(projectedX) && projectedX >= bounds.minX - 1e-3 && projectedX <= bounds.maxX + 1e-3) lines.push({ side, x: projectedX, hit: false });
-      }
+      const projectedX = anchorX !== null ? (side === 'a' ? anchorX - (RETREAT_CAP - k.retreated) : anchorX + (RETREAT_CAP - k.retreated)) : NaN;
+      if (Number.isFinite(projectedX) && projectedX >= bounds.minX - 1e-3 && projectedX <= bounds.maxX + 1e-3) lines.push({ side, x: projectedX, hit: false });
     }
   }
   return lines;
@@ -151,20 +143,18 @@ export function buildRetreatCapLines(summary: Sim2dSummary, replay: Sim2dReplay)
 function buildDeployRankByRow(rowMetas: readonly Sim2dRowMeta[]): Map<number, number> {
   const rankMap = new Map<number, number>();
   let rank = 0;
-  for (const ranged of [false, true]) {
-    for (const rm of rowMetas) if (rm.ranged === ranged) rankMap.set(rm.rowIndex, rank++);
-  }
+  for (const ranged of [false, true]) for (const rm of rowMetas) if (rm.ranged === ranged) rankMap.set(rm.rowIndex, rank++);
   return rankMap;
 }
 
-const SIDE_ONCE_EVENTS: Readonly<Record<string, { kind: Sim2dMarkerKind; idPrefix: string; text: string; omitFirstSide?: boolean }>> = {
-  kite_start: { kind: 'kite-start', idPrefix: 'kite-start', text: '转入拉扯' },
-  retreat_cap: { kind: 'retreat-cap', idPrefix: 'retreat-cap', text: '触及 40 格上限' },
-  first_dismount: { kind: 'first-dismount', idPrefix: 'first-dismount', text: '首次下马' },
-  first_shield_break: { kind: 'first-shield-break', idPrefix: 'first-shield-break', text: '首次破盾' },
-  first_melee_shield_break: { kind: 'first-melee-shield-break', idPrefix: 'first-melee-shield-break', text: '首次近战格挡' },
-  aura_source_lost: { kind: 'aura-source-lost', idPrefix: 'aura-source-lost', text: '光环源阵亡' },
-  first_charge_hit: { kind: 'first-charge-hit', idPrefix: 'first-charge-hit', text: '蓄力首击', omitFirstSide: true },
+const SIDE_ONCE_EVENTS: Readonly<Record<string, { kind: Sim2dMarkerKind; text: string; omitFirstSide?: boolean }>> = {
+  kite_start: { kind: 'kite-start', text: '转入拉扯' },
+  retreat_cap: { kind: 'retreat-cap', text: '触及 40 格上限' },
+  first_dismount: { kind: 'first-dismount', text: '首次下马' },
+  first_shield_break: { kind: 'first-shield-break', text: '首次破盾' },
+  first_melee_shield_break: { kind: 'first-melee-shield-break', text: '首次近战格挡' },
+  aura_source_lost: { kind: 'aura-source-lost', text: '光环源阵亡' },
+  first_charge_hit: { kind: 'first-charge-hit', text: '蓄力首击', omitFirstSide: true },
 };
 
 const ORDER_RANK: Record<Sim2dMarkerKind, number> = {
@@ -182,71 +172,60 @@ export function buildReplayMarkersAndBanners(params: {
   const { frameCount, times, aRowCount, bRowCount, events } = replay;
   const lastFrame = Math.max(0, frameCount - 1);
   const deployRankA = buildDeployRankByRow(aRowMetas), deployRankB = buildDeployRankByRow(bRowMetas);
-  const clearedBannersAll: Sim2dClearedBanner[] = [];
-  const nonLastRowClearedTimes: number[] = [];
+  const clearedBannersAll: Sim2dClearedBanner[] = [], nonLastRowClearedTimes: number[] = [];
   const markers: Sim2dReplayMarker[] = [{ id: 'start', kind: 'start', frameIndex: 0, t: times[0] ?? 0, label: '初始阵型 0s' }];
 
   const meleeContactAt = summary.keyTimes.meleeContactAt;
   let addedFirstFire = false, addedReturnFire = false, addedMelee = false, addedDisengaged = false;
-  const rowClearedSeen = new Set<string>();
-  const sideOnceSeen = new Map<string, Set<Sim2dSide>>();
-  const statusSeen: StatusMarkerSeen = { lowHpTransform: new Set<Sim2dSide>(), deathHeal: new Set<Sim2dSide>(), rangedCharge: new Set<Sim2dSide>() };
+  const rowClearedSeen = new Set<string>(), sideOnceSeen = new Map<string, Set<Sim2dSide>>();
+  const statusSeen: StatusMarkerSeen = { lowHpTransform: new Set(), deathHeal: new Set(), rangedCharge: new Set() };
 
-  const pushEvent = (ev: Sim2dEvent) => {
+  for (const ev of events) {
     const f = alignEventFrame(times, ev.t), t = times[f] ?? ev.t, ts = fmtMarkerSec(t);
     if (ev.kind === 'first_fire') {
-      if (addedFirstFire) return;
+      if (addedFirstFire) continue;
       if (opening && ev.side === opening.side) {
         addedFirstFire = true;
-        markers.push({ id: `opening-start-${f}`, kind: 'opening-start', frameIndex: f, t, label: opening.isMixedRof ? `远程先手 ${ts}s` : `先手齐射 ${ts}s`, side: opening.side, eventT: ev.t });
+        markers.push({ id: `opening-start-${f}`, kind: 'opening-start', frameIndex: f, t, label: `${opening.isMixedRof ? '远程先手' : '先手齐射'} ${ts}s`, side: opening.side, eventT: ev.t });
       } else if (!(allMelee && meleeContactAt !== null && Math.abs(ev.t - meleeContactAt) <= 0.15)) {
         addedFirstFire = true;
         markers.push({ id: `first-fire-${f}`, kind: 'first-fire', frameIndex: f, t, label: `首次开火 ${ts}s`, eventT: ev.t });
       }
-      return;
-    }
-    if (ev.kind === 'return_fire' && opening?.endReason === 'return-fire' && !addedReturnFire) {
+    } else if (ev.kind === 'return_fire' && opening?.endReason === 'return-fire' && !addedReturnFire) {
       addedReturnFire = true;
       markers.push({ id: `return-fire-${f}`, kind: 'return-fire', frameIndex: f, t, eventT: ev.t, label: `对方还击 ${ts}s`, side: opening.side === 'a' ? 'b' : 'a' });
-      return;
-    }
-    if (ev.kind === 'melee_contact' && !addedMelee && f > 0 && f < lastFrame) {
+    } else if (ev.kind === 'melee_contact' && !addedMelee && f > 0 && f < lastFrame) {
       addedMelee = true;
       markers.push({ id: `melee-contact-${f}`, kind: 'melee-contact', frameIndex: f, t, label: `近战接敌 ${ts}s`, eventT: ev.t });
-      return;
-    }
-    if (ev.kind === 'row_depleted' && kind === 'mixed' && (ev.side === 'a' || ev.side === 'b') && ev.rowIndex !== undefined) {
+    } else if (ev.kind === 'row_depleted' && kind === 'mixed' && (ev.side === 'a' || ev.side === 'b') && ev.rowIndex !== undefined) {
       const sideCount = ev.side === 'a' ? aRowCount : bRowCount;
       const deployRank = (ev.side === 'a' ? deployRankA : deployRankB).get(ev.rowIndex);
       const key = `${ev.side}:${ev.rowIndex}`;
-      if (deployRank === undefined || deployRank < 0 || deployRank >= sideCount - 1 || rowClearedSeen.has(key)) return;
+      if (deployRank === undefined || deployRank < 0 || deployRank >= sideCount - 1 || rowClearedSeen.has(key)) continue;
       rowClearedSeen.add(key);
       const tag = `${ev.side.toUpperCase()}${ev.rowIndex + 1}`;
       const rowMeta = (ev.side === 'a' ? aRowMetas : bRowMetas)[ev.rowIndex];
       if (rowMeta) clearedBannersAll.push({ side: ev.side, rowIndex: ev.rowIndex, tag, name: rowMeta.name, initial: rowMeta.initial, t });
       nonLastRowClearedTimes.push(t);
       markers.push({ id: `row-cleared-${ev.side}-${ev.rowIndex}`, kind: 'row-cleared', frameIndex: f, t, label: `${tag} 前排清空 ${ts}s`, side: ev.side, rowIndex: ev.rowIndex });
-      return;
-    }
-    if (ev.kind === 'disengaged' && !addedDisengaged) {
+    } else if (ev.kind === 'disengaged' && !addedDisengaged) {
       addedDisengaged = true;
       markers.push({ id: `disengaged-${f}`, kind: 'disengaged', frameIndex: f, t, label: `脱离接战 ${ts}s` });
-      return;
+    } else {
+      const spec = SIDE_ONCE_EVENTS[ev.kind];
+      if (spec && (ev.side === 'a' || ev.side === 'b') && f > 0 && f < lastFrame) {
+        let seen = sideOnceSeen.get(ev.kind);
+        if (!seen) { seen = new Set(); sideOnceSeen.set(ev.kind, seen); }
+        if (seen.has(ev.side)) continue;
+        const prefix = spec.omitFirstSide && seen.size === 0 ? '' : `${ev.side.toUpperCase()} `;
+        seen.add(ev.side);
+        markers.push({ id: `${spec.kind}-${ev.side}`, kind: spec.kind, frameIndex: f, t, label: `${prefix}${spec.text} ${ts}s`, side: ev.side });
+      } else {
+        pushStatusReplayMarker(ev, f, t, ts, lastFrame, statusSeen, markers);
+      }
     }
-    const spec = SIDE_ONCE_EVENTS[ev.kind];
-    if (spec && (ev.side === 'a' || ev.side === 'b') && f > 0 && f < lastFrame) {
-      let seen = sideOnceSeen.get(ev.kind);
-      if (!seen) { seen = new Set(); sideOnceSeen.set(ev.kind, seen); }
-      if (seen.has(ev.side)) return;
-      const prefix = spec.omitFirstSide && seen.size === 0 ? '' : `${ev.side.toUpperCase()} `;
-      seen.add(ev.side);
-      markers.push({ id: `${spec.idPrefix}-${ev.side}`, kind: spec.kind, frameIndex: f, t, label: `${prefix}${spec.text} ${ts}s`, side: ev.side });
-      return;
-    }
-    pushStatusReplayMarker(ev, f, t, ts, lastFrame, statusSeen, markers);
-  };
+  }
 
-  for (const ev of events) pushEvent(ev);
   if (!addedReturnFire && opening?.endReason === 'return-fire' && summary.keyTimes.returnFireAt !== null) {
     const f = alignEventFrame(times, summary.keyTimes.returnFireAt);
     if (f > 0 && f < lastFrame) {
@@ -255,7 +234,6 @@ export function buildReplayMarkersAndBanners(params: {
     }
   }
   markers.push(...buildBuildingCollapseMarkers(replay, summary, alignEventFrame, fmtMarkerSec));
-
   const firstKillFrame = findFirstKillFrame(replay, fieldInitialTotal, alignEventFrame);
   if (firstKillFrame !== null) {
     const t = times[firstKillFrame] ?? 0;
@@ -275,40 +253,44 @@ export function buildReplayMarkersAndBanners(params: {
   return { markers: finalMarkers, clearedBannersAll, nonLastRowClearedTimes };
 }
 
+const SIDE_PILL_SPECS: readonly [number, string, Sim2dSideSpecialPill['tone'], (v: number) => string][] = [
+  [13, 'melee-shield', 'link', (v) => `近战格挡 ${v} 次`],
+  [14, 'melee-reflection', 'bad', (v) => `近战反伤 ${v} 点`],
+  [0, 'dismount', 'good', (v) => `含下马续战 ${v}`],
+  [1, 'armor-strip', 'warn', (v) => `已遭剥甲（最高 -${v}）`],
+  [2, 'dodge-shield', 'link', (v) => `护盾拦截 ${v} 箭`],
+  [4, 'charge-attack', 'warn', (v) => `蓄力重击已触发 ${v} 次`],
+  [5, 'regen', 'good', (v) => `累计回血 +${v}`],
+  [6, 'kill-scaling', 'link', (v) => `击杀成长最高 +${v} 攻`],
+];
+
 export function buildSideSpecialPills(vm: Sim2dReplayViewModel, frameIndex: number, side: Sim2dSide, sideAlive: number): Sim2dSideSpecialPill[] {
   const sf = vm.replay.sideSpecialFrames;
   if (!sf) return [];
   const sOff = (frameIndex * 2 + (side === 'a' ? 0 : 1)) * SIM2D_SIDE_SPECIAL_STRIDE;
   const r = (i: number) => Math.round(sf[sOff + i] ?? 0);
-  const dismountAlive = r(0), maxStripRecv = r(1), shieldBlocks = r(2), hussiteAlive = r(3), chargeHits = r(4);
-  const regenHealed = r(5), maxKillStacks = r(6), auraCoveredNow = r(8), auraSourceState = r(9);
-  const formMonaspa = r(10), formSerpentPct = sf[sOff + 11] ?? 0, formShieldWall = r(12), meleeShieldBlocks = r(13), meleeReflectionDmg = r(14);
   const sideTel = vm.summary.specialTelemetry?.[side];
   const pills: Sim2dSideSpecialPill[] = [];
   const auraLabel = side === 'a' ? vm.auraLabelA : vm.auraLabelB;
   if (auraLabel) {
+    const auraCoveredNow = r(8);
     if (auraCoveredNow > 0) pills.push({ key: 'unit-aura', label: `${auraLabel}生效中 · 覆盖 ${auraCoveredNow} 人`, tone: 'good' });
-    else if (auraSourceState === 2 && (sideTel?.auraPeakCovered ?? 0) > 0 && (sideAlive > 0 || sideTel?.auraLostAt !== null)) {
-      pills.push({ key: 'unit-aura', label: `${auraLabel}已失效`, tone: 'neutral' });
-    }
+    else if (r(9) === 2 && (sideTel?.auraPeakCovered ?? 0) > 0 && (sideAlive > 0 || sideTel?.auraLostAt !== null)) pills.push({ key: 'unit-aura', label: `${auraLabel}已失效`, tone: 'neutral' });
   }
   const formKind = side === 'a' ? vm.formationKindA : vm.formationKindB;
   if (formKind && sideAlive > 0 && (sideTel?.formationPeakValue ?? 0) > 0) {
-    if (formKind === 'monaspa') pills.push({ key: 'formation-aura', label: `莫纳斯帕 +${formMonaspa} 攻`, tone: formMonaspa > 0 ? 'good' : 'neutral' });
-    else if (formKind === 'coiled-serpent') pills.push({ key: 'formation-aura', label: `盘蛇阵 +${Number(formSerpentPct.toFixed(1))}% 血`, tone: formSerpentPct > EPS ? 'good' : 'neutral' });
-    else pills.push({ key: 'formation-aura', label: `盾墙 +${formShieldWall}/+${formShieldWall} 甲`, tone: formShieldWall > 0 ? 'good' : 'neutral' });
+    if (formKind === 'monaspa') { const v = r(10); pills.push({ key: 'formation-aura', label: `莫纳斯帕 +${v} 攻`, tone: v > 0 ? 'good' : 'neutral' }); }
+    else if (formKind === 'coiled-serpent') { const v = sf[sOff + 11] ?? 0; pills.push({ key: 'formation-aura', label: `盘蛇阵 +${Number(v.toFixed(1))}% 血`, tone: v > EPS ? 'good' : 'neutral' }); }
+    else { const v = r(12); pills.push({ key: 'formation-aura', label: `盾墙 +${v}/+${v} 甲`, tone: v > 0 ? 'good' : 'neutral' }); }
   }
-  if (meleeShieldBlocks > 0) pills.push({ key: 'melee-shield', label: `近战格挡 ${meleeShieldBlocks} 次`, tone: 'link' });
-  if (meleeReflectionDmg >= 1) pills.push({ key: 'melee-reflection', label: `近战反伤 ${meleeReflectionDmg} 点`, tone: 'bad' });
-  if (dismountAlive > 0) pills.push({ key: 'dismount', label: `含下马续战 ${dismountAlive}`, tone: 'good' });
-  if (maxStripRecv > 0) pills.push({ key: 'armor-strip', label: `已遭剥甲（最高 -${maxStripRecv}）`, tone: 'warn' });
-  if (shieldBlocks > 0) pills.push({ key: 'dodge-shield', label: `护盾拦截 ${shieldBlocks} 箭`, tone: 'link' });
-  if (side === 'a' ? vm.hasHussiteCoverA : vm.hasHussiteCoverB) {
-    pills.push(hussiteAlive > 0 ? { key: 'hussite-cover', label: '后排减伤 50% · 生效中', tone: 'link' } : { key: 'hussite-cover', label: '战车阵亡 · 掩护失效', tone: 'neutral' });
+  const hasHussite = side === 'a' ? vm.hasHussiteCoverA : vm.hasHussiteCoverB;
+  for (const [idx, key, tone, fmt] of SIDE_PILL_SPECS) {
+    const val = r(idx);
+    if (val >= 1) pills.push({ key, label: fmt(val), tone });
+    if (idx === 2 && hasHussite) {
+      pills.push(r(3) > 0 ? { key: 'hussite-cover', label: '后排减伤 50% · 生效中', tone: 'link' } : { key: 'hussite-cover', label: '战车阵亡 · 掩护失效', tone: 'neutral' });
+    }
   }
-  if (chargeHits > 0) pills.push({ key: 'charge-attack', label: `蓄力重击已触发 ${chargeHits} 次`, tone: 'warn' });
-  if (regenHealed >= 1) pills.push({ key: 'regen', label: `累计回血 +${regenHealed}`, tone: 'good' });
-  if (maxKillStacks > 0) pills.push({ key: 'kill-scaling', label: `击杀成长最高 +${maxKillStacks} 攻`, tone: 'link' });
   appendStatusSpecialPills(sf, sOff, pills);
   return pills;
 }

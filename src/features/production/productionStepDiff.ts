@@ -14,11 +14,7 @@ import type { RelicIncomeData } from '../../domain/relicIncome';
 export type ProductionControlKind = 'unit' | 'building' | 'count-dec' | 'count-input' | 'count-inc' | 'add';
 export type ProductionStepKind = 'add' | 'delete' | 'unit' | 'building' | 'count';
 
-export interface ProductionFocusTarget {
-  rowKey: string | null;
-  rowIndex: number;
-  control: ProductionControlKind;
-}
+export interface ProductionFocusTarget { rowKey: string | null; rowIndex: number; control: ProductionControlKind; }
 
 export interface ProductionStepRecord {
   kind: ProductionStepKind;
@@ -67,6 +63,7 @@ export interface ProductionStepDiffView {
 const EPS = 1e-9;
 
 export function cloneProductionConfig(config: ProductionConfig): ProductionConfig {
+  const cs = config.supply?.civSpecific;
   return {
     ...config,
     techs: [...config.techs],
@@ -76,24 +73,15 @@ export function cloneProductionConfig(config: ProductionConfig): ProductionConfi
           supply: {
             ...config.supply,
             fishTechs: [...config.supply.fishTechs],
-            ...(config.supply.civSpecific
-              ? {
-                  civSpecific: {
-                    ...config.supply.civSpecific,
-                    ...(config.supply.civSpecific.churchAura ? { churchAura: [...config.supply.civSpecific.churchAura] } : {}),
-                  },
-                }
-              : {}),
+            ...(cs ? { civSpecific: { ...cs, ...(cs.churchAura ? { churchAura: [...cs.churchAura] } : {}) } } : {}),
           },
         }
       : {}),
   };
 }
 
-export function formatSignedDelta(value: number): string {
-  if (Math.abs(value) <= EPS) return '0';
-  return value > 0 ? `+${num(value)}` : `−${num(Math.abs(value))}`;
-}
+export const formatSignedDelta = (value: number): string =>
+  Math.abs(value) <= EPS ? '0' : value > 0 ? `+${num(value)}` : `−${num(Math.abs(value))}`;
 
 export function describeSignedChange(value: number, unit = ''): string {
   if (Math.abs(value) <= EPS) return '不变';
@@ -110,35 +98,15 @@ export function matchProductionLines(
   return config.rows.map((row, index) => {
     const state = rowStates[index];
     if (!state || state.unitInvalid || state.buildingInvalid || state.countInvalid) return undefined;
+    const match = (line: ProductionLine | undefined) => line && line.unit.id === row.unit && line.building === row.building && line.count === +row.count;
     const candidate = result.lines[cursor];
-    if (candidate && candidate.unit.id === row.unit && candidate.building === row.building && candidate.count === +row.count) {
-      cursor += 1;
-      return candidate;
-    }
-    return result.lines.find((line) => line.unit.id === row.unit && line.building === row.building && line.count === +row.count);
+    if (match(candidate)) { cursor += 1; return candidate; }
+    return result.lines.find(match);
   });
 }
 
-function unitName(ctx: ProductionContext, unitId: number): string {
-  return ctx.core.unitById[unitId]?.zh ?? `单位 ${unitId}`;
-}
-
-function buildingName(ctx: ProductionContext, buildingId: number): string {
-  return ctx.core.buildingById[buildingId]?.zh ?? `建筑 ${buildingId}`;
-}
-
-function rowLabelFor(record: ProductionStepRecord): string {
-  return record.labelPrefix === '第' ? `第 ${record.rowIndex + 1} 行` : `需求 ${record.rowIndex + 1}`;
-}
-
-function findLineAt(result: ProductionResult, index: number): ProductionLine | undefined {
-  return result.lines[index];
-}
-
-function netGapFor(result: ProductionResult, key: GatherRes): number | null {
-  const row = result.supply?.resources.find((item) => item.key === key);
-  return row ? row.netGap : null;
-}
+const unitName = (ctx: ProductionContext, unitId: number) => ctx.core.unitById[unitId]?.zh ?? `单位 ${unitId}`;
+const buildingName = (ctx: ProductionContext, buildingId: number) => ctx.core.buildingById[buildingId]?.zh ?? `建筑 ${buildingId}`;
 
 export function computeProductionStepDiff(
   ctx: ProductionContext,
@@ -147,86 +115,55 @@ export function computeProductionStepDiff(
   relicData: RelicIncomeData | null,
   relicBlocked: boolean,
 ): ProductionStepDiffView | null {
-  if (!record || relicBlocked) return null;
-  if (JSON.stringify(record.afterConfig) !== JSON.stringify(currentConfig)) return null;
-
+  if (!record || relicBlocked || JSON.stringify(record.afterConfig) !== JSON.stringify(currentConfig)) return null;
   const beforeResult = calculateProduction(ctx, record.prevConfig, { relicData });
   const afterResult = calculateProduction(ctx, record.afterConfig, { relicData });
   if (beforeResult.errors.length > 0 || afterResult.errors.length > 0) return null;
 
-  const rowLabel = rowLabelFor(record);
+  const rowLabel = record.labelPrefix === '第' ? `第 ${record.rowIndex + 1} 行` : `需求 ${record.rowIndex + 1}`;
   const prevRow = record.prevConfig.rows[record.rowIndex];
   const afterRow = record.afterConfig.rows[record.rowIndex];
-  const crossesEmpty = record.prevConfig.rows.length === 0 || record.afterConfig.rows.length === 0;
+  const rowDesc = (verb: string, r: NonNullable<typeof prevRow>) => `${verb} ${unitName(ctx, r.unit)} · ${buildingName(ctx, r.building)} ${r.count} 座`;
 
-  if (crossesEmpty) {
+  if (record.prevConfig.rows.length === 0 || record.afterConfig.rows.length === 0) {
     const added = record.kind === 'add' && afterRow;
     const actionTarget = added ? `新增 ${unitName(ctx, afterRow.unit)}` : prevRow ? `删除 ${unitName(ctx, prevRow.unit)}` : '调整需求';
-    const actionText = added
-      ? `新增 ${unitName(ctx, afterRow.unit)} · ${buildingName(ctx, afterRow.building)} ${afterRow.count} 座`
-      : prevRow
-        ? `删除 ${unitName(ctx, prevRow.unit)} · ${buildingName(ctx, prevRow.building)} ${prevRow.count} 座`
-        : actionTarget;
+    const actionText = added ? rowDesc('新增', afterRow) : prevRow ? rowDesc('删除', prevRow) : actionTarget;
     return {
-      kind: record.kind,
-      crossesEmpty: true,
-      rowLabel,
-      headline: `上一步 · ${actionTarget}`,
-      headlineSr: `上一步，${actionTarget}`,
-      actionParts: { before: actionText },
-      outputParts: null,
-      beforeTotal: beforeResult.total,
-      afterTotal: afterResult.total,
-      totalDelta: afterResult.total - beforeResult.total,
-      resources: [],
-      unchangedCount: PRODUCTION_RES.length,
+      kind: record.kind, crossesEmpty: true, rowLabel,
+      headline: `上一步 · ${actionTarget}`, headlineSr: `上一步，${actionTarget}`,
+      actionParts: { before: actionText }, outputParts: null,
+      beforeTotal: beforeResult.total, afterTotal: afterResult.total, totalDelta: afterResult.total - beforeResult.total,
+      resources: [], unchangedCount: PRODUCTION_RES.length,
       announcement: `${rowLabel}已调整，当前${record.afterConfig.rows.length ? `配置 ${num(afterResult.total)} 人` : '暂无生产需求'}。`,
     };
   }
 
-  const beforeLine = findLineAt(beforeResult, record.rowIndex);
-  const afterLine = findLineAt(afterResult, record.rowIndex);
+  const beforeLine = beforeResult.lines[record.rowIndex];
+  const afterLine = afterResult.lines[record.rowIndex];
   let actionParts: ProductionStepDiffView['actionParts'] = { before: '' };
   let outputParts: ProductionStepDiffView['outputParts'] = null;
+  const rateChange = () =>
+    beforeLine && afterLine
+      ? { before: num(beforeLine.perMinute), after: `${num(afterLine.perMinute)} 名/分`, suffix: `（${formatSignedDelta(afterLine.perMinute - beforeLine.perMinute)}）` }
+      : null;
 
   if (record.kind === 'add' && afterRow) {
-    actionParts = { before: `新增 ${unitName(ctx, afterRow.unit)} · ${buildingName(ctx, afterRow.building)} ${afterRow.count} 座` };
+    actionParts = { before: rowDesc('新增', afterRow) };
     if (afterLine) outputParts = { before: `+${num(afterLine.perMinute)} 名/分` };
   } else if (record.kind === 'delete' && prevRow) {
-    actionParts = { before: `删除 ${unitName(ctx, prevRow.unit)} · ${buildingName(ctx, prevRow.building)} ${prevRow.count} 座` };
+    actionParts = { before: rowDesc('删除', prevRow) };
     if (beforeLine) outputParts = { before: `−${num(beforeLine.perMinute)} 名/分` };
   } else if (record.kind === 'unit' && prevRow && afterRow) {
-    const prevUnit = unitName(ctx, prevRow.unit);
-    const nextUnit = unitName(ctx, afterRow.unit);
-    const bChanged = prevRow.building !== afterRow.building;
-    actionParts = {
-      before: prevUnit,
-      after: nextUnit,
-      ...(bChanged ? { suffix: `（改用${buildingName(ctx, afterRow.building)}）` } : {}),
-    };
-    if (beforeLine && afterLine) {
-      outputParts = { before: `${prevUnit} −${num(beforeLine.perMinute)} 名/分，${nextUnit} +${num(afterLine.perMinute)} 名/分` };
-    }
+    const prevUnit = unitName(ctx, prevRow.unit), nextUnit = unitName(ctx, afterRow.unit);
+    actionParts = { before: prevUnit, after: nextUnit, ...(prevRow.building !== afterRow.building ? { suffix: `（改用${buildingName(ctx, afterRow.building)}）` } : {}) };
+    if (beforeLine && afterLine) outputParts = { before: `${prevUnit} −${num(beforeLine.perMinute)} 名/分，${nextUnit} +${num(afterLine.perMinute)} 名/分` };
   } else if (record.kind === 'building' && prevRow && afterRow) {
-    actionParts = {
-      prefix: `${unitName(ctx, afterRow.unit)} · `,
-      before: buildingName(ctx, prevRow.building),
-      after: buildingName(ctx, afterRow.building),
-    };
-    if (beforeLine && afterLine) {
-      const delta = afterLine.perMinute - beforeLine.perMinute;
-      outputParts = { before: num(beforeLine.perMinute), after: `${num(afterLine.perMinute)} 名/分`, suffix: `（${formatSignedDelta(delta)}）` };
-    }
+    actionParts = { prefix: `${unitName(ctx, afterRow.unit)} · `, before: buildingName(ctx, prevRow.building), after: buildingName(ctx, afterRow.building) };
+    outputParts = rateChange();
   } else if (prevRow && afterRow) {
-    actionParts = {
-      prefix: `${unitName(ctx, afterRow.unit)} · ${buildingName(ctx, afterRow.building)} `,
-      before: prevRow.count,
-      after: `${afterRow.count} 座`,
-    };
-    if (beforeLine && afterLine) {
-      const delta = afterLine.perMinute - beforeLine.perMinute;
-      outputParts = { before: num(beforeLine.perMinute), after: `${num(afterLine.perMinute)} 名/分`, suffix: `（${formatSignedDelta(delta)}）` };
-    }
+    actionParts = { prefix: `${unitName(ctx, afterRow.unit)} · ${buildingName(ctx, afterRow.building)} `, before: prevRow.count, after: `${afterRow.count} 座` };
+    outputParts = rateChange();
   }
 
   const resources: ProductionStepResourceDelta[] = [];
@@ -235,50 +172,28 @@ export function computeProductionStepDiff(
     const afterRes = afterResult.resources.find((r) => r.key === key)!;
     const spendDelta = afterRes.spend - beforeRes.spend;
     const villagersDelta = afterRes.rounded - beforeRes.rounded;
-    const beforeNet = netGapFor(beforeResult, key);
-    const afterNet = netGapFor(afterResult, key);
-    const hasSupplyDeduction =
-      beforeNet !== null &&
-      afterNet !== null &&
-      (Math.abs(beforeNet - beforeRes.spend) > EPS || Math.abs(afterNet - afterRes.spend) > EPS);
+    const beforeNet = beforeResult.supply?.resources.find((i) => i.key === key)?.netGap ?? null;
+    const afterNet = afterResult.supply?.resources.find((i) => i.key === key)?.netGap ?? null;
+    const hasNetGap = beforeNet !== null && afterNet !== null && (Math.abs(beforeNet - beforeRes.spend) > EPS || Math.abs(afterNet - afterRes.spend) > EPS);
     const netGapDelta = beforeNet !== null && afterNet !== null ? afterNet - beforeNet : 0;
-    const changed = Math.abs(spendDelta) > EPS || villagersDelta !== 0 || (hasSupplyDeduction && Math.abs(netGapDelta) > EPS);
-    if (!changed) continue;
+    if (Math.abs(spendDelta) <= EPS && villagersDelta === 0 && (!hasNetGap || Math.abs(netGapDelta) <= EPS)) continue;
     resources.push({
-      key,
-      label: RES_ZH[key] ?? key,
-      beforeSpend: beforeRes.spend,
-      afterSpend: afterRes.spend,
-      spendDelta,
-      beforeVillagers: beforeRes.rounded,
-      afterVillagers: afterRes.rounded,
-      villagersDelta,
-      hasNetGap: hasSupplyDeduction,
-      beforeNetGap: beforeNet ?? beforeRes.spend,
-      afterNetGap: afterNet ?? afterRes.spend,
-      netGapDelta,
+      key, label: RES_ZH[key] ?? key,
+      beforeSpend: beforeRes.spend, afterSpend: afterRes.spend, spendDelta,
+      beforeVillagers: beforeRes.rounded, afterVillagers: afterRes.rounded, villagersDelta,
+      hasNetGap, beforeNetGap: beforeNet ?? beforeRes.spend, afterNetGap: afterNet ?? afterRes.spend, netGapDelta,
     });
   }
 
   const totalDelta = afterResult.total - beforeResult.total;
   const deltaText = formatSignedDelta(totalDelta);
-  const headline = `上一步 · ${num(beforeResult.total)} 到 ${num(afterResult.total)} 人（${deltaText}）`;
-  const headlineSr = `上一步，原配置 ${num(beforeResult.total)} 人，现配置 ${num(afterResult.total)} 人，${describeSignedChange(totalDelta, '人')}`;
-  const announcement = `${rowLabel}已调整，配置 ${num(afterResult.total)} 人，变化 ${deltaText} 人。`;
-
   return {
-    kind: record.kind,
-    crossesEmpty: false,
-    rowLabel,
-    headline,
-    headlineSr,
-    actionParts,
-    outputParts,
-    beforeTotal: beforeResult.total,
-    afterTotal: afterResult.total,
-    totalDelta,
-    resources,
-    unchangedCount: PRODUCTION_RES.length - resources.length,
-    announcement,
+    kind: record.kind, crossesEmpty: false, rowLabel,
+    headline: `上一步 · ${num(beforeResult.total)} 到 ${num(afterResult.total)} 人（${deltaText}）`,
+    headlineSr: `上一步，原配置 ${num(beforeResult.total)} 人，现配置 ${num(afterResult.total)} 人，${describeSignedChange(totalDelta, '人')}`,
+    actionParts, outputParts,
+    beforeTotal: beforeResult.total, afterTotal: afterResult.total, totalDelta,
+    resources, unchangedCount: PRODUCTION_RES.length - resources.length,
+    announcement: `${rowLabel}已调整，配置 ${num(afterResult.total)} 人，变化 ${deltaText} 人。`,
   };
 }

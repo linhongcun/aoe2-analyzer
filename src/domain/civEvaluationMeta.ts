@@ -1,41 +1,16 @@
 /**
- * Issue 1564 / Issue 1565: Lightweight zero-JSON evaluation copy & label helpers shared between
- * offline evaluation engines (civEvaluation.ts / civEvaluationNaval.ts) and the #/compare UI without
- * pulling trees/effects/eco/market/garrison/army_research into the #/compare cold JS bundle.
+ * Lightweight zero-JSON evaluation copy & label helpers shared between
+ * offline evaluation engines (civEvaluation.ts / civEvaluationNaval.ts) and the #/compare UI.
  */
 import { DEFAULT_LAND_SLICE, type CivEvalSlice, type CivEvaluationRubric, type EvalAge, type EvalTheater, type GoldState } from './civEvaluationTypes';
+import { MINUS } from './shared/formatNumbers';
 
-export const EVAL_THEATER_ZH: Readonly<Record<EvalTheater, string>> = Object.freeze({
-  land: '陆战能力',
-  naval: '海战能力',
-});
-
-export const EVAL_THEATER_SHORT_ZH: Readonly<Record<EvalTheater, string>> = Object.freeze({
-  land: '陆战',
-  naval: '海战',
-});
-
-export const EVAL_AGE_ZH: Readonly<Record<EvalAge, string>> = Object.freeze({
-  2: '封建时代',
-  3: '城堡时代',
-  4: '帝王时代',
-});
-
-export const EVAL_AGE_SHORT_ZH: Readonly<Record<EvalAge, string>> = Object.freeze({
-  2: '封建',
-  3: '城堡',
-  4: '帝王',
-});
-
-export const EVAL_GOLD_ZH: Readonly<Record<GoldState, string>> = Object.freeze({
-  full: '黄金充足',
-  none: '后期缺金（无贸易线）',
-});
-
-export const EVAL_GOLD_SHORT_ZH: Readonly<Record<GoldState, string>> = Object.freeze({
-  full: '黄金充足',
-  none: '后期缺金',
-});
+export const EVAL_THEATER_ZH: Readonly<Record<EvalTheater, string>> = Object.freeze({ land: '陆战能力', naval: '海战能力' });
+export const EVAL_THEATER_SHORT_ZH: Readonly<Record<EvalTheater, string>> = Object.freeze({ land: '陆战', naval: '海战' });
+export const EVAL_AGE_ZH: Readonly<Record<EvalAge, string>> = Object.freeze({ 2: '封建时代', 3: '城堡时代', 4: '帝王时代' });
+export const EVAL_AGE_SHORT_ZH: Readonly<Record<EvalAge, string>> = Object.freeze({ 2: '封建', 3: '城堡', 4: '帝王' });
+export const EVAL_GOLD_ZH: Readonly<Record<GoldState, string>> = Object.freeze({ full: '黄金充足', none: '后期缺金（无贸易线）' });
+export const EVAL_GOLD_SHORT_ZH: Readonly<Record<GoldState, string>> = Object.freeze({ full: '黄金充足', none: '后期缺金' });
 
 interface FormattedEvalDelta {
   kind: 'pos' | 'neg' | 'zero';
@@ -43,7 +18,7 @@ interface FormattedEvalDelta {
   ariaLabel: string;
 }
 
-/** Issue 1628: Canonical tri-state formatter for no-gold delta (guards -0.0 and uses U+2212 minus). */
+/** Canonical tri-state formatter for no-gold delta (guards -0.0 and uses U+2212 minus). */
 export function formatEvalDelta(delta: number): FormattedEvalDelta {
   const rounded = Math.round(delta * 10) / 10;
   if (rounded > 0) {
@@ -51,31 +26,28 @@ export function formatEvalDelta(delta: number): FormattedEvalDelta {
     return { kind: 'pos', text, ariaLabel: `较同年代黄金充足态变化 ${text}` };
   }
   if (rounded < 0) {
-    const text = `−${Math.abs(rounded).toFixed(1)}`;
+    const text = `${MINUS}${Math.abs(rounded).toFixed(1)}`;
     return { kind: 'neg', text, ariaLabel: `较同年代黄金充足态变化 ${text}` };
   }
   return { kind: 'zero', text: '0.0', ariaLabel: '较同年代黄金充足态持平 0.0' };
 }
 
-/** Single-source dynamic summary text for land slices matching Issue 1564 / Issue 1628 UX verbatim copy. */
+/** Single-source dynamic summary text for land slices. */
 export function buildSliceSummary(patch: string, age: EvalAge, goldState: GoldState): string {
   if (goldState === 'none') {
     return `当前切片：${EVAL_AGE_ZH[age]} · 后期缺金（无贸易线）。按对应时代科技已成形后的持续训练零黄金单位计算（不含一次性研发黄金前置），分值与变化反映无金生态下的相对强弱；无零金单位轴标为「无免金单位」，市场税率与非贸易持续金流按定性档位计入缺金经济分并在经济明细单列。`;
   }
-  if (age === 2) {
+  if (age === 2)
     return `当前切片：封建时代 · 黄金充足。基于 DE ${patch} 游戏数据按封建时代可用单位、科技与文明提前解锁派生（0–10 模型指数，不是胜率或精确战力）；封建未开放系统显式标为「未解锁」。`;
-  }
-  if (age === 3) {
+  if (age === 3)
     return `当前切片：城堡时代 · 黄金充足。基于 DE ${patch} 游戏数据按城堡时代可用单位、科技与城堡独特科技派生（0–10 模型指数，不是胜率或精确战力）；帝王专属兵种与科技尚未计入。`;
-  }
   return `当前切片：帝王时代 · 黄金充足。基于 DE ${patch} 游戏数据自动派生，0–10 模型指数不是胜率或精确战力；可随时切换封建/城堡/帝王时代与后期缺金（无贸易线）对照。`;
 }
 
-/** Single-source dynamic summary text for naval slices matching Issue 1565 UX verbatim copy. */
+/** Single-source dynamic summary text for naval slices. */
 export function buildNavalSliceSummary(patch: string, age: EvalAge): string {
-  if (age === 4) {
+  if (age === 4)
     return `当前视图：海战能力 · 帝王时代。陆海评估已解耦可一键切换，海战 6 维基于 DE ${patch} 游戏数据确定性派生（0–10 模型指数，不是胜率或精确战力）；独特与区域战船唯一归入对应舰种线、不重复计分。`;
-  }
   return `当前视图：海战能力 · ${EVAL_AGE_ZH[age]}。陆海评估已解耦可一键切换，基于 DE ${patch} 游戏数据按${EVAL_AGE_ZH[age]}已解锁舰船与海战科技派生（0–10 模型指数，不是胜率或精确战力）；攻城舰船线显式标为「未解锁」。`;
 }
 

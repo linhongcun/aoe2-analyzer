@@ -1,8 +1,6 @@
 /**
- * Issue 1565: Complete 28-unit Dock (b === 45) pool registry & strict Unit ID isolation
- * for deterministic 6-axis naval capability evaluation (DE 188329).
- * Enforces strict Unit ID separation for homonymous Lou Chuan (1948) vs Thirisadai (1750)
- * and unique assignment of all 8 unique/regional warships with 0 cross-axis double counting.
+ * Complete 28-unit Dock (b === 45) pool registry & strict Unit ID isolation
+ * for deterministic 6-axis naval capability evaluation.
  */
 import type { Core } from '../data/core';
 import type { NavalCombatAxisKey } from './civEvaluationTypes';
@@ -14,17 +12,20 @@ export interface NavalBranchDef {
   core: boolean;
   unitIds: readonly number[];
 }
+export interface NavalPoolAuditResult {
+  dockTotal: number;
+  combatAssignedCount: number;
+  ecoShipCount: number;
+  duplicates: number[];
+  unassigned: number[];
+  missingInCore: number[];
+  nonDockInPool: number[];
+}
 
-/** 3 non-combat dock vessels accounted in water_eco instead of combat axes: Fishing Ship (13), Transport (545), Trade Cog (17). */
 export const NAVAL_ECO_SHIP_IDS: ReadonlySet<number> = new Set([13, 545, 17]);
-
-/** 6 single-civ unique warships (strictly assigned to their single combat axis by Unit ID). */
 export const NAVAL_UNIQUE_UNIT_IDS: ReadonlySet<number> = new Set([831, 832, 1004, 1006, 1302, 1750]);
-
-/** 5 regional warships (strictly assigned to their single combat axis by Unit ID). */
 export const NAVAL_REGIONAL_UNIT_IDS: ReadonlySet<number> = new Set([250, 533, 1795, 1948, 2633]);
 
-/** Strict Unit ID mapping for all 25 dock combat warships across the 5 naval combat axes. */
 export const NAVAL_COMBAT_BRANCHES: Readonly<Record<NavalCombatAxisKey, readonly NavalBranchDef[]>> = Object.freeze({
   galley: [
     { id: 'nv_galley', zh: '箭船/战舰', core: true, unitIds: [539, 21, 442] },
@@ -49,67 +50,35 @@ export const NAVAL_AXIS_BONUS_RE: Readonly<Record<NavalCombatAxisKey, RegExp>> =
   siege_ship: /炮舰|投石战舰|德罗蒙|楼船|火药|战船|船只/,
 });
 
-/** Disambiguates Chinese homonyms Lou Chuan (1948) and Thirisadai (1750) strictly by Unit ID. */
-export function navalUnitDisplayName(u: Pick<Unit, 'id' | 'zh'>): string {
-  if (u.id === 1948) return '楼船（东亚攻城舰）';
-  if (u.id === 1750) return '楼船（达罗毗荼重型独特战船）';
-  return u.zh;
-}
+export const navalUnitDisplayName = (u: Pick<Unit, 'id' | 'zh'>): string =>
+  u.id === 1948 ? '楼船（东亚攻城舰）' : u.id === 1750 ? '楼船（达罗毗荼重型独特战船）' : u.zh;
 
-export interface NavalPoolAuditResult {
-  dockTotal: number;
-  combatAssignedCount: number;
-  ecoShipCount: number;
-  duplicates: number[];
-  unassigned: number[];
-  missingInCore: number[];
-  nonDockInPool: number[];
-}
-
-/** Verifies 100% coverage of all 28 dock units (25 combat + 3 eco/transport) with 0 duplicates and 0 cross-axis overlap. */
 export function auditNavalUnitPool(core: Pick<Core, 'units' | 'unitById'>): NavalPoolAuditResult {
-  const assignedList: number[] = [];
-  for (const branches of Object.values(NAVAL_COMBAT_BRANCHES)) {
-    for (const b of branches) assignedList.push(...b.unitIds);
-  }
-  const seen = new Set<number>();
-  const duplicates: number[] = [];
-  const missingInCore: number[] = [];
-  const nonDockInPool: number[] = [];
-
-  for (const id of assignedList) {
+  const seen = new Set<number>(),
+    duplicates: number[] = [],
+    missingInCore: number[] = [],
+    nonDockInPool: number[] = [];
+  const checkDock = (id: number) => {
+    const u = core.unitById[id];
+    if (!u) missingInCore.push(id);
+    else if (u.b !== 45) nonDockInPool.push(id);
+  };
+  for (const id of Object.values(NAVAL_COMBAT_BRANCHES)
+    .flat()
+    .flatMap((b) => b.unitIds)) {
     if (seen.has(id) || NAVAL_ECO_SHIP_IDS.has(id)) duplicates.push(id);
     seen.add(id);
-    const u = core.unitById[id];
-    if (!u) missingInCore.push(id);
-    else if (u.b !== 45) nonDockInPool.push(id);
+    checkDock(id);
   }
-  for (const id of NAVAL_ECO_SHIP_IDS) {
-    const u = core.unitById[id];
-    if (!u) missingInCore.push(id);
-    else if (u.b !== 45) nonDockInPool.push(id);
-  }
-
-  let dockTotal = 0;
-  let ecoShipCount = 0;
+  for (const id of NAVAL_ECO_SHIP_IDS) checkDock(id);
+  let dockTotal = 0,
+    ecoShipCount = 0;
   const unassigned: number[] = [];
   for (const u of core.units) {
     if (u.b !== 45) continue;
     dockTotal++;
-    if (NAVAL_ECO_SHIP_IDS.has(u.id)) {
-      ecoShipCount++;
-      continue;
-    }
-    if (!seen.has(u.id)) unassigned.push(u.id);
+    if (NAVAL_ECO_SHIP_IDS.has(u.id)) ecoShipCount++;
+    else if (!seen.has(u.id)) unassigned.push(u.id);
   }
-
-  return {
-    dockTotal,
-    combatAssignedCount: seen.size,
-    ecoShipCount,
-    duplicates,
-    unassigned,
-    missingInCore,
-    nonDockInPool,
-  };
+  return { dockTotal, combatAssignedCount: seen.size, ecoShipCount, duplicates, unassigned, missingInCore, nonDockInPool };
 }
