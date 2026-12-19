@@ -1,14 +1,15 @@
 import { useLayoutEffect, type MouseEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLastRouteTransition, type NavigationEntry, type RouteTransition } from '../../../shared/utils/navigationEntry';
-import { committedDestination, isUnmodifiedPrimaryClick, type HistoryState } from './useCivBonusReturn';
+import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
+import { committedDestination, isUnmodifiedPrimaryClick } from './useCivBonusReturn';
 
 export interface CivCatalogSnapshot {
   sourceKey: string;
   sourcePath: string;
   sourceSearch: string;
   sourceHash: string;
-  sourceIdx: number;
+  sourceIdx: number | null;
   civ: string;
   scrollY: number;
   destinationSearch: string;
@@ -25,7 +26,7 @@ interface RouteId {
 }
 
 // 同一对条目可前进再后退。每次 POP 有独立的 transition，重绘或重挂载不重复消费。
-const snapshots: CivCatalogSnapshot[] = [];
+const snapshots = new Map<string, CivCatalogSnapshot>();
 const consumed = new WeakSet<RouteTransition>();
 const INTERRUPT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin', 'popstate'] as const;
 
@@ -36,7 +37,7 @@ export function matchesCivCatalogReturn(
   snapshot: CivCatalogSnapshot,
   current: RouteId,
   previous: NavigationEntry | undefined,
-  history: HistoryState | null,
+  history: { key: string; idx: number | null } | null,
 ): boolean {
   return (
     matchRoute(snapshot, current) &&
@@ -45,9 +46,9 @@ export function matchesCivCatalogReturn(
     previous.pathname === '/bonuses' &&
     previous.search === snapshot.destinationSearch &&
     previous.hash === '' &&
-    snapshot.sourceIdx + 1 === snapshot.destinationIdx &&
+    (snapshot.sourceIdx ?? 0) + 1 === snapshot.destinationIdx &&
     history?.idx === snapshot.sourceIdx &&
-    (history.key ?? 'default') === snapshot.sourceKey
+    history.key === snapshot.sourceKey
   );
 }
 
@@ -92,13 +93,22 @@ function revealTarget(el: HTMLElement) {
   if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
 }
 
+// 同文档手输 hash 产生的原生条目没有 Router key 或 idx。仅在激活入口时标记，
+// 保留空索引，HashRouter 随后的 PUSH 从 1 开始。
+function sourceEntry(mark = false) {
+  const state = typeof window === 'undefined' ? null : (window.history.state as { key?: string; idx?: number | null } | null);
+  if (typeof state?.idx === 'number') return { key: state.key ?? 'default', idx: state.idx };
+  const key = readReturnHistoryEntry().key ?? (mark ? markReturnHistoryEntry().key : null);
+  return key ? { key, idx: null } : null;
+}
+
 export function useCivCatalogReturn(civ: string, civZh: string) {
   const loc = useLocation();
   const transition = useLastRouteTransition();
-  const current = { civ, key: loc.key, pathname: loc.pathname, search: loc.search, hash: loc.hash };
-  const matching = transition?.navType === 'POP'
-    ? snapshots.find((s) => matchesCivCatalogReturn(s, current, transition.from, window.history.state))
-    : undefined;
+  const source = sourceEntry();
+  const current = { civ, key: loc.key === 'default' && source ? source.key : loc.key, pathname: loc.pathname, search: loc.search, hash: loc.hash };
+  const snapshot = transition?.navType === 'POP' && transition.from ? snapshots.get(transition.from.key) : undefined;
+  const matching = snapshot && matchesCivCatalogReturn(snapshot, current, transition?.from, source) ? snapshot : undefined;
 
   useLayoutEffect(() => {
     if (!matching || !transition || consumed.has(transition)) return;
@@ -120,11 +130,12 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
     }
     function restore() {
       stop();
+      const entry = sourceEntry();
       if (
         !claimCatalogArrival(arrival) ||
         window.location.href !== sourceUrl ||
-        window.history.state?.idx !== sourceIdx ||
-        (window.history.state?.key ?? 'default') !== sourceKey ||
+        entry?.idx !== sourceIdx ||
+        entry.key !== sourceKey ||
         document.activeElement !== initialFocus
       )
         return;
@@ -160,26 +171,30 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
     if (event.defaultPrevented || !isUnmodifiedPrimaryClick(event) || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
     const destinationSearch = '?q=' + encodeURIComponent(civZh);
     const expectedUrl = new URL('#/bonuses' + destinationSearch, window.location.href).href;
-    const sourceIdx = window.history.state?.idx;
-    if (link.href !== expectedUrl || typeof sourceIdx !== 'number') return;
+    if (link.href !== expectedUrl) return;
+    const entry = sourceEntry(true);
+    if (!entry) return;
     const scrollY = window.scrollY;
     queueMicrotask(() => {
-      const dest = committedDestination(expectedUrl, loc.key, sourceIdx, window.location.href, window.history.state);
+      const dest = committedDestination(expectedUrl, entry.key, entry.idx ?? 0, window.location.href, window.history.state);
       if (!dest) return;
-      // 新 PUSH 覆盖前进分支，保留更早的有效往返关系。
-      while (snapshots.length && snapshots[snapshots.length - 1]!.destinationIdx >= dest.idx) snapshots.pop();
-      snapshots.push({
-        sourceKey: loc.key,
+      // 同一来源重新进入时覆盖旧位置。不同原生分支的 idx 可能相同，不能按索引清空。
+      for (const [key, item] of snapshots) {
+        if (item.sourceKey === entry.key) snapshots.delete(key);
+      }
+      snapshots.set(dest.key, {
+        sourceKey: entry.key,
         sourcePath: loc.pathname,
         sourceSearch: loc.search,
         sourceHash: loc.hash,
-        sourceIdx,
+        sourceIdx: entry.idx,
         civ,
         scrollY,
         destinationSearch,
         destinationKey: dest.key,
         destinationIdx: dest.idx,
       });
+      if (snapshots.size > 50) snapshots.delete(snapshots.keys().next().value!);
     });
   }
   return { ownsRestore: Boolean(matching), captureClick };

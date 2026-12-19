@@ -243,6 +243,11 @@ describe('Civ bonuses: level classification, techFx simulation parity & float fo
     expect(matchesCivCatalogReturn(snap, srcLoc, validPrev, { key: 'src', idx: 3 })).toBe(false);
     expect(matchesCivCatalogReturn(snap, srcLoc, validPrev, { key: 'other', idx: 4 })).toBe(false);
     expect(matchesCivCatalogReturn(snap, srcLoc, validPrev, null)).toBe(false);
+    const native = { ...snap, sourceIdx: null, destinationIdx: 1 };
+    const firstPush = { ...validPrev, idx: 1 };
+    expect(matchesCivCatalogReturn(native, srcLoc, firstPush, { key: 'src', idx: null })).toBe(true);
+    expect(matchesCivCatalogReturn(native, srcLoc, firstPush, { key: 'other', idx: null })).toBe(false);
+    expect(matchesCivCatalogReturn(native, srcLoc, firstPush, { key: 'src', idx: 0 })).toBe(false);
   });
 
   it('consumes each catalog POP once, including a fresh back after forward', () => {
