@@ -68,6 +68,13 @@
    "td": "table-cell"
   },
   {
+   "cls": "duel-loss-table",
+   "display": "table",
+   "overflowX": "visible",
+   "tr": "table-row",
+   "td": "table-cell"
+  },
+  {
    "cls": "stat age-table",
    "display": "table",
    "overflowX": "visible",
@@ -109,7 +116,15 @@
  "360 /garrison-healing": [],
  "360 /relic-income": [],
  "360 /production": [],
- "360 /eco-payoff": [],
+ "360 /eco-payoff": [
+  {
+   "cls": "eco-rate-table",
+   "display": "table",
+   "overflowX": "visible",
+   "tr": "table-row",
+   "td": "table-cell"
+  }
+ ],
  "360 /maps": [],
  "360 /unit/1699": [
   {
@@ -4751,15 +4766,7 @@
    "td": "table-cell"
   }
  ],
- "360 /siege": [
-  {
-   "cls": "",
-   "display": "table",
-   "overflowX": "visible",
-   "tr": "table-row",
-   "td": "table-cell"
-  }
- ],
+ "360 /siege": [],
  "360 /unit/1980": [
   {
    "cls": "upeers-table upeers-table-cols-4",
@@ -4875,6 +4882,13 @@
    "td": "table-cell"
   },
   {
+   "cls": "duel-loss-table",
+   "display": "table",
+   "overflowX": "visible",
+   "tr": "table-row",
+   "td": "table-cell"
+  },
+  {
    "cls": "stat age-table",
    "display": "table",
    "overflowX": "visible",
@@ -4916,7 +4930,15 @@
  "1280 /garrison-healing": [],
  "1280 /relic-income": [],
  "1280 /production": [],
- "1280 /eco-payoff": [],
+ "1280 /eco-payoff": [
+  {
+   "cls": "eco-rate-table",
+   "display": "table",
+   "overflowX": "visible",
+   "tr": "table-row",
+   "td": "table-cell"
+  }
+ ],
  "1280 /maps": [
   {
    "cls": "map-wb-prov-table",
@@ -9581,13 +9603,6 @@
   }
  ],
  "1280 /siege": [
-  {
-   "cls": "",
-   "display": "table",
-   "overflowX": "visible",
-   "tr": "table-row",
-   "td": "table-cell"
-  },
   {
    "cls": "sbg-table",
    "display": "table",

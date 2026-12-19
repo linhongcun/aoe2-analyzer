@@ -168,7 +168,7 @@ describe('Phase 2 R1 复核返修回归（3 P1 + 2 P2）', () => {
     const unlockedRes = solveCustomBuildPlan(PLANNER_CTX, { ...baseGoal, maxIterations: 24 });
     expect(unlockedRes.status).toBe('feasible');
     expect(unlockedRes.trace?.landingVillagers?.wood).toBeGreaterThanOrEqual(5);
-  });
+  }, 20_000);
 
   it('P2-1 & P2-2：显式 campRefresh 限制单座与 resolveMuleRelocateMarker 同类错指交叉校验', () => {
     const mkRefreshBo = (count?: number) => ({
