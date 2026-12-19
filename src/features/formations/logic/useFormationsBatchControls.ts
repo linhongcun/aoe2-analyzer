@@ -1,15 +1,7 @@
 import { useCallback, useState, type RefObject } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
-import {
-  FORMATION_BATCH_DEFAULT_TOTAL,
-  FORMATION_BATCH_MAX_TOTAL,
-} from '../../../domain/formationBatchAlloc';
-import {
-  buildFormationsSearch,
-  buildProductionTargetHref,
-  type FormationQueueRowSpec,
-  type FormationsSearchParams,
-} from '../../../domain/formationRoute';
+import { FORMATION_BATCH_DEFAULT_TOTAL, FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
+import { buildFormationsSearch, buildProductionTargetHref, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
 import { batchToSearchParams, queueToSearchParams } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
 import type { NavigateReturnOptions } from './useFormationsReturn';
@@ -29,16 +21,18 @@ interface UseFormationsBatchControlsOptions {
   readonly navigateWithReturnSnapshot: (to: string, opts: NavigateReturnOptions) => void;
 }
 
-function currentBatchParams(
-  evaluation: FormationBatchEvaluation,
+const currentBatchParams = (
+  ev: FormationBatchEvaluation,
   overrides: Partial<{ total: number; unlockTechIds: readonly number[]; costTechIds: readonly number[] }> = {},
-) {
-  return batchToSearchParams({
-    total: overrides.total ?? evaluation.total,
-    unlockTechIds: overrides.unlockTechIds ?? evaluation.activePaidUnlockIds,
-    costTechIds: overrides.costTechIds ?? evaluation.activeCostTechIds,
+) =>
+  batchToSearchParams({
+    total: overrides.total ?? ev.total,
+    unlockTechIds: overrides.unlockTechIds ?? ev.activePaidUnlockIds,
+    costTechIds: overrides.costTechIds ?? ev.activeCostTechIds,
   });
-}
+
+const toggleId = (ids: readonly number[], id: number) =>
+  ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id].sort((a, b) => a - b);
 
 export function useFormationsBatchControls({
   search,
@@ -48,7 +42,7 @@ export function useFormationsBatchControls({
   navigateWithReturnSnapshot,
 }: UseFormationsBatchControlsOptions) {
   const [batchAnnouncement, setBatchAnnouncement] = useState('');
-  const [modalState, setModalState] = useState<{ key: string; open: boolean }>({ key: '', open: false });
+  const [modalState, setModalState] = useState({ key: '', open: false });
   const productionModalOpen = modalState.key === search && modalState.open;
   const setProductionModalOpen = useCallback((open: boolean) => setModalState({ key: search, open }), [search]);
   const [totalDraftState, setTotalDraftState] = useState<{ search: string; value: string } | null>(null);
@@ -61,36 +55,27 @@ export function useFormationsBatchControls({
   let totalDraftError: LocalDraftError | null = null;
   if (totalDraftState && totalDraftState.search === search && evaluation) {
     const trimmed = totalDraftState.value.trim();
-    const validInt = POSITIVE_INT_RE.test(trimmed);
-    const parsed = validInt ? Number(trimmed) : NaN;
-    if (!validInt || !Number.isSafeInteger(parsed) || parsed < evaluation.minTotal || parsed > FORMATION_BATCH_MAX_TOTAL) {
-      totalDraftError = {
-        message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数。仍按 ${evaluation.total} 名计算。`,
-        restoreTotal: evaluation.total,
-      };
+    const parsed = POSITIVE_INT_RE.test(trimmed) ? Number(trimmed) : NaN;
+    if (!Number.isSafeInteger(parsed) || parsed < evaluation.minTotal || parsed > FORMATION_BATCH_MAX_TOTAL) {
+      totalDraftError = { message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数。仍按 ${evaluation.total} 名计算。`, restoreTotal: evaluation.total };
     }
   }
-  const hasLocalDraftError = Boolean(totalDraftError);
 
   const recordMinTotalLift = useCallback((nextSearch: string, minTotal: number, nextN: number) => {
-    setLiftNoticeState({
-      search: nextSearch,
-      text: `新搭配至少需要 ${minTotal} 名，已按 ${nextN} 名显示。`,
-    });
+    setLiftNoticeState({ search: nextSearch, text: `新搭配至少需要 ${minTotal} 名，已按 ${nextN} 名显示。` });
   }, []);
-
   const clearMinTotalLift = useCallback(() => setLiftNoticeState(null), []);
+  const clearTotalDraft = useCallback(() => setTotalDraftState(null), []);
 
   const buildUpstreamParams = useCallback((): FormationsSearchParams => {
     const rawBase = currentBaseParams();
-    const curSearch = new URLSearchParams(search);
-    return !curSearch.has('age') && curSearch.has('route') ? { ...rawBase, age: undefined } : rawBase;
+    const cur = new URLSearchParams(search);
+    return !cur.has('age') && cur.has('route') ? { ...rawBase, age: undefined } : rawBase;
   }, [currentBaseParams, search]);
 
   const currentQueueParams = useCallback((): Partial<FormationsSearchParams> => {
     const prod = displayedBundle?.batch.production;
-    if (!prod || prod.queueError || !prod.isCustomQueue) return {};
-    return queueToSearchParams(prod.activeQueue, prod.defaultQueue);
+    return !prod || prod.queueError || !prod.isCustomQueue ? {} : queueToSearchParams(prod.activeQueue, prod.defaultQueue);
   }, [displayedBundle]);
 
   const commitTotal = useCallback(
@@ -98,11 +83,7 @@ export function useFormationsBatchControls({
       if (!evaluation) return;
       setTotalDraftState(null);
       setLiftNoticeState(null);
-      navigateRouteParams({
-        ...buildUpstreamParams(),
-        ...currentBatchParams(evaluation, { total: nextTotal }),
-        ...currentQueueParams(),
-      });
+      navigateRouteParams({ ...buildUpstreamParams(), ...currentBatchParams(evaluation, { total: nextTotal }), ...currentQueueParams() });
     },
     [buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams],
   );
@@ -114,8 +95,7 @@ export function useFormationsBatchControls({
       const trimmed = raw.trim();
       if (!POSITIVE_INT_RE.test(trimmed)) return;
       const parsed = Number(trimmed);
-      if (!Number.isSafeInteger(parsed) || parsed < evaluation.minTotal || parsed > FORMATION_BATCH_MAX_TOTAL) return;
-      commitTotal(parsed);
+      if (Number.isSafeInteger(parsed) && parsed >= evaluation.minTotal && parsed <= FORMATION_BATCH_MAX_TOTAL) commitTotal(parsed);
     },
     [commitTotal, evaluation, search],
   );
@@ -124,30 +104,22 @@ export function useFormationsBatchControls({
     (delta: number) => {
       if (!evaluation) return;
       const next = Math.max(evaluation.minTotal, Math.min(FORMATION_BATCH_MAX_TOTAL, evaluation.total + delta));
-      if (next === evaluation.total && !totalDraftError) return;
-      commitTotal(next);
+      if (next !== evaluation.total || totalDraftError) commitTotal(next);
     },
     [commitTotal, evaluation, totalDraftError],
   );
 
   const handleRestoreValidTotal = useCallback((inputRef?: RefObject<HTMLInputElement>) => {
     setTotalDraftState(null);
-    requestAnimationFrame(() => {
-      inputRef?.current?.focus({ preventScroll: true });
-    });
+    requestAnimationFrame(() => inputRef?.current?.focus({ preventScroll: true }));
   }, []);
 
   const handleToggleUnlockTech = useCallback(
     (techId: number, zh: string) => {
       if (!evaluation) return;
       const has = evaluation.activePaidUnlockIds.includes(techId);
-      const nextUnlocks = has ? evaluation.activePaidUnlockIds.filter((id) => id !== techId) : [...evaluation.activePaidUnlockIds, techId].sort((a, b) => a - b);
       setBatchAnnouncement(has ? `已取消假设研究${zh}` : `已假设研究${zh}`);
-      navigateRouteParams({
-        ...buildUpstreamParams(),
-        ...currentBatchParams(evaluation, { unlockTechIds: nextUnlocks }),
-        ...currentQueueParams(),
-      });
+      navigateRouteParams({ ...buildUpstreamParams(), ...currentBatchParams(evaluation, { unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId) }), ...currentQueueParams() });
     },
     [buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams],
   );
@@ -156,13 +128,8 @@ export function useFormationsBatchControls({
     (techId: number, zh: string) => {
       if (!evaluation) return;
       const has = evaluation.activeCostTechIds.includes(techId);
-      const nextCostTechs = has ? evaluation.activeCostTechIds.filter((id) => id !== techId) : [...evaluation.activeCostTechIds, techId].sort((a, b) => a - b);
       setBatchAnnouncement(has ? `已取消${zh}` : `已计入${zh}`);
-      navigateRouteParams({
-        ...buildUpstreamParams(),
-        ...currentBatchParams(evaluation, { costTechIds: nextCostTechs }),
-        ...currentQueueParams(),
-      });
+      navigateRouteParams({ ...buildUpstreamParams(), ...currentBatchParams(evaluation, { costTechIds: toggleId(evaluation.activeCostTechIds, techId) }), ...currentQueueParams() });
     },
     [buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams],
   );
@@ -174,40 +141,19 @@ export function useFormationsBatchControls({
     navigateRouteParams({ ...buildUpstreamParams() });
   }, [buildUpstreamParams, navigateRouteParams]);
 
-  const handleResetTotalTo = useCallback(
-    (target: number) => {
-      commitTotal(target);
-    },
-    [commitTotal],
-  );
-
   const handleConfirmProduction = useCallback(
     (rows: readonly FormationQueueRowSpec[]) => {
       if (!displayedBundle || !evaluation) return;
       const prod = displayedBundle.batch.production;
       const nextQueue = queueToSearchParams(rows, prod.defaultQueue);
-      const prevQueue = currentQueueParams();
-      const queueChanged = Boolean(prod.queueError) || nextQueue.queue !== prevQueue.queue;
-      const replaceSearch = queueChanged
-        ? buildFormationsSearch({
-            ...buildUpstreamParams(),
-            ...currentBatchParams(evaluation),
-            ...nextQueue,
-          })
-        : undefined;
+      const queueChanged = Boolean(prod.queueError) || nextQueue.queue !== currentQueueParams().queue;
+      const replaceSearch = queueChanged ? buildFormationsSearch({ ...buildUpstreamParams(), ...currentBatchParams(evaluation), ...nextQueue }) : undefined;
       const targetHref = buildProductionTargetHref(evaluation.civ, evaluation.age, prod.techIds, rows);
       setProductionModalOpen(false);
-      navigateWithReturnSnapshot(targetHref, {
-        civ: evaluation.civ,
-        routeId: displayedBundle.view.route.id,
-        domId: 'fm-production-confirm',
-        ...(replaceSearch ? { replaceSearch } : {}),
-      });
+      navigateWithReturnSnapshot(targetHref, { civ: evaluation.civ, routeId: displayedBundle.view.route.id, domId: 'fm-production-confirm', ...(replaceSearch ? { replaceSearch } : {}) });
     },
     [buildUpstreamParams, currentQueueParams, displayedBundle, evaluation, navigateWithReturnSnapshot, setProductionModalOpen],
   );
-
-  const clearTotalDraft = useCallback(() => setTotalDraftState(null), []);
 
   return {
     batchAnnouncement,
@@ -216,7 +162,7 @@ export function useFormationsBatchControls({
     setProductionModalOpen,
     totalDraft,
     totalDraftError,
-    hasLocalDraftError,
+    hasLocalDraftError: Boolean(totalDraftError),
     minTotalLiftNotice,
     recordMinTotalLift,
     clearMinTotalLift,
@@ -227,7 +173,7 @@ export function useFormationsBatchControls({
     handleToggleUnlockTech,
     handleToggleCostTech,
     handleResetBadBatchLink,
-    handleResetTotalTo,
+    handleResetTotalTo: commitTotal,
     handleConfirmProduction,
   };
 }

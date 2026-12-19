@@ -22,77 +22,42 @@ let civFormationsPromise: Promise<CivFormationsModule> | null = null;
 /** 单一懒加载入口：动态导入阵容数据与投影模块，失败清空 promise 供重试。 */
 export function loadCivFormations(): Promise<CivFormationsModule> {
   if (civFormationsCache) return Promise.resolve(civFormationsCache);
-  if (!civFormationsPromise) {
-    civFormationsPromise = import('../../../domain/civFormations').then(
-      (mod) => {
-        civFormationsCache = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        civFormationsPromise = null;
-        throw error;
-      },
-    );
-  }
+  civFormationsPromise ??= import('../../../domain/civFormations').then(
+    (mod) => {
+      civFormationsCache = mod;
+      return mod;
+    },
+    (error: unknown) => {
+      civFormationsPromise = null;
+      throw error;
+    },
+  );
   return civFormationsPromise;
 }
 
-const projectionCache = new WeakMap<Core, WeakMap<Trees, Map<string, ProjectedFormationBundle>>>();
-const lastRouteBundleCache = new WeakMap<Core, WeakMap<Trees, Map<string, ProjectedFormationBundle>>>();
-const lastAgeBundleCache = new WeakMap<Core, WeakMap<Trees, Map<string, ProjectedFormationBundle>>>();
-
-function civCacheFor(catalog: FormationCatalog): Map<string, ProjectedFormationBundle> {
-  let byTrees = projectionCache.get(catalog.core);
-  if (!byTrees) {
-    byTrees = new WeakMap<Trees, Map<string, ProjectedFormationBundle>>();
-    projectionCache.set(catalog.core, byTrees);
-  }
-  let byKey = byTrees.get(catalog.trees);
-  if (!byKey) {
-    byKey = new Map<string, ProjectedFormationBundle>();
-    byTrees.set(catalog.trees, byKey);
-  }
-  return byKey;
+function createCatalogCache<V>() {
+  const store = new WeakMap<Core, WeakMap<Trees, Map<string, V>>>();
+  return (catalog: FormationCatalog): Map<string, V> => {
+    let byTrees = store.get(catalog.core);
+    if (!byTrees) {
+      byTrees = new WeakMap();
+      store.set(catalog.core, byTrees);
+    }
+    let map = byTrees.get(catalog.trees);
+    if (!map) {
+      map = new Map();
+      byTrees.set(catalog.trees, map);
+    }
+    return map;
+  };
 }
 
-function lastRouteCacheFor(catalog: FormationCatalog): Map<string, ProjectedFormationBundle> {
-  let byTrees = lastRouteBundleCache.get(catalog.core);
-  if (!byTrees) {
-    byTrees = new WeakMap<Trees, Map<string, ProjectedFormationBundle>>();
-    lastRouteBundleCache.set(catalog.core, byTrees);
-  }
-  let byRoute = byTrees.get(catalog.trees);
-  if (!byRoute) {
-    byRoute = new Map<string, ProjectedFormationBundle>();
-    byTrees.set(catalog.trees, byRoute);
-  }
-  return byRoute;
-}
+const civCacheFor = createCatalogCache<ProjectedFormationBundle>();
+const lastRouteCacheFor = createCatalogCache<ProjectedFormationBundle>();
+const lastAgeCacheFor = createCatalogCache<ProjectedFormationBundle>();
 
-function lastAgeCacheFor(catalog: FormationCatalog): Map<string, ProjectedFormationBundle> {
-  let byTrees = lastAgeBundleCache.get(catalog.core);
-  if (!byTrees) {
-    byTrees = new WeakMap<Trees, Map<string, ProjectedFormationBundle>>();
-    lastAgeBundleCache.set(catalog.core, byTrees);
-  }
-  let byAge = byTrees.get(catalog.trees);
-  if (!byAge) {
-    byAge = new Map<string, ProjectedFormationBundle>();
-    byTrees.set(catalog.trees, byAge);
-  }
-  return byAge;
-}
-
-export function formationProjectionKey(
-  civ: string,
-  age: number,
-  routeId: string,
-  pickKey: string,
-  batchKey = '',
-  queueKey = '',
-): string {
-  return `${civ}|${age}|${routeId}|${pickKey}|${batchKey}|${queueKey}`;
-}
+export const formationProjectionKey = (civ: string, age: number, routeId: string, pickKey: string, batchKey = '', queueKey = ''): string =>
+  `${civ}|${age}|${routeId}|${pickKey}|${batchKey}|${queueKey}`;
 
 export function getCachedProjectedBundle(
   civ: string,
@@ -106,51 +71,34 @@ export function getCachedProjectedBundle(
   return civCacheFor(catalog).get(formationProjectionKey(civ, age, routeId, pickKey, batchKey, queueKey));
 }
 
-export function recordLastRouteBundle(
-  civ: string,
-  age: number,
-  routeId: string,
-  bundle: ProjectedFormationBundle,
-  catalog: FormationCatalog,
-): void {
+export function recordLastRouteBundle(civ: string, age: number, routeId: string, bundle: ProjectedFormationBundle, catalog: FormationCatalog): void {
   lastRouteCacheFor(catalog).set(`${civ}|${age}|${routeId}|`, bundle);
   lastAgeCacheFor(catalog).set(`${civ}|${age}|`, bundle);
 }
 
-export function getLastCachedRouteBundle(
-  civ: string,
-  age: number,
-  routeId: string,
-  catalog: FormationCatalog,
+function lastByPrefix(
+  recordedCache: Map<string, ProjectedFormationBundle>,
+  allCache: Map<string, ProjectedFormationBundle>,
+  prefix: string,
 ): ProjectedFormationBundle | undefined {
-  const prefix = `${civ}|${age}|${routeId}|`;
-  const recorded = lastRouteCacheFor(catalog).get(prefix);
+  const recorded = recordedCache.get(prefix);
   if (recorded) return recorded;
   let last: ProjectedFormationBundle | undefined;
-  for (const [key, bundle] of civCacheFor(catalog)) {
-    if (key.startsWith(prefix)) last = bundle;
-  }
+  for (const [key, bundle] of allCache) if (key.startsWith(prefix)) last = bundle;
   return last;
 }
 
-export function getLastCachedAgeBundle(civ: string, age: number, catalog: FormationCatalog): ProjectedFormationBundle | undefined {
-  const prefix = `${civ}|${age}|`;
-  const recorded = lastAgeCacheFor(catalog).get(prefix);
-  if (recorded) return recorded;
-  let last: ProjectedFormationBundle | undefined;
-  for (const [key, bundle] of civCacheFor(catalog)) {
-    if (key.startsWith(prefix)) last = bundle;
-  }
-  return last;
-}
+export const getLastCachedRouteBundle = (civ: string, age: number, routeId: string, catalog: FormationCatalog) =>
+  lastByPrefix(lastRouteCacheFor(catalog), civCacheFor(catalog), `${civ}|${age}|${routeId}|`);
+
+export const getLastCachedAgeBundle = (civ: string, age: number, catalog: FormationCatalog) =>
+  lastByPrefix(lastAgeCacheFor(catalog), civCacheFor(catalog), `${civ}|${age}|`);
 
 export function clearCachedProjectedRoutes(civ: string, catalog: FormationCatalog): void {
-  const cache = civCacheFor(catalog);
-  for (const key of [...cache.keys()]) if (key.startsWith(`${civ}|`)) cache.delete(key);
-  const lastCache = lastRouteCacheFor(catalog);
-  for (const key of [...lastCache.keys()]) if (key.startsWith(`${civ}|`)) lastCache.delete(key);
-  const ageCache = lastAgeCacheFor(catalog);
-  for (const key of [...ageCache.keys()]) if (key.startsWith(`${civ}|`)) ageCache.delete(key);
+  const prefix = `${civ}|`;
+  for (const cache of [civCacheFor(catalog), lastRouteCacheFor(catalog), lastAgeCacheFor(catalog)]) {
+    for (const key of [...cache.keys()]) if (key.startsWith(prefix)) cache.delete(key);
+  }
 }
 
 export async function projectFormationBundleCached(
@@ -159,23 +107,14 @@ export async function projectFormationBundleCached(
   route: CivFormationRoute,
   pickKey: string,
   rawPick: string | null,
-  options: {
-    readonly batchKey?: string;
-    readonly queueKey?: string;
-    readonly batchQuery?: FormationBatchQuery;
-    readonly queueQuery?: FormationQueueQuery;
-  },
+  options: { readonly batchKey?: string; readonly queueKey?: string; readonly batchQuery?: FormationBatchQuery; readonly queueQuery?: FormationQueueQuery },
   catalog: FormationCatalog,
 ): Promise<ProjectedFormationBundle> {
   const cache = civCacheFor(catalog);
   const key = formationProjectionKey(civ, route.age, route.id, pickKey, options.batchKey ?? '', options.queueKey ?? '');
   const cached = cache.get(key);
   if (cached) return cached;
-  const bundle = await mod.projectFormationBundle(civ, route, catalog, {
-    pick: rawPick,
-    batchQuery: options.batchQuery,
-    queueQuery: options.queueQuery,
-  });
+  const bundle = await mod.projectFormationBundle(civ, route, catalog, { pick: rawPick, batchQuery: options.batchQuery, queueQuery: options.queueQuery });
   if (!bundle) throw new Error('formation pick rejected');
   cache.set(key, bundle);
   return bundle;
@@ -190,15 +129,13 @@ export function findFirstImperialTierTarget(
   for (const route of routes) {
     if (route.age !== 4 || route.candidate === true) continue;
     const count = Math.max(1, route.units.choices?.length ?? 0);
-    for (let choiceIndex = 0; choiceIndex < count; choiceIndex += 1) {
-      const optionTier = route.choiceGoldTiers?.[choiceIndex] ?? route.goldTier;
-      if (optionTier !== tierId) continue;
-      const group = route.units.choices?.[choiceIndex];
-      const unitIds = new Set([...route.units.core, ...(group ?? [])]);
+    for (let i = 0; i < count; i += 1) {
+      if ((route.choiceGoldTiers?.[i] ?? route.goldTier) !== tierId) continue;
+      const group = route.units.choices?.[i];
       return {
         routeId: route.id,
-        pick: choiceIndex > 0 && group ? group.join('.') : '',
-        minTotal: unitIds.size,
+        pick: i > 0 && group ? group.join('.') : '',
+        minTotal: new Set([...route.units.core, ...(group ?? [])]).size,
       };
     }
   }

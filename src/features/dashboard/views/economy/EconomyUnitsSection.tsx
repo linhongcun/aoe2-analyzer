@@ -9,14 +9,14 @@ import {
   type DiscountMetric,
   type EconomyContext,
 } from '../../../../domain/dashboardEconomyUnits';
+import { AGE_ZH } from '../../../../domain/ratings';
 import { buildAgeOptions } from '../../../../shared/ui/AgePicker';
-import { DashboardAgeSegmented, DashboardSegmented } from '../../components/DashboardPrimitives';
 import { CivIcon, TechIcon, UnitIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
-import { AGE_ZH } from '../../../../domain/ratings';
-import { EconomyCard, EconomyRankingList, EconomySection, CostParts, CivChipLink, Num, fmtPct } from './economyShared';
+import { DashboardAgeSegmented, DashboardSegmented } from '../../components/DashboardPrimitives';
 import { DashboardRankBar } from '../../components/DashboardRankBar';
 import { useDashboardEntryState } from '../../components/useDashboardFocus';
+import { ActionLinks, CivChipLink, CostParts, EconomyCard, EconomyRankingList, EconomySection, fmtPct, MeterRows, Num } from './economyShared';
 
 export default function EconomySectionA({
   ctx,
@@ -34,110 +34,58 @@ export default function EconomySectionA({
   const filterKey = `${String(age)}|${metric}`;
   const [expandedMap, setExpandedMap] = useDashboardEntryState<Record<string, boolean>>('economy.discounts.expanded', {});
   const expanded = expandedMap[filterKey] === true;
-  const setExpanded = (next: boolean | ((current: boolean) => boolean)) =>
-    setExpandedMap((current) => ({ ...current, [filterKey]: typeof next === 'function' ? next(expanded) : next }));
+  const setExpanded = (next: boolean | ((cur: boolean) => boolean)) =>
+    setExpandedMap((cur) => ({ ...cur, [filterKey]: typeof next === 'function' ? next(expanded) : next }));
   const discounts = useMemo(() => computeUnitCostDiscounts(ctx, age, metric), [ctx, age, metric]);
+
   return (
     <EconomySection
       id="dash-econ-resources"
       kicker="A · RESOURCE COST"
       title="无粮兵、免金科技与造价折扣"
-      desc={<>汇总不花食物的兵种、能让金兵变免金的科技，以及省钱最多的单位折扣；折扣按精确折后价排序，展示价与游戏内取整一致。</>}
+      desc="汇总不花食物的兵种、能让金兵变免金的科技，以及省钱最多的单位折扣；折扣按精确折后价排序，展示价与游戏内取整一致。"
     >
       <div className="econ-subhead">
-        <h3>
-          <Icon name="sword" />
-          <span className="econ-heading-text">A1 3 条不花食物的兵线</span>
-        </h3>
-        <p>
-          造价为 <Num>0</Num> 食物，仍需木材与黄金（不含舰船、攻城武器与贸易单位）。
-        </p>
+        <h3><Icon name="sword" /><span className="econ-heading-text">A1 3 条不花食物的兵线</span></h3>
+        <p>造价为 <Num>0</Num> 食物，仍需木材与黄金（不含舰船、攻城武器与贸易单位）。</p>
       </div>
       <div className="econ-a1-grid ds-grid-2">
         {foodFree.map((line) => (
-          <EconomyCard
-            key={line.unit.id}
-            className="econ-a1-card"
-            icon={<UnitIcon u={line.unit} />}
-            title={`${line.unit.zh}${line.elite ? ` / ${line.elite.zh}` : ''}`}
-          >
-            <div className="econ-meter-row">
-              <span>造价</span>
-              <CostParts cost={line.cost} />
-            </div>
-            <div className="econ-meter-row">
-              <span>训练建筑</span>
-              <strong>{line.buildingName}</strong>
-            </div>
-            <div className="econ-meter-row">
-              <span>覆盖</span>
-              <strong className="econ-accent">
-                <Num>{line.civCount} 文明</Num>
-              </strong>
-            </div>
+          <EconomyCard key={line.unit.id} className="econ-a1-card" icon={<UnitIcon u={line.unit} />} title={`${line.unit.zh}${line.elite ? ` / ${line.elite.zh}` : ''}`}>
+            <MeterRows
+              rows={[
+                { label: '造价', value: <CostParts cost={line.cost} /> },
+                { label: '训练建筑', value: <strong>{line.buildingName}</strong> },
+                { label: '覆盖', value: <strong className="econ-accent"><Num>{line.civCount} 文明</Num></strong> },
+              ]}
+            />
             <div className="econ-chip-list ds-wrap">
-              {line.civEns.map((en) => (
-                <CivChipLink key={en} en={en} zh={civByEn(en)?.zh ?? en} />
-              ))}
+              {line.civEns.map((en) => <CivChipLink key={en} en={en} zh={civByEn(en)?.zh ?? en} />)}
             </div>
-            {line.weaponFormIds.length > 0 && (
-              <p className="econ-inline-note ds-inset ds-text2-xs">双形态兵种：默认远程形态，普通与精锐均可主动切换近战形态。</p>
-            )}
-            <div className="econ-actions ds-wrap">
-              <Link to={line.unitHref}>单位详情</Link>
-              <Link to={line.productionHref}>生产验算</Link>
-              <Link to={line.techTreeHref}>科技树</Link>
-            </div>
+            {line.weaponFormIds.length > 0 && <p className="econ-inline-note ds-inset ds-text2-xs">双形态兵种：默认远程形态，普通与精锐均可主动切换近战形态。</p>}
+            <ActionLinks links={[{ to: line.unitHref, label: '单位详情' }, { to: line.productionHref, label: '生产验算' }, { to: line.techTreeHref, label: '科技树' }]} />
           </EconomyCard>
         ))}
       </div>
 
       <div id="dash-econ-a2" className="econ-subhead">
-        <h3>
-          <Icon name="sparkles" />
-          <span className="econ-heading-text">A2 4 项免金转化科技</span>
-        </h3>
+        <h3><Icon name="sparkles" /><span className="econ-heading-text">A2 4 项免金转化科技</span></h3>
         <p>研究费与转化后的训练价分开标明，点击可去生产计算器查持续出兵所需村民数。</p>
       </div>
       <div className="econ-a2-grid ds-grid-2">
         {conversions.map((entry) => (
-          <EconomyCard
-            key={`${entry.tech.id}-${entry.civ}`}
-            className={entry.supportOnly ? 'econ-a2-card econ-warning-card' : 'econ-a2-card'}
-            icon={<TechIcon t={entry.tech} />}
-            title={entry.tech.zh}
-          >
-            <div className="econ-meter-row">
-              <span>文明 / 研究</span>
-              <strong>
-                {entry.civZh} · <CostParts cost={entry.researchCost} /> · <Num>{entry.researchTime} 秒</Num>
-              </strong>
-            </div>
-            <div className="econ-meter-row">
-              <span>转化单位</span>
-              <strong>{entry.convertedUnits.map((item) => item.unit.zh).join('、')}</strong>
-            </div>
-            <div className="econ-meter-row">
-              <span>原训练价</span>
-              <CostParts cost={entry.beforeCost} strike />
-            </div>
-            <div className="econ-meter-row">
-              <span>研发后</span>
-              <strong className="econ-good">
-                <CostParts cost={entry.afterCost} zeroKeys={['Gold']} />
-              </strong>
-            </div>
-            <div className="econ-meter-row">
-              <span>持续训练门槛</span>
-              <strong>
-                <Num>{entry.beforeVillagers} 村民</Num> 至 <Num>{entry.afterVillagers} 村民</Num>
-              </strong>
-            </div>
+          <EconomyCard key={`${entry.tech.id}-${entry.civ}`} className={entry.supportOnly ? 'econ-a2-card econ-warning-card' : 'econ-a2-card'} icon={<TechIcon t={entry.tech} />} title={entry.tech.zh}>
+            <MeterRows
+              rows={[
+                { label: '文明 / 研究', value: <strong>{entry.civZh} · <CostParts cost={entry.researchCost} /> · <Num>{entry.researchTime} 秒</Num></strong> },
+                { label: '转化单位', value: <strong>{entry.convertedUnits.map((i) => i.unit.zh).join('、')}</strong> },
+                { label: '原训练价', value: <CostParts cost={entry.beforeCost} strike /> },
+                { label: '研发后', value: <strong className="econ-good"><CostParts cost={entry.afterCost} zeroKeys={['Gold']} /></strong> },
+                { label: '持续训练门槛', value: <strong><Num>{entry.beforeVillagers} 村民</Num> 至 <Num>{entry.afterVillagers} 村民</Num></strong> },
+              ]}
+            />
             {entry.supportOnly && <p className="econ-warning-note ds-tone-warn">僧侣/支援类转化，不按正面爆兵口径解读。</p>}
-            <div className="econ-actions ds-wrap">
-              <Link to={entry.productionHref}>生产验算</Link>
-              <Link to={entry.techHref}>科技详情</Link>
-            </div>
+            <ActionLinks links={[{ to: entry.productionHref, label: '生产验算' }, { to: entry.techHref, label: '科技详情' }]} />
           </EconomyCard>
         ))}
       </div>
@@ -145,31 +93,21 @@ export default function EconomySectionA({
       <div className="dash-rank-scope" data-dash-rank-scope data-rank-expanded={expanded ? 'true' : undefined}>
         <div className="econ-subhead econ-subhead-controls">
           <div>
-            <h3>
-              <Icon name="filter" />
-              <span className="econ-heading-text">A3 造价省最多的单位</span>
-            </h3>
-            <p>
-              <Num>{discounts.totalGroups} 组</Num> 文明加成；研究费折扣单独提示，不混入单位造价榜。
-            </p>
+            <h3><Icon name="filter" /><span className="econ-heading-text">A3 造价省最多的单位</span></h3>
+            <p><Num>{discounts.totalGroups} 组</Num> 文明加成；研究费折扣单独提示，不混入单位造价榜。</p>
           </div>
           <div className="econ-controls ds-wrap">
             <DashboardAgeSegmented
               label="时代"
               value={String(age)}
-              onChange={(v) => {
-                onFilterChange(v === 'all' ? 'all' : (Number(v) as 2 | 3 | 4), metric);
-              }}
+              onChange={(v) => onFilterChange(v === 'all' ? 'all' : (Number(v) as 2 | 3 | 4), metric)}
               options={[{ value: 'all', label: '全时代最高' }, ...buildAgeOptions([2, 3, 4], { short: true })]}
             />
             <DashboardSegmented<DiscountMetric>
               label="算法"
               value={metric}
               onChange={(v) => onFilterChange(age, v)}
-              options={[
-                { value: 'total', label: '总资源最省' },
-                { value: 'single', label: '单项资源最省' },
-              ]}
+              options={[{ value: 'total', label: '总资源最省' }, { value: 'single', label: '单项资源最省' }]}
             />
           </div>
         </div>
@@ -188,37 +126,25 @@ export default function EconomySectionA({
           expanded={expanded}
           onToggle={() => setExpanded((v) => !v)}
           totalUnitLabel="组"
-          renderRow={(ranked) => {
-            const row = ranked.item;
-            return (
-              <div className="econ-discount-row">
-                <span className="econ-civ-label ds-row-sm">
-                  <CivIcon c={{ en: row.civ, zh: row.civZh } as never} />
-                  {row.civZh}
-                </span>
-                <span className="econ-unit-label ds-row-sm">
-                  <UnitIcon u={row.representativeUnit} />
-                  {row.representativeUnit.zh}
-                  <em>
-                    {AGE_ZH[row.age]}峰值 · <Num>{row.unitCount} 单位</Num>
-                  </em>
-                </span>
-                <strong className="econ-accent">
-                  <Num>{fmtPct(metric === 'total' ? row.totalPct : row.singlePct)}</Num>
-                </strong>
-                <span className="econ-cost-delta ds-row-wrap ds-text2-xs">
-                  <CostParts cost={row.baseCost} strike /> <span aria-hidden="true">至</span> <CostParts cost={row.effectiveCost} />
-                </span>
-                <span className="econ-nominal ds-muted-xs">
-                  名义 {row.appliedPcts.map((pct) => `-${pct}%`).join(' + ')}；{row.nominalText}
-                </span>
-                <span className="econ-row-actions ds-inline-wrap">
-                  <Link to={row.productionHref}>生产验算</Link>
-                  <Link to={row.unitHref}>单位详情</Link>
-                </span>
-              </div>
-            );
-          }}
+          renderRow={({ item: row }) => (
+            <div className="econ-discount-row">
+              <span className="econ-civ-label ds-row-sm"><CivIcon c={{ en: row.civ, zh: row.civZh } as never} />{row.civZh}</span>
+              <span className="econ-unit-label ds-row-sm">
+                <UnitIcon u={row.representativeUnit} />
+                {row.representativeUnit.zh}
+                <em>{AGE_ZH[row.age]}峰值 · <Num>{row.unitCount} 单位</Num></em>
+              </span>
+              <strong className="econ-accent"><Num>{fmtPct(metric === 'total' ? row.totalPct : row.singlePct)}</Num></strong>
+              <span className="econ-cost-delta ds-row-wrap ds-text2-xs">
+                <CostParts cost={row.baseCost} strike /> <span aria-hidden="true">至</span> <CostParts cost={row.effectiveCost} />
+              </span>
+              <span className="econ-nominal ds-muted-xs">名义 {row.appliedPcts.map((p) => `-${p}%`).join(' + ')}；{row.nominalText}</span>
+              <span className="econ-row-actions ds-inline-wrap">
+                <Link to={row.productionHref}>生产验算</Link>
+                <Link to={row.unitHref}>单位详情</Link>
+              </span>
+            </div>
+          )}
         />
       </div>
       <p className="econ-footnote ds-inset ds-text2-xs">
