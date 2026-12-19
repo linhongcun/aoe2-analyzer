@@ -1,9 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import type {
-  CivFormationRoute,
-  FormalLineupOption,
-  FormationCatalog,
-} from '../../../domain/civFormations';
+import type { CivFormationRoute, FormalLineupOption, FormationCatalog } from '../../../domain/civFormations';
 import { describeBatchFormationActions } from '../logic/formationActions';
 import type { ProjectedFormationBundle } from '../logic/formationsLoader';
 import type { useFormationGoldSlider } from '../logic/useFormationGoldSlider';
@@ -14,9 +10,6 @@ import { FormationGoldSlider } from './FormationGoldSlider';
 import { FormationLineupCard, type RememberEntityFn } from './FormationLineupCard';
 import { FormationLineupModal } from './FormationLineupModal';
 import { FormationProductionModal } from './FormationProductionModal';
-
-type BatchControls = ReturnType<typeof useFormationsBatchControls>;
-type GoldSliderControls = ReturnType<typeof useFormationGoldSlider>;
 
 interface FormationRoutePanelProps {
   readonly civ: string;
@@ -29,8 +22,8 @@ interface FormationRoutePanelProps {
   readonly preserveMinHeight?: number;
   readonly projectionPending: boolean;
   readonly detailsOpen: boolean;
-  readonly batchControls: BatchControls;
-  readonly goldSlider: GoldSliderControls;
+  readonly batchControls: ReturnType<typeof useFormationsBatchControls>;
+  readonly goldSlider: ReturnType<typeof useFormationGoldSlider>;
   readonly onDetailsOpenChange: (open: boolean) => void;
   readonly onSelectLineupOption: (option: FormalLineupOption) => void;
   readonly onOpenCandidate: (routeId: string) => void;
@@ -40,24 +33,9 @@ interface FormationRoutePanelProps {
 }
 
 export function FormationRoutePanel({
-  civ,
-  civZh,
-  route,
-  bundle,
-  candidateRoutes,
-  catalog,
-  stateContent,
-  preserveMinHeight,
-  projectionPending,
-  detailsOpen,
-  batchControls,
-  goldSlider,
-  onDetailsOpenChange,
-  onSelectLineupOption,
-  onOpenCandidate,
-  onBackToFormal,
-  onNavigateTool,
-  onEntityClick,
+  civ, civZh, route, bundle, candidateRoutes, catalog, stateContent, preserveMinHeight,
+  projectionPending, detailsOpen, batchControls, goldSlider,
+  onDetailsOpenChange, onSelectLineupOption, onOpenCandidate, onBackToFormal, onNavigateTool, onEntityClick,
 }: FormationRoutePanelProps) {
   const altTriggerRef = useRef<HTMLButtonElement>(null);
   const [altModalOpen, setAltModalOpen] = useState(false);
@@ -68,15 +46,8 @@ export function FormationRoutePanel({
   const isImperial = route.age === 4 && goldTiers !== null;
   const isPreviewing = goldSlider.isDragging || Boolean(goldSlider.previewBundle);
   const controlsDisabled = Boolean(projectionPending || batchControls.hasLocalDraftError);
-  const toolsDisabled = Boolean(
-    controlsDisabled ||
-      isPreviewing ||
-      visibleBundle?.batch.evaluation.linkError ||
-      visibleBundle?.batch.evaluation.inPlaceError,
-  );
-  const activeTierLabel = goldTiers?.activeTierId
-    ? (goldTiers.availableSlots.find((s) => s.tierId === goldTiers.activeTierId)?.label ?? null)
-    : null;
+  const toolsDisabled = Boolean(controlsDisabled || isPreviewing || visibleBundle?.batch.evaluation.linkError || visibleBundle?.batch.evaluation.inPlaceError);
+  const activeTierLabel = goldTiers?.activeTierId ? (goldTiers.availableSlots.find((s) => s.tierId === goldTiers.activeTierId)?.label ?? null) : null;
 
   return (
     <div
@@ -103,7 +74,6 @@ export function FormationRoutePanel({
             onBackToFormal={onBackToFormal}
             onEntityClick={onEntityClick}
           />
-
           {isImperial && goldTiers && (
             <FormationGoldSlider
               goldTiers={goldTiers}
@@ -124,7 +94,6 @@ export function FormationRoutePanel({
               onSelectTick={goldSlider.onSelectTick}
             />
           )}
-
           <FormationCostPanel
             evaluation={visibleBundle.batch.evaluation}
             actions={actions}
@@ -139,7 +108,6 @@ export function FormationRoutePanel({
             onToggleUnlockTech={batchControls.handleToggleUnlockTech}
             onToggleCostTech={batchControls.handleToggleCostTech}
           />
-
           <FormationDetailsDrawer
             civ={civ}
             view={visibleBundle.view}
@@ -152,7 +120,6 @@ export function FormationRoutePanel({
             onNavigateTool={onNavigateTool}
             onEntityClick={onEntityClick}
           />
-
           <FormationLineupModal
             open={altModalOpen && !isPreviewing}
             civZh={civZh}
@@ -162,12 +129,8 @@ export function FormationRoutePanel({
             catalog={catalog}
             triggerRef={altTriggerRef}
             onClose={() => setAltModalOpen(false)}
-            onSelect={(option) => {
-              setAltModalOpen(false);
-              onSelectLineupOption(option);
-            }}
+            onSelect={(option) => { setAltModalOpen(false); onSelectLineupOption(option); }}
           />
-
           {bundle && (
             <FormationProductionModal
               open={batchControls.productionModalOpen}
@@ -176,17 +139,12 @@ export function FormationRoutePanel({
               catalog={catalog}
               onClose={() => {
                 batchControls.setProductionModalOpen(false);
-                requestAnimationFrame(() => {
-                  document.getElementById('fm-production-confirm')?.focus({ preventScroll: true });
-                });
+                requestAnimationFrame(() => document.getElementById('fm-production-confirm')?.focus({ preventScroll: true }));
               }}
               onConfirm={batchControls.handleConfirmProduction}
             />
           )}
-
-          <p className="sr-only" role="status" aria-live="polite" data-testid="fm-batch-announcement">
-            {batchControls.batchAnnouncement}
-          </p>
+          <p className="sr-only" role="status" aria-live="polite" data-testid="fm-batch-announcement">{batchControls.batchAnnouncement}</p>
         </div>
       ) : null}
     </div>

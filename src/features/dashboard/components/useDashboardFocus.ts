@@ -1,201 +1,140 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
-function visible(element: HTMLElement): boolean {
-  return element.getClientRects().length > 0 && element.getBoundingClientRect().height > 0;
-}
+const visible = (el: HTMLElement) => el.getClientRects().length > 0 && el.getBoundingClientRect().height > 0;
+const topbarBottom = () => document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+const rankScope = (el: HTMLElement) => el.closest<HTMLElement>('[data-dash-rank-scope]') ?? el;
+const visibleRows = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll<HTMLElement>('li[data-en], tbody tr[data-en], [data-dash-row], li.ceil-dom-row, li.ceil-range-row, li.ceil-early-card')).filter(
+    (r) => visible(r) && !r.classList.contains('dash-evidence-row') && !r.classList.contains('econ-baseline-row'),
+  );
 
-function visibleRows(container: HTMLElement): HTMLElement[] {
-  return Array.from(
-    container.querySelectorAll<HTMLElement>('li[data-en], tbody tr[data-en], [data-dash-row], li.ceil-dom-row, li.ceil-range-row, li.ceil-early-card'),
-  ).filter((row) => visible(row) && !row.classList.contains('dash-evidence-row') && !row.classList.contains('econ-baseline-row'));
-}
-
-function topbarBottom(): number {
-  return document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-}
-
-function dashboardRankScope(container: HTMLElement): HTMLElement {
-  return container.closest<HTMLElement>('[data-dash-rank-scope]') ?? container;
-}
-
-function rankContextHeight(element: HTMLElement): number {
-  if (element.closest('[data-dash-rank-bar]')) return 0;
-  const scope = element.closest<HTMLElement>('[data-dash-rank-scope][data-rank-expanded="true"]');
-  const bar = scope?.querySelector<HTMLElement>('[data-dash-rank-bar]');
+function rankContextHeight(el: HTMLElement): number {
+  if (el.closest('[data-dash-rank-bar]')) return 0;
+  const bar = el.closest<HTMLElement>('[data-dash-rank-scope][data-rank-expanded="true"]')?.querySelector<HTMLElement>('[data-dash-rank-bar]');
   return bar && visible(bar) ? bar.getBoundingClientRect().height : 0;
 }
 
-function stickyTableHeadHeight(element: HTMLElement): number {
-  if (element.closest('thead')) return 0;
-  const wrap = element.closest<HTMLElement>('[data-dash-sticky-table]');
-  const cell = wrap?.querySelector<HTMLElement>('thead th');
-  if (!wrap || !cell || window.getComputedStyle(cell).position !== 'sticky') return 0;
-  return cell.closest('thead')?.getBoundingClientRect().height ?? 0;
+function stickyTableHeadHeight(el: HTMLElement): number {
+  if (el.closest('thead')) return 0;
+  const cell = el.closest<HTMLElement>('[data-dash-sticky-table]')?.querySelector<HTMLElement>('thead th');
+  return cell && window.getComputedStyle(cell).position === 'sticky' ? (cell.closest('thead')?.getBoundingClientRect().height ?? 0) : 0;
 }
 
-function withinActiveStickyLayer(element: HTMLElement): boolean {
-  if (element.closest('[data-dash-rank-bar]')) return true;
-  const header = element.closest('th');
-  return Boolean(header && header.closest('[data-dash-sticky-table]') && window.getComputedStyle(header).position === 'sticky');
+function withinActiveStickyLayer(el: HTMLElement): boolean {
+  if (el.closest('[data-dash-rank-bar]')) return true;
+  const th = el.closest('th');
+  return Boolean(th?.closest('[data-dash-sticky-table]') && window.getComputedStyle(th).position === 'sticky');
 }
 
-let dashboardFocusIntentSerial = 0;
+let focusIntentSerial = 0;
+const nextIntent = () => ++focusIntentSerial;
+const isCurrentIntent = (token: number) => token === focusIntentSerial;
 
-function nextDashboardFocusIntent(): number {
-  dashboardFocusIntentSerial += 1;
-  return dashboardFocusIntentSerial;
-}
-
-function dashboardFocusIntentCurrent(token: number): boolean {
-  return token === dashboardFocusIntentSerial;
-}
-
-function ensureUnobscured(element: HTMLElement): void {
-  const edgeMargin = withinActiveStickyLayer(element) ? 0 : 12;
-  const safeTop = topbarBottom() + edgeMargin + rankContextHeight(element) + stickyTableHeadHeight(element);
-  const rect = element.getBoundingClientRect();
+export function ensureDashboardElementUnobscured(el: HTMLElement): void {
+  const safeTop = topbarBottom() + (withinActiveStickyLayer(el) ? 0 : 12) + rankContextHeight(el) + stickyTableHeadHeight(el);
+  const rect = el.getBoundingClientRect();
   if (rect.top < safeTop) window.scrollBy(0, rect.top - safeTop);
   else if (rect.bottom > window.innerHeight - 12) window.scrollBy(0, rect.bottom - window.innerHeight + 12);
 }
 
-/** Reveals a dashboard focus target below the active sticky context and table-header layers. */
-export function ensureDashboardElementUnobscured(element: HTMLElement): void {
-  ensureUnobscured(element);
+function focusHeadingTarget(el: HTMLElement | null): void {
+  if (!el) return;
+  if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+  el.focus({ preventScroll: true });
+  ensureDashboardElementUnobscured(el);
 }
 
 function cloneEntryValue<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => cloneEntryValue(item)) as T;
-  if (value && typeof value === 'object') {
-    if (value instanceof Date || value instanceof RegExp) return value;
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, cloneEntryValue(item)])) as T;
+  if (value && typeof value === 'object' && !(value instanceof Date) && !(value instanceof RegExp)) {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, cloneEntryValue(v)])) as T;
   }
   return value;
 }
 
-type DashboardEntryBucket = Map<string, unknown>;
-const dashboardEntryStates = new Map<string, DashboardEntryBucket>();
-let lastDashboardEntryKey: string | null = null;
+const entryStates = new Map<string, Map<string, unknown>>();
+let lastEntryKey: string | null = null;
 
-function entryBucket(locationKey: string, navigationType: string, inheritUiState: boolean, resetEntryKeys: readonly string[]): DashboardEntryBucket {
-  if (locationKey !== lastDashboardEntryKey) {
-    const previousKey = lastDashboardEntryKey;
-    if (
-      (navigationType === 'PUSH' || navigationType === 'REPLACE') &&
-      inheritUiState &&
-      previousKey &&
-      dashboardEntryStates.has(previousKey) &&
-      !dashboardEntryStates.has(locationKey)
-    ) {
+function entryBucket(locationKey: string, navType: string, inherit: boolean, resetKeys: readonly string[]): Map<string, unknown> {
+  if (locationKey !== lastEntryKey) {
+    const prevKey = lastEntryKey;
+    if ((navType === 'PUSH' || navType === 'REPLACE') && inherit && prevKey && entryStates.has(prevKey) && !entryStates.has(locationKey)) {
+      const skipped = new Set(resetKeys);
       const inherited = new Map<string, unknown>();
-      const skipped = new Set(resetEntryKeys);
-      for (const [key, value] of dashboardEntryStates.get(previousKey!)!) {
-        if (!skipped.has(key)) inherited.set(key, cloneEntryValue(value));
-      }
-      dashboardEntryStates.set(locationKey, inherited);
+      for (const [k, v] of entryStates.get(prevKey)!) if (!skipped.has(k)) inherited.set(k, cloneEntryValue(v));
+      entryStates.set(locationKey, inherited);
     }
-    lastDashboardEntryKey = locationKey;
+    lastEntryKey = locationKey;
   }
-  let bucket = dashboardEntryStates.get(locationKey);
+  let bucket = entryStates.get(locationKey);
   if (!bucket) {
     bucket = new Map();
-    dashboardEntryStates.set(locationKey, bucket);
+    entryStates.set(locationKey, bucket);
   }
-  if (dashboardEntryStates.size > 80) {
-    const excess = dashboardEntryStates.size - 80;
-    for (const key of dashboardEntryStates.keys()) {
-      if (key === locationKey) continue;
-      dashboardEntryStates.delete(key);
-      if (dashboardEntryStates.size <= 80 || excess <= 0) break;
+  if (entryStates.size > 80) {
+    for (const k of entryStates.keys()) {
+      if (k === locationKey) continue;
+      entryStates.delete(k);
+      if (entryStates.size <= 80) break;
     }
   }
   return bucket;
 }
 
 /** Stores transient dashboard UI state by the exact history entry key. */
-export function useDashboardEntryState<T>(key: string, initialValue: T): readonly [T, (next: T | ((current: T) => T)) => void, () => void] {
+export function useDashboardEntryState<T>(key: string, initialValue: T): readonly [T, (next: T | ((cur: T) => T)) => void, () => void] {
   const location = useLocation();
-  const navigationType = useNavigationType();
-  const locationState = typeof location.state === 'object' && location.state !== null ? (location.state as Record<string, unknown>) : null;
-  const inheritUiState = locationState?.dashboardStateMutation === true;
-  const resetState = locationState?.dashboardResetEntryKeys;
-  const resetEntryKeys = Array.isArray(resetState) ? resetState.filter((key): key is string => typeof key === 'string') : [];
-  const bucket = entryBucket(location.key, navigationType, inheritUiState, resetEntryKeys);
-  const [, forceRender] = useReducer((value: number) => value + 1, 0);
+  const navType = useNavigationType();
+  const st = typeof location.state === 'object' && location.state !== null ? (location.state as Record<string, unknown>) : null;
+  const resetKeys = Array.isArray(st?.dashboardResetEntryKeys) ? st.dashboardResetEntryKeys.filter((k): k is string => typeof k === 'string') : [];
+  const bucket = entryBucket(location.key, navType, st?.dashboardStateMutation === true, resetKeys);
+  const [, bump] = useReducer((v: number) => v + 1, 0);
   const value = bucket.has(key) ? (bucket.get(key) as T) : initialValue;
-  const setValue = (next: T | ((current: T) => T)) => {
-    const current = bucket.has(key) ? (bucket.get(key) as T) : initialValue;
-    const resolved = typeof next === 'function' ? (next as (current: T) => T)(current) : next;
-    bucket.set(key, resolved);
-    forceRender();
+  const setValue = (next: T | ((cur: T) => T)) => {
+    const cur = bucket.has(key) ? (bucket.get(key) as T) : initialValue;
+    bucket.set(key, typeof next === 'function' ? (next as (cur: T) => T)(cur) : next);
+    bump();
   };
-  const resetValue = () => {
-    bucket.delete(key);
-    forceRender();
-  };
-  return [value, setValue, resetValue] as const;
+  return [value, setValue, () => { bucket.delete(key); bump(); }] as const;
 }
 
-interface DashboardReturnSnapshot {
-  readonly key: string;
-  readonly sectionId: string;
-  readonly href: string;
-  readonly scrollY: number;
-}
-
-const returnSnapshots = new Map<string, DashboardReturnSnapshot>();
+interface ReturnSnapshot { readonly key: string; readonly sectionId: string; readonly href: string; readonly scrollY: number; }
+const returnSnapshots = new Map<string, ReturnSnapshot>();
 
 function routeFromHref(rawHref: string): string | null {
-  const hashIndex = rawHref.indexOf('#');
-  if (hashIndex >= 0) {
-    const route = rawHref.slice(hashIndex + 1);
-    return route.startsWith('/') ? route : null;
-  }
-  return rawHref.startsWith('/') ? rawHref : null;
+  const idx = rawHref.indexOf('#');
+  const route = idx >= 0 ? rawHref.slice(idx + 1) : rawHref;
+  return route.startsWith('/') ? route : null;
 }
 
-function dashboardSectionId(anchor: HTMLAnchorElement): string {
-  return (
-    anchor.closest<HTMLElement>('section[id]')?.id ??
-    anchor.closest<HTMLElement>('[data-dashboard-section]')?.getAttribute('data-dashboard-section') ??
-    'dashboard'
-  );
-}
-
-function normalizedText(element: HTMLElement): string {
-  return (element.textContent ?? '').replace(/\s+/g, ' ').trim();
-}
+const sectionIdOf = (a: HTMLAnchorElement) =>
+  a.closest<HTMLElement>('section[id]')?.id ?? a.closest<HTMLElement>('[data-dashboard-section]')?.getAttribute('data-dashboard-section') ?? 'dashboard';
+const normText = (el: HTMLElement) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 export function dashboardReturnKeyForAnchor(anchor: HTMLAnchorElement): string {
   const explicit = anchor.getAttribute('data-dash-return-key') ?? anchor.getAttribute('data-dash-civ-key');
   if (explicit) return explicit;
-  const scoped = anchor.closest<HTMLElement>('[data-dash-return-scope]')?.getAttribute('data-dash-return-scope');
-  const sectionId = dashboardSectionId(anchor);
+  const sectionId = sectionIdOf(anchor);
   const href = routeFromHref(anchor.getAttribute('href') ?? '') ?? '';
-  if (scoped) return `${sectionId}|${scoped}|${normalizedText(anchor)}|${href}`;
-  const context = anchor.closest<HTMLElement>('[data-en], [data-team-civ], [data-breakpoint-id], [data-mechanism-id], tr, li, article');
-  const contextKey = context ? normalizedText(context).slice(0, 240) : normalizedText(anchor);
-  return `${sectionId}|${contextKey}|${normalizedText(anchor)}|${href}`;
+  const scoped = anchor.closest<HTMLElement>('[data-dash-return-scope]')?.getAttribute('data-dash-return-scope');
+  if (scoped) return `${sectionId}|${scoped}|${normText(anchor)}|${href}`;
+  const ctx = anchor.closest<HTMLElement>('[data-en], [data-team-civ], [data-breakpoint-id], [data-mechanism-id], tr, li, article');
+  return `${sectionId}|${ctx ? normText(ctx).slice(0, 240) : normText(anchor)}|${normText(anchor)}|${href}`;
 }
 
-/** Captures the stable row/action identity before a same-tab navigation leaves the dashboard. */
+const primaryClick = (e: MouseEvent<HTMLElement>) => !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
 export function useDashboardReturnCapture() {
   const location = useLocation();
   return useCallback(
     (event: MouseEvent<HTMLElement>) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      const anchor = target.closest<HTMLAnchorElement>('a[href]');
+      if (!primaryClick(event) || !(event.target instanceof Element)) return;
+      const anchor = event.target.closest<HTMLAnchorElement>('a[href]');
       if (!anchor || anchor.target === '_blank') return;
       const href = routeFromHref(anchor.getAttribute('href') ?? '');
       if (!href || href === '/dashboard' || href.startsWith('/dashboard?')) return;
-      returnSnapshots.set(location.key, {
-        key: dashboardReturnKeyForAnchor(anchor),
-        sectionId: dashboardSectionId(anchor),
-        href,
-        scrollY: window.scrollY,
-      });
+      returnSnapshots.set(location.key, { key: dashboardReturnKeyForAnchor(anchor), sectionId: sectionIdOf(anchor), href, scrollY: window.scrollY });
       if (returnSnapshots.size > 60) {
         const first = returnSnapshots.keys().next().value;
         if (first) returnSnapshots.delete(first);
@@ -205,26 +144,18 @@ export function useDashboardReturnCapture() {
   );
 }
 
-function findDashboardReturnTarget(snapshot: DashboardReturnSnapshot): HTMLElement | null {
-  const escaped = CSS.escape(snapshot.key);
-  const direct = Array.from(
-    document.querySelectorAll<HTMLElement>(`#dashboard [data-dash-return-key="${escaped}"], #dashboard [data-dash-civ-key="${escaped}"]`),
-  ).find(visible);
-  if (direct) return direct;
-  const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>('#dashboard a[href]'));
-  return anchors.find((anchor) => visible(anchor) && dashboardReturnKeyForAnchor(anchor) === snapshot.key) ?? null;
+function findReturnTarget(snap: ReturnSnapshot): HTMLElement | null {
+  const esc = CSS.escape(snap.key);
+  const direct = Array.from(document.querySelectorAll<HTMLElement>(`#dashboard [data-dash-return-key="${esc}"], #dashboard [data-dash-civ-key="${esc}"]`)).find(visible);
+  return direct ?? Array.from(document.querySelectorAll<HTMLAnchorElement>('#dashboard a[href]')).find((a) => visible(a) && dashboardReturnKeyForAnchor(a) === snap.key) ?? null;
 }
 
-function sectionTitle(sectionId: string): HTMLElement | null {
-  const section = document.getElementById(sectionId);
-  return section?.querySelector<HTMLElement>('h1, h2, h3, [tabindex="-1"]') ?? null;
-}
-
-function bindDashboardUserCancel(cancel: () => void): () => void {
+function bindUserCancel(cancel: () => void): () => void {
+  const opts = { capture: true, passive: true } as const;
   window.addEventListener('keydown', cancel, true);
-  window.addEventListener('wheel', cancel, { capture: true, passive: true });
-  window.addEventListener('touchstart', cancel, { capture: true, passive: true });
-  window.addEventListener('pointerdown', cancel, { capture: true, passive: true });
+  window.addEventListener('wheel', cancel, opts);
+  window.addEventListener('touchstart', cancel, opts);
+  window.addEventListener('pointerdown', cancel, opts);
   return () => {
     window.removeEventListener('keydown', cancel, true);
     window.removeEventListener('wheel', cancel, true);
@@ -233,62 +164,53 @@ function bindDashboardUserCancel(cancel: () => void): () => void {
   };
 }
 
-/** Restores the captured source link after browser Back, without overriding a user who has already taken control. */
 export function useDashboardReturnRestore(activeViewKey: string): string | null {
   const location = useLocation();
-  const navigationType = useNavigationType();
-  const [noticeState, setNoticeState] = useState<{ key: string; message: string } | null>(null);
+  const navType = useNavigationType();
+  const [notice, setNotice] = useState<{ key: string; message: string } | null>(null);
 
   useLayoutEffect(() => {
-    if (navigationType !== 'POP' || location.pathname !== '/dashboard') return;
-    const snapshot = returnSnapshots.get(location.key);
-    if (!snapshot) return;
+    if (navType !== 'POP' || location.pathname !== '/dashboard') return;
+    const snap = returnSnapshots.get(location.key);
+    if (!snap) return;
     let stopped = false;
     let timer = 0;
     let frame = 0;
     const startedAt = Date.now();
-    const unbind = bindDashboardUserCancel(() => {
+    const finish = () => {
       if (stopped) return;
       stopped = true;
-      cleanup();
-    });
-    const cleanup = () => {
       if (timer) window.clearTimeout(timer);
       if (frame) window.cancelAnimationFrame(frame);
       unbind();
     };
-    const finish = () => {
-      stopped = true;
-      cleanup();
-    };
+    const unbind = bindUserCancel(finish);
     const attempt = () => {
       if (stopped) return;
-      const target = findDashboardReturnTarget(snapshot);
+      const target = findReturnTarget(snap);
       if (target) {
-        window.scrollTo(0, snapshot.scrollY);
+        window.scrollTo(0, snap.scrollY);
         target.focus({ preventScroll: true });
-        ensureUnobscured(target);
-        if (Math.abs(window.scrollY - snapshot.scrollY) <= 1) return finish();
-        const settleEnd = Date.now() + 500;
-        const settleScroll = () => {
-          if (stopped || !target.isConnected || document.activeElement !== target || Date.now() >= settleEnd) return finish();
-          window.scrollTo(0, snapshot.scrollY);
-          ensureUnobscured(target);
-          if (Math.abs(window.scrollY - snapshot.scrollY) <= 1) return finish();
-          frame = window.requestAnimationFrame(settleScroll);
+        ensureDashboardElementUnobscured(target);
+        if (Math.abs(window.scrollY - snap.scrollY) <= 1) return finish();
+        const end = Date.now() + 500;
+        const settle = () => {
+          if (stopped || !target.isConnected || document.activeElement !== target || Date.now() >= end) return finish();
+          window.scrollTo(0, snap.scrollY);
+          ensureDashboardElementUnobscured(target);
+          if (Math.abs(window.scrollY - snap.scrollY) <= 1) return finish();
+          frame = window.requestAnimationFrame(settle);
         };
-        frame = window.requestAnimationFrame(settleScroll);
+        frame = window.requestAnimationFrame(settle);
         return;
       }
-      const stillLoading = Boolean(document.querySelector('#dashboard .dash-skeleton[aria-busy="true"], #dashboard .econ-loading[aria-busy="true"]'));
-      if ((!stillLoading && Date.now() - startedAt >= 500) || Date.now() - startedAt >= 6000) {
+      const loading = Boolean(document.querySelector('#dashboard .dash-skeleton[aria-busy="true"], #dashboard .econ-loading[aria-busy="true"]'));
+      if ((!loading && Date.now() - startedAt >= 500) || Date.now() - startedAt >= 6000) {
         finish();
-        const fallback = sectionTitle(snapshot.sectionId) ?? document.getElementById(`dash-tab-${activeViewKey}`);
+        const fallback = document.getElementById(snap.sectionId)?.querySelector<HTMLElement>('h1, h2, h3, [tabindex="-1"]') ?? document.getElementById(`dash-tab-${activeViewKey}`);
         if (fallback) {
-          if (!fallback.hasAttribute('tabindex')) fallback.setAttribute('tabindex', '-1');
-          fallback.focus({ preventScroll: true });
-          ensureUnobscured(fallback);
-          setNoticeState({ key: location.key, message: '原条目已不在当前结果中，已回到本区标题。' });
+          focusHeadingTarget(fallback);
+          setNotice({ key: location.key, message: '原条目已不在当前结果中，已回到本区标题。' });
         }
         return;
       }
@@ -296,20 +218,15 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
     };
     frame = window.requestAnimationFrame(attempt);
     return finish;
-  }, [activeViewKey, location.key, location.pathname, navigationType]);
+  }, [activeViewKey, location.key, location.pathname, navType]);
 
-  return noticeState?.key === location.key ? noticeState.message : null;
+  return notice?.key === location.key ? notice.message : null;
 }
 
-function unmodifiedPrimaryClick(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-}
-
-/** Kept for row-level civilization links; shell-level capture handles all other tool links. */
-export function captureDashboardCivNavigation(event: MouseEvent<HTMLAnchorElement>, _key: string, _destinationPath: string): void {
+export function captureDashboardCivNavigation(event: MouseEvent<HTMLAnchorElement>, _key: string, _dest: string): void {
   void _key;
-  void _destinationPath;
-  if (!unmodifiedPrimaryClick(event)) return;
+  void _dest;
+  primaryClick(event);
 }
 
 export interface DashboardExpandFocusArgs {
@@ -319,53 +236,28 @@ export interface DashboardExpandFocusArgs {
   readonly focusMode?: 'row' | 'title';
 }
 
-function focusRow(row: HTMLElement): void {
-  const link = Array.from(row.querySelectorAll<HTMLElement>('a.dash-civ-link, a.econ-civ-chip, a.ceil-civ-detail')).find(visible);
-  const focusTarget = link ?? row;
-  if (!link) {
-    row.setAttribute('tabindex', '-1');
-    row.addEventListener('blur', () => row.removeAttribute('tabindex'), { once: true });
-  }
-  focusTarget.focus({ preventScroll: true });
-  ensureUnobscured(focusTarget);
-}
+const rowIdentity = (row: HTMLElement) => row.getAttribute('data-dash-return-scope') ?? row.getAttribute('data-en') ?? row.getAttribute('data-team-civ');
 
-function rowIdentity(row: HTMLElement): string | null {
-  return row.getAttribute('data-dash-return-scope') ?? row.getAttribute('data-en') ?? row.getAttribute('data-team-civ');
-}
-
-function scheduleDashboardLayoutAlign(
-  intentToken: number,
-  run: () => { scope: HTMLElement; expectedTop: number } | null,
-): void {
+function scheduleLayoutAlign(token: number, run: () => { scope: HTMLElement; expectedTop: number } | null): void {
   let stopped = false;
-  let frame = 0;
-  let settleFrame = 0;
-  const unbind = bindDashboardUserCancel(() => {
-    stopped = true;
-    cleanup();
-  });
+  let f1 = 0;
+  let f2 = 0;
   const cleanup = () => {
-    if (frame) window.cancelAnimationFrame(frame);
-    if (settleFrame) window.cancelAnimationFrame(settleFrame);
+    if (f1) window.cancelAnimationFrame(f1);
+    if (f2) window.cancelAnimationFrame(f2);
     unbind();
   };
-  frame = window.requestAnimationFrame(() => {
-    frame = 0;
-    if (stopped || !dashboardFocusIntentCurrent(intentToken)) {
-      cleanup();
-      return;
-    }
-    const followUp = run();
-    if (!followUp) {
-      cleanup();
-      return;
-    }
+  const unbind = bindUserCancel(() => { stopped = true; cleanup(); });
+  f1 = window.requestAnimationFrame(() => {
+    f1 = 0;
+    if (stopped || !isCurrentIntent(token)) return cleanup();
+    const follow = run();
+    if (!follow) return cleanup();
     const settledY = window.scrollY;
-    settleFrame = window.requestAnimationFrame(() => {
-      settleFrame = 0;
-      if (!stopped && dashboardFocusIntentCurrent(intentToken) && followUp.scope.isConnected && Math.abs(window.scrollY - settledY) <= 1) {
-        const delta = followUp.scope.getBoundingClientRect().top - followUp.expectedTop;
+    f2 = window.requestAnimationFrame(() => {
+      f2 = 0;
+      if (!stopped && isCurrentIntent(token) && follow.scope.isConnected && Math.abs(window.scrollY - settledY) <= 1) {
+        const delta = follow.scope.getBoundingClientRect().top - follow.expectedTop;
         if (Math.abs(delta) > 1) window.scrollBy(0, delta);
       }
       cleanup();
@@ -373,30 +265,24 @@ function scheduleDashboardLayoutAlign(
   });
 }
 
-/** Keeps pointer and keyboard users oriented when a long dashboard ranking expands or collapses. */
 export function useDashboardExpandFocus() {
   return useCallback(({ resolveContainer, expanded, viaKeyboard, focusMode = 'row' }: DashboardExpandFocusArgs) => {
     const button = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
-    const beforeContainer = resolveContainer();
-    const beforeRows = beforeContainer ? visibleRows(beforeContainer) : [];
-    const beforeCount = beforeRows.length;
-    const beforeKeys = new Set(beforeRows.map(rowIdentity).filter((key): key is string => Boolean(key)));
-    const beforeScope = beforeContainer ? dashboardRankScope(beforeContainer) : null;
-    const beforeScopeTop = beforeScope?.getBoundingClientRect().top ?? 0;
-    const topWasHidden = beforeScope ? beforeScopeTop < topbarBottom() + 12 : false;
-    const expanding = !expanded;
-    scheduleDashboardLayoutAlign(nextDashboardFocusIntent(), () => {
+    const before = resolveContainer();
+    const beforeRows = before ? visibleRows(before) : [];
+    const beforeKeys = new Set(beforeRows.map(rowIdentity).filter((k): k is string => Boolean(k)));
+    const beforeScope = before ? rankScope(before) : null;
+    const beforeTop = beforeScope?.getBoundingClientRect().top ?? 0;
+    const topHidden = beforeScope ? beforeTop < topbarBottom() + 12 : false;
+    scheduleLayoutAlign(nextIntent(), () => {
       const container = resolveContainer();
-      const scope = container ? dashboardRankScope(container) : null;
-      if (!expanding) {
-        let expectedTop: number | null = null;
-        if (scope) {
-          expectedTop = topWasHidden ? topbarBottom() + 12 : beforeScopeTop;
-          window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
-        }
+      const scope = container ? rankScope(container) : null;
+      if (expanded) {
+        const expectedTop = scope ? (topHidden ? topbarBottom() + 12 : beforeTop) : null;
+        if (scope && expectedTop !== null) window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
         if (viaKeyboard && button?.isConnected) {
           button.focus({ preventScroll: true });
-          if (!scope) ensureUnobscured(button);
+          if (!scope) ensureDashboardElementUnobscured(button);
         }
         return scope && expectedTop !== null ? { scope, expectedTop } : null;
       }
@@ -404,36 +290,32 @@ export function useDashboardExpandFocus() {
         if (!scope) return null;
         const expectedTop = topbarBottom() + 12;
         window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
-        const title =
-          scope.querySelector<HTMLElement>('[data-dash-rank-title]') ??
-          scope.querySelector<HTMLElement>('[data-dash-collapsed-title]') ??
-          scope.querySelector<HTMLElement>('h2, h3');
-        if (title) {
-          if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
-          title.focus({ preventScroll: true });
-          ensureUnobscured(title);
-        }
+        focusHeadingTarget(scope.querySelector<HTMLElement>('[data-dash-rank-title], [data-dash-collapsed-title], h2, h3'));
         return { scope, expectedTop };
       }
       if (!viaKeyboard && scope) {
         const expectedTop = topbarBottom() + 12;
         const rect = scope.getBoundingClientRect();
-        if (topWasHidden || rect.top < expectedTop || rect.top > window.innerHeight - 200) {
+        if (topHidden || rect.top < expectedTop || rect.top > window.innerHeight - 200) {
           window.scrollBy(0, rect.top - expectedTop);
           return { scope, expectedTop };
         }
       }
       if (viaKeyboard && button?.isConnected) {
         const rows = container ? visibleRows(container) : [];
-        const row =
-          rows.find((candidate) => {
-            const key = rowIdentity(candidate);
-            return Boolean(key) && !beforeKeys.has(key!);
-          }) ?? rows[Math.min(beforeCount, rows.length - 1)];
-        if (row) focusRow(row);
-        else {
+        const row = rows.find((c) => { const k = rowIdentity(c); return Boolean(k) && !beforeKeys.has(k!); }) ?? rows[Math.min(beforeRows.length, rows.length - 1)];
+        if (row) {
+          const link = Array.from(row.querySelectorAll<HTMLElement>('a.dash-civ-link, a.econ-civ-chip, a.ceil-civ-detail')).find(visible);
+          const target = link ?? row;
+          if (!link) {
+            row.setAttribute('tabindex', '-1');
+            row.addEventListener('blur', () => row.removeAttribute('tabindex'), { once: true });
+          }
+          target.focus({ preventScroll: true });
+          ensureDashboardElementUnobscured(target);
+        } else {
           button.focus({ preventScroll: true });
-          ensureUnobscured(button);
+          ensureDashboardElementUnobscured(button);
         }
       }
       return null;
@@ -441,66 +323,46 @@ export function useDashboardExpandFocus() {
   }, []);
 }
 
-/** After a table-sort history mutation, returns to the section start and focuses the active sortable header cell. */
 export function focusDashboardSortHeader(sectionId: string): void {
-  const intentToken = nextDashboardFocusIntent();
+  const token = nextIntent();
   window.requestAnimationFrame(() => {
     window.setTimeout(() => {
-      if (!dashboardFocusIntentCurrent(intentToken)) return;
+      if (!isCurrentIntent(token)) return;
       const section = document.getElementById(sectionId);
       if (!section) return;
       window.scrollBy(0, section.getBoundingClientRect().top - (topbarBottom() + 12));
-      const header = section.querySelector<HTMLElement>('thead th[aria-sort]');
-      if (!header) return;
-      if (!header.hasAttribute('tabindex')) header.setAttribute('tabindex', '-1');
-      header.focus({ preventScroll: true });
-      ensureUnobscured(header);
+      focusHeadingTarget(section.querySelector<HTMLElement>('thead th[aria-sort]'));
     }, 30);
   });
 }
 
-/** Returns an expanded ranking to its own top after its sticky collapse control unmounts. */
 export function useDashboardRankCollapse() {
   return useCallback((resolveScope: () => HTMLElement | null) => {
     const scope = resolveScope();
     if (!scope) return;
-    const beforeScopeTop = scope.getBoundingClientRect().top;
-    const topWasHidden = beforeScopeTop < topbarBottom() + 12;
-    scheduleDashboardLayoutAlign(nextDashboardFocusIntent(), () => {
+    const beforeTop = scope.getBoundingClientRect().top;
+    const topHidden = beforeTop < topbarBottom() + 12;
+    scheduleLayoutAlign(nextIntent(), () => {
       if (!scope.isConnected) return null;
-      const expectedTop = topWasHidden ? topbarBottom() + 12 : beforeScopeTop;
+      const expectedTop = topHidden ? topbarBottom() + 12 : beforeTop;
       window.scrollBy(0, scope.getBoundingClientRect().top - expectedTop);
-      const title =
-        scope.querySelector<HTMLElement>('[data-dash-collapsed-title]') ?? scope.querySelector<HTMLElement>('h2, h3, [data-dash-rank-origin-title]');
-      if (title) {
-        if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
-        title.focus({ preventScroll: true });
-        ensureUnobscured(title);
-      }
+      focusHeadingTarget(scope.querySelector<HTMLElement>('[data-dash-collapsed-title], h2, h3, [data-dash-rank-origin-title]'));
       return { scope, expectedTop };
     });
   }, []);
 }
 
-/** Returns a retry marker that restores focus to the section heading after a successful reload. */
 export function useDashboardRetryFocus(targetId: string, ready: boolean) {
-  const retryPending = useRef(false);
+  const pending = useRef(false);
   useEffect(() => {
-    if (!retryPending.current || !ready) return;
-    retryPending.current = false;
+    if (!pending.current || !ready) return;
+    pending.current = false;
     const frame = window.requestAnimationFrame(() => {
       const active = document.activeElement;
       if (active && active !== document.body && active.isConnected) return;
-      const target = document.getElementById(targetId);
-      if (target) {
-        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
-        target.focus({ preventScroll: true });
-        ensureUnobscured(target);
-      }
+      focusHeadingTarget(document.getElementById(targetId));
     });
     return () => window.cancelAnimationFrame(frame);
   }, [ready, targetId]);
-  return useCallback(() => {
-    retryPending.current = true;
-  }, []);
+  return useCallback(() => { pending.current = true; }, []);
 }
