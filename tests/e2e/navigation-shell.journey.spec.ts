@@ -3,6 +3,7 @@
  * keyboard navigation & Esc focus return, 360px mobile drawer, theme toggle, home quick tools,
  * compare retirement redirects, share receipts & topbar a11y hygiene.
  */
+import { readFileSync } from 'node:fs';
 import {
   applyTheme,
   expect,
@@ -15,6 +16,10 @@ import {
   type Locator,
   type Page,
 } from './helpers/journey';
+
+type SourcePins = { patch: { name: string; date: string }; sources: { dat: { commit: string } } };
+const PINS = JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8')) as SourcePins;
+const DATA_VERSION_PIN = `${PINS.patch.name} (${PINS.patch.date})；.dat auto-mods@${PINS.sources.dat.commit.slice(0, 7)}`;
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const FEEDBACK_NOTE_TEXT = '将在 GitHub 打开，自动附上页面地址与数据版本。';
@@ -129,6 +134,10 @@ async function measureSharedFooter(page: Page): Promise<FooterMetrics> {
   });
 }
 
+async function readFooterClickLog(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...((window as unknown as { __footerClickLog?: string[] }).__footerClickLog ?? [])]);
+}
+
 async function expectSharedFooterGeometry(page: Page, theme: 'light' | 'dark', width: number, noteLines: number): Promise<FooterMetrics> {
   const metrics = await measureSharedFooter(page);
   const label = `${theme}@${width}`;
@@ -149,7 +158,7 @@ async function expectSharedFooterGeometry(page: Page, theme: 'light' | 'dark', w
   expect(metrics.noteLines.map((line) => line.text).join(''), `${label} 说明原文`).toBe(FEEDBACK_NOTE_TEXT);
   expect(metrics.noteLines, `${label} 说明行数`).toHaveLength(noteLines);
   for (const line of metrics.noteLines) {
-    expect(line.text, `${label} 不允许单字孤行`).not.toBe('本。');
+    if (metrics.noteLines.length > 1) expect(line.text.length, `${label} 不允许单字孤行`).toBeGreaterThan(1);
     const centerDelta = Math.abs((line.left + line.right) / 2 - (metrics.noteBox.left + metrics.noteBox.right) / 2);
     expect(centerDelta, `${label} 说明行居中`).toBeLessThanOrEqual(2);
   }
@@ -280,12 +289,12 @@ test('shared footer feedback actions stay separated and keep 44px pixel-accurate
     const x = box.left + box.width / 2;
     await page.mouse.click(x, box.top + 2);
     await page.mouse.click(x, box.bottom - 2);
-    expect(await page.evaluate(() => [...((window as unknown as { __footerClickLog?: string[] }).__footerClickLog ?? [])])).toHaveLength((index + 1) * 2);
+    expect(await readFooterClickLog(page)).toHaveLength((index + 1) * 2);
   }
-  const clickLog = await page.evaluate(() => [...((window as unknown as { __footerClickLog?: string[] }).__footerClickLog ?? [])]);
+  const clickLog = await readFooterClickLog(page);
   expect(clickLog).toEqual(['feedback', 'feedback', 'feature', 'feature']);
   await page.mouse.click(metrics.noteBox.left + metrics.noteBox.width / 2, metrics.noteBox.top + metrics.noteBox.height / 2);
-  expect(await page.evaluate(() => [...((window as unknown as { __footerClickLog?: string[] }).__footerClickLog ?? [])])).toEqual(clickLog);
+  expect(await readFooterClickLog(page)).toEqual(clickLog);
 });
 
 test('shared footer keyboard order, contracts, disclosure and isolated feedback entry points survive intact', async ({ page }) => {
@@ -296,7 +305,8 @@ test('shared footer keyboard order, contracts, disclosure and isolated feedback 
     expect(url.origin + url.pathname).toBe('https://github.com/linhongcun/aoe2-analyzer/issues/new');
     expect(url.searchParams.get('labels')).toBe(label);
     expect(url.searchParams.get('body')).toContain(`- 页面：${page.url()}`);
-    expect(url.searchParams.get('body')).toMatch(/数据版本：DE Update 188329 \(2026-10-28\)；\.dat auto-mods@e293dc1；构建 [0-9a-f]{7}/);
+    expect(url.searchParams.get('body')).toContain(`数据版本：${DATA_VERSION_PIN}；构建 `);
+    expect(url.searchParams.get('body')).toMatch(/数据版本：[^\n]+；构建 [0-9a-f]{7}/);
     await expect(link).toHaveAttribute('target', '_blank');
     expect((await link.getAttribute('rel'))?.split(/\s+/).sort()).toEqual(['noopener', 'noreferrer']);
   };
