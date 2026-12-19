@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
-import { buildsPath } from '../../src/domain/buildRoute';
 import { damageRows } from '../../src/domain/damageCore';
 import { damageByClass, damagePerHit, fighterFrom } from '../../src/domain/duel';
 import { buildReverseCounterCatalogMeta, reverseCounterDuelHref, reverseCounters } from '../../src/domain/reverseCounters';
@@ -172,9 +171,8 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
       'bonuses',
     ]);
     expect([SEARCH_QUICK_KEYS.length, QUICK_TOOL_KEYS.length, LAZY_COMPONENTS.length]).toEqual([6, 3, 24]);
-    expect([buildsPath(''), buildsPath(' Mongols ')]).toEqual(['/sandbox', '/sandbox?civ=Mongols']);
     expect(buildCivRankSimHref(5, { civ: 'Hindustanis', simTechIds: [211, 212, 219, 507] }, 4)).toBe('/unit/5/Hindustanis/4/211,212,219,507?tab=sim');
-    expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/earlyUnlockAges1325.test.ts');
+    expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/availabilityAgeDomain.test.ts');
     const pageMeta = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
     expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([847, 297]);

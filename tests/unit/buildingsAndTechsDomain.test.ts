@@ -207,7 +207,7 @@ describe('#869 Four-way tech availability boundary audit & fail-closed guards', 
       TECH_AVAILABILITY.simTechs.consumer,
     ]).toEqual([
       'src/features/tree/logic/layout.ts',
-      'tests/unit/earlyUnlockAges1325.test.ts',
+      'tests/unit/availabilityAgeDomain.test.ts',
       'src/features/production/Production.tsx',
       'src/shared/hooks/useSimState.ts',
     ]);
