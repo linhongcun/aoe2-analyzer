@@ -17,8 +17,8 @@ import { useShareLink } from '../../shared/ui/useShareLink';
 import { RelicEditor } from './RelicEditor';
 import { RelicResult } from './RelicResult';
 import { firstRelicErrorId } from './relicIncomeView';
-import { useRelicIncomeData } from './useRelicIncomeData';
-import { useRelicResultJump } from './useRelicResultJump';
+import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
+import { useResultJump } from '../../shared/hooks/useResultJump';
 import './relicIncome.css';
 
 function focusSafeViewportBounds(): { top: number; bottom: number } {
@@ -148,7 +148,7 @@ export default function RelicIncome() {
   const copy = async () => {
     if (!errors.length && relic.data) await copyLink(() => relicIncomeShareUrl(config, document.baseURI));
   };
-  const { needed: jumpNeeded, jump } = useRelicResultJump('relic-result-title', '[data-relic-critical]');
+  const { needed: jumpNeeded, jump } = useResultJump('relic-result-title', '[data-relic-critical]');
   const canCopy = Boolean(relic.data) && !relic.loading && errors.length === 0;
   const dockActions = [
     ...(jumpNeeded && !locked ? [{ label: '看结果', icon: 'arrow-down' as const, primary: true, onClick: jump }] : []),

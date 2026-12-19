@@ -26,7 +26,7 @@ import { relicSupplyReadiness } from './productionSupplyCopy';
 import { ProductionSupplyLedger } from './ProductionSupplyLedger';
 import { ProductionSupplyPanel, SupplyDistanceFields, SupplyUrlNotice, useAutoExpandSupply } from './ProductionSupplyPanel';
 import { useArmySupplyCivSync } from './useArmySupplyCivSync';
-import { useRelicIncomeData } from './useRelicIncomeData';
+import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { useRelicRetryFocus } from './useRelicRetryFocus';
 import './armySupply.css';
 import './productionSupply.css';

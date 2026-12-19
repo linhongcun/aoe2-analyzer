@@ -155,10 +155,10 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
       selectPkSummaryMode(true, 'partial', true, false),
     ]).toEqual(['retained', 'filtered', 'retained', null]);
 
-    // Retired matchup paths and derived metadata invariants
+    // Retired matchup paths removed from pageRegistry and derived metadata invariants
     const retired = ['/matchup', '/matchup/scouting', '/matchup/mixed-army', '/matchup/castle-defense', '/scouting', '/mixed-army', '/castle-defense'] as const;
     for (const p of retired) {
-      expect(PAGES.find((x) => x.path === p)).toMatchObject({ kind: 'redirect', redirectTo: '/', entry: 'none' });
+      expect(PAGES.find((x) => x.path === p)).toBeUndefined();
       expect(navPlacement(p)).toEqual({ type: 'none' });
     }
     expect(SECTION_GROUPS.map((g) => g.key)).toEqual(['combat', 'economy', 'reference']);

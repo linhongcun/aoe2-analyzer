@@ -11,7 +11,7 @@ import { ProductionStepDiffCard } from './ProductionStepDiffCard';
 import { ProductionSupplyLedger } from './ProductionSupplyLedger';
 import type { RelicReadiness, RelicSurfaceState } from './productionSupplyCopy';
 import type { ProductionStepDiffView } from './productionStepDiff';
-import type { RelicIncomeLoadState } from './useRelicIncomeData';
+import type { RelicIncomeLoadState } from '../../shared/hooks/useRelicIncomeData';
 import type { ProductionFieldJumpTarget } from './useProductionStepHistory';
 
 export function ProductionSummaryPanel({

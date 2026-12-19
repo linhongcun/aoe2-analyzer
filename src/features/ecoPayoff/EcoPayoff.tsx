@@ -19,15 +19,15 @@ import { RES_ZH } from '../../domain/ratings';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { CivPicker } from '../../shared/ui/CivPicker';
+import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
 import { Icon } from '../../shared/ui/Icon';
+import { NumberStepper } from '../../shared/ui/NumberStepper';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { hashShareUrl, makeFieldHint, ManualShareLink, ToolFooter, ToolGrid, useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
-import { analyzePayoffWindow, findMissingPrereqTechs, partitionPayoffResources } from './ecoPayoffFormat';
+import { analyzePayoffWindow, findMissingPrereqTechs, parseWorkerCount, partitionPayoffResources } from './ecoPayoffFormat';
 import { EcoPayoffResult } from './EcoPayoffResult';
-import { EcoPayoffStepper } from './EcoPayoffStepper';
 import { EcoPayoffTechsCard } from './EcoPayoffTechsCard';
-import { useEcoPayoffContext } from './useEcoPayoffContext';
 import './eco-payoff.css';
 import './eco-payoff-result.css';
 
@@ -45,7 +45,7 @@ function focusElementById(id: string) {
 }
 
 export default function EcoPayoff() {
-  const { context, error: loadError, retry } = useEcoPayoffContext();
+  const { context, error: loadError, retry } = useCoreTreesContext();
   const location = useLocation();
   const navigate = useNavigate();
   const decoded = useMemo(() => decodeEcoPayoff(location.search), [location.search]);
@@ -399,9 +399,10 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
                   return (
                     <div className="eco-worker-field" key={r}>
                       <label htmlFor={`eco-worker-${r}`}>{label}</label>
-                      <EcoPayoffStepper
+                      <NumberStepper
                         id={`eco-worker-${r}`}
                         value={config.workers[r]}
+                        min={0} max={200} parse={parseWorkerCount} classPrefix="eco-stepper"
                         inputLabel={`${label}村民数`}
                         fieldLabel={`${label}村民数`}
                         invalid={Boolean(err.props['aria-invalid'])}

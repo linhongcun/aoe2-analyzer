@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { RelicIncomeLoadState } from './useRelicIncomeData';
+import type { RelicIncomeLoadState } from '../../shared/hooks/useRelicIncomeData';
 
 export type RelicRetryOrigin = 'panel' | 'summary';
 
