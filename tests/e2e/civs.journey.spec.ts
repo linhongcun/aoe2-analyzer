@@ -29,7 +29,7 @@ import {
   checkInvalidCatalogEntry,
   readActiveFocus,
   readCatalogEntryGeometry,
-  readFocusRevealMetrics,
+  checkCatalogWidthChange,
   scrollCatalog,
 } from './helpers/civCatalogReturn';
 
@@ -362,27 +362,14 @@ test('civ bonuses catalog return covers input, theme, motion and width represent
 });
 
 test('civ bonuses catalog return makes only the minimum reveal correction after width changes', async ({ browser }) => {
-  await withIsolatedPage(browser, async (page) => {
-    await openRoute(page, '/civ/Franks#bonuses', '#bonuses .brow-action', { viewport: { width: 390, height: 844 }, theme: 'light' });
-    const before = await readCatalogEntryGeometry(page);
-    await enterCatalog(page, CATALOG_CASES.Franks, 'mouse');
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goBack();
-    const link = page.getByTestId('civ-bonuses-catalog-link');
-    await expect(link).toBeFocused({ timeout: 3000 });
-    await nextFrames(page, 2);
-    const first = await readCatalogEntryGeometry(page);
-    await nextFrames(page, 3);
-    const second = await readCatalogEntryGeometry(page);
-    expect(Math.abs(first.scrollY - second.scrollY)).toBeLessThanOrEqual(1);
-    expect(Math.abs(first.top - second.top)).toBeLessThanOrEqual(1);
-    expect(second.scrollY).toBeLessThan(before.scrollY);
-    expect(second.width).toBeGreaterThan(before.width);
-    const geometry = await readFocusRevealMetrics(page, '[data-testid="civ-bonuses-catalog-link"]');
-    expect(geometry.outerTopGap).toBeGreaterThanOrEqual(0);
-    expect(geometry.outerTopGap).toBeLessThan(1);
-    expect(geometry.bottom).toBeLessThanOrEqual(geometry.viewportBottom);
-  }, { width: 390, height: 844 });
+  // 保留锚点鼠标回程，另用独立新页覆盖未带锚点的真实滚轮和键盘回程。
+  for (const [civ, anchored] of [
+    [CATALOG_CASES.Franks, true],
+    [CATALOG_CASES.Britons, false],
+    [CATALOG_CASES.Franks, false],
+  ] as const) {
+    await withIsolatedPage(browser, (page) => checkCatalogWidthChange(page, civ, anchored), { width: 390, height: 844 });
+  }
 });
 
 test('civ bonuses catalog return ignores missing, cancelled, refreshed, replaced and new-tab journeys', async ({ page }) => {

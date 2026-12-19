@@ -83,6 +83,25 @@ function tryFocus(el: HTMLElement) {
   return document.activeElement === el;
 }
 
+// 目录和文明页共用 main。即使减少动效，内边距仍可能在首帧过渡，
+// 章节栏的吸顶位置也要等顶栏高度同步。过渡中的相同读数不能算稳定。
+function catalogLayout(section: HTMLElement) {
+  const header = document.querySelector('header.topbar');
+  const chapters = document.querySelector('nav.civ-chapters');
+  const containers = [section.closest('main'), header, chapters];
+  if (containers.some((el) => el?.getAnimations().some((a) => a instanceof CSSTransition && a.playState === 'running'))) return null;
+
+  const headerBottom = header?.getBoundingClientRect().bottom ?? 0;
+  // DetailChapterNav 通过 ResizeObserver 更新吸顶偏移，顶栏过渡结束时它可能仍是旧值。
+  if (header && chapters && Math.abs(parseFloat(getComputedStyle(chapters).top) - headerBottom) > 0.5) return null;
+  const layout = [headerBottom, chapters?.getBoundingClientRect().bottom ?? 0, window.innerHeight];
+  for (const el of section.querySelectorAll('.civ-bonus-catalog-link, #civ-bonus-title')) {
+    const { left, top, bottom } = el.getBoundingClientRect();
+    layout.push(left, top, bottom);
+  }
+  return layout;
+}
+
 function revealTarget(el: HTMLElement) {
   const bars = document.querySelectorAll('header.topbar, nav.civ-chapters');
   const safeTop = Math.max(0, ...Array.from(bars, (bar) => bar.getBoundingClientRect().bottom));
@@ -116,6 +135,7 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
     const { sourceIdx, sourceKey, scrollY } = matching;
     const initialFocus = document.activeElement;
     let settledY: number | undefined;
+    let previousLayout: number[] | null = null;
     const sourceUrl = window.location.href;
     let frame = 0;
     let observer: MutationObserver | undefined;
@@ -154,12 +174,20 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
       settledY ??= window.scrollY;
       const section = document.getElementById('bonuses');
       if (!section || section.ariaBusy === 'true' || !section.getClientRects().length) {
+        previousLayout = null;
         observer ??= new MutationObserver(measure);
         observer.observe(section ?? document.body, { childList: true, attributes: true, subtree: !section });
         return;
       }
       observer?.disconnect();
-      frame = requestAnimationFrame(restore);
+      const layout = catalogLayout(section);
+      const previous = previousLayout;
+      if (layout && previous?.length === layout.length && layout.every((value, i) => value === previous[i])) {
+        restore();
+        return;
+      }
+      previousLayout = layout;
+      frame = requestAnimationFrame(measure);
     }
     for (const event of INTERRUPT_EVENTS) window.addEventListener(event, cancel, { capture: true, passive: true });
     frame = requestAnimationFrame(measure);

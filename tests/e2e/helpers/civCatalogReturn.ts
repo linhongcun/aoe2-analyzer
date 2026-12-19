@@ -1,4 +1,4 @@
-import { expect, nextFrames, type Page } from './journey';
+import { expect, nextFrames, openRoute, type Page } from './journey';
 
 export const CATALOG_CASES = {
   Franks: { en: 'Franks', zh: '法兰克', results: 5, firstEvidence: '作用与依据：采果工的工作速度 +15%' },
@@ -50,7 +50,7 @@ export async function scrollCatalog(page: Page, position: 'top' | 'bottom') {
   await nextFrames(page, 1);
 }
 
-export async function readFocusRevealMetrics(page: Page, selector: string) {
+async function readFocusRevealMetrics(page: Page, selector: string) {
   return page
     .locator(selector)
     .first()
@@ -61,6 +61,7 @@ export async function readFocusRevealMetrics(page: Page, selector: string) {
       const bars = [...document.querySelectorAll<HTMLElement>('header.topbar, nav.civ-chapters')].map((bar) => bar.getBoundingClientRect());
       const safeTop = Math.max(0, ...bars.map((r) => (r.height > 0 && r.bottom > 0 ? r.bottom : 0)));
       return {
+        centerHit: el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)),
         left: rect.left - ringPad,
         rightGap: window.innerWidth - rect.right - ringPad,
         top: rect.top - ringPad,
@@ -190,4 +191,46 @@ export async function checkInvalidCatalogEntry(page: Page, state: 'hidden' | 'di
   expect((await readActiveFocus(page)).focusVisible).toBe(true);
   await expectFocusTargetUnobscured(page, '#civ-bonus-title');
   if (state === 'hidden') await expectFirstEvidenceAfterTab(page, CATALOG_CASES.Franks.firstEvidence);
+}
+
+export async function checkCatalogWidthChange(page: Page, civ: CatalogCase, anchored: boolean) {
+  await page.emulateMedia({ reducedMotion: anchored ? 'no-preference' : 'reduce' });
+  await openRoute(page, `/civ/${civ.en}${anchored ? '#bonuses' : ''}`, '#bonuses .brow-action', { theme: 'light' });
+  if (!anchored) {
+    await page.mouse.move(200, 500);
+    await page.mouse.wheel(0, 347);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(347);
+  }
+  const before = await readCatalogEntryGeometry(page);
+  await enterCatalog(page, civ, anchored ? 'mouse' : 'keyboard');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await nextFrames(page, 20);
+  const focusCount = await page.evaluateHandle(() => {
+    const count = { value: 0 };
+    document.addEventListener('focusin', (event) => {
+      if (event.target instanceof HTMLElement && event.target.matches('.civ-bonus-catalog-link')) count.value++;
+    });
+    return count;
+  });
+  await page.goBack();
+  const link = page.getByTestId('civ-bonuses-catalog-link');
+  await expect(link).toBeFocused({ timeout: 3000 });
+  await nextFrames(page, 2);
+  const first = await readCatalogEntryGeometry(page);
+  await nextFrames(page, 3);
+  expect(await readCatalogEntryGeometry(page)).toEqual(first);
+  await nextFrames(page, 12);
+  const second = await readCatalogEntryGeometry(page);
+  expect(second).toEqual(first);
+  const geometry = await readFocusRevealMetrics(page, '[data-testid="civ-bonuses-catalog-link"]');
+  expect(geometry.outerTopGap).toBeGreaterThanOrEqual(0);
+  expect(geometry.outerTopGap).toBeLessThan(1);
+  expect(geometry.bottom).toBeLessThanOrEqual(geometry.viewportBottom);
+  expect(geometry.centerHit).toBe(true);
+  expect(second.scrollY).toBeLessThan(before.scrollY);
+  expect(second.width).toBeGreaterThan(before.width);
+  await expect(link).toBeFocused();
+  expect(await focusCount.jsonValue()).toEqual({ value: 1 });
+  if (!anchored) expect((await readActiveFocus(page)).focusVisible).toBe(true);
+  await expectFirstEvidenceAfterTab(page, civ.firstEvidence);
 }
