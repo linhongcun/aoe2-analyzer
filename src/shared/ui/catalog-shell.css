@@ -408,7 +408,6 @@ main .cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href]:hover::befo
     box-shadow: none;
   }
   .cat-mobile-search:has(.cat-mobile-clear) input { padding-right: 0; }
-  .cat-mobile-search input::placeholder { color: var(--color-muted); opacity: 1; }
   .cat-mobile-clear {
     display: inline-flex;
     align-items: center;

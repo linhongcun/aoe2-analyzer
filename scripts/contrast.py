@@ -182,6 +182,7 @@ def checks_for_theme(scope: dict[str, str]) -> list[tuple[str, str, tuple[int, i
     add(rows, scope, 'text', ['bg', 'surface', 'surface-2', 'control', 'tag'], TEXT, '正文')
     add(rows, scope, 'text-2', ['bg', 'surface', 'surface-2', 'control', 'route-current'], TEXT, '次级正文')
     add(rows, scope, 'muted', ['bg', 'surface', 'surface-2', 'control', 'tag', 'route-current'], TEXT, '说明文字')
+    add(rows, scope, 'placeholder', ['bg', 'surface', 'surface-2', 'control', 'bad-soft'], TEXT, '输入框提示')
     add(rows, scope, 'accent', ['bg', 'surface', 'surface-2', 'control', 'tag'], TEXT, '轨 A 强调文字')
     add(rows, scope, 'link', ['bg', 'surface', 'surface-2', 'tag', 'link-soft'], TEXT, '链接')
     add(rows, scope, 'good', ['bg', 'surface', 'surface-2', 'tag', 'good-soft'], TEXT, '增益')
@@ -265,8 +266,8 @@ def checks_for_theme(scope: dict[str, str]) -> list[tuple[str, str, tuple[int, i
     add(rows, scope, 'bento-gold-text', ['bento-gold', 'bento-gold-hover'], TEXT, 'Bento 暖金卡主标题')
     add(rows, scope, 'bento-gold-sub', ['bento-gold', 'bento-gold-hover'], TEXT, 'Bento 暖金卡说明')
 
-    if len(rows) != 144:
-        raise AssertionError(f'contrast matrix drifted: expected 144 checks per theme, got {len(rows)}')
+    if len(rows) != 149:
+        raise AssertionError(f'contrast matrix drifted: expected 149 checks per theme, got {len(rows)}')
     return rows
 
 
