@@ -40,7 +40,6 @@ import { useBuildingHistoryScroll } from './useBuildingHistoryScroll';
 import { useBuildingRankStability } from './useBuildingRankStability';
 import { WallAgeChanges } from './WallAgeChanges';
 import './building-detail.css';
-import './building-detail-d2.css';
 import './building-peak-portrait.css';
 
 const BuildingSimulator = lazy(() => import('./BuildingSimulator'));
@@ -58,7 +57,6 @@ export default function BuildingDetail() {
   const host = !!b && garrisonHosts.includes(b.id);
   const view = buildingSurface(tab, host);
   const surface = view.surface;
-  const search = loc.search;
   const rawCivParam = params.get('civ');
   const civ = b && rawCivParam && uniqueCivs.includes(rawCivParam) ? rawCivParam : null;
   const requestedCiv = civByEn(rawCivParam ?? '');
@@ -71,104 +69,44 @@ export default function BuildingDetail() {
   const treesError = shouldLoadTrees && treesRes.error && !treesRes.data;
 
   const currentBuildingId = b?.id ?? null;
-  const [armourDisclosure, setArmourDisclosure] = useState<{ buildingId: number | null; open: boolean }>({
-    buildingId: currentBuildingId,
-    open: false,
-  });
+  const [armourDisclosure, setArmourDisclosure] = useState<{ buildingId: number | null; open: boolean }>({ buildingId: currentBuildingId, open: false });
   if (armourDisclosure.buildingId !== currentBuildingId) setArmourDisclosure({ buildingId: currentBuildingId, open: false });
 
   const { handleRankStability, resourcesReady: rankResourcesReady } = useBuildingRankStability(b?.id, showCivRank);
   const activateHistory = useBuildingHistoryScroll(id, loc.key, tab === 'history' && surface === 'overview' && !!b, rankResourcesReady);
-
-  const condition = core && b ? resolveBuildingCondition({ core, trees, building: b, search, surface }) : null;
+  const condition = core && b ? resolveBuildingCondition({ core, trees, building: b, search: loc.search, surface }) : null;
 
   const singleOwnerEn = uniqueCivs.length === 1 ? (uniqueCivs[0] ?? null) : null;
   const singleOwnerZh = singleOwnerEn ? (civByEn(singleOwnerEn)?.zh ?? singleOwnerEn) : null;
   const unavailableCiv = !civ && requestedCiv ? requestedCiv : null;
 
-  const ctrl = useBuildingDetailController({
-    core,
-    trees,
-    b,
-    host,
-    tab,
-    civ,
-    unavailableCiv,
-    singleOwnerEn,
-    singleOwnerZh,
-    condition,
-    activateHistory,
-  });
+  const ctrl = useBuildingDetailController({ core, trees, b, host, tab, civ, unavailableCiv, singleOwnerEn, singleOwnerZh, condition, activateHistory });
+  const healingState = useBuildingHealingLink({ core, trees, buildingId: b?.id ?? null, civ, age: condition?.age ?? b?.age ?? 1, selectedTechIds: condition?.selectedTechIds ?? [] });
 
-  const healingState = useBuildingHealingLink({
-    core,
-    trees,
-    buildingId: b?.id ?? null,
-    civ,
-    age: condition?.age ?? b?.age ?? 1,
-    selectedTechIds: condition?.selectedTechIds ?? [],
-  });
+  useEffect(() => { if (healingState.status === 'ready') retryPendingBuildingFocus('building-healing-entry'); }, [healingState.status]);
+  useEffect(() => { if (trees && civ) retryPendingBuildingFocus('building-construction-entry'); }, [trees, civ]);
 
-  useEffect(() => {
-    if (healingState.status === 'ready') retryPendingBuildingFocus('building-healing-entry');
-  }, [healingState.status]);
-
-  useEffect(() => {
-    if (trees && civ) retryPendingBuildingFocus('building-construction-entry');
-  }, [trees, civ]);
-
-  if (!core) {
-    return (
-      <section className="pane">
-        <Loading />
-      </section>
-    );
-  }
+  if (!core) return <section className="pane"><Loading /></section>;
   if (!b || !condition) return <NotFound />;
 
-  const produced = productionEntries(
-    b.units.map((uid) => core.unitById[uid]).filter((u): u is Unit => !!u),
-    core.fam,
-  );
+  const produced = productionEntries(b.units.map((uid) => core.unitById[uid]).filter((u): u is Unit => !!u), core.fam);
   const techs = b.techs.map((tid) => core.techById[tid]).filter((t): t is Tech => !!t);
   const prodAvailable = civ ? produced.filter((entry) => unitRowAvailability(entry.u.civs, entry.elite, civ).membership === 'in').length : null;
   const techAvailable = civ ? techs.filter((t) => rowMembership([t.civs], civ) === 'in').length : null;
 
   const peakEntry = showCivRank && trees ? getCachedBuildingImperialPeak({ core, trees }, b) : null;
   const baseStats = buildingBase(b);
-  const currentStats = condition.currentStats ?? baseStats;
   const portrait = buildBuildingPeakPortraitView({
     building: b,
     baseStats,
-    currentStats,
+    currentStats: condition.currentStats ?? baseStats,
     singleOwnerZh,
     peakModel: peakEntry?.peakModel ?? null,
     treesPending,
     treesError,
   });
-
-  const constructionPlan = resolveBuildingConstructionPlan({
-    core,
-    trees,
-    treesPending,
-    treesError,
-    building: b,
-    civ,
-    age: condition.age,
-    selectedTechIds: condition.selectedTechIds,
-  });
-
-  const researchSummary =
-    civ && trees
-      ? summarizeBuildingResearch({
-          core,
-          simAvail: condition.simAvail,
-          selectedTechIds: condition.selectedTechIds,
-          shapeUnlockSelectedIds: condition.shapeUnlockSelectedIds,
-          civ,
-          age: condition.age,
-        })
-      : null;
+  const constructionPlan = resolveBuildingConstructionPlan({ core, trees, treesPending, treesError, building: b, civ, age: condition.age, selectedTechIds: condition.selectedTechIds });
+  const researchSummary = civ && trees ? summarizeBuildingResearch({ core, simAvail: condition.simAvail, selectedTechIds: condition.selectedTechIds, shapeUnlockSelectedIds: condition.shapeUnlockSelectedIds, civ, age: condition.age }) : null;
 
   const chapterItems: DetailChapterItem[] = [
     ...(
@@ -187,7 +125,7 @@ export default function BuildingDetail() {
       label,
       onClick: () => {
         ctrl.cancelWorkspaceFocus();
-        if (next && view.surface !== 'overview') ctrl.go({ tab: 'ov' });
+        if (next && surface !== 'overview') ctrl.go({ tab: 'ov' });
         ctrl.scrollTo(target, false, target === 'building-workspace');
       },
     })),
@@ -204,54 +142,30 @@ export default function BuildingDetail() {
   ];
 
   const workspacePrimaryNote = civ ? (
-    view.surface === 'sim' ? (
-      '正在本页模拟建筑科技。返回概览时保留调整。'
-    ) : (
-      '在本页模拟，沿用已选文明、时代与科技。返回概览时保留调整。'
-    )
+    surface === 'sim' ? '正在本页模拟建筑科技。返回概览时保留调整。' : '在本页模拟，沿用已选文明、时代与科技。返回概览时保留调整。'
   ) : unavailableCiv ? (
-    <>
-      <strong className="bd-workspace-warn">
-        {unavailableCiv.zh}无法建造{b.zh}。
-      </strong>
-      可在模拟面板中改选能建造它的文明。
-    </>
+    <><strong className="bd-workspace-warn">{unavailableCiv.zh}无法建造{b.zh}。</strong>可在模拟面板中改选能建造它的文明。</>
   ) : (
     '可在模拟面板中选择文明。'
   );
-  const workspaceGarrisonNote = host
-    ? civ
-      ? view.surface === 'garrison'
-        ? '正在预览驻军配置。'
-        : '也可单独配置驻军预览。'
-      : `预览驻军需先在上方选择能建${b.zh}的文明。`
-    : null;
-  const activeModalCell =
-    ctrl.holdersModal && ctrl.holdersModal.buildingId === b.id ? (portrait.cells.find((c) => c.key === ctrl.holdersModal!.axis) ?? null) : null;
+  const workspaceGarrisonNote = host ? (civ ? (surface === 'garrison' ? '正在预览驻军配置。' : '也可单独配置驻军预览。') : `预览驻军需先在上方选择能建${b.zh}的文明。`) : null;
+  const activeModalCell = ctrl.holdersModal && ctrl.holdersModal.buildingId === b.id ? (portrait.cells.find((c) => c.key === ctrl.holdersModal!.axis) ?? null) : null;
+  const openSimButton = (
+    <button id="building-open-sim" type="button" className="bd-btn bd-workspace-primary" data-t="workspace-open-sim" data-testid="building-workspace-sim" aria-describedby="building-workspace-status" onClick={() => ctrl.openWorkspaceSurface('sim')}>
+      <Icon name="flask-conical" />
+      <span>打开建筑科技模拟</span>
+    </button>
+  );
 
   return (
-    <section id="building" className="pane bd" data-view={view.surface}>
-      <p className="sr-only" role="status" aria-live="polite" data-t="building-live-status">
-        {ctrl.liveStatus}
-      </p>
-
+    <section id="building" className="pane bd" data-view={surface}>
+      <p className="sr-only" role="status" aria-live="polite" data-t="building-live-status">{ctrl.liveStatus}</p>
       <DetailShell
-        hero={
-          <BuildingHeroSummary
-            b={b}
-            civ={civ}
-            prodAvailable={prodAvailable}
-            prodTotal={produced.length}
-            techAvailable={techAvailable}
-            techTotal={techs.length}
-            timeline={timeline}
-            onJump={ctrl.handleHeroJump}
-          />
-        }
+        hero={<BuildingHeroSummary b={b} civ={civ} prodAvailable={prodAvailable} prodTotal={produced.length} techAvailable={techAvailable} techTotal={techs.length} timeline={timeline} onJump={ctrl.handleHeroJump} />}
         chapterNav={
           <BuildingChapterCivBar
             items={chapterItems}
-            routeKey={`${b.id}:${view.surface}`}
+            routeKey={`${b.id}:${surface}`}
             buildingId={b.id}
             buildingZh={b.zh}
             allowedCivs={uniqueCivs}
@@ -313,25 +227,13 @@ export default function BuildingDetail() {
               onCompareCurrentAgeCost={showCivRank ? ctrl.handleCompareCurrentAgeCost : undefined}
               onFocusAgeControl={() => {
                 const ageBtn = document.querySelector<HTMLElement>('#building-core .bd-age-seg button, #building-core .bd-age-seg input');
-                if (ageBtn) {
-                  ageBtn.scrollIntoView({ block: 'center' });
-                  ageBtn.focus({ preventScroll: true });
-                } else {
-                  ctrl.scrollTo('building-core');
-                }
+                if (ageBtn) { ageBtn.scrollIntoView({ block: 'center' }); ageBtn.focus({ preventScroll: true }); }
+                else ctrl.scrollTo('building-core');
               }}
               onOpenUnlockPanel={ctrl.openUnlockPanel}
               onGuideSelect={ctrl.handleGuideSelect}
             />
-            <BuildingDetailShareCard
-              b={b}
-              civZh={civ ? (civByEn(civ)?.zh ?? civ) : null}
-              age={condition.age}
-              profile={condition.profile}
-              selectedTechCount={condition.selectedTechIds.length}
-              surface={view.surface}
-              portrait={portrait}
-            />
+            <BuildingDetailShareCard b={b} civZh={civ ? (civByEn(civ)?.zh ?? civ) : null} age={condition.age} profile={condition.profile} selectedTechCount={condition.selectedTechIds.length} surface={surface} portrait={portrait} />
           </>
         }
         asideLabel="造价与工具"
@@ -344,76 +246,28 @@ export default function BuildingDetail() {
                 {workspaceGarrisonNote && <p>{workspaceGarrisonNote}</p>}
               </div>
               <div className="bd-tools ds-row-wrap">
-                {view.surface === 'overview' ? (
-                  <button
-                    id="building-open-sim"
-                    type="button"
-                    className="bd-btn bd-workspace-primary"
-                    data-t="workspace-open-sim"
-                    data-testid="building-workspace-sim"
-                    aria-describedby="building-workspace-status"
-                    onClick={() => ctrl.openWorkspaceSurface('sim')}
-                  >
-                    <Icon name="flask-conical" />
-                    <span>打开建筑科技模拟</span>
-                  </button>
-                ) : (
-                  <button type="button" className="bd-btn bd-workspace-btn" data-t="workspace-return" onClick={ctrl.returnToOverview}>
-                    返回概览
-                  </button>
-                )}
-                {host && view.surface !== 'garrison' && (
-                  <button
-                    type="button"
-                    className="bd-btn bd-workspace-btn"
-                    data-t="workspace-open-garrison"
-                    aria-describedby="building-workspace-status"
-                    onClick={() => ctrl.openWorkspaceSurface('garrison')}
-                  >
+                {surface === 'overview' ? openSimButton : <button type="button" className="bd-btn bd-workspace-btn" data-t="workspace-return" onClick={ctrl.returnToOverview}>返回概览</button>}
+                {host && surface !== 'garrison' && (
+                  <button type="button" className="bd-btn bd-workspace-btn" data-t="workspace-open-garrison" aria-describedby="building-workspace-status" onClick={() => ctrl.openWorkspaceSurface('garrison')}>
                     配置驻军预览
                   </button>
                 )}
-                {view.surface === 'garrison' && (
-                  <button
-                    id="building-open-sim"
-                    type="button"
-                    className="bd-btn bd-workspace-primary"
-                    data-t="workspace-open-sim"
-                    data-testid="building-workspace-sim"
-                    aria-describedby="building-workspace-status"
-                    onClick={() => ctrl.openWorkspaceSurface('sim')}
-                  >
-                    <Icon name="flask-conical" />
-                    <span>打开建筑科技模拟</span>
-                  </button>
-                )}
+                {surface === 'garrison' && openSimButton}
               </div>
             </section>
-            {view.surface === 'overview' && (
+            {surface === 'overview' && (
               <>
                 <section className="bd-section ds-card bd-catalog-section" id="building-catalog-section" aria-label="生产与研究">
                   <h2>生产与研究</h2>
                   <p className="bd-kicker bd-catalog-scope-note">目录只说明归属，训练与研究还需满足时代和前置条件。</p>
                   <div className="bd-catalog-pair">
-                    <BuildingCatalog
-                      key={`${b.id}-units`}
-                      id="building-prod"
-                      title="生产"
-                      empty="这座建筑不生产单位"
-                      units={produced}
-                      civ={civ}
-                      unitTraining={{ building: b.id, requestedCiv: requestedCiv?.en, techs: core.techById }}
-                    />
+                    <BuildingCatalog key={`${b.id}-units`} id="building-prod" title="生产" empty="这座建筑不生产单位" units={produced} civ={civ} unitTraining={{ building: b.id, requestedCiv: requestedCiv?.en, techs: core.techById }} />
                     <BuildingCatalog key={`${b.id}-techs`} id="building-tech" title="研究" empty="这座建筑不研究科技" techs={techs} civ={civ} />
                   </div>
                 </section>
                 <section className="bd-section ds-card" id="building-notes" aria-label="适用说明">
                   <h2>适用说明</h2>
-                  {b.desc.trim() && (
-                    <p className="bd-desc">
-                      <Linked text={b.desc} nl />
-                    </p>
-                  )}
+                  {b.desc.trim() && <p className="bd-desc"><Linked text={b.desc} nl /></p>}
                   <WallAgeChanges building={b} />
                   <FoodAmount buildingId={b.id} />
                   <MarketFees buildingId={b.id} />
@@ -422,14 +276,7 @@ export default function BuildingDetail() {
                 <RepairCosts civ={civ} />
                 <section className="bd-section ds-card" id="building-civs" aria-label="相关文明">
                   <h2>相关文明</h2>
-                  <CivAvailability
-                    entityKey={`building-${b.id}`}
-                    entityKind="building"
-                    headingLevel={3}
-                    civs={uniqueCivs}
-                    contextCiv={requestedCiv?.en ?? civ ?? undefined}
-                    rankTargetId={showCivRank ? 'building-civ-rank' : undefined}
-                  />
+                  <CivAvailability entityKey={`building-${b.id}`} entityKind="building" headingLevel={3} civs={uniqueCivs} contextCiv={requestedCiv?.en ?? civ ?? undefined} rankTargetId={showCivRank ? 'building-civ-rank' : undefined} />
                 </section>
               </>
             )}
@@ -437,30 +284,17 @@ export default function BuildingDetail() {
         }
         fullWidth={
           <>
-            {view.surface === 'sim' && (
+            {surface === 'sim' && (
               <div className="bd-workspace ds-surface" id="building-sim" role="region" aria-label="建筑科技模拟" tabIndex={-1}>
-                <Suspense fallback={<Loading />}>
-                  <BuildingSimulator
-                    b={b}
-                    focusUnlock={ctrl.focusUnlock}
-                    onClearFocusUnlock={() => ctrl.setFocusUnlock(false)}
-                    onNotifyStatus={ctrl.setLiveStatus}
-                  />
-                </Suspense>
+                <Suspense fallback={<Loading />}><BuildingSimulator b={b} focusUnlock={ctrl.focusUnlock} onClearFocusUnlock={() => ctrl.setFocusUnlock(false)} onNotifyStatus={ctrl.setLiveStatus} /></Suspense>
               </div>
             )}
-            {view.surface === 'garrison' && (
+            {surface === 'garrison' && (
               <div className="bd-workspace ds-surface" id="building-garrison" role="region" aria-label="驻军预览" tabIndex={-1}>
-                {civ ? (
-                  <Suspense fallback={<Loading />}>
-                    <GarrisonPreview b={b} />
-                  </Suspense>
-                ) : (
-                  <p data-t="garrison-needs-civ">请先选择拥有这座建筑的文明，再配置驻军预览。</p>
-                )}
+                {civ ? <Suspense fallback={<Loading />}><GarrisonPreview b={b} /></Suspense> : <p data-t="garrison-needs-civ">请先选择拥有这座建筑的文明，再配置驻军预览。</p>}
               </div>
             )}
-            {view.surface === 'overview' && (
+            {surface === 'overview' && (
               <>
                 {showCivRank && (
                   <BuildingCivRank
@@ -480,7 +314,6 @@ export default function BuildingDetail() {
           </>
         }
       />
-
       <BuildingPeakHoldersModal
         buildingZh={b.zh}
         cell={activeModalCell}

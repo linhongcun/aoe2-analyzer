@@ -5,7 +5,7 @@ import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { UnitPeersPkBar } from './UnitPeersPkBar';
 import { UnitPeersTable } from './UnitPeersTable';
-import './unit-peers.css';
+import './unit-peer-radar.css';
 
 export function UnitPeersSection({
   data,

@@ -20,7 +20,7 @@ import { NumWrappedText } from '../../../shared/ui/widgets';
 import { UnitCivRankRelicNotes, UnitCivRankTable } from './UnitCivRankTable';
 import { UnitCivRankEmpty, UnitCivRankPkBar, UnitCivRankTechFilter, type UnitCivRankAgeNotice } from './UnitCivRankTechFilter';
 import '../../../shared/styles/civ-rank.css';
-import './unit-civ-rank.css';
+import './unit-counters-rank.css';
 
 const COLLAPSE_LIMIT = 12;
 

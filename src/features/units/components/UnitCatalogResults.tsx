@@ -28,8 +28,7 @@ function TrainingLabel({ unit, civ, core }: { unit: Unit; civ: string; core: Cor
       : null;
   return (
     <span className="unit-meta mini">
-      {prefix}
-      {name} ·{' '}
+      {prefix}{name} ·{' '}
       <span className="unit-age nw">
         {AGE_ZH[unit.age] && <img src={img(`ages/${unit.age}.webp`)} alt="" loading="lazy" decoding="async" />}
         {AGE_ZH[unit.age] ?? ''}
@@ -50,10 +49,7 @@ function UnitStatsDl({ u, className, dtClass }: { u: Unit; className: string; dt
   return (
     <dl className={className} aria-label="基础属性">
       {rows.map(([k, lbl, cls, val]) => (
-        <div key={k} data-stat={k}>
-          <dt className={dtClass}>{lbl}</dt>
-          <dd className={cls}>{val}</dd>
-        </div>
+        <div key={k} data-stat={k}><dt className={dtClass}>{lbl}</dt><dd className={cls}>{val}</dd></div>
       ))}
     </dl>
   );
@@ -68,29 +64,15 @@ function UnitCardCost({ u }: { u: Unit }) {
 }
 
 interface UnitCatalogResultsProps {
-  items: readonly UnitCatalogEntry[];
-  core: Core;
-  civ: string;
-  view: 'grid' | 'compact';
-  selectedFamilyId: string | null;
-  previewOpen: boolean;
-  activeTierNameByFamily: Readonly<Record<string, string>>;
+  items: readonly UnitCatalogEntry[]; core: Core; civ: string; view: 'grid' | 'compact';
+  selectedFamilyId: string | null; previewOpen: boolean; activeTierNameByFamily: Readonly<Record<string, string>>;
   returnTarget: { familyId: string; tierName?: string } | null;
   onOpenDetail: (familyId: string, actualUnitId: number, to: string, event: ReactMouseEvent<HTMLAnchorElement>) => void;
   onPreview: (familyId: string, fromKeyboard: boolean) => void;
 }
 
 export default function UnitCatalogResults({
-  items,
-  core,
-  civ,
-  view,
-  selectedFamilyId,
-  previewOpen,
-  activeTierNameByFamily,
-  returnTarget,
-  onOpenDetail,
-  onPreview,
+  items, core, civ, view, selectedFamilyId, previewOpen, activeTierNameByFamily, returnTarget, onOpenDetail, onPreview,
 }: UnitCatalogResultsProps) {
   const dup = dupIdsIn(items.map((x) => x.u));
 
@@ -98,112 +80,57 @@ export default function UnitCatalogResults({
     <div id="ugrid" data-view={view} data-count={items.length}>
       {view === 'compact' && (
         <div className="unit-head" aria-hidden="true">
-          <span>单位</span>
-          <span>生产 / 时代 / 造价</span>
-          {STAT_COLS.map((c) => (
-            <span key={c} className="unit-head-stat">
-              {c}
-            </span>
-          ))}
+          <span>单位</span><span>生产 / 时代 / 造价</span>
+          {STAT_COLS.map((c) => <span key={c} className="unit-head-stat">{c}</span>)}
           <span>速览</span>
         </div>
       )}
-      {items.map((entry) => {
-        const { u, elite, familyId } = entry;
+      {items.map(({ u, elite, familyId }) => {
         const isSelected = selectedFamilyId === familyId;
         const isPreviewing = previewOpen && isSelected;
         const isReturn = returnTarget?.familyId === familyId;
         const viewingTierName = isPreviewing ? activeTierNameByFamily[familyId] : undefined;
-        const statusText =
-          viewingTierName && viewingTierName !== u.zh
-            ? `速览中 · ${viewingTierName}`
-            : isReturn && !isPreviewing
-              ? returnTarget?.tierName && returnTarget.tierName !== u.zh
-                ? `上次查看 · ${returnTarget.tierName}`
-                : '刚看过'
-              : isSelected
-                ? '已选中'
-                : null;
+        const statusText = viewingTierName && viewingTierName !== u.zh ? `速览中 · ${viewingTierName}`
+          : isReturn && !isPreviewing ? (returnTarget?.tierName && returnTarget.tierName !== u.zh ? `上次查看 · ${returnTarget.tierName}` : '刚看过')
+          : isSelected ? '已选中' : null;
         const detailHref = entityCivLink('unit', u.id, civ);
-        const ariaParts = [`速览${u.zh} ${u.en}`];
-        if (isSelected) ariaParts.push('已选中');
-        if (isReturn && !isPreviewing) ariaParts.push('刚看过');
-        if (statusText && statusText !== '已选中' && statusText !== '刚看过') ariaParts.push(statusText);
+        const ariaParts = [`速览${u.zh} ${u.en}`, ...(isSelected ? ['已选中'] : []), ...(isReturn && !isPreviewing ? ['刚看过'] : []), ...(statusText && statusText !== '已选中' && statusText !== '刚看过' ? [statusText] : [])];
 
         const nameLink = (
-          <Link
-            className="ec-name-link unit-name-link"
-            to={detailHref}
-            onClick={(event) => onOpenDetail(familyId, u.id, detailHref, event)}
-          >
+          <Link className="ec-name-link unit-name-link" to={detailHref} onClick={(e) => onOpenDetail(familyId, u.id, detailHref, e)}>
             <span className="unit-zh">
               {u.zh}
               {dup.has(u.id) && <span className="civnote nw">{civNote(u, (en) => civByEn(en)?.zh)}</span>}
               {elite && <span className="elite-mark">含精锐</span>}
             </span>
-            <span className="unit-en" lang="en">
-              {u.en}
-            </span>
+            <span className="unit-en" lang="en">{u.en}</span>
           </Link>
         );
-
         const previewBtn = (
-          <button
-            type="button"
-            className="ec-preview-trigger unit-preview-btn"
-            aria-label={ariaParts.join(' ')}
-            aria-controls="unit-preview"
-            aria-pressed={isSelected}
-            aria-expanded={isPreviewing}
-            onClick={(event) => onPreview(familyId, event.detail === 0)}
-          >
-            <Icon name={isSelected ? 'check' : 'eye'} />
-            <span>{isSelected ? '已选中' : '速览'}</span>
+          <button type="button" className="ec-preview-trigger unit-preview-btn" aria-label={ariaParts.join(' ')} aria-controls="unit-preview" aria-pressed={isSelected} aria-expanded={isPreviewing} onClick={(e) => onPreview(familyId, e.detail === 0)}>
+            <Icon name={isSelected ? 'check' : 'eye'} /><span>{isSelected ? '已选中' : '速览'}</span>
           </button>
         );
-
         const cardCls = `ec-item ${view === 'grid' ? 'unit-card' : 'unit-row'}${isSelected ? ' is-selected' : ''}${isReturn ? ' is-return-target' : ''}`;
 
-        if (view === 'grid') {
-          return (
-            <article key={familyId} className={cardCls} data-unit-id={u.id} data-family-id={familyId}>
-              <div className="unit-card-head">
-                <UnitIcon u={u} />
-                {nameLink}
-                {previewBtn}
-              </div>
-              {statusText && statusText !== '已选中' && (
-                <div className="unit-card-status">
-                  <span className="ec-item-status">{statusText}</span>
-                </div>
-              )}
-              <div className="unit-card-train">
-                <TrainingLabel unit={u} civ={civ} core={core} />
-              </div>
-              <div className="unit-card-cost">
-                <span className="unit-cost-label">造价</span>
-                <UnitCardCost u={u} />
-              </div>
-              <UnitStatsDl u={u} className="unit-card-stats" />
-            </article>
-          );
-        }
-
-        return (
+        return view === 'grid' ? (
+          <article key={familyId} className={cardCls} data-unit-id={u.id} data-family-id={familyId}>
+            <div className="unit-card-head"><UnitIcon u={u} />{nameLink}{previewBtn}</div>
+            {statusText && statusText !== '已选中' && <div className="unit-card-status"><span className="ec-item-status">{statusText}</span></div>}
+            <div className="unit-card-train"><TrainingLabel unit={u} civ={civ} core={core} /></div>
+            <div className="unit-card-cost"><span className="unit-cost-label">造价</span><UnitCardCost u={u} /></div>
+            <UnitStatsDl u={u} className="unit-card-stats" />
+          </article>
+        ) : (
           <article key={familyId} className={cardCls} data-unit-id={u.id} data-family-id={familyId}>
             <div className="unit-id">
-              <UnitIcon u={u} />
-              {nameLink}
+              <UnitIcon u={u} />{nameLink}
               {statusText && statusText !== '已选中' && <span className="ec-item-status">{statusText}</span>}
             </div>
             <div className="unit-mid">
               <TrainingLabel unit={u} civ={civ} core={core} />
-              <span className="unit-dot" aria-hidden="true">
-                ·
-              </span>
-              <span className="unit-cost">
-                <UnitCardCost u={u} />
-              </span>
+              <span className="unit-dot" aria-hidden="true">·</span>
+              <span className="unit-cost"><UnitCardCost u={u} /></span>
             </div>
             <UnitStatsDl u={u} className="unit-stats" dtClass="stat-label" />
             <div className="unit-row-action">{previewBtn}</div>

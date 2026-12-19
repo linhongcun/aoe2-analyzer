@@ -4,7 +4,7 @@ import type { PositiveBonusIconSpec, PositiveBonusSummary, ReverseThreatSummary 
 import { BuildingIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { fmtBonusNum } from '../../../shared/utils/simFormat';
-import './counter-summary.css';
+import './unit-counters-rank.css';
 
 function PositiveBonusIcon({ spec, core }: { spec: PositiveBonusIconSpec | null; core: Core }) {
   let content = <Icon name="shield" />;

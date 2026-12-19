@@ -3,30 +3,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CivPicker, type CivPickerCloseReason } from '../../../shared/ui/CivPicker';
 import type { DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 
-interface FadeState {
-  readonly left: boolean;
-  readonly right: boolean;
-}
-
-const ACTIVE_TOLERANCE_PX = 0.5;
-const TIE_TOLERANCE_PX = 1;
-const OVERFLOW_TOLERANCE_PX = 2;
-const FADE_SAFE_PAD_PX = 36;
-const FALLBACK_BAR_HEIGHT_PX = 56;
-const FALLBACK_NAV_BOTTOM_PX = 120;
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
-function measureFade(track: HTMLElement): FadeState {
-  if (track.scrollWidth <= track.clientWidth + OVERFLOW_TOLERANCE_PX) return { left: false, right: false };
-  return {
-    left: track.scrollLeft > OVERFLOW_TOLERANCE_PX,
-    right: track.scrollLeft + track.clientWidth < track.scrollWidth - OVERFLOW_TOLERANCE_PX,
-  };
-}
+const measureFade = (track: HTMLElement) =>
+  track.scrollWidth <= track.clientWidth + 2
+    ? { left: false, right: false }
+    : { left: track.scrollLeft > 2, right: track.scrollLeft + track.clientWidth < track.scrollWidth - 2 };
 
 function setCssVar(el: HTMLElement | null, name: string, value: string): void {
-  if (!el?.style) return;
-  if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+  if (el?.style && el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
 }
 
 export interface BuildingChapterCivBarProps {
@@ -43,16 +28,7 @@ export interface BuildingChapterCivBarProps {
 }
 
 export function BuildingChapterCivBar({
-  items,
-  routeKey,
-  buildingId,
-  buildingZh,
-  allowedCivs,
-  civ,
-  invalidCiv,
-  emptyText,
-  onChangeCiv,
-  onCloseCiv,
+  items, routeKey, buildingId, buildingZh, allowedCivs, civ, invalidCiv, emptyText, onChangeCiv, onCloseCiv,
 }: BuildingChapterCivBarProps) {
   const navRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -65,8 +41,7 @@ export function BuildingChapterCivBar({
   const lastId = itemIds[itemIds.length - 1] ?? null;
 
   const [activeId, setActiveId] = useState<string | null>(firstId);
-  const [fade, setFade] = useState<FadeState>({ left: false, right: false });
-
+  const [fade, setFade] = useState({ left: false, right: false });
   const resolvedActiveId = activeId === null ? null : itemIds.includes(activeId) ? activeId : firstId;
 
   useEffect(() => {
@@ -79,27 +54,20 @@ export function BuildingChapterCivBar({
   }, [routeKey]);
 
   useEffect(() => {
-    const nav = navRef.current;
-    const track = trackRef.current;
+    const nav = navRef.current, track = trackRef.current;
     if (!nav || !track || typeof window === 'undefined') return;
     const shell = nav.closest<HTMLElement>('.ds-shell') ?? nav.parentElement;
-
-    const queryTopbar = (): HTMLElement | null =>
-      typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector<HTMLElement>('header.topbar') : null;
-    const getById = (id: string): HTMLElement | null =>
-      typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById(id) : null;
+    const queryTopbar = () => (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector<HTMLElement>('header.topbar') : null);
+    const getById = (id: string) => (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById(id) : null);
 
     const syncLayoutVars = () => {
-      const topbarEl = queryTopbar();
-      const topbarHeight = topbarEl ? topbarEl.getBoundingClientRect().height : 0;
+      const topbarHeight = queryTopbar()?.getBoundingClientRect().height ?? 0;
       if (topbarHeight > 0) setCssVar(shell, '--detail-nav-top', `${topbarHeight}px`);
-      const barHeight = nav.getBoundingClientRect().height || FALLBACK_BAR_HEIGHT_PX;
-      setCssVar(shell, '--detail-chapter-bar-h', `${barHeight}px`);
+      setCssVar(shell, '--detail-chapter-bar-h', `${nav.getBoundingClientRect().height || 56}px`);
     };
-
     const syncFade = () => {
       const next = measureFade(track);
-      setFade((prev) => (prev.left === next.left && prev.right === next.right ? prev : next));
+      setFade((p) => (p.left === next.left && p.right === next.right ? p : next));
     };
 
     let frame = 0;
@@ -107,19 +75,11 @@ export function BuildingChapterCivBar({
       frame = 0;
       syncLayoutVars();
       syncFade();
-
-      const boundary = (nav.getBoundingClientRect().bottom || FALLBACK_NAV_BOTTOM_PX) + 12;
-
+      const boundary = (nav.getBoundingClientRect().bottom || 120) + 12;
       const mountedIds = itemIds.filter((id) => getById(id) !== null);
-      if (!mountedIds.length) {
-        setActiveId(firstId);
-        return;
-      }
-
+      if (!mountedIds.length) { setActiveId(firstId); return; }
       const docHeight = typeof document !== 'undefined' ? (document.documentElement?.scrollHeight ?? 0) : 0;
-      const winHeight = window.innerHeight ?? 0;
-      const winScrollY = window.scrollY ?? 0;
-
+      const winHeight = window.innerHeight ?? 0, winScrollY = window.scrollY ?? 0;
       let current = mountedIds[0] ?? firstId;
       if (docHeight > 0 && winHeight + winScrollY >= docHeight - 2 && winScrollY > 0) {
         current = mountedIds[mountedIds.length - 1] ?? current;
@@ -129,34 +89,20 @@ export function BuildingChapterCivBar({
           const el = getById(id);
           if (!el) continue;
           const top = el.getBoundingClientRect().top;
-          const tied = Math.abs(top - nearest) <= TIE_TOLERANCE_PX;
-          const isPreferred = preferredIdRef.current === id;
-          if (top <= boundary + ACTIVE_TOLERANCE_PX && (top > nearest + TIE_TOLERANCE_PX || (tied && isPreferred))) {
-            current = id;
-            nearest = top;
+          if (top <= boundary + 0.5 && (top > nearest + 1 || (Math.abs(top - nearest) <= 1 && preferredIdRef.current === id))) {
+            current = id; nearest = top;
           }
         }
       }
       setActiveId(current);
     };
 
-    const schedule = () => {
-      if (typeof window.requestAnimationFrame !== 'function') return;
-      if (!frame) frame = window.requestAnimationFrame(readLayoutAndActive);
-    };
+    const schedule = () => { if (typeof window.requestAnimationFrame === 'function' && !frame) frame = window.requestAnimationFrame(readLayoutAndActive); };
     scheduleRef.current = schedule;
+    const clearPreferred = () => { preferredIdRef.current = null; };
+    const onKeyScroll = (e: KeyboardEvent) => { if (SCROLL_KEYS.has(e.key)) preferredIdRef.current = null; };
 
-    const clearPreferred = () => {
-      preferredIdRef.current = null;
-    };
-    const onKeyScroll = (event: KeyboardEvent) => {
-      if (SCROLL_KEYS.has(event.key)) preferredIdRef.current = null;
-    };
-
-    syncLayoutVars();
-    syncFade();
-    schedule();
-
+    syncLayoutVars(); syncFade(); schedule();
     track.addEventListener('scroll', syncFade, { passive: true });
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
@@ -170,10 +116,7 @@ export function BuildingChapterCivBar({
     if (shell) observer?.observe(shell);
     observer?.observe(nav);
     observer?.observe(track);
-    for (const id of itemIds) {
-      const el = getById(id);
-      if (el) observer?.observe(el);
-    }
+    for (const id of itemIds) { const el = getById(id); if (el) observer?.observe(el); }
 
     return () => {
       scheduleRef.current = null;
@@ -192,28 +135,24 @@ export function BuildingChapterCivBar({
     const track = trackRef.current;
     if (!track || !resolvedActiveId || typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
     const frame = window.requestAnimationFrame(() => {
-      if (track.scrollWidth <= track.clientWidth + OVERFLOW_TOLERANCE_PX) return;
+      if (track.scrollWidth <= track.clientWidth + 2) return;
       const activeEl = track.querySelector<HTMLElement>('[aria-current="location"]');
       if (!activeEl) return;
       const maxLeft = Math.max(0, track.scrollWidth - track.clientWidth);
-      const safePad = Math.min(FADE_SAFE_PAD_PX, Math.max(0, (track.clientWidth - activeEl.offsetWidth) / 2));
+      const safePad = Math.min(36, Math.max(0, (track.clientWidth - activeEl.offsetWidth) / 2));
       const padLeft = resolvedActiveId === firstId ? 0 : safePad;
       const padRight = resolvedActiveId === lastId ? 0 : safePad;
-      const itemLeft = activeEl.offsetLeft;
-      const itemRight = itemLeft + activeEl.offsetWidth;
-      let targetLeft: number | null = null;
-      if (resolvedActiveId === lastId) targetLeft = maxLeft;
-      else if (itemLeft < track.scrollLeft + padLeft) targetLeft = Math.max(0, itemLeft - padLeft);
-      else if (itemRight > track.scrollLeft + track.clientWidth - padRight) targetLeft = Math.min(maxLeft, itemRight + padRight - track.clientWidth);
+      const itemLeft = activeEl.offsetLeft, itemRight = itemLeft + activeEl.offsetWidth;
+      const targetLeft = resolvedActiveId === lastId ? maxLeft
+        : itemLeft < track.scrollLeft + padLeft ? Math.max(0, itemLeft - padLeft)
+        : itemRight > track.scrollLeft + track.clientWidth - padRight ? Math.min(maxLeft, itemRight + padRight - track.clientWidth) : null;
       if (targetLeft !== null && Math.abs(targetLeft - track.scrollLeft) > 0.5) {
         if (typeof track.scrollTo === 'function') track.scrollTo({ left: targetLeft, behavior: 'auto' });
         else track.scrollLeft = targetLeft;
       }
       setFade(measureFade(track));
     });
-    return () => {
-      if (typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(frame);
-    };
+    return () => { if (typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(frame); };
   }, [firstId, itemIdsKey, lastId, resolvedActiveId, routeKey]);
 
   const trackClassName = ['bd-jump-track', fade.left ? 'has-left-fade' : '', fade.right ? 'has-right-fade' : ''].filter(Boolean).join(' ');
@@ -221,43 +160,15 @@ export function BuildingChapterCivBar({
   return (
     <nav ref={navRef} className="detail-chapters bd-jump" aria-label="本页章节">
       <div ref={trackRef} className={trackClassName} data-t="building-chapter-track">
-        {items.map((item) => {
-          const current = resolvedActiveId === item.id ? 'location' : undefined;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className="bd-jump-btn"
-              aria-current={current}
-              onClick={() => {
-                preferredIdRef.current = item.id;
-                if (item.kind === 'button') item.onClick();
-                scheduleRef.current?.();
-              }}
-            >
-              {item.label}
-            </button>
-          );
-        })}
+        {items.map((item) => (
+          <button key={item.id} type="button" className="bd-jump-btn" aria-current={resolvedActiveId === item.id ? 'location' : undefined} onClick={() => { preferredIdRef.current = item.id; if (item.kind === 'button') item.onClick(); scheduleRef.current?.(); }}>
+            {item.label}
+          </button>
+        ))}
       </div>
       <div className="bd-jump-civ" data-t="building-chapter-civ">
-        <label htmlFor="building-civ" className="bd-jump-civ-label">
-          文明
-        </label>
-        <CivPicker
-          key={buildingId}
-          id="building-civ"
-          label="选择文明"
-          value={civ ?? ''}
-          onChange={onChangeCiv}
-          onClose={onCloseCiv}
-          allowed={allowedCivs}
-          scope={{ kind: 'building', name: buildingZh }}
-          none="未指定文明"
-          emptyText={emptyText}
-          invalid={invalidCiv}
-          compactTrigger
-        />
+        <label htmlFor="building-civ" className="bd-jump-civ-label">文明</label>
+        <CivPicker key={buildingId} id="building-civ" label="选择文明" value={civ ?? ''} onChange={onChangeCiv} onClose={onCloseCiv} allowed={allowedCivs} scope={{ kind: 'building', name: buildingZh }} none="未指定文明" emptyText={emptyText} invalid={invalidCiv} compactTrigger />
       </div>
     </nav>
   );
