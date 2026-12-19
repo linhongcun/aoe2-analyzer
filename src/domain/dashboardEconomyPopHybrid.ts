@@ -1,16 +1,16 @@
-/** issue 1872：经济看板 06 板块（200 人口折算采集效率、非村民人口空间与混合图木耗/航距）纯领域聚合。 */
-import { civByEn, civs } from '../data';
+/** 经济看板 06 板块（200 人口折算采集效率、非村民人口空间与混合图木耗/航距）纯领域聚合。 */
+import { civs } from '../data';
 import { ECO } from '../data/eco';
+import { collapseRankingForSummary, type CollapsedRanking, type EconomyContext } from './dashboardEconomyTypes';
 import { DAT } from './datEffects';
+import { evaluateGenericFarmFood, fishTrapFoodAmount } from './foodAmountFacts';
 import { calculateProduction, encodeProduction, productionTechs, type ProductionConfig } from './production';
 import { readCivSupplyData, tuntianFoodPerSoldierPerMin } from './productionCivSupply';
 import { fishingShipUnitRates, productionSupplyGather } from './productionSupplyGather';
 import { DEFAULT_PRODUCTION_SUPPLY, type ProductionSupplyConfig } from './productionSupplyTypes';
-import { evaluateGenericFarmFood, fishTrapFoodAmount } from './foodAmountFacts';
 import { hasGatherAttrEffect, type GatherRes } from './realCost';
-import { rankCompetition, type RankedRow } from './dashboardRank';
-import { collapseRankingForSummary, type CollapsedRanking } from './dashboardEconomyTypes';
-import type { EconomyContext } from './dashboardEconomyProduction';
+import { civZhOf, round2 } from './shared/formatNumbers';
+import { rankCompetition, type RankedRow } from './shared/rankViewHelpers';
 
 export const ECONOMY_PASSIVE_TECH = Object.freeze({
   CHEMISTRY: 47,
@@ -55,9 +55,64 @@ export const ECONOMY_PASSIVE_UNIT = Object.freeze({
   ELITE_HERSIR: 2709,
 });
 
-export function makeEnabledSupply(overrides: Partial<ProductionSupplyConfig> = {}): ProductionSupplyConfig {
-  return { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, fishTechs: [], ...overrides };
+export interface PopGatherEfficiencyRow {
+  readonly civ: string;
+  readonly civZh: string;
+  readonly rawRatePerMin: number;
+  readonly villagerUnitPop: number;
+  readonly perPopRatePerMin: number;
+  readonly rate100: number;
+  readonly href: string;
 }
+export interface PopGatherResourceRanking {
+  readonly resource: GatherRes;
+  readonly ranked: readonly RankedRow<PopGatherEfficiencyRow>[];
+  readonly collapsed: CollapsedRanking<PopGatherEfficiencyRow>;
+}
+export interface NonVillagerPopHighlights {
+  readonly georgians: {
+    readonly baseWoodPerMin: number;
+    readonly churchAuraWoodPerMin: number;
+    readonly churchMultiplier: number;
+    readonly aznauriCavalryPop: number;
+    readonly href: string;
+  };
+  readonly weiTuntian: { readonly foodPerSoldierPerMin: number; readonly foodPer100SoldiersPerMin: number };
+  readonly bengalisShowcase: { readonly villagers: number; readonly effectivePop: number; readonly savedPop: number; readonly href: string };
+}
+export interface HybridFoodWoodRow {
+  readonly key: 'heavy-plow' | 'crop-rotation' | 'generic-trap' | 'malay-trap';
+  readonly label: string;
+  readonly woodCost: number;
+  readonly foodAmount: number;
+  readonly woodPer1kFood: number;
+  readonly altFoodAmount?: number;
+  readonly altWoodPer1kFood?: number;
+  readonly ratioVsHeavyPlow?: number;
+  readonly ratioVsCropRot?: number;
+  readonly depleteMinWalk1?: number;
+  readonly depleteMinWalk3?: number;
+  readonly highlight?: boolean;
+}
+export interface DeepFishDistanceRow {
+  readonly civ: string;
+  readonly civZh: string;
+  readonly isGenericBaseline: boolean;
+  readonly rates: readonly { readonly walk: 1 | 3 | 5 | 7; readonly foodPerMin: number }[];
+}
+export interface HybridMapFoodSummary {
+  readonly woodCostRows: readonly HybridFoodWoodRow[];
+  readonly deepFishRows: readonly DeepFishDistanceRow[];
+  readonly maxDeepFishRate: number;
+  readonly productionHref: string;
+}
+
+export const makeEnabledSupply = (overrides: Partial<ProductionSupplyConfig> = {}): ProductionSupplyConfig => ({
+  ...DEFAULT_PRODUCTION_SUPPLY,
+  enabled: true,
+  fishTechs: [],
+  ...overrides,
+});
 
 /** 帝王可用全采集科技动态收集（含文明专属采集科技如大干道 506）。 */
 export function imperialGatherTechIds(ctx: EconomyContext, civ: string, includeCivEco = true): number[] {
@@ -73,13 +128,10 @@ export function imperialGatherTechIds(ctx: EconomyContext, civ: string, includeC
 
 /** 从固定 DAT 读取大乘佛教（834）村民人口系数（0.9）。 */
 export function mahayanaVillagerUnitPop(): number {
-  const effect = DAT.techs.Mahayana?.eco?.find(
-    (item) => item.a === 110 && item.op === 'set' && item.cls === 4 && item.v < 0 && item.v > -1,
-  );
+  const effect = DAT.techs.Mahayana?.eco?.find((i) => i.a === 110 && i.op === 'set' && i.cls === 4 && i.v < 0 && i.v > -1);
   return effect ? Math.abs(effect.v) : 1;
 }
 
-/** 从固定 DAT/ECO 读取马来养鱼场造价乘数（科技 635，属性 100 或 104）。 */
 function malayFishTrapCostMultiplier(): number {
   const datMul = DAT.civs.Malay?.bonus
     .find((b) => b.tech === ECONOMY_PASSIVE_TECH.MALAY_TRAP_COST)
@@ -88,24 +140,7 @@ function malayFishTrapCostMultiplier(): number {
   const ecoMul = ECO.civEco.Malay?.find((r) => r.tech === ECONOMY_PASSIVE_TECH.MALAY_TRAP_COST)?.effects.find(
     (e) => e.kind === 'attr' && e.attr === 'cost' && e.op === 'mul' && e.target === `unit:${ECONOMY_PASSIVE_BUILDING.FISH_TRAP}`,
   )?.v;
-  if (typeof ecoMul === 'number' && Number.isFinite(ecoMul) && ecoMul > 0) return ecoMul;
-  return 1;
-}
-
-export interface PopGatherEfficiencyRow {
-  readonly civ: string;
-  readonly civZh: string;
-  readonly rawRatePerMin: number;
-  readonly villagerUnitPop: number;
-  readonly perPopRatePerMin: number;
-  readonly rate100: number;
-  readonly href: string;
-}
-
-export interface PopGatherResourceRanking {
-  readonly resource: GatherRes;
-  readonly ranked: readonly RankedRow<PopGatherEfficiencyRow>[];
-  readonly collapsed: CollapsedRanking<PopGatherEfficiencyRow>;
+  return typeof ecoMul === 'number' && Number.isFinite(ecoMul) && ecoMul > 0 ? ecoMul : 1;
 }
 
 const POP_GATHER_RESOURCES: readonly GatherRes[] = ['Wood', 'Gold', 'Food', 'Stone'];
@@ -120,16 +155,10 @@ export function computePopGatherEfficiency(ctx: EconomyContext): Readonly<Record
     const villagerUnitPop = isBengalis ? mahaPop : 1;
     const supply = makeEnabledSupply({ mahayana: isBengalis });
     const gather = productionSupplyGather({ civ: civ.en, age: 4, walk: 3, farm: 1, techs, rows: [], supply }, new Set(techs));
-    const archerHref = `/production?${encodeProduction({
-      civ: civ.en, age: 4, walk: 3, farm: 1, techs,
-      rows: [{ unit: ECONOMY_PASSIVE_UNIT.ARCHER, building: ECONOMY_PASSIVE_BUILDING.ARCHERY_RANGE, count: '1' }],
-      supply,
-    })}`;
-    const vilHref = `/production?${encodeProduction({
-      civ: civ.en, age: 4, walk: 3, farm: 1, techs,
-      rows: [{ unit: ECONOMY_PASSIVE_UNIT.VILLAGER, building: ECONOMY_PASSIVE_BUILDING.TOWN_CENTER, count: '1' }],
-      supply,
-    })}`;
+    const link = (unit: number, building: number) =>
+      `/production?${encodeProduction({ civ: civ.en, age: 4, walk: 3, farm: 1, techs, rows: [{ unit, building, count: '1' }], supply })}`;
+    const archerHref = link(ECONOMY_PASSIVE_UNIT.ARCHER, ECONOMY_PASSIVE_BUILDING.ARCHERY_RANGE);
+    const vilHref = link(ECONOMY_PASSIVE_UNIT.VILLAGER, ECONOMY_PASSIVE_BUILDING.TOWN_CENTER);
 
     for (const resource of POP_GATHER_RESOURCES) {
       const rawRatePerMin = gather.ratesPerMinute[resource];
@@ -146,46 +175,23 @@ export function computePopGatherEfficiency(ctx: EconomyContext): Readonly<Record
     }
   }
 
-  const out = {} as Record<GatherRes, PopGatherResourceRanking>;
-  for (const resource of POP_GATHER_RESOURCES) {
-    const ranked = rankCompetition(buckets[resource], (row) => row.rate100, (a, b) => b.rate100 - a.rate100 || a.civ.localeCompare(b.civ));
-    out[resource] = { resource, ranked, collapsed: collapseRankingForSummary(ranked, { limit: 9, maxInlineTie: 6 }) };
-  }
-  return out;
-}
-
-export interface NonVillagerPopHighlights {
-  readonly georgians: {
-    readonly baseWoodPerMin: number;
-    readonly churchAuraWoodPerMin: number;
-    readonly churchMultiplier: number;
-    readonly aznauriCavalryPop: number;
-    readonly href: string;
-  };
-  readonly weiTuntian: {
-    readonly foodPerSoldierPerMin: number;
-    readonly foodPer100SoldiersPerMin: number;
-  };
-  readonly bengalisShowcase: {
-    readonly villagers: number;
-    readonly effectivePop: number;
-    readonly savedPop: number;
-    readonly href: string;
-  };
+  return Object.fromEntries(
+    POP_GATHER_RESOURCES.map((resource) => {
+      const ranked = rankCompetition(
+        buckets[resource],
+        (row) => row.rate100,
+        (a, b) => b.rate100 - a.rate100 || a.civ.localeCompare(b.civ),
+      );
+      return [resource, { resource, ranked, collapsed: collapseRankingForSummary(ranked, { limit: 9, maxInlineTie: 6 }) }];
+    }),
+  ) as unknown as Record<GatherRes, PopGatherResourceRanking>;
 }
 
 export function computeNonVillagerPopHighlights(ctx: EconomyContext): NonVillagerPopHighlights {
   const geoTechs = imperialGatherTechIds(ctx, 'Georgians', true);
   const geoSupply = makeEnabledSupply({ civSpecific: { churchAura: ['Wood'] } });
   const geoGather = productionSupplyGather({ civ: 'Georgians', age: 4, walk: 3, farm: 1, techs: geoTechs, rows: [], supply: geoSupply }, new Set(geoTechs));
-  const churchMultiplier = readCivSupplyData()?.fortifiedChurch.workRateMultiplier ?? 1.1;
-  const aznauriEffect = DAT.techs['Aznauri Cavalry']?.eco?.find((item) => item.a === 110 && item.op === 'set' && item.v < 0 && item.v > -1);
-  const aznauriCavalryPop = aznauriEffect ? Math.abs(aznauriEffect.v) : 0.8;
-  const geoHref = `/production?${encodeProduction({
-    civ: 'Georgians', age: 4, walk: 3, farm: 1, techs: geoTechs,
-    rows: [{ unit: ECONOMY_PASSIVE_UNIT.ARCHER, building: ECONOMY_PASSIVE_BUILDING.ARCHERY_RANGE, count: '1' }],
-    supply: geoSupply,
-  })}`;
+  const aznauriEffect = DAT.techs['Aznauri Cavalry']?.eco?.find((i) => i.a === 110 && i.op === 'set' && i.v < 0 && i.v > -1);
 
   const foodPerSoldierPerMin = tuntianFoodPerSoldierPerMin();
   const benTechs = [...imperialGatherTechIds(ctx, 'Bengalis', true), ECONOMY_PASSIVE_TECH.CONSCRIPTION].sort((a, b) => a - b);
@@ -204,54 +210,18 @@ export function computeNonVillagerPopHighlights(ctx: EconomyContext): NonVillage
   const benResult = calculateProduction(ctx, benCfg);
   const villagers = benResult.supply?.entities.villagers ?? benResult.total;
   const effectivePop = benResult.supply?.population.villagers ?? villagers;
+
   return {
     georgians: {
       baseWoodPerMin: geoGather.baseRatesPerMinute.Wood,
       churchAuraWoodPerMin: geoGather.ratesPerMinute.Wood,
-      churchMultiplier,
-      aznauriCavalryPop,
-      href: geoHref,
+      churchMultiplier: readCivSupplyData()?.fortifiedChurch.workRateMultiplier ?? 1.1,
+      aznauriCavalryPop: aznauriEffect ? Math.abs(aznauriEffect.v) : 0.8,
+      href: `/production?${encodeProduction({ civ: 'Georgians', age: 4, walk: 3, farm: 1, techs: geoTechs, rows: [{ unit: ECONOMY_PASSIVE_UNIT.ARCHER, building: ECONOMY_PASSIVE_BUILDING.ARCHERY_RANGE, count: '1' }], supply: geoSupply })}`,
     },
-    weiTuntian: {
-      foodPerSoldierPerMin,
-      foodPer100SoldiersPerMin: Math.round(foodPerSoldierPerMin * 100 * 100) / 100,
-    },
-    bengalisShowcase: {
-      villagers,
-      effectivePop,
-      savedPop: Math.round((villagers - effectivePop) * 100) / 100,
-      href: `/production?${encodeProduction(benCfg)}`,
-    },
+    weiTuntian: { foodPerSoldierPerMin, foodPer100SoldiersPerMin: round2(foodPerSoldierPerMin * 100) },
+    bengalisShowcase: { villagers, effectivePop, savedPop: round2(villagers - effectivePop), href: `/production?${encodeProduction(benCfg)}` },
   };
-}
-
-export interface HybridFoodWoodRow {
-  readonly key: 'heavy-plow' | 'crop-rotation' | 'generic-trap' | 'malay-trap';
-  readonly label: string;
-  readonly woodCost: number;
-  readonly foodAmount: number;
-  readonly woodPer1kFood: number;
-  readonly altFoodAmount?: number;
-  readonly altWoodPer1kFood?: number;
-  readonly ratioVsHeavyPlow?: number;
-  readonly ratioVsCropRot?: number;
-  readonly depleteMinWalk1?: number;
-  readonly depleteMinWalk3?: number;
-  readonly highlight?: boolean;
-}
-
-export interface DeepFishDistanceRow {
-  readonly civ: string;
-  readonly civZh: string;
-  readonly isGenericBaseline: boolean;
-  readonly rates: readonly { readonly walk: 1 | 3 | 5 | 7; readonly foodPerMin: number }[];
-}
-
-export interface HybridMapFoodSummary {
-  readonly woodCostRows: readonly HybridFoodWoodRow[];
-  readonly deepFishRows: readonly DeepFishDistanceRow[];
-  readonly maxDeepFishRate: number;
-  readonly productionHref: string;
 }
 
 const DEEP_FISH_WALKS = [1, 3, 5, 7] as const;
@@ -273,9 +243,6 @@ export function computeHybridMapFoodSummary(ctx: EconomyContext): HybridMapFoodS
   const trapInfo = fishTrapFoodAmount(ECO);
   const genericDatFood = trapInfo.ordinaryDatResource88 ?? 700;
   const genericAltFood = trapInfo.base;
-  const genericDatWoodPer1k = (trapWoodCost / genericDatFood) * 1000;
-  const genericAltWoodPer1k = (trapWoodCost / genericAltFood) * 1000;
-
   const malayWoodCost = trapWoodCost * malayFishTrapCostMultiplier();
   const malayFood = trapInfo.malay?.value ?? 2130;
   const malayWoodPer1k = (malayWoodCost / malayFood) * 1000;
@@ -287,11 +254,20 @@ export function computeHybridMapFoodSummary(ctx: EconomyContext): HybridMapFoodS
     { key: 'heavy-plow', label: '通用重犁农田（基准）', woodCost: farmWoodCost, foodAmount: heavyPlowFood, woodPer1kFood: heavyPlowWoodPer1k },
     { key: 'crop-rotation', label: '通用轮作农田', woodCost: farmWoodCost, foodAmount: cropRotFood, woodPer1kFood: cropRotWoodPer1k },
     {
-      key: 'generic-trap', label: '通用养鱼场', woodCost: trapWoodCost, foodAmount: genericDatFood,
-      woodPer1kFood: genericDatWoodPer1k, altFoodAmount: genericAltFood, altWoodPer1kFood: genericAltWoodPer1k,
+      key: 'generic-trap',
+      label: '通用养鱼场',
+      woodCost: trapWoodCost,
+      foodAmount: genericDatFood,
+      woodPer1kFood: (trapWoodCost / genericDatFood) * 1000,
+      altFoodAmount: genericAltFood,
+      altWoodPer1kFood: (trapWoodCost / genericAltFood) * 1000,
     },
     {
-      key: 'malay-trap', label: '马来养鱼场', woodCost: malayWoodCost, foodAmount: malayFood, woodPer1kFood: malayWoodPer1k,
+      key: 'malay-trap',
+      label: '马来养鱼场',
+      woodCost: malayWoodCost,
+      foodAmount: malayFood,
+      woodPer1kFood: malayWoodPer1k,
       ratioVsHeavyPlow: heavyPlowWoodPer1k / malayWoodPer1k,
       ratioVsCropRot: cropRotWoodPer1k / malayWoodPer1k,
       depleteMinWalk1: malayRateW1 > 0 ? malayFood / malayRateW1 : undefined,
@@ -302,7 +278,7 @@ export function computeHybridMapFoodSummary(ctx: EconomyContext): HybridMapFoodS
 
   const deepFishRows: DeepFishDistanceRow[] = DEEP_FISH_CIVS.map(({ civ, isGenericBaseline }) => ({
     civ,
-    civZh: isGenericBaseline ? '通用基线' : (civByEn(civ)?.zh ?? civ),
+    civZh: isGenericBaseline ? '通用基线' : civZhOf(civ),
     isGenericBaseline,
     rates: DEEP_FISH_WALKS.map((walk) => ({
       walk,
@@ -310,13 +286,18 @@ export function computeHybridMapFoodSummary(ctx: EconomyContext): HybridMapFoodS
     })),
   }));
 
-  const maxDeepFishRate = Math.max(1, ...deepFishRows.flatMap((row) => row.rates.map((item) => item.foodPerMin)));
-  const jpTechs = imperialGatherTechIds(ctx, 'Japanese', true);
-  const productionHref = `/production?${encodeProduction({
-    civ: 'Japanese', age: 4, walk: 3, farm: 1, techs: jpTechs,
-    rows: [{ unit: ECONOMY_PASSIVE_UNIT.VILLAGER, building: ECONOMY_PASSIVE_BUILDING.TOWN_CENTER, count: '1' }],
-    supply: makeEnabledSupply({ ships: '5', fishSource: 'deep', fishWalk: 1, fishTechs }),
-  })}`;
-
-  return { woodCostRows, deepFishRows, maxDeepFishRate, productionHref };
+  return {
+    woodCostRows,
+    deepFishRows,
+    maxDeepFishRate: Math.max(1, ...deepFishRows.flatMap((row) => row.rates.map((item) => item.foodPerMin))),
+    productionHref: `/production?${encodeProduction({
+      civ: 'Japanese',
+      age: 4,
+      walk: 3,
+      farm: 1,
+      techs: imperialGatherTechIds(ctx, 'Japanese', true),
+      rows: [{ unit: ECONOMY_PASSIVE_UNIT.VILLAGER, building: ECONOMY_PASSIVE_BUILDING.TOWN_CENTER, count: '1' }],
+      supply: makeEnabledSupply({ ships: '5', fishSource: 'deep', fishWalk: 1, fishTechs }),
+    })}`,
+  };
 }
