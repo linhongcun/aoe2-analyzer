@@ -26,42 +26,36 @@ const LEVEL_CLASS: Record<BonusLevel, string> = { all: 'ok', part: 'part', none:
 const TOTAL = new Map<string, number>();
 for (const b of ALL) TOTAL.set(b.civ, (TOTAL.get(b.civ) ?? 0) + 1);
 const levelOf = (b: CivBonusEnt): BonusLevel => LEVEL.get(b.id) ?? bonusLevel(b);
-
-function matchQuery(b: CivBonusEnt, ql: string) {
-  return !ql || b.zh.includes(ql) || b.en.toLowerCase().includes(ql) || civByEn(b.civ)!.zh.includes(ql) || b.civ.toLowerCase().includes(ql);
-}
-function matchCat(b: CivBonusEnt, cat: string) {
-  return !cat || (cat === '团队' ? b.team : b.cats.includes(cat as never));
-}
-function matchLevel(b: CivBonusEnt, lv: string) {
-  if (!lv) return true;
-  return lv === 'none' ? levelOf(b) === 'none' : levelOf(b) !== 'none';
-}
-
 const BONUS_NARROW_QUERY = '(max-width: 720px)';
 
+const matchQuery = (b: CivBonusEnt, ql: string) =>
+  !ql || b.zh.includes(ql) || b.en.toLowerCase().includes(ql) || civByEn(b.civ)!.zh.includes(ql) || b.civ.toLowerCase().includes(ql);
+const matchCat = (b: CivBonusEnt, cat: string) => !cat || (cat === '团队' ? b.team : b.cats.includes(cat as never));
+const matchLevel = (b: CivBonusEnt, lv: string) => (!lv ? true : lv === 'none' ? levelOf(b) === 'none' : levelOf(b) !== 'none');
+
 function useBonusStick(root: RefObject<HTMLElement | null>, filter: RefObject<HTMLElement | null>, search: RefObject<HTMLElement | null>) {
+  const [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
     const host = root.current;
     const header = document.querySelector('header.topbar');
-    if (!host) return;
     const media = window.matchMedia(BONUS_NARROW_QUERY);
     let observedBar: Element | null = null;
     const observer = new ResizeObserver(() => apply());
     const syncObserve = () => {
       const targetBar = media.matches ? search.current : filter.current;
-      const nextObserved = targetBar && getComputedStyle(targetBar).display !== 'contents' ? targetBar : null;
-      if (nextObserved === observedBar) return;
+      const next = targetBar && getComputedStyle(targetBar).display !== 'contents' ? targetBar : null;
+      if (next === observedBar) return;
       observer.disconnect();
       if (header && getComputedStyle(header).display !== 'contents') observer.observe(header);
-      if (nextObserved) observer.observe(nextObserved);
-      observedBar = nextObserved;
+      if (next) observer.observe(next);
+      observedBar = next;
     };
     const apply = () => {
+      setNarrow(media.matches);
+      if (!host) return;
       syncObserve();
-      const headerH = header?.getBoundingClientRect().height ?? 0;
       const bar = media.matches ? search.current : filter.current;
-      host.style.setProperty('--bon-stick', `${headerH}px`);
+      host.style.setProperty('--bon-stick', `${header?.getBoundingClientRect().height ?? 0}px`);
       host.style.setProperty('--bon-filter-h', `${bar?.getBoundingClientRect().height ?? 0}px`);
     };
     apply();
@@ -73,6 +67,7 @@ function useBonusStick(root: RefObject<HTMLElement | null>, filter: RefObject<HT
       window.removeEventListener('resize', apply);
     };
   }, [root, filter, search]);
+  return narrow;
 }
 
 function Segment({
@@ -92,38 +87,30 @@ function Segment({
 }) {
   const onKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-    const index = Math.max(
-      0,
-      buttons.findIndex((button) => button.getAttribute('aria-checked') === 'true'),
-    );
-    let next: number;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % options.length;
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index + options.length - 1) % options.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = options.length - 1;
-    else return;
+    const index = Math.max(0, buttons.findIndex((button) => button.getAttribute('aria-checked') === 'true'));
+    const next =
+      event.key === 'ArrowRight' || event.key === 'ArrowDown'
+        ? (index + 1) % options.length
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+          ? (index + options.length - 1) % options.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? options.length - 1
+              : -1;
+    if (next < 0) return;
     event.preventDefault();
     onChange(options[next]!.value);
     buttons[next]?.focus();
   };
   return (
     <div className={className ? `bon-line ds-row ${className}` : 'bon-line ds-row'}>
-      <span className="bon-k ds-muted-sm" aria-hidden="true">
-        {label}
-      </span>
+      <span className="bon-k ds-muted-sm" aria-hidden="true">{label}</span>
       <div className="bon-seg ds-row" role="radiogroup" aria-label={label} onKeyDown={onKey}>
         {options.map((option) => {
           const on = value === option.value;
           return (
-            <button
-              key={option.value || 'all'}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              tabIndex={on ? 0 : -1}
-              className={on ? 'on' : undefined}
-              onClick={() => onChange(option.value)}
-            >
+            <button key={option.value || 'all'} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} className={on ? 'on' : undefined} onClick={() => onChange(option.value)}>
               {option.label}
             </button>
           );
@@ -136,9 +123,9 @@ function Segment({
 
 export default function BonusList({ invalidNotice }: { invalidNotice?: string } = {}) {
   const location = useLocation();
-  const [q, setQ] = useSticky('bon.q', ''),
-    [cat, setCat] = useSticky('bon.cat', ''),
-    [lv, setLv] = useSticky('bon.lv', '');
+  const [q, setQ] = useSticky('bon.q', '');
+  const [cat, setCat] = useSticky('bon.cat', '');
+  const [lv, setLv] = useSticky('bon.lv', '');
   const rootRef = useRef<HTMLElement>(null);
   const filterRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
@@ -167,15 +154,7 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
       setLv('');
     }
   }
-  const [narrow, setNarrow] = useState(false);
-  useBonusStick(rootRef, filterRef, searchRef);
-  useLayoutEffect(() => {
-    const query = window.matchMedia(BONUS_NARROW_QUERY);
-    const apply = () => setNarrow(query.matches);
-    apply();
-    query.addEventListener('change', apply);
-    return () => query.removeEventListener('change', apply);
-  }, []);
+  const narrow = useBonusStick(rootRef, filterRef, searchRef);
   const ql = q.trim().toLowerCase();
   const inCat = ALL.filter((b) => matchQuery(b, ql) && matchCat(b, cat));
   const nOn = inCat.filter((b) => levelOf(b) !== 'none').length;
@@ -188,21 +167,10 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     if (last && last.en === b.civ) last.rows.push(b);
     else groups.push({ en: b.civ, zh: civByEn(b.civ)!.zh, rows: [b] });
   }
-  const showInvalidNotice = Boolean(invalidNotice && dismissedInvalidKey !== location.key);
-  const updateQ = (next: string) => {
+  const setFilter = (setter: (v: string) => void) => (next: string) => {
     setDismissedInvalidKey(location.key);
     bonusReturn.clearReturnNotice();
-    setQ(next);
-  };
-  const updateCat = (next: string) => {
-    setDismissedInvalidKey(location.key);
-    bonusReturn.clearReturnNotice();
-    setCat(next);
-  };
-  const updateLv = (next: string) => {
-    setDismissedInvalidKey(location.key);
-    bonusReturn.clearReturnNotice();
-    setLv(next);
+    setter(next);
   };
   const clear = () => {
     setDismissedInvalidKey(location.key);
@@ -215,11 +183,10 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
   const jumpTo = (en: string) => {
     if (!en) return;
     const card = document.getElementById(`bg-${en}`);
-    const link = card?.querySelector<HTMLAnchorElement>('a');
     card?.scrollIntoView({ block: 'start' });
-    link?.focus({ preventScroll: true });
+    card?.querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true });
   };
-  const noticeText = showInvalidNotice ? invalidNotice : bonusReturn.returnNotice;
+  const noticeText = invalidNotice && dismissedInvalidKey !== location.key ? invalidNotice : bonusReturn.returnNotice;
   const resultState: CatalogResultState = {
     kind: 'count',
     matched: matched.length,
@@ -228,6 +195,8 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     filtered: filtering,
     secondary: { count: filtering ? groups.length : civs.length, unit: '个文明' },
   };
+  const searchRole = { role: 'search' as const, 'aria-label': '筛选文明加成' };
+
   return (
     <section id="bonuses" className="pane" ref={rootRef}>
       <CatalogShell
@@ -235,11 +204,7 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
         title="文明加成"
         en="Civ Bonuses"
         description="查游戏原文、作用对象和工具计入范围。"
-        contextLink={{
-          to: '/civs',
-          icon: 'shield',
-          label: '浏览全部文明',
-        }}
+        contextLink={{ to: '/civs', icon: 'shield', label: '浏览全部文明' }}
       />
       {noticeText && (
         <p className="bon-notice" role="status" aria-live="polite" data-testid="bon-notice">
@@ -247,9 +212,9 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
           <span>{noticeText}</span>
         </p>
       )}
-      <div className="bon-filter" ref={filterRef} {...(narrow ? {} : { role: 'search' as const, 'aria-label': '筛选文明加成' })}>
-        <div className="bon-filter-main ds-row" ref={searchRef} {...(narrow ? { role: 'search' as const, 'aria-label': '筛选文明加成' } : {})}>
-          <SearchInput id="bq" value={q} onChange={updateQ} placeholder="搜文明或加成（中英）" />
+      <div className="bon-filter" ref={filterRef} {...(narrow ? {} : searchRole)}>
+        <div className="bon-filter-main ds-row" ref={searchRef} {...(narrow ? searchRole : {})}>
+          <SearchInput id="bq" value={q} onChange={setFilter(setQ)} placeholder="搜文明或加成（中英）" />
           <div className="bon-jump-wrap">
             <CivPicker
               id="bon-jump"
@@ -272,33 +237,19 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
               label="类别"
               className="bon-line-cat"
               value={cat}
-              onChange={updateCat}
+              onChange={setFilter(setCat)}
               options={['', ...BONUS_CATS, '团队'].map((value) => ({ value, label: value || '全部' }))}
             />
             <Segment
               label="计入"
               className="bon-line-lv"
               value={lv}
-              onChange={updateLv}
+              onChange={setFilter(setLv)}
               note="「有计入」包括已计入和部分计入。"
               options={[
                 { value: '', label: '全部' },
-                {
-                  value: 'on',
-                  label: (
-                    <>
-                      有计入 <span className="num nw">{nOn}</span>
-                    </>
-                  ),
-                },
-                {
-                  value: 'none',
-                  label: (
-                    <>
-                      仅文本 <span className="num nw">{nText}</span>
-                    </>
-                  ),
-                },
+                { value: 'on', label: <>有计入 <span className="num nw">{nOn}</span></> },
+                { value: 'none', label: <>仅文本 <span className="num nw">{nText}</span></> },
               ]}
             />
           </div>
@@ -311,10 +262,7 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
       {groups.length === 0 ? (
         <div className="bon-empty" id="blist" role="status">
           <p>没有符合条件的加成。</p>
-          <button type="button" onClick={clear}>
-            <Icon name="x" />
-            清除筛选
-          </button>
+          <button type="button" onClick={clear}><Icon name="x" />清除筛选</button>
         </div>
       ) : (
         <div className={groups.length === 1 ? 'bg-grid is-single' : 'bg-grid'} id="blist">
@@ -338,13 +286,12 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
                 <ul className="bg-rows">
                   {group.rows.map((b) => {
                     const level = levelOf(b);
-                    const bonusKey = `${b.civ}:${b.idx}`;
                     const dest = `/civ/${b.civ}/bonus/${b.idx}`;
                     return (
                       <li key={b.id} className={b.team ? 'bg-row is-team' : 'bg-row'}>
                         <Link
                           to={dest}
-                          data-bonus-key={bonusKey}
+                          data-bonus-key={`${b.civ}:${b.idx}`}
                           onClick={bonusReturn.captureRowClick({ kind: 'bonus', civ: b.civ, idx: String(b.idx), destinationPath: dest })}
                         >
                           {b.team ? (
@@ -353,25 +300,17 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
                                 <span className="tag team">团队加成 · 1v1 本方常驻</span>
                                 <span className={`tag bg-lv ${LEVEL_CLASS[level]}`}>{LEVEL_ZH[level]}</span>
                               </span>
-                              <span className="bg-zh">
-                                <BonusText b={b} linked={false} />
-                              </span>
+                              <span className="bg-zh"><BonusText b={b} linked={false} /></span>
                             </>
                           ) : (
                             <>
                               <span className="bg-row-main">
                                 {b.cats.length > 0 && (
                                   <span className="bg-cats">
-                                    {b.cats.map((c) => (
-                                      <span key={c} className="tag bg-cat">
-                                        {c}
-                                      </span>
-                                    ))}
+                                    {b.cats.map((c) => <span key={c} className="tag bg-cat">{c}</span>)}
                                   </span>
                                 )}
-                                <span className="bg-zh">
-                                  <BonusText b={b} linked={false} />
-                                </span>
+                                <span className="bg-zh"><BonusText b={b} linked={false} /></span>
                               </span>
                               <span className={`tag bg-lv ${LEVEL_CLASS[level]}`}>{LEVEL_ZH[level]}</span>
                             </>

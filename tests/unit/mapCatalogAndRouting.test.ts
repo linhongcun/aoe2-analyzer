@@ -23,12 +23,12 @@ import {
   stripMapNamePrefix,
 } from '../../src/features/maps/mapCatalogParams';
 import {
-  captureMapReturnSnapshot,
-  consumeMapReturnSnapshot,
-  makeMapReturnState,
-  readMapReturnSnapshots,
-  resolveMapReturnRequest,
-} from '../../src/features/maps/mapCatalogReturn';
+  captureEntityReturnSnapshot,
+  consumeEntityReturnSnapshot,
+  makeEntityReturnState,
+  readEntityReturnSnapshots,
+  resolveEntityReturnRequest,
+} from '../../src/shared/utils/entityCatalogReturn';
 import { resolveMapSandboxGuidance } from '../../src/features/maps/mapSandboxMeta';
 import { allowedPrimaryRoutesFor, defaultPrimaryRouteFor, normalizePrimaryRouteId } from '../../src/features/maps/mapSpatialUi';
 import { MAP_SIZES } from './helpers/maps';
@@ -141,11 +141,11 @@ describe('16 档沙盘能力引导矩阵与同标签页回程快照', () => {
   });
 
   it('回程快照支持 PUSH/POP 恢复并在消费后失效', () => {
-    const snap = captureMapReturnSnapshot({ id: 'ret-1', sourceKey: 'ret-1', sourceIdx: 3, search: 'q=forest&sort=name', mapId: 'coastal', listView: 'grid', scrollY: 1420, cardTop: 387, viewportWidth: 390, viewportHeight: 844 });
-    const list = readMapReturnSnapshots();
-    expect(resolveMapReturnRequest({ state: makeMapReturnState({ originId: snap.id, mapId: 'coastal' }), navigationType: 'PUSH', locationKey: 'loc-2', locationSearch: '?q=forest&sort=name', sourceKey: null, sourceIdx: -1, snapshots: list })?.snapshot.cardTop).toBe(387);
-    expect(resolveMapReturnRequest({ state: null, navigationType: 'POP', locationKey: 'loc-1', locationSearch: '?q=forest&sort=name', sourceKey: 'ret-1', sourceIdx: 3, snapshots: list })?.mapId).toBe('coastal');
-    consumeMapReturnSnapshot(snap.id);
-    expect(resolveMapReturnRequest({ state: null, navigationType: 'POP', locationKey: 'loc-1', locationSearch: '?q=forest&sort=name', sourceKey: 'ret-1', sourceIdx: 3, snapshots: readMapReturnSnapshots() })).toBeNull();
+    const snap = captureEntityReturnSnapshot({ id: 'ret-1', sourceKey: 'ret-1', sourceIdx: 3, catalog: 'maps', search: 'q=forest&sort=name', entityId: 'coastal', listView: 'grid', scrollY: 1420, cardTop: 387, viewportWidth: 390, viewportHeight: 844 });
+    const list = readEntityReturnSnapshots();
+    expect(resolveEntityReturnRequest({ catalog: 'maps', state: makeEntityReturnState({ originId: snap.id, catalog: 'maps', entityId: 'coastal' }), navigationType: 'PUSH', locationKey: 'loc-2', locationSearch: '?q=forest&sort=name', sourceKey: null, sourceIdx: -1, snapshots: list })?.snapshot.cardTop).toBe(387);
+    expect(resolveEntityReturnRequest({ catalog: 'maps', state: null, navigationType: 'POP', locationKey: 'loc-1', locationSearch: '?q=forest&sort=name', sourceKey: 'ret-1', sourceIdx: 3, snapshots: list })?.entityId).toBe('coastal');
+    consumeEntityReturnSnapshot(snap.id);
+    expect(resolveEntityReturnRequest({ catalog: 'maps', state: null, navigationType: 'POP', locationKey: 'loc-1', locationSearch: '?q=forest&sort=name', sourceKey: 'ret-1', sourceIdx: 3, snapshots: readEntityReturnSnapshots() })).toBeNull();
   });
 });

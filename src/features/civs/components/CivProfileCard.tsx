@@ -3,7 +3,6 @@ import type { MouseEventHandler, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Civ } from '../../../domain/types';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
-import './civ-profile-card.css';
 
 interface CivProfileCardProps {
   readonly civ: Civ;

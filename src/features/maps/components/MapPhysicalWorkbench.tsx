@@ -39,12 +39,6 @@ import type { MapSpatialRenderer, MapWorkbenchLayoutRenderer } from './MapWorkbe
 import { MapZoneLedger } from './MapZoneLedger';
 import './map-workbench.css';
 import './map-workbench-spatial.css';
-import './map-workbench-multisize.css';
-import './map-workbench-stats.css';
-import './map-workbench-provenance.css';
-import './map-workbench-open.css';
-import './map-workbench-forest.css';
-import './map-workbench-nomad.css';
 
 const renderArenaSpecificSlot = (props: MapSpecificPhysicalSlotProps) => <MapArenaPhysicalSlot {...props} />;
 
