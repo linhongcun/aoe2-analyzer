@@ -1,4 +1,4 @@
-/* issue 1779：五类百科详情页共享骨架（双模式头图 + 960px 两栏吸顶 + 三段流 + 全宽跳出 + 12px 统一锚点避让）。
+/* Issue 1779：五类百科详情页共享骨架（双模式头图 + 960px 两栏吸顶 + 三段流 + 全宽跳出 + 12px 统一锚点避让）。
  * 全量消费 tokens.css 语义令牌，零硬编码色值、零外部资源、零反向依赖。 */
 
 /* —— 1. 共享详情头图（DetailHero） —— */
@@ -13,30 +13,13 @@
   box-shadow: none;
   text-align: left;
 }
-.dh-hero:has(.cp-panel),
-.dh-hero:has(.detail-copy-fallback),
-.dh-hero:has(.detail-copy-toast),
-.dh-hero:has(.detail-copy-button.is-icon-only:is(:hover, :focus-visible)) {
-  z-index: 10;
-}
+.dh-hero:has(.cp-panel, .detail-copy-fallback, .detail-copy-toast, .detail-copy-button.is-icon-only:is(:hover, :focus-visible)) { z-index: 10; }
 @media (max-width: 900px) {
-  .dh-hero:has(.cp-panel),
-  .dh-hero:has(.detail-copy-fallback),
-  .dh-hero:has(.detail-copy-toast),
-  .dh-hero:has(.detail-copy-button.is-icon-only:is(:hover, :focus-visible)) {
-    z-index: 60;
-  }
+  .dh-hero:has(.cp-panel, .detail-copy-fallback, .detail-copy-toast, .detail-copy-button.is-icon-only:is(:hover, :focus-visible)) { z-index: 60; }
 }
 
 /* 独立背景裁剪层：所有背景图、纯令牌渐变与遮罩在此裁剪，外层 .dh-hero 恒为 overflow: visible 防裁弹层 */
-.dh-hero-bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  border-radius: 0;
-  pointer-events: none;
-}
+.dh-hero-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: 0; pointer-events: none; }
 .dh-hero-pattern {
   position: absolute;
   inset: 0;
@@ -77,23 +60,11 @@
 .dh-hero.no-media.no-actions > .dh-hero-body { grid-template-columns: minmax(0, 1fr); }
 .dh-media { flex: 0 0 auto; }
 .dh-main { min-width: 0; }
-.dh-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  min-width: 0;
-}
+.dh-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 
-/* issue 1779：让 CopyPageLink 回退框就近锚定按钮下方，抬高层叠后不被吸顶章节栏遮挡。 */
+/* Issue 1779：让 CopyPageLink 回退框就近锚定按钮下方，抬高层叠后不被吸顶章节栏遮挡。 */
 .dh-hero .dh-actions .detail-copy { position: relative; }
-.dh-hero .detail-copy-fallback {
-  top: calc(100% + 8px);
-  right: 0;
-  left: auto;
-  width: min(300px, 70vw);
-}
+.dh-hero .detail-copy-fallback { top: calc(100% + 8px); right: 0; left: auto; width: min(300px, 70vw); }
 .dh-kicker {
   margin: 0 0 var(--space-1);
   color: var(--color-accent);
@@ -138,64 +109,30 @@
   line-height: 1.3;
 }
 .dh-pill-label { white-space: nowrap; }
-.dh-pill-sep {
-  width: 1px;
-  height: 16px;
-  background: var(--color-border);
-  flex: 0 0 auto;
-}
-.dh-pill-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 600;
-  white-space: nowrap;
-}
+.dh-pill-sep { width: 1px; height: 16px; background: var(--color-border); flex: 0 0 auto; }
+.dh-pill-item { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; white-space: nowrap; }
 
 /* 中和 BonusDetail 保留 .dhead 时的遗留 flex / :nth-child(2) 规则，避免拉伸 .dh-media */
 .detail .dh-hero.dhead { display: block; }
 .detail .dh-hero.dhead > :nth-child(2) { flex: initial; }
 @media (max-width: 900px) {
-  .dh-hero-body {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-2) var(--space-3);
-    padding: var(--space-3) 0 var(--space-4);
-  }
-  .dh-hero-art {
-    width: 100%;
-    object-position: 72% 26%;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
+  .dh-hero-body { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-3); padding: var(--space-3) 0 var(--space-4); }
+  .dh-hero-art { width: 100%; object-position: 72% 26%; -webkit-mask-image: none; mask-image: none; }
   .dh-hero-scrim {
-    background: linear-gradient( 180deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-strong) 56%, var(--color-hero-scrim-mid) 86%, var(--color-hero-scrim-edge) 100% );
+    background: linear-gradient(180deg, var(--color-hero-scrim-strong) 0%, var(--color-hero-scrim-strong) 56%, var(--color-hero-scrim-mid) 86%, var(--color-hero-scrim-edge) 100%);
   }
   .dh-hero.no-media > .dh-hero-body { grid-template-columns: minmax(0, 1fr); }
-  .dh-actions {
-    position: relative;
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-  }
+  .dh-actions { position: relative; grid-column: 1 / -1; justify-content: flex-start; }
   .dh-hero .dh-actions .detail-copy:not(.is-icon-only),
-  .dh-hero .dh-actions .detail-copy.is-icon-only:has(.detail-copy-fallback) {
-    position: static;
-  }
-  .dh-hero .detail-copy-fallback {
-    left: 0;
-    right: 0;
-    width: 100%;
-    max-width: 100%;
-  }
+  .dh-hero .dh-actions .detail-copy.is-icon-only:has(.detail-copy-fallback) { position: static; }
+  .dh-hero .detail-copy-fallback { left: 0; right: 0; width: 100%; max-width: 100%; }
   :is(.ud, .bd, .td) .dh-hero :is(.ud-icon, .bd-icon, .td-icon) { width: 60px; height: 60px; }
 }
-@media (max-width: 720px) {
-  .dh-pill-sep { display: none; }
-}
-@media (max-width: 359px) {
-  .dh-hero .dh-actions .detail-copy.is-icon-only { position: static; }
-}
+@media (max-width: 720px) { .dh-pill-sep { display: none; } }
+@media (max-width: 359px) { .dh-hero .dh-actions .detail-copy.is-icon-only { position: static; } }
 
-/* Issue 2174：纯内容卡内的复制失败回退参与自然排版；flex 换行使卡片随内容增高，绝不压盖章节条。 */
+/* Issue 2174：纯内容卡内的复制失败回退参与自然排版；仅三类纯内容详情页头补足面包屑与反馈连续命中。 */
+.dh-hero-content { background: transparent; }
 .dh-hero-content .dh-actions .detail-copy:has(.detail-copy-fallback) { display: contents; }
 .dh-hero-content .dh-actions .detail-copy-fallback {
   position: static;
@@ -205,24 +142,12 @@
   color: var(--color-text);
   box-shadow: none;
 }
-.dh-hero-content .dh-actions .detail-copy-fallback input:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
+.dh-hero-content .dh-actions .detail-copy-fallback input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 @media (max-width: 900px) {
-  .dh-hero-content .dh-actions .detail-copy-fallback {
-    max-width: min(100%, 360px);
-  }
+  .dh-hero-content .dh-actions .detail-copy-fallback { max-width: min(100%, 360px); }
 }
-
-/* Issue 2174：仅三类纯内容详情页头补足面包屑与反馈连续命中（零负外距交叠）；文明/加成对照沿用各自既有实现。 */
-.dh-hero-content .dh-hero-top .crumbs-row {
-  align-items: center;
-  padding-bottom: 0;
-}
-.dh-hero-content .dh-hero-top nav.crumbs {
-  gap: 2px;
-}
+.dh-hero-content .dh-hero-top .crumbs-row { align-items: center; padding-bottom: 0; }
+.dh-hero-content .dh-hero-top nav.crumbs { gap: 2px; }
 .dh-hero-content .dh-hero-top nav.crumbs a {
   position: relative;
   z-index: 1;
@@ -232,10 +157,7 @@
   padding: 0 2px;
   justify-content: center;
 }
-.dh-hero-content .dh-hero-top nav.crumbs a:first-child {
-  justify-content: flex-start;
-  padding-left: 0;
-}
+.dh-hero-content .dh-hero-top nav.crumbs a:first-child { justify-content: flex-start; padding-left: 0; }
 .dh-hero-content .dh-hero-top nav.crumbs > .ic { pointer-events: none; }
 main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href] {
   position: relative;
@@ -260,70 +182,26 @@ main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]::before {
   background: var(--color-surface);
   pointer-events: none;
 }
-main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover {
-  background: transparent;
-  color: var(--color-text);
-}
-main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover::before {
-  background: var(--color-surface-2);
-}
-.dh-hero-content .dh-hero-top :is(nav.crumbs a, a.fbbtn[href]):focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 0;
-}
-
-
-/* Issue 2174：单位、建筑与科技详情使用纯内容卡；不渲染独立背景层。 */
-.dh-hero-content {
-  background: transparent;
-}
+main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover { background: transparent; color: var(--color-text); }
+main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover::before { background: var(--color-surface-2); }
+.dh-hero-content .dh-hero-top :is(nav.crumbs a, a.fbbtn[href]):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 0; }
 
 /* —— 2. 共享详情外壳（DetailShell：960px 两栏吸顶 + 三段流 + 全宽跳出） —— */
-.ds-shell {
-  --ds-content-max: var(--content-max);
-  --ds-gutter: var(--page-gutter, 40px);
-  display: block;
-  min-width: 0;
-}
+.ds-shell { --ds-content-max: var(--content-max); --ds-gutter: var(--page-gutter, 40px); display: block; min-width: 0; }
 .ds-shell > :is(.ds-context-bar, .ds-grid, .ds-full, .detail-source) {
   margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
 }
-
-/* 统一锚点避让：严格对齐 DetailChapterNav 的 nav.bottom + 12px 边界判定 */
 .ds-shell [id] { scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px); }
-
-/* 无 contextBar 直接紧接章节条时（文明/科技）留 20px > 12.5px，确保文明页初始高亮严格为「身份」 */
 .ds-shell > nav.detail-chapters { margin-bottom: 0; }
 .ds-shell > nav.detail-chapters + .ds-grid { margin-top: var(--space-5); }
 .ds-shell > nav.detail-chapters + .ds-context-bar { margin-block: var(--space-3); }
 .ds-context-bar, .ds-main, .ds-main-rest, .ds-aside, .ds-full, .ds-aside-sticky { min-width: 0; }
-.ds-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
-  align-items: start;
-}
-.ds-main, .ds-main-rest {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-.ds-aside {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.ds-full {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  margin-top: var(--space-6);
-}
-
-/* 科技详情窄屏：研究卡前置到作用对象之前 */
+.ds-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.ds-main, .ds-main-rest { display: flex; flex-direction: column; gap: var(--space-5); }
+.ds-aside { display: flex; flex-direction: column; gap: var(--space-4); }
+.ds-full { display: flex; flex-direction: column; gap: var(--space-6); margin-top: var(--space-6); }
 .ds-grid.is-tech-order > .ds-aside { order: -1; }
 
-/* 桌面两栏断点严格对齐 UX 规格（>= 960px 双栏，< 960px 单列） */
 @media (min-width: 901px) {
   .ds-grid.has-aside {
     grid-template-columns: minmax(0, 1fr) 332px;
@@ -339,15 +217,8 @@ main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover::before {
   .ds-aside-sticky { position: sticky; top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px); }
 }
 
-/* —— 3. 共享右栏卡片与 CTA 原语 —— */
-.ds-card {
-  min-width: 0;
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
-}
+/* —— 3. 共享右栏卡片与 CTA 原语（复用 primitives.css 的 .ds-card 基底，仅覆盖详情页内边距与阴影） —— */
+.ds-card { min-width: 0; padding: var(--space-5); box-shadow: var(--shadow-1); }
 .ds-card-title {
   margin: 0 0 var(--space-3);
   color: var(--color-text);
@@ -370,38 +241,15 @@ main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover::before {
   text-decoration: none;
   cursor: pointer;
 }
-.ds-cta-primary {
-  border: 1px solid var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-.ds-cta-primary:hover {
-  border-color: var(--color-accent-hover);
-  background: var(--color-accent-hover);
-  color: var(--color-on-accent);
-}
-.ds-cta-secondary {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-}
-.ds-cta-secondary:hover {
-  border-color: var(--color-accent-border);
-  background: var(--color-control);
-  color: var(--color-text);
-}
+.ds-cta-primary { border: 1px solid var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+.ds-cta-primary:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); color: var(--color-on-accent); }
+.ds-cta-secondary { border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text); }
+.ds-cta-secondary:hover { border-color: var(--color-accent-border); background: var(--color-control); color: var(--color-text); }
 
 /* Hero 内反馈胶囊与操作控件在氛围图上保持不透明可读衬底。 */
-main .dh-hero .crumbs-row > a.fbbtn[href] {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text-2);
-}
+main .dh-hero .crumbs-row > a.fbbtn[href] { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-2); }
 main .dh-hero .crumbs-row > a.fbbtn[href]:hover { background: var(--color-surface-2); color: var(--color-text); }
-.dh-actions :is(.detail-copy-button, .cp-trigger, .civ-list-link) {
-  border-color: var(--color-border);
-  background: var(--color-surface);
-}
+.dh-actions :is(.detail-copy-button, .cp-trigger, .civ-list-link) { border-color: var(--color-border); background: var(--color-surface); }
 .bon-hero { border-bottom: 1px solid var(--color-border); }
 .bon-hero + .ds-grid { margin-top: 20px; }
 .bon-hero .dh-hero-art {
@@ -418,10 +266,5 @@ main .dh-hero .crumbs-row > a.fbbtn[href]:hover { background: var(--color-surfac
 }
 @media (max-width: 720px) {
   .ds-card { padding: var(--space-4); }
-  .bon-hero .dh-hero-art {
-    width: min(46%, 440px);
-    object-fit: contain;
-    object-position: right center;
-    opacity: 0.65;
-  }
+  .bon-hero .dh-hero-art { width: min(46%, 440px); object-fit: contain; object-position: right center; opacity: 0.65; }
 }

@@ -1,11 +1,11 @@
 /**
- * 单位、建筑、科技三目录共享回程快照与状态匹配。
+ * 百科目录共享回程快照与状态匹配（单位、建筑、科技、文明、地图）。
  * 仅写入 location.state 与 sessionStorage，绝不写入 URL 参数。
  */
 export const ENTITY_CATALOG_RETURN_KEY = 'aoe2.entityCatalogReturn.v1';
 export const ENTITY_CATALOG_RETURN_LIMIT = 16;
 
-export type EntityCatalogKind = 'units' | 'buildings' | 'techs';
+export type EntityCatalogKind = 'units' | 'buildings' | 'techs' | 'civs' | 'maps';
 
 export interface EntityCatalogReturnSnapshot {
   version: 1;
@@ -51,7 +51,7 @@ function finiteNumber(value: unknown): value is number {
 }
 
 function isCatalogKind(value: unknown): value is EntityCatalogKind {
-  return value === 'units' || value === 'buildings' || value === 'techs';
+  return value === 'units' || value === 'buildings' || value === 'techs' || value === 'civs' || value === 'maps';
 }
 
 export function validateEntityReturnSnapshot(raw: unknown): EntityCatalogReturnSnapshot | null {
@@ -197,12 +197,19 @@ export function makeEntityReturnState(input: EntityCatalogReturnState): { entity
   return { entityCatalogReturn: input };
 }
 
+const BREADCRUMB_CATALOG_BY_PATH: Readonly<Record<string, EntityCatalogKind>> = {
+  '/units': 'units',
+  '/buildings': 'buildings',
+  '/techs': 'techs',
+  '/civs': 'civs',
+  '/maps': 'maps',
+};
+
 export function readLiveEntityBreadcrumbReturn(
   rawState: unknown,
   sectionPath: string,
 ): { to: string; state: { entityCatalogReturn: EntityCatalogReturnState } } | null {
-  const catalog: EntityCatalogKind | null =
-    sectionPath === '/units' ? 'units' : sectionPath === '/buildings' ? 'buildings' : sectionPath === '/techs' ? 'techs' : null;
+  const catalog: EntityCatalogKind | null = BREADCRUMB_CATALOG_BY_PATH[sectionPath] ?? null;
   if (!catalog) return null;
   const state = readEntityReturnState(rawState);
   if (!state || state.catalog !== catalog) return null;

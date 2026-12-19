@@ -716,39 +716,6 @@ table.ediff td.dn { color: var(--color-bad); }
   background: var(--c-control);
 }
 .brow-t { flex: 1; }
-.tag.ok { background: var(--color-good-soft); color: var(--c-good); }
-.tag.txt { background: var(--color-tag); color: var(--color-muted); }
-.tag.team { background: var(--color-link-soft); color: var(--color-link); }
-.bonusbody .bz { font-size: 16px; margin: 4px 0; }
-.bonusbody .busage .num,
-.bonusbody .datfx .num,
-.bonusbody .note .num,
-.bonusbody .affef .num,
-.bonusbody .affef .tag .num,
-.bonusbody .bex .num,
-.bonusbody .bonus-tech-unavail .num,
-.bonusbody .bonus-tech-list .num,
-.bonusbody .bonus-raw-unowned .num,
-.bonusbody .bonus-wording .num {
-  color: inherit;
-  font-weight: inherit;
-}
-
-/* Issue 1751：措辞说明里的 .num 继承正文颜色与字重，抵消 .civ-read .num 对证据弹层的穿透。 */
-
-.bonusbody .bex .bex-val, .bonusbody .bex .bex-val.num {
-  color: var(--color-text);
-  font-weight: 600;
-}
-.bonusbody .bex .up, .bonusbody .bex .up.num { color: var(--color-good); font-weight: 700; }
-.bonusbody .bex .bex-delta.up, .bonusbody .bex .bex-delta.up.num { color: var(--color-good); font-weight: 600; }
-.bex { margin: 8px 0; }
-.bextab .ic {
-  width: 14px;
-  height: 14px;
-  vertical-align: -2px;
-}
-.affg h5 { margin: 8px 0 4px; color: var(--c-muted); }
 .blist { list-style: none; padding: 0; }
 .blist li a {
   display: flex;
@@ -809,34 +776,6 @@ table.ediff td.dn { color: var(--color-bad); }
   text-decoration: underline;
   cursor: pointer;
   font: inherit;
-}
-.pk-pop {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  z-index: 20;
-  margin-top: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  color: var(--color-text);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-2);
-}
-.pk-pop h4 { margin: 0 0 var(--space-2); font-size: var(--fs-sm); }
-.pk-pop h5 {
-  margin: var(--space-2) 0 var(--space-1);
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-  font-weight: 600;
-}
-.pk-pop p { margin: 0 0 var(--space-1); }
-.pk-pop-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 44px;
-  color: var(--color-link);
 }
 .pk-unverified { color: var(--color-muted); }
 
@@ -960,34 +899,6 @@ table.ediff td.dn { color: var(--color-bad); }
   color: var(--color-accent);
   white-space: nowrap;
 }
-.rc-basis {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: var(--space-2);
-  font-size: var(--fs-xs);
-  color: var(--color-muted);
-}
-.rc-basis .linkish {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  margin-left: auto;
-  padding: 0 4px;
-  background: none;
-  border: 0;
-  color: var(--color-link);
-  text-decoration: underline;
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.rc-basis .pk-pop { font-size: var(--fs-sm); }
-.rc-basis .pk-pop ol { margin: 0; padding-left: 18px; }
-.rc-basis-c { display: inline-flex; margin: 0; }
-.rc-basis-c .linkish { min-height: 32px; }
 .rc-uline {
   display: flex;
   flex-wrap: wrap;
