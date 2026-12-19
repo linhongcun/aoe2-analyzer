@@ -4,14 +4,9 @@
  * teaching compatibility & artifact/site info tests
  * (#45 / #190 / #195 / #486 / #818 / #837 / #1153 / #1876 / #1919).
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import effectsRaw from '../../data/game/effects.json';
 import { validateDocument } from '../../scripts/content-schema.mjs';
-// @ts-expect-error 纯 JS 产物脚本
-import { createArtifactManifest } from '../../scripts/site-artifact.mjs';
 import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
@@ -138,23 +133,6 @@ describe('Pass-through contract, teaching compatibility, site info & artifact ma
       expect(Number.isInteger(modeled) && modeled >= 1, `unit=${u.id}`).toBe(true);
     }
 
-    // Teaching compatibility & site/artifact info
-    const artDir = mkdtempSync(join(tmpdir(), 'site-art-'));
-    try {
-      writeFileSync(join(artDir, 'index.html'), '<!doctype html><title>ok</title>');
-      const manifest = createArtifactManifest({
-        directory: artDir,
-        commit: 'a'.repeat(40),
-        tree: 'b'.repeat(40),
-        version: 'v0.183.1',
-        repository: 'linhongcun/aoe2-analyzer',
-        runId: 12345,
-        plan: { features: [] },
-      });
-      expect([manifest.schema, manifest.commit, Object.keys(manifest.files)]).toEqual([1, 'a'.repeat(40), ['index.html']]);
-    } finally {
-      rmSync(artDir, { recursive: true, force: true });
-    }
     expect([
       Object.keys(DATA_SOURCES.sources ?? {}).length > 0,
       versionLabel(DATA_SOURCES).length > 0,

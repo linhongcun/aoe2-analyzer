@@ -427,64 +427,25 @@ def select_best_de_post(ver: str, posts: list[dict[str, Any]]) -> dict[str, Any]
     return candidates[0][1]
 
 
-def _make_ssl_context() -> Any:
-    import ssl
-
-    try:
-        import certifi  # type: ignore[import-not-found]
-
-        return ssl.create_default_context(cafile=certifi.where())
-    except ImportError:
-        pass
-    ctx = ssl.create_default_context()
-    if ctx.cert_store_stats().get('x509_ca', 0) == 0:
-        for candidate in (
-            '/etc/ssl/cert.pem',
-            '/opt/homebrew/etc/openssl@3/cert.pem',
-            '/usr/local/etc/openssl@3/cert.pem',
-        ):
-            if os.path.exists(candidate):
-                ctx.load_verify_locations(cafile=candidate)
-                return ctx
-        raise RuntimeError('No usable CA certificate bundle found for HTTPS requests')
-    return ctx
-
-
 def _create_wp_fetcher(*, delay: float, retries: int, timeout: float) -> Callable[[dict[str, str]], list[dict[str, Any]]]:
-    import urllib.error
-    import urllib.request
+    from py_build_common import make_ssl_context, polite_urlopen
 
-    ssl_ctx = _make_ssl_context()
+    ssl_ctx = make_ssl_context()
     last_request_at: list[float | None] = [None]
 
     def _fetch_wp_posts(params: dict[str, str]) -> list[dict[str, Any]]:
-        query = urlencode(params)
-        url = f'{OFFICIAL_API_URL}?{query}'
-        last_err: Exception | None = None
-        for attempt in range(retries + 1):
-            if last_request_at[0] is not None and delay > 0:
-                wait = delay - (time.monotonic() - last_request_at[0])
-                if wait > 0:
-                    time.sleep(wait)
-            req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'})
-            try:
-                last_request_at[0] = time.monotonic()
-                with urllib.request.urlopen(req, timeout=timeout, context=ssl_ctx) as resp:
-                    if resp.status != 200:
-                        raise RuntimeError(f'Unexpected HTTP {resp.status} for {url}')
-                    payload = json.loads(resp.read().decode('utf-8'))
-                return payload if isinstance(payload, list) else []
-            except urllib.error.HTTPError as exc:
-                last_err = exc
-                if exc.code not in RETRYABLE_HTTP_CODES or attempt >= retries:
-                    raise RuntimeError(f'HTTP {exc.code} fetching {url}') from exc
-                time.sleep(2**attempt)
-            except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                last_err = exc
-                if attempt >= retries:
-                    raise RuntimeError(f'Network error fetching {url}: {exc}') from exc
-                time.sleep(2**attempt)
-        raise RuntimeError(f'Failed to fetch {url}: {last_err}')
+        url = f'{OFFICIAL_API_URL}?{urlencode(params)}'
+        raw = polite_urlopen(
+            url,
+            headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+            ssl_ctx=ssl_ctx,
+            retries=retries,
+            timeout=timeout,
+            delay=delay,
+            last_request_at=last_request_at,
+        )
+        payload = json.loads(raw.decode('utf-8'))
+        return payload if isinstance(payload, list) else []
 
     return _fetch_wp_posts
 

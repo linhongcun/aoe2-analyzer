@@ -52,95 +52,25 @@ CIV_DEBUT_BY_RELEASE: dict[int, tuple[str, ...]] = {
 CIV_EN_DEBUT: dict[str, int] = {en: rel for rel, ens in CIV_DEBUT_BY_RELEASE.items() for en in ens}
 CIV_ZH_LEGACY_DEBUT: dict[str, int] = {'印度': 2, '英国': 0}
 
+_SEICING = 'https://seicing.com/html/aoe2'
+_RAW_IMPACT_OVERRIDES: tuple[tuple[str, int, str, str, str], ...] = (
+    ('buildings/兵营.html', 12, '141935版本更新后，供给科技删除', 'rework', '141935 同补丁将民兵系基础食物从 60 直降至 50（全文明免费内化供给效果），属跨条目机制整合而非单纯削弱'),
+    ('buildings/靶场.html', 1, '手炮科技删除', 'rework', '征服者版本删除独立手炮前置科技并入化学（同版本火枪手条目明确“研究了化学就可以生成”），属跨条目免费内化整合'),
+    ('unit/战象.html', 10, '95810版本后，象夫科技删除', 'rework', '95810 同补丁将象夫移速加成直接并入战象基础移速（0.6→0.8）并替换为城堡金冠“堡垒”，属跨条目机制整合'),
+    ('2/意大利.html', 12, '141935版本更新后，大盾科技被删除', 'rework', '141935 同补丁将大盾 +1/+1 护甲内化为意大利文明加成并将丝绸之路移至银冠、新增金冠烟火之术，属跨条目机制整合'),
+    ('unit/掷斧兵.html', 14, '185872版本补丁后，芒刺斧科技删除', 'rework', '185872 同补丁将芒刺斧射程加成直接内化入掷斧兵基础射程（3/4→5/6）并替换为王家敕令骑兵，属跨条目机制整合'),
+    ('unit/龟甲船.html', 5, '42848版本后，精锐龟甲船移动速度是1.035，板屋船科技删除', 'rework', '42848 同补丁将板屋船 +15% 移速加成内化入精锐龟甲船基础移速（0.9→1.035）并替换为邑城科技，属跨条目机制整合'),
+    ('unit/马穆鲁克.html', 5, '长戟兵对马穆鲁克护甲攻击-5(+16减少到+11)', 'buff', '本条位于马穆鲁克页，敌方长戟兵对马穆鲁克护甲加成从 +16 降至 +11，对马穆鲁克主体为纯正向增益'),
+    ('2/萨拉森.html', 5, '戟兵对马穆鲁克的攻击-5', 'buff', '本条位于萨拉森文明页，敌方戟兵对萨拉森独特单位马穆鲁克的额外伤害减少 5，对萨拉森主体为纯正向增益'),
+    ('unit/高丽战车.html', 5, '木材成本降低到94，39284版本后，木材成本提高到115木材，然后接受高丽的文明加成便宜20%(实际92)', 'buff', '39284 调整后叠加高丽 -20% 折扣实际木材成本从 94 降至 92，净方向为轻微降本增强'),
+    ('buildings/巨港.html', 5, '巨港的最小射程提高到1，需要近射孔删除最小射程', 'nerf', '巨港原无最小射程，调整后产生 1 格最小射程并须额外研究近射孔才能消除，为纯削弱'),
+    ('2/马来.html', 5, '巨港最小射程由0修改为1，接受近射孔科技的影响', 'nerf', '巨港原无最小射程，调整后产生 1 格最小射程并须额外研究近射孔才能消除，为纯削弱'),
+    ('2/哥特.html', 5, '42848版本后，可以马上研究织布机，但是需要50金费用', 'nerf', '36906 曾改为免费织布机，42848 恢复 50 黄金费用仅保留瞬时研究，属直接削弱'),
+)
 # Layer 1：显式人工校准覆盖表，主键严格锁定为 (sourceUrl, release, text)，每条须在全库精确命中 1 次
-IMPACT_OVERRIDES: tuple[dict[str, Any], ...] = (
-    # --- 跨条目科技删除并免费内化/补偿 ---
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/buildings/兵营.html',
-        'release': 12,
-        'text': '141935版本更新后，供给科技删除',
-        'impact': 'rework',
-        'reason': '141935 同补丁将民兵系基础食物从 60 直降至 50（全文明免费内化供给效果），属跨条目机制整合而非单纯削弱',
-    },
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/buildings/靶场.html',
-        'release': 1,
-        'text': '手炮科技删除',
-        'impact': 'rework',
-        'reason': '征服者版本删除独立手炮前置科技并入化学（同版本火枪手条目明确“研究了化学就可以生成”），属跨条目免费内化整合',
-    },
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/unit/战象.html',
-        'release': 10,
-        'text': '95810版本后，象夫科技删除',
-        'impact': 'rework',
-        'reason': '95810 同补丁将象夫移速加成直接并入战象基础移速（0.6→0.8）并替换为城堡金冠“堡垒”，属跨条目机制整合',
-    },
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/2/意大利.html',
-        'release': 12,
-        'text': '141935版本更新后，大盾科技被删除',
-        'impact': 'rework',
-        'reason': '141935 同补丁将大盾 +1/+1 护甲内化为意大利文明加成并将丝绸之路移至银冠、新增金冠烟火之术，属跨条目机制整合',
-    },
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/unit/掷斧兵.html',
-        'release': 14,
-        'text': '185872版本补丁后，芒刺斧科技删除',
-        'impact': 'rework',
-        'reason': '185872 同补丁将芒刺斧射程加成直接内化入掷斧兵基础射程（3/4→5/6）并替换为王家敕令骑兵，属跨条目机制整合',
-    },
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/unit/龟甲船.html',
-        'release': 5,
-        'text': '42848版本后，精锐龟甲船移动速度是1.035，板屋船科技删除',
-        'impact': 'rework',
-        'reason': '42848 同补丁将板屋船 +15% 移速加成内化入精锐龟甲船基础移速（0.9→1.035）并替换为邑城科技，属跨条目机制整合',
-    },
-    # --- 受击方主体视角减伤（敌方长戟兵对马穆鲁克反伤下降） ---
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/unit/马穆鲁克.html',
-        'release': 5,
-        'text': '长戟兵对马穆鲁克护甲攻击-5(+16减少到+11)',
-        'impact': 'buff',
-        'reason': '本条位于马穆鲁克页，敌方长戟兵对马穆鲁克护甲加成从 +16 降至 +11，对马穆鲁克主体为纯正向增益',
-    },
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/2/萨拉森.html',
-        'release': 5,
-        'text': '戟兵对马穆鲁克的攻击-5',
-        'impact': 'buff',
-        'reason': '本条位于萨拉森文明页，敌方戟兵对萨拉森独特单位马穆鲁克的额外伤害减少 5，对萨拉森主体为纯正向增益',
-    },
-    # --- 高歧义净成本 / 机制特定校准 ---
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/unit/高丽战车.html',
-        'release': 5,
-        'text': '木材成本降低到94，39284版本后，木材成本提高到115木材，然后接受高丽的文明加成便宜20%(实际92)',
-        'impact': 'buff',
-        'reason': '39284 调整后叠加高丽 -20% 折扣实际木材成本从 94 降至 92，净方向为轻微降本增强',
-    },
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/buildings/巨港.html',
-        'release': 5,
-        'text': '巨港的最小射程提高到1，需要近射孔删除最小射程',
-        'impact': 'nerf',
-        'reason': '巨港原无最小射程，调整后产生 1 格最小射程并须额外研究近射孔才能消除，为纯削弱',
-    },
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/2/马来.html',
-        'release': 5,
-        'text': '巨港最小射程由0修改为1，接受近射孔科技的影响',
-        'impact': 'nerf',
-        'reason': '巨港原无最小射程，调整后产生 1 格最小射程并须额外研究近射孔才能消除，为纯削弱',
-    },
-    {
-        'sourceUrl': 'https://seicing.com/html/aoe2/2/哥特.html',
-        'release': 5,
-        'text': '42848版本后，可以马上研究织布机，但是需要50金费用',
-        'impact': 'nerf',
-        'reason': '36906 曾改为免费织布机，42848 恢复 50 黄金费用仅保留瞬时研究，属直接削弱',
-    },
+IMPACT_OVERRIDES: tuple[dict[str, Any], ...] = tuple(
+    {'sourceUrl': f'{_SEICING}/{rel_path}', 'release': rel, 'text': txt, 'impact': imp, 'reason': rsn}
+    for rel_path, rel, txt, imp, rsn in _RAW_IMPACT_OVERRIDES
 )
 
 # 通用正则模式
@@ -443,64 +373,38 @@ def _parse_res_dict(expr: str) -> dict[str, float] | None:
     return d
 
 
-def _compare_num_lists(n_old: list[float], n_new: list[float]) -> int | str | None:
-    if len(n_old) == len(n_new):
-        ups = sum(1 for a, b in zip(n_old, n_new) if b > a)
-        downs = sum(1 for a, b in zip(n_old, n_new) if b < a)
-    elif len(n_new) == 1:
-        ups = sum(1 for a in n_old if n_new[0] > a)
-        downs = sum(1 for a in n_old if n_new[0] < a)
-    elif len(n_old) == 1:
-        ups = sum(1 for b in n_new if b > n_old[0])
-        downs = sum(1 for b in n_new if b < n_old[0])
-    else:
-        return None
+def _sign_aggregate(ups: int, downs: int) -> int | str:
     if ups > 0 and downs > 0:
         return 'mixed'
-    if ups > 0:
-        return 1
-    if downs > 0:
-        return -1
-    return 0
+    return 1 if ups > 0 else (-1 if downs > 0 else 0)
+
+
+def _compare_num_lists(n_old: list[float], n_new: list[float]) -> int | str | None:
+    if len(n_old) == len(n_new):
+        pairs = list(zip(n_old, n_new))
+    elif len(n_new) == 1:
+        pairs = [(a, n_new[0]) for a in n_old]
+    elif len(n_old) == 1:
+        pairs = [(n_old[0], b) for b in n_new]
+    else:
+        return None
+    return _sign_aggregate(sum(1 for a, b in pairs if b > a), sum(1 for a, b in pairs if b < a))
 
 
 def _compare_numeric(old_s: str, new_s: str) -> int | str | None:
     if any(ch in old_s or ch in new_s for ch in ('*', '×')):
         return 'mixed'
-
-    has_pct_old = '%' in old_s or '％' in old_s
-    has_pct_new = '%' in new_s or '％' in new_s
-    if has_pct_old != has_pct_new:
+    if ('%' in old_s or '％' in old_s) != ('%' in new_s or '％' in new_s):
         tags_old = {tag for tag, pat in _DIM_TAGS if pat.search(old_s)}
         tags_new = {tag for tag, pat in _DIM_TAGS if pat.search(new_s)}
         if tags_old and tags_new and not (tags_old & tags_new):
             return 'mixed'
-
-    r_old = _parse_res_dict(old_s)
-    r_new = _parse_res_dict(new_s)
+    r_old, r_new = _parse_res_dict(old_s), _parse_res_dict(new_s)
     if r_old and r_new:
-        all_keys = set(r_old) | set(r_new)
-        ups = downs = 0
-        for k in all_keys:
-            a = r_old.get(k, 0.0)
-            b = r_new.get(k, 0.0)
-            if b > a:
-                ups += 1
-            elif b < a:
-                downs += 1
-        if ups > 0 and downs > 0:
-            return 'mixed'
-        if ups > 0:
-            return 1
-        if downs > 0:
-            return -1
-        return 0
-
-    n_old = _parse_num_list(old_s)
-    n_new = _parse_num_list(new_s)
-    if n_old and n_new:
-        return _compare_num_lists(n_old, n_new)
-    return None
+        keys = set(r_old) | set(r_new)
+        return _sign_aggregate(sum(1 for k in keys if r_new.get(k, 0.0) > r_old.get(k, 0.0)), sum(1 for k in keys if r_new.get(k, 0.0) < r_old.get(k, 0.0)))
+    n_old, n_new = _parse_num_list(old_s), _parse_num_list(new_s)
+    return _compare_num_lists(n_old, n_new) if n_old and n_new else None
 
 
 def _split_clauses(text: str) -> list[str]:
@@ -584,60 +488,36 @@ def _extract_attrs(text: str) -> dict[str, tuple[int, list[float]]]:
     return found
 
 
+_STATIC_CLAUSE_RULES: tuple[tuple[re.Pattern[str], int | str, int], ...] = (
+    (re.compile(r'(?:研究时代|升级时代|时代)(?:要求)?(?:下调|提前|降低|移动)(?:到|至|为)?(黑暗|封建|城堡)(?:时代)?'), 1, -1),
+    (re.compile(r'(?:研究时代|升级时代|时代)(?:要求)?(?:上调|推迟|延迟|提高)(?:到|至|为)?(封建|城堡|帝王)(?:时代)?'), -1, -1),
+    (re.compile(r'前一个时代|提前一个时代|提前到(?:黑暗|封建|城堡)时代|变成封建时代可以训练|移动到了?城堡时代|调整为城堡时代科技|变为城堡时代可用'), 1, -1),
+    (re.compile(r'移动到了?帝王时代|推迟到帝王时代|调整为帝王时代科技'), -1, -1),
+    (re.compile(r'统一为\d+.*此前分别为|同步为.*原来分别是'), 'rework', 0),
+    (re.compile(r'而不是(?:之前的)?无限|仅适用于一个城镇中心|只能在(?:封建|城堡|帝王)时代之后'), -1, 1),
+)
+
+
 def _eval_clause(clause: str, inherited_metric: int = 0, *, has_version: bool = False) -> tuple[int | str, int]:
     c = clause.strip()
     if not c:
         return 0, inherited_metric
-
     if re.fullmatch(r'(?:精锐无变化|普通无变化|其余不变|无变化|石头和木材不变)', c) or re.search(r'机能保留$', c):
         return 0, inherited_metric
-
-    # 复合条目中的纯外观/更名子句判中性，不影响其余实质改动子句方向
     if _COSMETIC_KW_RE.search(c) and not _SUBSTANTIVE_GAMEPLAY_RE.search(c):
         return 0, inherited_metric
-
-    # 同一分句内通过顿号同时出现获得与失去
     if re.search(r'(?:获得|得到)', c) and re.search(r'失去', c):
         return 'rework', 0
-
-    # 碰撞体积调整
     if _COLLISION_RE.search(c):
-        if '减少了路线阻塞' in c:
-            return 1, -1
-        return 'rework', 0
-
-    # 时代前置位移
-    m_age_from = re.search(
-        r'(?:从|由)\s*(黑暗|封建|城堡|帝王)(?:时代)?.*?(?:调整|下调|上调|移|改|变|提前|推迟|延迟).*?(黑暗|封建|城堡|帝王)(?:时代)?',
-        c,
-    )
+        return (1, -1) if '减少了路线阻塞' in c else ('rework', 0)
+    m_age_from = re.search(r'(?:从|由)\s*(黑暗|封建|城堡|帝王)(?:时代)?.*?(?:调整|下调|上调|移|改|变|提前|推迟|延迟).*?(黑暗|封建|城堡|帝王)(?:时代)?', c)
     if m_age_from:
-        a1 = _AGE_ORDER[m_age_from.group(1)]
-        a2 = _AGE_ORDER[m_age_from.group(2)]
-        if a2 < a1:
-            return 1, -1
-        if a2 > a1:
-            return -1, -1
-    if re.search(r'(?:研究时代|升级时代|时代)(?:要求)?(?:下调|提前|降低|移动)(?:到|至|为)?(黑暗|封建|城堡)(?:时代)?', c):
-        return 1, -1
-    if re.search(r'(?:研究时代|升级时代|时代)(?:要求)?(?:上调|推迟|延迟|提高)(?:到|至|为)?(封建|城堡|帝王)(?:时代)?', c):
-        return -1, -1
-    if re.search(r'前一个时代|提前一个时代|提前到(?:黑暗|封建|城堡)时代|变成封建时代可以训练|移动到了?城堡时代|调整为城堡时代科技|变为城堡时代可用', c):
-        return 1, -1
-    if re.search(r'移动到了?帝王时代|推迟到帝王时代|调整为帝王时代科技', c):
-        return -1, -1
-
-    # 明确混合/重做句型
-    if re.search(r'统一为\d+.*此前分别为', c) or re.search(r'同步为.*原来分别是', c):
-        return 'rework', 0
-
-    # 明确限缩/削弱句型
-    if re.search(r'而不是(?:之前的)?无限', c):
-        return -1, 1
-    if re.search(r'仅适用于一个城镇中心', c):
-        return -1, 1
-    if re.search(r'只能在(?:封建|城堡|帝王)时代之后', c):
-        return -1, 1
+        a1, a2 = _AGE_ORDER[m_age_from.group(1)], _AGE_ORDER[m_age_from.group(2)]
+        if a2 != a1:
+            return (1 if a2 < a1 else -1), -1
+    for pat, res, metric_out in _STATIC_CLAUSE_RULES:
+        if pat.search(c):
+            return res, metric_out
 
     # 明确折扣阶梯重调
     m_disc_shift = re.search(r'便宜\s*(\d+(?:\.\d+)?[%％]).*?(?:修改|调整|改)(?:为|成).*?便宜\s*([\d./%％]+)', c)

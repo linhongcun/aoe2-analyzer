@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""#710: bounded pinned-DAT charge parameters; no runtime damage model."""
-import argparse
-import hashlib
-import json
+"""Bounded pinned-DAT charge parameters; no runtime damage model."""
 import math
-import subprocess
 
-from dat_source import CACHE, DAT, ROOT, _venv_python, fetch_dat
+from dat_source import DAT, ROOT
+from py_build_common import format_json, parse_check_flag, read_json, run_dat_dump, write_or_check_text
 
 OUT = ROOT / 'data/game/charge_attack.json'
 FIELDS = {59: 'max_charge', 60: 'recharge_rate', 61: 'charge_event', 62: 'charge_type'}
@@ -39,12 +36,7 @@ json.dump(out,open(sys.argv[2],'w'),sort_keys=True,allow_nan=False)
 
 
 def raw_data():
-    dat = fetch_dat()
-    key = hashlib.sha256((DAT['sha256'] + DUMP).encode()).hexdigest()[:16]
-    cache = CACHE / ('charge-attack.' + key + '.json')
-    if not cache.exists():
-        subprocess.check_call([str(_venv_python()), '-c', DUMP, str(dat), str(cache)])
-    return json.loads(cache.read_text())
+    return run_dat_dump(DUMP, 'charge-attack', key_len=16)
 
 
 def number(value):
@@ -60,9 +52,8 @@ def state(value):
 
 
 def tree_status(trees):
-    blocks = trees['t']['Romans']
     result = {}
-    for block in blocks:
+    for block in trees['t']['Romans']:
         assert isinstance(block, list) and len(block) == 4 and isinstance(block[3], list), 'Malformed Romans tree'
         for cell in block[3]:
             assert isinstance(cell, list) and len(cell) == 6 and cell[2] in ('u', 't', 'b') and type(cell[3]) is int and type(cell[4]) is int and cell[4] in (0, 1), 'Malformed Romans tree cell'
@@ -79,8 +70,7 @@ def build(raw, units, trees, techs):
     assert type(t['repeatable']) is int and t['repeatable'] in (0, 1) and type(t['requiredCount']) is int and t['requiredCount'] == len(t['requires']), 'Unreviewed charge prerequisites'
     assert all(type(i) is int and i >= 0 for i in t['requires']), 'Malformed prerequisites'
     catalog = {u['id']: u for u in units}
-    tech_catalog = {x['id']: x for x in techs}
-    tech = tech_catalog[884]
+    tech = {x['id']: x for x in techs}[884]
     statuses = tree_status(trees)
     assert tech['en'] == t['name'] and 'Romans' in tech['civs'] and statuses.get('t884') == 1, 'Charge tech unavailable'
     assert tech['b'] in t['researchLocations'] and type(tech['age']) is int and 1 <= tech['age'] <= 4, 'Charge research identity changed'
@@ -128,20 +118,13 @@ def build(raw, units, trees, techs):
 
 
 def render(data):
-    return json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + '\n'
+    return format_json(data, indent=2, sort_keys=True, allow_nan=False)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
-    data = build(raw_data(), json.loads((ROOT / 'data/game/units.json').read_text()), json.loads((ROOT / 'data/game/trees.json').read_text()), json.loads((ROOT / 'data/game/techs.json').read_text()))
-    rendered = render(data)
-    if args.check:
-        if not OUT.exists() or OUT.read_text() != rendered:
-            raise SystemExit('charge_attack.json differs from pinned .dat; rerun scripts/charge_attack_build.py')
-    else:
-        OUT.write_text(rendered)
+    check = parse_check_flag(__doc__)
+    data = build(raw_data(), read_json(ROOT / 'data/game/units.json'), read_json(ROOT / 'data/game/trees.json'), read_json(ROOT / 'data/game/techs.json'))
+    write_or_check_text(OUT, render(data), check=check, stale_message='charge_attack.json differs from pinned .dat; rerun scripts/charge_attack_build.py')
     print('charge attack: %d raw / %d legal / %d examples; static only, no game client run' % (len(data['rawTargets']), len(data['legalTargets']), len(data['examples'])))
 
 

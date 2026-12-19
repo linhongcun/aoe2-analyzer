@@ -12,6 +12,7 @@ import subprocess
 import urllib.request
 
 from dat_source import CACHE, DAT, ROOT, GENIEUTILS, _venv_python, fetch_dat, load, markers_of, pins
+from py_build_common import make_ssl_context, parse_check_flag, sha256_bytes, sha256_file, write_or_check_json
 
 OUT = ROOT / 'data/game/siege.json'
 AUDITED_DAT = 'd0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f'
@@ -138,9 +139,9 @@ def sha256_json(obj):
 def checked_bytes(url, name, sha):
     path = CACHE / name
     if not path.exists():
-        path.write_bytes(urllib.request.urlopen(url).read())
+        path.write_bytes(urllib.request.urlopen(url, context=make_ssl_context()).read())
     content = path.read_bytes()
-    require(hashlib.sha256(content).hexdigest() == sha, 'Unreviewed source: ' + url)
+    require(sha256_bytes(content) == sha, 'Unreviewed source: ' + url)
     return content
 
 
@@ -743,25 +744,25 @@ def generate(d, raw, tt, actual_sha, guide_sha):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
+    check = parse_check_flag(__doc__)
     path = fetch_dat()
-    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    actual = sha256_file(path)
     d = load()
     raw = raw_data(path)
     pin = pins()['sources']['aoe2techtree']
     tt_url = 'https://raw.githubusercontent.com/%s/%s/data/data.json' % (pin['repo'], pin['commit'])
     tt = json.loads(checked_bytes(tt_url, 'siege-techtree.%s.json' % pin['commit'][:12], TT_SHA))
     guide = checked_bytes(GUIDE_URL, 'siege-mechanics.%s.txt' % GUIDE_COMMIT[:12], GUIDE_SHA)
-    data = generate(d, raw, tt, actual, hashlib.sha256(guide).hexdigest())
-    text = json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + '\n'
-    if args.check:
-        require(OUT.exists() and OUT.read_text() == text, 'siege.json differs; run scripts/siege_build.py')
-    else:
-        OUT.write_text(text)
+    data = generate(d, raw, tt, actual, sha256_bytes(guide))
+    write_or_check_json(
+        OUT,
+        data,
+        check=check,
+        stale_message='siege.json differs; run scripts/siege_build.py',
+        allow_nan=False,
+    )
     print('siege %s; actual dat SHA-256 %s; Version %s; markers %s' % (
-        'reproducible' if args.check else 'generated', actual, d['Version'], markers_of(d)))
+        'reproducible' if check else 'generated', actual, d['Version'], markers_of(d)))
 
 
 if __name__ == '__main__':

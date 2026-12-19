@@ -13,8 +13,9 @@ import subprocess
 import urllib.request
 from pathlib import Path
 
-from dat_source import CACHE, DAT, ROOT, _venv_python, fetch_dat, load, pins
+from dat_source import CACHE, DAT, ROOT, load, pins
 from effects_build import CIV_DAT
+from py_build_common import make_ssl_context, parse_check_flag, read_json, run_dat_dump, write_or_check_json
 
 OUT = ROOT / 'data/game/garrison_general.json'
 HOSTS = ROOT / 'data/game/garrison_hosts.json'
@@ -78,19 +79,11 @@ json.dump({'units':{str(i):rec(base(i)) for i in sorted(ids)},
 
 
 def raw_data():
-    buildings = json.loads((ROOT / 'data/game/buildings.json').read_text())
-    units = json.loads((ROOT / 'data/game/units.json').read_text())
+    buildings = read_json(ROOT / 'data/game/buildings.json')
+    units = read_json(ROOT / 'data/game/units.json')
     manifest = {'ids': sorted({u['id'] for u in units + buildings} | {285, 286, 293, 434}),
                 'buildings': [b['id'] for b in buildings]}
-    path = fetch_dat()
-    key = hashlib.sha256((DUMP + json.dumps(manifest, sort_keys=True)).encode()).hexdigest()[:12]
-    stem = 'garrison-general.%s.%s' % (hashlib.sha256(path.read_bytes()).hexdigest()[:12], key)
-    cache = CACHE / (stem + '.json')
-    if not cache.exists():
-        source = CACHE / (stem + '.ids.json')
-        source.write_text(json.dumps(manifest))
-        subprocess.check_call([str(_venv_python()), '-c', DUMP, str(path), str(source), str(cache)])
-    return json.loads(cache.read_text())
+    return run_dat_dump(DUMP, 'garrison-general', manifest=manifest, key_len=12, hash_dat_bytes=True)
 
 
 def strings(locale):
@@ -99,7 +92,7 @@ def strings(locale):
     if not path.exists():
         url = 'https://raw.githubusercontent.com/%s/%s/%slocales/%s/strings.json' % (
             pin['repo'], pin['commit'], pin['path'], locale)
-        path.write_bytes(urllib.request.urlopen(url).read())
+        path.write_bytes(urllib.request.urlopen(url, context=make_ssl_context()).read())
     return json.loads(path.read_text())
 
 
@@ -514,19 +507,17 @@ def general_data(data):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
+    check = parse_check_flag(__doc__)
     data, hosts = generate(load(), raw_data())
     for path, value in ((OUT, general_data(data)), (HOSTS, hosts), (TECHS, tech_data(data, hosts))):
-        text = json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + '\n'
-        if args.check:
-            if not path.exists() or path.read_text() != text:
-                raise SystemExit('%s differs from pinned .dat; rerun scripts/garrison_general_build.py' % path.name)
-        else:
-            path.write_text(text)
+        write_or_check_json(
+            path,
+            value,
+            check=check,
+            stale_message='%s differs from pinned .dat; rerun scripts/garrison_general_build.py' % path.name,
+        )
     print('garrison general data %s from pinned .dat: %d units, %d hosts' % (
-        'reproducible' if args.check else 'generated', len(data['units']), len(hosts)))
+        'reproducible' if check else 'generated', len(data['units']), len(hosts)))
 
 
 if __name__ == '__main__':

@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import datetime as dt
-import hashlib
 import json
-import os
-import ssl
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -14,6 +12,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent.parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from py_build_common import make_ssl_context, sha256_bytes, sha256_file  # noqa: E402
 from .catalog import MAP_SPECS, SIZE_SPECS
 
 SEARCH_URL = "https://aoe2viewer.com/api/replay-search"
@@ -31,28 +34,6 @@ class ReplayCandidate:
     max_players: int
 
 
-def make_ssl_context() -> ssl.SSLContext:
-    ctx = ssl.create_default_context()
-    if os.path.exists("/etc/ssl/cert.pem"):
-        try:
-            ctx.load_verify_locations("/etc/ssl/cert.pem")
-        except ssl.SSLError:
-            pass
-    return ctx
-
-
-def sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        while chunk := f.read(65536):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def _format_played_at(start_time: Any) -> str:
     if isinstance(start_time, (int, float)) and start_time > 0:
         return dt.datetime.fromtimestamp(start_time, tz=dt.timezone.utc).strftime("%Y-%m-%d")
@@ -65,10 +46,24 @@ def resolve_leaderboards(map_id: str, match_size: str, leaderboard_arg: str) -> 
     if leaderboard_arg != "auto":
         return [leaderboard_arg]
     if match_size == "1v1":
-        if map_id == "black-forest":
-            return ["rm_1v1", "unranked"]
-        return ["rm_1v1"]
+        return ["rm_1v1", "unranked"] if map_id == "black-forest" else ["rm_1v1"]
     return ["rm_team"]
+
+
+def _urlopen_retry(req: urllib.request.Request, ctx: Any, timeout_sec: int, *, stop_on_404: bool = False) -> bytes | None:
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, context=ctx, timeout=timeout_sec) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as err:
+            if stop_on_404 and err.code == 404:
+                return None
+            if attempt < 2:
+                time.sleep(0.5 * (2**attempt))
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if attempt < 2:
+                time.sleep(0.5 * (2**attempt))
+    return None
 
 
 def search_replays(
@@ -87,35 +82,24 @@ def search_replays(
     candidates: list[ReplayCandidate] = []
 
     for lb in leaderboards:
-        bands = ("any",) if lb == "unranked" else rating_bands
-        for band in bands:
+        for band in (("any",) if lb == "unranked" else rating_bands):
             if len(candidates) >= max_candidates:
                 return candidates
-            payload: dict[str, Any] = {
-                "map": map_spec.aoe2viewer_map,
-                "leaderboard": lb,
-                "ratingRange": band,
-            }
+            payload = {"map": map_spec.aoe2viewer_map, "leaderboard": lb, "ratingRange": band}
             req = urllib.request.Request(
                 SEARCH_URL,
                 data=json.dumps(payload).encode("utf-8"),
                 headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
                 method="POST",
             )
-            data: dict[str, Any] | None = None
-            for attempt in range(3):
-                try:
-                    with urllib.request.urlopen(req, context=ctx, timeout=timeout_sec) as resp:
-                        data = json.loads(resp.read().decode("utf-8"))
-                    break
-                except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
-                    if attempt == 2:
-                        data = None
-                    else:
-                        time.sleep(0.5 * (2**attempt))
-            if not data or not isinstance(data.get("data"), dict):
+            raw = _urlopen_retry(req, ctx, timeout_sec)
+            if not raw:
                 continue
-            matches = data["data"].get("matches")
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except json.JSONDecodeError:
+                continue
+            matches = data.get("data", {}).get("matches") if isinstance(data, dict) and isinstance(data.get("data"), dict) else None
             if not isinstance(matches, list):
                 continue
             for m in matches:
@@ -138,11 +122,10 @@ def search_replays(
                 if sel_pid is not None and str(sel_pid).isdigit():
                     pids.append(str(sel_pid))
                 for mem in members:
-                    if not isinstance(mem, dict) or not mem.get("replayAvailable"):
-                        continue
-                    pid = mem.get("profileId")
-                    if pid is not None and str(pid).isdigit() and str(pid) not in pids:
-                        pids.append(str(pid))
+                    if isinstance(mem, dict) and mem.get("replayAvailable"):
+                        pid = mem.get("profileId")
+                        if pid is not None and str(pid).isdigit() and str(pid) not in pids:
+                            pids.append(str(pid))
                 if not pids:
                     continue
                 seen_match_ids.add(mid)
@@ -159,15 +142,8 @@ def search_replays(
     return candidates
 
 
-def download_replay_zip(
-    candidate: ReplayCandidate,
-    cache_dir: Path,
-    timeout_sec: int = 30,
-) -> tuple[Path, str, str] | None:
-    """Download replay ZIP with member 404 fallback and local cache reuse.
-
-    Returns (zip_path, used_profile_id, replay_sha256) or None on 404 / failure.
-    """
+def download_replay_zip(candidate: ReplayCandidate, cache_dir: Path, timeout_sec: int = 30) -> tuple[Path, str, str] | None:
+    """Download replay ZIP with member 404 fallback and local cache reuse."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     zip_path = cache_dir / f"{candidate.match_id}.zip"
     meta_path = cache_dir / f"{candidate.match_id}.meta.json"
@@ -186,38 +162,22 @@ def download_replay_zip(
     ctx = make_ssl_context()
     for pid in candidate.profile_ids:
         url = REPLAY_URL_TMPL.format(match_id=candidate.match_id, profile_id=pid)
-        for attempt in range(3):
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-            try:
-                with urllib.request.urlopen(req, context=ctx, timeout=timeout_sec) as resp:
-                    payload = resp.read()
-                if len(payload) < 64 or not payload.startswith(b"PK"):
-                    break
-                tmp_path = cache_dir / f".{candidate.match_id}.zip.tmp"
-                tmp_path.write_bytes(payload)
-                tmp_path.replace(zip_path)
-                digest = sha256_bytes(payload)
-                meta_path.write_text(
-                    json.dumps(
-                        {
-                            "matchId": candidate.match_id,
-                            "profileId": pid,
-                            "replaySha256": digest,
-                            "leaderboard": candidate.leaderboard,
-                            "ratingBand": candidate.rating_band,
-                            "playedAt": candidate.played_at,
-                        },
-                        ensure_ascii=False,
-                    ),
-                    encoding="utf-8",
-                )
-                return zip_path, pid, digest
-            except urllib.error.HTTPError as err:
-                if err.code == 404:
-                    break
-                if attempt < 2:
-                    time.sleep(0.5 * (2**attempt))
-            except (urllib.error.URLError, TimeoutError, OSError):
-                if attempt < 2:
-                    time.sleep(0.5 * (2**attempt))
+        payload = _urlopen_retry(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), ctx, timeout_sec, stop_on_404=True)
+        if not payload or len(payload) < 64 or not payload.startswith(b"PK"):
+            continue
+        tmp_path = cache_dir / f".{candidate.match_id}.zip.tmp"
+        tmp_path.write_bytes(payload)
+        tmp_path.replace(zip_path)
+        digest = sha256_bytes(payload)
+        meta_path.write_text(
+            json.dumps(
+                {
+                    "matchId": candidate.match_id, "profileId": pid, "replaySha256": digest,
+                    "leaderboard": candidate.leaderboard, "ratingBand": candidate.rating_band, "playedAt": candidate.played_at,
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        return zip_path, pid, digest
     return None

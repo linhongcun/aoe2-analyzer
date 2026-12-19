@@ -1,21 +1,12 @@
 #!/usr/bin/env node
 /**
- * 文档与数据的边界（#1077）：Markdown 只给人看，机器读 JSON。
- *
- * 1. 位置：跟踪的 *.md 只能在 docs/、role/、.github/，或是根目录的 README / AGENTS / CONTRIBUTING / CHANGELOG；
- *    已退役的 docs/design/ 目录禁止新增任何文件；data/ 下只放 .json。
- * 2. 读取：scripts/、tests/、src/ 和根目录配置里的代码不读 Markdown 正文。需要的字段由生成器写进 data/ 的 JSON，
- *    Markdown 是那份 JSON 的排版。例外逐条登记在 READERS（检查文档本身的脚本、核对自己排版的生成器）和
- *    READABLE（CHANGELOG.md，发版脚本按 Keep a Changelog 解析）。
- * 3. 图片：仓库只允许指定位置下的运行时图片和测试基线。Issue 图片使用 GitHub Issue 原生附件。
- *
- * 读取检查按行匹配源码，能拦住直接写出路径的读法和「先赋值再读」的写法，不解析语法树。
+ * 文档与数据的边界：Markdown 只给人看，机器读 JSON。
  * 只读；`npm run lint` 调用。
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isDirectRun, reportErrors } from './lib/fs-walk.mjs';
 
 export const MARKDOWN_HOMES = Object.freeze(['docs/', 'role/', '.github/']);
 export const ROOT_MARKDOWN = Object.freeze(['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md']);
@@ -36,13 +27,10 @@ const IMAGE_HOMES = ['public/img/', 'src/shared/assets/civ-backgrounds/', 'tests
 const IMAGE_FILES = ['public/favicon.svg'];
 const READ_CALL = /\b(?:readFileSync|readFile|read_text|read_bytes|open|read|text|load)\s*\(|git\(\s*['"]show['"]/;
 const LITERAL = /(['"`])((?:(?!\1)[^\\\n])*?\.md)\1/g;
-/** 路径直接赋给一个名字：`const DOC = 'docs/X.md'`、`DOC = 'docs/X.md'`。 */
 const HOLDER = /(?:^|\s)([A-Za-z_$][\w$]*)\s*(?::\s*[\w.[\]<>| ]+)?=\s*['"`][^'"`]*\.md['"`]/;
-/** 路径列表被逐个取出：`for (const file of ['README.md'])`、`for file in ('README.md',)`。 */
 const LOOP = /\bfor\s*\(?\s*(?:const|let|var)?\s*([A-Za-z_$][\w$]*)\s+(?:of|in)\s*[[(]\s*['"`]/;
 const isUrl = (value) => /^[a-z]+:\/\//i.test(value) || value.includes('/blob/');
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 const isCode = (path) => CODE.test(path) && (CODE_ROOTS.some((root) => path.startsWith(root)) || !path.includes('/'));
 
 /** @param {readonly string[]} files @returns {string[]} */
@@ -107,15 +95,10 @@ export function checkDocsBoundary(options = {}) {
 function main(argv = process.argv.slice(2)) {
   const root = argv[0] === '--root' && argv[1] ? resolve(argv[1]) : process.cwd();
   const problems = checkDocsBoundary({ root });
-  if (problems.length) {
-    console.error(`文档与数据边界检查失败（${problems.length} 项）。`);
-    for (const problem of problems) console.error(`- ${problem}`);
-    return 1;
-  }
-  console.log('文档与数据边界：Markdown 位置与代码读取、data/ 文件类型、图片位置通过');
-  return 0;
+  return reportErrors(problems, {
+    failHeader: `文档与数据边界检查失败（${problems.length} 项）。`,
+    okMessage: '文档与数据边界：Markdown 位置与代码读取、data/ 文件类型、图片位置通过',
+  });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  process.exitCode = main();
-}
+if (isDirectRun(import.meta.url)) process.exitCode = main();

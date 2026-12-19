@@ -14,8 +14,8 @@ import sys
 from urllib.parse import urlparse
 
 from map_previews import check_output, verify_source
+from py_build_common import ROOT, format_json, parse_check_flag, read_json
 
-ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {'open', 'closed', 'hybrid', 'water', 'nomad', 'other'}
 
 
@@ -119,18 +119,16 @@ def build_maps(source, previews, chinese, english, metadata, require_provenance=
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true', help='只核对目录，不改生成文件')
-    args = parser.parse_args()
+    check = parse_check_flag(__doc__, '只核对目录，不改生成文件')
     try:
-        sources = json.loads((ROOT / 'data/sources/data_sources.json').read_text(encoding='utf-8'))['assetSources']
+        sources = read_json(ROOT / 'data/sources/data_sources.json')['assetSources']
         source, pin = sources['mapPreviews'], sources['mapCatalog']
         snapshots = pin['snapshots']
         chinese = read_snapshot(snapshots['zh-hans'])
         english = read_snapshot(snapshots['en'])
-        previews = json.loads((ROOT / 'data/game/mapPreviews.json').read_text(encoding='utf-8'))
+        previews = read_json(ROOT / 'data/game/mapPreviews.json')
         metadata_file = ROOT / 'data/sources/map_catalog_meta.json'
-        metadata = json.loads(metadata_file.read_text(encoding='utf-8')) if metadata_file.exists() else {}
+        metadata = read_json(metadata_file) if metadata_file.exists() else {}
         for identity, details in metadata.items():
             if not isinstance(details, dict) or 'source' not in details or 'checkedAt' not in details:
                 raise ValueError(f'{identity}: 分类元数据必须显式提供 source/checkedAt')
@@ -144,12 +142,12 @@ def main():
             'maps': build_maps(source, previews, chinese, english, metadata, require_provenance=True),
         }
         target = ROOT / 'data/game/mapCatalog.json'
-        generated = (json.dumps(catalog, ensure_ascii=False, indent=2) + '\n').encode()
-        if args.check:
+        generated = format_json(catalog, indent=2, sort_keys=False).encode('utf-8')
+        if check:
             check_output(target, generated, 'python3 scripts/map_catalog_build.py')
         else:
             target.write_bytes(generated)
-        print(f'地图目录：{len(catalog["maps"])} 张，' + ('校验通过' if args.check else '已生成'))
+        print(f'地图目录：{len(catalog["maps"])} 张，' + ('校验通过' if check else '已生成'))
     except (OSError, ValueError, KeyError) as error:
         print(error, file=sys.stderr)
         return 1

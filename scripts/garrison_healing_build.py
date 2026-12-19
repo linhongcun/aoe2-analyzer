@@ -1,15 +1,7 @@
 #!/usr/bin/env python3
-"""Derive #229 static building healing inputs from the pinned DE .dat.
-
-No game client is run. Eligibility is an explicit conservative model policy,
-not an invented can-be-healed boolean in the original data.
-"""
-import argparse
-import hashlib
-import json
-import subprocess
-
-from dat_source import CACHE, DAT, ROOT, _venv_python, fetch_dat, load
+"""Derive static building healing inputs from the pinned DE .dat."""
+from dat_source import DAT, ROOT, load
+from py_build_common import parse_check_flag, read_json, run_dat_dump, write_or_check_json
 
 OUT = ROOT / 'data/game/garrison_healing.json'
 ORGANIC_CLASSES = {0, 4, 6, 12, 18, 23, 36, 43, 44, 47, 59}
@@ -30,16 +22,8 @@ json.dump({'units':base,'overrides':overrides},open(sys.argv[3],'w'))
 
 
 def raw_data():
-    ids = sorted(int(i) for i in json.loads((ROOT / 'data/game/garrison_general.json').read_text())['units'])
-    path = fetch_dat()
-    key = hashlib.sha256((DUMP + json.dumps(ids)).encode()).hexdigest()[:12]
-    stem = 'garrison-healing.%s.%s' % (hashlib.sha256(path.read_bytes()).hexdigest()[:12], key)
-    cache = CACHE / (stem + '.json')
-    if not cache.exists():
-        manifest = CACHE / (stem + '.ids.json')
-        manifest.write_text(json.dumps(ids))
-        subprocess.check_call([str(_venv_python()), '-c', DUMP, str(path), str(manifest), str(cache)])
-    return json.loads(cache.read_text())
+    ids = sorted(int(i) for i in read_json(ROOT / 'data/game/garrison_general.json')['units'])
+    return run_dat_dump(DUMP, 'garrison-healing', manifest=ids, key_len=12, hash_dat_bytes=True)
 
 
 def eligibility(unit, uid):
@@ -51,7 +35,7 @@ def eligibility(unit, uid):
 
 
 def generate(d, raw):
-    general = json.loads((ROOT / 'data/game/garrison_general.json').read_text())
+    general = read_json(ROOT / 'data/game/garrison_general.json')
     units = raw['units']
     if any(raw['overrides'].values()):
         raise ValueError('New civilization base healing/HP override requires a model audit')
@@ -59,8 +43,6 @@ def generate(d, raw):
         if not unit:
             raise ValueError('Missing healing object ' + key)
         unit['eligibility'] = eligibility(unit, int(key))
-    # Attribute 108 is a building rate in HP/game-second. Type 202 is not
-    # interpreted as another global ordinary attribute multiplication.
     effects = {}
     for tid, tech in enumerate(d['Techs']):
         if tech['EffectID'] < 0:
@@ -69,48 +51,42 @@ def generate(d, raw):
         for c in d['Effects'][tech['EffectID']]['EffectCommands']:
             if c['Type'] not in (0, 4, 5) or c['C'] != 108:
                 continue
-            targets = sorted(int(k) for k, u in units.items()
-                             if c['A'] == int(k) or c['A'] == -1 and c['B'] == u['class'])
+            targets = sorted(int(k) for k, u in units.items() if c['A'] == int(k) or c['A'] == -1 and c['B'] == u['class'])
             commands.append({'units': targets, 'op': {0: 'set', 4: 'add', 5: 'mul'}[c['Type']], 'value': c['D']})
         if commands:
             effects[str(tid)] = {'requires': [i for i in tech['RequiredTechs'] if i >= 0],
                                  'count': tech['RequiredTechCount'], 'effects': commands}
-    # The currently supported pinned build has one direct researched rate
-    # technology. A new automatic/conditional rate source must be audited
-    # before a later data update can silently change this model.
     if set(effects) != {'441'}:
         raise ValueError('New healing-rate technology requires a model audit: ' + ','.join(effects))
     return {
-        'meta': {'generatedBy': 'scripts/garrison_healing_build.py', 'patch': DAT['patch'],
-                 'repo': DAT['repo'], 'commit': DAT['commit'], 'sha256': DAT['sha256'],
-                 'engineVerifiedInPinnedBuild': False,
-                 'fields': ['Unit.hit_points', 'Unit.class_', 'Unit.type',
-                            'Building.garrison_heal_rate', 'Building.garrison_repair_rate',
-                            'EffectCommand attribute 108'],
-                 'eligibilityPolicy': 'organic-classes-v1; special mechanical, herdable and mobile-building cases paused'},
+        'meta': {
+            'generatedBy': 'scripts/garrison_healing_build.py', 'patch': DAT['patch'],
+            'repo': DAT['repo'], 'commit': DAT['commit'], 'sha256': DAT['sha256'],
+            'engineVerifiedInPinnedBuild': False,
+            'fields': ['Unit.hit_points', 'Unit.class_', 'Unit.type',
+                       'Building.garrison_heal_rate', 'Building.garrison_repair_rate',
+                       'EffectCommand attribute 108'],
+            'eligibilityPolicy': 'organic-classes-v1; special mechanical, herdable and mobile-building cases paused',
+        },
         'units': units,
-        'baseOverrides': {name: {k: v for k, v in raw['overrides'].get(name, {}).items()}
-                          for name in raw['overrides'] if raw['overrides'][name]},
+        'baseOverrides': {name: dict(raw['overrides'].get(name, {})) for name in raw['overrides'] if raw['overrides'][name]},
         'rateTechs': effects,
         'organicClasses': sorted(ORGANIC_CLASSES),
-        'hostIds': sorted(int(k) for k in general['buildings']
-                          if int(k) in json.loads((ROOT / 'data/game/garrison_hosts.json').read_text())),
+        'hostIds': sorted(int(k) for k in general['buildings'] if int(k) in read_json(ROOT / 'data/game/garrison_hosts.json')),
     }
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
+    check = parse_check_flag(__doc__)
     data = generate(load(), raw_data())
-    text = json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + '\n'
-    if args.check:
-        if not OUT.exists() or OUT.read_text() != text:
-            raise SystemExit('garrison_healing.json differs from pinned .dat; rerun scripts/garrison_healing_build.py')
-    else:
-        OUT.write_text(text)
+    write_or_check_json(
+        OUT,
+        data,
+        check=check,
+        stale_message='garrison_healing.json differs from pinned .dat; rerun scripts/garrison_healing_build.py',
+    )
     print('garrison healing data %s from pinned .dat: %d objects, %d hosts' % (
-        'reproducible' if args.check else 'generated', len(data['units']), len(data['hostIds'])))
+        'reproducible' if check else 'generated', len(data['units']), len(data['hostIds'])))
 
 
 if __name__ == '__main__':

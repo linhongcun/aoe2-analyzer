@@ -270,6 +270,7 @@ describe('科技模拟器同源研究费用计算', () => {
     for (const sub of ['scripts', 'data/game', 'node_modules']) mkdirSync(join(tempDir, sub), { recursive: true });
     cpSync(resolve('scripts/sim_research_prices_build.ts'), join(tempDir, 'scripts/sim_research_prices_build.ts'));
     cpSync(resolve('scripts/sim_research_prices_lib.ts'), join(tempDir, 'scripts/sim_research_prices_lib.ts'));
+    symlinkSync(resolve('scripts/lib'), join(tempDir, 'scripts/lib'));
     for (const rel of ['src', 'data/sources', 'data/patch-notes', 'package.json', 'tsconfig.json', 'vite.config.ts']) symlinkSync(resolve(rel), join(tempDir, rel));
     for (const e of readdirSync(resolve('node_modules'))) if (!e.startsWith('.vite')) symlinkSync(resolve('node_modules', e), join(tempDir, 'node_modules', e));
     for (const n of readdirSync(resolve('data/game'))) if (n !== 'sim_research_prices.json') symlinkSync(resolve('data/game', n), join(tempDir, 'data/game', n));

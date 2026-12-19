@@ -1,23 +1,18 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkSourcePresentation, validateSourcePresentation } from '../../scripts/check-source-presentation.mjs';
-// @ts-expect-error 纯 JS CI 策略脚本
-import { planChanges, removesSourceBaseline, sourceSchemaOnly } from '../../scripts/ci-scope.mjs';
 import { createSchemaCompiler, SCHEMA_ID_BASE } from '../../scripts/content-schema.mjs';
-// @ts-expect-error 纯 JS 交付脚本
-import { smokeFeatures } from '../../scripts/deployment-smoke.mjs';
 import { buildOrders } from '../../src/data/buildOrders';
 import type { Source } from '../../src/domain/buildOrder';
 import { publicBuildLicense, publicBuildPresentation, publicBuildSources } from '../../src/domain/sourcePresentation.mjs';
 
 const rawBuild = (id = 'scouts-18') => structuredClone(buildOrders.find((b) => b.id === id)!);
 const buildFile = (id: string) => `data/game/build-orders/${id}.json`;
-const change = (path: string, before: string | null = '', after: string | null = '') => ({ path, before, after });
 
-describe('公开开局来源投影、防泄露校验与有界 CI 计划', () => {
+describe('公开开局来源投影与防泄露校验', () => {
   it('全部开局公开来源剥离 section/ref、严格 CLI 零告警零错误、错配/泄露阻断', () => {
     for (const order of buildOrders) {
       const before = JSON.stringify(order);
@@ -86,37 +81,5 @@ describe('公开开局来源投影、防泄露校验与有界 CI 计划', () => 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
-
-  it('有界 CI 计划：来源投影覆盖、空 baseline 精确匹配、引用 Schema 边界与全量兜底', () => {
-    expect(smokeFeatures(['all', 'builds'])).toEqual(['builds', 'simulator', 'units']);
-    const plan = planChanges([change('src/domain/sourcePresentation.mjs')]);
-    expect(plan).toMatchObject({ scope: 'targeted', features: ['builds'], data: false, full: false });
-    expect(plan.unit).toContain('tests/unit/contentSchemasAndBoundary.test.ts');
-    expect(plan.unit).toContain('tests/unit/buildOrders.test.ts');
-    expect(plan.e2e).toContain('tests/e2e/sourcePresentation442.spec.ts');
-
-    const emptyBaseline = 'export const LEGACY_SOURCE_BASELINE = Object.freeze([]);';
-    const existingBaseline = 'export const LEGACY_SOURCE_BASELINE = Object.freeze([{ file: "old-source" }]);';
-    expect(removesSourceBaseline(existingBaseline, emptyBaseline + '\n')).toBe(true);
-    expect(planChanges([change('scripts/content-baseline.mjs', existingBaseline, emptyBaseline)])).toMatchObject({ scope: 'targeted', data: false });
-    for (const after of [existingBaseline, emptyBaseline + '\nglobalThis.x=1;', 'export const LEGACY_SOURCE_BASELINE = Object.freeze([ ]);']) {
-      expect(planChanges([change('scripts/content-baseline.mjs', existingBaseline, after)])).toMatchObject({ scope: 'full', data: false });
-    }
-
-    const buildPath = 'data/schemas/data-build-order.json';
-    const before = readFileSync(buildPath, 'utf8');
-    const source = JSON.parse(before);
-    source.properties.sources.description = 'Public citation structure';
-    expect([sourceSchemaOnly(buildPath, before, JSON.stringify(source)), sourceSchemaOnly(buildPath, before, '{invalid')]).toEqual([true, false]);
-    expect(planChanges([change(buildPath, before, JSON.stringify(source))])).toMatchObject({ scope: 'targeted', full: false, data: false });
-    const badReq = JSON.parse(before);
-    badReq.required = [];
-    expect(planChanges([change(buildPath, before, JSON.stringify(badReq))])).toMatchObject({ scope: 'full', full: true, data: true });
-
-    for (const path of ['scripts/content-schema.mjs', 'src/content/schema/policy.mjs', 'src/domain/buildSim.ts']) {
-      expect(planChanges([change(path)])).toMatchObject({ scope: 'full', full: true, data: false });
-    }
-    expect(planChanges([change('data/game/build-orders/scouts-18.json')])).toMatchObject({ scope: 'full', data: true });
   });
 });

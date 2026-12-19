@@ -372,7 +372,7 @@
       "ROMAN": "Romans"
     },
     "contextTechFile": "scripts/eco_build.py",
-    "existingChecks": ["scripts/check-registries.mjs", "tests/unit/buildSim815.test.ts", "tests/unit/sources801.test.ts", "tests/unit/deriveLists821.test.ts"],
+    "existingChecks": ["scripts/check-registries.mjs", "tests/unit/dataIntegrityAndSweep.test.ts", "tests/unit/sandboxGrowthAndPlayer.test.ts"],
     "economyNote": "已有的 *Economy.ts 必须被 buildSimMechanisms.ts import。本单不重写这些实现。只有新机制确实需要新模型时才新增文件，并同时 import、登记 CIV_MECHANISMS。"
   },
   "costBonuses": {

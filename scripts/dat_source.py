@@ -14,6 +14,8 @@
 import hashlib, json, math, os, subprocess, sys, urllib.request
 from pathlib import Path
 
+from py_build_common import make_ssl_context
+
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / 'scripts' / '.cache'
 SOURCES_FILE = ROOT / 'data/sources/data_sources.json'
@@ -66,7 +68,7 @@ def fetch_dat(pin=None):
     if not p.exists():
         url = 'https://raw.githubusercontent.com/%s/%s/%s' % (pin['repo'], pin['commit'], pin['path'])
         print('download', url, file=sys.stderr)
-        p.write_bytes(urllib.request.urlopen(url).read())
+        p.write_bytes(urllib.request.urlopen(url, context=make_ssl_context()).read())
     h = hashlib.sha256(p.read_bytes()).hexdigest()
     if pin.get('sha256') and h != pin['sha256']:
         raise SystemExit('✗ .dat sha256 不符：%s（期望 %s）' % (h, pin['sha256']))

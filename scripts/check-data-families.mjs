@@ -1,32 +1,26 @@
 #!/usr/bin/env node
 /**
- * issue 820 数据族索引静态检查。
- *
- * 只读：读取 data/sources/data-families.json、data/game/*.json、data/sources/data_sources.json，
+ * 数据族索引静态检查。
  * 校验「文件 → 生成器 → pin → 复现命令 → 测试 → 审计状态」完整且无未登记文件。
  * 用法：node scripts/check-data-families.mjs [--root <dir>]
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { DATA_CHECKS } from './ci-commands.mjs';
+import { isDirectRun, readJson } from './lib/fs-walk.mjs';
 
 const AUDIT_STATUS = new Set(['reproduced-by-check', 'audit-doc-check', 'manual-input']);
-
-const readJson = (root, rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
+const readRel = (root, rel) => readJson(join(root, rel));
 const exists = (root, rel) => existsSync(join(root, rel));
-
-function sourceCommit(meta) {
-  const source = typeof meta.source === 'string' ? meta.source : '';
-  return /@([0-9a-f]{7,40})\b/u.exec(source)?.[1];
-}
 
 function metaFacts(meta = {}) {
   const dat = meta.sources?.find?.((entry) => entry.id === 'DAT');
+  const source = typeof meta.source === 'string' ? meta.source : '';
+  const sourceCommit = /@([0-9a-f]{7,40})\b/u.exec(source)?.[1];
   return {
     generatedBy: meta.generatedBy ?? meta.generated_by,
     patch: meta.patch ?? dat?.patch,
-    commit: meta.commit ?? meta.datCommit ?? meta.dat?.commit ?? meta.datSource?.commit ?? dat?.commit ?? sourceCommit(meta),
+    commit: meta.commit ?? meta.datCommit ?? meta.dat?.commit ?? meta.datSource?.commit ?? dat?.commit ?? sourceCommit,
     sha256: meta.sha256 ?? meta.datSha256 ?? meta.dat?.sha256 ?? dat?.sha256,
   };
 }
@@ -73,12 +67,11 @@ function checkEntry(root, entry, pins, ciCommands, errors) {
   if (entry.pin === 'manual') {
     if (entry.generator !== null) errors.push(`${label}: manual 条目的 generator 必须为 null`);
     if (entry.auditStatus !== 'manual-input') errors.push(`${label}: manual 条目的 auditStatus 必须是 manual-input`);
-    if (exists(root, entry.file) && metaFacts(readJson(root, entry.file).meta).generatedBy) errors.push(`${label}: manual 条目不应带 meta 生成器`);
+    if (exists(root, entry.file) && metaFacts(readRel(root, entry.file).meta).generatedBy) errors.push(`${label}: manual 条目不应带 meta 生成器`);
     return;
   }
   if (!exists(root, entry.file)) return;
-  const data = readJson(root, entry.file);
-  const facts = metaFacts(data.meta);
+  const facts = metaFacts(readRel(root, entry.file).meta);
   if (facts.generatedBy !== entry.generator) errors.push(`${label}: meta 生成器为 ${facts.generatedBy ?? '缺失'}，索引为 ${entry.generator}`);
   const patch = facts.patch == null ? '' : String(facts.patch);
   if (!new RegExp(`(^|\\D)${pins.patch.build}(\\D|$)`, 'u').test(patch)) errors.push(`${label}: meta.patch 未包含当前 build ${pins.patch.build}`);
@@ -89,8 +82,8 @@ function checkEntry(root, entry, pins, ciCommands, errors) {
 
 export function checkDataFamilies(root = process.cwd()) {
   const errors = [];
-  const registry = readJson(root, 'data/sources/data-families.json');
-  const pins = readJson(root, 'data/sources/data_sources.json');
+  const registry = readRel(root, 'data/sources/data-families.json');
+  const pins = readRel(root, 'data/sources/data_sources.json');
   const ciCommands = new Set(DATA_CHECKS.map(([, command, args]) => [command, ...args].join(' ')));
   if (!Array.isArray(registry.families) || registry.families.length === 0) return { files: [], errors: ['families 不能为空'] };
   const seen = new Set();
@@ -104,11 +97,9 @@ export function checkDataFamilies(root = process.cwd()) {
     checkEntry(root, entry, pins, ciCommands, errors);
   }
   if (!seen.has('data/game/garrison_hosts.json')) errors.push('缺少手工输入登记：data/game/garrison_hosts.json');
-  const dataDir = join(root, 'data/game');
-  const files = readdirSync(dataDir).filter((file) => file.endsWith('.json'));
-  for (const file of files) {
+  for (const file of readdirSync(join(root, 'data/game')).filter((f) => f.endsWith('.json'))) {
     const rel = `data/game/${file}`;
-    const data = readJson(root, rel);
+    const data = readRel(root, rel);
     const generatedBy = data?.meta?.generatedBy ?? data?.meta?.generated_by;
     if (generatedBy && !seen.has(rel)) errors.push(`${rel}: 带生成器但未登记（${generatedBy}）`);
   }
@@ -127,7 +118,7 @@ export function main(args = process.argv.slice(2)) {
   return result.errors.length ? 1 : 0;
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? '')).href) {
+if (isDirectRun(import.meta.url)) {
   try {
     process.exitCode = main();
   } catch (error) {
