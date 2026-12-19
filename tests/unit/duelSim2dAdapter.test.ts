@@ -16,7 +16,7 @@ import { buildDuelBattleEnvView, buildDuelEnvShareNote } from '../../src/feature
 import {
   buildSim2dGroupTimeline, buildSim2dKiteSummary, buildSim2dRowInput, computeSim2dEngagedSeconds,
   deriveSim2dOpeningSummary, DUEL_SIM2D_BATCH_RUNS, formatShareBuildingTag, formatShareSideWithBuildings,
-  formatSim2dFallback, formatSim2dWorkerErrorFallback, MIXED_ENGINE_MODEL_LABEL, nextRandomSeed, sampleSim2dOneHitTimes,
+  countSim2dOneHitDrops, formatSim2dFallback, formatSim2dWorkerErrorFallback, MIXED_ENGINE_MODEL_LABEL, nextRandomSeed, sampleSim2dOneHitTimes,
 } from '../../src/features/duel/logic/sim2dAdapter';
 import { buildShareNote } from '../../src/features/duel/components/DuelResults';
 import { SIM2D_PALETTE_TOKENS } from '../../src/features/duel/logic/sim2dPalette';
@@ -289,5 +289,84 @@ describe('sim2dAdapter, perUnitCost parity, ballistics/guidance & 13-field kite 
     expect(vm.markers.find((m) => m.kind === 'building-collapsed')).toMatchObject({ frameIndex: 1, t: 10.05, label: 'B 瞭望箭塔倒塌 · 驻军弹出（2 人） 10.05s' });
     expect(vm.markers.find((m) => m.kind === 'first-kill')).toMatchObject({ frameIndex: 1, t: 10.05 });
     expect(getSim2dFrameMetrics(vm, 1).b).toMatchObject({ buildingsAlive: 0, garrisonEjected: 2, garrisonEjectedAlive: 2 });
+  });
+});
+
+describe('同帧多伤固定帧夹具', () => {
+  it('三帧内同帧两份伤害只记一次下降画面，反向同刻两向各得一次 0.5', () => {
+    // 只验证下降帧的消费。B 在两次采样之间受到两份伤害，回放中只保留合计后的生命。
+    const frameCount = 3, unitCount = 2;
+    const unitFrames = new Float32Array(frameCount * unitCount * SIM2D_UNIT_FRAME_STRIDE);
+    const remainingB = 60 - 15 - 15;
+    const rowHp = new Float64Array([192, 60, 155, remainingB, 155, remainingB]);
+    rowHp.forEach((hp, i) => {
+      unitFrames[i * SIM2D_UNIT_FRAME_STRIDE + 3] = hp / (i % 2 === 0 ? 192 : 60);
+      unitFrames[i * SIM2D_UNIT_FRAME_STRIDE + 4] = SIM2D_UNIT_STATE.Idle;
+    });
+    const replay: Sim2dReplay = {
+      bounds: { minX: -5, maxX: 5, minY: -5, maxY: 5 }, frameCount, unitCount, aRowCount: 1, bRowCount: 1,
+      units: [
+        { id: 0, side: 'a', rowIndex: 0, uid: 569, name: '游侠', maxHp: 192, collisionRadius: 0.4, outlineRadius: 0.4, ranged: false, rng: 0, cost: { Food: 60, Gold: 75 }, costTotal: 135 },
+        { id: 1, side: 'b', rowIndex: 0, uid: 359, name: '戟兵', maxHp: 60, collisionRadius: 0.4, outlineRadius: 0.4, ranged: false, rng: 0, cost: { Food: 35, Wood: 25 }, costTotal: 60 },
+      ],
+      times: new Float64Array([0, 0.5, 1.0]), unitFrames,
+      rowAlive: new Uint16Array(frameCount * unitCount).fill(1), rowHp,
+      projFrameOffsets: new Uint32Array(frameCount + 1), projectiles: new Float32Array(0),
+      effectFrameOffsets: new Uint32Array(frameCount + 1), effects: new Float32Array(0),
+      events: [],
+    };
+    // 同帧多伤合并：两向各恰一次 0.5，不多不少；1.0 秒不变帧不产生新点。
+    expect(sampleSim2dOneHitTimes(replay, 'a')).toEqual([0.5]);
+    expect(sampleSim2dOneHitTimes(replay, 'b')).toEqual([0.5]);
+    expect(countSim2dOneHitDrops(replay, 'a')).toBe(1);
+    expect(countSim2dOneHitDrops(replay, 'b')).toBe(1);
+  });
+});
+
+describe('1v1 掉血采样镜像固定夹具', () => {
+  it('战象镜像 60.8 秒两向各 31 点，0.8/30.8/60.8 精确保留且不截断', () => {
+    const rows = () => [buildSim2dRowInput(getRes(558, 'Persians', 'f'), 1)];
+    const res = mustOk(runSim2d({ a: rows(), b: rows(), options: { seed: SIM2D_DEFAULT_SEED, recordReplay: true } }));
+    expect(res.summary.status).toBe('draw');
+    expect(res.summary.duration).toBeCloseTo(60.8, 1);
+    for (const side of ['a', 'b'] as const) {
+      const hits = sampleSim2dOneHitTimes(res.replay!, side);
+      expect(hits).toHaveLength(31);
+      expect(countSim2dOneHitDrops(res.replay!, side)).toBe(31);
+      expect(hits[0]).toBeCloseTo(0.8, 6);
+      expect(hits[15]).toBeCloseTo(30.8, 6);
+      expect(hits[30]).toBeCloseTo(60.8, 6);
+      expect(hits[1]! - hits[0]!).toBeCloseTo(2.0, 6);
+    }
+  });
+
+  it('孟加拉去化学镜像 145.4 秒原始 73 抽 60，2.1/73.9/145.4 精确保留', () => {
+    const techs = [833, 435, 39, 199, 211, 200, 212, 201, 219, 93];
+    const rows = () => [buildSim2dRowInput(getRes(875, 'Bengalis', techs), 1)];
+    const res = mustOk(runSim2d({ a: rows(), b: rows(), options: { seed: SIM2D_DEFAULT_SEED, recordReplay: true } }));
+    expect(res.summary.status).toBe('draw');
+    expect(res.summary.duration).toBeCloseTo(145.4, 1);
+    for (const side of ['a', 'b'] as const) {
+      const raw = countSim2dOneHitDrops(res.replay!, side);
+      expect(raw).toBe(73);
+      const hits = sampleSim2dOneHitTimes(res.replay!, side);
+      expect(hits).toHaveLength(60);
+      expect(hits[0]).toBeCloseTo(2.1, 6);
+      expect(hits[hits.length - 1]).toBeCloseTo(145.4, 6);
+      expect(hits.some((t) => Math.abs(t - 73.9) < 1e-6)).toBe(true);
+      // 抽样单调不减且落在原始时间范围内。
+      for (let i = 1; i < hits.length; i++) expect(hits[i]!).toBeGreaterThanOrEqual(hits[i - 1]!);
+    }
+  });
+
+  it('不超过 60 个原始下降时不抽样、逐帧原样返回', () => {
+    const [aRows, bRows] = [[buildSim2dRowInput(getRes(569, 'Franks', 'f'), 1)], [buildSim2dRowInput(getRes(359, 'Japanese', 'f'), 1)]];
+    const res = mustOk(runSim2d({ a: aRows, b: bRows, options: { seed: SIM2D_DEFAULT_SEED, recordReplay: true } }));
+    const hitsA = sampleSim2dOneHitTimes(res.replay!, 'a');
+    const hitsB = sampleSim2dOneHitTimes(res.replay!, 'b');
+    expect(hitsA).toEqual([0.5, 2.4, 4.3, 6.2].map((t) => expect.closeTo(t, 6)));
+    expect(hitsB).toEqual([0.5, 2.8, 5].map((t) => expect.closeTo(t, 6)));
+    expect(countSim2dOneHitDrops(res.replay!, 'a')).toBe(hitsA.length);
+    expect(countSim2dOneHitDrops(res.replay!, 'b')).toBe(hitsB.length);
   });
 });
