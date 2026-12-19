@@ -1,5 +1,5 @@
 /** 文明页常显加成正文及按需作用依据入口 */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import type { BonusLevel } from '../../../domain/bonusUsage';
@@ -12,6 +12,7 @@ import { getSafeSessionStorage, handleDynamicImportError } from '../../../shared
 import { BonusEvidenceDialog } from './BonusEvidenceDialog';
 import { CivBonusText } from './civBonusText';
 import { CivInlineNotes } from './CivInlineNotes';
+import { civBonusIcon } from '../logic/civBonusIcon';
 
 type BonusUsageModule = typeof import('../../../domain/bonusUsage');
 let cachedBonusUsage: BonusUsageModule | null = null;
@@ -204,7 +205,7 @@ function BonusAction({ b, dialogOpen, onOpen }: { b: CivBonusEnt; dialogOpen: bo
           onOpen(e);
         }}
       >
-        <Icon name="info" className="brow-action-icon" />
+        <Icon name="info" className="ic brow-action-icon" />
       </button>
       {visible && typeof document !== 'undefined'
         ? createPortal(
@@ -241,27 +242,49 @@ export function BonusRows({
   const dismiss = useCallback(() => setSelected(null), []);
   const levelState = useCivBonusLevels(c.en, list);
 
+  const levelInfo = (b: CivBonusEnt) => {
+    const info = levelState.levels?.get(b.id);
+    return info ? (
+      <span className={`brow-level ${LEVEL_CLASS[info.level]}`} data-bonus-level={info.level}>{info.label}</span>
+    ) : (
+      <span className="brow-level txt" data-bonus-level={levelState.status === 'error' ? 'unavailable' : 'pending'}>
+        {levelState.status === 'error' ? '计入状态暂不可用' : '读取中…'}
+      </span>
+    );
+  };
+  const meta = (b: CivBonusEnt) => (
+    <div className="brow-meta">
+      {b.cats.map((cat, i) => (
+        <Fragment key={cat}>
+          {i > 0 && <span className="brow-sep" aria-hidden="true">·</span>}
+          <span className="brow-cat">{cat}</span>
+        </Fragment>
+      ))}
+      <span className="brow-sep" aria-hidden="true">·</span>
+      <span className="brow-state">
+        {levelInfo(b)}
+        <BonusAction b={b} dialogOpen={selected !== null} onOpen={(e) => { setOriginScrollY(window.scrollY); setSelected(b); e.currentTarget.blur(); }} />
+      </span>
+    </div>
+  );
   const row = (b: CivBonusEnt) => {
     const notes = !b.team && typeof b.idx === 'number' ? civBonusInsights(c.en, b.idx) : [];
-    const info = levelState.levels?.get(b.id);
     return (
       <li key={b.id} className={b.team ? 'brow is-team' : 'brow'} data-bonus={b.idx} data-bonus-id={b.id}>
-        <div className="brow-content">
+        {b.team ? (
           <div className="brow-main">
-            <div className="brow-meta">
-              {info ? (
-                <span className={`tag brow-level ${LEVEL_CLASS[info.level]}`} data-bonus-level={info.level}>{info.label}</span>
-              ) : (
-                <span className="tag brow-level txt" data-bonus-level={levelState.status === 'error' ? 'unavailable' : 'pending'}>
-                  {levelState.status === 'error' ? '计入状态暂不可用' : '读取中…'}
-                </span>
-              )}
-              {b.cats.map((cat) => <span key={cat} className="tag brow-cat">{cat}</span>)}
-            </div>
-            <p className="brow-t"><CivBonusText text={b.zh} /></p>
+            <p className="brow-t"><CivBonusText text={b.zh} emphasis /></p>
+            {meta(b)}
           </div>
-          <BonusAction b={b} dialogOpen={selected !== null} onOpen={(e) => { setOriginScrollY(window.scrollY); setSelected(b); e.currentTarget.blur(); }} />
-        </div>
+        ) : (
+          <div className="brow-body">
+            <span className="brow-icon"><Icon name={civBonusIcon(b)} className="ic brow-icon-ic" /></span>
+            <div className="brow-main">
+              <p className="brow-t"><CivBonusText text={b.zh} emphasis /></p>
+              {meta(b)}
+            </div>
+          </div>
+        )}
         {b.fresh === false && <p className="civ-bonus-warning">游戏说明与游戏数据不一致</p>}
         <CivInlineNotes items={notes} variant="bonus" />
       </li>
@@ -281,14 +304,16 @@ export function BonusRows({
       <ul className="blrows">{list.filter((b) => !b.team).map(row)}</ul>
       {team.length > 0 && (
         <div className="civ-team" data-testid="civ-team">
-          <h3 className="civ-bonus-team">团队加成</h3>
-          <p className="civ-team-note">团队加成在 1v1 中对本文明常驻生效。工具是否计入请查看依据。</p>
-          <ul className="blrows">{team.map(row)}</ul>
-          {c.en === 'Georgians' && (
-            <p className="community-tool-row ds-row-wrap">
-              <Link className="community-tool-entry" to="/building/109#repair-cost">查看建筑修复费用</Link>
-            </p>
-          )}
+          <span className="civ-team-icon"><Icon name="users" className="ic civ-team-icon-ic" /></span>
+          <div className="civ-team-main">
+            <p className="civ-team-note">团队加成 · <span className="nw">1v1</span> 中对本文明常驻生效</p>
+            <ul className="civ-team-list">{team.map(row)}</ul>
+            {c.en === 'Georgians' && (
+              <p className="community-tool-row ds-row-wrap">
+                <Link className="community-tool-entry" to="/building/109#repair-cost">查看建筑修复费用</Link>
+              </p>
+            )}
+          </div>
         </div>
       )}
       {selected && (
