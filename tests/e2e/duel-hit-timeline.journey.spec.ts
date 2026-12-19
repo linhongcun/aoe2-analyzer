@@ -1,5 +1,5 @@
 import { expectReplayAligned } from './helpers/duel';
-import { expect, openRoute, test, withIsolatedPage, type Page } from './helpers/journey';
+import { expect, expectNoHorizontalOverflow, openRoute, test, withIsolatedPage, type Page } from './helpers/journey';
 
 const PAL_HALB_1V1 = '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1';
 const ELEPHANT_MIRROR = '/duel?a=558.Persians.4.f&b=558.Persians.4.f&m=1';
