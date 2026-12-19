@@ -14,7 +14,7 @@ import { resolveCivBuildingQuote } from '../../domain/buildSim';
 import type { SiteDistances } from '../../domain/buildSimPhysics';
 import { Icon } from '../../shared/ui/Icon';
 import { activeHarassmentPresetIds, toggleHarassmentPreset } from './harassmentPresets';
-import './harassment.css';
+import './custom/sandboxExtras.css';
 
 export interface SandboxHarassmentPanelProps {
   readonly events: readonly HarassmentEvent[];

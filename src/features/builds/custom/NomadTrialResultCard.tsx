@@ -1,13 +1,5 @@
-/**
- * 标准游牧 1v1 首名新训村民试算结果卡：
- * - 青色摘要突出首民完成时刻、首城建成与人数变化（绝不标「实算可行」、无单位 PK 入口）；
- * - 按真实事件序列展示「汇合到首民」与每步可用库存；
- * - 缺木/石（未落基零扣费）、缺食/满人口（已建成未扣训练费）提供精准恢复按钮；
- * - 折叠「查看汇合依据与录像统计」独立分列落基与首次入列统计及上界说明；
- * - 仅在 completed 且未过期时开放「复制试算链接」，支持失败手动复制框。
- */
+/** 标准游牧 1v1 首名新训村民试算结果卡：青色首民摘要、事件序列、精准恢复卡与录像对照。 */
 import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { Stock } from '../../../domain/buildSim';
 import { formatNomadClockSec, NOMAD_TIER_LABELS, type NomadFirstVillagerTrialResult } from '../../../domain/nomadTrial';
@@ -16,10 +8,9 @@ import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
 import { customBuildShareUrl, type CustomBuildDraft } from './customBuildCodec';
 import { buildSandboxReturnMapHref, formatOriginBannerZh } from './sandboxMapCodec';
+import { SandboxNoticeBox, SandboxOriginBanner, SandboxStaleBanner } from './sandboxUiParts';
 
-const fmtStock = (s: Readonly<Stock>) =>
-  `${Math.round(s.food)} / ${Math.round(s.wood)} / ${Math.round(s.gold)} / ${Math.round(s.stone)}`;
-
+const fmtStock = (s: Readonly<Stock>) => `${Math.round(s.food)} / ${Math.round(s.wood)} / ${Math.round(s.gold)} / ${Math.round(s.stone)}`;
 const fmtSec2 = (sec: number) => (Math.round(sec * 100 + 1e-9) / 100).toFixed(2);
 
 export function NomadTrialResultCard({
@@ -60,22 +51,22 @@ export function NomadTrialResultCard({
     successMessage: '已复制标准游牧 1v1 试算，只到首名新训村民。',
     failureMessage: '未能自动复制。标准游牧 1v1 仅算至首名新训村民。已选中完整链接，请手动复制。',
   });
-  const shareReset = share.reset;
+  const { reset: shareReset, copied: shareCopied } = share;
   useEffect(() => {
     if (!canShare) shareReset();
   }, [canShare, shareReset]);
   useEffect(() => {
-    if (!share.copied) return;
-    const timer = setTimeout(share.reset, 2400);
+    if (!shareCopied) return;
+    const timer = setTimeout(shareReset, 2400);
     return () => clearTimeout(timer);
-  }, [share.copied, share.reset]);
+  }, [shareCopied, shareReset]);
 
   const copyTrialLink = () => {
     if (canShare) void share.copy(customBuildShareUrl(shareQuery, document.baseURI));
   };
-
   const originBanner = formatOriginBannerZh(draft.mapOrigin ?? null, draft.mapId);
   const originHref = draft.mapOrigin ? buildSandboxReturnMapHref({ origin: draft.mapOrigin, mapId: draft.mapId }) : null;
+  const alertRole = suppressAlert ? 'status' : 'alert';
 
   const dropDeficitHeadline =
     result.status === 'cannot_drop_tc'
@@ -85,15 +76,7 @@ export function NomadTrialResultCard({
         : result.status === 'cannot_train_pop'
           ? '人口已满，无法入列'
           : result.blockedReason?.headlineZh ?? '首民试算完成';
-
-  const statusBadgeText =
-    solverError
-      ? '生成失败'
-      : isDirty
-        ? '方案已过期'
-        : result.status === 'completed'
-          ? '首民试算完成'
-          : dropDeficitHeadline;
+  const statusBadgeText = solverError ? '生成失败' : isDirty ? '方案已过期' : result.status === 'completed' ? '首民试算完成' : dropDeficitHeadline;
 
   return (
     <section
@@ -110,20 +93,11 @@ export function NomadTrialResultCard({
           <p className="note">
             <span className="num nw">3 名</span>散民 · <span className="num nw">0 斥候</span> · 首民条件试算 · 数据{' '}
             <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span>
-            {result.walkToTcMaxTiles !== null && (
-              <>
-                {' · '}汇合最远可走 <span className="num nw">{result.walkToTcMaxTiles.toFixed(2)} 格</span>
-              </>
-            )}
+            {result.walkToTcMaxTiles !== null && <> · 汇合最远可走 <span className="num nw">{result.walkToTcMaxTiles.toFixed(2)} 格</span></>}
           </p>
         </div>
-        <span className="cbo-basis-badge ds-field-label" data-testid="nomad-trial-basis">
-          标准游牧 1v1 · 仅算至首名新训村民
-        </span>
-        <span
-          className={`cbo-status ${isDirty ? 'is-stale' : result.status === 'completed' ? 'is-good' : 'is-bad'}`}
-          data-testid="nomad-trial-status-badge"
-        >
+        <span className="cbo-basis-badge ds-field-label" data-testid="nomad-trial-basis">标准游牧 1v1 · 仅算至首名新训村民</span>
+        <span className={`cbo-status ${isDirty ? 'is-stale' : result.status === 'completed' ? 'is-good' : 'is-bad'}`} data-testid="nomad-trial-status-badge">
           {statusBadgeText}
         </span>
         <div className="cbo-actions sbx-trial-actions">
@@ -138,172 +112,115 @@ export function NomadTrialResultCard({
             aria-describedby={!canShare ? 'nomad-share-disabled-note' : undefined}
             onClick={copyTrialLink}
           >
-            <Icon name={share.copied ? 'check' : 'copy'} /> {share.copied ? '已复制' : '复制试算链接'}
+            <Icon name={shareCopied ? 'check' : 'copy'} /> {shareCopied ? '已复制' : '复制试算链接'}
           </button>
         </div>
       </header>
 
-      {originBanner && (
-        <div className="sbx-origin-bar" data-testid="nomad-result-origin-banner">
-          <Icon name="git-branch" />
-          <span>{originBanner}</span>
-          {originHref && (
-            <Link className="bo-map-model-link nw" to={originHref}>
-              返回原资料
-              <Icon name="arrow-right" />
-            </Link>
-          )}
-        </div>
-      )}
+      <SandboxOriginBanner banner={originBanner} href={originHref} testId="nomad-result-origin-banner" />
 
       {isDirty && (
-        <div className="cbo-stale-banner" role="status" data-testid="cbo-stale-banner">
-          <Icon name="clock" />
-          <div className="cbo-stale-banner-content">
-            <strong>条件已变更，旧结果已过期。</strong>
-            <p id="nomad-share-disabled-note">刷新会还原链接中的方案。</p>
-          </div>
-          <button
-            type="button"
-            className="cbo-stale-regenerate"
-            data-testid="cbo-stale-regenerate"
-            disabled={isSolving || !previewOk}
-            onClick={onGenerate}
-          >
-            <Icon name="refresh-cw" /> {isSolving ? '正在实算…' : '重新算至首民'}
-          </button>
-        </div>
+        <SandboxStaleBanner
+          title="条件已变更，旧结果已过期。"
+          body="刷新会还原链接中的方案。"
+          bodyId="nomad-share-disabled-note"
+          buttonLabel={isSolving ? '正在实算…' : '重新算至首民'}
+          disabled={isSolving || !previewOk}
+          onRegenerate={onGenerate}
+        />
       )}
       {!isDirty && !canShare && (
-        <p id="nomad-share-disabled-note" className="note">
-          当前试算尚未到达首名新训村民完成，修正起点并重算通过后可复制试算链接。
-        </p>
+        <p id="nomad-share-disabled-note" className="note">当前试算尚未到达首名新训村民完成，修正起点并重算通过后可复制试算链接。</p>
       )}
-      {canShare && share.status && (
-        <p {...share.statusProps} className="cbo-share-status" data-testid="nomad-share-status">
-          {share.status}
-        </p>
-      )}
+      {canShare && share.status && <p {...share.statusProps} className="cbo-share-status" data-testid="nomad-share-status">{share.status}</p>}
       {canShare && share.manualLink && (
-        <textarea
-          aria-label="手动复制开局链接"
-          data-testid="nomad-manual-copy"
-          readOnly
-          value={share.manualLink}
-          onFocus={(e) => e.currentTarget.select()}
-        />
+        <textarea aria-label="手动复制开局链接" data-testid="nomad-manual-copy" readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />
       )}
 
       <div className={`cbo-result-body${isDirty ? ' is-stale' : ''}`} data-testid="cbo-result-body">
-        {/* 青色摘要：首民完成时刻最突出 */}
         {result.status === 'completed' && result.firstVilCompleteAtSec !== null && result.tcCompleteAtSec !== null && (
           <div className="sbx-nomad-hero" data-testid="nomad-completed-summary">
             <div className="sbx-nomad-hero-main">
               <span>首名新训村民完成</span>
-              <strong className="num nw" data-testid="nomad-first-vil-time">
-                {formatNomadClockSec(result.firstVilCompleteAtSec)}
-              </strong>
+              <strong className="num nw" data-testid="nomad-first-vil-time">{formatNomadClockSec(result.firstVilCompleteAtSec)}</strong>
             </div>
             <div className="sbx-nomad-hero-sub">
-              <div>
-                <span>首城建成</span>
-                <strong className="num nw" data-testid="nomad-tc-done-time">
-                  {formatNomadClockSec(result.tcCompleteAtSec)}
-                </strong>
-              </div>
-              <div>
-                <span>人数变化</span>
-                <strong className="num nw" data-testid="nomad-pop-change">
-                  {result.startVillagers} 至 {result.endVillagers} 民
-                </strong>
-              </div>
-              <div>
-                <span>结束时库存（食/木/金/石）</span>
-                <strong className="num nw" data-testid="nomad-end-stock">
-                  {fmtStock(result.endStock)}
-                </strong>
-              </div>
+              {(
+                [
+                  ['首城建成', 'nomad-tc-done-time', formatNomadClockSec(result.tcCompleteAtSec)],
+                  ['人数变化', 'nomad-pop-change', `${result.startVillagers} 至 ${result.endVillagers} 民`],
+                  ['结束时库存（食/木/金/石）', 'nomad-end-stock', fmtStock(result.endStock)],
+                ] as const
+              ).map(([label, testId, val]) => (
+                <div key={testId}>
+                  <span>{label}</span>
+                  <strong className="num nw" data-testid={testId}>{val}</strong>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {/* 落基前缺木/石恢复卡 */}
         {result.status === 'cannot_drop_tc' && (
-          <div className="cbo-start-notice is-bad" role={suppressAlert ? 'status' : 'alert'} data-testid="nomad-cannot-drop-tc">
-            <Icon name="circle-alert" />
-            <div className="cbo-start-notice-body">
-              <strong>{dropDeficitHeadline}</strong>
-              <p>汇合期间不采集。首城未开工，未扣建造费，尚不能训练村民。</p>
-              <div className="cbo-start-notice-actions">
+          <SandboxNoticeBox
+            tone="bad"
+            icon="circle-alert"
+            role={alertRole}
+            testId="nomad-cannot-drop-tc"
+            title={dropDeficitHeadline}
+            body="汇合期间不采集。首城未开工，未扣建造费，尚不能训练村民。"
+            actions={
+              <>
                 {result.deficits.some((d) => d.res === 'wood') && (
-                  <button type="button" className="cbo-start-notice-btn is-primary nw" data-testid="nomad-fix-wood" onClick={() => onAdjustStartField('wood')}>
-                    调整木材
-                  </button>
+                  <button type="button" className="cbo-start-notice-btn is-primary nw" data-testid="nomad-fix-wood" onClick={() => onAdjustStartField('wood')}>调整木材</button>
                 )}
                 {result.deficits.some((d) => d.res === 'stone') && (
-                  <button type="button" className="cbo-start-notice-btn is-primary nw" data-testid="nomad-fix-stone" onClick={() => onAdjustStartField('stone')}>
-                    调整石料
-                  </button>
+                  <button type="button" className="cbo-start-notice-btn is-primary nw" data-testid="nomad-fix-stone" onClick={() => onAdjustStartField('stone')}>调整石料</button>
                 )}
-                <button type="button" className="cbo-start-notice-btn nw" data-testid="nomad-reset-preset" onClick={onResetPreset}>
-                  恢复本档
-                </button>
-              </div>
-            </div>
-          </div>
+                <button type="button" className="cbo-start-notice-btn nw" data-testid="nomad-reset-preset" onClick={onResetPreset}>恢复本档</button>
+              </>
+            }
+          />
         )}
-
-        {/* 建成后缺食 / 满人口恢复卡 */}
         {result.status === 'cannot_train_food' && (
-          <div className="cbo-start-notice is-bad" role={suppressAlert ? 'status' : 'alert'} data-testid="nomad-cannot-train-food">
-            <Icon name="circle-alert" />
-            <div className="cbo-start-notice-body">
-              <strong>{dropDeficitHeadline}</strong>
-              <p>首城已建成，食物不足。未付训练费，暂无出民时刻。</p>
-              <div className="cbo-start-notice-actions">
-                <button type="button" className="cbo-start-notice-btn is-primary nw" data-testid="nomad-fix-food" onClick={() => onAdjustStartField('food')}>
-                  调整食物
-                </button>
-                <button type="button" className="cbo-start-notice-btn nw" onClick={onResetPreset}>
-                  恢复本档
-                </button>
-              </div>
-            </div>
-          </div>
+          <SandboxNoticeBox
+            tone="bad"
+            icon="circle-alert"
+            role={alertRole}
+            testId="nomad-cannot-train-food"
+            title={dropDeficitHeadline}
+            body="首城已建成，食物不足。未付训练费，暂无出民时刻。"
+            actions={
+              <>
+                <button type="button" className="cbo-start-notice-btn is-primary nw" data-testid="nomad-fix-food" onClick={() => onAdjustStartField('food')}>调整食物</button>
+                <button type="button" className="cbo-start-notice-btn nw" onClick={onResetPreset}>恢复本档</button>
+              </>
+            }
+          />
         )}
-
         {result.status === 'cannot_train_pop' && (
-          <div className="cbo-start-notice is-bad" role={suppressAlert ? 'status' : 'alert'} data-testid="nomad-cannot-train-pop">
-            <Icon name="circle-alert" />
-            <div className="cbo-start-notice-body">
-              <strong>人口已满，无法入列</strong>
-              <p>首城已建成。尚无新增住房，未付训练费，暂无出民时刻。</p>
-              <div className="cbo-start-notice-actions">
-                <button type="button" className="cbo-start-notice-btn is-primary nw" onClick={onEditStart}>
-                  去修正
-                </button>
-                <button type="button" className="cbo-start-notice-btn nw" onClick={(e) => onRecoverStandard(e.currentTarget)}>
-                  恢复通用标准
-                </button>
-              </div>
-            </div>
-          </div>
+          <SandboxNoticeBox
+            tone="bad"
+            icon="circle-alert"
+            role={alertRole}
+            testId="nomad-cannot-train-pop"
+            title="人口已满，无法入列"
+            body="首城已建成。尚无新增住房，未付训练费，暂无出民时刻。"
+            actions={
+              <>
+                <button type="button" className="cbo-start-notice-btn is-primary nw" onClick={onEditStart}>去修正</button>
+                <button type="button" className="cbo-start-notice-btn nw" onClick={(e) => onRecoverStandard(e.currentTarget)}>恢复通用标准</button>
+              </>
+            }
+          />
         )}
 
-        {result.loomSkippedReasonZh && (
-          <p className="sbx-bf-note" role="status">
-            {result.loomSkippedReasonZh}
-          </p>
-        )}
+        {result.loomSkippedReasonZh && <p className="sbx-bf-note" role="status">{result.loomSkippedReasonZh}</p>}
 
-        {/* 汇合到首民按真实事件序列展示 */}
         {result.milestones.length > 0 && (
           <section className="sbx-nomad-timeline" aria-labelledby="sbx-nomad-tl-title" data-testid="nomad-milestones">
             <div className="sbx-bf-card-head">
-              <h4 id="sbx-nomad-tl-title">
-                <Icon name="list-ordered" />
-                <span>汇合到首民</span>
-              </h4>
+              <h4 id="sbx-nomad-tl-title"><Icon name="list-ordered" /><span>汇合到首民</span></h4>
               <span className="ds-muted-xs nw">库存按 食 / 木 / 金 / 石</span>
             </div>
             <ol className="sbx-nomad-steps">
@@ -316,9 +233,7 @@ export function NomadTrialResultCard({
                   </div>
                   <div className="sbx-nomad-step-stock">
                     <span className="num nw">{fmtStock(m.afterStock)}</span>
-                    <small className="num nw">
-                      人口 {m.popUsed}/{m.popCap}
-                    </small>
+                    <small className="num nw">人口 {m.popUsed}/{m.popCap}</small>
                   </div>
                 </li>
               ))}
@@ -326,15 +241,12 @@ export function NomadTrialResultCard({
           </section>
         )}
 
-        {/* 折叠：汇合依据与录像独立统计对照 */}
         {result.replayReference && (
           <details className="sbx-nomad-ref" data-testid="nomad-replay-reference">
             <summary>
               <Icon name="database" />
               <span>查看汇合依据与录像统计</span>
-              <span className="bo-map-pill num nw">
-                {result.replayReference.sampleMatchCount} 局 · {result.replayReference.observationCount} 观测
-              </span>
+              <span className="bo-map-pill num nw">{result.replayReference.sampleMatchCount} 局 · {result.replayReference.observationCount} 观测</span>
             </summary>
             <div className="sbx-nomad-ref-body">
               <p>
@@ -342,32 +254,26 @@ export function NomadTrialResultCard({
                 <span className="num nw">{result.villagerSpeedTilesPerSec ?? 0.8} 格/秒</span> 计。
               </p>
               <div className="sbx-nomad-ref-grid">
-                <div>
-                  <span>排位录像 · 落基时刻（中位 / P10–P90）</span>
-                  <strong className="num nw">
-                    {fmtSec2(result.replayReference.tcDropFoundationSec.p50)} 秒（{fmtSec2(result.replayReference.tcDropFoundationSec.p10)}–
-                    {fmtSec2(result.replayReference.tcDropFoundationSec.p90)} 秒）
-                  </strong>
-                </div>
-                <div>
-                  <span>排位录像 · 首名村民入列（中位 / P10–P90）</span>
-                  <strong className="num nw">
-                    {fmtSec2(result.replayReference.tcFirstVillagerQueueSec.p50)} 秒（{fmtSec2(result.replayReference.tcFirstVillagerQueueSec.p10)}–
-                    {fmtSec2(result.replayReference.tcFirstVillagerQueueSec.p90)} 秒）
-                  </strong>
-                </div>
+                {(
+                  [
+                    ['排位录像 · 落基时刻（中位 / P10–P90）', result.replayReference.tcDropFoundationSec],
+                    ['排位录像 · 首名村民入列（中位 / P10–P90）', result.replayReference.tcFirstVillagerQueueSec],
+                  ] as const
+                ).map(([label, stat]) => (
+                  <div key={label}>
+                    <span>{label}</span>
+                    <strong className="num nw">{fmtSec2(stat.p50)} 秒（{fmtSec2(stat.p10)}–{fmtSec2(stat.p90)} 秒）</strong>
+                  </div>
+                ))}
               </div>
               <p className="sbx-bf-note">{result.replayReference.upperBoundCaveatZh}</p>
             </div>
           </details>
         )}
 
-        <p className="cbo-provenance ds-muted-xs" data-testid="nomad-preserved-goal-note">
-          {result.preservedGoalNoteZh}
-        </p>
+        <p className="cbo-provenance ds-muted-xs" data-testid="nomad-preserved-goal-note">{result.preservedGoalNoteZh}</p>
       </div>
 
-      {/* 手机底栏（试算无 PK 按钮） */}
       <div className={`cbo-mobile-actions${isDirty ? ' is-stale' : ''}`} data-testid="nomad-mobile-bar">
         <button type="button" className="cbo-mobile-secondary" onClick={onEditStart}>
           修改起点<small>返回初始情况</small>
@@ -378,7 +284,7 @@ export function NomadTrialResultCard({
           </button>
         ) : (
           <button type="button" className="cbo-mobile-primary" disabled={!canShare} onClick={copyTrialLink}>
-            <Icon name={share.copied ? 'check' : 'copy'} /> {share.copied ? '已复制' : '复制试算链接'}
+            <Icon name={shareCopied ? 'check' : 'copy'} /> {shareCopied ? '已复制' : '复制试算链接'}
           </button>
         )}
       </div>

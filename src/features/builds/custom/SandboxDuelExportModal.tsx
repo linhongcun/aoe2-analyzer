@@ -1,5 +1,5 @@
 /**
- * 沙盘时间节点「送入单位 PK 验算」导出预览与边界处置确认层（issue 1959）。
+ * 沙盘时间节点「送入单位 PK 验算」导出预览与边界处置确认层。
  * 桌面居中弹层 / 窄屏底部抽屉，z-index 50/51 严格低于 CivPicker & UnitOptionPicker（60/61），支持分层 Escape。
  */
 import { useEffect, useRef, type MouseEvent } from 'react';
@@ -17,8 +17,7 @@ import { SandboxDuelOpponentCard } from './SandboxDuelOpponentCard';
 import { SandboxDuelSideCard } from './SandboxDuelSideCard';
 import { useSandboxDuelExportState } from './useSandboxDuelExportState';
 import type { SandboxDuelOpenSource } from './useSandboxDuelModal';
-import './sandboxDuelExport.css';
-import './sandboxDuelCards.css';
+import './sandboxExtras.css';
 
 export interface SandboxDuelExportModalProps {
   readonly open: boolean;
@@ -46,17 +45,13 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
     const releaseBodyScrollLock = lockBodyScroll();
     const hasNestedPicker = () => document.querySelectorAll('.cp-panel, .uop-panel').length > 0;
     const escOwnedByPicker = new WeakSet<KeyboardEvent>();
-    const onCaptureKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && hasNestedPicker()) escOwnedByPicker.add(e);
-    };
+    const onCaptureKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape' && hasNestedPicker()) escOwnedByPicker.add(e); };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (e.defaultPrevented || escOwnedByPicker.has(e) || hasNestedPicker()) return;
         e.preventDefault();
         onClose(true);
-        return;
-      }
-      if (e.key === 'Tab' && !hasNestedPicker()) trapFocusTab(e, dialogRef.current, DEFAULT_FOCUSABLE_SELECTOR);
+      } else if (e.key === 'Tab' && !hasNestedPicker()) trapFocusTab(e, dialogRef.current, DEFAULT_FOCUSABLE_SELECTOR);
     };
     window.addEventListener('keydown', onCaptureKeyDown, true);
     window.addEventListener('keydown', onKeyDown);
@@ -68,10 +63,7 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
   }, [onClose]);
 
   const handleGoDuel = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (!st.canExport || !st.exportResult.routePath) {
-      e.preventDefault();
-      return;
-    }
+    if (!st.canExport || !st.exportResult.routePath) { e.preventDefault(); return; }
     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
       e.preventDefault();
       onClose(false);
@@ -79,183 +71,85 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
     }
   };
 
-  const protocolBadge = !st.canExport
-    ? { text: '待补全后可验算', cls: 'is-warn' }
-    : st.exportResult.protocol === 'mix'
-      ? { text: '混编实战（m=mix）', cls: 'is-mix' }
-      : { text: '单兵 N vs M（m=n）', cls: 'is-n' };
-
+  const protocolBadge = !st.canExport ? { text: '待补全后可验算', cls: 'is-warn' }
+    : st.exportResult.protocol === 'mix' ? { text: '混编实战（m=mix）', cls: 'is-mix' } : { text: '单兵 N vs M（m=n）', cls: 'is-n' };
   const blockSummary = st.timeError ? '请修正取值时刻。' : st.exportResult.blockers.map((b) => b.messageZh).join('；');
-  const sourceBaseLabel =
-    props.openSource === 'endpoint'
-      ? `方案终点 · ${formatSandboxClock(st.initSec)}`
-      : `当前时刻 · ${formatSandboxClock(st.initSec)}`;
+  const sourceBaseLabel = `${props.openSource === 'endpoint' ? '方案终点' : '当前时刻'} · ${formatSandboxClock(st.initSec)}`;
   const sourceBadgeText = st.timeEdited ? `${sourceBaseLabel} · 已改时` : sourceBaseLabel;
 
   return (
     <>
-      <div
-        className="sde-scrim"
-        data-testid="sde-scrim"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget && document.querySelectorAll('.cp-panel, .uop-panel').length === 0) onClose(true);
-        }}
-      />
+      <div className="sde-scrim" data-testid="sde-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget && document.querySelectorAll('.cp-panel, .uop-panel').length === 0) onClose(true); }} />
       <div className="sde-layer ds-center">
         <div ref={dialogRef} className="sde-dialog ds-surface" role="dialog" aria-modal="true" aria-labelledby="sde-modal-title" data-testid="sde-modal">
           <header className="sde-head ds-row-wrap-between">
             <div className="sde-head-titles">
-              <p className="sde-kicker ds-inline-sm ds-field-label">
-                <span>SANDBOX</span>
-                <Icon name="arrow-right" className="ic sde-arrow-ic" />
-                <span>COMBAT DUEL</span>
-              </p>
-              <h2 id="sde-modal-title" className="sde-title">
-                送入单位 PK 验算
-              </h2>
+              <p className="sde-kicker ds-inline-sm ds-field-label"><span>SANDBOX</span><Icon name="arrow-right" className="ic sde-arrow-ic" /><span>COMBAT DUEL</span></p>
+              <h2 id="sde-modal-title" className="sde-title">送入单位 PK 验算</h2>
             </div>
             <div className="sde-head-right ds-row">
-              <span className="sde-source-pill nw" data-testid="sde-source-pill">
-                {sourceBadgeText}
-              </span>
-              <span className={`sde-proto-pill nw ${protocolBadge.cls}`} data-testid="sde-proto-pill">
-                {protocolBadge.text}
-              </span>
-              <button ref={closeBtnRef} type="button" className="sde-close-btn ds-surface ds-center" aria-label="关闭导出预览" onClick={() => onClose(true)}>
-                <Icon name="x" />
-              </button>
+              <span className="sde-source-pill nw" data-testid="sde-source-pill">{sourceBadgeText}</span>
+              <span className={`sde-proto-pill nw ${protocolBadge.cls}`} data-testid="sde-proto-pill">{protocolBadge.text}</span>
+              <button ref={closeBtnRef} type="button" className="sde-close-btn ds-surface ds-center" aria-label="关闭导出预览" onClick={() => onClose(true)}><Icon name="x" /></button>
             </div>
           </header>
 
           <div className="sde-body">
             <div className="sde-toolbar ds-grid-sm">
               <div className="sde-time-row ds-row-wrap">
-                <label htmlFor="sde-time-input" className="sde-time-lbl ds-row-sm">
-                  <Icon name="clock" />
-                  <span>取值时刻</span>
-                </label>
-                <input
-                  id="sde-time-input"
-                  type="text"
-                  className={`sde-time-input num${st.timeError ? ' is-invalid' : ''}`}
-                  value={st.timeDraft}
-                  aria-invalid={st.timeError ? true : undefined}
-                  aria-describedby={st.timeError ? 'sde-time-err' : undefined}
-                  onChange={(e) => st.handleTimeDraftChange(e.currentTarget.value)}
-                />
-                <span className="sde-time-cap ds-text2-xs">
-                  上限 <span className="num nw">{formatSandboxClock(st.maxSec)}</span>
-                </span>
+                <label htmlFor="sde-time-input" className="sde-time-lbl ds-row-sm"><Icon name="clock" /><span>取值时刻</span></label>
+                <input id="sde-time-input" type="text" className={`sde-time-input num${st.timeError ? ' is-invalid' : ''}`} value={st.timeDraft} aria-invalid={st.timeError ? true : undefined} aria-describedby={st.timeError ? 'sde-time-err' : undefined} onChange={(e) => st.handleTimeDraftChange(e.currentTarget.value)} />
+                <span className="sde-time-cap ds-text2-xs">上限 <span className="num nw">{formatSandboxClock(st.maxSec)}</span></span>
                 {st.keyNodes.length > 0 && (
                   <div className="sde-key-nodes ds-wrap" role="group" aria-label="快捷关键节点">
                     {st.keyNodes.map((node) => {
                       const active = !st.timeError && Math.abs(st.activeSec - node.atSec) <= 0.05;
                       const clock = formatSandboxClock(node.atSec);
                       return (
-                        <button
-                          key={node.id}
-                          type="button"
-                          className={`ds-surface ds-inline-sm sde-node-pill${active ? ' is-on' : ''}`}
-                          aria-pressed={active}
-                          data-node-kind={node.kind}
-                          onClick={() => st.commitSec(node.atSec, true)}
-                        >
-                          {node.labelZh === clock ? (
-                            <span className="num nw">{clock}</span>
-                          ) : (
-                            <>
-                              <span>{node.labelZh}</span> <span className="num nw">{clock}</span>
-                            </>
-                          )}
+                        <button key={node.id} type="button" className={`ds-surface ds-inline-sm sde-node-pill${active ? ' is-on' : ''}`} aria-pressed={active} data-node-kind={node.kind} onClick={() => st.commitSec(node.atSec, true)}>
+                          {node.labelZh === clock ? <span className="num nw">{clock}</span> : <><span>{node.labelZh}</span> <span className="num nw">{clock}</span></>}
                         </button>
                       );
                     })}
                   </div>
                 )}
               </div>
-              {st.timeError && (
-                <p id="sde-time-err" className="sde-field-err" data-testid="sde-time-err">
-                  {st.timeError}
-                </p>
-              )}
+              {st.timeError && <p id="sde-time-err" className="sde-field-err" data-testid="sde-time-err">{st.timeError}</p>}
 
               <div className="sde-scout-row">
                 <label className="sde-scout-toggle ds-row">
-                  <input
-                    type="checkbox"
-                    id="sde-include-scout"
-                    checked={!st.scoutCtrl.disabled && st.includeScout}
-                    disabled={st.scoutCtrl.disabled}
-                    aria-describedby={st.scoutCtrl.noteZh ? 'sde-scout-note' : undefined}
-                    onChange={(e) => st.handleIncludeScoutChange(e.currentTarget.checked)}
-                  />
+                  <input type="checkbox" id="sde-include-scout" checked={!st.scoutCtrl.disabled && st.includeScout} disabled={st.scoutCtrl.disabled} aria-describedby={st.scoutCtrl.noteZh ? 'sde-scout-note' : undefined} onChange={(e) => st.handleIncludeScoutChange(e.currentTarget.checked)} />
                   <span>
                     计入初始侦察单位
-                    {st.scoutCtrl.countLabelZh ? (
-                      <>
-                        （<span className="num nw">{st.scoutCtrl.countLabelZh}</span>
-                        {st.scoutCtrl.detailZh ? ` · ${st.scoutCtrl.detailZh}` : ''}）
-                      </>
-                    ) : null}
+                    {st.scoutCtrl.countLabelZh ? <>（<span className="num nw">{st.scoutCtrl.countLabelZh}</span>{st.scoutCtrl.detailZh ? ` · ${st.scoutCtrl.detailZh}` : ''}）</> : null}
                   </span>
                 </label>
-                {st.scoutCtrl.noteZh && (
-                  <p id="sde-scout-note" className={`ds-text2-xs sde-scout-note is-${st.scoutCtrl.tone}`} data-testid="sde-scout-note">
-                    {st.scoutCtrl.noteZh}
-                  </p>
-                )}
+                {st.scoutCtrl.noteZh && <p id="sde-scout-note" className={`ds-text2-xs sde-scout-note is-${st.scoutCtrl.tone}`} data-testid="sde-scout-note">{st.scoutCtrl.noteZh}</p>}
               </div>
             </div>
 
             {st.timeError ? (
-              <div className="sde-invalid-placeholder" data-testid="sde-invalid-placeholder">
-                <Icon name="circle-alert" />
-                <span>请修正取值时刻。非法时刻已撤下旧部队预览与导出链接。</span>
-              </div>
+              <div className="sde-invalid-placeholder" data-testid="sde-invalid-placeholder"><Icon name="circle-alert" /><span>请修正取值时刻。非法时刻已撤下旧部队预览与导出链接。</span></div>
             ) : (
               <>
                 <div className="sde-sides-grid ds-grid-2">
                   <SandboxDuelSideCard
-                    side="a"
-                    headingTag="我方方案"
-                    label={labelA}
-                    plan={st.exportResult.sideA}
-                    core={core}
-                    trees={trees}
-                    civOverride={st.ovA.civOverride}
-                    includeScoutRequested={st.includeScout}
-                    manualQtyDrafts={st.ovA.manualQtyByUnitId}
-                    onCivOverrideChange={st.handleCivOverrideChange}
-                    onJumpFirstUnit={(sec) => st.commitSec(sec, true)}
-                    onToggleCandidate={st.handleToggleCandidate}
-                    onMoveRow={st.handleMoveRow}
-                    onCapModeChange={st.handleCapModeChange}
-                    onManualQtyChange={st.handleManualQtyChange}
+                    side="a" headingTag="我方方案" label={labelA} plan={st.exportResult.sideA} core={core} trees={trees}
+                    civOverride={st.ovA.civOverride} includeScoutRequested={st.includeScout} manualQtyDrafts={st.ovA.manualQtyByUnitId}
+                    onCivOverrideChange={st.handleCivOverrideChange} onJumpFirstUnit={(sec) => st.commitSec(sec, true)}
+                    onToggleCandidate={st.handleToggleCandidate} onMoveRow={st.handleMoveRow} onCapModeChange={st.handleCapModeChange} onManualQtyChange={st.handleManualQtyChange}
                   />
-
                   <SandboxDuelOpponentCard
-                    core={core}
-                    trees={trees}
-                    simCtx={st.simCtx}
-                    opponent={st.opponent}
-                    plan={st.exportResult.sideB}
-                    onSelectPreset={st.handleSelectOpponentPreset}
-                    onCivChange={st.handleOpponentCivChange}
-                    onUnitChange={st.handleOpponentUnitChange}
-                    onQtyChange={st.handleOpponentQtyChange}
-                    onToggleTechs={st.handleOpponentTechToggle}
+                    core={core} trees={trees} simCtx={st.simCtx} opponent={st.opponent} plan={st.exportResult.sideB}
+                    onSelectPreset={st.handleSelectOpponentPreset} onCivChange={st.handleOpponentCivChange}
+                    onUnitChange={st.handleOpponentUnitChange} onQtyChange={st.handleOpponentQtyChange} onToggleTechs={st.handleOpponentTechToggle}
                   />
                 </div>
-
                 <SandboxDuelOmissionsCard result={st.exportResult} />
               </>
             )}
 
-            {st.canExport && st.share.status && (
-              <p {...st.share.statusProps} className="sde-share-status ds-title-sm" data-testid="sde-share-status">
-                {st.share.status}
-              </p>
-            )}
+            {st.canExport && st.share.status && <p {...st.share.statusProps} className="sde-share-status ds-title-sm" data-testid="sde-share-status">{st.share.status}</p>}
             {st.canExport && st.share.manualLink && (
               <label className="sde-manual-copy ds-text2-xs">
                 <span>手动复制单位 PK 验算链接</span>
@@ -265,31 +159,15 @@ function SandboxDuelExportModalInner(props: Omit<SandboxDuelExportModalProps, 'o
           </div>
 
           <footer className="sde-foot ds-row-wrap-between">
-            {!st.canExport && (
-              <p id="sde-block-summary" className="sde-block-summary ds-row-sm" data-testid="sde-block-summary">
-                <Icon name="circle-alert" />
-                <span>{blockSummary}</span>
-              </p>
-            )}
+            {!st.canExport && <p id="sde-block-summary" className="sde-block-summary ds-row-sm" data-testid="sde-block-summary"><Icon name="circle-alert" /><span>{blockSummary}</span></p>}
             <div className="sde-foot-actions ds-row-wrap">
               {st.canExport && st.exportResult.routePath ? (
-                <a className="sde-cta is-ready" data-testid="sde-go-duel" href={`#${st.exportResult.routePath}`} onClick={handleGoDuel}>
-                  <Icon name="swords" />
-                  <span>在单位 PK 中验算</span>
-                </a>
+                <a className="sde-cta is-ready" data-testid="sde-go-duel" href={`#${st.exportResult.routePath}`} onClick={handleGoDuel}><Icon name="swords" /><span>在单位 PK 中验算</span></a>
               ) : (
-                <button type="button" className="sde-cta is-blocked" data-testid="sde-go-duel" disabled aria-describedby="sde-block-summary">
-                  <Icon name="swords" />
-                  <span>在单位 PK 中验算</span>
-                </button>
+                <button type="button" className="sde-cta is-blocked" data-testid="sde-go-duel" disabled aria-describedby="sde-block-summary"><Icon name="swords" /><span>在单位 PK 中验算</span></button>
               )}
-              <button type="button" className="sde-btn" data-testid="sde-copy-link" disabled={!st.canExport} onClick={st.handleCopyLink}>
-                <Icon name={st.share.copied ? 'check' : 'copy'} />
-                <span>复制 PK 验算链接</span>
-              </button>
-              <button type="button" className="sde-btn is-ghost" data-testid="sde-cancel" onClick={() => onClose(true)}>
-                取消
-              </button>
+              <button type="button" className="sde-btn" data-testid="sde-copy-link" disabled={!st.canExport} onClick={st.handleCopyLink}><Icon name={st.share.copied ? 'check' : 'copy'} /><span>复制 PK 验算链接</span></button>
+              <button type="button" className="sde-btn is-ghost" data-testid="sde-cancel" onClick={() => onClose(true)}>取消</button>
             </div>
           </footer>
         </div>

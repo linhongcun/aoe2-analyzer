@@ -1,6 +1,4 @@
-/**
- * 沙盘方案阅读视图底部：延展终点折叠快照卡（严守黑森林单局试算无 PK 按钮）与移动端单底栏。
- */
+/** 沙盘方案阅读视图底部：状态横幅、延展终点折叠快照卡（严守黑森林无 PK 按钮）与移动端单底栏。 */
 import type { ReactNode } from 'react';
 import type { Core } from '../../../data';
 import type { MapPhysicalModel } from '../../../domain/mapModel';
@@ -8,17 +6,17 @@ import { evaluateBuildMineDepletion } from '../../../domain/buildMineDepletion';
 import type { BuildTimeline } from '../../../domain/buildSim';
 import { isKhmerCiv, isMuleCartCiv, isSettlementCiv } from '../../../domain/buildSimFarmRings';
 import { isSettlementBuilding } from '../../../domain/buildSimWoodline';
-import type { CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
+import type { CustomBuildPlanResult, StartOverrideField } from '../../../domain/customBuildPlanner';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
 import { netEcoSurplusOf, symmetricRound, total4Stock, type SandboxTimeSnapshot } from '../../../domain/sandboxSnapshot';
 import { Icon } from '../../../shared/ui/Icon';
 import { hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
 import { ZeroTcNoLegalActionCard } from './OpeningLedgerSection';
 import { SandboxDuelLaunchButton } from './SandboxDuelLaunchButton';
-import type { StartOverrideField } from '../../../domain/customBuildPlanner';
+import { RES4, RES_SHORT, SandboxStaleBanner } from './sandboxUiParts';
 
-const RES4_FOOTER = ['food', 'wood', 'gold', 'stone'] as const;
-const RES_SHORT_FOOTER = { food: '食', wood: '木', gold: '金', stone: '石' } as const;
+const fmtInt = (n: number) => symmetricRound(n).toLocaleString('en-US');
+const isNonNeg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 export function summarizeDraftBuildingCost(buildings: CustomBuildDraft['buildings'], core: Core): string {
   const totals = { food: 0, wood: 0, gold: 0, stone: 0 };
@@ -30,16 +28,12 @@ export function summarizeDraftBuildingCost(buildings: CustomBuildDraft['building
     totals.gold += (c.Gold ?? 0) * row.count;
     totals.stone += (c.Stone ?? 0) * row.count;
   }
-  return RES4_FOOTER.filter((r) => totals[r] > 0)
-    .map((r) => `${totals[r]}${RES_SHORT_FOOTER[r]}`)
+  return RES4.filter((r) => totals[r] > 0)
+    .map((r) => `${totals[r]}${RES_SHORT[r]}`)
     .join(' ');
 }
 
-export function evaluateSandboxMineDepletion(
-  mapModel: MapPhysicalModel | null,
-  timeline: BuildTimeline | null,
-  result: CustomBuildPlanResult,
-) {
+export function evaluateSandboxMineDepletion(mapModel: MapPhysicalModel | null, timeline: BuildTimeline | null, result: CustomBuildPlanResult) {
   if (!mapModel || !timeline?.mineralExtraction) return { mineReport: null, depletedSteps: undefined };
   const mineReport = evaluateBuildMineDepletion({
     mapId: mapModel.mapId,
@@ -59,29 +53,7 @@ export function evaluateSandboxMineDepletion(
   return { mineReport, depletedSteps };
 }
 
-export function SandboxResultBanners({
-  draft,
-  result,
-  civZh,
-  isBfTrial,
-  isDirty,
-  isSolving,
-  solverError,
-  hasInvalidHorizon,
-  previewOk,
-  blocked,
-  canRegenerate,
-  suppressAlert,
-  outOfRangeNotice,
-  shareStatus,
-  shareStatusProps,
-  shareManualLink,
-  onGenerate,
-  onEdit,
-  onResetOverrides,
-  onAdjustStartField,
-  onRecoverStandard,
-}: {
+export function SandboxResultBanners(props: {
   readonly draft: CustomBuildDraft;
   readonly result: CustomBuildPlanResult;
   readonly civZh: string;
@@ -104,6 +76,7 @@ export function SandboxResultBanners({
   readonly onAdjustStartField?: (field: StartOverrideField) => void;
   readonly onRecoverStandard?: (el: HTMLElement | null) => void;
 }) {
+  const { draft, result, civZh, isBfTrial, isDirty, isSolving, solverError, hasInvalidHorizon, previewOk, blocked, canRegenerate, suppressAlert, outOfRangeNotice, shareStatus, shareStatusProps, shareManualLink, onGenerate, onEdit, onResetOverrides, onAdjustStartField, onRecoverStandard } = props;
   const wasInfeasible = result.status !== 'feasible';
   const staleTitle = wasInfeasible ? '上方条件已变更，下方旧方案未通过可行性门槛' : '条件已变更，旧结果已过期。';
   const staleBody = hasInvalidHorizon
@@ -113,6 +86,11 @@ export function SandboxResultBanners({
       : wasInfeasible
         ? '已暂停导出与结果内恢复操作，点击重新生成以验证修改后的条件是否可行。'
         : '刷新会还原链接中的方案。';
+  const blockedNote = isSolving
+    ? isBfTrial ? '正在按当前配置实算，完成前暂停复制链接。' : '正在按当前配置实算，完成前暂停复制链接与单位 PK。'
+    : solverError
+      ? isBfTrial ? '试算失败，重试成功前暂停复制链接。' : '方案生成失败，重试成功前暂停复制链接与单位 PK。'
+      : hasInvalidHorizon ? '推演观察终点参数有误，修正后可复制分享链接。' : '当前方案阻断不可行，修正约束后可复制分享链接。';
 
   return (
     <>
@@ -123,44 +101,18 @@ export function SandboxResultBanners({
         </p>
       )}
       {isDirty && (
-        <div className="cbo-stale-banner" role="status" data-testid="cbo-stale-banner">
-          <Icon name="clock" />
-          <div className="cbo-stale-banner-content">
-            <strong>{staleTitle}</strong>
-            <p id="cbo-share-disabled-note">{staleBody}</p>
-          </div>
-          <button
-            type="button"
-            className="cbo-stale-regenerate"
-            data-testid="cbo-stale-regenerate"
-            disabled={!canRegenerate}
-            aria-describedby={!canRegenerate ? 'cbo-share-disabled-note' : undefined}
-            onClick={onGenerate}
-          >
-            <Icon name="refresh-cw" /> {isSolving ? '正在实算…' : '重新生成方案'}
-          </button>
-        </div>
+        <SandboxStaleBanner
+          title={staleTitle}
+          body={staleBody}
+          bodyId="cbo-share-disabled-note"
+          buttonLabel={isSolving ? '正在实算…' : '重新生成方案'}
+          disabled={!canRegenerate}
+          ariaDescribedBy={!canRegenerate ? 'cbo-share-disabled-note' : undefined}
+          onRegenerate={onGenerate}
+        />
       )}
-      {!isDirty && blocked && (
-        <p id="cbo-share-disabled-note" className="note">
-          {isSolving
-            ? isBfTrial
-              ? '正在按当前配置实算，完成前暂停复制链接。'
-              : '正在按当前配置实算，完成前暂停复制链接与单位 PK。'
-            : solverError
-              ? isBfTrial
-                ? '试算失败，重试成功前暂停复制链接。'
-                : '方案生成失败，重试成功前暂停复制链接与单位 PK。'
-              : hasInvalidHorizon
-                ? '推演观察终点参数有误，修正后可复制分享链接。'
-                : '当前方案阻断不可行，修正约束后可复制分享链接。'}
-        </p>
-      )}
-      {!isDirty && !blocked && shareStatus && (
-        <p {...shareStatusProps} className="cbo-share-status">
-          {shareStatus}
-        </p>
-      )}
+      {!isDirty && blocked && <p id="cbo-share-disabled-note" className="note">{blockedNote}</p>}
+      {!isDirty && !blocked && shareStatus && <p {...shareStatusProps} className="cbo-share-status">{shareStatus}</p>}
       {!isDirty && !blocked && shareManualLink && (
         <textarea aria-label="手动复制开局链接" readOnly value={shareManualLink} onFocus={(e) => e.currentTarget.select()} />
       )}
@@ -203,68 +155,23 @@ export function SandboxResultBanners({
   );
 }
 
-const fmtInt = (n: number) => symmetricRound(n).toLocaleString('en-US');
-
-interface HorizonPhase2CountItem {
-  readonly key: string;
-  readonly testId: string;
-  readonly text: string;
-}
-
-function buildHorizonPhase2Counts(timeline: BuildTimeline): HorizonPhase2CountItem[] {
+function buildHorizonPhase2Counts(timeline: BuildTimeline) {
   const mt = timeline.macroTrace;
   if (!mt) return [];
-  const items: HorizonPhase2CountItem[] = [];
   const civ = timeline.civ;
-  const isKhmer = isKhmerCiv(civ);
-  const isValidCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-  const hasObservedMuleReloc =
-    (isValidCount(mt.muleRelocations) && Math.floor(mt.muleRelocations) > 0) ||
-    Boolean(timeline.observationTrace?.muleRelocations?.length);
-  const isMule = isMuleCartCiv(civ) || hasObservedMuleReloc;
-
-  if (!isMule) {
-    const useSettlement =
-      mt.woodlineRefreshBuildingId !== undefined && mt.woodlineRefreshBuildingId !== null
-        ? isSettlementBuilding(mt.woodlineRefreshBuildingId)
-        : isSettlementCiv(civ);
-    const refreshLabel = useSettlement ? '刷新聚落' : '刷新伐木场';
-    if (!isValidCount(mt.woodlineRefreshes)) {
-      items.push({ key: 'wood-refresh', testId: 'cbo-horizon-wood-refreshes', text: `${refreshLabel} 缺记录` });
-    } else if (Math.floor(mt.woodlineRefreshes) > 0) {
-      items.push({
-        key: 'wood-refresh',
-        testId: 'cbo-horizon-wood-refreshes',
-        text: `${refreshLabel} ${Math.floor(mt.woodlineRefreshes)} 次`,
-      });
-    }
-  }
-
-  if (isMule) {
-    if (!isValidCount(mt.muleRelocations)) {
-      items.push({ key: 'mule-reloc', testId: 'cbo-horizon-mule-relocations', text: '骡车前移 缺记录' });
-    } else if (Math.floor(mt.muleRelocations) > 0) {
-      items.push({
-        key: 'mule-reloc',
-        testId: 'cbo-horizon-mule-relocations',
-        text: `骡车前移 ${Math.floor(mt.muleRelocations)} 次`,
-      });
-    }
-  }
-
-  if (!isKhmer) {
-    if (!isValidCount(mt.autoFarmAnchorsBuilt)) {
-      items.push({ key: 'farm-anchor', testId: 'cbo-horizon-farm-anchors', text: '补农田交存点 缺记录' });
-    } else if (Math.floor(mt.autoFarmAnchorsBuilt) > 0) {
-      items.push({
-        key: 'farm-anchor',
-        testId: 'cbo-horizon-farm-anchors',
-        text: `补农田交存点 ${Math.floor(mt.autoFarmAnchorsBuilt)} 座`,
-      });
-    }
-  }
-
-  return items;
+  const isMule = isMuleCartCiv(civ) || (isNonNeg(mt.muleRelocations) && Math.floor(mt.muleRelocations) > 0) || Boolean(timeline.observationTrace?.muleRelocations?.length);
+  const useSettlement = mt.woodlineRefreshBuildingId != null ? isSettlementBuilding(mt.woodlineRefreshBuildingId) : isSettlementCiv(civ);
+  const specs: readonly { readonly show: boolean; readonly key: string; readonly testId: string; readonly label: string; readonly val: unknown; readonly unit: string }[] = [
+    { show: !isMule, key: 'wood-refresh', testId: 'cbo-horizon-wood-refreshes', label: useSettlement ? '刷新聚落' : '刷新伐木场', val: mt.woodlineRefreshes, unit: '次' },
+    { show: isMule, key: 'mule-reloc', testId: 'cbo-horizon-mule-relocations', label: '骡车前移', val: mt.muleRelocations, unit: '次' },
+    { show: !isKhmerCiv(civ), key: 'farm-anchor', testId: 'cbo-horizon-farm-anchors', label: '补农田交存点', val: mt.autoFarmAnchorsBuilt, unit: '座' },
+  ];
+  return specs.flatMap((s) => {
+    if (!s.show) return [];
+    if (!isNonNeg(s.val)) return [{ key: s.key, testId: s.testId, text: `${s.label} 缺记录` }];
+    const n = Math.floor(s.val);
+    return n > 0 ? [{ key: s.key, testId: s.testId, text: `${s.label} ${n} ${s.unit}` }] : [];
+  });
 }
 
 export function SandboxHorizonSnapCard({
@@ -288,14 +195,14 @@ export function SandboxHorizonSnapCard({
 }) {
   if (!timeline.macroTrace) return null;
   const phase2Counts = buildHorizonPhase2Counts(timeline);
+  const tasks = horizonEndSnap.villagers.byTask;
+  const autoCamps = isNonNeg(timeline.macroTrace.autoCampsBuilt) ? Math.floor(timeline.macroTrace.autoCampsBuilt) : '缺记录';
   return (
     <section className="cbo-horizon-snap ds-card ds-grid" aria-labelledby="cbo-horizon-snap-title" data-testid="cbo-horizon-snap">
       <div className="cbo-horizon-snap-head ds-row-wrap">
         <h4 id="cbo-horizon-snap-title">
           <Icon name="trending-up" />
-          <span>
-            延展终点 · <span className="num nw">{formatSandboxClock(horizonEndSnap.atSec)}</span>
-          </span>
+          <span>延展终点 · <span className="num nw">{formatSandboxClock(horizonEndSnap.atSec)}</span></span>
         </h4>
         {(renderSnapshotActions || !isBfTrial) && (
           <div className="sbx-slot-actions ds-row-wrap" data-slot="result-snapshot-actions">
@@ -323,48 +230,27 @@ export function SandboxHorizonSnapCard({
         <dl className="cbo-horizon-snap-grid ds-grid-2-sm">
           <div className="cbo-horizon-snap-item ds-subcard">
             <dt>村民与城镇中心</dt>
-            <dd>
-              <span className="num nw">{horizonEndSnap.villagers.alive} 民</span> ·{' '}
-              <span className="num nw">{horizonEndSnap.activeTcCount} TC</span>
-            </dd>
-            <dd className="cbo-horizon-snap-sub">
-              食/木/金/石/建{' '}
-              <span className="num nw">{`${horizonEndSnap.villagers.byTask.food}/${horizonEndSnap.villagers.byTask.wood}/${horizonEndSnap.villagers.byTask.gold}/${horizonEndSnap.villagers.byTask.stone}/${horizonEndSnap.villagers.byTask.build}`}</span>
-            </dd>
+            <dd><span className="num nw">{horizonEndSnap.villagers.alive} 民</span> · <span className="num nw">{horizonEndSnap.activeTcCount} TC</span></dd>
+            <dd className="cbo-horizon-snap-sub">食/木/金/石/建 <span className="num nw">{`${tasks.food}/${tasks.wood}/${tasks.gold}/${tasks.stone}/${tasks.build}`}</span></dd>
           </div>
           <div className="cbo-horizon-snap-item ds-subcard">
             <dt>累计总采集</dt>
             <dd className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.cumulativeGathered))}</dd>
-            <dd className="cbo-horizon-snap-sub">
-              终点可用库存 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.stock))}</span>
-            </dd>
+            <dd className="cbo-horizon-snap-sub">终点可用库存 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.stock))}</span></dd>
           </div>
           <div className="cbo-horizon-snap-item ds-subcard">
             <dt>扣除经济投入后净余</dt>
             <dd className="num nw">{fmtInt(netEcoSurplusOf(horizonEndSnap.economy))}</dd>
             <dd className="cbo-horizon-snap-sub cbo-horizon-snap-eco-sub" data-testid="cbo-horizon-eco-sub">
-              <span className="cbo-horizon-snap-group">
-                经济投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentEco))}</span>
-              </span>
+              <span className="cbo-horizon-snap-group">经济投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentEco))}</span></span>
               <span className="cbo-horizon-snap-group cbo-horizon-snap-counts">
                 <span className="num nw">新田 {timeline.macroTrace.autoFarmsBuilt}</span>
                 <span className="num nw">补房 {timeline.macroTrace.autoHousesBuilt}</span>
-                <span className="num nw" data-testid="cbo-horizon-auto-camps">
-                  自动增营{' '}
-                  {typeof timeline.macroTrace.autoCampsBuilt === 'number' &&
-                  Number.isFinite(timeline.macroTrace.autoCampsBuilt) &&
-                  timeline.macroTrace.autoCampsBuilt >= 0
-                    ? Math.floor(timeline.macroTrace.autoCampsBuilt)
-                    : '缺记录'}
-                </span>
+                <span className="num nw" data-testid="cbo-horizon-auto-camps">自动增营 {autoCamps}</span>
               </span>
               {phase2Counts.length > 0 && (
                 <span className="cbo-horizon-snap-group cbo-horizon-snap-counts" data-testid="cbo-horizon-phase2-counts">
-                  {phase2Counts.map((item) => (
-                    <span key={item.key} className="num nw" data-testid={item.testId}>
-                      {item.text}
-                    </span>
-                  ))}
+                  {phase2Counts.map((item) => <span key={item.key} className="num nw" data-testid={item.testId}>{item.text}</span>)}
                 </span>
               )}
             </dd>
@@ -374,16 +260,11 @@ export function SandboxHorizonSnapCard({
             <dd>
               {horizonEndSnap.army.length > 0
                 ? horizonEndSnap.army.map((r, i) => (
-                    <span key={r.unitId}>
-                      {i > 0 ? '、' : ''}
-                      {core.unitById[r.unitId]?.zh ?? `单位 ${r.unitId}`} <span className="num nw">×{r.count}</span>
-                    </span>
+                    <span key={r.unitId}>{i > 0 ? '、' : ''}{core.unitById[r.unitId]?.zh ?? `单位 ${r.unitId}`} <span className="num nw">×{r.count}</span></span>
                   ))
                 : '无战斗成军'}
             </dd>
-            <dd className="cbo-horizon-snap-sub">
-              军事投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentMilitary))}</span>
-            </dd>
+            <dd className="cbo-horizon-snap-sub">军事投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentMilitary))}</span></dd>
           </div>
         </dl>
       </details>
@@ -420,37 +301,16 @@ export function SandboxMobileResultBar({
   readonly onGenerate?: () => void;
   readonly onOpenSummary?: () => void;
 }) {
-  const shouldRender = previewInvalid || solverError || isDirty || resultStatus !== 'feasible';
-  if (!shouldRender) return null;
+  if (!previewInvalid && !solverError && !isDirty && resultStatus === 'feasible') return null;
+  const regenText = isSolving ? '正在实算…' : solverError ? '重试生成' : '重新生成方案';
+  const invalidMsg = hasInvalidHorizon ? '观察终点有误，修正后可重算' : '上方配置有冲突，修正后可重算';
 
   return (
     <div
       className={`cbo-mobile-actions${isDirty ? ' is-stale' : ''}${previewInvalid ? ' is-invalid' : ''}${solverError ? ' is-error' : ''}`}
       data-testid={isDirty ? 'cbo-mobile-stale-bar' : undefined}
     >
-      {previewInvalid ? (
-        <>
-          <button type="button" className="cbo-mobile-secondary" data-testid="cbo-mobile-fix" onClick={onEdit}>
-            {hasInvalidHorizon ? '观察终点有误' : '待修正'}
-            <small>去修正</small>
-          </button>
-          <span id="cbo-mobile-stale-msg" className="sr-only">
-            {hasInvalidHorizon ? '观察终点有误，修正后可重算' : '上方配置有冲突，修正后可重算'}
-          </span>
-          <button type="button" className="cbo-mobile-primary" data-testid="cbo-mobile-regenerate" disabled aria-describedby="cbo-mobile-stale-msg" onClick={onGenerate}>
-            <Icon name="refresh-cw" /> 重新生成方案
-          </button>
-        </>
-      ) : solverError ? (
-        <>
-          <button type="button" className="cbo-mobile-secondary" onClick={onEdit}>
-            方案生成失败<small>返回修改</small>
-          </button>
-          <button type="button" className="cbo-mobile-primary" disabled={!canRegenerate} onClick={onGenerate}>
-            <Icon name="refresh-cw" /> {isSolving ? '正在实算…' : '重试生成'}
-          </button>
-        </>
-      ) : isDirty ? (
+      {isDirty && !previewInvalid && !solverError ? (
         <>
           <span className="cbo-mobile-stale-copy">
             <Icon name="clock" />
@@ -464,19 +324,28 @@ export function SandboxMobileResultBar({
             </span>
           </span>
           <button type="button" className="cbo-mobile-primary" data-testid="cbo-mobile-regenerate" disabled={!canRegenerate} aria-describedby={!canRegenerate ? 'cbo-mobile-stale-msg' : undefined} onClick={onGenerate}>
-            <Icon name="refresh-cw" /> {isSolving ? '正在实算…' : '重新生成方案'}
+            <Icon name="refresh-cw" /> {regenText}
           </button>
         </>
-      ) : resultStatus !== 'feasible' ? (
+      ) : (
         <>
-          <button type="button" className="cbo-mobile-secondary" onClick={onEdit}>
-            未生成可行方案<small>返回修改</small>
+          <button type="button" className="cbo-mobile-secondary" data-testid={previewInvalid ? 'cbo-mobile-fix' : undefined} onClick={onEdit}>
+            {previewInvalid ? (hasInvalidHorizon ? '观察终点有误' : '待修正') : solverError ? '方案生成失败' : '未生成可行方案'}
+            <small>{previewInvalid ? '去修正' : '返回修改'}</small>
           </button>
-          <button type="button" className="cbo-mobile-primary" disabled={!canRegenerate} onClick={onGenerate}>
-            <Icon name="refresh-cw" /> 重新生成方案
+          {previewInvalid && <span id="cbo-mobile-stale-msg" className="sr-only">{invalidMsg}</span>}
+          <button
+            type="button"
+            className="cbo-mobile-primary"
+            data-testid={previewInvalid ? 'cbo-mobile-regenerate' : undefined}
+            disabled={previewInvalid || !canRegenerate}
+            aria-describedby={previewInvalid ? 'cbo-mobile-stale-msg' : undefined}
+            onClick={onGenerate}
+          >
+            <Icon name="refresh-cw" /> {regenText}
           </button>
         </>
-      ) : null}
+      )}
     </div>
   );
 }

@@ -6,17 +6,8 @@ import type { HarassmentTimelineWindow } from '../../domain/buildHarassmentTypes
 import type { TimelineSeriesSample } from '../../domain/buildSim';
 import { formatSandboxClock } from '../../domain/sandboxDuelCore';
 import { Icon } from '../../shared/ui/Icon';
-import {
-  AGE_FULL_ZH,
-  formatCompactInt,
-  type ChartDim,
-  type SeriesFeatures,
-} from './timelineChartModel';
-import {
-  contextMeasureStateKey,
-  type NonGatherMeasureState,
-  type TimelineContextMeasureState,
-} from './timelineReadoutModel';
+import { AGE_FULL_ZH, formatCompactInt, type ChartDim, type SeriesFeatures } from './timelineChartModel';
+import { contextMeasureStateKey, type NonGatherMeasureState, type TimelineContextMeasureState } from './timelineReadoutModel';
 import { mmss, type Bottleneck } from './timelineModel';
 
 interface TimelineChartReadoutProps {
@@ -45,9 +36,7 @@ const RES_META = [
 ] as const;
 
 function NonGatherContent({ state, aliveVillagers }: { state: NonGatherMeasureState; aliveVillagers: number }) {
-  if (state.build + state.harassed + state.idle === 0) {
-    return <span className="tlc-sub-empty">{aliveVillagers === 0 ? '暂无村民' : '村民都在采集'}</span>;
-  }
+  if (state.build + state.harassed + state.idle === 0) return <span className="tlc-sub-empty">{aliveVillagers === 0 ? '暂无村民' : '村民都在采集'}</span>;
   return (
     <>
       {state.build > 0 && <span className="tlc-sub-tag num nw">施工 {state.build}</span>}
@@ -57,110 +46,49 @@ function NonGatherContent({ state, aliveVillagers }: { state: NonGatherMeasureSt
   );
 }
 
-function ContextBottleneckBody({ bn, measure }: { bn: Bottleneck; measure: boolean }) {
-  return (
-    <>
-      <span className="tlc-ctx-badge is-bad">
-        <Icon name="triangle-alert" />
-        <span className="tlc-ctx-text">
-          当刻卡点：{bn.label}（第 <span className="num nw">{bn.step + 1}</span> 步）
-        </span>
-      </span>
-      {measure ? (
-        <span className="tlc-ctx-jump">
-          <span>
-            跳至第 <span className="num nw">{bn.step + 1}</span> 步
-          </span>
-          <Icon name="arrow-right" />
-        </span>
-      ) : null}
-    </>
-  );
-}
-
-function ContextHarassBody({ w }: { w: HarassmentTimelineWindow }) {
-  const tone = w.clamped ? 'is-bad' : w.type === 'gold_relocate' ? 'is-link' : 'is-warn';
-  return (
-    <span className={`tlc-ctx-badge ${tone}`}>
-      <span className="tlc-ctx-text">
-        外部骚扰：{w.shortLabelZh} <span className="num nw">约 {mmss(w.from)}–{mmss(w.to)}</span>
-        {w.clamped ? ' · 在岗不足已夹紧' : ''}
-      </span>
-    </span>
-  );
-}
-
-function ContextLayer({
-  state,
-  measure,
-  onSelectStep,
-}: {
-  state: TimelineContextMeasureState;
-  measure: boolean;
-  onSelectStep?: (step: number) => void;
-}) {
+function ContextLayer({ state, measure, onSelectStep }: { state: TimelineContextMeasureState; measure: boolean; onSelectStep?: (step: number) => void }) {
   const empty = state.bottleneck === null && state.harass.length === 0;
   return (
-    <div
-      className={`tlc-context-layer${state.bottleneck !== null && state.harass.length > 0 ? ' has-both' : ''}${measure ? ' tlc-context-measure' : ' tlc-context-current'}`}
-      aria-hidden={measure ? true : undefined}
-    >
+    <div className={`tlc-context-layer${state.bottleneck !== null && state.harass.length > 0 ? ' has-both' : ''}${measure ? ' tlc-context-measure' : ' tlc-context-current'}`} aria-hidden={measure ? true : undefined}>
       {empty ? <span className="tlc-context-empty">此刻无卡点，也无外部骚扰</span> : null}
       {state.bottleneck !== null && (
         <div className="tlc-ctx-bn">
-          <ContextBottleneckBody bn={state.bottleneck} measure={measure} />
-          {!measure && onSelectStep && (
-            <button
-              type="button"
-              className="tlc-ctx-jump"
-              data-testid="tlc-ctx-bn-jump"
-              onClick={() => onSelectStep(state.bottleneck!.step)}
-            >
-              <span>
-                跳至第 <span className="num nw">{state.bottleneck.step + 1}</span> 步
-              </span>
-              <Icon name="arrow-right" />
+          <span className="tlc-ctx-badge is-bad">
+            <Icon name="triangle-alert" />
+            <span className="tlc-ctx-text">当刻卡点：{state.bottleneck.label}（第 <span className="num nw">{state.bottleneck.step + 1}</span> 步）</span>
+          </span>
+          {measure ? (
+            <span className="tlc-ctx-jump"><span>跳至第 <span className="num nw">{state.bottleneck.step + 1}</span> 步</span><Icon name="arrow-right" /></span>
+          ) : onSelectStep ? (
+            <button type="button" className="tlc-ctx-jump" data-testid="tlc-ctx-bn-jump" onClick={() => onSelectStep(state.bottleneck!.step)}>
+              <span>跳至第 <span className="num nw">{state.bottleneck.step + 1}</span> 步</span><Icon name="arrow-right" />
             </button>
-          )}
+          ) : null}
         </div>
       )}
       {state.harass.length > 0 && (
         <div className="tlc-ctx-harass-list">
-          {state.harass.map((w) => <ContextHarassBody key={w.id} w={w} />)}
+          {state.harass.map((w) => (
+            <span key={w.id} className={`tlc-ctx-badge ${w.clamped ? 'is-bad' : w.type === 'gold_relocate' ? 'is-link' : 'is-warn'}`}>
+              <span className="tlc-ctx-text">外部骚扰：{w.shortLabelZh} <span className="num nw">约 {mmss(w.from)}–{mmss(w.to)}</span>{w.clamped ? ' · 在岗不足已夹紧' : ''}</span>
+            </span>
+          ))}
         </div>
       )}
     </div>
   );
 }
 
-export function TimelineChartReadout({
-  dim,
-  activeSec,
-  sample,
-  features,
-  cursorMode,
-  defaultBadgeZh,
-  hasHorizonExt,
-  inHorizonTail,
-  isTimeout,
-  contextBn,
-  contextHarass,
-  nonGatherMeasureStates,
-  contextMeasureStates,
-  onUnlock,
-  onSelectStep,
-}: TimelineChartReadoutProps) {
+function KvDot({ color, text }: { color: string; text: string }) {
+  return <span className="tlc-kv"><i className="tlc-dot" style={{ background: color }} aria-hidden="true" /><span className="num nw">{text}</span></span>;
+}
+
+export function TimelineChartReadout(props: TimelineChartReadoutProps) {
+  const { dim, activeSec, sample, features, cursorMode, defaultBadgeZh, hasHorizonExt, inHorizonTail, isTimeout, contextBn, contextHarass, nonGatherMeasureStates, contextMeasureStates, onUnlock, onSelectStep } = props;
   const modeBadgeZh = cursorMode === 'locked' ? '已锁定' : cursorMode === 'drag' ? '滑动读数' : cursorMode === 'hover' ? '悬停读数' : defaultBadgeZh;
   const v = sample.villagers;
-  const totalGathered =
-    sample.cumulativeGathered.food +
-    sample.cumulativeGathered.wood +
-    sample.cumulativeGathered.gold +
-    sample.cumulativeGathered.stone;
-  const currentNonGather = { build: v.build, harassed: v.harassed, idle: v.idle };
-  const currentContext = { bottleneck: contextBn, harass: contextHarass };
+  const totalGathered = sample.cumulativeGathered.food + sample.cumulativeGathered.wood + sample.cumulativeGathered.gold + sample.cumulativeGathered.stone;
   const conditionalFlagCount = Number(hasHorizonExt) + Number(isTimeout);
-  const hasConditionalFlag = conditionalFlagCount > 0;
 
   return (
     <div className="tlc-readout" data-testid="tl-readout">
@@ -171,28 +99,19 @@ export function TimelineChartReadout({
           <span className={`tlc-mode-pill${cursorMode === 'locked' ? ' is-locked' : ''}`}>{modeBadgeZh}</span>
         </div>
         <div className="tlc-head-flags">
-          {hasHorizonExt && (
-            <span className={`tlc-ext-pill${inHorizonTail ? '' : ' is-reserved'}`} aria-hidden={inHorizonTail ? undefined : true}>
-              纵深延展段（动态配工）
-            </span>
-          )}
+          {hasHorizonExt && <span className={`tlc-ext-pill${inHorizonTail ? '' : ' is-reserved'}`} aria-hidden={inHorizonTail ? undefined : true}>纵深延展段（动态配工）</span>}
           {isTimeout && <span className="tlc-timeout-pill">超时截断</span>}
-          {!hasConditionalFlag && cursorMode !== 'locked' && cursorMode !== 'drag' && (
-            <span className="tlc-hint-mob">点按或滑动锁定</span>
-          )}
+          {conditionalFlagCount === 0 && cursorMode !== 'locked' && cursorMode !== 'drag' && <span className="tlc-hint-mob">点按或滑动锁定</span>}
         </div>
         <div className="tlc-readout-act">
           {cursorMode === 'locked' ? (
-            <button type="button" className="tlc-unlock-btn" data-testid="tlc-unlock" onClick={onUnlock}>
-              <Icon name="x" />
-              <span>解除锁定</span>
-            </button>
+            <button type="button" className="tlc-unlock-btn" data-testid="tlc-unlock" onClick={onUnlock}><Icon name="x" /><span>解除锁定</span></button>
           ) : cursorMode === 'drag' ? (
             <span className="tlc-hint-preview">松开锁定时刻</span>
           ) : (
             <>
               <span className="tlc-hint-desk">悬停查任意时刻 · 点击曲线锁定</span>
-              {hasConditionalFlag && <span className="tlc-hint-mob">点按或滑动锁定</span>}
+              {conditionalFlagCount > 0 && <span className="tlc-hint-mob">点按或滑动锁定</span>}
             </>
           )}
         </div>
@@ -204,23 +123,11 @@ export function TimelineChartReadout({
             <span className="tlc-mcard-title">村民分配</span>
             <span className="tlc-mcard-sub">
               <span className="num nw">总 {sample.aliveVillagers} 民</span>
-              {features.hasMultipleTcs && (
-                <>
-                  <span className="tlc-tc-sep" aria-hidden="true">·</span>
-                  <span className="tlc-tc-count num nw">{sample.activeTcCount} TC</span>
-                </>
-              )}
+              {features.hasMultipleTcs && <><span className="tlc-tc-sep" aria-hidden="true">·</span><span className="tlc-tc-count num nw">{sample.activeTcCount} TC</span></>}
             </span>
           </div>
           <div className="tlc-kv-row">
-            {RES_META.filter((r) => r.key !== 'stone' || features.hasStoneVillagers).map((r) => (
-              <span key={r.key} className="tlc-kv">
-                <i className="tlc-dot" style={{ background: r.colorVar }} aria-hidden="true" />
-                <span className="num nw">
-                  {r.short} {v[r.key]}
-                </span>
-              </span>
-            ))}
+            {RES_META.filter((r) => r.key !== 'stone' || features.hasStoneVillagers).map((r) => <KvDot key={r.key} color={r.colorVar} text={`${r.short} ${v[r.key]}`} />)}
           </div>
           {features.hasNonGathering && (
             <div className="tlc-sub-row">
@@ -231,7 +138,7 @@ export function TimelineChartReadout({
                   </div>
                 ))}
                 <div className="tlc-sub-layer tlc-sub-current">
-                  <NonGatherContent state={currentNonGather} aliveVillagers={sample.aliveVillagers} />
+                  <NonGatherContent state={{ build: v.build, harassed: v.harassed, idle: v.idle }} aliveVillagers={sample.aliveVillagers} />
                 </div>
               </div>
             </div>
@@ -239,67 +146,30 @@ export function TimelineChartReadout({
         </div>
 
         <div className={`tlc-mcard${dim === 'stock' ? ' is-active' : ''}`}>
-          <div className="tlc-mcard-head">
-            <span className="tlc-mcard-title">实时库存</span>
-            <span className="tlc-mcard-sub">可用</span>
-          </div>
-          <div className="tlc-kv-row">
-            {RES_META.map((r) => (
-              <span key={r.key} className="tlc-kv">
-                <i className="tlc-dot" style={{ background: r.colorVar }} aria-hidden="true" />
-                <span className="num nw">
-                  {r.short} {formatCompactInt(sample.stock[r.key])}
-                </span>
-              </span>
-            ))}
-          </div>
+          <div className="tlc-mcard-head"><span className="tlc-mcard-title">实时库存</span><span className="tlc-mcard-sub">可用</span></div>
+          <div className="tlc-kv-row">{RES_META.map((r) => <KvDot key={r.key} color={r.colorVar} text={`${r.short} ${formatCompactInt(sample.stock[r.key])}`} />)}</div>
         </div>
 
         <div className={`tlc-mcard${dim === 'pop' ? ' is-active' : ''}`}>
-          <div className="tlc-mcard-head">
-            <span className="tlc-mcard-title">人口与军力</span>
-            <span className="tlc-mcard-sub num nw">
-              人口 {sample.popUsed}/{sample.popCap}
-            </span>
-          </div>
+          <div className="tlc-mcard-head"><span className="tlc-mcard-title">人口与军力</span><span className="tlc-mcard-sub num nw">人口 {sample.popUsed}/{sample.popCap}</span></div>
           <div className="tlc-kv-row">
-            <span className="tlc-kv">
-              <i className="tlc-dot" style={{ background: 'var(--tlc-pop-army)' }} aria-hidden="true" />
-              <span className="num nw">已成军 {sample.combatArmyCount}</span>
-            </span>
-            {features.hasFishingShips && (
-              <span className="tlc-kv">
-                <i className="tlc-dot" style={{ background: 'var(--tlc-pop-fish)' }} aria-hidden="true" />
-                <span className="num nw">渔船 {sample.fishingShips}</span>
-              </span>
-            )}
+            <KvDot color="var(--tlc-pop-army)" text={`已成军 ${sample.combatArmyCount}`} />
+            {features.hasFishingShips && <KvDot color="var(--tlc-pop-fish)" text={`渔船 ${sample.fishingShips}`} />}
           </div>
         </div>
 
         <div className={`tlc-mcard${dim === 'gathered' ? ' is-active' : ''}`}>
-          <div className="tlc-mcard-head">
-            <span className="tlc-mcard-title">累计毛采集</span>
-            <span className="tlc-mcard-sub num nw">{formatCompactInt(totalGathered)}</span>
-          </div>
+          <div className="tlc-mcard-head"><span className="tlc-mcard-title">累计毛采集</span><span className="tlc-mcard-sub num nw">{formatCompactInt(totalGathered)}</span></div>
           <div className="tlc-kv-row">
-            {RES_META.filter((r) => r.key !== 'stone' || features.hasStoneGathered).map((r) => (
-              <span key={r.key} className="tlc-kv">
-                <i className="tlc-dot" style={{ background: r.colorVar }} aria-hidden="true" />
-                <span className="num nw">
-                  {r.short} {formatCompactInt(sample.cumulativeGathered[r.key])}
-                </span>
-              </span>
-            ))}
+            {RES_META.filter((r) => r.key !== 'stone' || features.hasStoneGathered).map((r) => <KvDot key={r.key} color={r.colorVar} text={`${r.short} ${formatCompactInt(sample.cumulativeGathered[r.key])}`} />)}
           </div>
         </div>
       </div>
 
       {contextMeasureStates.length > 0 && (
         <div className="tlc-context-row">
-          {contextMeasureStates.map((state) => (
-            <ContextLayer key={`m-${contextMeasureStateKey(state)}`} state={state} measure />
-          ))}
-          <ContextLayer state={currentContext} measure={false} onSelectStep={onSelectStep} />
+          {contextMeasureStates.map((state) => <ContextLayer key={`m-${contextMeasureStateKey(state)}`} state={state} measure />)}
+          <ContextLayer state={{ bottleneck: contextBn, harass: contextHarass }} measure={false} onSelectStep={onSelectStep} />
         </div>
       )}
     </div>

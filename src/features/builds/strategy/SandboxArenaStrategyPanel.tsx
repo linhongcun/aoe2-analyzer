@@ -1,8 +1,4 @@
-/**
- * 沙盘竞技场 1v1 展开态策略宿主（Tier 2B 懒包，issue 1989）。
- * 展开后触发 useBuildRelicData(true) 懒加载唯一 assets/relicIncome-*.js；
- * 承载局部上下文条（AgePicker + CivPicker）、首层 1A/1B、次层 4 互斥攻防主题与去重声明。
- */
+/** 沙盘竞技场 1v1 展开态策略宿主（懒包）：触发固定圣物数据懒加载，承载上下文条、首层与次层四主题。 */
 import { useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Core } from '../../../data';
@@ -16,11 +12,11 @@ import type { Trees } from '../../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
-import { SandboxArenaDropTab, SandboxArenaBreachTab } from './SandboxArenaDropBreachTabs';
+import { SandboxArenaBreachTab, SandboxArenaDropTab } from './SandboxArenaDropBreachTabs';
 import { SandboxArenaRangeSection } from './SandboxArenaRangeSection';
 import { SandboxArenaRelicTab, SandboxArenaTreeCutTab } from './SandboxArenaRelicTreeTabs';
 import { useBuildRelicData } from './useBuildRelicData';
-import './sandboxArenaTabs.css';
+import './sandboxMapStrategy.css';
 
 const ARENA_TABS: readonly { readonly id: ArenaStrategyTab; readonly label: string; readonly icon: IconName }[] = [
   { id: 'castle', label: '前置拍堡 / 拍塔', icon: 'castle' },
@@ -28,21 +24,6 @@ const ARENA_TABS: readonly { readonly id: ArenaStrategyTab; readonly label: stri
   { id: 'relic', label: '中场 5 圣物', icon: 'church' },
   { id: 'treecut', label: '帝王切树', icon: 'tree-deciduous' },
 ];
-
-interface SandboxArenaStrategyPanelProps {
-  readonly model: MapPhysicalModel;
-  readonly core: Core;
-  readonly trees: Trees;
-  readonly civ: string;
-  readonly tier: DistanceTier;
-  readonly herd: MapHerdPresetId;
-  readonly age: SandboxStrategyAge;
-  readonly planTargetAge: SandboxStrategyAge;
-  readonly isAgeOverridden: boolean;
-  readonly suppressAlert: boolean;
-  readonly onAgeChange: (age: SandboxStrategyAge) => void;
-  readonly onResetAge: () => void;
-}
 
 export default function SandboxArenaStrategyPanel({
   model,
@@ -57,11 +38,22 @@ export default function SandboxArenaStrategyPanel({
   suppressAlert,
   onAgeChange,
   onResetAge,
-}: SandboxArenaStrategyPanelProps) {
+}: {
+  readonly model: MapPhysicalModel;
+  readonly core: Core;
+  readonly trees: Trees;
+  readonly civ: string;
+  readonly tier: DistanceTier;
+  readonly herd: MapHerdPresetId;
+  readonly age: SandboxStrategyAge;
+  readonly planTargetAge: SandboxStrategyAge;
+  readonly isAgeOverridden: boolean;
+  readonly suppressAlert: boolean;
+  readonly onAgeChange: (age: SandboxStrategyAge) => void;
+  readonly onResetAge: () => void;
+}) {
   const uid = useId().replace(/:/g, '');
-  const oppPickerId = `sbx-arena-opp-${uid}`;
   const tabRefs = useRef<Partial<Record<ArenaStrategyTab, HTMLButtonElement | null>>>({});
-
   const relicRes = useBuildRelicData(true);
 
   const [oppCiv, setOppCiv] = useState('');
@@ -70,63 +62,24 @@ export default function SandboxArenaStrategyPanel({
   const [goldpos, setGoldpos] = useState<MapEnemyGoldPosition>('unknown');
   const [rangeTechIds, setRangeTechIds] = useState<readonly number[]>([]);
   const [activeTab, setActiveTab] = useState<ArenaStrategyTab>('castle');
-  // Pitfall 5: dropMode 默认 'castle'，与首层 overlayBuildingId 解耦
   const [dropMode, setDropMode] = useState<ArenaDropMode>('castle');
   const [builders, setBuilders] = useState(8);
   const [relics, setRelics] = useState<1 | 2 | 3 | 4 | 5>(3);
   const [relicMinutes, setRelicMinutes] = useState<10 | 20>(10);
-  const [normalizeNoteState, setNormalizeNoteState] = useState<{ key: string; note: string | null }>({
-    key: `${civ}|${age}`,
-    note: null,
-  });
+  const [normalizeNoteState, setNormalizeNoteState] = useState<{ key: string; note: string | null }>({ key: `${civ}|${age}`, note: null });
 
   const strategy = useMemo(
     () =>
       buildSandboxArenaStrategyModel({
-        model,
-        core,
-        trees,
-        civ,
-        oppCiv,
-        tier,
-        age,
-        herd,
-        overlayBuildingId,
-        anchor,
-        goldpos,
-        rangeTechIds,
-        builders,
-        relics,
-        relicMinutes,
-        relicData: relicRes.data,
-        relicStatus: relicRes.status,
+        model, core, trees, civ, oppCiv, tier, age, herd, overlayBuildingId, anchor, goldpos, rangeTechIds, builders, relics, relicMinutes,
+        relicData: relicRes.data, relicStatus: relicRes.status,
       }),
-    [
-      model,
-      core,
-      trees,
-      civ,
-      oppCiv,
-      tier,
-      age,
-      herd,
-      overlayBuildingId,
-      anchor,
-      goldpos,
-      rangeTechIds,
-      builders,
-      relics,
-      relicMinutes,
-      relicRes.data,
-      relicRes.status,
-    ],
+    [model, core, trees, civ, oppCiv, tier, age, herd, overlayBuildingId, anchor, goldpos, rangeTechIds, builders, relics, relicMinutes, relicRes.data, relicRes.status],
   );
 
-  // 渲染期规整 overlayBuildingId / rangeTechIds（零 useEffect setState）
   const envKey = `${civ}|${age}`;
   const normalizedTechIds = strategy.normalizedOverlay.techIds;
-  const techIdsChanged =
-    normalizedTechIds.length !== rangeTechIds.length || normalizedTechIds.some((id, idx) => rangeTechIds[idx] !== id);
+  const techIdsChanged = normalizedTechIds.length !== rangeTechIds.length || normalizedTechIds.some((id, i) => rangeTechIds[i] !== id);
   if (strategy.normalizedOverlay.buildingId !== overlayBuildingId || techIdsChanged) {
     if (strategy.normalizedOverlay.buildingId !== overlayBuildingId) {
       setOverlayBuildingId(strategy.normalizedOverlay.buildingId);
@@ -140,26 +93,13 @@ export default function SandboxArenaStrategyPanel({
   }
 
   const autoNormalizeNote = normalizeNoteState.key === envKey ? normalizeNoteState.note : null;
-  const tierLabel = BUILD_MAP_TIER_LABELS[tier];
-  const planAgeShort = AGE_SHORT_ZH[planTargetAge] ?? `${planTargetAge}`;
-
-  const handleSelectBuilding = (nextId: ArenaOverlayBuildingId) => {
-    setOverlayBuildingId(nextId);
-    setNormalizeNoteState({ key: envKey, note: null });
-  };
-
-  const handleToggleRangeTech = (techId: number) => {
-    setRangeTechIds((cur) => toggleRangeTech(techId, cur, strategy.normalizedOverlay.legalTechs, core.techById));
-  };
-
-  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, idx: number) => {
-    let nextIdx: number | null = null;
-    if (event.key === 'ArrowRight') nextIdx = (idx + 1) % ARENA_TABS.length;
-    else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + ARENA_TABS.length) % ARENA_TABS.length;
-    else if (event.key === 'Home') nextIdx = 0;
-    else if (event.key === 'End') nextIdx = ARENA_TABS.length - 1;
+  const handleTabKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>, idx: number) => {
+    const nextIdx =
+      e.key === 'ArrowRight' ? (idx + 1) % ARENA_TABS.length
+        : e.key === 'ArrowLeft' ? (idx - 1 + ARENA_TABS.length) % ARENA_TABS.length
+          : e.key === 'Home' ? 0 : e.key === 'End' ? ARENA_TABS.length - 1 : null;
     if (nextIdx === null) return;
-    event.preventDefault();
+    e.preventDefault();
     const nextTab = ARENA_TABS[nextIdx]!.id;
     setActiveTab(nextTab);
     tabRefs.current[nextTab]?.focus();
@@ -170,11 +110,10 @@ export default function SandboxArenaStrategyPanel({
       <div className="sbx-ms-ctx-bar sbx-ms-arena-ctx">
         <div className="sbx-ms-ctx-head">
           <span className="sbx-ms-ctx-sync">
-            同步沙盘：<strong>{strategy.civZh}</strong> · {model.name} <span className="num nw">1v1</span> · {tierLabel}档位（局部参数不改写沙盘链接）
+            同步沙盘：<strong>{strategy.civZh}</strong> · {model.name} <span className="num nw">1v1</span> · {BUILD_MAP_TIER_LABELS[tier]}档位（局部参数不改写沙盘链接）
           </span>
           <Link className="sbx-ms-phys-link nw" to={strategy.physicalHref} data-testid="sbx-ms-physical-link">
-            <span>查看{model.name}物理模型</span>
-            <Icon name="arrow-right" />
+            <span>查看{model.name}物理模型</span><Icon name="arrow-right" />
           </Link>
         </div>
 
@@ -194,36 +133,27 @@ export default function SandboxArenaStrategyPanel({
               />
               {isAgeOverridden ? (
                 <button type="button" className="sbx-ms-ghost-btn nw" onClick={onResetAge} data-testid="sbx-ms-reset-age">
-                  <Icon name="rotate-ccw" />
-                  <span>恢复跟随{planAgeShort}</span>
+                  <Icon name="rotate-ccw" /><span>恢复跟随{AGE_SHORT_ZH[planTargetAge] ?? `${planTargetAge}`}</span>
                 </button>
-              ) : (
-                <span className="sbx-ms-follow-tag nw">跟随方案</span>
-              )}
+              ) : <span className="sbx-ms-follow-tag nw">跟随方案</span>}
             </div>
           </div>
-
           <div className="sbx-arena-ctx-cell sbx-ms-opp-field">
             <div className="sbx-arena-opp-head">
               <span className="sbx-ms-ctl-label">对手文明（可选）</span>
               <span className="sbx-ms-muted">驱动守方墙血与匈奴无神论警示</span>
             </div>
-            <CivPicker id={oppPickerId} label="竞技场策略对手文明" none="不指定（通用对手）" compactTrigger value={oppCiv} onChange={setOppCiv} />
+            <CivPicker id={`sbx-arena-opp-${uid}`} label="竞技场策略对手文明" none="不指定（通用对手）" compactTrigger value={oppCiv} onChange={setOppCiv} />
           </div>
         </div>
       </div>
 
       {autoNormalizeNote && (
-        <div className="sbx-ms-banner is-info" role="status" data-testid="arena-normalize-note">
-          <Icon name="info" />
-          <span>{autoNormalizeNote}</span>
-        </div>
+        <div className="sbx-ms-banner is-info" role="status" data-testid="arena-normalize-note"><Icon name="info" /><span>{autoNormalizeNote}</span></div>
       )}
-
       {strategy.isGeneric && (
         <div className="sbx-ms-banner is-info" role="status" data-testid="sbx-ms-generic-note">
-          <Icon name="info" />
-          <span>当前为通用文明基线（不含单文明加成）；按标准建筑、通用攻城线与 .dat 基础圣物速率实算。</span>
+          <Icon name="info" /><span>当前为通用文明基线（不含单文明加成）；按标准建筑、通用攻城线与 .dat 基础圣物速率实算。</span>
         </div>
       )}
 
@@ -232,10 +162,13 @@ export default function SandboxArenaStrategyPanel({
         core={core}
         anchor={anchor}
         goldpos={goldpos}
-        onSelectBuilding={handleSelectBuilding}
+        onSelectBuilding={(nextId) => {
+          setOverlayBuildingId(nextId);
+          setNormalizeNoteState({ key: envKey, note: null });
+        }}
         onSelectAnchor={setAnchor}
         onSelectGoldpos={setGoldpos}
-        onToggleRangeTech={handleToggleRangeTech}
+        onToggleRangeTech={(techId) => setRangeTechIds((cur) => toggleRangeTech(techId, cur, strategy.normalizedOverlay.legalTechs, core.techById))}
       />
 
       <section className="sbx-ms-block sbx-arena-tabs-block" aria-label="竞技场攻防专题">
@@ -245,9 +178,7 @@ export default function SandboxArenaStrategyPanel({
             return (
               <button
                 key={item.id}
-                ref={(el) => {
-                  tabRefs.current[item.id] = el;
-                }}
+                ref={(el) => { tabRefs.current[item.id] = el; }}
                 type="button"
                 role="tab"
                 id={`sbx-arena-tab-${item.id}-${uid}`}
@@ -259,8 +190,7 @@ export default function SandboxArenaStrategyPanel({
                 onClick={() => setActiveTab(item.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
               >
-                <Icon name={item.icon} />
-                <span>{item.label}</span>
+                <Icon name={item.icon} /><span>{item.label}</span>
               </button>
             );
           })}
@@ -269,27 +199,15 @@ export default function SandboxArenaStrategyPanel({
         <div role="tabpanel" id={`sbx-arena-panel-${activeTab}-${uid}`} aria-labelledby={`sbx-arena-tab-${activeTab}-${uid}`} className="sbx-arena-tabpanel">
           {activeTab === 'castle' && (
             <SandboxArenaDropTab
-              strategy={strategy}
-              dropMode={dropMode}
-              builders={builders}
-              goldpos={goldpos}
-              onDropModeChange={setDropMode}
-              onBuildersChange={setBuilders}
-              onSelectGoldpos={setGoldpos}
-              onSetAge={onAgeChange}
+              strategy={strategy} dropMode={dropMode} builders={builders} goldpos={goldpos}
+              onDropModeChange={setDropMode} onBuildersChange={setBuilders} onSelectGoldpos={setGoldpos} onSetAge={onAgeChange}
             />
           )}
           {activeTab === 'breach' && <SandboxArenaBreachTab strategy={strategy} model={model} core={core} onSetAge={onAgeChange} />}
           {activeTab === 'relic' && (
             <SandboxArenaRelicTab
-              strategy={strategy}
-              core={core}
-              relics={relics}
-              relicMinutes={relicMinutes}
-              suppressAlert={suppressAlert}
-              onRelicsChange={setRelics}
-              onRelicMinutesChange={setRelicMinutes}
-              onRetryRelic={relicRes.retry}
+              strategy={strategy} core={core} relics={relics} relicMinutes={relicMinutes} suppressAlert={suppressAlert}
+              onRelicsChange={setRelics} onRelicMinutesChange={setRelicMinutes} onRetryRelic={relicRes.retry}
             />
           )}
           {activeTab === 'treecut' && <SandboxArenaTreeCutTab strategy={strategy} core={core} onSetAge={onAgeChange} />}

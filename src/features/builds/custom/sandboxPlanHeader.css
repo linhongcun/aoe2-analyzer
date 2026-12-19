@@ -1,0 +1,138 @@
+/* 沙盘方案阅读结果页头单卡、四格 KPI、等权三页签、结果尾操作条与吸底迷你回看条。
+ * 全部规则限定 #builds.pane，100% 消费 tokens.css 语义令牌。 */
+/* —— 编辑返回条与结果壳 —— */
+#builds.pane .sbx-edit-return-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1); }
+#builds.pane .sbx-edit-return-bar.is-stale { border-color: var(--color-warn); background: var(--color-warn-soft); }
+#builds.pane .sbx-edit-return-copy { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text); font-size: var(--fs-sm); min-width: 0; }
+#builds.pane .sbx-edit-return-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+#builds.pane .sbx-edit-return-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-weight: 600; white-space: nowrap; }
+#builds.pane .sbx-edit-return-actions button.is-primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+#builds.pane .sbx-reading-shell.cbo-result { gap: var(--space-4); padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
+#builds.pane .sbx-reading-shell .sbx-read-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+#builds.pane .sbx-reading-shell .sbx-card { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-1); min-width: 0; }
+#builds.pane .sbx-reading-shell .sbx-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+#builds.pane .sbx-reading-shell .sbx-card-head h4 { margin: 0; font-size: 19px; line-height: 1.3; color: var(--color-text); }
+#builds.pane .sbx-reading-shell .sbx-card-sub { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--color-muted); }
+/* —— 浅色单卡结果页头 —— */
+#builds.pane .sbx-reading-shell .cbo-result-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'edit title actions' 'conditions conditions conditions' 'kpi kpi kpi' 'bottom bottom bottom' 'audit audit audit'; align-items: center; gap: 10px var(--space-3); margin: 0; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-1); }
+#builds.pane .sbx-reading-shell.is-stale .cbo-result-head { border-bottom: 3px solid var(--color-warn); }
+#builds.pane .sbx-reading-shell .cbo-result-head.has-feedback { grid-template-areas: 'edit title actions' 'conditions conditions conditions' 'feedback feedback feedback' 'kpi kpi kpi' 'bottom bottom bottom' 'audit audit audit'; }
+#builds.pane .sbx-reading-shell .cbo-result-head.has-trial { grid-template-areas: 'edit title actions' 'conditions conditions conditions' 'trial trial trial' 'kpi kpi kpi' 'bottom bottom bottom' 'audit audit audit'; }
+#builds.pane .sbx-reading-shell .cbo-result-head.has-feedback.has-trial { grid-template-areas: 'edit title actions' 'conditions conditions conditions' 'feedback feedback feedback' 'trial trial trial' 'kpi kpi kpi' 'bottom bottom bottom' 'audit audit audit'; }
+#builds.pane .sbx-reading-shell .cbo-result-head h3 { grid-area: title; margin: 0; overflow: hidden; color: var(--color-text); font-size: 22px; font-weight: 800; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .cbo-result-head .cbo-edit { grid-area: edit; gap: 5px; padding: 0 12px; background: var(--color-surface-2); font-size: var(--fs-xs); font-weight: 800; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions { grid-area: actions; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-left: 0; }
+#builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions > button, #builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions .sde-launch-action { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 0 13px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-xs); font-weight: 800; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions .sde-launch-action { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+#builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions .sde-launch-action:hover:not(:disabled) { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
+#builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions button:hover:not(:disabled):not(.sde-launch-action), #builds.pane .sbx-reading-shell .cbo-result-head .cbo-edit:hover { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); }
+#builds.pane .sbx-reading-shell .cbo-result-head button:disabled { opacity: 0.55; cursor: not-allowed; }
+#builds.pane .sbx-reading-shell .sbx-plan-conditions { grid-area: conditions; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+#builds.pane .sbx-reading-shell .sbx-plan-conditions .cbo-status, #builds.pane .sbx-reading-shell .sbx-plan-conditions .cbo-basis-badge, #builds.pane .sbx-reading-shell .sbx-condition-chip { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 7px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-muted); font-size: var(--fs-xs); font-weight: 650; line-height: 1.25; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .sbx-plan-conditions .cbo-status.is-good { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); }
+#builds.pane .sbx-reading-shell .cbo-head-share-feedback { grid-area: feedback; flex: 1 1 100%; min-width: 0; }
+#builds.pane .sbx-reading-shell .sbx-share-inline-status { margin: 4px 0 0; color: var(--color-muted); font-size: var(--fs-xs); }
+#builds.pane .sbx-reading-shell .cbo-result-head .cbo-share-status.sbx-share-inline-status { margin: 0 0 6px; color: var(--color-accent); font-weight: 650; }
+#builds.pane .sbx-reading-shell .sbx-share-manual { box-sizing: border-box; width: 100%; min-height: 72px; margin-top: 6px; padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-text); font: 12px/1.4 var(--font-mono); resize: vertical; }
+#builds.pane .sbx-reading-shell .sbx-opening-manual-wrap { display: grid; gap: 6px; }
+#builds.pane .sbx-reading-shell .sbx-opening-manual { box-sizing: border-box; width: 100%; height: 220px; padding: 10px 12px; border: 1px solid var(--color-accent-border); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text); font: 12px/1.55 var(--font-mono); resize: vertical; }
+#builds.pane .sbx-reading-shell .sbx-opening-manual-close { justify-self: end; min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-xs); font-weight: 800; }
+#builds.pane .sbx-reading-shell .sbx-bf-sample-strip { grid-area: trial; min-width: 0; padding: 5px 9px; border-radius: var(--radius-sm); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 750; line-height: 1.35; }
+/* —— 四格核心 KPI —— */
+#builds.pane .sbx-reading-shell .sbx-kpi-grid { grid-area: kpi; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+#builds.pane .sbx-reading-shell .sbx-kpi-cell { position: relative; display: grid; align-content: center; gap: 2px; min-width: 0; min-height: 82px; padding: 9px 12px; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text); text-align: left; }
+#builds.pane .sbx-reading-shell button.sbx-kpi-cell { cursor: pointer; }
+#builds.pane .sbx-reading-shell button.sbx-kpi-cell:hover { border-color: var(--color-accent-border); }
+#builds.pane .sbx-reading-shell .sbx-kpi-cell.is-primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+#builds.pane .sbx-reading-shell .sbx-kpi-cell.is-primary .sbx-kpi-label, #builds.pane .sbx-reading-shell .sbx-kpi-cell.is-primary .sbx-kpi-sub { color: var(--color-on-accent); }
+#builds.pane .sbx-reading-shell .sbx-kpi-cell:nth-child(2) { border-color: var(--color-accent-border); background: var(--color-accent-soft); }
+#builds.pane .sbx-reading-shell .sbx-kpi-label { color: var(--color-muted); font-size: var(--fs-xs); font-weight: 750; line-height: 15px; }
+#builds.pane .sbx-reading-shell .sbx-kpi-main { overflow: hidden; font-family: var(--font-mono); font-size: 22px; font-weight: 850; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .sbx-kpi-sub { overflow: hidden; color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .sbx-kpi-end-sub { display: flex; flex-wrap: wrap; align-items: center; column-gap: 3px; white-space: normal; }
+#builds.pane .sbx-reading-shell .sbx-kpi-end-part, #builds.pane .sbx-reading-shell .sbx-kpi-end-sep { flex: none; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .sbx-kpi-current-dot { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--color-accent-border); }
+#builds.pane .sbx-reading-shell .sbx-kpi-end-res { display: flex; align-items: center; gap: 9px; font-family: var(--font-num); font-size: 20px; }
+#builds.pane .sbx-reading-shell .sbx-kpi-res-item { display: inline-flex; align-items: center; gap: 3px; }
+#builds.pane .sbx-reading-shell .sbx-kpi-res-item .si { width: 16px; height: 16px; margin-right: 0; }
+/* —— 主卡点、折叠核对与等权三页签 —— */
+#builds.pane .sbx-reading-shell .sbx-plan-bottomline { grid-area: bottom; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
+#builds.pane .sbx-reading-shell .sbx-bn-strip { min-width: 0; }
+#builds.pane .sbx-reading-shell .sbx-bn-jump { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 4px 9px; overflow: hidden; border: 1px solid var(--color-warn); border-radius: var(--radius-sm); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .sbx-bn-none { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 4px 9px; border: 1px solid var(--color-good-soft); border-radius: var(--radius-sm); background: var(--color-good-soft); color: var(--color-good); font-size: var(--fs-xs); font-weight: 800; }
+#builds.pane .sbx-reading-shell .sbx-summary-toggle { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--color-text); font-size: var(--fs-xs); font-weight: 800; }
+#builds.pane .sbx-reading-shell .sbx-summary-toggle:hover { background: var(--color-surface-2); }
+#builds.pane .sbx-reading-shell .sbx-summary-toggle[aria-expanded='true'] .ic { transform: rotate(180deg); }
+#builds.pane .sbx-reading-shell .sbx-plan-audit-open { grid-area: audit; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); }
+#builds.pane .sbx-reading-shell .sbx-ms-last-empty { color: var(--color-muted); }
+#builds.pane .sbx-reading-shell .sbx-ms-last-unit { justify-self: start; min-width: 44px; min-height: 44px; padding: 3px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-accent); font-size: var(--fs-xs); font-weight: 750; }
+#builds.pane .sbx-reading-shell .sbx-reading-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: min(100%, 436px); min-height: 44px; margin: 0; }
+#builds.pane .sbx-reading-shell .sbx-reading-tab { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 44px; padding: 0 10px; overflow: hidden; border: 1px solid transparent; border-radius: var(--radius-pill); background: transparent; color: var(--color-muted); font-size: 14px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .sbx-reading-tab:hover { background: var(--color-surface-2); color: var(--color-text); }
+#builds.pane .sbx-reading-shell .sbx-reading-tab.is-on { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+#builds.pane .sbx-reading-shell .sbx-reading-tab .ic { width: 15px; height: 15px; }
+#builds.pane .sbx-reading-shell [role='tabpanel'][hidden] { display: none !important; }
+/* —— 文档流结果尾操作条与吸底迷你回看条 —— */
+#builds.pane .sbx-reading-shell .sbx-result-actions { display: grid; gap: 6px; margin-top: var(--space-4); padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1); }
+#builds.pane .sbx-reading-shell .sbx-result-actions-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.22fr); gap: 8px; width: min(100%, 720px); margin-inline: auto; }
+#builds.pane .sbx-reading-shell .sbx-result-actions.is-bf .sbx-result-actions-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#builds.pane .sbx-reading-shell .sbx-result-actions-row > button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 44px; padding: 0 8px; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-xs); font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+#builds.pane .sbx-reading-shell .sbx-result-actions-row > button:not(.sde-launch-action):hover:not(:disabled) { border-color: var(--color-accent); }
+#builds.pane .sbx-reading-shell .sbx-result-actions-row > button.sde-launch-action { width: auto; border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+#builds.pane .sbx-reading-shell .sbx-result-actions-row > button.sde-launch-action:hover:not(:disabled) { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
+#builds.pane .sbx-reading-shell .sbx-result-actions-row > button:disabled { opacity: 0.55; cursor: not-allowed; }
+#builds.pane .sbx-reading-shell .sbx-mini-player { position: fixed; right: 0; bottom: 0; left: 0; z-index: 10; box-sizing: border-box; display: grid; grid-template-columns: minmax(68px, 100px) minmax(50px, 88px) minmax(60px, 96px) minmax(50px, 88px) minmax(82px, 116px); justify-content: center; align-items: center; gap: 4px; height: calc(60px + env(safe-area-inset-bottom, 0px)); padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--color-border); background: var(--color-surface); box-shadow: var(--shadow-2); }
+#builds.pane .sbx-reading-shell .sbx-mini-clock, #builds.pane .sbx-reading-shell .sbx-mini-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; padding: 0 4px; overflow: hidden; border-radius: var(--radius-sm); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .sbx-mini-clock { background: var(--color-surface-2); color: var(--color-text); font-family: var(--font-mono); font-weight: 800; }
+#builds.pane .sbx-reading-shell .sbx-mini-btn { gap: 2px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-weight: 700; line-height: 1; }
+#builds.pane .sbx-reading-shell .sbx-mini-btn:not(.is-primary):hover:not(:disabled) { border-color: var(--color-accent); }
+#builds.pane .sbx-reading-shell .sbx-mini-btn.is-primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+#builds.pane .sbx-reading-shell .sbx-mini-btn.is-primary:hover:not(:disabled) { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
+#builds.pane .sbx-reading-shell .sbx-mini-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+#builds.pane .sbx-reading-shell .sbx-mini-return .ic { flex: 0 0 auto; }
+#builds.pane .sbx-reading-shell .sbx-mini-return span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 961px) {
+  #builds.pane .sbx-reading-shell .sbx-result-actions { display: none; }
+}
+@media (max-width: 960px) {
+  #builds.pane .sbx-reading-shell { padding-bottom: 0; }
+  #builds.pane .sbx-reading-shell.sbx-has-result-bar { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  #builds.pane .sbx-reading-shell:not(.sbx-has-result-bar) :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: calc(var(--nav-h) + 10px); scroll-margin-bottom: env(safe-area-inset-bottom); }
+}
+@media (max-width: 720px) {
+  #builds.pane .sbx-reading-shell .cbo-result-head { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'edit title' 'conditions conditions' 'actions actions' 'kpi kpi' 'bottom bottom' 'audit audit'; gap: 7px 10px; padding: 10px 12px; }
+  #builds.pane .sbx-reading-shell .cbo-result-head.has-feedback { grid-template-areas: 'edit title' 'conditions conditions' 'actions actions' 'feedback feedback' 'kpi kpi' 'bottom bottom' 'audit audit'; }
+  #builds.pane .sbx-reading-shell .cbo-result-head.has-trial { grid-template-areas: 'edit title' 'conditions conditions' 'actions actions' 'trial trial' 'kpi kpi' 'bottom bottom' 'audit audit'; }
+  #builds.pane .sbx-reading-shell .cbo-result-head.has-feedback.has-trial { grid-template-areas: 'edit title' 'conditions conditions' 'actions actions' 'feedback feedback' 'trial trial' 'kpi kpi' 'bottom bottom' 'audit audit'; }
+  #builds.pane .sbx-reading-shell .cbo-result-head h3 { font-size: 18px; }
+  #builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  #builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions.is-bf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions > button, #builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions .sde-launch-action { width: 100%; padding: 0 6px; font-size: var(--fs-xs); }
+  #builds.pane .sbx-reading-shell .sbx-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  #builds.pane .sbx-reading-shell .sbx-kpi-cell { min-height: 68px; padding: 5px 8px; }
+  #builds.pane .sbx-reading-shell .sbx-kpi-main { font-size: 19px; }
+  #builds.pane .sbx-reading-shell .sbx-kpi-end-res { gap: 3px; font-size: 12px; }
+  #builds.pane .sbx-reading-shell .sbx-kpi-res-item .si { width: 14px; height: 14px; }
+  #builds.pane .sbx-reading-shell .sbx-plan-bottomline { align-items: flex-start; }
+  #builds.pane .sbx-reading-shell .sbx-bn-jump { max-width: min(100%, 230px); }
+  #builds.pane .sbx-reading-shell .sbx-bn-duration { display: none; }
+  #builds.pane .sbx-reading-shell .sbx-reading-tabs { width: 100%; gap: 3px; }
+  #builds.pane .sbx-reading-shell .sbx-reading-tab { padding: 0 4px; }
+  #builds.pane .sbx-reading-shell .sbx-opening-manual { height: 42vh; }
+}
+@media (max-width: 600px) {
+  #builds.pane .sbx-reading-shell .sbx-card { padding: 14px; border-radius: var(--radius-lg); }
+  #builds.pane .sbx-reading-shell .sbx-card-head h4 { font-size: 17px; }
+}
+@media (max-width: 460px) {
+  #builds.pane .sbx-reading-shell .sbx-result-actions-row { gap: 6px; }
+  #builds.pane .sbx-reading-shell .cbo-result-head .cbo-actions .ic, #builds.pane .sbx-reading-shell .sbx-result-actions-row .ic, #builds.pane .sbx-reading-shell .sbx-transport-row .sbx-tbtn:not(.is-primary) .ic { display: none; }
+  #builds.pane .sbx-reading-shell .cbo-result-head h3 { font-size: 16px; }
+  #builds.pane .sbx-reading-shell .sbx-plan-conditions .cbo-basis-badge, #builds.pane .sbx-reading-shell .sbx-plan-conditions .sbx-condition-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 380px) {
+  #builds.pane .sbx-reading-shell .sbx-summary-toggle { padding-inline: var(--space-3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #builds.pane .sbx-reading-shell .sbx-summary-toggle .ic, #builds.pane .sbx-reading-shell .sbx-mini-player, #builds.pane .sbx-reading-shell .sbx-mini-btn { transition: none; }
+}
