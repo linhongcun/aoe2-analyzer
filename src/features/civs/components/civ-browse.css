@@ -370,6 +370,10 @@
   }
   #list .cat-toolbar-slot.is-sticky-toolbar .cat-result-bar { margin-bottom: var(--space-3); }
   #list .civ-layout.has-side-panel { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }
+  #list.ec-catalog-pane .ec-preview-aside {
+    top: var(--civ-sticky-top, calc(64px + var(--space-4)));
+    max-height: calc(100dvh - var(--civ-sticky-top, 80px) - 14px);
+  }
 }
 @container civ-results (min-width: 796px) {
   #list .civ-layout.has-side-panel #grid[data-view='grid'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -148,17 +148,13 @@ export default function CivList() {
       root.style.setProperty('--civ-header-h', `${headerH}px`);
       if (!ctrl.isDesktop || !slot || !card) {
         slot?.classList.remove('is-sticky-toolbar');
-        const top = `${headerH + 16}px`;
-        root.style.setProperty('--civ-sticky-top', top);
-        root.style.setProperty('--ec-aside-top', top);
+        root.style.setProperty('--civ-sticky-top', `${headerH + 16}px`);
         return;
       }
       const cardH = Math.ceil(card.getBoundingClientRect().height);
       const shouldStick = cardH > 0 && cardH <= 235 && window.innerHeight - headerH - cardH > 548;
       slot.classList.toggle('is-sticky-toolbar', shouldStick);
-      const top = `${shouldStick ? headerH + 4 + cardH + 12 : headerH + 16}px`;
-      root.style.setProperty('--civ-sticky-top', top);
-      root.style.setProperty('--ec-aside-top', top);
+      root.style.setProperty('--civ-sticky-top', `${shouldStick ? headerH + 4 + cardH + 12 : headerH + 16}px`);
     };
     syncSticky();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(syncSticky) : null;
