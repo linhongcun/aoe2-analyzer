@@ -2,6 +2,13 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export type ImperialGoldTierId = 'low' | 'balanced' | 'high';
 
+export function queryFromHref(href: string): URLSearchParams {
+  const hashIdx = href.indexOf('#/');
+  const route = hashIdx >= 0 ? href.slice(hashIdx + 1) : href;
+  const qIdx = route.indexOf('?');
+  return new URLSearchParams(qIdx >= 0 ? route.slice(qIdx + 1) : '');
+}
+
 /** 断言帝王黄金滑杆的状态、可用刻度与候选态（候选态绝不伪造 role="slider"）。 */
 export async function expectGoldSliderState(
   page: Page,
@@ -11,8 +18,7 @@ export async function expectGoldSliderState(
     readonly candidate?: boolean;
   } = {},
 ) {
-  const panel = page.getByTestId('fm-gold-panel');
-  await expect(panel).toBeVisible();
+  await expect(page.getByTestId('fm-gold-panel')).toBeVisible();
   const available = options.availableTiers ?? ['low', 'balanced', 'high'];
 
   if (options.candidate) {
@@ -55,13 +61,7 @@ export async function selectGoldTier(page: Page, tierId: ImperialGoldTierId) {
 }
 
 /** 打开「换搭配」模态框并选择指定路线/pick 组合。 */
-export async function openLineupModalAndSelect(
-  page: Page,
-  options: {
-    readonly routeId: string;
-    readonly pick?: string;
-  },
-) {
+export async function openLineupModalAndSelect(page: Page, options: { readonly routeId: string; readonly pick?: string }) {
   const trigger = page.getByTestId('fm-alt-trigger');
   await expect(trigger).toBeVisible();
   await expect(trigger).toBeEnabled();
@@ -69,9 +69,7 @@ export async function openLineupModalAndSelect(
   const modal = page.getByTestId('fm-alt-modal');
   await expect(modal).toBeVisible();
   const testId = options.pick ? `fm-alt-option-${options.routeId}-${options.pick}` : `fm-alt-option-${options.routeId}`;
-  const opt = modal.getByTestId(testId);
-  await expect(opt).toBeVisible();
-  await opt.click();
+  await modal.getByTestId(testId).click();
   await expect(modal).toHaveCount(0);
 }
 
@@ -84,34 +82,31 @@ export async function expectSingleSideMixDuelHref(
   await expect(duel).toBeVisible({ timeout: 15_000 });
   const href = await duel.getAttribute('href');
   expect(href, '#fm-duel 应为单侧混编链接').toMatch(/^#\/duel\?/);
-  const query = href!.slice('#/duel?'.length);
-  const params = new URLSearchParams(query);
+  const params = new URLSearchParams(href!.slice('#/duel?'.length));
   expect(params.get('m')).toBe('mix');
   expect(params.has('ma')).toBe(true);
   expect(params.has('mb')).toBe(false);
   return { href: href!, params };
 }
 
-/** 断言当前激活阵容行内的单位资料链接、名称与数量行。 */
-export async function expectRosterUnitLinks(
-  page: Page,
-  options: {
-    readonly routeId: string;
-    readonly civ: string;
-    readonly units: readonly (readonly [number, string])[];
-  },
-) {
-  await expect(page.getByTestId('fm-roster-list')).toBeVisible();
-  for (const [unitId, zh] of options.units) {
-    const link = page.locator(`#formation-${options.routeId}-unit-${unitId}`);
-    await expect(link).toHaveAttribute('href', `#/unit/${unitId}?civ=${options.civ}`);
-    await expect(link).toContainText(zh);
-    await expect(page.getByTestId(`fm-roster-row-${unitId}`)).toBeVisible();
-    await expect(page.getByTestId(`fm-roster-qty-${unitId}`)).toContainText('名');
-  }
+/** 读取已就绪的持续生产链接，或经「确认生产建筑」弹层确认并跳转到持续生产页。 */
+export async function readConfirmedProductionHref(page: Page): Promise<string> {
+  const btn = page.locator('#fm-production-confirm');
+  await expect(btn).toBeVisible({ timeout: 15_000 });
+  await expect(btn).toBeEnabled();
+  const href = await btn.getAttribute('data-production-href');
+  if (!href) throw new Error('missing data-production-href on #fm-production-confirm');
+  return href;
 }
 
-/** 断言未选用的方案单位不混入当前阵容行。 */
-export async function expectRosterUnitsAbsent(page: Page, unitIds: readonly number[]) {
-  for (const unitId of unitIds) await expect(page.getByTestId(`fm-roster-row-${unitId}`)).toHaveCount(0);
+export async function openProductionViaConfirm(page: Page): Promise<void> {
+  const trigger = page.locator('#fm-production-confirm');
+  await expect(trigger).toBeVisible({ timeout: 15_000 });
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.click();
+  const modal = page.getByTestId('fm-production-modal');
+  await expect(modal).toBeVisible({ timeout: 10_000 });
+  await modal.getByTestId('fm-prod-modal-submit').click();
+  await expect(page).toHaveURL(/#\/production\?/, { timeout: 15_000 });
+  await expect(page.getByTestId('production-page')).toBeVisible({ timeout: 15_000 });
 }
