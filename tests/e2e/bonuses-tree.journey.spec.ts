@@ -5,13 +5,17 @@
  */
 import civs from '../../data/game/civs.json' with { type: 'json' };
 import {
+  applyTheme,
   expect,
   expectAxeClean,
   expectNoHorizontalOverflow,
   expectResponsiveClean,
+  nextFrames,
   openRoute,
   pickCiv,
   test,
+  type Locator,
+  type Page,
 } from './helpers/journey';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -110,5 +114,351 @@ test('bonuses encyclopedia: 56 civs / 281 entries, English search, team filter, 
   await expectResponsiveClean(page, { scope: '#bonus', widths: [360, 1280], themes: ['light', 'dark'], label: 'bonus-detail' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#bonus', tags: AXE_TAGS, label: 'bonus-detail axe' });
+  await expectNoHorizontalOverflow(page);
+});
+
+/* #2446：长列表中段主动筛选后的滚位归位（双端锚点、IME 防抖、豁免白名单） */
+
+interface BonusAnchorMetrics {
+  stickyBottom: number;
+  anchorTop: number;
+  h1Bottom: number;
+  scrollY: number;
+}
+
+function bonusAnchorMetrics(page: Page, mobile: boolean): Promise<BonusAnchorMetrics> {
+  return page.evaluate((isNarrow) => {
+    const root = document.getElementById('bonuses')!;
+    const sticky = root.querySelector(isNarrow ? '.bon-filter-main' : '.bon-filter')!;
+    const topbar = document.querySelector('header.topbar');
+    const anchor = (isNarrow ? root.querySelector('.bon-result-row') : root.querySelector('#blist'))!;
+    return {
+      stickyBottom: Math.max(topbar?.getBoundingClientRect().bottom ?? 0, sticky.getBoundingClientRect().bottom),
+      anchorTop: anchor.getBoundingClientRect().top,
+      h1Bottom: root.querySelector('h1')!.getBoundingClientRect().bottom,
+      scrollY: window.scrollY,
+    };
+  }, mobile);
+}
+
+async function expectBonusAnchor(page: Page, mobile: boolean): Promise<BonusAnchorMetrics> {
+  await expect
+    .poll(async () => {
+      const m = await bonusAnchorMetrics(page, mobile);
+      return Math.abs(m.anchorTop - (m.stickyBottom + 8));
+    })
+    .toBeLessThanOrEqual(3);
+  return bonusAnchorMetrics(page, mobile);
+}
+
+const scrollBonusesMid = (page: Page) => page.evaluate(() => window.scrollTo({ top: 9500, behavior: 'auto' }));
+const firstBonusGroup = (page: Page) => page.locator('#blist > section').first();
+
+async function instrumentBonusScrollTo(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __bonusScrollCalls?: number; __bonusScrollWrapped?: boolean };
+    if (!w.__bonusScrollWrapped) {
+      const original = window.scrollTo.bind(window) as (...args: unknown[]) => void;
+      w.__bonusScrollWrapped = true;
+      window.scrollTo = ((...args: unknown[]) => {
+        w.__bonusScrollCalls = (w.__bonusScrollCalls ?? 0) + 1;
+        original(...args);
+      }) as typeof window.scrollTo;
+    }
+    w.__bonusScrollCalls = 0;
+  });
+}
+
+const bonusScrollCalls = (page: Page) => page.evaluate(() => (window as unknown as { __bonusScrollCalls?: number }).__bonusScrollCalls ?? 0);
+
+async function expectBoxFullyVisible(locator: Locator, viewportHeight: number, safeTop: number): Promise<void> {
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(safeTop - 1);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewportHeight + 1);
+}
+
+test('bonuses mid-list search anchors results below sticky bar on 390 light & 360 dark', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.click();
+  await bq.pressSequentially('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  const m = await expectBonusAnchor(page, true);
+  expect(m.h1Bottom).toBeLessThanOrEqual(m.stickyBottom + 1);
+  await expect(firstBonusGroup(page).locator('.bg-head h2')).toHaveText('法兰克');
+  await expect(firstBonusGroup(page).locator('.bg-row').first()).toContainText('采果工');
+  await expect(bq).toBeFocused();
+  expect(await bq.evaluate((el) => (el as HTMLInputElement).selectionStart)).toBe(3);
+
+  // 360 深色：清空后再中段搜索同词
+  await applyTheme(page, 'dark');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await bq.fill('');
+  await expect(page.locator('#blist li')).toHaveCount(281);
+  await scrollBonusesMid(page);
+  await bq.click();
+  await bq.pressSequentially('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  await expectBonusAnchor(page, true);
+  await expect(firstBonusGroup(page).locator('.bg-row').first()).toContainText('采果工');
+  await expectNoHorizontalOverflow(page);
+});
+
+test('bonuses mid-list multi-group search and clear-to-empty never bounce back', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.click();
+  await bq.pressSequentially('骑');
+  await expect(page.locator('#bcnt')).toContainText('34 / 281');
+  await expectBonusAnchor(page, true);
+  await expect(firstBonusGroup(page).locator('.bg-head h2')).toHaveText('孟加拉');
+  await expect(firstBonusGroup(page).locator('.bg-row').first()).toBeVisible();
+
+  // 单文明态退格删空：恢复 281 条并稳稳归位首组，不弹回 9500
+  await bq.fill('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  await expectBonusAnchor(page, true);
+  await bq.fill('');
+  await expect(page.locator('#blist li')).toHaveCount(281);
+  const m = await expectBonusAnchor(page, true);
+  expect(m.scrollY).toBeLessThan(2000);
+  await expect(firstBonusGroup(page).locator('.bg-head h2')).toHaveText('亚美尼亚');
+  await expect(firstBonusGroup(page).locator('.bg-row').first()).toBeVisible();
+});
+
+test('bonuses empty state anchors count+empty card and clear filters refocuses search', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.click();
+  await bq.pressSequentially('不存在词xyz');
+  await expect(page.locator('#bcnt')).toContainText('0 / 281');
+  const empty = page.locator('#blist.bon-empty');
+  await expect(empty).toContainText('没有符合条件的加成。');
+  // 内容不足一屏：计数行与空态卡已在吸顶区下方完整可见时跳过滚动
+  const m = await bonusAnchorMetrics(page, true);
+  expect(m.anchorTop).toBeGreaterThanOrEqual(m.stickyBottom);
+  const box = await empty.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(m.stickyBottom - 1);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+
+  await empty.getByRole('button', { name: '清除筛选' }).click();
+  await expect(page.locator('#blist li')).toHaveCount(281);
+  // 锚点已在吸顶区下方可见范围时就地保留；首组「亚美尼亚」完整露出
+  const after = await bonusAnchorMetrics(page, true);
+  expect(after.scrollY).toBeLessThan(2000);
+  const headBox = await firstBonusGroup(page).locator('.bg-head').boundingBox();
+  expect(headBox).not.toBeNull();
+  expect(headBox!.y).toBeGreaterThanOrEqual(after.stickyBottom - 1);
+  expect(headBox!.y + headBox!.height).toBeLessThanOrEqual(844);
+  await expect(firstBonusGroup(page).locator('.bg-head h2')).toHaveText('亚美尼亚');
+  await expect(bq).toBeFocused();
+});
+
+test('bonuses IME composition guard, Enter flush and desktop chip anchoring', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await scrollBonusesMid(page);
+
+  // IME 组词：compositionstart 期间不重排不归位，compositionend 单次归位
+  await bq.dispatchEvent('compositionstart');
+  await bq.fill('法兰克');
+  await nextFrames(page, 3);
+  await expect(page.locator('#blist li')).toHaveCount(281);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(9000);
+  await bq.dispatchEvent('compositionend');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  await expectBonusAnchor(page, true);
+  await expect(bq).toBeFocused();
+
+  // Enter 立即提交未防抖草稿
+  await bq.fill('骑');
+  await bq.press('Enter');
+  await expect(page.locator('#bcnt')).toContainText('34 / 281');
+  await expectBonusAnchor(page, true);
+
+  // 桌面 1280：中段切芯片归位到 #blist，锚点已可见时不再拉扯
+  await bq.fill('');
+  await expect(page.locator('#blist li')).toHaveCount(281);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await nextFrames(page, 2);
+  await scrollBonusesMid(page);
+  await page.getByRole('radio', { name: /仅文本/ }).click();
+  await expect(page.locator('#bcnt')).toContainText('/ 281');
+  const dm = await expectBonusAnchor(page, false);
+  const firstCardTop = await firstBonusGroup(page).evaluate((el) => el.getBoundingClientRect().top);
+  expect(firstCardTop).toBeGreaterThanOrEqual(dm.stickyBottom - 1);
+  const settledY = dm.scrollY;
+  await page.getByRole('radio', { name: /有计入/ }).click();
+  await nextFrames(page, 3);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - settledY)).toBeLessThanOrEqual(4);
+  await scrollBonusesMid(page);
+  await page.getByRole('radio', { name: '海军', exact: true }).click();
+  await expectBonusAnchor(page, false);
+  await expectNoHorizontalOverflow(page);
+});
+
+for (const width of [360, 390, 1280] as const) {
+  test(`bonuses real Chromium IME composition cancels pending debounce at ${width}`, async ({ page }) => {
+    const bq = page.locator('#bq');
+    await openRoute(page, '/bonuses', '#blist li', { viewport: { width, height: 844 }, theme: 'light' });
+    await bq.fill('a');
+    await page.waitForTimeout(230);
+    await scrollBonusesMid(page);
+    await nextFrames(page, 1);
+    await instrumentBonusScrollTo(page);
+
+    await bq.click();
+    await page.keyboard.press('Backspace');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', { text: 'falan', selectionStart: 5, selectionEnd: 5 });
+    await page.waitForTimeout(180);
+    await expect(bq).toHaveValue('falan');
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(9000);
+    expect(await bonusScrollCalls(page)).toBe(0);
+
+    await page.waitForTimeout(120);
+    await cdp.send('Input.insertText', { text: '法兰克' });
+    await expect(page.locator('#bcnt')).toContainText('5 / 281');
+    await expect(page.locator('#blist li')).toHaveCount(5);
+    await expect(firstBonusGroup(page).locator('.bg-head h2')).toHaveText('法兰克');
+    await expect(bq).toHaveValue('法兰克');
+    await expect(bq).toBeFocused();
+    expect(await bonusScrollCalls(page)).toBe(1);
+
+    await bq.pressSequentially('x');
+    await expect(page.locator('#bcnt')).toContainText('0 / 281');
+    await expect(bq).toHaveValue('法兰克x');
+  });
+}
+
+test('bonuses 721x420 single-group search anchors below settled desktop filter', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 721, height: 420 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.fill('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  const m = await expectBonusAnchor(page, false);
+  expect(m.anchorTop - m.stickyBottom).toBeGreaterThanOrEqual(5);
+  expect(m.anchorTop - m.stickyBottom).toBeLessThanOrEqual(11);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-head'), 420, m.stickyBottom);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-row').first(), 420, m.stickyBottom);
+});
+
+test('bonuses focused input then shrinking to 721x420 still anchors single-group results', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 721, height: 844 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.click();
+  await expect(bq).toBeFocused();
+  await page.setViewportSize({ width: 721, height: 420 });
+  await nextFrames(page, 2);
+  await bq.fill('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  const m = await expectBonusAnchor(page, false);
+  expect(m.anchorTop - m.stickyBottom).toBeGreaterThanOrEqual(5);
+  expect(m.anchorTop - m.stickyBottom).toBeLessThanOrEqual(11);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-head'), 420, m.stickyBottom);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-row').first(), 420, m.stickyBottom);
+  await expect(bq).toBeFocused();
+});
+
+test('bonuses 390x420 single-group search keeps count, group head and first row visible', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 420 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.fill('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  const m = await expectBonusAnchor(page, true);
+  expect(m.anchorTop - m.stickyBottom).toBeGreaterThanOrEqual(5);
+  expect(m.anchorTop - m.stickyBottom).toBeLessThanOrEqual(11);
+  await expectBoxFullyVisible(page.locator('.bon-result-row'), 420, m.stickyBottom);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-head'), 420, m.stickyBottom);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-row').first(), 420, m.stickyBottom);
+});
+
+test('bonuses 390x420 empty search keeps count row and empty card visible', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 420 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.fill('不存在词xyz');
+  await expect(page.locator('#bcnt')).toContainText('0 / 281');
+  const m = await expectBonusAnchor(page, true);
+  expect(m.anchorTop - m.stickyBottom).toBeGreaterThanOrEqual(5);
+  expect(m.anchorTop - m.stickyBottom).toBeLessThanOrEqual(11);
+  await expectBoxFullyVisible(page.locator('.bon-result-row'), 420, m.stickyBottom);
+  await expectBoxFullyVisible(page.locator('#blist.bon-empty'), 420, m.stickyBottom);
+});
+
+test('bonuses same-word ?q hydration recalibrates draft and cancels pending debounce', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await bq.fill('a');
+  await expect(bq).toHaveValue('a');
+  await expect.poll(async () => page.locator('#blist li').count()).toBeLessThan(281);
+  const committedRows = await page.locator('#blist li').count();
+  const committedCount = await page.locator('#bcnt').textContent();
+
+  await bq.pressSequentially('b');
+  await expect(bq).toHaveValue('ab');
+  await page.evaluate(() => {
+    window.location.hash = '#/bonuses?q=a';
+  });
+  await expect(page).toHaveURL(/#\/bonuses\?q=a$/);
+  await expect(bq).toHaveValue('a');
+  await page.waitForTimeout(180);
+  await expect(bq).toHaveValue('a');
+  expect(await page.locator('#blist li').count()).toBe(committedRows);
+  await expect(page.locator('#bcnt')).toHaveText(committedCount!);
+});
+
+test('bonuses invalid detail notice clears after committing a search', async ({ page }) => {
+  const notice = page.getByText('未找到这条加成，已返回加成目录。', { exact: true });
+  await openRoute(page, '/civ/Franks/bonus/999', '#bq', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await expect(notice).toBeVisible();
+  await page.locator('#bq').fill('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  await expect(notice).toHaveCount(0);
+});
+
+test('bonuses scroll reset preserves jump-to-civ, detail return and ?q= hydration', async ({ page }) => {
+  const bq = page.locator('#bq');
+  // ?q= 外链直达水合：全新加载不归位（保持 scrollY = 0）
+  await openRoute(page, '/bonuses?q=' + encodeURIComponent('法兰克'), '#bcnt', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  await nextFrames(page, 3);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  // 中段搜索归位
+  await bq.fill('');
+  await expect(page.locator('#blist li')).toHaveCount(281);
+  await scrollBonusesMid(page);
+  await bq.click();
+  await bq.pressSequentially('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  await expectBonusAnchor(page, true);
+
+  // 跳到文明…：保留 #bq 原值并定位组头
+  await pickCiv(page, '#bon-jump', 'Franks', { assertValue: false });
+  await expect(bq).toHaveValue('法兰克');
+  await expect(page.locator('#bg-Franks .bg-head a')).toBeFocused();
+
+  // 进详情后退：恢复原筛选、原滚位与原行焦点
+  const before = await page.evaluate(() => window.scrollY);
+  await firstBonusGroup(page).locator('.bg-row a').first().click();
+  await expect(page.locator('#bonus h1')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  await expect(bq).toHaveValue('法兰克');
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(30);
+  await expect(firstBonusGroup(page).locator('.bg-row a').first()).toBeFocused();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await nextFrames(page, 2);
+  await expectAxeClean(page, { include: '#bonuses', tags: AXE_TAGS, label: 'bonuses-list axe' });
   await expectNoHorizontalOverflow(page);
 });

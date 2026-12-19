@@ -67,6 +67,7 @@ export function useBonusListReturn(args: {
   lv: string;
   applyFilters: (next: { q: string; cat: string; lv: string }) => void;
   rootRef: { current: HTMLElement | null };
+  getFilters?: () => { q: string; cat: string; lv: string };
 }) {
   const { q, cat, lv, applyFilters, rootRef } = args;
   const location = useLocation();
@@ -79,6 +80,7 @@ export function useBonusListReturn(args: {
   };
   const currentRoute = useRef<RouteIdentity>(current);
   const filtersRef = useRef({ q, cat, lv });
+  const getFiltersRef = useRef<(() => { q: string; cat: string; lv: string }) | undefined>(undefined);
   const [returnNotice, setReturnNotice] = useState('');
 
   const matching =
@@ -96,7 +98,8 @@ export function useBonusListReturn(args: {
 
   useLayoutEffect(() => {
     filtersRef.current = { q, cat, lv };
-  }, [q, cat, lv]);
+    getFiltersRef.current = args.getFilters;
+  }, [q, cat, lv, args.getFilters]);
 
   useLayoutEffect(() => {
     const route: RouteIdentity = {
@@ -174,7 +177,7 @@ export function useBonusListReturn(args: {
         sourcePath: source.pathname,
         sourceSearch: source.search,
         sourceIdx: typeof history?.idx === 'number' ? history.idx : null,
-        ...filtersRef.current,
+        ...(getFiltersRef.current?.() ?? filtersRef.current),
         targetKind: target.kind,
         targetCiv: target.civ,
         targetIdx: target.idx,

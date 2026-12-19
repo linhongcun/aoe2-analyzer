@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type CompositionEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useCore } from '../../data/hooks';
 import { linkify } from '../../domain/linker';
@@ -53,13 +53,27 @@ export function Join({ items, sep }: { items: ReactNode[]; sep: ReactNode }) {
 
 export function SearchInput({
   id, value, onChange, placeholder, describedBy, label,
+  onCompositionStart, onCompositionEnd, onKeyDown,
 }: {
   id: string; value: string; onChange: (v: string) => void; placeholder: string; describedBy?: string; label?: string;
+  onCompositionStart?: (e: CompositionEvent<HTMLInputElement>) => void;
+  onCompositionEnd?: (e: CompositionEvent<HTMLInputElement>) => void;
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   return (
     <span className="sw">
       <Icon name="search" className="ic sic" />
-      <input id={id} value={value} placeholder={placeholder} aria-label={label} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)} />
+      <input
+        id={id}
+        value={value}
+        placeholder={placeholder}
+        aria-label={label}
+        aria-describedby={describedBy}
+        onChange={(e) => onChange(e.target.value)}
+        onCompositionStart={onCompositionStart}
+        onCompositionEnd={onCompositionEnd}
+        onKeyDown={onKeyDown}
+      />
     </span>
   );
 }
