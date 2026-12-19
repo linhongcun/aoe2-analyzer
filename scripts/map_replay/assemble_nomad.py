@@ -120,7 +120,6 @@ def _build_route(
                 "version": f"DE Update {TARGET_BUILD} 官方排位录像实测（{sample_matches} 局）",
                 "matchIds": [], "manifestMapId": "nomad", "sampleMatchCount": sample_matches,
                 "observedCount": observed, "isMultiSeedCalibrated": True,
-                "measurementNoteZh": f"{match_size} 标准游牧 {sample_matches} 局（{observed} 个有效落城样本）4×4 TC 边缘直线下界与 8 邻接加权可通行路径实测。",
                 "directions": [], "quantiles": straight_q, "manifestSummary": manifest_summary,
             },
             "detourRatio": detour_q,
@@ -153,12 +152,9 @@ def build_nomad_model(match_size: str, report: dict[str, Any], manifest_slice: d
 
     checked_at = str(report["generatedAt"])
     rms_ver = f"DE Update {TARGET_BUILD} / Nomad.rms v2.1"
-    rmb = report.get("revealMapBreakdown") or {}
-    reveal_modes = [m for m, k in (("normal", "normalMatchCount"), ("explored", "exploredMatchCount")) if int(rmb.get(k) or 0) > 0] or ["normal"]
     manifest_summary: dict[str, Any] = {
         "build": TARGET_BUILD, "leaderboardSources": list(report["leaderboardSources"]),
         "ratingBands": list(manifest_slice.get("ratingBands") or report.get("ratingBandsQueried") or ["any"]),
-        "analyzedAt": checked_at, "revealMapModes": reveal_modes,
         "noteZh": f"标准游牧 {match_size} {sample_count} 局 DE {TARGET_BUILD} 官方排位录像实测（实测网格 {expected_grid}×{expected_grid} 格）。",
     }
 
@@ -230,22 +226,14 @@ def build_nomad_model(match_size: str, report: dict[str, Any], manifest_slice: d
         "rmsAnchor": {
             "scriptFile": "gamedata_x2/Nomad.rms", "scriptVersion": "v2.1",
             "sha256": "e4e976d8b91b281507773b5c33c7ec2e5be9128c172813ab9aa73bde88a9e067",
-            "steamAppId": 813780, "steamBuildId": 26272505, "mapDepotId": 1039814, "mapManifestId": "4831502727676048978",
-            "dataDepotId": 1022227, "dataManifestId": "1780188553367886446", "includes": list(NOMAD_RMS_INCLUDES),
-            "publicNotes": f"Steam 正式版标准游牧脚本 v2.1（环海陆岛，{match_size} {preset_zh} 实测网格 {expected_grid}×{expected_grid} 格）；仅记录公开生成约束与官方排位录像实测统计，不含版权源码。",
+            "includes": list(NOMAD_RMS_INCLUDES),
         },
         "topology": {
             "widthTiles": width, "heightTiles": width,
-            "dimensionsProvenance": _prov("rms_script_bound", rms_ver, "Nomad.rms:12; includes/scaling.inc", "tiles", f"{rms_cond} 排位尺寸与 1.05 倍率", f"排位名义尺寸 {width}×{width} 格，Nomad.rms 设 MAPSCALE_MODIFIER 1.05，对局实际网格为 {expected_grid}×{expected_grid} 格。"),
             "hasWater": True,
-            "waterProvenance": _prov("rms_script_bound", rms_ver, "Nomad.rms; includes/water_preset.inc; includes/neritic.inc", "boolean", f"{rms_cond} 环海陆岛", "标准游牧为环海陆岛形态，主岛四周环绕可建船坞的外环海域并生成深海鱼与岸鱼（含箱龟）。"),
             "enclosedKind": "water_separated", "wallThicknessTiles": 0,
-            "wallThicknessProvenance": _prov("rms_script_bound", rms_ver, "Nomad.rms", "tiles", f"{rms_cond} 无预置石墙", "标准游牧开局不生成预置石墙或城门，墙厚为 0 格。"),
-            "scriptWallRadiusTiles": {"value": 0, "isWalkableDistance": False, "provenance": _prov("rms_script_bound", rms_ver, "Nomad.rms", "tiles", f"{rms_cond} 无预置围墙", "标准游牧无预置围墙，脚本墙半径参数为 0 格。")},
+            "scriptWallRadiusTiles": {"value": 0, "provenance": _prov("rms_script_bound", rms_ver, "Nomad.rms", "tiles", f"{rms_cond} 无预置围墙", "标准游牧无预置围墙，脚本墙半径参数为 0 格。")},
             "backForestCuttable": False,
-            "backForestCuttableProvenance": _prov("rms_script_bound", rms_ver, "Nomad.rms", "boolean", f"{rms_cond} 环海陆岛", "标准游牧主岛外缘为环海海岸线，不存在竞技场/黑森林式封闭背林。"),
-            "wallForestClosureRatio": _unknown_field("value", "ratio", match_size, preset_zh, "标准游牧无预置石墙或封闭背林，闭合比例不适用。"),
-            "gatePlacement": _unknown_field("value", "enum", match_size, preset_zh, "标准游牧无预置城门，门向不适用。"),
             "backForestCutDepthTiles": _unknown_field("range", "tiles", match_size, preset_zh, "标准游牧无封闭背林通道，背林切树深度不适用。"),
         },
         "startingAssets": {
@@ -254,23 +242,21 @@ def build_nomad_model(match_size: str, report: dict[str, Any], manifest_slice: d
             "provenance": _prov("rms_script_bound", rms_ver, "Nomad.rms; includes/villagers.inc", "entities", f"{rms_cond} 0-TC 散民开局", "标准游牧单家开局为 0 座城镇中心、3 名随机分散村民、0 名斥候，无预置石墙与城门（不含单文明特例）。"),
         },
         "buildingFootprints": {
-            "109": {"widthTiles": 4, "heightTiles": 4, "rangeMeasuredFrom": "edge", "provenance": _prov("dat_fixed", f"DE Update {TARGET_BUILD}", "empires2_x2_p1.dat:building:109", "tiles", "城镇中心（109）标准占地", "城镇中心占地 4×4 格，落城间距自建筑边缘起算。")},
-            "45": {"widthTiles": 3, "heightTiles": 3, "rangeMeasuredFrom": "edge", "provenance": _prov("dat_fixed", f"DE Update {TARGET_BUILD}", "empires2_x2_p1.dat:building:45", "tiles", "船坞（45）标准占地", "船坞占地 3×3 格，水上捕鱼距自船坞边缘起算。")},
+            "109": {"widthTiles": 4, "heightTiles": 4, "provenance": _prov("dat_fixed", f"DE Update {TARGET_BUILD}", "empires2_x2_p1.dat:building:109", "tiles", "城镇中心（109）标准占地", "城镇中心占地 4×4 格，落城间距自建筑边缘起算。")},
+            "45": {"widthTiles": 3, "heightTiles": 3, "provenance": _prov("dat_fixed", f"DE Update {TARGET_BUILD}", "empires2_x2_p1.dat:building:45", "tiles", "船坞（45）标准占地", "船坞占地 3×3 格，水上捕鱼距自船坞边缘起算。")},
         },
         "zones": {
             "inside": {
                 "naturalFood": natural_food,
                 "gold": mine_block(66, 800, gold_prov),
                 "stone": mine_block(102, 350, stone_prov),
-                "wood": {"hasStragglerTrees": True, "hasBackForest": False, "woodTotal": _unknown_field("value", "wood", match_size, preset_zh, "主岛森林与散树随随机种子变化，不硬编码固定全岛木量。")},
+                "wood": {"hasStragglerTrees": True, "hasBackForest": False},
             },
             "outsideNear": {"gold": mine_block(66, 800, gold_prov), "stone": mine_block(102, 350, stone_prov), "hasOuterForest": False},
             "center": {
                 "relicCount": spec["relicCount"], "relicMinDistanceFromPlayerTiles": 0,
                 "relicTempMinSpacingTiles": round(24 * spec["scaleFactor"], 2), "relicMinEdgeDistanceTiles": round(6 * spec["scaleFactor"], 2),
-                "relicProvenance": _prov("rms_script_bound", rms_ver, "Nomad.rms:1941-1944; includes/relics.inc:13-62", "relics", f"{rms_cond} 无约束圣物生成规则", f"Nomad.rms 启用 RELIC_TYPE_UNRESTRICTED 与 RELIC_DISTANCE 0，{preset_zh} 脚本目标为全岛 {spec['relicCount']} 件圣物，多局实刷分位见游牧全岛实测账本。"),
                 "relicPlacementNote": f"全岛按脚本目标生成 {spec['relicCount']} 件圣物，无固定距出生点下限，同批临时间距随地图倍率缩放。",
-                "hasNeutralExpansionMines": True,
                 "neutralMinesNote": "全岛金矿与石矿按陆岛离散分布生成，人均金石格数随规模变化并由多局官方录像实测统计。",
             },
         },

@@ -491,8 +491,93 @@ def tech_data(data, hosts):
                      for name, civ in data['civs'].items()}}
 
 
+UNIT_ZERO_DEFAULTS = (
+    'attack', 'meleeAttack', 'reload', 'capacity', 'firepower', 'total', 'max',
+    'secondaryAttack', 'garrisonType', 'sizeClass', 'trait', 'combatAbility',
+    'chargeType', 'chargeEvent', 'maxCharge', 'rechargeRate', 'specialAbility', 'food',
+)
+UNIT_NEG1_DEFAULTS = ('projectile', 'secondaryProjectile', 'chargeProjectile')
+UNIT_LIST_DEFAULTS = ('garrisonTasks', 'specialTasks', 'trainLocations')
+UNIT_SCALAR_DEFAULTS = {**{k: 0 for k in UNIT_ZERO_DEFAULTS}, **{k: -1 for k in UNIT_NEG1_DEFAULTS}}
+
+
+def _slim_rule(rule, *, omit_id=False):
+    out = {}
+    for field, value in rule.items():
+        if omit_id and field == 'id':
+            continue
+        if field == 'requires' and value == []:
+            continue
+        if field == 'count' and value == 0:
+            continue
+        if field == 'effects' and value == []:
+            continue
+        if field == 'trainingLocations' and value == []:
+            continue
+        out[field] = value
+    return out
+
+
+def _hydrate_rule(rule, key_id=None):
+    rid = rule.get('id', key_id)
+    out = {
+        'id': rid,
+        'requires': list(rule.get('requires', ())),
+        'count': rule.get('count', 0),
+        'effects': list(rule.get('effects', ())),
+    }
+    if 'trainingLocations' in rule:
+        out['trainingLocations'] = list(rule['trainingLocations'])
+    elif rid is not None and rid >= 0:
+        out['trainingLocations'] = []
+    return out
+
+
+def hydrate_general_data(data):
+    """Restore omitted sparse defaults and keyed IDs on garrison_general.json."""
+    result = dict(data)
+    if 'units' in data:
+        units = {}
+        for key, unit in data['units'].items():
+            full = {'id': unit.get('id', int(key))}
+            for field in ('class', 'type', 'en', 'zh'):
+                if field in unit:
+                    full[field] = unit[field]
+            for field, default in UNIT_SCALAR_DEFAULTS.items():
+                full[field] = unit.get(field, default)
+            if 'catalog' in unit:
+                full['catalog'] = unit['catalog']
+            for field in UNIT_LIST_DEFAULTS:
+                full[field] = list(unit.get(field, ()))
+            units[key] = full
+        result['units'] = units
+    if 'buildings' in data:
+        result['buildings'] = {
+            key: {**b, 'produces': list(b.get('produces', ()))}
+            for key, b in data['buildings'].items()
+        }
+    if 'techs' in data:
+        result['techs'] = {key: _hydrate_rule(rule, int(key)) for key, rule in data['techs'].items()}
+    if 'ageRules' in data:
+        result['ageRules'] = {key: _hydrate_rule(rule, int(key)) for key, rule in data['ageRules'].items()}
+    if 'conditional' in data:
+        result['conditional'] = [_hydrate_rule(rule) for rule in data['conditional']]
+    if 'civs' in data:
+        result['civs'] = {
+            name: {
+                'automatic': [_hydrate_rule(rule) for rule in civ['automatic']],
+                'free': list(civ.get('free', ())),
+                'startingScoutId': civ['startingScoutId'],
+                'disabled': list(civ['disabled']),
+                'baseOverrides': dict(civ.get('baseOverrides', {})),
+            }
+            for name, civ in data['civs'].items()
+        }
+    return result
+
+
 def general_data(data):
-    """Omit only catalog fallbacks and upgrade indexes available elsewhere."""
+    """Omit catalog fallbacks, upgrade indexes, redundant keyed IDs, and sparse defaults."""
     catalog = {str(unit['id']): {field: unit.get(field) for field in ('age', 'pic', 'civs')}
                for name in ('units', 'buildings')
                for unit in json.loads((ROOT / ('data/game/%s.json' % name)).read_text())}
@@ -501,8 +586,48 @@ def general_data(data):
     for key, unit in data['units'].items():
         fallback = unit.get('catalog')
         redundant = fallback == catalog.get(key) or fallback == {'age': 1, 'pic': None, 'civs': []}
-        result['units'][key] = {field: value for field, value in unit.items()
-                                if field != 'catalog' or not redundant}
+        slim_unit = {}
+        for field, value in unit.items():
+            if field == 'id' and value == int(key):
+                continue
+            if field == 'catalog' and redundant:
+                continue
+            if field in UNIT_SCALAR_DEFAULTS and value == UNIT_SCALAR_DEFAULTS[field]:
+                continue
+            if field in UNIT_LIST_DEFAULTS and value == []:
+                continue
+            slim_unit[field] = value
+        result['units'][key] = slim_unit
+    if 'buildings' in data:
+        result['buildings'] = {
+            key: {field: value for field, value in b.items() if not (field == 'produces' and value == [])}
+            for key, b in data['buildings'].items()
+        }
+    if 'techs' in data:
+        result['techs'] = {
+            key: _slim_rule(rule, omit_id=(rule.get('id') == int(key)))
+            for key, rule in data['techs'].items()
+        }
+    if 'ageRules' in data:
+        result['ageRules'] = {
+            key: _slim_rule(rule, omit_id=(rule.get('id') == int(key)))
+            for key, rule in data['ageRules'].items()
+        }
+    if 'conditional' in data:
+        result['conditional'] = [_slim_rule(rule) for rule in data['conditional']]
+    if 'civs' in data:
+        civs = {}
+        for name, civ in data['civs'].items():
+            slim_civ = {'automatic': [_slim_rule(rule) for rule in civ['automatic']]}
+            if civ.get('free'):
+                slim_civ['free'] = civ['free']
+            if 'startingScoutId' in civ:
+                slim_civ['startingScoutId'] = civ['startingScoutId']
+            slim_civ['disabled'] = civ['disabled']
+            if civ.get('baseOverrides'):
+                slim_civ['baseOverrides'] = civ['baseOverrides']
+            civs[name] = slim_civ
+        result['civs'] = civs
     return result
 
 

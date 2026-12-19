@@ -140,12 +140,12 @@ class EcoAndArmyBuildTests(unittest.TestCase):
             'Civs': [{'Name': 'Gaia', 'TechTreeID': -1, 'TeamBonusID': -1, 'Units': du}, {'Name': 'Vietnamese', 'TechTreeID': 1, 'TeamBonusID': 2, 'Units': du}],
             'BuildTech': {'1118': 3},
         }
-        built = army_research_build.build(fake)
+        built = army_research_build.hydrate_data(army_research_build.build(fake))
         self.assertEqual((built['nodes']['0']['name'], built['nodes']['1']['name']), ('启用：蔷琵斥候', None))
         self.assertEqual((built['civs']['Vietnamese']['disabled'], built['civs']['Vietnamese']['enabled']), ([265, 656], [599, 1451]))
         self.assertEqual((built['nodes']['2']['enables'], built['nodes']['3']['enables']), ([], [2550]))
 
-        ar = json.loads((ROOT / 'data/game/army_research.json').read_text(encoding='utf-8'))
+        ar = army_research_build.hydrate_data(json.loads((ROOT / 'data/game/army_research.json').read_text(encoding='utf-8')))
         self.assertEqual((len(ar['nodes']), ar['nodes']['1350']['name']), (1510, '启用：蔷琵斥候'))
         self.assertIn(656, ar['civs']['Vietnamese']['disabled'])
         for civ in ('Incas', 'Mapuche', 'Muisca', 'Tupi'):

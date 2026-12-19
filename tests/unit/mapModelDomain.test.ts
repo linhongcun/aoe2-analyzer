@@ -75,7 +75,7 @@ describe('地图物理领域模型：56 文明权限/斥候/护送、三分区�
     expect(resolveMapStartingAssets(arena, 'Mayans', CORE_CATALOG)).toMatchObject({ startingVillagers: 4, startingResourceDeltas: { food: -50 } });
     expect(resolveMapStartingAssets(arena, 'Huns', CORE_CATALOG)).toMatchObject({ noHousesRequired: true, startingResourceDeltas: { wood: -100 } });
     expect(resolveMapStartingAssets(arena, 'Sicilians', CORE_CATALOG).startingResourceDeltas.stone).toBe(100);
-    expect(getBuildingFootprint(arena, 82)).toMatchObject({ widthTiles: 4, heightTiles: 4, rangeMeasuredFrom: 'edge' });
+    expect(getBuildingFootprint(arena, 82)).toMatchObject({ widthTiles: 4, heightTiles: 4 });
     expect(getBuildingFootprint(arena, 487)).toMatchObject({ widthTiles: 4, heightTiles: 1 });
     expect(getBuildingFootprint(arena, 99999)).toBeNull();
   });

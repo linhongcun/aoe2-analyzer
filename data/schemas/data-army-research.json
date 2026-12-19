@@ -41,7 +41,7 @@
       "propertyNames": { "pattern": "^[0-9]+$" },
       "additionalProperties": {
         "type": "object",
-        "required": ["name", "civ", "requires", "count", "location", "time", "cost", "upgrades", "mods", "enables", "combatUnits"],
+        "required": [],
         "additionalProperties": false,
         "properties": {
           "name": { "type": ["string", "null"] },

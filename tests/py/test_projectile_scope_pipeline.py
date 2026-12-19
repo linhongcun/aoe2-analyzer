@@ -91,7 +91,7 @@ class ProjectileScopePipelineTests(unittest.TestCase):
             'Civs': [{'Name': 'Gaia', 'TechTreeID': -1, 'TeamBonusID': -1, 'Units': du2}, {'Name': 'British', 'TechTreeID': -1, 'TeamBonusID': -1, 'Units': du2}],
             'BuildTech': {},
         }
-        nodes = army_research_build.build(fake)['nodes']
+        nodes = army_research_build.hydrate_data(army_research_build.build(fake))['nodes']
         self.assertEqual((nodes['0']['combatUnits'], nodes['0']['chargeOnlyCombatUnits']), ([1948, 2705, 2706], [2706]))
         self.assertEqual((nodes['1']['combatUnits'], nodes['1']['populationUnits']), ([], [83, 125]))
 
