@@ -1,12 +1,8 @@
 /**
- * v0.29.0 验收（#329）C 组：#322 纯重构金标准。Kent 写；从 test/v0290-acceptance@3e181f1 的 v0290-C.test.ts 搬入。
- * #328 已并入 main（tests/unit/v0290-328.test.ts）。
- * 期望值在 main @ bb2235a（v0.28.0 发布提交）上一次性录下，存在 fixtures/v0290-322-golden.json，
- * #1046 审计：#864/#871 已批准改用 .dat 原始乘数，6048 行中仅 126 行变化（德罗毗荼24、哥特6、印加38、高丽40、玛雅6、维京12），
- * 全部采集速率及其余5922行不变；逐行核过原始乘数、取整、村民秒和派出数后更新，详见 #1046 软件开发记录。
- * #1473 审计：亚美尼亚骡车科技效率 +40% 正式纳入 SOURCED，仅亚美尼亚 age 2–4 对应 96 行更新，其余 55 文明全部零漂移。
- * #1486 审计：gatherModel 默认采集口径接入文明科技树禁用（221/182/279 共 45 国）与勃艮第提前一时代，仅 46 国对应时代行更新，其余 10 国全部零漂移。
- * 录制命令：V0290_RECORD=1 npx vitest run tests/unit/v0290-322.test.ts
+ * 真实成本与 PK 派出数量 6,048 行已审计金标准全量对照（原 v0290-322 迁入成本领域套件，Issue 2391）。
+ * 覆盖 56 文明 × 4 时代 ×（26 代表单位 + 1 组采集速率），复核折后价、未取整折后价、单单位村民秒、
+ * 等采集时间派出数、等资源派出数及原始 .dat 乘数独立抽查。
+ * 重新录制命令：REAL_COST_GOLDEN_RECORD=1 npx vitest run tests/unit/realCostGolden.test.ts
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +12,6 @@ import { countForBudget } from '../../src/domain/duel';
 import { countForTime, gatherModel, realCost } from '../../src/domain/realCost';
 import { units } from './helpers';
 
-// ---------- #322 ----------
 const FIXTURE = 'data/fixtures/unit/fixtures/v0290-322-golden.json';
 /** 覆盖：步兵 / 弓 / 骑 / 攻城 / 僧侣 / 海军 / 村民，含文明费用折扣和采集加成会作用到的单位 */
 const UNIT_IDS = [83, 74, 4, 7, 93, 448, 38, 329, 279, 39, 553, 280, 125, 5, 6, 492, 569, 474, 1258, 331, 542, 36, 21, 1795, 13, 527];
@@ -28,8 +23,9 @@ const TIME = [
   [200, 60],
 ] as const;
 const BUDGET = [100, 1000, 3000, 10000];
-/** 单位行 [折后价, 未取整折后价, 单个总村民秒, 等采集时间派出数量×5, 等资源派出数量×4]；另有 `rate|文明|时代` 行记采集速率（每种资源村民秒 = 价格 ÷ 速率） */
+/** 单位行 [折后价, 未取整折后价, 单个总村民秒, 等采集时间派出数量×5, 等资源派出数量×4]；另有 `rate|文明|时代` 行记采集速率 */
 type Row = unknown[];
+
 function compute(): Record<string, Row> {
   const out: Record<string, Row> = {};
   for (const c of civsRaw as { en: string }[]) {
@@ -44,7 +40,7 @@ function compute(): Record<string, Row> {
           d.cost,
           d.exact,
           rc.total,
-          // 与旧金标准口径一致（#1368 起 countForBudget 不再钳制为至少 1，此处仅核对正数换算未漂移）
+          // 与既有金标准口径一致（Issue 1368 起 countForBudget 不再钳制为至少 1，此处核对正数换算未漂移）
           TIME.map(([v, m]) => Math.max(1, countForTime(rc.total, v, m))),
           BUDGET.map((b) => Math.max(1, countForBudget(d.cost, b) ?? 0)),
         ];
@@ -54,21 +50,23 @@ function compute(): Record<string, Row> {
   return out;
 }
 
-describe('#322 真实成本与 PK 派出数量金标准（bb2235a，#864 原始乘数审计更新）', () => {
+describe('真实成本与 PK 派出数量 6,048 行金标准对照', () => {
   const got = compute();
-  if (process.env.V0290_RECORD) writeFileSync(FIXTURE, JSON.stringify(got) + '\n');
+  if (process.env.REAL_COST_GOLDEN_RECORD) writeFileSync(FIXTURE, JSON.stringify(got) + '\n');
   const want = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, Row>;
+
   it('用例清单一致（全部文明 × 26 单位 × 4 时代，另加每文明每时代的采集速率）', () => {
     expect(Object.keys(got).sort()).toEqual(Object.keys(want).sort());
     expect(Object.keys(want)).toHaveLength((civsRaw as unknown[]).length * (UNIT_IDS.length + 1) * 4);
   });
-  it('每组的折后价、采集时间和派出数量与已审计金标准完全一致', () => {
+
+  it('每组的折后价、未取整折后价、采集时间和派出数量与已审计金标准完全一致', () => {
     const diff = Object.keys(want).filter((k) => JSON.stringify(got[k]) !== JSON.stringify(want[k]));
     expect(diff.slice(0, 20), `${diff.length} 组不一致`).toEqual([]);
   });
-  it('realCostOf（无论在 shared/ui 还是挪到 domain）与 gatherModel + realCost 结果相同', async () => {
+
+  it('realCostOf 唯一实现与 gatherModel + realCost 结果相同', () => {
     const mods = import.meta.glob(['../../src/domain/**/*.ts', '../../src/shared/ui/RealCost.tsx'], { eager: true }) as Record<string, Record<string, unknown>>;
-    // 同一函数从两处导出（重导出）算一个
     const fns = [
       ...new Set(
         Object.values(mods)
@@ -86,11 +84,10 @@ describe('#322 真实成本与 PK 派出数量金标准（bb2235a，#864 原始�
   });
 });
 
-// 金标准抽查不调用计算函数：固定目录基价 × 已审核 .dat 原始乘数，不再用文字百分比代替乘数。
-describe('#322 金标准抽查对照公开数据', () => {
+// 独立抽查不调用计算函数：固定目录基价 × 已审核 .dat 原始乘数
+describe('真实成本金标准抽查对照公开 .dat 乘数', () => {
   const want = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, Row>;
   it.each([
-    // [key, 期望 exact, 依据]
     ['74|Goths|4', { Food: 50 * 0.700367, Gold: 20 * 0.700367 }, '民兵 50 食 20 金；哥特帝王 .dat 原始乘数 0.700367，显示仍为35食14金'],
     ['280|Dravidians|3', { Gold: 135, Wood: 160 * 0.666667 }, '德罗毗荼攻城器木材原始乘数 0.666667'],
     ['6|Incas|3', { Food: 25 * 0.748425, Wood: 35 }, '印加城堡时代军事单位食物原始乘数 0.748425'],

@@ -22,7 +22,6 @@ describe('#442 bounded source-presentation CI plan', () => {
       expect(plan.unit).toContain(`tests/unit/${name}.test.ts`);
     }
     expect(plan.unit).toContain('tests/unit/buildOrders.test.ts');
-    expect(plan.unit).toContain('tests/unit/v0300-335.test.ts');
     expect(plan.e2e).toContain('tests/e2e/sourcePresentation442.spec.ts');
   });
 
