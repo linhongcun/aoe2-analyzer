@@ -1,156 +1,219 @@
 /**
- * Consolidated search, pinyin & build-order aliases, pageRegistry/route retirement & suggestions,
- * simRoute/sharePage URLs, cross-deploy chunk recovery, platform, qtyStepper & AgePicker tests
- * (#36 / #162 / #286 / #287 / #290 / #291 / #549 / #601 / #891 / #1281 / #1753 / #1771 / #1772 / #1942).
+ * Consolidated search, pinyin & build-order aliases, home storefront, pageRegistry/route retirement & suggestions,
+ * simRoute/sharePage URLs, cross-deploy chunk recovery, platform, qtyStepper & AgePicker tests.
  */
-import { existsSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 import {
-  CHUNK_RELOAD_STORAGE_KEY,
-  CHUNK_RELOAD_WINDOW_MS,
-  clearChunkReloadMarker,
-  decideChunkReload,
-  extractEntryModuleScriptSrc,
-  formatErrorDetail,
-  isChunkLoadError,
-  isCrossDeployEntryHtml,
-  normalizeEntryScriptUrl,
-  normalizeHashPath,
-  readChunkReloadState,
-  type ReloadStorageLike,
+  CHUNK_RELOAD_STORAGE_KEY, CHUNK_RELOAD_WINDOW_MS, clearChunkReloadMarker, decideChunkReload,
+  extractEntryModuleScriptSrc, formatErrorDetail, isChunkLoadError, isCrossDeployEntryHtml,
+  normalizeEntryScriptUrl, normalizeHashPath, readChunkReloadState, type ReloadStorageLike,
 } from '../../src/domain/chunkRecovery';
 import { isApplePlatform, searchShortcutLabel } from '../../src/domain/platform';
 import { canStepQuantity, parseStrictDecimal, stepQuantity } from '../../src/domain/qtyStepper';
 import { suggestRoutes } from '../../src/domain/routeSuggestions';
-import {
-  BONUS_INLINE_LIMIT,
-  norm,
-  PY_RESERVE,
-  score,
-  search,
-  searchGrouped,
-  SIEGE_SEARCH_RAM_UNIT_ID,
-  TIER,
-  type SearchItem,
-} from '../../src/domain/search';
-import { canonicalMetaKey, pageKey, sharePageUrl } from '../../src/domain/sharePage';
+import { BONUS_INLINE_LIMIT, norm, PY_RESERVE, score, search, searchGrouped, SIEGE_SEARCH_RAM_UNIT_ID, TIER, type SearchItem } from '../../src/domain/search';
+import { canonicalMetaKey, PAGE_META, pageKey, sharePageUrl } from '../../src/domain/sharePage';
 import { decideSimCanonical, parseUnitPath, routeWithQueryCiv, unitHashLocation, unitPath } from '../../src/domain/simRoute';
-import { hasEntryPlacement, LAZY_COMPONENTS, PAGES, SECTION_GROUPS } from '../../src/shared/nav/pageRegistry';
-import { ALL, HOME_GROUPS, navPlacement } from '../../src/shared/nav/sections';
+import Home from '../../src/features/home/components/Home';
+import { heroStats } from '../../src/features/home/heroStats';
+import { hasEntryPlacement, LAZY_COMPONENTS, PAGES, PLACEMENT_ALLOWLIST, SECTION_GROUPS } from '../../src/shared/nav/pageRegistry';
+import { ALL, HOME_GROUPS, HOME_QUICK_SECTIONS, navPlacement, sectionOf, WIKI, WIKI_MENU_SECTIONS } from '../../src/shared/nav/sections';
 import { buildAgeOptions } from '../../src/shared/ui/AgePicker';
-import { buildFullSearchIndex } from './searchTestIndex';
 import {
-  installPreloadErrorRecovery,
-  isMarkedPreloadError,
-  markPreloadError,
-  probeCrossDeployEntry,
-  tryRecoverCrossDeployChunkError,
+  installPreloadErrorRecovery, isMarkedPreloadError, markPreloadError,
+  probeCrossDeployEntry, tryRecoverCrossDeployChunkError,
 } from '../../src/shared/utils/chunkRecoveryBrowser';
+import { DATA_SOURCES } from '../../src/shared/utils/dataInfo';
+import { buildFullSearchIndex } from './searchTestIndex';
 
-function memStorage(): ReloadStorageLike {
+const memStorage = (): ReloadStorageLike => {
   const m = new Map<string, string>();
-  return {
-    getItem: (k) => m.get(k) ?? null,
-    setItem: (k, v) => m.set(k, v),
-    removeItem: (k) => m.delete(k),
-  };
-}
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+};
+const renderHome = (searchStr = '') => renderToStaticMarkup(createElement(StaticRouter, { location: { pathname: '/', search: searchStr } }, createElement(Home)));
+const allow = new Set<string>(PLACEMENT_ALLOWLIST);
+const isGeneratedPath = (path: string) => /^\/(unit|tech|building|civ|tree)\//.test(path);
 
-describe('Search scoring, pinyin, aliases & route registry / retirement (#36 / #162 / #290 / #891 / #1753 / #1771 / #1772)', () => {
+describe('Search scoring, pinyin, aliases & route registry / retirement', () => {
   it('enforces search tier ranking, build aliases, active/retired routes & URL canonicalizers', () => {
     const sample: SearchItem[] = [
       { kind: 'unit', id: '569', zh: '游侠', en: 'Paladin', href: '/unit/569', sub: '', py: 'youxia', pyi: 'yx', aliases: ['圣骑士'] },
       { kind: 'unit', id: '38', zh: '骑士', en: 'Knight', href: '/unit/38', sub: '', py: 'qishi', pyi: 'qs' },
       { kind: 'page', id: 'sandbox', zh: '沙盘', en: 'Sandbox', href: '/sandbox', sub: '', aliases: ['开局流程', '推演'] },
     ];
-    expect([norm('  Paladin '), TIER.exact > TIER.alias]).toEqual(['paladin', true]);
-    expect(score(sample[0]!, '游侠')).toBeGreaterThan(score(sample[0]!, 'yx'));
-    expect(search(sample, '圣骑士')[0]?.id).toBe('569');
-    expect(search(sample, 'yx')[0]?.id).toBe('569');
+    expect([norm('  Paladin '), TIER.exact > TIER.alias, score(sample[0]!, '游侠') > score(sample[0]!, 'yx'), search(sample, '圣骑士')[0]?.id, search(sample, 'yx')[0]?.id]).toEqual([
+      'paladin', true, true, '569', '569',
+    ]);
     expect(PAGES.find((p) => p.key === 'sandbox')?.searchAliases).toEqual(expect.arrayContaining(['开局流程', '推演']));
 
-    // Registry invariants & retired routes removed from registry (#891 / #1753 / #1771 / #1772 / Issue 2395)
-    for (const key of ['events', 'players', 'player-detail']) {
-      expect(PAGES.find((p) => p.key === key), key).toBeUndefined();
-    }
+    for (const key of ['events', 'players', 'player-detail']) expect(PAGES.find((p) => p.key === key), key).toBeUndefined();
     expect([...LAZY_COMPONENTS]).not.toContain('Events');
     expect([...LAZY_COMPONENTS]).not.toContain('TeamBonuses');
-    expect([
-      LAZY_COMPONENTS.length > 5,
-      SECTION_GROUPS.length > 0,
-      ALL.length > 0,
-      HOME_GROUPS.length > 0,
-      hasEntryPlacement(PAGES[0]!),
-      navPlacement('/civs') !== null,
-    ]).toEqual([true, true, true, true, true, true]);
+    expect([LAZY_COMPONENTS.length > 5, SECTION_GROUPS.length > 0, ALL.length > 0, HOME_GROUPS.length > 0, hasEntryPlacement(PAGES[0]!), navPlacement('/civs') !== null]).toEqual([
+      true, true, true, true, true, true,
+    ]);
     expect(suggestRoutes('/civz', PAGES.map((p) => ({ path: p.path, label: p.label ?? p.key }))).length).toBeGreaterThan(0);
 
-    // pageMeta & simRoute canonical helpers
     expect([
-      pageKey('/unit/569', '?civ=Franks'),
-      canonicalMetaKey('/unit/:id', '/unit/569', ''),
+      pageKey('/unit/569', '?civ=Franks'), canonicalMetaKey('/unit/:id', '/unit/569', ''),
       sharePageUrl('/unit/569', '?civ=Franks', 'https://example.test/aoe2/'),
-      pageKey('/formations', '?civ=Armenians'),
-      canonicalMetaKey('/formations', '/formations', '?civ=Armenians'),
+      pageKey('/formations', '?civ=Armenians'), canonicalMetaKey('/formations', '/formations', '?civ=Armenians'),
       sharePageUrl('/formations', '?civ=Armenians&route=armenians-composite-bowman-infantry', 'https://example.test/aoe2/'),
     ]).toEqual([
-      '/unit/569',
-      '/unit/569',
-      'https://example.test/aoe2/unit/569/?civ=Franks',
-      '/formations',
-      '/formations',
-      'https://example.test/aoe2/formations/?civ=Armenians&route=armenians-composite-bowman-infantry',
+      '/unit/569', '/unit/569', 'https://example.test/aoe2/unit/569/?civ=Franks',
+      '/formations', '/formations', 'https://example.test/aoe2/formations/?civ=Armenians&route=armenians-composite-bowman-infantry',
     ]);
     const r = parseUnitPath(unitPath(569, 'Franks', 4, [435]))!;
-    expect(routeWithQueryCiv(r, 'Britons', ['Franks', 'Britons']).civ).toBe('Franks');
-    expect(unitHashLocation('#/unit/569?civ=Franks')).toEqual({ pathname: '/unit/569', search: '?civ=Franks' });
-    expect(decideSimCanonical('/unit/569/Franks/4/435', r, { civ: 'Franks', age: 4, ids: [435] }).kind).toBe('keep');
+    expect([
+      routeWithQueryCiv(r, 'Britons', ['Franks', 'Britons']).civ,
+      unitHashLocation('#/unit/569?civ=Franks'),
+      decideSimCanonical('/unit/569/Franks/4/435', r, { civ: 'Franks', age: 4, ids: [435] }).kind,
+    ]).toEqual(['Franks', { pathname: '/unit/569', search: '?civ=Franks' }, 'keep']);
   });
 });
 
-describe('Grouped global search: unique groups, dynamic order, primary priority & bonusMore (#2057)', () => {
+describe('页面登记表单一真源与退役路由清理', () => {
+  it('每条登记都有路由且路由表只从登记表生成，懒加载组件与登记表一一对应', () => {
+    const routes = readFileSync('src/app/routes.tsx', 'utf8');
+    const paths = PAGES.map((page) => page.path);
+    expect([new Set(paths).size, paths.every((p) => !p.includes('?'))]).toEqual([paths.length, true]);
+    expect(PAGES.find((page) => page.key === 'civs')).toMatchObject({ path: '/civs' });
+    expect(PAGES.find((page) => page.key === 'civs')).not.toHaveProperty('navTo');
+    expect([routes.includes('PAGE_REGISTRY.map'), routes.includes('path="*"'), /path="\/[a-z]/.test(routes)]).toEqual([true, true, false]);
+    for (const page of PAGES) expect(page.component || page.redirectTo || page.redirectCivTree, page.key).toBeTruthy();
+
+    const binding = readFileSync('src/app/pageRegistry.tsx', 'utf8');
+    const used = new Set(PAGES.flatMap((page) => (page.component && page.component !== 'Home' ? [page.component] : [])));
+    expect([...used].sort()).toEqual([...LAZY_COMPONENTS].sort());
+    for (const id of LAZY_COMPONENTS) expect(binding, id).toContain(`${id}: lazy(`);
+    expect(binding).toContain("component === 'Home'");
+  });
+
+  it('退役重定向（/dlc、/compare、/content-guide）、入口位置允许清单与静态元数据一一对应', () => {
+    const dlc = PAGES.find((page) => page.key === 'dlc')!;
+    expect(dlc).toMatchObject({ path: '/dlc', kind: 'redirect', redirectTo: '/civs', entry: 'none' });
+    expect([dlc.component, dlc.lane, dlc.metaTitle, dlc.redirectKeepSearch, PAGES.find((p) => p.key === 'content-guide')]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    const compare = PAGES.find((page) => page.key === 'compare')!;
+    expect(compare).toMatchObject({ path: '/compare', kind: 'redirect', redirectTo: '/', entry: 'none' });
+    expect([compare.component, compare.lane, compare.metaTitle, compare.metaDescription, compare.redirectKeepSearch, compare.aliases, compare.searchAliases, PAGE_META['/compare']]).toEqual(
+      Array(8).fill(undefined),
+    );
+    for (const removed of ['DlcView', 'ContentGuide', 'Compare']) expect(LAZY_COMPONENTS).not.toContain(removed);
+
+    expect([...PLACEMENT_ALLOWLIST]).toEqual(['about-data']);
+    for (const page of PAGES) if (!allow.has(page.key)) expect(hasEntryPlacement(page), `${page.key} 缺少入口或 entry: 'none' 的原因`).toBe(true);
+    const about = PAGES.find((page) => page.key === 'about-data');
+    expect([about?.lane, about?.entry !== 'none', sectionOf('/about-data')]).toEqual([undefined, true, undefined]);
+
+    const declared = PAGES.filter((page) => page.metaTitle);
+    for (const page of declared) {
+      expect([PAGE_META[page.path]?.title, PAGE_META[page.path]?.description], page.path).toEqual([page.metaTitle, page.metaDescription]);
+    }
+    const declaredPaths = new Set(declared.map((page) => page.path));
+    for (const path of Object.keys(PAGE_META)) if (!isGeneratedPath(path)) expect(declaredPaths.has(path), path).toBe(true);
+
+    const script = readFileSync('scripts/page_metadata.mjs', 'utf8');
+    expect([script.includes('pageRegistry.ts'), script.includes("'/market':")]).toEqual([true, false]);
+    expect(PAGES.find((page) => page.key === 'builds-redirect')).toMatchObject({ path: '/builds', kind: 'redirect', redirectTo: '/sandbox', redirectKeepSearch: true, entry: 'none' });
+    expect([
+      PAGE_META['/builds'], Object.keys(PAGE_META).some((p) => p.startsWith('/sandbox/')),
+      PAGES.filter((p) => p.path.startsWith('/patches')), PAGE_META['/patches'], Object.keys(PAGE_META).some((p) => p.startsWith('/patches/')),
+    ]).toEqual([undefined, false, [], undefined, false]);
+    for (const path of ['/matchup', '/matchup/scouting', '/matchup/mixed-army', '/matchup/castle-defense', '/scouting', '/mixed-army', '/castle-defense']) {
+      expect([PAGES.find((p) => p.path === path), PAGE_META[path]], path).toEqual([undefined, undefined]);
+    }
+  });
+
+  it('首页从分组派生，不手写页面 key 数组，且导航/百科分组与快捷入口一致', () => {
+    const homeSrc = readFileSync('src/features/home/components/Home.tsx', 'utf8');
+    expect([homeSrc.includes('HOME_GROUPS.map'), homeSrc.includes('HOME_QUICK_SECTIONS.filter'), homeSrc.includes('quickSections.map')]).toEqual([true, true, true]);
+    expect(homeSrc).not.toMatch(/\[(?:\s*'[/a-z0-9-]+'\s*,){2,}\s*'[/a-z0-9-]+'\s*\]/);
+    expect(HOME_QUICK_SECTIONS.map((s) => s.key)).toEqual(['formations', 'production']);
+    expect(HOME_GROUPS.find((g) => g.key === 'economy')!.sections.map((s) => s.path)).toEqual(expect.arrayContaining(['/market', '/eco-payoff']));
+    expect(WIKI.filter((s) => !s.hideNav).map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);
+    expect(WIKI_MENU_SECTIONS.map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
+  });
+});
+
+describe('首页门面与 heroStats 纯函数', () => {
+  it('目录保留全部在役入口且零退役入口，Hero、百科六格、沙盘/PK 与快捷入口完整渲染', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let html: string;
+    try {
+      html = renderHome();
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+    const pages = PAGES.filter((page) => page.kind === 'page' && page.lane && page.status !== 'planned' && !page.path.includes(':'));
+    for (const page of pages) expect(html, page.path).toContain(`href="${page.path}"`);
+    for (const retired of ['/compare', '/matchup', '/team-bonuses', '/trade-income', '/team-fit', '/team-plan', '/ladder', '/match-review', '/campaigns']) {
+      expect(html).not.toContain(`href="${retired}"`);
+    }
+    expect([
+      html.match(/class="home-group"/g)?.length,
+      HOME_GROUPS.flatMap((g) => g.sections).length,
+      html.match(/class="home-card"/g)?.length,
+      html.match(/class="home-bento-card /g)?.length,
+      html.match(/class="home-quick-card"/g)?.length,
+    ]).toEqual([3, pages.length, pages.length, 3, 2]);
+    for (const group of HOME_GROUPS) {
+      for (const frag of [`data-group="${group.key}"`, `aria-labelledby="home-${group.key}"`, `<h3 class="home-group-title" id="home-${group.key}">${group.title}</h3>`]) {
+        expect(html).toContain(frag);
+      }
+    }
+    for (const expected of [
+      'data-testid="home-catalog"', '<h2 id="home-catalog-title">全部工具与资料</h2>',
+      '<h1 id="site-title">帝国时代 II <span class="home-title-accent">分析器</span></h1>',
+      `DE ${DATA_SOURCES.patch.build}`, DATA_SOURCES.patch.date, ' · 数据来源',
+      'class="home-search-bar"', '搜索文明、单位、科技、建筑、加成或工具',
+      '探索百科', '按类别查资料，也可直接搜索名称。',
+      'data-k="sandbox"', '<h2>沙盘</h2>', '选择文明和地图，推演开局步骤与经济曲线。',
+      'data-k="duel"', '<h2>单位 PK</h2>', '配置对战双方，比较伤害并查看战斗回放。',
+      '阵容推荐', '生产与费用', '开源共建，数值可追溯。',
+      '这是非官方玩家工具。你可以核对游戏数据版本、来源与补丁变化。', '核对数据来源',
+      ...['蒙古', '游侠', '双刃斧', '箭塔'].map((term) => `data-search-hot="${term}"`),
+      ...['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'].map((key) => `class="home-wiki-tile" data-k="${key}"`),
+      ...HOME_QUICK_SECTIONS.map((s) => `data-k="${s.key}"`),
+    ]) expect(html).toContain(expected);
+    for (const absent of ['home-tabs', 'home-hero.webp', 'home-mast', '雷达评估']) expect(html).not.toContain(absent);
+  });
+
+  it('homeWikiStats 纯函数输出随注入数据联动，且 sg/sgv 历史查询参数单次 replace 清理', () => {
+    expect(heroStats({ civs: 1, units: 2, buildings: 3, techs: 4, maps: 5, bonuses: 6 }).map((item) => [item.key, item.value, item.unit])).toEqual([
+      ['civs', 1, '个文明'], ['units', 2, '个系列'], ['buildings', 3, '种建筑'], ['techs', 4, '项科技'], ['maps', 5, '张标准随机地图'], ['bonuses', 6, '条（含团队）'],
+    ]);
+    expect(renderHome('?sg=v&sgv=1&x=2')).toBe('');
+  });
+});
+
+describe('Grouped global search: unique groups, dynamic order, primary priority & bonusMore', () => {
   const fullIndex = buildFullSearchIndex();
 
   it('produces unique group keys, dynamic pages/entities order, bonuses always last, and omits empty groups', () => {
-    expect(searchGrouped(fullIndex, '')).toEqual({ groups: [], bonusMore: null });
-    expect(searchGrouped(fullIndex, 'zzzzzz-not-found')).toEqual({ groups: [], bonusMore: null });
-
+    expect([searchGrouped(fullIndex, ''), searchGrouped(fullIndex, 'zzzzzz-not-found')]).toEqual([
+      { groups: [], bonusMore: null }, { groups: [], bonusMore: null },
+    ]);
     for (const q of ['建筑', '攻城', '冲车', '开局', '科技', '圣物', '经济']) {
-      const res = searchGrouped(fullIndex, q);
-      const keys = res.groups.map((g) => g.key);
-      expect(new Set(keys).size, q).toBe(keys.length);
-      expect(keys[0], q).toBe('pages');
+      const keys = searchGrouped(fullIndex, q).groups.map((g) => g.key);
+      expect([new Set(keys).size, keys[0]], q).toEqual([keys.length, 'pages']);
       if (keys.includes('bonuses')) expect(keys.at(-1), q).toBe('bonuses');
     }
-
     for (const q of ['市场', '城堡', '伐木']) {
-      const res = searchGrouped(fullIndex, q);
-      const keys = res.groups.map((g) => g.key);
-      expect(new Set(keys).size, q).toBe(keys.length);
-      expect(keys[0], q).toBe('entities');
-      expect(keys, q).toContain('pages');
-      expect(keys.at(-1), q).toBe('bonuses');
+      const keys = searchGrouped(fullIndex, q).groups.map((g) => g.key);
+      expect([new Set(keys).size, keys[0], keys.includes('pages'), keys.at(-1)], q).toEqual([keys.length, 'entities', true, 'bonuses']);
     }
-
-    // Entities rank before bonuses for knight / archer / persians
     const knight = searchGrouped(fullIndex, '骑士');
-    expect(knight.groups.map((g) => g.key)).toEqual(['entities', 'bonuses']);
-    const knightNames = knight.groups[0]!.items.map((x) => x.zh);
-    expect(knightNames).toEqual(expect.arrayContaining(['骑士', '骑士精神', '条顿骑士', '重装骑士', '游侠']));
-    expect(knight.bonusMore).toBeNull();
-
-    // Standalone formations tool exact unique hit for all three search terms
+    expect([knight.groups.map((g) => g.key), knight.bonusMore]).toEqual([['entities', 'bonuses'], null]);
+    expect(knight.groups[0]!.items.map((x) => x.zh)).toEqual(expect.arrayContaining(['骑士', '骑士精神', '条顿骑士', '重装骑士', '游侠']));
     for (const q of ['推荐阵容', '阵容推荐', '配兵']) {
       const hits = search(fullIndex, q);
       expect(hits, q).toHaveLength(1);
-      expect(hits[0], q).toMatchObject({
-        kind: 'page',
-        id: 'formations',
-        zh: '阵容推荐',
-        href: '/formations',
-        sub: '按文明查看配兵建议、核心短板和测算入口',
-        badge: '工具',
-      });
+      expect(hits[0], q).toMatchObject({ kind: 'page', id: 'formations', zh: '阵容推荐', href: '/formations', sub: '按文明查看配兵建议、核心短板和测算入口', badge: '工具' });
     }
   });
 
@@ -160,106 +223,39 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
       const primaryCount = res.groups.filter((g) => g.key !== 'bonuses').reduce((sum, g) => sum + g.items.length, 0);
       const bonusGroup = res.groups.find((g) => g.key === 'bonuses')!;
       expect(bonusGroup.items.length, q).toBeLessThanOrEqual(Math.min(30 - primaryCount, BONUS_INLINE_LIMIT));
-      expect(bonusGroup.shown, q).toBe(bonusGroup.items.length);
-      expect(bonusGroup.total, q).toBeGreaterThan(bonusGroup.shown);
-      expect(res.bonusMore, q).toEqual({
-        href: `/bonuses?q=${encodeURIComponent(q)}`,
-        total: bonusGroup.total,
-        shown: bonusGroup.shown,
-        query: q,
-        queryFiltered: true,
-      });
+      expect([bonusGroup.shown, bonusGroup.total > bonusGroup.shown, res.bonusMore], q).toEqual([
+        bonusGroup.items.length, true, { href: `/bonuses?q=${encodeURIComponent(q)}`, total: bonusGroup.total, shown: bonusGroup.shown, query: q, queryFiltered: true },
+      ]);
     }
-
-    // Primary fills all 30 slots: bonuses group still appears with items=[] and bonusMore (shown=0, total>0)
     for (const q of ['步兵', '骑兵']) {
       const res = searchGrouped(fullIndex, q);
-      const entities = res.groups.find((g) => g.key === 'entities')!;
-      const bonuses = res.groups.find((g) => g.key === 'bonuses')!;
-      expect(entities.shown, q).toBe(30);
-      expect(entities.total, q).toBeGreaterThan(30);
-      expect(bonuses.items, q).toEqual([]);
-      expect(bonuses.shown, q).toBe(0);
-      expect(bonuses.total, q).toBeGreaterThan(0);
-      expect(res.bonusMore, q).toMatchObject({
-        href: `/bonuses?q=${encodeURIComponent(q)}`,
-        shown: 0,
-        total: bonuses.total,
-        query: q,
-        queryFiltered: true,
-      });
+      const [entities, bonuses] = [res.groups.find((g) => g.key === 'entities')!, res.groups.find((g) => g.key === 'bonuses')!];
+      expect([entities.shown, entities.total > 30, bonuses.items, bonuses.shown, bonuses.total > 0], q).toEqual([30, true, [], 0, true]);
+      expect(res.bonusMore, q).toMatchObject({ href: `/bonuses?q=${encodeURIComponent(q)}`, shown: 0, total: bonuses.total, query: q, queryFiltered: true });
     }
-
-    // Pure bonus queries unlock full limit (up to 30) instead of BONUS_INLINE_LIMIT
     for (const q of ['食物', '升级', '视野']) {
       const res = searchGrouped(fullIndex, q);
-      expect(res.groups.map((g) => g.key), q).toEqual(['bonuses']);
-      expect(res.groups[0]!.items.length, q).toBeGreaterThan(BONUS_INLINE_LIMIT);
-      expect(res.groups[0]!.items.length, q).toBeLessThanOrEqual(30);
-      expect(res.groups[0]!.shown, q).toBe(res.groups[0]!.total);
-      expect(res.bonusMore, q).toBeNull();
+      expect([res.groups.map((g) => g.key), res.groups[0]!.items.length > BONUS_INLINE_LIMIT, res.groups[0]!.items.length <= 30, res.groups[0]!.shown, res.bonusMore], q).toEqual([
+        ['bonuses'], true, true, res.groups[0]!.total, null,
+      ]);
     }
   });
 
   it('preserves PY_RESERVE in both primary and pure-bonus pools, handles pure-pinyin bonusMore fallback, and keeps siege ram href', () => {
-    // Primary pool PY_RESERVE
-    const primaryPool: SearchItem[] = [
-      ...Array.from({ length: 32 }, (_, i) => ({
-        kind: 'unit' as const,
-        id: `u-txt-${i}`,
-        zh: `单位${i}`,
-        en: `abUnit${i}`,
-        href: `/unit/${i}`,
-        sub: '',
-      })),
-      ...Array.from({ length: 8 }, (_, i) => ({
-        kind: 'unit' as const,
-        id: `u-py-${i}`,
-        zh: `拼音单位${i}`,
-        en: `other${i}`,
-        href: `/unit/100${i}`,
-        sub: '',
-        py: `abpy${i}`,
-      })),
+    const mkPool = (kind: 'unit' | 'bonus', prefix: string, hrefBase: string): SearchItem[] => [
+      ...Array.from({ length: 32 }, (_, i) => ({ kind, id: `${prefix}-txt-${i}`, zh: `${prefix}${i}`, en: `abItem${i}`, href: `${hrefBase}/${i}`, sub: kind === 'bonus' ? '不列颠 · 文明加成' : '' })),
+      ...Array.from({ length: 8 }, (_, i) => ({ kind, id: `${prefix}-py-${i}`, zh: `拼音${prefix}${i}`, en: `other${i}`, href: `${hrefBase}/100${i}`, sub: kind === 'bonus' ? '法兰克 · 文明加成' : '', py: `abpy${i}` })),
     ];
-    const primaryRes = searchGrouped(primaryPool, 'ab', 30);
-    const primaryPyHits = primaryRes.groups[0]!.items.filter((x) => x.id.startsWith('u-py-'));
-    expect(primaryPyHits.length).toBe(PY_RESERVE);
-
-    // Pure bonus pool PY_RESERVE
-    const bonusPool: SearchItem[] = [
-      ...Array.from({ length: 32 }, (_, i) => ({
-        kind: 'bonus' as const,
-        id: `b-txt-${i}`,
-        zh: `加成${i}`,
-        en: `abBonus${i}`,
-        href: `/civ/Britons/bonus/${i}`,
-        sub: '不列颠 · 文明加成',
-      })),
-      ...Array.from({ length: 8 }, (_, i) => ({
-        kind: 'bonus' as const,
-        id: `b-py-${i}`,
-        zh: `拼音加成${i}`,
-        en: `other${i}`,
-        href: `/civ/Franks/bonus/${i}`,
-        sub: '法兰克 · 文明加成',
-        py: `abpy${i}`,
-      })),
-    ];
-    const bonusRes = searchGrouped(bonusPool, 'ab', 30);
-    expect(bonusRes.groups[0]!.items.length).toBe(30);
-    expect(bonusRes.groups[0]!.items.filter((x) => x.id.startsWith('b-py-')).length).toBe(PY_RESERVE);
+    const primaryRes = searchGrouped(mkPool('unit', 'u', '/unit'), 'ab', 30);
+    expect(primaryRes.groups[0]!.items.filter((x) => x.id.startsWith('u-py-')).length).toBe(PY_RESERVE);
+    const bonusRes = searchGrouped(mkPool('bonus', 'b', '/civ/Britons/bonus'), 'ab', 30);
+    expect([bonusRes.groups[0]!.items.length, bonusRes.groups[0]!.items.filter((x) => x.id.startsWith('b-py-')).length]).toEqual([30, PY_RESERVE]);
     expect(bonusRes.bonusMore).toMatchObject({ href: '/bonuses?q=ab', queryFiltered: true, shown: 30, total: 40 });
 
-    // Pure pinyin truncation on real data ("gong") falls back to /bonuses without ?q=
     const gong = searchGrouped(fullIndex, 'gong');
-    expect(gong.bonusMore).not.toBeNull();
-    expect(gong.bonusMore!.queryFiltered).toBe(false);
-    expect(gong.bonusMore!.href).toBe('/bonuses');
+    expect(gong.bonusMore).toMatchObject({ queryFiltered: false, href: '/bonuses' });
 
-    // Backward-compatible search() flattens searchGrouped() and preserves #554 siege ram href
-    const ramFlat = search(fullIndex, '冲车');
-    const ramGrouped = searchGrouped(fullIndex, '冲车');
+    const [ramFlat, ramGrouped] = [search(fullIndex, '冲车'), searchGrouped(fullIndex, '冲车')];
     expect(ramFlat).toEqual(ramGrouped.groups.flatMap((g) => g.items));
     expect(ramFlat.find((x) => x.kind === 'page' && x.id === 'siege')?.href).toBe(`/siege?unit=${SIEGE_SEARCH_RAM_UNIT_ID}`);
   });
@@ -267,88 +263,65 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
 
 describe('Cross-deploy chunk recovery & browser preload recovery', () => {
   it('detects chunk errors, cross-deploy HTML changes, bounded reload window & preload recovery hooks', async () => {
-    expect([CHUNK_RELOAD_STORAGE_KEY.length > 0, CHUNK_RELOAD_WINDOW_MS > 0]).toEqual([true, true]);
+    const html = '<html><head><script type="module" src="./assets/index-NEW.js"></script></head></html>';
+    const src = extractEntryModuleScriptSrc(html);
     expect([
+      CHUNK_RELOAD_STORAGE_KEY.length > 0, CHUNK_RELOAD_WINDOW_MS > 0,
       isChunkLoadError(new TypeError('Failed to fetch dynamically imported module: https://x/assets/a.js')),
       isChunkLoadError(new Error('normal app error')),
       normalizeHashPath('#/unit/569?civ=Franks'),
       formatErrorDetail(new Error('boom')).includes('boom'),
-    ]).toEqual([true, false, '#/unit/569?civ=Franks', true]);
-
-    const html = '<html><head><script type="module" src="./assets/index-NEW.js"></script></head></html>';
-    const src = extractEntryModuleScriptSrc(html);
-    expect(src).toBe('./assets/index-NEW.js');
-    expect(normalizeEntryScriptUrl(src, 'https://x.test/app/')).toBe('https://x.test/app/assets/index-NEW.js');
-    expect(isCrossDeployEntryHtml(html, 'https://x.test/app/assets/index-OLD.js', 'https://x.test/app/')).toBe(true);
-    expect(isCrossDeployEntryHtml(html, 'https://x.test/app/assets/index-NEW.js', 'https://x.test/app/')).toBe(false);
+      src, normalizeEntryScriptUrl(src, 'https://x.test/app/'),
+      isCrossDeployEntryHtml(html, 'https://x.test/app/assets/index-OLD.js', 'https://x.test/app/'),
+      isCrossDeployEntryHtml(html, 'https://x.test/app/assets/index-NEW.js', 'https://x.test/app/'),
+    ]).toEqual([
+      true, true, true, false, '#/unit/569?civ=Franks', true,
+      './assets/index-NEW.js', 'https://x.test/app/assets/index-NEW.js', true, false,
+    ]);
 
     const store = memStorage();
-    const d1 = decideChunkReload(store, '#/duel', 1_000);
-    expect(d1.shouldReload).toBe(true);
-    expect(readChunkReloadState(store, '#/duel', 1_500)).toBe('already-retried');
-    expect(decideChunkReload(store, '#/duel', 1_500).shouldReload).toBe(false);
-    expect(clearChunkReloadMarker(store, '#/duel', 1_000 + CHUNK_RELOAD_WINDOW_MS + 1)).toBe(true);
+    expect([
+      decideChunkReload(store, '#/duel', 1_000).shouldReload,
+      readChunkReloadState(store, '#/duel', 1_500),
+      decideChunkReload(store, '#/duel', 1_500).shouldReload,
+      clearChunkReloadMarker(store, '#/duel', 1_000 + CHUNK_RELOAD_WINDOW_MS + 1),
+    ]).toEqual([true, 'already-retried', false, true]);
 
-    // Browser preload mark + cross-deploy probe
     const err = new Error('preload failed');
     markPreloadError(err);
-    expect(isMarkedPreloadError(err)).toBe(true);
     const scriptEl = { getAttribute: () => './assets/index-OLD.js', src: 'https://x.test/app/assets/index-OLD.js' };
-    const fakeDoc = {
-      baseURI: 'https://x.test/app/',
-      querySelector: () => scriptEl,
-      querySelectorAll: () => [scriptEl],
-    } as unknown as Document;
+    const fakeDoc = { baseURI: 'https://x.test/app/', querySelector: () => scriptEl, querySelectorAll: () => [scriptEl] } as unknown as Document;
     const fetch200 = (async () => ({ ok: true, status: 200, text: async () => html })) as unknown as typeof fetch;
-    const probe = await probeCrossDeployEntry({ doc: fakeDoc, fetchImpl: fetch200 });
-    expect(probe).toBe('cross-deploy');
     let reloaded = false;
     const rec = await tryRecoverCrossDeployChunkError(err, {
-      doc: fakeDoc,
-      win: { location: { hash: '#/duel' } } as unknown as Window,
-      getStorage: () => memStorage(),
-      now: () => 10_000,
-      fetchImpl: fetch200,
-      reload: () => { reloaded = true; },
+      doc: fakeDoc, win: { location: { hash: '#/duel' } } as unknown as Window, getStorage: () => memStorage(),
+      now: () => 10_000, fetchImpl: fetch200, reload: () => { reloaded = true; },
     });
-    expect([rec.recovered, rec.reason, reloaded]).toEqual([true, 'reloaded', true]);
+    expect([isMarkedPreloadError(err), await probeCrossDeployEntry({ doc: fakeDoc, fetchImpl: fetch200 }), rec.recovered, rec.reason, reloaded]).toEqual([
+      true, 'cross-deploy', true, 'reloaded', true,
+    ]);
 
     const listeners: Array<(ev: unknown) => void> = [];
-    const fakeWin = {
-      addEventListener: (_t: string, fn: (ev: unknown) => void) => listeners.push(fn),
-      removeEventListener: () => {},
-    } as unknown as Window;
-    const cleanup = installPreloadErrorRecovery(fakeWin);
+    const cleanup = installPreloadErrorRecovery({ addEventListener: (_t: string, fn: (ev: unknown) => void) => listeners.push(fn), removeEventListener: () => {} } as unknown as Window);
     expect(listeners.length).toBeGreaterThan(0);
     cleanup();
   });
 });
 
-describe('Platform, qtyStepper & AgePicker options (#1281 / #1942)', () => {
-  it('validates platform shortcut labels, strict decimal stepper, age options', () => {
-    expect([
-      isApplePlatform({ platform: 'MacIntel' }),
-      isApplePlatform({ platform: 'Win32' }),
-      searchShortcutLabel({ platform: 'MacIntel' }),
-      searchShortcutLabel({ platform: 'Win32' }),
-    ]).toEqual([true, false, expect.stringContaining('K'), expect.stringContaining('K')]);
-
+describe('Platform, qtyStepper & AgePicker options', () => {
+  it('validates platform shortcut labels, strict decimal stepper, age options & retired atmosphere art', () => {
     const bounds = { min: 1, max: 10, step: 1 };
     expect([
-      parseStrictDecimal('3.5'),
-      parseStrictDecimal('1e3'),
-      canStepQuantity('1', -1, bounds),
-      canStepQuantity('1', 1, bounds),
-      stepQuantity('2', 1, bounds),
-      stepQuantity('10', 1, bounds),
-    ]).toEqual([3.5, null, false, true, '3', '10']);
-
-    const opts = buildAgeOptions([2, 3, 4]);
-    expect(opts.map((o) => o.age)).toEqual([2, 3, 4]);
-  });
-
-  it('keeps retired atmosphere art files and mapping module out of the source tree', () => {
-    expect(existsSync('public/img/atmosphere')).toBe(false);
-    expect(existsSync('src/shared/utils/atmosphereArt.ts')).toBe(false);
+      isApplePlatform({ platform: 'MacIntel' }), isApplePlatform({ platform: 'Win32' }),
+      searchShortcutLabel({ platform: 'MacIntel' }), searchShortcutLabel({ platform: 'Win32' }),
+      parseStrictDecimal('3.5'), parseStrictDecimal('1e3'),
+      canStepQuantity('1', -1, bounds), canStepQuantity('1', 1, bounds),
+      stepQuantity('2', 1, bounds), stepQuantity('10', 1, bounds),
+      buildAgeOptions([2, 3, 4]).map((o) => o.age),
+      existsSync('public/img/atmosphere'), existsSync('src/shared/utils/atmosphereArt.ts'),
+    ]).toEqual([
+      true, false, expect.stringContaining('K'), expect.stringContaining('K'),
+      3.5, null, false, true, '3', '10', [2, 3, 4], false, false,
+    ]);
   });
 });

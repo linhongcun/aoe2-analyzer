@@ -1,25 +1,21 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import catalog from '../../data/game/mapCatalog.json';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { getMapPhysicalModel, MAP_MODELS_DATA, parseMapModelsData } from '../../src/data/mapModels';
 import {
-  formatMapEnvLabel,
-  getSandboxEconomyMapModel,
-  getSandboxMapPhysicalModel,
-  isSandboxEconomyMapModel,
-  isSandboxFullPlanMapModel,
-  isSandboxSupportedMapId,
-  mapHasWater,
-  MODELED_BUILD_MAPS,
-  resolveBuildMapEnv,
+  formatMapEnvLabel, getSandboxEconomyMapModel, getSandboxMapPhysicalModel, isSandboxEconomyMapModel,
+  isSandboxFullPlanMapModel, isSandboxSupportedMapId, mapHasWater, MODELED_BUILD_MAPS, resolveBuildMapEnv,
 } from '../../src/domain/buildMapEnv';
 import { validateCustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import { hasMapHerdChoice } from '../../src/domain/mapHerdPresets';
-import { resolveMapStartingAssets, summarizeZoneResources } from '../../src/domain/mapModel';
 import { getQuantileTierLabels } from '../../src/domain/mapMetricFormat';
+import { resolveMapStartingAssets, summarizeZoneResources } from '../../src/domain/mapModel';
 import type { MapMatchSize, MapPhysicalModel, MapPlayerRole } from '../../src/domain/mapModelTypes';
 import { getSpatialRoute } from '../../src/domain/mapSpatial';
 import { resolveSandboxMapCapability, setNomadTrialPublicEnabledForTest } from '../../src/domain/sandboxMapCapability';
@@ -32,6 +28,7 @@ import { MapNomadWorkbenchBody } from '../../src/features/maps/components/MapNom
 import { MapProvenanceDetails } from '../../src/features/maps/components/MapProvenanceDetails';
 import { MapSandboxCard } from '../../src/features/maps/components/MapSandboxCard';
 import { MapZoneLedger } from '../../src/features/maps/components/MapZoneLedger';
+import Maps from '../../src/features/maps/Maps';
 import { computeForestChokeTopologyLayout } from '../../src/features/maps/mapForestChokeTopologyLayout';
 import { formatMapDurationMmSs } from '../../src/features/maps/mapNomadFormat';
 import { buildNomadProvenanceBasisRows } from '../../src/features/maps/mapNomadProvenanceRows';
@@ -39,18 +36,16 @@ import { buildNomadTopologyLayout } from '../../src/features/maps/mapNomadTopolo
 import { computeOpenTeamTopologyLayout } from '../../src/features/maps/mapOpenTeamTopologyLayout';
 import { computeOpenTopologyLayout } from '../../src/features/maps/mapOpenTopologyLayout';
 import { buildProvenanceBasisRows, buildProvenanceSummaryCards } from '../../src/features/maps/mapProvenanceRows';
+import { mapMatchesQuery, selectMap } from '../../src/features/maps/mapSelection';
 import {
-  allowedPrimaryRoutesFor,
-  buildForestChokeRouteCards,
-  buildSpatialRouteCards,
-  getSpatialRoleCaveat,
-  normalizePrimaryRouteId,
-  resolveFlankPairedComparison,
-  resolveRouteFamilyForModel,
+  allowedPrimaryRoutesFor, buildForestChokeRouteCards, buildSpatialRouteCards, getSpatialRoleCaveat,
+  normalizePrimaryRouteId, resolveFlankPairedComparison, resolveRouteFamilyForModel,
 } from '../../src/features/maps/mapSpatialUi';
+import { MAPS_FROM_LIST_KEY, isMapsFromList, resolveMapSurface, withMapsFromList, withoutMapsFromList } from '../../src/features/maps/mapSurface';
 import { detectLabelOverlaps, TOPO_VIEWBOX_SIZE, type TopoLabelBox } from '../../src/features/maps/mapTopologyShared';
 import { resolveMapWorkbenchCapabilities } from '../../src/features/maps/mapWorkbenchCapabilities';
 import { buildWorkbenchHeaderCopy, getDistanceBasisMeta, resolveQuantileBand } from '../../src/features/maps/mapWorkbenchFormat';
+import { PAGES } from '../../src/shared/nav/pageRegistry';
 import { CORE_CATALOG, renderInRouter, TREES } from './helpers/coreContext';
 import { htmlText, makeBf1v1Fixture, MAP_SIZES, MAP_TIERS, PLAYERS_PER_MATCH, TEAM_SIZES } from './helpers/maps';
 
@@ -59,9 +54,121 @@ const WALL_UNKNOWN_KEYS = [
   'mainGoldToWallTiles', 'mainStoneToWallTiles', 'tcToFrontWallTiles', 'tcToOwnGateTiles',
   'ownGateToEnemyGateTiles', 'ownGateToEnemyGateOnlyTiles', 'ownTcToEnemyWallTiles', 'forwardWorkshopToEnemyWallTiles',
 ] as const;
-
+const knownIds = catalog.maps.map((map) => map.id);
+const selectView = (raw: string | null, ids: string[], implicitId = 'arabia') => selectMap({ raw, filteredIds: ids, knownIds, implicitId });
+const renderMapsPage = (search = '') => renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [`/maps${search}`] }, createElement(Maps)));
 const boxesOverlap = (a: TopoLabelBox, b: typeof SCALE_BAR_BOX) =>
   a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+const inBoundsAndClear = (boxes: readonly TopoLabelBox[]) =>
+  boxes.every((b) => b.x >= 6 && b.x + b.width <= 414 && b.y >= 6 && b.y + b.height <= 414 && !boxesOverlap(b, SCALE_BAR_BOX));
+
+describe('地图目录选择、标记、客观详情与 URL surface', () => {
+  it.each([
+    ['空地址显示目录首图', null, knownIds, 'arabia', { kind: 'map', id: 'arabia', replaceParam: false, implicitId: 'arabia' }],
+    ['有效 map 原样选中', 'black-forest', knownIds, 'arabia', { kind: 'map', id: 'black-forest', replaceParam: false, implicitId: 'arabia' }],
+    ['无效 map 保留 missing', 'not-a-map', knownIds, 'arabia', { kind: 'missing', implicitId: 'arabia' }],
+    ['空串 map 保留 missing', '', knownIds, 'arabia', { kind: 'missing', implicitId: 'arabia' }],
+    ['大小写错误保留 missing', 'Arabia', knownIds, 'arabia', { kind: 'missing', implicitId: 'arabia' }],
+    ['筛选淘汰有效图改选首项', 'arabia', ['black-forest', 'arena'], 'arabia', { kind: 'map', id: 'black-forest', replaceParam: true, implicitId: 'arabia' }],
+    ['空地址被筛选淘汰不写参数', null, ['black-forest', 'arena'], 'arabia', { kind: 'map', id: 'black-forest', replaceParam: false, implicitId: 'black-forest' }],
+    ['无结果保留有效参数', 'arabia', [], 'arabia', { kind: 'none', implicitId: 'arabia' }],
+    ['无结果保留无效参数', 'not-a-map', [], 'arabia', { kind: 'missing', implicitId: 'arabia' }],
+    ['无结果空地址保留隐式图', null, [], 'arena', { kind: 'none', implicitId: 'arena' }],
+  ] as const)('selectMap: %s', (_label, raw, ids, implicitId, expected) => {
+    expect(knownIds[0]).toBe('arabia');
+    expect(selectView(raw, [...ids], implicitId)).toEqual(expected);
+  });
+
+  it('搜索匹配、登记表与路由不变量、目录 SSR、统一客观详情与旧书签/无效 ID 处理', () => {
+    const forest = catalog.maps.find((map) => map.id === 'black-forest')!;
+    for (const q of ['黑森', 'Black Forest', 'blackforest', 'BLACK-FOREST', 'BF', 'rm_black-forest']) expect(mapMatchesQuery(forest, q)).toBe(true);
+    expect(mapMatchesQuery(forest, 'Holy Hollow')).toBe(false);
+
+    const maps = PAGES.find((item) => item.key === 'maps');
+    expect(maps).toMatchObject({
+      path: '/maps', lane: 'wiki', group: 'reference', label: '地图',
+      desc: '83 张标准随机地图的预览、地形与特点', metaTitle: '标准随机地图',
+      metaDescription: '按中英文名称、缩写或地形分类查找 83 张标准随机地图，查看预览图、地图特点、地形侦察与已建模地图物理空间模型。',
+    });
+    expect([maps?.hideNav, PAGES.filter((i) => i.lane === 'wiki' && !i.hideNav).map((i) => i.key)]).toEqual([
+      undefined, ['civs', 'units', 'buildings', 'techs', 'maps'],
+    ]);
+    const [mapsSrc, routesSrc, searchHooksSrc] = [
+      readFileSync('src/features/maps/Maps.tsx', 'utf8'),
+      readFileSync('src/app/routes.tsx', 'utf8'),
+      readFileSync('src/features/search/hooks.ts', 'utf8'),
+    ];
+    expect([
+      /path=["']\/map\//.test(routesSrc), mapsSrc.includes('catalog.maps.length'),
+      mapsSrc.includes('83 张'), mapsSrc.includes('PREVIEW_LIMIT'), searchHooksSrc.includes('mapCatalog'),
+    ]).toEqual([false, true, false, false, false]);
+
+    const listHtml = renderMapsPage();
+    for (const has of [
+      '<h1>地图</h1>', '按人数查地形、资源、路线和录像样本。', 'data-map-id="arabia"',
+      `共 <span class="num nw">${catalog.maps.length}</span> 张地图`, '搜地图、中英文名或缩写',
+      'data-coverage-card="all"', 'data-coverage-card="model"', 'data-coverage-card="basic"', 'data-coverage-card="featured"',
+    ]) expect(listHtml).toContain(has);
+    for (const no of [
+      'cat-banner-metric', '收录 <span class="num nw">', `${catalog.maps.length} / ${catalog.maps.length}`,
+      '无法打开地图资料', '赛事地图专题（SD3', 'map-sd3', 'map-tactics', 'map-positions', 'map-tag-guide', 'map-tag-topic', 'map-detail-jump',
+    ]) expect(listHtml).not.toContain(no);
+
+    for (const id of ['arabia', 'arena', 'nomad', 'black-forest', 'islands', 'four-lakes']) {
+      const html = renderMapsPage(`?map=${id}`);
+      for (const has of [`data-map-id="${id}"`, '地图特点', '地形与侦察']) expect(html, id).toContain(has);
+      for (const no of ['开局参考', '资源特点', '码头与渔船经济', '入门示例文明', '推荐文明', '路位推荐暂缺', '边路推荐', '/builds?bo=', '/civ/Franks']) {
+        expect(html, id).not.toContain(no);
+      }
+    }
+    for (const [search, expectId] of [
+      ['?map=arena&civ=Muisca&role=self&tier=framework&age=castle', 'arena'],
+      ['?map=arabia&statsMode=1v1&statsElo=all&statsPeriod=90d', 'arabia'],
+      ['?civ=Khmer', 'arabia'],
+    ] as const) {
+      const html = renderMapsPage(search);
+      expect([html.includes(`data-map-id="${expectId}"`), html.includes('无法打开地图资料')], search).toEqual([true, false]);
+    }
+    for (const badId of ['not-a-map', 'sd3-thin-ice']) {
+      const html = renderMapsPage(`?map=${badId}`);
+      expect([html.includes('无法打开地图资料'), html.includes('未找到这张地图。'), html.includes('data-map-id='), html.includes('aria-pressed="true"')], badId).toEqual([
+        true, true, false, false,
+      ]);
+    }
+  });
+
+  it('resolveMapSurface、mapsFromList 标记读写安全与 SSR is-list/is-detail', () => {
+    expect([
+      resolveMapSurface({ raw: null, hasDetailTarget: true }), resolveMapSurface({ raw: 'arabia', hasDetailTarget: true }),
+      resolveMapSurface({ raw: 'not-a-map', hasDetailTarget: true }), resolveMapSurface({ raw: '', hasDetailTarget: true }),
+      resolveMapSurface({ raw: 'arabia', hasDetailTarget: false }), resolveMapSurface({ raw: null, hasDetailTarget: false }),
+    ]).toEqual(['list', 'detail', 'detail', 'detail', 'list', 'list']);
+
+    const base = { returnTo: '/civs', nested: { x: 1 } };
+    const marked = withMapsFromList(base);
+    const cleared = withoutMapsFromList(marked);
+    const arr = ['a'];
+    expect([
+      isMapsFromList(marked), marked[MAPS_FROM_LIST_KEY], marked.returnTo, marked.nested, isMapsFromList(base),
+      cleared, isMapsFromList(cleared),
+      isMapsFromList(null), isMapsFromList(undefined), isMapsFromList(['mapsFromList']),
+      isMapsFromList({ [MAPS_FROM_LIST_KEY]: 'true' }), isMapsFromList({ [MAPS_FROM_LIST_KEY]: 1 }),
+      withMapsFromList(null), withMapsFromList(['a']), withoutMapsFromList(null), withoutMapsFromList(arr) === arr,
+    ]).toEqual([
+      true, true, '/civs', { x: 1 }, false, base, false,
+      false, false, false, false, false,
+      { [MAPS_FROM_LIST_KEY]: true }, { [MAPS_FROM_LIST_KEY]: true }, null, true,
+    ]);
+
+    for (const [search, cls] of [['', 'is-list'], ['?civ=Khmer', 'is-list'], ['?map=arabia', 'is-detail'], ['?map=not-a-map', 'is-detail'], ['?map=', 'is-detail']] as const) {
+      expect(renderMapsPage(search), search).toContain(`map-guide ${cls}`);
+    }
+    const legacyHold = renderToStaticMarkup(createElement(
+      MemoryRouter, { initialEntries: [{ pathname: '/maps', search: '?map=arabia', state: { mapsListHold: 'map:arabia' } }] }, createElement(Maps),
+    ));
+    expect(legacyHold).toContain('map-guide is-detail');
+  });
+});
 
 describe('阿拉伯与竞技场工作台：开放数据契约、2D 开放拓扑 0 碰撞与溯源隔离', () => {
   it('阿拉伯 4 档校准、8 项围墙 unknown、边家对照三态与开放拓扑全组合 0 重叠', () => {
@@ -94,63 +201,54 @@ describe('阿拉伯与竞技场工作台：开放数据契约、2D 开放拓扑 
       }
       return resolveFlankPairedComparison(m, 'typical')!;
     };
-    expect(makePair(62, 50)).toMatchObject({ tone: 'good', badgeText: '己内近 12.0 格' });
-    expect(makePair(48, 56)).toMatchObject({ tone: 'warn', badgeText: '敌边近 8.0 格' });
-    expect(makePair(55.01, 55.0)).toMatchObject({ tone: 'neutral', badgeText: '两路持平' });
+    expect([makePair(62, 50), makePair(48, 56), makePair(55.01, 55.0)]).toMatchObject([
+      { tone: 'good', badgeText: '己内近 12.0 格' }, { tone: 'warn', badgeText: '敌边近 8.0 格' }, { tone: 'neutral', badgeText: '两路持平' },
+    ]);
 
-    // 1v1 + 2v2..4v4 开放拓扑全组合 0 重叠 & 比例尺避让
     const ar1 = getMapPhysicalModel('arabia', '1v1')!;
     for (const tier of MAP_TIERS) {
       const l1 = computeOpenTopologyLayout({ model: ar1, seed: tier });
-      expect(detectLabelOverlaps(l1.labelBoxes)).toEqual([]);
-      for (const b of l1.labelBoxes) expect(b.x >= 6 && b.x + b.width <= 414 && b.y >= 6 && b.y + b.height <= 414 && !boxesOverlap(b, SCALE_BAR_BOX)).toBe(true);
+      expect([detectLabelOverlaps(l1.labelBoxes), inBoundsAndClear(l1.labelBoxes)]).toEqual([[], true]);
     }
     let combos = 0;
     for (const size of TEAM_SIZES) {
       const m = getMapPhysicalModel('arabia', size)!;
       const fam = resolveRouteFamilyForModel(m);
       expect(fam).toBe('open_tc');
-      for (const role of m.teamLayout.availableRoles) {
-        for (const routeId of allowedPrimaryRoutesFor(size, role, fam, m)) {
-          for (const seed of MAP_TIERS) {
-            combos += 1;
-            const layout = computeOpenTeamTopologyLayout({ model: m, role, activeRouteId: routeId, seed });
-            const lines = (layout.primaryLine ? 1 : 0) + layout.referenceLines.length;
-            expect([layout.scaleBarTiles, layout.slots.length, lines >= 1 && lines <= 3, detectLabelOverlaps(layout.labelBoxes)]).toEqual([20, PLAYERS_PER_MATCH[size], true, []]);
-            for (const b of layout.labelBoxes) expect(b.x >= 6 && b.x + b.width <= 414 && b.y >= 6 && b.y + b.height <= 414 && !boxesOverlap(b, SCALE_BAR_BOX)).toBe(true);
-          }
-        }
+      for (const role of m.teamLayout.availableRoles) for (const routeId of allowedPrimaryRoutesFor(size, role, fam, m)) for (const seed of MAP_TIERS) {
+        combos += 1;
+        const layout = computeOpenTeamTopologyLayout({ model: m, role, activeRouteId: routeId, seed });
+        const lines = (layout.primaryLine ? 1 : 0) + layout.referenceLines.length;
+        expect([layout.scaleBarTiles, layout.slots.length, lines >= 1 && lines <= 3, detectLabelOverlaps(layout.labelBoxes), inBoundsAndClear(layout.labelBoxes)]).toEqual([
+          20, PLAYERS_PER_MATCH[size], true, [], true,
+        ]);
       }
     }
     expect(combos).toBeGreaterThanOrEqual(60);
   });
 
   it('竞技场 4v4 双内家 UI、溯源行零单局拼串与阿拉伯开放板块桌面/手机折叠及零石墙串味', () => {
-    expect([allowedPrimaryRoutesFor('4v4', 'pocket').length, allowedPrimaryRoutesFor('3v3', 'pocket').length, normalizePrimaryRouteId('4v4', 'pocket', 'pocket_to_ally_pocket_gate'), getSpatialRoleCaveat('4v4', 'pocket')]).toEqual([
-      7, 6, 'pocket_to_ally_pocket_wall', null,
-    ]);
-    expect(getSpatialRoleCaveat('3v3', 'pocket')).toBeTruthy();
+    expect([
+      allowedPrimaryRoutesFor('4v4', 'pocket').length, allowedPrimaryRoutesFor('3v3', 'pocket').length,
+      normalizePrimaryRouteId('4v4', 'pocket', 'pocket_to_ally_pocket_gate'), getSpatialRoleCaveat('4v4', 'pocket'), Boolean(getSpatialRoleCaveat('3v3', 'pocket')),
+    ]).toEqual([7, 6, 'pocket_to_ally_pocket_wall', null, true]);
     expect(buildSpatialRouteCards(getMapPhysicalModel('arena', '4v4')!, 'pocket').some((c) => c.primaryRouteId === 'pocket_to_ally_pocket_wall' && c.secondaryRouteId === 'pocket_to_ally_pocket_gate')).toBe(true);
     for (const size of MAP_SIZES) {
       const m = getMapPhysicalModel('arena', size)!;
       const cal = resolveMapCalibrationSummary(m);
-      expect(buildProvenanceSummaryCards(m, cal)).toHaveLength(4);
       const rows = buildProvenanceBasisRows(m, m.teamLayout.defaultRole, cal);
-      expect(rows.length).toBeGreaterThanOrEqual(8);
+      expect([buildProvenanceSummaryCards(m, cal).length, rows.length >= 8]).toEqual([4, true]);
       for (const r of rows) expect(r.note).not.toMatch(/\b\d{9}\b/);
     }
 
     const ar4 = getMapPhysicalModel('arabia', '4v4')!;
     const cal4 = resolveMapCalibrationSummary(ar4);
     const deskHtml = renderToStaticMarkup(createElement(MapArabiaOpennessSlot, { model: ar4, role: 'pocket', seed: 'typical', calibration: cal4 }));
-    expect(deskHtml).toContain('data-testid="map-arabia-openness-details-inline"');
-    expect(deskHtml).toContain('背向地图中心轴复核（朝地图外缘为背）');
-    expect(deskHtml).not.toMatch(/高差[^<]*格/);
+    expect([deskHtml.includes('data-testid="map-arabia-openness-details-inline"'), deskHtml.includes('背向地图中心轴复核（朝地图外缘为背）'), /高差[^<]*格/.test(deskHtml)]).toEqual([true, true, false]);
     const prevWin = (globalThis as { window?: unknown }).window;
     (globalThis as { window?: unknown }).window = { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) };
     try {
-      const mobHtml = renderToStaticMarkup(createElement(MapArabiaOpennessSlot, { model: ar4, role: 'pocket', seed: 'typical', calibration: cal4 }));
-      expect(mobHtml).toContain('data-testid="map-arabia-openness-details"');
+      expect(renderToStaticMarkup(createElement(MapArabiaOpennessSlot, { model: ar4, role: 'pocket', seed: 'typical', calibration: cal4 }))).toContain('data-testid="map-arabia-openness-details"');
     } finally {
       if (prevWin === undefined) delete (globalThis as { window?: unknown }).window;
       else (globalThis as { window?: unknown }).window = prevWin;
@@ -158,13 +256,9 @@ describe('阿拉伯与竞技场工作台：开放数据契约、2D 开放拓扑 
 
     for (const size of MAP_SIZES) {
       const m = getMapPhysicalModel('arabia', size)!;
-      const cal = resolveMapCalibrationSummary(m);
       const zHtml = renderToStaticMarkup(createElement(MapZoneLedger, { model: m, zoneSummary: summarizeZoneResources(m) }));
-      expect(zHtml).toContain('map-open-deer-chicken-note');
-      expect(zHtml).not.toContain('map-open-axis-details');
-      const pHtml = renderToStaticMarkup(createElement(MapProvenanceDetails, { id: 'p', model: m, role: m.teamLayout.defaultRole, calibration: cal, open: true }));
-      expect(pHtml).toContain('零预置围墙');
-      expect(pHtml).not.toMatch(/墙半径|城门|石墙/);
+      const pHtml = renderToStaticMarkup(createElement(MapProvenanceDetails, { id: 'p', model: m, role: m.teamLayout.defaultRole, calibration: resolveMapCalibrationSummary(m), open: true }));
+      expect([zHtml.includes('map-open-deer-chicken-note'), zHtml.includes('map-open-axis-details'), pHtml.includes('零预置围墙'), /墙半径|城门|石墙/.test(pHtml)]).toEqual([true, false, true, false]);
     }
   });
 });
@@ -176,10 +270,10 @@ describe('黑森林工作台：1v1 三诚实态、全 25 路段 0 叠字与沙�
       expect([m.topology.enclosedKind, m.topology.wallThicknessTiles, m.topology.hasWater, m.zones.center.relicCount]).toEqual(['forest_choke', 0, true, m.playerCount * 2]);
       if (size !== '1v1') {
         const cp = m.chokepointProfile!;
-        expect(cp.sampleMatchCount >= 30 && cp.isMultiSeedCalibrated && cp.thinForestWallTiles.p50 > 0 && cp.mainChokeWidthTiles.p50 > 0, size).toBe(true);
         const wb = cp.widthBucketRatios;
-        expect(wb.narrowLe6.count + wb.medium7To12.count + wb.wideGt12.count).toBe(wb.narrowLe6.total);
-        expect(cp.revealMapBreakdown!.normalMatchCount + cp.revealMapBreakdown!.exploredMatchCount).toBe(cp.sampleMatchCount);
+        expect([cp.sampleMatchCount >= 30 && cp.isMultiSeedCalibrated && cp.thinForestWallTiles.p50 > 0 && cp.mainChokeWidthTiles.p50 > 0, wb.narrowLe6.count + wb.medium7To12.count + wb.wideGt12.count, cp.revealMapBreakdown!.normalMatchCount + cp.revealMapBreakdown!.exploredMatchCount], size).toEqual([
+          true, wb.narrowLe6.total, cp.sampleMatchCount,
+        ]);
       }
     }
 
@@ -188,25 +282,20 @@ describe('黑森林工作台：1v1 三诚实态、全 25 路段 0 叠字与沙�
       expect(() => parseMapModelsData({ meta: structuredClone(MAP_MODELS_DATA.meta), maps: [...structuredClone(MAP_MODELS_DATA.maps.filter((x) => !(x.mapId === 'black-forest' && x.matchSize === '1v1'))), fx] })).not.toThrow();
     }
     const [calA, calB, calC] = [mA, mB, mC].map(resolveMapCalibrationSummary) as [ReturnType<typeof resolveMapCalibrationSummary>, ReturnType<typeof resolveMapCalibrationSummary>, ReturnType<typeof resolveMapCalibrationSummary>];
-    expect([calA.state, calB.state, calC.state, calC.scriptFile]).toEqual(['calibrated', 'small_sample', 'rms_only', 'Black_Forest.rms']);
     const qs = { min: 0, p10: 1, p50: 2, p90: 2, max: 4 };
-    expect([resolveQuantileBand(qs, 'min', 'calibrated'), resolveQuantileBand(qs, 'min', 'small_sample'), resolveQuantileBand(qs, 'max', 'small_sample'), getQuantileTierLabels('small_sample').spanPrefix]).toEqual([
-      { value: 1, lo: 1, hi: 2 }, { value: 0, lo: 0, hi: 4 }, { value: 4, lo: 0, hi: 4 }, '最小–最大',
+    expect([calA.state, calB.state, calC.state, calC.scriptFile, resolveQuantileBand(qs, 'min', 'calibrated'), resolveQuantileBand(qs, 'min', 'small_sample'), resolveQuantileBand(qs, 'max', 'small_sample'), getQuantileTierLabels('small_sample').spanPrefix]).toEqual([
+      'calibrated', 'small_sample', 'rms_only', 'Black_Forest.rms', { value: 1, lo: 1, hi: 2 }, { value: 0, lo: 0, hi: 4 }, { value: 4, lo: 0, hi: 4 }, '最小–最大',
     ]);
     expect(buildProvenanceSummaryCards(mB, calB).map((c) => `${c.atoms.join(' ')} ${c.note}`).join(' ')).toContain('常规 5');
     for (const [fx, cal] of [[mA, calA], [mB, calB], [mC, calC]] as const) {
-      const rows = buildProvenanceBasisRows(fx, fx.teamLayout.defaultRole, cal);
-      expect(rows.map((r) => `${r.label}:${r.basis}:${r.note}`).join('\n')).not.toMatch(/预置石墙|己方城门|隔墙净距/);
+      expect(buildProvenanceBasisRows(fx, fx.teamLayout.defaultRole, cal).map((r) => `${r.label}:${r.basis}:${r.note}`).join('\n')).not.toMatch(/预置石墙|己方城门|隔墙净距/);
     }
 
-    const renderNote = (model: MapPhysicalModel) => {
-      const html = renderToStaticMarkup(createElement(MapForestChokeWorkbenchBody, {
-        model, state: { size: model.matchSize, role: model.teamLayout.defaultRole, route: null, seed: 'typical', herd: 'sheep' },
-        actions: { patchState: () => undefined, switchSize: () => undefined, switchRole: () => undefined, selectRoute: () => undefined },
-        calibration: resolveMapCalibrationSummary(model), zoneSummary: summarizeZoneResources(model, { herd: 'sheep' }),
-      }));
-      return htmlText(html.match(/<div[^>]*data-testid="map-wb-forest-scope-note"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '');
-    };
+    const renderNote = (model: MapPhysicalModel) => htmlText(renderToStaticMarkup(createElement(MapForestChokeWorkbenchBody, {
+      model, state: { size: model.matchSize, role: model.teamLayout.defaultRole, route: null, seed: 'typical', herd: 'sheep' },
+      actions: { patchState: () => undefined, switchSize: () => undefined, switchRole: () => undefined, selectRoute: () => undefined },
+      calibration: resolveMapCalibrationSummary(model), zoneSummary: summarizeZoneResources(model, { herd: 'sheep' }),
+    })).match(/<div[^>]*data-testid="map-wb-forest-scope-note"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '');
     expect(renderNote(mA)).toContain('带入 1v1 单局试算');
     expect(renderNote(getMapPhysicalModel('black-forest', '4v4')!)).toContain('改用 1v1 单局试算');
     expect(renderNote(mC)).toBe('黑森林 1v1 缺少同版实测录像，仅展示地图脚本约束，暂不提供沙盘试算入口。');
@@ -220,8 +309,7 @@ describe('黑森林工作台：1v1 三诚实态、全 25 路段 0 叠字与沙�
         totalCards += 1;
         for (const seed of MAP_TIERS) {
           const l = computeForestChokeTopologyLayout({ model: m, role, activeRouteId: card.primaryRouteId, seed, calibrationState: cal.state });
-          expect(detectLabelOverlaps(l.labelBoxes), `${size}:${role}:${card.primaryRouteId}:${seed}`).toEqual([]);
-          expect(l.slots.every((s) => Number.isFinite(s.tc.x) && s.tc.x >= 0 && s.tc.x <= 420 && Number.isFinite(s.tc.y) && s.tc.y >= 0 && s.tc.y <= 420)).toBe(true);
+          expect([detectLabelOverlaps(l.labelBoxes), l.slots.every((s) => Number.isFinite(s.tc.x) && s.tc.x >= 0 && s.tc.x <= 420 && Number.isFinite(s.tc.y) && s.tc.y >= 0 && s.tc.y <= 420)], `${size}:${role}:${card.primaryRouteId}:${seed}`).toEqual([[], true]);
           if (size === '1v1') {
             expect([l.slots[0]!.roleChar, l.slots[1]!.roleChar]).toEqual(['我', '敌']);
             expect(l.slots[0]!.tc.x).toBeCloseTo(65.6, 1);
@@ -238,14 +326,15 @@ describe('黑森林工作台：1v1 三诚实态、全 25 路段 0 叠字与沙�
     expect([
       isSandboxSupportedMapId('black-forest'), getSandboxMapPhysicalModel('black-forest'), isSandboxFullPlanMapModel(bf1),
       isSandboxEconomyMapModel(bf1), getSandboxEconomyMapModel('black-forest')?.mapId ?? null, formatMapEnvLabel('black-forest'),
-      mapHasWater('black-forest'), supportsMapHerdChoice('black-forest'),
-    ]).toEqual([false, null, false, true, 'black-forest', '黑森林 1v1 · 单局样本', true, true]);
+      mapHasWater('black-forest'), supportsMapHerdChoice('black-forest'), MODELED_BUILD_MAPS.map((m) => m.mapId),
+    ]).toEqual([false, null, false, true, 'black-forest', '黑森林 1v1 · 单局样本', true, true, ['arena', 'arabia']]);
     expect(resolveSandboxMapCapability('black-forest', '1v1')).toMatchObject({ kind: 'single_match_trial', trialKind: 'bf_1v1', canSolveDirectly: true, supportsTierChoice: false, supportsHerdChoice: true, supportsFullStrategy: false });
     expect(resolveBuildMapEnv('black-forest', 'max')).toMatchObject({ kind: 'unmodeled_known', mapId: null });
     const rulesFor = rulesForCustomBuild(CORE_CATALOG);
-    expect(decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=black-forest&tier=max'), rulesFor).mapRequestError?.kind).toBe('team_size_reference_only');
     const decAb = decodeCustomBuildQuery(new URLSearchParams('mode=ab&map=black-forest&b_map=black-forest&b_tier=max'), rulesFor);
-    expect([decAb.draft.mapId, decAb.unknown.some(([k]) => k === 'b_map' || k === 'b_tier')]).toEqual([null, false]);
+    expect([decodeCustomBuildQuery(new URLSearchParams('mode=custom&map=black-forest&tier=max'), rulesFor).mapRequestError?.kind, decAb.draft.mapId, decAb.unknown.some(([k]) => k === 'b_map' || k === 'b_tier')]).toEqual([
+      'team_size_reference_only', null, false,
+    ]);
     expect(validateCustomBuildGoal({ core: CORE, trees: TREES, eco: ECO }, {
       schemaVersion: 1, civ: 'Generic', targetAge: 2, milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
       techs: { loom: 'none', ecoTechs: [] }, mapFood: { sheep: 8, boar: 2, berries: 6, deerCount: 0 }, simParams: { walkTiles: 4, nearTiles: 2, autoHouses: true },
@@ -256,7 +345,6 @@ describe('黑森林工作台：1v1 三诚实态、全 25 路段 0 叠字与沙�
       mapContext: { mapId: 'nomad', tier: 'typical' },
     });
     expect(nomadGoal.ok === false && nomadGoal.errors.some((e) => e.code === 'invalid_sim_params' && e.field === 'mapContext.mapId')).toBe(true);
-    expect(MODELED_BUILD_MAPS.map((m) => m.mapId)).toEqual(['arena', 'arabia']);
   });
 });
 
@@ -264,38 +352,31 @@ describe('游牧工作台：0-TC 物理不变量、12 组环海拓扑 0 叠字�
   it('四档 0-TC/散民物理模型、12 组拓扑等比 0 重叠、溯源口径与总闸开关 SSR 一致', () => {
     const expectedGrid: Record<MapMatchSize, number> = { '1v1': 126, '2v2': 176, '3v3': 210, '4v4': 231 };
     const expectedRelics: Record<MapMatchSize, number> = { '1v1': 5, '2v2': 7, '3v3': 8, '4v4': 9 };
+    const arrow = String.fromCharCode(0x2192);
     for (const sz of MAP_SIZES) {
       const m = getMapPhysicalModel('nomad', sz)!;
-      const np = m.nomadProfile!;
-      expect([m.teamLayout.spawnLayoutKind, m.topology.enclosedKind, m.startingAssets.townCenterCount, m.startingAssets.scoutCount, hasMapHerdChoice(m), m.zones.center.relicCount, np.actualGridDimensionTiles], sz).toEqual([
-        'scattered_nomad', 'water_separated', 0, 0, false, expectedRelics[sz], expectedGrid[sz],
-      ]);
-      expect(getSpatialRoute(m, 'solo_to_nearest_enemy_tc_drop', 'solo')?.metric.status).toBe('known');
-      expect(Boolean(getSpatialRoute(m, 'solo_to_nearest_ally_tc_drop', 'solo'))).toBe(sz !== '1v1');
+      expect([
+        m.teamLayout.spawnLayoutKind, m.topology.enclosedKind, m.startingAssets.townCenterCount, m.startingAssets.scoutCount,
+        hasMapHerdChoice(m), m.zones.center.relicCount, m.nomadProfile!.actualGridDimensionTiles,
+        getSpatialRoute(m, 'solo_to_nearest_enemy_tc_drop', 'solo')?.metric.status,
+        Boolean(getSpatialRoute(m, 'solo_to_nearest_ally_tc_drop', 'solo')),
+      ], sz).toEqual(['scattered_nomad', 'water_separated', 0, 0, false, expectedRelics[sz], expectedGrid[sz], 'known', sz !== '1v1']);
       expect(resolveMapWorkbenchCapabilities(m, MAP_SIZES)).toMatchObject({ viewMode: 'nomad', isScatteredNomad: true, supportsSandbox: true, supportsRoleChoice: false });
       expect(resolveMapStartingAssets(m, 'Generic', CORE_CATALOG)).toMatchObject({ townCenterCount: 0, scoutCount: 0, startingScoutUnitId: null });
       for (const tier of MAP_TIERS) {
         const l = buildNomadTopologyLayout(m, tier)!;
-        expect(detectLabelOverlaps(l.labelBoxes), `${sz}:${tier}`).toEqual([]);
+        expect([detectLabelOverlaps(l.labelBoxes), Boolean(l.allyTc), l.labelBoxes.every((b) => !b.text.includes(arrow) && b.x >= 0 && b.y >= 0 && b.x + b.width <= TOPO_VIEWBOX_SIZE && b.y + b.height <= TOPO_VIEWBOX_SIZE)], `${sz}:${tier}`).toEqual([[], sz !== '1v1', true]);
         expect(l.close18RadiusPx / l.scaleBar20Px).toBeCloseTo(18 / 20, 6);
         expect(l.close25RadiusPx / l.scaleBar20Px).toBeCloseTo(25 / 20, 6);
-        const arrow = String.fromCharCode(0x2192);
-        expect(l.labelBoxes.every((b) => !b.text.includes(arrow) && b.x >= 0 && b.y >= 0 && b.x + b.width <= TOPO_VIEWBOX_SIZE && b.y + b.height <= TOPO_VIEWBOX_SIZE)).toBe(true);
-        expect(Boolean(l.allyTc)).toBe(sz !== '1v1');
       }
     }
-    expect([formatMapDurationMmSs(0), formatMapDurationMmSs(88), formatMapDurationMmSs(156.09)]).toEqual(['00:00', '01:28', '02:36']);
-
     const m4 = getMapPhysicalModel('nomad', '4v4')!;
-    const cal4 = resolveMapCalibrationSummary(m4);
-    const basisRows = buildNomadProvenanceBasisRows(m4, cal4);
+    const basisRows = buildNomadProvenanceBasisRows(m4, resolveMapCalibrationSummary(m4));
     expect([
-      basisRows.find((r) => r.id === 'nomad-coast-df')?.basis,
-      basisRows.find((r) => r.id === 'nomad-tc-drop-sec')?.basis,
-      basisRows.find((r) => r.id === 'nomad-elevation')?.basis,
-      getDistanceBasisMeta('replay_action_stream').label,
-      getDistanceBasisMeta('terrain_measured').label,
-    ]).toEqual(['walkable_path_bfs', 'replay_action_stream', 'terrain_measured', '动作流实测', '地形实测']);
+      formatMapDurationMmSs(0), formatMapDurationMmSs(88), formatMapDurationMmSs(156.09),
+      basisRows.find((r) => r.id === 'nomad-coast-df')?.basis, basisRows.find((r) => r.id === 'nomad-tc-drop-sec')?.basis,
+      basisRows.find((r) => r.id === 'nomad-elevation')?.basis, getDistanceBasisMeta('replay_action_stream').label, getDistanceBasisMeta('terrain_measured').label,
+    ]).toEqual(['00:00', '01:28', '02:36', 'walkable_path_bfs', 'replay_action_stream', 'terrain_measured', '动作流实测', '地形实测']);
 
     const renderNomad = (size: MapMatchSize) => {
       const model = getMapPhysicalModel('nomad', size)!;
@@ -307,26 +388,17 @@ describe('游牧工作台：0-TC 物理不变量、12 组环海拓扑 0 叠字�
       ));
     };
     const openHtml4 = renderNomad('4v4');
-    expect(openHtml4).toContain('0 座城镇中心');
-    expect(openHtml4).toContain('动作流实测');
-    expect(openHtml4).not.toMatch(/石墙内缘|墙半径|2v2 双边家|推荐文明/);
+    expect([openHtml4.includes('0 座城镇中心'), openHtml4.includes('动作流实测'), /石墙内缘|墙半径|2v2 双边家|推荐文明/.test(openHtml4)]).toEqual([true, true, false]);
 
     setNomadTrialPublicEnabledForTest(true);
     try {
-      expect(renderNomad('1v1')).toContain('算至首名新训村民');
-      expect(renderNomad('4v4')).toContain('改用 1v1 算至首民');
-      expect(renderNomad('4v4')).toContain('data-testid="map-sandbox-link"');
-    } finally {
-      setNomadTrialPublicEnabledForTest(null);
-    }
+      expect([renderNomad('1v1').includes('算至首名新训村民'), renderNomad('4v4').includes('改用 1v1 算至首民'), renderNomad('4v4').includes('data-testid="map-sandbox-link"')]).toEqual([true, true, true]);
+    } finally { setNomadTrialPublicEnabledForTest(null); }
     setNomadTrialPublicEnabledForTest(false);
     try {
       const closed1 = renderNomad('1v1');
-      expect(closed1).toContain('当前仅提供物理资料，暂未开放游牧首民试算。');
-      expect(closed1).not.toContain('data-testid="map-sandbox-link"');
-    } finally {
-      setNomadTrialPublicEnabledForTest(null);
-    }
+      expect([closed1.includes('当前仅提供物理资料，暂未开放游牧首民试算。'), closed1.includes('data-testid="map-sandbox-link"')]).toEqual([true, false]);
+    } finally { setNomadTrialPublicEnabledForTest(null); }
     expect([formatMapEnvLabel('nomad'), isSandboxSupportedMapId('nomad'), getSandboxMapPhysicalModel('nomad')]).toEqual(['标准游牧 1v1 · 中档', false, null]);
     expect(resolveSandboxMapCapability('nomad', '1v1', { nomadPublicEnabled: false })).toMatchObject({ kind: 'nomad_first_vil_trial', canSolveDirectly: false, gatedByReleaseHold: true });
   });

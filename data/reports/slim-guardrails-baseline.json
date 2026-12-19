@@ -5,14 +5,7 @@
   "legacyTestFiles": [
     "tests/e2e/ciBuild659.spec.ts",
     "tests/e2e/relicLoading412.spec.ts",
-    "tests/unit/docsBoundary1077.test.ts",
-    "tests/unit/duelParams281.test.ts",
-    "tests/unit/earlyUnlockAges1325.test.ts",
     "tests/unit/headingScope364.test.ts",
-    "tests/unit/home876.test.ts",
-    "tests/unit/maps935.test.ts",
-    "tests/unit/pageRegistry283.test.ts",
-    "tests/unit/release108.test.ts",
-    "tests/unit/releaseDiagnostics641.test.ts"
+    "tests/unit/release108.test.ts"
   ]
 }
