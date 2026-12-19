@@ -6,6 +6,7 @@
 #bonuses .bon-filter-main .sw input { width: 100%; }
 #bonuses .bon-jump-wrap { flex: 0 0 144px; width: 144px; max-width: 144px; }
 #bonuses .bon-filter:has(.cp-panel), #bonuses .bon-filter-main:has(.cp-panel) { z-index: 60; }
+#bonuses #blist { overflow-anchor: none; }
 #bonuses .bon-filter-segs { gap: var(--space-3); min-width: 0; padding-bottom: var(--space-2); }
 #bonuses .bon-seg-scroll { min-width: 0; flex: 1 1 auto; }
 #bonuses .bon-line { min-width: 0; }
