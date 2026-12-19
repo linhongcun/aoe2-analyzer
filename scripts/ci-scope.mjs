@@ -53,7 +53,7 @@ export const PROFILES = {
   home: profile(['home876'], ['smoke', 'editorial6', 'home876', 'homeQuickTools1638']),
   shell: profile(['nav', 'theme6', 'pageRegistry283'], ['smoke', 'navigation272', 'editorial6', 'skipLink294', 'searchLoading395', 'feedbackTap295']),
   builds: profile(
-    [...sourceChecks, 'boSources', 'buildOrders', 'buildOrders.content', 'buildSim', 'build41', 'v0300-335'],
+    [...sourceChecks, 'boSources', 'buildOrders', 'buildOrders.content', 'buildSim', 'build41'],
     ['sourcePresentation442', 'build41', 'v0290-322-golden', 'buildsCatalog937'],
   ),
   civs: profile(
@@ -193,8 +193,6 @@ export const PROFILES = {
       'upgradesState205',
       'varangianPk350',
       'varangianGold383',
-      'v0280-281',
-      'v0290-322',
       'headingScope364',
       'armorValues706',
       'negativeBonus707',
@@ -203,7 +201,6 @@ export const PROFILES = {
     ],
     [
       'duelHeading364',
-      'duelPreset372',
       'listHeadH1296',
       'v0280-duel-url',
       'v0290-322-golden',
@@ -354,7 +351,7 @@ export const PR_CORE_SMOKE_E2E = GATE_CORE_SMOKE_E2E;
  * A narrow feature keeps its own width/theme/negative paths, including civDlcFilters.
  * Editing one of these guard files itself is high risk and therefore selects the full plan.
  */
-export const PR_CAPPED_BLACKLIST_EXACT = ['v0300-338', 'stepContrast', 'overflow64', 'mobile361-359-366', 'touchTargets481', 'finalCivs197'];
+export const PR_CAPPED_BLACKLIST_EXACT = ['stepContrast', 'overflow64', 'mobile361-359-366', 'touchTargets481', 'finalCivs197'];
 const BUILD41_OWNERS = [
   /(?:^|\/)build41\./,
   /^src\/features\/builds\//,

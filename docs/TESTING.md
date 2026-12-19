@@ -89,22 +89,7 @@ expect(violations).toEqual([]);
 
 Kent 只确认这次改动的功能是否正常，用与 diff 直接相关的 Vitest 或 Playwright 即可。不要求先开仍红的验收 PR，也不把验收矩阵或签字当作测试门禁。
 
-`tests/**/v0*-acceptance*` 以及后来文件名不含 `acceptance` 的 `v0290-*`、`v0300-*` 等，是历史快照，不是兼容合同。改动有意换掉旧布局、入口、链接或重复功能时，把对应用例改成新行为或删掉；这种失败不判 bug，也不为保住旧期望把旧界面加回来。计算或数据改动仍要核对该结果；不得用删断言、跳过或放宽期望掩盖算错或数据错误。
-
-当前 `main` 上文件名匹配 `v0*-acceptance*` 的如下（只说明命名，不把其中任一版写成「现网版本」；版本号以 `package.json` 和页脚为准）：
-
-| 文件                                  | 文件头自述               |
-| ------------------------------------- | ------------------------ |
-| `tests/unit/v090-acceptance.test.ts`  | v0.9.0 验收（#145）      |
-| `tests/e2e/v090-acceptance.spec.ts`   | v0.9.0 验收（#145）C / D |
-| `tests/unit/v0100-acceptance.test.ts` | v0.10.0 验收（#156）     |
-| `tests/e2e/v0100-acceptance.spec.ts`  | v0.10.0 验收（#156）     |
-| `tests/unit/v0110-acceptance.test.ts` | v0.11.0 验收（#162）     |
-| `tests/e2e/v0110-acceptance.spec.ts`  | v0.11.0 验收（#162）     |
-| `tests/unit/v0270-acceptance.test.ts` | v0.27.0 验收（#299）     |
-| `tests/e2e/v0270-acceptance.spec.ts`  | v0.27.0 验收（#299）     |
-
-后来的历史用例还有 `tests/unit/v0290-*.test.ts`、`tests/e2e/v0300-*.spec.ts` 这类。改之前读该文件头。期望值按上一段处理。
+历史版本验收快照（原 `tests/unit/v0*`、`tests/e2e/v0*`、`tests/e2e/duelPreset372.spec.ts` 及对应 `scripts/historical-ui.mjs`）均非兼容合同，已于 `#2391` 正式退役清理。改动有意换掉旧布局、入口、链接或重复功能时，把对应用例改成新行为或删掉；这种失败不判 bug，也不为保住旧期望把旧界面加回来。计算或数据改动仍要核对该结果；不得用删断言、跳过或放宽期望掩盖算错或数据错误。
 
 ### 编码代理交接
 
@@ -158,10 +143,9 @@ CI 钉的是 Node `20.19.5`，CI full 另钉 Python `3.12`。已退役的历史 
 
 下列命令和历史专项按需使用。其中「走 full」或「必须保留四宽」不再作为每 PR 门禁。
 
-- 单个文件：`npx playwright test tests/e2e/castleDefense242.spec.ts --reporter=line`，或 `npx vitest run tests/unit/v0270-acceptance.test.ts`。
+- 单个文件：`npx playwright test tests/e2e/smoke.spec.ts --reporter=line`，或 `npx vitest run tests/unit/duel.test.ts`。
 - 本地 worker 参数按测试要求选择；受保护 golden 录制仍用 `--workers=1`。CI 使用 `playwright.config` 默认 worker 数，不全局启用 `fullyParallel`。
 - 分层边界：`npm run lint:layers -- --strict`（CI，#281，有违规即失败）。不带 `--strict` 只报告，退出码仍是 0。规则见 AGENTS.md「目录」。
-- 入口 JS 的 gzip 上限在 `tests/e2e/v080-123.spec.ts`（#280，注释里有算法）。本文件不复制那个字节数。
 
 ### 搜索加载回归（#371）
 
@@ -178,7 +162,7 @@ npx playwright test tests/e2e/searchLoading371.spec.ts tests/e2e/aliases.spec.ts
 
 ### 文件规模与未使用导出（#288）
 
-`npm run lint` 对全部 TS/TSX 的 500 行以上文件报警，对未列入固定存量基线的 600 行以上文件报错；计数包含空行与注释。`eslint.config.js` 的基线固定于本次改造前的提交，不会自动加入新文件。CSS 超过 800 行只报警，语法错误仍阻断。
+`npm run lint` 对全部 TS/TSX 的 500 行以上文件报警，对未列入固定存量基线的 600 行以上文件报错；计数包含空行与注释。`eslint.config.js` 的基线固定于本次改造前的提交，不会自动加入新文件。CSS 超过 800 行在 `lint:css` 报警，语法错误仍阻断；同时 `npm run lint:slim-guardrails`（已纳入 `npm run lint` 与 CI `static`）按 `data/reports/slim-guardrails-baseline.json` 执行只降不增防反弹门禁：禁止新增 `*-d2.css` 或带 3–4 位 Issue 号的覆写 CSS，未入基线 CSS 超过 600 行报错，存量超大 CSS 严禁涨行；禁止在 `tests/unit/` 与 `tests/e2e/` 新增按 3–4 位 Issue 号散建或单文明平铺的阵容测试文件。删除基线内既有文件时门禁静默通过；各波次收官后可运行 `node scripts/check-slim-guardrails.mjs --prune-baseline` 永久收紧基线。
 
 `npm run unused:check` 使用固定版本 ts-prune 输出未使用导出；发现本身不阻断 CI，工具安装或执行故障仍失败。报告用于后续逐项核实，不应据此直接删除动态入口或测试导出。阈值与报告退出行为由 `tests/unit/fileSize288.test.ts` 保护。
 
@@ -190,7 +174,7 @@ npx playwright test tests/e2e/searchLoading371.spec.ts tests/e2e/aliases.spec.ts
 
 来源 UI 的检查笔记仍限定在两类页面、纯公开投影、独立 checker 和四份来源 schema。这些变化不自动变成每 PR 的 full 或 data。改到原始数据时只核对这次正确性。规则及反例由 `sourcePresentationScope442` 验证。
 
-全部静态 JSON 的完整 Schema 校验统一在构建期由 `npm run content:check -- --strict` 守卫（#1978 已移除运行时预编译 Ajv 校验器 `src/content/schema/compiled`）；动态 `fetch()` 切片、紧凑施工字典与地图语义规则在各自入口保留轻量守卫。相关单测为 `contentSchema285`、`contentSources285`、`generatedSchemas285`、`jsonBoundary285`、`sourcePolicy285`；体积继续由 `v080-123` 入口 gzip 和 `pageBudget282` 的施工冷加载预算保护。
+全部静态 JSON 的完整 Schema 校验统一在构建期由 `npm run content:check -- --strict` 守卫（#1978 已移除运行时预编译 Ajv 校验器 `src/content/schema/compiled`）；动态 `fetch()` 切片、紧凑施工字典与地图语义规则在各自入口保留轻量守卫。相关单测为 `contentSchema285`、`contentSources285`、`generatedSchemas285`、`jsonBoundary285`、`sourcePolicy285`。
 
 ### #364 Duel标题与共享展示闭包
 

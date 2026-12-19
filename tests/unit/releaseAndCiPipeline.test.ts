@@ -1,6 +1,6 @@
 /**
  * Consolidated CI scope planning, PR docs-only & title checks, changelog/release-notes logic,
- * artifact manifest verification, historical UI routing & release automation tests
+ * artifact manifest verification & release automation tests
  * (#134 / #274 / #450 / #456 / #463 / #513 / #514 / #558 / #584 / #636 / #659 / #1430 / #1528).
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -30,8 +30,6 @@ import {
   versionOnly,
   // @ts-expect-error 纯 JS 脚本
 } from '../../scripts/ci-scope.mjs';
-// @ts-expect-error 纯 JS 脚本
-import { needsHistoricalServer } from '../../scripts/historical-ui.mjs';
 // @ts-expect-error 纯 JS 脚本
 import { releaseReference, validateSmokeBaselineRelease } from '../../scripts/prepare-release.mjs';
 // @ts-expect-error 纯 JS 脚本
@@ -92,8 +90,6 @@ describe('CI scope planner, browser policy, PR docs-only & title validation (#51
     expect(testCommand({ ...prPolicy, unit: [] }, 'unit')).toBeNull();
     expect(resolveTestFiles(['tests/unit/release*.test.ts'], 'unit').length).toBeGreaterThan(0);
     expect([unitLaunchesChromium(prPolicy), unitLaunchesChromium({ unit: ['tests/unit/releaseSmoke.test.ts'] })]).toEqual([false, true]);
-    expect(needsHistoricalServer(['tests/e2e/smoke.spec.ts'])).toBe(false);
-    expect(needsHistoricalServer(['tests/e2e/duelPreset372.spec.ts'])).toBe(true);
 
     // versionOnly & civCssOnly
     expect(versionOnly('package.json', '{"version":"0.1.0"}', '{"version":"0.1.1"}')).toBe(true);
