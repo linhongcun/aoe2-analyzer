@@ -241,7 +241,7 @@ describe('单位 PK 四模式记忆、导航/互换与混编投入读数', () =>
     const cleanExit: MixedSideInput = { civ: 'Franks', age: '4', techs: ['39', '67', '68', '75', '80', '81', '82'], rows: [{ uid: '569', qty: '12' }, { uid: '531', qty: '8' }] };
     expect(resolveExitDroppedTechs(CORE, cleanExit, resolveMixedSide(ctx, CORE, cleanExit, 'a'))).toEqual([]);
 
-    for (const file of ['src/features/duel/duel-d2.css', 'src/features/duel/duel-sticky.css']) {
+    for (const file of ['src/features/duel/duel-headings.css', 'src/features/duel/duel-result.css', 'src/features/duel/duel-extras.css', 'src/features/duel/duel-sticky.css']) {
       expect(duelCssOnly(null, readFileSync(file, 'utf8')), file).toBe(true);
     }
   });

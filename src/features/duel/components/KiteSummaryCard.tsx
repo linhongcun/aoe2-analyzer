@@ -3,7 +3,7 @@ import type { FightEnd } from '../../../domain/contactFight';
 import type { KiteSummary, SideKiteSummary } from '../../../domain/contactKite';
 import { formatHp } from '../../../domain/hpFormat';
 import { Icon } from '../../../shared/ui/Icon';
-import '../ranged-kite.css';
+import '../duel-extras.css';
 
 export function KiteContactBoundary() {
   return (

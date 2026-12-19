@@ -247,7 +247,7 @@ export function GroupTimeline({ result, sim2d, na, nb }: { result?: GroupOutcome
         {aHasDismount && <path d={path(3)} className="ln-a-mounted" data-t="duel-chart-mounted-a" />}
         {bHasDismount && <path d={path(4)} className="ln-b-mounted" data-t="duel-chart-mounted-b" />}
       </svg>
-      <div className="tl-axis">
+      <div className="tl-axis duel-chart-axis">
         <span>0 秒</span>
         <span className="num nw">{formatGameSeconds(T)} 秒</span>
       </div>

@@ -2,7 +2,7 @@
 import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from './radioKeyboard';
-import '../friendly-fire.css';
+import '../duel-extras.css';
 
 export interface FriendlyFireToggleProps {
   readonly enabled: boolean;

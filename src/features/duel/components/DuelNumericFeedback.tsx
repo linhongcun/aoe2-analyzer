@@ -1,77 +1,52 @@
-/**
- * issue 1483：单兵种单位 PK 数值输入的三类反馈视图：
- * 1. 顶部外部非法深链一次性调整提示（role="status"）；
- * 2. 字段旁就近整宽报错列表（不含 role="alert"）；
- * 3. 结果区暂停计算错误状态卡（整页唯一 role="alert"）。
- */
+/** 单兵种单位 PK 数值输入的三类反馈视图：深链调整提示、字段旁报错与暂停计算错误卡。 */
 import { Fragment } from 'react';
-import type { DuelNumericAdjustment, DuelNumericKey } from '../../../domain/duelParams';
+import { DUEL_NUMERIC_BOUNDS, type DuelNumericAdjustment, type DuelNumericKey } from '../../../domain/duelParams';
 import { Icon } from '../../../shared/ui/Icon';
 import { DUEL_NUMERIC_META, type DuelNumericError } from '../logic/duelNumericDraft';
-import { DUEL_NUMERIC_BOUNDS } from '../../../domain/duelParams';
+import { NumericStepper } from './DuelSharedParts';
 
 export function DuelNumericField({
-  fieldKey,
-  label,
-  value,
-  invalid,
-  stepper = false,
-  onChange,
+  fieldKey, label, value, invalid, stepper = false, onChange,
 }: {
-  fieldKey: DuelNumericKey;
-  label: string;
-  value: string;
-  invalid: boolean;
-  stepper?: boolean;
+  fieldKey: DuelNumericKey; label: string; value: string; invalid: boolean; stepper?: boolean;
   onChange: (key: DuelNumericKey, raw: string) => void;
 }) {
   const meta = DUEL_NUMERIC_META[fieldKey];
+  const bounds = DUEL_NUMERIC_BOUNDS[fieldKey];
+  const inputClass = invalid ? 'num duel-num-input is-invalid' : 'num duel-num-input';
   return (
     <label>
       {label}{' '}
-      <span className={stepper ? 'duel-stepper' : undefined}>
-        {stepper && (
-          <button
-            type="button"
-            tabIndex={-1}
-            className="duel-step-btn"
-            aria-label={`减少${label}`}
-            onClick={() => {
-              const bounds = DUEL_NUMERIC_BOUNDS[fieldKey];
-              const current = /^-?\d+$/.test(value) ? Number(value) : bounds.min;
-              onChange(fieldKey, String(Math.max(bounds.min, current - 1)));
-            }}
-          >
-            −
-          </button>
-        )}
-        <input
-          id={meta.inputId}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          className={invalid ? 'num duel-num-input is-invalid' : 'num duel-num-input'}
+      {stepper ? (
+        <NumericStepper
+          wrapClass="duel-stepper"
+          btnClass="duel-step-btn"
+          inputId={meta.inputId}
+          inputClass={inputClass}
           value={value}
-          aria-invalid={invalid ? 'true' : undefined}
-          aria-describedby={invalid ? meta.errorId : undefined}
-          onChange={(e) => onChange(fieldKey, e.target.value)}
+          min={bounds.min}
+          max={bounds.max}
+          decLabel={`减少${label}`}
+          incLabel={`增加${label}`}
+          invalid={invalid}
+          describedBy={invalid ? meta.errorId : undefined}
+          onChange={(raw) => onChange(fieldKey, raw)}
         />
-        {stepper && (
-          <button
-            type="button"
-            tabIndex={-1}
-            className="duel-step-btn"
-            aria-label={`增加${label}`}
-            onClick={() => {
-              const bounds = DUEL_NUMERIC_BOUNDS[fieldKey];
-              const current = /^-?\d+$/.test(value) ? Number(value) : bounds.min;
-              onChange(fieldKey, String(Math.min(bounds.max, current + 1)));
-            }}
-          >
-            +
-          </button>
-        )}
-      </span>
+      ) : (
+        <span>
+          <input
+            id={meta.inputId}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            className={inputClass}
+            value={value}
+            aria-invalid={invalid ? 'true' : undefined}
+            aria-describedby={invalid ? meta.errorId : undefined}
+            onChange={(e) => onChange(fieldKey, e.target.value)}
+          />
+        </span>
+      )}
     </label>
   );
 }
@@ -86,9 +61,7 @@ export function DuelParamAdjustedNotice({ items }: { items: readonly DuelNumeric
         {items.map((item, idx) => (
           <Fragment key={item.key}>
             {idx > 0 && '、'}
-            <span className="nw">
-              {DUEL_NUMERIC_META[item.key].paramLabel} <span className="num">{item.value}</span>
-            </span>
+            <span className="nw">{DUEL_NUMERIC_META[item.key].paramLabel} <span className="num">{item.value}</span></span>
           </Fragment>
         ))}
         ；地址栏已写成实际使用的参数。
@@ -105,10 +78,7 @@ export function DuelFieldErrors({ errors }: { errors: readonly DuelNumericError[
         {errors.map((err) => (
           <p key={err.key} id={err.errorId} className="duel-field-error">
             <Icon name="triangle-alert" className="ic" />
-            <span>
-              {err.errorPrefix}
-              <span className="num nw">{err.rangeText}</span> 的整数。
-            </span>
+            <span>{err.errorPrefix}<span className="num nw">{err.rangeText}</span> 的整数。</span>
           </p>
         ))}
       </div>
@@ -119,17 +89,11 @@ export function DuelFieldErrors({ errors }: { errors: readonly DuelNumericError[
 export function DuelInputInvalidCard({ errors }: { errors: readonly DuelNumericError[] }) {
   return (
     <section id="duel-input-invalid" className="posbox duel-input-invalid" data-t="duel-input-invalid" role="alert" aria-labelledby="duel-input-invalid-title">
-      <h2 id="duel-input-invalid-title" className="duel-input-invalid-title">
-        <Icon name="triangle-alert" className="ic" />
-        <span>输入有误，暂不计算</span>
-      </h2>
+      <h2 id="duel-input-invalid-title" className="duel-input-invalid-title"><Icon name="triangle-alert" className="ic" /><span>输入有误，暂不计算</span></h2>
       <p className="duel-input-invalid-desc">请修正以下参数后再查看对战结果：</p>
       <ul className="duel-input-invalid-list">
         {errors.map((err) => (
-          <li key={err.key}>
-            {err.errorPrefix}
-            <span className="num nw">{err.rangeText}</span> 的整数。
-          </li>
+          <li key={err.key}>{err.errorPrefix}<span className="num nw">{err.rangeText}</span> 的整数。</li>
         ))}
       </ul>
     </section>

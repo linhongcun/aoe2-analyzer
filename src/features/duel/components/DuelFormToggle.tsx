@@ -4,7 +4,7 @@ import { FORM_KIND_META } from '../../../domain/unitForm';
 import { Icon } from '../../../shared/ui/Icon';
 import { OrderedCost } from '../../../shared/ui/sim/SimEffectiveCost';
 import { radioKeyboard } from './radioKeyboard';
-import '../duel-form.css';
+import '../duel-extras.css';
 
 export function DuelFormToggle({
   owner,

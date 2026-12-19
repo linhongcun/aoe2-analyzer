@@ -1,59 +1,24 @@
-/**
- * issue 2047：#/duel 单兵与混编共用的战场环境视图模型、高地被动动态解析、五处同源文案与 Sim2dOptions 组装器。
- * 严禁硬编码文明名；所有高地攻防修饰均从 datEffects.resolveCivElevationModifiers 读取。
- */
+/** #/duel 单兵与混编共用的战场环境视图模型、高地被动动态解析、同源文案与 Sim2dOptions 组装器。 */
 import { civByEn } from '../../../data';
 import { resolveCivElevationModifiers, type CivElevationModifiersInfo } from '../../../domain/datEffects';
 import type { DuelElevation, DuelEnvState, DuelTerrainFormation } from '../../../domain/duelParams';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
-import {
-  SIM2D_BATTLE_ENV_PHYSICS,
-  SIM2D_MAX_PER_SIDE,
-  type Sim2dElevationModifiers,
-  type Sim2dElevationModifiersBySide,
-  type Sim2dFallback,
-  type Sim2dOptions,
-} from '../../../domain/sim2d/types';
+import { SIM2D_BATTLE_ENV_PHYSICS, SIM2D_MAX_PER_SIDE, type Sim2dElevationModifiers, type Sim2dElevationModifiersBySide, type Sim2dFallback, type Sim2dOptions } from '../../../domain/sim2d/types';
 import type { Tech } from '../../../domain/types';
 import type { MixedSideView } from './mixedDuel';
 import type { DuelEngineKind, Sim2dFallbackNotice } from './sim2dAdapter';
 
-export interface DuelEnvSideSpec {
-  readonly civ: string;
-  readonly age: number;
-  readonly techs?: readonly Pick<Tech, 'en'>[];
-}
+export interface DuelEnvSideSpec { readonly civ: string; readonly age: number; readonly techs?: readonly Pick<Tech, 'en'>[] }
 
 export interface DuelBattleEnvView {
-  readonly elevation: DuelElevation;
-  readonly terrainFormation: DuelTerrainFormation;
-  readonly effectiveTf: DuelTerrainFormation;
-  readonly isOneVOne: boolean;
-  readonly isDefault: boolean;
-  readonly highSide: 'a' | 'b' | null;
-  readonly lowSide: 'a' | 'b' | null;
-  readonly highCivZh: string;
-  readonly lowCivZh: string;
-  readonly kAB: number;
-  readonly kBA: number;
-  readonly highMult: number;
-  readonly lowMult: number;
-  readonly highAtkBonus: number;
-  readonly lowDefMod: number;
-  readonly hasHighAtkPassive: boolean;
-  readonly hasHighDefPassive: boolean;
-  readonly hasAnyCivPassive: boolean;
+  readonly elevation: DuelElevation; readonly terrainFormation: DuelTerrainFormation; readonly effectiveTf: DuelTerrainFormation;
+  readonly isOneVOne: boolean; readonly isDefault: boolean; readonly highSide: 'a' | 'b' | null; readonly lowSide: 'a' | 'b' | null;
+  readonly highCivZh: string; readonly lowCivZh: string; readonly kAB: number; readonly kBA: number; readonly highMult: number; readonly lowMult: number;
+  readonly highAtkBonus: number; readonly lowDefMod: number; readonly hasHighAtkPassive: boolean; readonly hasHighDefPassive: boolean; readonly hasAnyCivPassive: boolean;
   readonly elevationModifiers?: Sim2dElevationModifiersBySide;
-  readonly shortLabel: string;
-  readonly hudWatermark: string;
-  readonly statusPillLabel: string | null;
-  readonly barSummaryLine: string | null;
-  readonly envAndMultPhrase: string;
-  readonly shareEnvPhrase: string;
-  readonly canvasTopHighDesktop: string;
-  readonly canvasTopHighCompact: string;
-  readonly canvasTopLowDesktop: string;
-  readonly canvasTopLowCompact: string;
+  readonly shortLabel: string; readonly hudWatermark: string; readonly statusPillLabel: string | null; readonly barSummaryLine: string | null;
+  readonly envAndMultPhrase: string; readonly shareEnvPhrase: string;
+  readonly canvasTopHighDesktop: string; readonly canvasTopHighCompact: string; readonly canvasTopLowDesktop: string; readonly canvasTopLowCompact: string;
   readonly snapshotLine: string;
 }
 
@@ -70,12 +35,7 @@ function toSim2dMods(info: CivElevationModifiersInfo): Sim2dElevationModifiers |
   };
 }
 
-export function buildDuelBattleEnvView(params: {
-  readonly env: DuelEnvState;
-  readonly isOneVOne: boolean;
-  readonly sideA?: DuelEnvSideSpec | null;
-  readonly sideB?: DuelEnvSideSpec | null;
-}): DuelBattleEnvView {
+export function buildDuelBattleEnvView(params: { readonly env: DuelEnvState; readonly isOneVOne: boolean; readonly sideA?: DuelEnvSideSpec | null; readonly sideB?: DuelEnvSideSpec | null }): DuelBattleEnvView {
   const { env, isOneVOne, sideA, sideB } = params;
   const elevation: DuelElevation = env.elevation === 'a' || env.elevation === 'b' ? env.elevation : 'flat';
   const effectiveTf: DuelTerrainFormation = isOneVOne ? 'open' : env.terrainFormation;
@@ -85,8 +45,7 @@ export function buildDuelBattleEnvView(params: {
   const modInfoB = sideB ? resolveCivElevationModifiers(sideB.civ, sideB.age, sideB.techs ?? []) : null;
   const simModA = modInfoA ? toSim2dMods(modInfoA) : undefined;
   const simModB = modInfoB ? toSim2dMods(modInfoB) : undefined;
-  const elevationModifiers: Sim2dElevationModifiersBySide | undefined =
-    simModA || simModB ? { ...(simModA ? { a: simModA } : {}), ...(simModB ? { b: simModB } : {}) } : undefined;
+  const elevationModifiers: Sim2dElevationModifiersBySide | undefined = simModA || simModB ? { ...(simModA ? { a: simModA } : {}), ...(simModB ? { b: simModB } : {}) } : undefined;
 
   const { ELEVATION_BASE_HIGH, ELEVATION_BASE_LOW } = SIM2D_BATTLE_ENV_PHYSICS;
   const highSide: 'a' | 'b' | null = elevation === 'a' ? 'a' : elevation === 'b' ? 'b' : null;
@@ -98,261 +57,111 @@ export function buildDuelBattleEnvView(params: {
   const highInfo = highSide === 'a' ? modInfoA : highSide === 'b' ? modInfoB : null;
   const lowInfo = lowSide === 'a' ? modInfoA : lowSide === 'b' ? modInfoB : null;
 
-  const highAtkBonus = highInfo?.highAttackBonus ?? 0;
-  const lowDefMod = highInfo?.lowDefenseMod ?? 0;
+  const highAtkBonus = highInfo?.highAttackBonus ?? 0, lowDefMod = highInfo?.lowDefenseMod ?? 0;
   const highMult = highSide ? Math.max(0, ELEVATION_BASE_HIGH + highAtkBonus + (lowInfo?.highDefenseMod ?? 0)) : 1;
   const lowMult = highSide ? Math.max(0, ELEVATION_BASE_LOW + (lowInfo?.lowAttackBonus ?? 0) + lowDefMod) : 1;
   const kAB = elevation === 'a' ? highMult : elevation === 'b' ? lowMult : 1;
   const kBA = elevation === 'b' ? highMult : elevation === 'a' ? lowMult : 1;
-
   const hasHighAtkPassive = highSide !== null && Math.abs(highAtkBonus) > 1e-9;
   const hasHighDefPassive = highSide !== null && Math.abs(lowDefMod) > 1e-9;
   const hasAnyCivPassive = hasHighAtkPassive || hasHighDefPassive;
 
-  const shortParts: string[] = [];
-  if (highSide) shortParts.push(`${highSide.toUpperCase()} 占高地`);
-  if (effectiveTf === 'staggered') shortParts.push('散阵');
-  else if (effectiveTf === 'chokepoint') shortParts.push('窄口隘口');
+  const H = highSide?.toUpperCase() ?? '', L = lowSide?.toUpperCase() ?? '';
+  const shortParts = [...(highSide ? [`${H} 占高地`] : []), ...(effectiveTf === 'staggered' ? ['散阵'] : effectiveTf === 'chokepoint' ? ['窄口隘口'] : [])];
   const shortLabel = shortParts.length ? shortParts.join(' · ') : isOneVOne ? '平地' : '平地 · 标准开阔';
+  const hudWatermark = isDefault ? '开阔平地 2D' : isOneVOne && highSide ? `${H} 高地 2D` : `${highSide ? `${H} 高地` : '平地'} · ${effectiveTf === 'staggered' ? '散阵' : effectiveTf === 'chokepoint' ? '窄口' : '开阔'} 2D`;
+  const statusPillLabel = isDefault ? null : hasHighAtkPassive ? `${highCivZh}高地 ${fmtPct(highMult - 1)}` : hasHighDefPassive ? `${highCivZh}高地 ${fmtPct(lowMult - 1)} 承伤` : '已生效 · 链接保留';
 
-  let hudWatermark = '开阔平地 2D';
-  if (!isDefault) {
-    if (isOneVOne && highSide) {
-      hudWatermark = `${highSide.toUpperCase()} 高地 2D`;
-    } else {
-      const eleTag = highSide ? `${highSide.toUpperCase()} 高地` : '平地';
-      const tfTag = effectiveTf === 'staggered' ? '散阵' : effectiveTf === 'chokepoint' ? '窄口' : '开阔';
-      hudWatermark = `${eleTag} · ${tfTag} 2D`;
-    }
-  }
-
-  let statusPillLabel: string | null = null;
-  if (!isDefault) {
-    if (hasHighAtkPassive) statusPillLabel = `${highCivZh}高地 ${fmtPct(highMult - 1)}`;
-    else if (hasHighDefPassive) statusPillLabel = `${highCivZh}高地 ${fmtPct(lowMult - 1)} 承伤`;
-    else statusPillLabel = '已生效 · 链接保留';
-  }
-
-  const barParts: string[] = [];
-  if (highSide && lowSide) {
-    const H = highSide.toUpperCase();
-    const L = lowSide.toUpperCase();
-    const highSeg = hasHighAtkPassive
-      ? `${H} 打 ${L} ${fmtMult(highMult)}（${highCivZh} ${fmtPct(highMult - 1)}）`
-      : `${H} 打 ${L} ${fmtMult(highMult)}`;
-    const lowSeg = hasHighDefPassive
-      ? `${L} 打 ${H} 承伤 ${fmtMult(lowMult)}（${highCivZh} ${fmtPct(lowMult - 1)}）`
-      : `${L} 打 ${H} ${fmtMult(lowMult)}`;
-    barParts.push(`${highSeg} · ${lowSeg}`);
-  }
-  if (effectiveTf === 'staggered') barParts.push('散阵 2.0× 错排抗溅射');
-  else if (effectiveTf === 'chokepoint') barParts.push('窄口 4.0 格通道限绕翼');
-  const barSummaryLine = barParts.length ? barParts.join('；') : null;
-
-  const phraseParts: string[] = [];
-  if (highSide) {
-    const H = highSide.toUpperCase();
-    const detail = hasHighAtkPassive
-      ? `${highCivZh} ${fmtMult(highMult)} / 低打高 ${fmtMult(lowMult)}`
-      : hasHighDefPassive
-        ? `高打低 ${fmtMult(highMult)} / ${highCivZh}承伤 ${fmtMult(lowMult)}`
-        : `高打低 ${fmtMult(highMult)} / 低打高 ${fmtMult(lowMult)}`;
-    phraseParts.push(`${H} 占高地（${detail}）`);
-  }
-  if (effectiveTf === 'staggered') phraseParts.push('散阵 2.0×');
-  else if (effectiveTf === 'chokepoint') phraseParts.push('窄口 4.0 格');
+  const barParts = [
+    ...(highSide && lowSide ? [`${H} 打 ${L} ${fmtMult(highMult)}${hasHighAtkPassive ? `（${highCivZh} ${fmtPct(highMult - 1)}）` : ''} · ${L} 打 ${H} ${hasHighDefPassive ? `承伤 ${fmtMult(lowMult)}（${highCivZh} ${fmtPct(lowMult - 1)}）` : fmtMult(lowMult)}`] : []),
+    ...(effectiveTf === 'staggered' ? ['散阵 2.0× 错排抗溅射'] : effectiveTf === 'chokepoint' ? ['窄口 4.0 格通道限绕翼'] : []),
+  ];
+  const phraseParts = [
+    ...(highSide ? [`${H} 占高地（${hasHighAtkPassive ? `${highCivZh} ${fmtMult(highMult)} / 低打高 ${fmtMult(lowMult)}` : hasHighDefPassive ? `高打低 ${fmtMult(highMult)} / ${highCivZh}承伤 ${fmtMult(lowMult)}` : `高打低 ${fmtMult(highMult)} / 低打高 ${fmtMult(lowMult)}`}）`] : []),
+    ...(effectiveTf === 'staggered' ? ['散阵 2.0×'] : effectiveTf === 'chokepoint' ? ['窄口 4.0 格'] : []),
+  ];
   const envAndMultPhrase = phraseParts.length ? phraseParts.join(' · ') : shortLabel;
+  const shareEnvPhrase = [
+    ...(highSide ? [hasHighAtkPassive ? `${H}高地(${highCivZh}${fmtMult(highMult)})` : hasHighDefPassive ? `${H}高地(承伤${fmtMult(lowMult)})` : `${H}高地(${fmtMult(highMult)}/${fmtMult(lowMult)})`] : []),
+    ...(effectiveTf === 'staggered' ? ['散阵'] : effectiveTf === 'chokepoint' ? ['窄口'] : []),
+  ].join('·');
 
-  const shareParts: string[] = [];
-  if (highSide) {
-    const H = highSide.toUpperCase();
-    const tag = hasHighAtkPassive
-      ? `${H}高地(${highCivZh}${fmtMult(highMult)})`
-      : hasHighDefPassive
-        ? `${H}高地(承伤${fmtMult(lowMult)})`
-        : `${H}高地(${fmtMult(highMult)}/${fmtMult(lowMult)})`;
-    shareParts.push(tag);
-  }
-  if (effectiveTf === 'staggered') shareParts.push('散阵');
-  else if (effectiveTf === 'chokepoint') shareParts.push('窄口');
-  const shareEnvPhrase = shareParts.join('·');
-
-  let canvasTopHighDesktop = '';
-  let canvasTopHighCompact = '';
-  let canvasTopLowDesktop = '';
-  let canvasTopLowCompact = '';
-  if (highSide && lowSide) {
-    const H = highSide.toUpperCase();
-    const L = lowSide.toUpperCase();
-    if (hasHighAtkPassive) {
-      canvasTopHighDesktop = `${H} 占高地 · ${highCivZh} ${fmtMult(highMult)}`;
-      canvasTopHighCompact = `${H}高地 ${highCivZh}${fmtMult(highMult)}`;
-    } else if (hasHighDefPassive) {
-      canvasTopHighDesktop = `${H} 占高地 · ${highCivZh}承伤 ${fmtMult(lowMult)}`;
-      canvasTopHighCompact = `${H}高地 承伤${fmtMult(lowMult)}`;
-    } else {
-      canvasTopHighDesktop = `${H} 占高地 · 伤 ${fmtMult(highMult)}`;
-      canvasTopHighCompact = `${H}高地 ${fmtMult(highMult)}`;
-    }
-    canvasTopLowDesktop = `${L} 低地 · 伤 ${fmtMult(lowMult)}`;
-    canvasTopLowCompact = `${L}低地 ${fmtMult(lowMult)}`;
-  }
-
-  const snapshotLine = isDefault ? '平地 · 标准开阔（默认）' : envAndMultPhrase;
+  const canvasTopHighDesktop = !highSide ? '' : hasHighAtkPassive ? `${H} 占高地 · ${highCivZh} ${fmtMult(highMult)}` : hasHighDefPassive ? `${H} 占高地 · ${highCivZh}承伤 ${fmtMult(lowMult)}` : `${H} 占高地 · 伤 ${fmtMult(highMult)}`;
+  const canvasTopHighCompact = !highSide ? '' : hasHighAtkPassive ? `${H}高地 ${highCivZh}${fmtMult(highMult)}` : hasHighDefPassive ? `${H}高地 承伤${fmtMult(lowMult)}` : `${H}高地 ${fmtMult(highMult)}`;
 
   return {
-    elevation,
-    terrainFormation: env.terrainFormation,
-    effectiveTf,
-    isOneVOne,
-    isDefault,
-    highSide,
-    lowSide,
-    highCivZh,
-    lowCivZh,
-    kAB,
-    kBA,
-    highMult,
-    lowMult,
-    highAtkBonus,
-    lowDefMod,
-    hasHighAtkPassive,
-    hasHighDefPassive,
-    hasAnyCivPassive,
-    elevationModifiers,
-    shortLabel,
-    hudWatermark,
-    statusPillLabel,
-    barSummaryLine,
-    envAndMultPhrase,
-    shareEnvPhrase,
-    canvasTopHighDesktop,
-    canvasTopHighCompact,
-    canvasTopLowDesktop,
-    canvasTopLowCompact,
-    snapshotLine,
+    elevation, terrainFormation: env.terrainFormation, effectiveTf, isOneVOne, isDefault, highSide, lowSide, highCivZh, lowCivZh,
+    kAB, kBA, highMult, lowMult, highAtkBonus, lowDefMod, hasHighAtkPassive, hasHighDefPassive, hasAnyCivPassive, elevationModifiers,
+    shortLabel, hudWatermark, statusPillLabel, barSummaryLine: barParts.length ? barParts.join('；') : null, envAndMultPhrase, shareEnvPhrase,
+    canvasTopHighDesktop, canvasTopHighCompact, canvasTopLowDesktop: lowSide ? `${L} 低地 · 伤 ${fmtMult(lowMult)}` : '', canvasTopLowCompact: lowSide ? `${L}低地 ${fmtMult(lowMult)}` : '',
+    snapshotLine: isDefault ? '平地 · 标准开阔（默认）' : envAndMultPhrase,
   };
 }
 
-/** 构造可展开写入 Sim2dOptions 的纯数据战场环境字段（默认平地开阔返回空对象，保零漂移）。 */
-export function buildSim2dEnvOptions(envView: DuelBattleEnvView): Partial<Pick<Sim2dOptions, 'elevation' | 'elevationModifiers' | 'formation' | 'terrain'>> {
-  return {
-    ...(envView.elevation !== 'flat' ? { elevation: envView.elevation } : {}),
-    ...(envView.elevation !== 'flat' && envView.elevationModifiers ? { elevationModifiers: envView.elevationModifiers } : {}),
-    ...(envView.effectiveTf === 'staggered' ? { formation: 'staggered' as const } : {}),
-    ...(envView.effectiveTf === 'chokepoint' ? { terrain: 'chokepoint' as const } : {}),
-  };
-}
+export const buildSim2dEnvOptions = (envView: DuelBattleEnvView): Partial<Pick<Sim2dOptions, 'elevation' | 'elevationModifiers' | 'formation' | 'terrain'>> => ({
+  ...(envView.elevation !== 'flat' ? { elevation: envView.elevation } : {}),
+  ...(envView.elevation !== 'flat' && envView.elevationModifiers ? { elevationModifiers: envView.elevationModifiers } : {}),
+  ...(envView.effectiveTf === 'staggered' ? { formation: 'staggered' as const } : {}),
+  ...(envView.effectiveTf === 'chokepoint' ? { terrain: 'chokepoint' as const } : {}),
+});
 
-const clampShareTag = (tag: string, maxLen: number): string => (tag.length <= maxLen ? tag : tag.slice(0, Math.max(1, maxLen)));
+const clampShareTag = (tag: string, maxLen: number) => (tag.length <= maxLen ? tag : tag.slice(0, Math.max(1, maxLen)));
 
-/**
- * 1200x630 分享图底注（默认态与非默认态均严格 <= 62 字，适配 ShareImage.tsx max=1080px / min 14px 零裁切）。
- */
 export function buildDuelEnvShareNote(
-  engineKind: DuelEngineKind,
-  isCustomSeed: boolean,
-  seed: number,
-  friendlyFireOnAllies = true,
-  hasModeledSplash = false,
-  envView?: DuelBattleEnvView | null,
-  fallbackReason?: Sim2dFallbackNotice['reason'],
-  buildingTag?: string,
-  hasStochasticVariance?: boolean,
+  engineKind: DuelEngineKind, isCustomSeed: boolean, seed: number, friendlyFireOnAllies = true, hasModeledSplash = false,
+  envView?: DuelBattleEnvView | null, fallbackReason?: Sim2dFallbackNotice['reason'], buildingTag?: string, hasStochasticVariance?: boolean,
 ): string {
-  const isDeterministic = hasStochasticVariance === false;
-  const seedText = isDeterministic
-    ? isCustomSeed
-      ? `种子#${seed}无影响`
-      : '固定种子·结果确定'
-    : isCustomSeed
-      ? `弹道种子#${seed}`
-      : '默认弹道种子';
+  const seedText = hasStochasticVariance === false ? (isCustomSeed ? `种子#${seed}无影响` : '固定种子·结果确定') : isCustomSeed ? `弹道种子#${seed}` : '默认弹道种子';
   const ffText = hasModeledSplash ? (friendlyFireOnAllies ? '·友伤开' : '·友伤关') : '';
   if (buildingTag) {
     if (engineKind === 'sim2d') {
-      const compactSource = buildingTag.replace(/建筑/g, '建');
-      if (!envView || envView.isDefault) {
-        const tag = clampShareTag(compactSource, 13);
-        return `2D 混编含阵地（${tag}；${seedText}${ffText}）。不含维修/进出/回血。`;
-      }
-      const shortEnv = envView.shareEnvPhrase.replace(/[()]/g, '');
-      const prefix = `2D ${shortEnv}·`;
-      const tail = `·${seedText}${ffText}。无维修/回血`;
-      const tag = clampShareTag(compactSource, Math.max(4, Math.min(13, 62 - prefix.length - tail.length)));
-      return `${prefix}${tag}${tail}`;
+      const compact = buildingTag.replace(/建筑/g, '建');
+      if (!envView || envView.isDefault) return `2D 混编含阵地（${clampShareTag(compact, 13)}；${seedText}${ffText}）。不含维修/进出/回血。`;
+      const prefix = `2D ${envView.shareEnvPhrase.replace(/[()]/g, '')}·`, tail = `·${seedText}${ffText}。无维修/回血`;
+      return `${prefix}${clampShareTag(compact, Math.max(4, Math.min(13, 62 - prefix.length - tail.length)))}${tail}`;
     }
-    if (engineKind === 'analytic-fallback') {
-      if (fallbackReason === 'worker-error') {
-        return '快速解析估算（2D 推演异常回落；所配建筑与驻军未计入，不含友伤）。';
-      }
-      return '快速解析估算（超 120 上限回落；所配建筑与驻军未计入，不含友伤）。';
-    }
+    if (engineKind === 'analytic-fallback') return `快速解析估算（${fallbackReason === 'worker-error' ? '2D 推演异常回落' : '超 120 上限回落'}；所配建筑与驻军未计入，不含友伤）。`;
     return '静态对照回落（当前建筑阵地无法交火或暂不适用 2D 仿真）；详见链接。';
   }
   if (engineKind === 'sim2d') {
     if (!envView || envView.isDefault) {
-      if (!isCustomSeed && !hasModeledSplash) {
-        return `2D 平地开阔（${seedText}）。含逐单位碰撞、前摇、弹道与目标分散，不含建筑、治疗与微操躲箭。`;
-      }
-      return `2D 平地开阔逐单位仿真（${seedText}${ffText}）。不含建筑、治疗与微操躲箭。`;
+      return !isCustomSeed && !hasModeledSplash
+        ? `2D 平地开阔（${seedText}）。含逐单位碰撞、前摇、弹道与目标分散，不含建筑、治疗与微操躲箭。`
+        : `2D 平地开阔逐单位仿真（${seedText}${ffText}）。不含建筑、治疗与微操躲箭。`;
     }
     return `2D ${envView.shareEnvPhrase}·${seedText}${ffText}。不含建筑、治疗与微操躲箭。`;
   }
   if (engineKind === 'analytic-fallback') {
     const envNote = envView && !envView.isDefault ? `；暂不计${envView.shortLabel}` : '';
-    if (fallbackReason === 'worker-error') {
-      return `快速解析估算（2D 后台推演超时或异常回落；开阔平地近似，不含友伤${envNote}）；不含建筑与治疗。`;
-    }
-    return `快速解析估算（超 2D 上限回落；开阔平地近似，不含友伤${envNote}）；不含建筑与治疗。`;
+    return `快速解析估算（${fallbackReason === 'worker-error' ? '2D 后台推演超时或异常回落' : '超 2D 上限回落'}；开阔平地近似，不含友伤${envNote}）；不含建筑与治疗。`;
   }
   const envNote = envView && !envView.isDefault ? '（暂不计高地）' : '';
-  if (fallbackReason === 'worker-error') {
-    return `静态对照估算${envNote}（2D 后台推演超时或异常回落，忽略射程拉扯与操作）；完整参数见链接。`;
-  }
-  return `静态对照估算${envNote}（暂不适用 2D 仿真，忽略射程拉扯与操作）；完整参数见链接。`;
+  return `静态对照估算${envNote}（${fallbackReason === 'worker-error' ? '2D 后台推演超时或异常回落' : '暂不适用 2D 仿真'}，忽略射程拉扯与操作）；完整参数见链接。`;
 }
 
-/** 混编行详情局部文明高地被动提示（不污染共享 simulator.ts civBonusNotes）。 */
 export function mixedRowCivElevationNotes(civ: string, age: number, selTechs: readonly Pick<Tech, 'en'>[] = []): string[] {
   const info = resolveCivElevationModifiers(civ, age, selTechs);
   if (!info.hasAny) return [];
   const out: string[] = [];
   if (info.highAttackBonus > 1e-9) {
-    const extra = Math.round(info.highAttackBonus * 100);
-    const total = Math.round((SIM2D_BATTLE_ENV_PHYSICS.ELEVATION_BASE_HIGH + info.highAttackBonus - 1) * 100);
-    out.push(`高地攻击额外 +${extra}% 伤害（合计 +${total}%，2D 高地仿真生效）`);
+    out.push(`高地攻击额外 +${Math.round(info.highAttackBonus * 100)}% 伤害（合计 +${Math.round((SIM2D_BATTLE_ENV_PHYSICS.ELEVATION_BASE_HIGH + info.highAttackBonus - 1) * 100)}%，2D 高地仿真生效）`);
   }
   if (info.lowDefenseMod < -1e-9) {
-    const extra = Math.round(Math.abs(info.lowDefenseMod) * 100);
-    const total = Math.round((1 - (SIM2D_BATTLE_ENV_PHYSICS.ELEVATION_BASE_LOW + info.lowDefenseMod)) * 100);
-    out.push(`高地受击额外 -${extra}% 承伤（合计 -${total}%，2D 高地仿真生效）`);
+    out.push(`高地受击额外 -${Math.round(Math.abs(info.lowDefenseMod) * 100)}% 承伤（合计 -${Math.round((1 - (SIM2D_BATTLE_ENV_PHYSICS.ELEVATION_BASE_LOW + info.lowDefenseMod)) * 100)}%，2D 高地仿真生效）`);
   }
   return out;
 }
 
-/** 混编页面环境视图与状态切换辅助（保持 MixedDuel.tsx 远离 500 行线）。 */
-export function buildMixedBattleEnvView(
-  input: MixedDuelInput,
-  view: { readonly a: MixedSideView | null; readonly b: MixedSideView | null } | null,
-): DuelBattleEnvView {
+export function buildMixedBattleEnvView(input: MixedDuelInput, view: { readonly a: MixedSideView | null; readonly b: MixedSideView | null } | null): DuelBattleEnvView {
   const sideSpec = (s: MixedDuelInput['a'], sv: MixedSideView | null | undefined): DuelEnvSideSpec | null => {
     if (!s.civ) return null;
     const selSet = new Set(s.techs);
     return { civ: s.civ, age: Number(s.age) || 4, techs: sv ? sv.techs.filter((o) => selSet.has(String(o.t.id))).map((o) => o.t) : [] };
   };
-  return buildDuelBattleEnvView({
-    env: { elevation: input.elevation ?? 'flat', terrainFormation: input.terrainFormation ?? 'open' },
-    isOneVOne: false,
-    sideA: sideSpec(input.a, view?.a),
-    sideB: sideSpec(input.b, view?.b),
-  });
+  return buildDuelBattleEnvView({ env: { elevation: input.elevation ?? 'flat', terrainFormation: input.terrainFormation ?? 'open' }, isOneVOne: false, sideA: sideSpec(input.a, view?.a), sideB: sideSpec(input.b, view?.b) });
 }
 
-export function patchMixedEnvInput(
-  input: MixedDuelInput,
-  patch: { readonly elevation?: DuelElevation; readonly terrainFormation?: DuelTerrainFormation },
-): MixedDuelInput {
+export function patchMixedEnvInput(input: MixedDuelInput, patch: { readonly elevation?: DuelElevation; readonly terrainFormation?: DuelTerrainFormation }): MixedDuelInput {
   const next: MixedDuelInput = { ...input };
   if (patch.elevation !== undefined) {
     if (patch.elevation === 'a' || patch.elevation === 'b') next.elevation = patch.elevation;
@@ -365,15 +174,8 @@ export function patchMixedEnvInput(
   return next;
 }
 
-export function resolveMixedEnvFallbackKind(
-  canCompute: boolean,
-  eligibilityFallback: Sim2dFallback | null,
-  workerError: string | null,
-  aTotal: number,
-  bTotal: number,
-): 'over-unit-cap' | 'static-fallback' | null {
+export function resolveMixedEnvFallbackKind(canCompute: boolean, eligibilityFallback: Sim2dFallback | null, workerError: string | null, aTotal: number, bTotal: number): 'over-unit-cap' | 'static-fallback' | null {
   if (!canCompute) return null;
   if (eligibilityFallback?.reason === 'over-unit-cap' || aTotal > SIM2D_MAX_PER_SIDE || bTotal > SIM2D_MAX_PER_SIDE) return 'over-unit-cap';
-  if (eligibilityFallback || workerError) return 'static-fallback';
-  return null;
+  return eligibilityFallback || workerError ? 'static-fallback' : null;
 }

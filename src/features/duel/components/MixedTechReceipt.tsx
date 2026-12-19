@@ -13,7 +13,6 @@ import {
   type MixedTechReceiptContext,
 } from '../logic/mixedTechReceipt';
 import type { MixedSideView, MixedTechOption } from '../logic/mixedDuel';
-import '../mixed-tech-receipt.css';
 
 export type { MixedReceiptPhase, MixedTechReceiptContext } from '../logic/mixedTechReceipt';
 

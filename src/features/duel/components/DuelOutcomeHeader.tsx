@@ -1,8 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
-import '../duel-result-2230.css';
-import '../duel-result-2230-mobile.css';
-import '../opening-2151.css';
+import '../duel-result.css';
 
 export interface DuelOutcomeHeaderProps {
   readonly title: string;

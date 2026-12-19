@@ -1,121 +1,26 @@
+/* 混编阵型顺序提示、全尺寸 44px 移动按钮与部署层列表；全限 #duel。 */
 #duel .mix-order-callout {
-  background: var(--color-surface-2);
-  border-left: 3px solid var(--color-accent-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-3);
-  line-height: 1.6;
-  color: var(--color-text);
+  background: var(--color-surface-2); border-left: 3px solid var(--color-accent-border); border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3); line-height: 1.6; color: var(--color-text);
 }
-
-#duel .mix-order-callout strong {
-  display: block;
-}
-
-#duel .mix-row-label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-}
-
-#duel .mix-row-index {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--color-text-2);
-}
-
+#duel .mix-order-callout strong { display: block; }
+#duel .mix-row-label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
+#duel .mix-row-index { font-size: var(--fs-sm); font-weight: 700; color: var(--color-text-2); }
 #duel .mix-row-role {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-accent-soft);
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  white-space: nowrap;
+  display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--color-accent-soft);
+  color: var(--color-text); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
 }
-
-#duel .mix-row-actions {
-  flex-shrink: 0;
-  gap: var(--space-1);
-}
-
-#duel .mix-row-move {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-}
-
-#duel .mix-row-move::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: 0;
-}
-
-#duel .mix-deploy-side {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-}
-
-#duel .mix-deploy-side.is-b {
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-
-#duel .mix-deploy-side-label {
-  flex: none;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--color-text-2);
-  white-space: nowrap;
-}
-
-#duel .mix-deploy-list {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-#duel .mix-deploy-row {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-#duel .mix-deploy-row dt {
-  flex: none;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  white-space: nowrap;
-}
-
+#duel .mix-row-actions { flex-shrink: 0; gap: var(--space-1); }
+#duel .mix-row-move { position: relative; width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+#duel .mix-row-move::after { content: ''; position: absolute; inset: -1px; border-radius: 0; }
+#duel .mix-deploy-side { display: flex; align-items: baseline; gap: var(--space-3); }
+#duel .mix-deploy-side.is-b { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--color-border); }
+#duel .mix-deploy-side-label { flex: none; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text-2); white-space: nowrap; }
+#duel .mix-deploy-list { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+#duel .mix-deploy-row { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+#duel .mix-deploy-row dt { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--color-accent); white-space: nowrap; }
 #duel .mix-deploy-row dd {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px var(--space-2);
-  color: var(--color-text);
-  font-size: var(--fs-sm);
+  flex: 1; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--space-2);
+  color: var(--color-text); font-size: var(--fs-sm);
 }
-
-#duel .mix-deploy-meta {
-  margin-left: auto;
-  color: var(--color-muted);
-  font-size: var(--fs-xs);
-}
+#duel .mix-deploy-meta { margin-left: auto; color: var(--color-muted); font-size: var(--fs-xs); }

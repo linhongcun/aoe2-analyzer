@@ -24,74 +24,53 @@ import { buildSim2dDeployItems } from '../logic/mixedFormationView';
 import type { Sim2dOpeningSummary } from '../logic/sim2dAdapter';
 import { KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
 import { Sim2dOpeningBlock } from './Sim2dOpeningBlock';
-import '../contact-summary.css';
+import '../duel-result.css';
 
 export const CONTACT_MODEL = '开阔平地快速解析模型';
 export const CONTACT_BOUNDARY =
   '快速解析引擎按开阔平地共享接触面近似估算：依据固定数据碰撞半径与移速计算接敌周长与后排绕侧补位；常规近战践踏与单发主弹的远程溅射、直线穿透按半径内副目标分散扣血估算。未计入地形高地、窄口卡位、阵型微操、弹道偏移、攻击地面、多弹丸与蓄力副伤、近战定向穿透、落点燃烧、友军误伤、治疗和招降。适合大军团超限回落与盈亏平衡趋势对比。';
 export const STOP_LABELS = { timeout: '达到模拟时限，暂无胜者', limit: '达到计算上限，暂无胜者', disengaged: '双方脱离接战，暂无胜者' } as const;
 
-const GROUP_BRIEF =
-  '快速解析引擎按开阔平地正面无微操近似估算：双方共用接敌周长，后排按目录移速绕侧补位；未计地形高地、窄口卡位、阵型微操与躲箭。';
-const MIXED_BRIEF =
-  '快速解析引擎按开阔平地共享接触面近似估算：前排优先承伤与占位，后排近战有侧翼空位时协同出手；未计高地、窄口与微操。';
-const SIM2D_BRIEF =
-  '2D 逐单位仿真（默认开阔平地，支持高地坡度、散阵与窄口环境；含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围践踏/溅射/穿透；默认计入标准远程溅射友军误伤与女真军事单位 -50% 减免）；不含战中上下坡移位、建筑、僧侣/建筑治疗与招降及微操躲箭。';
-const SIM2D_BRIEF_FF_OFF =
-  '2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照）；不含战中上下坡移位、建筑、僧侣/建筑治疗与招降及微操躲箭。';
-const SIM2D_MIXED_BRIEF =
-  '混编 2D 逐单位仿真（支持 9 种陆战防御建筑与驻军协同含爆塔满血弹兵、高地坡度、散阵与窄口、碰撞挤压、攻击前摇、弹道飞行、空间范围践踏/溅射/穿透与标准远程溅射友军误伤）；仍不含战中上下坡移位、建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭。';
-const SIM2D_MIXED_BRIEF_FF_OFF =
-  '混编 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；支持 9 种陆战防御建筑与驻军协同含爆塔满血弹兵）；仍不含战中上下坡移位、建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭。';
+const GROUP_BRIEF = '快速解析引擎按开阔平地正面无微操近似估算：双方共用接敌周长，后排按目录移速绕侧补位；未计地形高地、窄口卡位、阵型微操与躲箭。';
+const MIXED_BRIEF = '快速解析引擎按开阔平地共享接触面近似估算：前排优先承伤与占位，后排近战有侧翼空位时协同出手；未计高地、窄口与微操。';
+const SIM2D_BRIEFS = {
+  singleOn: '2D 逐单位仿真（默认开阔平地，支持高地坡度、散阵与窄口环境；含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围践踏/溅射/穿透；默认计入标准远程溅射友军误伤与女真军事单位 -50% 减免）；不含战中上下坡移位、建筑、僧侣/建筑治疗与招降及微操躲箭。',
+  singleOff: '2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照）；不含战中上下坡移位、建筑、僧侣/建筑治疗与招降及微操躲箭。',
+  mixedOn: '混编 2D 逐单位仿真（支持 9 种陆战防御建筑与驻军协同含爆塔满血弹兵、高地坡度、散阵与窄口、碰撞挤压、攻击前摇、弹道飞行、空间范围践踏/溅射/穿透与标准远程溅射友军误伤）；仍不含战中上下坡移位、建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭。',
+  mixedOff: '混编 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；支持 9 种陆战防御建筑与驻军协同含爆塔满血弹兵）；仍不含战中上下坡移位、建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭。',
+} as const;
 
 function formatSim2dBrief(envView: DuelBattleEnvView | undefined, friendlyFireOnAllies: boolean, hasModeledSplash: boolean, mixed = false): string {
-  const base = mixed
-    ? !friendlyFireOnAllies && hasModeledSplash
-      ? SIM2D_MIXED_BRIEF_FF_OFF
-      : SIM2D_MIXED_BRIEF
-    : !friendlyFireOnAllies && hasModeledSplash
-      ? SIM2D_BRIEF_FF_OFF
-      : SIM2D_BRIEF;
-  if (!envView || envView.isDefault) return base;
-  return `当前环境：${envView.envAndMultPhrase}。${base}`;
+  const ffOff = !friendlyFireOnAllies && hasModeledSplash;
+  const base = mixed ? (ffOff ? SIM2D_BRIEFS.mixedOff : SIM2D_BRIEFS.mixedOn) : ffOff ? SIM2D_BRIEFS.singleOff : SIM2D_BRIEFS.singleOn;
+  return envView && !envView.isDefault ? `当前环境：${envView.envAndMultPhrase}。${base}` : base;
 }
 
 interface Line {
-  fighter: Fighter;
-  count: number;
-  firstVolley: number;
-  maxMelee: number;
-  maxRanged: number;
-  expandDuration: number;
-  flankJoinAt: number | null;
-  flankJoinedBeforeFrontCleared: boolean;
-  trample?: MeleeTrampleInfo;
-  rangedSplash?: RangedSplashInfo;
-  passThrough?: PassThroughInfo;
+  fighter: Fighter; count: number; firstVolley: number; maxMelee: number; maxRanged: number;
+  expandDuration: number; flankJoinAt: number | null; flankJoinedBeforeFrontCleared: boolean;
+  trample?: MeleeTrampleInfo; rangedSplash?: RangedSplashInfo; passThrough?: PassThroughInfo;
 }
 
 export interface Sim2dSummaryLine {
-  readonly fighter: Fighter;
-  readonly count: number;
-  readonly trample?: MeleeTrampleInfo;
-  readonly rangedSplash?: RangedSplashInfo;
-  readonly passThrough?: PassThroughInfo;
+  readonly fighter: Fighter; readonly count: number;
+  readonly trample?: MeleeTrampleInfo; readonly rangedSplash?: RangedSplashInfo; readonly passThrough?: PassThroughInfo;
 }
 
 const fmtSec2 = (v: number) => v.toFixed(2);
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <div className="contact-card"><h4>{title}</h4>{children}</div>;
 const ZeroSub = ({ verb }: { verb: string }) => <>本场副目标数为 <span className="nw"><span className="num">0</span>，</span>不触发{verb}副伤</>;
+const AoeDetail = ({ fixed, damage, fmtFixed, fmtPct }: { fixed: boolean; damage: number; fmtFixed: (v: number) => string; fmtPct: (v: number) => string }) =>
+  fixed ? <>副目标固定 <span className="num nw">{fmtFixed(damage)} 点</span>无视护甲</> : <>副目标受 <span className="num nw">{fmtPct(damage)}%</span> 比例伤</>;
 
 function Reach({ fighter, count }: { fighter: Fighter; count: number }) {
   const minRange = fighter.contact?.minRange ?? 0;
   return (
     <>
       射程 <span className="num nw">{formatHp(fighter.rng)} 格</span>
-      {minRange > 0 && (count > 1 ? (
-        <> · 最小射程 <span className="num nw">{formatHp(minRange)} 格</span>（贴脸时仅前排 <span className="num nw">&lt; {formatHp(minRange)} 格</span> 停火）</>
-      ) : (
-        <> · 最小射程 <span className="num nw">{formatHp(minRange)} 格</span>，低于最小射程时无法开火</>
-      ))}
+      {minRange > 0 && (count > 1
+        ? <> · 最小射程 <span className="num nw">{formatHp(minRange)} 格</span>（贴脸时仅前排 <span className="num nw">&lt; {formatHp(minRange)} 格</span> 停火）</>
+        : <> · 最小射程 <span className="num nw">{formatHp(minRange)} 格</span>，低于最小射程时无法开火</>)}
     </>
   );
 }
@@ -165,198 +144,133 @@ function ContactDisclosure({ sim2d = false }: { sim2d?: boolean }) {
   );
 }
 
-export function Sim2dGroupSummary({
-  summary,
-  kiteSummary,
-  opening,
-  friendlyFireOnAllies = true,
-  hasModeledSplash = false,
-  envView,
-  a,
-  b,
+const ContactShell = ({
+  title, dataT, sim2d = false, hasKite, brief, extra, children,
 }: {
-  summary: Sim2dSummary;
-  kiteSummary: KiteSummary;
-  opening: Sim2dOpeningSummary | null;
-  friendlyFireOnAllies?: boolean;
-  hasModeledSplash?: boolean;
-  envView?: DuelBattleEnvView;
-  a: Sim2dSummaryLine;
-  b: Sim2dSummaryLine;
+  title: string; dataT?: string; sim2d?: boolean; hasKite: boolean; brief: string; extra?: ReactNode; children: ReactNode;
+}) => (
+  <section className="contact-summary" data-t={dataT} aria-label={title}>
+    <h3>{title}</h3>
+    <div className="contact-cards ds-grid-2-sm">{children}</div>
+    {extra}
+    <p className="note">{hasKite ? <KiteContactBoundary /> : brief}</p>
+    <ContactDisclosure sim2d={sim2d} />
+  </section>
+);
+
+export function Sim2dGroupSummary({
+  summary, kiteSummary, opening, friendlyFireOnAllies = true, hasModeledSplash = false, envView, a, b,
+}: {
+  summary: Sim2dSummary; kiteSummary: KiteSummary; opening: Sim2dOpeningSummary | null;
+  friendlyFireOnAllies?: boolean; hasModeledSplash?: boolean; envView?: DuelBattleEnvView; a: Sim2dSummaryLine; b: Sim2dSummaryLine;
 }) {
   const hasKite = hasAnyKiteEnabled(kiteSummary);
   const ranged = a.fighter.ranged || b.fighter.ranged;
-  const brief = formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash);
   return (
-    <section className="contact-summary" data-t="duel-contact-boundary" aria-label="2D 仿真摘要">
-      <h3>2D 仿真摘要</h3>
-      <div className="contact-cards ds-grid-2-sm">
-        {hasKite && <KiteSummaryCard kite={kiteSummary} status={summary.status} headingLevel={4} />}
-        {(ranged || summary.keyTimes.firstFireAt !== null || summary.keyTimes.meleeContactAt !== null) && (
-          <Card title="接敌与远程先手">
-            <Sim2dOpeningBlock summary={summary} opening={opening} />
-          </Card>
-        )}
-        {([['A', 'a', a, b], ['B', 'b', b, a]] as const).map(([label, side, line, foe]) => {
-          const rowSum = summary[side].rows[0];
-          const totalSum = summary[side].total;
-          const single = foe.count <= 1;
-          return (
-            <Card key={side} title={`${label} · ${line.fighter.name}`}>
-              <div className="contact-kpis">
-                <div className="contact-kpi">
-                  <span className="contact-kpi-label">终局存活</span>
-                  <span className="contact-kpi-val num nw">{totalSum.alive} / {totalSum.initial} 人</span>
-                  {totalSum.dismountedAlive > 0 && (
-                    <span className="contact-kpi-sub is-good num nw" data-t={`contact-dismount-${side}`}>
-                      {formatMountedLong(totalSum.alive, totalSum.dismountedAlive)}
-                    </span>
-                  )}
-                </div>
-                <div className="contact-kpi is-peak">
-                  <span className="contact-kpi-label">{totalSum.friendlyFireDamage > 0 ? '对敌累计输出' : '累计输出'}</span>
-                  <span className="contact-kpi-val num nw">{formatHp(totalSum.damageDealt)}</span>
-                </div>
+    <ContactShell title="2D 仿真摘要" dataT="duel-contact-boundary" sim2d hasKite={hasKite} brief={formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash)}>
+      {hasKite && <KiteSummaryCard kite={kiteSummary} status={summary.status} headingLevel={4} />}
+      {(ranged || summary.keyTimes.firstFireAt !== null || summary.keyTimes.meleeContactAt !== null) && (
+        <Card title="接敌与远程先手"><Sim2dOpeningBlock summary={summary} opening={opening} /></Card>
+      )}
+      {([['A', 'a', a, b], ['B', 'b', b, a]] as const).map(([label, side, line, foe]) => {
+        const rowSum = summary[side].rows[0];
+        const totalSum = summary[side].total;
+        const single = foe.count <= 1;
+        return (
+          <Card key={side} title={`${label} · ${line.fighter.name}`}>
+            <div className="contact-kpis">
+              <div className="contact-kpi">
+                <span className="contact-kpi-label">终局存活</span>
+                <span className="contact-kpi-val num nw">{totalSum.alive} / {totalSum.initial} 人</span>
+                {totalSum.dismountedAlive > 0 && <span className="contact-kpi-sub is-good num nw" data-t={`contact-dismount-${side}`}>{formatMountedLong(totalSum.alive, totalSum.dismountedAlive)}</span>}
               </div>
-              {line.fighter.ranged && rowSum && (
-                <p className="contact-rhythm">
-                  <Reach fighter={line.fighter} count={line.count} /> · 射出 <span className="num nw">{rowSum.shotsFired} 发</span>，命中{' '}
-                  <span className="num nw">{rowSum.shotsHit} 发</span>
-                  {rowSum.strayHits > 0 && <>（含流弹 <span className="num nw">{rowSum.strayHits} 发</span>）</>}
-                </p>
-              )}
-              {!line.fighter.ranged && line.trample && (
-                <GroupAoeBox dataT={`contact-trample-${side}`} heading={`近战践踏（${line.trample.sourceShortLabel}）`} singleTarget={single}>
-                  半径 <span className="num nw">{formatTrampleRadius(line.trample.radius)} 格</span> ·{' '}
-                  {line.trample.isFixedTrueDamage ? <>副目标固定 <span className="num nw">{formatTrampleFixed(line.trample.damage)} 点</span>无视护甲</> : <>副目标受 <span className="num nw">{formatTramplePercent(line.trample.damage)}%</span> 比例伤</>}
-                </GroupAoeBox>
-              )}
-              {line.fighter.ranged && line.rangedSplash && (
-                <GroupAoeBox
-                  dataT={`contact-splash-${side}`}
-                  heading={`远程溅射（${line.rangedSplash.sourceShortLabel}）`}
-                  singleTarget={foe.count <= 1 && (!friendlyFireOnAllies || line.count <= 1)}
-                >
-                  半径 <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> ·{' '}
-                  {line.rangedSplash.isFixedTrueDamage ? <>副目标固定 <span className="num nw">{formatRangedAoeFixed(line.rangedSplash.damage)} 点</span>无视护甲</> : <>副目标受 <span className="num nw">{formatRangedAoePercent(line.rangedSplash.damage)}%</span> 比例伤</>} ·{' '}
-                  {friendlyFireOnAllies ? '含友军误伤' : '已关闭友军误伤'}
-                </GroupAoeBox>
-              )}
-              {line.fighter.ranged && line.passThrough && (
-                <GroupAoeBox dataT={`contact-pass-${side}`} heading={`直线穿透（${line.passThrough.sourceShortLabel}）`} singleTarget={single}>
-                  副伤 <span className="num nw">{formatRangedAoePercent(line.passThrough.ratio)}%</span>（{line.passThrough.ratioOriginShort}）
-                </GroupAoeBox>
-              )}
-            </Card>
-          );
-        })}
-      </div>
-      <p className="note">{hasKite ? <KiteContactBoundary /> : brief}</p>
-      <ContactDisclosure sim2d />
-    </section>
+              <div className="contact-kpi is-peak">
+                <span className="contact-kpi-label">{totalSum.friendlyFireDamage > 0 ? '对敌累计输出' : '累计输出'}</span>
+                <span className="contact-kpi-val num nw">{formatHp(totalSum.damageDealt)}</span>
+              </div>
+            </div>
+            {line.fighter.ranged && rowSum && (
+              <p className="contact-rhythm">
+                <Reach fighter={line.fighter} count={line.count} /> · 射出 <span className="num nw">{rowSum.shotsFired} 发</span>，命中 <span className="num nw">{rowSum.shotsHit} 发</span>
+                {rowSum.strayHits > 0 && <>（含流弹 <span className="num nw">{rowSum.strayHits} 发</span>）</>}
+              </p>
+            )}
+            {!line.fighter.ranged && line.trample && (
+              <GroupAoeBox dataT={`contact-trample-${side}`} heading={`近战践踏（${line.trample.sourceShortLabel}）`} singleTarget={single}>
+                半径 <span className="num nw">{formatTrampleRadius(line.trample.radius)} 格</span> · <AoeDetail fixed={line.trample.isFixedTrueDamage} damage={line.trample.damage} fmtFixed={formatTrampleFixed} fmtPct={formatTramplePercent} />
+              </GroupAoeBox>
+            )}
+            {line.fighter.ranged && line.rangedSplash && (
+              <GroupAoeBox dataT={`contact-splash-${side}`} heading={`远程溅射（${line.rangedSplash.sourceShortLabel}）`} singleTarget={single && (!friendlyFireOnAllies || line.count <= 1)}>
+                半径 <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> · <AoeDetail fixed={line.rangedSplash.isFixedTrueDamage} damage={line.rangedSplash.damage} fmtFixed={formatRangedAoeFixed} fmtPct={formatRangedAoePercent} /> · {friendlyFireOnAllies ? '含友军误伤' : '已关闭友军误伤'}
+              </GroupAoeBox>
+            )}
+            {line.fighter.ranged && line.passThrough && (
+              <GroupAoeBox dataT={`contact-pass-${side}`} heading={`直线穿透（${line.passThrough.sourceShortLabel}）`} singleTarget={single}>
+                副伤 <span className="num nw">{formatRangedAoePercent(line.passThrough.ratio)}%</span>（{line.passThrough.ratioOriginShort}）
+              </GroupAoeBox>
+            )}
+          </Card>
+        );
+      })}
+    </ContactShell>
   );
 }
 
 export function Sim2dMixedSummary({
-  summary,
-  kiteSummary,
-  opening,
-  friendlyFireOnAllies = true,
-  hasModeledSplash = false,
-  envView,
-  a,
-  b,
+  summary, kiteSummary, opening, friendlyFireOnAllies = true, hasModeledSplash = false, envView, a, b,
 }: {
-  summary: Sim2dSummary;
-  kiteSummary: KiteSummary;
-  opening: Sim2dOpeningSummary | null;
-  friendlyFireOnAllies?: boolean;
-  hasModeledSplash?: boolean;
-  envView?: DuelBattleEnvView;
-  a: readonly Sim2dSummaryLine[];
-  b: readonly Sim2dSummaryLine[];
+  summary: Sim2dSummary; kiteSummary: KiteSummary; opening: Sim2dOpeningSummary | null;
+  friendlyFireOnAllies?: boolean; hasModeledSplash?: boolean; envView?: DuelBattleEnvView; a: readonly Sim2dSummaryLine[]; b: readonly Sim2dSummaryLine[];
 }) {
   const hasKite = hasAnyKiteEnabled(kiteSummary);
-  const brief = formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash, true);
   const deploySide = (side: 'a' | 'b', lines: readonly Sim2dSummaryLine[], bList: Sim2dSummary['a']['buildings']) => {
     const items = buildSim2dDeployItems(lines, bList);
     return (
       <div className={`mix-deploy-side${side === 'b' ? ' is-b' : ''}`} data-t={`mix-deploy-${side}`}>
         <span className="mix-deploy-side-label">{side.toUpperCase()} 方</span>
         <dl className="mix-deploy-list">
-          {items.length ? (
-            items.map((item) => (
-              <div className="mix-deploy-row" key={`${item.layer}-${item.kind === 'field' ? `r${item.origRowIndex}` : `b${item.buildingIndex}`}`}>
-                <dt>{item.layer}</dt>
-                <dd>
-                  <span>
-                    {item.name}
-                    {item.kind === 'building' && (
-                      <>
-                        {' '}
-                        <span className="num nw">×1</span>
-                        {(item.garrisonInitial > 0 || item.relicCount > 0) && (
-                          <>
-                            （
-                            {item.garrisonInitial > 0 && (
-                              <>
-                                驻军 <span className="num nw">{item.garrisonInitial}</span>
-                              </>
-                            )}
-                            {item.garrisonInitial > 0 && item.relicCount > 0 && ' · '}
-                            {item.relicCount > 0 && (
-                              <>
-                                圣物 <span className="num nw">{item.relicCount}</span>
-                              </>
-                            )}
-                            ）
-                          </>
-                        )}
-                      </>
-                    )}
-                  </span>
-                  {item.kind === 'field' && <span className="mix-deploy-meta num nw">第 {item.origRowIndex + 1} 行</span>}
-                </dd>
-              </div>
-            ))
-          ) : (
-            <div className="mix-deploy-row">
-              <dt>无</dt>
-              <dd />
+          {items.length ? items.map((item) => (
+            <div className="mix-deploy-row" key={`${item.layer}-${item.kind === 'field' ? `r${item.origRowIndex}` : `b${item.buildingIndex}`}`}>
+              <dt>{item.layer}</dt>
+              <dd>
+                <span>
+                  {item.name}
+                  {item.kind === 'building' && (
+                    <> <span className="num nw">×1</span>
+                      {(item.garrisonInitial > 0 || item.relicCount > 0) && (
+                        <>（{item.garrisonInitial > 0 && <>驻军 <span className="num nw">{item.garrisonInitial}</span></>}{item.garrisonInitial > 0 && item.relicCount > 0 && ' · '}{item.relicCount > 0 && <>圣物 <span className="num nw">{item.relicCount}</span></>}）</>
+                      )}
+                    </>
+                  )}
+                </span>
+                {item.kind === 'field' && <span className="mix-deploy-meta num nw">第 {item.origRowIndex + 1} 行</span>}
+              </dd>
             </div>
-          )}
+          )) : <div className="mix-deploy-row"><dt>无</dt><dd /></div>}
         </dl>
       </div>
     );
   };
   return (
-    <section className="contact-summary" data-t="duel-contact-boundary" aria-label="2D 混编仿真摘要">
-      <h3>2D 混编仿真摘要</h3>
-      <div className="contact-cards ds-grid-2-sm">
-        {hasKite && <KiteSummaryCard kite={kiteSummary} mixed status={summary.status} headingLevel={4} />}
-        <Card title="接敌与远程先手">
-          <Sim2dOpeningBlock summary={summary} opening={opening} />
-        </Card>
-        <Card title="2D 初始布阵（从前到后）">
-          {deploySide('a', a, summary.a.buildings)}
-          {deploySide('b', b, summary.b.buildings)}
-          <p className="contact-order-note">近战在远程前，同类按行序布阵。行号便于核对战损，不决定受击顺序。</p>
-        </Card>
-      </div>
-      <p className="note">{hasKite ? <KiteContactBoundary /> : brief}</p>
-      <ContactDisclosure sim2d />
-    </section>
+    <ContactShell title="2D 混编仿真摘要" dataT="duel-contact-boundary" sim2d hasKite={hasKite} brief={formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash, true)}>
+      {hasKite && <KiteSummaryCard kite={kiteSummary} mixed status={summary.status} headingLevel={4} />}
+      <Card title="接敌与远程先手"><Sim2dOpeningBlock summary={summary} opening={opening} /></Card>
+      <Card title="2D 初始布阵（从前到后）">
+        {deploySide('a', a, summary.a.buildings)}
+        {deploySide('b', b, summary.b.buildings)}
+        <p className="contact-order-note">近战在远程前，同类按行序布阵。行号便于核对战损，不决定受击顺序。</p>
+      </Card>
+    </ContactShell>
   );
 }
 
-function GroupKpis({ first, peak, count }: { first: number; peak: number; count: number }) {
-  return (
-    <div className="contact-kpis">
-      <div className="contact-kpi"><span className="contact-kpi-label">首轮实际攻击</span><span className="contact-kpi-val num nw">{first} / {count} 人</span></div>
-      <div className="contact-kpi is-peak"><span className="contact-kpi-label">全场峰值</span><span className="contact-kpi-val num nw">{peak} / {count} 人</span></div>
-    </div>
-  );
-}
+const GroupKpis = ({ first, peak, count }: { first: number; peak: number; count: number }) => (
+  <div className="contact-kpis">
+    <div className="contact-kpi"><span className="contact-kpi-label">首轮实际攻击</span><span className="contact-kpi-val num nw">{first} / {count} 人</span></div>
+    <div className="contact-kpi is-peak"><span className="contact-kpi-label">全场峰值</span><span className="contact-kpi-val num nw">{peak} / {count} 人</span></div>
+  </div>
+);
 
 function MeleeRhythm({ line }: { line: Line }) {
   const expanded = line.maxMelee > line.firstVolley && line.expandDuration > 1e-6;
@@ -370,64 +284,53 @@ function MeleeRhythm({ line }: { line: Line }) {
   );
 }
 
-function FlankBadge({ line, dataT }: { line: Line; dataT: string }) {
-  if (line.flankJoinedBeforeFrontCleared) return <span className="contact-flank-badge is-coop" data-t={dataT}>侧翼协同</span>;
-  if (line.maxMelee > 0) return <span className="contact-flank-badge is-neutral" data-t={dataT}>前排清空后接敌</span>;
-  return <span className="contact-flank-badge is-neutral" data-t={dataT}>侧翼无空位 · 候补</span>;
-}
+const FlankBadge = ({ line, dataT }: { line: Line; dataT: string }) =>
+  line.flankJoinedBeforeFrontCleared
+    ? <span className="contact-flank-badge is-coop" data-t={dataT}>侧翼协同</span>
+    : <span className="contact-flank-badge is-neutral" data-t={dataT}>{line.maxMelee > 0 ? '前排清空后接敌' : '侧翼无空位 · 候补'}</span>;
 
 export function GroupContact({ value, status, a, b, standingDeltaVolleys = 0 }: { value: Contact; status?: FightEnd; a: Line; b: Line; standingDeltaVolleys?: number }) {
   const ranged = a.fighter.ranged || b.fighter.ranged;
   const hasKite = hasAnyKiteEnabled(value.kite);
   return (
-    <section className="contact-summary" data-t="duel-contact-boundary" aria-label={CONTACT_MODEL}>
-      <h3>{CONTACT_MODEL}</h3>
-      <div className="contact-cards ds-grid-2-sm">
-        {hasKite && value.kite && <KiteSummaryCard kite={value.kite} status={status} headingLevel={4} />}
-        {ranged && value.firstStrike && <Card title="接敌与远程先手"><Opening value={value} standingDeltaVolleys={standingDeltaVolleys} /></Card>}
-        {([['A', a, b], ['B', b, a]] as const).map(([side, line, foe]) => {
-          const single = foe.count <= 1, sl = side.toLowerCase();
-          const peak = line.fighter.ranged ? line.maxRanged : line.maxMelee;
-          const trampleK = !line.fighter.ranged && line.trample ? estimateTrampleExtraTargets(line.trample.radius, foe.fighter.contact?.radiusX, foe.fighter.contact?.radiusY, foe.count) : 0;
-          const splashK = line.fighter.ranged && line.rangedSplash ? estimateRangedSplashExtraTargets(line.rangedSplash.radius, foe.fighter.contact?.radiusX, foe.fighter.contact?.radiusY, foe.count) : 0;
-          const passK = line.fighter.ranged && line.passThrough ? estimatePassThroughExtraTargets(foe.fighter.contact?.radiusX, foe.count) : 0;
-          return (
-            <Card key={side} title={`${side} · ${line.fighter.name}`}>
-              <GroupKpis first={line.firstVolley} peak={peak} count={line.count} />
-              {line.fighter.ranged ? (
-                <>
-                  <p className="contact-rhythm"><Reach fighter={line.fighter} count={line.count} /></p>
-                  {line.rangedSplash && (
-                    <GroupAoeBox dataT={`contact-splash-${sl}`} heading={`远程溅射（${line.rangedSplash.sourceShortLabel}）`} singleTarget={single}>
-                      半径 <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> ·{' '}
-                      {line.rangedSplash.isFixedTrueDamage ? <>副目标固定 <span className="num nw">{formatRangedAoeFixed(line.rangedSplash.damage)} 点</span>无视护甲</> : <>副目标受 <span className="num nw">{formatRangedAoePercent(line.rangedSplash.damage)}%</span> 比例伤</>} · {single ? <ZeroSub verb="溅射" /> : <>单发估计波及最多 <span className="num nw">{splashK} 名</span>副目标</>}
-                    </GroupAoeBox>
-                  )}
-                  {line.passThrough && (
-                    <GroupAoeBox dataT={`contact-pass-${sl}`} heading={`直线穿透（${line.passThrough.sourceShortLabel}）`} singleTarget={single}>
-                      副伤 <span className="num nw">{formatRangedAoePercent(line.passThrough.ratio)}%</span>（{line.passThrough.ratioOriginShort}） · {single ? <ZeroSub verb="穿透" /> : <>单发估计贯穿最多 <span className="num nw">{passK} 名</span>身后敌军</>}
-                    </GroupAoeBox>
-                  )}
-                </>
-              ) : (
-                <>
-                  <MeleeRhythm line={line} />
-                  {line.trample && (
-                    <GroupAoeBox dataT={`contact-trample-${sl}`} heading={`近战践踏（${line.trample.sourceShortLabel}）`} singleTarget={single}>
-                      半径 <span className="num nw">{formatTrampleRadius(line.trample.radius)} 格</span> ·{' '}
-                      {line.trample.isFixedTrueDamage ? <>副目标固定 <span className="num nw">{formatTrampleFixed(line.trample.damage)} 点</span>无视护甲</> : <>副目标受 <span className="num nw">{formatTramplePercent(line.trample.damage)}%</span> 比例伤</>} · 单刀估计波及最多 <span className="num nw">{trampleK} 名</span>副目标
-                    </GroupAoeBox>
-                  )}
-                </>
-              )}
-            </Card>
-          );
-        })}
-      </div>
-      {(!ranged || !value.firstStrike) && <ContactTime value={value} />}
-      <p className="note">{hasKite ? <KiteContactBoundary /> : GROUP_BRIEF}</p>
-      <ContactDisclosure />
-    </section>
+    <ContactShell title={CONTACT_MODEL} dataT="duel-contact-boundary" hasKite={hasKite} brief={GROUP_BRIEF} extra={(!ranged || !value.firstStrike) && <ContactTime value={value} />}>
+      {hasKite && value.kite && <KiteSummaryCard kite={value.kite} status={status} headingLevel={4} />}
+      {ranged && value.firstStrike && <Card title="接敌与远程先手"><Opening value={value} standingDeltaVolleys={standingDeltaVolleys} /></Card>}
+      {([['A', a, b], ['B', b, a]] as const).map(([side, line, foe]) => {
+        const single = foe.count <= 1;
+        const sl = side.toLowerCase();
+        const peak = line.fighter.ranged ? line.maxRanged : line.maxMelee;
+        return (
+          <Card key={side} title={`${side} · ${line.fighter.name}`}>
+            <GroupKpis first={line.firstVolley} peak={peak} count={line.count} />
+            {line.fighter.ranged ? (
+              <>
+                <p className="contact-rhythm"><Reach fighter={line.fighter} count={line.count} /></p>
+                {line.rangedSplash && (
+                  <GroupAoeBox dataT={`contact-splash-${sl}`} heading={`远程溅射（${line.rangedSplash.sourceShortLabel}）`} singleTarget={single}>
+                    半径 <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> · <AoeDetail fixed={line.rangedSplash.isFixedTrueDamage} damage={line.rangedSplash.damage} fmtFixed={formatRangedAoeFixed} fmtPct={formatRangedAoePercent} /> · {single ? <ZeroSub verb="溅射" /> : <>单发估计波及最多 <span className="num nw">{estimateRangedSplashExtraTargets(line.rangedSplash.radius, foe.fighter.contact?.radiusX, foe.fighter.contact?.radiusY, foe.count)} 名</span>副目标</>}
+                  </GroupAoeBox>
+                )}
+                {line.passThrough && (
+                  <GroupAoeBox dataT={`contact-pass-${sl}`} heading={`直线穿透（${line.passThrough.sourceShortLabel}）`} singleTarget={single}>
+                    副伤 <span className="num nw">{formatRangedAoePercent(line.passThrough.ratio)}%</span>（{line.passThrough.ratioOriginShort}） · {single ? <ZeroSub verb="穿透" /> : <>单发估计贯穿最多 <span className="num nw">{estimatePassThroughExtraTargets(foe.fighter.contact?.radiusX, foe.count)} 名</span>身后敌军</>}
+                  </GroupAoeBox>
+                )}
+              </>
+            ) : (
+              <>
+                <MeleeRhythm line={line} />
+                {line.trample && (
+                  <GroupAoeBox dataT={`contact-trample-${sl}`} heading={`近战践踏（${line.trample.sourceShortLabel}）`} singleTarget={single}>
+                    半径 <span className="num nw">{formatTrampleRadius(line.trample.radius)} 格</span> · <AoeDetail fixed={line.trample.isFixedTrueDamage} damage={line.trample.damage} fmtFixed={formatTrampleFixed} fmtPct={formatTramplePercent} /> · 单刀估计波及最多 <span className="num nw">{estimateTrampleExtraTargets(line.trample.radius, foe.fighter.contact?.radiusX, foe.fighter.contact?.radiusY, foe.count)} 名</span>副目标
+                  </GroupAoeBox>
+                )}
+              </>
+            )}
+          </Card>
+        );
+      })}
+    </ContactShell>
   );
 }
 
@@ -435,73 +338,71 @@ export function MixedContact({ value, status, a, b, standingDeltaVolleys = 0 }: 
   const lines = [...a, ...b];
   const hasKite = hasAnyKiteEnabled(value.kite);
   return (
-    <section className="contact-summary" aria-label="本场快速解析接触面摘要">
-      <h3>本场快速解析接触面摘要</h3>
-      <div className="contact-cards ds-grid-2-sm">
-        {hasKite && value.kite && <KiteSummaryCard kite={value.kite} mixed status={status} headingLevel={4} />}
-        {lines.some((l) => l.fighter.ranged) && (
-          <Card title="接敌与远程先手">
-            <Opening value={value} standingDeltaVolleys={standingDeltaVolleys} />
-            {([['A', a, b], ['B', b, a]] as const).flatMap(([side, army, foeArmy]) => {
-              const sl = side.toLowerCase();
-              const enemyTotal = foeArmy.reduce((s, l) => s + l.count, 0), single = enemyTotal <= 1;
-              const enemyRows = foeArmy.map((l) => ({ rx: l.fighter.contact?.radiusX, ry: l.fighter.contact?.radiusY, count: l.count }));
-              return army.flatMap((line, i) => !line.fighter.ranged ? [] : [(
-                <div key={`${sl}-${i}`}>
-                  <p><span className="num nw">{side}{i + 1}</span> · {line.fighter.name} · 首轮 <span className="num nw">{line.firstVolley}</span> / 峰值 <span className="num nw">{line.maxRanged} / {line.count} 人</span> · <Reach fighter={line.fighter} count={line.count} /></p>
-                  {line.rangedSplash && (
-                    <MixedAoeLine dataT={`contact-splash-${sl}-${i}`} badge="远程溅射" singleTarget={single}>
-                      半径 <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> · {single ? <ZeroSub verb="溅射" /> : <>单发波及最多 <span className="num nw">{estimateMixedRangedSplashExtraTargets(line.rangedSplash.radius, enemyRows, enemyTotal)} 名</span>副目标</>}
-                    </MixedAoeLine>
-                  )}
-                  {line.passThrough && (
-                    <MixedAoeLine dataT={`contact-pass-${sl}-${i}`} badge="直线穿透" singleTarget={single}>
-                      副伤 <span className="num nw">{formatRangedAoePercent(line.passThrough.ratio)}%</span> · {single ? <ZeroSub verb="穿透" /> : <>单发贯穿最多 <span className="num nw">{estimateMixedPassThroughExtraTargets(enemyRows, enemyTotal)} 名</span>副目标</>}
-                    </MixedAoeLine>
-                  )}
-                </div>
-              )]);
-            })}
-          </Card>
-        )}
-        {lines.some((l) => !l.fighter.ranged) && (
-          <Card title="近战接敌与侧翼协同">
-            {([['A', a, b], ['B', b, a]] as const).map(([side, army, foeArmy]) => {
-              const enemyTotal = foeArmy.reduce((s, l) => s + l.count, 0), single = enemyTotal <= 1, sl = side.toLowerCase();
-              const enemyRadii = foeArmy.map((l) => ({ rx: l.fighter.contact?.radiusX, ry: l.fighter.contact?.radiusY }));
-              const meleeRows = army.map((line, rowIndex) => ({ line, rowIndex })).filter(({ line }) => !line.fighter.ranged);
-              return (
-                <div key={side} className="contact-mixed-side">
-                  {!meleeRows.length ? <p>{side} 方无近战单位</p> : meleeRows.map(({ line, rowIndex }) => (
-                    <div key={rowIndex} className="contact-mixed-row">
-                      <p className="contact-mixed-head">
-                        <strong><span className="num nw">{side}{rowIndex + 1}</span> · {line.fighter.name}</strong>
-                        {rowIndex > 0 && <FlankBadge line={line} dataT={`contact-flank-${sl}-${rowIndex}`} />}
-                      </p>
-                      <p className="contact-mixed-metrics">
-                        首轮实际攻击 <span className="num nw">{line.firstVolley} / {line.count} 人</span> · 全场峰值 <span className="num nw">{line.maxMelee} / {line.count} 人</span>
-                        {line.flankJoinedBeforeFrontCleared && line.flankJoinAt !== null && <> · <span className="num nw">{fmtSec2(line.flankJoinAt)} 秒</span> 侧翼参战</>}
-                      </p>
-                      {line.trample && (
-                        <MixedAoeLine dataT={`contact-trample-${sl}-${rowIndex}`} badge="近战践踏" singleTarget={single}>
-                          半径 <span className="num nw">{formatTrampleRadius(line.trample.radius)} 格</span> · 单刀波及最多 <span className="num nw">{estimateMixedTrampleExtraTargets(line.trample.radius, enemyRadii, enemyTotal)} 名</span>副目标
-                        </MixedAoeLine>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              );
-            })}
-          </Card>
-        )}
-        <Card title="受击顺序">
-          <p>A · {a.map((l) => l.fighter.name).join(' / ')}</p>
-          <p>B · {b.map((l) => l.fighter.name).join(' / ')}</p>
-          <p className="contact-order-note">普通主攻击按行序优先命中敌方最前存活行。</p>
+    <ContactShell title="本场快速解析接触面摘要" hasKite={hasKite} brief={MIXED_BRIEF}>
+      {hasKite && value.kite && <KiteSummaryCard kite={value.kite} mixed status={status} headingLevel={4} />}
+      {lines.some((l) => l.fighter.ranged) && (
+        <Card title="接敌与远程先手">
+          <Opening value={value} standingDeltaVolleys={standingDeltaVolleys} />
+          {([['A', a, b], ['B', b, a]] as const).flatMap(([side, army, foeArmy]) => {
+            const sl = side.toLowerCase();
+            const enemyTotal = foeArmy.reduce((s, l) => s + l.count, 0);
+            const single = enemyTotal <= 1;
+            const enemyRows = foeArmy.map((l) => ({ rx: l.fighter.contact?.radiusX, ry: l.fighter.contact?.radiusY, count: l.count }));
+            return army.flatMap((line, i) => !line.fighter.ranged ? [] : [(
+              <div key={`${sl}-${i}`}>
+                <p><span className="num nw">{side}{i + 1}</span> · {line.fighter.name} · 首轮 <span className="num nw">{line.firstVolley}</span> / 峰值 <span className="num nw">{line.maxRanged} / {line.count} 人</span> · <Reach fighter={line.fighter} count={line.count} /></p>
+                {line.rangedSplash && (
+                  <MixedAoeLine dataT={`contact-splash-${sl}-${i}`} badge="远程溅射" singleTarget={single}>
+                    半径 <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> · {single ? <ZeroSub verb="溅射" /> : <>单发波及最多 <span className="num nw">{estimateMixedRangedSplashExtraTargets(line.rangedSplash.radius, enemyRows, enemyTotal)} 名</span>副目标</>}
+                  </MixedAoeLine>
+                )}
+                {line.passThrough && (
+                  <MixedAoeLine dataT={`contact-pass-${sl}-${i}`} badge="直线穿透" singleTarget={single}>
+                    副伤 <span className="num nw">{formatRangedAoePercent(line.passThrough.ratio)}%</span> · {single ? <ZeroSub verb="穿透" /> : <>单发贯穿最多 <span className="num nw">{estimateMixedPassThroughExtraTargets(enemyRows, enemyTotal)} 名</span>副目标</>}
+                  </MixedAoeLine>
+                )}
+              </div>
+            )]);
+          })}
         </Card>
-      </div>
-      <p className="note">{hasKite ? <KiteContactBoundary /> : MIXED_BRIEF}</p>
-      <ContactDisclosure />
-    </section>
+      )}
+      {lines.some((l) => !l.fighter.ranged) && (
+        <Card title="近战接敌与侧翼协同">
+          {([['A', a, b], ['B', b, a]] as const).map(([side, army, foeArmy]) => {
+            const enemyTotal = foeArmy.reduce((s, l) => s + l.count, 0);
+            const single = enemyTotal <= 1;
+            const sl = side.toLowerCase();
+            const enemyRadii = foeArmy.map((l) => ({ rx: l.fighter.contact?.radiusX, ry: l.fighter.contact?.radiusY }));
+            const meleeRows = army.map((line, rowIndex) => ({ line, rowIndex })).filter(({ line }) => !line.fighter.ranged);
+            return (
+              <div key={side} className="contact-mixed-side">
+                {!meleeRows.length ? <p>{side} 方无近战单位</p> : meleeRows.map(({ line, rowIndex }) => (
+                  <div key={rowIndex} className="contact-mixed-row">
+                    <p className="contact-mixed-head">
+                      <strong><span className="num nw">{side}{rowIndex + 1}</span> · {line.fighter.name}</strong>
+                      {rowIndex > 0 && <FlankBadge line={line} dataT={`contact-flank-${sl}-${rowIndex}`} />}
+                    </p>
+                    <p className="contact-mixed-metrics">
+                      首轮实际攻击 <span className="num nw">{line.firstVolley} / {line.count} 人</span> · 全场峰值 <span className="num nw">{line.maxMelee} / {line.count} 人</span>
+                      {line.flankJoinedBeforeFrontCleared && line.flankJoinAt !== null && <> · <span className="num nw">{fmtSec2(line.flankJoinAt)} 秒</span> 侧翼参战</>}
+                    </p>
+                    {line.trample && (
+                      <MixedAoeLine dataT={`contact-trample-${sl}-${rowIndex}`} badge="近战践踏" singleTarget={single}>
+                        半径 <span className="num nw">{formatTrampleRadius(line.trample.radius)} 格</span> · 单刀波及最多 <span className="num nw">{estimateMixedTrampleExtraTargets(line.trample.radius, enemyRadii, enemyTotal)} 名</span>副目标
+                      </MixedAoeLine>
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </Card>
+      )}
+      <Card title="受击顺序">
+        <p>A · {a.map((l) => l.fighter.name).join(' / ')}</p>
+        <p>B · {b.map((l) => l.fighter.name).join(' / ')}</p>
+        <p className="contact-order-note">普通主攻击按行序优先命中敌方最前存活行。</p>
+      </Card>
+    </ContactShell>
   );
 }

@@ -42,7 +42,8 @@ import {
   type SideState,
 } from '../logic/duelSide';
 import { EMPTY_TRAINING_TECH } from '../logic/trainingCostView';
-import '../unmodeled-notes.css';
+import '../duel-result.css';
+import '../duel-extras.css';
 import { CostDiscountBlock } from './CostDiscount';
 import { DuelFormToggle } from './DuelFormToggle';
 import { DuelSideHead, DuelSidePickers, UnavailSide } from './DuelUnavailSide';
