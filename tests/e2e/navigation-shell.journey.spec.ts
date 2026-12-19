@@ -9,11 +9,157 @@ import {
   expectAxeClean,
   expectNoHorizontalOverflow,
   expectResponsiveClean,
+  nextFrames,
   openRoute,
   test,
+  type Locator,
+  type Page,
 } from './helpers/journey';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const FEEDBACK_NOTE_TEXT = '将在 GitHub 打开，自动附上页面地址与数据版本。';
+const FOOTER_BREAKPOINTS = [
+  { width: 1440, height: 900, noteLines: 1 },
+  { width: 1280, height: 900, noteLines: 1 },
+  { width: 1100, height: 900, noteLines: 1 },
+  { width: 1024, height: 900, noteLines: 1 },
+  { width: 960, height: 900, noteLines: 1 },
+  { width: 959, height: 900, noteLines: 2 },
+  { width: 930, height: 900, noteLines: 2 },
+  { width: 901, height: 900, noteLines: 2 },
+  { width: 900, height: 900, noteLines: 1 },
+  { width: 768, height: 900, noteLines: 1 },
+  { width: 721, height: 900, noteLines: 1 },
+  { width: 390, height: 844, noteLines: 1 },
+  { width: 360, height: 800, noteLines: 1 },
+] as const;
+
+type Box = { left: number; right: number; top: number; bottom: number; width: number; height: number };
+type HitAxis = { center: boolean; count: number };
+type FooterLinkMetric = { text: string; dataT: string | null; box: Box; horizontal: HitAxis; vertical: HitAxis };
+type FooterLine = { top: number; bottom: number; left: number; right: number; text: string };
+type FooterMetrics = {
+  links: FooterLinkMetric[];
+  linkGap: number;
+  noteGap: number;
+  noteBox: Box;
+  noteLines: FooterLine[];
+  noteMaxWidth: string;
+  overlapLinks: boolean;
+  overlapNote: boolean;
+  footerHeight: number;
+  scrollWidth: number;
+  innerWidth: number;
+};
+
+async function measureSharedFooter(page: Page): Promise<FooterMetrics> {
+  return page.locator('footer.editorial-footer').evaluate((footer) => {
+    const rect = (el: Element): Box => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    const links = [...footer.querySelectorAll<HTMLElement>('.footer-feedback a.fblink')];
+    const note = footer.querySelector<HTMLElement>('.footer-feedback-note');
+    if (!note || links.length !== 2) throw new Error('共享页脚反馈结构不完整');
+    footer.querySelector<HTMLElement>('.footer-feedback')?.scrollIntoView({ block: 'center', inline: 'center' });
+
+    const hitMetric = (el: HTMLElement) => {
+      const box = rect(el);
+      const cx = box.left + box.width / 2;
+      const cy = box.top + box.height / 2;
+      const hitAt = (x: number, y: number) => {
+        const hit = document.elementFromPoint(x, y);
+        return Boolean(hit && (hit === el || el.contains(hit)));
+      };
+      const scan = (dx: 0 | 1, dy: 0 | 1): HitAxis => {
+        const center = hitAt(cx, cy);
+        if (!center) return { center, count: 0 };
+        let count = 1;
+        for (let step = 1; step < 120 && hitAt(cx + dx * step, cy + dy * step); step += 1) count += 1;
+        for (let step = 1; step < 120 && hitAt(cx - dx * step, cy - dy * step); step += 1) count += 1;
+        return { center, count };
+      };
+      return { horizontal: scan(1, 0), vertical: scan(0, 1) };
+    };
+
+    const noteLines = (() => {
+      const textNode = [...note.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) as Text | undefined;
+      if (!textNode) return [] as FooterLine[];
+      const rows: FooterLine[] = [];
+      const range = document.createRange();
+      for (let index = 0; index < textNode.data.length; index += 1) {
+        range.setStart(textNode, index);
+        range.setEnd(textNode, index + 1);
+        const r = range.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        let row = rows.find((item) => r.top < item.bottom - 2 && r.bottom > item.top + 2);
+        if (!row) {
+          row = { top: r.top, bottom: r.bottom, left: r.left, right: r.right, text: '' };
+          rows.push(row);
+        }
+        row.top = Math.min(row.top, r.top);
+        row.bottom = Math.max(row.bottom, r.bottom);
+        row.left = Math.min(row.left, r.left);
+        row.right = Math.max(row.right, r.right);
+        row.text += textNode.data[index];
+      }
+      return rows.sort((a, b) => a.top - b.top);
+    })();
+
+    const first = rect(links[0]!);
+    const second = rect(links[1]!);
+    const noteBox = rect(note);
+    const hitLinks = links.map((el) => {
+      const hit = hitMetric(el);
+      return { text: (el.textContent ?? '').trim(), dataT: el.getAttribute('data-t'), box: rect(el), horizontal: hit.horizontal, vertical: hit.vertical };
+    });
+    return {
+      links: hitLinks,
+      linkGap: second.left - first.right,
+      noteGap: noteBox.top - Math.max(first.bottom, second.bottom),
+      noteBox,
+      noteLines,
+      noteMaxWidth: getComputedStyle(note).maxWidth,
+      overlapLinks: first.right > second.left && second.right > first.left,
+      overlapNote: noteBox.top < Math.max(first.bottom, second.bottom),
+      footerHeight: rect(footer).height,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth,
+    };
+  });
+}
+
+async function expectSharedFooterGeometry(page: Page, theme: 'light' | 'dark', width: number, noteLines: number): Promise<FooterMetrics> {
+  const metrics = await measureSharedFooter(page);
+  const label = `${theme}@${width}`;
+  expect(metrics.scrollWidth, `${label} 不应横向溢出`).toBeLessThanOrEqual(metrics.innerWidth);
+  expect(metrics.links.map((link) => link.dataT), label).toEqual(['feedback', 'feature']);
+  for (const link of metrics.links) {
+    expect(link.box.width, `${label} ${link.text} 盒宽`).toBeGreaterThanOrEqual(44);
+    expect(link.box.height, `${label} ${link.text} 盒高`).toBeGreaterThanOrEqual(44);
+    expect(link.horizontal.center, `${label} ${link.text} 横向中心命中`).toBe(true);
+    expect(link.vertical.center, `${label} ${link.text} 纵向中心命中`).toBe(true);
+    expect(link.horizontal.count, `${label} ${link.text} 横向逐像素连续命中`).toBeGreaterThanOrEqual(44);
+    expect(link.vertical.count, `${label} ${link.text} 纵向逐像素连续命中`).toBeGreaterThanOrEqual(44);
+  }
+  expect(Math.abs(metrics.linkGap - 16), `${label} 两链接间距`).toBeLessThanOrEqual(0.6);
+  expect(Math.abs(metrics.noteGap - 6), `${label} 说明净距`).toBeLessThanOrEqual(0.6);
+  expect(metrics.overlapLinks, `${label} 链接热区不应重叠`).toBe(false);
+  expect(metrics.overlapNote, `${label} 操作与说明不应重叠`).toBe(false);
+  expect(metrics.noteLines.map((line) => line.text).join(''), `${label} 说明原文`).toBe(FEEDBACK_NOTE_TEXT);
+  expect(metrics.noteLines, `${label} 说明行数`).toHaveLength(noteLines);
+  for (const line of metrics.noteLines) {
+    expect(line.text, `${label} 不允许单字孤行`).not.toBe('本。');
+    const centerDelta = Math.abs((line.left + line.right) / 2 - (metrics.noteBox.left + metrics.noteBox.right) / 2);
+    expect(centerDelta, `${label} 说明行居中`).toBeLessThanOrEqual(2);
+  }
+  if (width >= 901 && width <= 959) expect(metrics.noteMaxWidth, `${label} 窄三栏说明宽度`).toBe('240px');
+  if (width === 1280) {
+    expect(metrics.footerHeight, `${label} 页脚总高`).toBeLessThanOrEqual(190);
+    expect(metrics.footerHeight - 166.23, `${label} 页脚高度增幅`).toBeLessThanOrEqual(24);
+  }
+  return metrics;
+}
 
 test('desktop dual-dropdown navigation covers all home modules with full keyboard support', async ({ page }) => {
   await openRoute(page, '/', '#home [data-testid="home-catalog"]', { viewport: { width: 1280, height: 900 } });
@@ -89,6 +235,183 @@ test('360px mobile drawer, active group expansion, theme toggle & compare retire
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: 'header.topbar', tags: AXE_TAGS, label: 'topbar axe' });
   await expectNoHorizontalOverflow(page);
+});
+
+test('shared footer feedback actions stay separated and keep 44px pixel-accurate hit areas across breakpoints', async ({ page }) => {
+  await openRoute(page, '/', '#home [data-testid="home-catalog"]', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.evaluate(() => {
+    const win = window as unknown as { __footerClickLog?: string[] };
+    win.__footerClickLog = [];
+    document.querySelector('.footer-feedback-actions')?.addEventListener(
+      'click',
+      (event) => {
+        if (!(event.target instanceof Element)) return;
+        const link = event.target.closest('a.fblink');
+        if (!link) return;
+        event.preventDefault();
+        win.__footerClickLog?.push(link.getAttribute('data-t') ?? 'unknown');
+      },
+      true,
+    );
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    for (const breakpoint of FOOTER_BREAKPOINTS) {
+      await page.setViewportSize({ width: breakpoint.width, height: breakpoint.height });
+      await nextFrames(page, 2);
+      await expectSharedFooterGeometry(page, theme, breakpoint.width, breakpoint.noteLines);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await nextFrames(page, 2);
+    await measureSharedFooter(page);
+    await expectAxeClean(page, { include: 'footer.editorial-footer', tags: AXE_TAGS, label: `${theme} shared footer axe` });
+  }
+
+  await applyTheme(page, 'light');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await nextFrames(page, 2);
+  const metrics = await measureSharedFooter(page);
+  await page.evaluate(() => {
+    (window as unknown as { __footerClickLog?: string[] }).__footerClickLog = [];
+  });
+  for (const index of [0, 1] as const) {
+    const box = metrics.links[index]!.box;
+    const x = box.left + box.width / 2;
+    await page.mouse.click(x, box.top + 2);
+    await page.mouse.click(x, box.bottom - 2);
+    expect(await page.evaluate(() => [...((window as unknown as { __footerClickLog?: string[] }).__footerClickLog ?? [])])).toHaveLength((index + 1) * 2);
+  }
+  const clickLog = await page.evaluate(() => [...((window as unknown as { __footerClickLog?: string[] }).__footerClickLog ?? [])]);
+  expect(clickLog).toEqual(['feedback', 'feedback', 'feature', 'feature']);
+  await page.mouse.click(metrics.noteBox.left + metrics.noteBox.width / 2, metrics.noteBox.top + metrics.noteBox.height / 2);
+  expect(await page.evaluate(() => [...((window as unknown as { __footerClickLog?: string[] }).__footerClickLog ?? [])])).toEqual(clickLog);
+});
+
+test('shared footer keyboard order, contracts, disclosure and isolated feedback entry points survive intact', async ({ page }) => {
+  const linkContract = async (link: Locator, label: 'data' | 'feature') => {
+    const href = await link.getAttribute('href');
+    expect(href).toBeTruthy();
+    const url = new URL(href!);
+    expect(url.origin + url.pathname).toBe('https://github.com/linhongcun/aoe2-analyzer/issues/new');
+    expect(url.searchParams.get('labels')).toBe(label);
+    expect(url.searchParams.get('body')).toContain(`- 页面：${page.url()}`);
+    expect(url.searchParams.get('body')).toMatch(/数据版本：DE Update 188329 \(2026-10-28\)；\.dat auto-mods@e293dc1；构建 [0-9a-f]{7}/);
+    await expect(link).toHaveAttribute('target', '_blank');
+    expect((await link.getAttribute('rel'))?.split(/\s+/).sort()).toEqual(['noopener', 'noreferrer']);
+  };
+
+  await openRoute(page, '/', '#home [data-testid="home-catalog"]', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const footer = page.locator('footer.editorial-footer');
+  const feedback = footer.locator('[data-t="feedback"]');
+  const feature = footer.locator('[data-t="feature"]');
+  const version = footer.locator('[data-t="footer-version"]');
+  const summary = footer.locator('.footer-sources summary');
+
+  await feedback.focus();
+  await page.keyboard.press('Tab');
+  await expect(feature).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(feedback).toBeFocused();
+  const lightFocus = await feedback.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { visible: el.matches(':focus-visible'), width: style.outlineWidth, style: style.outlineStyle, color: style.outlineColor, shadow: style.boxShadow };
+  });
+  expect(lightFocus).toMatchObject({ visible: true, width: '2px', style: 'solid', color: 'rgb(15, 118, 110)' });
+  expect(lightFocus.shadow).not.toBe('none');
+
+  await page.keyboard.press('Tab');
+  await expect(feature).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(version).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(summary).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(version).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(feature).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(feedback).toBeFocused();
+
+  const clearances = await measureSharedFooter(page);
+  expect(clearances.linkGap - 8, '双侧焦点外扩后的链接净空').toBeGreaterThanOrEqual(7.5);
+  expect(clearances.noteGap - 4, '焦点外扩后的说明净空').toBeGreaterThanOrEqual(1.5);
+
+  await applyTheme(page, 'dark');
+  await feedback.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const darkFocus = await feedback.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { visible: el.matches(':focus-visible'), color: style.outlineColor, shadow: style.boxShadow };
+  });
+  expect(darkFocus).toMatchObject({ visible: true, color: 'rgb(94, 234, 212)' });
+  expect(darkFocus.shadow).not.toBe('none');
+
+  await linkContract(feedback, 'data');
+  await linkContract(feature, 'feature');
+
+  const details = footer.locator('details.footer-sources');
+  await expect(details).toHaveJSProperty('open', false);
+  await summary.click();
+  await expect(details).toHaveJSProperty('open', true);
+  await expect(details.locator('> div')).toBeVisible();
+  await summary.click();
+  await expect(details).toHaveJSProperty('open', false);
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(details).toHaveJSProperty('open', true);
+  await page.keyboard.press('Enter');
+  await expect(details).toHaveJSProperty('open', false);
+
+  await openRoute(page, '/unit/569', '#unit', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const unitFeedback = page.locator('footer.editorial-footer [data-t="feedback"]');
+  const unitHref = new URL((await unitFeedback.getAttribute('href'))!);
+  expect(unitHref.searchParams.get('title')).toContain('单位 569');
+  expect(unitHref.searchParams.get('body')).toContain('- 类型/ID：单位 / 569');
+  expect(unitHref.searchParams.get('body')).toContain('/unit/569');
+  await expect(unitFeedback).toHaveAttribute('target', '_blank');
+  expect((await unitFeedback.getAttribute('rel'))?.split(/\s+/).sort()).toEqual(['noopener', 'noreferrer']);
+
+  await openRoute(page, '/civ/Franks', '#detail h1', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('footer.editorial-footer')).toHaveCount(0);
+  const civFooter = page.locator('footer.civ-about-feedback');
+  await expect(civFooter).toHaveCount(1);
+  await expect(civFooter.locator('.footer-feedback-actions')).toHaveCount(0);
+  const civToggle = civFooter.locator('.civ-about-toggle');
+  await expect(civToggle).toHaveAttribute('aria-expanded', 'false');
+  const quickBox = await civFooter.locator('.civ-about-bar > a.fblink').boundingBox();
+  expect(quickBox?.height).toBeGreaterThanOrEqual(44);
+  await civToggle.click();
+  await expect(civToggle).toHaveAttribute('aria-expanded', 'true');
+  const civContent = civFooter.locator('.civ-about-content');
+  await expect(civContent).toBeVisible();
+  await expect(civContent.locator('> p').first()).toHaveText(FEEDBACK_NOTE_TEXT);
+  const civLinks = civContent.locator('> p.civ-about-links a.fblink');
+  await expect(civLinks).toHaveCount(2);
+  for (const box of await civLinks.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))) {
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  await civToggle.click();
+  await expect(civToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(civContent).toBeHidden();
+
+  await openRoute(page, '/unit/569', '#unit', { viewport: { width: 1280, height: 900 } });
+  const crumbFeedback = page.locator('main .crumbs-row > a.fbbtn[href]');
+  await expect(crumbFeedback).toBeVisible();
+  await expect(crumbFeedback).not.toHaveClass(/fblink/);
+  await expect(page.locator('footer.editorial-footer')).toHaveCount(1);
+
+  await openRoute(page, '/builds', '#builds .cbo-layout', { viewport: { width: 1280, height: 900 } });
+  const buildFeedback = page.locator('main .bo-feedback-empty a.fblink');
+  await expect(buildFeedback).toBeVisible();
+  expect(await buildFeedback.evaluate((el) => el.closest('footer.editorial-footer'))).toBeNull();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await nextFrames(page, 2);
+  const buildBox = await buildFeedback.boundingBox();
+  expect(buildBox?.width).toBeGreaterThanOrEqual(44);
+  expect(buildBox?.height).toBeGreaterThanOrEqual(44);
 });
 
 test('share receipts reset cleanly when switching entities or parameters', async ({ page, context }) => {

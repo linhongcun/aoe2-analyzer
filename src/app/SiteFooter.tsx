@@ -11,7 +11,11 @@ export function SiteFooter() {
             <span>非官方玩家开源工具 · 与 Microsoft / World's Edge 无关联</span>
           </section>
           <section className="footer-feedback" aria-label="反馈">
-            <FeedbackLink /> <FeedbackLink kind="feature" /> {FEEDBACK_NOTE}
+            <div className="footer-feedback-actions">
+              <FeedbackLink />
+              <FeedbackLink kind="feature" />
+            </div>
+            <p className="footer-feedback-note">{FEEDBACK_NOTE}</p>
           </section>
           <section className="footer-version" aria-label="版本">
             <SiteVersionInfo />
