@@ -1,5 +1,0 @@
-{
-  "issue": 2417,
-  "summary": "终清全局遗留样式并锁死 Wave 2 CSS 瘦身基线 (#2417)",
-  "bump": "patch"
-}
