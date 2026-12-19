@@ -5,6 +5,7 @@
  */
 import civs from '../../data/game/civs.json' with { type: 'json' };
 import {
+  applyTheme,
   expect,
   expectAxeClean,
   expectNoHorizontalOverflow,
@@ -172,6 +173,21 @@ test('civ bonus cards: 4-tier grid, odd-last span, effect-first meta, team banne
   if (wrappedLink!.y > h2Box!.y + h2Box!.height) {
     expect(Math.abs(wrappedLink!.x - h2Box!.x)).toBeLessThanOrEqual(2);
   }
+
+  // 目录链接常态计算色与根变量 --color-accent 完全一致（浅/深主题）
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    const isAccent = await catalogLink.evaluate((el) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--color-accent)';
+      el.after(probe);
+      const same = getComputedStyle(el).color === getComputedStyle(probe).color;
+      probe.remove();
+      return same;
+    });
+    expect(isAccent, `${theme} 主题目录链接应使用 --color-accent`).toBe(true);
+  }
+  await applyTheme(page, 'light');
   await page.setViewportSize({ width: 1280, height: 900 });
 });
 
@@ -195,6 +211,9 @@ test('civ bonus boundary civs: notes bar, warnings, Jurchens atomic state, Georg
   await expect(jCard.locator('.brow-cat')).toHaveCount(5);
   const state = jCard.locator('.brow-state');
   await expect(state.locator('.brow-level.part')).toHaveText('部分计入');
+  // 分隔点 · 收进原子组起首：折行时随「部分计入 ⓘ」整体换行，不留在上一行末尾
+  await expect(jCard.locator('.brow-meta > .brow-sep')).toHaveCount(4);
+  await expect(state.locator('.brow-sep').first()).toHaveText('·');
   const stateStyle = await state.evaluate((el) => {
     const cs = getComputedStyle(el);
     return { display: cs.display, wrap: cs.flexWrap };
@@ -217,9 +236,18 @@ test('civ bonus boundary civs: notes bar, warnings, Jurchens atomic state, Georg
     await expect(page.locator('.brow .civ-bonus-warning').first()).toHaveText('游戏说明与游戏数据不一致');
   }
 
-  // 格鲁吉亚团队横幅保留修复费用链接
+  // 格鲁吉亚团队横幅保留修复费用链接：无框左对齐主色文字链接、≥44px
   await openRoute(page, '/civ/Georgians', '[data-testid="civ-team"] .community-tool-entry', { viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('[data-testid="civ-team"] .community-tool-entry')).toHaveAttribute('href', '#/building/109#repair-cost');
+  const repairLink = page.locator('[data-testid="civ-team"] .community-tool-entry');
+  await expect(repairLink).toHaveAttribute('href', '#/building/109#repair-cost');
+  const repairStyle = await repairLink.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    return { bg: cs.backgroundColor, border: cs.borderTopWidth, color: cs.color, h: box.height };
+  });
+  expect(repairStyle.bg).toBe('rgba(0, 0, 0, 0)');
+  expect(repairStyle.border).toBe('0px');
+  expect(repairStyle.h).toBeGreaterThanOrEqual(44);
 
   // 两路异步失败独立重试（独立页面避免模块级缓存命中）：计入状态失败 → 重试读取恢复且聚焦标题；弹窗明细失败 → 仅重试明细
   await withIsolatedPage(

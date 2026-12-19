@@ -260,8 +260,8 @@ export function BonusRows({
           <span className="brow-cat">{cat}</span>
         </Fragment>
       ))}
-      <span className="brow-sep" aria-hidden="true">·</span>
       <span className="brow-state">
+        <span className="brow-sep" aria-hidden="true">·</span>
         {levelInfo(b)}
         <BonusAction b={b} dialogOpen={selected !== null} onOpen={(e) => { setOriginScrollY(window.scrollY); setSelected(b); e.currentTarget.blur(); }} />
       </span>
