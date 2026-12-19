@@ -14,6 +14,7 @@ import {
   openRoute,
   pickCiv,
   test,
+  type Locator,
   type Page,
 } from './helpers/journey';
 
@@ -153,6 +154,30 @@ async function expectBonusAnchor(page: Page, mobile: boolean): Promise<BonusAnch
 const scrollBonusesMid = (page: Page) => page.evaluate(() => window.scrollTo({ top: 9500, behavior: 'auto' }));
 const firstBonusGroup = (page: Page) => page.locator('#blist > section').first();
 
+async function instrumentBonusScrollTo(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __bonusScrollCalls?: number; __bonusScrollWrapped?: boolean };
+    if (!w.__bonusScrollWrapped) {
+      const original = window.scrollTo.bind(window) as (...args: unknown[]) => void;
+      w.__bonusScrollWrapped = true;
+      window.scrollTo = ((...args: unknown[]) => {
+        w.__bonusScrollCalls = (w.__bonusScrollCalls ?? 0) + 1;
+        original(...args);
+      }) as typeof window.scrollTo;
+    }
+    w.__bonusScrollCalls = 0;
+  });
+}
+
+const bonusScrollCalls = (page: Page) => page.evaluate(() => (window as unknown as { __bonusScrollCalls?: number }).__bonusScrollCalls ?? 0);
+
+async function expectBoxFullyVisible(locator: Locator, viewportHeight: number, safeTop: number): Promise<void> {
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(safeTop - 1);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewportHeight + 1);
+}
+
 test('bonuses mid-list search anchors results below sticky bar on 390 light & 360 dark', async ({ page }) => {
   const bq = page.locator('#bq');
   await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 844 }, theme: 'light' });
@@ -275,6 +300,98 @@ test('bonuses IME composition guard, Enter flush and desktop chip anchoring', as
   await page.getByRole('radio', { name: '海军', exact: true }).click();
   await expectBonusAnchor(page, false);
   await expectNoHorizontalOverflow(page);
+});
+
+for (const width of [360, 390, 1280] as const) {
+  test(`bonuses real Chromium IME composition cancels pending debounce at ${width}`, async ({ page }) => {
+    const bq = page.locator('#bq');
+    await openRoute(page, '/bonuses', '#blist li', { viewport: { width, height: 844 }, theme: 'light' });
+    await bq.fill('a');
+    await page.waitForTimeout(230);
+    await scrollBonusesMid(page);
+    await nextFrames(page, 1);
+    await instrumentBonusScrollTo(page);
+
+    await bq.click();
+    await page.keyboard.press('Backspace');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', { text: 'falan', selectionStart: 5, selectionEnd: 5 });
+    await page.waitForTimeout(180);
+    await expect(bq).toHaveValue('falan');
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(9000);
+    expect(await bonusScrollCalls(page)).toBe(0);
+
+    await page.waitForTimeout(120);
+    await cdp.send('Input.insertText', { text: '法兰克' });
+    await expect(page.locator('#bcnt')).toContainText('5 / 281');
+    await expect(page.locator('#blist li')).toHaveCount(5);
+    await expect(firstBonusGroup(page).locator('.bg-head h2')).toHaveText('法兰克');
+    await expect(bq).toHaveValue('法兰克');
+    await expect(bq).toBeFocused();
+    expect(await bonusScrollCalls(page)).toBe(1);
+
+    await bq.pressSequentially('x');
+    await expect(page.locator('#bcnt')).toContainText('0 / 281');
+    await expect(bq).toHaveValue('法兰克x');
+  });
+}
+
+test('bonuses 721x420 single-group search anchors below settled desktop filter', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 721, height: 420 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.fill('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  const m = await expectBonusAnchor(page, false);
+  expect(m.anchorTop - m.stickyBottom).toBeGreaterThanOrEqual(5);
+  expect(m.anchorTop - m.stickyBottom).toBeLessThanOrEqual(11);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-head'), 420, m.stickyBottom);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-row').first(), 420, m.stickyBottom);
+});
+
+test('bonuses focused input then shrinking to 721x420 still anchors single-group results', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 721, height: 844 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.click();
+  await expect(bq).toBeFocused();
+  await page.setViewportSize({ width: 721, height: 420 });
+  await nextFrames(page, 2);
+  await bq.fill('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  const m = await expectBonusAnchor(page, false);
+  expect(m.anchorTop - m.stickyBottom).toBeGreaterThanOrEqual(5);
+  expect(m.anchorTop - m.stickyBottom).toBeLessThanOrEqual(11);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-head'), 420, m.stickyBottom);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-row').first(), 420, m.stickyBottom);
+  await expect(bq).toBeFocused();
+});
+
+test('bonuses 390x420 single-group search keeps count, group head and first row visible', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 420 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.fill('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  const m = await expectBonusAnchor(page, true);
+  expect(m.anchorTop - m.stickyBottom).toBeGreaterThanOrEqual(5);
+  expect(m.anchorTop - m.stickyBottom).toBeLessThanOrEqual(11);
+  await expectBoxFullyVisible(page.locator('.bon-result-row'), 420, m.stickyBottom);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-head'), 420, m.stickyBottom);
+  await expectBoxFullyVisible(firstBonusGroup(page).locator('.bg-row').first(), 420, m.stickyBottom);
+});
+
+test('bonuses 390x420 empty search keeps count row and empty card visible', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 420 }, theme: 'light' });
+  await scrollBonusesMid(page);
+  await bq.fill('不存在词xyz');
+  await expect(page.locator('#bcnt')).toContainText('0 / 281');
+  const m = await expectBonusAnchor(page, true);
+  expect(m.anchorTop - m.stickyBottom).toBeGreaterThanOrEqual(5);
+  expect(m.anchorTop - m.stickyBottom).toBeLessThanOrEqual(11);
+  await expectBoxFullyVisible(page.locator('.bon-result-row'), 420, m.stickyBottom);
+  await expectBoxFullyVisible(page.locator('#blist.bon-empty'), 420, m.stickyBottom);
 });
 
 test('bonuses scroll reset preserves jump-to-civ, detail return and ?q= hydration', async ({ page }) => {
