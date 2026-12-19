@@ -42,6 +42,7 @@
   box-shadow: var(--focus-ring);
 }
 .cp-trigger .ico, .cp-opt .ico { width: 24px; height: 24px; }
+.cp-trigger :is(.ico, .uico) { flex-shrink: 0; }
 .cp-trigger small, .cp-opt small { color: var(--color-muted); font-size: var(--fs-xs); }
 .cp-noico {
   display: inline-block;
@@ -49,6 +50,7 @@
   height: 24px;
   border: 1px dashed var(--color-border);
   border-radius: 50%;
+  flex-shrink: 0;
 }
 .cp-mask { position: fixed; inset: 0; z-index: 60; }
 .cp-panel {
