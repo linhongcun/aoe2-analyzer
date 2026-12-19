@@ -12,7 +12,9 @@ import {
   marketSigned,
   planLetter,
   shouldMergeMarketComparison,
+  shouldShowMarketNextComparison,
 } from './marketView';
+import { MarketNextCompare, MarketNextPanel } from './MarketNext';
 
 export function MarketComparison({
   plans,
@@ -32,14 +34,23 @@ export function MarketComparison({
   onReturnOrder: (index: 0 | 1, order: number) => void;
 }) {
   const merged = shouldMergeMarketComparison(plans, results);
+  const showNextCompare = shouldShowMarketNextComparison(plans, results);
   const visibleIndices = merged ? [active] : order;
   return (
     <section className="market-panel market-compare" aria-labelledby="market-compare-title">
       <div className="market-section-head">
-        <h2 id="market-compare-title">方案对照</h2>
+        <h2 id="market-compare-title" className="calc-dock-target" tabIndex={-1}>方案对照</h2>
         <p>{merged ? '条件相同，改任一案即展开对照。报价含手续费' : '各案独立计算，报价含手续费'}</p>
       </div>
       <div className={`market-comparison${merged ? ' is-merged' : ''}`}>
+        {showNextCompare && (
+          <MarketNextCompare
+            entries={order.flatMap((index) => {
+              const preview = marketCompletionPreview(plans[index]!, results[index]!);
+              return preview ? [{ index, preview, editing: active === index }] : [];
+            })}
+          />
+        )}
         {visibleIndices.map((index) => {
           const plan = plans[index]!;
           const result = results[index]!;
@@ -65,12 +76,14 @@ export function MarketComparison({
                 </h3>
                 <div className="market-pills">
                   {(merged || active === index) && <span className="market-editing-pill">{merged ? `正在编辑 ${letter}` : '编辑中'}</span>}
-                  <span
-                    className={`market-status-pill is-${status === '全部成交' ? 'good' : status === '待修正' ? 'bad' : status === '未添加交易' ? 'neutral' : 'warn'}`}
-                    data-testid={`market-status-pill-${index}`}
-                  >
-                    {status}
-                  </span>
+                  {status !== '全部成交' && (
+                    <span
+                      className={`market-status-pill is-${status === '待修正' ? 'bad' : status === '未添加交易' ? 'neutral' : 'warn'}`}
+                      data-testid={`market-status-pill-${index}`}
+                    >
+                      {status}
+                    </span>
+                  )}
                 </div>
               </div>
               <p className="market-civ-line">
@@ -89,6 +102,12 @@ export function MarketComparison({
                   {plan.orders.length > 0 && (
                     <p className="market-progress" data-testid={`market-progress-${index}`}>
                       已成交 <span className="num nw">{marketNum(result.trades.length)}</span> / <span className="num nw">{marketNum(planned)}</span> 组
+                      {status === '全部成交' && (
+                        <>
+                          {' · '}
+                          <span className="market-progress-status" data-testid={`market-status-pill-${index}`}>全部成交</span>
+                        </>
+                      )}
                     </p>
                   )}
                   {status === '未添加交易' && (
@@ -119,26 +138,7 @@ export function MarketComparison({
                       </button>
                     </div>
                   )}
-                  {completed && (
-                    <div className="market-next" data-market-critical={index}>
-                      <p>
-                        <strong>
-                          再{directionName(completed.direction)}
-                          {RES_ZH[completed.resource]}一组
-                        </strong>
-                      </p>
-                      <p>
-                        期末有{' '}
-                        <span className="num nw">
-                          {marketNum(completed.available)} {completed.direction === 'buy' ? '金' : RES_ZH[completed.resource]}
-                        </span>
-                      </p>
-                      <p>
-                        下一组报价 <span className="num nw">{marketNum(completed.direction === 'buy' ? completed.quote.buy : completed.quote.sell)} 金</span> ·{' '}
-                        {completed.feasibility}
-                      </p>
-                    </div>
-                  )}
+                  {completed && !showNextCompare && <MarketNextPanel preview={completed} critical={index} />}
                   <dl className="market-totals">
                     <div><dt>累计获金</dt><dd> <span className="num nw">{marketNum(result.received)}</span></dd></div>
                     <div><dt>累计花金</dt><dd> <span className="num nw">{marketNum(result.spent)}</span></dd></div>

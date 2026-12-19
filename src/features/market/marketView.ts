@@ -11,6 +11,7 @@ import {
   type MarketPlan,
   type MarketQuote,
   type MarketResult,
+  type StockResource,
 } from '../../domain/market';
 import { RES_ZH } from '../../domain/ratings';
 
@@ -294,30 +295,105 @@ export function marketFailureView(plan: MarketPlan, result: MarketResult): Marke
   };
 }
 
+export interface MarketCompletionTextPart {
+  text: string;
+  numeric: boolean;
+}
+
+export interface MarketCompletionCopy {
+  conclusion: string;
+  support: string;
+  conclusionParts: MarketCompletionTextPart[];
+  supportParts: MarketCompletionTextPart[];
+}
+
 export interface MarketCompletionPreview {
   direction: MarketOrder['direction'];
   resource: (typeof MARKET_RESOURCES)[number];
   quote: MarketQuote;
   available: number;
+  required: number;
+  margin: number;
+  shortfall: number;
+  surplus: number;
+  checkResource: StockResource;
   feasible: boolean;
   feasibility: '可买入' | '可卖出' | '黄金不足' | '库存不足';
+  state: 'exact' | 'surplus' | 'shortfall';
+  tone: 'good' | 'warn';
+  copy: MarketCompletionCopy;
+}
+
+const textPart = (text: string, numeric = false): MarketCompletionTextPart => ({ text, numeric });
+const flattenTextParts = (parts: readonly MarketCompletionTextPart[]) => parts.map((part) => part.text).join('');
+
+function marketCompletionCopy(
+  direction: MarketOrder['direction'],
+  resource: (typeof MARKET_RESOURCES)[number],
+  quote: MarketQuote,
+  available: number,
+  state: MarketCompletionPreview['state'],
+  difference: number,
+): MarketCompletionCopy {
+  const resourceName = RES_ZH[resource];
+  const balanceUnit = direction === 'buy' ? '金' : resourceName;
+  const action = direction === 'buy' ? '可再买' : '可再卖';
+  const conclusionParts =
+    state === 'exact'
+      ? [textPart(`${action} `), textPart('1 组', true), textPart(' · 刚好够')]
+      : state === 'surplus'
+        ? [textPart(`${action} `), textPart('1 组', true), textPart(' · 余 '), textPart(`${marketNum(difference)} ${balanceUnit}`, true)]
+        : [textPart('还缺 '), textPart(`${marketNum(difference)} ${balanceUnit}`, true)];
+  const supportParts = [
+    textPart(`${direction === 'buy' ? '再买' : '再卖'} `),
+    textPart(`${marketNum(MARKET_DATA.engine.lot)} ${resourceName}`, true),
+    textPart(direction === 'buy' ? ' · 买价 ' : ' · 可换 '),
+    textPart(`${marketNum(direction === 'buy' ? quote.buy : quote.sell)} 金`, true),
+    textPart(' · 现有 '),
+    textPart(`${marketNum(available)} ${balanceUnit}`, true),
+  ];
+  return {
+    conclusion: flattenTextParts(conclusionParts),
+    support: flattenTextParts(supportParts),
+    conclusionParts,
+    supportParts,
+  };
 }
 
 export function marketCompletionPreview(plan: MarketPlan, result: MarketResult): MarketCompletionPreview | null {
   const last = plan.orders.at(-1);
   if (!last || result.failure || result.errors.length) return null;
   const quote = result.quotes[last.resource];
-  const cost = last.direction === 'buy' ? quote.buy : MARKET_DATA.engine.lot;
+  const required = last.direction === 'buy' ? quote.buy : MARKET_DATA.engine.lot;
   const available = last.direction === 'buy' ? result.stock.Gold : result.stock[last.resource];
-  const feasible = available >= cost;
+  const margin = available - required;
+  const state = margin === 0 ? 'exact' : margin > 0 ? 'surplus' : 'shortfall';
+  const difference = Math.abs(margin);
+  const feasible = margin >= 0;
   return {
     direction: last.direction,
     resource: last.resource,
     quote,
     available,
+    required,
+    margin,
+    shortfall: margin < 0 ? difference : 0,
+    surplus: margin > 0 ? difference : 0,
+    checkResource: last.direction === 'buy' ? 'Gold' : last.resource,
     feasible,
     feasibility: feasible ? (last.direction === 'buy' ? '可买入' : '可卖出') : last.direction === 'buy' ? '黄金不足' : '库存不足',
+    state,
+    tone: feasible ? 'good' : 'warn',
+    copy: marketCompletionCopy(last.direction, last.resource, quote, available, state, difference),
   };
+}
+
+export function shouldShowMarketNextComparison(plans: readonly MarketPlan[], results: readonly MarketResult[]): boolean {
+  const [planA, planB] = plans;
+  const [resultA, resultB] = results;
+  if (plans.length !== 2 || results.length !== 2 || !planA || !planB || !resultA || !resultB) return false;
+  if (shouldMergeMarketComparison(plans, results)) return false;
+  return Boolean(marketCompletionPreview(planA, resultA) && marketCompletionPreview(planB, resultB));
 }
 
 export function marketHasSevenDigitStock(plan: MarketPlan): boolean {
