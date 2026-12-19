@@ -4,6 +4,8 @@
  * (#518 / #833 / #857 / #872 / #965 / #1030 / #1122 / #1440 / #1490 / #1513 / #1685 / #1780 / #1831).
  */
 import { resolve } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error 纯 JS 分层脚本
 import { parseImports } from '../../scripts/check-layers.mjs';
@@ -68,6 +70,8 @@ import {
   validateEntityReturnSnapshot,
 } from '../../src/shared/utils/entityCatalogReturn';
 import { filterCivs } from '../../src/features/civs/logic/filter';
+import { civBonusIcon, civBonusIconMatch } from '../../src/features/civs/logic/civBonusIcon';
+import { CivBonusText } from '../../src/features/civs/components/civBonusText';
 import { BONUS_EPS, fmtBonusDelta, fmtBonusNum, fmtStat, hasBonusDelta } from '../../src/shared/utils/simFormat';
 import { ctx as simCtx, techs, trees, units } from './helpers';
 
@@ -313,5 +317,73 @@ describe('Civ browse, type taxonomy, return snapshot, kit assembly & metadata (#
     expect(tat.ct).toBe('丝护甲 (斥候骑兵系、草原枪兵和骑射手近战护甲 +1/远程护甲 +1)｜Silk Armor');
     const silkTargets = new Set(effectsJson.techs['Silk Armor'].rules.flatMap((r: { t: number[] }) => r.t));
     expect([silkTargets.size, silkTargets.has(39), silkTargets.has(474), silkTargets.has(1738)]).toEqual([30, true, true, true]);
+  });
+
+  it('maps 225 civ bonus object icons (221 keyword / 4 category, 19/56 dup civs) & 56 team Users (#2439)', () => {
+    const all = allCivBonuses(civs);
+    const regular = all.filter((b) => !b.team);
+    const team = all.filter((b) => b.team);
+    expect([regular.length, team.length]).toEqual([225, 56]);
+    expect(team.every((b) => civBonusIcon(b) === 'users')).toBe(true);
+
+    const via = { keyword: 0, category: 0, fallback: 0 };
+    for (const b of regular) {
+      const v = civBonusIconMatch(b).via;
+      if (v !== 'team') via[v] += 1;
+    }
+    expect(via).toEqual({ keyword: 221, category: 4, fallback: 0 });
+
+    // 同文明重复图标 19/56 国
+    const dupCivs = civs.filter((c) => {
+      const icons = regular.filter((b) => b.civ === c.en).map((b) => civBonusIcon(b));
+      return new Set(icons).size < icons.length;
+    });
+    expect(dupCivs).toHaveLength(19);
+
+    // 代表文明逐条图标（对象优先 + 时代词剥离 + 分类兜底）
+    const iconsOf = (en: string) => regular.filter((b) => b.civ === en).map((b) => civBonusIcon(b));
+    expect(iconsOf('Armenians')).toEqual(['shopping-cart', 'flask-conical', 'chevrons-up', 'church', 'ship']);
+    expect(iconsOf('Franks')).toEqual(['apple', 'wheat', 'chess-knight', 'castle']);
+    expect(new Set(iconsOf('Aztecs'))).toEqual(new Set(['coins', 'backpack', 'swords', 'church']));
+    expect(civBonusIcon(bonusById('Goths', 0))).toBe('backpack');
+    expect(civBonusIcon(bonusById('Malay', 0))).toBe('chevrons-up');
+    expect(civBonusIcon(bonusById('Varangians', 1))).toBe('chess-knight');
+    expect([civBonusIcon(bonusById('Britons', 0)), civBonusIcon(bonusById('Slavs', 0))]).toEqual(['wheat', 'wheat']);
+    expect([civBonusIcon(bonusById('Bulgarians', 3)), civBonusIcon(bonusById('Portuguese', 2))]).toEqual(['landmark', 'landmark']);
+
+    // 时代词剥离：仅「城堡时代」不命中城堡；合成未知兜底 Sparkles
+    expect(civBonusIcon({ zh: '城堡时代单位生命值 +10%', cats: ['军事'], team: false })).toBe('shield');
+    expect(civBonusIcon({ zh: '完全看不懂的机制描述', cats: ['其他'], team: false })).toBe('sparkles');
+    expect(civBonusIcon({ zh: '完全看不懂的机制描述', cats: [], team: false })).toBe('sparkles');
+  });
+
+  it('highlights 免费 and keeps .num.nw round-trip for all 281 bonus texts without polluting default rendering (#2439)', () => {
+    const all = allCivBonuses(civs);
+    expect(all).toHaveLength(281);
+    const html = (text: string, emphasis = false) => renderToStaticMarkup(createElement(CivBonusText, { text, emphasis }));
+    const unescape = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'");
+
+    // 默认关闭：不产出强调标记，与共享渲染一致
+    expect(html('磨坊科技免费')).not.toContain('civ-bonus-free');
+    expect(html('骡车费用 -25%')).toContain('num nw');
+    expect(html('磨坊科技免费', true)).toContain('civ-bonus-free');
+
+    // 私有高亮：免费整词强调不折行；数字/符号/空格负号/斜杠组/紧跟单位保持 .num.nw
+    const free = html('建造首座强化教堂可免费获得一件圣物', true);
+    expect(free).toContain('civ-bonus-free');
+    expect(free).toContain('免费');
+    expect(html('马厩科技费用 - 50%', true)).toContain('- 50%');
+    expect(html('城堡在城堡/帝王时代的费用 -15/25%', true)).toContain('-15/25%');
+    expect(html('骑乘单位在封建/城堡/帝王时代每分钟恢复 2/8/14 生命值', true)).toContain('2/8/14 生命值');
+    expect(html('初始村民数 +3，但是木材 -50 且食物 -200', true)).toContain('+3');
+    // 纯机制句不误高亮中文短语
+    expect(html('箭船系和德罗蒙战舰可额外发射一颗炮弹', true)).not.toContain('civ-bonus-free');
+    expect((html('箭船系和德罗蒙战舰可额外发射一颗炮弹', true).match(/num nw/g) ?? [])).toHaveLength(0);
+
+    // 281 条原文 round-trip：去标签后与 b.zh 完全一致
+    for (const b of all) {
+      const text = unescape(html(b.zh, true).replace(/<[^>]+>/g, ''));
+      expect(text, b.id).toBe(b.zh);
+    }
   });
 });

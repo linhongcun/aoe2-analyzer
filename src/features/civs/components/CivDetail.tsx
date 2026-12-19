@@ -303,7 +303,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
                 <h2 id="civ-bonus-title" tabIndex={-1}><Icon name="sparkles" />文明加成</h2>
                 <Link className="civ-bonus-catalog-link" data-testid="civ-bonuses-catalog-link" to={`/bonuses?q=${encodeURIComponent(c.zh)}`}>
                   <span>在加成目录搜本文明</span>
-                  <Icon name="chevron-right" />
+                  <Icon name="arrow-right" />
                 </Link>
               </div>
               <BonusRows key={`${c.en}:${location.key}`} c={c} onCaptureLink={bonusReturn.captureLink} />

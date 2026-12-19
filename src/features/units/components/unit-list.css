@@ -194,8 +194,10 @@
   #units .unit-row .unit-stats > div + div { border-left: 1px solid var(--color-line); padding-left: 4px; }
 }
 @media (max-width: 720px) {
-  #units .unit-filters-primary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; }
+  #units .unit-filters-primary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+  #units .unit-filters-primary > .civpick { grid-column: 1 / -1; min-width: 0; }
   #units .civpick, #units #urole { flex: 0 0 auto; width: 100%; }
+  #units .cp-trigger .cp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #units .unit-filter-row { flex-direction: column; align-items: stretch; }
   #units .unit-filters-secondary #udlc { width: 100%; max-width: none; }
 }
