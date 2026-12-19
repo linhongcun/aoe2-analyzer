@@ -12,67 +12,24 @@ import { focusUnitElementAfterRender, openUnitCivFrom } from '../unitCivGuide';
 import { CatalogCostColumn } from './unitDetailParts';
 import { FormAccess } from './UnitForms';
 import { UnitSustainedPreview } from './UnitSustainedPreview';
-import './unit-sustained-preview.css';
 
 interface UnitCostSidebarCardProps {
-  readonly u: Unit;
-  readonly owner: Unit;
-  readonly alternate: UnitForm | undefined;
-  readonly isE: boolean;
-  readonly formHref: (id: number) => string;
-  readonly discount: ReturnType<typeof discountView>;
-  readonly displayAge: number;
-  readonly routeAge?: number;
-  readonly buildingLabel: string;
-  readonly context: Civ | undefined;
-  readonly canTrain: boolean;
-  readonly core: Core;
-  readonly trees: Trees | null;
-  readonly treesPending: boolean;
-  readonly workspace: boolean;
-  readonly simTabHref: string;
-  readonly openSim: () => void;
-  readonly setCiv: (en: string) => void;
+  readonly u: Unit; readonly owner: Unit; readonly alternate: UnitForm | undefined; readonly isE: boolean;
+  readonly formHref: (id: number) => string; readonly discount: ReturnType<typeof discountView>;
+  readonly displayAge: number; readonly routeAge?: number; readonly buildingLabel: string;
+  readonly context: Civ | undefined; readonly canTrain: boolean; readonly core: Core;
+  readonly trees: Trees | null; readonly treesPending: boolean; readonly workspace: boolean;
+  readonly simTabHref: string; readonly openSim: () => void; readonly setCiv: (en: string) => void;
   readonly siegeHref: string | null;
 }
 
 export function UnitCostSidebarCard({
-  u,
-  owner,
-  alternate,
-  isE,
-  formHref,
-  discount,
-  displayAge,
-  routeAge,
-  buildingLabel,
-  context,
-  canTrain,
-  core,
-  trees,
-  treesPending,
-  workspace,
-  simTabHref,
-  openSim,
-  setCiv,
-  siegeHref,
+  u, owner, alternate, isE, formHref, discount, displayAge, routeAge, buildingLabel,
+  context, canTrain, core, trees, treesPending, workspace, simTabHref, openSim, setCiv, siegeHref,
 }: UnitCostSidebarCardProps) {
-  const sustainedPreview = computeUnitSustainedPreview({
-    u,
-    core,
-    trees,
-    treesPending,
-    context,
-    canTrain,
-    isAlternateForm: Boolean(alternate),
-    routeAge,
-  });
-
+  const sustainedPreview = computeUnitSustainedPreview({ u, core, trees, treesPending, context, canTrain, isAlternateForm: Boolean(alternate), routeAge });
   const garrisonCiv = !alternate && context && canTrain ? context.en : '';
-  const garrisonSummary = useMemo(
-    () => (trees && garrisonCiv ? unitGarrisonSummary({ core, trees }, u.id, garrisonCiv) : null),
-    [core, trees, u.id, garrisonCiv],
-  );
+  const garrisonSummary = useMemo(() => (trees && garrisonCiv ? unitGarrisonSummary({ core, trees }, u.id, garrisonCiv) : null), [core, trees, u.id, garrisonCiv]);
   const firstGarrisonHost = garrisonSummary?.kind === 'hosts' ? garrisonSummary.rows.find((row) => Boolean(row.href)) : undefined;
 
   const productionHref = sustainedPreview?.kind === 'ready' ? sustainedPreview.productionHref : '/production';
@@ -85,12 +42,10 @@ export function UnitCostSidebarCard({
 
   const simCta = (
     <Link
-      className="ds-cta-primary"
-      data-t="unit-aside-sim"
-      to={simTabHref}
-      onClick={(event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        event.preventDefault();
+      className="ds-cta-primary" data-t="unit-aside-sim" to={simTabHref}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
         if (workspace) document.getElementById('unit-sim')?.scrollIntoView({ block: 'start' });
         else openSim();
       }}
@@ -106,9 +61,7 @@ export function UnitCostSidebarCard({
         <p className="ud-kicker">此形态不可直接训练，费用和工期取原单位。</p>
         <div className="ud-aside-ctas ds-stack-md">
           {simCta}
-          <Link className="ds-cta-secondary" to={formHref(owner.id)} data-t="unit-aside-origin">
-            回原单位查看训练工具 · {owner.zh}
-          </Link>
+          <Link className="ds-cta-secondary" to={formHref(owner.id)} data-t="unit-aside-origin">回原单位查看训练工具 · {owner.zh}</Link>
         </div>
       </div>
     );
@@ -124,76 +77,36 @@ export function UnitCostSidebarCard({
           <div className="ud-prod-blocked ds-subcard ds-grid-sm" data-t="unit-aside-production-blocked">
             <p className="ud-prod-blocked-text ds-row">
               <Icon name="triangle-alert" />
-              <span>
-                {context.zh}无法训练{u.zh}，<span className="nw">无法带入持续生产。</span>
-              </span>
+              <span>{context.zh}无法训练{u.zh}，<span className="nw">无法带入持续生产。</span></span>
             </p>
             <button
-              type="button"
-              className="ud-btn"
-              data-t="unit-aside-production-fix"
-              onClick={(event) => {
-                if (isSingleCiv) {
-                  if (ownerCiv) {
-                    setCiv(ownerCiv);
-                    focusUnitElementAfterRender('unit-aside-production');
-                  }
-                } else {
-                  openUnitCivFrom('unit-aside-production', event.currentTarget);
-                }
+              type="button" className="ud-btn" data-t="unit-aside-production-fix"
+              onClick={(e) => {
+                if (isSingleCiv) { if (ownerCiv) { setCiv(ownerCiv); focusUnitElementAfterRender('unit-aside-production'); } }
+                else openUnitCivFrom('unit-aside-production', e.currentTarget);
               }}
             >
               {isSingleCiv ? `切回${ownerCivZh}` : '切换可用文明'}
             </button>
-            <Link className="ud-prod-bare" data-t="unit-aside-production-bare" to="/production">
-              不带单位，直接打开持续生产
-            </Link>
+            <Link className="ud-prod-bare" data-t="unit-aside-production-bare" to="/production">不带单位，直接打开持续生产</Link>
           </div>
         ) : (
           <>
-            <Link
-              id="unit-aside-production"
-              className="ds-cta-secondary"
-              data-t="unit-aside-production"
-              aria-describedby={defaultProductionCiv ? 'unit-aside-production-default' : undefined}
-              to={productionHref}
-            >
-              持续生产计算
-            </Link>
-            <Link className="ds-cta-secondary" data-t="unit-aside-train-total" to={trainTotalHref}>
-              训练总价（数量待填）
-            </Link>
+            <Link id="unit-aside-production" className="ds-cta-secondary" data-t="unit-aside-production" aria-describedby={defaultProductionCiv ? 'unit-aside-production-default' : undefined} to={productionHref}>持续生产计算</Link>
+            <Link className="ds-cta-secondary" data-t="unit-aside-train-total" to={trainTotalHref}>训练总价（数量待填）</Link>
             {defaultProductionCiv && (
               <p id="unit-aside-production-default" className="ud-prod-default ds-text2-xs" data-t="unit-aside-production-default">
-                未选文明，
-                <span className="nw">
-                  默认按
-                  <span className="ud-prod-default-civ ds-inline-sm">
-                    <CivIcon c={defaultProductionCiv} alt="" />
-                    {defaultProductionCiv.zh}
-                  </span>
-                  带入；
-                </span>
-                <span className="nw">进入后可改选。</span>
+                未选文明，<span className="nw">默认按<span className="ud-prod-default-civ ds-inline-sm"><CivIcon c={defaultProductionCiv} alt="" />{defaultProductionCiv.zh}</span>带入；</span><span className="nw">进入后可改选。</span>
               </p>
             )}
             {firstGarrisonHost?.href ? (
-              <Link className="ds-cta-secondary" data-t="unit-aside-garrison" to={firstGarrisonHost.href}>
-                <Icon name="castle" />
-                驻军与火力 · {firstGarrisonHost.building.zh}
-              </Link>
-            ) : garrisonSummary?.kind === 'hosts' ? (
-              <p className="ud-kicker" data-t="unit-aside-garrison-empty">
-                当前文明没有适用建筑
-              </p>
-            ) : null}
+              <Link className="ds-cta-secondary" data-t="unit-aside-garrison" to={firstGarrisonHost.href}><Icon name="castle" />驻军与火力 · {firstGarrisonHost.building.zh}</Link>
+            ) : garrisonSummary?.kind === 'hosts' ? <p className="ud-kicker" data-t="unit-aside-garrison-empty">当前文明没有适用建筑</p> : null}
           </>
         )}
         {u.id !== 1942 && Boolean(siegeHref) && (
           <nav className="ud-tools" aria-label="本页相关工具">
-            <Link className="ud-btn ds-cta-secondary" to={siegeHref!} data-testid="unit-siege-entry">
-              <Icon name="hammer" /> 算拆建筑
-            </Link>
+            <Link className="ud-btn ds-cta-secondary" to={siegeHref!} data-testid="unit-siege-entry"><Icon name="hammer" /> 算拆建筑</Link>
           </nav>
         )}
       </div>

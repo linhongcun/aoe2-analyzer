@@ -3,7 +3,6 @@ import { ballisticsBoundary, catalogAccuracyAssumesHit, catalogAccuracyFeedsExpe
 import { ballisticsScope } from '../../../domain/ballistics';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
-import './unit-notes-traits.css';
 
 type AccuracyReading = Pick<Unit, 'id' | 'rng' | 'acc' | 'atks'>;
 

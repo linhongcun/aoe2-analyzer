@@ -8,7 +8,6 @@ import { hasUnitBlastTrait, UnitBlast } from './UnitBlast';
 import { splashDescription } from './SplashMechanics';
 import { FormDescriptionSource, type FormRelation } from './UnitForms';
 import { ConversionTarget, hasConversionTargetTrait } from './ConversionTarget';
-import './unit-notes-traits.css';
 
 export function UnitNotes({ u, civ, relation, techs }: { u: Unit; civ?: string; relation: FormRelation | null; techs: Tech[] }) {
   const alternate = relation?.alternate ? relation.form : undefined;

@@ -32,21 +32,10 @@ import { Loading } from '../../../shared/ui/widgets';
 import { GarrisonContributionBar, GarrisonFirepower, GarrisonFiringStatus, GarrisonNumber } from './GarrisonFirepower';
 import { GarrisonTechStatus } from './GarrisonTechStatus';
 import './garrison.css';
-import './garrisonGeneral.css';
 
 const ENTRY_LABEL: Record<GarrisonEntry, string> = { enter: '从外部进入', created: '生产后留驻', deposit: '存放圣物' };
 const GarrisonNote = ({ text }: { text: string }) => (
-  <>
-    {text.split(/(\+?\d+(?:\.\d+)?(?:\s*支箭)?)/g).map((part, i) =>
-      /^\+?\d/.test(part) ? (
-        <span className="garrison-number" key={i}>
-          {part}
-        </span>
-      ) : (
-        part
-      ),
-    )}
-  </>
+  <>{text.split(/(\+?\d+(?:\.\d+)?(?:\s*支箭)?)/g).map((part, i) => (/^\+?\d/.test(part) ? <span className="garrison-number" key={i}>{part}</span> : part))}</>
 );
 
 export default function GeneralGarrisonPreview({ b }: { b: Building }) {
@@ -68,16 +57,12 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
   const { manual: availableManual, automatic } = partitionGarrisonTechs(available, free);
   const candidates = getGarrisonCandidates(ctx, b, config);
   const compatible = candidates.filter((u) => u.canEnter || u.canCreate || u.canDeposit);
-  const {
-    copy: copyLink,
-    status,
-    manualLink,
-    statusProps,
-  } = useShareLink({
+  const { copy: copyLink, status, manualLink, statusProps } = useShareLink({
     stateKey: `${b.id}:${params.toString()}`,
     successMessage: '驻军方案链接已复制。',
     failureMessage: '无法自动复制，请手动复制链接',
   });
+
   const keepWorkspace = (next: URLSearchParams) => {
     for (const key of ['techs', 'cmp', 'profile']) {
       const val = params.get(key);
@@ -135,13 +120,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
   const shortProjectile = result.mode === 'cannon' ? '发' : '箭';
   const singleOccupant = config.rows.length === 1 ? config.rows[0] : undefined;
   const healingHref = !errors.length
-    ? healingLink(ctx, {
-        buildingId: b.id,
-        civ: config.civ,
-        age: config.age,
-        techs: config.techs,
-        ...(singleOccupant ? { unitId: singleOccupant.unitId, entry: singleOccupant.entry } : {}),
-      })
+    ? healingLink(ctx, { buildingId: b.id, civ: config.civ, age: config.age, techs: config.techs, ...(singleOccupant ? { unitId: singleOccupant.unitId, entry: singleOccupant.entry } : {}) })
     : null;
   const unitRecOf = (id: number) => ctx.core.unitById[id] ?? (id === FEMALE_VILLAGER_ID ? ctx.core.unitById[VILLAGER_UNIT_ID] : undefined);
 
@@ -152,24 +131,14 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
           <h2 id="garrison-title">驻军配置与弹丸预览</h2>
           <p className="note">按文明、时代和科技配置混合驻军，区分外部进入、生产后留驻与圣物存放。驻军人数不改变面板攻击。</p>
         </div>
-        <button type="button" disabled={errors.length > 0} onClick={() => !errors.length && void copyLink(shareUrl)}>
-          复制驻军方案
-        </button>
+        <button type="button" disabled={errors.length > 0} onClick={() => !errors.length && void copyLink(shareUrl)}>复制驻军方案</button>
       </div>
       {compatible.some((u) => u.canDeposit) && (
-        <p>
-          <Link className="community-tool-entry" to="/relic-income">
-            按已生效数量预览圣物收益
-          </Link>
-        </p>
+        <p><Link className="community-tool-entry" to="/relic-income">按已生效数量预览圣物收益</Link></p>
       )}
       {healingHref && (
         <>
-          <p>
-            <Link className="btn community-tool-entry" to={healingHref}>
-              {singleOccupant ? '按此单位查看驻军回血' : '查看单目标回血，进入后选择对象'}
-            </Link>
-          </p>
+          <p><Link className="btn community-tool-entry" to={healingHref}>{singleOccupant ? '按此单位查看驻军回血' : '查看单目标回血，进入后选择对象'}</Link></p>
           <p className="note">回血为独立的单目标预览，不迁移混合数量；可迁移的文明、时代、单位和相关科技会保留。</p>
         </>
       )}
@@ -210,11 +179,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
         </div>
       </fieldset>
       <p className="note">切换文明或时代时保留可用的配置，移除不再适用的项目。仅模拟所选文明自己的单位与科技。</p>
-      {pruneNotice && (
-        <p className="note" role="status" aria-live="polite" data-t="garrison-pruned-notice">
-          已移除不适用的驻军配置。
-        </p>
-      )}
+      {pruneNotice && <p className="note" role="status" aria-live="polite" data-t="garrison-pruned-notice">已移除不适用的驻军配置。</p>}
 
       <fieldset className="garrison-army" disabled={parseErrors.length > 0}>
         <legend>混合驻军清单</legend>
@@ -228,19 +193,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
             .filter((u) => u.id === row.unitId || rowEntries(u.id, i).length > 0)
             .map((u) => {
               const rec = unitRecOf(u.id);
-              return {
-                value: String(u.id),
-                unitId: rec?.id,
-                zh: u.zh,
-                en: u.en,
-                pic: rec?.pic ?? null,
-                tier: unitTierOf(u.id, ctx.core.fam),
-                triggerMeta: u.category,
-                optionMeta: u.en ? `${u.en} · ${u.category}` : u.category,
-                py: rec?.py,
-                pyi: rec?.pyi,
-                keywords: [u.category],
-              };
+              return { value: String(u.id), unitId: rec?.id, zh: u.zh, en: u.en, pic: rec?.pic ?? null, tier: unitTierOf(u.id, ctx.core.fam), triggerMeta: u.category, optionMeta: u.en ? `${u.en} · ${u.category}` : u.category, py: rec?.py, pyi: rec?.pyi, keywords: [u.category] };
             });
           let rowFallback: UnitOptionFallback | undefined;
           if (!isRowCompatible) {
@@ -277,41 +230,20 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
                 驻扎方式
                 <select aria-label={`驻扎方式 ${i + 1}`} value={row.entry} onChange={(e) => change({ entry: e.target.value as GarrisonEntry })}>
                   {!choices.includes(row.entry) && <option value={row.entry}>{ENTRY_LABEL[row.entry]}（不适用）</option>}
-                  {choices.map((entry) => (
-                    <option key={entry} value={entry}>
-                      {ENTRY_LABEL[entry]}
-                    </option>
-                  ))}
+                  {choices.map((entry) => <option key={entry} value={entry}>{ENTRY_LABEL[entry]}</option>)}
                 </select>
               </label>
               <label>
                 {singleVillager ? '驻军人数' : '数量'}
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  aria-label={singleVillager ? '驻军人数' : `驻军数量 ${i + 1}`}
-                  value={row.count}
-                  onChange={(e) => change({ count: e.target.value })}
-                />
+                <input type="number" min="0" step="1" aria-label={singleVillager ? '驻军人数' : `驻军数量 ${i + 1}`} value={row.count} onChange={(e) => change({ count: e.target.value })} />
               </label>
-              <button type="button" aria-label={`移除驻军单位 ${i + 1}`} onClick={() => update({ ...config, rows: config.rows.filter((_, n) => n !== i) })}>
-                移除
-              </button>
+              <button type="button" aria-label={`移除驻军单位 ${i + 1}`} onClick={() => update({ ...config, rows: config.rows.filter((_, n) => n !== i) })}>移除</button>
               {firing && contribution && <GarrisonContributionBar row={contribution} />}
-              <p className="note garrison-row-note">
-                <GarrisonNote text={`${known?.reason ?? ''} ${firing ? (contribution?.reason ?? '') : ''}`} />
-              </p>
+              <p className="note garrison-row-note"><GarrisonNote text={`${known?.reason ?? ''} ${firing ? (contribution?.reason ?? '') : ''}`} /></p>
             </div>
           );
         })}
-        <button
-          type="button"
-          disabled={!unused || config.rows.length >= GENERAL_GARRISON_LIMIT}
-          onClick={() => unused && update({ ...config, rows: [...config.rows, unused] })}
-        >
-          添加驻军单位
-        </button>
+        <button type="button" disabled={!unused || config.rows.length >= GENERAL_GARRISON_LIMIT} onClick={() => unused && update({ ...config, rows: [...config.rows, unused] })}>添加驻军单位</button>
         {compatible.length === 0 && <p className="note">当前文明和时代没有可用驻军入口；其他文明的特殊加成不会自动套用。</p>}
       </fieldset>
 
@@ -323,81 +255,43 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
           <div className="garrison-tech-grid">
             {available.map((t) => (
               <label key={t.id}>
-                <input
-                  type="checkbox"
-                  checked={selected.has(t.id)}
-                  disabled={free.has(t.id)}
-                  onChange={() => updateTechs(toggleGeneralGarrisonTech(ctx, b, config, t.id))}
-                />
-                <span>
-                  {t.zh}
-                  {free.has(t.id) ? '（免费）' : ''}
-                </span>
+                <input type="checkbox" checked={selected.has(t.id)} disabled={free.has(t.id)} onChange={() => updateTechs(toggleGeneralGarrisonTech(ctx, b, config, t.id))} />
+                <span>{t.zh}{free.has(t.id) ? '（免费）' : ''}</span>
               </label>
             ))}
           </div>
         )}
-        {config.techs
-          .filter((id) => !available.some((t) => t.id === id))
-          .map((id) => (
-            <button type="button" className="garrison-invalid" key={id} onClick={() => update({ ...config, techs: config.techs.filter((tid) => tid !== id) })}>
-              移除 {ctx.core.techById[id]?.zh ?? `科技 ${id}`}
-            </button>
-          ))}
+        {config.techs.filter((id) => !available.some((t) => t.id === id)).map((id) => (
+          <button type="button" className="garrison-invalid" key={id} onClick={() => update({ ...config, techs: config.techs.filter((tid) => tid !== id) })}>
+            移除 {ctx.core.techById[id]?.zh ?? `科技 ${id}`}
+          </button>
+        ))}
       </fieldset>
 
       {errors.length > 0 ? (
         <div role="alert" className="garrison-error">
           <h3>暂不能计算</h3>
           {parseErrors.length > 0 && <p>链接格式无效，常规编辑和复制已停用。请重置驻军方案后重新配置。</p>}
-          <ul>
-            {errors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
-          <button type="button" onClick={reset}>
-            重置驻军方案
-          </button>
+          <ul>{errors.map((e) => <li key={e}>{e}</li>)}</ul>
+          <button type="button" onClick={reset}>重置驻军方案</button>
         </div>
       ) : (
         <div data-testid="garrison-result">
           <dl className="garrison-numbers garrison-capacity ds-grid-2-sm">
-            {(
-              [
-                ['实际驻扎容量', 'garrison-capacity', result.capacity],
-                ['已占用容量', 'garrison-used', result.usedSlots],
-                ['剩余容量', 'garrison-remaining', result.remainingSlots],
-              ] as const
-            ).map(([lbl, tid, val]) => (
-              <div key={tid}>
-                <dt>{lbl}</dt>
-                <dd data-testid={tid} className="num nw">
-                  {val}
-                </dd>
-              </div>
+            {([['实际驻扎容量', 'garrison-capacity', result.capacity], ['已占用容量', 'garrison-used', result.usedSlots], ['剩余容量', 'garrison-remaining', result.remainingSlots]] as const).map(([lbl, tid, val]) => (
+              <div key={tid}><dt>{lbl}</dt><dd data-testid={tid} className="num nw">{val}</dd></div>
             ))}
           </dl>
           {firing ? (
             <>
               <dl className="garrison-numbers ds-grid-2-sm">
-                <div>
-                  <dt>基础{projectile}（无驻军）</dt>
-                  <dd data-testid="garrison-base" className="num nw">
-                    {result.baseProjectiles}
-                  </dd>
-                </div>
-                <div>
-                  <dt>驻军增加的{projectile}</dt>
-                  <dd data-testid="garrison-extra" className="num nw">
-                    {result.extraProjectiles ?? '待核实'}
-                  </dd>
-                </div>
-                <div className="garrison-total">
-                  <dt>本轮总{projectile}数</dt>
-                  <dd data-testid="garrison-total" className="num nw">
-                    {result.totalProjectiles ?? '待核实'}
-                  </dd>
-                </div>
+                {([
+                  [`基础${projectile}（无驻军）`, 'garrison-base', result.baseProjectiles, undefined],
+                  [`驻军增加的${projectile}`, 'garrison-extra', result.extraProjectiles ?? '待核实', undefined],
+                  [`本轮总${projectile}数`, 'garrison-total', result.totalProjectiles ?? '待核实', 'garrison-total'],
+                ] as const).map(([lbl, tid, val, cls]) => (
+                  <div key={tid} className={cls}><dt>{lbl}</dt><dd data-testid={tid} className="num nw">{val}</dd></div>
+                ))}
               </dl>
               <GarrisonFiringStatus result={result} projectile={projectile} shortProjectile={shortProjectile} singleVillager={singleVillager} />
               <GarrisonFirepower result={result} building={b} projectile={projectile} shortProjectile={shortProjectile} />
@@ -406,18 +300,10 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
                 items={[
                   { label: '实际驻扎容量', value: <GarrisonNumber>{`${result.capacity} ${singleVillager ? '人' : '格'}`}</GarrisonNumber> },
                   { label: `${projectile}上限`, value: <GarrisonNumber>{`${result.maxProjectiles} ${shortProjectile}`}</GarrisonNumber> },
-                  result.singleUnitId !== null && {
-                    label: `该单位满容量总${projectile}数`,
-                    value: <GarrisonNumber>{`${result.maxAtCapacity ?? '待核实'} ${shortProjectile}`}</GarrisonNumber>,
-                  },
+                  result.singleUnitId !== null && { label: `该单位满容量总${projectile}数`, value: <GarrisonNumber>{`${result.maxAtCapacity ?? '待核实'} ${shortProjectile}`}</GarrisonNumber> },
                   result.singleUnitId !== null && {
                     label: `达到${projectile}上限`,
-                    value:
-                      result.singleUnitSaturationAt === null ? (
-                        '容量内无法达到'
-                      ) : (
-                        <GarrisonNumber>{`${result.singleUnitSaturationAt} ${singleVillager ? '人' : '个'}`}</GarrisonNumber>
-                      ),
+                    value: result.singleUnitSaturationAt === null ? '容量内无法达到' : <GarrisonNumber>{`${result.singleUnitSaturationAt} ${singleVillager ? '人' : '个'}`}</GarrisonNumber>,
                   },
                 ]}
               />
@@ -425,21 +311,12 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
                 <details className="garrison-thresholds">
                   <summary>{singleVillager ? '查看人数阈值表' : '查看单一单位数量阈值表'}</summary>
                   <table>
-                    <thead>
-                      <tr>
-                        <th>总驻军{singleVillager ? '人数' : '数量'}</th>
-                        <th>总{projectile}数</th>
-                      </tr>
-                    </thead>
+                    <thead><tr><th>总驻军{singleVillager ? '人数' : '数量'}</th><th>总{projectile}数</th></tr></thead>
                     <tbody>
                       {result.thresholds.map((x) => (
                         <tr key={x.count}>
-                          <td>
-                            <GarrisonNumber>{`${x.count} ${singleVillager ? '人' : '个'}`}</GarrisonNumber>
-                          </td>
-                          <td>
-                            <GarrisonNumber>{`${x.totalProjectiles} ${shortProjectile}`}</GarrisonNumber>
-                          </td>
+                          <td><GarrisonNumber>{`${x.count} ${singleVillager ? '人' : '个'}`}</GarrisonNumber></td>
+                          <td><GarrisonNumber>{`${x.totalProjectiles} ${shortProjectile}`}</GarrisonNumber></td>
                         </tr>
                       ))}
                     </tbody>
@@ -453,16 +330,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
                     return (
                       <li key={`${row.unitId}-${row.entry}`}>
                         {row.zh}（{ENTRY_LABEL[row.entry]}）：
-                        {next ? (
-                          <>
-                            再加 <GarrisonNumber>{next.additionalUnits} 个</GarrisonNumber>，总弹丸变为 <GarrisonNumber>{next.totalProjectiles}</GarrisonNumber>
-                            。
-                          </>
-                        ) : row.powerEach === null ? (
-                          '贡献尚待核实。'
-                        ) : (
-                          '当前剩余容量内无法增加弹丸。'
-                        )}
+                        {next ? <>再加 <GarrisonNumber>{next.additionalUnits} 个</GarrisonNumber>，总弹丸变为 <GarrisonNumber>{next.totalProjectiles}</GarrisonNumber>。</> : row.powerEach === null ? '贡献尚待核实。' : '当前剩余容量内无法增加弹丸。'}
                       </li>
                     );
                   })}
@@ -471,9 +339,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
             </>
           ) : (
             <p className="garrison-status" role="status">
-              {result.mode === 'economic'
-                ? '此建筑用于特殊存放或经济用途，本页仅计算存放容量，不计算食物或黄金收益。'
-                : '此建筑仅提供驻扎收容，不会因驻军发射箭矢或炮弹。'}
+              {result.mode === 'economic' ? '此建筑用于特殊存放或经济用途，本页仅计算存放容量，不计算食物或黄金收益。' : '此建筑仅提供驻扎收容，不会因驻军发射箭矢或炮弹。'}
             </p>
           )}
         </div>
@@ -482,11 +348,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
       {result.warnings.length > 0 && (
         <aside className="garrison-warnings" aria-label="计算提示">
           <h3>计算提示</h3>
-          <ul>
-            {[...new Set(result.warnings)].map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-          </ul>
+          <ul>{[...new Set(result.warnings)].map((w) => <li key={w}>{w}</li>)}</ul>
         </aside>
       )}
       {status && !manualLink && <p {...statusProps}>{status}</p>}
@@ -498,17 +360,10 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
       )}
       <div className="garrison-notes ds-muted-sm">
         <h3>计算口径与限制</h3>
-        <p>
-          使用固定 DE {__DATA_SOURCES__.patch.build}{' '}
-          数据和公开驻军公式，尚未完成该版本客户端逐项对账。弹丸数为健康建筑有合法目标时的理论预览，不代表齐射伤害或胜负。
-        </p>
-        <p>
-          只显示当前文明、时代可用的普通单位及明确的特殊存放对象。生产后留驻不代表可以从外部重新进入；国王属于弑君模式。盟友、转换单位、战役英雄、治疗和经济收益不在此页模拟。
-        </p>
+        <p>使用固定 DE {__DATA_SOURCES__.patch.build} 数据和公开驻军公式，尚未完成该版本客户端逐项对账。弹丸数为健康建筑有合法目标时的理论预览，不代表齐射伤害或胜负。</p>
+        <p>只显示当前文明、时代可用的普通单位及明确的特殊存放对象。生产后留驻不代表可以从外部重新进入；国王属于弑君模式。盟友、转换单位、战役英雄、治疗和经济收益不在此页模拟。</p>
         <p>多弹丸单位使用公开公式估算；蓄力额外弹丸按未蓄力状态处理。不能确认的贡献显示“待核实”，不会当作零。</p>
-        <a href="https://ugc.aoe2.rocks/general/attributes/attributes/#130-garrison-firepower" target="_blank" rel="noreferrer">
-          查看驻军火力属性说明
-        </a>
+        <a href="https://ugc.aoe2.rocks/general/attributes/attributes/#130-garrison-firepower" target="_blank" rel="noreferrer">查看驻军火力属性说明</a>
       </div>
     </section>
   );

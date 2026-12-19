@@ -6,7 +6,6 @@ import { formatAutoStatDelta, formatAutoStatValue, unitAgeChanges, type UnitAgeC
 import { DetailSection } from '../../../shared/ui/DetailBlocks';
 import { Icon } from '../../../shared/ui/Icon';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
-import './unit-age-changes.css';
 
 function ChangeArrow() {
   return (

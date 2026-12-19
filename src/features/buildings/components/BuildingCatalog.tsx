@@ -14,7 +14,7 @@ import {
   type CatalogScope,
 } from '../../../domain/buildingDetailView';
 import type { FamilyEntry } from '../../../domain/family';
-import type { Tech, Unit } from '../../../domain/types';
+import type { Tech } from '../../../domain/types';
 import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
 import { Icon } from '../../../shared/ui/Icon';
 import { TechLink, UnitLink } from '../../../shared/ui/art';
@@ -40,25 +40,16 @@ interface UnitTrainingContext {
   techs: Readonly<Record<number, Tech>>;
 }
 
-function ownerText(civs: readonly string[] | undefined): string {
-  if (!civs?.length || civs.length > 4) return '';
-  return civs.map((name) => civByEn(name)?.zh ?? name).join('、');
-}
-
-function soleOwner(civs: readonly string[] | undefined): string | null {
-  return civs?.length === 1 ? (civs[0] ?? null) : null;
-}
-
-function named(entry: FamilyEntry): Pick<Unit, 'zh' | 'en' | 'py' | 'pyi'>[] {
-  return [entry.u, ...(entry.elite ? [entry.elite] : [])];
-}
+const ownerText = (civs: readonly string[] | undefined): string =>
+  !civs?.length || civs.length > 4 ? '' : civs.map((name) => civByEn(name)?.zh ?? name).join('、');
+const soleOwner = (civs: readonly string[] | undefined): string | null => (civs?.length === 1 ? (civs[0] ?? null) : null);
 
 function unitLine(entry: FamilyEntry, civ: string | null, query: string, context?: UnitTrainingContext): Line {
   const { u, elite } = entry;
   const base = {
     key: `u${u.id}`,
     group: catalogGroup(u.type),
-    match: catalogQueryMatch(named(entry), query),
+    match: catalogQueryMatch([u, ...(elite ? [elite] : [])], query),
     owners: ownerText(u.civs),
     soleOwner: soleOwner(u.civs),
   };
@@ -71,23 +62,16 @@ function unitLine(entry: FamilyEntry, civ: string | null, query: string, context
       noElite,
       inScope: true,
       node: noElite ? (
-        <span className="bd-row-name ds-row">
-          <UnitLink u={u} />
-          <span className="bd-flag" data-state="no-elite">
-            无精锐
-          </span>
-        </span>
+        <span className="bd-row-name ds-row"><UnitLink u={u} /><span className="bd-flag" data-state="no-elite">无精锐</span></span>
       ) : (
         <UnitLink u={u} elite={elite} />
       ),
     };
   }
-
   const selected = context.requestedCiv ?? civ;
   const ownerInScope = selected && training.civs.includes(selected) ? selected : undefined;
   const contexts = ownerInScope ? [ownerInScope] : training.civs.length <= 2 ? training.civs : [undefined];
-  const showInScope = !selected || !!ownerInScope || (civ !== null && !training.onlyInOwner);
-  const inScope = training.civs.length > 0 && showInScope;
+  const inScope = training.civs.length > 0 && (!selected || !!ownerInScope || (civ !== null && !training.onlyInOwner));
   const tech = training.tech === undefined ? undefined : context.techs[training.tech];
   return {
     ...base,
@@ -112,13 +96,7 @@ function unitLine(entry: FamilyEntry, civ: string | null, query: string, context
         })}
         {training.tech !== undefined && (
           <p className="bd-training-condition">
-            {tech ? (
-              <>
-                研究 <Link to={entityCivLink('tech', tech.id, ownerInScope ?? training.civs[0])}>{tech.zh}</Link> 后可训练
-              </>
-            ) : (
-              '需研究相应科技'
-            )}
+            {tech ? <>研究 <Link to={entityCivLink('tech', tech.id, ownerInScope ?? training.civs[0])}>{tech.zh}</Link> 后可训练</> : '需研究相应科技'}
           </p>
         )}
       </>
@@ -127,34 +105,16 @@ function unitLine(entry: FamilyEntry, civ: string | null, query: string, context
 }
 
 export function BuildingCatalog({
-  id,
-  title,
-  empty,
-  units,
-  techs,
-  civ,
-  unitTraining,
+  id, title, empty, units, techs, civ, unitTraining,
 }: {
-  id: string;
-  title: string;
-  empty: string;
-  units?: readonly FamilyEntry[];
-  techs?: readonly Tech[];
-  civ: string | null;
-  unitTraining?: UnitTrainingContext;
+  id: string; title: string; empty: string; units?: readonly FamilyEntry[]; techs?: readonly Tech[]; civ: string | null; unitTraining?: UnitTrainingContext;
 }) {
   const [query, setQuery] = useState('');
   const [composing, setComposing] = useState(false);
-  const [panel, setPanel] = useState<{ civ: string | null; all: boolean; uniqueOpen: boolean }>({
-    civ,
-    all: false,
-    uniqueOpen: false,
-  });
+  const [panel, setPanel] = useState<{ civ: string | null; all: boolean; uniqueOpen: boolean }>({ civ, all: false, uniqueOpen: false });
   const searchInputRef = useRef<HTMLInputElement>(null);
   const scopeToggleRef = useRef<HTMLButtonElement>(null);
-  if (panel.civ !== civ) {
-    setPanel({ civ, all: false, uniqueOpen: false });
-  }
+  if (panel.civ !== civ) setPanel({ civ, all: false, uniqueOpen: false });
   const showAll = panel.civ === civ && panel.all;
   const uniqueOpen = panel.civ === civ && panel.uniqueOpen;
 
@@ -179,23 +139,11 @@ export function BuildingCatalog({
       }));
 
   const scope: CatalogScope = !civ ? 'union' : showAll ? 'all' : 'civ';
-
   if (!lines.length) {
-    return (
-      <section className="bd-section ds-card" id={id} aria-label={title} data-scope={scope}>
-        <h2>{title}</h2>
-        <p className="note">{empty}</p>
-      </section>
-    );
+    return <section className="bd-section ds-card" id={id} aria-label={title} data-scope={scope}><h2>{title}</h2><p className="note">{empty}</p></section>;
   }
-
   if (!civ && requestedCivZh && lines.every((line) => !line.inScope)) {
-    return (
-      <section className="bd-section ds-card" id={id} aria-label={title} data-scope="union">
-        <h2>{title}</h2>
-        <p className="note">{requestedCivZh}没有这座建筑，生产条目不适用。</p>
-      </section>
-    );
+    return <section className="bd-section ds-card" id={id} aria-label={title} data-scope="union"><h2>{title}</h2><p className="note">{requestedCivZh}没有这座建筑，生产条目不适用。</p></section>;
   }
 
   const view = applyCatalogView(lines, scope);
@@ -206,40 +154,17 @@ export function BuildingCatalog({
       return { group, rows, collapsible, collapsed: collapsible && !uniqueOpen };
     })
     .filter((group) => group.rows.length > 0);
-
   const shownCount = groups.reduce((sum, group) => sum + (group.collapsed ? 0 : group.rows.length), 0);
   const showEmpty = !view.shown.length && !view.unknown.length;
   const showAllMatches = showEmpty && view.scope === 'civ' && hasQuery && view.otherMatches > 0;
-
-  const handleToggleScope = () => {
-    setPanel({ civ, all: !showAll, uniqueOpen: false });
-  };
-
-  const handleShowAllMatches = () => {
-    setPanel({ civ, all: true, uniqueOpen: false });
-    scopeToggleRef.current?.focus();
-  };
 
   return (
     <section className="bd-section ds-card" id={id} aria-label={title} data-scope={view.scope}>
       <div className="bd-section-head ds-wrap">
         <h2>{title}</h2>
         <p className="bd-count ds-text2-sm" data-t="catalog-count" data-available={view.available ?? undefined} data-total={view.total} data-shown={shownCount}>
-          {civZh ? (
-            <>
-              {civZh}可用 <span className="num nw">{view.available} 项</span>
-              {' · '}全文明共 <span className="num nw">{view.total} 项</span>
-            </>
-          ) : (
-            <>
-              全文明共 <span className="num nw">{view.total} 项</span>
-            </>
-          )}
-          {hasQuery && (
-            <>
-              {' · '}匹配 <span className="num nw">{shownCount} 项</span>
-            </>
-          )}
+          {civZh ? <>{civZh}可用 <span className="num nw">{view.available} 项</span>{' · '}全文明共 <span className="num nw">{view.total} 项</span></> : <>全文明共 <span className="num nw">{view.total} 项</span></>}
+          {hasQuery && <>{' · '}匹配 <span className="num nw">{shownCount} 项</span></>}
         </p>
       </div>
       <div className="bd-find ds-row-wrap">
@@ -250,56 +175,25 @@ export function BuildingCatalog({
           placeholder="中文、英文或拼音"
           value={query}
           onCompositionStart={() => setComposing(true)}
-          onCompositionEnd={(event) => {
-            setComposing(false);
-            setQuery(event.currentTarget.value);
-          }}
-          onChange={(event) => setQuery(event.target.value)}
+          onCompositionEnd={(e) => { setComposing(false); setQuery(e.currentTarget.value); }}
+          onChange={(e) => setQuery(e.target.value)}
         />
         {query.length > 0 && (
-          <button
-            type="button"
-            className="bd-btn bd-clear-search"
-            data-t="catalog-clear-search"
-            onClick={() => {
-              setQuery('');
-              searchInputRef.current?.focus();
-            }}
-          >
-            清空
-          </button>
+          <button type="button" className="bd-btn bd-clear-search" data-t="catalog-clear-search" onClick={() => { setQuery(''); searchInputRef.current?.focus(); }}>清空</button>
         )}
         {civZh && (
-          <button type="button" ref={scopeToggleRef} className="bd-btn bd-scope-toggle" data-t="catalog-scope-toggle" onClick={handleToggleScope}>
-            {showAll ? (
-              <span>仅看{civZh}可用</span>
-            ) : (
-              <span>
-                查看全部 <span className="num">{view.total}</span> 项
-              </span>
-            )}
+          <button type="button" ref={scopeToggleRef} className="bd-btn bd-scope-toggle" data-t="catalog-scope-toggle" onClick={() => setPanel({ civ, all: !showAll, uniqueOpen: false })}>
+            {showAll ? <span>仅看{civZh}可用</span> : <span>查看全部 <span className="num">{view.total}</span> 项</span>}
           </button>
         )}
       </div>
       {showEmpty && (
         <div className="bd-empty ds-row-wrap ds-text2-sm" data-t="catalog-empty">
           <p role="status" aria-live="polite">
-            {showAllMatches ? (
-              <>
-                {civZh}可用条目中没有匹配的名称；全文明目录另有 <span className="num nw">{view.otherMatches} 项</span>匹配。
-              </>
-            ) : hasQuery ? (
-              '没有匹配的名称。'
-            ) : civZh ? (
-              <>
-                {civZh}在这座建筑没有{isUnits ? '可生产的单位' : '可研究的科技'}；全文明目录共 <span className="num nw">{view.total} 项</span>。
-              </>
-            ) : (
-              '没有可显示的条目。'
-            )}
+            {showAllMatches ? <>{civZh}可用条目中没有匹配的名称；全文明目录另有 <span className="num nw">{view.otherMatches} 项</span>匹配。</> : hasQuery ? '没有匹配的名称。' : civZh ? <>{civZh}在这座建筑没有{isUnits ? '可生产的单位' : '可研究的科技'}；全文明目录共 <span className="num nw">{view.total} 项</span>。</> : '没有可显示的条目。'}
           </p>
           {showAllMatches && (
-            <button type="button" className="bd-btn bd-scope-toggle" data-t="catalog-all-matches" onClick={handleShowAllMatches}>
+            <button type="button" className="bd-btn bd-scope-toggle" data-t="catalog-all-matches" onClick={() => { setPanel({ civ, all: true, uniqueOpen: false }); scopeToggleRef.current?.focus(); }}>
               查看全目录匹配项
             </button>
           )}
@@ -309,61 +203,27 @@ export function BuildingCatalog({
         <div key={group.group} data-t="catalog-group" data-group={group.group}>
           {group.collapsible ? (
             <div className="bd-group-head ds-row-wrap-between">
-              <h3>
-                {GROUP_LABEL[group.group]}（<span className="num nw">{group.rows.length}</span>）
-              </h3>
-              <button
-                type="button"
-                className="bd-btn bd-group-toggle"
-                data-t="catalog-unique-toggle"
-                aria-expanded={uniqueOpen}
-                onClick={() => setPanel({ civ, all: false, uniqueOpen: !uniqueOpen })}
-              >
-                {uniqueOpen ? (
-                  <>
-                    <span>收起</span>
-                    <Icon name="chevron-up" />
-                  </>
-                ) : (
-                  <>
-                    <span>
-                      展开 <span className="num">{group.rows.length}</span> 项
-                    </span>
-                    <Icon name="chevron-down" />
-                  </>
-                )}
+              <h3>{GROUP_LABEL[group.group]}（<span className="num nw">{group.rows.length}</span>）</h3>
+              <button type="button" className="bd-btn bd-group-toggle" data-t="catalog-unique-toggle" aria-expanded={uniqueOpen} onClick={() => setPanel({ civ, all: false, uniqueOpen: !uniqueOpen })}>
+                {uniqueOpen ? <><span>收起</span><Icon name="chevron-up" /></> : <><span>展开 <span className="num">{group.rows.length}</span> 项</span><Icon name="chevron-down" /></>}
               </button>
             </div>
           ) : (
-            <h3>
-              {GROUP_LABEL[group.group]}（<span className="num nw">{group.rows.length}</span>）
-            </h3>
+            <h3>{GROUP_LABEL[group.group]}（<span className="num nw">{group.rows.length}</span>）</h3>
           )}
           {group.collapsed ? (
             <p className="bd-kicker bd-group-hint">
-              {isUnits
-                ? '各文明的独特单位默认收起。在上方选择文明可直接看它的条目，也可以直接搜名称。'
-                : '各文明的独特科技默认收起。在上方选择文明可直接看它的条目，也可以直接搜名称。'}
+              {isUnits ? '各文明的独特单位默认收起。在上方选择文明可直接看它的条目，也可以直接搜名称。' : '各文明的独特科技默认收起。在上方选择文明可直接看它的条目，也可以直接搜名称。'}
             </p>
           ) : (
-            <div className="bd-rows ds-grid-2-sm">
-              {group.rows.map((row) => (
-                <CatalogLine key={row.key} row={row} scope={view.scope} civ={civ} />
-              ))}
-            </div>
+            <div className="bd-rows ds-grid-2-sm">{group.rows.map((row) => <CatalogLine key={row.key} row={row} scope={view.scope} civ={civ} />)}</div>
           )}
         </div>
       ))}
       {!!view.unknown.length && (
         <div data-t="catalog-unknown">
-          <p className="bd-kicker">
-            另有 <span className="num nw">{view.unknown.length} 项</span>名单未知，未计入{civZh}可用。
-          </p>
-          <div className="bd-rows ds-grid-2-sm">
-            {view.unknown.map((row) => (
-              <CatalogLine key={row.key} row={row} scope={view.scope} civ={civ} />
-            ))}
-          </div>
+          <p className="bd-kicker">另有 <span className="num nw">{view.unknown.length} 项</span>名单未知，未计入{civZh}可用。</p>
+          <div className="bd-rows ds-grid-2-sm">{view.unknown.map((row) => <CatalogLine key={row.key} row={row} scope={view.scope} civ={civ} />)}</div>
         </div>
       )}
     </section>
@@ -376,11 +236,7 @@ function CatalogLine({ row, scope, civ }: { row: Line; scope: CatalogScope; civ:
   return (
     <div className="bd-row ds-row-wrap" data-t="catalog-row" data-membership={row.membership ?? 'union'} data-elite={row.noElite ? 'none' : undefined}>
       {row.node}
-      {showFlag && row.membership && (
-        <span className="bd-flag" data-state={row.membership}>
-          {FLAG[row.membership]}
-        </span>
-      )}
+      {showFlag && row.membership && <span className="bd-flag" data-state={row.membership}>{FLAG[row.membership]}</span>}
       {showOwners && <small className="bd-owners ds-muted-sm">{row.owners}</small>}
     </div>
   );

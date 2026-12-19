@@ -22,20 +22,8 @@ import { UnitCoreOutputStack } from './UnitCoreOutputStack';
 import { UnitCoreStatBars } from './UnitCoreStatBars';
 import { UnitRadarChart } from './UnitRadarChart';
 
-export function CatalogStats({
-  u,
-  base,
-  elite,
-  meleeForm,
-  preview,
-  showRadar = false,
-}: {
-  u: Unit;
-  base: Unit;
-  elite: boolean;
-  meleeForm?: boolean;
-  preview?: UnitCorePreviewResult;
-  showRadar?: boolean;
+export function CatalogStats({ u, base, elite, meleeForm, preview, showRadar = false }: {
+  u: Unit; base: Unit; elite: boolean; meleeForm?: boolean; preview?: UnitCorePreviewResult; showRadar?: boolean;
 }) {
   const hasAttack = unitHasAttack(u);
   const baseStat = preview ? preview.baseStats : baseStats(u);
@@ -60,16 +48,8 @@ export function CatalogStats({
   );
 }
 
-export function CatalogCostColumn({
-  u,
-  discount,
-  displayAge,
-  buildingLabel,
-}: {
-  u: Unit;
-  discount: ReturnType<typeof discountView>;
-  displayAge: number;
-  buildingLabel: string;
+export function CatalogCostColumn({ u, discount, displayAge, buildingLabel }: {
+  u: Unit; discount: ReturnType<typeof discountView>; displayAge: number; buildingLabel: string;
 }) {
   const tc = unitTrainCount(u);
   const isPair = tc > 1;
@@ -77,17 +57,11 @@ export function CatalogCostColumn({
     <div className="ud-cost-inner">
       <h2 className="ds-card-title">权威造价与训练</h2>
       <p className="ud-kicker">目录造价，未计文明折扣，不含交互配置与模拟器科技改价。</p>
-      <div className="ud-cost" data-t="catalog-cost">
-        <CostView c={u.cost} />
-      </div>
+      <div className="ud-cost" data-t="catalog-cost"><CostView c={u.cost} /></div>
       {isPair && (
         <p className="ud-pair-note ds-wrap ds-muted-sm" data-t="ud-pair-note">
-          <PairBadge dataT="ud-pair-badge">
-            每次训练 <span className="num nw">{tc} 只</span>
-          </PairBadge>
-          <span>
-            上面是一对的价格。游戏里只能成对训练，不能单买 <span className="num nw">1 只</span>；每只占 <span className="num nw">0.5 人口</span>。
-          </span>
+          <PairBadge dataT="ud-pair-badge">每次训练 <span className="num nw">{tc} 只</span></PairBadge>
+          <span>上面是一对的价格。游戏里只能成对训练，不能单买 <span className="num nw">1 只</span>；每只占 <span className="num nw">0.5 人口</span>。</span>
         </p>
       )}
       {(u.id === 1759 || u.id === 1761) && (u.cost.Food ?? 0) === 0 && <p className="ud-kicker">训练不消耗食物。</p>}
@@ -103,49 +77,27 @@ export function CatalogCostColumn({
           <p className="ud-discount-scope ds-muted-xs">仅含文明被动折扣，不含交互配置与模拟器科技改价。</p>
         </div>
       )}
-      {discount.kind === 'unapplied' && (
-        <p className="ud-discount ds-inset ds-stack-md ds-muted-sm" data-t="discount-unapplied">
-          折扣未计入
-        </p>
-      )}
+      {discount.kind === 'unapplied' && <p className="ud-discount ds-inset ds-stack-md ds-muted-sm" data-t="discount-unapplied">折扣未计入</p>}
       <dl className="ud-train-summary ds-grid-sm" data-t="catalog-training">
         <div>
           <dt>{isPair ? '训练时间（每对）' : '训练时间'}</dt>
-          <dd className="num nw">
-            <Icon name="clock" />
-            {u.tt} 秒
-          </dd>
+          <dd className="num nw"><Icon name="clock" />{u.tt} 秒</dd>
         </div>
         {isPair && (
           <div data-t="ud-per-unit">
             <dt>折合每只（参考）</dt>
-            <dd className="ud-per-unit-val num">
-              <CostView c={perUnitCost(u.cost, tc)} />
-              <span className="num nw"> · {perUnitTime(u.tt, tc)} 秒</span>
-            </dd>
+            <dd className="ud-per-unit-val num"><CostView c={perUnitCost(u.cost, tc)} /><span className="num nw"> · {perUnitTime(u.tt, tc)} 秒</span></dd>
           </div>
         )}
-        <div>
-          <dt>训练建筑</dt>
-          <dd>{buildingLabel}</dd>
-        </div>
-        <div>
-          <dt>最早时代</dt>
-          <dd>{AGE_ZH[displayAge] ?? displayAge}</dd>
-        </div>
+        <div><dt>训练建筑</dt><dd>{buildingLabel}</dd></div>
+        <div><dt>最早时代</dt><dd>{AGE_ZH[displayAge] ?? displayAge}</dd></div>
       </dl>
     </div>
   );
 }
 
 export function BuildingTag({ id, zh, building, civ }: { id: number; zh: string; building?: { pic: number }; civ?: string }) {
-  if (!building) return <span className="ud-tag">{zh}</span>;
-  return (
-    <Link className="ud-tag" to={entityCivLink('building', id, civ)}>
-      <BuildingIcon b={building} />
-      {zh}
-    </Link>
-  );
+  return building ? <Link className="ud-tag" to={entityCivLink('building', id, civ)}><BuildingIcon b={building} />{zh}</Link> : <span className="ud-tag">{zh}</span>;
 }
 
 export function GatherLine({ u, cost, age, civ }: { u: Unit; cost: Cost; age?: number; civ: string }) {
@@ -159,126 +111,66 @@ export function GatherLine({ u, cost, age, civ }: { u: Unit; cost: Cost; age?: n
       <h2>采集时间估算</h2>
       <p className="ud-kicker">
         采集时间估算，不是训练价。
-        {isPair ? (
-          <>
-            训练资源按本页已出示的每对造价（一次训练 <span className="num nw">{tc} 只</span>）；
-          </>
-        ) : (
-          '训练资源按本页已出示的造价；'
-        )}
+        {isPair ? <>训练资源按本页已出示的每对造价（一次训练 <span className="num nw">{tc} 只</span>）；</> : '训练资源按本页已出示的造价；'}
         没有折后训练价时用目录造价。未选时代按城堡时代。食物按农田，不含播种。
       </p>
       <p className="ud-gather ds-row-wrap" data-t="rc-uline">
         <Icon name="clock" />
-        {isPair && (
-          <PairBadge dataT="rc-uline-pair-badge">
-            每对（<span className="num nw">{tc} 只</span>）
-          </PairBadge>
-        )}
-        <span className="num nw" data-t="rc-uline-time">
-          ≈ 1个村民 {fmtClock(rc.total)}
-        </span>
-        <span className="ud-kicker">
-          {AGE_ZH[a]}
-          {rc.hasFood ? ' · 按农田计' : ''}
-          {rc.hasFood ? ' · 不含播种' : ''}
-        </span>
+        {isPair && <PairBadge dataT="rc-uline-pair-badge">每对（<span className="num nw">{tc} 只</span>）</PairBadge>}
+        <span className="num nw" data-t="rc-uline-time">≈ 1个村民 {fmtClock(rc.total)}</span>
+        <span className="ud-kicker">{AGE_ZH[a]}{rc.hasFood ? ' · 按农田计 · 不含播种' : ''}</span>
       </p>
       <Basis age={a} food={rc.hasFood} compact />
     </section>
   );
 }
 
-export function UnitCoreFallback({
-  coreError,
-  rawCore,
-  corePending,
-  retryCore,
-}: {
-  coreError: boolean;
-  rawCore: unknown;
-  corePending: boolean;
-  retryCore: () => void;
+export function UnitCoreFallback({ coreError, rawCore, corePending, retryCore }: {
+  coreError: boolean; rawCore: unknown; corePending: boolean; retryCore: () => void;
 }) {
   return (
     <section className="pane">
       {coreError ? (
         <p role="alert">
           {rawCore ? '单位资料结构无法解析，当前地址保留。' : '单位资料加载失败，当前地址保留。'}
-          <button type="button" className="ud-btn" onClick={retryCore} disabled={corePending}>
-            {corePending ? '正在重试…' : '重试资料'}
-          </button>
+          <button type="button" className="ud-btn" onClick={retryCore} disabled={corePending}>{corePending ? '正在重试…' : '重试资料'}</button>
         </p>
-      ) : (
-        <Loading />
-      )}
+      ) : <Loading />}
     </section>
   );
 }
 
-export function UnitTreeWaiting({
-  treesError,
-  rawTrees,
-  treesPending,
-  retryTrees,
-}: {
-  treesError: boolean;
-  rawTrees: unknown;
-  treesPending: boolean;
-  retryTrees: () => void;
+export function UnitTreeWaiting({ treesError, rawTrees, treesPending, retryTrees }: {
+  treesError: boolean; rawTrees: unknown; treesPending: boolean; retryTrees: () => void;
 }) {
   if (treesError) {
     return (
       <p role="alert">
         {rawTrees ? '科技树结构无法解析，目录资料仍可查看。' : '科技树资料加载失败，目录资料仍可查看。'}
-        <button type="button" className="ud-btn" onClick={retryTrees} disabled={treesPending}>
-          {treesPending ? '正在重试…' : '重试科技树'}
-        </button>
+        <button type="button" className="ud-btn" onClick={retryTrees} disabled={treesPending}>{treesPending ? '正在重试…' : '重试科技树'}</button>
       </p>
     );
   }
-  if (treesPending) return <p className="ud-kicker">科技树资料加载中，目录资料仍可查看。</p>;
-  return <p role="alert">科技树资料尚不可用，目录资料仍可查看。</p>;
+  return treesPending ? <p className="ud-kicker">科技树资料加载中，目录资料仍可查看。</p> : <p role="alert">科技树资料尚不可用，目录资料仍可查看。</p>;
 }
 
 export function UnitUpgradeSwitch({ isE, baseTo, eliteTo }: { isE: boolean; baseTo: string; eliteTo: string }) {
   return (
     <div className="eseg" role="radiogroup" aria-label="普通或精锐">
-      <Link role="radio" aria-checked={!isE} className={isE ? undefined : 'on'} to={baseTo} replace>
-        普通
-      </Link>
-      <Link role="radio" aria-checked={isE} className={isE ? 'on' : undefined} to={eliteTo} replace>
-        精锐
-      </Link>
+      <Link role="radio" aria-checked={!isE} className={isE ? undefined : 'on'} to={baseTo} replace>普通</Link>
+      <Link role="radio" aria-checked={isE} className={isE ? 'on' : undefined} to={eliteTo} replace>精锐</Link>
     </div>
   );
 }
 
 const UNIT_DETAIL_JUMPS = [
-  ['unit-core', '属性'],
-  ['unit-obtain', '如何获得'],
-  ['unit-garrison', '驻军'],
-  ['unit-reverse-counters', '克制'],
-  ['unit-notes', '说明'],
-  ['unit-related', '相关'],
-  ['unit-peers', '同类对照'],
-  ['unit-civ-rank', '各文明对照'],
-  ['unit-sim', '科技模拟器'],
-  ['unit-history', '更新日志'],
+  ['unit-core', '属性'], ['unit-obtain', '如何获得'], ['unit-garrison', '驻军'], ['unit-reverse-counters', '克制'],
+  ['unit-notes', '说明'], ['unit-related', '相关'], ['unit-peers', '同类对照'], ['unit-civ-rank', '各文明对照'],
+  ['unit-sim', '科技模拟器'], ['unit-history', '更新日志'],
 ] as const;
 
-export function buildUnitChapterItems({
-  alternate,
-  workspace,
-  showCivRank,
-  showPeers,
-  onOpenHistory,
-}: {
-  alternate: boolean;
-  workspace: boolean;
-  showCivRank: boolean;
-  showPeers: boolean;
-  onOpenHistory: () => void;
+export function buildUnitChapterItems({ alternate, workspace, showCivRank, showPeers, onOpenHistory }: {
+  alternate: boolean; workspace: boolean; showCivRank: boolean; showPeers: boolean; onOpenHistory: () => void;
 }): DetailChapterItem[] {
   return UNIT_DETAIL_JUMPS.filter(
     ([id]) =>
@@ -290,10 +182,7 @@ export function buildUnitChapterItems({
     kind: 'button',
     id,
     label,
-    onClick: () => {
-      if (id === 'unit-history') onOpenHistory();
-      else document.getElementById(id)?.scrollIntoView({ block: 'start' });
-    },
+    onClick: () => (id === 'unit-history' ? onOpenHistory() : document.getElementById(id)?.scrollIntoView({ block: 'start' })),
   }));
 }
 
@@ -310,9 +199,7 @@ export function RelatedTechs({ items, civ }: { items: UnitRelatedTech[]; civ?: s
             </span>
           ))}
         </div>
-      ) : (
-        <p className="ud-kicker">当前单位暂无已建模的数值科技</p>
-      )}
+      ) : <p className="ud-kicker">当前单位暂无已建模的数值科技</p>}
     </div>
   );
 }

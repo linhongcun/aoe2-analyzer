@@ -48,106 +48,63 @@ interface LocalToolOverride {
   oppCiv: string;
 }
 
-export default function UnitPreviewPanel({
-  entry,
-  activeUnit,
-  open,
-  isDesktop,
-  core,
-  trees,
-  treesPending,
-  treesError,
-  filterCiv,
-  filterAge,
-  panelRef,
-  closeRef,
-  onClose,
-  onSelectTier,
-  onOpenDetail,
-  onOpenTool,
-  onRetryTrees,
-}: UnitPreviewPanelProps) {
-  const [local, setLocal] = useState<LocalToolOverride>({
-    unitId: null,
-    civ: '',
-    age: '',
-    oppId: null,
-    oppCiv: '',
-  });
+const EMPTY_LOCAL: LocalToolOverride = { unitId: null, civ: '', age: '', oppId: null, oppCiv: '' };
 
+export default function UnitPreviewPanel({
+  entry, activeUnit, open, isDesktop, core, trees, treesPending, treesError,
+  filterCiv, filterAge, panelRef, closeRef, onClose, onSelectTier, onOpenDetail, onOpenTool, onRetryTrees,
+}: UnitPreviewPanelProps) {
+  const [local, setLocal] = useState<LocalToolOverride>(EMPTY_LOCAL);
   const currentUnitId = activeUnit?.id ?? null;
   const effectiveLocal = useMemo(
-    () => (local.unitId === currentUnitId ? local : { unitId: currentUnitId, civ: '', age: '', oppId: null, oppCiv: '' }),
+    () => (local.unitId === currentUnitId ? local : { ...EMPTY_LOCAL, unitId: currentUnitId }),
     [local, currentUnitId],
   );
-
   const allOpponentFamilies = useMemo(() => (core ? collapse(core.units, core.fam) : []), [core]);
+  const tools = useMemo(
+    () =>
+      activeUnit && core
+        ? evaluateUnitPreviewTools({
+            unit: activeUnit, core, trees, treesPending, treesError, filterCiv, filterAge,
+            pickedCiv: effectiveLocal.civ, pickedAge: effectiveLocal.age, pickedOppId: effectiveLocal.oppId, pickedOppCiv: effectiveLocal.oppCiv,
+          })
+        : null,
+    [activeUnit, core, trees, treesPending, treesError, filterCiv, filterAge, effectiveLocal],
+  );
 
-  const tools = useMemo(() => {
-    if (!activeUnit || !core) return null;
-    return evaluateUnitPreviewTools({
-      unit: activeUnit,
-      core,
-      trees,
-      treesPending,
-      treesError,
-      filterCiv,
-      filterAge,
-      pickedCiv: effectiveLocal.civ,
-      pickedAge: effectiveLocal.age,
-      pickedOppId: effectiveLocal.oppId,
-      pickedOppCiv: effectiveLocal.oppCiv,
-    });
-  }, [activeUnit, core, trees, treesPending, treesError, filterCiv, filterAge, effectiveLocal]);
+  if (!entry || !activeUnit || !core || !tools) return null;
 
-  if (!entry || !activeUnit || !core || !tools) {
-    return null;
-  }
-
-  const detailCiv = filterCiv && activeUnit.civs.includes(filterCiv)
-    ? filterCiv
-    : activeUnit.civs.length === 1
-      ? activeUnit.civs[0]
-      : tools.effectiveCiv || undefined;
+  const detailCiv = filterCiv && activeUnit.civs.includes(filterCiv) ? filterCiv : activeUnit.civs.length === 1 ? activeUnit.civs[0] : tools.effectiveCiv || undefined;
   const detailHref = entityCivLink('unit', activeUnit.id, detailCiv);
   const displayAge = unitDisplayAge(activeUnit, tools.effectiveCiv || filterCiv);
   const costInfo = unitBatchCostInfo(activeUnit);
   const batch = unitTrainCount(activeUnit);
   const trainSeconds = ECO.units[activeUnit.id]?.trainTime;
   const sites = trainingSites(activeUnit, tools.effectiveCiv || filterCiv);
-  const availableCivNames = activeUnit.civs
-    .map((en) => civByEn(en)?.zh)
-    .filter((zh): zh is string => Boolean(zh));
-
-  const patchLocal = (patch: Partial<Omit<LocalToolOverride, 'unitId'>>) => {
-    setLocal({ ...effectiveLocal, unitId: activeUnit.id, ...patch });
-  };
-
-  const headContent = (
-    <>
-      <UnitIcon u={activeUnit} />
-      <div className="ec-preview-head-titles">
-        <h2 id="unit-preview-title">{activeUnit.zh}</h2>
-        <small lang="en">{activeUnit.en}</small>
-      </div>
-    </>
-  );
-
+  const availableCivNames = activeUnit.civs.map((en) => civByEn(en)?.zh).filter((zh): zh is string => Boolean(zh));
+  const patchLocal = (patch: Partial<Omit<LocalToolOverride, 'unitId'>>) => setLocal({ ...effectiveLocal, unitId: activeUnit.id, ...patch });
   const oppUnit = tools.duel.opponentUnit;
-  const oppAllowedCivs = oppUnit ? oppUnit.civs : undefined;
+  const stats = [
+    ['生命', formatHp(activeUnit.hp)],
+    ['攻击', activeUnit.atk],
+    ['近战护甲', formatCatalogStat(activeUnit.ma)],
+    ['穿刺护甲', formatCatalogStat(activeUnit.pa)],
+    ['射程', activeUnit.rng],
+  ] as const;
 
   return (
     <EntityPreviewShell
-      id="unit-preview"
-      titleId="unit-preview-title"
-      titleText={`速览 ${activeUnit.zh}`}
-      open={open}
-      isDesktop={isDesktop}
-      scrollKey={activeUnit.id}
-      panelRef={panelRef}
-      closeRef={closeRef}
-      onClose={onClose}
-      headContent={headContent}
+      id="unit-preview" titleId="unit-preview-title" titleText={`速览 ${activeUnit.zh}`}
+      open={open} isDesktop={isDesktop} scrollKey={activeUnit.id} panelRef={panelRef} closeRef={closeRef} onClose={onClose}
+      headContent={
+        <>
+          <UnitIcon u={activeUnit} />
+          <div className="ec-preview-head-titles">
+            <h2 id="unit-preview-title">{activeUnit.zh}</h2>
+            <small lang="en">{activeUnit.en}</small>
+          </div>
+        </>
+      }
     >
       <div className="ec-preview-top-row">
         <div className="ec-preview-badges">
@@ -155,12 +112,7 @@ export default function UnitPreviewPanel({
           <span className="ec-badge nw">{AGE_ZH[displayAge] ?? ''}</span>
           {tools.isFreeSummon && <span className="ec-badge">召唤</span>}
         </div>
-        <Link
-          className="ec-detail-cta"
-          to={detailHref}
-          aria-label={`查看详情 ${activeUnit.zh}`}
-          onClick={(e) => onOpenDetail(entry.familyId, activeUnit.id, detailHref, e)}
-        >
+        <Link className="ec-detail-cta" to={detailHref} aria-label={`查看详情 ${activeUnit.zh}`} onClick={(e) => onOpenDetail(entry.familyId, activeUnit.id, detailHref, e)}>
           <span>查看详情</span>
           <Icon name="arrow-right" />
         </Link>
@@ -172,70 +124,39 @@ export default function UnitPreviewPanel({
           <div className="ec-tier-bar" role="group" aria-label="切换兵阶">
             {entry.matchedTiers.map((tier) => (
               <button
-                key={tier.unit.id}
-                type="button"
-                className="ec-tier-btn"
-                data-tier-id={tier.unit.id}
-                aria-pressed={tier.unit.id === activeUnit.id}
-                onClick={() => onSelectTier(tier.unit.id)}
+                key={tier.unit.id} type="button" className="ec-tier-btn" data-tier-id={tier.unit.id}
+                aria-pressed={tier.unit.id === activeUnit.id} onClick={() => onSelectTier(tier.unit.id)}
               >
                 {tier.label}
               </button>
             ))}
           </div>
-          {entry.tiers
-            .filter((tier) => !tier.matched)
-            .map((tier) => (
-              <p key={tier.unit.id} className="ec-preview-muted">
-                {`${tier.label}档不符合${tier.excludedReasons.join('、')}`}
-              </p>
-            ))}
+          {entry.tiers.filter((t) => !t.matched).map((t) => (
+            <p key={t.unit.id} className="ec-preview-muted">{`${t.label}档不符合${t.excludedReasons.join('、')}`}</p>
+          ))}
         </div>
       )}
 
       <div className="ec-preview-section">
         <h3>基础属性与造价</h3>
         <div className="ec-preview-note">
-          {costInfo.kind === 'free-summon' ? (
-            <span>获取：召唤 · 无训练价</span>
-          ) : costInfo.kind === 'missing' ? (
-            <span>造价：资料待核</span>
-          ) : costInfo.kind === 'zero' ? (
-            <span className="num nw">0 资源</span>
-          ) : (
-            <CostView c={activeUnit.cost} />
-          )}
+          {costInfo.kind === 'free-summon' ? <span>获取：召唤 · 无训练价</span>
+            : costInfo.kind === 'missing' ? <span>造价：资料待核</span>
+            : costInfo.kind === 'zero' ? <span className="num nw">0 资源</span>
+            : <CostView c={activeUnit.cost} />}
         </div>
         <dl className="ec-stat-grid" aria-label="基础属性">
-          <div className="ec-stat-cell">
-            <dt>生命</dt>
-            <dd className="num nw">{formatHp(activeUnit.hp)}</dd>
-          </div>
-          <div className="ec-stat-cell">
-            <dt>攻击</dt>
-            <dd className="num nw">{activeUnit.atk}</dd>
-          </div>
-          <div className="ec-stat-cell">
-            <dt>近战护甲</dt>
-            <dd className="num nw">{formatCatalogStat(activeUnit.ma)}</dd>
-          </div>
-          <div className="ec-stat-cell">
-            <dt>穿刺护甲</dt>
-            <dd className="num nw">{formatCatalogStat(activeUnit.pa)}</dd>
-          </div>
-          <div className="ec-stat-cell">
-            <dt>射程</dt>
-            <dd className="num nw">{activeUnit.rng}</dd>
-          </div>
+          {stats.map(([label, val]) => (
+            <div key={label} className="ec-stat-cell">
+              <dt>{label}</dt>
+              <dd className="num nw">{val}</dd>
+            </div>
+          ))}
           <div className="ec-stat-cell">
             <dt>每批 / 训练时间</dt>
             <dd className="ec-stat-wrap">
               <span className="num nw">{`每批 ${batch} 名`}</span>
-              <span className="num nw">
-                {typeof trainSeconds === 'number' && Number.isFinite(trainSeconds) && trainSeconds > 0
-                  ? `训练 ${trainSeconds} 秒`
-                  : '资料待核'}
-              </span>
+              <span className="num nw">{typeof trainSeconds === 'number' && Number.isFinite(trainSeconds) && trainSeconds > 0 ? `训练 ${trainSeconds} 秒` : '资料待核'}</span>
             </dd>
           </div>
         </dl>
@@ -245,18 +166,14 @@ export default function UnitPreviewPanel({
         <h3>训练条件与可用文明</h3>
         {sites?.kind === 'available' ? (
           <>
-            <p className="ec-preview-note">
-              {`训练地点 · ${core.buildingById[sites.primary.building]?.zh ?? activeUnit.bz ?? '资料待核'}`}
-            </p>
+            <p className="ec-preview-note">{`训练地点 · ${core.buildingById[sites.primary.building]?.zh ?? activeUnit.bz ?? '资料待核'}`}</p>
             {sites.exceptions?.map((exc) => (
               <p key={`${exc.civ}-${exc.building}`} className="ec-preview-muted">
                 {`${exc.civ ? (civByEn(exc.civ)?.zh ?? exc.civ) : ''}另可在${core.buildingById[exc.building]?.zh ?? '资料待核'}训练`}
               </p>
             ))}
             {sites.conditional && (
-              <p className="ec-preview-muted">
-                {`须先研究${core.techById[sites.conditional.tech]?.zh ?? '相应科技'}（${core.buildingById[sites.conditional.building]?.zh ?? '资料待核'}）`}
-              </p>
+              <p className="ec-preview-muted">{`须先研究${core.techById[sites.conditional.tech]?.zh ?? '相应科技'}（${core.buildingById[sites.conditional.building]?.zh ?? '资料待核'}）`}</p>
             )}
           </>
         ) : (
@@ -269,9 +186,7 @@ export default function UnitPreviewPanel({
             <span className="num nw">{`${availableCivNames.length} / ${civs.length}`}</span>
           </summary>
           <ul className="ec-civ-list">
-            {availableCivNames.map((name) => (
-              <li key={name}>{name}</li>
-            ))}
+            {availableCivNames.map((name) => <li key={name}>{name}</li>)}
           </ul>
         </details>
       </div>
@@ -288,13 +203,8 @@ export default function UnitPreviewPanel({
                 <span className="ec-tool-locked">{tools.civBadge}</span>
               ) : (
                 <CivPicker
-                  id="unit-preview-civ"
-                  label="训练文明"
-                  none="选择文明"
-                  allowed={activeUnit.civs}
-                  value={tools.effectiveCiv}
-                  fixedPopover={isDesktop}
-                  onChange={(nextCiv) => patchLocal({ civ: nextCiv, age: '' })}
+                  id="unit-preview-civ" label="训练文明" none="选择文明" allowed={activeUnit.civs}
+                  value={tools.effectiveCiv} fixedPopover={isDesktop} onChange={(nextCiv) => patchLocal({ civ: nextCiv, age: '' })}
                 />
               )}
             </div>
@@ -306,10 +216,7 @@ export default function UnitPreviewPanel({
                 <span className="ec-tool-locked">待选文明</span>
               ) : (
                 <AgePicker
-                  variant="popover"
-                  id="unit-preview-age"
-                  label="带入时代"
-                  value={String(tools.effectiveAge ?? tools.minAge)}
+                  variant="popover" id="unit-preview-age" label="带入时代" value={String(tools.effectiveAge ?? tools.minAge)}
                   options={buildAgeOptions([1, 2, 3, 4], { isDisabled: (age) => age < tools.minAge, disabledNote: '尚未解锁' })}
                   onChange={(nextAge) => patchLocal({ age: nextAge })}
                 />
@@ -321,78 +228,40 @@ export default function UnitPreviewPanel({
         {tools.treesError && (
           <div className="ec-tool-card" role="alert">
             <p className="ec-preview-note">暂时无法核对工具条件。</p>
-            <button type="button" className="ec-retry-btn" onClick={onRetryTrees}>
-              重新核对
-            </button>
+            <button type="button" className="ec-retry-btn" onClick={onRetryTrees}>重新核对</button>
           </div>
         )}
 
         <div className="ec-tool-cards">
           <div className="ec-tool-card" data-testid="unit-tool-production">
-            <div className="ec-tool-card-head">
-              <span className="ec-tool-card-title">持续生产与训练总价</span>
-            </div>
+            <div className="ec-tool-card-head"><span className="ec-tool-card-title">持续生产与训练总价</span></div>
             {tools.production.ready && tools.production.productionHref && tools.production.trainTotalHref ? (
               <>
                 <p className="ec-preview-muted">{tools.production.summary}</p>
                 <div className="ec-preview-badges">
-                  <Link
-                    className="ec-tool-link"
-                    to={tools.production.productionHref}
-                    onClick={(e) => onOpenTool(entry.familyId, activeUnit.id, tools.production.productionHref!, e)}
-                  >
-                    持续生产
-                  </Link>
-                  <Link
-                    className="ec-tool-link"
-                    to={tools.production.trainTotalHref}
-                    onClick={(e) => onOpenTool(entry.familyId, activeUnit.id, tools.production.trainTotalHref!, e)}
-                  >
-                    训练总价
-                  </Link>
+                  <Link className="ec-tool-link" to={tools.production.productionHref} onClick={(e) => onOpenTool(entry.familyId, activeUnit.id, tools.production.productionHref!, e)}>持续生产</Link>
+                  <Link className="ec-tool-link" to={tools.production.trainTotalHref} onClick={(e) => onOpenTool(entry.familyId, activeUnit.id, tools.production.trainTotalHref!, e)}>训练总价</Link>
                 </div>
               </>
-            ) : (
-              <p className="ec-preview-muted">{tools.production.note}</p>
-            )}
+            ) : <p className="ec-preview-muted">{tools.production.note}</p>}
           </div>
 
           <div className="ec-tool-card" data-testid="unit-tool-simulator">
-            <div className="ec-tool-card-head">
-              <span className="ec-tool-card-title">科技模拟器</span>
-            </div>
+            <div className="ec-tool-card-head"><span className="ec-tool-card-title">科技模拟器</span></div>
             {tools.simulator.ready && tools.simulator.href ? (
-              <Link
-                className="ec-tool-link"
-                to={tools.simulator.href}
-                onClick={(e) => onOpenTool(entry.familyId, activeUnit.id, tools.simulator.href!, e)}
-              >
-                科技模拟器
-              </Link>
-            ) : (
-              <p className="ec-preview-muted">{tools.simulator.note}</p>
-            )}
+              <Link className="ec-tool-link" to={tools.simulator.href} onClick={(e) => onOpenTool(entry.familyId, activeUnit.id, tools.simulator.href!, e)}>科技模拟器</Link>
+            ) : <p className="ec-preview-muted">{tools.simulator.note}</p>}
           </div>
 
           <div className="ec-tool-card" data-testid="unit-tool-duel">
-            <div className="ec-tool-card-head">
-              <span className="ec-tool-card-title">单位 PK</span>
-            </div>
+            <div className="ec-tool-card-head"><span className="ec-tool-card-title">单位 PK</span></div>
             {tools.duel.needsOpponent && (
               <div className="ec-tool-controls">
                 <div className="ec-tool-field">
                   <span className="ec-tool-label">对手</span>
                   <UnitPicker
-                    id="unit-preview-opp"
-                    label="对手"
-                    list={allOpponentFamilies}
-                    value={oppUnit ?? undefined}
-                    onChange={(nextUnit) =>
-                      patchLocal({
-                        oppId: nextUnit.id,
-                        oppCiv: nextUnit.civs.length === 1 ? (nextUnit.civs[0] ?? '') : '',
-                      })
-                    }
+                    id="unit-preview-opp" label="对手" list={allOpponentFamilies} value={oppUnit ?? undefined}
+                    onChange={(nextUnit) => patchLocal({ oppId: nextUnit.id, oppCiv: nextUnit.civs.length === 1 ? (nextUnit.civs[0] ?? '') : '' })}
                   />
                 </div>
                 {oppUnit && (
@@ -402,13 +271,8 @@ export default function UnitPreviewPanel({
                       <span className="ec-tool-locked">{`${civByEn(oppUnit.civs[0] ?? '')?.zh ?? oppUnit.civs[0]} · 专属`}</span>
                     ) : (
                       <CivPicker
-                        id="unit-preview-opp-civ"
-                        label="对手文明"
-                        none="选择对手文明"
-                        allowed={oppAllowedCivs}
-                        value={tools.duel.opponentCiv}
-                        fixedPopover={isDesktop}
-                        onChange={(nextCiv) => patchLocal({ oppCiv: nextCiv })}
+                        id="unit-preview-opp-civ" label="对手文明" none="选择对手文明" allowed={oppUnit.civs}
+                        value={tools.duel.opponentCiv} fixedPopover={isDesktop} onChange={(nextCiv) => patchLocal({ oppCiv: nextCiv })}
                       />
                     )}
                   </div>
@@ -419,17 +283,9 @@ export default function UnitPreviewPanel({
               <>
                 <p className="ec-preview-note">{tools.duel.title}</p>
                 <p className="ec-preview-muted">{tools.duel.subtitle}</p>
-                <Link
-                  className="ec-tool-link"
-                  to={tools.duel.href}
-                  onClick={(e) => onOpenTool(entry.familyId, activeUnit.id, tools.duel.href!, e)}
-                >
-                  进入单位 PK
-                </Link>
+                <Link className="ec-tool-link" to={tools.duel.href} onClick={(e) => onOpenTool(entry.familyId, activeUnit.id, tools.duel.href!, e)}>进入单位 PK</Link>
               </>
-            ) : (
-              <p className="ec-preview-muted">{tools.duel.note}</p>
-            )}
+            ) : <p className="ec-preview-muted">{tools.duel.note}</p>}
           </div>
         </div>
       </div>

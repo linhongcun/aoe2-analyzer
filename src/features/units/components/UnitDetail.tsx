@@ -71,15 +71,13 @@ import { UnitPeersSection } from './UnitPeersSection';
 import { UnitRelatedSection } from './UnitRelatedSection';
 import { UnitSimSection } from './UnitSimSection';
 import { VillagerGather } from './VillagerGather';
-import './unit-detail.css';
-import './unit-detail-1283.css';
 import '../../../shared/ui/detailHeaderChips.css';
-import './unit-detail-d2.css';
+import './unit-detail.css';
 
 export default function UnitDetail() {
-  const loc = useLocation(),
-    nav = useNavigate(),
-    navigator = useContext(UNSAFE_NavigationContext).navigator;
+  const loc = useLocation();
+  const nav = useNavigate();
+  const navigator = useContext(UNSAFE_NavigationContext).navigator;
   const [civSwitchNotice, setCivSwitchNotice] = useState<CivSwitchNotice | null>(null);
   const resources = useUnitDetailResources();
   const { core, trees } = resources;
@@ -91,7 +89,6 @@ export default function UnitDetail() {
   const base = core && owner ? baseUnit(owner, core.fam) : undefined;
   const invalidCombatProjection = targetProjection?.invalidFields.some((f) => ['atks', 'armc', 'arms'].includes(f)) ?? false;
   const workspace = rt ? unitWorkspaceOpen(rt, loc.search) : false;
-
   const peerComparison = core && u ? resolveUnitPeers(u, core.units, { unitById: core.unitById, fam: core.fam }) : null;
 
   const replaceCanonicalRoute = useCallback(
@@ -124,22 +121,23 @@ export default function UnitDetail() {
     onNeedPickCiv: () => openUnitCivFrom('unit-core-title', null),
   });
 
+  const qCiv = params.get('civ');
   const explicitUrlCivEn =
     !coreState.cannotTrain && owner
       ? rt?.civ && civByEn(rt.civ) && owner.civs.includes(rt.civ)
         ? rt.civ
-        : params.get('civ') && civByEn(params.get('civ')!) && owner.civs.includes(params.get('civ')!)
-          ? params.get('civ')!
+        : qCiv && civByEn(qCiv) && owner.civs.includes(qCiv)
+          ? qCiv
           : ''
       : '';
   const context = coreState.cannotTrain ? (coreState.invalidCiv ?? undefined) : explicitUrlCivEn ? civByEn(explicitUrlCivEn) : undefined;
   const canTrain = Boolean(context && owner && !coreState.cannotTrain && owner.civs.includes(context.en));
-
   const showCivRank = supportsUnitCivRank(u, !!alternate, invalidCombatProjection);
   const showPeers = Boolean(peerComparison);
   const timeline = useEntityTimeline('units', u ? String(u.id) : undefined);
   const savedReverseSession = readReverseCounterSession(reverseCounterSessionKey(rt?.id ?? null, context?.en ?? '', loc), loc);
   const hasSavedReverseReaderLocation = sessionWarrantsDetailsOpen(savedReverseSession) && !!(savedReverseSession?.anchor || savedReverseSession?.fallbackAnchor);
+
   const openHistory = () => {
     const next = new URLSearchParams(loc.search);
     next.set('tab', 'history');
@@ -162,42 +160,43 @@ export default function UnitDetail() {
   if (!rt) return <UnitList />;
   if (!u || !owner || !base) return <NotFound />;
 
+  const activeCiv = canTrain ? context : undefined;
+  const activeCivEn = activeCiv?.en;
   const displayAge = unitDisplayAge(u, context?.en ?? '');
-  const elite = core.fam.eliteOf[base.id],
-    isE = owner.id !== base.id;
-  const formHref = (id: number) => entityCivLink('unit', id, canTrain ? context?.en : undefined);
+  const elite = core.fam.eliteOf[base.id];
+  const isE = owner.id !== base.id;
+  const formHref = (id: number) => entityCivLink('unit', id, activeCivEn);
   const relation = owner.form ? { owner, form: owner.form, alternate: !!alternate, elite: isE, href: formHref, otherTier: (isE ? base : elite)?.form } : null;
 
   const effectiveAgeForCost = coreState.effectiveMode !== 'base' ? coreState.activeAge : null;
-  const quote = canTrain && context ? discountedCost(u, context.en, priceAge(u.age, effectiveAgeForCost)) : null;
+  const quote = activeCiv ? discountedCost(u, activeCiv.en, priceAge(u.age, effectiveAgeForCost)) : null;
   const discount = discountView(context?.en, canTrain, quote);
   const gatherCost = discount.kind === 'price' ? discount.cost : u.cost;
 
-  const status = context && canTrain && trees ? civStatus(trees, context.en) : null;
+  const status = activeCiv && trees ? civStatus(trees, activeCiv.en) : null;
   const avail = status ? (id: number) => status['u' + id] === 1 : undefined;
   const ownerLine = trees ? upgradeLine(owner, core.units, core.unitById, avail) : [];
   const line = !alternate ? ownerLine : [];
   const notes = trees && !alternate ? upgradeNotes(line, core.units, avail) : [];
   const simCtx = trees ? makeSimContext(core.techs, trees) : null;
-  const rel = simCtx ? unitRelatedTechs(simCtx, u, canTrain ? context?.en : coreState.isSingleCiv ? owner.civs[0] : undefined) : null;
+  const rel = simCtx ? unitRelatedTechs(simCtx, u, activeCivEn ?? (coreState.isSingleCiv ? owner.civs[0] : undefined)) : null;
   const peers = alternate ? [] : dupPeers(base, core.units);
   const insights = unitInsights(u.id);
-  const training = alternate ? null : trainingSites(u, canTrain ? context?.en : undefined);
+  const training = alternate ? null : trainingSites(u, activeCivEn);
   const site = training?.kind === 'available' ? training.primary : null;
-  const buildingId = site?.building ?? u.b,
-    building = core.buildingById[buildingId];
+  const buildingId = site?.building ?? u.b;
+  const building = core.buildingById[buildingId];
   const trainingBuilding =
     training?.kind !== 'unavailable' ? <BuildingTag id={buildingId} zh={site ? (building?.zh ?? '资料待核') : u.bz} building={building} civ={site?.civ} /> : null;
   const extraBuildings =
-    context && canTrain && training?.kind === 'available'
-      ? (training.additional ?? []).filter((e) => e.civ === context.en).map((e) => core.buildingById[e.building]?.zh ?? '资料待核')
+    activeCiv && training?.kind === 'available'
+      ? (training.additional ?? []).filter((e) => e.civ === activeCiv.en).map((e) => core.buildingById[e.building]?.zh ?? '资料待核')
       : [];
   const baseBuildingLabel = training?.kind === 'unavailable' ? '当前文明不可训练' : site ? (building?.zh ?? '资料待核') : (building?.zh ?? u.bz.replace(/\s+/g, ''));
   const trainingBuildingLabel = extraBuildings.length ? [baseBuildingLabel, ...extraBuildings].join('、') : baseBuildingLabel;
   const siegeHref = unitSiegeHref(u, core.buildingById[82]);
   const showEngine = workspace && (!context || canTrain) && !invalidCombatProjection;
-  const simQueryCiv = canTrain && context ? context.en : undefined;
-  const simulatorRoute = routeWithQueryCiv(rt, simQueryCiv, u.civs);
+  const simulatorRoute = routeWithQueryCiv(rt, activeCivEn, u.civs);
 
   const simNavigationAdapter: SimNavigationAdapter = ({ current, next, civ, maxRelics }) => {
     const historyKey = (window.history.state as { key?: unknown } | null)?.key;
@@ -217,14 +216,12 @@ export default function UnitDetail() {
   const targetLinkFor = (targetId: number): TargetLinkSpec => {
     const resolvedTarget = resolveUnitOrForm(core.units, core.unitById, targetId);
     const cleanedSearch = stripUnitRankQuery(loc.search);
-    if (!resolvedTarget) {
-      return { to: `/unit/${targetId}${cleanedSearch}`, state: omitSimReturnProvenance(loc.state), notice: null };
-    }
+    if (!resolvedTarget) return { to: `/unit/${targetId}${cleanedSearch}`, state: omitSimReturnProvenance(loc.state), notice: null };
     const trans = buildUnitSwitchTarget({
       loc: { pathname: loc.pathname, search: cleanedSearch },
       simCtx,
       currentMode: coreState.effectiveMode,
-      currentCiv: canTrain && context ? context.en : coreState.effectiveMode !== 'base' ? coreState.effectiveCiv : null,
+      currentCiv: activeCivEn ?? (coreState.effectiveMode !== 'base' ? coreState.effectiveCiv : null),
       currentAge: coreState.activeAge,
       currentSelIds: coreState.activeSelIds,
       targetUnit: resolvedTarget.unit,
@@ -234,19 +231,13 @@ export default function UnitDetail() {
     return { to: `${trans.pathname}${trans.search}`, state: omitSimReturnProvenance(loc.state), notice: trans.notice };
   };
 
-  const handleTransitionNotice = (targetId: number, notice: string | null) => {
-    if (!notice) {
-      setCivSwitchNotice(null);
-      return;
-    }
-    const nextCiv = canTrain && context ? context.en : (coreState.effectiveCiv ?? '');
-    setCivSwitchNotice({ unitId: targetId, civ: nextCiv, text: notice });
-  };
+  const handleTransitionNotice = (targetId: number, notice: string | null) =>
+    setCivSwitchNotice(notice ? { unitId: targetId, civ: activeCivEn ?? coreState.effectiveCiv ?? '', text: notice } : null);
 
   const openSim = () => {
     const source = { pathname: loc.pathname, search: loc.search, hash: loc.hash };
     const destination = { pathname: loc.pathname, search: withUnitTab(loc.search, 'sim'), hash: loc.hash };
-    navigator.push(destination, createUnitSimReturnState(source, destination, u.id, u.civs, canTrain ? context?.en : undefined, loc.state));
+    navigator.push(destination, createUnitSimReturnState(source, destination, u.id, u.civs, activeCivEn, loc.state));
   };
   const openSimWithPreset = (civ: string, age: number, techIds: readonly number[]) => {
     const target = buildOpenSimPresetTarget(loc, u.id, civ, age, techIds);
@@ -255,8 +246,7 @@ export default function UnitDetail() {
   };
   const closeSim = () => {
     const current = { pathname: loc.pathname, search: loc.search, hash: loc.hash };
-    const target = buildCloseSimTarget(current, readUnitSimReturnSource(loc.state, current, u.id, u.civs, canTrain ? context?.en : undefined));
-    navigator.push(target, omitSimReturnProvenance(loc.state));
+    navigator.push(buildCloseSimTarget(current, readUnitSimReturnSource(loc.state, current, u.id, u.civs, activeCivEn)), omitSimReturnProvenance(loc.state));
   };
 
   const cz = (en: string) => civByEn(en)?.zh;
@@ -275,16 +265,12 @@ export default function UnitDetail() {
     !invalidCombatProjection && !coreState.hasEncodedRoute && coreState.preview
       ? buildOpenSimPresetTarget(loc, u.id, coreState.preview.civ, coreState.preview.activeAge, coreState.preview.simTechIds)
       : null;
-  const asideSimTabHref = unencodedPreset
-    ? unencodedPreset.pathname + unencodedPreset.search + (loc.hash || '')
-    : loc.pathname + withUnitTab(loc.search, 'sim') + (loc.hash || '');
+  const asideSimTabHref =
+    (unencodedPreset ? unencodedPreset.pathname + unencodedPreset.search : loc.pathname + withUnitTab(loc.search, 'sim')) + (loc.hash || '');
   const openAsideSim =
     unencodedPreset && coreState.preview
       ? () => openSimWithPreset(coreState.preview!.civ, coreState.preview!.activeAge, coreState.preview!.simTechIds)
       : openSim;
-
-  const upgradeTierCount = trees ? ownerLine.length : null;
-  const relatedTechCount = rel ? rel.length : null;
   const timelineEntryCount =
     timeline.status === 'ready' ? (timeline.record ? timeline.record.groups.reduce((sum, g) => sum + g.entries.length, 0) : 0) : null;
 
@@ -293,30 +279,17 @@ export default function UnitDetail() {
       <DetailShell
         hero={
           <UnitHeroSummary
-            u={u}
-            owner={owner}
-            alternate={alternate}
-            isE={isE}
+            u={u} owner={owner} alternate={alternate} isE={isE}
             hasFormOrDupNote={Boolean(relation || peers.length > 0 || peerComparison?.confusableNotice)}
-            displayAge={displayAge}
-            context={canTrain ? context : undefined}
-            trainingBuilding={trainingBuilding}
-            upgradeTierCount={upgradeTierCount}
-            relatedTechCount={relatedTechCount}
-            timelineEntryCount={timelineEntryCount}
+            displayAge={displayAge} context={activeCiv} trainingBuilding={trainingBuilding}
+            upgradeTierCount={trees ? ownerLine.length : null} relatedTechCount={rel ? rel.length : null} timelineEntryCount={timelineEntryCount}
           />
         }
         chapterNav={
           <UnitChapterCivBar
-            items={chapterItems}
-            routeKey={`${u.id}:${workspace ? 'sim' : 'ov'}`}
-            u={u}
-            owner={owner}
-            selectedCivEn={explicitUrlCivEn}
-            invalidCiv={coreState.invalidCiv}
-            cannotTrain={coreState.cannotTrain}
-            onChangeCiv={setCiv}
-            onCloseCiv={settleUnitCivGuide}
+            items={chapterItems} routeKey={`${u.id}:${workspace ? 'sim' : 'ov'}`} u={u} owner={owner}
+            selectedCivEn={explicitUrlCivEn} invalidCiv={coreState.invalidCiv} cannotTrain={coreState.cannotTrain}
+            onChangeCiv={setCiv} onCloseCiv={settleUnitCivGuide}
           />
         }
         contextBar={!workspace && u.id === 1942 && siegeHref ? <TractionSiegeEntry civ={context?.en ?? ''} overview testId="unit-siege-overview-entry" /> : undefined}
@@ -324,21 +297,10 @@ export default function UnitDetail() {
           <>
             <section className="ud-core" id="unit-core" aria-label={alternate ? '实时战力画像与获取方式' : '实时战力画像'}>
               <UnitCorePanel
-                u={u}
-                owner={owner}
-                base={base}
-                elite={elite}
-                alternate={alternate ?? null}
-                isE={isE}
-                invalidCombatProjection={invalidCombatProjection}
-                peerComparison={peerComparison}
-                resources={resources}
-                state={coreState}
-                setCiv={setCiv}
-                targetLinkFor={targetLinkFor}
-                onTransitionNotice={handleTransitionNotice}
-                captureFormSwitch={captureFormSwitch}
-                openSimWithPreset={openSimWithPreset}
+                u={u} owner={owner} base={base} elite={elite} alternate={alternate ?? null} isE={isE}
+                invalidCombatProjection={invalidCombatProjection} peerComparison={peerComparison}
+                resources={resources} state={coreState} setCiv={setCiv} targetLinkFor={targetLinkFor}
+                onTransitionNotice={handleTransitionNotice} captureFormSwitch={captureFormSwitch} openSimWithPreset={openSimWithPreset}
               />
             </section>
             {u.id === 331 && <p className="ud-kicker">目录护甲、准确度和移动是打包记录；攻击、射程和攻击间隔是展开记录。科技模拟器不切换这两态。</p>}
@@ -351,48 +313,23 @@ export default function UnitDetail() {
               <div className="ud-aside-config-zone ds-stack-md">
                 {coreState.showLiveSummary && coreState.baseStatSet && coreState.summaryDps && (
                   <UnitCoreLiveSummaryBar
-                    civZh={coreState.lockedCiv?.zh ?? null}
-                    activeAge={coreState.preview ? coreState.preview.activeAge : null}
-                    selectedCount={coreState.selectedCount}
-                    dps={coreState.summaryDps}
-                    preview={coreState.preview}
-                    baseStats={coreState.baseStatSet}
+                    civZh={coreState.lockedCiv?.zh ?? null} activeAge={coreState.preview ? coreState.preview.activeAge : null}
+                    selectedCount={coreState.selectedCount} dps={coreState.summaryDps} preview={coreState.preview} baseStats={coreState.baseStatSet}
                     onJumpRadar={() => document.getElementById('unit-core-radar')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                   />
                 )}
                 <UnitCoreTechConfig
-                  u={u}
-                  state={coreState}
-                  treesPending={resources.treesPending}
-                  treesError={resources.treesError}
+                  u={u} state={coreState} treesPending={resources.treesPending} treesError={resources.treesError}
                   onPickCiv={(tr) => openUnitCivFrom('unit-core-title', tr)}
-                  onRecoverOwnerCiv={(c) => {
-                    setCiv(c);
-                    focusUnitElementAfterRender('unit-core-title');
-                  }}
+                  onRecoverOwnerCiv={(c) => { setCiv(c); focusUnitElementAfterRender('unit-core-title'); }}
                 />
               </div>
             )}
             <UnitCostSidebarCard
-              u={u}
-              owner={owner}
-              alternate={alternate}
-              isE={isE}
-              formHref={formHref}
-              discount={discount}
-              displayAge={displayAge}
-              routeAge={effectiveAgeForCost ?? undefined}
-              buildingLabel={trainingBuildingLabel}
-              context={context}
-              canTrain={canTrain}
-              core={core}
-              trees={trees}
-              treesPending={resources.treesPending}
-              workspace={workspace}
-              simTabHref={asideSimTabHref}
-              openSim={openAsideSim}
-              setCiv={setCiv}
-              siegeHref={siegeHref}
+              u={u} owner={owner} alternate={alternate} isE={isE} formHref={formHref} discount={discount}
+              displayAge={displayAge} routeAge={effectiveAgeForCost ?? undefined} buildingLabel={trainingBuildingLabel}
+              context={context} canTrain={canTrain} core={core} trees={trees} treesPending={resources.treesPending}
+              workspace={workspace} simTabHref={asideSimTabHref} openSim={openAsideSim} setCiv={setCiv} siegeHref={siegeHref}
             />
           </>
         }
@@ -401,83 +338,45 @@ export default function UnitDetail() {
           <>
             {!alternate && (
               <UnitObtainSection
-                u={u}
-                core={core}
-                trees={trees}
-                context={canTrain ? context : undefined}
-                training={training}
-                trainingBuilding={trainingBuilding}
-                showPrior={!!(u.up && u.id !== elite?.id)}
-                showEliteResearch={!!(elite?.up && (u.id === elite.id || u.id === base.id))}
-                elite={elite}
-                line={line}
-                notes={notes}
-                treeWaiting={treeWaiting}
-                workspace={workspace}
-                treesError={resources.treesError}
-                treesPending={resources.treesPending}
-                retryTrees={resources.retryTrees}
-                targetLinkFor={targetLinkFor}
-                onTransitionNotice={handleTransitionNotice}
+                u={u} core={core} trees={trees} context={activeCiv} training={training} trainingBuilding={trainingBuilding}
+                showPrior={!!(u.up && u.id !== elite?.id)} showEliteResearch={!!(elite?.up && (u.id === elite.id || u.id === base.id))}
+                elite={elite} line={line} notes={notes} treeWaiting={treeWaiting} workspace={workspace}
+                treesError={resources.treesError} treesPending={resources.treesPending} retryTrees={resources.retryTrees}
+                targetLinkFor={targetLinkFor} onTransitionNotice={handleTransitionNotice}
               />
             )}
             <ReverseCounters
               key={reverseCounterSessionKey(u.id, context?.en ?? '', loc) ?? `${u.id}:${context?.en ?? ''}`}
-              target={u}
-              rawTarget={rawTarget!}
-              targetIssues={targetProjection?.invalidFields ?? []}
-              core={core}
-              corePending={resources.corePending}
-              coreError={resources.coreError}
-              retryCore={resources.retryCore}
-              trees={trees}
-              rawTrees={resources.rawTrees}
-              treesPending={resources.treesPending}
-              treesError={resources.treesError}
-              retryTrees={resources.retryTrees}
-              targetCiv={canTrain ? (context?.en ?? '') : ''}
-              location={loc}
+              target={u} rawTarget={rawTarget!} targetIssues={targetProjection?.invalidFields ?? []}
+              core={core} corePending={resources.corePending} coreError={resources.coreError} retryCore={resources.retryCore}
+              trees={trees} rawTrees={resources.rawTrees} treesPending={resources.treesPending} treesError={resources.treesError} retryTrees={resources.retryTrees}
+              targetCiv={activeCivEn ?? ''} location={loc}
             />
-            <UnitNotes civ={canTrain ? context?.en : undefined} u={u} relation={relation} techs={core.techs} />
+            <UnitNotes civ={activeCivEn} u={u} relation={relation} techs={core.techs} />
             {trees && isChampiUnit(u.id) ? <ChampiReferences core={core} trees={trees} variant="unit" /> : null}
             <TrebuchetStates unit={u} />
-            <UnitAgeChanges unit={u} civ={canTrain ? context?.en : undefined} />
+            <UnitAgeChanges unit={u} civ={activeCivEn} />
             <AgeCounterBonuses unitId={u.id} unitById={core.unitById} />
             <ConversionMechanics unitId={u.id} units={core.unitById} techs={core.techs} />
             <VillagerGather unitId={u.id} />
             <FishingGather unitId={u.id} />
             {insights.length > 0 && <InsightSlot items={insights} />}
-            {!alternate && <GatherLine u={u} cost={gatherCost} age={effectiveAgeForCost ?? undefined} civ={canTrain && context ? context.en : ''} />}
-            <UnitRelatedSection u={u} alternate={alternate} peers={peers} rel={rel} contextCiv={canTrain ? context?.en : undefined} showCivRank={showCivRank} treeWaiting={treeWaiting} cz={cz} />
+            {!alternate && <GatherLine u={u} cost={gatherCost} age={effectiveAgeForCost ?? undefined} civ={activeCivEn ?? ''} />}
+            <UnitRelatedSection u={u} alternate={alternate} peers={peers} rel={rel} contextCiv={activeCivEn} showCivRank={showCivRank} treeWaiting={treeWaiting} cz={cz} />
           </>
         }
         fullWidth={
           <>
-            {peerComparison && <UnitPeersSection key={`peers-${u.id}`} data={peerComparison} unitById={core.unitById} contextCiv={canTrain ? context?.en : undefined} cz={cz} />}
+            {peerComparison && <UnitPeersSection key={`peers-${u.id}`} data={peerComparison} unitById={core.unitById} contextCiv={activeCivEn} cz={cz} />}
             {showCivRank && <UnitCivRank key={u.id} unit={u} core={core} trees={trees} treeWaiting={treeWaiting} onRankQuerySync={markRankQuerySync} />}
             <UnitSimSection
-              u={u}
-              owner={owner}
-              alternate={alternate}
-              trees={trees}
-              treeWaiting={treeWaiting}
-              workspace={workspace}
-              showEngine={showEngine}
-              contextCiv={canTrain ? context?.en : undefined}
-              invalidCombatProjection={invalidCombatProjection}
-              simulatorRoute={simulatorRoute}
-              simNavigationAdapter={simNavigationAdapter}
-              openSim={openSim}
-              closeSim={closeSim}
+              u={u} owner={owner} alternate={alternate} trees={trees} treeWaiting={treeWaiting} workspace={workspace}
+              showEngine={showEngine} contextCiv={activeCivEn} invalidCombatProjection={invalidCombatProjection}
+              simulatorRoute={simulatorRoute} simNavigationAdapter={simNavigationAdapter} openSim={openSim} closeSim={closeSim}
             />
             <UnitDetailShareCard
-              u={u}
-              civZh={coreState.lockedCiv?.zh ?? null}
-              mode={coreState.effectiveMode}
-              activeAge={coreState.activeAge}
-              selectedTechCount={coreState.selectedCount}
-              archetypeZh={peerComparison?.archetypeZh ?? null}
-              portraitView={coreState.portraitView}
+              u={u} civZh={coreState.lockedCiv?.zh ?? null} mode={coreState.effectiveMode} activeAge={coreState.activeAge}
+              selectedTechCount={coreState.selectedCount} archetypeZh={peerComparison?.archetypeZh ?? null} portraitView={coreState.portraitView}
             />
             <EntityTimeline id="unit-history" className="ud-history" headingLevel={2} state={timeline} />
           </>

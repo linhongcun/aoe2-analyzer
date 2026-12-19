@@ -35,32 +35,13 @@ export interface TechResearchSidebarCardProps {
   readonly onToolCta: () => void;
 }
 
-function renderQuoteValue(band: TechPriceBand) {
-  const { quote } = band;
+function renderQuoteValue({ quote }: TechPriceBand) {
   if (quote.state === 'unverified') {
-    return (
-      <div className="td-price-val">
-        <span className="td-badge is-warn">费用未核实</span>
-        {quote.reason && <span className="td-kicker">{quote.reason}</span>}
-      </div>
-    );
+    return <div className="td-price-val"><span className="td-badge is-warn">费用未核实</span>{quote.reason && <span className="td-kicker">{quote.reason}</span>}</div>;
   }
-  if (quote.free) {
-    return (
-      <div className="td-price-val">
-        <span className="td-price-free nw">免费</span>
-      </div>
-    );
-  }
-  if (quote.zero) {
-    return (
-      <div className="td-price-val">
-        <span className="num nw">0 资源</span>
-      </div>
-    );
-  }
-  const resKeys = ['Food', 'Wood', 'Gold', 'Stone'] as const;
-  const shown = resKeys.filter((k) => {
+  if (quote.free) return <div className="td-price-val"><span className="td-price-free nw">免费</span></div>;
+  if (quote.zero) return <div className="td-price-val"><span className="num nw">0 资源</span></div>;
+  const shown = (['Food', 'Wood', 'Gold', 'Stone'] as const).filter((k) => {
     const cur = quote.cost?.[k];
     const base = quote.baseCost[k];
     return cur !== undefined && (cur > 0 || (base !== undefined && base > 0));
@@ -69,10 +50,7 @@ function renderQuoteValue(band: TechPriceBand) {
     <div className="td-price-val">
       <div className="td-price-res-list">
         {shown.map((k) => (
-          <span className="td-price-res num nw" key={k}>
-            <StatIcon k={RK[k]!} t={k} />
-            <span>{quote.cost![k]}</span>
-          </span>
+          <span className="td-price-res num nw" key={k}><StatIcon k={RK[k]!} t={k} /><span>{quote.cost![k]}</span></span>
         ))}
       </div>
       <span className="td-price-note">{quote.discounted ? '已计文明折扣。' : '与目录同价。'}</span>
@@ -81,47 +59,28 @@ function renderQuoteValue(band: TechPriceBand) {
 }
 
 export function TechResearchSidebarCard({
-  tech,
-  core,
-  building,
-  trees,
-  treesPending,
-  treesError,
-  researchPending,
-  researchError,
-  selectedCiv,
-  selectedAge,
-  hasConditionError,
-  qualification,
-  priceSchedule,
-  hasEntries,
-  hasSelectedTarget,
-  onCivChange,
-  onAgeChange,
-  onRetryResearch,
-  onToolCta,
+  tech, core, building, trees, treesPending, treesError, researchPending, researchError,
+  selectedCiv, selectedAge, hasConditionError, qualification, priceSchedule, hasEntries, hasSelectedTarget,
+  onCivChange, onAgeChange, onRetryResearch, onToolCta,
 }: TechResearchSidebarCardProps) {
-  const ageOptions: AgePickerOption[] = useMemo(
-    () => [{ value: '', label: '不指定', ariaLabel: '不指定' }, ...buildAgeOptions([1, 2, 3, 4], { short: true })],
-    [],
-  );
-
+  const ageOptions: AgePickerOption[] = useMemo(() => [{ value: '', label: '不指定', ariaLabel: '不指定' }, ...buildAgeOptions([1, 2, 3, 4], { short: true })], []);
   const [payoffCheckedState, setPayoffCheckedState] = useState<{ key: string; ids: number[] }>({ key: '', ids: [] });
   const payoffScopeKey = `${tech.id}:${selectedCiv}:${selectedAge ?? ''}`;
   const checkedPrereqs = useMemo(() => new Set(payoffCheckedState.key === payoffScopeKey ? payoffCheckedState.ids : []), [payoffCheckedState, payoffScopeKey]);
 
-  const payoffTools = useMemo(() => {
-    const pickedCiv = selectedCiv && qualification?.status === 'available' ? selectedCiv : '';
-    return evaluateTechPreviewTools({
-      tech,
-      core,
-      trees,
-      treesError,
-      pickedCiv,
-      pickedAge: selectedAge ? String(selectedAge) : '',
-      checkedPrereqs,
-    });
-  }, [tech, core, trees, treesError, selectedCiv, qualification?.status, selectedAge, checkedPrereqs]);
+  const payoffTools = useMemo(
+    () =>
+      evaluateTechPreviewTools({
+        tech,
+        core,
+        trees,
+        treesError,
+        pickedCiv: selectedCiv && qualification?.status === 'available' ? selectedCiv : '',
+        pickedAge: selectedAge ? String(selectedAge) : '',
+        checkedPrereqs,
+      }),
+    [tech, core, trees, treesError, selectedCiv, qualification?.status, selectedAge, checkedPrereqs],
+  );
 
   const togglePayoffPrereq = (preId: number, checked: boolean) => {
     const next = new Set(payoffCheckedState.key === payoffScopeKey ? payoffCheckedState.ids : []);
@@ -131,34 +90,20 @@ export function TechResearchSidebarCard({
   };
 
   const pendingClearFocusTechRef = useRef<number | null>(null);
-
   useEffect(() => {
     if (!selectedCiv && pendingClearFocusTechRef.current === tech.id) {
       pendingClearFocusTechRef.current = null;
       const frame = window.requestAnimationFrame(() => {
         const trigger = document.querySelector<HTMLButtonElement>('#tech-conditions #affciv');
-        if (trigger?.isConnected) {
-          trigger.focus({ preventScroll: true });
-        }
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
       });
-      return () => {
-        window.cancelAnimationFrame(frame);
-      };
+      return () => window.cancelAnimationFrame(frame);
     }
     pendingClearFocusTechRef.current = null;
   }, [selectedCiv, tech.id]);
 
-  const handleClearCiv = () => {
-    pendingClearFocusTechRef.current = tech.id;
-    onCivChange('');
-  };
-
-  const focusCivPicker = () => {
-    const el = document.getElementById('affciv');
-    el?.focus();
-    el?.click();
-  };
-
+  const handleClearCiv = () => { pendingClearFocusTechRef.current = tech.id; onCivChange(''); };
+  const focusCivPicker = () => { const el = document.getElementById('affciv'); el?.focus(); el?.click(); };
   const toolCtaLabel = !selectedCiv
     ? '选择研究文明'
     : qualification?.status !== 'available' || priceSchedule?.kind === 'too-early'
@@ -166,7 +111,6 @@ export function TechResearchSidebarCard({
       : hasSelectedTarget
         ? '查看前后值'
         : '选择试算对象';
-
   const hasFreeBand = priceSchedule?.kind === 'ready' && priceSchedule.bands.some((b) => b.quote.free);
 
   return (
@@ -174,11 +118,7 @@ export function TechResearchSidebarCard({
       <div className="ds-aside-sticky ds-card td-research-card">
         <div className="td-card-head">
           <h2 className="ds-card-title">研究条件</h2>
-          {selectedCiv && (
-            <button type="button" className="td-clear-mini" onClick={handleClearCiv}>
-              清除文明
-            </button>
-          )}
+          {selectedCiv && <button type="button" className="td-clear-mini" onClick={handleClearCiv}>清除文明</button>}
         </div>
 
         <div className="td-cond-controls">
@@ -188,22 +128,13 @@ export function TechResearchSidebarCard({
           </div>
           <div className="td-cond-field">
             <span className="td-cond-label">试算时代</span>
-            <AgePicker
-              variant="popover"
-              id="tech-age-picker"
-              label="试算时代"
-              value={selectedAge !== null ? String(selectedAge) : ''}
-              options={ageOptions}
-              onChange={(val) => onAgeChange(val ? Number(val) : null)}
-            />
+            <AgePicker variant="popover" id="tech-age-picker" label="试算时代" value={selectedAge !== null ? String(selectedAge) : ''} options={ageOptions} onChange={(val) => onAgeChange(val ? Number(val) : null)} />
           </div>
         </div>
 
         <div className="td-cond-body" data-t="research-condition-body">
           {hasConditionError ? (
-            <div className="td-cond-state is-warn" role="alert">
-              <p>请先修正链接中的研究条件。</p>
-            </div>
+            <div className="td-cond-state is-warn" role="alert"><p>请先修正链接中的研究条件。</p></div>
           ) : !selectedCiv ? (
             <div className="td-cond-state" data-t="cond-unselected">
               <span className="td-badge">未指定文明</span>
@@ -211,27 +142,19 @@ export function TechResearchSidebarCard({
               <p className="td-kicker">选定文明后，查看各时代的单项费用和受益对象。</p>
             </div>
           ) : treesPending || researchPending ? (
-            <p className="td-kicker" role="status" data-t="cond-loading">
-              正在核对科技树和研究条件…
-            </p>
+            <p className="td-kicker" role="status" data-t="cond-loading">正在核对科技树和研究条件…</p>
           ) : treesError || researchError ? (
             <div className="td-cond-state is-warn" role="alert" data-t="cond-error">
               <p className="td-state-title">研究条件加载失败</p>
               <p className="td-kicker">已保留选择和目录资料。</p>
-              <button type="button" className="ds-cta-secondary" onClick={onRetryResearch}>
-                重试
-              </button>
+              <button type="button" className="ds-cta-secondary" onClick={onRetryResearch}>重试</button>
             </div>
           ) : qualification?.status === 'conflict' ? (
             <div className="td-cond-state is-warn" data-t="cond-conflict">
               <span className="td-badge is-warn">资格待核</span>
               <h3>{`${qualification.civZh}的研究资格待核`}</h3>
               <p className="td-kicker">科技树已点亮，研究表却标为禁用。保留目录记录，暂停报价和试算。</p>
-              <div className="td-cond-actions">
-                <button type="button" className="ds-cta-secondary" onClick={focusCivPicker}>
-                  改选文明
-                </button>
-              </div>
+              <div className="td-cond-actions"><button type="button" className="ds-cta-secondary" onClick={focusCivPicker}>改选文明</button></div>
             </div>
           ) : qualification?.status === 'missing-node' ? (
             <div className="td-cond-state is-warn" data-t="cond-missing-node">
@@ -251,9 +174,7 @@ export function TechResearchSidebarCard({
                 <div className="td-cond-state is-warn" data-t="cond-too-early">
                   <span className="td-badge is-warn">时代过早</span>
                   <p>{`${tech.zh}最早可在${AGE_ZH[priceSchedule.earliestAge] ?? ''}研究。`}</p>
-                  <button type="button" className="ds-cta-primary" data-t="cond-switch-age" onClick={() => onAgeChange(priceSchedule.earliestAge)}>
-                    {`改为${AGE_ZH[priceSchedule.earliestAge] ?? ''}`}
-                  </button>
+                  <button type="button" className="ds-cta-primary" data-t="cond-switch-age" onClick={() => onAgeChange(priceSchedule.earliestAge)}>{`改为${AGE_ZH[priceSchedule.earliestAge] ?? ''}`}</button>
                 </div>
               ) : priceSchedule.kind === 'dynamic' ? (
                 <div className="td-cond-state" data-t="cond-dynamic">
@@ -263,17 +184,10 @@ export function TechResearchSidebarCard({
                 </div>
               ) : (
                 <>
-                  <div className="td-price-head">
-                    <span className="td-badge is-ok">可研究</span>
-                    <span className="td-price-title">本项研究费</span>
-                  </div>
+                  <div className="td-price-head"><span className="td-badge is-ok">可研究</span><span className="td-price-title">本项研究费</span></div>
                   <div className="td-price-bands" data-t="cond-price-bands">
                     {priceSchedule.bands.map((band) => (
-                      <div
-                        className={`td-price-band${band.isHighlighted ? ' is-active' : ''}`}
-                        key={`${band.startAge}-${band.endAge}`}
-                        data-ages={`${band.startAge}-${band.endAge}`}
-                      >
+                      <div className={`td-price-band${band.isHighlighted ? ' is-active' : ''}`} key={`${band.startAge}-${band.endAge}`} data-ages={`${band.startAge}-${band.endAge}`}>
                         <span className="td-price-age nw">{band.label}</span>
                         {renderQuoteValue(band)}
                       </div>
@@ -283,21 +197,13 @@ export function TechResearchSidebarCard({
                   <p className="td-kicker">假设已满足前置，不含其他研究和建造费用。</p>
                 </>
               )}
-
-              {qualification.earlyEcoNote && (
-                <p className="td-kicker td-early-eco-note" data-t="early-eco-note">
-                  {qualification.earlyEcoNote}
-                </p>
-              )}
-
+              {qualification.earlyEcoNote && <p className="td-kicker td-early-eco-note" data-t="early-eco-note">{qualification.earlyEcoNote}</p>}
               {qualification.altBuildings.length > 0 && (
                 <div className="td-alt-buildings" data-t="civ-alt-buildings">
                   {qualification.altBuildings.map((alt) => (
                     <p className="td-kicker" key={alt.id}>
                       <span>{`${qualification.civZh}研究地点 `}</span>
-                      <Link className="ulink" to={`/building/${alt.id}?civ=${encodeURIComponent(qualification.civEn)}`}>
-                        {alt.zh}
-                      </Link>
+                      <Link className="ulink" to={`/building/${alt.id}?civ=${encodeURIComponent(qualification.civEn)}`}>{alt.zh}</Link>
                     </p>
                   ))}
                 </div>
@@ -310,8 +216,7 @@ export function TechResearchSidebarCard({
           <div className="td-side-block td-side-tool" data-t="sidebar-tool-cta">
             <p className="td-side-label">用工具继续研究</p>
             <button type="button" className="ds-cta-primary td-side-cta-btn" onClick={selectedCiv ? onToolCta : focusCivPicker}>
-              <span>{toolCtaLabel}</span>
-              <Icon name="arrow-right" />
+              <span>{toolCtaLabel}</span><Icon name="arrow-right" />
             </button>
           </div>
         )}
@@ -319,16 +224,8 @@ export function TechResearchSidebarCard({
         {building && (
           <div className="td-side-block td-side-place" data-t="catalog-place">
             <p className="td-side-label">主研究建筑</p>
-            <Link
-              className="td-place-link"
-              to={
-                selectedCiv && building.civs.includes(selectedCiv)
-                  ? `/building/${building.id}?civ=${encodeURIComponent(selectedCiv)}`
-                  : `/building/${building.id}`
-              }
-            >
-              <BuildingIcon b={building} />
-              <span>{building.zh}</span>
+            <Link className="td-place-link" to={selectedCiv && building.civs.includes(selectedCiv) ? `/building/${building.id}?civ=${encodeURIComponent(selectedCiv)}` : `/building/${building.id}`}>
+              <BuildingIcon b={building} /><span>{building.zh}</span>
             </Link>
           </div>
         )}
@@ -339,23 +236,16 @@ export function TechResearchSidebarCard({
             {payoffTools.payoff.isTrialCiv && (
               <p className="td-kicker">{`示例 · 拜占庭 · ${AGE_SHORT_ZH[payoffTools.payoff.effectiveAge as 1 | 2 | 3 | 4] ?? ''}时代，进入后可改选。`}</p>
             )}
-            {payoffTools.payoff.prereqs
-              .filter((item) => !item.isFree)
-              .map((item) => (
-                <label className="td-payoff-check" key={item.id}>
-                  <input type="checkbox" checked={item.checked} onChange={(e) => togglePayoffPrereq(item.id, e.target.checked)} />
-                  <span>{`确认已研究${item.zh}`}</span>
-                </label>
-              ))}
+            {payoffTools.payoff.prereqs.filter((item) => !item.isFree).map((item) => (
+              <label className="td-payoff-check" key={item.id}>
+                <input type="checkbox" checked={item.checked} onChange={(e) => togglePayoffPrereq(item.id, e.target.checked)} />
+                <span>{`确认已研究${item.zh}`}</span>
+              </label>
+            ))}
             {payoffTools.payoff.ready && payoffTools.payoff.href ? (
-              <Link className="ds-cta-secondary td-payoff-link" to={payoffTools.payoff.href} data-t="tech-payoff-link">
-                <span>查看经济收益</span>
-                <Icon name="arrow-right" />
-              </Link>
+              <Link className="ds-cta-secondary td-payoff-link" to={payoffTools.payoff.href} data-t="tech-payoff-link"><span>查看经济收益</span><Icon name="arrow-right" /></Link>
             ) : (
-              <p className="td-kicker">
-                <NumWrappedText text={payoffTools.payoff.note} />
-              </p>
+              <p className="td-kicker"><NumWrappedText text={payoffTools.payoff.note} /></p>
             )}
           </div>
         )}

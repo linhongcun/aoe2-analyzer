@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
-import './unit-notes-traits.css';
 
 type BlastUnit = Pick<Unit, 'blast' | 'blastDamage' | 'blastAttackLevel' | 'friendlyFireDamage'>;
 const levelNames = ['含资源', '含树木', '周边单位', '仅主目标'] as const;
