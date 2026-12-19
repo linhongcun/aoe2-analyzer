@@ -13,7 +13,7 @@ import { extractSandboxSnapshotAt } from '../../src/domain/sandboxSnapshot';
 import { findMacroSampleAt } from '../../src/domain/sandboxSnapshotCore';
 import {
   analyzeSeriesFeatures, buildStackedAreaPaths, fallbackTimelineSeriesFromSteps,
-  findContextBottleneck, findContextHarassWindows, getAvailableSeries, resolveDefaultCursor,
+  findContextBottleneck, findContextHarassWindows, getAvailableSeries, resolveDefaultCursor, TOTAL_VILS_SERIES,
 } from '../../src/features/builds/timelineChartModel';
 import { buildView } from '../../src/features/builds/timelineModel';
 import {
@@ -191,10 +191,26 @@ describe('时间线曲线前端纯逻辑（刻度、防撞、二分、闭合堆�
       harassmentEvents: [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 }],
     });
     const series = tl.timelineSeries!;
-    const areaSeries = getAvailableSeries('villagers', 'area', analyzeSeriesFeatures(series.samples));
+    const features = analyzeSeriesFeatures(series.samples);
+    const areaSeries = getAvailableSeries('villagers', 'area', features);
     expect(areaSeries.some((s) => s.id === 'nonGather')).toBe(true);
+    for (const dim of ['villagers', 'stock', 'pop', 'gathered'] as const) {
+      for (const shape of ['step', 'area'] as const) {
+        const ids = getAvailableSeries(dim, shape, features).map((s) => s.id);
+        expect(ids).not.toContain(TOTAL_VILS_SERIES.id);
+        expect(ids.includes('totalVils')).toBe(dim === 'pop');
+        expect(ids.includes('nonGather')).toBe(dim === 'villagers' && shape === 'area');
+      }
+    }
     const topBand = buildStackedAreaPaths(series.samples, areaSeries, (sec) => sec, (val) => val).at(-1)!;
     for (let i = 0; i < series.samples.length; i++) expect(topBand.topAt(i)).toBe(series.samples[i]!.aliveVillagers);
+
+    const withoutFood = areaSeries.filter((s) => s.id !== 'food');
+    const partialTop = buildStackedAreaPaths(series.samples, withoutFood, (sec) => sec, (val) => val).at(-1)!;
+    series.samples.forEach((sample, i) => {
+      expect(TOTAL_VILS_SERIES.valueOf(sample)).toBe(sample.aliveVillagers);
+      expect(partialTop.topAt(i)).toBe(sample.aliveVillagers - sample.villagers.food);
+    });
 
     const sparse = [mkSample(0, 2, 2), mkSample(10, 3, 4), mkSample(20, 5, 5)];
     const symBands = buildStackedAreaPaths(sparse, getAvailableSeries('villagers', 'area', analyzeSeriesFeatures(sparse)).slice(0, 2), (s) => s, (v) => v);

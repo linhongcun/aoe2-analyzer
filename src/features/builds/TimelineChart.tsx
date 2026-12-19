@@ -19,6 +19,7 @@ import {
   getAvailableSeries,
   getFiniteAges,
   resolveDefaultCursor,
+  TOTAL_VILS_SERIES,
   VILLAGER_SHAPES,
   type ChartDim,
   type ChartSeriesSpec,
@@ -275,16 +276,6 @@ export function TimelineChart({
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                role="switch"
-                className={`tlc-total-switch${showTotalVils ? ' is-on' : ''}`}
-                aria-checked={showTotalVils}
-                data-total-vils-switch=""
-                onClick={() => updatePrefs({ showTotalVils: !showTotalVils })}
-              >
-                <span className="tlc-switch-line" aria-hidden="true" /><span>总村民线</span>
-              </button>
             </div>
           )}
         </div>
@@ -309,6 +300,32 @@ export function TimelineChart({
           onWrapRef={handleSvgWrapRef}
         />
 
+        <div className="tlc-legend-group" role="group" aria-label="曲线系列显隐">
+          {availableSeries.map((spec) => {
+            const on = effectiveVisibleIds.has(spec.id);
+            return (
+              <button key={spec.id} type="button" className={`tlc-legend-btn${on ? '' : ' is-off'}`} aria-pressed={on} data-legend-series={spec.id} onClick={() => toggleSeries(spec.id)}>
+                <span className="tlc-legend-pill"><LegendSwatch spec={spec} /><span>{spec.label}</span></span>
+              </button>
+            );
+          })}
+          {dim === 'villagers' && (
+            <button
+              type="button"
+              role="switch"
+              className={`tlc-legend-btn tlc-total-switch${showTotalVils ? '' : ' is-off'}`}
+              aria-checked={showTotalVils}
+              data-total-vils-switch=""
+              onClick={() => updatePrefs({ showTotalVils: !showTotalVils })}
+            >
+              <span className="tlc-total-sep" aria-hidden="true" />
+              <span className="tlc-legend-pill"><LegendSwatch spec={TOTAL_VILS_SERIES} /><span>总村民线</span></span>
+            </button>
+          )}
+        </div>
+
+        {whiteboardHint && <p className="tlc-wb-hint" role="status" data-testid="tlc-wb-hint">至少保留一条曲线显示，请先开启其他系列后再隐藏当前项。</p>}
+
         <TimelineChartReadout
           dim={dim}
           activeSec={activeSec}
@@ -332,31 +349,17 @@ export function TimelineChart({
         />
 
         <div className="tlc-foot">
-          <div className="tlc-legend-group" role="group" aria-label="曲线系列显隐">
-            {availableSeries.map((spec) => {
-              const on = effectiveVisibleIds.has(spec.id);
-              return (
-                <button key={spec.id} type="button" className={`tlc-legend-btn${on ? '' : ' is-off'}`} aria-pressed={on} data-legend-series={spec.id} onClick={() => toggleSeries(spec.id)}>
-                  <span className="tlc-legend-pill"><LegendSwatch spec={spec} /><span>{spec.label}</span></span>
-                </button>
-              );
-            })}
+          <div className="tlc-static-legend">
+            {staticLegendItems.filter((x) => x.show).map((x) => (
+              <span key={x.label} className="tlc-static-item" data-testid={x.testId}>
+                <i className={`tlc-sw ${x.cls}`} aria-hidden="true" /><span>{x.label}</span>
+              </span>
+            ))}
           </div>
-          <div className="tlc-foot-right">
-            <div className="tlc-static-legend">
-              {staticLegendItems.filter((x) => x.show).map((x) => (
-                <span key={x.label} className="tlc-static-item" data-testid={x.testId}>
-                  <i className={`tlc-sw ${x.cls}`} aria-hidden="true" /><span>{x.label}</span>
-                </span>
-              ))}
-            </div>
-            <button type="button" className="tl-est" onClick={() => setShowAssume((x) => !x)} aria-expanded={showAssume}>
-              <Icon name="info" /><span>估算</span>
-            </button>
-          </div>
+          <button type="button" className="tl-est" onClick={() => setShowAssume((x) => !x)} aria-expanded={showAssume}>
+            <Icon name="info" /><span>估算</span>
+          </button>
         </div>
-
-        {whiteboardHint && <p className="tlc-wb-hint" role="status" data-testid="tlc-wb-hint">至少保留一条曲线显示，请先开启其他系列后再隐藏当前项。</p>}
         <div className="sr-only" aria-live="polite" data-testid="tlc-sr-live">{srLive}</div>
       </div>
 

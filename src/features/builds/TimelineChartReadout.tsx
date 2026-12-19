@@ -79,8 +79,8 @@ function ContextLayer({ state, measure, onSelectStep }: { state: TimelineContext
   );
 }
 
-function KvDot({ color, text }: { color: string; text: string }) {
-  return <span className="tlc-kv"><i className="tlc-dot" style={{ background: color }} aria-hidden="true" /><span className="num nw">{text}</span></span>;
+function KvBar({ color, text }: { color: string; text: string }) {
+  return <span className="tlc-kv"><i className="tlc-kv-bar" style={{ background: color }} aria-hidden="true" /><span className="num nw">{text}</span></span>;
 }
 
 export function TimelineChartReadout(props: TimelineChartReadoutProps) {
@@ -127,7 +127,7 @@ export function TimelineChartReadout(props: TimelineChartReadoutProps) {
             </span>
           </div>
           <div className="tlc-kv-row">
-            {RES_META.filter((r) => r.key !== 'stone' || features.hasStoneVillagers).map((r) => <KvDot key={r.key} color={r.colorVar} text={`${r.short} ${v[r.key]}`} />)}
+            {RES_META.filter((r) => r.key !== 'stone' || features.hasStoneVillagers).map((r) => <KvBar key={r.key} color={r.colorVar} text={`${r.short} ${v[r.key]}`} />)}
           </div>
           {features.hasNonGathering && (
             <div className="tlc-sub-row">
@@ -147,21 +147,21 @@ export function TimelineChartReadout(props: TimelineChartReadoutProps) {
 
         <div className={`tlc-mcard${dim === 'stock' ? ' is-active' : ''}`}>
           <div className="tlc-mcard-head"><span className="tlc-mcard-title">实时库存</span><span className="tlc-mcard-sub">可用</span></div>
-          <div className="tlc-kv-row">{RES_META.map((r) => <KvDot key={r.key} color={r.colorVar} text={`${r.short} ${formatCompactInt(sample.stock[r.key])}`} />)}</div>
+          <div className="tlc-kv-row">{RES_META.map((r) => <KvBar key={r.key} color={r.colorVar} text={`${r.short} ${formatCompactInt(sample.stock[r.key])}`} />)}</div>
         </div>
 
         <div className={`tlc-mcard${dim === 'pop' ? ' is-active' : ''}`}>
           <div className="tlc-mcard-head"><span className="tlc-mcard-title">人口与军力</span><span className="tlc-mcard-sub num nw">人口 {sample.popUsed}/{sample.popCap}</span></div>
           <div className="tlc-kv-row">
-            <KvDot color="var(--tlc-pop-army)" text={`已成军 ${sample.combatArmyCount}`} />
-            {features.hasFishingShips && <KvDot color="var(--tlc-pop-fish)" text={`渔船 ${sample.fishingShips}`} />}
+            <KvBar color="var(--tlc-pop-army)" text={`已成军 ${sample.combatArmyCount}`} />
+            {features.hasFishingShips && <KvBar color="var(--tlc-pop-fish)" text={`渔船 ${sample.fishingShips}`} />}
           </div>
         </div>
 
         <div className={`tlc-mcard${dim === 'gathered' ? ' is-active' : ''}`}>
           <div className="tlc-mcard-head"><span className="tlc-mcard-title">累计毛采集</span><span className="tlc-mcard-sub num nw">{formatCompactInt(totalGathered)}</span></div>
           <div className="tlc-kv-row">
-            {RES_META.filter((r) => r.key !== 'stone' || features.hasStoneGathered).map((r) => <KvDot key={r.key} color={r.colorVar} text={`${r.short} ${formatCompactInt(sample.cumulativeGathered[r.key])}`} />)}
+            {RES_META.filter((r) => r.key !== 'stone' || features.hasStoneGathered).map((r) => <KvBar key={r.key} color={r.colorVar} text={`${r.short} ${formatCompactInt(sample.cumulativeGathered[r.key])}`} />)}
           </div>
         </div>
       </div>
