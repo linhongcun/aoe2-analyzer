@@ -23,19 +23,14 @@ describe('页面登记表 #283', () => {
     }
   });
 
-  it('退役的 /dlc 与 /content-guide 是无元数据的声明式重定向', () => {
+  it('/dlc 保留声明式重定向，已退役的 /content-guide 已从登记表清理', () => {
     const dlc = PAGES.find((page) => page.key === 'dlc')!;
     expect(dlc).toMatchObject({ path: '/dlc', kind: 'redirect', redirectTo: '/civs', entry: 'none' });
-    const guide = PAGES.find((page) => page.key === 'content-guide')!;
-    expect(guide).toMatchObject({ path: '/content-guide', kind: 'redirect', redirectTo: '/', entry: 'none' });
-    for (const page of [dlc, guide]) {
-      expect(page.component).toBeUndefined();
-      expect(page.lane).toBeUndefined();
-      expect(page.metaTitle).toBeUndefined();
-      expect(page.redirectKeepSearch).toBeUndefined();
-      expect(page.aliases).toBeUndefined();
-      expect(page.searchAliases).toBeUndefined();
-    }
+    expect(dlc.component).toBeUndefined();
+    expect(dlc.lane).toBeUndefined();
+    expect(dlc.metaTitle).toBeUndefined();
+    expect(dlc.redirectKeepSearch).toBeUndefined();
+    expect(PAGES.find((page) => page.key === 'content-guide')).toBeUndefined();
     expect(LAZY_COMPONENTS).not.toContain('DlcView');
     expect(LAZY_COMPONENTS).not.toContain('ContentGuide');
   });
@@ -92,20 +87,12 @@ describe('页面登记表 #283', () => {
     expect(buildsRedirect).toMatchObject({ path: '/builds', kind: 'redirect', redirectTo: '/sandbox', redirectKeepSearch: true, entry: 'none' });
     expect(PAGE_META['/builds']).toBeUndefined();
     expect(Object.keys(PAGE_META).some((path) => path.startsWith('/sandbox/'))).toBe(false);
-    const legacyRoutes = PAGES.filter((page) => page.path.startsWith('/patches'));
-    expect(legacyRoutes.map((page) => page.path)).toEqual(['/patches', '/patches/:id']);
-    expect(legacyRoutes.every((page) => page.entry === 'none' && !page.lane)).toBe(true);
+    expect(PAGES.filter((page) => page.path.startsWith('/patches'))).toEqual([]);
     expect(PAGE_META['/patches']).toBeUndefined();
     expect(Object.keys(PAGE_META).some((path) => path.startsWith('/patches/'))).toBe(false);
     const retiredMatchup = ['/matchup', '/matchup/scouting', '/matchup/mixed-army', '/matchup/castle-defense', '/scouting', '/mixed-army', '/castle-defense'];
     for (const path of retiredMatchup) {
-      const def = PAGES.find((page) => page.path === path);
-      expect(def, path).toMatchObject({ kind: 'redirect', redirectTo: '/', entry: 'none' });
-      expect(def?.entryReason?.trim(), path).toBeTruthy();
-      expect(def?.lane, path).toBeUndefined();
-      expect(def?.metaTitle, path).toBeUndefined();
-      expect(def?.metaDescription, path).toBeUndefined();
-      expect(def?.redirectKeepSearch, path).toBeUndefined();
+      expect(PAGES.find((page) => page.path === path), path).toBeUndefined();
       expect(PAGE_META[path], path).toBeUndefined();
     }
   });

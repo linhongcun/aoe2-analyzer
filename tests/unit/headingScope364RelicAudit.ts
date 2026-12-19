@@ -1,7 +1,7 @@
 import ts from 'typescript';
 
-export const RELIC_RETRY_CONSUMER = 'src/features/production/useRelicIncomeData.ts';
-export const RELIC_RETRY_CONSUMERS = Object.freeze([RELIC_RETRY_CONSUMER, 'src/features/relicIncome/useRelicIncomeData.ts']);
+export const RELIC_RETRY_CONSUMER = 'src/shared/hooks/useRelicIncomeData.ts';
+export const RELIC_RETRY_CONSUMERS = Object.freeze([RELIC_RETRY_CONSUMER]);
 export const RELIC_RETRY_LITERAL = '../../data/relicIncome';
 const RELIC_RETRY_PATH_REGEX = '/\\/(?:assets\\/relicIncome-[^/]+\\.js|src\\/data\\/relicIncome\\.ts)$/';
 const RELIC_ERROR_URL_REGEX = String.raw`/https?:\/\/\S+\/(?:assets\/relicIncome-[^/\s"'()]+\.js|src\/data\/relicIncome\.ts)(?:\?[^\s"'()]*)?/i`;

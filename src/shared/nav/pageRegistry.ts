@@ -96,9 +96,6 @@ export interface PageDef {
 
 type RedirectTuple = readonly [key: string, path: string, to: string, reason: string, keepSearch?: true];
 
-const R_GUIDE = '已下线的入门科普页，旧书签回到首页';
-const R_MATCHUP = '对局助手及过时情境卡子页已下线，旧书签回到首页';
-
 const redirect = ([key, path, redirectTo, entryReason, redirectKeepSearch]: RedirectTuple): PageDef => ({
   key,
   path,
@@ -274,39 +271,12 @@ const ACTIVE_PAGES: readonly PageDef[] = [
 
 const REDIRECT_TUPLES: readonly RedirectTuple[] = [
   ['compare', '/compare', '/', '文明对比已下线，旧书签回到首页'],
-  ['events', '/events', '/', '赛事公告已移除，旧地址回到首页'],
-  ['players', '/players', '/', '职业选手资料已移除，旧地址回到首页'],
-  ['player-detail', '/players/:id', '/', '选手详情已移除，旧地址回到首页'],
-  ['glossary', '/glossary', '/', R_GUIDE],
   ['tree', '/tree', '/civs', '科技树已并入文明详情，不带文明的旧地址转向 /civs'],
   ['dlc', '/dlc', '/civs', 'DLC 目录已下线，旧地址转向文明列表'],
-  ['legacy-patches', '/patches', '/', '版本总览已移除，旧地址回到首页'],
   ['builds-redirect', '/builds', '/sandbox', '开局流程已升格为沙盘，旧地址透传全部查询参数重定向至 /sandbox', true],
-  ['start', '/start', '/', '开一局中转页已下线，旧地址回到首页'],
-  ['matchup', '/matchup', '/', R_MATCHUP],
-  ['game-guide', '/game-guide', '/', R_GUIDE],
-  ['match-review', '/match-review', '/', '手填复盘已下线，旧地址回到首页'],
-  ['scouting', '/matchup/scouting', '/', R_MATCHUP],
-  ['content-guide', '/content-guide', '/', '内容与购买导航已下线，旧地址回到首页'],
-  ['mixed-army', '/matchup/mixed-army', '/', R_MATCHUP],
-  ['team-plan', '/team-plan', '/', '团战分工计划已下线，旧地址回到首页'],
-  ['campaigns', '/campaigns', '/', R_GUIDE],
-  ['game-clock', '/game-clock', '/', R_GUIDE],
-  ['hotkeys', '/hotkeys', '/', R_GUIDE],
-  ['castle-defense', '/matchup/castle-defense', '/', R_MATCHUP],
-  ['trade-income', '/trade-income', '/', '团战商路供给已下线，旧地址回到首页'],
-  ['team-fit', '/team-fit', '/', '团队搭配已下线，旧地址回到首页'],
-  ['team-bonuses', '/team-bonuses', '/', '团队加成汇总页已下线，旧地址回到首页'],
-  ['ladder', '/ladder', '/', '天梯数据已下线，旧地址回到首页'],
-  ['scouting-redirect', '/scouting', '/', R_MATCHUP],
-  ['mixed-army-redirect', '/mixed-army', '/', R_MATCHUP],
-  ['castle-defense-redirect', '/castle-defense', '/', R_MATCHUP],
   ['list-redirect', '/list', '/civs', '旧路径 /list，跳到文明列表'],
-  ['trade-redirect', '/trade', '/', '旧路径 /trade，商路供给已下线，回到首页'],
   ['garrison-redirect', '/garrison', '/garrison-healing', '旧路径 /garrison，跳到驻军回血'],
   ['garrison-general-redirect', '/garrison-general', '/garrison-healing', '旧路径 /garrison-general，跳到驻军回血'],
-  ['glossary-term', '/glossary/:id', '/', R_GUIDE],
-  ['legacy-patch-detail', '/patches/:id', '/', '已移除的版本页旧地址返回首页'],
 ];
 
 const DETAIL_PAGES: readonly PageDef[] = [

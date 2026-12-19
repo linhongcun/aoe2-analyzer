@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export function useMarketResultJump(targetId: string, criticalSelector: string) {
+export function useResultJump(targetId: string, criticalSelector: string) {
   const [needed, setNeeded] = useState(false);
 
   useEffect(() => {

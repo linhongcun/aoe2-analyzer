@@ -81,36 +81,9 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('全量历史下线与兼容重定向路由单次 replace 落地且不污染历史栈', async ({ page, openHash }) => {
+test('活跃别名与保留兼容重定向路由单次 replace 落地且不污染历史栈', async ({ page, openHash }) => {
   test.setTimeout(60_000);
   const redirects: readonly [string, string, string][] = [
-    ['/events', '#/', '#home'],
-    ['/players', '#/', '#home'],
-    ['/players/viper', '#/', '#home'],
-    ['/glossary', '#/', '#home'],
-    ['/glossary/eco', '#/', '#home'],
-    ['/patches', '#/', '#home'],
-    ['/patches/188329', '#/', '#home'],
-    ['/start?sgv=1&sg=bad', '#/', '#home'],
-    ['/matchup?me=Franks&opp=Britons', '#/', '#home'],
-    ['/matchup/scouting', '#/', '#home'],
-    ['/matchup/mixed-army', '#/', '#home'],
-    ['/matchup/castle-defense', '#/', '#home'],
-    ['/scouting', '#/', '#home'],
-    ['/mixed-army', '#/', '#home'],
-    ['/castle-defense', '#/', '#home'],
-    ['/game-guide', '#/', '#home'],
-    ['/match-review', '#/', '#home'],
-    ['/content-guide', '#/', '#home'],
-    ['/team-plan?version=1', '#/', '#home'],
-    ['/campaigns', '#/', '#home'],
-    ['/game-clock', '#/', '#home'],
-    ['/hotkeys', '#/', '#home'],
-    ['/trade-income', '#/', '#home'],
-    ['/trade', '#/', '#home'],
-    ['/team-fit', '#/', '#home'],
-    ['/team-bonuses', '#/', '#home'],
-    ['/ladder', '#/', '#home'],
     ['/tree', '#/civs', '#grid .card'],
     ['/dlc', '#/civs', '#grid .card'],
     ['/list', '#/civs', '#grid .card'],

@@ -10,6 +10,7 @@ import {
   decodeConstruction,
   encodeConstruction,
   toggleConstructionTech,
+  CONSTRUCTION_LIMIT,
   CONSTRUCTION_TASKS,
   DEFAULT_CONSTRUCTION,
   type ConstructionConfig,
@@ -19,15 +20,15 @@ import {
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { CivPicker } from '../../shared/ui/CivPicker';
+import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
 import { Icon } from '../../shared/ui/Icon';
+import { NumberStepper } from '../../shared/ui/NumberStepper';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { hashShareUrl, makeFieldHint, ManualShareLink, ToolGrid, useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { parseBuilderCount } from './constructionFormat';
 import { ConstructionResult } from './ConstructionResult';
-import { ConstructionStepper } from './ConstructionStepper';
 import { ConstructionTechsCard } from './ConstructionTechsCard';
-import { useConstructionContext } from './useConstructionContext';
 import './construction.css';
 import './construction-result.css';
 
@@ -49,7 +50,7 @@ function readScopeNotice(state: unknown) {
 }
 
 export default function Construction() {
-  const { context, error: loadError, retry } = useConstructionContext();
+  const { context, error: loadError, retry } = useCoreTreesContext();
   const loc = useLocation();
   const nav = useNavigate();
   const decoded = useMemo(() => decodeConstruction(loc.search, context ?? undefined), [loc.search, context]);
@@ -365,9 +366,10 @@ function ConstructionBody({
               <div className="con-steppers-grid">
                 <div className="con-stepper-field">
                   <label htmlFor="construction-builders">施工人数</label>
-                  <ConstructionStepper
+                  <NumberStepper
                     id="construction-builders"
                     value={config.builders}
+                    min={1} max={CONSTRUCTION_LIMIT} parse={parseBuilderCount} classPrefix="con-stepper"
                     inputLabel="施工人数"
                     fieldLabel="施工人数"
                     invalid={Boolean(buildersError.props['aria-invalid'])}
@@ -379,9 +381,10 @@ function ConstructionBody({
                 </div>
                 <div className="con-stepper-field">
                   <label htmlFor="construction-baseline">基准人数</label>
-                  <ConstructionStepper
+                  <NumberStepper
                     id="construction-baseline"
                     value={config.baseline}
+                    min={1} max={CONSTRUCTION_LIMIT} parse={parseBuilderCount} classPrefix="con-stepper"
                     inputLabel="基准人数"
                     fieldLabel="基准人数"
                     invalid={Boolean(baselineError.props['aria-invalid'])}

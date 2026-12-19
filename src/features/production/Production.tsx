@@ -49,11 +49,11 @@ import { ProductionTrainCompare } from './ProductionTrainCompare';
 import { decodeTrainCompare } from './trainCompareCodec';
 import { TrainTotal, TrainTotalLinkError } from './TrainTotal';
 import { stripSupplyGtr, useProductionActions } from './useProductionActions';
-import { useProductionContext } from './useProductionContext';
+import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
+import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { useProductionFieldReveal } from './useProductionFieldReveal';
 import { useProductionMigration } from './useProductionMigration';
 import { useProductionStepHistory, type ProductionFieldJumpTarget } from './useProductionStepHistory';
-import { useRelicIncomeData } from './useRelicIncomeData';
 import { useRelicRetryFocus } from './useRelicRetryFocus';
 import './production.css';
 import './productionSupply.css';
@@ -81,7 +81,7 @@ export default function Production() {
   const migration = useProductionMigration();
   const mode = useMemo(() => productionMode(location.search), [location.search]);
   const decoded = useMemo(() => (mode.kind === 'compare' ? decodeTrainCompare(location.search) : null), [mode, location.search]);
-  const { context, error } = useProductionContext();
+  const { context, error } = useCoreTreesContext();
   const errors = mode.kind === 'error' ? mode.errors : (decoded?.errors ?? []);
   const title = PRODUCTION_MODE_LABELS[selectedProductionMode(mode)];
   if (mode.kind === 'army')
