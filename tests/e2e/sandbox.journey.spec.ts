@@ -1,0 +1,198 @@
+/**
+ * Sandbox core journey: direct free-planner entry, civ/map environment & legacy link degradation,
+ * 5 opening start presets & fail-closed validation, representative civ mechanics, stale edit tracking,
+ * and lazy-loaded map strategy panels (Arabia / Arena).
+ */
+import {
+  expect,
+  expectAxeClean,
+  expectNoHorizontalOverflow,
+  expectNoWrappedNums,
+  hashParams,
+  openRoute,
+  pickCiv,
+  test,
+  withIsolatedPage,
+} from './helpers/journey';
+import { activateSandboxChart, ensureSandboxSummaryOpen, SANDBOX_AXE_TAGS } from './helpers/sandbox';
+
+const START_EDITOR = '[data-testid="cbo-start-editor"]';
+
+test('direct entry, civ/map env bar, civ detail handoff & legacy URL degradation', async ({ page }) => {
+  await openRoute(page, '/sandbox', '.cbo-layout', { viewport: { width: 1280, height: 900 } });
+  await expect(page.getByRole('heading', { name: '沙盘', exact: true })).toBeVisible();
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.getByTestId('build-map-env-bar')).toBeVisible();
+
+  const footer = page.getByTestId('sandbox-science-footer');
+  await expect(footer).not.toHaveAttribute('open', '');
+  await footer.locator('summary').click();
+  await expect(footer).toContainText('固定游戏数据：');
+  await expect(footer).toContainText('模拟边界：');
+
+  await pickCiv(page, '#bociv', 'Franks');
+  await expect.poll(() => hashParams(page).get('civ')).toBe('Franks');
+  await page.getByRole('button', { name: '清除当前文明，恢复通用预览' }).click();
+  await expect.poll(() => hashParams(page).get('civ')).toBeNull();
+
+  // Civ detail handoff carries civ param
+  await openRoute(page, '/civ/Franks', '#detail h1');
+  await page.getByTestId('civ-tool-builds').click();
+  await expect.poll(() => hashParams(page).get('civ')).toBe('Franks');
+
+  // Legacy ?bo= & ?mode=ab degrade cleanly without error alerts
+  await openRoute(page, '/sandbox?bo=scouts-18&civ=Franks&map=arabia', '[data-testid="bo-legacy-notice"]');
+  await expect(page).toHaveURL(/#\/sandbox\?civ=Franks&map=arabia$/);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await openRoute(page, '/sandbox?mode=ab&v=1&civ=Franks&age=3&bld=101:2&prod=83:109:1,38:101:2&b_civ=Mayans', '.cbo-result');
+  await expect.poll(() => hashParams(page).get('mode')).toBeNull();
+  await expect.poll(() => hashParams(page).get('b_civ')).toBeNull();
+  await expect(page.getByTestId('bo-legacy-notice')).toContainText('方案对比功能已下线');
+
+  // Unknown map fails closed and recovers to generic
+  await openRoute(page, '/sandbox?map=unknown&v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2', '[data-testid="build-map-env-status"]');
+  await expect(page.getByTestId('build-map-env-status')).toContainText('未找到这张地图');
+  await expect(page.locator('.cbo-result')).toHaveCount(0);
+  await page.getByTestId('build-map-env-status').getByRole('button', { name: '改用通用' }).click();
+  await expect.poll(() => hashParams(page).get('map')).toBeNull();
+
+  // Dirty herd cleaned and manual herd=cow sticks
+  await openRoute(page, '/sandbox?map=arena&herd=bad', '.cbo-layout');
+  await expect.poll(() => hashParams(page).get('herd')).toBeNull();
+  await page.getByTestId('sbx-map-herd-cow').click();
+  await expect.poll(() => hashParams(page).get('herd')).toBe('cow');
+});
+
+test('5 opening presets, start validation, overpop, 0-TC recovery, nomad trial & bad-link fail-closed', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openRoute(page, '/sandbox?v=1&civ=Franks&age=3&hz=25', '.cbo-result', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('.cbo-result-head h3')).toContainText('标准开局');
+  await page.getByTestId('sbx-tab-steps').click();
+  await page.locator('button.tl-step').first().click();
+  await expect(page.getByTestId('cbo-opening-ledger')).toBeVisible();
+  await expect(page.getByTestId('cbo-ledger-prespend')).toContainText('200');
+  await expect(page.getByTestId('cbo-ledger-after')).toContainText('150');
+
+  // Medium / High presets & source panel
+  await page.getByTestId('sbx-edit-config-btn').click();
+  await page.getByTestId('cbo-preset-medium').click();
+  await expect(page.getByTestId('cbo-start-input-food')).toHaveValue('500');
+  await page.getByTestId('cbo-source-toggle').click();
+  await expect(page.getByTestId('cbo-source-panel')).toContainText('随机地图设置资料');
+
+  // Zero-stock validation, overpop & civ switch override persistence
+  await openRoute(page, '/sandbox?civ=Franks', START_EDITOR);
+  await page.getByTestId('cbo-preset-zero').click();
+  await expect(page.getByTestId('cbo-zero-stock-hint')).toBeVisible();
+  const foodInput = page.getByTestId('cbo-start-input-food');
+  await foodInput.fill('3001');
+  await expect(page.getByTestId('cbo-start-err-food')).toBeVisible();
+  await foodInput.fill('0');
+  await expect(page.getByTestId('cbo-start-err-food')).toHaveCount(0);
+
+  await page.getByTestId('cbo-preset-standard').click();
+  await page.getByTestId('cbo-start-input-villagers').fill('10');
+  await page.getByTestId('cbo-start-input-scouts').fill('3');
+  await expect(page.getByTestId('cbo-start-pop-pill')).toContainText('13 / 5');
+  await expect(page.getByTestId('cbo-overpop-hint')).toBeVisible();
+
+  await page.getByTestId('cbo-start-reset-preset').click();
+  await page.getByTestId('cbo-start-input-wood').fill('350');
+  await pickCiv(page, '#bociv', 'Chinese');
+  await expect(page.getByTestId('cbo-start-input-wood')).toHaveValue('350');
+
+  // 0-TC with zero stock triggers no-legal-action recovery
+  await openRoute(page, '/sandbox?civ=Generic', START_EDITOR);
+  await page.getByTestId('cbo-preset-zero').click();
+  await page.getByTestId('cbo-start-tc-0').click();
+  await page.getByTestId('cbo-generate').click();
+  await expect(page.getByTestId('cbo-no-legal-action')).toBeVisible({ timeout: 15_000 });
+
+  // Nomad trial cold open & solve
+  await openRoute(page, '/sandbox?map=nomad', START_EDITOR);
+  await expect(page.getByTestId('cbo-opening-title-pill')).toHaveText('游牧开局');
+  await page.getByTestId('cbo-generate').click();
+  await expect(page.getByTestId('nomad-trial-result')).toBeVisible({ timeout: 15_000 });
+
+  // Bad start param fails closed and recovers
+  await openRoute(page, '/sandbox?v=1&civ=Franks&sv=1&sp=std&so_w=00', START_EDITOR);
+  await expect(page.getByTestId('cbo-start-decode-error')).toBeVisible();
+  await page.getByTestId('cbo-decode-recover-standard').click();
+  await expect(page.getByTestId('cbo-start-decode-error')).toHaveCount(0);
+});
+
+test('representative civ mechanics & stale edit detection with clean restoration', async ({ page }) => {
+  test.setTimeout(90_000);
+  const cases = [
+    { query: 'v=1&civ=Bengalis&age=3&bld=82:1&prod=83:109:1,1759:82:1', assertText: '时代赠村', civText: '孟加拉' },
+    { query: 'v=1&civ=Saracens&age=3&bld=101:2&prod=83:109:1,38:101:2&mkt=sell-stone:2:1', assertText: '费率 5%', civText: '萨拉森' },
+    { query: 'v=1&civ=Turks&age=4&bld=87:1,49:1&tech=202,203&prod=83:109:1,5:87:1,36:49:1', assertText: '化学（土耳其到帝免费）', civText: '土耳其' },
+  ] as const;
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const c of cases) {
+    await openRoute(page, `/sandbox?${c.query}`, '.cbo-result');
+    await expect(page.locator('#cbo-result-heading')).toContainText(c.civText);
+    await ensureSandboxSummaryOpen(page);
+    await expect(page.locator('.cbo-result')).toContainText(c.assertText);
+    await activateSandboxChart(page);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  }
+
+  // Stale edit bar appears on mutation and clears when reverted
+  await openRoute(page, '/sandbox?v=1&civ=Franks&age=3', '.cbo-result');
+  await page.getByTestId('sbx-edit-config-btn').click();
+  const ageGroup = page.getByRole('radiogroup', { name: '目标时代' });
+  await ageGroup.getByRole('radio', { name: '帝王时代' }).click();
+  await expect(page.getByTestId('sbx-edit-return-bar')).toHaveClass(/is-stale/);
+  await expect(page.getByTestId('sbx-edit-regenerate-btn')).toBeVisible();
+  await ageGroup.getByRole('radio', { name: '城堡时代' }).click();
+  await expect(page.getByTestId('sbx-edit-regenerate-btn')).toHaveCount(0);
+
+  // Demoting Knight-only target to Feudal removes Castle-only unit & restores villager production
+  await openRoute(page, '/sandbox?v=1&civ=Franks&age=3&bld=101:2&prod=83:109:0,38:101:2', '.cbo-result');
+  await page.getByTestId('sbx-edit-config-btn').click();
+  await page.getByRole('radiogroup', { name: '目标时代' }).getByRole('radio', { name: '封建时代' }).click();
+  await expect(page.getByTestId('cbo-goal-summary')).toContainText('村民');
+});
+
+test('map strategy lazy chunk isolation (Arabia & Arena + relicIncome chunk)', async ({ browser }) => {
+  // 1. Generic map loads zero map-strategy or relicIncome chunks
+  await withIsolatedPage(browser, async (p) => {
+    const reqs: string[] = [];
+    p.on('request', (req) => reqs.push(req.url()));
+    await p.goto('./#/sandbox?v=1&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1');
+    await expect(p.locator('.cbo-result')).toBeVisible({ timeout: 20_000 });
+    await expect(p.getByTestId('sandbox-map-strategy')).toHaveCount(0);
+    expect(reqs.filter((u) => /SandboxArabiaStrategyPanel|SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
+  });
+
+  // 2. Arabia expands on demand without loading Arena or relicIncome
+  await withIsolatedPage(browser, async (p) => {
+    const reqs: string[] = [];
+    p.on('request', (req) => reqs.push(req.url()));
+    await p.goto('./#/sandbox?v=1&map=arabia&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1');
+    await expect(p.getByTestId('sandbox-map-strategy')).toBeVisible({ timeout: 20_000 });
+    expect(reqs.filter((u) => /SandboxArabiaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
+    await p.getByTestId('sbx-ms-toggle').click();
+    await expect(p.getByTestId('arabia-strategy-panel')).toBeVisible();
+    expect(reqs.some((u) => /SandboxArabiaStrategyPanel/.test(u))).toBe(true);
+    expect(reqs.filter((u) => /SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
+  });
+
+  // 3. Arena loads relicIncome exactly once upon expanding strategy panel
+  await withIsolatedPage(browser, async (p) => {
+    const reqs: string[] = [];
+    p.on('request', (req) => reqs.push(req.url()));
+    await p.goto('./#/sandbox?v=1&map=arena&civ=Spanish&bld=101:2&prod=83:109:1,38:101:2');
+    await expect(p.getByTestId('sandbox-map-strategy')).toBeVisible({ timeout: 20_000 });
+    expect(reqs.filter((u) => /SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
+    await p.getByTestId('sbx-ms-toggle').click();
+    await expect(p.getByTestId('arena-strategy-panel')).toBeVisible();
+    await expect.poll(() => reqs.filter((u) => /\/assets\/relicIncome-[^/]+\.js/.test(u)).length).toBe(1);
+    await expectNoHorizontalOverflow(p);
+    await expectNoWrappedNums(p, '[data-testid="arena-strategy-panel"]');
+    await expectAxeClean(p, { include: '[data-testid="arena-strategy-panel"]', tags: SANDBOX_AXE_TAGS });
+  });
+});

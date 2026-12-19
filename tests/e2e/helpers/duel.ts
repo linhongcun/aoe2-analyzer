@@ -1,0 +1,118 @@
+import { readFileSync } from 'node:fs';
+import { encodeMixedDuel, mixedDataVersion, type MixedDuelInput } from '../../../src/domain/mixedDuelParams';
+import { MIXED_RULE } from '../../../src/domain/mixedFight';
+import { expect, type Locator, type Page } from './journey';
+
+const DATA_SOURCES = JSON.parse(readFileSync(new URL('../../../data/sources/data_sources.json', import.meta.url), 'utf8'));
+export const CURRENT_MIXED_DATA = mixedDataVersion(DATA_SOURCES);
+export const AXE_WCAG21 = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+export function buildMixedDuelHash(
+  a: MixedDuelInput['a'],
+  b: MixedDuelInput['b'],
+  extra?: {
+    elevation?: 'a' | 'b';
+    terrainFormation?: 'staggered' | 'chokepoint';
+    friendlyFire?: false;
+    seed?: number;
+  },
+): string {
+  return `/duel?${encodeMixedDuel({ rule: MIXED_RULE, data: CURRENT_MIXED_DATA, a, b, ...extra }).toString()}`;
+}
+
+export async function openDetails(page: Page, selector: string): Promise<Locator> {
+  const el = page.locator(selector);
+  await expect(el).toBeVisible();
+  if (!(await el.evaluate((n) => (n as HTMLDetailsElement).open))) {
+    await el.locator('> summary').click();
+  }
+  return el;
+}
+
+export async function clickReplayMarker(replay: Locator, kind: string): Promise<void> {
+  const inline = replay.locator(`[data-t="replay-marker-${kind}"]`);
+  if (await inline.count()) {
+    await inline.first().click();
+    return;
+  }
+  await replay.locator('[data-t="replay-marker-more"]').click();
+  await replay.locator(`[data-t="replay-marker-dialog-${kind}"]`).first().click();
+}
+
+export async function canvasPixelSignature(page: Page, selector = '[data-t="replay-stage-canvas"]'): Promise<string> {
+  return page.locator(selector).evaluate((el) => {
+    const c = el as HTMLCanvasElement;
+    const ctx = c.getContext('2d');
+    if (!ctx || c.width === 0 || c.height === 0) return '';
+    const d = ctx.getImageData(0, 0, Math.min(c.width, 96), Math.min(c.height, 96)).data;
+    let sum = 0;
+    let nonEmpty = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3]! > 0) nonEmpty++;
+      sum = (sum + d[i]! * 3 + d[i + 1]! * 5 + d[i + 2]! * 7) % 1_000_000_007;
+    }
+    return nonEmpty > 0 ? `${c.width}x${c.height}:${nonEmpty}:${sum}` : '';
+  });
+}
+
+export async function installFailFirstWorker(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    class FailFirstWorker extends EventTarget {
+      private native: Worker;
+      private pendingFailure: { mode: string; runId: number; timer: number } | null = null;
+      private static failedModes = new Set<string>();
+      constructor(url: string | URL, opts?: WorkerOptions) {
+        super();
+        this.native = new NativeWorker(url, opts);
+        this.native.addEventListener('message', (e) => this.dispatchEvent(new MessageEvent('message', { data: e.data })));
+        this.native.addEventListener('error', (e) => this.dispatchEvent(new ErrorEvent('error', { message: e.message })));
+      }
+      postMessage(msg: unknown, transfer?: Transferable[]) {
+        const req = msg as { type?: string; runId?: number } | null;
+        if (req?.type === 'cancel' && this.pendingFailure?.runId === req.runId) {
+          window.clearTimeout(this.pendingFailure.timer);
+          this.pendingFailure = null;
+        }
+        if ((req?.type === 'run' || req?.type === 'batch') && !this.pendingFailure) {
+          const mode = window.location.hash.includes('m=mix') ? 'mix' : 'single';
+          if (!FailFirstWorker.failedModes.has(mode)) {
+            const runId = req.runId ?? 0;
+            const timer = window.setTimeout(() => {
+              FailFirstWorker.failedModes.add(mode);
+              this.pendingFailure = null;
+              this.dispatchEvent(new ErrorEvent('error', { message: '2D 后台推演模拟异常' }));
+            }, 30);
+            this.pendingFailure = { mode, runId, timer };
+            return;
+          }
+        }
+        if (transfer) this.native.postMessage(msg, transfer);
+        else this.native.postMessage(msg);
+      }
+      terminate() {
+        if (this.pendingFailure) window.clearTimeout(this.pendingFailure.timer);
+        this.pendingFailure = null;
+        this.native.terminate();
+      }
+    }
+    Object.defineProperty(window, 'Worker', { value: FailFirstWorker, configurable: true, writable: true });
+  });
+}
+
+export async function measureStepperTrio(page: Page, inputId: string) {
+  const input = page.locator(`#${inputId}`);
+  await expect(input).toBeVisible();
+  await input.scrollIntoViewIfNeeded();
+  const stepper = input.locator('xpath=..');
+  const minus = stepper.getByRole('button', { name: /^减少/ });
+  const plus = stepper.getByRole('button', { name: /^增加/ });
+  const metrics = await stepper.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+  const sb = (await stepper.boundingBox())!;
+  return {
+    minus: (await minus.boundingBox())!,
+    input: (await input.boundingBox())!,
+    plus: (await plus.boundingBox())!,
+    stepper: { x: sb.x, width: sb.width, ...metrics },
+  };
+}
