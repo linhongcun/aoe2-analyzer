@@ -301,7 +301,7 @@ class UnitDatPipelineTests(unittest.TestCase):
         # PopSpace a=110 不变量（Mahayana & Aznauri Cavalry）
         self.assertEqual(sorted(en for en, rec in self.effects['techs'].items() if any(e.get('a') == 110 for e in rec.get('eco', []))), ['Aznauri Cavalry', 'Mahayana'])
         self.assertEqual(sorted(k for k, n in self.ar['nodes'].items() if 'populationUnits' in n), ['834', '924'])
-        self.assertEqual((self.ar['nodes']['834']['populationUnits'], self.ar['nodes']['834']['combatUnits']), ([83, 125, 775], []))
+        self.assertEqual((self.ar['nodes']['834']['populationUnits'], self.ar['nodes']['834'].get('combatUnits', [])), ([83, 125, 775], []))
 
         # 固定 .dat 全量交叉校验（combatAbility / collisionRadius / regenRate / chargeTarget / trainCount / unmodeled / dat_tasks / PopSpace）
         du = self.dat['Civs'][1]['Units']
@@ -311,7 +311,7 @@ class UnitDatPipelineTests(unittest.TestCase):
             uid = u['id']
             self.assertEqual(u['combatAbility'], du[uid]['CombatAbility'])
             self.assertEqual(ca_base[str(uid)], du[uid]['CombatAbility'])
-            self.assertEqual(self.garrison['units'][str(uid)]['combatAbility'], du[uid]['CombatAbility'])
+            self.assertEqual(self.garrison['units'][str(uid)].get('combatAbility', 0), du[uid]['CombatAbility'])
             self.assertEqual(u.get('regenRate'), units_build.derive_inherent_regen(du[uid]))
             self.assertEqual(u.get('chargeTarget'), units_build.derive_charge_target(du[uid]))
             self.assertEqual(u.get('trainCount', 1), dat_source.derive_train_count(du[uid], uid))

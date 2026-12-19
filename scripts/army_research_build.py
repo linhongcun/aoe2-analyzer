@@ -7,6 +7,49 @@ from py_build_common import ROOT, parse_check_flag, read_json, write_or_check_js
 
 DEST = ROOT / 'data/game/army_research.json'
 
+NODE_DEFAULTS = {
+    'name': None,
+    'civ': -1,
+    'requires': [],
+    'count': 0,
+    'location': -1,
+    'time': 0,
+    'cost': [],
+    'upgrades': [],
+    'enables': [],
+    'mods': [],
+    'combatUnits': [],
+}
+
+
+def _slim_node(node):
+    return {k: v for k, v in node.items() if not (k in NODE_DEFAULTS and v == NODE_DEFAULTS[k])}
+
+
+def hydrate_node(node):
+    out = {
+        'name': node.get('name', None),
+        'civ': node.get('civ', -1),
+        'requires': list(node.get('requires', ())),
+        'count': node.get('count', 0),
+        'location': node.get('location', -1),
+        'time': node.get('time', 0),
+        'cost': [list(row) for row in node.get('cost', ())],
+        'upgrades': [list(pair) for pair in node.get('upgrades', ())],
+        'enables': list(node.get('enables', ())),
+        'mods': list(node.get('mods', ())),
+        'combatUnits': list(node.get('combatUnits', ())),
+    }
+    if 'chargeOnlyCombatUnits' in node:
+        out['chargeOnlyCombatUnits'] = list(node['chargeOnlyCombatUnits'])
+    if 'populationUnits' in node:
+        out['populationUnits'] = list(node['populationUnits'])
+    return out
+
+
+def hydrate_data(data):
+    return {**data, 'nodes': {k: hydrate_node(v) for k, v in data['nodes'].items()}}
+
 
 def direct_combat_units(commands, units, combat_forms, dat_units, combat_attrs):
     """返回因属性命令实际获得净战斗改动的目录单位 ID 集合。"""
@@ -76,7 +119,7 @@ def build(d):
             node['chargeOnlyCombatUnits'] = charge_only
         if population_units:
             node['populationUnits'] = population_units
-        nodes[str(i)] = node
+        nodes[str(i)] = _slim_node(node)
     civs = {}
     for i, c in enumerate(d['Civs']):
         if not i:

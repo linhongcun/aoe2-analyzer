@@ -179,7 +179,136 @@ export interface StaticGarrisonIndex {
   scopeByBuilding: Map<number, BuildingProductionScope>;
 }
 
-export const GENERAL_GARRISON_DATA = deepFreeze(raw as unknown as GeneralGarrisonData);
+interface RawGeneralGarrisonRule {
+  id?: number;
+  requires?: number[];
+  count?: number;
+  effects?: GeneralGarrisonEffect[];
+  trainingLocations?: { unit: number; slot: number; location: number }[];
+}
+
+interface RawGeneralGarrisonUnit extends Partial<GeneralGarrisonUnit> {
+  class: number;
+  type: number;
+  en: string;
+  zh: string;
+}
+
+interface RawGeneralGarrisonBuilding {
+  eraForms: number[];
+  aliases: number[];
+  predecessors: number[];
+  produces?: number[];
+}
+
+interface RawGeneralGarrisonCiv {
+  automatic: RawGeneralGarrisonRule[];
+  free?: number[];
+  disabled: number[];
+  baseOverrides?: Record<string, Partial<GeneralGarrisonUnit>>;
+  startingScoutId?: number;
+}
+
+export interface RawGeneralGarrisonData {
+  meta: GeneralGarrisonData['meta'];
+  units: Record<string, RawGeneralGarrisonUnit>;
+  rosterIds: number[];
+  herdableIds: number[];
+  specialOccupantIds?: number[];
+  relicIds?: number[];
+  buildings: Record<string, RawGeneralGarrisonBuilding>;
+  techs: Record<string, RawGeneralGarrisonRule>;
+  ageRules: Record<string, RawGeneralGarrisonRule>;
+  unitUpgradeTechs?: Record<string, number[]>;
+  conditional: RawGeneralGarrisonRule[];
+  civs: Record<string, RawGeneralGarrisonCiv>;
+}
+
+function hydrateRule(rule: RawGeneralGarrisonRule, keyId?: number): GeneralGarrisonRule {
+  const id = rule.id ?? keyId ?? 0;
+  const out: GeneralGarrisonRule = {
+    id,
+    requires: rule.requires ?? [],
+    count: rule.count ?? 0,
+    effects: rule.effects ?? [],
+  };
+  if (rule.trainingLocations !== undefined) out.trainingLocations = rule.trainingLocations;
+  else if (id >= 0) out.trainingLocations = [];
+  return out;
+}
+
+function hydrateUnit(key: string, u: RawGeneralGarrisonUnit): GeneralGarrisonUnit {
+  const out: GeneralGarrisonUnit = {
+    id: u.id ?? Number(key),
+    class: u.class,
+    type: u.type,
+    en: u.en,
+    zh: u.zh,
+    attack: u.attack ?? 0,
+    meleeAttack: u.meleeAttack ?? 0,
+    reload: u.reload ?? 0,
+    capacity: u.capacity ?? 0,
+    firepower: u.firepower ?? 0,
+    total: u.total ?? 0,
+    max: u.max ?? 0,
+    projectile: u.projectile ?? -1,
+    secondaryProjectile: u.secondaryProjectile ?? -1,
+    secondaryAttack: u.secondaryAttack ?? 0,
+    garrisonType: u.garrisonType ?? 0,
+    sizeClass: u.sizeClass ?? 0,
+    trait: u.trait ?? 0,
+    combatAbility: u.combatAbility ?? 0,
+    chargeType: u.chargeType ?? 0,
+    chargeEvent: u.chargeEvent ?? 0,
+    chargeProjectile: u.chargeProjectile ?? -1,
+    maxCharge: u.maxCharge ?? 0,
+    rechargeRate: u.rechargeRate ?? 0,
+    specialAbility: u.specialAbility ?? 0,
+    food: u.food ?? 0,
+    garrisonTasks: u.garrisonTasks ?? [],
+    specialTasks: u.specialTasks ?? [],
+    trainLocations: u.trainLocations ?? [],
+  };
+  if (u.catalog !== undefined) out.catalog = u.catalog;
+  return out;
+}
+
+export function hydrateGeneralGarrisonData(data: RawGeneralGarrisonData): GeneralGarrisonData {
+  const units: Record<string, GeneralGarrisonUnit> = {};
+  for (const [k, u] of Object.entries(data.units)) units[k] = hydrateUnit(k, u);
+  const buildings: GeneralGarrisonData['buildings'] = {};
+  for (const [k, b] of Object.entries(data.buildings)) buildings[k] = { ...b, produces: b.produces ?? [] };
+  const techs: Record<string, GeneralGarrisonRule> = {};
+  for (const [k, r] of Object.entries(data.techs)) techs[k] = hydrateRule(r, Number(k));
+  const ageRules: Record<string, GeneralGarrisonRule> = {};
+  for (const [k, r] of Object.entries(data.ageRules)) ageRules[k] = hydrateRule(r, Number(k));
+  const civs: GeneralGarrisonData['civs'] = {};
+  for (const [name, c] of Object.entries(data.civs)) {
+    civs[name] = {
+      automatic: c.automatic.map((r) => hydrateRule(r)),
+      free: c.free ?? [],
+      disabled: c.disabled,
+      baseOverrides: c.baseOverrides ?? {},
+      ...(c.startingScoutId !== undefined ? { startingScoutId: c.startingScoutId } : {}),
+    };
+  }
+  return {
+    meta: data.meta,
+    units,
+    rosterIds: data.rosterIds,
+    herdableIds: data.herdableIds,
+    ...(data.specialOccupantIds !== undefined ? { specialOccupantIds: data.specialOccupantIds } : {}),
+    ...(data.relicIds !== undefined ? { relicIds: data.relicIds } : {}),
+    buildings,
+    techs,
+    ageRules,
+    ...(data.unitUpgradeTechs !== undefined ? { unitUpgradeTechs: data.unitUpgradeTechs } : {}),
+    conditional: data.conditional.map((r) => hydrateRule(r)),
+    civs,
+  };
+}
+
+export const GENERAL_GARRISON_DATA = deepFreeze(hydrateGeneralGarrisonData(raw as unknown as RawGeneralGarrisonData));
 export const technologyData = (data: GeneralGarrisonData) => (data === GENERAL_GARRISON_DATA ? GARRISON_TECH_DATA : data);
 export const GENERAL_GARRISON_LIMIT = 32;
 // buildings.json: "Villagers and Relics provide additional projectiles".

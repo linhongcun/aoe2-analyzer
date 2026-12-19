@@ -103,7 +103,7 @@
             }
           }
         },
-        "required": ["eraForms", "aliases", "predecessors", "produces"],
+        "required": ["eraForms", "aliases", "predecessors"],
         "additionalProperties": false
       },
       "propertyNames": {
@@ -137,7 +137,7 @@
     "conditional": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/rule"
+        "$ref": "#/$defs/arrayRule"
       }
     },
     "civs": {
@@ -148,7 +148,7 @@
           "automatic": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/rule"
+              "$ref": "#/$defs/arrayRule"
             }
           },
           "free": {
@@ -178,7 +178,7 @@
             "type": "integer"
           }
         },
-        "required": ["automatic", "free", "disabled", "baseOverrides", "startingScoutId"],
+        "required": ["automatic", "disabled", "startingScoutId"],
         "additionalProperties": false
       },
       "propertyNames": {
@@ -347,37 +347,7 @@
           }
         }
       },
-      "required": [
-        "id",
-        "class",
-        "type",
-        "en",
-        "zh",
-        "attack",
-        "meleeAttack",
-        "reload",
-        "firepower",
-        "total",
-        "max",
-        "secondaryAttack",
-        "maxCharge",
-        "rechargeRate",
-        "food",
-        "capacity",
-        "projectile",
-        "secondaryProjectile",
-        "garrisonType",
-        "sizeClass",
-        "trait",
-        "combatAbility",
-        "chargeType",
-        "chargeEvent",
-        "chargeProjectile",
-        "specialAbility",
-        "garrisonTasks",
-        "specialTasks",
-        "trainLocations"
-      ],
+      "required": ["class", "type", "en", "zh"],
       "additionalProperties": false
     },
     "effect": {
@@ -455,8 +425,14 @@
           }
         }
       },
-      "required": ["id", "requires", "count", "effects"],
+      "required": [],
       "additionalProperties": false
+    },
+    "arrayRule": {
+      "allOf": [
+        { "$ref": "#/$defs/rule" },
+        { "type": "object", "properties": { "id": { "type": "integer" } }, "required": ["id"] }
+      ]
     },
     "override": {
       "type": "object",

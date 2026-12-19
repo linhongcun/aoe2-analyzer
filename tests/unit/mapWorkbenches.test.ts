@@ -186,7 +186,7 @@ describe('阿拉伯与竞技场工作台：开放数据契约、2D 开放拓扑 
         expect(rm.status === 'known' && rm.fromZh === '己方城镇中心边缘' && Boolean(rm.walkableCompanion), `${size}.${rk}`).toBe(true);
       }
       expect([m.goldExposureStats?.isMultiSeedCalibrated, m.elevationProfile?.isMultiSeedCalibrated, m.opennessProfile?.isMultiSeedCalibrated]).toEqual([true, true, true]);
-      expect(`${m.rmsAnchor.publicNotes} ${m.zones.center.relicPlacementNote} ${m.zones.center.neutralMinesNote}`).not.toMatch(/3 场|3 局|待多种子校准/);
+      expect(`${m.zones.center.relicPlacementNote} ${m.zones.center.neutralMinesNote}`).not.toMatch(/3 场|3 局|待多种子校准/);
       const header = buildWorkbenchHeaderCopy(m, { isOpenMap: true, isTeamSize: size !== '1v1', sizePresetZh: m.sizePreset, calibration: cal });
       expect(`${header.title} ${header.metaSuffix} ${header.intro}`).not.toMatch(/3 场|3 局|7 行|6 出生位/);
     }

@@ -31,7 +31,7 @@ export interface MapDistanceSampleDirection {
 export interface MapDistanceReplaySampleGroup {
   readonly version: string; readonly matchIds: readonly string[]; readonly manifestMapId?: string;
   readonly sampleMatchCount?: number; readonly observedCount?: number; readonly isMultiSeedCalibrated?: boolean;
-  readonly measurementNoteZh: string; readonly directions: readonly MapDistanceSampleDirection[];
+  readonly directions: readonly MapDistanceSampleDirection[];
   readonly quantiles?: DistanceQuantileSummary; readonly manifestSummary?: MapReplayManifestSummary;
 }
 export interface KnownDistanceMetric {
@@ -49,18 +49,17 @@ export interface MapModelsMeta {
   datAnchor: { repo: string; commit: string; path: string; sha256: string; byteLength: number; publicUrl: string };
 }
 export interface MapRmsAnchor {
-  scriptFile: string; scriptVersion: string; sha256: string; steamAppId: number; steamBuildId: number;
-  mapDepotId: number; mapManifestId: string; dataDepotId: number; dataManifestId: string;
-  includes: readonly string[]; publicNotes: string;
+  scriptFile: string; scriptVersion: string; sha256: string;
+  includes: readonly string[];
 }
-export interface BuildingFootprint { widthTiles: number; heightTiles: number; rangeMeasuredFrom: 'edge'; provenance: Provenance; }
+export interface BuildingFootprint { widthTiles: number; heightTiles: number; provenance: Provenance; }
 
 export type NaturalFoodAmountRef =
   'eco.animals.sheep.food' | 'eco.civSupply.gurjaraMill.livestock.cow.food' | 'eco.animals.boar.food' | 'eco.animals.deer.food' | 'FORAGE_BUSH_FOOD';
 
 export interface MapHerdPreset {
   readonly id: MapHerdPresetId; readonly labelZh: string; readonly shortLabelZh: string; readonly unitZh: string;
-  readonly gaiaUnitId: number; readonly equivalentUnitIds?: readonly number[]; readonly count: CountRange;
+  readonly gaiaUnitId: number; readonly count: CountRange;
   readonly amountRef: 'eco.animals.sheep.food' | 'eco.civSupply.gurjaraMill.livestock.cow.food'; readonly provenance: Provenance;
 }
 export interface MapBackGoldReference {
@@ -95,11 +94,11 @@ export interface MapPhysicalModel {
   mapId: string; matchSize: MapMatchSize; name: string; en: string; playerCount: 2 | 4 | 6 | 8;
   sizePreset: MapSizePreset; checkedAt: string; teamLayout: MapTeamLayout; rmsAnchor: MapRmsAnchor;
   topology: {
-    widthTiles: number; heightTiles: number; dimensionsProvenance: Provenance; hasWater: boolean; waterProvenance: Provenance;
-    enclosedKind: EnclosedKind; wallThicknessTiles: number; wallThicknessProvenance: Provenance;
-    scriptWallRadiusTiles: { value: number; isWalkableDistance: false; provenance: Provenance };
-    backForestCuttable: boolean; backForestCuttableProvenance: Provenance;
-    wallForestClosureRatio: UnknownScalarMetric; gatePlacement: UnknownScalarMetric; backForestCutDepthTiles: DistanceMetric;
+    widthTiles: number; heightTiles: number; hasWater: boolean;
+    enclosedKind: EnclosedKind; wallThicknessTiles: number;
+    scriptWallRadiusTiles: { value: number; provenance: Provenance };
+    backForestCuttable: boolean;
+    backForestCutDepthTiles: DistanceMetric;
   };
   startingAssets: {
     townCenterBuildingId: number; townCenterCount: number; villagerUnitId: number; baseVillagerCount: number; scoutCount: number;
@@ -114,12 +113,12 @@ export interface MapPhysicalModel {
         defaultHerd?: MapHerdPresetId; herdPresets?: readonly MapHerdPreset[];
       };
       gold: MapZoneMineralSpec; stone: MapZoneMineralSpec;
-      wood: { hasStragglerTrees: boolean; hasBackForest: boolean; woodTotal: UnknownScalarMetric };
+      wood: { hasStragglerTrees: boolean; hasBackForest: boolean };
     };
     outsideNear: { gold: MapZoneMineralSpec; stone: MapZoneMineralSpec; hasOuterForest: boolean };
     center: {
       relicCount: number; relicMinDistanceFromPlayerTiles: number; relicTempMinSpacingTiles?: number; relicMinEdgeDistanceTiles?: number;
-      relicProvenance: Provenance; relicPlacementNote: string; hasNeutralExpansionMines: boolean;
+      relicPlacementNote: string;
       neutralMinesClustersPerResource?: number; neutralMinesTilesPerCluster?: number; neutralMinesMinDistanceFromPlayerTiles?: number; neutralMinesNote: string;
     };
   };
@@ -162,7 +161,7 @@ export interface MapZoneResourceSummary {
   inside: {
     naturalFoodItems: readonly ZoneFoodItemSummary[]; grossFood: TileRange; estimatedGatherableFood: TileRange;
     civAdjustedNetFood: TileRange | null; gold: ZoneMineralSummary; stone: ZoneMineralSummary;
-    wood: { hasStragglerTrees: boolean; hasBackForest: boolean; woodTotal: UnknownScalarMetric };
+    wood: { hasStragglerTrees: boolean; hasBackForest: boolean };
   };
   outsideNear: { gold: ZoneMineralSummary; stone: ZoneMineralSummary; hasOuterForest: boolean };
   center: MapPhysicalModel['zones']['center'];

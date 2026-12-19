@@ -82,12 +82,6 @@
         "shortLabelZh": { "$ref": "#/$defs/publicText" },
         "unitZh": { "$ref": "#/$defs/publicText" },
         "gaiaUnitId": { "type": "integer", "minimum": 1 },
-        "equivalentUnitIds": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": { "type": "integer", "minimum": 1 }
-        },
         "count": { "$ref": "#/$defs/countRange" },
         "amountRef": { "$ref": "#/$defs/herdAmountRef" },
         "provenance": { "$ref": "#/$defs/provenance" }
@@ -234,16 +228,9 @@
           "uniqueItems": true,
           "items": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
         },
-        "analyzedAt": { "type": "string", "format": "iso-date-past" },
-        "revealMapModes": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": { "type": "string", "enum": ["normal", "explored"] }
-        },
         "noteZh": { "$ref": "#/$defs/publicText" }
       },
-      "required": ["build", "leaderboardSources", "analyzedAt"],
+      "required": ["build", "leaderboardSources"],
       "additionalProperties": false
     },
     "walkableDistanceCompanion": {
@@ -284,7 +271,6 @@
         "sampleMatchCount": { "type": "integer", "minimum": 1 },
         "observedCount": { "type": "integer", "minimum": 1 },
         "isMultiSeedCalibrated": { "type": "boolean" },
-        "measurementNoteZh": { "$ref": "#/$defs/publicText" },
         "directions": {
           "type": "array",
           "minItems": 0,
@@ -293,7 +279,7 @@
         "quantiles": { "$ref": "#/$defs/distanceQuantileSummary" },
         "manifestSummary": { "$ref": "#/$defs/replayManifestSummary" }
       },
-      "required": ["version", "matchIds", "measurementNoteZh", "directions"],
+      "required": ["version", "matchIds", "directions"],
       "allOf": [
         {
           "anyOf": [
@@ -649,10 +635,9 @@
       "properties": {
         "widthTiles": { "type": "integer", "minimum": 1 },
         "heightTiles": { "type": "integer", "minimum": 1 },
-        "rangeMeasuredFrom": { "const": "edge" },
         "provenance": { "$ref": "#/$defs/provenance" }
       },
-      "required": ["widthTiles", "heightTiles", "rangeMeasuredFrom", "provenance"],
+      "required": ["widthTiles", "heightTiles", "provenance"],
       "additionalProperties": false
     },
     "naturalFoodEntry": {
@@ -799,7 +784,6 @@
           "required": ["sectorCounts", "totalSpawns", "forwardRatio"],
           "additionalProperties": false
         },
-        "axisDefinitionZh": { "$ref": "#/$defs/publicText" },
         "provenance": { "$ref": "#/$defs/provenance" }
       },
       "required": [
@@ -813,7 +797,6 @@
         "sectorCounts",
         "sectorRatios",
         "axialProjectionQuantiles",
-        "axisDefinitionZh",
         "provenance"
       ],
       "additionalProperties": false
@@ -1279,32 +1262,18 @@
             "scriptFile": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
             "scriptVersion": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
             "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-            "steamAppId": { "type": "integer", "minimum": 1 },
-            "steamBuildId": { "type": "integer", "minimum": 1 },
-            "mapDepotId": { "type": "integer", "minimum": 1 },
-            "mapManifestId": { "type": "string", "pattern": "^[0-9]+$" },
-            "dataDepotId": { "type": "integer", "minimum": 1 },
-            "dataManifestId": { "type": "string", "pattern": "^[0-9]+$" },
             "includes": {
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
               "items": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
-            },
-            "publicNotes": { "$ref": "#/$defs/publicText" }
+            }
           },
           "required": [
             "scriptFile",
             "scriptVersion",
             "sha256",
-            "steamAppId",
-            "steamBuildId",
-            "mapDepotId",
-            "mapManifestId",
-            "dataDepotId",
-            "dataManifestId",
-            "includes",
-            "publicNotes"
+            "includes"
           ],
           "additionalProperties": false
         },
@@ -1313,45 +1282,32 @@
           "properties": {
             "widthTiles": { "type": "integer", "minimum": 1 },
             "heightTiles": { "type": "integer", "minimum": 1 },
-            "dimensionsProvenance": { "$ref": "#/$defs/provenance" },
             "hasWater": { "type": "boolean" },
-            "waterProvenance": { "$ref": "#/$defs/provenance" },
             "enclosedKind": {
               "type": "string",
               "enum": ["open", "mixed_wall_forest", "full_wall", "forest_choke", "water_separated"]
             },
             "wallThicknessTiles": { "type": "integer", "minimum": 0 },
-            "wallThicknessProvenance": { "$ref": "#/$defs/provenance" },
             "scriptWallRadiusTiles": {
               "type": "object",
               "properties": {
                 "value": { "type": "number", "minimum": 0 },
-                "isWalkableDistance": { "const": false },
                 "provenance": { "$ref": "#/$defs/provenance" }
               },
-              "required": ["value", "isWalkableDistance", "provenance"],
+              "required": ["value", "provenance"],
               "additionalProperties": false
             },
             "backForestCuttable": { "type": "boolean" },
-            "backForestCuttableProvenance": { "$ref": "#/$defs/provenance" },
-            "wallForestClosureRatio": { "$ref": "#/$defs/unknownScalarMetric" },
-            "gatePlacement": { "$ref": "#/$defs/unknownScalarMetric" },
             "backForestCutDepthTiles": { "$ref": "#/$defs/distanceMetric" }
           },
           "required": [
             "widthTiles",
             "heightTiles",
-            "dimensionsProvenance",
             "hasWater",
-            "waterProvenance",
             "enclosedKind",
             "wallThicknessTiles",
-            "wallThicknessProvenance",
             "scriptWallRadiusTiles",
             "backForestCuttable",
-            "backForestCuttableProvenance",
-            "wallForestClosureRatio",
-            "gatePlacement",
             "backForestCutDepthTiles"
           ],
           "additionalProperties": false
@@ -1421,10 +1377,9 @@
                   "type": "object",
                   "properties": {
                     "hasStragglerTrees": { "type": "boolean" },
-                    "hasBackForest": { "type": "boolean" },
-                    "woodTotal": { "$ref": "#/$defs/unknownScalarMetric" }
+                    "hasBackForest": { "type": "boolean" }
                   },
-                  "required": ["hasStragglerTrees", "hasBackForest", "woodTotal"],
+                  "required": ["hasStragglerTrees", "hasBackForest"],
                   "additionalProperties": false
                 }
               },
@@ -1448,9 +1403,7 @@
                 "relicMinDistanceFromPlayerTiles": { "type": "number", "minimum": 0 },
                 "relicTempMinSpacingTiles": { "type": "number", "minimum": 0 },
                 "relicMinEdgeDistanceTiles": { "type": "number", "minimum": 0 },
-                "relicProvenance": { "$ref": "#/$defs/provenance" },
                 "relicPlacementNote": { "$ref": "#/$defs/publicText" },
-                "hasNeutralExpansionMines": { "type": "boolean" },
                 "neutralMinesClustersPerResource": { "type": "integer", "minimum": 0 },
                 "neutralMinesTilesPerCluster": { "type": "integer", "minimum": 1 },
                 "neutralMinesMinDistanceFromPlayerTiles": { "type": "number", "minimum": 0 },
@@ -1459,9 +1412,7 @@
               "required": [
                 "relicCount",
                 "relicMinDistanceFromPlayerTiles",
-                "relicProvenance",
                 "relicPlacementNote",
-                "hasNeutralExpansionMines",
                 "neutralMinesNote"
               ],
               "additionalProperties": false

@@ -107,7 +107,7 @@ describe('地图物理模型 Schema v2、四规模查表隔离与 46 团战路�
       const cow = summarizeZoneResources(m, { herd: 'cow' });
       expect([sheep.inside.gold.nominalAmount, sheep.inside.stone.nominalAmount, sheep.herdPreset?.netFoodTypical, cow.herdPreset?.netFoodTypical]).toEqual([8800, 1750, 720, 945]);
       if (m.matchSize !== '1v1') {
-        expect([m.distances.ownGateToRelicMedianTiles.status, m.distances.forwardWorkshopToEnemyWallTiles.status, m.topology.backForestCutDepthTiles.status, m.topology.gatePlacement.status]).toEqual(['known', 'unknown', 'unknown', 'unknown']);
+        expect([m.distances.ownGateToRelicMedianTiles.status, m.distances.forwardWorkshopToEnemyWallTiles.status, m.topology.backForestCutDepthTiles.status]).toEqual(['known', 'unknown', 'unknown']);
       }
     }
 
@@ -130,14 +130,14 @@ describe('地图物理模型 Schema v2、四规模查表隔离与 46 团战路�
   it('Schema 与运行期解析全量 fail-closed 拒收畸形输入及 0-TC/Profile/goldPositionSamples 边界', () => {
     const firstMap = (d: Record<string, unknown>) => (d.maps as Record<string, Record<string, Record<string, unknown>>>[])[0]!;
     const schemaInvalid: Array<[string, (doc: Record<string, unknown>) => unknown]> = [
-      ['缺 provenance', (d) => { delete firstMap(d).topology!.dimensionsProvenance; return d; }],
-      ['非法 kind', (d) => { (firstMap(d).topology!.dimensionsProvenance as Record<string, unknown>).kind = 'guess'; return d; }],
+      ['缺 provenance', (d) => { delete firstMap(d).teamLayout!.provenance; return d; }],
+      ['非法 kind', (d) => { (firstMap(d).teamLayout!.provenance as Record<string, unknown>).kind = 'guess'; return d; }],
       ['缺 assumptions', (d) => { delete ((firstMap(d).distances!.forwardWorkshopToEnemyWallTiles as Record<string, Record<string, unknown>>).provenance!).assumptions; return d; }],
       ['known 配 unknown kind', (d) => { ((firstMap(d).distances!.mainGoldToWallTiles as Record<string, Record<string, unknown>>).provenance!).kind = 'unknown'; return d; }],
       ['unknown 带 range', (d) => { (firstMap(d).topology!.backForestCutDepthTiles as Record<string, unknown>).range = { min: 1, typical: 2, max: 3 }; return d; }],
       ['未来日期', (d) => { (d.meta as Record<string, string>).checkedAt = '2099-01-01'; return d; }],
       ['非法日期', (d) => { (d.meta as Record<string, string>).checkedAt = '2026-13-40'; return d; }],
-      ['泄露 SHA', (d) => { (firstMap(d).rmsAnchor as Record<string, unknown>).publicNotes = 'SHA256: abcdef123456'; return d; }],
+      ['泄露 SHA', (d) => { ((firstMap(d).zones!.center) as Record<string, unknown>).neutralMinesNote = 'SHA256: abcdef123456'; return d; }],
       ['泄露路径', (d) => { ((firstMap(d).zones!.center) as Record<string, unknown>).relicPlacementNote = '见 data/game/mapModels.json'; return d; }],
       ['顶层未知字段', (d) => ({ ...d, extra: 1 })],
     ];

@@ -7,7 +7,7 @@ export interface MapRatioSummary { readonly count: number; readonly total: numbe
 
 export interface MapReplayManifestSummary {
   readonly build: number; readonly leaderboardSources: readonly string[]; readonly ratingBands?: readonly string[];
-  readonly analyzedAt: string; readonly revealMapModes?: readonly ('normal' | 'explored')[]; readonly noteZh?: string;
+  readonly noteZh?: string;
 }
 export interface MapWalkableDistanceCompanion {
   readonly range: TileRange; readonly quantiles?: DistanceQuantileSummary; readonly detourRatio?: DistanceQuantileSummary;
@@ -34,7 +34,7 @@ export interface MapGoldExposureStats {
   readonly axialProjectionQuantiles: SignedQuantileSummary; readonly roleBreakdown?: Partial<Record<MapPlayerRole, MapRoleGoldExposureSlice>>;
   readonly dualForwardGoldRatio?: MapRatioSummary;
   readonly mainStoneExposure?: { readonly sectorCounts: MapGoldExposureSectorCounts; readonly totalSpawns: number; readonly forwardRatio: number };
-  readonly axisDefinitionZh: string; readonly provenance: Provenance;
+  readonly provenance: Provenance;
 }
 
 export interface MapMainGoldElevationContrast {

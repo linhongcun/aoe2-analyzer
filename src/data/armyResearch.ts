@@ -31,4 +31,31 @@ export interface ArmyResearchData {
   fxTriggeredTechs?: number[];
   buildingTriggers: Record<string, number>;
 }
-export const ARMY_RESEARCH = deepFreeze(raw as ArmyResearchData);
+export interface RawArmyResearchData extends Omit<ArmyResearchData, 'nodes'> {
+  nodes: Record<string, Partial<ResearchNode>>;
+}
+
+export function hydrateArmyResearchData(data: RawArmyResearchData): ArmyResearchData {
+  const nodes: Record<string, ResearchNode> = {};
+  for (const [k, n] of Object.entries(data.nodes)) {
+    const out: ResearchNode = {
+      name: n.name ?? null,
+      civ: n.civ ?? -1,
+      requires: n.requires ?? [],
+      count: n.count ?? 0,
+      location: n.location ?? -1,
+      time: n.time ?? 0,
+      cost: n.cost ?? [],
+      upgrades: n.upgrades ?? [],
+      enables: n.enables ?? [],
+      mods: n.mods ?? [],
+      combatUnits: n.combatUnits ?? [],
+    };
+    if (n.chargeOnlyCombatUnits !== undefined) out.chargeOnlyCombatUnits = n.chargeOnlyCombatUnits;
+    if (n.populationUnits !== undefined) out.populationUnits = n.populationUnits;
+    nodes[k] = out;
+  }
+  return { ...data, nodes };
+}
+
+export const ARMY_RESEARCH = deepFreeze(hydrateArmyResearchData(raw as RawArmyResearchData));

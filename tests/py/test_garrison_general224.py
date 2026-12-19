@@ -16,7 +16,8 @@ spec.loader.exec_module(module)
 class GarrisonGeneral224Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.data = json.loads((ROOT / 'data/game/garrison_general.json').read_text())
+        cls.raw_data = json.loads((ROOT / 'data/game/garrison_general.json').read_text())
+        cls.data = module.hydrate_general_data(cls.raw_data)
         cls.hosts = json.loads((ROOT / 'data/game/garrison_hosts.json').read_text())
         cls.techs = json.loads((ROOT / 'data/game/garrison_techs.json').read_text())
         cls.catalog = {str(u['id']): u for name in ('units', 'buildings')
