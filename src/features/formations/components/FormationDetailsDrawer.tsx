@@ -28,80 +28,44 @@ function entityForPrereq(prereq: { readonly id: number; readonly techId: number;
   return { id: t ? Number(t[1]) : prereq.techId, kind: 'tech', zh: prereq.label, href: prereq.href };
 }
 
-function ToolLinkButton({
-  id,
-  testId,
-  icon,
-  label,
-  href,
-  disabled,
-  blockedReason,
-  onNavigate,
-}: {
-  id: string;
-  testId: string;
-  icon: IconName;
-  label: string;
-  href?: string;
-  disabled: boolean;
-  blockedReason: string | null;
-  onNavigate: (href: string, domId: string) => void;
+function ToolLinkButton({ id, testId, icon, label, href, disabled, blockedReason, onNavigate }: {
+  id: string; testId: string; icon: IconName; label: string; href?: string;
+  disabled: boolean; blockedReason: string | null; onNavigate: (href: string, domId: string) => void;
 }) {
   if (!disabled && href) {
     return (
       <Link
-        id={id}
-        className="fm-tool-btn"
-        data-testid={testId}
-        to={href}
+        id={id} className="fm-tool-btn" data-testid={testId} to={href}
         onClick={(e) => {
           if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
           onNavigate(href, id);
         }}
       >
-        <Icon name={icon} className="ic fm-tool-ico" />
-        <span className="nw">{label}</span>
+        <Icon name={icon} className="ic fm-tool-ico" /><span className="nw">{label}</span>
       </Link>
     );
   }
   return (
     <button type="button" id={id} className="fm-tool-btn" data-testid={testId} disabled title={blockedReason ?? undefined}>
-      <Icon name={icon} className="ic fm-tool-ico" />
-      <span className="nw">{label}</span>
+      <Icon name={icon} className="ic fm-tool-ico" /><span className="nw">{label}</span>
     </button>
   );
 }
 
 interface FormationDetailsDrawerProps {
-  readonly civ: string;
-  readonly view: FormationRouteView;
-  readonly batch: FormationBatchProjection;
-  readonly actions: BatchFormationActionsDescription;
-  readonly detailsOpen: boolean;
-  readonly toolsDisabled: boolean;
-  readonly onDetailsOpenChange: (open: boolean) => void;
-  readonly onOpenProductionModal: () => void;
-  readonly onNavigateTool: (href: string, domId: string) => void;
-  readonly onEntityClick: RememberEntityFn;
+  readonly civ: string; readonly view: FormationRouteView; readonly batch: FormationBatchProjection;
+  readonly actions: BatchFormationActionsDescription; readonly detailsOpen: boolean; readonly toolsDisabled: boolean;
+  readonly onDetailsOpenChange: (open: boolean) => void; readonly onOpenProductionModal: () => void;
+  readonly onNavigateTool: (href: string, domId: string) => void; readonly onEntityClick: RememberEntityFn;
 }
 
 export function FormationDetailsDrawer({
-  civ,
-  view,
-  batch,
-  actions,
-  detailsOpen,
-  toolsDisabled,
-  onDetailsOpenChange,
-  onOpenProductionModal,
-  onNavigateTool,
-  onEntityClick,
+  civ, view, batch, actions, detailsOpen, toolsDisabled, onDetailsOpenChange, onOpenProductionModal, onNavigateTool, onEntityClick,
 }: FormationDetailsDrawerProps) {
   const { route, readiness, guidance } = view;
   const { evaluation, goldTiers, displayTitle } = batch;
-  const toggleId = `formation-${route.id}-details-toggle`;
-  const bodyId = `formation-${route.id}-details-body`;
+  const toggleId = `formation-${route.id}-details-toggle`, bodyId = `formation-${route.id}-details-body`;
 
   const missingUnlockByUnit = new Map<number, string[]>();
   if (evaluation.pricingStatus === 'unlock-required') {
@@ -119,12 +83,7 @@ export function FormationDetailsDrawer({
   const relatedTechLinks: FormationEntityLink[] = [
     ...view.presetUniqueTechs.map((t): FormationEntityLink => ({ id: t.techId, kind: 'tech', zh: t.label, href: t.href })),
     ...view.supportEntities.filter((e) => e.kind === 'tech'),
-  ].filter((t) => {
-    const k = `${t.kind}-${t.id}`;
-    if (seenRelated.has(k)) return false;
-    seenRelated.add(k);
-    return true;
-  });
+  ].filter((t) => { const k = `${t.kind}-${t.id}`; if (seenRelated.has(k)) return false; seenRelated.add(k); return true; });
 
   const otherGoldSlots = goldTiers && !goldTiers.isCandidateView ? goldTiers.availableSlots.filter((s) => !s.active) : [];
   const techTreeHref = `/civ/${encodeURIComponent(civ)}#techtree`;
@@ -141,14 +100,9 @@ export function FormationDetailsDrawer({
         <div className="fm-tool-actions ds-row-wrap" data-testid="fm-tool-actions">
           <ToolLinkButton id="fm-duel" testId="fm-action-duel" icon="swords" label={actions.duelLabel} href={actions.duelHref} disabled={toolsDisabled} blockedReason={actions.duelBlockedReason} onNavigate={onNavigateTool} />
           <button
-            type="button"
-            id="fm-production-confirm"
-            className="fm-tool-btn"
-            data-testid="fm-action-production"
+            type="button" id="fm-production-confirm" className="fm-tool-btn" data-testid="fm-action-production"
             data-production-href={actions.productionHref ? `#${actions.productionHref}` : undefined}
-            disabled={toolsDisabled || !actions.canOpenProductionModal}
-            title={actions.productionBlockedReason ?? undefined}
-            onClick={onOpenProductionModal}
+            disabled={toolsDisabled || !actions.canOpenProductionModal} title={actions.productionBlockedReason ?? undefined} onClick={onOpenProductionModal}
           >
             <Icon name="factory" className="ic fm-tool-ico" />
             <span className="nw">{actions.queueError ? '重新确认生产建筑' : '持续生产'}</span>
@@ -169,33 +123,26 @@ export function FormationDetailsDrawer({
 
           <div className="fm-details-block" data-testid="formation-readiness">
             <h3>训练点与研究</h3>
-            {readiness.unavailableReason ? (
-              <p className="fm-details-warn" role="alert">{readiness.unavailableReason}</p>
-            ) : (
+            {readiness.unavailableReason ? <p className="fm-details-warn" role="alert">{readiness.unavailableReason}</p> : (
               <>
                 <ul className="fm-queue-list ds-stack-sm ds-list-reset" data-testid="formation-training-queues">
                   {readiness.queues.map((q) => {
-                    const uId = formationEntityDomId(route.id, q.unit, 'queue');
-                    const bId = formationEntityDomId(route.id, q.building, 'queue');
+                    const uId = formationEntityDomId(route.id, q.unit, 'queue'), bId = formationEntityDomId(route.id, q.building, 'queue');
                     return (
                       <li className="fm-queue-item ds-row-wrap" key={`${q.unitId}-${q.buildingId}`}>
                         <Link id={uId} className="fm-entity-link" to={q.unit.href} onClick={(e) => onEntityClick(e, civ, route.id, q.unit, q.unit.href, uId)}>{q.unitZh}</Link>
                         <span className="fm-queue-arrow" aria-hidden="true"><Icon name="arrow-right" /></span>
                         <Link id={bId} className="fm-entity-link" to={q.building.href} onClick={(e) => onEntityClick(e, civ, route.id, q.building, q.building.href, bId)}>{q.buildingZh}</Link>
-                        {(missingUnlockByUnit.get(q.unitId) ?? []).map((zh) => (
-                          <span key={zh} className="fm-queue-tag ds-pill" data-testid={`fm-queue-unlock-${q.unitId}`}>需先研究{zh}</span>
-                        ))}
+                        {(missingUnlockByUnit.get(q.unitId) ?? []).map((zh) => <span key={zh} className="fm-queue-tag ds-pill" data-testid={`fm-queue-unlock-${q.unitId}`}>需先研究{zh}</span>)}
                       </li>
                     );
                   })}
                 </ul>
-
                 {readiness.prerequisites.length > 0 && (
                   <p className="fm-prereq-line" data-testid="formation-prerequisites">
                     <strong className="fm-inline-heading">升级前置</strong>
                     {readiness.prerequisites.map((p) => {
-                      const entity = entityForPrereq(p);
-                      const domId = formationEntityDomId(route.id, entity, 'prereq');
+                      const entity = entityForPrereq(p), domId = formationEntityDomId(route.id, entity, 'prereq');
                       return (
                         <span key={p.key} className="fm-inline-link-item">
                           <Link id={domId} className="fm-entity-link" to={p.href} onClick={(e) => onEntityClick(e, civ, route.id, entity, p.href, domId)}>{p.label}</Link>
@@ -205,23 +152,17 @@ export function FormationDetailsDrawer({
                     })}
                   </p>
                 )}
-
                 {relatedTechLinks.length > 0 && (
                   <p className="fm-prereq-line" data-testid="formation-unique-techs">
                     <strong className="fm-inline-heading">相关科技</strong>
                     {relatedTechLinks.map((t) => {
                       const domId = `fm-unique-tech-${t.id}`;
-                      return (
-                        <Link key={t.id} id={domId} className="fm-entity-link fm-inline-link-item" to={t.href} onClick={(e) => onEntityClick(e, civ, route.id, t, t.href, domId)}>{t.zh}</Link>
-                      );
+                      return <Link key={t.id} id={domId} className="fm-entity-link fm-inline-link-item" to={t.href} onClick={(e) => onEntityClick(e, civ, route.id, t, t.href, domId)}>{t.zh}</Link>;
                     })}
                   </p>
                 )}
-
                 <div className="fm-summary-box ds-stack-sm" data-testid="formation-cost-notes">
-                  {readiness.upgradeFromZeroCost && (
-                    <div className="fm-summary-row"><span>另付研究费</span><span data-testid="formation-upgrade-cost"><CompactCost cost={readiness.upgradeFromZeroCost} /></span></div>
-                  )}
+                  {readiness.upgradeFromZeroCost && <div className="fm-summary-row"><span>另付研究费</span><span data-testid="formation-upgrade-cost"><CompactCost cost={readiness.upgradeFromZeroCost} /></span></div>}
                   {readiness.continuation && (
                     <div className="fm-summary-row" data-testid="formation-upgrade-continuation">
                       <span>沿用{readiness.continuation.priorLabels.join('、')}后还需约</span>
@@ -244,11 +185,9 @@ export function FormationDetailsDrawer({
                   <div className="fm-breakdown-head">
                     <strong className="fm-breakdown-name">{row.unitZh} · <span className="num nw">{formatShareTenths(row.shareTenths)}</span></strong>
                     <span className="fm-breakdown-unit-cost">
-                      {row.unitBatchCost ? (
-                        <><span className={row.trainCount > 1 ? 'num nw' : 'nw'}>{row.trainCount > 1 ? `每批 ${row.trainCount} 名` : '每名'}</span> <CompactCost cost={row.unitBatchCost} emptyText="0" /></>
-                      ) : (
-                        <span className="nw">{evaluation.pricingStatus === 'unlock-required' ? '待确认解锁' : '估算'}</span>
-                      )}
+                      {row.unitBatchCost
+                        ? <><span className={row.trainCount > 1 ? 'num nw' : 'nw'}>{row.trainCount > 1 ? `每批 ${row.trainCount} 名` : '每名'}</span> <CompactCost cost={row.unitBatchCost} emptyText="0" /></>
+                        : <span className="nw">{evaluation.pricingStatus === 'unlock-required' ? '待确认解锁' : '估算'}</span>}
                     </span>
                   </div>
                   {row.trainCount > 1 && (
@@ -292,14 +231,7 @@ export function FormationDetailsDrawer({
         </div>
 
         <div className="fm-details-links ds-row-wrap">
-          <Link
-            id={`formation-${route.id}-techtree`}
-            className="fm-ext-link"
-            to={techTreeHref}
-            onClick={(e) => onEntityClick(e, civ, route.id, { id: 0, kind: 'tech', zh: '科技树', href: techTreeHref }, techTreeHref, `formation-${route.id}-techtree`)}
-          >
-            查看科技树
-          </Link>
+          <Link id={`formation-${route.id}-techtree`} className="fm-ext-link" to={techTreeHref} onClick={(e) => onEntityClick(e, civ, route.id, { id: 0, kind: 'tech', zh: '科技树', href: techTreeHref }, techTreeHref, `formation-${route.id}-techtree`)}>查看科技树</Link>
           <a className="fm-ext-link" href={guidance.strategyHref} target="_blank" rel="noreferrer"><span>查看完整打法</span><Icon name="external-link" /></a>
           <a className="fm-ext-link" href={guidance.reviewHref} target="_blank" rel="noreferrer"><span>反馈数据或建议有误</span><Icon name="external-link" /></a>
         </div>

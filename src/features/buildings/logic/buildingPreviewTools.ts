@@ -1,4 +1,4 @@
-import { civByEn, type Core } from '../../../data';
+import type { Core } from '../../../data';
 import { unitRowAvailability } from '../../../domain/buildingDetailView';
 import {
   DEFAULT_CONSTRUCTION,
@@ -12,6 +12,7 @@ import { hasGarrisonHealing } from '../../../domain/garrisonHealingData';
 import { AGE_ZH } from '../../../domain/ratings';
 import { SIEGE_DEFAULT_UNIT_ID, siegeBuildingEntryVerified } from '../../../domain/siege';
 import type { Trees } from '../../../domain/types';
+import { parsePreviewAge, resolvePreviewCiv, summarizePreviewNames } from '../../../shared/utils/entityPreviewShared';
 import type { BuildingCatalogEntry } from './buildingCatalog';
 
 export const FISH_TRAP_BUILDING_ID = 199;
@@ -74,26 +75,25 @@ export interface BuildingPreviewToolsResult {
   healing: BuildingHealingToolState;
 }
 
-function summarizeNames(names: readonly string[]): string {
-  if (names.length === 0) return '';
-  if (names.length <= 3) return names.join('、');
-  return `${names.slice(0, 3).join('、')} 等`;
-}
+const constructionFail = (
+  note: string,
+  opts?: { isFishTrap?: boolean; needsTcChoice?: boolean },
+): BuildingConstructionToolState => ({
+  isFishTrap: Boolean(opts?.isFishTrap),
+  needsTcChoice: Boolean(opts?.needsTcChoice),
+  ready: false,
+  summary: '',
+  href: null,
+  note,
+});
 
 export function evaluateBuildingPreviewTools(input: BuildingPreviewToolsInput): BuildingPreviewToolsResult {
   const { entry, core, trees, treesError, pickedCiv, pickedAge, tcChoice } = input;
   const { b, prodUnits, researchTechs } = entry;
 
-  const uniqueCiv = b.civs.length === 1 ? (b.civs[0] ?? '') : '';
-  const validPickedCiv = !uniqueCiv && pickedCiv && b.civs.includes(pickedCiv) ? pickedCiv : '';
-  const effectiveCiv = uniqueCiv || validPickedCiv;
-  const civLocked = Boolean(uniqueCiv);
-  const civZh = effectiveCiv ? (civByEn(effectiveCiv)?.zh ?? effectiveCiv) : '';
-  const civBadge = uniqueCiv ? `${civZh} · 专属` : '';
-
+  const { effectiveCiv, civLocked, civZh, civBadge } = resolvePreviewCiv(b.civs, { pickedCiv });
   const minAge = effectiveCiv && trees ? constructionBuildingAge(b, effectiveCiv, trees) : b.age;
-  const parsedAge = /^[1-4]$/.test(pickedAge) ? Number(pickedAge) : null;
-  const effectiveAge = parsedAge ?? b.age;
+  const effectiveAge = parsePreviewAge(pickedAge) ?? b.age;
 
   const supportsHealing = hasGarrisonHealing(b.id);
   const guidanceNote = !effectiveCiv
@@ -102,161 +102,79 @@ export function evaluateBuildingPreviewTools(input: BuildingPreviewToolsInput): 
       : '比较多人施工前，请先选择文明。'
     : '';
 
-  // 1. 生产与研究清单摘要
   const civProd = effectiveCiv
     ? prodUnits.filter((item) => unitRowAvailability(item.u.civs, item.elite, effectiveCiv).membership === 'in')
     : prodUnits;
   const civTechs = effectiveCiv ? researchTechs.filter((t) => t.civs.includes(effectiveCiv)) : researchTechs;
   const civParam = effectiveCiv ? `&civ=${encodeURIComponent(effectiveCiv)}` : '';
+  const showUncheckedNote = Boolean(effectiveCiv && (prodUnits.length > 0 || researchTechs.length > 0));
 
-  const productionRoster: BuildingRosterSummary = {
-    title: effectiveCiv
-      ? `生产 · ${civZh} ${civProd.length} / 全文明 ${prodUnits.length}`
-      : `生产 · 全文明 ${prodUnits.length}`,
-    namesText: summarizeNames((effectiveCiv ? civProd : prodUnits).map((item) => item.u.zh)),
-    allHref: prodUnits.length > 0 ? `/building/${b.id}?tab=prod${civParam}` : null,
-    emptyText: '没有可生产的单位',
-    showUncheckedNote: Boolean(effectiveCiv && (prodUnits.length > 0 || researchTechs.length > 0)),
-  };
+  const buildRoster = (
+    label: string,
+    allNames: readonly string[],
+    civNames: readonly string[],
+    tab: 'prod' | 'tech',
+    emptyText: string,
+  ): BuildingRosterSummary => ({
+    title: effectiveCiv ? `${label} · ${civZh} ${civNames.length} / 全文明 ${allNames.length}` : `${label} · 全文明 ${allNames.length}`,
+    namesText: summarizePreviewNames(effectiveCiv ? civNames : allNames),
+    allHref: allNames.length > 0 ? `/building/${b.id}?tab=${tab}${civParam}` : null,
+    emptyText,
+    showUncheckedNote,
+  });
 
-  const researchRoster: BuildingRosterSummary = {
-    title: effectiveCiv
-      ? `研究 · ${civZh} ${civTechs.length} / 全文明 ${researchTechs.length}`
-      : `研究 · 全文明 ${researchTechs.length}`,
-    namesText: summarizeNames((effectiveCiv ? civTechs : researchTechs).map((t) => t.zh)),
-    allHref: researchTechs.length > 0 ? `/building/${b.id}?tab=tech${civParam}` : null,
-    emptyText: '没有可研究的科技',
-    showUncheckedNote: Boolean(effectiveCiv && (prodUnits.length > 0 || researchTechs.length > 0)),
-  };
+  const productionRoster = buildRoster('生产', prodUnits.map((i) => i.u.zh), civProd.map((i) => i.u.zh), 'prod', '没有可生产的单位');
+  const researchRoster = buildRoster('研究', researchTechs.map((t) => t.zh), civTechs.map((t) => t.zh), 'tech', '没有可研究的科技');
 
-  // 2. 多人施工
   const isFishTrap = b.id === FISH_TRAP_BUILDING_ID;
   const isTownCenter = b.id === TOWN_CENTER_ID;
   let construction: BuildingConstructionToolState;
 
   if (isFishTrap) {
-    construction = {
-      isFishTrap: true,
-      needsTcChoice: false,
-      ready: false,
-      summary: '',
-      href: null,
-      note: '养鱼场由渔船建造，不支持村民施工。',
-    };
+    construction = constructionFail('养鱼场由渔船建造，不支持村民施工。', { isFishTrap: true });
   } else if (!effectiveCiv) {
-    construction = {
-      isFishTrap: false,
-      needsTcChoice: false,
-      ready: false,
-      summary: '',
-      href: null,
-      note: '请先选择可建文明。',
-    };
+    construction = constructionFail('请先选择可建文明。');
   } else if (isTownCenter && tcChoice === null) {
-    construction = {
-      isFishTrap: false,
-      needsTcChoice: true,
-      ready: false,
-      summary: '',
-      href: null,
-      note: '请确认这是首座城镇中心，还是额外一座。',
-    };
+    construction = constructionFail('请确认这是首座城镇中心，还是额外一座。', { needsTcChoice: true });
   } else if (isTownCenter && tcChoice === 'first' && effectiveAge !== 1) {
-    construction = {
-      isFishTrap: false,
-      needsTcChoice: true,
-      ready: false,
-      summary: '',
-      href: null,
-      note: '首座只核实了黑暗时代，请改选时代。',
-    };
+    construction = constructionFail('首座只核实了黑暗时代，请改选时代。', { needsTcChoice: true });
   } else if (isTownCenter && tcChoice === 'extra' && effectiveAge < 3 && !(effectiveCiv === 'Cumans' && effectiveAge === 2)) {
-    construction = {
-      isFishTrap: false,
-      needsTcChoice: true,
-      ready: false,
-      summary: '',
-      href: null,
-      note: '额外一座需到城堡时代，库曼可在封建时代建造。重建条件待核。',
-    };
-  } else if (treesError) {
-    construction = {
-      isFishTrap: false,
-      needsTcChoice: isTownCenter,
-      ready: false,
-      summary: '',
-      href: null,
-      note: '暂时无法核对工具条件。',
-    };
-  } else if (!trees) {
-    construction = {
-      isFishTrap: false,
-      needsTcChoice: isTownCenter,
-      ready: false,
-      summary: '',
-      href: null,
-      note: '正在核对施工条件…',
-    };
+    construction = constructionFail('额外一座需到城堡时代，库曼可在封建时代建造。重建条件待核。', { needsTcChoice: true });
+  } else if (treesError || !trees) {
+    construction = constructionFail(treesError ? '暂时无法核对工具条件。' : '正在核对施工条件…', { needsTcChoice: isTownCenter });
   } else {
-    const hasTownCenter = isTownCenter ? tcChoice === 'extra' : true;
     const config = {
       ...DEFAULT_CONSTRUCTION,
       buildingId: b.id,
       civ: effectiveCiv,
       age: effectiveAge,
-      hasTownCenter,
+      hasTownCenter: isTownCenter ? tcChoice === 'extra' : true,
       techs: [],
     };
     const res = calculateConstruction({ core, trees }, config);
     if (res.errors.length === 0) {
-      const tcLabel = isTownCenter
+      const summary = isTownCenter
         ? tcChoice === 'first'
           ? `首座 · 基准 ${res.baseTime ?? b.bt} 秒`
           : `额外一座 · ${AGE_ZH[effectiveAge] ?? effectiveAge} · 4 人对 1 人`
         : `${civZh} · ${AGE_ZH[effectiveAge] ?? effectiveAge} · 4 人对 1 人`;
-      construction = {
-        isFishTrap: false,
-        needsTcChoice: isTownCenter,
-        ready: true,
-        summary: tcLabel,
-        href: `/construction?${encodeConstruction(config)}`,
-        note: '',
-      };
+      construction = { isFishTrap: false, needsTcChoice: isTownCenter, ready: true, summary, href: `/construction?${encodeConstruction(config)}`, note: '' };
     } else {
-      construction = {
-        isFishTrap: false,
-        needsTcChoice: isTownCenter,
-        ready: false,
-        summary: '',
-        href: null,
-        note: res.errors[0] ?? '当前条件不可施工，请改选文明或时代。',
-      };
+      construction = constructionFail(res.errors[0] ?? '当前条件不可施工，请改选文明或时代。', { needsTcChoice: isTownCenter });
     }
   }
 
-  // 3. 建筑模拟器
   const simulatorHref = effectiveCiv
     ? `/building/${b.id}?civ=${encodeURIComponent(effectiveCiv)}&tab=sim&age=${Math.max(effectiveAge, minAge)}`
     : `/building/${b.id}?tab=sim`;
 
-  // 4. 攻城拆建筑
-  const ram = core.unitById[SIEGE_DEFAULT_UNIT_ID];
-  const siegeSupported = siegeBuildingEntryVerified(b, ram);
-  const siege: BuildingSiegeToolState = siegeSupported
-    ? effectiveCiv && effectiveAge >= minAge
-      ? {
-          supported: true,
-          href: `/siege?bldg=${b.id}&dciv=${encodeURIComponent(effectiveCiv)}&bage=${effectiveAge}`,
-          summary: `守方：${civZh} · ${AGE_ZH[effectiveAge] ?? effectiveAge}`,
-        }
-      : {
-          supported: true,
-          href: `/siege?bldg=${b.id}`,
-          summary: '默认攻城锤基准（可不选文明）',
-        }
-    : { supported: false, href: null, summary: '' };
+  const siegeSupported = siegeBuildingEntryVerified(b, core.unitById[SIEGE_DEFAULT_UNIT_ID]);
+  const siege: BuildingSiegeToolState = !siegeSupported
+    ? { supported: false, href: null, summary: '' }
+    : effectiveCiv && effectiveAge >= minAge
+      ? { supported: true, href: `/siege?bldg=${b.id}&dciv=${encodeURIComponent(effectiveCiv)}&bage=${effectiveAge}`, summary: `守方：${civZh} · ${AGE_ZH[effectiveAge] ?? effectiveAge}` }
+      : { supported: true, href: `/siege?bldg=${b.id}`, summary: '默认攻城锤基准（可不选文明）' };
 
-  // 5. 驻军回血
   let healing: BuildingHealingToolState = {
     supported: supportsHealing,
     ready: false,
@@ -278,28 +196,12 @@ export function evaluateBuildingPreviewTools(input: BuildingPreviewToolsInput): 
         note: '',
       };
     } else {
-      healing = {
-        supported: true,
-        ready: false,
-        summary: '',
-        href: null,
-        note: '当前文明暂无可核实的驻军回血目标。',
-      };
+      healing = { supported: true, ready: false, summary: '', href: null, note: '当前文明暂无可核实的驻军回血目标。' };
     }
   }
 
   return {
-    effectiveCiv,
-    civLocked,
-    civBadge,
-    effectiveAge,
-    minAge,
-    guidanceNote,
-    productionRoster,
-    researchRoster,
-    construction,
-    simulatorHref,
-    siege,
-    healing,
+    effectiveCiv, civLocked, civBadge, effectiveAge, minAge, guidanceNote,
+    productionRoster, researchRoster, construction, simulatorHref, siege, healing,
   };
 }

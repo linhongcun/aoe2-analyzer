@@ -1,5 +1,5 @@
 import { civByEn, type Core } from '../../../data';
-import { DLCS, dlcMatch } from '../../../domain/dlc';
+import { dlcMatch } from '../../../domain/dlc';
 import { collapse, type Families } from '../../../domain/family';
 import { CUMAN_MERCENARY_KIPCHAK_ID } from '../../../domain/gameIds';
 import { AGE_ZH } from '../../../domain/ratings';
@@ -9,6 +9,16 @@ import { sortUnitFamilies } from '../../../domain/unitOrder';
 import { UNIT_ROLE_ZH, unitRoles, type UnitRole } from '../../../domain/unitRoles';
 import { catalogueTrainingUnit } from '../../../domain/unitTrainingSites';
 import type { EntitySortOption } from '../../../shared/ui/EntityCatalogParts';
+import {
+  VALID_CATALOG_AGES,
+  finiteNumberOrNull,
+  isValidDlcIndex,
+  readEntityCatalogQuery,
+  sortByNullableNumber,
+  writeEntityCatalogQuery,
+  type CatalogFieldSpec,
+  type CatalogInvalidParam,
+} from '../../../shared/utils/entityPreviewShared';
 import { projectUnitDisplayAges } from '../displayAge';
 
 export type UnitSort = 'default' | 'hp' | 'cost';
@@ -51,11 +61,7 @@ export interface UnitCatalogQuery {
   sort: UnitSort;
 }
 
-export interface RawInvalidParam {
-  key: 'q' | 'civ' | 'role' | 'age' | 'type' | 'dlc';
-  dimLabel: string;
-  label: string;
-}
+export type RawInvalidParam = CatalogInvalidParam<'q' | 'civ' | 'role' | 'age' | 'type' | 'dlc'>;
 
 export interface ParsedUnitCatalogQuery {
   query: UnitCatalogQuery;
@@ -64,85 +70,51 @@ export interface ParsedUnitCatalogQuery {
   hasInvalidFilters: boolean;
 }
 
-const VALID_AGES = new Set(['1', '2', '3', '4']);
 const VALID_TYPES = new Set(['UniqueUnit', 'Unit', 'UnitUpgrade', 'RegionalUnit']);
 const VALID_ROLES = new Set<string>(Object.keys(UNIT_ROLE_ZH));
 const VALID_SORTS = new Set<string>(['hp', 'cost']);
 
-function isValidDlc(raw: string): boolean {
-  if (raw === 'none') return true;
-  if (!/^\d+$/.test(raw)) return false;
-  const idx = Number(raw);
-  return Number.isInteger(idx) && idx >= 0 && idx < DLCS.length;
-}
+const UNIT_FIELDS: readonly CatalogFieldSpec<RawInvalidParam['key']>[] = [
+  { key: 'q', dimLabel: '搜索' },
+  { key: 'civ', dimLabel: '可用文明', validate: (val) => Boolean(civByEn(val)) },
+  { key: 'role', dimLabel: '兵种', validate: (val) => VALID_ROLES.has(val) },
+  { key: 'age', dimLabel: '时代', validate: (val) => VALID_CATALOG_AGES.has(val) },
+  { key: 'type', dimLabel: '归属', validate: (val) => VALID_TYPES.has(val) },
+  { key: 'dlc', dimLabel: '资料片', validate: (val) => isValidDlcIndex(val) },
+];
 
 export function readUnitCatalogQuery(params: URLSearchParams): ParsedUnitCatalogQuery {
-  const invalidParams: RawInvalidParam[] = [];
-  const readSingle = (
-    key: RawInvalidParam['key'],
-    dimLabel: string,
-    validate?: (val: string) => boolean,
-  ): string => {
-    const all = params.getAll(key);
-    if (all.length === 0) return '';
-    if (all.length > 1) {
-      invalidParams.push({ key, dimLabel, label: `${dimLabel}重复 · ${all.join('、')}` });
-      return '';
-    }
-    const raw = all[0] ?? '';
-    if (!raw) return '';
-    if (validate && !validate(raw)) {
-      invalidParams.push({ key, dimLabel, label: `${dimLabel}无效 · ${raw}` });
-      return '';
-    }
-    return raw;
-  };
-
-  const q = readSingle('q', '搜索');
-  const civ = readSingle('civ', '可用文明', (val) => Boolean(civByEn(val)));
-  const role = readSingle('role', '兵种', (val) => VALID_ROLES.has(val)) as UnitRole | '';
-  const age = readSingle('age', '时代', (val) => VALID_AGES.has(val));
-  const type = readSingle('type', '归属', (val) => VALID_TYPES.has(val));
-  const dlc = readSingle('dlc', '资料片', isValidDlc);
-
-  const sortValues = params.getAll('sort');
-  let sort: UnitSort = 'default';
-  let sortInvalid = false;
-  if (sortValues.length > 1) {
-    sortInvalid = true;
-  } else if (sortValues.length === 1 && sortValues[0]) {
-    if (VALID_SORTS.has(sortValues[0])) sort = sortValues[0] as UnitSort;
-    else sortInvalid = true;
-  }
-
+  const { values, sort, invalidParams, sortInvalid, hasInvalidFilters } =
+    readEntityCatalogQuery<RawInvalidParam['key'], UnitSort>(params, UNIT_FIELDS, VALID_SORTS);
   return {
-    query: { q, civ, role, age, type, dlc, sort },
+    query: {
+      q: values.q,
+      civ: values.civ,
+      role: values.role as UnitRole | '',
+      age: values.age,
+      type: values.type,
+      dlc: values.dlc,
+      sort,
+    },
     invalidParams,
     sortInvalid,
-    hasInvalidFilters: invalidParams.length > 0,
+    hasInvalidFilters,
   };
 }
 
 export function writeUnitCatalogQuery(query: UnitCatalogQuery, preserveInvalid?: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
-  const q = query.q.trim();
-  if (q) next.set('q', q);
-  if (query.civ) next.set('civ', query.civ);
-  if (query.role) next.set('role', query.role);
-  if (query.age) next.set('age', query.age);
-  if (query.type) next.set('type', query.type);
-  if (query.dlc) next.set('dlc', query.dlc);
-  if (query.sort !== 'default') next.set('sort', query.sort);
-  if (preserveInvalid) {
-    for (const key of ['q', 'civ', 'role', 'age', 'type', 'dlc'] as const) {
-      if (next.has(key)) continue;
-      const vals = preserveInvalid.getAll(key);
-      if (vals.length > 1) {
-        for (const v of vals) next.append(key, v);
-      }
-    }
-  }
-  return next;
+  return writeEntityCatalogQuery(
+    [
+      ['q', query.q],
+      ['civ', query.civ],
+      ['role', query.role],
+      ['age', query.age],
+      ['type', query.type],
+      ['dlc', query.dlc],
+    ],
+    query.sort,
+    preserveInvalid,
+  );
 }
 
 export type UnitCostSortInfo =
@@ -158,17 +130,13 @@ export function unitBatchCostInfo(u: Pick<Unit, 'id' | 'cost'>): UnitCostSortInf
   const cost = u.cost as Cost | null | undefined;
   if (!cost || typeof cost !== 'object') return { kind: 'missing', total: null };
   let sum = 0;
-  let hasAnyKey = false;
   for (const key of COST_KEYS) {
     if (cost[key] === undefined) continue;
-    hasAnyKey = true;
     const val = cost[key]!;
     if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) return { kind: 'missing', total: null };
     sum += val;
   }
-  if (!hasAnyKey) return { kind: 'zero', total: 0 };
-  if (sum === 0) return { kind: 'zero', total: 0 };
-  return { kind: 'value', total: sum };
+  return sum === 0 ? { kind: 'zero', total: 0 } : { kind: 'value', total: sum };
 }
 
 export interface UnitTierEntry {
@@ -198,55 +166,26 @@ function tierExclusionReasons(u: Unit, filters: UnitFilters): string[] {
   return reasons;
 }
 
-function buildFamilyTiers(
-  baseId: number,
-  group: readonly Unit[],
-  families: Families,
-  filters: UnitFilters,
-): UnitTierEntry[] {
+function makeTier(unit: Unit, tierKey: UnitTierEntry['tierKey'], label: string, filters: UnitFilters): UnitTierEntry {
+  const matched = unitMatches(unit, filters);
+  return { unit, tierKey, label, matched, excludedReasons: matched ? [] : tierExclusionReasons(unit, filters) };
+}
+
+function buildFamilyTiers(baseId: number, group: readonly Unit[], families: Families, filters: UnitFilters): UnitTierEntry[] {
   const tiers: UnitTierEntry[] = [];
   const normalCandidates = group.filter((x) => !families.baseOf[x.id]);
   const preferredNormalId = catalogueTrainingUnit(baseId);
   const normal = normalCandidates.find((x) => x.id === preferredNormalId) ?? normalCandidates[0];
-  if (normal) {
-    const matched = unitMatches(normal, filters);
-    tiers.push({
-      unit: normal,
-      tierKey: 'normal',
-      label: '普通',
-      matched,
-      excludedReasons: matched ? [] : tierExclusionReasons(normal, filters),
-    });
-  }
+  if (normal) tiers.push(makeTier(normal, 'normal', '普通', filters));
 
   const eliteCandidates = group.filter((x) => Boolean(families.baseOf[x.id]) && x.id !== CUMAN_MERCENARY_KIPCHAK_ID);
   const canonicalElite = families.eliteOf[baseId];
   const preferredEliteId = canonicalElite ? catalogueTrainingUnit(canonicalElite.id) : undefined;
-  const elite =
-    (preferredEliteId !== undefined ? eliteCandidates.find((x) => x.id === preferredEliteId) : undefined) ??
-    eliteCandidates[0];
-  if (elite) {
-    const matched = unitMatches(elite, filters);
-    tiers.push({
-      unit: elite,
-      tierKey: 'elite',
-      label: '精锐',
-      matched,
-      excludedReasons: matched ? [] : tierExclusionReasons(elite, filters),
-    });
-  }
+  const elite = (preferredEliteId !== undefined ? eliteCandidates.find((x) => x.id === preferredEliteId) : undefined) ?? eliteCandidates[0];
+  if (elite) tiers.push(makeTier(elite, 'elite', '精锐', filters));
 
   const summon = group.find((x) => x.id === CUMAN_MERCENARY_KIPCHAK_ID);
-  if (summon) {
-    const matched = unitMatches(summon, filters);
-    tiers.push({
-      unit: summon,
-      tierKey: 'summon',
-      label: '雇佣召唤',
-      matched,
-      excludedReasons: matched ? [] : tierExclusionReasons(summon, filters),
-    });
-  }
+  if (summon) tiers.push(makeTier(summon, 'summon', '雇佣召唤', filters));
 
   return tiers;
 }
@@ -275,46 +214,23 @@ export function buildUnitCatalog(
   }
 
   const filtered = filterUnitFamilies(projected, core.fam, filters, catalogueTrainingUnit);
-  const defaultOrdered = sortUnitFamilies(filtered, { civ: query.civ });
-
-  const entries: UnitCatalogEntry[] = defaultOrdered.map((fe) => {
+  const entries: UnitCatalogEntry[] = sortUnitFamilies(filtered, { civ: query.civ }).map((fe) => {
     const base = core.fam.baseOf[fe.u.id] ?? fe.u;
-    const familyKey = core.fam.baseOf[fe.u.id]?.en ?? fe.u.en;
-    const group = groupsByEn.get(familyKey) ?? [fe.u];
+    const group = groupsByEn.get(base.en) ?? [fe.u];
     const tiers = buildFamilyTiers(base.id, group, core.fam, filters);
-    const matchedTiers = tiers.filter((item) => item.matched);
     return {
       familyId: String(base.id),
       u: fe.u,
       ...(fe.elite ? { elite: fe.elite } : {}),
       tiers,
-      matchedTiers,
+      matchedTiers: tiers.filter((item) => item.matched),
     };
   });
 
   if (query.sort === 'default') return { total, items: entries };
-
-  const sorted = entries
-    .map((entry, idx) => ({ entry, idx }))
-    .sort((a, b) => {
-      if (query.sort === 'hp') {
-        const hpA = typeof a.entry.u.hp === 'number' && Number.isFinite(a.entry.u.hp) ? a.entry.u.hp : null;
-        const hpB = typeof b.entry.u.hp === 'number' && Number.isFinite(b.entry.u.hp) ? b.entry.u.hp : null;
-        if (hpA === null && hpB === null) return a.idx - b.idx;
-        if (hpA === null) return 1;
-        if (hpB === null) return -1;
-        if (hpA !== hpB) return hpB - hpA;
-        return a.idx - b.idx;
-      }
-      const cA = unitBatchCostInfo(a.entry.u).total;
-      const cB = unitBatchCostInfo(b.entry.u).total;
-      if (cA === null && cB === null) return a.idx - b.idx;
-      if (cA === null) return 1;
-      if (cB === null) return -1;
-      if (cA !== cB) return cA - cB;
-      return a.idx - b.idx;
-    })
-    .map((x) => x.entry);
-
-  return { total, items: sorted };
+  const items =
+    query.sort === 'hp'
+      ? sortByNullableNumber(entries, (e) => finiteNumberOrNull(e.u.hp), true)
+      : sortByNullableNumber(entries, (e) => unitBatchCostInfo(e.u).total, false);
+  return { total, items };
 }

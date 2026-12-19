@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  calculateProduction,
-  encodeProduction,
-  type ProductionConfig,
-  type ProductionContext,
-} from '../../domain/production';
+import { calculateProduction, encodeProduction, type ProductionConfig, type ProductionContext } from '../../domain/production';
 import type { RelicIncomeData } from '../../domain/relicIncome';
 import {
   cloneProductionConfig,
@@ -24,11 +19,7 @@ interface PendingManualEdit {
   prevCount: string;
 }
 
-export interface ProductionFieldJumpTarget {
-  id: string;
-  label: string;
-  inSupply?: boolean;
-}
+export interface ProductionFieldJumpTarget { id: string; label: string; inSupply?: boolean; }
 
 let rowKeySeq = 0;
 const nextRowKey = () => `prod-row-${++rowKeySeq}`;
@@ -43,28 +34,16 @@ function focusElementSafely(el: HTMLElement | null) {
 
 function resolveControlElement(index: number, control: ProductionControlKind): HTMLElement | null {
   if (control === 'add') return document.getElementById('production-add-row');
-  if (control === 'unit') return document.getElementById(`production-unit-${index}`);
-  if (control === 'building') return document.getElementById(`production-building-${index}`);
+  if (control === 'unit' || control === 'building') return document.getElementById(`production-${control}-${index}`);
   const input = document.getElementById(`production-count-${index}`);
   if (control === 'count-input') return input;
-  const stepper = input?.closest('.qty-stepper');
-  const buttons = stepper?.querySelectorAll<HTMLButtonElement>('.qty-stepper-btn');
+  const buttons = input?.closest('.qty-stepper')?.querySelectorAll<HTMLButtonElement>('.qty-stepper-btn');
   const btn = control === 'count-dec' ? buttons?.[0] : buttons?.[1];
-  if (btn && !btn.disabled) return btn;
-  return input;
+  return btn && !btn.disabled ? btn : input;
 }
 
 export function useProductionStepHistory({
-  ctx,
-  config,
-  locationSearch,
-  locationKey,
-  navigationType,
-  linkErrors,
-  relicData,
-  relicBlocked,
-  onRestoreUndo,
-  onExpandSupply,
+  ctx, config, locationSearch, locationKey, navigationType, linkErrors, relicData, relicBlocked, onRestoreUndo, onExpandSupply,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -77,10 +56,7 @@ export function useProductionStepHistory({
   onRestoreUndo: (prevConfig: ProductionConfig, prevSearch: string) => void;
   onExpandSupply: () => void;
 }) {
-  const [rowKeysState, setRowKeysState] = useState<{ search: string; keys: string[] }>(() => ({
-    search: locationSearch,
-    keys: makeFreshRowKeys(config.rows.length),
-  }));
+  const [rowKeysState, setRowKeysState] = useState(() => ({ search: locationSearch, keys: makeFreshRowKeys(config.rows.length) }));
   const [lastStep, setLastStep] = useState<ProductionStepRecord | null>(null);
   const [typingSearch, setTypingSearch] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -90,19 +66,9 @@ export function useProductionStepHistory({
   const controlledSearchRef = useRef<string | null>(null);
   const pendingManualRef = useRef<PendingManualEdit | null>(null);
   const prevNavRef = useRef({ key: locationKey, search: locationSearch });
-  const latestConfigRef = useRef(config);
-  const latestSearchRef = useRef(locationSearch);
-  const latestLinkErrorsRef = useRef(linkErrors);
-  const latestRelicDataRef = useRef(relicData);
-  const latestRelicBlockedRef = useRef(relicBlocked);
+  const latestRef = useRef({ config, search: locationSearch, linkErrors, relicData, relicBlocked });
 
-  useEffect(() => {
-    latestConfigRef.current = config;
-    latestSearchRef.current = locationSearch;
-    latestLinkErrorsRef.current = linkErrors;
-    latestRelicDataRef.current = relicData;
-    latestRelicBlockedRef.current = relicBlocked;
-  });
+  useEffect(() => { latestRef.current = { config, search: locationSearch, linkErrors, relicData, relicBlocked }; });
 
   useEffect(() => {
     if (prevNavRef.current.key === locationKey && prevNavRef.current.search === locationSearch) return;
@@ -114,7 +80,7 @@ export function useProductionStepHistory({
       lastEditTargetRef.current = null;
       setTypingSearch(null);
       setLastStep(null);
-      setRowKeysState({ search: locationSearch, keys: makeFreshRowKeys(latestConfigRef.current.rows.length) });
+      setRowKeysState({ search: locationSearch, keys: makeFreshRowKeys(latestRef.current.config.rows.length) });
     }
   }, [locationKey, locationSearch, navigationType]);
 
@@ -124,160 +90,90 @@ export function useProductionStepHistory({
     setAnnouncement(text);
   }, []);
 
-  const effectiveRowKeys = useMemo(() => {
-    if (rowKeysState.keys.length === config.rows.length) return rowKeysState.keys;
-    return config.rows.map((_, i) => `prod-fallback-${i}`);
-  }, [rowKeysState.keys, config.rows]);
-
-  const markControlledSearch = useCallback((search: string) => {
-    controlledSearchRef.current = search;
-  }, []);
+  const effectiveRowKeys = useMemo(
+    () => (rowKeysState.keys.length === config.rows.length ? rowKeysState.keys : config.rows.map((_, i) => `prod-fallback-${i}`)),
+    [rowKeysState.keys, config.rows],
+  );
+  const markControlledSearch = useCallback((search: string) => { controlledSearchRef.current = search; }, []);
 
   const clearHistory = useCallback((nextSearch?: string, nextRowCount?: number) => {
     pendingManualRef.current = null;
     setTypingSearch(null);
     setLastStep(null);
-    if (nextRowCount !== undefined) {
-      setRowKeysState({ search: nextSearch ?? latestSearchRef.current, keys: makeFreshRowKeys(nextRowCount) });
-    }
+    if (nextRowCount !== undefined) setRowKeysState({ search: nextSearch ?? latestRef.current.search, keys: makeFreshRowKeys(nextRowCount) });
   }, []);
 
-  const recordFocusTarget = useCallback(
-    (rowIndex: number, control: ProductionControlKind, keysSnapshot?: string[]) => {
-      const keys = keysSnapshot ?? effectiveRowKeys;
-      lastEditTargetRef.current = {
-        rowKey: keys[rowIndex] ?? null,
-        rowIndex,
-        control,
+  const recordFocusTarget = useCallback((rowIndex: number, control: ProductionControlKind, keysSnapshot?: string[]) => {
+    const keys = keysSnapshot ?? effectiveRowKeys;
+    lastEditTargetRef.current = { rowKey: keys[rowIndex] ?? null, rowIndex, control };
+  }, [effectiveRowKeys]);
+
+  const recordStepIfValid = useCallback((record: ProductionStepRecord, prevConfig: ProductionConfig, nextConfig: ProductionConfig) => {
+    const { linkErrors: le, relicBlocked: rb, relicData: rd } = latestRef.current;
+    const valid = (c: ProductionConfig) => le.length === 0 && !rb && calculateProduction(ctx, c, { relicData: rd }).errors.length === 0;
+    if (valid(prevConfig) && valid(nextConfig)) {
+      setLastStep(record);
+      const diff = computeProductionStepDiff(ctx, record, nextConfig, rd, rb);
+      if (diff) emitAnnouncement(diff.announcement);
+    } else {
+      setLastStep(null);
+    }
+  }, [ctx, emitAnnouncement]);
+
+  const commitRowStep = useCallback((args: {
+    kind: ProductionStepKind; rowIndex: number; prevConfig: ProductionConfig; nextConfig: ProductionConfig;
+    nextRowKeys: string[]; focusAfterUndo: ProductionFocusTarget; nextEditTarget: ProductionFocusTarget;
+  }) => {
+    const { kind, rowIndex, prevConfig, nextConfig, nextRowKeys, focusAfterUndo, nextEditTarget } = args;
+    const nextSearch = '?' + encodeProduction(nextConfig);
+    markControlledSearch(nextSearch);
+    pendingManualRef.current = null;
+    setTypingSearch(null);
+    setRowKeysState({ search: nextSearch, keys: nextRowKeys });
+    lastEditTargetRef.current = nextEditTarget;
+    recordStepIfValid({
+      kind, rowIndex, rowKey: nextRowKeys[rowIndex] ?? effectiveRowKeys[rowIndex] ?? null,
+      prevSearch: latestRef.current.search, prevConfig: cloneProductionConfig(prevConfig), prevRowKeys: [...effectiveRowKeys],
+      afterSearch: nextSearch, afterConfig: cloneProductionConfig(nextConfig), focusAfterUndo,
+    }, prevConfig, nextConfig);
+  }, [effectiveRowKeys, markControlledSearch, recordStepIfValid]);
+
+  const startOrContinueManualCount = useCallback((rowIndex: number, nextConfig: ProductionConfig) => {
+    const nextSearch = '?' + encodeProduction(nextConfig);
+    markControlledSearch(nextSearch);
+    const rowKey = effectiveRowKeys[rowIndex] ?? `prod-row-${rowIndex}`;
+    lastEditTargetRef.current = { rowKey, rowIndex, control: 'count-input' };
+    if (!pendingManualRef.current || pendingManualRef.current.rowIndex !== rowIndex) {
+      pendingManualRef.current = {
+        rowIndex, rowKey, prevSearch: latestRef.current.search,
+        prevConfig: cloneProductionConfig(latestRef.current.config), prevRowKeys: [...effectiveRowKeys],
+        prevCount: latestRef.current.config.rows[rowIndex]?.count ?? '',
       };
-    },
-    [effectiveRowKeys],
-  );
+    }
+    setTypingSearch(nextSearch);
+  }, [effectiveRowKeys, markControlledSearch]);
 
-  const isConfigValidForStep = useCallback(
-    (candidate: ProductionConfig) => {
-      if (latestLinkErrorsRef.current.length > 0 || latestRelicBlockedRef.current) return false;
-      const calc = calculateProduction(ctx, candidate, { relicData: latestRelicDataRef.current });
-      return calc.errors.length === 0;
-    },
-    [ctx],
-  );
-
-  const recordStepIfValid = useCallback(
-    (record: ProductionStepRecord, prevConfig: ProductionConfig, nextConfig: ProductionConfig) => {
-      if (isConfigValidForStep(prevConfig) && isConfigValidForStep(nextConfig)) {
-        setLastStep(record);
-        const diff = computeProductionStepDiff(ctx, record, nextConfig, latestRelicDataRef.current, latestRelicBlockedRef.current);
-        if (diff) emitAnnouncement(diff.announcement);
-      } else {
-        setLastStep(null);
-      }
-    },
-    [ctx, emitAnnouncement, isConfigValidForStep],
-  );
-
-  const commitRowStep = useCallback(
-    ({
-      kind,
-      rowIndex,
-      prevConfig,
-      nextConfig,
-      nextRowKeys,
-      focusAfterUndo,
-      nextEditTarget,
-    }: {
-      kind: ProductionStepKind;
-      rowIndex: number;
-      prevConfig: ProductionConfig;
-      nextConfig: ProductionConfig;
-      nextRowKeys: string[];
-      focusAfterUndo: ProductionFocusTarget;
-      nextEditTarget: ProductionFocusTarget;
-    }) => {
-      const nextSearch = '?' + encodeProduction(nextConfig);
-      markControlledSearch(nextSearch);
-      pendingManualRef.current = null;
-      setTypingSearch(null);
-      setRowKeysState({ search: nextSearch, keys: nextRowKeys });
-      lastEditTargetRef.current = nextEditTarget;
-      recordStepIfValid(
-        {
-          kind,
-          rowIndex,
-          rowKey: nextRowKeys[rowIndex] ?? effectiveRowKeys[rowIndex] ?? null,
-          prevSearch: latestSearchRef.current,
-          prevConfig: cloneProductionConfig(prevConfig),
-          prevRowKeys: [...effectiveRowKeys],
-          afterSearch: nextSearch,
-          afterConfig: cloneProductionConfig(nextConfig),
-          focusAfterUndo,
-        },
-        prevConfig,
-        nextConfig,
-      );
-    },
-    [effectiveRowKeys, markControlledSearch, recordStepIfValid],
-  );
-
-  const startOrContinueManualCount = useCallback(
-    (rowIndex: number, nextConfig: ProductionConfig) => {
-      const nextSearch = '?' + encodeProduction(nextConfig);
-      markControlledSearch(nextSearch);
-      const rowKey = effectiveRowKeys[rowIndex] ?? `prod-row-${rowIndex}`;
-      lastEditTargetRef.current = { rowKey, rowIndex, control: 'count-input' };
-      if (!pendingManualRef.current || pendingManualRef.current.rowIndex !== rowIndex) {
-        pendingManualRef.current = {
-          rowIndex,
-          rowKey,
-          prevSearch: latestSearchRef.current,
-          prevConfig: cloneProductionConfig(latestConfigRef.current),
-          prevRowKeys: [...effectiveRowKeys],
-          prevCount: latestConfigRef.current.rows[rowIndex]?.count ?? '',
-        };
-      }
-      setTypingSearch(nextSearch);
-    },
-    [effectiveRowKeys, markControlledSearch],
-  );
-
-  const commitManualCount = useCallback(
-    (rowIndex: number) => {
-      const pending = pendingManualRef.current;
-      if (!pending || pending.rowIndex !== rowIndex) return;
-      pendingManualRef.current = null;
-      setTypingSearch(null);
-      const current = latestConfigRef.current;
-      if ((current.rows[rowIndex]?.count ?? '') === pending.prevCount) return;
-      recordStepIfValid(
-        {
-          kind: 'count',
-          rowIndex,
-          rowKey: pending.rowKey,
-          prevSearch: pending.prevSearch,
-          prevConfig: pending.prevConfig,
-          prevRowKeys: pending.prevRowKeys,
-          afterSearch: latestSearchRef.current,
-          afterConfig: cloneProductionConfig(current),
-          focusAfterUndo: { rowKey: pending.rowKey, rowIndex, control: 'count-input' },
-        },
-        pending.prevConfig,
-        current,
-      );
-    },
-    [recordStepIfValid],
-  );
+  const commitManualCount = useCallback((rowIndex: number) => {
+    const pending = pendingManualRef.current;
+    if (!pending || pending.rowIndex !== rowIndex) return;
+    pendingManualRef.current = null;
+    setTypingSearch(null);
+    const current = latestRef.current.config;
+    if ((current.rows[rowIndex]?.count ?? '') === pending.prevCount) return;
+    recordStepIfValid({
+      kind: 'count', rowIndex, rowKey: pending.rowKey, prevSearch: pending.prevSearch, prevConfig: pending.prevConfig,
+      prevRowKeys: pending.prevRowKeys, afterSearch: latestRef.current.search, afterConfig: cloneProductionConfig(current),
+      focusAfterUndo: { rowKey: pending.rowKey, rowIndex, control: 'count-input' },
+    }, pending.prevConfig, current);
+  }, [recordStepIfValid]);
 
   const nextKeyForAdd = useCallback(() => [...effectiveRowKeys, nextRowKey()], [effectiveRowKeys]);
+  const keysAfterDelete = useCallback((index: number) => effectiveRowKeys.filter((_, i) => i !== index), [effectiveRowKeys]);
 
-  const keysAfterDelete = useCallback(
-    (index: number) => effectiveRowKeys.filter((_, i) => i !== index),
-    [effectiveRowKeys],
+  const stepDiff = useMemo(
+    () => (typingSearch !== null || linkErrors.length > 0 ? null : computeProductionStepDiff(ctx, lastStep, config, relicData, relicBlocked)),
+    [ctx, lastStep, config, relicData, relicBlocked, typingSearch, linkErrors.length],
   );
-
-  const stepDiff = useMemo(() => {
-    if (typingSearch !== null || linkErrors.length > 0) return null;
-    return computeProductionStepDiff(ctx, lastStep, config, relicData, relicBlocked);
-  }, [ctx, lastStep, config, relicData, relicBlocked, typingSearch, linkErrors.length]);
 
   const undo = useCallback(() => {
     if (!lastStep) return;
@@ -290,73 +186,32 @@ export function useProductionStepHistory({
     lastEditTargetRef.current = record.focusAfterUndo;
     onRestoreUndo(record.prevConfig, record.prevSearch);
     emitAnnouncement('已撤销上一步。');
-
-    const targetIndex =
-      record.focusAfterUndo.rowKey !== null
-        ? Math.max(0, record.prevRowKeys.indexOf(record.focusAfterUndo.rowKey))
-        : record.focusAfterUndo.rowIndex;
-    requestAnimationFrame(() => {
-      const el = resolveControlElement(targetIndex, record.focusAfterUndo.control) ?? document.getElementById('production-add-row');
-      focusElementSafely(el);
-    });
+    const targetIndex = record.focusAfterUndo.rowKey !== null ? Math.max(0, record.prevRowKeys.indexOf(record.focusAfterUndo.rowKey)) : record.focusAfterUndo.rowIndex;
+    requestAnimationFrame(() => focusElementSafely(resolveControlElement(targetIndex, record.focusAfterUndo.control) ?? document.getElementById('production-add-row')));
   }, [emitAnnouncement, lastStep, markControlledSearch, onRestoreUndo]);
 
-  const focusFieldTarget = useCallback(
-    (target: ProductionFieldJumpTarget) => {
-      if (target.inSupply) onExpandSupply();
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          focusElementSafely(document.getElementById(target.id));
-        });
-      });
-    },
-    [onExpandSupply],
-  );
+  const focusFieldTarget = useCallback((target: ProductionFieldJumpTarget) => {
+    if (target.inSupply) onExpandSupply();
+    requestAnimationFrame(() => requestAnimationFrame(() => focusElementSafely(document.getElementById(target.id))));
+  }, [onExpandSupply]);
 
-  const focusReturnEdit = useCallback(
-    (errorTargets: readonly ProductionFieldJumpTarget[]) => {
-      if (errorTargets.length > 0) {
-        focusFieldTarget(errorTargets[0]!);
-        return;
-      }
-      if (config.rows.length === 0) {
-        focusElementSafely(document.getElementById('production-add-row'));
-        return;
-      }
-      const saved = lastEditTargetRef.current;
-      let targetIdx = 0;
-      let control: ProductionControlKind = 'count-input';
-      if (saved) {
-        const byKey = saved.rowKey ? effectiveRowKeys.indexOf(saved.rowKey) : -1;
-        if (byKey >= 0) {
-          targetIdx = byKey;
-          control = saved.control;
-        } else {
-          targetIdx = Math.min(Math.max(0, saved.rowIndex), config.rows.length - 1);
-          control = 'unit';
-        }
-      }
-      const el = resolveControlElement(targetIdx, control) ?? document.getElementById('production-count-0') ?? document.getElementById('production-add-row');
-      focusElementSafely(el);
-    },
-    [config.rows.length, effectiveRowKeys, focusFieldTarget],
-  );
+  const focusReturnEdit = useCallback((errorTargets: readonly ProductionFieldJumpTarget[]) => {
+    if (errorTargets.length > 0) { focusFieldTarget(errorTargets[0]!); return; }
+    if (config.rows.length === 0) { focusElementSafely(document.getElementById('production-add-row')); return; }
+    const saved = lastEditTargetRef.current;
+    let targetIdx = 0;
+    let control: ProductionControlKind = 'count-input';
+    if (saved) {
+      const byKey = saved.rowKey ? effectiveRowKeys.indexOf(saved.rowKey) : -1;
+      if (byKey >= 0) { targetIdx = byKey; control = saved.control; }
+      else { targetIdx = Math.min(Math.max(0, saved.rowIndex), config.rows.length - 1); control = 'unit'; }
+    }
+    focusElementSafely(resolveControlElement(targetIdx, control) ?? document.getElementById('production-count-0') ?? document.getElementById('production-add-row'));
+  }, [config.rows.length, effectiveRowKeys, focusFieldTarget]);
 
   return {
-    rowKeys: effectiveRowKeys,
-    stepDiff,
-    announcement,
-    emitAnnouncement,
-    markControlledSearch,
-    clearHistory,
-    recordFocusTarget,
-    commitRowStep,
-    startOrContinueManualCount,
-    commitManualCount,
-    nextKeyForAdd,
-    keysAfterDelete,
-    undo,
-    focusFieldTarget,
-    focusReturnEdit,
+    rowKeys: effectiveRowKeys, stepDiff, announcement, emitAnnouncement, markControlledSearch, clearHistory,
+    recordFocusTarget, commitRowStep, startOrContinueManualCount, commitManualCount, nextKeyForAdd, keysAfterDelete,
+    undo, focusFieldTarget, focusReturnEdit,
   };
 }

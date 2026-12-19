@@ -1,7 +1,15 @@
 import { civByEn, type Core } from '../../../data';
-import { DLCS } from '../../../domain/dlc';
 import type { Tech } from '../../../domain/types';
 import type { EntitySortOption } from '../../../shared/ui/EntityCatalogParts';
+import {
+  VALID_CATALOG_AGES,
+  finiteNumberOrNull,
+  isValidDlcIndex,
+  readEntityCatalogQuery,
+  sortByNullableNumber,
+  writeEntityCatalogQuery,
+  type CatalogInvalidParam,
+} from '../../../shared/utils/entityPreviewShared';
 import { filterTechList, techBuildingOptions } from '../components/techQuery';
 
 export type TechSort = 'default' | 'time' | 'civs';
@@ -34,11 +42,7 @@ export interface TechCatalogQuery {
   sort: TechSort;
 }
 
-export interface TechInvalidParam {
-  key: 'q' | 'type' | 'age' | 'building' | 'release';
-  dimLabel: string;
-  label: string;
-}
+export type TechInvalidParam = CatalogInvalidParam<'q' | 'type' | 'age' | 'building' | 'release'>;
 
 export interface ParsedTechCatalogQuery {
   query: TechCatalogQuery;
@@ -48,88 +52,53 @@ export interface ParsedTechCatalogQuery {
 }
 
 const VALID_TYPES = new Set(['UniqueTech', 'Research', 'RegionalTech']);
-const VALID_AGES = new Set(['1', '2', '3', '4']);
 const VALID_SORTS = new Set(['time', 'civs']);
-
-function isValidRelease(raw: string): boolean {
-  if (raw === 'update' || raw === 'none') return true;
-  if (!/^\d+$/.test(raw)) return false;
-  const idx = Number(raw);
-  return Number.isInteger(idx) && idx >= 0 && idx < DLCS.length;
-}
 
 export function readTechCatalogQuery(
   params: URLSearchParams,
   validBuildingIds: ReadonlySet<number> | null,
 ): ParsedTechCatalogQuery {
-  const invalidParams: TechInvalidParam[] = [];
-  const readSingle = (
-    key: TechInvalidParam['key'],
-    dimLabel: string,
-    validate?: (val: string) => boolean,
-  ): string => {
-    const all = params.getAll(key);
-    if (all.length === 0) return '';
-    if (all.length > 1) {
-      invalidParams.push({ key, dimLabel, label: `${dimLabel}重复 · ${all.join('、')}` });
-      return '';
-    }
-    const raw = all[0] ?? '';
-    if (!raw) return '';
-    if (validate && !validate(raw)) {
-      invalidParams.push({ key, dimLabel, label: `${dimLabel}无效 · ${raw}` });
-      return '';
-    }
-    return raw;
-  };
-
-  const q = readSingle('q', '搜索');
-  const type = readSingle('type', '类别', (val) => VALID_TYPES.has(val));
-  const age = readSingle('age', '时代', (val) => VALID_AGES.has(val));
-  const building = readSingle('building', '主研究建筑', (val) => {
-    if (!/^\d+$/.test(val)) return false;
-    const id = Number(val);
-    if (!Number.isSafeInteger(id)) return false;
-    return validBuildingIds ? validBuildingIds.has(id) : true;
-  });
-  const release = readSingle('release', '首发版本', isValidRelease);
-
-  const sortVals = params.getAll('sort');
-  let sort: TechSort = 'default';
-  let sortInvalid = false;
-  if (sortVals.length > 1) sortInvalid = true;
-  else if (sortVals.length === 1 && sortVals[0]) {
-    if (VALID_SORTS.has(sortVals[0])) sort = sortVals[0] as TechSort;
-    else sortInvalid = true;
-  }
+  const { values, sort, invalidParams, sortInvalid, hasInvalidFilters } =
+    readEntityCatalogQuery<TechInvalidParam['key'], TechSort>(
+      params,
+      [
+        { key: 'q', dimLabel: '搜索' },
+        { key: 'type', dimLabel: '类别', validate: (val) => VALID_TYPES.has(val) },
+        { key: 'age', dimLabel: '时代', validate: (val) => VALID_CATALOG_AGES.has(val) },
+        {
+          key: 'building',
+          dimLabel: '主研究建筑',
+          validate: (val) => {
+            if (!/^\d+$/.test(val)) return false;
+            const id = Number(val);
+            return Number.isSafeInteger(id) && (validBuildingIds ? validBuildingIds.has(id) : true);
+          },
+        },
+        { key: 'release', dimLabel: '首发版本', validate: (val) => isValidDlcIndex(val, ['update']) },
+      ],
+      VALID_SORTS,
+    );
 
   return {
-    query: { q, type, age, building, release, sort },
+    query: { q: values.q, type: values.type, age: values.age, building: values.building, release: values.release, sort },
     invalidParams,
     sortInvalid,
-    hasInvalidFilters: invalidParams.length > 0,
+    hasInvalidFilters,
   };
 }
 
 export function writeTechCatalogQuery(query: TechCatalogQuery, preserveInvalid?: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
-  const q = query.q.trim();
-  if (q) next.set('q', q);
-  if (query.type) next.set('type', query.type);
-  if (query.age) next.set('age', query.age);
-  if (query.building) next.set('building', query.building);
-  if (query.release) next.set('release', query.release);
-  if (query.sort !== 'default') next.set('sort', query.sort);
-  if (preserveInvalid) {
-    for (const key of ['q', 'type', 'age', 'building', 'release'] as const) {
-      if (next.has(key)) continue;
-      const vals = preserveInvalid.getAll(key);
-      if (vals.length > 1) {
-        for (const v of vals) next.append(key, v);
-      }
-    }
-  }
-  return next;
+  return writeEntityCatalogQuery(
+    [
+      ['q', query.q],
+      ['type', query.type],
+      ['age', query.age],
+      ['building', query.building],
+      ['release', query.release],
+    ],
+    query.sort,
+    preserveInvalid,
+  );
 }
 
 export function techUniqueCivCount(t: Pick<Tech, 'civs'>): number {
@@ -155,25 +124,9 @@ export function buildTechCatalog(
   });
 
   if (query.sort === 'default') return { total, items: defaultOrdered, buildingIds };
-
-  const sorted = defaultOrdered
-    .map((tech, idx) => ({ tech, idx }))
-    .sort((a, b) => {
-      if (query.sort === 'time') {
-        const tA = typeof a.tech.rt === 'number' && Number.isFinite(a.tech.rt) && a.tech.rt >= 0 ? a.tech.rt : null;
-        const tB = typeof b.tech.rt === 'number' && Number.isFinite(b.tech.rt) && b.tech.rt >= 0 ? b.tech.rt : null;
-        if (tA === null && tB === null) return a.idx - b.idx;
-        if (tA === null) return 1;
-        if (tB === null) return -1;
-        if (tA !== tB) return tA - tB;
-        return a.idx - b.idx;
-      }
-      const cA = techUniqueCivCount(a.tech);
-      const cB = techUniqueCivCount(b.tech);
-      if (cA !== cB) return cB - cA;
-      return a.idx - b.idx;
-    })
-    .map((x) => x.tech);
-
-  return { total, items: sorted, buildingIds };
+  const items =
+    query.sort === 'time'
+      ? sortByNullableNumber(defaultOrdered, (t) => finiteNumberOrNull(t.rt, true), false)
+      : sortByNullableNumber(defaultOrdered, (t) => techUniqueCivCount(t), true);
+  return { total, items, buildingIds };
 }

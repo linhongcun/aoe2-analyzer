@@ -12,13 +12,12 @@ import {
   normalizeRoleForMatchSize,
   normalizeRoleForModel,
 } from '../../domain/mapSpatial';
-import { parseEnumParam } from '../../shared/utils/queryCodec';
+import { parseEnumParam } from '../../domain/shared/queryCodec';
 import { allowedPrimaryRoutesFor, defaultPrimaryRouteFor, normalizePrimaryRouteId, resolveRouteFamilyForModel } from './mapSpatialUi';
 import type { MapAnalysisState } from './mapWorkbenchContract';
 
 export const MAP_URL_CANONICAL_KEYS = ['map', 'size', 'role', 'route', 'seed', 'herd'] as const;
 export const MAP_ANALYSIS_CANONICAL_KEYS = ['size', 'role', 'route', 'seed', 'herd'] as const;
-
 export const DEFAULT_MAP_ANALYSIS_SIZE: MapMatchSize = '1v1';
 export const DEFAULT_MAP_ANALYSIS_SEED: DistanceTier = 'typical';
 export const DEFAULT_MAP_ANALYSIS_HERD: MapHerdPresetId = DEFAULT_MAP_HERD_PRESET_ID;
@@ -33,17 +32,10 @@ export type MapDetailTarget =
 export function resolveMapDetailTarget(params: URLSearchParams, knownIds: readonly string[]): MapDetailTarget {
   if (!params.has('map')) return { kind: 'catalog' };
   const rawValues = params.getAll('map');
-  if (rawValues.length > 1) {
-    return { kind: 'error', reason: 'conflict', rawMap: rawValues.join(',') };
-  }
+  if (rawValues.length > 1) return { kind: 'error', reason: 'conflict', rawMap: rawValues.join(',') };
   const raw = rawValues[0] ?? '';
-  if (raw.trim() === '') {
-    return { kind: 'error', reason: 'missing', rawMap: raw };
-  }
-  if (!knownIds.includes(raw)) {
-    return { kind: 'error', reason: 'unknown', rawMap: raw };
-  }
-  return { kind: 'valid', id: raw };
+  if (raw.trim() === '') return { kind: 'error', reason: 'missing', rawMap: raw };
+  return knownIds.includes(raw) ? { kind: 'valid', id: raw } : { kind: 'error', reason: 'unknown', rawMap: raw };
 }
 
 export interface ParseMapAnalysisOptions {
@@ -71,6 +63,11 @@ export interface ParsedMapAnalysisParams {
   readonly invalidFields: readonly string[];
 }
 
+function readSingleParam(params: URLSearchParams, key: string): { readonly count: number; readonly raw: string } {
+  const vals = params.getAll(key);
+  return { count: vals.length, raw: vals.length === 1 ? (vals[0]?.trim() ?? '') : '' };
+}
+
 function isEquivalentSecondaryRoute(
   rawRoute: string,
   normalized: MapSpatialRouteId | null,
@@ -80,97 +77,11 @@ function isEquivalentSecondaryRoute(
   model?: ReturnType<typeof getMapPhysicalModel>,
 ): boolean {
   if (!normalized || rawRoute === normalized) return true;
-  const allowed = allowedPrimaryRoutesFor(size, role, routeFamily, model);
-  if (allowed.includes(rawRoute as MapSpatialRouteId)) return true;
-  if (rawRoute.endsWith('_gate') && normalized === (`${rawRoute.slice(0, -5)}_wall` as MapSpatialRouteId)) return true;
-  if (rawRoute.endsWith('_relic_farthest') && normalized === (`${rawRoute.slice(0, -9)}_nearest` as MapSpatialRouteId)) return true;
-  return false;
-}
-
-export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseMapAnalysisOptions): ParsedMapAnalysisParams {
-  const invalidFields: string[] = [];
-  const rawMapId = options?.mapId?.trim() || params.get('map')?.trim() || '';
-  const defaultSize = options?.defaultSize ?? getDefaultMatchSizeForMap(rawMapId, options?.availableSizes);
-  const model = rawMapId ? (getMapPhysicalModel(rawMapId, defaultSize) ?? getMapPhysicalModel(rawMapId)) : undefined;
-  const isOpenMap = options?.isOpenMap ?? model?.topology.enclosedKind === 'open';
-
-  const sizeValues = params.getAll('size');
-  const rawSize = sizeValues.length === 1 ? (sizeValues[0]?.trim() ?? '') : '';
-  let size: MapMatchSize =
-    options?.availableSizes?.length && !options.availableSizes.includes(defaultSize) ? (options.availableSizes[0] ?? defaultSize) : defaultSize;
-
-  if (sizeValues.length > 1) {
-    invalidFields.push('人数');
-  } else if (sizeValues.length === 1 && rawSize !== '') {
-    if (isMapMatchSize(rawSize)) {
-      if (options?.availableSizes?.length && !options.availableSizes.includes(rawSize)) {
-        size = options.availableSizes.includes(defaultSize) ? defaultSize : (options.availableSizes[0] ?? defaultSize);
-        invalidFields.push('人数');
-      } else {
-        size = rawSize;
-      }
-    } else {
-      invalidFields.push('人数');
-    }
-  } else if (sizeValues.length === 1 && rawSize === '') {
-    invalidFields.push('人数');
-  }
-
-  const sizeModel = rawMapId ? getMapPhysicalModel(rawMapId, size) : undefined;
-  const enclosedKind = options?.enclosedKind ?? sizeModel?.topology.enclosedKind ?? model?.topology.enclosedKind;
-  const routeFamily = resolveRouteFamilyForModel(sizeModel ?? model, isOpenMap, enclosedKind);
-  const isNomadLayout = options?.isScatteredNomad ?? (sizeModel?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
-
-  const roleValues = params.getAll('role');
-  const rawRole = roleValues.length === 1 ? roleValues[0] : null;
-  const trimmedRole = rawRole?.trim() ?? '';
-  const role: MapPlayerRole = isNomadLayout
-    ? 'solo'
-    : sizeModel
-      ? normalizeRoleForModel(sizeModel, rawRole).role
-      : normalizeRoleForMatchSize(size, rawRole).role;
-
-  if (roleValues.length > 1) {
-    invalidFields.push('站位');
-  } else if (roleValues.length === 1) {
-    if (trimmedRole === '' || (isNomadLayout ? trimmedRole !== 'solo' : trimmedRole !== role)) {
-      invalidFields.push('站位');
-    }
-  }
-
-  const routeValues = params.getAll('route');
-  const rawRoute = routeValues.length === 1 ? (routeValues[0]?.trim() ?? '') : '';
-  const route = isNomadLayout ? null : normalizePrimaryRouteId(size, role, rawRoute || null, routeFamily, sizeModel);
-  if (routeValues.length > 1) {
-    invalidFields.push('路线');
-  } else if (routeValues.length === 1) {
-    if (rawRoute === '' || isNomadLayout || route === null || !isEquivalentSecondaryRoute(rawRoute, route, size, role, routeFamily, sizeModel)) {
-      invalidFields.push('路线');
-    }
-  }
-
-  const seedValues = params.getAll('seed');
-  const rawSeed = seedValues.length === 1 ? (seedValues[0]?.trim() ?? '') : '';
-  const seed = parseEnumParam<DistanceTier>(rawSeed || null, VALID_SEEDS, DEFAULT_MAP_ANALYSIS_SEED);
-  if (seedValues.length > 1 || (seedValues.length === 1 && !VALID_SEEDS.has(rawSeed))) {
-    invalidFields.push('距离档位');
-  }
-
-  const hasHerd = !isNomadLayout && hasHerdChoiceFor(rawMapId, defaultSize, options?.hasHerdChoice);
-  const herdValues = params.getAll('herd');
-  const rawHerd = herdValues.length === 1 ? (herdValues[0]?.trim() ?? '') : '';
-  const herd: MapHerdPresetId = hasHerd && isMapHerdPresetId(rawHerd) ? rawHerd : DEFAULT_MAP_ANALYSIS_HERD;
-  if (herdValues.length > 1) {
-    invalidFields.push('牲畜');
-  } else if (herdValues.length === 1) {
-    if (rawHerd === '' || !isMapHerdPresetId(rawHerd) || (!hasHerd && rawHerd !== DEFAULT_MAP_ANALYSIS_HERD)) {
-      invalidFields.push('牲畜');
-    }
-  }
-
-  const notices = invalidFields.length > 0 ? [`${invalidFields.join('、')}与当前地图或人数不符，已按有效条件显示。`] : [];
-
-  return { state: { size, role, route, seed, herd }, notices, invalidFields };
+  if (allowedPrimaryRoutesFor(size, role, routeFamily, model).includes(rawRoute as MapSpatialRouteId)) return true;
+  return (
+    (rawRoute.endsWith('_gate') && normalized === (`${rawRoute.slice(0, -5)}_wall` as MapSpatialRouteId)) ||
+    (rawRoute.endsWith('_relic_farthest') && normalized === (`${rawRoute.slice(0, -9)}_nearest` as MapSpatialRouteId))
+  );
 }
 
 function hasHerdChoiceFor(mapId: string, defaultSize: MapMatchSize, explicit?: boolean): boolean {
@@ -180,8 +91,63 @@ function hasHerdChoiceFor(mapId: string, defaultSize: MapMatchSize, explicit?: b
   return model ? hasMapHerdChoice(model) : false;
 }
 
+export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseMapAnalysisOptions): ParsedMapAnalysisParams {
+  const invalidFields: string[] = [];
+  const rawMapId = options?.mapId?.trim() || params.get('map')?.trim() || '';
+  const defaultSize = options?.defaultSize ?? getDefaultMatchSizeForMap(rawMapId, options?.availableSizes);
+  const model = rawMapId ? (getMapPhysicalModel(rawMapId, defaultSize) ?? getMapPhysicalModel(rawMapId)) : undefined;
+  const isOpenMap = options?.isOpenMap ?? model?.topology.enclosedKind === 'open';
+
+  const sizeP = readSingleParam(params, 'size');
+  const fallbackSize =
+    options?.availableSizes?.length && !options.availableSizes.includes(defaultSize) ? (options.availableSizes[0] ?? defaultSize) : defaultSize;
+  let size: MapMatchSize = fallbackSize;
+  if (sizeP.count > 1 || (sizeP.count === 1 && (!isMapMatchSize(sizeP.raw) || (options?.availableSizes?.length && !options.availableSizes.includes(sizeP.raw))))) {
+    invalidFields.push('人数');
+  } else if (sizeP.count === 1 && isMapMatchSize(sizeP.raw)) {
+    size = sizeP.raw;
+  }
+
+  const sizeModel = rawMapId ? getMapPhysicalModel(rawMapId, size) : undefined;
+  const enclosedKind = options?.enclosedKind ?? sizeModel?.topology.enclosedKind ?? model?.topology.enclosedKind;
+  const routeFamily = resolveRouteFamilyForModel(sizeModel ?? model, isOpenMap, enclosedKind);
+  const isNomadLayout = options?.isScatteredNomad ?? (sizeModel?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
+
+  const roleP = readSingleParam(params, 'role');
+  const role: MapPlayerRole = isNomadLayout
+    ? 'solo'
+    : sizeModel
+      ? normalizeRoleForModel(sizeModel, roleP.count === 1 ? roleP.raw : null).role
+      : normalizeRoleForMatchSize(size, roleP.count === 1 ? roleP.raw : null).role;
+  if (roleP.count > 1 || (roleP.count === 1 && (roleP.raw === '' || (isNomadLayout ? roleP.raw !== 'solo' : roleP.raw !== role)))) {
+    invalidFields.push('站位');
+  }
+
+  const routeP = readSingleParam(params, 'route');
+  const route = isNomadLayout ? null : normalizePrimaryRouteId(size, role, routeP.raw || null, routeFamily, sizeModel);
+  if (routeP.count > 1 || (routeP.count === 1 && (routeP.raw === '' || isNomadLayout || route === null || !isEquivalentSecondaryRoute(routeP.raw, route, size, role, routeFamily, sizeModel)))) {
+    invalidFields.push('路线');
+  }
+
+  const seedP = readSingleParam(params, 'seed');
+  const seed = parseEnumParam<DistanceTier>(seedP.raw || null, VALID_SEEDS, DEFAULT_MAP_ANALYSIS_SEED);
+  if (seedP.count > 1 || (seedP.count === 1 && !VALID_SEEDS.has(seedP.raw))) invalidFields.push('距离档位');
+
+  const hasHerd = !isNomadLayout && hasHerdChoiceFor(rawMapId, defaultSize, options?.hasHerdChoice);
+  const herdP = readSingleParam(params, 'herd');
+  const herd: MapHerdPresetId = hasHerd && isMapHerdPresetId(herdP.raw) ? herdP.raw : DEFAULT_MAP_ANALYSIS_HERD;
+  if (herdP.count > 1 || (herdP.count === 1 && (herdP.raw === '' || !isMapHerdPresetId(herdP.raw) || (!hasHerd && herdP.raw !== DEFAULT_MAP_ANALYSIS_HERD)))) {
+    invalidFields.push('牲畜');
+  }
+
+  return {
+    state: { size, role, route, seed, herd },
+    notices: invalidFields.length > 0 ? [`${invalidFields.join('、')}与当前地图或人数不符，已按有效条件显示。`] : [],
+    invalidFields,
+  };
+}
+
 export function serializeMapAnalysisParams(mapId: string, state: MapAnalysisState, options?: SerializeMapAnalysisOptions): URLSearchParams {
-  const enclosedKind = options?.enclosedKind ?? (options?.isOpenMap ? 'open' : undefined);
   return (
     serializeCanonicalMapDetailParams({
       mapId,
@@ -192,7 +158,7 @@ export function serializeMapAnalysisParams(mapId: string, state: MapAnalysisStat
       herd: state.herd,
       options: {
         defaultSize: options?.defaultSize,
-        enclosedKind,
+        enclosedKind: options?.enclosedKind ?? (options?.isOpenMap ? 'open' : undefined),
         isScatteredNomad: options?.isScatteredNomad,
         hasHerdChoice: options?.hasHerdChoice,
       },
@@ -214,16 +180,10 @@ export function computeSwitchSizeTransition(args: {
   readonly isScatteredNomad: boolean;
 }): SwitchSizeTransitionResult {
   const { mapId, current, nextSize, isOpenMap, isScatteredNomad } = args;
+  if (isScatteredNomad) return { nextState: { ...current, size: nextSize, role: 'solo', route: null }, notice: '' };
+
   const nextModel = getMapPhysicalModel(mapId, nextSize);
   const nextFamily = resolveRouteFamilyForModel(nextModel, isOpenMap);
-
-  if (isScatteredNomad) {
-    return {
-      nextState: { ...current, size: nextSize, role: 'solo', route: null },
-      notice: '',
-    };
-  }
-
   const nextRoles = nextModel
     ? getAvailableRolesForModel(nextModel)
     : nextSize === '1v1'
@@ -246,29 +206,20 @@ export function computeSwitchSizeTransition(args: {
     if (normalized && allowedRoutes.includes(normalized) && isEquivalentSecondaryRoute(current.route, normalized, nextSize, nextRole, nextFamily, nextModel)) {
       nextRoute = normalized;
     } else {
-      nextRoute = defaultRoute;
       routeReset = true;
     }
   }
 
-  let notice = '';
-  if (!roleStillValid) {
-    if (nextSize === '1v1') notice = '1v1 不分站位，已改看单人路线。';
-    else if (nextSize === '2v2') notice = '2v2 每队都是边家，已改看边家路线。';
-  } else if (routeReset) {
-    notice = '原路线在此人数下不可用，已改看默认路线。';
-  }
-
-  return {
-    nextState: {
-      size: nextSize,
-      role: nextRole,
-      route: nextRoute,
-      seed: current.seed,
-      herd: current.herd,
-    },
-    notice,
-  };
+  const notice = !roleStillValid
+    ? nextSize === '1v1'
+      ? '1v1 不分站位，已改看单人路线。'
+      : nextSize === '2v2'
+        ? '2v2 每队都是边家，已改看边家路线。'
+        : ''
+    : routeReset
+      ? '原路线在此人数下不可用，已改看默认路线。'
+      : '';
+  return { nextState: { ...current, size: nextSize, role: nextRole, route: nextRoute }, notice };
 }
 
 export interface CanonicalizeMapSearchInput {
@@ -291,13 +242,13 @@ export interface CanonicalizeMapSearchResult {
   readonly parsed: ParsedMapAnalysisParams | null;
 }
 
-function result(params: URLSearchParams, parsed: ParsedMapAnalysisParams | null, current: URLSearchParams): CanonicalizeMapSearchResult {
+const makeCanonResult = (params: URLSearchParams, parsed: ParsedMapAnalysisParams | null, current: URLSearchParams): CanonicalizeMapSearchResult => {
   const canonicalSearch = params.toString();
   return { canonicalParams: params, canonicalSearch, needsClean: canonicalSearch !== current.toString(), parsed };
-}
+};
 
-function parseWithInput(input: CanonicalizeMapSearchInput, params: URLSearchParams, defaultSize: MapMatchSize): ParsedMapAnalysisParams {
-  return parseMapAnalysisParams(params, {
+const parseWithInput = (input: CanonicalizeMapSearchInput, params: URLSearchParams, defaultSize: MapMatchSize) =>
+  parseMapAnalysisParams(params, {
     availableSizes: input.availableSizes,
     defaultSize,
     enclosedKind: input.enclosedKind,
@@ -306,43 +257,27 @@ function parseWithInput(input: CanonicalizeMapSearchInput, params: URLSearchPara
     isOpenMap: input.isOpenMap,
     hasHerdChoice: input.hasHerdChoice,
   });
-}
 
 /** 6 键白名单规范化器；废弃策略键、目录键与未知键静默剔除，合法物理键保真，非法物理值回落默认并给提示。 */
 export function canonicalizeMapSearchParams(input: CanonicalizeMapSearchInput): CanonicalizeMapSearchResult {
   const { params, rawMap, missing, selectedId, availableSizes } = input;
   const defaultSize = input.defaultSize ?? getDefaultMatchSizeForMap(selectedId, availableSizes);
-
-  if (rawMap !== null && !missing && !selectedId) {
+  if (rawMap !== null && ((!missing && !selectedId) || (selectedId && rawMap !== selectedId))) {
     return { canonicalParams: params, canonicalSearch: params.toString(), needsClean: false, parsed: null };
   }
-  if (rawMap !== null && selectedId && rawMap !== selectedId) {
-    return { canonicalParams: params, canonicalSearch: params.toString(), needsClean: false, parsed: null };
-  }
-
   if (rawMap === null) {
-    const empty = new URLSearchParams();
-    let parsed: ParsedMapAnalysisParams | null = null;
-    if (selectedId && availableSizes.length > 0) parsed = parseWithInput(input, new URLSearchParams(), defaultSize);
-    return result(empty, parsed, params);
+    const parsed = selectedId && availableSizes.length > 0 ? parseWithInput(input, new URLSearchParams(), defaultSize) : null;
+    return makeCanonResult(new URLSearchParams(), parsed, params);
   }
-
-  if (missing || !selectedId) {
-    const out = new URLSearchParams();
-    out.set('map', rawMap);
-    return result(out, null, params);
-  }
-
+  if (missing || !selectedId) return makeCanonResult(new URLSearchParams({ map: rawMap }), null, params);
   if (availableSizes.length === 0) {
     const out = new URLSearchParams({ map: selectedId });
-    const sizeValues = params.getAll('size');
-    const rawSize = sizeValues.length === 1 ? (sizeValues[0]?.trim() ?? '') : '';
-    if (isMapMatchSize(rawSize) && rawSize !== DEFAULT_MAP_ANALYSIS_SIZE) out.set('size', rawSize);
-    return result(out, null, params);
+    const sizeP = readSingleParam(params, 'size');
+    if (isMapMatchSize(sizeP.raw) && sizeP.raw !== DEFAULT_MAP_ANALYSIS_SIZE) out.set('size', sizeP.raw);
+    return makeCanonResult(out, null, params);
   }
-
   const parsed = parseWithInput(input, params, defaultSize);
-  return result(
+  return makeCanonResult(
     serializeMapAnalysisParams(selectedId, parsed.state, {
       defaultSize,
       enclosedKind: input.enclosedKind,
@@ -364,10 +299,8 @@ export function buildMapShareUrlFromSearch(baseHref: string, canonicalSearch: st
 export const buildMapAnalysisShareUrl = (baseHref: string, mapId: string, state: MapAnalysisState, options?: SerializeMapAnalysisOptions): string =>
   buildMapShareUrlFromSearch(baseHref, serializeMapAnalysisParams(mapId, state, options).toString());
 
-export function buildMapSandboxHref(
+export const buildMapSandboxHref = (
   mapId: string,
   state: Pick<MapAnalysisState, 'size' | 'seed'> & Partial<Pick<MapAnalysisState, 'role' | 'route' | 'herd'>>,
   mode?: 'same_size' | 'convert_to_1v1',
-): string {
-  return buildDomainMapSandboxHref(mapId, state, mode);
-}
+): string => buildDomainMapSandboxHref(mapId, state, mode);

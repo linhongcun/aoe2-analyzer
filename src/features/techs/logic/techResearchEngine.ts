@@ -1,6 +1,4 @@
-/**
- * 科技详情按需研究资格、7 对冲突核查、分时代条件报价与研究关系图（仅经动态 import 按需加载）。
- */
+/** 科技详情按需研究资格、7 对冲突核查、分时代条件报价与研究关系图（仅经动态 import 按需加载）。 */
 import { civByEn, civs, type Core } from '../../../data';
 import { ARMY_RESEARCH } from '../../../data/armyResearch';
 import { ECO } from '../../../data/eco';
@@ -67,24 +65,17 @@ export interface TechRelationsModel {
   readonly preIsCatalogOnly: boolean;
 }
 
-const CIV_ZH_BY_NODE_ID = new Map<number, string>();
-for (const [en, data] of Object.entries(ARMY_RESEARCH.civs)) {
-  const zh = civByEn(en)?.zh ?? en;
-  CIV_ZH_BY_NODE_ID.set(data.id, zh);
-}
+const CIV_ZH_BY_NODE_ID = new Map<number, string>(
+  Object.entries(ARMY_RESEARCH.civs).map(([en, data]) => [data.id, civByEn(en)?.zh ?? en]),
+);
+
+const isAgeUpTech = (techId: number) => techId === 101 || techId === 102 || techId === 103;
 
 /** 扫描当前科技的目录文明，找出科技树点亮但研究表禁用的冲突文明（不擅改可用性）。 */
 export function detectTechQualificationConflicts(tech: Tech, trees: Trees | null): string[] {
-  const valid = uniqueValidCivs(tech.civs);
-  const out: string[] = [];
-  for (const civEn of valid) {
-    const arCiv = ARMY_RESEARCH.civs[civEn];
-    if (!arCiv?.disabled.includes(tech.id)) continue;
-    if (!trees || hasLitTreeNode(trees, civEn, 't', tech.id)) {
-      out.push(civEn);
-    }
-  }
-  return out;
+  return uniqueValidCivs(tech.civs).filter(
+    (civEn) => ARMY_RESEARCH.civs[civEn]?.disabled.includes(tech.id) && (!trees || hasLitTreeNode(trees, civEn, 't', tech.id)),
+  );
 }
 
 export function findCivAltResearchBuildings(tech: Tech, civEn: string, trees: Trees, core: Pick<Core, 'buildingById'>): Building[] {
@@ -95,99 +86,43 @@ export function findCivAltResearchBuildings(tech: Tech, civEn: string, trees: Tr
   for (const block of blocks) {
     const bId = block[0];
     if (bId === tech.b || seen.has(bId)) continue;
-    const hasLit = block[3].some((cell) => cell[2] === 't' && cell[3] === tech.id && cell[4] === 1);
-    if (!hasLit) continue;
+    if (!block[3].some((cell) => cell[2] === 't' && cell[3] === tech.id && cell[4] === 1)) continue;
     const b = core.buildingById[bId];
-    if (b) {
-      seen.add(bId);
-      out.push(b);
-    }
+    if (b) { seen.add(bId); out.push(b); }
   }
   return out;
 }
 
-function isAgeUpTech(techId: number): boolean {
-  return techId === 101 || techId === 102 || techId === 103;
-}
-
 export function evaluateTechQualification(tech: Tech, civEn: string, trees: Trees, core: Pick<Core, 'buildingById'>): TechQualificationResult {
   const civZh = civByEn(civEn)?.zh ?? civEn;
-  const valid = uniqueValidCivs(tech.civs);
-  const inCatalog = valid.includes(civEn);
-  const lit = hasLitTreeNode(trees, civEn, 't', tech.id);
-
-  if (!inCatalog || !lit) {
-    return {
-      status: 'unavailable',
-      civEn,
-      civZh,
-      earliestAge: tech.age,
-      earlyEcoNote: null,
-      altBuildings: [],
-      franksBloodlinesNote: tech.id === 435 && civEn === 'Franks',
-    };
+  const blocked = (status: Exclude<TechQualificationStatus, 'available'>, franksBloodlinesNote = false): TechQualificationResult => ({
+    status, civEn, civZh, earliestAge: tech.age, earlyEcoNote: null, altBuildings: [], franksBloodlinesNote,
+  });
+  if (!uniqueValidCivs(tech.civs).includes(civEn) || !hasLitTreeNode(trees, civEn, 't', tech.id)) {
+    return blocked('unavailable', tech.id === 435 && civEn === 'Franks');
   }
-
-  const arCiv = ARMY_RESEARCH.civs[civEn];
-  if (arCiv?.disabled.includes(tech.id)) {
-    return {
-      status: 'conflict',
-      civEn,
-      civZh,
-      earliestAge: tech.age,
-      earlyEcoNote: null,
-      altBuildings: [],
-      franksBloodlinesNote: false,
-    };
-  }
-
-  const node = ARMY_RESEARCH.nodes[String(tech.id)];
-  if (!node) {
-    return {
-      status: 'missing-node',
-      civEn,
-      civZh,
-      earliestAge: tech.age,
-      earlyEcoNote: null,
-      altBuildings: [],
-      franksBloodlinesNote: false,
-    };
-  }
+  if (ARMY_RESEARCH.civs[civEn]?.disabled.includes(tech.id)) return blocked('conflict');
+  if (!ARMY_RESEARCH.nodes[String(tech.id)]) return blocked('missing-node');
 
   const rowAge = treeNodeEarliestAge(trees, civEn, 't', tech.id);
   const earliestAge = isAgeUpTech(tech.id)
     ? tech.age
     : Math.max(1, Math.min(4, militaryTechAge(civEn, tech.id, Math.max(tech.age, Number.isFinite(rowAge) ? rowAge : tech.age))));
-
   let earlyEcoNote: string | null = null;
   if (civEn === 'Burgundians' && ECO.ecoTechs?.[String(tech.id)]) {
     const prodAge = productionTechAge(tech, civEn);
-    if (prodAge < earliestAge) {
-      earlyEcoNote = `仅生产与经济收益按${AGE_ZH[prodAge] ?? String(prodAge)}起算。`;
-    }
+    if (prodAge < earliestAge) earlyEcoNote = `仅生产与经济收益按${AGE_ZH[prodAge] ?? String(prodAge)}起算。`;
   }
 
-  const altBuildings = findCivAltResearchBuildings(tech, civEn, trees, core);
-
   return {
-    status: 'available',
-    civEn,
-    civZh,
-    earliestAge,
-    earlyEcoNote,
-    altBuildings,
+    status: 'available', civEn, civZh, earliestAge, earlyEcoNote,
+    altBuildings: findCivAltResearchBuildings(tech, civEn, trees, core),
     franksBloodlinesNote: false,
   };
 }
 
-function quoteSignature(q: SimTechResearchQuote): string {
-  const parts = [q.state, q.free ? '1' : '0', q.zero ? '1' : '0', q.reason];
-  for (const r of ARMY_RES) {
-    const v = q.cost?.[r];
-    parts.push(v === undefined ? '_' : String(v));
-  }
-  return parts.join('|');
-}
+const quoteSignature = (q: SimTechResearchQuote): string =>
+  [q.state, q.free ? '1' : '0', q.zero ? '1' : '0', q.reason, ...ARMY_RES.map((r) => (q.cost?.[r] === undefined ? '_' : String(q.cost[r])))].join('|');
 
 export function buildTechPriceSchedule(
   tech: Tech,
@@ -195,85 +130,40 @@ export function buildTechPriceSchedule(
   selectedAge: number | null,
   highlightedAge: number | null,
 ): TechPriceSchedule {
-  if (qual.status !== 'available') {
-    return { kind: 'paused', bands: [], earliestAge: qual.earliestAge };
-  }
+  if (qual.status !== 'available') return { kind: 'paused', bands: [], earliestAge: qual.earliestAge };
   if (tech.id === SPIES_TECH_ID) {
     return {
-      kind: 'dynamic',
-      bands: [],
-      earliestAge: qual.earliestAge,
+      kind: 'dynamic', bands: [], earliestAge: qual.earliestAge,
       dynamicTitle: '目录单价，按模式计费',
       dynamicNote: '间谍按敌方村民人数计费。叛徒按模式单独计费，无法给出固定总价。',
     };
   }
-  if (selectedAge !== null && selectedAge < qual.earliestAge) {
-    return { kind: 'too-early', bands: [], earliestAge: qual.earliestAge };
-  }
+  if (selectedAge !== null && selectedAge < qual.earliestAge) return { kind: 'too-early', bands: [], earliestAge: qual.earliestAge };
 
-  if (isAgeUpTech(tech.id)) {
+  if (isAgeUpTech(tech.id) || selectedAge !== null) {
     const age = selectedAge ?? qual.earliestAge;
-    const quote = quoteSimTechPrice(tech, qual.civEn, age);
     return {
       kind: 'ready',
       earliestAge: qual.earliestAge,
-      bands: [
-        {
-          startAge: age,
-          endAge: age,
-          label: AGE_ZH[age] ?? String(age),
-          quote,
-          isHighlighted: true,
-        },
-      ],
+      bands: [{ startAge: age, endAge: age, label: AGE_ZH[age] ?? String(age), quote: quoteSimTechPrice(tech, qual.civEn, age), isHighlighted: true }],
     };
-  }
-
-  if (selectedAge !== null) {
-    const quote = quoteSimTechPrice(tech, qual.civEn, selectedAge);
-    return {
-      kind: 'ready',
-      earliestAge: qual.earliestAge,
-      bands: [
-        {
-          startAge: selectedAge,
-          endAge: selectedAge,
-          label: AGE_ZH[selectedAge] ?? String(selectedAge),
-          quote,
-          isHighlighted: true,
-        },
-      ],
-    };
-  }
-
-  const raw: { age: number; quote: SimTechResearchQuote; sig: string }[] = [];
-  for (let a = qual.earliestAge; a <= 4; a++) {
-    const quote = quoteSimTechPrice(tech, qual.civEn, a);
-    raw.push({ age: a, quote, sig: quoteSignature(quote) });
   }
 
   const merged: TechPriceBand[] = [];
-  for (const item of raw) {
+  for (let age = qual.earliestAge; age <= 4; age++) {
+    const quote = quoteSimTechPrice(tech, qual.civEn, age);
     const prev = merged[merged.length - 1];
-    if (prev && quoteSignature(prev.quote) === item.sig && prev.endAge + 1 === item.age) {
-      const isHighlighted = highlightedAge !== null && highlightedAge >= prev.startAge && highlightedAge <= item.age;
+    if (prev && quoteSignature(prev.quote) === quoteSignature(quote) && prev.endAge + 1 === age) {
       merged[merged.length - 1] = {
         ...prev,
-        endAge: item.age,
-        label: `${AGE_SHORT_ZH[prev.startAge as 1 | 2 | 3 | 4]}至${AGE_SHORT_ZH[item.age as 1 | 2 | 3 | 4]}`,
-        isHighlighted,
+        endAge: age,
+        label: `${AGE_SHORT_ZH[prev.startAge as 1 | 2 | 3 | 4]}至${AGE_SHORT_ZH[age as 1 | 2 | 3 | 4]}`,
+        isHighlighted: highlightedAge !== null && highlightedAge >= prev.startAge && highlightedAge <= age,
       };
     } else {
-      merged.push({
-        startAge: item.age,
-        endAge: item.age,
-        label: AGE_ZH[item.age] ?? String(item.age),
-        quote: item.quote,
-        isHighlighted: highlightedAge === item.age,
-      });
+      merged.push({ startAge: age, endAge: age, label: AGE_ZH[age] ?? String(age), quote, isHighlighted: highlightedAge === age });
     }
   }
-
   return { kind: 'ready', bands: merged, earliestAge: qual.earliestAge };
 }
 
@@ -283,48 +173,37 @@ export interface FormattedResourceEntry {
   readonly value: number;
 }
 
-/** 保留单资源归零（如西班牙铁匠铺黄金归零仍列 0 金），最多两位小数。 */
-export function orderedQuoteResources(quote: SimTechResearchQuote): FormattedResourceEntry[] {
-  if (!quote.cost || quote.free || quote.zero) return [];
+function collectVisibleCostEntries(cost: Cost, baseCost?: Cost): FormattedResourceEntry[] {
   const out: FormattedResourceEntry[] = [];
   for (const r of ARMY_RES) {
-    const cur = quote.cost[r];
-    const base = quote.baseCost[r];
-    if (cur !== undefined && (cur > 0 || (base !== undefined && base > 0))) {
-      out.push({ key: r, label: RES_ZH[r] ?? r, value: cur });
-    }
+    const cur = cost[r], base = baseCost?.[r];
+    if (cur !== undefined && (cur > 0 || (base !== undefined && base > 0))) out.push({ key: r, label: RES_ZH[r] ?? r, value: cur });
   }
   return out;
 }
 
+/** 保留单资源归零（如西班牙铁匠铺黄金归零仍列 0 金），最多两位小数。 */
+export function orderedQuoteResources(quote: SimTechResearchQuote): FormattedResourceEntry[] {
+  return !quote.cost || quote.free || quote.zero ? [] : collectVisibleCostEntries(quote.cost, quote.baseCost);
+}
+
 export function formatCostTextCompact(cost: Cost, baseCost?: Cost): string {
-  const parts: string[] = [];
-  for (const r of ARMY_RES) {
-    const cur = cost[r];
-    const base = baseCost?.[r];
-    if (cur !== undefined && (cur > 0 || (base !== undefined && base > 0))) {
-      parts.push(`${cur} ${RES_ZH[r] ?? r}`);
-    }
-  }
-  return parts.length ? parts.join(' ') : '0 资源';
+  const entries = collectVisibleCostEntries(cost, baseCost);
+  return entries.length ? entries.map((e) => `${e.value} ${e.label}`).join(' ') : '0 资源';
 }
 
 function describeAutoConditionNode(reqId: number, core: Pick<Core, 'techById'>): TechRelationPrereqItem {
   const node = ARMY_RESEARCH.nodes[String(reqId)];
   const civZh = node && node.civ >= 0 ? CIV_ZH_BY_NODE_ID.get(node.civ) : undefined;
-  const subLabels: string[] = [];
-  if (node) {
-    for (const subId of node.requires) {
-      if (AGE_BY_TECH[subId]) {
-        subLabels.push(AGE_ZH[AGE_BY_TECH[subId]!] ?? `时代 ${AGE_BY_TECH[subId]}`);
-      } else if (core.techById[subId]) {
-        subLabels.push(core.techById[subId]!.zh);
-      }
-    }
-  }
-  const label = civZh ? `${civZh}自动条件` : node?.name ? `自动条件（${node.name}）` : `自动条件 #${reqId}`;
-  const detail = subLabels.length > 0 ? `需满足：${subLabels.join(' + ')}` : undefined;
-  return { id: reqId, kind: 'auto', label, detail };
+  const subLabels = (node?.requires ?? [])
+    .map((subId) => (AGE_BY_TECH[subId] ? (AGE_ZH[AGE_BY_TECH[subId]!] ?? `时代 ${AGE_BY_TECH[subId]}`) : core.techById[subId]?.zh))
+    .filter((s): s is string => Boolean(s));
+  return {
+    id: reqId,
+    kind: 'auto',
+    label: civZh ? `${civZh}自动条件` : node?.name ? `自动条件（${node.name}）` : `自动条件 #${reqId}`,
+    detail: subLabels.length > 0 ? `需满足：${subLabels.join(' + ')}` : undefined,
+  };
 }
 
 export function buildTechRelations(
@@ -338,84 +217,53 @@ export function buildTechRelations(
   const civBuildings = selectedCiv && qual?.status === 'available' && trees ? qual.altBuildings : [];
   const catalogPrevious = tech.pre != null ? (core.techById[tech.pre] ?? null) : null;
   const catalogNext = core.techs.filter((item) => item.pre === tech.id);
-
   const node = ARMY_RESEARCH.nodes[String(tech.id)];
   if (!node) {
     return {
-      hasNode: false,
-      directPrereqs: [],
-      directNeededCount: 0,
-      isMultiChoice: false,
-      directFollowups: [],
-      primaryBuilding,
-      civBuildings,
-      catalogPrevious,
-      catalogNext,
-      preIsCatalogOnly: false,
+      hasNode: false, directPrereqs: [], directNeededCount: 0, isMultiChoice: false, directFollowups: [],
+      primaryBuilding, civBuildings, catalogPrevious, catalogNext, preIsCatalogOnly: false,
     };
   }
 
   const arCiv = selectedCiv && qual?.status === 'available' ? ARMY_RESEARCH.civs[selectedCiv] : undefined;
-
   const isReqReachableForCiv = (reqId: number): boolean => {
     if (!arCiv) return true;
     const reqNode = ARMY_RESEARCH.nodes[String(reqId)];
-    if (!reqNode) return false;
-    if (reqNode.civ >= 0 && reqNode.civ !== arCiv.id) return false;
-    if (arCiv.disabled.includes(reqId)) return false;
-    return true;
+    return Boolean(reqNode && (reqNode.civ < 0 || reqNode.civ === arCiv.id) && !arCiv.disabled.includes(reqId));
   };
 
-  const filteredReqIds = node.requires.filter(isReqReachableForCiv);
-  const directPrereqs: TechRelationPrereqItem[] = filteredReqIds.map((reqId) => {
+  const directPrereqs: TechRelationPrereqItem[] = node.requires.filter(isReqReachableForCiv).map((reqId) => {
     const ageNum = AGE_BY_TECH[reqId];
     if (ageNum !== undefined) {
       const ageTech = core.techById[reqId];
-      return {
-        id: reqId,
-        kind: 'age',
-        label: AGE_ZH[ageNum] ?? `第 ${ageNum} 时代`,
-        ...(ageTech ? { tech: ageTech } : {}),
-      };
+      return { id: reqId, kind: 'age', label: AGE_ZH[ageNum] ?? `第 ${ageNum} 时代`, ...(ageTech ? { tech: ageTech } : {}) };
     }
     const catalogTech = core.techById[reqId];
-    if (catalogTech) {
-      return { id: reqId, kind: 'tech', label: catalogTech.zh, tech: catalogTech };
-    }
-    return describeAutoConditionNode(reqId, core);
+    return catalogTech ? { id: reqId, kind: 'tech', label: catalogTech.zh, tech: catalogTech } : describeAutoConditionNode(reqId, core);
   });
 
   const directNeededCount = Math.min(node.count, directPrereqs.length);
-  const isMultiChoice = directPrereqs.length > directNeededCount && directNeededCount > 0;
-
   const directFollowups: TechRelationFollowupItem[] = [];
   for (const candidate of core.techs) {
     if (candidate.id === tech.id) continue;
     const cNode = ARMY_RESEARCH.nodes[String(candidate.id)];
     if (!cNode || !cNode.requires.includes(tech.id)) continue;
-    if (arCiv && trees) {
-      if (!candidate.civs.includes(selectedCiv) || arCiv.disabled.includes(candidate.id) || !hasLitTreeNode(trees, selectedCiv, 't', candidate.id)) {
-        continue;
-      }
-    }
+    if (arCiv && trees && (!candidate.civs.includes(selectedCiv) || arCiv.disabled.includes(candidate.id) || !hasLitTreeNode(trees, selectedCiv, 't', candidate.id))) continue;
     const viableOthers = cNode.requires.filter((rid) => rid !== tech.id && isReqReachableForCiv(rid));
-    const required = viableOthers.length < cNode.count;
-    directFollowups.push({ tech: candidate, required });
+    directFollowups.push({ tech: candidate, required: viableOthers.length < cNode.count });
   }
-
-  const preIsCatalogOnly = Boolean(catalogPrevious && !node.requires.includes(catalogPrevious.id));
 
   return {
     hasNode: true,
     directPrereqs,
     directNeededCount,
-    isMultiChoice,
+    isMultiChoice: directPrereqs.length > directNeededCount && directNeededCount > 0,
     directFollowups,
     primaryBuilding,
     civBuildings,
     catalogPrevious,
     catalogNext,
-    preIsCatalogOnly,
+    preIsCatalogOnly: Boolean(catalogPrevious && !node.requires.includes(catalogPrevious.id)),
   };
 }
 
