@@ -56,17 +56,17 @@ import {
   type BrowseFilters,
 } from '../../src/features/civs/logic/browse';
 import {
-  captureCivBrowseReturnSnapshot,
-  consumeStoredCivBrowseReturnSnapshot,
-  findCivBrowseReturnForPop,
-  parseCivBrowseReturnSnapshots,
-  readCivBrowseRestoreState,
-  readCivBrowseReturnSnapshots,
-  resolveCivBrowseRestoreRequest,
-  updateStoredCivBrowseReturnSnapshotCiv,
-  upsertCivBrowseReturnSnapshot,
-  validateCivBrowseReturnSnapshot,
-} from '../../src/features/civs/logic/browseReturnSnapshot';
+  captureEntityReturnSnapshot,
+  consumeEntityReturnSnapshot,
+  ENTITY_CATALOG_RETURN_LIMIT,
+  findEntityReturnById,
+  makeEntityReturnState,
+  parseEntityReturnSnapshots,
+  readEntityReturnSnapshots,
+  readEntityReturnState,
+  resolveEntityReturnRequest,
+  validateEntityReturnSnapshot,
+} from '../../src/shared/utils/entityCatalogReturn';
 import { filterCivs } from '../../src/features/civs/logic/filter';
 import { BONUS_EPS, fmtBonusDelta, fmtBonusNum, fmtStat, hasBonusDelta } from '../../src/shared/utils/simFormat';
 import { ctx as simCtx, techs, trees, units } from './helpers';
@@ -239,21 +239,20 @@ describe('Civ browse, type taxonomy, return snapshot, kit assembly & metadata (#
       expect(readBrowseReturn(new URLSearchParams({ civList: bad }), browseCtx, false), bad).toEqual({ kind: 'invalid' });
     }
 
-    // #1685 browseReturnSnapshot LRU 12 & consume-once
-    const base = { version: 1 as const, id: 'a', sourceKey: 'k', sourceIdx: 2, view: 'list' as const, search: 'q=a', civ: 'Britons', createdAt: 100 };
-    expect(validateCivBrowseReturnSnapshot({ ...base, view: 'globe' })).toBeNull();
-    let list: NonNullable<ReturnType<typeof validateCivBrowseReturnSnapshot>>[] = [];
-    for (let i = 0; i < 14; i++) list = upsertCivBrowseReturnSnapshot(list, { ...base, id: `s${i}`, createdAt: i });
-    expect([list.length, list[0]?.id]).toEqual([12, 's13']);
-    expect(parseCivBrowseReturnSnapshots('bad')).toEqual([]);
-    expect(readCivBrowseRestoreState({ civBrowseRestore: { targetCiv: 'Britons', sourceView: 'list', originId: 'a' } })).toMatchObject({ targetCiv: 'Britons' });
-    expect(findCivBrowseReturnForPop([base], { sourceKey: 'k', sourceIdx: 2, search: 'q=a' })?.id).toBe('a');
-    expect(resolveCivBrowseRestoreRequest({ state: { civBrowseRestore: { targetCiv: 'Britons', sourceView: 'list', originId: 'a' } }, navigationType: 'PUSH', locationKey: 'n', locationSearch: '?q=a', sourceKey: null, sourceIdx: 3, snapshots: [base] })).toMatchObject({ targetCiv: 'Britons', source: 'state' });
-    const cap = captureCivBrowseReturnSnapshot({ ...base, id: 'mem-fallback' });
+    // entityCatalogReturn (catalog: 'civs') LRU & consume-once
+    const base = { version: 1 as const, id: 'a', sourceKey: 'k', sourceIdx: 2, catalog: 'civs' as const, search: 'q=a', entityId: 'Britons', listView: 'grid' as const, createdAt: 100 };
+    expect(validateEntityReturnSnapshot({ ...base, catalog: 'unknown' })).toBeNull();
+    expect(parseEntityReturnSnapshots('bad')).toEqual([]);
+    expect(readEntityReturnState(makeEntityReturnState({ originId: 'a', catalog: 'civs', entityId: 'Britons' }))).toMatchObject({ entityId: 'Britons' });
+    expect(resolveEntityReturnRequest({ catalog: 'civs', state: null, navigationType: 'POP', locationKey: 'n', locationSearch: '?q=a', sourceKey: 'k', sourceIdx: 2, snapshots: [base] })?.originId).toBe('a');
+    expect(resolveEntityReturnRequest({ catalog: 'civs', state: makeEntityReturnState({ originId: 'a', catalog: 'civs', entityId: 'Britons' }), navigationType: 'PUSH', locationKey: 'n', locationSearch: '?q=a', sourceKey: null, sourceIdx: 3, snapshots: [base] })).toMatchObject({ entityId: 'Britons', source: 'state' });
+    for (let i = 0; i < ENTITY_CATALOG_RETURN_LIMIT + 2; i++) captureEntityReturnSnapshot({ ...base, id: `s${i}`, createdAt: i });
+    expect([readEntityReturnSnapshots().length, readEntityReturnSnapshots()[0]?.id]).toEqual([ENTITY_CATALOG_RETURN_LIMIT, `s${ENTITY_CATALOG_RETURN_LIMIT + 1}`]);
+    const cap = captureEntityReturnSnapshot({ ...base, id: 'mem-fallback', createdAt: 9999 });
     expect(cap.id).toBe('mem-fallback');
-    consumeStoredCivBrowseReturnSnapshot('mem-fallback');
-    updateStoredCivBrowseReturnSnapshotCiv('mem-fallback', 'Poles');
-    expect(readCivBrowseReturnSnapshots().find((x) => x.id === 'mem-fallback')).toMatchObject({ civ: 'Britons', consumed: true });
+    consumeEntityReturnSnapshot('mem-fallback');
+    expect(findEntityReturnById(readEntityReturnSnapshots(), 'mem-fallback', 'civs')).toBeNull();
+    expect(readEntityReturnSnapshots().find((x) => x.id === 'mem-fallback')).toMatchObject({ entityId: 'Britons', consumed: true });
   });
 
   it('verifies civByEn, civ_meta schema, civKit full regional lines, Jurchens #518 & Tatars #1440', () => {

@@ -26,7 +26,13 @@ import { session } from '../../../shared/utils/sticky';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { civDisplayText } from '../displayNames';
 import { readBrowseReturn } from '../logic/browse';
-import { makeCivBrowseRestoreState, readLiveCivBrowseOrigin, updateStoredCivBrowseReturnSnapshotCiv } from '../logic/browseReturnSnapshot';
+import {
+  captureEntityReturnSnapshot,
+  findEntityReturnById,
+  makeEntityReturnState,
+  readEntityReturnSnapshots,
+  readEntityReturnState,
+} from '../../../shared/utils/entityCatalogReturn';
 import { BonusRows } from './BonusRows';
 import { CivBackground } from './CivBackground';
 import { CivInlineNotes } from './CivInlineNotes';
@@ -36,11 +42,7 @@ import { CivRegionalBuildings } from './CivRegionalBuildings';
 import { CivUniqueBuildings } from './CivUniqueBuildings';
 import { useCivBonusReturn } from './useCivBonusReturn';
 import { useCivToolReturn } from './useCivToolReturn';
-import './civ-techtree-section.css';
 import './civ-read.css';
-import './civ-detail-1285.css';
-import './civ-hierarchy.css';
-import './civ-detail-d2.css';
 import './civ-kit.css';
 
 const TAB_ANCHOR: Record<string, string> = { ov: 'identity', data: 'identity', tech: 'kit', techtree: 'techtree', history: 'patches' };
@@ -52,6 +54,18 @@ const chapterFocusTarget = (id: string) => {
   return s ? (id === 'techtree' ? s : s.querySelector<HTMLElement>('h1, h2')) : null;
 };
 const TechTreePending = () => <div className="civ-tt-frame is-start is-end"><p className="civ-tt-skel ds-row-between" role="status">正在加载科技树…</p></div>;
+
+const readLiveCivOrigin = (rawState: unknown) => {
+  const st = readEntityReturnState(rawState);
+  if (!st || st.catalog !== 'civs') return null;
+  const snap = findEntityReturnById(readEntityReturnSnapshots(), st.originId, 'civs');
+  return snap ? st : null;
+};
+
+const updateStoredCivReturn = (originId: string, nextEn: string) => {
+  const snap = findEntityReturnById(readEntityReturnSnapshots(), originId, 'civs');
+  if (snap) captureEntityReturnSnapshot({ ...snap, entityId: nextEn });
+};
 
 export default function CivDetail({ techTree }: { techTree: TechTreeComponent }) {
   const { en = '' } = useParams(), location = useLocation();
@@ -71,8 +85,8 @@ export default function CivDetail({ techTree }: { techTree: TechTreeComponent })
   const canonicalPath = civEnCasePath(civs, en);
   if (canonicalPath) {
     const targetCiv = canonicalPath.slice('/civ/'.length);
-    const origin = readLiveCivBrowseOrigin(location.state, targetCiv);
-    return <Navigate to={{ pathname: canonicalPath, search: location.search, hash: location.hash }} state={origin && makeCivBrowseRestoreState({ ...origin, targetCiv })} replace />;
+    const origin = readLiveCivOrigin(location.state);
+    return <Navigate to={{ pathname: canonicalPath, search: location.search, hash: location.hash }} state={origin ? makeEntityReturnState({ ...origin, entityId: targetCiv }) : undefined} replace />;
   }
   const c = civByEn(en);
   return c ? <CivReading c={c} techTree={techTree} /> : <NotFound />;
@@ -86,10 +100,9 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const restoreOwner = bonusReturn.ownsRestore ? 'bonus' : toolReturn.ownsRestore ? 'tool' : null;
   const params = new URLSearchParams(location.search);
   const listReturn = readBrowseReturn(params, core, resources.core.pending);
-  const browseOrigin = readLiveCivBrowseOrigin(location.state, c.en);
+  const browseOrigin = readLiveCivOrigin(location.state);
   const originId = browseOrigin?.originId;
-  const sourceView = browseOrigin?.sourceView;
-  const browseState = useMemo(() => (originId ? makeCivBrowseRestoreState({ originId, sourceView, targetCiv: c.en }) : undefined), [c.en, originId, sourceView]);
+  const browseState = useMemo(() => (originId ? makeEntityReturnState({ originId, catalog: 'civs', entityId: c.en }) : undefined), [c.en, originId]);
   const tab = params.get('tab');
   const chapterFocusConsumed = useRef<string | null>(null);
 
@@ -165,10 +178,10 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     if (!nextEn || nextEn === c.en) return;
     const preserved = new URLSearchParams();
     if ((listReturn.kind === 'filtered' || listReturn.kind === 'pending') && listReturn.listQuery) preserved.set('civList', listReturn.listQuery);
-    if (browseOrigin) updateStoredCivBrowseReturnSnapshotCiv(browseOrigin.originId, nextEn);
+    if (browseOrigin) updateStoredCivReturn(browseOrigin.originId, nextEn);
     navigate(
       { pathname: `/civ/${nextEn}`, search: preserved.toString() ? `?${preserved}` : '', hash },
-      { state: browseOrigin && makeCivBrowseRestoreState({ ...browseOrigin, targetCiv: nextEn }) },
+      { state: browseOrigin ? makeEntityReturnState({ originId: browseOrigin.originId, catalog: 'civs', entityId: nextEn }) : undefined },
     );
   };
   const chapterState = (id: string) =>

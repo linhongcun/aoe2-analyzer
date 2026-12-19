@@ -9,9 +9,9 @@ import { getDefaultMatchSizeForMap, isMapMatchSize, MAP_RANKED_SIZE_SPECS } from
 import { Icon } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { useMediaQuery } from '../../../shared/ui/ToolShell';
+import { findEntityReturnById, makeEntityReturnState, readEntityReturnSnapshots, readEntityReturnState } from '../../../shared/utils/entityCatalogReturn';
 import { canonicalizeMapSearchParams, serializeMapAnalysisParams, type MapDetailTarget } from '../mapAnalysisParams';
 import { MAP_GROUP_LABELS, stripMapNamePrefix, type MapGroupKey } from '../mapCatalogParams';
-import { findMapReturnById, makeMapReturnState, readMapReturnSnapshots, readMapReturnState } from '../mapCatalogReturn';
 import { MapDetailRail, MapSourceLinksBlock } from './MapDetailRail';
 import { MapSandboxCard } from './MapSandboxCard';
 import { MapShareCopyControl } from './MapShareCopyControl';
@@ -76,13 +76,8 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [observedMapId, setObservedMapId] = useState(selected?.id ?? '');
+  if (observedMapId !== (selected?.id ?? '')) { setObservedMapId(selected?.id ?? ''); setHeroImgFailed(false); }
 
-  if (observedMapId !== (selected?.id ?? '')) {
-    setObservedMapId(selected?.id ?? '');
-    setHeroImgFailed(false);
-  }
-
-  // 清洗非法/退役参数时保留修正提示供工作台展示一次
   const currentSearch = params.toString();
   const parsedNoticeText = parsedMapParams?.notices.join('；') ?? '';
   const [cleanedNotice, setCleanedNotice] = useState<{ readonly search: string; readonly text: string } | null>(null);
@@ -98,80 +93,46 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const activeStatusNotice = parsedNoticeText || (cleanedNotice && cleanedNotice.search === currentSearch ? cleanedNotice.text : '');
 
   useEffect(() => {
-    if (!canonical.needsClean || target.kind === 'error') return;
-    setParams(new URLSearchParams(canonical.canonicalSearch), { replace: true, state: location.state });
+    if (canonical.needsClean && target.kind !== 'error') setParams(new URLSearchParams(canonical.canonicalSearch), { replace: true, state: location.state });
   }, [canonical.needsClean, canonical.canonicalSearch, location.state, setParams, target.kind]);
 
-  // 进站聚焦地图名标题（不抢滚动）
-  useEffect(() => {
-    titleRef.current?.focus({ preventScroll: true });
-  }, [selected?.id, target.kind]);
+  useEffect(() => { titleRef.current?.focus({ preventScroll: true }); }, [selected?.id, target.kind]);
 
-  const handleUpdateParams = useCallback(
-    (nextParams: URLSearchParams) => {
-      setCleanedNotice(null);
-      setParams(nextParams, { replace: true, state: location.state });
-    },
-    [location.state, setParams],
-  );
+  const handleUpdateParams = useCallback((nextParams: URLSearchParams) => {
+    setCleanedNotice(null);
+    setParams(nextParams, { replace: true, state: location.state });
+  }, [location.state, setParams]);
 
   const handleReturnToCatalog = useCallback(() => {
-    const retState = readMapReturnState(location.state);
-    if (retState) {
-      const snap = findMapReturnById(readMapReturnSnapshots(), retState.originId);
-      if (snap) {
-        navigate(snap.search ? `/maps?${snap.search}` : '/maps', {
-          state: makeMapReturnState(retState),
-        });
-        return;
-      }
+    const retState = readEntityReturnState(location.state);
+    if (retState && retState.catalog === 'maps') {
+      const snap = findEntityReturnById(readEntityReturnSnapshots(), retState.originId, 'maps');
+      if (snap) { navigate(snap.search ? `/maps?${snap.search}` : '/maps', { state: makeEntityReturnState(retState) }); return; }
     }
     navigate('/maps');
   }, [location.state, navigate]);
 
-  const jumpToChapter = useCallback(
-    (chapterId: (typeof CHAPTERS)[number]['id']) => {
-      if (chapterId === 'sec-provenance') {
-        setProvState({ scopeKey: provenanceScopeKey, open: true });
-      }
-      window.requestAnimationFrame(() => {
-        const section = document.getElementById(chapterId);
-        if (!section) return;
-        const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (chapterId === 'sec-provenance') {
-          const detailsEl = provenanceRef.current ?? section.querySelector<HTMLElement>('#map-wb-provenance-details');
-          detailsEl?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-          detailsEl?.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
-          return;
-        }
-        section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-        const focusTarget = section.querySelector<HTMLElement>('h3, h4, summary');
-        focusTarget?.focus({ preventScroll: true });
-      });
-    },
-    [provenanceScopeKey],
-  );
+  const jumpToChapter = useCallback((chapterId: (typeof CHAPTERS)[number]['id']) => {
+    if (chapterId === 'sec-provenance') setProvState({ scopeKey: provenanceScopeKey, open: true });
+    window.requestAnimationFrame(() => {
+      const section = document.getElementById(chapterId);
+      if (!section) return;
+      const behavior = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      const el = chapterId === 'sec-provenance' ? (provenanceRef.current ?? section.querySelector<HTMLElement>('#map-wb-provenance-details')) : section;
+      el?.scrollIntoView({ behavior, block: 'start' });
+      el?.querySelector<HTMLElement>(chapterId === 'sec-provenance' ? 'summary' : 'h3, h4, summary')?.focus({ preventScroll: true });
+    });
+  }, [provenanceScopeKey]);
 
   if (target.kind === 'error' || !selected) {
-    const errorMsg =
-      target.kind === 'error' && target.reason === 'missing'
-        ? '链接缺少地图名称。'
-        : target.kind === 'error' && target.reason === 'conflict'
-          ? '链接指定了多张地图。'
-          : '未找到这张地图。';
-
+    const errorMsg = target.kind === 'error' && target.reason === 'missing' ? '链接缺少地图名称。' : target.kind === 'error' && target.reason === 'conflict' ? '链接指定了多张地图。' : '未找到这张地图。';
     return (
       <section className="pane map-guide is-detail" data-testid="map-detail-error-page">
         <Breadcrumbs current="无法打开地图资料" />
         <div className="map-detail-error-box" role="alert" data-testid="map-detail-error">
-          <h1 ref={titleRef} tabIndex={-1}>
-            无法打开地图资料
-          </h1>
+          <h1 ref={titleRef} tabIndex={-1}>无法打开地图资料</h1>
           <p>{errorMsg}</p>
-          <button type="button" className="map-back-btn" onClick={handleReturnToCatalog}>
-            <Icon name="arrow-left" className="ic" />
-            <span>返回目录</span>
-          </button>
+          <button type="button" className="map-back-btn" onClick={handleReturnToCatalog}><Icon name="arrow-left" className="ic" /><span>返回目录</span></button>
         </div>
       </section>
     );
@@ -179,74 +140,40 @@ export function MapDetailView({ target }: MapDetailViewProps) {
 
   const groupLabel = MAP_GROUP_LABELS[selected.group as MapGroupKey] ?? MAP_GROUP_LABELS.other;
   const shortDesc = stripMapNamePrefix(selected.description, selected.name);
-  const shareSearch =
-    physicalModel && parsedMapParams
-      ? serializeMapAnalysisParams(selected.id, parsedMapParams.state, {
-          defaultSize,
-          enclosedKind: selectedEnclosedKind,
-          isOpenMap: isOpenSelectedMap,
-          hasHerdChoice,
-        }).toString()
-      : canonical.canonicalSearch;
-
+  const shareSearch = physicalModel && parsedMapParams
+    ? serializeMapAnalysisParams(selected.id, parsedMapParams.state, { defaultSize, enclosedKind: selectedEnclosedKind, isOpenMap: isOpenSelectedMap, hasHerdChoice }).toString()
+    : canonical.canonicalSearch;
   const nominalDim = MAP_RANKED_SIZE_SPECS[activeSize].widthTiles;
-  const isNomad = Boolean(physicalModel?.nomadProfile);
   const nomadGridDim = physicalModel?.nomadProfile?.actualGridDimensionTiles;
-
-  const sandboxNode =
-    physicalModel && calibration && parsedMapParams ? (
-      <MapSandboxCard
-        mapId={selected.id}
-        mapName={selected.name}
-        size={parsedMapParams.state.size}
-        role={parsedMapParams.state.role}
-        route={parsedMapParams.state.route}
-        seed={parsedMapParams.state.seed}
-        herd={parsedMapParams.state.herd}
-        calibrationState={calibration.state}
-        testIdPrefix="map-detail"
-      />
-    ) : null;
+  const sandboxNode = physicalModel && calibration && parsedMapParams ? (
+    <MapSandboxCard
+      mapId={selected.id} mapName={selected.name} size={parsedMapParams.state.size}
+      role={parsedMapParams.state.role} route={parsedMapParams.state.route} seed={parsedMapParams.state.seed}
+      herd={parsedMapParams.state.herd} calibrationState={calibration.state} testIdPrefix="map-detail"
+    />
+  ) : null;
 
   return (
     <section className="pane map-guide is-detail" data-testid="map-detail-page">
       <Breadcrumbs current={selected.name} />
-
       <div className={`map-detail-topbar${physicalModel ? ' is-modeled' : ''}`}>
-        <button type="button" className="map-back-btn" onClick={handleReturnToCatalog}>
-          <Icon name="arrow-left" className="ic" />
-          <span>返回目录</span>
-        </button>
+        <button type="button" className="map-back-btn" onClick={handleReturnToCatalog}><Icon name="arrow-left" className="ic" /><span>返回目录</span></button>
         <MapShareCopyControl kind="detail" canonicalSearch={shareSearch} />
       </div>
-
-      <article id="map-details" data-map-id={selected.id} className={`map-detail-article${physicalModel ? ' has-workbench' : ''}`}>
+      <article id="map-details" data-map-id={selected.id} className={`map-detail-article map-detail-pane${physicalModel ? ' has-workbench' : ''}`}>
         <header className={`map-detail-hero${physicalModel ? ' is-modeled' : ' is-basic'}`}>
           <div className="map-detail-hero-main">
             <div className="map-detail-hero-thumb">
               {heroImgFailed ? (
-                <div className="map-card-thumb-fallback">
-                  <Icon name="map" className="ic" />
-                  <span>缩略图暂不可用</span>
-                </div>
+                <div className="map-card-thumb-fallback"><Icon name="map" className="ic" /><span>缩略图暂不可用</span></div>
               ) : (
-                <img
-                  src={`${import.meta.env.BASE_URL}${selected.preview.image}`}
-                  width={selected.preview.width}
-                  height={selected.preview.height}
-                  alt={`${selected.name} ${selected.en} 地形预览`}
-                  onError={() => setHeroImgFailed(true)}
-                />
+                <img src={`${import.meta.env.BASE_URL}${selected.preview.image}`} width={selected.preview.width} height={selected.preview.height} alt={`${selected.name} ${selected.en} 地形预览`} onError={() => setHeroImgFailed(true)} />
               )}
             </div>
             <div className="map-detail-hero-copy">
               <div className="map-detail-title-row">
-                <h1 ref={titleRef} tabIndex={-1} className="map-detail-h1">
-                  {selected.name}
-                </h1>
-                <span className="map-detail-en" lang="en">
-                  {selected.en}
-                </span>
+                <h1 ref={titleRef} tabIndex={-1} className="map-detail-h1">{selected.name}</h1>
+                <span className="map-detail-en" lang="en">{selected.en}</span>
               </div>
               <div className="map-detail-tags">
                 <span className="map-tag">{groupLabel}</span>
@@ -254,10 +181,9 @@ export function MapDetailView({ target }: MapDetailViewProps) {
                 {selected.featured && <span className="map-tag map-tag-featured">站内精选</span>}
               </div>
             </div>
-            {isNomad && nomadGridDim && (
+            {nomadGridDim && (
               <p className="map-detail-nomad-note">
-                无初始城镇中心。名义边长 <span className="num nw">{nominalDim} 格</span>，录像网格 <span className="num nw">{nomadGridDim} 格</span>
-                。先看散民汇合，再看落城后的距离。
+                无初始城镇中心。名义边长 <span className="num nw">{nominalDim} 格</span>，录像网格 <span className="num nw">{nomadGridDim} 格</span>。先看散民汇合，再看落城后的距离。
               </p>
             )}
           </div>
@@ -269,38 +195,21 @@ export function MapDetailView({ target }: MapDetailViewProps) {
               {CHAPTERS.map((ch) => (
                 <button key={ch.id} type="button" className="map-chapter-btn" aria-label={ch.label} onClick={() => jumpToChapter(ch.id)}>
                   <span className="map-chapter-full">{ch.label}</span>
-                  <span className="map-chapter-short" aria-hidden="true">
-                    {ch.short}
-                  </span>
+                  <span className="map-chapter-short" aria-hidden="true">{ch.short}</span>
                 </button>
               ))}
             </nav>
-
             <div className="map-detail-grid">
               <div className="map-detail-main">
-                <Suspense
-                  fallback={
-                    <p className="note map-wb-fallback" role="status">
-                      正在读取地图资料…
-                    </p>
-                  }
-                >
+                <Suspense fallback={<p className="note map-wb-fallback" role="status">正在读取地图资料…</p>}>
                   <LazyMapPhysicalWorkbench
-                    key={selected.id}
-                    mapId={selected.id}
-                    model={physicalModel}
-                    availableSizes={availableSizes}
-                    params={params}
-                    onUpdateParams={handleUpdateParams}
-                    statusNotice={activeStatusNotice}
-                    provenanceOpen={provenanceOpen}
-                    onProvenanceOpenChange={(nextOpen) => setProvState({ scopeKey: provenanceScopeKey, open: nextOpen })}
-                    provenanceDetailsRef={provenanceRef}
-                    mobileAfterSpatial={isCompactDetail ? sandboxNode : undefined}
+                    key={selected.id} mapId={selected.id} model={physicalModel} availableSizes={availableSizes}
+                    params={params} onUpdateParams={handleUpdateParams} statusNotice={activeStatusNotice}
+                    provenanceOpen={provenanceOpen} onProvenanceOpenChange={(open) => setProvState({ scopeKey: provenanceScopeKey, open })}
+                    provenanceDetailsRef={provenanceRef} mobileAfterSpatial={isCompactDetail ? sandboxNode : undefined}
                   />
                 </Suspense>
               </div>
-
               <MapDetailRail map={selected} sandboxNode={!isCompactDetail ? sandboxNode : undefined} />
             </div>
           </>
@@ -310,35 +219,20 @@ export function MapDetailView({ target }: MapDetailViewProps) {
               <div className="map-unmodeled-size-bar" role="status" data-testid="map-unmodeled-size-notice">
                 <div className="map-unmodeled-size-copy">
                   <Icon name="info" className="ic" />
-                  <span>
-                    {selected.name}尚未建立 <span className="num nw">{unmodeledTeamSize}</span> 物理模型。以下为基础资料。
-                  </span>
+                  <span>{selected.name}尚未建立 <span className="num nw">{unmodeledTeamSize}</span> 物理模型。以下为基础资料。</span>
                 </div>
                 <Link className="map-unmodeled-size-cta nw" to={`/maps?forSize=${unmodeledTeamSize}`}>
                   查看有 <span className="num nw">{unmodeledTeamSize}</span> 资料的地图
                 </Link>
               </div>
             )}
-
-            <p className="map-basic-notice" role="note">
-              尚未建模，暂无分人数的资源与距离资料。
-            </p>
-
+            <p className="map-basic-notice" role="note">尚未建模，暂无分人数的资源与距离资料。</p>
             <div className="map-overview">
               <figure>
                 {heroImgFailed ? (
-                  <div className="map-card-thumb-fallback is-large">
-                    <Icon name="map" className="ic" />
-                    <span>缩略图暂不可用</span>
-                  </div>
+                  <div className="map-card-thumb-fallback is-large"><Icon name="map" className="ic" /><span>缩略图暂不可用</span></div>
                 ) : (
-                  <img
-                    src={`${import.meta.env.BASE_URL}${selected.preview.image}`}
-                    width={selected.preview.width}
-                    height={selected.preview.height}
-                    alt={`${selected.name} ${selected.en} 地形示意`}
-                    onError={() => setHeroImgFailed(true)}
-                  />
+                  <img src={`${import.meta.env.BASE_URL}${selected.preview.image}`} width={selected.preview.width} height={selected.preview.height} alt={`${selected.name} ${selected.en} 地形示意`} onError={() => setHeroImgFailed(true)} />
                 )}
                 <figcaption className="note">地形示意 · 每局布局会变化</figcaption>
               </figure>
@@ -349,7 +243,6 @@ export function MapDetailView({ target }: MapDetailViewProps) {
                 <p>{selected.scouting}</p>
               </div>
             </div>
-
             <section className="map-basic-sources" aria-label="来源与核对日期">
               <h2>来源与核对日期</h2>
               <MapSourceLinksBlock map={selected} />

@@ -30,11 +30,11 @@ import {
   writeBrowseQuery,
 } from '../../src/features/civs/logic/browse';
 import {
-  captureCivBrowseReturnSnapshot,
-  readCivBrowseReturnSnapshots,
-  updateStoredCivBrowseReturnSnapshotCiv,
-  validateCivBrowseReturnSnapshot,
-} from '../../src/features/civs/logic/browseReturnSnapshot';
+  captureEntityReturnSnapshot,
+  findEntityReturnById,
+  readEntityReturnSnapshots,
+  validateEntityReturnSnapshot,
+} from '../../src/shared/utils/entityCatalogReturn';
 import { switchSideCiv, switchSideCivWithFallback } from '../../src/features/duel/logic/duelSide';
 import { jumpScrollLeft } from '../../src/features/tree/logic/layout';
 import { computeTreeAxisCorrection, matchesTreeNodeReturn, type TreeNodeReturnSnapshot } from '../../src/features/tree/logic/treeReturn';
@@ -177,10 +177,11 @@ describe('目录预览选中、文明浏览排序/回程、科技树双轴定位
       formatRequirementError({ token: 't:999999', ref: { kind: 'tech', id: 999999 } }),
     ]).toEqual(['条件格式无效，请移除后重新添加。', '找不到该单位，请重新选择。', '找不到该科技，请重新选择。']);
 
-    expect(validateCivBrowseReturnSnapshot({ version: 1, id: 'r1', sourceKey: 'k1', sourceIdx: 3, view: 'list', search: 'sort=dlc', civ: 'Magyars', createdAt: 1000, listView: 'compact', scrollY: 640, cardTop: 446.5, viewportWidth: 390, viewportHeight: 844 })).toMatchObject({ listView: 'compact', scrollY: 640 });
-    captureCivBrowseReturnSnapshot({ id: 'ret-switch', sourceKey: 'k2', sourceIdx: 4, view: 'list', search: 'ty=cav', civ: 'Berbers', listView: 'grid', cardTop: 320, viewportWidth: 1280, viewportHeight: 900 });
-    updateStoredCivBrowseReturnSnapshotCiv('ret-switch', 'Chinese');
-    expect(readCivBrowseReturnSnapshots().find((s) => s.id === 'ret-switch')).toMatchObject({ civ: 'Chinese', civChanged: true });
+    expect(validateEntityReturnSnapshot({ version: 1, id: 'r1', sourceKey: 'k1', sourceIdx: 3, catalog: 'civs', search: 'sort=dlc', entityId: 'Magyars', createdAt: 1000, listView: 'compact', scrollY: 640, cardTop: 446.5, viewportWidth: 390, viewportHeight: 844 })).toMatchObject({ listView: 'compact', scrollY: 640 });
+    captureEntityReturnSnapshot({ id: 'ret-switch', sourceKey: 'k2', sourceIdx: 4, catalog: 'civs', search: 'ty=cav', entityId: 'Berbers', listView: 'grid', cardTop: 320, viewportWidth: 1280, viewportHeight: 900 });
+    const prevSwitch = findEntityReturnById(readEntityReturnSnapshots(), 'ret-switch', 'civs');
+    if (prevSwitch) captureEntityReturnSnapshot({ ...prevSwitch, entityId: 'Chinese' });
+    expect(readEntityReturnSnapshots().find((s) => s.id === 'ret-switch')).toMatchObject({ entityId: 'Chinese' });
   });
 
   it('科技树双轴定位、三类回程匹配与 56 文明 281 条 BonusBody 证据口径', () => {

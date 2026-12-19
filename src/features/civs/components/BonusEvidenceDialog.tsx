@@ -9,7 +9,7 @@ import { trapFocusTab } from '../../../shared/ui/focusTrap';
 import { getSafeSessionStorage, handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { CivBonusText } from './civBonusText';
 import { createEvidenceLoader } from './evidenceLoader';
-import './civ-bonus-evidence.css';
+import './civ-kit.css';
 
 type CoreData = Awaited<ReturnType<typeof loadCore>>;
 type EvidenceContent = ComponentType<{ b: CivBonusEnt; core: CoreData; compact?: boolean; head?: boolean; variant?: 'default' | 'evidence' }>;

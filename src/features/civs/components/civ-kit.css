@@ -1,49 +1,13 @@
-/* 文明详情「关键兵种与科技」局部完成态：双栏、完整区域升级线与建筑详情行。 */
-.civ-read .civ-kit {
-  container-type: inline-size;
-  container-name: civ-kit;
-}
-.civ-read .civ-kit-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  margin: 0 0 var(--space-4);
-}
-.civ-read .civ-kit-title-main {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px var(--space-3);
-  min-width: 0;
-}
-.civ-read .civ-kit-title-main > h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--color-text);
-  font-size: 24px;
-  line-height: 1.28;
-}
-.civ-read .civ-kit-title-main > h2 .ic {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  color: var(--color-accent);
-}
-.civ-read .civ-kit-title-main > .note {
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-}
-.civ-read .civ-kit-tree-link,
-.civ-read .civ-kit-tree-link:hover {
+/* 文明详情「关键兵种与科技」与加成证据弹层样式。 */
+.civ-read .civ-kit { container: civ-kit / inline-size; }
+.civ-read .civ-kit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); }
+.civ-read .civ-kit-title-main { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); min-width: 0; }
+.civ-read .civ-kit-title-main > h2 { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 24px; line-height: 1.28; }
+.civ-read .civ-kit-title-main > h2 .ic { width: 20px; height: 20px; flex: none; color: var(--color-accent); }
+.civ-read .civ-kit-title-main > .note { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); }
+.civ-read .civ-kit-tree-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 4px;
   flex: none;
   min-height: 44px;
@@ -57,174 +21,51 @@
   text-decoration: none;
   white-space: nowrap;
 }
-.civ-read .civ-kit-tree-link:hover {
-  border-color: var(--color-accent-border);
-  color: var(--color-accent);
-}
-.civ-read .civ-kit-tree-link .ic {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
-.civ-read .civ-kit-tree-link:focus-visible,
-.civ-read .civ-kit .kit-row:focus-visible,
-.civ-read .civ-kit .kit-stage-link:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
+.civ-read .civ-kit-tree-link:hover { border-color: var(--color-accent-border); color: var(--color-accent); }
+.civ-read .civ-kit-tree-link .ic { width: 15px; height: 15px; }
 .civ-read .civ-kit :is(a[href], button, input, select, textarea, summary, [tabindex]) {
   scroll-margin-top: max(117px, calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, var(--civ-chapter-bar-height, 45px)) + 12px));
 }
-.civ-read .civ-kit-status {
-  margin: 0 0 var(--space-4);
-  color: var(--color-text-2);
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-}
-.civ-read .civ-kit-body,
-.civ-read .civ-kit-cols,
-.civ-read .civ-kit-col {
-  min-width: 0;
-}
-.civ-read .civ-kit-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  column-gap: var(--space-6);
-}
-.civ-read .civ-kit-col {
+.civ-read .civ-kit-status { margin: 0 0 var(--space-4); color: var(--color-text-2); font-size: var(--fs-sm); }
+.civ-read .civ-kit-cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--space-6); min-width: 0; }
+.civ-read .civ-kit-col { display: flex; flex-direction: column; min-width: 0; }
+.civ-read .civ-kit-group { min-width: 0; margin-bottom: 24px; }
+.civ-read .civ-kit-group:last-child { margin-bottom: 0; }
+.civ-read .civ-group-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px var(--space-2); margin: 0 0 var(--space-2); padding: 5px 8px; border-radius: var(--radius-sm); font-size: var(--fs-xs); }
+.civ-read .civ-group-title b { font-size: 15px; font-weight: 750; }
+.civ-read .civ-group-title.is-unique { background: var(--color-tree-unit-uq-bg); color: var(--color-tree-unit-uq); }
+.civ-read .civ-group-title.is-unique b { color: var(--color-tree-unit-uq); }
+.civ-read .civ-group-title.is-shared { background: var(--color-tree-unit-rg-bg); color: var(--color-tree-unit-rg); }
+.civ-read .civ-group-title.is-shared b { color: var(--color-tree-unit-rg); }
+
+.civ-read .kit-row {
   display: flex;
-  flex-direction: column;
-}
-.civ-read .civ-kit-group {
-  min-width: 0;
-}
-.civ-read .civ-group-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 3px var(--space-2);
-  margin: 0 0 var(--space-2);
-  padding: 5px 8px;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  line-height: 1.4;
-}
-.civ-read .civ-group-title b {
-  font-size: 15px;
-  font-weight: 750;
-  line-height: 1.35;
-}
-.civ-read .civ-group-title.is-unique {
-  background: var(--color-tree-unit-uq-bg);
-  color: var(--color-tree-unit-uq);
-}
-.civ-read .civ-group-title.is-unique b {
-  color: var(--color-tree-unit-uq);
-}
-.civ-read .civ-group-title.is-shared {
-  background: var(--color-tree-unit-rg-bg);
-  color: var(--color-tree-unit-rg);
-}
-.civ-read .civ-group-title.is-shared b {
-  color: var(--color-tree-unit-rg);
-}
-.civ-read .civ-kit .kit-row {
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--color-line);
   color: var(--color-text);
   text-decoration: none;
 }
-.civ-read .civ-kit .kit-row:hover {
-  background: var(--color-control);
-}
-.civ-read .civ-kit .kit-row:hover .kit-name,
-.civ-read .civ-kit .kit-stage-link:hover .kit-stage-name {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
-}
-.civ-read .civ-kit .kit-icons .uico {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  object-fit: contain;
-}
-.civ-read .civ-kit .kit-name {
-  color: var(--color-text);
-  font-size: var(--fs-body);
-  font-weight: 650;
-}
-.civ-read .civ-kit .kit-sub,
-.civ-read .civ-kit .kit-en,
-.civ-read .civ-kit .kit-reg-meta {
-  color: var(--color-text-2);
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-}
-.civ-read .civ-kit .kit-sub {
-  display: block;
-  min-width: 0;
-}
-.civ-read .civ-kit .kit-sub.kit-sub-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 6px;
-}
-.civ-read .civ-kit .kit-sub-part {
-  min-width: 0;
-}
-.civ-read .civ-kit .kit-sub-sep {
-  color: var(--color-muted);
-}
-.civ-read .civ-kit .kit-age {
-  flex: none;
-  margin-left: auto;
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-2);
-  color: var(--color-text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-.civ-read .kit-rel-badge {
+.civ-read .kit-row:hover { border-radius: var(--radius-sm); background: var(--color-control); }
+.civ-read .kit-row:hover .kit-name, .civ-read .kit-stage-link:hover .kit-stage-name { text-decoration: underline; text-underline-offset: 2px; }
+.kit-icons { display: flex; flex: none; gap: 4px; }
+.civ-read .civ-kit .kit-icons .uico { width: 34px; height: 34px; flex: none; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); object-fit: contain; }
+.kit-meta { flex: 1 1 0; min-width: 0; }
+.kit-name { display: block; color: var(--color-text); font-size: var(--fs-body); font-weight: 650; line-height: 1.35; }
+.civ-read .civ-kit :is(.kit-sub, .kit-en, .kit-reg-meta) { color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.45; }
+.civ-read .civ-kit .kit-sub { display: block; min-width: 0; }
+.civ-read .civ-kit .kit-sub.kit-sub-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.civ-read .civ-kit .kit-sub-sep { color: var(--color-muted); }
+.civ-read .civ-kit .kit-age { flex: none; margin-left: auto; padding: 2px 10px; border-radius: var(--radius-pill); background: var(--color-surface-2); color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.civ-read .kit-rel-badge { display: inline-flex; align-items: center; min-height: 22px; padding: 1px 7px; border: 1px solid var(--color-accent-border); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--fs-xs); font-weight: 650; }
+.civ-read .kit-reg-line { min-width: 0; padding: 9px 8px 8px; border-top: 1px solid var(--color-line); }
+.civ-read .kit-stage-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.civ-read .kit-stage-list.is-four { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr); }
+.civ-read .kit-stage-link {
   display: inline-flex;
   align-items: center;
-  min-height: 22px;
-  padding: 1px 7px;
-  border: 1px solid var(--color-accent-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-size: var(--fs-xs);
-  font-weight: 650;
-  line-height: 1.35;
-}
-.civ-read .kit-reg-line {
-  min-width: 0;
-  padding: 9px 8px 8px;
-  border-top: 1px solid var(--color-line);
-}
-.civ-read .kit-stage-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-}
-.civ-read .kit-stage-list.is-four {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
-  gap: 6px;
-}
-.civ-read .kit-stage-link,
-.civ-read .kit-stage-link:hover {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
   gap: 5px;
   min-width: 44px;
   min-height: 44px;
@@ -235,144 +76,88 @@
   color: var(--color-text);
   font-size: var(--fs-sm);
   font-weight: 650;
-  line-height: 1.25;
   text-decoration: none;
 }
-.civ-read .kit-stage-list.is-four .kit-stage-link {
-  width: 100%;
-  min-width: 0;
-}
-.civ-read .kit-stage-link:hover {
-  border-color: var(--color-accent-border);
-  background: var(--color-control);
-}
-.civ-read .kit-stage-link .uico {
-  width: 30px;
-  height: 30px;
-  flex: none;
+.civ-read .kit-stage-list.is-four .kit-stage-link { width: 100%; min-width: 0; }
+.civ-read .kit-stage-link:hover { border-color: var(--color-accent-border); background: var(--color-control); }
+.civ-read .kit-stage-link .uico { width: 30px; height: 30px; flex: none; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); object-fit: contain; }
+.civ-read .kit-stage-arrow { width: 14px; height: 14px; flex: none; color: var(--color-muted); }
+.civ-read .kit-stage-name { min-width: 0; overflow-wrap: anywhere; }
+.civ-read .kit-reg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; padding-left: 2px; }
+.civ-read .kit-row.kit-bld-row { flex-direction: column; align-items: stretch; gap: 7px; padding-block: 11px; }
+.civ-read .kit-bld-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.civ-read .kit-bld-title { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; min-width: 0; }
+.civ-read .kit-bld-title .kit-name { display: inline; }
+.civ-read .kit-bdesc { display: block; min-width: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.55; overflow-wrap: anywhere; }
+.civ-read :is(.kit-bdesc, .kit-sub) .num.nw { display: inline-block; }
+
+/* 加成证据弹层 */
+.civ-bonus-dialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-2);
-  object-fit: contain;
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2);
 }
-.civ-read .kit-stage-arrow {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  color: var(--color-muted);
-}
-.civ-read .kit-stage-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.civ-read .kit-reg-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin-top: 6px;
-  padding-left: 2px;
-}
-.civ-read .kit-row.kit-bld-row {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 7px;
-  padding-block: 11px;
-}
-.civ-read .kit-bld-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-.civ-read .kit-bld-title {
-  display: flex;
-  flex: 1 1 0;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 1px 8px;
-  min-width: 0;
-}
-.civ-read .kit-bld-title .kit-name {
-  display: inline;
-}
-.civ-read .kit-en {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.civ-read .kit-bdesc {
-  display: block;
-  min-width: 0;
-  color: var(--color-text-2);
-  font-size: var(--fs-sm);
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-.civ-read .kit-bdesc .num.nw,
-.civ-read .kit-sub .num.nw {
-  display: inline-block;
-}
+.civ-bonus-dialog::backdrop { background: var(--color-scrim); }
+.civ-bonus-dialog-header, .civ-bonus-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--color-surface); }
+.civ-bonus-dialog-header { border-bottom: 1px solid var(--color-border); }
+.civ-bonus-dialog-footer { border-top: 1px solid var(--color-border); }
+.civ-bonus-dialog-civ { margin: 0; }
+.civ-bonus-dialog-header h2 { margin: 2px 0 0; font-size: 20px; }
+.civ-bonus-dialog-scroll { min-width: 0; min-height: 0; padding: 16px; overflow: auto; overflow-x: hidden; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.civ-bonus-dialog-original { margin: 0 0 12px; font-size: 16px; line-height: 1.6; }
+.civ-bonus-dialog-warning, .civ-bonus-dialog-error { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-sm); }
+.civ-bonus-dialog-warning { color: var(--color-warn); background: var(--color-warn-soft); }
+.civ-bonus-dialog-error { color: var(--color-bad); background: var(--color-bad-soft); }
+.civ-bonus-dialog button, .civ-bonus-dialog-detail { min-width: 44px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-link); background: var(--color-surface); font: inherit; }
+.civ-bonus-dialog-detail { display: inline-flex; align-items: center; }
+.civ-bonus-dialog-close { display: inline-grid; place-items: center; }
+.civ-bonus-dialog-scroll :where(a, summary) { display: inline-flex; min-height: 44px; align-items: center; }
+.civ-bonus-dialog-scroll .bonus-cond-note a.ulink { margin-block: -10px; padding-inline: 2px; vertical-align: baseline; }
+.civ-bonus-dialog-scroll .bonus-tech-unavail a.ulink { border-bottom: 0; text-decoration: underline; text-underline-offset: 3px; }
+.bonus-evidence-section { margin: 16px 0; }
+.bonus-evidence-section > h4 { margin: 0 0 12px; font-size: 16px; }
+.civ-bonus-dialog-pending p { margin: 6px 0 0; color: var(--color-muted); }
 
 @media (max-width: 720px) {
-  .civ-read .civ-kit .kit-icons .uico {
-    width: 28px;
-    height: 28px;
-  }
-  .civ-read .civ-kit .kit-row:not(.kit-bld-row) {
-    padding-block: 6px;
+  .civ-read .civ-kit .kit-icons .uico { width: 28px; height: 28px; }
+  .civ-read .kit-row:not(.kit-bld-row) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 10px;
     row-gap: 2px;
+    padding: 6px 0;
   }
-  .civ-read .civ-kit .civ-kit-group:not(:last-child) {
-    margin-bottom: 12px;
-  }
-  .civ-read .civ-kit .civ-group-title {
-    margin-bottom: 0;
-  }
+  .civ-read .kit-row:not(.kit-bld-row) .kit-meta { display: contents; }
+  .civ-read .kit-row:not(.kit-bld-row) .kit-name { grid-column: 2; grid-row: 1; }
+  .civ-read .kit-row:not(.kit-bld-row) .kit-age { grid-column: 3; grid-row: 1; margin-left: 0; }
+  .civ-read .kit-row:not(.kit-bld-row) .kit-sub { grid-column: 1 / -1; grid-row: 2; }
+  .civ-read .civ-kit .civ-kit-group:not(:last-child) { margin-bottom: 12px; }
+  .civ-bonus-dialog { width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+  .civ-bonus-dialog-header { padding-top: max(12px, env(safe-area-inset-top)); padding-inline: max(16px, env(safe-area-inset-left)); }
+  .civ-bonus-dialog-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); padding-inline: max(16px, env(safe-area-inset-left)); }
 }
-
 @container civ-kit (min-width: 680px) {
-  .civ-read .civ-kit-cols {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 24px;
-  }
-  .civ-read .civ-kit-cols.is-unique-only > [data-testid='civ-unique-buildings'] {
-    grid-column: 1 / -1;
-  }
+  .civ-read .civ-kit-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .civ-read .civ-kit-cols.is-unique-only > [data-testid='civ-unique-buildings'] { grid-column: 1 / -1; }
 }
-
 @container civ-kit (max-width: 560px) {
-  .civ-read .civ-kit-head {
-    gap: var(--space-2) var(--space-3);
-    margin-bottom: var(--space-3);
-  }
-  .civ-read .civ-kit-title-main > h2 {
-    font-size: 20px;
-  }
-  .civ-read .civ-kit-title-main > .note {
-    flex-basis: 100%;
-  }
+  .civ-read .civ-kit-title-main > h2 { font-size: 20px; }
+  .civ-read .civ-kit-title-main > .note { flex-basis: 100%; }
 }
-
 @container civ-kit (max-width: 305px) {
-  .civ-read .kit-stage-list {
-    gap: 4px;
-  }
-  .civ-read .kit-stage-link,
-  .civ-read .kit-stage-link:hover {
-    gap: 3px;
-    padding: 2px 4px 2px 3px;
-  }
-  .civ-read .kit-stage-link .uico {
-    width: 24px;
-    height: 24px;
-  }
-  .civ-read .kit-stage-list.is-three .uico {
-    width: 21px;
-    height: 21px;
-  }
-  .civ-read .kit-stage-arrow {
-    width: 12px;
-    height: 12px;
-  }
+  .civ-read .kit-stage-list { gap: 4px; }
+  .civ-read .kit-stage-link { gap: 3px; padding: 2px 4px 2px 3px; }
+  .civ-read .kit-stage-link .uico { width: 24px; height: 24px; }
+  .civ-read .kit-stage-list.is-three .uico { width: 21px; height: 21px; }
+  .civ-read .kit-stage-arrow { width: 12px; height: 12px; }
 }

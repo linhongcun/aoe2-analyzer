@@ -12,7 +12,6 @@ import { getModeledSizeCounts, MAP_GROUP_LABELS, type MapCatalogEntrySummary, ty
 import { MapProvenanceDetails } from './MapProvenanceDetails';
 import { MapSandboxCard } from './MapSandboxCard';
 import './map-workbench.css';
-import './map-workbench-provenance.css';
 
 export interface MapQuickPreviewProps {
   readonly entry: MapCatalogEntrySummary;

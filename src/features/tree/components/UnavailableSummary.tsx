@@ -13,7 +13,6 @@ import {
 import { img } from '../../../shared/ui/art';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
-import '../unavailable-summary.css';
 
 function useSummaryInsets() {
   const root = useRef<HTMLElement>(null);
@@ -40,18 +39,6 @@ function useSummaryInsets() {
     };
   }, []);
   return { root, header, context, insets };
-}
-
-function SummaryCount({ count, groups, unresolved }: { count: number; groups: number; unresolved: number }) {
-  return unresolved ? (
-    <>
-      已列出 <span className="num nw">{count} 条</span> · 另有 <span className="num nw">{unresolved} 个</span>条目待核对
-    </>
-  ) : (
-    <>
-      <span className="num nw">{groups} 个建筑组</span> · <span className="num nw">{count} 条</span>（按建筑内条目计）
-    </>
-  );
 }
 
 export function UnavailableSummary({
@@ -88,12 +75,7 @@ export function UnavailableSummary({
   const returnCopyFocus = useRef(false);
   const { root, header, context, insets } = useSummaryInsets();
 
-  useEffect(
-    () => () => {
-      request.current++;
-    },
-    [],
-  );
+  useEffect(() => () => { request.current++; }, []);
   useEffect(() => {
     if (copy === 'success' && returnCopyFocus.current) {
       copyButton.current?.focus();
@@ -142,15 +124,9 @@ export function UnavailableSummary({
   const remember = (event: MouseEvent, key: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const previous = window.history.state;
-    window.history.replaceState(
-      {
-        ...previous,
-        usr: { ...previous?.usr, treeSummary: treeSummaryMemory(civ.en, key) },
-      },
-      '',
-      returnTreeUrl.href,
-    );
+    window.history.replaceState({ ...previous, usr: { ...previous?.usr, treeSummary: treeSummaryMemory(civ.en, key) } }, '', returnTreeUrl.href);
   };
+
   const renderItem = (item: UnavailableItem, building: number) => {
     const key = `${building}:${item.kind}${item.id}`;
     return item.name ? (
@@ -178,20 +154,13 @@ export function UnavailableSummary({
       </li>
     ) : (
       <li className="tsum-unresolved ds-stack-md ds-muted-xs" key={key}>
-        <strong>
-          待核对条目{' '}
-          <span className="nw">
-            {item.kind}
-            {item.id}
-          </span>
-        </strong>
-        <span>
-          {item.type} · 树中时代：{item.age}
-        </span>
+        <strong>待核对条目 <span className="nw">{item.kind}{item.id}</span></strong>
+        <span>{item.type} · 树中时代：{item.age}</span>
         <span>目录资料不可用，暂不提供详情链接。</span>
       </li>
     );
   };
+
   const count = failed ? (
     '资料尚未加载成功'
   ) : pending ? (
@@ -200,8 +169,10 @@ export function UnavailableSummary({
     '暂无可汇总的资料'
   ) : !summary.groups.length ? (
     '当前树中无不可用项'
+  ) : summary.unresolved ? (
+    <>已列出 <span className="num nw">{summary.count} 条</span> · 另有 <span className="num nw">{summary.unresolved} 个</span>条目待核对</>
   ) : (
-    <SummaryCount count={summary.count} groups={summary.groups.length} unresolved={summary.unresolved} />
+    <><span className="num nw">{summary.groups.length} 个建筑组</span> · <span className="num nw">{summary.count} 条</span>（按建筑内条目计）</>
   );
 
   return (
@@ -215,27 +186,15 @@ export function UnavailableSummary({
     >
       <div className="tsum-head" ref={header}>
         <div>
-          <h3 id="tree-unavailable-title" tabIndex={-1}>
-            {civ.zh} · 不可用项汇总
-          </h3>
+          <h3 id="tree-unavailable-title" tabIndex={-1}>{civ.zh} · 不可用项汇总</h3>
           <p className="tsum-count">{count}</p>
           <p className="tsum-short">仅当前科技树内的不可用项，不含建筑</p>
         </div>
         <div className="tsum-actions ds-wrap">
-          <button
-            type="button"
-            className="tsum-copy"
-            ref={copyButton}
-            disabled={!available || copy === 'pending'}
-            onClick={() => {
-              void doCopy();
-            }}
-          >
+          <button type="button" className="tsum-copy" ref={copyButton} disabled={!available || copy === 'pending'} onClick={() => void doCopy()}>
             {copy === 'pending' ? '正在复制…' : summary?.complete === false ? '复制已列出清单' : '复制清单'}
           </button>
-          <button type="button" onClick={onCollapse}>
-            收起汇总
-          </button>
+          <button type="button" onClick={onCollapse}>收起汇总</button>
         </div>
       </div>
       <div className="tsum-context" ref={context} aria-hidden="true">
@@ -256,25 +215,8 @@ export function UnavailableSummary({
           <label htmlFor="tree-unavailable-text">{civ.zh}不可用项清单（完整文本）</label>
           <textarea id="tree-unavailable-text" ref={textarea} readOnly value={text} wrap="soft" />
           <div className="tsum-actions ds-wrap">
-            <button
-              type="button"
-              onClick={() => {
-                textarea.current?.focus();
-                textarea.current?.select();
-                setSelected(true);
-              }}
-            >
-              选择全部文本
-            </button>
-            <button
-              type="button"
-              disabled={copy === 'pending'}
-              onClick={() => {
-                void doCopy(true);
-              }}
-            >
-              重试复制
-            </button>
+            <button type="button" onClick={() => { textarea.current?.focus(); textarea.current?.select(); setSelected(true); }}>选择全部文本</button>
+            <button type="button" disabled={copy === 'pending'} onClick={() => void doCopy(true)}>重试复制</button>
           </div>
         </div>
       )}
@@ -282,9 +224,7 @@ export function UnavailableSummary({
         <div className="tsum-empty" role="alert">
           <h4>科技树资料加载失败</h4>
           <p>页面其他内容仍可查看；重试不会切换文明。</p>
-          <button type="button" onClick={retry}>
-            重试加载
-          </button>
+          <button type="button" onClick={retry}>重试加载</button>
         </div>
       ) : pending ? (
         <div className="tsum-empty">
@@ -310,11 +250,7 @@ export function UnavailableSummary({
             </div>
           )}
           {!!summary.groups.length && (
-            <div className="tsum-columns" aria-hidden="true">
-              <span>条目</span>
-              <span>种类</span>
-              <span>树中时代</span>
-            </div>
+            <div className="tsum-columns" aria-hidden="true"><span>条目</span><span>种类</span><span>树中时代</span></div>
           )}
           {summary.groups.map((group) => (
             <section className="tsum-group" key={group.id} aria-labelledby={`tsum-building-${group.id}`}>
@@ -329,9 +265,7 @@ export function UnavailableSummary({
         </>
       )}
       <footer className="tsum-source">
-        <p>
-          数据版本：<span className="nw">{version}</span> · 来自当前文明科技树
-        </p>
+        <p>数据版本：<span className="nw">{version}</span> · 来自当前文明科技树</p>
         <p>{UNAVAILABLE_COUNT_NOTE}</p>
       </footer>
     </section>

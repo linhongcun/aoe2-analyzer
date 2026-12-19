@@ -1,340 +1,267 @@
-/* 文明详情阅读页。颜色只引用现有主题令牌，随 data-theme 的 light / dark 切换。 */
+/* 文明详情阅读页（拍平整合：身份卡、章节导航、加成、科技树容器、右栏工具卡与背景插画）。 */
+.civ-detail-background { position: relative; isolation: isolate; }
+.civ-background-credit { gap: 0 12px; margin: 16px 0 0; color: var(--color-muted); font-size: 13px; }
+.civ-background-credit a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--color-link); }
+
 .civ-read {
   --civ-chapter-bar-height: 45px;
-  --civ-bg: var(--color-bg);
-  --civ-bg-deep: var(--color-surface-2);
-  --civ-lift: var(--color-surface-2);
-  --civ-ink: var(--color-text);
   --civ-ink-2: var(--color-text-2);
   --civ-ink-3: var(--color-muted);
-  --civ-gold: var(--color-accent);
-  --civ-gold-2: var(--color-accent);
-  --civ-copper: var(--color-warn);
   --civ-line: var(--color-border);
-  --civ-line-2: var(--color-border);
-  --civ-btn: var(--color-accent);
-  --civ-btn-ink: var(--color-on-accent);
-  --civ-btn-edge: var(--color-accent);
   --civ-focus: var(--color-focus);
-  /* 底边不外扩，否则会盖住页面下方的分享按钮。 */
   margin: 0;
   padding: 0 0 40px;
-  background: var(--civ-bg);
-  color: var(--civ-ink);
+  background: var(--color-bg);
+  color: var(--color-text);
   font-size: 16px;
   line-height: 1.65;
 }
-.civ-read :where(h1, h2, h3, h4) { color: var(--civ-ink); font-family: var(--font-sans); }
-
-/* 身份、加成、兵种、科技树、其他资料各是一张卡。 */
-.civ-read .ds-main > section, .civ-techtree, .civ-patches, .civ-more {
-  border: 1px solid var(--civ-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
-}
+.civ-read .ds-shell { --ds-gutter: 56px; }
+.civ-read :where(h1, h2, h3, h4) { color: var(--color-text); font-family: var(--font-sans); }
 .civ-read a { color: var(--color-link); }
-.civ-read .note, .civ-read .detail-copy-fallback { color: var(--civ-ink-3); font-size: 13px; }
-.civ-read nav.crumbs, .civ-read nav.crumbs a { color: var(--civ-ink-3); }
+.civ-read .note, .civ-read .detail-copy-fallback { color: var(--color-muted); font-size: 13px; }
+.civ-read nav.crumbs, .civ-read nav.crumbs a { color: var(--color-muted); }
 .civ-identity, #bonuses, #kit, #techtree, #more, #patches {
   scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--civ-chapter-bar-height, 45px) + 12px);
 }
 .civ-read :where(h1, h2)[tabindex='-1']:focus:not(:focus-visible), .civ-techtree:focus:not(:focus-visible) { outline: none; }
 .civ-read :where(h1, h2)[tabindex='-1']:focus-visible, .civ-techtree:focus-visible > .civ-tt-title h2 {
-  outline: 2px solid var(--civ-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 4px;
   border-radius: 2px;
 }
-.civ-read .civ-identity > .dh-hero-body { align-items: center; }
-.identity-art {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: min(52%, 600px);
-  height: 100%;
-  background-image: var(--civ-art);
-  background-repeat: no-repeat;
-  background-position: right center;
-  background-size: cover;
-  opacity: 0.48;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 48%);
-  mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 48%);
+
+/* 卡片容器与阅读节奏 */
+.civ-read .ds-main > section, .civ-techtree, .civ-patches, .civ-more {
+  min-width: 0;
+  padding: var(--space-6) 28px 28px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
 }
-.civ-crest {
-  position: relative;
-  width: 80px;
-  height: 80px;
-  object-fit: contain;
-}
-.civ-dlc {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
-  font-size: 13px;
-  line-height: 1.3;
-  color: var(--civ-ink-3);
-}
-.civ-dlc img {
-  width: 18px;
-  height: 18px;
-  object-fit: contain;
-}
-.civ-identity h1 {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: 0.04em;
-}
-.civ-identity h1 span {
-  display: inline-block;
-  margin-left: 10px;
-  color: var(--color-accent);
-  font-family: var(--font-sans);
-  font-size: 16px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-}
-.civ-official { margin: 6px 0 0; color: var(--civ-ink-2); }
-.civ-official em {
-  color: var(--civ-gold);
-  font-size: 18px;
-  font-style: normal;
-  font-weight: 600;
-}
-.civ-tags {
+.civ-read .ds-shell > nav.detail-chapters + .ds-grid { margin-top: var(--space-5); }
+.civ-read .ds-main, .civ-read .ds-full { gap: var(--space-5); }
+.civ-read .ds-full { margin-top: var(--space-5); }
+.civ-read h2 { margin: 0 0 6px; font-size: 22px; font-weight: 700; line-height: 1.3; }
+.civ-kicker { margin: 0 0 4px; color: var(--color-accent); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+.civ-read .civ-section-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
 }
-.civ-read .tag {
-  padding: 2px 7px;
-  border: 1px solid var(--civ-line);
-  color: var(--civ-ink-3);
-  font-size: 13px;
-  background: transparent;
+.civ-read .civ-section-head > h2, .civ-read .ds-main > section > h2, .civ-read .civ-more > h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  font-size: 24px;
+  line-height: 1.28;
 }
-.civ-identity-actions {
+.civ-read .civ-section-head > h2 { margin: 0; }
+.civ-read .civ-section-head > h2 .ic, .civ-read .ds-main > section > h2 .ic { width: 20px; height: 20px; flex: none; color: var(--color-accent); }
+
+/* 顶栏面包屑与页头控制条 */
+.civ-read header.civ-identity { overflow: visible; margin-bottom: 0; background: transparent; }
+.civ-read .civ-identity:has(.cp-panel) { z-index: 10; }
+.civ-read .civ-identity .dh-hero-bg { display: none; }
+.civ-read .civ-identity .dh-hero-top {
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0;
+}
+.civ-read .civ-identity .dh-hero-top .crumbs-row { flex: 1 1 auto; justify-content: flex-start; min-width: min(100%, 220px); padding: 0; }
+.civ-read .civ-identity .dh-hero-top .crumbs-row > nav.crumbs, .civ-read .civ-identity .dh-hero-top .crumbs-row a { font-size: var(--fs-xs); }
+.civ-read .civ-identity .dh-hero-top nav.crumbs > .ic { pointer-events: none; }
+.civ-read .civ-identity .dh-hero-top .crumbs-row > a.fbbtn { margin-left: var(--space-2); }
+.civ-read .civ-top-controls { display: grid; flex: 0 0 auto; justify-items: end; gap: 6px; min-width: 0; margin-left: auto; }
+.civ-read .civ-top-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; max-width: 100%; }
+.civ-read .civ-top-actions .civpick { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.civ-read .civ-top-actions :is(.cp-trigger, .civ-list-link, .detail-copy-button.is-icon-only) {
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+}
+.civ-read .civ-top-actions .cp-trigger { max-width: 100%; padding: 3px 10px 3px 14px; font-size: var(--fs-sm); }
+.civ-read .civ-top-actions .cp-trigger .cp-lab { white-space: nowrap; }
+.civ-read .civ-top-actions .cp-trigger .cp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.civ-read .civ-list-link { display: inline-flex; align-items: center; flex-shrink: 0; padding: 0 14px; font-size: var(--fs-sm); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.civ-read .civ-top-actions :is(.cp-trigger, .civ-list-link, .detail-copy-button.is-icon-only):hover { border-color: var(--color-accent-graphic); color: var(--color-accent); }
+.civ-read .civ-top-actions .detail-copy-button.is-icon-only.is-copied { border-color: var(--color-good); background: var(--color-good-soft); color: var(--color-good); }
+.civ-read .civ-list-return-note { margin: 0; color: var(--color-muted); font-size: var(--fs-xs); text-align: right; }
+.civ-read .civ-top-actions:has(.detail-copy-fallback) { display: grid; grid-template-columns: auto auto auto; justify-content: end; align-items: center; }
+.civ-read .civ-top-actions .detail-copy.is-icon-only:has(.detail-copy-fallback) { display: contents; }
+.civ-read .civ-top-actions .detail-copy-fallback { position: static; grid-column: 1 / -1; width: 100%; max-width: none; box-shadow: none; background: var(--color-surface-2); }
+.civ-read .civ-top-actions .detail-copy-fallback input { position: static; color: var(--color-text); background: var(--color-bg); }
+.civ-read .civ-top-actions :is(.detail-copy-toast, .detail-copy-tip) { z-index: 20; }
+@media (min-width: 901px) {
+  .civ-read .civ-top-actions .cp-panel { left: auto; right: 0; }
+}
+
+/* 身份主卡与右栏事实面板 */
+.civ-read .civ-identity .dh-hero-body {
   position: relative;
-  z-index: 1;
+  isolation: isolate;
+  grid-template-columns: auto minmax(0, 1.02fr) minmax(0, 1.08fr);
+  gap: var(--space-6);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+.civ-read .civ-identity .dh-hero-body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: var(--civ-art, none) no-repeat 78% center / cover;
+  opacity: 0.08;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 28%, var(--color-text) 72%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 28%, var(--color-text) 72%, transparent 100%);
+}
+:root[data-theme='dark'] .civ-read .civ-identity .dh-hero-body::before { opacity: 0.12; filter: invert(1); }
+.civ-read .civ-identity :is(.dh-media, .dh-main, .dh-actions) { position: relative; z-index: 1; min-width: 0; }
+.civ-read .civ-identity .civ-crest { display: block; width: 84px; height: 84px; object-fit: contain; }
+.civ-read .civ-identity-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); }
+.civ-read .civ-identity :is(.civ-official, .civ-dlc) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.civ-read .civ-identity .civ-official { padding: 3px 10px; border: 1px solid var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 700; }
+.civ-read .civ-identity .civ-dlc { gap: 5px; padding: 3px 9px; border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text-2); font-weight: 600; }
+.civ-read .civ-identity .civ-dlc img { width: 16px; height: 16px; object-fit: contain; }
+.civ-read .civ-identity h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); margin: 0; font-size: var(--fs-display); font-weight: 750; line-height: 1.12; }
+.civ-read .civ-identity h1 span { color: var(--color-muted); font-size: 20px; font-weight: 500; line-height: 1.3; }
+.civ-read .civ-identity .dh-actions.civ-identity-unique { align-self: stretch; justify-content: stretch; width: 100%; }
+.civ-read .civ-identity-panel {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  align-self: center;
-  gap: 8px;
-  max-width: 100%;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 300px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
 }
-.civ-read .civ-identity-actions a.civ-techtree-cta, .civ-read .civ-identity-actions a.civ-techtree-cta:hover {
-  color: var(--color-on-accent);
-}
-.civ-techtree-cta { white-space: nowrap; }
-.civ-techtree-cta .ic {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-.civ-identity-secondary {
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  max-width: 100%;
-}
-.civ-identity-secondary .civpick { min-width: 0; flex: 0 1 auto; }
-.civ-list-return-note {
-  margin: 0;
-  color: var(--civ-ink-3);
-  font-size: 13px;
-  text-align: right;
-}
-.civ-read .detail-copy-button, .civ-read .civ-list-link {
-  border: 1px solid var(--civ-line-2);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--civ-ink-2);
-}
-.civ-read .detail-copy-button:hover, .civ-list-link:hover { background: var(--civ-lift); color: var(--civ-ink); }
-.civ-list-link {
+.civ-read .civ-identity-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; margin: 0; padding: 0 0 10px; border-bottom: 1px solid var(--color-border); }
+.civ-read .civ-fact-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.civ-read .civ-fact-item dt { margin: 0; color: var(--color-muted); font-size: var(--fs-xs); font-weight: 500; }
+.civ-read .civ-fact-item dd { margin: 0; color: var(--color-text); font-size: var(--fs-sm); font-weight: 700; }
+.civ-read .civ-fact-item.is-arch dd { color: var(--color-accent); }
+.civ-read .civ-primary-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.civ-read .civ-identity .civ-techtree-cta {
   display: inline-flex;
   align-items: center;
-  flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 14px;
-  font-size: 14px;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--fs-body);
+  font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
 }
-.civ-read .detail-copy-fallback { background: var(--civ-lift); border-color: var(--civ-line-2); }
-.civ-read .detail-copy-fallback input { color: var(--civ-ink); background: var(--civ-bg); }
-.civ-read .ds-main > section, .civ-more, .civ-patches { min-width: 0; padding: 20px 24px 24px; }
-.civ-kicker {
-  margin: 0 0 4px;
-  color: var(--civ-gold-2);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-.civ-read h2 {
-  margin: 0 0 6px;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.3;
-}
-.civ-read .ds-main .note { margin: 0 0 14px; }
+.civ-read .civ-identity .civ-techtree-cta:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); color: var(--color-on-accent); }
+.civ-read .civ-identity .civ-techtree-cta .ic { width: 17px; height: 17px; flex: none; }
 
-/* issue 1779：仅在文明加成正文与套件副文案内着色数字，杜绝穿透证据弹层与时间线。 */
-.civ-read .brow-t .num, .civ-read .kit-sub .num { color: var(--civ-gold); font-weight: 600; }
-.civ-read .brow {
-  margin: 0;
-  border: 0;
-  border-top: 1px solid var(--civ-line);
-  border-radius: 0;
-  background: transparent;
-}
-.civ-read .brow-content {
-  display: flex;
+/* 章节条 */
+.civ-read nav.civ-chapters { align-items: center; gap: 0 var(--space-2); min-height: 45px; border-bottom-color: var(--color-line); background: var(--color-bg); }
+.civ-read nav.civ-chapters :is(a, button) { position: relative; min-height: 32px; margin: 6px 0; padding: 0 12px; border: 0; border-radius: var(--radius-pill); color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 600; }
+.civ-read nav.civ-chapters :is(a, button)::before { content: ''; position: absolute; inset: -6px 0; }
+.civ-read nav.civ-chapters :is(a, button):hover { background: var(--color-surface-2); color: var(--color-text); }
+.civ-read nav.civ-chapters :is(a, button)[aria-current='location'] { background: var(--color-accent); color: var(--color-on-accent); font-weight: 750; }
+
+/* 文明加成网格、团队卡与内联说明 */
+.civ-read .civ-bonus-catalog-link {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 10px 8px;
-}
-.civ-read .brow-t {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  color: var(--civ-ink);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.civ-read .brow-action {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  color: var(--civ-ink-3);
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-.civ-read .brow-action:hover, .civ-read .brow-action:active, .civ-read .brow-action:focus-visible {
-  color: var(--color-link);
-  background: var(--color-link-soft);
-}
-.brow-action-icon {
-  display: block;
-  width: 18px;
-  height: 18px;
-}
-.civ-bonus-action-tip {
-  position: fixed;
-  z-index: 60;
-  max-width: calc(100vw - 16px);
-  padding: 6px 0;
-}
-.civ-bonus-action-tip-bubble {
-  display: block;
-  max-width: 100%;
-  padding: 4px 9px;
-  border-radius: 6px;
-  color: var(--color-bg);
-  background: var(--color-text);
-  box-shadow: var(--shadow-2);
-  font-size: 12px;
-  line-height: 18px;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
   white-space: nowrap;
 }
-.civ-read .civ-bonus-warning, .civ-read .civ-team-note { margin: 0 8px 10px; font-size: 13px; }
-.civ-read .civ-bonus-warning { color: var(--color-warn); }
-.civ-read .civ-team-note { color: var(--civ-ink-3); }
-.civ-read .blrows { margin: 0; box-shadow: 0 1px 0 var(--civ-line); }
-.civ-team {
-  margin: 18px 0 14px;
-  padding: 12px 12px 4px;
-  border-radius: var(--radius-md);
-  background: var(--civ-lift);
-}
-.civ-team .blrows { box-shadow: none; }
-.civ-team .civ-bonus-team {
-  margin: 0 8px 6px;
-  color: var(--civ-copper);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-.civ-read .tag.ok, .civ-read .tag.txt {
-  color: var(--civ-ink-2);
-  background: transparent;
-  border: 1px solid var(--civ-line);
-}
-.civ-kit-group { margin: 0 0 20px; }
-.civ-group-title {
+.civ-read .civ-bonus-catalog-link:hover { border-color: var(--color-accent-border); color: var(--color-accent); }
+.civ-read .civ-bonus-catalog-link .ic { width: 15px; height: 15px; }
+.civ-read .brow-t .num, .civ-read .kit-sub .num { color: var(--color-accent); font-weight: 600; }
+.civ-read .blrows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.civ-read .civ-team .blrows { grid-template-columns: minmax(0, 1fr); }
+.civ-read .brow { margin: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); }
+.civ-read .brow.is-team { background: var(--color-surface); }
+.civ-read .brow-content { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; padding: 12px 8px 12px 14px; }
+.civ-read .brow-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.civ-read .brow-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.civ-read .brow-t { flex: 1; min-width: 0; margin: 0; color: var(--color-text); line-height: 1.65; overflow-wrap: anywhere; }
+.civ-read .tag { padding: 2px 7px; font-size: 13px; border: 1px solid var(--color-border); }
+.civ-read .tag.ok { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+.civ-read .tag.part { border-color: var(--color-bento-gold-border); background: var(--color-warn-soft); color: var(--color-warn); font-weight: 600; }
+.civ-read .tag.txt { background: var(--color-tag); color: var(--color-muted); font-weight: 500; }
+.civ-read .tag.brow-cat { background: var(--color-surface); color: var(--color-text-2); }
+.civ-read .brow-action { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); color: var(--color-muted); background: transparent; cursor: pointer; }
+.civ-read .brow-action:hover, .civ-read .brow-action:active, .civ-read .brow-action:focus-visible { color: var(--color-link); background: var(--color-link-soft); }
+.brow-action-icon { display: block; width: 18px; height: 18px; }
+.civ-bonus-action-tip { position: fixed; z-index: 60; max-width: calc(100vw - 16px); padding: 6px 0; }
+.civ-bonus-action-tip-bubble { display: block; padding: 4px 9px; border-radius: 6px; color: var(--color-bg); background: var(--color-text); box-shadow: var(--shadow-2); font-size: 12px; line-height: 18px; white-space: nowrap; }
+.civ-read .civ-bonus-warning { margin: 0 8px 10px; font-size: 13px; color: var(--color-warn); }
+.civ-read .civ-team { margin: var(--space-6) 0 0; padding: var(--space-4) var(--space-4) var(--space-2); border: 1px solid var(--color-bento-gold-border); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-bento-gold) 24%, var(--color-surface)); }
+.civ-read .civ-team .civ-bonus-team { margin: 0 var(--space-2) var(--space-1); color: var(--color-warn); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+.civ-read .civ-team-note { margin: 0 var(--space-2) var(--space-3); font-size: 13px; color: var(--color-muted); }
+.civ-read .civ-bonus-level-error, .civ-read .civ-core-error {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  margin: 0 0 8px;
-  color: var(--civ-ink-3);
-  font-size: 13px;
-}
-.civ-group-title b {
-  color: var(--civ-ink);
-  font-size: 15px;
-  font-weight: 600;
-}
-.civ-read .kit-row {
-  display: flex;
-  gap: 12px;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-size: var(--fs-sm);
+}
+.civ-read .civ-bonus-level-error p, .civ-read .civ-core-error p { margin: 0; font-weight: 600; }
+.civ-read :is(.civ-bonus-level-error, .civ-core-error) button {
   min-height: 44px;
-  margin: 0;
-  padding: 10px 8px;
-  border-top: 1px solid var(--civ-line);
-  color: var(--civ-ink);
-  text-decoration: none;
-}
-.civ-kit-group:last-child { margin-bottom: 0; }
-.civ-read .kit-row:hover { border-radius: var(--radius-sm); background: var(--civ-lift); }
-.kit-icons {
-  display: flex;
-  flex: none;
-  gap: 4px;
-}
-.civ-read .kit-row .uico {
-  width: 42px;
-  height: 42px;
-  margin: 0;
-  border-color: var(--civ-line);
-  border-radius: var(--radius-sm);
-  background: var(--civ-bg-deep);
-}
-.kit-meta { flex: 1 1 0; min-width: 0; }
-.kit-name {
-  display: block;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-.kit-sub, .kit-age {
-  color: var(--civ-ink-3);
-  font-size: 13px;
-  line-height: 1.45;
-}
-.kit-age {
-  margin-left: auto;
-  padding: 2px 10px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
-  background: var(--civ-lift);
-  white-space: nowrap;
-}
-.civ-more, .civ-patches { margin-top: 20px; }
-.civ-patches .et-title {
-  margin: 0;
-  font-size: 22px;
-  line-height: 1.3;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
 .civ-read .civ-inline-note {
   display: flex;
@@ -344,92 +271,134 @@
   padding: 8px 12px;
   border-left: 3px solid var(--color-link);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  background-color: var(--color-surface-2);
+  background: var(--color-surface-2);
   color: var(--color-text-2);
   font-size: var(--fs-sm);
   line-height: 1.55;
 }
 .civ-read .civ-inline-note.is-kit { margin: 2px 8px 10px; }
-.civ-read .civ-inline-note-ic {
-  width: 15px;
-  height: 15px;
-  margin-top: 3px;
-  flex-shrink: 0;
-  color: var(--color-link);
-}
+.civ-read .civ-inline-note-ic { width: 15px; height: 15px; margin-top: 3px; flex-shrink: 0; color: var(--color-link); }
 .civ-read .civ-inline-note-body { gap: 4px; min-width: 0; }
 .civ-read .civ-inline-note-line, .civ-reading-note { margin: 0; }
-.civ-read .civ-inline-note .num { font-weight: 600; }
-.civ-read :where(a, button, summary):focus-visible { outline: 2px solid var(--civ-focus); outline-offset: 3px; }
+
+/* 科技树区与横向滚动控件 */
+.civ-techtree { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.civ-techtree > .civ-tt-title { grid-column: 1; min-width: 0; }
+.civ-techtree > .civ-tt-title h2 { margin-bottom: 0; }
+.civ-techtree > .civ-tt-head { grid-column: 2; justify-content: flex-end; gap: 12px 24px; margin-bottom: 6px; }
+.civ-techtree > :not(.civ-tt-title):not(.civ-tt-head) { grid-column: 1 / -1; }
+.civ-tt-tools { flex-wrap: wrap; align-items: flex-start; min-width: 0; }
+.civ-tt-jump { display: contents; }
+.civ-tt-tools .tjump-field { padding-bottom: 0; }
+.civ-tt-tools .tjump-status { bottom: auto; top: calc(100% + 2px); }
+.civ-tt-tools .tjump-list { top: calc(100% + 2px + 1.3em + 4px); }
+.civ-tt-tools :is(.cp-trigger, .tjump-btn) { min-height: 44px; }
+.civ-tt-cmp { gap: 0; min-width: 0; }
+.civ-tt-cmp .cp-trigger .cp-lab { color: var(--color-muted); font-size: 13px; margin-right: 6px; }
+.civ-tt-clear { width: 44px; height: 44px; margin-left: 4px; border-radius: var(--radius-sm); color: var(--color-text-2); cursor: pointer; }
+.civ-tt-clear svg, .civ-tt-hint svg { width: 16px; height: 16px; }
+.civ-tt-meta { gap: 6px 16px; margin: 10px 0 0; }
+.civ-tt-meta .tleg { margin: 0; flex: 1 1 auto; font-size: 13px; color: var(--color-text-2); }
+.civ-tt-hint { display: inline-flex; font-size: 13px; color: var(--color-muted); white-space: nowrap; }
+.civ-tt-scrollbar { gap: 8px 12px; margin: 8px 0 6px; }
+.civ-tt-scroll-hint { margin: 0; font-size: 13px; color: var(--color-text-2); }
+.civ-tt-scroll-btns { display: inline-flex; flex: none; }
+.civ-tt-scroll-btn { min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+.civ-tt-scroll-btn:hover:not(:disabled) { border-color: var(--color-accent); background: var(--color-surface-2); }
+.civ-tt-scroll-btn:disabled { opacity: 0.45; cursor: not-allowed; background: var(--color-surface-2); color: var(--color-muted); }
+.civ-tt-frame { position: relative; margin-top: 8px; min-width: 0; }
+.civ-techtree .tscroll { margin: 0; }
+.civ-techtree .tscroll :where(a.tbld, a.tcell):focus-visible { outline: 2px solid var(--color-focus); outline-offset: -3px; }
+.civ-techtree .civ-tt-frame.can-scroll-x:not(.is-start)::before { content: ''; position: absolute; top: 75px; left: 51px; bottom: 1px; width: 48px; pointer-events: none; background: linear-gradient(90deg, var(--color-surface) 18%, transparent); z-index: 5; }
+.civ-tt-frame.can-scroll-x:not(.is-end)::after { content: ''; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 48px; border-radius: 0 10px 10px 0; pointer-events: none; background: linear-gradient(90deg, transparent, var(--color-surface) 82%); z-index: 5; }
+.civ-techtree .tother { margin: 10px 0 0; max-width: none; }
+.civ-tt-diff h3 { margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
+.civ-tt-skel { height: 468px; margin: 0; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg); flex-direction: column; justify-content: center; color: var(--color-muted); font-size: 13px; }
+.civ-tt-retry { min-height: 44px; padding: 0 16px; border-radius: var(--radius-sm); color: var(--color-text); cursor: pointer; }
+.civ-read .civ-techtree a.tbld { color: var(--color-text); text-decoration: none; }
+.civ-read .civ-techtree a.tbld:hover .tbld-name { text-decoration: underline; }
+
+/* 右栏「准备一局」卡与页末工具卡 */
+.civ-profile-tools-title { margin: 0 0 var(--space-2); line-height: 1.4; }
+.civ-profile-icon { flex: 0 0 auto; width: 32px; height: 32px; color: var(--color-text-2); }
+.civ-profile-icon .ic { width: 16px; height: 16px; }
+.civ-tool-body { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
+.civ-tool-name { color: var(--color-text); font-size: 14px; font-weight: 600; line-height: 1.35; }
+.civ-tool-desc .num.nw { display: inline-block; }
+.civ-profile-chevron { width: 15px; height: 15px; flex: 0 0 auto; color: var(--color-chevron); }
+.civ-profile-tools-wrap { margin-top: var(--space-3); }
+.civ-profile-tools { grid-template-columns: minmax(0, 1fr); }
+.civ-profile-tools a.civ-tool-link { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text); text-decoration: none; }
+.civ-profile-tools a.civ-tool-link:hover { border-color: var(--color-accent-border); background: var(--color-control); }
+.civ-patches .et-title { margin: 0; font-size: 22px; line-height: 1.3; }
+.civ-read .civ-more-lead { margin: 0 0 var(--space-4); color: var(--color-text-2); font-size: var(--fs-sm); }
+.civ-read .civ-more-return-notice { margin: 0 0 var(--space-3); padding: 8px 12px; border-radius: var(--radius-sm); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-sm); }
+.civ-read .civ-more-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
+.civ-read .civ-more-tool { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 0; min-height: 52px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.civ-read .civ-more-tool:hover { border-color: var(--color-accent-border); background: var(--color-control); }
+.civ-read .civ-more-tool .ic { width: 17px; height: 17px; flex: none; color: var(--color-accent); }
+.civ-read .civ-more-tool.is-featured, .civ-read .civ-more-tool.is-featured:hover { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+.civ-read .civ-more-tool.is-featured .ic { color: var(--color-on-accent); }
+.civ-read .civ-more-notes { margin-top: var(--space-4); color: var(--color-muted); font-size: var(--fs-sm); }
+.civ-read .civ-more-notes p { margin: 0; }
+
+/* 响应式断点 */
+@media (max-width: 1199px) { .civ-read .ds-shell { --ds-gutter: var(--space-8); } }
+@media (max-width: 1100px) {
+  .civ-read .civ-identity .dh-hero-body { grid-template-columns: auto minmax(0, 1.02fr) minmax(244px, 0.98fr); gap: var(--space-4); padding: var(--space-6); }
+  .civ-read .civ-identity .civ-crest { width: 72px; height: 72px; }
+  .civ-read .civ-identity h1 { font-size: 40px; }
+  .civ-read .civ-identity-panel { min-width: 244px; }
+}
+@media (min-width: 901px) and (max-width: 1100px) { .civ-read .blrows { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 980px) {
+  .civ-read .civ-identity .dh-hero-body { grid-template-columns: auto minmax(0, 1fr); }
+  .civ-read .civ-identity .dh-actions.civ-identity-unique { grid-column: 1 / -1; }
+}
 @media (max-width: 900px) {
-  .civ-identity h1 { font-size: 28px; }
-  .civ-identity-actions {
-    align-items: flex-start;
-    align-self: stretch;
-    width: 100%;
-  }
-  .civ-identity-secondary {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    width: 100%;
-  }
-  .civ-list-return-note { text-align: left; }
+  .civ-read .ds-shell { --ds-gutter: var(--space-6); }
+  .civ-read .civ-identity:has(.cp-panel) { z-index: 60; }
+  .civ-read .civ-identity .civ-crest { width: 60px; height: 60px; }
+  .civ-read .civ-identity h1 { font-size: 36px; }
+  .civ-read .civ-more-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 721px) and (max-width: 900px) {
+  .civ-profile-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 }
 @media (max-width: 720px) {
-  .civ-read { margin: 0; padding: 0 0 24px; }
-  .civ-read .ds-main > section, .civ-techtree, .civ-more, .civ-patches { padding: 16px; }
-  .civ-crest { width: 64px; height: 64px; }
-  .civ-identity-actions { align-items: stretch; }
-  .civ-identity-actions .civ-techtree-cta { width: 100%; }
-  .civ-identity-secondary { flex-wrap: nowrap; gap: 6px; }
-  .civ-identity-secondary .civpick { flex: 1 1 0; min-width: 0; }
-  .civ-identity-secondary .cp-trigger {
-    width: 100%;
-    padding: 3px 8px;
-    gap: 5px;
-    font-size: 14px;
-  }
-  .civ-identity-actions .cp-trigger .cp-lab { white-space: nowrap; flex-shrink: 0; }
-  .civ-identity-secondary .cp-trigger .ico { width: 20px; height: 20px; }
-  .civ-identity-secondary .civ-list-link { flex: 0 0 auto; padding: 0 12px; }
-  .civ-identity-secondary .detail-copy.is-icon-only { flex: 0 0 auto; }
-  .civ-read .kit-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    column-gap: 10px;
-    row-gap: 6px;
-    align-items: center;
-    padding-inline: 0;
-  }
-  .civ-read .kit-row .kit-icons { grid-column: 1; grid-row: 1; }
-  .civ-read .kit-row .kit-meta { display: contents; }
-  .civ-read .kit-row .kit-name {
-    grid-column: 2;
-    grid-row: 1;
-    min-width: 0;
-  }
-  .civ-read .kit-row .kit-age {
-    grid-column: 3;
-    grid-row: 1;
-    margin-left: 0;
-  }
-  .civ-read .kit-row .kit-sub { grid-column: 1 / -1; grid-row: 2; }
-  /* ≤600：标题卡保留插画。完整容纳，文字一侧淡出；不增加卡高，也不接收点击。 */
-  .civ-read .identity-art {
-    width: min(46%, 440px);
-    background-size: contain;
-    opacity: 0.65;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-text) 25%, transparent) 35%, var(--color-text) 65%);
-    mask-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-text) 25%, transparent) 35%, var(--color-text) 65%);
-  }
+  .civ-read { padding-bottom: 24px; }
+  .civ-read .ds-shell { --ds-gutter: 20px; }
+  .civ-read .ds-main > section, .civ-techtree, .civ-more, .civ-patches { padding: var(--space-5) var(--space-4); }
+  .civ-read .civ-identity .dh-hero-top { align-items: flex-start; gap: var(--space-4) var(--space-3); padding-top: var(--space-4); }
+  .civ-read .civ-identity .dh-hero-top .crumbs-row, .civ-read .civ-top-controls { flex: 1 1 100%; min-width: 0; width: 100%; margin-left: 0; justify-items: stretch; }
+  .civ-read .civ-top-actions { flex-wrap: nowrap; justify-content: stretch; gap: 6px; width: 100%; }
+  .civ-read .civ-top-actions:has(.detail-copy-fallback) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .civ-read .civ-top-actions .civpick { flex: 1 1 0; }
+  .civ-read .civ-top-actions .cp-trigger { justify-content: center; width: 100%; padding-inline: 10px; }
+  .civ-read .civ-top-actions .cp-trigger :is(.cp-name, .ico) { display: none; }
+  .civ-read .civ-list-return-note { text-align: left; }
+  .civ-read .civ-identity .dh-hero-body { gap: var(--space-3); padding: 14px 16px; border-radius: var(--radius-lg); }
+  .civ-read .civ-identity .civ-crest { width: 48px; height: 48px; margin-top: 2px; }
+  .civ-read .civ-identity h1 { font-size: 30px; }
+  .civ-read .civ-identity h1 span { font-size: 14px; }
+  .civ-read .civ-primary-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .civ-read .civ-identity .civ-techtree-cta { min-height: 44px; padding-inline: 8px; font-size: var(--fs-sm); }
+  .civ-read .civ-identity-panel { gap: 8px; min-width: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: transparent; }
+  .civ-read .blrows { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .civ-read .brow-content { padding: 10px 6px 10px 12px; }
+  .civ-read .civ-section-head > h2 { font-size: 20px; }
+  .civ-techtree { grid-template-columns: minmax(0, 1fr); }
+  .civ-techtree > .civ-tt-head { grid-column: 1; justify-content: flex-start; }
+  .civ-tt-tools, .civ-tt-tools .cp-trigger { width: 100%; }
+  .civ-tt-tools > * { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .civ-tt-tools .tjump-field { flex-basis: 100%; padding-bottom: 1.5em; }
+  .civ-tt-tools .tjump-status { top: auto; bottom: 0; }
+  .civ-tt-tools .tjump-list { top: calc(100% - 1.5em + 4px); }
+  .civ-tt-hint { display: none; }
 }
-@media (max-width: 359px) {
-  .civ-identity-secondary { flex-wrap: wrap; }
-  .civ-identity-secondary .civpick { flex: 1 1 160px; }
-}
-
-/* 插画是深色线稿，深色主题下反相并屏幕混合柔和呈现（issue 1779）。 */
-:root[data-theme='dark'] .civ-read .identity-art { filter: invert(1) contrast(1.14) brightness(1.08); mix-blend-mode: screen; }
-@media (min-width: 721px) {
-  :root[data-theme='dark'] .civ-read .identity-art { opacity: 0.54; }
+@media (max-width: 374px) {
+  .civ-read .ds-shell { --ds-gutter: 16px; }
+  .civ-read .civ-identity .dh-hero-body { padding: var(--space-4); }
+  .civ-read .civ-more-tools { gap: var(--space-2); }
+  .civ-read .civ-more-tool { font-size: var(--fs-xs); white-space: normal; }
 }
