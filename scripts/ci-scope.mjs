@@ -38,39 +38,25 @@ const maintenanceFiles = new Set([
 const unit = (...names) => names.map((name) => `tests/unit/${name}.test.ts`);
 const e2e = (...names) => names.map((name) => `tests/e2e/${name}.spec.ts`);
 const profile = (unitNames, e2eNames) => ({ unit: unit(...unitNames), e2e: e2e(...e2eNames) });
-const sourceChecks = [
-  'contentSchema285',
-  'contentSources285',
-  'generatedSchemas285',
-  'jsonBoundary285',
-  'sourcePolicy285',
-  'sourcePresentation442',
-  'sourcePresentationScope442',
-];
+const sourceChecks = ['contentSchemasAndBoundary', 'sourcePresentation'];
 
 /** Page-local changes use the page's real existing regression coverage, including its helpers. */
 export const PROFILES = {
   home: profile(['home876'], ['smoke', 'navigation-shell.journey', 'site-health']),
   shell: profile(['nav', 'theme6', 'pageRegistry283'], ['smoke', 'navigation-shell.journey', 'search.journey', 'site-health']),
   builds: profile(
-    [...sourceChecks, 'boSources', 'buildOrders', 'buildOrders.content', 'buildSim', 'build41'],
+    [...sourceChecks, 'boSources', 'buildOrders', 'buildOrders.content', 'buildSim', 'sandboxGrowthAndPlayer'],
     ['sourcePresentation442', 'sandbox.journey', 'sandbox-timeline.journey', 'sandbox-simulation.journey'],
   ),
   civs: profile(
     [
-      'civRequirements206',
-      'civText402',
-      'civOpening77',
+      'civRequirementsAndKit',
+      'civAndUnitInsights',
+      'buildingDetailAndEco',
+      'entityTimelineTextAndUi',
       'civBonus',
       'dlc-linker',
-      'civRegionalUnits450',
-      'civRegionalBuildings456',
-      'civUniqueBuildings463',
-      'insights584',
       'civBackgrounds',
-      'repairCost744',
-      'timelineText1643',
-      'entityTimeline1643',
     ],
     [
       'civs.journey',
@@ -80,30 +66,17 @@ export const PROFILES = {
   ),
   units: profile(
     [
-      'unitFilters192',
-      'unitFilters196',
+      'unitCatalogAndFilters',
       'unitCount14',
-      'unitNames271',
-      'unitAge11',
-      'upgradeLine10',
-      'relatedTechs193',
+      'techDetailAndCatalog',
       'family',
-      'simRoute424',
+      'simWorkbench',
       'simulator',
-      'insights584',
-      'automaticAge705',
-      'armorValues706',
-      'negativeBonus707',
-      'thumbRing709',
-      'trebuchet711',
-      'ageCounter708',
-      'splash712',
-      'villagerGather730',
-      'fishingGather735',
-      'accuracy746',
-      'repairCost744',
-      'timelineText1643',
-      'entityTimeline1643',
+      'civAndUnitInsights',
+      'unitCombatDetails',
+      'unitGatherAndConversion',
+      'buildingDetailAndEco',
+      'entityTimelineTextAndUi',
     ],
     [
       'unitCards6',
@@ -112,21 +85,9 @@ export const PROFILES = {
       'catalogs.journey',
     ],
   ),
-  simulator: profile(['simulator', 'simRoute424', 'prereq', 'simWorkbench1912'], ['siege-garrison-sim.journey']),
+  simulator: profile(['simulator', 'simWorkbench', 'prereq'], ['siege-garrison-sim.journey']),
   techs: profile(
-    [
-      'affects',
-      'techUnits13',
-      'techBuilding12',
-      'techCost355',
-      'relatedTechs193',
-      'thumbRing709',
-      'romanCharge710',
-      'ageBuildings704',
-      'accuracy746',
-      'marketFees745',
-      'techCatalog883',
-    ],
+    ['affects', 'techDetailAndCatalog', 'unitCombatDetails', 'buildingDetailAndEco', 'marketDomain'],
     [
       'techs.journey',
       'catalogs.journey',
@@ -141,21 +102,13 @@ export const PROFILES = {
       'simulator',
       'buildingSim',
       'prereq',
-      'damage105',
-      'age106',
-      'replay104',
+      'duelUpgradesAndMechanics',
+      'contactPerimeterAndReplay',
       'breakEven',
       'breakEven.gaps',
-      'upgrades205',
-      'upgradesState205',
-      'varangianPk350',
-      'varangianGold383',
       'realCostGolden',
       'headingScope364',
-      'armorValues706',
-      'negativeBonus707',
-      'thumbRing709',
-      'accuracy746',
+      'unitCombatDetails',
     ],
     [
       'duelHeading364',
@@ -186,20 +139,14 @@ export const PROFILES = {
   ),
   buildings: profile(
     [
-      'timelineText1643',
-      'entityTimeline1643',
+      'entityTimelineTextAndUi',
       'buildings',
       'buildingSim',
-      'buildingAge357',
-      'garrison218',
-      'garrisonGeneral224',
-      'ageBuildings704',
-      'automaticAge705',
-      'foodAmount736',
-      'marketFees745',
-      'buildingDetail899',
-      'repairCost744',
-      'buildingQuery881',
+      'garrisonCoreAndCandidates',
+      'garrisonGeneralAndHealing',
+      'buildingDetailAndEco',
+      'unitCombatDetails',
+      'marketDomain',
     ],
     [
       'garrison218',
@@ -210,14 +157,14 @@ export const PROFILES = {
     ],
   ),
   // Issue 533 / 581: siege page journey coverage.
-  siege: profile(['siege308', 'trebuchet711'], ['siege-garrison-sim.journey']),
-  maps: profile(['maps935', 'mapProvenance835'], ['maps.journey']),
+  siege: profile(['siegeCalculator', 'unitCombatDetails'], ['siege-garrison-sim.journey']),
+  maps: profile(['maps935', 'mapModelsSchema'], ['maps.journey']),
   // Display-only helpers. Combat, eco and cost math stay on the full plan.
   clock: profile(
     ['formatTime', 'formatTime.consistency-1', 'formatTime.consistency-2', 'formatTime.consistency-3', 'formatTime.consistency-4'],
     ['smoke'],
   ),
-  names: profile(['aliases44'], ['units.journey']),
+  names: profile(['entityCatalogsAndAliases'], ['units.journey']),
   links: profile(['dlc-linker'], ['civs.journey']),
   share: profile(['share78'], ['navigation-shell.journey']),
 };
@@ -604,9 +551,9 @@ export function planChanges(changes) {
       // 农田/养鱼场食物事实已下沉 domain；仍由 buildings profile 覆盖。
       features.add('buildings');
     } else if (path === 'src/domain/conversion.ts') {
-      // 招降模型已下沉 domain；units profile 不自动包含 conversion731，显式补定向用例。
+      // 招降模型已下沉 domain；units profile 覆盖 unitGatherAndConversion。
       features.add('units');
-      extraUnit.add('tests/unit/conversion731.test.ts');
+      extraUnit.add('tests/unit/unitGatherAndConversion.test.ts');
       extraE2e.add('tests/e2e/units.journey.spec.ts');
     } else if (path === 'src/domain/civUnits.ts' || path === 'src/domain/civBuildings.ts') {
       // Read-only civilization presentation; no simulation or generated data changes.
