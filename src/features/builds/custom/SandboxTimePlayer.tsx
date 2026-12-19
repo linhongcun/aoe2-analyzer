@@ -32,44 +32,17 @@ export interface SandboxTimePlayerProps {
 }
 
 export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
-  const {
-    currentTenth,
-    displayTenth,
-    effectiveEndTenth,
-    playback,
-    rate,
-    canPlay,
-    canStepPrev,
-    canStepNext,
-    keyMarkers,
-    onSeekSec,
-    onPause,
-    onTogglePlay,
-    onResetToStart,
-    onStepPrev,
-    onStepNext,
-    onRateChange,
-  } = props;
-
+  const { currentTenth, displayTenth, effectiveEndTenth, playback, rate, canPlay, canStepPrev, canStepNext, keyMarkers, onSeekSec, onPause, onTogglePlay, onResetToStart, onStepPrev, onStepNext, onRateChange } = props;
   const endSec = effectiveEndTenth / 10;
-  const displaySec = displayTenth / 10;
-  const displayClock = formatSandboxClock(displaySec);
+  const displayClock = formatSandboxClock(displayTenth / 10);
   const endClock = formatSandboxClock(endSec);
 
   const [editingClock, setEditingClock] = useState(false);
   const [clockDraft, setClockDraft] = useState(displayClock);
   const [clockError, setClockError] = useState<string | null>(null);
   const [trackWidth, setTrackWidth] = useState(0);
-  const clockInputRef = useRef<HTMLInputElement | null>(null);
-  const sliderRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
-
-  const dragRef = useRef<{
-    pointerId: number;
-    startX: number;
-    startY: number;
-    locked: 'none' | 'horizontal' | 'vertical';
-  } | null>(null);
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; locked: 'none' | 'horizontal' | 'vertical' } | null>(null);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -99,30 +72,26 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     onSeekSec(parsed.sec, { announce: `已定位至 ${formatSandboxClock(parsed.sec)}` });
   };
 
-  const cancelClockEdit = () => {
-    setClockError(null);
-    setClockDraft(displayClock);
-    setEditingClock(false);
-  };
+  const cancelClockEdit = () => { setClockError(null); setClockDraft(displayClock); setEditingClock(false); };
 
   const secFromSliderX = (clientX: number): number => {
-    const el = trackRef.current;
-    if (!el || effectiveEndTenth <= 0) return 0;
-    const rect = el.getBoundingClientRect();
-    if (!(rect.width > 0)) return 0;
-    const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    return Math.round(frac * effectiveEndTenth) / 10;
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect || !(rect.width > 0) || effectiveEndTenth <= 0) return 0;
+    return Math.round(Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * effectiveEndTenth) / 10;
+  };
+
+  const tryCapture = (el: HTMLDivElement, pointerId: number, release = false) => {
+    try {
+      if (release) { if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId); }
+      else el.setPointerCapture(pointerId);
+    } catch { /* 合成事件忽略 */ }
   };
 
   const handleSliderDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (e.pointerType === 'mouse') {
       dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, locked: 'horizontal' };
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // 合成事件忽略
-      }
+      tryCapture(e.currentTarget, e.pointerId);
       onSeekSec(secFromSliderX(e.clientX));
       return;
     }
@@ -131,22 +100,13 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
 
   const handleSliderMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-    if (d.locked === 'vertical') return;
+    if (!d || d.pointerId !== e.pointerId || d.locked === 'vertical') return;
     if (d.locked === 'none') {
-      const dx = Math.abs(e.clientX - d.startX);
-      const dy = Math.abs(e.clientY - d.startY);
+      const [dx, dy] = [Math.abs(e.clientX - d.startX), Math.abs(e.clientY - d.startY)];
       if (Math.max(dx, dy) < DRAG_THRESHOLD_PX) return;
-      if (dy > dx) {
-        d.locked = 'vertical';
-        return;
-      }
-      d.locked = 'horizontal';
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // 忽略
-      }
+      d.locked = dy > dx ? 'vertical' : 'horizontal';
+      if (d.locked === 'vertical') return;
+      tryCapture(e.currentTarget, e.pointerId);
     }
     onSeekSec(secFromSliderX(e.clientX));
   };
@@ -156,21 +116,12 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
     if (!d || d.pointerId !== e.pointerId) return;
     dragRef.current = null;
     if (commitTap && d.locked === 'none') onSeekSec(secFromSliderX(e.clientX));
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // 忽略
-    }
+    tryCapture(e.currentTarget, e.pointerId, true);
   };
 
   const handleSliderKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    let nextTenth: number | null = null;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') nextTenth = Math.max(0, currentTenth - 1);
-    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') nextTenth = Math.min(effectiveEndTenth, currentTenth + 1);
-    else if (e.key === 'PageDown') nextTenth = Math.max(0, currentTenth - 100);
-    else if (e.key === 'PageUp') nextTenth = Math.min(effectiveEndTenth, currentTenth + 100);
-    else if (e.key === 'Home') nextTenth = 0;
-    else if (e.key === 'End') nextTenth = effectiveEndTenth;
+    const deltaMap: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -100, PageUp: 100 };
+    const nextTenth = e.key === 'Home' ? 0 : e.key === 'End' ? effectiveEndTenth : e.key in deltaMap ? Math.max(0, Math.min(effectiveEndTenth, currentTenth + deltaMap[e.key]!)) : null;
     if (nextTenth === null) return;
     e.preventDefault();
     const sec = nextTenth / 10;
@@ -178,39 +129,26 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
   };
 
   const pct = effectiveEndTenth > 0 ? Math.max(0, Math.min(100, (displayTenth / effectiveEndTenth) * 100)) : 0;
-  const statusLabel = playback === 'playing' ? '播放中' : playback === 'ended' || currentTenth >= effectiveEndTenth ? '已到终点' : '已暂停';
-  const playBtnLabel = playback === 'playing' ? '暂停' : playback === 'ended' || currentTenth >= effectiveEndTenth ? '重播' : '播放';
-  const playBtnIcon = playback === 'playing' ? 'pause' : playBtnLabel === '重播' ? 'rotate-ccw' : 'play';
+  const atEnd = playback === 'ended' || currentTenth >= effectiveEndTenth;
+  const statusLabel = playback === 'playing' ? '播放中' : atEnd ? '已到终点' : '已暂停';
+  const playBtnLabel = playback === 'playing' ? '暂停' : atEnd ? '重播' : '播放';
+  const playBtnIcon = playback === 'playing' ? 'pause' : atEnd ? 'rotate-ccw' : 'play';
 
   return (
     <div className="sbx-animation-bar" data-testid="sbx-time-player">
       <div className="sbx-timeline-axis">
         <div
-          ref={sliderRef}
-          className="sbx-slider"
-          role="slider"
-          tabIndex={0}
-          aria-label="方案进度"
-          aria-valuemin={0}
-          aria-valuemax={effectiveEndTenth}
-          aria-valuenow={displayTenth}
-          aria-valuetext={displayClock}
+          className="sbx-slider" role="slider" tabIndex={0} aria-label="方案进度"
+          aria-valuemin={0} aria-valuemax={effectiveEndTenth} aria-valuenow={displayTenth} aria-valuetext={displayClock}
           data-testid="sbx-timeline-slider"
-          onPointerDown={handleSliderDown}
-          onPointerMove={handleSliderMove}
-          onPointerUp={(e) => finishSliderPointer(e, true)}
-          onPointerCancel={(e) => finishSliderPointer(e, false)}
+          onPointerDown={handleSliderDown} onPointerMove={handleSliderMove}
+          onPointerUp={(e) => finishSliderPointer(e, true)} onPointerCancel={(e) => finishSliderPointer(e, false)}
           onKeyDown={handleSliderKeyDown}
         >
           <div ref={trackRef} className="sbx-slider-track">
             <div className="sbx-slider-fill" style={{ width: `${pct}%` }} />
             {markerDots.map((tenth) => (
-              <span
-                key={tenth}
-                className="sbx-marker-dot"
-                aria-hidden="true"
-                style={{ left: `${effectiveEndTenth > 0 ? (tenth / effectiveEndTenth) * 100 : 0}%` }}
-              />
+              <span key={tenth} className="sbx-marker-dot" aria-hidden="true" style={{ left: `${effectiveEndTenth > 0 ? (tenth / effectiveEndTenth) * 100 : 0}%` }} />
             ))}
             <div className="sbx-slider-thumb" style={{ left: `${pct}%` }} />
           </div>
@@ -218,17 +156,11 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
         {markerLayout.length > 0 && (
           <div className="sbx-marker-row" data-testid="sbx-marker-row">
             <svg className="sbx-marker-leaders" width="100%" height="35" viewBox={`0 0 ${trackWidth} 35`} preserveAspectRatio="none" aria-hidden="true">
-              {markerLayout
-                .filter((x) => x.needsLeader)
-                .map((x) => (
-                  <line key={x.marker.id} x1={x.anchorX} y1="0" x2={x.centerX} y2="24" />
-                ))}
+              {markerLayout.filter((x) => x.needsLeader).map((x) => <line key={x.marker.id} x1={x.anchorX} y1="0" x2={x.centerX} y2="24" />)}
             </svg>
             {markerLayout.map((x) => (
               <button
-                key={x.marker.id}
-                type="button"
-                className="sbx-marker-btn"
+                key={x.marker.id} type="button" className="sbx-marker-btn"
                 style={{ left: `${trackWidth > 0 ? (x.centerX / trackWidth) * 100 : 0}%`, width: x.width, maxWidth: '100%' }}
                 data-testid={`sbx-marker-${x.marker.id}`}
                 onClick={() => onSeekSec(x.marker.atSec, { announce: `已定位至${x.marker.labelZh} ${formatSandboxClock(x.marker.atSec)}` })}
@@ -242,102 +174,39 @@ export function SandboxTimePlayer(props: SandboxTimePlayerProps) {
       </div>
 
       <div className="sbx-animation-controls">
-        <div
-          className="sbx-clock-edit-group"
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) cancelClockEdit();
-          }}
-        >
-          <span className={`sbx-play-state is-${playback}`} data-testid="sbx-play-status">
-            {statusLabel}
-          </span>
+        <div className="sbx-clock-edit-group" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) cancelClockEdit(); }}>
+          <span className={`sbx-play-state is-${playback}`} data-testid="sbx-play-status">{statusLabel}</span>
           <input
-            ref={clockInputRef}
-            id="sbx-clock-input"
-            type="text"
-            className={`sbx-clock-input num${clockError ? ' is-invalid' : ''}`}
-            aria-label="当前时刻"
-            aria-invalid={clockError ? true : undefined}
-            aria-describedby={clockError ? 'sbx-clock-err' : undefined}
-            value={editingClock ? clockDraft : displayClock}
-            data-testid="sbx-clock-input"
-            onFocus={(e) => {
-              if (playback === 'playing') onPause();
-              setEditingClock(true);
-              setClockDraft(displayClock);
-              e.currentTarget.select();
-            }}
-            onChange={(e) => {
-              if (playback === 'playing') onPause();
-              setEditingClock(true);
-              setClockDraft(e.currentTarget.value);
-              setClockError(null);
-            }}
+            id="sbx-clock-input" type="text" className={`sbx-clock-input num${clockError ? ' is-invalid' : ''}`}
+            aria-label="当前时刻" aria-invalid={clockError ? true : undefined} aria-describedby={clockError ? 'sbx-clock-err' : undefined}
+            value={editingClock ? clockDraft : displayClock} data-testid="sbx-clock-input"
+            onFocus={(e) => { if (playback === 'playing') onPause(); setEditingClock(true); setClockDraft(displayClock); e.currentTarget.select(); }}
+            onChange={(e) => { if (playback === 'playing') onPause(); setEditingClock(true); setClockDraft(e.target.value); setClockError(null); }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                commitClockDraft();
-              } else if (e.key === 'Escape') {
-                e.preventDefault();
-                cancelClockEdit();
-                e.currentTarget.blur();
-              }
+              if (e.key === 'Enter') { e.preventDefault(); commitClockDraft(); }
+              else if (e.key === 'Escape') { e.preventDefault(); cancelClockEdit(); e.currentTarget.blur(); }
             }}
           />
-          <span className="sbx-clock-sep num nw" aria-label={`总时长 ${endClock}`}>
-            / {endClock}
-          </span>
-          {editingClock && (
-            <button type="button" className="sbx-clock-go" data-testid="sbx-clock-submit" onMouseDown={(e) => e.preventDefault()} onClick={commitClockDraft}>
-              定位
-            </button>
-          )}
+          <span className="sbx-clock-sep num nw" aria-label={`总时长 ${endClock}`}>/ {endClock}</span>
+          {editingClock && <button type="button" className="sbx-clock-go" data-testid="sbx-clock-submit" onMouseDown={(e) => e.preventDefault()} onClick={commitClockDraft}>定位</button>}
         </div>
-        {clockError && (
-          <p id="sbx-clock-err" className="sbx-clock-err" role="status" data-testid="sbx-clock-err">
-            {clockError}
-          </p>
-        )}
+        {clockError && <p id="sbx-clock-err" className="sbx-clock-err" role="status" data-testid="sbx-clock-err">{clockError}</p>}
 
         <div className="sbx-transport-row">
-          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-start" onClick={onResetToStart}>
-            <Icon name="rotate-ccw" />
-            <span>从头</span>
-          </button>
-          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-prev" disabled={!canStepPrev} onClick={onStepPrev}>
-            <Icon name="chevron-left" />
-            <span>上一步</span>
-          </button>
-          <button type="button" className="sbx-tbtn is-primary" data-testid="sbx-btn-play" disabled={!canPlay} onClick={onTogglePlay}>
-            <Icon name={playBtnIcon} />
-            <span>{playBtnLabel}</span>
-          </button>
-          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-next" disabled={!canStepNext} onClick={onStepNext}>
-            <span>下一步</span>
-            <Icon name="chevron-right" />
-          </button>
+          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-start" onClick={onResetToStart}><Icon name="rotate-ccw" /><span>从头</span></button>
+          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-prev" disabled={!canStepPrev} onClick={onStepPrev}><Icon name="chevron-left" /><span>上一步</span></button>
+          <button type="button" className="sbx-tbtn is-primary" data-testid="sbx-btn-play" disabled={!canPlay} onClick={onTogglePlay}><Icon name={playBtnIcon} /><span>{playBtnLabel}</span></button>
+          <button type="button" className="sbx-tbtn" data-testid="sbx-btn-next" disabled={!canStepNext} onClick={onStepNext}><span>下一步</span><Icon name="chevron-right" /></button>
         </div>
 
         <div className="sbx-rate-row">
           <span className="sbx-rate-lbl">播放速度</span>
           <div className="sbx-rate-seg" role="radiogroup" aria-label="播放速度" onKeyDown={radioKeyboard}>
-            {RATES.map((r) => {
-              const on = rate === r;
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  tabIndex={on ? 0 : -1}
-                  className={`sbx-rate-btn num nw${on ? ' is-on' : ''}`}
-                  data-testid={`sbx-rate-${r}`}
-                  onClick={() => onRateChange(r)}
-                >
-                  {r}×
-                </button>
-              );
-            })}
+            {RATES.map((r) => (
+              <button key={r} type="button" role="radio" aria-checked={rate === r} tabIndex={rate === r ? 0 : -1} className={`sbx-rate-btn num nw${rate === r ? ' is-on' : ''}`} data-testid={`sbx-rate-${r}`} onClick={() => onRateChange(r)}>
+                {r}×
+              </button>
+            ))}
           </div>
         </div>
       </div>

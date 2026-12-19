@@ -1,29 +1,22 @@
+/** 初始情况与目标情况两段配置；求解输入协议不变，展示与纠错在表单层收敛。 */
 import { useState } from 'react';
 import { unitTierOf } from '../../../domain/family';
 import { AGE_SHORT_ZH, AGE_ZH } from '../../../domain/ratings';
 import { cleanBuildingName } from '../../../domain/unitOrder';
-import { BuildingIcon, CostView } from '../../../shared/ui/art';
 import { AgePicker } from '../../../shared/ui/AgePicker';
+import { BuildingIcon, CostView } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { UnitOptionPicker, type UnitOptionItem } from '../../../shared/ui/UnitOptionPicker';
+import { buildingShortfalls, CUSTOM_EXTRA_PRODUCTION_LIMIT, CUSTOM_MILESTONE_LIMIT, fillBuildingShortfall, productionBuildingMax, type CustomBuildCatalog } from './customBuildCatalog';
 import type { CustomBuildDraft, ProductionGoalRow } from './customBuildCodec';
-import {
-  buildingShortfalls,
-  CUSTOM_EXTRA_PRODUCTION_LIMIT,
-  CUSTOM_MILESTONE_LIMIT,
-  fillBuildingShortfall,
-  productionBuildingMax,
-  type CustomBuildCatalog,
-} from './customBuildCatalog';
 import { fmtRate, PRODUCTION_ROWS_FULL_REASON, QUICK_PRODUCTION_SITES, SpendParts, Stepper, type CustomBuildFormProps } from './customBuildFormControls';
 import { CustomBuildAdvancedSection } from './CustomBuildAdvancedSection';
 import { SandboxStartEditor } from './SandboxStartEditor';
+import { SandboxNoticeBox } from './sandboxUiParts';
 
 const SECONDARY_BUILDING_IDS = new Set([103, 84, 209]);
 const buildingCount = (draft: CustomBuildDraft, id: number) => draft.buildings.find((x) => x.buildingId === id)?.count ?? 0;
 
-
-/** 初始情况与目标情况两段配置；求解输入协议不变，展示与纠错在表单层收敛。 */
 export function CustomBuildForm({
   draft,
   opening,
@@ -48,20 +41,15 @@ export function CustomBuildForm({
   onHorizonInvalidChange,
 }: CustomBuildFormProps) {
   const totalBuildings = draft.buildings.reduce((s, x) => s + x.count, 0);
-  const focusRow = (index: number) => {
-    requestAnimationFrame(() => document.getElementById(`cbo-prod-unit-${index}`)?.focus());
-  };
-  const focusAdd = () => {
-    requestAnimationFrame(() => document.getElementById('cbo-add-production')?.focus());
-  };
+  const focusEl = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
   const setRow = (index: number, patch: Partial<ProductionGoalRow>, message?: string) =>
     updateDraft((d) => ({ ...d, militaryProduction: d.militaryProduction.map((x, i) => (i === index ? { ...x, ...patch } : x)) }), { message });
+
   const usedKeys = new Set(draft.militaryProduction.map((x) => `${x.unitId}@${x.buildingId}`));
   const firstUnusedChoice = (buildingId?: number) => {
     for (const opt of catalog.units) {
       for (const site of opt.sites) {
-        if (buildingId !== undefined && site !== buildingId) continue;
-        if (!usedKeys.has(`${opt.unitId}@${site}`)) return { unitId: opt.unitId, buildingId: site };
+        if ((buildingId === undefined || site === buildingId) && !usedKeys.has(`${opt.unitId}@${site}`)) return { unitId: opt.unitId, buildingId: site };
       }
     }
     return null;
@@ -72,12 +60,10 @@ export function CustomBuildForm({
     const nextIndex = draft.militaryProduction.length;
     updateDraft((d) => {
       if (d.militaryProduction.length >= CUSTOM_EXTRA_PRODUCTION_LIMIT) return d;
-      const current = new Set(d.militaryProduction.map((x) => `${x.unitId}@${x.buildingId}`));
-      return current.has(`${choice.unitId}@${choice.buildingId}`)
-        ? d
-        : { ...d, militaryProduction: [...d.militaryProduction, { ...choice, count: 1 }] };
+      const cur = new Set(d.militaryProduction.map((x) => `${x.unitId}@${x.buildingId}`));
+      return cur.has(`${choice.unitId}@${choice.buildingId}`) ? d : { ...d, militaryProduction: [...d.militaryProduction, { ...choice, count: 1 }] };
     });
-    focusRow(nextIndex);
+    focusEl(`cbo-prod-unit-${nextIndex}`);
   };
 
   const tcCap = Math.min(3, 1 + buildingCount(draft, 109));
@@ -101,9 +87,7 @@ export function CustomBuildForm({
     }),
   );
   const lineFor = (unitId: number, buildingId: number) =>
-    preview.mode === 'plan' && preview.ok
-      ? preview.steady.productionLines.find((line) => line.unitId === unitId && line.buildingId === buildingId)
-      : undefined;
+    preview.mode === 'plan' && preview.ok ? preview.steady.productionLines.find((line) => line.unitId === unitId && line.buildingId === buildingId) : undefined;
   const villagerLine = lineFor(83, 109);
 
   const secondaryBuildings = draft.targetAge >= 3 ? catalog.buildings.filter((x) => SECONDARY_BUILDING_IDS.has(x.buildingId)) : [];
@@ -126,55 +110,37 @@ export function CustomBuildForm({
 
   const renderBuildingCard = (opt: CustomBuildCatalog['buildings'][number]) => {
     const count = buildingCount(draft, opt.buildingId);
+    const label = opt.buildingId === 109 ? '额外城镇中心' : opt.zh;
     return (
       <div className={`cbo-building-row${count > 0 ? ' is-selected' : ''}`} key={opt.buildingId}>
         <span className="cbo-entity ds-row-sm">
           <BuildingIcon b={opt.building} />
           <span className="cbo-entity-info">
-            <span className="cbo-entity-name">{opt.buildingId === 109 ? '额外城镇中心' : opt.zh}</span>
-            <small>
-              <CostView c={opt.building.cost} />
-            </small>
+            <span className="cbo-entity-name">{label}</span>
+            <small><CostView c={opt.building.cost} /></small>
             {opt.buildingId === 109 && draft.civ === 'Britons' && draft.targetAge >= 3 && (
-              <span className="cbo-civ-tag num nw" data-testid="cbo-britons-tc-tag">
-                不列颠 137.5 木 + 100 石
-              </span>
+              <span className="cbo-civ-tag num nw" data-testid="cbo-britons-tc-tag">不列颠 137.5 木 + 100 石</span>
             )}
             {opt.buildingId === 109 && draft.civ === 'Cumans' && draft.targetAge === 2 && (
-              <span className="cbo-civ-tag num nw" data-testid="cbo-cumans-feudal-tc-tag">
-                库曼封建上限 1 座 · 270 秒单人
-              </span>
+              <span className="cbo-civ-tag num nw" data-testid="cbo-cumans-feudal-tc-tag">库曼封建上限 1 座 · 270 秒单人</span>
             )}
           </span>
         </span>
-        <Stepper
-          label={`${opt.buildingId === 109 ? '额外城镇中心' : opt.zh}数量`}
-          value={count}
-          min={0}
-          max={Math.min(opt.max, count + Math.max(0, CUSTOM_MILESTONE_LIMIT - totalBuildings))}
-          onChange={(n) => setBuilding(opt.buildingId, n)}
-        />
+        <Stepper label={`${label}数量`} value={count} min={0} max={Math.min(opt.max, count + Math.max(0, CUSTOM_MILESTONE_LIMIT - totalBuildings))} onChange={(n) => setBuilding(opt.buildingId, n)} />
       </div>
     );
   };
 
   const quickReason = (buildingId: number) => {
     if (draft.militaryProduction.length >= CUSTOM_EXTRA_PRODUCTION_LIMIT) return PRODUCTION_ROWS_FULL_REASON;
-    if ([82, 1251].includes(buildingId) && draft.targetAge < 3) return '需城堡时代';
+    if ((buildingId === 82 || buildingId === 1251) && draft.targetAge < 3) return '需城堡时代';
     if (!catalog.units.some((opt) => opt.sites.includes(buildingId))) return '当前不可用';
-    if (!firstUnusedChoice(buildingId)) return '已选完';
-    return null;
+    return firstUnusedChoice(buildingId) ? null : '已选完';
   };
   const addDisabledReason =
     draft.militaryProduction.length >= CUSTOM_EXTRA_PRODUCTION_LIMIT
       ? PRODUCTION_ROWS_FULL_REASON
-      : catalog.units.length === 0 || !firstUnusedChoice()
-        ? '当前不可用'
-        : null;
-  const toggleVillagers = () => {
-    if (draft.militaryProduction.length === 0) return;
-    updateDraft((d) => ({ ...d, tcVillagers: d.tcVillagers > 0 ? 0 : 1 }));
-  };
+      : catalog.units.length === 0 || !firstUnusedChoice() ? '当前不可用' : null;
 
   return (
     <div id="cbo-form-top" className="cbo-form ds-grid" aria-label="自定义目标配置">
@@ -208,6 +174,7 @@ export function CustomBuildForm({
           }}
         />
       </section>
+
       <section className="cbo-card cbo-config-section cbo-goal-section" aria-labelledby="cbo-goal-title">
         <div className="cbo-card-head ds-row-wrap">
           <span className="cbo-step-no" aria-hidden="true">2</span>
@@ -215,33 +182,25 @@ export function CustomBuildForm({
             <h3 id="cbo-goal-title">目标情况</h3>
             <p>选择目标时代、持续生产的单位和需要的建筑</p>
           </div>
-          {isNomadTrial && (
-            <span className="cbo-goal-draft-pill nw" data-testid="cbo-goal-draft-only">
-              仅保留草稿
-            </span>
-          )}
+          {isNomadTrial && <span className="cbo-goal-draft-pill nw" data-testid="cbo-goal-draft-only">仅保留草稿</span>}
         </div>
 
         {bfValidationError && (
-          <div className="cbo-start-notice is-bad" role="status" data-testid="bf-goal-validation-notice">
-            <Icon name="circle-alert" />
-            <div className="cbo-start-notice-body">
-              <strong>{bfValidationError.headlineZh ?? '目标与当前地图不符'}</strong>
-              <p>{bfValidationError.messageZh}</p>
-              {bfValidationError.focusAnchor && onFocusGoalAnchor && (
-                <div className="cbo-start-notice-actions">
-                  <button
-                    type="button"
-                    className="cbo-start-notice-btn is-primary nw"
-                    data-testid="bf-goal-focus-btn"
-                    onClick={() => onFocusGoalAnchor(bfValidationError.focusAnchor!)}
-                  >
-                    修改目标
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+          <SandboxNoticeBox
+            tone="bad"
+            icon="circle-alert"
+            role="status"
+            testId="bf-goal-validation-notice"
+            title={bfValidationError.headlineZh ?? '目标与当前地图不符'}
+            body={bfValidationError.messageZh}
+            actions={
+              bfValidationError.focusAnchor && onFocusGoalAnchor ? (
+                <button type="button" className="cbo-start-notice-btn is-primary nw" data-testid="bf-goal-focus-btn" onClick={() => onFocusGoalAnchor(bfValidationError.focusAnchor!)}>
+                  修改目标
+                </button>
+              ) : undefined
+            }
+          />
         )}
 
         {onOpenSummary && preview.mode === 'plan' && preview.ok && (
@@ -261,12 +220,7 @@ export function CustomBuildForm({
             options={([2, 3, 4] as const).map((age) => ({
               value: String(age),
               age,
-              label: (
-                <>
-                  {AGE_SHORT_ZH[age]}
-                  <span className="cbo-age-suffix">时代</span>
-                </>
-              ),
+              label: <>{AGE_SHORT_ZH[age]}<span className="cbo-age-suffix">时代</span></>,
               ariaLabel: AGE_ZH[age],
             }))}
             onChange={(v) => updateDraft((d) => ({ ...d, targetAge: Number(v) as 2 | 3 | 4 }))}
@@ -282,17 +236,9 @@ export function CustomBuildForm({
           <div className="cbo-prod-row is-tc">
             <span className="cbo-entity ds-row-sm">
               {core.buildingById[109] ? <BuildingIcon b={core.buildingById[109]!} /> : null}
-              <span className="cbo-entity-info">
-                <span className="cbo-entity-name">城镇中心 · 村民</span>
-              </span>
+              <span className="cbo-entity-info"><span className="cbo-entity-name">城镇中心 · 村民</span></span>
             </span>
-            <Stepper
-              label="城镇中心产民数量"
-              value={draft.tcVillagers}
-              min={draft.militaryProduction.length ? 0 : 1}
-              max={tcCap}
-              onChange={(c) => updateDraft((d) => ({ ...d, tcVillagers: c }))}
-            />
+            <Stepper label="城镇中心产民数量" value={draft.tcVillagers} min={draft.militaryProduction.length ? 0 : 1} max={tcCap} onChange={(c) => updateDraft((d) => ({ ...d, tcVillagers: c }))} />
             <button
               type="button"
               role="switch"
@@ -300,20 +246,15 @@ export function CustomBuildForm({
               className="cbo-switch cbo-tc-switch ds-surface ds-row"
               disabled={draft.militaryProduction.length === 0}
               aria-describedby="cbo-tc-switch-note"
-              onClick={toggleVillagers}
+              onClick={() => draft.militaryProduction.length > 0 && updateDraft((d) => ({ ...d, tcVillagers: d.tcVillagers > 0 ? 0 : 1 }))}
             >
               <span className="tl-knob" aria-hidden="true" />
               <span>{draft.tcVillagers > 0 ? '达成目标后继续出村民' : '达标后停产'}</span>
             </button>
             <span className="cbo-prod-metrics" data-testid="cbo-tc-production-metrics">
               {villagerLine ? (
-                <>
-                  <strong className="num nw">{fmtRate(villagerLine.perMinute)} 人/分</strong>
-                  <small><SpendParts spend={villagerLine.spendPerMin} /></small>
-                </>
-              ) : (
-                <small>达标后停产</small>
-              )}
+                <><strong className="num nw">{fmtRate(villagerLine.perMinute)} 人/分</strong><small><SpendParts spend={villagerLine.spendPerMin} /></small></>
+              ) : <small>达标后停产</small>}
             </span>
           </div>
           <p className="cbo-tc-note ds-muted-xs" id="cbo-tc-switch-note">
@@ -333,13 +274,7 @@ export function CustomBuildForm({
                   {building ? <BuildingIcon b={building} /> : null}
                   <span className="cbo-entity-name">{bldgZh}</span>
                 </span>
-                <Stepper
-                  label={`第 ${index + 1} 行${bldgZh}${unit?.zh ?? ''}生产数量`}
-                  value={row.count}
-                  min={1}
-                  max={productionBuildingMax(row.buildingId)}
-                  onChange={(count) => setRow(index, { count })}
-                />
+                <Stepper label={`第 ${index + 1} 行${bldgZh}${unit?.zh ?? ''}生产数量`} value={row.count} min={1} max={productionBuildingMax(row.buildingId)} onChange={(count) => setRow(index, { count })} />
                 <Icon name="arrow-right" className="ic cbo-prod-arrow" />
                 <UnitOptionPicker
                   id={`cbo-prod-unit-${index}`}
@@ -349,23 +284,16 @@ export function CustomBuildForm({
                   options={prodUnitOptions}
                   searchable
                   searchPlaceholder="搜索单位或训练建筑（中/英/拼音）"
-                  fallback={{
-                    zh: unit?.zh ?? `单位 ${row.unitId}`,
-                    pic: unit?.pic ?? null,
-                    tier: unitTierOf(row.unitId, core.fam),
-                    siteBadge: bldgZh,
-                    unknown: !unit,
-                  }}
+                  fallback={{ zh: unit?.zh ?? `单位 ${row.unitId}`, pic: unit?.pic ?? null, tier: unitTierOf(row.unitId, core.fam), siteBadge: bldgZh, unknown: !unit }}
                   onChange={(v) => {
-                    const [unitId, nextBuildingId] = v.split(':').map(Number);
-                    const duplicate = draft.militaryProduction.some((x, i) => i !== index && x.unitId === unitId && x.buildingId === nextBuildingId);
-                    if (duplicate) {
+                    const [unitId, nextBldg] = v.split(':').map(Number);
+                    if (draft.militaryProduction.some((x, i) => i !== index && x.unitId === unitId && x.buildingId === nextBldg)) {
                       updateDraft((d) => d, { message: '该单位与产地组合已选择，不能重复添加。' });
                       return;
                     }
-                    const nextCount = Math.min(row.count, productionBuildingMax(nextBuildingId!));
-                    const clamped = nextCount !== row.count ? `已将${cleanBuildingName(core.buildingById[nextBuildingId!]?.zh ?? `建筑 ${nextBuildingId}`)}生产数量调整为 ${nextCount} 座。` : undefined;
-                    setRow(index, { unitId, buildingId: nextBuildingId, count: nextCount }, clamped);
+                    const nextCount = Math.min(row.count, productionBuildingMax(nextBldg!));
+                    const clamped = nextCount !== row.count ? `已将${cleanBuildingName(core.buildingById[nextBldg!]?.zh ?? `建筑 ${nextBldg}`)}生产数量调整为 ${nextCount} 座。` : undefined;
+                    setRow(index, { unitId, buildingId: nextBldg, count: nextCount }, clamped);
                   }}
                 />
                 <span className="cbo-prod-metrics">
@@ -375,9 +303,7 @@ export function CustomBuildForm({
                       {line.batchesPerMinute !== line.perMinute && <small className="num nw">{fmtRate(line.batchesPerMinute)} 批/分</small>}
                       <small><SpendParts spend={line.spendPerMin} /></small>
                     </>
-                  ) : (
-                    <small>暂无法估算</small>
-                  )}
+                  ) : <small>暂无法估算</small>}
                 </span>
                 <button
                   type="button"
@@ -385,8 +311,7 @@ export function CustomBuildForm({
                   aria-label={`移除第 ${index + 1} 行${bldgZh}${unit?.zh ?? `单位 ${row.unitId}`}生产目标`}
                   onClick={() => {
                     updateDraft((d) => ({ ...d, militaryProduction: d.militaryProduction.filter((_, i) => i !== index) }));
-                    if (draft.militaryProduction.length <= 1 || index === draft.militaryProduction.length - 1) focusAdd();
-                    else focusRow(index);
+                    focusEl(draft.militaryProduction.length <= 1 || index === draft.militaryProduction.length - 1 ? 'cbo-add-production' : `cbo-prod-unit-${index}`);
                   }}
                 >
                   <Icon name="x" />
@@ -398,14 +323,12 @@ export function CustomBuildForm({
           {shortfalls.map((x) => {
             const name = core.buildingById[x.buildingId]?.zh ?? `建筑 ${x.buildingId}`;
             const fill = fillBuildingShortfall(draft, x.buildingId, name);
-            const manual = catalog.buildings.some((b) => b.buildingId === x.buildingId);
             return (
               <div className="cbo-fill ds-grid-sm" key={x.buildingId}>
                 <span>
-                  持续训练需 <span className="num nw">{x.needed} 座{name}</span>，手选 <span className="num nw">{x.selected} 座</span>，差{' '}
-                  <span className="num nw">{x.missing} 座</span>。未补足也会按生产需求推演。
+                  持续训练需 <span className="num nw">{x.needed} 座{name}</span>，手选 <span className="num nw">{x.selected} 座</span>，差 <span className="num nw">{x.missing} 座</span>。未补足也会按生产需求推演。
                 </span>
-                {manual ? (
+                {catalog.buildings.some((b) => b.buildingId === x.buildingId) ? (
                   <button
                     type="button"
                     disabled={!fill.draft}
@@ -413,14 +336,12 @@ export function CustomBuildForm({
                     onClick={() => {
                       if (!fill.draft) return;
                       updateDraft(() => fill.draft!, { message: '已按建筑一键补足。' });
-                      focusRow(Math.max(0, draft.militaryProduction.findIndex((row) => row.buildingId === x.buildingId)));
+                      focusEl(`cbo-prod-unit-${Math.max(0, draft.militaryProduction.findIndex((r) => r.buildingId === x.buildingId))}`);
                     }}
                   >
                     一键补足至 <span className="num nw">{x.needed} 座{name}</span>
                   </button>
-                ) : (
-                  <span className="cbo-inline-error">此产地不在手选建筑中，按生产需求推演。</span>
-                )}
+                ) : <span className="cbo-inline-error">此产地不在手选建筑中，按生产需求推演。</span>}
                 {fill.error && <span className="cbo-inline-error">{fill.error}</span>}
               </div>
             );
@@ -429,30 +350,14 @@ export function CustomBuildForm({
           <div className="cbo-quick-add" aria-label="快捷添加产兵目标">
             {QUICK_PRODUCTION_SITES.map((buildingId) => {
               const reason = quickReason(buildingId);
-              const label = core.buildingById[buildingId]?.zh ?? `建筑 ${buildingId}`;
               return (
-                <button
-                  type="button"
-                  className="cbo-add cbo-quick-add-btn"
-                  data-testid={`cbo-quick-add-${buildingId}`}
-                  key={buildingId}
-                  disabled={Boolean(reason)}
-                  title={reason ?? undefined}
-                  onClick={() => addRow(buildingId)}
-                >
-                  <Icon name="plus" /> {label}
+                <button key={buildingId} type="button" className="cbo-add cbo-quick-add-btn" data-testid={`cbo-quick-add-${buildingId}`} disabled={Boolean(reason)} title={reason ?? undefined} onClick={() => addRow(buildingId)}>
+                  <Icon name="plus" /> {core.buildingById[buildingId]?.zh ?? `建筑 ${buildingId}`}
                   {reason && reason !== PRODUCTION_ROWS_FULL_REASON ? <small className="nw">{reason}</small> : null}
                 </button>
               );
             })}
-            <button
-              type="button"
-              id="cbo-add-production"
-              className="cbo-add is-main"
-              disabled={Boolean(addDisabledReason)}
-              title={addDisabledReason ?? undefined}
-              onClick={() => addRow()}
-            >
+            <button type="button" id="cbo-add-production" className="cbo-add is-main" disabled={Boolean(addDisabledReason)} title={addDisabledReason ?? undefined} onClick={() => addRow()}>
               <Icon name="plus" /> 添加产兵目标
             </button>
           </div>

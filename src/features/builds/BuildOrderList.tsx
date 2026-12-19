@@ -14,7 +14,6 @@ import {
   SANDBOX_LEGACY_CLASSIC_KEYS,
 } from './sandboxLegacyKeys';
 import './sandboxPrimitives.css';
-import './sandbox-d2.css';
 
 type SandboxLocationState = { readonly sandboxLegacyNotice?: string } | null;
 

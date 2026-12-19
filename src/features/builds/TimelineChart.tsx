@@ -1,13 +1,11 @@
-/**
- * 沙盘单方案多维度实算曲线图主容器（issue 1991）：
- * 5 分区（维度形态栏 / 跨维实时读数条 / 顶轨主卡点跳步胶囊 / SVG 实算曲线与微轨 / 交互图例与估算栏），
- * 保留 TimelineSegmentList 导出、.tl-wei-grants 赠村摘要与估算说明弹窗。
- */
+/** 沙盘单方案多维度实算曲线图主容器：维度形态栏、SVG 曲线、跨维实时读数条、交互图例与估算说明。 */
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { timelineBottleneckLayout } from '../../domain/buildTimelineLayout';
 import { findTimelineSeriesSampleAt, type BuildTimeline } from '../../domain/buildSim';
+import { timelineBottleneckLayout } from '../../domain/buildTimelineLayout';
 import { Icon } from '../../shared/ui/Icon';
 import { radioKeyboard } from '../../shared/ui/radioKeyboard';
+import './custom/sandboxExtras.css';
+import './custom/sandboxTimelineView.css';
 import { NumUnitText } from './NumUnitText';
 import { TimelineChartReadout } from './TimelineChartReadout';
 import { TimelineChartSvg, type ChartKeyAction } from './TimelineChartSvg';
@@ -26,11 +24,8 @@ import {
   type ChartSeriesSpec,
   type VillagerShape,
 } from './timelineChartModel';
+import { mmss, RES_ZH, type RowKey, type TimelineView } from './timelineModel';
 import { enumerateNonGatherMeasureStates, enumerateTimelineContextMeasureStates } from './timelineReadoutModel';
-import { RES_ZH, mmss, type RowKey, type TimelineView } from './timelineModel';
-import './timeline-labels.css';
-import './harassment.css';
-import './timeline-chart.css';
 
 const ROWS: { key: RowKey; zh: string }[] = [
   { key: 'tc', zh: '城镇中心' },
@@ -40,13 +35,8 @@ const ROWS: { key: RowKey; zh: string }[] = [
   { key: 'stone', zh: RES_ZH.stone },
   { key: 'military', zh: '军事' },
 ];
-
-const EMPTY_HIDDEN: Record<ChartDim, readonly string[]> = {
-  villagers: [],
-  stock: [],
-  pop: [],
-  gathered: [],
-};
+const EMPTY_HIDDEN: Record<ChartDim, readonly string[]> = { villagers: [], stock: [], pop: [], gathered: [] };
+const BENGALI_AGE: Record<number, string> = { 101: '封建', 102: '城堡', 103: '帝王' };
 
 export function TimelineSegmentList({ v, tl }: { v: TimelineView; tl?: BuildTimeline }) {
   const harassWindows = tl?.harassmentReport?.windows ?? [];
@@ -70,9 +60,7 @@ export function TimelineSegmentList({ v, tl }: { v: TimelineView; tl?: BuildTime
         )),
       )}
       {harassWindows.map((w) => (
-        <li key={w.id} data-harass-seg={w.type}>
-          <NumUnitText text={w.ariaLabelZh} />
-        </li>
+        <li key={w.id} data-harass-seg={w.type}><NumUnitText text={w.ariaLabelZh} /></li>
       ))}
     </ul>
   );
@@ -138,10 +126,7 @@ export function TimelineChart({
 }) {
   const scopeKey = chartMode === 'custom' ? 'custom' : tl.buildId;
   const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
-  const [localDim, setLocalDim] = useState<ChartDim>('villagers');
-  const [localShape, setLocalShape] = useState<VillagerShape>('step');
-  const [localShowTotalVils, setLocalShowTotalVils] = useState(true);
-  const [localHiddenByDim, setLocalHiddenByDim] = useState<Record<ChartDim, readonly string[]>>(EMPTY_HIDDEN);
+  const [localPrefs, setLocalPrefs] = useState<TimelineChartPrefs>({ dim: 'villagers', shape: 'step', showTotalVils: true, hiddenByDim: EMPTY_HIDDEN });
   const [preview, setPreview] = useState<{ readonly sec: number; readonly kind: 'hover' | 'drag' } | null>(null);
   const [lockedSec, setLockedSec] = useState<number | null>(null);
   const [whiteboardHint, setWhiteboardHint] = useState(false);
@@ -151,29 +136,17 @@ export function TimelineChart({
     svgWrapRef.current = el;
   }, []);
 
-  const dim = prefs?.dim ?? localDim;
-  const shape = prefs?.shape ?? localShape;
-  const showTotalVils = prefs?.showTotalVils ?? localShowTotalVils;
-  const hiddenByDim = prefs?.hiddenByDim ?? localHiddenByDim;
+  const curPrefs = prefs ?? localPrefs;
+  const { dim, shape, showTotalVils, hiddenByDim } = curPrefs;
   const updatePrefs = (patch: Partial<TimelineChartPrefs>) => {
-    const next: TimelineChartPrefs = { dim, shape, showTotalVils, hiddenByDim, ...patch };
+    const next: TimelineChartPrefs = { ...curPrefs, ...patch };
     if (onPrefsChange) onPrefsChange(next);
-    else {
-      if (patch.dim !== undefined) setLocalDim(patch.dim);
-      if (patch.shape !== undefined) setLocalShape(patch.shape);
-      if (patch.showTotalVils !== undefined) setLocalShowTotalVils(patch.showTotalVils);
-      if (patch.hiddenByDim !== undefined) setLocalHiddenByDim(patch.hiddenByDim);
-    }
+    else setLocalPrefs(next);
   };
 
   if (prevScopeKey !== scopeKey) {
     setPrevScopeKey(scopeKey);
-    if (!prefs) {
-      setLocalDim('villagers');
-      setLocalShape('step');
-      setLocalShowTotalVils(true);
-      setLocalHiddenByDim(EMPTY_HIDDEN);
-    }
+    if (!prefs) setLocalPrefs({ dim: 'villagers', shape: 'step', showTotalVils: true, hiddenByDim: EMPTY_HIDDEN });
     setPreview(null);
     setLockedSec(null);
     setWhiteboardHint(false);
@@ -191,59 +164,32 @@ export function TimelineChart({
   const effectiveVisibleIds = useMemo(() => new Set(effectiveVisible.map((s) => s.id)), [effectiveVisible]);
 
   const isControlled = controlledSec !== undefined && Boolean(onSeekSec);
-  const effectiveLockedSec = isControlled
-    ? (isControlledLocked ? controlledSec : null)
-    : lockedSec !== null && lockedSec <= series.endSec + 1e-6
-      ? lockedSec
-      : null;
+  const effectiveLockedSec = isControlled ? (isControlledLocked ? controlledSec : null) : lockedSec !== null && lockedSec <= series.endSec + 1e-6 ? lockedSec : null;
   const effectivePreviewSec = preview !== null && preview.sec <= series.endSec + 1e-6 ? preview.sec : null;
   const defaultCursor = useMemo(() => resolveDefaultCursor(v, series), [v, series]);
-  const activeSec = isControlled
-    ? (effectivePreviewSec ?? effectiveLockedSec ?? controlledSec!)
-    : (effectivePreviewSec ?? effectiveLockedSec ?? defaultCursor.sec);
-  const cursorMode: 'default' | 'hover' | 'drag' | 'locked' =
-    effectivePreviewSec !== null && preview ? preview.kind : effectiveLockedSec !== null ? 'locked' : 'default';
+  const activeSec = isControlled ? (effectivePreviewSec ?? effectiveLockedSec ?? controlledSec!) : (effectivePreviewSec ?? effectiveLockedSec ?? defaultCursor.sec);
+  const cursorMode: 'default' | 'hover' | 'drag' | 'locked' = effectivePreviewSec !== null && preview ? preview.kind : effectiveLockedSec !== null ? 'locked' : 'default';
 
-  const activeSample = useMemo(
-    () => findTimelineSeriesSampleAt(series.samples, activeSec) ?? series.samples[0]!,
-    [series.samples, activeSec],
-  );
+  const activeSample = useMemo(() => findTimelineSeriesSampleAt(series.samples, activeSec) ?? series.samples[0]!, [series.samples, activeSec]);
   const { tagged, merged } = useMemo(() => timelineBottleneckLayout(v.bottlenecks, v.top), [v.bottlenecks, v.top]);
   const harassWindows = useMemo(() => tl.harassmentReport?.windows ?? [], [tl.harassmentReport]);
   const contextBn = useMemo(() => findContextBottleneck(v, activeSec), [v, activeSec]);
   const contextHarass = useMemo(() => findContextHarassWindows(harassWindows, activeSec), [harassWindows, activeSec]);
-  const nonGatherMeasureStates = useMemo(
-    () => (features.hasNonGathering ? enumerateNonGatherMeasureStates(series.samples) : []),
-    [features.hasNonGathering, series.samples],
-  );
+  const nonGatherMeasureStates = useMemo(() => (features.hasNonGathering ? enumerateNonGatherMeasureStates(series.samples) : []), [features.hasNonGathering, series.samples]);
   const contextMeasureStates = useMemo(() => enumerateTimelineContextMeasureStates(v, harassWindows), [v, harassWindows]);
   const finiteAges = useMemo(() => getFiniteAges(v), [v]);
   const hasHorizonExt = series.endSec > series.landingEndSec + 10;
   const inHorizonTail = hasHorizonExt && activeSec > series.landingEndSec + 0.5;
   const bengali = tl.civ === 'Bengalis';
-  const grantTrigger = (trigger: number) =>
-    bengali ? `到达${({ 101: '封建', 102: '城堡', 103: '帝王' } as Record<number, string>)[trigger]}时代` : '经济研究完成';
-
-  const selectDim = (next: ChartDim) => {
-    updatePrefs({ dim: next });
-    setWhiteboardHint(false);
-  };
-
-  const selectShape = (next: VillagerShape) => {
-    updatePrefs({ shape: next });
-    setWhiteboardHint(false);
-  };
 
   const toggleSeries = (id: string) => {
-    const isCurrentlyVisible = effectiveVisibleIds.has(id);
-    if (isCurrentlyVisible && effectiveVisible.length <= 1) {
+    const isOn = effectiveVisibleIds.has(id);
+    if (isOn && effectiveVisible.length <= 1) {
       setWhiteboardHint(true);
       return;
     }
     setWhiteboardHint(false);
-    const nextHidden = availableSeries
-      .filter((s) => (s.id === id ? isCurrentlyVisible : !effectiveVisibleIds.has(s.id)))
-      .map((s) => s.id);
+    const nextHidden = availableSeries.filter((s) => (s.id === id ? isOn : !effectiveVisibleIds.has(s.id))).map((s) => s.id);
     updatePrefs({ hiddenByDim: { ...hiddenByDim, [dim]: nextHidden } });
   };
 
@@ -251,9 +197,6 @@ export function TimelineChart({
     setPreview(null);
     if (isControlled) onSeekSec!(sec);
     else setLockedSec(sec);
-  };
-  const commitPreview = (sec: number | null, kind: 'hover' | 'drag' = 'hover') => {
-    setPreview(sec !== null && sec <= series.endSec + 1e-6 ? { sec, kind } : null);
   };
   const commitUnlock = () => {
     setPreview(null);
@@ -264,11 +207,6 @@ export function TimelineChart({
     setSrLive(msg);
     onAnnounce?.(msg);
   };
-  const handleUnlockButton = () => {
-    commitUnlock();
-    svgWrapRef.current?.focus({ preventScroll: true });
-    announceLive('已解除时刻锁定，恢复默认里程碑读数');
-  };
 
   const handleKeyStep = (action: ChartKeyAction) => {
     if (action === 'escape') {
@@ -278,69 +216,64 @@ export function TimelineChart({
     }
     const base = effectiveLockedSec ?? activeSec;
     const next =
-      action === 'home'
-        ? 0
-        : action === 'end'
-          ? series.endSec
-          : action === 'shift-left'
-            ? Math.max(0, base - 30)
-            : action === 'shift-right'
-              ? Math.min(series.endSec, base + 30)
-              : action === 'left'
-                ? Math.max(0, base - 10)
-                : Math.min(series.endSec, base + 10);
+      action === 'home' ? 0 : action === 'end' ? series.endSec : action === 'shift-left' ? Math.max(0, base - 30) : action === 'shift-right' ? Math.min(series.endSec, base + 30) : action === 'left' ? Math.max(0, base - 10) : Math.min(series.endSec, base + 10);
     const rounded = Math.round(next * 10) / 10;
     commitLock(rounded);
     const nextSample = findTimelineSeriesSampleAt(series.samples, rounded) ?? activeSample;
-    const nextBn = findContextBottleneck(v, rounded);
-    const nextHarass = findContextHarassWindows(harassWindows, rounded);
-    announceLive(formatSrLiveAnnouncement(nextSample, nextBn, nextHarass, rounded));
+    announceLive(formatSrLiveAnnouncement(nextSample, findContextBottleneck(v, rounded), findContextHarassWindows(harassWindows, rounded), rounded));
   };
+
+  const staticLegendItems: { show: boolean; cls: string; label: string; testId?: string }[] = [
+    { show: finiteAges.length > 0, cls: 'is-band', label: '估算范围' },
+    { show: v.bottlenecks.length > 0, cls: 'is-bad', label: '卡点' },
+    { show: harassWindows.length > 0, cls: 'is-harass', label: '外部骚扰窗口', testId: 'tl-legend-harass' },
+    { show: hasHorizonExt, cls: 'is-horizon', label: '纵深延展' },
+    { show: Boolean(tl.bonusVillagerEvents?.length), cls: 'is-bonus', label: bengali ? '时代赠村' : '研究赠村' },
+  ];
 
   return (
     <div className="tl-card">
       <div className="tl-chart" role="region" aria-label="时间线" data-testid="timeline-chart">
-        {/* 分区 1：顶部维度与形态栏 */}
         <div className="tlc-head">
           <div className="tlc-dim-seg" role="radiogroup" aria-label="时间线曲线维度" onKeyDown={radioKeyboard}>
-            {CHART_DIMS.map((item) => {
-              const checked = dim === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  className={`tlc-seg-btn${checked ? ' is-on' : ''}`}
-                  aria-checked={checked}
-                  tabIndex={checked ? 0 : -1}
-                  data-dim={item.id}
-                  onClick={() => selectDim(item.id)}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
+            {CHART_DIMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                className={`tlc-seg-btn${dim === item.id ? ' is-on' : ''}`}
+                aria-checked={dim === item.id}
+                tabIndex={dim === item.id ? 0 : -1}
+                data-dim={item.id}
+                onClick={() => {
+                  updatePrefs({ dim: item.id });
+                  setWhiteboardHint(false);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
           {dim === 'villagers' && (
             <div className="tlc-sub-controls">
               <div className="tlc-shape-seg" role="radiogroup" aria-label="村民分配图表形态" onKeyDown={radioKeyboard}>
-                {VILLAGER_SHAPES.map((item) => {
-                  const checked = shape === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="radio"
-                      className={`tlc-seg-btn${checked ? ' is-on' : ''}`}
-                      aria-checked={checked}
-                      tabIndex={checked ? 0 : -1}
-                      data-shape={item.id}
-                      onClick={() => selectShape(item.id)}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
+                {VILLAGER_SHAPES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="radio"
+                    className={`tlc-seg-btn${shape === item.id ? ' is-on' : ''}`}
+                    aria-checked={shape === item.id}
+                    tabIndex={shape === item.id ? 0 : -1}
+                    data-shape={item.id}
+                    onClick={() => {
+                      updatePrefs({ shape: item.id });
+                      setWhiteboardHint(false);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
               <button
                 type="button"
@@ -350,14 +283,12 @@ export function TimelineChart({
                 data-total-vils-switch=""
                 onClick={() => updatePrefs({ showTotalVils: !showTotalVils })}
               >
-                <span className="tlc-switch-line" aria-hidden="true" />
-                <span>总村民线</span>
+                <span className="tlc-switch-line" aria-hidden="true" /><span>总村民线</span>
               </button>
             </div>
           )}
         </div>
 
-        {/* 分区 2：SVG 实算曲线与底部紧凑事件微轨 */}
         <TimelineChartSvg
           dim={dim}
           shape={shape}
@@ -372,13 +303,12 @@ export function TimelineChart({
           activeSec={activeSec}
           activeSample={activeSample}
           cursorMode={cursorMode}
-          onPreviewSec={commitPreview}
+          onPreviewSec={(sec, kind = 'hover') => setPreview(sec !== null && sec <= series.endSec + 1e-6 ? { sec, kind } : null)}
           onCommitSec={commitLock}
           onKeyStep={handleKeyStep}
           onWrapRef={handleSvgWrapRef}
         />
 
-        {/* 分区 4：画布正下方跨维度读数面板 */}
         <TimelineChartReadout
           dim={dim}
           activeSec={activeSec}
@@ -393,103 +323,56 @@ export function TimelineChart({
           contextHarass={contextHarass}
           nonGatherMeasureStates={nonGatherMeasureStates}
           contextMeasureStates={contextMeasureStates}
-          onUnlock={handleUnlockButton}
+          onUnlock={() => {
+            commitUnlock();
+            svgWrapRef.current?.focus({ preventScroll: true });
+            announceLive('已解除时刻锁定，恢复默认里程碑读数');
+          }}
           onSelectStep={onSelectStep}
         />
 
-        {/* 分区 5：底部交互图例、防白板提示与估算栏 */}
         <div className="tlc-foot">
           <div className="tlc-legend-group" role="group" aria-label="曲线系列显隐">
             {availableSeries.map((spec) => {
               const on = effectiveVisibleIds.has(spec.id);
               return (
-                <button
-                  key={spec.id}
-                  type="button"
-                  className={`tlc-legend-btn${on ? '' : ' is-off'}`}
-                  aria-pressed={on}
-                  data-legend-series={spec.id}
-                  onClick={() => toggleSeries(spec.id)}
-                >
-                  <span className="tlc-legend-pill">
-                    <LegendSwatch spec={spec} />
-                    <span>{spec.label}</span>
-                  </span>
+                <button key={spec.id} type="button" className={`tlc-legend-btn${on ? '' : ' is-off'}`} aria-pressed={on} data-legend-series={spec.id} onClick={() => toggleSeries(spec.id)}>
+                  <span className="tlc-legend-pill"><LegendSwatch spec={spec} /><span>{spec.label}</span></span>
                 </button>
               );
             })}
           </div>
           <div className="tlc-foot-right">
             <div className="tlc-static-legend">
-              {finiteAges.length > 0 && (
-                <span className="tlc-static-item">
-                  <i className="tlc-sw is-band" aria-hidden="true" />
-                  <span>估算范围</span>
+              {staticLegendItems.filter((x) => x.show).map((x) => (
+                <span key={x.label} className="tlc-static-item" data-testid={x.testId}>
+                  <i className={`tlc-sw ${x.cls}`} aria-hidden="true" /><span>{x.label}</span>
                 </span>
-              )}
-              {v.bottlenecks.length > 0 && (
-                <span className="tlc-static-item">
-                  <i className="tlc-sw is-bad" aria-hidden="true" />
-                  <span>卡点</span>
-                </span>
-              )}
-              {harassWindows.length > 0 && (
-                <span className="tlc-static-item" data-testid="tl-legend-harass">
-                  <i className="tlc-sw is-harass" aria-hidden="true" />
-                  <span>外部骚扰窗口</span>
-                </span>
-              )}
-              {hasHorizonExt && (
-                <span className="tlc-static-item">
-                  <i className="tlc-sw is-horizon" aria-hidden="true" />
-                  <span>纵深延展</span>
-                </span>
-              )}
-              {!!tl.bonusVillagerEvents?.length && (
-                <span className="tlc-static-item">
-                  <i className="tlc-sw is-bonus" aria-hidden="true" />
-                  <span>{bengali ? '时代赠村' : '研究赠村'}</span>
-                </span>
-              )}
+              ))}
             </div>
             <button type="button" className="tl-est" onClick={() => setShowAssume((x) => !x)} aria-expanded={showAssume}>
-              <Icon name="info" />
-              <span>估算</span>
+              <Icon name="info" /><span>估算</span>
             </button>
           </div>
         </div>
 
-        {whiteboardHint && (
-          <p className="tlc-wb-hint" role="status" data-testid="tlc-wb-hint">
-            至少保留一条曲线显示，请先开启其他系列后再隐藏当前项。
-          </p>
-        )}
-
-        <div className="sr-only" aria-live="polite" data-testid="tlc-sr-live">
-          {srLive}
-        </div>
+        {whiteboardHint && <p className="tlc-wb-hint" role="status" data-testid="tlc-wb-hint">至少保留一条曲线显示，请先开启其他系列后再隐藏当前项。</p>}
+        <div className="sr-only" aria-live="polite" data-testid="tlc-sr-live">{srLive}</div>
       </div>
 
       {tl.bonusVillagerEvents && (
         <div className="tl-civ-note tl-wei-grants" role="group" aria-label={bengali ? '孟加拉时代赠送村民' : '魏研究赠送村民'}>
           <p>
-            城镇中心训练：
-            <span className="nw" data-t="paid-villager-total" data-count={tl.villagerEvents?.length ?? 0}>
-              {tl.villagerEvents?.length ?? 0}个村民
-            </span>
+            城镇中心训练：<span className="nw" data-t="paid-villager-total" data-count={tl.villagerEvents?.length ?? 0}>{tl.villagerEvents?.length ?? 0}个村民</span>
             {bengali ? '；时代赠送：' : '；研究赠送：'}
-            <span className="nw" data-t="bonus-villager-total">
-              {tl.bonusVillagerEvents.reduce((n, event) => n + event.count, 0)}个村民
-            </span>
+            <span className="nw" data-t="bonus-villager-total">{tl.bonusVillagerEvents.reduce((n, ev) => n + ev.count, 0)}个村民</span>
           </p>
           {!!tl.bonusVillagerEvents.length && (
             <ul>
-              {tl.bonusVillagerEvents.map((event) => (
-                <li key={event.tech} data-t="bonus-villager-event" data-at={event.at} data-trigger={event.trigger} data-count={event.count}>
-                  <span className="num nw">约{mmss(event.at)}</span> {grantTrigger(event.trigger)}，赠送<span className="nw">{event.count}个村民</span>； 人口
-                  <span className="num nw">
-                    {event.pop.used}/{event.pop.cap}
-                  </span>
+              {tl.bonusVillagerEvents.map((ev) => (
+                <li key={ev.tech} data-t="bonus-villager-event" data-at={ev.at} data-trigger={ev.trigger} data-count={ev.count}>
+                  <span className="num nw">约{mmss(ev.at)}</span> {bengali ? `到达${BENGALI_AGE[ev.trigger]}时代` : '经济研究完成'}，赠送<span className="nw">{ev.count}个村民</span>； 人口
+                  <span className="num nw">{ev.pop.used}/{ev.pop.cap}</span>
                 </li>
               ))}
             </ul>
@@ -499,16 +382,8 @@ export function TimelineChart({
 
       {showAssume && (
         <div role="dialog" aria-label="估算说明" className="tl-assume">
-          <ul>
-            {tl.model.assumptions.map((a, i) => (
-              <li key={i}>
-                <NumUnitText text={a} />
-              </li>
-            ))}
-          </ul>
-          <span className="note">
-            模型版本 <span className="num nw">{tl.model.version}</span>
-          </span>
+          <ul>{tl.model.assumptions.map((a, i) => <li key={i}><NumUnitText text={a} /></li>)}</ul>
+          <span className="note">模型版本 <span className="num nw">{tl.model.version}</span></span>
         </div>
       )}
     </div>
