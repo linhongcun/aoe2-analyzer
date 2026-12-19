@@ -424,13 +424,29 @@
   .civ-read .blrows { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .civ-read .civ-section-head > h2 { font-size: 20px; }
   .civ-techtree { grid-template-columns: minmax(0, 1fr); }
-  .civ-techtree > .civ-tt-head { grid-column: 1; justify-content: flex-start; }
-  .civ-tt-tools, .civ-tt-tools .cp-trigger { width: 100%; }
-  .civ-tt-tools > * { flex: 1 1 calc(50% - 4px); min-width: 0; }
-  .civ-tt-tools .tjump-field { flex-basis: 100%; padding-bottom: 1.5em; }
+  .civ-techtree > .civ-tt-title { margin-bottom: 4px; }
+  .civ-techtree > .civ-tt-head { grid-column: 1; justify-content: flex-start; margin-bottom: 0; }
+  .civ-tt-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; width: 100%; }
+  .civ-tt-tools > .civpick, .civ-tt-tools > .civ-tt-cmp, .civ-tt-tools .tjump-field, .civ-tt-tools > .tsum-toggle { min-width: 0; }
+  .civ-tt-tools .cp-trigger { width: 100%; min-width: 0; padding: 6px; gap: 4px; font-size: 14px; }
+  .civ-tt-tools .cp-trigger .cp-name { min-width: 0; line-height: 1.25; overflow-wrap: break-word; }
+  .civ-tt-tools:has(.civ-tt-clear) > .civpick, .civ-tt-tools:has(.civ-tt-clear) > .civ-tt-cmp { grid-column: 1 / -1; }
+  .civ-tt-cmp { gap: 4px; width: 100%; }
+  .civ-tt-cmp .civpick { flex: 1 1 auto; min-width: 0; }
+  .civ-tt-clear { flex: 0 0 44px; margin-left: 0; }
+  .civ-tt-tools .tjump-field { padding-bottom: 1.5em; }
+  .civ-tt-tools .tjump-btn, .civ-tt-tools .tsum-toggle { width: 100%; }
   .civ-tt-tools .tjump-status { top: auto; bottom: 0; }
   .civ-tt-tools .tjump-list { top: calc(100% - 1.5em + 4px); }
+  .civ-tt-meta { gap: 4px 10px; margin: 4px 0 0; }
+  .civ-tt-meta .tleg { gap: 4px 10px; line-height: 19px; }
+  .civ-tt-meta .tleg > span, .civ-tt-meta .tleg-diff > span { line-height: 19px; }
+  .civ-tt-meta .tleg-diff { display: flex; flex: 0 0 100%; gap: 4px 10px; min-width: 0; }
   .civ-tt-hint { display: none; }
+  .civ-tt-scrollbar { flex-wrap: nowrap; align-items: center; gap: 8px; margin: 6px 0; }
+  .civ-tt-scroll-hint { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 18px; text-wrap: balance; }
+  .civ-tt-scroll-hint.is-mouse { min-height: 54px; }
+  .civ-tt-scroll-btns { flex: 0 0 auto; margin-left: auto; gap: 6px; }
 }
 @media (max-width: 500px) {
   .civ-read .civ-section-head > h2 { font-size: 18px; }

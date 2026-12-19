@@ -179,9 +179,9 @@ function TreeCanvas({
       {scrollState.canScrollX && (
         <div className="civ-tt-scrollbar ds-row-wrap-between" data-testid="civ-tt-scrollbar">
           {preview.touchPreferred ? (
-            <p className="civ-tt-scroll-hint">轻点图标预览，左右滑动浏览科技树。</p>
+            <p className="civ-tt-scroll-hint is-touch">轻点图标预览，左右滑动浏览科技树。</p>
           ) : (
-            <p className="civ-tt-scroll-hint">
+            <p className="civ-tt-scroll-hint is-mouse">
               左右滑动或点左右按钮浏览全部 <span className="num nw">{L.buildings.length} 列</span>建筑科技树（
               {scrollState.atStart ? '当前位于最左侧，右侧还有更多建筑列' : scrollState.atEnd ? '已到达最右侧' : '左右均有更多建筑列'}）
             </p>
@@ -321,6 +321,16 @@ export default function CivTechTree({
   const civ = civByEn(civEn);
   if (compare === civEn) setCompare('');
   const activeCompare = compare && compare !== civEn ? civByEn(compare) : undefined;
+  const cancelCompareFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (activeCompare || !cancelCompareFocus.current) return;
+    cancelCompareFocus.current = false;
+    document.getElementById('civ-tt-cmp')?.focus({ preventScroll: true });
+  }, [activeCompare]);
+  const clearCompare = () => {
+    cancelCompareFocus.current = true;
+    setCompare('');
+  };
   const ready = !!(core.data && trees.data && civ);
   const failed = core.error || trees.error;
   const blocks = ready && trees.data ? trees.data.t[civEn] : undefined;
@@ -359,7 +369,7 @@ export default function CivTechTree({
               disabled={!showTree}
               onChange={(en) => setCompare(!en || en === civ.en ? '' : en)}
             />
-            {activeCompare && <button type="button" className="civ-tt-clear ds-surface ds-center" aria-label="取消差异对照" onClick={() => setCompare('')}><Icon name="x" /></button>}
+            {activeCompare && <button type="button" className="civ-tt-clear ds-surface ds-center" aria-label="取消差异对照" onClick={clearCompare}><Icon name="x" /></button>}
           </span>
           <div className="civ-tt-jump" ref={setJumpSlot}>
             {showTree ? null : <div className="tjump-field"><button type="button" className="tjump-btn" disabled>跳到建筑</button></div>}

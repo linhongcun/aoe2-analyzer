@@ -6,6 +6,8 @@
 }
 .tband-age-icon { flex: none; width: 32px; height: 32px; object-fit: contain; }
 .tleg > span { white-space: nowrap; }
+.tleg-diff { display: contents; }
+.tleg-diff > span { white-space: nowrap; }
 .unit-identity.uq { --unit-border: var(--color-tree-unit-uq); --unit-bg: var(--color-tree-unit-uq-bg); --unit-shadow: 0 0 8px var(--color-tree-unit-uq-glow); }
 .unit-identity.rg { --unit-border: var(--color-tree-unit-rg); --unit-bg: var(--color-tree-unit-rg-bg); --unit-shadow: none; }
 .tcell.unit-identity:is(.uq, .rg), .tl1.unit-identity:is(.uq, .rg) { border-color: var(--unit-border); }

@@ -10,15 +10,127 @@ import {
   expectAxeClean,
   expectNoHorizontalOverflow,
   expectResponsiveClean,
+  expectUnobscured44Targets,
   nextFrames,
   openRoute,
   pickCiv,
   test,
+  withIsolatedPage,
   type Locator,
   type Page,
 } from './helpers/journey';
 
+import { expectTreeNodeTouchRoundTrip, openTechTreeScenario, pickTreeCiv, readTreeGeometry, settleTreeGeometry } from './helpers/tree';
+
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+test('tech tree compressed first screen across widths, inputs, themes and entries', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const cases = [
+    { width: 390, input: 'touch', theme: 'light', entry: 'card', maxT: 465, minImperial: 24, minNodes: 8, desktop: false },
+    { width: 390, input: 'mouse', theme: 'light', entry: 'card', maxT: 481, minImperial: 8, minNodes: 8, desktop: false },
+    { width: 360, input: 'touch', theme: 'dark', entry: 'card', maxT: 465, minImperial: 24, minNodes: 8, desktop: false },
+    { width: 360, input: 'mouse', theme: 'dark', entry: 'cold', maxT: 481, minImperial: 8, minNodes: 8, desktop: false },
+    { width: 1280, input: 'mouse', theme: 'light', entry: 'card', maxT: 433, minImperial: 112, minNodes: 11, desktop: true },
+    { width: 1280, input: 'touch', theme: 'dark', entry: 'cold', maxT: 433, minImperial: 112, minNodes: 11, desktop: true },
+  ] as const;
+  for (const item of cases) {
+    await withIsolatedPage(
+      browser,
+      async (page) => {
+        await openTechTreeScenario(page, item);
+        const m = await readTreeGeometry(page);
+        const label = `${item.width} ${item.theme} ${item.input} ${item.entry}`;
+        expect(m.t, `${label} T`).toBeLessThanOrEqual(item.maxT);
+        expect(m.castleExposed, `${label} castle`).toBeGreaterThanOrEqual(112);
+        expect(m.imperialExposed, `${label} imperial`).toBeGreaterThanOrEqual(item.minImperial);
+        expect(m.completeKeys.length, `${label} nodes`).toBeGreaterThanOrEqual(item.minNodes);
+        expect(m.completeLabels.slice(0, 8).join('|'), `${label} first nodes`).toBe(
+          '民兵，单位|武士，单位|长矛兵，单位|纵火，科技|长剑士，单位|长枪兵，单位|软甲，科技|护卫，科技',
+        );
+        expect(m.fullBands, `${label} age rows`).toEqual(item.desktop ? ['0', '1', '2', '3'] : expect.arrayContaining(['2']));
+        expect(m.scrollWidth, `${label} overflow`).toBeLessThanOrEqual(item.width);
+        expect(m.legendDirectCount, `${label} legend`).toBe(6);
+        if (item.input === 'touch') expect(m.hint, `${label} touch hint`).toBe('轻点图标预览，左右滑动浏览科技树。');
+        else expect(m.hint, `${label} mouse hint`).toContain('点左右按钮浏览全部 14 列建筑科技树');
+        await expectUnobscured44Targets(
+          page.locator('#civ-tt-civ, #civ-tt-cmp, .civ-tt-tools .tjump-btn, .civ-tt-tools .tsum-toggle, .civ-tt-scroll-btn'),
+          `${label} 44px controls`,
+        );
+      },
+      { width: item.width, height: item.desktop ? 900 : 844 },
+      { isMobile: item.input === 'touch', hasTouch: item.input === 'touch' },
+    );
+  }
+});
+
+test('tech tree 360 dark touch directly picks long-name compare civs and cancel refocuses', async ({ browser }) => {
+  await withIsolatedPage(
+    browser,
+    async (page) => {
+      await openTechTreeScenario(page, { width: 360, input: 'touch', theme: 'dark', entry: 'card' });
+      await page.locator('#civ-tt-cmp').tap();
+      const panel = page.locator('.cp-panel');
+      await expect(panel).toBeVisible();
+      const before = await panel.evaluate((el) => {
+        const rect = (sel: string) => el.querySelector(sel)!.getBoundingClientRect();
+        return { candidateTop: rect('.cp-opt[data-civ="Ethiopians"]').top, listBottom: rect('.cp-list').bottom, viewportHeight: innerHeight };
+      });
+      expect(before.candidateTop, 'first Ethiopian candidate starts below the fold').toBeGreaterThan(before.viewportHeight);
+      await panel.locator('.cp-opt[data-civ="Ethiopians"]').tap({ timeout: 10_000 });
+      await expect(page.locator('#civ-tt-cmp')).toHaveAttribute('aria-label', '差异对照：埃塞俄比亚 Ethiopians');
+      const expectCompareGeometry = async (label: string) => {
+        const m = await readTreeGeometry(page);
+        expect(m.t, `${label} T`).toBeLessThanOrEqual(544);
+        expect(m.treeVisibleHeight, `${label} tree height`).toBeGreaterThanOrEqual(300);
+        expect(m.castleExposed, `${label} castle`).toBeGreaterThanOrEqual(57);
+        expect(m.completeLabels.slice(0, 4).join('|'), `${label} first four`).toBe('民兵，单位|武士，单位|长矛兵，单位|纵火，科技');
+        expect(m.fullBands, `${label} feudal row`).toEqual(expect.arrayContaining(['0', '1']));
+        expect(m.legendDirectCount, `${label} diff legend`).toBe(7);
+        expect(m.scrollWidth, `${label} overflow`).toBeLessThanOrEqual(360);
+      };
+      await expectCompareGeometry('Franks-Ethiopians');
+      expect(await page.locator('#civ-tt-cmp .cp-name').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'long compare name not clipped').toBe(true);
+      const clearBox = await page.locator('.civ-tt-clear').boundingBox();
+      expect([Math.round(clearBox!.width), Math.round(clearBox!.height)], 'compare clear hit area').toEqual([44, 44]);
+      await page.locator('.civ-tt-clear').tap();
+      await expect(page.locator('#civ-tt-cmp')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(page.locator('.civ-tt-tools .tjump-btn')).toBeFocused();
+      await pickTreeCiv(page, 'touch', 'civ-tt-civ', 'Ethiopians');
+      await expect(page).toHaveURL(/#\/civ\/Ethiopians#techtree$/);
+      await pickTreeCiv(page, 'touch', 'civ-tt-cmp', 'Dravidians');
+      await expect(page.locator('#civ-tt-cmp')).toHaveAttribute('aria-label', '差异对照：达罗毗荼 Dravidians');
+      await expectCompareGeometry('Ethiopians-Dravidians');
+    },
+    { width: 360, height: 844 },
+    { isMobile: true, hasTouch: true },
+  );
+});
+
+test('tech tree touch preview close and detail back restore militia and knight geometry within 1px', async ({ browser }) => {
+  test.setTimeout(120_000);
+  for (const item of [
+    { width: 390, theme: 'light' },
+    { width: 360, theme: 'dark' },
+  ] as const) {
+    await withIsolatedPage(
+      browser,
+      async (page) => {
+        await openTechTreeScenario(page, { width: item.width, input: 'touch', theme: item.theme, entry: 'card' });
+        await expectTreeNodeTouchRoundTrip(page, 'cell:12:1:0:u74', /#\/unit\/74\?civ=Franks$/, `${item.width} militia`);
+        await page.locator('.civ-tt-tools .tjump-btn').tap();
+        await page.locator('.tjump-list [data-bid="101"]').tap();
+        await expect(page.locator('.tjump-status')).toContainText('已定位：马厩');
+        await expect.poll(() => page.locator('.civ-techtree .tscroll').evaluate((el) => el.scrollLeft)).toBeGreaterThan(300);
+        await settleTreeGeometry(page);
+        await expectTreeNodeTouchRoundTrip(page, 'cell:101:4:1:u38', /#\/unit\/38\?civ=Franks$/, `${item.width} knight`);
+      },
+      { width: item.width, height: 844 },
+      { isMobile: true, hasTouch: true },
+    );
+  }
+});
 
 test('tech tree keyboard jump, Esc cancel without scrolling & Japanese unavailable summary copy', async ({ page }) => {
   await openRoute(page, '/civ/Franks#techtree', '.tree-pane[data-tree-civ="Franks"] .tree .tcell', {
