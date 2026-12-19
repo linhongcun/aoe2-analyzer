@@ -4,7 +4,6 @@ import type { ArmyCostResult } from '../../domain/armyCost';
 import type { ProductionContext } from '../../domain/production';
 import type { TrainTotalConfig } from '../../domain/trainTotal';
 import { Icon } from '../../shared/ui/Icon';
-import './prodExampleGuide.css';
 
 export const TRAIN_TOTAL_EXAMPLE_CONFIG: TrainTotalConfig = {
   civ: 'Franks',

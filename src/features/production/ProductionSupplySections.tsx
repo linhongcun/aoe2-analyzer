@@ -15,7 +15,7 @@ import {
   type ProductionSupplyLedger,
 } from '../../domain/productionSupplyTypes';
 import { RelicRetryButton, type RelicRetryHandlers } from './ProductionRelicStatus';
-import { QtyStepper } from './QtyStepper';
+import { SupplyStepperField } from './ProductionResources';
 import type { RelicIncomeLoadState } from '../../shared/hooks/useRelicIncomeData';
 import {
   ARMY_SUPPLY_TECH_NOTE,
@@ -31,15 +31,6 @@ import {
   SUPPLY_RELIC_ZERO_ERROR_NOTE,
   type RelicReadiness,
 } from './productionSupplyCopy';
-
-function SupplyFieldError({ id, children }: { id: string; children: string }) {
-  return (
-    <p className="production-field-error supply-field-error ds-row" id={id}>
-      <Icon name="triangle-alert" />
-      <span>{children}</span>
-    </p>
-  );
-}
 
 export function ProductionSupplySections({
   ctx,
@@ -127,23 +118,18 @@ export function ProductionSupplySections({
           </span>
         </div>
         <div className="supply-grid-2 ds-grid-2">
-          <div className="production-field">
-            <label htmlFor="production-supply-relics">
-              圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）
-            </label>
-            <QtyStepper
-              id="production-supply-relics"
-              value={supply.relics}
-              bounds={{ min: 0, max: SUPPLY_RELIC_MAX }}
-              inputLabel="圣物数量"
-              decrementLabel="圣物数量减 1"
-              incrementLabel="圣物数量加 1"
-              invalid={relicInvalid}
-              describedBy={relicInvalid ? 'production-supply-relics-error' : relicSurfaceState ? 'production-supply-relic-status' : undefined}
-              onChange={(relics) => patch({ relics })}
-            />
-            {relicInvalid && <SupplyFieldError id="production-supply-relics-error">{SUPPLY_COUNT_ERRORS.relics}</SupplyFieldError>}
-          </div>
+          <SupplyStepperField
+            id="production-supply-relics"
+            label={<>圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）</>}
+            value={supply.relics}
+            max={SUPPLY_RELIC_MAX}
+            inputLabel="圣物数量"
+            unitName="圣物数量"
+            invalid={relicInvalid}
+            errorText={SUPPLY_COUNT_ERRORS.relics}
+            describedBy={relicSurfaceState ? 'production-supply-relic-status' : undefined}
+            onChange={(relics) => patch({ relics })}
+          />
           <label className="production-field">
             敌方匈奴无神论
             <select aria-label="敌方匈奴无神论" value={supply.atheism ? 'one' : 'none'} onChange={(event) => patch({ atheism: event.target.value === 'one' })}>
@@ -176,23 +162,17 @@ export function ProductionSupplySections({
           </span>
         </div>
         <div className="supply-grid-2 ds-grid-2">
-          <div className="production-field">
-            <label htmlFor="production-supply-ships">
-              捕鱼船数量（<span className="num nw">0–{SUPPLY_SHIP_MAX}</span>）
-            </label>
-            <QtyStepper
-              id="production-supply-ships"
-              value={supply.ships}
-              bounds={{ min: 0, max: SUPPLY_SHIP_MAX }}
-              inputLabel="捕鱼船数量"
-              decrementLabel="捕鱼船数量减 1"
-              incrementLabel="捕鱼船数量加 1"
-              invalid={shipsInvalid}
-              describedBy={shipsInvalid ? 'production-supply-ships-error' : undefined}
-              onChange={(ships) => patch({ ships })}
-            />
-            {shipsInvalid && <SupplyFieldError id="production-supply-ships-error">{SUPPLY_COUNT_ERRORS.ships}</SupplyFieldError>}
-          </div>
+          <SupplyStepperField
+            id="production-supply-ships"
+            label={<>捕鱼船数量（<span className="num nw">0–{SUPPLY_SHIP_MAX}</span>）</>}
+            value={supply.ships}
+            max={SUPPLY_SHIP_MAX}
+            inputLabel="捕鱼船数量"
+            unitName="捕鱼船数量"
+            invalid={shipsInvalid}
+            errorText={SUPPLY_COUNT_ERRORS.ships}
+            onChange={(ships) => patch({ ships })}
+          />
           <label className="production-field">
             鱼源类型
             <select aria-label="鱼源类型" value={supply.fishSource} onChange={(event) => patch({ fishSource: event.target.value as FishingSource })}>

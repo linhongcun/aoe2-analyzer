@@ -14,7 +14,7 @@ import {
   type ProductionSupplyLedger,
 } from '../../domain/productionSupplyTypes';
 import { RES_ZH } from '../../domain/ratings';
-import { QtyStepper } from './QtyStepper';
+import { SupplyStepperField } from './ProductionResources';
 import { SUPPLY_COUNT_ERRORS } from './productionSupplyCopy';
 import { GeorgianChurchAuraCard, GurjaraMillCard, WeiTuntianCard } from './ProductionCivSupplyExtraCards';
 
@@ -72,28 +72,17 @@ export function ProductionCivSupplySection({
           </span>
         </div>
         <div className="supply-grid-2 ds-grid-2">
-          <div className="production-field">
-            <label htmlFor="production-supply-feitoria">
-              大商站座数（<span className="num nw">0–{SUPPLY_FEITORIA_MAX}</span>）
-            </label>
-            <QtyStepper
-              id="production-supply-feitoria"
-              value={raw}
-              bounds={{ min: 0, max: SUPPLY_FEITORIA_MAX }}
-              inputLabel="大商站座数"
-              decrementLabel="大商站座数减 1"
-              incrementLabel="大商站座数加 1"
-              invalid={invalid}
-              describedBy={invalid ? 'production-supply-feitoria-error' : undefined}
-              onChange={(feitoria) => patchCiv({ feitoria })}
-            />
-            {invalid && (
-              <p className="production-field-error supply-field-error ds-row" id="production-supply-feitoria-error">
-                <Icon name="triangle-alert" />
-                <span>{SUPPLY_COUNT_ERRORS.feitoria}</span>
-              </p>
-            )}
-          </div>
+          <SupplyStepperField
+            id="production-supply-feitoria"
+            label={<>大商站座数（<span className="num nw">0–{SUPPLY_FEITORIA_MAX}</span>）</>}
+            value={raw}
+            max={SUPPLY_FEITORIA_MAX}
+            inputLabel="大商站座数"
+            unitName="大商站座数"
+            invalid={invalid}
+            errorText={SUPPLY_COUNT_ERRORS.feitoria}
+            onChange={(feitoria) => patchCiv({ feitoria })}
+          />
           <div className="supply-civ-note-box ds-subcard">
             <strong>单座人口与条件</strong>
             <p className="note">
@@ -124,137 +113,88 @@ export function ProductionCivSupplySection({
     );
   }
 
-  if (config.civ === cs.vineyards.civ && config.age >= cs.vineyards.age) {
-    const techId = cs.vineyards.tech;
+  if ((config.civ === cs.vineyards.civ && config.age >= cs.vineyards.age) || (config.civ === cs.paperMoney.civ && config.age === cs.paperMoney.age)) {
+    const isVineyards = config.civ === cs.vineyards.civ;
+    const techId = isVineyards ? cs.vineyards.tech : cs.paperMoney.tech;
     const tech = ctx.core.techById[techId];
-    const checked = isCivSupplyTechActive('vineyards', config.civ, config.age, selected, supply.civSpecific);
-    const edge = ledger?.byproductItems.find((item) => item.kind === 'vineyards');
-    const foodRow = ledger?.resources.find((item) => item.key === 'Food');
-    const activeByproduct = Boolean(checked && edge && edge.amount > 0 && foodRow && foodRow.netGap > 0);
+    const checked = isCivSupplyTechActive(isVineyards ? 'vineyards' : 'paperMoney', config.civ, config.age, selected, supply.civSpecific);
+    const edge = ledger?.byproductItems.find((item) => item.kind === (isVineyards ? 'vineyards' : 'paper-money'));
+    const resRow = ledger?.resources.find((item) => item.key === (isVineyards ? 'Food' : 'Wood'));
+    const activeByproduct = Boolean(checked && edge && edge.amount > 0 && resRow && resRow.netGap > 0);
+    const tierState = isVineyards ? null : paperMoneyTierState(selected)!;
+    const tierHeadLabel = tierState ? (tierState.tierIndex === 0 ? tierState.tierLabel : `${tierState.tierLabel}档位`) : '';
     const toggle = (nextChecked: boolean) => {
       if (mode === 'legacy' && onToggleCivTech) onToggleCivTech(techId, nextChecked);
-      else patchCiv({ vineyards: nextChecked });
+      else patchCiv(isVineyards ? { vineyards: nextChecked } : { paperMoney: nextChecked });
     };
+    const syncHint =
+      mode === 'legacy' ? (
+        <>与「已研究科技<Icon name="arrow-right" className="ic supply-inline-arrow" />城堡」同步，不进经济科技全研究</>
+      ) : (
+        '不改写原阵容'
+      );
     return (
       <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
         <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-civ-title">
             {tech ? <TechIcon t={tech} /> : <Icon name="info" />}
-            <span>勃艮第专属 · 勃艮第葡萄园</span>
+            <span>{isVineyards ? '勃艮第专属 · 勃艮第葡萄园' : '越南专属 · 纸币（伐木副产黄金）'}</span>
           </h3>
-          <span className={`supply-badge${activeByproduct ? ' is-active' : ' num nw'}`} data-testid="supply-civ-badge">
-            {!checked ? (
-              '未研究'
-            ) : netLedgerUnknown ? (
-              '贡献待计算'
-            ) : activeByproduct ? (
-              <>
-                已生效 · 食<Icon name="arrow-right" className="ic supply-inline-arrow" />金
-              </>
-            ) : (
-              '当前贡献 0'
-            )}
+          <span
+            className={`supply-badge${isVineyards ? (activeByproduct ? ' is-active' : ' num nw') : ` num nw${checked ? ' is-active' : ''}`}`}
+            data-testid="supply-civ-badge"
+          >
+            {!checked
+              ? '未研究'
+              : isVineyards
+                ? netLedgerUnknown
+                  ? '贡献待计算'
+                  : activeByproduct
+                    ? <>已生效 · 食<Icon name="arrow-right" className="ic supply-inline-arrow" />金</>
+                    : '当前贡献 0'
+                : `${tierHeadLabel} · 系数 ${formatCoef(tierState!.res266)}`}
           </span>
         </div>
         <label className="production-checkbox supply-civ-tech">
           <input type="checkbox" checked={checked} onChange={(event) => toggle(event.target.checked)} />
           <span>
-            已研究勃艮第葡萄园
-            {mode === 'legacy' ? (
-              <>
-                （与「已研究科技
-                <Icon name="arrow-right" className="ic supply-inline-arrow" />
-                城堡」同步，不进经济科技全研究）
-              </>
-            ) : (
-              '（不改写原阵容）'
-            )}
+            {isVineyards ? <>已研究勃艮第葡萄园（{syncHint}）</> : <>已研究纸币（帝王时代可用，{syncHint}）</>}
             {mode === 'army' && checked && syncedTechs.has(techId) && <em className="supply-synced">同步自原账本</em>}
           </span>
         </label>
+        {tierState && (
+          <div className="papermoney-tiers ds-grid-2" data-testid="supply-papermoney-tiers">
+            {tierState.tiers.map((tier) => (
+              <div key={tier.label} className={`ds-subcard supply-fact-card papermoney-tier${tier.active ? ' is-current' : ''}`}>
+                <span className="supply-fact-label ds-inline-sm ds-muted-xs">
+                  {tier.label}
+                  {tier.active && <small> · 当前</small>}
+                </span>
+                <strong className="num nw">{formatCoef(tier.value)}</strong>
+              </div>
+            ))}
+          </div>
+        )}
         {!netLedgerUnknown &&
           checked &&
-          (activeByproduct && edge && foodRow ? (
-            <p className="supply-civ-banner is-good" data-testid="supply-vineyards-banner">
-              当前有效耕作副产：每名农夫 <span className="num nw">+{num(edge.perWorkerPerMin ?? 0)} 金/分</span>（每 <span className="num nw">100</span>{' '}
-              农田食物净缺口副产 <span className="num nw">{num(edge.ratio * 100)} 金</span>）；已对 <span className="num nw">{num(foodRow.netGap)} / 分钟</span>
-              农田净缺口抵扣 <span className="num nw">{num(edge.amount)} 金/分</span>。
+          (activeByproduct && edge && resRow ? (
+            <p className="supply-civ-banner is-good" data-testid={isVineyards ? 'supply-vineyards-banner' : 'supply-papermoney-banner'}>
+              当前有效{isVineyards ? '耕作' : '伐木'}副产：每名{isVineyards ? '农夫' : '伐木工'}{' '}
+              <span className="num nw">+{num(edge.perWorkerPerMin ?? 0)} 金/分</span>（每 <span className="num nw">100</span>{' '}
+              {isVineyards ? '农田食物' : '木材'}净缺口副产 <span className="num nw">{num(edge.ratio * 100)} 金</span>）；已对{' '}
+              <span className="num nw">{num(resRow.netGap)} / 分钟</span>
+              {isVineyards ? '农田净缺口' : '净木缺口'}抵扣 <span className="num nw">{num(edge.amount)} 金/分</span>。
             </p>
           ) : (
-            <p className="supply-civ-banner is-info" data-testid="supply-vineyards-banner">
-              当前农田净食物缺口为 0（或未使用农田），葡萄园暂不产生副产黄金。
+            <p className="supply-civ-banner is-info" data-testid={isVineyards ? 'supply-vineyards-banner' : 'supply-papermoney-banner'}>
+              {isVineyards ? '当前农田净食物缺口为 0（或未使用农田），葡萄园暂不产生副产黄金。' : '当前木材净缺口为 0，纸币暂不产生副产黄金。'}
             </p>
           ))}
-        <p className="note">仅食物来源为农田且外供抵扣后仍有正向农田净缺口时生效；若外供覆盖全部食物或改非农田，贡献自动为 0。不含田内微走动与补田停顿。</p>
-      </section>
-    );
-  }
-
-  if (config.civ === cs.paperMoney.civ && config.age === cs.paperMoney.age) {
-    const techId = cs.paperMoney.tech;
-    const tech = ctx.core.techById[techId];
-    const checked = isCivSupplyTechActive('paperMoney', config.civ, config.age, selected, supply.civSpecific);
-    const tierState = paperMoneyTierState(selected)!;
-    const edge = ledger?.byproductItems.find((item) => item.kind === 'paper-money');
-    const woodRow = ledger?.resources.find((item) => item.key === 'Wood');
-    const activeByproduct = Boolean(checked && edge && edge.amount > 0 && woodRow && woodRow.netGap > 0);
-    const toggle = (nextChecked: boolean) => {
-      if (mode === 'legacy' && onToggleCivTech) onToggleCivTech(techId, nextChecked);
-      else patchCiv({ paperMoney: nextChecked });
-    };
-    const tierHeadLabel = tierState.tierIndex === 0 ? tierState.tierLabel : `${tierState.tierLabel}档位`;
-    return (
-      <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
-        <div className="supply-section-head ds-row-wrap-between">
-          <h3 id="supply-civ-title">
-            {tech ? <TechIcon t={tech} /> : <Icon name="info" />}
-            <span>越南专属 · 纸币（伐木副产黄金）</span>
-          </h3>
-          <span className={`supply-badge num nw${checked ? ' is-active' : ''}`} data-testid="supply-civ-badge">
-            {checked ? `${tierHeadLabel} · 系数 ${formatCoef(tierState.res266)}` : '未研究'}
-          </span>
-        </div>
-        <label className="production-checkbox supply-civ-tech">
-          <input type="checkbox" checked={checked} onChange={(event) => toggle(event.target.checked)} />
-          <span>
-            已研究纸币（帝王时代可用
-            {mode === 'legacy' ? (
-              <>
-                ，与「已研究科技
-                <Icon name="arrow-right" className="ic supply-inline-arrow" />
-                城堡」同步，不进经济科技全研究
-              </>
-            ) : (
-              '，不改写原阵容'
-            )}
-            ）{mode === 'army' && checked && syncedTechs.has(techId) && <em className="supply-synced">同步自原账本</em>}
-          </span>
-        </label>
-        <div className="papermoney-tiers ds-grid-2" data-testid="supply-papermoney-tiers">
-          {tierState.tiers.map((tier) => (
-            <div key={tier.label} className={`ds-subcard supply-fact-card papermoney-tier${tier.active ? ' is-current' : ''}`}>
-              <span className="supply-fact-label ds-inline-sm ds-muted-xs">
-                {tier.label}
-                {tier.active && <small> · 当前</small>}
-              </span>
-              <strong className="num nw">{formatCoef(tier.value)}</strong>
-            </div>
-          ))}
-        </div>
-        {!netLedgerUnknown &&
-          checked &&
-          (activeByproduct && edge && woodRow ? (
-            <p className="supply-civ-banner is-good" data-testid="supply-papermoney-banner">
-              当前有效伐木副产：每名伐木工 <span className="num nw">+{num(edge.perWorkerPerMin ?? 0)} 金/分</span>（每 <span className="num nw">100</span>{' '}
-              木材净缺口副产 <span className="num nw">{num(edge.ratio * 100)} 金</span>）；已对 <span className="num nw">{num(woodRow.netGap)} / 分钟</span>
-              净木缺口抵扣 <span className="num nw">{num(edge.amount)} 金/分</span>。
-            </p>
-          ) : (
-            <p className="supply-civ-banner is-info" data-testid="supply-papermoney-banner">
-              当前木材净缺口为 0，纸币暂不产生副产黄金。
-            </p>
-          ))}
-        <p className="note">伐木升级同步提升采木工作率与纸币系数，按有效伐木耗时占比统一结算，不重复放大同一伐木科技。</p>
+        <p className="note">
+          {isVineyards
+            ? '仅食物来源为农田且外供抵扣后仍有正向农田净缺口时生效；若外供覆盖全部食物或改非农田，贡献自动为 0。不含田内微走动与补田停顿。'
+            : '伐木升级同步提升采木工作率与纸币系数，按有效伐木耗时占比统一结算，不重复放大同一伐木科技。'}
+        </p>
       </section>
     );
   }
@@ -299,24 +239,17 @@ export function ProductionCivSupplySection({
           契丹以牧场取代农田。因双人共用周转、动物游走与任务切换损耗尚缺客户端稳态实测，当前食物所需人数维持基础农田模型估算，暂不自动定量替代，绝不输出双人线性翻倍实收。
         </p>
         <div className="pasture-facts-grid ds-grid-2" data-testid="supply-pasture-facts">
-          <div className="supply-fact-card ds-subcard">
-            <span className="supply-fact-label ds-inline-sm ds-muted-xs">建造费用</span>
-            <strong className="num nw">{p.cost.Wood ?? 0} 木</strong>
-          </div>
-          <div className="supply-fact-card ds-subcard">
-            <span className="supply-fact-label ds-inline-sm ds-muted-xs">同时工作</span>
-            <strong className="num nw">最多 {p.maxWorkers} 人</strong>
-          </div>
-          <div className="supply-fact-card ds-subcard">
-            <span className="supply-fact-label ds-inline-sm ds-muted-xs">牧工工作率</span>
-            <strong className="num nw">{herder.workRate} / 秒</strong>
-          </div>
-          <div className="supply-fact-card ds-subcard">
-            <span className="supply-fact-label ds-inline-sm ds-muted-xs">携带 / 移速</span>
-            <strong className="num nw">
-              {herder.carry} 食 · {herder.speed} 格/秒
-            </strong>
-          </div>
+          {[
+            ['建造费用', `${p.cost.Wood ?? 0} 木`],
+            ['同时工作', `最多 ${p.maxWorkers} 人`],
+            ['牧工工作率', `${herder.workRate} / 秒`],
+            ['携带 / 移速', `${herder.carry} 食 · ${herder.speed} 格/秒`],
+          ].map(([label, val]) => (
+            <div key={label} className="supply-fact-card ds-subcard">
+              <span className="supply-fact-label ds-inline-sm ds-muted-xs">{label}</span>
+              <strong className="num nw">{val}</strong>
+            </div>
+          ))}
         </div>
         <p className="note">以上为固定游戏数据核实元数据；后续补齐客户端实测后再升级为牧场稳态采集模型。</p>
       </section>

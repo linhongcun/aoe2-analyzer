@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { coreCache, loadCore, loadTrees, treesCache, type Core } from '../../data';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import type { Core } from '../../data';
 import {
   calculateSiege,
   decideSiegeCanonical,
@@ -20,16 +20,16 @@ import {
 } from '../../domain/siege';
 import type { SiegeBudgetBreakableRow, SiegeBudgetUnbreakableRow } from '../../domain/siegeBudgetCompare';
 import type { Trees } from '../../domain/types';
+import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
+import { CalculatorPageShell } from '../../shared/ui/CalculatorPageShell';
 import { Icon } from '../../shared/ui/Icon';
-import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { ManualShareLink, ToolGrid, useMediaQuery } from '../../shared/ui/ToolShell';
+import { focusCalculatorControl, ManualShareLink, useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { SiegeAttackerPanel } from './SiegeAttackerPanel';
-import { BudgetChunkBoundary, SiegeErrorSummary, SiegeInvalidCard, SiegeLoadingShell, SiegePageFooter } from './SiegeChrome';
+import { BudgetChunkBoundary, SiegeErrorSummary, SiegeInvalidCard } from './SiegeChrome';
 import { SiegeCompareTable } from './SiegeCompareTable';
 import { SiegeResultCard } from './SiegeResultCard';
 import { SiegeTargetPanel } from './SiegeTargetPanel';
-import { TractionSiegeResult } from './TractionSiegeResult';
 import {
   describeSiegeIncomingSource,
   resolveSiegeInterval,
@@ -55,6 +55,12 @@ interface TrimNoticeState {
   armorIds: number[];
 }
 
+const SIEGE_HEADER = {
+  kicker: 'SIEGE CALCULATOR',
+  title: '攻城拆建筑',
+  description: '按轮次估算拆除用时，换建筑或训练预算再对照。',
+};
+
 const loadBudgetCompare = () => import('./SiegeBudgetCompare').then((m) => ({ default: m.SiegeBudgetCompare }));
 const LazySiegeBudgetCompare = lazy(loadBudgetCompare);
 
@@ -66,43 +72,34 @@ const makeDraft = (search: string, currentSearch: string, value: string): DraftS
   search !== currentSearch ? { search, fromSearch: currentSearch, value } : { search, value };
 
 export default function Siege() {
-  const [data, setData] = useState<{ core: Core | null; trees: Trees | null; error: boolean }>(() => ({
-    core: coreCache,
-    trees: treesCache,
-    error: false,
-  }));
-  const [attempt, setAttempt] = useState(0);
+  const { context, error, retry } = useCoreTreesContext();
 
   useEffect(() => {
-    if (data.core && data.trees) {
-      void loadBudgetCompare().catch(() => {});
-      return;
-    }
-    let alive = true;
-    Promise.all([loadCore(), loadTrees()])
-      .then(([core, trees]) => {
-        if (alive) setData({ core, trees, error: false });
-      })
-      .catch(() => {
-        if (alive) setData((prev) => ({ ...prev, error: true }));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [attempt, data.core, data.trees]);
+    if (context) void loadBudgetCompare().catch(() => {});
+  }, [context]);
 
-  if (!data.core || !data.trees) {
+  if (!context || error) {
     return (
-      <SiegeLoadingShell
-        error={data.error}
-        onRetry={() => {
-          setData({ core: coreCache, trees: treesCache, error: false });
-          setAttempt((n) => n + 1);
-        }}
+      <CalculatorPageShell
+        className="siege-page"
+        loadingTestId="siege-loading"
+        header={SIEGE_HEADER}
+        loadState={
+          error
+            ? {
+                status: 'error',
+                title: '计算资料加载失败',
+                message: '已保留当前条件。重新加载后再计算和分享。',
+                retryLabel: '重新加载',
+                onRetry: retry,
+                testId: 'siege-load-error',
+              }
+            : { status: 'loading', label: '正在加载计算资料', skeleton: false, testId: 'siege-loading' }
+        }
       />
     );
   }
-  return <SiegeTool core={data.core} trees={data.trees} />;
+  return <SiegeTool core={context.core} trees={context.trees} />;
 }
 
 function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
@@ -230,30 +227,23 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   const handleApplyBudgetRow = (row: SiegeBudgetBreakableRow | SiegeBudgetUnbreakableRow) =>
     update({ unit: row.unitId, n: row.count, civ: row.repCiv, aage: row.attackerAge, techs: [...row.techIds], bage: config.bage });
 
-  const focusFieldById = useCallback((id: string) => {
-    const el = document.getElementById(id);
-    if (!el) return false;
-    const focusable = el.matches('input, select, button, textarea, [tabindex]')
-      ? (el as HTMLElement)
-      : el.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), button:not(:disabled)');
-    const target = focusable ?? (el as HTMLElement);
-    target.scrollIntoView({ block: 'center', behavior: 'auto' });
-    target.focus({ preventScroll: true });
-    return true;
-  }, []);
-
   const focusConditionTarget = useCallback(() => {
-    if (isCountInvalid && focusFieldById('siege-count')) return;
-    if (isBudgetInvalid && !isCountInvalid && focusFieldById('sbg-budget')) return;
-    if (resultCode === 'untrainable' && (focusFieldById('siege-civ') || focusFieldById('siege-unit'))) return;
-    if (resultCode === 'unbuildable' && (focusFieldById('siege-building') || focusFieldById('siege-defender-civ'))) return;
-    if (lastEditedIdRef.current && focusFieldById(lastEditedIdRef.current)) return;
-    focusFieldById('siege-count');
-  }, [focusFieldById, isBudgetInvalid, isCountInvalid, resultCode]);
+    const ids = [
+      isCountInvalid ? 'siege-count' : '',
+      isBudgetInvalid && !isCountInvalid ? 'sbg-budget' : '',
+      ...(resultCode === 'untrainable' ? ['siege-civ', 'siege-unit'] : []),
+      ...(resultCode === 'unbuildable' ? ['siege-building', 'siege-defender-civ'] : []),
+      lastEditedIdRef.current ?? '',
+      'siege-count',
+    ];
+    for (const id of ids) {
+      if (id && focusCalculatorControl(id)) return;
+    }
+  }, [isBudgetInvalid, isCountInvalid, resultCode]);
 
   const handleOpenOrReturnConditions = () => {
     if (isBudgetInvalid && !isCountInvalid) {
-      focusFieldById('sbg-budget');
+      focusCalculatorControl('sbg-budget');
       return;
     }
     if (isCompactLayout && !conditionsOpen) {
@@ -272,10 +262,7 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
 
   const resultHeadingId = isCountInvalid ? 'siege-invalid-title' : result?.verified ? 'siege-result-title' : 'siege-unverified-why';
   const handleJumpToResult = useCallback(() => {
-    const target = document.getElementById(resultHeadingId);
-    if (!target) return;
-    target.scrollIntoView({ block: 'start', behavior: 'auto' });
-    target.focus({ preventScroll: true });
+    focusCalculatorControl(resultHeadingId, { block: 'start' });
   }, [resultHeadingId]);
 
   const showCompareTable = !isCountInvalid && Boolean(result?.verified || resultCode === 'unbuildable' || resultCode === 'unbreakable');
@@ -283,7 +270,7 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   const condBtnLabel = conditionsOpen ? '回到条件' : hasPauseError ? '修正条件' : '调整条件';
 
   const actionsSlot = (
-    <div className="siege-actions-wrap">
+    <div className="siege-actions-wrap ds-stack-sm">
       <div className="siege-actions ds-row-wrap">
         <button
           type="button"
@@ -312,16 +299,8 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
           </button>
         )}
       </div>
-      {sharePolicy.hint && (
-        <p className="siege-note siege-share-hint" data-testid="siege-share-hint">
-          {sharePolicy.hint}
-        </p>
-      )}
-      {share.status && (
-        <p className="siege-note siege-share-status" data-testid="siege-share-status" {...share.statusProps}>
-          {share.status}
-        </p>
-      )}
+      {sharePolicy.hint && <p className="siege-note siege-share-hint" data-testid="siege-share-hint">{sharePolicy.hint}</p>}
+      {share.status && <p className="siege-note siege-share-status" data-testid="siege-share-status" {...share.statusProps}>{share.status}</p>}
       {share.manualLink && (
         <div className="siege-share">
           <ManualShareLink label={sharePolicy.manualLabel} value={share.manualLink} className="siege-field" />
@@ -332,45 +311,29 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
 
   const resultBlock = (
     <div className="siege-output-main">
-      {u.id === 331 && (
-        <p className="siege-note siege-treb-note" data-t="trebuchet-siege">
-          按展开态持续攻击；不含打包／展开切换，耗时待确认。
-        </p>
-      )}
+      {u.id === 331 && <p className="siege-note siege-treb-note" data-t="trebuchet-siege">按展开态持续攻击；不含打包／展开切换，耗时待确认。</p>}
       {isCountInvalid ? (
         <SiegeInvalidCard actionsSlot={actionsSlot} />
       ) : (
-        result &&
-        (isTraction ? (
-          <TractionSiegeResult
-            u={u}
-            b={b}
-            config={config}
-            counter={counter}
-            result={result}
-            interval={interval}
-            attackTechNames={attackTechNames}
-            armorTechNames={armorTechNames}
-            sourceNote={sourceNote}
-            actionsSlot={actionsSlot}
-          />
-        ) : (
+        result && (
           <SiegeResultCard
-            u={u}
-            b={b}
-            config={config}
-            counter={counter}
-            result={result}
-            interval={interval}
-            conditions={conditions}
-            attackTechNames={attackTechNames}
-            armorTechNames={armorTechNames}
-            sourceNote={sourceNote}
-            actionsSlot={actionsSlot}
+            u={u} b={b} config={config} counter={counter} result={result} interval={interval} conditions={conditions}
+            attackTechNames={attackTechNames} armorTechNames={armorTechNames} sourceNote={sourceNote} actionsSlot={actionsSlot} traction={isTraction}
           />
-        ))
+        )
       )}
     </div>
+  );
+
+  const compactDrawerButtons = (btnClass: string, primaryJump = false, withTestId = false) => (
+    <>
+      <button type="button" className={primaryJump ? `${btnClass} is-primary` : btnClass} onClick={handleJumpToResult}>
+        <Icon name="arrow-up" /><span>看结果</span>
+      </button>
+      <button type="button" className={btnClass} data-testid={withTestId ? 'siege-conditions-collapse' : undefined} onClick={handleCollapseConditions}>
+        <Icon name="chevron-up" /><span>收起条件</span>
+      </button>
+    </>
   );
 
   const conditionsBlock = (
@@ -378,74 +341,27 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
       {isCompactLayout && (
         <div className="siege-drawer-bar ds-row-wrap-between">
           <span className="siege-drawer-title">编辑攻守条件</span>
-          <div className="ds-row-sm">
-            <button type="button" className="siege-mini-btn" onClick={handleJumpToResult}>
-              <Icon name="arrow-up" />
-              <span>看结果</span>
-            </button>
-            <button type="button" className="siege-mini-btn" data-testid="siege-conditions-collapse" onClick={handleCollapseConditions}>
-              <Icon name="chevron-up" />
-              <span>收起条件</span>
-            </button>
-          </div>
+          <div className="ds-row-sm">{compactDrawerButtons('siege-mini-btn', false, true)}</div>
         </div>
       )}
       <SiegeAttackerPanel
-        unit={u}
-        unitById={core.unitById}
-        techById={core.techById}
-        fam={core.fam}
-        config={config}
-        counter={counter}
-        countInputValue={activeDraft ?? String(config.n)}
-        isCountInvalid={isCountInvalid}
-        civNote={civNote}
-        attackerTechs={attackerTechs}
-        attackTechNames={attackTechNames}
-        techsHint={techsHint}
-        trimmedTechIds={trimmedTechIds}
-        onUnitChange={(unit) => update({ unit })}
-        onCountInputChange={onCountChange}
+        unit={u} unitById={core.unitById} techById={core.techById} fam={core.fam} config={config} counter={counter}
+        countInputValue={activeDraft ?? String(config.n)} isCountInvalid={isCountInvalid} civNote={civNote}
+        attackerTechs={attackerTechs} attackTechNames={attackTechNames} techsHint={techsHint} trimmedTechIds={trimmedTechIds}
+        onUnitChange={(unit) => update({ unit })} onCountInputChange={onCountChange}
         onCountChange={(value) => update({ n: Math.max(1, Math.min(SIEGE_MAX_COUNT, value)) })}
-        onCivChange={(civ) => update({ civ })}
-        onAttackerAgeChange={(aage) => update({ aage })}
-        onTechsChange={(techs) => update({ techs })}
-        onFieldTouch={(id) => {
-          lastEditedIdRef.current = id;
-        }}
+        onCivChange={(civ) => update({ civ })} onAttackerAgeChange={(aage) => update({ aage })} onTechsChange={(techs) => update({ techs })}
+        onFieldTouch={(id) => { lastEditedIdRef.current = id; }}
       />
       <SiegeTargetPanel
-        buildings={core.buildings}
-        selectedBuilding={b}
-        defenderCiv={config.dciv}
-        targetAge={config.bage}
-        targetAgeNote={targetAgeNote}
-        emptyArmorNote={siegeArmorEmptyNote(u, b, config.dciv)}
-        armorTechs={armorTechs}
-        selectedArmor={config.armor}
-        armorTechNames={armorTechNames}
-        trimmedArmorIds={trimmedArmorIds}
-        techById={core.techById}
-        onBuildingChange={(bldg) => update({ bldg })}
-        onDefenderCivChange={(dciv) => update({ dciv })}
-        onTargetAgeChange={(bage) => update({ bage })}
-        onArmorChange={(armor) => update({ armor })}
-        onFieldTouch={(id) => {
-          lastEditedIdRef.current = id;
-        }}
+        buildings={core.buildings} selectedBuilding={b} defenderCiv={config.dciv} targetAge={config.bage}
+        targetAgeNote={targetAgeNote} emptyArmorNote={siegeArmorEmptyNote(u, b, config.dciv)} armorTechs={armorTechs}
+        selectedArmor={config.armor} armorTechNames={armorTechNames} trimmedArmorIds={trimmedArmorIds} techById={core.techById}
+        onBuildingChange={(bldg) => update({ bldg })} onDefenderCivChange={(dciv) => update({ dciv })}
+        onTargetAgeChange={(bage) => update({ bage })} onArmorChange={(armor) => update({ armor })}
+        onFieldTouch={(id) => { lastEditedIdRef.current = id; }}
       />
-      {isCompactLayout && (
-        <div className="siege-drawer-foot ds-row-wrap-between">
-          <button type="button" className="siege-action-btn is-primary" onClick={handleJumpToResult}>
-            <Icon name="arrow-up" />
-            <span>看结果</span>
-          </button>
-          <button type="button" className="siege-action-btn" onClick={handleCollapseConditions}>
-            <Icon name="chevron-up" />
-            <span>收起条件</span>
-          </button>
-        </div>
-      )}
+      {isCompactLayout && <div className="siege-drawer-foot ds-row-wrap-between">{compactDrawerButtons('siege-action-btn', true)}</div>}
     </div>
   );
 
@@ -465,12 +381,14 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   ) : null;
 
   return (
-    <section className="pane siege-page" data-testid="siege-page">
-      <ToolPageHeader kicker="SIEGE CALCULATOR" title="攻城拆建筑" description="按轮次估算拆除用时，换建筑或训练预算再对照。" />
-      <SiegeErrorSummary isCountInvalid={isCountInvalid} isBudgetInvalid={isBudgetInvalid} />
-
-      <ToolGrid className="siege-tool-grid">
-        {isCompactLayout ? (
+    <CalculatorPageShell
+      className="siege-page"
+      pageTestId="siege-page"
+      header={SIEGE_HEADER}
+      banners={<SiegeErrorSummary isCountInvalid={isCountInvalid} isBudgetInvalid={isBudgetInvalid} />}
+      gridClassName="siege-tool-grid"
+      gridChildren={
+        isCompactLayout ? (
           <>
             {resultBlock}
             {conditionsOpen && conditionsBlock}
@@ -484,40 +402,59 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
               {compareBlock}
             </div>
           </>
-        )}
-      </ToolGrid>
-
-      <BudgetChunkBoundary retryKey={budgetRetryKey} onRetry={() => setBudgetRetryKey((n) => n + 1)}>
-        <Suspense
-          fallback={
-            <section className="siege-panel sbg-section ds-panel siege-load-card" aria-label="同预算换攻方" aria-busy="true">
-              <p className="ds-row">
-                <Icon name="clock" />
-                <span>正在加载计算资料</span>
-              </p>
-            </section>
-          }
-        >
-          <LazySiegeBudgetCompare
-            config={config}
-            targetBuilding={b}
-            targetHpFallback={result?.verified ? result.targetHp : result?.unbreakable ? result.unbreakable.targetHp : null}
-            armorTechNames={armorTechNames}
-            catalog={catalog}
-            budgetInputValue={activeBudgetDraft ?? String(config.budget)}
-            isBudgetInvalid={isBudgetInvalid}
-            isCountInvalid={isCountInvalid}
-            mainGameSeconds={!isCountInvalid && result?.verified ? result.gameSeconds : null}
-            onBudgetChange={onBudgetChange}
-            onBudgetChip={(budget) => update({ budget })}
-            onApplyRow={handleApplyBudgetRow}
-            onFilterChange={() => setFilterRevision((n) => n + 1)}
-            onJumpToResult={handleJumpToResult}
-          />
-        </Suspense>
-      </BudgetChunkBoundary>
-
-      <SiegePageFooter u={u} b={b} />
-    </section>
+        )
+      }
+      afterGrid={
+        <BudgetChunkBoundary retryKey={budgetRetryKey} onRetry={() => setBudgetRetryKey((n) => n + 1)}>
+          <Suspense
+            fallback={
+              <section className="siege-panel sbg-section ds-card-lg siege-load-card" aria-label="同预算换攻方" aria-busy="true">
+                <p className="ds-row">
+                  <Icon name="clock" />
+                  <span>正在加载计算资料</span>
+                </p>
+              </section>
+            }
+          >
+            <LazySiegeBudgetCompare
+              config={config}
+              targetBuilding={b}
+              targetHpFallback={result?.verified ? result.targetHp : result?.unbreakable ? result.unbreakable.targetHp : null}
+              armorTechNames={armorTechNames}
+              catalog={catalog}
+              budgetInputValue={activeBudgetDraft ?? String(config.budget)}
+              isBudgetInvalid={isBudgetInvalid}
+              isCountInvalid={isCountInvalid}
+              mainGameSeconds={!isCountInvalid && result?.verified ? result.gameSeconds : null}
+              onBudgetChange={onBudgetChange}
+              onBudgetChip={(budget) => update({ budget })}
+              onApplyRow={handleApplyBudgetRow}
+              onFilterChange={() => setFilterRevision((n) => n + 1)}
+              onJumpToResult={handleJumpToResult}
+            />
+          </Suspense>
+        </BudgetChunkBoundary>
+      }
+      footer={{
+        related: {
+          label: '相关入口',
+          links: [
+            { to: `/unit/${u.id}`, label: `查看${u.zh}详情` },
+            { to: `/building/${b.id}`, label: `查看${b.zh}详情` },
+            { to: '/garrison-healing', label: '驻军回血（默认条件）' },
+          ],
+        },
+        notes: (
+          <details className="siege-model-details" data-testid="siege-model-details">
+            <summary>模型说明</summary>
+            <p>
+              固定数据版本：DE Update {__DATA_SOURCES__.patch.build}。按理想射击间隔与完整命中逐轮求解，首轮在 t = 0 发生，游戏秒 = (轮数 − 1) × 间隔，现实秒按标准 1.7 倍速换算。
+            </p>
+            <p>不含行军走位、打包或展开切换、攻击前摇、弹道飞行时间、村民维修与敌方反击。可驻军的防御建筑和港口均按未驻军计算，分享链接不含驻军信息。</p>
+            <p><Link className="ulink" to="/about-data">查看本站数据来源</Link></p>
+          </details>
+        ),
+      }}
+    />
   );
 }

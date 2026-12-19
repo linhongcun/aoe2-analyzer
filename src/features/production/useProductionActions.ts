@@ -138,74 +138,48 @@ export function useProductionActions({
     });
   };
 
+  const patchRow = (index: number, patch: Partial<ProductionConfig['rows'][number]>): ProductionConfig => ({
+    ...config,
+    rows: config.rows.map((r, i) => (i === index ? { ...r, ...patch } : r)),
+  });
+
+  const commitEditedRow = (
+    index: number,
+    kind: 'unit' | 'building' | 'count',
+    control: 'unit' | 'building' | 'count-dec' | 'count-inc',
+    nextConfig: ProductionConfig,
+  ) => {
+    const rowKey = stepHistory.rowKeys[index] ?? null;
+    const target = { rowKey, rowIndex: index, control };
+    stepHistory.commitRowStep({ kind, rowIndex: index, prevConfig: config, nextConfig, nextRowKeys: [...stepHistory.rowKeys], focusAfterUndo: target, nextEditTarget: target });
+  };
+
   const handleUnitChange = (index: number, unitId: number, nextBuilding: number) => {
     const prevRow = config.rows[index];
-    const nextConfig: ProductionConfig = {
-      ...config,
-      rows: config.rows.map((r, i) => (i === index ? { ...r, unit: unitId, building: nextBuilding } : r)),
-    };
-    const nextSearch = '?' + encodeProduction(nextConfig);
-    const rowKey = stepHistory.rowKeys[index] ?? null;
-    stepHistory.commitRowStep({
-      kind: 'unit',
-      rowIndex: index,
-      prevConfig: config,
-      nextConfig,
-      nextRowKeys: [...stepHistory.rowKeys],
-      focusAfterUndo: { rowKey, rowIndex: index, control: 'unit' },
-      nextEditTarget: { rowKey, rowIndex: index, control: 'unit' },
-    });
+    const nextConfig = patchRow(index, { unit: unitId, building: nextBuilding });
+    commitEditedRow(index, 'unit', 'unit', nextConfig);
     if (prevRow && prevRow.building !== nextBuilding) {
       const bZh = ctx.core.buildingById[nextBuilding]?.zh ?? String(nextBuilding);
-      setBuildingHints({ search: nextSearch, map: { [index]: `需求 ${index + 1} 已改用${bZh}。` } });
-    } else {
-      setBuildingHints({ search: '', map: {} });
-    }
+      setBuildingHints({ search: '?' + encodeProduction(nextConfig), map: { [index]: `需求 ${index + 1} 已改用${bZh}。` } });
+    } else setBuildingHints({ search: '', map: {} });
     applyUpdate(nextConfig);
   };
 
   const handleBuildingChange = (index: number, buildingId: number) => {
-    const nextConfig: ProductionConfig = {
-      ...config,
-      rows: config.rows.map((r, i) => (i === index ? { ...r, building: buildingId } : r)),
-    };
-    const rowKey = stepHistory.rowKeys[index] ?? null;
-    stepHistory.commitRowStep({
-      kind: 'building',
-      rowIndex: index,
-      prevConfig: config,
-      nextConfig,
-      nextRowKeys: [...stepHistory.rowKeys],
-      focusAfterUndo: { rowKey, rowIndex: index, control: 'building' },
-      nextEditTarget: { rowKey, rowIndex: index, control: 'building' },
-    });
+    const nextConfig = patchRow(index, { building: buildingId });
+    commitEditedRow(index, 'building', 'building', nextConfig);
     setBuildingHints({ search: '', map: {} });
     applyUpdate(nextConfig);
   };
 
   const handleCountStep = (index: number, count: string, control: 'count-dec' | 'count-inc') => {
-    const nextConfig: ProductionConfig = {
-      ...config,
-      rows: config.rows.map((r, i) => (i === index ? { ...r, count } : r)),
-    };
-    const rowKey = stepHistory.rowKeys[index] ?? null;
-    stepHistory.commitRowStep({
-      kind: 'count',
-      rowIndex: index,
-      prevConfig: config,
-      nextConfig,
-      nextRowKeys: [...stepHistory.rowKeys],
-      focusAfterUndo: { rowKey, rowIndex: index, control },
-      nextEditTarget: { rowKey, rowIndex: index, control },
-    });
+    const nextConfig = patchRow(index, { count });
+    commitEditedRow(index, 'count', control, nextConfig);
     applyUpdate(nextConfig, !/^\d+$/.test(count) || +count > BUILDING_LIMIT ? `count:${index}` : undefined);
   };
 
   const handleCountInput = (index: number, count: string) => {
-    const nextConfig: ProductionConfig = {
-      ...config,
-      rows: config.rows.map((r, i) => (i === index ? { ...r, count } : r)),
-    };
+    const nextConfig = patchRow(index, { count });
     stepHistory.startOrContinueManualCount(index, nextConfig);
     applyUpdate(nextConfig, !/^\d+$/.test(count) || +count > BUILDING_LIMIT ? `count:${index}` : undefined);
   };

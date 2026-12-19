@@ -10,6 +10,19 @@ function StepArrow() {
   return <Icon name="arrow-right" className="ic production-inline-arrow" />;
 }
 
+function StepDiffCell({ before, after, delta, srText }: { before: number; after: number; delta: number; srText: string }) {
+  const tone = delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : '';
+  return (
+    <span className={`production-step-diff-cell num${tone}`}>
+      <span className="sr-only">{srText}</span>
+      <span aria-hidden="true">
+        <span className="nw">{num(before)} <StepArrow /> {num(after)}</span>{' '}
+        <span className="production-step-delta nw">({formatSignedDelta(delta)})</span>
+      </span>
+    </span>
+  );
+}
+
 export function ProductionStepDiffCard({
   diff,
   onUndo,
@@ -89,57 +102,38 @@ export function ProductionStepDiffCard({
                 <span>毛开销 / 分</span>
                 <span>采集村民</span>
               </div>
-              {diff.resources.map((res) => {
-                const spendDeltaText = formatSignedDelta(res.spendDelta);
-                const vilDeltaText = formatSignedDelta(res.villagersDelta);
-                const vilTone = res.villagersDelta > 0 ? ' is-up' : res.villagersDelta < 0 ? ' is-down' : '';
-                const spendTone = res.spendDelta > 0 ? ' is-up' : res.spendDelta < 0 ? ' is-down' : '';
-                return (
-                  <div className="production-step-diff-group" key={res.key} data-testid={`production-diff-${res.key}`}>
-                    <div className="production-step-diff-row">
-                      <span className="production-step-diff-res">
-                        <span className={`production-res-dot res-${res.key.toLowerCase()}`} aria-hidden="true" />
-                        {res.label}
+              {diff.resources.map((res) => (
+                <div className="production-step-diff-group" key={res.key} data-testid={`production-diff-${res.key}`}>
+                  <div className="production-step-diff-row">
+                    <span className="production-step-diff-res">
+                      <span className={`production-res-dot res-${res.key.toLowerCase()}`} aria-hidden="true" />
+                      {res.label}
+                    </span>
+                    <StepDiffCell
+                      before={res.beforeSpend}
+                      after={res.afterSpend}
+                      delta={res.spendDelta}
+                      srText={`毛开销每分钟原 ${num(res.beforeSpend)}，现 ${num(res.afterSpend)}，${describeSignedChange(res.spendDelta)}`}
+                    />
+                    <StepDiffCell
+                      before={res.beforeVillagers}
+                      after={res.afterVillagers}
+                      delta={res.villagersDelta}
+                      srText={`采集村民原 ${num(res.beforeVillagers)} 人，现 ${num(res.afterVillagers)} 人，${describeSignedChange(res.villagersDelta, '人')}`}
+                    />
+                  </div>
+                  {res.hasNetGap && (
+                    <div className="production-step-diff-net" data-testid={`production-diff-net-${res.key}`}>
+                      <span className="sr-only">
+                        {res.label}净缺口原 {num(res.beforeNetGap)}，现 {num(res.afterNetGap)} 每分钟，{describeSignedChange(res.netGapDelta)}
                       </span>
-                      <span className={`production-step-diff-cell num${spendTone}`}>
-                        <span className="sr-only">
-                          毛开销每分钟原 {num(res.beforeSpend)}，现 {num(res.afterSpend)}，{describeSignedChange(res.spendDelta)}
-                        </span>
-                        <span aria-hidden="true">
-                          <span className="nw">
-                            {num(res.beforeSpend)} <StepArrow /> {num(res.afterSpend)}
-                          </span>{' '}
-                          <span className="production-step-delta nw">({spendDeltaText})</span>
-                        </span>
-                      </span>
-                      <span className={`production-step-diff-cell num${vilTone}`}>
-                        <span className="sr-only">
-                          采集村民原 {num(res.beforeVillagers)} 人，现 {num(res.afterVillagers)} 人，{describeSignedChange(res.villagersDelta, '人')}
-                        </span>
-                        <span aria-hidden="true">
-                          <span className="nw">
-                            {num(res.beforeVillagers)} <StepArrow /> {num(res.afterVillagers)}
-                          </span>{' '}
-                          <span className="production-step-delta nw">({vilDeltaText})</span>
-                        </span>
+                      <span aria-hidden="true">
+                        净缺口 <span className="num nw">{num(res.beforeNetGap)} <StepArrow /> {num(res.afterNetGap)} / 分</span>
                       </span>
                     </div>
-                    {res.hasNetGap && (
-                      <div className="production-step-diff-net" data-testid={`production-diff-net-${res.key}`}>
-                        <span className="sr-only">
-                          {res.label}净缺口原 {num(res.beforeNetGap)}，现 {num(res.afterNetGap)} 每分钟，{describeSignedChange(res.netGapDelta)}
-                        </span>
-                        <span aria-hidden="true">
-                          净缺口{' '}
-                          <span className="num nw">
-                            {num(res.beforeNetGap)} <StepArrow /> {num(res.afterNetGap)} / 分
-                          </span>
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                  )}
+                </div>
+              ))}
               {diff.unchangedCount > 0 && <p className="production-step-diff-foot">其余资源不变</p>}
             </div>
           ) : (

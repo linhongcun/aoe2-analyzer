@@ -100,36 +100,17 @@ export function MarketPlanResult({ plan, result, name, onBackToEdit }: { plan: M
                   <tbody>
                     {visibleTrades.map((trade) => (
                       <tr key={`${trade.order}-${trade.lot}`} data-testid="market-trade">
-                        <td data-label="单 / 组">
-                          <span className="num nw">
-                            {trade.order} / {trade.lot}
-                          </span>
-                        </td>
-                        <td data-label="交易">
-                          {directionName(trade.direction)}{' '}
-                          <span className="num nw">
-                            {MARKET_DATA.engine.lot} {RES_ZH[trade.resource]}
-                          </span>
-                        </td>
-                        <td data-label="黄金变化">
-                          <span className="num nw">{marketSigned(trade.gold)} 金</span>
-                        </td>
+                        <td data-label="单 / 组"><span className="num nw">{trade.order} / {trade.lot}</span></td>
+                        <td data-label="交易">{directionName(trade.direction)} <span className="num nw">{MARKET_DATA.engine.lot} {RES_ZH[trade.resource]}</span></td>
+                        <td data-label="黄金变化"><span className="num nw">{marketSigned(trade.gold)} 金</span></td>
                         <td data-label="成交后库存">
                           <span className="market-inventory">
-                            {STOCK_RESOURCES.map((resource) => (
-                              <span key={resource} className="num nw">
-                                {RES_ZH[resource]} {marketNum(trade.stock[resource])}
-                              </span>
-                            ))}
+                            {STOCK_RESOURCES.map((res) => <span key={res} className="num nw">{RES_ZH[res]} {marketNum(trade.stock[res])}</span>)}
                           </span>
                         </td>
                         <td data-label="新基价与买卖价">
                           <span className="num nw">基价 {marketNum(trade.next.base)}</span>
-                          <small>
-                            <span className="num nw">
-                              买 {marketNum(trade.next.buy)} / 卖 {marketNum(trade.next.sell)}
-                            </span>
-                          </small>
+                          <small><span className="num nw">买 {marketNum(trade.next.buy)} / 卖 {marketNum(trade.next.sell)}</span></small>
                         </td>
                       </tr>
                     ))}
@@ -137,15 +118,9 @@ export function MarketPlanResult({ plan, result, name, onBackToEdit }: { plan: M
                 </table>
                 {pageCount > 1 && (
                   <nav className="market-pagination" aria-label="交易明细分页">
-                    <button className="btn" type="button" disabled={page === 0} onClick={() => changePage(page - 1)}>
-                      上一页
-                    </button>
-                    <span className="num nw">
-                      {page + 1} / {pageCount} 页
-                    </span>
-                    <button className="btn" type="button" disabled={page >= pageCount - 1} onClick={() => changePage(page + 1)}>
-                      下一页
-                    </button>
+                    <button className="btn" type="button" disabled={page === 0} onClick={() => changePage(page - 1)}>上一页</button>
+                    <span className="num nw">{page + 1} / {pageCount} 页</span>
+                    <button className="btn" type="button" disabled={page >= pageCount - 1} onClick={() => changePage(page + 1)}>下一页</button>
                   </nav>
                 )}
               </>

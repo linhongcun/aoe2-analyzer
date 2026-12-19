@@ -29,34 +29,23 @@ export function SimUncalculableCard({ state, onSwitchSuggestedCiv, onRestoreDefa
     );
   }
 
-  if (state.mode === 'not-found') {
-    return (
-      <section className="simw-error-card is-bad ds-stack-md" role="alert" aria-labelledby="simw-notfound-title" data-t="simw-not-found">
-        <h2 id="simw-notfound-title">找不到这个单位</h2>
-        <p>链接里的单位不在当前版本的数据中，所以没有可以模拟的属性。可以在上方重新选择单位，或回到默认示例。</p>
-        <div className="simw-error-actions ds-row-wrap">
-          <button type="button" className="simw-primary-btn ds-center" onClick={onRestoreDefault}>
-            回到默认示例（骑士 · 法兰克）
-          </button>
-          <Link className="simw-secondary-link" to="/units">
-            浏览全部单位
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
+  const isNotFound = state.mode === 'not-found';
   return (
-    <section className="simw-error-card is-bad ds-stack-md" role="alert" aria-labelledby="simw-invalid-title" data-t="simw-invalid-data">
-      <h2 id="simw-invalid-title">该单位资料异常</h2>
-      <p>本单位攻击或护甲类别资料异常，已停用模拟器；不会用清理后的零值代替原始数据。</p>
+    <section
+      className="simw-error-card is-bad ds-stack-md"
+      role="alert"
+      aria-labelledby={isNotFound ? 'simw-notfound-title' : 'simw-invalid-title'}
+      data-t={isNotFound ? 'simw-not-found' : 'simw-invalid-data'}
+    >
+      <h2 id={isNotFound ? 'simw-notfound-title' : 'simw-invalid-title'}>{isNotFound ? '找不到这个单位' : '该单位资料异常'}</h2>
+      <p>
+        {isNotFound
+          ? '链接里的单位不在当前版本的数据中，所以没有可以模拟的属性。可以在上方重新选择单位，或回到默认示例。'
+          : '本单位攻击或护甲类别资料异常，已停用模拟器；不会用清理后的零值代替原始数据。'}
+      </p>
       <div className="simw-error-actions ds-row-wrap">
-        <button type="button" className="simw-primary-btn ds-center" onClick={onRestoreDefault}>
-          回到默认示例（骑士 · 法兰克）
-        </button>
-        <Link className="simw-secondary-link" to="/units">
-          浏览全部单位
-        </Link>
+        <button type="button" className="simw-primary-btn ds-center" onClick={onRestoreDefault}>回到默认示例（骑士 · 法兰克）</button>
+        <Link className="simw-secondary-link" to="/units">浏览全部单位</Link>
       </div>
     </section>
   );

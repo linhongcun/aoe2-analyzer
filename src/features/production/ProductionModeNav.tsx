@@ -1,8 +1,10 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { sectionOf } from '../../shared/nav/sections';
 import { Icon } from '../../shared/ui/Icon';
 import { Breadcrumbs, BreadcrumbsRow } from '../../shared/ui/layout';
+import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
+import { Loading } from '../../shared/ui/widgets';
 import { productionMode, PRODUCTION_MODE_LABELS, selectedProductionMode, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 import { legacyHrefFromTotal, trainTotalHrefFrom } from './trainTotalCodec';
 import { armyContextQuery } from './armyCostCodec';
@@ -168,6 +170,42 @@ export function ProductionModeNav({
       {item('compare', compareTo)}
       {item('army', armyTo)}
     </nav>
+  );
+}
+
+export function ProductionLoadPane({
+  className = 'pane train-compare-page',
+  testId,
+  title,
+  error,
+  errorText,
+  loadingText,
+  beforeBody,
+}: {
+  className?: string;
+  testId?: string;
+  title: string;
+  error: boolean;
+  errorText: string;
+  loadingText: string;
+  beforeBody?: ReactNode;
+}) {
+  return (
+    <section className={className} data-testid={testId}>
+      <ToolPageHeader className="prod-head" title={title} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
+      {beforeBody}
+      {error ? (
+        <div role="alert">
+          <p>{errorText}</p>
+          <button className="btn" type="button" onClick={() => window.location.reload()}>刷新重试</button>
+        </div>
+      ) : (
+        <>
+          <Loading />
+          <p className="note" role="status">{loadingText}</p>
+        </>
+      )}
+    </section>
   );
 }
 

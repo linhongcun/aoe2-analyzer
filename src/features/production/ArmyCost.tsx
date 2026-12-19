@@ -27,7 +27,7 @@ import { ARMY_COST_EXAMPLE_CONFIG, ARMY_COST_EXAMPLE_PROMPT, canShowArmyCostExam
 import { readProductionDrafts, saveArmyCostDraft } from './productionDrafts';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { buildProductionTargets } from './productionTargets';
-import './armyCost.css';
+import './productionModes.css';
 
 export default function ArmyCost({ context, loadingError }: { context: ProductionContext | null; loadingError: boolean }) {
   const location = useLocation();

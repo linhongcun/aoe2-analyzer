@@ -14,7 +14,7 @@ import {
 } from '../../domain/productionSupplyTypes';
 import type { GatherRes } from '../../domain/realCost';
 import { RES_ZH } from '../../domain/ratings';
-import { QtyStepper } from './QtyStepper';
+import { SupplyStepperField } from './ProductionResources';
 import { SUPPLY_COUNT_ERRORS } from './productionSupplyCopy';
 
 interface ExtraCardProps {
@@ -27,15 +27,6 @@ interface ExtraCardProps {
   syncedTechs: ReadonlySet<number>;
   patchCiv: (part: Partial<ProductionCivSupplyConfig>) => void;
   onToggleCivTech?: (id: number, checked: boolean) => void;
-}
-
-function CivFieldError({ id, children }: { id: string; children: string }) {
-  return (
-    <p className="production-field-error supply-field-error ds-row" id={id}>
-      <Icon name="triangle-alert" />
-      <span>{children}</span>
-    </p>
-  );
 }
 
 export function GeorgianChurchAuraCard({ ctx, config, supply, mode, patchCiv }: Pick<ExtraCardProps, 'ctx' | 'config' | 'supply' | 'mode' | 'patchCiv'>) {
@@ -133,40 +124,28 @@ export function GurjaraMillCard({
         </span>
       </div>
       <div className="supply-grid-2 ds-grid-2">
-        <div className="production-field">
-          <label htmlFor="production-supply-mill-sheep">
-            绵羊类（<span className="num nw">{sheepFood} 食/只</span> · <span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）
-          </label>
-          <QtyStepper
-            id="production-supply-mill-sheep"
-            value={sheepRaw}
-            bounds={{ min: 0, max: SUPPLY_LIVESTOCK_MAX }}
-            inputLabel="绵羊类数量"
-            decrementLabel="绵羊类数量减 1"
-            incrementLabel="绵羊类数量加 1"
-            invalid={sheepInvalid}
-            describedBy={sheepInvalid ? 'production-supply-mill-sheep-error' : undefined}
-            onChange={(millSheep) => patchCiv({ millSheep })}
-          />
-          {sheepInvalid && <CivFieldError id="production-supply-mill-sheep-error">{SUPPLY_COUNT_ERRORS.millSheep}</CivFieldError>}
-        </div>
-        <div className="production-field">
-          <label htmlFor="production-supply-mill-cows">
-            牛类（<span className="num nw">{cowFood} 食/只</span> · <span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）
-          </label>
-          <QtyStepper
-            id="production-supply-mill-cows"
-            value={cowsRaw}
-            bounds={{ min: 0, max: SUPPLY_LIVESTOCK_MAX }}
-            inputLabel="牛类数量"
-            decrementLabel="牛类数量减 1"
-            incrementLabel="牛类数量加 1"
-            invalid={cowsInvalid}
-            describedBy={cowsInvalid ? 'production-supply-mill-cows-error' : undefined}
-            onChange={(millCows) => patchCiv({ millCows })}
-          />
-          {cowsInvalid && <CivFieldError id="production-supply-mill-cows-error">{SUPPLY_COUNT_ERRORS.millCows}</CivFieldError>}
-        </div>
+        <SupplyStepperField
+          id="production-supply-mill-sheep"
+          label={<>绵羊类（<span className="num nw">{sheepFood} 食/只</span> · <span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）</>}
+          value={sheepRaw}
+          max={SUPPLY_LIVESTOCK_MAX}
+          inputLabel="绵羊类数量"
+          unitName="绵羊类数量"
+          invalid={sheepInvalid}
+          errorText={SUPPLY_COUNT_ERRORS.millSheep}
+          onChange={(millSheep) => patchCiv({ millSheep })}
+        />
+        <SupplyStepperField
+          id="production-supply-mill-cows"
+          label={<>牛类（<span className="num nw">{cowFood} 食/只</span> · <span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）</>}
+          value={cowsRaw}
+          max={SUPPLY_LIVESTOCK_MAX}
+          inputLabel="牛类数量"
+          unitName="牛类数量"
+          invalid={cowsInvalid}
+          errorText={SUPPLY_COUNT_ERRORS.millCows}
+          onChange={(millCows) => patchCiv({ millCows })}
+        />
       </div>
       {!anyInvalid && mill.totalCount > mill.capacityPerMill && (
         <p className="supply-civ-banner is-warn" data-testid="supply-gurjara-cap-hint">
@@ -226,23 +205,17 @@ export function WeiTuntianCard({ ctx, config, supply, selected, fieldErrors, mod
       </label>
       {checked && (
         <div className="supply-grid-2 ds-grid-2">
-          <div className="production-field">
-            <label htmlFor="production-supply-tuntian-soldiers">
-              场上合资格陆军存量（<span className="num nw">0–{SUPPLY_TUNTIAN_MAX}</span>）
-            </label>
-            <QtyStepper
-              id="production-supply-tuntian-soldiers"
-              value={soldiersRaw}
-              bounds={{ min: 0, max: SUPPLY_TUNTIAN_MAX }}
-              inputLabel="场上合资格陆军存量"
-              decrementLabel="合资格陆军存量减 1"
-              incrementLabel="合资格陆军存量加 1"
-              invalid={soldiersInvalid}
-              describedBy={soldiersInvalid ? 'production-supply-tuntian-soldiers-error' : undefined}
-              onChange={(tuntianSoldiers) => patchCiv({ tuntianSoldiers })}
-            />
-            {soldiersInvalid && <CivFieldError id="production-supply-tuntian-soldiers-error">{SUPPLY_COUNT_ERRORS.tuntianSoldiers}</CivFieldError>}
-          </div>
+          <SupplyStepperField
+            id="production-supply-tuntian-soldiers"
+            label={<>场上合资格陆军存量（<span className="num nw">0–{SUPPLY_TUNTIAN_MAX}</span>）</>}
+            value={soldiersRaw}
+            max={SUPPLY_TUNTIAN_MAX}
+            inputLabel="场上合资格陆军存量"
+            unitName="合资格陆军存量"
+            invalid={soldiersInvalid}
+            errorText={SUPPLY_COUNT_ERRORS.tuntianSoldiers}
+            onChange={(tuntianSoldiers) => patchCiv({ tuntianSoldiers })}
+          />
           <div className="supply-civ-note-box ds-subcard">
             <strong>合资格与人口口径</strong>
             <p className="note">仅限步兵、弓手、骑兵等常规陆军（不含攻城武器、战船、僧侣、英雄与村民）。</p>

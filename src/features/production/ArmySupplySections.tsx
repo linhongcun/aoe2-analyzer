@@ -1,11 +1,10 @@
 import { useRef } from 'react';
 import type { ArmySupplyRow, ArmySupplySettings, projectArmySupply } from '../../domain/armySupply';
-import { PRODUCTION_RES, type ProductionContext, type ProductionLine } from '../../domain/production';
-import { RES_ZH } from '../../domain/ratings';
-import { CostView, RK, StatIcon, UnitIcon } from '../../shared/ui/art';
+import type { ProductionContext, ProductionLine } from '../../domain/production';
+import { UnitIcon } from '../../shared/ui/art';
 import { PairHintLine } from '../../shared/ui/PairTrainingHint';
 import { SUPPLY_COUNT_INPUT_LIMIT } from './armySupplyCodec';
-import { formatProductionNumber as num } from './ProductionResources';
+import { formatProductionNumber as num, ProductionLineMetrics } from './ProductionResources';
 
 export type SupplyProjection = ReturnType<typeof projectArmySupply>;
 
@@ -119,7 +118,6 @@ export function SupplyRow({
   const label = `第 ${index + 1} 行`,
     id = `army-supply-row-${index}`;
   const sourceCount = /^\d+$/.test(original.qty) && Number(original.qty) >= 1 && Number(original.qty) <= 1000 ? Number(original.qty) : null;
-  const spendEntries = line ? PRODUCTION_RES.map((key) => ({ key, value: line.spend[key] })).filter((item) => item.value > 0) : [];
   return (
     <article className="production-row supply-row" aria-labelledby={id + '-title'} data-testid="army-supply-row">
       <div className="supply-unit">
@@ -204,46 +202,7 @@ export function SupplyRow({
         {issue ?? '本行生产条件已确认。'}
       </p>
       {line && (
-        <div className="production-line-metrics supply-line-metrics">
-          <div className="production-metric-cell">
-            <span className="production-metric-label">{line.trainCount > 1 ? '每对造价' : '单个造价'}</span>
-            <span className="production-metric-val">
-              <CostView c={line.cost} />
-            </span>
-          </div>
-          <div className="production-metric-cell">
-            <span className="production-metric-label">实际训练</span>
-            <b className="production-metric-val num nw">
-              {num(line.seconds)} 秒 / {line.trainCount > 1 ? '对' : '个'}
-            </b>
-          </div>
-          <div className={`production-metric-cell${line.count > 0 ? ' is-output' : ''}`}>
-            <span className="production-metric-label">产量</span>
-            <strong className="production-metric-val num nw" data-testid="army-supply-rate">
-              {num(line.perMinute)} 名 / 分钟
-            </strong>
-          </div>
-          <div className={`production-metric-cell${spendEntries.length > 0 ? ' is-spend' : ''}`}>
-            <span className="production-metric-label">每分钟开销</span>
-            <span className="production-metric-val production-spend-list">
-              {spendEntries.length > 0 ? (
-                spendEntries.map(({ key, value }) => {
-                  const iconKey = RK[key];
-                  return (
-                    <span key={key} className="production-spend-item num nw">
-                      {iconKey && <StatIcon k={iconKey} t={RES_ZH[key]} />}
-                      <span>
-                        {num(value)} {RES_ZH[key]}
-                      </span>
-                    </span>
-                  );
-                })
-              ) : (
-                <span className="num nw">0</span>
-              )}
-            </span>
-          </div>
-        </div>
+        <ProductionLineMetrics line={line} className="production-line-metrics supply-line-metrics" outputUnit="名" outputTestId="army-supply-rate" outputAsStrong />
       )}
       {line && line.trainCount > 1 && (
         <PairHintLine dataT="army-supply-pair-hint">
