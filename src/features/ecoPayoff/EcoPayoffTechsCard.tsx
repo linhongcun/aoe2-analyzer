@@ -31,7 +31,7 @@ export function EcoPayoffTechsCard({
   onToggleTech,
 }: EcoPayoffTechsCardProps) {
   return (
-    <section className="eco-card ds-panel eco-techs-card">
+    <section className="eco-card ds-card-lg eco-techs-card">
       <details className="eco-techs-details" open={open}>
         <summary
           id="eco-techs-summary"
@@ -41,34 +41,22 @@ export function EcoPayoffTechsCard({
           }}
         >
           <span className="eco-step-head">
-            <span className="eco-step-num num" aria-hidden="true">
-              3
-            </span>
+            <span className="ds-step-badge" aria-hidden="true">3</span>
             <span className="eco-summary-title">已研究科技</span>
           </span>
-          <span className="eco-summary-right">
-            <span className="eco-selected-count num nw">已选 {result.known.size} 项</span>
+          <span className="eco-summary-right ds-inline ds-muted-sm">
+            <span className="num nw">已选 {result.known.size} 项</span>
             <Icon name={open ? 'chevron-up' : 'chevron-down'} />
           </span>
         </summary>
         <div className="eco-techs-body">
           <p className="note">前置科技需手动勾选。独轮推车与手推车只作已有条件，不计其费用和城镇中心占用。</p>
           <div className="eco-techs-toolbar ds-wrap">
-            <button
-              type="button"
-              className="btn"
-              disabled={config.known.length === 0}
-              onClick={onClearManual}
-            >
+            <button type="button" className="btn ds-touch-y" disabled={config.known.length === 0} onClick={onClearManual}>
               清空手动选择
             </button>
             {hasInvalidKnown && (
-              <button
-                type="button"
-                id="eco-clear-invalid-known"
-                className="btn"
-                onClick={onClearInvalid}
-              >
+              <button type="button" id="eco-clear-invalid-known" className="btn ds-touch-y" onClick={onClearInvalid}>
                 清除不可用的已有科技
               </button>
             )}
@@ -87,8 +75,8 @@ export function EcoPayoffTechsCard({
                     const isFree = result.free.has(t.id);
                     return (
                       <div className="eco-check-item" key={t.id}>
-                        <div className="eco-check-row">
-                          <label className="eco-check ds-row">
+                        <div className="ds-row-wrap">
+                          <label className="eco-check ds-row ds-touch-y">
                             <input
                               id={`eco-known-${t.id}`}
                               type="checkbox"
@@ -102,10 +90,8 @@ export function EcoPayoffTechsCard({
                             <TechIcon t={t} />
                             <span className="eco-check-name">{t.zh}</span>
                           </label>
-                          {isPayoffCivTechId(t.id) && (
-                            <span className="eco-tech-badge">{t.bz.replace(/\n/g, '')}独特科技</span>
-                          )}
-                          {isFree && <span className="eco-free-tag">自动免费</span>}
+                          {isPayoffCivTechId(t.id) && <span className="ds-muted-xs">{t.bz.replace(/\n/g, '')}独特科技</span>}
+                          {isFree && <span className="ds-pill ds-tone-good eco-free-tag">自动免费</span>}
                         </div>
                         {isMissingPre && (
                           <span id={hintId} className="eco-field-error ds-row-sm">

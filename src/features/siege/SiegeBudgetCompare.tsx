@@ -18,8 +18,8 @@ import { UnitIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
 import { useMediaQuery } from '../../shared/ui/ToolShell';
 import { NARROW_PREVIEW_COUNT, SiegeBudgetNarrowCards } from './SiegeBudgetNarrowCards';
-import { PrereqBlock, SiegeBudgetSecondaryZones } from './SiegeBudgetZones';
-import { formatBudgetNumber, formatSiegeRealSeconds, formatSiegeSeconds, siegeBarPercent, siegeTimeDelta } from './siegeDisplay';
+import { BudgetCostSummary, BudgetSchemeBody, PrereqBlock, SiegeBudgetSecondaryZones } from './SiegeBudgetZones';
+import { formatSiegeRealSeconds, formatSiegeSeconds, siegeBarPercent, siegeTimeDelta } from './siegeDisplay';
 import './siegeBudgetCompare.css';
 
 const sameIds = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -147,11 +147,11 @@ export function SiegeBudgetCompare({
     setAppliedAnnouncement(`已更换单位、数量、文明、攻方时代和科技，载入 ${row.count} ${row.counter}${row.unitZh}（${repCivText}）。`);
   };
 
-  const clearFilters = () => {
-    setCastleFreeOnly(false);
-    setOnlyCurrentCiv(false);
+  const applyFilter = (fn: () => void) => {
+    fn();
     onFilterChange?.();
   };
+  const clearFilters = () => applyFilter(() => { setCastleFreeOnly(false); setOnlyCurrentCiv(false); });
 
   const pillHp = compare?.status === 'ok' ? (compare.targetHp ?? targetHpFallback) : targetHpFallback;
   const pillExtra: ReactNode[] = [
@@ -234,61 +234,23 @@ export function SiegeBudgetCompare({
               { value: 'imperial', age: 4, label: <>帝王主力（<span className="num nw">6 线</span>）</>, ariaLabel: '帝王主力（6 线）' },
               { value: 'castle', age: 3, label: '城堡时代', ariaLabel: '城堡时代' },
             ]}
-            onChange={(v) => {
-              setEraView(v as SiegeBudgetEraView);
-              onFilterChange?.();
-            }}
+            onChange={(v) => applyFilter(() => setEraView(v as SiegeBudgetEraView))}
           />
           <div className="sbg-seg ds-row-wrap" role="group" aria-label="攻方科技预设" data-testid="sbg-tech-preset">
-            <button
-              type="button"
-              aria-pressed={techPreset === 'full'}
-              onClick={() => {
-                setTechPreset('full');
-                onFilterChange?.();
-              }}
-            >
-              满可用攻方科技
-            </button>
-            <button
-              type="button"
-              aria-pressed={techPreset === 'none'}
-              onClick={() => {
-                setTechPreset('none');
-                onFilterChange?.();
-              }}
-            >
-              无攻方科技
-            </button>
+            {([['full', '满可用攻方科技'], ['none', '无攻方科技']] as const).map(([val, label]) => (
+              <button key={val} type="button" aria-pressed={techPreset === val} onClick={() => applyFilter(() => setTechPreset(val))}>{label}</button>
+            ))}
           </div>
           <div className="sbg-filter-chips ds-row-wrap">
-            <button
-              type="button"
-              className="sbg-chip-toggle"
-              data-testid="sbg-castle-free"
-              aria-pressed={castleFreeOnly}
-              onClick={() => {
-                setCastleFreeOnly((v) => !v);
-                onFilterChange?.();
-              }}
-            >
-              <Icon name="filter" />
-              <span>仅免城堡</span>
+            <button type="button" className="sbg-chip-toggle" data-testid="sbg-castle-free" aria-pressed={castleFreeOnly} onClick={() => applyFilter(() => setCastleFreeOnly((v) => !v))}>
+              <Icon name="filter" /><span>仅免城堡</span>
             </button>
             <button
-              type="button"
-              className="sbg-chip-toggle"
-              data-testid="sbg-only-civ"
-              disabled={!config.civ}
-              aria-pressed={effectiveOnlyCiv}
+              type="button" className="sbg-chip-toggle" data-testid="sbg-only-civ" disabled={!config.civ} aria-pressed={effectiveOnlyCiv}
               title={!config.civ ? '先在上方选定攻方文明后可开启' : undefined}
-              onClick={() => {
-                setOnlyCurrentCiv((v) => !v);
-                onFilterChange?.();
-              }}
+              onClick={() => applyFilter(() => setOnlyCurrentCiv((v) => !v))}
             >
-              <Icon name="filter" />
-              <span>{config.civ ? `仅看${currentCivZh}` : '仅看当前攻方文明'}</span>
+              <Icon name="filter" /><span>{config.civ ? `仅看${currentCivZh}` : '仅看当前攻方文明'}</span>
             </button>
             {!config.civ && <span className="siege-note sbg-only-civ-hint">先在上方选定攻方文明后可开启</span>}
           </div>
@@ -363,28 +325,11 @@ export function SiegeBudgetCompare({
                           <td className="sbg-td-scheme">
                             <button type="button" className="sbg-row-btn" onClick={() => handleApply(row)}>
                               {u && <UnitIcon u={u} />}
-                              <span className="sbg-scheme-body ds-stack-md">
-                                <span className="sbg-scheme-title ds-row-wrap">
-                                  <span className="nw">{row.unitZh}</span>
-                                  <span className="sbg-civ-badge nw">{row.schemeLabel}</span>
-                                  {active && <span className="sbg-active-badge nw">当前配置</span>}
-                                </span>
-                                <span className="sbg-sub">{row.techNames.length ? row.techNames.join('、') : '无攻方科技'}</span>
-                              </span>
+                              <BudgetSchemeBody row={row} showActiveBadge={active} />
                             </button>
                           </td>
                           <td className="sbg-td-budget">
-                            <span className="sbg-main-val nw">
-                              <span className="num nw">{formatBudgetNumber(row.unitTotal)} 资</span> × <span className="num nw">{row.count} {row.counter}</span>
-                            </span>
-                            <span className="sbg-sub">
-                              实花 <span className="num nw">{formatBudgetNumber(row.spent)}</span> · 余 <span className="num nw">{formatBudgetNumber(row.remain)}</span>
-                            </span>
-                            {row.cappedByMaxCount && (
-                              <span className="sbg-cap-tag nw">
-                                受主面板上限 <span className="num nw">{SIEGE_MAX_COUNT}</span> 约束
-                              </span>
-                            )}
+                            <BudgetCostSummary row={row} />
                           </td>
                           <td className="sbg-td-hits">
                             <span className="num nw">{row.hits} 轮</span>

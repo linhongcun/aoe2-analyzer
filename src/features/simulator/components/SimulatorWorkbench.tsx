@@ -43,8 +43,6 @@ import { buildSelectedTechReceipt, buildSimTechGroups } from './simWorkbenchTech
 import { buildSimulatorDuelHref, explainUrlAdjustments, formatActiveTransitionNotice } from './simWorkbenchUrlAudit';
 import { useSimReturnFocus } from './useSimReturnFocus';
 import './simWorkbench.css';
-import './simWorkbenchTech.css';
-import './simWorkbenchLive.css';
 import './simWorkbenchResults.css';
 
 interface NoticeBinding {
@@ -419,65 +417,32 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
               {configCard}
               {noticeBanner}
               <SimTechColumn
-                state={state}
-                groupsModel={readyView.groupsModel}
-                teamBonuses={readyView.teamBonuses}
-                onToggleTech={handleToggleTech}
-                onChangeRelics={handleChangeRelics}
-                onBeforeDetailLink={handleBeforeDetailLink}
+                state={state} groupsModel={readyView.groupsModel} teamBonuses={readyView.teamBonuses}
+                onToggleTech={handleToggleTech} onChangeRelics={handleChangeRelics} onBeforeDetailLink={handleBeforeDetailLink}
                 summaryBar={
                   <SimLiveSummaryBar
-                    unit={state.resolved.unit}
-                    civ={state.civ}
-                    age={state.age}
-                    base={readyView.base}
-                    cur={readyView.cur}
-                    selectedCount={state.sel.size}
-                    summary={readyView.researchSummary}
-                    stepDiff={stepDiff}
-                    onJumpResult={handleJumpResult}
-                    onJumpTarget={handleJumpTarget}
+                    unit={state.resolved.unit} civ={state.civ} age={state.age} base={readyView.base} cur={readyView.cur}
+                    selectedCount={state.sel.size} summary={readyView.researchSummary} stepDiff={stepDiff}
+                    onJumpResult={handleJumpResult} onJumpTarget={handleJumpTarget}
                   />
                 }
               />
             </div>
 
             <SimLiveCard
-              unit={state.resolved.unit}
-              civ={state.civ}
-              age={state.age}
-              base={readyView.base}
-              cur={readyView.cur}
-              dps={readyView.dps}
-              selectedCount={state.sel.size}
-              summary={readyView.researchSummary}
-              effectiveCost={readyView.effectiveCost}
-              stepDiff={stepDiff}
-              onJumpResult={handleJumpResult}
-              onJumpTarget={handleJumpTarget}
+              unit={state.resolved.unit} civ={state.civ} age={state.age} base={readyView.base} cur={readyView.cur} dps={readyView.dps}
+              selectedCount={state.sel.size} summary={readyView.researchSummary} effectiveCost={readyView.effectiveCost}
+              stepDiff={stepDiff} onJumpResult={handleJumpResult} onJumpTarget={handleJumpTarget}
             />
           </div>
 
           <SimResultColumn
-            state={state}
-            base={readyView.base}
-            cur={readyView.cur}
-            dps={readyView.dps}
-            cmpStats={readyView.cmpStats}
-            cmpDps={readyView.cmpDps}
-            cmpRelic={readyView.cmpRelic}
-            effectiveCost={readyView.effectiveCost}
-            researchSummary={readyView.researchSummary}
-            selectedReceipt={readyView.selectedReceipt}
-            civNotes={readyView.civNotes}
-            teamBonuses={readyView.teamBonuses}
-            stepDiff={stepDiff}
-            duelExport={readyView.duelExport}
-            highlightTargetId={highlightTargetId}
-            resultHeadingRef={resultHeadingRef}
-            onJumpTarget={handleJumpTarget}
-            onReturnToSelection={handleReturnToSelection}
-            onBeforeDetailLink={handleBeforeDetailLink}
+            state={state} base={readyView.base} cur={readyView.cur} dps={readyView.dps}
+            cmpStats={readyView.cmpStats} cmpDps={readyView.cmpDps} cmpRelic={readyView.cmpRelic}
+            effectiveCost={readyView.effectiveCost} researchSummary={readyView.researchSummary} selectedReceipt={readyView.selectedReceipt}
+            civNotes={readyView.civNotes} teamBonuses={readyView.teamBonuses} stepDiff={stepDiff} duelExport={readyView.duelExport}
+            highlightTargetId={highlightTargetId} resultHeadingRef={resultHeadingRef}
+            onJumpTarget={handleJumpTarget} onReturnToSelection={handleReturnToSelection} onBeforeDetailLink={handleBeforeDetailLink}
           />
         </>
       ) : state.mode !== 'ready' ? (

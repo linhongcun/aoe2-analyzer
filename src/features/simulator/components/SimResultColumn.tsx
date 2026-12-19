@@ -64,6 +64,19 @@ function formatDpsDelta(dps: UnitPortraitDpsView): { text: string; tone: 'up' | 
   return { text: `${diff > 0 ? '+' : MINUS}${Math.abs(diff).toFixed(2)}`, tone: diff > 0 ? 'up' : 'dn' };
 }
 
+type SpecialRow = {
+  id: string;
+  dataT: string;
+  label: string;
+  baseVal: string | null;
+  deltaText: string;
+  deltaClass?: string;
+  curVal: string | null;
+  cmpVal?: string | null;
+  numeric?: boolean;
+  rowClass?: string;
+};
+
 /** Full result section below the split workspace. */
 export function SimResultColumn({
   state,
@@ -110,6 +123,58 @@ export function SimResultColumn({
   const regenDelta = sRegen - bRegen;
   const fmtRegenNum = (v: number) => String(Number(v.toFixed(1)));
   const dpsDelta = formatDpsDelta(dps);
+  const accExtras: SpecialRow[] = [
+    ...(showIgnoreArmor
+      ? [{
+          id: 'sim-row-ignore-armor', dataT: 'sim-ignore-armor', label: '无视护甲', numeric: false,
+          baseVal: hasIgnoreArmor(base.ca) ? '是' : '否',
+          deltaText: hasIgnoreArmor(cur.ca) !== hasIgnoreArmor(base.ca) ? (hasIgnoreArmor(cur.ca) ? '新增' : '移除') : '—',
+          curVal: hasIgnoreArmor(cur.ca) ? '是' : '否',
+          cmpVal: cmpStats ? (hasIgnoreArmor(cmpStats.ca) ? '是' : '否') : undefined,
+        }]
+      : []),
+    ...(showBdr
+      ? [{
+          id: 'sim-row-bdr', dataT: 'sim-bdr', label: '额外伤害减免',
+          baseVal: formatBdrSigned(bBdr),
+          deltaText: Math.abs(bdrDelta) > 1e-9 ? (bdrDelta > 0 ? `${MINUS}${formatBdrPercent(bdrDelta)}` : `+${formatBdrPercent(-bdrDelta)}`) : '—',
+          deltaClass: Math.abs(bdrDelta) > 1e-9 ? (bdrDelta > 0 ? 'up' : 'dn') : 'simw-flat',
+          curVal: formatBdrSigned(sBdr),
+          cmpVal: cmpStats ? formatBdrSigned(cBdr) : undefined,
+        }]
+      : []),
+    ...(showRegen
+      ? [{
+          id: 'sim-row-regen', dataT: 'sim-regen', label: '生命回复',
+          baseVal: `${fmtRegenNum(bRegen)} HP/分`,
+          deltaText: Math.abs(regenDelta) > 1e-9 ? `${regenDelta > 0 ? '+' : MINUS}${fmtRegenNum(Math.abs(regenDelta))}` : '—',
+          deltaClass: Math.abs(regenDelta) > 1e-9 ? (regenDelta > 0 ? 'up' : 'dn') : 'simw-flat',
+          curVal: `${fmtRegenNum(sRegen)} HP/分`,
+          cmpVal: cmpStats ? `${fmtRegenNum(cRegen)} HP/分` : undefined,
+        }]
+      : []),
+  ];
+  const dpsRow: SpecialRow = {
+    id: 'sim-row-dps', dataT: 'sim-row-dps', label: '裸 DPS', rowClass: 'simw-dps-row',
+    baseVal: dps.applicable ? dps.baseText : '不适用',
+    deltaText: dpsDelta.text,
+    deltaClass: dpsDelta.tone === 'up' ? 'up' : dpsDelta.tone === 'dn' ? 'dn' : 'simw-flat',
+    curVal: dps.applicable ? dps.valueText : '不适用',
+    cmpVal: cmpStats ? (cmpDps?.applicable ? cmpDps.valueText : '不适用') : undefined,
+  };
+  const renderSpecialRow = (r: SpecialRow) => {
+    const cell = r.numeric === false ? 'nw' : 'num nw';
+    const cls = [r.rowClass, highlightTargetId === r.id ? 'is-flash-target' : ''].filter(Boolean).join(' ') || undefined;
+    return (
+      <tr key={r.id} id={r.id} tabIndex={-1} data-t={r.dataT} className={cls}>
+        <td>{r.label}</td>
+        <td className={cell}>{r.baseVal}</td>
+        <td className={r.deltaClass ? `${cell} ${r.deltaClass}` : cell}>{r.deltaText}</td>
+        <td className={cell}><b>{r.curVal}</b></td>
+        {r.cmpVal !== undefined && <td className={cell}>{r.cmpVal}</td>}
+      </tr>
+    );
+  };
 
   return (
     <section id="sim-full-result" className="simw-full-result" aria-labelledby="sim-result-heading" data-t="simw-full-result">
@@ -217,75 +282,11 @@ export function SimResultColumn({
                       </td>
                       {cmpStats && <td className="num nw">{fmtStat(k, cmpStats[k])}</td>}
                     </tr>
-                    {k === 'acc' && (
-                      <>
-                        {showIgnoreArmor && (
-                          <tr
-                            id="sim-row-ignore-armor"
-                            tabIndex={-1}
-                            data-t="sim-ignore-armor"
-                            className={highlightTargetId === 'sim-row-ignore-armor' ? 'is-flash-target' : undefined}
-                          >
-                            <td>无视护甲</td>
-                            <td className="nw">{hasIgnoreArmor(base.ca) ? '是' : '否'}</td>
-                            <td className="nw">{hasIgnoreArmor(cur.ca) !== hasIgnoreArmor(base.ca) ? (hasIgnoreArmor(cur.ca) ? '新增' : '移除') : '—'}</td>
-                            <td className="nw">
-                              <b>{hasIgnoreArmor(cur.ca) ? '是' : '否'}</b>
-                            </td>
-                            {cmpStats && <td className="nw">{hasIgnoreArmor(cmpStats.ca) ? '是' : '否'}</td>}
-                          </tr>
-                        )}
-                        {showBdr && (
-                          <tr id="sim-row-bdr" tabIndex={-1} data-t="sim-bdr" className={highlightTargetId === 'sim-row-bdr' ? 'is-flash-target' : undefined}>
-                            <td>额外伤害减免</td>
-                            <td className="num nw">{formatBdrSigned(bBdr)}</td>
-                            <td className={`num nw${Math.abs(bdrDelta) > 1e-9 ? (bdrDelta > 0 ? ' up' : ' dn') : ' simw-flat'}`}>
-                              {Math.abs(bdrDelta) > 1e-9 ? (bdrDelta > 0 ? `${MINUS}${formatBdrPercent(bdrDelta)}` : `+${formatBdrPercent(-bdrDelta)}`) : '—'}
-                            </td>
-                            <td className="num nw">
-                              <b>{formatBdrSigned(sBdr)}</b>
-                            </td>
-                            {cmpStats && <td className="num nw">{formatBdrSigned(cBdr)}</td>}
-                          </tr>
-                        )}
-                        {showRegen && (
-                          <tr
-                            id="sim-row-regen"
-                            tabIndex={-1}
-                            data-t="sim-regen"
-                            className={highlightTargetId === 'sim-row-regen' ? 'is-flash-target' : undefined}
-                          >
-                            <td>生命回复</td>
-                            <td className="num nw">{fmtRegenNum(bRegen)} HP/分</td>
-                            <td className={`num nw${Math.abs(regenDelta) > 1e-9 ? (regenDelta > 0 ? ' up' : ' dn') : ' simw-flat'}`}>
-                              {Math.abs(regenDelta) > 1e-9 ? `${regenDelta > 0 ? '+' : MINUS}${fmtRegenNum(Math.abs(regenDelta))}` : '—'}
-                            </td>
-                            <td className="num nw">
-                              <b>{fmtRegenNum(sRegen)} HP/分</b>
-                            </td>
-                            {cmpStats && <td className="num nw">{fmtRegenNum(cRegen)} HP/分</td>}
-                          </tr>
-                        )}
-                      </>
-                    )}
+                    {k === 'acc' && accExtras.map(renderSpecialRow)}
                   </Fragment>
                 );
               })}
-
-              <tr
-                id="sim-row-dps"
-                tabIndex={-1}
-                data-t="sim-row-dps"
-                className={highlightTargetId === 'sim-row-dps' ? 'simw-dps-row is-flash-target' : 'simw-dps-row'}
-              >
-                <td>裸 DPS</td>
-                <td className="num nw">{dps.applicable ? dps.baseText : '不适用'}</td>
-                <td className={`num nw${dpsDelta.tone === 'up' ? ' up' : dpsDelta.tone === 'dn' ? ' dn' : ' simw-flat'}`}>{dpsDelta.text}</td>
-                <td className="num nw">
-                  <b>{dps.applicable ? dps.valueText : '不适用'}</b>
-                </td>
-                {cmpStats && <td className="num nw">{cmpDps?.applicable ? cmpDps.valueText : '不适用'}</td>}
-              </tr>
+              {renderSpecialRow(dpsRow)}
             </tbody>
           </table>
         </div>

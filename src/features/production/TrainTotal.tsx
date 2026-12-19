@@ -24,7 +24,7 @@ import { QtyStepper } from './QtyStepper';
 import { decodeTrainTotal, encodeTrainTotal } from './trainTotalCodec';
 import { pendingTrainQuantity, TRAIN_TOTAL_DESCRIPTION, TRAIN_TOTAL_FOOTER, TRAIN_TOTAL_TITLE, trainTotalSummary } from './trainTotalCopy';
 import { TechCheck, TrainTotalResult } from './TrainTotalResult';
-import './trainTotal.css';
+import './productionModes.css';
 
 export function TrainTotalLinkError({ errors }: { errors: string[] }) {
   return (

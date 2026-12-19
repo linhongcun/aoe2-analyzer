@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { TOWN_CENTER_ID } from '../../domain/buildTimeFacts';
@@ -17,31 +17,27 @@ import {
   type ConstructionContext,
   type ConstructionTask,
 } from '../../domain/construction';
-import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
-import { CalcDock } from '../../shared/ui/CalcDock';
-import { CivPicker } from '../../shared/ui/CivPicker';
 import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
+import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
+import { CalculatorPageShell } from '../../shared/ui/CalculatorPageShell';
+import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { NumberStepper } from '../../shared/ui/NumberStepper';
-import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { hashShareUrl, makeFieldHint, ManualShareLink, ToolGrid, useMediaQuery } from '../../shared/ui/ToolShell';
+import { focusCalculatorControl, hashShareUrl, makeFieldHint, useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { parseBuilderCount } from './constructionFormat';
 import { ConstructionResult } from './ConstructionResult';
 import { ConstructionTechsCard } from './ConstructionTechsCard';
 import './construction.css';
-import './construction-result.css';
 
 const QUICK_BUILDERS = [1, 2, 4, 6, 8] as const;
 const TC_NOTE_BUILDINGS = new Set([TOWN_CENTER_ID, 82, 79, 234, 235, 236, 1665]);
-
-function focusElementById(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
-  el.focus({ preventScroll: true });
-}
+const CON_HEADER = {
+  flush: true,
+  kicker: 'MULTI-BUILDER',
+  title: '多人施工',
+  description: '多派一名村民，能早多久完工？要多占多少工时？',
+};
 
 function readScopeNotice(state: unknown) {
   if (!state || typeof state !== 'object') return null;
@@ -66,35 +62,12 @@ export default function Construction() {
 
   if (loadError || !context) {
     return (
-      <section className="pane construction-page" data-testid="construction-loading">
-        <ToolPageHeader
-          flush
-          kicker="MULTI-BUILDER"
-          title="多人施工"
-          description="多派一名村民，能早多久完工？要多占多少工时？"
-        />
-        {loadError ? (
-          <section className="ds-panel construction-card construction-errors" role="alert">
-            <h2>数据加载失败</h2>
-            <p>已保留链接中的条件。请检查网络后重试。</p>
-            <button type="button" className="btn btn-primary" onClick={retry}>
-              <Icon name="refresh-cw" />
-              重试原方案
-            </button>
-          </section>
-        ) : (
-          <section className="ds-panel construction-card con-loading-card">
-            <p className="con-loading-text" role="status">
-              正在加载方案数据…
-            </p>
-            <div className="con-skeleton-grid" aria-hidden="true">
-              <div className="con-skeleton-bar" />
-              <div className="con-skeleton-bar is-short" />
-              <div className="con-skeleton-bar" />
-            </div>
-          </section>
-        )}
-      </section>
+      <CalculatorPageShell
+        className="construction-page ds-page"
+        loadingTestId="construction-loading"
+        header={CON_HEADER}
+        loadState={loadError ? { status: 'error', onRetry: retry } : { status: 'loading' }}
+      />
     );
   }
 
@@ -141,16 +114,6 @@ function ConstructionBody({
 }) {
   const isNarrow = useMediaQuery('(max-width: 900px)');
   const [techsOpenOverride, setTechsOpenOverride] = useState<boolean | null>(null);
-  const manualRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!manualLink) return;
-    const field = manualRef.current?.querySelector<HTMLTextAreaElement>('textarea');
-    if (field) {
-      field.focus();
-      field.select();
-    }
-  }, [manualLink]);
 
   const result = calculateConstruction(ctx, config);
   const errors = [...decodedErrors, ...result.errors];
@@ -164,11 +127,7 @@ function ConstructionBody({
   const missingShapeTechIds = shapeChain.filter((id) => !result.selected.has(id));
   const hasMissingShapeTech = !locked && missingShapeTechIds.length > 0;
   const techsOpen = hasMissingShapeTech ? true : (techsOpenOverride ?? !isNarrow);
-
-  const isTcAgeConflict =
-    !locked &&
-    config.buildingId === TOWN_CENTER_ID &&
-    result.errors.some((e) => e.includes('城镇中心'));
+  const isTcAgeConflict = !locked && config.buildingId === TOWN_CENTER_ID && result.errors.some((e) => e.includes('城镇中心'));
 
   const fieldHint = (key: string, message: string | undefined) =>
     makeFieldHint(`construction-error-${key}`, locked ? undefined : message, {
@@ -206,7 +165,7 @@ function ConstructionBody({
     onDraftChange(null);
     onNavigate('?' + encodeConstruction({ ...DEFAULT_CONSTRUCTION, techs: [] }));
     onResetShare();
-    requestAnimationFrame(() => focusElementById('construction-builders'));
+    requestAnimationFrame(() => focusCalculatorControl('construction-builders'));
   };
 
   const changeScope = (civ: string, age: number) => {
@@ -222,7 +181,6 @@ function ConstructionBody({
     update(next, messages.length > 0 ? messages.join('') : undefined);
   };
 
-  const visibleScopeNotice = scopeNotice;
   const showTcNote = config.civ === 'Sicilians' || TC_NOTE_BUILDINGS.has(config.buildingId);
   const showDistanceFields = config.task !== '' || Boolean(result.fieldErrors.walk || result.fieldErrors.farm);
 
@@ -230,66 +188,53 @@ function ConstructionBody({
     setTechsOpenOverride(true);
     const firstMissing = missingShapeTechIds[0];
     requestAnimationFrame(() =>
-      focusElementById(firstMissing !== undefined ? `construction-tech-${firstMissing}` : 'construction-techs-summary'),
+      focusCalculatorControl(firstMissing !== undefined ? `construction-tech-${firstMissing}` : 'construction-techs-summary'),
     );
   };
 
   return (
-    <section className="pane construction-page" data-testid="construction-page">
-      <ToolPageHeader
-        flush
-        kicker="MULTI-BUILDER"
-        title="多人施工"
-        description="多派一名村民，能早多久完工？要多占多少工时？"
-        dock={
-          <CalcDock
-            note={shareStatus}
-            resultId="construction-result-title"
-            actions={[
-              {
-                label: '复制方案链接',
-                icon: 'copy',
-                primary: true,
-                disabled: errors.length > 0,
-                onClick: () => void onCopy(),
-              },
-              { label: '重置', icon: 'rotate-ccw', onClick: reset },
-            ]}
-          />
-        }
-      />
-      <div ref={manualRef}>
-        <ManualShareLink
-          label="方案链接"
-          value={manualLink}
-          className="construction-manual"
-          textarea
-          ariaLabel="方案链接"
-        />
-      </div>
-      {locked && (
-        <p className="con-locked-banner" data-testid="construction-locked-banner">
-          <Icon name="triangle-alert" />
-          <span>链接有误，编辑和复制已锁定。请重置方案。</span>
-        </p>
-      )}
-      {visibleScopeNotice && (
-        <p className="con-scope-notice" role="status" data-testid="construction-scope-notice">
-          {visibleScopeNotice}
-        </p>
-      )}
-
-      <ToolGrid className="construction-grid">
+    <CalculatorPageShell
+      className="construction-page ds-page"
+      pageTestId="construction-page"
+      header={{
+        ...CON_HEADER,
+        dock: {
+          note: shareStatus,
+          resultId: 'construction-result-title',
+          actions: [
+            { label: '复制方案链接', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void onCopy() },
+            { label: '重置', icon: 'rotate-ccw', onClick: reset },
+          ],
+        },
+      }}
+      manualShare={manualLink ? { label: '方案链接', value: manualLink, textarea: true, ariaLabel: '方案链接' } : undefined}
+      banners={
+        locked || scopeNotice ? (
+          <>
+            {locked && (
+              <p className="con-locked-banner ds-row" data-testid="construction-locked-banner">
+                <Icon name="triangle-alert" />
+                <span>链接有误，编辑和复制已锁定。请重置方案。</span>
+              </p>
+            )}
+            {scopeNotice && (
+              <p className="con-scope-notice" role="status" data-testid="construction-scope-notice">
+                {scopeNotice}
+              </p>
+            )}
+          </>
+        ) : undefined
+      }
+      gridClassName="construction-grid"
+      form={
         <div className="con-left-col">
           <fieldset className="con-settings-stack" disabled={locked}>
-            <section className="ds-panel construction-card" aria-labelledby="construction-cond-title">
+            <section className="ds-card-lg construction-card" aria-labelledby="construction-cond-title">
               <div className="con-step-head">
-                <span className="con-step-num num" aria-hidden="true">
-                  1
-                </span>
+                <span className="ds-step-badge" aria-hidden="true">1</span>
                 <h2 id="construction-cond-title">施工条件</h2>
               </div>
-              <div className="construction-settings ds-grid-2">
+              <div className="construction-settings ds-grid-2 ds-collapse-mobile">
                 <div className="construction-field">
                   <label htmlFor="construction-civ">文明</label>
                   <CivPicker
@@ -335,12 +280,10 @@ function ConstructionBody({
                       </option>
                     ))}
                   </select>
-                  {buildings.length === 0 && (
-                    <span className="con-field-note">当前没有可选建筑，请改选文明或时代。</span>
-                  )}
+                  {buildings.length === 0 && <span className="con-field-note">当前没有可选建筑，请改选文明或时代。</span>}
                 </label>
               </div>
-              <label className="construction-check con-tc-check ds-row">
+              <label className="construction-check con-tc-check ds-row ds-touch-y">
                 <input
                   id="construction-has-tc"
                   type="checkbox"
@@ -350,50 +293,39 @@ function ConstructionBody({
                 <span>已完成过首座城镇中心</span>
               </label>
               {showTcNote && (
-                <p className="note con-tc-hint">
-                  取消勾选表示首座尚未建成。该条件也影响西西里城堡与防御工事的加成。
-                </p>
+                <p className="note con-tc-hint">取消勾选表示首座尚未建成。该条件也影响西西里城堡与防御工事的加成。</p>
               )}
             </section>
 
-            <section className="ds-panel construction-card" aria-labelledby="construction-villagers-title">
+            <section className="ds-card-lg construction-card" aria-labelledby="construction-villagers-title">
               <div className="con-step-head">
-                <span className="con-step-num num" aria-hidden="true">
-                  2
-                </span>
+                <span className="ds-step-badge" aria-hidden="true">2</span>
                 <h2 id="construction-villagers-title">分配村民</h2>
               </div>
-              <div className="con-steppers-grid">
-                <div className="con-stepper-field">
-                  <label htmlFor="construction-builders">施工人数</label>
-                  <NumberStepper
-                    id="construction-builders"
-                    value={config.builders}
-                    min={1} max={CONSTRUCTION_LIMIT} parse={parseBuilderCount} classPrefix="con-stepper"
-                    inputLabel="施工人数"
-                    fieldLabel="施工人数"
-                    invalid={Boolean(buildersError.props['aria-invalid'])}
-                    describedBy={buildersError.props['aria-describedby']}
-                    disabled={locked}
-                    onChange={(nextVal) => update({ ...config, builders: nextVal })}
-                  />
-                  {buildersError.hint}
-                </div>
-                <div className="con-stepper-field">
-                  <label htmlFor="construction-baseline">基准人数</label>
-                  <NumberStepper
-                    id="construction-baseline"
-                    value={config.baseline}
-                    min={1} max={CONSTRUCTION_LIMIT} parse={parseBuilderCount} classPrefix="con-stepper"
-                    inputLabel="基准人数"
-                    fieldLabel="基准人数"
-                    invalid={Boolean(baselineError.props['aria-invalid'])}
-                    describedBy={baselineError.props['aria-describedby']}
-                    disabled={locked}
-                    onChange={(nextVal) => update({ ...config, baseline: nextVal })}
-                  />
-                  {baselineError.hint}
-                </div>
+              <div className="con-steppers-grid ds-grid-2">
+                {([
+                  ['construction-builders', '施工人数', config.builders, buildersError, (v: string) => update({ ...config, builders: v })],
+                  ['construction-baseline', '基准人数', config.baseline, baselineError, (v: string) => update({ ...config, baseline: v })],
+                ] as const).map(([id, label, value, err, onChange]) => (
+                  <div className="con-stepper-field" key={id}>
+                    <label htmlFor={id}>{label}</label>
+                    <NumberStepper
+                      id={id}
+                      value={value}
+                      min={1}
+                      max={CONSTRUCTION_LIMIT}
+                      parse={parseBuilderCount}
+                      classPrefix="con-stepper"
+                      inputLabel={label}
+                      fieldLabel={label}
+                      invalid={Boolean(err.props['aria-invalid'])}
+                      describedBy={err.props['aria-describedby']}
+                      disabled={locked}
+                      onChange={onChange}
+                    />
+                    {err.hint}
+                  </div>
+                ))}
               </div>
 
               <div className="construction-quick-builders ds-subcard ds-grid-sm">
@@ -419,7 +351,7 @@ function ConstructionBody({
                     onChange={(e) => update({ ...config, builders: e.target.value })}
                   />
                 ) : (
-                  <p className="con-quick-replaced" data-testid="construction-slider-replaced">
+                  <p className="con-quick-replaced ds-muted-xs" data-testid="construction-slider-replaced">
                     {validBuilders === null
                       ? '请先修正上方施工人数，或点击下方快捷人数。'
                       : '已按上方精确人数计算；点击下方快捷人数可切回 1–12 人。'}
@@ -430,11 +362,7 @@ function ConstructionBody({
                     <button
                       key={count}
                       type="button"
-                      className={
-                        validBuilders === count
-                          ? 'construction-chip is-active ds-surface ds-center'
-                          : 'construction-chip ds-surface ds-center'
-                      }
+                      className={`construction-chip ds-surface ds-center ds-touch-y${validBuilders === count ? ' is-active' : ''}`}
                       aria-pressed={validBuilders === count}
                       onClick={() => update({ ...config, builders: String(count) })}
                     >
@@ -445,7 +373,7 @@ function ConstructionBody({
               </div>
 
               <div className="con-task-section">
-                <div className="construction-settings ds-grid-2">
+                <div className="construction-settings ds-grid-2 ds-collapse-mobile">
                   <label className="construction-wide">
                     原采集任务
                     <select
@@ -456,39 +384,21 @@ function ConstructionBody({
                     >
                       <option value="">不估算资源，只看村民工时</option>
                       {Object.entries(CONSTRUCTION_TASKS).map(([key, label]) => (
-                        <option key={key} value={key}>
-                          {label}
-                        </option>
+                        <option key={key} value={key}>{label}</option>
                       ))}
                     </select>
                   </label>
                   {showDistanceFields && (
-                    <>
-                      <label>
-                        木金石单程（格）
-                        <input
-                          id="construction-walk"
-                          {...walkError.props}
-                          aria-label="施工停采木金石单程距离"
-                          inputMode="decimal"
-                          value={config.walk}
-                          onChange={(e) => update({ ...config, walk: e.target.value })}
-                        />
-                        {walkError.hint}
+                    ([
+                      ['construction-walk', '木金石单程（格）', '施工停采木金石单程距离', config.walk, walkError, (walk: string) => update({ ...config, walk })],
+                      ['construction-farm', '农田单程（格）', '施工停采农田单程距离', config.farm, farmError, (farm: string) => update({ ...config, farm })],
+                    ] as const).map(([id, label, ariaLabel, value, err, onChange]) => (
+                      <label key={id}>
+                        {label}
+                        <input id={id} {...err.props} aria-label={ariaLabel} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} />
+                        {err.hint}
                       </label>
-                      <label>
-                        农田单程（格）
-                        <input
-                          id="construction-farm"
-                          {...farmError.props}
-                          aria-label="施工停采农田单程距离"
-                          inputMode="decimal"
-                          value={config.farm}
-                          onChange={(e) => update({ ...config, farm: e.target.value })}
-                        />
-                        {farmError.hint}
-                      </label>
-                    </>
+                    ))
                   )}
                 </div>
               </div>
@@ -503,15 +413,13 @@ function ConstructionBody({
             />
           </fieldset>
 
-          <details className="con-method-details ds-panel" data-testid="construction-method-details">
+          <details className="con-method-details ds-card-lg" data-testid="construction-method-details">
             <summary>
               <span>计算方式</span>
               <Icon name="chevron-down" />
             </summary>
             <div className="con-method-body">
-              <p>
-                实际单人工期 S = 修正后施工形态时间 ÷ 建造速率；多人工期 T(n) = 3S ÷ (n + 2)；总村民工时 W(n) = n × T(n)；停采量 = W(n) × 有效采集速率。
-              </p>
+              <p>实际单人工期 S = 修正后施工形态时间 ÷ 建造速率；多人工期 T(n) = 3S ÷ (n + 2)；总村民工时 W(n) = n × T(n)；停采量 = W(n) × 有效采集速率。</p>
               <p>
                 数据固定为 DE Update {__DATA_SOURCES__.patch.build}。当前目录{' '}
                 <span className="num nw">38 类</span>建筑中，<span className="num nw">37 类</span>
@@ -519,15 +427,14 @@ function ConstructionBody({
               </p>
               {result.warnings.length > 0 && (
                 <ul className="construction-warnings">
-                  {result.warnings.map((w, i) => (
-                    <li key={`${w}-${i}`}>{w}</li>
-                  ))}
+                  {result.warnings.map((w, i) => <li key={`${w}-${i}`}>{w}</li>)}
                 </ul>
               )}
             </div>
           </details>
         </div>
-
+      }
+      result={
         <ConstructionResult
           config={config}
           building={currentBuilding}
@@ -539,13 +446,13 @@ function ConstructionBody({
           hasMissingShapeTech={hasMissingShapeTech}
           firstFieldErrorId={firstFieldErrorId}
           onReset={reset}
-          onFocusBuilding={() => focusElementById('construction-building')}
-          onFocusAge={() => focusElementById('construction-age')}
+          onFocusBuilding={() => focusCalculatorControl('construction-building')}
+          onFocusAge={() => focusCalculatorControl('construction-age')}
           onFocusShapeTech={handleFocusShapeTech}
-          onFocusField={(id) => focusElementById(id)}
-          onReturnToBuilders={() => focusElementById('construction-builders')}
+          onFocusField={(id) => focusCalculatorControl(id)}
+          onReturnToBuilders={() => focusCalculatorControl('construction-builders')}
         />
-      </ToolGrid>
-    </section>
+      }
+    />
   );
 }

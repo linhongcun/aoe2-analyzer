@@ -21,64 +21,36 @@ export interface SimTechColumnProps {
 function TechRowPrice({ row, descId }: { row: SimTechRowView; descId: string }) {
   const { quote, status, tech, hasBaseCost, baseCost, hintText, hintTone } = row;
   const isCatalogOnly = status === 'text-only' || status === 'blocked';
-  const showUpgradeBadge = status === 'upgrade-preview';
-  const showDiscountBadge = !isCatalogOnly && !showUpgradeBadge && quote.state === 'discounted';
-  const showFreeBadge = !isCatalogOnly && quote.state === 'free';
-  const showUnverifiedBadge = !isCatalogOnly && quote.state === 'unverified';
   const showBasePriceLine = !isCatalogOnly && hasBaseCost && (quote.state === 'discounted' || quote.state === 'free');
+  const badge: [string, string, string] | null = isCatalogOnly
+    ? null
+    : status === 'upgrade-preview'
+      ? ['is-upgrade', 'sim-row-upgrade', '升代预估']
+      : quote.state === 'discounted'
+        ? ['is-good', 'sim-row-discounted', '折后']
+        : quote.state === 'free'
+          ? ['is-good', 'sim-row-free', '免费']
+          : quote.state === 'unverified'
+            ? ['is-warn', 'sim-row-unverified', '费用未核实']
+            : null;
 
   return (
     <div id={descId} className="simw-tech-meta" data-price-state={isCatalogOnly ? 'catalog' : quote.state}>
       <div className="simw-tech-price-line">
         {isCatalogOnly ? (
-          <>
-            <span className="simw-price-k nw">目录原价</span>
-            <SimResourceList cost={baseCost} compact />
-          </>
+          <><span className="simw-price-k nw">目录原价</span><SimResourceList cost={baseCost} compact /></>
         ) : (
           <>
-            {showUpgradeBadge && (
-              <span className="simw-pill is-upgrade nw" data-t="sim-row-upgrade">
-                升代预估
-              </span>
-            )}
-            {showDiscountBadge && (
-              <span className="simw-pill is-good nw" data-t="sim-row-discounted">
-                折后
-              </span>
-            )}
-            {showFreeBadge && (
-              <span className="simw-pill is-good nw" data-t="sim-row-free">
-                免费
-              </span>
-            )}
-            {showUnverifiedBadge && (
-              <span className="simw-pill is-warn nw" data-t="sim-row-unverified">
-                费用未核实
-              </span>
-            )}
+            {badge && <span className={`simw-pill ${badge[0]} nw`} data-t={badge[1]}>{badge[2]}</span>}
             {(quote.state === 'normal' || quote.state === 'discounted') && quote.cost && (
               <SimResourceList cost={quote.cost} base={quote.discounted ? quote.baseCost : undefined} compact />
             )}
           </>
         )}
-        <span className="simw-tech-rt num nw">
-          <Icon name="clock" className="ic simw-rt-ic" />
-          {tech.rt} 秒
-        </span>
+        <span className="simw-tech-rt num nw"><Icon name="clock" className="ic simw-rt-ic" />{tech.rt} 秒</span>
       </div>
-
-      {showBasePriceLine && (
-        <div className="simw-tech-base-line">
-          <span>目录原价</span> <SimPlainCost cost={baseCost} />
-        </div>
-      )}
-
-      {hintText && (
-        <div className={`simw-tech-hint${hintTone === 'warn' ? ' is-warn' : ''}`} data-t="sim-row-hint">
-          {hintText}
-        </div>
-      )}
+      {showBasePriceLine && <div className="simw-tech-base-line"><span>目录原价</span> <SimPlainCost cost={baseCost} /></div>}
+      {hintText && <div className={`simw-tech-hint${hintTone === 'warn' ? ' is-warn' : ''}`} data-t="sim-row-hint">{hintText}</div>}
     </div>
   );
 }

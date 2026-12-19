@@ -26,12 +26,51 @@ export interface SimLiveCardProps {
 }
 
 const MINUS = '\u2212';
-const BASE_KPIS: readonly [NumStat, string][] = [
+export const BASE_KPIS: readonly [NumStat, string][] = [
   ['atk', '攻击力'],
   ['hp', '生命值'],
   ['ma', '近战护甲'],
   ['pa', '穿刺护甲'],
 ];
+
+export function SimStepDiffBox({
+  stepDiff,
+  onJumpTarget,
+  compact = false,
+}: {
+  stepDiff: SimStepDiffView;
+  onJumpTarget: (targetId: string) => void;
+  compact?: boolean;
+}) {
+  const jumpBtn = (
+    <button type="button" className="simw-diff-jump" onClick={() => onJumpTarget(stepDiff.primaryJumpId)}>
+      <span>{stepDiff.primaryJumpLabel}</span>
+      <Icon name="arrow-right" />
+    </button>
+  );
+  const extra = stepDiff.extraCount > 0 && <span className="simw-diff-extra num nw">另有 {stepDiff.extraCount} 项变化</span>;
+  return (
+    <div
+      className={`${compact ? 'simw-sum-diff' : 'simw-diff-box'}${stepDiff.hasChanges ? '' : ' is-unchanged'}`}
+      data-t={compact ? 'simw-sticky-diff' : 'simw-live-diff'}
+    >
+      <div className={compact ? 'simw-sum-diff-head' : 'simw-diff-head'}>
+        <div className={compact ? 'simw-sum-diff-meta' : 'simw-diff-title-row'}>
+          <span className="simw-diff-k nw">本次差额</span>
+          <span className="simw-diff-act">{stepDiff.actionLabel}</span>
+          {compact && extra}
+        </div>
+        {compact ? jumpBtn : <div className="simw-diff-actions">{jumpBtn}{extra}</div>}
+      </div>
+      {stepDiff.ageTransitionLabel && <p className="simw-diff-age">{stepDiff.ageTransitionLabel}</p>}
+      <p className={compact ? 'simw-sum-diff-headline' : 'simw-diff-headline'}>{stepDiff.headline}</p>
+      <p className={compact ? 'simw-sum-diff-cost' : 'simw-diff-cost'}>
+        <span className="num nw">{stepDiff.costDiffText}</span>
+        <span className="num nw">{stepDiff.timeDiffText}</span>
+      </p>
+    </div>
+  );
+}
 
 function formatBaseDeltaText(key: NumStat, delta: number): { text: string; tone: 'up' | 'dn' | 'flat' } {
   if (Math.abs(delta) <= 1e-9) return { text: '较基础 不变', tone: 'flat' };
@@ -105,29 +144,7 @@ export function SimLiveCard({ unit, civ, age, base, cur, dps, selectedCount, sum
 
         <SimKpiHero base={base} cur={cur} dps={dps} />
 
-        {stepDiff && (
-          <div className={`simw-diff-box${stepDiff.hasChanges ? '' : ' is-unchanged'}`} data-t="simw-live-diff">
-            <div className="simw-diff-head">
-              <div className="simw-diff-title-row">
-                <span className="simw-diff-k nw">本次差额</span>
-                <span className="simw-diff-act">{stepDiff.actionLabel}</span>
-              </div>
-              <div className="simw-diff-actions">
-                <button type="button" className="simw-diff-jump" onClick={() => onJumpTarget(stepDiff.primaryJumpId)}>
-                  <span>{stepDiff.primaryJumpLabel}</span>
-                  <Icon name="arrow-right" />
-                </button>
-                {stepDiff.extraCount > 0 && <span className="simw-diff-extra num nw">另有 {stepDiff.extraCount} 项变化</span>}
-              </div>
-            </div>
-            {stepDiff.ageTransitionLabel && <p className="simw-diff-age">{stepDiff.ageTransitionLabel}</p>}
-            <p className="simw-diff-headline">{stepDiff.headline}</p>
-            <p className="simw-diff-cost">
-              <span className="num nw">{stepDiff.costDiffText}</span>
-              <span className="num nw">{stepDiff.timeDiffText}</span>
-            </p>
-          </div>
-        )}
+        {stepDiff && <SimStepDiffBox stepDiff={stepDiff} onJumpTarget={onJumpTarget} />}
 
         <SimResearchBlock selectedCount={selectedCount} summary={summary} />
 

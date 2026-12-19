@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
-import { coreCache, loadCore, loadTrees, treesCache, type Core } from '../../data';
 import { unitTierOf } from '../../domain/family';
 import { FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../../domain/gameIds';
 import { getGarrisonBuildingAge } from '../../domain/garrisonGeneral';
@@ -17,10 +16,10 @@ import {
   type HealingConfig,
   type HealingContext,
 } from '../../domain/garrisonHealing';
-import type { Trees } from '../../domain/types';
+import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
+import { CalculatorPageShell } from '../../shared/ui/CalculatorPageShell';
 import { Icon } from '../../shared/ui/Icon';
-import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
-import { hashShareUrl, ManualShareLink, ToolFooter, ToolGrid, useMediaQuery } from '../../shared/ui/ToolShell';
+import { focusCalculatorControl, hashShareUrl, ManualShareLink, useMediaQuery } from '../../shared/ui/ToolShell';
 import type { UnitOptionFallback, UnitOptionItem } from '../../shared/ui/UnitOptionPicker';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { candidateEntries, ENTRY_LABEL, HealingConfigPanel } from './HealingConfigPanel';
@@ -28,62 +27,36 @@ import { HealingHerbalCompare, HealingResultPanel } from './HealingResultPanel';
 import { describeHealingIncomingSource, healingSharePolicy } from './healingDisplay';
 import './garrisonHealing.css';
 
+const HEALING_HEADER = {
+  kicker: 'GARRISON HEALING',
+  title: '驻军回血',
+  description: '估算一个驻留对象的恢复时间，对照草药生效前后。',
+};
+
 export default function GarrisonHealing() {
-  const [data, setData] = useState<{ core: Core | null; trees: Trees | null; error: boolean }>(() => ({
-    core: coreCache,
-    trees: treesCache,
-    error: false,
-  }));
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    if (data.core && data.trees) return;
-    let alive = true;
-    Promise.all([loadCore(), loadTrees()])
-      .then(([core, trees]) => {
-        if (alive) setData({ core, trees, error: false });
-      })
-      .catch(() => {
-        if (alive) setData((prev) => ({ ...prev, error: true }));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [attempt, data.core, data.trees]);
-
-  if (!data.core || !data.trees) {
+  const { context, error, retry } = useCoreTreesContext();
+  if (!context || error) {
     return (
-      <section className="pane healing-page" data-testid="garrison-healing-page">
-        <ToolPageHeader kicker="GARRISON HEALING" title="驻军回血" description="估算一个驻留对象的恢复时间，对照草药生效前后。" />
-        {data.error ? (
-          <section className="healing-card ds-panel healing-load-card" data-testid="healing-load-error" role="alert">
-            <h2>计算资料加载失败</h2>
-            <p className="healing-note">已保留当前条件。重新加载后再计算和分享。</p>
-            <button
-              type="button"
-              className="healing-action-btn"
-              onClick={() => {
-                setData({ core: coreCache, trees: treesCache, error: false });
-                setAttempt((n) => n + 1);
-              }}
-            >
-              <Icon name="refresh-cw" />
-              <span>重新加载</span>
-            </button>
-          </section>
-        ) : (
-          <section className="healing-card ds-panel healing-load-card" data-testid="healing-loading" aria-busy="true">
-            <p className="ds-row">
-              <Icon name="clock" />
-              <span>正在加载计算资料</span>
-            </p>
-          </section>
-        )}
-      </section>
+      <CalculatorPageShell
+        className="healing-page"
+        loadingTestId="healing-loading"
+        header={HEALING_HEADER}
+        loadState={
+          error
+            ? {
+                status: 'error',
+                title: '计算资料加载失败',
+                message: '已保留当前条件。重新加载后再计算和分享。',
+                retryLabel: '重新加载',
+                onRetry: retry,
+                testId: 'healing-load-error',
+              }
+            : { status: 'loading', label: '正在加载计算资料', skeleton: false, testId: 'healing-loading' }
+        }
+      />
     );
   }
-
-  return <HealingBody ctx={{ core: data.core, trees: data.trees }} />;
+  return <HealingBody ctx={context} />;
 }
 
 function HealingBody({ ctx }: { ctx: HealingContext }) {
@@ -93,13 +66,13 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
   const source = location.search;
   const isCompactLayout = useMediaQuery('(max-width: 1023px)');
 
-  const handoff = useMemo(() => resolveBuildingHealingHandoff(source, { core: ctx.core, trees: ctx.trees }), [source, ctx.core, ctx.trees]);
+  const handoff = useMemo(() => resolveBuildingHealingHandoff(source, ctx), [source, ctx]);
   const decoded = useMemo(
     () =>
       handoff.kind === 'resolved'
         ? { config: handoff.config, errors: [] as string[] }
-        : readHealingConfig(new URLSearchParams(source), { core: ctx.core, trees: ctx.trees }, source),
-    [handoff, source, ctx.core, ctx.trees],
+        : readHealingConfig(new URLSearchParams(source), ctx, source),
+    [handoff, source, ctx],
   );
 
   useEffect(() => {
@@ -223,27 +196,20 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
     share.reset();
   };
 
-  const focusFieldById = useCallback((id: string) => {
-    const el = document.getElementById(id);
-    if (!el) return false;
-    const focusable = el.matches('input, select, button, textarea, [tabindex]')
-      ? (el as HTMLElement)
-      : el.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), button:not(:disabled)');
-    const target = focusable ?? (el as HTMLElement);
-    target.scrollIntoView({ block: 'center', behavior: 'auto' });
-    target.focus({ preventScroll: true });
-    return true;
-  }, []);
-
   const focusConditionTarget = useCallback(() => {
-    if (currentHpError && focusFieldById('healing-current-hp')) return;
-    if (targetHpError && focusFieldById('healing-target-hp')) return;
-    if (candidates.length === 0 && focusFieldById('healing-building')) return;
-    if (!candidate && focusFieldById('healing-unit')) return;
-    if (result.status === 'ineligible' && config.entry !== 'deposit' && focusFieldById('healing-entry')) return;
-    if (lastEditedIdRef.current && focusFieldById(lastEditedIdRef.current)) return;
-    focusFieldById('healing-current-hp');
-  }, [candidate, candidates.length, config.entry, currentHpError, focusFieldById, result.status, targetHpError]);
+    const candidatesIds = [
+      currentHpError ? 'healing-current-hp' : '',
+      targetHpError ? 'healing-target-hp' : '',
+      candidates.length === 0 ? 'healing-building' : '',
+      !candidate ? 'healing-unit' : '',
+      result.status === 'ineligible' && config.entry !== 'deposit' ? 'healing-entry' : '',
+      lastEditedIdRef.current ?? '',
+      'healing-current-hp',
+    ];
+    for (const id of candidatesIds) {
+      if (id && focusCalculatorControl(id)) return;
+    }
+  }, [candidate, candidates.length, config.entry, currentHpError, result.status, targetHpError]);
 
   const handleOpenOrReturnConditions = () => {
     if (isCompactLayout && !conditionsOpen) {
@@ -263,17 +229,16 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
   };
 
   const handleJumpToResult = useCallback(() => {
-    const target = document.getElementById('healing-result-title');
-    if (!target) return;
-    target.scrollIntoView({ block: 'start', behavior: 'auto' });
-    target.focus({ preventScroll: true });
+    focusCalculatorControl('healing-result-title', { block: 'start' });
   }, []);
 
-  const hasErrorState = Boolean(currentHpError || targetHpError || candidates.length === 0 || result.status === 'invalid' || (result.status === 'ineligible' && config.entry !== 'deposit'));
+  const hasErrorState = Boolean(
+    currentHpError || targetHpError || candidates.length === 0 || result.status === 'invalid' || (result.status === 'ineligible' && config.entry !== 'deposit'),
+  );
   const condBtnLabel = conditionsOpen ? '回到条件' : hasErrorState ? '修正条件' : '调整条件';
 
   const actionsSlot = (
-    <div className="healing-actions-wrap">
+    <div className="healing-actions-wrap ds-stack-sm">
       <div className="healing-actions ds-row-wrap">
         {sharePolicy.mode !== 'locked' && (
           <button
@@ -312,16 +277,8 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
           </button>
         )}
       </div>
-      {sharePolicy.hint && (
-        <p className="healing-note healing-share-hint" data-testid="healing-share-hint">
-          {sharePolicy.hint}
-        </p>
-      )}
-      {share.status && (
-        <p className="healing-note healing-share-status" data-testid="healing-share-status" {...share.statusProps}>
-          {share.status}
-        </p>
-      )}
+      {sharePolicy.hint && <p className="healing-note healing-share-hint" data-testid="healing-share-hint">{sharePolicy.hint}</p>}
+      {share.status && <p className="healing-note healing-share-status" data-testid="healing-share-status" {...share.statusProps}>{share.status}</p>}
       {share.manualLink && <ManualShareLink label={sharePolicy.manualLabel} value={share.manualLink} className="healing-manual" />}
     </div>
   );
@@ -385,27 +342,28 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
   ];
 
   return (
-    <section className="pane healing-page" data-testid="garrison-healing-page">
-      <ToolPageHeader kicker="GARRISON HEALING" title="驻军回血" description="估算一个驻留对象的恢复时间，对照草药生效前后。" />
-
-      {locked && (
-        <div role="alert" className="healing-error" data-testid="healing-link-error">
-          <h2>链接无效，配置已锁定</h2>
-          <p>请显式重置后重新配置。修改其他字段不会清除损坏链接。</p>
-          <ul>
-            {decoded.errors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
-          <button type="button" className="healing-action-btn is-primary" onClick={reset}>
-            <Icon name="rotate-ccw" />
-            <span>重置回血方案</span>
-          </button>
-        </div>
-      )}
-
-      <ToolGrid className="healing-columns">
-        {isCompactLayout ? (
+    <CalculatorPageShell
+      className="healing-page"
+      pageTestId="garrison-healing-page"
+      header={HEALING_HEADER}
+      banners={
+        locked ? (
+          <div role="alert" className="healing-error" data-testid="healing-link-error">
+            <h2>链接无效，配置已锁定</h2>
+            <p>请显式重置后重新配置。修改其他字段不会清除损坏链接。</p>
+            <ul>
+              {decoded.errors.map((e) => <li key={e}>{e}</li>)}
+            </ul>
+            <button type="button" className="healing-action-btn is-primary" onClick={reset}>
+              <Icon name="rotate-ccw" />
+              <span>重置回血方案</span>
+            </button>
+          </div>
+        ) : undefined
+      }
+      gridClassName="healing-columns"
+      gridChildren={
+        isCompactLayout ? (
           <>
             {resultPanel}
             {conditionsOpen && !locked && configPanel}
@@ -419,23 +377,21 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
               {comparePanel}
             </div>
           </>
-        )}
-      </ToolGrid>
-
-      <ToolFooter related={{ label: '相关入口', links: relatedLinks }}>
-        <details className="healing-model-details" data-testid="healing-model-details">
-          <summary>模型说明</summary>
-          <p>
-            固定数据版本：DE Update {__DATA_SOURCES__.patch.build}。建筑治疗速率、相关科技与治疗资格由固定 .dat 导出，驻留资格与驻军兼容性模型同源，最大 HP 与单位科技模型同源。
-          </p>
-          <p>仅估算 1 个已驻留、不再受伤的对象的建筑静态治疗；不计单位自身再生、僧侣主动治疗、范围治疗、往返行军与批次调度。尚未完成该版本客户端实测。</p>
-          <p>
-            <Link className="ulink" to="/about-data">
-              查看本站数据来源
-            </Link>
-          </p>
-        </details>
-      </ToolFooter>
-    </section>
+        )
+      }
+      footer={{
+        related: { label: '相关入口', links: relatedLinks },
+        notes: (
+          <details className="healing-model-details" data-testid="healing-model-details">
+            <summary>模型说明</summary>
+            <p>
+              固定数据版本：DE Update {__DATA_SOURCES__.patch.build}。建筑治疗速率、相关科技与治疗资格由固定 .dat 导出，驻留资格与驻军兼容性模型同源，最大 HP 与单位科技模型同源。
+            </p>
+            <p>仅估算 1 个已驻留、不再受伤的对象的建筑静态治疗；不计单位自身再生、僧侣主动治疗、范围治疗、往返行军与批次调度。尚未完成该版本客户端实测。</p>
+            <p><Link className="ulink" to="/about-data">查看本站数据来源</Link></p>
+          </details>
+        ),
+      }}
+    />
   );
 }

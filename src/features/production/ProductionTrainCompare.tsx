@@ -8,6 +8,7 @@ import { CostView } from '../../shared/ui/art';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
+import { hashShareUrl, ManualShareLink } from '../../shared/ui/ToolShell';
 import { UnitOptionPicker, type UnitOptionItem } from '../../shared/ui/UnitOptionPicker';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
@@ -15,8 +16,7 @@ import { commitUrl } from '../../shared/utils/dataInfo';
 import { encodeTrainCompare, TRAIN_COMPARE_UNITS, type TrainCompareConfig } from './trainCompareCodec';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 import { availableTrainingCivs, compareTraining } from './trainCompareModel';
-import { AppliedText } from './AppliedText';
-import { CompareNumberText } from './CompareNumberText';
+import { AppliedText, CompareNumberText } from './ProductionResources';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
 import { readProductionDrafts, saveTrainCompareDraft } from './productionDrafts';
 import { buildProductionTargets } from './productionTargets';
@@ -118,14 +118,8 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
     if (validN === null || result.errors.length) return;
     clearPendingTimer();
     const nextQuery = encodeTrainCompare({ ...resolved, n: validN });
-    if (validN !== config.n) {
-      navigate({ pathname: '/production', search: '?' + nextQuery }, { replace: true });
-    }
-    void copy(() => {
-      const url = new URL(window.location.href);
-      url.hash = '/production?' + nextQuery;
-      return url.href;
-    });
+    if (validN !== config.n) navigate({ pathname: '/production', search: '?' + nextQuery }, { replace: true });
+    void copy(() => hashShareUrl('/production', nextQuery));
   };
   return (
     <section className="pane train-compare-page" data-testid="train-compare-page">
@@ -162,12 +156,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
         }
       />
       <ProductionTransferBanner />
-      {!invalidDraft && manualLink && (
-        <label className="train-compare-manual">
-          手动复制对照链接
-          <textarea aria-label="手动复制对照链接" value={manualLink} readOnly rows={3} onFocus={(event) => event.currentTarget.select()} />
-        </label>
-      )}
+      {!invalidDraft && <ManualShareLink label="手动复制对照链接" value={manualLink} className="train-compare-manual" textarea ariaLabel="手动复制对照链接" />}
       <div className="train-compare-workspace">
         <section className="train-compare-conditions" aria-labelledby="train-compare-conditions-title">
           <h2 id="train-compare-conditions-title">共同条件</h2>
@@ -304,47 +293,34 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
                         </th>
                       </tr>
                     </thead>
-                    {result.rows.map((row) => (
-                      <tbody key={row.civ} data-testid="train-compare-row" data-civ={row.civ}>
-                        <tr>
-                          <th scope="row">{civByEn(row.civ)?.zh ?? row.civ}</th>
-                          <td>
-                            <span className="num nw">{num(row.line.seconds)} 秒</span>
-                          </td>
-                          <td>
-                            <span className="train-compare-cost ds-wrap">
-                              <CostView c={row.line.cost} />
-                            </span>
-                          </td>
-                          <td>
-                            <span className="num nw">{num(row.total)} 秒</span>
-                          </td>
-                        </tr>
-                        <tr>
-                          <td colSpan={4} className="train-compare-details-cell">
-                            <details>
-                              <summary>来源与限制：{civByEn(row.civ)?.zh ?? row.civ}</summary>
-                              <p>
-                                已计入训练/费用：
-                                {row.line.applied.length > 0 ? <AppliedText items={row.line.applied} /> : '固定单位基础训练时间与费用，无额外已计入项。'}
-                              </p>
-                              <p>
-                                城堡时代，所选形态已解锁；<span className="num nw">1 座马厩</span>，本时代可用生产相关科技已研究。
-                              </p>
-                              {row.warnings.length > 0 && (
-                                <ul>
-                                  {row.warnings.map((warning) => (
-                                    <li key={warning}>
-                                      <CompareNumberText text={warning} />
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-                            </details>
-                          </td>
-                        </tr>
-                      </tbody>
-                    ))}
+                    {result.rows.map((row) => {
+                      const civZh = civByEn(row.civ)?.zh ?? row.civ;
+                      return (
+                        <tbody key={row.civ} data-testid="train-compare-row" data-civ={row.civ}>
+                          <tr>
+                            <th scope="row">{civZh}</th>
+                            <td><span className="num nw">{num(row.line.seconds)} 秒</span></td>
+                            <td><span className="train-compare-cost ds-wrap"><CostView c={row.line.cost} /></span></td>
+                            <td><span className="num nw">{num(row.total)} 秒</span></td>
+                          </tr>
+                          <tr>
+                            <td colSpan={4} className="train-compare-details-cell">
+                              <details>
+                                <summary>来源与限制：{civZh}</summary>
+                                <p>
+                                  已计入训练/费用：
+                                  {row.line.applied.length > 0 ? <AppliedText items={row.line.applied} /> : '固定单位基础训练时间与费用，无额外已计入项。'}
+                                </p>
+                                <p>城堡时代，所选形态已解锁；<span className="num nw">1 座马厩</span>，本时代可用生产相关科技已研究。</p>
+                                {row.warnings.length > 0 && (
+                                  <ul>{row.warnings.map((w) => <li key={w}><CompareNumberText text={w} /></li>)}</ul>
+                                )}
+                              </details>
+                            </td>
+                          </tr>
+                        </tbody>
+                      );
+                    })}
                   </table>
                 )}
                 {result.unavailable.length > 0 && (

@@ -12,12 +12,11 @@ import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { hashShareUrl, ManualShareLink, ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
-import { Loading } from '../../shared/ui/widgets';
 import { decodeArmyCost } from './armyCostCodec';
 import { decodeArmySupply, encodeArmySupply, SUPPLY_FARM_DISTANCES, SUPPLY_WALK_DISTANCES } from './armySupplyCodec';
 import { ResearchScope, SupplyRow, type SupplyProjection } from './ArmySupplySections';
 import { ProductionCivSupplySection } from './ProductionCivSupplySection';
-import { ProductionCrumbs, ProductionModeNav, resolveArmySupplyReturnTarget } from './ProductionModeNav';
+import { ProductionCrumbs, ProductionLoadPane, ProductionModeNav, resolveArmySupplyReturnTarget } from './ProductionModeNav';
 import { ProductionRelicPendingCard, RelicLiveAnnouncement, SUPPLY_PENDING_BADGE } from './ProductionRelicStatus';
 import { formatProductionNumber as num, ProductionResources } from './ProductionResources';
 import { cloneProductionConfig, computeProductionStepDiff, type ProductionStepRecord } from './productionStepDiff';
@@ -28,10 +27,8 @@ import { ProductionSupplyPanel, SupplyDistanceFields, SupplyUrlNotice, useAutoEx
 import { useArmySupplyCivSync } from './useArmySupplyCivSync';
 import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { useRelicRetryFocus } from './useRelicRetryFocus';
-import './armySupply.css';
+import './production-workspace.css';
 import './productionSupply.css';
-import './productionResources.css';
-import './productionQtyStepper.css';
 
 interface SupplyPendingEdit {
   rowIndex: number;
@@ -60,30 +57,28 @@ export default function ArmySupply({ context, loadingError }: { context: Product
   const decoded = useMemo(() => decodeArmySupply(search), [search]);
   if (decoded.kind === 'valid' && context) return <SupplyPlanner context={context} sourceQuery={decoded.sourceQuery} settings={decoded.settings} />;
   const returnTarget = resolveArmySupplyReturnTarget(search);
-  return (
-    <section className="pane production-page" data-testid="army-supply-page">
-      <ToolPageHeader className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
-      {returnTarget.hasVerifiedSource && (
-        <Link className="community-tool-entry" to={returnTarget.to} state={returnTarget.state}>
-          返回原阵容账本
-        </Link>
-      )}
-      {decoded.kind === 'invalid' ? (
+  const backLink = returnTarget.hasVerifiedSource ? (
+    <Link className="community-tool-entry" to={returnTarget.to} state={returnTarget.state}>返回原阵容账本</Link>
+  ) : null;
+  if (decoded.kind === 'invalid') {
+    return (
+      <section className="pane production-page" data-testid="army-supply-page">
+        <ToolPageHeader className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
+        {backLink}
         <p role="alert">{decoded.reason}</p>
-      ) : loadingError ? (
-        <div role="alert">
-          <p>生产资料加载失败。原账本和供给设置已保留。</p>
-          <button className="btn" type="button" onClick={() => window.location.reload()}>
-            刷新重试
-          </button>
-        </div>
-      ) : (
-        <>
-          <Loading />
-          <p role="status">正在加载持续生产资料。</p>
-        </>
-      )}
-    </section>
+      </section>
+    );
+  }
+  return (
+    <ProductionLoadPane
+      className="pane production-page"
+      testId="army-supply-page"
+      title={PRODUCTION_MODE_LABELS.legacy}
+      error={loadingError}
+      errorText="生产资料加载失败。原账本和供给设置已保留。"
+      loadingText="正在加载持续生产资料。"
+      beforeBody={backLink}
+    />
   );
 }
 
@@ -158,23 +153,9 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
   const relicRetryHandlers = useRelicRetryFocus({ relic, expanded: supplyExpanded, search: location.search, summaryTitleId: 'army-supply-result-title' });
   const share = useShareLink({ stateKey: location.search });
 
-  const latestRef = useRef({
-    settings: normalizedSettings,
-    projected,
-    complete,
-    search: location.search,
-    relicData: relic.data,
-    relicBlocksLedger,
-  });
+  const latestRef = useRef({ settings: normalizedSettings, projected, complete, search: location.search, relicData: relic.data, relicBlocksLedger });
   useEffect(() => {
-    latestRef.current = {
-      settings: normalizedSettings,
-      projected,
-      complete,
-      search: location.search,
-      relicData: relic.data,
-      relicBlocksLedger,
-    };
+    latestRef.current = { settings: normalizedSettings, projected, complete, search: location.search, relicData: relic.data, relicBlocksLedger };
   });
 
   const editRow = (index: number, patch: Partial<ArmySupplyRow>) => {
@@ -307,39 +288,20 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
           </p>
           {projected.rows.map((row, index) => (
             <SupplyRow
-              key={index}
-              context={context}
-              row={row}
-              index={index}
-              update={(patch) => editRow(index, patch)}
-              onCommitCount={() => commitRowCount(index)}
-              line={complete ? result!.lines[index] : undefined}
+              key={index} context={context} row={row} index={index} update={(patch) => editRow(index, patch)}
+              onCommitCount={() => commitRowCount(index)} line={complete ? result!.lines[index] : undefined}
             />
           ))}
         </section>
         <div className="production-conditions">
           <ResearchScope projected={projected} settings={normalizedSettings} editResearch={editResearch} />
           <ProductionSupplyPanel
-            ctx={context}
-            config={activeConfig}
-            ledger={ledgerVisible}
-            relic={relic}
-            expanded={supplyExpanded}
-            onExpandedChange={setSupplyExpanded}
-            onSupply={updateSupply}
-            mode="army"
-            syncedTechs={syncedSet}
-            relicRetryHandlers={relicRetryHandlers}
+            ctx={context} config={activeConfig} ledger={ledgerVisible} relic={relic} expanded={supplyExpanded}
+            onExpandedChange={setSupplyExpanded} onSupply={updateSupply} mode="army" syncedTechs={syncedSet} relicRetryHandlers={relicRetryHandlers}
             extraSection={
               <ProductionCivSupplySection
-                ctx={context}
-                config={activeConfig}
-                selected={selectedTechs}
-                ledger={ledgerVisible}
-                netLedgerUnknown={relicBlocksLedger}
-                onSupply={updateSupply}
-                mode="army"
-                syncedTechs={syncedSet}
+                ctx={context} config={activeConfig} selected={selectedTechs} ledger={ledgerVisible}
+                netLedgerUnknown={relicBlocksLedger} onSupply={updateSupply} mode="army" syncedTechs={syncedSet}
               />
             }
           />
@@ -348,36 +310,19 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
             aria-labelledby="army-supply-result-title"
           >
             <div className="production-section-title">
-              <h2 id="army-supply-result-title" className="calc-dock-target" tabIndex={-1}>
-                持续供给估算
-              </h2>
-              {complete &&
-                (relicBlocksLedger ? (
-                  <strong className="production-number production-pending-badge" data-testid="production-pending-badge">
-                    {SUPPLY_PENDING_BADGE}
-                  </strong>
-                ) : (
-                  <strong className="production-number" data-testid="production-total">
-                    合计 {num(result!.total)} 人
-                  </strong>
-                ))}
-              <RelicLiveAnnouncement
-                state={complete ? relicReadiness.state : 'not-required'}
-                count={relicReadiness.count}
-                total={complete ? result!.total : 0}
-              />
-              <div className="sr-only" aria-live="polite" aria-atomic="true">
-                {complete && !relicBlocksLedger ? stepAnnouncement : ''}
-              </div>
+              <h2 id="army-supply-result-title" className="calc-dock-target" tabIndex={-1}>持续供给估算</h2>
+              {complete && (relicBlocksLedger ? (
+                <strong className="production-number production-pending-badge" data-testid="production-pending-badge">{SUPPLY_PENDING_BADGE}</strong>
+              ) : (
+                <strong className="production-number" data-testid="production-total">合计 {num(result!.total)} 人</strong>
+              ))}
+              <RelicLiveAnnouncement state={complete ? relicReadiness.state : 'not-required'} count={relicReadiness.count} total={complete ? result!.total : 0} />
+              <div className="sr-only" aria-live="polite" aria-atomic="true">{complete && !relicBlocksLedger ? stepAnnouncement : ''}</div>
             </div>
             <SupplyDistanceFields
-              className="production-settings supply-distances"
-              walk={normalizedSettings.walk}
-              farm={normalizedSettings.farm}
-              walkOptions={SUPPLY_WALK_DISTANCES}
-              farmOptions={SUPPLY_FARM_DISTANCES}
-              onWalk={(walk) => navigateSupply({ ...normalizedSettings, walk }, false)}
-              onFarm={(farm) => navigateSupply({ ...normalizedSettings, farm }, false)}
+              className="production-settings supply-distances" walk={normalizedSettings.walk} farm={normalizedSettings.farm}
+              walkOptions={SUPPLY_WALK_DISTANCES} farmOptions={SUPPLY_FARM_DISTANCES}
+              onWalk={(walk) => navigateSupply({ ...normalizedSettings, walk }, false)} onFarm={(farm) => navigateSupply({ ...normalizedSettings, farm }, false)}
             />
             {complete && result ? (
               <>
@@ -386,26 +331,14 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
                 </p>
                 {stepDiff && <ProductionStepDiffCard diff={stepDiff} onUndo={handleUndoStep} />}
                 {relicBlocksLedger && relicSurfaceState && relicReadiness.count !== null ? (
-                  <ProductionRelicPendingCard
-                    state={relicSurfaceState}
-                    count={relicReadiness.count}
-                    resources={result.resources}
-                    relic={relic}
-                    handlers={relicRetryHandlers}
-                  />
+                  <ProductionRelicPendingCard state={relicSurfaceState} count={relicReadiness.count} resources={result.resources} relic={relic} handlers={relicRetryHandlers} />
                 ) : result.supply && normalizedSettings.supply ? (
                   <ProductionSupplyLedger result={result.supply} supply={normalizedSettings.supply} />
                 ) : (
                   <ProductionResources resources={result.resources} />
                 )}
                 {result.warnings.length > 0 && (
-                  <ul className="production-warnings">
-                    {result.warnings.map((w) => (
-                      <li key={w}>
-                        <ProductionWarningText text={w} />
-                      </li>
-                    ))}
-                  </ul>
+                  <ul className="production-warnings">{result.warnings.map((w) => <li key={w}><ProductionWarningText text={w} /></li>)}</ul>
                 )}
               </>
             ) : (
@@ -414,25 +347,13 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
                 {supplyErrors.length > 0 && (
                   <div className="production-errors" role="alert">
                     <p>当前方案无法计算，请先修正以下项目：</p>
-                    <ul>
-                      {supplyErrors.map((e) => (
-                        <li key={e}>{e}</li>
-                      ))}
-                    </ul>
+                    <ul>{supplyErrors.map((e) => <li key={e}>{e}</li>)}</ul>
                     <div className="production-actions">
-                      <button type="button" className="btn" onClick={() => updateSupply({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true })}>
-                        恢复供给默认值
-                      </button>
+                      <button type="button" className="btn" onClick={() => updateSupply({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true })}>恢复供给默认值</button>
                     </div>
                   </div>
                 )}
-                {nonSupplyErrors.length > 0 && (
-                  <ul className="production-errors">
-                    {nonSupplyErrors.map((e) => (
-                      <li key={e}>{e}</li>
-                    ))}
-                  </ul>
-                )}
+                {nonSupplyErrors.length > 0 && <ul className="production-errors">{nonSupplyErrors.map((e) => <li key={e}>{e}</li>)}</ul>}
               </>
             )}
           </section>

@@ -24,6 +24,36 @@ export interface SimConfigCardProps {
   onBeforeDetailLink?: (el: HTMLElement | null) => void;
 }
 
+function SimRadioSeg({
+  className,
+  label,
+  ariaLabel,
+  secondActive,
+  firstLabel,
+  secondLabel,
+  onFirst,
+  onSecond,
+}: {
+  className: string;
+  label: string;
+  ariaLabel: string;
+  secondActive: boolean;
+  firstLabel: string;
+  secondLabel: string;
+  onFirst: () => void;
+  onSecond: () => void;
+}) {
+  return (
+    <div className={`simw-field ${className}`}>
+      <span className="simw-label simw-label-sr-mobile">{label}</span>
+      <div className="simw-seg" role="radiogroup" aria-label={ariaLabel} onKeyDown={radioKeyboard}>
+        <button type="button" role="radio" aria-checked={!secondActive} tabIndex={!secondActive ? 0 : -1} onClick={onFirst}>{firstLabel}</button>
+        <button type="button" role="radio" aria-checked={secondActive} tabIndex={secondActive ? 0 : -1} onClick={onSecond}>{secondLabel}</button>
+      </div>
+    </div>
+  );
+}
+
 export function SimConfigCard({
   state,
   unitList,
@@ -37,30 +67,24 @@ export function SimConfigCard({
   onSelectCmp,
   onBeforeDetailLink,
 }: SimConfigCardProps) {
+  const stepHead = (
+    <div className="simw-step-head">
+      <span className="simw-step-num num" aria-hidden="true">1</span>
+      <h2 id="simw-step1-title" className="simw-step-title">模拟对象</h2>
+    </div>
+  );
   if (state.mode === 'not-found' || state.mode === 'invalid-data') {
     const isNotFound = state.mode === 'not-found';
     return (
       <section className="simw-config is-minimal ds-panel" aria-labelledby="simw-step1-title" data-t="simw-config">
-        <div className="simw-step-head">
-          <span className="simw-step-num num" aria-hidden="true">
-            1
-          </span>
-          <h2 id="simw-step1-title" className="simw-step-title">
-            模拟对象
-          </h2>
-        </div>
+        {stepHead}
         <div className="simw-config-row1">
           <div className="simw-field simw-field-unit">
             <span className="simw-label simw-label-sr-mobile">单位</span>
             <div className="simw-unit-wrap">
               <UnitPicker
-                id="simunit"
-                label="单位"
-                list={unitList}
-                value={isNotFound ? undefined : state.resolved.owner}
-                invalid
-                unavailableText={isNotFound ? '未知单位' : undefined}
-                rawValue={isNotFound ? state.rawUnit : state.resolved.unit.id}
+                id="simunit" label="单位" list={unitList} value={isNotFound ? undefined : state.resolved.owner}
+                invalid unavailableText={isNotFound ? '未知单位' : undefined} rawValue={isNotFound ? state.rawUnit : state.resolved.unit.id}
                 onChange={(u) => onSelectUnit(u.id)}
               />
             </div>
@@ -90,14 +114,7 @@ export function SimConfigCard({
 
   return (
     <section className="simw-config ds-panel" aria-labelledby="simw-step1-title" data-t="simw-config">
-      <div className="simw-step-head">
-        <span className="simw-step-num num" aria-hidden="true">
-          1
-        </span>
-        <h2 id="simw-step1-title" className="simw-step-title">
-          模拟对象
-        </h2>
-      </div>
+      {stepHead}
 
       <div className="simw-config-row1">
         <div className="simw-field simw-field-unit">
@@ -114,43 +131,16 @@ export function SimConfigCard({
         {(hasElite || formMeta) && (
           <div className="simw-toggles-row">
             {hasElite && (
-              <div className="simw-field simw-field-tier">
-                <span className="simw-label simw-label-sr-mobile">档位</span>
-                <div className="simw-seg" role="radiogroup" aria-label="普通或精锐" onKeyDown={radioKeyboard}>
-                  <button type="button" role="radio" aria-checked={!eliteActive} tabIndex={!eliteActive ? 0 : -1} onClick={() => onSwitchTier('base')}>
-                    普通
-                  </button>
-                  <button type="button" role="radio" aria-checked={eliteActive} tabIndex={eliteActive ? 0 : -1} onClick={() => onSwitchTier('elite')}>
-                    精锐
-                  </button>
-                </div>
-              </div>
+              <SimRadioSeg
+                className="simw-field-tier" label="档位" ariaLabel="普通或精锐" secondActive={eliteActive}
+                firstLabel="普通" secondLabel="精锐" onFirst={() => onSwitchTier('base')} onSecond={() => onSwitchTier('elite')}
+              />
             )}
-
             {formMeta && (
-              <div className="simw-field simw-field-form">
-                <span className="simw-label simw-label-sr-mobile">形态</span>
-                <div className="simw-seg" role="radiogroup" aria-label="单位形态" onKeyDown={radioKeyboard}>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={!resolved.isSubform}
-                    tabIndex={!resolved.isSubform ? 0 : -1}
-                    onClick={() => onSwitchForm('main')}
-                  >
-                    {formMeta.mainLabel}
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={resolved.isSubform}
-                    tabIndex={resolved.isSubform ? 0 : -1}
-                    onClick={() => onSwitchForm('sub')}
-                  >
-                    {formMeta.subLabel}
-                  </button>
-                </div>
-              </div>
+              <SimRadioSeg
+                className="simw-field-form" label="形态" ariaLabel="单位形态" secondActive={resolved.isSubform}
+                firstLabel={formMeta.mainLabel} secondLabel={formMeta.subLabel} onFirst={() => onSwitchForm('main')} onSecond={() => onSwitchForm('sub')}
+              />
             )}
           </div>
         )}

@@ -1,12 +1,11 @@
 /** 同预算换攻方的窄屏单列卡片视图（默认折叠前 5 项、榜外当前配置附显、相对用时差与无障碍增强）。 */
 import type { RefObject } from 'react';
-import { SIEGE_MAX_COUNT } from '../../domain/siege';
 import type { SiegeBudgetBreakableRow } from '../../domain/siegeBudgetCompare';
 import type { Unit } from '../../domain/types';
 import { UnitIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
-import { PrereqBlock } from './SiegeBudgetZones';
-import { formatBudgetNumber, formatSiegeRealSeconds, formatSiegeSeconds, siegeBarPercent, siegeTimeDelta } from './siegeDisplay';
+import { BudgetCostSummary, BudgetSchemeBody, PrereqBlock } from './SiegeBudgetZones';
+import { formatSiegeRealSeconds, formatSiegeSeconds, siegeBarPercent, siegeTimeDelta } from './siegeDisplay';
 
 export const NARROW_PREVIEW_COUNT = 5;
 
@@ -40,13 +39,7 @@ function SiegeBudgetCard({ row, active, unit, mainGameSeconds, maxSeconds, onApp
             {row.tied && <span className="sbg-tie-tag nw">并列</span>}
           </span>
           {unit && <UnitIcon u={unit} />}
-          <div className="sbg-scheme-body ds-stack-md">
-            <span className="sbg-scheme-title ds-row-wrap">
-              <span className="nw">{row.unitZh}</span>
-              <span className="sbg-civ-badge nw">{row.schemeLabel}</span>
-            </span>
-            <span className="sbg-sub">{row.techNames.length ? row.techNames.join('、') : '无攻方科技'}</span>
-          </div>
+          <BudgetSchemeBody row={row} />
         </div>
         <div className="sbg-card-time">
           {row.isFirstVolleyKill ? (
@@ -72,17 +65,7 @@ function SiegeBudgetCard({ row, active, unit, mainGameSeconds, maxSeconds, onApp
       <div className="sbg-card-mid ds-grid-2">
         <div>
           <span className="sbg-card-label ds-muted-xs">单价 × 数量</span>
-          <span className="sbg-main-val nw">
-            <span className="num nw">{`${formatBudgetNumber(row.unitTotal)} 资`}</span> × <span className="num nw">{`${row.count} ${row.counter}`}</span>
-          </span>
-          <span className="sbg-sub">
-            实花 <span className="num nw">{formatBudgetNumber(row.spent)}</span> · 余 <span className="num nw">{formatBudgetNumber(row.remain)}</span>
-          </span>
-          {row.cappedByMaxCount && (
-            <span className="sbg-cap-tag nw">
-              受主面板上限 <span className="num nw">{SIEGE_MAX_COUNT}</span> 约束
-            </span>
-          )}
+          <BudgetCostSummary row={row} />
         </div>
         <div>
           <span className="sbg-card-label ds-muted-xs">一次性前置门槛</span>

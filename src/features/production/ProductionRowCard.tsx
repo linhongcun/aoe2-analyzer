@@ -1,14 +1,13 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef } from 'react';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
-import { CostView, RK, StatIcon } from '../../shared/ui/art';
 import { UnitPicker } from '../../shared/ui/UnitPicker';
 import { ToolFooter } from '../../shared/ui/ToolShell';
 import {
   BUILDING_LIMIT,
   mapucheSettlementFooterSummary,
-  PRODUCTION_RES,
+  PRODUCTION_LIMIT,
   productionBuildings,
   type ProductionConfig,
   type ProductionContext,
@@ -16,20 +15,10 @@ import {
   type ProductionResult,
   type ProductionRow,
 } from '../../domain/production';
-import { RES_ZH } from '../../domain/ratings';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import { QtyStepper } from './QtyStepper';
-import { AppliedText } from './AppliedText';
+import { AppliedText, ProductionFieldError as FieldError, ProductionLineMetrics } from './ProductionResources';
 import type { ProductionControlKind } from './productionStepDiff';
-
-function FieldError({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p className="production-field-error ds-row" id={id}>
-      <Icon name="triangle-alert" />
-      <span>{children}</span>
-    </p>
-  );
-}
 
 export interface ProductionRowState {
   row: ProductionRow;
@@ -67,26 +56,17 @@ export function ProductionSettingsCard({
           onChange={(v) => onContextChange({ age: Number(v) })}
         />
       </div>
-      <label>
-        木金石单程距离
-        <select aria-label="木金石单程距离" value={config.walk} onChange={(e) => onDistanceChange({ walk: Number(e.target.value) })}>
-          {[0, 1, 2, 3, 4, 5, 7, 10].map((d) => (
-            <option key={d} value={d}>
-              {d} 格
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        农田单程距离
-        <select aria-label="农田单程距离" value={config.farm} onChange={(e) => onDistanceChange({ farm: Number(e.target.value) })}>
-          {[0, 0.5, 1, 2, 3, 5, 10].map((d) => (
-            <option key={d} value={d}>
-              {d} 格
-            </option>
-          ))}
-        </select>
-      </label>
+      {[
+        ['木金石单程距离', config.walk, [0, 1, 2, 3, 4, 5, 7, 10], (walk: number) => onDistanceChange({ walk })],
+        ['农田单程距离', config.farm, [0, 0.5, 1, 2, 3, 5, 10], (farm: number) => onDistanceChange({ farm })],
+      ].map(([label, val, opts, onChange]) => (
+        <label key={label as string}>
+          {label as string}
+          <select aria-label={label as string} value={val as number} onChange={(e) => (onChange as (n: number) => void)(Number(e.target.value))}>
+            {(opts as number[]).map((d) => <option key={d} value={d}>{d} 格</option>)}
+          </select>
+        </label>
+      ))}
     </div>
   );
 }
@@ -123,12 +103,11 @@ export function ProductionRowCard({
   const { row, index, unit, buildings, unitInvalid, buildingInvalid, countInvalid } = state;
   const stepperClickRef = useRef<'count-dec' | 'count-inc' | null>(null);
   const composingRef = useRef(false);
+  const stepperSide = (el: Element | null): 'count-dec' | 'count-inc' =>
+    el?.closest('.qty-stepper')?.firstElementChild === el ? 'count-dec' : 'count-inc';
+
   const rowHasError = unitInvalid || buildingInvalid || countInvalid;
   const isPaused = !rowHasError && line?.count === 0;
-  const spendEntries = line
-    ? PRODUCTION_RES.map((key) => ({ key, value: line.spend[key] })).filter((item) => item.value > 0)
-    : [];
-
   return (
     <article
       className={`production-row${rowHasError ? ' is-invalid' : isPaused ? ' is-paused' : ''}`}
@@ -174,40 +153,22 @@ export function ProductionRowCard({
         </div>
         <div
           className="production-field production-row-count-field"
-          onClickCapture={(event) => {
-            const btn = (event.target as Element | null)?.closest('button.qty-stepper-btn');
-            if (!btn) {
-              stepperClickRef.current = null;
-              return;
-            }
-            const stepper = btn.closest('.qty-stepper');
-            stepperClickRef.current = stepper?.firstElementChild === btn ? 'count-dec' : 'count-inc';
+          onClickCapture={(e) => {
+            const btn = (e.target as Element | null)?.closest('button.qty-stepper-btn');
+            stepperClickRef.current = btn ? stepperSide(btn) : null;
           }}
-          onFocusCapture={(event) => {
-            const target = event.target as HTMLElement | null;
-            if (!target) return;
-            if (target.tagName === 'INPUT') onControlFocus(index, 'count-input');
-            else if (target.classList.contains('qty-stepper-btn')) {
-              const stepper = target.closest('.qty-stepper');
-              onControlFocus(index, stepper?.firstElementChild === target ? 'count-dec' : 'count-inc');
-            }
+          onFocusCapture={(e) => {
+            const target = e.target as HTMLElement | null;
+            if (target?.tagName === 'INPUT') onControlFocus(index, 'count-input');
+            else if (target?.classList.contains('qty-stepper-btn')) onControlFocus(index, stepperSide(target));
           }}
-          onCompositionStartCapture={() => {
-            composingRef.current = true;
+          onCompositionStartCapture={() => { composingRef.current = true; }}
+          onCompositionEndCapture={() => { composingRef.current = false; }}
+          onKeyDownCapture={(e) => {
+            if (e.key === 'Enter' && !composingRef.current && !e.nativeEvent.isComposing && (e.target as HTMLElement | null)?.tagName === 'INPUT') onCountCommit(index);
           }}
-          onCompositionEndCapture={() => {
-            composingRef.current = false;
-          }}
-          onKeyDownCapture={(event) => {
-            if (event.key === 'Enter' && !composingRef.current && !event.nativeEvent.isComposing && (event.target as HTMLElement | null)?.tagName === 'INPUT') {
-              onCountCommit(index);
-            }
-          }}
-          onBlurCapture={(event) => {
-            if ((event.target as HTMLElement | null)?.tagName === 'INPUT') {
-              composingRef.current = false;
-              onCountCommit(index);
-            }
+          onBlurCapture={(e) => {
+            if ((e.target as HTMLElement | null)?.tagName === 'INPUT') { composingRef.current = false; onCountCommit(index); }
           }}
         >
           <label htmlFor={`production-count-${index}`}>建筑数量</label>
@@ -256,44 +217,7 @@ export function ProductionRowCard({
       </div>
       {!rowHasError && line && (
         <div className="production-line-result" data-testid="production-line-result">
-          <div className="production-line-metrics">
-            <div className="production-metric-cell">
-              <span className="production-metric-label">{line.trainCount > 1 ? '每对造价' : '单个造价'}</span>
-              <span className="production-metric-val">
-                <CostView c={line.cost} />
-              </span>
-            </div>
-            <div className="production-metric-cell">
-              <span className="production-metric-label">实际训练</span>
-              <b className="production-metric-val production-number num nw">
-                {num(line.seconds)} 秒 / {line.trainCount > 1 ? '对' : '个'}
-              </b>
-            </div>
-            <div className={`production-metric-cell${isPaused ? '' : ' is-output'}`}>
-              <span className="production-metric-label">产量</span>
-              <b className="production-metric-val production-number num nw">{num(line.perMinute)} 个 / 分钟</b>
-            </div>
-            <div className={`production-metric-cell${spendEntries.length > 0 ? ' is-spend' : ''}`}>
-              <span className="production-metric-label">每分钟开销</span>
-              <span className="production-metric-val production-spend-list">
-                {spendEntries.length > 0 ? (
-                  spendEntries.map(({ key, value }) => {
-                    const iconKey = RK[key];
-                    return (
-                      <span key={key} className="production-spend-item num nw">
-                        {iconKey && <StatIcon k={iconKey} t={RES_ZH[key]} />}
-                        <span>
-                          {num(value)} {RES_ZH[key]}
-                        </span>
-                      </span>
-                    );
-                  })
-                ) : (
-                  <span className="num nw">0</span>
-                )}
-              </span>
-            </div>
-          </div>
+          <ProductionLineMetrics line={line} />
           {(line.trainCount > 1 || line.applied.length > 0 || line.rowWarnings.length > 0) && (
             <div className="production-line-notes">
               {line.trainCount > 1 && (
@@ -366,5 +290,72 @@ export function ProductionFooter({
         </div>
       </details>
     </ToolFooter>
+  );
+}
+
+export interface ProductionRowHandlers {
+  onUnitChange: (index: number, unitId: number, nextBuilding: number) => void;
+  onBuildingChange: (index: number, buildingId: number) => void;
+  onCountStep: (index: number, count: string, control: 'count-dec' | 'count-inc') => void;
+  onCountInput: (index: number, count: string) => void;
+  onCountCommit: (index: number) => void;
+  onControlFocus: (index: number, control: ProductionControlKind) => void;
+  onDelete: (index: number) => void;
+}
+
+export function ProductionDemandsSection({
+  ctx,
+  config,
+  rowStates,
+  rowKeys,
+  rowLines,
+  unitEntries,
+  buildingHints,
+  onAddRow,
+  ...handlers
+}: ProductionRowHandlers & {
+  ctx: ProductionContext;
+  config: ProductionConfig;
+  rowStates: readonly ProductionRowState[];
+  rowKeys: readonly string[];
+  rowLines: readonly (ProductionLine | undefined)[];
+  unitEntries: { u: NonNullable<ProductionRowState['unit']> }[];
+  buildingHints: Record<number, string>;
+  onAddRow: () => void;
+}) {
+  return (
+    <section className="production-demands" aria-labelledby="production-demands-title">
+      <div className="production-section-title">
+        <h2 id="production-demands-title">
+          生产需求 <span className="production-demands-count num nw">{config.rows.length} / {PRODUCTION_LIMIT} 行</span>
+        </h2>
+        <button id="production-add-row" type="button" className="btn" disabled={config.rows.length >= PRODUCTION_LIMIT} onClick={onAddRow}>
+          <Icon name="plus" />添加需求
+        </button>
+      </div>
+      <p className="note">
+        每行最多 <span className="num nw">{BUILDING_LIMIT} 座</span>专用建筑，填 <span className="num nw">0 座</span>暂停。
+        {config.rows.length >= PRODUCTION_LIMIT ? '已达上限，删除一行后可添加。' : '单位随文明、时代和科技变化。'}
+      </p>
+      {config.rows.length === 0 ? (
+        <div className="production-demands-empty">
+          <strong>暂无需求</strong>
+          <p className="note">添加生产需求后查看配置。</p>
+        </div>
+      ) : (
+        rowStates.map((state) => (
+          <ProductionRowCard
+            key={rowKeys[state.index] ?? state.index}
+            ctx={ctx}
+            config={config}
+            state={state}
+            unitEntries={unitEntries}
+            line={rowLines[state.index]}
+            buildingHint={buildingHints[state.index]}
+            {...handlers}
+          />
+        ))
+      )}
+    </section>
   );
 }
