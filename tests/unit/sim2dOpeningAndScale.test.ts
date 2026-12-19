@@ -272,7 +272,9 @@ describe('SIM2D_MAX_PER_SIDE = 120 大规模仿真准入、性能/内存/对称�
     expect(a1.summary.duration).toBe(a2.summary.duration);
     expect(Math.min(a1.summary.computeMs, a2.summary.computeMs)).toBeLessThanOrEqual(800);
     assertSwapSymmetry(asymIn.a, asymIn.b);
-  }, 30_000);
+    const bAsym = runSim2dBatch({ a: asymIn.a, b: asymIn.b, runs: 10, baseSeed: SIM2D_DEFAULT_SEED });
+    expect(bAsym.status === 'ok' && [bAsym.batch.runs, bAsym.batch.requestedRuns, bAsym.batch.deterministic, bAsym.batch.computeMs <= 7000]).toEqual([1, 10, true, true]);
+  }, 45_000);
 
   it('场景 2（120v120 高弹丸远程）满足性能、内存、确定性与对称门禁', () => {
     const rangedIn = buildSpecial([item(492, 'Britons', 120)], [item(559, 'Chinese', 120)], { recordReplay: true }).input;
@@ -283,8 +285,8 @@ describe('SIM2D_MAX_PER_SIDE = 120 大规模仿真准入、性能/内存/对称�
     expect(Math.min(r1.summary.computeMs, r2.summary.computeMs)).toBeLessThanOrEqual(800);
     assertSwapSymmetry(rangedIn.a, rangedIn.b, { enabledHookIds: rangedIn.options?.enabledHookIds });
     const bR = runSim2dBatch({ a: rangedIn.a, b: rangedIn.b, runs: 10, baseSeed: SIM2D_DEFAULT_SEED, options: { enabledHookIds: rangedIn.options?.enabledHookIds } });
-    expect(bR.status === 'ok' && [bR.batch.runs, bR.batch.deterministic, bR.batch.computeMs <= 6500]).toEqual([10, false, true]);
-  }, 30_000);
+    expect(bR.status === 'ok' && [bR.batch.runs, bR.batch.requestedRuns, bR.batch.deterministic, bR.batch.computeMs <= 6500]).toEqual([10, 10, false, true]);
+  }, 45_000);
 
   it('场景 3（120v120 三行混编胡斯掩护与重弹丸压测）满足性能、内存与对称门禁', () => {
     const mixIn = buildSpecial(
@@ -298,10 +300,12 @@ describe('SIM2D_MAX_PER_SIDE = 120 大规模仿真准入、性能/内存/对称�
     expect([x1.summary.duration, x1.summary.a.total.hp]).toEqual([x2.summary.duration, x2.summary.a.total.hp]);
     expect(Math.min(x1.summary.computeMs, x2.summary.computeMs)).toBeLessThanOrEqual(1000);
     assertSwapSymmetry(mixIn.a, mixIn.b, { enabledHookIds: mixIn.options?.enabledHookIds });
+    const bMix = runSim2dBatch({ a: mixIn.a, b: mixIn.b, runs: 10, baseSeed: SIM2D_DEFAULT_SEED, options: { enabledHookIds: mixIn.options?.enabledHookIds } });
+    expect(bMix.status === 'ok' && [bMix.batch.runs, bMix.batch.requestedRuns, bMix.batch.deterministic, bMix.batch.computeMs <= 8500]).toEqual([10, 10, false, true]);
     assertReplayInvariants(
       runSim2d(buildSpecial([item(359, 'Bohemians', 40), item(1706, 'Bohemians', 40), item(492, 'Bohemians', 40)], [item(559, 'Chinese', 120)], { recordReplay: true }).input),
     );
-  }, 30_000);
+  }, 45_000);
 
   it('场景 4（480 槽 120v120 动态下马镜像）满足性能、内存与对称门禁', () => {
     const konIn = buildSpecial([item(1227, 'Bulgarians', 120)], [item(1227, 'Bulgarians', 120)], { recordReplay: true }).input;
@@ -310,7 +314,9 @@ describe('SIM2D_MAX_PER_SIDE = 120 大规模仿真准入、性能/内存/对称�
     assertReplayInvariants(k2);
     expect([k1.summary.winner, k1.summary.duration, k1.replay!.unitCount]).toEqual(['draw', k2.summary.duration, 480]);
     expect(Math.min(k1.summary.computeMs, k2.summary.computeMs)).toBeLessThanOrEqual(1500);
-  }, 30_000);
+    const bKon = runSim2dBatch({ a: konIn.a, b: konIn.b, runs: 10, baseSeed: SIM2D_DEFAULT_SEED, options: { enabledHookIds: konIn.options?.enabledHookIds } });
+    expect(bKon.status === 'ok' && [bKon.batch.runs, bKon.batch.requestedRuns, bKon.batch.deterministic, bKon.batch.computeMs <= 12_000]).toEqual([1, 10, true, true]);
+  }, 45_000);
 
   it('300 秒长战两层回放压实与单局伤害缓存隔离', () => {
     const tank = makeSynth({ name: 'StressTank', hp: 5000, attack: { 近战: 1 }, armor: { 近战: 0, 穿刺: 0 }, rof: 1 });

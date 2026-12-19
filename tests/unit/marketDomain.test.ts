@@ -31,6 +31,7 @@ import {
   MARKET_BUILDING_ID,
   marketFeeFacts,
   SARACEN_MARKET_TECH,
+  SARACENS_EN,
   UGC_DEFAULT_RATE,
   UGC_MARKET_CHECKED,
   type MarketEco,
@@ -184,6 +185,18 @@ describe('市场交易费/进贡税真源交叉一致性与建筑/科技页互�
     fakeDat.techs.Guilds!.eco.find((e) => e.res === 78)!.v = 0.2;
     (fakeEco.ecoTechs?.['15']?.effects as { res?: number; v?: number }[]).find((e) => e.res === 78)!.v = 0.2;
     expect([marketFeeFacts(fakeDat, fakeEco).guilds?.value, MARKET_DATA.guilds.fee]).toEqual([0.2, 0.15]);
+
+    const shiftedDat = structuredClone(DAT);
+    shiftedDat.techs.Guilds!.eco.find((e) => e.res === 78)!.v = 0.12;
+    const dupGuildsDat = structuredClone(DAT);
+    dupGuildsDat.techs.Guilds!.eco.push({ res: 78, op: 'set', v: 0.15, name: '资源78' });
+    const missingSarEco = structuredClone(liveEco);
+    missingSarEco.civEco = { ...missingSarEco.civEco, [SARACENS_EN]: [] };
+    expect([
+      marketFeeFacts(shiftedDat, structuredClone(liveEco)).guilds,
+      marketFeeFacts(dupGuildsDat, liveEco).guilds,
+      marketFeeFacts(DAT, missingSarEco).saracens,
+    ]).toEqual([null, null, null]);
 
     const baseDat = structuredClone(DAT);
     baseDat.techs['Grand Trunk Road']?.eco.push({ res: 46, op: 'set', v: 0.3, name: '资源46' });

@@ -23,6 +23,52 @@ function rewriteAt(data: unknown, path: readonly (string | number)[], value: unk
   return copy;
 }
 
+function deleteAt(data: unknown, path: readonly (string | number)[]): unknown {
+  const copy: unknown = structuredClone(data);
+  let target = copy;
+  for (const key of path.slice(0, -1)) target = (target as Record<string, unknown>)[key];
+  delete (target as Record<string, unknown>)[path.at(-1)!];
+  return copy;
+}
+
+const MISSING_REQUIRED_CASES: readonly [string, readonly (string | number)[]][] = [
+  ['charge_attack', ['tech']],
+  ['buildings', [0, 'en']],
+  ['garrison_healing', ['hostIds']],
+  ['civ_evaluation_naval_a4', ['civs', 'Malay', 'axes', 'water_eco', 'defenseCheck', 'maxProj']],
+  ['scripted_unmodeled_mechanisms', ['techs', 0, 'units']],
+];
+
+const PUBLIC_SOURCE_URLS_VALID = [
+  'https://github.com/owner/project/blob/0123456789abcdef0123456789abcdef01234567/data.json',
+  'https://www.ageofempires.com/games/age-of-empires-ii/',
+  'http://example.com/guide',
+  'https://8.8.8.8/guide',
+  'https://[2606:4700:4700::1111]/guide',
+] as const;
+
+const PUBLIC_SOURCE_URLS_INVALID = [
+  'file:///data/source.csv',
+  '/source/data.json',
+  'javascript:alert(1)',
+  'https://user:password@github.com/repo',
+  'http://localhost/guide',
+  'http://127.0.0.1/guide',
+  'http://0x7f000001/guide',
+  'http://192.168.1.1/guide',
+  'http://169.254.169.254/latest',
+  'https://[::1]/guide',
+  'http://[::ffff:127.0.0.1]/guide',
+  'http://[fc00::1]/guide',
+  'https://[2001:db8::1]/guide',
+  'https://[3fff::1]/guide',
+  'http://192.88.99.1/guide',
+  'https:example.com/guide',
+  'https:///example.com/guide',
+  'https://example.com\\guide',
+  'https://source.internal/guide',
+] as const;
+
 afterEach(() => {
   vi.doUnmock('../../data/game/construction.json');
   vi.unstubAllGlobals();
@@ -126,6 +172,20 @@ describe('内容与生成 JSON Schema 全覆盖、公开来源边界与动态入
     for (const m of [...STRUCTURE_MUTATIONS, ...SOURCE_MUTATIONS]) {
       expect(validateDocument(`data/game/${m.file}.json`, rewriteAt(cached(m.file), m.path, m.value)).valid, `${m.file}:${m.path.join('.')}`).toBe(false);
     }
+    for (const [file, path] of MISSING_REQUIRED_CASES) {
+      const res = validateDocument(`data/game/${file}.json`, deleteAt(cached(file), path));
+      expect([res.valid, res.problems.some((p) => p.code === 'schema')], `${file}:delete:${path.join('.')}`).toEqual([false, true]);
+    }
+    const badBengaliEco = structuredClone(eco);
+    const ageSpawnRow = badBengaliEco.civEco.Bengalis.find((row) => 'ageSpawn' in row && row.ageSpawn);
+    expect(ageSpawnRow).toBeDefined();
+    (ageSpawnRow as unknown as { ageSpawn: Record<string, unknown> }).ageSpawn.extra = 1;
+    const bengaliRes = validateDocument('data/game/eco.json', badBengaliEco);
+    expect([bengaliRes.valid, bengaliRes.problems.some((p) => p.code === 'schema')]).toEqual([false, true]);
+    const badConRef = structuredClone(construction);
+    badConRef.civs.Franks.units = 999;
+    const conRefRes = validateDocument('data/game/construction.json', badConRef);
+    expect([conRefRes.valid, conRefRes.problems.some((p) => p.code === 'reference'), conRefRes.problems.some((p) => p.code === 'schema')]).toEqual([false, true, false]);
 
     // 文明阵容骨架、内容文件未知字段、timeline meta 与 eco/mapModels/garrison_general 特例
     for (const mutate of [
@@ -186,12 +246,8 @@ describe('内容与生成 JSON Schema 全覆盖、公开来源边界与动态入
   });
 
   it('公开来源策略、棘轮防回归、动态入口拒收与 check-content CLI 模式', async () => {
-    for (const ok of ['https://github.com/owner/project/blob/0123456789abcdef0123456789abcdef01234567/data.json', 'https://www.ageofempires.com/', 'https://8.8.8.8/guide']) {
-      expect(isPublicSourceUrl(ok), ok).toBe(true);
-    }
-    for (const bad of ['file:///data/source.csv', '/source/data.json', 'javascript:alert(1)', 'http://localhost/guide', 'http://192.168.1.1/guide', 'https://[::1]/guide', 'http://0x7f000001/guide', 'https://source.internal/guide']) {
-      expect(isPublicSourceUrl(bad), bad).toBe(false);
-    }
+    for (const ok of PUBLIC_SOURCE_URLS_VALID) expect(isPublicSourceUrl(ok), ok).toBe(true);
+    for (const bad of PUBLIC_SOURCE_URLS_INVALID) expect(isPublicSourceUrl(bad), bad).toBe(false);
     for (const ok of ['DE185872', '2026-10-26 核对', 'decade', 'defaced', '来源 https://github.com/owner/project/blob/0123456789abcdef0123456789abcdef01234567/data.json']) {
       expect(isPublicSourceText(ok), ok).toBe(true);
     }

@@ -181,9 +181,12 @@ describe('攻城拆建筑引擎：手推炮 1,107 组合、冲车/巨投、防�
 
     const sup = decodeSiege('?unit=36&n=4&bldg=82&civ=Ethiopians&armor=51,50', CORE);
     expect([decodeSiege('?' + encodeSiege(sup), CORE), decodeSiege('?unit=invalid&bldg=99999&n=-1', CORE).n, decodeSiege('?n=99999', CORE).n]).toEqual([sup, 4, SIEGE_MAX_COUNT]);
-    expect([parseSiegeCountInput('1'), parseSiegeCountInput(String(SIEGE_MAX_COUNT)), parseSiegeCountInput('0'), parseSiegeCountInput('1.5'), parseSiegeCountInput('04')]).toEqual([
-      1, SIEGE_MAX_COUNT, null, null, null,
-    ]);
+    for (const [raw, expected] of [['1', 1], ['4', 4], ['6', 6], [String(SIEGE_MAX_COUNT), SIEGE_MAX_COUNT]] as const) {
+      expect(parseSiegeCountInput(raw), raw).toBe(expected);
+    }
+    for (const bad of ['', '0', '-1', String(SIEGE_MAX_COUNT + 1), '1.5', 'abc', '1e2', ' 4', '4 ', ' 4 ', '+4', '04', '99999999999999999999']) {
+      expect(parseSiegeCountInput(bad), JSON.stringify(bad)).toBeNull();
+    }
     const bounds = { min: 1, max: SIEGE_MAX_COUNT };
     expect([canStepQuantity('41', 1, bounds), stepQuantity('41', -1, bounds), stepQuantity('0', 1, bounds), stepQuantity('1.5', 1, bounds), stepQuantity('abc', -1, bounds)]).toEqual([
       false, '40', '1', '2', '1',
