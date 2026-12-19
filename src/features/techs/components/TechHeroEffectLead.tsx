@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import type { TechHeroEffectLead as TechHeroEffectLeadModel } from '../logic/techDetailSummary';
-import './tech-effect-lead.css';
 
 export interface TechHeroEffectLeadProps {
   readonly techId: number;

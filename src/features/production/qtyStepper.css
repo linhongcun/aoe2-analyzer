@@ -1,58 +1,148 @@
-/* 数量步进器（Issue 1281）：单层胶囊外框、44x44 按钮热区、内框无双圆角、双主题 AA 对比度。 */
-.qty-stepper {
-  display: flex;
-  align-items: stretch;
-  width: 100%;
-  min-width: 134px;
-  min-height: 44px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  overflow: hidden;
-}
+/* 数量步进器统一基础与物理分区样式（含持续生产需求行、多元供给卡与训练总价行；44x44+ 热区与容器断点）。 */
+.qty-stepper { display: flex; align-items: stretch; width: 100%; min-width: 134px; min-height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; }
 .qty-stepper.is-invalid { border-color: var(--color-bad); }
 .qty-stepper:focus-within { border-color: var(--color-focus); box-shadow: var(--focus-ring); }
-.qty-stepper > .qty-stepper-btn {
-  flex: 0 0 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  cursor: pointer;
-}
+.qty-stepper > .qty-stepper-btn { flex: 0 0 44px; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: var(--color-surface-2); color: var(--color-text); cursor: pointer; }
 .qty-stepper > .qty-stepper-btn:first-child { border-right: 1px solid var(--color-border); }
 .qty-stepper > .qty-stepper-btn:last-child { border-left: 1px solid var(--color-border); }
 .qty-stepper > .qty-stepper-btn:hover:not(:disabled) { background: var(--color-control); }
-.qty-stepper > .qty-stepper-btn:disabled {
-  background: var(--color-surface-2);
-  color: var(--color-muted);
-  cursor: not-allowed;
-}
-.qty-stepper > input.qty-stepper-input {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--space-1);
-  border: 0;
-  border-radius: 0;
-  background: var(--color-surface);
-  color: var(--color-text);
-  text-align: center;
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
+.qty-stepper > .qty-stepper-btn:disabled { background: var(--color-surface-2); color: var(--color-muted); cursor: not-allowed; }
+.qty-stepper > input.qty-stepper-input { flex: 1 1 0; width: auto; min-width: 44px; min-height: 44px; padding: 0 var(--space-1); border: 0; border-radius: 0; background: var(--color-surface); color: var(--color-text); text-align: center; font-size: var(--fs-body); font-weight: 600; }
 .qty-stepper.is-invalid > input.qty-stepper-input { background: var(--color-bad-soft); }
+.qty-stepper > :is(.qty-stepper-btn, input.qty-stepper-input):focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 
-/* 特异性高于 .train-total-page :focus-visible (0,2,0)，确保内缩焦点环不被 overflow: hidden 裁切 */
-.qty-stepper > .qty-stepper-btn:focus-visible, .qty-stepper > input.qty-stepper-input:focus-visible {
+/* 持续生产需求行、供给卡与训练总价行：三段物理分隔线（45/46/47px 热区防误触） */
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper {
+  position: relative;
+  column-gap: 2px;
+  min-width: 141px;
+  min-height: 47px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  overflow: visible;
+}
+.train-total-page .train-total-row .qty-stepper { isolation: isolate; width: auto; align-self: stretch; margin-inline: -1px; }
+
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper::before,
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-border);
+  pointer-events: auto;
+  z-index: 2;
+}
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper::before { left: 46px; }
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper::after { right: 45px; }
+
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel
+) .qty-stepper:focus-within { border-color: var(--color-focus); box-shadow: none; }
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel
+) .qty-stepper.is-invalid,
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel
+) .qty-stepper.is-invalid:focus-within { border-color: var(--color-bad); box-shadow: none; }
+
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper > .qty-stepper-btn {
+  position: relative; flex: 0 0 45px; width: 45px; min-width: 45px; min-height: 45px; border: 0; background: transparent; color: var(--color-text);
+}
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper > .qty-stepper-btn::before { content: ''; position: absolute; inset: 0; margin: auto; width: 32px; height: 32px; border-radius: var(--radius-pill); background: var(--color-surface-2); pointer-events: none; }
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper > .qty-stepper-btn > .ic { position: relative; width: 18px; height: 18px; pointer-events: none; }
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper > .qty-stepper-btn:hover:not(:disabled) { background: transparent; }
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper > .qty-stepper-btn:hover:not(:disabled)::before { background: var(--color-control); }
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper > .qty-stepper-btn:active:not(:disabled)::before { background: var(--color-accent-soft); }
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper > .qty-stepper-btn:disabled { background: transparent; color: var(--color-muted); cursor: not-allowed; }
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper > .qty-stepper-btn:disabled::before { background: transparent; }
+
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper > input.qty-stepper-input { position: relative; z-index: 1; min-width: 45px; min-height: 45px; padding-inline: 0; }
+.train-total-page .train-total-row .qty-stepper > input.qty-stepper-input::placeholder { color: var(--color-muted); font-size: var(--fs-sm); font-weight: 400; }
+
+:is(
+  section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+  section.production-page[data-testid='army-supply-page'] .production-supply-panel,
+  .train-total-page .train-total-row
+) .qty-stepper > :is(.qty-stepper-btn:focus-visible, input.qty-stepper-input:focus, input.qty-stepper-input:focus-visible) {
   outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+section.production-page:is([data-testid='production-page'], [data-testid='army-supply-page']) .production-supply-panel .supply-section { container-type: inline-size; }
+@container (width < 328px) {
+  section.production-page:is([data-testid='production-page'], [data-testid='army-supply-page']) .production-supply-panel .supply-section .supply-grid-2:has(.qty-stepper) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  :is(
+    section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
+    section.production-page[data-testid='army-supply-page'] .production-supply-panel
+  ) .qty-stepper > :is(.qty-stepper-btn, input.qty-stepper-input),
+  .train-total-page .qty-stepper-input {
+    scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
 }

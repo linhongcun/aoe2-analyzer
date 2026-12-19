@@ -6,15 +6,10 @@ import type { DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { Icon } from '../../../shared/ui/Icon';
 import { clearUnitCivGuide } from '../unitCivGuide';
 
-const ACTIVE_TOLERANCE_PX = 0.5;
-const TIE_TOLERANCE_PX = 1;
-const FALLBACK_BAR_HEIGHT_PX = 52;
-const FALLBACK_NAV_BOTTOM_PX = 112;
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
 function setCssVar(el: HTMLElement | null, name: string, value: string): void {
-  if (!el?.style) return;
-  if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+  if (el?.style && el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
 }
 
 export interface UnitChapterCivBarProps {
@@ -30,15 +25,7 @@ export interface UnitChapterCivBarProps {
 }
 
 export function UnitChapterCivBar({
-  items,
-  routeKey,
-  u,
-  owner,
-  selectedCivEn,
-  invalidCiv,
-  cannotTrain,
-  onChangeCiv,
-  onCloseCiv,
+  items, routeKey, u, owner, selectedCivEn, invalidCiv, cannotTrain, onChangeCiv, onCloseCiv,
 }: UnitChapterCivBarProps) {
   const navRef = useRef<HTMLElement>(null);
   const toggleBtnRef = useRef<HTMLButtonElement>(null);
@@ -57,48 +44,33 @@ export function UnitChapterCivBar({
   const menuOpen = menuState.routeKey === routeKey && menuState.open;
   const setMenuOpen = useCallback(
     (next: boolean | ((prev: boolean) => boolean)) =>
-      setMenuState((prev) => {
-        const cur = prev.routeKey === routeKey && prev.open;
-        return { routeKey, open: typeof next === 'function' ? next(cur) : next };
-      }),
+      setMenuState((prev) => ({ routeKey, open: typeof next === 'function' ? next(prev.routeKey === routeKey && prev.open) : next })),
     [routeKey],
   );
 
   useEffect(() => clearUnitCivGuide, []);
+  useEffect(() => { preferredIdRef.current = null; }, [routeKey]);
 
-  useEffect(() => {
-    preferredIdRef.current = null;
-  }, [routeKey]);
-
-  // 监测全局顶栏与自身高度，同步写回 .ds-shell 的 --detail-nav-top 与 --detail-chapter-bar-h 并高亮当前章节
   useEffect(() => {
     const nav = navRef.current;
     if (!nav || typeof window === 'undefined') return;
     const shell = nav.closest<HTMLElement>('.ds-shell') ?? nav.parentElement;
-
-    const queryTopbar = (): HTMLElement | null =>
-      typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector<HTMLElement>('header.topbar') : null;
-    const getById = (id: string): HTMLElement | null =>
-      typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById(id) : null;
+    const queryTopbar = () => (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector<HTMLElement>('header.topbar') : null);
+    const getById = (id: string) => (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById(id) : null);
 
     const syncLayoutVars = () => {
-      const topbarEl = queryTopbar();
-      const topbarHeight = topbarEl ? topbarEl.getBoundingClientRect().height : 0;
+      const topbarHeight = queryTopbar()?.getBoundingClientRect().height ?? 0;
       if (topbarHeight > 0) setCssVar(shell, '--detail-nav-top', `${topbarHeight}px`);
-      const barHeight = nav.getBoundingClientRect().height || FALLBACK_BAR_HEIGHT_PX;
-      setCssVar(shell, '--detail-chapter-bar-h', `${barHeight}px`);
+      setCssVar(shell, '--detail-chapter-bar-h', `${nav.getBoundingClientRect().height || 52}px`);
     };
 
     let frame = 0;
     const readLayoutAndActive = () => {
       frame = 0;
       syncLayoutVars();
-      const boundary = (nav.getBoundingClientRect().bottom || FALLBACK_NAV_BOTTOM_PX) + 12;
+      const boundary = (nav.getBoundingClientRect().bottom || 112) + 12;
       const mountedIds = itemIds.filter((id) => getById(id) !== null);
-      if (!mountedIds.length) {
-        setActiveId(firstId);
-        return;
-      }
+      if (!mountedIds.length) { setActiveId(firstId); return; }
       const docHeight = typeof document !== 'undefined' ? (document.documentElement?.scrollHeight ?? 0) : 0;
       const winHeight = window.innerHeight ?? 0;
       const winScrollY = window.scrollY ?? 0;
@@ -112,9 +84,8 @@ export function UnitChapterCivBar({
           const el = getById(id);
           if (!el) continue;
           const top = el.getBoundingClientRect().top;
-          const tied = Math.abs(top - nearest) <= TIE_TOLERANCE_PX;
-          const isPreferred = preferredIdRef.current === id;
-          if (top <= boundary + ACTIVE_TOLERANCE_PX && (top > nearest + TIE_TOLERANCE_PX || (tied && isPreferred))) {
+          const tied = Math.abs(top - nearest) <= 1;
+          if (top <= boundary + 0.5 && (top > nearest + 1 || (tied && preferredIdRef.current === id))) {
             current = id;
             nearest = top;
           }
@@ -124,21 +95,14 @@ export function UnitChapterCivBar({
     };
 
     const schedule = () => {
-      if (typeof window.requestAnimationFrame !== 'function') return;
-      if (!frame) frame = window.requestAnimationFrame(readLayoutAndActive);
+      if (typeof window.requestAnimationFrame === 'function' && !frame) frame = window.requestAnimationFrame(readLayoutAndActive);
     };
     scheduleRef.current = schedule;
-
-    const clearPreferred = () => {
-      preferredIdRef.current = null;
-    };
-    const onKeyScroll = (event: KeyboardEvent) => {
-      if (SCROLL_KEYS.has(event.key)) preferredIdRef.current = null;
-    };
+    const clearPreferred = () => { preferredIdRef.current = null; };
+    const onKeyScroll = (e: KeyboardEvent) => { if (SCROLL_KEYS.has(e.key)) preferredIdRef.current = null; };
 
     syncLayoutVars();
     schedule();
-
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     window.addEventListener('wheel', clearPreferred, { passive: true });
@@ -150,10 +114,7 @@ export function UnitChapterCivBar({
     if (topbar) observer?.observe(topbar);
     if (shell) observer?.observe(shell);
     observer?.observe(nav);
-    for (const id of itemIds) {
-      const el = getById(id);
-      if (el) observer?.observe(el);
-    }
+    for (const id of itemIds) { const el = getById(id); if (el) observer?.observe(el); }
 
     return () => {
       scheduleRef.current = null;
@@ -167,28 +128,17 @@ export function UnitChapterCivBar({
     };
   }, [firstId, itemIds, routeKey]);
 
-  // 移动端章节菜单 Esc 收起回焦与点外关闭
   useEffect(() => {
     if (!menuOpen || typeof document === 'undefined') return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setMenuOpen(false);
-        toggleBtnRef.current?.focus();
-      }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); setMenuOpen(false); toggleBtnRef.current?.focus(); }
     };
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target as Node | null;
-      if (target && navRef.current && !navRef.current.contains(target)) {
-        setMenuOpen(false);
-      }
+    const onPointerDown = (e: MouseEvent) => {
+      if (e.target instanceof Node && navRef.current && !navRef.current.contains(e.target)) setMenuOpen(false);
     };
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('mousedown', onPointerDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('mousedown', onPointerDown);
-    };
+    return () => { document.removeEventListener('keydown', onKeyDown); document.removeEventListener('mousedown', onPointerDown); };
   }, [menuOpen, setMenuOpen]);
 
   const handleSelectItem = (item: DetailChapterItem) => {
@@ -202,15 +152,7 @@ export function UnitChapterCivBar({
     <nav ref={navRef} className={`detail-chapters ud-jump${menuOpen ? ' is-menu-open' : ''}`} aria-label="本页章节">
       <div className="ud-jump-inner">
         <div className="ud-jump-mobile-wrap">
-          <button
-            ref={toggleBtnRef}
-            type="button"
-            className="ud-jump-mobile-toggle"
-            aria-expanded={menuOpen}
-            aria-controls={menuId}
-            data-t="unit-chapter-mobile-toggle"
-            onClick={() => setMenuOpen((prev) => !prev)}
-          >
+          <button ref={toggleBtnRef} type="button" className="ud-jump-mobile-toggle" aria-expanded={menuOpen} aria-controls={menuId} data-t="unit-chapter-mobile-toggle" onClick={() => setMenuOpen((p) => !p)}>
             <Icon name="menu" />
             <span className="ds-ellipsis">章节 · {activeItem?.label ?? '属性'}</span>
             <Icon name={menuOpen ? 'chevron-up' : 'chevron-down'} />
@@ -218,42 +160,19 @@ export function UnitChapterCivBar({
         </div>
 
         <div id={menuId} className={`ud-jump-scroll${menuOpen ? ' is-open' : ''}`} data-t="unit-chapter-list">
-          {items.map((item) => {
-            const current = resolvedActiveId === item.id ? 'location' : undefined;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className="ud-jump-btn"
-                aria-current={current}
-                onClick={() => handleSelectItem(item)}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+          {items.map((item) => (
+            <button key={item.id} type="button" className="ud-jump-btn" aria-current={resolvedActiveId === item.id ? 'location' : undefined} onClick={() => handleSelectItem(item)}>
+              {item.label}
+            </button>
+          ))}
         </div>
 
-        <div
-          className="ud-jump-civ"
-          onPointerDown={() => {
-            if (menuOpen) setMenuOpen(false);
-          }}
-        >
-          <label htmlFor="unitciv" className="ud-jump-civ-label">
-            文明
-          </label>
+        <div className="ud-jump-civ" onPointerDown={() => { if (menuOpen) setMenuOpen(false); }}>
+          <label htmlFor="unitciv" className="ud-jump-civ-label">文明</label>
           <CivPicker
-            id="unitciv"
-            label="选择文明"
-            value={invalidCiv ? invalidCiv.en : selectedCivEn}
-            allowed={owner.civs}
-            scope={{ kind: 'unit', name: u.zh }}
-            none="不指定"
-            invalid={cannotTrain}
-            compactTrigger
-            onChange={onChangeCiv}
-            onClose={onCloseCiv}
+            id="unitciv" label="选择文明" value={invalidCiv ? invalidCiv.en : selectedCivEn} allowed={owner.civs}
+            scope={{ kind: 'unit', name: u.zh }} none="不指定" invalid={cannotTrain} compactTrigger
+            onChange={onChangeCiv} onClose={onCloseCiv}
           />
         </div>
       </div>

@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import type { Unit } from '../../../domain/types';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { DATA_SOURCES, versionLabel } from '../../../shared/utils/dataInfo';
-import './unit-charge.css';
 
 type Charge = Pick<Unit, 'chargeType' | 'chargeEvent' | 'chargeTarget' | 'maxCharge' | 'rechargeRate' | 'rechargeDuration' | 'cls'>;
 interface ChargeKind {

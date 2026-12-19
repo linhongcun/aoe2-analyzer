@@ -89,41 +89,29 @@ export function SiegeAttackerPanel({
     ];
   });
 
+  const touch = (id: string, fn?: () => void) => {
+    onFieldTouch?.(id);
+    fn?.();
+  };
   return (
     <section className="siege-panel ds-panel" aria-labelledby="siege-attacker-title">
       <div className="siege-panel-head">
-        <span className="siege-step-num num" aria-hidden="true">
-          01
-        </span>
+        <span className="siege-step-num num" aria-hidden="true">01</span>
         <h2 id="siege-attacker-title">攻城部队</h2>
       </div>
       <div className="siege-field-grid">
         <div className="siege-field">
           <label htmlFor="siege-unit">攻城单位</label>
           <UnitOptionPicker
-            id="siege-unit"
-            label="攻城单位"
-            value={String(config.unit)}
-            options={siegeOptions}
-            searchable={false}
-            onChange={(nextVal) => {
-              onFieldTouch?.('siege-unit');
-              onUnitChange(Number(nextVal));
-            }}
+            id="siege-unit" label="攻城单位" value={String(config.unit)} options={siegeOptions} searchable={false}
+            onChange={(v) => touch('siege-unit', () => onUnitChange(Number(v)))}
           />
         </div>
         <div className="siege-field">
           <label htmlFor="siege-civ">攻方文明</label>
           <CivPicker
-            id="siege-civ"
-            label="攻方文明"
-            value={config.civ}
-            compactTrigger
-            none="不限文明（无文明加成）"
-            onChange={(nextCiv) => {
-              onFieldTouch?.('siege-civ');
-              onCivChange(nextCiv);
-            }}
+            id="siege-civ" label="攻方文明" value={config.civ} compactTrigger none="不限文明（无文明加成）"
+            onChange={(nextCiv) => touch('siege-civ', () => onCivChange(nextCiv))}
           />
           <p className="siege-note siege-civ-note">{civNote}</p>
         </div>
@@ -133,57 +121,21 @@ export function SiegeAttackerPanel({
         <label htmlFor="siege-count">数量</label>
         <div className="siege-quantity">
           <div className={isCountInvalid ? 'siege-stepper is-invalid' : 'siege-stepper'} data-testid="siege-stepper">
-            <button
-              type="button"
-              className="siege-step-btn"
-              aria-label={`减少一${counter}`}
-              disabled={!canDecrement}
-              onClick={() => {
-                onFieldTouch?.('siege-count');
-                onCountChange(Number(stepQuantity(countInputValue, -1, SIEGE_COUNT_BOUNDS)));
-              }}
-            >
+            <button type="button" className="siege-step-btn" aria-label={`减少一${counter}`} disabled={!canDecrement} onClick={() => touch('siege-count', () => onCountChange(Number(stepQuantity(countInputValue, -1, SIEGE_COUNT_BOUNDS))))}>
               <Icon name="minus" />
             </button>
             <input
-              id="siege-count"
-              className="num siege-step-input"
-              type="text"
-              inputMode="numeric"
-              value={countInputValue}
-              aria-invalid={isCountInvalid ? true : undefined}
-              aria-describedby={isCountInvalid ? 'siege-count-error' : undefined}
-              onFocus={() => onFieldTouch?.('siege-count')}
-              onChange={(e) => {
-                onFieldTouch?.('siege-count');
-                onCountInputChange(e.target.value);
-              }}
+              id="siege-count" className="num siege-step-input" type="text" inputMode="numeric" value={countInputValue}
+              aria-invalid={isCountInvalid ? true : undefined} aria-describedby={isCountInvalid ? 'siege-count-error' : undefined}
+              onFocus={() => touch('siege-count')} onChange={(e) => touch('siege-count', () => onCountInputChange(e.target.value))}
             />
-            <button
-              type="button"
-              className="siege-step-btn"
-              aria-label={`增加一${counter}`}
-              disabled={!canIncrement}
-              onClick={() => {
-                onFieldTouch?.('siege-count');
-                onCountChange(Number(stepQuantity(countInputValue, 1, SIEGE_COUNT_BOUNDS)));
-              }}
-            >
+            <button type="button" className="siege-step-btn" aria-label={`增加一${counter}`} disabled={!canIncrement} onClick={() => touch('siege-count', () => onCountChange(Number(stepQuantity(countInputValue, 1, SIEGE_COUNT_BOUNDS))))}>
               <Icon name="plus" />
             </button>
           </div>
           <div className="siege-chips" role="group" aria-label="常用数量">
             {[1, 4, 6].map((n) => (
-              <button
-                type="button"
-                className="num"
-                key={n}
-                aria-pressed={!isCountInvalid && config.n === n}
-                onClick={() => {
-                  onFieldTouch?.('siege-count');
-                  onCountChange(n);
-                }}
-              >
+              <button type="button" className="num" key={n} aria-pressed={!isCountInvalid && config.n === n} onClick={() => touch('siege-count', () => onCountChange(n))}>
                 {n}
               </button>
             ))}
@@ -192,9 +144,7 @@ export function SiegeAttackerPanel({
         {isCountInvalid && (
           <p id="siege-count-error" className="siege-field-error ds-row">
             <Icon name="triangle-alert" />
-            <span>
-              数量须为 <span className="num nw">1–{SIEGE_MAX_COUNT}</span> 的整数。
-            </span>
+            <span>数量须为 <span className="num nw">1–{SIEGE_MAX_COUNT}</span> 的整数。</span>
           </p>
         )}
       </div>
@@ -203,28 +153,16 @@ export function SiegeAttackerPanel({
         <legend>攻方时代</legend>
         {minAttackerAge < 4 ? (
           <AgePicker
-            variant="inline"
-            inlineStyle="grid"
-            className="siege-age-grid is-cols-2"
-            label="攻方时代"
-            value={String(config.aage)}
-            options={buildAgeOptions([3, 4], { short: true })}
-            onChange={(v) => {
-              onFieldTouch?.('siege-attacker-age');
-              onAttackerAgeChange(Number(v) as 3 | 4);
-            }}
+            variant="inline" inlineStyle="grid" className="siege-age-grid is-cols-2" label="攻方时代"
+            value={String(config.aage)} options={buildAgeOptions([3, 4], { short: true })}
+            onChange={(v) => touch('siege-attacker-age', () => onAttackerAgeChange(Number(v) as 3 | 4))}
           />
         ) : (
           <div>
-            <span className="siege-age-lock ds-surface-2 ds-row-sm" data-testid="siege-attacker-age-lock">
-              <Icon name="crown" />
-              <span>仅限帝王时代</span>
-            </span>
+            <span className="siege-age-lock ds-surface-2 ds-row-sm" data-testid="siege-attacker-age-lock"><Icon name="crown" /><span>仅限帝王时代</span></span>
           </div>
         )}
-        <p className="siege-note siege-age-note" data-testid="siege-attacker-age-note">
-          {attackerAgeNote}
-        </p>
+        <p className="siege-note siege-age-note" data-testid="siege-attacker-age-note">{attackerAgeNote}</p>
       </fieldset>
 
       <fieldset className="siege-field siege-techs" data-testid="siege-attacker-techs">
@@ -232,32 +170,9 @@ export function SiegeAttackerPanel({
         {attackerTechs.length > 0 ? (
           <>
             <div className="siege-techs-bar ds-row-wrap">
-              <button
-                type="button"
-                disabled={allTechsSelected}
-                onClick={() => {
-                  onFieldTouch?.('siege-attacker-techs');
-                  onTechsChange(attackerTechs.map((t) => t.id));
-                }}
-              >
-                攻方满科技
-              </button>
-              <button
-                type="button"
-                disabled={config.techs.length === 0}
-                onClick={() => {
-                  onFieldTouch?.('siege-attacker-techs');
-                  onTechsChange([]);
-                }}
-              >
-                清空
-              </button>
-              <span className="siege-techs-count nw">
-                已选{' '}
-                <span className="num nw">
-                  {config.techs.length}/{attackerTechs.length}
-                </span>
-              </span>
+              <button type="button" disabled={allTechsSelected} onClick={() => touch('siege-attacker-techs', () => onTechsChange(attackerTechs.map((t) => t.id)))}>攻方满科技</button>
+              <button type="button" disabled={config.techs.length === 0} onClick={() => touch('siege-attacker-techs', () => onTechsChange([]))}>清空</button>
+              <span className="siege-techs-count nw">已选 <span className="num nw">{config.techs.length}/{attackerTechs.length}</span></span>
             </div>
             <div className="siege-toggles">
               {attackerTechs.map((t) => {
@@ -266,13 +181,8 @@ export function SiegeAttackerPanel({
                 return (
                   <label className={checked ? 'siege-check siege-check-active ds-surface ds-row' : 'siege-check ds-surface ds-row'} key={t.id}>
                     <input
-                      type="checkbox"
-                      checked={checked}
-                      onFocus={() => onFieldTouch?.('siege-attacker-techs')}
-                      onChange={() => {
-                        onFieldTouch?.('siege-attacker-techs');
-                        onTechsChange(toggleSiegeTech(t.id, config.techs, attackerTechs, techById));
-                      }}
+                      type="checkbox" checked={checked} onFocus={() => touch('siege-attacker-techs')}
+                      onChange={() => touch('siege-attacker-techs', () => onTechsChange(toggleSiegeTech(t.id, config.techs, attackerTechs, techById)))}
                     />
                     <span>{t.zh}</span>
                     {t.type === 'UniqueTech' && <span className="siege-tech-tag nw">独科</span>}
@@ -281,11 +191,7 @@ export function SiegeAttackerPanel({
                 );
               })}
             </div>
-            {costTechNote && (
-              <p className="siege-note siege-techs-hint" data-testid="siege-cost-tech-note">
-                {costTechNote}
-              </p>
-            )}
+            {costTechNote && <p className="siege-note siege-techs-hint" data-testid="siege-cost-tech-note">{costTechNote}</p>}
             {techsHint && <p className="siege-note siege-techs-hint">{techsHint}</p>}
           </>
         ) : (

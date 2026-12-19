@@ -72,85 +72,62 @@ export function HealingConfigPanel({
   onCollapseConditions,
 }: HealingConfigPanelProps) {
   const hasManualTechs = config.techs.some((id) => !freeTechs.has(id));
+  const drawerButtons = (primaryJump = false, withTestId = false) => (
+    <>
+      <button type="button" className={primaryJump ? 'healing-action-btn is-primary' : 'healing-action-btn'} onClick={onJumpToResult}>
+        <Icon name="arrow-up" /><span>看结果</span>
+      </button>
+      <button type="button" className="healing-action-btn" data-testid={withTestId ? 'healing-conditions-collapse' : undefined} onClick={onCollapseConditions}>
+        <Icon name="chevron-up" /><span>收起条件</span>
+      </button>
+    </>
+  );
 
+  const touch = (id: string, fn?: () => void) => {
+    onFieldTouch(id);
+    fn?.();
+  };
   return (
     <div id="healing-conditions-drawer" className="healing-inputs" data-testid="healing-conditions-form">
       {isCompactLayout && (
         <div className="healing-drawer-bar ds-row-wrap-between">
           <span className="healing-drawer-title">编辑回血条件</span>
-          <div className="ds-row-sm">
-            <button type="button" className="healing-action-btn" onClick={onJumpToResult}>
-              <Icon name="arrow-up" />
-              <span>看结果</span>
-            </button>
-            <button type="button" className="healing-action-btn" data-testid="healing-conditions-collapse" onClick={onCollapseConditions}>
-              <Icon name="chevron-up" />
-              <span>收起条件</span>
-            </button>
-          </div>
+          <div className="ds-row-sm">{drawerButtons(false, true)}</div>
         </div>
       )}
 
-      <section className="healing-card ds-panel" aria-labelledby="healing-step-1">
+      <section className="healing-card ds-card-lg" aria-labelledby="healing-step-1">
         <div className="healing-panel-head">
-          <span className="healing-step-num num" aria-hidden="true">
-            01
-          </span>
+          <span className="ds-step-badge" aria-hidden="true">01</span>
           <h2 id="healing-step-1">驻留条件</h2>
         </div>
 
-        <fieldset disabled={locked} className="healing-fields" aria-label="驻留条件">
-          <div className="healing-field-grid">
+        <fieldset disabled={locked} className="healing-fields ds-stack-md" aria-label="驻留条件">
+          <div className="healing-field-grid ds-grid-2">
             <div className="healing-field">
               <label htmlFor="healing-civ">文明</label>
               <CivPicker
-                id="healing-civ"
-                label="回血文明"
-                value={config.civ}
-                compactTrigger
-                disabled={locked}
+                id="healing-civ" label="回血文明" value={config.civ} compactTrigger disabled={locked}
                 emptyText={config.civ && !civByEn(config.civ) ? `无效文明：${config.civ}` : undefined}
                 invalid={Boolean(config.civ) && !civByEn(config.civ)}
-                onChange={(civ) => {
-                  onFieldTouch('healing-civ');
-                  onChangeContext({ civ });
-                }}
+                onChange={(civ) => touch('healing-civ', () => onChangeContext({ civ }))}
               />
             </div>
             <div className="healing-field">
               <label htmlFor="healing-age">时代</label>
               <AgePicker
-                variant="popover"
-                id="healing-age"
-                label="回血时代"
-                value={String(config.age)}
-                options={buildAgeOptions()}
-                disabled={locked}
-                onChange={(v) => {
-                  onFieldTouch('healing-age');
-                  onChangeContext({ age: Number(v) });
-                }}
+                variant="popover" id="healing-age" label="回血时代" value={String(config.age)} options={buildAgeOptions()} disabled={locked}
+                onChange={(v) => touch('healing-age', () => onChangeContext({ age: Number(v) }))}
               />
             </div>
           </div>
 
           <div className="healing-field">
             <label htmlFor="healing-building">建筑</label>
-            <select
-              id="healing-building"
-              aria-label="回血建筑"
-              value={config.buildingId}
-              onFocus={() => onFieldTouch('healing-building')}
-              onChange={(e) => {
-                onFieldTouch('healing-building');
-                onChangeContext({ buildingId: Number(e.target.value) });
-              }}
-            >
+            <select id="healing-building" aria-label="回血建筑" value={config.buildingId} onFocus={() => touch('healing-building')} onChange={(e) => touch('healing-building', () => onChangeContext({ buildingId: Number(e.target.value) }))}>
               {!buildings.some((b) => b.id === config.buildingId) && <option value={config.buildingId}>不可用建筑</option>}
               {buildings.map((b) => (
-                <option value={b.id} key={b.id} disabled={!b.civs.includes(config.civ) || getGarrisonBuildingAge(b, config.civ, ctx.trees) > config.age}>
-                  {b.zh}
-                </option>
+                <option value={b.id} key={b.id} disabled={!b.civs.includes(config.civ) || getGarrisonBuildingAge(b, config.civ, ctx.trees) > config.age}>{b.zh}</option>
               ))}
             </select>
           </div>
@@ -158,123 +135,71 @@ export function HealingConfigPanel({
           <div className="healing-field">
             <label htmlFor="healing-unit">单位</label>
             <UnitOptionPicker
-              id="healing-unit"
-              label="回血单位"
-              value={String(config.unitId)}
-              options={unitOptions}
-              fallback={unitFallback}
-              invalid={!candidate}
-              disabled={locked}
-              searchable
-              searchPlaceholder="搜索回血单位（中文、英文或拼音）"
-              emptyText="当前建筑没有可用驻留单位"
-              onChange={(nextVal) => {
-                onFieldTouch('healing-unit');
+              id="healing-unit" label="回血单位" value={String(config.unitId)} options={unitOptions} fallback={unitFallback} invalid={!candidate} disabled={locked}
+              searchable searchPlaceholder="搜索回血单位（中文、英文或拼音）" emptyText="当前建筑没有可用驻留单位"
+              onChange={(nextVal) => touch('healing-unit', () => {
                 const unitId = Number(nextVal);
                 const nextEntries = candidateEntries(candidates.find((unit) => unit.id === unitId));
                 const next = { ...config, unitId, entry: nextEntries.includes(config.entry) ? config.entry : (nextEntries[0] ?? 'enter') };
                 const related = new Set(availableHealingTechs(ctx, next).map((tech) => tech.id));
                 onUpdate({ ...next, techs: config.techs.filter((id) => related.has(id)) });
-              }}
+              })}
             />
           </div>
 
           <div className="healing-field">
             <label htmlFor="healing-entry">驻留方式</label>
-            <select
-              id="healing-entry"
-              aria-label="回血驻留方式"
-              value={config.entry}
-              onFocus={() => onFieldTouch('healing-entry')}
-              onChange={(e) => {
-                onFieldTouch('healing-entry');
-                onUpdate({ ...config, entry: e.target.value as GarrisonEntry });
-              }}
-            >
+            <select id="healing-entry" aria-label="回血驻留方式" value={config.entry} onFocus={() => touch('healing-entry')} onChange={(e) => touch('healing-entry', () => onUpdate({ ...config, entry: e.target.value as GarrisonEntry }))}>
               {!entryOptions.includes(config.entry) && <option value={config.entry}>{ENTRY_LABEL[config.entry]}（不适用）</option>}
-              {entryOptions.map((entry) => (
-                <option value={entry} key={entry}>
-                  {ENTRY_LABEL[entry]}
-                </option>
-              ))}
+              {entryOptions.map((entry) => <option value={entry} key={entry}>{ENTRY_LABEL[entry]}</option>)}
             </select>
           </div>
         </fieldset>
 
-        {autoChangeNotice && (
-          <p className="healing-auto-note" role="status" data-testid="healing-auto-notice">
-            {autoChangeNotice}
-          </p>
-        )}
+        {autoChangeNotice && <p className="healing-auto-note" role="status" data-testid="healing-auto-notice">{autoChangeNotice}</p>}
         {candidates.length === 0 && <p className="healing-warning">当前建筑没有可用驻留单位，请更换建筑。</p>}
         {candidate?.reason && <p className="healing-note">{candidate.reason}</p>}
-        {config.entry === 'created' && (
-          <p className="healing-warning" data-testid="healing-created-warning">
-            仅限生产后留驻，离开后不能从外部重新进入。
-          </p>
-        )}
+        {config.entry === 'created' && <p className="healing-warning" data-testid="healing-created-warning">仅限生产后留驻，离开后不能从外部重新进入。</p>}
         {config.entry === 'deposit' && <p className="healing-warning">圣物可存放，但没有治疗资格。</p>}
       </section>
 
-      <section className="healing-card ds-panel" aria-labelledby="healing-step-2">
+      <section className="healing-card ds-card-lg" aria-labelledby="healing-step-2">
         <div className="healing-panel-head">
-          <span className="healing-step-num num" aria-hidden="true">
-            02
-          </span>
+          <span className="ds-step-badge" aria-hidden="true">02</span>
           <h2 id="healing-step-2">恢复区间</h2>
         </div>
 
-        <fieldset disabled={locked} className="healing-fields" aria-label="恢复区间">
-          <div className="healing-field-grid">
-            <div className="healing-field">
-              <label htmlFor="healing-current-hp">当前 HP</label>
-              <input
-                id="healing-current-hp"
-                className="num"
-                type="text"
-                inputMode="decimal"
-                aria-label="当前 HP"
-                aria-invalid={currentHpError ? true : undefined}
-                aria-describedby={currentHpError ? 'healing-error-current-hp' : undefined}
-                value={config.currentHp}
-                onFocus={() => onFieldTouch('healing-current-hp')}
-                onChange={(e) => {
-                  onFieldTouch('healing-current-hp');
-                  onUpdate({ ...config, currentHp: e.target.value });
-                }}
-              />
-              {currentHpError && (
-                <p id="healing-error-current-hp" className="healing-field-error ds-row">
-                  <Icon name="triangle-alert" />
-                  <span>{renderNumText(currentHpError)}</span>
-                </p>
-              )}
-            </div>
-
-            <div className="healing-field">
-              <label htmlFor="healing-target-hp">目标 HP</label>
-              <input
-                id="healing-target-hp"
-                className="num"
-                type="text"
-                inputMode="decimal"
-                aria-label="目标 HP"
-                aria-invalid={targetHpError ? true : undefined}
-                aria-describedby={targetHpError ? 'healing-error-target-hp' : undefined}
-                value={config.targetHp}
-                onFocus={() => onFieldTouch('healing-target-hp')}
-                onChange={(e) => {
-                  onFieldTouch('healing-target-hp');
-                  onUpdate({ ...config, targetHp: e.target.value });
-                }}
-              />
-              {targetHpError && (
-                <p id="healing-error-target-hp" className="healing-field-error ds-row">
-                  <Icon name="triangle-alert" />
-                  <span>{renderNumText(targetHpError)}</span>
-                </p>
-              )}
-            </div>
+        <fieldset disabled={locked} className="healing-fields ds-stack-md" aria-label="恢复区间">
+          <div className="healing-field-grid ds-grid-2">
+            {([
+              ['healing-current-hp', '当前 HP', 'healing-error-current-hp', config.currentHp, currentHpError, (v: string) => onUpdate({ ...config, currentHp: v })],
+              ['healing-target-hp', '目标 HP', 'healing-error-target-hp', config.targetHp, targetHpError, (v: string) => onUpdate({ ...config, targetHp: v })],
+            ] as const).map(([id, label, errId, value, err, onChange]) => (
+              <div className="healing-field" key={id}>
+                <label htmlFor={id}>{label}</label>
+                <input
+                  id={id}
+                  className="num"
+                  type="text"
+                  inputMode="decimal"
+                  aria-label={label}
+                  aria-invalid={err ? true : undefined}
+                  aria-describedby={err ? errId : undefined}
+                  value={value}
+                  onFocus={() => onFieldTouch(id)}
+                  onChange={(e) => {
+                    onFieldTouch(id);
+                    onChange(e.target.value);
+                  }}
+                />
+                {err && (
+                  <p id={errId} className="healing-field-error ds-row">
+                    <Icon name="triangle-alert" />
+                    <span>{renderNumText(err)}</span>
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
         </fieldset>
 
@@ -284,23 +209,21 @@ export function HealingConfigPanel({
         </p>
       </section>
 
-      <section className="healing-card ds-panel" aria-labelledby="healing-step-3">
+      <section className="healing-card ds-card-lg" aria-labelledby="healing-step-3">
         <div className="healing-panel-head">
-          <span className="healing-step-num num" aria-hidden="true">
-            03
-          </span>
+          <span className="ds-step-badge" aria-hidden="true">03</span>
           <h2 id="healing-step-3">相关科技</h2>
         </div>
 
         <fieldset disabled={locked} className="healing-techs" aria-label="相关科技">
           <p className="healing-note">切换文明、时代或建筑清空自选科技；切换单位仅保留相关科技。免费与自动科技只计一次。</p>
           {availableTechs.length > 0 ? (
-            <div className="healing-tech-grid">
+            <div className="healing-tech-grid ds-wrap">
               {availableTechs.map((tech) => {
                 const isFree = freeTechs.has(tech.id);
                 const checked = selectedTechs.has(tech.id);
                 return (
-                  <label key={tech.id} className={checked ? 'healing-check is-active' : 'healing-check'}>
+                  <label key={tech.id} className={`healing-check ds-touch-y${checked ? ' is-active' : ''}`}>
                     <input
                       type="checkbox"
                       checked={checked}
@@ -320,29 +243,13 @@ export function HealingConfigPanel({
           ) : (
             <p className="healing-note">当前组合没有可选择的相关科技。</p>
           )}
-          <button
-            type="button"
-            className="healing-action-btn"
-            disabled={locked || !hasManualTechs}
-            onClick={() => onUpdate({ ...config, techs: [] })}
-          >
+          <button type="button" className="healing-action-btn" disabled={locked || !hasManualTechs} onClick={() => onUpdate({ ...config, techs: [] })}>
             清空自选科技
           </button>
         </fieldset>
       </section>
 
-      {isCompactLayout && (
-        <div className="healing-drawer-foot ds-row-wrap-between">
-          <button type="button" className="healing-action-btn is-primary" onClick={onJumpToResult}>
-            <Icon name="arrow-up" />
-            <span>看结果</span>
-          </button>
-          <button type="button" className="healing-action-btn" onClick={onCollapseConditions}>
-            <Icon name="chevron-up" />
-            <span>收起条件</span>
-          </button>
-        </div>
-      )}
+      {isCompactLayout && <div className="healing-drawer-foot ds-row-wrap-between">{drawerButtons(true)}</div>}
     </div>
   );
 }

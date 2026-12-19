@@ -1,50 +1,25 @@
-import { civByEn } from '../../../data';
-import type { Core } from '../../../data';
+import { civByEn, type Core } from '../../../data';
 import type { Tech } from '../../../domain/types';
 
 export const TECH_GROUP_SLUGS = ['infantry', 'cavalry', 'archer', 'siege', 'ship', 'other', 'building'] as const;
 export type TechGroupSlug = (typeof TECH_GROUP_SLUGS)[number];
 
 export const TECH_GROUP_TO_ZH: Readonly<Record<TechGroupSlug, string>> = {
-  infantry: '步兵',
-  cavalry: '骑兵',
-  archer: '弓兵',
-  siege: '攻城',
-  ship: '船只',
-  other: '其他',
-  building: '建筑',
+  infantry: '步兵', cavalry: '骑兵', archer: '弓兵', siege: '攻城', ship: '船只', other: '其他', building: '建筑',
 };
-
 export const TECH_ZH_TO_GROUP: Readonly<Record<string, TechGroupSlug>> = {
-  步兵: 'infantry',
-  骑兵: 'cavalry',
-  弓兵: 'archer',
-  攻城: 'siege',
-  船只: 'ship',
-  其他: 'other',
-  建筑: 'building',
+  步兵: 'infantry', 骑兵: 'cavalry', 弓兵: 'archer', 攻城: 'siege', 船只: 'ship', 其他: 'other', 建筑: 'building',
 };
 
 export const TECH_TAB_SLUGS = ['research', 'cost', 'population', 'affects', 'notes', 'links', 'civs', 'history'] as const;
 export type TechTabSlug = (typeof TECH_TAB_SLUGS)[number];
 
 export const TECH_TAB_TO_SECTION_ID: Readonly<Record<TechTabSlug, string>> = {
-  research: 'tech-research',
-  cost: 'tech-cost-changes',
-  population: 'tech-population-changes',
-  affects: 'affects',
-  notes: 'tech-notes',
-  links: 'tech-links',
-  civs: 'tech-civs',
-  history: 'tech-history',
+  research: 'tech-research', cost: 'tech-cost-changes', population: 'tech-population-changes', affects: 'affects',
+  notes: 'tech-notes', links: 'tech-links', civs: 'tech-civs', history: 'tech-history',
 };
 
-export interface TechTargetRef {
-  readonly kind: 'u' | 'b';
-  readonly id: number;
-  readonly raw: string;
-}
-
+export interface TechTargetRef { readonly kind: 'u' | 'b'; readonly id: number; readonly raw: string; }
 export type TechParamErrorKind = 'duplicate' | 'invalid' | 'unknown' | 'missing-tab';
 
 export interface TechQueryError {
@@ -71,35 +46,24 @@ export interface ParsedTechQuery {
 }
 
 const KNOWN_KEYS = new Set(['civ', 'age', 'target', 'group', 'q', 'tab']);
-const FIELD_ZH: Readonly<Record<string, string>> = {
-  civ: '文明',
-  age: '时代',
-  target: '对象',
-  group: '分类',
-  q: '搜索词',
-  tab: '章节',
-};
+const FIELD_ZH: Readonly<Record<string, string>> = { civ: '文明', age: '时代', target: '对象', group: '分类', q: '搜索词', tab: '章节' };
+const ORDERED_KEYS = ['tab', 'civ', 'age', 'group', 'q', 'target'] as const;
 
 export function parseTargetToken(raw: string): TechTargetRef | null {
   const match = /^([ub])([1-9]\d*)$/.exec(raw.trim());
   if (!match) return null;
   const id = Number(match[2]);
-  if (!Number.isSafeInteger(id)) return null;
-  return { kind: match[1] as 'u' | 'b', id, raw: `${match[1]}${id}` };
+  return Number.isSafeInteger(id) ? { kind: match[1] as 'u' | 'b', id, raw: `${match[1]}${id}` } : null;
 }
 
-export function formatTargetToken(kind: 'u' | 'b', id: number): string {
-  return `${kind}${id}`;
-}
+export const formatTargetToken = (kind: 'u' | 'b', id: number): string => `${kind}${id}`;
 
-export function parseTechDetailQuery(
-  search: string,
-  core: Pick<Core, 'unitById' | 'buildingById'> | null,
-  availableTabs: ReadonlySet<TechTabSlug>,
-): ParsedTechQuery {
+export function parseTechDetailQuery(search: string, core: Pick<Core, 'unitById' | 'buildingById'> | null, availableTabs: ReadonlySet<TechTabSlug>): ParsedTechQuery {
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
-  const keys = [...new Set(params.keys())];
   const errors: TechQueryError[] = [];
+  const pushErr = (id: string, key: string, kind: TechParamErrorKind, fieldZh: string, rawValues: readonly string[], display: string, removeLabel: string, blocksCondition = false) => {
+    errors.push({ id, key, kind, fieldZh, rawValues, display, removeLabel, blocksCondition });
+  };
 
   let civ = '';
   let age: number | null = null;
@@ -108,162 +72,42 @@ export function parseTechDetailQuery(
   let q = '';
   let tab: TechTabSlug | null = null;
 
-  for (const key of keys) {
+  for (const key of new Set(params.keys())) {
     const values = params.getAll(key);
-    if (!KNOWN_KEYS.has(key)) {
-      errors.push({
-        id: `unknown:${key}`,
-        key,
-        kind: 'unknown',
-        fieldZh: key,
-        rawValues: values,
-        display: `未知参数 · ${key}=${values.join('、')}`,
-        removeLabel: '移除参数',
-        blocksCondition: false,
-      });
-      continue;
-    }
-
+    if (!KNOWN_KEYS.has(key)) { pushErr(`unknown:${key}`, key, 'unknown', key, values, `未知参数 · ${key}=${values.join('、')}`, '移除参数'); continue; }
     const fieldZh = FIELD_ZH[key] ?? key;
-    if (values.length > 1) {
-      errors.push({
-        id: `dup:${key}`,
-        key,
-        kind: 'duplicate',
-        fieldZh,
-        rawValues: values,
-        display: `${fieldZh}重复 · ${values.join('、')}`,
-        removeLabel: `移除${fieldZh}`,
-        blocksCondition: key === 'civ' || key === 'age',
-      });
-      continue;
-    }
-
+    if (values.length > 1) { pushErr(`dup:${key}`, key, 'duplicate', fieldZh, values, `${fieldZh}重复 · ${values.join('、')}`, `移除${fieldZh}`, key === 'civ' || key === 'age'); continue; }
     const raw = values[0] ?? '';
-    if (!raw.trim()) continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
 
     if (key === 'civ') {
-      const found = civByEn(raw.trim());
-      if (found) {
-        civ = found.en;
-      } else {
-        errors.push({
-          id: 'invalid:civ',
-          key: 'civ',
-          kind: 'invalid',
-          fieldZh: '文明',
-          rawValues: [raw],
-          display: `文明无效 · ${raw}`,
-          removeLabel: '移除文明',
-          blocksCondition: true,
-        });
-      }
-      continue;
-    }
-
-    if (key === 'age') {
-      if (/^[1-4]$/.test(raw.trim())) {
-        age = Number(raw.trim());
-      } else {
-        errors.push({
-          id: 'invalid:age',
-          key: 'age',
-          kind: 'invalid',
-          fieldZh: '时代',
-          rawValues: [raw],
-          display: `时代无效 · ${raw}`,
-          removeLabel: '移除时代',
-          blocksCondition: true,
-        });
-      }
-      continue;
-    }
-
-    if (key === 'target') {
+      const found = civByEn(trimmed);
+      if (found) civ = found.en;
+      else pushErr('invalid:civ', 'civ', 'invalid', '文明', [raw], `文明无效 · ${raw}`, '移除文明', true);
+    } else if (key === 'age') {
+      if (/^[1-4]$/.test(trimmed)) age = Number(trimmed);
+      else pushErr('invalid:age', 'age', 'invalid', '时代', [raw], `时代无效 · ${raw}`, '移除时代', true);
+    } else if (key === 'target') {
       const parsed = parseTargetToken(raw);
       const exists = parsed && (!core || (parsed.kind === 'u' ? Boolean(core.unitById[parsed.id]) : Boolean(core.buildingById[parsed.id])));
-      if (parsed && exists) {
-        target = parsed;
-      } else {
-        errors.push({
-          id: 'invalid:target',
-          key: 'target',
-          kind: 'invalid',
-          fieldZh: '对象',
-          rawValues: [raw],
-          display: `对象无效 · ${raw}`,
-          removeLabel: '移除对象',
-          blocksCondition: false,
-        });
-      }
-      continue;
-    }
-
-    if (key === 'group') {
-      const normalized = raw.trim().toLowerCase() as TechGroupSlug;
-      if ((TECH_GROUP_SLUGS as readonly string[]).includes(normalized)) {
-        group = normalized;
-      } else {
-        errors.push({
-          id: 'invalid:group',
-          key: 'group',
-          kind: 'invalid',
-          fieldZh: '分类',
-          rawValues: [raw],
-          display: `分类无效 · ${raw}`,
-          removeLabel: '移除分类',
-          blocksCondition: false,
-        });
-      }
-      continue;
-    }
-
-    if (key === 'q') {
-      q = raw.trim();
-      continue;
-    }
-
-    if (key === 'tab') {
-      const normalized = raw.trim().toLowerCase() as TechTabSlug;
-      if (!(TECH_TAB_SLUGS as readonly string[]).includes(normalized)) {
-        errors.push({
-          id: 'invalid:tab',
-          key: 'tab',
-          kind: 'invalid',
-          fieldZh: '章节',
-          rawValues: [raw],
-          display: `章节不存在 · ${raw}`,
-          removeLabel: '移除章节',
-          blocksCondition: false,
-        });
-      } else if (availableTabs.size > 0 && !availableTabs.has(normalized)) {
-        errors.push({
-          id: 'missing:tab',
-          key: 'tab',
-          kind: 'missing-tab',
-          fieldZh: '章节',
-          rawValues: [raw],
-          display: `章节不存在 · ${raw}`,
-          removeLabel: '移除章节',
-          blocksCondition: false,
-        });
-      } else {
-        tab = normalized;
-      }
+      if (parsed && exists) target = parsed;
+      else pushErr('invalid:target', 'target', 'invalid', '对象', [raw], `对象无效 · ${raw}`, '移除对象');
+    } else if (key === 'group') {
+      const normalized = trimmed.toLowerCase() as TechGroupSlug;
+      if ((TECH_GROUP_SLUGS as readonly string[]).includes(normalized)) group = normalized;
+      else pushErr('invalid:group', 'group', 'invalid', '分类', [raw], `分类无效 · ${raw}`, '移除分类');
+    } else if (key === 'q') {
+      q = trimmed;
+    } else if (key === 'tab') {
+      const normalized = trimmed.toLowerCase() as TechTabSlug;
+      if (!(TECH_TAB_SLUGS as readonly string[]).includes(normalized)) pushErr('invalid:tab', 'tab', 'invalid', '章节', [raw], `章节不存在 · ${raw}`, '移除章节');
+      else if (availableTabs.size > 0 && !availableTabs.has(normalized)) pushErr('missing:tab', 'tab', 'missing-tab', '章节', [raw], `章节不存在 · ${raw}`, '移除章节');
+      else tab = normalized;
     }
   }
 
-  return {
-    civ,
-    age,
-    target,
-    group,
-    q,
-    tab,
-    errors,
-    hasConditionError: errors.some((e) => e.blocksCondition),
-    hasAnyError: errors.length > 0,
-  };
+  return { civ, age, target, group, q, tab, errors, hasConditionError: errors.some((e) => e.blocksCondition), hasAnyError: errors.length > 0 };
 }
 
 export interface TechQueryPatch {
@@ -279,37 +123,21 @@ export interface TechQueryPatch {
 /** 保持未知/待修正参数不被悄悄丢弃，除非显式删除；仅写入已提交的合法条件，默认值省略。 */
 export function buildTechDetailSearch(currentSearch: string, patch: TechQueryPatch): string {
   const next = new URLSearchParams(currentSearch.startsWith('?') ? currentSearch.slice(1) : currentSearch);
-
-  if (patch.removeKey !== undefined) {
-    next.delete(patch.removeKey);
-  }
-  if (patch.civ !== undefined) {
-    next.delete('civ');
-    if (patch.civ) next.set('civ', patch.civ);
-  }
-  if (patch.age !== undefined) {
-    next.delete('age');
-    if (patch.age !== null && patch.age >= 1 && patch.age <= 4) next.set('age', String(patch.age));
-  }
-  if (patch.target !== undefined) {
-    next.delete('target');
-    if (patch.target) next.set('target', patch.target);
-  }
-  if (patch.group !== undefined) {
-    next.delete('group');
-    if (patch.group) next.set('group', patch.group);
-  }
-  if (patch.q !== undefined) {
-    next.delete('q');
-    if (patch.q && patch.q.trim()) next.set('q', patch.q.trim());
-  }
-  if (patch.tab !== undefined) {
-    next.delete('tab');
-    if (patch.tab) next.set('tab', patch.tab);
-  }
+  if (patch.removeKey !== undefined) next.delete(patch.removeKey);
+  const setOrDel = (k: string, val: string | null | undefined) => {
+    if (val === undefined) return;
+    next.delete(k);
+    if (val) next.set(k, val);
+  };
+  setOrDel('civ', patch.civ);
+  setOrDel('age', patch.age === undefined ? undefined : patch.age !== null && patch.age >= 1 && patch.age <= 4 ? String(patch.age) : null);
+  setOrDel('target', patch.target);
+  setOrDel('group', patch.group);
+  setOrDel('q', patch.q === undefined ? undefined : patch.q?.trim() || null);
+  setOrDel('tab', patch.tab);
 
   const ordered = new URLSearchParams();
-  for (const key of ['tab', 'civ', 'age', 'group', 'q', 'target']) {
+  for (const key of ORDERED_KEYS) {
     for (const val of next.getAll(key)) ordered.append(key, val);
     next.delete(key);
   }
@@ -348,10 +176,7 @@ export function extractOriginTreeCiv(state: unknown): string | null {
   return typeof civ === 'string' && civ.length > 0 ? civ : null;
 }
 
-export function availableTechTabs(
-  tech: Tech,
-  opts: { hasCostChanges: boolean; hasPopChanges: boolean; hasAffects: boolean; hasNotes: boolean },
-): Set<TechTabSlug> {
+export function availableTechTabs(tech: Tech, opts: { hasCostChanges: boolean; hasPopChanges: boolean; hasAffects: boolean; hasNotes: boolean }): Set<TechTabSlug> {
   const tabs = new Set<TechTabSlug>(['research', 'links', 'civs', 'history']);
   if (opts.hasCostChanges) tabs.add('cost');
   if (opts.hasPopChanges) tabs.add('population');
@@ -375,12 +200,7 @@ const RETURN_ANCHOR_PREFIX = 'aoe2.techDetailReturn.v1:';
 
 export function captureTechDetailReturn(locationKey: string, anchor: Omit<TechDetailReturnAnchor, 'createdAt'>): void {
   if (typeof window === 'undefined' || !locationKey) return;
-  try {
-    const payload: TechDetailReturnAnchor = { ...anchor, createdAt: Date.now() };
-    window.sessionStorage.setItem(`${RETURN_ANCHOR_PREFIX}${locationKey}`, JSON.stringify(payload));
-  } catch {
-    // 忽略受限环境存储异常
-  }
+  try { window.sessionStorage.setItem(`${RETURN_ANCHOR_PREFIX}${locationKey}`, JSON.stringify({ ...anchor, createdAt: Date.now() })); } catch { /* ignore */ }
 }
 
 export function consumeTechDetailReturn(locationKey: string, techId: number): TechDetailReturnAnchor | null {
@@ -391,15 +211,7 @@ export function consumeTechDetailReturn(locationKey: string, techId: number): Te
     if (!raw) return null;
     window.sessionStorage.removeItem(storageKey);
     const parsed = JSON.parse(raw) as Partial<TechDetailReturnAnchor>;
-    if (
-      parsed.techId !== techId ||
-      typeof parsed.rowKey !== 'string' ||
-      typeof parsed.triggerSelector !== 'string' ||
-      typeof parsed.topOffset !== 'number' ||
-      !Number.isFinite(parsed.topOffset)
-    ) {
-      return null;
-    }
+    if (parsed.techId !== techId || typeof parsed.rowKey !== 'string' || typeof parsed.triggerSelector !== 'string' || typeof parsed.topOffset !== 'number' || !Number.isFinite(parsed.topOffset)) return null;
     return {
       techId: parsed.techId,
       rowKey: parsed.rowKey,

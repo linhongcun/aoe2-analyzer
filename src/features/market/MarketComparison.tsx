@@ -140,28 +140,10 @@ export function MarketComparison({
                     </div>
                   )}
                   <dl className="market-totals">
-                    <div>
-                      <dt>累计获金</dt>
-                      <dd>
-                        {' '}
-                        <span className="num nw">{marketNum(result.received)}</span>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>累计花金</dt>
-                      <dd>
-                        {' '}
-                        <span className="num nw">{marketNum(result.spent)}</span>
-                      </dd>
-                    </div>
+                    <div><dt>累计获金</dt><dd> <span className="num nw">{marketNum(result.received)}</span></dd></div>
+                    <div><dt>累计花金</dt><dd> <span className="num nw">{marketNum(result.spent)}</span></dd></div>
                     {STOCK_RESOURCES.map((resource) => (
-                      <div key={resource}>
-                        <dt>{RES_ZH[resource]}净变动</dt>
-                        <dd>
-                          {' '}
-                          <span className="num nw">{marketSigned(result.delta[resource])}</span>
-                        </dd>
-                      </div>
+                      <div key={resource}><dt>{RES_ZH[resource]}净变动</dt><dd> <span className="num nw">{marketSigned(result.delta[resource])}</span></dd></div>
                     ))}
                   </dl>
                 </>

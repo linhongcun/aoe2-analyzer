@@ -12,23 +12,13 @@ import { CounterSummaryCards } from './CounterSummaryCards';
 import { ReverseCounterDetails } from './ReverseCounterDetails';
 import { getPkUnavailableReason, selectPkSummaryMode } from './ReverseCounterPkSummary';
 import * as restoreNoteHelpers from './reverseCounterRestoreNote';
-import './reverse-counters.css';
+import './unit-counters-rank.css';
 
 interface Props {
-  target: Unit;
-  rawTarget: Unit;
-  targetIssues: string[];
-  core: Core;
-  corePending: boolean;
-  coreError: boolean;
-  retryCore: () => void;
-  trees: Trees | null;
-  rawTrees: unknown;
-  treesPending: boolean;
-  treesError: boolean;
-  retryTrees: () => void;
-  targetCiv: string;
-  location: ReverseCounterLocation;
+  target: Unit; rawTarget: Unit; targetIssues: string[];
+  core: Core; corePending: boolean; coreError: boolean; retryCore: () => void;
+  trees: Trees | null; rawTrees: unknown; treesPending: boolean; treesError: boolean; retryTrees: () => void;
+  targetCiv: string; location: ReverseCounterLocation;
 }
 
 type DetailsFocusTarget = 'bonus' | 'knight-case';
@@ -47,20 +37,8 @@ function findPkRow(res: ReverseCounterResult, openPk: { category: string; id: nu
 }
 
 export function ReverseCounters({
-  target,
-  rawTarget,
-  targetIssues,
-  core,
-  corePending,
-  coreError,
-  retryCore,
-  trees,
-  rawTrees,
-  treesPending,
-  treesError,
-  retryTrees,
-  targetCiv,
-  location,
+  target, rawTarget, targetIssues, core, corePending, coreError, retryCore,
+  trees, rawTrees, treesPending, treesError, retryTrees, targetCiv, location,
 }: Props) {
   const detailOnly = !core.unitById[target.id];
   const navigationType = useNavigationType();
@@ -118,18 +96,12 @@ export function ReverseCounters({
     () => findPkRow(baseResult, openPk, core, sessionStateReady && !corePending && !coreError && targetIssues.length === 0 && hasValidCombatPairs(rawTarget)),
     [sessionStateReady, openPk, corePending, coreError, targetIssues, rawTarget, baseResult, core],
   );
-  const filteredPkRow = useMemo(
-    () => findPkRow(result, openPk, core, sessionStateReady && !corePending && !coreError),
-    [sessionStateReady, openPk, corePending, coreError, result, core],
-  );
+  const filteredPkRow = useMemo(() => findPkRow(result, openPk, core, sessionStateReady && !corePending && !coreError), [sessionStateReady, openPk, corePending, coreError, result, core]);
   const pkSummaryMode = selectPkSummaryMode(sessionStateReady && !!openPk, result.state, !!filteredPkRow, !!basePkRow);
   const pkAllowed = result.state === 'ready' && targetIssues.length === 0 && !corePending && !coreError;
   const pkUnavailableReason = getPkUnavailableReason(targetLabel, targetDataWarning, corePending, coreError, result.state);
   const resolvePkButtonId = useCallback(
-    (category: string, id: number) => {
-      const row = result.groups.find((item) => item.category === category)?.rows.find((item) => item.members.some((m) => m.id === id));
-      return pkButtonId(category, row?.unit.id ?? id);
-    },
+    (category: string, id: number) => pkButtonId(category, result.groups.find((item) => item.category === category)?.rows.find((item) => item.members.some((m) => m.id === id))?.unit.id ?? id),
     [result.groups],
   );
 
@@ -162,11 +134,8 @@ export function ReverseCounters({
         version: 1,
         location: { pathname: location.pathname, search: location.search, hash: location.hash },
         filters: effectiveDetailsOpen ? filter : { civ: '', age: null },
-        collapsed,
-        expandedRows,
-        openPk: effectiveDetailsOpen ? openPk : null,
-        anchor: anchorEl?.id || null,
-        fallbackAnchor: anchorEl ? fallbackEl?.id || root?.id || null : null,
+        collapsed, expandedRows, openPk: effectiveDetailsOpen ? openPk : null,
+        anchor: anchorEl?.id || null, fallbackAnchor: anchorEl ? fallbackEl?.id || root?.id || null : null,
         offset: top ?? anchorEl?.getBoundingClientRect().top ?? 0,
         focus: effectiveDetailsOpen ? (focus === undefined ? (anchorEl ? active || null : null) : focus) : null,
         detailsExpanded: effectiveDetailsOpen,
@@ -177,31 +146,18 @@ export function ReverseCounters({
   const waitingRestore = currentSession.restorePending && hasRestorableSession;
 
   useEffect(() => {
-    const save = () => {
-      if (!waitingRestore) saveSession();
-    };
+    const save = () => { if (!waitingRestore) saveSession(); };
     window.addEventListener('pagehide', save);
     return () => window.removeEventListener('pagehide', save);
   }, [saveSession, waitingRestore]);
 
   restoreNoteHelpers.useRestoreNoteEffect({
-    currentSession: { ...currentSession, record: restorable },
-    skipReaderLocationRestore: explicitSectionNavigation,
-    sessionIdentityRef: currentSessionIdentityRef,
-    sessionStateReady,
-    treesPending,
-    corePending,
-    coreError,
-    hasBasePkRow: !!basePkRow,
-    state: restoreNoteState,
-    setNoteState: setRestoreNoteState,
-    setOriginButton,
-    pkButtonId: resolvePkButtonId,
+    currentSession: { ...currentSession, record: restorable }, skipReaderLocationRestore: explicitSectionNavigation,
+    sessionIdentityRef: currentSessionIdentityRef, sessionStateReady, treesPending, corePending, coreError,
+    hasBasePkRow: !!basePkRow, state: restoreNoteState, setNoteState: setRestoreNoteState, setOriginButton, pkButtonId: resolvePkButtonId,
   });
 
-  useEffect(() => {
-    if (sessionStateReady && !waitingRestore) saveSession();
-  }, [sessionStateReady, waitingRestore, saveSession]);
+  useEffect(() => { if (sessionStateReady && !waitingRestore) saveSession(); }, [sessionStateReady, waitingRestore, saveSession]);
 
   useEffect(() => {
     if (!detailsFocusJump || !effectiveDetailsOpen) return;
@@ -219,46 +175,27 @@ export function ReverseCounters({
   }, [detailsFocusJump, effectiveDetailsOpen]);
 
   const requestDetailsFocus = (focusTarget: DetailsFocusTarget) => {
-    markRestored();
-    setAnomalyDismissed(false);
-    setDetailsOpen(true);
+    markRestored(); setAnomalyDismissed(false); setDetailsOpen(true);
     setDetailsFocusJump((cur) => ({ target: focusTarget, seq: (cur?.seq ?? 0) + 1 }));
   };
-  const toggleDetails = () => {
-    markRestored();
-    setDetailsOpen(!effectiveDetailsOpen);
-    setAnomalyDismissed(effectiveDetailsOpen ? hasDataAnomaly : false);
-  };
+  const toggleDetails = () => { markRestored(); setDetailsOpen(!effectiveDetailsOpen); setAnomalyDismissed(effectiveDetailsOpen ? hasDataAnomaly : false); };
   const toggleListItem = (setter: React.Dispatch<React.SetStateAction<string[]>>, category: string) => {
-    markRestored();
-    setter((cur) => (cur.includes(category) ? cur.filter((item) => item !== category) : [...cur, category]));
+    markRestored(); setter((cur) => (cur.includes(category) ? cur.filter((item) => item !== category) : [...cur, category]));
   };
   const changeFilter = (next: ReverseCounterFilter) => {
     restoreNoteHelpers.clearRestoreNote(currentSessionIdentity, setRestoreNoteState);
-    markRestored();
-    setFilter(next);
-    setOpenPk(null);
-    setDefaultGroupsReady(false);
-    setCollapsed([]);
+    markRestored(); setFilter(next); setOpenPk(null); setDefaultGroupsReady(false); setCollapsed([]);
   };
   const closePk = (focusId = originButton || (openPk ? resolvePkButtonId(openPk.category, openPk.id) : '')) => {
     restoreNoteHelpers.invalidateRestoreNote(restoreNoteState, currentSessionIdentity, setRestoreNoteState);
-    markRestored();
-    setOpenPk(null);
+    markRestored(); setOpenPk(null);
     requestAnimationFrame(() => {
       ((focusId ? document.getElementById(focusId) : null) ?? document.getElementById('unit-reverse-title') ?? document.getElementById('unit-reverse-counters'))?.focus();
     });
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Escape' && openPk) {
-      event.preventDefault();
-      closePk();
-    }
-  };
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => { if (event.key === 'Escape' && openPk) { event.preventDefault(); closePk(); } };
   const openPkForRow = (category: string, id: number, buttonId: string) => {
-    markRestored();
-    setOpenPk({ category, id });
-    setOriginButton(buttonId);
+    markRestored(); setOpenPk({ category, id }); setOriginButton(buttonId);
     requestAnimationFrame(() => document.getElementById(`reverse-counter-pk-title-${id}`)?.focus());
   };
   const captureNavigation = (event: MouseEvent<HTMLElement>) => {
@@ -272,79 +209,34 @@ export function ReverseCounters({
   };
 
   return (
-    <section
-      id="unit-reverse-counters"
-      className="ud-section ud-reverse"
-      aria-labelledby="unit-reverse-title"
-      aria-busy={corePending || treesPending}
-      tabIndex={-1}
-      onKeyDown={onKeyDown}
-      onClickCapture={captureNavigation}
-    >
+    <section id="unit-reverse-counters" className="ud-section ud-reverse" aria-labelledby="unit-reverse-title" aria-busy={corePending || treesPending} tabIndex={-1} onKeyDown={onKeyDown} onClickCapture={captureNavigation}>
       <div className="ud-reverse-heading ds-row-wrap">
         <h2 id="unit-reverse-title" tabIndex={-1}><Icon name="swords" /> 克制与被克制</h2>
         <span className="ud-reverse-source">基础目录 · 非胜率</span>
       </div>
       <CounterSummaryCards
-        targetId={target.id}
-        positive={positiveSummary}
-        threats={threatSummary}
-        core={core}
-        detailsOpen={effectiveDetailsOpen}
-        onJumpToBonusBasis={() => requestDetailsFocus('bonus')}
-        onJumpToKnightCase={() => requestDetailsFocus('knight-case')}
+        targetId={target.id} positive={positiveSummary} threats={threatSummary} core={core} detailsOpen={effectiveDetailsOpen}
+        onJumpToBonusBasis={() => requestDetailsFocus('bonus')} onJumpToKnightCase={() => requestDetailsFocus('knight-case')}
       />
       <button type="button" className="ud-counter-details-toggle ds-subcard ds-row-between" data-t="counter-details-toggle" aria-expanded={effectiveDetailsOpen} aria-controls="unit-counter-details" onClick={toggleDetails}>
         <span>
-          {effectiveDetailsOpen ? (
-            '收起完整类别依据与筛选'
-          ) : threatSummary.totalContributions > 0 ? (
+          {effectiveDetailsOpen ? '收起完整类别依据与筛选' : threatSummary.totalContributions > 0 ? (
             <>展开完整类别依据与筛选<span className="nw">（共 <span className="num nw">{threatSummary.totalContributions} 项</span>反向贡献）</span></>
-          ) : (
-            '展开护甲类别与筛选依据'
-          )}
+          ) : '展开护甲类别与筛选依据'}
         </span>
         <Icon name={effectiveDetailsOpen ? 'chevron-up' : 'chevron-down'} />
       </button>
       {effectiveDetailsOpen && (
         <div id="unit-counter-details" className="ud-counter-details">
           <ReverseCounterDetails
-            target={target}
-            rawTarget={rawTarget}
-            targetIssues={targetIssues}
-            targetDataWarning={targetDataWarning}
-            targetLabel={targetLabel}
-            targetCiv={targetCiv}
-            result={result}
-            catalogMeta={catalogMeta}
-            filter={filter}
-            core={core}
-            corePending={corePending}
-            coreError={coreError}
-            retryCore={retryCore}
-            trees={trees}
-            rawTrees={rawTrees}
-            treesPending={treesPending}
-            treesError={treesError}
-            retryTrees={retryTrees}
-            restoreNote={restoreNote}
-            collapsed={collapsed}
-            expandedRows={expandedRows}
-            openPk={openPk}
-            basePkRow={basePkRow}
-            pkSummaryMode={pkSummaryMode}
-            pkAllowed={pkAllowed}
-            pkUnavailableReason={pkUnavailableReason}
-            treeAvailabilityUnresolved={result.state === 'availability-unknown'}
-            knightSpearRow={knightSpearRow}
-            knightMonk={knightMonk}
-            civNames={civNames}
-            onFilterChange={changeFilter}
-            onToggleGroup={(cat) => toggleListItem(setCollapsed, cat)}
-            onExpandRows={(cat) => toggleListItem(setExpandedRows, cat)}
-            onOpenPk={openPkForRow}
-            onClosePk={closePk}
-            resolvePkButtonId={resolvePkButtonId}
+            target={target} rawTarget={rawTarget} targetIssues={targetIssues} targetDataWarning={targetDataWarning} targetLabel={targetLabel} targetCiv={targetCiv}
+            result={result} catalogMeta={catalogMeta} filter={filter} core={core} corePending={corePending} coreError={coreError} retryCore={retryCore}
+            trees={trees} rawTrees={rawTrees} treesPending={treesPending} treesError={treesError} retryTrees={retryTrees} restoreNote={restoreNote}
+            collapsed={collapsed} expandedRows={expandedRows} openPk={openPk} basePkRow={basePkRow} pkSummaryMode={pkSummaryMode}
+            pkAllowed={pkAllowed} pkUnavailableReason={pkUnavailableReason} treeAvailabilityUnresolved={result.state === 'availability-unknown'}
+            knightSpearRow={knightSpearRow} knightMonk={knightMonk} civNames={civNames} onFilterChange={changeFilter}
+            onToggleGroup={(cat) => toggleListItem(setCollapsed, cat)} onExpandRows={(cat) => toggleListItem(setExpandedRows, cat)}
+            onOpenPk={openPkForRow} onClosePk={closePk} resolvePkButtonId={resolvePkButtonId}
           />
         </div>
       )}

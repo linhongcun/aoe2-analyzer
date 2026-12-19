@@ -177,24 +177,16 @@ export function RelicResult({
                 <span>每游戏分钟</span>
               </div>
               <dl className="relic-target">
-                <div>
-                  <dt>目标</dt>
-                  <dd>
-                    <span className="num nw">{relicNum(target)} 金</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt>已覆盖</dt>
-                  <dd data-testid="relic-covered">
-                    <span className="num nw">{relicNum(result.covered ?? 0)} 金</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt>还缺</dt>
-                  <dd data-testid="relic-gap">
-                    <span className="num nw">{relicNum(result.gap ?? 0)} 金</span>
-                  </dd>
-                </div>
+                {([
+                  ['目标', undefined, target],
+                  ['已覆盖', 'relic-covered', result.covered ?? 0],
+                  ['还缺', 'relic-gap', result.gap ?? 0],
+                ] as const).map(([label, testId, val]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd data-testid={testId}><span className="num nw">{relicNum(val)} 金</span></dd>
+                  </div>
+                ))}
               </dl>
               {target > 0 && (
                 <div
@@ -232,18 +224,9 @@ export function RelicResult({
                 <div role="rowgroup">
                   {rows.map((row) => (
                     <div role="row" key={row.time} className={`relic-timeline-row${row.end ? ' is-end' : ''}`}>
-                      <span role="rowheader">
-                        <span className="num nw">
-                          {relicNum(row.time)}
-                          {row.end ? ' 终点' : ''}
-                        </span>
-                      </span>
-                      <span role="cell">
-                        <span className="num nw">{relicNum(row.gold)}</span>
-                      </span>
-                      <span role="cell">
-                        <span className="num nw">{relicNum(row.food)}</span>
-                      </span>
+                      <span role="rowheader"><span className="num nw">{relicNum(row.time)}{row.end ? ' 终点' : ''}</span></span>
+                      <span role="cell"><span className="num nw">{relicNum(row.gold)}</span></span>
+                      <span role="cell"><span className="num nw">{relicNum(row.food)}</span></span>
                     </div>
                   ))}
                 </div>
@@ -252,9 +235,7 @@ export function RelicResult({
 
             {result.warnings.length > 0 && (
               <ul className="relic-note relic-warning-list" data-testid="relic-warnings">
-                {result.warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
+                {result.warnings.map((w) => <li key={w}>{w}</li>)}
               </ul>
             )}
 
@@ -266,38 +247,22 @@ export function RelicResult({
                   .filter((row) => row.resource === 'Gold' || row.resource === 'Food')
                   .map((row) => (
                     <li key={row.id} data-testid={`relic-source-${row.id}`}>
-                      <strong>
-                        {row.label} · {resourceNames[row.resource]}
-                      </strong>
+                      <strong>{row.label} · {resourceNames[row.resource]}</strong>
+                      <p>{row.providers.join('、')}；{row.rule}</p>
                       <p>
-                        {row.providers.join('、')}；{row.rule}
-                      </p>
-                      <p>
-                        {row.perMinute === null ? (
-                          '受影响贡献暂停计算'
-                        ) : (
+                        {row.perMinute === null ? '受影响贡献暂停计算' : (
                           <>
-                            <span className="num nw">
-                              每游戏分钟 {row.perMinute > 0 ? '+' : ''}
-                              {relicNum(row.perMinute)} {resourceUnits[row.resource]}
-                            </span>
-                            <span className="relic-ledger-total num nw">
-                              累计 {row.total !== null && row.total > 0 ? '+' : ''}
-                              {row.total === null ? '暂停' : relicNum(row.total)} {resourceUnits[row.resource]}
-                            </span>
+                            <span className="num nw">每游戏分钟 {row.perMinute > 0 ? '+' : ''}{relicNum(row.perMinute)} {resourceUnits[row.resource]}</span>
+                            <span className="relic-ledger-total num nw">累计 {row.total !== null && row.total > 0 ? '+' : ''}{row.total === null ? '暂停' : relicNum(row.total)} {resourceUnits[row.resource]}</span>
                           </>
                         )}
                       </p>
                     </li>
                   ))}
               </ul>
-              <p className="relic-note">
-                木材、石料收入均为 <span className="num nw">0</span>。
-              </p>
+              <p className="relic-note">木材、石料收入均为 <span className="num nw">0</span>。</p>
             </details>
-            <button className="relic-back" type="button" onClick={onBackToEdit}>
-              返回编辑
-            </button>
+            <button className="relic-back" type="button" onClick={onBackToEdit}>返回编辑</button>
           </>
         )
       ) : null}

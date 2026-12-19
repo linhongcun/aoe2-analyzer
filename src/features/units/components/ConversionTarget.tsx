@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import type { Tech, Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { baselineIntervalText, CONVERSION_ANCHOR, conversionFacts, DEVOTION_ID, FAITH_ID, formatSigned, MONK_ID } from '../conversion';
-import './unit-notes-traits.css';
 
 const fields = ['chanceMod', 'minTimeMod', 'maxTimeMod'] as const;
 const known = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);

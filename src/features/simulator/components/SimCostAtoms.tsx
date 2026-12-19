@@ -14,7 +14,6 @@ function fmtCostNum(value: number): string {
   return rounded.toFixed(2).replace(/\.?0+$/, '');
 }
 
-/** Fixed-order resource cost with game icons and Chinese short suffixes, keeping every item .num.nw. */
 export function SimResourceList({ cost, base, compact = false }: { cost: Cost; base?: Cost; compact?: boolean }) {
   const keys = ARMY_RES.filter((res) => (cost[res] ?? 0) > 0 || (cost[res] === 0 && (base?.[res] ?? 0) > 0));
   if (!keys.length) return <span className="num nw">—</span>;
@@ -30,7 +29,6 @@ export function SimResourceList({ cost, base, compact = false }: { cost: Cost; b
   );
 }
 
-/** Plain-text fixed-order resource list (no icons), used for catalog base prices and itemized comparisons. */
 export function SimPlainCost({ cost, base }: { cost: Cost; base?: Cost }) {
   const keys = ARMY_RES.filter((res) => (cost[res] ?? 0) > 0 || (cost[res] === 0 && (base?.[res] ?? 0) > 0));
   if (!keys.length) return <span className="num nw">—</span>;
@@ -39,16 +37,36 @@ export function SimPlainCost({ cost, base }: { cost: Cost; base?: Cost }) {
       {keys.map((res, idx) => (
         <Fragment key={res}>
           {idx > 0 && ' '}
-          <span className="num nw">
-            {fmtCostNum(cost[res] ?? 0)} {RES_SHORT[res] ?? res}
-          </span>
+          <span className="num nw">{fmtCostNum(cost[res] ?? 0)} {RES_SHORT[res] ?? res}</span>
         </Fragment>
       ))}
     </span>
   );
 }
 
-/** Compact one-line training price summary shown at the foot of the live card. */
+export function SimResearchCostValue({ summary, asLedger = false, compact = false }: { summary: SimResearchSummary; asLedger?: boolean; compact?: boolean }) {
+  if (summary.state === 'empty') return <span className="simw-bill-empty num nw">—</span>;
+  if (summary.state === 'unverified-only') {
+    return <span className="simw-bill-unverified nw" data-t={asLedger ? 'sim-summary-unverified-only' : undefined}>费用未核实</span>;
+  }
+  if (summary.state === 'partial') {
+    return (
+      <span className="simw-bill-partial">
+        <span className="simw-bill-partial-tag nw">已核小计</span>
+        {summary.allVerifiedFree ? (
+          <span className="simw-bill-zero num nw" data-t={asLedger ? 'sim-summary-free' : undefined}>0 资源</span>
+        ) : (
+          <SimResourceList cost={summary.cost} base={summary.discounted ? summary.baseCost : undefined} compact={compact} />
+        )}
+      </span>
+    );
+  }
+  if (summary.state === 'free' || summary.allVerifiedFree) {
+    return <span className="simw-bill-zero num nw" data-t={asLedger ? 'sim-summary-free' : undefined}>0 资源</span>;
+  }
+  return <SimResourceList cost={summary.cost} base={summary.discounted ? summary.baseCost : undefined} compact={compact} />;
+}
+
 export function SimUnitTrainingInline({ unit, effectiveCost }: { unit: Unit; effectiveCost: SimEffectiveCostView | undefined }) {
   const origin = unit.formOrigin;
   if (origin) {
@@ -60,63 +78,17 @@ export function SimUnitTrainingInline({ unit, effectiveCost }: { unit: Unit; eff
     );
   }
   if (!effectiveCost) return null;
-  const isPair = (effectiveCost.trainCount ?? 1) > 1;
   return (
     <p className="simw-train-inline" data-t="simw-train-inline">
-      <span className="simw-train-label">{isPair ? '每对训练价' : '单兵训练价'}</span>
+      <span className="simw-train-label">{(effectiveCost.trainCount ?? 1) > 1 ? '每对训练价' : '单兵训练价'}</span>
       <SimResourceList cost={effectiveCost.cost} base={effectiveCost.base} compact />
     </p>
   );
 }
 
-/** Unified research bill card content shared by the desktop live card and the full result ledger. */
-export function SimResearchBlock({
-  selectedCount,
-  summary,
-  asLedger = false,
-}: {
-  selectedCount: number;
-  summary: SimResearchSummary;
-  /** Render with .sim-summary and .sim-summary-title hooks in the full result section. */
-  asLedger?: boolean;
-}) {
+export function SimResearchBlock({ selectedCount, summary, asLedger = false }: { selectedCount: number; summary: SimResearchSummary; asLedger?: boolean }) {
   const TitleTag = asLedger ? 'h3' : 'p';
   const showBaseLine = summary.verifiedCount > 0 && (summary.discounted || summary.allFree || summary.allVerifiedFree) && summary.costDiffersFromBase;
-
-  const costContent = (() => {
-    if (summary.state === 'empty') {
-      return <span className="simw-bill-empty num nw">—</span>;
-    }
-    if (summary.state === 'unverified-only') {
-      return (
-        <span className="simw-bill-unverified nw" data-t={asLedger ? 'sim-summary-unverified-only' : undefined}>
-          费用未核实
-        </span>
-      );
-    }
-    if (summary.state === 'partial') {
-      return (
-        <span className="simw-bill-partial">
-          <span className="simw-bill-partial-tag nw">已核小计</span>
-          {summary.allVerifiedFree ? (
-            <span className="simw-bill-zero num nw" data-t={asLedger ? 'sim-summary-free' : undefined}>
-              0 资源
-            </span>
-          ) : (
-            <SimResourceList cost={summary.cost} base={summary.discounted ? summary.baseCost : undefined} />
-          )}
-        </span>
-      );
-    }
-    if (summary.state === 'free' || summary.allVerifiedFree) {
-      return (
-        <span className="simw-bill-zero num nw" data-t={asLedger ? 'sim-summary-free' : undefined}>
-          0 资源
-        </span>
-      );
-    }
-    return <SimResourceList cost={summary.cost} base={summary.discounted ? summary.baseCost : undefined} />;
-  })();
 
   return (
     <section
@@ -142,7 +114,7 @@ export function SimResearchBlock({
         <div className="simw-bill-col">
           <span className="simw-bill-k">一次性实付</span>
           <div className="sim-summary-cost simw-bill-val" data-state={summary.state}>
-            {costContent}
+            <SimResearchCostValue summary={summary} asLedger={asLedger} />
           </div>
         </div>
         <div className="simw-bill-col is-right">
@@ -156,28 +128,22 @@ export function SimResearchBlock({
           <span>目录原价</span> <SimPlainCost cost={summary.baseCost} />
         </p>
       )}
-
       {summary.state === 'empty' && <p className="simw-bill-hint">尚未勾选科技，自动效果照常计入。</p>}
-
       {summary.unverifiedCount > 0 && (
         <p className="simw-bill-callout is-warn" data-t={asLedger ? 'sim-summary-unverified-note' : undefined}>
           有 <span className="num nw">{summary.unverifiedCount} 项</span>费用未核实，未计入金额。项数与目录时长照计。
         </p>
       )}
-
       {summary.orderConflict && (
         <p className="simw-bill-callout is-warn" data-t={asLedger ? 'sim-summary-order-note' : undefined}>
-          研究顺序可能影响费用。{summary.orderConflict.modifierNames.join('、')}会影响
-          {summary.orderConflict.affectedNames.join('、')}的费用，请核对研究顺序。
+          研究顺序可能影响费用。{summary.orderConflict.modifierNames.join('、')}会影响{summary.orderConflict.affectedNames.join('、')}的费用，请核对研究顺序。
         </p>
       )}
-
       {summary.decimalCount > 0 && (
         <p className="simw-bill-callout is-info" data-t={asLedger ? 'sim-summary-decimal-note' : undefined}>
           折后价最多保留两位小数，游戏内是否取整未核实。
         </p>
       )}
-
       <p className="simw-bill-time-note" data-t={asLedger ? 'sim-summary-time-note' : undefined}>
         未扣免费科技瞬时完成，未计加速与并行。目录时长不代表实际等待。
       </p>

@@ -1,25 +1,13 @@
 /** 攻城拆建筑「02 目标与防御」输入面板（目标建筑、守方文明、目标建筑时代 4 档独占行、守方防御科技与驻军说明）。 */
-import { Fragment, type ReactNode } from 'react';
 import { type SiegeDefenderTech, type SiegeTargetAge } from '../../domain/siege';
 import type { Building, Tech } from '../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
+import { renderNumText } from '../../shared/ui/ToolShell';
 import { siegeDefenderCivNote, siegeDefenderTechNotes, siegeShowsGarrisonNote } from './siegeDisplay';
 
 const METRIC_TOKEN_RE = /(\+\d+\/\+\d+|\+?\d+(?:\.\d+)?(?:\s*HP(?:\/(?:游戏)?[分秒])?|%))/g;
-
-function renderMetricNote(text: string): ReactNode {
-  return text.split(METRIC_TOKEN_RE).map((part, idx) =>
-    idx % 2 === 1 ? (
-      <span className="num nw" key={idx}>
-        {part}
-      </span>
-    ) : (
-      <Fragment key={idx}>{part}</Fragment>
-    ),
-  );
-}
 
 interface SiegeTargetPanelProps {
   buildings: readonly Building[];
@@ -62,72 +50,39 @@ export function SiegeTargetPanel({
   const { hoardingsNote, selectedUniqueNotes } = siegeDefenderTechNotes(armorTechs, selectedArmor);
   const showGarrisonNote = siegeShowsGarrisonNote(selectedBuilding, defenderCiv);
 
+  const touch = (id: string, fn?: () => void) => {
+    onFieldTouch?.(id);
+    fn?.();
+  };
+
   return (
     <section className="siege-panel ds-panel" aria-labelledby="siege-target-title">
       <div className="siege-panel-head">
-        <span className="siege-step-num num" aria-hidden="true">
-          02
-        </span>
+        <span className="siege-step-num num" aria-hidden="true">02</span>
         <h2 id="siege-target-title">目标与防御</h2>
       </div>
       <div className="siege-field-grid">
         <div className="siege-field">
           <label htmlFor="siege-building">目标建筑</label>
-          <select
-            id="siege-building"
-            value={selectedBuilding.id}
-            onFocus={() => onFieldTouch?.('siege-building')}
-            onChange={(e) => {
-              onFieldTouch?.('siege-building');
-              onBuildingChange(Number(e.target.value));
-            }}
-          >
-            {buildings.map((target) => (
-              <option key={target.id} value={target.id}>
-                {target.zh}
-              </option>
-            ))}
+          <select id="siege-building" value={selectedBuilding.id} onFocus={() => touch('siege-building')} onChange={(e) => touch('siege-building', () => onBuildingChange(Number(e.target.value)))}>
+            {buildings.map((target) => <option key={target.id} value={target.id}>{target.zh}</option>)}
           </select>
         </div>
         <div className="siege-field">
           <label htmlFor="siege-defender-civ">守方文明</label>
-          <CivPicker
-            id="siege-defender-civ"
-            label="守方文明"
-            value={defenderCiv}
-            compactTrigger
-            none="不限文明（通用）"
-            onChange={(nextCiv) => {
-              onFieldTouch?.('siege-defender-civ');
-              onDefenderCivChange(nextCiv);
-            }}
-          />
-          <p className="siege-note siege-defender-civ-note" data-testid="siege-defender-civ-note">
-            {dcivNote}
-          </p>
+          <CivPicker id="siege-defender-civ" label="守方文明" value={defenderCiv} compactTrigger none="不限文明（通用）" onChange={(nextCiv) => touch('siege-defender-civ', () => onDefenderCivChange(nextCiv))} />
+          <p className="siege-note siege-defender-civ-note" data-testid="siege-defender-civ-note">{dcivNote}</p>
         </div>
       </div>
 
       <fieldset className="siege-field siege-age siege-age-full" data-testid="siege-target-age">
         <legend>目标建筑时代</legend>
         <AgePicker
-          variant="inline"
-          inlineStyle="grid"
-          compact
-          className="siege-age-grid"
-          label="目标建筑时代"
-          value={String(targetAge)}
-          options={buildAgeOptions([1, 2, 3, 4], { short: true })}
-          onChange={(v) => {
-            onFieldTouch?.('siege-target-age');
-            onTargetAgeChange(Number(v) as SiegeTargetAge);
-          }}
+          variant="inline" inlineStyle="grid" compact className="siege-age-grid" label="目标建筑时代"
+          value={String(targetAge)} options={buildAgeOptions([1, 2, 3, 4], { short: true })}
+          onChange={(v) => touch('siege-target-age', () => onTargetAgeChange(Number(v) as SiegeTargetAge))}
         />
-        {targetAgeNote && (
-          <p className="siege-note siege-age-note" data-testid="siege-target-age-note">
-            {renderMetricNote(targetAgeNote)}
-          </p>
-        )}
+        {targetAgeNote && <p className="siege-note siege-age-note" data-testid="siege-target-age-note">{renderNumText(targetAgeNote, METRIC_TOKEN_RE)}</p>}
       </fieldset>
 
       <fieldset className="siege-field siege-armor" data-testid="siege-defender-techs">
@@ -140,13 +95,8 @@ export function SiegeTargetPanel({
                 return (
                   <label className={checked ? 'siege-check siege-check-active ds-surface ds-row' : 'siege-check ds-surface ds-row'} key={t.id}>
                     <input
-                      type="checkbox"
-                      checked={checked}
-                      onFocus={() => onFieldTouch?.('siege-defender-techs')}
-                      onChange={(e) => {
-                        onFieldTouch?.('siege-defender-techs');
-                        onArmorChange(e.target.checked ? [...selectedArmor, t.id] : selectedArmor.filter((id) => id !== t.id));
-                      }}
+                      type="checkbox" checked={checked} onFocus={() => touch('siege-defender-techs')}
+                      onChange={(e) => touch('siege-defender-techs', () => onArmorChange(e.target.checked ? [...selectedArmor, t.id] : selectedArmor.filter((id) => id !== t.id)))}
                     />
                     <span>{techById[t.id]!.zh}</span>
                     {t.id === 379 && <span className="siege-tech-tag siege-tech-tag-castle nw">城堡科技</span>}
@@ -155,16 +105,8 @@ export function SiegeTargetPanel({
                 );
               })}
             </div>
-            {hoardingsNote && (
-              <p className="siege-note siege-techs-hint" data-testid="siege-hoardings-note">
-                {hoardingsNote}
-              </p>
-            )}
-            {selectedUniqueNotes.map((note) => (
-              <p className="siege-note siege-techs-hint" key={note}>
-                {renderMetricNote(note)}
-              </p>
-            ))}
+            {hoardingsNote && <p className="siege-note siege-techs-hint" data-testid="siege-hoardings-note">{hoardingsNote}</p>}
+            {selectedUniqueNotes.map((note) => <p className="siege-note siege-techs-hint" key={note}>{renderNumText(note, METRIC_TOKEN_RE)}</p>)}
           </>
         ) : (
           <p className="siege-note siege-techs-empty">{emptyArmorNote}</p>
@@ -178,15 +120,9 @@ export function SiegeTargetPanel({
 
       {showGarrisonNote && (
         <div className="siege-garrison" key={selectedBuilding.id} data-testid="siege-garrison-note">
-          <p className="siege-garrison-lead">
-            <Icon name="info" />
-            <span>拆除用时按未驻军计算。</span>
-          </p>
+          <p className="siege-garrison-lead"><Icon name="info" /><span>拆除用时按未驻军计算。</span></p>
           <details className="siege-garrison-why" data-testid="siege-garrison-why">
-            <summary className="siege-garrison-summary">
-              <span>为什么未计驻军</span>
-              <Icon name="chevron-down" className="ic siege-garrison-chevron" />
-            </summary>
+            <summary className="siege-garrison-summary"><span>为什么未计驻军</span><Icon name="chevron-down" className="ic siege-garrison-chevron" /></summary>
             <div className="siege-garrison-body">
               <p>这里按理想齐射估算用时。计算建筑生命和护甲时，计入所选防御科技，不计驻军。</p>
               <p>不模拟驻军额外火力、守方反击、攻方减员或村民出城维修。分享链接不含驻军信息。</p>

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
-import { CompareNumberText } from './CompareNumberText';
+import { CompareNumberText } from './ProductionResources';
 import { readProductionDrafts } from './productionDrafts';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { buildProductionTargets } from './productionTargets';

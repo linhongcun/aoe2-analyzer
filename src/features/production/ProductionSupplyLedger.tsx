@@ -3,67 +3,40 @@ import type { ProductionResult } from '../../domain/production';
 import { RES_ZH } from '../../domain/ratings';
 import type { ProductionSupplyConfig, SupplyByproductItem, SupplyExternalItem } from '../../domain/productionSupplyTypes';
 import { Icon } from '../../shared/ui/Icon';
-import { ProductionInactiveRates } from './ProductionInactiveRates';
+import { ProductionInactiveRates } from './ProductionResources';
 import { partitionProductionResources } from './productionResourceGroups';
 import { FOOD_TASK_LABELS } from './productionSupplyCopy';
 
 const popText = (value: number) => `${num(value)} 人口`;
 
+function DelimitedNums({ parts, sep }: { parts: string[]; sep: string }) {
+  return (
+    <>
+      {parts.map((part, i) => (
+        <span key={part}>
+          {i > 0 && sep}
+          <span className="num nw">{part}</span>
+        </span>
+      ))}
+    </>
+  );
+}
+
 function externalItemLabel(item: SupplyExternalItem, supply: ProductionSupplyConfig, ratioGold: number) {
   if (item.sourceKind === 'relic') {
     return (
-      <>
-        圣物抵扣（<span className="num nw">{item.count} 件</span>
-        {supply.atheism ? (
-          <>
-            {' · '}
-            <span className="num nw">×0.5</span>
-          </>
-        ) : null}
-        ）
-      </>
+      <>圣物抵扣（<span className="num nw">{item.count} 件</span>{supply.atheism && <>{' · '}<span className="num nw">×0.5</span></>}）</>
     );
   }
-  if (item.sourceKind === 'fishing-ship' && item.resource === 'Gold') {
-    return (
-      <>
-        渔船副产金（<span className="num nw">+{num(ratioGold * 100)}%</span>）
-      </>
-    );
-  }
-  if (item.sourceKind === 'fishing-ship') {
-    return (
-      <>
-        渔船抵扣（<span className="num nw">{item.count} 艘</span>）
-      </>
-    );
-  }
+  if (item.sourceKind === 'fishing-ship' && item.resource === 'Gold') return <>渔船副产金（<span className="num nw">+{num(ratioGold * 100)}%</span>）</>;
+  if (item.sourceKind === 'fishing-ship') return <>渔船抵扣（<span className="num nw">{item.count} 艘</span>）</>;
   return item.label;
 }
 
 function byproductItemLabel(item: SupplyByproductItem) {
-  if (item.kind === 'vineyards') {
-    return (
-      <>
-        勃艮第葡萄园副产（食
-        <Icon name="arrow-right" className="ic supply-inline-arrow" />
-        金）
-      </>
-    );
-  }
-  if (item.kind === 'paper-money') {
-    return (
-      <>
-        纸币副产（木
-        <Icon name="arrow-right" className="ic supply-inline-arrow" />金{item.detail ? ` · ${item.detail}` : ''}）
-      </>
-    );
-  }
-  return (
-    <>
-      {item.label}（<span className="num nw">+{num(item.ratio * 100)}%</span>）
-    </>
-  );
+  if (item.kind === 'vineyards') return <>勃艮第葡萄园副产（食<Icon name="arrow-right" className="ic supply-inline-arrow" />金）</>;
+  if (item.kind === 'paper-money') return <>纸币副产（木<Icon name="arrow-right" className="ic supply-inline-arrow" />金{item.detail ? ` · ${item.detail}` : ''}）</>;
+  return <>{item.label}（<span className="num nw">+{num(item.ratio * 100)}%</span>）</>;
 }
 
 export function ProductionSupplyLedger({ result, supply }: { result: NonNullable<ProductionResult['supply']>; supply: ProductionSupplyConfig }) {
@@ -107,21 +80,12 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
         <div className="supply-kpi-strip ds-grid-2" data-testid="supply-kpi-strip">
         <section data-testid="supply-entities">
           <span>实体构成</span>
-          <strong className="supply-entity-line">
-            {entityParts.map((part, index) => (
-              <span key={part}>
-                {index > 0 && ' · '}
-                <span className="num nw">{part}</span>
-              </span>
-            ))}
-          </strong>
+          <strong className="supply-entity-line"><DelimitedNums parts={entityParts} sep=" · " /></strong>
           <small>
             {feitoriaEntity ? (
               '实体分列计数；大商站人口单列，不并入村民数'
             ) : millEntity?.minMills ? (
-              <>
-                磨坊牲畜不占供给人口；当前需至少 <span className="num nw">{millEntity.minMills} 座</span>磨坊
-              </>
+              <>磨坊牲畜不占供给人口；当前需至少 <span className="num nw">{millEntity.minMills} 座</span>磨坊</>
             ) : tuntianEntity ? (
               '已有陆军存量与训练行解耦，不重复计入新增后勤供给人口'
             ) : (
@@ -133,14 +97,7 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
           <span>供给总人口</span>
           <strong className="num nw">{popText(result.population.total)}</strong>
           <small>
-            {popParts.length
-              ? popParts.map((part, index) => (
-                  <span key={part}>
-                    {index > 0 && ' + '}
-                    <span className="num nw">{part}</span>
-                  </span>
-                ))
-              : '无供给实体'}
+            {popParts.length ? <DelimitedNums parts={popParts} sep=" + " /> : '无供给实体'}
             {result.population.villagerUnitPop !== 1 ? '（大乘佛教）' : result.population.fishingShips > 0 && !feitoriaEntity ? '（各 1 人口）' : ''}
           </small>
         </section>

@@ -183,40 +183,49 @@ export function relicCivHints(config: ProductionConfig, supply: ProductionSupply
   return hints;
 }
 
+const FISHING_CIV_HINTS: Readonly<Record<string, string>> = {
+  Burgundians: '勃艮第可提前一个时代研究码头渔船科技（黑暗时代解锁钓线，封建时代解锁刺网）。',
+  Japanese: '已自动套用日本捕鱼船时代工作速度加成（黑暗/封建/城堡/帝王分别提升）。',
+  Dravidians: '已自动套用达罗毗荼捕鱼船携带量 +15，正航程下降低往返折损。',
+  Danes: '已自动套用丹麦捕鱼船食物存放加成（×1.0501）。',
+  Berbers: '已自动套用柏柏尔船舰移动速度 +10%，正航程下降低往返耗时。',
+  Mayans: '已自动套用玛雅捕鱼工作率与资源产量配对净效率（储量与耗尽未模拟）。',
+};
+
 export function fishingCivHints(config: ProductionConfig, ratioGold: number): string[] {
   const hints: string[] = [];
-  if (config.civ === 'Burgundians') hints.push('勃艮第可提前一个时代研究码头渔船科技（黑暗时代解锁钓线，封建时代解锁刺网）。');
-  if (config.civ === 'Japanese') hints.push('已自动套用日本捕鱼船时代工作速度加成（黑暗/封建/城堡/帝王分别提升）。');
-  if (config.civ === 'Dravidians') hints.push('已自动套用达罗毗荼捕鱼船携带量 +15，正航程下降低往返折损。');
-  if (config.civ === 'Danes') hints.push('已自动套用丹麦捕鱼船食物存放加成（×1.0501）。');
-  if (config.civ === 'Berbers') hints.push('已自动套用柏柏尔船舰移动速度 +10%，正航程下降低往返耗时。');
-  if (config.civ === 'Mayans') hints.push('已自动套用玛雅捕鱼工作率与资源产量配对净效率（储量与耗尽未模拟）。');
+  if (FISHING_CIV_HINTS[config.civ]) hints.push(FISHING_CIV_HINTS[config.civ]!);
   if (config.civ === 'Varangians' && ratioGold > 0) hints.push(`已自动套用瓦兰吉捕鱼副产黄金（+${num(ratioGold * 100)}%），仅在外供账本入账一次。`);
   return hints;
 }
 
+const VILLAGER_CIV_NOTES: Readonly<Record<string, string>> = {
+  Aztecs: '阿兹特克村民携带量 +3 已计入，正走距下减少往返折损。',
+  Danes: '丹麦村民食物存放加成（×1.0501）已计入，不作用于圣物食物。',
+  Malians: '马里采金工存放黄金 +10% 已计入，不作用于圣物黄金。',
+  Mayans: '玛雅启用多元供给后，农田等采集按固定数据工作率与资源产量配对净效率（0.81 × 1.15 = 0.9315）估算，单农略慢于未启用多元供给时的基础基线；储量多持续 15% 与补田未模拟。',
+  Poles: '波兰石矿工副产黄金（+33.33%）已按净采石流量计入；大庄园机制仍未模拟。',
+  Shu: '蜀伐木工副产食物（+7%）已按净伐木流量计入。',
+  Dravidians: '达罗毗荼渔夫携带量 +15 已计入（选择村民岸鱼时生效）。',
+  Mapuche: '马普切采果工存放食物 +25% 已计入（仅在浆果丛生效）。',
+  Goths: '哥特狩猎携带量与产量按配对估算计入，储量与持续时间未模拟。',
+};
+
+const VILLAGER_TASK_NOTES: Readonly<Record<string, readonly [FoodGatherTask, string]>> = {
+  Khmer: ['farm', '高棉农田免回仓按固定数据工作率连续估算（不受田距与推车影响，固定数据已含 0.95 倍率）。'],
+  Britons: ['sheep', '不列颠羊倌工作速度 +25% 已计入。'],
+  Franks: ['berries', '法兰克采果工工作速度 +15% 已计入。'],
+  Mongols: ['hunt', '蒙古猎人工作速度 +40% 已计入。'],
+  Tatars: ['sheep', '鞑靼牧羊产量与工作率按配对估算计入，储量未模拟。'],
+};
+
 export function villagerCivNotes(config: ProductionConfig, supply: ProductionSupplyConfig): string[] {
   const notes: string[] = [];
-  if (config.civ === 'Aztecs') notes.push('阿兹特克村民携带量 +3 已计入，正走距下减少往返折损。');
-  if (config.civ === 'Danes') notes.push('丹麦村民食物存放加成（×1.0501）已计入，不作用于圣物食物。');
-  if (config.civ === 'Khmer' && supply.foodTask === 'farm')
-    notes.push('高棉农田免回仓按固定数据工作率连续估算（不受田距与推车影响，固定数据已含 0.95 倍率）。');
-  if (config.civ === 'Malians') notes.push('马里采金工存放黄金 +10% 已计入，不作用于圣物黄金。');
-  if (config.civ === 'Mayans')
-    notes.push(
-      '玛雅启用多元供给后，农田等采集按固定数据工作率与资源产量配对净效率（0.81 × 1.15 = 0.9315）估算，单农略慢于未启用多元供给时的基础基线；储量多持续 15% 与补田未模拟。',
-    );
-  if (config.civ === 'Poles') notes.push('波兰石矿工副产黄金（+33.33%）已按净采石流量计入；大庄园机制仍未模拟。');
+  if (VILLAGER_CIV_NOTES[config.civ]) notes.push(VILLAGER_CIV_NOTES[config.civ]!);
+  const taskNote = VILLAGER_TASK_NOTES[config.civ];
+  if (taskNote && supply.foodTask === taskNote[0]) notes.push(taskNote[1]);
   if (config.civ === 'Portuguese')
     notes.push(supply.foodTask === 'berries' ? '葡萄牙采果副产木材（+33.33%）已计入。' : '葡萄牙采果副产木材仅在村民食物来源为浆果丛时计入。');
-  if (config.civ === 'Shu') notes.push('蜀伐木工副产食物（+7%）已按净伐木流量计入。');
-  if (config.civ === 'Dravidians') notes.push('达罗毗荼渔夫携带量 +15 已计入（选择村民岸鱼时生效）。');
-  if (config.civ === 'Mapuche') notes.push('马普切采果工存放食物 +25% 已计入（仅在浆果丛生效）。');
-  if (config.civ === 'Goths') notes.push('哥特狩猎携带量与产量按配对估算计入，储量与持续时间未模拟。');
-  if (config.civ === 'Britons' && supply.foodTask === 'sheep') notes.push('不列颠羊倌工作速度 +25% 已计入。');
-  if (config.civ === 'Franks' && supply.foodTask === 'berries') notes.push('法兰克采果工工作速度 +15% 已计入。');
-  if (config.civ === 'Mongols' && supply.foodTask === 'hunt') notes.push('蒙古猎人工作速度 +40% 已计入。');
-  if (config.civ === 'Tatars' && supply.foodTask === 'sheep') notes.push('鞑靼牧羊产量与工作率按配对估算计入，储量未模拟。');
   if (config.civ === 'Varangians')
     notes.push(
       ['sheep', 'hunt', 'fish'].includes(supply.foodTask)

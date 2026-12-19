@@ -13,7 +13,6 @@ import {
   type FishingGatherBaseline,
   type FishingGatherTier,
 } from '../fishingGather';
-import './fishing-gather.css';
 
 function RateValue({ value }: { value: number | null }) {
   if (value == null) return <span className="fg-pending nw">待确认</span>;
