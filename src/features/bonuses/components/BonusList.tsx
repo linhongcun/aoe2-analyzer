@@ -1,5 +1,5 @@
 /** 文明加成：按文明分组，搜索、类别和计入档筛选，窄屏只吸顶搜索行。 */
-import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import { allCivBonuses, BONUS_CATS, type CivBonusEnt } from '../../../domain/civBonus';
@@ -27,6 +27,7 @@ const TOTAL = new Map<string, number>();
 for (const b of ALL) TOTAL.set(b.civ, (TOTAL.get(b.civ) ?? 0) + 1);
 const levelOf = (b: CivBonusEnt): BonusLevel => LEVEL.get(b.id) ?? bonusLevel(b);
 const BONUS_NARROW_QUERY = '(max-width: 720px)';
+const SEARCH_DEBOUNCE_MS = 140;
 
 const matchQuery = (b: CivBonusEnt, ql: string) =>
   !ql || b.zh.includes(ql) || b.en.toLowerCase().includes(ql) || civByEn(b.civ)!.zh.includes(ql) || b.civ.toLowerCase().includes(ql);
@@ -130,6 +131,13 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
   const filterRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const [dismissedInvalidKey, setDismissedInvalidKey] = useState<string | null>(null);
+  const [draftQ, setDraftQ] = useState(q);
+  const [draftQBase, setDraftQBase] = useState(q);
+  const composingRef = useRef(false);
+  const debounceRef = useRef<number | null>(null);
+  const pendingQRef = useRef<string | null>(null);
+  const pendingResetRef = useRef(false);
+  const [resetTick, setResetTick] = useState(0);
   const applyFilters = useCallback(
     (next: { q: string; cat: string; lv: string }) => {
       setQ(next.q);
@@ -138,7 +146,28 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     },
     [setCat, setLv, setQ],
   );
-  const bonusReturn = useBonusListReturn({ q, cat, lv, applyFilters, rootRef });
+  const getLiveFilters = useCallback(() => ({ q: pendingQRef.current ?? q, cat, lv }), [q, cat, lv]);
+  const bonusReturn = useBonusListReturn({ q, cat, lv, applyFilters, rootRef, getFilters: getLiveFilters });
+
+  // 外部更新（?q= 水合、POP 恢复、useSticky 初值）在渲染期校准草稿，防止旧草稿回写覆写恢复出的 q。
+  if (draftQBase !== q) {
+    setDraftQBase(q);
+    setDraftQ(q);
+  }
+  // 渲染提交后同步丢弃未决防抖定时器与待提交草稿（仅触碰 ref，不置状态）。
+  useLayoutEffect(() => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    pendingQRef.current = null;
+  }, [q]);
+  useEffect(
+    () => () => {
+      if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
+    },
+    [],
+  );
   const urlQuery = new URLSearchParams(location.search).get('q');
   const historyEntryKey = currentBonusHistoryEntryKey(location.key);
   const incomingToken = urlQuery !== null ? `${location.key}:${historyEntryKey ?? 'fresh'}:${urlQuery}` : null;
@@ -155,6 +184,62 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     }
   }
   const narrow = useBonusStick(rootRef, filterRef, searchRef);
+  const requestReset = () => {
+    pendingResetRef.current = true;
+    setResetTick((tick) => tick + 1);
+  };
+  const commitDraft = (next: string, reset: boolean) => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    pendingQRef.current = null;
+    setDraftQ(next);
+    bonusReturn.clearReturnNotice();
+    if (next !== q) setQ(next);
+    if (reset) requestReset();
+  };
+  const handleDraftChange = (next: string) => {
+    setDraftQ(next);
+    if (composingRef.current) return;
+    pendingQRef.current = next;
+    if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => {
+      debounceRef.current = null;
+      pendingQRef.current = null;
+      bonusReturn.clearReturnNotice();
+      if (next !== q) setQ(next);
+      requestReset();
+    }, SEARCH_DEBOUNCE_MS);
+  };
+  const flushPendingQ = () => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    const pending = pendingQRef.current;
+    pendingQRef.current = null;
+    if (pending !== null && pending !== q) setQ(pending);
+  };
+  // 主动筛选归位：仅消费显式交互置位的一次性标记，POP 恢复/水合/跳文明/手动滚动均不触发。
+  useLayoutEffect(() => {
+    if (!pendingResetRef.current) return;
+    pendingResetRef.current = false;
+    if (bonusReturn.ownsRestore) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const isNarrow = window.matchMedia(BONUS_NARROW_QUERY).matches;
+    const stickyBar = root.querySelector<HTMLElement>(isNarrow ? '.bon-filter-main' : '.bon-filter');
+    const topbar = document.querySelector<HTMLElement>('header.topbar');
+    const stickyBottom = Math.max(topbar?.getBoundingClientRect().bottom ?? 0, stickyBar?.getBoundingClientRect().bottom ?? 0);
+    const anchor = isNarrow ? root.querySelector<HTMLElement>('.bon-result-row') : root.querySelector<HTMLElement>('#blist');
+    const anchorRect = anchor?.getBoundingClientRect();
+    if (!anchorRect) return;
+    const safeTop = stickyBottom + 8;
+    if (anchorRect.top < safeTop) {
+      window.scrollTo({ top: Math.max(0, window.scrollY + anchorRect.top - safeTop), behavior: 'auto' });
+    }
+  }, [resetTick, bonusReturn.ownsRestore, rootRef]);
   const ql = q.trim().toLowerCase();
   const inCat = ALL.filter((b) => matchQuery(b, ql) && matchCat(b, cat));
   const nOn = inCat.filter((b) => levelOf(b) !== 'none').length;
@@ -167,19 +252,36 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     if (last && last.en === b.civ) last.rows.push(b);
     else groups.push({ en: b.civ, zh: civByEn(b.civ)!.zh, rows: [b] });
   }
-  const setFilter = (setter: (v: string) => void) => (next: string) => {
+  const chipChange = (setter: (v: string) => void, next: string) => {
     setDismissedInvalidKey(location.key);
     bonusReturn.clearReturnNotice();
+    flushPendingQ();
     setter(next);
+    requestReset();
   };
+  const handleCatChange = (next: string) => chipChange(setCat, next);
+  const handleLvChange = (next: string) => chipChange(setLv, next);
   const clear = () => {
     setDismissedInvalidKey(location.key);
     bonusReturn.clearReturnNotice();
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    pendingQRef.current = null;
+    setDraftQ('');
     setQ('');
     setCat('');
     setLv('');
-    document.getElementById('bq')?.focus();
+    requestReset();
+    document.getElementById('bq')?.focus({ preventScroll: true });
   };
+  const handleRowClick =
+    (target: { kind: 'bonus' | 'civ'; civ: string; idx: string; destinationPath: string }) =>
+    (event: ReactMouseEvent<HTMLAnchorElement>) => {
+      bonusReturn.captureRowClick(target)(event);
+      flushPendingQ();
+    };
   const jumpTo = (en: string) => {
     if (!en) return;
     const card = document.getElementById(`bg-${en}`);
@@ -214,7 +316,25 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
       )}
       <div className="bon-filter" ref={filterRef} {...(narrow ? {} : searchRole)}>
         <div className="bon-filter-main ds-row" ref={searchRef} {...(narrow ? searchRole : {})}>
-          <SearchInput id="bq" value={q} onChange={setFilter(setQ)} placeholder="搜文明或加成（中英）" />
+          <SearchInput
+            id="bq"
+            value={draftQ}
+            onChange={handleDraftChange}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onCompositionEnd={(e) => {
+              composingRef.current = false;
+              commitDraft(e.currentTarget.value, true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                commitDraft(e.currentTarget.value, true);
+              }
+            }}
+            placeholder="搜文明或加成（中英）"
+          />
           <div className="bon-jump-wrap">
             <CivPicker
               id="bon-jump"
@@ -237,14 +357,14 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
               label="类别"
               className="bon-line-cat"
               value={cat}
-              onChange={setFilter(setCat)}
+              onChange={handleCatChange}
               options={['', ...BONUS_CATS, '团队'].map((value) => ({ value, label: value || '全部' }))}
             />
             <Segment
               label="计入"
               className="bon-line-lv"
               value={lv}
-              onChange={setFilter(setLv)}
+              onChange={handleLvChange}
               note="「有计入」包括已计入和部分计入。"
               options={[
                 { value: '', label: '全部' },
@@ -275,7 +395,7 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
                   <Link
                     to={`/civ/${group.en}`}
                     data-civ-head={group.en}
-                    onClick={bonusReturn.captureRowClick({ kind: 'civ', civ: group.en, idx: 'head', destinationPath: `/civ/${group.en}` })}
+                    onClick={handleRowClick({ kind: 'civ', civ: group.en, idx: 'head', destinationPath: `/civ/${group.en}` })}
                   >
                     <CivIcon c={{ en: group.en }} alt="" />
                     <h2 id={nameId}>{group.zh}</h2>
@@ -292,7 +412,7 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
                         <Link
                           to={dest}
                           data-bonus-key={`${b.civ}:${b.idx}`}
-                          onClick={bonusReturn.captureRowClick({ kind: 'bonus', civ: b.civ, idx: String(b.idx), destinationPath: dest })}
+                          onClick={handleRowClick({ kind: 'bonus', civ: b.civ, idx: String(b.idx), destinationPath: dest })}
                         >
                           {b.team ? (
                             <>
