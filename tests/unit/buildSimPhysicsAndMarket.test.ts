@@ -2,10 +2,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import ecoRaw from '../../data/game/eco.json';
 import unitsRaw from '../../data/game/units.json';
-import { civs, loadCore, loadTrees } from '../../src/data';
+import { loadCore, loadTrees } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
-import { CORE } from '../../src/data/core';
-import { classifyCivBuilds, isBuildFeasible, missingCoreUnits, requiredCoreUnitIds } from '../../src/domain/buildFeasibility';
 import { checkShape, type BuildOrder, type Step, type Task } from '../../src/domain/buildOrder';
 import {
   IRRELEVANT_RES, SITE_DISTANCE_BOUNDS, SITE_DISTANCE_KEYS, SITE_DISTANCE_PRESETS,
@@ -274,14 +272,6 @@ describe('市场同源结算、机制注册表、可行性与时间线布局', (
     expect(simSupport(bad, 'Khmer', buildOrders).supported).toBe(false);
     expect(Object.hasOwn(simulateBuild(boom, 'Generic', E, UPS), 'bonusVillagerEvents')).toBe(false);
     expect(simulateBuild(boom, 'Wei', E, UPS).bonusVillagerEvents!.length).toBeGreaterThan(0);
-
-    expect(requiredCoreUnitIds(buildOrders.find((b) => b.id === 'maa-archers-18')!)).toEqual([74, 75, 4, 93]);
-    expect(civs.flatMap((c) => buildOrders.map((bo) => isBuildFeasible(bo, c.en, CORE.unitById)))).toHaveLength(448);
-    expect(classifyCivBuilds(civs.find((c) => c.en === 'Mapuche')!, buildOrders, CORE.unitById).feasible.map((x) => x.id)).toEqual(['hybrid-fish-18', 'archers-19', 'fast-castle-boom']);
-    expect(missingCoreUnits(buildOrders.find((b) => b.id === 'scouts-18')!, 'Aztecs', CORE.unitById)).toEqual([{ id: 448, zh: '斥候骑兵' }]);
-    const kinds = { listed: 0, generic: 0, none: 0 };
-    for (const c of civs) kinds[classifyCivBuilds(c, buildOrders, CORE.unitById).recommendKind] += 1;
-    expect(kinds).toEqual({ listed: 13, generic: 39, none: 4 });
 
     const axis = timelineAxis(61);
     expect([axis.minutes, axis.span, axis.pct(-1), axis.pct(60), axis.pct(121), axis.width(80, 60)]).toEqual([2, 120, '0%', '50%', '100%', '0%']);

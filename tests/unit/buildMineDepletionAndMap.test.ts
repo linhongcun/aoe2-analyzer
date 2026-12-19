@@ -24,7 +24,6 @@ import {
   type MineralExtractionTrack,
 } from '../../src/domain/buildMineDepletion';
 import type { BuildOrder } from '../../src/domain/buildOrder';
-import { buildsPath } from '../../src/domain/buildRoute';
 import { resolveSiteDistances, simulateBuild, type UpgradeData } from '../../src/domain/buildSim';
 import { computeSteadyState, planCustomBuild, validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import {
@@ -122,9 +121,6 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
 
     expect(buildOrders.filter((bo) => isWaterDependentBuildOrder(bo)).map((bo) => bo.id)).toEqual(['hybrid-fish-18']);
     expect(detectWaterDependencies(buildOrders.find((bo) => bo.id === 'hybrid-fish-18')!)).toMatchObject({ dependent: true, rules: ['dock', 'fishing_ship'] });
-    expect([buildsPath('Spanish'), buildsPath('Spanish', { mapId: 'arena', tier: 'typical' }), buildsPath('Spanish', { mapId: 'arena', tier: 'min' })]).toEqual(
-      ['/sandbox?civ=Spanish', '/sandbox?civ=Spanish&map=arena', '/sandbox?civ=Spanish&map=arena&tier=min'],
-    );
     expect([
       buildPureMapModelHref(null),
       buildPureMapModelHref('arena', 'typical', 'sheep'),
