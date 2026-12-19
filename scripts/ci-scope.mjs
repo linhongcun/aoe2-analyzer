@@ -193,6 +193,7 @@ export const PROFILES = {
       'upgradesState205',
       'varangianPk350',
       'varangianGold383',
+      'realCostGolden',
       'headingScope364',
       'armorValues706',
       'negativeBonus707',
@@ -351,7 +352,7 @@ export const PR_CORE_SMOKE_E2E = GATE_CORE_SMOKE_E2E;
  * A narrow feature keeps its own width/theme/negative paths, including civDlcFilters.
  * Editing one of these guard files itself is high risk and therefore selects the full plan.
  */
-export const PR_CAPPED_BLACKLIST_EXACT = ['stepContrast', 'overflow64', 'mobile361-359-366', 'touchTargets481', 'finalCivs197'];
+export const PR_CAPPED_BLACKLIST_EXACT = ['sourcesAndStaticSweep', 'stepContrast', 'overflow64', 'mobile361-359-366', 'touchTargets481', 'finalCivs197'];
 const BUILD41_OWNERS = [
   /(?:^|\/)build41\./,
   /^src\/features\/builds\//,

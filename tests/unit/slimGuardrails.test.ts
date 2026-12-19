@@ -220,15 +220,33 @@ describe('slim guardrails workspace enforcement & ratchet', () => {
     const runFail = spawnSync(process.execPath, [SCRIPT_PATH, '--root', root, '--prune-baseline'], { encoding: 'utf8' });
     expect(runFail.status).toBe(1);
     expect(runFail.stderr).toContain('tests/unit/newBad2499.test.ts');
+
+    // Removing all remaining baselined files and pruning down to zero works cleanly and still rejects re-introduction
+    rmSync(join(root, 'tests/unit/newBad2499.test.ts'));
+    rmSync(join(root, 'src/features/duel/keep-d2.css'));
+    rmSync(join(root, 'src/features/maps/shrunk-still-big.css'));
+    rmSync(join(root, 'tests/unit/keep2100.test.ts'));
+    const prunedZero = pruneSlimGuardrailsBaseline({ root, write: true });
+    expect(prunedZero.after).toEqual({
+      cssMaxLinesLimit: 600,
+      overrideCssFiles: [],
+      cssMaxLines: {},
+      legacyTestFiles: [],
+    });
+    expect(checkSlimGuardrails({ root }).ok).toBe(true);
+    expect(pruneSlimGuardrailsBaseline({ root, write: true }).changed).toBe(false);
+    writeRel(root, 'tests/unit/keep2100.test.ts', '// re-introduced\n');
+    expect(checkSlimGuardrails({ root }).ok).toBe(false);
   });
 
   it('passes against the real repository and excludes retired v0 / duelPreset372 files from baseline', () => {
     const res = checkSlimGuardrails();
     expect(res.ok, res.violations.map((v: { message: string }) => v.message).join('\n')).toBe(true);
     const baseline = loadBaseline(resolve(DEFAULT_BASELINE_REL));
-    expect(baseline.overrideCssFiles.length).toBeGreaterThan(0);
-    expect(Object.keys(baseline.cssMaxLines).length).toBeGreaterThan(0);
-    expect(baseline.legacyTestFiles.length).toBeGreaterThan(0);
+    expect(baseline.cssMaxLinesLimit).toBe(600);
+    expect(Array.isArray(baseline.overrideCssFiles)).toBe(true);
+    expect(typeof baseline.cssMaxLines).toBe('object');
+    expect(Array.isArray(baseline.legacyTestFiles)).toBe(true);
     expect(baseline.legacyTestFiles.some((f: string) => /\/v0\d+|duelPreset372/.test(f))).toBe(false);
   });
 });

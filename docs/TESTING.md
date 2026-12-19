@@ -146,6 +146,7 @@ CI 钉的是 Node `20.19.5`，CI full 另钉 Python `3.12`。已退役的历史 
 - 单个文件：`npx playwright test tests/e2e/smoke.spec.ts --reporter=line`，或 `npx vitest run tests/unit/duel.test.ts`。
 - 本地 worker 参数按测试要求选择；受保护 golden 录制仍用 `--workers=1`。CI 使用 `playwright.config` 默认 worker 数，不全局启用 `fullyParallel`。
 - 分层边界：`npm run lint:layers -- --strict`（CI，#281，有违规即失败）。不带 `--strict` 只报告，退出码仍是 0。规则见 AGENTS.md「目录」。
+- 入口 JS 的 gzip 上限在 `tests/e2e/searchPinyinAndBundle.spec.ts`（121,063 字节）；6,048 行真实成本金标准在 `tests/unit/realCostGolden.test.ts`；来源完整 SHA256 与 846 静态页巡检在 `tests/e2e/sourcesAndStaticSweep.spec.ts`。
 
 ### 搜索加载回归（#371）
 
