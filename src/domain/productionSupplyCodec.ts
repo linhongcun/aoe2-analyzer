@@ -1,9 +1,9 @@
 import { setIfNotDefault } from '../shared/utils/queryCodec';
+import type { ProductionConfig, ProductionContext } from './production';
 import { appendCivSupplyParams, formatCivSupplyUrlNotice, parseCivSupplyParams, pruneCivSupplyForContext } from './productionCivSupplyCodec';
 import { fishingTechEarliestAge } from './productionSupplyGather';
-import type { ProductionConfig, ProductionContext } from './production';
-import type { FishingSource, FoodGatherTask, ProductionSupplyConfig } from './productionSupplyTypes';
-import { DEFAULT_PRODUCTION_SUPPLY, SUPPLY_FISH_SOURCES, SUPPLY_FISH_TECH_IDS, SUPPLY_FISH_WALKS, SUPPLY_FOOD_TASKS } from './productionSupplyTypes';
+import { DEFAULT_PRODUCTION_SUPPLY, SUPPLY_FISH_SOURCES, SUPPLY_FISH_TECH_IDS, SUPPLY_FISH_WALKS, SUPPLY_FOOD_TASKS, type FishingSource, type FoodGatherTask, type ProductionSupplyConfig } from './productionSupplyTypes';
+import { asSearchParams } from './shared/queryCodec';
 
 export const SUPPLY_URL_NOTICE = '链接中部分不适用于当前文明或时代的供给参数（如大乘佛教）已按默认值忽略；其余配置已正常还原。';
 
@@ -30,23 +30,17 @@ function parseProductionSupplyParams(p: URLSearchParams): { supply?: ProductionS
   const errors: string[] = [];
   const extKeys = ['relics', 'ath', 'ships', 'fsrc', 'fwalk', 'ftech', 'ftask', 'maha', 'gtr'] as const;
   const sup = p.get('sup'), civParsed = parseCivSupplyParams(p);
-  const anyExt = extKeys.some((k) => p.get(k) !== null) || civParsed.hasAny;
   if (sup !== null && sup !== '1') errors.push('链接中的供给开关格式无效，已使用默认设置。');
-  if (sup !== '1' && !anyExt) return { errors };
-  const supply: ProductionSupplyConfig = { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, fishTechs: [] };
+  if (sup !== '1' && !extKeys.some((k) => p.get(k) !== null) && !civParsed.hasAny) return { errors };
+  const supply: ProductionSupplyConfig = { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, fishTechs: [], ...(civParsed.civSpecific ? { civSpecific: civParsed.civSpecific } : {}) };
   errors.push(...civParsed.errors);
-  if (civParsed.civSpecific) supply.civSpecific = civParsed.civSpecific;
   for (const [k, field, label] of [['relics', 'relics', '圣物数量'], ['ships', 'ships', '渔船数量']] as const) {
     const raw = p.get(k);
-    if (raw === null) continue;
-    if (raw.length <= 8) supply[field] = raw;
-    else errors.push(`链接中的${label}格式无效，已使用默认值。`);
+    if (raw !== null) { if (raw.length <= 8) supply[field] = raw; else errors.push(`链接中的${label}格式无效，已使用默认值。`); }
   }
   for (const [k, field] of [['ath', 'atheism'], ['maha', 'mahayana'], ['gtr', 'grandTrunkRoad']] as const) {
     const raw = p.get(k);
-    if (raw === null) continue;
-    if (raw === '1') supply[field] = true;
-    else errors.push('链接中的供给选项格式无效，已使用默认值。');
+    if (raw !== null) { if (raw === '1') supply[field] = true; else errors.push('链接中的供给选项格式无效，已使用默认值。'); }
   }
   const source = p.get('fsrc');
   if (source !== null) {
@@ -105,14 +99,11 @@ export function encodeProductionBase(config: ProductionConfig): string {
 export function decodeProductionBase(
   search: string, defaults: ProductionConfig, rowLimit: number, validCiv: (civ: string) => boolean,
 ): { config: ProductionConfig; errors: string[] } {
-  const p = new URLSearchParams(search), errors: string[] = [];
+  const p = asSearchParams(search), errors: string[] = [];
   const config: ProductionConfig = { ...defaults, rows: defaults.rows.map((r) => ({ ...r })), techs: [] };
   if (!search || search === '?') return { config, errors };
   const civ = p.get('civ');
-  if (civ !== null) {
-    if (validCiv(civ)) config.civ = civ;
-    else errors.push('链接中的文明无效，已使用法兰克。');
-  }
+  if (civ !== null) { if (validCiv(civ)) config.civ = civ; else errors.push('链接中的文明无效，已使用法兰克。'); }
   for (const key of ['age', 'walk', 'farm'] as const) {
     const raw = p.get(key);
     if (raw === null) continue;

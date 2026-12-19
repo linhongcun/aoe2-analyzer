@@ -1,7 +1,7 @@
 import { pushUnique } from '../shared/utils/queryCodec';
-import type { GatherRes } from './realCost';
 import { readCivSupplyData } from './productionCivSupply';
 import { LEDGER_RESOURCE_ORDER, type ProductionCivSupplyConfig, type ProductionSupplyConfig } from './productionSupplyTypes';
+import type { GatherRes } from './realCost';
 
 const QUERY_LIMIT = 8;
 const TOKEN_TO_RES: Record<string, GatherRes> = { food: 'Food', wood: 'Wood', gold: 'Gold', stone: 'Stone' };
@@ -28,14 +28,11 @@ export function cleanCivSpecific(cs: ProductionCivSupplyConfig | undefined): Pro
 
 export function appendCivSupplyParams(p: URLSearchParams, cs: ProductionCivSupplyConfig | undefined) {
   if (!cs) return;
-  if (cs.feitoria !== undefined && cs.feitoria !== '0') p.set('feit', cs.feitoria);
+  for (const [key, field] of COUNT_FIELDS) if (cs[field] !== undefined && cs[field] !== '0') p.set(key, cs[field]!);
   if (cs.churchAura?.length) {
     const tokens = [...new Set(cs.churchAura.filter((r) => (LEDGER_RESOURCE_ORDER as readonly string[]).includes(r)).map((r) => r.toLowerCase()))].sort();
     if (tokens.length) p.set('fc', tokens.join(','));
   }
-  if (cs.millSheep !== undefined && cs.millSheep !== '0') p.set('msheep', cs.millSheep);
-  if (cs.millCows !== undefined && cs.millCows !== '0') p.set('mcow', cs.millCows);
-  if (cs.tuntianSoldiers !== undefined && cs.tuntianSoldiers !== '0') p.set('tunt', cs.tuntianSoldiers);
 }
 
 export function parseCivSupplyParams(p: URLSearchParams): { hasAny: boolean; civSpecific?: ProductionCivSupplyConfig; errors: string[] } {
@@ -43,9 +40,7 @@ export function parseCivSupplyParams(p: URLSearchParams): { hasAny: boolean; civ
   const errors: string[] = [], cs: ProductionCivSupplyConfig = {};
   for (const [key, field, label] of COUNT_FIELDS) {
     const raw = p.get(key);
-    if (raw === null) continue;
-    if (raw.length <= QUERY_LIMIT) cs[field] = raw;
-    else errors.push(`链接中的${label}格式无效，已使用默认值。`);
+    if (raw !== null) { if (raw.length <= QUERY_LIMIT) cs[field] = raw; else errors.push(`链接中的${label}格式无效，已使用默认值。`); }
   }
   const fcRaw = p.get('fc');
   if (fcRaw !== null) {
@@ -73,15 +68,12 @@ export function pruneCivSupplyForContext(
   const keepCount = (field: 'feitoria' | 'millSheep' | 'millCows' | 'tuntianSoldiers', ok: boolean, label: string) => {
     const val = src[field];
     if (val === undefined || val === '0') return;
-    if (ok) next[field] = val;
-    else pushUnique(ignoredLabels, label);
+    if (ok) next[field] = val; else pushUnique(ignoredLabels, label);
   };
   const keepBool = (field: 'vineyards' | 'paperMoney' | 'tuntian', ok: boolean, label: string) => {
     if (src[field] !== true) return;
-    if (ok) next[field] = true;
-    else pushUnique(ignoredLabels, label);
+    if (ok) next[field] = true; else pushUnique(ignoredLabels, label);
   };
-
   if (src.churchAura !== undefined) {
     if (cs && civ === cs.fortifiedChurch.civ && age >= cs.fortifiedChurch.age) {
       if (src.churchAura.length) next.churchAura = LEDGER_RESOURCE_ORDER.filter((r) => src.churchAura!.includes(r));
@@ -96,9 +88,7 @@ export function pruneCivSupplyForContext(
   const canTuntian = Boolean(cs && civ === cs.tuntian.civ && age >= cs.tuntian.age);
   keepBool('tuntian', canTuntian, '屯田');
   keepCount('tuntianSoldiers', Boolean(cs && canTuntian && (techs.includes(cs.tuntian.tech) || next.tuntian === true)), '屯田陆军存量');
-
   const nextSupply: ProductionSupplyConfig = { ...supply };
-  if (Object.keys(next).length) nextSupply.civSpecific = next;
-  else delete nextSupply.civSpecific;
+  if (Object.keys(next).length) nextSupply.civSpecific = next; else delete nextSupply.civSpecific;
   return { supply: nextSupply, ignoredLabels };
 }
