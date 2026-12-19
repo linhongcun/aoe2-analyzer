@@ -119,7 +119,7 @@ CI 由 `.github/workflows/` 下的两个验证工作流组成（Release 另见 [
 
 纯 Markdown 文档 PR 按本次合并检出的实际文件变更分类。普通 Markdown 可以位于 `docs/`、`role/`、`.github/` 或仓库约定的根目录文档位置。`CHANGELOG.md`、`docs/reports/` 和 `docs/patch-notes/` 仍走默认检查，以覆盖发版读取与生成产物。混合改动、文件类型异常或基准无法确认时也走默认检查。
 
-每次默认检查实跑 static、构建和窄冒烟。`scripts/ci-scope.mjs` 的 `planChanges` 用于本地选择直接相关的测试与数据管线。
+每次默认检查实跑 static、构建和窄冒烟；本地按本次 diff 影响范围直接选择相关单测、数据管线或对应 journey 用例执行。
 
 CI full 失败不阻塞 PR 合并，但须有人认领：定位真实失败，建 Issue 或修复，不提高超时、增加重试或放宽断言。#338 的 hash 与表格检查、24 条冷路由、四宽与明暗矩阵都只在 CI full 或本地排查时跑。
 

@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-"""#238: reproducible relic parameters from pinned .dat, separate engine semantics.
+"""Reproducible relic parameters from pinned .dat, separate engine semantics.
 No game client is executed. .dat/cache are never published. Run with --check in CI.
 """
-import argparse
-import hashlib
-import json
 import math
-import subprocess
 
-from dat_source import CACHE, DAT, ROOT, _venv_python, fetch_dat
+from dat_source import DAT, ROOT
 from effects_build import CIV_DAT
+from py_build_common import parse_check_flag, read_json, run_dat_dump, write_or_check_json
 
 OUT = ROOT / 'data/game/relic_income.json'
 RESOURCE_IDS = {'Gold': 191, 'Food': 225, 'Wood': 264, 'Stone': 265}
@@ -49,12 +46,7 @@ json.dump(out,open(sys.argv[2],'w'),sort_keys=True)
 
 
 def raw_data():
-    dat = fetch_dat()
-    key = hashlib.sha256((DAT['sha256'] + DUMP).encode()).hexdigest()[:16]
-    cache = CACHE / ('relic-income.' + key + '.json')
-    if not cache.exists():
-        subprocess.check_call([str(_venv_python()), '-c', DUMP, str(dat), str(cache)])
-    return json.loads(cache.read_text())
+    return run_dat_dump(DUMP, 'relic-income', key_len=16)
 
 
 def build(raw):
@@ -67,8 +59,8 @@ def build(raw):
     assert all(c['resources'] == base for c in raw['civs']), 'Civilization-specific base rate requires audit'
     assert set(base) == {'7', '191', '225', '264', '265'}
     assert all(isinstance(v, (int, float)) and math.isfinite(v) and v >= 0 for v in base.values())
-    civs = json.loads((ROOT / 'data/game/civs.json').read_text())
-    catalog = {u['id']: u for u in json.loads((ROOT / 'data/game/units.json').read_text())}
+    civs = read_json(ROOT / 'data/game/civs.json')
+    catalog = {u['id']: u for u in read_json(ROOT / 'data/game/units.json')}
     by_name = {CIV_DAT.get(c['name'], c['name']): c for c in raw['civs']}
     assert all(c['en'] in by_name for c in civs)
     fx, techs = raw['effects'], raw['techs']
@@ -85,7 +77,6 @@ def build(raw):
         'aztecs': modifier(488, [0], 6, [191], 'mul', 'Aztecs', 'team'),
         'burgundians': modifier(783, [0], 1, [225], 'set', 'Burgundians', 'team'),
         'grandTrunkRoad': modifier(562, [5], 6, [191], 'mul', 'Hindustanis', 'self', 506),
-        # Enemy and neutral branches are alternatives, not two multipliers for one recipient.
         'atheism': modifier(464, [3, 4], 26, [191, 225], 'mul', 'Huns', 'enemy-or-neutral', 21),
     }
     neutral = [fx['464']['commands'][i] for i in (7, 8)]
@@ -108,8 +99,7 @@ def build(raw):
             targets = current
         assert current == targets
         gate = [c for c in t['costs'] if c['type'] == 7]
-        assert len(gate) == 1
-        assert gate[0]['flag'] == 1 and gate[0]['amount'] == len(thresholds) + 1
+        assert len(gate) == 1 and gate[0]['flag'] == 1 and gate[0]['amount'] == len(thresholds) + 1
         assert t['requires'] == ([104, 107] if tid == 699 else [104, tid - 1])
         thresholds.append({'count': gate[0]['amount'], 'tech': t, 'effect': fx[str(t['effectId'])]})
     assert [t['count'] for t in thresholds] == sorted({t['count'] for t in thresholds})
@@ -130,8 +120,8 @@ def build(raw):
         'civs': {c['en']: {'datCiv': by_name[c['en']]['id'], 'baseResources': by_name[c['en']]['resources']} for c in civs},
         'modifiers': modifiers,
         'lithuanians': {'countResource': 7, 'thresholds': thresholds, 'cap': max(t['count'] for t in thresholds),
-                       'attackIncrement': encoded % 256, 'attackClass': int(encoded) // 256,
-                       'units': [named(i) for i in available], 'extraRawTargets': [named(i) for i in targets if i not in available]},
+                        'attackIncrement': encoded % 256, 'attackClass': int(encoded) // 256,
+                        'units': [named(i) for i in available], 'extraRawTargets': [named(i) for i in targets if i not in available]},
         'armenianChain': {'techs': [techs[str(i)] for i in (949, 957, 941, 930)],
                           'effects': [fx[str(i)] for i in (951, 952, 941)], 'helper': audit['armenianHelper']},
         'audit': audit,
@@ -139,16 +129,14 @@ def build(raw):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
+    check = parse_check_flag(__doc__)
     data = build(raw_data())
-    rendered = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + '\n'
-    if args.check:
-        if not OUT.exists() or OUT.read_text() != rendered:
-            raise SystemExit('relic_income.json differs from pinned .dat; rerun scripts/relic_income_build.py')
-    else:
-        OUT.write_text(rendered)
+    write_or_check_json(
+        OUT,
+        data,
+        check=check,
+        stale_message='relic_income.json differs from pinned .dat; rerun scripts/relic_income_build.py',
+    )
     print('relic income: %d civilizations, 7 audited resource commands; no game client run' % len(data['civs']))
 
 

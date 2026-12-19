@@ -1,16 +1,7 @@
 #!/usr/bin/env python3
-"""Bounded current-DAT Mapuche settlement and training-location evidence.
-
-The technology closure is generated separately with build_sim_source.py. This
-extractor keeps only the physical fields missing from dat_source's normalized
-export, without claiming a current-client experiment.
-"""
-import argparse
-import hashlib
-import json
-import subprocess
-
-from dat_source import CACHE, DAT, ROOT, _venv_python, fetch_dat, load
+"""Bounded current-DAT Mapuche settlement and training-location evidence."""
+from dat_source import DAT, ROOT, load
+from py_build_common import parse_check_flag, run_dat_dump, run_source197_cli
 
 OUTPUT = ROOT / 'data/evidence/mapuche197-source-physical.json'
 DUMP = r'''
@@ -38,38 +29,23 @@ print(json.dumps({'civId':civ_id,'treeId':civ.tech_tree_id,
 
 
 def load_physical():
-    path = fetch_dat()  # Also checks actual cached DAT bytes.
-    key = hashlib.sha256((DUMP + DAT['sha256']).encode()).hexdigest()[:16]
-    cached = CACHE / ('mapuche197-physical.%s.json' % key)
-    if not cached.exists():
-        raw = subprocess.check_output([str(_venv_python()), '-c', DUMP, str(path)], text=True)
-        json.loads(raw)
-        cached.write_text(raw)
-    return json.loads(cached.read_text())
+    return run_dat_dump(DUMP, 'mapuche197-physical', key_len=16, use_stdout=True)
 
 
 def build():
     from eco_build import mapuche_infrastructure
     data = load()
-    return {'schema': 'mapuche197-physical/1', 'generator': 'scripts/mapuche_source197.py',
-            'source': {key: DAT[key] for key in ('repo', 'commit', 'path', 'sha256')},
-            'physical': load_physical(), 'infrastructure': mapuche_infrastructure(data, 58)}
+    return {
+        'schema': 'mapuche197-physical/1',
+        'generator': 'scripts/mapuche_source197.py',
+        'source': {key: DAT[key] for key in ('repo', 'commit', 'path', 'sha256')},
+        'physical': load_physical(),
+        'infrastructure': mapuche_infrastructure(data, 58),
+    }
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
-    result = json.dumps(build(), ensure_ascii=False, indent=2, sort_keys=True) + '\n'
-    if len(result.encode()) > 64 * 1024:
-        raise SystemExit('Mapuche physical source report exceeds 64 KiB')
-    if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text() != result:
-            raise SystemExit('Mapuche physical source report is not reproducible')
-        print('Mapuche physical source report reproducible')
-    else:
-        OUTPUT.write_text(result)
-        print('generated', OUTPUT)
+    run_source197_cli(OUTPUT, build(), label='Mapuche physical source report', check=parse_check_flag())
 
 
 if __name__ == '__main__':

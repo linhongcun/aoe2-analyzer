@@ -114,6 +114,7 @@ describe('阵容新增费用生成器归属守卫、单项回退与 CLI 无副�
       for (const sub of ['scripts', 'data/game', 'data/game-other', 'node_modules']) mkdirSync(join(tempDir, sub), { recursive: true });
       cpSync(resolve('scripts/army_cost_usage_build.ts'), join(tempDir, 'scripts/army_cost_usage_build.ts'));
       cpSync(resolve('scripts/army_cost_usage_lib.ts'), join(tempDir, 'scripts/army_cost_usage_lib.ts'));
+      symlinkSync(resolve('scripts/lib'), join(tempDir, 'scripts/lib'));
       for (const rel of ['src', 'data/sources', 'data/patch-notes', 'package.json', 'tsconfig.json', 'vite.config.ts']) symlinkSync(resolve(rel), join(tempDir, rel));
       for (const e of readdirSync(resolve('node_modules'))) if (!e.startsWith('.vite')) symlinkSync(resolve('node_modules', e), join(tempDir, 'node_modules', e));
       for (const n of readdirSync(resolve('data/game'))) if (n !== 'army_cost_usage.json') symlinkSync(resolve('data/game', n), join(tempDir, 'data/game', n));
