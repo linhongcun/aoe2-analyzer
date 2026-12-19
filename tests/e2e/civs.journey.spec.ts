@@ -15,7 +15,23 @@ import {
   pickCiv,
   test,
   withIsolatedPage,
+  type Page,
 } from './helpers/journey';
+import {
+  CATALOG_CASES,
+  completeCatalogRoundTrip,
+  enterCatalog,
+  expectCatalogDestination,
+  expectCatalogEntryRestored,
+  expectFirstEvidenceAfterTab,
+  expectFormationsAfterShiftTab,
+  checkPendingCatalogReturn,
+  checkInvalidCatalogEntry,
+  readActiveFocus,
+  readCatalogEntryGeometry,
+  readFocusRevealMetrics,
+  scrollCatalog,
+} from './helpers/civCatalogReturn';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -159,6 +175,7 @@ test('civ bonus cards: 4-tier grid, odd-last span, effect-first meta, team banne
   await expect(page).toHaveURL(/#\/bonuses\?q=/);
   await expect(page.locator('#blist li').first()).toBeVisible();
   await page.goBack();
+  await expect(catalogLink).toBeFocused();
   await expect(page.locator('#bonuses .brow').first()).toBeVisible();
   await page.setViewportSize({ width: 360, height: 800 });
   const linkBox = await catalogLink.boundingBox();
@@ -279,4 +296,201 @@ test('civ bonus boundary civs: notes bar, warnings, Jurchens atomic state, Georg
   await expectResponsiveClean(page, { scope: '#bonuses', widths: [360, 390, 1280], themes: ['light', 'dark'], label: 'civ-bonuses' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#bonuses', tags: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'], label: 'civ-bonuses axe' });
+});
+
+test('civ bonuses catalog browser-back restores focus, reading position and natural order', async ({ page }) => {
+  const franks = CATALOG_CASES.Franks;
+  await openRoute(page, '/civ/Franks?civList=ty%3Dcav#bonuses', '#bonuses .brow-action', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await page.evaluate(() => window.scrollTo(0, Math.min(210, document.documentElement.scrollHeight - window.innerHeight)));
+  await nextFrames(page, 1);
+  const before = await readCatalogEntryGeometry(page);
+  await enterCatalog(page, franks, 'keyboard');
+  await scrollCatalog(page, 'top');
+  await page.goBack();
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/civ/Franks?civList=ty%3Dcav#bonuses');
+  await expectCatalogEntryRestored(page, before, true);
+  await expectFirstEvidenceAfterTab(page, franks.firstEvidence);
+
+  await page.goForward();
+  await expectCatalogDestination(page, franks);
+  await expect(page.getByTestId('civ-bonuses-catalog-link')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByTestId('civ-bonuses-catalog-link')).toBeFocused({ timeout: 3000 });
+  await expectFormationsAfterShiftTab(page);
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('civ-bonuses-catalog-link')).toBeFocused();
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await nextFrames(page, 1);
+  const reentered = await readCatalogEntryGeometry(page);
+  await page.keyboard.press('Enter');
+  await expectCatalogDestination(page, franks);
+  await scrollCatalog(page, 'bottom');
+  await page.goBack();
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/civ/Franks?civList=ty%3Dcav#bonuses');
+  await expectCatalogEntryRestored(page, reentered, true);
+
+  await pickCiv(page, '#civ-head-switch', 'Britons', { assertValue: false });
+  const switched = await readActiveFocus(page);
+  expect([switched.id, switched.text]).toEqual(['civ-head-switch', '切换文明不列颠']);
+  const britonsBefore = await readCatalogEntryGeometry(page);
+  await enterCatalog(page, CATALOG_CASES.Britons, 'mouse');
+  await scrollCatalog(page, 'bottom');
+  await page.goBack();
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/civ/Britons?civList=ty%3Dcav');
+  await expectCatalogEntryRestored(page, britonsBefore, false);
+});
+
+test('civ bonuses catalog return covers input, theme, motion and width representatives', async ({ browser }) => {
+  const cases = [
+    { civ: CATALOG_CASES.Britons, width: 1280, height: 900, theme: 'dark', motion: 'reduce', input: 'mouse', firstKey: 'tab', catalogScroll: 'bottom' },
+    { civ: CATALOG_CASES.Franks, width: 390, height: 844, theme: 'light', motion: 'no-preference', input: 'touch', firstKey: 'shift', catalogScroll: 'top' },
+    { civ: CATALOG_CASES.Britons, width: 390, height: 844, theme: 'dark', motion: 'no-preference', input: 'keyboard', firstKey: 'tab', catalogScroll: 'top' },
+  ] as const;
+  for (const item of cases) {
+    await withIsolatedPage(browser, async (page) => {
+      await page.emulateMedia({ reducedMotion: item.motion });
+      await openRoute(page, `/civ/${item.civ.en}`, '#bonuses .brow-action', { viewport: { width: item.width, height: item.height }, theme: item.theme });
+      await page.evaluate(() => window.scrollTo(0, Math.min(180, document.documentElement.scrollHeight - window.innerHeight)));
+      await nextFrames(page, 1);
+      const before = await completeCatalogRoundTrip(page, item.civ, item.input, item.catalogScroll);
+      await expectCatalogEntryRestored(page, before, item.input === 'keyboard');
+      if (item.firstKey === 'tab') await expectFirstEvidenceAfterTab(page, item.civ.firstEvidence);
+      else await expectFormationsAfterShiftTab(page);
+    }, { width: item.width, height: item.height }, { isMobile: item.input === 'touch', hasTouch: item.input === 'touch' });
+  }
+});
+
+test('civ bonuses catalog return makes only the minimum reveal correction after width changes', async ({ browser }) => {
+  await withIsolatedPage(browser, async (page) => {
+    await openRoute(page, '/civ/Franks#bonuses', '#bonuses .brow-action', { viewport: { width: 390, height: 844 }, theme: 'light' });
+    const before = await readCatalogEntryGeometry(page);
+    await enterCatalog(page, CATALOG_CASES.Franks, 'mouse');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goBack();
+    const link = page.getByTestId('civ-bonuses-catalog-link');
+    await expect(link).toBeFocused({ timeout: 3000 });
+    await nextFrames(page, 2);
+    const first = await readCatalogEntryGeometry(page);
+    await nextFrames(page, 3);
+    const second = await readCatalogEntryGeometry(page);
+    expect(Math.abs(first.scrollY - second.scrollY)).toBeLessThanOrEqual(1);
+    expect(Math.abs(first.top - second.top)).toBeLessThanOrEqual(1);
+    expect(second.scrollY).toBeLessThan(before.scrollY);
+    expect(second.width).toBeGreaterThan(before.width);
+    const geometry = await readFocusRevealMetrics(page, '[data-testid="civ-bonuses-catalog-link"]');
+    expect(geometry.outerTopGap).toBeGreaterThanOrEqual(0);
+    expect(geometry.outerTopGap).toBeLessThan(1);
+    expect(geometry.bottom).toBeLessThanOrEqual(geometry.viewportBottom);
+  }, { width: 390, height: 844 });
+});
+
+test('civ bonuses catalog return ignores missing, cancelled, refreshed, replaced and new-tab journeys', async ({ page }) => {
+  await openRoute(page, '/civ/Franks', '#detail h1', { viewport: { width: 390, height: 844 } });
+  await page.keyboard.press('Tab');
+  expect((await readActiveFocus(page)).text).toBe('跳到主内容');
+
+  await page.evaluate(() => {
+    const link = document.querySelector('[data-testid="civ-bonuses-catalog-link"]');
+    const cancel = (event: Event) => { event.preventDefault(); link?.removeEventListener('click', cancel, true); };
+    link?.addEventListener('click', cancel, true);
+  });
+  await page.getByTestId('civ-bonuses-catalog-link').click();
+  await nextFrames(page, 1);
+  expect(new URL(page.url()).hash).toBe('#/civ/Franks');
+  await page.evaluate(() => { window.location.hash = `/bonuses?q=${encodeURIComponent('法兰克')}`; });
+  await expect(page.locator('#bq')).toHaveValue('法兰克');
+  await page.goBack();
+  await nextFrames(page, 4);
+  expect((await readActiveFocus(page)).testId).not.toBe('civ-bonuses-catalog-link');
+
+  await enterCatalog(page, CATALOG_CASES.Franks, 'mouse');
+  await page.reload();
+  await expect(page.locator('#bq')).toHaveValue('法兰克');
+  await page.goBack();
+  await nextFrames(page, 4);
+  expect((await readActiveFocus(page)).testId).not.toBe('civ-bonuses-catalog-link');
+
+  await enterCatalog(page, CATALOG_CASES.Franks, 'mouse');
+  await page.goBack();
+  await expect(page.getByTestId('civ-bonuses-catalog-link')).toBeFocused({ timeout: 3000 });
+  await page.locator('nav.civ-chapters a').filter({ hasText: '兵种与科技' }).first().click();
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/civ/Franks#kit');
+  await page.goBack();
+  await nextFrames(page, 4);
+  expect((await readActiveFocus(page)).testId).not.toBe('civ-bonuses-catalog-link');
+
+  const link = page.getByTestId('civ-bonuses-catalog-link');
+  for (const open of [() => link.click({ button: 'middle' }), () => link.click({ modifiers: ['ControlOrMeta'] })]) {
+    const [popup] = await Promise.all([page.context().waitForEvent('page'), open()]);
+    await expectCatalogDestination(popup, CATALOG_CASES.Franks);
+    expect(new URL(page.url()).hash).toBe('#/civ/Franks');
+    await popup.close();
+  }
+});
+
+test('civ bonuses catalog return waits for the chapter, respects intervening focus and falls back only when needed', async ({ browser }) => {
+  const openAndEnter = async (page: Page) => {
+    await openRoute(page, '/civ/Franks#bonuses', '#bonuses .brow-action', { viewport: { width: 390, height: 844 }, theme: 'light' });
+    await enterCatalog(page, CATALOG_CASES.Franks, 'keyboard');
+  };
+
+  for (const action of ['wait', 'Tab', 'focus', 'scroll'] as const) {
+    await withIsolatedPage(browser, async (page) => {
+      await openAndEnter(page);
+      await checkPendingCatalogReturn(page, action);
+    });
+  }
+
+  for (const state of ['hidden', 'disabled', 'unfocusable', 'missing-both'] as const) {
+    await withIsolatedPage(browser, async (page) => {
+      await openAndEnter(page);
+      await checkInvalidCatalogEntry(page, state);
+    });
+  }
+});
+
+test('civ bonuses chapter, dialog, single detail and filtered catalog keep distinct return targets', async ({ page }) => {
+  await openRoute(page, '/civ/Franks', '#bonuses .brow-action', { viewport: { width: 390, height: 844 } });
+  const chapter = page.locator('nav.civ-chapters').getByText('加成', { exact: true });
+  await chapter.click();
+  await expect(page.locator('#civ-bonus-title')).toBeFocused();
+  const button = page.locator('#bonuses .brow-action').first();
+  await button.click();
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+  await button.click();
+  const detail = page.getByRole('link', { name: /查看完整详情/ });
+  await detail.click();
+  await expect(page.locator('#bonus h1')).toBeVisible();
+  await page.goBack();
+  await expect(button).toBeFocused();
+
+  const before = await readCatalogEntryGeometry(page);
+  await enterCatalog(page, CATALOG_CASES.Franks, 'keyboard');
+  const textOnly = page.getByRole('radio', { name: /仅文本/ });
+  await textOnly.click();
+  const rows = page.locator('#blist .bg-row');
+  await expect(rows).toHaveCount(2);
+  const row = rows.filter({ hasText: '城堡' }).locator('a').first();
+  await nextFrames(page, 3);
+  const y = await page.evaluate(() => window.scrollY);
+  await row.press('Enter');
+  await expect(page.locator('#bonus h1')).toBeVisible();
+  await page.goBack();
+  await expect(row).toBeFocused();
+  await expect(textOnly).toBeChecked();
+  await expect(rows).toHaveCount(2);
+  expect(await page.evaluate(() => window.scrollY)).toBe(y);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/civ\/Franks#bonuses$/);
+  await expectCatalogEntryRestored(page, before, true);
+  await chapter.click();
+  await expect(page.locator('#civ-bonus-title')).toBeFocused();
+  await button.click();
+  await detail.click();
+  await page.locator('.bon-back-btn').click();
+  await expect(page).toHaveURL(/#\/civ\/Franks$/);
+  await expect(page.getByTestId('civ-bonuses-catalog-link')).not.toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });

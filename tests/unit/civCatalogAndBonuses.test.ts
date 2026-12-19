@@ -6,6 +6,7 @@
 import { resolve } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { NavigationType } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error 纯 JS 分层脚本
 import { parseImports } from '../../scripts/check-layers.mjs';
@@ -45,6 +46,13 @@ import { TECH_EFFECTS } from '../../src/domain/effects';
 import { civStatus, simulate } from '../../src/domain/simulator';
 import { createEvidenceLoader } from '../../src/features/civs/components/evidenceLoader';
 import { committedDestination, isUnmodifiedPrimaryClick, matchesBonusReturn, type BonusSnapshot } from '../../src/features/civs/components/useCivBonusReturn';
+import {
+  civCatalogRevealDelta,
+  matchesCivCatalogReturn,
+  focusCatalogTarget,
+  claimCatalogArrival,
+  type CivCatalogSnapshot,
+} from '../../src/features/civs/components/useCivCatalogReturn';
 import {
   browseCivs,
   browseDetailPath,
@@ -197,6 +205,64 @@ describe('Civ bonuses: level classification, techFx simulation parity & float fo
     expect(consumeBonusDialogRecoveryIntent(storage, 'Britons', britonsIds, t0 + 500)).toEqual({ civ: 'Britons', bonusId: 'Britons-0', scrollY: 240, ts: t0 });
     expect(peekBonusDialogRecoveryIntent(storage, 'Britons', britonsIds, t0 + 600)).toEqual({ status: 'empty' });
     clearBonusDialogRecoveryIntent(storage);
+  });
+
+  it('matches the full civ source and committed catalog destination', () => {
+    const expectedUrl = 'http://localhost/#/bonuses?q=%E6%B3%95%E5%85%B0%E5%85%8B';
+    const snap: CivCatalogSnapshot = {
+      sourceKey: 'src', sourcePath: '/civ/Franks', sourceSearch: '?civList=ty%3Dcav', sourceHash: '#bonuses', sourceIdx: 4,
+      civ: 'Franks', scrollY: 210, destinationSearch: '?q=%E6%B3%95%E5%85%B0%E5%85%8B',
+      destinationKey: 'dst', destinationIdx: 5,
+    };
+    const srcLoc = { civ: 'Franks', key: 'src', pathname: '/civ/Franks', search: '?civList=ty%3Dcav', hash: '#bonuses' };
+    const validPrev = { key: 'dst', idx: 5, pathname: '/bonuses', search: snap.destinationSearch, hash: '' };
+    const validHistory = { key: 'src', idx: 4 };
+    expect(committedDestination(expectedUrl, 'src', 4, expectedUrl, { key: 'dst', idx: 5 })).toEqual({ key: 'dst', idx: 5 });
+    expect(committedDestination(expectedUrl, 'src', 4, 'http://localhost/#/bonuses?q=%E4%B8%8D%E5%88%97%E9%A2%A0', { key: 'dst', idx: 5 })).toBeUndefined();
+    expect(committedDestination(expectedUrl, 'src', 4, expectedUrl, { key: 'src', idx: 5 })).toBeUndefined();
+    expect(matchesCivCatalogReturn(snap, srcLoc, validPrev, validHistory)).toBe(true);
+    for (const current of [
+      { ...srcLoc, civ: 'Britons' },
+      { ...srcLoc, key: 'other-source' },
+      { ...srcLoc, pathname: '/civ/Britons' },
+      { ...srcLoc, search: '' },
+      { ...srcLoc, hash: '' },
+    ]) {
+      expect(matchesCivCatalogReturn(snap, current, validPrev, validHistory)).toBe(false);
+    }
+    for (const previous of [
+      undefined,
+      { key: 'replaced-branch', idx: 5 },
+      { key: 'dst', idx: 6 },
+      { ...validPrev, pathname: '/bonus/Franks/0' },
+      { ...validPrev, search: '?q=Britons' },
+      { ...validPrev, hash: '#other' },
+    ]) {
+      expect(matchesCivCatalogReturn(snap, srcLoc, previous, validHistory)).toBe(false);
+    }
+    expect(matchesCivCatalogReturn(snap, srcLoc, validPrev, { key: 'src', idx: 3 })).toBe(false);
+    expect(matchesCivCatalogReturn(snap, srcLoc, validPrev, { key: 'other', idx: 4 })).toBe(false);
+    expect(matchesCivCatalogReturn(snap, srcLoc, validPrev, null)).toBe(false);
+  });
+
+  it('consumes each catalog POP once, including a fresh back after forward', () => {
+    const arrival = { navType: NavigationType.Pop };
+    expect(claimCatalogArrival(arrival)).toBe(true);
+    expect(claimCatalogArrival(arrival)).toBe(false);
+    expect(claimCatalogArrival({ ...arrival })).toBe(true);
+  });
+
+  it('falls back to the chapter title and reveals only the clipped edge', () => {
+    expect(focusCatalogTarget('link', 'title', () => true)).toBe('link');
+    expect(focusCatalogTarget(null, 'title', () => true)).toBe('title');
+    expect(focusCatalogTarget('link', 'title', (el) => el === 'title')).toBe('title');
+    expect(focusCatalogTarget('link', 'title', () => false)).toBeNull();
+    expect(focusCatalogTarget(null, null, () => true)).toBeNull();
+
+    expect(civCatalogRevealDelta({ top: 120, bottom: 164 }, 100, 800, 4)).toBe(0);
+    expect(civCatalogRevealDelta({ top: 96.2, bottom: 140 }, 100, 800, 4)).toBe(-8);
+    expect(civCatalogRevealDelta({ top: 700, bottom: 796.2 }, 100, 800, 4)).toBe(1);
+    expect(civCatalogRevealDelta({ top: 96, bottom: 140 }, 100, 90, 4)).toBe(0);
   });
 });
 

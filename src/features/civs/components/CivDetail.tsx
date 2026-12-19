@@ -41,6 +41,7 @@ import { CivProfileCard } from './CivProfileCard';
 import { CivRegionalBuildings } from './CivRegionalBuildings';
 import { CivUniqueBuildings } from './CivUniqueBuildings';
 import { useCivBonusReturn } from './useCivBonusReturn';
+import { useCivCatalogReturn } from './useCivCatalogReturn';
 import { useCivToolReturn } from './useCivToolReturn';
 import './civ-read.css';
 import './civ-kit.css';
@@ -97,7 +98,8 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const timeline = useEntityTimeline('civs', c.en);
   const resources = useCoreTrees(), core = resources.core.data;
   const previous = usePreviousHistoryEntry(), bonusReturn = useCivBonusReturn(c.en), toolReturn = useCivToolReturn(c.en);
-  const restoreOwner = bonusReturn.ownsRestore ? 'bonus' : toolReturn.ownsRestore ? 'tool' : null;
+  const catalogReturn = useCivCatalogReturn(c.en, c.zh);
+  const restoreOwner = catalogReturn.ownsRestore ? 'catalog' : bonusReturn.ownsRestore ? 'bonus' : toolReturn.ownsRestore ? 'tool' : null;
   const params = new URLSearchParams(location.search);
   const listReturn = readBrowseReturn(params, core, resources.core.pending);
   const browseOrigin = readLiveCivOrigin(location.state);
@@ -301,7 +303,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
             <section id="bonuses" aria-labelledby="civ-bonus-title" data-testid="civ-bonuses">
               <div className="civ-section-head">
                 <h2 id="civ-bonus-title" tabIndex={-1}><Icon name="sparkles" />文明加成</h2>
-                <Link className="civ-bonus-catalog-link" data-testid="civ-bonuses-catalog-link" to={`/bonuses?q=${encodeURIComponent(c.zh)}`}>
+                <Link className="civ-bonus-catalog-link" data-testid="civ-bonuses-catalog-link" to={`/bonuses?q=${encodeURIComponent(c.zh)}`} onClick={catalogReturn.captureClick}>
                   <span>在加成目录搜本文明</span>
                   <Icon name="arrow-right" />
                 </Link>
