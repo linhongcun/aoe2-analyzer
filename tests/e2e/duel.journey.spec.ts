@@ -12,9 +12,46 @@ import {
   hashParams,
   openRoute,
   test,
+  withIsolatedPage,
+  type Page,
 } from './helpers/journey';
 
 const AB = 'a=359.Byzantines.4.f.&b=569.Franks.4.f.';
+
+async function replayViewState(page: Page) {
+  return page.evaluate(() => {
+    const section = document.querySelector<HTMLElement>('[data-t="battle-replay"]');
+    if (!section) throw new Error('missing battle replay');
+    const head = section.querySelector<HTMLElement>('.br-head');
+    const canvas = section.querySelector<HTMLElement>('[data-t="replay-stage-canvas"]');
+    const range = section.querySelector<HTMLInputElement>('[data-t="replay-range"]');
+    const play = section.querySelector<HTMLButtonElement>('.br-btn-pri');
+    const active = document.activeElement as HTMLElement | null;
+    const sticky = document.querySelector<HTMLElement>('aside.duel-sticky');
+    const rect = (el: Element | null | undefined) => el?.getBoundingClientRect();
+    return {
+      scrollY: window.scrollY,
+      viewportHeight: window.innerHeight,
+      sectionTop: rect(section)?.top ?? 0,
+      headTop: rect(head)?.top ?? 0,
+      canvasBottom: rect(canvas)?.bottom ?? 0,
+      playBottom: rect(play)?.bottom ?? 0,
+      playText: play?.textContent?.trim() ?? '',
+      timeText: section.querySelector('[data-t="replay-time"]')?.textContent?.trim() ?? '',
+      rangeAria: range?.getAttribute('aria-valuetext') ?? '',
+      activeTestId: active?.getAttribute('data-t') ?? '',
+      activeTag: active?.tagName ?? '',
+      activeOutlineStyle: active ? getComputedStyle(active).outlineStyle : '',
+      detailsOpen: Boolean(document.querySelector<HTMLDetailsElement>('[data-t="duel-hit-list-details"]')?.open),
+      stickyCount: document.querySelectorAll('aside.duel-sticky').length,
+      stickyTop: rect(sticky)?.top ?? null,
+    };
+  });
+}
+
+async function expectReplayAligned(page: Page, safeTop: number) {
+  await expect.poll(async () => Math.abs((await replayViewState(page)).sectionTop - safeTop), { timeout: 3_000 }).toBeLessThan(1);
+}
 
 test('core modes, A/B swap, unavailable unit & broken deep-link recovery', async ({ page }) => {
   await openRoute(page, '/duel?a=569.Franks.4.f.&b=359.Japanese.4.f.&m=1', '#duel-res', {
@@ -126,6 +163,177 @@ test('result header, damage analysis, hit timeline keyboard jump & monk static f
   await expect(page.locator('[data-t="duel-engine-pill"]').first()).toContainText('静态对照');
   await expect(page.locator('[data-t="pk-no-attack"]')).toContainText('A 方僧侣没有普通攻击');
   await expect(page.locator('[data-t="replay-stage-canvas"]')).toHaveCount(0);
+});
+
+test('1v1 hit timeline explicit review scroll, keyboard focus, playback cut-in & no-scroll guard', async ({ page }) => {
+  await openRoute(page, '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1', '[data-t="battle-replay"]', {
+    viewport: { width: 1280, height: 850 },
+  });
+  const replay = page.locator('[data-t="battle-replay"]');
+  const range = replay.locator('[data-t="replay-range"]');
+  const playButton = replay.locator('.br-btn-pri');
+  const firstHit = page.locator('[data-t="duel-hit-point-ab-a-0"]');
+  const midHit = page.locator('[data-t="duel-hit-point-ba-b-2"]');
+
+  await midHit.scrollIntoViewIfNeeded();
+  await midHit.click();
+  await expectReplayAligned(page, 72);
+  let state = await replayViewState(page);
+  expect(state.timeText).toBe('5 秒');
+  expect(state.playText).toBe('播放');
+  expect(state.activeTestId).toBe('battle-replay');
+  expect(state.activeOutlineStyle).toBe('none');
+  expect(state.headTop).toBeGreaterThanOrEqual(72);
+  expect(state.canvasBottom).toBeLessThanOrEqual(state.viewportHeight - 8);
+  await page.keyboard.press('Tab');
+  await expect(replay.locator('[data-t="replay-marker-start"]')).toBeFocused();
+
+  await midHit.scrollIntoViewIfNeeded();
+  await midHit.focus();
+  await page.keyboard.press('Space');
+  await expectReplayAligned(page, 72);
+  state = await replayViewState(page);
+  expect(state.activeTestId).toBe('replay-range');
+  expect(state.activeOutlineStyle).toBe('solid');
+  await expect(range).toHaveAttribute('aria-valuetext', '5 秒，近战接敌 · 换血中');
+  await page.keyboard.press('ArrowRight');
+  await expect(range).toHaveAttribute('aria-valuetext', '5.1 秒，近战接敌 · 换血中');
+  await page.keyboard.press('ArrowLeft');
+  await expect(range).toHaveAttribute('aria-valuetext', '5 秒，近战接敌 · 换血中');
+  await page.keyboard.press('Tab');
+  await expect(playButton).toBeFocused();
+
+  await replay.getByRole('button', { name: '重播', exact: true }).click();
+  await expect(playButton).toContainText('暂停');
+  await firstHit.scrollIntoViewIfNeeded();
+  await firstHit.click();
+  await expectReplayAligned(page, 72);
+  state = await replayViewState(page);
+  expect(state.timeText).toBe('0.5 秒');
+  expect(state.playText).toBe('播放');
+  await playButton.click();
+  await expect(playButton).toContainText('暂停');
+  await expect.poll(async () => (await replayViewState(page)).timeText).not.toBe('0.5 秒');
+  await playButton.click();
+  await expect(playButton).toContainText('播放');
+
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await page.evaluate(() => window.scrollTo({ top: 1100, behavior: 'auto' }));
+  await expect.poll(async () => (await replayViewState(page)).scrollY).toBe(1100);
+  const visibleState = await replayViewState(page);
+  expect(visibleState.headTop).toBeGreaterThanOrEqual(72);
+  expect(visibleState.canvasBottom).toBeLessThanOrEqual(visibleState.viewportHeight - 8);
+  await midHit.click();
+  await page.waitForTimeout(350);
+  state = await replayViewState(page);
+  expect(state.scrollY).toBe(1100);
+  expect(state.activeTestId).toBe('duel-hit-point-ba-b-2');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  expect((await replayViewState(page)).scrollY).toBe(1100);
+  await replay.locator('[data-t="replay-marker-end"]').click();
+  await page.waitForTimeout(150);
+  expect((await replayViewState(page)).scrollY).toBe(1100);
+  await range.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  expect((await replayViewState(page)).scrollY).toBe(1100);
+});
+
+test('dense hit list replay review stays open & short-screen compact layout', async ({ browser }) => {
+  await withIsolatedPage(
+    browser,
+    async (mobile) => {
+      await openRoute(mobile, '/duel?a=558.Persians.4.f&b=558.Persians.4.f&m=1', '[data-t="duel-hit-list-details"]', {
+        viewport: { width: 390, height: 850 },
+      });
+      const details = mobile.locator('[data-t="duel-hit-list-details"]');
+      await details.locator('summary').click();
+      await expect(details).toHaveJSProperty('open', true);
+      const rows = details.locator('ol button');
+      await expect(rows).toHaveCount(62);
+
+      await rows.last().scrollIntoViewIfNeeded();
+      await rows.last().tap();
+      await expectReplayAligned(mobile, 68);
+      let state = await replayViewState(mobile);
+      expect(state.timeText).toBe('60.8 秒');
+      expect(state.detailsOpen).toBe(true);
+      expect(state.activeTestId).toBe('battle-replay');
+      expect(state.activeOutlineStyle).toBe('none');
+      expect(state.stickyCount).toBe(0);
+      expect(state.canvasBottom).toBeLessThanOrEqual(state.viewportHeight - 8);
+      expect(state.playBottom).toBeLessThanOrEqual(state.viewportHeight - 8);
+
+      await rows.nth(30).scrollIntoViewIfNeeded();
+      await rows.nth(30).focus();
+      await mobile.keyboard.press('Enter');
+      await expectReplayAligned(mobile, 68);
+      state = await replayViewState(mobile);
+      expect(state.timeText).toBe('30.8 秒');
+      expect(state.detailsOpen).toBe(true);
+      expect(state.activeTestId).toBe('replay-range');
+      expect(state.activeOutlineStyle).toBe('solid');
+
+      await rows.first().scrollIntoViewIfNeeded();
+      await rows.first().tap();
+      await expectReplayAligned(mobile, 68);
+      state = await replayViewState(mobile);
+      expect(state.timeText).toBe('0.8 秒');
+      expect(state.detailsOpen).toBe(true);
+    },
+    { width: 390, height: 850 },
+    { isMobile: true, hasTouch: true },
+  );
+
+  await withIsolatedPage(
+    browser,
+    async (short) => {
+      await short.emulateMedia({ reducedMotion: 'reduce' });
+      await openRoute(short, '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1', '[data-t="battle-replay"]', {
+        viewport: { width: 360, height: 640 },
+      });
+      const hit = short.locator('[data-t="duel-hit-point-ba-b-2"]');
+      const recordScrollBehavior = async () => {
+        await short.evaluate(() => {
+          const win = window as Window & { __reviewScrollBehaviors?: string[] };
+          win.__reviewScrollBehaviors = [];
+          const original = window.scrollTo.bind(window);
+          if (!(window as Window & { __reviewScrollPatched?: boolean }).__reviewScrollPatched) {
+            (window as Window & { __reviewScrollPatched?: boolean }).__reviewScrollPatched = true;
+            window.scrollTo = ((x?: number | ScrollToOptions, y?: number) => {
+              if (typeof x === 'object' && x) win.__reviewScrollBehaviors?.push(String(x.behavior ?? 'auto'));
+              return typeof x === 'number' ? original(x, y) : original(x);
+            }) as typeof window.scrollTo;
+          }
+        });
+      };
+
+      await hit.scrollIntoViewIfNeeded();
+      await recordScrollBehavior();
+      await hit.tap();
+      await expectReplayAligned(short, 68);
+      let state = await replayViewState(short);
+      expect(await short.evaluate(() => (window as Window & { __reviewScrollBehaviors?: string[] }).__reviewScrollBehaviors)).toEqual(['auto']);
+      expect(state.timeText).toBe('5 秒');
+      expect(state.activeTestId).toBe('battle-replay');
+      expect(state.playBottom).toBeGreaterThanOrEqual(628);
+      expect(state.playBottom).toBeLessThanOrEqual(632);
+      expect(state.stickyCount).toBe(0);
+
+      await short.setViewportSize({ width: 390, height: 667 });
+      await hit.scrollIntoViewIfNeeded();
+      await recordScrollBehavior();
+      await hit.tap();
+      await expectReplayAligned(short, 68);
+      state = await replayViewState(short);
+      expect(await short.evaluate(() => (window as Window & { __reviewScrollBehaviors?: string[] }).__reviewScrollBehaviors)).toEqual(['auto']);
+      expect(state.playBottom).toBeGreaterThanOrEqual(640);
+      expect(state.playBottom).toBeLessThanOrEqual(state.viewportHeight - 8);
+    },
+    { width: 360, height: 640 },
+    { isMobile: true, hasTouch: true },
+  );
 });
 
 test('N vs M manual validation, kiting retreat cap & min-range blind zone', async ({ page }) => {
