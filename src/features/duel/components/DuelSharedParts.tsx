@@ -7,14 +7,15 @@ import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { formatComputeMs, formatGameSeconds } from '../logic/duelTime';
 import type { MixedSideEntityCounts } from '../logic/mixedBuildings';
+import type { ReplaySeekHandler } from '../logic/replayReview';
 import type { DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { BattleReplay } from './BattleReplay';
 import { DuelReplayMissing } from './DuelReplayMissing';
 
 export function useReplaySeek() {
-  const seekRef = useRef<((t: number) => void) | undefined>(undefined);
-  const onSeekReady = useCallback((seek: ((t: number) => void) | undefined) => { seekRef.current = seek; }, []);
-  const seekTime = useCallback((t: number) => seekRef.current?.(t), []);
+  const seekRef = useRef<ReplaySeekHandler | undefined>(undefined);
+  const onSeekReady = useCallback((seek: ReplaySeekHandler | undefined) => { seekRef.current = seek; }, []);
+  const seekTime = useCallback<ReplaySeekHandler>((t, options) => seekRef.current?.(t, options), []);
   return { onSeekReady, seekTime };
 }
 
@@ -117,7 +118,7 @@ export function DuelReplaySlot({
   onResetSeed?: () => void;
   onRetrySim2d?: () => void;
   batch?: UseSim2dBatchController;
-  onSeekReady?: (seek: ((t: number) => void) | undefined) => void;
+  onSeekReady?: (seek: ReplaySeekHandler | undefined) => void;
   onEditConfig?: () => void;
   editLabel?: string;
   capCompare?: DuelResolvedOutcome['capCompare'];
