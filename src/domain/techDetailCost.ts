@@ -1,15 +1,15 @@
 /**
- * issue 1448：科技详情正文「费用变化」结构化视图模型（纯函数）。
- * 复用 unitCost / diffEntityCost 与固定 effects.json / eco.json / units.json / buildings.json / techs.json 动态推导，
- * 零硬编码科技 ID、单位名单或静态价表。
+ * 科技详情正文「费用变化」结构化视图模型（纯函数）。
+ * 复用 unitCost / diffEntityCost 与固定 effects.json / eco.json / units.json / buildings.json / techs.json 动态推导。
  */
-import { civByEn, type Core } from '../data';
+import { type Core } from '../data';
 import { ECO, type EcoDataView } from '../data/eco';
 import { encodeArmyCost } from './armyCostConfig';
 import { entityCivLink } from './civRoute';
 import { DAT, type DatEco, type DatFile } from './datEffects';
 import { applyEffectValue } from './numericEffects';
 import { DEFAULT_PRODUCTION, encodeProduction } from './production';
+import { civZhOf, fmtTrim } from './shared/formatNumbers';
 import { diffEntityCost, type CostDelta } from './simEffectiveCost';
 import { TECH_COST_OPS, validCostEffectsOf } from './techDataConsumption';
 import { resolveProductionBuilding } from './techDetailPopulation';
@@ -33,34 +33,10 @@ export {
   type TechPopulationUnitItem,
 } from './techDetailPopulation';
 
-const COST_ATTR_RES: Record<number, UnitCostResource | 'all'> = {
-  100: 'all',
-  103: 'Food',
-  104: 'Wood',
-  105: 'Gold',
-  106: 'Stone',
-};
-
-const RES_LABEL_ZH: Record<UnitCostResource, string> = {
-  Food: '食物',
-  Wood: '木材',
-  Gold: '黄金',
-  Stone: '石料',
-};
-
-const RES_SHORT_ZH: Record<UnitCostResource, string> = {
-  Food: '食',
-  Wood: '木',
-  Gold: '金',
-  Stone: '石',
-};
-
-const WHAT_TO_RES: Record<string, UnitCostResource> = {
-  食物: 'Food',
-  木材: 'Wood',
-  黄金: 'Gold',
-  石料: 'Stone',
-};
+const COST_ATTR_RES: Record<number, UnitCostResource | 'all'> = { 100: 'all', 103: 'Food', 104: 'Wood', 105: 'Gold', 106: 'Stone' };
+const RES_LABEL_ZH: Record<UnitCostResource, string> = { Food: '食物', Wood: '木材', Gold: '黄金', Stone: '石料' };
+const RES_SHORT_ZH: Record<UnitCostResource, string> = { Food: '食', Wood: '木', Gold: '金', Stone: '石' };
+const WHAT_TO_RES: Record<string, UnitCostResource> = { 食物: 'Food', 木材: 'Wood', 黄金: 'Gold', 石料: 'Stone' };
 
 export const TECH_COST_COLLAPSE_THRESHOLD = 6;
 export const TECH_COST_PREVIEW_COUNT = 3;
@@ -76,7 +52,6 @@ export interface TechCostRow {
   deltas: CostDelta[];
   deltaText: string;
 }
-
 export interface TechSubCostRow {
   id: number;
   zh: string;
@@ -86,13 +61,11 @@ export interface TechSubCostRow {
   deltas: CostDelta[];
   deltaText: string;
 }
-
 export interface TechCostAction {
   kind: 'army-cost' | 'production' | 'building' | 'unit';
   label: string;
   to: string;
 }
-
 export interface TechCostChangeView {
   ownerCivEn: string | null;
   ownerCivZh: string | null;
@@ -111,18 +84,10 @@ export interface TechCostChangeView {
   boundaryNote: string;
 }
 
-function formatNumber(n: number): string {
-  const rounded = Math.round(n * 1000) / 1000;
-  return Object.is(rounded, -0) ? '0' : String(rounded);
-}
+export const formatCostDeltaParts = (deltas: readonly CostDelta[]): string[] =>
+  deltas.map((d) => `${d.delta > 0 ? '+' : '-'}${fmtTrim(Math.abs(d.delta), 3)}${RES_SHORT_ZH[d.res]}`);
 
-export function formatCostDeltaParts(deltas: readonly CostDelta[]): string[] {
-  return deltas.map((d) => `${d.delta > 0 ? '+' : '-'}${formatNumber(Math.abs(d.delta))}${RES_SHORT_ZH[d.res]}`);
-}
-
-export function formatCostDeltaText(deltas: readonly CostDelta[]): string {
-  return formatCostDeltaParts(deltas).join(' / ');
-}
+export const formatCostDeltaText = (deltas: readonly CostDelta[]): string => formatCostDeltaParts(deltas).join(' / ');
 
 /** 从 .dat 费用效果动态推导玩家可读规则胶囊，不暴露属性号或资源槽号。 */
 function buildRulePills(costEffects: readonly DatEco[], isLargeMilitarySet: boolean, techRowCount: number): string[] {
@@ -148,33 +113,23 @@ function buildRulePills(costEffects: readonly DatEco[], isLargeMilitarySet: bool
   if (hasMultiValueSwap) {
     const dec = addBuckets.find((b) => b.values.every((v) => v < 0))!;
     const inc = addBuckets.find((b) => b.values.every((v) => v > 0))!;
-    const fromLabel = dec.target === 'all' ? '费用' : RES_LABEL_ZH[dec.target];
-    const toLabel = inc.target === 'all' ? '费用' : RES_LABEL_ZH[inc.target];
-    pills.push(`部分${fromLabel}改为${toLabel}`);
+    pills.push(`部分${dec.target === 'all' ? '费用' : RES_LABEL_ZH[dec.target]}改为${inc.target === 'all' ? '费用' : RES_LABEL_ZH[inc.target]}`);
   } else {
-    for (const bucket of byKey.values()) {
-      const name = bucket.target === 'all' ? '总费用' : RES_LABEL_ZH[bucket.target];
-      const prefix = isLargeMilitarySet && bucket.target !== 'all' ? `军事单位${name}` : name;
-      if (bucket.op === 'set' && bucket.values.length === 1) {
-        pills.push(`${prefix}改为 ${formatNumber(bucket.values[0]!)}`);
-      } else if (bucket.op === 'mul' && bucket.values.length === 1) {
-        const pct = Math.round(bucket.values[0]! * 1000) / 10;
-        pills.push(`${prefix} ×${formatNumber(pct)}%`);
-      } else if (bucket.op === 'add' && bucket.values.length === 1) {
-        const v = bucket.values[0]!;
-        pills.push(`${prefix} ${v > 0 ? '+' : '-'}${formatNumber(Math.abs(v))}`);
-      } else if (bucket.op === 'add') {
-        const allNeg = bucket.values.every((v) => v < 0);
-        const allPos = bucket.values.every((v) => v > 0);
-        pills.push(allNeg ? `减少${prefix}` : allPos ? `增加${prefix}` : `调整${prefix}`);
-      } else if (bucket.op === 'mul') {
-        pills.push(`按比例调整${prefix}`);
+    for (const b of byKey.values()) {
+      const name = b.target === 'all' ? '总费用' : RES_LABEL_ZH[b.target];
+      const prefix = isLargeMilitarySet && b.target !== 'all' ? `军事单位${name}` : name;
+      if (b.op === 'set' && b.values.length === 1) pills.push(`${prefix}改为 ${fmtTrim(b.values[0]!, 3)}`);
+      else if (b.op === 'mul' && b.values.length === 1) pills.push(`${prefix} ×${fmtTrim(Math.round(b.values[0]! * 1000) / 10, 3)}%`);
+      else if (b.op === 'add' && b.values.length === 1) {
+        const v = b.values[0]!;
+        pills.push(`${prefix} ${v > 0 ? '+' : '-'}${fmtTrim(Math.abs(v), 3)}`);
+      } else if (b.op === 'add') {
+        pills.push(b.values.every((v) => v < 0) ? `减少${prefix}` : b.values.every((v) => v > 0) ? `增加${prefix}` : `调整${prefix}`);
       } else {
-        pills.push(`改写${prefix}`);
+        pills.push(b.op === 'mul' ? `按比例调整${prefix}` : `改写${prefix}`);
       }
     }
   }
-
   if (techRowCount > 0) pills.push(`同步改费 ${techRowCount} 项科技`);
   return pills;
 }
@@ -190,28 +145,22 @@ function buildTechSubCostRows(
     if (e.tid === undefined || !e.what || !TECH_COST_OPS.has(e.op)) continue;
     const res = WHAT_TO_RES[e.what];
     if (!res) continue;
-    const list = byTid.get(e.tid) ?? [];
-    list.push({ res, op: e.op, v: e.v });
-    byTid.set(e.tid, list);
+    (byTid.get(e.tid) ?? (byTid.set(e.tid, []), byTid.get(e.tid)!)).push({ res, op: e.op, v: e.v });
   }
 
   const out: TechSubCostRow[] = [];
   for (const [tid, mods] of byTid) {
     const target = core.techById[tid];
     if (!target) continue;
-    const owned = ownerCivEn ? target.civs.includes(ownerCivEn) : target.civs.some((c) => techCivs.includes(c));
-    if (!owned) continue;
-
+    if (!(ownerCivEn ? target.civs.includes(ownerCivEn) : target.civs.some((c) => techCivs.includes(c)))) continue;
     const exact: Cost = { ...target.cost };
     for (const mod of mods) {
       if (exact[mod.res] === undefined && (mod.op === 'mul' || (mod.op === 'add' && mod.v <= 0))) continue;
       exact[mod.res] = Math.max(0, applyEffectValue(exact[mod.res] ?? 0, mod.op, mod.v));
     }
-    const after: Cost = {};
-    for (const [res, val] of Object.entries(exact)) after[res] = finalizeUnitPrice(val!);
+    const after: Cost = Object.fromEntries(Object.entries(exact).map(([res, val]) => [res, finalizeUnitPrice(val!)]));
     const deltas = diffEntityCost(target.cost, after);
     if (!deltas.length) continue;
-
     out.push({
       id: target.id,
       zh: target.zh,
@@ -239,26 +188,21 @@ function buildActionsAndBoundary(params: {
   techRowsCount: number;
 }): { actions: TechCostAction[]; boundaryNote: string } {
   const { tech, core, trees, ecoData, ownerCivEn, scopeKind, hasUndecoded, matchedCount, unchangedCount, rows, techRowsCount } = params;
-  const actions: TechCostAction[] = [];
-
   if (scopeKind === 'building') {
-    const featured = [...rows].sort((a, b) => (b.base.Stone ?? 0) - (a.base.Stone ?? 0) || b.age - a.age).slice(0, 2);
-    for (const row of featured) actions.push({ kind: 'building', label: `查看${row.zh}详情`, to: row.href });
-    return {
-      actions,
-      boundaryNote: '建筑费用不跳转面向单位训练的持续生产；每行名称与入口均链到对应建筑详情。',
-    };
+    const actions: TechCostAction[] = [...rows]
+      .sort((a, b) => (b.base.Stone ?? 0) - (a.base.Stone ?? 0) || b.age - a.age)
+      .slice(0, 2)
+      .map((row) => ({ kind: 'building', label: `查看${row.zh}详情`, to: row.href }));
+    return { actions, boundaryNote: '建筑费用不跳转面向单位训练的持续生产；每行名称与入口均链到对应建筑详情。' };
   }
 
   const unitRows = rows.filter((r) => r.entityKind === 'unit');
   let repRow: TechCostRow | null = null;
   let repBuilding: number | null = null;
   if (ownerCivEn && !hasUndecoded) {
-    const orderedCandidates = [...unitRows.filter((r) => r.age <= tech.age), ...unitRows.filter((r) => r.age > tech.age)];
-    for (const row of orderedCandidates) {
+    for (const row of [...unitRows.filter((r) => r.age <= tech.age), ...unitRows.filter((r) => r.age > tech.age)]) {
       const u = core.unitById[row.id];
-      if (!u) continue;
-      const bid = resolveProductionBuilding(u, ownerCivEn, Math.max(tech.age, u.age), tech.id, core, trees, ecoData);
+      const bid = u ? resolveProductionBuilding(u, ownerCivEn, Math.max(tech.age, u.age), tech.id, core, trees, ecoData) : null;
       if (bid !== null) {
         repRow = row;
         repBuilding = bid;
@@ -269,19 +213,13 @@ function buildActionsAndBoundary(params: {
 
   if (ownerCivEn && repRow && repBuilding !== null) {
     const probeAge = Math.max(tech.age, repRow.age);
-    actions.push(
+    const actions: TechCostAction[] = [
       {
         kind: 'army-cost',
         label: '在阵容账本中试算',
         to:
           '/production?' +
-          encodeArmyCost({
-            civ: ownerCivEn,
-            age: String(probeAge),
-            rows: [{ unit: repRow.id, qty: '1' }],
-            done: [],
-            targets: [`t:${tech.id}`],
-          }),
+          encodeArmyCost({ civ: ownerCivEn, age: String(probeAge), rows: [{ unit: repRow.id, qty: '1' }], done: [], targets: [`t:${tech.id}`] }),
       },
       {
         kind: 'production',
@@ -296,21 +234,19 @@ function buildActionsAndBoundary(params: {
             rows: [{ unit: repRow.id, building: repBuilding, count: '1' }],
           }),
       },
-    );
-    const parts: string[] = [];
-    if (unchangedCount > 0) {
-      parts.push(
-        `规则命中 ${matchedCount} 个可训练单位，其中 ${unchangedCount} 个无对应资源费用、价格不变，不列入明细；大集合默认只显示代表样例，展开后可查看全部。`,
-      );
-    }
-    if (techRowsCount > 0) parts.push(`同步改费的 ${techRowsCount} 项科技费用变化可在上方折叠区核对。`);
-    parts.push('入口自动带入文明与代表单位；是否研究仍由玩家结合研究费、资源供给与队列判断，本站不推荐研究数量或时代。');
+    ];
+    const parts = [
+      ...(unchangedCount > 0
+        ? [`规则命中 ${matchedCount} 个可训练单位，其中 ${unchangedCount} 个无对应资源费用、价格不变，不列入明细；大集合默认只显示代表样例，展开后可查看全部。`]
+        : []),
+      ...(techRowsCount > 0 ? [`同步改费的 ${techRowsCount} 项科技费用变化可在上方折叠区核对。`] : []),
+      '入口自动带入文明与代表单位；是否研究仍由玩家结合研究费、资源供给与队列判断，本站不推荐研究数量或时代。',
+    ];
     return { actions, boundaryNote: parts.join('') };
   }
 
-  for (const row of unitRows.slice(0, 2)) actions.push({ kind: 'unit', label: `查看${row.zh}详情`, to: row.href });
   return {
-    actions,
+    actions: unitRows.slice(0, 2).map((row) => ({ kind: 'unit', label: `查看${row.zh}详情`, to: row.href })),
     boundaryNote: hasUndecoded
       ? '本科技除上述已解码费用变化外，还包含未解码效果，其余效果以游戏说明为准；阵容账本与持续生产暂不直接套用该项折扣，可前往单位详情核对已解码部分。'
       : '当前受影响单位暂未接入持续生产与阵容账本；每行名称与入口均链回对应单位详情。',
@@ -326,16 +262,12 @@ export function buildTechCostChangeView(
   deps: { dat?: DatFile; eco?: EcoDataView } = {},
 ): TechCostChangeView | null {
   if (hasSimEntries) return null;
-  const dat = deps.dat ?? DAT;
-  const ecoData = deps.eco ?? ECO;
-  const datEco = dat.techs[tech.en]?.eco ?? [];
+  const datEco = (deps.dat ?? DAT).techs[tech.en]?.eco ?? [];
   const costEffects = validCostEffectsOf(datEco);
   if (!costEffects.length) return null;
 
   const ownerCivEn = tech.civs.length === 1 ? tech.civs[0]! : null;
-  const ownerCivZh = ownerCivEn ? (civByEn(ownerCivEn)?.zh ?? ownerCivEn) : null;
-  const targetIds = [...new Set(costEffects.flatMap((e) => e.t ?? []))];
-
+  const ownerCivZh = ownerCivEn ? civZhOf(ownerCivEn) : null;
   const rows: TechCostRow[] = [];
   let matchedCount = 0;
   let unchangedCount = 0;
@@ -343,8 +275,7 @@ export function buildTechCostChangeView(
   const techInput = { id: tech.id, en: tech.en, zh: tech.zh, effects: datEco };
 
   const collectEntity = (entityKind: 'unit' | 'building', entity: { id: number; zh: string; age: number; cost: Cost; civs: string[] }) => {
-    const owned = ownerCivEn ? entity.civs.includes(ownerCivEn) : entity.civs.some((c) => tech.civs.includes(c));
-    if (!owned) return;
+    if (!(ownerCivEn ? entity.civs.includes(ownerCivEn) : entity.civs.some((c) => tech.civs.includes(c)))) return;
     matchedCount++;
     const priced = unitCost(entity, '', Math.max(tech.age, entity.age), [techInput]);
     if (priced.undecoded.length > 0) hasUndecoded = true;
@@ -366,13 +297,10 @@ export function buildTechCostChangeView(
     });
   };
 
-  for (const id of targetIds) {
+  for (const id of new Set(costEffects.flatMap((e) => e.t ?? []))) {
     const u = core.unitById[id];
     if (u) collectEntity('unit', u);
-    else {
-      const b = core.buildingById[id];
-      if (b) collectEntity('building', b);
-    }
+    else if (core.buildingById[id]) collectEntity('building', core.buildingById[id]!);
   }
   if (!rows.length) return null;
 
@@ -380,8 +308,6 @@ export function buildTechCostChangeView(
   const hasBuildings = rows.some((r) => r.entityKind === 'building');
   const scopeKind: TechCostChangeView['scopeKind'] = hasUnits && hasBuildings ? 'mixed' : hasBuildings ? 'building' : 'unit';
   const isLargeSet = rows.length > TECH_COST_COLLAPSE_THRESHOLD;
-  const previewRows = isLargeSet ? rows.slice(0, TECH_COST_PREVIEW_COUNT) : rows;
-  const extraRows = isLargeSet ? rows.slice(TECH_COST_PREVIEW_COUNT) : [];
   const techRows = buildTechSubCostRows(datEco, core, ownerCivEn, tech.civs);
 
   const countPill =
@@ -393,9 +319,11 @@ export function buildTechCostChangeView(
           ? `${rows.length} 个受影响单位`
           : `${rows.length} 项费用变化`;
 
-  const rulePills = buildRulePills(costEffects, isLargeSet && scopeKind === 'unit', techRows.length);
-  if (hasUndecoded) rulePills.push('含未解码效果');
-  if (scopeKind === 'building') rulePills.push('链到建筑详情');
+  const rulePills = [
+    ...buildRulePills(costEffects, isLargeSet && scopeKind === 'unit', techRows.length),
+    ...(hasUndecoded ? ['含未解码效果'] : []),
+    ...(scopeKind === 'building' ? ['链到建筑详情'] : []),
+  ];
 
   const civPrefix = ownerCivZh ?? '可用文明';
   const introText =
@@ -409,7 +337,7 @@ export function buildTechCostChangeView(
     tech,
     core,
     trees,
-    ecoData,
+    ecoData: deps.eco ?? ECO,
     ownerCivEn,
     scopeKind,
     hasUndecoded,
@@ -430,8 +358,8 @@ export function buildTechCostChangeView(
     matchedCount,
     unchangedCount,
     rows,
-    previewRows,
-    extraRows,
+    previewRows: isLargeSet ? rows.slice(0, TECH_COST_PREVIEW_COUNT) : rows,
+    extraRows: isLargeSet ? rows.slice(TECH_COST_PREVIEW_COUNT) : [],
     techRows,
     actions,
     boundaryNote,
@@ -439,11 +367,8 @@ export function buildTechCostChangeView(
 }
 
 /** 将 Cost 按固定资源顺位转成展示数组，过滤 0 与空值。 */
-export function orderedCostEntries(cost: Cost): { key: UnitCostResource; value: number }[] {
-  const out: { key: UnitCostResource; value: number }[] = [];
-  for (const key of UNIT_COST_RESOURCES) {
+export const orderedCostEntries = (cost: Cost): { key: UnitCostResource; value: number }[] =>
+  UNIT_COST_RESOURCES.flatMap((key) => {
     const value = cost[key];
-    if (value !== undefined && value > 0) out.push({ key, value });
-  }
-  return out;
-}
+    return value !== undefined && value > 0 ? [{ key, value }] : [];
+  });

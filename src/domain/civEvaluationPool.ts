@@ -1,11 +1,10 @@
 /**
- * Issue 1563: Frozen military pool definitions (197 trainable land combat units, 0 dups, 0 omissions),
+ * Frozen military pool definitions (197 trainable land combat units, 0 dups, 0 omissions),
  * 11 non-combat bonus exclusion classes, and 20 excluded non-combat/duplicate/hero unit IDs.
  */
-import { CUMAN_MERCENARY_KIPCHAK_ID } from './gameIds';
 import type { MilAxisKey } from './civEvaluationTypes';
+import { CUMAN_MERCENARY_KIPCHAK_ID } from './gameIds';
 
-/** Frozen 11 non-combat / building / naval bonus classes to prevent fake anti-unit bonus leaks. */
 export const NON_COMBAT_BONUS_CLASSES: ReadonlySet<string> = new Set([
   '标准建筑',
   '所有建筑',
@@ -20,9 +19,8 @@ export const NON_COMBAT_BONUS_CLASSES: ReadonlySet<string> = new Set([
   '重型战舰',
 ]);
 
-/** Explicitly excluded non-trainable, non-combat, duplicate-building, and hero unit IDs (20 units). */
 export const EXCLUDED_MIL_UNIT_IDS: ReadonlySet<number> = new Set([
-  CUMAN_MERCENARY_KIPCHAK_ID, // 1260 Cuman Mercenary Kipchak
+  CUMAN_MERCENARY_KIPCHAK_ID,
   83,
   128,
   440,
@@ -109,7 +107,6 @@ export const SIEGE_TOP_TIER_IDS: ReadonlySet<number> = new Set([548, 1746, 588, 
 export const SIEGE_MID_TIER_IDS: ReadonlySet<number> = new Set([422, 550, 1904, 1744, 1942]);
 export const TREB_BOOST_UT_IDS: ReadonlySet<number> = new Set([461, 59, 688, 454, 1081]);
 export const ROCKET_CART_IDS: ReadonlySet<number> = new Set([1904, 1907]);
-/** Issue 1627: Semantic land military bonus matchers excluding cross-axis ship/building/villager leaks. */
 export const AXIS_BONUS_RE: Readonly<Record<MilAxisKey, RegExp>> = {
   cavalry: /骑兵|骑乘|马厩|轻骑|骑士|游侠|骆驼|战象|草原|骑手|骑马/,
   ranged: /弓|(?<!发|近)射|火药|火枪|靶场|(?<!对)掷矛|散兵|投石手|亲兵|(?<!蝎式)弩(?!炮)/,

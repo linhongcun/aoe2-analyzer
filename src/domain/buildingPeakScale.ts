@@ -1,13 +1,12 @@
 /** 建筑详情七轴帝王满科技峰值聚合纯引擎（零 React / core.ts / garrisonGeneral 依赖）。 */
-import { civByEn } from '../data';
 import { buildBuildingCivRankBase, buildingRankCategory, type BuildingCivRankContext, type BuildingCivRankRow, type BuildingRankBase } from './buildingCivRank';
 import { GARRISON_HOST_SET, quantizeBuildingRankMetric } from './buildingCivRankMeta';
-import { fmtTrim } from './civRankShared';
 import { formatHp } from './hpFormat';
+import { civZhOf, fmtTrim, MINUS, normalizeZero } from './shared/formatNumbers';
 import type { Building, Trees } from './types';
 
+export { normalizeZero };
 export type BuildingPeakAxisKey = 'hp' | 'ma' | 'pa' | 'atk' | 'rng' | 'gar' | 'los';
-
 export const BUILDING_PEAK_AXIS_ORDER: readonly BuildingPeakAxisKey[] = ['hp', 'ma', 'pa', 'atk', 'rng', 'gar', 'los'] as const;
 
 export interface BuildingPeakAxisMeta {
@@ -32,7 +31,6 @@ export interface BuildingPeakHolder {
   readonly value: number;
   readonly quantized: number;
 }
-
 export type BuildingPeakAxisRefStatus = 'ready' | 'signed-only' | 'zero-peak' | 'partial' | 'single-sample' | 'missing-data' | 'not-applicable';
 
 export interface BuildingPeakAxisRef {
@@ -57,60 +55,42 @@ export interface BuildingImperialPeakModel {
 
 export type BuildingPeakOverrides = Partial<Record<BuildingPeakAxisKey, ReadonlyMap<string, number | null>>>;
 
-export function normalizeZero(value: number): number {
-  return Object.is(value, -0) || value === 0 ? 0 : value;
-}
-
 export function quantizeBuildingPeakAxis(key: BuildingPeakAxisKey, value: number): number | null {
   if (!Number.isFinite(value)) return null;
-  if (key === 'hp') {
-    const abs = Math.abs(value);
-    const parsed = Number(formatHp(abs));
-    if (!Number.isFinite(parsed)) return null;
-    return normalizeZero(value < 0 ? -parsed : parsed);
-  }
-  if (key === 'ma' || key === 'pa' || key === 'gar') {
-    return normalizeZero(Math.round(value));
-  }
+  if (key === 'ma' || key === 'pa' || key === 'gar') return normalizeZero(Math.round(value));
   const abs = Math.abs(value);
-  const parsed = Number(fmtTrim(abs, 2));
-  if (!Number.isFinite(parsed)) return null;
-  return normalizeZero(value < 0 ? -parsed : parsed);
+  const parsed = Number(key === 'hp' ? formatHp(abs) : fmtTrim(abs, 2));
+  return Number.isFinite(parsed) ? normalizeZero(value < 0 ? -parsed : parsed) : null;
 }
 
 export function formatBuildingPeakAxis(key: BuildingPeakAxisKey, value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—';
   const quantized = quantizeBuildingPeakAxis(key, value);
   if (quantized === null) return '—';
-  const sign = quantized < 0 ? '\u2212' : '';
+  const sign = quantized < 0 ? MINUS : '';
   const abs = Math.abs(quantized);
   if (key === 'hp') return `${sign}${formatHp(abs)}`;
   if (key === 'ma' || key === 'pa' || key === 'gar') return `${sign}${Math.round(abs)}`;
   return `${sign}${fmtTrim(abs, 2)}`;
 }
 
-function stableRowComparator(a: BuildingCivRankRow, b: BuildingCivRankRow): number {
-  const hpDiff = quantizeBuildingRankMetric('hp', b.hp) - quantizeBuildingRankMetric('hp', a.hp);
-  if (hpDiff !== 0) return hpDiff;
-  const costDiff = quantizeBuildingRankMetric('totalCost', a.totalCost) - quantizeBuildingRankMetric('totalCost', b.totalCost);
-  if (costDiff !== 0) return costDiff;
-  return a.civ.localeCompare(b.civ);
-}
+const stableRowComparator = (a: BuildingCivRankRow, b: BuildingCivRankRow): number =>
+  quantizeBuildingRankMetric('hp', b.hp) - quantizeBuildingRankMetric('hp', a.hp) ||
+  quantizeBuildingRankMetric('totalCost', a.totalCost) - quantizeBuildingRankMetric('totalCost', b.totalCost) ||
+  a.civ.localeCompare(b.civ);
 
-function emptyAxisRef(key: BuildingPeakAxisKey, expectedCount: number): BuildingPeakAxisRef {
-  return {
-    key,
-    applicable: false,
-    status: 'not-applicable',
-    expectedCount,
-    validCount: 0,
-    peak: null,
-    peakText: null,
-    minRaw: null,
-    holders: [],
-    allTied: false,
-  };
-}
+const emptyAxisRef = (key: BuildingPeakAxisKey, expectedCount: number, applicable = false): BuildingPeakAxisRef => ({
+  key,
+  applicable,
+  status: applicable ? 'missing-data' : 'not-applicable',
+  expectedCount,
+  validCount: 0,
+  peak: null,
+  peakText: null,
+  minRaw: null,
+  holders: [],
+  allTied: false,
+});
 
 export function buildBuildingImperialPeakModel(
   building: Building,
@@ -119,16 +99,11 @@ export function buildBuildingImperialPeakModel(
 ): BuildingImperialPeakModel {
   const uniqueCivs = [...new Set(building.civs)];
   if (uniqueCivs.length < 2) {
-    const axes = Object.fromEntries(BUILDING_PEAK_AXIS_ORDER.map((key) => [key, emptyAxisRef(key, uniqueCivs.length)])) as Record<
+    const axes = Object.fromEntries(BUILDING_PEAK_AXIS_ORDER.map((k) => [k, emptyAxisRef(k, uniqueCivs.length)])) as Record<
       BuildingPeakAxisKey,
       BuildingPeakAxisRef
     >;
-    return {
-      buildingId: building.id,
-      mode: 'single-civ',
-      expectedCount: uniqueCivs.length,
-      axes,
-    };
+    return { buildingId: building.id, mode: 'single-civ', expectedCount: uniqueCivs.length, axes };
   }
 
   const orderedRows = imperialBase.entries.map((entry) => entry.row).sort(stableRowComparator);
@@ -137,87 +112,48 @@ export function buildBuildingImperialPeakModel(
 
   const readRaw = (row: BuildingCivRankRow, key: BuildingPeakAxisKey): number | null => {
     const overrideMap = overrides?.[key];
-    if (overrideMap && overrideMap.has(row.civ)) {
-      const value = overrideMap.get(row.civ);
-      return value !== null && value !== undefined && Number.isFinite(value) ? value : null;
-    }
-    const raw = row.rawMetrics[key];
-    return raw !== null && raw !== undefined && Number.isFinite(raw) ? raw : null;
+    const value = overrideMap?.has(row.civ) ? overrideMap.get(row.civ) : row.rawMetrics[key];
+    return value !== null && value !== undefined && Number.isFinite(value) ? value : null;
   };
 
-  const anyValidGarPositive = orderedRows.some((row) => {
-    const raw = readRaw(row, 'gar');
-    return raw !== null && raw > 0;
-  });
-
-  const isAxisApplicable = (key: BuildingPeakAxisKey): boolean => {
-    if (key === 'atk' || key === 'rng') return category === 'A' || category === 'B';
-    if (key === 'gar') return building.gar > 0 || GARRISON_HOST_SET.has(building.id) || anyValidGarPositive;
-    return true;
-  };
+  const anyValidGarPositive = orderedRows.some((row) => (readRaw(row, 'gar') ?? 0) > 0);
+  const isAxisApplicable = (key: BuildingPeakAxisKey): boolean =>
+    key === 'atk' || key === 'rng'
+      ? category === 'A' || category === 'B'
+      : key === 'gar'
+        ? building.gar > 0 || GARRISON_HOST_SET.has(building.id) || anyValidGarPositive
+        : true;
 
   const axes = {} as Record<BuildingPeakAxisKey, BuildingPeakAxisRef>;
-
   for (const key of BUILDING_PEAK_AXIS_ORDER) {
-    const applicable = isAxisApplicable(key);
-    if (!applicable) {
+    if (!isAxisApplicable(key)) {
       axes[key] = emptyAxisRef(key, expectedCount);
       continue;
     }
 
-    const samples: { civ: string; civZh: string; raw: number; quantized: number }[] = [];
+    const samples: BuildingPeakHolder[] = [];
     for (const row of orderedRows) {
-      const raw = readRaw(row, key);
-      if (raw === null) continue;
-      const quantized = quantizeBuildingPeakAxis(key, raw);
-      if (quantized === null) continue;
-      samples.push({
-        civ: row.civ,
-        civZh: row.civZh || civByEn(row.civ)?.zh || row.civ,
-        raw,
-        quantized,
-      });
+      const value = readRaw(row, key);
+      const quantized = value === null ? null : quantizeBuildingPeakAxis(key, value);
+      if (value === null || quantized === null) continue;
+      samples.push({ civ: row.civ, civZh: row.civZh || civZhOf(row.civ), value, quantized });
     }
-
-    const validCount = samples.length;
-    if (validCount === 0) {
-      axes[key] = {
-        key,
-        applicable: true,
-        status: 'missing-data',
-        expectedCount,
-        validCount: 0,
-        peak: null,
-        peakText: null,
-        minRaw: null,
-        holders: [],
-        allTied: false,
-      };
+    if (!samples.length) {
+      axes[key] = emptyAxisRef(key, expectedCount, true);
       continue;
     }
 
-    let minRaw = samples[0]!.raw;
+    let minRaw = samples[0]!.value;
     let peak = samples[0]!.quantized;
-    for (const sample of samples) {
-      if (sample.raw < minRaw) minRaw = sample.raw;
-      if (sample.quantized > peak) peak = sample.quantized;
+    for (const s of samples) {
+      if (s.value < minRaw) minRaw = s.value;
+      if (s.quantized > peak) peak = s.quantized;
     }
 
-    const holders: BuildingPeakHolder[] = samples
-      .filter((sample) => sample.quantized === peak)
-      .map((sample) => ({
-        civ: sample.civ,
-        civZh: sample.civZh,
-        value: sample.raw,
-        quantized: sample.quantized,
-      }));
-
-    let status: BuildingPeakAxisRefStatus;
-    if (validCount === 1) status = 'single-sample';
-    else if (validCount < expectedCount) status = 'partial';
-    else if (minRaw < 0) status = 'signed-only';
-    else if (peak <= 0) status = 'zero-peak';
-    else status = 'ready';
+    const holders = samples.filter((s) => s.quantized === peak);
+    const validCount = samples.length;
+    const status: BuildingPeakAxisRefStatus =
+      validCount === 1 ? 'single-sample' : validCount < expectedCount ? 'partial' : minRaw < 0 ? 'signed-only' : peak <= 0 ? 'zero-peak' : 'ready';
 
     axes[key] = {
       key,
@@ -233,12 +169,7 @@ export function buildBuildingImperialPeakModel(
     };
   }
 
-  return {
-    buildingId: building.id,
-    mode: 'multi-civ',
-    expectedCount,
-    axes,
-  };
+  return { buildingId: building.id, mode: 'multi-civ', expectedCount, axes };
 }
 
 export interface BuildingImperialPeakCacheEntry {
@@ -249,21 +180,19 @@ export interface BuildingImperialPeakCacheEntry {
 const imperialPeakCache = new WeakMap<Trees, WeakMap<Building, BuildingImperialPeakCacheEntry>>();
 
 export function getCachedBuildingImperialPeak(ctx: BuildingCivRankContext, building: Building): BuildingImperialPeakCacheEntry {
-  if (Object.isFrozen(ctx.core.techs)) {
-    let byBuilding = imperialPeakCache.get(ctx.trees);
-    if (!byBuilding) {
-      byBuilding = new WeakMap();
-      imperialPeakCache.set(ctx.trees, byBuilding);
-    }
-    const cached = byBuilding.get(building);
-    if (cached) return cached;
+  const compute = (): BuildingImperialPeakCacheEntry => {
     const imperialBase = buildBuildingCivRankBase(ctx, building, 4, {});
-    const peakModel = buildBuildingImperialPeakModel(building, imperialBase);
-    const entry: BuildingImperialPeakCacheEntry = { imperialBase, peakModel };
-    byBuilding.set(building, entry);
-    return entry;
+    return { imperialBase, peakModel: buildBuildingImperialPeakModel(building, imperialBase) };
+  };
+  if (!Object.isFrozen(ctx.core.techs)) return compute();
+  let byBuilding = imperialPeakCache.get(ctx.trees);
+  if (!byBuilding) {
+    byBuilding = new WeakMap();
+    imperialPeakCache.set(ctx.trees, byBuilding);
   }
-  const imperialBase = buildBuildingCivRankBase(ctx, building, 4, {});
-  const peakModel = buildBuildingImperialPeakModel(building, imperialBase);
-  return { imperialBase, peakModel };
+  const cached = byBuilding.get(building);
+  if (cached) return cached;
+  const entry = compute();
+  byBuilding.set(building, entry);
+  return entry;
 }

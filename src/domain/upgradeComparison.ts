@@ -1,4 +1,4 @@
-/** issue 205：对同一对手比较科技方案；所有属性和战斗结果复用现有模拟器。 */
+/** 对同一对手比较科技方案；所有属性和战斗结果复用现有模拟器。 */
 import { militaryTechAge, trainingUnitAge } from './availabilityAge';
 import { duel, fighterCanAttack, fighterFrom, type DuelOutcome, type Fighter } from './duel';
 import { unitRelicBonus } from './effects';
@@ -13,23 +13,32 @@ export interface UpgradeSide {
   techs: 'f' | 'c' | number[];
   relics?: number;
 }
-
 export interface UpgradePlan {
   ok: true;
-  /** 展开预设及必要前置，按 ID 排序、去重，可直接保存到分享链接。 */
   spec: UpgradeSide & { techs: number[] };
   u: Unit;
   sel: Set<number>;
   S: StatSet;
   F: Fighter;
   techs: Tech[];
-  /** 全部必要前置，包含分享链接中已显式列出的前置。 */
   prerequisites: Tech[];
 }
-
 export interface InvalidUpgrade {
   ok: false;
   reason: string;
+}
+export interface UpgradeComparison {
+  ok: true;
+  before: UpgradePlan;
+  current: UpgradePlan;
+  opponent: UpgradePlan;
+  beforeResult: ReturnType<typeof duel>;
+  currentResult: ReturnType<typeof duel>;
+  added: Tech[];
+  removed: Tech[];
+  addedPrerequisites: Tech[];
+  cost: Cost;
+  time: number;
 }
 
 const sortedUnique = (ids: readonly number[]) => [...new Set(ids)].sort((a, b) => a - b);
@@ -40,22 +49,20 @@ const sameContext = (a: UpgradePlan['spec'], b: UpgradePlan['spec']) =>
 /** 严格解析比较方案；不沿用普通 PK 对非法配置的回落或丢弃行为。 */
 export function upgradePlan(ctx: SimContext, byId: Record<number, Unit>, spec: UpgradeSide): UpgradePlan | InvalidUpgrade {
   const resolved = Number.isInteger(spec.uid) ? resolveUnitOrFormFromMap(byId, spec.uid) : undefined;
-  const u = resolved?.unit;
-  const owner = resolved?.owner;
-  if (!Number.isInteger(spec.uid) || !u || !owner) return { ok: false, reason: '单位不存在，请重新选择单位。' };
+  if (!Number.isInteger(spec.uid) || !resolved) return { ok: false, reason: '单位不存在，请重新选择单位。' };
+  const { unit: u, owner } = resolved;
   if (!Object.hasOwn(ctx.trees.t, spec.civ)) return { ok: false, reason: '文明不存在，请重新选择文明。' };
   const status = civStatus(ctx.trees, spec.civ);
   if (!owner.civs.includes(spec.civ) || !status['u' + owner.id]) return { ok: false, reason: '所选文明不能生产该单位。' };
-  if (!Number.isInteger(spec.age) || spec.age < 1 || spec.age > 4 || spec.age < trainingUnitAge(spec.civ, owner.id, owner.age))
+  if (!Number.isInteger(spec.age) || spec.age < 1 || spec.age > 4 || spec.age < trainingUnitAge(spec.civ, owner.id, owner.age)) {
     return { ok: false, reason: '所选时代无效，或尚未解锁该单位。' };
+  }
 
   const avail = simTechs(ctx, u, spec.civ);
   const numeric = new Set(avail.filter(({ ef }) => ef?.length).map(({ t }) => t.id));
   const requested = spec.techs === 'f' || spec.techs === 'c' ? [...presetUpTo(avail, spec.age, spec.civ)] : sortedUnique(spec.techs);
   const techById = Object.fromEntries(ctx.techs.map((t) => [t.id, t])) as Record<number, Tech>;
-  for (const id of requested) {
-    if (!Number.isInteger(id) || !techById[id]) return { ok: false, reason: `科技 ID ${id} 无效。` };
-  }
+  for (const id of requested) if (!Number.isInteger(id) || !techById[id]) return { ok: false, reason: `科技 ID ${id} 无效。` };
 
   const closure = new Set<number>();
   const prerequisites = new Set<number>();
@@ -83,10 +90,7 @@ export function upgradePlan(ctx: SimContext, byId: Record<number, Unit>, spec: U
     const reason = visit(id);
     if (reason) return { ok: false, reason };
   }
-  // 无直接效果的 ID 只允许作为数值科技的必要前置，以便完整分享配置可重载。
-  for (const id of requested) {
-    if (!closure.has(id)) return { ok: false, reason: `${techById[id]!.zh} 无可模拟效果或不适用于该单位。` };
-  }
+  for (const id of requested) if (!closure.has(id)) return { ok: false, reason: `${techById[id]!.zh} 无可模拟效果或不适用于该单位。` };
 
   const ids = sortedUnique([...closure]);
   const sel = new Set(ids);
@@ -94,8 +98,8 @@ export function upgradePlan(ctx: SimContext, byId: Record<number, Unit>, spec: U
   const relics =
     relicBonus && typeof spec.relics === 'number' && Number.isInteger(spec.relics) && spec.relics >= 1 && spec.relics <= relicBonus.maxRelics ? spec.relics : 0;
   const S = simulate(ctx, u, spec.civ, spec.age, sel, new Set(), undefined, relics);
-  const { relics: _ignoredRelics, ...restSpec } = spec;
-  void _ignoredRelics;
+  const { relics: _ignored, ...restSpec } = spec;
+  void _ignored;
   return {
     ok: true,
     spec: { ...restSpec, techs: ids, ...(relics > 0 ? { relics } : {}) },
@@ -106,20 +110,6 @@ export function upgradePlan(ctx: SimContext, byId: Record<number, Unit>, spec: U
     techs: ids.map((id) => techById[id]!),
     prerequisites: ids.filter((id) => prerequisites.has(id)).map((id) => techById[id]!),
   };
-}
-
-export interface UpgradeComparison {
-  ok: true;
-  before: UpgradePlan;
-  current: UpgradePlan;
-  opponent: UpgradePlan;
-  beforeResult: ReturnType<typeof duel>;
-  currentResult: ReturnType<typeof duel>;
-  added: Tech[];
-  removed: Tech[];
-  addedPrerequisites: Tech[];
-  cost: Cost;
-  time: number;
 }
 
 /** 科研投入仅统计新增闭包的基础费用，取消项不退款。模式与数据版本由路由层校验。 */
@@ -143,12 +133,10 @@ export function upgradeComparison(
   if (!sameContext(b0.spec, b1.spec) || !sameIds(b0.spec.techs, b1.spec.techs)) return { ok: false, reason: 'B 的配置已变化，请重新保存升级前方案。' };
 
   const added = a1.techs.filter((t) => !a0.sel.has(t.id));
-  const removed = a0.techs.filter((t) => !a1.sel.has(t.id));
-  const addedPrerequisites = a1.prerequisites.filter((t) => !a0.sel.has(t.id));
   const cost: Cost = {};
   let time = 0;
   for (const t of added) {
-    for (const [resource, value] of Object.entries(t.cost)) cost[resource] = (cost[resource] ?? 0) + value;
+    for (const [r, v] of Object.entries(t.cost)) cost[r] = (cost[r] ?? 0) + v;
     time += t.rt;
   }
   return {
@@ -159,8 +147,8 @@ export function upgradeComparison(
     beforeResult: duel(a0.F, b1.F),
     currentResult: duel(a1.F, b1.F),
     added,
-    removed,
-    addedPrerequisites,
+    removed: a0.techs.filter((t) => !a1.sel.has(t.id)),
+    addedPrerequisites: a1.prerequisites.filter((t) => !a0.sel.has(t.id)),
     cost,
     time,
   };
@@ -168,14 +156,9 @@ export function upgradeComparison(
 
 const isDecidedOutcome = (outcome: DuelOutcome) => outcome === 'win' || outcome === 'draw';
 
-/** 判断升级前后 1v1 比较是否可展示胜负、战斗时长与胜者剩余生命：所有可攻击方须有攻击间隔，且升级前后均存在确定胜负/平局。 */
-export function upgradeCombatAvailable(comparison: UpgradeComparison): boolean {
-  const attackingHaveRof = [comparison.before.F, comparison.current.F, comparison.opponent.F].every((f) => !fighterCanAttack(f) || f.rof > 0);
-  return (
-    attackingHaveRof &&
-    isDecidedOutcome(comparison.beforeResult.outcome) &&
-    isDecidedOutcome(comparison.currentResult.outcome) &&
-    Number.isFinite(comparison.beforeResult.duration) &&
-    Number.isFinite(comparison.currentResult.duration)
-  );
-}
+export const upgradeCombatAvailable = (c: UpgradeComparison): boolean =>
+  [c.before.F, c.current.F, c.opponent.F].every((f) => !fighterCanAttack(f) || f.rof > 0) &&
+  isDecidedOutcome(c.beforeResult.outcome) &&
+  isDecidedOutcome(c.currentResult.outcome) &&
+  Number.isFinite(c.beforeResult.duration) &&
+  Number.isFinite(c.currentResult.duration);

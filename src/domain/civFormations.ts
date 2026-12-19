@@ -1,120 +1,42 @@
-import { civByEn } from '../data';
 import { civFormationContent, civFormationPlaybooks } from '../data/civFormations';
-import { DATA_SOURCES } from '../data/sources';
 import type { Core } from '../data/core';
+import { DATA_SOURCES } from '../data/sources';
 import { REPO } from '../shared/utils/dataInfo';
 import { entityCivLink } from './civRoute';
+import type { ImperialGoldTierId } from './formationBatchAlloc';
 import type { FormationGuidance, FormationReadiness } from './formationEconomics';
+import { TREBUCHET_UNIT_ID } from './gameIds';
+import { civZhOf } from './shared/formatNumbers';
 import type { Trees } from './types';
 import { unitAvailable } from './unitAvailability';
-import type { ImperialGoldTierId } from './formationBatchAlloc';
-import { TREBUCHET_UNIT_ID } from './gameIds';
 
 export type {
-  BatchCostTechOption,
-  BatchFreeUnlockInfo,
-  BatchUnlockOption,
-  BilledBatchRow,
-  FormationBatchEvaluation,
-  FormationBatchInPlaceError,
-  FormationBatchPricingStatus,
-  FormationCostTotals,
-  FreeGoldTechHint,
-  QuotedBatchUnitLine,
-  SingleLineupQuote,
+  BatchCostTechOption, BatchFreeUnlockInfo, BatchUnlockOption, BilledBatchRow, FormationBatchEvaluation,
+  FormationBatchInPlaceError, FormationBatchPricingStatus, FormationCostTotals, FreeGoldTechHint, QuotedBatchUnitLine, SingleLineupQuote,
 } from './formationBatch';
-export type {
-  BatchDuelAction,
-  BatchProductionAction,
-  BatchTrainTotalAction,
-  FormationBatchProjection,
-  ProductionRowSiteInfo,
-} from './formationBatchActions';
-export type {
-  FormalLineupOption,
-  ImperialGoldTierId,
-  ImperialGoldTierSlot,
-  ImperialGoldTiersProjection,
-} from './formationGoldTiers';
-export type {
-  FormationGuidance,
-  FormationGuidanceView,
-  FormationReadiness,
-  FormationReadinessContinuation,
-  FormationReadinessPrereq,
-  FormationReadinessQueue,
-  FormationReadinessView,
-} from './formationEconomics';
+export type { BatchDuelAction, BatchProductionAction, BatchTrainTotalAction, FormationBatchProjection, ProductionRowSiteInfo } from './formationBatchActions';
+export type { FormalLineupOption, ImperialGoldTierId, ImperialGoldTierSlot, ImperialGoldTiersProjection } from './formationGoldTiers';
+export type { FormationGuidance, FormationGuidanceView, FormationReadiness, FormationReadinessContinuation, FormationReadinessPrereq, FormationReadinessQueue, FormationReadinessView } from './formationEconomics';
 
 export type FormationGoldTierGapKind = 'natural-gap' | 'not-curated';
-export interface FormationGoldTierGap {
-  kind: FormationGoldTierGapKind;
-  reason: string;
-}
+export interface FormationGoldTierGap { kind: FormationGoldTierGapKind; reason: string }
 export type FormationBatchRole = 'field' | 'field-heavy' | 'siege-field' | 'siege-burst' | 'siege-anchor-ranged' | 'siege-anchor-push';
 
 export interface CivFormationRoute {
-  id: string;
-  title: string;
-  age: 2 | 3 | 4;
-  units: { core: number[]; choices?: number[][] };
-  buildings?: number[];
-  techs?: number[];
-  weakness: string;
-  candidate?: true;
-  goldTier?: ImperialGoldTierId;
-  choiceGoldTiers?: ImperialGoldTierId[];
-  batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>;
-  playbook?: string;
-  when?: string;
-  keepOrStop?: string;
-  next?: string;
-  civNote?: string;
-  priorTechs?: number[];
-  reviewIssue?: number;
+  id: string; title: string; age: 2 | 3 | 4; units: { core: number[]; choices?: number[][] }; buildings?: number[]; techs?: number[];
+  weakness: string; candidate?: true; goldTier?: ImperialGoldTierId; choiceGoldTiers?: ImperialGoldTierId[];
+  batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>; playbook?: string; when?: string; keepOrStop?: string;
+  next?: string; civNote?: string; priorTechs?: number[]; reviewIssue?: number;
 }
-export interface CivFormationContent {
-  civ: string;
-  goldTierGaps?: Partial<Record<ImperialGoldTierId, FormationGoldTierGap>>;
-  routes: CivFormationRoute[];
-}
-export interface CivFormationPlaybook {
-  id: string;
-  age: 2 | 3 | 4;
-  label: string;
-  when: string;
-  keepOrStop: string;
-  next: string;
-  priorTechs?: number[];
-  reviewIssue?: number;
-}
-export interface FormationCatalog {
-  core: Core;
-  trees: Trees;
-}
-export interface FormationEntityLink {
-  id: number;
-  kind: 'unit' | 'building' | 'tech';
-  zh: string;
-  href: string;
-  unavailable?: boolean;
-}
+export interface CivFormationContent { civ: string; goldTierGaps?: Partial<Record<ImperialGoldTierId, FormationGoldTierGap>>; routes: CivFormationRoute[] }
+export interface CivFormationPlaybook { id: string; age: 2 | 3 | 4; label: string; when: string; keepOrStop: string; next: string; priorTechs?: number[]; reviewIssue?: number }
+export interface FormationCatalog { core: Core; trees: Trees }
+export interface FormationEntityLink { id: number; kind: 'unit' | 'building' | 'tech'; zh: string; href: string; unavailable?: boolean }
 export interface FormationRouteView {
-  route: CivFormationRoute;
-  ageLabel: '封建时代' | '城堡时代' | '帝王时代';
-  candidate: boolean;
-  selectedGroupIndex: number;
-  activeUnits: FormationEntityLink[];
-  coreUnits: FormationEntityLink[];
-  choiceGroups: FormationEntityLink[][];
-  supportEntities: FormationEntityLink[];
-  unavailable: boolean;
-  readiness: FormationReadiness;
-  guidance: FormationGuidance;
-  presetUniqueTechs: { techId: number; label: string; href: string }[];
-  duelHref?: string;
-  productionHref?: string;
-  actionHint: string;
+  route: CivFormationRoute; ageLabel: '封建时代' | '城堡时代' | '帝王时代'; candidate: boolean; selectedGroupIndex: number;
+  activeUnits: FormationEntityLink[]; coreUnits: FormationEntityLink[]; choiceGroups: FormationEntityLink[][]; supportEntities: FormationEntityLink[];
+  unavailable: boolean; readiness: FormationReadiness; guidance: FormationGuidance;
+  presetUniqueTechs: { techId: number; label: string; href: string }[]; duelHref?: string; productionHref?: string; actionHint: string;
 }
 export type FormationPickResolution =
   | { ok: true; groupIndex: number; units: number[]; pick?: string }
@@ -123,52 +45,30 @@ export type FormationPickResolution =
 const AGE_LABEL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
 const unique = (ids: readonly number[]) => [...new Set(ids)];
 
-export function formationRoutesFor(civ: string): CivFormationRoute[] | null {
-  return civFormationContent.find((entry) => entry.civ === civ)?.routes ?? null;
-}
+export const formationRoutesFor = (civ: string): CivFormationRoute[] | null => civFormationContent.find((e) => e.civ === civ)?.routes ?? null;
+export const formationRoutesForAge = (civ: string, age: 2 | 3 | 4): CivFormationRoute[] => (formationRoutesFor(civ) ?? []).filter((r) => r.age === age);
+export const formationGoldTierGapsFor = (civ: string): CivFormationContent['goldTierGaps'] | undefined => civFormationContent.find((e) => e.civ === civ)?.goldTierGaps;
+export const findFormationRoute = (civ: string, routeId: string): CivFormationRoute | undefined => (formationRoutesFor(civ) ?? []).find((r) => r.id === routeId);
+export const formationLineup = (route: CivFormationRoute): number[] => unique([...route.units.core, ...(route.units.choices?.[0] ?? [])]);
 
-export function formationRoutesForAge(civ: string, age: 2 | 3 | 4): CivFormationRoute[] {
-  return (formationRoutesFor(civ) ?? []).filter((route) => route.age === age);
-}
-
-export function formationGoldTierGapsFor(civ: string): CivFormationContent['goldTierGaps'] | undefined {
-  return civFormationContent.find((entry) => entry.civ === civ)?.goldTierGaps;
-}
-
-export function findFormationRoute(civ: string, routeId: string): CivFormationRoute | undefined {
-  return (formationRoutesFor(civ) ?? []).find((route) => route.id === routeId);
-}
-
-export function formationLineup(route: CivFormationRoute): number[] {
-  return unique([...route.units.core, ...(route.units.choices?.[0] ?? [])]);
-}
-
-/** Resolve an ordered complete choice-group pick. Explicit picks never silently fall back to another group. */
-export function resolveFormationPick(
-  route: CivFormationRoute,
-  pick?: readonly number[],
-): { ok: true; groupIndex: number; units: number[] } | { ok: false; reason: 'no-choices' | 'not-found' };
+export function resolveFormationPick(route: CivFormationRoute, pick?: readonly number[]): { ok: true; groupIndex: number; units: number[] } | { ok: false; reason: 'no-choices' | 'not-found' };
 export function resolveFormationPick(route: CivFormationRoute, rawPick: string | null): FormationPickResolution;
 export function resolveFormationPick(route: CivFormationRoute, rawPick?: readonly number[] | string | null): FormationPickResolution {
   const groups = route.units.choices ?? [];
-  if (rawPick === undefined || rawPick === null) {
-    return { ok: true, groupIndex: 0, units: formationLineup(route) };
-  }
-  if (typeof rawPick !== 'string') {
-    if (!groups.length) return { ok: false, reason: 'no-choices' };
-    const index = groups.findIndex((group) => group.length === rawPick.length && group.every((id, position) => id === rawPick[position]));
-    return index >= 0 ? { ok: true, groupIndex: index, units: unique([...route.units.core, ...groups[index]!]) } : { ok: false, reason: 'not-found' };
-  }
-  if (rawPick.trim() === '') return { ok: false, reason: 'blank' };
-  if (!/^\d+(?:\.\d+)*$/.test(rawPick)) return { ok: false, reason: 'malformed' };
-  const ids = rawPick.split('.').map(Number);
-  if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) return { ok: false, reason: 'malformed' };
-  if (new Set(ids).size !== ids.length) return { ok: false, reason: 'duplicate' };
+  if (rawPick === undefined || rawPick === null) return { ok: true, groupIndex: 0, units: formationLineup(route) };
+  let ids: readonly number[];
+  const isStr = typeof rawPick === 'string';
+  if (isStr) {
+    if (rawPick.trim() === '') return { ok: false, reason: 'blank' };
+    if (!/^\d+(?:\.\d+)*$/.test(rawPick)) return { ok: false, reason: 'malformed' };
+    ids = rawPick.split('.').map(Number);
+    if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) return { ok: false, reason: 'malformed' };
+    if (new Set(ids).size !== ids.length) return { ok: false, reason: 'duplicate' };
+  } else ids = rawPick;
   if (!groups.length) return { ok: false, reason: 'no-choices' };
-  const index = groups.findIndex((group) => group.length === ids.length && group.every((id, position) => id === ids[position]));
-  if (index >= 0) return { ok: true, groupIndex: index, units: unique([...route.units.core, ...groups[index]!]) };
-  const orderedPrefix = groups.some((group) => ids.length < group.length && ids.every((id, position) => group[position] === id));
-  return { ok: false, reason: orderedPrefix ? 'partial' : 'not-found' };
+  const idx = groups.findIndex((g) => g.length === ids.length && g.every((id, i) => id === ids[i]));
+  if (idx >= 0) return { ok: true, groupIndex: idx, units: unique([...route.units.core, ...groups[idx]!]) };
+  return { ok: false, reason: isStr && groups.some((g) => ids.length < g.length && ids.every((id, i) => g[i] === id)) ? 'partial' : 'not-found' };
 }
 
 function entity(kind: FormationEntityLink['kind'], id: number, civ: string, catalog: FormationCatalog): FormationEntityLink {
@@ -176,96 +76,52 @@ function entity(kind: FormationEntityLink['kind'], id: number, civ: string, cata
   return { id, kind, zh: item?.zh ?? String(id), href: entityCivLink(kind, id, civ), unavailable: !item };
 }
 
-function benchmarkSingle(civ: string, uid: number, age: 2 | 3 | 4): { civ: string; uid: number } {
-  if (age === 4) return civ === 'Franks' && uid === 569 ? { civ: 'Japanese', uid: 359 } : { civ: 'Franks', uid: 569 };
-  if (age === 3) return civ === 'Franks' && uid === 38 ? { civ: 'Japanese', uid: 38 } : { civ: 'Franks', uid: 38 };
-  return civ === 'Britons' && uid === 4 ? { civ: 'Franks', uid: 4 } : { civ: 'Britons', uid: 4 };
-}
+const benchmarkSingle = (civ: string, uid: number, age: 2 | 3 | 4) =>
+  age === 4 ? (civ === 'Franks' && uid === 569 ? { civ: 'Japanese', uid: 359 } : { civ: 'Franks', uid: 569 })
+  : age === 3 ? (civ === 'Franks' && uid === 38 ? { civ: 'Japanese', uid: 38 } : { civ: 'Franks', uid: 38 })
+  : civ === 'Britons' && uid === 4 ? { civ: 'Franks', uid: 4 } : { civ: 'Britons', uid: 4 };
 
-function benchmarkMixed(civ: string, age: 2 | 3 | 4): { civ: string; rows: number[] } {
-  if (age === 4) return civ === 'Franks' ? { civ: 'Japanese', rows: [283, 359] } : { civ: 'Franks', rows: [569, 359] };
-  if (age === 3) return civ === 'Franks' ? { civ: 'Japanese', rows: [38, 24] } : { civ: 'Franks', rows: [38, 24] };
-  return civ === 'Britons' ? { civ: 'Franks', rows: [4, 93] } : { civ: 'Britons', rows: [4, 93] };
-}
-
-function actionHint(route: CivFormationRoute, combatCount: number, selectedGroupIndex: number): string {
-  if (route.units.choices?.length) return `当前带入「方案 ${selectedGroupIndex + 1}」主力，进页后可自由换兵与调量。`;
-  return combatCount === 1 ? '按本文明与当前时代带入主力单兵等资源 PK 与持续生产。' : '按本文明与当前时代带入主力混编 PK 与持续生产。';
-}
-
-function combatLineup(ids: readonly number[]): number[] {
-  const withoutTrebuchet = ids.filter((id) => id !== TREBUCHET_UNIT_ID);
-  return withoutTrebuchet.length ? withoutTrebuchet : [...ids];
-}
+const benchmarkMixed = (civ: string, age: 2 | 3 | 4) =>
+  age === 4 ? (civ === 'Franks' ? { civ: 'Japanese', rows: [283, 359] } : { civ: 'Franks', rows: [569, 359] })
+  : age === 3 ? { civ: civ === 'Franks' ? 'Japanese' : 'Franks', rows: [38, 24] }
+  : { civ: civ === 'Britons' ? 'Franks' : 'Britons', rows: [4, 93] };
 
 function routeGuidance(civ: string, route: CivFormationRoute): FormationGuidance {
-  const playbook = route.playbook ? civFormationPlaybooks.find((item) => item.id === route.playbook && item.age === route.age) : undefined;
-  const zh = civByEn(civ)?.zh ?? civ;
-  const issue = route.reviewIssue ?? playbook?.reviewIssue ?? 2176;
+  const pb = route.playbook ? civFormationPlaybooks.find((i) => i.id === route.playbook && i.age === route.age) : undefined;
+  const issue = route.reviewIssue ?? pb?.reviewIssue ?? 2176;
   return {
-    when: route.when ?? playbook?.when ?? '先确认当前资源和生产建筑，再按本路线投入。',
-    keepOrStop: route.keepOrStop ?? playbook?.keepOrStop ?? '保留仍能作战的旧兵，停止补给无法升级或不合战局的分线。',
+    when: route.when ?? pb?.when ?? '先确认当前资源和生产建筑，再按本路线投入。',
+    keepOrStop: route.keepOrStop ?? pb?.keepOrStop ?? '保留仍能作战的旧兵，停止补给无法升级或不合战局的分线。',
     nextLabel: route.age === 2 ? '到城堡时代后' : route.age === 3 ? '到帝王时代后' : '换兵前再看',
-    next: route.next ?? playbook?.next ?? '升级或换兵前重新核对时代、科技、建筑与持续供给。',
-    ...(playbook ? { playbookLabel: playbook.label } : {}),
+    next: route.next ?? pb?.next ?? '升级或换兵前重新核对时代、科技、建筑与持续供给。',
+    ...(pb ? { playbookLabel: pb.label } : {}),
     ...(route.civNote ? { civNote: route.civNote } : {}),
-    strategyHref: `${REPO}/blob/main/role/game-strategy.md#${encodeURIComponent(zh)}`,
+    strategyHref: `${REPO}/blob/main/role/game-strategy.md#${encodeURIComponent(civZhOf(civ))}`,
     reviewHref: `${REPO}/issues/${issue}`,
     reviewIssue: issue,
   };
 }
 
-interface ProjectorModules {
-  fmtSide: typeof import('./duelState').fmtSide;
-  makeSimContext: typeof import('./simulator').makeSimContext;
-  simTechs: typeof import('./simulator').simTechs;
-  presetUpTo: typeof import('./simulator').presetUpTo;
-  baseStats: typeof import('./simulator').baseStats;
-  fighterFrom: typeof import('./duelFighter').fighterFrom;
-  mixedFighterError: typeof import('./mixedFight').mixedFighterError;
-  MIXED_RULE: typeof import('./mixedFight').MIXED_RULE;
-  mixedParams: typeof import('./mixedDuelParams');
-  economics: typeof import('./formationEconomics');
-}
-
-async function loadProjectorModules(): Promise<ProjectorModules> {
+async function loadProjectorModules() {
   const [duelState, simulator, duelFighter, mixedFight, mixedParams, economics] = await Promise.all([
-    import('./duelState'),
-    import('./simulator'),
-    import('./duelFighter'),
-    import('./mixedFight'),
-    import('./mixedDuelParams'),
-    import('./formationEconomics'),
+    import('./duelState'), import('./simulator'), import('./duelFighter'), import('./mixedFight'), import('./mixedDuelParams'), import('./formationEconomics'),
   ]);
-  return {
-    fmtSide: duelState.fmtSide,
-    makeSimContext: simulator.makeSimContext,
-    simTechs: simulator.simTechs,
-    presetUpTo: simulator.presetUpTo,
-    baseStats: simulator.baseStats,
-    fighterFrom: duelFighter.fighterFrom,
-    mixedFighterError: mixedFight.mixedFighterError,
-    MIXED_RULE: mixedFight.MIXED_RULE,
-    mixedParams,
-    economics,
-  };
+  return { duelState, simulator, duelFighter, mixedFight, mixedParams, economics };
 }
 
-function createProjector(civ: string, catalog: FormationCatalog, mod: ProjectorModules) {
-  const simCtx = mod.makeSimContext(catalog.core.techs, catalog.trees);
+function createProjector(civ: string, catalog: FormationCatalog, mod: Awaited<ReturnType<typeof loadProjectorModules>>) {
+  const simCtx = mod.simulator.makeSimContext(catalog.core.techs, catalog.trees);
   const combatTechIds = (sideCiv: string, age: number, ids: readonly number[]): number[] => {
     const selected = new Set<number>();
     for (const uid of ids) {
-      const unit = catalog.core.unitById[uid];
-      if (!unit) continue;
-      for (const tech of mod.presetUpTo(mod.simTechs(simCtx, unit, sideCiv), age, sideCiv)) selected.add(tech);
+      const u = catalog.core.unitById[uid];
+      if (u) for (const t of mod.simulator.presetUpTo(mod.simulator.simTechs(simCtx, u, sideCiv), age, sideCiv)) selected.add(t);
     }
     return [...selected].sort((a, b) => a - b);
   };
-  const combatTechs = (sideCiv: string, age: number, ids: readonly number[]): string[] => combatTechIds(sideCiv, age, ids).map(String);
   const fighterError = (uid: number) => {
-    const unit = catalog.core.unitById[uid];
-    return unit ? mod.mixedFighterError(mod.fighterFrom(unit, mod.baseStats(unit))) : 'missing unit';
+    const u = catalog.core.unitById[uid];
+    return u ? mod.mixedFight.mixedFighterError(mod.duelFighter.fighterFrom(u, mod.simulator.baseStats(u))) : 'missing unit';
   };
   const duelHref = (route: CivFormationRoute, ids: readonly number[]): string | undefined => {
     if (!ids.length) return undefined;
@@ -273,182 +129,97 @@ function createProjector(civ: string, catalog: FormationCatalog, mod: ProjectorM
     if (ids.length === 1) {
       const uid = ids[0]!;
       const other = benchmarkSingle(civ, uid, route.age);
-      if (fighterError(uid)) return `/duel?a=${mod.fmtSide({ uid, civ, age: route.age, ageSet: true, techs: 'c' })}&m=1`;
-      const a = mod.fmtSide({ uid, civ, age: route.age, ageSet: true, techs: preset });
-      const b = mod.fmtSide({ uid: other.uid, civ: other.civ, age: route.age, ageSet: true, techs: preset });
-      return `/duel?${new URLSearchParams({ a, b, m: 'r' }).toString()}`;
+      if (fighterError(uid)) return `/duel?a=${mod.duelState.fmtSide({ uid, civ, age: route.age, ageSet: true, techs: 'c' })}&m=1`;
+      return `/duel?${new URLSearchParams({ a: mod.duelState.fmtSide({ uid, civ, age: route.age, ageSet: true, techs: preset }), b: mod.duelState.fmtSide({ uid: other.uid, civ: other.civ, age: route.age, ageSet: true, techs: preset }), m: 'r' })}`;
     }
     const valid = ids.filter((uid) => !fighterError(uid));
     if (valid.length === 1) return duelHref(route, valid);
     if (!valid.length) return '/duel';
     const other = benchmarkMixed(civ, route.age);
-    const input = {
-      rule: mod.MIXED_RULE,
-      data: mod.mixedParams.mixedDataVersion(DATA_SOURCES),
-      a: { civ, age: String(route.age), techs: combatTechs(civ, route.age, valid), rows: valid.map((uid) => ({ uid: String(uid), qty: '10' })) },
-      b: {
-        civ: other.civ,
-        age: String(route.age),
-        techs: combatTechs(other.civ, route.age, other.rows),
-        rows: other.rows.map((uid) => ({ uid: String(uid), qty: '10' })),
-      },
-    };
-    return `/duel?${mod.mixedParams.encodeMixedDuel(input).toString()}`;
-  };
-  const productionHref = (route: CivFormationRoute, ids: readonly number[]): string => {
-    const config = mod.economics.buildFormationProductionConfig(civ, route.age, ids, catalog);
-    if (!config.rows.length) return `/production?civ=${encodeURIComponent(civ)}&age=${route.age}`;
-    return mod.economics.encodeFormationProduction(config);
+    const makeSide = (c: string, rows: readonly number[]) => ({ civ: c, age: String(route.age), techs: combatTechIds(c, route.age, rows).map(String), rows: rows.map((uid) => ({ uid: String(uid), qty: '10' })) });
+    return `/duel?${mod.mixedParams.encodeMixedDuel({ rule: mod.mixedFight.MIXED_RULE, data: mod.mixedParams.mixedDataVersion(DATA_SOURCES), a: makeSide(civ, valid), b: makeSide(other.civ, other.rows) })}`;
   };
 
   return (route: CivFormationRoute, selectedGroupIndex = 0): FormationRouteView => {
     const selectedUnits = unique([...route.units.core, ...(route.units.choices?.[selectedGroupIndex] ?? route.units.choices?.[0] ?? [])]);
     const active = selectedUnits.filter((id) => catalog.core.unitById[id] && unitAvailable(catalog, civ, id, route.age));
-    const combat = combatLineup(active);
-    const unavailable = active.length !== selectedUnits.length || active.length === 0;
+    const withoutTreb = active.filter((id) => id !== TREBUCHET_UNIT_ID);
+    const combat = withoutTreb.length ? withoutTreb : [...active];
+    const unavailable = active.length !== selectedUnits.length || !active.length;
     const presetTechIds = combatTechIds(civ, route.age, combat);
     const presetUniqueTechs = presetTechIds.flatMap((techId) => {
-      const tech = catalog.core.techById[techId];
-      return tech?.type === 'UniqueTech' && tech.civs.includes(civ) ? [{ techId, label: tech.zh, href: entityCivLink('tech', techId, civ) }] : [];
+      const t = catalog.core.techById[techId];
+      return t?.type === 'UniqueTech' && t.civs.includes(civ) ? [{ techId, label: t.zh, href: entityCivLink('tech', techId, civ) }] : [];
     });
-    const playbook = route.playbook ? civFormationPlaybooks.find((item) => item.id === route.playbook && item.age === route.age) : undefined;
-    const priorTechIds = route.priorTechs ?? playbook?.priorTechs;
+    const pb = route.playbook ? civFormationPlaybooks.find((i) => i.id === route.playbook && i.age === route.age) : undefined;
     const readiness = unavailable
-      ? {
-          status: 'unavailable' as const,
-          unavailableReason: '阵容包含当前文明或时代不可用的单位',
-          trainBatchCost: null,
-          upgradeFromZeroCost: null,
-          continuation: null,
-          prerequisites: [],
-          queues: [],
-          repeatedBuildingIds: [],
-          sustainPerMinute: {},
-          presetUniqueTechs: [],
-        }
-      : mod.economics.evaluateFormationReadiness({ civ, age: route.age, unitIds: active, ctx: catalog, priorTechIds, presetUniqueTechIds: presetTechIds });
-    const href = unavailable ? undefined : productionHref(route, active);
+      ? { status: 'unavailable' as const, unavailableReason: '阵容包含当前文明或时代不可用的单位', trainBatchCost: null, upgradeFromZeroCost: null, continuation: null, prerequisites: [], queues: [], repeatedBuildingIds: [], sustainPerMinute: {}, presetUniqueTechs: [] }
+      : mod.economics.evaluateFormationReadiness({ civ, age: route.age, unitIds: active, ctx: catalog, priorTechIds: route.priorTechs ?? pb?.priorTechs, presetUniqueTechIds: presetTechIds });
+    const cfg = unavailable ? null : mod.economics.buildFormationProductionConfig(civ, route.age, active, catalog);
+    const href = !cfg ? undefined : cfg.rows.length ? mod.economics.encodeFormationProduction(cfg) : `/production?civ=${encodeURIComponent(civ)}&age=${route.age}`;
     return {
-      route,
-      ageLabel: AGE_LABEL[route.age],
-      candidate: route.candidate === true,
-      selectedGroupIndex,
+      route, ageLabel: AGE_LABEL[route.age], candidate: route.candidate === true, selectedGroupIndex,
       activeUnits: selectedUnits.map((id) => entity('unit', id, civ, catalog)),
       coreUnits: route.units.core.map((id) => entity('unit', id, civ, catalog)),
-      choiceGroups: (route.units.choices ?? []).map((group) => group.map((id) => entity('unit', id, civ, catalog))),
-      supportEntities: [
-        ...(route.buildings ?? []).map((id) => entity('building', id, civ, catalog)),
-        ...(route.techs ?? []).map((id) => entity('tech', id, civ, catalog)),
-      ],
-      unavailable,
-      readiness: { ...readiness, ...(href ? { productionHref: href } : {}) },
-      guidance: routeGuidance(civ, route),
-      presetUniqueTechs,
-      duelHref: unavailable ? undefined : duelHref(route, combat),
-      productionHref: href,
-      actionHint: actionHint(route, combat.length, selectedGroupIndex),
+      choiceGroups: (route.units.choices ?? []).map((g) => g.map((id) => entity('unit', id, civ, catalog))),
+      supportEntities: [...(route.buildings ?? []).map((id) => entity('building', id, civ, catalog)), ...(route.techs ?? []).map((id) => entity('tech', id, civ, catalog))],
+      unavailable, readiness: { ...readiness, ...(href ? { productionHref: href } : {}) }, guidance: routeGuidance(civ, route),
+      presetUniqueTechs, duelHref: unavailable ? undefined : duelHref(route, combat), productionHref: href,
+      actionHint: route.units.choices?.length ? `当前带入「方案 ${selectedGroupIndex + 1}」主力，进页后可自由换兵与调量。` : combat.length === 1 ? '按本文明与当前时代带入主力单兵等资源 PK 与持续生产。' : '按本文明与当前时代带入主力混编 PK 与持续生产。',
     };
   };
 }
 
-/** Project one route/pick combination into deterministic runtime links, readiness economics and guidance. */
+const resolvePickOption = (route: CivFormationRoute, pick?: string | readonly number[] | null) =>
+  typeof pick === 'string' || pick == null ? resolveFormationPick(route, pick ?? null) : resolveFormationPick(route, pick);
+
 export async function projectFormationRoute(
-  civ: string,
-  route: CivFormationRoute,
-  catalog: FormationCatalog,
-  options: { pick?: string | readonly number[] | null; groupIndex?: number } = {},
+  civ: string, route: CivFormationRoute, catalog: FormationCatalog, options: { pick?: string | readonly number[] | null; groupIndex?: number } = {},
 ): Promise<FormationRouteView | null> {
-  const pick =
-    typeof options.pick === 'string' || options.pick == null
-      ? resolveFormationPick(route, options.pick ?? null)
-      : resolveFormationPick(route, options.pick);
-  if (!pick.ok) return null;
-  const mod = await loadProjectorModules();
-  return createProjector(civ, catalog, mod)(route, options.groupIndex ?? pick.groupIndex);
+  const pick = resolvePickOption(route, options.pick);
+  return pick.ok ? createProjector(civ, catalog, await loadProjectorModules())(route, options.groupIndex ?? pick.groupIndex) : null;
 }
 
-/** Independent readiness entry; it never falls back to partial lineups. */
 export async function projectFormationReadiness(
-  civ: string,
-  age: 2 | 3 | 4,
-  units: readonly number[],
-  catalog: FormationCatalog,
-  options: {
-    priorTechs?: readonly number[];
-    completedTechIds?: readonly number[];
-    includePresetUniqueProbe?: boolean;
-    priorTechIds?: readonly number[];
-    presetUniqueTechIds?: readonly number[];
-  } = {},
+  civ: string, age: 2 | 3 | 4, units: readonly number[], catalog: FormationCatalog,
+  options: { priorTechs?: readonly number[]; completedTechIds?: readonly number[]; includePresetUniqueProbe?: boolean; priorTechIds?: readonly number[]; presetUniqueTechIds?: readonly number[] } = {},
 ): Promise<FormationReadiness> {
   const { evaluateFormationReadiness } = await import('./formationEconomics');
   let presetUniqueTechIds = options.presetUniqueTechIds ?? [];
   if (options.includePresetUniqueProbe) {
-    const simulator = await import('./simulator');
-    const simCtx = simulator.makeSimContext(catalog.core.techs, catalog.trees);
+    const sim = await import('./simulator');
+    const simCtx = sim.makeSimContext(catalog.core.techs, catalog.trees);
     const selected = new Set(presetUniqueTechIds);
     for (const uid of unique(units)) {
-      const unit = catalog.core.unitById[uid];
-      if (!unit) continue;
-      for (const tech of simulator.presetUpTo(simulator.simTechs(simCtx, unit, civ), age, civ)) selected.add(tech);
+      const u = catalog.core.unitById[uid];
+      if (u) for (const t of sim.presetUpTo(sim.simTechs(simCtx, u, civ), age, civ)) selected.add(t);
     }
     presetUniqueTechIds = [...selected];
   }
-  return evaluateFormationReadiness({
-    civ,
-    age,
-    unitIds: units,
-    ctx: catalog,
-    priorTechIds: options.priorTechIds ?? options.priorTechs,
-    completedTechIds: options.completedTechIds,
-    presetUniqueTechIds,
-  });
+  return evaluateFormationReadiness({ civ, age, unitIds: units, ctx: catalog, priorTechIds: options.priorTechIds ?? options.priorTechs, completedTechIds: options.completedTechIds, presetUniqueTechIds });
 }
 
-/** 统一无敌情异步投影入口：将同兵量比价、黄金档位、换搭配与三工具直达保持在 civFormations 唯一动态分包子树内。 */
 export async function projectFormationBundle(
-  civ: string,
-  route: CivFormationRoute,
-  catalog: FormationCatalog,
-  options: {
-    readonly pick?: string | readonly number[] | null;
-    readonly groupIndex?: number;
-    readonly batchQuery?: import('./formationBatchRoute').FormationBatchQuery;
-    readonly queueQuery?: import('./formationBatchRoute').FormationQueueQuery;
-  } = {},
-): Promise<{
-  readonly view: FormationRouteView;
-  readonly batch: import('./formationBatchActions').FormationBatchProjection;
-} | null> {
-  const pick =
-    typeof options.pick === 'string' || options.pick == null
-      ? resolveFormationPick(route, options.pick ?? null)
-      : resolveFormationPick(route, options.pick);
+  civ: string, route: CivFormationRoute, catalog: FormationCatalog,
+  options: { readonly pick?: string | readonly number[] | null; readonly groupIndex?: number; readonly batchQuery?: import('./formationBatchRoute').FormationBatchQuery; readonly queueQuery?: import('./formationBatchRoute').FormationQueueQuery } = {},
+): Promise<{ readonly view: FormationRouteView; readonly batch: import('./formationBatchActions').FormationBatchProjection } | null> {
+  const pick = resolvePickOption(route, options.pick);
   if (!pick.ok) return null;
   const selectedGroupIndex = options.groupIndex ?? pick.groupIndex;
-  const mod = await loadProjectorModules();
-  const view = createProjector(civ, catalog, mod)(route, selectedGroupIndex);
+  const view = createProjector(civ, catalog, await loadProjectorModules())(route, selectedGroupIndex);
   const group = route.units.choices?.[selectedGroupIndex];
-  const activePick = selectedGroupIndex > 0 && group ? group.join('.') : '';
-  const effectiveUnitIds = unique([...route.units.core, ...(group ?? route.units.choices?.[0] ?? [])]);
   const { projectFormationBatch } = await import('./formationBatchActions');
-  const batch = projectFormationBatch({
-    civ,
-    route,
-    effectiveUnitIds,
-    activePick,
-    catalog,
-    batchQuery: options.batchQuery,
-    queueQuery: options.queueQuery,
-    ageRoutes: formationRoutesForAge(civ, route.age),
-    goldTierGaps: formationGoldTierGapsFor(civ),
-  });
-  return { view, batch };
+  return {
+    view,
+    batch: projectFormationBatch({
+      civ, route, effectiveUnitIds: unique([...route.units.core, ...(group ?? route.units.choices?.[0] ?? [])]),
+      activePick: selectedGroupIndex > 0 && group ? group.join('.') : '', catalog, batchQuery: options.batchQuery, queueQuery: options.queueQuery,
+      ageRoutes: formationRoutesForAge(civ, route.age), goldTierGaps: formationGoldTierGapsFor(civ),
+    }),
+  };
 }
 
-/** Project default first-group routes. Heavy calculators stay behind dynamic imports. */
 export async function projectFormationRoutes(civ: string, routes: readonly CivFormationRoute[], catalog: FormationCatalog): Promise<FormationRouteView[]> {
-  const mod = await loadProjectorModules();
-  const project = createProjector(civ, catalog, mod);
+  const project = createProjector(civ, catalog, await loadProjectorModules());
   return routes.map((route) => project(route, 0));
 }

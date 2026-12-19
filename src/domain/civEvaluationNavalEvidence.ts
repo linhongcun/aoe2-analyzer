@@ -1,35 +1,21 @@
-/**
- * Issue 1565: Naval combat axis evidence assembly, champion-rank formatting,
- * gap detection, and explicit deduplicated unmodeled mechanics completion.
- */
+/** Naval combat axis evidence assembly, champion-rank formatting, gap detection, and deduplicated unmodeled mechanics completion. */
 import { militaryTechAge } from './availabilityAge';
+import { pushUnique } from './civEvaluationEcoResilience';
 import { collectBranchUniqueTechBonuses } from './civEvaluationMilitaryEvidence';
 import { NAVAL_AXIS_BONUS_RE, NAVAL_REGIONAL_UNIT_IDS, NAVAL_UNIQUE_UNIT_IDS, navalUnitDisplayName } from './civEvaluationNavalPool';
 import type { ArmyResearchLite, CivEvalContext, EvalAge, NavalCombatAxisKey, NavalEvidenceLine } from './civEvaluationTypes';
 import { modeledFullProjectiles } from './duelFighter';
+import { fmtTrim } from './shared/formatNumbers';
 import type { Civ, Unit } from './types';
 import type { UnitCivRankMissingTech, UnitCivRankResult, UnitCivRankRow } from './unitCivRank';
 
 export interface NavalEvalUnitRow {
-  unit: Unit;
-  row: UnitCivRankRow;
-  rankResult: UnitCivRankResult;
-  missingTechs: UnitCivRankMissingTech[];
-  effectiveMissingCount: number;
-  unmodeledPills: string[];
-  power: number;
+  unit: Unit; row: UnitCivRankRow; rankResult: UnitCivRankResult; missingTechs: UnitCivRankMissingTech[];
+  effectiveMissingCount: number; unmodeledPills: string[]; power: number;
 }
+export interface NavalBranchEval { branchId: string; branchZh: string; core: boolean; bestUnit: NavalEvalUnitRow; branchScore: number; upgradeCompleteness: number }
 
-export interface NavalBranchEval {
-  branchId: string;
-  branchZh: string;
-  core: boolean;
-  bestUnit: NavalEvalUnitRow;
-  branchScore: number;
-  upgradeCompleteness: number;
-}
-
-const fmtStat = (v: number): string => (Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100));
+const fmtStat = (v: number): string => (Number.isInteger(v) ? String(v) : fmtTrim(v, 2));
 
 function champTag(values: readonly number[], own: number, dir: 'desc' | 'asc'): string {
   const n = values.length;
@@ -43,39 +29,23 @@ export function formatNavalUnitLine(axis: NavalCombatAxisKey, ev: NavalEvalUnitR
   const { unit, row, rankResult, missingTechs } = ev;
   const rows = rankResult.rows;
   const parts: string[] = [`${fmtStat(row.hp)} HP${champTag(rows.map((r) => r.hp), row.hp, 'desc')}`];
-
-  if (axis === 'fire' && row.dps !== null) {
-    parts.push(`裸 ${row.dps.toFixed(2)} DPS${champTag(rows.map((r) => r.dps ?? 0), row.dps, 'desc')}`);
-  } else if (row.atk !== null) {
+  if (axis === 'fire' && row.dps !== null) parts.push(`裸 ${row.dps.toFixed(2)} DPS${champTag(rows.map((r) => r.dps ?? 0), row.dps, 'desc')}`);
+  else if (row.atk !== null) {
     parts.push(`${fmtStat(row.atk)} 攻${champTag(rows.map((r) => r.atk ?? 0), row.atk, 'desc')}`);
     const projectiles = modeledFullProjectiles(unit);
     if (projectiles > 1) parts.push(`每轮 ×${projectiles}`);
   }
-
   if (axis === 'demo' && unit.blast > 0) parts.push(`${fmtStat(unit.blast)} 格溅射`);
   else if ((row.rng ?? 0) > 1) parts.push(`${fmtStat(row.rng!)} 射程${champTag(rows.map((r) => r.rng ?? 0), row.rng!, 'desc')}`);
-
-  parts.push(`${Math.round(row.ma)}/${Math.round(row.pa)} 甲`);
-  parts.push(`${fmtStat(row.totalCost)} 总价${champTag(rows.map((r) => r.totalCost), row.totalCost, 'asc')}`);
-
-  const tail = missingTechs.length ? `缺${missingTechs.map((t) => t.zh).join('、')}` : '满科技';
+  parts.push(`${Math.round(row.ma)}/${Math.round(row.pa)} 甲`, `${fmtStat(row.totalCost)} 总价${champTag(rows.map((r) => r.totalCost), row.totalCost, 'asc')}`);
   return {
-    id: unit.id,
-    zh: navalUnitDisplayName(unit),
-    summary: `${parts.join(' / ')}（${tail}）`,
-    ...(NAVAL_UNIQUE_UNIT_IDS.has(unit.id) ? { unique: true } : {}),
-    ...(NAVAL_REGIONAL_UNIT_IDS.has(unit.id) ? { regional: true } : {}),
+    id: unit.id, zh: navalUnitDisplayName(unit),
+    summary: `${parts.join(' / ')}（${missingTechs.length ? `缺${missingTechs.map((t) => t.zh).join('、')}` : '满科技'}）`,
+    ...(NAVAL_UNIQUE_UNIT_IDS.has(unit.id) ? { unique: true } : {}), ...(NAVAL_REGIONAL_UNIT_IDS.has(unit.id) ? { regional: true } : {}),
   };
 }
 
-const NAVAL_UNMODELED_SPECS: readonly {
-  axis: NavalCombatAxisKey;
-  techId: number;
-  requireCiv?: boolean;
-  unitId?: number;
-  keyword: string;
-  desc: string;
-}[] = [
+const NAVAL_UNMODELED_SPECS: readonly { axis: NavalCombatAxisKey; techId: number; requireCiv?: boolean; unitId?: number; keyword: string; desc: string }[] = [
   { axis: 'fire', techId: 909, keyword: '虹吸管', desc: '虹吸管（充能强化火焰喷射，未折算入常规 DPS）' },
   { axis: 'fire', techId: 910, keyword: '燃烧弹', desc: '燃烧弹（爆炸与附加火焰效果，未折算入单标量）' },
   { axis: 'demo', techId: 922, requireCiv: true, keyword: '奇里乞亚舰队', desc: '奇里乞亚舰队（爆破船爆炸半径 +20%，未折算入单标量）' },
@@ -84,58 +54,41 @@ const NAVAL_UNMODELED_SPECS: readonly {
 ];
 
 export function buildNavalCombatBonusesAndUnmodeled(
-  ctx: CivEvalContext,
-  axis: NavalCombatAxisKey,
-  civ: Civ,
-  age: EvalAge,
-  st: Readonly<Record<string, number>>,
-  topBranches: readonly NavalBranchEval[],
-  techCostMultiplierFn: (armyResearch: ArmyResearchLite, civEn: string, techId: number) => number,
+  ctx: CivEvalContext, axis: NavalCombatAxisKey, civ: Civ, age: EvalAge, st: Readonly<Record<string, number>>,
+  topBranches: readonly NavalBranchEval[], techCostMultiplierFn: (armyResearch: ArmyResearchLite, civEn: string, techId: number) => number,
 ): { bonuses: string[]; unmodeled: string[] } {
-  const bonuses: string[] = [];
-  const unmodeled: string[] = [];
-  const pushUniq = (arr: string[], s: string) => {
-    if (s && !arr.includes(s)) arr.push(s);
-  };
-  for (const line of civ.bon) if (NAVAL_AXIS_BONUS_RE[axis].test(line) && bonuses.length < 3) pushUniq(bonuses, line);
-  collectBranchUniqueTechBonuses(ctx, civ.en, topBranches, (s) => pushUniq(bonuses, s));
+  const bonuses: string[] = [], unmodeled: string[] = [];
+  for (const line of civ.bon) if (NAVAL_AXIS_BONUS_RE[axis].test(line) && bonuses.length < 3) pushUnique(bonuses, line);
+  collectBranchUniqueTechBonuses(ctx, civ.en, topBranches, (s) => pushUnique(bonuses, s));
   if (axis === 'siege_ship') {
     const mult376 = techCostMultiplierFn(ctx.armyResearch, civ.en, 376);
-    if (mult376 < 0.99 && topBranches.some((b) => b.bestUnit.unit.id === 691)) pushUniq(bonuses, `精锐炮舰升级费用 -${Math.round((1 - mult376) * 100)}%`);
+    if (mult376 < 0.99 && topBranches.some((b) => b.bestUnit.unit.id === 691)) pushUnique(bonuses, `精锐炮舰升级费用 -${Math.round((1 - mult376) * 100)}%`);
     const t377 = ctx.core.techById[377];
-    if (st['t377'] === 1 && t377 && militaryTechAge(civ.en, 377, t377.age) <= age) pushUniq(bonuses, '已拥有攻城技师（射程 +1 / 对建筑伤害 +20%）');
+    if (st['t377'] === 1 && t377 && militaryTechAge(civ.en, 377, t377.age) <= age) pushUnique(bonuses, '已拥有攻城技师（射程 +1 / 对建筑伤害 +20%）');
   }
-
   const hasKw = (kw: string) => unmodeled.some((u) => u.includes(kw));
-  for (const b of topBranches) {
-    const ev = b.bestUnit;
+  for (const { bestUnit: ev } of topBranches) {
     const name = navalUnitDisplayName(ev.unit);
     const pills = axis === 'demo' ? ev.unmodeledPills.filter((p) => p !== '固有溅射伤害') : ev.unmodeledPills;
-    if (pills.length > 0) pushUniq(unmodeled, `${name}：${pills.join('、')}`);
+    if (pills.length) pushUnique(unmodeled, `${name}：${pills.join('、')}`);
     for (const s of NAVAL_UNMODELED_SPECS) {
       if (s.axis !== axis || (s.unitId !== undefined && ev.unit.id !== s.unitId) || st['t' + s.techId] !== 1 || hasKw(s.keyword)) continue;
       const t = ctx.core.techById[s.techId];
-      if (t && (!s.requireCiv || t.civs.includes(civ.en)) && militaryTechAge(civ.en, s.techId, t.age) <= age) pushUniq(unmodeled, `${name}：${s.desc}`);
+      if (t && (!s.requireCiv || t.civs.includes(civ.en)) && militaryTechAge(civ.en, s.techId, t.age) <= age) pushUnique(unmodeled, `${name}：${s.desc}`);
     }
     if (axis === 'siege_ship' && (ev.unit.id === 420 || ev.unit.id === 691) && !hasKw('准确度')) {
       const bonAcc = civ.bon.find((line) => /炮舰.*准确度/.test(line));
-      if (bonAcc) pushUniq(unmodeled, `${name}：${bonAcc}（未折算入单标量）`);
+      if (bonAcc) pushUnique(unmodeled, `${name}：${bonAcc}（未折算入单标量）`);
     }
   }
   return { bonuses: bonuses.slice(0, 5), unmodeled: unmodeled.slice(0, 4) };
 }
 
 export function buildNavalCombatGaps(
-  axis: NavalCombatAxisKey,
-  age: EvalAge,
-  umap: ReadonlyMap<number, NavalEvalUnitRow>,
-  st: Readonly<Record<string, number>>,
-  topBranches: readonly NavalBranchEval[],
+  axis: NavalCombatAxisKey, age: EvalAge, umap: ReadonlyMap<number, NavalEvalUnitRow>, st: Readonly<Record<string, number>>, topBranches: readonly NavalBranchEval[],
 ): string[] {
   const gaps: string[] = [];
-  const add = (s: string) => {
-    if (s && !gaps.includes(s)) gaps.push(s);
-  };
+  const add = (s: string) => pushUnique(gaps, s);
   if (age === 4) {
     if (axis === 'galley' && !umap.has(442)) add('缺大型战舰');
     if (axis === 'fire' && !umap.has(532) && !umap.has(1302)) add('缺快速喷火船');
