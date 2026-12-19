@@ -1,12 +1,7 @@
-/**
- * 阵容推荐同兵量与生产队列的 URL 编解码模块。
- * 严格零循环依赖、零 CORE 依赖，仅引用零依赖的 formationBatchAlloc.ts。
- */
+/** 阵容推荐同兵量与生产队列的 URL 编解码模块（零循环依赖、零 CORE 依赖）。 */
 import {
-  FORMATION_BATCH_DEFAULT_TOTAL,
-  FORMATION_BATCH_MAX_TOTAL,
-  FORMATION_PRODUCTION_BUILDING_MAX,
-  FORMATION_PRODUCTION_ROW_LIMIT,
+  FORMATION_BATCH_DEFAULT_TOTAL, FORMATION_BATCH_MAX_TOTAL,
+  FORMATION_PRODUCTION_BUILDING_MAX, FORMATION_PRODUCTION_ROW_LIMIT,
 } from './formationBatchAlloc';
 
 export const BATCH_QUERY_KEYS = ['n', 'unlock', 'ctech', 'queue'] as const;
@@ -15,109 +10,48 @@ const POSITIVE_INT_RE = /^[1-9]\d*$/;
 const NON_NEG_INT_RE = /^(?:0|[1-9]\d*)$/;
 const POSITIVE_INT_LIST_RE = /^[1-9]\d*(?:\.[1-9]\d*)*$/;
 
-export interface FormationQueueRowSpec {
-  readonly unit: number;
-  readonly building: number;
-  readonly count: number;
-}
-
+export interface FormationQueueRowSpec { readonly unit: number; readonly building: number; readonly count: number; }
 export interface FormationBatchQueryValues {
-  readonly total: number;
-  readonly hasExplicitTotal: boolean;
-  readonly unlockTechIds?: readonly number[];
-  readonly costTechIds?: readonly number[];
+  readonly total: number; readonly hasExplicitTotal: boolean; readonly unlockTechIds?: readonly number[]; readonly costTechIds?: readonly number[];
 }
+export type FormationBatchQuery = { readonly kind: 'valid'; readonly values: FormationBatchQueryValues } | { readonly kind: 'invalid'; readonly reason: string };
+export type FormationQueueQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly rows: readonly FormationQueueRowSpec[] } | { readonly kind: 'invalid'; readonly reason: string };
+export interface FormationBatchSearchParams { readonly n?: number | string; readonly unlock?: string; readonly ctech?: string; readonly queue?: string; }
 
-export type FormationBatchQuery =
-  | { readonly kind: 'valid'; readonly values: FormationBatchQueryValues }
-  | { readonly kind: 'invalid'; readonly reason: string };
-
-export type FormationQueueQuery =
-  | { readonly kind: 'default' }
-  | { readonly kind: 'explicit'; readonly rows: readonly FormationQueueRowSpec[] }
-  | { readonly kind: 'invalid'; readonly reason: string };
-
-export interface FormationBatchSearchParams {
-  readonly n?: number | string;
-  readonly unlock?: string;
-  readonly ctech?: string;
-  readonly queue?: string;
-}
-
-function singleKey(
-  params: URLSearchParams,
-  key: string,
-): { readonly present: false } | { readonly present: true; readonly duplicate: true } | { readonly present: true; readonly duplicate: false; readonly value: string } {
-  const all = params.getAll(key);
-  if (all.length === 0) return { present: false };
-  if (all.length > 1) return { present: true, duplicate: true };
-  return { present: true, duplicate: false, value: all[0]! };
-}
-
-function parseStrictPositiveInt(raw: string, max: number): number | null {
-  if (!POSITIVE_INT_RE.test(raw)) return null;
+const parseStrictInt = (raw: string, re: RegExp, min: number, max: number): number | null => {
+  if (!re.test(raw)) return null;
   const num = Number(raw);
-  return Number.isSafeInteger(num) && num >= 1 && num <= max ? num : null;
-}
+  return Number.isSafeInteger(num) && num >= min && num <= max ? num : null;
+};
 
-function parseStrictNonNegInt(raw: string, max: number): number | null {
-  if (!NON_NEG_INT_RE.test(raw)) return null;
-  const num = Number(raw);
-  return Number.isSafeInteger(num) && num >= 0 && num <= max ? num : null;
-}
-
-function parseDotIds(raw: string): { readonly ok: true; readonly ids: number[] } | { readonly ok: false } {
-  if (!POSITIVE_INT_LIST_RE.test(raw)) return { ok: false };
+function parseDotIds(raw: string): number[] | null {
+  if (!POSITIVE_INT_LIST_RE.test(raw)) return null;
   const ids = raw.split('.').map(Number);
-  if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) return { ok: false };
-  if (new Set(ids).size !== ids.length) return { ok: false };
-  return { ok: true, ids };
+  return ids.every((id) => Number.isSafeInteger(id) && id > 0) && new Set(ids).size === ids.length ? ids : null;
 }
 
 export function parseBatchParams(params: URLSearchParams): FormationBatchQuery {
-  for (const key of BATCH_CORE_KEYS) {
-    if (params.getAll(key).length > 1) return { kind: 'invalid', reason: `链接参数 ${key} 重复。` };
-  }
+  for (const key of BATCH_CORE_KEYS) if (params.getAll(key).length > 1) return { kind: 'invalid', reason: `链接参数 ${key} 重复。` };
 
-  const nP = singleKey(params, 'n');
-  const unlockP = singleKey(params, 'unlock');
-  const ctechP = singleKey(params, 'ctech');
-
-  let total = FORMATION_BATCH_DEFAULT_TOTAL;
-  let hasExplicitTotal = false;
-  if (nP.present) {
-    if (nP.duplicate) return { kind: 'invalid', reason: '总兵量参数重复。' };
-    const parsed = parseStrictPositiveInt(nP.value, FORMATION_BATCH_MAX_TOTAL);
+  let total = FORMATION_BATCH_DEFAULT_TOTAL, hasExplicitTotal = false;
+  if (params.has('n')) {
+    const parsed = parseStrictInt(params.get('n')!, POSITIVE_INT_RE, 1, FORMATION_BATCH_MAX_TOTAL);
     if (parsed === null) return { kind: 'invalid', reason: '链接中的总兵量格式或范围无效。' };
-    total = parsed;
-    hasExplicitTotal = true;
+    total = parsed; hasExplicitTotal = true;
   }
-
   let unlockTechIds: number[] | undefined;
-  if (unlockP.present) {
-    if (unlockP.duplicate) return { kind: 'invalid', reason: '训练解锁参数重复。' };
-    const parsed = parseDotIds(unlockP.value);
-    if (!parsed.ok) return { kind: 'invalid', reason: '链接中的训练解锁参数格式无效。' };
-    unlockTechIds = parsed.ids;
+  if (params.has('unlock')) {
+    const ids = parseDotIds(params.get('unlock')!);
+    if (!ids) return { kind: 'invalid', reason: '链接中的训练解锁参数格式无效。' };
+    unlockTechIds = ids;
   }
-
   let costTechIds: number[] | undefined;
-  if (ctechP.present) {
-    if (ctechP.duplicate) return { kind: 'invalid', reason: '费用科技参数重复。' };
-    const parsed = parseDotIds(ctechP.value);
-    if (!parsed.ok) return { kind: 'invalid', reason: '链接中的费用科技参数格式无效。' };
-    costTechIds = parsed.ids;
+  if (params.has('ctech')) {
+    const ids = parseDotIds(params.get('ctech')!);
+    if (!ids) return { kind: 'invalid', reason: '链接中的费用科技参数格式无效。' };
+    costTechIds = ids;
   }
-
-  return {
-    kind: 'valid',
-    values: {
-      total,
-      hasExplicitTotal,
-      ...(unlockTechIds ? { unlockTechIds } : {}),
-      ...(costTechIds ? { costTechIds } : {}),
-    },
-  };
+  return { kind: 'valid', values: { total, hasExplicitTotal, ...(unlockTechIds ? { unlockTechIds } : {}), ...(costTechIds ? { costTechIds } : {}) } };
 }
 
 export function parseQueueParam(params: URLSearchParams): FormationQueueQuery {
@@ -128,42 +62,32 @@ export function parseQueueParam(params: URLSearchParams): FormationQueueQuery {
   if (!raw) return { kind: 'invalid', reason: '生产建筑队列参数为空。' };
   const items = raw.split(',');
   if (items.length > FORMATION_PRODUCTION_ROW_LIMIT) return { kind: 'invalid', reason: `生产建筑队列超过 ${FORMATION_PRODUCTION_ROW_LIMIT} 行上限。` };
-  const seenUnits = new Set<number>();
-  const rows: FormationQueueRowSpec[] = [];
+  const seenUnits = new Set<number>(), rows: FormationQueueRowSpec[] = [];
   for (const item of items) {
     const parts = item.split(':');
     if (parts.length !== 3) return { kind: 'invalid', reason: '生产建筑队列参数格式无效。' };
-    const unit = parseStrictPositiveInt(parts[0]!, Number.MAX_SAFE_INTEGER);
-    const building = parseStrictPositiveInt(parts[1]!, Number.MAX_SAFE_INTEGER);
-    const count = parseStrictNonNegInt(parts[2]!, FORMATION_PRODUCTION_BUILDING_MAX);
+    const unit = parseStrictInt(parts[0]!, POSITIVE_INT_RE, 1, Number.MAX_SAFE_INTEGER);
+    const building = parseStrictInt(parts[1]!, POSITIVE_INT_RE, 1, Number.MAX_SAFE_INTEGER);
+    const count = parseStrictInt(parts[2]!, NON_NEG_INT_RE, 0, FORMATION_PRODUCTION_BUILDING_MAX);
     if (unit === null || building === null || count === null || seenUnits.has(unit)) {
       return { kind: 'invalid', reason: '生产建筑队列包含无效建筑、座数或重复兵种。' };
     }
     seenUnits.add(unit);
     rows.push({ unit, building, count });
   }
-  if (!rows.length || rows.every((row) => row.count === 0)) return { kind: 'invalid', reason: '生产建筑队列全部暂停，至少需保留一行在产。' };
+  if (!rows.length || rows.every((r) => r.count === 0)) return { kind: 'invalid', reason: '生产建筑队列全部暂停，至少需保留一行在产。' };
   return { kind: 'explicit', rows };
 }
 
-export function formatQueueParam(rows: readonly FormationQueueRowSpec[]): string {
-  return rows.map((row) => `${row.unit}:${row.building}:${row.count}`).join(',');
-}
+export const formatQueueParam = (rows: readonly FormationQueueRowSpec[]): string =>
+  rows.map((r) => `${r.unit}:${r.building}:${r.count}`).join(',');
 
 /** 构造与 encodeProduction 完全一致的持续生产目标路由，零 CORE 依赖。 */
-export function buildProductionTargetHref(
-  civ: string,
-  age: number,
-  techIds: readonly number[],
-  rows: readonly FormationQueueRowSpec[],
-): string {
+export function buildProductionTargetHref(civ: string, age: number, techIds: readonly number[], rows: readonly FormationQueueRowSpec[]): string {
   const params = new URLSearchParams({
-    civ,
-    age: String(age),
-    walk: '3',
-    farm: '1',
+    civ, age: String(age), walk: '3', farm: '1',
     techs: [...new Set(techIds)].sort((a, b) => a - b).join(','),
-    rows: rows.map((r) => `${r.unit}:${r.building}:${r.count}`).join(','),
+    rows: formatQueueParam(rows),
   });
   return `/production?${params.toString()}`;
 }
