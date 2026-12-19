@@ -179,7 +179,7 @@ export function OneVOne({
               <h3>伤害原因</h3>
               <CounterSummary a={A.F} b={B.F} />
               <TradeRow A={A} B={B} na={1} nb={1} aAlive={aAlive} bAlive={bAlive} />
-              {s ? <OneTimeline A={A} B={B} sim2d={sim2dTimeline} onSeekTime={seekTime} /> : <OneTimeline A={A} B={B} result={r!} />}
+              {s ? <OneTimeline key={outcome.configSig} A={A} B={B} sim2d={sim2dTimeline} onSeekTime={seekTime} /> : <OneTimeline A={A} B={B} result={r!} />}
               <StaticOneWayTable A={A} B={B} ab={ab} ba={ba} showNote elevationActive={Boolean(envView?.highSide)} />
               <DamageBreakdown ctx={ctx} a={A} b={B} />
               <DuelAnalysisLinks />

@@ -116,3 +116,38 @@ export async function measureStepperTrio(page: Page, inputId: string) {
     stepper: { x: sb.x, width: sb.width, ...metrics },
   };
 }
+
+export async function replayViewState(page: Page) {
+  return page.evaluate(() => {
+    const section = document.querySelector<HTMLElement>('[data-t="battle-replay"]');
+    if (!section) throw new Error('missing battle replay');
+    const head = section.querySelector<HTMLElement>('.br-head');
+    const canvas = section.querySelector<HTMLElement>('[data-t="replay-stage-canvas"]');
+    const range = section.querySelector<HTMLInputElement>('[data-t="replay-range"]');
+    const play = section.querySelector<HTMLButtonElement>('.br-btn-pri');
+    const active = document.activeElement as HTMLElement | null;
+    const sticky = document.querySelector<HTMLElement>('aside.duel-sticky');
+    const rect = (el: Element | null | undefined) => el?.getBoundingClientRect();
+    return {
+      scrollY: window.scrollY,
+      viewportHeight: window.innerHeight,
+      sectionTop: rect(section)?.top ?? 0,
+      headTop: rect(head)?.top ?? 0,
+      canvasBottom: rect(canvas)?.bottom ?? 0,
+      playBottom: rect(play)?.bottom ?? 0,
+      playText: play?.textContent?.trim() ?? '',
+      timeText: section.querySelector('[data-t="replay-time"]')?.textContent?.trim() ?? '',
+      rangeAria: range?.getAttribute('aria-valuetext') ?? '',
+      activeTestId: active?.getAttribute('data-t') ?? '',
+      activeTag: active?.tagName ?? '',
+      activeOutlineStyle: active ? getComputedStyle(active).outlineStyle : '',
+      detailsOpen: Boolean(document.querySelector<HTMLDetailsElement>('[data-t="duel-hit-list-details"]')?.open),
+      stickyCount: document.querySelectorAll('aside.duel-sticky').length,
+      stickyTop: rect(sticky)?.top ?? null,
+    };
+  });
+}
+
+export async function expectReplayAligned(page: Page, safeTop: number) {
+  await expect.poll(async () => Math.abs((await replayViewState(page)).sectionTop - safeTop), { timeout: 3_000 }).toBeLessThan(1);
+}

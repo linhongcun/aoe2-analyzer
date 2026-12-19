@@ -18,7 +18,7 @@ import { DEFAULT_MIN, DEFAULT_VILS } from '../../src/domain/realCost';
 import { runSim2d, SIM2D_DEFAULT_SEED, SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_STATE } from '../../src/domain/sim2d';
 import { DuelConfigShare } from '../../src/features/duel/components/DuelConfigShare';
 import { Group } from '../../src/features/duel/components/DuelResults';
-import { OneTimeline } from '../../src/features/duel/components/DuelTimeline';
+import { layoutDuelHitPoints, OneTimeline } from '../../src/features/duel/components/DuelTimeline';
 import { MixedStaticBuildingFallback } from '../../src/features/duel/components/MixedStaticBuildingFallback';
 import {
   buildMixedSummaryViewModel, formatCostParts, isMixedTechErrorField,
@@ -491,5 +491,80 @@ describe('单位 PK 结果口径、城堡坍塌战损核算与回归渲染', () 
     }));
     expect((tlHtml.match(/<button\b/g) ?? []).length).toBe(7);
     expect(['duel-hit-point-ab-a-0', 'duel-hit-point-ba-b-0', 'duel-hit-point-ab-b-0'].map((t) => tlHtml.includes(`data-t="${t}"`))).toEqual([true, true, false]);
+  });
+});
+
+describe('1v1 掉血时间线双轨布局与精确列表', () => {
+  const [pal, halb] = [mustResolve(569, 'Franks'), mustResolve(359, 'Japanese')];
+  it('同一方向按实际圆心距连组，等于 44px 仍独立', () => {
+    // 内容宽 298，扣去两端各 24，轴上每秒 25px。
+    const layout = (times: number[]) => layoutDuelHitPoints(times, 10, 298);
+    expect(layout([1, 2.76])).toMatchObject([{ type: 'point', entry: { x: 49 } }, { type: 'point', entry: { x: 93 } }]);
+    expect(layout([1, 2.756])).toMatchObject([{ type: 'group', startX: 49, endX: expect.closeTo(92.9, 6) }]);
+    expect(layout([1, 2.5, 4, 6, 8, 9])).toMatchObject([
+      { type: 'group', entries: [{ index: 0 }, { index: 1 }, { index: 2 }] },
+      { type: 'point', entry: { index: 3 } },
+      { type: 'group', entries: [{ index: 4 }, { index: 5 }] },
+    ]);
+    expect(layout([3, 3])).toMatchObject([{ type: 'group', entries: [{ index: 0 }, { index: 1 }] }]);
+    expect(layout([8, 2])).toMatchObject([{ entry: { index: 1 } }, { entry: { index: 0 } }]);
+  });
+
+  const renderOne = (sim2d: Parameters<typeof OneTimeline>[0]['sim2d']) =>
+    renderToStaticMarkup(createElement(OneTimeline, { A: pal, B: halb, onSeekTime: () => {}, sim2d }));
+
+  it('未测宽时总数 >12 即展示列表；同刻 A 在前、序号各方向独立、aria 同刻互注', () => {
+    const hitsA = [1, 2, 3, 4, 5, 6, 7];
+    const hitsB = [1, 2.5, 3.5, 4.5, 5.5, 6.5];
+    // 共 13 个采样（>12）触发列表；t=1 同刻。
+    const html = renderOne({ duration: 8, status: 'win', winner: 'a', hitsA, hitsB });
+    expect(html).toContain('data-t="duel-hit-list-details"');
+    expect(html).toContain('查看全部采样时间');
+    const listOrder = [...html.matchAll(/data-t="duel-hit-list-([ab])-(\d+)"/g)].map((m) => `${m[1]}-${m[2]}`);
+    expect(listOrder.slice(0, 4)).toEqual(['a-0', 'b-0', 'a-1', 'b-1']);
+    expect(listOrder).toHaveLength(13);
+    // 序号独立：A、B 各自从 1 起。
+    expect(html).toContain('aria-label="跳到 1 秒，A 打 B 采样 1（同刻 B 也命中）"');
+    expect(html).toContain('aria-label="跳到 1 秒，B 打 A 采样 1（同刻 A 也命中）"');
+    expect(html).toContain('aria-label="跳到 2.5 秒，B 打 A 采样 2"');
+    // 共 12 个采样且无冲突（SSR 零宽不产生组）不展示列表。
+    const twelve = renderOne({ duration: 8, status: 'win', winner: 'a', hitsA: hitsA.slice(0, 6), hitsB });
+    expect(twelve).not.toContain('data-t="duel-hit-list-details"');
+    // 初始无已选；图例与采样说明文案。
+    expect(html).not.toContain('data-t="duel-hit-selected"');
+    expect(html).toContain('实心点可回看，空心圈只作对时');
+    expect(html).toContain('按对方生命下降的画面采样，同帧可能有多次伤害。选取时间可回看。');
+  });
+
+  it('不同采样显示秒数相同时保留各自序号、截断说明按原始下降计数', () => {
+    const html = renderOne({
+      duration: 10, status: 'draw', winner: null,
+      hitsA: [2, 2.001, 5], hitsB: [3], hitDropsA: 80, hitDropsB: 66,
+    });
+    // 同向显示为同一秒数的两条采样都在（不以格式化秒数为唯一键而坍缩）。
+    expect((html.match(/data-t="duel-hit-point-ab-a-0"/g) ?? []).length).toBe(1);
+    expect((html.match(/data-t="duel-hit-point-ab-a-1"/g) ?? []).length).toBe(1);
+    expect(html).toContain('aria-label="跳到 2 秒，A 打 B 采样 1"');
+    expect(html).toContain('aria-label="跳到 2 秒，A 打 B 采样 2"');
+    expect(html).toContain('data-t="duel-hit-truncated-note"');
+    expect(html).toContain('原始下降画面');
+    expect(html.replace(/<[^>]+>/g, '')).toContain('原始下降画面 146 次，时间轴按时间均匀抽取 4 个采样点。');
+    // 未截断不出现说明。
+    const clean = renderOne({ duration: 10, status: 'draw', winner: null, hitsA: [2, 2.001, 5], hitsB: [3] });
+    expect(clean).not.toContain('data-t="duel-hit-truncated-note"');
+  });
+
+  it('无命中方向仍渲染参照空心圈，无可回看时禁用且提示文案不含回看', () => {
+    const html = renderOne({ duration: 10, status: 'win', winner: 'a', hitsA: [2, 5], hitsB: [] });
+    expect(html).toContain('B 打 A');
+    expect((html.match(/duel-hit-hollow/g) ?? []).length).toBe(2);
+    expect(html).not.toContain('data-t="duel-hit-point-ba-b-0"');
+    const noSeek = renderToStaticMarkup(createElement(OneTimeline, {
+      A: pal, B: halb,
+      sim2d: { duration: 10, status: 'win', winner: 'a', hitsA: [2, 5], hitsB: [3] },
+    }));
+    expect(noSeek).toContain('按对方生命下降的画面采样，同帧可能有多次伤害。');
+    expect(noSeek).not.toContain('可回看');
+    expect((noSeek.match(/<button[^>]*disabled/g) ?? []).length).toBe(3);
   });
 });

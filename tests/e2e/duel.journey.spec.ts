@@ -2,7 +2,7 @@
  * Duel core journey: 4-mode switching, A/B swap, cost discounts, upgrade comparison,
  * result breakdown & hit timeline, invalid drafts, stepper geometry, cap compare & mobile layout.
  */
-import { AXE_WCAG21, buildMixedDuelHash, clickReplayMarker, measureStepperTrio, openDetails } from './helpers/duel';
+import { AXE_WCAG21, buildMixedDuelHash, clickReplayMarker, expectReplayAligned, measureStepperTrio, openDetails, replayViewState } from './helpers/duel';
 import {
   expect,
   expectAxeClean,
@@ -13,45 +13,9 @@ import {
   openRoute,
   test,
   withIsolatedPage,
-  type Page,
 } from './helpers/journey';
 
 const AB = 'a=359.Byzantines.4.f.&b=569.Franks.4.f.';
-
-async function replayViewState(page: Page) {
-  return page.evaluate(() => {
-    const section = document.querySelector<HTMLElement>('[data-t="battle-replay"]');
-    if (!section) throw new Error('missing battle replay');
-    const head = section.querySelector<HTMLElement>('.br-head');
-    const canvas = section.querySelector<HTMLElement>('[data-t="replay-stage-canvas"]');
-    const range = section.querySelector<HTMLInputElement>('[data-t="replay-range"]');
-    const play = section.querySelector<HTMLButtonElement>('.br-btn-pri');
-    const active = document.activeElement as HTMLElement | null;
-    const sticky = document.querySelector<HTMLElement>('aside.duel-sticky');
-    const rect = (el: Element | null | undefined) => el?.getBoundingClientRect();
-    return {
-      scrollY: window.scrollY,
-      viewportHeight: window.innerHeight,
-      sectionTop: rect(section)?.top ?? 0,
-      headTop: rect(head)?.top ?? 0,
-      canvasBottom: rect(canvas)?.bottom ?? 0,
-      playBottom: rect(play)?.bottom ?? 0,
-      playText: play?.textContent?.trim() ?? '',
-      timeText: section.querySelector('[data-t="replay-time"]')?.textContent?.trim() ?? '',
-      rangeAria: range?.getAttribute('aria-valuetext') ?? '',
-      activeTestId: active?.getAttribute('data-t') ?? '',
-      activeTag: active?.tagName ?? '',
-      activeOutlineStyle: active ? getComputedStyle(active).outlineStyle : '',
-      detailsOpen: Boolean(document.querySelector<HTMLDetailsElement>('[data-t="duel-hit-list-details"]')?.open),
-      stickyCount: document.querySelectorAll('aside.duel-sticky').length,
-      stickyTop: rect(sticky)?.top ?? null,
-    };
-  });
-}
-
-async function expectReplayAligned(page: Page, safeTop: number) {
-  await expect.poll(async () => Math.abs((await replayViewState(page)).sectionTop - safeTop), { timeout: 3_000 }).toBeLessThan(1);
-}
 
 test('core modes, A/B swap, unavailable unit & broken deep-link recovery', async ({ page }) => {
   await openRoute(page, '/duel?a=569.Franks.4.f.&b=359.Japanese.4.f.&m=1', '#duel-res', {
@@ -321,6 +285,9 @@ test('dense hit list replay review stays open & short-screen compact layout', as
       expect(state.playBottom).toBeLessThanOrEqual(632);
       expect(state.stickyCount).toBe(0);
 
+      await hit.press('Enter');
+      await expectReplayAligned(short, 68);
+      await expect(short.locator('input.br-range')).toBeFocused();
       await short.setViewportSize({ width: 390, height: 667 });
       await hit.scrollIntoViewIfNeeded();
       await recordScrollBehavior();
@@ -427,4 +394,74 @@ test('stepper geometry, mobile layout hygiene & Axe WCAG AA', async ({ page }) =
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#duel', tags: AXE_WCAG21, label: 'duel-core axe' });
   await expectNoHorizontalOverflow(page);
+});
+
+const PAL_HALB_1V1 = '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1';
+
+test('hit timeline keyboard order, focus visibility & activation sources', async ({ browser }) => {
+  test.setTimeout(90_000);
+  await withIsolatedPage(
+    browser,
+    async (page) => {
+      await openRoute(page, PAL_HALB_1V1, '[data-t="duel-hit-timeline"]', { viewport: { width: 1280, height: 850 } });
+      const order = ['ab-a-0', 'ab-a-1', 'ab-a-2', 'ab-a-3', 'ba-b-0', 'ba-b-1', 'ba-b-2'].map((id) => `duel-hit-point-${id}`);
+      await page.locator(`[data-t="${order[0]}"]`).focus();
+      // 纯移动焦点不改变选时。
+      for (const t of order) {
+        await expect(page.locator(`[data-t="${t}"]`)).toBeFocused();
+        const outline = await page.locator(`[data-t="${t}"]`).evaluate((el) => {
+          const s = getComputedStyle(el);
+          return { style: s.outlineStyle, width: s.outlineWidth, radius: s.borderRadius };
+        });
+        expect(outline.style).toBe('solid');
+        expect(outline.width).toBe('2px');
+        expect(outline.radius).toBe('8px');
+        expect((await replayViewState(page)).timeText).toBe('0 秒');
+        await page.keyboard.press('Tab');
+      }
+      // Shift+Tab 逆序回到首点。
+      for (const t of [...order].reverse()) {
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.locator(`[data-t="${t}"]`)).toBeFocused();
+      }
+
+      // 上排 2.8 秒参照位按下和释放都不改变键盘焦点。
+      const ring = await page.locator('.duel-hit-hollow').nth(1).boundingBox();
+      await page.mouse.click(ring!.x + ring!.width / 2, ring!.y + ring!.height / 2);
+      await expect(page.locator(`[data-t="${order[0]}"]`)).toBeFocused();
+      expect((await replayViewState(page)).timeText).toBe('0 秒');
+
+      // Enter 从暂停激活：回看并回焦滑块；重复同秒再次响应。
+      for (let round = 0; round < 2; round++) {
+        await page.locator(`[data-t="${order[1]}"]`).focus();
+        await page.keyboard.press('Enter');
+        await expectReplayAligned(page, 72);
+        const state = await replayViewState(page);
+        expect(state.timeText).toBe('2.4 秒');
+        expect(state.activeTestId).toBe('replay-range');
+      }
+
+      // 播放中 Space 激活反向实点：停 2.8 秒。
+      await page.locator('.br-btn-pri').click();
+      await expect(page.locator('.br-btn-pri')).toContainText('暂停');
+      await page.locator(`[data-t="${order[5]}"]`).focus();
+      await page.keyboard.press('Space');
+      await expectReplayAligned(page, 72);
+      const played = await replayViewState(page);
+      expect(played.timeText).toBe('2.8 秒');
+      expect(played.playText).toBe('播放');
+
+      // 两侧 0.5 秒结果相同。
+      for (const t of [order[0], order[4]]) {
+        await page.locator(`[data-t="${t}"]`).focus();
+        await page.keyboard.press('Enter');
+        await expectReplayAligned(page, 72);
+        const state = await replayViewState(page);
+        expect(state.timeText).toBe('0.5 秒');
+        await expect(page.locator('[data-t="replay-live-hp-a"]')).toHaveText('155');
+        await expect(page.locator('[data-t="replay-live-hp-b"]')).toHaveText('45');
+      }
+    },
+    { width: 1280, height: 850 },
+  );
 });
