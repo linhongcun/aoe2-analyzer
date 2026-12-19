@@ -172,10 +172,6 @@
 #builds.pane .tlc-seg-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
 #builds.pane .tlc-seg-btn:hover:not(.is-on) { color: var(--color-text); background: color-mix(in srgb, var(--color-surface) 60%, transparent); }
 #builds.pane .tlc-seg-btn.is-on { background: var(--color-selected); color: var(--color-on-selected); }
-#builds.pane .tlc-total-switch { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-2); font: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer; }
-#builds.pane .tlc-total-switch.is-on { border-color: var(--color-accent-border); background: var(--color-surface-2); color: var(--color-text); }
-#builds.pane .tlc-switch-line { display: inline-block; width: 16px; height: 0; border-top: 2px dashed var(--tlc-total-vils); opacity: 0.45; }
-#builds.pane .tlc-total-switch.is-on .tlc-switch-line { opacity: 1; }
 
 #builds.pane .tlc-readout { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-2); min-width: 0; }
 #builds.pane .tlc-readout-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--space-3); min-height: 44px; }
@@ -206,7 +202,7 @@
 #builds.pane .tlc-tc-sep { color: var(--color-muted); }
 #builds.pane .tlc-kv-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 4px 8px; font-size: var(--fs-xs); color: var(--color-text); min-width: 0; }
 #builds.pane .tlc-kv { display: inline-flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
-#builds.pane .tlc-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; }
+#builds.pane .tlc-kv-bar { display: inline-block; width: 3px; height: 12px; border-radius: 1px; flex: none; }
 #builds.pane .tlc-sub-row { padding-top: 5px; border-top: 1px dashed var(--color-line); font-size: var(--fs-xs); line-height: 1.5; min-height: 23px; min-width: 0; }
 #builds.pane .tlc-sub-stack { display: grid; min-width: 0; }
 #builds.pane .tlc-sub-layer { grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 4px 8px; min-width: 0; }
@@ -251,13 +247,16 @@
 #builds.pane .tlc-mil-pill text { fill: var(--color-link); font-weight: 600; }
 
 #builds.pane .tlc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
-#builds.pane .tlc-legend-group { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); row-gap: 12px; }
-#builds.pane .tlc-legend-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 6px 0; margin-block: -6px; border: 0; background: transparent; font: inherit; cursor: pointer; }
-#builds.pane .tlc-legend-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-2); color: var(--color-text); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+#builds.pane .tlc-legend-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--space-1); min-width: 0; }
+#builds.pane .tlc-legend-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 6px 0; border: 0; border-radius: 0; background: transparent; font: inherit; cursor: pointer; }
+#builds.pane .tlc-legend-btn:focus { outline: none; }
+#builds.pane .tlc-legend-btn:focus-visible .tlc-legend-pill { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#builds.pane .tlc-legend-pill { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 6px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-2); color: var(--color-text); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 #builds.pane .tlc-legend-btn:hover .tlc-legend-pill { border-color: var(--color-accent-border); }
 #builds.pane .tlc-legend-btn.is-off .tlc-legend-pill { border-style: dashed; background: transparent; color: var(--color-muted); text-decoration: line-through; }
-#builds.pane .tlc-lsw { display: block; flex: none; }
-#builds.pane .tlc-foot-right { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+#builds.pane .tlc-lsw { display: block; width: 20px; height: 12px; flex: none; }
+#builds.pane .tlc-total-switch { position: relative; margin-left: var(--space-1); padding-left: var(--space-2); }
+#builds.pane .tlc-total-sep { position: absolute; left: 0; width: 1px; height: 20px; background: var(--color-border); }
 #builds.pane .tlc-static-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-3); font-size: var(--fs-xs); color: var(--color-muted); }
 #builds.pane .tlc-static-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 #builds.pane .tlc-sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; flex: none; }
@@ -320,9 +319,9 @@
   #builds.pane .sbx-reading-shell .sbx-filter-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #builds.pane .sbx-reading-shell .sbx-steps-readonly-note { justify-self: start; }
   #builds.pane .sbx-reading-shell .sbx-ext-camp-status { flex-basis: 100%; padding-left: calc(56px + var(--space-2)); }
-  #builds.pane .tlc-head, #builds.pane .tlc-foot { flex-direction: column; align-items: stretch; }
+  #builds.pane .tlc-head { flex-direction: column; align-items: stretch; }
   #builds.pane .tlc-dim-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-  #builds.pane .tlc-sub-controls, #builds.pane .tlc-foot-right { width: 100%; justify-content: space-between; }
+  #builds.pane .tlc-sub-controls { width: 100%; justify-content: space-between; }
   #builds.pane .tlc-foot .tl-est { margin-left: auto; }
 }
 @media (max-width: 380px) {
