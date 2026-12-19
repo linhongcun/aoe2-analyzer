@@ -28,6 +28,7 @@ import {
   marketUndoTransition,
   planKey,
   planLetter,
+  shouldShowMarketNextComparison,
   withinFocusViewport,
   type MarketUndoFeedback,
 } from './marketView';
@@ -294,7 +295,11 @@ export default function Market() {
     if (!locked && !config.plans.some((plan) => marketErrors(plan).length)) await copy(() => hashShareUrl('/market', encodeMarket(config), true));
   };
 
-  const { needed: jumpNeeded, jump } = useResultJump(`market-summary-${active}`, `[data-market-critical="${active}"]`);
+  const showNextCompare = shouldShowMarketNextComparison(config.plans, results);
+  const { needed: jumpNeeded, jump } = useResultJump(
+    showNextCompare ? 'market-compare-title' : `market-summary-${active}`,
+    showNextCompare ? '[data-market-critical="next-compare"]' : `[data-market-critical="${active}"]`,
+  );
   const invalidIndex = ([0, 1] as const).find((index) => results[index]!.errors.length > 0);
   const copyNote = status || (invalidIndex !== undefined ? `${planLetter(invalidIndex)} 案待修正，暂不能复制两份方案链接。` : '');
 

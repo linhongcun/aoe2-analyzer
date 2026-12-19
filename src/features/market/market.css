@@ -134,6 +134,7 @@
 .market-section-head h2, .market-section-head p { margin: 0; }
 .market-section-head p { color: var(--color-muted); font-size: var(--fs-sm); }
 .market-comparison { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.market-next-compare { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
 
 .market-summary { display: grid; align-content: start; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-2); }
 .market-summary.is-plan-a { border-top: 3px solid var(--color-accent); }
@@ -153,11 +154,20 @@
 .market-status-pill.is-neutral { color: var(--color-muted); }
 
 .market-civ-line, .market-progress { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); }
-.market-progress { font-size: var(--fs-body); font-weight: 700; }
+.market-progress { color: var(--color-muted); font-weight: 400; }
 .market-stop, .market-next { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); font-size: var(--fs-sm); }
 .market-stop { border: 1px solid var(--color-warn); background: var(--color-warn-soft); }
-.market-next { border: 1px solid var(--color-accent-border); background: var(--color-accent-soft); }
+.market-next { min-width: 0; border: 1px solid; }
+.market-next.is-good { border-color: var(--color-good); background: var(--color-good-soft); }
+.market-next.is-warn { border-color: var(--color-warn); background: var(--color-warn-soft); }
 .market-stop p, .market-next p { margin: 0; line-height: 1.5; }
+.market-next-plan { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); color: var(--color-text); font-size: var(--fs-sm); line-height: 1.4; }
+.market-next-conclusion { display: flex; align-items: flex-start; gap: var(--space-2); }
+.market-next-conclusion strong { min-width: 0; font-size: var(--fs-h3); font-weight: 700; line-height: 1.35; }
+.market-next.is-good .market-next-conclusion { color: var(--color-good); }
+.market-next.is-warn .market-next-conclusion { color: var(--color-warn); }
+.market-next-icon { width: 20px; height: 20px; flex: 0 0 20px; margin-top: 1px; }
+.market-next-support { color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.5; }
 
 .market-totals { display: grid; gap: 0; margin: 0; }
 .market-totals > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--color-line); }
@@ -196,6 +206,7 @@
 
 /* 容器查询与响应式 */
 @container (min-width: 560px) {
+  .market-next-compare { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
   .market-comparison:where(:not(.is-merged)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .market-summary.is-merged { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; column-gap: var(--space-6); }
   .market-summary.is-merged .market-summary-head { grid-column: 1 / -1; grid-row: 1; }

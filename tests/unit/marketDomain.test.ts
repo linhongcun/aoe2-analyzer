@@ -51,6 +51,7 @@ import {
   marketUiError,
   marketUndoTransition,
   shouldMergeMarketComparison,
+  shouldShowMarketNextComparison,
 } from '../../src/features/market/marketView';
 import { MarketFeeTechLinks } from '../../src/features/techs/components/MarketFeeTechLinks';
 import TechDetail from '../../src/features/techs/components/TechDetail';
@@ -160,6 +161,81 @@ describe('市场模型：费率、顺序成交、分享编码与双案视图状�
     expect([canMerge(plan(), plan()), canMerge(plan({ civ: 'Saracens' }), plan({ civ: 'Saracens' })), canMerge(plan(), plan({ civ: 'Franks' })), canMerge(plan({ stock: { Gold: '' } }), plan())]).toEqual([
       true, true, false, false,
     ]);
+  });
+
+  it('下一组差额派生覆盖买入与卖出六态、精确文案和顶部对照显隐', () => {
+    const cases: [string, MarketPlan, object][] = [
+      [
+        '买入刚好够',
+        plan({ stock: { Gold: '121' } }),
+        {
+          state: 'exact', tone: 'good', required: 152, available: 152, margin: 0, shortfall: 0, surplus: 0, checkResource: 'Gold',
+          conclusion: '可再买 1 组 · 刚好够', support: '再买 100 食物 · 买价 152 金 · 现有 152 金',
+        },
+      ],
+      [
+        '买入有盈余',
+        plan({ stock: { Gold: '200' } }),
+        {
+          state: 'surplus', tone: 'good', required: 152, available: 231, margin: 79, shortfall: 0, surplus: 79, checkResource: 'Gold',
+          conclusion: '可再买 1 组 · 余 79 金', support: '再买 100 食物 · 买价 152 金 · 现有 231 金',
+        },
+      ],
+      [
+        '买入缺金',
+        plan({ stock: { Gold: '120' } }),
+        {
+          state: 'shortfall', tone: 'warn', required: 152, available: 151, margin: -1, shortfall: 1, surplus: 0, checkResource: 'Gold',
+          conclusion: '还缺 1 金', support: '再买 100 食物 · 买价 152 金 · 现有 151 金',
+        },
+      ],
+      [
+        '卖出刚好够',
+        plan({ stock: { Food: '200' }, orders: [{ resource: 'Food', direction: 'sell', lots: '1' }] }),
+        {
+          state: 'exact', tone: 'good', required: 100, available: 100, margin: 0, shortfall: 0, surplus: 0, checkResource: 'Food',
+          conclusion: '可再卖 1 组 · 刚好够', support: '再卖 100 食物 · 可换 79 金 · 现有 100 食物',
+        },
+      ],
+      [
+        '卖出有盈余',
+        plan({ stock: { Wood: '250' }, orders: [{ resource: 'Wood', direction: 'sell', lots: '1' }] }),
+        {
+          state: 'surplus', tone: 'good', required: 100, available: 150, margin: 50, shortfall: 0, surplus: 50, checkResource: 'Wood',
+          conclusion: '可再卖 1 组 · 余 50 木材', support: '再卖 100 木材 · 可换 69 金 · 现有 150 木材',
+        },
+      ],
+      [
+        '卖出缺资源',
+        plan({ stock: { Stone: '200' }, orders: [{ resource: 'Stone', direction: 'sell', lots: '2' }] }),
+        {
+          state: 'shortfall', tone: 'warn', required: 100, available: 0, margin: -100, shortfall: 100, surplus: 0, checkResource: 'Stone',
+          conclusion: '还缺 100 石料', support: '再卖 100 石料 · 可换 88 金 · 现有 0 石料',
+        },
+      ],
+    ];
+    for (const [label, input, expected] of cases) {
+      const { conclusion, support, ...scalar } = expected as { conclusion: string; support: string };
+      const preview = marketCompletionPreview(input, calculateMarket(input));
+      expect(preview, label).toMatchObject(scalar);
+      expect(preview?.copy.conclusion, label).toBe(conclusion);
+      expect(preview?.copy.support, label).toBe(support);
+    }
+    const exact = marketCompletionPreview(cases[0]![1] as MarketPlan, calculateMarket(cases[0]![1] as MarketPlan))!;
+    expect(exact.copy.conclusionParts.filter((part) => part.numeric).map((part) => part.text)).toEqual(['1 组']);
+    expect(exact.copy.supportParts.filter((part) => part.numeric).map((part) => part.text)).toEqual(['100 食物', '152 金', '152 金']);
+
+    const show = (a: MarketPlan, b: MarketPlan) => shouldShowMarketNextComparison([a, b], [calculateMarket(a), calculateMarket(b)]);
+    const fullA = plan({ stock: { Gold: '121' } });
+    const fullB = plan();
+    const partial = plan({ stock: { Stone: '100' } });
+    expect([
+      show(fullA, fullB),
+      show(plan(), plan()),
+      show(fullA, partial),
+      show(fullA, plan({ orders: [] })),
+      show(fullA, plan({ stock: { Gold: '' } })),
+    ]).toEqual([true, false, false, false, false]);
   });
 });
 
