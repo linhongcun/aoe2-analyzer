@@ -1,6 +1,4 @@
-/**
- * 沙盘开局条件交互状态流：草稿字符串、IME 组字保护、严格校验、切档/游牧确认弹窗与恢复入口。
- */
+/** 沙盘开局条件交互状态流：草稿字符串、IME 组字保护、严格校验、切档/游牧确认弹窗与恢复入口。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { civByEn } from '../../../data';
 import {
@@ -8,6 +6,7 @@ import {
   START_PRESET_META_BY_ID, STRICT_NON_NEG_INT_RE,
   type CustomStartOverrides, type InitialSetupConfig, type ResolvedOpeningState, type StartConditionPresetId, type StartOverrideField,
 } from '../../../domain/sandboxStartConfig';
+import { clamp } from '../../../domain/shared/formatNumbers';
 import type { CustomBuildDraft } from './customBuildCodec';
 import { OVERRIDE_FIELD_LABEL_ZH } from './sandboxStartState';
 
@@ -30,18 +29,16 @@ const FIELD_ERR_ZH: Readonly<Record<NumericStartField, string>> = {
 };
 
 function validateNumericRaw(field: NumericStartField, raw: string): { ok: true; value: number } | { ok: false; error: string } {
-  if (!STRICT_NON_NEG_INT_RE.test(raw)) return { ok: false, error: FIELD_ERR_ZH[field] };
-  const n = Number(raw);
+  const n = STRICT_NON_NEG_INT_RE.test(raw) ? Number(raw) : NaN;
   const b = START_FIELD_BOUNDS[field];
-  return !Number.isSafeInteger(n) || n < b.min || n > b.max ? { ok: false, error: FIELD_ERR_ZH[field] } : { ok: true, value: n };
+  return Number.isSafeInteger(n) && n >= b.min && n <= b.max ? { ok: true, value: n } : { ok: false, error: FIELD_ERR_ZH[field] };
 }
 
 const baselineValueOf = (opening: ResolvedOpeningState, field: NumericStartField) =>
   field === 'scouts' ? opening.civBaseline.scouts : field === 'villagers' ? opening.civBaseline.villagers : Math.round(opening.civBaseline.stock[field]);
 
-export function effectiveNumericValueOf(opening: ResolvedOpeningState, field: NumericStartField): number {
-  return field === 'scouts' ? opening.scouts : field === 'villagers' ? opening.villagers : Math.round(opening.stock[field]);
-}
+export const effectiveNumericValueOf = (opening: ResolvedOpeningState, field: NumericStartField): number =>
+  field === 'scouts' ? opening.scouts : field === 'villagers' ? opening.villagers : Math.round(opening.stock[field]);
 
 const dropKey = <T extends string>(prev: Partial<Record<T, string>>, field: T): Partial<Record<T, string>> => {
   if (prev[field] === undefined) return prev;
@@ -50,7 +47,9 @@ const dropKey = <T extends string>(prev: Partial<Record<T, string>>, field: T): 
   return copy;
 };
 
-export function useSandboxStartFlow(params: {
+export function useSandboxStartFlow({
+  draft, opening, updateDraft, syncMapInUrl, clearMapRequestError, clearOpeningDecodeError, externalSyncSeq,
+}: {
   readonly draft: CustomBuildDraft;
   readonly opening: ResolvedOpeningState;
   readonly updateDraft: (fn: (d: CustomBuildDraft) => CustomBuildDraft, opts?: { autosolve?: boolean; message?: string; debounceMs?: number }) => void;
@@ -59,23 +58,13 @@ export function useSandboxStartFlow(params: {
   readonly clearOpeningDecodeError: () => void;
   readonly externalSyncSeq?: number;
 }) {
-  const { draft, opening, updateDraft, syncMapInUrl, clearMapRequestError, clearOpeningDecodeError, externalSyncSeq } = params;
   const [rawDraft, setRawDraft] = useState<Partial<Record<NumericStartField, string>>>({});
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<NumericStartField, string>>>({});
   const [pendingSwitch, setPendingSwitch] = useState<PendingStartSwitch | null>(null);
   const composingRef = useRef<Partial<Record<NumericStartField, boolean>>>({});
 
   const errorFields = useMemo(() => NUMERIC_START_FIELDS.filter((f) => Boolean(fieldErrors[f])), [fieldErrors]);
-  const hasDraftErrors = errorFields.length > 0;
-  const firstErrorField = errorFields[0] ?? null;
-
-  const clearLocalDrafts = useCallback(() => {
-    setRawDraft({});
-    setFieldErrors({});
-    setPendingSwitch(null);
-    composingRef.current = {};
-  }, []);
-
+  const clearLocalDrafts = useCallback(() => { setRawDraft({}); setFieldErrors({}); setPendingSwitch(null); composingRef.current = {}; }, []);
   const clearNumericFieldDraft = useCallback((field: NumericStartField) => {
     setRawDraft((prev) => dropKey(prev, field));
     setFieldErrors((prev) => dropKey(prev, field));
@@ -84,9 +73,7 @@ export function useSandboxStartFlow(params: {
   const lastExternalSyncSeq = useRef(externalSyncSeq ?? 0);
   useEffect(() => {
     const nextSeq = externalSyncSeq ?? 0;
-    if (nextSeq === lastExternalSyncSeq.current) return;
-    lastExternalSyncSeq.current = nextSeq;
-    clearLocalDrafts();
+    if (nextSeq !== lastExternalSyncSeq.current) { lastExternalSyncSeq.current = nextSeq; clearLocalDrafts(); }
   }, [externalSyncSeq, clearLocalDrafts]);
 
   const applyOpeningMutation = useCallback(
@@ -100,46 +87,30 @@ export function useSandboxStartFlow(params: {
     [clearOpeningDecodeError, clearMapRequestError, updateDraft, syncMapInUrl],
   );
 
-  const commitFieldValue = useCallback(
-    (field: StartOverrideField, value: number, localApply?: () => void) => {
-      const baseVal = field === 'townCenterCount' ? opening.civBaseline.townCenterCount : baselineValueOf(opening, field);
-      applyOpeningMutation((d) => {
-        const nextOv: Record<string, number | undefined> = { ...d.opening.overrides };
-        if (value === baseVal) delete nextOv[field];
-        else nextOv[field] = value;
-        return { ...d, opening: { version: START_CONFIG_SCHEMA_VERSION, preset: d.opening.preset, overrides: nextOv as CustomStartOverrides } };
-      }, undefined, undefined, localApply);
-    },
-    [opening, applyOpeningMutation],
-  );
+  const commitFieldValue = useCallback((field: StartOverrideField, value: number, localApply?: () => void) => {
+    const baseVal = field === 'townCenterCount' ? opening.civBaseline.townCenterCount : baselineValueOf(opening, field);
+    applyOpeningMutation((d) => {
+      const nextOv: Record<string, number | undefined> = { ...d.opening.overrides };
+      if (value === baseVal) delete nextOv[field];
+      else nextOv[field] = value;
+      return { ...d, opening: { version: START_CONFIG_SCHEMA_VERSION, preset: d.opening.preset, overrides: nextOv as CustomStartOverrides } };
+    }, undefined, undefined, localApply);
+  }, [opening, applyOpeningMutation]);
 
   const handleToggleTc = useCallback((nextTc: 0 | 1) => commitFieldValue('townCenterCount', nextTc), [commitFieldValue]);
-
-  const handleNumericChange = useCallback(
-    (field: NumericStartField, raw: string) => {
-      if (composingRef.current[field]) { setRawDraft((prev) => ({ ...prev, [field]: raw })); return; }
-      const checked = validateNumericRaw(field, raw);
-      if (!checked.ok) {
-        setRawDraft((prev) => ({ ...prev, [field]: raw }));
-        setFieldErrors((prev) => ({ ...prev, [field]: checked.error }));
-        return;
-      }
-      commitFieldValue(field, checked.value, () => clearNumericFieldDraft(field));
-    },
-    [commitFieldValue, clearNumericFieldDraft],
-  );
+  const handleNumericChange = useCallback((field: NumericStartField, raw: string) => {
+    if (composingRef.current[field]) { setRawDraft((prev) => ({ ...prev, [field]: raw })); return; }
+    const checked = validateNumericRaw(field, raw);
+    if (!checked.ok) { setRawDraft((prev) => ({ ...prev, [field]: raw })); setFieldErrors((prev) => ({ ...prev, [field]: checked.error })); return; }
+    commitFieldValue(field, checked.value, () => clearNumericFieldDraft(field));
+  }, [commitFieldValue, clearNumericFieldDraft]);
 
   const handleCompositionStart = useCallback((field: NumericStartField) => { composingRef.current[field] = true; }, []);
-  const handleCompositionEnd = useCallback((field: NumericStartField, raw: string) => {
-    composingRef.current[field] = false;
-    handleNumericChange(field, raw);
-  }, [handleNumericChange]);
-
+  const handleCompositionEnd = useCallback((field: NumericStartField, raw: string) => { composingRef.current[field] = false; handleNumericChange(field, raw); }, [handleNumericChange]);
   const handleStep = useCallback((field: NumericStartField, delta: number) => {
     if (fieldErrors[field]) return;
     const b = START_FIELD_BOUNDS[field];
-    const next = Math.max(b.min, Math.min(b.max, effectiveNumericValueOf(opening, field) + delta));
-    commitFieldValue(field, next, () => clearNumericFieldDraft(field));
+    commitFieldValue(field, clamp(effectiveNumericValueOf(opening, field) + delta, b.min, b.max), () => clearNumericFieldDraft(field));
   }, [fieldErrors, opening, commitFieldValue, clearNumericFieldDraft]);
 
   const handleResetField = useCallback((field: StartOverrideField, focusBack?: () => void) => {
@@ -155,10 +126,9 @@ export function useSandboxStartFlow(params: {
 
   const handleResetPreset = useCallback((focusBack?: () => void) => {
     const civZh = civByEn(draft.civ)?.zh ?? '通用文明';
-    const label = START_PRESET_META_BY_ID[draft.opening.preset].labelZh;
     applyOpeningMutation(
       (d) => ({ ...d, opening: { version: START_CONFIG_SCHEMA_VERSION, preset: d.opening.preset, overrides: {} } }),
-      `已恢复${civZh}的${label}，目标未变。`,
+      `已恢复${civZh}的${START_PRESET_META_BY_ID[draft.opening.preset].labelZh}，目标未变。`,
       undefined,
       () => { clearLocalDrafts(); if (focusBack) requestAnimationFrame(focusBack); },
     );
@@ -166,14 +136,12 @@ export function useSandboxStartFlow(params: {
 
   const selectPresetImmediate = useCallback((preset: StartConditionPresetId) => {
     const prevCount = listOverriddenFields(draft.opening.overrides).length;
-    const meta = START_PRESET_META_BY_ID[preset];
     const nextMapId = preset === 'nomad' ? 'nomad' : draft.mapId === 'nomad' ? null : draft.mapId;
     const nextOpening: InitialSetupConfig = { version: START_CONFIG_SCHEMA_VERSION, preset, overrides: {} };
     applyOpeningMutation(
       (d) => ({ ...d, mapId: nextMapId, tier: nextMapId === null || nextMapId === 'nomad' ? 'typical' : d.tier, herd: nextMapId === null || nextMapId === 'nomad' ? 'sheep' : d.herd, opening: nextOpening }),
-      prevCount > 0 ? `已清除 ${prevCount} 项手改值，目标未变。` : `已切换至${meta.labelZh}，目标未变。`,
-      nextMapId,
-      clearLocalDrafts,
+      prevCount > 0 ? `已清除 ${prevCount} 项手改值，目标未变。` : `已切换至${START_PRESET_META_BY_ID[preset].labelZh}，目标未变。`,
+      nextMapId, clearLocalDrafts,
     );
   }, [draft.opening.overrides, draft.mapId, clearLocalDrafts, applyOpeningMutation]);
 
@@ -181,8 +149,7 @@ export function useSandboxStartFlow(params: {
     const isEnteringNomad = preset === 'nomad' && (draft.opening.preset !== 'nomad' || draft.mapId !== 'nomad');
     const isLeavingNomad = (draft.opening.preset === 'nomad' || draft.mapId === 'nomad') && preset !== 'nomad';
     if (!isEnteringNomad && !isLeavingNomad) { selectPresetImmediate(preset); return; }
-    const meta = START_PRESET_META_BY_ID[preset];
-    const prevOv = listOverriddenFields(draft.opening.overrides);
+    const meta = START_PRESET_META_BY_ID[preset], prevOv = listOverriddenFields(draft.opening.overrides);
     const replacedDetails = isEnteringNomad
       ? ['城镇中心：无（0 座）、初始侦察：0 个、村民：3 名散民', '起始库存按当前文明标准加首城建造费补给']
       : [`城镇中心：有 1 座、初始侦察：1 个、起始库存切换为${meta.labelZh}`];
@@ -191,48 +158,33 @@ export function useSandboxStartFlow(params: {
       titleZh: isEnteringNomad ? '改用标准游牧？' : '更换开局条件？',
       targetLineZh: `地图改为${isEnteringNomad ? '标准游牧 1v1' : '通用标准陆图'}，采用${meta.labelZh}。`,
       keepNoteZh: prevOv.length > 0 ? '保留文明和目标。本次会清除手改标记。' : '保留文明和目标。',
-      replacedDetailsZh: replacedDetails,
-      confirmLabelZh: isEnteringNomad ? '采用游牧起点' : '确认更换',
-      triggerEl,
+      replacedDetailsZh: replacedDetails, confirmLabelZh: isEnteringNomad ? '采用游牧起点' : '确认更换', triggerEl,
       apply: () => selectPresetImmediate(preset),
     });
   }, [draft.opening.preset, draft.opening.overrides, draft.mapId, selectPresetImmediate]);
 
   const handleRecoverGenericStandard = useCallback((confirmFirst = false, triggerEl: HTMLElement | null = null) => {
-    const run = () => {
-      const civZh = civByEn(draft.civ)?.zh ?? '通用文明';
-      applyOpeningMutation(
-        (d) => ({ ...d, mapId: null, tier: 'typical', herd: 'sheep', opening: DEFAULT_INITIAL_SETUP_CONFIG }),
-        `已恢复${civZh}的标准开局，目标未变。`, null, clearLocalDrafts,
-      );
-    };
+    const run = () => applyOpeningMutation(
+      (d) => ({ ...d, mapId: null, tier: 'typical', herd: 'sheep', opening: DEFAULT_INITIAL_SETUP_CONFIG }),
+      `已恢复${civByEn(draft.civ)?.zh ?? '通用文明'}的标准开局，目标未变。`, null, clearLocalDrafts,
+    );
     if (!confirmFirst) { run(); return; }
     setPendingSwitch({
-      titleZh: '更换开局条件？',
-      targetLineZh: '地图改为通用标准陆图，采用标准开局。',
-      keepNoteZh: '保留文明和目标。本次会清除手改标记。',
+      titleZh: '更换开局条件？', targetLineZh: '地图改为通用标准陆图，采用标准开局。', keepNoteZh: '保留文明和目标。本次会清除手改标记。',
       replacedDetailsZh: ['城镇中心：有 1 座、初始侦察与村民按当前文明标准恢复', '起始库存恢复标准开局'],
-      confirmLabelZh: '确认更换',
-      triggerEl,
-      apply: run,
+      confirmLabelZh: '确认更换', triggerEl, apply: run,
     });
   }, [draft.civ, clearLocalDrafts, applyOpeningMutation]);
 
   const handleConvertToGenericKeepingOverrides = useCallback((triggerEl: HTMLElement | null = null) => {
     const nextPreset: StartConditionPresetId = draft.opening.preset === 'nomad' ? 'standard' : draft.opening.preset;
-    const meta = START_PRESET_META_BY_ID[nextPreset];
     setPendingSwitch({
-      titleZh: '更换开局条件？',
-      targetLineZh: `地图改为通用标准陆图，采用${meta.labelZh}（保留手改值）。`,
+      titleZh: '更换开局条件？', targetLineZh: `地图改为通用标准陆图，采用${START_PRESET_META_BY_ID[nextPreset].labelZh}（保留手改值）。`,
       keepNoteZh: '保留文明和目标。手改值不变。',
       replacedDetailsZh: ['清理专用地图与档位参数，未手改项按通用标准陆图重取', '已手改字段（含 0 与无城镇中心）原样保留'],
-      confirmLabelZh: '转通用地图',
-      triggerEl,
+      confirmLabelZh: '转通用地图', triggerEl,
       apply: () => applyOpeningMutation(
-        (d) => ({
-          ...d, mapId: null, tier: 'typical', herd: 'sheep',
-          opening: { version: START_CONFIG_SCHEMA_VERSION, preset: d.opening.preset === 'nomad' ? 'standard' : d.opening.preset, overrides: { ...d.opening.overrides } },
-        }),
+        (d) => ({ ...d, mapId: null, tier: 'typical', herd: 'sheep', opening: { version: START_CONFIG_SCHEMA_VERSION, preset: d.opening.preset === 'nomad' ? 'standard' : d.opening.preset, overrides: { ...d.opening.overrides } } }),
         `已保留 ${listOverriddenFields(draft.opening.overrides).length} 项手改值。`, null,
       ),
     });
@@ -254,23 +206,16 @@ export function useSandboxStartFlow(params: {
 
   const focusField = useCallback((field: StartOverrideField) => {
     const id = field === 'townCenterCount' ? 'cbo-start-tc-1' : `cbo-start-input-${field}`;
-    requestAnimationFrame(() => {
-      const el = document.getElementById(id);
-      el?.scrollIntoView({ block: 'center' });
-      el?.focus({ preventScroll: true });
-    });
+    requestAnimationFrame(() => { const el = document.getElementById(id); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); });
   }, []);
 
   const requestSwitchConfirm = useCallback((pending: PendingStartSwitch) => setPendingSwitch(pending), []);
-
   const handleViewFranksNomadExample = useCallback((triggerEl: HTMLElement | null = null) => {
     setPendingSwitch({
-      titleZh: '查看法兰克游牧算例？',
-      targetLineZh: '文明改为法兰克，地图保持标准游牧 1v1，采用游牧开局中档。',
+      titleZh: '查看法兰克游牧算例？', targetLineZh: '文明改为法兰克，地图保持标准游牧 1v1，采用游牧开局中档。',
       keepNoteZh: '确认后将替换当前文明与起始库存覆盖。',
       replacedDetailsZh: ['文明：切换为法兰克', '起点：3 名散民、0 斥候、无城、200/475/100/300'],
-      confirmLabelZh: '查看法兰克算例',
-      triggerEl,
+      confirmLabelZh: '查看法兰克算例', triggerEl,
       apply: () => applyOpeningMutation(
         (d) => ({ ...d, civ: 'Franks', mapId: 'nomad', tier: 'typical', herd: 'sheep', opening: { version: START_CONFIG_SCHEMA_VERSION, preset: 'nomad', overrides: {} } }),
         '已切换至法兰克标准游牧 1v1 算例，请确认后生成。', 'nomad', clearLocalDrafts,
@@ -279,8 +224,8 @@ export function useSandboxStartFlow(params: {
   }, [clearLocalDrafts, applyOpeningMutation]);
 
   return {
-    rawDraft, fieldErrors, errorFields, hasDraftErrors, firstErrorField, pendingSwitch, requestSwitchConfirm,
-    handleViewFranksNomadExample, handleSelectPreset, handleToggleTc, handleNumericChange, handleCompositionStart,
+    rawDraft, fieldErrors, errorFields, hasDraftErrors: errorFields.length > 0, firstErrorField: errorFields[0] ?? null, pendingSwitch,
+    requestSwitchConfirm, handleViewFranksNomadExample, handleSelectPreset, handleToggleTc, handleNumericChange, handleCompositionStart,
     handleCompositionEnd, handleStep, handleResetField, handleResetPreset, handleRecoverGenericStandard,
     handleConvertToGenericKeepingOverrides, confirmSwitch, cancelSwitch, focusField, clearLocalDrafts,
   };

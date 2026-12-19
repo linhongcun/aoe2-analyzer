@@ -7,6 +7,7 @@ import { PRODUCTION_MODE_LABELS } from '../../domain/productionMode';
 import { validateProductionSupply } from '../../domain/productionSupply';
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../domain/productionSupplyTypes';
 import { AGE_ZH } from '../../domain/ratings';
+import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
@@ -21,11 +22,10 @@ import { ProductionRelicPendingCard, RelicLiveAnnouncement, SUPPLY_PENDING_BADGE
 import { formatProductionNumber as num, ProductionResources } from './ProductionResources';
 import { cloneProductionConfig, computeProductionStepDiff, type ProductionStepRecord } from './productionStepDiff';
 import { ProductionStepDiffCard } from './ProductionStepDiffCard';
-import { relicSupplyReadiness } from './productionSupplyCopy';
+import { relicSupplyReadiness, relicSurfaceStateOf } from './productionSupplyCopy';
 import { ProductionSupplyLedger } from './ProductionSupplyLedger';
 import { ProductionSupplyPanel, SupplyDistanceFields, SupplyUrlNotice, useAutoExpandSupply } from './ProductionSupplyPanel';
 import { useArmySupplyCivSync } from './useArmySupplyCivSync';
-import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { useRelicRetryFocus } from './useRelicRetryFocus';
 import './production-workspace.css';
 import './productionSupply.css';
@@ -38,19 +38,12 @@ interface SupplyPendingEdit {
   prevCount: string;
 }
 
-interface SupplyStepUndoState {
-  record: ProductionStepRecord;
-  prevSettings: ArmySupplySettings;
-}
-
-function cloneSupplySettings(s: ArmySupplySettings): ArmySupplySettings {
-  return {
-    ...s,
-    planned: [...s.planned],
-    rows: s.rows.map((r) => ({ ...r })),
-    ...(s.supply ? { supply: { ...s.supply, fishTechs: [...s.supply.fishTechs] } } : {}),
-  };
-}
+const cloneSupplySettings = (s: ArmySupplySettings): ArmySupplySettings => ({
+  ...s,
+  planned: [...s.planned],
+  rows: s.rows.map((r) => ({ ...r })),
+  ...(s.supply ? { supply: { ...s.supply, fishTechs: [...s.supply.fishTechs] } } : {}),
+});
 
 export default function ArmySupply({ context, loadingError }: { context: ProductionContext | null; loadingError: boolean }) {
   const { search } = useLocation();
@@ -71,21 +64,14 @@ export default function ArmySupply({ context, loadingError }: { context: Product
   }
   return (
     <ProductionLoadPane
-      className="pane production-page"
-      testId="army-supply-page"
-      title={PRODUCTION_MODE_LABELS.legacy}
-      error={loadingError}
-      errorText="生产资料加载失败。原账本和供给设置已保留。"
-      loadingText="正在加载持续生产资料。"
-      beforeBody={backLink}
+      className="pane production-page" testId="army-supply-page" title={PRODUCTION_MODE_LABELS.legacy}
+      error={loadingError} errorText="生产资料加载失败。原账本和供给设置已保留。" loadingText="正在加载持续生产资料。" beforeBody={backLink}
     />
   );
 }
 
 function SupplyPlanner({ context, sourceQuery, settings }: { context: ProductionContext; sourceQuery: string; settings: ArmySupplySettings }) {
-  const location = useLocation(),
-    navigate = useNavigate(),
-    navigationType = useNavigationType();
+  const location = useLocation(), navigate = useNavigate(), navigationType = useNavigationType();
   const source = useMemo(() => decodeArmyCost(sourceQuery).config!, [sourceQuery]);
   const research = useMemo(() => armySupplyResearch(context, source), [context, source]);
   const [noticeClear, setNoticeClear] = useState({ search: '', cleared: false });
@@ -95,7 +81,7 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
   const prevNavRef = useRef({ key: location.key, search: location.search });
   const pendingEditRef = useRef<SupplyPendingEdit | null>(null);
   const [isTypingCount, setIsTypingCount] = useState(false);
-  const [stepUndo, setStepUndo] = useState<SupplyStepUndoState | null>(null);
+  const [stepUndo, setStepUndo] = useState<{ record: ProductionStepRecord; prevSettings: ArmySupplySettings } | null>(null);
   const [stepAnnouncement, setStepAnnouncement] = useState('');
 
   useEffect(() => {
@@ -103,80 +89,44 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
     prevNavRef.current = { key: location.key, search: location.search };
     const isControlled = navigationType === 'REPLACE' && controlledSearchRef.current === location.search;
     controlledSearchRef.current = null;
-    if (!isControlled) {
-      pendingEditRef.current = null;
-      setIsTypingCount(false);
-      setStepUndo(null);
-    }
+    if (!isControlled) { pendingEditRef.current = null; setIsTypingCount(false); setStepUndo(null); }
   }, [location.key, location.search, navigationType]);
 
-  const clearStepState = useCallback(() => {
-    pendingEditRef.current = null;
-    setIsTypingCount(false);
-    setStepUndo(null);
-  }, []);
-
-  const navigateSupply = useCallback(
-    (next: ArmySupplySettings, keepStep = false, explicitSearch?: string) => {
-      const nextSearch = explicitSearch ?? '?' + encodeArmySupply(source, next);
-      if (keepStep) controlledSearchRef.current = nextSearch;
-      else clearStepState();
-      navigate({ pathname: '/production', search: nextSearch }, { replace: true });
-    },
-    [clearStepState, navigate, source],
-  );
+  const navigateSupply = useCallback((next: ArmySupplySettings, keepStep = false, explicitSearch?: string) => {
+    const nextSearch = explicitSearch ?? '?' + encodeArmySupply(source, next);
+    if (keepStep) controlledSearchRef.current = nextSearch;
+    else { pendingEditRef.current = null; setIsTypingCount(false); setStepUndo(null); }
+    navigate({ pathname: '/production', search: nextSearch }, { replace: true });
+  }, [navigate, source]);
 
   const { supplyContext, supplyNotices, normalizedSettings, syncedSet, updateSupply, editResearch } = useArmySupplyCivSync({
-    context,
-    source,
-    settings,
-    research,
-    onUpdate: (next) => navigateSupply(next, false),
+    context, source, settings, research, onUpdate: (next) => navigateSupply(next, false),
   });
   const [supplyExpanded, setSupplyExpanded] = useAutoExpandSupply(normalizedSettings.supply?.enabled === true, location.search, navigationType);
   const relic = useRelicIncomeData(supplyExpanded || normalizedSettings.supply?.enabled === true);
   const projected = projectArmySupply(context, source, normalizedSettings, research);
   const result = projected.config && calculateProduction(context, projected.config, { relicData: relic.data, relicLoadError: relic.error });
-  const supplyValidation = normalizedSettings.supply?.enabled
-    ? validateProductionSupply(context, supplyContext, normalizedSettings.supply)
-    : { errors: [], fieldErrors: {} };
+  const supplyValidation = normalizedSettings.supply?.enabled ? validateProductionSupply(context, supplyContext, normalizedSettings.supply) : { errors: [], fieldErrors: {} };
   const supplyErrors = result ? result.errors.filter((e) => supplyValidation.errors.includes(e)) : supplyValidation.errors;
   const nonSupplyErrors = result ? result.errors.filter((e) => !supplyErrors.includes(e)) : [];
   const complete = Boolean(result && !result.errors.length);
   const relicReadiness = relicSupplyReadiness(normalizedSettings.supply, relic, supplyValidation.errors.length === 0);
-  const relicSurfaceState =
-    relicReadiness.state === 'pending' || relicReadiness.state === 'loading' || relicReadiness.state === 'retrying' || relicReadiness.state === 'error'
-      ? relicReadiness.state
-      : undefined;
+  const relicSurfaceState = relicSurfaceStateOf(relicReadiness);
   const relicBlocksLedger = complete && relicSurfaceState !== undefined;
   const ledgerVisible = complete && !relicSurfaceState ? result!.supply : undefined;
   const relicRetryHandlers = useRelicRetryFocus({ relic, expanded: supplyExpanded, search: location.search, summaryTitleId: 'army-supply-result-title' });
   const share = useShareLink({ stateKey: location.search });
 
   const latestRef = useRef({ settings: normalizedSettings, projected, complete, search: location.search, relicData: relic.data, relicBlocksLedger });
-  useEffect(() => {
-    latestRef.current = { settings: normalizedSettings, projected, complete, search: location.search, relicData: relic.data, relicBlocksLedger };
-  });
+  useEffect(() => { latestRef.current = { settings: normalizedSettings, projected, complete, search: location.search, relicData: relic.data, relicBlocksLedger }; });
 
   const editRow = (index: number, patch: Partial<ArmySupplyRow>) => {
-    const nextSettings: ArmySupplySettings = {
-      ...normalizedSettings,
-      rows: normalizedSettings.rows.map((row, i) => (i === index ? { ...row, ...patch } : row)),
-    };
-    const isCountOnly = Object.keys(patch).length === 1 && Object.hasOwn(patch, 'count');
-    if (isCountOnly) {
+    const nextSettings: ArmySupplySettings = { ...normalizedSettings, rows: normalizedSettings.rows.map((row, i) => (i === index ? { ...row, ...patch } : row)) };
+    if (Object.keys(patch).length === 1 && Object.hasOwn(patch, 'count')) {
       if (!pendingEditRef.current || pendingEditRef.current.rowIndex !== index) {
-        if (complete && projected.config && !relicBlocksLedger) {
-          pendingEditRef.current = {
-            rowIndex: index,
-            prevSearch: location.search,
-            prevSettings: cloneSupplySettings(normalizedSettings),
-            prevConfig: cloneProductionConfig(projected.config),
-            prevCount: normalizedSettings.rows[index]?.count ?? '',
-          };
-        } else {
-          pendingEditRef.current = null;
-        }
+        pendingEditRef.current = complete && projected.config && !relicBlocksLedger
+          ? { rowIndex: index, prevSearch: location.search, prevSettings: cloneSupplySettings(normalizedSettings), prevConfig: cloneProductionConfig(projected.config), prevCount: normalizedSettings.rows[index]?.count ?? '' }
+          : null;
       }
       setIsTypingCount(true);
       navigateSupply(nextSettings, true);
@@ -191,41 +141,26 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
     if (!pending || pending.rowIndex !== index) return;
     pendingEditRef.current = null;
     const latest = latestRef.current;
-    const afterCount = latest.settings.rows[index]?.count ?? '';
-    if (afterCount === pending.prevCount) return;
-    if (!latest.complete || !latest.projected.config || latest.relicBlocksLedger) {
-      setStepUndo(null);
-      return;
-    }
+    if ((latest.settings.rows[index]?.count ?? '') === pending.prevCount) return;
+    if (!latest.complete || !latest.projected.config || latest.relicBlocksLedger) { setStepUndo(null); return; }
     const record: ProductionStepRecord = {
-      kind: 'count',
-      rowIndex: index,
-      rowKey: null,
-      prevSearch: pending.prevSearch,
-      prevConfig: pending.prevConfig,
-      prevRowKeys: [],
-      afterSearch: latest.search,
-      afterConfig: cloneProductionConfig(latest.projected.config),
-      focusAfterUndo: { rowKey: null, rowIndex: index, control: 'count-input' },
-      labelPrefix: '第',
+      kind: 'count', rowIndex: index, rowKey: null, prevSearch: pending.prevSearch, prevConfig: pending.prevConfig,
+      prevRowKeys: [], afterSearch: latest.search, afterConfig: cloneProductionConfig(latest.projected.config),
+      focusAfterUndo: { rowKey: null, rowIndex: index, control: 'count-input' }, labelPrefix: '第',
     };
     setStepUndo({ record, prevSettings: pending.prevSettings });
     const diff = computeProductionStepDiff(context, record, latest.projected.config, latest.relicData, latest.relicBlocksLedger);
     if (diff) setStepAnnouncement(diff.announcement);
   };
 
-  const stepDiff =
-    !isTypingCount && stepUndo && complete && projected.config && !relicBlocksLedger
-      ? computeProductionStepDiff(context, stepUndo.record, projected.config, relic.data, relicBlocksLedger)
-      : null;
+  const stepDiff = !isTypingCount && stepUndo && complete && projected.config && !relicBlocksLedger
+    ? computeProductionStepDiff(context, stepUndo.record, projected.config, relic.data, relicBlocksLedger)
+    : null;
 
   const handleUndoStep = () => {
     if (!stepUndo) return;
     const { record, prevSettings } = stepUndo;
-    pendingEditRef.current = null;
-    setIsTypingCount(false);
-    setStepUndo(null);
-    setStepAnnouncement('已撤销上一步。');
+    pendingEditRef.current = null; setIsTypingCount(false); setStepUndo(null); setStepAnnouncement('已撤销上一步。');
     navigateSupply(prevSettings, true, record.prevSearch);
     requestAnimationFrame(() => document.getElementById(`army-supply-count-${record.rowIndex}`)?.focus());
   };
@@ -238,34 +173,19 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
   return (
     <section className="pane production-page army-supply" data-testid="army-supply-page">
       <ToolPageHeader
-        className="prod-head"
-        title={PRODUCTION_MODE_LABELS.legacy}
-        top={<ProductionCrumbs />}
-        subnav={<ProductionModeNav />}
+        className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />}
         description="在原阵容的基础上确认科技口径、形态和专用生产建筑。"
         dock={
           <CalcDock
             note={supplyErrors.length ? '请先修正多元供给设置中的错误，再复制方案。' : share.status}
             resultId="army-supply-result-title"
-            actions={[
-              {
-                label: '复制方案链接',
-                icon: 'copy',
-                primary: true,
-                disabled: supplyErrors.length > 0,
-                onClick: () => void share.copy(hashShareUrl('/production', encodeArmySupply(source, normalizedSettings))),
-              },
-            ]}
+            actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: supplyErrors.length > 0, onClick: () => void share.copy(hashShareUrl('/production', encodeArmySupply(source, normalizedSettings))) }]}
           />
         }
       />
       <div className="supply-source">
-        <Link className="community-tool-entry" to={returnTarget.to} state={returnTarget.state}>
-          返回原阵容账本
-        </Link>
-        <span>
-          {civ.zh} · {AGE_ZH[Number(source.age)]} · 阵容补给
-        </span>
+        <Link className="community-tool-entry" to={returnTarget.to} state={returnTarget.state}>返回原阵容账本</Link>
+        <span>{civ.zh} · {AGE_ZH[Number(source.age)]} · 阵容补给</span>
         <span className="supply-source-note">来源人数仅供对照，修改不会写回原账。</span>
       </div>
       <ManualShareLink label="方案链接" value={share.manualLink} className="production-manual" />
@@ -287,10 +207,7 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
             <span className="num nw">0 座</span>暂停本行。
           </p>
           {projected.rows.map((row, index) => (
-            <SupplyRow
-              key={index} context={context} row={row} index={index} update={(patch) => editRow(index, patch)}
-              onCommitCount={() => commitRowCount(index)} line={complete ? result!.lines[index] : undefined}
-            />
+            <SupplyRow key={index} context={context} row={row} index={index} update={(patch) => editRow(index, patch)} onCommitCount={() => commitRowCount(index)} line={complete ? result!.lines[index] : undefined} />
           ))}
         </section>
         <div className="production-conditions">
@@ -305,17 +222,12 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
               />
             }
           />
-          <section
-            className={`production-summary${supplyErrors.length > 0 || nonSupplyErrors.length > 0 ? ' is-error' : complete && result!.warnings.length > 0 ? ' is-warn' : ''}`}
-            aria-labelledby="army-supply-result-title"
-          >
+          <section className={`production-summary${supplyErrors.length > 0 || nonSupplyErrors.length > 0 ? ' is-error' : complete && result!.warnings.length > 0 ? ' is-warn' : ''}`} aria-labelledby="army-supply-result-title">
             <div className="production-section-title">
               <h2 id="army-supply-result-title" className="calc-dock-target" tabIndex={-1}>持续供给估算</h2>
-              {complete && (relicBlocksLedger ? (
-                <strong className="production-number production-pending-badge" data-testid="production-pending-badge">{SUPPLY_PENDING_BADGE}</strong>
-              ) : (
-                <strong className="production-number" data-testid="production-total">合计 {num(result!.total)} 人</strong>
-              ))}
+              {complete && (relicBlocksLedger
+                ? <strong className="production-number production-pending-badge" data-testid="production-pending-badge">{SUPPLY_PENDING_BADGE}</strong>
+                : <strong className="production-number" data-testid="production-total">合计 {num(result!.total)} 人</strong>)}
               <RelicLiveAnnouncement state={complete ? relicReadiness.state : 'not-required'} count={relicReadiness.count} total={complete ? result!.total : 0} />
               <div className="sr-only" aria-live="polite" aria-atomic="true">{complete && !relicBlocksLedger ? stepAnnouncement : ''}</div>
             </div>
@@ -326,9 +238,7 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
             />
             {complete && result ? (
               <>
-                <p className="supply-result-scope">
-                  {normalizedSettings.stance === 'plan' ? '计划情景 · 按所选研究完成后估算' : '当前口径 · 按已确认研究与形态估算'}
-                </p>
+                <p className="supply-result-scope">{normalizedSettings.stance === 'plan' ? '计划情景 · 按所选研究完成后估算' : '当前口径 · 按已确认研究与形态估算'}</p>
                 {stepDiff && <ProductionStepDiffCard diff={stepDiff} onUndo={handleUndoStep} />}
                 {relicBlocksLedger && relicSurfaceState && relicReadiness.count !== null ? (
                   <ProductionRelicPendingCard state={relicSurfaceState} count={relicReadiness.count} resources={result.resources} relic={relic} handlers={relicRetryHandlers} />
@@ -337,9 +247,7 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
                 ) : (
                   <ProductionResources resources={result.resources} />
                 )}
-                {result.warnings.length > 0 && (
-                  <ul className="production-warnings">{result.warnings.map((w) => <li key={w}><ProductionWarningText text={w} /></li>)}</ul>
-                )}
+                {result.warnings.length > 0 && <ul className="production-warnings">{result.warnings.map((w) => <li key={w}><ProductionWarningText text={w} /></li>)}</ul>}
               </>
             ) : (
               <>
@@ -359,9 +267,7 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
           </section>
         </div>
       </ToolGrid>
-      <ToolFooter>
-        <p>本页估算稳态每分钟开销与采集供给。每行建筑专用于该单位，按资源分别向上取整。</p>
-      </ToolFooter>
+      <ToolFooter><p>本页估算稳态每分钟开销与采集供给。每行建筑专用于该单位，按资源分别向上取整。</p></ToolFooter>
     </section>
   );
 }

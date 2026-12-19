@@ -13,6 +13,7 @@ import { defaultTrainQty, encodeTrainTotal } from '../../../domain/trainTotal';
 import type { Trees, Unit } from '../../../domain/types';
 import { resolveDefaultPeerPkCandidate, resolveUnitPeers } from '../../../domain/unitPeers';
 import { computeUnitSustainedPreview } from '../../../domain/unitSustainedPreview';
+import { parsePreviewAge, resolvePreviewCiv } from '../../../shared/utils/entityPreviewShared';
 
 export interface UnitPreviewToolsInput {
   unit: Unit;
@@ -70,38 +71,39 @@ export interface UnitPreviewToolsResult {
   duel: UnitDuelToolState;
 }
 
-function duelMinAge(u: Pick<Unit, 'id' | 'age'>, civ: string): number {
-  return u.id === SPEARMAN_UNIT_ID && civ !== 'Armenians' ? Math.max(u.age, 2) : u.age;
-}
+const FREE_SUMMON_NOTE = '库曼雇佣兵免费召唤。无法独立训练，不提供等资源对战。';
+const UNTRAINABLE_NOTE = '当前条件不能独立训练，请改选文明或时代。';
 
-function resolveAgeValue(raw: string): number | null {
-  if (!/^[1-4]$/.test(raw)) return null;
-  return Number(raw);
-}
+const duelMinAge = (u: Pick<Unit, 'id' | 'age'>, civ: string): number =>
+  u.id === SPEARMAN_UNIT_ID && civ !== 'Armenians' ? Math.max(u.age, 2) : u.age;
+
+const prodFail = (isTrial: boolean, note: string): UnitProductionToolState => ({
+  ready: false, isTrial, summary: '', productionHref: null, trainTotalHref: null, note,
+});
+
+const duelFail = (
+  note: string,
+  needsOpponent = false,
+  opponentUnit: Unit | null = null,
+  opponentCiv = '',
+): UnitDuelToolState => ({
+  ready: false, needsOpponent, opponentUnit, opponentCiv, title: '', subtitle: '', href: null, note,
+});
 
 export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPreviewToolsResult {
   const { unit, core, trees, treesPending, treesError, filterCiv, filterAge, pickedCiv, pickedAge, pickedOppId, pickedOppCiv } = input;
   const isFreeSummon = unit.id === CUMAN_MERCENARY_KIPCHAK_ID;
-  const validFilterCiv = filterCiv && unit.civs.includes(filterCiv) ? filterCiv : '';
-  const uniqueCiv = !validFilterCiv && unit.civs.length === 1 ? (unit.civs[0] ?? '') : '';
-  const validPickedCiv = !validFilterCiv && !uniqueCiv && pickedCiv && unit.civs.includes(pickedCiv) ? pickedCiv : '';
-  const effectiveCiv = validFilterCiv || uniqueCiv || validPickedCiv;
-
-  const civLocked = Boolean(validFilterCiv || uniqueCiv);
-  const civZh = effectiveCiv ? (civByEn(effectiveCiv)?.zh ?? effectiveCiv) : '';
-  const civBadge = validFilterCiv ? `${civZh} · 已筛选` : uniqueCiv ? `${civZh} · 专属` : '';
+  const { effectiveCiv, civLocked, civZh, civBadge } = resolvePreviewCiv(unit.civs, { filterCiv, pickedCiv });
 
   const minAge = effectiveCiv ? trainingUnitAge(effectiveCiv, unit.id, unit.age) : unit.age;
-  const parsedFilterAge = resolveAgeValue(filterAge);
-  const parsedPickedAge = resolveAgeValue(pickedAge);
+  const parsedFilterAge = parsePreviewAge(filterAge);
+  const parsedPickedAge = parsePreviewAge(pickedAge);
   const ageLocked = parsedFilterAge !== null;
-  const effectiveAge = effectiveCiv
-    ? (parsedFilterAge ?? parsedPickedAge ?? minAge)
-    : parsedFilterAge;
+  const effectiveAge = effectiveCiv ? (parsedFilterAge ?? parsedPickedAge ?? minAge) : parsedFilterAge;
 
   const canTrialFranks = !effectiveCiv && !isFreeSummon && unit.civs.includes(DEFAULT_PRODUCTION.civ);
   const guidanceNote = isFreeSummon
-    ? '库曼雇佣兵免费召唤。无法独立训练，不提供等资源对战。'
+    ? FREE_SUMMON_NOTE
     : !effectiveCiv
       ? canTrialFranks
         ? '生产和总价以法兰克试算。模拟器和单位 PK 需先选文明。'
@@ -111,112 +113,54 @@ export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPrev
   if (isFreeSummon) {
     return {
       isFreeSummon: true,
-      civLocked,
-      civBadge,
-      effectiveCiv,
-      ageLocked,
-      effectiveAge,
-      minAge,
-      guidanceNote,
-      treesError: false,
-      treesPending: false,
-      production: {
-        ready: false,
-        isTrial: false,
-        summary: '',
-        productionHref: null,
-        trainTotalHref: null,
-        note: '库曼雇佣兵免费召唤。无法独立训练，不提供等资源对战。',
-      },
-      simulator: {
-        ready: false,
-        href: null,
-        note: '无法独立训练，请查看单位详情核对属性。',
-      },
-      duel: {
-        ready: false,
-        needsOpponent: false,
-        opponentUnit: null,
-        opponentCiv: '',
-        title: '',
-        subtitle: '',
-        href: null,
-        note: '库曼雇佣兵免费召唤。无法独立训练，不提供等资源对战。',
-      },
+      civLocked, civBadge, effectiveCiv, ageLocked, effectiveAge, minAge, guidanceNote,
+      treesError: false, treesPending: false,
+      production: prodFail(false, FREE_SUMMON_NOTE),
+      simulator: { ready: false, href: null, note: '无法独立训练，请查看单位详情核对属性。' },
+      duel: duelFail(FREE_SUMMON_NOTE),
     };
   }
 
-  // 1. 持续生产 & 训练总价
   const prodCiv = effectiveCiv || (canTrialFranks ? DEFAULT_PRODUCTION.civ : '');
   const prodIsTrial = !effectiveCiv && canTrialFranks;
   const prodMinAge = prodCiv ? trainingUnitAge(prodCiv, unit.id, unit.age) : unit.age;
   const prodAge = prodCiv ? (parsedFilterAge ?? parsedPickedAge ?? prodMinAge) : null;
-  let production: UnitProductionToolState = {
-    ready: false,
-    isTrial: prodIsTrial,
-    summary: '',
-    productionHref: null,
-    trainTotalHref: null,
-    note: !prodCiv ? '请先选择可训练的文明。' : treesError ? '暂时无法核对工具条件。' : '正在核对训练条件…',
-  };
+  let production = prodFail(
+    prodIsTrial,
+    !prodCiv ? '请先选择可训练的文明。' : treesError ? '暂时无法核对工具条件。' : '正在核对训练条件…',
+  );
 
   if (prodCiv && prodAge !== null && !treesError && trees) {
-    if (prodAge < prodMinAge) {
+    const civObj = prodAge >= prodMinAge ? civByEn(prodCiv) : null;
+    const sustained = civObj
+      ? computeUnitSustainedPreview({
+          u: unit, core, trees, treesPending,
+          context: { en: civObj.en, zh: civObj.zh },
+          canTrain: true, isAlternateForm: false, routeAge: prodAge,
+        })
+      : null;
+
+    if (sustained && sustained.kind === 'ready' && sustained.productionConfig && sustained.age === prodAge) {
+      const totalHref = `/production?${encodeTrainTotal({
+        civ: prodCiv,
+        age: prodAge,
+        ageRaw: null,
+        techs: sustained.unlockTechId !== null ? [sustained.unlockTechId] : [],
+        rows: [{ unit: unit.id, qty: defaultTrainQty(unit) }],
+      })}`;
       production = {
-        ready: false,
+        ready: true,
         isTrial: prodIsTrial,
-        summary: '',
-        productionHref: null,
-        trainTotalHref: null,
-        note: '当前条件不能独立训练，请改选文明或时代。',
+        summary: `${prodIsTrial ? `以${civObj!.zh}试算` : civObj!.zh} · ${AGE_ZH[prodAge] ?? prodAge} · ${sustained.buildingName} 1 座 · 每批 ${unitTrainCount(unit)} 名`,
+        productionHref: sustained.productionHref,
+        trainTotalHref: totalHref,
+        note: '',
       };
     } else {
-      const civObj = civByEn(prodCiv);
-      const sustained = civObj
-        ? computeUnitSustainedPreview({
-            u: unit,
-            core,
-            trees,
-            treesPending,
-            context: { en: civObj.en, zh: civObj.zh },
-            canTrain: true,
-            isAlternateForm: false,
-            routeAge: prodAge,
-          })
-        : null;
-
-      if (sustained && sustained.kind === 'ready' && sustained.productionConfig && sustained.age === prodAge) {
-        const batch = unitTrainCount(unit);
-        const totalHref = `/production?${encodeTrainTotal({
-          civ: prodCiv,
-          age: prodAge,
-          ageRaw: null,
-          techs: sustained.unlockTechId !== null ? [sustained.unlockTechId] : [],
-          rows: [{ unit: unit.id, qty: defaultTrainQty(unit) }],
-        })}`;
-        const civPrefix = prodIsTrial ? `以${civObj!.zh}试算` : civObj!.zh;
-        production = {
-          ready: true,
-          isTrial: prodIsTrial,
-          summary: `${civPrefix} · ${AGE_ZH[prodAge] ?? prodAge} · ${sustained.buildingName} 1 座 · 每批 ${batch} 名`,
-          productionHref: sustained.productionHref,
-          trainTotalHref: totalHref,
-          note: '',
-        };
-      } else {
-        production = {
-          ready: false,
-          isTrial: prodIsTrial,
-          summary: '',
-          productionHref: null,
-          trainTotalHref: null,
-          note: '当前条件不能独立训练，请改选文明或时代。',
-        };
-      }
+      production = prodFail(prodIsTrial, UNTRAINABLE_NOTE);
     }
   }
 
-  // 2. 独立科技模拟器
   let simulator: UnitSimToolState = {
     ready: false,
     href: null,
@@ -225,63 +169,33 @@ export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPrev
 
   if (effectiveCiv && effectiveAge !== null && !treesError && trees) {
     const query = encodeSimWorkbenchQuery({ unitId: unit.id, civ: effectiveCiv, age: effectiveAge, techIds: [] });
-    const simCtx = makeSimContext(core.techs, trees);
-    const resolved = resolveSimWorkbenchState(query, null, { units: core.units, unitById: core.unitById, techById: core.techById, fam: core.fam }, simCtx);
-    if (resolved.mode === 'untrainable') {
-      simulator = { ready: false, href: null, note: '当前条件不能独立训练，请改选文明或时代。' };
-    } else if (resolved.mode !== 'ready') {
-      simulator = { ready: false, href: null, note: '当前条件无法进入科技模拟器，请查看单位详情。' };
-    } else if (resolved.resolved.unit.id !== unit.id || resolved.civ !== effectiveCiv) {
-      simulator = { ready: false, href: null, note: '当前条件会改变单位，请改选文明或时代。' };
-    } else if (resolved.age !== effectiveAge) {
-      simulator = { ready: false, href: null, note: '当前条件不能独立训练，请改选文明或时代。' };
-    } else {
-      simulator = { ready: true, href: `/simulator${query}`, note: '' };
-    }
+    const resolved = resolveSimWorkbenchState(
+      query,
+      null,
+      { units: core.units, unitById: core.unitById, techById: core.techById, fam: core.fam },
+      makeSimContext(core.techs, trees),
+    );
+    simulator =
+      resolved.mode === 'untrainable' || (resolved.mode === 'ready' && resolved.age !== effectiveAge && resolved.resolved.unit.id === unit.id && resolved.civ === effectiveCiv)
+        ? { ready: false, href: null, note: UNTRAINABLE_NOTE }
+        : resolved.mode !== 'ready'
+          ? { ready: false, href: null, note: '当前条件无法进入科技模拟器，请查看单位详情。' }
+          : resolved.resolved.unit.id !== unit.id || resolved.civ !== effectiveCiv
+            ? { ready: false, href: null, note: '当前条件会改变单位，请改选文明或时代。' }
+            : { ready: true, href: `/simulator${query}`, note: '' };
   }
 
-  // 3. 单位 PK
   const canFightA = unitHasNormalAttack({ atks: unit.atks });
-  let duel: UnitDuelToolState = {
-    ready: false,
-    needsOpponent: false,
-    opponentUnit: null,
-    opponentCiv: '',
-    title: '',
-    subtitle: '',
-    href: null,
-    note: !canFightA ? '该单位没有常规攻击，无法进入单位 PK。' : !effectiveCiv ? '请先选择训练文明。' : '',
-  };
+  let duel = duelFail(!canFightA ? '该单位没有常规攻击，无法进入单位 PK。' : !effectiveCiv ? '请先选择训练文明。' : '');
 
   if (canFightA && effectiveCiv) {
     const peers = resolveUnitPeers(unit, core.units, { unitById: core.unitById, fam: core.fam });
-    const peerCandidates = peers ? peers.columns.slice(1) : [];
-    const defaultPeer = peers ? resolveDefaultPeerPkCandidate(peerCandidates, peers.isMultiform) : undefined;
+    const defaultPeer = peers ? resolveDefaultPeerPkCandidate(peers.columns.slice(1), peers.isMultiform) : undefined;
     const explicitOpp = pickedOppId !== null ? (core.unitById[pickedOppId] ?? null) : null;
     const oppUnit = explicitOpp ?? (defaultPeer ? defaultPeer.unit : null);
 
-    if (!oppUnit) {
-      duel = {
-        ready: false,
-        needsOpponent: true,
-        opponentUnit: null,
-        opponentCiv: '',
-        title: '',
-        subtitle: '',
-        href: null,
-        note: '请选择可参战的对手和文明。',
-      };
-    } else if (oppUnit.id === CUMAN_MERCENARY_KIPCHAK_ID || !unitHasNormalAttack({ atks: oppUnit.atks })) {
-      duel = {
-        ready: false,
-        needsOpponent: true,
-        opponentUnit: oppUnit,
-        opponentCiv: '',
-        title: '',
-        subtitle: '',
-        href: null,
-        note: '请选择可参战的对手和文明。',
-      };
+    if (!oppUnit || oppUnit.id === CUMAN_MERCENARY_KIPCHAK_ID || !unitHasNormalAttack({ atks: oppUnit.atks })) {
+      duel = duelFail('请选择可参战的对手和文明。', true, oppUnit);
     } else {
       const oppCivValid =
         pickedOppCiv && oppUnit.civs.includes(pickedOppCiv)
@@ -293,45 +207,16 @@ export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPrev
               : '';
 
       if (!oppCivValid) {
-        duel = {
-          ready: false,
-          needsOpponent: true,
-          opponentUnit: oppUnit,
-          opponentCiv: '',
-          title: '',
-          subtitle: '',
-          href: null,
-          note: '请选择可参战的对手和文明。',
-        };
+        duel = duelFail('请选择可参战的对手和文明。', true, oppUnit);
       } else {
         const minA = duelMinAge(unit, effectiveCiv);
         const minB = duelMinAge(oppUnit, oppCivValid);
-        const commonMin = Math.max(1, Math.min(4, Math.max(minA, minB)));
-
         if (effectiveAge !== null && minB > effectiveAge) {
-          duel = {
-            ready: false,
-            needsOpponent: true,
-            opponentUnit: oppUnit,
-            opponentCiv: oppCivValid,
-            title: '',
-            subtitle: '',
-            href: null,
-            note: `${oppUnit.zh}的参照时代为${AGE_ZH[minB] ?? minB}，请另选对手。`,
-          };
+          duel = duelFail(`${oppUnit.zh}的参照时代为${AGE_ZH[minB] ?? minB}，请另选对手。`, true, oppUnit, oppCivValid);
         } else if (effectiveAge !== null && minA > effectiveAge) {
-          duel = {
-            ready: false,
-            needsOpponent: true,
-            opponentUnit: oppUnit,
-            opponentCiv: oppCivValid,
-            title: '',
-            subtitle: '',
-            href: null,
-            note: '当前时代不能训练该单位，请改选时代。',
-          };
+          duel = duelFail('当前时代不能训练该单位，请改选时代。', true, oppUnit, oppCivValid);
         } else {
-          const finalAge = effectiveAge ?? commonMin;
+          const finalAge = effectiveAge ?? Math.max(1, Math.min(4, Math.max(minA, minB)));
           const techs: TechSpec = finalAge === 4 ? 'f' : 'c';
           const single = unit.rof <= 0 || oppUnit.rof <= 0 || unit.cls.includes(36) || oppUnit.cls.includes(36);
           const mode: Mode = single ? '1' : 'r';
@@ -341,13 +226,12 @@ export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPrev
             m: mode,
             ...(single ? {} : { bud: String(DUEL_NUMERIC_BOUNDS.bud.def) }),
           });
-          const oppCivZh = civByEn(oppCivValid)?.zh ?? oppCivValid;
           duel = {
             ready: true,
             needsOpponent: true,
             opponentUnit: oppUnit,
             opponentCiv: oppCivValid,
-            title: `${unit.zh}（${civZh}）对${oppUnit.zh}（${oppCivZh}）`,
+            title: `${unit.zh}（${civZh}）对${oppUnit.zh}（${civByEn(oppCivValid)?.zh ?? oppCivValid}）`,
             subtitle: single ? `${AGE_ZH[finalAge] ?? finalAge}满科技 · 单挑` : `${AGE_ZH[finalAge] ?? finalAge}满科技 · 等资源 ${DUEL_NUMERIC_BOUNDS.bud.def}`,
             href: `/duel?${params.toString()}`,
             note: '',
@@ -359,17 +243,7 @@ export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPrev
 
   return {
     isFreeSummon: false,
-    civLocked,
-    civBadge,
-    effectiveCiv,
-    ageLocked,
-    effectiveAge,
-    minAge,
-    guidanceNote,
-    treesError,
-    treesPending,
-    production,
-    simulator,
-    duel,
+    civLocked, civBadge, effectiveCiv, ageLocked, effectiveAge, minAge, guidanceNote,
+    treesError, treesPending, production, simulator, duel,
   };
 }

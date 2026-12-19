@@ -1,13 +1,25 @@
-/** 地图 2D 拓扑 SVG 渲染器共享图元：比例尺、防重叠标牌、TC 图标、圣物簇、交互式玩家槽位、图例与卡片容器。 */
+/** 地图 2D 拓扑 SVG 渲染器共享图元：比例尺、防重叠标牌、TC 图标、圣物簇、交互式玩家槽位、图例、摘要壳与卡片容器。 */
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { MapSpatialRouteId } from '../../../domain/mapModelTypes';
+import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { formatDetourDelta, formatDetourRatio, formatMapPercent, formatMapTiles1, getQuantileTierLabels, resolveDualDistance } from '../../../domain/mapMetricFormat';
+import type { DistanceTier, MapPhysicalModel, MapSpatialRouteId } from '../../../domain/mapModelTypes';
 import { Icon } from '../../../shared/ui/Icon';
+import type { ForestChokeRouteCard } from '../mapSpatialUi';
 import { TOPO_VIEWBOX_SIZE, type TopoLabelBox, type TopoPoint } from '../mapTopologyShared';
+import { resolveQuantileBand } from '../mapWorkbenchFormat';
+import { MapDualMetricReadout } from './MapDualMetricReadout';
 
 export const topoPointsAttr = (points: readonly TopoPoint[]): string => points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
 export const topoDiamondPath = (p: TopoPoint, r = 5.5): string =>
   `M ${p.x.toFixed(1)} ${(p.y - r).toFixed(1)} L ${(p.x + r).toFixed(1)} ${p.y.toFixed(1)} L ${p.x.toFixed(1)} ${(p.y + r).toFixed(1)} L ${(p.x - r).toFixed(1)} ${p.y.toFixed(1)} Z`;
+
+export function topoArrowHeadPoints(tip: TopoPoint, from: TopoPoint, size = 7.5, widthRatio = 0.52): string {
+  const dx = tip.x - from.x, dy = tip.y - from.y, len = Math.hypot(dx, dy) || 1;
+  const bx = tip.x - (dx / len) * size, by = tip.y - (dy / len) * size;
+  const px = -(dy / len) * (size * widthRatio), py = (dx / len) * (size * widthRatio);
+  return `${tip.x.toFixed(1)},${tip.y.toFixed(1)} ${(bx + px).toFixed(1)},${(by + py).toFixed(1)} ${(bx - px).toFixed(1)},${(by - py).toFixed(1)}`;
+}
 
 export function TopoTcPair({ ownTc, enemyTc }: { ownTc: TopoPoint; enemyTc: TopoPoint }) {
   return (
@@ -163,5 +175,99 @@ export function TopoCardShell({
         {legendItems.map((item) => <li key={item.key}><span className={`map-topo-swatch ${item.swatchClass}`} aria-hidden="true" />{item.label}</li>)}
       </ul>
     </section>
+  );
+}
+
+export function TopoRouteSummaryShell({
+  testId, routePrefix, targetLabel, statusPill, children,
+}: {
+  testId: string; routePrefix: string; targetLabel: string; statusPill: ReactNode; children: ReactNode;
+}) {
+  return (
+    <div className="map-multi-summary ds-stack-md" data-testid={testId}>
+      <div className="map-multi-summary-head ds-row-wrap-between">
+        <span className="map-multi-summary-route ds-inline-wrap">
+          {routePrefix}<Icon name="arrow-right" className="ic map-wb-inline-ic" /><strong>{targetLabel}</strong>
+        </span>
+        {statusPill}
+      </div>
+      <div className="map-multi-kpi-grid ds-grid-2">{children}</div>
+    </div>
+  );
+}
+
+export function ForestChokeSecondaryKpi({
+  model, card, seed, calibration, variant,
+}: {
+  model: MapPhysicalModel; card: ForestChokeRouteCard; seed: DistanceTier; calibration: MapCalibrationSummary; variant: 'summary' | 'panel';
+}) {
+  const tierLabels = getQuantileTierLabels(calibration.state);
+  const cp = model.chokepointProfile;
+  const isSummary = variant === 'summary';
+  const wrap = (label: string, body: ReactNode, extraCls: string) =>
+    isSummary ? (
+      <div className={`map-multi-kpi-box map-dual-card ${extraCls} ds-surface ds-stack-md`}>
+        <span className="map-multi-kpi-label ds-field-label">{label}</span>
+        {body}
+      </div>
+    ) : (
+      <span className={`map-spatial-metric-col${extraCls === 'is-clearance' ? ' map-bf-metric-secondary' : ''} ds-stack-md`}>
+        <span className="map-spatial-metric-label ds-muted-xs">{label}</span>
+        {body}
+      </span>
+    );
+  const RowTag = isSummary ? 'div' : 'span';
+
+  if (card.isRelic) {
+    return wrap(
+      isSummary ? '全图最远圣物可走步距' : '全图最远圣物步距',
+      <MapDualMetricReadout kind="walkable" metric={card.companionRelicRoute?.metric} seed={seed} calibrationState={calibration.state} compact />,
+      'is-walkable',
+    );
+  }
+  const band = cp ? resolveQuantileBand(cp.mainChokeWidthTiles, seed, calibration.state) : null;
+  if (card.isDirectFrontChoke && cp && band) {
+    return wrap(
+      isSummary ? '主隘口最窄格宽' : '前线主隘口最窄格宽',
+      <RowTag className="map-dual-readout is-compact">
+        <RowTag className="map-dual-main-row">
+          <strong className="map-dual-primary num nw">{formatMapTiles1(band.value)} 格</strong>
+          <span className="map-dual-span">{tierLabels.spanPrefix} <span className="num nw">{formatMapTiles1(band.lo)}–{formatMapTiles1(band.hi)} 格</span></span>
+        </RowTag>
+        <RowTag className="map-dual-sub-row">
+          额外侧道率 {isSummary ? <><strong className="num nw">{formatMapPercent(cp.extraChannelOccurrenceRatio.ratio)}</strong>（<span className="num nw">{cp.extraChannelOccurrenceRatio.count}/{cp.extraChannelOccurrenceRatio.total}</span>）</> : <span className="num nw">{formatMapPercent(cp.extraChannelOccurrenceRatio.ratio)}</span>}
+        </RowTag>
+      </RowTag>,
+      'is-clearance',
+    );
+  }
+  if (card.isAlly && cp?.allyFlankPocketConnectedRatio) {
+    const conn = cp.allyFlankPocketConnectedRatio;
+    return wrap(
+      model.matchSize === '2v2' ? (isSummary ? '双边家开局自然连通率' : '双边家自然连通率') : '边内开局自然连通率',
+      <RowTag className="map-dual-readout is-compact">
+        <RowTag className="map-dual-main-row"><strong className="map-dual-primary num nw">{formatMapPercent(conn.ratio)}</strong><span className="map-dual-span num nw">{conn.count}/{conn.total} 对</span></RowTag>
+        <RowTag className="map-dual-sub-row">{isSummary ? '无需砍树开局天然连通己方空地' : '开局天然连通己方空地'}</RowTag>
+      </RowTag>,
+      'is-clearance',
+    );
+  }
+  const dual = resolveDualDistance(card.primaryRoute.metric);
+  const pVal = dual.primaryRange?.[seed];
+  const sVal = dual.straightRange?.[seed];
+  const ratioStr = pVal !== undefined && sVal !== undefined ? formatDetourRatio(pVal, sVal) : null;
+  const deltaStr = pVal !== undefined && sVal !== undefined ? formatDetourDelta(pVal, sVal) : null;
+  return wrap(
+    '本路段绕行倍率与增量',
+    <RowTag className="map-dual-readout is-compact">
+      <RowTag className="map-dual-main-row">
+        <strong className="map-dual-primary num nw">{ratioStr ?? '—'}</strong>
+        {deltaStr && <span className="map-dual-span num nw">{isSummary ? `绕行 ${deltaStr}` : deltaStr}</span>}
+      </RowTag>
+      <RowTag className="map-dual-sub-row">
+        {band ? <>前线主隘口参考 <span className="num nw">{formatMapTiles1(band.value)} 格</span></> : isSummary ? '8 邻接加权绕行对照直线下界' : '相对直线下界实际绕行'}
+      </RowTag>
+    </RowTag>,
+    'is-clearance',
   );
 }

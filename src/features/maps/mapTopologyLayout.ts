@@ -1,25 +1,26 @@
-/** 1v1 比例 2D 封闭拓扑图纯几何引擎（Issue 1988 / Issue 1995，零 React / 零策略态）。 */
+/** 1v1 比例 2D 封闭拓扑图纯几何引擎（零 React / 零策略态）。 */
 import { formatMapTiles1, resolveDualDistance } from '../../domain/mapMetricFormat';
 import type { DistanceMetric, DistanceTier, MapPhysicalModel } from '../../domain/mapModelTypes';
 import {
+  createUvAdder,
+  DEFAULT_STANDARD_START_SUMMARY,
   detectLabelOverlaps,
   DIRECTIONS_4,
   makeTopoLabel,
+  polarPoint,
   resolveTopoLabelCollisions,
+  TOPO_HALF,
   TOPO_VIEWBOX_SIZE,
   type LabelOverlap,
   type TopoLabelBox,
   type TopoPoint,
 } from './mapTopologyShared';
 
-export { detectLabelOverlaps, TOPO_VIEWBOX_SIZE, type LabelOverlap, type TopoLabelBox, type TopoPoint };
+export { DEFAULT_STANDARD_START_SUMMARY, detectLabelOverlaps, TOPO_VIEWBOX_SIZE, type LabelOverlap, type TopoLabelBox, type TopoPoint };
 
-const HALF = TOPO_VIEWBOX_SIZE / 2;
 const U_X = Math.SQRT1_2;
 const U_Y = -Math.SQRT1_2;
-const V_X = Math.SQRT1_2;
-const V_Y = Math.SQRT1_2;
-export const DEFAULT_STANDARD_START_SUMMARY = '1 TC · 3 农 · 1 斥候';
+const addUV = createUvAdder(U_X, U_Y, Math.SQRT1_2, Math.SQRT1_2);
 
 export interface TopologyLayoutInput {
   readonly model: MapPhysicalModel;
@@ -55,18 +56,6 @@ export interface TopologyLayout {
   readonly labelBoxes: readonly TopoLabelBox[];
 }
 
-const addUV = (origin: TopoPoint, alongU: number, alongV: number): TopoPoint => ({
-  x: origin.x + U_X * alongU + V_X * alongV,
-  y: origin.y + U_Y * alongU + V_Y * alongV,
-});
-
-function polarPoint(origin: TopoPoint, dirX: number, dirY: number, angleDeg: number, radiusPx: number): TopoPoint {
-  const rad = (angleDeg * Math.PI) / 180;
-  const c = Math.cos(rad);
-  const s = Math.sin(rad);
-  return { x: origin.x + (dirX * c - dirY * s) * radiusPx, y: origin.y + (dirX * s + dirY * c) * radiusPx };
-}
-
 const readTiles = (metric: DistanceMetric, seed: DistanceTier, fallback: number) =>
   metric.status === 'known' ? { value: metric.range[seed], known: true } : { value: fallback, known: false };
 
@@ -76,7 +65,7 @@ export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayou
   const oppStartSummary = input.oppStartSummary ?? DEFAULT_STANDARD_START_SUMMARY;
   const pxPerTile = TOPO_VIEWBOX_SIZE / Math.max(1, model.topology.widthTiles);
   const wallThick = model.topology.wallThicknessTiles;
-  const center: TopoPoint = { x: HALF, y: HALF };
+  const center: TopoPoint = { x: TOPO_HALF, y: TOPO_HALF };
 
   const wallDual = resolveDualDistance(model.distances.ownGateToEnemyGateTiles);
   const wallDist = { value: wallDual.primaryRange?.[seed] ?? 38, known: wallDual.known };
@@ -94,23 +83,6 @@ export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayou
   const enemyTc = addUV(enemyGate, tcToWall.value * pxPerTile, 0);
   const enemyWallInner = addUV(enemyGate, -wallThick * pxPerTile, 0);
 
-  const enemyMainGold = polarPoint(enemyWallInner, U_X, U_Y, 20, (mainGold.value + wallThick) * pxPerTile);
-  const enemyBackGold = addUV(enemyTc, 8 * pxPerTile, 9 * pxPerTile);
-  const enemyMainStone = polarPoint(enemyWallInner, U_X, U_Y, -20, (mainStone.value + wallThick) * pxPerTile);
-  const enemySecondaryGold = addUV(enemyTc, 4 * pxPerTile, -11 * pxPerTile);
-  const ownMainGold = polarPoint(ownGate, -U_X, -U_Y, 20, mainGold.value * pxPerTile);
-  const ownMainStone = polarPoint(ownGate, -U_X, -U_Y, -20, mainStone.value * pxPerTile);
-  const ownSecondaryGold = addUV(ownTc, -4 * pxPerTile, 11 * pxPerTile);
-  const nearestRelic = polarPoint(ownGate, U_X, U_Y, -18, (relicNear.value + wallThick) * pxPerTile);
-
-  const relics: TopoPoint[] = [
-    nearestRelic,
-    addUV(center, -2 * pxPerTile, -11 * pxPerTile),
-    addUV(center, 1 * pxPerTile, 9 * pxPerTile),
-    addUV(ownGate, Math.min(relicMed.value, wallDist.value - 5) * pxPerTile, -14 * pxPerTile),
-    addUV(ownGate, Math.min(relicFar.value, wallDist.value - 3) * pxPerTile, 13 * pxPerTile),
-  ];
-
   const wallPoly = (gate: TopoPoint, sign: number): TopoPoint[] => [
     addUV(gate, sign * 16 * pxPerTile, -23 * pxPerTile),
     addUV(gate, 0, -11 * pxPerTile),
@@ -118,18 +90,9 @@ export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayou
     addUV(gate, 0, 11 * pxPerTile),
     addUV(gate, sign * 16 * pxPerTile, 23 * pxPerTile),
   ];
-  const ownWallPoints = wallPoly(ownGate, -1);
-  const enemyWallPoints = wallPoly(enemyGate, 1);
-
-  const ownFoodPoints = [addUV(ownTc, 5 * pxPerTile, -6 * pxPerTile), addUV(ownTc, -6 * pxPerTile, -4 * pxPerTile)];
-  const enemyFoodPoints = [addUV(enemyTc, -5 * pxPerTile, 6 * pxPerTile), addUV(enemyTc, 6 * pxPerTile, 4 * pxPerTile)];
-  const outerGoldPoints = [addUV(ownGate, 6 * pxPerTile, 18 * pxPerTile), addUV(enemyGate, -6 * pxPerTile, -18 * pxPerTile)];
-  const outerStonePoints = [addUV(ownGate, 4 * pxPerTile, -20 * pxPerTile), addUV(enemyGate, -4 * pxPerTile, 20 * pxPerTile)];
 
   const wallDistLabel = wallDual.known && wallDual.primaryRange
-    ? wallDual.mode === 'walkable'
-      ? `己门至敌墙可走 ${formatMapTiles1(wallDual.primaryRange[seed])} 格`
-      : `己门至敌墙/门 ${formatMapTiles1(wallDual.primaryRange[seed])} 格`
+    ? `${wallDual.mode === 'walkable' ? '己门至敌墙可走' : '己门至敌墙/门'} ${formatMapTiles1(wallDual.primaryRange[seed])} 格`
     : '己门至敌墙/门 待校准';
   const scaleBarTiles = model.topology.scriptWallRadiusTiles.value;
   const labelBoxes = resolveTopoLabelCollisions(
@@ -155,20 +118,26 @@ export function computeTopologyLayout(input: TopologyLayoutInput): TopologyLayou
     enemyTc,
     ownGate,
     enemyGate,
-    ownWallPoints,
-    enemyWallPoints,
-    ownMainGold,
-    ownMainStone,
-    ownSecondaryGold,
-    enemyMainGold,
-    enemyBackGold,
-    enemyMainStone,
-    enemySecondaryGold,
-    ownFoodPoints,
-    enemyFoodPoints,
-    outerGoldPoints,
-    outerStonePoints,
-    relics,
+    ownWallPoints: wallPoly(ownGate, -1),
+    enemyWallPoints: wallPoly(enemyGate, 1),
+    ownMainGold: polarPoint(ownGate, -U_X, -U_Y, 20, mainGold.value * pxPerTile),
+    ownMainStone: polarPoint(ownGate, -U_X, -U_Y, -20, mainStone.value * pxPerTile),
+    ownSecondaryGold: addUV(ownTc, -4 * pxPerTile, 11 * pxPerTile),
+    enemyMainGold: polarPoint(enemyWallInner, U_X, U_Y, 20, (mainGold.value + wallThick) * pxPerTile),
+    enemyBackGold: addUV(enemyTc, 8 * pxPerTile, 9 * pxPerTile),
+    enemyMainStone: polarPoint(enemyWallInner, U_X, U_Y, -20, (mainStone.value + wallThick) * pxPerTile),
+    enemySecondaryGold: addUV(enemyTc, 4 * pxPerTile, -11 * pxPerTile),
+    ownFoodPoints: [addUV(ownTc, 5 * pxPerTile, -6 * pxPerTile), addUV(ownTc, -6 * pxPerTile, -4 * pxPerTile)],
+    enemyFoodPoints: [addUV(enemyTc, -5 * pxPerTile, 6 * pxPerTile), addUV(enemyTc, 6 * pxPerTile, 4 * pxPerTile)],
+    outerGoldPoints: [addUV(ownGate, 6 * pxPerTile, 18 * pxPerTile), addUV(enemyGate, -6 * pxPerTile, -18 * pxPerTile)],
+    outerStonePoints: [addUV(ownGate, 4 * pxPerTile, -20 * pxPerTile), addUV(enemyGate, -4 * pxPerTile, 20 * pxPerTile)],
+    relics: [
+      polarPoint(ownGate, U_X, U_Y, -18, (relicNear.value + wallThick) * pxPerTile),
+      addUV(center, -2 * pxPerTile, -11 * pxPerTile),
+      addUV(center, 1 * pxPerTile, 9 * pxPerTile),
+      addUV(ownGate, Math.min(relicMed.value, wallDist.value - 5) * pxPerTile, -14 * pxPerTile),
+      addUV(ownGate, Math.min(relicFar.value, wallDist.value - 3) * pxPerTile, 13 * pxPerTile),
+    ],
     labelBoxes,
   };
 }

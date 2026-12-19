@@ -1,4 +1,4 @@
-import { civByEn, type Core } from '../../../data';
+import type { Core } from '../../../data';
 import { ECO } from '../../../data/eco';
 import {
   DEFAULT_PAYOFF,
@@ -11,6 +11,7 @@ import { freeProductionTechs } from '../../../domain/production';
 import { AGE_ZH } from '../../../domain/ratings';
 import { listedGroupCount, techEffectEntries } from '../../../domain/techDetailView';
 import type { Tech, Trees } from '../../../domain/types';
+import { parsePreviewAge, resolvePreviewCiv } from '../../../shared/utils/entityPreviewShared';
 
 export const SPIES_TECH_ID = 408;
 
@@ -67,170 +68,66 @@ export function evaluateTechPreviewTools(input: {
 }): TechPreviewToolsResult {
   const { tech, core, trees, treesError, pickedCiv, pickedAge, checkedPrereqs } = input;
   const entries = techEffectEntries(tech, core.units, core.buildings);
-  const affectedGroupCount =
-    entries.length > 0 ? listedGroupCount(entries, core.units, core.unitById, core.fam) : 0;
+  const affectedGroupCount = entries.length > 0 ? listedGroupCount(entries, core.units, core.unitById, core.fam) : 0;
   const affectsHref = affectedGroupCount > 0 ? `/tech/${tech.id}?tab=affects` : null;
-
-  const specialPriceNote =
-    tech.id === SPIES_TECH_ID ? '间谍费用随敌方村民数变化。目录只列基础值，实际总价待核。' : null;
+  const specialPriceNote = tech.id === SPIES_TECH_ID ? '间谍费用随敌方村民数变化。目录只列基础值，实际总价待核。' : null;
+  const baseResult = (payoff: TechPayoffToolState): TechPreviewToolsResult => ({
+    specialPriceNote, affectedGroupCount, affectsHref, payoff,
+  });
 
   const isGenericPayoff = PAYOFF_TARGETS.some((id) => id === tech.id);
   const isCivPayoff = isPayoffCivTechId(tech.id);
-
   if (!isGenericPayoff && !isCivPayoff) {
-    return {
-      specialPriceNote,
-      affectedGroupCount,
-      affectsHref,
-      payoff: {
-        supported: false,
-        civLocked: false,
-        civBadge: '',
-        effectiveCiv: '',
-        isTrialCiv: false,
-        effectiveAge: tech.age,
-        summary: '',
-        prereqs: [],
-        ready: false,
-        href: null,
-        note: '这项科技不适用经济科技收益。',
-      },
-    };
+    return baseResult({
+      supported: false, civLocked: false, civBadge: '', effectiveCiv: '', isTrialCiv: false,
+      effectiveAge: tech.age, summary: '', prereqs: [], ready: false, href: null, note: '这项科技不适用经济科技收益。',
+    });
   }
 
   const civEcoRec = ECO.civEcoTechs?.[String(tech.id)];
-  const exclusiveCiv = isCivPayoff && civEcoRec ? civEcoRec.civ : tech.civs.length === 1 ? (tech.civs[0] ?? '') : '';
-  const civLocked = Boolean(exclusiveCiv);
-  const isTrialCiv = !exclusiveCiv && !pickedCiv;
-  const effectiveCiv = exclusiveCiv || pickedCiv || 'Byzantines';
-  const civZh = civByEn(effectiveCiv)?.zh ?? effectiveCiv;
-  const civBadge = exclusiveCiv ? `${civZh} · 专属` : '';
+  const { effectiveCiv, civLocked, civZh, civBadge, isTrialCiv } = resolvePreviewCiv(tech.civs, {
+    pickedCiv,
+    exclusiveOverride: isCivPayoff && civEcoRec ? civEcoRec.civ : undefined,
+    fallbackTrialCiv: 'Byzantines',
+  });
   const civPrefix = isTrialCiv ? `以${civZh}试算` : civZh;
-
-  const defaultAge = (isCivPayoff && civEcoRec ? civEcoRec.age : tech.age) || 2;
-  const parsedAge = /^[1-4]$/.test(pickedAge) ? Number(pickedAge) : null;
-  const effectiveAge = parsedAge ?? defaultAge;
+  const effectiveAge = parsePreviewAge(pickedAge) ?? ((isCivPayoff && civEcoRec ? civEcoRec.age : tech.age) || 2);
   const ageZh = AGE_ZH[effectiveAge] ?? String(effectiveAge);
+  const pendingSummary = `${civPrefix} · ${ageZh} · 待核对${tech.zh}`;
+  const doneSummary = `${civPrefix} · ${ageZh} · ${tech.zh}`;
 
-  if (treesError) {
-    return {
-      specialPriceNote,
-      affectedGroupCount,
-      affectsHref,
-      payoff: {
-        supported: true,
-        civLocked,
-        civBadge,
-        effectiveCiv,
-        isTrialCiv,
-        effectiveAge,
-        summary: `${civPrefix} · ${ageZh} · 待核对${tech.zh}`,
-        prereqs: [],
-        ready: false,
-        href: null,
-        note: '暂时无法核对工具条件。',
-      },
-    };
-  }
+  const makePayoff = (
+    note: string,
+    opts?: { summary?: string; prereqs?: readonly TechPrereqItem[]; ready?: boolean; href?: string | null },
+  ): TechPreviewToolsResult =>
+    baseResult({
+      supported: true, civLocked, civBadge, effectiveCiv, isTrialCiv, effectiveAge,
+      summary: opts?.summary ?? pendingSummary,
+      prereqs: opts?.prereqs ?? [],
+      ready: Boolean(opts?.ready),
+      href: opts?.href ?? null,
+      note,
+    });
 
-  if (!trees) {
-    return {
-      specialPriceNote,
-      affectedGroupCount,
-      affectsHref,
-      payoff: {
-        supported: true,
-        civLocked,
-        civBadge,
-        effectiveCiv,
-        isTrialCiv,
-        effectiveAge,
-        summary: `${civPrefix} · ${ageZh} · 待核对${tech.zh}`,
-        prereqs: [],
-        ready: false,
-        href: null,
-        note: '正在核对研究条件…',
-      },
-    };
-  }
+  if (treesError) return makePayoff('暂时无法核对工具条件。');
+  if (!trees) return makePayoff('正在核对研究条件…');
 
   const ctx = { core, trees };
-  const avail = payoffAvailable(ctx, { civ: effectiveCiv, age: effectiveAge });
-  const allowedIds = new Set(avail.map((item) => item.id));
+  const allowedIds = new Set(payoffAvailable(ctx, { civ: effectiveCiv, age: effectiveAge }).map((i) => i.id));
   const freeSet = new Set([...freeProductionTechs(ctx, { civ: effectiveCiv, age: effectiveAge })].filter((id) => allowedIds.has(id)));
 
-  if (!allowedIds.has(tech.id)) {
-    return {
-      specialPriceNote,
-      affectedGroupCount,
-      affectsHref,
-      payoff: {
-        supported: true,
-        civLocked,
-        civBadge,
-        effectiveCiv,
-        isTrialCiv,
-        effectiveAge,
-        summary: `${civPrefix} · ${ageZh} · 待核对${tech.zh}`,
-        prereqs: [],
-        ready: false,
-        href: null,
-        note: '当前条件不可研究，请改选文明或时代。',
-      },
-    };
-  }
+  if (!allowedIds.has(tech.id)) return makePayoff('当前条件不可研究，请改选文明或时代。');
+  if (freeSet.has(tech.id)) return makePayoff('该文明免费获得这项科技，无需计算回本。', { summary: doneSummary });
 
-  if (freeSet.has(tech.id)) {
-    return {
-      specialPriceNote,
-      affectedGroupCount,
-      affectsHref,
-      payoff: {
-        supported: true,
-        civLocked,
-        civBadge,
-        effectiveCiv,
-        isTrialCiv,
-        effectiveAge,
-        summary: `${civPrefix} · ${ageZh} · ${tech.zh}`,
-        prereqs: [],
-        ready: false,
-        href: null,
-        note: '该文明免费获得这项科技，无需计算回本。',
-      },
-    };
-  }
-
-  const prereqChain = collectPrereqChain(tech, core.techById);
-  const prereqs: TechPrereqItem[] = prereqChain.map((item) => ({
+  const prereqs: TechPrereqItem[] = collectPrereqChain(tech, core.techById).map((item) => ({
     id: item.id,
     zh: item.zh,
     checked: freeSet.has(item.id) || checkedPrereqs.has(item.id),
     isFree: freeSet.has(item.id),
   }));
-
-  const missingManual = prereqs.filter((item) => !item.isFree && !item.checked);
   const knownManual = prereqs.filter((item) => !item.isFree && item.checked).map((item) => item.id);
-
-  if (missingManual.length > 0) {
-    return {
-      specialPriceNote,
-      affectedGroupCount,
-      affectsHref,
-      payoff: {
-        supported: true,
-        civLocked,
-        civBadge,
-        effectiveCiv,
-        isTrialCiv,
-        effectiveAge,
-        summary: `${civPrefix} · ${ageZh} · 待核对${tech.zh}`,
-        prereqs,
-        ready: false,
-        href: null,
-        note: '请先确认已研究前置科技。',
-      },
-    };
+  if (prereqs.some((item) => !item.isFree && !item.checked)) {
+    return makePayoff('请先确认已研究前置科技。', { prereqs });
   }
 
   const evalRes = calculateEcoPayoff(ctx, {
@@ -241,94 +138,16 @@ export function evaluateTechPreviewTools(input: {
     known: knownManual,
   });
 
-  if (evalRes.state === 'free') {
-    return {
-      specialPriceNote,
-      affectedGroupCount,
-      affectsHref,
-      payoff: {
-        supported: true,
-        civLocked,
-        civBadge,
-        effectiveCiv,
-        isTrialCiv,
-        effectiveAge,
-        summary: `${civPrefix} · ${ageZh} · ${tech.zh}`,
-        prereqs,
-        ready: false,
-        href: null,
-        note: '该文明免费获得这项科技，无需计算回本。',
-      },
-    };
-  }
+  if (evalRes.state === 'free') return makePayoff('该文明免费获得这项科技，无需计算回本。', { summary: doneSummary, prereqs });
+  if (evalRes.state === 'already') return makePayoff('已获得这项科技。', { summary: doneSummary, prereqs });
+  if (evalRes.state !== 'ready') return makePayoff(evalRes.errors[0] ?? '当前条件不可研究，请改选文明或时代。', { prereqs });
 
-  if (evalRes.state === 'already') {
-    return {
-      specialPriceNote,
-      affectedGroupCount,
-      affectsHref,
-      payoff: {
-        supported: true,
-        civLocked,
-        civBadge,
-        effectiveCiv,
-        isTrialCiv,
-        effectiveAge,
-        summary: `${civPrefix} · ${ageZh} · ${tech.zh}`,
-        prereqs,
-        ready: false,
-        href: null,
-        note: '已获得这项科技。',
-      },
-    };
-  }
-
-  if (evalRes.state !== 'ready') {
-    return {
-      specialPriceNote,
-      affectedGroupCount,
-      affectsHref,
-      payoff: {
-        supported: true,
-        civLocked,
-        civBadge,
-        effectiveCiv,
-        isTrialCiv,
-        effectiveAge,
-        summary: `${civPrefix} · ${ageZh} · 待核对${tech.zh}`,
-        prereqs,
-        ready: false,
-        href: null,
-        note: evalRes.errors[0] ?? '当前条件不可研究，请改选文明或时代。',
-      },
-    };
-  }
-
-  const hrefParams = new URLSearchParams({
-    civ: effectiveCiv,
-    target: String(tech.id),
-    age: String(effectiveAge),
+  const hrefParams = new URLSearchParams({ civ: effectiveCiv, target: String(tech.id), age: String(effectiveAge) });
+  if (knownManual.length > 0) hrefParams.set('known', knownManual.join(','));
+  return makePayoff('', {
+    summary: `${civPrefix} · ${ageZh} · 待研究${tech.zh}`,
+    prereqs,
+    ready: true,
+    href: `/eco-payoff?${hrefParams.toString()}`,
   });
-  if (knownManual.length > 0) {
-    hrefParams.set('known', knownManual.join(','));
-  }
-
-  return {
-    specialPriceNote,
-    affectedGroupCount,
-    affectsHref,
-    payoff: {
-      supported: true,
-      civLocked,
-      civBadge,
-      effectiveCiv,
-      isTrialCiv,
-      effectiveAge,
-      summary: `${civPrefix} · ${ageZh} · 待研究${tech.zh}`,
-      prereqs,
-      ready: true,
-      href: `/eco-payoff?${hrefParams.toString()}`,
-      note: '',
-    },
-  };
 }
