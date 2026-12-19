@@ -1,7 +1,7 @@
 /* 单位 PK 2D 回放防垂直跳动稳定布局；选择器严格限定 #duel.pane 且不使用相邻组合符，字号恒 >= 12px。 */
 /* —— 回放主网格：桌面左战场左控制、右战损；右栏超高由控制行余量吸收 —— */
 #duel.pane .battle-replay:not(.br-fallback) {
-  scroll-margin-top: 68px; display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+  scroll-margin-top: calc(var(--nav-h) + var(--space-2)); display: grid; grid-template-columns: minmax(0, 1fr) 320px;
   grid-template-areas: 'head head'
     'stage sides'
     'playback sides'
@@ -224,6 +224,14 @@
 }
 @media (max-width: 375px) {
   #duel.pane .battle-replay:not(.br-fallback) .br-marker { padding: 4px 3px; }
+}
+/* —— 1v1 矮屏固定紧凑间距：只收边距，不改画布、时间槽、节点或点击区 —— */
+@media (max-width: 720px) and (max-height: 655px) {
+  #duel.pane .battle-replay:not(.br-fallback).is-one { row-gap: 2px; padding-top: 4px; }
+  #duel.pane .battle-replay:not(.br-fallback).is-one .br-head { gap: 2px; }
+  #duel.pane .battle-replay:not(.br-fallback).is-one .br-sides,
+  #duel.pane .battle-replay:not(.br-fallback).is-one .br-sides.ds-grid-2 { gap: 2px; }
+  #duel.pane .battle-replay:not(.br-fallback).is-one .br-side-card { padding-block: 2px; }
 }
 @media (max-width: 600px), (min-width: 961px) and (max-width: 1110px) {
   #duel.pane .battle-replay:not(.br-fallback) .br-current-node.has-event-reserve { min-height: 2.5em; }

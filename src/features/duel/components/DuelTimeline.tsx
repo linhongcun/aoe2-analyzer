@@ -2,6 +2,7 @@ import { MAX_TIMELINE_HITS, sampleContactHitTimes } from '../../../domain/battle
 import type { DuelResult, GroupOutcome, OneVOneResult } from '../../../domain/duel';
 import type { Sim2dSide, Sim2dStatus } from '../../../domain/sim2d/types';
 import type { Resolved } from '../logic/duelSide';
+import type { ReplaySeekHandler } from '../logic/replayReview';
 import { formatHp } from '../../../domain/hpFormat';
 import { formatGameSeconds } from '../logic/duelTime';
 import type { Sim2dGroupTimelineSeries } from '../logic/sim2dAdapter';
@@ -37,7 +38,7 @@ export function OneTimeline({
   B: Resolved;
   result?: DuelResult | OneVOneResult;
   sim2d?: Sim2dOneTimelineData;
-  onSeekTime?: (t: number) => void;
+  onSeekTime?: ReplaySeekHandler;
 }) {
   if (sim2d) {
     const T = Math.max(sim2d.duration, 0.01);
@@ -65,7 +66,7 @@ export function OneTimeline({
           data-t={`duel-hit-point-${directionKey}-${side}-${index}`}
           style={{ left: `${4 + (t / T) * 92}%` }}
           aria-label={`跳到 ${formatGameSeconds(t)} 秒，${side.toUpperCase()} 打 ${target} 第 ${index + 1} 次命中${sameTimeOther ? `（同刻 ${target} 也命中）` : ''}`}
-          onClick={() => onSeekTime?.(t)}
+          onClick={(event) => onSeekTime?.(t, { review: true, fromKeyboard: event.detail === 0 })}
         />
       );
     };
@@ -128,7 +129,7 @@ export function OneTimeline({
             <ol className="duel-hit-list">
               {denseHits.map((hit) => (
                 <li key={`${hit.side}-${hit.index}`}>
-                  <button type="button" disabled={!onSeekTime} onClick={() => onSeekTime?.(hit.t)}>
+                  <button type="button" disabled={!onSeekTime} onClick={(event) => onSeekTime?.(hit.t, { review: true, fromKeyboard: event.detail === 0 })}>
                     <span className="num nw">{formatGameSeconds(hit.t)} 秒</span> · {hit.side.toUpperCase()} 打 {hit.side === 'a' ? 'B' : 'A'} 第{' '}
                     {hit.index + 1} 次
                   </button>

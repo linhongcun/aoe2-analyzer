@@ -1,10 +1,11 @@
 /** 2D 战场回放总控组件（渲染期派生播放头重置、超限/静态降级卡、复试与多局均值条）。 */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { formatGameSeconds } from '../logic/duelTime';
+import { reviewBattleReplaySection, type ReplaySeekHandler } from '../logic/replayReview';
 import type { Sim2dFallbackNotice } from '../logic/sim2dAdapter';
 import { findSim2dFrameIndex, getSim2dFrameMetrics, type Sim2dReplayKind, type Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { BattleReplayControls } from './BattleReplayControls';
@@ -50,7 +51,7 @@ interface StageProps {
   readonly onRetrySeed?: () => void;
   readonly onResetSeed?: () => void;
   readonly batch?: UseSim2dBatchController;
-  readonly onSeekReady?: (seek: ((t: number) => void) | undefined) => void;
+  readonly onSeekReady?: (seek: ReplaySeekHandler | undefined) => void;
 }
 
 export type BattleReplayProps =
@@ -72,6 +73,9 @@ function BattleReplay2DStage({
   const [speed, setSpeed] = useState(1);
   const [showBuildingRanges, setShowBuildingRanges] = useState(true);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [reviewSeq, setReviewSeq] = useState(0);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const pendingReviewRef = useRef<{ sig: string; fromKeyboard: boolean } | null>(null);
 
   const activePlayback = playback.sig === activeSig ? playback : { sig: activeSig, time: 0, playing: false };
   const duration = vm.summary.duration;
@@ -97,9 +101,27 @@ function BattleReplay2DStage({
 
   const metrics = getSim2dFrameMetrics(vm, findSim2dFrameIndex(vm.replay.times, clampedTime));
   const isDeterministic = vm.summary.stochasticRolls === 0 || (batch?.state.status === 'done' && batch.state.batch.deterministic);
-  const seekTo = useCallback((nextT: number) => setPlayback({ sig: activeSig, time: Math.max(0, Math.min(duration, nextT)), playing: false }), [activeSig, duration]);
+  const seekTo = useCallback<ReplaySeekHandler>((nextT, options) => {
+    setPlayback({ sig: activeSig, time: Math.max(0, Math.min(duration, nextT)), playing: false });
+    if (options?.review) {
+      pendingReviewRef.current = { sig: activeSig, fromKeyboard: options.fromKeyboard === true };
+      setReviewSeq((seq) => seq + 1);
+    }
+  }, [activeSig, duration]);
 
   useEffect(() => { onSeekReady?.(seekTo); return () => onSeekReady?.(undefined); }, [onSeekReady, seekTo]);
+
+  useEffect(() => {
+    if (!reviewSeq) return;
+    const request = pendingReviewRef.current;
+    if (!request) return;
+    if (request.sig !== activeSig) { pendingReviewRef.current = null; return; }
+    pendingReviewRef.current = null;
+    const frameId = requestAnimationFrame(() => {
+      if (sectionRef.current) reviewBattleReplaySection(sectionRef.current, request.fromKeyboard);
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [reviewSeq, activeSig]);
 
   const togglePlay = () => setPlayback((prev) => {
     const curTime = prev.sig === activeSig ? prev.time : 0;
@@ -108,7 +130,10 @@ function BattleReplay2DStage({
   });
 
   return (
-    <section className={`battle-replay ds-card${detailsOpen ? ' is-details-open' : ''}`} aria-label="2D 战场回放" data-t="battle-replay">
+    <section
+      ref={sectionRef} tabIndex={-1} className={`battle-replay ds-card${vm.kind === 'one' ? ' is-one' : ''}${detailsOpen ? ' is-details-open' : ''}`}
+      aria-label="2D 战场回放" data-t="battle-replay"
+    >
       <div className="br-head ds-row-wrap-between">
         <div className="br-head-left ds-row-wrap">
           <h3 className="duel-replay-title">2D 战场回放</h3>

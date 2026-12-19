@@ -171,7 +171,7 @@ export function BattleReplayControls({
       )}
 
       <div className="br-scrubber">
-        <input className="br-range" type="range" min={0} max={duration} step="any" value={time} disabled={disabled} aria-label="回放时间进度" aria-valuetext={`${formatGameSeconds(time)} 秒，${phaseLabel}`} onKeyDown={onRangeKeyDown} onChange={(e) => onSeek(Number(e.target.value))} />
+        <input className="br-range" data-t="replay-range" type="range" min={0} max={duration} step="any" value={time} disabled={disabled} aria-label="回放时间进度" aria-valuetext={`${formatGameSeconds(time)} 秒，${phaseLabel}`} onKeyDown={onRangeKeyDown} onChange={(e) => onSeek(Number(e.target.value))} />
         <div className="br-ticks" aria-hidden="true">
           {markers.map((marker, idx) => <span key={marker.id} className={`br-tick${idx === activeMarkerIndex ? ' is-active' : ''}`} style={{ left: `${duration > 0 ? Math.max(0, Math.min(100, (marker.t / duration) * 100)) : 0}%` }} />)}
         </div>
