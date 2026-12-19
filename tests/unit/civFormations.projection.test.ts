@@ -72,6 +72,15 @@ describe('Civ formations runtime projection invariants (all 56 civs / 325 routes
           expect(href, tag).not.toContain('1260');
         }
 
+        // Enforce exact entity projection completeness against route declaration (never silently skip missing entities)
+        expect(view.coreUnits.map((item) => item.id), `${tag} coreUnits`).toEqual(view.route.units.core);
+        expect(view.choiceGroups.map((group) => group.map((item) => item.id)), `${tag} choiceGroups`).toEqual(view.route.units.choices ?? []);
+        const expectedSupports: [string, number][] = [
+          ...(view.route.buildings ?? []).map((id): [string, number] => ['building', id]),
+          ...(view.route.techs ?? []).map((id): [string, number] => ['tech', id]),
+        ];
+        expect(view.supportEntities.map((item) => [item.kind, item.id]), `${tag} supportEntities`).toEqual(expectedSupports);
+
         for (const entity of [...view.coreUnits, ...view.choiceGroups.flat(), ...view.supportEntities]) {
           expect(entity.zh.length, `${tag} entity ${entity.id} zh`).toBeGreaterThan(0);
           expect(entity.href.endsWith(`?civ=${entry.civ}`), `${tag} entity ${entity.id} href`).toBe(true);
@@ -92,6 +101,13 @@ describe('Civ formations runtime projection invariants (all 56 civs / 325 routes
           expect(decoded.errors, tag).toEqual([]);
           expect(resolveMixedSide(simCtx, CORE, decoded.input.a, 'a').errors, tag).toEqual([]);
           expect(resolveMixedSide(simCtx, CORE, decoded.input.b, 'b').errors, tag).toEqual([]);
+          const expectedPreset = new Set<number>();
+          for (const row of decoded.input.a.rows) {
+            for (const tid of presetUpTo(simTechs(simCtx, CORE.unitById[Number(row.uid)]!, entry.civ), view.route.age, entry.civ)) {
+              expectedPreset.add(tid);
+            }
+          }
+          expect(decoded.input.a.techs, `${tag} mixed duel preset techs`).toEqual([...expectedPreset].sort((x, y) => x - y).map(String));
           if (lineup.includes(TREBUCHET_ID)) {
             expect(decoded.input.a.rows.map((r) => Number(r.uid)), `${tag} trebuchet excluded from duel`).not.toContain(TREBUCHET_ID);
           }
@@ -247,21 +263,59 @@ describe('Representative civ domain & projection regressions', () => {
     const magLow = await projectFormationBundle('Magyars', requireRoute('Magyars', 'magyars-huszar-trash-zero-gold'), catalog, { pick: '359.871' });
     expect(decodeMixed(magLow!.view).a.rows.map((r) => r.uid)).toEqual(['359', '871']);
 
-    // Unique-tech preselection & exclusion boundaries across Bengalis / Burmese / Dravidians / Huns / Saxons / Shu
-    const boundaries = [
-      { civ: 'Bengalis', id: 'bengalis-elephant-elephant-archer', include: ['833'], exclude: ['834'] },
-      { civ: 'Burmese', id: 'burmese-champion-skirmisher', include: [], exclude: ['627'] },
-      { civ: 'Dravidians', id: 'dravidians-halberdier-elephant-archer', include: ['832'], exclude: [] },
-      { civ: 'Huns', id: 'huns-hussar-hca', include: [], exclude: ['483'] },
-      { civ: 'Saxons', id: 'saxons-arbalester-guard', include: [], exclude: ['1464'] },
-      { civ: 'Shu', id: 'shu-arbalester-anti-cavalry', include: [], exclude: ['1070'] },
-    ] as const;
+    // Bulgarians Bagains (686) combat inclusion & melee-armor counterfactual (+5 ma on 473)
+    const [bagainsView] = await projectFormationRoutes('Bulgarians', [requireRoute('Bulgarians', 'bulgarians-bagains-ths-siege')], catalog);
+    const bagainsInput = decodeMixed(bagainsView!);
+    expect(bagainsInput.a.techs).toContain('686');
+    const bagainsWith = resolveMixedSide(simCtx, CORE, bagainsInput.a, 'a');
+    const bagainsWithout = resolveMixedSide(simCtx, CORE, { ...bagainsInput.a, techs: bagainsInput.a.techs.filter((id) => id !== '686') }, 'a');
+    expect([bagainsWith.rows[0]?.resolved?.S.ma, bagainsWithout.rows[0]?.resolved?.S.ma]).toEqual([9, 4]);
+
+    // Combat & production unique-tech inclusion/exclusion boundaries across all audited civs
+    interface TechBoundary {
+      readonly civ: string;
+      readonly id: string;
+      readonly pick?: string;
+      readonly include?: readonly string[];
+      readonly exclude?: readonly string[];
+      readonly prodTechs?: readonly number[];
+      readonly prodExclude?: readonly number[];
+    }
+    const boundaries: readonly TechBoundary[] = [
+      { civ: 'Armenians', id: 'armenians-composite-bowman-infantry', exclude: ['921'] },
+      { civ: 'Armenians', id: 'armenians-composite-bowman-infantry', pick: '567', include: ['921'] },
+      { civ: 'Bengalis', id: 'bengalis-elephant-elephant-archer', include: ['833'], exclude: ['834'], prodExclude: [833, 834] },
+      { civ: 'Berbers', id: 'berbers-camel-genitour-zero-castle', exclude: ['579'] },
+      { civ: 'Bulgarians', id: 'bulgarians-bagains-ths-siege', include: ['686'] },
+      { civ: 'Burgundians', id: 'burgundians-flemish-militia-handcannon', prodTechs: [47], prodExclude: [755] },
+      { civ: 'Burmese', id: 'burmese-champion-skirmisher', exclude: ['627'], prodExclude: [627] },
+      { civ: 'Dravidians', id: 'dravidians-halberdier-elephant-archer', include: ['832'] },
+      { civ: 'Goths', id: 'goths-huskarl-halberdier', exclude: ['16'], prodTechs: [16] },
+      { civ: 'Hindustanis', id: 'hindustani-ghulam-escort', include: ['507'], prodTechs: [47] },
+      { civ: 'Huns', id: 'huns-hussar-hca', exclude: ['483'], prodExclude: [483] },
+      { civ: 'Italians', id: 'italians-pirotechnia-hc-hussar-bbc', prodTechs: [47], prodExclude: [902] },
+      { civ: 'Khitans', id: 'khitans-liaodao-rocket-cart', include: ['377'] },
+      { civ: 'Mapuche', id: 'mapuche-imperial-bolas-hold', exclude: ['93', '1379', '1380'] },
+      { civ: 'Portuguese', id: 'portuguese-cavalier-gunpowder-bbc', exclude: ['573', '1003'], prodTechs: [47], prodExclude: [1003] },
+      { civ: 'Romans', id: 'romans-halberdier-heavy-scorpion', exclude: ['884'], prodExclude: [884] },
+      { civ: 'Romans', id: 'romans-legionary-centurion-push', include: ['884'], prodExclude: [884] },
+      { civ: 'Saxons', id: 'saxons-arbalester-guard', exclude: ['1464'], prodExclude: [1464] },
+      { civ: 'Shu', id: 'shu-crossbow-arbalester', exclude: ['1069', '1070'] },
+      { civ: 'Shu', id: 'shu-arbalester-anti-cavalry', exclude: ['1070'], prodExclude: [1070] },
+      { civ: 'Varangians', id: 'varangians-gothikon-vg-skirmisher', exclude: ['1474'] },
+    ];
     for (const item of boundaries) {
-      const [view] = await projectFormationRoutes(item.civ, [requireRoute(item.civ, item.id)], catalog);
+      const route = requireRoute(item.civ, item.id);
+      const view = item.pick
+        ? await projectFormationRoute(item.civ, route, catalog, { pick: item.pick })
+        : (await projectFormationRoutes(item.civ, [route], catalog))[0];
+      expect(view, `${item.civ}/${item.id}`).toBeDefined();
       const duelTechs = decodeMixed(view!).a.techs;
-      for (const tid of item.include) expect(duelTechs, `${item.civ}/${item.id} includes ${tid}`).toContain(tid);
-      for (const tid of item.exclude) expect(duelTechs, `${item.civ}/${item.id} excludes ${tid}`).not.toContain(tid);
-      expect(decodeProd(view!).techs, `${item.civ}/${item.id} empty prod techs`).toEqual([]);
+      for (const tid of item.include ?? []) expect(duelTechs, `${item.civ}/${item.id} includes ${tid}`).toContain(tid);
+      for (const tid of item.exclude ?? []) expect(duelTechs, `${item.civ}/${item.id} excludes ${tid}`).not.toContain(tid);
+      const prodTechs = decodeProd(view!).techs;
+      expect(prodTechs, `${item.civ}/${item.id} prod techs`).toEqual(item.prodTechs ?? []);
+      for (const tid of item.prodExclude ?? []) expect(prodTechs, `${item.civ}/${item.id} prod excludes ${tid}`).not.toContain(tid);
     }
   });
 });

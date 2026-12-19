@@ -89,8 +89,35 @@ export async function expectSingleSideMixDuelHref(
   return { href: href!, params };
 }
 
+/** 若当前路线处于付费解锁门控态，先断言阻断，再点选「假设已研究{科技名}」开关解锁。 */
+export async function ensureBatchUnlocked(page: Page): Promise<boolean> {
+  await page
+    .waitForFunction(
+      () => {
+        const pendingSwitch = document.querySelector('[data-testid^="fm-assume-unlock-"][aria-checked="false"]');
+        const production = document.querySelector('#fm-production-confirm');
+        return Boolean(pendingSwitch) || (production instanceof HTMLButtonElement && !production.disabled);
+      },
+      undefined,
+      { timeout: 15_000 },
+    )
+    .catch(() => undefined);
+  const pending = page.locator('[data-testid^="fm-assume-unlock-"][aria-checked="false"]');
+  const count = await pending.count();
+  if (count === 0) return false;
+  await expect(page.getByTestId('fm-unlock-required-note')).toBeVisible();
+  await expect(page.locator('#fm-production-confirm')).toBeDisabled();
+  await expect(page.locator('#fm-duel')).toBeDisabled();
+  for (let i = 0; i < count; i += 1) {
+    await page.locator('[data-testid^="fm-assume-unlock-"][aria-checked="false"]').first().click();
+  }
+  await expect(page.locator('#fm-production-confirm')).toBeEnabled({ timeout: 15_000 });
+  return true;
+}
+
 /** 读取已就绪的持续生产链接，或经「确认生产建筑」弹层确认并跳转到持续生产页。 */
 export async function readConfirmedProductionHref(page: Page): Promise<string> {
+  await ensureBatchUnlocked(page);
   const btn = page.locator('#fm-production-confirm');
   await expect(btn).toBeVisible({ timeout: 15_000 });
   await expect(btn).toBeEnabled();

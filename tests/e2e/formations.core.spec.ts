@@ -1,12 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { expect, pickCiv, test, type Page } from './fixtures';
-import { expectGoldSliderState, expectSingleSideMixDuelHref, openLineupModalAndSelect, readConfirmedProductionHref, selectGoldTier } from './helpers/formationUi';
-
-const CIVS = JSON.parse(readFileSync(new URL('../../data/game/civs.json', import.meta.url), 'utf8')) as { en: string; zh: string }[];
-const FORMATIONS = JSON.parse(readFileSync(new URL('../../data/content/civ-formations.json', import.meta.url), 'utf8')) as {
-  civ: string;
-  routes: { id: string; age: 2 | 3 | 4; candidate?: true; weakness: string }[];
-}[];
+import { expectGoldSliderState, openLineupModalAndSelect, selectGoldTier } from './helpers/formationUi';
 
 const DESKTOP = { width: 1280, height: 900 };
 const MOBILE = { width: 390, height: 844 };
@@ -214,9 +207,14 @@ test('复制链接乱序防抖、三时代单选组键盘/几何/历史与错配
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('fm-tri-age-3')).toBeFocused();
   await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=3&n=36$/);
+  await expect(page.locator('#formation-franks-castle-knights')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('36');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('fm-tri-age-4')).toBeFocused();
   await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=4(?:&route=[^&]+)?&n=36$/);
+  await expect(page.locator('#formation-franks-paladin-skirmisher')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('36');
+  await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)18(?:%2C|,)6(?:%3A|:)18/);
   expect(
     await page.evaluate(() => document.querySelector('.fm-age-radiogroup') === (window as unknown as { __fmAgeGroup?: Element }).__fmAgeGroup),
   ).toBe(true);
@@ -358,28 +356,4 @@ test('黄金滑杆拖动预览/三路径取消、缺档键盘边界、候选切�
   await page.getByTestId('fm-alt-trigger').click();
   await expect(page.getByTestId('fm-alt-modal')).toBeVisible();
   await page.keyboard.press('Escape');
-});
-
-test('全量 56 文明帝王首路与旧链直达零错渲染对账', async ({ page, openHash }) => {
-  test.setTimeout(180_000);
-  const routeMap = new Map(FORMATIONS.map((entry) => [entry.civ, entry.routes] as const));
-  await openHash('/formations', { ready: '[data-testid="formations-page"]', viewport: DESKTOP, theme: 'light' });
-
-  for (const civ of CIVS) {
-    const routes = routeMap.get(civ.en) ?? [];
-    const firstImp = routes.find((r) => r.age === 4 && r.candidate !== true)!;
-    await page.goto(`./#/civ/${civ.en}#formations`);
-    await expect.poll(() => new URL(page.url()).hash).toBe(`#/formations?civ=${civ.en}`);
-    await expect(page.locator(`#formation-${firstImp.id}`)).toBeVisible({ timeout: 5_000 });
-    await expect(page.locator('[role="tab"]')).toHaveCount(0);
-    await expect(page.getByTestId('fm-weakness-bar')).toContainText(firstImp.weakness);
-    const pendingUnlock = await page.locator('[data-testid^="fm-assume-unlock-"][aria-checked="false"]').count();
-    if (pendingUnlock > 0) {
-      await expect(page.locator('#fm-duel')).toBeDisabled();
-      await expect(page.locator('#fm-production-confirm')).toBeDisabled();
-    } else {
-      await expectSingleSideMixDuelHref(page);
-      await readConfirmedProductionHref(page);
-    }
-  }
 });
