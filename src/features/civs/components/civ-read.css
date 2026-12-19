@@ -50,7 +50,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2) 6px;
   margin: 0 0 var(--space-4);
 }
 .civ-read .civ-section-head > h2, .civ-read .ds-main > section > h2, .civ-read .civ-more > h2 {
@@ -196,47 +196,83 @@
 .civ-read nav.civ-chapters :is(a, button):hover { background: var(--color-surface-2); color: var(--color-text); }
 .civ-read nav.civ-chapters :is(a, button)[aria-current='location'] { background: var(--color-accent); color: var(--color-on-accent); font-weight: 750; }
 
-/* 文明加成网格、团队卡与内联说明 */
+/* 文明加成网格、团队横幅与内联说明 */
 .civ-read .civ-bonus-catalog-link {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 4px;
   min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-2);
-  color: var(--color-text-2);
+  color: var(--color-accent);
   font-size: var(--fs-sm);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
 }
-.civ-read .civ-bonus-catalog-link:hover { border-color: var(--color-accent-border); color: var(--color-accent); }
-.civ-read .civ-bonus-catalog-link .ic { width: 15px; height: 15px; }
+.civ-read .civ-bonus-catalog-link:hover { color: var(--color-accent-hover); text-decoration: underline; text-underline-offset: 2px; }
+.civ-read .civ-bonus-catalog-link .ic { width: 16px; height: 16px; }
 .civ-read .brow-t .num, .civ-read .kit-sub .num { color: var(--color-accent); font-weight: 600; }
+.civ-read .civ-bonus-free { color: var(--color-accent); font-weight: 600; }
 .civ-read .blrows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.civ-read .civ-team .blrows { grid-template-columns: minmax(0, 1fr); }
-.civ-read .brow { margin: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); }
-.civ-read .brow.is-team { background: var(--color-surface); }
-.civ-read .brow-content { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; padding: 12px 8px 12px 14px; }
-.civ-read .brow-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.civ-read .brow-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.civ-read .brow-t { flex: 1; min-width: 0; margin: 0; color: var(--color-text); line-height: 1.65; overflow-wrap: anywhere; }
+.civ-read .blrows > .brow:nth-child(odd):last-child { grid-column: 1 / -1; }
+.civ-read .brow { margin: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.civ-read .brow-body { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; padding: var(--space-4) var(--space-4) 6px; }
+.civ-read .brow-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-accent-soft) 75%, transparent); }
+.civ-read .brow-icon-ic { width: 20px; height: 20px; color: var(--color-accent); }
+.civ-read .brow-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.civ-read .brow-t { flex: 1; min-width: 0; margin: 0; color: var(--color-text); font-size: 16px; line-height: 1.55; text-wrap: balance; overflow-wrap: anywhere; }
+.civ-read .brow-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-1); min-width: 0; color: var(--color-muted); font-size: var(--fs-sm); line-height: 22px; }
+.civ-read .brow-cat, .civ-read .brow-sep { white-space: nowrap; }
+.civ-read .brow-sep { color: var(--color-muted); }
+.civ-read .brow-state { display: inline-flex; flex-wrap: nowrap; align-items: center; }
+.civ-read .brow-state .brow-sep { margin-right: var(--space-1); }
+.civ-read .brow-level.ok { color: var(--color-accent); font-weight: 600; }
+.civ-read .brow-level.part { color: var(--color-warn); font-weight: 600; }
+.civ-read .brow-level.txt { color: var(--color-muted); font-weight: 500; }
 .civ-read .tag { padding: 2px 7px; font-size: 13px; border: 1px solid var(--color-border); }
 .civ-read .tag.ok { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
 .civ-read .tag.part { border-color: var(--color-bento-gold-border); background: var(--color-warn-soft); color: var(--color-warn); font-weight: 600; }
 .civ-read .tag.txt { background: var(--color-tag); color: var(--color-muted); font-weight: 500; }
-.civ-read .tag.brow-cat { background: var(--color-surface); color: var(--color-text-2); }
 .civ-read .brow-action { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); color: var(--color-muted); background: transparent; cursor: pointer; }
 .civ-read .brow-action:hover, .civ-read .brow-action:active, .civ-read .brow-action:focus-visible { color: var(--color-link); background: var(--color-link-soft); }
-.brow-action-icon { display: block; width: 18px; height: 18px; }
+.brow-action-icon { display: block; width: 16px; height: 16px; }
 .civ-bonus-action-tip { position: fixed; z-index: 60; max-width: calc(100vw - 16px); padding: 6px 0; }
 .civ-bonus-action-tip-bubble { display: block; padding: 4px 9px; border-radius: 6px; color: var(--color-bg); background: var(--color-text); box-shadow: var(--shadow-2); font-size: 12px; line-height: 18px; white-space: nowrap; }
-.civ-read .civ-bonus-warning { margin: 0 8px 10px; font-size: 13px; color: var(--color-warn); }
-.civ-read .civ-team { margin: var(--space-6) 0 0; padding: var(--space-4) var(--space-4) var(--space-2); border: 1px solid var(--color-bento-gold-border); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-bento-gold) 24%, var(--color-surface)); }
-.civ-read .civ-team .civ-bonus-team { margin: 0 var(--space-2) var(--space-1); color: var(--color-warn); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
-.civ-read .civ-team-note { margin: 0 var(--space-2) var(--space-3); font-size: 13px; color: var(--color-muted); }
+.civ-read .brow .civ-bonus-warning {
+  margin: 0 12px 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-warn);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-size: var(--fs-sm);
+}
+.civ-read .civ-team {
+  display: flex;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-4) var(--space-4) 6px;
+  border: 1px solid var(--color-bento-gold-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-warn-soft) 52%, var(--color-surface));
+}
+.civ-read .civ-team-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--radius-sm); background: var(--color-warn-soft); }
+.civ-read .civ-team-icon-ic { width: 20px; height: 20px; color: var(--color-warn); }
+.civ-read .civ-team-main { flex: 1 1 0; min-width: 0; }
+.civ-read .civ-team-note { margin: 0 0 4px; color: var(--color-warn); font-size: var(--fs-xs); font-weight: 600; line-height: 21px; }
+.civ-read .civ-team-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.civ-read .civ-team-list > .brow { border: 0; border-radius: 0; background: transparent; }
+.civ-read .civ-team-list > .brow + .brow { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--color-bento-gold-border); }
+.civ-read .civ-team .civ-inline-note { margin: 0 0 12px; }
+.civ-read .civ-team .community-tool-row { margin: 0; }
+.civ-read .civ-team .community-tool-entry {
+  justify-content: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+}
+.civ-read .civ-team .community-tool-entry:hover { background: transparent; color: var(--color-accent-hover); text-decoration: underline; text-underline-offset: 2px; }
 .civ-read .civ-bonus-level-error, .civ-read .civ-core-error {
   display: flex;
   flex-wrap: wrap;
@@ -277,6 +313,7 @@
   line-height: 1.55;
 }
 .civ-read .civ-inline-note.is-kit { margin: 2px 8px 10px; }
+.civ-read .brow .civ-inline-note { margin: 0 12px 12px; }
 .civ-read .civ-inline-note-ic { width: 15px; height: 15px; margin-top: 3px; flex-shrink: 0; color: var(--color-link); }
 .civ-read .civ-inline-note-body { gap: 4px; min-width: 0; }
 .civ-read .civ-inline-note-line, .civ-reading-note { margin: 0; }
@@ -385,7 +422,6 @@
   .civ-read .civ-identity .civ-techtree-cta { min-height: 44px; padding-inline: 8px; font-size: var(--fs-sm); }
   .civ-read .civ-identity-panel { gap: 8px; min-width: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: transparent; }
   .civ-read .blrows { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .civ-read .brow-content { padding: 10px 6px 10px 12px; }
   .civ-read .civ-section-head > h2 { font-size: 20px; }
   .civ-techtree { grid-template-columns: minmax(0, 1fr); }
   .civ-techtree > .civ-tt-head { grid-column: 1; justify-content: flex-start; }
@@ -395,6 +431,14 @@
   .civ-tt-tools .tjump-status { top: auto; bottom: 0; }
   .civ-tt-tools .tjump-list { top: calc(100% - 1.5em + 4px); }
   .civ-tt-hint { display: none; }
+}
+@media (max-width: 500px) {
+  .civ-read .civ-section-head > h2 { font-size: 18px; }
+  .civ-read .civ-bonus-catalog-link { font-size: var(--fs-xs); }
+  .civ-read .brow-body { gap: 10px; padding: var(--space-3) var(--space-3) 6px; }
+  .civ-read .brow-t { font-size: 15px; }
+  .civ-read .brow-meta { font-size: var(--fs-xs); }
+  .civ-read .civ-team { gap: 10px; padding: var(--space-3) var(--space-3) 6px; }
 }
 @media (max-width: 374px) {
   .civ-read .ds-shell { --ds-gutter: 16px; }
