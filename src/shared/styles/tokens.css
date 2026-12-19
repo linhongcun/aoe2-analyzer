@@ -15,6 +15,7 @@
   --color-text: #0f172a;
   --color-text-2: #334155;
   --color-muted: #4b5a6e;
+  --color-placeholder: #56667c;
   /* —— 品牌轨 A / 轨 B 与焦点 —— */
   --color-accent: #0c6e67;
   --color-accent-hover: #0b5e58;
@@ -191,6 +192,7 @@
   --color-text: #f1f5f9;
   --color-text-2: #cbd5e1;
   --color-muted: #9eb0c7;
+  --color-placeholder: #90a2ba;
   --color-accent: #2dd4bf;
   --color-accent-hover: #5eead4;
   --color-on-accent: #042f2e;

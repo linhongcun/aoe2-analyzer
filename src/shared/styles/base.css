@@ -46,6 +46,10 @@ button, select, input {
   font: inherit;
   font-size: 15px;
 }
+input::placeholder, textarea::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
 select {
   appearance: none;
   -webkit-appearance: none;
