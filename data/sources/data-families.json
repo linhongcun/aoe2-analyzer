@@ -14,7 +14,7 @@
       "generator": "scripts/army_cost_usage_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/army_cost_usage_build.ts --check"],
-      "tests": ["tests/unit/bonusUsageArmyCost1429.test.ts", "tests/unit/armyCostUsageBuild1429.test.ts"],
+      "tests": ["tests/unit/bonusUsageAndCoverage.test.ts", "tests/unit/armyCostUsageBuild.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -22,7 +22,7 @@
       "generator": "scripts/sim_research_prices_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/sim_research_prices_build.ts --check"],
-      "tests": ["tests/unit/simResearchCost1496.test.ts"],
+      "tests": ["tests/unit/simResearchCost.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -30,7 +30,7 @@
       "generator": "scripts/civ_evaluation_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
-      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "tests": ["tests/unit/civEvaluationLandAndNaval.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -38,7 +38,7 @@
       "generator": "scripts/civ_evaluation_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
-      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "tests": ["tests/unit/civEvaluationLandAndNaval.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -46,7 +46,7 @@
       "generator": "scripts/civ_evaluation_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
-      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "tests": ["tests/unit/civEvaluationLandAndNaval.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -54,7 +54,7 @@
       "generator": "scripts/civ_evaluation_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
-      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "tests": ["tests/unit/civEvaluationLandAndNaval.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -62,7 +62,7 @@
       "generator": "scripts/civ_evaluation_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
-      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "tests": ["tests/unit/civEvaluationLandAndNaval.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -70,7 +70,7 @@
       "generator": "scripts/civ_evaluation_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
-      "tests": ["tests/unit/civEvaluation1563.test.ts", "tests/unit/civEvaluation1564.test.ts"],
+      "tests": ["tests/unit/civEvaluationLandAndNaval.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -78,7 +78,7 @@
       "generator": "scripts/civ_evaluation_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
-      "tests": ["tests/unit/civEvaluation1565.test.ts"],
+      "tests": ["tests/unit/civEvaluationLandAndNaval.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -86,7 +86,7 @@
       "generator": "scripts/civ_evaluation_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
-      "tests": ["tests/unit/civEvaluation1565.test.ts"],
+      "tests": ["tests/unit/civEvaluationLandAndNaval.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -94,7 +94,7 @@
       "generator": "scripts/civ_evaluation_build.ts",
       "pin": "dat",
       "check": ["npx vite-node scripts/civ_evaluation_build.ts --check"],
-      "tests": ["tests/unit/civEvaluation1565.test.ts"],
+      "tests": ["tests/unit/civEvaluationLandAndNaval.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -102,7 +102,7 @@
       "generator": "scripts/siege_build.py",
       "pin": "dat",
       "check": ["python3 scripts/siege_build.py --check"],
-      "tests": ["tests/py/test_siege1064.py", "tests/unit/siege1064.test.ts"],
+      "tests": ["tests/py/test_siege1064.py", "tests/unit/siegeCalculator.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -118,7 +118,7 @@
       "generator": "scripts/eco_build.py",
       "pin": "dat",
       "check": ["python3 scripts/eco_build.py", "git diff --exit-code -- data/game/eco.json data/reports/eco-data.json docs/reports/ECO-DATA.md"],
-      "tests": ["tests/py/test_data_update486.py", "tests/unit/dataUpdate486.test.ts", "tests/unit/ecoView796.test.ts", "tests/unit/ecoPayoff214.test.ts"],
+      "tests": ["tests/py/test_data_update486.py", "tests/unit/dataIntegrityAndSweep.test.ts", "tests/unit/ecoPayoffDomain.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -126,7 +126,7 @@
       "generator": "scripts/construction_build.py",
       "pin": "dat",
       "check": ["python3 scripts/construction_build.py --check"],
-      "tests": ["tests/py/test_construction227.py", "tests/unit/construction227.test.ts"],
+      "tests": ["tests/py/test_construction227.py", "tests/unit/constructionDomain.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -134,7 +134,7 @@
       "generator": "scripts/market_build.py",
       "pin": "dat",
       "check": ["python3 scripts/market_build.py --check"],
-      "tests": ["tests/py/test_market_data.py", "tests/unit/market215.test.ts", "tests/unit/marketFees745.test.ts", "tests/unit/marketFeeCross834.test.ts"],
+      "tests": ["tests/py/test_market_data.py", "tests/unit/marketDomain.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -142,7 +142,7 @@
       "generator": "scripts/garrison_build.py",
       "pin": "dat",
       "check": ["python3 scripts/garrison_build.py --check"],
-      "tests": ["tests/py/test_garrison218.py", "tests/unit/garrisonGeneral224.test.ts"],
+      "tests": ["tests/py/test_garrison218.py", "tests/unit/garrisonGeneralAndHealing.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -150,7 +150,7 @@
       "generator": "scripts/garrison_general_build.py",
       "pin": "dat",
       "check": ["python3 scripts/garrison_general_build.py --check"],
-      "tests": ["tests/py/test_garrison_general224.py", "tests/unit/garrisonGeneral224.test.ts"],
+      "tests": ["tests/py/test_garrison_general224.py", "tests/unit/garrisonGeneralAndHealing.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -158,7 +158,7 @@
       "generator": "scripts/garrison_general_build.py",
       "pin": "dat",
       "check": ["python3 scripts/garrison_general_build.py --check"],
-      "tests": ["tests/py/test_garrison_general224.py", "tests/unit/garrisonTechBudget282.test.ts"],
+      "tests": ["tests/py/test_garrison_general224.py", "tests/unit/garrisonGeneralAndHealing.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -166,7 +166,7 @@
       "generator": "scripts/garrison_healing_build.py",
       "pin": "dat",
       "check": ["python3 scripts/garrison_healing_build.py --check"],
-      "tests": ["tests/py/test_garrison_healing229.py", "tests/unit/garrisonHealing229.test.ts"],
+      "tests": ["tests/py/test_garrison_healing229.py", "tests/unit/garrisonGeneralAndHealing.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -174,7 +174,7 @@
       "generator": "scripts/relic_income_build.py",
       "pin": "dat",
       "check": ["python3 scripts/relic_income_build.py --check"],
-      "tests": ["tests/py/test_relic_income238.py", "tests/unit/relicIncome238.test.ts"],
+      "tests": ["tests/py/test_relic_income238.py", "tests/unit/relicIncomeDomain.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -190,7 +190,7 @@
       "generator": "scripts/charge_attack_build.py",
       "pin": "dat",
       "check": ["python3 scripts/charge_attack_build.py --check"],
-      "tests": ["tests/py/test_charge_attack710.py", "tests/unit/romanCharge710.test.ts"],
+      "tests": ["tests/py/test_charge_attack710.py", "tests/unit/unitCombatDetails.test.ts"],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -206,7 +206,7 @@
       "generator": null,
       "pin": "manual",
       "check": [],
-      "tests": ["tests/unit/duelFullTechBlindspots1656.test.ts"],
+      "tests": ["tests/unit/duelUpgradesAndMechanics.test.ts"],
       "auditStatus": "manual-input"
     },
     {
@@ -214,7 +214,7 @@
       "generator": null,
       "pin": "manual",
       "check": [],
-      "tests": ["tests/unit/mapModel1866.test.ts", "tests/unit/mapMultiSize1951.test.ts"],
+      "tests": ["tests/unit/mapModelsSchema.test.ts", "tests/unit/mapModelDomain.test.ts"],
       "auditStatus": "manual-input"
     },
     {
@@ -228,7 +228,7 @@
         "data/sources/data_sources.json"
       ],
       "check": ["python3 scripts/entity_timelines_build.py --check"],
-      "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelines1642.test.ts"],
+      "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelinesData.test.ts"],
       "audit": "data/reports/entity-timelines-report.json",
       "auditStatus": "reproduced-by-check"
     },
@@ -243,7 +243,7 @@
         "data/sources/data_sources.json"
       ],
       "check": ["python3 scripts/entity_timelines_build.py --check"],
-      "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelines1642.test.ts"],
+      "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelinesData.test.ts"],
       "audit": "data/reports/entity-timelines-report.json",
       "auditStatus": "reproduced-by-check"
     },
@@ -258,7 +258,7 @@
         "data/sources/data_sources.json"
       ],
       "check": ["python3 scripts/entity_timelines_build.py --check"],
-      "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelines1642.test.ts"],
+      "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelinesData.test.ts"],
       "audit": "data/reports/entity-timelines-report.json",
       "auditStatus": "reproduced-by-check"
     },
@@ -267,7 +267,7 @@
       "generator": null,
       "pin": "manual",
       "check": ["python3 scripts/timeline_versions_sync.py --check"],
-      "tests": ["tests/py/test_timeline_versions1930.py", "tests/unit/entityTimelineVersions1930.test.ts"],
+      "tests": ["tests/py/test_timeline_versions1930.py", "tests/unit/entityTimelinesData.test.ts"],
       "auditStatus": "manual-input"
     }
   ]
