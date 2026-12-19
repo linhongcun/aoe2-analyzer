@@ -1,0 +1,61 @@
+/* 等采集时间口径浮层与来源弹层共享样式（从 base.css 抽离，由 RealCost.tsx 按需加载，Issue 2403）。 */
+.pk-pop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 20;
+  margin-top: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+}
+.pk-pop h4 { margin: 0 0 var(--space-2); font-size: var(--fs-sm); }
+.pk-pop h5 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  font-weight: 600;
+}
+.pk-pop p { margin: 0 0 var(--space-1); }
+.pk-pop-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  color: var(--color-link);
+}
+
+.rc-basis {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+}
+.rc-basis .linkish {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: var(--color-link);
+  text-decoration: underline;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rc-basis .pk-pop { font-size: var(--fs-sm); }
+.rc-basis .pk-pop ol { margin: 0; padding-left: 18px; }
+.rc-basis-c { display: inline-flex; margin: 0; }
+.rc-basis-c .linkish { min-height: 32px; }
+@media (max-width: 720px) {
+  .rc-basis-c .linkish { min-height: 44px; }
+}

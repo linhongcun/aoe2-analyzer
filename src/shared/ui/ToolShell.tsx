@@ -76,6 +76,71 @@ export function ManualShareLink({
 
 export { useMediaQuery } from '../utils/useMediaQuery';
 
+export interface FocusCalculatorControlOptions {
+  readonly fallbackId?: string;
+  readonly block?: ScrollLogicalPosition;
+  readonly safeViewport?: boolean;
+  readonly highlightAttr?: string;
+}
+
+const FOCUSABLE_CONTROL_SELECTOR = 'input:not(:disabled), select:not(:disabled), button:not(:disabled), textarea:not(:disabled), a[href], [tabindex]';
+
+function measureSafeViewportBounds(): { top: number; bottom: number } {
+  const topbar = document.querySelector<HTMLElement>('header.topbar');
+  const topbarRect = topbar?.getBoundingClientRect();
+  const topbarBottom = topbar?.isConnected && topbarRect && topbarRect.height > 0 ? Math.max(0, topbarRect.bottom) : 0;
+  const top = topbarBottom + 8;
+
+  const actions = document.querySelector<HTMLElement>('.tool-head-actions');
+  const actionsRect = actions?.getBoundingClientRect();
+  const fixedBottom =
+    actions?.isConnected && actionsRect && actionsRect.height > 0 && typeof getComputedStyle === 'function' && getComputedStyle(actions).position === 'fixed'
+      ? actionsRect.top
+      : window.innerHeight;
+  return { top, bottom: Math.max(top, fixedBottom - 8) };
+}
+
+function scrollControlIntoSafeViewport(control: HTMLElement): void {
+  const block =
+    control.closest<HTMLElement>('.relic-conflict, .relic-field, .calc-field, label') ?? control;
+  const { top, bottom } = measureSafeViewportBounds();
+  const safeHeight = bottom - top;
+  const blockRect = block.getBoundingClientRect();
+  if (blockRect.top >= top && blockRect.bottom <= bottom) return;
+
+  const targetRect = blockRect.height <= safeHeight ? blockRect : control.getBoundingClientRect();
+  let delta = targetRect.top + targetRect.height / 2 - (top + safeHeight / 2);
+  if (targetRect.top - delta < top) delta = targetRect.top - top;
+
+  const nextY = Math.max(0, window.scrollY + delta);
+  if (Math.abs(nextY - window.scrollY) > 0.5 && typeof window.scrollTo === 'function') {
+    window.scrollTo({ top: nextY, behavior: 'auto' });
+  }
+}
+
+/** 统一计算器控件滚动定位与焦点恢复，供重置、纠错与返回输入复用。 */
+export function focusCalculatorControl(id: string, opts?: FocusCalculatorControlOptions): boolean {
+  if (typeof document === 'undefined') return false;
+  const raw = document.getElementById(id) ?? (opts?.fallbackId ? document.getElementById(opts.fallbackId) : null);
+  if (!raw) return false;
+  const target = raw.matches(FOCUSABLE_CONTROL_SELECTOR) ? raw : (raw.querySelector<HTMLElement>(FOCUSABLE_CONTROL_SELECTOR) ?? raw);
+
+  if (opts?.safeViewport) {
+    scrollControlIntoSafeViewport(target);
+  } else if (typeof target.scrollIntoView === 'function') {
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: opts?.block ?? 'center' });
+  }
+
+  if (opts?.highlightAttr) {
+    const attr = opts.highlightAttr;
+    target.setAttribute(attr, 'true');
+    target.addEventListener('blur', () => target.removeAttribute(attr), { once: true });
+  }
+  target.focus({ preventScroll: true });
+  return true;
+}
+
 /** 首屏双栏：左条件、右结果。≤1023px 改为单栏，条件在前。 */
 export function ToolGrid({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={['tool-grid', className].filter(Boolean).join(' ')}>{children}</div>;

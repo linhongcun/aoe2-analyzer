@@ -1,4 +1,4 @@
-/* 全站共享设计原语与基础默认样式（issue 1981）：
+/* 全站共享设计原语与基础默认样式（Issue 1981 / Issue 2403）：
  * 统一 3 档响应式断点约定：平板 <= 900px / 移动 <= 720px / 窄屏 <= 480px。
  * 颜色严格消费 tokens.css，字号 >= 12px，交互热区 >= 44px，数字不折行（.num / .nw）。 */
 
@@ -21,7 +21,7 @@
   outline-offset: 2px;
 }
 
-/* —— 标题与装饰原语（issue 1776） —— */
+/* —— 标题与装饰原语（Issue 1776） —— */
 .ds-section-head {
   display: flex;
   align-items: baseline;
@@ -66,6 +66,38 @@
   padding: var(--space-4);
 }
 .ds-panel { box-shadow: var(--shadow-1); }
+.ds-card-lg {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-1);
+}
+.ds-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.ds-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
 .ds-subcard {
   background: var(--color-surface-2);
   border: 1px solid var(--color-border);
@@ -78,7 +110,13 @@
   padding: var(--space-3);
 }
 
-/* —— 布局原语 —— */
+/* —— 布局与容器原语 —— */
+.ds-page {
+  max-width: var(--content-max);
+  margin-inline: auto;
+  min-width: 0;
+}
+.ds-min-0 { min-width: 0; }
 .ds-row {
   display: flex;
   align-items: center;
@@ -140,10 +178,25 @@
   justify-content: center;
 }
 .ds-flex-1 { flex: 1; min-width: 0; }
+.ds-stack-xs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ds-stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
 .ds-stack-md {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+.ds-stack-lg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 .ds-grid { display: grid; gap: var(--space-3); }
 .ds-grid-sm { display: grid; gap: var(--space-2); }
@@ -171,6 +224,182 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* —— KPI 读数条原语 —— */
+.ds-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ds-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+.ds-kpi-primary {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+.ds-kpi-label {
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.ds-kpi-value {
+  color: var(--color-text);
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+}
+.ds-kpi-primary .ds-kpi-value { color: var(--color-accent); }
+.ds-kpi-sub {
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+/* —— 筛选条与交互芯片原语 —— */
+.ds-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ds-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.ds-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ds-chip-btn:hover:not(:disabled) {
+  border-color: var(--color-accent-border);
+  color: var(--color-text);
+}
+.ds-chip-btn[aria-pressed='true'],
+.ds-chip-btn.is-active {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+/* —— 表格包装与紧凑表原语 —— */
+.ds-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.ds-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.ds-table th,
+.ds-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+  vertical-align: middle;
+}
+.ds-table thead th {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ds-table tbody tr:last-child td { border-bottom: 0; }
+
+/* —— 触控与焦点规范原语 —— */
+.ds-touch { min-width: 44px; min-height: 44px; }
+.ds-touch-y { min-height: 44px; }
+.ds-focus-ring:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+/* —— 状态与骨架屏原语 —— */
+.ds-state-card {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.ds-error-card {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-bad);
+  border-radius: var(--radius-lg);
+  background: var(--color-bad-soft);
+  color: var(--color-text);
+}
+.ds-skeleton {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.ds-skeleton-bar {
+  display: block;
+  width: 100%;
+  height: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  animation: ds-skeleton-pulse 1.4s ease-in-out infinite;
+}
+.ds-skeleton-bar.is-short { width: 62%; }
+@keyframes ds-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
 /* —— 提示小字与标题 —— */
@@ -231,4 +460,23 @@
   color: var(--color-text);
   font-size: var(--fs-sm);
   line-height: 1.55;
+}
+
+/* —— 统一 3 档窄屏折叠工具（900 / 720 / 480） —— */
+@media (max-width: 900px) {
+  .ds-collapse-tablet { grid-template-columns: minmax(0, 1fr); }
+  .ds-stack-tablet { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 720px) {
+  .ds-card-lg { padding: var(--space-4); }
+  .ds-collapse-mobile { grid-template-columns: minmax(0, 1fr); }
+  .ds-grid-2-mobile { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ds-stack-mobile { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 480px) {
+  .ds-collapse-narrow { grid-template-columns: minmax(0, 1fr); }
+  .ds-stack-narrow { flex-direction: column; align-items: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-skeleton-bar { animation: none; }
 }

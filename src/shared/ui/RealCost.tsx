@@ -5,6 +5,7 @@ import { AGE_ZH, RES_ZH } from '../../domain/ratings';
 import { minus } from '../utils/minus';
 import { useDismissiblePopover } from './DataDisplay';
 import { Icon } from './Icon';
+import './real-cost.css';
 
 const ORDER: GatherRes[] = ['Food', 'Wood', 'Gold', 'Stone'];
 
