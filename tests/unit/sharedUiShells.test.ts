@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -188,5 +189,9 @@ describe('DashboardSectionShell 四原语', () => {
     expect(onToggle).toHaveBeenCalledWith(true);
     act(() => tree.root.findByProps({ role: 'alert' }).findByType('button').props.onClick());
     expect(onRetry).toHaveBeenCalledTimes(1);
+    const pickerCss = readFileSync('src/shared/styles/picker-base.css', 'utf8');
+    for (const cls of ['.up-sheet-bar', '.agep-sheet-bar', '.up-grip', '.agep-grip', '.up-sheet-close', '.agep-sheet-close']) {
+      expect(pickerCss).toContain(cls);
+    }
   });
 });
