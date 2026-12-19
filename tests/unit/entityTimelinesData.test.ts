@@ -240,7 +240,10 @@ describe('实体更新日志分片：全目录映射、Schema 守卫、发布边
     expect(readFileSync('data/sources/data_sources.json', 'utf8')).not.toMatch(/seicing|entity_timelines|timelines/iu);
 
     const rawText = readFileSync(VERSIONS_PATH, 'utf8');
-    const rawFileKeys = [...rawText.slice(rawText.indexOf('"versions": {')).matchAll(/^ {4}"([^"]+)": \{$/gm)].map((m) => m[1]!);
+    const versionsIdx = rawText.search(/"versions"\s*:\s*\{/);
+    expect(versionsIdx).toBeGreaterThan(-1);
+    const versionsSection = rawText.slice(rawText.indexOf('{', versionsIdx) + 1);
+    const rawFileKeys = [...versionsSection.matchAll(/"([^"]+)"\s*:\s*\{/g)].map((m) => m[1]!);
     expect([shardVersions.size, Object.keys(versionsData.versions).length, rawFileKeys.length]).toEqual([55, 55, 55]);
     expect(new Set(rawFileKeys)).toEqual(shardVersions);
     expect(rawFileKeys).toEqual([...rawFileKeys].sort(compareVersionKeys));

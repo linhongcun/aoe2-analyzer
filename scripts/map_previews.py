@@ -71,7 +71,7 @@ def main():
         with ThreadPoolExecutor(max_workers=8) as executor:
             manifest = dict(executor.map(generate_preview, jobs))
         manifest_path = ROOT / 'data/game/mapPreviews.json'
-        manifest_data = format_json(manifest, indent=2, sort_keys=False).encode('utf-8')
+        manifest_data = format_json(manifest, sort_keys=False, compact=True).encode('utf-8')
         write_or_check_bytes(manifest_path, manifest_data, check=check, stale_message=f'{manifest_path}: 生成文件缺失或已变化，请运行 python3 scripts/map_previews.py')
         print(f'地图预览：{len(source["assets"])} 张，' + ('校验通过' if check else '已生成'))
     except (OSError, ValueError) as error:

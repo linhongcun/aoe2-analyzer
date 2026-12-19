@@ -7,38 +7,19 @@
     "meta": {
       "type": "object",
       "properties": {
-        "generated_by": {
-          "type": "string"
-        },
+        "generated_by": {"type": "string"},
         "sources": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "id": {
-                "type": "string"
-              },
-              "repo": {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
-              },
-              "commit": {
-                "type": "string",
-                "pattern": "^[a-fA-F0-9]{7,40}$"
-              },
-              "file": {
-                "$ref": "common.defs.json#/$defs/nonEmptyString"
-              },
-              "sha256": {
-                "type": "string",
-                "pattern": "^[a-fA-F0-9]{64}$"
-              },
-              "patch": {
-                "type": "string"
-              },
-              "use": {
-                "type": "string"
-              }
+              "id": {"type": "string"},
+              "repo": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
+              "commit": {"type": "string", "pattern": "^[a-fA-F0-9]{7,40}$"},
+              "file": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
+              "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+              "patch": {"type": "string"},
+              "use": {"type": "string"}
             },
             "required": ["id", "repo", "commit", "file", "patch", "use"],
             "additionalProperties": false
@@ -47,15 +28,11 @@
         },
         "newIds": {
           "type": "array",
-          "items": {
-            "type": "integer"
-          }
+          "items": {"type": "integer"}
         },
         "unmatchedCivs": {
           "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "items": {"type": "string"}
         }
       },
       "required": ["generated_by", "sources", "newIds", "unmatchedCivs"],
@@ -66,30 +43,19 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "combat": {
-            "type": "boolean"
-          },
+          "id": {"type": "integer"},
+          "combat": {"type": "boolean"},
           "rules": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/rule"
-            }
+            "items": {"$ref": "#/$defs/rule"}
           },
           "eco": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/eco"
-            }
+            "items": {"$ref": "#/$defs/eco"}
           },
           "excluded": {
             "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 0
-            },
+            "items": {"type": "integer", "minimum": 0},
             "uniqueItems": true,
             "minItems": 1
           }
@@ -97,49 +63,34 @@
         "required": ["id", "combat", "rules", "eco"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1
-      }
+      "propertyNames": {"type": "string", "minLength": 1}
     },
     "civs": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "dat": {
-            "type": "boolean"
-          },
+          "dat": {"type": "boolean"},
           "bonus": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/entry"
-            }
+            "items": {"$ref": "#/$defs/entry"}
           },
           "conditional": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/conditionalEntry"
-            },
+            "items": {"$ref": "#/$defs/conditionalEntry"},
             "minItems": 1
           },
           "team": {
             "type": "object",
             "properties": {
-              "combat": {
-                "type": "boolean"
-              },
+              "combat": {"type": "boolean"},
               "rules": {
                 "type": "array",
-                "items": {
-                  "$ref": "#/$defs/rule"
-                }
+                "items": {"$ref": "#/$defs/rule"}
               },
               "eco": {
                 "type": "array",
-                "items": {
-                  "$ref": "#/$defs/eco"
-                }
+                "items": {"$ref": "#/$defs/eco"}
               }
             },
             "required": ["combat", "rules", "eco"],
@@ -147,69 +98,42 @@
           },
           "fresh": {
             "type": "object",
-            "additionalProperties": {
-              "$ref": "#/$defs/fresh"
-            },
-            "propertyNames": {
-              "type": "string",
-              "minLength": 1
-            }
+            "additionalProperties": {"$ref": "#/$defs/fresh"},
+            "propertyNames": {"type": "string", "minLength": 1}
           }
         },
         "required": ["dat", "bonus", "team", "fresh"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1
-      }
+      "propertyNames": {"type": "string", "minLength": 1}
     },
     "generic": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
-          "tech": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "age": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4
-          },
+          "tech": {"type": "integer"},
+          "name": {"type": "string"},
+          "age": {"type": "integer", "minimum": 1, "maximum": 4},
           "req": {
             "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "items": {"type": "string"}
           },
-          "any": {
-            "type": "boolean"
-          },
+          "any": {"type": "boolean"},
           "civs": {
             "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
+            "items": {"type": "string", "minLength": 1},
             "minItems": 1
           },
           "reqMarkers": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/genericReqMarker"
-            },
+            "items": {"$ref": "#/$defs/genericReqMarker"},
             "minItems": 1,
             "uniqueItems": true
           },
           "rules": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/rule"
-            }
+            "items": {"$ref": "#/$defs/rule"}
           }
         },
         "required": ["tech", "name", "age", "req", "any", "rules"],
@@ -220,40 +144,26 @@
       "type": "object",
       "additionalProperties": {
         "type": "array",
-        "items": {
-          "$ref": "#/$defs/discount"
-        }
+        "items": {"$ref": "#/$defs/discount"}
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1
-      }
+      "propertyNames": {"type": "string", "minLength": 1}
     },
     "ballistics": {
       "type": "object",
       "properties": {
         "units": {
           "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          },
+          "items": {"type": "integer", "minimum": 0},
           "uniqueItems": true
         },
         "chargeOnly": {
           "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          },
+          "items": {"type": "integer", "minimum": 0},
           "uniqueItems": true
         },
         "buildings": {
           "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          },
+          "items": {"type": "integer", "minimum": 0},
           "uniqueItems": true
         }
       },
@@ -267,28 +177,19 @@
         "properties": {
           "units": {
             "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 0
-            },
+            "items": {"type": "integer", "minimum": 0},
             "uniqueItems": true
           },
           "buildings": {
             "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 0
-            },
+            "items": {"type": "integer", "minimum": 0},
             "uniqueItems": true
           }
         },
         "required": ["units", "buildings"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1
-      }
+      "propertyNames": {"type": "string", "minLength": 1}
     },
     "projectilePassThrough": {
       "type": "object",
@@ -297,32 +198,20 @@
         "properties": {
           "units": {
             "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 0
-            },
+            "items": {"type": "integer", "minimum": 0},
             "uniqueItems": true
           },
           "buildings": {
             "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 0
-            },
+            "items": {"type": "integer", "minimum": 0},
             "uniqueItems": true
           },
-          "ratio": {
-            "type": "number",
-            "exclusiveMinimum": 0
-          }
+          "ratio": {"type": "number", "exclusiveMinimum": 0}
         },
         "required": ["units", "buildings", "ratio"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1
-      }
+      "propertyNames": {"type": "string", "minLength": 1}
     },
     "projectileGuidance": {
       "type": "object",
@@ -331,43 +220,27 @@
         "properties": {
           "units": {
             "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 0
-            },
+            "items": {"type": "integer", "minimum": 0},
             "uniqueItems": true
           },
           "buildings": {
             "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 0
-            },
+            "items": {"type": "integer", "minimum": 0},
             "uniqueItems": true
           },
-          "tracking": {
-            "type": "boolean"
-          },
-          "speed": {
-            "type": "boolean"
-          },
+          "tracking": {"type": "boolean"},
+          "speed": {"type": "boolean"},
           "unitSpeedDeltas": {
             "type": "object",
             "patternProperties": {
-              "^[0-9]+$": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              }
+              "^[0-9]+$": {"type": "number", "exclusiveMinimum": 0}
             },
             "additionalProperties": false
           },
           "buildingSpeedDeltas": {
             "type": "object",
             "patternProperties": {
-              "^[0-9]+$": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              }
+              "^[0-9]+$": {"type": "number", "exclusiveMinimum": 0}
             },
             "additionalProperties": false
           }
@@ -376,49 +249,28 @@
         "anyOf": [
           {
             "properties": {
-              "tracking": {
-                "const": true
-              }
+              "tracking": {"const": true}
             }
           },
           {
             "properties": {
-              "speed": {
-                "const": true
-              }
+              "speed": {"const": true}
             }
           }
         ],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1
-      }
+      "propertyNames": {"type": "string", "minLength": 1}
     },
     "combatAbilityBase": {
       "type": "object",
-      "additionalProperties": {
-        "type": "integer",
-        "minimum": 0
-      },
-      "propertyNames": {
-        "type": "string",
-        "pattern": "^[0-9]+$"
-      }
+      "additionalProperties": {"type": "integer", "minimum": 0},
+      "propertyNames": {"type": "string", "pattern": "^[0-9]+$"}
     }
   },
   "required": [
-    "meta",
-    "techs",
-    "civs",
-    "generic",
-    "costDiscounts",
-    "ballistics",
-    "projectilePoison",
-    "projectilePassThrough",
-    "projectileGuidance",
-    "combatAbilityBase"
+    "meta", "techs", "civs", "generic", "costDiscounts", "ballistics", "projectilePoison",
+    "projectilePassThrough", "projectileGuidance", "combatAbilityBase"
   ],
   "additionalProperties": false,
   "$defs": {
@@ -427,16 +279,9 @@
         {
           "type": "object",
           "properties": {
-            "s": {
-              "const": "rof"
-            },
-            "v": {
-              "type": "number"
-            },
-            "m": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            }
+            "s": {"const": "rof"},
+            "v": {"type": "number"},
+            "m": {"type": "number", "exclusiveMinimum": 0}
           },
           "required": ["s", "v"],
           "additionalProperties": false
@@ -452,12 +297,8 @@
               "type": "string",
               "enum": ["add", "mul", "set"]
             },
-            "v": {
-              "type": "number"
-            },
-            "vs": {
-              "type": "string"
-            }
+            "v": {"type": "number"},
+            "vs": {"type": "string"}
           },
           "required": ["s", "v", "vs"],
           "additionalProperties": false
@@ -473,9 +314,7 @@
               "type": "string",
               "enum": ["add", "mul", "set"]
             },
-            "v": {
-              "type": "number"
-            }
+            "v": {"type": "number"}
           },
           "required": ["s", "v"],
           "additionalProperties": false
@@ -487,21 +326,15 @@
       "properties": {
         "t": {
           "type": "array",
-          "items": {
-            "type": "integer"
-          },
+          "items": {"type": "integer"},
           "minItems": 1
         },
         "fx": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/fx"
-          },
+          "items": {"$ref": "#/$defs/fx"},
           "minItems": 1
         },
-        "b": {
-          "const": 1
-        }
+        "b": {"const": 1}
       },
       "required": ["t", "fx"],
       "additionalProperties": false
@@ -511,47 +344,31 @@
         {
           "type": "object",
           "properties": {
-            "a": {
-              "type": "integer"
-            },
+            "a": {"type": "integer"},
             "op": {
               "type": "string",
               "enum": ["add", "mul", "set"]
             },
-            "v": {
-              "type": "number"
-            },
+            "v": {"type": "number"},
             "t": {
               "type": "array",
-              "items": {
-                "type": "integer"
-              }
+              "items": {"type": "integer"}
             },
             "cls": {
               "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
+                {"type": "integer"},
+                {"type": "null"}
               ]
             },
             "unit": {
               "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
+                {"type": "integer"},
+                {"type": "null"}
               ]
             },
             "byAge": {
               "type": "array",
-              "items": {
-                "type": "number"
-              }
+              "items": {"type": "number"}
             }
           },
           "required": ["a", "op", "v", "t", "cls", "unit"],
@@ -560,25 +377,15 @@
         {
           "type": "object",
           "properties": {
-            "res": {
-              "type": "integer"
-            },
-            "name": {
-              "type": "string"
-            },
+            "res": {"type": "integer"},
+            "name": {"type": "string"},
             "op": {
               "type": "string",
               "enum": ["add", "mul", "set", "dep-add", "dep-set"]
             },
-            "v": {
-              "type": "number"
-            },
-            "depRes": {
-              "type": "integer"
-            },
-            "resMode": {
-              "type": "integer"
-            }
+            "v": {"type": "number"},
+            "depRes": {"type": "integer"},
+            "resMode": {"type": "integer"}
           },
           "required": ["res", "name", "op", "v"],
           "additionalProperties": false
@@ -586,22 +393,14 @@
         {
           "type": "object",
           "properties": {
-            "tech": {
-              "type": "string"
-            },
-            "tid": {
-              "type": "integer"
-            },
-            "what": {
-              "type": "string"
-            },
+            "tech": {"type": "string"},
+            "tid": {"type": "integer"},
+            "what": {"type": "string"},
             "op": {
               "type": "string",
               "enum": ["add", "mul", "set"]
             },
-            "v": {
-              "type": "number"
-            }
+            "v": {"type": "number"}
           },
           "required": ["tech", "tid", "what", "op", "v"],
           "additionalProperties": false
@@ -611,49 +410,27 @@
     "entry": {
       "type": "object",
       "properties": {
-        "tech": {
-          "type": "integer"
-        },
-        "name": {
-          "type": "string"
-        },
-        "age": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 4
-        },
+        "tech": {"type": "integer"},
+        "name": {"type": "string"},
+        "age": {"type": "integer", "minimum": 1, "maximum": 4},
         "req": {
           "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "items": {"type": "string"}
         },
-        "combat": {
-          "type": "boolean"
-        },
+        "combat": {"type": "boolean"},
         "rules": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/rule"
-          }
+          "items": {"$ref": "#/$defs/rule"}
         },
-        "rulesUnowned": {
-          "const": true
-        },
+        "rulesUnowned": {"const": true},
         "eco": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/eco"
-          }
+          "items": {"$ref": "#/$defs/eco"}
         },
         "idx": {
           "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
+            {"type": "integer"},
+            {"type": "null"}
           ]
         },
         "linked": {
@@ -667,13 +444,8 @@
     "condition": {
       "type": "object",
       "properties": {
-        "kind": {
-          "const": "relics"
-        },
-        "min": {
-          "type": "integer",
-          "minimum": 1
-        }
+        "kind": {"const": "relics"},
+        "min": {"type": "integer", "minimum": 1}
       },
       "required": ["kind", "min"],
       "additionalProperties": false
@@ -681,58 +453,34 @@
     "conditionalEntry": {
       "type": "object",
       "properties": {
-        "tech": {
-          "type": "integer"
-        },
-        "name": {
-          "type": "string"
-        },
-        "age": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 4
-        },
+        "tech": {"type": "integer"},
+        "name": {"type": "string"},
+        "age": {"type": "integer", "minimum": 1, "maximum": 4},
         "req": {
           "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "items": {"type": "string"}
         },
-        "combat": {
-          "type": "boolean"
-        },
+        "combat": {"type": "boolean"},
         "rules": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/rule"
-          }
+          "items": {"$ref": "#/$defs/rule"}
         },
-        "rulesUnowned": {
-          "const": true
-        },
+        "rulesUnowned": {"const": true},
         "eco": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/eco"
-          }
+          "items": {"$ref": "#/$defs/eco"}
         },
         "idx": {
           "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
+            {"type": "integer"},
+            {"type": "null"}
           ]
         },
         "linked": {
           "type": "string",
           "enum": ["auto", "manual"]
         },
-        "condition": {
-          "$ref": "#/$defs/condition"
-        }
+        "condition": {"$ref": "#/$defs/condition"}
       },
       "required": ["tech", "name", "age", "req", "combat", "rules", "eco", "idx", "linked", "condition"],
       "additionalProperties": false
@@ -742,30 +490,20 @@
       "properties": {
         "ok": {
           "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
+            {"type": "boolean"},
+            {"type": "null"}
           ]
         },
         "dat": {
           "type": "array",
           "items": {
             "anyOf": [
-              {
-                "type": "number"
-              },
+              {"type": "number"},
               {
                 "type": "array",
                 "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  }
+                  {"type": "number"},
+                  {"type": "number"}
                 ],
                 "items": false,
                 "minItems": 2,
@@ -776,9 +514,7 @@
         },
         "text": {
           "type": "array",
-          "items": {
-            "type": "number"
-          }
+          "items": {"type": "number"}
         }
       },
       "required": ["ok", "dat", "text"],
@@ -789,9 +525,7 @@
       "properties": {
         "units": {
           "type": "array",
-          "items": {
-            "type": "integer"
-          },
+          "items": {"type": "integer"},
           "minItems": 1
         },
         "res": {
@@ -804,14 +538,8 @@
         },
         "tiers": {
           "type": "object",
-          "additionalProperties": {
-            "type": "number"
-          },
-          "propertyNames": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^[1-4]$"
-          }
+          "additionalProperties": {"type": "number"},
+          "propertyNames": {"type": "string", "minLength": 1, "pattern": "^[1-4]$"}
         }
       },
       "required": ["units", "res", "tiers"],
@@ -822,47 +550,29 @@
       "properties": {
         "idx": {
           "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
+            {"type": "integer"},
+            {"type": "null"}
           ]
         },
         "techs": {
           "type": "array",
-          "items": {
-            "type": "integer"
-          }
+          "items": {"type": "integer"}
         },
         "groups": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/costGroup"
-          }
+          "items": {"$ref": "#/$defs/costGroup"}
         },
         "text": {
           "anyOf": [
             {
               "type": "object",
-              "additionalProperties": {
-                "type": "number"
-              },
-              "propertyNames": {
-                "type": "string",
-                "minLength": 1,
-                "pattern": "^[1-4]$"
-              }
+              "additionalProperties": {"type": "number"},
+              "propertyNames": {"type": "string", "minLength": 1, "pattern": "^[1-4]$"}
             },
-            {
-              "type": "null"
-            }
+            {"type": "null"}
           ]
         },
-        "ok": {
-          "type": "boolean"
-        }
+        "ok": {"type": "boolean"}
       },
       "required": ["idx", "techs", "groups", "text", "ok"],
       "additionalProperties": false
@@ -870,33 +580,20 @@
     "genericReqMarker": {
       "type": "object",
       "properties": {
-        "tech": {
-          "type": "integer",
-          "minimum": 0
-        },
+        "tech": {"type": "integer", "minimum": 0},
         "civs": {
           "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
+          "items": {"type": "string", "minLength": 1},
           "minItems": 1,
           "uniqueItems": true
         },
         "buildings": {
           "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          },
+          "items": {"type": "integer", "minimum": 0},
           "minItems": 1,
           "uniqueItems": true
         },
-        "age": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 4
-        }
+        "age": {"type": "integer", "minimum": 1, "maximum": 4}
       },
       "required": ["tech", "civs", "buildings", "age"],
       "additionalProperties": false

@@ -20,7 +20,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import entity_timelines_build as builder  # noqa: E402
-from py_build_common import RETRYABLE_HTTP_CODES, make_ssl_context, polite_urlopen  # noqa: E402
+from py_build_common import RETRYABLE_HTTP_CODES, dumps_hybrid_json, make_ssl_context, polite_urlopen  # noqa: E402
 
 TECHAOE2_JS_URL = 'https://seicing.com/js/techaoe2.js'
 USER_AGENT = 'aoe2-analyzer-timelines-sync/1.0 (+https://github.com/linhongcun/aoe2-analyzer)'
@@ -148,9 +148,9 @@ def sync_all(
     }
     source_dir = root / 'data/sources/entity_timelines'
     source_dir.mkdir(parents=True, exist_ok=True)
-    (source_dir / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    (source_dir / 'manifest.json').write_text(dumps_hybrid_json(manifest), encoding='utf-8')
     for entity_type in ('civs', 'units', 'buildings'):
-        (source_dir / f'{entity_type}.json').write_text(json.dumps(snapshots_by_type[entity_type], ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        (source_dir / f'{entity_type}.json').write_text(dumps_hybrid_json(snapshots_by_type[entity_type]), encoding='utf-8')
     print(f'[sync] snapshots written (ayanamiSnippets={len(ayanami_snippets)}, net={fetcher.network_requests}, cache={fetcher.cache_hits}); running offline build...', flush=True)
     return builder.build_all(root=root, check=False)
 

@@ -83,6 +83,7 @@ def main():
         OUT,
         data,
         check=check,
+        compact=True,
         stale_message='garrison_healing.json differs from pinned .dat; rerun scripts/garrison_healing_build.py',
     )
     print('garrison healing data %s from pinned .dat: %d objects, %d hosts' % (

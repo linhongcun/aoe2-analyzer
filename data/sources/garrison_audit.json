@@ -23,11 +23,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "1",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "1", "entry": "enter"}
         ]
       },
       "buildingId": 235,
@@ -40,11 +36,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "2",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "2", "entry": "enter"}
         ]
       },
       "buildingId": 235,
@@ -57,11 +49,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "3",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "3", "entry": "enter"}
         ]
       },
       "buildingId": 235,
@@ -74,11 +62,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "4",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "4", "entry": "enter"}
         ]
       },
       "buildingId": 235,
@@ -91,11 +75,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 235,
@@ -108,11 +88,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1901,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 1901, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 235,
@@ -125,11 +101,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 492,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 492, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 235,
@@ -142,11 +114,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 83,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 83, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 235,
@@ -159,11 +127,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 359,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 359, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 235,
@@ -176,11 +140,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 567,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 567, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 235,
@@ -204,11 +164,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "20",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "20", "entry": "enter"}
         ]
       },
       "buildingId": 82,
@@ -232,11 +188,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -249,11 +201,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "6",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "6", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -266,11 +214,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "15",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "15", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -294,11 +238,7 @@
         "age": 4,
         "techs": [576],
         "rows": [
-          {
-            "unitId": 1015,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 1015, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -311,11 +251,7 @@
         "age": 4,
         "techs": [576],
         "rows": [
-          {
-            "unitId": 1013,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 1013, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -328,11 +264,7 @@
         "age": 4,
         "techs": [576],
         "rows": [
-          {
-            "unitId": 567,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 567, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -345,11 +277,7 @@
         "age": 4,
         "techs": [576],
         "rows": [
-          {
-            "unitId": 492,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 492, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -362,11 +290,7 @@
         "age": 4,
         "techs": [576],
         "rows": [
-          {
-            "unitId": 492,
-            "count": "8",
-            "entry": "enter"
-          }
+          {"unitId": 492, "count": "8", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -379,11 +303,7 @@
         "age": 4,
         "techs": [576],
         "rows": [
-          {
-            "unitId": 492,
-            "count": "9",
-            "entry": "enter"
-          }
+          {"unitId": 492, "count": "9", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -396,11 +316,7 @@
         "age": 4,
         "techs": [576],
         "rows": [
-          {
-            "unitId": 83,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 83, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -413,11 +329,7 @@
         "age": 4,
         "techs": [576],
         "rows": [
-          {
-            "unitId": 83,
-            "count": "9",
-            "entry": "enter"
-          }
+          {"unitId": 83, "count": "9", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -430,11 +342,7 @@
         "age": 4,
         "techs": [576],
         "rows": [
-          {
-            "unitId": 83,
-            "count": "10",
-            "entry": "enter"
-          }
+          {"unitId": 83, "count": "10", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -458,11 +366,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 492,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 492, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 109,
@@ -475,11 +379,7 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 83,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 83, "count": "5", "entry": "enter"}
         ]
       },
       "buildingId": 109,

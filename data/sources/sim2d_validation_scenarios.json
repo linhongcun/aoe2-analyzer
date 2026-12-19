@@ -8,10 +8,7 @@
   },
   "defaultSeed": 188329,
   "batchRuns": 10,
-  "minReplicatesPolicy": {
-    "normal": 5,
-    "high": 10
-  },
+  "minReplicatesPolicy": {"normal": 5, "high": 10},
   "scenarios": [
     {
       "id": "A1",
@@ -21,10 +18,7 @@
       "phaseSensitivity": "high",
       "titleZh": "17 法兰克游侠 对 27 保加利亚长戟兵",
       "purposeZh": "高相位敏感近战微探针，锁定近战接敌、包围与确定性强短路。",
-      "relatedIssues": [
-        2147,
-        2152
-      ],
+      "relatedIssues": [2147, 2152],
       "config": {
         "mode": "n",
         "a": {
@@ -32,10 +26,7 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 569,
-              "qty": 17
-            }
+            {"uid": 569, "qty": 17}
           ]
         },
         "b": {
@@ -43,16 +34,10 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 359,
-              "qty": 27
-            }
+            {"uid": 359, "qty": 27}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "open",
         "friendlyFireOnAllies": true,
@@ -92,10 +77,7 @@
       "phaseSensitivity": "normal",
       "titleZh": "85 法兰克游侠 对 120 日本长戟兵",
       "purposeZh": "大规模近战原型，提供解析模型与 2D 模型在长时消耗战中的对照锚点。",
-      "relatedIssues": [
-        2152,
-        2154
-      ],
+      "relatedIssues": [2152, 2154],
       "config": {
         "mode": "n",
         "a": {
@@ -103,10 +85,7 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 569,
-              "qty": 85
-            }
+            {"uid": 569, "qty": 85}
           ]
         },
         "b": {
@@ -114,16 +93,10 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 359,
-              "qty": 120
-            }
+            {"uid": 359, "qty": 120}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "open",
         "friendlyFireOnAllies": true,
@@ -163,11 +136,7 @@
       "phaseSensitivity": "normal",
       "titleZh": "不列颠劲弩手 对 意大利劲弩手（1v1）",
       "purposeZh": "远程 1v1 微探针，分离命中率随机性、首发窗口、还击与尾流弹终局。",
-      "relatedIssues": [
-        2147,
-        2151,
-        2152
-      ],
+      "relatedIssues": [2147, 2151, 2152],
       "config": {
         "mode": "1",
         "a": {
@@ -175,10 +144,7 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 492,
-              "qty": 1
-            }
+            {"uid": 492, "qty": 1}
           ]
         },
         "b": {
@@ -186,16 +152,10 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 492,
-              "qty": 1
-            }
+            {"uid": 492, "qty": 1}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "open",
         "friendlyFireOnAllies": true,
@@ -235,11 +195,7 @@
       "phaseSensitivity": "normal",
       "titleZh": "20 不列颠劲弩手 对 20 意大利劲弩手",
       "purposeZh": "等规模远程原型，覆盖弹道散布、集火、先手窗口与批跑分布。",
-      "relatedIssues": [
-        2147,
-        2151,
-        2152
-      ],
+      "relatedIssues": [2147, 2151, 2152],
       "config": {
         "mode": "n",
         "a": {
@@ -247,10 +203,7 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 492,
-              "qty": 20
-            }
+            {"uid": 492, "qty": 20}
           ]
         },
         "b": {
@@ -258,16 +211,10 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 492,
-              "qty": 20
-            }
+            {"uid": 492, "qty": 20}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "open",
         "friendlyFireOnAllies": true,
@@ -307,11 +254,7 @@
       "phaseSensitivity": "normal",
       "titleZh": "20 土耳其火枪手 对 10 法兰克游侠",
       "purposeZh": "低命中率火枪对近战冲锋原型，覆盖远程先手、近战接敌和随机批跑。",
-      "relatedIssues": [
-        2147,
-        2151,
-        2152
-      ],
+      "relatedIssues": [2147, 2151, 2152],
       "config": {
         "mode": "n",
         "a": {
@@ -319,10 +262,7 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 5,
-              "qty": 20
-            }
+            {"uid": 5, "qty": 20}
           ]
         },
         "b": {
@@ -330,16 +270,10 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 569,
-              "qty": 10
-            }
+            {"uid": 569, "qty": 10}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "open",
         "friendlyFireOnAllies": true,
@@ -379,62 +313,27 @@
       "phaseSensitivity": "normal",
       "titleZh": "凯尔特混编重投 对 法兰克单游侠",
       "purposeZh": "小型混编友伤探针，区分敌方全灭时刻与末发友伤落地后的战斗结束时刻。",
-      "relatedIssues": [
-        2147,
-        2148,
-        2152
-      ],
+      "relatedIssues": [2147, 2148, 2152],
       "config": {
         "mode": "mix",
         "a": {
           "civ": "Celts",
           "age": 4,
-          "techs": [
-            67,
-            74,
-            602,
-            68,
-            76,
-            5,
-            47,
-            75,
-            77,
-            377
-          ],
+          "techs": [67, 74, 602, 68, 76, 5, 47, 75, 77, 377],
           "rows": [
-            {
-              "uid": 359,
-              "qty": 4
-            },
-            {
-              "uid": 588,
-              "qty": 1
-            }
+            {"uid": 359, "qty": 4},
+            {"uid": 588, "qty": 1}
           ]
         },
         "b": {
           "civ": "Franks",
           "age": 4,
-          "techs": [
-            67,
-            81,
-            39,
-            68,
-            82,
-            75,
-            80
-          ],
+          "techs": [67, 81, 39, 68, 82, 75, 80],
           "rows": [
-            {
-              "uid": 569,
-              "qty": 1
-            }
+            {"uid": 569, "qty": 1}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "open",
         "friendlyFireOnAllies": true,
@@ -474,11 +373,7 @@
       "phaseSensitivity": "normal",
       "titleZh": "埃塞俄比亚混编 对 法兰克混编",
       "purposeZh": "大规模跨兵种混编原型，覆盖近战、远程、范围伤害、友伤与跨类行序不变性。",
-      "relatedIssues": [
-        2147,
-        2148,
-        2152
-      ],
+      "relatedIssues": [2147, 2148, 2152],
       "config": {
         "mode": "mix",
         "a": {
@@ -486,18 +381,9 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 359,
-              "qty": 20
-            },
-            {
-              "uid": 492,
-              "qty": 20
-            },
-            {
-              "uid": 588,
-              "qty": 2
-            }
+            {"uid": 359, "qty": 20},
+            {"uid": 492, "qty": 20},
+            {"uid": 588, "qty": 2}
           ]
         },
         "b": {
@@ -505,24 +391,12 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 569,
-              "qty": 20
-            },
-            {
-              "uid": 5,
-              "qty": 15
-            },
-            {
-              "uid": 36,
-              "qty": 2
-            }
+            {"uid": 569, "qty": 20},
+            {"uid": 5, "qty": 15},
+            {"uid": 36, "qty": 2}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "open",
         "friendlyFireOnAllies": true,
@@ -562,10 +436,7 @@
       "phaseSensitivity": "normal",
       "titleZh": "高地下 30 法兰克游侠 对 27 保加利亚长戟兵",
       "purposeZh": "高地乘区正交场景，量化 b 方高程优势对近战消耗战的影响。",
-      "relatedIssues": [
-        2152,
-        2153
-      ],
+      "relatedIssues": [2152, 2153],
       "config": {
         "mode": "n",
         "a": {
@@ -573,10 +444,7 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 569,
-              "qty": 30
-            }
+            {"uid": 569, "qty": 30}
           ]
         },
         "b": {
@@ -584,16 +452,10 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 359,
-              "qty": 27
-            }
+            {"uid": 359, "qty": 27}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "b",
         "terrainFormation": "open",
         "friendlyFireOnAllies": true,
@@ -633,12 +495,7 @@
       "phaseSensitivity": "normal",
       "titleZh": "交错阵型劲弩手 对 重型投石车",
       "purposeZh": "交错阵型与范围伤害友伤场景，覆盖编队展开、弹道随机和重投反制。",
-      "relatedIssues": [
-        2147,
-        2151,
-        2152,
-        2153
-      ],
+      "relatedIssues": [2147, 2151, 2152, 2153],
       "config": {
         "mode": "n",
         "a": {
@@ -646,10 +503,7 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 492,
-              "qty": 30
-            }
+            {"uid": 492, "qty": 30}
           ]
         },
         "b": {
@@ -657,16 +511,10 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 588,
-              "qty": 3
-            }
+            {"uid": 588, "qty": 3}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "staggered",
         "friendlyFireOnAllies": true,
@@ -706,10 +554,7 @@
       "phaseSensitivity": "normal",
       "titleZh": "窄口 20 法兰克游侠 对 27 保加利亚长戟兵",
       "purposeZh": "4 格窄口近战正交场景，隔离通道宽度对接触面积和阵型展开的影响。",
-      "relatedIssues": [
-        2152,
-        2153
-      ],
+      "relatedIssues": [2152, 2153],
       "config": {
         "mode": "n",
         "a": {
@@ -717,10 +562,7 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 569,
-              "qty": 20
-            }
+            {"uid": 569, "qty": 20}
           ]
         },
         "b": {
@@ -728,16 +570,10 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 359,
-              "qty": 27
-            }
+            {"uid": 359, "qty": 27}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "chokepoint",
         "friendlyFireOnAllies": true,
@@ -777,13 +613,7 @@
       "phaseSensitivity": "normal",
       "titleZh": "阵前城堡驻军 对 法兰克混编推进",
       "purposeZh": "防御建筑、驻军弹出、绕行寻路与混编推进综合场景，建筑解析参照必须诚实标为不可用。",
-      "relatedIssues": [
-        2147,
-        2148,
-        2150,
-        2152,
-        2153
-      ],
+      "relatedIssues": [2147, 2148, 2150, 2152, 2153],
       "config": {
         "mode": "mix",
         "a": {
@@ -791,20 +621,14 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 492,
-              "qty": 10
-            }
+            {"uid": 492, "qty": 10}
           ],
           "buildings": [
             {
               "bid": 82,
               "pos": "front",
               "garrison": [
-                {
-                  "uid": 492,
-                  "qty": 10
-                }
+                {"uid": 492, "qty": 10}
               ]
             }
           ]
@@ -814,20 +638,11 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 569,
-              "qty": 30
-            },
-            {
-              "uid": 36,
-              "qty": 2
-            }
+            {"uid": 569, "qty": 30},
+            {"uid": 36, "qty": 2}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "open",
         "friendlyFireOnAllies": true,
@@ -867,10 +682,7 @@
       "phaseSensitivity": "normal",
       "titleZh": "施里瓦姆沙骑手 对 不列颠劲弩手",
       "purposeZh": "闪避护盾特色机制探针，忠实记录默认种子单局超时与批跑分布差异。",
-      "relatedIssues": [
-        2151,
-        2152
-      ],
+      "relatedIssues": [2151, 2152],
       "config": {
         "mode": "n",
         "a": {
@@ -878,10 +690,7 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 1753,
-              "qty": 18
-            }
+            {"uid": 1753, "qty": 18}
           ]
         },
         "b": {
@@ -889,22 +698,14 @@
           "age": 4,
           "techs": "c",
           "rows": [
-            {
-              "uid": 492,
-              "qty": 30
-            }
+            {"uid": 492, "qty": 30}
           ]
         },
-        "kite": {
-          "a": false,
-          "b": false
-        },
+        "kite": {"a": false, "b": false},
         "elevation": "flat",
         "terrainFormation": "open",
         "friendlyFireOnAllies": true,
-        "expectedSpecialMechs": [
-          "dodge-shield"
-        ],
+        "expectedSpecialMechs": ["dodge-shield"],
         "expectedStochastic": true
       },
       "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=1753.Gurjaras.4.c&b=492.Britons.4.c&m=n&na=18&nb=30",

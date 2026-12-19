@@ -6,33 +6,19 @@
     "meta": {
       "type": "object",
       "properties": {
-        "commit": {
-          "type": "string"
-        },
-        "eligibilityPolicy": {
-          "type": "string"
-        },
-        "engineVerifiedInPinnedBuild": {
-          "type": "boolean"
-        },
-        "fields": {
-          "$ref": "common.defs.json#/$defs/stringArray"
-        },
-        "generatedBy": {
-          "type": "string"
-        },
-        "patch": {
-          "type": "string"
-        },
-        "repo": {
-          "type": "string"
-        },
-        "sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        }
+        "commit": {"type": "string"},
+        "eligibilityPolicy": {"type": "string"},
+        "engineVerifiedInPinnedBuild": {"type": "boolean"},
+        "fields": {"$ref": "common.defs.json#/$defs/stringArray"},
+        "generatedBy": {"type": "string"},
+        "patch": {"type": "string"},
+        "repo": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       },
-      "required": ["commit", "eligibilityPolicy", "engineVerifiedInPinnedBuild", "fields", "generatedBy", "patch", "repo", "sha256"],
+      "required": [
+        "commit", "eligibilityPolicy", "engineVerifiedInPinnedBuild", "fields", "generatedBy",
+        "patch", "repo", "sha256"
+      ],
       "additionalProperties": false
     },
     "units": {
@@ -41,15 +27,9 @@
         "^[0-9]+$": {
           "type": "object",
           "properties": {
-            "hp": {
-              "type": "number"
-            },
-            "class": {
-              "type": "integer"
-            },
-            "type": {
-              "type": "integer"
-            },
+            "hp": {"type": "number"},
+            "class": {"type": "integer"},
+            "type": {"type": "integer"},
             "healRate": {
               "type": ["number", "null"]
             },
@@ -68,24 +48,16 @@
     },
     "baseOverrides": {
       "type": "object",
-      "propertyNames": {
-        "pattern": "\\S"
-      },
+      "propertyNames": {"pattern": "\\S"},
       "additionalProperties": {
         "type": "object",
         "patternProperties": {
           "^[0-9]+$": {
             "type": "object",
             "properties": {
-              "hp": {
-                "type": "number"
-              },
-              "class": {
-                "type": "integer"
-              },
-              "type": {
-                "type": "integer"
-              },
+              "hp": {"type": "number"},
+              "class": {"type": "integer"},
+              "type": {"type": "integer"},
               "healRate": {
                 "type": ["number", "null"]
               },
@@ -106,26 +78,18 @@
         "^[0-9]+$": {
           "type": "object",
           "properties": {
-            "requires": {
-              "$ref": "common.defs.json#/$defs/integerArray"
-            },
-            "count": {
-              "type": "integer"
-            },
+            "requires": {"$ref": "common.defs.json#/$defs/integerArray"},
+            "count": {"type": "integer"},
             "effects": {
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
-                  "units": {
-                    "$ref": "common.defs.json#/$defs/integerArray"
-                  },
+                  "units": {"$ref": "common.defs.json#/$defs/integerArray"},
                   "op": {
                     "enum": ["set", "add", "mul"]
                   },
-                  "value": {
-                    "type": "number"
-                  }
+                  "value": {"type": "number"}
                 },
                 "required": ["units", "op", "value"],
                 "additionalProperties": false
@@ -138,12 +102,8 @@
       },
       "additionalProperties": false
     },
-    "hostIds": {
-      "$ref": "common.defs.json#/$defs/integerArray"
-    },
-    "organicClasses": {
-      "$ref": "common.defs.json#/$defs/integerArray"
-    }
+    "hostIds": {"$ref": "common.defs.json#/$defs/integerArray"},
+    "organicClasses": {"$ref": "common.defs.json#/$defs/integerArray"}
   },
   "required": ["meta", "units", "baseOverrides", "rateTechs", "hostIds", "organicClasses"],
   "additionalProperties": false

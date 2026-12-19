@@ -135,6 +135,7 @@ def main():
         OUT,
         data,
         check=check,
+        compact=True,
         stale_message='relic_income.json differs from pinned .dat; rerun scripts/relic_income_build.py',
     )
     print('relic income: %d civilizations, 7 audited resource commands; no game client run' % len(data['civs']))

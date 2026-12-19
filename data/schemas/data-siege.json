@@ -4,51 +4,53 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schemaVersion",
-    "meta",
-    "classes",
-    "attackers",
-    "buildings",
-    "civModifiers",
-    "armorTechs",
-    "attackerTechs",
-    "ageAutoBuildings",
-    "defenderClass13Invariant",
-    "coverage",
-    "audit"
+    "schemaVersion", "meta", "classes", "attackers", "buildings", "civModifiers", "armorTechs",
+    "attackerTechs", "ageAutoBuildings", "defenderClass13Invariant", "coverage", "audit"
   ],
   "properties": {
-    "schemaVersion": { "const": 4 },
+    "schemaVersion": {"const": 4},
     "meta": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["generatedBy", "patch", "dat", "techtree", "mechanics", "model", "engineVerifiedInPinnedBuild", "fields"],
+      "required": [
+        "generatedBy", "patch", "dat", "techtree", "mechanics", "model",
+        "engineVerifiedInPinnedBuild", "fields"
+      ],
       "properties": {
-        "generatedBy": { "const": "scripts/siege_build.py" },
-        "patch": { "type": "string", "minLength": 1 },
-        "model": { "type": "string", "minLength": 1 },
-        "engineVerifiedInPinnedBuild": { "const": false },
-        "fields": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "generatedBy": {"const": "scripts/siege_build.py"},
+        "patch": {"type": "string", "minLength": 1},
+        "model": {"type": "string", "minLength": 1},
+        "engineVerifiedInPinnedBuild": {"const": false},
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
         "dat": {
           "type": "object",
           "additionalProperties": false,
           "required": ["repo", "commit", "path", "sha256", "version", "markers", "parser"],
           "properties": {
-            "repo": { "type": "string", "minLength": 1 },
-            "commit": { "$ref": "#/$defs/commit" },
-            "path": { "const": "dat/empires2_x2_p1.dat" },
-            "sha256": { "$ref": "#/$defs/sha256" },
-            "version": { "const": "VER 8.9" },
-            "parser": { "const": "genieutils-py==0.1.2" },
+            "repo": {"type": "string", "minLength": 1},
+            "commit": {"$ref": "#/$defs/commit"},
+            "path": {"const": "dat/empires2_x2_p1.dat"},
+            "sha256": {"$ref": "#/$defs/sha256"},
+            "version": {"const": "VER 8.9"},
+            "parser": {"const": "genieutils-py==0.1.2"},
             "markers": {
               "type": "object",
               "additionalProperties": false,
               "required": ["civs", "techs", "effects", "newestCivs"],
               "properties": {
-                "civs": { "type": "integer", "minimum": 1 },
-                "techs": { "type": "integer", "minimum": 1 },
-                "effects": { "type": "integer", "minimum": 1 },
-                "newestCivs": { "type": "array", "items": { "type": "string" }, "minItems": 3, "maxItems": 3 }
+                "civs": {"type": "integer", "minimum": 1},
+                "techs": {"type": "integer", "minimum": 1},
+                "effects": {"type": "integer", "minimum": 1},
+                "newestCivs": {
+                  "type": "array",
+                  "items": {"type": "string"},
+                  "minItems": 3,
+                  "maxItems": 3
+                }
               }
             }
           }
@@ -58,11 +60,11 @@
           "additionalProperties": false,
           "required": ["repo", "commit", "path", "sha256", "matches"],
           "properties": {
-            "repo": { "type": "string", "minLength": 1 },
-            "commit": { "$ref": "#/$defs/commit" },
-            "path": { "const": "data/data.json" },
-            "sha256": { "$ref": "#/$defs/sha256" },
-            "matches": { "const": true }
+            "repo": {"type": "string", "minLength": 1},
+            "commit": {"$ref": "#/$defs/commit"},
+            "path": {"const": "data/data.json"},
+            "sha256": {"$ref": "#/$defs/sha256"},
+            "matches": {"const": true}
           }
         },
         "mechanics": {
@@ -70,10 +72,10 @@
           "additionalProperties": false,
           "required": ["url", "sha256", "section", "limitation"],
           "properties": {
-            "url": { "type": "string", "pattern": "^https://" },
-            "sha256": { "$ref": "#/$defs/sha256" },
-            "section": { "type": "string", "minLength": 1 },
-            "limitation": { "type": "string", "minLength": 1 }
+            "url": {"type": "string", "pattern": "^https://"},
+            "sha256": {"$ref": "#/$defs/sha256"},
+            "section": {"type": "string", "minLength": 1},
+            "limitation": {"type": "string", "minLength": 1}
           }
         }
       }
@@ -83,13 +85,13 @@
       "additionalProperties": false,
       "required": ["3", "4", "11", "13", "16", "20", "37"],
       "properties": {
-        "3": { "const": "穿刺" },
-        "4": { "const": "近战" },
-        "11": { "const": "所有建筑" },
-        "13": { "const": "石质防御" },
-        "16": { "const": "船只" },
-        "20": { "const": "攻城武器" },
-        "37": { "const": "重型攻城武器" }
+        "3": {"const": "穿刺"},
+        "4": {"const": "近战"},
+        "11": {"const": "所有建筑"},
+        "13": {"const": "石质防御"},
+        "16": {"const": "船只"},
+        "20": {"const": "攻城武器"},
+        "37": {"const": "重型攻城武器"}
       }
     },
     "attackers": {
@@ -97,8 +99,8 @@
       "additionalProperties": false,
       "required": ["36", "1709"],
       "properties": {
-        "36": { "$ref": "#/$defs/cannonCombat" },
-        "1709": { "$ref": "#/$defs/howitzerCombat" }
+        "36": {"$ref": "#/$defs/cannonCombat"},
+        "1709": {"$ref": "#/$defs/howitzerCombat"}
       }
     },
     "buildings": {
@@ -106,15 +108,15 @@
       "additionalProperties": false,
       "required": ["79", "82", "109", "117", "155", "234", "235", "236", "487"],
       "properties": {
-        "79": { "$ref": "#/$defs/buildingCombat" },
-        "82": { "$ref": "#/$defs/buildingCombat" },
-        "109": { "$ref": "#/$defs/buildingCombat" },
-        "117": { "$ref": "#/$defs/buildingCombat" },
-        "155": { "$ref": "#/$defs/buildingCombat" },
-        "234": { "$ref": "#/$defs/buildingCombat" },
-        "235": { "$ref": "#/$defs/buildingCombat" },
-        "236": { "$ref": "#/$defs/buildingCombat" },
-        "487": { "$ref": "#/$defs/buildingCombat" }
+        "79": {"$ref": "#/$defs/buildingCombat"},
+        "82": {"$ref": "#/$defs/buildingCombat"},
+        "109": {"$ref": "#/$defs/buildingCombat"},
+        "117": {"$ref": "#/$defs/buildingCombat"},
+        "155": {"$ref": "#/$defs/buildingCombat"},
+        "234": {"$ref": "#/$defs/buildingCombat"},
+        "235": {"$ref": "#/$defs/buildingCombat"},
+        "236": {"$ref": "#/$defs/buildingCombat"},
+        "487": {"$ref": "#/$defs/buildingCombat"}
       }
     },
     "civModifiers": {
@@ -122,8 +124,8 @@
       "additionalProperties": false,
       "required": ["Burgundians", "Spanish"],
       "properties": {
-        "Burgundians": { "$ref": "#/$defs/civModifier" },
-        "Spanish": { "$ref": "#/$defs/civModifier" }
+        "Burgundians": {"$ref": "#/$defs/civModifier"},
+        "Spanish": {"$ref": "#/$defs/civModifier"}
       }
     },
     "armorTechs": {
@@ -131,8 +133,8 @@
       "additionalProperties": false,
       "required": ["50", "51"],
       "properties": {
-        "50": { "$ref": "#/$defs/armorTech" },
-        "51": { "$ref": "#/$defs/armorTech" }
+        "50": {"$ref": "#/$defs/armorTech"},
+        "51": {"$ref": "#/$defs/armorTech"}
       }
     },
     "attackerTechs": {
@@ -140,7 +142,7 @@
       "additionalProperties": false,
       "required": ["377"],
       "properties": {
-        "377": { "$ref": "#/$defs/attackerTech" }
+        "377": {"$ref": "#/$defs/attackerTech"}
       }
     },
     "ageAutoBuildings": {
@@ -148,12 +150,12 @@
       "additionalProperties": false,
       "required": ["79", "117", "487"],
       "properties": {
-        "79": { "$ref": "#/$defs/ageAutoBuilding" },
-        "117": { "$ref": "#/$defs/ageAutoBuilding" },
-        "487": { "$ref": "#/$defs/ageAutoBuilding" }
+        "79": {"$ref": "#/$defs/ageAutoBuilding"},
+        "117": {"$ref": "#/$defs/ageAutoBuilding"},
+        "487": {"$ref": "#/$defs/ageAutoBuilding"}
       }
     },
-    "defenderClass13Invariant": { "const": true },
+    "defenderClass13Invariant": {"const": true},
     "coverage": {
       "type": "array",
       "minItems": 27,
@@ -166,12 +168,14 @@
             "additionalProperties": false,
             "required": ["unit", "building", "civs", "armors", "attackerTechs", "status"],
             "properties": {
-              "unit": { "const": 36 },
-              "building": { "enum": [79, 82, 109, 234, 235, 236] },
-              "civs": { "$ref": "#/$defs/civsWithSe" },
-              "armors": { "$ref": "#/$defs/armorTechCombos" },
-              "attackerTechs": { "$ref": "#/$defs/seAttackerTechCombos" },
-              "status": { "const": "verified" }
+              "unit": {"const": 36},
+              "building": {
+                "enum": [79, 82, 109, 234, 235, 236]
+              },
+              "civs": {"$ref": "#/$defs/civsWithSe"},
+              "armors": {"$ref": "#/$defs/armorTechCombos"},
+              "attackerTechs": {"$ref": "#/$defs/seAttackerTechCombos"},
+              "status": {"const": "verified"}
             }
           },
           {
@@ -179,12 +183,14 @@
             "additionalProperties": false,
             "required": ["unit", "building", "civs", "armors", "attackerTechs", "status"],
             "properties": {
-              "unit": { "const": 36 },
-              "building": { "enum": [79, 82, 109, 234, 235, 236] },
-              "civs": { "$ref": "#/$defs/civsWithoutSe" },
-              "armors": { "$ref": "#/$defs/armorTechCombos" },
-              "attackerTechs": { "$ref": "#/$defs/emptyAttackerTechCombos" },
-              "status": { "const": "verified" }
+              "unit": {"const": 36},
+              "building": {
+                "enum": [79, 82, 109, 234, 235, 236]
+              },
+              "civs": {"$ref": "#/$defs/civsWithoutSe"},
+              "armors": {"$ref": "#/$defs/armorTechCombos"},
+              "attackerTechs": {"$ref": "#/$defs/emptyAttackerTechCombos"},
+              "status": {"const": "verified"}
             }
           },
           {
@@ -192,12 +198,14 @@
             "additionalProperties": false,
             "required": ["unit", "building", "civs", "armors", "attackerTechs", "status"],
             "properties": {
-              "unit": { "const": 36 },
-              "building": { "enum": [117, 155, 487] },
-              "civs": { "$ref": "#/$defs/civsWithSe" },
-              "armors": { "$ref": "#/$defs/emptyArmorCombos" },
-              "attackerTechs": { "$ref": "#/$defs/seAttackerTechCombos" },
-              "status": { "const": "verified" }
+              "unit": {"const": 36},
+              "building": {
+                "enum": [117, 155, 487]
+              },
+              "civs": {"$ref": "#/$defs/civsWithSe"},
+              "armors": {"$ref": "#/$defs/emptyArmorCombos"},
+              "attackerTechs": {"$ref": "#/$defs/seAttackerTechCombos"},
+              "status": {"const": "verified"}
             }
           },
           {
@@ -205,12 +213,14 @@
             "additionalProperties": false,
             "required": ["unit", "building", "civs", "armors", "attackerTechs", "status"],
             "properties": {
-              "unit": { "const": 36 },
-              "building": { "enum": [117, 155, 487] },
-              "civs": { "$ref": "#/$defs/civsWithoutSe" },
-              "armors": { "$ref": "#/$defs/emptyArmorCombos" },
-              "attackerTechs": { "$ref": "#/$defs/emptyAttackerTechCombos" },
-              "status": { "const": "verified" }
+              "unit": {"const": 36},
+              "building": {
+                "enum": [117, 155, 487]
+              },
+              "civs": {"$ref": "#/$defs/civsWithoutSe"},
+              "armors": {"$ref": "#/$defs/emptyArmorCombos"},
+              "attackerTechs": {"$ref": "#/$defs/emptyAttackerTechCombos"},
+              "status": {"const": "verified"}
             }
           },
           {
@@ -218,12 +228,16 @@
             "additionalProperties": false,
             "required": ["unit", "building", "civs", "armors", "attackerTechs", "status"],
             "properties": {
-              "unit": { "const": 1709 },
-              "building": { "enum": [79, 82, 109, 234, 235, 236] },
-              "civs": { "const": ["", "Bohemians"] },
-              "armors": { "$ref": "#/$defs/armorTechCombos" },
-              "attackerTechs": { "$ref": "#/$defs/seAttackerTechCombos" },
-              "status": { "const": "verified" }
+              "unit": {"const": 1709},
+              "building": {
+                "enum": [79, 82, 109, 234, 235, 236]
+              },
+              "civs": {
+                "const": ["", "Bohemians"]
+              },
+              "armors": {"$ref": "#/$defs/armorTechCombos"},
+              "attackerTechs": {"$ref": "#/$defs/seAttackerTechCombos"},
+              "status": {"const": "verified"}
             }
           },
           {
@@ -231,12 +245,16 @@
             "additionalProperties": false,
             "required": ["unit", "building", "civs", "armors", "attackerTechs", "status"],
             "properties": {
-              "unit": { "const": 1709 },
-              "building": { "enum": [117, 155, 487] },
-              "civs": { "const": ["", "Bohemians"] },
-              "armors": { "$ref": "#/$defs/emptyArmorCombos" },
-              "attackerTechs": { "$ref": "#/$defs/seAttackerTechCombos" },
-              "status": { "const": "verified" }
+              "unit": {"const": 1709},
+              "building": {
+                "enum": [117, 155, 487]
+              },
+              "civs": {
+                "const": ["", "Bohemians"]
+              },
+              "armors": {"$ref": "#/$defs/emptyArmorCombos"},
+              "attackerTechs": {"$ref": "#/$defs/seAttackerTechCombos"},
+              "status": {"const": "verified"}
             }
           }
         ]
@@ -246,170 +264,111 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "rawCivsCompared",
-        "rawCombatEqual",
-        "civs",
-        "howitzer",
-        "defenderClass13",
-        "chemistry",
-        "armorTechs",
-        "armorTechCoverage",
-        "attackerTechs",
-        "ageAutoBuildings",
-        "ageAutoCoverage"
+        "rawCivsCompared", "rawCombatEqual", "civs", "howitzer", "defenderClass13", "chemistry",
+        "armorTechs", "armorTechCoverage", "attackerTechs", "ageAutoBuildings", "ageAutoCoverage"
       ],
       "properties": {
         "rawCivsCompared": {
           "const": [
-            "Gaia",
-            "British",
-            "Berbers",
-            "Bohemians",
-            "Burgundians",
-            "Burmese",
-            "Byzantine",
-            "Dravidians",
-            "Ethiopians",
-            "French",
-            "Goths",
-            "Gurjaras",
-            "Hindustanis",
-            "Italians",
-            "Jurchens",
-            "Koreans",
-            "Lithuanians",
-            "Malay",
-            "Malians",
-            "Persians",
-            "Poles",
-            "Portuguese",
-            "Saracens",
-            "Spanish",
-            "Teutons",
-            "Turks",
-            "Vietnamese"
+            "Gaia", "British", "Berbers", "Bohemians", "Burgundians", "Burmese", "Byzantine",
+            "Dravidians", "Ethiopians", "French", "Goths", "Gurjaras", "Hindustanis", "Italians",
+            "Jurchens", "Koreans", "Lithuanians", "Malay", "Malians", "Persians", "Poles",
+            "Portuguese", "Saracens", "Spanish", "Teutons", "Turks", "Vietnamese"
           ]
         },
-        "rawCombatEqual": { "const": true },
-        "armorTechCoverage": { "type": "string", "minLength": 1 },
+        "rawCombatEqual": {"const": true},
+        "armorTechCoverage": {"type": "string", "minLength": 1},
         "civs": {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "Berbers",
-            "Bohemians",
-            "Burgundians",
-            "Burmese",
-            "Byzantines",
-            "Dravidians",
-            "Ethiopians",
-            "Franks",
-            "Goths",
-            "Gurjaras",
-            "Hindustanis",
-            "Italians",
-            "Jurchens",
-            "Koreans",
-            "Lithuanians",
-            "Malay",
-            "Malians",
-            "Persians",
-            "Poles",
-            "Portuguese",
-            "Saracens",
-            "Spanish",
-            "Teutons",
-            "Turks",
-            "Vietnamese"
+            "Berbers", "Bohemians", "Burgundians", "Burmese", "Byzantines", "Dravidians",
+            "Ethiopians", "Franks", "Goths", "Gurjaras", "Hindustanis", "Italians", "Jurchens",
+            "Koreans", "Lithuanians", "Malay", "Malians", "Persians", "Poles", "Portuguese",
+            "Saracens", "Spanish", "Teutons", "Turks", "Vietnamese"
           ],
           "properties": {
-            "Berbers": { "$ref": "#/$defs/civAudit" },
-            "Bohemians": { "$ref": "#/$defs/civAudit" },
-            "Burgundians": { "$ref": "#/$defs/civAudit" },
-            "Burmese": { "$ref": "#/$defs/civAudit" },
-            "Byzantines": { "$ref": "#/$defs/civAudit" },
-            "Dravidians": { "$ref": "#/$defs/civAudit" },
-            "Ethiopians": { "$ref": "#/$defs/civAudit" },
-            "Franks": { "$ref": "#/$defs/civAudit" },
-            "Goths": { "$ref": "#/$defs/civAudit" },
-            "Gurjaras": { "$ref": "#/$defs/civAudit" },
-            "Hindustanis": { "$ref": "#/$defs/civAudit" },
-            "Italians": { "$ref": "#/$defs/civAudit" },
-            "Jurchens": { "$ref": "#/$defs/civAudit" },
-            "Koreans": { "$ref": "#/$defs/civAudit" },
-            "Lithuanians": { "$ref": "#/$defs/civAudit" },
-            "Malay": { "$ref": "#/$defs/civAudit" },
-            "Malians": { "$ref": "#/$defs/civAudit" },
-            "Persians": { "$ref": "#/$defs/civAudit" },
-            "Poles": { "$ref": "#/$defs/civAudit" },
-            "Portuguese": { "$ref": "#/$defs/civAudit" },
-            "Saracens": { "$ref": "#/$defs/civAudit" },
-            "Spanish": { "$ref": "#/$defs/civAudit" },
-            "Teutons": { "$ref": "#/$defs/civAudit" },
-            "Turks": { "$ref": "#/$defs/civAudit" },
-            "Vietnamese": { "$ref": "#/$defs/civAudit" }
+            "Berbers": {"$ref": "#/$defs/civAudit"},
+            "Bohemians": {"$ref": "#/$defs/civAudit"},
+            "Burgundians": {"$ref": "#/$defs/civAudit"},
+            "Burmese": {"$ref": "#/$defs/civAudit"},
+            "Byzantines": {"$ref": "#/$defs/civAudit"},
+            "Dravidians": {"$ref": "#/$defs/civAudit"},
+            "Ethiopians": {"$ref": "#/$defs/civAudit"},
+            "Franks": {"$ref": "#/$defs/civAudit"},
+            "Goths": {"$ref": "#/$defs/civAudit"},
+            "Gurjaras": {"$ref": "#/$defs/civAudit"},
+            "Hindustanis": {"$ref": "#/$defs/civAudit"},
+            "Italians": {"$ref": "#/$defs/civAudit"},
+            "Jurchens": {"$ref": "#/$defs/civAudit"},
+            "Koreans": {"$ref": "#/$defs/civAudit"},
+            "Lithuanians": {"$ref": "#/$defs/civAudit"},
+            "Malay": {"$ref": "#/$defs/civAudit"},
+            "Malians": {"$ref": "#/$defs/civAudit"},
+            "Persians": {"$ref": "#/$defs/civAudit"},
+            "Poles": {"$ref": "#/$defs/civAudit"},
+            "Portuguese": {"$ref": "#/$defs/civAudit"},
+            "Saracens": {"$ref": "#/$defs/civAudit"},
+            "Spanish": {"$ref": "#/$defs/civAudit"},
+            "Teutons": {"$ref": "#/$defs/civAudit"},
+            "Turks": {"$ref": "#/$defs/civAudit"},
+            "Vietnamese": {"$ref": "#/$defs/civAudit"}
           }
         },
-        "howitzer": { "$ref": "#/$defs/howitzerAudit" },
-        "defenderClass13": { "$ref": "#/$defs/defenderClass13Audit" },
+        "howitzer": {"$ref": "#/$defs/howitzerAudit"},
+        "defenderClass13": {"$ref": "#/$defs/defenderClass13Audit"},
         "chemistry": {
           "type": "object",
           "additionalProperties": false,
           "required": ["tech", "effect", "name", "relevantCommands", "commandsSha256"],
           "properties": {
-            "tech": { "const": 47 },
-            "effect": { "type": "integer" },
-            "name": { "type": "string", "minLength": 1 },
-            "relevantCommands": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/command" } },
-            "commandsSha256": { "$ref": "#/$defs/sha256" }
+            "tech": {"const": 47},
+            "effect": {"type": "integer"},
+            "name": {"type": "string", "minLength": 1},
+            "relevantCommands": {
+              "type": "array",
+              "maxItems": 0,
+              "items": {"$ref": "#/$defs/command"}
+            },
+            "commandsSha256": {"$ref": "#/$defs/sha256"}
           }
         },
         "armorTechs": {
           "type": "array",
           "minItems": 2,
           "maxItems": 2,
-          "items": { "$ref": "#/$defs/armorTechAudit" }
+          "items": {"$ref": "#/$defs/armorTechAudit"}
         },
         "attackerTechs": {
           "type": "array",
           "minItems": 1,
           "maxItems": 1,
-          "items": { "$ref": "#/$defs/attackerTechAudit" }
+          "items": {"$ref": "#/$defs/attackerTechAudit"}
         },
         "ageAutoBuildings": {
           "type": "array",
           "minItems": 2,
           "maxItems": 2,
-          "items": { "$ref": "#/$defs/ageAutoBuildingAudit" }
+          "items": {"$ref": "#/$defs/ageAutoBuildingAudit"}
         },
-        "ageAutoCoverage": { "type": "string", "minLength": 1 }
+        "ageAutoCoverage": {"type": "string", "minLength": 1}
       }
     }
   },
   "$defs": {
-    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
     "civsWithSe": {
       "const": [
-        "",
-        "Berbers",
-        "Bohemians",
-        "Burmese",
-        "Ethiopians",
-        "Franks",
-        "Hindustanis",
-        "Jurchens",
-        "Koreans",
-        "Malay",
-        "Poles",
-        "Portuguese",
-        "Saracens",
-        "Teutons",
-        "Vietnamese"
+        "", "Berbers", "Bohemians", "Burmese", "Ethiopians", "Franks", "Hindustanis", "Jurchens",
+        "Koreans", "Malay", "Poles", "Portuguese", "Saracens", "Teutons", "Vietnamese"
       ]
     },
     "civsWithoutSe": {
-      "const": ["Burgundians", "Byzantines", "Dravidians", "Goths", "Gurjaras", "Italians", "Lithuanians", "Malians", "Persians", "Spanish", "Turks"]
+      "const": [
+        "Burgundians", "Byzantines", "Dravidians", "Goths", "Gurjaras", "Italians", "Lithuanians",
+        "Malians", "Persians", "Spanish", "Turks"
+      ]
     },
     "armorTechCombos": {
       "type": "array",
@@ -417,14 +376,21 @@
       "maxItems": 4,
       "uniqueItems": true,
       "items": {
-        "enum": [[], [50], [51], [50, 51]]
+        "enum": [
+          [],
+          [50],
+          [51],
+          [50, 51]
+        ]
       }
     },
     "emptyArmorCombos": {
       "type": "array",
       "minItems": 1,
       "maxItems": 1,
-      "items": { "const": [] }
+      "items": {
+        "const": []
+      }
     },
     "seAttackerTechCombos": {
       "type": "array",
@@ -432,18 +398,26 @@
       "maxItems": 2,
       "uniqueItems": true,
       "items": {
-        "enum": [[], [377]]
+        "enum": [
+          [],
+          [377]
+        ]
       }
     },
     "emptyAttackerTechCombos": {
       "type": "array",
       "minItems": 1,
       "maxItems": 1,
-      "items": { "const": [] }
+      "items": {
+        "const": []
+      }
     },
     "classPair": {
       "type": "array",
-      "prefixItems": [{ "type": "integer", "minimum": 0 }, { "type": "number" }],
+      "prefixItems": [
+        {"type": "integer", "minimum": 0},
+        {"type": "number"}
+      ],
       "items": false,
       "minItems": 2,
       "maxItems": 2
@@ -451,96 +425,95 @@
     "classes": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/classPair" }
+      "items": {"$ref": "#/$defs/classPair"}
     },
     "optionalClasses": {
       "type": "array",
       "minItems": 0,
-      "items": { "$ref": "#/$defs/classPair" }
+      "items": {"$ref": "#/$defs/classPair"}
     },
     "modifiers": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "bonusResistance",
-        "reflection",
-        "blastDamage",
-        "accuracy",
-        "projectiles",
-        "maxProjectiles",
-        "secondaryProjectile",
-        "specialAbility",
-        "chargeType",
-        "chargeEvent",
-        "rear",
-        "flank"
+        "bonusResistance", "reflection", "blastDamage", "accuracy", "projectiles", "maxProjectiles",
+        "secondaryProjectile", "specialAbility", "chargeType", "chargeEvent", "rear", "flank"
       ],
       "properties": {
-        "bonusResistance": { "type": "number" },
-        "reflection": { "type": "number" },
-        "blastDamage": { "type": "number" },
-        "accuracy": { "type": "number" },
-        "projectiles": { "type": "number" },
-        "maxProjectiles": { "type": "integer" },
-        "secondaryProjectile": { "type": "integer" },
-        "specialAbility": { "type": "integer" },
-        "chargeType": { "type": "integer" },
-        "chargeEvent": { "type": "integer" },
-        "rear": { "type": "number" },
-        "flank": { "type": "number" }
+        "bonusResistance": {"type": "number"},
+        "reflection": {"type": "number"},
+        "blastDamage": {"type": "number"},
+        "accuracy": {"type": "number"},
+        "projectiles": {"type": "number"},
+        "maxProjectiles": {"type": "integer"},
+        "secondaryProjectile": {"type": "integer"},
+        "specialAbility": {"type": "integer"},
+        "chargeType": {"type": "integer"},
+        "chargeEvent": {"type": "integer"},
+        "rear": {"type": "number"},
+        "flank": {"type": "number"}
       }
     },
     "cannonCombat": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "hp", "class", "attacks", "armors", "baseArmor", "reload", "modifiers", "modifiersVerified", "attacksComplete", "armorsComplete"],
+      "required": [
+        "id", "hp", "class", "attacks", "armors", "baseArmor", "reload", "modifiers",
+        "modifiersVerified", "attacksComplete", "armorsComplete"
+      ],
       "properties": {
-        "id": { "const": 36 },
-        "class": { "type": "integer", "minimum": 0 },
-        "hp": { "type": "number", "exclusiveMinimum": 0 },
-        "reload": { "type": "number", "exclusiveMinimum": 0 },
-        "baseArmor": { "type": "number", "minimum": 0 },
-        "attacks": { "$ref": "#/$defs/classes" },
-        "armors": { "$ref": "#/$defs/classes" },
-        "attacksComplete": { "const": true },
-        "armorsComplete": { "const": true },
-        "modifiersVerified": { "const": true },
-        "modifiers": { "$ref": "#/$defs/modifiers" }
+        "id": {"const": 36},
+        "class": {"type": "integer", "minimum": 0},
+        "hp": {"type": "number", "exclusiveMinimum": 0},
+        "reload": {"type": "number", "exclusiveMinimum": 0},
+        "baseArmor": {"type": "number", "minimum": 0},
+        "attacks": {"$ref": "#/$defs/classes"},
+        "armors": {"$ref": "#/$defs/classes"},
+        "attacksComplete": {"const": true},
+        "armorsComplete": {"const": true},
+        "modifiersVerified": {"const": true},
+        "modifiers": {"$ref": "#/$defs/modifiers"}
       }
     },
     "howitzerCombat": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "hp", "class", "attacks", "armors", "baseArmor", "reload", "modifiers", "modifiersVerified", "attacksComplete", "armorsComplete"],
+      "required": [
+        "id", "hp", "class", "attacks", "armors", "baseArmor", "reload", "modifiers",
+        "modifiersVerified", "attacksComplete", "armorsComplete"
+      ],
       "properties": {
-        "id": { "const": 1709 },
-        "class": { "type": "integer", "minimum": 0 },
-        "hp": { "type": "number", "exclusiveMinimum": 0 },
-        "reload": { "type": "number", "exclusiveMinimum": 0 },
-        "baseArmor": { "type": "number", "minimum": 0 },
-        "attacks": { "$ref": "#/$defs/classes" },
-        "armors": { "$ref": "#/$defs/classes" },
-        "attacksComplete": { "const": true },
-        "armorsComplete": { "const": true },
-        "modifiersVerified": { "const": true },
-        "modifiers": { "$ref": "#/$defs/modifiers" }
+        "id": {"const": 1709},
+        "class": {"type": "integer", "minimum": 0},
+        "hp": {"type": "number", "exclusiveMinimum": 0},
+        "reload": {"type": "number", "exclusiveMinimum": 0},
+        "baseArmor": {"type": "number", "minimum": 0},
+        "attacks": {"$ref": "#/$defs/classes"},
+        "armors": {"$ref": "#/$defs/classes"},
+        "attacksComplete": {"const": true},
+        "armorsComplete": {"const": true},
+        "modifiersVerified": {"const": true},
+        "modifiers": {"$ref": "#/$defs/modifiers"}
       }
     },
     "buildingCombat": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["hp", "class", "attacks", "armors", "baseArmor", "reload", "modifiers", "modifiersVerified", "attacksComplete", "armorsComplete"],
+      "required": [
+        "hp", "class", "attacks", "armors", "baseArmor", "reload", "modifiers", "modifiersVerified",
+        "attacksComplete", "armorsComplete"
+      ],
       "properties": {
-        "class": { "type": "integer", "minimum": 0 },
-        "hp": { "type": "number", "exclusiveMinimum": 0 },
-        "reload": { "type": "number", "minimum": 0 },
-        "baseArmor": { "type": "number", "minimum": 0 },
-        "attacks": { "$ref": "#/$defs/optionalClasses" },
-        "armors": { "$ref": "#/$defs/classes" },
-        "attacksComplete": { "const": true },
-        "armorsComplete": { "const": true },
-        "modifiersVerified": { "const": true },
-        "modifiers": { "$ref": "#/$defs/modifiers" }
+        "class": {"type": "integer", "minimum": 0},
+        "hp": {"type": "number", "exclusiveMinimum": 0},
+        "reload": {"type": "number", "minimum": 0},
+        "baseArmor": {"type": "number", "minimum": 0},
+        "attacks": {"$ref": "#/$defs/optionalClasses"},
+        "armors": {"$ref": "#/$defs/classes"},
+        "attacksComplete": {"const": true},
+        "armorsComplete": {"const": true},
+        "modifiersVerified": {"const": true},
+        "modifiers": {"$ref": "#/$defs/modifiers"}
       }
     },
     "civModifier": {
@@ -548,9 +521,9 @@
       "additionalProperties": false,
       "required": ["attackMul", "reloadMul", "source"],
       "properties": {
-        "attackMul": { "$ref": "#/$defs/optionalClasses" },
-        "reloadMul": { "type": "number", "exclusiveMinimum": 0 },
-        "source": { "type": "string", "minLength": 1 }
+        "attackMul": {"$ref": "#/$defs/optionalClasses"},
+        "reloadMul": {"type": "number", "exclusiveMinimum": 0},
+        "source": {"type": "string", "minLength": 1}
       }
     },
     "armorTech": {
@@ -558,11 +531,15 @@
       "additionalProperties": false,
       "required": ["name", "classes", "hpMul", "armorAdd", "verified"],
       "properties": {
-        "name": { "enum": ["Masonry", "Architecture"] },
-        "classes": { "const": [3, 52] },
-        "hpMul": { "type": "number", "exclusiveMinimum": 0 },
-        "armorAdd": { "$ref": "#/$defs/classes" },
-        "verified": { "const": true }
+        "name": {
+          "enum": ["Masonry", "Architecture"]
+        },
+        "classes": {
+          "const": [3, 52]
+        },
+        "hpMul": {"type": "number", "exclusiveMinimum": 0},
+        "armorAdd": {"$ref": "#/$defs/classes"},
+        "verified": {"const": true}
       }
     },
     "attackerTech": {
@@ -570,10 +547,10 @@
       "additionalProperties": false,
       "required": ["name", "attackMul", "nonCombatAdds", "verified"],
       "properties": {
-        "name": { "const": "Siege Engineers" },
-        "attackMul": { "$ref": "#/$defs/classes" },
-        "nonCombatAdds": { "$ref": "#/$defs/classes" },
-        "verified": { "const": true }
+        "name": {"const": "Siege Engineers"},
+        "attackMul": {"$ref": "#/$defs/classes"},
+        "nonCombatAdds": {"$ref": "#/$defs/classes"},
+        "verified": {"const": true}
       }
     },
     "ageAutoBuilding": {
@@ -581,10 +558,12 @@
       "additionalProperties": false,
       "required": ["age", "hpMul", "tech", "verified"],
       "properties": {
-        "age": { "type": "integer", "minimum": 1, "maximum": 4 },
-        "hpMul": { "type": "number", "exclusiveMinimum": 0 },
-        "tech": { "enum": [71, 102] },
-        "verified": { "const": true }
+        "age": {"type": "integer", "minimum": 1, "maximum": 4},
+        "hpMul": {"type": "number", "exclusiveMinimum": 0},
+        "tech": {
+          "enum": [71, 102]
+        },
+        "verified": {"const": true}
       }
     },
     "command": {
@@ -592,11 +571,11 @@
       "additionalProperties": false,
       "required": ["Type", "A", "B", "C", "D"],
       "properties": {
-        "Type": { "type": "integer" },
-        "A": { "type": "integer" },
-        "B": { "type": "integer" },
-        "C": { "type": "integer" },
-        "D": { "type": "number" }
+        "Type": {"type": "integer"},
+        "A": {"type": "integer"},
+        "B": {"type": "integer"},
+        "C": {"type": "integer"},
+        "D": {"type": "number"}
       }
     },
     "tech": {
@@ -604,26 +583,46 @@
       "additionalProperties": false,
       "required": ["tech", "effect", "name", "requires", "location", "commands"],
       "properties": {
-        "tech": { "type": "integer" },
-        "effect": { "type": "integer" },
-        "name": { "type": "string" },
-        "location": { "type": "integer" },
-        "requires": { "type": "array", "items": { "type": "integer" } },
-        "commands": { "type": "array", "items": { "$ref": "#/$defs/command" } }
+        "tech": {"type": "integer"},
+        "effect": {"type": "integer"},
+        "name": {"type": "string"},
+        "location": {"type": "integer"},
+        "requires": {
+          "type": "array",
+          "items": {"type": "integer"}
+        },
+        "commands": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/command"}
+        }
       }
     },
     "civAudit": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "datName", "combatEffect", "relevantAutoTechs", "relevantTreeCommands", "relevantTeamCommands", "commandsSha256"],
+      "required": [
+        "id", "datName", "combatEffect", "relevantAutoTechs", "relevantTreeCommands",
+        "relevantTeamCommands", "commandsSha256"
+      ],
       "properties": {
-        "id": { "type": "integer", "minimum": 1 },
-        "datName": { "type": "string", "minLength": 1 },
-        "combatEffect": { "enum": ["none", "attackMul", "reloadMul"] },
-        "relevantAutoTechs": { "type": "array", "items": { "$ref": "#/$defs/tech" } },
-        "relevantTreeCommands": { "type": "array", "items": { "$ref": "#/$defs/command" } },
-        "relevantTeamCommands": { "type": "array", "items": { "$ref": "#/$defs/command" } },
-        "commandsSha256": { "$ref": "#/$defs/sha256" }
+        "id": {"type": "integer", "minimum": 1},
+        "datName": {"type": "string", "minLength": 1},
+        "combatEffect": {
+          "enum": ["none", "attackMul", "reloadMul"]
+        },
+        "relevantAutoTechs": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/tech"}
+        },
+        "relevantTreeCommands": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/command"}
+        },
+        "relevantTeamCommands": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/command"}
+        },
+        "commandsSha256": {"$ref": "#/$defs/sha256"}
       }
     },
     "armorTechAudit": {
@@ -631,107 +630,137 @@
       "additionalProperties": false,
       "required": ["tech", "effect", "name", "requires", "location", "matchedClasses", "commandsSha256"],
       "properties": {
-        "tech": { "enum": [50, 51] },
-        "effect": { "type": "integer" },
-        "name": { "enum": ["Masonry", "Architecture"] },
-        "location": { "type": "integer" },
-        "requires": { "type": "array", "items": { "type": "integer" } },
-        "matchedClasses": { "const": [3, 52] },
-        "commandsSha256": { "$ref": "#/$defs/sha256" }
+        "tech": {
+          "enum": [50, 51]
+        },
+        "effect": {"type": "integer"},
+        "name": {
+          "enum": ["Masonry", "Architecture"]
+        },
+        "location": {"type": "integer"},
+        "requires": {
+          "type": "array",
+          "items": {"type": "integer"}
+        },
+        "matchedClasses": {
+          "const": [3, 52]
+        },
+        "commandsSha256": {"$ref": "#/$defs/sha256"}
       }
     },
     "attackerTechAudit": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["tech", "effect", "name", "requires", "location", "matchedClass", "civsWithTech", "civsWithoutTech", "commandsSha256"],
+      "required": [
+        "tech", "effect", "name", "requires", "location", "matchedClass", "civsWithTech",
+        "civsWithoutTech", "commandsSha256"
+      ],
       "properties": {
-        "tech": { "const": 377 },
-        "effect": { "type": "integer" },
-        "name": { "const": "Siege Engineers" },
-        "location": { "type": "integer" },
-        "requires": { "type": "array", "items": { "type": "integer" } },
-        "matchedClass": { "const": 13 },
+        "tech": {"const": 377},
+        "effect": {"type": "integer"},
+        "name": {"const": "Siege Engineers"},
+        "location": {"type": "integer"},
+        "requires": {
+          "type": "array",
+          "items": {"type": "integer"}
+        },
+        "matchedClass": {"const": 13},
         "civsWithTech": {
           "const": [
-            "Berbers",
-            "Bohemians",
-            "Burmese",
-            "Ethiopians",
-            "Franks",
-            "Hindustanis",
-            "Jurchens",
-            "Koreans",
-            "Malay",
-            "Poles",
-            "Portuguese",
-            "Saracens",
-            "Teutons",
-            "Vietnamese"
+            "Berbers", "Bohemians", "Burmese", "Ethiopians", "Franks", "Hindustanis", "Jurchens",
+            "Koreans", "Malay", "Poles", "Portuguese", "Saracens", "Teutons", "Vietnamese"
           ]
         },
-        "civsWithoutTech": { "$ref": "#/$defs/civsWithoutSe" },
-        "commandsSha256": { "$ref": "#/$defs/sha256" }
+        "civsWithoutTech": {"$ref": "#/$defs/civsWithoutSe"},
+        "commandsSha256": {"$ref": "#/$defs/sha256"}
       }
     },
     "ageAutoBuildingAudit": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["tech", "effect", "name", "age", "requires", "location", "matchedBuildings", "hpMul", "ignoredUpgradeCommands", "commandsSha256"],
+      "required": [
+        "tech", "effect", "name", "age", "requires", "location", "matchedBuildings", "hpMul",
+        "ignoredUpgradeCommands", "commandsSha256"
+      ],
       "properties": {
-        "tech": { "enum": [71, 102] },
-        "effect": { "type": "integer" },
-        "name": { "enum": ["Walls HP castle age", "Feudal Age"] },
-        "age": { "type": "integer", "minimum": 1, "maximum": 4 },
-        "location": { "type": "integer" },
-        "requires": { "type": "array", "items": { "type": "integer" } },
+        "tech": {
+          "enum": [71, 102]
+        },
+        "effect": {"type": "integer"},
+        "name": {
+          "enum": ["Walls HP castle age", "Feudal Age"]
+        },
+        "age": {"type": "integer", "minimum": 1, "maximum": 4},
+        "location": {"type": "integer"},
+        "requires": {
+          "type": "array",
+          "items": {"type": "integer"}
+        },
         "matchedBuildings": {
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "enum": [79, 117, 487] }
+          "items": {
+            "enum": [79, 117, 487]
+          }
         },
-        "hpMul": { "type": "number", "exclusiveMinimum": 0 },
-        "ignoredUpgradeCommands": { "type": "array", "items": { "$ref": "#/$defs/command" } },
-        "commandsSha256": { "$ref": "#/$defs/sha256" }
+        "hpMul": {"type": "number", "exclusiveMinimum": 0},
+        "ignoredUpgradeCommands": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/command"}
+        },
+        "commandsSha256": {"$ref": "#/$defs/sha256"}
       }
     },
     "howitzerAudit": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "unit",
-        "civs",
-        "civId",
-        "datName",
-        "relevantAutoTechs",
-        "relevantTreeCommands",
-        "relevantTeamCommands",
-        "upgradeTech",
-        "uniqueTech",
-        "chemistryRelevantCommands",
-        "siegeEngineersVerified",
-        "commandsSha256"
+        "unit", "civs", "civId", "datName", "relevantAutoTechs", "relevantTreeCommands",
+        "relevantTeamCommands", "upgradeTech", "uniqueTech", "chemistryRelevantCommands",
+        "siegeEngineersVerified", "commandsSha256"
       ],
       "properties": {
-        "unit": { "const": 1709 },
-        "civs": { "const": ["Bohemians"] },
-        "civId": { "type": "integer", "minimum": 1 },
-        "datName": { "const": "Bohemians" },
-        "relevantAutoTechs": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/tech" } },
-        "relevantTreeCommands": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/command" } },
-        "relevantTeamCommands": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/command" } },
+        "unit": {"const": 1709},
+        "civs": {
+          "const": ["Bohemians"]
+        },
+        "civId": {"type": "integer", "minimum": 1},
+        "datName": {"const": "Bohemians"},
+        "relevantAutoTechs": {
+          "type": "array",
+          "maxItems": 0,
+          "items": {"$ref": "#/$defs/tech"}
+        },
+        "relevantTreeCommands": {
+          "type": "array",
+          "maxItems": 0,
+          "items": {"$ref": "#/$defs/command"}
+        },
+        "relevantTeamCommands": {
+          "type": "array",
+          "maxItems": 0,
+          "items": {"$ref": "#/$defs/command"}
+        },
         "upgradeTech": {
           "type": "object",
           "additionalProperties": false,
           "required": ["tech", "effect", "name", "requires", "location", "relevantAttrCommands", "commandsSha256"],
           "properties": {
-            "tech": { "const": 787 },
-            "effect": { "type": "integer" },
-            "name": { "const": "Houfnice" },
-            "requires": { "type": "array", "items": { "type": "integer" } },
-            "location": { "type": "integer" },
-            "relevantAttrCommands": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/command" } },
-            "commandsSha256": { "$ref": "#/$defs/sha256" }
+            "tech": {"const": 787},
+            "effect": {"type": "integer"},
+            "name": {"const": "Houfnice"},
+            "requires": {
+              "type": "array",
+              "items": {"type": "integer"}
+            },
+            "location": {"type": "integer"},
+            "relevantAttrCommands": {
+              "type": "array",
+              "maxItems": 0,
+              "items": {"$ref": "#/$defs/command"}
+            },
+            "commandsSha256": {"$ref": "#/$defs/sha256"}
           }
         },
         "uniqueTech": {
@@ -739,35 +768,50 @@
           "additionalProperties": false,
           "required": ["tech", "effect", "name", "requires", "location", "relevantCommands", "commandsSha256"],
           "properties": {
-            "tech": { "const": 784 },
-            "effect": { "type": "integer" },
-            "name": { "const": "Wagenburg Tactics" },
-            "requires": { "type": "array", "items": { "type": "integer" } },
-            "location": { "type": "integer" },
-            "relevantCommands": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/command" } },
-            "commandsSha256": { "$ref": "#/$defs/sha256" }
+            "tech": {"const": 784},
+            "effect": {"type": "integer"},
+            "name": {"const": "Wagenburg Tactics"},
+            "requires": {
+              "type": "array",
+              "items": {"type": "integer"}
+            },
+            "location": {"type": "integer"},
+            "relevantCommands": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {"$ref": "#/$defs/command"}
+            },
+            "commandsSha256": {"$ref": "#/$defs/sha256"}
           }
         },
-        "chemistryRelevantCommands": { "type": "array", "maxItems": 0, "items": { "$ref": "#/$defs/command" } },
-        "siegeEngineersVerified": { "const": true },
-        "commandsSha256": { "$ref": "#/$defs/sha256" }
+        "chemistryRelevantCommands": {
+          "type": "array",
+          "maxItems": 0,
+          "items": {"$ref": "#/$defs/command"}
+        },
+        "siegeEngineersVerified": {"const": true},
+        "commandsSha256": {"$ref": "#/$defs/sha256"}
       }
     },
     "defenderClass13Audit": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["auditedDefenderCivs", "auditedDefenderCivCount", "playableDefenderCivCount", "effectHits", "rawBuildingsEqual"],
+      "required": [
+        "auditedDefenderCivs", "auditedDefenderCivCount", "playableDefenderCivCount", "effectHits",
+        "rawBuildingsEqual"
+      ],
       "properties": {
         "auditedDefenderCivs": {
           "type": "array",
           "minItems": 63,
           "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1 }
+          "items": {"type": "string", "minLength": 1}
         },
-        "auditedDefenderCivCount": { "type": "integer", "minimum": 63 },
-        "playableDefenderCivCount": { "const": 56 },
-        "effectHits": { "const": 0 },
-        "rawBuildingsEqual": { "const": true }
+        "auditedDefenderCivCount": {"type": "integer", "minimum": 63},
+        "playableDefenderCivCount": {"const": 56},
+        "effectHits": {"const": 0},
+        "rawBuildingsEqual": {"const": true}
       }
     }
   }

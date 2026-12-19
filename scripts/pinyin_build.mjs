@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { parse, parseNumberAndBigInt, stringify } from 'lossless-json';
 import { customPinyin, pinyin } from 'pinyin-pro';
 import ts from 'typescript';
+import { formatCompactJson } from './lib/json-format.mjs';
 
 /** 词 → 读音（空格分隔，与字数相同）。Steve 定：枪兵长的「长」读 zhǎng（#123 评论 6206063202） */
 const FIX = {
@@ -61,7 +62,7 @@ labels(sections);
 for (const c of JSON.parse(fs.readFileSync('data/game/civs.json', 'utf8'))) names.push(...c.bon, c.tb);
 const extra = Object.fromEntries([...new Set(names)].sort().map((zh) => [zh, toPy(zh)]));
 const path = 'data/game/search-py.json';
-const out = JSON.stringify(extra, null, 2) + '\n';
+const out = formatCompactJson(extra);
 const raw = fs.existsSync(path) ? fs.readFileSync(path, 'utf8') : '';
 if (out !== raw) {
   stale++;

@@ -6,145 +6,65 @@
     "meta": {
       "type": "object",
       "properties": {
-        "generatedBy": {
-          "const": "scripts/charge_attack_build.py"
-        },
-        "patch": {
-          "$ref": "common.defs.json#/$defs/sourceText"
-        },
+        "generatedBy": {"const": "scripts/charge_attack_build.py"},
+        "patch": {"$ref": "common.defs.json#/$defs/sourceText"},
         "datSource": {
           "type": "object",
           "properties": {
-            "repo": {
-              "type": "string"
-            },
-            "commit": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{40}$"
-            },
-            "path": {
-              "type": "string"
-            }
+            "repo": {"type": "string"},
+            "commit": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+            "path": {"type": "string"}
           },
-          "required": [
-            "repo",
-            "commit",
-            "path"
-          ],
+          "required": ["repo", "commit", "path"],
           "additionalProperties": false
         },
-        "datSha256": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        },
-        "engineVerifiedInPinnedBuild": {
-          "const": false
-        },
+        "datSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "engineVerifiedInPinnedBuild": {"const": false},
         "fieldSemantics": {
           "type": "object",
           "properties": {
-            "attributes": {
-              "$ref": "common.defs.json#/$defs/publicUrl"
-            },
-            "mode": {
-              "$ref": "common.defs.json#/$defs/publicUrl"
-            },
-            "duration": {
-              "$ref": "common.defs.json#/$defs/publicUrl"
-            },
-            "seconds": {
-              "$ref": "common.defs.json#/$defs/publicUrl"
-            }
+            "attributes": {"$ref": "common.defs.json#/$defs/publicUrl"},
+            "mode": {"$ref": "common.defs.json#/$defs/publicUrl"},
+            "duration": {"$ref": "common.defs.json#/$defs/publicUrl"},
+            "seconds": {"$ref": "common.defs.json#/$defs/publicUrl"}
           },
-          "required": [
-            "attributes",
-            "mode",
-            "duration",
-            "seconds"
-          ],
+          "required": ["attributes", "mode", "duration", "seconds"],
           "additionalProperties": false
         },
-        "durationFormula": {
-          "const": "max_charge/recharge_rate"
-        },
-        "durationUnit": {
-          "const": "seconds"
-        }
+        "durationFormula": {"const": "max_charge/recharge_rate"},
+        "durationUnit": {"const": "seconds"}
       },
       "required": [
-        "generatedBy",
-        "patch",
-        "datSource",
-        "datSha256",
-        "engineVerifiedInPinnedBuild",
-        "fieldSemantics",
-        "durationFormula",
-        "durationUnit"
+        "generatedBy", "patch", "datSource", "datSha256", "engineVerifiedInPinnedBuild",
+        "fieldSemantics", "durationFormula", "durationUnit"
       ],
       "additionalProperties": false
     },
     "tech": {
       "type": "object",
       "properties": {
-        "id": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "name": {
-          "type": "string"
-        },
-        "civId": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "civName": {
-          "type": "string"
-        },
-        "effectId": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "age": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 4
-        },
+        "id": {"type": "integer", "minimum": 0},
+        "name": {"type": "string"},
+        "civId": {"type": "integer", "minimum": 0},
+        "civName": {"type": "string"},
+        "effectId": {"type": "integer", "minimum": 0},
+        "age": {"type": "integer", "minimum": 1, "maximum": 4},
         "repeatable": {
-          "enum": [
-            0,
-            1
-          ]
+          "enum": [0, 1]
         },
         "requires": {
           "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          }
+          "items": {"type": "integer", "minimum": 0}
         },
-        "requiredCount": {
-          "type": "integer",
-          "minimum": 0
-        },
+        "requiredCount": {"type": "integer", "minimum": 0},
         "researchLocations": {
           "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          }
+          "items": {"type": "integer", "minimum": 0}
         }
       },
       "required": [
-        "id",
-        "name",
-        "civId",
-        "civName",
-        "effectId",
-        "age",
-        "repeatable",
-        "requires",
-        "requiredCount",
-        "researchLocations"
+        "id", "name", "civId", "civName", "effectId", "age", "repeatable", "requires",
+        "requiredCount", "researchLocations"
       ],
       "additionalProperties": false
     },
@@ -153,62 +73,29 @@
       "items": {
         "type": "object",
         "properties": {
-          "index": {
-            "type": "integer",
-            "minimum": 0
-          },
+          "index": {"type": "integer", "minimum": 0},
           "Type": {
-            "enum": [
-              0,
-              4,
-              5
-            ]
+            "enum": [0, 4, 5]
           },
-          "A": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "B": {
-            "const": -1
-          },
+          "A": {"type": "integer", "minimum": 0},
+          "B": {"const": -1},
           "C": {
-            "enum": [
-              59,
-              60,
-              61,
-              62,
-              101
-            ]
+            "enum": [59, 60, 61, 62, 101]
           },
-          "D": {
-            "type": "number"
-          }
+          "D": {"type": "number"}
         },
-        "required": [
-          "index",
-          "Type",
-          "A",
-          "B",
-          "C",
-          "D"
-        ],
+        "required": ["index", "Type", "A", "B", "C", "D"],
         "additionalProperties": false
       }
     },
     "rawTargets": {
       "type": "array",
-      "items": {
-        "type": "integer",
-        "minimum": 0
-      },
+      "items": {"type": "integer", "minimum": 0},
       "uniqueItems": true
     },
     "legalTargets": {
       "type": "array",
-      "items": {
-        "type": "integer",
-        "minimum": 0
-      },
+      "items": {"type": "integer", "minimum": 0},
       "uniqueItems": true
     },
     "examples": {
@@ -216,101 +103,49 @@
       "items": {
         "type": "object",
         "properties": {
-          "unitId": {
-            "type": "integer",
-            "minimum": 0
-          },
+          "unitId": {"type": "integer", "minimum": 0},
           "before": {
             "type": "object",
             "properties": {
-              "max_charge": {
-                "type": "number",
-                "minimum": 0
-              },
-              "recharge_rate": {
-                "type": "number",
-                "minimum": 0
-              },
+              "max_charge": {"type": "number", "minimum": 0},
+              "recharge_rate": {"type": "number", "minimum": 0},
               "charge_event": {
-                "enum": [
-                  0,
-                  1
-                ]
+                "enum": [0, 1]
               },
               "charge_type": {
-                "enum": [
-                  0,
-                  1
-                ]
+                "enum": [0, 1]
               }
             },
-            "required": [
-              "max_charge",
-              "recharge_rate",
-              "charge_event",
-              "charge_type"
-            ],
+            "required": ["max_charge", "recharge_rate", "charge_event", "charge_type"],
             "additionalProperties": false
           },
           "after": {
             "type": "object",
             "properties": {
-              "max_charge": {
-                "type": "number",
-                "minimum": 0
-              },
-              "recharge_rate": {
-                "type": "number",
-                "minimum": 0
-              },
+              "max_charge": {"type": "number", "minimum": 0},
+              "recharge_rate": {"type": "number", "minimum": 0},
               "charge_event": {
-                "enum": [
-                  0,
-                  1
-                ]
+                "enum": [0, 1]
               },
               "charge_type": {
-                "enum": [
-                  0,
-                  1
-                ]
+                "enum": [0, 1]
               }
             },
-            "required": [
-              "max_charge",
-              "recharge_rate",
-              "charge_event",
-              "charge_type"
-            ],
+            "required": ["max_charge", "recharge_rate", "charge_event", "charge_type"],
             "additionalProperties": false
           },
           "commandIndices": {
             "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": 0
-            },
+            "items": {"type": "integer", "minimum": 0},
             "minItems": 1,
             "uniqueItems": true
           }
         },
-        "required": [
-          "unitId",
-          "before",
-          "after",
-          "commandIndices"
-        ],
+        "required": ["unitId", "before", "after", "commandIndices"],
         "additionalProperties": false
       }
     }
   },
-  "required": [
-    "meta",
-    "tech",
-    "commands",
-    "rawTargets",
-    "legalTargets",
-    "examples"
-  ],
+  "required": ["meta", "tech", "commands", "rawTargets", "legalTargets", "examples"],
   "additionalProperties": false
 }

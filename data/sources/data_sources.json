@@ -19,11 +19,7 @@
         "civs": 63,
         "techs": 1510,
         "effects": 1500,
-        "newestCivs": [
-          "Saxons",
-          "Varangians",
-          "Danes"
-        ]
+        "newestCivs": ["Saxons", "Varangians", "Danes"]
       }
     },
     "aoe2techtree": {

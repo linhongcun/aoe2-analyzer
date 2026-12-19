@@ -601,7 +601,7 @@ def sync_versions(
 
     if not dry_run:
         versions_path.parent.mkdir(parents=True, exist_ok=True)
-        versions_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        versions_path.write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     return doc, changes
 
 

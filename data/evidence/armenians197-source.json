@@ -19,10 +19,7 @@
     "currentActions": 228,
     "closureMethod": "Start26dedicated+28economic/current action techs/buildingcounter/availability; recursively prerequisites and effectcommand tech targets Types8/101/103A,102D; tree/team references included. Does not mean all included techs activate for Armenians: retain requiredCount/civ/research locations.",
     "sourceParseWindows": [
-      {
-        "started": "2026-10-28T02:11:05.362991+00:00",
-        "completed": "2026-10-28T02:11:18.136056+00:00"
-      },
+      {"started": "2026-10-28T02:11:05.362991+00:00", "completed": "2026-10-28T02:11:18.136056+00:00"},
       "2026-10-28T02:21:19.936180+00:00"
     ]
   },
@@ -46,33 +43,12 @@
     "enableTech": 940,
     "effect": 944,
     "completeCommands": [
-      {
-        "Type": 2,
-        "A": 1808,
-        "B": 1,
-        "C": -1,
-        "D": 0.0
-      },
-      {
-        "Type": 2,
-        "A": 562,
-        "B": 0,
-        "C": -1,
-        "D": 0.0
-      },
-      {
-        "Type": 2,
-        "A": 584,
-        "B": 0,
-        "C": -1,
-        "D": 0.0
-      }
+      {"Type": 2, "A": 1808, "B": 1, "C": -1, "D": 0.0},
+      {"Type": 2, "A": 562, "B": 0, "C": -1, "D": 0.0},
+      {"Type": 2, "A": 584, "B": 0, "C": -1, "D": 0.0}
     ],
     "unit": 1808,
-    "baseCost": {
-      "Wood": 80,
-      "Food": 20
-    },
+    "baseCost": {"Wood": 80, "Food": 20},
     "baseTimeSeconds": 25,
     "type": 80,
     "class": 3,
@@ -80,27 +56,13 @@
     "buildingTech": 933,
     "formationCategory": 0,
     "formationNotConstructionMode": true,
-    "worker118And212BuildTask": {
-      "action": 101,
-      "workRate": 1,
-      "workValue1": 1,
-      "pickForConstruction": 1
-    },
+    "worker118And212BuildTask": {"action": 101, "workRate": 1, "workValue1": 1, "pickForConstruction": 1},
     "discountTech": 958,
     "discountEffect": 953,
     "discountCommands": [
-      {
-        "Type": 5,
-        "A": 1808,
-        "B": -1,
-        "C": 100,
-        "D": 0.75
-      }
+      {"Type": 5, "A": 1808, "B": -1, "C": 100, "D": 0.75}
     ],
-    "discountedCost": {
-      "Wood": 60,
-      "Food": 15
-    },
+    "discountedCost": {"Wood": 60, "Food": 15},
     "cartCurrentActionCount": 13,
     "eachCampActionCreatesPaidCart": true,
     "startingCart": false,
@@ -110,158 +72,43 @@
     "ageReqAlreadyHas1808": true,
     "sourceResearchSiteMap": {
       "14": [
-        {
-          "location_id": 68,
-          "research_time": 20,
-          "button_id": 1,
-          "hot_key_id": 18014
-        },
-        {
-          "location_id": 2556,
-          "research_time": 20,
-          "button_id": 11,
-          "hot_key_id": 18184
-        }
+        {"location_id": 68, "research_time": 20, "button_id": 1, "hot_key_id": 18014},
+        {"location_id": 2556, "research_time": 20, "button_id": 11, "hot_key_id": 18184}
       ],
       "202": [
-        {
-          "location_id": 562,
-          "research_time": 25,
-          "button_id": 1,
-          "hot_key_id": 18189
-        },
-        {
-          "location_id": 1808,
-          "research_time": 25,
-          "button_id": 1,
-          "hot_key_id": 18190
-        },
-        {
-          "location_id": 2556,
-          "research_time": 25,
-          "button_id": 12,
-          "hot_key_id": 18191
-        }
+        {"location_id": 562, "research_time": 25, "button_id": 1, "hot_key_id": 18189},
+        {"location_id": 1808, "research_time": 25, "button_id": 1, "hot_key_id": 18190},
+        {"location_id": 2556, "research_time": 25, "button_id": 12, "hot_key_id": 18191}
       ],
       "203": [
-        {
-          "location_id": 562,
-          "research_time": 50,
-          "button_id": 1,
-          "hot_key_id": 18189
-        },
-        {
-          "location_id": 1808,
-          "research_time": 50,
-          "button_id": 1,
-          "hot_key_id": 18190
-        },
-        {
-          "location_id": 2556,
-          "research_time": 50,
-          "button_id": 12,
-          "hot_key_id": 18191
-        }
+        {"location_id": 562, "research_time": 50, "button_id": 1, "hot_key_id": 18189},
+        {"location_id": 1808, "research_time": 50, "button_id": 1, "hot_key_id": 18190},
+        {"location_id": 2556, "research_time": 50, "button_id": 12, "hot_key_id": 18191}
       ],
       "221": [
-        {
-          "location_id": 562,
-          "research_time": 100,
-          "button_id": 1,
-          "hot_key_id": 18189
-        },
-        {
-          "location_id": 1808,
-          "research_time": 100,
-          "button_id": 1,
-          "hot_key_id": 18190
-        },
-        {
-          "location_id": 2556,
-          "research_time": 100,
-          "button_id": 12,
-          "hot_key_id": 18191
-        }
+        {"location_id": 562, "research_time": 100, "button_id": 1, "hot_key_id": 18189},
+        {"location_id": 1808, "research_time": 100, "button_id": 1, "hot_key_id": 18190},
+        {"location_id": 2556, "research_time": 100, "button_id": 12, "hot_key_id": 18191}
       ],
       "55": [
-        {
-          "location_id": 584,
-          "research_time": 30,
-          "button_id": 1,
-          "hot_key_id": 18055
-        },
-        {
-          "location_id": 1808,
-          "research_time": 30,
-          "button_id": 2,
-          "hot_key_id": 18180
-        },
-        {
-          "location_id": 2556,
-          "research_time": 30,
-          "button_id": 13,
-          "hot_key_id": 18182
-        }
+        {"location_id": 584, "research_time": 30, "button_id": 1, "hot_key_id": 18055},
+        {"location_id": 1808, "research_time": 30, "button_id": 2, "hot_key_id": 18180},
+        {"location_id": 2556, "research_time": 30, "button_id": 13, "hot_key_id": 18182}
       ],
       "182": [
-        {
-          "location_id": 584,
-          "research_time": 75,
-          "button_id": 1,
-          "hot_key_id": 18055
-        },
-        {
-          "location_id": 1808,
-          "research_time": 75,
-          "button_id": 2,
-          "hot_key_id": 18180
-        },
-        {
-          "location_id": 2556,
-          "research_time": 75,
-          "button_id": 13,
-          "hot_key_id": 18182
-        }
+        {"location_id": 584, "research_time": 75, "button_id": 1, "hot_key_id": 18055},
+        {"location_id": 1808, "research_time": 75, "button_id": 2, "hot_key_id": 18180},
+        {"location_id": 2556, "research_time": 75, "button_id": 13, "hot_key_id": 18182}
       ],
       "278": [
-        {
-          "location_id": 584,
-          "research_time": 30,
-          "button_id": 2,
-          "hot_key_id": 18276
-        },
-        {
-          "location_id": 1808,
-          "research_time": 30,
-          "button_id": 3,
-          "hot_key_id": 18277
-        },
-        {
-          "location_id": 2556,
-          "research_time": 30,
-          "button_id": 14,
-          "hot_key_id": 18183
-        }
+        {"location_id": 584, "research_time": 30, "button_id": 2, "hot_key_id": 18276},
+        {"location_id": 1808, "research_time": 30, "button_id": 3, "hot_key_id": 18277},
+        {"location_id": 2556, "research_time": 30, "button_id": 14, "hot_key_id": 18183}
       ],
       "279": [
-        {
-          "location_id": 584,
-          "research_time": 75,
-          "button_id": 2,
-          "hot_key_id": 18276
-        },
-        {
-          "location_id": 1808,
-          "research_time": 75,
-          "button_id": 3,
-          "hot_key_id": 18277
-        },
-        {
-          "location_id": 2556,
-          "research_time": 75,
-          "button_id": 14,
-          "hot_key_id": 18183
-        }
+        {"location_id": 584, "research_time": 75, "button_id": 2, "hot_key_id": 18276},
+        {"location_id": 1808, "research_time": 75, "button_id": 3, "hot_key_id": 18277},
+        {"location_id": 2556, "research_time": 75, "button_id": 14, "hot_key_id": 18183}
       ]
     },
     "berriesDropSiteIncludes1808": false,
@@ -270,50 +117,19 @@
     "researchQueueBoundary": "Current8has7DoubleBit202 and1BowSaw203 separated byCastle160s; HorseCollar14 inparallel steps uses separateMill. GenericnonTCparallelmodel is inherited, no new currentcart research-conflict assumption; future arbitrary simultaneouscarttechqueues not simulated."
   },
   "automaticResearchBonuses": {
-    "family": [
-      960,
-      961,
-      962,
-      963,
-      964,
-      965,
-      966
-    ],
-    "requiresActualCompletion": [
-      202,
-      203,
-      221,
-      55,
-      182,
-      278,
-      279
-    ],
+    "family": [960, 961, 962, 963, 964, 965, 966],
+    "requiresActualCompletion": [202, 203, 221, 55, 182, 278, 279],
     "familyCompleteOrNoneRequired": true,
     "readRowVNotHardcodedPoint4": true,
     "exportRoundedVsRaw": "Producer roundsD to5decimals; compare canonicalrows to round(rawD,5), preserve raw fullfloats in context and explicitrounding.",
-    "currentTriggers": {
-      "202": 7,
-      "203": 1
-    },
-    "notResearchedCurrent8": [
-      221,
-      55,
-      182,
-      278,
-      279
-    ],
-    "disabledArmenianTechs": [
-      221,
-      279
-    ],
+    "currentTriggers": {"202": 7, "203": 1},
+    "notResearchedCurrent8": [221, 55, 182, 278, 279],
+    "disabledArmenianTechs": [221, 279],
     "neverAgeOnlyApply": true,
     "repeatGrant": false
   },
   "relicFamily": {
-    "completeOrNoneRows": [
-      949,
-      957
-    ],
+    "completeOrNoneRows": [949, 957],
     "949Requires107": true,
     "1118IsRelicBuildingClass27": true,
     "1118BuildingCounter957": true,
@@ -330,52 +146,30 @@
       {
         "id": "archers-19",
         "cartActions": [
-          {
-            "step0": 2,
-            "original": 562,
-            "physical": 1808,
-            "count": 1
-          },
-          {
-            "step0": 8,
-            "original": 584,
-            "physical": 1808,
-            "count": 1
-          }
+          {"step0": 2, "original": 562, "physical": 1808, "count": 1},
+          {"step0": 8, "original": 584, "physical": 1808, "count": 1}
         ],
         "research": [
           {
             "step0": 6,
             "tech": 22,
             "explicitSourcePhase": 1,
-            "legalRequestedResearchSites": [
-              109
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [109],
+            "researchTimes": [25]
           },
           {
             "step0": 8,
             "tech": 202,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              1808
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [1808],
+            "researchTimes": [25]
           },
           {
             "step0": 10,
             "tech": 199,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              103
-            ],
-            "researchTimes": [
-              30
-            ]
+            "legalRequestedResearchSites": [103],
+            "researchTimes": [30]
           }
         ],
         "ages": [
@@ -383,12 +177,7 @@
             "step0": 6,
             "age": 2,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              68,
-              70,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [68, 70, 109, 1808]
           }
         ],
         "trainAndUpgrade": [
@@ -397,9 +186,7 @@
             "kind": "train",
             "unit": 4,
             "phase": 2,
-            "legalRequestedSites": [
-              87
-            ],
+            "legalRequestedSites": [87],
             "disabled": false
           },
           {
@@ -407,77 +194,48 @@
             "kind": "train",
             "unit": 93,
             "phase": 2,
-            "legalRequestedSites": [
-              12
-            ],
+            "legalRequestedSites": [12],
             "disabled": false
           }
         ],
         "unresolvedSourceLegality": [],
         "cartCount": 2,
-        "nominalFullCartCosts": {
-          "Wood": 160,
-          "Food": 40
-        },
-        "nominalDiscountedCartCosts": {
-          "Wood": 120,
-          "Food": 30
-        }
+        "nominalFullCartCosts": {"Wood": 160, "Food": 40},
+        "nominalDiscountedCartCosts": {"Wood": 120, "Food": 30}
       },
       {
         "id": "drush-fc",
         "cartActions": [
-          {
-            "step0": 2,
-            "original": 562,
-            "physical": 1808,
-            "count": 1
-          }
+          {"step0": 2, "original": 562, "physical": 1808, "count": 1}
         ],
         "research": [
           {
             "step0": 8,
             "tech": 22,
             "explicitSourcePhase": 1,
-            "legalRequestedResearchSites": [
-              109
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [109],
+            "researchTimes": [25]
           },
           {
             "step0": 13,
             "tech": 202,
             "explicitSourcePhase": 3,
-            "legalRequestedResearchSites": [
-              1808
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [1808],
+            "researchTimes": [25]
           },
           {
             "step0": 13,
             "tech": 14,
             "explicitSourcePhase": 3,
-            "legalRequestedResearchSites": [
-              68
-            ],
-            "researchTimes": [
-              20
-            ]
+            "legalRequestedResearchSites": [68],
+            "researchTimes": [20]
           },
           {
             "step0": 13,
             "tech": 199,
             "explicitSourcePhase": 3,
-            "legalRequestedResearchSites": [
-              103
-            ],
-            "researchTimes": [
-              30
-            ]
+            "legalRequestedResearchSites": [103],
+            "researchTimes": [30]
           }
         ],
         "ages": [
@@ -485,29 +243,13 @@
             "step0": 9,
             "age": 2,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              12,
-              68,
-              70,
-              72,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [12, 68, 70, 72, 109, 1808]
           },
           {
             "step0": 12,
             "age": 3,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              12,
-              68,
-              70,
-              72,
-              87,
-              103,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [12, 68, 70, 72, 87, 103, 109, 1808]
           }
         ],
         "trainAndUpgrade": [
@@ -516,9 +258,7 @@
             "kind": "train",
             "unit": 74,
             "phase": 1,
-            "legalRequestedSites": [
-              12
-            ],
+            "legalRequestedSites": [12],
             "disabled": false
           },
           {
@@ -526,72 +266,42 @@
             "kind": "train",
             "unit": 4,
             "phase": 3,
-            "legalRequestedSites": [
-              87
-            ],
+            "legalRequestedSites": [87],
             "disabled": false
           }
         ],
         "unresolvedSourceLegality": [],
         "cartCount": 1,
-        "nominalFullCartCosts": {
-          "Wood": 80,
-          "Food": 20
-        },
-        "nominalDiscountedCartCosts": {
-          "Wood": 60,
-          "Food": 15
-        }
+        "nominalFullCartCosts": {"Wood": 80, "Food": 20},
+        "nominalDiscountedCartCosts": {"Wood": 60, "Food": 15}
       },
       {
         "id": "fast-castle-boom",
         "cartActions": [
-          {
-            "step0": 2,
-            "original": 562,
-            "physical": 1808,
-            "count": 1
-          },
-          {
-            "step0": 9,
-            "original": 584,
-            "physical": 1808,
-            "count": 1
-          }
+          {"step0": 2, "original": 562, "physical": 1808, "count": 1},
+          {"step0": 9, "original": 584, "physical": 1808, "count": 1}
         ],
         "research": [
           {
             "step0": 10,
             "tech": 202,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              1808
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [1808],
+            "researchTimes": [25]
           },
           {
             "step0": 10,
             "tech": 14,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              68
-            ],
-            "researchTimes": [
-              20
-            ]
+            "legalRequestedResearchSites": [68],
+            "researchTimes": [20]
           },
           {
             "step0": 12,
             "tech": 203,
             "explicitSourcePhase": 3,
-            "legalRequestedResearchSites": [
-              1808
-            ],
-            "researchTimes": [
-              50
-            ]
+            "legalRequestedResearchSites": [1808],
+            "researchTimes": [50]
           }
         ],
         "ages": [
@@ -599,79 +309,41 @@
             "step0": 9,
             "age": 2,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              50,
-              68,
-              70,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [50, 68, 70, 109, 1808]
           },
           {
             "step0": 11,
             "age": 3,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              50,
-              68,
-              70,
-              84,
-              103,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [50, 68, 70, 84, 103, 109, 1808]
           }
         ],
         "trainAndUpgrade": [],
         "unresolvedSourceLegality": [],
         "cartCount": 2,
-        "nominalFullCartCosts": {
-          "Wood": 160,
-          "Food": 40
-        },
-        "nominalDiscountedCartCosts": {
-          "Wood": 120,
-          "Food": 30
-        }
+        "nominalFullCartCosts": {"Wood": 160, "Food": 40},
+        "nominalDiscountedCartCosts": {"Wood": 120, "Food": 30}
       },
       {
         "id": "fast-castle-knights",
         "cartActions": [
-          {
-            "step0": 2,
-            "original": 562,
-            "physical": 1808,
-            "count": 1
-          },
-          {
-            "step0": 9,
-            "original": 584,
-            "physical": 1808,
-            "count": 1
-          }
+          {"step0": 2, "original": 562, "physical": 1808, "count": 1},
+          {"step0": 9, "original": 584, "physical": 1808, "count": 1}
         ],
         "research": [
           {
             "step0": 10,
             "tech": 202,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              1808
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [1808],
+            "researchTimes": [25]
           },
           {
             "step0": 10,
             "tech": 14,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              68
-            ],
-            "researchTimes": [
-              20
-            ]
+            "legalRequestedResearchSites": [68],
+            "researchTimes": [20]
           }
         ],
         "ages": [
@@ -679,27 +351,13 @@
             "step0": 9,
             "age": 2,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              50,
-              68,
-              70,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [50, 68, 70, 109, 1808]
           },
           {
             "step0": 11,
             "age": 3,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              50,
-              68,
-              70,
-              84,
-              103,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [50, 68, 70, 84, 103, 109, 1808]
           }
         ],
         "trainAndUpgrade": [
@@ -708,55 +366,34 @@
             "kind": "train",
             "unit": 38,
             "phase": 3,
-            "legalRequestedSites": [
-              101
-            ],
+            "legalRequestedSites": [101],
             "disabled": false
           }
         ],
         "unresolvedSourceLegality": [],
         "cartCount": 2,
-        "nominalFullCartCosts": {
-          "Wood": 160,
-          "Food": 40
-        },
-        "nominalDiscountedCartCosts": {
-          "Wood": 120,
-          "Food": 30
-        }
+        "nominalFullCartCosts": {"Wood": 160, "Food": 40},
+        "nominalDiscountedCartCosts": {"Wood": 120, "Food": 30}
       },
       {
         "id": "feudal-drush-18",
         "cartActions": [
-          {
-            "step0": 2,
-            "original": 562,
-            "physical": 1808,
-            "count": 1
-          }
+          {"step0": 2, "original": 562, "physical": 1808, "count": 1}
         ],
         "research": [
           {
             "step0": 8,
             "tech": 22,
             "explicitSourcePhase": 1,
-            "legalRequestedResearchSites": [
-              109
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [109],
+            "researchTimes": [25]
           },
           {
             "step0": 10,
             "tech": 202,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              1808
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [1808],
+            "researchTimes": [25]
           }
         ],
         "ages": [
@@ -764,12 +401,7 @@
             "step0": 8,
             "age": 2,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              12,
-              70,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [12, 70, 109, 1808]
           }
         ],
         "trainAndUpgrade": [
@@ -778,50 +410,28 @@
             "kind": "train",
             "unit": 74,
             "phase": 2,
-            "legalRequestedSites": [
-              12
-            ],
+            "legalRequestedSites": [12],
             "disabled": false
           }
         ],
         "unresolvedSourceLegality": [],
         "cartCount": 1,
-        "nominalFullCartCosts": {
-          "Wood": 80,
-          "Food": 20
-        },
-        "nominalDiscountedCartCosts": {
-          "Wood": 60,
-          "Food": 15
-        }
+        "nominalFullCartCosts": {"Wood": 80, "Food": 20},
+        "nominalDiscountedCartCosts": {"Wood": 60, "Food": 15}
       },
       {
         "id": "hybrid-fish-18",
         "cartActions": [
-          {
-            "step0": 2,
-            "original": 562,
-            "physical": 1808,
-            "count": 1
-          },
-          {
-            "step0": 7,
-            "original": 584,
-            "physical": 1808,
-            "count": 1
-          }
+          {"step0": 2, "original": 562, "physical": 1808, "count": 1},
+          {"step0": 7, "original": 584, "physical": 1808, "count": 1}
         ],
         "research": [
           {
             "step0": 6,
             "tech": 22,
             "explicitSourcePhase": 1,
-            "legalRequestedResearchSites": [
-              109
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [109],
+            "researchTimes": [25]
           }
         ],
         "ages": [
@@ -829,12 +439,7 @@
             "step0": 6,
             "age": 2,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              45,
-              70,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [45, 70, 109, 1808]
           }
         ],
         "trainAndUpgrade": [
@@ -843,72 +448,42 @@
             "kind": "train",
             "unit": 13,
             "phase": 1,
-            "legalRequestedSites": [
-              45
-            ],
+            "legalRequestedSites": [45],
             "disabled": false
           }
         ],
         "unresolvedSourceLegality": [],
         "cartCount": 2,
-        "nominalFullCartCosts": {
-          "Wood": 160,
-          "Food": 40
-        },
-        "nominalDiscountedCartCosts": {
-          "Wood": 120,
-          "Food": 30
-        }
+        "nominalFullCartCosts": {"Wood": 160, "Food": 40},
+        "nominalDiscountedCartCosts": {"Wood": 120, "Food": 30}
       },
       {
         "id": "maa-archers-18",
         "cartActions": [
-          {
-            "step0": 2,
-            "original": 562,
-            "physical": 1808,
-            "count": 1
-          },
-          {
-            "step0": 7,
-            "original": 584,
-            "physical": 1808,
-            "count": 1
-          }
+          {"step0": 2, "original": 562, "physical": 1808, "count": 1},
+          {"step0": 7, "original": 584, "physical": 1808, "count": 1}
         ],
         "research": [
           {
             "step0": 5,
             "tech": 22,
             "explicitSourcePhase": 1,
-            "legalRequestedResearchSites": [
-              109
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [109],
+            "researchTimes": [25]
           },
           {
             "step0": 8,
             "tech": 202,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              1808
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [1808],
+            "researchTimes": [25]
           },
           {
             "step0": 11,
             "tech": 199,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              103
-            ],
-            "researchTimes": [
-              30
-            ]
+            "legalRequestedResearchSites": [103],
+            "researchTimes": [30]
           }
         ],
         "ages": [
@@ -916,12 +491,7 @@
             "step0": 5,
             "age": 2,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              12,
-              70,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [12, 70, 109, 1808]
           }
         ],
         "trainAndUpgrade": [
@@ -930,9 +500,7 @@
             "kind": "train",
             "unit": 74,
             "phase": 2,
-            "legalRequestedSites": [
-              12
-            ],
+            "legalRequestedSites": [12],
             "disabled": false
           },
           {
@@ -949,9 +517,7 @@
             "kind": "train",
             "unit": 4,
             "phase": 2,
-            "legalRequestedSites": [
-              87
-            ],
+            "legalRequestedSites": [87],
             "disabled": false
           },
           {
@@ -959,66 +525,41 @@
             "kind": "train",
             "unit": 93,
             "phase": 2,
-            "legalRequestedSites": [
-              12
-            ],
+            "legalRequestedSites": [12],
             "disabled": false
           }
         ],
         "unresolvedSourceLegality": [],
         "cartCount": 2,
-        "nominalFullCartCosts": {
-          "Wood": 160,
-          "Food": 40
-        },
-        "nominalDiscountedCartCosts": {
-          "Wood": 120,
-          "Food": 30
-        }
+        "nominalFullCartCosts": {"Wood": 160, "Food": 40},
+        "nominalDiscountedCartCosts": {"Wood": 120, "Food": 30}
       },
       {
         "id": "scouts-18",
         "cartActions": [
-          {
-            "step0": 2,
-            "original": 562,
-            "physical": 1808,
-            "count": 1
-          }
+          {"step0": 2, "original": 562, "physical": 1808, "count": 1}
         ],
         "research": [
           {
             "step0": 7,
             "tech": 22,
             "explicitSourcePhase": 1,
-            "legalRequestedResearchSites": [
-              109
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [109],
+            "researchTimes": [25]
           },
           {
             "step0": 11,
             "tech": 202,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              1808
-            ],
-            "researchTimes": [
-              25
-            ]
+            "legalRequestedResearchSites": [1808],
+            "researchTimes": [25]
           },
           {
             "step0": 11,
             "tech": 14,
             "explicitSourcePhase": 2,
-            "legalRequestedResearchSites": [
-              68
-            ],
-            "researchTimes": [
-              20
-            ]
+            "legalRequestedResearchSites": [68],
+            "researchTimes": [20]
           }
         ],
         "ages": [
@@ -1026,12 +567,7 @@
             "step0": 7,
             "age": 2,
             "sourcePrefixCanSatisfyPrereqTypes": true,
-            "requestedBuildingsNotCompletionProof": [
-              68,
-              70,
-              109,
-              1808
-            ]
+            "requestedBuildingsNotCompletionProof": [68, 70, 109, 1808]
           }
         ],
         "trainAndUpgrade": [
@@ -1040,9 +576,7 @@
             "kind": "train",
             "unit": 448,
             "phase": 2,
-            "legalRequestedSites": [
-              101
-            ],
+            "legalRequestedSites": [101],
             "disabled": false
           },
           {
@@ -1050,38 +584,21 @@
             "kind": "train",
             "unit": 93,
             "phase": 2,
-            "legalRequestedSites": [
-              12
-            ],
+            "legalRequestedSites": [12],
             "disabled": false
           }
         ],
         "unresolvedSourceLegality": [],
         "cartCount": 1,
-        "nominalFullCartCosts": {
-          "Wood": 80,
-          "Food": 20
-        },
-        "nominalDiscountedCartCosts": {
-          "Wood": 60,
-          "Food": 15
-        }
+        "nominalFullCartCosts": {"Wood": 80, "Food": 20},
+        "nominalDiscountedCartCosts": {"Wood": 60, "Food": 15}
       }
     ],
     "allLegalAfterProjection": true,
     "unprojected562584RemainDisabled": true,
     "knightTemplateAvailable": true,
-    "allCurrentResearchIds": [
-      14,
-      22,
-      199,
-      202,
-      203
-    ],
-    "ageIds": [
-      101,
-      102
-    ],
+    "allCurrentResearchIds": [14, 22, 199, 202, 203],
+    "ageIds": [101, 102],
     "currentUpgrade75Via222": true,
     "unresolved": []
   },
@@ -1220,34 +737,10 @@
   "team": {
     "effect": 926,
     "commands": [
-      {
-        "Type": 4,
-        "A": -1,
-        "B": 6,
-        "C": 1,
-        "D": 2.0
-      },
-      {
-        "Type": 4,
-        "A": -1,
-        "B": 6,
-        "C": 23,
-        "D": 2.0
-      },
-      {
-        "Type": 4,
-        "A": 1831,
-        "B": -1,
-        "C": 1,
-        "D": 2.0
-      },
-      {
-        "Type": 4,
-        "A": 1831,
-        "B": -1,
-        "C": 23,
-        "D": 2.0
-      }
+      {"Type": 4, "A": -1, "B": 6, "C": 1, "D": 2.0},
+      {"Type": 4, "A": -1, "B": 6, "C": 23, "D": 2.0},
+      {"Type": 4, "A": 1831, "B": -1, "C": 1, "D": 2.0},
+      {"Type": 4, "A": 1831, "B": -1, "C": 23, "D": 2.0}
     ],
     "reason": "Infantry/WarriorPriest LOS/search-radius only; no economic gather/train/construction modifiers."
   },
@@ -1256,160 +749,56 @@
     "allCosmeticGraphicsOnly": true,
     "differences": {
       "30": [
-        [
-          ".building.snow_graphic_id",
-          4884,
-          5744
-        ],
-        [
-          ".creatable.garrison_graphic",
-          4885,
-          4786
-        ]
+        [".building.snow_graphic_id", 4884, 5744],
+        [".creatable.garrison_graphic", 4885, 4786]
       ],
       "31": [
-        [
-          ".building.snow_graphic_id",
-          4884,
-          5748
-        ],
-        [
-          ".creatable.garrison_graphic",
-          4885,
-          4786
-        ]
+        [".building.snow_graphic_id", 4884, 5748],
+        [".creatable.garrison_graphic", 4885, 4786]
       ],
       "32": [
-        [
-          ".building.snow_graphic_id",
-          4884,
-          5752
-        ],
-        [
-          ".creatable.garrison_graphic",
-          4885,
-          4786
-        ]
+        [".building.snow_graphic_id", 4884, 5752],
+        [".creatable.garrison_graphic", 4885, 4786]
       ],
       "71": [
-        [
-          ".building.snow_graphic_id",
-          9213,
-          6134
-        ],
-        [
-          ".creatable.garrison_graphic",
-          9214,
-          5066
-        ]
+        [".building.snow_graphic_id", 9213, 6134],
+        [".creatable.garrison_graphic", 9214, 5066]
       ],
       "84": [
-        [
-          ".building.snow_graphic_id",
-          9180,
-          6078
-        ],
-        [
-          ".creatable.garrison_graphic",
-          9181,
-          5006
-        ]
+        [".building.snow_graphic_id", 9180, 6078],
+        [".creatable.garrison_graphic", 9181, 5006]
       ],
       "87": [
-        [
-          ".building.snow_graphic_id",
-          9168,
-          5588
-        ],
-        [
-          ".creatable.garrison_graphic",
-          9169,
-          4682
-        ]
+        [".building.snow_graphic_id", 9168, 5588],
+        [".creatable.garrison_graphic", 9169, 4682]
       ],
       "101": [
-        [
-          ".building.construction_graphic_id",
-          353,
-          352
-        ],
-        [
-          ".building.destruction_graphic_id",
-          421,
-          420
-        ],
-        [
-          ".building.destruction_rubble_graphic_id",
-          554,
-          537
-        ],
-        [
-          ".building.snow_graphic_id",
-          9219,
-          6202
-        ],
-        [
-          ".creatable.garrison_graphic",
-          9220,
-          5142
-        ]
+        [".building.construction_graphic_id", 353, 352],
+        [".building.destruction_graphic_id", 421, 420],
+        [".building.destruction_rubble_graphic_id", 554, 537],
+        [".building.snow_graphic_id", 9219, 6202],
+        [".creatable.garrison_graphic", 9220, 5142]
       ],
       "103": [
-        [
-          ".building.snow_graphic_id",
-          9194,
-          5670
-        ]
+        [".building.snow_graphic_id", 9194, 5670]
       ],
       "104": [
-        [
-          ".building.snow_graphic_id",
-          4884,
-          5756
-        ],
-        [
-          ".creatable.garrison_graphic",
-          4885,
-          4786
-        ]
+        [".building.snow_graphic_id", 4884, 5756],
+        [".creatable.garrison_graphic", 4885, 4786]
       ],
       "141": [
-        [
-          ".building.snow_graphic_id",
-          8307,
-          6142
-        ],
-        [
-          ".creatable.garrison_graphic",
-          2701,
-          5082
-        ]
+        [".building.snow_graphic_id", 8307, 6142],
+        [".creatable.garrison_graphic", 2701, 5082]
       ],
       "142": [
-        [
-          ".building.snow_graphic_id",
-          12261,
-          6150
-        ],
-        [
-          ".creatable.garrison_graphic",
-          2700,
-          5098
-        ]
+        [".building.snow_graphic_id", 12261, 6150],
+        [".creatable.garrison_graphic", 2700, 5098]
       ],
       "562": [
-        [
-          ".building.snow_graphic_id",
-          3204,
-          6186
-        ]
+        [".building.snow_graphic_id", 3204, 6186]
       ],
       "584": [
-        [
-          ".building.snow_graphic_id",
-          3197,
-          6052
-        ]
+        [".building.snow_graphic_id", 3197, 6052]
       ]
     }
   },

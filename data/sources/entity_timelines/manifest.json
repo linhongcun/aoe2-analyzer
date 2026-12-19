@@ -64,9 +64,7 @@
     "sha256": "8cc2417bc0a398f48d669fb4920f99c1d5f5abb1de2d3f155328ce574e543106",
     "entryCount": 901
   },
-  "ayanamiSnippets": {
-    "维京便宜战船": "战船在封建/城堡/帝王时代便宜10%/15%/20%"
-  },
+  "ayanamiSnippets": {"维京便宜战船": "战船在封建/城堡/帝王时代便宜10%/15%/20%"},
   "indexes": {
     "civs": {
       "url": "https://seicing.com/html/aoe2/index-aoe2.html",

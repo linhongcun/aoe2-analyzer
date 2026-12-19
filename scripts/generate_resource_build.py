@@ -123,6 +123,7 @@ def main():
         OUT,
         generate(raw_data()),
         check=check,
+        compact=True,
         stale_message='generate_resource.json 与固定 .dat 不一致；请重跑 scripts/generate_resource_build.py',
     )
     print('generate-resource %s' % ('reproducible' if check else 'generated'))

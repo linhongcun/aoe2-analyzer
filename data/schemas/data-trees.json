@@ -9,30 +9,18 @@
       "additionalProperties": {
         "type": "array",
         "prefixItems": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "string"
-          },
+          {"type": "string"},
+          {"type": "string"},
           {
             "type": ["string", "integer"]
           },
-          {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4
-          }
+          {"type": "integer", "minimum": 1, "maximum": 4}
         ],
         "items": false,
         "minItems": 4,
         "maxItems": 4
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "t": {
       "type": "object",
@@ -41,47 +29,29 @@
         "items": {
           "type": "array",
           "prefixItems": [
-            {
-              "type": "integer",
-              "minimum": 0
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "integer"
-            },
+            {"type": "integer", "minimum": 0},
+            {"type": "integer"},
+            {"type": "integer"},
             {
               "type": "array",
               "items": {
                 "type": "array",
                 "prefixItems": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "integer"
-                  },
+                  {"type": "integer"},
+                  {"type": "integer"},
                   {
                     "type": "string",
                     "enum": ["u", "t", "b"]
                   },
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
+                  {"type": "integer", "minimum": 0},
                   {
                     "type": "integer",
                     "enum": [0, 1]
                   },
                   {
                     "anyOf": [
-                      {
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "integer"},
+                      {"type": "null"}
                     ]
                   }
                 ],
@@ -96,10 +66,7 @@
           "maxItems": 4
         }
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1
-      }
+      "propertyNames": {"type": "string", "minLength": 1}
     }
   },
   "required": ["b", "t"],

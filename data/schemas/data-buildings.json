@@ -6,194 +6,90 @@
   "items": {
     "type": "object",
     "properties": {
-      "id": {
-        "type": "integer",
-        "minimum": 0
-      },
-      "en": {
-        "$ref": "common.defs.json#/$defs/nonEmptyString"
-      },
-      "zh": {
-        "$ref": "common.defs.json#/$defs/nonEmptyString"
-      },
-      "age": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 4
-      },
-      "pic": {
-        "type": "integer"
-      },
-      "cost": {
-        "$ref": "common.defs.json#/$defs/cost"
-      },
-      "hp": {
-        "type": "number"
-      },
-      "ma": {
-        "type": "number"
-      },
-      "pa": {
-        "type": "number"
-      },
-      "barm": {
-        "type": "number"
-      },
+      "id": {"type": "integer", "minimum": 0},
+      "en": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
+      "zh": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
+      "age": {"type": "integer", "minimum": 1, "maximum": 4},
+      "pic": {"type": "integer"},
+      "cost": {"$ref": "common.defs.json#/$defs/cost"},
+      "hp": {"type": "number"},
+      "ma": {"type": "number"},
+      "pa": {"type": "number"},
+      "barm": {"type": "number"},
       "armours": {
         "type": "array",
         "items": {
           "type": "object",
           "properties": {
-            "classId": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "amount": {
-              "type": "number"
-            },
-            "label": {
-              "$ref": "common.defs.json#/$defs/nonEmptyString"
-            }
+            "classId": {"type": "integer", "minimum": 0},
+            "amount": {"type": "number"},
+            "label": {"$ref": "common.defs.json#/$defs/nonEmptyString"}
           },
           "required": ["classId", "amount"],
           "additionalProperties": false
         }
       },
-      "bt": {
-        "type": "number"
-      },
-      "gar": {
-        "type": "number"
-      },
-      "atk": {
-        "type": "number"
-      },
+      "bt": {"type": "number"},
+      "gar": {"type": "number"},
+      "atk": {"type": "number"},
       "atks": {
         "type": "array",
         "items": {
           "type": "object",
           "properties": {
-            "classId": { "type": "integer" },
-            "amount": { "type": "number" },
-            "label": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+            "classId": {"type": "integer"},
+            "amount": {"type": "number"},
+            "label": {"$ref": "common.defs.json#/$defs/nonEmptyString"}
           },
           "required": ["classId", "amount"],
           "additionalProperties": false
         }
       },
-      "rng": {
-        "type": "number"
-      },
-      "rngB": {
-        "type": "number"
-      },
-      "minr": {
-        "type": "number"
-      },
-      "rof": {
-        "type": "number"
-      },
-      "los": {
-        "type": "number"
-      },
-      "pop": {
-        "type": "number"
-      },
-      "desc": {
-        "type": "string"
-      },
-      "descEn": {
-        "type": "string"
-      },
+      "rng": {"type": "number"},
+      "rngB": {"type": "number"},
+      "minr": {"type": "number"},
+      "rof": {"type": "number"},
+      "los": {"type": "number"},
+      "pop": {"type": "number"},
+      "desc": {"type": "string"},
+      "descEn": {"type": "string"},
       "civs": {
         "type": "array",
-        "items": {
-          "$ref": "common.defs.json#/$defs/nonEmptyString"
-        }
+        "items": {"$ref": "common.defs.json#/$defs/nonEmptyString"}
       },
       "units": {
         "type": "array",
-        "items": {
-          "type": "integer"
-        }
+        "items": {"type": "integer"}
       },
       "techs": {
         "type": "array",
-        "items": {
-          "type": "integer"
-        }
+        "items": {"type": "integer"}
       },
-      "py": {
-        "type": "string",
-        "pattern": "^[a-z]*$"
-      },
-      "pyi": {
-        "type": "string",
-        "pattern": "^[a-z]*$"
-      },
-      "collisionRadiusX": {
-        "type": "number",
-        "exclusiveMinimum": 0
-      },
-      "collisionRadiusY": {
-        "type": "number",
-        "exclusiveMinimum": 0
-      },
-      "outlineRadiusX": {
-        "type": "number",
-        "exclusiveMinimum": 0
-      },
-      "outlineRadiusY": {
-        "type": "number",
-        "exclusiveMinimum": 0
-      },
-      "acc": {
-        "type": "number",
-        "minimum": 0
-      },
-      "accuracyDispersion": {
-        "type": "number",
-        "minimum": 0
-      },
-      "attackDelaySeconds": {
-        "type": "number",
-        "minimum": 0
-      },
-      "projectileId": {
-        "type": "integer",
-        "minimum": 0
-      },
-      "projectileSpeed": {
-        "type": "number",
-        "exclusiveMinimum": 0
-      },
+      "py": {"type": "string", "pattern": "^[a-z]*$"},
+      "pyi": {"type": "string", "pattern": "^[a-z]*$"},
+      "collisionRadiusX": {"type": "number", "exclusiveMinimum": 0},
+      "collisionRadiusY": {"type": "number", "exclusiveMinimum": 0},
+      "outlineRadiusX": {"type": "number", "exclusiveMinimum": 0},
+      "outlineRadiusY": {"type": "number", "exclusiveMinimum": 0},
+      "acc": {"type": "number", "minimum": 0},
+      "accuracyDispersion": {"type": "number", "minimum": 0},
+      "attackDelaySeconds": {"type": "number", "minimum": 0},
+      "projectileId": {"type": "integer", "minimum": 0},
+      "projectileSpeed": {"type": "number", "exclusiveMinimum": 0},
       "secondaryProjectile": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "speed": {
-            "type": "number",
-            "exclusiveMinimum": 0
-          },
+          "id": {"type": "integer", "minimum": 0},
+          "speed": {"type": "number", "exclusiveMinimum": 0},
           "atks": {
             "type": "array",
             "minItems": 1,
             "items": {
               "type": "object",
               "properties": {
-                "classId": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "amount": {
-                  "type": "number"
-                },
-                "label": {
-                  "$ref": "common.defs.json#/$defs/nonEmptyString"
-                }
+                "classId": {"type": "integer", "minimum": 0},
+                "amount": {"type": "number"},
+                "label": {"$ref": "common.defs.json#/$defs/nonEmptyString"}
               },
               "required": ["classId", "amount"],
               "additionalProperties": false
@@ -203,13 +99,8 @@
         "required": ["id", "speed", "atks"],
         "additionalProperties": false
       },
-      "blastDamage": {
-        "type": "number"
-      },
-      "blastAttackLevel": {
-        "type": "integer",
-        "minimum": 0
-      }
+      "blastDamage": {"type": "number"},
+      "blastAttackLevel": {"type": "integer", "minimum": 0}
     },
     "dependentRequired": {
       "collisionRadiusX": ["collisionRadiusY"],
@@ -220,31 +111,8 @@
       "projectileSpeed": ["projectileId"]
     },
     "required": [
-      "id",
-      "en",
-      "zh",
-      "age",
-      "pic",
-      "cost",
-      "hp",
-      "ma",
-      "pa",
-      "barm",
-      "bt",
-      "gar",
-      "atk",
-      "rng",
-      "minr",
-      "rof",
-      "los",
-      "pop",
-      "desc",
-      "descEn",
-      "civs",
-      "units",
-      "techs",
-      "py",
-      "pyi"
+      "id", "en", "zh", "age", "pic", "cost", "hp", "ma", "pa", "barm", "bt", "gar", "atk", "rng",
+      "minr", "rof", "los", "pop", "desc", "descEn", "civs", "units", "techs", "py", "pyi"
     ],
     "additionalProperties": false
   },

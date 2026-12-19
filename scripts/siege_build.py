@@ -758,6 +758,7 @@ def main():
         OUT,
         data,
         check=check,
+        compact=True,
         stale_message='siege.json differs; run scripts/siege_build.py',
         allow_nan=False,
     )

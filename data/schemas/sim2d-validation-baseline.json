@@ -3,102 +3,40 @@
   "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/sim2d-validation-baseline.json",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "meta",
-    "scenarios"
-  ],
+  "required": ["meta", "scenarios"],
   "properties": {
     "meta": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "schemaVersion",
-        "patchBuild",
-        "datSha256",
-        "aoe2techtreeCommit",
-        "modelCommitSha",
-        "sim2dEngineVersion",
-        "defaultSeed",
-        "batchRuns",
-        "generatedAt",
-        "reproduceCommand",
-        "scenarioCount",
-        "observationCounts",
-        "calibrated"
+        "schemaVersion", "patchBuild", "datSha256", "aoe2techtreeCommit", "modelCommitSha",
+        "sim2dEngineVersion", "defaultSeed", "batchRuns", "generatedAt", "reproduceCommand",
+        "scenarioCount", "observationCounts", "calibrated"
       ],
       "properties": {
-        "schemaVersion": {
-          "const": 1
-        },
-        "patchBuild": {
-          "const": 188329
-        },
-        "datSha256": {
-          "const": "d0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f"
-        },
-        "aoe2techtreeCommit": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{40}$"
-        },
-        "modelCommitSha": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{40}$"
-        },
-        "sim2dEngineVersion": {
-          "type": "string",
-          "pattern": "^sim2d-v[0-9]+$"
-        },
-        "defaultSeed": {
-          "const": 188329
-        },
-        "batchRuns": {
-          "const": 10
-        },
-        "generatedAt": {
-          "type": "string",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
-        },
-        "reproduceCommand": {
-          "const": "npm run sim2d:validate:check"
-        },
-        "scenarioCount": {
-          "const": 12
-        },
+        "schemaVersion": {"const": 1},
+        "patchBuild": {"const": 188329},
+        "datSha256": {"const": "d0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f"},
+        "aoe2techtreeCommit": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+        "modelCommitSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+        "sim2dEngineVersion": {"type": "string", "pattern": "^sim2d-v[0-9]+$"},
+        "defaultSeed": {"const": 188329},
+        "batchRuns": {"const": 10},
+        "generatedAt": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
+        "reproduceCommand": {"const": "npm run sim2d:validate:check"},
+        "scenarioCount": {"const": 12},
         "observationCounts": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "missing-client-sample",
-            "condition-mismatch",
-            "insufficient-replicates",
-            "comparable"
-          ],
+          "required": ["missing-client-sample", "condition-mismatch", "insufficient-replicates", "comparable"],
           "properties": {
-            "missing-client-sample": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 12
-            },
-            "condition-mismatch": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 12
-            },
-            "insufficient-replicates": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 12
-            },
-            "comparable": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 12
-            }
+            "missing-client-sample": {"type": "integer", "minimum": 0, "maximum": 12},
+            "condition-mismatch": {"type": "integer", "minimum": 0, "maximum": 12},
+            "insufficient-replicates": {"type": "integer", "minimum": 0, "maximum": 12},
+            "comparable": {"type": "integer", "minimum": 0, "maximum": 12}
           }
         },
-        "calibrated": {
-          "type": "boolean"
-        }
+        "calibrated": {"type": "boolean"}
       }
     },
     "scenarios": {
@@ -109,93 +47,35 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "id",
-          "category",
-          "role",
-          "phaseSensitivity",
-          "titleZh",
-          "configDigest",
-          "initialGapTiles",
-          "activeSpecialMechs",
-          "singleRun",
-          "batch",
-          "analyticReference",
-          "comparison"
+          "id", "category", "role", "phaseSensitivity", "titleZh", "configDigest", "initialGapTiles",
+          "activeSpecialMechs", "singleRun", "batch", "analyticReference", "comparison"
         ],
         "properties": {
           "id": {
-            "enum": [
-              "A1",
-              "A2",
-              "B1",
-              "B2",
-              "B3",
-              "C1",
-              "C2",
-              "D1",
-              "D2",
-              "D3",
-              "D4",
-              "D5"
-            ]
+            "enum": ["A1", "A2", "B1", "B2", "B3", "C1", "C2", "D1", "D2", "D3", "D4", "D5"]
           },
           "category": {
-            "enum": [
-              "A",
-              "B",
-              "C",
-              "D"
-            ]
+            "enum": ["A", "B", "C", "D"]
           },
           "role": {
-            "enum": [
-              "micro-probe",
-              "battle-archetype"
-            ]
+            "enum": ["micro-probe", "battle-archetype"]
           },
           "phaseSensitivity": {
-            "enum": [
-              "normal",
-              "high"
-            ]
+            "enum": ["normal", "high"]
           },
-          "titleZh": {
-            "type": "string",
-            "minLength": 1
-          },
-          "configDigest": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "initialGapTiles": {
-            "type": "number",
-            "minimum": 0
-          },
+          "titleZh": {"type": "string", "minLength": 1},
+          "configDigest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "initialGapTiles": {"type": "number", "minimum": 0},
           "activeSpecialMechs": {
             "type": "array",
             "uniqueItems": true,
             "items": {
               "enum": [
-                "unit-aura",
-                "formation-aura",
-                "charge-attack",
-                "regen",
-                "dodge-shield",
-                "melee-shield",
-                "hussite-cover",
-                "secondary-projectile",
-                "armor-strip",
-                "melee-reflection",
-                "kill-scaling",
-                "dismount",
-                "on-hit-dot",
-                "on-hit-slow",
-                "on-hit-attack-speed",
-                "damaged-bonus",
-                "low-hp-transform",
-                "death-heal",
-                "ranged-charge",
-                "projectile-guidance"
+                "unit-aura", "formation-aura", "charge-attack", "regen", "dodge-shield",
+                "melee-shield", "hussite-cover", "secondary-projectile", "armor-strip",
+                "melee-reflection", "kill-scaling", "dismount", "on-hit-dot", "on-hit-slow",
+                "on-hit-attack-speed", "damaged-bonus", "low-hp-transform", "death-heal",
+                "ranged-charge", "projectile-guidance"
               ]
             }
           },
@@ -203,233 +83,122 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "seed",
-              "status",
-              "winner",
-              "duration",
-              "enemyEliminatedAt",
-              "enemyEliminatedSide",
-              "stochasticRolls",
-              "deterministic",
-              "keyTimes",
-              "opening",
-              "a",
-              "b"
+              "seed", "status", "winner", "duration", "enemyEliminatedAt", "enemyEliminatedSide",
+              "stochasticRolls", "deterministic", "keyTimes", "opening", "a", "b"
             ],
             "properties": {
-              "seed": {
-                "type": "integer"
-              },
+              "seed": {"type": "integer"},
               "status": {
-                "enum": [
-                  "win",
-                  "draw",
-                  "timeout",
-                  "disengaged"
-                ]
+                "enum": ["win", "draw", "timeout", "disengaged"]
               },
               "winner": {
                 "anyOf": [
                   {
-                    "enum": [
-                      "a",
-                      "b",
-                      "draw"
-                    ]
+                    "enum": ["a", "b", "draw"]
                   },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "null"}
                 ]
               },
-              "duration": {
-                "type": "number",
-                "minimum": 0
-              },
+              "duration": {"type": "number", "minimum": 0},
               "enemyEliminatedAt": {
                 "anyOf": [
-                  {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "number", "minimum": 0},
+                  {"type": "null"}
                 ]
               },
               "enemyEliminatedSide": {
                 "anyOf": [
                   {
-                    "enum": [
-                      "a",
-                      "b",
-                      "both"
-                    ]
+                    "enum": ["a", "b", "both"]
                   },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "null"}
                 ]
               },
-              "stochasticRolls": {
-                "type": "integer"
-              },
-              "deterministic": {
-                "type": "boolean"
-              },
+              "stochasticRolls": {"type": "integer"},
+              "deterministic": {"type": "boolean"},
               "keyTimes": {
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "firstFireAt",
-                  "firstFireSide",
-                  "firstFireAtA",
-                  "firstFireAtB",
-                  "firstRangedHitAtA",
-                  "firstRangedHitAtB",
-                  "firstHitAtA",
-                  "firstHitAtB",
-                  "returnFireAt",
-                  "returnFireSide",
-                  "meleeContactAt",
-                  "disengagedAt"
+                  "firstFireAt", "firstFireSide", "firstFireAtA", "firstFireAtB",
+                  "firstRangedHitAtA", "firstRangedHitAtB", "firstHitAtA", "firstHitAtB",
+                  "returnFireAt", "returnFireSide", "meleeContactAt", "disengagedAt"
                 ],
                 "properties": {
                   "firstFireAt": {
                     "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "number", "minimum": 0},
+                      {"type": "null"}
                     ]
                   },
                   "firstFireSide": {
                     "anyOf": [
                       {
-                        "enum": [
-                          "a",
-                          "b",
-                          "both"
-                        ]
+                        "enum": ["a", "b", "both"]
                       },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "null"}
                     ]
                   },
                   "firstFireAtA": {
                     "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "number", "minimum": 0},
+                      {"type": "null"}
                     ]
                   },
                   "firstFireAtB": {
                     "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "number", "minimum": 0},
+                      {"type": "null"}
                     ]
                   },
                   "firstRangedHitAtA": {
                     "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "number", "minimum": 0},
+                      {"type": "null"}
                     ]
                   },
                   "firstRangedHitAtB": {
                     "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "number", "minimum": 0},
+                      {"type": "null"}
                     ]
                   },
                   "firstHitAtA": {
                     "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "number", "minimum": 0},
+                      {"type": "null"}
                     ]
                   },
                   "firstHitAtB": {
                     "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "number", "minimum": 0},
+                      {"type": "null"}
                     ]
                   },
                   "returnFireAt": {
                     "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "number", "minimum": 0},
+                      {"type": "null"}
                     ]
                   },
                   "returnFireSide": {
                     "anyOf": [
                       {
-                        "enum": [
-                          "a",
-                          "b"
-                        ]
+                        "enum": ["a", "b"]
                       },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "null"}
                     ]
                   },
                   "meleeContactAt": {
                     "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "number", "minimum": 0},
+                      {"type": "null"}
                     ]
                   },
                   "disengagedAt": {
                     "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
+                      {"type": "number", "minimum": 0},
+                      {"type": "null"}
                     ]
                   }
                 }
@@ -440,195 +209,73 @@
                     "type": "object",
                     "additionalProperties": false,
                     "required": [
-                      "side",
-                      "startAt",
-                      "endAt",
-                      "duration",
-                      "endReason",
-                      "volleys",
-                      "volleyTimes",
-                      "releaseCount",
-                      "isMixedRof"
+                      "side", "startAt", "endAt", "duration", "endReason", "volleys", "volleyTimes",
+                      "releaseCount", "isMixedRof"
                     ],
                     "properties": {
                       "side": {
-                        "enum": [
-                          "a",
-                          "b"
-                        ]
+                        "enum": ["a", "b"]
                       },
-                      "startAt": {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      "endAt": {
-                        "type": "number",
-                        "minimum": 0
-                      },
-                      "duration": {
-                        "type": "number",
-                        "minimum": 0
-                      },
+                      "startAt": {"type": "number", "minimum": 0},
+                      "endAt": {"type": "number", "minimum": 0},
+                      "duration": {"type": "number", "minimum": 0},
                       "endReason": {
-                        "enum": [
-                          "return-fire",
-                          "melee-contact",
-                          "all-blind",
-                          "disengaged",
-                          "enemy-annihilated"
-                        ]
+                        "enum": ["return-fire", "melee-contact", "all-blind", "disengaged", "enemy-annihilated"]
                       },
-                      "volleys": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
+                      "volleys": {"type": "integer", "minimum": 1},
                       "volleyTimes": {
                         "type": "array",
-                        "items": {
-                          "type": "number",
-                          "minimum": 0
-                        },
+                        "items": {"type": "number", "minimum": 0},
                         "minItems": 1
                       },
-                      "releaseCount": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "isMixedRof": {
-                        "type": "boolean"
-                      }
+                      "releaseCount": {"type": "integer", "minimum": 1},
+                      "isMixedRof": {"type": "boolean"}
                     }
                   },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "null"}
                 ]
               },
               "a": {
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "initial",
-                  "alive",
-                  "lost",
-                  "hp",
-                  "maxHpTotal",
-                  "lostCostTotal",
-                  "damageDealt",
-                  "friendlyFireDamage",
-                  "friendlyFireKills",
-                  "rows"
+                  "initial", "alive", "lost", "hp", "maxHpTotal", "lostCostTotal", "damageDealt",
+                  "friendlyFireDamage", "friendlyFireKills", "rows"
                 ],
                 "properties": {
-                  "initial": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "alive": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "lost": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "hp": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "maxHpTotal": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "lostCostTotal": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "damageDealt": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "friendlyFireDamage": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "friendlyFireKills": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
+                  "initial": {"type": "integer", "minimum": 0},
+                  "alive": {"type": "integer", "minimum": 0},
+                  "lost": {"type": "integer", "minimum": 0},
+                  "hp": {"type": "number", "minimum": 0},
+                  "maxHpTotal": {"type": "number", "minimum": 0},
+                  "lostCostTotal": {"type": "number", "minimum": 0},
+                  "damageDealt": {"type": "number", "minimum": 0},
+                  "friendlyFireDamage": {"type": "number", "minimum": 0},
+                  "friendlyFireKills": {"type": "integer", "minimum": 0},
                   "rows": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "uid",
-                        "name",
-                        "initial",
-                        "alive",
-                        "lost",
-                        "hp",
-                        "lostCostTotal",
-                        "damageDealt",
-                        "friendlyFireDamage",
-                        "friendlyFireKills",
-                        "shotsFired",
-                        "shotsHit",
-                        "strayHits"
+                        "uid", "name", "initial", "alive", "lost", "hp", "lostCostTotal",
+                        "damageDealt", "friendlyFireDamage", "friendlyFireKills", "shotsFired",
+                        "shotsHit", "strayHits"
                       ],
                       "properties": {
-                        "uid": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "name": {
-                          "type": "string",
-                          "pattern": "\\S"
-                        },
-                        "initial": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "alive": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "lost": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "hp": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "lostCostTotal": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "damageDealt": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireDamage": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireKills": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "shotsFired": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "shotsHit": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "strayHits": {
-                          "type": "integer",
-                          "minimum": 0
-                        }
+                        "uid": {"type": "integer", "minimum": 1},
+                        "name": {"type": "string", "pattern": "\\S"},
+                        "initial": {"type": "integer", "minimum": 0},
+                        "alive": {"type": "integer", "minimum": 0},
+                        "lost": {"type": "integer", "minimum": 0},
+                        "hp": {"type": "number", "minimum": 0},
+                        "lostCostTotal": {"type": "number", "minimum": 0},
+                        "damageDealt": {"type": "number", "minimum": 0},
+                        "friendlyFireDamage": {"type": "number", "minimum": 0},
+                        "friendlyFireKills": {"type": "integer", "minimum": 0},
+                        "shotsFired": {"type": "integer", "minimum": 0},
+                        "shotsHit": {"type": "integer", "minimum": 0},
+                        "strayHits": {"type": "integer", "minimum": 0}
                       }
                     }
                   },
@@ -639,105 +286,35 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "buildingIndex",
-                        "bid",
-                        "name",
-                        "placement",
-                        "alive",
-                        "hp",
-                        "maxHp",
-                        "lostCostTotal",
-                        "damageDealt",
-                        "friendlyFireDamage",
-                        "friendlyFireKills",
-                        "shotsFired",
-                        "shotsHit",
-                        "strayHits",
-                        "garrisonInitial",
-                        "garrisonEjected",
-                        "relicCount",
-                        "destroyedAt"
+                        "buildingIndex", "bid", "name", "placement", "alive", "hp", "maxHp",
+                        "lostCostTotal", "damageDealt", "friendlyFireDamage", "friendlyFireKills",
+                        "shotsFired", "shotsHit", "strayHits", "garrisonInitial", "garrisonEjected",
+                        "relicCount", "destroyedAt"
                       ],
                       "properties": {
-                        "buildingIndex": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "bid": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "name": {
-                          "type": "string",
-                          "pattern": "\\S"
-                        },
+                        "buildingIndex": {"type": "integer", "minimum": 0},
+                        "bid": {"type": "integer", "minimum": 1},
+                        "name": {"type": "string", "pattern": "\\S"},
                         "placement": {
-                          "enum": [
-                            "front",
-                            "middle",
-                            "rear"
-                          ]
+                          "enum": ["front", "middle", "rear"]
                         },
-                        "alive": {
-                          "type": "boolean"
-                        },
-                        "hp": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "maxHp": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "lostCostTotal": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "damageDealt": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireDamage": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireKills": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "shotsFired": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "shotsHit": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "strayHits": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "garrisonInitial": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "garrisonEjected": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "relicCount": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
+                        "alive": {"type": "boolean"},
+                        "hp": {"type": "number", "minimum": 0},
+                        "maxHp": {"type": "number", "minimum": 0},
+                        "lostCostTotal": {"type": "number", "minimum": 0},
+                        "damageDealt": {"type": "number", "minimum": 0},
+                        "friendlyFireDamage": {"type": "number", "minimum": 0},
+                        "friendlyFireKills": {"type": "integer", "minimum": 0},
+                        "shotsFired": {"type": "integer", "minimum": 0},
+                        "shotsHit": {"type": "integer", "minimum": 0},
+                        "strayHits": {"type": "integer", "minimum": 0},
+                        "garrisonInitial": {"type": "integer", "minimum": 0},
+                        "garrisonEjected": {"type": "integer", "minimum": 0},
+                        "relicCount": {"type": "integer", "minimum": 0},
                         "destroyedAt": {
                           "anyOf": [
-                            {
-                              "type": "number",
-                              "minimum": 0
-                            },
-                            {
-                              "type": "null"
-                            }
+                            {"type": "number", "minimum": 0},
+                            {"type": "null"}
                           ]
                         }
                       }
@@ -750,98 +327,30 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "buildingIndex",
-                        "bid",
-                        "uid",
-                        "name",
-                        "initial",
-                        "shelteredAlive",
-                        "ejected",
-                        "ejectedAlive",
-                        "lost",
-                        "alive",
-                        "hp",
-                        "lostCostTotal",
-                        "damageDealt",
-                        "friendlyFireDamage",
-                        "friendlyFireKills",
-                        "shotsFired",
-                        "shotsHit",
-                        "strayHits"
+                        "buildingIndex", "bid", "uid", "name", "initial", "shelteredAlive",
+                        "ejected", "ejectedAlive", "lost", "alive", "hp", "lostCostTotal",
+                        "damageDealt", "friendlyFireDamage", "friendlyFireKills", "shotsFired",
+                        "shotsHit", "strayHits"
                       ],
                       "properties": {
-                        "buildingIndex": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "bid": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "uid": {
-                          "type": "integer",
-                          "minimum": 1
-                        },
-                        "name": {
-                          "type": "string",
-                          "pattern": "\\S"
-                        },
-                        "initial": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "shelteredAlive": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "ejected": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "ejectedAlive": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "lost": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "alive": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "hp": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "lostCostTotal": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "damageDealt": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireDamage": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireKills": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "shotsFired": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "shotsHit": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "strayHits": {
-                          "type": "integer",
-                          "minimum": 0
-                        }
+                        "buildingIndex": {"type": "integer", "minimum": 0},
+                        "bid": {"type": "integer", "minimum": 1},
+                        "uid": {"type": "integer", "minimum": 1},
+                        "name": {"type": "string", "pattern": "\\S"},
+                        "initial": {"type": "integer", "minimum": 0},
+                        "shelteredAlive": {"type": "integer", "minimum": 0},
+                        "ejected": {"type": "integer", "minimum": 0},
+                        "ejectedAlive": {"type": "integer", "minimum": 0},
+                        "lost": {"type": "integer", "minimum": 0},
+                        "alive": {"type": "integer", "minimum": 0},
+                        "hp": {"type": "number", "minimum": 0},
+                        "lostCostTotal": {"type": "number", "minimum": 0},
+                        "damageDealt": {"type": "number", "minimum": 0},
+                        "friendlyFireDamage": {"type": "number", "minimum": 0},
+                        "friendlyFireKills": {"type": "integer", "minimum": 0},
+                        "shotsFired": {"type": "integer", "minimum": 0},
+                        "shotsHit": {"type": "integer", "minimum": 0},
+                        "strayHits": {"type": "integer", "minimum": 0}
                       }
                     }
                   }
@@ -851,114 +360,43 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "initial",
-                  "alive",
-                  "lost",
-                  "hp",
-                  "maxHpTotal",
-                  "lostCostTotal",
-                  "damageDealt",
-                  "friendlyFireDamage",
-                  "friendlyFireKills",
-                  "rows"
+                  "initial", "alive", "lost", "hp", "maxHpTotal", "lostCostTotal", "damageDealt",
+                  "friendlyFireDamage", "friendlyFireKills", "rows"
                 ],
                 "properties": {
-                  "initial": {
-                    "type": "integer"
-                  },
-                  "alive": {
-                    "type": "integer"
-                  },
-                  "lost": {
-                    "type": "integer"
-                  },
-                  "hp": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "maxHpTotal": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "lostCostTotal": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "damageDealt": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "friendlyFireDamage": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "friendlyFireKills": {
-                    "type": "integer"
-                  },
+                  "initial": {"type": "integer"},
+                  "alive": {"type": "integer"},
+                  "lost": {"type": "integer"},
+                  "hp": {"type": "number", "minimum": 0},
+                  "maxHpTotal": {"type": "number", "minimum": 0},
+                  "lostCostTotal": {"type": "number", "minimum": 0},
+                  "damageDealt": {"type": "number", "minimum": 0},
+                  "friendlyFireDamage": {"type": "number", "minimum": 0},
+                  "friendlyFireKills": {"type": "integer"},
                   "rows": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "uid",
-                        "name",
-                        "initial",
-                        "alive",
-                        "lost",
-                        "hp",
-                        "lostCostTotal",
-                        "damageDealt",
-                        "friendlyFireDamage",
-                        "friendlyFireKills",
-                        "shotsFired",
-                        "shotsHit",
-                        "strayHits"
+                        "uid", "name", "initial", "alive", "lost", "hp", "lostCostTotal",
+                        "damageDealt", "friendlyFireDamage", "friendlyFireKills", "shotsFired",
+                        "shotsHit", "strayHits"
                       ],
                       "properties": {
-                        "uid": {
-                          "type": "integer"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "initial": {
-                          "type": "integer"
-                        },
-                        "alive": {
-                          "type": "integer"
-                        },
-                        "lost": {
-                          "type": "integer"
-                        },
-                        "hp": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "lostCostTotal": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "damageDealt": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireDamage": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireKills": {
-                          "type": "integer"
-                        },
-                        "shotsFired": {
-                          "type": "integer"
-                        },
-                        "shotsHit": {
-                          "type": "integer"
-                        },
-                        "strayHits": {
-                          "type": "integer"
-                        }
+                        "uid": {"type": "integer"},
+                        "name": {"type": "string"},
+                        "initial": {"type": "integer"},
+                        "alive": {"type": "integer"},
+                        "lost": {"type": "integer"},
+                        "hp": {"type": "number", "minimum": 0},
+                        "lostCostTotal": {"type": "number", "minimum": 0},
+                        "damageDealt": {"type": "number", "minimum": 0},
+                        "friendlyFireDamage": {"type": "number", "minimum": 0},
+                        "friendlyFireKills": {"type": "integer"},
+                        "shotsFired": {"type": "integer"},
+                        "shotsHit": {"type": "integer"},
+                        "strayHits": {"type": "integer"}
                       }
                     }
                   },
@@ -969,95 +407,35 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "buildingIndex",
-                        "bid",
-                        "name",
-                        "placement",
-                        "alive",
-                        "hp",
-                        "maxHp",
-                        "lostCostTotal",
-                        "damageDealt",
-                        "friendlyFireDamage",
-                        "friendlyFireKills",
-                        "shotsFired",
-                        "shotsHit",
-                        "strayHits",
-                        "garrisonInitial",
-                        "garrisonEjected",
-                        "relicCount",
-                        "destroyedAt"
+                        "buildingIndex", "bid", "name", "placement", "alive", "hp", "maxHp",
+                        "lostCostTotal", "damageDealt", "friendlyFireDamage", "friendlyFireKills",
+                        "shotsFired", "shotsHit", "strayHits", "garrisonInitial", "garrisonEjected",
+                        "relicCount", "destroyedAt"
                       ],
                       "properties": {
-                        "buildingIndex": {
-                          "type": "integer"
-                        },
-                        "bid": {
-                          "type": "integer"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
+                        "buildingIndex": {"type": "integer"},
+                        "bid": {"type": "integer"},
+                        "name": {"type": "string"},
                         "placement": {
-                          "enum": [
-                            "front",
-                            "middle",
-                            "rear"
-                          ]
+                          "enum": ["front", "middle", "rear"]
                         },
-                        "alive": {
-                          "type": "boolean"
-                        },
-                        "hp": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "maxHp": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "lostCostTotal": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "damageDealt": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireDamage": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireKills": {
-                          "type": "integer"
-                        },
-                        "shotsFired": {
-                          "type": "integer"
-                        },
-                        "shotsHit": {
-                          "type": "integer"
-                        },
-                        "strayHits": {
-                          "type": "integer"
-                        },
-                        "garrisonInitial": {
-                          "type": "integer"
-                        },
-                        "garrisonEjected": {
-                          "type": "integer"
-                        },
-                        "relicCount": {
-                          "type": "integer"
-                        },
+                        "alive": {"type": "boolean"},
+                        "hp": {"type": "number", "minimum": 0},
+                        "maxHp": {"type": "number", "minimum": 0},
+                        "lostCostTotal": {"type": "number", "minimum": 0},
+                        "damageDealt": {"type": "number", "minimum": 0},
+                        "friendlyFireDamage": {"type": "number", "minimum": 0},
+                        "friendlyFireKills": {"type": "integer"},
+                        "shotsFired": {"type": "integer"},
+                        "shotsHit": {"type": "integer"},
+                        "strayHits": {"type": "integer"},
+                        "garrisonInitial": {"type": "integer"},
+                        "garrisonEjected": {"type": "integer"},
+                        "relicCount": {"type": "integer"},
                         "destroyedAt": {
                           "anyOf": [
-                            {
-                              "type": "number",
-                              "minimum": 0
-                            },
-                            {
-                              "type": "null"
-                            }
+                            {"type": "number", "minimum": 0},
+                            {"type": "null"}
                           ]
                         }
                       }
@@ -1070,84 +448,30 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "buildingIndex",
-                        "bid",
-                        "uid",
-                        "name",
-                        "initial",
-                        "shelteredAlive",
-                        "ejected",
-                        "ejectedAlive",
-                        "lost",
-                        "alive",
-                        "hp",
-                        "lostCostTotal",
-                        "damageDealt",
-                        "friendlyFireDamage",
-                        "friendlyFireKills",
-                        "shotsFired",
-                        "shotsHit",
-                        "strayHits"
+                        "buildingIndex", "bid", "uid", "name", "initial", "shelteredAlive",
+                        "ejected", "ejectedAlive", "lost", "alive", "hp", "lostCostTotal",
+                        "damageDealt", "friendlyFireDamage", "friendlyFireKills", "shotsFired",
+                        "shotsHit", "strayHits"
                       ],
                       "properties": {
-                        "buildingIndex": {
-                          "type": "integer"
-                        },
-                        "bid": {
-                          "type": "integer"
-                        },
-                        "uid": {
-                          "type": "integer"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "initial": {
-                          "type": "integer"
-                        },
-                        "shelteredAlive": {
-                          "type": "integer"
-                        },
-                        "ejected": {
-                          "type": "integer"
-                        },
-                        "ejectedAlive": {
-                          "type": "integer"
-                        },
-                        "lost": {
-                          "type": "integer"
-                        },
-                        "alive": {
-                          "type": "integer"
-                        },
-                        "hp": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "lostCostTotal": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "damageDealt": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireDamage": {
-                          "type": "number",
-                          "minimum": 0
-                        },
-                        "friendlyFireKills": {
-                          "type": "integer"
-                        },
-                        "shotsFired": {
-                          "type": "integer"
-                        },
-                        "shotsHit": {
-                          "type": "integer"
-                        },
-                        "strayHits": {
-                          "type": "integer"
-                        }
+                        "buildingIndex": {"type": "integer"},
+                        "bid": {"type": "integer"},
+                        "uid": {"type": "integer"},
+                        "name": {"type": "string"},
+                        "initial": {"type": "integer"},
+                        "shelteredAlive": {"type": "integer"},
+                        "ejected": {"type": "integer"},
+                        "ejectedAlive": {"type": "integer"},
+                        "lost": {"type": "integer"},
+                        "alive": {"type": "integer"},
+                        "hp": {"type": "number", "minimum": 0},
+                        "lostCostTotal": {"type": "number", "minimum": 0},
+                        "damageDealt": {"type": "number", "minimum": 0},
+                        "friendlyFireDamage": {"type": "number", "minimum": 0},
+                        "friendlyFireKills": {"type": "integer"},
+                        "shotsFired": {"type": "integer"},
+                        "shotsHit": {"type": "integer"},
+                        "strayHits": {"type": "integer"}
                       }
                     }
                   }
@@ -1156,23 +480,16 @@
               "specialTelemetry": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "a",
-                  "b"
-                ],
+                "required": ["a", "b"],
                 "properties": {
                   "a": {
                     "type": "object",
-                    "additionalProperties": {
-                      "type": "number"
-                    },
+                    "additionalProperties": {"type": "number"},
                     "minProperties": 0
                   },
                   "b": {
                     "type": "object",
-                    "additionalProperties": {
-                      "type": "number"
-                    },
+                    "additionalProperties": {"type": "number"},
                     "minProperties": 0
                   }
                 }
@@ -1183,525 +500,244 @@
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "baseSeed",
-              "requestedRuns",
-              "runs",
-              "deterministic",
-              "aWins",
-              "bWins",
-              "draws",
-              "incomplete",
-              "aWinRate",
-              "bWinRate",
-              "duration",
-              "aAlive",
-              "bAlive",
-              "aHpMean",
-              "bHpMean",
-              "aLostTotalMean",
-              "bLostTotalMean"
+              "baseSeed", "requestedRuns", "runs", "deterministic", "aWins", "bWins", "draws",
+              "incomplete", "aWinRate", "bWinRate", "duration", "aAlive", "bAlive", "aHpMean",
+              "bHpMean", "aLostTotalMean", "bLostTotalMean"
             ],
             "properties": {
-              "baseSeed": {
-                "const": 188329
-              },
-              "requestedRuns": {
-                "const": 10
-              },
-              "runs": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 10
-              },
-              "deterministic": {
-                "type": "boolean"
-              },
-              "aWins": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "bWins": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "draws": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "incomplete": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "aWinRate": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1
-              },
-              "bWinRate": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1
-              },
+              "baseSeed": {"const": 188329},
+              "requestedRuns": {"const": 10},
+              "runs": {"type": "integer", "minimum": 1, "maximum": 10},
+              "deterministic": {"type": "boolean"},
+              "aWins": {"type": "integer", "minimum": 0},
+              "bWins": {"type": "integer", "minimum": 0},
+              "draws": {"type": "integer", "minimum": 0},
+              "incomplete": {"type": "integer", "minimum": 0},
+              "aWinRate": {"type": "number", "minimum": 0, "maximum": 1},
+              "bWinRate": {"type": "number", "minimum": 0, "maximum": 1},
               "duration": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "mean",
-                  "median",
-                  "min",
-                  "max"
-                ],
+                "required": ["mean", "median", "min", "max"],
                 "properties": {
-                  "mean": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "median": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "min": {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  "max": {
-                    "type": "number",
-                    "minimum": 0
-                  }
+                  "mean": {"type": "number", "minimum": 0},
+                  "median": {"type": "number", "minimum": 0},
+                  "min": {"type": "number", "minimum": 0},
+                  "max": {"type": "number", "minimum": 0}
                 }
               },
               "aAlive": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "mean",
-                  "min",
-                  "max"
-                ],
+                "required": ["mean", "min", "max"],
                 "properties": {
-                  "mean": {
-                    "type": "number"
-                  },
-                  "min": {
-                    "type": "number"
-                  },
-                  "max": {
-                    "type": "number"
-                  }
+                  "mean": {"type": "number"},
+                  "min": {"type": "number"},
+                  "max": {"type": "number"}
                 }
               },
               "bAlive": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "mean",
-                  "min",
-                  "max"
-                ],
+                "required": ["mean", "min", "max"],
                 "properties": {
-                  "mean": {
-                    "type": "number"
-                  },
-                  "min": {
-                    "type": "number"
-                  },
-                  "max": {
-                    "type": "number"
-                  }
+                  "mean": {"type": "number"},
+                  "min": {"type": "number"},
+                  "max": {"type": "number"}
                 }
               },
-              "aHpMean": {
-                "type": "number",
-                "minimum": 0
-              },
-              "bHpMean": {
-                "type": "number",
-                "minimum": 0
-              },
-              "aLostTotalMean": {
-                "type": "number",
-                "minimum": 0
-              },
-              "bLostTotalMean": {
-                "type": "number",
-                "minimum": 0
-              },
-              "aBuildingsAliveMean": {
-                "type": "number",
-                "minimum": 0
-              },
-              "bBuildingsAliveMean": {
-                "type": "number",
-                "minimum": 0
-              },
-              "aGarrisonAliveMean": {
-                "type": "number",
-                "minimum": 0
-              },
-              "bGarrisonAliveMean": {
-                "type": "number",
-                "minimum": 0
-              }
+              "aHpMean": {"type": "number", "minimum": 0},
+              "bHpMean": {"type": "number", "minimum": 0},
+              "aLostTotalMean": {"type": "number", "minimum": 0},
+              "bLostTotalMean": {"type": "number", "minimum": 0},
+              "aBuildingsAliveMean": {"type": "number", "minimum": 0},
+              "bBuildingsAliveMean": {"type": "number", "minimum": 0},
+              "aGarrisonAliveMean": {"type": "number", "minimum": 0},
+              "bGarrisonAliveMean": {"type": "number", "minimum": 0}
             }
           },
           "analyticReference": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "available",
-              "mode",
-              "winner",
-              "duration",
-              "aAlive",
-              "bAlive",
-              "aHp",
-              "bHp",
-              "disclaimerZh"
-            ],
+            "required": ["available", "mode", "winner", "duration", "aAlive", "bAlive", "aHp", "bHp", "disclaimerZh"],
             "properties": {
-              "available": {
-                "type": "boolean"
-              },
+              "available": {"type": "boolean"},
               "mode": {
-                "enum": [
-                  "one-v-one",
-                  "group",
-                  "mixed",
-                  "unsupported-buildings"
-                ]
+                "enum": ["one-v-one", "group", "mixed", "unsupported-buildings"]
               },
               "winner": {
                 "anyOf": [
                   {
-                    "enum": [
-                      "a",
-                      "b",
-                      "draw"
-                    ]
+                    "enum": ["a", "b", "draw"]
                   },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "null"}
                 ]
               },
               "duration": {
                 "anyOf": [
-                  {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "number", "minimum": 0},
+                  {"type": "null"}
                 ]
               },
               "aAlive": {
                 "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "integer", "minimum": 0},
+                  {"type": "null"}
                 ]
               },
               "bAlive": {
                 "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "integer", "minimum": 0},
+                  {"type": "null"}
                 ]
               },
               "aHp": {
                 "anyOf": [
-                  {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "number", "minimum": 0},
+                  {"type": "null"}
                 ]
               },
               "bHp": {
                 "anyOf": [
-                  {
-                    "type": "number",
-                    "minimum": 0
-                  },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "number", "minimum": 0},
+                  {"type": "null"}
                 ]
               },
-              "disclaimerZh": {
-                "type": "string"
-              }
+              "disclaimerZh": {"type": "string"}
             }
           },
           "comparison": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "observationStatus",
-              "statusLabelZh",
-              "reasonZh",
-              "deltas"
-            ],
+            "required": ["observationStatus", "statusLabelZh", "reasonZh", "deltas"],
             "properties": {
               "observationStatus": {
-                "enum": [
-                  "missing-client-sample",
-                  "condition-mismatch",
-                  "insufficient-replicates",
-                  "comparable"
-                ]
+                "enum": ["missing-client-sample", "condition-mismatch", "insufficient-replicates", "comparable"]
               },
-              "statusLabelZh": {
-                "type": "string",
-                "minLength": 1
-              },
-              "reasonZh": {
-                "type": "string",
-                "minLength": 1
-              },
+              "statusLabelZh": {"type": "string", "minLength": 1},
+              "reasonZh": {"type": "string", "minLength": 1},
               "deltas": {
                 "anyOf": [
                   {
                     "type": "object",
                     "additionalProperties": false,
                     "required": [
-                      "aWinRateDelta",
-                      "bWinRateDelta",
-                      "durationSec",
-                      "aAlive",
-                      "bAlive",
-                      "aHp",
-                      "bHp",
-                      "meleeContactSec",
-                      "firstFireAtASec",
-                      "firstFireAtBSec",
-                      "firstRangedHitAtASec",
-                      "firstRangedHitAtBSec",
-                      "returnFireAtSec",
-                      "openingVolleys",
-                      "enemyEliminatedSec"
+                      "aWinRateDelta", "bWinRateDelta", "durationSec", "aAlive", "bAlive", "aHp",
+                      "bHp", "meleeContactSec", "firstFireAtASec", "firstFireAtBSec",
+                      "firstRangedHitAtASec", "firstRangedHitAtBSec", "returnFireAtSec",
+                      "openingVolleys", "enemyEliminatedSec"
                     ],
                     "properties": {
-                      "aWinRateDelta": {
-                        "type": "number"
-                      },
-                      "bWinRateDelta": {
-                        "type": "number"
-                      },
+                      "aWinRateDelta": {"type": "number"},
+                      "bWinRateDelta": {"type": "number"},
                       "durationSec": {
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
-                          "model",
-                          "clientMean",
-                          "clientMedian",
-                          "clientRange",
-                          "deltaFromMean",
-                          "deltaFromMedian",
-                          "withinClientRange"
+                          "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                          "deltaFromMedian", "withinClientRange"
                         ],
                         "properties": {
-                          "model": {
-                            "type": "number"
-                          },
-                          "clientMean": {
-                            "type": "number"
-                          },
-                          "clientMedian": {
-                            "type": "number"
-                          },
+                          "model": {"type": "number"},
+                          "clientMean": {"type": "number"},
+                          "clientMedian": {"type": "number"},
                           "clientRange": {
                             "type": "array",
                             "minItems": 2,
                             "maxItems": 2,
-                            "items": {
-                              "type": "number"
-                            }
+                            "items": {"type": "number"}
                           },
-                          "deltaFromMean": {
-                            "type": "number"
-                          },
-                          "deltaFromMedian": {
-                            "type": "number"
-                          },
-                          "withinClientRange": {
-                            "type": "boolean"
-                          }
+                          "deltaFromMean": {"type": "number"},
+                          "deltaFromMedian": {"type": "number"},
+                          "withinClientRange": {"type": "boolean"}
                         }
                       },
                       "aAlive": {
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
-                          "model",
-                          "clientMean",
-                          "clientMedian",
-                          "clientRange",
-                          "deltaFromMean",
-                          "deltaFromMedian",
-                          "withinClientRange"
+                          "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                          "deltaFromMedian", "withinClientRange"
                         ],
                         "properties": {
-                          "model": {
-                            "type": "number"
-                          },
-                          "clientMean": {
-                            "type": "number"
-                          },
-                          "clientMedian": {
-                            "type": "number"
-                          },
+                          "model": {"type": "number"},
+                          "clientMean": {"type": "number"},
+                          "clientMedian": {"type": "number"},
                           "clientRange": {
                             "type": "array",
                             "minItems": 2,
                             "maxItems": 2,
-                            "items": {
-                              "type": "number"
-                            }
+                            "items": {"type": "number"}
                           },
-                          "deltaFromMean": {
-                            "type": "number"
-                          },
-                          "deltaFromMedian": {
-                            "type": "number"
-                          },
-                          "withinClientRange": {
-                            "type": "boolean"
-                          }
+                          "deltaFromMean": {"type": "number"},
+                          "deltaFromMedian": {"type": "number"},
+                          "withinClientRange": {"type": "boolean"}
                         }
                       },
                       "bAlive": {
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
-                          "model",
-                          "clientMean",
-                          "clientMedian",
-                          "clientRange",
-                          "deltaFromMean",
-                          "deltaFromMedian",
-                          "withinClientRange"
+                          "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                          "deltaFromMedian", "withinClientRange"
                         ],
                         "properties": {
-                          "model": {
-                            "type": "number"
-                          },
-                          "clientMean": {
-                            "type": "number"
-                          },
-                          "clientMedian": {
-                            "type": "number"
-                          },
+                          "model": {"type": "number"},
+                          "clientMean": {"type": "number"},
+                          "clientMedian": {"type": "number"},
                           "clientRange": {
                             "type": "array",
                             "minItems": 2,
                             "maxItems": 2,
-                            "items": {
-                              "type": "number"
-                            }
+                            "items": {"type": "number"}
                           },
-                          "deltaFromMean": {
-                            "type": "number"
-                          },
-                          "deltaFromMedian": {
-                            "type": "number"
-                          },
-                          "withinClientRange": {
-                            "type": "boolean"
-                          }
+                          "deltaFromMean": {"type": "number"},
+                          "deltaFromMedian": {"type": "number"},
+                          "withinClientRange": {"type": "boolean"}
                         }
                       },
                       "aHp": {
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
-                          "model",
-                          "clientMean",
-                          "clientMedian",
-                          "clientRange",
-                          "deltaFromMean",
-                          "deltaFromMedian",
-                          "withinClientRange"
+                          "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                          "deltaFromMedian", "withinClientRange"
                         ],
                         "properties": {
-                          "model": {
-                            "type": "number"
-                          },
-                          "clientMean": {
-                            "type": "number"
-                          },
-                          "clientMedian": {
-                            "type": "number"
-                          },
+                          "model": {"type": "number"},
+                          "clientMean": {"type": "number"},
+                          "clientMedian": {"type": "number"},
                           "clientRange": {
                             "type": "array",
                             "minItems": 2,
                             "maxItems": 2,
-                            "items": {
-                              "type": "number"
-                            }
+                            "items": {"type": "number"}
                           },
-                          "deltaFromMean": {
-                            "type": "number"
-                          },
-                          "deltaFromMedian": {
-                            "type": "number"
-                          },
-                          "withinClientRange": {
-                            "type": "boolean"
-                          }
+                          "deltaFromMean": {"type": "number"},
+                          "deltaFromMedian": {"type": "number"},
+                          "withinClientRange": {"type": "boolean"}
                         }
                       },
                       "bHp": {
                         "type": "object",
                         "additionalProperties": false,
                         "required": [
-                          "model",
-                          "clientMean",
-                          "clientMedian",
-                          "clientRange",
-                          "deltaFromMean",
-                          "deltaFromMedian",
-                          "withinClientRange"
+                          "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                          "deltaFromMedian", "withinClientRange"
                         ],
                         "properties": {
-                          "model": {
-                            "type": "number"
-                          },
-                          "clientMean": {
-                            "type": "number"
-                          },
-                          "clientMedian": {
-                            "type": "number"
-                          },
+                          "model": {"type": "number"},
+                          "clientMean": {"type": "number"},
+                          "clientMedian": {"type": "number"},
                           "clientRange": {
                             "type": "array",
                             "minItems": 2,
                             "maxItems": 2,
-                            "items": {
-                              "type": "number"
-                            }
+                            "items": {"type": "number"}
                           },
-                          "deltaFromMean": {
-                            "type": "number"
-                          },
-                          "deltaFromMedian": {
-                            "type": "number"
-                          },
-                          "withinClientRange": {
-                            "type": "boolean"
-                          }
+                          "deltaFromMean": {"type": "number"},
+                          "deltaFromMedian": {"type": "number"},
+                          "withinClientRange": {"type": "boolean"}
                         }
                       },
                       "meleeContactSec": {
@@ -1710,46 +746,25 @@
                             "type": "object",
                             "additionalProperties": false,
                             "required": [
-                              "model",
-                              "clientMean",
-                              "clientMedian",
-                              "clientRange",
-                              "deltaFromMean",
-                              "deltaFromMedian",
-                              "withinClientRange"
+                              "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                              "deltaFromMedian", "withinClientRange"
                             ],
                             "properties": {
-                              "model": {
-                                "type": "number"
-                              },
-                              "clientMean": {
-                                "type": "number"
-                              },
-                              "clientMedian": {
-                                "type": "number"
-                              },
+                              "model": {"type": "number"},
+                              "clientMean": {"type": "number"},
+                              "clientMedian": {"type": "number"},
                               "clientRange": {
                                 "type": "array",
                                 "minItems": 2,
                                 "maxItems": 2,
-                                "items": {
-                                  "type": "number"
-                                }
+                                "items": {"type": "number"}
                               },
-                              "deltaFromMean": {
-                                "type": "number"
-                              },
-                              "deltaFromMedian": {
-                                "type": "number"
-                              },
-                              "withinClientRange": {
-                                "type": "boolean"
-                              }
+                              "deltaFromMean": {"type": "number"},
+                              "deltaFromMedian": {"type": "number"},
+                              "withinClientRange": {"type": "boolean"}
                             }
                           },
-                          {
-                            "type": "null"
-                          }
+                          {"type": "null"}
                         ]
                       },
                       "firstFireAtASec": {
@@ -1758,46 +773,25 @@
                             "type": "object",
                             "additionalProperties": false,
                             "required": [
-                              "model",
-                              "clientMean",
-                              "clientMedian",
-                              "clientRange",
-                              "deltaFromMean",
-                              "deltaFromMedian",
-                              "withinClientRange"
+                              "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                              "deltaFromMedian", "withinClientRange"
                             ],
                             "properties": {
-                              "model": {
-                                "type": "number"
-                              },
-                              "clientMean": {
-                                "type": "number"
-                              },
-                              "clientMedian": {
-                                "type": "number"
-                              },
+                              "model": {"type": "number"},
+                              "clientMean": {"type": "number"},
+                              "clientMedian": {"type": "number"},
                               "clientRange": {
                                 "type": "array",
                                 "minItems": 2,
                                 "maxItems": 2,
-                                "items": {
-                                  "type": "number"
-                                }
+                                "items": {"type": "number"}
                               },
-                              "deltaFromMean": {
-                                "type": "number"
-                              },
-                              "deltaFromMedian": {
-                                "type": "number"
-                              },
-                              "withinClientRange": {
-                                "type": "boolean"
-                              }
+                              "deltaFromMean": {"type": "number"},
+                              "deltaFromMedian": {"type": "number"},
+                              "withinClientRange": {"type": "boolean"}
                             }
                           },
-                          {
-                            "type": "null"
-                          }
+                          {"type": "null"}
                         ]
                       },
                       "firstFireAtBSec": {
@@ -1806,46 +800,25 @@
                             "type": "object",
                             "additionalProperties": false,
                             "required": [
-                              "model",
-                              "clientMean",
-                              "clientMedian",
-                              "clientRange",
-                              "deltaFromMean",
-                              "deltaFromMedian",
-                              "withinClientRange"
+                              "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                              "deltaFromMedian", "withinClientRange"
                             ],
                             "properties": {
-                              "model": {
-                                "type": "number"
-                              },
-                              "clientMean": {
-                                "type": "number"
-                              },
-                              "clientMedian": {
-                                "type": "number"
-                              },
+                              "model": {"type": "number"},
+                              "clientMean": {"type": "number"},
+                              "clientMedian": {"type": "number"},
                               "clientRange": {
                                 "type": "array",
                                 "minItems": 2,
                                 "maxItems": 2,
-                                "items": {
-                                  "type": "number"
-                                }
+                                "items": {"type": "number"}
                               },
-                              "deltaFromMean": {
-                                "type": "number"
-                              },
-                              "deltaFromMedian": {
-                                "type": "number"
-                              },
-                              "withinClientRange": {
-                                "type": "boolean"
-                              }
+                              "deltaFromMean": {"type": "number"},
+                              "deltaFromMedian": {"type": "number"},
+                              "withinClientRange": {"type": "boolean"}
                             }
                           },
-                          {
-                            "type": "null"
-                          }
+                          {"type": "null"}
                         ]
                       },
                       "firstRangedHitAtASec": {
@@ -1854,46 +827,25 @@
                             "type": "object",
                             "additionalProperties": false,
                             "required": [
-                              "model",
-                              "clientMean",
-                              "clientMedian",
-                              "clientRange",
-                              "deltaFromMean",
-                              "deltaFromMedian",
-                              "withinClientRange"
+                              "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                              "deltaFromMedian", "withinClientRange"
                             ],
                             "properties": {
-                              "model": {
-                                "type": "number"
-                              },
-                              "clientMean": {
-                                "type": "number"
-                              },
-                              "clientMedian": {
-                                "type": "number"
-                              },
+                              "model": {"type": "number"},
+                              "clientMean": {"type": "number"},
+                              "clientMedian": {"type": "number"},
                               "clientRange": {
                                 "type": "array",
                                 "minItems": 2,
                                 "maxItems": 2,
-                                "items": {
-                                  "type": "number"
-                                }
+                                "items": {"type": "number"}
                               },
-                              "deltaFromMean": {
-                                "type": "number"
-                              },
-                              "deltaFromMedian": {
-                                "type": "number"
-                              },
-                              "withinClientRange": {
-                                "type": "boolean"
-                              }
+                              "deltaFromMean": {"type": "number"},
+                              "deltaFromMedian": {"type": "number"},
+                              "withinClientRange": {"type": "boolean"}
                             }
                           },
-                          {
-                            "type": "null"
-                          }
+                          {"type": "null"}
                         ]
                       },
                       "firstRangedHitAtBSec": {
@@ -1902,46 +854,25 @@
                             "type": "object",
                             "additionalProperties": false,
                             "required": [
-                              "model",
-                              "clientMean",
-                              "clientMedian",
-                              "clientRange",
-                              "deltaFromMean",
-                              "deltaFromMedian",
-                              "withinClientRange"
+                              "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                              "deltaFromMedian", "withinClientRange"
                             ],
                             "properties": {
-                              "model": {
-                                "type": "number"
-                              },
-                              "clientMean": {
-                                "type": "number"
-                              },
-                              "clientMedian": {
-                                "type": "number"
-                              },
+                              "model": {"type": "number"},
+                              "clientMean": {"type": "number"},
+                              "clientMedian": {"type": "number"},
                               "clientRange": {
                                 "type": "array",
                                 "minItems": 2,
                                 "maxItems": 2,
-                                "items": {
-                                  "type": "number"
-                                }
+                                "items": {"type": "number"}
                               },
-                              "deltaFromMean": {
-                                "type": "number"
-                              },
-                              "deltaFromMedian": {
-                                "type": "number"
-                              },
-                              "withinClientRange": {
-                                "type": "boolean"
-                              }
+                              "deltaFromMean": {"type": "number"},
+                              "deltaFromMedian": {"type": "number"},
+                              "withinClientRange": {"type": "boolean"}
                             }
                           },
-                          {
-                            "type": "null"
-                          }
+                          {"type": "null"}
                         ]
                       },
                       "returnFireAtSec": {
@@ -1950,46 +881,25 @@
                             "type": "object",
                             "additionalProperties": false,
                             "required": [
-                              "model",
-                              "clientMean",
-                              "clientMedian",
-                              "clientRange",
-                              "deltaFromMean",
-                              "deltaFromMedian",
-                              "withinClientRange"
+                              "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                              "deltaFromMedian", "withinClientRange"
                             ],
                             "properties": {
-                              "model": {
-                                "type": "number"
-                              },
-                              "clientMean": {
-                                "type": "number"
-                              },
-                              "clientMedian": {
-                                "type": "number"
-                              },
+                              "model": {"type": "number"},
+                              "clientMean": {"type": "number"},
+                              "clientMedian": {"type": "number"},
                               "clientRange": {
                                 "type": "array",
                                 "minItems": 2,
                                 "maxItems": 2,
-                                "items": {
-                                  "type": "number"
-                                }
+                                "items": {"type": "number"}
                               },
-                              "deltaFromMean": {
-                                "type": "number"
-                              },
-                              "deltaFromMedian": {
-                                "type": "number"
-                              },
-                              "withinClientRange": {
-                                "type": "boolean"
-                              }
+                              "deltaFromMean": {"type": "number"},
+                              "deltaFromMedian": {"type": "number"},
+                              "withinClientRange": {"type": "boolean"}
                             }
                           },
-                          {
-                            "type": "null"
-                          }
+                          {"type": "null"}
                         ]
                       },
                       "openingVolleys": {
@@ -1998,46 +908,25 @@
                             "type": "object",
                             "additionalProperties": false,
                             "required": [
-                              "model",
-                              "clientMean",
-                              "clientMedian",
-                              "clientRange",
-                              "deltaFromMean",
-                              "deltaFromMedian",
-                              "withinClientRange"
+                              "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                              "deltaFromMedian", "withinClientRange"
                             ],
                             "properties": {
-                              "model": {
-                                "type": "number"
-                              },
-                              "clientMean": {
-                                "type": "number"
-                              },
-                              "clientMedian": {
-                                "type": "number"
-                              },
+                              "model": {"type": "number"},
+                              "clientMean": {"type": "number"},
+                              "clientMedian": {"type": "number"},
                               "clientRange": {
                                 "type": "array",
                                 "minItems": 2,
                                 "maxItems": 2,
-                                "items": {
-                                  "type": "number"
-                                }
+                                "items": {"type": "number"}
                               },
-                              "deltaFromMean": {
-                                "type": "number"
-                              },
-                              "deltaFromMedian": {
-                                "type": "number"
-                              },
-                              "withinClientRange": {
-                                "type": "boolean"
-                              }
+                              "deltaFromMean": {"type": "number"},
+                              "deltaFromMedian": {"type": "number"},
+                              "withinClientRange": {"type": "boolean"}
                             }
                           },
-                          {
-                            "type": "null"
-                          }
+                          {"type": "null"}
                         ]
                       },
                       "enemyEliminatedSec": {
@@ -2046,53 +935,30 @@
                             "type": "object",
                             "additionalProperties": false,
                             "required": [
-                              "model",
-                              "clientMean",
-                              "clientMedian",
-                              "clientRange",
-                              "deltaFromMean",
-                              "deltaFromMedian",
-                              "withinClientRange"
+                              "model", "clientMean", "clientMedian", "clientRange", "deltaFromMean",
+                              "deltaFromMedian", "withinClientRange"
                             ],
                             "properties": {
-                              "model": {
-                                "type": "number"
-                              },
-                              "clientMean": {
-                                "type": "number"
-                              },
-                              "clientMedian": {
-                                "type": "number"
-                              },
+                              "model": {"type": "number"},
+                              "clientMean": {"type": "number"},
+                              "clientMedian": {"type": "number"},
                               "clientRange": {
                                 "type": "array",
                                 "minItems": 2,
                                 "maxItems": 2,
-                                "items": {
-                                  "type": "number"
-                                }
+                                "items": {"type": "number"}
                               },
-                              "deltaFromMean": {
-                                "type": "number"
-                              },
-                              "deltaFromMedian": {
-                                "type": "number"
-                              },
-                              "withinClientRange": {
-                                "type": "boolean"
-                              }
+                              "deltaFromMean": {"type": "number"},
+                              "deltaFromMedian": {"type": "number"},
+                              "withinClientRange": {"type": "boolean"}
                             }
                           },
-                          {
-                            "type": "null"
-                          }
+                          {"type": "null"}
                         ]
                       }
                     }
                   },
-                  {
-                    "type": "null"
-                  }
+                  {"type": "null"}
                 ]
               }
             }

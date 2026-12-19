@@ -142,7 +142,7 @@ def main():
             'maps': build_maps(source, previews, chinese, english, metadata, require_provenance=True),
         }
         target = ROOT / 'data/game/mapCatalog.json'
-        generated = format_json(catalog, indent=2, sort_keys=False).encode('utf-8')
+        generated = format_json(catalog, sort_keys=False, compact=True).encode('utf-8')
         if check:
             check_output(target, generated, 'python3 scripts/map_catalog_build.py')
         else:

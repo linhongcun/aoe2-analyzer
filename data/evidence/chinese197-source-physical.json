@@ -1,10 +1,5 @@
 {
-  "civ": {
-    "id": 6,
-    "name": "Chinese",
-    "teamId": 402,
-    "treeId": 257
-  },
+  "civ": {"id": 6, "name": "Chinese", "teamId": 402, "treeId": 257},
   "engineVerifiedInPinnedBuild": false,
   "generator": "scripts/chinese_source197.py",
   "researchTypes": [
@@ -21,38 +16,14 @@
         "name": "Middle Age",
         "repeatable": 0,
         "required_tech_count": 2,
-        "required_techs": [
-          104,
-          659,
-          -1,
-          -1,
-          -1,
-          -1
-        ],
+        "required_techs": [104, 659, -1, -1, -1, -1],
         "research_locations": [
-          {
-            "button_id": 11,
-            "hot_key_id": 18101,
-            "location_id": 109,
-            "research_time": 130
-          }
+          {"button_id": 11, "hot_key_id": 18101, "location_id": 109, "research_time": 130}
         ],
         "resource_costs": [
-          {
-            "amount": 500,
-            "flag": 1,
-            "type": 0
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 500, "flag": 1, "type": 0},
+          {"amount": 0, "flag": 0, "type": -1},
+          {"amount": 0, "flag": 0, "type": -1}
         ],
         "type": 2
       },
@@ -71,38 +42,14 @@
         "name": "Feudal Age",
         "repeatable": 0,
         "required_tech_count": 2,
-        "required_techs": [
-          101,
-          660,
-          -1,
-          -1,
-          -1,
-          -1
-        ],
+        "required_techs": [101, 660, -1, -1, -1, -1],
         "research_locations": [
-          {
-            "button_id": 11,
-            "hot_key_id": 18102,
-            "location_id": 109,
-            "research_time": 160
-          }
+          {"button_id": 11, "hot_key_id": 18102, "location_id": 109, "research_time": 160}
         ],
         "resource_costs": [
-          {
-            "amount": 800,
-            "flag": 1,
-            "type": 0
-          },
-          {
-            "amount": 200,
-            "flag": 1,
-            "type": 3
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 800, "flag": 1, "type": 0},
+          {"amount": 200, "flag": 1, "type": 3},
+          {"amount": 0, "flag": 0, "type": -1}
         ],
         "type": 2
       },
@@ -121,38 +68,14 @@
         "name": "Imperial Age",
         "repeatable": 0,
         "required_tech_count": 2,
-        "required_techs": [
-          102,
-          661,
-          -1,
-          -1,
-          -1,
-          -1
-        ],
+        "required_techs": [102, 661, -1, -1, -1, -1],
         "research_locations": [
-          {
-            "button_id": 11,
-            "hot_key_id": 18103,
-            "location_id": 109,
-            "research_time": 190
-          }
+          {"button_id": 11, "hot_key_id": 18103, "location_id": 109, "research_time": 190}
         ],
         "resource_costs": [
-          {
-            "amount": 1000,
-            "flag": 1,
-            "type": 0
-          },
-          {
-            "amount": 800,
-            "flag": 1,
-            "type": 3
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 1000, "flag": 1, "type": 0},
+          {"amount": 800, "flag": 1, "type": 3},
+          {"amount": 0, "flag": 0, "type": -1}
         ],
         "type": 2
       },
@@ -171,44 +94,15 @@
         "name": "Horse collar",
         "repeatable": 1,
         "required_tech_count": 1,
-        "required_techs": [
-          101,
-          758,
-          -1,
-          -1,
-          -1,
-          -1
-        ],
+        "required_techs": [101, 758, -1, -1, -1, -1],
         "research_locations": [
-          {
-            "button_id": 1,
-            "hot_key_id": 18014,
-            "location_id": 68,
-            "research_time": 20
-          },
-          {
-            "button_id": 11,
-            "hot_key_id": 18184,
-            "location_id": 2556,
-            "research_time": 20
-          }
+          {"button_id": 1, "hot_key_id": 18014, "location_id": 68, "research_time": 20},
+          {"button_id": 11, "hot_key_id": 18184, "location_id": 2556, "research_time": 20}
         ],
         "resource_costs": [
-          {
-            "amount": 75,
-            "flag": 1,
-            "type": 0
-          },
-          {
-            "amount": 75,
-            "flag": 1,
-            "type": 1
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 75, "flag": 1, "type": 0},
+          {"amount": 75, "flag": 1, "type": 1},
+          {"amount": 0, "flag": 0, "type": -1}
         ],
         "type": 0
       },
@@ -227,38 +121,14 @@
         "name": "Loom",
         "repeatable": 1,
         "required_tech_count": 1,
-        "required_techs": [
-          104,
-          -1,
-          -1,
-          -1,
-          -1,
-          -1
-        ],
+        "required_techs": [104, -1, -1, -1, -1, -1],
         "research_locations": [
-          {
-            "button_id": 6,
-            "hot_key_id": 18022,
-            "location_id": 109,
-            "research_time": 25
-          }
+          {"button_id": 6, "hot_key_id": 18022, "location_id": 109, "research_time": 25}
         ],
         "resource_costs": [
-          {
-            "amount": 50,
-            "flag": 1,
-            "type": 3
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 50, "flag": 1, "type": 3},
+          {"amount": 0, "flag": 0, "type": -1},
+          {"amount": 0, "flag": 0, "type": -1}
         ],
         "type": 0
       },
@@ -277,38 +147,14 @@
         "name": "Fletching",
         "repeatable": 1,
         "required_tech_count": 1,
-        "required_techs": [
-          101,
-          -1,
-          -1,
-          -1,
-          -1,
-          -1
-        ],
+        "required_techs": [101, -1, -1, -1, -1, -1],
         "research_locations": [
-          {
-            "button_id": 6,
-            "hot_key_id": 18172,
-            "location_id": 103,
-            "research_time": 30
-          }
+          {"button_id": 6, "hot_key_id": 18172, "location_id": 103, "research_time": 30}
         ],
         "resource_costs": [
-          {
-            "amount": 100,
-            "flag": 1,
-            "type": 0
-          },
-          {
-            "amount": 50,
-            "flag": 1,
-            "type": 3
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 100, "flag": 1, "type": 0},
+          {"amount": 50, "flag": 1, "type": 3},
+          {"amount": 0, "flag": 0, "type": -1}
         ],
         "type": 0
       },
@@ -327,50 +173,16 @@
         "name": "Double Bit Axe",
         "repeatable": 1,
         "required_tech_count": 1,
-        "required_techs": [
-          101,
-          758,
-          -1,
-          -1,
-          -1,
-          -1
-        ],
+        "required_techs": [101, 758, -1, -1, -1, -1],
         "research_locations": [
-          {
-            "button_id": 1,
-            "hot_key_id": 18189,
-            "location_id": 562,
-            "research_time": 25
-          },
-          {
-            "button_id": 1,
-            "hot_key_id": 18190,
-            "location_id": 1808,
-            "research_time": 25
-          },
-          {
-            "button_id": 12,
-            "hot_key_id": 18191,
-            "location_id": 2556,
-            "research_time": 25
-          }
+          {"button_id": 1, "hot_key_id": 18189, "location_id": 562, "research_time": 25},
+          {"button_id": 1, "hot_key_id": 18190, "location_id": 1808, "research_time": 25},
+          {"button_id": 12, "hot_key_id": 18191, "location_id": 2556, "research_time": 25}
         ],
         "resource_costs": [
-          {
-            "amount": 100,
-            "flag": 1,
-            "type": 0
-          },
-          {
-            "amount": 50,
-            "flag": 1,
-            "type": 1
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 100, "flag": 1, "type": 0},
+          {"amount": 50, "flag": 1, "type": 1},
+          {"amount": 0, "flag": 0, "type": -1}
         ],
         "type": 0
       },
@@ -389,50 +201,16 @@
         "name": "Bow Saw",
         "repeatable": 1,
         "required_tech_count": 2,
-        "required_techs": [
-          102,
-          202,
-          762,
-          -1,
-          -1,
-          -1
-        ],
+        "required_techs": [102, 202, 762, -1, -1, -1],
         "research_locations": [
-          {
-            "button_id": 1,
-            "hot_key_id": 18189,
-            "location_id": 562,
-            "research_time": 50
-          },
-          {
-            "button_id": 1,
-            "hot_key_id": 18190,
-            "location_id": 1808,
-            "research_time": 50
-          },
-          {
-            "button_id": 12,
-            "hot_key_id": 18191,
-            "location_id": 2556,
-            "research_time": 50
-          }
+          {"button_id": 1, "hot_key_id": 18189, "location_id": 562, "research_time": 50},
+          {"button_id": 1, "hot_key_id": 18190, "location_id": 1808, "research_time": 50},
+          {"button_id": 12, "hot_key_id": 18191, "location_id": 2556, "research_time": 50}
         ],
         "resource_costs": [
-          {
-            "amount": 150,
-            "flag": 1,
-            "type": 0
-          },
-          {
-            "amount": 100,
-            "flag": 1,
-            "type": 1
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 150, "flag": 1, "type": 0},
+          {"amount": 100, "flag": 1, "type": 1},
+          {"amount": 0, "flag": 0, "type": -1}
         ],
         "type": 0
       },
@@ -451,38 +229,14 @@
         "name": "Spy Technology",
         "repeatable": 0,
         "required_tech_count": 1,
-        "required_techs": [
-          103,
-          -1,
-          -1,
-          -1,
-          -1,
-          -1
-        ],
+        "required_techs": [103, -1, -1, -1, -1, -1],
         "research_locations": [
-          {
-            "button_id": 14,
-            "hot_key_id": 18408,
-            "location_id": 82,
-            "research_time": 1
-          }
+          {"button_id": 14, "hot_key_id": 18408, "location_id": 82, "research_time": 1}
         ],
         "resource_costs": [
-          {
-            "amount": 200,
-            "flag": 1,
-            "type": 3
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          },
-          {
-            "amount": 0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 200, "flag": 1, "type": 3},
+          {"amount": 0, "flag": 0, "type": -1},
+          {"amount": 0, "flag": 0, "type": -1}
         ],
         "type": 0
       },
@@ -490,11 +244,7 @@
     }
   ],
   "resourcesDifferentFromBase": [
-    {
-      "Chinese": 9471.0,
-      "base": 9466.0,
-      "id": 73
-    }
+    {"Chinese": 9471.0, "base": 9466.0, "id": 73}
   ],
   "schema": "chinese197-physical/1",
   "source": {
@@ -509,21 +259,9 @@
         "class": 3,
         "name": "RTWC",
         "resourceStorages": [
-          {
-            "amount": 5.0,
-            "flag": 4,
-            "type": 4
-          },
-          {
-            "amount": 1.0,
-            "flag": 16,
-            "type": 506
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 5.0, "flag": 4, "type": 4},
+          {"amount": 1.0, "flag": 16, "type": 506},
+          {"amount": 0.0, "flag": 0, "type": -1}
         ],
         "type": 80,
         "unit": 109
@@ -532,21 +270,9 @@
         "class": 3,
         "name": "RTWC2",
         "resourceStorages": [
-          {
-            "amount": 5.0,
-            "flag": 4,
-            "type": 4
-          },
-          {
-            "amount": 1.0,
-            "flag": 16,
-            "type": 506
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 5.0, "flag": 4, "type": 4},
+          {"amount": 1.0, "flag": 16, "type": 506},
+          {"amount": 0.0, "flag": 0, "type": -1}
         ],
         "type": 80,
         "unit": 71
@@ -555,21 +281,9 @@
         "class": 3,
         "name": "RTWC3",
         "resourceStorages": [
-          {
-            "amount": 5.0,
-            "flag": 4,
-            "type": 4
-          },
-          {
-            "amount": 1.0,
-            "flag": 16,
-            "type": 506
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 5.0, "flag": 4, "type": 4},
+          {"amount": 1.0, "flag": 16, "type": 506},
+          {"amount": 0.0, "flag": 0, "type": -1}
         ],
         "type": 80,
         "unit": 141
@@ -578,21 +292,9 @@
         "class": 3,
         "name": "RTWC4",
         "resourceStorages": [
-          {
-            "amount": 5.0,
-            "flag": 4,
-            "type": 4
-          },
-          {
-            "amount": 1.0,
-            "flag": 16,
-            "type": 506
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 5.0, "flag": 4, "type": 4},
+          {"amount": 1.0, "flag": 16, "type": 506},
+          {"amount": 0.0, "flag": 0, "type": -1}
         ],
         "type": 80,
         "unit": 142
@@ -601,21 +303,9 @@
         "class": 51,
         "name": "PTWC",
         "resourceStorages": [
-          {
-            "amount": 5.0,
-            "flag": 4,
-            "type": 4
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 5.0, "flag": 4, "type": 4},
+          {"amount": 0.0, "flag": 0, "type": -1},
+          {"amount": 0.0, "flag": 0, "type": -1}
         ],
         "type": 80,
         "unit": 444
@@ -626,21 +316,9 @@
         "class": 3,
         "name": "RTWC",
         "resourceStorages": [
-          {
-            "amount": 5.0,
-            "flag": 4,
-            "type": 4
-          },
-          {
-            "amount": 1.0,
-            "flag": 16,
-            "type": 506
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 5.0, "flag": 4, "type": 4},
+          {"amount": 1.0, "flag": 16, "type": 506},
+          {"amount": 0.0, "flag": 0, "type": -1}
         ],
         "type": 80,
         "unit": 109
@@ -649,21 +327,9 @@
         "class": 3,
         "name": "RTWC2",
         "resourceStorages": [
-          {
-            "amount": 5.0,
-            "flag": 4,
-            "type": 4
-          },
-          {
-            "amount": 1.0,
-            "flag": 16,
-            "type": 506
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 5.0, "flag": 4, "type": 4},
+          {"amount": 1.0, "flag": 16, "type": 506},
+          {"amount": 0.0, "flag": 0, "type": -1}
         ],
         "type": 80,
         "unit": 71
@@ -672,21 +338,9 @@
         "class": 3,
         "name": "RTWC3",
         "resourceStorages": [
-          {
-            "amount": 5.0,
-            "flag": 4,
-            "type": 4
-          },
-          {
-            "amount": 1.0,
-            "flag": 16,
-            "type": 506
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 5.0, "flag": 4, "type": 4},
+          {"amount": 1.0, "flag": 16, "type": 506},
+          {"amount": 0.0, "flag": 0, "type": -1}
         ],
         "type": 80,
         "unit": 141
@@ -695,21 +349,9 @@
         "class": 3,
         "name": "RTWC4",
         "resourceStorages": [
-          {
-            "amount": 5.0,
-            "flag": 4,
-            "type": 4
-          },
-          {
-            "amount": 1.0,
-            "flag": 16,
-            "type": 506
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 5.0, "flag": 4, "type": 4},
+          {"amount": 1.0, "flag": 16, "type": 506},
+          {"amount": 0.0, "flag": 0, "type": -1}
         ],
         "type": 80,
         "unit": 142
@@ -718,21 +360,9 @@
         "class": 51,
         "name": "PTWC",
         "resourceStorages": [
-          {
-            "amount": 5.0,
-            "flag": 4,
-            "type": 4
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          },
-          {
-            "amount": 0.0,
-            "flag": 0,
-            "type": -1
-          }
+          {"amount": 5.0, "flag": 4, "type": 4},
+          {"amount": 0.0, "flag": 0, "type": -1},
+          {"amount": 0.0, "flag": 0, "type": -1}
         ],
         "type": 80,
         "unit": 444

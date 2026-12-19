@@ -5,6 +5,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'prettier';
+import { formatHybridJson } from './lib/json-format.mjs';
 import unitsRaw from '../data/game/units.json';
 import bldRaw from '../data/game/buildings.json';
 import civsRaw from '../data/game/civs.json';
@@ -434,7 +435,7 @@ const SNAPSHOT_PARTS = [
 ] as const;
 const audit = buildAudit();
 const formatted = await format(audit.text, { parser: 'markdown' });
-const summaryText = (value: object) => JSON.stringify(value, null, 2) + '\n';
+const summaryText = (value: object) => formatHybridJson(value);
 if (process.argv.includes('--check')) {
   const committed = readFileSync(TARGET, 'utf8');
   const missing = SNAPSHOT_PARTS.filter((part) => !existsSync(part.path));

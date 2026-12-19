@@ -1,9 +1,5 @@
 {
-  "meta": {
-    "patch": "DE Update 188329",
-    "verifiedDate": "2026-11-29",
-    "source": "DE Update 188329 游戏实测与官方说明"
-  },
+  "meta": {"patch": "DE Update 188329", "verifiedDate": "2026-11-29", "source": "DE Update 188329 游戏实测与官方说明"},
   "units": [
     {
       "id": "wei-tiger-cavalry-kill-scaling",

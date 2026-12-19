@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 from dat_source import CACHE, DAT, ROOT, check_markers, fetch_dat, load, parse
+from py_build_common import dumps_hybrid_json
 
 SCHEMA = 'build-sim-source/1'
 MAX_REPORT_BYTES = 64 * 1024
@@ -129,7 +130,7 @@ def build(data, civ, selected=(), pin=None):
 
 
 def render(summary):
-    output = (json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode()
+    output = dumps_hybrid_json(summary, allow_nan=False).encode()
     if len(output) > MAX_REPORT_BYTES:
         raise ValueError('source summary exceeds 64 KiB; split reviewed mechanism families, keep full data in cache')
     return output

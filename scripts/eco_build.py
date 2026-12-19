@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dat_source import DAT, derive_train_count, load  # noqa: E402
 from effects_build import CIV_DAT  # noqa: E402
+from py_build_common import dumps_hybrid_json  # noqa: E402
 from res_names import RES_ZH as RES_LABEL  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -863,7 +864,7 @@ def main():
         'differences': [{'kind': x[0], 'id': x[1], 'name': x[2], 'field': x[3], 'techtree': x[4], 'dat': x[5]} for x in real],
         'missingInDat': [{'kind': x[0], 'id': x[1], 'name': x[2]} for x in diffs if x[3] == '.dat 中不存在'],
     }
-    (ROOT / REPORT).write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    (ROOT / REPORT).write_text(dumps_hybrid_json(report))
     (ROOT / REPORT_VIEW).parent.mkdir(parents=True, exist_ok=True)
     (ROOT / REPORT_VIEW).write_text(report_view(out, report))
     print('eco.json units %d buildings %d techs %d ecoTechs %d civs %d；对账差异 %d' % (len(out['units']), len(out['buildings']), len(out['techs']), len(out['ecoTechs']), len(out['civEco']), len(real)))

@@ -23,11 +23,7 @@
             "civs": 63,
             "techs": 1510,
             "effects": 1500,
-            "newestCivs": [
-              "Saxons",
-              "Varangians",
-              "Danes"
-            ]
+            "newestCivs": ["Saxons", "Varangians", "Danes"]
           }
         },
         "aoe2techtree": {
@@ -80,12 +76,7 @@
         "techs": [],
         "rows": []
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 1,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 1, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -97,19 +88,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "1",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "1", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 2,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 2, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -121,19 +103,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "2",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "2", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 3,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 3, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -145,19 +118,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "3",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "3", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 4,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 4, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -169,19 +133,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "4",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "4", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 5,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 5, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -193,19 +148,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 5,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 5, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -217,19 +163,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1901,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 1901, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 5,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 5, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -241,19 +178,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 492,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 492, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 4,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 4, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -265,19 +193,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 83,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 83, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 4,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 4, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -289,19 +208,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 359,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 359, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 1,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 1, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -313,19 +223,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 567,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 567, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 1,
-        "totalProjectiles": 1,
-        "maxProjectiles": 5,
-        "capacity": 5
-      },
+      "modelSummary": {"baseProjectiles": 1, "totalProjectiles": 1, "maxProjectiles": 5, "capacity": 5},
       "status": "未核实（仅模型）"
     },
     {
@@ -338,12 +239,7 @@
         "techs": [],
         "rows": []
       },
-      "modelSummary": {
-        "baseProjectiles": 5,
-        "totalProjectiles": 5,
-        "maxProjectiles": 21,
-        "capacity": 20
-      },
+      "modelSummary": {"baseProjectiles": 5, "totalProjectiles": 5, "maxProjectiles": 21, "capacity": 20},
       "status": "未核实（仅模型）"
     },
     {
@@ -355,19 +251,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "20",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "20", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 5,
-        "totalProjectiles": 21,
-        "maxProjectiles": 21,
-        "capacity": 20
-      },
+      "modelSummary": {"baseProjectiles": 5, "totalProjectiles": 21, "maxProjectiles": 21, "capacity": 20},
       "status": "未核实（仅模型）"
     },
     {
@@ -380,12 +267,7 @@
         "techs": [],
         "rows": []
       },
-      "modelSummary": {
-        "baseProjectiles": 0,
-        "totalProjectiles": 0,
-        "maxProjectiles": 10,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 0, "totalProjectiles": 0, "maxProjectiles": 10, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -397,19 +279,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 0,
-        "totalProjectiles": 9,
-        "maxProjectiles": 10,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 0, "totalProjectiles": 9, "maxProjectiles": 10, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -421,19 +294,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "6",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "6", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 0,
-        "totalProjectiles": 10,
-        "maxProjectiles": 10,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 0, "totalProjectiles": 10, "maxProjectiles": 10, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -445,19 +309,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 1903,
-            "count": "15",
-            "entry": "enter"
-          }
+          {"unitId": 1903, "count": "15", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 0,
-        "totalProjectiles": 10,
-        "maxProjectiles": 10,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 0, "totalProjectiles": 10, "maxProjectiles": 10, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -467,17 +322,10 @@
       "config": {
         "civ": "Malians",
         "age": 4,
-        "techs": [
-          576
-        ],
+        "techs": [576],
         "rows": []
       },
-      "modelSummary": {
-        "baseProjectiles": 8,
-        "totalProjectiles": 8,
-        "maxProjectiles": 18,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 8, "totalProjectiles": 8, "maxProjectiles": 18, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -487,23 +335,12 @@
       "config": {
         "civ": "Malians",
         "age": 4,
-        "techs": [
-          576
-        ],
+        "techs": [576],
         "rows": [
-          {
-            "unitId": 1015,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 1015, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 8,
-        "totalProjectiles": 8,
-        "maxProjectiles": 18,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 8, "totalProjectiles": 8, "maxProjectiles": 18, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -513,23 +350,12 @@
       "config": {
         "civ": "Malians",
         "age": 4,
-        "techs": [
-          576
-        ],
+        "techs": [576],
         "rows": [
-          {
-            "unitId": 1013,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 1013, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 8,
-        "totalProjectiles": 8,
-        "maxProjectiles": 18,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 8, "totalProjectiles": 8, "maxProjectiles": 18, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -539,23 +365,12 @@
       "config": {
         "civ": "Malians",
         "age": 4,
-        "techs": [
-          576
-        ],
+        "techs": [576],
         "rows": [
-          {
-            "unitId": 567,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 567, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 8,
-        "totalProjectiles": 8,
-        "maxProjectiles": 18,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 8, "totalProjectiles": 8, "maxProjectiles": 18, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -565,23 +380,12 @@
       "config": {
         "civ": "Malians",
         "age": 4,
-        "techs": [
-          576
-        ],
+        "techs": [576],
         "rows": [
-          {
-            "unitId": 492,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 492, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 8,
-        "totalProjectiles": 14,
-        "maxProjectiles": 18,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 8, "totalProjectiles": 14, "maxProjectiles": 18, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -591,23 +395,12 @@
       "config": {
         "civ": "Malians",
         "age": 4,
-        "techs": [
-          576
-        ],
+        "techs": [576],
         "rows": [
-          {
-            "unitId": 492,
-            "count": "8",
-            "entry": "enter"
-          }
+          {"unitId": 492, "count": "8", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 8,
-        "totalProjectiles": 17,
-        "maxProjectiles": 18,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 8, "totalProjectiles": 17, "maxProjectiles": 18, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -617,23 +410,12 @@
       "config": {
         "civ": "Malians",
         "age": 4,
-        "techs": [
-          576
-        ],
+        "techs": [576],
         "rows": [
-          {
-            "unitId": 492,
-            "count": "9",
-            "entry": "enter"
-          }
+          {"unitId": 492, "count": "9", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 8,
-        "totalProjectiles": 18,
-        "maxProjectiles": 18,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 8, "totalProjectiles": 18, "maxProjectiles": 18, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -643,23 +425,12 @@
       "config": {
         "civ": "Malians",
         "age": 4,
-        "techs": [
-          576
-        ],
+        "techs": [576],
         "rows": [
-          {
-            "unitId": 83,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 83, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 8,
-        "totalProjectiles": 13,
-        "maxProjectiles": 18,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 8, "totalProjectiles": 13, "maxProjectiles": 18, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -669,23 +440,12 @@
       "config": {
         "civ": "Malians",
         "age": 4,
-        "techs": [
-          576
-        ],
+        "techs": [576],
         "rows": [
-          {
-            "unitId": 83,
-            "count": "9",
-            "entry": "enter"
-          }
+          {"unitId": 83, "count": "9", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 8,
-        "totalProjectiles": 17,
-        "maxProjectiles": 18,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 8, "totalProjectiles": 17, "maxProjectiles": 18, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -695,23 +455,12 @@
       "config": {
         "civ": "Malians",
         "age": 4,
-        "techs": [
-          576
-        ],
+        "techs": [576],
         "rows": [
-          {
-            "unitId": 83,
-            "count": "10",
-            "entry": "enter"
-          }
+          {"unitId": 83, "count": "10", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 8,
-        "totalProjectiles": 18,
-        "maxProjectiles": 18,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 8, "totalProjectiles": 18, "maxProjectiles": 18, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -724,12 +473,7 @@
         "techs": [],
         "rows": []
       },
-      "modelSummary": {
-        "baseProjectiles": 0,
-        "totalProjectiles": 0,
-        "maxProjectiles": 10,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 0, "totalProjectiles": 0, "maxProjectiles": 10, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -741,19 +485,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 492,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 492, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 0,
-        "totalProjectiles": 6,
-        "maxProjectiles": 10,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 0, "totalProjectiles": 6, "maxProjectiles": 10, "capacity": 15},
       "status": "未核实（仅模型）"
     },
     {
@@ -765,19 +500,10 @@
         "age": 4,
         "techs": [],
         "rows": [
-          {
-            "unitId": 83,
-            "count": "5",
-            "entry": "enter"
-          }
+          {"unitId": 83, "count": "5", "entry": "enter"}
         ]
       },
-      "modelSummary": {
-        "baseProjectiles": 0,
-        "totalProjectiles": 5,
-        "maxProjectiles": 10,
-        "capacity": 15
-      },
+      "modelSummary": {"baseProjectiles": 0, "totalProjectiles": 5, "maxProjectiles": 10, "capacity": 15},
       "status": "未核实（仅模型）"
     }
   ]

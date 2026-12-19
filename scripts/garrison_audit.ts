@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import Ajv2020 from 'ajv/dist/2020.js';
+import { formatHybridJson } from './lib/json-format.mjs';
 import inputSchema from '../data/schemas/garrison-audit-input.json';
 import sourcePin from '../data/sources/data_sources.json';
 import { loadCore, loadTrees } from '../src/data';
@@ -357,7 +358,7 @@ export async function runAudit(check: boolean, root = process.cwd()) {
   }
   execFileSync('python3', ['scripts/garrison_general_build.py', '--check'], { cwd: root, stdio: 'inherit' });
   const audit = await buildAudit(input);
-  const output = JSON.stringify(summarizeAudit(audit), null, 2) + '\n';
+  const output = formatHybridJson(summarizeAudit(audit));
   const path = resolve(root, 'data/reports/garrison-audit.json');
   if (check) {
     if (readFileSync(path, 'utf8') !== output) throw new Error('Garrison audit is stale; regenerate and review');

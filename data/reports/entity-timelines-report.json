@@ -3,21 +3,8 @@
   "generatedBy": "scripts/entity_timelines_build.py",
   "syncedAt": "2026-11-29T01:13:04Z",
   "releases": [
-    "国王时代",
-    "征服者",
-    "失落帝国",
-    "非洲王国",
-    "蛮王崛起",
-    "最后的可汗",
-    "西方霸主",
-    "公爵的崛起",
-    "印度王朝",
-    "罗马归来",
-    "皇家山脉",
-    "成王败寇",
-    "三国",
-    "最后的酋长",
-    "维京传奇"
+    "国王时代", "征服者", "失落帝国", "非洲王国", "蛮王崛起", "最后的可汗", "西方霸主", "公爵的崛起", "印度王朝", "罗马归来", "皇家山脉", "成王败寇",
+    "三国", "最后的酋长", "维京传奇"
   ],
   "summary": {
     "civs": {
@@ -60,17 +47,8 @@
   },
   "parserMetrics": {
     "ayanamiHits": 4,
-    "ayanamiKeysUsed": [
-      "维京便宜战船"
-    ],
-    "resourceIconHits": {
-      "food": 0,
-      "wood": 0,
-      "gold": 0,
-      "stone": 0,
-      "time": 0,
-      "total": 0
-    },
+    "ayanamiKeysUsed": ["维京便宜战船"],
+    "resourceIconHits": {"food": 0, "wood": 0, "gold": 0, "stone": 0, "time": 0, "total": 0},
     "civIconStripped": 874,
     "unmatchedFiveSixDigitTokens": []
   },
@@ -86,9 +64,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，印度剑客生命值从55/65上调到60/70，远程护甲从0上调到了1",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       },
       {
         "entityType": "civs",
@@ -98,9 +74,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，首领的成本从75肉55金下调到70肉50金",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       },
       {
         "entityType": "civs",
@@ -110,9 +84,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，文德尔之遗成本从500肉300金下调到250肉300金",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       },
       {
         "entityType": "civs",
@@ -122,9 +94,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，狂战士远程护甲从1上调到了2",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       },
       {
         "entityType": "units",
@@ -134,9 +104,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，印度剑客生命值从55/65上调到60/70，远程护甲从0上调到了1",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       },
       {
         "entityType": "units",
@@ -146,9 +114,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，投石手近战护甲从0上调到1，训练时间从25下调到22秒",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       },
       {
         "entityType": "units",
@@ -158,9 +124,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，狂战士远程护甲从1上调到了2",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       },
       {
         "entityType": "units",
@@ -170,9 +134,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，蔷琵斥候训练时间从42秒下调到37秒",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       },
       {
         "entityType": "units",
@@ -182,9 +144,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，蔷琵步兵训练时间从34秒下调到30秒",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       },
       {
         "entityType": "units",
@@ -194,9 +154,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，首领的成本从75肉55金下调到70肉50金",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       },
       {
         "entityType": "buildings",
@@ -206,9 +164,7 @@
         "releaseLabel": "维京传奇",
         "versions": [],
         "text": "【待补充】版本补丁后，哨站建造时间从15秒上调到20秒，生命值从500下调到400",
-        "reasons": [
-          "unreleased-placeholder"
-        ]
+        "reasons": ["unreleased-placeholder"]
       }
     ],
     "emptiedGroupsRemoved": [
@@ -353,28 +309,10 @@
     ]
   },
   "noLogEntities": {
-    "civs": [
-      "Danes",
-      "Saxons",
-      "Varangians"
-    ],
+    "civs": ["Danes", "Saxons", "Varangians"],
     "units": [
-      "伊比拉贝玛战士",
-      "刘备",
-      "孙坚",
-      "扈从部队",
-      "曹操",
-      "波兰翼骑兵",
-      "火焰弓箭手",
-      "瓦兰吉卫队",
-      "白毦兵",
-      "科那",
-      "精锐瓦兰吉卫队",
-      "约姆斯维京",
-      "辽刀",
-      "重装骑马弩兵",
-      "首领",
-      "骑马弩兵"
+      "伊比拉贝玛战士", "刘备", "孙坚", "扈从部队", "曹操", "波兰翼骑兵", "火焰弓箭手", "瓦兰吉卫队", "白毦兵", "科那", "精锐瓦兰吉卫队",
+      "约姆斯维京", "辽刀", "重装骑马弩兵", "首领", "骑马弩兵"
     ],
     "buildings": []
   },
@@ -407,59 +345,18 @@
     "maxTotalGzipBytes": 153600
   },
   "semanticClassification": {
-    "impacts": [
-      "buff",
-      "nerf",
-      "rework",
-      "other"
-    ],
+    "impacts": ["buff", "nerf", "rework", "other"],
     "distribution": {
-      "total": {
-        "total": 3473,
-        "buff": 988,
-        "nerf": 572,
-        "rework": 477,
-        "other": 1436
-      },
-      "civs": {
-        "total": 1105,
-        "buff": 335,
-        "nerf": 260,
-        "rework": 166,
-        "other": 344
-      },
-      "units": {
-        "total": 1888,
-        "buff": 564,
-        "nerf": 235,
-        "rework": 257,
-        "other": 832
-      },
-      "buildings": {
-        "total": 480,
-        "buff": 89,
-        "nerf": 77,
-        "rework": 54,
-        "other": 260
-      }
+      "total": {"total": 3473, "buff": 988, "nerf": 572, "rework": 477, "other": 1436},
+      "civs": {"total": 1105, "buff": 335, "nerf": 260, "rework": 166, "other": 344},
+      "units": {"total": 1888, "buff": 564, "nerf": 235, "rework": 257, "other": 832},
+      "buildings": {"total": 480, "buff": 89, "nerf": 77, "rework": 54, "other": 260}
     },
     "sourceBreakdown": {
-      "override": {
-        "count": 12,
-        "ratio": 0.0035
-      },
-      "rule": {
-        "count": 2661,
-        "ratio": 0.7662
-      },
-      "fallback_rework": {
-        "count": 17,
-        "ratio": 0.0049
-      },
-      "fallback_other": {
-        "count": 783,
-        "ratio": 0.2255
-      }
+      "override": {"count": 12, "ratio": 0.0035},
+      "rule": {"count": 2661, "ratio": 0.7662},
+      "fallback_rework": {"count": 17, "ratio": 0.0049},
+      "fallback_other": {"count": 783, "ratio": 0.2255}
     },
     "crossEntityConsistency": {
       "duplicateReleaseTextGroups": 517,
@@ -598,24 +495,9 @@
         "impact": "buff",
         "count": 886,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 2,
-            "text": "日本：可以研发血统"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 3,
-            "text": "意大利：可以升级到翼骑兵"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 5,
-            "text": "葡萄牙：39284版本后，部队生产的黄金成本-20%"
-          }
+          {"entityType": "buildings", "recordKey": "101", "release": 2, "text": "日本：可以研发血统"},
+          {"entityType": "buildings", "recordKey": "101", "release": 3, "text": "意大利：可以升级到翼骑兵"},
+          {"entityType": "buildings", "recordKey": "101", "release": 5, "text": "葡萄牙：39284版本后，部队生产的黄金成本-20%"}
         ]
       },
       {
@@ -624,24 +506,9 @@
         "impact": "other",
         "count": 783,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 1,
-            "text": "美洲马厩使用中欧外观，不能在完全科技模式下训练队伍"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 2,
-            "text": "匈奴：引入掠夺者"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 2,
-            "text": "法兰克：引入骑士精神"
-          }
+          {"entityType": "buildings", "recordKey": "101", "release": 1, "text": "美洲马厩使用中欧外观，不能在完全科技模式下训练队伍"},
+          {"entityType": "buildings", "recordKey": "101", "release": 2, "text": "匈奴：引入掠夺者"},
+          {"entityType": "buildings", "recordKey": "101", "release": 2, "text": "法兰克：引入骑士精神"}
         ]
       },
       {
@@ -650,24 +517,9 @@
         "impact": "nerf",
         "count": 479,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 1,
-            "text": "日本：不能研发血统"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 2,
-            "text": "封建时代马厩HP降低"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "1021",
-            "release": 7,
-            "text": "54480版本后，生命值从5200降低到2700"
-          }
+          {"entityType": "buildings", "recordKey": "101", "release": 1, "text": "日本：不能研发血统"},
+          {"entityType": "buildings", "recordKey": "101", "release": 2, "text": "封建时代马厩HP降低"},
+          {"entityType": "buildings", "recordKey": "1021", "release": 7, "text": "54480版本后，生命值从5200降低到2700"}
         ]
       },
       {
@@ -676,24 +528,9 @@
         "impact": "other",
         "count": 259,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "103",
-            "release": 0,
-            "text": "HP在任何时代都是2100"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "104",
-            "release": 0,
-            "text": "中国：可以研究救赎，无法研究雕版印刷术"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "109",
-            "release": 0,
-            "text": "城镇中心花费275木材"
-          }
+          {"entityType": "buildings", "recordKey": "103", "release": 0, "text": "HP在任何时代都是2100"},
+          {"entityType": "buildings", "recordKey": "104", "release": 0, "text": "中国：可以研究救赎，无法研究雕版印刷术"},
+          {"entityType": "buildings", "recordKey": "109", "release": 0, "text": "城镇中心花费275木材"}
         ]
       },
       {
@@ -728,24 +565,9 @@
         "impact": "other",
         "count": 157,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 1,
-            "text": "引入血统"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 5,
-            "text": "引入索洛托骑兵"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 5,
-            "text": "引入草原枪兵"
-          }
+          {"entityType": "buildings", "recordKey": "101", "release": 1, "text": "引入血统"},
+          {"entityType": "buildings", "recordKey": "101", "release": 5, "text": "引入索洛托骑兵"},
+          {"entityType": "buildings", "recordKey": "101", "release": 5, "text": "引入草原枪兵"}
         ]
       },
       {
@@ -806,24 +628,9 @@
         "impact": "other",
         "count": 91,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 2,
-            "text": "印度斯坦：引入帝王骆驼兵"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 2,
-            "text": "意大利：无法升级到翼骑兵"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 2,
-            "text": "马扎尔：斥候骑兵线便宜10%"
-          }
+          {"entityType": "buildings", "recordKey": "101", "release": 2, "text": "印度斯坦：引入帝王骆驼兵"},
+          {"entityType": "buildings", "recordKey": "101", "release": 2, "text": "意大利：无法升级到翼骑兵"},
+          {"entityType": "buildings", "recordKey": "101", "release": 2, "text": "马扎尔：斥候骑兵线便宜10%"}
         ]
       },
       {
@@ -858,24 +665,9 @@
         "impact": "other",
         "count": 79,
         "examples": [
-          {
-            "entityType": "civs",
-            "recordKey": "Aztecs",
-            "release": 1,
-            "text": "开局拥有鹰勇士"
-          },
-          {
-            "entityType": "civs",
-            "recordKey": "Aztecs",
-            "release": 1,
-            "text": "无法建造爆破船"
-          },
-          {
-            "entityType": "civs",
-            "recordKey": "Aztecs",
-            "release": 1,
-            "text": "村民携带量多5"
-          }
+          {"entityType": "civs", "recordKey": "Aztecs", "release": 1, "text": "开局拥有鹰勇士"},
+          {"entityType": "civs", "recordKey": "Aztecs", "release": 1, "text": "无法建造爆破船"},
+          {"entityType": "civs", "recordKey": "Aztecs", "release": 1, "text": "村民携带量多5"}
         ]
       },
       {
@@ -910,24 +702,9 @@
         "impact": "other",
         "count": 43,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "101",
-            "release": 5,
-            "text": "Camel更名为Camel Rider"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "1734",
-            "release": 7,
-            "text": "54480版本后，“农场”被更名为“大庄园”"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "276",
-            "release": 1,
-            "text": "世界奇观在小地图标记为白色斑点"
-          }
+          {"entityType": "buildings", "recordKey": "101", "release": 5, "text": "Camel更名为Camel Rider"},
+          {"entityType": "buildings", "recordKey": "1734", "release": 7, "text": "54480版本后，“农场”被更名为“大庄园”"},
+          {"entityType": "buildings", "recordKey": "276", "release": 1, "text": "世界奇观在小地图标记为白色斑点"}
         ]
       },
       {
@@ -936,18 +713,8 @@
         "impact": "rework",
         "count": 29,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "12",
-            "release": 5,
-            "text": "追踪技术删除，封建时代后自动获得其效果"
-          },
-          {
-            "entityType": "buildings",
-            "recordKey": "84",
-            "release": 4,
-            "text": "5.7补丁后，制图学删除，升级封建时代可以自动获得"
-          },
+          {"entityType": "buildings", "recordKey": "12", "release": 5, "text": "追踪技术删除，封建时代后自动获得其效果"},
+          {"entityType": "buildings", "recordKey": "84", "release": 4, "text": "5.7补丁后，制图学删除，升级封建时代可以自动获得"},
           {
             "entityType": "civs",
             "recordKey": "Portuguese",
@@ -974,12 +741,7 @@
             "release": 5,
             "text": "高丽：靶场部队木材消耗-15%，39284版本后，木材消耗-20%"
           },
-          {
-            "entityType": "units",
-            "recordKey": "劲弩手",
-            "release": 5,
-            "text": "高丽：木材消耗-15%，39284版本后，木材消耗-20%"
-          }
+          {"entityType": "units", "recordKey": "劲弩手", "release": 5, "text": "高丽：木材消耗-15%，39284版本后，木材消耗-20%"}
         ]
       },
       {
@@ -994,12 +756,7 @@
             "release": 3,
             "text": "弯刀勇士有2点(精锐是3点)对标准建筑的伤害加成，4.8版本后更变为0点(1点)伤害加成"
           },
-          {
-            "entityType": "civs",
-            "recordKey": "Japanese",
-            "release": 3,
-            "text": "4.8补丁中，射箭孔更变为为箭塔提供额外2支箭"
-          },
+          {"entityType": "civs", "recordKey": "Japanese", "release": 3, "text": "4.8补丁中，射箭孔更变为为箭塔提供额外2支箭"},
           {
             "entityType": "civs",
             "recordKey": "Mongols",
@@ -1020,12 +777,7 @@
             "release": 4,
             "text": "在研发海上霸权后，研究化学、近射孔、预热射击的话会因为bug让这些科技失效"
           },
-          {
-            "entityType": "buildings",
-            "recordKey": "487",
-            "release": 5,
-            "text": "修复了斜向城门的侧面部分在施工过程可以行走的问题"
-          },
+          {"entityType": "buildings", "recordKey": "487", "release": 5, "text": "修复了斜向城门的侧面部分在施工过程可以行走的问题"},
           {
             "entityType": "buildings",
             "recordKey": "70",
@@ -1092,18 +844,8 @@
         "impact": "other",
         "count": 8,
         "examples": [
-          {
-            "entityType": "civs",
-            "recordKey": "Bengalis",
-            "release": 8,
-            "text": "作为印度王朝版本的三个新文明登场"
-          },
-          {
-            "entityType": "civs",
-            "recordKey": "Bohemians",
-            "release": 7,
-            "text": "在公爵的崛起版本推出了波希米亚"
-          },
+          {"entityType": "civs", "recordKey": "Bengalis", "release": 8, "text": "作为印度王朝版本的三个新文明登场"},
+          {"entityType": "civs", "recordKey": "Bohemians", "release": 7, "text": "在公爵的崛起版本推出了波希米亚"},
           {
             "entityType": "civs",
             "recordKey": "Burgundians",
@@ -1118,24 +860,9 @@
         "impact": "buff",
         "count": 7,
         "examples": [
-          {
-            "entityType": "civs",
-            "recordKey": "Aztecs",
-            "release": 3,
-            "text": "无法建造爆破筏，4.8版本后可以建造"
-          },
-          {
-            "entityType": "civs",
-            "recordKey": "Berbers",
-            "release": 3,
-            "text": "无法研发射手环甲，4.8版本后可以研发"
-          },
-          {
-            "entityType": "civs",
-            "recordKey": "Khmer",
-            "release": 4,
-            "text": "无法训练弩兵，在5.8版本后才可以训练"
-          }
+          {"entityType": "civs", "recordKey": "Aztecs", "release": 3, "text": "无法建造爆破筏，4.8版本后可以建造"},
+          {"entityType": "civs", "recordKey": "Berbers", "release": 3, "text": "无法研发射手环甲，4.8版本后可以研发"},
+          {"entityType": "civs", "recordKey": "Khmer", "release": 4, "text": "无法训练弩兵，在5.8版本后才可以训练"}
         ]
       },
       {
@@ -1164,12 +891,7 @@
         "impact": "rework",
         "count": 1,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "12",
-            "release": 12,
-            "text": "141935版本更新后，供给科技删除"
-          }
+          {"entityType": "buildings", "recordKey": "12", "release": 12, "text": "141935版本更新后，供给科技删除"}
         ]
       },
       {
@@ -1178,12 +900,7 @@
         "impact": "nerf",
         "count": 1,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "1189",
-            "release": 5,
-            "text": "巨港的最小射程提高到1，需要近射孔删除最小射程"
-          }
+          {"entityType": "buildings", "recordKey": "1189", "release": 5, "text": "巨港的最小射程提高到1，需要近射孔删除最小射程"}
         ]
       },
       {
@@ -1192,12 +909,7 @@
         "impact": "nerf",
         "count": 1,
         "examples": [
-          {
-            "entityType": "civs",
-            "recordKey": "Malay",
-            "release": 5,
-            "text": "巨港最小射程由0修改为1，接受近射孔科技的影响"
-          }
+          {"entityType": "civs", "recordKey": "Malay", "release": 5, "text": "巨港最小射程由0修改为1，接受近射孔科技的影响"}
         ]
       },
       {
@@ -1206,12 +918,7 @@
         "impact": "nerf",
         "count": 1,
         "examples": [
-          {
-            "entityType": "civs",
-            "recordKey": "Goths",
-            "release": 5,
-            "text": "42848版本后，可以马上研究织布机，但是需要50金费用"
-          }
+          {"entityType": "civs", "recordKey": "Goths", "release": 5, "text": "42848版本后，可以马上研究织布机，但是需要50金费用"}
         ]
       },
       {
@@ -1220,12 +927,7 @@
         "impact": "rework",
         "count": 1,
         "examples": [
-          {
-            "entityType": "buildings",
-            "recordKey": "87",
-            "release": 1,
-            "text": "手炮科技删除"
-          }
+          {"entityType": "buildings", "recordKey": "87", "release": 1, "text": "手炮科技删除"}
         ]
       },
       {
@@ -1234,12 +936,7 @@
         "impact": "rework",
         "count": 1,
         "examples": [
-          {
-            "entityType": "units",
-            "recordKey": "战象",
-            "release": 10,
-            "text": "95810版本后，象夫科技删除"
-          }
+          {"entityType": "units", "recordKey": "战象", "release": 10, "text": "95810版本后，象夫科技删除"}
         ]
       },
       {
@@ -1248,12 +945,7 @@
         "impact": "rework",
         "count": 1,
         "examples": [
-          {
-            "entityType": "civs",
-            "recordKey": "Italians",
-            "release": 12,
-            "text": "141935版本更新后，大盾科技被删除"
-          }
+          {"entityType": "civs", "recordKey": "Italians", "release": 12, "text": "141935版本更新后，大盾科技被删除"}
         ]
       },
       {
@@ -1262,12 +954,7 @@
         "impact": "rework",
         "count": 1,
         "examples": [
-          {
-            "entityType": "units",
-            "recordKey": "掷斧兵",
-            "release": 14,
-            "text": "185872版本补丁后，芒刺斧科技删除"
-          }
+          {"entityType": "units", "recordKey": "掷斧兵", "release": 14, "text": "185872版本补丁后，芒刺斧科技删除"}
         ]
       },
       {
@@ -1290,12 +977,7 @@
         "impact": "buff",
         "count": 1,
         "examples": [
-          {
-            "entityType": "units",
-            "recordKey": "马穆鲁克",
-            "release": 5,
-            "text": "长戟兵对马穆鲁克护甲攻击-5(+16减少到+11)"
-          }
+          {"entityType": "units", "recordKey": "马穆鲁克", "release": 5, "text": "长戟兵对马穆鲁克护甲攻击-5(+16减少到+11)"}
         ]
       },
       {
@@ -1304,12 +986,7 @@
         "impact": "buff",
         "count": 1,
         "examples": [
-          {
-            "entityType": "civs",
-            "recordKey": "Saracens",
-            "release": 5,
-            "text": "戟兵对马穆鲁克的攻击-5"
-          }
+          {"entityType": "civs", "recordKey": "Saracens", "release": 5, "text": "戟兵对马穆鲁克的攻击-5"}
         ]
       },
       {

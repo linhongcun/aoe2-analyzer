@@ -1,11 +1,7 @@
 dist
 node_modules
-data/game
-data/patch-notes
-data/reports
+data
 public
 scripts/.cache
 docs/patch-notes
 docs/reports
-data/content/timelines
-data/sources/entity_timelines

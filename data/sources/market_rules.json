@@ -3,11 +3,7 @@
   "step": 2,
   "minBase": 20,
   "maxBase": 9999,
-  "initial": {
-    "Food": 115,
-    "Wood": 100,
-    "Stone": 130
-  },
+  "initial": {"Food": 115, "Wood": 100, "Stone": 130},
   "rounding": "nearest-per-lot",
   "status": "按每笔整数报价估算；未在 DE 185872 引擎逐笔实测。游戏内部可能保留小数余额，累计黄金和预算不足临界点可能不同。",
   "sources": [

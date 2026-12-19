@@ -4,6 +4,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeFileAtomic } from './lib/cli-build';
+import { formatHybridJson } from './lib/json-format.mjs';
 import {
   buildValidationReport, diffBaselineReports, executeAllScenarios, formatCheckReport,
   formatCompareReport, formatProblems, validateBaselineSchema, validateBaselineSemantics,
@@ -126,7 +127,7 @@ async function execute(argv: readonly string[]): Promise<Sim2dValidationCliResul
 
   const drifts = baselineValid ? diffBaselineReports(baselineData as Sim2dValidationBaselineFile, report) : [];
   if (parsed.mode === 'update-baseline') {
-    writeFileAtomic(baselinePath, `${JSON.stringify(report, null, 2)}\n`, '.sim2d-validation-baseline.tmp');
+    writeFileAtomic(baselinePath, formatHybridJson(report), '.sim2d-validation-baseline.tmp');
     return {
       code: 0,
       stdout: parsed.json ? jsonOutput(report, [], parsed.mode) : `[OK] baseline written: ${SIM2D_BASELINE_PATH} (${report.meta.scenarioCount} scenarios, engine=${report.meta.sim2dEngineVersion})\n`,
