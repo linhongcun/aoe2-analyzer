@@ -2,29 +2,26 @@ import { useEffect, useMemo, useState } from 'react';
 import { civs } from '../../../data';
 import { computeDashboardCombatData, type DashboardCombatData } from '../../../domain/dashboardCombat';
 import { makeSimContext } from '../../../domain/simulator';
-import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
-import { DashboardSliceError, DashboardSliceSkeleton } from '../components/DashboardPrimitives';
-import type { DashboardViewProps } from '../dashboardRegistry';
+import { AnchorJumpNav, SliceStateGuard } from '../../../shared/ui/DashboardSectionShell';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
+import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
+import { DashboardSliceError } from '../components/DashboardPrimitives';
+import type { DashboardViewProps } from '../dashboardRegistry';
 import { CombatBreakpointsSection } from './CombatBreakpointsSection';
 import { CombatMechanismsSection } from './CombatMechanismsSection';
 import { CombatTeamBonusSection } from './CombatTeamBonusSection';
 import './combat-view.css';
 
 type BonusUsageModule = typeof import('../../../domain/bonusUsage');
-
 let bonusUsagePromise: Promise<BonusUsageModule> | null = null;
-function loadBonusUsage(): Promise<BonusUsageModule> {
-  bonusUsagePromise ??= import('../../../domain/bonusUsage').catch((error: unknown) => {
-    bonusUsagePromise = null;
-    throw error;
-  });
-  return bonusUsagePromise;
-}
+const loadBonusUsage = () =>
+  (bonusUsagePromise ??= import('../../../domain/bonusUsage').catch((err: unknown) => { bonusUsagePromise = null; throw err; }));
 
-function jumpTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-}
+const COMBAT_ANCHORS = [
+  { id: 'dash-combat-breakpoints', index: '01', label: '升级少打几下' },
+  { id: 'dash-combat-mechanisms', index: '02', label: '克制与特殊机制' },
+  { id: 'dash-combat-team-bonuses', index: '03', label: '1v1 团队加成' },
+] as const;
 
 export default function CombatView({ search, onViewParamsChange }: DashboardViewProps) {
   const params = new URLSearchParams(search);
@@ -38,6 +35,7 @@ export default function CombatView({ search, onViewParamsChange }: DashboardView
   const teamQuery = params.get('q') ?? '';
   const waterOnly = params.get('water') === '1';
   const ageOnly = params.get('limited') === '1';
+
   const resources = useCoreTrees();
   const [bonusModule, setBonusModule] = useState<BonusUsageModule | null>(null);
   const [bonusError, setBonusError] = useState(false);
@@ -47,24 +45,10 @@ export default function CombatView({ search, onViewParamsChange }: DashboardView
     if (!resources.core.data || !resources.trees.data || bonusModule) return;
     let live = true;
     void loadBonusUsage().then(
-      (mod) => {
-        if (!live) return;
-        setBonusModule(mod);
-      },
-      (error: unknown) => {
-        handleDynamicImportError(
-          error,
-          () => {
-            if (!live) return;
-            setBonusError(true);
-          },
-          { manual: bonusAttempt > 0, shouldProceed: () => live },
-        );
-      },
+      (mod) => { if (live) setBonusModule(mod); },
+      (error: unknown) => { handleDynamicImportError(error, () => { if (live) setBonusError(true); }, { manual: bonusAttempt > 0, shouldProceed: () => live }); },
     );
-    return () => {
-      live = false;
-    };
+    return () => { live = false; };
   }, [resources.core.data, resources.trees.data, bonusModule, bonusAttempt]);
 
   const computed = useMemo((): { data?: DashboardCombatData; error?: unknown } => {
@@ -88,47 +72,22 @@ export default function CombatView({ search, onViewParamsChange }: DashboardView
     }
   }, [resources.core.data, resources.trees.data, bonusModule]);
 
-  const pending = resources.core.pending || resources.trees.pending || !resources.core.data || !resources.trees.data || !bonusModule;
   const failure = resources.core.error
-    ? {
-        label: '核心目录',
-        retry: () => {
-          resources.core.retry();
-          if (resources.trees.error) resources.trees.retry();
-        },
-      }
-    : resources.trees.error
-      ? { label: '科技树', retry: resources.trees.retry }
-      : bonusError
-        ? {
-            label: '加成使用模块',
-            retry: () => {
-              setBonusError(false);
-              setBonusAttempt((value) => value + 1);
-            },
-          }
-        : computed.error
-          ? { label: '实战冷知识', retry: resources.retry, incomplete: true }
-          : null;
+    ? { label: '核心目录', retry: () => { resources.core.retry(); if (resources.trees.error) resources.trees.retry(); } }
+    : resources.trees.error ? { label: '科技树', retry: resources.trees.retry }
+    : bonusError ? { label: '加成使用模块', retry: () => { setBonusError(false); setBonusAttempt((v) => v + 1); } }
+    : computed.error ? { label: '实战冷知识', retry: resources.retry, incomplete: true }
+    : null;
 
-  if (failure)
-    return <DashboardSliceError sliceLabel={failure.label} incomplete={'incomplete' in failure && failure.incomplete === true} onRetry={failure.retry} />;
-  if (pending || !computed.data) return <DashboardSliceSkeleton label="实战冷知识" />;
+  if (failure) return <DashboardSliceError sliceLabel={failure.label} incomplete={'incomplete' in failure && failure.incomplete === true} onRetry={failure.retry} />;
+  if (resources.core.pending || resources.trees.pending || !resources.core.data || !resources.trees.data || !bonusModule || !computed.data) {
+    return <SliceStateGuard status="loading" label="实战冷知识" />;
+  }
 
   return (
     <div className="dash-combat" data-testid="dashboard-combat-view">
       <div className="dash-view-controls combat-view-controls ds-wrap">
-        <nav className="dash-anchor-nav" aria-label="战斗专题快跳">
-          <button type="button" onClick={() => jumpTo('dash-combat-breakpoints')}>
-            01 升级少打几下
-          </button>
-          <button type="button" onClick={() => jumpTo('dash-combat-mechanisms')}>
-            02 克制与特殊机制
-          </button>
-          <button type="button" onClick={() => jumpTo('dash-combat-team-bonuses')}>
-            03 1v1 团队加成
-          </button>
-        </nav>
+        <AnchorJumpNav items={COMBAT_ANCHORS} ariaLabel="战斗专题快跳" className="dash-anchor-nav" />
       </div>
       <CombatBreakpointsSection
         cards={computed.data.breakpoints}

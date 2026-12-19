@@ -1,209 +1,51 @@
-/* issue 1872: windows cross-age eco cliff & nogold same-age eco shift styles; semantic tokens only. */
+/* 跨时代经济分差与同代缺金经济分变化样式（零轴双向条 + 涨跌双栏）。 */
 .win-eco-cliff {
-  margin-top: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-top: 2px solid var(--color-accent-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  display: grid;
-  gap: var(--space-3);
+  margin-top: var(--space-5); padding: var(--space-4); border: 1px solid var(--color-border); border-top: 2px solid var(--color-accent-border);
+  border-radius: var(--radius-lg); background: var(--color-surface); display: grid; gap: var(--space-3);
 }
-.win-eco-head {
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-}
-.win-eco-head h3 {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: var(--fs-h3);
-  line-height: var(--lh-tight);
-  color: var(--color-text);
-}
-.win-eco-head p {
-  max-width: 720px;
-  margin: var(--space-2) 0 0;
-  color: var(--color-text-2);
-  font-size: var(--fs-xs);
-  line-height: 1.6;
-}
-.win-eco-cliff .dash-civ-name .ico,
-#dash-nogold-eco .dash-civ-name .ico {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-}
-.win-eco-operands {
-  gap: var(--space-1);
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-}
-.win-eco-operands .ic {
-  width: 14px;
-  height: 14px;
-  color: var(--color-muted);
-  flex: 0 0 auto;
-}
-.win-delta-good {
-  color: var(--color-good);
-  font-weight: 700;
-}
-.win-delta-bad {
-  color: var(--color-bad);
-  font-weight: 700;
-}
-.win-delta-flat {
-  color: var(--color-muted);
-  font-weight: 700;
-}
-.win-eco-cliff th:nth-child(4) {
-  text-align: center;
-}
-.win-eco-delta {
-  display: grid;
-  min-width: 112px;
-  gap: 6px;
-  justify-items: center;
-}
+.win-eco-head { align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-4); }
+.win-eco-head h3 { margin: 0; font-family: var(--font-serif); font-size: var(--fs-h3); line-height: var(--lh-tight); color: var(--color-text); }
+.win-eco-head p { max-width: 720px; margin: var(--space-2) 0 0; color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.6; }
+.win-eco-cliff .dash-civ-name .ico, #dash-nogold-eco .dash-civ-name .ico { width: 20px; height: 20px; flex: 0 0 auto; }
+.win-eco-operands { gap: var(--space-1); color: var(--color-text); font-size: var(--fs-sm); }
+.win-eco-operands .ic { width: 14px; height: 14px; color: var(--color-muted); flex: 0 0 auto; }
+.win-delta-good { color: var(--color-good); font-weight: 700; }
+.win-delta-bad { color: var(--color-bad); font-weight: 700; }
+.win-delta-flat { color: var(--color-muted); font-weight: 700; }
+.win-eco-cliff th:nth-child(4) { text-align: center; }
+.win-eco-delta { display: grid; min-width: 112px; gap: 6px; justify-items: center; }
 
-/* issue 1896: 56-civ diverging 3-state bar with zero-axis marker. */
-.dash-bar-track.win-diverging-track {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 6px;
-  overflow: visible;
-  border-radius: var(--radius-pill);
-  background: var(--color-control);
-}
-.win-bar-zero {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 1px;
-  height: 10px;
-  transform: translate(-50%, -50%);
-  border-radius: var(--radius-pill);
-  background: var(--color-decorative);
-  pointer-events: none;
-  z-index: 2;
-}
-.win-diverging-track.is-flat .win-bar-zero {
-  width: 3px;
-  height: 10px;
-  background: var(--color-muted);
-}
-.win-diverging-track .dash-bar-fill {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  min-width: 5px;
-  max-width: 50%;
-  z-index: 1;
-}
-.win-diverging-track .win-bar-fill-bad {
-  right: 50%;
-  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
-  background: var(--color-bad);
-}
-.win-diverging-track .win-bar-fill-good {
-  left: 50%;
-  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-  background: var(--color-good);
-}
-.nogold-eco-grid {
-  gap: var(--space-4);
-  align-items: start;
-}
-.nogold-eco-col {
-  min-width: 0;
-}
-.nogold-eco-col.gains {
-  border-top: 2px solid var(--color-good);
-}
-.nogold-eco-col.drops {
-  border-top: 2px solid var(--color-bad);
-}
-.nogold-eco-col-head h3 {
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--color-text);
-}
-.nogold-eco-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 22px;
-  border-radius: var(--radius-pill);
-  padding: 0 var(--space-2);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  white-space: nowrap;
-}
-.nogold-eco-pill.gains {
-  background: var(--color-good-soft);
-  color: var(--color-good);
-}
-.nogold-eco-pill.drops {
-  background: var(--color-bad-soft);
-  color: var(--color-bad);
-}
-.nogold-eco-item {
-  border: 1px solid var(--color-line);
-  min-width: 0;
-}
-.nogold-eco-item-who {
-  display: inline-flex;
-  min-width: 0;
-}
-.nogold-eco-boundary {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  line-height: 1.55;
-}
-.nogold-eco-all-wrap {
-  margin-top: var(--space-4);
-}
-@media (max-width: 900px) {
-  .nogold-eco-grid {
-    grid-template-columns: 1fr;
-  }
-}
+.dash-bar-track.win-diverging-track { position: relative; height: 6px; overflow: visible; }
+.win-bar-zero { position: absolute; left: 50%; top: 50%; width: 1px; height: 10px; transform: translate(-50%, -50%); border-radius: var(--radius-pill); background: var(--color-decorative); pointer-events: none; z-index: 2; }
+.win-diverging-track.is-flat .win-bar-zero { width: 3px; background: var(--color-muted); }
+.win-diverging-track .dash-bar-fill { position: absolute; top: 0; height: 100%; min-width: 5px; max-width: 50%; z-index: 1; }
+.win-diverging-track .win-bar-fill-bad { right: 50%; border-radius: var(--radius-pill) 0 0 var(--radius-pill); background: var(--color-bad); }
+.win-diverging-track .win-bar-fill-good { left: 50%; border-radius: 0 var(--radius-pill) var(--radius-pill) 0; background: var(--color-good); }
+
+.nogold-eco-grid { gap: var(--space-4); align-items: start; }
+.nogold-eco-col { min-width: 0; }
+#dashboard .nogold-eco-col.ds-grid.ds-card { gap: var(--space-3); padding: var(--space-4); }
+.nogold-eco-col.gains { border-top: 2px solid var(--color-good); }
+.nogold-eco-col.drops { border-top: 2px solid var(--color-bad); }
+.nogold-eco-col-head h3 { margin: 0; font-size: var(--fs-body); color: var(--color-text); }
+.nogold-eco-pill { display: inline-flex; align-items: center; min-height: 22px; border-radius: var(--radius-pill); padding: 0 var(--space-2); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.nogold-eco-pill.gains { background: var(--color-good-soft); color: var(--color-good); }
+.nogold-eco-pill.drops { background: var(--color-bad-soft); color: var(--color-bad); }
+.nogold-eco-item { border: 1px solid var(--color-line); min-width: 0; }
+.nogold-eco-item-who { display: inline-flex; min-width: 0; }
+.nogold-eco-boundary { margin: 0; padding: var(--space-2) var(--space-3); line-height: 1.55; }
+.nogold-eco-all-wrap { margin-top: var(--space-4); }
+#dashboard .nogold-eco-pair { display: none; }
+
+@media (max-width: 900px) { .nogold-eco-grid { grid-template-columns: 1fr; } }
 @media (max-width: 720px) {
-  .win-eco-cliff,
-  .nogold-eco-col {
-    padding: var(--space-3);
-  }
-  .nogold-eco-item-bottom {
-    display: grid;
-    gap: var(--space-2);
-  }
-}
-
-/* issue 2250: 721–900px 表格仍可见时，读数置于条形上方；经济分全榜改为显式四列。 */
-#dashboard .nogold-eco-pair {
-  display: none;
+  .win-eco-cliff, .nogold-eco-col, #dashboard .nogold-eco-col.ds-grid.ds-card { padding: var(--space-3); }
+  .nogold-eco-item-bottom { display: grid; gap: var(--space-2); }
 }
 @media (min-width: 721px) and (max-width: 900px) {
-  #dashboard .dash-table .dash-score-visual,
-  #dashboard .dash-table .dash-delta-visual {
-    display: grid;
-    gap: 2px;
-    justify-items: start;
-  }
-  #dashboard .dash-table .dash-score-visual > .num,
-  #dashboard .dash-table .dash-delta-visual > .num {
-    order: -1;
-  }
-  #dashboard .dash-table .dash-score-track,
-  #dashboard .dash-table .dash-delta-track {
-    width: 48px;
-    min-width: 48px;
-  }
-  #dashboard .nogold-eco-split {
-    display: none;
-  }
-  #dashboard .nogold-eco-pair {
-    display: table-cell;
-  }
+  #dashboard .dash-table :is(.dash-score-visual, .dash-delta-visual) { display: grid; gap: 2px; justify-items: start; }
+  #dashboard .dash-table :is(.dash-score-visual, .dash-delta-visual) > .num { order: -1; }
+  #dashboard .dash-table :is(.dash-score-track, .dash-delta-track) { width: 48px; min-width: 48px; }
+  #dashboard .nogold-eco-split { display: none; }
+  #dashboard .nogold-eco-pair { display: table-cell; }
 }

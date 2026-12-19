@@ -1,4 +1,3 @@
-/** issue 1795：满科视图静态共享展示原语；本文件不得静态触碰核心目录分包。 */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
@@ -6,6 +5,7 @@ import type { EarlyKind } from '../../../domain/dashboardCeilings';
 import type { CeilingsAge } from '../../../domain/dashboardCeilingsPool';
 import { buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivIcon, img } from '../../../shared/ui/art';
+import { SectionFrame } from '../../../shared/ui/DashboardSectionShell';
 import { Icon } from '../../../shared/ui/Icon';
 import { DashboardAgeSegmented } from '../components/DashboardPrimitives';
 import { useDashboardEntryState } from '../components/useDashboardFocus';
@@ -30,7 +30,6 @@ export function CeilingsCivChip({ en }: { en: string }) {
   );
 }
 
-/** 并列文明三枚直显，其余原地展开；按钮节点稳定以保留焦点。 */
 export function CeilingsCivChips({ civs, stateKey }: { civs: readonly string[]; stateKey: string }) {
   const [expandedMap, setExpandedMap] = useDashboardEntryState<Record<string, boolean>>('ceilings.leaderChips.expanded', {});
   const expanded = expandedMap[stateKey] === true;
@@ -38,37 +37,12 @@ export function CeilingsCivChips({ civs, stateKey }: { civs: readonly string[]; 
   const hidden = Math.max(0, civs.length - visible.length);
   return (
     <span className="ceil-civ-chips ds-inline-wrap">
-      {visible.map((en) => (
-        <CeilingsCivChip key={en} en={en} />
-      ))}
+      {visible.map((en) => <CeilingsCivChip key={en} en={en} />)}
       {civs.length > 3 && (
-        <button
-          type="button"
-          className="ceil-civ-more"
-          aria-expanded={expanded}
-          onClick={() => setExpandedMap((current) => ({ ...current, [stateKey]: !expanded }))}
-        >
-          {expanded ? (
-            '收起'
-          ) : (
-            <>
-              +<span className="num nw">{hidden}</span> 文明
-            </>
-          )}
+        <button type="button" className="ceil-civ-more" aria-expanded={expanded} onClick={() => setExpandedMap((cur) => ({ ...cur, [stateKey]: !expanded }))}>
+          {expanded ? '收起' : <>+<span className="num nw">{hidden}</span> 文明</>}
         </button>
       )}
-    </span>
-  );
-}
-
-export function CeilingsLeaderMeta({ leaders, totalCivs }: { leaders: readonly string[]; totalCivs: number }) {
-  const solo = leaders.length === 1;
-  return (
-    <span className="ceil-leader-meta ds-inline-sm ds-muted-xs">
-      <span className={solo ? 'ceil-badge solo' : 'ceil-badge tied'}>{solo ? '独占' : `${leaders.length} 国并列`}</span>
-      <span className="ceil-leader-count num nw">
-        {leaders.length} / {totalCivs}
-      </span>
     </span>
   );
 }
@@ -96,12 +70,7 @@ export function buildCeilingsItemActions(item: {
     { href: item.detailHref, label: unit ? '单位详情' : '建筑详情' },
   ];
   if (item.duelHref && item.opponentCivZh) {
-    actions.push({
-      href: item.duelHref,
-      label: `1v1 单挑 PK（vs ${item.opponentCivZh}）`,
-      title: `1v1 单挑 PK（${item.primaryCivZh} 对 ${item.opponentCivZh}）`,
-      icon: 'swords',
-    });
+    actions.push({ href: item.duelHref, label: `1v1 单挑 PK（vs ${item.opponentCivZh}）`, title: `1v1 单挑 PK（${item.primaryCivZh} 对 ${item.opponentCivZh}）`, icon: 'swords' });
   }
   return actions;
 }
@@ -109,33 +78,17 @@ export function buildCeilingsItemActions(item: {
 export function CeilingsActionBar({ actions, className = '' }: { actions: readonly CeilingsAction[]; className?: string }) {
   return (
     <div className={`ceil-actions ${className}`.trim()}>
-      {actions.map((action) => (
-        <Link
-          key={`${action.href}:${action.label}`}
-          className={action.primary ? 'ceil-action primary' : 'ceil-action'}
-          to={action.href}
-          title={action.title}
-          aria-label={action.title}
-        >
-          {action.icon && <Icon name={action.icon} />}
-          <span>{action.label}</span>
+      {actions.map((a) => (
+        <Link key={`${a.href}:${a.label}`} className={a.primary ? 'ceil-action primary' : 'ceil-action'} to={a.href} title={a.title} aria-label={a.title}>
+          {a.icon && <Icon name={a.icon} />}
+          <span>{a.label}</span>
         </Link>
       ))}
     </div>
   );
 }
 
-export function CeilingsEmptyState({
-  icon,
-  title,
-  children,
-  actions,
-}: {
-  icon: 'crosshair' | 'filter' | 'database';
-  title: string;
-  children: ReactNode;
-  actions?: ReactNode;
-}) {
+export function CeilingsEmptyState({ icon, title, children, actions }: { icon: 'crosshair' | 'filter' | 'database'; title: string; children: ReactNode; actions?: ReactNode }) {
   return (
     <div className="ceil-empty ds-grid-sm" role="status">
       <Icon name={icon} />
@@ -178,6 +131,7 @@ export function CeilingsRowMain({
   meta?: ReactNode;
   rowKey: string;
 }) {
+  const solo = leaders.length === 1;
   return (
     <div className="ceil-row-main ds-row">
       <CeilingsEntityIcon kind={entityKind} pic={pic} zh={zh} />
@@ -190,7 +144,10 @@ export function CeilingsRowMain({
         {meta}
         <div className="ceil-leaders-line ds-row-wrap">
           <CeilingsCivChips civs={leaders} stateKey={rowKey} />
-          <CeilingsLeaderMeta leaders={leaders} totalCivs={totalCivs} />
+          <span className="ceil-leader-meta ds-inline-sm ds-muted-xs">
+            <span className={solo ? 'ceil-badge solo' : 'ceil-badge tied'}>{solo ? '独占' : `${leaders.length} 国并列`}</span>
+            <span className="ceil-leader-count num nw">{leaders.length} / {totalCivs}</span>
+          </span>
         </div>
       </div>
     </div>
@@ -200,7 +157,6 @@ export function CeilingsRowMain({
 export function CeilingsTopicFrame({
   id,
   titleId,
-  icon,
   kicker,
   title,
   desc,
@@ -213,7 +169,6 @@ export function CeilingsTopicFrame({
 }: {
   id: string;
   titleId: string;
-  icon: 'crown' | 'crosshair';
   kicker: string;
   title: string;
   desc: string;
@@ -225,17 +180,7 @@ export function CeilingsTopicFrame({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="dash-topic ceil-topic ds-surface" aria-labelledby={titleId}>
-      <header className="ceil-topic-head ds-grid-sm">
-        <p className="ds-kicker">
-          <Icon name={icon} />
-          {kicker}
-        </p>
-        <div className="ceil-topic-titlerow">
-          <h2 id={titleId}>{title}</h2>
-          <p>{desc}</p>
-        </div>
-      </header>
+    <SectionFrame id={id} titleId={titleId} className="dash-topic ceil-topic ds-surface" headClassName="ceil-topic-head" kicker={kicker} title={title} desc={desc}>
       <div className="ceil-controls ds-inset ds-wrap">
         <DashboardAgeSegmented
           label="时代"
@@ -250,6 +195,6 @@ export function CeilingsTopicFrame({
         </label>
       </div>
       {children}
-    </section>
+    </SectionFrame>
   );
 }

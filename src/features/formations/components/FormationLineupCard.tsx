@@ -38,123 +38,65 @@ interface FormationLineupCardProps {
 }
 
 export function FormationLineupCard({
-  civ,
-  view,
-  batch,
-  catalog,
-  candidateRoutes,
-  lineupOptions,
-  altTriggerRef,
-  disabled,
-  onOpenAltModal,
-  onOpenCandidate,
-  onBackToFormal,
-  onEntityClick,
+  civ, view, batch, catalog, candidateRoutes, lineupOptions, altTriggerRef, disabled,
+  onOpenAltModal, onOpenCandidate, onBackToFormal, onEntityClick,
 }: FormationLineupCardProps) {
   const { route, readiness } = view;
   const { evaluation, production, displayTitle } = batch;
   const headingId = formationAnchor(route.id);
-  const canSwitchLineup = !route.candidate && lineupOptions.length >= 2;
-
-  const qtyByUnit = new Map<number, number>();
-  if (evaluation.rows) {
-    for (const row of evaluation.rows) qtyByUnit.set(row.unitId, row.qty);
-  }
-
+  const qtyByUnit = new Map((evaluation.rows ?? []).map((r) => [r.unitId, r.qty]));
   const buildingByUnit = new Map<number, string>();
-  for (const queue of readiness.queues) {
-    if (!buildingByUnit.has(queue.unitId)) buildingByUnit.set(queue.unitId, queue.buildingZh);
-  }
-  for (const site of production.rowSites) {
-    if (!buildingByUnit.has(site.unitId) && site.defaultBuildingId > 0) {
-      const zh = production.buildingZhById[site.defaultBuildingId];
-      if (zh) buildingByUnit.set(site.unitId, zh);
+  for (const q of readiness.queues) if (!buildingByUnit.has(q.unitId)) buildingByUnit.set(q.unitId, q.buildingZh);
+  for (const s of production.rowSites) {
+    if (!buildingByUnit.has(s.unitId) && s.defaultBuildingId > 0) {
+      const zh = production.buildingZhById[s.defaultBuildingId];
+      if (zh) buildingByUnit.set(s.unitId, zh);
     }
   }
 
   return (
-    <section className="fm-roster-section" aria-labelledby={headingId} data-testid="fm-lineup-card">
+    <section className="fm-roster-section ds-stack-lg" aria-labelledby={headingId} data-testid="fm-lineup-card">
       <div className="fm-roster-head">
-        <h2 id={headingId} className="fm-lineup-title" tabIndex={-1} data-testid="fm-lineup-title">
-          {displayTitle}
-        </h2>
-        {canSwitchLineup && (
-          <button
-            ref={altTriggerRef}
-            id="fm-alt-trigger"
-            type="button"
-            className="fm-alt-trigger"
-            data-testid="fm-alt-trigger"
-            aria-haspopup="dialog"
-            disabled={disabled}
-            onClick={onOpenAltModal}
-          >
-            <Icon name="arrow-left-right" />
-            <span className="nw">换搭配</span>
+        <h2 id={headingId} className="fm-lineup-title" tabIndex={-1} data-testid="fm-lineup-title">{displayTitle}</h2>
+        {!route.candidate && lineupOptions.length >= 2 && (
+          <button ref={altTriggerRef} id="fm-alt-trigger" type="button" className="fm-alt-trigger" data-testid="fm-alt-trigger" aria-haspopup="dialog" disabled={disabled} onClick={onOpenAltModal}>
+            <Icon name="arrow-left-right" /><span className="nw">换搭配</span>
           </button>
         )}
       </div>
 
       {route.candidate ? (
-        <div className="fm-candidate-bar" data-testid="fm-candidate-bar">
-          <span className="fm-pill fm-pill-candidate" data-testid="fm-candidate-badge">
-            候选路线
-          </span>
-          <button
-            type="button"
-            className="fm-candidate-link"
-            data-testid="fm-back-to-formal-route"
-            onClick={onBackToFormal}
-          >
-            <span>返回正式路线</span>
-            <Icon name="chevron-right" />
+        <div className="fm-candidate-bar ds-row-wrap" data-testid="fm-candidate-bar">
+          <span className="fm-pill ds-pill fm-pill-candidate" data-testid="fm-candidate-badge">候选路线</span>
+          <button type="button" className="fm-candidate-link" data-testid="fm-back-to-formal-route" onClick={onBackToFormal}>
+            <span>返回正式路线</span><Icon name="chevron-right" />
           </button>
         </div>
       ) : candidateRoutes.length > 0 ? (
-        <div className="fm-candidate-bar" data-testid="fm-candidate-bar">
+        <div className="fm-candidate-bar ds-row-wrap" data-testid="fm-candidate-bar">
           {candidateRoutes.map((cand) => (
-            <button
-              key={cand.id}
-              type="button"
-              className="fm-candidate-link"
-              data-testid={`fm-open-candidate-${cand.id}`}
-              onClick={() => onOpenCandidate(cand.id)}
-            >
-              <span>候选路线</span>
-              <Icon name="chevron-right" />
+            <button key={cand.id} type="button" className="fm-candidate-link" data-testid={`fm-open-candidate-${cand.id}`} onClick={() => onOpenCandidate(cand.id)}>
+              <span>候选路线</span><Icon name="chevron-right" />
             </button>
           ))}
         </div>
       ) : null}
 
       <div className="fm-roster-list" data-testid="fm-roster-list">
-        {view.activeUnits.map((unitLink) => {
-          const unit = catalog.core.unitById[unitLink.id];
-          const domId = formationEntityDomId(route.id, unitLink);
-          const qty = qtyByUnit.get(unitLink.id);
-          const buildingZh = buildingByUnit.get(unitLink.id);
+        {view.activeUnits.map((uLink) => {
+          const unit = catalog.core.unitById[uLink.id];
+          const domId = formationEntityDomId(route.id, uLink);
+          const qty = qtyByUnit.get(uLink.id);
+          const buildingZh = buildingByUnit.get(uLink.id);
           return (
-            <div className="fm-roster-row" key={unitLink.id} data-testid={`fm-roster-row-${unitLink.id}`}>
+            <div className="fm-roster-row" key={uLink.id} data-testid={`fm-roster-row-${uLink.id}`}>
               {unit && <UnitIcon u={unit} big />}
               <div className="fm-roster-who">
-                <Link
-                  id={domId}
-                  className="fm-roster-unit-link"
-                  to={unitLink.href}
-                  onClick={(event) => onEntityClick(event, civ, route.id, unitLink, unitLink.href, domId)}
-                >
-                  {unitLink.zh}
-                </Link>
+                <Link id={domId} className="fm-roster-unit-link" to={uLink.href} onClick={(e) => onEntityClick(e, civ, route.id, uLink, uLink.href, domId)}>{uLink.zh}</Link>
                 {buildingZh && <span className="fm-roster-building">{buildingZh}</span>}
               </div>
-              <div className="fm-roster-qty" data-testid={`fm-roster-qty-${unitLink.id}`}>
-                {qty !== undefined ? (
-                  <span className="num nw">
-                    <b>{qty}</b> 名
-                  </span>
-                ) : (
-                  <b className="num nw">—</b>
-                )}
+              <div className="fm-roster-qty" data-testid={`fm-roster-qty-${uLink.id}`}>
+                {qty !== undefined ? <span className="num nw"><b>{qty}</b> 名</span> : <b className="num nw">—</b>}
               </div>
             </div>
           );

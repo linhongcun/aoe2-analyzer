@@ -1,49 +1,76 @@
 import { Link } from 'react-router-dom';
-import type {
-  FormationBatchProjection,
-  FormationEntityLink,
-  FormationRouteView,
-} from '../../../domain/civFormations';
-import { formatShareTenths } from '../../../domain/formationBatchAlloc';
-import { Icon } from '../../../shared/ui/Icon';
 import { DATA_PATCH } from '../../../data/sources';
-import { fmtVal } from '../logic/formationQueryParams';
+import type { FormationBatchProjection, FormationEntityLink, FormationRouteView } from '../../../domain/civFormations';
+import { formatShareTenths } from '../../../domain/formationBatchAlloc';
+import { Icon, type IconName } from '../../../shared/ui/Icon';
 import type { BatchFormationActionsDescription } from '../logic/formationActions';
+import { fmtVal } from '../logic/formationQueryParams';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
 import type { RememberEntityFn } from './FormationLineupCard';
 
 const AGE_FULL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
-const COST_SHORT: Record<string, string> = { Food: '食', Wood: '木', Gold: '金', Stone: '石' };
-
-function compactCostParts(cost: Partial<Record<'Food' | 'Wood' | 'Gold' | 'Stone', number>> | null | undefined): string[] {
-  if (!cost) return [];
-  const order = ['Food', 'Wood', 'Gold', 'Stone'] as const;
-  return order
-    .filter((key) => (cost[key] ?? 0) > 0)
-    .map((key) => `${fmtVal(cost[key]!)} ${COST_SHORT[key]}`);
-}
+const COST_ORDER = [['Food', '食'], ['Wood', '木'], ['Gold', '金'], ['Stone', '石']] as const;
 
 function CompactCost({ cost, emptyText = '无需另付' }: { readonly cost: Partial<Record<'Food' | 'Wood' | 'Gold' | 'Stone', number>> | null | undefined; readonly emptyText?: string }) {
-  const parts = compactCostParts(cost);
+  const parts = cost ? COST_ORDER.filter(([k]) => (cost[k] ?? 0) > 0).map(([k, zh]) => `${fmtVal(cost[k]!)} ${zh}`) : [];
   if (!parts.length) return <span className="num nw">{emptyText}</span>;
   return (
     <span className="fm-cost-inline">
-      {parts.map((part, index) => (
-        <span key={part}>
-          <span className="num nw">{part}</span>
-          {index < parts.length - 1 ? ' ' : ''}
-        </span>
-      ))}
+      {parts.map((part, i) => <span key={part}><span className="num nw">{part}</span>{i < parts.length - 1 ? ' ' : ''}</span>)}
     </span>
   );
 }
 
 function entityForPrereq(prereq: { readonly id: number; readonly techId: number; readonly label: string; readonly href: string }): FormationEntityLink {
-  const unitMatch = prereq.href.match(/^\/unit\/(\d+)/);
-  const techMatch = prereq.href.match(/^\/tech\/(\d+)/);
-  if (unitMatch) return { id: Number(unitMatch[1]), kind: 'unit', zh: prereq.label, href: prereq.href };
-  if (techMatch) return { id: Number(techMatch[1]), kind: 'tech', zh: prereq.label, href: prereq.href };
-  return { id: prereq.techId, kind: 'tech', zh: prereq.label, href: prereq.href };
+  const u = prereq.href.match(/^\/unit\/(\d+)/);
+  if (u) return { id: Number(u[1]), kind: 'unit', zh: prereq.label, href: prereq.href };
+  const t = prereq.href.match(/^\/tech\/(\d+)/);
+  return { id: t ? Number(t[1]) : prereq.techId, kind: 'tech', zh: prereq.label, href: prereq.href };
+}
+
+function ToolLinkButton({
+  id,
+  testId,
+  icon,
+  label,
+  href,
+  disabled,
+  blockedReason,
+  onNavigate,
+}: {
+  id: string;
+  testId: string;
+  icon: IconName;
+  label: string;
+  href?: string;
+  disabled: boolean;
+  blockedReason: string | null;
+  onNavigate: (href: string, domId: string) => void;
+}) {
+  if (!disabled && href) {
+    return (
+      <Link
+        id={id}
+        className="fm-tool-btn"
+        data-testid={testId}
+        to={href}
+        onClick={(e) => {
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          onNavigate(href, id);
+        }}
+      >
+        <Icon name={icon} className="ic fm-tool-ico" />
+        <span className="nw">{label}</span>
+      </Link>
+    );
+  }
+  return (
+    <button type="button" id={id} className="fm-tool-btn" data-testid={testId} disabled title={blockedReason ?? undefined}>
+      <Icon name={icon} className="ic fm-tool-ico" />
+      <span className="nw">{label}</span>
+    </button>
+  );
 }
 
 interface FormationDetailsDrawerProps {
@@ -78,86 +105,41 @@ export function FormationDetailsDrawer({
 
   const missingUnlockByUnit = new Map<number, string[]>();
   if (evaluation.pricingStatus === 'unlock-required') {
-    for (const unlock of evaluation.missingUnlocks) {
-      for (const uid of unlock.affectedUnitIds) {
-        const list = missingUnlockByUnit.get(uid) ?? [];
-        list.push(unlock.zh);
-        missingUnlockByUnit.set(uid, list);
-      }
+    for (const u of evaluation.missingUnlocks) {
+      for (const uid of u.affectedUnitIds) missingUnlockByUnit.set(uid, [...(missingUnlockByUnit.get(uid) ?? []), u.zh]);
     }
   }
-  const freeUnlockNames = evaluation.freeUnlocks.map((u) => `${u.zh}（免费）`);
-  const activePaidNames = evaluation.requiredUnlocks.filter((u) => u.selected).map((u) => u.zh);
-  const activeCostNames = evaluation.costTechOptions.filter((t) => t.selected).map((t) => t.zh);
-  const appliedTechSummary = [...freeUnlockNames, ...activePaidNames, ...activeCostNames];
+  const appliedTechSummary = [
+    ...evaluation.freeUnlocks.map((u) => `${u.zh}（免费）`),
+    ...evaluation.requiredUnlocks.filter((u) => u.selected).map((u) => u.zh),
+    ...evaluation.costTechOptions.filter((t) => t.selected).map((t) => t.zh),
+  ];
 
-  const relatedTechLinks: FormationEntityLink[] = [];
   const seenRelated = new Set<string>();
-  for (const tech of view.presetUniqueTechs) {
-    const key = `tech-${tech.techId}`;
-    if (!seenRelated.has(key)) {
-      seenRelated.add(key);
-      relatedTechLinks.push({ id: tech.techId, kind: 'tech', zh: tech.label, href: tech.href });
-    }
-  }
-  for (const entity of view.supportEntities) {
-    if (entity.kind !== 'tech') continue;
-    const key = `${entity.kind}-${entity.id}`;
-    if (!seenRelated.has(key)) {
-      seenRelated.add(key);
-      relatedTechLinks.push(entity);
-    }
-  }
+  const relatedTechLinks: FormationEntityLink[] = [
+    ...view.presetUniqueTechs.map((t): FormationEntityLink => ({ id: t.techId, kind: 'tech', zh: t.label, href: t.href })),
+    ...view.supportEntities.filter((e) => e.kind === 'tech'),
+  ].filter((t) => {
+    const k = `${t.kind}-${t.id}`;
+    if (seenRelated.has(k)) return false;
+    seenRelated.add(k);
+    return true;
+  });
 
   const otherGoldSlots = goldTiers && !goldTiers.isCandidateView ? goldTiers.availableSlots.filter((s) => !s.active) : [];
+  const techTreeHref = `/civ/${encodeURIComponent(civ)}#techtree`;
 
   return (
     <>
-      <div className="fm-card-footer" data-testid="fm-card-footer">
-        <button
-          type="button"
-          id={toggleId}
-          className="fm-details-toggle"
-          data-testid="fm-details-toggle"
-          aria-expanded={detailsOpen}
-          aria-controls={bodyId}
-          onClick={() => onDetailsOpenChange(!detailsOpen)}
-        >
+      <div className="fm-card-footer ds-row-wrap-between" data-testid="fm-card-footer">
+        <button type="button" id={toggleId} className="fm-details-toggle" data-testid="fm-details-toggle" aria-expanded={detailsOpen} aria-controls={bodyId} onClick={() => onDetailsOpenChange(!detailsOpen)}>
           <Icon name="book-open" className="ic fm-details-book-ico" />
           <span>配兵依据与费用明细</span>
           <Icon name="chevron-down" className="ic fm-details-chevron" />
         </button>
 
-        <div className="fm-tool-actions" data-testid="fm-tool-actions">
-          {!toolsDisabled && actions.duelHref ? (
-            <Link
-              id="fm-duel"
-              className="fm-tool-btn"
-              data-testid="fm-action-duel"
-              to={actions.duelHref}
-              onClick={(event) => {
-                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                onNavigateTool(actions.duelHref!, 'fm-duel');
-              }}
-            >
-              <Icon name="swords" className="ic fm-tool-ico" />
-              <span className="nw">{actions.duelLabel}</span>
-            </Link>
-          ) : (
-            <button
-              type="button"
-              id="fm-duel"
-              className="fm-tool-btn"
-              data-testid="fm-action-duel"
-              disabled
-              title={actions.duelBlockedReason ?? undefined}
-            >
-              <Icon name="swords" className="ic fm-tool-ico" />
-              <span className="nw">{actions.duelLabel}</span>
-            </button>
-          )}
-
+        <div className="fm-tool-actions ds-row-wrap" data-testid="fm-tool-actions">
+          <ToolLinkButton id="fm-duel" testId="fm-action-duel" icon="swords" label={actions.duelLabel} href={actions.duelHref} disabled={toolsDisabled} blockedReason={actions.duelBlockedReason} onNavigate={onNavigateTool} />
           <button
             type="button"
             id="fm-production-confirm"
@@ -171,40 +153,12 @@ export function FormationDetailsDrawer({
             <Icon name="factory" className="ic fm-tool-ico" />
             <span className="nw">{actions.queueError ? '重新确认生产建筑' : '持续生产'}</span>
           </button>
-
-          {!toolsDisabled && actions.trainTotalHref ? (
-            <Link
-              id="fm-train-total"
-              className="fm-tool-btn"
-              data-testid="fm-action-train-total"
-              to={actions.trainTotalHref}
-              onClick={(event) => {
-                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                onNavigateTool(actions.trainTotalHref!, 'fm-train-total');
-              }}
-            >
-              <Icon name="calculator" className="ic fm-tool-ico" />
-              <span className="nw">核对训练总价</span>
-            </Link>
-          ) : (
-            <button
-              type="button"
-              id="fm-train-total"
-              className="fm-tool-btn"
-              data-testid="fm-action-train-total"
-              disabled
-              title={actions.trainTotalBlockedReason ?? undefined}
-            >
-              <Icon name="calculator" className="ic fm-tool-ico" />
-              <span className="nw">核对训练总价</span>
-            </button>
-          )}
+          <ToolLinkButton id="fm-train-total" testId="fm-action-train-total" icon="calculator" label="核对训练总价" href={actions.trainTotalHref} disabled={toolsDisabled} blockedReason={actions.trainTotalBlockedReason} onNavigate={onNavigateTool} />
         </div>
       </div>
 
       <section id={bodyId} className="fm-details-body" hidden={!detailsOpen} data-testid="fm-details-body" aria-label="配兵依据与费用明细">
-        <div className="fm-details-col">
+        <div className="fm-details-col ds-stack-lg ds-min-0">
           <div className="fm-details-block">
             <h3>选用时机与转线</h3>
             {route.title !== displayTitle && <p className="fm-details-route-fullname">{route.title}</p>}
@@ -216,41 +170,20 @@ export function FormationDetailsDrawer({
           <div className="fm-details-block" data-testid="formation-readiness">
             <h3>训练点与研究</h3>
             {readiness.unavailableReason ? (
-              <p className="fm-details-warn" role="alert">
-                {readiness.unavailableReason}
-              </p>
+              <p className="fm-details-warn" role="alert">{readiness.unavailableReason}</p>
             ) : (
               <>
-                <ul className="fm-queue-list" data-testid="formation-training-queues">
-                  {readiness.queues.map((queue) => {
-                    const unitDomId = formationEntityDomId(route.id, queue.unit, 'queue');
-                    const buildingDomId = formationEntityDomId(route.id, queue.building, 'queue');
-                    const missingUnlocks = missingUnlockByUnit.get(queue.unitId) ?? [];
+                <ul className="fm-queue-list ds-stack-sm ds-list-reset" data-testid="formation-training-queues">
+                  {readiness.queues.map((q) => {
+                    const uId = formationEntityDomId(route.id, q.unit, 'queue');
+                    const bId = formationEntityDomId(route.id, q.building, 'queue');
                     return (
-                      <li className="fm-queue-item" key={`${queue.unitId}-${queue.buildingId}`}>
-                        <Link
-                          id={unitDomId}
-                          className="fm-entity-link"
-                          to={queue.unit.href}
-                          onClick={(event) => onEntityClick(event, civ, route.id, queue.unit, queue.unit.href, unitDomId)}
-                        >
-                          {queue.unitZh}
-                        </Link>
-                        <span className="fm-queue-arrow" aria-hidden="true">
-                          <Icon name="arrow-right" />
-                        </span>
-                        <Link
-                          id={buildingDomId}
-                          className="fm-entity-link"
-                          to={queue.building.href}
-                          onClick={(event) => onEntityClick(event, civ, route.id, queue.building, queue.building.href, buildingDomId)}
-                        >
-                          {queue.buildingZh}
-                        </Link>
-                        {missingUnlocks.map((zh) => (
-                          <span key={zh} className="fm-queue-tag" data-testid={`fm-queue-unlock-${queue.unitId}`}>
-                            需先研究{zh}
-                          </span>
+                      <li className="fm-queue-item ds-row-wrap" key={`${q.unitId}-${q.buildingId}`}>
+                        <Link id={uId} className="fm-entity-link" to={q.unit.href} onClick={(e) => onEntityClick(e, civ, route.id, q.unit, q.unit.href, uId)}>{q.unitZh}</Link>
+                        <span className="fm-queue-arrow" aria-hidden="true"><Icon name="arrow-right" /></span>
+                        <Link id={bId} className="fm-entity-link" to={q.building.href} onClick={(e) => onEntityClick(e, civ, route.id, q.building, q.building.href, bId)}>{q.buildingZh}</Link>
+                        {(missingUnlockByUnit.get(q.unitId) ?? []).map((zh) => (
+                          <span key={zh} className="fm-queue-tag ds-pill" data-testid={`fm-queue-unlock-${q.unitId}`}>需先研究{zh}</span>
                         ))}
                       </li>
                     );
@@ -260,20 +193,13 @@ export function FormationDetailsDrawer({
                 {readiness.prerequisites.length > 0 && (
                   <p className="fm-prereq-line" data-testid="formation-prerequisites">
                     <strong className="fm-inline-heading">升级前置</strong>
-                    {readiness.prerequisites.map((prereq) => {
-                      const entity = entityForPrereq(prereq);
+                    {readiness.prerequisites.map((p) => {
+                      const entity = entityForPrereq(p);
                       const domId = formationEntityDomId(route.id, entity, 'prereq');
                       return (
-                        <span key={prereq.key} className="fm-inline-link-item">
-                          <Link
-                            id={domId}
-                            className="fm-entity-link"
-                            to={prereq.href}
-                            onClick={(event) => onEntityClick(event, civ, route.id, entity, prereq.href, domId)}
-                          >
-                            {prereq.label}
-                          </Link>
-                          {prereq.free && <em className="fm-free-tag">（免费）</em>}
+                        <span key={p.key} className="fm-inline-link-item">
+                          <Link id={domId} className="fm-entity-link" to={p.href} onClick={(e) => onEntityClick(e, civ, route.id, entity, p.href, domId)}>{p.label}</Link>
+                          {p.free && <em className="fm-free-tag">（免费）</em>}
                         </span>
                       );
                     })}
@@ -283,91 +209,52 @@ export function FormationDetailsDrawer({
                 {relatedTechLinks.length > 0 && (
                   <p className="fm-prereq-line" data-testid="formation-unique-techs">
                     <strong className="fm-inline-heading">相关科技</strong>
-                    {relatedTechLinks.map((tech) => {
-                      const domId = `fm-unique-tech-${tech.id}`;
+                    {relatedTechLinks.map((t) => {
+                      const domId = `fm-unique-tech-${t.id}`;
                       return (
-                        <Link
-                          key={tech.id}
-                          id={domId}
-                          className="fm-entity-link fm-inline-link-item"
-                          to={tech.href}
-                          onClick={(event) => onEntityClick(event, civ, route.id, tech, tech.href, domId)}
-                        >
-                          {tech.zh}
-                        </Link>
+                        <Link key={t.id} id={domId} className="fm-entity-link fm-inline-link-item" to={t.href} onClick={(e) => onEntityClick(e, civ, route.id, t, t.href, domId)}>{t.zh}</Link>
                       );
                     })}
                   </p>
                 )}
 
-                <div className="fm-summary-box" data-testid="formation-cost-notes">
+                <div className="fm-summary-box ds-stack-sm" data-testid="formation-cost-notes">
                   {readiness.upgradeFromZeroCost && (
-                    <div className="fm-summary-row">
-                      <span>另付研究费</span>
-                      <span data-testid="formation-upgrade-cost">
-                        <CompactCost cost={readiness.upgradeFromZeroCost} />
-                      </span>
-                    </div>
+                    <div className="fm-summary-row"><span>另付研究费</span><span data-testid="formation-upgrade-cost"><CompactCost cost={readiness.upgradeFromZeroCost} /></span></div>
                   )}
                   {readiness.continuation && (
                     <div className="fm-summary-row" data-testid="formation-upgrade-continuation">
                       <span>沿用{readiness.continuation.priorLabels.join('、')}后还需约</span>
-                      <span>
-                        <CompactCost cost={readiness.continuation.remainingCost} />
-                      </span>
+                      <span><CompactCost cost={readiness.continuation.remainingCost} /></span>
                     </div>
                   )}
-                  <div className="fm-summary-row">
-                    <span>满产每分钟消耗</span>
-                    <span data-testid="formation-sustain-cost">
-                      <CompactCost cost={readiness.sustainPerMinute} />
-                    </span>
-                  </div>
+                  <div className="fm-summary-row"><span>满产每分钟消耗</span><span data-testid="formation-sustain-cost"><CompactCost cost={readiness.sustainPerMinute} /></span></div>
                 </div>
               </>
             )}
           </div>
         </div>
 
-        <div className="fm-details-col">
+        <div className="fm-details-col ds-stack-lg ds-min-0">
           <div className="fm-details-block" data-testid="fm-unit-price-breakdown">
             <h3>单价与配比</h3>
-            <div className="fm-breakdown-list">
+            <div className="fm-breakdown-list ds-stack-md">
               {(evaluation.rows ?? []).map((row) => (
-                <div key={row.unitId} className="fm-breakdown-item" data-testid={`fm-breakdown-row-${row.unitId}`}>
+                <div key={row.unitId} className="fm-breakdown-item ds-stack-sm" data-testid={`fm-breakdown-row-${row.unitId}`}>
                   <div className="fm-breakdown-head">
-                    <strong className="fm-breakdown-name">
-                      {row.unitZh} · <span className="num nw">{formatShareTenths(row.shareTenths)}</span>
-                    </strong>
+                    <strong className="fm-breakdown-name">{row.unitZh} · <span className="num nw">{formatShareTenths(row.shareTenths)}</span></strong>
                     <span className="fm-breakdown-unit-cost">
                       {row.unitBatchCost ? (
-                        row.trainCount > 1 ? (
-                          <>
-                            <span className="num nw">每批 {row.trainCount} 名</span> <CompactCost cost={row.unitBatchCost} emptyText="0" />
-                          </>
-                        ) : (
-                          <>
-                            <span className="nw">每名</span> <CompactCost cost={row.unitBatchCost} emptyText="0" />
-                          </>
-                        )
-                      ) : evaluation.pricingStatus === 'unlock-required' ? (
-                        <span className="nw">待确认解锁</span>
+                        <><span className={row.trainCount > 1 ? 'num nw' : 'nw'}>{row.trainCount > 1 ? `每批 ${row.trainCount} 名` : '每名'}</span> <CompactCost cost={row.unitBatchCost} emptyText="0" /></>
                       ) : (
-                        <span className="nw">估算</span>
+                        <span className="nw">{evaluation.pricingStatus === 'unlock-required' ? '待确认解锁' : '估算'}</span>
                       )}
                     </span>
                   </div>
                   {row.trainCount > 1 && (
                     <div className="fm-batch-subbox" data-testid={`fm-batch-subbox-${row.unitId}`}>
-                      <p>
-                        实付 <span className="num nw">{row.billedBatches} 批</span>，产出 <span className="num nw">{row.deliveredQty} 名</span>，留余{' '}
-                        <span className="num nw">{row.surplusQty} 名</span>。
-                      </p>
-                      {row.subtotal && (
-                        <p>
-                          <CompactCost cost={row.subtotal} emptyText="0" />
-                        </p>
-                      )}
+                      <p>实付 <span className="num nw">{row.billedBatches} 批</span>，产出 <span className="num nw">{row.deliveredQty} 名</span>，留余 <span className="num nw">{row.surplusQty} 名</span>。</p>
+                      {row.subtotal && <p><CompactCost cost={row.subtotal} emptyText="0" /></p>}
                     </div>
                   )}
                 </div>
@@ -378,23 +265,20 @@ export function FormationDetailsDrawer({
           {otherGoldSlots.length > 0 && (
             <div className="fm-details-block" data-testid="fm-gold-delta-list">
               <h3>其他档位用金差额</h3>
-              <div className="fm-delta-rows">
+              <div className="fm-delta-rows ds-stack-sm">
                 {otherGoldSlots.map((slot) => (
                   <div key={slot.tierId} className="fm-delta-row" data-testid={`fm-gold-delta-${slot.tierId}`}>
                     <span>{slot.label}</span>
                     <span className="fm-delta-val num nw">
-                      {slot.fallbackTotal !== null
-                        ? '兵量不足，暂不比较'
-                        : slot.goldDelta === null
-                          ? '无法精确比较'
-                          : slot.goldDelta === 0
-                            ? '用金相同'
-                            : `${slot.goldDelta > 0 ? '多用 ' : '少用 '}${fmtVal(Math.abs(slot.goldDelta))} 金`}
+                      {slot.fallbackTotal !== null ? '兵量不足，暂不比较'
+                        : slot.goldDelta === null ? '无法精确比较'
+                        : slot.goldDelta === 0 ? '用金相同'
+                        : `${slot.goldDelta > 0 ? '多用 ' : '少用 '}${fmtVal(Math.abs(slot.goldDelta))} 金`}
                     </span>
                   </div>
                 ))}
               </div>
-              <p className="fm-details-footnote">按相同兵量，与各档默认搭配比较。</p>
+              <p className="fm-details-footnote ds-muted-xs">按相同兵量，与各档默认搭配比较。</p>
             </div>
           )}
 
@@ -407,32 +291,17 @@ export function FormationDetailsDrawer({
           </div>
         </div>
 
-        <div className="fm-details-links">
+        <div className="fm-details-links ds-row-wrap">
           <Link
             id={`formation-${route.id}-techtree`}
             className="fm-ext-link"
-            to={`/civ/${encodeURIComponent(civ)}#techtree`}
-            onClick={(event) =>
-              onEntityClick(
-                event,
-                civ,
-                route.id,
-                { id: 0, kind: 'tech', zh: '科技树', href: `/civ/${encodeURIComponent(civ)}#techtree` },
-                `/civ/${encodeURIComponent(civ)}#techtree`,
-                `formation-${route.id}-techtree`,
-              )
-            }
+            to={techTreeHref}
+            onClick={(e) => onEntityClick(e, civ, route.id, { id: 0, kind: 'tech', zh: '科技树', href: techTreeHref }, techTreeHref, `formation-${route.id}-techtree`)}
           >
             查看科技树
           </Link>
-          <a className="fm-ext-link" href={guidance.strategyHref} target="_blank" rel="noreferrer">
-            <span>查看完整打法</span>
-            <Icon name="external-link" />
-          </a>
-          <a className="fm-ext-link" href={guidance.reviewHref} target="_blank" rel="noreferrer">
-            <span>反馈数据或建议有误</span>
-            <Icon name="external-link" />
-          </a>
+          <a className="fm-ext-link" href={guidance.strategyHref} target="_blank" rel="noreferrer"><span>查看完整打法</span><Icon name="external-link" /></a>
+          <a className="fm-ext-link" href={guidance.reviewHref} target="_blank" rel="noreferrer"><span>反馈数据或建议有误</span><Icon name="external-link" /></a>
         </div>
       </section>
     </>
