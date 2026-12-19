@@ -7,69 +7,37 @@
     "meta": {
       "type": "object",
       "properties": {
-        "generatedBy": {
-          "type": "string"
-        },
-        "patch": {
-          "type": "string"
-        },
-        "repo": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
-        },
-        "commit": {
-          "type": "string",
-          "pattern": "^[a-fA-F0-9]{7,40}$"
-        },
-        "sha256": {
-          "type": "string",
-          "pattern": "^[a-fA-F0-9]{64}$"
-        },
-        "labelsCommit": {
-          "type": "string",
-          "pattern": "^[a-fA-F0-9]{7,40}$"
-        },
-        "engineVerifiedInPinnedBuild": {
-          "const": false
-        }
+        "generatedBy": {"type": "string"},
+        "patch": {"type": "string"},
+        "repo": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
+        "commit": {"type": "string", "pattern": "^[a-fA-F0-9]{7,40}$"},
+        "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "labelsCommit": {"type": "string", "pattern": "^[a-fA-F0-9]{7,40}$"},
+        "engineVerifiedInPinnedBuild": {"const": false}
       },
       "required": ["generatedBy", "patch", "repo", "commit", "sha256", "labelsCommit", "engineVerifiedInPinnedBuild"],
       "additionalProperties": false
     },
     "units": {
       "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/unit"
-      },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "additionalProperties": {"$ref": "#/$defs/unit"},
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "rosterIds": {
       "type": "array",
-      "items": {
-        "type": "integer"
-      }
+      "items": {"type": "integer"}
     },
     "herdableIds": {
       "type": "array",
-      "items": {
-        "type": "integer"
-      }
+      "items": {"type": "integer"}
     },
     "specialOccupantIds": {
       "type": "array",
-      "items": {
-        "type": "integer"
-      }
+      "items": {"type": "integer"}
     },
     "relicIds": {
       "type": "array",
-      "items": {
-        "type": "integer"
-      }
+      "items": {"type": "integer"}
     },
     "buildings": {
       "type": "object",
@@ -78,67 +46,41 @@
         "properties": {
           "eraForms": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "items": {"type": "integer"},
             "minItems": 4,
             "maxItems": 4
           },
           "aliases": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            }
+            "items": {"type": "integer"}
           },
           "predecessors": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            }
+            "items": {"type": "integer"}
           },
           "produces": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            }
+            "items": {"type": "integer"}
           }
         },
         "required": ["eraForms", "aliases", "predecessors"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "techs": {
       "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/rule"
-      },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "additionalProperties": {"$ref": "#/$defs/rule"},
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "ageRules": {
       "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/rule"
-      },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "additionalProperties": {"$ref": "#/$defs/rule"},
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "conditional": {
       "type": "array",
-      "items": {
-        "$ref": "#/$defs/arrayRule"
-      }
+      "items": {"$ref": "#/$defs/arrayRule"}
     },
     "civs": {
       "type": "object",
@@ -147,146 +89,72 @@
         "properties": {
           "automatic": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/arrayRule"
-            }
+            "items": {"$ref": "#/$defs/arrayRule"}
           },
           "free": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            }
+            "items": {"type": "integer"}
           },
           "disabled": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            }
+            "items": {"type": "integer"}
           },
           "baseOverrides": {
             "type": "object",
-            "additionalProperties": {
-              "$ref": "#/$defs/override"
-            },
-            "propertyNames": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^(0|[1-9][0-9]*)$"
-            }
+            "additionalProperties": {"$ref": "#/$defs/override"},
+            "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
           },
-          "startingScoutId": {
-            "type": "integer"
-          }
+          "startingScoutId": {"type": "integer"}
         },
         "required": ["automatic", "disabled", "startingScoutId"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1
-      }
+      "propertyNames": {"type": "string", "minLength": 1}
     }
   },
-  "required": ["meta", "units", "rosterIds", "herdableIds", "specialOccupantIds", "relicIds", "buildings", "techs", "ageRules", "conditional", "civs"],
+  "required": [
+    "meta", "units", "rosterIds", "herdableIds", "specialOccupantIds", "relicIds", "buildings",
+    "techs", "ageRules", "conditional", "civs"
+  ],
   "additionalProperties": false,
   "$defs": {
     "unit": {
       "type": "object",
       "properties": {
-        "id": {
-          "type": "integer"
-        },
-        "class": {
-          "type": "integer"
-        },
-        "type": {
-          "type": "integer"
-        },
-        "en": {
-          "type": "string"
-        },
-        "zh": {
-          "type": "string"
-        },
-        "attack": {
-          "type": "number"
-        },
-        "meleeAttack": {
-          "type": "number"
-        },
-        "reload": {
-          "type": "number"
-        },
-        "firepower": {
-          "type": "number"
-        },
-        "total": {
-          "type": "number"
-        },
-        "max": {
-          "type": "number"
-        },
-        "secondaryAttack": {
-          "type": "number"
-        },
-        "maxCharge": {
-          "type": "number"
-        },
-        "rechargeRate": {
-          "type": "number"
-        },
-        "food": {
-          "type": "number"
-        },
-        "capacity": {
-          "type": "integer"
-        },
-        "projectile": {
-          "type": "integer"
-        },
-        "secondaryProjectile": {
-          "type": "integer"
-        },
-        "garrisonType": {
-          "type": "integer"
-        },
-        "sizeClass": {
-          "type": "integer"
-        },
-        "trait": {
-          "type": "integer"
-        },
-        "combatAbility": {
-          "type": "integer"
-        },
-        "chargeType": {
-          "type": "integer"
-        },
-        "chargeEvent": {
-          "type": "integer"
-        },
-        "chargeProjectile": {
-          "type": "integer"
-        },
-        "specialAbility": {
-          "type": "integer"
-        },
+        "id": {"type": "integer"},
+        "class": {"type": "integer"},
+        "type": {"type": "integer"},
+        "en": {"type": "string"},
+        "zh": {"type": "string"},
+        "attack": {"type": "number"},
+        "meleeAttack": {"type": "number"},
+        "reload": {"type": "number"},
+        "firepower": {"type": "number"},
+        "total": {"type": "number"},
+        "max": {"type": "number"},
+        "secondaryAttack": {"type": "number"},
+        "maxCharge": {"type": "number"},
+        "rechargeRate": {"type": "number"},
+        "food": {"type": "number"},
+        "capacity": {"type": "integer"},
+        "projectile": {"type": "integer"},
+        "secondaryProjectile": {"type": "integer"},
+        "garrisonType": {"type": "integer"},
+        "sizeClass": {"type": "integer"},
+        "trait": {"type": "integer"},
+        "combatAbility": {"type": "integer"},
+        "chargeType": {"type": "integer"},
+        "chargeEvent": {"type": "integer"},
+        "chargeProjectile": {"type": "integer"},
+        "specialAbility": {"type": "integer"},
         "catalog": {
           "type": "object",
           "properties": {
-            "age": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 4
-            },
-            "pic": {
-              "$ref": "common.defs.json#/$defs/picture"
-            },
+            "age": {"type": "integer", "minimum": 1, "maximum": 4},
+            "pic": {"$ref": "common.defs.json#/$defs/picture"},
             "civs": {
               "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "items": {"type": "string"}
             }
           },
           "required": ["age", "pic", "civs"],
@@ -297,12 +165,8 @@
           "items": {
             "type": "object",
             "properties": {
-              "classId": {
-                "type": "integer"
-              },
-              "unitId": {
-                "type": "integer"
-              }
+              "classId": {"type": "integer"},
+              "unitId": {"type": "integer"}
             },
             "required": ["classId", "unitId"],
             "additionalProperties": false
@@ -313,18 +177,10 @@
           "items": {
             "type": "object",
             "properties": {
-              "action": {
-                "type": "integer"
-              },
-              "classId": {
-                "type": "integer"
-              },
-              "unitId": {
-                "type": "integer"
-              },
-              "value": {
-                "type": "number"
-              }
+              "action": {"type": "integer"},
+              "classId": {"type": "integer"},
+              "unitId": {"type": "integer"},
+              "value": {"type": "number"}
             },
             "required": ["action", "classId", "unitId", "value"],
             "additionalProperties": false
@@ -335,12 +191,8 @@
           "items": {
             "type": "object",
             "properties": {
-              "unitId": {
-                "type": "integer"
-              },
-              "time": {
-                "type": "number"
-              }
+              "unitId": {"type": "integer"},
+              "time": {"type": "number"}
             },
             "required": ["unitId", "time"],
             "additionalProperties": false
@@ -353,33 +205,19 @@
     "effect": {
       "type": "object",
       "properties": {
-        "unit": {
-          "type": "integer"
-        },
+        "unit": {"type": "integer"},
         "stat": {
           "type": "string",
           "enum": [
-            "attack",
-            "reload",
-            "capacity",
-            "firepower",
-            "total",
-            "max",
-            "projectile",
-            "secondaryProjectile",
-            "garrisonType",
-            "sizeClass",
-            "trait",
-            "combatAbility"
+            "attack", "reload", "capacity", "firepower", "total", "max", "projectile",
+            "secondaryProjectile", "garrisonType", "sizeClass", "trait", "combatAbility"
           ]
         },
         "op": {
           "type": "string",
           "enum": ["set", "add", "mul"]
         },
-        "value": {
-          "type": "number"
-        }
+        "value": {"type": "number"}
       },
       "required": ["unit", "stat", "op", "value"],
       "additionalProperties": false
@@ -387,38 +225,24 @@
     "rule": {
       "type": "object",
       "properties": {
-        "id": {
-          "type": "integer"
-        },
+        "id": {"type": "integer"},
         "requires": {
           "type": "array",
-          "items": {
-            "type": "integer"
-          }
+          "items": {"type": "integer"}
         },
-        "count": {
-          "type": "integer"
-        },
+        "count": {"type": "integer"},
         "effects": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/effect"
-          }
+          "items": {"$ref": "#/$defs/effect"}
         },
         "trainingLocations": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "unit": {
-                "type": "integer"
-              },
-              "slot": {
-                "type": "integer"
-              },
-              "location": {
-                "type": "integer"
-              }
+              "unit": {"type": "integer"},
+              "slot": {"type": "integer"},
+              "location": {"type": "integer"}
             },
             "required": ["unit", "slot", "location"],
             "additionalProperties": false
@@ -430,90 +254,48 @@
     },
     "arrayRule": {
       "allOf": [
-        { "$ref": "#/$defs/rule" },
-        { "type": "object", "properties": { "id": { "type": "integer" } }, "required": ["id"] }
+        {"$ref": "#/$defs/rule"},
+        {
+          "type": "object",
+          "properties": {
+            "id": {"type": "integer"}
+          },
+          "required": ["id"]
+        }
       ]
     },
     "override": {
       "type": "object",
       "properties": {
-        "attack": {
-          "type": "number"
-        },
-        "reload": {
-          "type": "number"
-        },
-        "capacity": {
-          "type": "integer"
-        },
-        "firepower": {
-          "type": "number"
-        },
-        "total": {
-          "type": "number"
-        },
-        "max": {
-          "type": "number"
-        },
-        "projectile": {
-          "type": "integer"
-        },
-        "secondaryProjectile": {
-          "type": "integer"
-        },
-        "garrisonType": {
-          "type": "integer"
-        },
-        "sizeClass": {
-          "type": "integer"
-        },
-        "trait": {
-          "type": "integer"
-        },
-        "combatAbility": {
-          "type": "integer"
-        },
-        "meleeAttack": {
-          "type": "number"
-        },
-        "secondaryAttack": {
-          "type": "number"
-        },
-        "chargeType": {
-          "type": "integer"
-        },
-        "chargeEvent": {
-          "type": "integer"
-        },
-        "chargeProjectile": {
-          "type": "integer"
-        },
-        "maxCharge": {
-          "type": "number"
-        },
-        "rechargeRate": {
-          "type": "number"
-        },
-        "specialAbility": {
-          "type": "integer"
-        },
-        "food": {
-          "type": "number"
-        },
-        "resourceCapacity": {
-          "type": "number"
-        },
+        "attack": {"type": "number"},
+        "reload": {"type": "number"},
+        "capacity": {"type": "integer"},
+        "firepower": {"type": "number"},
+        "total": {"type": "number"},
+        "max": {"type": "number"},
+        "projectile": {"type": "integer"},
+        "secondaryProjectile": {"type": "integer"},
+        "garrisonType": {"type": "integer"},
+        "sizeClass": {"type": "integer"},
+        "trait": {"type": "integer"},
+        "combatAbility": {"type": "integer"},
+        "meleeAttack": {"type": "number"},
+        "secondaryAttack": {"type": "number"},
+        "chargeType": {"type": "integer"},
+        "chargeEvent": {"type": "integer"},
+        "chargeProjectile": {"type": "integer"},
+        "maxCharge": {"type": "number"},
+        "rechargeRate": {"type": "number"},
+        "specialAbility": {"type": "integer"},
+        "food": {"type": "number"},
+        "resourceCapacity": {"type": "number"},
         "garrisonTasks": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "classId": {
-                "type": "integer"
-              },
-              "unitId": {
-                "type": "integer"
-              }
+              "classId": {"type": "integer"},
+              "unitId": {"type": "integer"}
             },
             "required": ["classId", "unitId"],
             "additionalProperties": false
@@ -524,12 +306,8 @@
           "items": {
             "type": "object",
             "properties": {
-              "unitId": {
-                "type": "integer"
-              },
-              "time": {
-                "type": "number"
-              }
+              "unitId": {"type": "integer"},
+              "time": {"type": "number"}
             },
             "required": ["unitId", "time"],
             "additionalProperties": false

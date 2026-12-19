@@ -4,251 +4,127 @@
   "type": "array",
   "minItems": 56,
   "maxItems": 56,
-  "items": {
-    "$ref": "#/$defs/civ"
-  },
+  "items": {"$ref": "#/$defs/civ"},
   "$defs": {
-    "slug": {
-      "type": "string",
-      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-    },
-    "positiveInt": {
-      "type": "integer",
-      "minimum": 1
-    },
+    "slug": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+    "positiveInt": {"type": "integer", "minimum": 1},
     "idList": {
       "type": "array",
-      "items": {
-        "$ref": "#/$defs/positiveInt"
-      },
+      "items": {"$ref": "#/$defs/positiveInt"},
       "uniqueItems": true
     },
     "nonEmptyIdList": {
       "type": "array",
       "minItems": 1,
-      "items": {
-        "$ref": "#/$defs/positiveInt"
-      },
+      "items": {"$ref": "#/$defs/positiveInt"},
       "uniqueItems": true
     },
     "unitGroup": {
       "type": "array",
       "minItems": 1,
-      "items": {
-        "$ref": "#/$defs/positiveInt"
-      },
+      "items": {"$ref": "#/$defs/positiveInt"},
       "uniqueItems": true
     },
     "units": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "core"
-      ],
+      "required": ["core"],
       "properties": {
-        "core": {
-          "$ref": "#/$defs/idList"
-        },
+        "core": {"$ref": "#/$defs/idList"},
         "choices": {
           "type": "array",
           "minItems": 2,
-          "items": {
-            "$ref": "#/$defs/unitGroup"
-          }
+          "items": {"$ref": "#/$defs/unitGroup"}
         }
       },
       "anyOf": [
         {
           "properties": {
-            "core": {
-              "type": "array",
-              "minItems": 1
-            }
+            "core": {"type": "array", "minItems": 1}
           }
         },
         {
           "properties": {
-            "choices": {
-              "type": "array"
-            }
+            "choices": {"type": "array"}
           },
-          "required": [
-            "choices"
-          ]
+          "required": ["choices"]
         }
       ]
     },
     "route": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "title",
-        "age",
-        "units",
-        "weakness"
-      ],
+      "required": ["id", "title", "age", "units", "weakness"],
       "properties": {
-        "id": {
-          "$ref": "#/$defs/slug"
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60
-        },
+        "id": {"$ref": "#/$defs/slug"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 60},
         "age": {
-          "enum": [
-            2,
-            3,
-            4
-          ]
+          "enum": [2, 3, 4]
         },
-        "units": {
-          "$ref": "#/$defs/units"
-        },
-        "buildings": {
-          "$ref": "#/$defs/nonEmptyIdList"
-        },
-        "techs": {
-          "$ref": "#/$defs/nonEmptyIdList"
-        },
-        "weakness": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60
-        },
-        "candidate": {
-          "const": true
-        },
-        "playbook": {
-          "$ref": "#/$defs/slug"
-        },
-        "when": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 90
-        },
-        "keepOrStop": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100
-        },
-        "next": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "civNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "priorTechs": {
-          "$ref": "#/$defs/nonEmptyIdList"
-        },
-        "reviewIssue": {
-          "$ref": "#/$defs/positiveInt"
-        },
-        "goldTier": {
-          "$ref": "#/$defs/goldTier"
-        },
-        "choiceGoldTiers": {
-          "$ref": "#/$defs/choiceGoldTiers"
-        },
-        "batchRoleOverrides": {
-          "$ref": "#/$defs/batchRoleOverrides"
-        }
+        "units": {"$ref": "#/$defs/units"},
+        "buildings": {"$ref": "#/$defs/nonEmptyIdList"},
+        "techs": {"$ref": "#/$defs/nonEmptyIdList"},
+        "weakness": {"type": "string", "minLength": 1, "maxLength": 60},
+        "candidate": {"const": true},
+        "playbook": {"$ref": "#/$defs/slug"},
+        "when": {"type": "string", "minLength": 1, "maxLength": 90},
+        "keepOrStop": {"type": "string", "minLength": 1, "maxLength": 100},
+        "next": {"type": "string", "minLength": 1, "maxLength": 120},
+        "civNote": {"type": "string", "minLength": 1, "maxLength": 80},
+        "priorTechs": {"$ref": "#/$defs/nonEmptyIdList"},
+        "reviewIssue": {"$ref": "#/$defs/positiveInt"},
+        "goldTier": {"$ref": "#/$defs/goldTier"},
+        "choiceGoldTiers": {"$ref": "#/$defs/choiceGoldTiers"},
+        "batchRoleOverrides": {"$ref": "#/$defs/batchRoleOverrides"}
       }
     },
     "civ": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "civ",
-        "routes"
-      ],
+      "required": ["civ", "routes"],
       "properties": {
-        "civ": {
-          "type": "string",
-          "minLength": 1
-        },
+        "civ": {"type": "string", "minLength": 1},
         "routes": {
           "type": "array",
           "minItems": 1,
-          "items": {
-            "$ref": "#/$defs/route"
-          }
+          "items": {"$ref": "#/$defs/route"}
         },
-        "goldTierGaps": {
-          "$ref": "#/$defs/goldTierGaps"
-        }
+        "goldTierGaps": {"$ref": "#/$defs/goldTierGaps"}
       }
     },
     "goldTier": {
-      "enum": [
-        "high",
-        "balanced",
-        "low"
-      ]
+      "enum": ["high", "balanced", "low"]
     },
     "batchRole": {
-      "enum": [
-        "field",
-        "field-heavy",
-        "siege-field",
-        "siege-burst",
-        "siege-anchor-ranged",
-        "siege-anchor-push"
-      ]
+      "enum": ["field", "field-heavy", "siege-field", "siege-burst", "siege-anchor-ranged", "siege-anchor-push"]
     },
     "goldTierGap": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "kind",
-        "reason"
-      ],
+      "required": ["kind", "reason"],
       "properties": {
         "kind": {
-          "enum": [
-            "natural-gap",
-            "not-curated"
-          ]
+          "enum": ["natural-gap", "not-curated"]
         },
-        "reason": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        }
+        "reason": {"type": "string", "minLength": 1, "maxLength": 120}
       }
     },
     "goldTierGaps": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": {
-        "pattern": "^(high|balanced|low)$"
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/goldTierGap"
-      }
+      "propertyNames": {"pattern": "^(high|balanced|low)$"},
+      "additionalProperties": {"$ref": "#/$defs/goldTierGap"}
     },
     "choiceGoldTiers": {
       "type": "array",
       "minItems": 2,
-      "items": {
-        "$ref": "#/$defs/goldTier"
-      }
+      "items": {"$ref": "#/$defs/goldTier"}
     },
     "batchRoleOverrides": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": {
-        "pattern": "^[1-9][0-9]*$"
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/batchRole"
-      }
+      "propertyNames": {"pattern": "^[1-9][0-9]*$"},
+      "additionalProperties": {"$ref": "#/$defs/batchRole"}
     }
   }
 }

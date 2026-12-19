@@ -4,19 +4,12 @@
   "title": "AoE2 build-order data",
   "type": "object",
   "properties": {
-    "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-    },
+    "id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
     "name": {
       "type": "object",
       "properties": {
-        "zh": {
-          "$ref": "common.defs.json#/$defs/nonEmptyString"
-        },
-        "en": {
-          "$ref": "common.defs.json#/$defs/nonEmptyString"
-        }
+        "zh": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
+        "en": {"$ref": "common.defs.json#/$defs/nonEmptyString"}
       },
       "required": ["zh", "en"],
       "additionalProperties": false
@@ -27,13 +20,9 @@
     },
     "civs": {
       "type": "array",
-      "items": {
-        "type": "string"
-      }
+      "items": {"type": "string"}
     },
-    "map": {
-      "$ref": "common.defs.json#/$defs/nonEmptyString"
-    },
+    "map": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
     "difficulty": {
       "type": "string",
       "enum": ["beginner", "intermediate", "advanced"]
@@ -45,30 +34,19 @@
           "type": "integer",
           "enum": [2, 3, 4]
         },
-        "vils": {
-          "type": "integer",
-          "minimum": 3
-        },
-        "time": {
-          "type": "string"
-        }
+        "vils": {"type": "integer", "minimum": 3},
+        "time": {"type": "string"}
       },
       "required": ["age", "vils"],
       "additionalProperties": false
     },
-    "summary": {
-      "$ref": "common.defs.json#/$defs/nonEmptyString"
-    },
+    "summary": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
     "sources": {
       "type": "array",
       "items": {
         "oneOf": [
-          {
-            "$ref": "#/$defs/publicSource"
-          },
-          {
-            "$ref": "#/$defs/aoe2GuideProvenance"
-          }
+          {"$ref": "#/$defs/publicSource"},
+          {"$ref": "#/$defs/aoe2GuideProvenance"}
         ]
       },
       "minItems": 1
@@ -77,12 +55,8 @@
       "anyOf": [
         {
           "allOf": [
-            {
-              "$ref": "common.defs.json#/$defs/sourceText"
-            },
-            {
-              "$ref": "common.defs.json#/$defs/nonEmptyString"
-            }
+            {"$ref": "common.defs.json#/$defs/sourceText"},
+            {"$ref": "common.defs.json#/$defs/nonEmptyString"}
           ]
         },
         {
@@ -98,29 +72,23 @@
           "type": "string",
           "enum": ["draft", "reviewed"]
         },
-        "by": {
-          "type": "string"
-        },
-        "date": {
-          "type": "string",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-        },
-        "notes": {
-          "type": "string"
-        }
+        "by": {"type": "string"},
+        "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "notes": {"type": "string"}
       },
       "required": ["status"],
       "additionalProperties": false
     },
     "steps": {
       "type": "array",
-      "items": {
-        "$ref": "#/$defs/step"
-      },
+      "items": {"$ref": "#/$defs/step"},
       "minItems": 3
     }
   },
-  "required": ["id", "name", "style", "civs", "map", "difficulty", "target", "summary", "sources", "license", "review", "steps"],
+  "required": [
+    "id", "name", "style", "civs", "map", "difficulty", "target", "summary", "sources", "license",
+    "review", "steps"
+  ],
   "additionalProperties": false,
   "$defs": {
     "action": {
@@ -128,17 +96,12 @@
         {
           "type": "object",
           "properties": {
-            "type": {
-              "const": "gather"
-            },
+            "type": {"const": "gather"},
             "task": {
               "type": "string",
               "enum": ["sheep", "boar", "deer", "hunt", "berries", "farm", "fish", "wood", "gold", "stone", "build"]
             },
-            "count": {
-              "type": "integer",
-              "minimum": 1
-            },
+            "count": {"type": "integer", "minimum": 1},
             "from": {
               "type": "string",
               "enum": ["sheep", "boar", "deer", "hunt", "berries", "farm", "fish", "wood", "gold", "stone", "build"]
@@ -150,17 +113,9 @@
         {
           "type": "object",
           "properties": {
-            "type": {
-              "const": "build"
-            },
-            "building": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "count": {
-              "type": "integer",
-              "minimum": 1
-            }
+            "type": {"const": "build"},
+            "building": {"type": "integer", "minimum": 0},
+            "count": {"type": "integer", "minimum": 1}
           },
           "required": ["type", "building"],
           "additionalProperties": false
@@ -168,17 +123,9 @@
         {
           "type": "object",
           "properties": {
-            "type": {
-              "const": "train"
-            },
-            "unit": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "count": {
-              "type": "integer",
-              "minimum": 1
-            }
+            "type": {"const": "train"},
+            "unit": {"type": "integer", "minimum": 0},
+            "count": {"type": "integer", "minimum": 1}
           },
           "required": ["type", "unit"],
           "additionalProperties": false
@@ -186,13 +133,8 @@
         {
           "type": "object",
           "properties": {
-            "type": {
-              "const": "research"
-            },
-            "tech": {
-              "type": "integer",
-              "minimum": 0
-            }
+            "type": {"const": "research"},
+            "tech": {"type": "integer", "minimum": 0}
           },
           "required": ["type", "tech"],
           "additionalProperties": false
@@ -200,13 +142,8 @@
         {
           "type": "object",
           "properties": {
-            "type": {
-              "const": "upgrade"
-            },
-            "unit": {
-              "type": "integer",
-              "minimum": 0
-            }
+            "type": {"const": "upgrade"},
+            "unit": {"type": "integer", "minimum": 0}
           },
           "required": ["type", "unit"],
           "additionalProperties": false
@@ -214,9 +151,7 @@
         {
           "type": "object",
           "properties": {
-            "type": {
-              "const": "ageUp"
-            },
+            "type": {"const": "ageUp"},
             "age": {
               "type": "integer",
               "enum": [2, 3, 4]
@@ -228,17 +163,12 @@
         {
           "type": "object",
           "properties": {
-            "type": {
-              "const": "lure"
-            },
+            "type": {"const": "lure"},
             "target": {
               "type": "string",
               "enum": ["boar", "deer"]
             },
-            "count": {
-              "type": "integer",
-              "minimum": 1
-            }
+            "count": {"type": "integer", "minimum": 1}
           },
           "required": ["type", "target"],
           "additionalProperties": false
@@ -248,60 +178,33 @@
     "step": {
       "type": "object",
       "properties": {
-        "vils": {
-          "type": "integer",
-          "minimum": 3,
-          "maximum": 200
-        },
+        "vils": {"type": "integer", "minimum": 3, "maximum": 200},
         "phase": {
           "type": "string",
           "enum": ["feudal-click", "feudal", "castle-click", "castle", "imperial-click", "imperial"]
         },
         "actions": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/action"
-          }
+          "items": {"$ref": "#/$defs/action"}
         },
-        "note": {
-          "type": "string"
-        },
+        "note": {"type": "string"},
         "split": {
           "type": "object",
           "properties": {
-            "food": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "wood": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "gold": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "stone": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "build": {
-              "type": "integer",
-              "minimum": 0
-            }
+            "food": {"type": "integer", "minimum": 0},
+            "wood": {"type": "integer", "minimum": 0},
+            "gold": {"type": "integer", "minimum": 0},
+            "stone": {"type": "integer", "minimum": 0},
+            "build": {"type": "integer", "minimum": 0}
           },
           "required": ["food", "wood", "gold", "stone"],
           "additionalProperties": false
         },
         "houseText": {
           "type": "array",
-          "items": {
-            "$ref": "common.defs.json#/$defs/nonEmptyString"
-          }
+          "items": {"$ref": "common.defs.json#/$defs/nonEmptyString"}
         },
-        "siteAdded": {
-          "type": "boolean"
-        }
+        "siteAdded": {"type": "boolean"}
       },
       "required": ["vils", "actions"],
       "additionalProperties": false
@@ -311,37 +214,20 @@
       "properties": {
         "title": {
           "allOf": [
-            {
-              "$ref": "common.defs.json#/$defs/sourceText"
-            },
-            {
-              "$ref": "common.defs.json#/$defs/nonEmptyString"
-            }
+            {"$ref": "common.defs.json#/$defs/sourceText"},
+            {"$ref": "common.defs.json#/$defs/nonEmptyString"}
           ]
         },
-        "url": {
-          "$ref": "common.defs.json#/$defs/publicUrl"
-        },
+        "url": {"$ref": "common.defs.json#/$defs/publicUrl"},
         "author": {
           "allOf": [
-            {
-              "$ref": "common.defs.json#/$defs/sourceText"
-            },
-            {
-              "$ref": "common.defs.json#/$defs/nonEmptyString"
-            }
+            {"$ref": "common.defs.json#/$defs/sourceText"},
+            {"$ref": "common.defs.json#/$defs/nonEmptyString"}
           ]
         },
-        "section": {
-          "$ref": "common.defs.json#/$defs/sourceText"
-        },
-        "ref": {
-          "$ref": "common.defs.json#/$defs/sourceText"
-        },
-        "accessed": {
-          "type": "string",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-        }
+        "section": {"$ref": "common.defs.json#/$defs/sourceText"},
+        "ref": {"$ref": "common.defs.json#/$defs/sourceText"},
+        "accessed": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}
       },
       "required": ["title", "url", "author", "accessed"],
       "additionalProperties": false
@@ -351,47 +237,25 @@
       "properties": {
         "title": {
           "allOf": [
-            {
-              "$ref": "common.defs.json#/$defs/sourceText"
-            },
-            {
-              "$ref": "common.defs.json#/$defs/nonEmptyString"
-            }
+            {"$ref": "common.defs.json#/$defs/sourceText"},
+            {"$ref": "common.defs.json#/$defs/nonEmptyString"}
           ]
         },
         "url": {
           "allOf": [
-            {
-              "$ref": "common.defs.json#/$defs/publicUrl"
-            },
-            {
-              "type": "string",
-              "pattern": "^https://aoe2guide\\.com/en/builds/[a-z0-9-]+/$"
-            }
+            {"$ref": "common.defs.json#/$defs/publicUrl"},
+            {"type": "string", "pattern": "^https://aoe2guide\\.com/en/builds/[a-z0-9-]+/$"}
           ]
         },
         "author": {
           "allOf": [
-            {
-              "$ref": "common.defs.json#/$defs/sourceText"
-            },
-            {
-              "$ref": "common.defs.json#/$defs/nonEmptyString"
-            }
+            {"$ref": "common.defs.json#/$defs/sourceText"},
+            {"$ref": "common.defs.json#/$defs/nonEmptyString"}
           ]
         },
-        "section": {
-          "type": "string",
-          "pattern": "^src/content/build-orders/[a-z0-9-]+\\.yaml$"
-        },
-        "ref": {
-          "type": "string",
-          "pattern": "^themkdemiiir/aoe2-guide@[0-9a-f]{7,40}$"
-        },
-        "accessed": {
-          "type": "string",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-        }
+        "section": {"type": "string", "pattern": "^src/content/build-orders/[a-z0-9-]+\\.yaml$"},
+        "ref": {"type": "string", "pattern": "^themkdemiiir/aoe2-guide@[0-9a-f]{7,40}$"},
+        "accessed": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}
       },
       "required": ["title", "url", "author", "accessed", "section", "ref"],
       "additionalProperties": false
@@ -411,9 +275,7 @@
       "then": {
         "properties": {
           "sources": {
-            "contains": {
-              "$ref": "#/$defs/aoe2GuideProvenance"
-            },
+            "contains": {"$ref": "#/$defs/aoe2GuideProvenance"},
             "type": "array"
           }
         }

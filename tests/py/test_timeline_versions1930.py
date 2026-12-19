@@ -4,6 +4,7 @@ from __future__ import annotations
 import ast
 import copy
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -97,7 +98,10 @@ class TestTimelineVersions1930(unittest.TestCase):
 
             def dup_key(r: Path) -> None:
                 p = r / 'data/content/timelines/versions.json'
-                p.write_text(p.read_text(encoding='utf-8').replace('"schemaVersion": 1,', '"schemaVersion": 1,\n    "schemaVersion": 1,', 1), encoding='utf-8')
+                raw = p.read_text(encoding='utf-8')
+                mutated, count = re.subn(r'"schemaVersion"\s*:\s*1,', '"schemaVersion":1,"schemaVersion":1,', raw, count=1)
+                assert count == 1
+                p.write_text(mutated, encoding='utf-8')
 
             doc_cases = [
                 ('orphan', lambda d: d['versions'].__setitem__('199998', {'date': '2026-11-01', 'officialUrl': 'https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-199998/', 'source': 'ageofempires.com'}), ('199998', '孤立')),

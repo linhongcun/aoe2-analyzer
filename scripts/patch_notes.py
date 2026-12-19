@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_diff import render  # noqa: E402
+from py_build_common import dumps_hybrid_json  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RECORDS = 'data/patch-notes'
@@ -33,7 +34,7 @@ def view(note):
 
 
 def dump(note):
-    return json.dumps(note, ensure_ascii=False, indent=2) + '\n'
+    return dumps_hybrid_json(note)
 
 
 def write(note, root=ROOT):

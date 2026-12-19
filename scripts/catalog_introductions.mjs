@@ -1,5 +1,6 @@
 /** 将人工核对的首发版本清单编译为运行时查表；不猜测新增条目的版本。 */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { formatCompactJson } from './lib/json-format.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
@@ -32,7 +33,7 @@ for (const kind of ['units', 'buildings', 'techs']) {
   }
 }
 const output = new URL('data/game/catalog-introductions.json', root);
-const text = JSON.stringify(compiled, null, 2) + '\n';
+const text = formatCompactJson(compiled);
 if (process.argv.includes('--check')) {
   if (readFileSync(output, 'utf8') !== text) throw new Error('首发版本查表过期，请运行 npm run introductions');
   console.log(`首发版本核对通过：${audit.units.length}条单位、${audit.buildings.length}种建筑、${audit.techs.length}条科技。`);

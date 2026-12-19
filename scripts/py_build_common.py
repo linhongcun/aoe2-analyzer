@@ -147,19 +147,84 @@ def parse_check_flag(description: str | None = None, check_help: str | None = No
     return bool(parser.parse_args().check)
 
 
+def _is_json_scalar(value: Any) -> bool:
+    return value is None or isinstance(value, (bool, int, float, str))
+
+
+def dumps_hybrid_json(
+    data: Any,
+    *,
+    sort_keys: bool = False,
+    allow_nan: bool = True,
+    max_width: int = 100,
+    max_leaf_keys: int = 6,
+    trailing_newline: bool = True,
+) -> str:
+    """Serialize JSON with indent=2 object hierarchy while folding short scalar arrays and flat leaf objects."""
+
+    def enc(value: Any) -> str:
+        return json.dumps(value, ensure_ascii=False, allow_nan=allow_nan)
+
+    def fmt(node: Any, level: int) -> str:
+        if _is_json_scalar(node):
+            return enc(node)
+        if isinstance(node, list):
+            if not node:
+                return '[]'
+            if all(_is_json_scalar(item) for item in node):
+                items = [enc(item) for item in node]
+                single = '[' + ', '.join(items) + ']'
+                if len(single) <= max_width:
+                    return single
+                pad = ' ' * (level + 2)
+                lines: list[str] = []
+                cur = pad + items[0]
+                for item in items[1:]:
+                    if len(cur) + 2 + len(item) <= max_width:
+                        cur += ', ' + item
+                    else:
+                        lines.append(cur + ',')
+                        cur = pad + item
+                lines.append(cur)
+                return '[\n' + '\n'.join(lines) + '\n' + (' ' * level) + ']'
+            pad = ' ' * (level + 2)
+            parts = [pad + fmt(item, level + 2) for item in node]
+            return '[\n' + ',\n'.join(parts) + '\n' + (' ' * level) + ']'
+        if isinstance(node, dict):
+            if not node:
+                return '{}'
+            items = sorted(node.items()) if sort_keys else list(node.items())
+            if level > 0 and len(items) <= max_leaf_keys and all(_is_json_scalar(val) for _, val in items):
+                single = '{' + ', '.join(f'{enc(k)}: {enc(val)}' for k, val in items) + '}'
+                if len(single) <= max_width:
+                    return single
+            pad = ' ' * (level + 2)
+            parts = [f'{pad}{enc(k)}: {fmt(val, level + 2)}' for k, val in items]
+            return '{\n' + ',\n'.join(parts) + '\n' + (' ' * level) + '}'
+        raise TypeError(f'Object of type {type(node).__name__} is not JSON serializable')
+
+    text = fmt(data, 0)
+    return text + ('\n' if trailing_newline else '')
+
+
 def format_json(
     data: Any,
     *,
     indent: int | None = 2,
     sort_keys: bool = True,
     compact: bool = False,
+    hybrid: bool = False,
     allow_nan: bool = True,
     trailing_newline: bool = True,
 ) -> str:
+    if compact and hybrid:
+        raise ValueError('compact and hybrid JSON formatting are mutually exclusive')
     if compact:
         text = json.dumps(data, ensure_ascii=False, separators=(',', ':'), sort_keys=sort_keys, allow_nan=allow_nan)
-    else:
-        text = json.dumps(data, ensure_ascii=False, indent=indent, sort_keys=sort_keys, allow_nan=allow_nan)
+        return text + ('\n' if trailing_newline else '')
+    if hybrid:
+        return dumps_hybrid_json(data, sort_keys=sort_keys, allow_nan=allow_nan, trailing_newline=trailing_newline)
+    text = json.dumps(data, ensure_ascii=False, indent=indent, sort_keys=sort_keys, allow_nan=allow_nan)
     return text + ('\n' if trailing_newline else '')
 
 
@@ -194,6 +259,7 @@ def write_or_check_json(
     indent: int | None = 2,
     sort_keys: bool = True,
     compact: bool = False,
+    hybrid: bool = False,
     allow_nan: bool = True,
     trailing_newline: bool = True,
 ) -> str:
@@ -202,6 +268,7 @@ def write_or_check_json(
         indent=indent,
         sort_keys=sort_keys,
         compact=compact,
+        hybrid=hybrid,
         allow_nan=allow_nan,
         trailing_newline=trailing_newline,
     )
@@ -283,7 +350,7 @@ def run_source197_cli(
         stale_message=f'{label} is not reproducible',
         max_bytes=max_bytes,
         max_bytes_message=f'{label} exceeds 64 KiB',
-        indent=2,
+        hybrid=True,
         sort_keys=True,
     )
     print(f'{label} reproducible' if check else f'generated {output_path}')

@@ -281,7 +281,7 @@ def assemble_nomad_models(reports_dir: Path, manifest_path: Path, map_models_pat
 
     doc = json.loads(map_models_path.read_text(encoding="utf-8"))
     doc["maps"] = [m for m in doc["maps"] if m.get("mapId") != "nomad"] + nomad_entries
-    map_models_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    map_models_path.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     return nomad_entries
 
 

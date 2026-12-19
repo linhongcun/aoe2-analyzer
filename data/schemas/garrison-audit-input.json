@@ -5,22 +5,11 @@
   "additionalProperties": false,
   "required": ["schemaVersion", "issue", "modelRevision", "patch", "datSha256", "samples"],
   "properties": {
-    "schemaVersion": {
-      "const": 1
-    },
-    "issue": {
-      "const": 1062
-    },
-    "modelRevision": {
-      "type": "string",
-      "pattern": "^[a-f0-9]{40}$"
-    },
-    "patch": {
-      "const": 188329
-    },
-    "datSha256": {
-      "const": "d0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f"
-    },
+    "schemaVersion": {"const": 1},
+    "issue": {"const": 1062},
+    "modelRevision": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "patch": {"const": 188329},
+    "datSha256": {"const": "d0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f"},
     "samples": {
       "type": "array",
       "minItems": 30,
@@ -46,11 +35,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 1903,
-                  "count": "1",
-                  "entry": "enter"
-                }
+                {"unitId": 1903, "count": "1", "entry": "enter"}
               ]
             },
             "buildingId": 235,
@@ -63,11 +48,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 1903,
-                  "count": "2",
-                  "entry": "enter"
-                }
+                {"unitId": 1903, "count": "2", "entry": "enter"}
               ]
             },
             "buildingId": 235,
@@ -80,11 +61,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 1903,
-                  "count": "3",
-                  "entry": "enter"
-                }
+                {"unitId": 1903, "count": "3", "entry": "enter"}
               ]
             },
             "buildingId": 235,
@@ -97,11 +74,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 1903,
-                  "count": "4",
-                  "entry": "enter"
-                }
+                {"unitId": 1903, "count": "4", "entry": "enter"}
               ]
             },
             "buildingId": 235,
@@ -114,11 +87,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 1903,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 1903, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 235,
@@ -131,11 +100,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 1901,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 1901, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 235,
@@ -148,11 +113,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 492,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 492, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 235,
@@ -165,11 +126,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 83,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 83, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 235,
@@ -182,11 +139,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 359,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 359, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 235,
@@ -199,11 +152,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 567,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 567, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 235,
@@ -227,11 +176,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 1903,
-                  "count": "20",
-                  "entry": "enter"
-                }
+                {"unitId": 1903, "count": "20", "entry": "enter"}
               ]
             },
             "buildingId": 82,
@@ -255,11 +200,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 1903,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 1903, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -272,11 +213,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 1903,
-                  "count": "6",
-                  "entry": "enter"
-                }
+                {"unitId": 1903, "count": "6", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -289,11 +226,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 1903,
-                  "count": "15",
-                  "entry": "enter"
-                }
+                {"unitId": 1903, "count": "15", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -317,11 +250,7 @@
               "age": 4,
               "techs": [576],
               "rows": [
-                {
-                  "unitId": 1015,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 1015, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -334,11 +263,7 @@
               "age": 4,
               "techs": [576],
               "rows": [
-                {
-                  "unitId": 1013,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 1013, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -351,11 +276,7 @@
               "age": 4,
               "techs": [576],
               "rows": [
-                {
-                  "unitId": 567,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 567, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -368,11 +289,7 @@
               "age": 4,
               "techs": [576],
               "rows": [
-                {
-                  "unitId": 492,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 492, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -385,11 +302,7 @@
               "age": 4,
               "techs": [576],
               "rows": [
-                {
-                  "unitId": 492,
-                  "count": "8",
-                  "entry": "enter"
-                }
+                {"unitId": 492, "count": "8", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -402,11 +315,7 @@
               "age": 4,
               "techs": [576],
               "rows": [
-                {
-                  "unitId": 492,
-                  "count": "9",
-                  "entry": "enter"
-                }
+                {"unitId": 492, "count": "9", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -419,11 +328,7 @@
               "age": 4,
               "techs": [576],
               "rows": [
-                {
-                  "unitId": 83,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 83, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -436,11 +341,7 @@
               "age": 4,
               "techs": [576],
               "rows": [
-                {
-                  "unitId": 83,
-                  "count": "9",
-                  "entry": "enter"
-                }
+                {"unitId": 83, "count": "9", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -453,11 +354,7 @@
               "age": 4,
               "techs": [576],
               "rows": [
-                {
-                  "unitId": 83,
-                  "count": "10",
-                  "entry": "enter"
-                }
+                {"unitId": 83, "count": "10", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -481,11 +378,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 492,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 492, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -498,11 +391,7 @@
               "age": 4,
               "techs": [],
               "rows": [
-                {
-                  "unitId": 83,
-                  "count": "5",
-                  "entry": "enter"
-                }
+                {"unitId": 83, "count": "5", "entry": "enter"}
               ]
             },
             "buildingId": 109,
@@ -513,17 +402,11 @@
         "additionalProperties": false,
         "required": ["id", "buildingId", "config", "client"],
         "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^(K-(T|C|TC)|M-(ON|OFF))-\\d{2}$"
-          },
+          "id": {"type": "string", "pattern": "^(K-(T|C|TC)|M-(ON|OFF))-\\d{2}$"},
           "buildingId": {
             "enum": [235, 82, 109]
           },
-          "client": {
-            "type": "null",
-            "description": "v1只接受缺证；不得从模型自动升级客户端核实。收到逐项证据后由本Issue独立复核扩展证据格式。"
-          },
+          "client": {"type": "null", "description": "v1只接受缺证；不得从模型自动升级客户端核实。收到逐项证据后由本Issue独立复核扩展证据格式。"},
           "config": {
             "type": "object",
             "additionalProperties": false,
@@ -532,16 +415,12 @@
               "civ": {
                 "enum": ["Koreans", "Malians"]
               },
-              "age": {
-                "const": 4
-              },
+              "age": {"const": 4},
               "techs": {
                 "type": "array",
                 "uniqueItems": true,
                 "maxItems": 1,
-                "items": {
-                  "const": 576
-                }
+                "items": {"const": 576}
               },
               "rows": {
                 "type": "array",
@@ -554,13 +433,8 @@
                     "unitId": {
                       "enum": [1903, 1901, 492, 83, 359, 567, 1015, 1013]
                     },
-                    "count": {
-                      "type": "string",
-                      "pattern": "^[1-9][0-9]?$"
-                    },
-                    "entry": {
-                      "const": "enter"
-                    }
+                    "count": {"type": "string", "pattern": "^[1-9][0-9]?$"},
+                    "entry": {"const": "enter"}
                   }
                 }
               }

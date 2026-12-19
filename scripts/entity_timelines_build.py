@@ -36,6 +36,7 @@ from entity_timelines_classifier import (  # noqa: E402
     verify_cross_entity_impact_consistency,
     verify_impact_overrides,
 )
+from py_build_common import dumps_hybrid_json  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_VERSION = 1
@@ -1113,7 +1114,7 @@ def _compact_json_bytes(obj: Any) -> bytes:
 
 
 def _pretty_json_bytes(obj: Any) -> bytes:
-    return (json.dumps(obj, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+    return dumps_hybrid_json(obj).encode('utf-8')
 
 
 def _verify_source_snapshot(

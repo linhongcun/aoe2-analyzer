@@ -6,12 +6,8 @@
   "items": {
     "type": "object",
     "properties": {
-      "en": {
-        "$ref": "common.defs.json#/$defs/nonEmptyString"
-      },
-      "zh": {
-        "$ref": "common.defs.json#/$defs/nonEmptyString"
-      },
+      "en": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
+      "zh": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
       "ty": {
         "type": "array",
         "items": {
@@ -21,54 +17,29 @@
         "minItems": 1,
         "uniqueItems": true
       },
-      "archSet": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 13
-      },
-      "desc": {
-        "type": "string"
-      },
-      "uu": {
-        "type": "string"
-      },
-      "ct": {
-        "type": "string"
-      },
-      "it": {
-        "type": "string"
-      },
+      "archSet": {"type": "integer", "minimum": 1, "maximum": 13},
+      "desc": {"type": "string"},
+      "uu": {"type": "string"},
+      "ct": {"type": "string"},
+      "it": {"type": "string"},
       "bon": {
         "type": "array",
-        "items": {
-          "$ref": "common.defs.json#/$defs/sourceText"
-        }
+        "items": {"$ref": "common.defs.json#/$defs/sourceText"}
       },
       "bonEn": {
         "type": "array",
-        "items": {
-          "type": "string"
-        }
+        "items": {"type": "string"}
       },
-      "tb": {
-        "type": "string"
-      },
-      "tbEn": {
-        "type": "string"
-      },
-      "op": {
-        "type": "string"
-      },
-      "py": {
-        "type": "string",
-        "pattern": "^[a-z]*$"
-      },
-      "pyi": {
-        "type": "string",
-        "pattern": "^[a-z]*$"
-      }
+      "tb": {"type": "string"},
+      "tbEn": {"type": "string"},
+      "op": {"type": "string"},
+      "py": {"type": "string", "pattern": "^[a-z]*$"},
+      "pyi": {"type": "string", "pattern": "^[a-z]*$"}
     },
-    "required": ["en", "zh", "ty", "archSet", "desc", "uu", "ct", "it", "bon", "bonEn", "tb", "tbEn", "op", "py", "pyi"],
+    "required": [
+      "en", "zh", "ty", "archSet", "desc", "uu", "ct", "it", "bon", "bonEn", "tb", "tbEn", "op",
+      "py", "pyi"
+    ],
     "additionalProperties": false
   },
   "minItems": 1

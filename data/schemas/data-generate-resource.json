@@ -7,47 +7,25 @@
     "meta": {
       "type": "object",
       "properties": {
-        "generatedBy": {
-          "type": "string"
-        },
-        "patch": {
-          "type": "string"
-        },
-        "repo": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
-        },
-        "commit": {
-          "type": "string",
-          "pattern": "^[a-fA-F0-9]{7,40}$"
-        },
-        "path": {
-          "type": "string"
-        },
-        "sha256": {
-          "type": "string",
-          "pattern": "^[a-fA-F0-9]{64}$"
-        },
-        "formula": {
-          "type": "string"
-        },
-        "formulaNote": {
-          "type": "string"
-        },
+        "generatedBy": {"type": "string"},
+        "patch": {"type": "string"},
+        "repo": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
+        "commit": {"type": "string", "pattern": "^[a-fA-F0-9]{7,40}$"},
+        "path": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "formula": {"type": "string"},
+        "formulaNote": {"type": "string"},
         "sources": {
           "type": "array",
-          "items": {
-            "$ref": "common.defs.json#/$defs/publicUrl"
-          }
+          "items": {"$ref": "common.defs.json#/$defs/publicUrl"}
         },
-        "engineVerifiedInPinnedBuild": {
-          "const": false
-        },
-        "rounding": {
-          "type": "string"
-        }
+        "engineVerifiedInPinnedBuild": {"const": false},
+        "rounding": {"type": "string"}
       },
-      "required": ["generatedBy", "patch", "repo", "commit", "path", "sha256", "formula", "formulaNote", "sources", "engineVerifiedInPinnedBuild", "rounding"],
+      "required": [
+        "generatedBy", "patch", "repo", "commit", "path", "sha256", "formula", "formulaNote",
+        "sources", "engineVerifiedInPinnedBuild", "rounding"
+      ],
       "additionalProperties": false
     },
     "units": {
@@ -55,86 +33,51 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "action": {
-            "const": 151
-          },
-          "resOut": {
-            "type": "integer"
-          },
-          "resMul": {
-            "type": "integer"
-          },
-          "value": {
-            "type": "number"
-          },
+          "action": {"const": 151},
+          "resOut": {"type": "integer"},
+          "resMul": {"type": "integer"},
+          "value": {"type": "number"},
           "classes": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            }
+            "items": {"type": "integer"}
           }
         },
         "required": ["action", "resOut", "resMul", "value", "classes"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "resources": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "base": {
-            "type": "number"
-          },
+          "base": {"type": "number"},
           "autoMul": {
             "type": "object",
-            "additionalProperties": {
-              "type": "number"
-            },
-            "propertyNames": {
-              "type": "string",
-              "minLength": 1
-            }
+            "additionalProperties": {"type": "number"},
+            "propertyNames": {"type": "string", "minLength": 1}
           }
         },
         "required": ["base", "autoMul"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "modifiers": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
-          "res": {
-            "type": "integer"
-          },
-          "civ": {
-            "type": "string"
-          },
-          "tech": {
-            "type": "integer"
-          },
+          "res": {"type": "integer"},
+          "civ": {"type": "string"},
+          "tech": {"type": "integer"},
           "op": {
             "type": "string",
             "enum": ["set", "mul"]
           },
-          "v": {
-            "type": "number"
-          },
-          "auto": {
-            "type": "boolean"
-          }
+          "v": {"type": "number"},
+          "auto": {"type": "boolean"}
         },
         "required": ["res", "civ", "tech", "op", "v", "auto"],
         "additionalProperties": false

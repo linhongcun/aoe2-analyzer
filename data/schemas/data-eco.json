@@ -7,21 +7,11 @@
     "meta": {
       "type": "object",
       "properties": {
-        "generated_by": {
-          "type": "string"
-        },
-        "source": {
-          "type": "string"
-        },
-        "patch": {
-          "type": "string"
-        },
-        "units": {
-          "type": "string"
-        },
-        "tasks": {
-          "type": "string"
-        }
+        "generated_by": {"type": "string"},
+        "source": {"type": "string"},
+        "patch": {"type": "string"},
+        "units": {"type": "string"},
+        "tasks": {"type": "string"}
       },
       "required": ["generated_by", "source", "patch", "units", "tasks"],
       "additionalProperties": false
@@ -31,160 +21,81 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "en": {
-            "type": "string"
-          },
-          "trainTime": {
-            "type": "number"
-          },
-          "trainCount": {
-            "type": "integer",
-            "minimum": 2
-          },
+          "en": {"type": "string"},
+          "trainTime": {"type": "number"},
+          "trainCount": {"type": "integer", "minimum": 2},
           "at": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            }
+            "items": {"type": "integer"}
           },
-          "cost": {
-            "$ref": "common.defs.json#/$defs/cost"
-          },
-          "class": {
-            "type": "integer"
-          },
+          "cost": {"$ref": "common.defs.json#/$defs/cost"},
+          "class": {"type": "integer"},
           "timeAt": {
             "type": "object",
-            "additionalProperties": {
-              "type": "number"
-            },
-            "propertyNames": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^-?[0-9]+$"
-            }
+            "additionalProperties": {"type": "number"},
+            "propertyNames": {"type": "string", "minLength": 1, "pattern": "^-?[0-9]+$"}
           }
         },
         "required": ["en", "trainTime", "at", "cost", "class"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "buildings": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "en": {
-            "type": "string"
-          },
-          "buildTime": {
-            "type": "number"
-          },
-          "class": {
-            "type": "integer"
-          },
+          "en": {"type": "string"},
+          "buildTime": {"type": "number"},
+          "class": {"type": "integer"},
           "at": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            }
+            "items": {"type": "integer"}
           },
-          "cost": {
-            "$ref": "common.defs.json#/$defs/cost"
-          }
+          "cost": {"$ref": "common.defs.json#/$defs/cost"}
         },
         "required": ["en", "buildTime", "at", "cost", "class"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "techs": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "en": {
-            "type": "string"
-          },
-          "researchTime": {
-            "type": "number"
-          },
-          "at": {
-            "type": "integer"
-          },
-          "cost": {
-            "$ref": "common.defs.json#/$defs/cost"
-          }
+          "en": {"type": "string"},
+          "researchTime": {"type": "number"},
+          "at": {"type": "integer"},
+          "cost": {"$ref": "common.defs.json#/$defs/cost"}
         },
         "required": ["en", "researchTime", "at", "cost"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "villager": {
       "type": "object",
       "properties": {
-        "unit": {
-          "type": "integer"
-        },
-        "trainTime": {
-          "type": "number"
-        },
-        "cost": {
-          "$ref": "common.defs.json#/$defs/cost"
-        },
-        "speed": {
-          "type": "number"
-        },
-        "carry": {
-          "type": "number"
-        },
-        "hp": {
-          "type": "number"
-        },
+        "unit": {"type": "integer"},
+        "trainTime": {"type": "number"},
+        "cost": {"$ref": "common.defs.json#/$defs/cost"},
+        "speed": {"type": "number"},
+        "carry": {"type": "number"},
+        "hp": {"type": "number"},
         "tasks": {
           "type": "object",
           "properties": {
-            "build": {
-              "$ref": "#/$defs/workTask"
-            },
-            "sheep": {
-              "$ref": "#/$defs/workTask"
-            },
-            "hunt": {
-              "$ref": "#/$defs/workTask"
-            },
-            "berries": {
-              "$ref": "#/$defs/workTask"
-            },
-            "farm": {
-              "$ref": "#/$defs/workTask"
-            },
-            "fish": {
-              "$ref": "#/$defs/workTask"
-            },
-            "wood": {
-              "$ref": "#/$defs/workTask"
-            },
-            "gold": {
-              "$ref": "#/$defs/workTask"
-            },
-            "stone": {
-              "$ref": "#/$defs/workTask"
-            }
+            "build": {"$ref": "#/$defs/workTask"},
+            "sheep": {"$ref": "#/$defs/workTask"},
+            "hunt": {"$ref": "#/$defs/workTask"},
+            "berries": {"$ref": "#/$defs/workTask"},
+            "farm": {"$ref": "#/$defs/workTask"},
+            "fish": {"$ref": "#/$defs/workTask"},
+            "wood": {"$ref": "#/$defs/workTask"},
+            "gold": {"$ref": "#/$defs/workTask"},
+            "stone": {"$ref": "#/$defs/workTask"}
           },
           "required": ["build", "sheep", "hunt", "berries", "farm", "fish", "wood", "gold", "stone"],
           "additionalProperties": false
@@ -192,33 +103,15 @@
         "female": {
           "type": "object",
           "properties": {
-            "build": {
-              "$ref": "#/$defs/workTask"
-            },
-            "sheep": {
-              "$ref": "#/$defs/workTask"
-            },
-            "hunt": {
-              "$ref": "#/$defs/workTask"
-            },
-            "berries": {
-              "$ref": "#/$defs/workTask"
-            },
-            "farm": {
-              "$ref": "#/$defs/workTask"
-            },
-            "fish": {
-              "$ref": "#/$defs/workTask"
-            },
-            "wood": {
-              "$ref": "#/$defs/workTask"
-            },
-            "gold": {
-              "$ref": "#/$defs/workTask"
-            },
-            "stone": {
-              "$ref": "#/$defs/workTask"
-            }
+            "build": {"$ref": "#/$defs/workTask"},
+            "sheep": {"$ref": "#/$defs/workTask"},
+            "hunt": {"$ref": "#/$defs/workTask"},
+            "berries": {"$ref": "#/$defs/workTask"},
+            "farm": {"$ref": "#/$defs/workTask"},
+            "fish": {"$ref": "#/$defs/workTask"},
+            "wood": {"$ref": "#/$defs/workTask"},
+            "gold": {"$ref": "#/$defs/workTask"},
+            "stone": {"$ref": "#/$defs/workTask"}
           },
           "required": ["build", "sheep", "hunt", "berries", "farm", "fish", "wood", "gold", "stone"],
           "additionalProperties": false
@@ -233,15 +126,9 @@
         "boar": {
           "type": "object",
           "properties": {
-            "unit": {
-              "type": "integer"
-            },
-            "en": {
-              "type": "string"
-            },
-            "food": {
-              "type": "number"
-            }
+            "unit": {"type": "integer"},
+            "en": {"type": "string"},
+            "food": {"type": "number"}
           },
           "required": ["unit", "en", "food"],
           "additionalProperties": false
@@ -249,15 +136,9 @@
         "deer": {
           "type": "object",
           "properties": {
-            "unit": {
-              "type": "integer"
-            },
-            "en": {
-              "type": "string"
-            },
-            "food": {
-              "type": "number"
-            }
+            "unit": {"type": "integer"},
+            "en": {"type": "string"},
+            "food": {"type": "number"}
           },
           "required": ["unit", "en", "food"],
           "additionalProperties": false
@@ -265,15 +146,9 @@
         "sheep": {
           "type": "object",
           "properties": {
-            "unit": {
-              "type": "integer"
-            },
-            "en": {
-              "type": "string"
-            },
-            "food": {
-              "type": "number"
-            }
+            "unit": {"type": "integer"},
+            "en": {"type": "string"},
+            "food": {"type": "number"}
           },
           "required": ["unit", "en", "food"],
           "additionalProperties": false
@@ -285,32 +160,19 @@
     "fishingShip": {
       "type": "object",
       "properties": {
-        "unit": {
-          "type": "integer"
-        },
-        "workRate": {
-          "type": "number"
-        },
-        "carry": {
-          "type": "number"
-        },
-        "speed": {
-          "type": "number"
-        },
-        "trainTime": {
-          "type": "number"
-        },
-        "cost": {
-          "$ref": "common.defs.json#/$defs/cost"
-        },
-        "deepFishMultiplier": {
-          "type": "number"
-        },
-        "fishTrapMultiplier": {
-          "type": "number"
-        }
+        "unit": {"type": "integer"},
+        "workRate": {"type": "number"},
+        "carry": {"type": "number"},
+        "speed": {"type": "number"},
+        "trainTime": {"type": "number"},
+        "cost": {"$ref": "common.defs.json#/$defs/cost"},
+        "deepFishMultiplier": {"type": "number"},
+        "fishTrapMultiplier": {"type": "number"}
       },
-      "required": ["unit", "workRate", "carry", "speed", "trainTime", "cost", "deepFishMultiplier", "fishTrapMultiplier"],
+      "required": [
+        "unit", "workRate", "carry", "speed", "trainTime", "cost", "deepFishMultiplier",
+        "fishTrapMultiplier"
+      ],
       "additionalProperties": false
     },
     "ecoTechs": {
@@ -318,104 +180,55 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
-          },
-          "en": {
-            "type": "string"
-          },
+          "name": {"type": "string"},
+          "en": {"type": "string"},
           "at": {
             "type": "string",
             "enum": ["Town Center", "Mill", "Lumber Camp", "Mining Camp", "Market", "Dock"]
           },
-          "researchTime": {
-            "type": "number"
-          },
-          "cost": {
-            "$ref": "common.defs.json#/$defs/cost"
-          },
-          "age": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4
-          },
+          "researchTime": {"type": "number"},
+          "cost": {"$ref": "common.defs.json#/$defs/cost"},
+          "age": {"type": "integer", "minimum": 1, "maximum": 4},
           "effects": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/effect"
-            }
+            "items": {"$ref": "#/$defs/effect"}
           }
         },
         "required": ["name", "en", "at", "researchTime", "cost", "age", "effects"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "civEcoTechs": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "civ": {
-            "type": "string",
-            "minLength": 1
-          },
-          "name": {
-            "type": "string"
-          },
-          "en": {
-            "type": "string"
-          },
-          "at": {
-            "type": "string",
-            "minLength": 1
-          },
-          "researchTime": {
-            "type": "number"
-          },
-          "cost": {
-            "$ref": "common.defs.json#/$defs/cost"
-          },
-          "age": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4
-          },
+          "civ": {"type": "string", "minLength": 1},
+          "name": {"type": "string"},
+          "en": {"type": "string"},
+          "at": {"type": "string", "minLength": 1},
+          "researchTime": {"type": "number"},
+          "cost": {"$ref": "common.defs.json#/$defs/cost"},
+          "age": {"type": "integer", "minimum": 1, "maximum": 4},
           "effects": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/effect"
-            }
+            "items": {"$ref": "#/$defs/effect"}
           }
         },
         "required": ["civ", "name", "en", "at", "researchTime", "cost", "age", "effects"],
         "additionalProperties": false
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "ecoTechDisabledCivs": {
       "type": "object",
       "additionalProperties": {
         "type": "array",
-        "items": {
-          "type": "string",
-          "minLength": 1
-        },
+        "items": {"type": "string", "minLength": 1},
         "uniqueItems": true
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^(0|[1-9][0-9]*)$"
-      }
+      "propertyNames": {"type": "string", "minLength": 1, "pattern": "^(0|[1-9][0-9]*)$"}
     },
     "civEco": {
       "type": "object",
@@ -426,32 +239,16 @@
             {
               "type": "object",
               "properties": {
-                "source": {
-                  "const": "tree"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "age": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 4
-                },
+                "source": {"const": "tree"},
+                "name": {"type": "string"},
+                "age": {"type": "integer", "minimum": 1, "maximum": 4},
                 "effects": {
                   "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/effect"
-                  }
+                  "items": {"$ref": "#/$defs/effect"}
                 },
-                "slavicTree": {
-                  "$ref": "#/$defs/slavicTree"
-                },
-                "khmerTree": {
-                  "$ref": "#/$defs/khmerTree"
-                },
-                "romanTree": {
-                  "$ref": "#/$defs/slavicTree"
-                }
+                "slavicTree": {"$ref": "#/$defs/slavicTree"},
+                "khmerTree": {"$ref": "#/$defs/khmerTree"},
+                "romanTree": {"$ref": "#/$defs/slavicTree"}
               },
               "required": ["source", "name", "age", "effects"],
               "additionalProperties": false
@@ -459,41 +256,21 @@
             {
               "type": "object",
               "properties": {
-                "source": {
-                  "const": "team"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "age": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 4
-                },
+                "source": {"const": "team"},
+                "name": {"type": "string"},
+                "age": {"type": "integer", "minimum": 1, "maximum": 4},
                 "effects": {
                   "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/effect"
-                  }
+                  "items": {"$ref": "#/$defs/effect"}
                 },
-                "tech": {
-                  "type": "integer"
-                },
+                "tech": {"type": "integer"},
                 "requires": {
                   "type": "array",
-                  "items": {
-                    "type": "integer"
-                  }
+                  "items": {"type": "integer"}
                 },
-                "slavicTech": {
-                  "$ref": "#/$defs/slavicTech"
-                },
-                "khmerTeam": {
-                  "$ref": "#/$defs/khmerTeam"
-                },
-                "romanTeam": {
-                  "$ref": "#/$defs/khmerTeam"
-                }
+                "slavicTech": {"$ref": "#/$defs/slavicTech"},
+                "khmerTeam": {"$ref": "#/$defs/khmerTeam"},
+                "romanTeam": {"$ref": "#/$defs/khmerTeam"}
               },
               "required": ["source", "name", "age", "effects"],
               "additionalProperties": false
@@ -501,68 +278,30 @@
             {
               "type": "object",
               "properties": {
-                "source": {
-                  "const": "bonus"
-                },
-                "tech": {
-                  "type": "integer"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "age": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 4
-                },
+                "source": {"const": "bonus"},
+                "tech": {"type": "integer"},
+                "name": {"type": "string"},
+                "age": {"type": "integer", "minimum": 1, "maximum": 4},
                 "requires": {
                   "type": "array",
-                  "items": {
-                    "type": "integer"
-                  }
+                  "items": {"type": "integer"}
                 },
                 "effects": {
                   "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/effect"
-                  }
+                  "items": {"$ref": "#/$defs/effect"}
                 },
-                "spawn": {
-                  "$ref": "wei-spawn.json"
-                },
-                "ageSpawn": {
-                  "$ref": "wei-spawn.json"
-                },
-                "armenianTech": {
-                  "$ref": "#/$defs/armenianTech"
-                },
-                "georgianTech": {
-                  "$ref": "#/$defs/georgianTech"
-                },
-                "slavicTech": {
-                  "$ref": "#/$defs/slavicTech"
-                },
-                "khmerTech": {
-                  "$ref": "#/$defs/khmerTech"
-                },
-                "jurchenTech": {
-                  "$ref": "#/$defs/khmerTech"
-                },
-                "chineseTech": {
-                  "$ref": "#/$defs/khmerTech"
-                },
-                "mapucheTech": {
-                  "$ref": "#/$defs/khmerTech"
-                },
-                "gurjaraTech": {
-                  "$ref": "#/$defs/khmerTech"
-                },
-                "polesTech": {
-                  "$ref": "#/$defs/khmerTech"
-                },
-                "romanTech": {
-                  "$ref": "#/$defs/khmerTech"
-                }
+                "spawn": {"$ref": "wei-spawn.json"},
+                "ageSpawn": {"$ref": "wei-spawn.json"},
+                "armenianTech": {"$ref": "#/$defs/armenianTech"},
+                "georgianTech": {"$ref": "#/$defs/georgianTech"},
+                "slavicTech": {"$ref": "#/$defs/slavicTech"},
+                "khmerTech": {"$ref": "#/$defs/khmerTech"},
+                "jurchenTech": {"$ref": "#/$defs/khmerTech"},
+                "chineseTech": {"$ref": "#/$defs/khmerTech"},
+                "mapucheTech": {"$ref": "#/$defs/khmerTech"},
+                "gurjaraTech": {"$ref": "#/$defs/khmerTech"},
+                "polesTech": {"$ref": "#/$defs/khmerTech"},
+                "romanTech": {"$ref": "#/$defs/khmerTech"}
               },
               "required": ["source", "tech", "name", "age", "requires", "effects"],
               "additionalProperties": false
@@ -570,10 +309,7 @@
           ]
         }
       },
-      "propertyNames": {
-        "type": "string",
-        "minLength": 1
-      }
+      "propertyNames": {"type": "string", "minLength": 1}
     },
     "ageReq": {
       "type": "object",
@@ -581,17 +317,11 @@
         "2": {
           "type": "object",
           "properties": {
-            "tech": {
-              "type": "integer"
-            },
+            "tech": {"type": "integer"},
             "req": {
               "anyOf": [
-                {
-                  "$ref": "#/$defs/ageRequirement"
-                },
-                {
-                  "type": "null"
-                }
+                {"$ref": "#/$defs/ageRequirement"},
+                {"type": "null"}
               ]
             }
           },
@@ -601,17 +331,11 @@
         "3": {
           "type": "object",
           "properties": {
-            "tech": {
-              "type": "integer"
-            },
+            "tech": {"type": "integer"},
             "req": {
               "anyOf": [
-                {
-                  "$ref": "#/$defs/ageRequirement"
-                },
-                {
-                  "type": "null"
-                }
+                {"$ref": "#/$defs/ageRequirement"},
+                {"type": "null"}
               ]
             }
           },
@@ -621,17 +345,11 @@
         "4": {
           "type": "object",
           "properties": {
-            "tech": {
-              "type": "integer"
-            },
+            "tech": {"type": "integer"},
             "req": {
               "anyOf": [
-                {
-                  "$ref": "#/$defs/ageRequirement"
-                },
-                {
-                  "type": "null"
-                }
+                {"$ref": "#/$defs/ageRequirement"},
+                {"type": "null"}
               ]
             }
           },
@@ -642,63 +360,36 @@
       "required": ["2", "3", "4"],
       "additionalProperties": false
     },
-    "armenianInfrastructure": {
-      "$ref": "#/$defs/armenianInfrastructure"
-    },
-    "georgianInfrastructure": {
-      "$ref": "#/$defs/georgianInfrastructure"
-    },
-    "slavicFarm": {
-      "$ref": "#/$defs/slavicFarm"
-    },
-    "khmerFarm": {
-      "$ref": "#/$defs/khmerFarm"
-    },
-    "khmerPrerequisites": {
-      "$ref": "#/$defs/khmerPrerequisites"
-    },
-    "mapucheInfrastructure": {
-      "$ref": "#/$defs/mapucheInfrastructure"
-    },
-    "polesInfrastructure": {
-      "$ref": "#/$defs/polesInfrastructure"
-    },
-    "romanFarm": {
-      "$ref": "#/$defs/slavicFarm"
-    },
+    "armenianInfrastructure": {"$ref": "#/$defs/armenianInfrastructure"},
+    "georgianInfrastructure": {"$ref": "#/$defs/georgianInfrastructure"},
+    "slavicFarm": {"$ref": "#/$defs/slavicFarm"},
+    "khmerFarm": {"$ref": "#/$defs/khmerFarm"},
+    "khmerPrerequisites": {"$ref": "#/$defs/khmerPrerequisites"},
+    "mapucheInfrastructure": {"$ref": "#/$defs/mapucheInfrastructure"},
+    "polesInfrastructure": {"$ref": "#/$defs/polesInfrastructure"},
+    "romanFarm": {"$ref": "#/$defs/slavicFarm"},
     "resourceBaseline": {
       "type": "object",
       "properties": {
-        "farmFoodResource36": {
-          "type": "number"
-        },
-        "farmFoodDependencyResource69": {
-          "type": "number"
-        },
-        "fishTrapFoodResource88": {
-          "type": "number"
-        },
-        "consistentNonGaiaCivs": {
-          "type": "integer"
-        },
+        "farmFoodResource36": {"type": "number"},
+        "farmFoodDependencyResource69": {"type": "number"},
+        "fishTrapFoodResource88": {"type": "number"},
+        "consistentNonGaiaCivs": {"type": "integer"},
         "consistent": {
           "type": "object",
           "properties": {
-            "36": {
-              "type": "boolean"
-            },
-            "69": {
-              "type": "boolean"
-            },
-            "88": {
-              "type": "boolean"
-            }
+            "36": {"type": "boolean"},
+            "69": {"type": "boolean"},
+            "88": {"type": "boolean"}
           },
           "required": ["36", "69", "88"],
           "additionalProperties": false
         }
       },
-      "required": ["farmFoodResource36", "farmFoodDependencyResource69", "fishTrapFoodResource88", "consistentNonGaiaCivs", "consistent"],
+      "required": [
+        "farmFoodResource36", "farmFoodDependencyResource69", "fishTrapFoodResource88",
+        "consistentNonGaiaCivs", "consistent"
+      ],
       "additionalProperties": false
     },
     "resourceStorageEvidence": {
@@ -709,18 +400,10 @@
           "items": {
             "type": "object",
             "properties": {
-              "unitId": {
-                "type": "integer"
-              },
-              "resourceType": {
-                "type": "integer"
-              },
-              "amount": {
-                "type": "number"
-              },
-              "flag": {
-                "type": "integer"
-              }
+              "unitId": {"type": "integer"},
+              "resourceType": {"type": "integer"},
+              "amount": {"type": "number"},
+              "flag": {"type": "integer"}
             },
             "required": ["unitId", "resourceType", "amount", "flag"],
             "additionalProperties": false
@@ -731,18 +414,10 @@
           "items": {
             "type": "object",
             "properties": {
-              "unitId": {
-                "type": "integer"
-              },
-              "resourceType": {
-                "type": "integer"
-              },
-              "amount": {
-                "type": "number"
-              },
-              "flag": {
-                "type": "integer"
-              }
+              "unitId": {"type": "integer"},
+              "resourceType": {"type": "integer"},
+              "amount": {"type": "number"},
+              "flag": {"type": "integer"}
             },
             "required": ["unitId", "resourceType", "amount", "flag"],
             "additionalProperties": false
@@ -752,26 +427,12 @@
       "required": ["farm", "fishTrap"],
       "additionalProperties": false
     },
-    "civSupply": {
-      "$ref": "#/$defs/civSupply"
-    }
+    "civSupply": {"$ref": "#/$defs/civSupply"}
   },
   "required": [
-    "meta",
-    "units",
-    "buildings",
-    "techs",
-    "villager",
-    "animals",
-    "fishingShip",
-    "ecoTechs",
-    "civEcoTechs",
-    "ecoTechDisabledCivs",
-    "civEco",
-    "ageReq",
-    "resourceBaseline",
-    "resourceStorageEvidence",
-    "civSupply"
+    "meta", "units", "buildings", "techs", "villager", "animals", "fishingShip", "ecoTechs",
+    "civEcoTechs", "ecoTechDisabledCivs", "civEco", "ageReq", "resourceBaseline",
+    "resourceStorageEvidence", "civSupply"
   ],
   "additionalProperties": false,
   "$defs": {
@@ -780,12 +441,8 @@
         {
           "type": "object",
           "properties": {
-            "kind": {
-              "const": "attr"
-            },
-            "target": {
-              "type": "string"
-            },
+            "kind": {"const": "attr"},
+            "target": {"type": "string"},
             "attr": {
               "type": "string",
               "enum": ["speed", "workRate", "carry", "cost", "trainTime", "foodCost", "woodCost", "goldCost", "stoneCost"]
@@ -794,9 +451,7 @@
               "type": "string",
               "enum": ["set", "add", "mul"]
             },
-            "v": {
-              "type": "number"
-            }
+            "v": {"type": "number"}
           },
           "required": ["kind", "target", "attr", "op", "v"],
           "additionalProperties": false
@@ -804,35 +459,21 @@
         {
           "type": "object",
           "properties": {
-            "kind": {
-              "const": "res"
-            },
-            "res": {
-              "type": "integer"
-            },
+            "kind": {"const": "res"},
+            "res": {"type": "integer"},
             "label": {
               "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+                {"type": "string"},
+                {"type": "null"}
               ]
             },
             "op": {
               "type": "string",
               "enum": ["set", "add", "mul", "dep-add", "dep-set"]
             },
-            "v": {
-              "type": "number"
-            },
-            "depRes": {
-              "type": "integer"
-            },
-            "resMode": {
-              "type": "integer"
-            }
+            "v": {"type": "number"},
+            "depRes": {"type": "integer"},
+            "resMode": {"type": "integer"}
           },
           "required": ["kind", "res", "label", "op", "v"],
           "additionalProperties": false
@@ -840,20 +481,12 @@
         {
           "type": "object",
           "properties": {
-            "kind": {
-              "const": "techCost"
-            },
-            "tech": {
-              "type": "integer"
-            },
-            "techName": {
-              "type": "string"
-            },
+            "kind": {"const": "techCost"},
+            "tech": {"type": "integer"},
+            "techName": {"type": "string"},
             "res": {
               "anyOf": [
-                {
-                  "type": "integer"
-                },
+                {"type": "integer"},
                 {
                   "type": "string",
                   "enum": ["Food", "Wood", "Gold", "Stone"]
@@ -864,9 +497,7 @@
               "type": "string",
               "enum": ["set", "add", "mul"]
             },
-            "v": {
-              "type": "number"
-            }
+            "v": {"type": "number"}
           },
           "required": ["kind", "tech", "techName", "res", "op", "v"],
           "additionalProperties": false
@@ -874,22 +505,14 @@
         {
           "type": "object",
           "properties": {
-            "kind": {
-              "const": "techTime"
-            },
-            "tech": {
-              "type": "integer"
-            },
-            "techName": {
-              "type": "string"
-            },
+            "kind": {"const": "techTime"},
+            "tech": {"type": "integer"},
+            "techName": {"type": "string"},
             "op": {
               "type": "string",
               "enum": ["set", "add", "mul"]
             },
-            "v": {
-              "type": "number"
-            }
+            "v": {"type": "number"}
           },
           "required": ["kind", "tech", "techName", "op", "v"],
           "additionalProperties": false
@@ -897,12 +520,8 @@
         {
           "type": "object",
           "properties": {
-            "kind": {
-              "const": "freeTech"
-            },
-            "techName": {
-              "type": "string"
-            }
+            "kind": {"const": "freeTech"},
+            "techName": {"type": "string"}
           },
           "required": ["kind", "techName"],
           "additionalProperties": false
@@ -912,18 +531,10 @@
     "workTask": {
       "type": "object",
       "properties": {
-        "unit": {
-          "type": "integer"
-        },
-        "workRate": {
-          "type": "number"
-        },
-        "carry": {
-          "type": "number"
-        },
-        "speed": {
-          "type": "number"
-        }
+        "unit": {"type": "integer"},
+        "workRate": {"type": "number"},
+        "carry": {"type": "number"},
+        "speed": {"type": "number"}
       },
       "required": ["unit", "workRate", "carry", "speed"],
       "additionalProperties": false
@@ -933,15 +544,10 @@
         {
           "type": "object",
           "properties": {
-            "n": {
-              "type": "integer",
-              "minimum": 0
-            },
+            "n": {"type": "integer", "minimum": 0},
             "of": {
               "type": "array",
-              "items": {
-                "$ref": "#/$defs/ageRequirement"
-              }
+              "items": {"$ref": "#/$defs/ageRequirement"}
             }
           },
           "required": ["n", "of"],
@@ -952,14 +558,10 @@
           "properties": {
             "b": {
               "type": "array",
-              "items": {
-                "type": "integer"
-              },
+              "items": {"type": "integer"},
               "minItems": 1
             },
-            "zh": {
-              "type": "string"
-            }
+            "zh": {"type": "string"}
           },
           "required": ["b", "zh"],
           "additionalProperties": false
@@ -969,9 +571,7 @@
           "properties": {
             "civ": {
               "type": "array",
-              "items": {
-                "$ref": "common.defs.json#/$defs/nonEmptyString"
-              },
+              "items": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
               "minItems": 1
             }
           },
@@ -983,61 +583,37 @@
     "armenianTech": {
       "type": "object",
       "properties": {
-        "tech": {
-          "type": "integer"
-        },
-        "civ": {
-          "type": "integer"
-        },
+        "tech": {"type": "integer"},
+        "civ": {"type": "integer"},
         "requires": {
           "type": "array",
-          "items": {
-            "type": "integer"
-          }
+          "items": {"type": "integer"}
         },
-        "effectId": {
-          "type": "integer"
-        },
-        "requiredCount": {
-          "type": "integer"
-        },
-        "researchLocation": {
-          "type": "integer"
-        },
+        "effectId": {"type": "integer"},
+        "requiredCount": {"type": "integer"},
+        "researchLocation": {"type": "integer"},
         "researchAt": {
           "type": "array",
           "items": {
             "type": "array",
             "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              }
+              {"type": "integer"},
+              {"type": "number"}
             ],
             "minItems": 2,
             "maxItems": 2,
             "items": false
           }
         },
-        "researchTime": {
-          "type": "number"
-        },
+        "researchTime": {"type": "number"},
         "cost": {
           "type": "array",
           "items": {
             "type": "array",
             "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              }
+              {"type": "integer"},
+              {"type": "number"},
+              {"type": "integer"}
             ],
             "minItems": 3,
             "maxItems": 3,
@@ -1049,120 +625,74 @@
           "items": {
             "type": "object",
             "properties": {
-              "Type": {
-                "type": "integer"
-              },
-              "A": {
-                "type": "integer"
-              },
-              "B": {
-                "type": "integer"
-              },
-              "C": {
-                "type": "integer"
-              },
-              "D": {
-                "type": "number"
-              }
+              "Type": {"type": "integer"},
+              "A": {"type": "integer"},
+              "B": {"type": "integer"},
+              "C": {"type": "integer"},
+              "D": {"type": "number"}
             },
             "required": ["Type", "A", "B", "C", "D"],
             "additionalProperties": false
           }
         }
       },
-      "required": ["tech", "civ", "requires", "effectId", "requiredCount", "researchLocation", "researchAt", "researchTime", "cost", "commands"],
+      "required": [
+        "tech", "civ", "requires", "effectId", "requiredCount", "researchLocation", "researchAt",
+        "researchTime", "cost", "commands"
+      ],
       "additionalProperties": false
     },
     "armenianInfrastructure": {
       "type": "object",
       "properties": {
-        "civId": {
-          "type": "integer"
-        },
-        "treeId": {
-          "type": "integer"
-        },
+        "civId": {"type": "integer"},
+        "treeId": {"type": "integer"},
         "treeCommands": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "Type": {
-                "type": "integer"
-              },
-              "A": {
-                "type": "integer"
-              },
-              "B": {
-                "type": "integer"
-              },
-              "C": {
-                "type": "integer"
-              },
-              "D": {
-                "type": "number"
-              }
+              "Type": {"type": "integer"},
+              "A": {"type": "integer"},
+              "B": {"type": "integer"},
+              "C": {"type": "integer"},
+              "D": {"type": "number"}
             },
             "required": ["Type", "A", "B", "C", "D"],
             "additionalProperties": false
           }
         },
-        "enable": {
-          "$ref": "#/$defs/armenianTech"
-        },
-        "buildingTech": {
-          "$ref": "#/$defs/armenianTech"
-        },
+        "enable": {"$ref": "#/$defs/armenianTech"},
+        "buildingTech": {"$ref": "#/$defs/armenianTech"},
         "cart": {
           "type": "object",
           "properties": {
-            "unit": {
-              "type": "integer"
-            },
-            "type": {
-              "type": "integer"
-            },
-            "class": {
-              "type": "integer"
-            },
-            "buildTech": {
-              "type": "integer"
-            },
+            "unit": {"type": "integer"},
+            "type": {"type": "integer"},
+            "class": {"type": "integer"},
+            "buildTech": {"type": "integer"},
             "trainAt": {
               "type": "array",
               "items": {
                 "type": "array",
                 "prefixItems": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "number"
-                  }
+                  {"type": "integer"},
+                  {"type": "number"}
                 ],
                 "minItems": 2,
                 "maxItems": 2,
                 "items": false
               }
             },
-            "trainTime": {
-              "type": "number",
-              "minimum": 0
-            },
+            "trainTime": {"type": "number", "minimum": 0},
             "cost": {
               "type": "array",
               "items": {
                 "type": "array",
                 "prefixItems": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "integer"
-                  }
+                  {"type": "integer"},
+                  {"type": "number"},
+                  {"type": "integer"}
                 ],
                 "minItems": 3,
                 "maxItems": 3,
@@ -1180,21 +710,15 @@
             "items": {
               "type": "array",
               "prefixItems": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "number"
-                }
+                {"type": "integer"},
+                {"type": "number"}
               ],
               "minItems": 2,
               "maxItems": 2,
               "items": false
             }
           },
-          "propertyNames": {
-            "pattern": "^[0-9]+$"
-          }
+          "propertyNames": {"pattern": "^[0-9]+$"}
         }
       },
       "required": ["civId", "treeId", "treeCommands", "enable", "buildingTech", "cart", "researchSites"],
@@ -1203,61 +727,37 @@
     "georgianTech": {
       "type": "object",
       "properties": {
-        "tech": {
-          "type": "integer"
-        },
-        "civ": {
-          "type": "integer"
-        },
+        "tech": {"type": "integer"},
+        "civ": {"type": "integer"},
         "requires": {
           "type": "array",
-          "items": {
-            "type": "integer"
-          }
+          "items": {"type": "integer"}
         },
-        "effectId": {
-          "type": "integer"
-        },
-        "requiredCount": {
-          "type": "integer"
-        },
-        "researchLocation": {
-          "type": "integer"
-        },
+        "effectId": {"type": "integer"},
+        "requiredCount": {"type": "integer"},
+        "researchLocation": {"type": "integer"},
         "researchAt": {
           "type": "array",
           "items": {
             "type": "array",
             "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              }
+              {"type": "integer"},
+              {"type": "number"}
             ],
             "minItems": 2,
             "maxItems": 2,
             "items": false
           }
         },
-        "researchTime": {
-          "type": "number"
-        },
+        "researchTime": {"type": "number"},
         "cost": {
           "type": "array",
           "items": {
             "type": "array",
             "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              }
+              {"type": "integer"},
+              {"type": "number"},
+              {"type": "integer"}
             ],
             "minItems": 3,
             "maxItems": 3,
@@ -1269,120 +769,74 @@
           "items": {
             "type": "object",
             "properties": {
-              "Type": {
-                "type": "integer"
-              },
-              "A": {
-                "type": "integer"
-              },
-              "B": {
-                "type": "integer"
-              },
-              "C": {
-                "type": "integer"
-              },
-              "D": {
-                "type": "number"
-              }
+              "Type": {"type": "integer"},
+              "A": {"type": "integer"},
+              "B": {"type": "integer"},
+              "C": {"type": "integer"},
+              "D": {"type": "number"}
             },
             "required": ["Type", "A", "B", "C", "D"],
             "additionalProperties": false
           }
         }
       },
-      "required": ["tech", "civ", "requires", "effectId", "requiredCount", "researchLocation", "researchAt", "researchTime", "cost", "commands"],
+      "required": [
+        "tech", "civ", "requires", "effectId", "requiredCount", "researchLocation", "researchAt",
+        "researchTime", "cost", "commands"
+      ],
       "additionalProperties": false
     },
     "georgianInfrastructure": {
       "type": "object",
       "properties": {
-        "civId": {
-          "type": "integer"
-        },
-        "treeId": {
-          "type": "integer"
-        },
+        "civId": {"type": "integer"},
+        "treeId": {"type": "integer"},
         "treeCommands": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "Type": {
-                "type": "integer"
-              },
-              "A": {
-                "type": "integer"
-              },
-              "B": {
-                "type": "integer"
-              },
-              "C": {
-                "type": "integer"
-              },
-              "D": {
-                "type": "number"
-              }
+              "Type": {"type": "integer"},
+              "A": {"type": "integer"},
+              "B": {"type": "integer"},
+              "C": {"type": "integer"},
+              "D": {"type": "number"}
             },
             "required": ["Type", "A", "B", "C", "D"],
             "additionalProperties": false
           }
         },
-        "enable": {
-          "$ref": "#/$defs/georgianTech"
-        },
-        "buildingTech": {
-          "$ref": "#/$defs/georgianTech"
-        },
+        "enable": {"$ref": "#/$defs/georgianTech"},
+        "buildingTech": {"$ref": "#/$defs/georgianTech"},
         "cart": {
           "type": "object",
           "properties": {
-            "unit": {
-              "type": "integer"
-            },
-            "type": {
-              "type": "integer"
-            },
-            "class": {
-              "type": "integer"
-            },
-            "buildTech": {
-              "type": "integer"
-            },
+            "unit": {"type": "integer"},
+            "type": {"type": "integer"},
+            "class": {"type": "integer"},
+            "buildTech": {"type": "integer"},
             "trainAt": {
               "type": "array",
               "items": {
                 "type": "array",
                 "prefixItems": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "number"
-                  }
+                  {"type": "integer"},
+                  {"type": "number"}
                 ],
                 "minItems": 2,
                 "maxItems": 2,
                 "items": false
               }
             },
-            "trainTime": {
-              "type": "number",
-              "minimum": 0
-            },
+            "trainTime": {"type": "number", "minimum": 0},
             "cost": {
               "type": "array",
               "items": {
                 "type": "array",
                 "prefixItems": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "integer"
-                  }
+                  {"type": "integer"},
+                  {"type": "number"},
+                  {"type": "integer"}
                 ],
                 "minItems": 3,
                 "maxItems": 3,
@@ -1400,21 +854,15 @@
             "items": {
               "type": "array",
               "prefixItems": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "number"
-                }
+                {"type": "integer"},
+                {"type": "number"}
               ],
               "minItems": 2,
               "maxItems": 2,
               "items": false
             }
           },
-          "propertyNames": {
-            "pattern": "^[0-9]+$"
-          }
+          "propertyNames": {"pattern": "^[0-9]+$"}
         }
       },
       "required": ["civId", "treeId", "treeCommands", "enable", "buildingTech", "cart", "researchSites"],
@@ -1423,61 +871,37 @@
     "slavicTech": {
       "type": "object",
       "properties": {
-        "tech": {
-          "type": "integer"
-        },
-        "civ": {
-          "type": "integer"
-        },
+        "tech": {"type": "integer"},
+        "civ": {"type": "integer"},
         "requires": {
           "type": "array",
-          "items": {
-            "type": "integer"
-          }
+          "items": {"type": "integer"}
         },
-        "effectId": {
-          "type": "integer"
-        },
-        "requiredCount": {
-          "type": "integer"
-        },
-        "researchLocation": {
-          "type": "integer"
-        },
+        "effectId": {"type": "integer"},
+        "requiredCount": {"type": "integer"},
+        "researchLocation": {"type": "integer"},
         "researchAt": {
           "type": "array",
           "items": {
             "type": "array",
             "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              }
+              {"type": "integer"},
+              {"type": "number"}
             ],
             "minItems": 2,
             "maxItems": 2,
             "items": false
           }
         },
-        "researchTime": {
-          "type": "number"
-        },
+        "researchTime": {"type": "number"},
         "cost": {
           "type": "array",
           "items": {
             "type": "array",
             "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              }
+              {"type": "integer"},
+              {"type": "number"},
+              {"type": "integer"}
             ],
             "minItems": 3,
             "maxItems": 3,
@@ -1489,59 +913,38 @@
           "items": {
             "type": "object",
             "properties": {
-              "Type": {
-                "type": "integer"
-              },
-              "A": {
-                "type": "integer"
-              },
-              "B": {
-                "type": "integer"
-              },
-              "C": {
-                "type": "integer"
-              },
-              "D": {
-                "type": "number"
-              }
+              "Type": {"type": "integer"},
+              "A": {"type": "integer"},
+              "B": {"type": "integer"},
+              "C": {"type": "integer"},
+              "D": {"type": "number"}
             },
             "required": ["Type", "A", "B", "C", "D"],
             "additionalProperties": false
           }
         }
       },
-      "required": ["tech", "civ", "requires", "effectId", "requiredCount", "researchLocation", "researchAt", "researchTime", "cost", "commands"],
+      "required": [
+        "tech", "civ", "requires", "effectId", "requiredCount", "researchLocation", "researchAt",
+        "researchTime", "cost", "commands"
+      ],
       "additionalProperties": false
     },
     "slavicTree": {
       "type": "object",
       "properties": {
-        "civId": {
-          "type": "integer"
-        },
-        "treeId": {
-          "type": "integer"
-        },
+        "civId": {"type": "integer"},
+        "treeId": {"type": "integer"},
         "commands": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "Type": {
-                "type": "integer"
-              },
-              "A": {
-                "type": "integer"
-              },
-              "B": {
-                "type": "integer"
-              },
-              "C": {
-                "type": "integer"
-              },
-              "D": {
-                "type": "number"
-              }
+              "Type": {"type": "integer"},
+              "A": {"type": "integer"},
+              "B": {"type": "integer"},
+              "C": {"type": "integer"},
+              "D": {"type": "number"}
             },
             "required": ["Type", "A", "B", "C", "D"],
             "additionalProperties": false
@@ -1554,29 +957,17 @@
     "slavicFarm": {
       "type": "object",
       "properties": {
-        "civId": {
-          "type": "integer"
-        },
+        "civId": {"type": "integer"},
         "farms": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "unit": {
-                "type": "integer"
-              },
-              "type": {
-                "type": "integer"
-              },
-              "class": {
-                "type": "integer"
-              },
-              "workRate": {
-                "type": "number"
-              },
-              "capacity": {
-                "type": "number"
-              }
+              "unit": {"type": "integer"},
+              "type": {"type": "integer"},
+              "class": {"type": "integer"},
+              "workRate": {"type": "number"},
+              "capacity": {"type": "number"}
             },
             "required": ["unit", "type", "class", "workRate", "capacity"],
             "additionalProperties": false
@@ -1589,61 +980,37 @@
     "khmerTech": {
       "type": "object",
       "properties": {
-        "tech": {
-          "type": "integer"
-        },
-        "civ": {
-          "type": "integer"
-        },
+        "tech": {"type": "integer"},
+        "civ": {"type": "integer"},
         "requires": {
           "type": "array",
-          "items": {
-            "type": "integer"
-          }
+          "items": {"type": "integer"}
         },
-        "effectId": {
-          "type": "integer"
-        },
-        "requiredCount": {
-          "type": "integer"
-        },
-        "researchLocation": {
-          "type": "integer"
-        },
+        "effectId": {"type": "integer"},
+        "requiredCount": {"type": "integer"},
+        "researchLocation": {"type": "integer"},
         "researchAt": {
           "type": "array",
           "items": {
             "type": "array",
             "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              }
+              {"type": "integer"},
+              {"type": "number"}
             ],
             "minItems": 2,
             "maxItems": 2,
             "items": false
           }
         },
-        "researchTime": {
-          "type": "number"
-        },
+        "researchTime": {"type": "number"},
         "cost": {
           "type": "array",
           "items": {
             "type": "array",
             "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "integer"
-              }
+              {"type": "integer"},
+              {"type": "number"},
+              {"type": "integer"}
             ],
             "minItems": 3,
             "maxItems": 3,
@@ -1655,59 +1022,38 @@
           "items": {
             "type": "object",
             "properties": {
-              "Type": {
-                "type": "integer"
-              },
-              "A": {
-                "type": "integer"
-              },
-              "B": {
-                "type": "integer"
-              },
-              "C": {
-                "type": "integer"
-              },
-              "D": {
-                "type": "number"
-              }
+              "Type": {"type": "integer"},
+              "A": {"type": "integer"},
+              "B": {"type": "integer"},
+              "C": {"type": "integer"},
+              "D": {"type": "number"}
             },
             "required": ["Type", "A", "B", "C", "D"],
             "additionalProperties": false
           }
         }
       },
-      "required": ["tech", "civ", "requires", "effectId", "requiredCount", "researchLocation", "researchAt", "researchTime", "cost", "commands"],
+      "required": [
+        "tech", "civ", "requires", "effectId", "requiredCount", "researchLocation", "researchAt",
+        "researchTime", "cost", "commands"
+      ],
       "additionalProperties": false
     },
     "khmerTree": {
       "type": "object",
       "properties": {
-        "civId": {
-          "type": "integer"
-        },
-        "treeId": {
-          "type": "integer"
-        },
+        "civId": {"type": "integer"},
+        "treeId": {"type": "integer"},
         "commands": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "Type": {
-                "type": "integer"
-              },
-              "A": {
-                "type": "integer"
-              },
-              "B": {
-                "type": "integer"
-              },
-              "C": {
-                "type": "integer"
-              },
-              "D": {
-                "type": "number"
-              }
+              "Type": {"type": "integer"},
+              "A": {"type": "integer"},
+              "B": {"type": "integer"},
+              "C": {"type": "integer"},
+              "D": {"type": "number"}
             },
             "required": ["Type", "A", "B", "C", "D"],
             "additionalProperties": false
@@ -1720,29 +1066,17 @@
     "khmerFarm": {
       "type": "object",
       "properties": {
-        "civId": {
-          "type": "integer"
-        },
+        "civId": {"type": "integer"},
         "farms": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "unit": {
-                "type": "integer"
-              },
-              "type": {
-                "type": "integer"
-              },
-              "class": {
-                "type": "integer"
-              },
-              "workRate": {
-                "type": "number"
-              },
-              "capacity": {
-                "type": "number"
-              }
+              "unit": {"type": "integer"},
+              "type": {"type": "integer"},
+              "class": {"type": "integer"},
+              "workRate": {"type": "number"},
+              "capacity": {"type": "number"}
             },
             "required": ["unit", "type", "class", "workRate", "capacity"],
             "additionalProperties": false
@@ -1755,37 +1089,23 @@
     "khmerTeam": {
       "type": "object",
       "properties": {
-        "civId": {
-          "type": "integer"
-        },
+        "civId": {"type": "integer"},
         "commands": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "Type": {
-                "type": "integer"
-              },
-              "A": {
-                "type": "integer"
-              },
-              "B": {
-                "type": "integer"
-              },
-              "C": {
-                "type": "integer"
-              },
-              "D": {
-                "type": "number"
-              }
+              "Type": {"type": "integer"},
+              "A": {"type": "integer"},
+              "B": {"type": "integer"},
+              "C": {"type": "integer"},
+              "D": {"type": "number"}
             },
             "required": ["Type", "A", "B", "C", "D"],
             "additionalProperties": false
           }
         },
-        "teamId": {
-          "type": "integer"
-        }
+        "teamId": {"type": "integer"}
       },
       "required": ["civId", "teamId", "commands"],
       "additionalProperties": false
@@ -1793,14 +1113,10 @@
     "khmerPrerequisites": {
       "type": "object",
       "properties": {
-        "civId": {
-          "type": "integer"
-        },
+        "civId": {"type": "integer"},
         "nodes": {
           "type": "object",
-          "additionalProperties": {
-            "$ref": "#/$defs/khmerTech"
-          }
+          "additionalProperties": {"$ref": "#/$defs/khmerTech"}
         }
       },
       "required": ["civId", "nodes"],
@@ -1809,126 +1125,64 @@
     "polesInfrastructure": {
       "type": "object",
       "properties": {
-        "civId": {
-          "type": "integer"
-        },
-        "treeId": {
-          "type": "integer"
-        },
-        "treeCommands": {
-          "$ref": "#/$defs/khmerTech/properties/commands"
-        },
-        "enable": {
-          "$ref": "#/$defs/khmerTech"
-        },
+        "civId": {"type": "integer"},
+        "treeId": {"type": "integer"},
+        "treeCommands": {"$ref": "#/$defs/khmerTech/properties/commands"},
+        "enable": {"$ref": "#/$defs/khmerTech"},
         "upgrades": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/khmerTech"
-          }
+          "items": {"$ref": "#/$defs/khmerTech"}
         },
-        "buildingTech": {
-          "$ref": "#/$defs/khmerTech"
-        },
-        "researchSites": {
-          "$ref": "#/$defs/mapucheInfrastructure/properties/researchSites"
-        },
-        "farmTech": {
-          "$ref": "#/$defs/khmerTech"
-        },
-        "marketRequirement": {
-          "$ref": "#/$defs/khmerTech"
-        },
-        "ageRequirement": {
-          "$ref": "#/$defs/khmerTech"
-        },
-        "ageNode": {
-          "$ref": "#/$defs/khmerTech"
-        },
+        "buildingTech": {"$ref": "#/$defs/khmerTech"},
+        "researchSites": {"$ref": "#/$defs/mapucheInfrastructure/properties/researchSites"},
+        "farmTech": {"$ref": "#/$defs/khmerTech"},
+        "marketRequirement": {"$ref": "#/$defs/khmerTech"},
+        "ageRequirement": {"$ref": "#/$defs/khmerTech"},
+        "ageNode": {"$ref": "#/$defs/khmerTech"},
         "folwarks": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "unit": {
-                "type": "integer"
-              },
-              "type": {
-                "type": "integer"
-              },
-              "class": {
-                "type": "integer"
-              },
-              "buildTech": {
-                "type": "integer"
-              },
-              "trainAt": {
-                "$ref": "#/$defs/khmerTech/properties/researchAt"
-              },
-              "trainTime": {
-                "type": "number",
-                "minimum": 0
-              },
-              "cost": {
-                "$ref": "#/$defs/khmerTech/properties/cost"
-              },
-              "workRate": {
-                "type": "number"
-              },
-              "populationSource": {
-                "$ref": "#/$defs/mapucheInfrastructure/properties/settlements/items/properties/populationSource"
-              }
+              "unit": {"type": "integer"},
+              "type": {"type": "integer"},
+              "class": {"type": "integer"},
+              "buildTech": {"type": "integer"},
+              "trainAt": {"$ref": "#/$defs/khmerTech/properties/researchAt"},
+              "trainTime": {"type": "number", "minimum": 0},
+              "cost": {"$ref": "#/$defs/khmerTech/properties/cost"},
+              "workRate": {"type": "number"},
+              "populationSource": {"$ref": "#/$defs/mapucheInfrastructure/properties/settlements/items/properties/populationSource"}
             },
-            "required": ["unit", "type", "class", "buildTech", "trainAt", "trainTime", "cost", "workRate", "populationSource"],
+            "required": [
+              "unit", "type", "class", "buildTech", "trainAt", "trainTime", "cost", "workRate",
+              "populationSource"
+            ],
             "additionalProperties": false
           }
         }
       },
       "required": [
-        "civId",
-        "treeId",
-        "treeCommands",
-        "enable",
-        "upgrades",
-        "buildingTech",
-        "researchSites",
-        "farmTech",
-        "marketRequirement",
-        "ageRequirement",
-        "ageNode",
-        "folwarks"
+        "civId", "treeId", "treeCommands", "enable", "upgrades", "buildingTech", "researchSites",
+        "farmTech", "marketRequirement", "ageRequirement", "ageNode", "folwarks"
       ],
       "additionalProperties": false
     },
     "mapucheInfrastructure": {
       "type": "object",
       "properties": {
-        "civId": {
-          "type": "integer"
-        },
-        "treeId": {
-          "type": "integer"
-        },
+        "civId": {"type": "integer"},
+        "treeId": {"type": "integer"},
         "treeCommands": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "Type": {
-                "type": "integer"
-              },
-              "A": {
-                "type": "integer"
-              },
-              "B": {
-                "type": "integer"
-              },
-              "C": {
-                "type": "integer"
-              },
-              "D": {
-                "type": "number"
-              }
+              "Type": {"type": "integer"},
+              "A": {"type": "integer"},
+              "B": {"type": "integer"},
+              "C": {"type": "integer"},
+              "D": {"type": "number"}
             },
             "required": ["Type", "A", "B", "C", "D"],
             "additionalProperties": false
@@ -1941,107 +1195,64 @@
             "items": {
               "type": "array",
               "prefixItems": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "number"
-                }
+                {"type": "integer"},
+                {"type": "number"}
               ],
               "minItems": 2,
               "maxItems": 2,
               "items": false
             }
           },
-          "propertyNames": {
-            "pattern": "^[0-9]+$"
-          }
+          "propertyNames": {"pattern": "^[0-9]+$"}
         },
-        "enable": {
-          "$ref": "#/$defs/khmerTech"
-        },
-        "buildingTech": {
-          "$ref": "#/$defs/khmerTech"
-        },
-        "farmTech": {
-          "$ref": "#/$defs/khmerTech"
-        },
-        "marketRequirement": {
-          "$ref": "#/$defs/khmerTech"
-        },
-        "ageRequirement": {
-          "$ref": "#/$defs/khmerTech"
-        },
+        "enable": {"$ref": "#/$defs/khmerTech"},
+        "buildingTech": {"$ref": "#/$defs/khmerTech"},
+        "farmTech": {"$ref": "#/$defs/khmerTech"},
+        "marketRequirement": {"$ref": "#/$defs/khmerTech"},
+        "ageRequirement": {"$ref": "#/$defs/khmerTech"},
         "settlements": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "unit": {
-                "type": "integer"
-              },
-              "type": {
-                "type": "integer"
-              },
-              "class": {
-                "type": "integer"
-              },
+              "unit": {"type": "integer"},
+              "type": {"type": "integer"},
+              "class": {"type": "integer"},
               "trainAt": {
                 "type": "array",
                 "items": {
                   "type": "array",
                   "prefixItems": [
-                    {
-                      "type": "integer"
-                    },
-                    {
-                      "type": "number"
-                    }
+                    {"type": "integer"},
+                    {"type": "number"}
                   ],
                   "minItems": 2,
                   "maxItems": 2,
                   "items": false
                 }
               },
-              "trainTime": {
-                "type": "number",
-                "minimum": 0
-              },
+              "trainTime": {"type": "number", "minimum": 0},
               "cost": {
                 "type": "array",
                 "items": {
                   "type": "array",
                   "prefixItems": [
-                    {
-                      "type": "integer"
-                    },
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "integer"
-                    }
+                    {"type": "integer"},
+                    {"type": "number"},
+                    {"type": "integer"}
                   ],
                   "minItems": 3,
                   "maxItems": 3,
                   "items": false
                 }
               },
-              "workRate": {
-                "type": "number"
-              },
+              "workRate": {"type": "number"},
               "populationSource": {
                 "type": "object",
                 "properties": {
-                  "type": {
-                    "type": "integer"
-                  },
-                  "amount": {
-                    "type": "number"
-                  },
-                  "flag": {
-                    "type": "integer"
-                  }
+                  "type": {"type": "integer"},
+                  "amount": {"type": "number"},
+                  "flag": {"type": "integer"}
                 },
                 "required": ["type", "amount", "flag"],
                 "additionalProperties": false
@@ -2054,24 +1265,14 @@
         "startingScout": {
           "type": "object",
           "properties": {
-            "resource": {
-              "type": "integer"
-            },
-            "unit": {
-              "type": "integer"
-            },
+            "resource": {"type": "integer"},
+            "unit": {"type": "integer"},
             "populationSource": {
               "type": "object",
               "properties": {
-                "type": {
-                  "type": "integer"
-                },
-                "amount": {
-                  "type": "number"
-                },
-                "flag": {
-                  "type": "integer"
-                }
+                "type": {"type": "integer"},
+                "amount": {"type": "number"},
+                "flag": {"type": "integer"}
               },
               "required": ["type", "amount", "flag"],
               "additionalProperties": false
@@ -2083,58 +1284,39 @@
         "baseTrain93": {
           "type": "object",
           "properties": {
-            "unit": {
-              "type": "integer"
-            },
+            "unit": {"type": "integer"},
             "trainAt": {
               "type": "array",
               "items": {
                 "type": "array",
                 "prefixItems": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "number"
-                  }
+                  {"type": "integer"},
+                  {"type": "number"}
                 ],
                 "minItems": 2,
                 "maxItems": 2,
                 "items": false
               }
             },
-            "trainTime": {
-              "type": "number",
-              "minimum": 0
-            }
+            "trainTime": {"type": "number", "minimum": 0}
           },
           "required": ["unit", "trainAt", "trainTime"],
           "additionalProperties": false
         }
       },
       "required": [
-        "civId",
-        "treeId",
-        "treeCommands",
-        "researchSites",
-        "enable",
-        "buildingTech",
-        "farmTech",
-        "marketRequirement",
-        "ageRequirement",
-        "settlements",
-        "startingScout",
-        "baseTrain93"
+        "civId", "treeId", "treeCommands", "researchSites", "enable", "buildingTech", "farmTech",
+        "marketRequirement", "ageRequirement", "settlements", "startingScout", "baseTrain93"
       ],
       "additionalProperties": false
     },
     "civSupplyHerder": {
       "type": "object",
       "properties": {
-        "unit": { "type": "integer", "minimum": 1 },
-        "workRate": { "type": "number", "exclusiveMinimum": 0 },
-        "carry": { "type": "integer", "minimum": 1 },
-        "speed": { "type": "number", "exclusiveMinimum": 0 }
+        "unit": {"type": "integer", "minimum": 1},
+        "workRate": {"type": "number", "exclusiveMinimum": 0},
+        "carry": {"type": "integer", "minimum": 1},
+        "speed": {"type": "number", "exclusiveMinimum": 0}
       },
       "required": ["unit", "workRate", "carry", "speed"],
       "additionalProperties": false
@@ -2142,8 +1324,8 @@
     "civSupplyLivestock": {
       "type": "object",
       "properties": {
-        "unit": { "type": "integer", "minimum": 1 },
-        "food": { "type": "number", "exclusiveMinimum": 0 }
+        "unit": {"type": "integer", "minimum": 1},
+        "food": {"type": "number", "exclusiveMinimum": 0}
       },
       "required": ["unit", "food"],
       "additionalProperties": false
@@ -2154,19 +1336,19 @@
         "feitoria": {
           "type": "object",
           "properties": {
-            "civ": { "const": "Portuguese" },
-            "building": { "const": 1021 },
-            "enableTech": { "const": 570 },
-            "enableEffectId": { "type": "integer", "minimum": 0 },
-            "age": { "const": 4 },
-            "population": { "type": "integer", "minimum": 1 },
+            "civ": {"const": "Portuguese"},
+            "building": {"const": 1021},
+            "enableTech": {"const": 570},
+            "enableEffectId": {"type": "integer", "minimum": 0},
+            "age": {"const": 4},
+            "population": {"type": "integer", "minimum": 1},
             "ratesPerSecond": {
               "type": "object",
               "properties": {
-                "Food": { "type": "number", "exclusiveMinimum": 0 },
-                "Wood": { "type": "number", "exclusiveMinimum": 0 },
-                "Gold": { "type": "number", "exclusiveMinimum": 0 },
-                "Stone": { "type": "number", "exclusiveMinimum": 0 }
+                "Food": {"type": "number", "exclusiveMinimum": 0},
+                "Wood": {"type": "number", "exclusiveMinimum": 0},
+                "Gold": {"type": "number", "exclusiveMinimum": 0},
+                "Stone": {"type": "number", "exclusiveMinimum": 0}
               },
               "required": ["Food", "Wood", "Gold", "Stone"],
               "additionalProperties": false
@@ -2178,30 +1360,35 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "resource": { "enum": ["Food", "Wood", "Gold", "Stone"] },
-                  "resOut": { "type": "integer", "minimum": 0 },
-                  "resMul": { "type": "integer", "minimum": 0 },
-                  "workValue": { "type": "number", "exclusiveMinimum": 0 },
-                  "civMultiplier": { "type": "number", "exclusiveMinimum": 0 }
+                  "resource": {
+                    "enum": ["Food", "Wood", "Gold", "Stone"]
+                  },
+                  "resOut": {"type": "integer", "minimum": 0},
+                  "resMul": {"type": "integer", "minimum": 0},
+                  "workValue": {"type": "number", "exclusiveMinimum": 0},
+                  "civMultiplier": {"type": "number", "exclusiveMinimum": 0}
                 },
                 "required": ["resource", "resOut", "resMul", "workValue", "civMultiplier"],
                 "additionalProperties": false
               }
             }
           },
-          "required": ["civ", "building", "enableTech", "enableEffectId", "age", "population", "ratesPerSecond", "taskSources"],
+          "required": [
+            "civ", "building", "enableTech", "enableEffectId", "age", "population", "ratesPerSecond",
+            "taskSources"
+          ],
           "additionalProperties": false
         },
         "vineyards": {
           "type": "object",
           "properties": {
-            "civ": { "const": "Burgundians" },
-            "tech": { "const": 754 },
-            "effectId": { "type": "integer", "minimum": 0 },
-            "age": { "const": 3 },
-            "researchBuilding": { "const": 82 },
-            "res236": { "type": "number", "exclusiveMinimum": 0 },
-            "effectFunction": { "const": 14 }
+            "civ": {"const": "Burgundians"},
+            "tech": {"const": 754},
+            "effectId": {"type": "integer", "minimum": 0},
+            "age": {"const": 3},
+            "researchBuilding": {"const": 82},
+            "res236": {"type": "number", "exclusiveMinimum": 0},
+            "effectFunction": {"const": 14}
           },
           "required": ["civ", "tech", "effectId", "age", "researchBuilding", "res236", "effectFunction"],
           "additionalProperties": false
@@ -2209,13 +1396,13 @@
         "paperMoney": {
           "type": "object",
           "properties": {
-            "civ": { "const": "Vietnamese" },
-            "tech": { "const": 629 },
-            "effectId": { "type": "integer", "minimum": 0 },
-            "age": { "const": 4 },
-            "researchBuilding": { "const": 82 },
-            "baseRes266": { "type": "number", "exclusiveMinimum": 0 },
-            "effectFunction": { "const": 15 },
+            "civ": {"const": "Vietnamese"},
+            "tech": {"const": 629},
+            "effectId": {"type": "integer", "minimum": 0},
+            "age": {"const": 4},
+            "researchBuilding": {"const": 82},
+            "baseRes266": {"type": "number", "exclusiveMinimum": 0},
+            "effectFunction": {"const": 15},
             "lumberTiers": {
               "type": "array",
               "minItems": 3,
@@ -2223,97 +1410,93 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "tech": { "type": "integer", "minimum": 1 },
-                  "requiresLumberTech": { "enum": [202, 203, 221] },
-                  "mul": { "type": "number", "exclusiveMinimum": 0 }
+                  "tech": {"type": "integer", "minimum": 1},
+                  "requiresLumberTech": {
+                    "enum": [202, 203, 221]
+                  },
+                  "mul": {"type": "number", "exclusiveMinimum": 0}
                 },
                 "required": ["tech", "requiresLumberTech", "mul"],
                 "additionalProperties": false
               }
             }
           },
-          "required": ["civ", "tech", "effectId", "age", "researchBuilding", "baseRes266", "effectFunction", "lumberTiers"],
+          "required": [
+            "civ", "tech", "effectId", "age", "researchBuilding", "baseRes266", "effectFunction",
+            "lumberTiers"
+          ],
           "additionalProperties": false
         },
         "fortifiedChurch": {
           "type": "object",
           "properties": {
-            "civ": { "const": "Georgians" },
-            "building": { "const": 1806 },
-            "upgradeTech": { "const": 930 },
-            "upgradeEffectId": { "type": "integer", "minimum": 0 },
-            "baseBuilding": { "const": 104 },
-            "baseEnableTech": { "const": 210 },
-            "age": { "const": 3 },
-            "auraTech": { "const": 934 },
-            "auraEffectId": { "type": "integer", "minimum": 0 },
-            "effectFunction": { "const": 9 },
-            "radiusTiles": { "type": "integer", "minimum": 1 },
-            "workRateMultiplier": { "type": "number", "exclusiveMinimum": 1 },
-            "stacks": { "const": false },
-            "appliesTo": { "const": "landVillagers" },
-            "engineSemanticsNote": { "type": "string", "minLength": 1 }
+            "civ": {"const": "Georgians"},
+            "building": {"const": 1806},
+            "upgradeTech": {"const": 930},
+            "upgradeEffectId": {"type": "integer", "minimum": 0},
+            "baseBuilding": {"const": 104},
+            "baseEnableTech": {"const": 210},
+            "age": {"const": 3},
+            "auraTech": {"const": 934},
+            "auraEffectId": {"type": "integer", "minimum": 0},
+            "effectFunction": {"const": 9},
+            "radiusTiles": {"type": "integer", "minimum": 1},
+            "workRateMultiplier": {"type": "number", "exclusiveMinimum": 1},
+            "stacks": {"const": false},
+            "appliesTo": {"const": "landVillagers"},
+            "engineSemanticsNote": {"type": "string", "minLength": 1}
           },
           "required": [
-            "civ",
-            "building",
-            "upgradeTech",
-            "upgradeEffectId",
-            "baseBuilding",
-            "baseEnableTech",
-            "age",
-            "auraTech",
-            "auraEffectId",
-            "effectFunction",
-            "radiusTiles",
-            "workRateMultiplier",
-            "stacks",
-            "appliesTo",
-            "engineSemanticsNote"
+            "civ", "building", "upgradeTech", "upgradeEffectId", "baseBuilding", "baseEnableTech",
+            "age", "auraTech", "auraEffectId", "effectFunction", "radiusTiles", "workRateMultiplier",
+            "stacks", "appliesTo", "engineSemanticsNote"
           ],
           "additionalProperties": false
         },
         "gurjaraMill": {
           "type": "object",
           "properties": {
-            "civ": { "const": "Gurjaras" },
-            "tech": { "const": 856 },
-            "effectId": { "type": "integer", "minimum": 0 },
-            "age": { "const": 1 },
+            "civ": {"const": "Gurjaras"},
+            "tech": {"const": 856},
+            "effectId": {"type": "integer", "minimum": 0},
+            "age": {"const": 1},
             "millUnits": {
               "type": "array",
               "minItems": 4,
               "maxItems": 4,
-              "items": { "type": "integer", "minimum": 1 }
+              "items": {"type": "integer", "minimum": 1}
             },
-            "capacityPerMill": { "type": "integer", "minimum": 1 },
-            "res254": { "type": "number", "exclusiveMinimum": 0 },
-            "formulaDivisor": { "type": "number", "exclusiveMinimum": 0 },
-            "globalDiminishing": { "const": true },
+            "capacityPerMill": {"type": "integer", "minimum": 1},
+            "res254": {"type": "number", "exclusiveMinimum": 0},
+            "formulaDivisor": {"type": "number", "exclusiveMinimum": 0},
+            "globalDiminishing": {"const": true},
             "livestock": {
               "type": "object",
               "properties": {
-                "sheep": { "$ref": "#/$defs/civSupplyLivestock" },
-                "cow": { "$ref": "#/$defs/civSupplyLivestock" }
+                "sheep": {"$ref": "#/$defs/civSupplyLivestock"},
+                "cow": {"$ref": "#/$defs/civSupplyLivestock"}
               },
               "required": ["sheep", "cow"],
               "additionalProperties": false
             }
           },
-          "required": ["civ", "tech", "effectId", "age", "millUnits", "capacityPerMill", "res254", "formulaDivisor", "globalDiminishing", "livestock"],
+          "required": [
+            "civ", "tech", "effectId", "age", "millUnits", "capacityPerMill", "res254",
+            "formulaDivisor", "globalDiminishing", "livestock"
+          ],
           "additionalProperties": false
         },
         "tuntian": {
           "type": "object",
           "properties": {
-            "civ": { "const": "Wei" },
-            "tech": { "const": 1061 },
-            "effectId": { "type": "integer", "minimum": 0 },
-            "age": { "const": 3 },
-            "researchBuilding": { "const": 82 },
-            "res287": { "type": "number", "exclusiveMinimum": 0 },
-            "effectFunction": { "const": 4 },
-            "periodSeconds": { "type": "integer", "minimum": 1 }
+            "civ": {"const": "Wei"},
+            "tech": {"const": 1061},
+            "effectId": {"type": "integer", "minimum": 0},
+            "age": {"const": 3},
+            "researchBuilding": {"const": 82},
+            "res287": {"type": "number", "exclusiveMinimum": 0},
+            "effectFunction": {"const": 4},
+            "periodSeconds": {"type": "integer", "minimum": 1}
           },
           "required": ["civ", "tech", "effectId", "age", "researchBuilding", "res287", "effectFunction", "periodSeconds"],
           "additionalProperties": false
@@ -2321,18 +1504,18 @@
         "khitanPasture": {
           "type": "object",
           "properties": {
-            "civ": { "const": "Khitans" },
-            "building": { "const": 1889 },
-            "completedUnit": { "const": 1897 },
-            "enableTech": { "const": 1008 },
-            "cost": { "$ref": "common.defs.json#/$defs/cost" },
-            "buildTime": { "type": "integer", "minimum": 1 },
-            "maxWorkers": { "type": "integer", "minimum": 1 },
+            "civ": {"const": "Khitans"},
+            "building": {"const": 1889},
+            "completedUnit": {"const": 1897},
+            "enableTech": {"const": 1008},
+            "cost": {"$ref": "common.defs.json#/$defs/cost"},
+            "buildTime": {"type": "integer", "minimum": 1},
+            "maxWorkers": {"type": "integer", "minimum": 1},
             "herders": {
               "type": "object",
               "properties": {
-                "female": { "$ref": "#/$defs/civSupplyHerder" },
-                "male": { "$ref": "#/$defs/civSupplyHerder" }
+                "female": {"$ref": "#/$defs/civSupplyHerder"},
+                "male": {"$ref": "#/$defs/civSupplyHerder"}
               },
               "required": ["female", "male"],
               "additionalProperties": false
@@ -2341,15 +1524,21 @@
               "type": "array",
               "minItems": 3,
               "maxItems": 3,
-              "items": { "type": "integer", "minimum": 1 }
+              "items": {"type": "integer", "minimum": 1}
             },
-            "steadyRateClosed": { "const": false }
+            "steadyRateClosed": {"const": false}
           },
-          "required": ["civ", "building", "completedUnit", "enableTech", "cost", "buildTime", "maxWorkers", "herders", "upgradeTechs", "steadyRateClosed"],
+          "required": [
+            "civ", "building", "completedUnit", "enableTech", "cost", "buildTime", "maxWorkers",
+            "herders", "upgradeTechs", "steadyRateClosed"
+          ],
           "additionalProperties": false
         }
       },
-      "required": ["feitoria", "vineyards", "paperMoney", "fortifiedChurch", "gurjaraMill", "tuntian", "khitanPasture"],
+      "required": [
+        "feitoria", "vineyards", "paperMoney", "fortifiedChurch", "gurjaraMill", "tuntian",
+        "khitanPasture"
+      ],
       "additionalProperties": false
     }
   }

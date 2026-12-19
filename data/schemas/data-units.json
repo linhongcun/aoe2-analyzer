@@ -9,114 +9,42 @@
       "form": {
         "type": "object",
         "properties": {
-          "id": {
-            "$ref": "#/items/properties/id"
-          },
-          "en": {
-            "$ref": "#/items/properties/en"
-          },
-          "zh": {
-            "$ref": "#/items/properties/zh"
-          },
-          "hp": {
-            "$ref": "#/items/properties/hp"
-          },
-          "atk": {
-            "$ref": "#/items/properties/atk"
-          },
-          "ma": {
-            "$ref": "#/items/properties/ma"
-          },
-          "pa": {
-            "$ref": "#/items/properties/pa"
-          },
-          "rng": {
-            "$ref": "#/items/properties/rng"
-          },
-          "minr": {
-            "$ref": "#/items/properties/minr"
-          },
-          "spd": {
-            "$ref": "#/items/properties/spd"
-          },
-          "los": {
-            "$ref": "#/items/properties/los"
-          },
-          "rof": {
-            "$ref": "#/items/properties/rof"
-          },
-          "acc": {
-            "$ref": "#/items/properties/acc"
-          },
-          "blast": {
-            "$ref": "#/items/properties/blast"
-          },
-          "atks": {
-            "$ref": "#/items/properties/atks"
-          },
-          "arms": {
-            "$ref": "#/items/properties/arms"
-          },
-          "armc": {
-            "$ref": "#/items/properties/armc"
-          },
-          "cls": {
-            "$ref": "#/items/properties/cls"
-          },
-          "attackDelaySeconds": {
-            "$ref": "#/items/properties/attackDelaySeconds"
-          },
-          "frameDelay": {
-            "$ref": "#/items/properties/frameDelay"
-          },
-          "garrisonCapacity": {
-            "$ref": "#/items/properties/garrisonCapacity"
-          },
-          "combatAbility": {
-            "$ref": "#/items/properties/combatAbility"
-          },
-          "datClass": {
-            "$ref": "#/items/properties/datClass"
-          },
-          "accuracyDispersion": {
-            "$ref": "#/items/properties/accuracyDispersion"
-          },
-          "collisionRadiusX": {
-            "$ref": "#/items/properties/collisionRadiusX"
-          },
-          "collisionRadiusY": {
-            "$ref": "#/items/properties/collisionRadiusY"
-          },
-          "outlineRadiusX": {
-            "$ref": "#/items/properties/outlineRadiusX"
-          },
-          "outlineRadiusY": {
-            "$ref": "#/items/properties/outlineRadiusY"
-          },
-          "projectileSpeed": {
-            "$ref": "#/items/properties/projectileSpeed"
-          },
-          "blastDamage": {
-            "$ref": "#/items/properties/blastDamage"
-          },
-          "blastAttackLevel": {
-            "$ref": "#/items/properties/blastAttackLevel"
-          },
-          "friendlyFireDamage": {
-            "$ref": "#/items/properties/friendlyFireDamage"
-          },
-          "totalProjectiles": {
-            "$ref": "#/items/properties/totalProjectiles"
-          },
-          "hasSecondaryProjectile": {
-            "$ref": "#/items/properties/hasSecondaryProjectile"
-          },
-          "projectilePassThrough": {
-            "$ref": "#/items/properties/projectilePassThrough"
-          },
-          "projectilePassThroughRatio": {
-            "$ref": "#/items/properties/projectilePassThroughRatio"
-          },
+          "id": {"$ref": "#/items/properties/id"},
+          "en": {"$ref": "#/items/properties/en"},
+          "zh": {"$ref": "#/items/properties/zh"},
+          "hp": {"$ref": "#/items/properties/hp"},
+          "atk": {"$ref": "#/items/properties/atk"},
+          "ma": {"$ref": "#/items/properties/ma"},
+          "pa": {"$ref": "#/items/properties/pa"},
+          "rng": {"$ref": "#/items/properties/rng"},
+          "minr": {"$ref": "#/items/properties/minr"},
+          "spd": {"$ref": "#/items/properties/spd"},
+          "los": {"$ref": "#/items/properties/los"},
+          "rof": {"$ref": "#/items/properties/rof"},
+          "acc": {"$ref": "#/items/properties/acc"},
+          "blast": {"$ref": "#/items/properties/blast"},
+          "atks": {"$ref": "#/items/properties/atks"},
+          "arms": {"$ref": "#/items/properties/arms"},
+          "armc": {"$ref": "#/items/properties/armc"},
+          "cls": {"$ref": "#/items/properties/cls"},
+          "attackDelaySeconds": {"$ref": "#/items/properties/attackDelaySeconds"},
+          "frameDelay": {"$ref": "#/items/properties/frameDelay"},
+          "garrisonCapacity": {"$ref": "#/items/properties/garrisonCapacity"},
+          "combatAbility": {"$ref": "#/items/properties/combatAbility"},
+          "datClass": {"$ref": "#/items/properties/datClass"},
+          "accuracyDispersion": {"$ref": "#/items/properties/accuracyDispersion"},
+          "collisionRadiusX": {"$ref": "#/items/properties/collisionRadiusX"},
+          "collisionRadiusY": {"$ref": "#/items/properties/collisionRadiusY"},
+          "outlineRadiusX": {"$ref": "#/items/properties/outlineRadiusX"},
+          "outlineRadiusY": {"$ref": "#/items/properties/outlineRadiusY"},
+          "projectileSpeed": {"$ref": "#/items/properties/projectileSpeed"},
+          "blastDamage": {"$ref": "#/items/properties/blastDamage"},
+          "blastAttackLevel": {"$ref": "#/items/properties/blastAttackLevel"},
+          "friendlyFireDamage": {"$ref": "#/items/properties/friendlyFireDamage"},
+          "totalProjectiles": {"$ref": "#/items/properties/totalProjectiles"},
+          "hasSecondaryProjectile": {"$ref": "#/items/properties/hasSecondaryProjectile"},
+          "projectilePassThrough": {"$ref": "#/items/properties/projectilePassThrough"},
+          "projectilePassThroughRatio": {"$ref": "#/items/properties/projectilePassThroughRatio"},
           "kind": {
             "enum": ["weapon", "barrage", "dismount"]
           }
@@ -129,129 +57,62 @@
           "projectilePassThroughRatio": ["projectilePassThrough"]
         },
         "required": [
-          "id",
-          "en",
-          "zh",
-          "hp",
-          "atk",
-          "ma",
-          "pa",
-          "rng",
-          "minr",
-          "spd",
-          "los",
-          "rof",
-          "acc",
-          "blast",
-          "atks",
-          "arms",
-          "armc",
-          "cls",
-          "combatAbility",
-          "datClass",
-          "kind"
+          "id", "en", "zh", "hp", "atk", "ma", "pa", "rng", "minr", "spd", "los", "rof", "acc",
+          "blast", "atks", "arms", "armc", "cls", "combatAbility", "datClass", "kind"
         ],
         "additionalProperties": false
       },
-      "id": {
-        "type": "integer",
-        "minimum": 0
-      },
-      "en": {
-        "$ref": "common.defs.json#/$defs/nonEmptyString"
-      },
-      "zh": {
-        "$ref": "common.defs.json#/$defs/nonEmptyString"
-      },
+      "id": {"type": "integer", "minimum": 0},
+      "en": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
+      "zh": {"$ref": "common.defs.json#/$defs/nonEmptyString"},
       "type": {
         "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
+          {"type": "string"},
+          {"type": "null"}
         ]
       },
-      "age": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 4
-      },
-      "b": {
-        "type": "integer"
-      },
+      "age": {"type": "integer", "minimum": 1, "maximum": 4},
+      "b": {"type": "integer"},
       "pic": {
         "type": ["integer", "string"]
       },
       "from_": {
         "anyOf": [
-          {
-            "type": "integer",
-            "minimum": 0
-          },
-          {
-            "type": "null"
-          }
+          {"type": "integer", "minimum": 0},
+          {"type": "null"}
         ]
       },
-      "cost": {
-        "$ref": "common.defs.json#/$defs/cost"
-      },
-      "hp": {
-        "type": "number"
-      },
-      "atk": {
-        "type": "number"
-      },
-      "ma": {
-        "type": "number"
-      },
-      "pa": {
-        "type": "number"
-      },
-      "rng": {
-        "type": "number"
-      },
-      "rngBd": {
-        "type": "number"
-      },
-      "minr": {
-        "type": "number"
-      },
-      "spd": {
-        "type": "number"
-      },
-      "los": {
-        "type": "number"
-      },
-      "rof": {
-        "type": "number"
-      },
-      "chargeType": { "type": "integer" },
-      "chargeEvent": { "type": "integer" },
-      "chargeTarget": { "type": "integer" },
-      "maxCharge": { "type": "number", "minimum": 0 },
-      "rechargeRate": { "type": "number", "minimum": 0 },
-      "rechargeDuration": { "type": "number", "minimum": 0 },
-      "totalProjectiles": { "type": "integer", "minimum": 2 },
-      "hasSecondaryProjectile": { "type": "boolean" },
+      "cost": {"$ref": "common.defs.json#/$defs/cost"},
+      "hp": {"type": "number"},
+      "atk": {"type": "number"},
+      "ma": {"type": "number"},
+      "pa": {"type": "number"},
+      "rng": {"type": "number"},
+      "rngBd": {"type": "number"},
+      "minr": {"type": "number"},
+      "spd": {"type": "number"},
+      "los": {"type": "number"},
+      "rof": {"type": "number"},
+      "chargeType": {"type": "integer"},
+      "chargeEvent": {"type": "integer"},
+      "chargeTarget": {"type": "integer"},
+      "maxCharge": {"type": "number", "minimum": 0},
+      "rechargeRate": {"type": "number", "minimum": 0},
+      "rechargeDuration": {"type": "number", "minimum": 0},
+      "totalProjectiles": {"type": "integer", "minimum": 2},
+      "hasSecondaryProjectile": {"type": "boolean"},
       "secondaryProjectile": {
         "type": "object",
         "properties": {
-          "speed": { "type": "number", "exclusiveMinimum": 0 },
+          "speed": {"type": "number", "exclusiveMinimum": 0},
           "atks": {
             "type": "array",
             "minItems": 1,
             "items": {
               "type": "array",
               "prefixItems": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
+                {"type": "string"},
+                {"type": "integer"}
               ],
               "items": false,
               "minItems": 2,
@@ -262,90 +123,69 @@
         "required": ["speed", "atks"],
         "additionalProperties": false
       },
-      "chargeMultiProjectiles": { "type": "boolean" },
-      "attackDelaySeconds": {
-        "type": "number",
-        "minimum": 0
-      },
-      "frameDelay": {
-        "type": "integer",
-        "minimum": 0
-      },
-      "tt": {
-        "type": "number"
-      },
-      "trainCount": {
-        "type": "integer",
-        "minimum": 2
-      },
-      "acc": {
-        "type": "number"
-      },
-      "displayedReloadTime": { "type": "number" },
-      "accuracyDispersion": {
-        "type": "number",
-        "minimum": 0
-      },
-      "collisionRadiusX": { "type": "number", "exclusiveMinimum": 0 },
-      "collisionRadiusY": { "type": "number", "exclusiveMinimum": 0 },
-      "outlineRadiusX": { "type": "number", "exclusiveMinimum": 0 },
-      "outlineRadiusY": { "type": "number", "exclusiveMinimum": 0 },
-      "projectileSpeed": { "type": "number", "exclusiveMinimum": 0 },
-      "blastDamage": { "type": "number" },
-      "blastAttackLevel": { "type": "integer", "minimum": 0 },
-      "friendlyFireDamage": { "type": "number", "minimum": 0 },
-      "blast": {
-        "type": "number"
-      },
-      "garrisonCapacity": {
-        "type": "integer",
-        "minimum": 0
-      },
-      "combatAbility": {
-        "type": "integer",
-        "minimum": 0
-      },
-      "datClass": {
-        "type": "integer",
-        "minimum": 0
-      },
+      "chargeMultiProjectiles": {"type": "boolean"},
+      "attackDelaySeconds": {"type": "number", "minimum": 0},
+      "frameDelay": {"type": "integer", "minimum": 0},
+      "tt": {"type": "number"},
+      "trainCount": {"type": "integer", "minimum": 2},
+      "acc": {"type": "number"},
+      "displayedReloadTime": {"type": "number"},
+      "accuracyDispersion": {"type": "number", "minimum": 0},
+      "collisionRadiusX": {"type": "number", "exclusiveMinimum": 0},
+      "collisionRadiusY": {"type": "number", "exclusiveMinimum": 0},
+      "outlineRadiusX": {"type": "number", "exclusiveMinimum": 0},
+      "outlineRadiusY": {"type": "number", "exclusiveMinimum": 0},
+      "projectileSpeed": {"type": "number", "exclusiveMinimum": 0},
+      "blastDamage": {"type": "number"},
+      "blastAttackLevel": {"type": "integer", "minimum": 0},
+      "friendlyFireDamage": {"type": "number", "minimum": 0},
+      "blast": {"type": "number"},
+      "garrisonCapacity": {"type": "integer", "minimum": 0},
+      "combatAbility": {"type": "integer", "minimum": 0},
+      "datClass": {"type": "integer", "minimum": 0},
       "auraTasks": {
         "type": "array",
         "minItems": 1,
         "items": {
           "type": "object",
           "properties": {
-            "mode": { "type": "string", "enum": ["aura", "formation"] },
-            "attr": { "type": "integer", "minimum": 0 },
-            "v1": { "type": "number" },
-            "v2": { "type": "number" },
-            "range": { "type": "number", "exclusiveMinimum": 0 },
+            "mode": {
+              "type": "string",
+              "enum": ["aura", "formation"]
+            },
+            "attr": {"type": "integer", "minimum": 0},
+            "v1": {"type": "number"},
+            "v2": {"type": "number"},
+            "range": {"type": "number", "exclusiveMinimum": 0},
             "targetUnits": {
               "type": "array",
               "minItems": 1,
-              "items": { "type": "integer", "minimum": 0 }
+              "items": {"type": "integer", "minimum": 0}
             },
             "targetClasses": {
               "type": "array",
               "minItems": 1,
-              "items": { "type": "integer", "minimum": 0 }
+              "items": {"type": "integer", "minimum": 0}
             }
           },
           "required": ["mode", "attr", "v1", "v2", "range"],
           "additionalProperties": false
         }
       },
-      "projectilePassThrough": { "type": "boolean" },
-      "projectilePassThroughRatio": { "type": "number", "exclusiveMinimum": 0 },
-      "onHitEffect": { "type": "string", "enum": ["dot", "slow", "attack-speed"] },
+      "projectilePassThrough": {"type": "boolean"},
+      "projectilePassThroughRatio": {"type": "number", "exclusiveMinimum": 0},
+      "onHitEffect": {
+        "type": "string",
+        "enum": ["dot", "slow", "attack-speed"]
+      },
       "onHitParams": {
         "oneOf": [
           {
             "type": "object",
             "properties": {
-              "kind": { "const": "dot" },
-              "dps": { "type": "number", "exclusiveMinimum": 0 },
-              "duration": { "type": "number", "exclusiveMinimum": 0 }
+              "kind": {"const": "dot"},
+              "dps": {"type": "number", "exclusiveMinimum": 0},
+              "duration": {"type": "number", "exclusiveMinimum": 0}
             },
             "required": ["kind", "dps", "duration"],
             "additionalProperties": false
@@ -353,9 +193,9 @@
           {
             "type": "object",
             "properties": {
-              "kind": { "const": "slow" },
-              "speedMult": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
-              "duration": { "type": "number", "exclusiveMinimum": 0 }
+              "kind": {"const": "slow"},
+              "speedMult": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+              "duration": {"type": "number", "exclusiveMinimum": 0}
             },
             "required": ["kind", "speedMult", "duration"],
             "additionalProperties": false
@@ -363,52 +203,55 @@
           {
             "type": "object",
             "properties": {
-              "kind": { "const": "attack-speed" },
-              "rofDelta": { "type": "number", "exclusiveMaximum": 0 },
-              "duration": { "type": "number", "exclusiveMinimum": 0 }
+              "kind": {"const": "attack-speed"},
+              "rofDelta": {"type": "number", "exclusiveMaximum": 0},
+              "duration": {"type": "number", "exclusiveMinimum": 0}
             },
             "required": ["kind", "rofDelta", "duration"],
             "additionalProperties": false
           }
         ]
       },
-      "damagedTargetBonus": { "type": "boolean" },
+      "damagedTargetBonus": {"type": "boolean"},
       "damagedTargetParams": {
         "type": "object",
         "properties": {
-          "attackStep": { "type": "number", "exclusiveMinimum": 0 },
-          "missingHpStep": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 }
+          "attackStep": {"type": "number", "exclusiveMinimum": 0},
+          "missingHpStep": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
         },
         "required": ["attackStep", "missingHpStep"],
         "additionalProperties": false
       },
-      "lowHpTransform": { "type": "boolean" },
+      "lowHpTransform": {"type": "boolean"},
       "lowHpTransformDetail": {
         "type": "object",
         "properties": {
-          "targetUid": { "type": "integer", "minimum": 0 },
-          "threshold": { "type": "number", "exclusiveMinimum": 0 },
-          "meleeAttackDelta": { "type": "number" },
-          "pierceArmorDelta": { "type": "number" },
-          "meleeArmorDelta": { "type": "number" },
-          "speedDelta": { "type": "number" },
-          "rofDelta": { "type": "number" }
+          "targetUid": {"type": "integer", "minimum": 0},
+          "threshold": {"type": "number", "exclusiveMinimum": 0},
+          "meleeAttackDelta": {"type": "number"},
+          "pierceArmorDelta": {"type": "number"},
+          "meleeArmorDelta": {"type": "number"},
+          "speedDelta": {"type": "number"},
+          "rofDelta": {"type": "number"}
         },
-        "required": ["targetUid", "threshold", "meleeAttackDelta", "pierceArmorDelta", "meleeArmorDelta", "speedDelta", "rofDelta"],
+        "required": [
+          "targetUid", "threshold", "meleeAttackDelta", "pierceArmorDelta", "meleeArmorDelta",
+          "speedDelta", "rofDelta"
+        ],
         "additionalProperties": false
       },
-      "deathHealAura": { "type": "boolean" },
+      "deathHealAura": {"type": "boolean"},
       "deathHealDetail": {
         "type": "object",
         "properties": {
-          "range": { "type": "number", "exclusiveMinimum": 0 },
-          "duration": { "type": "number", "exclusiveMinimum": 0 },
-          "healPerSec": { "type": "number", "exclusiveMinimum": 0 },
-          "nonStacking": { "type": "boolean" },
+          "range": {"type": "number", "exclusiveMinimum": 0},
+          "duration": {"type": "number", "exclusiveMinimum": 0},
+          "healPerSec": {"type": "number", "exclusiveMinimum": 0},
+          "nonStacking": {"type": "boolean"},
           "targetUnits": {
             "type": "array",
             "minItems": 1,
-            "items": { "type": "integer", "minimum": 0 }
+            "items": {"type": "integer", "minimum": 0}
           }
         },
         "required": ["range", "duration", "healPerSec", "nonStacking", "targetUnits"],
@@ -417,28 +260,31 @@
       "rangedChargeProjectile": {
         "type": "object",
         "properties": {
-          "projId": { "type": "integer", "minimum": 0 },
-          "speed": { "type": "number", "exclusiveMinimum": 0 },
-          "dispersion": { "type": "number", "minimum": 0 },
-          "count": { "type": "integer", "minimum": 1 },
+          "projId": {"type": "integer", "minimum": 0},
+          "speed": {"type": "number", "exclusiveMinimum": 0},
+          "dispersion": {"type": "number", "minimum": 0},
+          "count": {"type": "integer", "minimum": 1},
           "attacks": {
             "type": "array",
             "items": {
               "type": "array",
-              "prefixItems": [{ "type": "string" }, { "type": "integer" }],
+              "prefixItems": [
+                {"type": "string"},
+                {"type": "integer"}
+              ],
               "items": false,
               "minItems": 2,
               "maxItems": 2
             }
           },
-          "smartMode": { "type": "integer", "minimum": 0 },
-          "inheritsUnitAttack": { "type": "boolean" },
-          "rawIgnoreArmor": { "type": "boolean" },
+          "smartMode": {"type": "integer", "minimum": 0},
+          "inheritsUnitAttack": {"type": "boolean"},
+          "rawIgnoreArmor": {"type": "boolean"},
           "onHitSlow": {
             "type": "object",
             "properties": {
-              "speedMult": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
-              "duration": { "type": "number", "exclusiveMinimum": 0 }
+              "speedMult": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+              "duration": {"type": "number", "exclusiveMinimum": 0}
             },
             "required": ["speedMult", "duration"],
             "additionalProperties": false
@@ -446,15 +292,18 @@
           "secondary": {
             "type": "object",
             "properties": {
-              "projId": { "type": "integer", "minimum": 0 },
-              "count": { "type": "integer", "minimum": 1 },
-              "speed": { "type": "number", "exclusiveMinimum": 0 },
-              "dispersion": { "type": "number", "minimum": 0 },
+              "projId": {"type": "integer", "minimum": 0},
+              "count": {"type": "integer", "minimum": 1},
+              "speed": {"type": "number", "exclusiveMinimum": 0},
+              "dispersion": {"type": "number", "minimum": 0},
               "attacks": {
                 "type": "array",
                 "items": {
                   "type": "array",
-                  "prefixItems": [{ "type": "string" }, { "type": "integer" }],
+                  "prefixItems": [
+                    {"type": "string"},
+                    {"type": "integer"}
+                  ],
                   "items": false,
                   "minItems": 2,
                   "maxItems": 2
@@ -470,41 +319,40 @@
             "items": {
               "type": "object",
               "properties": {
-                "techId": { "type": "integer", "minimum": 0 },
+                "techId": {"type": "integer", "minimum": 0},
                 "attacks": {
                   "type": "array",
                   "minItems": 1,
                   "items": {
                     "type": "array",
-                    "prefixItems": [{ "type": "string" }, { "type": "integer" }],
+                    "prefixItems": [
+                      {"type": "string"},
+                      {"type": "integer"}
+                    ],
                     "items": false,
                     "minItems": 2,
                     "maxItems": 2
                   }
                 },
-                "applyToSecondary": { "type": "boolean" }
+                "applyToSecondary": {"type": "boolean"}
               },
               "required": ["techId", "attacks"],
               "additionalProperties": false
             }
           },
-          "grantedByTechId": { "type": "integer", "minimum": 0 }
+          "grantedByTechId": {"type": "integer", "minimum": 0}
         },
         "required": ["projId", "speed", "dispersion", "count", "attacks"],
         "additionalProperties": false
       },
-      "regenRate": { "type": "number", "exclusiveMinimum": 0 },
+      "regenRate": {"type": "number", "exclusiveMinimum": 0},
       "atks": {
         "type": "array",
         "items": {
           "type": "array",
           "prefixItems": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            }
+            {"type": "string"},
+            {"type": "number"}
           ],
           "items": false,
           "minItems": 2,
@@ -516,12 +364,8 @@
         "items": {
           "type": "array",
           "prefixItems": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            }
+            {"type": "string"},
+            {"type": "number"}
           ],
           "items": false,
           "minItems": 2,
@@ -533,95 +377,57 @@
         "items": {
           "type": "array",
           "prefixItems": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            }
+            {"type": "string"},
+            {"type": "number"}
           ],
           "items": false,
           "minItems": 2,
           "maxItems": 2
         }
       },
-      "desc": {
-        "type": "string"
-      },
+      "desc": {"type": "string"},
       "civs": {
         "type": "array",
-        "items": {
-          "$ref": "common.defs.json#/$defs/nonEmptyString"
-        }
+        "items": {"$ref": "common.defs.json#/$defs/nonEmptyString"}
       },
       "cls": {
         "type": "array",
-        "items": {
-          "type": "integer"
-        }
+        "items": {"type": "integer"}
       },
       "up": {
         "anyOf": [
           {
             "type": "array",
             "prefixItems": [
-              {
-                "$ref": "common.defs.json#/$defs/cost"
-              },
-              {
-                "type": "number"
-              }
+              {"$ref": "common.defs.json#/$defs/cost"},
+              {"type": "number"}
             ],
             "items": false,
             "minItems": 2,
             "maxItems": 2
           },
-          {
-            "type": "null"
-          }
+          {"type": "null"}
         ]
       },
-      "bz": {
-        "type": "string"
-      },
-      "ben": {
-        "type": "string"
-      },
-      "py": {
-        "type": "string",
-        "pattern": "^[a-z]*$"
-      },
-      "pyi": {
-        "type": "string",
-        "pattern": "^[a-z]*$"
-      },
+      "bz": {"type": "string"},
+      "ben": {"type": "string"},
+      "py": {"type": "string", "pattern": "^[a-z]*$"},
+      "pyi": {"type": "string", "pattern": "^[a-z]*$"},
       "conversionResistance": {
         "type": "object",
         "properties": {
-          "chanceMod": {
-            "type": "number"
-          },
-          "minTimeMod": {
-            "type": "number"
-          },
-          "maxTimeMod": {
-            "type": "number"
-          }
+          "chanceMod": {"type": "number"},
+          "minTimeMod": {"type": "number"},
+          "maxTimeMod": {"type": "number"}
         },
         "additionalProperties": false
       },
       "bengaliConversion": {
         "type": "object",
         "properties": {
-          "minTimeMod": {
-            "type": "number"
-          },
-          "maxTimeMod": {
-            "type": "number"
-          },
-          "bonusDamageReduction": {
-            "type": "number"
-          }
+          "minTimeMod": {"type": "number"},
+          "maxTimeMod": {"type": "number"},
+          "bonusDamageReduction": {"type": "number"}
         },
         "additionalProperties": false,
         "required": ["minTimeMod", "maxTimeMod", "bonusDamageReduction"]
@@ -631,15 +437,9 @@
         "items": {
           "type": "object",
           "properties": {
-            "action": {
-              "type": "number"
-            },
-            "value1": {
-              "type": "number"
-            },
-            "value2": {
-              "type": "number"
-            }
+            "action": {"type": "number"},
+            "value1": {"type": "number"},
+            "value2": {"type": "number"}
           },
           "additionalProperties": false,
           "required": ["action", "value1", "value2"]
@@ -654,40 +454,9 @@
       "projectilePassThroughRatio": ["projectilePassThrough"]
     },
     "required": [
-      "id",
-      "en",
-      "zh",
-      "type",
-      "age",
-      "b",
-      "pic",
-      "from_",
-      "cost",
-      "hp",
-      "atk",
-      "ma",
-      "pa",
-      "rng",
-      "minr",
-      "spd",
-      "los",
-      "rof",
-      "tt",
-      "acc",
-      "blast",
-      "combatAbility",
-      "datClass",
-      "atks",
-      "arms",
-      "armc",
-      "desc",
-      "civs",
-      "cls",
-      "up",
-      "bz",
-      "ben",
-      "py",
-      "pyi"
+      "id", "en", "zh", "type", "age", "b", "pic", "from_", "cost", "hp", "atk", "ma", "pa", "rng",
+      "minr", "spd", "los", "rof", "tt", "acc", "blast", "combatAbility", "datClass", "atks", "arms",
+      "armc", "desc", "civs", "cls", "up", "bz", "ben", "py", "pyi"
     ],
     "additionalProperties": false
   },

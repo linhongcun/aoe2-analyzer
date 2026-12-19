@@ -73,7 +73,7 @@ def main():
             assets = dict(executor.map(generate, jobs))
         manifest = {key: source[key] for key in ['repo', 'commit']}
         manifest['assets'] = assets
-        write_or_check(REFERENCE / 'backgrounds.json', format_json(manifest, indent=2, sort_keys=False).encode('utf-8'), check)
+        write_or_check(REFERENCE / 'backgrounds.json', format_json(manifest, sort_keys=False, hybrid=True).encode('utf-8'), check)
         print(f'文明背景：{len(assets)}项，' + ('核验通过' if check else '已生成'))
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)

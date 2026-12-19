@@ -118,7 +118,7 @@ def build(raw, units, trees, techs):
 
 
 def render(data):
-    return format_json(data, indent=2, sort_keys=True, allow_nan=False)
+    return format_json(data, sort_keys=True, compact=True, allow_nan=False)
 
 
 def main():

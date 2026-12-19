@@ -10,19 +10,12 @@
     "checkCommand": "python3 scripts/data_update_coverage.py",
     "pins": "data/sources/data_sources.json",
     "doNotHandEdit": [
-      "data/game/civs.json",
-      "data/game/units.json",
-      "data/game/techs.json",
-      "data/game/buildings.json",
-      "data/game/trees.json",
-      "data/game/effects.json",
-      "data/game/eco.json",
-      "data/game/search-py.json"
+      "data/game/civs.json", "data/game/units.json", "data/game/techs.json",
+      "data/game/buildings.json", "data/game/trees.json", "data/game/effects.json",
+      "data/game/eco.json", "data/game/search-py.json"
     ]
   },
-  "conditions": {
-    "dat-or-techtree-or-force": "set(changed) & {'dat', 'aoe2techtree'} or args.force"
-  },
+  "conditions": {"dat-or-techtree-or-force": "set(changed) & {'dat', 'aoe2techtree'} or args.force"},
   "orchestrated": [
     {
       "script": "scripts/build_data.py",
@@ -140,30 +133,14 @@
     }
   ],
   "nestedInBuildData": [
-    {
-      "script": "scripts/civs_build.py"
-    },
-    {
-      "script": "scripts/units_build.py"
-    },
-    {
-      "script": "scripts/techs_build.py"
-    },
-    {
-      "script": "scripts/trees_build.py"
-    },
-    {
-      "script": "scripts/buildings_build.py"
-    },
-    {
-      "script": "scripts/ages_build.py"
-    },
-    {
-      "script": "scripts/icons_hires.py"
-    },
-    {
-      "script": "scripts/catalog_introductions.mjs"
-    }
+    {"script": "scripts/civs_build.py"},
+    {"script": "scripts/units_build.py"},
+    {"script": "scripts/techs_build.py"},
+    {"script": "scripts/trees_build.py"},
+    {"script": "scripts/buildings_build.py"},
+    {"script": "scripts/ages_build.py"},
+    {"script": "scripts/icons_hires.py"},
+    {"script": "scripts/catalog_introductions.mjs"}
   ],
   "introductionsFact": "锁 SHA 的 issue 正文写 data_update 不跑 introductions。当前 build_data.py 会调用 catalog_introductions.mjs 编译查表，但 data_update.py 没有单独一步，也只有在 dat 或 aoe2techtree 变更或 --force 时才会跑到。人工源仍是 data/sources/catalog_introductions.json。",
   "intentionalSkips": [
@@ -229,14 +206,8 @@
       "owner": "Reid 整理、Steve 审（既有分工登记，原指 #3 开局别名，不据此新指派人员或外推现表逐项审签；每批实际整理与审核以对应 Issue / PR 为准）",
       "ownerEvidence": "Reid 整理、Steve 审（既有分工登记，原指 #3 开局别名，不据此新指派人员或外推现表逐项审签；每批实际整理与审核以对应 Issue / PR 为准）。批次索引：单位初始候选与核对 #44 / #67 / #58，后续补入 #468 / #485、#1055 / #1088；科技 1452 见 #18 / #36 / #172",
       "sourceEvidence": [
-        {
-          "scope": "unit",
-          "snippet": "初始名单来自 Reid 在 #44 的最后一版别名表（issuecomment-6106741314，替代此前两版）"
-        },
-        {
-          "scope": "tech",
-          "snippet": "#18 / #36 已采用的科技别名"
-        }
+        {"scope": "unit", "snippet": "初始名单来自 Reid 在 #44 的最后一版别名表（issuecomment-6106741314，替代此前两版）"},
+        {"scope": "tech", "snippet": "#18 / #36 已采用的科技别名"}
       ],
       "touch": "搜索别名。新增走 issue，不在别的模块另加别名表。指南与清单的分工登记仅记录既有范围，不代表全表逐项审签；单位与科技收录分别以对应 Issue / PR 为准。"
     },
@@ -330,11 +301,7 @@
       "rule": "建筑手工效果同样只在 .dat 没有对应战斗规则时回退。"
     }
   ],
-  "runtimeGuard": {
-    "file": "src/domain/effects.ts",
-    "snippet": "if (datCombat(en)) return;",
-    "minimum": 2
-  },
+  "runtimeGuard": {"file": "src/domain/effects.ts", "snippet": "if (datCombat(en)) return;", "minimum": 2},
   "civMechanisms": {
     "registries": [
       {
@@ -347,11 +314,7 @@
         "file": "src/domain/buildSimCoverage.ts",
         "role": "把文明效果分成已处理、无关、待实现、未知。未知会使开局校验失败。"
       },
-      {
-        "symbol": "SPECIAL_INCOME",
-        "file": "src/domain/specialIncome.ts",
-        "role": "特殊资源渠道主表。派生表从这里取条目。"
-      }
+      {"symbol": "SPECIAL_INCOME", "file": "src/domain/specialIncome.ts", "role": "特殊资源渠道主表。派生表从这里取条目。"}
     ],
     "contextTechAliases": {
       "ARMENIAN": "Armenians",
@@ -366,7 +329,10 @@
       "ROMAN": "Romans"
     },
     "contextTechFile": "scripts/eco_build.py",
-    "existingChecks": ["scripts/check-registries.mjs", "tests/unit/dataIntegrityAndSweep.test.ts", "tests/unit/sandboxGrowthAndPlayer.test.ts"],
+    "existingChecks": [
+      "scripts/check-registries.mjs", "tests/unit/dataIntegrityAndSweep.test.ts",
+      "tests/unit/sandboxGrowthAndPlayer.test.ts"
+    ],
     "economyNote": "已有的 *Economy.ts 必须被 buildSimMechanisms.ts import。本单不重写这些实现。只有新机制确实需要新模型时才新增文件，并同时 import、登记 CIV_MECHANISMS。"
   },
   "costBonuses": {
@@ -426,8 +392,7 @@
     "civTextMessages": [
       "unique-tech source changed; review civ_text_corrections.json",
       "unique-tech name is empty; review civ_text_corrections.json",
-      "unique-tech description separator changed; review civ_text_corrections.json",
-      "不能静默覆盖新文本"
+      "unique-tech description separator changed; review civ_text_corrections.json", "不能静默覆盖新文本"
     ]
   },
   "ci": {
@@ -440,20 +405,12 @@
     "reason": "默认 PR CI 不跑这份清单，也不恢复 full data。#865 已把 cost:check 放进 lint。本单不改 workflow 或 package.json。"
   },
   "notThisIssue": [
-    {
-      "issue": 864,
-      "status": "landed",
-      "note": "费用计入策略已由 #864 合入 costPolicy。清单只登记现行调用，不重写实现。"
-    },
+    {"issue": 864, "status": "landed", "note": "费用计入策略已由 #864 合入 costPolicy。清单只登记现行调用，不重写实现。"},
     {
       "issue": 865,
       "status": "landed",
       "note": "cost:check 已由 #865 合入 lint。本单不改 CI，也不把 data_update_coverage 加进默认门禁。"
     },
-    {
-      "issue": 869,
-      "status": "out-of-scope",
-      "note": "不把四套科技可用性收成一个布尔。"
-    }
+    {"issue": 869, "status": "out-of-scope", "note": "不把四套科技可用性收成一个布尔。"}
   ]
 }

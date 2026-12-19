@@ -6,22 +6,11 @@
     "meta": {
       "type": "object",
       "properties": {
-        "engineVerifiedInPinnedBuild": {
-          "type": "boolean"
-        },
-        "generatedBy": {
-          "type": "string"
-        },
-        "patch": {
-          "type": "string"
-        },
-        "sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "source": {
-          "type": "string"
-        }
+        "engineVerifiedInPinnedBuild": {"type": "boolean"},
+        "generatedBy": {"type": "string"},
+        "patch": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "source": {"type": "string"}
       },
       "required": ["engineVerifiedInPinnedBuild", "generatedBy", "patch", "sha256", "source"],
       "additionalProperties": false
@@ -34,18 +23,12 @@
           "properties": {
             "forms": {
               "type": "array",
-              "items": {
-                "type": "integer"
-              },
+              "items": {"type": "integer"},
               "minItems": 4,
               "maxItems": 4
             },
-            "supported": {
-              "type": "boolean"
-            },
-            "reason": {
-              "type": "string"
-            }
+            "supported": {"type": "boolean"},
+            "reason": {"type": "string"}
           },
           "required": ["forms", "supported", "reason"],
           "additionalProperties": false
@@ -56,9 +39,7 @@
     "research": {
       "type": "object",
       "patternProperties": {
-        "^[0-9]+$": {
-          "$ref": "#/$defs/rule"
-        }
+        "^[0-9]+$": {"$ref": "#/$defs/rule"}
       },
       "additionalProperties": false
     },
@@ -67,9 +48,7 @@
       "items": {
         "type": "object",
         "patternProperties": {
-          "^[0-9]+$": {
-            "$ref": "#/$defs/unit"
-          }
+          "^[0-9]+$": {"$ref": "#/$defs/unit"}
         },
         "additionalProperties": false
       }
@@ -78,38 +57,24 @@
       "type": "array",
       "items": {
         "type": "array",
-        "items": {
-          "$ref": "#/$defs/rule"
-        }
+        "items": {"$ref": "#/$defs/rule"}
       }
     },
     "civs": {
       "type": "object",
-      "propertyNames": {
-        "pattern": "\\S"
-      },
+      "propertyNames": {"pattern": "\\S"},
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "units": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "automatic": {
-            "type": "integer",
-            "minimum": 0
-          },
+          "units": {"type": "integer", "minimum": 0},
+          "automatic": {"type": "integer", "minimum": 0},
           "tree": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/command"
-            }
+            "items": {"$ref": "#/$defs/command"}
           },
           "team": {
             "type": "array",
-            "items": {
-              "$ref": "#/$defs/command"
-            }
+            "items": {"$ref": "#/$defs/command"}
           }
         },
         "required": ["units", "automatic", "tree", "team"],
@@ -126,22 +91,13 @@
         "Type": {
           "enum": [0, 4, 5, 10, 14, 15]
         },
-        "A": {
-          "type": "integer"
-        },
-        "B": {
-          "type": "integer"
-        },
+        "A": {"type": "integer"},
+        "B": {"type": "integer"},
         "C": {
           "enum": [13, 101]
         },
-        "D": {
-          "type": "number"
-        },
-        "index": {
-          "type": "integer",
-          "minimum": 0
-        }
+        "D": {"type": "number"},
+        "index": {"type": "integer", "minimum": 0}
       },
       "required": ["Type", "A", "B", "C", "D", "index"],
       "additionalProperties": false
@@ -149,26 +105,14 @@
     "rule": {
       "type": "object",
       "properties": {
-        "id": {
-          "type": "integer"
-        },
-        "name": {
-          "type": "string"
-        },
-        "effect": {
-          "type": "integer"
-        },
-        "requires": {
-          "$ref": "common.defs.json#/$defs/integerArray"
-        },
-        "count": {
-          "type": "integer"
-        },
+        "id": {"type": "integer"},
+        "name": {"type": "string"},
+        "effect": {"type": "integer"},
+        "requires": {"$ref": "common.defs.json#/$defs/integerArray"},
+        "count": {"type": "integer"},
         "commands": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/command"
-          }
+          "items": {"$ref": "#/$defs/command"}
         }
       },
       "required": ["id", "name", "effect", "requires", "count", "commands"],
@@ -177,18 +121,10 @@
     "unit": {
       "type": "object",
       "properties": {
-        "class": {
-          "type": "integer"
-        },
-        "time": {
-          "type": "number"
-        },
-        "at": {
-          "$ref": "common.defs.json#/$defs/integerArray"
-        },
-        "rate": {
-          "type": "number"
-        }
+        "class": {"type": "integer"},
+        "time": {"type": "number"},
+        "at": {"$ref": "common.defs.json#/$defs/integerArray"},
+        "rate": {"type": "number"}
       },
       "required": ["class", "time", "at", "rate"],
       "additionalProperties": false

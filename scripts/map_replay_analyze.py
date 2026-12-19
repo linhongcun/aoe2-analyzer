@@ -100,7 +100,7 @@ def merge_manifest_file(manifest_path: Path, map_id: str, match_size: str, size_
         "sizes": {k: sizes[k] for k in ("1v1", "2v2", "3v3", "4v4") if k in sizes},
     }
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    manifest_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     return doc
 
 

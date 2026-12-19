@@ -11,20 +11,20 @@
       "required": ["generatedBy", "patch", "commit", "sha256"],
       "additionalProperties": false,
       "properties": {
-        "generatedBy": { "const": "scripts/sim_research_prices_build.ts" },
-        "patch": { "type": "string", "minLength": 1 },
-        "commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
-        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        "generatedBy": {"const": "scripts/sim_research_prices_build.ts"},
+        "patch": {"type": "string", "minLength": 1},
+        "commit": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
       }
     },
     "civs": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": { "pattern": "^[A-Za-z]+$" },
+      "propertyNames": {"pattern": "^[A-Za-z]+$"},
       "additionalProperties": {
         "type": "object",
         "minProperties": 1,
-        "propertyNames": { "pattern": "^[0-9]+$" },
+        "propertyNames": {"pattern": "^[0-9]+$"},
         "additionalProperties": {
           "oneOf": [
             {
@@ -32,8 +32,8 @@
               "required": ["kind", "entry"],
               "additionalProperties": false,
               "properties": {
-                "kind": { "const": "all" },
-                "entry": { "$ref": "#/$defs/priceEntry" }
+                "kind": {"const": "all"},
+                "entry": {"$ref": "#/$defs/priceEntry"}
               }
             },
             {
@@ -41,12 +41,14 @@
               "required": ["kind", "ages"],
               "additionalProperties": false,
               "properties": {
-                "kind": { "const": "byAge" },
+                "kind": {"const": "byAge"},
                 "ages": {
                   "type": "object",
                   "minProperties": 1,
-                  "propertyNames": { "enum": ["1", "2", "3", "4"] },
-                  "additionalProperties": { "$ref": "#/$defs/priceEntry" }
+                  "propertyNames": {
+                    "enum": ["1", "2", "3", "4"]
+                  },
+                  "additionalProperties": {"$ref": "#/$defs/priceEntry"}
                 }
               }
             }
@@ -56,19 +58,21 @@
     },
     "orderModifiers": {
       "type": "object",
-      "propertyNames": { "pattern": "^[0-9]+$" },
+      "propertyNames": {"pattern": "^[0-9]+$"},
       "additionalProperties": {
         "type": "object",
         "required": ["civ", "targets"],
         "additionalProperties": false,
         "properties": {
-          "civ": { "type": ["string", "null"] },
+          "civ": {
+            "type": ["string", "null"]
+          },
           "targets": {
             "type": "array",
             "uniqueItems": true,
-            "items": { "type": "integer", "minimum": 0 }
+            "items": {"type": "integer", "minimum": 0}
           },
-          "global": { "const": true }
+          "global": {"const": true}
         }
       }
     }
@@ -76,8 +80,10 @@
   "$defs": {
     "costMap": {
       "type": "object",
-      "propertyNames": { "enum": ["Food", "Wood", "Gold", "Stone"] },
-      "additionalProperties": { "type": "number", "minimum": 0 }
+      "propertyNames": {
+        "enum": ["Food", "Wood", "Gold", "Stone"]
+      },
+      "additionalProperties": {"type": "number", "minimum": 0}
     },
     "priceEntry": {
       "type": "object",
@@ -85,11 +91,14 @@
       "additionalProperties": false,
       "properties": {
         "cost": {
-          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/costMap" }]
+          "oneOf": [
+            {"type": "null"},
+            {"$ref": "#/$defs/costMap"}
+          ]
         },
-        "free": { "const": true },
-        "zero": { "const": true },
-        "reason": { "type": "string", "minLength": 1 }
+        "free": {"const": true},
+        "zero": {"const": true},
+        "reason": {"type": "string", "minLength": 1}
       }
     }
   }

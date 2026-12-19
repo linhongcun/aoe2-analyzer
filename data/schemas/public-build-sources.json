@@ -12,31 +12,18 @@
         "properties": {
           "title": {
             "allOf": [
-              {
-                "$ref": "#/$defs/publicText"
-              },
-              {
-                "$ref": "common.defs.json#/$defs/nonEmptyString"
-              }
+              {"$ref": "#/$defs/publicText"},
+              {"$ref": "common.defs.json#/$defs/nonEmptyString"}
             ]
           },
-          "url": {
-            "$ref": "common.defs.json#/$defs/publicUrl"
-          },
+          "url": {"$ref": "common.defs.json#/$defs/publicUrl"},
           "author": {
             "allOf": [
-              {
-                "$ref": "#/$defs/publicText"
-              },
-              {
-                "$ref": "common.defs.json#/$defs/nonEmptyString"
-              }
+              {"$ref": "#/$defs/publicText"},
+              {"$ref": "common.defs.json#/$defs/nonEmptyString"}
             ]
           },
-          "accessed": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          }
+          "accessed": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}
         },
         "required": ["title", "url", "author", "accessed"],
         "additionalProperties": false
@@ -44,12 +31,8 @@
     },
     "license": {
       "allOf": [
-        {
-          "$ref": "#/$defs/publicText"
-        },
-        {
-          "$ref": "common.defs.json#/$defs/nonEmptyString"
-        }
+        {"$ref": "#/$defs/publicText"},
+        {"$ref": "common.defs.json#/$defs/nonEmptyString"}
       ]
     }
   },
@@ -58,9 +41,7 @@
   "$defs": {
     "publicText": {
       "allOf": [
-        {
-          "$ref": "common.defs.json#/$defs/sourceText"
-        },
+        {"$ref": "common.defs.json#/$defs/sourceText"},
         {
           "not": {
             "type": "string",

@@ -639,6 +639,7 @@ def main():
             path,
             value,
             check=check,
+            compact=True,
             stale_message='%s differs from pinned .dat; rerun scripts/garrison_general_build.py' % path.name,
         )
     print('garrison general data %s from pinned .dat: %d units, %d hosts' % (

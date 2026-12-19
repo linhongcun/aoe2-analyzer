@@ -109,16 +109,28 @@
       "file": "data/game/effects.json",
       "generator": "scripts/effects_build.py",
       "pin": "dat",
-      "check": ["python3 scripts/effects_build.py", "git diff --exit-code -- data/game/effects.json", "npx vite-node scripts/effects_audit.ts --check"],
-      "tests": ["tests/py/test_data_update486.py", "tests/unit/datEffects.test.ts", "tests/unit/effectsManual.test.ts"],
+      "check": [
+        "python3 scripts/effects_build.py", "git diff --exit-code -- data/game/effects.json",
+        "npx vite-node scripts/effects_audit.ts --check"
+      ],
+      "tests": [
+        "tests/py/test_data_update486.py", "tests/unit/datEffects.test.ts",
+        "tests/unit/effectsManual.test.ts"
+      ],
       "auditStatus": "audit-doc-check"
     },
     {
       "file": "data/game/eco.json",
       "generator": "scripts/eco_build.py",
       "pin": "dat",
-      "check": ["python3 scripts/eco_build.py", "git diff --exit-code -- data/game/eco.json data/reports/eco-data.json docs/reports/ECO-DATA.md"],
-      "tests": ["tests/py/test_data_update486.py", "tests/unit/dataIntegrityAndSweep.test.ts", "tests/unit/ecoPayoffDomain.test.ts"],
+      "check": [
+        "python3 scripts/eco_build.py",
+        "git diff --exit-code -- data/game/eco.json data/reports/eco-data.json docs/reports/ECO-DATA.md"
+      ],
+      "tests": [
+        "tests/py/test_data_update486.py", "tests/unit/dataIntegrityAndSweep.test.ts",
+        "tests/unit/ecoPayoffDomain.test.ts"
+      ],
       "auditStatus": "reproduced-by-check"
     },
     {
@@ -214,10 +226,8 @@
       "generator": "scripts/entity_timelines_build.py",
       "pin": "bounded",
       "inputs": [
-        "data/sources/entity_timelines/manifest.json",
-        "data/sources/entity_timelines/civs.json",
-        "data/sources/catalog_introductions.json",
-        "data/sources/data_sources.json"
+        "data/sources/entity_timelines/manifest.json", "data/sources/entity_timelines/civs.json",
+        "data/sources/catalog_introductions.json", "data/sources/data_sources.json"
       ],
       "check": ["python3 scripts/entity_timelines_build.py --check"],
       "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelinesData.test.ts"],
@@ -229,10 +239,8 @@
       "generator": "scripts/entity_timelines_build.py",
       "pin": "bounded",
       "inputs": [
-        "data/sources/entity_timelines/manifest.json",
-        "data/sources/entity_timelines/units.json",
-        "data/sources/catalog_introductions.json",
-        "data/sources/data_sources.json"
+        "data/sources/entity_timelines/manifest.json", "data/sources/entity_timelines/units.json",
+        "data/sources/catalog_introductions.json", "data/sources/data_sources.json"
       ],
       "check": ["python3 scripts/entity_timelines_build.py --check"],
       "tests": ["tests/py/test_entity_timelines1642.py", "tests/unit/entityTimelinesData.test.ts"],
@@ -245,8 +253,7 @@
       "pin": "bounded",
       "inputs": [
         "data/sources/entity_timelines/manifest.json",
-        "data/sources/entity_timelines/buildings.json",
-        "data/sources/catalog_introductions.json",
+        "data/sources/entity_timelines/buildings.json", "data/sources/catalog_introductions.json",
         "data/sources/data_sources.json"
       ],
       "check": ["python3 scripts/entity_timelines_build.py --check"],

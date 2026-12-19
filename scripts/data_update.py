@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_diff import detect_patch, diff, load_dir  # noqa: E402
 import patch_notes  # noqa: E402
+from py_build_common import dumps_hybrid_json  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'data/sources/data_sources.json'
@@ -125,7 +126,7 @@ def main():
         pins['patch'] = {'build': patch, 'date': up['halfon']['date'] if detect_patch([up['halfon']['message']]) == patch else up['aoe2techtree']['date'],
                          'name': 'DE Update %d' % patch, 'detectedFrom': '%s@%s: %s' % (S['halfon']['repo'], up['halfon']['commit'][:7], up['halfon']['message'])}
     pins['updated'] = beijing_today()
-    SRC.write_text(json.dumps(pins, ensure_ascii=False, indent=2) + '\n')
+    SRC.write_text(dumps_hybrid_json(pins))
     # 重新生成
     # 核心生成也读取 .dat（时代前置、双射程）；只变 .dat 时同样需要重新生成。
     if set(changed) & {'dat', 'aoe2techtree'} or args.force:
