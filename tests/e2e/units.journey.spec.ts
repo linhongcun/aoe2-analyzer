@@ -11,6 +11,7 @@ import {
   expectAgeValue,
   expectAxeClean,
   expectNoHorizontalOverflow,
+  expectNoWrappedNums,
   expectResponsiveClean,
   expectTouchTargets,
   hashParams,
@@ -20,6 +21,8 @@ import {
   pickAge,
   pickCiv,
   test,
+  withIsolatedPage,
+  type Locator,
   type Page,
 } from './helpers/journey';
 
@@ -321,4 +324,275 @@ test('counters, reverse counter -> duel roundtrip, civ full-tech rank & responsi
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#unit', tags: AXE_TAGS, label: 'unit-detail axe' });
   await expectNoHorizontalOverflow(page);
+});
+
+
+interface PeerCellGeom {
+  key: string;
+  visualRow: string;
+  col: string;
+  valueBottom?: number;
+  barTop?: number;
+  barBottom?: number;
+  refTop?: number;
+  diffTop?: number;
+  baseTop?: number;
+}
+
+async function readPeerCells(page: Page): Promise<PeerCellGeom[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('#unit-core .ud-peer-cell')].map((cell) => {
+      const cs = getComputedStyle(cell);
+      const top = (selector: string) => cell.querySelector(selector)?.getBoundingClientRect().top;
+      const num = cell.querySelector('.ud-stat-val .num')?.getBoundingClientRect();
+      const bar = cell.querySelector('.ud-peer-bar-slot')?.getBoundingClientRect();
+      return {
+        key: cell.dataset.stat ?? '',
+        visualRow: cs.gridRowStart,
+        col: cs.gridColumnStart,
+        valueBottom: num?.bottom,
+        barTop: bar?.top,
+        barBottom: bar?.bottom,
+        refTop: top('.ud-peer-ref-line'),
+        diffTop: top('.ud-peer-diff-block'),
+        baseTop: top('.ud-peer-self-line'),
+      };
+    }),
+  );
+}
+
+function expectPeerAligned(cells: PeerCellGeom[], label: string): void {
+  const rows = new Map<string, PeerCellGeom[]>();
+  for (const cell of cells) rows.set(cell.visualRow, [...(rows.get(cell.visualRow) ?? []), cell]);
+  for (const [row, items] of rows) {
+    expect(items.length, `${label} 第 ${row} 轨组应有同排格`).toBeGreaterThan(1);
+    for (const key of ['valueBottom', 'barTop', 'barBottom', 'refTop', 'diffTop', 'baseTop'] as const) {
+      const vals = items.map((item) => item[key]).filter((v): v is number => typeof v === 'number');
+      if (vals.length < 2) continue;
+      const spread = Math.max(...vals) - Math.min(...vals);
+      expect(spread, `${label} 第 ${row} 排 ${key} 偏差 ${spread}px：${vals.join(',')}`).toBeLessThanOrEqual(1);
+    }
+  }
+}
+
+async function expectPeerReady(page: Page): Promise<void> {
+  await expect(page.locator('button.ud-peer-cell')).toHaveCount(8);
+  await expect(page.locator('#unit-core .ud-peer-cell')).toHaveCount(8);
+  await nextFrames(page, 2);
+}
+
+async function expectFocused(target: Locator, label: string): Promise<void> {
+  await expect.poll(() => target.evaluate((el) => document.activeElement === el), { message: label }).toBe(true);
+}
+
+async function expectBarSlots(page: Page, count = 8): Promise<void> {
+  const slots = page.locator('#unit-core .ud-peer-cell .ud-peer-bar-slot');
+  await expect(slots).toHaveCount(count);
+  const bad = await slots.evaluateAll((els) =>
+    els.flatMap((el) => {
+      const h = el.getBoundingClientRect().height;
+      return h >= 9.5 && h <= 10.5 ? [] : [`${(el as HTMLElement).textContent}:${h}`];
+    }),
+  );
+  expect(bad, '10px 刻度槽').toEqual([]);
+}
+
+test('unit peer grid six-track rhythm aligns across widths, themes and preview deltas', async ({ page }) => {
+  await openRoute(page, '/unit/4', 'button.ud-peer-cell[data-stat="rng"]', { viewport: { width: 1280, height: 900 }, theme: 'light', waitFonts: true });
+  await expectPeerReady(page);
+  await expectTouchTargets(page, '#unit-core .ud-peer-grid', '同类格触区');
+  await expectAxeClean(page, { include: '#unit-core', tags: AXE_TAGS, label: '同类战力格 axe' });
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    for (const width of [1280, 390, 360] as const) {
+      await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 });
+      await nextFrames(page, 2);
+      const cells = await readPeerCells(page);
+      expect(new Set(cells.map((c) => c.col)).size, `${theme}@${width} 列数`).toBe(width === 1280 ? 4 : 2);
+      expect(new Set(cells.map((c) => c.visualRow)).size, `${theme}@${width} 视觉排数`).toBe(width === 1280 ? 2 : 4);
+      expectPeerAligned(cells, `${theme}@${width}`);
+      await expectBarSlots(page);
+      await expectNoHorizontalOverflow(page, `${theme}@${width} 同类格横向溢出`);
+      await expectNoWrappedNums(page, '#unit-core .ud-peer-grid', `${theme}@${width} 同类格数值折行`);
+      const fontSize = await page.locator('#unit-core [data-stat="dps"] .ud-stat-val').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(fontSize, `${theme}@${width} 主值字号`).toBe(width === 1280 ? 22 : 19);
+      const subgrid = await page.locator('#unit-core .ud-peer-cell').first().evaluate((el) => getComputedStyle(el).gridTemplateRows);
+      expect(subgrid).toContain('subgrid');
+    }
+  }
+  await applyTheme(page, 'light');
+  await openRoute(page, '/unit/4/Britons/4/', 'button.ud-peer-cell[data-stat="rng"]', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expectPeerReady(page);
+  await expect(page.locator('.ud-peer-self-line')).toHaveCount(8);
+  await expect(page.locator('[data-stat="rng"] .ud-peer-self-line')).toHaveText('较基础 +2');
+  expectPeerAligned(await readPeerCells(page), '不列颠步弓手较基础');
+  await modeBtn(page, '帝王满科技').click(); await expectPeerReady(page); expectPeerAligned(await readPeerCells(page), '不列颠步弓手帝王满科技');
+  const atkBadge = page.locator('[data-stat="atk"] .ud-peer-tag.is-dmg');
+  await expect(atkBadge).toHaveText('穿刺');
+  expect((await atkBadge.boundingBox())!.height, '攻击类型徽章高度').toBeLessThanOrEqual(20);
+  expect(await page.locator('.ud-rhythm-strip :is(a,button,input)').count(), '节奏条只读').toBe(0);
+  const rhythmStyle = await page.locator('.ud-rhythm-item').first().evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { bg: cs.backgroundColor, radius: cs.borderRadius, left: cs.borderLeftWidth, top: cs.borderTopWidth };
+  });
+  expect(rhythmStyle).toEqual({ bg: 'rgba(0, 0, 0, 0)', radius: '0px', left: '0px', top: '1px' });
+});
+
+test('unit peer sample modal restores trigger focus for mouse, keyboard and touch', async ({ page, browser }) => {
+  await openRoute(page, '/unit/4', 'button.ud-peer-cell[data-stat="rng"]', { viewport: { width: 1280, height: 900 } });
+  await expectPeerReady(page);
+  const cell = page.locator('button.ud-peer-cell[data-stat="dps"]');
+  const modal = page.locator('[data-t="unit-peer-sample-modal"]');
+  const close = page.locator('.ud-modal-close');
+  await cell.click();
+  await expect(modal).toBeVisible();
+  await expect(close).toBeFocused();
+  await close.click();
+  await expect(modal).toHaveCount(0);
+  await expectFocused(cell, '鼠标关闭回焦');
+  await cell.focus();
+  await page.keyboard.press('Enter');
+  await expect(modal).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(modal).toHaveCount(0);
+  await expectFocused(cell, '键盘关闭回焦');
+  await withIsolatedPage(
+    browser,
+    async (touchPage) => {
+      await openRoute(touchPage, '/unit/4', 'button.ud-peer-cell[data-stat="rng"]');
+      const touchCell = touchPage.locator('button.ud-peer-cell[data-stat="dps"]');
+      await touchCell.tap();
+      await expect(touchPage.locator('[data-t="unit-peer-sample-modal"]')).toBeVisible();
+      await touchPage.locator('.ud-modal-close').tap();
+      await expect(touchPage.locator('[data-t="unit-peer-sample-modal"]')).toHaveCount(0);
+      await expectFocused(touchCell, '触摸关闭回焦');
+    },
+    { width: 390, height: 844 },
+    { isMobile: true, hasTouch: true },
+  );
+});
+
+test('unit peer grid representative states reserve scale slots without changing data text', async ({ page }) => {
+  const openAligned = async (hash: string) => {
+    await openRoute(page, hash, 'button.ud-peer-cell[data-stat="rng"]', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expectPeerReady(page);
+    await expectBarSlots(page);
+    expectPeerAligned(await readPeerCells(page), hash);
+  };
+  for (const [id, text] of [
+    [1948, '对建筑 13'],
+    [1968, '对建筑 9'],
+    [1970, '对建筑 10'],
+  ] as const) {
+    await openAligned(`/unit/${id}`);
+    const rng = page.locator('[data-stat="rng"]');
+    await expect(rng.locator('[data-t="range-building"]')).toHaveText(text);
+    const pos = await rng.evaluate((el) => ({
+      valueBottom: el.querySelector('.ud-stat-val')!.getBoundingClientRect().bottom,
+      extraTop: el.querySelector('[data-t="range-building"]')!.getBoundingClientRect().top,
+    }));
+    expect(pos.extraTop, `/unit/${id} 建筑射程属于主值副行`).toBeGreaterThanOrEqual(pos.valueBottom - 1);
+  }
+  await openAligned('/unit/331');
+  const suffixes = page.locator('.ud-peer-cell .ud-peer-label-suffix');
+  await expect(suffixes.filter({ hasText: '（打包态）' })).toHaveCount(3);
+  await expect(suffixes.filter({ hasText: '（展开态）' })).toHaveCount(2);
+  const badSuffix = await suffixes.evaluateAll((els) =>
+    els.filter((el) => getComputedStyle(el).whiteSpace !== 'nowrap' || el.getClientRects().length !== 1).map((el) => el.textContent),
+  );
+  expect(badSuffix, '巨投后缀不缩字、不截断').toEqual([]);
+  expect((await page.locator('[data-stat="atk"] .ud-peer-tag.is-dmg').boundingBox())!.height).toBeLessThanOrEqual(20);
+  await openAligned('/unit/422');
+  await expect(page.locator('[data-stat="ma"]')).toContainText('−2');
+  await expect(page.locator('[data-stat="ma"]')).toContainText('含负值，仅看原值与点差');
+  await expect(page.locator('[data-stat="ma"]')).not.toContainText('%');
+  await expect(page.locator('[data-stat="rng"] .ud-peer-state-note')).toContainText('全零 · 不算比例');
+  for (const key of ['ma', 'rng'] as const) {
+    await expect(page.locator(`[data-stat="${key}"] .ud-peer-bar-track`)).toHaveCount(0);
+    await expect(page.locator(`[data-stat="${key}"] .ud-peer-bar-slot`)).toHaveCount(1);
+  }
+  await openAligned('/unit/125');
+  for (const key of ['dps', 'atk'] as const) {
+    await expect(page.locator(`[data-stat="${key}"] .ud-peer-state-note`)).toHaveText('有效单位不足 3 个');
+    await expect(page.locator(`[data-stat="${key}"] .ud-peer-bar-track`)).toHaveCount(0);
+  }
+  await openAligned('/unit/527');
+  await expectNoHorizontalOverflow(page, '爆破兵长值横向溢出');
+  await expectNoWrappedNums(page, '#unit-core .ud-peer-grid', '爆破兵长值折行');
+});
+
+test('unit peer grid no-table state collapses empty tracks and keeps compact base deltas', async ({ page }) => {
+  await openRoute(page, '/unit/13', '#unit-core .ud-peer-cell', { viewport: { width: 390, height: 844 }, waitFonts: true });
+  await expect(page.locator('[data-t="unit-radar-no-table"]')).toHaveText('暂无同类对照表，仅列本单位读数与变化。');
+  await expect(page.locator('#unit-core .ud-peer-cell')).toHaveCount(8);
+  await expect(page.locator('button.ud-peer-cell')).toHaveCount(0);
+  await expect(page.locator('#unit-core .ud-peer-bar-slot, #unit-core .ud-peer-ref-line, #unit-core .ud-peer-diff-block')).toHaveCount(0);
+  const compact = await page.locator('#unit-core .ud-peer-cell').evaluateAll((els) =>
+    els.every((el) => el.getBoundingClientRect().height < 80 && getComputedStyle(el).borderRadius === '0px' && getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)'),
+  );
+  expect(compact, '无池格透明、直角并压掉空轨').toBe(true);
+  await openRoute(page, '/unit/13/Britons/2/', '#unit-core .ud-peer-cell', { viewport: { width: 390, height: 844 }, waitFonts: true });
+  await expect(page.locator('.ud-peer-self-line')).toHaveCount(6);
+  await expect(page.locator('[data-stat="dps"]')).toHaveClass(/is-rows-2/);
+  await expect(page.locator('[data-stat="hp"]')).toHaveClass(/is-rows-3/);
+  expectPeerAligned(await readPeerCells(page), '无池较基础');
+  await openRoute(page, '/unit/83', '#unit-core .ud-peer-cell', { viewport: { width: 390, height: 844 }, waitFonts: true });
+  await expect(page.locator('[data-stat="atk"] .ud-peer-tag.is-dmg')).toHaveText('近战'); expectPeerAligned(await readPeerCells(page), '村民无池');
+});
+
+test('unit peer grid pending and failed reference states recover into eight sample buttons', async ({ page, pageErrors }) => {
+  let phase: 'hold' | 'fail' | 'pass' = 'hold';
+  let releaseHold!: () => void;
+  const hold = new Promise<void>((resolve) => (releaseHold = resolve));
+  await page.route(/\/assets\/trees-[^/]+\.js(?:\?.*)?$/, async (route) => {
+    if (phase === 'hold') await hold;
+    if (phase === 'fail') return route.abort();
+    return route.continue();
+  });
+  await openRoute(page, '/unit/4', '#unit-core .ud-peer-cell', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('.ud-peer-cell.is-reference-pending')).toHaveCount(8);
+  await expect(page.locator('.ud-peer-state-note', { hasText: '参照待恢复' })).toHaveCount(8);
+  await expect(page.locator('button.ud-peer-cell')).toHaveCount(0);
+  await expectBarSlots(page);
+  phase = 'fail';
+  releaseHold();
+  await expect(page.locator('[data-t="unit-core-trees-retry"]')).toBeVisible();
+  await expect(page.locator('button.ud-peer-cell')).toHaveCount(0);
+  await expect(page.locator('.ud-peer-cell.is-reference-pending')).toHaveCount(8);
+  await expect(page.locator('.ud-peer-bar-track')).toHaveCount(0);
+  phase = 'pass';
+  await page.locator('[data-t="unit-core-trees-retry"]').click();
+  await expectPeerReady(page);
+  await expect(page.locator('.ud-peer-state-note', { hasText: '参照待恢复' })).toHaveCount(0);
+  await expect(page.locator('.ud-peer-bar-track')).toHaveCount(8);
+  expectPeerAligned(await readPeerCells(page), '参照恢复');
+  const expectedNetworkNoise = /Failed to load resource|net::ERR_FAILED|dynamically imported module/;
+  const unexpected = pageErrors.filter((error) => !expectedNetworkNoise.test(error));
+  expect(unexpected, '受控断网外不应有运行时错误').toEqual([]);
+  pageErrors.length = 0;
+});
+
+test('unit peer grid keeps form switching scroll anchor and adjacent read-only rhythm intact', async ({ page }) => {
+  await openRoute(page, '/unit/1759', 'button.ud-peer-cell[data-stat="rng"]', { viewport: { width: 1280, height: 900 } });
+  await expectPeerReady(page);
+  expectPeerAligned(await readPeerCells(page), '战车远程初始');
+  await expect(page.locator('[data-stat="atk"] .ud-peer-tag.is-dmg')).toHaveText('穿刺');
+  await page.evaluate(() => window.scrollTo(0, 100));
+  await nextFrames(page, 1);
+  expect(await page.evaluate(() => window.scrollY), '切档前预置滚动').toBe(100);
+  await page.locator('[data-weapon="melee"]').click();
+  await expect(page).toHaveURL(/#\/unit\/1738/);
+  await expectPeerReady(page);
+  await nextFrames(page, 2);
+  expect(await page.evaluate(() => window.scrollY), '战车切档不得回顶').toBe(100);
+  expect(await page.locator('[data-weapon="melee"]').evaluate((el) => document.activeElement === el), '当前档位保留焦点').toBe(true);
+  await expect(page.locator('[data-t="unit-form-archetype-switch"]')).toBeInViewport();
+  expectPeerAligned(await readPeerCells(page), '战车近战切档');
+  await page.locator('[data-weapon="ranged"]').click();
+  await expect(page).toHaveURL(/#\/unit\/1759/);
+  await expectPeerReady(page);
+  expect(await page.evaluate(() => window.scrollY), '战车切回不回升').toBe(100);
+  await openRoute(page, '/unit/1761', 'button.ud-peer-cell[data-stat="rng"]', { viewport: { width: 1280, height: 900 } }); await expectPeerReady(page); expectPeerAligned(await readPeerCells(page), '精锐战车远程');
+  await page.locator('[data-weapon="melee"]').click(); await expect(page).toHaveURL(/#\/unit\/1740/); await expectPeerReady(page); expectPeerAligned(await readPeerCells(page), '精锐战车近战');
+  for (const mode of ['文明加成', '帝王满科技'] as const) { await modeBtn(page, mode).click(); await expectPeerReady(page); expectPeerAligned(await readPeerCells(page), `精锐战车${mode}`); }
 });
