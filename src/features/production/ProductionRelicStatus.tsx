@@ -5,7 +5,7 @@ import { RES_ZH } from '../../domain/ratings';
 import { Icon } from '../../shared/ui/Icon';
 import type { RelicDataPhase, RelicReadinessState, RelicSurfaceState } from './productionSupplyCopy';
 import { SUPPLY_PENDING_BADGE, SUPPLY_RELIC_RETRYING_LABEL, SUPPLY_RELIC_RETRY_LABEL, SUPPLY_RELIC_STATE_COPY } from './productionSupplyCopy';
-import type { RelicIncomeLoadState } from './useRelicIncomeData';
+import type { RelicIncomeLoadState } from '../../shared/hooks/useRelicIncomeData';
 import type { RelicRetryOrigin } from './useRelicRetryFocus';
 
 export interface RelicRetryHandlers {

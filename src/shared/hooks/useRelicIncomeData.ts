@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { civs } from '../../data';
 import type { RelicIncomeData } from '../../domain/relicIncome';
-import { handleDynamicImportError } from '../../shared/utils/chunkRecoveryBrowser';
+import { handleDynamicImportError } from '../utils/chunkRecoveryBrowser';
 
 export type RelicIncomeStatus = 'idle' | 'loading' | 'retrying' | 'ready' | 'error';
 
@@ -19,6 +19,7 @@ type RelicModuleUrlObserver = { takeUrl: () => string | null; disconnect: () => 
 const RELIC_RESOURCES = ['Gold', 'Food', 'Wood', 'Stone'] as const;
 const sessionRelicModuleUrl: { current: string | null } = { current: null };
 
+/** 本地结构校验（不静态引入 domain/relicIncome，确保生产页零预加载且 /assets/relicIncome-*.js 唯一对应数据分包）。 */
 function isValidRelicSnapshot(value: unknown): value is RelicIncomeData {
   if (!value || typeof value !== 'object') return false;
   const d = value as RelicIncomeData;
@@ -41,6 +42,7 @@ function isValidRelicSnapshot(value: unknown): value is RelicIncomeData {
   );
 }
 
+/** 浏览器分包网络错误通常带有实际 URL；记住它可在首败后绕开失败模块缓存，确保用户重试发出真实请求。 */
 function relicModuleUrlFromError(error: unknown): string | null {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   const match = message.match(/https?:\/\/\S+\/(?:assets\/relicIncome-[^/\s"'()]+\.js|src\/data\/relicIncome\.ts)(?:\?[^\s"'()]*)?/i);
@@ -67,6 +69,10 @@ function relicModuleUrlFromPerformance(): string | null {
   return relicModuleUrlFromEntries(performance.getEntriesByType('resource'));
 }
 
+/**
+ * 实时订阅本次动态导入的资源条目；即使全局 resource timing buffer 已满（如浏览百科后达 250 上限），
+ * PerformanceObserver 仍会投递新建的圣物分包条目，且不修改或依赖全局 buffer。
+ */
 function observeRelicModuleUrl(onUrl: (url: string) => void): RelicModuleUrlObserver | null {
   if (typeof PerformanceObserver !== 'function') return null;
   try {
@@ -87,6 +93,7 @@ function observeRelicModuleUrl(onUrl: (url: string) => void): RelicModuleUrlObse
   }
 }
 
+/** 按需动态加载圣物固定数据；收起不取消已发起请求，响应只按请求序号入账。 */
 export function useRelicIncomeData(active = true): RelicIncomeLoadState {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<RelicState>({ data: null, status: 'idle' });
@@ -101,8 +108,6 @@ export function useRelicIncomeData(active = true): RelicIncomeLoadState {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      observerRef.current?.disconnect();
-      observerRef.current = null;
     };
   }, []);
 

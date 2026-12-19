@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { coreCache, loadCore, loadTrees, treesCache } from '../../data';
-import type { ProductionContext } from '../../domain/production';
-import { handleDynamicImportError } from '../../shared/utils/chunkRecoveryBrowser';
+import { coreCache, loadCore, loadTrees, treesCache, type Core } from '../../data';
+import type { Trees } from '../../domain/types';
+import { handleDynamicImportError } from '../utils/chunkRecoveryBrowser';
 
-export function useEcoPayoffContext() {
-  const [context, setContext] = useState<ProductionContext | null>(() =>
+export interface CoreTreesContext {
+  core: Core;
+  trees: Trees;
+}
+
+export function useCoreTreesContext() {
+  const [context, setContext] = useState<CoreTreesContext | null>(() =>
     coreCache && treesCache ? { core: coreCache, trees: treesCache } : null,
   );
   const [error, setError] = useState(false);

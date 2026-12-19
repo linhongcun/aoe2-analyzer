@@ -1,10 +1,12 @@
-import { CONSTRUCTION_LIMIT } from '../../domain/construction';
-import { Icon } from '../../shared/ui/Icon';
-import { parseBuilderCount } from './constructionFormat';
+import { Icon } from './Icon';
 
-export interface ConstructionStepperProps {
+export interface NumberStepperProps {
   id: string;
   value: string;
+  min: number;
+  max: number;
+  parse: (raw: string) => number | null;
+  classPrefix: string;
   inputLabel: string;
   fieldLabel: string;
   invalid?: boolean;
@@ -13,37 +15,41 @@ export interface ConstructionStepperProps {
   onChange: (next: string) => void;
 }
 
-export function ConstructionStepper({
+export function NumberStepper({
   id,
   value,
+  min,
+  max,
+  parse,
+  classPrefix,
   inputLabel,
   fieldLabel,
   invalid,
   disabled,
   describedBy,
   onChange,
-}: ConstructionStepperProps) {
-  const parsed = parseBuilderCount(value);
-  const canDec = !disabled && parsed !== null && parsed > 1;
-  const canInc = !disabled && parsed !== null && parsed < CONSTRUCTION_LIMIT;
+}: NumberStepperProps) {
+  const parsed = parse(value);
+  const canDec = !disabled && parsed !== null && parsed > min;
+  const canInc = !disabled && parsed !== null && parsed < max;
   const isInvalid = invalid === true;
 
   return (
-    <div className={isInvalid ? 'con-stepper is-invalid' : 'con-stepper'}>
+    <div className={isInvalid ? `${classPrefix} is-invalid` : classPrefix}>
       <button
         type="button"
-        className="con-stepper-btn"
+        className={`${classPrefix}-btn`}
         aria-label={`${fieldLabel}减少一人`}
         disabled={!canDec}
         onClick={() => {
-          if (parsed !== null && parsed > 1) onChange(String(parsed - 1));
+          if (parsed !== null && parsed > min) onChange(String(parsed - 1));
         }}
       >
         <Icon name="minus" />
       </button>
       <input
         id={id}
-        className="con-stepper-input num nw"
+        className={`${classPrefix}-input num nw`}
         type="text"
         inputMode="numeric"
         value={value}
@@ -55,11 +61,11 @@ export function ConstructionStepper({
       />
       <button
         type="button"
-        className="con-stepper-btn"
+        className={`${classPrefix}-btn`}
         aria-label={`${fieldLabel}增加一人`}
         disabled={!canInc}
         onClick={() => {
-          if (parsed !== null && parsed < CONSTRUCTION_LIMIT) onChange(String(parsed + 1));
+          if (parsed !== null && parsed < max) onChange(String(parsed + 1));
         }}
       >
         <Icon name="plus" />

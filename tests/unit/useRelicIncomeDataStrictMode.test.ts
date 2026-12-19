@@ -7,9 +7,9 @@ import { calculateProduction, DEFAULT_PRODUCTION, type ProductionConfig, type Pr
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../src/domain/productionSupplyTypes';
 import type { RelicIncomeData } from '../../src/domain/relicIncome';
 import { emptyArmySupply } from '../../src/features/production/armySupplyCodec';
-import type { RelicIncomeLoadState, RelicIncomeStatus } from '../../src/features/production/useRelicIncomeData';
+import type { RelicIncomeLoadState, RelicIncomeStatus } from '../../src/shared/hooks/useRelicIncomeData';
 
-type HookModule = typeof import('../../src/features/production/useRelicIncomeData');
+type HookModule = typeof import('../../src/shared/hooks/useRelicIncomeData');
 type ObserveRelic = (relic: RelicIncomeLoadState) => void;
 
 const validRelicRaw = relicRaw as unknown as RelicIncomeData;
@@ -189,7 +189,7 @@ async function setupRelicHarness(raw: unknown) {
   const [react, dom, hook] = await Promise.all([
     import('react'),
     import('react-dom/client'),
-    import('../../src/features/production/useRelicIncomeData') as Promise<HookModule>,
+    import('../../src/shared/hooks/useRelicIncomeData') as Promise<HookModule>,
   ]);
   const { act, createElement, StrictMode } = react;
   const closers: Array<() => Promise<void>> = [];

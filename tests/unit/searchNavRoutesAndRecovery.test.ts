@@ -69,9 +69,9 @@ describe('Search scoring, pinyin, aliases & route registry / retirement (#36 / #
     expect(search(sample, 'yx')[0]?.id).toBe('569');
     expect(PAGES.find((p) => p.key === 'sandbox')?.searchAliases).toEqual(expect.arrayContaining(['开局流程', '推演']));
 
-    // Registry invariants & retired routes redirected to '/' (#891 / #1753 / #1771 / #1772)
+    // Registry invariants & retired routes removed from registry (#891 / #1753 / #1771 / #1772 / Issue 2395)
     for (const key of ['events', 'players', 'player-detail']) {
-      expect(PAGES.find((p) => p.key === key), key).toMatchObject({ kind: 'redirect', redirectTo: '/', entry: 'none' });
+      expect(PAGES.find((p) => p.key === key), key).toBeUndefined();
     }
     expect([...LAZY_COMPONENTS]).not.toContain('Events');
     expect([...LAZY_COMPONENTS]).not.toContain('TeamBonuses');

@@ -16,7 +16,7 @@ import {
 } from '../../domain/productionSupplyTypes';
 import { RelicRetryButton, type RelicRetryHandlers } from './ProductionRelicStatus';
 import { QtyStepper } from './QtyStepper';
-import type { RelicIncomeLoadState } from './useRelicIncomeData';
+import type { RelicIncomeLoadState } from '../../shared/hooks/useRelicIncomeData';
 import {
   ARMY_SUPPLY_TECH_NOTE,
   FISH_SOURCE_LABELS,

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { civByEn } from '../../data';
 import type { RelicIncomeConfig, RelicIncomeData, RelicIncomeResult, RelicResource } from '../../domain/relicIncome';
 import { RK, StatIcon } from '../../shared/ui/art';
-import type { RelicIncomeStatus } from './useRelicIncomeData';
+import type { RelicIncomeStatus } from '../../shared/hooks/useRelicIncomeData';
 import { relicAtheismSummary, relicCountNumber, relicMinutesNumber, relicResultErrorText, relicTargetNumber, relicTimelineRows } from './relicIncomeView';
 
 const resourceNames: Record<RelicResource, string> = { Gold: '黄金', Food: '食物', Wood: '木材', Stone: '石料' };

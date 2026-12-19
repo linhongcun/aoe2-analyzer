@@ -5,7 +5,7 @@ import { validateProductionSupply } from '../../domain/productionSupply';
 import { DEFAULT_PRODUCTION_SUPPLY, type ProductionSupplyConfig, type ProductionSupplyLedger } from '../../domain/productionSupplyTypes';
 import { ProductionRelicPanelStatus, type RelicRetryHandlers } from './ProductionRelicStatus';
 import { ProductionSupplySections } from './ProductionSupplySections';
-import type { RelicIncomeLoadState } from './useRelicIncomeData';
+import type { RelicIncomeLoadState } from '../../shared/hooks/useRelicIncomeData';
 import { SUPPLY_ENABLE_HELP, SUPPLY_ENABLE_LABEL, SUPPLY_NOTICE, SUPPLY_PANEL_TITLE, relicSupplyReadiness, supplyHeadBadge } from './productionSupplyCopy';
 
 /** 首次进入或经外部导航（非页内 replace 更新）切到另一链接时，同步展开态与当前链接的供给启用态。 */
