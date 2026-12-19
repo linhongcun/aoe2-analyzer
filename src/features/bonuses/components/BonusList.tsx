@@ -34,6 +34,15 @@ const matchQuery = (b: CivBonusEnt, ql: string) =>
 const matchCat = (b: CivBonusEnt, cat: string) => !cat || (cat === '团队' ? b.team : b.cats.includes(cat as never));
 const matchLevel = (b: CivBonusEnt, lv: string) => (!lv ? true : lv === 'none' ? levelOf(b) === 'none' : levelOf(b) !== 'none');
 
+function measureSettledStickyBottom(topbar: HTMLElement | null, stickyBar: HTMLElement | null): number {
+  const topbarBottom = topbar?.getBoundingClientRect().bottom ?? 0;
+  if (!stickyBar) return topbarBottom;
+  const rect = stickyBar.getBoundingClientRect();
+  const cssTop = Number.parseFloat(window.getComputedStyle(stickyBar).top);
+  const settledTop = Number.isFinite(cssTop) ? Math.max(topbarBottom, cssTop) : topbarBottom;
+  return Math.max(topbarBottom, settledTop + rect.height);
+}
+
 function useBonusStick(root: RefObject<HTMLElement | null>, filter: RefObject<HTMLElement | null>, search: RefObject<HTMLElement | null>) {
   const [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
@@ -138,6 +147,13 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
   const pendingQRef = useRef<string | null>(null);
   const pendingResetRef = useRef(false);
   const [resetTick, setResetTick] = useState(0);
+  const cancelPendingDebounce = useCallback(() => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    pendingQRef.current = null;
+  }, []);
   const applyFilters = useCallback(
     (next: { q: string; cat: string; lv: string }) => {
       setQ(next.q);
@@ -156,12 +172,8 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
   }
   // 渲染提交后同步丢弃未决防抖定时器与待提交草稿（仅触碰 ref，不置状态）。
   useLayoutEffect(() => {
-    if (debounceRef.current !== null) {
-      window.clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-    pendingQRef.current = null;
-  }, [q]);
+    cancelPendingDebounce();
+  }, [q, cancelPendingDebounce]);
   useEffect(
     () => () => {
       if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
@@ -178,22 +190,24 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     const alreadyApplied = persistedKey !== null && hasAppliedBonusIncomingKey(persistedKey);
     if (persistedKey) markAppliedBonusIncomingKey(persistedKey);
     if (!alreadyApplied && !bonusReturn.ownsRestore) {
+      setDraftQBase(urlQuery!);
+      setDraftQ(urlQuery!);
       setQ(urlQuery!);
       setCat('');
       setLv('');
     }
   }
+  useLayoutEffect(() => {
+    if (incomingToken !== null && appliedIncomingToken === incomingToken) cancelPendingDebounce();
+  }, [incomingToken, appliedIncomingToken, cancelPendingDebounce]);
   const narrow = useBonusStick(rootRef, filterRef, searchRef);
   const requestReset = () => {
     pendingResetRef.current = true;
     setResetTick((tick) => tick + 1);
   };
   const commitDraft = (next: string, reset: boolean) => {
-    if (debounceRef.current !== null) {
-      window.clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-    pendingQRef.current = null;
+    cancelPendingDebounce();
+    setDismissedInvalidKey(location.key);
     setDraftQ(next);
     bonusReturn.clearReturnNotice();
     if (next !== q) setQ(next);
@@ -207,18 +221,16 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     debounceRef.current = window.setTimeout(() => {
       debounceRef.current = null;
       pendingQRef.current = null;
+      if (composingRef.current) return;
+      setDismissedInvalidKey(location.key);
       bonusReturn.clearReturnNotice();
       if (next !== q) setQ(next);
       requestReset();
     }, SEARCH_DEBOUNCE_MS);
   };
   const flushPendingQ = () => {
-    if (debounceRef.current !== null) {
-      window.clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
     const pending = pendingQRef.current;
-    pendingQRef.current = null;
+    cancelPendingDebounce();
     if (pending !== null && pending !== q) setQ(pending);
   };
   // 主动筛选归位：仅消费显式交互置位的一次性标记，POP 恢复/水合/跳文明/手动滚动均不触发。
@@ -231,7 +243,7 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     const isNarrow = window.matchMedia(BONUS_NARROW_QUERY).matches;
     const stickyBar = root.querySelector<HTMLElement>(isNarrow ? '.bon-filter-main' : '.bon-filter');
     const topbar = document.querySelector<HTMLElement>('header.topbar');
-    const stickyBottom = Math.max(topbar?.getBoundingClientRect().bottom ?? 0, stickyBar?.getBoundingClientRect().bottom ?? 0);
+    const stickyBottom = measureSettledStickyBottom(topbar ?? null, stickyBar);
     const anchor = isNarrow ? root.querySelector<HTMLElement>('.bon-result-row') : root.querySelector<HTMLElement>('#blist');
     const anchorRect = anchor?.getBoundingClientRect();
     if (!anchorRect) return;
@@ -264,11 +276,7 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
   const clear = () => {
     setDismissedInvalidKey(location.key);
     bonusReturn.clearReturnNotice();
-    if (debounceRef.current !== null) {
-      window.clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-    pendingQRef.current = null;
+    cancelPendingDebounce();
     setDraftQ('');
     setQ('');
     setCat('');
@@ -322,6 +330,7 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
             onChange={handleDraftChange}
             onCompositionStart={() => {
               composingRef.current = true;
+              cancelPendingDebounce();
             }}
             onCompositionEnd={(e) => {
               composingRef.current = false;

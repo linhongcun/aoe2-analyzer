@@ -394,6 +394,37 @@ test('bonuses 390x420 empty search keeps count row and empty card visible', asyn
   await expectBoxFullyVisible(page.locator('#blist.bon-empty'), 420, m.stickyBottom);
 });
 
+test('bonuses same-word ?q hydration recalibrates draft and cancels pending debounce', async ({ page }) => {
+  const bq = page.locator('#bq');
+  await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await bq.fill('a');
+  await expect(bq).toHaveValue('a');
+  await expect.poll(async () => page.locator('#blist li').count()).toBeLessThan(281);
+  const committedRows = await page.locator('#blist li').count();
+  const committedCount = await page.locator('#bcnt').textContent();
+
+  await bq.pressSequentially('b');
+  await expect(bq).toHaveValue('ab');
+  await page.evaluate(() => {
+    window.location.hash = '#/bonuses?q=a';
+  });
+  await expect(page).toHaveURL(/#\/bonuses\?q=a$/);
+  await expect(bq).toHaveValue('a');
+  await page.waitForTimeout(180);
+  await expect(bq).toHaveValue('a');
+  expect(await page.locator('#blist li').count()).toBe(committedRows);
+  await expect(page.locator('#bcnt')).toHaveText(committedCount!);
+});
+
+test('bonuses invalid detail notice clears after committing a search', async ({ page }) => {
+  const notice = page.getByText('未找到这条加成，已返回加成目录。', { exact: true });
+  await openRoute(page, '/civ/Franks/bonus/999', '#bq', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await expect(notice).toBeVisible();
+  await page.locator('#bq').fill('法兰克');
+  await expect(page.locator('#bcnt')).toContainText('5 / 281');
+  await expect(notice).toHaveCount(0);
+});
+
 test('bonuses scroll reset preserves jump-to-civ, detail return and ?q= hydration', async ({ page }) => {
   const bq = page.locator('#bq');
   // ?q= 外链直达水合：全新加载不归位（保持 scrollY = 0）
@@ -423,9 +454,7 @@ test('bonuses scroll reset preserves jump-to-civ, detail return and ?q= hydratio
   await page.goBack();
   await expect(page.locator('#bcnt')).toContainText('5 / 281');
   await expect(bq).toHaveValue('法兰克');
-  await expect
-    .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - before))
-    .toBeLessThanOrEqual(30);
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(30);
   await expect(firstBonusGroup(page).locator('.bg-row a').first()).toBeFocused();
 
   await page.setViewportSize({ width: 1280, height: 900 });
