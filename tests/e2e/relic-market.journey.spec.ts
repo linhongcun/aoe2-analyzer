@@ -3,32 +3,27 @@
  * (Issue 2171 / 2188), standalone /relic-income presets/civs/atheism/grand-trunk-road/retry (Issue 2249),
  * and /market trading/dual-plan/merged card (Issue 2249 / 2367).
  */
-import {
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectResponsiveClean,
-  openRoute,
-  pickCiv,
-  test,
-  withIsolatedPage,
-} from './helpers/journey';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, expectResponsiveClean, openRoute, pickCiv, test, withIsolatedPage } from './helpers/journey';
 import { marketHash, PROD_AXE_TAGS, RELIC_CHUNK_RE, relicIncomeHash, routeRelicOutcomes } from './helpers/production';
 
 const PROD_RELIC_SAMPLE = '/production?civ=Burgundians&age=3&walk=3&farm=1&techs=&rows=38%3A101%3A2%2C83%3A109%3A1&sup=1&relics=4';
 
 test('production relic chunk fail/corrupt retry recovery & stale navigation isolation', async ({ browser }) => {
   // 1. Network abort -> error state with panel/summary retry -> retry succeeds -> 21 villagers
-  const ctx1 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const p1 = await ctx1.newPage();
-  const tracker1 = await routeRelicOutcomes(p1, ['fail', 'success']);
-  await p1.goto(`./#${PROD_RELIC_SAMPLE}`);
-  await expect(p1.getByTestId('supply-relic-pending')).toHaveAttribute('data-state', 'error', { timeout: 15_000 });
-  await expect(p1.getByTestId('production-total')).toHaveCount(0);
-  await p1.locator('[data-relic-retry="panel"]').first().click();
-  await expect(p1.getByTestId('production-total')).toHaveText('合计 21 人', { timeout: 15_000 });
-  expect(tracker1.count()).toBeGreaterThanOrEqual(2);
-  await ctx1.close();
+  await withIsolatedPage(
+    browser,
+    async (p1) => {
+      const tracker1 = await routeRelicOutcomes(p1, ['fail', 'success']);
+      await p1.goto(`./#${PROD_RELIC_SAMPLE}`);
+      await expect(p1.getByTestId('supply-relic-pending')).toHaveAttribute('data-state', 'error', { timeout: 15_000 });
+      await expect(p1.getByTestId('production-total')).toHaveCount(0);
+      await p1.locator('[data-relic-retry="panel"]').first().click();
+      await expect(p1.getByTestId('production-total')).toHaveText('合计 21 人', { timeout: 15_000 });
+      expect(tracker1.count()).toBeGreaterThanOrEqual(2);
+    },
+    { width: 1280, height: 900 },
+    { ignoreConsole: /ERR_FAILED|Failed to load resource/ },
+  );
 
   // 2. Corrupt module payload -> validation failure -> summary retry succeeds -> 21 villagers
   await withIsolatedPage(browser, async (p2) => {

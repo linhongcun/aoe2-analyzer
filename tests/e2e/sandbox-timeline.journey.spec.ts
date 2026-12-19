@@ -3,15 +3,7 @@
  * readout locking & harassment markers, animation/steps/chart tab sync, bottleneck jump,
  * wood reconciliation, same-tick sub-steps, no practice residue & responsive Axe hygiene.
  */
-import {
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectResponsiveClean,
-  hashParams,
-  openRoute,
-  test,
-} from './helpers/journey';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, expectResponsiveClean, hashParams, nextFrames, openRoute, test } from './helpers/journey';
 import {
   activateSandboxAnimation,
   activateSandboxChart,
@@ -145,4 +137,57 @@ test('horizon divider alignment, responsive layout hygiene & Axe WCAG AA', async
   await expectAxeClean(page, { include: '.cbo-result', tags: SANDBOX_AXE_TAGS, label: 'sandbox-timeline light axe' });
   await expectResponsiveClean(page, { scope: '.cbo-result', widths: [360, 390, 1280], themes: ['light', 'dark'], label: 'sandbox-timeline' });
   await expectNoHorizontalOverflow(page);
+});
+
+test('main & mini player playback sync and positive growth feedback vs backward silence', async ({ page }) => {
+  test.setTimeout(90_000);
+  // 1. Main player plays to end (25:00) and replays on click
+  await openRoute(page, FRANKS_25, '[data-testid="sbx-time-player"]', { viewport: { width: 1280, height: 900 } });
+  const clockInput = page.getByTestId('sbx-clock-input');
+  await seekSandboxClock(page, '24:59');
+  await page.getByTestId('sbx-btn-play').click();
+  await expect(page.getByTestId('sbx-play-status')).toContainText('已到终点', { timeout: 4_000 });
+  await expect(clockInput).toHaveValue('25:00');
+  await expect(page.getByTestId('sbx-btn-play')).toContainText('重播');
+  await page.getByTestId('sbx-btn-play').click();
+  await expect(page.getByTestId('sbx-play-status')).toContainText('播放中');
+  await expect(page.getByTestId('sbx-btn-play')).toContainText('暂停');
+  await page.getByTestId('sbx-btn-play').click();
+  await expect(page.getByTestId('sbx-play-status')).not.toContainText('播放中');
+
+  // 2. Mini-player at 390px advances shared clock without scrolling and pauses cleanly
+  await openRoute(page, FRANKS_25, '[data-testid="sbx-time-player"]', { viewport: { width: 390, height: 844 } });
+  await seekSandboxClock(page, '18:50');
+  await page.getByTestId('sbx-clock-input').blur();
+  await nextFrames(page, 2);
+  const scrollTarget = await page.evaluate(() => {
+    const player = document.querySelector('[data-testid="sbx-time-player"]')!;
+    const mid = document.querySelector('.sbx-base-mid-grid')!;
+    const topbar = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const playerLimit = player.getBoundingClientRect().bottom + window.scrollY - topbar;
+    const midLimit = mid.getBoundingClientRect().top + window.scrollY - (window.innerHeight - 60);
+    return Math.ceil(Math.max(playerLimit, midLimit) + 12);
+  });
+  await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'auto' }), scrollTarget);
+  await nextFrames(page, 2);
+  await expect(page.getByTestId('sbx-mini-player')).toBeVisible();
+  const beforeScrollY = await page.evaluate(() => window.scrollY);
+  const beforeClock = await page.getByTestId('sbx-clock-input').inputValue();
+  await page.getByTestId('sbx-mini-play').click();
+  await expect(page.getByTestId('sbx-play-status')).toContainText('播放中');
+  await expect.poll(() => page.getByTestId('sbx-clock-input').inputValue()).not.toBe(beforeClock);
+  expect(await page.evaluate(() => window.scrollY)).toBe(beforeScrollY);
+  await page.getByTestId('sbx-mini-play').click();
+  await expect(page.getByTestId('sbx-play-status')).not.toContainText('播放中');
+
+  // 3. Forward seek triggers positive growth badges; backward seek stays silent
+  await openRoute(page, '/sandbox?v=1&civ=Franks', '[data-testid="sbx-time-player"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-testid^="sbx-growth-"]')).toHaveCount(0);
+  await seekSandboxClock(page, '0:00');
+  await seekSandboxClock(page, '1:15.1');
+  await expect(page.getByTestId('sbx-growth-villager-food')).toHaveText('+4');
+  await expect(page.getByTestId('sbx-growth-building-70')).toHaveText('建成 +2');
+  expect(await page.locator('.is-grow-hit').count()).toBeGreaterThan(0);
+  await seekSandboxClock(page, '0:00');
+  await expect(page.locator('[data-testid^="sbx-growth-"]')).toHaveCount(0);
 });

@@ -1,11 +1,4 @@
-import {
-  activateSandboxAnimation,
-  activateSandboxChart,
-  activateSandboxSteps,
-  ensureSandboxSummaryOpen,
-  expect,
-  type Page,
-} from '../fixtures';
+import { activateSandboxAnimation, activateSandboxChart, activateSandboxSteps, ensureSandboxSummaryOpen, expect, type Page } from '../fixtures';
 
 export { activateSandboxAnimation, activateSandboxChart, activateSandboxSteps, ensureSandboxSummaryOpen };
 
@@ -32,7 +25,10 @@ export async function expectWoodReconZeroResidual(page: Page, label = '木材核
   return closing;
 }
 
-export async function openHorizonSnap(page: Page): Promise<void> {
+export async function openHorizonSnap(page: Page, expectedHeading?: string): Promise<void> {
+  if (expectedHeading) {
+    await expect(page.locator('#cbo-result-heading')).toContainText(expectedHeading, { timeout: 15_000 });
+  }
   await ensureSandboxSummaryOpen(page);
   const toggle = page.getByTestId('sbx-horizon-snap-toggle');
   await expect(toggle).toBeVisible();

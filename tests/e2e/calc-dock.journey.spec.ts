@@ -7,7 +7,9 @@ import {
   dockButton,
   expectCalcDockMatchesGeometry,
   expectCriticalThreshold,
+  scrollTitleUnderBar,
   scrollToDocumentTop,
+  waitForScrollSettled,
   type CalcDockSelectors,
 } from './calcDock';
 import { expect, expectAxeClean, expectNoHorizontalOverflow, openRoute, test } from './helpers/journey';
@@ -50,4 +52,25 @@ test('mobile calc-dock jump threshold, landing focus ring & desktop static basel
   // 3. Desktop 1280px hides jump-to-result button cleanly
   await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]', { viewport: { width: 1280, height: 900 } });
   await expect(dockButton(page, '看结果')).toHaveCount(0);
+});
+
+test('390px production error state: jump to error summary, return via fix button preserving draft & recover total', async ({ page }) => {
+  await openRoute(page, '/production?civ=Franks&age=3&walk=3&farm=1&techs=&rows=38:101:101', '.production-errors', {
+    viewport: { width: 390, height: 844 },
+  });
+  await scrollToDocumentTop(page);
+  const errSelectors: CalcDockSelectors = { ...PROD_SELECTORS, critical: '.production-errors ul > li:first-child' };
+  await scrollTitleUnderBar(page, PROD_SELECTORS, 5);
+  await expect(dockButton(page, '看结果')).toBeVisible();
+  await expectCriticalThreshold(page, errSelectors, 'production-error-threshold');
+  await clickJumpAndExpectLanding(page, errSelectors, 'production-summary-title', 'production-error-jump');
+
+  // Click bottom dock "去修正" -> refocuses #production-count-0 with draft '101' intact -> fix to '2' restores total
+  await dockButton(page, '去修正').click({ force: true });
+  await waitForScrollSettled(page);
+  await expect(page.locator('#production-count-0')).toBeFocused();
+  await expect(page.locator('#production-count-0')).toHaveValue('101');
+  await page.locator('#production-count-0').fill('2');
+  await expect(page.getByTestId('production-total')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
 });

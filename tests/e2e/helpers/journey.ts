@@ -1,4 +1,4 @@
-import type { Browser } from '@playwright/test';
+import type { Browser, BrowserContext } from '@playwright/test';
 import {
   applyTheme,
   expect,
@@ -132,16 +132,46 @@ export async function withIsolatedPage<T>(
   browser: Browser,
   fn: (page: Page) => Promise<T>,
   viewport: { width: number; height: number } = { width: 1280, height: 900 },
+  opts: { ignoreConsole?: RegExp; isMobile?: boolean; hasTouch?: boolean } = {},
 ): Promise<T> {
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({
+    viewport,
+    ...(opts.isMobile !== undefined ? { isMobile: opts.isMobile } : {}),
+    ...(opts.hasTouch !== undefined ? { hasTouch: opts.hasTouch } : {}),
+  });
   const page = await context.newPage();
-  const assertClean = watchPageErrors(page);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !(opts.ignoreConsole && opts.ignoreConsole.test(m.text()))) {
+      errors.push(`console.error: ${m.text()}`);
+    }
+  });
   try {
     const result = await fn(page);
-    assertClean();
+    expect(errors, '隔离页面不应出现运行时或控制台错误').toEqual([]);
     return result;
   } finally {
     await context.close();
+  }
+}
+
+/** Open an extra tab on an existing BrowserContext with automatic pageerror/console.error guard. */
+export async function withWatchedTab<T>(context: BrowserContext, fn: (tab: Page) => Promise<T>, opts: { ignoreConsole?: RegExp } = {}): Promise<T> {
+  const tab = await context.newPage();
+  const errors: string[] = [];
+  tab.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  tab.on('console', (m) => {
+    if (m.type() === 'error' && !(opts.ignoreConsole && opts.ignoreConsole.test(m.text()))) {
+      errors.push(`console.error: ${m.text()}`);
+    }
+  });
+  try {
+    const result = await fn(tab);
+    expect(errors, '新标签页不应出现运行时或控制台错误').toEqual([]);
+    return result;
+  } finally {
+    await tab.close();
   }
 }
 

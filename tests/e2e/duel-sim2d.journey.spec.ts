@@ -12,6 +12,7 @@ import {
   hashParams,
   openRoute,
   test,
+  withWatchedTab,
 } from './helpers/journey';
 
 const AB = 'a=359.Byzantines.4.f.&b=569.Franks.4.f.';
@@ -78,10 +79,10 @@ test('deterministic vs stochastic seed URL roundtrip, swap preservation & 10-run
   const customSeed = hashParams(page).get('seed');
   const seededHeadline = (await page.locator('#duel-res .duel-win').textContent()) ?? '';
 
-  const tab = await context.newPage();
-  await tab.goto(page.url());
-  await expect(tab.locator('#duel-res .duel-win')).toHaveText(seededHeadline);
-  await tab.close();
+  await withWatchedTab(context, async (tab) => {
+    await tab.goto(page.url());
+    await expect(tab.locator('#duel-res .duel-win')).toHaveText(seededHeadline);
+  });
 
   await page.getByRole('button', { name: '互换 A、B 双方', exact: true }).click();
   expect(hashParams(page).get('seed')).toBe(customSeed);
@@ -154,26 +155,26 @@ test('120v120 canvas, over-cap & Petard fallbacks, rapid-edit stability & worker
   await expect(page.locator('[data-t="replay-A"]')).toContainText('/ 17 个单位');
 
   // Worker error fallback & in-place retry recovery (single + mixed)
-  const errPage = await context.newPage();
-  await installFailFirstWorker(errPage);
-  await errPage.setViewportSize({ width: 1280, height: 900 });
-  await errPage.goto('./#/duel?a=1227.Bulgarians.4.f.&b=569.Franks.4.f.&m=n&na=120&nb=120');
-  await expect(errPage.locator('[data-t="replay-fallback"][data-fallback-kind="worker-error"]')).toBeVisible();
-  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析');
-  const urlBefore = errPage.url();
-  await errPage.locator('[data-t="replay-worker-retry"]').click();
-  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真', { timeout: 15_000 });
-  expect(errPage.url()).toBe(urlBefore);
+  await withWatchedTab(context, async (errPage) => {
+    await installFailFirstWorker(errPage);
+    await errPage.setViewportSize({ width: 1280, height: 900 });
+    await errPage.goto('./#/duel?a=1227.Bulgarians.4.f.&b=569.Franks.4.f.&m=n&na=120&nb=120');
+    await expect(errPage.locator('[data-t="replay-fallback"][data-fallback-kind="worker-error"]')).toBeVisible();
+    await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析');
+    const urlBefore = errPage.url();
+    await errPage.locator('[data-t="replay-worker-retry"]').click();
+    await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真', { timeout: 15_000 });
+    expect(errPage.url()).toBe(urlBefore);
 
-  const qMix120 = buildMixedDuelHash(
-    { civ: 'Goths', age: '4', techs: [], rows: [{ uid: '359', qty: '120' }] },
-    { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '120' }] },
-  );
-  await errPage.goto(`./#${qMix120}`);
-  await expect(errPage.locator('[data-t="replay-fallback"][data-fallback-kind="worker-error"]')).toBeVisible();
-  await errPage.locator('[data-t="replay-worker-retry"]').click();
-  await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真', { timeout: 15_000 });
-  await errPage.close();
+    const qMix120 = buildMixedDuelHash(
+      { civ: 'Goths', age: '4', techs: [], rows: [{ uid: '359', qty: '120' }] },
+      { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '120' }] },
+    );
+    await errPage.goto(`./#${qMix120}`);
+    await expect(errPage.locator('[data-t="replay-fallback"][data-fallback-kind="worker-error"]')).toBeVisible();
+    await errPage.locator('[data-t="replay-worker-retry"]').click();
+    await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真', { timeout: 15_000 });
+  });
 
   await expectNoWrappedNums(page, '#duel');
   await expectAxeClean(page, { include: '#duel', tags: AXE_WCAG21, label: 'duel-sim2d axe' });

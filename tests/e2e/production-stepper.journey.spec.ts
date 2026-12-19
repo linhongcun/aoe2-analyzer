@@ -11,14 +11,16 @@ import {
   expectResponsiveClean,
   openRoute,
   test,
+  withIsolatedPage,
+  withWatchedTab,
 } from './helpers/journey';
 import { expectQtyStepperGeometry, PROD_AXE_TAGS } from './helpers/production';
 
 const BASE_ROUTE = '/production?civ=Burgundians&age=3&walk=3&farm=1&techs=&rows=38:101:2,83:109:1';
 const SUPPLY_ROUTE = `${BASE_ROUTE}&sup=1&relics=4&ships=8`;
 
-test('stepper 44x44 geometry, edge-click isolation & live total updates across widths', async ({ page }) => {
-  for (const width of [360, 390, 1280] as const) {
+test('stepper 44x44 geometry, inner-edge misclick guard & touch edge isolation', async ({ page, browser }) => {
+  for (const width of [360, 390, 901, 1280] as const) {
     await openRoute(page, BASE_ROUTE, '[data-testid="production-total"]', {
       viewport: { width, height: 844 },
       theme: width === 390 ? 'dark' : 'light',
@@ -28,25 +30,56 @@ test('stepper 44x44 geometry, edge-click isolation & live total updates across w
     await expectNoHorizontalOverflow(page, `stepper@${width}`);
   }
 
-  // Click minus/plus edges and verify input center does not trigger step
-  await openRoute(page, BASE_ROUTE, '[data-testid="production-total"]', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  // At 901px split layout, test inner edges (minus right edge, input left/right inner edges, plus left edge)
+  await openRoute(page, BASE_ROUTE, '[data-testid="production-total"]', { viewport: { width: 901, height: 844 }, theme: 'light' });
   const input0 = page.locator('#production-count-0');
   const group0 = input0.locator('xpath=..');
-  const plusBox = (await group0.locator('button').nth(1).boundingBox())!;
   const minusBox = (await group0.locator('button').nth(0).boundingBox())!;
   const inputBox = (await input0.boundingBox())!;
+  const plusBox = (await group0.locator('button').nth(1).boundingBox())!;
+  const midY = inputBox.y + inputBox.height / 2;
 
-  await page.mouse.click(inputBox.x + inputBox.width / 2, inputBox.y + inputBox.height / 2);
+  // Input right & left inner edges must focus input only (no step, no URL or total change)
+  const urlBefore = page.url();
+  for (const x of [inputBox.x + 1, inputBox.x + inputBox.width - 1]) {
+    await page.mouse.click(x, midY);
+    await expect(input0).toBeFocused();
+    await expect(input0).toHaveValue('2');
+    await expect(page.getByTestId('production-total')).toHaveText('合计 30 人');
+    expect(page.url()).toBe(urlBefore);
+  }
+
+  // Minus right inner edge decrements cleanly (must not misfocus input) & rewrites URL
+  await page.mouse.click(minusBox.x + minusBox.width - 1, midY);
+  await expect(input0).toHaveValue('1');
+  await expect(page.getByTestId('production-total')).toHaveText('合计 18 人');
+  expect(page.url()).not.toBe(urlBefore);
+
+  // Plus left inner edge increments back to 2 & restores total
+  await page.mouse.click(plusBox.x + 1, midY);
   await expect(input0).toHaveValue('2');
   await expect(page.getByTestId('production-total')).toHaveText('合计 30 人');
 
-  await page.mouse.click(plusBox.x + plusBox.width - 4, plusBox.y + plusBox.height / 2);
-  await expect(input0).toHaveValue('3');
-  await expect(page.getByTestId('production-total')).toHaveText('合计 44 人');
-
-  await page.mouse.click(minusBox.x + 4, minusBox.y + minusBox.height / 2);
-  await expect(input0).toHaveValue('2');
-  await expect(page.getByTestId('production-total')).toHaveText('合计 30 人');
+  // Touch tap on input right & left inner edges at 390px must focus input without accidental step
+  await withIsolatedPage(
+    browser,
+    async (touchPage) => {
+      await openRoute(touchPage, BASE_ROUTE, '[data-testid="production-total"]', { viewport: { width: 390, height: 844 }, theme: 'light' });
+      const tInput = touchPage.locator('#production-count-0');
+      await tInput.scrollIntoViewIfNeeded();
+      const box = (await tInput.boundingBox())!;
+      const tUrl = touchPage.url();
+      for (const x of [box.x + 1, box.x + box.width - 1]) {
+        await touchPage.touchscreen.tap(x, box.y + box.height / 2);
+        await expect(tInput).toBeFocused();
+        await expect(tInput).toHaveValue('2');
+        await expect(touchPage.getByTestId('production-total')).toHaveText('合计 30 人');
+        expect(touchPage.url()).toBe(tUrl);
+      }
+    },
+    { width: 390, height: 844 },
+    { isMobile: true, hasTouch: true },
+  );
 });
 
 test('stepper state boundaries, direct keyboard edit, zero clamp & URL share roundtrip', async ({ page, context }) => {
@@ -75,11 +108,11 @@ test('stepper state boundaries, direct keyboard edit, zero clamp & URL share rou
 
   await page.getByRole('button', { name: '复制方案链接', exact: true }).click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  const tab = await context.newPage();
-  await tab.goto(copied);
-  await expect(tab.locator('#production-count-0')).toHaveValue('3');
-  await expect(tab.getByTestId('production-total')).toHaveText('合计 44 人');
-  await tab.close();
+  await withWatchedTab(context, async (tab) => {
+    await tab.goto(copied);
+    await expect(tab.locator('#production-count-0')).toHaveValue('3');
+    await expect(tab.getByTestId('production-total')).toHaveText('合计 44 人');
+  });
 
   // Invalid draft preserves user text, disables share, and recovers upon valid entry
   await input0.fill('abc');

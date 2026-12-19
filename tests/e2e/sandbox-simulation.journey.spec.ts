@@ -4,14 +4,7 @@
  * Muisca settlement & Khmer zero-false-positive farm handling (Issue 2388),
  * clarity/growth feedback & footer 8-section model notes.
  */
-import {
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  openRoute,
-  test,
-} from './helpers/journey';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, openRoute, test } from './helpers/journey';
 import {
   activateSandboxAnimation,
   activateSandboxSteps,
@@ -32,7 +25,7 @@ test('auto-camps & woodline refresh: Franks/Japanese 25m ledger jump vs 15m shor
   test.setTimeout(90_000);
   // 1. Franks 3TC 25m: auto-camps/refresh visible in horizon snap, step jump & wood recon
   await openRoute(page, FRANKS_3TC_25, '[data-testid="sbx-time-player"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await openHorizonSnap(page);
+  await openHorizonSnap(page, '法兰克');
   await expect(page.getByTestId('cbo-horizon-auto-camps')).toContainText(/自动增营\s+\d+/);
   expect(await page.getByTestId('cbo-horizon-snap').innerText()).toMatch(/自动增营\s+[1-9]\d*|刷新伐木场\s+[1-9]\d*|补农田交存点\s+[1-9]\d*/);
   await page.getByTestId('sbx-summary-toggle').click();
@@ -57,12 +50,12 @@ test('auto-camps & woodline refresh: Franks/Japanese 25m ledger jump vs 15m shor
 
   // 2. Japanese 25m: local lumber camp refresh recorded
   await openRoute(page, JAPANESE_25, '[data-testid="sbx-time-player"]');
-  await openHorizonSnap(page);
+  await openHorizonSnap(page, '日本');
   expect(await page.getByTestId('cbo-horizon-snap').innerText()).toMatch(/刷新伐木场\s+[1-9]\d*/);
 
   // 3. Short 15m game triggers 0 auto-camps
   await openRoute(page, SHORT_FEUDAL_15, '[data-testid="sbx-time-player"]');
-  await openHorizonSnap(page);
+  await openHorizonSnap(page, '通用');
   await expect(page.getByTestId('cbo-horizon-auto-camps')).toContainText('自动增营 0');
 });
 
@@ -70,7 +63,7 @@ test('Armenian zero-wood mule cart move, Muisca settlement & Khmer zero-false-po
   test.setTimeout(90_000);
   // 1. Armenians 25m: zero-wood mule cart move (0, never -0)
   await openRoute(page, ARMENIANS_MULE_25, '[data-testid="sbx-time-player"]', { viewport: { width: 1280, height: 900 }, theme: 'dark' });
-  await openHorizonSnap(page);
+  await openHorizonSnap(page, '亚美尼亚');
   await expect(page.getByTestId('cbo-horizon-snap')).toContainText(/骡车前移\s+[1-9]\d*\s*次/);
   await page.getByTestId('sbx-summary-toggle').click();
 
@@ -90,13 +83,13 @@ test('Armenian zero-wood mule cart move, Muisca settlement & Khmer zero-false-po
 
   // 2. Muisca settlement
   await openRoute(page, MUISCA_25, '[data-testid="sbx-time-player"]', { theme: 'light' });
-  await openHorizonSnap(page);
+  await openHorizonSnap(page, '穆伊斯卡');
   await expect(page.getByTestId('cbo-horizon-auto-camps')).toContainText(/自动增营\s+\d+/);
   await expect(page.getByTestId('cbo-horizon-snap')).not.toContainText('骡车前移');
 
   // 3. Khmer zero false-positive farm drop-off warnings
   await openRoute(page, KHMER_25, '[data-testid="sbx-time-player"]');
-  await openHorizonSnap(page);
+  await openHorizonSnap(page, '高棉');
   await expect(page.getByTestId('cbo-horizon-snap')).not.toContainText('补农田交存点');
   const resultText = await page.locator('.cbo-result').innerText();
   expect(resultText).not.toContain('农田免回仓未计入');

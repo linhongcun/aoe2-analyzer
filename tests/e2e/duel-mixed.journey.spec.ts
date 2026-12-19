@@ -11,7 +11,9 @@ import {
   expectResponsiveClean,
   hashParams,
   openRoute,
+  pickCiv,
   test,
+  withWatchedTab,
 } from './helpers/journey';
 
 test('mixed army row CRUD, reorder, stale invalidation, share tab, swap & exit confirmation', async ({ page, context }) => {
@@ -36,11 +38,11 @@ test('mixed army row CRUD, reorder, stale invalidation, share tab, swap & exit c
   await page.locator('#mix-a-qty-1').fill('14');
   await expect(page.getByTestId('mixed-result')).toHaveCount(0);
   await expect(page.getByText('配置已变化，请重新计算。', { exact: true })).toBeVisible();
-  const tab = await context.newPage();
-  await tab.goto(page.url());
-  await expect(tab.locator('#mix-a-qty-1')).toHaveValue('14');
-  await expect(tab.getByTestId('mixed-result')).toBeVisible();
-  await tab.close();
+  await withWatchedTab(context, async (tab) => {
+    await tab.goto(page.url());
+    await expect(tab.locator('#mix-a-qty-1')).toHaveValue('14');
+    await expect(tab.getByTestId('mixed-result')).toBeVisible();
+  });
 
   // Reorder row 2 up + swap A/B twice
   await page.getByRole('button', { name: 'A 方第 2 行上移', exact: true }).click();
@@ -71,7 +73,15 @@ test('mixed validation, 3-row cap, legacy rule upgrades & fail-closed bad URLs',
   }
 
   // Legacy frontline-v2 upgrade flow
-  const ma = JSON.stringify({ civ: 'Franks', age: '3', techs: [], rows: [{ uid: '38', qty: '6' }, { uid: '448', qty: '4' }] });
+  const ma = JSON.stringify({
+    civ: 'Franks',
+    age: '3',
+    techs: [],
+    rows: [
+      { uid: '38', qty: '6' },
+      { uid: '448', qty: '4' },
+    ],
+  });
   const mb = JSON.stringify({ civ: 'Franks', age: '3', techs: ['39', '67', '68', '81', '82'], rows: [{ uid: '38', qty: '6' }] });
   const qV2 = new URLSearchParams({ m: 'mix', rule: 'frontline-v2', data: 'DE-OLD', ma, mb });
   await openRoute(page, `/duel?${qV2}`, '#mix-upgrade-title');
@@ -137,19 +147,42 @@ test('defensive buildings, garrison collapse event, range toggle, ledger & produ
 test('mixed tech hints, over-120 fallback & pending-B entry from formations', async ({ page }) => {
   // Over-120 fallback consistency
   const overUrl = buildMixedDuelHash(
-    { civ: 'Goths', age: '4', techs: [], rows: [{ uid: '359', qty: '80' }, { uid: '5', qty: '50' }] },
+    {
+      civ: 'Goths',
+      age: '4',
+      techs: [],
+      rows: [
+        { uid: '359', qty: '80' },
+        { uid: '5', qty: '50' },
+      ],
+    },
     { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '40' }] },
   );
   await openRoute(page, overUrl, '[data-testid="mixed-result"]', { viewport: { width: 1280, height: 900 } });
   await expect(page.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析');
   await expect(page.locator('[data-t="replay-fallback"]')).toHaveAttribute('data-fallback-kind', 'over-unit-cap');
 
-  // Formations direct link -> mixed duel with bPending banner -> pick B -> calculate
+  // Formations direct link -> mixed duel with bPending -> pick B civ -> write mb -> add B unit -> calculate
   await openRoute(page, '/formations?civ=Bengalis&age=4&route=bengalis-elephant-elephant-archer', '#fm-duel');
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
   await expect(page.getByTestId('mix-b-pending-banner')).toBeVisible();
   await expect(page.getByTestId('mixed-result')).toHaveCount(0);
+  expect(hashParams(page).has('mb')).toBe(false);
+
+  await pickCiv(page, '#mix-b-civ', 'Franks');
+  await expect.poll(() => hashParams(page).has('mb')).toBe(true);
+  await expect(page.getByTestId('mix-b-pending-banner')).toHaveCount(0);
+  await page.locator('#mix-b-add').click();
+  await page.locator('#mix-b-unit-0').click();
+  const bPicker = page.getByRole('dialog', { name: 'B 方第 1 行单位', exact: true });
+  await bPicker.locator('.cp-q').fill('游侠');
+  await bPicker.locator('[role="option"][data-unit="569"]').click();
+  await page.locator('#mix-b-qty-0').fill('15');
+  await page.locator('#mix-b-qty-0').press('Enter');
+  await expect(page.locator('.mix-calculate button.pri')).toBeEnabled({ timeout: 10_000 });
+  await page.locator('.mix-calculate button.pri').click();
+  await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 30_000 });
 
   await expectResponsiveClean(page, { scope: '#duel', widths: [360, 1280], themes: ['light', 'dark'], label: 'duel-mixed' });
   await page.setViewportSize({ width: 1280, height: 900 });
