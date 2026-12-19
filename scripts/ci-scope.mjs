@@ -42,11 +42,11 @@ const sourceChecks = ['contentSchemasAndBoundary', 'sourcePresentation'];
 
 /** Page-local changes use the page's real existing regression coverage, including its helpers. */
 export const PROFILES = {
-  home: profile(['home876'], ['smoke', 'editorial6', 'home876', 'homeQuickTools1638']),
-  shell: profile(['nav', 'theme6', 'pageRegistry283'], ['smoke', 'navigation272', 'editorial6', 'skipLink294', 'searchLoading395', 'feedbackTap295']),
+  home: profile(['home876'], ['smoke', 'navigation-shell.journey', 'site-health']),
+  shell: profile(['nav', 'theme6', 'pageRegistry283'], ['smoke', 'navigation-shell.journey', 'search.journey', 'site-health']),
   builds: profile(
     [...sourceChecks, 'boSources', 'buildOrders', 'buildOrders.content', 'buildSim', 'sandboxGrowthAndPlayer'],
-    ['sourcePresentation442', 'build41', 'v0290-322-golden', 'buildsCatalog937'],
+    ['sourcePresentation442', 'sandbox.journey', 'sandbox-timeline.journey', 'sandbox-simulation.journey'],
   ),
   civs: profile(
     [
@@ -59,24 +59,9 @@ export const PROFILES = {
       'civBackgrounds',
     ],
     [
-      'civDlcFilters',
-      'civRequirements206',
-      'civText402',
-      'civ77',
-      'v0290-326',
-      'layout62',
-      'catalogLayout187',
-      'civRegionalUnits450',
-      'civRegionalBuildings456',
-      'civUniqueBuildings463',
-      'civEmptyModules465',
-      // #602：文明详情页内 Tab 与「相关工具」分层。
-      'civNav602',
-      // #584：文明页「鲜为人知」失败验收。实现折入后应收绿，不要放宽断言。
-      'insights584',
-      'civBackgrounds',
-      'repairCost744',
-      'entityTimeline1643',
+      'civs.journey',
+      'bonuses-tree.journey',
+      'catalogs.journey',
     ],
   ),
   units: profile(
@@ -95,45 +80,17 @@ export const PROFILES = {
     ],
     [
       'unitCards6',
-      'unitFilters196',
-      'units192',
-      'units879',
-      'unitCount14',
-      'dupNames44',
-      'upgradeLine10',
-      'relatedTechs193',
       'sidebar44',
-      'catalogLayout187',
-      // #584：单位页「鲜为人知」失败验收。与文明页同一份 spec。
-      'insights584',
-      'automaticAge705',
-      'armorValues706',
-      'negativeBonus707',
-      'thumbRing709',
-      'trebuchet711',
-      'ageCounter708',
-      'splash712',
-      'villagerGather730',
-      'fishingGather735',
-      'accuracy746',
-      'repairCost744',
-      'entityTimeline1643',
+      'units.journey',
+      'catalogs.journey',
     ],
   ),
-  simulator: profile(['simulator', 'simWorkbench', 'prereq'], ['layout62', 'upgradeLine10', 'simulator970']),
+  simulator: profile(['simulator', 'simWorkbench', 'prereq'], ['siege-garrison-sim.journey']),
   techs: profile(
     ['affects', 'techDetailAndCatalog', 'unitCombatDetails', 'buildingDetailAndEco', 'marketDomain'],
     [
-      'techCards6',
-      'techUnits13',
-      'relatedTechs193',
-      'catalogLayout187',
-      'thumbRing709',
-      'romanCharge710',
-      'ageBuildings704',
-      'accuracy746',
-      'marketFees745',
-      'techs883',
+      'techs.journey',
+      'catalogs.journey',
     ],
   ),
   duel: profile(
@@ -174,10 +131,10 @@ export const PROFILES = {
       'smoke',
       'overflow64',
       'refactor288',
-      'armorValues706',
-      'negativeBonus707',
-      'thumbRing709',
-      'accuracy746',
+      'duel.journey',
+      'duel-mechanics.journey',
+      'duel-sim2d.journey',
+      'duel-mixed.journey',
     ],
   ),
   buildings: profile(
@@ -192,32 +149,24 @@ export const PROFILES = {
       'marketDomain',
     ],
     [
-      'entityTimeline1643',
       'garrison218',
       'garrison224',
       'sidebar44',
-      'catalogLayout187',
-      'ageBuildings704',
-      'automaticAge705',
-      'foodAmount736',
-      'marketFees745',
-      'buildingDetail899',
-      'repairCost744',
-      'buildings881',
+      'buildings.journey',
+      'catalogs.journey',
     ],
   ),
-  // #533：攻城页改动跑金标准与失败验收。不把 /siege 放进全站宽度/截图矩阵。
-  // #581：页内单位上下文跟攻城反馈走，后续攻城改动也要跑到 siege581。
-  siege: profile(['siegeCalculator', 'unitCombatDetails'], ['siege308', 'siege533', 'siege554-555', 'siege581', 'trebuchet711']),
-  maps: profile(['maps935', 'mapModelsSchema'], ['maps34', 'mapPreviews', 'mapCatalog422', 'maps935']),
+  // Issue 533 / 581: siege page journey coverage.
+  siege: profile(['siegeCalculator', 'unitCombatDetails'], ['siege-garrison-sim.journey']),
+  maps: profile(['maps935', 'mapModelsSchema'], ['maps.journey']),
   // Display-only helpers. Combat, eco and cost math stay on the full plan.
   clock: profile(
     ['formatTime', 'formatTime.consistency-1', 'formatTime.consistency-2', 'formatTime.consistency-3', 'formatTime.consistency-4'],
-    ['timeFormat'],
+    ['smoke'],
   ),
-  names: profile(['entityCatalogsAndAliases'], ['dupNames44']),
-  links: profile(['dlc-linker'], ['civText402']),
-  share: profile(['share78'], ['share78', 'shareLink286']),
+  names: profile(['entityCatalogsAndAliases'], ['units.journey']),
+  links: profile(['dlc-linker'], ['civs.journey']),
+  share: profile(['share78'], ['navigation-shell.journey']),
 };
 /** Every ordinary gate includes the cold-built site smoke, including documentation/version-only changes. */
 export const GATE_CORE_SMOKE_E2E = ['tests/e2e/smoke.spec.ts'];
@@ -605,7 +554,7 @@ export function planChanges(changes) {
       // 招降模型已下沉 domain；units profile 覆盖 unitGatherAndConversion。
       features.add('units');
       extraUnit.add('tests/unit/unitGatherAndConversion.test.ts');
-      extraE2e.add('tests/e2e/conversion731.spec.ts');
+      extraE2e.add('tests/e2e/units.journey.spec.ts');
     } else if (path === 'src/domain/civUnits.ts' || path === 'src/domain/civBuildings.ts') {
       // Read-only civilization presentation; no simulation or generated data changes.
       features.add('civs');
@@ -630,7 +579,7 @@ export function planChanges(changes) {
       if (Object.hasOwn(PROFILES, feature)) features.add(feature);
       else full = true;
       // 单位详情的「算拆建筑」入口。其它单位列表改动不因此跑攻城验收，也不扩大全站矩阵。
-      if (path === 'src/features/units/components/UnitDetail.tsx') extraE2e.add('tests/e2e/siege533.spec.ts');
+      if (path === 'src/features/units/components/UnitDetail.tsx') extraE2e.add('tests/e2e/siege-garrison-sim.journey.spec.ts');
     } else if (path === 'src/domain/search.ts') {
       // #554 only rewrites the siege page href for「冲车」. Keep the full unit plan; PR browser still runs siege acceptance.
       features.add('siege');

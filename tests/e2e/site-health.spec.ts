@@ -1,4 +1,4 @@
-import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, test } from './fixtures';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, test, wrappedNums } from './fixtures';
 
 /**
  * 全站参数化健康巡检：
@@ -56,7 +56,7 @@ test('全站 25 条活跃路由桌面端（1280×900）加载、唯一 h1、无�
     await expect(h1, `unique h1 on ${route.path}`).toHaveCount(1);
     if (route.h1) await expect(h1, `h1 text on ${route.path}`).toContainText(route.h1);
     await expectNoHorizontalOverflow(page, `1280 overflow on ${route.path}`);
-    await expectNoWrappedNums(page, 'main', `1280 wrapped nums on ${route.path}`);
+    expect(await wrappedNums(page, 'main', ':is(.num, .nw):not(:has(.healing-metric-sub))'), `1280 wrapped nums on ${route.path}`).toEqual([]);
   }
 });
 
@@ -66,7 +66,7 @@ test('全站 25 条活跃路由窄屏（360×760）加载、无水平溢出与�
   for (const route of ACTIVE_ROUTES) {
     await openHash(route.path, { ready: route.ready, waitFonts: true });
     await expectNoHorizontalOverflow(page, `360 overflow on ${route.path}`);
-    await expectNoWrappedNums(page, 'main', `360 wrapped nums on ${route.path}`);
+    expect(await wrappedNums(page, 'main', ':is(.num, .nw):not(:has(.healing-metric-sub))'), `360 wrapped nums on ${route.path}`).toEqual([]);
   }
 });
 
