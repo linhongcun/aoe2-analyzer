@@ -97,18 +97,19 @@ describe('Defect A (slow kite windup cancel) & counter-example regressions', () 
 
 describe('Defect B (rational retreat), anti-regression, contracts, symmetry & perf', () => {
   it.each([
-    ['B4n Huns HCA 30v45', [row(474, 'Huns', 30, 'c')], [row(567, 'Japanese', 45, 'c')], 'a', false],
-    ['B4w Huns HCA 36v41', [row(474, 'Huns', 36, 'c')], [row(567, 'Japanese', 41, 'c')], 'a', false],
-    ['B4t Huns HCA 34v42', [row(474, 'Huns', 34, 'c')], [row(567, 'Japanese', 42, 'c')], 'a', false],
-    ['B5 Poles HCC 28v50', [row(2701, 'Poles', 28)], [row(359, 'Franks', 50)], 'a', null],
-    ['E1 42v42 Brit Arb', [row(492, 'Britons', 42)], [row(567, 'Japanese', 42)], 'a', false],
-    ['E1 35v40 Brit Arb', [row(492, 'Britons', 35)], [row(567, 'Japanese', 40)], 'a', false],
-    ['Mix 5 Hussar+15 HCA vs 22 Champ', [row(441, 'Huns', 5), row(474, 'Huns', 15)], [row(567, 'Japanese', 22)], 'a', false],
-    ['Vietnamese Rattan 30v40', [row(1131, 'Vietnamese', 30)], [row(567, 'Japanese', 40)], 'a', null],
-  ] as const)('flips %s without premature cap burn', (_label, a, b, winner, expectCapHit) => {
+    ['B4n Huns HCA 30v45', [row(474, 'Huns', 30, 'c')], [row(567, 'Japanese', 45, 'c')], 'a', false, null],
+    ['B4w Huns HCA 36v41', [row(474, 'Huns', 36, 'c')], [row(567, 'Japanese', 41, 'c')], 'a', false, null],
+    ['B4t Huns HCA 34v42', [row(474, 'Huns', 34, 'c')], [row(567, 'Japanese', 42, 'c')], 'a', false, null],
+    ['B5 Poles HCC 28v50', [row(2701, 'Poles', 28)], [row(359, 'Franks', 50)], 'a', null, null],
+    ['E1 42v42 Brit Arb', [row(492, 'Britons', 42)], [row(567, 'Japanese', 42)], 'a', false, null],
+    ['E1 35v40 Brit Arb', [row(492, 'Britons', 35)], [row(567, 'Japanese', 40)], 'a', false, null],
+    ['Mix 5 Hussar+15 HCA vs 22 Champ', [row(441, 'Huns', 5), row(474, 'Huns', 15)], [row(567, 'Japanese', 22)], 'a', false, true],
+    ['Vietnamese Rattan 30v40', [row(1131, 'Vietnamese', 30)], [row(567, 'Japanese', 40)], 'a', null, null],
+  ] as const)('flips %s without premature cap burn', (_label, a, b, winner, expectCapHit, expectTriggered) => {
     const r = runKite(a, b, { a: true });
     expect(r.summary.winner).toBe(winner);
     if (expectCapHit !== null) expect(r.summary.a.kite.capHit).toBe(expectCapHit);
+    if (expectTriggered !== null) expect(r.summary.a.kite.triggered).toBe(expectTriggered);
   });
 
   it('keeps E1 30v40 cap-hit decisive & batch zero incomplete, heavy-cav anti-regression, cap/uncap & dual-kite disengaged', () => {

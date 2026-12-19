@@ -107,7 +107,9 @@ describe('沙盘同刻观测账本与唯一相位时钟守恒', () => {
   }, 15_000);
 
   it('16 分钟截断、超时短终点、显式 maxSec 夹紧与稀疏样本夹具守卫', () => {
-    const tl16 = planCustomBuild(PLANNER_CTX, franksMainGoal({ horizonSec: 960 })).timeline!;
+    const hz16 = planCustomBuild(PLANNER_CTX, franksMainGoal({ horizonSec: 960 }));
+    expect(hz16.status).toBe('feasible');
+    const tl16 = hz16.timeline!;
     const nodes16 = extractTimelineKeyNodes({ timelineA: tl16, core: CORE, trees: PLANNER_CTX.trees, civA: 'Franks', lookup: LOOKUP });
     const tlTimeout = planCustomBuild(PLANNER_CTX, franksMainGoal({ horizonSec: 960, simParams: { autoHouses: false } })).timeline!;
     const hz25 = planCustomBuild(PLANNER_CTX, franksMainGoal({ horizonSec: 1500 })).timeline!;

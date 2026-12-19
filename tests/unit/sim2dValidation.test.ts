@@ -272,38 +272,50 @@ describe('twelve-scenario execution matrix, baseline drift detector & CLI mode c
   it('enforces CLI argument errors, missing baseline failure, atomic update, zero-drift check & honest compare', async () => {
     const root = makeTempRoot();
     const sourcePath = join(root, SIM2D_SCENARIOS_PATH);
+    const baselinePath = join(root, SIM2D_BASELINE_PATH);
+    const tmpFiles = () => readdirSync(join(root, 'data/reports')).filter((f) => f.includes('.tmp.'));
     const beforeHash = sha256File(sourcePath);
-    const absent = await runValidationCli(['--check', '--root', root]);
-    const update = await runValidationCli(['--update-baseline', '--root', root, '--json']);
-    const check = await runValidationCli(['--check', '--root', root]);
-    expect([
-      (await runValidationCli(['--bogus'])).code, (await runValidationCli(['--compare', '--check'])).code,
-      absent.code, absent.stderr.includes('基线文件存在'),
-      update.code, update.stderr, JSON.parse(update.stdout).mode, update.stdout.includes('未核实 / 未标定'), /整体准确率|模型准确率/.test(update.stdout),
-      existsSync(join(root, SIM2D_BASELINE_PATH)), sha256File(sourcePath),
-      readdirSync(join(root, 'data/reports')).filter((f) => f.includes('.tmp.')),
-      check.code, check.stdout.includes('zero drift'), sha256File(sourcePath),
-    ]).toEqual([2, 2, 1, true, 0, '', 'update-baseline', true, false, true, beforeHash, [], 0, true, beforeHash]);
+    expect([(await runValidationCli(['--bogus'])).code, (await runValidationCli(['--compare', '--check'])).code]).toEqual([2, 2]);
 
-    const metaOnly = readJson<Sim2dValidationBaselineFile>(join(root, SIM2D_BASELINE_PATH));
+    const absent = await runValidationCli(['--check', '--root', root]);
+    expect([absent.code, absent.stderr.includes('基线文件存在'), existsSync(baselinePath), sha256File(sourcePath), tmpFiles()]).toEqual([1, true, false, beforeHash, []]);
+
+    const update = await runValidationCli(['--update-baseline', '--root', root, '--json']);
+    expect([
+      update.code, update.stderr, JSON.parse(update.stdout).mode, update.stdout.includes('未核实 / 未标定'), /整体准确率|模型准确率/.test(update.stdout),
+      existsSync(baselinePath), sha256File(sourcePath), tmpFiles(),
+    ]).toEqual([0, '', 'update-baseline', true, false, true, beforeHash, []]);
+
+    const check = await runValidationCli(['--check', '--root', root]);
+    expect([check.code, check.stdout.includes('zero drift'), sha256File(sourcePath)]).toEqual([0, true, beforeHash]);
+
+    const metaOnly = readJson<Sim2dValidationBaselineFile>(baselinePath);
     Object.assign(metaOnly.meta, { modelCommitSha: '1'.repeat(40), generatedAt: '2027-01-01T00:00:00Z' });
-    writeFileSync(join(root, SIM2D_BASELINE_PATH), `${JSON.stringify(metaOnly, null, 2)}\n`, 'utf8');
+    writeFileSync(baselinePath, `${JSON.stringify(metaOnly, null, 2)}\n`, 'utf8');
+    const metaOnlyCheck = await runValidationCli(['--check', '--root', root]);
+    expect([metaOnlyCheck.code, sha256File(sourcePath), tmpFiles()]).toEqual([0, beforeHash, []]);
+
     const compare = await runValidationCli(['--compare', '--root', root]);
     const compareJson = await runValidationCli(['--compare', '--root', root, '--json']);
-    const tampered = readJson<Sim2dValidationBaselineFile>(join(root, SIM2D_BASELINE_PATH));
-    tampered.scenarios[0]!.singleRun.duration += 0.05;
-    writeFileSync(join(root, SIM2D_BASELINE_PATH), `${JSON.stringify(tampered, null, 2)}\n`, 'utf8');
-    const [drift, driftCompare, refresh, recheck] = [
-      await runValidationCli(['--check', '--root', root]), await runValidationCli(['--compare', '--root', root]),
-      await runValidationCli(['--update-baseline', '--root', root]), await runValidationCli(['--check', '--root', root]),
-    ];
     expect([
-      (await runValidationCli(['--check', '--root', root])).code,
       compare.code, /missing-client-sample 12\/12[\s\S]*未核实 \/ 未标定/.test(compare.stdout), /整体准确率|overallAccuracy/.test(compare.stdout),
       JSON.parse(compareJson.stdout).mode, compareJson.stdout.includes('未核实 / 未标定'), /整体准确率|模型准确率|overallAccuracy/.test(compareJson.stdout),
+      sha256File(sourcePath),
+    ]).toEqual([0, true, false, 'compare', true, false, beforeHash]);
+
+    const tampered = readJson<Sim2dValidationBaselineFile>(baselinePath);
+    tampered.scenarios[0]!.singleRun.duration += 0.05;
+    writeFileSync(baselinePath, `${JSON.stringify(tampered, null, 2)}\n`, 'utf8');
+    const drift = await runValidationCli(['--check', '--root', root]);
+    const driftCompare = await runValidationCli(['--compare', '--root', root]);
+    expect([
       drift.code, drift.stdout.includes('[DRIFT] scenarios[0].singleRun.duration'),
       driftCompare.code, driftCompare.stdout.includes('[DRIFT] scenarios[0].singleRun.duration'),
-      refresh.code, recheck.code, sha256File(sourcePath),
-    ]).toEqual([0, 0, true, false, 'compare', true, false, 1, true, 0, true, 0, 0, beforeHash]);
+      sha256File(sourcePath),
+    ]).toEqual([1, true, 0, true, beforeHash]);
+
+    const refresh = await runValidationCli(['--update-baseline', '--root', root]);
+    const recheck = await runValidationCli(['--check', '--root', root]);
+    expect([refresh.code, recheck.code, sha256File(sourcePath), tmpFiles()]).toEqual([0, 0, beforeHash, []]);
   }, 30000);
 });
