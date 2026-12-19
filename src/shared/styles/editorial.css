@@ -102,13 +102,6 @@ small { font-size: var(--fs-sm); }
   label:has(> input[type='checkbox']), label:has(> input[type='radio']) { display: inline-flex; align-items: center; }
   /* 反馈/功能建议入口：字号与图标不变，只用透明内边距把手指可点区域补足到 44px */
   a.fblink, footer.editorial-footer a.fblink { min-height: 44px; min-width: 44px; }
-  /* 页脚第一行：点击区只向上借用页脚顶部留白（上内边距 + 等量负外边距），
-     行盒高度、图标与文字的对齐都和加高前一样，不把同一句说明撑出大行距 */
-  footer.editorial-footer .fbfoot a.fblink {
-    box-sizing: border-box;
-    padding-top: 20px;
-    margin-top: -20px;
-  }
   .ulink { min-height: 24px; }
   /* issue 361：面包屑链接边框盒补到不少于 44×44。负外边距抵消多出的 padding，文字位置和行高保持紧凑 */
   nav.crumbs a {
