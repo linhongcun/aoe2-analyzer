@@ -38,9 +38,9 @@ export function BattleReplaySides({
         const liveDisLabel = vm.kind === 'one' ? '下马存活' : vm.kind === 'mixed' ? formatMixedDismountTag(data.dismountedAlive) : `${data.mountedAlive}骑+${data.dismountedAlive}下马`;
 
         return (
-          <div key={key} className={`ds-subcard br-side-card is-${key}`}>
+          <div key={key} role="group" aria-labelledby={`replay-side-title-${key}`} className={`ds-subcard br-side-card is-${key}`}>
             <div className="br-side-head ds-row-between">
-              <span className="br-side-title ds-row-sm">
+              <span id={`replay-side-title-${key}`} className="br-side-title ds-row-sm">
                 <span className={`ds-pill br-side-badge is-${key}`}>{label}</span>
                 {vm.kind !== 'mixed' && firstUnit && <UnitIcon u={firstUnit} />}
                 <span>{vm.kind === 'mixed' ? `${civZh} 混编` : `${firstMeta?.name ?? ''}（${civZh}）`}</span>

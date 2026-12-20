@@ -20,7 +20,7 @@ import { DuelAnalysisLinks } from './DuelAnalysisLinks';
 import { OneFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
 import { StaticOneWayTable } from './DuelOneWayTable';
-import { DuelOutcomeHeader } from './DuelOutcomeHeader';
+import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
 import { DuelComputeMsNote, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { OneTimeline } from './DuelTimeline';
@@ -114,19 +114,13 @@ export function OneVOne({
           headingRef={headingRef} onBackToConfig={onBackToConfig} showSecondaryOnMobile={hasOpening}
           durationText={
             <>
-              含接近 <span className="num nw">{formatGameSeconds(s.duration)}</span> 游戏秒
+              含接近 <span className="num nw">{formatGameSeconds(s.duration)} 游戏秒</span>
               {hasOpening && s.keyTimes.meleeContactAt !== null && <span className="duel-duration-melee-mobile"> · <span className="num nw">{formatGameSeconds(s.keyTimes.meleeContactAt)} 秒</span>近战接敌</span>}
             </>
           }
           primaryMetric={
             s.status === 'win' && winnerTotals ? (
-              <>
-                <strong className="num nw">剩余生命 {formatHp(winnerHp)} / {formatHp(winnerMaxHp)}</strong>
-                <small>
-                  剩余约 <span className="num nw">{winnerMaxHp > 0 ? Math.round((winnerHp / winnerMaxHp) * 100) : 0}%</span>
-                  {winnerDis && <> · <span className="duel-dismount-badge" data-t="duel-dismount-badge">下马形态存活</span></>}
-                </small>
-              </>
+              <FinalMetric kind="one" {...winnerTotals} />
             ) : (
               <>
                 <strong className="num nw">A 余 {s.a.total.alive} · B 余 {s.b.total.alive}</strong>

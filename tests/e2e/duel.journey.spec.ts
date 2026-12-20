@@ -341,7 +341,8 @@ test('N vs M manual validation, kiting retreat cap & min-range blind zone', asyn
   await expect(page.locator('[data-t="kite-status-pill"]')).toContainText('已触及 40 格退距上限');
 
   await openRoute(page, '/duel?a=474.Magyars.4.f.&b=492.Britons.4.f.&m=n&na=30&nb=42&ka=1&kb=1', '[data-t="duel-disengaged-notice"]');
-  await expect(page.locator('#duel-res .duel-win')).toContainText('未分 · 脱离接战');
+  await expect(page.locator('#duel-res .duel-win')).toContainText('未分 · 双方脱离');
+  await expect(page.locator('.duel-winner, .duel-final-track')).toHaveCount(0);
 });
 
 test('over-120 cap compare, step-down into 2D & budget cap boundary', async ({ page }) => {
@@ -464,4 +465,93 @@ test('hit timeline keyboard order, focus visibility & activation sources', async
     },
     { width: 1280, height: 850 },
   );
+});
+
+test('终局切局、预算不足后恢复、单挑与群战下马口径、无轨迹静态与快速对照', async ({ page }) => {
+  const pair = '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=';
+  const head = page.locator('.duel-outcome-head');
+  const replay = page.locator('.br-time-pill, .br-range, .br-btn-pri, .br-stage-wrap');
+  await openRoute(page, pair + '1', '.br-range');
+  await expect(head).toContainText('终局剩余生命 81 / 192');
+  await page.getByRole('radio', { name: '等资源', exact: true }).click();
+  const budget = page.locator('#duel-bud');
+  await budget.fill('3000');
+  await expect(head).toContainText('B · 长戟兵 获胜');
+  await expect(head).toContainText('终局存活 38 / 50 名');
+  await expect(page.locator('[data-t="pk-count"] b')).toHaveText(['22', '50']);
+  await expect(page.locator('[data-t="pk-spent"]')).toHaveText(['2970 / 3000', '3000 / 3000']);
+  await budget.fill('100');
+  await expect(page.locator('[data-t="pk-count"] b')).toHaveText(['0', '1']);
+  await expect(page.locator('#duel-res[role="alert"]')).toContainText('请调高预算');
+  await expect(head).toHaveCount(0);
+  await expect(replay).toHaveCount(0);
+  await budget.fill('3000');
+  await expect(head).toContainText('终局生命 1710');
+  await expect(page.locator('[data-t="replay-live-hp-b"]')).toHaveText('3000');
+  await openRoute(page, pair + 'n&na=1&nb=1', '.br-range');
+  await expect(head).toContainText('终局存活 1 / 1 名');
+  await expect(head).toContainText('终局生命 81');
+  await openRoute(page, pair + 'n&na=10&nb=10', '.br-range');
+  await expect(head).toContainText('终局生命 722');
+  await page.getByRole('radio', { name: '混编', exact: true }).click();
+  await expect(head).toContainText('A 方 · 法兰克 获胜');
+  await expect(head).toContainText('终局存活 8 / 10 名');
+  await page.locator('#mix-a-qty-0').fill('9');
+  await expect(head).toHaveCount(0);
+  await expect(replay).toHaveCount(0);
+  await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+  await expect(head).toContainText('/ 9 名');
+  await expect(page.locator('.br-range')).toBeVisible();
+
+  await openRoute(page, '/duel?a=1227.Bulgarians.4.f&b=330.Byzantines.4.f&m=1', '.br-range');
+  await expect(head).toContainText('终局剩余生命 46 / 50');
+  await expect(head).toContainText('已下马');
+  await expect(head).toContainText('92%');
+  await openRoute(page, '/duel?a=1227.Bulgarians.4.f&b=359.Franks.4.f&m=r&bud=3000', '.br-range');
+  await expect(head).toContainText('终局存活 22 / 23 名');
+  await expect(head).toContainText('约 96%');
+  await expect(head).toContainText('终局生命 740 · 下马 22');
+  await expect(page.locator('[data-t="duel-loss-row-a-row-0"] td').first()).toHaveText('1 / 23');
+  await expect(page.locator('[data-t="duel-final-lost-a"]')).toContainText('130');
+  await page.locator('.br-range').press('End');
+  await expect(page.locator('[data-t="replay-live-dismount-a"]')).toHaveText('0骑+22下马');
+
+  await openRoute(page, pair + 'n&na=121&nb=121', '[data-t="replay-fallback"]');
+  for (const text of ['快速解析', '估算 45.99 游戏秒', '终局存活 68 / 121 名', '约 56%', '终局生命 12908']) await expect(head).toContainText(text);
+  await expect(page.locator('[data-t="replay-fallback"]')).toContainText('不计高地');
+  await expect(replay).toHaveCount(0);
+  await openRoute(page, '/duel?a=125.Franks.4.f&b=359.Japanese.4.f&m=1', '[data-t="pk-no-attack"]');
+  await expect(head).toContainText('理论攻击用时');
+  await expect(head.locator('.duel-final-metric')).toHaveCount(0);
+  await expect(replay).toHaveCount(0);
+});
+
+test('平局、双城堡超时和带驻军混编采用本次双方实体账', async ({ page }) => {
+  const head = page.locator('.duel-outcome-head');
+  const fort = { civ: 'Franks', age: '4', techs: [], rows: [], buildings: [{ bid: '82', pos: 'front' as const, garrison: [] }] };
+  for (const [url, reason, time, alive] of [
+    ['/duel?a=569.Franks.4.f&b=569.Franks.4.f&m=1', '平局 · 同时全灭', '27.05', '0'],
+    [buildMixedDuelHash(fort, fort), '未分 · 超时', '300', '1'],
+  ] as const) {
+    await openRoute(page, url, '.br-range');
+    await expect(head).toContainText(reason);
+    await expect(head).toContainText(`含接近 ${time} 游戏秒`);
+    await expect(head).toContainText(`A 余 ${alive} · B 余 ${alive}`);
+    await expect(head.locator('.duel-winner, .duel-final-metric')).toHaveCount(0);
+    await page.locator('.br-range').press('End');
+    await expect(page.locator('[data-t^="replay-live-alive-"]')).toHaveText([alive, alive]);
+  }
+  const withFort = buildMixedDuelHash(
+    { civ: 'Franks', age: '4', techs: ['39', '67', '81', '68', '82', '75', '80'], rows: [{ uid: '569', qty: '10' }],
+      buildings: [{ bid: '82', pos: 'front', garrison: [{ uid: '4', qty: '5', entry: 'enter' }] }] },
+    { civ: 'Japanese', age: '4', techs: ['602', '215', '67', '74', '68', '76', '75', '77'], rows: [{ uid: '359', qty: '10' }] },
+  );
+  await openRoute(page, withFort, '.br-range');
+  await expect(head).toContainText('终局存活 15 / 16 个实体');
+  await expect(head).toContainText('约 94%');
+  await expect(head).toContainText('终局生命 5901');
+  await expect(page.locator('[data-t^="duel-loss-row-a-"]')).toHaveCount(3);
+  await expect(page.locator('[data-t="replay-live-alive-a"]')).toHaveText('16');
+  await page.locator('.br-range').press('End');
+  await expect(page.locator('[data-t="replay-live-alive-a"]')).toHaveText('15');
 });

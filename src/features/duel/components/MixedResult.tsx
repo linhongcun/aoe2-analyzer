@@ -2,7 +2,6 @@
 import { useMemo, type Ref, type RefObject } from 'react';
 import { civByEn } from '../../../data';
 import { fighterUsesAssumeHit } from '../../../domain/duel';
-import { formatHp } from '../../../domain/hpFormat';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
@@ -27,7 +26,7 @@ import { getSim2dFrameMetrics } from '../logic/sim2dViewModel';
 import { BattleEnvResultBanner } from './BattleEnvResultBanner';
 import { MixedContact, Sim2dMixedSummary } from './ContactSummary';
 import { DuelFinalLosses } from './DuelFinalLosses';
-import { DuelOutcomeHeader } from './DuelOutcomeHeader';
+import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
 import { DuelComputeMsNote, DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { GroupTimeline } from './DuelTimeline';
@@ -79,6 +78,7 @@ export function MixedResult(props: MixedResultProps) {
     return (
       <MixedStaticBuildingFallback
         {...props}
+        onEdit={() => props.onEdit()}
         hasModeledSplash={mixedDuelHasModeledSplash(props.a, props.b)}
         friendlyFireOnAllies={props.friendlyFireOnAllies ?? true}
       />
@@ -145,27 +145,19 @@ function MixedResultContent({
   const hasConfiguredBuildings = Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0);
   const buildingTag = sim ? formatShareBuildingTag(sim.summary.a, sim.summary.b) : hasConfiguredBuildings ? '含阵地' : undefined;
   const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash, envView, outcome.fallbackNotice?.reason, buildingTag, sim ? sim.summary.stochasticRolls > 0 : undefined);
-  const eyebrowText = outcome.engineKind === 'sim2d' && envView && !envView.isDefault
-    ? `混编结果 · 2D 逐单位仿真（${envView.shortLabel}）`
-    : `混编结果 · ${MIXED_ENGINE_MODEL_LABEL[outcome.engineKind]}`;
   const aDisTotal = aArmyData.total.dismountedAlive ?? 0, bDisTotal = bArmyData.total.dismountedAlive ?? 0;
   const winnerTotal = winner === 'a' ? aArmyData.total : winner === 'b' ? bArmyData.total : null;
-  const winnerDis = winnerTotal?.dismountedAlive ?? 0;
 
   return (
     <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">
       <DuelOutcomeHeader
         title={title} model={MIXED_ENGINE_MODEL_LABEL[outcome.engineKind]}
         tone={status === 'win' && (winner === 'a' || winner === 'b') ? winner : 'draw'} neutral={status !== 'win'}
-        eyebrow={<span className="mix-eyebrow" data-t="mix-result-eyebrow">{eyebrowText}</span>}
-        headingRef={headingRef} headingId="mix-result-title" onBackToConfig={onEdit}
-        durationText={<>{sim ? '含接近' : outcome.engineKind === 'analytic-fallback' ? '估算' : '静态对照'} <span className="num nw">{formatGameSeconds(duration)}</span> 游戏秒</>}
+        headingRef={headingRef} headingId="mix-result-title" onBackToConfig={() => onEdit()}
+        durationText={<>{sim ? '含接近' : outcome.engineKind === 'analytic-fallback' ? '估算' : '静态对照'} <span className="num nw">{formatGameSeconds(duration)} 游戏秒</span></>}
         primaryMetric={
           status === 'win' && winnerTotal ? (
-            <>
-              <strong className="num nw">终局存活 {winnerTotal.alive} / {winnerTotal.initial}</strong>
-              <small>终局生命 <span className="num nw">{formatHp(winnerTotal.hp)}</span>{winnerDis > 0 ? ` · ${formatMixedDismountTag(winnerDis)}` : ''}</small>
-            </>
+            <FinalMetric kind="group" {...winnerTotal} entities={hasConfiguredBuildings} />
           ) : (
             <><strong className="num nw">A 余 {aArmyData.total.alive} · B 余 {bArmyData.total.alive}</strong><small>{status === 'draw' ? '双方均无存活' : '停止时存活读数'}</small></>
           )

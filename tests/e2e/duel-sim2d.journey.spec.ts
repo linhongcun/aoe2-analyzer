@@ -11,6 +11,7 @@ import {
   expectNoWrappedNums,
   hashParams,
   openRoute,
+  type Page,
   test,
   withWatchedTab,
 } from './helpers/journey';
@@ -162,7 +163,10 @@ test('120v120 canvas, over-cap & Petard fallbacks, rapid-edit stability & worker
     await expect(errPage.locator('[data-t="replay-fallback"][data-fallback-kind="worker-error"]')).toBeVisible();
     await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('快速解析');
     const urlBefore = errPage.url();
+    await expect(errPage.locator('.duel-outcome-head')).toContainText('快速解析');
+    await expect(errPage.locator('.br-time-pill, .br-range, .br-btn-pri')).toHaveCount(0);
     await errPage.locator('[data-t="replay-worker-retry"]').click();
+    await expect(errPage.locator('.br-time-pill')).toContainText('当前帧');
     await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真', { timeout: 15_000 });
     expect(errPage.url()).toBe(urlBefore);
 
@@ -172,10 +176,265 @@ test('120v120 canvas, over-cap & Petard fallbacks, rapid-edit stability & worker
     );
     await errPage.goto(`./#${qMix120}`);
     await expect(errPage.locator('[data-t="replay-fallback"][data-fallback-kind="worker-error"]')).toBeVisible();
+    await expect(errPage.locator('.duel-outcome-head')).toContainText('快速解析');
+    await expect(errPage.locator('.br-time-pill, .br-range, .br-btn-pri')).toHaveCount(0);
     await errPage.locator('[data-t="replay-worker-retry"]').click();
+    await expect(errPage.locator('.br-time-pill')).toContainText('当前帧');
     await expect(errPage.locator('[data-t="duel-engine-pill"]').first()).toHaveText('2D 逐单位仿真', { timeout: 15_000 });
   });
 
   await expectNoWrappedNums(page, '#duel');
   await expectAxeClean(page, { include: '#duel', tags: AXE_WCAG21, label: 'duel-sim2d axe' });
+});
+
+const paladin = '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=';
+const japanese = { civ: 'Japanese', age: '4', techs: ['602', '215', '67', '74', '68', '76', '75', '77'] };
+const mixed = buildMixedDuelHash(
+  { civ: 'Franks', age: '4', techs: ['39', '67', '81', '68', '82', '75', '80'], rows: [{ uid: '569', qty: '10' }] },
+  { ...japanese, rows: [{ uid: '359', qty: '10' }] },
+);
+const defense = buildMixedDuelHash(
+  { ...japanese, rows: [{ uid: '359', qty: '25' }] },
+  { civ: 'Aztecs', age: '4', techs: [], rows: [], buildings: [{ bid: '82', pos: 'rear', garrison: [{ uid: '4', qty: '5', entry: 'enter' }] }] },
+);
+const ten = {
+  title: 'A · 游侠 获胜', time: '10.1', primary: '终局存活 8 / 10 名', percent: '80%', fraction: 0.8, hp: '722',
+  start: ['10', '10', '1920', '600'], end: ['8', '0', '722', '0'], output: ['600', '1198'], deaths: ['2 / 10', '10 / 10'], lost: ['270', '600'],
+};
+const battles = [
+  { url: paladin + '1', title: 'A · 游侠 获胜', time: '6.2', primary: '终局剩余生命 81 / 192', percent: '约 42%', fraction: 81 / 192, hp: '',
+    start: ['1', '1', '192', '60'], end: ['1', '0', '81', '0'], output: ['60', '111'], deaths: ['0 / 1', '1 / 1'], lost: ['0', '60'], focus: 'duel-a-unit' },
+  { ...ten, url: paladin + 'n&na=10&nb=10', focus: 'duel-na' },
+  { url: paladin + 'r&bud=3000', title: 'B · 长戟兵 获胜', time: '13.4', primary: '终局存活 38 / 50 名', percent: '76%', fraction: 0.76, hp: '1710',
+    start: ['22', '50', '4224', '3000'], end: ['0', '38', '0', '1710'], output: ['1290', '4224'], deaths: ['22 / 22', '12 / 50'], lost: ['2970', '720'], focus: 'duel-bud' },
+  { ...ten, url: mixed, title: 'A 方 · 法兰克 获胜', focus: 'mix-a-civ' },
+  { url: defense, title: 'A 方 · 日本 获胜', time: '107.65', primary: '终局存活 23 / 25 个实体', percent: '92%', fraction: 0.92, hp: '1314.50',
+    start: ['25', '6', '1500', '4950'], end: ['23', '0', '1314.50', '0'], output: ['4950', '185.50'], deaths: ['2 / 25', '1 / 1', '5 / 5'], lost: ['120', '1000'], focus: 'mix-a-civ' },
+];
+
+// 只从“看结果”进入。矩形、九点命中和按钮碰撞在同一帧检查，避免逐项滚动。
+async function checkViewport(page: Page) {
+  const result = await page.evaluate(() => {
+    const selectors = ['.duel-outcome-head', '.duel-win', '.duel-back-config', '.duel-final-metric', '.br-time-pill',
+      '.br-stage-wrap', '.br-side-card', '.br-live-cell', '.br-markers button', '.br-current-node', '.br-range', '.br-controls button'];
+    const issues: string[] = [];
+    const rects: Record<string, number[][]> = {};
+    const buttons: DOMRect[] = [];
+    for (const selector of selectors) {
+      const nodes = [...document.querySelectorAll(selector)];
+      if (!nodes.length) issues.push('缺少 ' + selector);
+      rects[selector] = nodes.map((node) => {
+        const r = node.getBoundingClientRect();
+        if (r.left < 0 || r.top < 60 || r.right > innerWidth || r.bottom > innerHeight || !r.width || !r.height) issues.push('越界 ' + selector);
+        if (node.matches('button,input')) {
+          if (r.width < 44 || r.height < 44) issues.push('热区 ' + selector);
+          if (buttons.some(b => b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top)) issues.push('重叠 ' + selector);
+          buttons.push(r);
+        }
+        for (const x of [0.2, 0.5, 0.8]) for (const y of [0.2, 0.5, 0.8]) {
+          const hit = document.elementFromPoint(r.left + x * r.width, r.top + y * r.height);
+          if (!node.contains(hit)) issues.push(`遮挡 ${selector} ${hit?.className}`);
+        }
+        return [r.x, r.y, r.width, r.height];
+      });
+    }
+    return { issues, rects };
+  });
+  expect(result.issues).toEqual([]);
+  expect(result.rects['.br-live-cell']).toHaveLength(6);
+  expect(result.rects['.br-controls button']).toHaveLength(5);
+  return result.rects;
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const b of battles) {
+    test(`看结果 390 同屏、首末帧与回焦 ${theme} ${b.focus} ${b.time}`, async ({ page }, info) => {
+      await openRoute(page, b.url, '.br-range', { viewport: { width: 390, height: 844 }, theme, waitFonts: true });
+      await page.getByRole('button', { name: '看结果', exact: true }).click();
+      const head = page.locator('.duel-outcome-head');
+      await expect(head.getByRole('heading', { name: b.title + ' 2D 逐单位仿真', exact: true })).toBeFocused();
+      await expect.poll(() => head.evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(70);
+      await page.waitForTimeout(150);
+      await expect(head.locator('.duel-winner')).toHaveText(b.title[0]!);
+      await expect(head.locator('strong')).toHaveText(b.primary);
+      await expect(head.locator('.duel-final-percent')).toHaveText(b.percent);
+      await expect(head).toContainText(`含接近 ${b.time} 游戏秒`);
+      if (b.hp) await expect(head.locator('small')).toHaveText('终局生命 ' + b.hp);
+      const track = head.locator('.duel-final-track');
+      await expect(track).toHaveAttribute('aria-hidden', 'true');
+      const fraction = await track.evaluate(e => e.firstElementChild!.getBoundingClientRect().width / e.getBoundingClientRect().width);
+      expect(fraction).toBeCloseTo(b.fraction, 4);
+      await expect(page.locator('.br-time-pill')).toHaveText(`当前帧 0 秒 / 终局 ${b.time} 秒`);
+      await expect(page.locator('.br-details-toggle')).toHaveAttribute('aria-expanded', 'false');
+      const live = async (values: string[]) => {
+        await expect(page.locator('[data-t^="replay-live-alive-"]')).toHaveText(values.slice(0, 2));
+        await expect(page.locator('[data-t^="replay-live-hp-"]')).toHaveText(values.slice(2));
+      };
+      await live(b.start);
+      const first = await checkViewport(page);
+      const html = await head.innerHTML();
+      const slider = page.locator('.br-range');
+      if (b.url === defense) {
+        await page.locator('[data-t="replay-marker-building-collapsed"]').press('Enter');
+        await expect(page.locator('.br-current-node')).toContainText('事件 100.8 秒 · 画面 100.85 秒');
+        await live(['24', '5', '1345.50', '150']);
+        await expect(page.locator('[data-t="replay-live-lost-b"]')).toHaveText('650');
+        await checkViewport(page);
+        const deaths = page.locator('[data-t^="duel-garrison-death-"]');
+        await expect(deaths).toHaveCount(5);
+        for (const [i, total] of [720, 790, 860, 930, 1000].entries()) {
+          await expect(deaths.nth(i)).toContainText(`累计损失 ${total}（`);
+        }
+      }
+      await slider.press('End');
+      await live(b.end);
+      const last = await checkViewport(page);
+      await info.attach('viewport', { body: JSON.stringify({ first, last }), contentType: 'application/json' });
+      await expect(page.locator('.duel-loss-table tbody td:first-of-type')).toHaveText(b.deaths);
+      for (const [i, side] of ['a', 'b'].entries()) {
+        await expect(page.locator('.br-side-card.is-' + side)).toHaveAccessibleName(new RegExp('^' + side.toUpperCase()));
+        await expect(page.locator(`[data-t="duel-loss-side-${side}"] .duel-loss-detail`)).toHaveText('总输出 ' + b.output[i]);
+        await expect(page.locator(`[data-t="replay-live-lost-${side}"]`)).toHaveText(b.lost[i]!);
+      }
+      await slider.press('Home');
+      await live(b.start);
+      expect(await head.innerHTML()).toBe(html);
+      await head.getByRole('button', { name: '返回配置' }).click();
+      await expect(page.locator('#' + b.focus)).toBeFocused();
+    });
+  }
+}
+
+type FrameProbe = Window & { stopProbe: () => {
+  spans: number[]; count: number; phases: string[]; times: number; readings: number; changed: boolean; collapsed: boolean;
+} };
+
+async function startProbe(page: Page) {
+  await page.evaluate(async () => {
+    const el = (s: string) => document.querySelector<HTMLElement>(s)!;
+    const head = el('.duel-outcome-head');
+    const canvas = el('[data-t="replay-stage-canvas"]');
+    const progress = el('.br-range');
+    const play = el('.br-btn-pri');
+    const clock = el('.br-time-pill');
+    const duration = el('[data-t="replay-duration"]');
+    head.scrollIntoView({ block: 'start', behavior: 'instant' });
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const snapshot = head.innerHTML;
+    const phases = new Set<string>();
+    const readings = new Set<string>();
+    const clockValues = new Set<string>();
+    const points: number[][] = [];
+    let id = 0, changed = false, collapsed = false;
+    function sample() {
+      points.push([canvas.getBoundingClientRect().top, progress.getBoundingClientRect().top, play.getBoundingClientRect().top,
+        scrollY, clock.getBoundingClientRect().width, duration.getBoundingClientRect().x]);
+      phases.add(el('.br-phase').innerText);
+      readings.add(el('.br-sides').innerText);
+      clockValues.add(clock.innerText);
+      changed ||= head.innerHTML !== snapshot;
+      collapsed ||= el('.br-current-node').innerText.includes('倒塌');
+      id = requestAnimationFrame(sample);
+    }
+    sample();
+    (window as unknown as FrameProbe).stopProbe = () => {
+      cancelAnimationFrame(id);
+      const spans = points[0]!.map((_, i) => {
+        const xs = points.map(p => p[i]!);
+        return Math.max(...xs) - Math.min(...xs);
+      });
+      return { spans, count: points.length, phases: [...phases], times: clockValues.size, readings: readings.size, changed, collapsed };
+    };
+  });
+}
+
+const boundaries = [360, 375, 376, 389, 390, 420, 421, 430, 448, 460, 480, 520, 521, 540, 541, 600, 601, 720, 721, 900, 901, 960, 961, 1110, 1111, 1280];
+for (const b of battles) {
+  const widths = b.focus === 'duel-na' || b.url === defense ? boundaries : [390];
+  for (const width of [...widths, 'reduce'] as const) {
+    const w = width === 'reduce' ? 390 : width;
+    test(`终局固定与实播位移 ${width} ${b.focus} ${b.time}`, async ({ page }, info) => {
+      if (width === 'reduce') await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openRoute(page, b.url, '.br-range', { viewport: { width: w, height: w === 390 ? 844 : 1300 }, waitFonts: true });
+      const range = page.locator('.br-range');
+      const time = page.locator('[data-t="replay-time"]');
+      const play = page.locator('.br-btn-pri');
+      await startProbe(page);
+      await page.locator('.br-marker-list button').nth(1).press('Enter');
+      await expect(time).not.toHaveText('0 秒');
+      await range.press('Home');
+      await page.locator('[data-speed="1"]').press('End');
+      await expect(page.locator('[data-speed="5"]')).toHaveAttribute('aria-checked', 'true');
+      await play.click();
+      await expect(play).toHaveText('暂停');
+      await page.waitForFunction(t => Number(document.querySelector<HTMLInputElement>('.br-range')!.value) > t, b.url === defense ? 8.5 : 1);
+      await play.click();
+      await expect(play).toHaveText('播放');
+      const box = (await range.boundingBox())!;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(box.x + 10, y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width - 10, y, { steps: 18 });
+      await page.mouse.move(box.x + box.width * (b.url === defense ? 0.88 : 0.4), y, { steps: 8 });
+      await page.mouse.up();
+      const t = Number(await range.inputValue());
+      expect(t).toBeGreaterThan(0);
+      expect(t).toBeLessThan(Number(b.time));
+      if (b.focus === 'duel-a-unit') {
+        await range.evaluate(el => {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, '2.6');
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await expect(time).toHaveText('2.6 秒');
+        await expect(page.locator('[data-t^="replay-live-hp-"]')).toHaveText(['155', '30']);
+      }
+      if (b.url !== defense) await range.press('Home');
+      await play.click();
+      await expect(time).toHaveText(b.time + ' 秒');
+      await expect(play).toHaveText('播放');
+      await page.locator('.br-actions button').last().click();
+      await expect(play).toHaveText('暂停');
+      await expect(time).not.toHaveText(b.time + ' 秒');
+      await range.press('End');
+      await expect(time).toHaveText(b.time + ' 秒');
+      await range.press('Home');
+      await expect(time).toHaveText('0 秒');
+      const stats = await page.evaluate(() => (window as unknown as FrameProbe).stopProbe());
+      await info.attach('geometry', { body: JSON.stringify(stats), contentType: 'application/json' });
+      expect(stats.changed).toBe(false);
+      expect(stats.phases.length).toBeGreaterThanOrEqual(3);
+      expect(stats.times).toBeGreaterThan(10);
+      expect(stats.readings).toBeGreaterThanOrEqual(3);
+      if (b.url === defense) expect(stats.collapsed).toBe(true);
+      for (const [i, limit] of [1, 1, 1, 0.5, 0.01, 0.01].entries()) expect(stats.spans[i], JSON.stringify(stats)).toBeLessThanOrEqual(limit);
+    });
+  }
+}
+
+test('新局计算中没有旧结论，纯建筑侧失败无伪战果并可原位重试', async ({ page, context }) => {
+  await openRoute(page, paladin + 'n&na=10&nb=10', '.br-range');
+  await page.evaluate(() => {
+    const send = Worker.prototype.postMessage;
+    const resume = new Promise<void>(resolve => window.addEventListener('resume-run', () => resolve(), { once: true }));
+    Worker.prototype.postMessage = function (message, options) {
+      if (message.type !== 'run') return send.call(this, message, options);
+      void resume.then(() => send.call(this, message, options));
+    };
+  });
+  await page.locator('#duel-na').fill('11');
+  await expect(page.locator('[data-t="duel-sim2d-boot"]')).toBeVisible();
+  await expect(page.locator('.duel-outcome-head, .br-range, .br-time-pill')).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-run')));
+  await expect(page.locator('.duel-outcome-head')).toContainText('/ 11 名');
+  await expect(page.locator('.br-range')).toHaveValue('0');
+  await withWatchedTab(context, async (tab) => {
+    await installFailFirstWorker(tab);
+    await openRoute(tab, defense, '[data-t="mix-static-building-fallback"]');
+    await expect(tab.locator('.mix-result-head')).toContainText('无可用结果');
+    await expect(tab.locator('.duel-outcome-head, .br-range, .br-time-pill, .br-btn-pri')).toHaveCount(0);
+    await tab.locator('[data-t="replay-worker-retry"]').click();
+    await expect(tab.locator('.duel-outcome-head')).toContainText('终局存活 23 / 25 个实体');
+    await expect(tab.locator('.br-range')).toHaveValue('0');
+  });
 });

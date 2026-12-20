@@ -149,7 +149,7 @@ function BattleReplay2DStage({
             {isDeterministic ? (isCustomSeed ? '结果确定 · 种子无影响' : '结果确定') : isCustomSeed ? <>弹道种子 <span className="num nw">#{seed}</span></> : '默认弹道种子'}
           </span>
           <span className="br-pill br-time-pill ds-surface-2 ds-inline-sm ds-text2-xs">
-            当前 <span className="num nw" data-t="replay-time" style={{ inlineSize: `calc(${timeSlotCh}ch + 1.3em)` }}>{formatGameSeconds(metrics.t)} 秒</span> / 终局 <span className="num nw" data-t="replay-duration">{formatGameSeconds(duration)} 秒</span>
+            当前帧 <span className="num nw" data-t="replay-time" style={{ inlineSize: `calc(${timeSlotCh}ch + 1.3em)` }}>{formatGameSeconds(metrics.t)} 秒</span> / 终局 <span className="num nw" data-t="replay-duration">{formatGameSeconds(duration)} 秒</span>
           </span>
         </div>
       </div>

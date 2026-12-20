@@ -34,7 +34,7 @@ import {
   activeDuelNumericErrors, readLinkAdjustedParams, resolveDuelMixedHint,
   swapDuelNumericDrafts, syncDuelDraftBundle,
 } from '../../src/features/duel/logic/duelNumericDraft';
-import { duelOutcomeTitle } from '../../src/features/duel/logic/duelOutcomeCopy';
+import { duelOutcomeTitle, finalReading } from '../../src/features/duel/logic/duelOutcomeCopy';
 import { chooseReplayReviewFocus, decideReplayReviewScroll, replayReviewScrollBehavior, type ReplayReviewGeometry } from '../../src/features/duel/logic/replayReview';
 import { shareDurationLabel } from '../../src/features/duel/logic/duelResultHelpers';
 import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
@@ -376,6 +376,31 @@ describe('单位 PK 四模式记忆、导航/互换与混编投入读数', () =>
 });
 
 describe('单位 PK 结果口径、城堡坍塌战损核算与回归渲染', () => {
+  it('终局比例用原值，区分单挑形态、群战、极值与缺值', () => {
+    const group = (alive: number, initial: number) => finalReading({ kind: 'group', alive, initial, hp: 1710 });
+    expect(group(38, 50)).toMatchObject({ primary: '终局存活 38 / 50 名', percentText: '76%', health: '终局生命 1710' });
+    expect(group(1, 1).percentText).toBe('100%');
+    expect(group(0, 5).percentText).toBe('0%');
+    expect(group(29, 200).percentText).toBe('约 15%');
+    expect(group(29, 100).percentText).toBe('29%');
+    expect(group(1, 500).percentText).toBe('不足 1%');
+    expect(group(499, 500).percentText).toBe('超过 99%');
+    expect(group(1, 8)).toMatchObject({ percentText: '约 13%', percent: 12.5 });
+    for (const initial of [0, -1, NaN, Infinity, 37, 38.5]) {
+      expect(group(38, initial)).toMatchObject({ primary: '终局存活 38 名', percent: undefined, percentText: null, health: '终局生命 1710' });
+    }
+    for (const alive of [-1, NaN, Infinity, 1.5]) {
+      expect(group(alive, 10)).toMatchObject({ primary: '终局余量暂无数据', percent: undefined, health: '终局生命 1710' });
+    }
+    const down = { kind: 'one', hp: 46, dismountedAlive: 1, maxHpTotal: 140 } as const;
+    expect(finalReading(down)).toMatchObject({ primary: '终局剩余生命 46', form: '已下马', percent: undefined });
+    expect(finalReading({ ...down, aliveMaxHpTotal: 0 }).percent).toBeUndefined();
+    expect(finalReading({ ...down, aliveMaxHpTotal: 50 }).percentText).toBe('92%');
+    expect(finalReading({ ...down, hp: NaN }).primary).toBe('终局余量暂无数据');
+    expect(finalReading({ kind: 'one', hp: 0.1249, maxHpTotal: 1 })).toMatchObject({ primary: '终局剩余生命 0.12 / 1', percent: 12.49, percentText: '约 12%' });
+    expect(duelOutcomeTitle('limit', null, '')).toBe('未分 · 达到解析上限');
+  });
+
   it('时间格式、胜负标题、游侠对戟兵证据与城堡坍塌+驻军三资源战损', () => {
     expect([100.8, 100.85, 107.65, 121.25, 13].map(formatGameSeconds)).toEqual(['100.8', '100.85', '107.65', '121.25', '13']);
     expect([
@@ -383,7 +408,7 @@ describe('单位 PK 结果口径、城堡坍塌战损核算与回归渲染', () 
       duelOutcomeTitle('timeout', null, ''), duelOutcomeTitle('disengaged', null, ''),
       shareDurationLabel('win', 'sim2d'), shareDurationLabel('timeout', 'sim2d'),
       shareDurationLabel('win', 'analytic-fallback'), shareDurationLabel('timeout', 'analytic-fallback'), shareDurationLabel('win', 'static-fallback'),
-    ]).toEqual(['A · 游侠 获胜', 'B 方 · 日本获胜', '平局 · 同时全灭', '未分 · 对局超时', '未分 · 脱离接战', '终局时长', '停止时长', '估算时长', '估算停止时长', '理论攻击用时']);
+    ]).toEqual(['A · 游侠 获胜', 'B 方 · 日本 获胜', '平局 · 同时全灭', '未分 · 超时', '未分 · 双方脱离', '终局时长', '停止时长', '估算时长', '估算停止时长', '理论攻击用时']);
 
     const [pal, halb] = [mustResolve(569, 'Franks'), mustResolve(359, 'Japanese')];
     const one = runSim2d({ a: [buildSim2dRowInput(pal, 1)], b: [buildSim2dRowInput(halb, 1)], options: { seed: SIM2D_DEFAULT_SEED, recordReplay: true } });

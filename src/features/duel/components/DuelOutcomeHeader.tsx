@@ -1,6 +1,23 @@
 import type { ReactNode, RefObject } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
+import { finalReading, type FinalReading } from '../logic/duelOutcomeCopy';
 import '../duel-result.css';
+
+export function FinalMetric(props: FinalReading) {
+  const { primary, percent, percentText, health, form } = finalReading(props);
+  return (
+    <div className="duel-final-metric">
+      <strong className="num nw">{primary}</strong>
+      {percentText && <b className="duel-final-percent num nw">{percentText}</b>}
+      {percent !== undefined && (
+        <span className="duel-final-track" aria-hidden="true">
+          <span style={{ width: `${percent}%` }} />
+        </span>
+      )}
+      {(health || form) && <small className="num nw">{[health, form].filter(Boolean).join(' · ')}</small>}
+    </div>
+  );
+}
 
 export interface DuelOutcomeHeaderProps {
   readonly title: string;
@@ -10,7 +27,6 @@ export interface DuelOutcomeHeaderProps {
   readonly primaryMetric?: ReactNode;
   readonly secondaryMetrics?: ReactNode;
   readonly showSecondaryOnMobile?: boolean;
-  readonly eyebrow?: ReactNode;
   readonly neutral?: boolean;
   readonly headingRef?: RefObject<HTMLHeadingElement>;
   readonly headingId?: string;
@@ -27,7 +43,6 @@ export function DuelOutcomeHeader({
   primaryMetric,
   secondaryMetrics,
   showSecondaryOnMobile = false,
-  eyebrow,
   neutral = false,
   headingRef,
   headingId,
@@ -37,13 +52,11 @@ export function DuelOutcomeHeader({
   return (
     <header className={`duel-outcome-head is-${tone}${showSecondaryOnMobile ? ' has-mobile-secondary' : ''}`} data-t="duel-outcome-head">
       <div className="duel-outcome-mainline">
-        <span className={`duel-outcome-medal${neutral ? ' is-neutral' : ''}`} aria-hidden="true">
-          <Icon name={neutral ? 'flag' : 'trophy'} />
-        </span>
         <div className="duel-outcome-copy">
-          {eyebrow && <div className="duel-outcome-eyebrow">{eyebrow}</div>}
           <h2 className={`duel-win w-${tone}`} ref={headingRef} id={headingId} tabIndex={-1}>
-            <span className="duel-outcome-title">{title}</span>{' '}
+            <span className="duel-outcome-title">
+              {neutral || (tone !== 'a' && tone !== 'b') ? title : <><span className="duel-winner">{title[0]}</span>{title.slice(1)}</>}
+            </span>{' '}
             <span className={`duel-engine-pill ${model === '2D 逐单位仿真' ? 'is-sim2d' : 'is-fallback'}`} data-t="duel-engine-pill">
               {model}
             </span>
