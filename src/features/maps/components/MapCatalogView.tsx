@@ -6,6 +6,7 @@ import { formatMapInt } from '../../../domain/mapMetricFormat';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import { useEntityCatalogController } from '../../../shared/hooks/useEntityCatalogController';
 import { EntityCatalogPage } from '../../../shared/ui/EntityCatalogPage';
+import { prepareCatalogClearSearchFocus } from '../../../shared/utils/entityCatalogDom';
 import {
   buildMapDetailHref,
   computeCoverageCounts,
@@ -94,8 +95,9 @@ export function MapCatalogView() {
   }, [params, setParams, ctrl]);
 
   const handleClearFilters = useCallback(() => {
+    const refocusSearch = prepareCatalogClearSearchFocus(ctrl.searchRef, { focusRingOutset: 4 });
     commitState({ ...DEFAULT_MAP_CATALOG_STATE, sort: state.sort });
-    ctrl.searchRef.current?.focus();
+    refocusSearch();
     ctrl.setLiveNotice(`已清空筛选，显示 ${formatMapInt(catalog.maps.length)} 张地图。`);
   }, [commitState, state.sort, ctrl]);
 

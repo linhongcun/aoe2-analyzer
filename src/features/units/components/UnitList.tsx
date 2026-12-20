@@ -3,6 +3,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { useEntityCatalogController } from '../../../shared/hooks/useEntityCatalogController';
 import { useCatalogFilterFold } from '../../../shared/ui/CatalogShell';
 import { EntityCatalogPage } from '../../../shared/ui/EntityCatalogPage';
+import { prepareCatalogClearSearchFocus } from '../../../shared/utils/entityCatalogDom';
 import { buildCatalogStatusAndBox } from '../../../shared/utils/entityPreviewShared';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { buildUnitCatalog, readUnitCatalogQuery, writeUnitCatalogQuery, type UnitCatalogQuery } from '../logic/unitCatalog';
@@ -90,10 +91,11 @@ export default function UnitList() {
     ctrl.scheduleFocusGuard();
   }, [params, setParams, ctrl]);
   const reset = useCallback(() => {
+    const refocusSearch = prepareCatalogClearSearchFocus(ctrl.searchRef, { focusRingOutset: 5 });
     setSortNotice(false);
     setFiltersOpen(false);
     setParams(writeUnitCatalogQuery({ q: '', civ: '', role: '', age: '', type: '', dlc: '', sort: query.sort }), { replace: true });
-    window.requestAnimationFrame(() => ctrl.searchRef.current?.focus());
+    window.requestAnimationFrame(refocusSearch);
   }, [query.sort, setParams, ctrl.searchRef]);
 
   const handleOpenDetail = useCallback((familyId: string, actualUnitId: number, to: string, event: ReactMouseEvent<HTMLAnchorElement>) => ctrl.openDetail(familyId, to, event, actualUnitId), [ctrl]);

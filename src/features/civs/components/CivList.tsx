@@ -7,7 +7,7 @@ import { useEntityCatalogController } from '../../../shared/hooks/useEntityCatal
 import { scrollToCatalogToolbar } from '../../../shared/ui/CatalogMobileBar';
 import { CatalogResultBar, CatalogResultCount, CatalogToolbar, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
 import { EntityCatalogPage } from '../../../shared/ui/EntityCatalogPage';
-import { focusCatalogFallback, measureTopbarHeight } from '../../../shared/utils/entityCatalogDom';
+import { focusCatalogFallback, measureTopbarHeight, prepareCatalogClearSearchFocus } from '../../../shared/utils/entityCatalogDom';
 import { CATALOG_FILTERED_EMPTY_BODY, isCatalogFilteredEmpty } from '../../../shared/utils/entityPreviewShared';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import {
@@ -208,7 +208,12 @@ export default function CivList() {
     const token = requirementToken(ref);
     commit(filters, conditions.some((item) => item.token === token) ? conditions.filter((item) => item.token !== token) : [...conditions, { token, ref }]);
   };
-  const reset = () => { setOptionQuery(''); commit({ q: '', ty: '', dlc: '', sort: filters.sort }, []); ctrl.searchRef.current?.focus(); };
+  const reset = () => {
+    const refocusSearch = prepareCatalogClearSearchFocus(ctrl.searchRef, { focusRingOutset: 5 });
+    setOptionQuery('');
+    commit({ q: '', ty: '', dlc: '', sort: filters.sort }, []);
+    refocusSearch();
+  };
 
   const resultSummary: CatalogResultState = result.loading
     ? { kind: 'status', label: '加载中', detail: '正在核对科技树可用性' }
