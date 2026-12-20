@@ -44,7 +44,7 @@ async function timelineFrame(page: Page) {
       selected: text('duel-hit-selected'),
       outcome: text('duel-outcome-head'),
       scroll: scrollY,
-      focus: document.activeElement?.getAttribute('data-t'),
+      focus: document.activeElement?.getAttribute('data-t') ?? document.activeElement?.tagName ?? '',
     };
   });
 }

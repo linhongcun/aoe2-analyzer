@@ -172,3 +172,75 @@ for (const width of [360, 390, 1280]) {
     );
   });
 }
+
+test('outside-root touchstart requires document-level capture even when card stops propagation at 390', async ({ browser }) => {
+  await withIsolatedPage(
+    browser,
+    async (page) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openRoute(page, ELEPHANT_MIRROR, '.duel-hit-range', { theme: 'light', waitFonts: true });
+      await installHitEventProbe(page);
+
+      await page.evaluate(() => {
+        const card = document.querySelector<HTMLElement>('.duel-result-card');
+        if (!card) throw new Error('missing .duel-result-card');
+        const win = window as unknown as { stoppedOutsideStarts: number; removeOutsideBarrier: () => void };
+        win.stoppedOutsideStarts = 0;
+        const blockOutsideStart = (event: Event) => {
+          const point = typeof TouchEvent !== 'undefined' && event instanceof TouchEvent ? event.changedTouches[0] : (event as PointerEvent);
+          if (!point || document.elementFromPoint(point.clientX, point.clientY)?.closest('.duel-hit-one')) return;
+          win.stoppedOutsideStarts += 1;
+          event.stopPropagation();
+        };
+        card.addEventListener('pointerdown', blockOutsideStart, true);
+        card.addEventListener('touchstart', blockOutsideStart, true);
+        win.removeOutsideBarrier = () => {
+          card.removeEventListener('pointerdown', blockOutsideStart, true);
+          card.removeEventListener('touchstart', blockOutsideStart, true);
+        };
+      });
+
+      const readStopped = () => page.evaluate(() => (window as unknown as { stoppedOutsideStarts: number }).stoppedOutsideStarts);
+      try {
+        const range = page.locator('.duel-hit-range').nth(1);
+        const rangeId = await range.evaluate((el) => el.dataset.t!);
+        await range.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await nextFrames(page, 2);
+        const rangeRect = await hitControlRect(page, rangeId);
+        const rangeStart = { x: rangeRect.left - 7, y: rangeRect.centerY };
+        await expectStartOutsideTimelineRoot(page, rangeStart.x, rangeStart.y);
+        const beforeRange = await readTimelineState(page);
+        const stoppedBeforeRange = await readStopped();
+        await clearHitEvents(page);
+        await page.touchscreen.tap(rangeStart.x, rangeStart.y);
+        await nextFrames(page, 2);
+        expect(await readStopped(), 'range left-7 应在结果卡捕获阶段阻断向容器传播').toBeGreaterThanOrEqual(stoppedBeforeRange + 2);
+        expect(await readTimelineState(page), 'range left-7 document capture guard').toEqual(beforeRange);
+        expectFuzzyTouch(await readHitEvents(page), rangeStart, rangeRect, rangeId);
+
+        await range.tap();
+        await expect(page.locator('.duel-hit-list-details')).toHaveJSProperty('open', true);
+
+        const last = page.locator('.duel-hit-list-item').last();
+        const lastId = await last.evaluate((el) => el.dataset.t!);
+        await last.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await nextFrames(page, 2);
+        const lastRect = await hitControlRect(page, lastId);
+        const lastStart = { x: lastRect.centerX, y: lastRect.bottom + 7 };
+        await expectStartOutsideTimelineRoot(page, lastStart.x, lastStart.y);
+        const beforeLast = await readTimelineState(page);
+        const stoppedBeforeLast = await readStopped();
+        await clearHitEvents(page);
+        await page.touchscreen.tap(lastStart.x, lastStart.y);
+        await nextFrames(page, 2);
+        expect(await readStopped(), 'last bottom+7 应在结果卡捕获阶段阻断向容器传播').toBeGreaterThanOrEqual(stoppedBeforeLast + 2);
+        expect(await readTimelineState(page), 'last bottom+7 document capture guard').toEqual(beforeLast);
+        expectFuzzyTouch(await readHitEvents(page), lastStart, lastRect, lastId);
+      } finally {
+        await page.evaluate(() => (window as unknown as { removeOutsideBarrier?: () => void }).removeOutsideBarrier?.());
+      }
+    },
+    { width: 390, height: 850 },
+    { isMobile: true, hasTouch: true },
+  );
+});

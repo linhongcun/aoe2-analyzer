@@ -123,15 +123,15 @@ export function expectOutsideTouchOutcome(events: readonly HitEvent[], start: Hi
 export function expectInertOutsideFocus(
   outcome: 'retargeted' | 'background',
   events: readonly HitEvent[],
-  beforeFocus: string | null | undefined,
-  afterFocus: string | null | undefined,
+  beforeFocus: string,
+  afterFocus: string,
   label: string,
 ) {
   const mouseTarget = events.find((event) => event.type === 'mousedown')?.target;
   if (outcome === 'retargeted' || mouseTarget === 'duel-hit-track') {
     expect(afterFocus, `${label} focus`).toBe(beforeFocus);
   } else {
-    expect(afterFocus === beforeFocus || afterFocus === 'BODY' || afterFocus === null, `${label} focus got ${String(afterFocus)}`).toBe(true);
+    expect(afterFocus === beforeFocus || afterFocus === 'BODY', `${label} focus got ${afterFocus}`).toBe(true);
   }
 }
 
