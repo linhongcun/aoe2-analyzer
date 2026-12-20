@@ -1,4 +1,4 @@
-import { useCallback, useState, type RefObject } from 'react';
+import { useCallback, useState } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
 import { FORMATION_BATCH_DEFAULT_TOTAL, FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
 import { buildFormationsSearch, buildProductionTargetHref, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
@@ -9,6 +9,7 @@ import type { NavigateReturnOptions } from './useFormationsReturn';
 export interface LocalDraftError {
   readonly message: string;
   readonly restoreTotal: number;
+  readonly requiresCommit: boolean;
 }
 
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
@@ -52,12 +53,30 @@ export function useFormationsBatchControls({
   const totalDraft = totalDraftState && totalDraftState.search === search ? totalDraftState.value : String(evaluation?.total ?? FORMATION_BATCH_DEFAULT_TOTAL);
   const minTotalLiftNotice = liftNoticeState && liftNoticeState.search === search ? liftNoticeState.text : null;
 
+  const hasValidTotal = Boolean(
+    evaluation &&
+      !evaluation.inPlaceError &&
+      evaluation.allocation.ok &&
+      evaluation.total >= evaluation.minTotal &&
+      evaluation.total <= FORMATION_BATCH_MAX_TOTAL,
+  );
+
   let totalDraftError: LocalDraftError | null = null;
   if (totalDraftState && totalDraftState.search === search && evaluation) {
     const trimmed = totalDraftState.value.trim();
     const parsed = POSITIVE_INT_RE.test(trimmed) ? Number(trimmed) : NaN;
     if (!Number.isSafeInteger(parsed) || parsed < evaluation.minTotal || parsed > FORMATION_BATCH_MAX_TOTAL) {
-      totalDraftError = { message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数。仍按 ${evaluation.total} 名计算。`, restoreTotal: evaluation.total };
+      totalDraftError = hasValidTotal
+        ? {
+            message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数。仍按 ${evaluation.total} 名计算。`,
+            restoreTotal: evaluation.total,
+            requiresCommit: false,
+          }
+        : {
+            message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数。`,
+            restoreTotal: evaluation.inPlaceError?.suggestedTotal ?? evaluation.minTotal,
+            requiresCommit: true,
+          };
     }
   }
 
@@ -109,9 +128,8 @@ export function useFormationsBatchControls({
     [commitTotal, evaluation, totalDraftError],
   );
 
-  const handleRestoreValidTotal = useCallback((inputRef?: RefObject<HTMLInputElement>) => {
+  const handleRestoreValidTotal = useCallback(() => {
     setTotalDraftState(null);
-    requestAnimationFrame(() => inputRef?.current?.focus({ preventScroll: true }));
   }, []);
 
   const handleToggleUnlockTech = useCallback(

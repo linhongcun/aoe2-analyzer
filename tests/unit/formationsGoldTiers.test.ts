@@ -159,6 +159,41 @@ describe('帝王黄金档位投影、报价、回退与分批标定', () => {
     for (const s of mapEst.batch.goldTiers!.slots) {
       if (s.status === 'available' && !s.active && s.quote.minTotal > 2) expect([s.fallbackTotal, s.goldDelta]).toEqual([30, null]);
     }
+
+    const frOne = await projectBundle('Franks', 'franks-paladin-skirmisher', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }) });
+    const frOneSlots = frOne.batch.goldTiers!.slots;
+    expect(frOneSlots[0].status === 'available' ? [frOneSlots[0].fallbackTotal, frOneSlots[0].goldDelta] : null).toEqual([30, null]);
+    expect(frOneSlots[2].status === 'available' ? [frOneSlots[2].fallbackTotal, frOneSlots[2].goldDelta] : null).toEqual([30, null]);
+
+    const frTwo = await projectBundle('Franks', 'franks-paladin-skirmisher', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
+    expect(frTwo.batch.evaluation.totals).toEqual({ Food: 85, Wood: 35, Gold: 75, Stone: 0 });
+    expect(frTwo.batch.goldTiers!.slots[0].status === 'available' ? frTwo.batch.goldTiers!.slots[0].goldDelta : null).toBe(-75);
+    expect(frTwo.batch.goldTiers!.slots[2].status === 'available' ? frTwo.batch.goldTiers!.slots[2].goldDelta : null).toBe(25);
+
+    const turksTwo = await projectBundle('Turks', 'turks-hussar-handcannon', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
+    expect(turksTwo.batch.goldTiers!.slots[0].status).toBe('natural-gap');
+    expect(turksTwo.batch.goldTiers!.slots[2].status === 'available' ? [turksTwo.batch.goldTiers!.slots[2].fallbackTotal, turksTwo.batch.goldTiers!.slots[2].goldDelta] : null).toEqual([30, null]);
+    const turksThree = await projectBundle('Turks', 'turks-hussar-handcannon', { batchQuery: makeBatchQuery({ total: 3, hasExplicitTotal: true }) });
+    expect(turksThree.batch.evaluation.totals).toEqual({ Food: 125, Wood: 225, Gold: 275, Stone: 0 });
+    expect(turksThree.batch.goldTiers!.slots[2].status === 'available' ? turksThree.batch.goldTiers!.slots[2].goldDelta : null).toBe(60);
+
+    const chinaTwo = await projectBundle('Chinese', 'china-chu-ko-nu', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
+    expect(chinaTwo.batch.goldTiers!.slots[0].status === 'available' ? [chinaTwo.batch.goldTiers!.slots[0].fallbackTotal, chinaTwo.batch.goldTiers!.slots[0].goldDelta] : null).toEqual([null, null]);
+    expect(chinaTwo.batch.goldTiers!.slots[2].status === 'available' ? [chinaTwo.batch.goldTiers!.slots[2].fallbackTotal, chinaTwo.batch.goldTiers!.slots[2].goldDelta] : null).toEqual([30, null]);
+
+    const saxonTwo = await projectBundle('Saxons', 'saxons-halberdier-onager-arbalester', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
+    const [sxLow, sxBal, sxHigh] = saxonTwo.batch.goldTiers!.slots;
+    expect(sxLow.status === 'available' ? [sxLow.options[0]?.unitIds.length, sxLow.fallbackTotal, sxLow.goldDelta] : null).toEqual([2, null, null]);
+    expect(sxBal.status === 'available' ? [sxBal.options[0]?.unitIds.length, sxBal.fallbackTotal, sxBal.goldDelta] : null).toEqual([1, null, null]);
+    expect(sxHigh.status === 'available' ? sxHigh.options[0]?.unitIds.length : null).toBe(3);
+    if (sxBal.status === 'available') {
+      const saxonBalOne = await projectBundle('Saxons', sxBal.targetRouteId, { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }) });
+      expect([saxonBalOne.batch.evaluation.pricingStatus, saxonBalOne.batch.evaluation.minTotal, saxonBalOne.batch.evaluation.rows?.[0]?.shareTenths]).toEqual(['exact', 1, 1000]);
+    }
+
+    const hindTwo = await projectBundle('Hindustanis', 'hindustani-handcannon-hussar', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
+    expect(hindTwo.batch.goldTiers!.slots[0].status === 'available' ? [hindTwo.batch.goldTiers!.slots[0].fallbackTotal, hindTwo.batch.goldTiers!.slots[0].goldDelta] : null).toEqual([null, null]);
+    expect(hindTwo.batch.goldTiers!.slots[2].status === 'available' ? [hindTwo.batch.goldTiers!.slots[2].fallbackTotal, hindTwo.batch.goldTiers!.slots[2].goldDelta] : null).toEqual([null, null]);
   });
 
   it.each([

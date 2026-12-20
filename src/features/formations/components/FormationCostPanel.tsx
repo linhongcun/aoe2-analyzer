@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
 import { img, RK } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -22,7 +22,7 @@ interface FormationCostPanelProps {
   readonly disabled: boolean;
   readonly onTotalInputChange: (raw: string) => void;
   readonly onStepTotal: (delta: number) => void;
-  readonly onRestoreValidTotal: (inputRef?: RefObject<HTMLInputElement>) => void;
+  readonly onRestoreValidTotal: () => void;
   readonly onResetTotalTo: (target: number) => void;
   readonly onToggleUnlockTech: (techId: number, zh: string) => void;
   readonly onToggleCostTech: (techId: number, zh: string) => void;
@@ -43,9 +43,23 @@ export function FormationCostPanel({
   onToggleCostTech,
 }: FormationCostPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const pendingFocusRef = useRef<{ scope: string; total: number; hadLinkError: boolean } | null>(null);
+  const focusScope = `${evaluation.civ}|${evaluation.age}|${evaluation.unitIds.join(',')}`;
   const inPlaceErr = !totalDraftError ? evaluation.inPlaceError : null;
   const errMessage = totalDraftError?.message ?? inPlaceErr?.message ?? null;
   const restoreTotal = totalDraftError ? totalDraftError.restoreTotal : inPlaceErr?.suggestedTotal;
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    if (pending.scope !== focusScope || (!pending.hadLinkError && evaluation.linkError)) {
+      pendingFocusRef.current = null;
+      return;
+    }
+    if (disabled || errMessage || evaluation.total !== pending.total) return;
+    pendingFocusRef.current = null;
+    inputRef.current?.focus({ preventScroll: true });
+  }, [disabled, errMessage, evaluation.linkError, evaluation.total, focusScope]);
 
   const freeGoldHintByTech = new Map(evaluation.freeGoldTechHints.map((h) => [h.techId, h.text]));
   const switches = [
@@ -77,14 +91,32 @@ export function FormationCostPanel({
     else if (e.key === 'ArrowDown') { e.preventDefault(); onStepTotal(-1); }
   };
 
+  const handleFixTotalClick = () => {
+    if (restoreTotal === undefined) return;
+    pendingFocusRef.current = { scope: focusScope, total: restoreTotal, hadLinkError: Boolean(evaluation.linkError) };
+    if (totalDraftError && !totalDraftError.requiresCommit) onRestoreValidTotal();
+    else onResetTotalTo(restoreTotal);
+  };
+
+  const isPureLowCount =
+    !evaluation.linkError &&
+    evaluation.inPlaceError?.kind === 'total-out-of-range' &&
+    evaluation.pricingStatus === 'exact' &&
+    !evaluation.totals &&
+    !evaluation.rows?.length;
+
   const priceNotice =
     evaluation.pricingStatus === 'unlock-required'
       ? { testId: 'fm-unlock-required-note', text: `需先确认${evaluation.missingUnlocks.map((u) => u.zh).join('、')}，才能核费并带入其他工具。` }
       : evaluation.pricingStatus === 'estimate'
         ? { testId: 'fm-estimate-note', text: `估算 · ${evaluation.costTechOptions.filter((o) => o.selected && (!o.supported || o.partial)).map((o) => o.zh).join('、') || '所选科技'}的部分费用效果尚未核实，暂不显示精确总额。` }
-        : evaluation.pricingStatus === 'unavailable' || !evaluation.totals
+        : evaluation.pricingStatus === 'unavailable'
           ? { testId: 'fm-unavailable-price-note', text: evaluation.unavailableReason ?? '当前搭配暂时无法核费。' }
-          : null;
+          : isPureLowCount
+            ? { testId: 'fm-low-count-price-note', text: '总兵量不足，请在上方调整或恢复总兵量后再核对。' }
+            : !evaluation.totals
+              ? { testId: 'fm-unavailable-price-note', text: evaluation.unavailableReason ?? '当前搭配暂时无法核费。' }
+              : null;
 
   return (
     <section className="fm-cost-section ds-stack-md" aria-label="兵量与训练费用" data-testid="fm-cost-panel">
@@ -109,7 +141,10 @@ export function FormationCostPanel({
               aria-describedby={errMessage ? 'fm-total-error' : undefined}
               disabled={disabled}
               value={totalDraft}
-              onChange={(e) => onTotalInputChange(e.target.value)}
+              onChange={(e) => {
+                pendingFocusRef.current = null;
+                onTotalInputChange(e.target.value);
+              }}
               onKeyDown={handleKeyDown}
             />
             <span className="fm-total-unit nw" aria-hidden="true">名</span>
@@ -128,7 +163,7 @@ export function FormationCostPanel({
               type="button"
               className="fm-fix-total-btn"
               data-testid="fm-fix-total"
-              onClick={() => (totalDraftError ? onRestoreValidTotal(inputRef) : onResetTotalTo(restoreTotal))}
+              onClick={handleFixTotalClick}
             >
               恢复 <span className="num nw">{restoreTotal} 名</span>
             </button>
