@@ -122,6 +122,7 @@ export function DuelStage({
         sim2d: {
           summary: raw.summary, replay: raw.replay, viewModel: vm, kiteSummary: buildSim2dKiteSummary(raw.summary, meta.aRows, meta.bRows, raw.replay),
           opening: vm?.opening ?? deriveSim2dOpeningSummary(raw.summary), replayUnavailable: !raw.replay, activeSim2dMechs: meta.activeMechs,
+          rowInputs: { a: meta.aRows, b: meta.bRows },
         },
         stickySummary: meta.mode === '1' ? summarizeSim2dOneVOne(meta.A, meta.B, raw.summary) : summarizeSim2dGroup(meta.A, meta.B, raw.summary),
       },

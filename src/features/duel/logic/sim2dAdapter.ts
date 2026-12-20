@@ -42,6 +42,7 @@ export interface DuelResolvedOutcome {
     readonly opening: Sim2dOpeningSummary | null;
     readonly replayUnavailable?: boolean;
     readonly activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId>;
+    readonly rowInputs?: { readonly a: readonly Sim2dRowInput[]; readonly b: readonly Sim2dRowInput[] };
   };
   readonly fallbackNotice?: Sim2dFallbackNotice;
   readonly oneFallback?: OneVOneResult;

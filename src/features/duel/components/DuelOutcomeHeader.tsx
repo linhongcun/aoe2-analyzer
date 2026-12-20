@@ -24,7 +24,9 @@ export interface DuelOutcomeHeaderProps {
   readonly model: string;
   readonly tone: 'a' | 'b' | 'draw' | 'warn';
   readonly durationText?: ReactNode;
+  readonly inlineDurationExtra?: ReactNode;
   readonly primaryMetric?: ReactNode;
+  readonly keyClashNote?: ReactNode;
   readonly secondaryMetrics?: ReactNode;
   readonly showSecondaryOnMobile?: boolean;
   readonly neutral?: boolean;
@@ -40,7 +42,9 @@ export function DuelOutcomeHeader({
   model,
   tone,
   durationText,
+  inlineDurationExtra,
   primaryMetric,
+  keyClashNote,
   secondaryMetrics,
   showSecondaryOnMobile = false,
   neutral = false,
@@ -49,8 +53,9 @@ export function DuelOutcomeHeader({
   onBackToConfig,
   backLabel = '返回配置',
 }: DuelOutcomeHeaderProps) {
+  const headerClass = `duel-outcome-head is-${tone}${showSecondaryOnMobile ? ' has-mobile-secondary' : ''}${keyClashNote ? ' has-key-clash' : ''}`;
   return (
-    <header className={`duel-outcome-head is-${tone}${showSecondaryOnMobile ? ' has-mobile-secondary' : ''}`} data-t="duel-outcome-head">
+    <header className={headerClass} data-t="duel-outcome-head">
       <div className="duel-outcome-mainline">
         <div className="duel-outcome-copy">
           <h2 className={`duel-win w-${tone}`} ref={headingRef} id={headingId} tabIndex={-1}>
@@ -61,7 +66,12 @@ export function DuelOutcomeHeader({
               {model}
             </span>
           </h2>
-          {durationText && <div className="duel-outcome-duration">{durationText}</div>}
+          {durationText && (
+            <div className="duel-outcome-duration">
+              <span>{durationText}</span>
+              {inlineDurationExtra}
+            </div>
+          )}
         </div>
         {primaryMetric && <div className="duel-outcome-primary">{primaryMetric}</div>}
         {onBackToConfig && (
@@ -71,6 +81,7 @@ export function DuelOutcomeHeader({
           </button>
         )}
       </div>
+      {keyClashNote}
       {secondaryMetrics && <div className="duel-outcome-secondary">{secondaryMetrics}</div>}
     </header>
   );
