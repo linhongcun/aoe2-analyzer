@@ -17,7 +17,24 @@ import {
   type SimCatalogInput,
   type SimReadyState,
 } from '../../src/domain/simWorkbench';
-import { hasAppliedBonusIncomingKey, markAppliedBonusIncomingKey, matchesBonusListReturn, type BonusListReturnSnapshot } from '../../src/features/bonuses/components/useBonusListReturn';
+import {
+  predictStickyLayerRect,
+  solveMinimumVisibleScrollDelta,
+} from '../../src/features/bonuses/components/bonusReturnGeometry';
+import {
+  attachBonusReturnCancelListeners,
+  BONUS_RETURN_CANCEL_EVENTS,
+  bonusReturnFiltersMatch,
+  bonusTargetInRows,
+  chooseBonusVisibilityDelta,
+  consumeBonusReturnSnapshot,
+  focusBonusReturnCountOrInput,
+  hasAppliedBonusIncomingKey,
+  isBonusReturnSnapshotConsumed,
+  markAppliedBonusIncomingKey,
+  matchesBonusListReturn,
+  type BonusListReturnSnapshot,
+} from '../../src/features/bonuses/components/useBonusListReturn';
 import { matchesCivToolReturn, type CivToolSnapshot } from '../../src/features/civs/components/useCivToolReturn';
 import {
   browseCivs,
@@ -235,4 +252,147 @@ describe('目录预览选中、文明浏览排序/回程、科技树双轴定位
     const aztHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Aztecs/bonus/team' }, createElement(BonusBodyContent, { b: bonusById('Aztecs-team'), core: CORE, head: false })));
     expect(aztHtml.indexOf('data-usage="relic" data-on="true"')).toBeLessThan(aztHtml.indexOf('data-usage="sim" data-on="false"'));
   });
+
+  it('加成缺行回程身份、两态全集、焦点回退、可见性增量与取消监听', () => {
+    const teamSnap: BonusListReturnSnapshot = { sourceKey: 'k-miss', sourcePath: '/bonuses', sourceSearch: '', sourceIdx: 8, q: '法兰克', cat: '', lv: '', targetKind: 'bonus', targetCiv: 'Gurjaras', targetIdx: 'team', destinationPath: '/civ/Gurjaras/bonus/team', scrollY: 7000, rowTop: 380, viewportWidth: 390 };
+    const current = { key: 'k-miss', pathname: '/bonuses', search: '' };
+    const previous = { idx: 9, pathname: '/civ/Gurjaras/bonus/team' };
+    expect([
+      matchesBonusListReturn(teamSnap, current, previous, { key: 'k-miss', idx: 8 }),
+      matchesBonusListReturn(teamSnap, { ...current, key: 'other' }, previous, { key: 'k-miss', idx: 8 }),
+      matchesBonusListReturn(teamSnap, current, { ...previous, pathname: '/civ/Gurjaras/bonus/0' }, { key: 'k-miss', idx: 8 }),
+      matchesBonusListReturn(teamSnap, current, previous, { key: 'k-miss', idx: 7 }),
+    ]).toEqual([true, false, false, false]);
+    expect([
+      bonusReturnFiltersMatch(teamSnap, { q: '法兰克', cat: '', lv: '' }),
+      bonusReturnFiltersMatch(teamSnap, { q: '', cat: '', lv: '' }),
+      bonusReturnFiltersMatch(teamSnap, { q: '法兰克', cat: '经济', lv: '' }),
+    ]).toEqual([true, false, false]);
+
+    const franksRows = ALL_BONUSES.filter((b) => b.civ === 'Franks');
+    expect(bonusTargetInRows({ kind: 'bonus', civ: 'Franks', idx: 'team' }, franksRows)).toBe(true);
+    expect(bonusTargetInRows({ kind: 'civ', civ: 'Franks', idx: 'head' }, franksRows)).toBe(true);
+    expect(bonusTargetInRows({ kind: 'bonus', civ: 'Gurjaras', idx: 'team' }, franksRows)).toBe(false);
+    expect(bonusTargetInRows({ kind: 'bonus', civ: 'Gurjaras', idx: 'team' }, [])).toBe(false);
+    expect(bonusTargetInRows({ kind: 'bonus', civ: 'Franks', idx: '2' }, franksRows.filter((b) => String(b.idx) !== '2'))).toBe(false);
+
+    const activeCount = { focused: false, focus() { this.focused = true; } };
+    const passiveCount = { focused: false, focus() { this.focused = false; } };
+    const input = {
+      focused: false,
+      selectionStart: 3,
+      selectionEnd: 3,
+      selectionDirection: 'forward' as const,
+      restored: [] as unknown[],
+      focus() { this.focused = true; },
+      setSelectionRange(start: number, end: number, direction?: 'forward' | 'backward' | 'none') {
+        this.restored = [start, end, direction];
+        this.selectionStart = start;
+        this.selectionEnd = end;
+      },
+    };
+    const isActive = (element: unknown) => Boolean((element as { focused?: boolean }).focused);
+    expect(focusBonusReturnCountOrInput(activeCount, input, isActive)).toBe(activeCount);
+    expect(input.focused).toBe(false);
+    input.focused = false;
+    expect(focusBonusReturnCountOrInput(passiveCount, input, isActive)).toBe(input);
+    expect(input.restored).toEqual([3, 3, 'forward']);
+    input.focused = false;
+    expect(focusBonusReturnCountOrInput(passiveCount, { ...input, focus() { this.focused = false; } }, isActive)).toBeNull();
+    expect(focusBonusReturnCountOrInput(null, null, isActive)).toBeNull();
+
+    const visible = { top: 130, bottom: 152, safeTop: 129, safeBottom: 470 };
+    expect(chooseBonusVisibilityDelta([visible])).toBe(0);
+    expect(chooseBonusVisibilityDelta([{ ...visible, top: 60, bottom: 82 }])).toBe(-69);
+    expect(chooseBonusVisibilityDelta([{ ...visible, top: 500, bottom: 522 }])).toBe(52);
+    expect(chooseBonusVisibilityDelta([visible, { top: 100, bottom: 500, safeTop: 129, safeBottom: 470 }])).toBeNull();
+
+    const makeTarget = () => {
+      const listeners = new Map<string, Set<EventListener>>();
+      return {
+        addEventListener(type: string, listener: EventListener) {
+          listeners.set(type, listeners.get(type) ?? new Set());
+          listeners.get(type)!.add(listener);
+        },
+        removeEventListener(type: string, listener: EventListener) {
+          listeners.get(type)?.delete(listener);
+        },
+        fire(type: string) {
+          for (const listener of [...(listeners.get(type) ?? [])]) listener({ type } as Event);
+        },
+      };
+    };
+    for (const type of BONUS_RETURN_CANCEL_EVENTS) {
+      const target = makeTarget();
+      let calls = 0;
+      attachBonusReturnCancelListeners(target, () => calls++);
+      target.fire(type);
+      target.fire(type);
+      expect(calls, type).toBe(1);
+    }
+    for (const point of ['before-focus', 'after-focus'] as const) {
+      const target = makeTarget();
+      let calls = 0;
+      const detach = attachBonusReturnCancelListeners(target, () => calls++);
+      if (point === 'after-focus') focusBonusReturnCountOrInput(activeCount, null, isActive);
+      target.fire('wheel');
+      expect(calls, point).toBe(1);
+      detach();
+      target.fire('touchstart');
+      expect(calls, `${point} detached`).toBe(1);
+    }
+
+    expect(isBonusReturnSnapshotConsumed(teamSnap)).toBe(false);
+    consumeBonusReturnSnapshot(teamSnap);
+    consumeBonusReturnSnapshot(teamSnap);
+    expect(isBonusReturnSnapshotConsumed(teamSnap)).toBe(true);
+  });
+
+  it('吸顶层预测与最小必要滚位求解覆盖重吸顶、入吸顶、栏内目标与已满足零移动', () => {
+    const viewport = { top: 0, bottom: 480, left: 0, right: 360 };
+    const topbar = { kind: 'sticky' as const, top: 0, bottom: 60, left: 0, right: 360, height: 60, stuckTop: 0, naturalTop: -400, containerBottom: 1600 };
+    const filter = { kind: 'sticky' as const, top: 10, bottom: 70, left: 0, right: 360, height: 60, stuckTop: 60, naturalTop: -200, containerBottom: 70 };
+    // Scrolling up from pushed-out state re-sticks the filter bar at stuckTop = 60.
+    expect(predictStickyLayerRect(filter, -120)).toMatchObject({ top: 60, bottom: 120, stuck: true });
+    // Target already visible keeps delta = 0.
+    expect(
+      solveMinimumVisibleScrollDelta(
+        [{ top: 140, bottom: 164, left: 12, right: 200, focusFrame: true, carrierIndex: null, occluderIndices: [0, 1] }],
+        [topbar, { ...filter, top: 60, bottom: 120, containerBottom: 1200 }],
+        viewport,
+        -400,
+        400,
+        8,
+      ),
+    ).toBe(0);
+    // Scrolling down into stuck state predicts exact clearance below stuckTop + height + safeGap.
+    const entering = { kind: 'sticky' as const, top: 120, bottom: 180, left: 0, right: 360, height: 60, stuckTop: 60, naturalTop: 120, containerBottom: 1500 };
+    expect(
+      solveMinimumVisibleScrollDelta(
+        [{ top: 470, bottom: 510, left: 12, right: 200, focusFrame: false, carrierIndex: null, occluderIndices: [0, 1] }],
+        [topbar, entering],
+        viewport,
+        0,
+        400,
+        8,
+      ),
+    ).toBeCloseTo(30, 3);
+    // Target carried inside sticky bar (>= 721) only avoids outer topbar, not its own parent filter bar.
+    const desktopFilter = { kind: 'sticky' as const, top: 60, bottom: 250, left: 0, right: 721, height: 190, stuckTop: 60, naturalTop: -100, containerBottom: 1500 };
+    expect(
+      solveMinimumVisibleScrollDelta(
+        [
+          { top: 216, bottom: 240, left: 16, right: 180, focusFrame: true, carrierIndex: 1, occluderIndices: [0] },
+          { top: 258, bottom: 300, left: 16, right: 700, focusFrame: false, carrierIndex: null, occluderIndices: [0, 1] },
+        ],
+        [{ ...topbar, right: 721 }, desktopFilter],
+        { top: 0, bottom: 844, left: 0, right: 721 },
+        -400,
+        400,
+        8,
+      ),
+    ).toBe(0);
+  });
+
 });
+
