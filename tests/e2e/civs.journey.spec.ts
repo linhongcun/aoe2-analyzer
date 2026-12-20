@@ -4,37 +4,64 @@
  * civ detail overview/kit (regional & unique units/buildings), Wei/Shu/FinalCivs & WCAG AA.
  */
 import civs from '../../data/game/civs.json' with { type: 'json' };
-import {
-  applyTheme,
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectResponsiveClean,
-  nextFrames,
-  openRoute,
-  pickCiv,
-  test,
-  withIsolatedPage,
-  type Page,
-} from './helpers/journey';
-import {
-  CATALOG_CASES,
-  completeCatalogRoundTrip,
-  enterCatalog,
-  expectCatalogDestination,
-  expectCatalogEntryRestored,
-  expectFirstEvidenceAfterTab,
-  expectFormationsAfterShiftTab,
-  checkPendingCatalogReturn,
-  checkInvalidCatalogEntry,
-  readActiveFocus,
-  readCatalogEntryGeometry,
-  checkCatalogWidthChange,
-  scrollCatalog,
-} from './helpers/civCatalogReturn';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectResponsiveClean, nextFrames, openRoute, pickCiv, test, withIsolatedPage, type Page } from './helpers/journey';
+import { CATALOG_CASES, completeCatalogRoundTrip, enterCatalog, expectCatalogDestination, expectCatalogEntryRestored, expectFirstEvidenceAfterTab, expectFormationsAfterShiftTab, checkPendingCatalogReturn, checkInvalidCatalogEntry, readActiveFocus, readCatalogEntryGeometry, checkCatalogWidthChange, scrollCatalog } from './helpers/civCatalogReturn';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
+type KitMeasurement = { ids: string[]; gaps: { from: string; to: string; gap: number }[]; contentWidth: number; gridColumns: string; colWidths: number[]; firstTops: number[]; rb?: { top: number; bottom: number }; barBottom: number; unitGaps: number[]; stageGaps: number[]; sepGaps: number[]; smallTargets: string[]; empty: number; emptyCols: number; longText: string; titleOk: boolean; overlap: number };
+async function settleKit(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready); await nextFrames(page, 4); const y = await page.evaluate(() => scrollY); await nextFrames(page, 3); expect(await page.evaluate(() => scrollY), '章节落点稳定后不补滚').toBe(y);
+}
+async function measureKit(page: Page): Promise<KitMeasurement> {
+  return page.evaluate(() => {
+    const R = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; };
+    const vis = (el: Element) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none'; };
+    const groups = [...document.querySelectorAll<HTMLElement>('#kit .civ-kit-group')].filter(vis).map((g) => { const title = g.querySelector<HTMLElement>(':scope > .civ-group-title')!, items = [...g.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== title && vis(el)); return { id: g.dataset.testid ?? '', tr: title.getBoundingClientRect(), items: items.map((el) => ({ cls: String(el.className), r: R(el) })) }; });
+    const gaps = groups.slice(1).map((g, i) => ({ from: groups[i]!.id, to: g.id, gap: g.tr.top - Math.max(...groups[i]!.items.map((x) => x.r.bottom)) }));
+    const rowsOf = (id: string) => groups.find((g) => g.id === id)?.items.filter((x) => x.cls.includes('kit-row')) ?? [];
+    const gapsOf = (items: { r: { top: number; bottom: number; left: number; right: number } }[], horizontal = false) => items.slice(1).map((x, i) => horizontal && Math.abs(x.r.top - items[i]!.r.top) < 2 ? x.r.left - items[i]!.r.right : x.r.top - items[i]!.r.bottom);
+    const stageItems = [...document.querySelectorAll<HTMLElement>('#kit [data-testid="civ-regional-units"] .kit-stage-link')].map((el) => ({ cls: String(el.className), r: R(el) }));
+    const kit = document.querySelector<HTMLElement>('#kit')!, kr = kit.getBoundingClientRect(), kcs = getComputedStyle(kit), colsEl = document.querySelector<HTMLElement>('#kit .civ-kit-cols'), cols = [...document.querySelectorAll<HTMLElement>('#kit .civ-kit-col')];
+    const probe = document.createElement('span'); probe.style.color = 'var(--color-text-2)'; document.body.append(probe); const span = document.querySelector('#kit .civ-group-title span')!, scs = getComputedStyle(span), text2 = getComputedStyle(probe).color; probe.remove();
+    const rb = document.querySelector<HTMLElement>('[data-testid="civ-regional-buildings"] > .civ-group-title')?.getBoundingClientRect();
+    return { ids: groups.map((g) => g.id), gaps, contentWidth: kr.width - parseFloat(kcs.paddingLeft) - parseFloat(kcs.paddingRight) - parseFloat(kcs.borderLeftWidth) - parseFloat(kcs.borderRightWidth), gridColumns: colsEl ? getComputedStyle(colsEl).gridTemplateColumns : '', colWidths: cols.map((el) => el.getBoundingClientRect().width), firstTops: cols.map((el) => el.querySelector('.civ-group-title')?.getBoundingClientRect().top ?? NaN), rb: rb && { top: rb.top, bottom: rb.bottom }, barBottom: document.querySelector('nav.detail-chapters')?.getBoundingClientRect().bottom ?? 0,
+      unitGaps: gapsOf(rowsOf('civ-unique-units')), stageGaps: gapsOf(stageItems, true), sepGaps: [...gapsOf(rowsOf('civ-unique-techs')), ...gapsOf(rowsOf('civ-regional-buildings'))], smallTargets: [...document.querySelectorAll<HTMLElement>('#kit a[href], #kit button')].filter(vis).filter((el) => { const r = el.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).map((el) => (el.textContent ?? '').trim()), empty: groups.filter((g) => !g.items.length).length, emptyCols: cols.filter((el) => !el.querySelector('.civ-kit-group')).length,
+      longText: document.querySelector('[data-testid="civ-unique-techs"] .kit-row:last-of-type .kit-sub')?.textContent ?? '', titleOk: scs.fontSize === '12px' && scs.fontWeight === '400' && scs.color === text2, overlap: groups.filter((g) => g.items.some((x) => x.r.top < g.tr.bottom - 0.5)).length };
+  });
+}
+async function tabTo(page: Page, target: ReturnType<Page['locator']>, key = 'Tab', max = 120): Promise<void> {
+  for (let i = 0; i < max; i++) { if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return; await page.keyboard.press(key); await nextFrames(page, 1); }
+  await expect(target, '真实键盘导航应到达目标链接').toBeFocused();
+}
+async function expectRingPixels(page: Page, target: ReturnType<Page['locator']>, bottomExpected = 0): Promise<void> {
+  for (let frame = 0; frame < 2; frame++) {
+    if (frame) await nextFrames(page, 1);
+    const g = await target.evaluate((el) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el), groups = [...document.querySelectorAll<HTMLElement>('#kit .civ-kit-group')], gi = groups.findIndex((x) => x.contains(el)), nt = groups[gi + 1]?.querySelector('.civ-group-title')?.getBoundingClientRect(), kit = document.querySelector('#kit')?.getBoundingClientRect(), nav = document.querySelector('nav.detail-chapters')?.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, color: c.outlineColor, ow: parseFloat(c.outlineWidth), oo: parseFloat(c.outlineOffset), style: c.outlineStyle, visible: el.matches(':focus-visible'), clearance: nt ? nt.top - (r.bottom + parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset)) : 99, kitLeft: kit?.left ?? -99, kitRight: kit?.right ?? 9999, navBottom: nav?.bottom ?? 0 }; });
+    const png = await page.screenshot({ type: 'png' });
+    const m = await page.evaluate(async ({ png: b64, g }) => {
+      const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode(); const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const ctx = c.getContext('2d', { willReadFrequently: true })!; ctx.drawImage(img, 0, 0); const d = ctx.getImageData(0, 0, c.width, c.height).data, rgb = g.color.match(/[\d.]+/g)!.map(Number);
+      const is = (x: number, y: number) => { if (x < 0 || y < 0 || x >= c.width || y >= c.height) return false; const i = (y * c.width + x) * 4; return Math.abs(d[i]! - rgb[0]!) <= 2 && Math.abs(d[i + 1]! - rgb[1]!) <= 2 && Math.abs(d[i + 2]! - rgb[2]!) <= 2 && d[i + 3]! >= 250; };
+      const scan = (x0: number, y0: number, x1: number, y1: number) => { let n = 0; for (let y = Math.floor(y0); y < Math.ceil(y1); y++) for (let x = Math.floor(x0); x < Math.ceil(x1); x++) if (is(x, y)) n++; return n; };
+      const ix = Math.max(6, Math.round(g.width * 0.25)), iy = Math.max(8, Math.round(g.height * 0.25)), hx = [Math.ceil(g.left + ix), Math.floor(g.right - ix)], vy = [Math.ceil(g.top + iy), Math.floor(g.bottom - iy)];
+      const counts = { top: scan(hx[0]!, g.top - 6, hx[1]!, g.top + 1), bottom: scan(hx[0]!, g.bottom - 1, hx[1]!, g.bottom + 6), left: scan(g.left - 6, vy[0]!, g.left + 1, vy[1]!), right: scan(g.right - 1, vy[0]!, g.right + 6, vy[1]!), corners: [[g.left - 6, g.top - 6], [g.right - 6, g.top - 6], [g.left - 6, g.bottom - 6], [g.right - 6, g.bottom - 6]].map(([x, y]) => scan(x!, y!, x! + 12, y! + 12)) };
+      const bx0 = Math.ceil(g.left + 5), bx1 = Math.ceil(g.right - 5), by = Math.floor(g.bottom + g.oo);
+      return { counts, bottomRows: [0, 1].map((n) => scan(bx0, by + n, bx1, by + n + 1)), hw: hx[1]! - hx[0]!, vw: vy[1]! - vy[0]! };
+    }, { png: png.toString('base64'), g });
+    expect([g.visible, g.ow, g.oo, g.style], '焦点应为可见 2px/2px 实线').toEqual([true, 2, 2, 'solid']); expect(g.top - g.oo - g.ow, '焦点顶边不被吸顶章节栏遮住').toBeGreaterThanOrEqual(g.navBottom - 0.5); expect([g.left - g.oo - g.ow >= g.kitLeft - 0.5, g.right + g.oo + g.ow <= g.kitRight + 0.5], '焦点不被容器横向裁切').toEqual([true, true]);
+    expect(m.counts.top).toBeGreaterThanOrEqual(Math.floor(m.hw * 1.5)); expect(m.counts.bottom).toBeGreaterThanOrEqual(Math.floor(m.hw * 1.5)); expect(m.counts.left).toBeGreaterThanOrEqual(Math.floor(m.vw * 1.5)); expect(m.counts.right).toBeGreaterThanOrEqual(Math.floor(m.vw * 1.5));
+    for (const n of m.counts.corners) expect(n, '焦点四角逐帧可见').toBeGreaterThanOrEqual(5);
+    if (bottomExpected) { expect(m.bottomRows, '末科技底边两排逐排像素').toEqual([bottomExpected, bottomExpected]); expect(g.clearance, '焦点框底沿到下一标题色带净空').toBeGreaterThanOrEqual(7.99); }
+  }
+}
+async function expectKitKeyboard(page: Page, width: number): Promise<void> {
+  const techs = page.locator('[data-testid="civ-unique-techs"] > a.kit-row'), prev = techs.nth((await techs.count()) - 2), last = techs.last(), regional = page.locator('[data-testid="civ-regional-units"] a').first();
+  const anchorY = await page.evaluate(() => scrollY); await tabTo(page, prev); await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), anchorY); await nextFrames(page, 1); const y = await page.evaluate(() => scrollY);
+  await page.keyboard.press('Tab'); await nextFrames(page, 1); await expect(last).toBeFocused(); expect(await page.evaluate(() => scrollY)).toBe(y); await expectRingPixels(page, last, width === 390 ? 306 : 284);
+  await page.keyboard.press('Tab'); await nextFrames(page, 1); await expect(regional).toBeFocused(); expect(await page.evaluate(() => scrollY)).toBe(y); await expectRingPixels(page, regional);
+  await page.keyboard.press('Shift+Tab'); await nextFrames(page, 1); await expect(last).toBeFocused(); expect(await page.evaluate(() => scrollY)).toBe(y); await expectRingPixels(page, last, width === 390 ? 306 : 284);
+  await page.keyboard.press('Shift+Tab'); await nextFrames(page, 1); await expect(prev).toBeFocused(); expect(await page.evaluate(() => scrollY)).toBe(y);
+}
 test('civ catalog filters, DLC & requirement chips, preview drawer, compact view & pinyin search', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openRoute(page, '/civs', '#grid .card', { viewport: { width: 1280, height: 900 } });
@@ -115,6 +142,95 @@ test('civ detail kit (regional/unique units & buildings), crumbs, Wei/Shu/FinalC
   await openRoute(page, '/bonuses', '#blist li');
   await pickCiv(page, '#bon-jump', 'Franks', { assertValue: false });
   await expect(page.locator('#bg-Franks .bg-head a')).toBeFocused();
+});
+
+async function checkKitCase(page: Page, civ: 'Franks' | 'Armenians', width: 390 | 360, theme: 'light' | 'dark', entry: 'click' | 'direct'): Promise<void> {
+  const ready = '[data-testid="civ-unique-techs"] > a.kit-row', viewport = { width, height: 844 };
+  if (entry === 'click') {
+    await openRoute(page, `/civ/${civ}`, ready, { viewport, theme, waitFonts: true });
+    await page.locator('nav.civ-chapters a').filter({ hasText: '兵种与科技' }).first().click();
+    await expect.poll(() => new URL(page.url()).hash).toBe(`#/civ/${civ}#kit`);
+    await expect(page.locator('#civ-kit-title')).toBeFocused();
+  } else await openRoute(page, `/civ/${civ}#kit`, ready, { viewport, theme, waitFonts: true });
+  await settleKit(page);
+  const m = await measureKit(page), ids = civ === 'Franks' ? 'civ-unique-units,civ-unique-techs,civ-regional-units' : 'civ-unique-units,civ-unique-techs,civ-regional-units,civ-regional-buildings';
+  expect([m.ids.join(','), m.empty, m.emptyCols, m.overlap, m.smallTargets, m.gaps.length], '合列组序、空组、热区与相邻组数').toEqual([ids, 0, 0, 0, [], civ === 'Franks' ? 2 : 3]);
+  for (const g of m.gaps) expect(Math.abs(g.gap - 12), `${g.from}→${g.to} 组距`).toBeLessThanOrEqual(0.5);
+  expect([m.sepGaps.every((n) => Math.abs(n) <= 0.5), m.titleOk], '分隔项外距 0 与说明层级').toEqual([true, true]);
+  if (civ === 'Franks') expect(m.stageGaps.length > 0 && m.stageGaps.every((n) => Math.abs(n - 6) <= 0.5), '两阶横向间距 6px').toBe(true);
+  if (civ === 'Armenians') {
+    expect([m.unitGaps.length > 0 && m.unitGaps.every((n) => Math.abs(n - 6) <= 0.5), m.longText.includes('步兵 (除长矛兵系以外) 生命值 +30；牧师战士治疗速度 +100%。')], '单位行距与长说明完整').toEqual([true, true]);
+    expect(m.rb, '区域建筑标题存在').toBeTruthy(); expect(m.rb!.top).toBeGreaterThanOrEqual(m.barBottom - 0.5); expect(m.rb!.bottom).toBeLessThanOrEqual(844);
+    if (width === 390) { expect(Math.abs(m.rb!.top - 727.36)).toBeLessThanOrEqual(0.5); expect(Math.abs(m.rb!.bottom - 757.61)).toBeLessThanOrEqual(0.5); }
+  }
+  await expectNoHorizontalOverflow(page, `${civ} ${width} ${theme} ${entry} 横向溢出`);
+  await expectNoWrappedNums(page, '#kit', `${civ} ${width} ${theme} ${entry} 数字折行`);
+  await expectKitKeyboard(page, width);
+}
+for (const civ of ['Franks', 'Armenians'] as const) for (const width of [390, 360] as const) for (const theme of ['light', 'dark'] as const) for (const entry of ['click', 'direct'] as const)
+  test(`civ kit merged spacing/focus ${civ} ${width} ${theme} ${entry}`, async ({ page }) => checkKitCase(page, civ, width, theme, entry));
+
+test('civ kit merged group orders cover all 56 civs without empty residue', async ({ page }) => {
+  await openRoute(page, `/civ/${civs[0]!.en}`, '#kit .civ-kit-group', { viewport: { width: 360, height: 844 }, theme: 'dark' });
+  await page.evaluate(() => { (window as unknown as { kitSweep?: string }).kitSweep = 'alive'; });
+  const counts: Record<string, number> = {}, reps: Record<string, string> = {};
+  for (const c of civs) {
+    await page.evaluate((en) => { window.location.hash = `/civ/${en}`; }, c.en);
+    await expect(page.locator('#detail h1')).toContainText(c.zh); await expect(page.locator('#kit .civ-kit-group').first()).toBeVisible();
+    const m = await measureKit(page), key = m.ids.slice(2).map((id) => id.replace(/^civ-/, '')).join(',');
+    counts[key] = (counts[key] ?? 0) + 1; reps[c.en] = key;
+    expect([m.empty, m.emptyCols, m.gaps.every((g) => Math.abs(g.gap - 12) <= 0.5)], `${c.en} 空组与相邻组距`).toEqual([0, 0, true]);
+  }
+  expect(counts, '六种组序固定分布').toEqual({ 'regional-units': 39, 'regional-units,regional-buildings': 8, 'unique-buildings,regional-units': 4, 'regional-buildings': 1, 'unique-buildings': 1, '': 3 });
+  expect([reps.Franks, reps.Armenians, reps.Portuguese, reps.Georgians, reps.Bulgarians, reps.Japanese]).toEqual(['regional-units', 'regional-units,regional-buildings', 'unique-buildings,regional-units', 'regional-buildings', 'unique-buildings', '']);
+  expect(await page.evaluate(() => (window as unknown as { kitSweep?: string }).kitSweep), '56 文明为同页切换').toBe('alive');
+});
+
+test('civ kit container boundary and desktop two-column alignment', async ({ page }) => {
+  for (const [w, cw, one] of [[1157, 679, true], [1158, 680, false], [1159, 681, false]] as const) {
+    await openRoute(page, '/civ/Armenians#kit', '#kit .civ-kit-group', { viewport: { width: w, height: 900 } });
+    const m = await measureKit(page);
+    expect(Math.abs(m.contentWidth - cw), `${w}px 视口容器宽`).toBeLessThanOrEqual(0.2);
+    if (one) expect([m.gridColumns.split(' ').filter(Boolean).length, m.gaps.map((g) => Math.round(g.gap))]).toEqual([1, [12, 12, 12]]);
+    else expect([m.gridColumns.split(' ').filter(Boolean).length, m.colWidths[0]!]).toEqual([2, cw === 680 ? 328 : 328.5]);
+  }
+  for (const theme of ['light', 'dark'] as const) for (const civ of ['Franks', 'Armenians'] as const) {
+    await openRoute(page, `/civ/${civ}#kit`, '#kit .civ-kit-group', { viewport: { width: 1280, height: 900 }, theme });
+    const m = await measureKit(page);
+    expect([m.gridColumns.split(' ').filter(Boolean).length, Math.abs(m.firstTops[0]! - m.firstTops[1]!) <= 1, m.colWidths.length], `${civ} ${theme} 桌面双列`).toEqual([2, true, 2]);
+  }
+});
+
+test('civ kit click-through targets, tech tree entry, axe and core loading retry', async ({ page, browser }) => {
+  for (const [id, zh, age] of [[281, '掷斧兵', '城堡时代'], [2700, '骑马弩兵', '城堡时代'], [2701, '重装骑马弩兵', '帝王时代']] as const) {
+    await openRoute(page, '/civ/Franks#kit', '#kit .civ-kit-group', { viewport: { width: 390, height: 844 } });
+    const link = page.locator(`#kit a[href="#/unit/${id}?civ=Franks"]`);
+    await expect(link).toBeVisible(); await link.click();
+    await expect.poll(() => new URL(page.url()).hash).toBe(`#/unit/${id}?civ=Franks`);
+    await expect(page.locator('#unit h1')).toContainText(zh); await expect(page.locator('#unitciv')).toHaveAttribute('data-value', 'Franks'); await expect(page.locator('[data-t="display-age"]')).toContainText(age);
+  }
+  for (const [id, zh, en, age, ageText] of [[1808, '骡车', 'Mule Cart', 1, '黑暗时代'], [1806, '强化教堂', 'Fortified Church', 3, '城堡时代']] as const) {
+    await openRoute(page, '/civ/Armenians#kit', '#kit .civ-kit-group', { viewport: { width: 390, height: 844 } });
+    const link = page.locator(`#kit a[href="#/building/${id}?civ=Armenians&age=${age}"]`);
+    await expect(link.locator('.kit-icons img')).toBeVisible(); await expect(link).toContainText(en); await expect(link.locator('.kit-bdesc')).not.toBeEmpty(); await link.click();
+    await expect.poll(() => new URL(page.url()).hash).toBe(`#/building/${id}?civ=Armenians&age=${age}`);
+    await expect(page.locator('#building h1')).toContainText(zh); await expect(page.locator('#building-civ')).toHaveAttribute('data-value', 'Armenians'); await expect(page.getByRole('radiogroup', { name: '当前时代' }).getByRole('radio', { name: ageText, exact: true })).toHaveAttribute('aria-checked', 'true');
+  }
+  await openRoute(page, '/civ/Franks#kit', '#kit .civ-kit-group', { viewport: { width: 390, height: 844 } });
+  await expect(page.getByTestId('civ-head-techtree')).toBeVisible(); await page.locator('.civ-kit-tree-link').click();
+  await expect.poll(() => new URL(page.url()).hash).toBe('#/civ/Franks#techtree'); await expect(page.locator('#techtree')).toBeFocused(); await expect(page.locator('#techtree')).toHaveAttribute('data-tree-civ', 'Franks');
+  await expectAxeClean(page, { include: '#techtree', tags: AXE_TAGS, label: 'civ techtree landing axe' });
+  await openRoute(page, '/civ/Franks#kit', '#kit .civ-kit-group', { viewport: { width: 390, height: 844 } });
+  await expectAxeClean(page, { include: '#kit', tags: AXE_TAGS, label: 'civ kit axe' });
+  await withIsolatedPage(browser, async (p) => {
+    await p.route(/\/assets\/core-[^/]+\.js/, (route) => route.abort());
+    await openRoute(p, '/civ/Franks#kit', '.civ-core-error', { viewport: { width: 390, height: 844 } });
+    await expect(p.locator('.civ-core-error')).toContainText('兵种、科技和建筑加载失败。');
+    await p.unroute(/\/assets\/core-[^/]+\.js/); const y = await p.evaluate(() => scrollY);
+    await p.getByRole('button', { name: '重新加载' }).click();
+    await expect(p.locator('[data-testid="civ-unique-techs"] > a.kit-row').first()).toBeVisible();
+    expect([await p.evaluate(() => scrollY), await p.locator('#civ-kit-title').evaluate((el) => el === document.activeElement)], '重试回焦标题且不滚动').toEqual([y, true]);
+  }, { width: 390, height: 844 }, { ignoreConsole: /dynamically imported module|Failed to fetch|Failed to load resource|ChunkLoadError|preload/i });
 });
 
 test('civ bonus cards: 4-tier grid, odd-last span, effect-first meta, team banner & boundary civs', async ({ page }) => {

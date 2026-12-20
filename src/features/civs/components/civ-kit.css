@@ -37,6 +37,7 @@
 .civ-read .civ-group-title.is-unique b { color: var(--color-tree-unit-uq); }
 .civ-read .civ-group-title.is-shared { background: var(--color-tree-unit-rg-bg); color: var(--color-tree-unit-rg); }
 .civ-read .civ-group-title.is-shared b { color: var(--color-tree-unit-rg); }
+#kit .civ-group-title span { color: var(--color-text-2); font-weight: 400; }
 
 .civ-read .kit-row {
   display: flex;
@@ -146,6 +147,12 @@
   .civ-bonus-dialog-header { padding-top: max(12px, env(safe-area-inset-top)); padding-inline: max(16px, env(safe-area-inset-left)); }
   .civ-bonus-dialog-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); padding-inline: max(16px, env(safe-area-inset-left)); }
 }
+@container civ-kit (width < 680px) {
+  #kit .civ-kit-cols, #kit .civ-kit-col { row-gap: var(--space-3); }
+  #kit .civ-kit-group, #kit .civ-kit-group > :last-child { margin-bottom: 0; }
+  #kit .kit-stage-list { gap: 6px; }
+}
+
 @container civ-kit (min-width: 680px) {
   .civ-read .civ-kit-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
   .civ-read .civ-kit-cols.is-unique-only > [data-testid='civ-unique-buildings'] { grid-column: 1 / -1; }
