@@ -47,7 +47,7 @@ const GarrisonPreview = lazy(() => import('./GeneralGarrisonPreview'));
 
 export default function BuildingDetail() {
   const { id = '' } = useParams();
-  const core = useCore();
+  const core = useCore({ blocking: true });
   const loc = useLocation();
   const params = new URLSearchParams(loc.search);
   const tab = params.get('tab');

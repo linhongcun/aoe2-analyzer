@@ -134,7 +134,7 @@ export function useBuildingDetailController(input: {
   }, [b, tab, host, loc.hash, routeScrollTarget, focusUnlock]);
 
   useEffect(() => {
-    if (!b || typeof window === 'undefined' || typeof sessionStorage === 'undefined') return;
+    if (!b || typeof window === 'undefined') return;
     const key = `bd-return:${loc.key}`;
     try {
       const saved = sessionStorage.getItem(key);

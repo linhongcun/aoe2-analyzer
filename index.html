@@ -17,6 +17,140 @@
         root.dataset.theme = preference === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : preference;
       })();
     </script>
+    <script>
+      (() => {
+        const storageKey = 'aoe2-chunk-reload';
+        const reloadWindowMs = 30000;
+        const normalizeHashPath = (hash) => {
+          const trimmed = String(hash || '').trim();
+          return !trimmed || trimmed === '#' ? '#/' : trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+        };
+        const safeSessionStorage = () => {
+          try {
+            return window.sessionStorage;
+          } catch {
+            return null;
+          }
+        };
+        const parseReloadRecord = (raw) => {
+          if (!raw) return null;
+          try {
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === 'object' && typeof parsed.path === 'string' && Number.isFinite(parsed.ts)
+              ? { path: normalizeHashPath(parsed.path), ts: parsed.ts }
+              : null;
+          } catch {
+            return null;
+          }
+        };
+        const shouldReloadOnce = () => {
+          const storage = safeSessionStorage();
+          if (!storage) return false;
+          const path = normalizeHashPath(window.location.hash);
+          const now = Date.now();
+          try {
+            const previous = parseReloadRecord(storage.getItem(storageKey));
+            if (previous && previous.path === path && now - previous.ts >= 0 && now - previous.ts < reloadWindowMs) return false;
+            storage.setItem(storageKey, JSON.stringify({ path, ts: now }));
+            return true;
+          } catch {
+            return false;
+          }
+        };
+        const isEntryScript = (target) => {
+          if (!target || target.tagName !== 'SCRIPT') return false;
+          const raw = target.getAttribute('src') || '';
+          if (!raw) return false;
+          if (/(?:^|\/)src\/main\.tsx(?:[?#]|$)/.test(raw)) return true;
+          try {
+            const url = new URL(raw, document.baseURI);
+            return url.origin === window.location.origin && /\/assets\/index-[^/]+\.js$/.test(url.pathname);
+          } catch {
+            return false;
+          }
+        };
+        const svg = (paths, className) =>
+          `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}" aria-hidden="true">${paths
+            .map((d) => `<path d="${d}"/>`)
+            .join('')}</svg>`;
+        const swords = svg(
+          [
+            'm13 19 6-6',
+            'M14.5 17.5 3.586 6.586A2 2 0 013 5.172V3h2.172a2 2 0 011.414.586L17.5 14.5',
+            'm14.828 6.172 2.586-2.586A2 2 0 0118.828 3H21v2.172a2 2 0 01-.586 1.414l-2.586 2.586',
+            'm16 16 4 4',
+            'm19 21 2-2',
+            'm5 14 4 4',
+            'm5 21-2-2',
+            'M7.5 16.5 4 20',
+          ],
+          'ic hic',
+        );
+        const triangleAlert = svg(
+          ['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01'],
+          'ic',
+        );
+        const rotateCcw = svg(['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5'], 'ic');
+        let pending = false;
+        let handled = false;
+        const renderFallback = () => {
+          if (handled) return;
+          const root = document.getElementById('root');
+          if (!root) return;
+          if (root.childNodes.length > 0) {
+            handled = true;
+            return;
+          }
+          handled = true;
+          if (shouldReloadOnce()) {
+            window.location.reload();
+            return;
+          }
+          root.innerHTML = [
+            '<div class="er-standalone">',
+            '<header class="er-topbar">',
+            `<a href="#/" class="er-brand ds-inline">${swords}<span>帝国时代 II 分析器</span></a>`,
+            '</header>',
+            '<main class="er-standalone-main">',
+            '<section class="er-card ds-panel ds-stack-md" role="alert" aria-labelledby="entry-recovery-title" data-testid="error-recovery" data-error-kind="chunk" data-error-shell="standalone">',
+            `<span class="er-badge er-badge-warn ds-pill ds-tone-warn">${triangleAlert}<span>站点资源加载失败</span></span>`,
+            '<h1 id="entry-recovery-title" tabindex="-1" class="er-title">站点已更新，或页面资源暂时无法加载</h1>',
+            '<p class="er-desc">站点可能刚刚发布了新版本，或当前网络出现波动，导致页面资源未能拉取。请手动刷新页面以获取最新资源。</p>',
+            '<div class="er-path-box ds-subcard ds-stack-md"><span class="er-path-label ds-field-label">目标地址</span><code class="er-code"></code></div>',
+            `<div class="er-actions ds-wrap"><button type="button" class="er-btn er-btn-primary ds-inline">${rotateCcw}<span>刷新页面</span></button></div>`,
+            '<p class="er-hint ds-muted-sm">刷新页面会获取站点最新资源并尽量停留在当前地址；若刷新后仍无法打开，请检查网络连接或稍后再试。</p>',
+            '</section>',
+            '</main>',
+            '</div>',
+          ].join('');
+          const target = root.querySelector('.er-code');
+          if (target) target.textContent = normalizeHashPath(window.location.hash);
+          const button = root.querySelector('.er-btn');
+          if (button) {
+            button.addEventListener('click', () => {
+              const storage = safeSessionStorage();
+              try {
+                storage?.removeItem(storageKey);
+              } catch {
+                /* 会话存储不可用时直接刷新。 */
+              }
+              window.location.reload();
+            });
+          }
+          root.querySelector('.er-title')?.focus();
+        };
+        window.addEventListener(
+          'error',
+          (event) => {
+            if (pending || handled || !isEntryScript(event.target)) return;
+            pending = true;
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderFallback, { once: true });
+            else renderFallback();
+          },
+          true,
+        );
+      })();
+    </script>
     <title>帝国时代2 分析器</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   </head>
