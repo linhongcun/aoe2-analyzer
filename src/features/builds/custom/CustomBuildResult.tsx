@@ -195,6 +195,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     timeline,
     v,
     series,
+    resultStatus: result.status,
     effectiveEndSec,
     clickAt: timing.click,
     reachAt: timing.at,
@@ -327,7 +328,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                 {reading.activeTab === 'chart' && (
                   <TimelineChart
                     v={v} tl={timeline} selectedStep={reading.selectedStepIndex} showAssume={showAssume} setShowAssume={setShowAssume}
-                    chartMode="custom" onSelectStep={jumpToStep} controlledSec={reading.currentSec} isControlledLocked={reading.isCursorLocked}
+                    chartMode="custom" orderedSteps={reading.orderedSteps} onSelectStep={jumpToStep} controlledSec={reading.currentSec} isControlledLocked={reading.isCursorLocked}
                     onSeekSec={(sec) => { beginCurveCommit(); reading.seekSec(sec, { announce: `已定位至 ${formatSandboxClock(sec)}` }); }}
                     onUnlockCursor={() => { beginCurveCommit(); reading.unlockCursor(); }}
                     onAnnounce={reading.announce} prefs={chartPrefs} onPrefsChange={onChartPrefsChange}

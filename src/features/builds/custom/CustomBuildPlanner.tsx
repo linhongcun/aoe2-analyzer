@@ -3,7 +3,7 @@ import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import { extractMapSiteDistances, getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
-import type { GoalValidationError } from '../../../domain/customBuildPlanner';
+import type { GoalValidationError, StartOverrideField } from '../../../domain/customBuildPlanner';
 import { resolveSandboxMapCapability, shouldAutoStripWaterGoals } from '../../../domain/sandboxMapCapability';
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import type { SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
@@ -110,6 +110,21 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
     setHarassmentRevealSignal(0);
     requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="sbx-edit-config-btn"]')?.focus({ preventScroll: true }));
   };
+  const handleAdjustStartField = (field: StartOverrideField) => {
+    setEditingPlan(true);
+    const id = field === 'townCenterCount' ? 'cbo-start-tc-1' : `cbo-start-input-${field}`;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.scrollIntoView({ block: 'center' });
+          el.focus({ preventScroll: true });
+        } else {
+          startFlow.focusField(field);
+        }
+      });
+    });
+  };
   const fixInvalid = () => {
     setEditingPlan(true);
     requestAnimationFrame(() => {
@@ -187,7 +202,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
           shareQuery={planner.shareQuery} core={core} ctx={ctx} snapshotLookup={snapshotLookup}
           hasInvalidHorizon={effectiveInvalidHorizon} hasOpeningBlocked={openingBlocked} suppressAlert={hasHigherAlert || hasStartAlert}
           isDirty={planner.isDirty} isSolving={planner.isSolving} solverError={Boolean(planner.solveError)} previewOk={planner.preview.ok}
-          onGenerate={handleGenerate} onAdjustStartField={startFlow.focusField} onRecoverStandard={(el) => startFlow.handleRecoverGenericStandard(true, el)}
+          onGenerate={handleGenerate} onAdjustStartField={handleAdjustStartField} onRecoverStandard={(el) => startFlow.handleRecoverGenericStandard(true, el)}
           updateOverrides={planner.updateOverrides} resetOverrides={planner.resetOverrides} setStep={planner.setStep} onEdit={editGoal}
           summaryTotalVillagers={totalVillagers} summaryTargetAge={draft.targetAge} onOpenSummary={() => setSummaryOpen(true)}
           onAddGoldRelocate={handleAddGoldRelocate} onRevealHarassment={handleRevealHarassment}

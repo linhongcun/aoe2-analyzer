@@ -175,7 +175,7 @@ describe('沙盘迷你回看条、KPI 格、文字序列化与基础仿真机制
     act(() => {
       kpiTree = create(createElement(SandboxPlanKpiGrid, {
         milestones, clickSample: kpiSample, reachSample: kpiSample, endSample: kpiSample, effectiveEndSec: 1500,
-        hasMilitaryLine: true, firstUnitZh: '骑士', lastCombatUnitAt: 1478.4, activeSec: 931.5, onJump: (s) => jumps.push(s),
+        hasMilitaryLine: true, firstUnitZh: '骑士', activeSec: 931.5, onJump: (s) => jumps.push(s),
       }));
     });
     act(() => kpiTree!.root.findByProps({ 'data-testid': 'sbx-ms-first_unit' }).props.onClick());
@@ -183,7 +183,7 @@ describe('沙盘迷你回看条、KPI 格、文字序列化与基础仿真机制
     act(() => {
       kpiTree = create(createElement(SandboxPlanKpiGrid, {
         milestones, clickSample: kpiSample, reachSample: kpiSample, endSample: kpiSample, effectiveEndSec: 1500,
-        hasMilitaryLine: false, firstUnitZh: null, lastCombatUnitAt: null, activeSec: 0, onJump: (s) => jumps.push(s),
+        hasMilitaryLine: false, firstUnitZh: null, activeSec: 0, onJump: (s) => jumps.push(s),
       }));
     });
     expect(JSON.stringify(kpiTree!.toJSON())).toContain('方案末村民');
@@ -210,7 +210,7 @@ describe('沙盘迷你回看条、KPI 格、文字序列化与基础仿真机制
     expect([serializeOpeningPlan(baseFacts), txt.includes('\r'), txt.indexOf('2. [10:01.1] 伐木') < txt.indexOf('3. [10:01.1] 建房')]).toEqual([txt, false, true]);
     expect(txt).toContain('点击城堡 15:31.5 · 到达城堡 18:11.5 · 首批出兵 19:38.4 骑士 · 终点 25:00 · 末期分配 17/8/24/0');
     expect(serializeOpeningPlan({ ...baseFacts, isHunsNoHouse: true, hasHorizonExtension: false, steps: [mkStep({ stepIndex: 0, startAtSec: 10.04, timePrecision: 'approx', noteZh: '近似步' }), mkStep({ stepIndex: 1, startAtSec: 1500.1, noteZh: '窗外步' })] })).toContain('匈奴无需造房。');
-    expect(serializeOpeningPlan({ ...baseFacts, hasMilitaryLine: false, firstUnitAtSec: null, firstUnitZh: null, bottleneck: null, clickAgeAtSec: null, reachAgeAtSec: null })).toContain('主卡点 · 无卡点');
+    expect(serializeOpeningPlan({ ...baseFacts, hasMilitaryLine: false, firstUnitAtSec: null, firstUnitZh: null, bottleneck: null, clickAgeAtSec: null, reachAgeAtSec: null })).toContain('全程无等待卡点');
 
     // 渔船加速升时代、两马厩并行训练与 CIV_MECHANISMS 扩展点
     const water = buildOrders.find((b) => b.id === 'hybrid-fish-18')!;

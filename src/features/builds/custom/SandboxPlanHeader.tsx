@@ -3,21 +3,37 @@ import { useEffect, useRef, useState } from 'react';
 import type { Core } from '../../../data';
 import { BLACK_FOREST_1V1_SAMPLE_MATCH_ID } from '../../../domain/blackForestTrial';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
-import type { MapPhysicalModel } from '../../../domain/mapModel';
 import type { BuildTimeline, TimelineSeriesSample } from '../../../domain/buildSim';
 import { findTimelineSeriesSampleAt, isTimelineCombatUnit } from '../../../domain/buildSimTimelineSeries';
 import type { CustomBuildPlanResult, SteadyStateSummary } from '../../../domain/customBuildPlanner';
+import type { MapPhysicalModel } from '../../../domain/mapModel';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
 import type { SandboxMilestoneItem } from '../../../domain/sandboxReadingModel';
 import { Icon } from '../../../shared/ui/Icon';
-import { mmss, rangeText, summaryParts, summaryText, type TimelineView } from '../timelineModel';
+import { mmss, rangeText, RES_ZH, summaryParts, type Bottleneck, type TimelineView } from '../timelineModel';
 import type { CustomBuildDraft } from './customBuildCodec';
 import type { targetAgeTiming } from './plannerAdapter';
 import { SandboxDuelLaunchButton } from './SandboxDuelLaunchButton';
+import { resolveEndPopBreakdown } from './sandboxEndPopBreakdown';
 import { SandboxPlanKpiGrid } from './SandboxPlanKpiGrid';
 import { RES4, SandboxOriginBanner } from './sandboxUiParts';
 
 const fmtApprox = (t: number | null) => (t === null ? '不适用' : `约 ${mmss(t)}`);
+const sameKindKey = (b: Pick<Bottleneck, 'type' | 'resource' | 'busy'>) => `${b.type}|${b.resource ?? ''}|${b.busy ?? ''}`;
+
+function describeTopWait(top: Bottleneck, targetZh: string, isMultiStep: boolean) {
+  if (top.type === 'timeout') {
+    const startText = `超时起点约 ${mmss(top.from)} 起`;
+    return { cause: `60 分钟内到不了${targetZh}`, shortRange: startText, detailRange: startText };
+  }
+  if (top.type === 'pop_block') {
+    const startText = `等待起点约 ${mmss(top.from)} 起`;
+    return { cause: '卡人口', shortRange: startText, detailRange: startText };
+  }
+  const cause = top.type === 'resource_short' ? (top.resource ? `等${RES_ZH[top.resource]}用时最多` : '等资源用时最多') : summaryParts(top, targetZh).reason;
+  const durText = mmss(top.total ?? top.sec);
+  return { cause, shortRange: `全程累计约 ${durText}`, detailRange: `${isMultiStep ? '全程多步累计约' : '全程累计约'} ${durText}` };
+}
 
 export interface SandboxPlanHeaderProps {
   readonly resultGeneration: number;
@@ -111,50 +127,12 @@ function firstBatchSummary(
 
 export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
   const {
-    resultGeneration,
-    targetReachedInWindow,
-    draft,
-    result,
-    timeline,
-    v,
-    core,
-    resultHeadingText,
-    targetZh,
-    walkLabel,
-    houseLabel,
-    overrideCount,
-    mapModel,
-    herdShortLabelZh,
-    isBfTrial,
-    solverError,
-    isDirty,
-    wasInfeasible,
-    blocked,
-    shareCopied,
-    shareDescribed,
-    shareStatus,
-    shareStatusProps,
-    shareManualLink,
-    textCopied,
-    textStatus,
-    textStatusProps,
-    textManual,
-    originBanner,
-    originHref,
-    milestones,
-    activeSec,
-    timing,
-    startScouts,
-    targetSample,
-    targetSteady,
-    buildingCostSummary,
-    onEdit,
-    onCopy,
-    onCopyText,
-    onCloseTextManual,
-    onOpenDuelCurrent,
-    onSeekMilestone,
-    onJumpBottleneck,
+    resultGeneration, targetReachedInWindow, draft, result, timeline, v, core, resultHeadingText, targetZh,
+    walkLabel, houseLabel, overrideCount, mapModel, herdShortLabelZh, isBfTrial, solverError, isDirty,
+    wasInfeasible, blocked, shareCopied, shareDescribed, shareStatus, shareStatusProps, shareManualLink,
+    textCopied, textStatus, textStatusProps, textManual, originBanner, originHref, milestones, activeSec,
+    timing, startScouts, targetSample, targetSteady, buildingCostSummary,
+    onEdit, onCopy, onCopyText, onCloseTextManual, onOpenDuelCurrent, onSeekMilestone, onJumpBottleneck,
   } = props;
 
   const goal = result.goal as { targetAge: 2 | 3 | 4; civ: string };
@@ -176,7 +154,6 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
   const firstCombat = firstBatchSummary(batches, combatKeys, core);
   const firstOutputText = firstOutput.at !== null ? `首批${firstOutput.unitZh}` : auditKeys.size > 0 ? '首批尚未完成' : '只产村民，无首兵';
 
-  const sumT = v ? summaryText(v.top, targetZh) : { main: '没有卡点', sub: '' };
   const bonusCount = timeline?.bonusVillagerEvents?.reduce((s, x) => s + x.count, 0) ?? 0;
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [summaryGen, setSummaryGen] = useState(resultGeneration);
@@ -188,11 +165,14 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
   const effectiveEndSec = timeline?.timelineSeries?.endSec ?? timeline?.steps.at(-1)?.startAt ?? 0;
   const endSample = timeline?.timelineSeries ? findTimelineSeriesSampleAt(timeline.timelineSeries.samples, effectiveEndSec) : null;
   const clickSample = timeline?.timelineSeries && timing.click !== null ? findTimelineSeriesSampleAt(timeline.timelineSeries.samples, timing.click) : null;
+  const endBreakdown = resolveEndPopBreakdown({ endSample, timeline, effectiveEndSec, isTimeout: v?.timeout });
   const lastUnitItem = milestones.find((item) => item.id === 'last_unit');
   const lastUnitAt = lastUnitItem?.atSec ?? null;
   const top = v?.top ?? null;
-  const topCause = top ? summaryParts(top, targetZh).reason : '';
-  const topDuration = !top ? '' : top.type === 'pop_block' ? `约 ${mmss(top.from)} 起` : top.type === 'timeout' ? '' : `同类累计约 ${mmss(top.total ?? top.sec)}`;
+  const isMultiStepTop = Boolean(top && v && v.bottlenecks.filter((b) => sameKindKey(b) === sameKindKey(top)).length > 1);
+  const waitCopy = top ? describeTopWait(top, targetZh, isMultiStepTop) : null;
+  const isFeasible = result.status === 'feasible';
+  const topPrefix = isDirty ? '旧方案' : !isFeasible ? '排查' : '主卡点';
   const copyTextBtnRef = useRef<HTMLButtonElement | null>(null);
   const closeTextManual = () => {
     onCloseTextManual();
@@ -201,13 +181,13 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
 
   const hasHeadFeedback = Boolean(shareStatus || shareManualLink || textStatus || textManual);
   const feasibleLabel = isBfTrial ? '单局样本下的开局估算' : '实算可行';
-  const statusLabel = result.status === 'feasible' ? feasibleLabel : result.status === 'no_legal_action' ? '没有可行的第一步' : '未通过可行性门槛';
+  const statusLabel = isFeasible ? feasibleLabel : result.status === 'no_legal_action' ? '没有可行的第一步' : '未通过可行性门槛 · 仅供排查';
   const statusNode = solverError ? (
     <span className="cbo-status is-bad">生成失败</span>
   ) : isDirty ? (
     <>
       <span className="cbo-status is-stale" data-testid="cbo-stale-badge">
-        <Icon name="clock" /> 方案已过期
+        <Icon name="clock" /> 方案已过期 · 只读
       </span>
       {wasInfeasible && (
         <span className="cbo-status is-stale-prev" data-testid="cbo-stale-prev-status">
@@ -216,8 +196,29 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
       )}
     </>
   ) : (
-    <span className={`cbo-status ${result.status === 'feasible' ? 'is-good' : 'is-bad'}`}>{statusLabel}</span>
+    <span className={`cbo-status ${isFeasible ? 'is-good' : 'is-bad'}`}>{statusLabel}</span>
   );
+
+  const reachRange = isFeasible && ageView ? rangeText(ageView.reachAt, ageView.errSec) : null;
+  const nonGatherReach = targetSample
+    ? [
+        targetSample.villagers.build > 0 ? `施工 ${targetSample.villagers.build} 人` : null,
+        targetSample.villagers.harassed > 0 ? `受扰 ${targetSample.villagers.harassed} 人` : null,
+        targetSample.villagers.idle > 0 ? `闲置 ${targetSample.villagers.idle} 人` : null,
+      ].filter((x): x is string => Boolean(x))
+    : [];
+  const nonGatherEnd = endBreakdown
+    ? [
+        endBreakdown.build > 0 ? `施工 ${endBreakdown.build} 人` : null,
+        endBreakdown.harassed > 0 ? `受扰 ${endBreakdown.harassed} 人` : null,
+        ...(endBreakdown.splitVerified
+          ? [
+              endBreakdown.observerVils && endBreakdown.observerVils > 0 ? `验证期新出未分配 ${endBreakdown.observerVils} 人` : null,
+              endBreakdown.otherIdleVils && endBreakdown.otherIdleVils > 0 ? `其余闲置 ${endBreakdown.otherIdleVils} 人` : null,
+            ]
+          : [endBreakdown.rawIdle > 0 ? `闲置 ${endBreakdown.rawIdle} 人` : null]),
+      ].filter((x): x is string => Boolean(x))
+    : [];
 
   return (
     <>
@@ -306,7 +307,6 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
             effectiveEndSec={effectiveEndSec}
             hasMilitaryLine={hasMilitaryLine}
             firstUnitZh={firstCombat.unitZh}
-            lastCombatUnitAt={lastUnitAt}
             activeSec={activeSec}
             onJump={(sec) => {
               const item = milestones.find((x) => x.atSec !== null && Math.abs((x.atSec ?? 0) - sec) <= 0.05) ?? milestones.find((x) => x.id === 'end');
@@ -318,19 +318,25 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
         {timeline && v && (
           <div className="sbx-plan-bottomline">
             <div className="sbx-bn-strip" data-testid="sbx-bn-strip">
-              {top ? (
+              {top && waitCopy ? (
                 <button type="button" className="sbx-bn-jump" data-testid="sbx-top-bottleneck-btn" onClick={() => onJumpBottleneck(top.step)}>
                   <Icon name="triangle-alert" />
-                  <span>
-                    主卡点 · <span className="nw">{topCause}</span>
-                    {topDuration && <span className="sbx-bn-duration"> · <span className="num nw">{topDuration}</span></span>} · 第{' '}
-                    <span className="num nw">{top.step + 1}</span> 步
+                  <span className="sbx-bn-main">
+                    <span className="sbx-bn-cause">{topPrefix} · {waitCopy.cause}</span>
+                    <span className="sbx-bn-duration num nw">{waitCopy.shortRange}</span>
                   </span>
-                  <Icon name="arrow-right" />
+                  <span className="sbx-bn-step-wrap num nw">
+                    首次 · 第 {top.step + 1} 步
+                    <Icon name="arrow-right" />
+                  </span>
                 </button>
+              ) : isFeasible ? (
+                <span className="sbx-bn-none" data-testid="sbx-bn-none">
+                  <Icon name="check" /> 全程无等待卡点
+                </span>
               ) : (
-                <span className="sbx-bn-none">
-                  <Icon name="check" /> 无卡点
+                <span className="sbx-bn-infeasible-empty" data-testid="sbx-bn-infeasible-empty">
+                  未通过门槛，仅供排查
                 </span>
               )}
             </div>
@@ -344,16 +350,19 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
         {v && timeline && summaryOpen && (
           <div className="cbo-summary-grid ds-grid-2-sm sbx-plan-audit-open" data-testid="sbx-plan-audit">
             <section>
-              <h4>到达{targetZh}</h4>
-              <strong className="num nw">{result.status === 'feasible' ? fmtApprox(timing.at) : '未通过门槛'}</strong>
-              {result.status === 'feasible' && ageView && rangeText(ageView.reachAt, ageView.errSec) && (
-                <span>误差带 <span className="num nw">{rangeText(ageView.reachAt, ageView.errSec)}</span></span>
-              )}
-              {result.status === 'feasible' && !targetReachedInWindow && <span>完整方案估算，观察期内未到达{targetZh}。</span>}
-              <span>
-                点击升级 <span className="num nw">{result.status === 'feasible' ? fmtApprox(timing.click) : '不适用'}</span> ·{' '}
+              <h4>升级时的村民</h4>
+              <div className="sbx-audit-row">
+                <span>点击{targetZh}</span>
+                <strong className="num nw">{timing.click !== null ? formatSandboxClock(timing.click) : '不适用'}</strong>
                 <span className="num nw">{timing.clickPop?.villagers ?? '?'} 村民</span>
-              </span>
+              </div>
+              <div className="sbx-audit-row">
+                <span>到达{targetZh}</span>
+                <strong className="num nw">{timing.at !== null ? formatSandboxClock(timing.at) : '不适用'}</strong>
+                <span className="num nw">{targetSample ? `${Math.round(targetSample.aliveVillagers)} 村民` : isFeasible ? '未取得' : '不适用'}</span>
+              </div>
+              {reachRange && <span>误差带 <span className="num nw">{reachRange}</span></span>}
+              {isFeasible && !targetReachedInWindow && <span>完整方案估算，观察期未到达{targetZh}。</span>}
               <span>
                 点击时总人口 <span className="num nw">{timing.clickPop?.totalPop ?? '?'}</span>
                 {timing.clickPop && timing.clickPop.military > startScouts ? (
@@ -390,33 +399,55 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
                 ))}
             </section>
             <section>
-              <h4>主要卡点与闲置</h4>
-              {v.top ? (
-                <button type="button" className="tl-jump" onClick={() => onJumpBottleneck(v.top!.step)}>
-                  {sumT.main}
-                  <small>{sumT.sub}</small>
+              <h4>全程等待与闲置</h4>
+              {top && waitCopy ? (
+                <button type="button" className="sbx-audit-bn-btn" data-testid="sbx-audit-bn-btn" onClick={() => onJumpBottleneck(top.step)}>
+                  <strong>{waitCopy.cause}</strong>
+                  <span className="num nw">{waitCopy.detailRange}</span>
+                  <span className="sbx-audit-bn-jump">
+                    <span>{top.type === 'resource_short' ? `查看第 ${top.step + 1} 步缺口` : `查看第 ${top.step + 1} 步详情`}</span>
+                    <Icon name="arrow-right" />
+                  </span>
                 </button>
+              ) : isFeasible ? (
+                <strong>全程无等待卡点</strong>
               ) : (
-                <strong>没有卡点</strong>
+                <strong className="sbx-audit-infeasible-empty">未通过门槛，仅供排查</strong>
               )}
               <span>城镇中心总闲置 <span className="num nw">约 {mmss(v.tcIdleTotal)}</span></span>
               {bonusCount > 0 && <span>时代赠村 <span className="num nw">+{bonusCount} 村民</span></span>}
             </section>
             <section>
-              <h4>分民核对 · 食/木/金/石</h4>
-              <span>
-                目标稳态 <span className="num nw">{targetSteady ? RES4.map((r) => targetSteady.landingVillagers[r]).join('/') : '不适用'}</span>
-                {targetSteady && <> · 共 <span className="num nw">{targetSteady.requiredTotalVillagers} 人</span></>}
-              </span>
-              <span>
-                到达时 <span className="num nw">{targetSample ? RES4.map((r) => targetSample.villagers[r]).join('/') : result.status === 'feasible' ? '未取得' : '不适用'}</span>
-                {targetSample && <> · 共 <span className="num nw">{targetSample.aliveVillagers} 人</span></>}
-              </span>
-              <span>
-                建造 <span className="num nw">{targetSample?.villagers.build ?? '?'}</span> · 受扰 <span className="num nw">{targetSample?.villagers.harassed ?? '?'}</span> · 闲置{' '}
-                <span className="num nw">{targetSample?.villagers.idle ?? '?'}</span>
-              </span>
-              <span>末步采集 <span className="num nw">{RES4.map((r) => result.steadyState?.landingVillagers[r] ?? 0).join('/')}</span></span>
+              <h4>分民核对 · 食 / 木 / 金 / 石</h4>
+              <div className="sbx-audit-split-row">
+                <span>维持生产所需 <span className="num nw">{targetSteady?.requiredTotalVillagers ?? '?'} 人</span></span>
+                <strong className="num nw">{targetSteady ? RES4.map((r) => targetSteady.landingVillagers[r]).join(' / ') : '不适用'}</strong>
+              </div>
+              <div className="sbx-audit-split-row">
+                <span>到达时 <span className="num nw">{targetSample ? `${Math.round(targetSample.aliveVillagers)} 人` : isFeasible ? '未取得' : '不适用'}</span></span>
+                <strong className="num nw">{targetSample ? RES4.map((r) => targetSample.villagers[r]).join(' / ') : ''}</strong>
+              </div>
+              {nonGatherReach.length > 0 && (
+                <span className="sbx-audit-nongather">到达非采集：{nonGatherReach.map((t, i) => <span key={t} className="num nw">{i > 0 ? ' · ' : ''}{t}</span>)}</span>
+              )}
+              {isFeasible && !targetReachedInWindow && <span className="sbx-audit-nongather">观察期未到达</span>}
+              <div className="sbx-audit-split-row sbx-audit-end-head">
+                <span>方案末村民 <span className="num nw">{endBreakdown ? `${Math.round(endBreakdown.total)} 人` : '未取得'}</span></span>
+                {endBreakdown && <strong className="num nw">{formatSandboxClock(effectiveEndSec)}</strong>}
+              </div>
+              {endBreakdown && (
+                <>
+                  <div className="sbx-audit-split-row">
+                    <span>采集 <span className="num nw">{endBreakdown.gathering} 人</span></span>
+                    <strong className="num nw">{RES4.map((r) => endBreakdown[r]).join(' / ')}</strong>
+                  </div>
+                  {nonGatherEnd.length > 0 && (
+                    <span className="sbx-audit-nongather" data-testid="sbx-audit-end-nongather">
+                      {nonGatherEnd.map((t, i) => <span key={t} className="num nw">{i > 0 ? ' · ' : ''}{t}</span>)}
+                    </span>
+                  )}
+                </>
+              )}
               <span className={`cbo-status ${result.steadyState?.coversSteadySpend ? 'is-good' : 'is-bad'}`}>
                 {result.steadyState?.coversSteadySpend ? '已接轨' : '存在缺口'}
               </span>

@@ -284,14 +284,17 @@
   #builds.pane .sbx-reading-shell .sbx-res-detail.is-events-open { height: 420px; }
   #builds.pane .sbx-reading-shell .sbx-all-evs-list li .sbx-ev-after { flex-basis: 100%; padding-left: calc(56px + var(--space-2)); color: var(--color-muted); }
   #builds.pane .sbx-reading-shell .sbx-spend-line { height: 28px; }
+  #builds.pane .sbx-reading-shell .sbx-wait-slot { min-height: 54px; height: auto; overflow: visible; }
+  #builds.pane .sbx-reading-shell .sbx-wait-hint { min-height: 54px; padding: 7px 10px; white-space: normal; overflow: visible; }
+  #builds.pane .sbx-reading-shell .sbx-wait-copy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; white-space: normal; overflow: visible; }
+  #builds.pane .sbx-reading-shell .sbx-wait-main { white-space: normal; overflow: visible; text-overflow: clip; }
 }
 @media (max-width: 511px) {
   #builds.pane .sbx-reading-shell .sbx-base-army .sbx-entity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #builds.pane .sbx-reading-shell .sbx-base-army .sbx-entity-grid.is-single-visible .sbx-entity-card:not(.is-ghost) { width: calc(200% + 6px); }
 }
 @media (max-width: 460px) {
-  #builds.pane .sbx-reading-shell .sbx-wait-hint { gap: 4px; padding-inline: 6px; }
-  #builds.pane .sbx-reading-shell .sbx-wait-arrow { display: none; }
+  #builds.pane .sbx-reading-shell .sbx-wait-hint { gap: 6px; padding-inline: 8px; }
 }
 @media (max-width: 420px) {
   #builds.pane .sbx-reading-shell .sbx-vil-title .si { width: 14px; height: 14px; }

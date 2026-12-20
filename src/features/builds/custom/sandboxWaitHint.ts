@@ -41,16 +41,18 @@ function positiveShortfall(cost: Readonly<Stock>, stock: Readonly<Stock>): { res
 export function resolveSandboxWaitHint({
   v,
   activeStep,
+  orderedSteps,
   currentSec,
   currentStock,
 }: {
   readonly v: TimelineView;
   readonly activeStep: SandboxOrderedStepItem | null;
+  readonly orderedSteps?: readonly SandboxOrderedStepItem[];
   readonly currentSec: number;
   readonly currentStock: Readonly<Stock>;
 }): SandboxWaitHint | null {
-  if (activeStep) {
-    for (const action of activeStep.actions) {
+  const hintFromStep = (step: SandboxOrderedStepItem): SandboxWaitHint | null => {
+    for (const action of step.actions) {
       const queued = action.queuedAt <= currentSec + EPS;
       const unpaid = action.paidAt === null || action.paidAt > currentSec + EPS;
       if (!queued || !unpaid) continue;
@@ -58,7 +60,7 @@ export function resolveSandboxWaitHint({
       if (!shortage) continue;
       const matching = v.bottlenecks.find(
         (b) =>
-          b.type === 'resource_short' && b.step === activeStep.stepIndex && b.resource === shortage.resource && withinStrictBottleneckWindow(currentSec, b),
+          b.type === 'resource_short' && b.step === step.stepIndex && b.resource === shortage.resource && withinStrictBottleneckWindow(currentSec, b),
       );
       const waitSec =
         action.paidAt !== null && action.paidAt > currentSec + EPS
@@ -71,16 +73,23 @@ export function resolveSandboxWaitHint({
         resourceZh: RES_ZH[shortage.resource],
         shortfall: shortage.shortfall,
         waitSec,
-        stepIndex: activeStep.stepIndex,
-        stepNo: activeStep.displayStepNo,
+        stepIndex: step.stepIndex,
+        stepNo: step.displayStepNo,
       };
     }
+    return null;
+  };
+
+  if (activeStep) {
+    const direct = hintFromStep(activeStep);
+    if (direct) return direct;
   }
 
   const context = findStrictContextBottleneck(v, currentSec);
   if (!context || context.type !== 'resource_short' || !context.resource) return null;
-  if ((context.shortfall ?? 0) <= EPS) return null;
-  const step = activeStep && activeStep.stepIndex === context.step ? activeStep : null;
+  const step = activeStep && activeStep.stepIndex === context.step
+    ? activeStep
+    : orderedSteps?.find((item) => item.stepIndex === context.step) ?? null;
   if (step) {
     const stillUnpaid = step.actions.some((action) => {
       const queued = action.queuedAt <= currentSec + EPS;
@@ -88,7 +97,10 @@ export function resolveSandboxWaitHint({
       return queued && unpaid && action.cost[context.resource!] > EPS;
     });
     if (!stillUnpaid) return null;
+    const live = hintFromStep(step);
+    if (live) return live;
   }
+  if ((context.shortfall ?? 0) <= EPS) return null;
   return {
     resource: context.resource,
     resourceZh: RES_ZH[context.resource],

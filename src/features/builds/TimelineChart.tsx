@@ -2,8 +2,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { findTimelineSeriesSampleAt, type BuildTimeline } from '../../domain/buildSim';
 import { timelineBottleneckLayout } from '../../domain/buildTimelineLayout';
+import { resolveActiveStepAt } from '../../domain/sandboxReadingModel';
+import type { SandboxOrderedStepItem } from '../../domain/sandboxTimelineContract';
 import { Icon } from '../../shared/ui/Icon';
 import { radioKeyboard } from '../../shared/ui/radioKeyboard';
+import { resolveSandboxWaitHint } from './custom/sandboxWaitHint';
 import './custom/sandboxExtras.css';
 import './custom/sandboxTimelineView.css';
 import { NumUnitText } from './NumUnitText';
@@ -101,6 +104,7 @@ export function TimelineChart({
   showAssume,
   setShowAssume,
   chartMode = 'legacy',
+  orderedSteps,
   onSelectStep,
   controlledSec,
   isControlledLocked,
@@ -116,6 +120,7 @@ export function TimelineChart({
   showAssume: boolean;
   setShowAssume: (value: boolean | ((old: boolean) => boolean)) => void;
   chartMode?: 'legacy' | 'custom';
+  orderedSteps?: readonly SandboxOrderedStepItem[];
   onSelectStep?: (step: number) => void;
   controlledSec?: number;
   isControlledLocked?: boolean;
@@ -175,6 +180,15 @@ export function TimelineChart({
   const { tagged, merged } = useMemo(() => timelineBottleneckLayout(v.bottlenecks, v.top), [v.bottlenecks, v.top]);
   const harassWindows = useMemo(() => tl.harassmentReport?.windows ?? [], [tl.harassmentReport]);
   const contextBn = useMemo(() => findContextBottleneck(v, activeSec), [v, activeSec]);
+  const liveWaitHint = useMemo(() => {
+    if (!orderedSteps) return undefined;
+    const isPreviewing = effectivePreviewSec !== null;
+    const activeStep =
+      selectedStep !== null && !isPreviewing && isControlled && activeSec === controlledSec
+        ? (orderedSteps.find((s) => s.stepIndex === selectedStep) ?? resolveActiveStepAt(orderedSteps, activeSec))
+        : resolveActiveStepAt(orderedSteps, activeSec);
+    return resolveSandboxWaitHint({ v, activeStep, orderedSteps, currentSec: activeSec, currentStock: activeSample.stock });
+  }, [orderedSteps, selectedStep, effectivePreviewSec, isControlled, activeSec, controlledSec, v, activeSample.stock]);
   const contextHarass = useMemo(() => findContextHarassWindows(harassWindows, activeSec), [harassWindows, activeSec]);
   const nonGatherMeasureStates = useMemo(() => (features.hasNonGathering ? enumerateNonGatherMeasureStates(series.samples) : []), [features.hasNonGathering, series.samples]);
   const contextMeasureStates = useMemo(() => enumerateTimelineContextMeasureStates(v, harassWindows), [v, harassWindows]);
@@ -337,6 +351,7 @@ export function TimelineChart({
           inHorizonTail={inHorizonTail}
           isTimeout={v.timeout || Number.isFinite(v.tOut)}
           contextBn={contextBn}
+          liveWaitHint={liveWaitHint}
           contextHarass={contextHarass}
           nonGatherMeasureStates={nonGatherMeasureStates}
           contextMeasureStates={contextMeasureStates}

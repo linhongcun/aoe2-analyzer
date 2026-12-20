@@ -177,8 +177,12 @@ export function buildStackedAreaPaths(samples: readonly TimelineSeriesSample[], 
   });
 }
 
+const CONTEXT_EPS = 1e-6;
+
 export function findContextBottleneck(v: TimelineView, activeSec: number): Bottleneck | null {
-  const hits = v.bottlenecks.filter((b) => activeSec >= b.from - 0.5 && activeSec <= b.to + 0.5);
+  const hits = v.bottlenecks.filter((b) =>
+    b.type === 'timeout' ? activeSec + CONTEXT_EPS >= b.from : activeSec + CONTEXT_EPS >= b.from && activeSec < b.to,
+  );
   if (hits.length === 0) return null;
   if (v.top) {
     const topHit = hits.find((b) => b.from === v.top!.from && b.to === v.top!.to && b.type === v.top!.type && b.step === v.top!.step);
@@ -197,7 +201,7 @@ export function formatSrLiveAnnouncement(sample: TimelineSeriesSample, bn: Bottl
     `食 ${v.food} 木 ${v.wood} 金 ${v.gold}${v.stone > 0 ? ` 石 ${v.stone}` : ''}`,
     ...(v.build > 0 ? [`施工 ${v.build}`] : []), ...(v.harassed > 0 ? [`躲TC·转场 ${v.harassed}`] : []), ...(v.idle > 0 ? [`闲置 ${v.idle}`] : []),
     `人口 ${sample.popUsed}/${sample.popCap}`, ...(sample.combatArmyCount > 0 ? [`已成军 ${sample.combatArmyCount}`] : []),
-    ...(bn ? [`当刻卡点 ${bn.label}`] : []), ...(harass.length > 0 ? [`外部骚扰 ${harass.map((w) => w.shortLabelZh).join('、')}`] : []),
+    ...(bn ? [`此刻等待 ${bn.label}`] : []), ...(harass.length > 0 ? [`外部骚扰 ${harass.map((w) => w.shortLabelZh).join('、')}`] : []),
   ];
   return parts.join('，');
 }

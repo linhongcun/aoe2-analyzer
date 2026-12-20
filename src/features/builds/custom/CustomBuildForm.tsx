@@ -205,7 +205,8 @@ export function CustomBuildForm({
 
         {onOpenSummary && preview.mode === 'plan' && preview.ok && (
           <button type="button" className="cbo-inline-summary" data-testid="cbo-inline-summary-open" onClick={onOpenSummary}>
-            查看起点与目标 · <span className="num nw">{preview.steady.requiredTotalVillagers} 人</span>
+            <span className="num nw">维持生产所需 {preview.steady.requiredTotalVillagers} 人</span>
+            <small>{AGE_SHORT_ZH[draft.targetAge]}时代 · 查看摘要</small>
           </button>
         )}
 
