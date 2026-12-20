@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { civByEn } from '../../../data';
 import type { BuildingProfileMode, RemovedBuildingTech } from '../../../domain/buildingConditionState';
-import type { BuildingPeakPortraitViewModel } from '../../../domain/buildingPeakPortraitView';
+import type { BuildingPeakCellView, BuildingPeakPortraitViewModel } from '../../../domain/buildingPeakPortraitView';
 import type { BuildingPeakAxisKey } from '../../../domain/buildingPeakScale';
 import { AGE_ZH } from '../../../domain/ratings';
 import type { Building } from '../../../domain/types';
@@ -14,6 +14,109 @@ import { BuildingAttackDetails } from './BuildingAttackDetails';
 import { BuildingPeakRadarSvg } from './BuildingPeakRadarSvg';
 
 export const POP_ANCHOR = 'pop';
+const CONSOLIDATED_COVERAGE_MIN_CIVS = 5;
+const COMPLETE_COVERAGE_STATUSES: ReadonlySet<BuildingPeakCellView['refStatus']> = new Set(['ready', 'signed-only', 'zero-peak']);
+
+export interface PortraitCoverageDisplay {
+  readonly consolidated: { readonly validCount: number; readonly expectedCount: number; readonly text: string } | null;
+  readonly showPerCell: boolean;
+}
+
+export function resolvePortraitCoverageDisplay(portrait: Pick<BuildingPeakPortraitViewModel, 'mode' | 'cells'>): PortraitCoverageDisplay {
+  if (portrait.mode !== 'multi-civ') return { consolidated: null, showPerCell: false };
+  const applicable = portrait.cells.filter((cell) => cell.applicable);
+  if (applicable.length === 0) return { consolidated: null, showPerCell: false };
+  const settled = applicable.every(
+    (cell) => cell.refStatus !== 'loading' && cell.refStatus !== 'error' && cell.refStatus !== 'single-civ',
+  );
+  if (!settled) return { consolidated: null, showPerCell: false };
+
+  const expected = applicable[0]!.expectedCount;
+  const canConsolidate =
+    expected >= CONSOLIDATED_COVERAGE_MIN_CIVS &&
+    applicable.every(
+      (cell) =>
+        COMPLETE_COVERAGE_STATUSES.has(cell.refStatus) &&
+        cell.expectedCount === expected &&
+        cell.validCount === cell.expectedCount,
+    );
+
+  if (canConsolidate) {
+    return {
+      consolidated: { validCount: expected, expectedCount: expected, text: `各适用项样本 ${expected}/${expected}` },
+      showPerCell: false,
+    };
+  }
+  return { consolidated: null, showPerCell: true };
+}
+
+export type PeakCellDisplay =
+  | {
+      readonly kind: 'trigger';
+      readonly metricLabel: '峰值' | '已知最高';
+      readonly valueText: string;
+      readonly sourceText: string;
+      readonly ariaLabel: string;
+      readonly descriptionText: string;
+      readonly modalHeadingPrefix: string;
+      readonly modalTieText: string;
+    }
+  | {
+      readonly kind: 'single-sample';
+      readonly civZh: string;
+      readonly valueText: string;
+      readonly secondaryText: '不排名';
+    }
+  | {
+      readonly kind: 'meta';
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'none';
+    };
+
+export function resolvePeakCellDisplay(cell: BuildingPeakCellView): PeakCellDisplay {
+  if (!cell.applicable || cell.refStatus === 'not-applicable' || cell.refStatus === 'single-civ') {
+    return { kind: 'none' };
+  }
+  if (cell.refStatus === 'loading') return { kind: 'meta', text: '读取中…' };
+  if (cell.refStatus === 'error') return { kind: 'meta', text: '未能读取' };
+  if (cell.refStatus === 'missing-data' || cell.peakText === null) return { kind: 'meta', text: '数据待核' };
+  if (cell.refStatus === 'single-sample') {
+    const holder = cell.holders[0];
+    if (!holder) return { kind: 'meta', text: '数据待核' };
+    return { kind: 'single-sample', civZh: holder.civZh, valueText: cell.peakText, secondaryText: '不排名' };
+  }
+  if (!cell.canOpenHolders || cell.holders.length === 0) return { kind: 'meta', text: '数据待核' };
+
+  const isPartial = cell.refStatus === 'partial';
+  const metricLabel: '峰值' | '已知最高' = isPartial ? '已知最高' : '峰值';
+  const sourceText =
+    !isPartial && cell.allTied
+      ? '全部并列'
+      : cell.holders.length === 1
+        ? cell.holders[0]!.civZh
+        : `${cell.holders.length} 家并列`;
+  const modalTieText =
+    !isPartial && cell.allTied
+      ? '全部并列'
+      : cell.holders.length === 1
+        ? isPartial
+          ? '已知唯一'
+          : '唯一峰值'
+        : `${cell.holders.length} 家并列`;
+
+  return {
+    kind: 'trigger',
+    metricLabel,
+    valueText: cell.peakText,
+    sourceText,
+    ariaLabel: `${cell.label} ${metricLabel} ${cell.peakText} ${sourceText} 查看名单`,
+    descriptionText: `有效样本 ${cell.validCount} / 帝王可建 ${cell.expectedCount}`,
+    modalHeadingPrefix: `${cell.label} · ${isPartial ? '已知最高' : '帝王峰值'}`,
+    modalTieText,
+  };
+}
 
 const AXIS_ICON: Readonly<Record<BuildingPeakAxisKey, IconName>> = { hp: 'heart', ma: 'shield', pa: 'shield-half', atk: 'sword', rng: 'crosshair', gar: 'users', los: 'eye' };
 const EXTRA_ICON: Readonly<Record<'pop' | 'rof' | 'minr', IconName>> = { pop: 'home', rof: 'clock', minr: 'crosshair' };
@@ -55,7 +158,9 @@ export function BuildingPeakPortrait({
   const [helpOpen, setHelpOpen] = useState(false);
   const [baseCheckOpen, setBaseCheckOpen] = useState(false);
   const helpId = useId();
+  const idPrefix = useId();
   const helpBtnRef = useRef<HTMLButtonElement>(null);
+  const coverageDisplay = resolvePortraitCoverageDisplay(portrait);
 
   useEffect(() => {
     if (!helpOpen || typeof document === 'undefined') return;
@@ -127,6 +232,15 @@ export function BuildingPeakPortrait({
         </div>
       )}
 
+      {coverageDisplay.consolidated && (
+        <p className="bd-portrait-coverage" data-t="portrait-coverage-summary">
+          各适用项样本{' '}
+          <span className="num nw">
+            {coverageDisplay.consolidated.validCount}/{coverageDisplay.consolidated.expectedCount}
+          </span>
+        </p>
+      )}
+
       <div className="bd-scope-row">
         <p className="bd-kicker bd-scope-text" data-t="civ-scope">{scopeText}</p>
         {invalidCivKind && (
@@ -174,32 +288,80 @@ export function BuildingPeakPortrait({
         )}
         <div className="bd-stat-grid bd-peak-grid" data-t="building-peak-grid">
           {portrait.cells.map((cell) => {
-            const showCov = portrait.mode === 'multi-civ' && cell.applicable && cell.refStatus !== 'loading' && cell.refStatus !== 'error' && cell.refStatus !== 'single-civ';
+            const showCov =
+              coverageDisplay.showPerCell &&
+              portrait.mode === 'multi-civ' &&
+              cell.applicable &&
+              cell.refStatus !== 'loading' &&
+              cell.refStatus !== 'error' &&
+              cell.refStatus !== 'single-civ';
+            const display = resolvePeakCellDisplay(cell);
+            const descId = `${idPrefix}-peak-desc-${cell.key}`;
             return (
               <div key={cell.key} className={`bd-stat bd-peak-cell${!cell.applicable ? ' is-na' : ''}`} data-stat={cell.key} data-ref-status={cell.refStatus}>
-                <div className="bd-peak-cell-head">
-                  <span className="bd-stat-lab ds-row ds-muted-sm"><Icon name={AXIS_ICON[cell.key]} />{cell.label}</span>
-                  {showCov && <span className="bd-peak-cov num nw" aria-label={`有效样本 ${cell.validCount}，帝王可建 ${cell.expectedCount}`}>{cell.validCount}/{cell.expectedCount}</span>}
-                </div>
-                <div className="bd-peak-val-row">
-                  <span className="bd-stat-val num nw" data-t="stat-value">{cell.currentText}</span>
-                  {cell.deltaText !== null && (
-                    <span className={`bd-peak-delta num nw${cell.deltaValue !== null && cell.deltaValue !== 0 ? ' is-changed' : ''}`} data-t="stat-delta">{cell.deltaText}</span>
-                  )}
-                </div>
-                {cell.ratio !== null && (
-                  <div className="bd-peak-bar" aria-hidden="true">
-                    <span className="bd-peak-bar-fill" style={{ width: `${Math.min(100, Math.max(0, cell.ratio * 100))}%` }} />
+                <div className="bd-peak-cell-main">
+                  <div className="bd-peak-cell-head">
+                    <span className="bd-stat-lab ds-row ds-muted-sm">
+                      <Icon name={AXIS_ICON[cell.key]} />
+                      {cell.label}
+                    </span>
+                    {showCov && (
+                      <span className="bd-peak-cov num nw" data-t="peak-cell-cov" aria-label={`有效样本 ${cell.validCount}，帝王可建 ${cell.expectedCount}`}>
+                        {cell.validCount}/{cell.expectedCount}
+                      </span>
+                    )}
                   </div>
+                  <div className="bd-peak-val-row">
+                    <span className="bd-stat-val num nw" data-t="stat-value">
+                      {cell.currentText}
+                    </span>
+                    {cell.deltaText !== null && (
+                      <span className={`bd-peak-delta num nw${cell.deltaValue !== null && cell.deltaValue !== 0 ? ' is-changed' : ''}`} data-t="stat-delta">
+                        {cell.deltaText}
+                      </span>
+                    )}
+                  </div>
+                  {cell.ratio !== null && (
+                    <div className="bd-peak-bar" aria-hidden="true">
+                      <span className="bd-peak-bar-fill" style={{ width: `${Math.min(100, Math.max(0, cell.ratio * 100))}%` }} />
+                    </div>
+                  )}
+                  {cell.exceedsPeak && <p className="bd-peak-sub">当前值超出帝王参照，仅列实值。</p>}
+                  {display.kind === 'single-sample' && (
+                    <p className="bd-peak-meta" data-t="peak-single-sample">
+                      <span className="bd-peak-meta-line">
+                        <span className="nw">仅 {display.civZh}</span> <span className="num nw">{display.valueText}</span>
+                      </span>
+                      <span className="bd-peak-meta-line nw">{display.secondaryText}</span>
+                    </p>
+                  )}
+                  {display.kind === 'meta' && <p className="bd-peak-meta">{display.text}</p>}
+                </div>
+                {display.kind === 'trigger' && (
+                  <>
+                    <span id={descId} className="sr-only">
+                      {display.descriptionText}
+                    </span>
+                    <button
+                      type="button"
+                      className="bd-peak-trigger"
+                      data-peak-axis={cell.key}
+                      aria-label={display.ariaLabel}
+                      aria-describedby={descId}
+                      onClick={(e) => onOpenHolders(cell.key, e.currentTarget)}
+                    >
+                      <span className="bd-peak-trigger-text">
+                        <span className="bd-peak-metric num nw" data-peak-group="metric">
+                          {display.metricLabel} {display.valueText}
+                        </span>{' '}
+                        <span className="bd-peak-source num nw" data-peak-group="source">
+                          {display.sourceText}
+                        </span>
+                      </span>
+                      <Icon name="chevron-right" className="ic bd-peak-arrow" />
+                    </button>
+                  </>
                 )}
-                {cell.exceedsPeak && <p className="bd-peak-sub">当前值超出帝王参照，仅列实值。</p>}
-                {cell.canOpenHolders && cell.peakSummaryText ? (
-                  <button type="button" className="bd-peak-trigger" data-peak-axis={cell.key} onClick={(e) => onOpenHolders(cell.key, e.currentTarget)}>
-                    <span>{cell.peakSummaryText}</span><Icon name="chevron-right" />
-                  </button>
-                ) : cell.peakSummaryText ? (
-                  <p className="bd-peak-meta">{cell.peakSummaryText}</p>
-                ) : null}
               </div>
             );
           })}

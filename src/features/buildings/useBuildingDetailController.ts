@@ -62,6 +62,8 @@ export function useBuildingDetailController(input: {
   const lastCivPickRef = useRef<string | null | undefined>(undefined);
   const currentBuildingId = b?.id ?? null;
   const [scopeBuildingId, setScopeBuildingId] = useState<number | null>(currentBuildingId);
+  const modalScopeKey = `${currentBuildingId ?? ''}|${loc.key}|${loc.search}`;
+  const [scopeModalKey, setScopeModalKey] = useState(modalScopeKey);
 
   if (scopeBuildingId !== currentBuildingId) {
     setScopeBuildingId(currentBuildingId);
@@ -71,6 +73,14 @@ export function useBuildingDetailController(input: {
     setUnlockNotice(null);
     setWorkspaceFocusIntent(null);
   }
+  if (scopeModalKey !== modalScopeKey) {
+    setScopeModalKey(modalScopeKey);
+    setHoldersModal(null);
+  }
+
+  useEffect(() => {
+    holdersTriggerRef.current = null;
+  }, [modalScopeKey]);
 
   const cancelWorkspaceFocus = useCallback(() => {
     activeFocusCleanupRef.current?.();
@@ -289,15 +299,20 @@ export function useBuildingDetailController(input: {
     else scrollTo('building-core');
   };
 
-  const openHoldersModal = (buildingId: number, axis: BuildingPeakAxisKey, trigger: HTMLElement | null) => {
+  const openHoldersModal = useCallback((buildingId: number, axis: BuildingPeakAxisKey, trigger: HTMLElement | null) => {
     holdersTriggerRef.current = trigger;
     setHoldersModal({ buildingId, axis });
-  };
-  const closeHoldersModal = () => {
+  }, []);
+  const closeHoldersModal = useCallback(() => {
+    const trigger = holdersTriggerRef.current;
     setHoldersModal(null);
-    if (holdersTriggerRef.current?.isConnected) holdersTriggerRef.current.focus({ preventScroll: true });
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+  }, []);
+  const pickCivFromHoldersModal = (nextCivEn: string) => {
+    holdersTriggerRef.current = null;
+    setHoldersModal(null);
+    handleCivChange(nextCivEn);
   };
-  const pickCivFromHoldersModal = (nextCivEn: string) => { handleCivChange(nextCivEn); closeHoldersModal(); };
   const verifyFromHoldersModal = (portrait: BuildingPeakPortraitViewModel, axis: BuildingPeakAxisKey) => handleVerifyAxis(portrait, axis, holdersTriggerRef.current);
 
   return {

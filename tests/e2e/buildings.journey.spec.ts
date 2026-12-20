@@ -4,16 +4,89 @@
  * workspace entry & responsive WCAG AA hygiene.
  */
 import {
+  applyTheme,
   expect,
   expectAxeClean,
   expectNoHorizontalOverflow,
   expectResponsiveClean,
+  nextFrames,
   openRoute,
   pickCiv,
   test,
+  withIsolatedPage,
+  type Page,
 } from './helpers/journey';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+/** 逐项核对峰值语义组真实行框：每个 metric / source 组单行无词中断行、热区 >= 44x44、文字与箭头间隔 >= 4px、视野与网格等宽。 */
+async function expectPeakPortraitGeometry(page: Page, label: string) {
+  const report = await page.evaluate(() => {
+    const grid = document.querySelector<HTMLElement>('[data-t="building-peak-grid"]');
+    const los = grid?.querySelector<HTMLElement>('[data-stat="los"]');
+    const triggers = [...document.querySelectorAll<HTMLButtonElement>('#building-core button.bd-peak-trigger')];
+    const wrappedGroups: string[] = [];
+    const undersized: string[] = [];
+    const tightArrow: string[] = [];
+    for (const btn of triggers) {
+      const axis = btn.dataset.peakAxis ?? '?';
+      const rect = btn.getBoundingClientRect();
+      if (rect.width < 43.5 || rect.height < 43.5) {
+        undersized.push(`${axis}:${rect.width.toFixed(1)}x${rect.height.toFixed(1)}`);
+      }
+      const arrow = btn.querySelector<SVGElement>('.bd-peak-arrow');
+      const textWrap = btn.querySelector<HTMLElement>('.bd-peak-trigger-text');
+      if (arrow && textWrap) {
+        const gap = arrow.getBoundingClientRect().left - textWrap.getBoundingClientRect().right;
+        if (gap < 3.5) tightArrow.push(`${axis}:${gap.toFixed(1)}px`);
+      }
+      for (const grp of btn.querySelectorAll<HTMLElement>('[data-peak-group]')) {
+        const range = document.createRange();
+        range.selectNodeContents(grp);
+        const tops: number[] = [];
+        for (const r of range.getClientRects()) {
+          if (r.width <= 0 || r.height <= 0) continue;
+          if (!tops.some((t) => Math.abs(t - r.top) < 3)) tops.push(r.top);
+        }
+        if (tops.length > 1) wrappedGroups.push(`${axis}.${grp.dataset.peakGroup}("${grp.textContent?.trim()}"):${tops.length}lines`);
+      }
+    }
+    const gridW = grid?.getBoundingClientRect().width ?? 0;
+    const losW = los?.getBoundingClientRect().width ?? 0;
+    return {
+      triggerCount: triggers.length,
+      wrappedGroups,
+      undersized,
+      tightArrow,
+      losMatchesGrid: gridW > 0 && Math.abs(gridW - losW) <= 1.5,
+      gridW,
+      losW,
+    };
+  });
+  expect(report.wrappedGroups, `${label} 语义组不得组内断行`).toEqual([]);
+  expect(report.undersized, `${label} 峰值按钮热区 >= 44x44`).toEqual([]);
+  expect(report.tightArrow, `${label} 文字到箭头间隔 >= 4px`).toEqual([]);
+  expect(report.losMatchesGrid, `${label} 视野应与网格等宽 (${report.losW} vs ${report.gridW})`).toBe(true);
+}
+
+/** 验证关闭弹窗后焦点准确回到触发按钮、滚位与 URL 不变、且触发按钮可见不被吸顶区遮挡。 */
+async function expectFocusReturnedCleanly(page: Page, axis: string, expectedScrollY: number, expectedUrl: string) {
+  await expect(page.locator('[data-t="building-peak-holders-modal"]')).toHaveCount(0);
+  const trigger = page.locator(`#building-core button.bd-peak-trigger[data-peak-axis="${axis}"]`);
+  await expect(trigger).toBeFocused();
+  expect(page.url()).toBe(expectedUrl);
+  const check = await page.evaluate((ax) => {
+    const btn = document.querySelector<HTMLElement>(`#building-core button.bd-peak-trigger[data-peak-axis="${ax}"]`);
+    if (!btn) return { ok: false, scrollY: window.scrollY, hit: '' };
+    const r = btn.getBoundingClientRect();
+    const cx = Math.min(window.innerWidth - 2, Math.max(2, r.left + r.width / 2));
+    const cy = Math.min(window.innerHeight - 2, Math.max(2, r.top + r.height / 2));
+    const hitEl = document.elementFromPoint(cx, cy);
+    return { ok: Boolean(hitEl && btn.contains(hitEl)), scrollY: window.scrollY, hit: hitEl?.className ?? '' };
+  }, axis);
+  expect(Math.abs(check.scrollY - expectedScrollY), `关闭 ${axis} 后滚动位置不变`).toBeLessThanOrEqual(2);
+  expect(check.ok, `回焦按钮 ${axis} 不得被遮挡 (hit=${check.hit})`).toBe(true);
+}
 
 test('buildings catalog: 38 cards, type/DLC/pinyin filters, preview & session persistence', async ({ page }) => {
   await openRoute(page, '/buildings', '#bgrid .b-card', { viewport: { width: 1280, height: 900 } });
@@ -99,4 +172,275 @@ test('building civ rank, garrison firepower cap, workspace entry & responsive WC
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#building', tags: AXE_TAGS, label: 'building-detail axe' });
   await expectNoHorizontalOverflow(page);
+});
+
+test('building peak portrait: 3 widths x 2 themes semantic groups, click/arrow hit, contrast & text zoom', async ({ page }) => {
+  await openRoute(page, '/building/82', '[data-t="portrait-coverage-summary"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="portrait-coverage-summary"]')).toHaveText('各适用项样本 56/56');
+  await expect(page.locator('[data-t="peak-cell-cov"]')).toHaveCount(0);
+  await expect(page.locator('[data-stat="hp"] [data-t="stat-value"]')).toHaveText('4800');
+  await expect(page.locator('[data-t="building-extra-stats"] [data-stat="pop"] .bd-extra-val')).toHaveText('20');
+  await expect(page.locator('[data-t="building-extra-stats"] [data-stat="rof"] .bd-extra-val')).toHaveText('2 秒');
+  await expect(page.locator('[data-t="building-extra-stats"] [data-stat="minr"] .bd-extra-val')).toHaveText('1');
+
+  await openRoute(page, '/building/82?civ=Franks&age=4&profile=full', '[data-t="portrait-coverage-summary"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-stat="hp"] [data-t="stat-value"]')).toHaveText('7027.68');
+  await expect(page.locator('[data-stat="hp"] [data-t="stat-delta"]')).toHaveText('+2227.68');
+  await expect(page.locator('[data-peak-axis="hp"] [data-peak-group="metric"]')).toHaveText('峰值 8130.71');
+  await expect(page.locator('[data-peak-axis="hp"] [data-peak-group="source"]')).toHaveText('拜占庭');
+  await expect(page.locator('[data-stat="ma"] [data-t="stat-value"]')).toHaveText('10');
+  await expect(page.locator('[data-peak-axis="ma"] [data-peak-group="source"]')).toHaveText('30 家并列');
+  await expect(page.locator('[data-stat="pa"] [data-t="stat-value"]')).toHaveText('13');
+  await expect(page.locator('[data-peak-axis="pa"] [data-peak-group="source"]')).toHaveText('30 家并列');
+  await expect(page.locator('[data-stat="gar"] [data-t="stat-value"]')).toHaveText('20');
+  await expect(page.locator('[data-peak-axis="gar"] [data-peak-group="source"]')).toHaveText('全部并列');
+  await expect(page.locator('[data-t="building-extra-stats"] [data-stat="minr"] .bd-extra-val')).toHaveText('0');
+
+  // Verify accessible name & description on each axis
+  const hpBtn = page.locator('button.bd-peak-trigger[data-peak-axis="hp"]');
+  await expect(hpBtn).toHaveAttribute('aria-label', '生命值 峰值 8130.71 拜占庭 查看名单');
+  const hpDescId = await hpBtn.getAttribute('aria-describedby');
+  expect(hpDescId).toBeTruthy();
+  await expect(page.locator(`[id="${hpDescId}"]`)).toHaveText('有效样本 56 / 帝王可建 56');
+
+  // Three widths x two themes: semantic groups, geometry, overflow & axe contrast
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    for (const [width, height] of [[1280, 900], [390, 844], [360, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      await nextFrames(page, 2);
+      await expectNoHorizontalOverflow(page, `castle-full ${theme}@${width}`);
+      await expectPeakPortraitGeometry(page, `castle-full ${theme}@${width}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expectAxeClean(page, { include: '#building-core', tags: AXE_TAGS, label: `castle-core ${theme} axe` });
+  }
+  await applyTheme(page, 'light');
+
+  // Click empty whitespace inside row & click chevron arrow directly
+  const losBtn = page.locator('button.bd-peak-trigger[data-peak-axis="los"]');
+  await losBtn.scrollIntoViewIfNeeded();
+  const losBox = (await losBtn.boundingBox())!;
+  await losBtn.click({ position: { x: Math.round(losBox.width * 0.65), y: Math.round(losBox.height / 2) } });
+  await expect(page.locator('[data-t="building-peak-holders-modal"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-t="building-peak-holders-modal"]')).toHaveCount(0);
+
+  await page.locator('button.bd-peak-trigger[data-peak-axis="hp"] .bd-peak-arrow').click();
+  await expect(page.locator('[data-t="building-peak-holders-modal"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Text enlargement (200% root font-size) triggers column collapse cleanly with zero overflow
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+  await nextFrames(page, 2);
+  const zoomedCols = await page.evaluate(() => {
+    const grid = document.querySelector<HTMLElement>('[data-t="building-peak-grid"]');
+    const hp = grid?.querySelector<HTMLElement>('[data-stat="hp"]');
+    const ma = grid?.querySelector<HTMLElement>('[data-stat="ma"]');
+    return {
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      singleCol: Boolean(hp && ma && Math.abs(hp.getBoundingClientRect().left - ma.getBoundingClientRect().left) < 2 && ma.getBoundingClientRect().top >= hp.getBoundingClientRect().bottom - 1),
+    };
+  });
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  expect(zoomedCols).toEqual({ overflow: false, singleCol: true });
+});
+
+test('building peak holders modal: 1/30/56 lists, bidirectional Tab, 3 close paths, mobile touch, history & async recovery', async ({ browser, page }) => {
+  await openRoute(page, '/building/82?civ=Franks&age=4&profile=full', '[data-t="portrait-coverage-summary"]', { viewport: { width: 1280, height: 900 } });
+  const initialUrl = page.url();
+
+  // 1. HP (1 civ): Enter open, bidirectional Tab trap, Esc close & focus return
+  const hpBtn = page.locator('button.bd-peak-trigger[data-peak-axis="hp"]');
+  await hpBtn.scrollIntoViewIfNeeded();
+  const hpScrollY = await page.evaluate(() => window.scrollY);
+  await hpBtn.focus();
+  await page.keyboard.press('Enter');
+  const modal = page.locator('[data-t="building-peak-holders-modal"]');
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('h2')).toHaveText('生命值 · 帝王峰值 8130.71');
+  await expect(modal.locator('.bd-modal-sub')).toContainText('有效 56/56 · 唯一峰值');
+  await expect(modal.locator('[data-holder-civ]')).toHaveCount(1);
+  await expect(modal.locator('[data-holder-civ="Byzantines"]')).toBeVisible();
+  const closeBtn = modal.getByRole('button', { name: '关闭名单' });
+  const verifyBtn = modal.locator('[data-t="modal-verify-peak"]');
+  await expect(closeBtn).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(verifyBtn).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(closeBtn).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expectFocusReturnedCleanly(page, 'hp', hpScrollY, initialUrl);
+
+  // 2. Melee armour (30 civs): Space open, Close button close & focus return
+  const maBtn = page.locator('button.bd-peak-trigger[data-peak-axis="ma"]');
+  await maBtn.focus();
+  const maScrollY = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press('Space');
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('h2')).toHaveText('近战护甲 · 帝王峰值 10');
+  await expect(modal.locator('.bd-modal-sub')).toContainText('有效 56/56 · 30 家并列');
+  const maCivs = await modal.locator('[data-holder-civ]').evaluateAll((els) => els.map((e) => e.getAttribute('data-holder-civ')));
+  expect(new Set(maCivs).size).toBe(30);
+  await expect(modal.locator('[data-holder-civ="Franks"] .bd-modal-current-badge')).toHaveText('当前文明');
+  await closeBtn.click();
+  await expectFocusReturnedCleanly(page, 'ma', maScrollY, initialUrl);
+
+  // 3. Garrison (56 civs): mouse open, backdrop click close & focus return (must not lose focus!)
+  const garBtn = page.locator('button.bd-peak-trigger[data-peak-axis="gar"]');
+  await garBtn.scrollIntoViewIfNeeded();
+  const garScrollY = await page.evaluate(() => window.scrollY);
+  await garBtn.click();
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('h2')).toHaveText('驻扎容量 · 帝王峰值 20');
+  await expect(modal.locator('.bd-modal-sub')).toContainText('有效 56/56 · 全部并列');
+  const garCivs = await modal.locator('[data-holder-civ]').evaluateAll((els) => els.map((e) => e.getAttribute('data-holder-civ')));
+  expect(new Set(garCivs).size).toBe(56);
+  await page.mouse.click(12, 12);
+  await expectFocusReturnedCleanly(page, 'gar', garScrollY, initialUrl);
+
+  // 4. Pick Byzantines from HP modal preserves full profile & does not leave stale modal; history back/forward clears modal
+  await hpBtn.click();
+  await modal.locator('[data-holder-civ="Byzantines"] .bd-modal-pick').click();
+  await expect(modal).toHaveCount(0);
+  await expect(page).toHaveURL(/civ=Byzantines.*profile=full|profile=full.*civ=Byzantines/);
+  await expect(page.locator('[data-stat="hp"] [data-t="stat-value"]')).toHaveText('8130.71');
+
+  // Open modal then trigger browser Back / Forward -> stale modal must close
+  await page.locator('button.bd-peak-trigger[data-peak-axis="hp"]').click();
+  await expect(modal).toBeVisible();
+  await page.goBack();
+  await expect(modal).toHaveCount(0);
+  await expect(page).toHaveURL(/civ=Franks/);
+  await page.locator('button.bd-peak-trigger[data-peak-axis="ma"]').click();
+  await expect(modal).toBeVisible();
+  await page.goForward();
+  await expect(modal).toHaveCount(0);
+  await expect(page).toHaveURL(/civ=Byzantines/);
+
+  // 5. Verify peak from modal navigates to civ rank verify banner and closes modal
+  await page.locator('button.bd-peak-trigger[data-peak-axis="hp"]').click();
+  await verifyBtn.click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.locator('#building-civ-rank .bd-verify-banner')).toBeVisible();
+
+  // 6. Switch profile base/full & switch building -> no stale modal, fresh data on reopen
+  await page.locator('[data-t="profile-base"]').click();
+  await expect(page.locator('[data-t="civ-scope"]')).toContainText('无自选科技');
+  await openRoute(page, '/building/79', '[data-t="portrait-coverage-summary"]');
+  await expect(modal).toHaveCount(0);
+  await page.locator('button.bd-peak-trigger[data-peak-axis="hp"]').click();
+  await expect(modal.locator('h2')).toHaveText('生命值 · 帝王峰值 1604.46');
+  await expect(modal.locator('.bd-modal-sub')).toContainText('有效 55/55 · 唯一峰值');
+  await page.keyboard.press('Escape');
+
+  // 7. Mobile touch (390x844 hasTouch) tap open + backdrop tap close returns focus cleanly
+  await withIsolatedPage(
+    browser,
+    async (mobilePage) => {
+      await openRoute(mobilePage, '/building/82?civ=Franks&age=4&profile=full', '[data-t="portrait-coverage-summary"]', { viewport: { width: 390, height: 844 } });
+      const mGar = mobilePage.locator('button.bd-peak-trigger[data-peak-axis="gar"]');
+      await mGar.scrollIntoViewIfNeeded();
+      const scrollBefore = await mobilePage.evaluate(() => window.scrollY);
+      const urlBefore = mobilePage.url();
+      await mGar.tap();
+      await expect(mobilePage.locator('[data-t="building-peak-holders-modal"]')).toBeVisible();
+      await mobilePage.touchscreen.tap(20, 20);
+      await expectFocusReturnedCleanly(mobilePage, 'gar', scrollBefore, urlBefore);
+    },
+    { width: 390, height: 844 },
+    { isMobile: true, hasTouch: true },
+  );
+
+  // 8. Async trees load gate: loading does not flash coverage/modal; releasing restores real peaks
+  await withIsolatedPage(browser, async (asyncPage) => {
+    let releaseTrees!: () => void;
+    const treesGate = new Promise<void>((resolve) => { releaseTrees = resolve; });
+    let intercepted = false;
+    await asyncPage.route(/assets\/trees-.*\.js/, async (route) => {
+      intercepted = true;
+      await treesGate;
+      await route.continue();
+    });
+    await openRoute(asyncPage, '/building/82', '#building-core');
+    if (intercepted) {
+      await expect(asyncPage.locator('[data-t="portrait-coverage-summary"]')).toHaveCount(0);
+      await expect(asyncPage.locator('[data-t="peak-cell-cov"]')).toHaveCount(0);
+      await expect(asyncPage.locator('#building-core button.bd-peak-trigger')).toHaveCount(0);
+    }
+    releaseTrees();
+    await expect(asyncPage.locator('[data-t="portrait-coverage-summary"]')).toHaveText('各适用项样本 56/56');
+    await expect(asyncPage.locator('#building-core button.bd-peak-trigger')).toHaveCount(7);
+  });
+});
+
+test('building peak portrait adjacent buildings: denominators, unbuildable, small sample, single-civ & N/A tails', async ({ page }) => {
+  // Town Center 109 at 390px: attack 11 Georgians without mid-word wrap
+  await openRoute(page, '/building/109', '[data-t="portrait-coverage-summary"]', { viewport: { width: 390, height: 844 } });
+  await expect(page.locator('[data-peak-axis="atk"] [data-peak-group="metric"]')).toHaveText('峰值 11');
+  await expect(page.locator('[data-peak-axis="atk"] [data-peak-group="source"]')).toHaveText('格鲁吉亚');
+  await expectPeakPortraitGeometry(page, 'tc@390');
+
+  // Watch Tower 79 at 1280px: HP 1604.46 Chinese, portrait 55/55 vs hero 55/56
+  await openRoute(page, '/building/79', '[data-t="portrait-coverage-summary"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-peak-axis="hp"] [data-peak-group="metric"]')).toHaveText('峰值 1604.46');
+  await expect(page.locator('[data-peak-axis="hp"] [data-peak-group="source"]')).toHaveText('中国');
+  await expect(page.locator('[data-t="portrait-coverage-summary"]')).toHaveText('各适用项样本 55/55');
+  await expect(page.locator('.bd-hero-stats')).toContainText('55/56');
+  await expectPeakPortraitGeometry(page, 'watch-tower@1280');
+
+  // Franks Bombard Tower 236: unbuildable notice + base 2220 + 18/18 modal
+  await openRoute(page, '/building/236?civ=Franks', '[data-t="portrait-coverage-summary"]', { viewport: { width: 390, height: 844 } });
+  await expect(page.locator('[data-t="civ-scope"]')).toContainText('法兰克没有这座建筑');
+  await expect(page.locator('[data-stat="hp"] [data-t="stat-value"]')).toHaveText('2220');
+  await expect(page.locator('[data-t="portrait-coverage-summary"]')).toHaveText('各适用项样本 18/18');
+  await page.locator('button.bd-peak-trigger[data-peak-axis="hp"]').click();
+  await expect(page.locator('[data-t="building-peak-holders-modal"] .bd-modal-sub')).toContainText('有效 18/18');
+  await page.keyboard.press('Escape');
+
+  // Fortified Church 1806: per-cell 2/2 (no consolidated summary), rng/gar/los all-tied
+  await openRoute(page, '/building/1806', '[data-t="peak-cell-cov"]', { viewport: { width: 390, height: 844 } });
+  await expect(page.locator('[data-t="portrait-coverage-summary"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="peak-cell-cov"]')).toHaveCount(7);
+  await expect(page.locator('[data-stat="hp"] [data-t="peak-cell-cov"]')).toHaveText('2/2');
+  for (const ax of ['rng', 'gar', 'los'] as const) {
+    await expect(page.locator(`[data-peak-axis="${ax}"] [data-peak-group="source"]`)).toHaveText('全部并列');
+  }
+  await expectPeakPortraitGeometry(page, 'church@390');
+
+  // Donjon 1665 (default & Sicilians full): single-civ, no radar/ranking/triggers
+  for (const route of ['/building/1665', '/building/1665?civ=Sicilians&age=4&profile=full']) {
+    await openRoute(page, route, '[data-t="single-civ-note"]', { viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('[data-t="building-peak-radar"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="portrait-coverage-summary"]')).toHaveCount(0);
+    await expect(page.locator('#building-core button.bd-peak-trigger')).toHaveCount(0);
+  }
+
+  // Barracks 12 (5 triggers, 56/56) & Mill 68 (5 triggers, 51/51, 29 tied armours, gar 0 vs 10 Gurjaras)
+  await openRoute(page, '/building/12', '[data-t="portrait-coverage-summary"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="portrait-coverage-summary"]')).toHaveText('各适用项样本 56/56');
+  await expect(page.locator('#building-core button.bd-peak-trigger')).toHaveCount(5);
+
+  await openRoute(page, '/building/68', '[data-t="portrait-coverage-summary"]', { viewport: { width: 390, height: 844 } });
+  await expect(page.locator('[data-t="portrait-coverage-summary"]')).toHaveText('各适用项样本 51/51');
+  await expect(page.locator('#building-core button.bd-peak-trigger')).toHaveCount(5);
+  await expect(page.locator('[data-peak-axis="ma"] [data-peak-group="source"]')).toHaveText('29 家并列');
+  await expect(page.locator('[data-peak-axis="pa"] [data-peak-group="source"]')).toHaveText('29 家并列');
+  await expect(page.locator('[data-stat="gar"] [data-t="stat-value"]')).toHaveText('0');
+  await expect(page.locator('[data-peak-axis="gar"] [data-peak-group="metric"]')).toHaveText('峰值 10');
+  await expect(page.locator('[data-peak-axis="gar"] [data-peak-group="source"]')).toHaveText('瞿折罗');
+
+  // Stone Wall 117 & Fish Trap 199: 4 triggers, atk/rng/gar N/A with no buttons, no extra stats row
+  for (const [id, cov] of [[117, '54/54'], [199, '56/56']] as const) {
+    await openRoute(page, `/building/${id}`, '[data-t="portrait-coverage-summary"]', { viewport: { width: 360, height: 844 } });
+    await expect(page.locator('[data-t="portrait-coverage-summary"]')).toHaveText(`各适用项样本 ${cov}`);
+    await expect(page.locator('#building-core button.bd-peak-trigger')).toHaveCount(4);
+    for (const ax of ['atk', 'rng', 'gar'] as const) {
+      await expect(page.locator(`[data-stat="${ax}"] [data-t="stat-value"]`)).toHaveText('不适用');
+      await expect(page.locator(`[data-stat="${ax}"] button`)).toHaveCount(0);
+    }
+    await expect(page.locator('[data-t="building-extra-stats"]')).toHaveCount(0);
+    await expectPeakPortraitGeometry(page, `building-${id}@360`);
+  }
 });
