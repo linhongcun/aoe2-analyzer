@@ -456,13 +456,9 @@ test.describe('mobile chart', () => {
         await expect(target).toBeVisible();
         await expect(target).toBeEnabled();
         const box = (await target.boundingBox())!;
-        expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.width >= 44 && box.height >= 44).toBe(true);
         const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
-        expect(await target.evaluate((el, [x, y]) => {
-          const hit = document.elementFromPoint(x!, y!);
-          return Boolean(hit && (hit === el || el.contains(hit)));
-        }, [cx, cy] as const)).toBe(true);
+        expect(await target.evaluate((el, [x, y]) => { const h = document.elementFromPoint(x!, y!); return Boolean(h && (h === el || el.contains(h))); }, [cx, cy] as const)).toBe(true);
         const id = nextTouchId++;
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx, y: cy, id }], timestamp: nextTs() });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: nextTs() });
@@ -476,11 +472,19 @@ test.describe('mobile chart', () => {
         await expect(clock).toHaveText(defaultClock);
         await expect(page.getByTestId('tlc-sr-live')).toContainText('已解除时刻锁定');
         await expect(svgWrap).toBeFocused();
-        const clicks = await page.evaluate(() =>
-          ((window as unknown as { __touchTrace?: { type: string; trusted: boolean; tid: string | null }[] }).__touchTrace ?? [])
-            .filter((e) => e.tid === 'tlc-unlock' && e.type === 'click'));
+        const clicks = await page.evaluate(() => ((window as unknown as { __touchTrace?: { type: string; trusted: boolean; tid: string | null }[] }).__touchTrace ?? []).filter((e) => e.tid === 'tlc-unlock' && e.type === 'click'));
         expect(clicks).toHaveLength(expectedClicks);
         expect(clicks.every((e) => e.trusted)).toBe(true);
+      };
+      const scrollVerticalAndSettle = async () => {
+        const y0 = await page.evaluate(() => {
+          (window as unknown as { __scrollEnded?: boolean }).__scrollEnded = false;
+          addEventListener('scrollend', () => { (window as unknown as { __scrollEnded?: boolean }).__scrollEnded = true; }, { once: true });
+          return scrollY;
+        });
+        await drag(0, -14);
+        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y0);
+        await page.waitForFunction(() => Boolean((window as unknown as { __scrollEnded?: boolean }).__scrollEnded));
       };
       let failed = true;
       try {
@@ -494,9 +498,7 @@ test.describe('mobile chart', () => {
         // Unlock immediately after horizontal drag (adjacent gesture), then verify native scroll while unlocked.
         await unlockAt(1);
         await frameChart(page);
-        const y = await page.evaluate(() => scrollY);
-        await drag(0, -14);
-        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
+        await scrollVerticalAndSettle();
         await expect(unlock).toHaveCount(0);
         await expect(modePill).toHaveText(defaultMode);
         await expect(clock).toHaveText(defaultClock);
@@ -505,9 +507,7 @@ test.describe('mobile chart', () => {
         await drag(15, 0);
         await expect(modePill).toHaveText('已锁定');
         const lockedClock2 = (await clock.innerText()).trim();
-        const lockedY = await page.evaluate(() => scrollY);
-        await drag(0, -14);
-        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(lockedY);
+        await scrollVerticalAndSettle();
         await expect(modePill).toHaveText('已锁定');
         await expect(unlock).toHaveCount(1);
         await expect(clock).toHaveText(lockedClock2);
@@ -531,11 +531,10 @@ test.describe('mobile chart', () => {
       } finally {
         if (failed) {
           const trace = await page.evaluate(() => (window as unknown as { __touchTrace?: Record<string, unknown>[] }).__touchTrace ?? []).catch(() => []);
-          const traceName = `touch-trace-${width}.json`;
-          const tracePath = testInfo.outputPath(traceName);
+          const tracePath = testInfo.outputPath(`touch-trace-${width}.json`);
           await mkdir(dirname(tracePath), { recursive: true });
           await writeFile(tracePath, JSON.stringify(trace, null, 2), 'utf8');
-          await testInfo.attach(traceName, { path: tracePath, contentType: 'application/json' });
+          await testInfo.attach(`touch-trace-${width}.json`, { path: tracePath, contentType: 'application/json' });
         }
         await cdp.detach().catch(() => {});
       }
