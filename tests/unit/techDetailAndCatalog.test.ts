@@ -36,6 +36,7 @@ import {
   buildTechHeroHighlight,
   buildTechHeroShortEffect,
   buildWheelbarrowCarryNote,
+  describeTechEffectRule,
   normalizeTechHeroDescription,
   resolveSelectedAffectedRowKey,
   resolveTargetEntry,
@@ -301,6 +302,137 @@ describe('科技详情领域引擎：冲突、报价、行内试算、关系、U
       expect(new Set(keys).size).toBe(keys.length);
       expect(keys.every((k) => k.startsWith('bonus:'))).toBe(true);
     }
+  });
+
+  it('效果规则展示模型：箭羽八条原序、1–2 座建筑全名、组合归属、九组计数与特殊形态', () => {
+    const present = (techId: number) => {
+      const tech = CORE.techById[techId]!;
+      return techEffectEntries(tech, CORE.units, CORE.buildings).map((entry) => ({
+        id: entry.id,
+        kind: entry.kind,
+        req: entry.req,
+        rofVs: entry.rofVs,
+        ...describeTechEffectRule({ tech, entry, units: CORE.units, unitById: CORE.unitById, fam: CORE.fam, techs: CORE.techs }),
+      }));
+    };
+
+    const fletchRules = present(199);
+    expect(
+      fletchRules.map((r) => [r.id, r.scopeLabel, r.buildingNames, r.groupCount, r.effectClause, r.isCombo, r.reqNames]),
+    ).toEqual([
+      ['unit-0', '弓兵、船只', [], 27, '攻击 +1、视野 +1、射程 +1', false, []],
+      ['unit-1', '步兵', [], 1, '视野 +1', false, []],
+      ['building-0', '建筑', [], 7, '攻击 +1、视野 +1、射程 +1', false, []],
+      ['building-1', '建筑', ['船坞', '巨港'], 2, '攻击 +1', false, []],
+      ['building-2', '建筑', ['城镇中心'], 1, '攻击 +1、视野 +1', false, []],
+      ['combo-23', '建筑', ['船坞'], 1, '视野 +1、射程 +1', true, ['箭羽', '海上霸主']],
+      ['combo-24', '建筑', ['巨港'], 1, '攻击 +1、视野 +1、射程 +1', true, ['箭羽', '海上霸主']],
+      ['combo-31', '建筑', ['强化教堂'], 1, '攻击 +1、射程 +2', false, []],
+    ]);
+
+    // 全库无硬编码特例：仅 1–2 座完整建筑集合补全名，其余为空
+    for (const tech of CORE.techs) {
+      for (const entry of techEffectEntries(tech, CORE.units, CORE.buildings)) {
+        const view = describeTechEffectRule({ tech, entry, units: CORE.units, unitById: CORE.unitById, fam: CORE.fam, techs: CORE.techs });
+        if (entry.buildings.length >= 1 && entry.buildings.length <= 2) {
+          expect(view.buildingNames, `${tech.id}/${entry.id}`).toEqual(entry.buildings.map((b) => b.zh));
+        } else {
+          expect(view.buildingNames, `${tech.id}/${entry.id}`).toEqual([]);
+        }
+      }
+    }
+
+    // 箭羽 9 组范围计数（文明 × 分类 × 搜索）
+    const fletchTech = CORE.techById[199]!;
+    const fletchRaw = techEffectEntries(fletchTech, CORE.units, CORE.buildings);
+    const scopeCounts = (civEn: string) => {
+      const entries = civEn
+        ? applyTechCivFilter(civEn, fletchTech.civs, civNames, fletchRaw, civStatus(trees, civEn)).entries
+        : fletchRaw;
+      const calc = (group: 'building' | null, query: string) => {
+        const res = buildAffectedList({ tech: fletchTech, entries, units: CORE.units, unitById: CORE.unitById, fam: CORE.fam, techs: CORE.techs, group, query, selectedTarget: null });
+        return `${res.rows.length}/${res.totalScopeGroups}`;
+      };
+      return [calc(null, ''), calc('building', ''), calc('building', '船坞')];
+    };
+    expect([scopeCounts(''), scopeCounts('Malay'), scopeCounts('Britons')]).toEqual([
+      ['41/41', '13/41', '2/41'],
+      ['14/14', '10/14', '2/14'],
+      ['12/12', '7/12', '2/12'],
+    ]);
+
+    // 马来巨港：第 4 条规则文本仍为攻击 +1，自动时代试算含隐含海上霸主得 3 → 5，第 7 条仅提示条件
+    const harborTarget = { kind: 'b' as const, id: 1189, raw: 'b1189' };
+    const malayHarborBase = evaluateTechInlineSim({
+      tech: fletchTech,
+      entry: resolveTargetEntry(fletchRaw, harborTarget, 'building-1')!,
+      targetKind: 'b',
+      targetId: 1189,
+      civEn: 'Malay',
+      selectedAge: null,
+      techEarliestAge: 2,
+      core: CORE,
+      trees,
+    });
+    expect(malayHarborBase.kind === 'ready' && malayHarborBase.rows.find((r) => r.key === 'atk')).toMatchObject({
+      beforeText: '3',
+      afterText: '5',
+      deltaText: '+2',
+    });
+    expect(
+      evaluateTechInlineSim({
+        tech: fletchTech,
+        entry: resolveTargetEntry(fletchRaw, harborTarget, 'combo-24')!,
+        targetKind: 'b',
+        targetId: 1189,
+        civEn: 'Malay',
+        selectedAge: null,
+        techEarliestAge: 2,
+        core: CORE,
+        trees,
+      }),
+    ).toMatchObject({ kind: 'combo-only', message: expect.stringContaining('海上霸主') });
+
+    // 不列颠船坞：第 4 条攻击 3 → 4
+    const britDock = evaluateTechInlineSim({
+      tech: fletchTech,
+      entry: resolveTargetEntry(fletchRaw, { kind: 'b', id: 45, raw: 'b45' }, 'building-1')!,
+      targetKind: 'b',
+      targetId: 45,
+      civEn: 'Britons',
+      selectedAge: null,
+      techEarliestAge: 2,
+      core: CORE,
+      trees,
+    });
+    expect(britDock.kind === 'ready' && britDock.rows.find((r) => r.key === 'atk')).toMatchObject({
+      beforeText: '3',
+      afterText: '4',
+      deltaText: '+1',
+    });
+
+    // 独轮推车两条、警戒箭塔单条组合、扳指六条精度
+    expect(present(213).map((r) => [r.id, r.scopeLabel, r.buildingNames, r.groupCount, r.effectClause])).toEqual([
+      ['unit-0', '其他', [], 1, '移动速度 +10%'],
+      ['building-0', '建筑', ['骡车'], 1, '移动速度 +10%'],
+    ]);
+    const wbTech = CORE.techById[213]!;
+    const wbMongol = applyTechCivFilter('Mongols', wbTech.civs, civNames, techEffectEntries(wbTech, CORE.units, CORE.buildings), civStatus(trees, 'Mongols'));
+    expect(listedGroupCount(wbMongol.entries, CORE.units, CORE.unitById, CORE.fam)).toBe(1);
+
+    expect(present(140).map((r) => [r.id, r.scopeLabel, r.buildingNames, r.groupCount, r.effectClause, r.isCombo, r.reqNames])).toEqual([
+      ['combo-21', '建筑', [], 4, '攻击 +1', true, ['射箭槽', '警戒箭塔']],
+    ]);
+
+    const arrow = String.fromCharCode(0x2192);
+    expect(present(437).map((r) => [r.id, r.groupCount, r.effectClause, r.rofVs])).toEqual([
+      ['unit-0', 15, `准确度 ${arrow} 100、攻击间隔约 ×0.85`, [0.176471]],
+      ['unit-1', 4, `准确度 ${arrow} 100`, []],
+      ['unit-2', 3, `准确度 ${arrow} 100、攻击间隔约 ×0.9`, [0.111111]],
+      ['unit-3', 2, `准确度 ${arrow} 100、攻击间隔约 ×0.9`, [0.111116]],
+      ['unit-4', 1, `准确度 ${arrow} 100、攻击间隔约 ×0.8`, [0.25]],
+      ['unit-5', 1, `准确度 ${arrow} 100、攻击间隔约 ×0.8`, [0.250002]],
+    ]);
   });
 });
 
