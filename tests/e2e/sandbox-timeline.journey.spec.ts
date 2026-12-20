@@ -399,43 +399,135 @@ test('stacked path follows the reference in event order and subtracts hidden foo
 test.describe('mobile chart', () => {
   test.use({ hasTouch: true, isMobile: true });
   for (const width of [360, 390]) {
-    test(`touch drag, native scroll and stale bar clearance at ${width}`, async ({ page }) => {
+    test(`touch drag, native scroll and stale bar clearance at ${width}`, async ({ page }, testInfo) => {
       await openChart(page, STONE, width, 'dark');
       await frameChart(page);
+      const clock = page.locator('.tlc-clock');
+      const modePill = page.locator('.tlc-mode-pill');
+      const unlock = page.getByTestId('tlc-unlock');
+      const svgWrap = page.locator('.tlc-svg-wrap');
+      const defaultClock = (await clock.innerText()).trim();
+      const defaultMode = (await modePill.innerText()).trim();
+
+      await page.evaluate(() => {
+        const events: Record<string, unknown>[] = [];
+        const names = ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'mousedown', 'mouseup', 'click', 'focusin', 'focusout', 'scroll'] as const;
+        for (const name of names) {
+          window.addEventListener(name, (ev) => {
+            if (name === 'scroll' && events.length && events[events.length - 1]?.type === 'scroll') return;
+            const target = ev.target instanceof Element ? ev.target : null;
+            const pe = ev as PointerEvent;
+            const pt = (ev as TouchEvent).changedTouches?.[0];
+            events.push({
+              t: Math.round(performance.now() * 10) / 10, type: name, trusted: ev.isTrusted, dp: ev.defaultPrevented,
+              id: typeof pe.pointerId === 'number' ? pe.pointerId : (pt?.identifier ?? null),
+              pt: typeof pe.pointerType === 'string' ? pe.pointerType : null,
+              tag: target?.tagName ?? null, tid: target?.closest('[data-testid]')?.getAttribute('data-testid') ?? null,
+              x: Math.round(typeof pe.clientX === 'number' ? pe.clientX : (pt?.clientX ?? -1)),
+              y: Math.round(typeof pe.clientY === 'number' ? pe.clientY : (pt?.clientY ?? -1)),
+              scrollY: Math.round(window.scrollY),
+              mode: document.querySelector('.tlc-mode-pill')?.textContent ?? null,
+              clock: document.querySelector('.tlc-clock')?.textContent ?? null,
+              unlockCount: document.querySelectorAll('[data-testid="tlc-unlock"]').length,
+              live: document.querySelector('[data-testid="sbx-reading-live"]')?.textContent ?? null,
+              chartLive: document.querySelector('[data-testid="tlc-sr-live"]')?.textContent ?? null,
+            });
+          }, { capture: true, passive: true });
+        }
+        (window as unknown as { __touchTrace?: Record<string, unknown>[] }).__touchTrace = events;
+      });
+
       const cdp = await page.context().newCDPSession(page);
+      let nextTouchId = 1;
+      let lastTs = Date.now() / 1000;
+      const nextTs = () => (lastTs = Math.max(Date.now() / 1000, lastTs + 0.016));
       const drag = async (dx: number, dy: number) => {
+        const id = nextTouchId++;
         const box = (await page.locator('.tlc-svg').boundingBox())!;
         for (let i = 0; i <= 8; i++) {
-          await cdp.send('Input.dispatchTouchEvent', {
-            type: i === 0 ? 'touchStart' : 'touchMove',
-            touchPoints: [{ x: box.x + 80 + i * dx, y: box.y + 155 + i * dy }],
-          });
+          await cdp.send('Input.dispatchTouchEvent', { type: i === 0 ? 'touchStart' : 'touchMove', touchPoints: [{ x: box.x + 80 + i * dx, y: box.y + 155 + i * dy, id }], timestamp: nextTs() });
         }
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: nextTs() });
         await nextFrames(page);
       };
-      const before = await page.evaluate(() => scrollY);
-      await drag(15, 0);
-      await expect(page.locator('.tlc-mode-pill')).toHaveText('已锁定');
-      expect(await page.evaluate(() => scrollY)).toBe(before);
-      await page.getByTestId('tlc-unlock').tap();
-      await frameChart(page);
-      const y = await page.evaluate(() => scrollY);
-      await drag(0, -14);
-      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
-      await expect(page.getByTestId('tlc-unlock')).toHaveCount(0);
-      await page.locator('[data-shape="area"]').tap();
-      await page.getByTestId('sbx-edit-config-btn').tap();
-      await page.getByText('中等资源', { exact: true }).tap();
-      await page.getByTestId('sbx-return-plan-btn').tap();
-      await expect(page.getByTestId('cbo-mobile-stale-bar')).toBeVisible();
-      await checkLegend(page, ['食物', '木材', '黄金', '石料', '施工/停采/闲置', '总村民线'], false);
-      for (const btn of await page.locator('.tlc-legend-btn').all()) {
-        const attr = await btn.getAttribute('role') === 'switch' ? 'aria-checked' : 'aria-pressed';
-        await btn.tap();
-        await expect(btn).toHaveAttribute(attr, 'false');
-        await btn.tap();
-        await expect(btn).toHaveAttribute(attr, 'true');
+      const tapTouch = async (target: ReturnType<Page['locator']>) => {
+        await expect(target).toBeVisible();
+        await expect(target).toBeEnabled();
+        const box = (await target.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+        expect(await target.evaluate((el, [x, y]) => {
+          const hit = document.elementFromPoint(x!, y!);
+          return Boolean(hit && (hit === el || el.contains(hit)));
+        }, [cx, cy] as const)).toBe(true);
+        const id = nextTouchId++;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx, y: cy, id }], timestamp: nextTs() });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: nextTs() });
+        await nextFrames(page);
+      };
+
+      let failed = true;
+      try {
+        const before = await page.evaluate(() => scrollY);
+        await drag(15, 0);
+        await expect(modePill).toHaveText('已锁定');
+        await expect(unlock).toHaveCount(1);
+        const lockedClock = (await clock.innerText()).trim();
+        expect(lockedClock).not.toBe(defaultClock);
+        expect(await page.evaluate(() => scrollY)).toBe(before);
+
+        // Vertical drag while locked scrolls natively without clearing or changing the locked timestamp.
+        const lockedY = await page.evaluate(() => scrollY);
+        await drag(0, -14);
+        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(lockedY);
+        await expect(modePill).toHaveText('已锁定');
+        await expect(unlock).toHaveCount(1);
+        await expect(clock).toHaveText(lockedClock);
+
+        // Re-frame and unlock via the same sequential CDP touch pipeline, then verify immediate unlock state.
+        await frameChart(page);
+        await tapTouch(unlock);
+        await expect(unlock).toHaveCount(0);
+        await expect(modePill).toHaveText(defaultMode);
+        await expect(clock).toHaveText(defaultClock);
+        await expect(page.getByTestId('tlc-sr-live')).toContainText('已解除时刻锁定');
+        await expect(svgWrap).toBeFocused();
+        const unlockClicks = await page.evaluate(() =>
+          ((window as unknown as { __touchTrace?: { type: string; trusted: boolean; tid: string | null }[] }).__touchTrace ?? [])
+            .filter((e) => e.tid === 'tlc-unlock' && e.type === 'click'));
+        expect(unlockClicks).toHaveLength(1);
+        expect(unlockClicks[0]?.trusted).toBe(true);
+
+        // Native vertical drag after unlock scrolls the page without re-locking.
+        await frameChart(page);
+        const y = await page.evaluate(() => scrollY);
+        await drag(0, -14);
+        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
+        await expect(unlock).toHaveCount(0);
+        await expect(modePill).toHaveText(defaultMode);
+        await expect(clock).toHaveText(defaultClock);
+
+        await page.locator('[data-shape="area"]').tap();
+        await page.getByTestId('sbx-edit-config-btn').tap();
+        await page.getByText('中等资源', { exact: true }).tap();
+        await page.getByTestId('sbx-return-plan-btn').tap();
+        await expect(page.getByTestId('cbo-mobile-stale-bar')).toBeVisible();
+        await checkLegend(page, ['食物', '木材', '黄金', '石料', '施工/停采/闲置', '总村民线'], false);
+        for (const btn of await page.locator('.tlc-legend-btn').all()) {
+          const attr = await btn.getAttribute('role') === 'switch' ? 'aria-checked' : 'aria-pressed';
+          await btn.tap();
+          await expect(btn).toHaveAttribute(attr, 'false');
+          await btn.tap();
+          await expect(btn).toHaveAttribute(attr, 'true');
+        }
+        failed = false;
+      } finally {
+        if (failed) {
+          const trace = await page.evaluate(() => (window as unknown as { __touchTrace?: Record<string, unknown>[] }).__touchTrace ?? []).catch(() => []);
+          await testInfo.attach(`touch-trace-${width}.json`, { body: JSON.stringify(trace, null, 2), contentType: 'application/json' });
+        }
+        await cdp.detach().catch(() => {});
       }
     });
   }
