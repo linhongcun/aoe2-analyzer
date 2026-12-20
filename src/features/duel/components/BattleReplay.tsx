@@ -1,11 +1,11 @@
 /** 2D 战场回放总控组件（渲染期派生播放头重置、超限/静态降级卡、复试与多局均值条）。 */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { formatGameSeconds } from '../logic/duelTime';
-import { reviewBattleReplaySection, type ReplaySeekHandler } from '../logic/replayReview';
+import { clearReplayReviewFocus, startBattleReplayReview, type BattleReplayReviewSession, type ReplaySeekHandler } from '../logic/replayReview';
 import type { Sim2dFallbackNotice } from '../logic/sim2dAdapter';
 import { findSim2dFrameIndex, getSim2dFrameMetrics, type Sim2dReplayKind, type Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { BattleReplayControls } from './BattleReplayControls';
@@ -73,9 +73,9 @@ function BattleReplay2DStage({
   const [speed, setSpeed] = useState(1);
   const [showBuildingRanges, setShowBuildingRanges] = useState(true);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [reviewSeq, setReviewSeq] = useState(0);
   const sectionRef = useRef<HTMLElement | null>(null);
-  const pendingReviewRef = useRef<{ sig: string; fromKeyboard: boolean } | null>(null);
+  const activeSigRef = useRef(activeSig);
+  const reviewSessionRef = useRef<BattleReplayReviewSession | null>(null);
 
   const activePlayback = playback.sig === activeSig ? playback : { sig: activeSig, time: 0, playing: false };
   const duration = vm.summary.duration;
@@ -101,33 +101,38 @@ function BattleReplay2DStage({
 
   const metrics = getSim2dFrameMetrics(vm, findSim2dFrameIndex(vm.replay.times, clampedTime));
   const isDeterministic = vm.summary.stochasticRolls === 0 || (batch?.state.status === 'done' && batch.state.batch.deterministic);
+  const cancelActiveReview = useCallback((reason = 'cancelled') => {
+    reviewSessionRef.current?.cancel(reason);
+    reviewSessionRef.current = null;
+  }, []);
+
   const seekTo = useCallback<ReplaySeekHandler>((nextT, options) => {
+    cancelActiveReview(options?.review ? 'reselect' : 'seek');
     setPlayback({ sig: activeSig, time: Math.max(0, Math.min(duration, nextT)), playing: false });
-    if (options?.review) {
-      pendingReviewRef.current = { sig: activeSig, fromKeyboard: options.fromKeyboard === true };
-      setReviewSeq((seq) => seq + 1);
+    if (options?.review && sectionRef.current) {
+      reviewSessionRef.current = startBattleReplayReview(sectionRef.current, options.fromKeyboard === true, () => activeSigRef.current === activeSig);
     }
-  }, [activeSig, duration]);
+  }, [activeSig, cancelActiveReview, duration]);
 
   useEffect(() => { onSeekReady?.(seekTo); return () => onSeekReady?.(undefined); }, [onSeekReady, seekTo]);
 
-  useEffect(() => {
-    if (!reviewSeq) return;
-    const request = pendingReviewRef.current;
-    if (!request) return;
-    if (request.sig !== activeSig) { pendingReviewRef.current = null; return; }
-    pendingReviewRef.current = null;
-    const frameId = requestAnimationFrame(() => {
-      if (sectionRef.current) reviewBattleReplaySection(sectionRef.current, request.fromKeyboard);
-    });
-    return () => cancelAnimationFrame(frameId);
-  }, [reviewSeq, activeSig]);
+  useLayoutEffect(() => {
+    activeSigRef.current = activeSig;
+    const section = sectionRef.current;
+    return () => {
+      cancelActiveReview('config-change');
+      if (section) clearReplayReviewFocus(section);
+    };
+  }, [activeSig, cancelActiveReview]);
 
-  const togglePlay = () => setPlayback((prev) => {
-    const curTime = prev.sig === activeSig ? prev.time : 0;
-    const curPlaying = prev.sig === activeSig ? prev.playing : false;
-    return { sig: activeSig, time: curTime >= duration ? 0 : curTime, playing: !curPlaying };
-  });
+  const togglePlay = () => {
+    cancelActiveReview('play');
+    setPlayback((prev) => {
+      const curTime = prev.sig === activeSig ? prev.time : 0;
+      const curPlaying = prev.sig === activeSig ? prev.playing : false;
+      return { sig: activeSig, time: curTime >= duration ? 0 : curTime, playing: !curPlaying };
+    });
+  };
 
   return (
     <section
@@ -159,11 +164,14 @@ function BattleReplay2DStage({
       <BattleReplayControls
         duration={duration} time={metrics.t} frameTimes={vm.replay.times} playing={playing} speed={speed} phaseLabel={metrics.phase.label}
         markers={vm.markers} activeMarkerIndex={metrics.activeMarkerIndex} clearedBanners={metrics.clearedBanners}
-        onSeek={seekTo} onTogglePlay={togglePlay} onReplay={() => setPlayback({ sig: activeSig, time: 0, playing: true })} onSpeedChange={setSpeed}
+        onSeek={seekTo} onTogglePlay={togglePlay}
+        onReplay={() => { cancelActiveReview('replay'); setPlayback({ sig: activeSig, time: 0, playing: true }); }}
+        onSpeedChange={(nextSpeed) => { cancelActiveReview('speed'); setSpeed(nextSpeed); }}
       />
       <button
         type="button" className="br-details-toggle" data-t="replay-details-toggle" aria-expanded={detailsOpen} aria-controls="br-frame-details"
         onClick={() => {
+          cancelActiveReview('details');
           setPlayback((prev) => ({ sig: activeSig, time: prev.sig === activeSig ? prev.time : 0, playing: false }));
           setDetailsOpen((open) => {
             if (open) requestAnimationFrame(() => document.querySelector('[data-t="replay-stage-canvas"]')?.scrollIntoView({ block: 'center' }));

@@ -78,6 +78,9 @@
 #duel.pane .battle-replay:not(.br-fallback) .br-current-node { min-height: 1.25em; margin: 4px 0; font-size: var(--fs-sm); line-height: 1.25; }
 #duel.pane .battle-replay:not(.br-fallback) .br-scrubber { margin-top: var(--space-2); }
 #duel.pane .battle-replay:not(.br-fallback) .br-range { min-height: 46px; }
+#duel.pane .battle-replay:not(.br-fallback) .br-range.br-range-review-focus:not(:disabled) {
+  outline: 2px solid var(--color-focus); outline-offset: 2px; transition: none;
+}
 #duel.pane .battle-replay:not(.br-fallback) .br-controls {
   display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: var(--space-2);
 }

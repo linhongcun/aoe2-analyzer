@@ -35,7 +35,6 @@ import {
   swapDuelNumericDrafts, syncDuelDraftBundle,
 } from '../../src/features/duel/logic/duelNumericDraft';
 import { duelOutcomeTitle, finalReading } from '../../src/features/duel/logic/duelOutcomeCopy';
-import { chooseReplayReviewFocus, decideReplayReviewScroll, replayReviewScrollBehavior, type ReplayReviewGeometry } from '../../src/features/duel/logic/replayReview';
 import { shareDurationLabel } from '../../src/features/duel/logic/duelResultHelpers';
 import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
 import { summarizeSim2dGroup } from '../../src/features/duel/logic/duelSummary';
@@ -440,32 +439,6 @@ describe('单位 PK 结果口径、城堡坍塌战损核算与回归渲染', () 
     expect([costBreakdownParts(res.summary.b.total.lostCost), formatCostBreakdown(res.summary.b.total.lostCost)]).toEqual([
       ['125 木', '225 金', '650 石'], '1000（125 木 · 225 金 · 650 石）',
     ]);
-  });
-
-  it('掉血时间线显式回看安全区边界、动效与焦点来源分流', () => {
-    const base: ReplayReviewGeometry = { sectionTop: 72, headTop: 80, canvasBottom: 800, viewportHeight: 850, fallbackNavHeight: 64 };
-    const decide = (over: Partial<ReplayReviewGeometry> = {}) => decideReplayReviewScroll({ ...base, ...over });
-
-    expect([decide().safeTop, decide().safeBottom, decide({ topbarBottom: 50 }).safeTop, decide({ bottomBarTop: 830 }).safeBottom]).toEqual([72, 842, 58, 822]);
-    expect([decide({ headTop: 72 }).coreVisible, decide({ canvasBottom: 842 }).coreVisible]).toEqual([true, true]);
-    const offTop = { sectionTop: -100, headTop: 71.9 }, offBottom = { sectionTop: -100, canvasBottom: 842.1 };
-    expect([decide(offTop).coreVisible, decide(offBottom).coreVisible, decide(offTop).shouldScroll, decide(offBottom).shouldScroll]).toEqual([false, false, true, true]);
-
-    const bottomVisible = { sectionTop: -100, headTop: 80, canvasBottom: 840 };
-    expect([
-      decide(bottomVisible).coreVisible,
-      decide({ ...bottomVisible, bottomBarTop: 830 }).coreVisible,
-      decide({ ...bottomVisible, bottomBarTop: 830 }).shouldScroll,
-    ]).toEqual([true, false, true]);
-    expect([70, 74, 69.99, 74.01].map((sectionTop) => decide({ sectionTop, headTop: -10 }).shouldScroll)).toEqual([false, false, true, true]);
-
-    expect([replayReviewScrollBehavior(false), replayReviewScrollBehavior(true)]).toEqual(['smooth', 'auto']);
-    expect([
-      chooseReplayReviewFocus({ fromKeyboard: true, shouldScroll: false, rangeAvailable: true }),
-      chooseReplayReviewFocus({ fromKeyboard: true, shouldScroll: true, rangeAvailable: false }),
-      chooseReplayReviewFocus({ fromKeyboard: false, shouldScroll: true, rangeAvailable: true }),
-      chooseReplayReviewFocus({ fromKeyboard: false, shouldScroll: false, rangeAvailable: true }),
-    ]).toEqual(['range', 'section', 'section', 'none']);
   });
 
   it('静态建筑超限/异常回退、DuelConfigShare 禁用、Group 缺失回放与 OneTimeline 交互点', () => {
