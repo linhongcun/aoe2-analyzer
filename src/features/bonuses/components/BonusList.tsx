@@ -13,6 +13,7 @@ import { SearchInput } from '../../../shared/ui/widgets';
 import { useSticky } from '../../../shared/utils/sticky';
 import { BonusRowText } from './bonusRowText';
 import {
+  bonusTargetInRows,
   currentBonusHistoryEntryKey,
   hasAppliedBonusIncomingKey,
   markAppliedBonusIncomingKey,
@@ -163,7 +164,27 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     [setCat, setLv, setQ],
   );
   const getLiveFilters = useCallback(() => ({ q: pendingQRef.current ?? q, cat, lv }), [q, cat, lv]);
-  const bonusReturn = useBonusListReturn({ q, cat, lv, applyFilters, rootRef, getFilters: getLiveFilters });
+  const ql = q.trim().toLowerCase();
+  const inCat = ALL.filter((b) => matchQuery(b, ql) && matchCat(b, cat));
+  const nOn = inCat.filter((b) => levelOf(b) !== 'none').length;
+  const nText = inCat.length - nOn;
+  const matched = inCat.filter((b) => matchLevel(b, lv));
+  const filtering = Boolean(ql || cat || lv);
+  const groups: { en: string; zh: string; rows: CivBonusEnt[] }[] = [];
+  for (const b of matched) {
+    const last = groups[groups.length - 1];
+    if (last && last.en === b.civ) last.rows.push(b);
+    else groups.push({ en: b.civ, zh: civByEn(b.civ)!.zh, rows: [b] });
+  }
+  const bonusReturn = useBonusListReturn({
+    q,
+    cat,
+    lv,
+    applyFilters,
+    rootRef,
+    getFilters: getLiveFilters,
+    getTargetPresence: (target) => bonusTargetInRows(target, matched),
+  });
 
   // 外部更新（?q= 水合、POP 恢复、useSticky 初值）在渲染期校准草稿，防止旧草稿回写覆写恢复出的 q。
   if (draftQBase !== q) {
@@ -252,18 +273,6 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
       window.scrollTo({ top: Math.max(0, window.scrollY + anchorRect.top - safeTop), behavior: 'auto' });
     }
   }, [resetTick, bonusReturn.ownsRestore, rootRef]);
-  const ql = q.trim().toLowerCase();
-  const inCat = ALL.filter((b) => matchQuery(b, ql) && matchCat(b, cat));
-  const nOn = inCat.filter((b) => levelOf(b) !== 'none').length;
-  const nText = inCat.length - nOn;
-  const matched = inCat.filter((b) => matchLevel(b, lv));
-  const filtering = Boolean(ql || cat || lv);
-  const groups: { en: string; zh: string; rows: CivBonusEnt[] }[] = [];
-  for (const b of matched) {
-    const last = groups[groups.length - 1];
-    if (last && last.en === b.civ) last.rows.push(b);
-    else groups.push({ en: b.civ, zh: civByEn(b.civ)!.zh, rows: [b] });
-  }
   const chipChange = (setter: (v: string) => void, next: string) => {
     setDismissedInvalidKey(location.key);
     bonusReturn.clearReturnNotice();
@@ -296,7 +305,8 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     card?.scrollIntoView({ block: 'start' });
     card?.querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true });
   };
-  const noticeText = invalidNotice && dismissedInvalidKey !== location.key ? invalidNotice : bonusReturn.returnNotice;
+  const invalidText = invalidNotice && dismissedInvalidKey !== location.key ? invalidNotice : '';
+  const missingText = bonusReturn.returnNotice;
   const resultState: CatalogResultState = {
     kind: 'count',
     matched: matched.length,
@@ -316,10 +326,10 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
         description="查游戏原文、作用对象和工具计入范围。"
         contextLink={{ to: '/civs', icon: 'shield', label: '浏览全部文明' }}
       />
-      {noticeText && (
+      {invalidText && (
         <p className="bon-notice" role="status" aria-live="polite" data-testid="bon-notice">
           <Icon name="info" className="ic" />
-          <span>{noticeText}</span>
+          <span>{invalidText}</span>
         </p>
       )}
       <div className="bon-filter" ref={filterRef} {...(narrow ? {} : searchRole)}>
@@ -388,6 +398,12 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
           <span className="bon-result-scope">1v1 口径</span>
         </div>
       </div>
+      {missingText && (
+        <p className="bon-notice" role="status" aria-live="polite" data-testid="bon-notice" data-bon-return="true">
+          <Icon name="info" className="ic" />
+          <span>{missingText}</span>
+        </p>
+      )}
       {groups.length === 0 ? (
         <div className="bon-empty" id="blist" role="status">
           <p>没有符合条件的加成。</p>
