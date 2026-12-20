@@ -50,6 +50,7 @@ function renderMarker(shape: MarkerShape, x: number, y: number, color: string, k
 export function TimelineChartSvg(props: TimelineChartSvgProps) {
   const { dim, shape, showTotalVils, series, visibleSeries, v, tl, tagged, merged, selectedStep, activeSec, activeSample, cursorMode, onPreviewSec, onCommitSec, onKeyStep, onWrapRef } = props;
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; locked: 'none' | 'horizontal' | 'vertical'; isMouse: boolean } | null>(null);
   const [chartW, setChartW] = useState(680);
   const uid = useId().replace(/:/g, '');
@@ -67,6 +68,23 @@ export function TimelineChartSvg(props: TimelineChartSvgProps) {
     });
     ro.observe(el);
     return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    // With touch-action: manipulation, cancel single-finger horizontal touchmove so Chromium
+    // does not start a horizontal pan/fling or drop the next tap click (avoiding pan-y swallow).
+    const onTouchMove = (e: TouchEvent) => {
+      const d = dragRef.current;
+      if (!d || d.isMouse || e.touches.length !== 1 || !e.cancelable || d.locked === 'vertical') return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      const [dx, dy] = [Math.abs(touch.clientX - d.startX), Math.abs(touch.clientY - d.startY)];
+      if (d.locked === 'horizontal' || (Math.max(dx, dy) >= 7 && dx >= dy)) e.preventDefault();
+    };
+    svg.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => svg.removeEventListener('touchmove', onTouchMove);
   }, []);
 
   const isNarrow = chartW < 520;
@@ -221,7 +239,8 @@ export function TimelineChartSvg(props: TimelineChartSvgProps) {
   return (
     <div ref={setWrapRef} className="tlc-svg-wrap" tabIndex={0} role="group" aria-roledescription="交互曲线图" aria-label={`时间线曲线画布，0:00 至 ${mmss(series.endSec)}，支持左右方向键移动时刻、Escape 解除锁定`} onKeyDown={handleKeyDown}>
       <svg
-        className="tlc-svg" style={{ touchAction: 'pan-y' }} viewBox={`0 0 ${chartW} ${SVG_H}`} width="100%" height={SVG_H}
+        ref={svgRef}
+        className="tlc-svg" style={{ touchAction: 'manipulation' }} viewBox={`0 0 ${chartW} ${SVG_H}`} width="100%" height={SVG_H}
         onPointerDown={handlePointerDown} onPointerMove={handlePointerMove}
         onPointerLeave={(e) => { if (!dragRef.current && e.pointerType === 'mouse' && cursorMode !== 'locked') onPreviewSec(null); }}
         onPointerUp={handlePointerEnd} onPointerCancel={handlePointerEnd}
