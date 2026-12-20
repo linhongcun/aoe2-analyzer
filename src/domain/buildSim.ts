@@ -164,6 +164,8 @@ export type { OpeningLedgerSummary, SimCashflowEvent, SimCashflowEventKind } fro
 export type { BuildSimObservationTrace, SimBuildingLifecycleRecord, SimStepActionRecord, SimUnitLifecycleRecord } from './buildSimObservationTypes';
 
 const VARANGIAN_INCOME = SPECIAL_INCOME.find((rule) => rule.flag === 'varangianGold');
+const GATHER_LABEL_BY_RES: Readonly<Record<Res, string>> = { food: '食物交存', wood: '木材交存', gold: '黄金交存', stone: '石料交存' };
+const BYPRODUCT_LABEL_BY_RES: Readonly<Record<Res, string>> = { food: '食物副产', wood: '木材副产', gold: '黄金副产', stone: '石料副产' };
 
 export interface BuildSimRunOptions extends BuildSimLedgerOptions {
   includeAgeClickPop?: true;
@@ -1168,12 +1170,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const depositResource = (task: Task, res: Res, amount: number, insideGoldPart?: number, woodCampId?: number | null) => {
     const depBonus = 1 + (m.depositBonus[res] ?? 0);
     const netAmount = amount * depBonus;
-    const before = cashflow ? { ...stock } : null;
+    const prevStockRes = stock[res];
     stock[res] += netAmount;
-    if (before && netAmount > 1e-9) {
-      const gain = zeroStock();
-      gain[res] = netAmount;
-      cashflow?.recordGain(cashflowAtSec, null, 'gather_deposit', before, gain, { entityKind: 'resource', labelZh: `${ZH[res]}交存` });
+    if (cashflow && netAmount > 1e-9) {
+      cashflow.recordGatherDeposit(cashflowAtSec, res, prevStockRes, netAmount, stock, GATHER_LABEL_BY_RES[res]);
     }
     ledger?.onDeposit(res, netAmount);
     macroLedger?.onDeposit(res, netAmount);
@@ -1203,12 +1203,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         const extra = rule.income?.(m, ECO_TASK[task], amount, scope);
         if (!extra) continue;
         for (const [extraRes, value] of Object.entries(extra) as [SpecialRes, number][]) {
-          const exBefore = cashflow ? { ...stock } : null;
+          const exPrevRes = stock[extraRes];
           stock[extraRes] += value;
-          if (exBefore && value > 1e-9) {
-            const exGain = zeroStock();
-            exGain[extraRes] = value;
-            cashflow?.recordGain(cashflowAtSec, null, 'gather_deposit', exBefore, exGain, { entityKind: 'resource', labelZh: `${ZH[extraRes]}副产` });
+          if (cashflow && value > 1e-9) {
+            cashflow.recordGatherDeposit(cashflowAtSec, extraRes, exPrevRes, value, stock, BYPRODUCT_LABEL_BY_RES[extraRes]);
           }
           ledger?.onDeposit(extraRes, value);
           macroLedger?.onDeposit(extraRes, value);
@@ -1496,19 +1494,21 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const trainingBuildings = new Set<number>();
   const depositFishingShip = (amount: number) => {
     const shipFoodNet = amount * (1 + (m.depositBonus.food ?? 0));
-    if (cashflow && shipFoodNet > 1e-9) {
-      cashflow.recordGain(cashflowAtSec, null, 'gather_deposit', { ...stock }, { food: shipFoodNet, wood: 0, gold: 0, stone: 0 }, { entityKind: 'resource', labelZh: '食物交存' });
-    }
+    const prevShipFood = stock.food;
     stock.food += shipFoodNet;
+    if (cashflow && shipFoodNet > 1e-9) {
+      cashflow.recordGatherDeposit(cashflowAtSec, 'food', prevShipFood, shipFoodNet, stock, GATHER_LABEL_BY_RES.food);
+    }
     ledger?.onDeposit('food', shipFoodNet);
     macroLedger?.onDeposit('food', shipFoodNet);
     seriesRecorder?.onDeposit('food', shipFoodNet);
     const shipGold = VARANGIAN_INCOME?.income?.(m, 'fish', amount, scope)?.gold ?? 0;
     if (shipGold) {
-      if (cashflow && shipGold > 1e-9) {
-        cashflow.recordGain(cashflowAtSec, null, 'gather_deposit', { ...stock }, { food: 0, wood: 0, gold: shipGold, stone: 0 }, { entityKind: 'resource', labelZh: '黄金副产' });
-      }
+      const prevShipGold = stock.gold;
       stock.gold += shipGold;
+      if (cashflow && shipGold > 1e-9) {
+        cashflow.recordGatherDeposit(cashflowAtSec, 'gold', prevShipGold, shipGold, stock, BYPRODUCT_LABEL_BY_RES.gold);
+      }
       ledger?.onDeposit('gold', shipGold);
       macroLedger?.onDeposit('gold', shipGold);
       seriesRecorder?.onDeposit('gold', shipGold);

@@ -179,6 +179,7 @@ const SPEND_KINDS = new Set<SimCashflowEventKind>([
 export interface SimCashflowRecorder {
   recordSpend(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, cost: Readonly<Stock>, meta: CashflowEventMeta): number | null;
   recordGain(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, gain: Readonly<Stock>, meta: CashflowEventMeta): number | null;
+  recordGatherDeposit(atSec: number, res: Res, stockBeforeRes: number, amount: number, stockAfter: Readonly<Stock>, labelZh: string): number | null;
   recordSignedDelta(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, delta: Readonly<Stock>, meta: CashflowEventMeta): number | null;
   recordMarker(atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, stock: Readonly<Stock>, meta: CashflowEventMeta): number;
   captureZeroSecEnd(stock: Readonly<Stock>, villagers: OpeningLedgerSummary['zeroSecVillagers']): void;
@@ -188,9 +189,18 @@ export interface SimCashflowRecorder {
 }
 
 const isZeroStock = (s: Readonly<Stock>) => Math.abs(s.food) <= EPS && Math.abs(s.wood) <= EPS && Math.abs(s.gold) <= EPS && Math.abs(s.stone) <= EPS;
+const sameStockExact = (a: Readonly<Stock>, b: Readonly<Stock>, bRes: Res, bResVal: number) =>
+  Object.is(a.food, bRes === 'food' ? bResVal : b.food) &&
+  Object.is(a.wood, bRes === 'wood' ? bResVal : b.wood) &&
+  Object.is(a.gold, bRes === 'gold' ? bResVal : b.gold) &&
+  Object.is(a.stone, bRes === 'stone' ? bResVal : b.stone);
+
+const DELTA_INTERN_LIMIT_PER_RES = 4096;
 
 export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendPop: { readonly used: number; readonly cap: number }): SimCashflowRecorder {
   const list: SimCashflowEvent[] = [];
+  // 轻量非采集事件索引：供 buildSummary 按原谓词提取零秒与延迟首付同刻全量非采集明细，避免扫描海量采集事件
+  const nonGatherEvents: SimCashflowEvent[] = [];
   const initStock = cloneStock(preSpendStock);
   const initPop = { used: preSpendPop.used, cap: preSpendPop.cap };
   let seq = 0;
@@ -198,6 +208,32 @@ export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendP
   let zeroSecAfterStock: Stock = cloneStock(preSpendStock);
   let zeroSecVillagers: OpeningLedgerSummary['zeroSecVillagers'] = { food: 0, wood: 0, gold: 0, stone: 0, build: 0, idle: 0 };
   let firstPaidVillagerQueuedAt: number | null = null;
+  let prevAfter: Stock = initStock;
+  // O(1) 累计首笔合格 SPEND_KINDS 支出前的入账，遇首付立即停止
+  let firstPaySeen = false;
+  const depositsBeforePay: Stock = zeroStock();
+  // 单资源不可变 delta 对象有界复用（调用方仅只读消费 Readonly<Stock>）
+  const deltaIntern: Record<Res, Map<number, Readonly<Stock>>> = {
+    food: new Map(),
+    wood: new Map(),
+    gold: new Map(),
+    stone: new Map(),
+  };
+
+  const internDelta = (res: Res, amount: number): Readonly<Stock> => {
+    const map = deltaIntern[res];
+    let hit = map.get(amount);
+    if (!hit) {
+      hit = {
+        food: res === 'food' ? amount : 0,
+        wood: res === 'wood' ? amount : 0,
+        gold: res === 'gold' ? amount : 0,
+        stone: res === 'stone' ? amount : 0,
+      };
+      if (map.size < DELTA_INTERN_LIMIT_PER_RES) map.set(amount, hit);
+    }
+    return hit;
+  };
 
   const pushEvent = (atSec: number, stepIndex: number | null, kind: SimCashflowEventKind, before: Readonly<Stock>, delta: Readonly<Stock>, meta: CashflowEventMeta): number => {
     seq += 1;
@@ -207,7 +243,7 @@ export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendP
       gold: before.gold + delta.gold,
       stone: before.stone + delta.stone,
     };
-    list.push({
+    const ev: SimCashflowEvent = {
       atSec,
       seq,
       stepIndex,
@@ -225,7 +261,20 @@ export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendP
       ...(meta.zoneIndex !== undefined ? { zoneIndex: meta.zoneIndex } : {}),
       ...(meta.relocateDowntimeSec !== undefined ? { relocateDowntimeSec: meta.relocateDowntimeSec } : {}),
       ...(meta.retiresSettlement !== undefined ? { retiresSettlement: meta.retiresSettlement } : {}),
-    });
+    };
+    list.push(ev);
+    prevAfter = after;
+    if (kind !== 'gather_deposit') nonGatherEvents.push(ev);
+    if (!firstPaySeen) {
+      if (atSec > EPS && SPEND_KINDS.has(kind)) {
+        firstPaySeen = true;
+      } else if (kind === 'gather_deposit' || kind === 'post_tc_grant' || kind === 'age_up_grant' || kind === 'tech_reward') {
+        depositsBeforePay.food += ev.delta.food;
+        depositsBeforePay.wood += ev.delta.wood;
+        depositsBeforePay.gold += ev.delta.gold;
+        depositsBeforePay.stone += ev.delta.stone;
+      }
+    }
     return seq;
   };
 
@@ -250,6 +299,41 @@ export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendP
       if (isZeroStock(gain)) return null;
       return pushEvent(atSec, stepIndex, kind, before, gain, meta);
     },
+    recordGatherDeposit(atSec, res, stockBeforeRes, amount, stockAfter, labelZh) {
+      if (!(amount > EPS)) return null;
+      seq += 1;
+      const before = sameStockExact(prevAfter, stockAfter, res, stockBeforeRes)
+        ? prevAfter
+        : {
+            food: res === 'food' ? stockBeforeRes : stockAfter.food,
+            wood: res === 'wood' ? stockBeforeRes : stockAfter.wood,
+            gold: res === 'gold' ? stockBeforeRes : stockAfter.gold,
+            stone: res === 'stone' ? stockBeforeRes : stockAfter.stone,
+          };
+      // 非入账通道显式加 0，使 -0 + 0 归一化为 +0，与常规 pushEvent 保持 Object.is 逐位一致
+      const after: Stock = {
+        food: res === 'food' ? before.food + amount : before.food + 0,
+        wood: res === 'wood' ? before.wood + amount : before.wood + 0,
+        gold: res === 'gold' ? before.gold + amount : before.gold + 0,
+        stone: res === 'stone' ? before.stone + amount : before.stone + 0,
+      };
+      const delta = internDelta(res, amount);
+      const ev: SimCashflowEvent = {
+        atSec,
+        seq,
+        stepIndex: null,
+        kind: 'gather_deposit',
+        entityKind: 'resource',
+        before,
+        delta,
+        after,
+        labelZh,
+      };
+      list.push(ev);
+      prevAfter = after;
+      if (!firstPaySeen) depositsBeforePay[res] += amount;
+      return seq;
+    },
     recordSignedDelta(atSec, stepIndex, kind, before, delta, meta) {
       if (isZeroStock(delta)) return null;
       return pushEvent(atSec, stepIndex, kind, before, delta, meta);
@@ -268,26 +352,16 @@ export function createCashflowRecorder(preSpendStock: Readonly<Stock>, preSpendP
     },
     events: () => list,
     buildSummary(): OpeningLedgerSummary {
-      const zeroSecEvents = list.filter((e) => e.atSec <= EPS && e.kind !== 'gather_deposit');
+      const zeroSecEvents = nonGatherEvents.filter((e) => e.atSec <= EPS);
       let firstDeferredPayment: OpeningLedgerSummary['firstDeferredPayment'] = null;
       if (zeroSecEvents.length === 0) {
-        const firstPay = list.find((e) => e.atSec > EPS && SPEND_KINDS.has(e.kind));
+        const firstPay = nonGatherEvents.find((e) => e.atSec > EPS && SPEND_KINDS.has(e.kind));
         if (firstPay) {
-          const depositsBeforePayment = zeroStock();
-          for (const e of list) {
-            if (e.seq >= firstPay.seq) break;
-            if (e.kind === 'gather_deposit' || e.kind === 'post_tc_grant' || e.kind === 'age_up_grant' || e.kind === 'tech_reward') {
-              depositsBeforePayment.food += e.delta.food;
-              depositsBeforePayment.wood += e.delta.wood;
-              depositsBeforePayment.gold += e.delta.gold;
-              depositsBeforePayment.stone += e.delta.stone;
-            }
-          }
-          const eventsAtPaymentSec = list.filter((e) => Math.abs(e.atSec - firstPay.atSec) <= EPS && e.kind !== 'gather_deposit');
+          const eventsAtPaymentSec = nonGatherEvents.filter((e) => Math.abs(e.atSec - firstPay.atSec) <= EPS);
           const lastAtPay = eventsAtPaymentSec[eventsAtPaymentSec.length - 1] ?? firstPay;
           firstDeferredPayment = {
             atSec: Math.round(firstPay.atSec * 10) / 10,
-            depositsBeforePayment,
+            depositsBeforePayment: cloneStock(depositsBeforePay),
             eventsAtPaymentSec,
             afterStock: cloneStock(lastAtPay.after),
           };
