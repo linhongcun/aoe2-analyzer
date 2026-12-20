@@ -1,5 +1,5 @@
 import type { MarketConfig, MarketPlan } from '../../../src/domain/market';
-import { expect, type Page } from './journey';
+import { expect, expectNoHorizontalOverflow, expectNoWrappedNums, type Page } from './journey';
 
 export const PROD_AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 export const RELIC_CHUNK_RE = /\/(?:assets\/relicIncome-[^/]+\.js|src\/data\/relicIncome\.ts)(?:\?|$)/;
@@ -107,4 +107,144 @@ export async function expectQtyStepperGeometry(page: Page, inputSelector: string
   expect(incBox!.height, `${label} plus height >= 44`).toBeGreaterThanOrEqual(43.5);
   expect(decBox!.x + decBox!.width, `${label} minus does not overlap input`).toBeLessThanOrEqual(inBox!.x + 0.5);
   expect(inBox!.x + inBox!.width, `${label} input does not overlap plus`).toBeLessThanOrEqual(incBox!.x + 0.5);
+}
+
+export interface ProdHeadDescMetrics {
+  text: string;
+  lines: number;
+  textWidth: number;
+  contentWidth: number;
+  margin: number;
+}
+
+export async function measureProdHeadDesc(page: Page): Promise<ProdHeadDescMetrics> {
+  await page.evaluate(() => document.fonts.ready);
+  return page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>('.prod-head .tool-head-desc');
+    if (!el) throw new Error('missing .prod-head .tool-head-desc');
+    const cs = getComputedStyle(el);
+    const contentWidth = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const bands: { top: number; bottom: number }[] = [];
+    let minLeft = Infinity;
+    let maxRight = -Infinity;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) {
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        minLeft = Math.min(minLeft, rect.left);
+        maxRight = Math.max(maxRight, rect.right);
+        if (!bands.some((b) => rect.top < b.bottom - 2 && rect.bottom > b.top + 2)) {
+          bands.push({ top: rect.top, bottom: rect.bottom });
+        }
+      }
+      range.detach();
+    }
+    const textWidth = Number.isFinite(minLeft) && Number.isFinite(maxRight) ? maxRight - minLeft : 0;
+    return {
+      text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      lines: bands.length,
+      textWidth,
+      contentWidth,
+      margin: contentWidth - textWidth,
+    };
+  });
+}
+
+export async function expectProdHeadDescSingleLine(
+  page: Page,
+  expectedText: string,
+  label: string,
+  minMarginPx = 20,
+): Promise<ProdHeadDescMetrics> {
+  const m = await measureProdHeadDesc(page);
+  expect(m.text, `${label} exact description`).toBe(expectedText);
+  expect(m.lines, `${label} single line (textWidth=${m.textWidth.toFixed(2)}, contentWidth=${m.contentWidth.toFixed(2)})`).toBe(1);
+  expect(m.margin, `${label} margin >= ${minMarginPx}px (textWidth=${m.textWidth.toFixed(2)}, contentWidth=${m.contentWidth.toFixed(2)})`).toBeGreaterThanOrEqual(minMarginPx);
+  await expectNoWrappedNums(page, '.prod-head', `${label} no wrapped nums`);
+  await expectNoHorizontalOverflow(page, `${label} no overflow`);
+  return m;
+}
+
+const PROD_MODES = [
+  { label: '持续生产', ready: '[data-testid="production-page"]', hashRe: /^#\/production(?:\?(?!.*(?:^|&)mode=).*)?$/, desc: '按专用建筑座数，估算每分钟资源用量和所需村民。' },
+  { label: '训练总价', ready: '[data-testid="train-total-page"]', hashRe: /mode=train-total/, desc: '按单位个数计算一次训练的总价，不含研究费用。' },
+  { label: '跨文明训练对照', ready: '[data-testid="train-compare-row"]', hashRe: /mode=train-compare/, desc: '按城堡时代 1 座马厩，比较各文明训练间隔与单价。' },
+  { label: '阵容新增费用', ready: '[data-testid="army-cost-page"]', hashRe: /mode=army-cost/, desc: '从已完成科技起算，补齐阵容要多少训练与研究费？' },
+] as const;
+
+export async function verifyProdModeNavInteractions(page: Page): Promise<void> {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const nav = page.locator('.prod-head nav.team-sections');
+  const assertNavTargetsHittable = async (step: string) => {
+    const links = nav.locator('a.community-tool-entry');
+    await expect(links, `${step} 4 mode links`).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      const hit = await links.nth(i).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { w: r.width, h: r.height, hitsSelf: Boolean(top && (top === el || el.contains(top))), topTag: top?.tagName, topClass: top?.className };
+      });
+      expect(hit.hitsSelf, `${step} link[${i}] center hittable (top=${hit.topTag}.${hit.topClass})`).toBe(true);
+      expect(hit.h, `${step} link[${i}] height >= 44`).toBeGreaterThanOrEqual(43.5);
+    }
+  };
+  const assertActiveMode = async (mode: (typeof PROD_MODES)[number], step: string) => {
+    await expect(page.locator(mode.ready).first(), `${step} ready`).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: mode.label, exact: true }), `${step} h1`).toBeVisible();
+    await expect(nav.getByRole('link', { name: mode.label, exact: true }), `${step} aria-current`).toHaveAttribute('aria-current', 'page');
+    expect(await page.evaluate(() => location.hash), `${step} hash`).toMatch(mode.hashRe);
+    await expectProdHeadDescSingleLine(page, mode.desc, step);
+  };
+
+  await assertNavTargetsHittable('360 click start');
+  // Click across all 4 entries and explicitly return from 训练总价 -> 跨文明训练对照
+  const clickSeq = [0, 1, 2, 3, 1, 2] as const;
+  for (const idx of clickSeq) {
+    const mode = PROD_MODES[idx]!;
+    await nav.getByRole('link', { name: mode.label, exact: true }).click();
+    await assertActiveMode(mode, `360 click -> ${mode.label}`);
+  }
+  await expect(page.locator('.prod-head .tool-head-desc .num.nw')).toHaveText('1 座马厩');
+
+  // Keyboard Tab / Shift+Tab + Enter roundtrip including 训练总价 -> 跨文明训练对照
+  const moveAndActivate = async (targetIdx: number, step: string) => {
+    const links = nav.locator('a.community-tool-entry');
+    const target = links.nth(targetIdx);
+    let currentFocused = await nav.evaluate((el) => [...el.querySelectorAll('a.community-tool-entry')].indexOf(document.activeElement as HTMLAnchorElement));
+    if (currentFocused === -1) {
+      await page.locator('.prod-head .crumbs a').last().focus();
+      for (let t = 0; t < 12 && currentFocused === -1; t++) {
+        await page.keyboard.press('Tab');
+        currentFocused = await nav.evaluate((el) => [...el.querySelectorAll('a.community-tool-entry')].indexOf(document.activeElement as HTMLAnchorElement));
+      }
+    }
+    const delta = targetIdx - currentFocused;
+    if (delta === 0) {
+      await page.keyboard.press(targetIdx > 0 ? 'Shift+Tab' : 'Tab');
+      await page.keyboard.press(targetIdx > 0 ? 'Tab' : 'Shift+Tab');
+    } else {
+      for (let s = 0; s < Math.abs(delta); s++) {
+        await page.keyboard.press(delta > 0 ? 'Tab' : 'Shift+Tab');
+      }
+    }
+    await expect(target, `${step} focused`).toBeFocused();
+    const focusVisible = await target.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return el.matches(':focus-visible') && (cs.outlineStyle !== 'none' || cs.boxShadow !== 'none');
+    });
+    expect(focusVisible, `${step} focus indicator visible`).toBe(true);
+    await page.keyboard.press('Enter');
+    await assertActiveMode(PROD_MODES[targetIdx]!, step);
+  };
+
+  await moveAndActivate(0, '360 kbd -> 持续生产');
+  await moveAndActivate(1, '360 kbd -> 训练总价');
+  await moveAndActivate(2, '360 kbd -> 跨文明训练对照');
+  await moveAndActivate(3, '360 kbd -> 阵容新增费用');
+  await moveAndActivate(1, '360 kbd -> 训练总价(return)');
+  await moveAndActivate(2, '360 kbd -> 跨文明训练对照(return)');
+  await expect(page.locator('.prod-head .tool-head-desc .num.nw')).toHaveText('1 座马厩');
 }

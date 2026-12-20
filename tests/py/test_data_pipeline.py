@@ -2,7 +2,9 @@
 import contextlib
 import copy
 import datetime
+import gzip
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -15,6 +17,7 @@ import unittest
 import urllib.request
 from pathlib import Path
 from unittest import mock
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / 'data/fixtures/py/fixtures'
@@ -27,6 +30,7 @@ from data_diff import detect_patch, diff, load_dir  # noqa: E402
 import data_update  # noqa: E402
 import data_update_coverage as coverage  # noqa: E402
 import effects_build  # noqa: E402
+import icons_hires  # noqa: E402
 import patch_notes  # noqa: E402
 import stats_crosscheck as sc  # noqa: E402
 import units_build  # noqa: E402
@@ -816,6 +820,415 @@ class DataPipelineTests(unittest.TestCase):
                 bss.load_source(p)
         out_bad = subprocess.run([sys.executable, str(ROOT / 'scripts/build_sim_source.py'), '--civ', 'Mayans', '--output', 'u.json', '--raw-output', str(ROOT / 'data/evidence/full-dump.json')], text=True, capture_output=True, check=False)
         self.assertEqual(out_bad.returncode, 2)
+
+
+class _IconFakeResponse:
+    def __init__(self, status=200, body=b'', headers=None, *, incomplete=False):
+        self.status = status
+        self.code = status
+        self._body = body
+        self.headers = headers or {}
+        self.incomplete = incomplete
+        self.msg = 'fake'
+        self.url = icons_hires.TREE_URL
+
+    def read(self):
+        if self.incomplete:
+            raise http.client.IncompleteRead(self._body, len(self._body) + 16)
+        return self._body
+
+    def close(self):
+        pass
+
+    def getcode(self):
+        return self.code
+
+    def info(self):
+        return self.headers
+
+    def geturl(self):
+        return self.url
+
+
+class _IconFakeOpener:
+    def __init__(self, routes):
+        self.routes = dict(routes)
+        self.requests = []
+        self.counts = {}
+
+    def open(self, req, timeout=None):
+        self.requests.append(req)
+        self.counts[req.full_url] = self.counts.get(req.full_url, 0) + 1
+        outcome = self.routes[req.full_url]
+        if callable(outcome):
+            outcome = outcome(req)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+
+class _IconStubHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, response):
+        super().__init__()
+        self.response = response
+        self.calls = []
+
+    def https_open(self, req):
+        self.calls.append(req)
+        return self.response
+
+
+def _icon_header(mapping, name):
+    return next((v for k, v in mapping.items() if k.lower() == name.lower()), None)
+
+
+def _icon_png(size=(256, 256), color=(40, 80, 120, 255)):
+    buf = io.BytesIO()
+    Image.new('RGBA', size, color).save(buf, 'PNG')
+    return buf.getvalue()
+
+
+def _icon_webp(path, size=(48, 48), color=(90, 40, 20, 255)):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new('RGBA', size, color).save(path, 'WEBP', quality=85)
+
+
+def _icon_entry(path, raw):
+    return {'path': path, 'type': 'blob', 'sha': icons_hires.git_blob_sha1(raw)}
+
+
+def _icon_tree(entries, sha='a' * 40):
+    return {'sha': sha, 'truncated': False, 'tree': entries}
+
+
+def _icon_json_response(tree, *, gzip_body=False, status=200):
+    body = json.dumps(tree).encode('utf-8')
+    headers = {}
+    if gzip_body:
+        body = gzip.compress(body)
+        headers['Content-Encoding'] = 'gzip'
+    return _IconFakeResponse(status, body, headers)
+
+
+def _icon_write_rows(root, rows_by_kind):
+    for kind, rows in rows_by_kind.items():
+        path = root / f'data/game/{kind}.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(rows), encoding='utf-8')
+
+
+def _icon_fixture(root, *, omit_flemish=False, flemish_size=(256, 256), include_flemish_fallback=False, whitelist=True, corrupt_whitelist=False):
+    _icon_write_rows(root, {
+        'units': [{'pic': 354, 'en': 'Flemish Militia'}],
+        'techs': [{'pic': 33, 'en': 'Yeomen'}, {'pic': 147, 'en': 'Warships'}],
+        'buildings': [{'pic': 2, 'en': 'Barracks'}],
+    })
+    raws = {
+        'assets/techs/UniqueTechCastle.png': _icon_png(color=(10, 120, 40, 255)),
+        'assets/buildings/Barracks.png': _icon_png(color=(20, 40, 160, 255)),
+    }
+    if not omit_flemish:
+        raws['assets/units/FlemishMilitia.png'] = _icon_png(size=flemish_size, color=(160, 30, 30, 255))
+    entries = [_icon_entry(path, raw) for path, raw in raws.items()]
+    tree = _icon_tree(entries)
+    if whitelist:
+        target = root / 'public/img/techs/147.webp'
+        if corrupt_whitelist:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b'not a webp')
+        else:
+            _icon_webp(target)
+    if include_flemish_fallback:
+        _icon_webp(root / 'public/img/units/354.webp')
+    return tree, raws
+
+
+def _icon_openers(tree, raws, *, tree_response=None, raw_overrides=None):
+    tree_response = tree_response or _icon_json_response(tree)
+    tree_opener = _IconFakeOpener({icons_hires.TREE_URL: tree_response})
+    tree_sha = tree['sha'] if isinstance(tree, dict) and isinstance(tree.get('sha'), str) else 'a' * 40
+    raw_routes = {
+        f'{icons_hires.RAW_BASE}/{tree_sha}/{path}': _IconFakeResponse(200, raw)
+        for path, raw in raws.items()
+    }
+    for url, outcome in (raw_overrides or {}).items():
+        raw_routes[url] = outcome
+    raw_opener = _IconFakeOpener(raw_routes)
+    openers = iter((tree_opener, raw_opener))
+    return tree_opener, raw_opener, lambda: next(openers)
+
+
+def _icon_raw_url(tree, path):
+    return f"{icons_hires.RAW_BASE}/{tree['sha']}/{path}"
+
+
+class IconsHiresPipelineTests(unittest.TestCase):
+    def test_token_resolution_and_unredirected_authorization_matrix(self):
+        for name, env, want in (
+            ('none', {}, None),
+            ('blank fallback', {'GITHUB_TOKEN': ' \t ', 'GH_TOKEN': 'gh-token'}, 'gh-token'),
+            ('github only', {'GITHUB_TOKEN': 'github-token'}, 'github-token'),
+            ('gh only', {'GH_TOKEN': 'gh-token'}, 'gh-token'),
+            ('both priority', {'GITHUB_TOKEN': 'github-token', 'GH_TOKEN': 'gh-token'}, 'github-token'),
+            ('both blank', {'GITHUB_TOKEN': ' \t ', 'GH_TOKEN': ' '}, None),
+        ):
+            with self.subTest(name):
+                self.assertEqual(icons_hires.resolve_github_token(env), want)
+                tree = _icon_tree([_icon_entry('assets/units/Arambai.png', b'x')])
+                opener = _IconFakeOpener({icons_hires.TREE_URL: _icon_json_response(tree)})
+                icons_hires.fetch_tree(opener, env=env)
+                self.assertEqual(len(opener.requests), 1)
+                req = opener.requests[0]
+                self.assertIsNone(_icon_header(req.headers, 'Authorization'))
+                self.assertEqual(req.unredirected_hdrs.get('Authorization'), f'Bearer {want}' if want else None)
+                self.assertEqual(_icon_header(req.headers, 'Accept-Encoding'), 'gzip')
+
+    def test_redirect_blocked_once_without_token_leak_and_raw_requests_are_unauthenticated(self):
+        secret = 'mock-secret-token'
+        redirect = _IconFakeResponse(302, b'', {'location': 'https://raw.githubusercontent.com/denniske/aoe2companion/x.png'})
+        stub = _IconStubHTTPSHandler(redirect)
+        opener = urllib.request.build_opener(icons_hires._NoRedirectHandler(), stub)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with self.assertRaises(RuntimeError) as cm:
+                icons_hires.fetch_tree(opener, env={'GH_TOKEN': secret})
+        self.assertIn('redirect blocked', str(cm.exception))
+        self.assertEqual(len(stub.calls), 1)
+        self.assertEqual(stub.calls[0].unredirected_hdrs.get('Authorization'), f'Bearer {secret}')
+        self.assertNotIn(secret, str(cm.exception) + out.getvalue() + err.getvalue())
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            raw = _icon_png()
+            sha = icons_hires.git_blob_sha1(raw)
+            raw_opener = _IconFakeOpener({
+                f'{icons_hires.RAW_BASE}/{"b" * 40}/assets/units/FlemishMilitia.png': _IconFakeResponse(200, raw),
+            })
+            outcome = icons_hires.download_and_encode(
+                ('units', 354, 'assets/units/FlemishMilitia.png', sha),
+                tree_sha='b' * 40,
+                opener=raw_opener,
+                root=root,
+            )
+            self.assertEqual(outcome, ('units', 354, 'generated'))
+            req = raw_opener.requests[0]
+            self.assertEqual(req.full_url, f'{icons_hires.RAW_BASE}/{"b" * 40}/assets/units/FlemishMilitia.png')
+            self.assertIsNone(_icon_header(req.headers, 'Authorization'))
+            self.assertIsNone(_icon_header(req.unredirected_hdrs, 'Authorization'))
+            with Image.open(root / 'public/img/units/354.webp') as img:
+                img.load()
+                self.assertEqual(img.size, (128, 128))
+
+    def test_tree_json_gzip_and_fail_closed_shapes_use_single_request(self):
+        good_entries = [_icon_entry('assets/units/Arambai.png', b'x')]
+        good = _icon_tree(good_entries)
+        cases = []
+        cases.append(('plain', _icon_json_response(good), True))
+        cases.append(('gzip', _icon_json_response(good, gzip_body=True), True))
+        cases.append(('bad gzip', _IconFakeResponse(200, b'not-gzip', {'Content-Encoding': 'gzip'}), False))
+        cases.append(('bad json', _IconFakeResponse(200, b'{'), False))
+        cases.append(('top-level list', _IconFakeResponse(200, b'[]'), False))
+        bad_shape_payloads = {
+            'tree non-list': {**good, 'tree': {}},
+            'truncated': {**good, 'truncated': True},
+            'missing sha': {k: v for k, v in good.items() if k != 'sha'},
+            'bad sha': {**good, 'sha': 'ABC'},
+            'empty tree': {**good, 'tree': []},
+        }
+        for name, payload in bad_shape_payloads.items():
+            cases.append((name, _icon_json_response(payload), False))
+        for name, response, ok in cases:
+            with self.subTest(name):
+                opener = _IconFakeOpener({icons_hires.TREE_URL: response})
+                if ok:
+                    self.assertEqual(icons_hires.fetch_tree(opener)['sha'], good['sha'])
+                else:
+                    with self.assertRaises(Exception):
+                        icons_hires.fetch_tree(opener)
+                self.assertEqual(len(opener.requests), 1)
+
+    def test_tree_http_and_stream_failures_use_single_request(self):
+        good = _icon_tree([_icon_entry('assets/units/Arambai.png', b'x')])
+        for status in (206, 403, 500, 502):
+            with self.subTest(f'status {status}'):
+                opener = _IconFakeOpener({icons_hires.TREE_URL: _IconFakeResponse(status, json.dumps(good).encode())})
+                with self.assertRaises(Exception):
+                    icons_hires.fetch_tree(opener)
+                self.assertEqual(len(opener.requests), 1)
+        for name, outcome in (
+            ('HTTPError 403', urllib.error.HTTPError(icons_hires.TREE_URL, 403, 'forbidden', {}, None)),
+            ('HTTPError 500', urllib.error.HTTPError(icons_hires.TREE_URL, 500, 'server', {}, None)),
+            ('URLError', urllib.error.URLError('offline')),
+        ):
+            with self.subTest(name):
+                opener = _IconFakeOpener({icons_hires.TREE_URL: outcome})
+                with self.assertRaises(Exception):
+                    icons_hires.fetch_tree(opener)
+                self.assertEqual(len(opener.requests), 1)
+        with self.subTest('IncompleteRead'):
+            opener = _IconFakeOpener({icons_hires.TREE_URL: _IconFakeResponse(200, b'partial', incomplete=True)})
+            with self.assertRaises(http.client.IncompleteRead):
+                icons_hires.fetch_tree(opener)
+            self.assertEqual(len(opener.requests), 1)
+
+    def test_tree_entry_metadata_empty_match_and_directory_failure_block_image_stage(self):
+        raw = _icon_png()
+        for entry in (
+            {'path': 'assets/units/Arambai.png', 'type': 'tree', 'sha': icons_hires.git_blob_sha1(raw)},
+            {'path': 'assets/units/Arambai.png', 'type': 'blob', 'sha': 'zzzz'},
+        ):
+            with self.subTest(entry):
+                with self.assertRaises(RuntimeError):
+                    icons_hires.index_tree(_icon_tree([entry]))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _icon_write_rows(root, {'units': [{'pic': 354, 'en': 'Flemish Militia'}], 'techs': [], 'buildings': []})
+            unrelated = _icon_tree([_icon_entry('assets/units/Unrelated.png', raw)])
+            with self.assertRaisesRegex(RuntimeError, 'no matching'):
+                icons_hires.plan_icon_jobs(unrelated, root)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tree, raws = _icon_fixture(root)
+            tree_opener, raw_opener, factory = _icon_openers(
+                tree,
+                raws,
+                tree_response=_IconFakeResponse(500, b'server error'),
+            )
+            with self.assertRaises(RuntimeError):
+                icons_hires.main(root, opener_factory=factory, env={})
+            self.assertEqual(len(tree_opener.requests), 1)
+            self.assertEqual(len(raw_opener.requests), 0)
+
+    def test_successful_offline_rebuild_whitelist_fallback_and_credential_isolation(self):
+        secret = 'fixture-secret-token'
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tree, raws = _icon_fixture(root)
+            tree_opener, raw_opener, factory = _icon_openers(tree, raws)
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(icons_hires.main(root, opener_factory=factory, env={'GH_TOKEN': secret}), 0)
+            self.assertEqual(len(tree_opener.requests), 1)
+            self.assertEqual(tree_opener.requests[0].unredirected_hdrs.get('Authorization'), f'Bearer {secret}')
+            self.assertGreaterEqual(len(raw_opener.requests), 3)
+            for req in raw_opener.requests:
+                self.assertIsNone(_icon_header(req.headers, 'Authorization'))
+                self.assertIsNone(_icon_header(req.unredirected_hdrs, 'Authorization'))
+                self.assertIn(f'/{"a" * 40}/', req.full_url)
+            self.assertNotIn(secret, out.getvalue() + err.getvalue())
+            for kind, pic in (('units', 354), ('techs', 33), ('buildings', 2)):
+                with Image.open(root / f'public/img/{kind}/{pic}.webp') as img:
+                    img.load()
+                    self.assertEqual(img.size, (128, 128))
+            with Image.open(root / 'public/img/techs/147.webp') as img:
+                img.load()
+                self.assertEqual(img.size, (48, 48))
+            self.assertIn('generated=1', out.getvalue())
+            self.assertIn('unmatched=1', out.getvalue())
+
+    def test_uncaught_worker_failure_exits_nonzero(self):
+        code = r"""
+import sys
+import tempfile
+from pathlib import Path
+sys.path.insert(0, 'scripts')
+sys.path.insert(0, '.')
+import icons_hires
+from tests.py.test_data_pipeline import _IconFakeResponse, _icon_fixture, _icon_openers, _icon_raw_url
+
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    tree, raws = _icon_fixture(root)
+    overrides = {
+        _icon_raw_url(tree, path): _IconFakeResponse(200, raw + b'x')
+        for path, raw in raws.items()
+    }
+    tree_opener, raw_opener, factory = _icon_openers(tree, raws, raw_overrides=overrides)
+    icons_hires.main(td, opener_factory=factory, env={})
+"""
+        cp = subprocess.run([sys.executable, '-B', '-c', code], cwd=ROOT, capture_output=True, text=True, timeout=20)
+        self.assertNotEqual(cp.returncode, 0)
+        self.assertIn('blob sha mismatch', cp.stderr)
+
+    def test_image_failures_propagate_through_main_thread_without_retry(self):
+        target = 'assets/units/FlemishMilitia.png'
+        for name in ('status 206', 'status 404', 'status 500', 'IncompleteRead', 'sha mismatch', 'corrupt png'):
+            with self.subTest(name), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                tree, raws = _icon_fixture(root)
+                url = _icon_raw_url(tree, target)
+                overrides = {}
+                if name.startswith('status'):
+                    status = int(name.rsplit(' ', 1)[1])
+                    overrides[url] = _IconFakeResponse(status, raws[target])
+                elif name == 'IncompleteRead':
+                    overrides[url] = _IconFakeResponse(200, raws[target], incomplete=True)
+                elif name == 'sha mismatch':
+                    other = _icon_png(color=(1, 2, 3, 255))
+                    overrides[url] = _IconFakeResponse(200, other)
+                else:
+                    corrupt = b'not a png'
+                    overrides[url] = _IconFakeResponse(200, corrupt)
+                    for entry in tree['tree']:
+                        if entry['path'] == target:
+                            entry['sha'] = icons_hires.git_blob_sha1(corrupt)
+                tree_opener, raw_opener, factory = _icon_openers(tree, raws, raw_overrides=overrides)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    with self.assertRaises(Exception):
+                        icons_hires.main(root, opener_factory=factory, env={})
+                self.assertEqual(raw_opener.counts.get(url, 0), 1)
+
+    def test_flemish_militia_deleted_upstream_is_blocked_despite_stale_units_354_webp(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tree, raws = _icon_fixture(root, omit_flemish=True)
+            _icon_webp(root / 'public/img/units/354.webp', size=(128, 128))
+            tree_opener, raw_opener, factory = _icon_openers(tree, raws)
+            with self.assertRaisesRegex(RuntimeError, r'units/354'):
+                icons_hires.main(root, opener_factory=factory, env={})
+            self.assertEqual(len(tree_opener.requests), 1)
+            self.assertEqual(len(raw_opener.requests), 0)
+
+    def test_whitelist_and_low_resolution_retained_icons_must_exist_and_decode(self):
+        for mode in ('missing whitelist', 'corrupt whitelist'):
+            with self.subTest(mode), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                tree, raws = _icon_fixture(root, whitelist=(mode == 'corrupt whitelist'), corrupt_whitelist=(mode == 'corrupt whitelist'))
+                tree_opener, raw_opener, factory = _icon_openers(tree, raws)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    with self.assertRaises(RuntimeError):
+                        icons_hires.main(root, opener_factory=factory, env={})
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tree, raws = _icon_fixture(root, flemish_size=(100, 100), include_flemish_fallback=True)
+            tree_opener, raw_opener, factory = _icon_openers(tree, raws)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(icons_hires.main(root, opener_factory=factory, env={}), 0)
+            self.assertIn('low_res_skipped=1', out.getvalue())
+            with Image.open(root / 'public/img/units/354.webp') as img:
+                img.load()
+                self.assertEqual(img.size, (48, 48))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tree, raws = _icon_fixture(root, flemish_size=(100, 100), include_flemish_fallback=False)
+            tree_opener, raw_opener, factory = _icon_openers(tree, raws)
+            with contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(RuntimeError, 'missing'):
+                    icons_hires.main(root, opener_factory=factory, env={})
+
+    def test_accounting_rejects_incomplete_classification(self):
+        with self.assertRaises(RuntimeError):
+            icons_hires.reconcile_counts(
+                {'units': 1, 'techs': 0, 'buildings': 0},
+                [],
+                [],
+                {'units': [], 'techs': [], 'buildings': []},
+            )
 
 
 if __name__ == '__main__':

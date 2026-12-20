@@ -128,7 +128,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
         title={PRODUCTION_MODE_LABELS.compare}
         description={
           <>
-            固定城堡时代 <span className="num nw">1 座马厩</span>，比较各文明的训练间隔与单价。
+            按城堡时代 <span className="num nw">1 座马厩</span>，比较各文明训练间隔与单价。
           </>
         }
         top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.compare} legacyTarget={targets.legacy} />}

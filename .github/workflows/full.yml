@@ -57,6 +57,8 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: python3 -m pip install Pillow==12.3.0
       - name: Data pipeline reproducibility
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/ci-commands.mjs data
 
   e2e:

@@ -18,7 +18,13 @@ import {
   test,
   type Page,
 } from './helpers/journey';
-import { armyCostHash, expectQtyStepperGeometry, PROD_AXE_TAGS } from './helpers/production';
+import {
+  armyCostHash,
+  expectProdHeadDescSingleLine,
+  expectQtyStepperGeometry,
+  PROD_AXE_TAGS,
+  verifyProdModeNavInteractions,
+} from './helpers/production';
 
 test('train-total CRUD, stepper geometry, partial subtotal, bad link & share roundtrip', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -497,4 +503,34 @@ test('train-compare costs, share link and four production mode geometry remain s
       }
     }
   }
+});
+
+test('all five production header descriptions stay single-line at 360px and 4-mode nav works by click and keyboard', async ({ page }) => {
+  const gothsLedger = armyCostHash({ civ: 'Goths', rows: [{ unit: 761, qty: '1' }, { unit: 359, qty: '1' }, { unit: 36, qty: '1' }] });
+  const directModes = [
+    ['/production', '[data-testid="production-page"]', '按专用建筑座数，估算每分钟资源用量和所需村民。'],
+    ['/production?mode=train-total', '[data-testid="train-total-empty"]', '按单位个数计算一次训练的总价，不含研究费用。'],
+    [trainCompareDefault, '[data-testid="train-compare-row"]', '按城堡时代 1 座马厩，比较各文明训练间隔与单价。'],
+    ['/production?mode=army-cost', '[data-testid="army-cost-page"]', '从已完成科技起算，补齐阵容要多少训练与研究费？'],
+  ] as const;
+
+  for (const theme of ['light', 'dark'] as const) {
+    for (const [route, ready, desc] of directModes) {
+      await openRoute(page, route, ready, { viewport: { width: 360, height: 844 }, theme });
+      await expectProdHeadDescSingleLine(page, desc, `${theme}@360 ${route}`);
+    }
+    await openRoute(page, gothsLedger, '[data-testid="army-cost-page"]', { viewport: { width: 360, height: 844 }, theme });
+    await page.getByRole('link', { name: '用这些兵种规划持续生产' }).click();
+    await expect(page.getByTestId('army-supply-page')).toBeVisible();
+    await expectProdHeadDescSingleLine(page, '按原阵容确认科技口径、形态和专用生产建筑。', `${theme}@360 army-supply`);
+    await expect(page.getByRole('link', { name: '返回原阵容账本' })).toBeVisible();
+  }
+
+  for (const width of [390, 1280]) {
+    await openRoute(page, trainCompareDefault, '[data-testid="train-compare-row"]', { viewport: { width, height: 844 }, theme: 'light' });
+    await expectProdHeadDescSingleLine(page, '按城堡时代 1 座马厩，比较各文明训练间隔与单价。', `light@${width} train-compare`);
+  }
+
+  await openRoute(page, trainCompareDefault, '[data-testid="train-compare-row"]', { viewport: { width: 360, height: 844 }, theme: 'light' });
+  await verifyProdModeNavInteractions(page);
 });
