@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { TechEffectEntry } from '../../../domain/techDetailView';
-import { browseAffected, browseGroupCount, effectClause, thumbRingSourceSentence } from '../../../domain/techDetailView';
+import { effectClause, thumbRingSourceSentence } from '../../../domain/techDetailView';
 import { ARMC_CLASS_NOTE } from '../../../domain/affects';
 import type { Families } from '../../../domain/family';
 import type { Tech, Unit } from '../../../domain/types';
@@ -8,7 +8,7 @@ import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { techEffectText } from '../techEffectText';
-import { buildTechEffectHighlights, buildWheelbarrowCarryNote, techZhByEn, THUMB_RING_TECH_ID } from '../logic/techDetailSummary';
+import { buildTechEffectHighlights, buildWheelbarrowCarryNote, describeTechEffectRule, THUMB_RING_TECH_ID } from '../logic/techDetailSummary';
 import { ThumbRingEffectText } from './ThumbRingEffectText';
 
 export interface TechEffectsSectionProps {
@@ -37,6 +37,21 @@ function RuleSummaryText({ text, techId }: { text: string; techId: number }) {
   return <NumWrappedText text={text} />;
 }
 
+function RuleEffectParts({ techId, parts }: { techId: number; parts: readonly string[] }) {
+  return (
+    <>
+      {parts.map((part, idx) => (
+        <span className="td-effect-part" key={idx}>
+          <span className="td-effect-phrase">
+            <RuleSummaryText text={part} techId={techId} />
+          </span>
+          {idx < parts.length - 1 ? '、' : null}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function TechEffectsSection({
   tech,
   entries,
@@ -55,6 +70,55 @@ export function TechEffectsSection({
   const badgeText = entries.length > 0 ? '结构化效果' : hasPartialPreview ? '局部预览' : '文字说明';
   const highlights = buildTechEffectHighlights(tech, entries, allGroupCount, scopeGroupCount, civZh);
   const carryNote = buildWheelbarrowCarryNote(tech.id);
+  const isMulti = entries.length >= 2;
+  const ruleItems = entries.map((entry) => ({
+    entry,
+    rule: describeTechEffectRule({ tech, entry, units, unitById, fam, techs }),
+  }));
+
+  const renderRuleContent = ({ entry, rule }: (typeof ruleItems)[number]) => (
+    <>
+      <div className="td-rule-head">
+        <div className="td-rule-obj">
+          <span className="sr-only">作用对象：</span>
+          <strong className="td-rule-cat">{rule.scopeLabel}</strong>
+          {rule.buildingNames.length > 0 && (
+            <span className="td-rule-bnames">{` · ${rule.buildingNames.join('、')}`}</span>
+          )}
+        </div>
+        <div className="td-rule-count">
+          {isMulti && <span className="sr-only">全目录组数：</span>}
+          <span className="num nw">{isMulti ? `${rule.groupCount} 组` : `全目录 ${rule.groupCount} 组`}</span>
+        </div>
+      </div>
+      <div className="td-rule-effect">
+        <span className="sr-only">增益：</span>
+        <div className="td-summary" data-t="effect-summary" data-kind={entry.kind} data-rule={entry.id} data-req={entry.req.join('|')}>
+          <RuleEffectParts techId={tech.id} parts={rule.effectParts} />
+        </div>
+        {rule.isCombo && (
+          <p className="td-rule-req" data-t="effect-req">
+            <span className="td-rule-req-lead">
+              <span className="td-rule-req-badge">需组合</span>
+              <span className="sr-only"> </span>
+              {rule.reqNames[0] && (
+                <span className="td-rule-req-name">
+                  {rule.reqNames[0]}
+                  {rule.reqNames.length > 1 ? '、' : ''}
+                </span>
+              )}
+            </span>
+            {rule.reqNames.slice(1).map((name, idx) => (
+              <span className="td-rule-req-name" key={`${name}-${idx}`}>
+                {name}
+                {idx < rule.reqNames.length - 2 ? '、' : ''}
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+    </>
+  );
 
   return (
     <section className="td-section ds-panel" id="tech-research" aria-label="效果与依据">
@@ -79,33 +143,35 @@ export function TechEffectsSection({
       )}
 
       {entries.length > 0 ? (
-        <div className="td-rule-list" data-t="effect-rule-list">
-          {entries.map((entry) => {
-            const clause = effectClause(entry.parts, (text) => techEffectText(tech.id, text));
-            const selfOnlyCombo = entry.kind === 'combo' && entry.req.length > 0 && entry.req.every((en) => en === tech.en);
-            const isCombo = entry.kind === 'combo' && !selfOnlyCombo;
-            const summaryText = isCombo ? `需要${entry.req.map((en) => techZhByEn(techs, en)).join('、')}：${clause}` : clause;
-            const view = browseAffected(entry.units, entry.buildings, units, unitById, fam);
-            const groupCount = browseGroupCount(view);
-            const scopeNames = [...view.groups.map((g) => g.name), ...(view.buildings.length > 0 ? ['建筑'] : [])];
-
-            return (
-              <div className="td-rule-item ds-subcard" key={entry.id}>
-                <div className="td-rule-main">
-                  {isCombo && <span className="td-badge is-warn">需组合</span>}
-                  <p className="td-summary" data-t="effect-summary" data-kind={entry.kind} data-rule={entry.id} data-req={entry.req.join('|')}>
-                    <RuleSummaryText text={summaryText} techId={tech.id} />
-                  </p>
-                </div>
-                <p className="td-kicker td-rule-scope">
-                  <span>{scopeNames.join('、')}</span>
-                  <span> · </span>
-                  <span className="num nw">{`全目录 ${groupCount} 组`}</span>
-                </p>
+        isMulti ? (
+          <>
+            <p className="td-kicker td-rule-intro" data-t="effect-scope-note">
+              全目录按规则计组，同一对象可重复出现。下方名单随文明和筛选变化。
+            </p>
+            <div className="td-rule-table-wrap">
+              <div className="td-rule-col-head" aria-hidden="true">
+                <span>作用对象</span>
+                <span>全目录组数</span>
+                <span>增益</span>
               </div>
-            );
-          })}
-        </div>
+              <ol className="td-rule-list is-multi" data-t="effect-rule-list" aria-label="效果规则（全目录）">
+                {ruleItems.map((item) => (
+                  <li className="td-rule-item" key={item.entry.id}>
+                    {renderRuleContent(item)}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </>
+        ) : (
+          <div className="td-rule-list is-single" data-t="effect-rule-list">
+            {ruleItems.map((item) => (
+              <div className="td-rule-item" key={item.entry.id}>
+                {renderRuleContent(item)}
+              </div>
+            ))}
+          </div>
+        )
       ) : (
         notesContent
       )}

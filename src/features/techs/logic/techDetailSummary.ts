@@ -2,7 +2,7 @@ import { ECO } from '../../../data/eco';
 import { civByEn } from '../../../data';
 import { AGE_ZH } from '../../../domain/ratings';
 import { norm } from '../../../domain/search';
-import { browseAffected, effectClause, type TechEffectEntry } from '../../../domain/techDetailView';
+import { browseAffected, browseGroupCount, effectClause, type TechEffectEntry } from '../../../domain/techDetailView';
 import type { Families, LineEntry } from '../../../domain/family';
 import type { Building, Tech, Unit } from '../../../domain/types';
 import { techEffectText } from '../techEffectText';
@@ -160,6 +160,44 @@ export function buildWheelbarrowCarryNote(techId: number): string | null {
 
 export function techZhByEn(techs: readonly Tech[], en: string): string {
   return techs.find((item) => item.en === en)?.zh ?? en;
+}
+
+export interface TechEffectRulePresentation {
+  readonly scopeLabel: string;
+  readonly buildingNames: readonly string[];
+  readonly groupCount: number;
+  readonly effectParts: readonly string[];
+  readonly effectClause: string;
+  readonly isCombo: boolean;
+  readonly reqNames: readonly string[];
+}
+
+export function describeTechEffectRule(input: {
+  readonly tech: Pick<Tech, 'id' | 'en'>;
+  readonly entry: TechEffectEntry;
+  readonly units: Unit[];
+  readonly unitById: Record<number, Unit>;
+  readonly fam: Families;
+  readonly techs: readonly Tech[];
+}): TechEffectRulePresentation {
+  const { tech, entry, units, unitById, fam, techs } = input;
+  const view = browseAffected(entry.units, entry.buildings, units, unitById, fam);
+  const groupCount = browseGroupCount(view);
+  const scopeNames = [...view.groups.map((g) => g.name), ...(view.buildings.length > 0 ? ['建筑'] : [])];
+  const buildingNames = view.buildings.length >= 1 && view.buildings.length <= 2 ? view.buildings.map((b) => b.zh) : [];
+  const selfOnlyCombo = entry.kind === 'combo' && entry.req.length > 0 && entry.req.every((en) => en === tech.en);
+  const isCombo = entry.kind === 'combo' && !selfOnlyCombo;
+  const reqNames = isCombo ? entry.req.map((en) => techZhByEn(techs, en)) : [];
+  const effectParts = entry.parts.map((part) => techEffectText(tech.id, part.text));
+  return {
+    scopeLabel: scopeNames.join('、'),
+    buildingNames,
+    groupCount,
+    effectParts,
+    effectClause: effectParts.join('、'),
+    isCombo,
+    reqNames,
+  };
 }
 
 export function formatRuleEffectLabel(tech: Tech, entry: TechEffectEntry, techs: readonly Tech[]): string {
