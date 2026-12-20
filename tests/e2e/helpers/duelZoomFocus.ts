@@ -135,10 +135,13 @@ export async function verifyZoomFocusControlledCases(page: Page) {
   await page.locator('[data-t="duel-hit-point-ab-a-1"]').evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
   await page.evaluate(() => window.scrollBy({ top: 40, behavior: 'instant' }));
   await page.locator('[data-t="duel-hit-point-ab-a-1"]').focus();
-  await waitZoomSettled(page, 60);
+  await waitZoomSettled(page, 120);
+  const preDesktop = await readFocusSafeSnapshot(page);
+  expect(preDesktop.outerTop).toBeGreaterThanOrEqual(preDesktop.safeTop - 0.5);
+  expect(preDesktop.outerBottom).toBeLessThanOrEqual(preDesktop.safeBottom + 0.5);
   await page.evaluate(() => (window as Window & { __reviewScrollCalls?: unknown[] }).__reviewScrollCalls = []);
   await page.setViewportSize({ width: 853, height: 567 });
-  await waitZoomSettled(page);
+  await waitZoomSettled(page, 380);
   const desktop = await readFocusSafeSnapshot(page);
   const desktopCalls = await readScrollBehaviorCalls(page);
   expect(desktop.testId).toBe('duel-hit-point-ab-a-1');
@@ -207,8 +210,13 @@ export async function verifyZoomFocusCancelsAndIsolation(page: Page) {
   ];
   for (const [label, trigger] of cancelCases) {
     await resetVisiblePoint();
+    await page.evaluate(() => {
+      (window as Window & { __gotResize?: boolean }).__gotResize = false;
+      window.addEventListener('resize', () => { (window as Window & { __gotResize?: boolean }).__gotResize = true; }, { once: true });
+    });
     await page.setViewportSize({ width: 245, height: 425 });
-    await page.waitForTimeout(40);
+    await page.waitForFunction(() => Boolean((window as Window & { __gotResize?: boolean }).__gotResize));
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     await trigger();
     await waitZoomSettled(page, 260);
     expect((await readScrollBehaviorCalls(page)).filter((c) => c.behavior === 'instant'), `cancel:${label}`).toHaveLength(0);
@@ -220,8 +228,13 @@ export async function verifyZoomFocusCancelsAndIsolation(page: Page) {
     ['ctrl-equal', () => page.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: '=', code: 'Equal', ctrlKey: true, bubbles: true })); })],
   ] as const) {
     await resetVisiblePoint();
+    await page.evaluate(() => {
+      (window as Window & { __gotResize?: boolean }).__gotResize = false;
+      window.addEventListener('resize', () => { (window as Window & { __gotResize?: boolean }).__gotResize = true; }, { once: true });
+    });
     await page.setViewportSize({ width: 245, height: 425 });
-    await page.waitForTimeout(30);
+    await page.waitForFunction(() => Boolean((window as Window & { __gotResize?: boolean }).__gotResize));
+    await page.waitForTimeout(20);
     await trigger();
     await waitZoomSettled(page, 260);
     const snap = await readFocusSafeSnapshot(page);
@@ -294,4 +307,82 @@ export async function verifyZoomFocusCancelsAndIsolation(page: Page) {
   await page.setViewportSize({ width: 245, height: 425 });
   await waitZoomSettled(page);
   expect(await readScrollBehaviorCalls(page)).toHaveLength(0);
+
+  // 5. P1 路径 A：出屏后放大不拉回，滚回安全区后恢复 100% 须延续原采样下标 1 并单次校正入屏
+  await openRoute(page, PAL_HALB_1V1, '.duel-hit-point', { viewport: { width: 490, height: 850 } });
+  await installScrollBehaviorRecorder(page);
+  await page.locator('[data-t="duel-hit-point-ab-a-1"]').click();
+  await waitZoomSettled(page, 80);
+  await tabToTarget(page, 'duel-hit-point-ab-a-1');
+  await page.evaluate(() => window.scrollTo({ top: Math.max(0, window.scrollY - 1200), behavior: 'instant' }));
+  await waitZoomSettled(page, 80);
+  await page.evaluate(() => (window as Window & { __reviewScrollCalls?: unknown[] }).__reviewScrollCalls = []);
+  await page.setViewportSize({ width: 245, height: 425 });
+  await waitZoomSettled(page, 340);
+  expect(await readScrollBehaviorCalls(page)).toHaveLength(0);
+  expect((await readFocusSafeSnapshot(page)).testId).toBe('duel-hit-range-ab-0');
+  // 不移焦，将范围按钮滚入安全区后再恢复 100%
+  await page.locator('[data-t="duel-hit-range-ab-0"]').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await waitZoomSettled(page, 100);
+  const p1aPreRestore = await readFocusSafeSnapshot(page);
+  expect(p1aPreRestore.outerTop).toBeGreaterThanOrEqual(p1aPreRestore.safeTop - 0.5);
+  expect(p1aPreRestore.outerBottom).toBeLessThanOrEqual(p1aPreRestore.safeBottom + 0.5);
+  await page.evaluate(() => (window as Window & { __reviewScrollCalls?: unknown[] }).__reviewScrollCalls = []);
+  await page.setViewportSize({ width: 490, height: 850 });
+  await waitZoomSettled(page, 340);
+  const p1aRestored = await readFocusSafeSnapshot(page);
+  const p1aCalls = await readScrollBehaviorCalls(page);
+  expect(p1aRestored.testId).toBe('duel-hit-point-ab-a-1');
+  expect(p1aRestored.outerTop).toBeGreaterThanOrEqual(p1aRestored.safeTop - 0.5);
+  expect(p1aRestored.outerBottom).toBeLessThanOrEqual(p1aRestored.safeBottom + 0.5);
+  expect(p1aCalls).toHaveLength(1);
+  expect(p1aCalls[0]!.behavior).toBe('instant');
+
+  // 6. P1 路径 B：纯高度连续变化（底边半截出屏 -> 增高变可见不滚动 -> 再降低须校正一次入屏）
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await waitZoomSettled(page, 260);
+  await page.locator('[data-t="duel-hit-point-ab-a-1"]').evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+  await page.evaluate(() => window.scrollBy({ top: -38, behavior: 'instant' }));
+  await page.locator('[data-t="duel-hit-point-ab-a-1"]').focus();
+  await waitZoomSettled(page, 80);
+  const p1bInit = await readFocusSafeSnapshot(page);
+  expect(p1bInit.outerBottom).toBeGreaterThan(p1bInit.safeBottom);
+  await page.evaluate(() => (window as Window & { __reviewScrollCalls?: unknown[] }).__reviewScrollCalls = []);
+  await page.setViewportSize({ width: 1280, height: 980 });
+  await waitZoomSettled(page, 480);
+  expect(await readScrollBehaviorCalls(page)).toHaveLength(0);
+  const p1bTall = await readFocusSafeSnapshot(page);
+  expect(p1bTall.outerBottom).toBeLessThanOrEqual(p1bTall.safeBottom);
+  await page.evaluate(() => (window as Window & { __reviewScrollCalls?: unknown[] }).__reviewScrollCalls = []);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await waitZoomSettled(page, 340);
+  const p1bShort = await readFocusSafeSnapshot(page);
+  const p1bCalls = await readScrollBehaviorCalls(page);
+  expect(p1bShort.outerTop).toBeGreaterThanOrEqual(p1bShort.safeTop - 0.5);
+  expect(p1bShort.outerBottom).toBeLessThanOrEqual(p1bShort.safeBottom + 0.5);
+  expect(p1bCalls).toHaveLength(1);
+  expect(p1bCalls[0]!.behavior).toBe('instant');
+
+  // 7. P2：缩高首帧出现明确等量反向脚本滚动（scrollBy -120）时立即取消，不拉回
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await waitZoomSettled(page, 260);
+  await page.locator('[data-t="duel-hit-point-ab-a-1"]').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.locator('[data-t="duel-hit-point-ab-a-1"]').focus();
+  await waitZoomSettled(page, 80);
+  const p2Start = await readFocusSafeSnapshot(page);
+  await page.evaluate(() => {
+    (window as Window & { __reviewScrollCalls?: unknown[] }).__reviewScrollCalls = [];
+    window.addEventListener(
+      'resize',
+      () => {
+        requestAnimationFrame(() => window.scrollBy({ top: -120, behavior: 'instant' }));
+      },
+      { once: true },
+    );
+  });
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await waitZoomSettled(page, 340);
+  const p2After = await readFocusSafeSnapshot(page);
+  expect((await readScrollBehaviorCalls(page)).filter((c) => c.behavior === 'instant')).toHaveLength(0);
+  expect(p2After.scrollY).toBeCloseTo(p2Start.scrollY - 120, 1);
 }

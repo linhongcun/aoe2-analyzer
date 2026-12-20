@@ -18,6 +18,7 @@ import { readReplaySafeBounds } from '../logic/replayReview';
 
 const QUIET_MS = 125;
 const STABLE_EPS_PX = 0.05;
+const MAX_DETACHED_WAIT_FRAMES = 8;
 
 interface FocusSnapshot {
   identity: ZoomFocusTargetIdentity;
@@ -27,7 +28,7 @@ interface FocusSnapshot {
 
 interface PendingCycle {
   identity: ZoomFocusTargetIdentity;
-  wasVisible: boolean;
+  allowScroll: boolean;
   sawResizeRaf: boolean;
   lastScrollY: number;
   lastTargetTop: number | null;
@@ -99,23 +100,26 @@ export function useDuelZoomFocusCorrection(root: HTMLDivElement | null, resetKey
       clearPendingTimers(cycle);
       pending = null;
       if (!root.isConnected) return;
+      const vp = readViewportMetrics();
+      lastViewport = vp;
       const matched = matchesZoomFocusIdentity(cycle.identity, document.activeElement, root);
-      if (!matched || !cycle.wasVisible) {
+      if (!matched) {
         refreshSnapshot();
         return;
       }
-      const box = readZoomFocusOuterBox(matched.element);
-      const safe = readReplaySafeBounds();
-      const vp = readViewportMetrics();
-      const delta = computeZoomFocusScrollDelta(box, safe, vp.dpr);
-      if (delta !== 0) {
-        const maxScrollY = currentMaxScrollY();
-        const nextTop = Math.min(maxScrollY, Math.max(0, window.scrollY + delta));
-        if (Math.abs(nextTop - window.scrollY) > 0) {
-          window.scrollTo({ top: nextTop, left: window.scrollX, behavior: 'instant' });
+      if (cycle.allowScroll) {
+        const box = readZoomFocusOuterBox(matched.element);
+        const safe = readReplaySafeBounds();
+        const delta = computeZoomFocusScrollDelta(box, safe, vp.dpr);
+        if (delta !== 0) {
+          const maxScrollY = currentMaxScrollY();
+          const nextTop = Math.min(maxScrollY, Math.max(0, window.scrollY + delta));
+          if (Math.abs(nextTop - window.scrollY) > 0) {
+            window.scrollTo({ top: nextTop, left: window.scrollX, behavior: 'instant' });
+          }
         }
       }
-      lastViewport = vp;
+      // 无论本轮是否执行滚动，稳定后都保留已延续的身份并刷新下一轮可见性快照。
       const settledBox = readZoomFocusOuterBox(matched.element);
       const settledSafe = readReplaySafeBounds();
       snapshot = { identity: matched, wasVisible: isBoxInsideSafeZone(settledBox, settledSafe), viewport: vp };
@@ -125,22 +129,26 @@ export function useDuelZoomFocusCorrection(root: HTMLDivElement | null, resetKey
       if (pending !== cycle) return;
       let prev: { top: number; bottom: number; safeTop: number; safeBottom: number } | null = null;
       let stableCount = 0;
+      let detachedFrames = 0;
       const step = () => {
         if (pending !== cycle) return;
         const matched = matchesZoomFocusIdentity(cycle.identity, document.activeElement, root);
         if (!matched) {
-          // 节点刚脱离文档、等待分组布局效应恢复时保留两帧窗口；否则已主动移焦。
-          if (cycle.identity.element.isConnected || document.activeElement !== document.body) {
-            cancelPending();
-            refreshSnapshot();
+          // 节点刚脱离文档、等待分组布局效应恢复时保留有限帧窗口；否则视为已失焦或主动移焦。
+          if (!cycle.identity.element.isConnected && document.activeElement === document.body && detachedFrames < MAX_DETACHED_WAIT_FRAMES) {
+            detachedFrames += 1;
+            stableCount = 0;
+            prev = null;
+            cycle.rafId = window.requestAnimationFrame(step);
             return;
           }
-          stableCount = 0;
-          prev = null;
-          cycle.rafId = window.requestAnimationFrame(step);
+          cancelPending();
+          refreshSnapshot();
           return;
         }
+        detachedFrames = 0;
         cycle.identity = matched;
+        if (snapshot) snapshot = { ...snapshot, identity: matched };
         const box = readZoomFocusOuterBox(matched.element);
         const safe = readReplaySafeBounds();
         const cur = { top: box.top, bottom: box.bottom, safeTop: safe.safeTop, safeBottom: safe.safeBottom };
@@ -180,16 +188,20 @@ export function useDuelZoomFocusCorrection(root: HTMLDivElement | null, resetKey
       lastViewport = nextViewport;
       if (pending) {
         const matched = matchesZoomFocusIdentity(pending.identity, document.activeElement, root);
-        if (matched) pending.identity = matched;
+        if (matched) {
+          pending.identity = matched;
+          if (snapshot) snapshot = { ...snapshot, identity: matched };
+        }
         pending.lastScrollY = window.scrollY;
         pending.lastTargetTop = connectedTargetTop(pending.identity.element);
         scheduleCycle(pending);
         return pending;
       }
-      if (!snapshot || !snapshot.wasVisible) return null;
+      if (!snapshot) return null;
+      // 即使本轮变化前不可见（allowScroll=false），也必须开启周期以延续跨分组下标并在稳定后刷新下一轮可见性快照。
       const cycle: PendingCycle = {
         identity: snapshot.identity,
-        wasVisible: snapshot.wasVisible,
+        allowScroll: snapshot.wasVisible,
         sawResizeRaf: false,
         lastScrollY: window.scrollY,
         lastTargetTop: connectedTargetTop(snapshot.identity.element),
@@ -220,8 +232,9 @@ export function useDuelZoomFocusCorrection(root: HTMLDivElement | null, resetKey
       if (pending) {
         const nextScrollY = window.scrollY;
         const nextTargetTop = connectedTargetTop(pending.identity.element);
+        const canJudge = pending.sawResizeRaf || (pending.lastTargetTop !== null && nextTargetTop !== null);
         if (
-          pending.sawResizeRaf &&
+          canJudge &&
           !isBrowserResizeScroll({
             prevScrollY: pending.lastScrollY,
             nextScrollY,
@@ -242,13 +255,20 @@ export function useDuelZoomFocusCorrection(root: HTMLDivElement | null, resetKey
       refreshSnapshot();
     };
 
+    const syncMatchedIdentity = (cycle: PendingCycle, matched: ZoomFocusTargetIdentity) => {
+      cycle.identity = matched;
+      if (snapshot) snapshot = { ...snapshot, identity: matched };
+      cycle.lastScrollY = window.scrollY;
+      cycle.lastTargetTop = connectedTargetTop(matched.element);
+    };
+
     const onFocusIn = (event: FocusEvent) => {
       const vp = readViewportMetrics();
       if (viewportMetricsChanged(lastViewport, vp)) {
         if (pending) {
           const matched = matchesZoomFocusIdentity(pending.identity, event.target, root);
           if (matched) {
-            pending.identity = matched;
+            syncMatchedIdentity(pending, matched);
             beginOrExtendPending(vp);
             return;
           }
@@ -257,7 +277,7 @@ export function useDuelZoomFocusCorrection(root: HTMLDivElement | null, resetKey
           const started = beginOrExtendPending(vp);
           const matched = started ? matchesZoomFocusIdentity(started.identity, event.target, root) : null;
           if (matched && started) {
-            started.identity = matched;
+            syncMatchedIdentity(started, matched);
             return;
           }
           cancelPending();
@@ -268,12 +288,20 @@ export function useDuelZoomFocusCorrection(root: HTMLDivElement | null, resetKey
       if (pending) {
         const matched = matchesZoomFocusIdentity(pending.identity, event.target, root);
         if (matched) {
-          pending.identity = matched;
-          pending.lastScrollY = window.scrollY;
-          pending.lastTargetTop = connectedTargetTop(matched.element);
+          syncMatchedIdentity(pending, matched);
           return;
         }
         cancelPending();
+      } else if (snapshot) {
+        const matched = matchesZoomFocusIdentity(snapshot.identity, event.target, root);
+        if (matched) {
+          snapshot = {
+            identity: matched,
+            wasVisible: isBoxInsideSafeZone(readZoomFocusOuterBox(matched.element), readReplaySafeBounds()),
+            viewport: vp,
+          };
+          return;
+        }
       }
       refreshSnapshot();
     };
