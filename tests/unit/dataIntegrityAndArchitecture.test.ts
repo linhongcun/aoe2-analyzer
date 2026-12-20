@@ -10,7 +10,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { checkDataFamilies } from '../../scripts/check-data-families.mjs';
 import { checkDocsBoundary, markdownReads, misplaced, READERS } from '../../scripts/check-docs-boundary.mjs';
 // @ts-expect-error 纯 JS 分层脚本
-import { classify, CORE_ISOLATED, CORE_MODULE, coreStaticViolations, layerViolations, LOADERS, RULES } from '../../scripts/check-layers.mjs';
+import { classify, CORE_ISOLATED, CORE_MODULE, coreStaticViolations, layerViolations, LOADERS, parseImports, RULES } from '../../scripts/check-layers.mjs';
 // @ts-expect-error 纯 JS 静态命令
 import { STATIC_CHECKS } from '../../scripts/ci-commands.mjs';
 import { civByEn, civs, coreCache, loadCore, loadTrees } from '../../src/data';
@@ -103,6 +103,42 @@ describe('Architecture layer boundaries, data families & core singleton', () => 
     expect(loaded).toBe(CORE);
     expect(coreCache).toBe(CORE);
     expect(buildCore(CORE.units, CORE.techs, CORE.buildings).units.length).toBe(CORE.units.length);
+  });
+
+  it('keeps home tool preview samples zero-dependency and isolates Home.tsx from tool engines and core payloads', () => {
+    const sampleFile = 'src/features/home/toolPreviewSamples.ts';
+    expect(parseImports(join(process.cwd(), sampleFile))).toEqual([]);
+
+    const previewFile = 'src/features/home/components/ToolCardPreview.tsx';
+    const previewImports = parseImports(join(process.cwd(), previewFile));
+    expect(previewImports.some((e: { to: string | null }) => e.to === 'src/shared/ui/art.tsx')).toBe(false);
+
+    // Traverse static AND dynamic imports starting from Home.tsx
+    const visited = new Set<string>();
+    const queue = ['src/features/home/components/Home.tsx'];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      if (visited.has(cur) || !existsSync(join(process.cwd(), cur)) || !/\.(ts|tsx|js|jsx|mjs)$/.test(cur)) continue;
+      visited.add(cur);
+      for (const edge of parseImports(join(process.cwd(), cur))) {
+        if (edge.to && !visited.has(edge.to)) queue.push(edge.to);
+      }
+    }
+    const reached = [...visited];
+    const forbidden = [
+      'src/data/core.ts',
+      'src/data/mapCatalog.ts',
+      'src/features/search/CommandPalette.tsx',
+      'src/features/duel/components/Duel.tsx',
+      'src/features/builds/BuildOrderList.tsx',
+      'src/features/formations/FormationsPage.tsx',
+      'src/features/production/Production.tsx',
+    ];
+    for (const target of forbidden) {
+      expect(reached, `Home.tsx must not reach ${target}`).not.toContain(target);
+    }
+    expect(reached.filter((p) => /^data\/(game|content)\/.*\.json$/.test(p))).toEqual([]);
+    expect(reached.filter((p) => /worker/i.test(p))).toEqual([]);
   });
 });
 

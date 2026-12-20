@@ -6,18 +6,39 @@ import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { DATA_SOURCES, REPO } from '../../../shared/utils/dataInfo';
 import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import { homeWikiStats } from '../heroStats';
+import { isToolPreviewKey } from '../toolPreviewSamples';
+import { ToolCardPreview } from './ToolCardPreview';
 import '../home.css';
 
 const HOT_TERMS = ['蒙古', '游侠', '双刃斧', '箭塔'] as const;
 
-type TaskCardCopy = { desc: string; mobileDesc?: string; gold?: boolean; icon?: IconName };
+type TaskCardCopy = { desc: string; descParts?: readonly [string, string]; mobileDesc?: string; gold?: boolean; icon?: IconName };
 
 const TASK_CARD_COPY: Record<string, TaskCardCopy> = {
-  sandbox: { desc: '选择文明和地图，推演开局步骤与经济曲线。', mobileDesc: '按文明和地图推演开局' },
-  duel: { desc: '配置对战双方，比较伤害并查看战斗回放。', mobileDesc: '配置双方，查看战斗回放', gold: true },
+  sandbox: {
+    desc: '选择文明和地图，推演开局步骤与经济曲线。',
+    descParts: ['选择文明和地图，', '推演开局步骤与经济曲线。'],
+    mobileDesc: '推演开局，查看经济曲线',
+  },
+  duel: {
+    desc: '配置对战双方，比较伤害并查看战斗回放。',
+    descParts: ['配置对战双方，', '比较伤害并查看战斗回放。'],
+    mobileDesc: '看交战回放，对比双方掉血',
+    gold: true,
+  },
   formations: { desc: '选择我方文明，查看配兵建议。', mobileDesc: '按我方文明查看配兵建议', gold: true },
-  production: { desc: '估算持续生产开销和训练总价。' },
+  production: { desc: '估算持续生产所需村民和费用。', mobileDesc: '估算持续生产所需村民和费用' },
 };
+
+function renderTaskDesc(copy: TaskCardCopy) {
+  if (!copy.descParts) return copy.desc;
+  return (
+    <>
+      <span className="home-task-desc-part">{copy.descParts[0]}</span>
+      <span className="home-task-desc-part">{copy.descParts[1]}</span>
+    </>
+  );
+}
 
 function taskCopy(key: string): TaskCardCopy {
   return TASK_CARD_COPY[key] ?? { desc: '' };
@@ -29,6 +50,7 @@ function wikiSection(key: string) {
 
 function HomeContent() {
   const isCompact = useMediaQuery('(max-width: 900px)', false);
+  const previewCompact = useMediaQuery('(max-width: 1099px)', false);
   const stats = homeWikiStats(__CATALOG_COUNTS__);
   const quickSections = isCompact ? HOME_QUICK_SECTIONS.filter((section) => !TOPBAR_DIRECT_KEY_SET.has(section.key)) : HOME_QUICK_SECTIONS;
   const desktopTaskSections = TOPBAR_DIRECT_SECTIONS.filter((section) => !HOME_QUICK_SECTIONS.some((quick) => quick.key === section.key));
@@ -95,6 +117,7 @@ function HomeContent() {
                   <span className="home-task-desc">{copy.mobileDesc ?? copy.desc}</span>
                 </span>
                 <Icon name="arrow-right" className="home-task-arrow" />
+                {isToolPreviewKey(section.key) && <ToolCardPreview toolKey={section.key} compact />}
               </Link>
             );
           })}
@@ -145,8 +168,9 @@ function HomeContent() {
                   </span>
                   <div className="home-task-copy">
                     <h2>{section.label}</h2>
-                    <p>{copy.desc}</p>
+                    <p>{renderTaskDesc(copy)}</p>
                   </div>
+                  {isToolPreviewKey(section.key) && <ToolCardPreview toolKey={section.key} compact={previewCompact} />}
                   <Icon name="arrow-right" className="home-task-arrow" />
                 </Link>
               );
@@ -163,8 +187,9 @@ function HomeContent() {
                 </span>
                 <span className="home-task-copy">
                   <span className="home-task-title">{section.label}</span>
-                  <span className="home-task-desc">{copy.desc}</span>
+                  <span className="home-task-desc">{isCompact ? (copy.mobileDesc ?? copy.desc) : copy.desc}</span>
                 </span>
+                {isToolPreviewKey(section.key) && <ToolCardPreview toolKey={section.key} compact={previewCompact} />}
                 <Icon name="arrow-right" className="home-task-arrow" />
               </Link>
             );

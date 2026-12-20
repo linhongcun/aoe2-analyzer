@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import type { Route } from '@playwright/test';
-import { expect, expectAxeClean, expectNoHorizontalOverflow, hashParams, nextFrames, openRoute, test, type Page } from './helpers/journey';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, hashParams, nextFrames, openRoute, test, type Page } from './helpers/journey';
 
 const monkName = (JSON.parse(readFileSync(new URL('../../data/game/units.json', import.meta.url), 'utf8')) as { id: number; zh: string }[]).find(
   (u) => u.id === 125,
@@ -338,4 +338,179 @@ test('390px global search direct map scroll-to-top, >2200ms focus retention, use
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expect(h1).toBeInViewport();
   await expect(backBtn).toBeInViewport();
+});
+
+test('home cold start loads zero tool chunks/JSON/Workers and keeps CLS <= 0.01 on 1280 and 390', async ({ browser }) => {
+  const forbidden = /(?:\/assets\/(?:core|CommandPalette|Duel|BuildOrderList|FormationsPage|Production|mapCatalog|.*worker.*)-[^/]+\.js|civ-formations\.json|units\.json)/i;
+  for (const vp of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ] as const) {
+    const ctx = await browser.newContext({ viewport: vp });
+    const page = await ctx.newPage();
+    const badReqs: string[] = [];
+    page.on('request', (req) => {
+      if (forbidden.test(req.url())) badReqs.push(req.url());
+    });
+    await page.addInitScript(() => {
+      let cls = 0;
+      const win = window as unknown as { __homeCls?: number };
+      win.__homeCls = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          const shift = entry as PerformanceEntry & { value: number; hadRecentInput: boolean };
+          if (!shift.hadRecentInput) cls += shift.value;
+        }
+        win.__homeCls = cls;
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    try {
+      await openRoute(page, '/', '#home [data-preview="production"]', { viewport: vp, waitFonts: true });
+      await page.waitForTimeout(400);
+      await page.evaluate(async () => {
+        await Promise.all(
+          Array.from(document.querySelectorAll('#home .home-preview img')).map((img) => {
+            const el = img as HTMLImageElement;
+            return el.complete ? Promise.resolve() : new Promise((resolve) => { el.onload = resolve; el.onerror = resolve; });
+          }),
+        );
+      });
+      await nextFrames(page, 3);
+      const cls = await page.evaluate(() => (window as unknown as { __homeCls?: number }).__homeCls ?? 0);
+      expect(badReqs, `${vp.width} forbidden cold-start requests`).toEqual([]);
+      expect(cls, `${vp.width} cold-start CLS`).toBeLessThanOrEqual(0.01);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
+test('home tool card previews keep fold geometry, #2227 order, single-line metrics, single-link hit/focus & 404 fallback', async ({ page, browser }) => {
+  const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+  const viewports = [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+    { width: 360, height: 800 },
+  ] as const;
+
+  for (const vp of viewports) {
+    await openRoute(page, '/', '#home [data-preview="production"]', { viewport: vp, waitFonts: true });
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+      await nextFrames(page, 2);
+      const label = `${theme}@${vp.width}`;
+      await expectNoHorizontalOverflow(page, label);
+
+      const cards = await page.locator('#home a[data-k="sandbox"], #home a[data-k="duel"], #home a[data-k="formations"], #home a[data-k="production"]').evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          const pv = el.querySelector('.home-preview')!;
+          return {
+            key: el.getAttribute('data-k')!,
+            href: el.getAttribute('href')!,
+            bottom: r.bottom,
+            ariaHidden: pv.getAttribute('aria-hidden'),
+            pointerEvents: getComputedStyle(pv).pointerEvents,
+            nestedInteractive: el.querySelectorAll('a, button, [tabindex]').length,
+          };
+        }),
+      );
+      expect(cards.map((c) => c.key).sort(), label).toEqual(['duel', 'formations', 'production', 'sandbox']);
+      for (const c of cards) {
+        expect([c.ariaHidden, c.pointerEvents, c.nestedInteractive, c.href], `${label} ${c.key}`).toEqual(['true', 'none', 0, `#/${c.key}`]);
+      }
+
+      if (vp.width === 1280) {
+        for (const c of cards) expect(c.bottom, `${label} ${c.key} above fold`).toBeLessThanOrEqual(900);
+        expect(await page.locator('#home .home-wiki-card').evaluate((el) => el.getBoundingClientRect().bottom), label).toBeLessThanOrEqual(900);
+      } else {
+        const order = await page.locator('#home .home-mobile-task, #home .home-wiki-card, #home .home-quick-card, #home [data-testid="home-catalog"]').evaluateAll((els) =>
+          els.map((el) => el.getAttribute('data-k') ?? el.getAttribute('data-testid') ?? 'wiki'),
+        );
+        expect(order, label).toEqual(['sandbox', 'duel', 'formations', 'wiki', 'production', 'home-catalog']);
+      }
+
+      const wrappedMetrics = await page.locator('#home .home-preview .num.nw').evaluateAll((els) =>
+        els
+          .filter((el) => {
+            const st = getComputedStyle(el);
+            return st.display !== 'none' && st.visibility !== 'hidden' && el.getBoundingClientRect().width > 0;
+          })
+          .filter((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+            const lines = new Set(rects.map((r) => Math.round((r.top + r.bottom) / 2 / 6)));
+            return lines.size > 1;
+          })
+          .map((el) => el.textContent?.trim()),
+      );
+      expect(wrappedMetrics, `${label} wrapped preview metrics`).toEqual([]);
+
+      if (vp.width === 360) {
+        await expect(page.locator('#home .home-pv-arrival-extra')).toBeHidden();
+        await expect(page.locator('#home .home-pv-hp').first()).toBeHidden();
+        await expect(page.locator('#home .home-pv-arrival')).toBeVisible();
+      } else if (vp.width === 390) {
+        await expect(page.locator('#home .home-pv-arrival-extra')).toBeVisible();
+        await expect(page.locator('#home .home-pv-hp').first()).toBeVisible();
+      }
+      if (vp.width === 1280) {
+        await expectAxeClean(page, { include: '#home .home-bento-wrap', tags: axeTags, label: `${label} bento axe` });
+      }
+    }
+  }
+
+  await openRoute(page, '/', '#home [data-preview="sandbox"]', { viewport: { width: 1280, height: 900 } });
+  const duelCard = page.locator('#home a[data-k="duel"]');
+  await duelCard.focus();
+  await expect(duelCard).toBeFocused();
+  const focusOutline = await duelCard.evaluate((el) => ({ style: getComputedStyle(el).outlineStyle, width: getComputedStyle(el).outlineWidth }));
+  expect(focusOutline.style).not.toBe('none');
+  expect(parseFloat(focusOutline.width)).toBeGreaterThanOrEqual(2);
+
+  for (const [key, area, expectedPath] of [
+    ['sandbox', 'preview', '#/sandbox'],
+    ['formations', 'title', '#/formations'],
+    ['production', 'whitespace', '#/production'],
+    ['duel', 'preview', '#/duel'],
+  ] as const) {
+    await openRoute(page, '/', `#home a[data-k="${key}"]`, { viewport: { width: 1280, height: 900 } });
+    const card = page.locator(`#home a[data-k="${key}"]`);
+    if (area === 'preview') {
+      const box = await card.locator('.home-preview').boundingBox();
+      await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    } else if (area === 'title') {
+      await card.locator('h2, .home-task-title').first().click();
+    } else {
+      const box = await card.boundingBox();
+      await page.mouse.click(box!.x + 8, box!.y + 8);
+    }
+    await expect.poll(() => new URL(page.url()).hash).toMatch(key === 'duel' ? /^#\/duel(\?.*)?$/ : new RegExp(`^${expectedPath}$`));
+  }
+
+  await openRoute(page, '/sandbox', '#builds', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('#builds')).toContainText('生成开局方案');
+  await openRoute(page, '/formations', 'main', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('main')).toContainText('先选一个文明');
+  await openRoute(page, '/production', 'main', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('main')).toContainText('持续生产');
+
+  const fbCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const fbPage = await fbCtx.newPage();
+  const pageErrors: string[] = [];
+  fbPage.on('pageerror', (err) => pageErrors.push(err.message));
+  await fbPage.route(/\/img\/(units|buildings|stats)\/[^/]+\.webp/, (route) => route.fulfill({ status: 404, body: '' }));
+  try {
+    await openRoute(fbPage, '/', '#home [data-preview="production"]', { viewport: { width: 1280, height: 900 } });
+    await applyTheme(fbPage, 'dark');
+    await expect(fbPage.locator('#home .home-preview .home-pv-fb')).toHaveCount(10);
+    await expect(fbPage.locator('#home .home-preview img')).toHaveCount(0);
+    expect(await fbPage.locator('#home .home-preview .home-pv-fb').allTextContents()).toEqual(['民', '房', '游', '戟', '游', '矛', '食', '木', '金', '石']);
+    expect(await fbPage.locator('#home a[data-k="production"]').evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(900);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await fbCtx.close();
+  }
 });
