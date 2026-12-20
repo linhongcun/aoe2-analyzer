@@ -16,6 +16,88 @@ export interface CivSwitchNotice {
   readonly text: string;
 }
 
+export interface FirstPickEligibilityInput {
+  readonly hasUnit: boolean;
+  readonly hasPeerTable: boolean;
+  readonly isSingleCiv: boolean;
+  readonly invalidCombatProjection: boolean;
+  readonly workspace: boolean;
+  readonly effectiveCiv: string | null;
+  readonly cannotTrain: boolean;
+  readonly hasUnknownCivInput: boolean;
+  readonly hasEncodedRoute: boolean;
+  readonly needsCanonicalReplace: boolean;
+  readonly search: string;
+}
+
+export interface PendingFirstPick {
+  readonly unitId: number;
+  readonly civ: string;
+  readonly pathname: string;
+  readonly search: string;
+  readonly locKey: string;
+}
+
+export function isBareFirstPickEligible(input: FirstPickEligibilityInput): boolean {
+  if (
+    !input.hasUnit ||
+    !input.hasPeerTable ||
+    input.isSingleCiv ||
+    input.invalidCombatProjection ||
+    input.workspace ||
+    input.effectiveCiv !== null ||
+    input.cannotTrain ||
+    input.hasUnknownCivInput ||
+    input.hasEncodedRoute ||
+    input.needsCanonicalReplace
+  ) {
+    return false;
+  }
+  const params = asSearchParams(input.search);
+  return !params.has('civ') && !params.has('preset');
+}
+
+export function isPendingFirstPickValid(
+  pending: PendingFirstPick | null,
+  current: { readonly unitId: number; readonly pathname: string; readonly search: string; readonly locKey: string },
+): pending is PendingFirstPick {
+  return Boolean(
+    pending &&
+    pending.unitId === current.unitId &&
+    pending.pathname === current.pathname &&
+    pending.search === current.search &&
+    pending.locKey === current.locKey,
+  );
+}
+
+export type ModeSelectAction =
+  | { readonly kind: 'noop' }
+  | { readonly kind: 'base'; readonly civ: string | null }
+  | { readonly kind: 'need-civ' }
+  | { readonly kind: 'civ-bonus'; readonly civ: string }
+  | { readonly kind: 'full-pending'; readonly civ: string }
+  | { readonly kind: 'full-now'; readonly civ: string };
+
+export function decideUnitCoreModeSelect(input: {
+  readonly target: 'base' | 'civ-bonus' | 'full-tech';
+  readonly effectiveCiv: string | null;
+  readonly pendingFirstPickCiv: string | null;
+  readonly isSingleCiv: boolean;
+  readonly ownerSingleCiv: string | null;
+  readonly cannotTrain: boolean;
+  readonly invalidCombatProjection: boolean;
+  readonly treesReady: boolean;
+}): ModeSelectAction {
+  if (input.invalidCombatProjection && input.target !== 'base') return { kind: 'noop' };
+  const targetCiv = input.effectiveCiv ?? input.pendingFirstPickCiv;
+  if (input.target === 'base') return { kind: 'base', civ: targetCiv };
+  if (input.cannotTrain) return { kind: 'noop' };
+  const anchorCiv = targetCiv ?? (input.isSingleCiv ? input.ownerSingleCiv : null);
+  if (!anchorCiv) return { kind: 'need-civ' };
+  if (input.target === 'civ-bonus') return { kind: 'civ-bonus', civ: anchorCiv };
+  return input.treesReady ? { kind: 'full-now', civ: anchorCiv } : { kind: 'full-pending', civ: anchorCiv };
+}
+
 function strippedParams(search: string): URLSearchParams {
   const params = asSearchParams(search);
   params.delete('civ');

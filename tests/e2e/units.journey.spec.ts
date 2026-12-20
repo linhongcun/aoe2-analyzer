@@ -503,17 +503,17 @@ test('unit peer grid representative states reserve scale slots without changing 
   expect(badSuffix, '巨投后缀不缩字、不截断').toEqual([]);
   expect((await page.locator('[data-stat="atk"] .ud-peer-tag.is-dmg').boundingBox())!.height).toBeLessThanOrEqual(20);
   await openAligned('/unit/422');
-  await expect(page.locator('[data-stat="ma"]')).toContainText('−2');
-  await expect(page.locator('[data-stat="ma"]')).toContainText('含负值，仅看原值与点差');
-  await expect(page.locator('[data-stat="ma"]')).not.toContainText('%');
+  const ma422 = page.locator('[data-stat="ma"]');
+  await expect(ma422).toContainText(/−2[\s\S]*含负值，不算比例/);
+  await expect(ma422).not.toContainText(/%|点差/);
   await expect(page.locator('[data-stat="rng"] .ud-peer-state-note')).toContainText('全零 · 不算比例');
-  for (const key of ['ma', 'rng'] as const) {
-    await expect(page.locator(`[data-stat="${key}"] .ud-peer-bar-track`)).toHaveCount(0);
-    await expect(page.locator(`[data-stat="${key}"] .ud-peer-bar-slot`)).toHaveCount(1);
-  }
+  for (const key of ['ma', 'rng'] as const) { await expect(page.locator(`[data-stat="${key}"] .ud-peer-bar-track`)).toHaveCount(0); await expect(page.locator(`[data-stat="${key}"] .ud-peer-bar-slot`)).toHaveCount(1); }
+  await openAligned('/unit/422/Armenians/4/?preset=full');
+  await expect(ma422).toContainText(/点差 −1\.28[\s\S]*含负值，仅看原值与点差/);
+  await expect(ma422).not.toContainText('%');
   await openAligned('/unit/125');
   for (const key of ['dps', 'atk'] as const) {
-    await expect(page.locator(`[data-stat="${key}"] .ud-peer-state-note`)).toHaveText('有效单位不足 3 个');
+    await expect(page.locator(`[data-stat="${key}"] .ud-peer-state-note`)).toContainText(/有效单位[\s\S]*不足 3 个，不作比较/);
     await expect(page.locator(`[data-stat="${key}"] .ud-peer-bar-track`)).toHaveCount(0);
   }
   await openAligned('/unit/527');

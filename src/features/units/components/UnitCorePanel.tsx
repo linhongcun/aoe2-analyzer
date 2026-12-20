@@ -1,5 +1,5 @@
 /** 单位详情首屏「实时战力画像」主工作卡：口径预设、武器与对比类型切换、同类雷达、8 格数值、攻击节奏与样本弹层。 */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatAttackDelaySeconds } from '../../../domain/attackDelayFormat';
 import { DPS_UNAVAILABLE_REASON } from '../../../domain/duel';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
@@ -66,7 +66,6 @@ export function UnitCorePanel({
 
   const [modalState, setModalState] = useState<{ unitId: number; modal: PeerSampleModalState } | null>(null);
   const modalTriggerRef = useRef<HTMLElement | null>(null);
-  const modal = modalState?.unitId === u.id ? modalState.modal : null;
 
   const openModal = useCallback((next: PeerSampleModalState, trigger: HTMLElement | null) => {
     modalTriggerRef.current = trigger;
@@ -81,6 +80,14 @@ export function UnitCorePanel({
   }, []);
 
   const referenceState = !peerComparison ? 'no-table' : treesError ? 'error' : !treesReady ? 'loading' : 'ready';
+  if (modalState && (modalState.unitId !== u.id || referenceState !== 'ready')) {
+    setModalState(null);
+  }
+  const modal = modalState && modalState.unitId === u.id && referenceState === 'ready' ? modalState.modal : null;
+
+  useEffect(() => {
+    if (!modal) modalTriggerRef.current = null;
+  }, [modal]);
   const modePillText = waitingTrees ? '待恢复'
     : effectiveMode === 'custom' ? <>自选科技 · 已选 <span className="num nw">{selectedCount} 项</span></>
     : effectiveMode === 'full-tech' ? <>帝王满科技 · <span className="num nw">{preview?.sources.appliedTechs.length ?? fullTechIds.length} 项</span></>
@@ -162,7 +169,7 @@ export function UnitCorePanel({
             <UnitPeerRadarSvg view={portraitView} referenceState={referenceState} onOpenOverview={(trigger) => openModal({ kind: 'overview' }, trigger)} />
           )}
           <UnitPeerStatGrid
-            u={u} preview={preview} cells={portraitView.cells}
+            u={u} preview={preview} view={portraitView} referenceState={referenceState}
             onInspectAxis={(axisKey: PeerStatAxisKey, trigger) => openModal({ kind: 'axis', axisKey }, trigger)}
           />
         </div>
@@ -206,7 +213,7 @@ export function UnitCorePanel({
       {preview && (
         <UnitCoreFooter preview={preview} multiCiv={!isSingleCiv} onOpenSim={() => openSimWithPreset(preview.civ, preview.activeAge, preview.simTechIds)} />
       )}
-      <UnitPeerSampleModal modal={modal} reference={peerReference} cells={portraitView?.cells ?? []} onClose={closeModal} />
+      <UnitPeerSampleModal modal={modal} reference={peerReference} view={portraitView} onClose={closeModal} />
     </div>
   );
 }

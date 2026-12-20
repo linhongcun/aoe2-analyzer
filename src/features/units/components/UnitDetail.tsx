@@ -102,6 +102,7 @@ export default function UnitDetail() {
   const coreState = useUnitCoreState({
     pathname: loc.pathname,
     search: loc.search,
+    locKey: loc.key,
     workspace,
     u,
     owner,
@@ -207,6 +208,8 @@ export default function UnitDetail() {
   };
 
   const setCiv = (en: string) => {
+    if (coreState.tryHandleFirstCivPick(en)) return;
+    coreState.disarmFirstPick();
     const next = buildCivSwitchTarget(loc, simCtx, u, owner, en, core.techById, coreState.effectiveMode);
     coreState.clearLocalStatus();
     setCivSwitchNotice(next.notice);
@@ -288,7 +291,7 @@ export default function UnitDetail() {
         chapterNav={
           <UnitChapterCivBar
             items={chapterItems} routeKey={`${u.id}:${workspace ? 'sim' : 'ov'}`} u={u} owner={owner}
-            selectedCivEn={explicitUrlCivEn} invalidCiv={coreState.invalidCiv} cannotTrain={coreState.cannotTrain}
+            selectedCivEn={explicitUrlCivEn || coreState.pendingFirstPickCiv || ''} invalidCiv={coreState.invalidCiv} cannotTrain={coreState.cannotTrain}
             onChangeCiv={setCiv} onCloseCiv={settleUnitCivGuide}
           />
         }
