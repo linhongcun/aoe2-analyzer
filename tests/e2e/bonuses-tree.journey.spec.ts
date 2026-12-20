@@ -5,24 +5,10 @@
  */
 import civs from '../../data/game/civs.json' with { type: 'json' };
 import {
-  applyTheme,
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectResponsiveClean,
-  expectUnobscured44Targets,
-  nextFrames,
-  openRoute,
-  pickCiv,
-  test,
-  withIsolatedPage,
-  type Locator,
-  type Page,
+  applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectResponsiveClean, expectUnobscured44Targets, nextFrames, openRoute, pickCiv, test, withIsolatedPage, type Locator, type Page,
 } from './helpers/journey';
-
 import { runBonusEffectFirstDensityAudit, runBonusFilterAndReturnAudit } from './helpers/bonusCatalogRows';
 import { expectTreeNodeTouchRoundTrip, openTechTreeScenario, pickTreeCiv, readTreeGeometry, settleTreeGeometry } from './helpers/tree';
-
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 test('tech tree compressed first screen across widths, inputs, themes and entries', async ({ browser }) => {
@@ -46,18 +32,13 @@ test('tech tree compressed first screen across widths, inputs, themes and entrie
         expect(m.castleExposed, `${label} castle`).toBeGreaterThanOrEqual(112);
         expect(m.imperialExposed, `${label} imperial`).toBeGreaterThanOrEqual(item.minImperial);
         expect(m.completeKeys.length, `${label} nodes`).toBeGreaterThanOrEqual(item.minNodes);
-        expect(m.completeLabels.slice(0, 8).join('|'), `${label} first nodes`).toBe(
-          '民兵，单位|武士，单位|长矛兵，单位|纵火，科技|长剑士，单位|长枪兵，单位|软甲，科技|护卫，科技',
-        );
+        expect(m.completeLabels.slice(0, 8).join('|'), `${label} first nodes`).toBe('民兵，单位|武士，单位|长矛兵，单位|纵火，科技|长剑士，单位|长枪兵，单位|软甲，科技|护卫，科技');
         expect(m.fullBands, `${label} age rows`).toEqual(item.desktop ? ['0', '1', '2', '3'] : expect.arrayContaining(['2']));
         expect(m.scrollWidth, `${label} overflow`).toBeLessThanOrEqual(item.width);
         expect(m.legendDirectCount, `${label} legend`).toBe(6);
         if (item.input === 'touch') expect(m.hint, `${label} touch hint`).toBe('轻点图标预览，左右滑动浏览科技树。');
         else expect(m.hint, `${label} mouse hint`).toContain('点左右按钮浏览全部 14 列建筑科技树');
-        await expectUnobscured44Targets(
-          page.locator('#civ-tt-civ, #civ-tt-cmp, .civ-tt-tools .tjump-btn, .civ-tt-tools .tsum-toggle, .civ-tt-scroll-btn'),
-          `${label} 44px controls`,
-        );
+        await expectUnobscured44Targets(page.locator('#civ-tt-civ, #civ-tt-cmp, .civ-tt-tools .tjump-btn, .civ-tt-tools .tsum-toggle, .civ-tt-scroll-btn'), `${label} 44px controls`);
       },
       { width: item.width, height: item.desktop ? 900 : 844 },
       { isMobile: item.input === 'touch', hasTouch: item.input === 'touch' },
@@ -111,10 +92,7 @@ test('tech tree 360 dark touch directly picks long-name compare civs and cancel 
 
 test('tech tree touch preview close and detail back restore militia and knight geometry within 1px', async ({ browser }) => {
   test.setTimeout(120_000);
-  for (const item of [
-    { width: 390, theme: 'light' },
-    { width: 360, theme: 'dark' },
-  ] as const) {
+  for (const item of [{ width: 390, theme: 'light' }, { width: 360, theme: 'dark' }] as const) {
     await withIsolatedPage(
       browser,
       async (page) => {
@@ -134,15 +112,12 @@ test('tech tree touch preview close and detail back restore militia and knight g
 });
 
 test('tech tree keyboard jump, Esc cancel without scrolling & Japanese unavailable summary copy', async ({ page }) => {
-  await openRoute(page, '/civ/Franks#techtree', '.tree-pane[data-tree-civ="Franks"] .tree .tcell', {
-    viewport: { width: 1280, height: 900 },
-  });
+  await openRoute(page, '/civ/Franks#techtree', '.tree-pane[data-tree-civ="Franks"] .tree .tcell', { viewport: { width: 1280, height: 900 } });
   const root = page.locator('.tree-pane[data-tree-civ="Franks"]');
   const scroller = root.locator('.tscroll');
   await scroller.evaluate((el) => {
     el.scrollLeft = 240;
   });
-
   const jumpBtn = root.getByRole('button', { name: /跳到建筑/ });
   await jumpBtn.focus();
   await page.keyboard.press('ArrowDown');
@@ -150,13 +125,11 @@ test('tech tree keyboard jump, Esc cancel without scrolling & Japanese unavailab
   await page.keyboard.press('Escape');
   await expect(jumpBtn).toBeFocused();
   expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(240);
-
   const urlBefore = page.url();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeLessThanOrEqual(4);
   expect(page.url()).toBe(urlBefore);
-
   // Japanese unavailable summary lists 9 groups / 16 items & copies checklist
   await page.evaluate(() => {
     const calls: string[] = [];
@@ -184,14 +157,12 @@ test('bonuses encyclopedia: 56 civs / 281 entries, English search, team filter, 
   await expect(page.locator('#bonuses h1')).toHaveText('文明加成');
   await expect(page.locator('#blist > section')).toHaveCount(civs.length);
   await expect(page.locator('#blist li')).toHaveCount(281);
-
   // English search finds Stone Miners without leaking English text in list rows
   await page.locator('#bq').fill('Stone Miners');
   await expect(page.locator('#blist li')).toHaveCount(2);
   await expect(page.locator('#blist')).not.toContainText('Stone Miners');
   await page.locator('#blist li a').first().click();
-  await expect(page.locator('#bonus h1 small')).toContainText(/Stone Miners/i);
-
+  await expect(page.locator('#bonus .bon-hero-en')).toContainText(/Stone Miners/i);
   // Team + text-only filter & empty reset
   await openRoute(page, '/bonuses', '#bonuses h1');
   await page.locator('#bq').fill('');
@@ -202,12 +173,10 @@ test('bonuses encyclopedia: 56 civs / 281 entries, English search, team filter, 
   await expect(page.locator('#blist[role="status"]')).toContainText('没有符合条件的加成。');
   await page.getByRole('button', { name: '清除筛选' }).click();
   await expect(page.locator('#blist li')).toHaveCount(281);
-
   // Jump to civ preserves search query
   await page.locator('#bq').fill('a');
   await pickCiv(page, '#bon-jump', 'Franks', { assertValue: false });
   await expect(page.locator('#bq')).toHaveValue('a');
-
   // Civ detail bonus modal focus & Esc return
   await openRoute(page, '/civ/Britons', '[data-bonus-id="Britons-0"]');
   const trigger = page.locator('[data-bonus-id="Britons-0"]').getByRole('button', { name: /作用与依据/ });
@@ -217,28 +186,86 @@ test('bonuses encyclopedia: 56 civs / 281 entries, English search, team filter, 
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await expect(trigger).toBeFocused();
-
   // Bonus coverage details (Romans eco, Franks team, Spanish builder) + responsive Axe
   await openRoute(page, '/civ/Romans/bonus/0', '#bonus h1');
   await expect(page.locator('#bonus')).toContainText(/采集|真实成本|等采集时间/);
   await openRoute(page, '/civ/Franks/bonus/team', '#bonus h1');
-  await expect(page.locator('#bonus')).toContainText('团队加成 · 1v1 本方常驻');
-
+  await expect(page.locator('#bonus .bon-meta')).toContainText('1v1 本方常驻');
   await expectResponsiveClean(page, { scope: '#bonus', widths: [360, 1280], themes: ['light', 'dark'], label: 'bonus-detail' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#bonus', tags: AXE_TAGS, label: 'bonus-detail axe' });
   await expectNoHorizontalOverflow(page);
 });
 
-/* #2446：长列表中段主动筛选后的滚位归位（双端锚点、IME 防抖、豁免白名单） */
+test('bonus detail simplified hero covers four examples across widths and themes', async ({ page }) => {
+  test.setTimeout(90_000);
+  const cases = [
+    { p: '/civ/Franks/bonus/1', w: 390, t: 'light', c: '法兰克 · 文明加成 2', zh: '磨坊科技免费', en: 'Mill technologies free', meta: ['经济 · 科技 · 费用'], s: '已计入' },
+    { p: '/civ/Franks/bonus/0', w: 390, t: 'dark', c: '法兰克 · 文明加成 1', zh: '采果工的工作速度 +15%', en: 'Foragers work +15% faster', meta: ['经济'], s: '仅文本' },
+    { p: '/civ/Persians/bonus/1', w: 1280, t: 'light', c: '波斯 · 文明加成 2', zh: '城镇中心和码头的生命值 +100%，在黑暗/封建/城堡/帝王时代的工作速度 +5/10/15/20%', en: 'Town Centers and Docks +100% HP and work +5/10/15/20% faster in Dark/Feudal/Castle/Imperial Age', meta: ['经济 · 军事 · 建筑 · 海军', '黑暗/封建/城堡/帝王时代', '数值来自游戏数据'], s: '已计入' },
+    { p: '/civ/Persians/bonus/1', w: 360, t: 'dark', c: '波斯 · 文明加成 2', zh: '城镇中心和码头的生命值 +100%，在黑暗/封建/城堡/帝王时代的工作速度 +5/10/15/20%', en: 'Town Centers and Docks +100% HP and work +5/10/15/20% faster in Dark/Feudal/Castle/Imperial Age', meta: ['经济 · 军事 · 建筑 · 海军', '黑暗/封建/城堡/帝王时代', '数值来自游戏数据'], s: '已计入' },
+    { p: '/civ/Aztecs/bonus/team', w: 390, t: 'light', c: '阿兹特克 · 团队加成', zh: '圣物产生的黄金 +33%', en: 'Relics generate +33% gold', meta: ['经济 · 僧侣', '1v1 本方常驻'], s: '部分计入' },
+    { p: '/civ/Aztecs/bonus/team', w: 1280, t: 'dark', c: '阿兹特克 · 团队加成', zh: '圣物产生的黄金 +33%', en: 'Relics generate +33% gold', meta: ['经济 · 僧侣', '1v1 本方常驻'], s: '部分计入' },
+  ] as const;
+  for (const x of cases) {
+    const label = `${x.p} ${x.w} ${x.t}`; await openRoute(page, x.p, '#bonus h1', { viewport: { width: x.w, height: x.w > 760 ? 900 : 844 }, theme: x.t });
+    await expect(page.locator('.bon-hero .dh-kicker'), `${label} eyebrow`).toHaveCount(0); await expect(page.locator('.bon-hero .tag'), `${label} identity pill`).toHaveCount(0); await expect(page.locator('.bon-hero .dh-hero-top'), `${label} breadcrumb`).toContainText(x.c);
+    await expect(page.locator('#bonus h1'), `${label} chinese title`).toHaveText(x.zh); await expect(page.locator('.bon-hero-en'), `${label} english original`).toHaveText(x.en); await expect(page.locator('.bon-hero-en')).toHaveAttribute('lang', 'en');
+    for (const m of x.meta) await expect(page.locator('.bon-meta'), `${label} meta`).toContainText(m);
+    await expect(page.locator('.bon-status'), `${label} status`).toHaveText(`本站工具 · ${x.s}`); await expectNoHorizontalOverflow(page, `${label} overflow`); await expectNoWrappedNums(page, '#bonus .bon-hero', `${label} wrapped nums`);
+    const g = await page.evaluate(() => {
+      const rect = (selector: string) => { const r = document.querySelector(selector)!.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; };
+      return { icon: rect('.bon-hero-ic'), h1: rect('#bonus h1'), copy: rect('.bon-copy'), copyButton: rect('.bon-copy .detail-copy-button'), status: rect('.bon-status'), main: rect('.dmain') };
+    });
+    expect(g.copyButton.height, `${label} copy touch height`).toBeGreaterThanOrEqual(44);
+    if (x.w <= 760) { expect(g.icon.bottom, `${label} mobile icon row`).toBeLessThanOrEqual(g.h1.y + 1); expect(Math.abs(g.copy.width - g.status.width), `${label} mobile copy width`).toBeLessThanOrEqual(1); }
+    else { expect(g.copy.width, `${label} desktop action column`).toBeLessThanOrEqual(300); expect(Math.abs(g.copy.right - g.status.right), `${label} desktop copy alignment`).toBeLessThanOrEqual(1); }
+    expect(g.main.y - g.status.bottom, `${label} status adjacent to coverage`).toBeGreaterThanOrEqual(15); expect(g.main.y - g.status.bottom, `${label} status coverage gap`).toBeLessThanOrEqual(30);
+  }
+});
 
+test('bonus detail copy grant, denial fallback, keyboard focus, quick switching and cold routes', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']); await openRoute(page, '/civ/Franks/bonus/1', '#bonus h1', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const copyButton = page.locator('.bon-copy .detail-copy-button');
+  for (let i = 0; i < 60; i += 1) { if (await copyButton.evaluate((el) => el === document.activeElement)) break; await page.keyboard.press('Tab'); }
+  await expect(copyButton).toBeFocused(); expect(await copyButton.evaluate((el) => { const cs = getComputedStyle(el); return [cs.outlineWidth, cs.outlineStyle, cs.outlineOffset]; })).toEqual(['3px', 'solid', '2px']);
+  await page.keyboard.press('Enter'); await expect(copyButton).toHaveText(/链接已复制/);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/civ\/Franks\/bonus\/1\/$/); await expect(page.locator('.detail-copy-fallback')).toHaveCount(0);
+  const asideLinks = page.locator('.bon-aside .bside li a');
+  await asideLinks.nth(0).click(); await asideLinks.nth(1).click();
+  await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/1$/); await expect(copyButton).toHaveText(/复制链接/);
+  await asideLinks.nth(0).click(); await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/0$/); await expect(page.locator('#bonus h1')).toHaveText('采果工的工作速度 +15%');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) } }));
+  await copyButton.click(); const input = page.locator('.detail-copy-fallback input');
+  await expect(page.locator('.detail-copy-fallback')).toContainText('请复制页面链接'); await expect(input).toBeFocused();
+  const manual = await input.evaluate((el) => ({ value: el.value, start: el.selectionStart, end: el.selectionEnd }));
+  expect(manual.value).toMatch(/\/civ\/Franks\/bonus\/0\/$/); expect([manual.start, manual.end]).toEqual([0, manual.value.length]);
+  const boxes = await page.evaluate(() => ({ fallback: document.querySelector('.detail-copy-fallback')!.getBoundingClientRect(), status: document.querySelector('.bon-status')!.getBoundingClientRect() }));
+  expect(boxes.fallback.bottom).toBeLessThanOrEqual(boxes.status.top + 1);
+  await asideLinks.nth(1).click(); await expect(page.locator('.detail-copy-fallback')).toHaveCount(0); await expect(copyButton).toHaveText(/复制链接/);
+  await openRoute(page, '/civ/franks/bonus/1', '#bonus h1', { viewport: { width: 390, height: 844 }, theme: 'dark' }); await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/1$/); await page.reload();
+  await expect(page.locator('#bonus h1')).toHaveText('磨坊科技免费'); await expect(page.locator('.bon-status')).toHaveText('本站工具 · 已计入');
+});
+
+test('bonus detail evidence failure retry restores only the current item', async ({ browser }) => {
+  await withIsolatedPage(browser, async (page) => {
+    let unblock!: () => void; const gate = new Promise<void>((resolve) => { unblock = resolve; });
+    await page.route(/\/assets\/BonusBody-[^/]+\.js/, (route) => void gate.then(() => route.abort())); await openRoute(page, '/civ/Franks/bonus/1', '#bonus h1', { viewport: { width: 390, height: 844 }, theme: 'light' });
+    await expect(page.locator('.bon-status')).toHaveText('本站工具 · 读取中…'); unblock(); await expect(page.locator('.bon-status')).toHaveText('本站工具 · 计入状态暂不可用'); await expect(page.locator('.dmain')).toContainText('这条加成的明细读取失败。'); await expect(page.locator('.dmain')).toContainText('上方中英文原文仍可阅读，也可以重试加载作用对象、数值示例与逐工具计入情况。');
+    await page.locator('.bon-aside .bside li a').nth(0).click(); await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/0$/); await expect(page.locator('#bonus h1')).toHaveText('采果工的工作速度 +15%');
+    await expect(page.locator('.bon-status')).toHaveText('本站工具 · 计入状态暂不可用');
+    await page.unroute(/\/assets\/BonusBody-[^/]+\.js/); await page.getByRole('button', { name: '重试读取明细' }).click();
+    await expect(page.locator('.bon-status')).toHaveText('本站工具 · 仅文本'); await expect(page.locator('.dmain')).toContainText('这条加成在游戏内生效，本站计算工具目前未计入。'); await expect(page.locator('.dmain')).not.toContainText('开局方案已包含这项加成');
+  }, { width: 390, height: 844 }, { ignoreConsole: /dynamically imported module|Failed to fetch|Failed to load resource|ChunkLoadError|preload/i });
+});
+
+/* #2446：长列表中段主动筛选后的滚位归位（双端锚点、IME 防抖、豁免白名单） */
 interface BonusAnchorMetrics {
   stickyBottom: number;
   anchorTop: number;
   h1Bottom: number;
   scrollY: number;
 }
-
 function bonusAnchorMetrics(page: Page, mobile: boolean): Promise<BonusAnchorMetrics> {
   return page.evaluate((isNarrow) => {
     const root = document.getElementById('bonuses')!;
@@ -253,7 +280,6 @@ function bonusAnchorMetrics(page: Page, mobile: boolean): Promise<BonusAnchorMet
     };
   }, mobile);
 }
-
 async function expectBonusAnchor(page: Page, mobile: boolean): Promise<BonusAnchorMetrics> {
   await expect
     .poll(async () => {
@@ -263,10 +289,8 @@ async function expectBonusAnchor(page: Page, mobile: boolean): Promise<BonusAnch
     .toBeLessThanOrEqual(3);
   return bonusAnchorMetrics(page, mobile);
 }
-
 const scrollBonusesMid = (page: Page) => page.evaluate(() => window.scrollTo({ top: 9500, behavior: 'auto' }));
 const firstBonusGroup = (page: Page) => page.locator('#blist > section').first();
-
 async function instrumentBonusScrollTo(page: Page): Promise<void> {
   await page.evaluate(() => {
     const w = window as unknown as { __bonusScrollCalls?: number; __bonusScrollWrapped?: boolean };
@@ -281,9 +305,7 @@ async function instrumentBonusScrollTo(page: Page): Promise<void> {
     w.__bonusScrollCalls = 0;
   });
 }
-
 const bonusScrollCalls = (page: Page) => page.evaluate(() => (window as unknown as { __bonusScrollCalls?: number }).__bonusScrollCalls ?? 0);
-
 async function expectBoxFullyVisible(locator: Locator, viewportHeight: number, safeTop: number): Promise<void> {
   const box = await locator.boundingBox();
   expect(box).not.toBeNull();
@@ -304,7 +326,6 @@ test('bonuses mid-list search anchors results below sticky bar on 390 light & 36
   await expect(firstBonusGroup(page).locator('.bg-row').first()).toContainText('采果工');
   await expect(bq).toBeFocused();
   expect(await bq.evaluate((el) => (el as HTMLInputElement).selectionStart)).toBe(3);
-
   // 360 深色：清空后再中段搜索同词
   await applyTheme(page, 'dark');
   await page.setViewportSize({ width: 360, height: 800 });
@@ -329,7 +350,6 @@ test('bonuses mid-list multi-group search and clear-to-empty never bounce back',
   await expectBonusAnchor(page, true);
   await expect(firstBonusGroup(page).locator('.bg-head h2')).toHaveText('孟加拉');
   await expect(firstBonusGroup(page).locator('.bg-row').first()).toBeVisible();
-
   // 单文明态退格删空：恢复 281 条并稳稳归位首组，不弹回 9500
   await bq.fill('法兰克');
   await expect(page.locator('#bcnt')).toContainText('5 / 281');
@@ -358,7 +378,6 @@ test('bonuses empty state anchors count+empty card and clear filters refocuses s
   expect(box).not.toBeNull();
   expect(box!.y).toBeGreaterThanOrEqual(m.stickyBottom - 1);
   expect(box!.y + box!.height).toBeLessThanOrEqual(844);
-
   await empty.getByRole('button', { name: '清除筛选' }).click();
   await expect(page.locator('#blist li')).toHaveCount(281);
   // 锚点已在吸顶区下方可见范围时就地保留；首组「亚美尼亚」完整露出
@@ -376,7 +395,6 @@ test('bonuses IME composition guard, Enter flush and desktop chip anchoring', as
   const bq = page.locator('#bq');
   await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 844 }, theme: 'light' });
   await scrollBonusesMid(page);
-
   // IME 组词：compositionstart 期间不重排不归位，compositionend 单次归位
   await bq.dispatchEvent('compositionstart');
   await bq.fill('法兰克');
@@ -387,13 +405,11 @@ test('bonuses IME composition guard, Enter flush and desktop chip anchoring', as
   await expect(page.locator('#bcnt')).toContainText('5 / 281');
   await expectBonusAnchor(page, true);
   await expect(bq).toBeFocused();
-
   // Enter 立即提交未防抖草稿
   await bq.fill('骑');
   await bq.press('Enter');
   await expect(page.locator('#bcnt')).toContainText('34 / 281');
   await expectBonusAnchor(page, true);
-
   // 桌面 1280：中段切芯片归位到 #blist，锚点已可见时不再拉扯
   await bq.fill('');
   await expect(page.locator('#blist li')).toHaveCount(281);
@@ -414,7 +430,6 @@ test('bonuses IME composition guard, Enter flush and desktop chip anchoring', as
   await expectBonusAnchor(page, false);
   await expectNoHorizontalOverflow(page);
 });
-
 for (const width of [360, 390, 1280] as const) {
   test(`bonuses real Chromium IME composition cancels pending debounce at ${width}`, async ({ page }) => {
     const bq = page.locator('#bq');
@@ -426,7 +441,6 @@ for (const width of [360, 390, 1280] as const) {
     const midScrollY = await page.evaluate(() => window.scrollY);
     expect(midScrollY).toBeGreaterThan(5000);
     await instrumentBonusScrollTo(page);
-
     await bq.click();
     await page.keyboard.press('Backspace');
     const cdp = await page.context().newCDPSession(page);
@@ -435,7 +449,6 @@ for (const width of [360, 390, 1280] as const) {
     await expect(bq).toHaveValue('falan');
     expect(await page.evaluate(() => window.scrollY)).toBe(midScrollY);
     expect(await bonusScrollCalls(page)).toBe(0);
-
     await page.waitForTimeout(120);
     await cdp.send('Input.insertText', { text: '法兰克' });
     await expect(page.locator('#bcnt')).toContainText('5 / 281');
@@ -447,7 +460,6 @@ for (const width of [360, 390, 1280] as const) {
     const afterIme = await bonusAnchorMetrics(page, width <= 720);
     expect(afterIme.anchorTop).toBeGreaterThanOrEqual(afterIme.stickyBottom - 1);
     expect(await bonusScrollCalls(page)).toBeLessThanOrEqual(1);
-
     await bq.pressSequentially('x');
     await expect(page.locator('#bcnt')).toContainText('0 / 281');
     await expect(bq).toHaveValue('法兰克x');
@@ -520,7 +532,6 @@ test('bonuses same-word ?q hydration recalibrates draft and cancels pending debo
   await expect.poll(async () => page.locator('#blist li').count()).toBeLessThan(281);
   const committedRows = await page.locator('#blist li').count();
   const committedCount = await page.locator('#bcnt').textContent();
-
   await bq.pressSequentially('b');
   await expect(bq).toHaveValue('ab');
   await page.evaluate(() => {
@@ -550,7 +561,6 @@ test('bonuses scroll reset preserves jump-to-civ, detail return and ?q= hydratio
   await expect(page.locator('#bcnt')).toContainText('5 / 281');
   await nextFrames(page, 3);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-
   // 中段搜索归位
   await bq.fill('');
   await expect(page.locator('#blist li')).toHaveCount(281);
@@ -559,12 +569,10 @@ test('bonuses scroll reset preserves jump-to-civ, detail return and ?q= hydratio
   await bq.pressSequentially('法兰克');
   await expect(page.locator('#bcnt')).toContainText('5 / 281');
   await expectBonusAnchor(page, true);
-
   // 跳到文明…：保留 #bq 原值并定位组头
   await pickCiv(page, '#bon-jump', 'Franks', { assertValue: false });
   await expect(bq).toHaveValue('法兰克');
   await expect(page.locator('#bg-Franks .bg-head a')).toBeFocused();
-
   // 进详情后退：恢复原筛选、原滚位与原行焦点
   const before = await page.evaluate(() => window.scrollY);
   await firstBonusGroup(page).locator('.bg-row a').first().click();
@@ -574,7 +582,6 @@ test('bonuses scroll reset preserves jump-to-civ, detail return and ?q= hydratio
   await expect(bq).toHaveValue('法兰克');
   await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(30);
   await expect(firstBonusGroup(page).locator('.bg-row a').first()).toBeFocused();
-
   await page.setViewportSize({ width: 1280, height: 900 });
   await nextFrames(page, 2);
   await expectAxeClean(page, { include: '#bonuses', tags: AXE_TAGS, label: 'bonuses-list axe' });
