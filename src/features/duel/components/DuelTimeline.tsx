@@ -4,6 +4,7 @@ import type { DuelResult, GroupOutcome, OneVOneResult } from '../../../domain/du
 import type { Sim2dSide, Sim2dStatus } from '../../../domain/sim2d/types';
 import type { Resolved } from '../logic/duelSide';
 import type { ReplaySeekHandler } from '../logic/replayReview';
+import { useOutsideTouchClickGuard } from '../hooks/useOutsideTouchClickGuard';
 import { formatHp } from '../../../domain/hpFormat';
 import { formatGameSeconds } from '../logic/duelTime';
 import type { Sim2dGroupTimelineSeries } from '../logic/sim2dAdapter';
@@ -92,6 +93,7 @@ export function OneTimeline({
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const [trackWidth, setTrackWidth] = useState(0);
   const [selectedTime, setSelectedTime] = useState<number | null>(null);
+  const outsideTouchGuard = useOutsideTouchClickGuard();
 
   const duration = Math.max(sim2d?.duration ?? 0, 0.01);
   const layoutA = useMemo(() => layoutDuelHitPoints(sim2d?.hitsA ?? [], duration, trackWidth), [sim2d?.hitsA, duration, trackWidth]);
@@ -176,6 +178,7 @@ export function OneTimeline({
         <button
           key={`${directionKey}-${side}-${entry.index}-${entry.t}`}
           type="button"
+          {...outsideTouchGuard}
           className={`duel-hit-point is-${side}`}
           data-t={`duel-hit-point-${directionKey}-${side}-${entry.index}`}
           data-hit-side={side}
@@ -204,6 +207,7 @@ export function OneTimeline({
         <button
           key={`${directionKey}-range-${itemPos}-${first.index}-${last.index}`}
           type="button"
+          {...outsideTouchGuard}
           className={`duel-hit-range is-${side}`}
           data-t={`duel-hit-range-${directionKey}-${itemPos}`}
           data-hit-side={side}
@@ -334,6 +338,7 @@ export function OneTimeline({
                   <li key={`${hit.side}-${hit.index}-${hit.t}`}>
                     <button
                       type="button"
+                      {...outsideTouchGuard}
                       className={`duel-hit-list-item is-${hit.side}`}
                       data-t={`duel-hit-list-${hit.side}-${hit.index}`}
                       data-hit-side={hit.side}

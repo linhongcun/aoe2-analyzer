@@ -1,5 +1,20 @@
 import { expectReplayAligned } from './helpers/duel';
-import { expect, expectNoHorizontalOverflow, openRoute, test, withIsolatedPage, type Page } from './helpers/journey';
+import { expect, expectNoHorizontalOverflow, nextFrames, openRoute, test, withIsolatedPage, type Page } from './helpers/journey';
+import { installScrollBehaviorRecorder, readScrollBehaviorCalls } from './helpers/duelReview';
+import {
+  centerTimeline,
+  clearHitEvents,
+  expectFuzzyTouch,
+  hitA05,
+  hitA24,
+  hitB28,
+  hitControlRect,
+  installHitEventProbe,
+  outsideHitSpecs,
+  readHitEvents,
+  touchDragUp,
+  waitTouchScrollSettled,
+} from './helpers/duelHitTouch';
 
 const PAL_HALB_1V1 = '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1';
 const ELEPHANT_MIRROR = '/duel?a=558.Persians.4.f&b=558.Persians.4.f&m=1';
@@ -53,8 +68,11 @@ async function centerTracks(page: Page) {
   });
 }
 
-type HitEvent = { type: string; target: string; x: number; y: number };
-type ProbeWindow = Window & { hitEvents: HitEvent[] };
+async function activateHit(page: Page, id: string, t: number, width: number) {
+  await page.locator(`[data-t="${id}"]`).click();
+  await expectReplayAligned(page, width === 1280 ? 72 : 68);
+  expect(await timelineFrame(page)).toMatchObject({ time: `${t} 秒`, selected: `已选 ${t} 秒`, play: '播放' });
+}
 
 for (const width of [1280, 390, 360]) {
   for (const theme of ['light', 'dark'] as const) {
@@ -83,20 +101,7 @@ for (const width of [1280, 390, 360]) {
             });
           });
           for (const { solid, hollow, expected } of colors) expect([solid, hollow]).toEqual([expected, expected]);
-          await page.evaluate(() => {
-            const events: HitEvent[] = ((window as unknown as ProbeWindow).hitEvents = []);
-            for (const type of ['pointerdown', 'click']) {
-              document.addEventListener(
-                type,
-                (event) => {
-                  const el = event.target as HTMLElement;
-                  const { clientX: x, clientY: y } = event as MouseEvent;
-                  events.push({ type, x, y, target: el.closest<HTMLElement>('button')?.dataset.t ?? el.className });
-                },
-                true,
-              );
-            }
-          });
+          await installHitEventProbe(page, ['pointerdown', 'click']);
           await page.locator('.duel-hit-point').first().focus();
           const rows = await centerTracks(page);
           const before = await timelineFrame(page);
@@ -142,7 +147,7 @@ for (const width of [1280, 390, 360]) {
               }
             }
           }
-          const events = await page.evaluate(() => (window as unknown as ProbeWindow).hitEvents);
+          const events = await readHitEvents(page);
           await info.attach('targets', { body: JSON.stringify(events), contentType: 'application/json' });
           const targets = inputs.flatMap(() => circles.flatMap(() => offsets.map(() => 'duel-hit-track')));
           targets.push(...inputs.flatMap(() => hitFrames.flatMap(([id]) => Array<string>(5).fill(`duel-hit-point-${id}`))));
@@ -165,6 +170,130 @@ for (const width of [1280, 390, 360]) {
           }
         },
         { width, height: 850 },
+        { isMobile: width < 600, hasTouch: true },
+      );
+    });
+  }
+}
+
+for (const width of [1280, 390, 360]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`touch start outside hit controls stays inert at ${width} ${theme}`, async ({ browser }, info) => {
+      test.setTimeout(120_000);
+      await withIsolatedPage(
+        browser,
+        async (page) => {
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          await openRoute(page, PAL_HALB_1V1, '.duel-hit-point', { theme, waitFonts: true });
+          await installHitEventProbe(page);
+          await installScrollBehaviorRecorder(page);
+          const records: unknown[] = [];
+          const sampleOutside = async () => {
+            await centerTimeline(page);
+            const rect = await hitControlRect(page, hitB28);
+            const start = { x: rect.centerX, y: rect.bottom + 7 };
+            const before = await timelineFrame(page);
+            await clearHitEvents(page);
+            await page.touchscreen.tap(start.x, start.y);
+            await nextFrames(page, 2);
+            return { before, after: await timelineFrame(page), events: await readHitEvents(page), rect, start };
+          };
+
+          for (const spec of outsideHitSpecs) {
+            await centerTimeline(page);
+            const rect = await hitControlRect(page, spec.id);
+            const start = spec.point(rect);
+            expect(start.x < rect.left || start.x > rect.right || start.y < rect.top || start.y > rect.bottom, `${spec.name} 起点须在矩形外`).toBe(true);
+            const before = await timelineFrame(page);
+
+            await clearHitEvents(page);
+            await page.mouse.click(start.x, start.y);
+            await nextFrames(page, 2);
+            expect(await timelineFrame(page), `${spec.name} 鼠标外侧`).toEqual(before);
+            const mouseClick = (await readHitEvents(page)).find((event) => event.type === 'click');
+            expect(mouseClick, `${spec.name} 鼠标事件缺失`).toBeTruthy();
+            expect(mouseClick!.target).not.toBe(spec.id);
+
+            await clearHitEvents(page);
+            await page.touchscreen.tap(start.x, start.y);
+            await nextFrames(page, 2);
+            const afterTouch = await timelineFrame(page);
+            expect(afterTouch, `${spec.name} 触摸外侧`).toEqual(before);
+            const events = await readHitEvents(page);
+            expectFuzzyTouch(events, start, rect, spec.id);
+            records.push({ phase: 'paused-0', name: spec.name, start, rect, before, after: afterTouch, events });
+          }
+
+          await activateHit(page, hitA05, 0.5, width);
+          const paused = await sampleOutside();
+          expect(paused.after).toEqual(paused.before);
+          expectFuzzyTouch(paused.events, paused.start, paused.rect, hitB28);
+          records.push({ phase: 'paused-0.5', start: paused.start, before: paused.before, after: paused.after, events: paused.events });
+
+          await page.locator('.br-btn-pri').click();
+          await expect(page.locator('.br-btn-pri')).toContainText('暂停');
+          await expect.poll(async () => (await timelineFrame(page)).progress).toBeGreaterThan(0.5);
+          const playing = await sampleOutside();
+          expect(playing.after.play).toBe('暂停');
+          await expect.poll(async () => (await timelineFrame(page)).progress, { timeout: 1_000 }).toBeGreaterThan(playing.before.progress);
+          const playingContinued = await timelineFrame(page);
+          expect(playingContinued.play).toBe('暂停');
+          expect(playingContinued.time).not.toBe('2.8 秒');
+          expect([playingContinued.selected, playingContinued.focus, playingContinued.scroll]).toEqual([
+            playing.before.selected,
+            playing.before.focus,
+            playing.before.scroll,
+          ]);
+          records.push({ phase: 'playing', start: playing.start, before: playing.before, after: playingContinued, events: playing.events });
+
+          await activateHit(page, hitB28, 2.8, width);
+          const selected = await sampleOutside();
+          expect(selected.after).toEqual(selected.before);
+          records.push({ phase: 'selected-2.8', start: selected.start, before: selected.before, after: selected.after, events: selected.events });
+
+          await centerTimeline(page);
+          await page.locator(`[data-t="${hitB28}"]`).evaluate((el) => (el as HTMLElement).click());
+          await expectReplayAligned(page, width === 1280 ? 72 : 68);
+          expect(await timelineFrame(page)).toMatchObject({ time: '2.8 秒', selected: '已选 2.8 秒', play: '播放', focus: 'replay-range' });
+
+          for (const distance of [12, 40, 120]) {
+            await centerTimeline(page);
+            const rect = await hitControlRect(page, hitB28);
+            const start = { x: rect.centerX, y: rect.bottom + 7 };
+            const before = await timelineFrame(page);
+            const scrollCalls = (await readScrollBehaviorCalls(page)).length;
+            await clearHitEvents(page);
+            await touchDragUp(page, start.x, start.y, distance);
+            await waitTouchScrollSettled(page);
+            const after = await timelineFrame(page);
+            const events = await readHitEvents(page);
+            expect((await readScrollBehaviorCalls(page)).length).toBe(scrollCalls);
+            if (distance === 12) {
+              expect(after).toEqual(before);
+              expect(events.some((event) => event.type === 'click' && event.target === hitB28)).toBe(true);
+              expectFuzzyTouch(events, start, rect, hitB28);
+            } else {
+              expect(after.scroll).toBeGreaterThan(before.scroll + 5);
+              expect([after.time, after.selected, after.play, after.focus]).toEqual([before.time, before.selected, before.play, before.focus]);
+              expect(events.some((event) => event.type === 'click')).toBe(false);
+              expect(events.some((event) => event.type === 'pointercancel')).toBe(true);
+            }
+            records.push({ phase: `drag-${distance}`, start, before, after, events });
+          }
+
+          await centerTimeline(page);
+          await page.locator(`[data-t="${hitB28}"]`).focus();
+          await page.keyboard.press('Enter');
+          await expectReplayAligned(page, width === 1280 ? 72 : 68);
+          expect(await timelineFrame(page)).toMatchObject({ time: '2.8 秒', selected: '已选 2.8 秒', focus: 'replay-range' });
+          await centerTimeline(page);
+          await page.locator(`[data-t="${hitA24}"]`).focus();
+          await page.keyboard.press('Space');
+          await expectReplayAligned(page, width === 1280 ? 72 : 68);
+          expect(await timelineFrame(page)).toMatchObject({ time: '2.4 秒', selected: '已选 2.4 秒', focus: 'replay-range' });
+          await info.attach('touch-outside-events', { body: JSON.stringify(records), contentType: 'application/json' });
+        },
+        { width, height: width === 1280 ? 900 : 850 },
         { isMobile: width < 600, hasTouch: true },
       );
     });
@@ -267,3 +396,79 @@ for (const [route, width, count, samples] of [
     );
   });
 }
+
+test('touch outside elephant range buttons and precise list items stays inert', async ({ browser }, info) => {
+  await withIsolatedPage(
+    browser,
+    async (page) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openRoute(page, ELEPHANT_MIRROR, '.duel-hit-range', { theme: 'light', waitFonts: true });
+      await installHitEventProbe(page);
+      const details = page.locator('.duel-hit-list-details');
+      const state = async () => ({ ...(await timelineFrame(page)), open: await details.evaluate((el) => el.open) });
+      const records: unknown[] = [];
+
+      const range = page.locator('.duel-hit-range').nth(1);
+      const rangeId = await range.evaluate((el) => el.dataset.t!);
+      await range.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await nextFrames(page, 2);
+      const rangeRect = await hitControlRect(page, rangeId);
+      const rangeStart = { x: rangeRect.centerX, y: rangeRect.bottom + 7 };
+      let before = await state();
+      await clearHitEvents(page);
+      await page.mouse.click(rangeStart.x, rangeStart.y);
+      await nextFrames(page, 2);
+      expect(await state()).toEqual(before);
+      expect((await readHitEvents(page)).find((event) => event.type === 'click')?.target).not.toBe(rangeId);
+      await clearHitEvents(page);
+      await page.touchscreen.tap(rangeStart.x, rangeStart.y);
+      await nextFrames(page, 2);
+      const afterRangeTouch = await state();
+      expect(afterRangeTouch).toEqual(before);
+      const rangeEvents = await readHitEvents(page);
+      expectFuzzyTouch(rangeEvents, rangeStart, rangeRect, rangeId);
+      records.push({ control: 'range', start: rangeStart, before, after: afterRangeTouch, events: rangeEvents });
+
+      await page.touchscreen.tap(rangeRect.centerX, rangeRect.centerY);
+      await expect(details).toHaveJSProperty('open', true);
+      const secondItem = page.locator('[data-t="duel-hit-list-b-0"]');
+      await expect(secondItem).toBeFocused();
+
+      await page.locator('[data-t="duel-hit-list-a-0"]').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await nextFrames(page, 2);
+      const firstRect = await hitControlRect(page, 'duel-hit-list-a-0');
+      const secondRect = await hitControlRect(page, 'duel-hit-list-b-0');
+      const itemStart = { x: firstRect.centerX, y: firstRect.bottom + 7 };
+      expect(itemStart.y).toBeGreaterThan(firstRect.bottom);
+      expect(itemStart.y).toBeLessThan(secondRect.top);
+      before = await state();
+      await clearHitEvents(page);
+      await page.touchscreen.tap(itemStart.x, itemStart.y);
+      await nextFrames(page, 2);
+      const afterItemTouch = await state();
+      expect(afterItemTouch).toEqual(before);
+      const itemEvents = await readHitEvents(page);
+      expectFuzzyTouch(itemEvents, itemStart, secondRect, 'duel-hit-list-b-0');
+      records.push({ control: 'precise-item', start: itemStart, before, after: afterItemTouch, events: itemEvents });
+      await clearHitEvents(page);
+      await page.mouse.click(itemStart.x, itemStart.y);
+      await nextFrames(page, 2);
+      const afterMouse = await state();
+      expect([afterMouse.time, afterMouse.selected, afterMouse.play, afterMouse.scroll, afterMouse.open]).toEqual([
+        before.time,
+        before.selected,
+        before.play,
+        before.scroll,
+        before.open,
+      ]);
+
+      const positiveRect = await hitControlRect(page, 'duel-hit-list-b-0');
+      await page.touchscreen.tap(positiveRect.centerX, positiveRect.centerY);
+      await expectReplayAligned(page, 68);
+      expect(await state()).toMatchObject({ time: '0.8 秒', selected: '已选 0.8 秒', play: '播放', focus: 'battle-replay', open: true });
+      await info.attach('dense-touch-outside-events', { body: JSON.stringify(records), contentType: 'application/json' });
+    },
+    { width: 390, height: 850 },
+    { isMobile: true, hasTouch: true },
+  );
+});
