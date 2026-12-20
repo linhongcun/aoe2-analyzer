@@ -7,7 +7,7 @@ import type { TimelineSeriesTrace } from '../../../domain/buildSimTimelineSeries
 import type { MapPhysicalModel } from '../../../domain/mapModel';
 import { isWithinEffectiveWindow } from '../../../domain/sandboxReadingModel';
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
-import { summaryParts, type TimelineView } from '../timelineModel';
+import { RES_ZH, summaryParts, type TimelineView } from '../timelineModel';
 import type { CustomBuildDraft } from './customBuildCodec';
 import { serializeOpeningPlan } from './serializeOpening';
 
@@ -15,6 +15,7 @@ export function useSandboxOpeningText({
   timeline,
   v,
   series,
+  resultStatus,
   effectiveEndSec,
   clickAt,
   reachAt,
@@ -33,6 +34,7 @@ export function useSandboxOpeningText({
   readonly timeline: BuildTimeline | null;
   readonly v: TimelineView | null;
   readonly series: TimelineSeriesTrace | null | undefined;
+  readonly resultStatus?: 'feasible' | 'infeasible' | 'no_legal_action' | 'invalid_goal';
   readonly effectiveEndSec: number;
   readonly clickAt: number | null;
   readonly reachAt: number | null;
@@ -52,11 +54,18 @@ export function useSandboxOpeningText({
     if (!timeline || !v || !series) return '';
     const endSample = findTimelineSeriesSampleAt(series.samples, effectiveEndSec);
     const top = v.top;
-    const topLabel = top ? summaryParts(top, targetZh).reason : '';
+    const topLabel = top
+      ? top.type === 'resource_short'
+        ? top.resource
+          ? `等${RES_ZH[top.resource]}用时最多`
+          : '等资源用时最多'
+        : summaryParts(top, targetZh).reason
+      : '';
     return serializeOpeningPlan({
       civZh: civByEn(draft.civ)?.zh ?? '通用文明',
       targetZh,
       openingTitle,
+      resultStatus,
       mapLabel: isBfTrial ? '黑森林 1v1 单局样本试算 · 单局中位' : mapModel ? `${mapModel.name} · ${BUILD_MAP_TIER_LABELS[draft.tier]}` : '通用地图',
       clickAgeAtSec: clickAt !== null && isWithinEffectiveWindow(clickAt, effectiveEndSec) ? clickAt : null,
       reachAgeAtSec: reachAt !== null && isWithinEffectiveWindow(reachAt, effectiveEndSec) ? reachAt : null,
@@ -64,12 +73,12 @@ export function useSandboxOpeningText({
       firstUnitZh: firstCombatUnitZh,
       hasMilitaryLine,
       effectiveEndSec,
-      endAllocation: endSample ? [endSample.villagers.food, endSample.villagers.wood, endSample.villagers.gold, endSample.villagers.stone] : [0, 0, 0, 0],
-      endVillagers: endSample?.aliveVillagers ?? 0,
+      endAllocation: endSample ? [endSample.villagers.food, endSample.villagers.wood, endSample.villagers.gold, endSample.villagers.stone] : null,
+      endVillagers: endSample ? endSample.aliveVillagers : null,
       endNonGatherers: endSample ? endSample.villagers.build + endSample.villagers.harassed + endSample.villagers.idle : 0,
       combatArmyDone: endSample?.combatArmyCount ?? 0,
       lastUnitAtSec: lastCombatUnitAt,
-      bottleneck: top ? { label: topLabel, totalSec: top.total ?? null, stepNo: top.step + 1 } : null,
+      bottleneck: top ? { label: topLabel, type: top.type, fromSec: top.from, totalSec: top.total ?? top.sec, stepNo: top.step + 1 } : null,
       isHunsNoHouse: Boolean(timeline.noHouses || goalCiv === 'Huns'),
       hasHorizonExtension: effectiveEndSec > series.landingEndSec + 0.05,
       patchBuild: __DATA_SOURCES__.patch.build,
@@ -79,6 +88,7 @@ export function useSandboxOpeningText({
     timeline,
     v,
     series,
+    resultStatus,
     effectiveEndSec,
     clickAt,
     reachAt,

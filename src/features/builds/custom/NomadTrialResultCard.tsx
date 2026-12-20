@@ -49,7 +49,7 @@ export function NomadTrialResultCard({
     stateKey: canShare ? shareQuery : 'blocked',
     maxLength: 1000,
     successMessage: '已复制标准游牧 1v1 试算，只到首名新训村民。',
-    failureMessage: '未能自动复制。标准游牧 1v1 仅算至首名新训村民。已选中完整链接，请手动复制。',
+    failureMessage: '未能自动复制。标准游牧 1v1 仅算至首名新训村民完成，不含升城卡点分析。已选中完整链接，请手动复制。',
   });
   const { reset: shareReset, copied: shareCopied } = share;
   useEffect(() => {
@@ -96,7 +96,7 @@ export function NomadTrialResultCard({
             {result.walkToTcMaxTiles !== null && <> · 汇合最远可走 <span className="num nw">{result.walkToTcMaxTiles.toFixed(2)} 格</span></>}
           </p>
         </div>
-        <span className="cbo-basis-badge ds-field-label" data-testid="nomad-trial-basis">标准游牧 1v1 · 仅算至首名新训村民</span>
+        <span className="cbo-basis-badge ds-field-label" data-testid="nomad-trial-basis">标准游牧 1v1 · 仅算至首名新训村民完成，不含升城卡点分析</span>
         <span className={`cbo-status ${isDirty ? 'is-stale' : result.status === 'completed' ? 'is-good' : 'is-bad'}`} data-testid="nomad-trial-status-badge">
           {statusBadgeText}
         </span>

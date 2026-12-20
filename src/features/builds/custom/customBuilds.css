@@ -21,7 +21,8 @@
 #builds.pane .cbo-section-title h3 { margin: 0; font-size: var(--fs-h2); line-height: 1.25; white-space: nowrap; }
 #builds.pane .cbo-section-title p { margin: 2px 0 0; color: var(--color-muted); font-size: var(--fs-sm); line-height: 1.45; }
 #builds.pane .cbo-standard-pill, #builds.pane .cbo-goal-draft-pill { display: inline-flex; align-items: center; flex: 0 1 auto; max-width: 100%; padding: 5px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-2); color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 700; overflow-wrap: anywhere; }
-#builds.pane .cbo-inline-summary { display: none; min-height: 44px; border: 1px solid var(--color-accent-border); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 700; }
+#builds.pane .cbo-inline-summary { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; padding: 6px 12px; border: 1px solid var(--color-accent-border); border-radius: var(--radius-lg); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 700; }
+#builds.pane .cbo-inline-summary small { color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 600; }
 #builds.pane .cbo-start-extra, #builds.pane .cbo-map-food { margin: 0; line-height: 1.5; }
 #builds.pane .cbo-goal-summary .ds-muted-xs { color: var(--color-muted); }
 /* —— 目标块：时代、持续生产、建筑与折叠高级项 —— */
@@ -153,7 +154,7 @@
 #builds.pane .cbo-sheet-context { min-width: 0; margin-left: auto; overflow: hidden; color: var(--color-muted); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
 #builds.pane .cbo-sheet-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-control); color: var(--color-text); }
 #builds.pane .cbo-summary-sheet .cbo-steady-head { display: none; }
-#builds.pane .cbo-summary-sheet .cbo-steady { flex: 1 1 auto; min-height: 0; margin: var(--space-2) var(--space-3) var(--space-3); overflow: hidden; border-radius: var(--radius-lg); box-shadow: none; }
+#builds.pane .cbo-summary-sheet .cbo-steady { flex: 1 1 auto; min-height: 0; margin: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom)); overflow: hidden; border-radius: var(--radius-lg); box-shadow: none; }
 #builds.pane .cbo-mobile-actions { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); background: var(--color-surface); box-shadow: 0 -1px 0 var(--color-border); }
 #builds.pane .cbo-mobile-actions.cbo-mobile-setup { grid-template-columns: minmax(0, 1fr) minmax(132px, auto); align-items: stretch; }
 #builds.pane .cbo-mobile-actions button.cbo-mobile-primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; white-space: nowrap; }

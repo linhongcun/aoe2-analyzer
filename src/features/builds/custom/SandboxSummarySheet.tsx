@@ -2,21 +2,32 @@ import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type React
 import { Icon } from '../../../shared/ui/Icon';
 import { lockBodyScroll } from '../../../shared/utils/bodyScrollLock';
 
-const ARROW = String.fromCharCode(0x2192);
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
-/** 移动端起点到目标摘要抽屉；关闭后归还触发控件焦点。 */
+/** 移动端开局与生产摘要抽屉；关闭后归还触发控件焦点。 */
 export function SandboxSummarySheet({ open, onClose, contextLabel, children }: { open: boolean; onClose: () => void; contextLabel?: string; children: ReactNode }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     restoreRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const releaseBodyScrollLock = lockBodyScroll();
     const frame = requestAnimationFrame(() => closeRef.current?.focus());
+    const onWinKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', onWinKey);
     return () => {
+      window.removeEventListener('keydown', onWinKey);
       cancelAnimationFrame(frame);
       releaseBodyScrollLock();
       const restore = restoreRef.current;
@@ -72,7 +83,7 @@ export function SandboxSummarySheet({ open, onClose, contextLabel, children }: {
       >
         <div className="cbo-summary-sheet-top">
           <span className="cbo-sheet-handle" aria-hidden="true" />
-          <h3 id="cbo-summary-sheet-title">起点 {ARROW} 目标</h3>
+          <h3 id="cbo-summary-sheet-title">开局与生产</h3>
           {contextLabel && <span className="cbo-sheet-context num nw">{contextLabel}</span>}
           <button ref={closeRef} type="button" className="cbo-sheet-close" aria-label="关闭摘要" onClick={onClose}>
             <Icon name="x" />

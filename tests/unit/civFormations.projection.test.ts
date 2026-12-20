@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import treesJson from '../../data/game/trees.json';
 import { civFormationContent } from '../../src/data/civFormations';
@@ -19,6 +21,7 @@ import { makeSimContext, presetUpTo, simTechs, simulate } from '../../src/domain
 import type { Trees } from '../../src/domain/types';
 import { isUnavail, resolve } from '../../src/features/duel/logic/duelSide';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { renderProtectedCopy } from '../../src/features/formations/logic/formationCopyText';
 import { formationEntityDomId } from '../../src/features/formations/logic/useFormationsReturn';
 
 const trees = treesJson as unknown as Trees;
@@ -317,5 +320,74 @@ describe('Representative civ domain & projection regressions', () => {
       expect(prodTechs, `${item.civ}/${item.id} prod techs`).toEqual(item.prodTechs ?? []);
       for (const tid of item.prodExclude ?? []) expect(prodTechs, `${item.civ}/${item.id} prod excludes ${tid}`).not.toContain(tid);
     }
+  });
+
+  it('derives dynamic guidance for all 17 choice routes (35 groups) and 2 free-gold ctech routes (6 states)', async () => {
+    const dynamicRoutes = civFormationContent.flatMap((c) => c.routes.filter((r) => r.choiceWeaknesses || r.costTechGuidance).map((r) => [c.civ, r] as const));
+    expect(dynamicRoutes).toHaveLength(19);
+    const choiceOnlyRoutes = dynamicRoutes.filter(([, r]) => r.choiceWeaknesses);
+    const ctechRoutes = dynamicRoutes.filter(([, r]) => r.costTechGuidance);
+    expect([choiceOnlyRoutes.length, ctechRoutes.length]).toEqual([17, 2]);
+    expect(choiceOnlyRoutes.reduce((s, [, r]) => s + r.units.choices!.length, 0)).toBe(35);
+
+    const keepStop = '保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。';
+    for (const [civ, route] of choiceOnlyRoutes) {
+      expect(route.keepOrStop, `${civ}/${route.id} keepOrStop`).toBe(keepStop);
+      for (let i = 0; i < route.units.choices!.length; i += 1) {
+        const pick = i === 0 ? undefined : route.units.choices![i]!.join('.');
+        const bundle = await projectFormationBundle(civ, route, catalog, { pick });
+        expect(bundle!.view.guidance.weakness, `${civ}/${route.id}[${i}] weakness`).toBe(route.choiceWeaknesses![i]);
+        expect(bundle!.view.guidance.when, `${civ}/${route.id}[${i}] when`).toBe(route.choiceWhens![i]);
+        expect(bundle!.view.guidance.weakness.length).toBeLessThanOrEqual(60);
+        expect(bundle!.view.guidance.when.length).toBeLessThanOrEqual(90);
+      }
+    }
+
+    // Franks balanced vs high must distinguish single/dual gold and avoid stale 「枪阵厚」 wording
+    const frBal = (await projectFormationBundle('Franks', requireRoute('Franks', 'franks-paladin-skirmisher'), catalog))!;
+    const frHigh = (await projectFormationBundle('Franks', requireRoute('Franks', 'franks-paladin-skirmisher'), catalog, { pick: '531' }))!;
+    expect(frBal.view.guidance.weakness).toContain('只有主攻的游侠耗金');
+    expect(frBal.view.guidance.weakness).not.toContain('双线耗金');
+    expect(frHigh.view.guidance.weakness).toContain('双线耗金');
+    expect(frBal.view.guidance.when).not.toContain('枪阵厚');
+    expect(frHigh.view.guidance.when).not.toContain('枪阵厚');
+
+    // Persians 488 (2 states) and Magyars 514 (4 states), plus invalid ctech fallback
+    const persianRoute = requireRoute('Persians', 'persians-halberdier-crossbow-zero-gold');
+    expect(persianRoute.title).toBe('长戟兵＋弩手');
+    const pOff = (await projectFormationBundle('Persians', persianRoute, catalog))!;
+    const pOn = (await projectFormationBundle('Persians', persianRoute, catalog, { batchQuery: { kind: 'valid', values: { total: 30, hasExplicitTotal: false, costTechIds: [488] } } }))!;
+    expect([pOff.batch.evaluation.totals?.Gold, pOff.view.guidance.weakness]).toEqual([675, persianRoute.costTechGuidance!.states[0]!.weaknessOff]);
+    expect([pOn.batch.evaluation.totals?.Gold, pOn.view.guidance.weakness]).toEqual([0, persianRoute.costTechGuidance!.states[0]!.weaknessOn]);
+
+    const magyarRoute = requireRoute('Magyars', 'magyars-huszar-trash-zero-gold');
+    expect(magyarRoute.title).toBe('精锐马扎尔骠骑配精锐掷矛手或前排长戟兵');
+    for (const [gi, pick] of [[0, undefined], [1, '359.871']] as const) {
+      const st = magyarRoute.costTechGuidance!.states[gi]!;
+      const mOff = (await projectFormationBundle('Magyars', magyarRoute, catalog, { pick }))!;
+      const mOn = (await projectFormationBundle('Magyars', magyarRoute, catalog, { pick, batchQuery: { kind: 'valid', values: { total: 30, hasExplicitTotal: false, costTechIds: [514] } } }))!;
+      const mBad = (await projectFormationBundle('Magyars', magyarRoute, catalog, { pick, batchQuery: { kind: 'valid', values: { total: 30, hasExplicitTotal: false, costTechIds: [488] } } }))!;
+      expect([mOff.view.guidance.weakness, mOff.view.guidance.when]).toEqual([st.weaknessOff, st.whenOff]);
+      expect([mOn.view.guidance.weakness, mOn.view.guidance.when]).toEqual([st.weaknessOn, st.whenOn]);
+      expect([Boolean(mBad.batch.evaluation.linkError), mBad.view.guidance.weakness]).toEqual([true, st.weaknessOff]);
+      expect(mOff.view.guidance.weakness).not.toContain('514');
+    }
+
+    // Remaining 58 non-category-A choices routes (57 pure shared + Magyars free-gold ctech route)
+    const nonChoiceWeaknessRoutes = civFormationContent.flatMap((c) => c.routes.filter((r) => r.units.choices?.length && !r.choiceWeaknesses).map((r) => [c.civ, r] as const));
+    expect(nonChoiceWeaknessRoutes).toHaveLength(58);
+    const sharedChoices = nonChoiceWeaknessRoutes.filter(([, r]) => !r.costTechGuidance);
+    expect(sharedChoices).toHaveLength(57);
+    for (const [civ, route] of sharedChoices.slice(0, 10)) {
+      const b1 = await projectFormationBundle(civ, route, catalog, { pick: route.units.choices![1]!.join('.') });
+      expect(b1!.view.guidance.weakness, `${civ}/${route.id}`).toBe(route.weakness);
+    }
+
+    // Protected phrase helper preserves verbatim text while wrapping numeric/phrase spans
+    const html = renderToStaticMarkup(createElement('p', null, renderProtectedCopy(pOff.view.guidance.weakness)));
+    expect(html).toContain('<span class="num nw">50 木</span>');
+    expect(html).toContain('<span class="num nw">0 金</span>');
+    expect(html).toContain('<span class="nw">波斯步弓手</span>');
+    expect(html.replace(/<[^>]+>/g, '')).toBe(pOff.view.guidance.weakness);
   });
 });

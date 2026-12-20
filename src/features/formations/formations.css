@@ -74,6 +74,7 @@
 .fm-roster-qty { display: flex; align-items: baseline; gap: 5px; flex: none; color: var(--color-muted); font-size: var(--fs-sm); }
 .fm-roster-qty b { color: var(--color-text); font-size: 28px; font-weight: 750; line-height: 1.15; letter-spacing: -0.03em; }
 .fm-weakness-bar { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.65; }
+.fm-weakness-bar p { text-wrap: balance; }
 .fm-weakness-bar .ic { width: 17px; height: 17px; flex: none; margin-top: 3px; color: var(--color-accent); }
 
 /* —— 右下栏：总兵量、科技开关与训练总费 —— */
@@ -170,4 +171,7 @@
   .formations-page { --fm-gutter: 14px; }
   .fm-age-step { font-size: var(--fs-xs); padding: 0 4px; }
   .fm-lineup-title { font-size: 20px; }
+  .fm-roster-section { padding-top: var(--space-3); gap: var(--space-2); }
+  .fm-roster-row { padding-block: var(--space-2); }
+  .fm-weakness-bar { padding-inline: var(--space-3); gap: var(--space-2); }
 }

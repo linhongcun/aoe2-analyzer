@@ -22,9 +22,16 @@ export type FormationGoldTierGapKind = 'natural-gap' | 'not-curated';
 export interface FormationGoldTierGap { kind: FormationGoldTierGapKind; reason: string }
 export type FormationBatchRole = 'field' | 'field-heavy' | 'siege-field' | 'siege-burst' | 'siege-anchor-ranged' | 'siege-anchor-push';
 
+export interface CivFormationCostTechGuidanceState {
+  weaknessOff: string; weaknessOn: string; whenOff: string; whenOn: string;
+}
+export interface CivFormationCostTechGuidance {
+  techId: number; states: CivFormationCostTechGuidanceState[];
+}
 export interface CivFormationRoute {
   id: string; title: string; age: 2 | 3 | 4; units: { core: number[]; choices?: number[][] }; buildings?: number[]; techs?: number[];
   weakness: string; candidate?: true; goldTier?: ImperialGoldTierId; choiceGoldTiers?: ImperialGoldTierId[];
+  choiceWeaknesses?: string[]; choiceWhens?: string[]; costTechGuidance?: CivFormationCostTechGuidance;
   batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>; playbook?: string; when?: string; keepOrStop?: string;
   next?: string; civNote?: string; priorTechs?: number[]; reviewIssue?: number;
 }
@@ -86,11 +93,19 @@ const benchmarkMixed = (civ: string, age: 2 | 3 | 4) =>
   : age === 3 ? { civ: civ === 'Franks' ? 'Japanese' : 'Franks', rows: [38, 24] }
   : { civ: civ === 'Britons' ? 'Franks' : 'Britons', rows: [4, 93] };
 
-function routeGuidance(civ: string, route: CivFormationRoute): FormationGuidance {
+function routeGuidance(civ: string, route: CivFormationRoute, selectedGroupIndex = 0, activeCostTechIds: readonly number[] = []): FormationGuidance {
   const pb = route.playbook ? civFormationPlaybooks.find((i) => i.id === route.playbook && i.age === route.age) : undefined;
   const issue = route.reviewIssue ?? pb?.reviewIssue ?? 2176;
+  const groupCount = Math.max(1, route.units.choices?.length ?? 0);
+  const groupIdx = Math.max(0, Math.min(selectedGroupIndex, groupCount - 1));
+  const ctech = route.costTechGuidance;
+  const ctechState = ctech ? (ctech.states[groupIdx] ?? ctech.states[0]) : undefined;
+  const ctechOn = Boolean(ctech && activeCostTechIds.includes(ctech.techId));
+  const weakness = (ctechState ? (ctechOn ? ctechState.weaknessOn : ctechState.weaknessOff) : undefined) ?? route.choiceWeaknesses?.[groupIdx] ?? route.weakness;
+  const when = (ctechState ? (ctechOn ? ctechState.whenOn : ctechState.whenOff) : undefined) ?? route.choiceWhens?.[groupIdx] ?? route.when ?? pb?.when ?? '先确认当前资源和生产建筑，再按本路线投入。';
   return {
-    when: route.when ?? pb?.when ?? '先确认当前资源和生产建筑，再按本路线投入。',
+    weakness,
+    when,
     keepOrStop: route.keepOrStop ?? pb?.keepOrStop ?? '保留仍能作战的旧兵，停止补给无法升级或不合战局的分线。',
     nextLabel: route.age === 2 ? '到城堡时代后' : route.age === 3 ? '到帝王时代后' : '换兵前再看',
     next: route.next ?? pb?.next ?? '升级或换兵前重新核对时代、科技、建筑与持续供给。',
@@ -140,7 +155,7 @@ function createProjector(civ: string, catalog: FormationCatalog, mod: Awaited<Re
     return `/duel?${mod.mixedParams.encodeMixedDuel({ rule: mod.mixedFight.MIXED_RULE, data: mod.mixedParams.mixedDataVersion(DATA_SOURCES), a: makeSide(civ, valid), b: makeSide(other.civ, other.rows) })}`;
   };
 
-  return (route: CivFormationRoute, selectedGroupIndex = 0): FormationRouteView => {
+  return (route: CivFormationRoute, selectedGroupIndex = 0, activeCostTechIds: readonly number[] = []): FormationRouteView => {
     const selectedUnits = unique([...route.units.core, ...(route.units.choices?.[selectedGroupIndex] ?? route.units.choices?.[0] ?? [])]);
     const active = selectedUnits.filter((id) => catalog.core.unitById[id] && unitAvailable(catalog, civ, id, route.age));
     const withoutTreb = active.filter((id) => id !== TREBUCHET_UNIT_ID);
@@ -163,7 +178,7 @@ function createProjector(civ: string, catalog: FormationCatalog, mod: Awaited<Re
       coreUnits: route.units.core.map((id) => entity('unit', id, civ, catalog)),
       choiceGroups: (route.units.choices ?? []).map((g) => g.map((id) => entity('unit', id, civ, catalog))),
       supportEntities: [...(route.buildings ?? []).map((id) => entity('building', id, civ, catalog)), ...(route.techs ?? []).map((id) => entity('tech', id, civ, catalog))],
-      unavailable, readiness: { ...readiness, ...(href ? { productionHref: href } : {}) }, guidance: routeGuidance(civ, route),
+      unavailable, readiness: { ...readiness, ...(href ? { productionHref: href } : {}) }, guidance: routeGuidance(civ, route, selectedGroupIndex, activeCostTechIds),
       presetUniqueTechs, duelHref: unavailable ? undefined : duelHref(route, combat), productionHref: href,
       actionHint: route.units.choices?.length ? `当前带入「方案 ${selectedGroupIndex + 1}」主力，进页后可自由换兵与调量。` : combat.length === 1 ? '按本文明与当前时代带入主力单兵等资源 PK 与持续生产。' : '按本文明与当前时代带入主力混编 PK 与持续生产。',
     };
@@ -174,10 +189,10 @@ const resolvePickOption = (route: CivFormationRoute, pick?: string | readonly nu
   typeof pick === 'string' || pick == null ? resolveFormationPick(route, pick ?? null) : resolveFormationPick(route, pick);
 
 export async function projectFormationRoute(
-  civ: string, route: CivFormationRoute, catalog: FormationCatalog, options: { pick?: string | readonly number[] | null; groupIndex?: number } = {},
+  civ: string, route: CivFormationRoute, catalog: FormationCatalog, options: { pick?: string | readonly number[] | null; groupIndex?: number; activeCostTechIds?: readonly number[] } = {},
 ): Promise<FormationRouteView | null> {
   const pick = resolvePickOption(route, options.pick);
-  return pick.ok ? createProjector(civ, catalog, await loadProjectorModules())(route, options.groupIndex ?? pick.groupIndex) : null;
+  return pick.ok ? createProjector(civ, catalog, await loadProjectorModules())(route, options.groupIndex ?? pick.groupIndex, options.activeCostTechIds ?? []) : null;
 }
 
 export async function projectFormationReadiness(
@@ -206,17 +221,20 @@ export async function projectFormationBundle(
   const pick = resolvePickOption(route, options.pick);
   if (!pick.ok) return null;
   const selectedGroupIndex = options.groupIndex ?? pick.groupIndex;
-  const view = createProjector(civ, catalog, await loadProjectorModules())(route, selectedGroupIndex);
   const group = route.units.choices?.[selectedGroupIndex];
   const { projectFormationBatch } = await import('./formationBatchActions');
-  return {
-    view,
-    batch: projectFormationBatch({
-      civ, route, effectiveUnitIds: unique([...route.units.core, ...(group ?? route.units.choices?.[0] ?? [])]),
-      activePick: selectedGroupIndex > 0 && group ? group.join('.') : '', catalog, batchQuery: options.batchQuery, queueQuery: options.queueQuery,
-      ageRoutes: formationRoutesForAge(civ, route.age), goldTierGaps: formationGoldTierGapsFor(civ),
-    }),
-  };
+  const batch = projectFormationBatch({
+    civ, route, effectiveUnitIds: unique([...route.units.core, ...(group ?? route.units.choices?.[0] ?? [])]),
+    activePick: selectedGroupIndex > 0 && group ? group.join('.') : '', catalog, batchQuery: options.batchQuery, queueQuery: options.queueQuery,
+    ageRoutes: formationRoutesForAge(civ, route.age), goldTierGaps: formationGoldTierGapsFor(civ),
+  });
+  const activeCostTechIds = batch.evaluation.linkError
+    ? []
+    : batch.evaluation.costTechOptions
+        .filter((opt) => opt.selected && batch.evaluation.activeCostTechIds.includes(opt.techId))
+        .map((opt) => opt.techId);
+  const view = createProjector(civ, catalog, await loadProjectorModules())(route, selectedGroupIndex, activeCostTechIds);
+  return { view, batch };
 }
 
 export async function projectFormationRoutes(civ: string, routes: readonly CivFormationRoute[], catalog: FormationCatalog): Promise<FormationRouteView[]> {

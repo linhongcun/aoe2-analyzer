@@ -1,4 +1,4 @@
-/** 页头四格核心 KPI：点击/到达目标时代、情境化第三格与末期分配；保留既有定位 data-testid。 */
+/** 页头四格核心 KPI：分列点击/到达目标时代、方案末村民与末期分配；保留既有定位 data-testid。 */
 import type { ReactNode } from 'react';
 import type { TimelineSeriesSample } from '../../../domain/buildSimTimelineSeries';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
@@ -63,7 +63,6 @@ export function SandboxPlanKpiGrid({
   effectiveEndSec,
   hasMilitaryLine,
   firstUnitZh,
-  lastCombatUnitAt,
   activeSec,
   onJump,
 }: {
@@ -74,7 +73,6 @@ export function SandboxPlanKpiGrid({
   readonly effectiveEndSec: number;
   readonly hasMilitaryLine: boolean;
   readonly firstUnitZh: string | null;
-  readonly lastCombatUnitAt: number | null;
   readonly activeSec: number;
   readonly onJump: (sec: number) => void;
 }) {
@@ -83,14 +81,23 @@ export function SandboxPlanKpiGrid({
   const reach = byId.get('reach_age') ?? null;
   const first = byId.get('first_unit') ?? null;
   const end = byId.get('end') ?? null;
-  const endAllocation = endSample?.villagers ?? { food: 0, wood: 0, gold: 0, stone: 0, build: 0, harassed: 0, idle: 0 };
-  const ungathered = endAllocation.build + endAllocation.harassed + endAllocation.idle;
+  const endAllocation = endSample?.villagers ?? null;
   const thirdIsMilitary = hasMilitaryLine && first;
-  const isCurrent = (item: SandboxMilestoneItem | null | undefined) => Boolean(item?.atSec !== null && item?.atSec !== undefined && Math.abs(activeSec - item.atSec) <= 0.05);
+  const endLabel = thirdIsMilitary && endSample ? `方案末村民 ${fmtInt(endSample.aliveVillagers)} 人` : '末期分配';
+  const isCurrent = (item: SandboxMilestoneItem | null | undefined) =>
+    Boolean(item?.atSec !== null && item?.atSec !== undefined && Math.abs(activeSec - item.atSec) <= 0.05);
 
   return (
     <div className="sbx-kpi-grid" data-testid="sbx-kpi-grid">
-      <KpiButton testId="sbx-ms-click_age" label={click?.labelZh ?? '点击目标时代'} primary current={isCurrent(click)} atSec={click?.atSec ?? null} emptyText={click?.emptyTextZh ?? '未点击'} onJump={onJump}>
+      <KpiButton
+        testId="sbx-ms-click_age"
+        label={click?.labelZh ?? '点击目标时代'}
+        primary
+        current={isCurrent(click)}
+        atSec={click?.atSec ?? null}
+        emptyText={click?.emptyTextZh ?? '未点击'}
+        onJump={onJump}
+      >
         {click?.atSec !== null && click?.atSec !== undefined && (
           <>
             <strong className="sbx-kpi-main num nw">{formatSandboxClock(click.atSec)}</strong>
@@ -99,7 +106,14 @@ export function SandboxPlanKpiGrid({
         )}
       </KpiButton>
 
-      <KpiButton testId="sbx-ms-reach_age" label={reach?.labelZh ?? '到达目标时代'} current={isCurrent(reach)} atSec={reach?.atSec ?? null} emptyText="观察期未到达" onJump={onJump}>
+      <KpiButton
+        testId="sbx-ms-reach_age"
+        label={reach?.labelZh ?? '到达目标时代'}
+        current={isCurrent(reach)}
+        atSec={reach?.atSec ?? null}
+        emptyText="观察期未到达"
+        onJump={onJump}
+      >
         {reach?.atSec !== null && reach?.atSec !== undefined && (
           <>
             <strong className="sbx-kpi-main num nw">{formatSandboxClock(reach.atSec)}</strong>
@@ -118,45 +132,32 @@ export function SandboxPlanKpiGrid({
           )}
         </KpiButton>
       ) : (
-        <KpiButton
-          testId="sbx-ms-end_vils"
-          label="方案末村民"
-          current={isCurrent(end)}
-          atSec={endSample ? effectiveEndSec : null}
-          onJump={onJump}
-        >
+        <KpiButton testId="sbx-ms-end_vils" label="方案末村民" current={isCurrent(end)} atSec={endSample ? effectiveEndSec : null} onJump={onJump}>
           {endSample && (
             <>
               <strong className="sbx-kpi-main num nw">{fmtInt(endSample.aliveVillagers)} 人</strong>
-              <span className="sbx-kpi-sub num nw">
-                {formatSandboxClock(effectiveEndSec)}
-                {ungathered > 0 && ` · ${fmtInt(ungathered)} 人未采集`}
-              </span>
+              <span className="sbx-kpi-sub num nw">{formatSandboxClock(effectiveEndSec)}</span>
             </>
           )}
         </KpiButton>
       )}
 
-      <KpiButton testId="sbx-ms-end" label="末期分配" current={isCurrent(end)} atSec={end?.atSec ?? effectiveEndSec} onJump={onJump}>
-        <strong className="sbx-kpi-main sbx-kpi-end-res">
-          {RES4.map(([key, zh]) => (
-            <span key={key} className="sbx-kpi-res-item">
-              <StatIcon k={key} t={zh} />
-              <span className="num nw">{fmtInt(endAllocation[key])}</span>
+      <KpiButton testId="sbx-ms-end" label={endLabel} current={isCurrent(end)} atSec={endSample ? (end?.atSec ?? effectiveEndSec) : null} emptyText="未取得" onJump={onJump}>
+        {endAllocation && (
+          <>
+            <strong className="sbx-kpi-main sbx-kpi-end-res">
+              {RES4.map(([key, zh]) => (
+                <span key={key} className="sbx-kpi-res-item">
+                  <StatIcon k={key} t={zh} />
+                  <span className="num nw">{fmtInt(endAllocation[key])}</span>
+                </span>
+              ))}
+            </strong>
+            <span className="sbx-kpi-sub sbx-kpi-end-sub">
+              <span className="sbx-kpi-end-part num nw">{`终点 ${formatSandboxClock(effectiveEndSec)}`}</span>
             </span>
-          ))}
-        </strong>
-        <span className="sbx-kpi-sub sbx-kpi-end-sub">
-          {lastCombatUnitAt !== null && (
-            <>
-              <span className="sbx-kpi-end-part num nw">{`末兵 ${formatSandboxClock(lastCombatUnitAt)}`}</span>
-              <span className="sbx-kpi-end-sep" aria-hidden="true">
-                ·
-              </span>
-            </>
-          )}
-          <span className="sbx-kpi-end-part num nw">{`终点 ${formatSandboxClock(effectiveEndSec)}`}</span>
-        </span>
+          </>
+        )}
       </KpiButton>
     </div>
   );

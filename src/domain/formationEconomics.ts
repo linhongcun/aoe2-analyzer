@@ -22,7 +22,7 @@ export interface FormationReadinessView {
 }
 export type FormationReadiness = FormationReadinessView;
 export interface FormationGuidanceView {
-  when: string; keepOrStop: string; nextLabel: '到城堡时代后' | '到帝王时代后' | '换兵前再看'; next: string;
+  weakness: string; when: string; keepOrStop: string; nextLabel: '到城堡时代后' | '到帝王时代后' | '换兵前再看'; next: string;
   civNote?: string; playbookLabel?: string; strategyHref: string; reviewHref: string; reviewIssue: number;
 }
 export type FormationGuidance = FormationGuidanceView;
