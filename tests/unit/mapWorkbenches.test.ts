@@ -135,6 +135,30 @@ describe('地图目录选择、标记、客观详情与 URL surface', () => {
         true, true, false, false,
       ]);
     }
+
+    // 基础地图默认态与合法多人档互斥渲染，不出现重复限制提示
+    const islDefault = renderMapsPage('?map=islands');
+    expect([
+      islDefault.includes('尚未建模，暂无分人数的资源与距离资料。'),
+      islDefault.includes('map-unmodeled-size-notice'),
+      islDefault.includes('forSize='),
+      islDefault.includes('has-unmodeled-size'),
+    ]).toEqual([true, false, false, false]);
+    for (const size of TEAM_SIZES) {
+      const islTeam = renderMapsPage(`?map=islands&size=${size}`);
+      expect([
+        islTeam.includes('map-unmodeled-size-notice'),
+        islTeam.includes('has-unmodeled-size'),
+        islTeam.includes('map-basic-notice'),
+        islTeam.includes(`forSize=${size}`),
+        htmlText(islTeam).includes(`本图尚未建立 ${size} 物理模型，暂无该人数的资源与距离资料。可查看地形与侦察。`),
+        htmlText(islTeam).includes(`查看有 ${size} 资料的地图`),
+      ], size).toEqual([true, true, false, true, true, true]);
+    }
+    for (const badSize of ['1v1', '', '5v5']) {
+      const islBad = renderMapsPage(`?map=islands&size=${badSize}`);
+      expect([islBad.includes('map-basic-notice'), islBad.includes('map-unmodeled-size-notice')], badSize).toEqual([true, false]);
+    }
   });
 
   it('resolveMapSurface、mapsFromList 标记读写安全与 SSR is-list/is-detail', () => {

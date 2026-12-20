@@ -214,19 +214,22 @@ export function MapDetailView({ target }: MapDetailViewProps) {
             </div>
           </>
         ) : (
-          <div className="map-basic-detail" data-testid="map-basic-detail">
-            {unmodeledTeamSize && (
-              <div className="map-unmodeled-size-bar" role="status" data-testid="map-unmodeled-size-notice">
+          <div className={`map-basic-detail${unmodeledTeamSize ? ' has-unmodeled-size' : ''}`} data-testid="map-basic-detail">
+            {unmodeledTeamSize ? (
+              <div className="map-unmodeled-size-bar" data-testid="map-unmodeled-size-notice">
                 <div className="map-unmodeled-size-copy">
                   <Icon name="info" className="ic" />
-                  <span>{selected.name}尚未建立 <span className="num nw">{unmodeledTeamSize}</span> 物理模型。以下为基础资料。</span>
+                  <span role="status">
+                    本图尚未建立 <span className="num nw">{unmodeledTeamSize}</span> 物理模型，暂无该人数的资源与距离资料。可查看地形与侦察。
+                  </span>
                 </div>
                 <Link className="map-unmodeled-size-cta nw" to={`/maps?forSize=${unmodeledTeamSize}`}>
                   查看有 <span className="num nw">{unmodeledTeamSize}</span> 资料的地图
                 </Link>
               </div>
+            ) : (
+              <p className="map-basic-notice" role="note">尚未建模，暂无分人数的资源与距离资料。</p>
             )}
-            <p className="map-basic-notice" role="note">尚未建模，暂无分人数的资源与距离资料。</p>
             <div className="map-overview">
               <figure>
                 {heroImgFailed ? (
