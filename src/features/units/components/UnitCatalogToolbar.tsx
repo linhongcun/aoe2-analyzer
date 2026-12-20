@@ -9,6 +9,7 @@ import { CatalogFilterToggle, CatalogHelp, CatalogResultBar, CatalogResultCount,
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { EntityActiveFilterBar, EntityCopyFilterLink, EntitySearchBox, EntitySortGroup, type EntityActiveChip } from '../../../shared/ui/EntityCatalogParts';
 import { Icon } from '../../../shared/ui/Icon';
+import { isCatalogResultFilteredEmpty } from '../../../shared/utils/entityPreviewShared';
 import { UNIT_SORT_OPTIONS, UNIT_TYPE_OPTIONS, UNIT_TYPE_ZH, type RawInvalidParam, type UnitCatalogQuery } from '../logic/unitCatalog';
 
 const UNIT_HELP_ITEMS: readonly CatalogHelpItem[] = [
@@ -105,7 +106,14 @@ export default function UnitCatalogToolbar({
           scopeNote="按升级系列折叠计数"
           help={<CatalogHelp items={UNIT_HELP_ITEMS} className="unit-help" listClassName="unit-help-list" />}
           actions={<CatalogViewToggle value={view} onChange={onChangeView} />}
-          activeBar={<EntityActiveFilterBar chips={activeChips} invalidParams={invalidChipItems} onReset={onReset} />}
+          activeBar={
+            <EntityActiveFilterBar
+              chips={activeChips}
+              invalidParams={invalidChipItems}
+              showReset={!isCatalogResultFilteredEmpty(resultState, blockedOrLoading)}
+              onReset={onReset}
+            />
+          }
         />
       }
     />

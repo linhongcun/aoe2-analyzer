@@ -151,10 +151,12 @@ export function EntityCopyFilterLink({
 export function EntityActiveFilterBar({
   chips,
   invalidParams,
+  showReset = true,
   onReset,
 }: {
   chips: readonly EntityActiveChip[];
   invalidParams: readonly EntityInvalidParam[];
+  showReset?: boolean;
   onReset: () => void;
 }) {
   if (!chips.length && !invalidParams.length) return null;
@@ -177,9 +179,11 @@ export function EntityActiveFilterBar({
           </button>
         </span>
       ))}
-      <button type="button" className="cat-reset-btn" onClick={onReset}>
-        清空筛选
-      </button>
+      {showReset && (
+        <button type="button" className="cat-reset-btn" onClick={onReset}>
+          清空筛选
+        </button>
+      )}
     </div>
   );
 }
