@@ -106,14 +106,32 @@ function visibleFixedBottomBarTop(): number | undefined {
   return tops.length ? Math.min(...tops) : undefined;
 }
 
+export interface ViewportSafeBounds {
+  readonly safeTop: number;
+  readonly safeBottom: number;
+  readonly topbarBottom: number | undefined;
+  readonly fallbackNavHeight: number;
+  readonly bottomBarTop: number | undefined;
+}
+
+export function readReplaySafeBounds(): ViewportSafeBounds {
+  const topbar = document.querySelector<HTMLElement>('header.topbar');
+  const topbarRect = topbar?.isConnected ? topbar.getBoundingClientRect() : undefined;
+  const navH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h'));
+  const topbarBottom = topbarRect && topbarRect.height > 0 ? Math.max(0, topbarRect.bottom) : undefined;
+  const fallbackNavHeight = Number.isFinite(navH) && navH > 0 ? navH : window.innerWidth > 900 ? 64 : 60;
+  const bottomBarTop = visibleFixedBottomBarTop();
+  const safeTop = (topbarBottom ?? fallbackNavHeight) + 8;
+  const safeBottom = Math.max(safeTop, (bottomBarTop ?? window.innerHeight) - 8);
+  return { safeTop, safeBottom, topbarBottom, fallbackNavHeight, bottomBarTop };
+}
+
 export function readReplayReviewGeometry(section: HTMLElement): ReplayReviewGeometry {
   const sectionRect = section.getBoundingClientRect();
   const headRect = section.querySelector<HTMLElement>('.br-head')?.getBoundingClientRect();
   const canvasRect = section.querySelector<HTMLElement>('[data-t="replay-stage-canvas"]')?.getBoundingClientRect();
   const rangeRect = section.querySelector<HTMLInputElement>('input.br-range:not(:disabled)')?.getBoundingClientRect();
-  const topbar = document.querySelector<HTMLElement>('header.topbar');
-  const topbarRect = topbar?.isConnected ? topbar.getBoundingClientRect() : undefined;
-  const navH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h'));
+  const bounds = readReplaySafeBounds();
   return {
     sectionTop: sectionRect.top,
     headTop: headRect?.top ?? sectionRect.top,
@@ -121,9 +139,9 @@ export function readReplayReviewGeometry(section: HTMLElement): ReplayReviewGeom
     viewportHeight: window.innerHeight,
     rangeTop: rangeRect?.top,
     rangeBottom: rangeRect?.bottom,
-    topbarBottom: topbarRect && topbarRect.height > 0 ? Math.max(0, topbarRect.bottom) : undefined,
-    fallbackNavHeight: Number.isFinite(navH) && navH > 0 ? navH : window.innerWidth > 900 ? 64 : 60,
-    bottomBarTop: visibleFixedBottomBarTop(),
+    topbarBottom: bounds.topbarBottom,
+    fallbackNavHeight: bounds.fallbackNavHeight,
+    bottomBarTop: bounds.bottomBarTop,
   };
 }
 

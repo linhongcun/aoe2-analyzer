@@ -1,6 +1,7 @@
 import { expectReplayAligned } from './helpers/duel';
 import { expect, expectNoHorizontalOverflow, nextFrames, openRoute, test, withIsolatedPage, type Page } from './helpers/journey';
 import { installScrollBehaviorRecorder, readScrollBehaviorCalls } from './helpers/duelReview';
+import { verifyZoomFocusCancelsAndIsolation, verifyZoomFocusControlledCases } from './helpers/duelZoomFocus';
 import {
   centerTimeline,
   clearHitEvents,
@@ -535,4 +536,14 @@ test('touch outside elephant range buttons and precise list items stays inert', 
     { width: 390, height: 850 },
     { isMobile: true, hasTouch: true },
   );
+});
+
+test('1v1 zoom and resize keep focused controls inside safe zone bidirectionally', async ({ page }) => {
+  test.setTimeout(120_000);
+  await verifyZoomFocusControlledCases(page);
+});
+
+test('1v1 zoom focus correction respects cancels, exemptions, playback and mode isolation', async ({ page }) => {
+  test.setTimeout(120_000);
+  await verifyZoomFocusCancelsAndIsolation(page);
 });
