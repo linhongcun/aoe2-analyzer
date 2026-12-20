@@ -19,6 +19,8 @@ import { costSum } from '../../src/domain/duel';
 import { calculateGeneralGarrison, retainLegalGarrisonConfig } from '../../src/domain/garrisonGeneral';
 import { healingLink, resolveBuildingHealingHandoff } from '../../src/domain/garrisonHealing';
 import BuildingDetail from '../../src/features/buildings/components/BuildingDetail';
+import { BuildingPeakHoldersModal } from '../../src/features/buildings/components/BuildingPeakHoldersModal';
+import { BuildingPeakPortrait, resolvePeakCellDisplay, resolvePortraitCoverageDisplay } from '../../src/features/buildings/components/BuildingPeakPortrait';
 import ShareImage from '../../src/shared/ui/ShareImage';
 import { buildStaticImportGraph, CORE_CATALOG, reachableFrom, TREES } from './helpers/coreContext';
 
@@ -143,5 +145,184 @@ describe('建筑详情七轴文明峰值引擎全量守恒与标杆', () => {
     expect(renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/building/109'] }, createElement(ShareImage, { title: '城镇中心', stats: [['生命值', '2400']], note: '基础属性' })))).toContain('生成分享图');
     const renderB = (route: string) => renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [route] }, createElement(Routes, null, createElement(Route, { path: '/building/:id', element: createElement(BuildingDetail) }))));
     expect([renderB('/building/109').includes('id="pop"'), renderB('/building/70').includes('id="pop"'), renderB('/building/12').includes('id="pop"')]).toEqual([true, true, false]);
+  });
+
+  it('展示层分数合并边界（55-1-0-56、2/3/4/5 家与异分母）、部分并列、峰值 0/-1 与缺基础差额', () => {
+    const castle = getB(82);
+    const { imperialBase } = getCachedBuildingImperialPeak(CORE_CATALOG, castle);
+    const baseStats = buildingBase(castle);
+    const franksFull = resolveBuildingCondition({ core: CORE, trees: TREES, building: castle, search: '?civ=Franks&age=4&profile=full', surface: 'overview' }).currentStats!;
+    const makePortrait = (
+      overrides?: Parameters<typeof buildBuildingImperialPeakModel>[2],
+      opts?: { base?: typeof baseStats; current?: typeof baseStats; treesPending?: boolean; treesError?: boolean },
+    ) =>
+      buildBuildingPeakPortraitView({
+        building: castle,
+        baseStats: opts?.base ?? baseStats,
+        currentStats: opts?.current ?? franksFull,
+        singleOwnerZh: null,
+        peakModel: opts?.treesPending || opts?.treesError ? null : buildBuildingImperialPeakModel(castle, imperialBase, overrides),
+        treesPending: opts?.treesPending ?? false,
+        treesError: opts?.treesError ?? false,
+      });
+    const renderPortrait = (portrait: ReturnType<typeof buildBuildingPeakPortraitView>) =>
+      renderToStaticMarkup(
+        createElement(BuildingPeakPortrait, {
+          b: castle,
+          civ: 'Franks',
+          invalidCivKind: null,
+          unavailableCivZh: null,
+          singleOwnerEn: null,
+          singleOwnerZh: null,
+          age: 4,
+          minAge: 3,
+          ageAdjustedTo: null,
+          profile: 'full',
+          selectedTechCount: 10,
+          removedTechs: [],
+          portrait,
+          treesPending: false,
+          treesError: false,
+          armourOpen: false,
+          onArmourOpenChange: () => {},
+          onSelectBase: () => {},
+          onSelectFull: () => {},
+          onSelectAge: () => {},
+          onClearCiv: () => {},
+          onRequestChangeCiv: () => {},
+          onRetryTrees: () => {},
+          onOpenHolders: () => {},
+        }),
+      );
+
+    // 1. 生命值合成缺样本恢复：55 -> 1 -> 0 -> 56 家，逐项分数恢复集中，入口 有 -> 无 -> 无 -> 有
+    const p55 = makePortrait({ hp: new Map([['Franks', null]]) });
+    const hp55 = p55.cells.find((c) => c.key === 'hp')!;
+    expect(resolvePortraitCoverageDisplay(p55)).toEqual({ consolidated: null, showPerCell: true });
+    expect(resolvePeakCellDisplay(hp55)).toMatchObject({
+      kind: 'trigger',
+      metricLabel: '已知最高',
+      valueText: '8130.71',
+      sourceText: '拜占庭',
+      modalHeadingPrefix: '生命值 · 已知最高',
+      modalTieText: '已知唯一',
+      ariaLabel: '生命值 已知最高 8130.71 拜占庭 查看名单',
+      descriptionText: '有效样本 55 / 帝王可建 56',
+    });
+    const html55 = renderPortrait(p55);
+    expect([html55.includes('各适用项样本'), html55.includes('55/56'), html55.includes('data-peak-axis="hp"')]).toEqual([false, true, true]);
+    const modal55 = renderToStaticMarkup(createElement(BuildingPeakHoldersModal, { buildingZh: castle.zh, cell: hp55, currentCiv: 'Franks', onPickCiv: () => {}, onVerifyAxis: () => {}, onClose: () => {} }));
+    expect([modal55.includes('生命值 · 已知最高'), modal55.includes('已知唯一')]).toEqual([true, true]);
+
+    const p1 = makePortrait({ hp: new Map(imperialBase.entries.map((e) => [e.row.civ, e.row.civ === 'Byzantines' ? 8130.71 : null])) });
+    const hp1 = p1.cells.find((c) => c.key === 'hp')!;
+    expect(resolvePortraitCoverageDisplay(p1)).toEqual({ consolidated: null, showPerCell: true });
+    expect(resolvePeakCellDisplay(hp1)).toEqual({ kind: 'single-sample', civZh: '拜占庭', valueText: '8130.71', secondaryText: '不排名' });
+    const html1 = renderPortrait(p1);
+    expect([html1.includes('1/56'), html1.includes('仅 拜占庭'), html1.includes('不排名'), html1.includes('data-peak-axis="hp"')]).toEqual([true, true, true, false]);
+
+    const p0 = makePortrait({ hp: new Map(imperialBase.entries.map((e) => [e.row.civ, null])) });
+    const hp0 = p0.cells.find((c) => c.key === 'hp')!;
+    expect(resolvePortraitCoverageDisplay(p0)).toEqual({ consolidated: null, showPerCell: true });
+    expect(resolvePeakCellDisplay(hp0)).toEqual({ kind: 'meta', text: '数据待核' });
+    const html0 = renderPortrait(p0);
+    expect([html0.includes('0/56'), html0.includes('数据待核'), html0.includes('data-peak-axis="hp"')]).toEqual([true, true, false]);
+
+    const p56 = makePortrait();
+    expect(resolvePortraitCoverageDisplay(p56)).toEqual({
+      consolidated: { validCount: 56, expectedCount: 56, text: '各适用项样本 56/56' },
+      showPerCell: false,
+    });
+    const html56 = renderPortrait(p56);
+    expect([html56.includes('各适用项样本'), html56.includes('data-t="peak-cell-cov"'), html56.includes('data-peak-axis="hp"')]).toEqual([true, false, true]);
+
+    // 2. 真实建筑与合成 3/4/5 家及不同分母合并边界（仅同分母完整 >=5 家集中）
+    for (const [id, expected] of [[79, 55], [236, 18], [68, 51], [117, 54], [70, 55]] as const) {
+      const b = getB(id);
+      const { peakModel } = getCachedBuildingImperialPeak(CORE_CATALOG, b);
+      const base = buildingBase(b);
+      const view = buildBuildingPeakPortraitView({ building: b, baseStats: base, currentStats: base, singleOwnerZh: null, peakModel, treesPending: false, treesError: false });
+      expect(resolvePortraitCoverageDisplay(view)).toEqual({
+        consolidated: { validCount: expected, expectedCount: expected, text: `各适用项样本 ${expected}/${expected}` },
+        showPerCell: false,
+      });
+    }
+    const church = getB(1806);
+    const churchView = buildBuildingPeakPortraitView({
+      building: church,
+      baseStats: buildingBase(church),
+      currentStats: buildingBase(church),
+      singleOwnerZh: null,
+      peakModel: getCachedBuildingImperialPeak(CORE_CATALOG, church).peakModel,
+      treesPending: false,
+      treesError: false,
+    });
+    expect(resolvePortraitCoverageDisplay(churchView)).toEqual({ consolidated: null, showPerCell: true });
+    expect(resolvePortraitCoverageDisplay(makePortrait(undefined, { treesPending: true }))).toEqual({ consolidated: null, showPerCell: false });
+    expect(resolvePortraitCoverageDisplay(makePortrait(undefined, { treesError: true }))).toEqual({ consolidated: null, showPerCell: false });
+
+    const withCount = (n: number, mutate?: (cells: typeof p56.cells) => typeof p56.cells) => {
+      const baseCells = p56.cells.map((cell) => ({ ...cell, validCount: n, expectedCount: n }));
+      return { mode: 'multi-civ' as const, cells: mutate ? mutate(baseCells) : baseCells };
+    };
+    expect(resolvePortraitCoverageDisplay(withCount(3))).toEqual({ consolidated: null, showPerCell: true });
+    expect(resolvePortraitCoverageDisplay(withCount(4))).toEqual({ consolidated: null, showPerCell: true });
+    expect(resolvePortraitCoverageDisplay(withCount(5))).toEqual({
+      consolidated: { validCount: 5, expectedCount: 5, text: '各适用项样本 5/5' },
+      showPerCell: false,
+    });
+    expect(
+      resolvePortraitCoverageDisplay(
+        withCount(5, (cells) => cells.map((c, idx) => (idx === 0 ? { ...c, validCount: 6, expectedCount: 6 } : c))),
+      ),
+    ).toEqual({ consolidated: null, showPerCell: true });
+    expect(
+      resolvePortraitCoverageDisplay(
+        withCount(5, (cells) =>
+          cells.map((c, idx) => (idx === 3 ? { ...c, applicable: false, refStatus: 'not-applicable', validCount: 0, expectedCount: 9 } : c)),
+        ),
+      ),
+    ).toEqual({
+      consolidated: { validCount: 5, expectedCount: 5, text: '各适用项样本 5/5' },
+      showPerCell: false,
+    });
+
+    // 3. 部分有效并列：有效样本全部同值只写实际并列家数，不写「全部并列」
+    const partialGar = makePortrait({ gar: new Map([['Franks', null]]) }).cells.find((c) => c.key === 'gar')!;
+    expect([partialGar.refStatus, partialGar.allTied, partialGar.holders.length]).toEqual(['partial', true, 55]);
+    expect(resolvePeakCellDisplay(partialGar)).toMatchObject({
+      kind: 'trigger',
+      metricLabel: '已知最高',
+      sourceText: '55 家并列',
+      modalTieText: '55 家并列',
+    });
+    const partialMa = makePortrait({ ma: new Map([['Aztecs', null]]) }).cells.find((c) => c.key === 'ma')!;
+    expect(resolvePeakCellDisplay(partialMa)).toMatchObject({
+      kind: 'trigger',
+      metricLabel: '已知最高',
+      sourceText: '30 家并列',
+      modalTieText: '30 家并列',
+    });
+
+    // 4. 峰值 0 与 -1：可查名单、无雷达比例、完整样本仍可集中
+    const zeroMaPortrait = makePortrait({ ma: new Map(imperialBase.entries.map((e) => [e.row.civ, 0])) });
+    const zeroMa = zeroMaPortrait.cells.find((c) => c.key === 'ma')!;
+    expect([zeroMa.refStatus, zeroMa.canOpenHolders, zeroMa.ratio]).toEqual(['zero-peak', true, null]);
+    expect(resolvePeakCellDisplay(zeroMa)).toMatchObject({ kind: 'trigger', metricLabel: '峰值', valueText: '0', sourceText: '全部并列' });
+    expect(resolvePortraitCoverageDisplay(zeroMaPortrait).consolidated?.text).toBe('各适用项样本 56/56');
+
+    const negMaPortrait = makePortrait({ ma: new Map(imperialBase.entries.map((e) => [e.row.civ, -1])) });
+    const negMa = negMaPortrait.cells.find((c) => c.key === 'ma')!;
+    expect([negMa.refStatus, negMa.canOpenHolders, negMa.ratio]).toEqual(['signed-only', true, null]);
+    expect(resolvePeakCellDisplay(negMa)).toMatchObject({ kind: 'trigger', metricLabel: '峰值', valueText: '−1', sourceText: '全部并列' });
+    expect(resolvePortraitCoverageDisplay(negMaPortrait).consolidated?.text).toBe('各适用项样本 56/56');
+
+    // 5. 缺基础/缺当前差额断言
+    const missingBase = makePortrait(undefined, { base: { ...baseStats, hp: Number.NaN } }).cells.find((c) => c.key === 'hp')!;
+    expect([missingBase.currentText, missingBase.deltaValue, missingBase.deltaText]).toEqual(['7027.68', null, null]);
+    const missingCurrent = makePortrait(undefined, { current: { ...franksFull, hp: Number.NaN } }).cells.find((c) => c.key === 'hp')!;
+    expect([missingCurrent.currentText, missingCurrent.deltaValue, missingCurrent.deltaText]).toEqual(['数据待核', null, null]);
+    const lowerCurrent = makePortrait(undefined, { current: { ...franksFull, hp: 4200 } }).cells.find((c) => c.key === 'hp')!;
+    expect([lowerCurrent.deltaValue, lowerCurrent.deltaText]).toEqual([-600, '−600']);
   });
 });

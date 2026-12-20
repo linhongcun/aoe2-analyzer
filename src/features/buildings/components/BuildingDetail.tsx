@@ -149,7 +149,10 @@ export default function BuildingDetail() {
     '可在模拟面板中选择文明。'
   );
   const workspaceGarrisonNote = host ? (civ ? (surface === 'garrison' ? '正在预览驻军配置。' : '也可单独配置驻军预览。') : `预览驻军需先在上方选择能建${b.zh}的文明。`) : null;
-  const activeModalCell = ctrl.holdersModal && ctrl.holdersModal.buildingId === b.id ? (portrait.cells.find((c) => c.key === ctrl.holdersModal!.axis) ?? null) : null;
+  const activeModalCell =
+    ctrl.holdersModal && ctrl.holdersModal.buildingId === b.id
+      ? (portrait.cells.find((c) => c.key === ctrl.holdersModal!.axis && c.canOpenHolders) ?? null)
+      : null;
   const openSimButton = (
     <button id="building-open-sim" type="button" className="bd-btn bd-workspace-primary" data-t="workspace-open-sim" data-testid="building-workspace-sim" aria-describedby="building-workspace-status" onClick={() => ctrl.openWorkspaceSurface('sim')}>
       <Icon name="flask-conical" />

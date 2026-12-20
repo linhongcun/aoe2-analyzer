@@ -6,6 +6,7 @@ import type { BuildingPeakAxisKey } from '../../../domain/buildingPeakScale';
 import { CivIcon } from '../../../shared/ui/art';
 import { DRAWER_FOCUSABLE_SELECTOR, trapFocusTab } from '../../../shared/ui/focusTrap';
 import { Icon } from '../../../shared/ui/Icon';
+import { resolvePeakCellDisplay } from './BuildingPeakPortrait';
 
 export interface BuildingPeakHoldersModalProps {
   readonly buildingZh: string;
@@ -20,9 +21,19 @@ export function BuildingPeakHoldersModal({ buildingZh, cell, currentCiv, onPickC
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const backdropDownRef = useRef(false);
+  const onCloseRef = useRef(onClose);
 
   useEffect(() => {
-    if (!cell || typeof document === 'undefined') return;
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const display = cell ? resolvePeakCellDisplay(cell) : null;
+  const openKey = cell && display?.kind === 'trigger' ? `${cell.key}:${cell.refStatus}` : null;
+
+  useEffect(() => {
+    if (!openKey || typeof document === 'undefined') return;
+    backdropDownRef.current = false;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     closeBtnRef.current?.focus();
@@ -31,7 +42,7 @@ export function BuildingPeakHoldersModal({ buildingZh, cell, currentCiv, onPickC
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       trapFocusTab(event, dialogRef.current, DRAWER_FOCUSABLE_SELECTOR);
@@ -41,33 +52,37 @@ export function BuildingPeakHoldersModal({ buildingZh, cell, currentCiv, onPickC
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [cell, onClose]);
+  }, [openKey]);
 
-  if (!cell) return null;
-
-  const isPartial = cell.refStatus === 'partial';
-  const tieText = cell.allTied ? '全部并列' : cell.holders.length === 1 ? '唯一峰值' : `${cell.holders.length} 家并列`;
-
-  const heading = isPartial ? `${cell.label} · 已知最高 ${cell.peakText ?? '—'}` : `${cell.label} · 帝王峰值 ${cell.peakText ?? '—'}`;
+  if (!cell || !display || display.kind !== 'trigger') return null;
 
   return (
     <div
       className="bd-modal-backdrop"
       data-t="building-peak-holders-modal"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        const startedOnBackdrop = event.target === event.currentTarget;
+        backdropDownRef.current = startedOnBackdrop;
+        if (startedOnBackdrop) event.preventDefault();
+      }}
+      onClick={(event) => {
+        const shouldClose = event.target === event.currentTarget && (backdropDownRef.current || event.detail === 0);
+        backdropDownRef.current = false;
+        if (shouldClose) onClose();
       }}
     >
       <div ref={dialogRef} className="bd-modal-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <header className="bd-modal-head">
           <div className="bd-modal-title-group">
-            <h2 id={titleId}>{heading}</h2>
+            <h2 id={titleId}>
+              {display.modalHeadingPrefix} <span className="num nw">{display.valueText}</span>
+            </h2>
             <p className="bd-modal-sub">
               {buildingZh} · 帝王满科技 · 有效{' '}
               <span className="num nw">
                 {cell.validCount}/{cell.expectedCount}
               </span>{' '}
-              · {tieText}
+              · {display.modalTieText}
             </p>
           </div>
           <button ref={closeBtnRef} type="button" className="bd-btn bd-modal-close" onClick={onClose} aria-label="关闭名单">
@@ -86,7 +101,7 @@ export function BuildingPeakHoldersModal({ buildingZh, cell, currentCiv, onPickC
                   <span className="bd-modal-civ">
                     {civInfo && <CivIcon c={civInfo} />}
                     <span className="bd-modal-civ-name">{holder.civZh}</span>
-                    <span className="bd-modal-civ-val num nw">{cell.peakText}</span>
+                    <span className="bd-modal-civ-val num nw">{display.valueText}</span>
                   </span>
                   {isCurrent ? (
                     <span className="bd-modal-current-badge">当前文明</span>
