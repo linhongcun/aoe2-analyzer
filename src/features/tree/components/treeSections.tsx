@@ -31,14 +31,14 @@ export function Legend({ mine, other }: { mine: string; other: string | null }) 
         区域科技／建筑
       </span>
       {other && (
-        <>
+        <span className="tleg-diff">
           <span>
             <i className="tl1 onlyA" />仅 {mine} 有
           </span>
           <span>
             <i className="tl1 onlyB" />仅 {other} 有
           </span>
-        </>
+        </span>
       )}
     </div>
   );
