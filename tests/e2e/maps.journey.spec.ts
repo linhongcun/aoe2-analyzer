@@ -11,10 +11,12 @@ import {
   expectNoWrappedNums,
   expectResponsiveClean,
   hashParams,
+  nextFrames,
   openRoute,
   test,
   type Page,
 } from './helpers/journey';
+import { assertChapterJump, assertOpeningReadingLayout } from './mapsOpeningJourney';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -360,6 +362,116 @@ test('Active-only same-size directory navigation, back focus, filter undo & cata
   await expect(page.locator('.map-result-count')).toHaveText('共 83 张地图');
 });
 
+test('Modeled opening dedup, chapter keyboard focus & responsive reading order', async ({ page }) => {
+  await openRoute(page, '/maps?map=arabia&size=1v1', '[data-testid="map-opening-section"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expect(page.getByTestId('map-opening-section')).toHaveCount(1);
+  await expect(page.locator('.map-zone-summary-bar, [data-testid="map-nomad-zero-tc-declaration"]')).toHaveCount(0);
+  await expect(page.getByTestId('map-physical-workbench')).not.toContainText('开局实体');
+  expect(await page.evaluate(() => document.activeElement?.id ?? '')).not.toMatch(/^map-(opening|wb-zones)-head$/);
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    for (const vp of [
+      { width: 1280, height: 900, cols: 4, resource: '资源分布', opening: '开局条件' },
+      { width: 390, height: 844, cols: 2, resource: '资源', opening: '开局' },
+      { width: 360, height: 844, cols: 2, resource: '资源', opening: '开局' },
+    ] as const) {
+      const label = `${theme} ${vp.width}x${vp.height}`;
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+      await nextFrames(page, 2);
+      await assertOpeningReadingLayout(page, vp.cols, label);
+      await assertChapterJump(page, vp.resource, 'map-wb-zones-head', false, `${label} resources click`);
+      await assertChapterJump(page, vp.opening, 'map-opening-head', true, `${label} opening Enter`);
+      await page.keyboard.press('Tab');
+      const summary = page.locator('#map-wb-provenance-details > summary');
+      await expect(summary, `${label} next Tab reaches provenance summary`).toBeFocused();
+      await page.keyboard.press('Enter');
+      expect(await page.locator('#map-wb-provenance-details').evaluate((el: HTMLDetailsElement) => el.open), `${label} provenance opens`).toBe(true);
+      await page.keyboard.press('Enter');
+      expect(await page.locator('#map-wb-provenance-details').evaluate((el: HTMLDetailsElement) => el.open), `${label} provenance closes`).toBe(false);
+      await expectNoHorizontalOverflow(page, `${label} opening overflow`);
+      await expectNoWrappedNums(page, '#map-details', `${label} opening wrapped nums`);
+    }
+  }
+});
+
+test('Modeled opening redraws without stale state across continuous map and size switches', async ({ page }) => {
+  await openRoute(page, '/maps?map=arena&size=3v3&role=pocket', '[data-testid="map-opening-section"]', { viewport: { width: 1280, height: 900 } });
+  const opening = page.getByTestId('map-opening-section');
+  const scope = page.getByTestId('map-opening-sandbox-scope');
+  await expect(opening).toContainText('预建石墙与城门');
+  await expect(opening).toContainText('城门朝向中场');
+  await expect(scope).toHaveText('3v3 仅查资料，试算需改用 1v1，支持完整开局方案，可结合文明看差异。');
+  await expect(page.locator('[data-topo-slot]')).toHaveCount(6);
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', '#/sandbox?map=arena&src_map=arena&src_size=3v3&src_role=pocket');
+
+  await page.evaluate(() => { window.location.hash = '/maps?map=black-forest&size=4v4'; });
+  await expect(scope).toHaveText('4v4 仅查资料，试算需改用 1v1，仅用 1 局样本的林道中位值试算，无近远档。');
+  await expect(opening).toContainText('树海分隔，林间隘口需自行封堵');
+  await expect(opening).not.toContainText('城门朝向中场');
+  const sizeGroup = page.getByTestId('map-physical-workbench').getByRole('group', { name: '对局规模' });
+  const bf1 = sizeGroup.getByRole('button', { name: /1v1/ });
+  await bf1.click();
+  await expect(scope).toHaveText('1v1 沙盘仅用 1 局样本的林道中位值试算，无近远档。');
+  await expect(bf1).toBeFocused();
+  await sizeGroup.getByRole('button', { name: /4v4/ }).click();
+  await expect(scope).toHaveText('4v4 仅查资料，试算需改用 1v1，仅用 1 局样本的林道中位值试算，无近远档。');
+
+  await page.evaluate(() => { window.location.hash = '/maps?map=nomad&size=4v4'; });
+  await expect(scope).toHaveText('4v4 仅查资料，试算需改用 1v1，从散民汇合、建城算到首名新训村民，外环可捕鱼，但试算不含后续经济、船坞或渔船。');
+  await expect(opening).toContainText('随机分散');
+  await expect(opening).toContainText('0 座');
+  await expect(opening).not.toContainText('树海分隔');
+  await page.getByTestId('map-physical-workbench').getByRole('group', { name: '对局规模' }).getByRole('button', { name: /1v1/ }).click();
+  await expect(scope).toHaveText('1v1 沙盘从散民汇合、建城算到首名新训村民，外环可捕鱼，但试算不含后续经济、船坞或渔船。');
+  await expect(opening).not.toContainText('1 座');
+
+  await openRoute(page, '/maps?map=islands&size=4v4', '[data-testid="map-unmodeled-size-notice"]');
+  await expect(page.getByTestId('map-opening-section')).toHaveCount(0);
+  await expect(page.getByTestId('map-zone-ledger')).toHaveCount(0);
+  await expect(page.getByTestId('map-nomad-zone-ledger')).toHaveCount(0);
+});
+
+test('Arabia 2v2 sandbox conversion roundtrip, share reopen & invalid-param cleanup notice', async ({ page }) => {
+  await openRoute(page, '/maps?map=arabia&size=2v2&seed=max&herd=cow', '[data-testid="map-opening-section"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.getByTestId('map-opening-sandbox-scope')).toHaveText('2v2 仅查资料，试算需改用 1v1，支持完整开局方案，可结合文明看差异。');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', '#/sandbox?map=arabia&tier=max&herd=cow&src_map=arabia&src_size=2v2&src_seed=max&src_herd=cow');
+  await page.getByTestId('map-sandbox-link').click();
+  await expect(page.getByTestId('sbx-origin-banner')).toBeVisible();
+  expect(['map', 'tier', 'herd', 'src_map', 'src_size', 'src_seed', 'src_herd'].map((key) => hashParams(page).get(key))).toEqual(['arabia', 'max', 'cow', 'arabia', '2v2', 'max', 'cow']);
+  await expect(page.getByTestId('sbx-map-tier-max')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('sbx-map-herd-cow')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('sbx-origin-banner')).toContainText('来自阿拉伯半岛 2v2 偏远');
+
+  await page.getByTestId('sbx-map-tier-typical').click();
+  await expect.poll(() => hashParams(page).get('tier')).toBeNull();
+  await page.getByTestId('sbx-map-herd-sheep').click();
+  await expect.poll(() => hashParams(page).get('herd')).toBeNull();
+  expect([hashParams(page).get('src_seed'), hashParams(page).get('src_herd')]).toEqual(['max', 'cow']);
+  await expect(page.getByTestId('sbx-origin-return-link')).toHaveAttribute('href', '#/maps?map=arabia&size=2v2&seed=max&herd=cow');
+  await page.getByTestId('sbx-origin-return-link').click();
+  await expect(page).toHaveURL(/#\/maps\?map=arabia&size=2v2&seed=max&herd=cow$/);
+  await expect(page.getByTestId('map-physical-workbench')).toContainText('2v2 双边家 · P90 档');
+  await expect(page.getByTestId('map-physical-workbench')).toContainText('7 牛');
+
+  await page.evaluate(() => {
+    const store = { last: '' };
+    (window as unknown as { __clip: typeof store }).__clip = store;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { store.last = text; } } });
+  });
+  await page.getByTestId('map-copy-detail-link').getByRole('button').click();
+  const copied = await page.evaluate(() => (window as unknown as { __clip: { last: string } }).__clip.last);
+  expect(copied).toMatch(/#\/maps\?map=arabia&size=2v2&seed=max&herd=cow$/);
+  await page.goto(copied);
+  await expect(page.getByTestId('map-physical-workbench')).toBeVisible();
+  await expect(page).toHaveURL(/#\/maps\?map=arabia&size=2v2&seed=max&herd=cow$/);
+  await expect(page.getByTestId('map-physical-workbench')).toContainText('2v2 双边家 · P90 档');
+
+  await openRoute(page, '/maps?map=arabia&size=2v2&seed=bad&herd=bad', '[data-testid="map-physical-workbench"]');
+  await expect(page).toHaveURL(/#\/maps\?map=arabia&size=2v2$/);
+  await expect(page.locator('.map-wb-notice-bar').filter({ hasText: '已按有效条件显示' })).toContainText('距离档位、牲畜与当前地图或人数不符，已按有效条件显示。');
+});
+
 test('Arena 1v1 physical workbench, 4v4 multi-size topology, Nomad scope & responsive WCAG AA', async ({ page }) => {
   // Arena 1v1 workbench & legacy param cleanup
   await openRoute(page, '/maps?map=arena&civ=Franks&opp=Goths&age=3&goldpos=forward&seed=max&herd=cow', '[data-testid="map-physical-workbench"]', {
@@ -386,6 +498,12 @@ test('Arena 1v1 physical workbench, 4v4 multi-size topology, Nomad scope & respo
   await expect.poll(() => hashParams(page).get('role')).toBe('pocket');
   await wb.locator('[data-topo-slot="2"]').click();
   await expect.poll(() => hashParams(page).get('route')).toBe('pocket_to_ally_pocket_wall');
+  await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', '#/sandbox?map=arena&src_map=arena&src_size=4v4&src_role=pocket&src_route=pocket_to_ally_pocket_wall');
+  await page.getByTestId('map-sandbox-link').click();
+  await expect(page.getByTestId('sbx-origin-banner')).toContainText('来自竞技场 4v4');
+  expect([hashParams(page).get('role'), hashParams(page).get('route'), hashParams(page).get('src_role'), hashParams(page).get('src_route')]).toEqual([null, null, 'pocket', 'pocket_to_ally_pocket_wall']);
+  await page.getByTestId('sbx-origin-return-link').click();
+  await expect(page).toHaveURL(/#\/maps\?map=arena&size=4v4&role=pocket&route=pocket_to_ally_pocket_wall$/);
 
   // Nomad 4 sizes keep nominal vs replay grid note without basic notice
   for (const [sz, nominal, grid] of [

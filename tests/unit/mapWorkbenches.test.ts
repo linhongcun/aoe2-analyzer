@@ -23,8 +23,10 @@ import { rulesForCustomBuild } from '../../src/features/builds/custom/customBuil
 import { decodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
 import { supportsMapHerdChoice } from '../../src/features/builds/custom/customBuildHerdCodec';
 import { MapArabiaOpennessSlot } from '../../src/features/maps/components/MapArabiaOpennessSlot';
+import { MapBaseOpeningGrid } from '../../src/features/maps/components/MapDetailSummaryCards';
 import { MapForestChokeWorkbenchBody } from '../../src/features/maps/components/MapForestChokeWorkbenchBody';
 import { MapNomadWorkbenchBody } from '../../src/features/maps/components/MapNomadWorkbenchBody';
+import MapPhysicalWorkbench from '../../src/features/maps/components/MapPhysicalWorkbench';
 import { MapProvenanceDetails } from '../../src/features/maps/components/MapProvenanceDetails';
 import { MapSandboxCard } from '../../src/features/maps/components/MapSandboxCard';
 import { MapZoneLedger } from '../../src/features/maps/components/MapZoneLedger';
@@ -57,6 +59,19 @@ const WALL_UNKNOWN_KEYS = [
 const knownIds = catalog.maps.map((map) => map.id);
 const selectView = (raw: string | null, ids: string[], implicitId = 'arabia') => selectMap({ raw, filteredIds: ids, knownIds, implicitId });
 const renderMapsPage = (search = '') => renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [`/maps${search}`] }, createElement(Maps)));
+const renderPhysicalWorkbenchForOpening = (mapId: 'arabia' | 'arena' | 'black-forest' | 'nomad', size: MapMatchSize): string => {
+  const model = getMapPhysicalModel(mapId, size)!;
+  return renderInRouter(createElement(MapPhysicalWorkbench, {
+    mapId, model, availableSizes: MAP_SIZES, params: new URLSearchParams(`size=${size}`), onUpdateParams: () => undefined,
+  }));
+};
+const extractSectionText = (html: string, testId: string): string => {
+  const start = html.indexOf(`data-testid="${testId}"`);
+  if (start < 0) return '';
+  const end = html.indexOf('</section>', start);
+  return htmlText(html.slice(start, end >= 0 ? end + '</section>'.length : undefined));
+};
+const countText = (text: string, needle: string) => text.split(needle).length - 1;
 const boxesOverlap = (a: TopoLabelBox, b: typeof SCALE_BAR_BOX) =>
   a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 const inBoundsAndClear = (boxes: readonly TopoLabelBox[]) =>
@@ -287,6 +302,56 @@ describe('阿拉伯与竞技场工作台：开放数据契约、2D 开放拓扑 
   });
 });
 
+describe('四张建模地图唯一开局条件与资源账本去重', () => {
+  it('四图 16 档仅保留一份每家基础清单，账本保留物理边界且不含沙盘指路或旧复述节点', () => {
+    const cases: readonly {
+      readonly mapId: 'arabia' | 'arena' | 'black-forest' | 'nomad'; readonly resourceTitle: string; readonly villagerLabel: string; readonly physicalBoundary: string | null;
+      readonly tc: string; readonly villagers: string; readonly scout: string; readonly wall: string; readonly qualifier: string | null; readonly scopeSuffix: string;
+    }[] = [
+      { mapId: 'arabia', resourceTitle: '三分区开放资源账本', villagerLabel: '村民', physicalBoundary: '开放地形的距离、高地与开阔度仅描述地图条件，不作策略推演。', tc: '1 座', villagers: '3 名', scout: '1 名', wall: '无预置墙门', qualifier: '开放地形', scopeSuffix: '支持完整开局方案，可结合文明看差异。' },
+      { mapId: 'arena', resourceTitle: '三分区资源账本', villagerLabel: '村民', physicalBoundary: null, tc: '1 座', villagers: '3 名', scout: '1 名', wall: '预建石墙与城门', qualifier: '城门朝向中场', scopeSuffix: '支持完整开局方案，可结合文明看差异。' },
+      { mapId: 'black-forest', resourceTitle: '黑森林三分区资源账本', villagerLabel: '村民', physicalBoundary: '林道、隘口与绕行距离仅描述地形，不含行军耗时，不作策略推演。', tc: '1 座', villagers: '3 名', scout: '1 名', wall: '无预建墙门', qualifier: '树海分隔，林间隘口需自行封堵', scopeSuffix: '仅用 1 局样本的林道中位值试算，无近远档。' },
+      { mapId: 'nomad', resourceTitle: '全岛海陆离散资源账本', villagerLabel: '散民', physicalBoundary: '仅统计标准游牧环海陆岛的地形与资源，不含陆地游牧或水上游牧，不作策略推演。', tc: '0 座', villagers: '3 名', scout: '0 名', wall: '无预置墙门', qualifier: '随机分散', scopeSuffix: '从散民汇合、建城算到首名新训村民，外环可捕鱼，但试算不含后续经济、船坞或渔船。' },
+    ];
+    const relicCounts: Readonly<Record<MapMatchSize, number>> = { '1v1': 5, '2v2': 7, '3v3': 8, '4v4': 9 };
+    for (const c of cases) {
+      for (const size of MAP_SIZES) {
+        const html = renderPhysicalWorkbenchForOpening(c.mapId, size);
+        const text = htmlText(html);
+        const zoneText = extractSectionText(html, c.mapId === 'nomad' ? 'map-nomad-zone-ledger' : 'map-zone-ledger');
+        const openingText = extractSectionText(html, 'map-opening-section');
+        expect(zoneText, `${c.mapId} ${size} 资源账本标题`).toContain(c.resourceTitle);
+        expect(zoneText).not.toContain('开局规则');
+        expect(zoneText).not.toMatch(/用沙盘继续研究|带入 1v1|改用 1v1|算至首名新训村民|开局实体/);
+        if (c.physicalBoundary) expect(text, `${c.mapId} ${size} 账本下方物理边界`).toContain(c.physicalBoundary);
+        else expect(text, `${c.mapId} ${size} 不添加物理说明栏`).not.toContain('不作策略推演');
+        expect(countText(text, c.physicalBoundary ?? '不作策略推演'), `${c.mapId} ${size} 物理边界唯一`).toBe(c.physicalBoundary ? 1 : 0);
+        expect((html.match(/data-testid="map-opening-section"/g) ?? []).length).toBe(1);
+        expect(html).not.toMatch(/map-zone-summary-bar|map-nomad-zero-tc-declaration|不含单文明开局特例|文明差异见沙盘/);
+        expect(openingText, `${c.mapId} ${size} 开局标题说明`).toMatch(/开局条件\s*每家基础开局 · 按地图脚本，未计文明特例。/);
+        for (const needle of [c.tc, c.villagers, c.scout, c.wall]) expect(countText(openingText, needle), `${c.mapId} ${size} ${needle}`).toBe(1);
+        expect(openingText).toContain(c.villagerLabel);
+        if (c.qualifier) expect(openingText).toContain(c.qualifier);
+        const prefix = size === '1v1' ? '1v1 沙盘' : `${size} 仅查资料，试算需改用 1v1，`;
+        expect(openingText).toContain(`${prefix}${c.scopeSuffix}`);
+        const order = [html.indexOf('data-testid="map-resource-core-summary"'), html.indexOf('data-testid="map-opening-section"'), html.indexOf('id="sec-provenance"')];
+        expect(order.every((x) => x >= 0) && order[0]! < order[1]! && order[1]! < order[2]!, `${c.mapId} ${size} 摘要-开局-溯源顺序`).toBe(true);
+        if (c.mapId === 'nomad') {
+          expect(text).toContain('分母是有效落城观测数。全岛人均资源不能当作自家存量。');
+          expect(text).not.toContain('主金名义储量');
+        } else {
+          expect(text).toContain('脚本请求不保证实际生成，储量按固定数据折算。');
+          expect(text).toContain('5,600 金');
+          expect(text).toContain('1,750 石');
+          const model = getMapPhysicalModel(c.mapId, size)!;
+          expect(text).toContain(`${model.zones.center.relicCount} 件`);
+          if (c.mapId === 'arabia') expect(model.zones.center.relicCount).toBe(relicCounts[size]);
+        }
+      }
+    }
+  });
+});
+
 describe('黑森林工作台：1v1 三诚实态、全 25 路段 0 叠字与沙盘单局试算边界', () => {
   it('黑森林四档实测属性、1v1 三态夹具、非石墙溯源行与 75 态树海拓扑 0 叠字', () => {
     for (const size of MAP_SIZES) {
@@ -315,14 +380,21 @@ describe('黑森林工作台：1v1 三诚实态、全 25 路段 0 叠字与沙�
       expect(buildProvenanceBasisRows(fx, fx.teamLayout.defaultRole, cal).map((r) => `${r.label}:${r.basis}:${r.note}`).join('\n')).not.toMatch(/预置石墙|己方城门|隔墙净距/);
     }
 
-    const renderNote = (model: MapPhysicalModel) => htmlText(renderToStaticMarkup(createElement(MapForestChokeWorkbenchBody, {
+    const renderBodyHtml = (model: MapPhysicalModel) => renderToStaticMarkup(createElement(MapForestChokeWorkbenchBody, {
       model, state: { size: model.matchSize, role: model.teamLayout.defaultRole, route: null, seed: 'typical', herd: 'sheep' },
       actions: { patchState: () => undefined, switchSize: () => undefined, switchRole: () => undefined, selectRoute: () => undefined },
       calibration: resolveMapCalibrationSummary(model), zoneSummary: summarizeZoneResources(model, { herd: 'sheep' }),
-    })).match(/<div[^>]*data-testid="map-wb-forest-scope-note"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '');
-    expect(renderNote(mA)).toContain('带入 1v1 单局试算');
-    expect(renderNote(getMapPhysicalModel('black-forest', '4v4')!)).toContain('改用 1v1 单局试算');
+    }));
+    const renderNote = (model: MapPhysicalModel) => htmlText(renderBodyHtml(model).match(/<div[^>]*data-testid="map-wb-forest-scope-note"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '');
+    expect(renderNote(mA)).toBe('林道、隘口与绕行距离仅描述地形，不含行军耗时，不作策略推演。');
+    expect(renderNote(getMapPhysicalModel('black-forest', '4v4')!)).toBe('林道、隘口与绕行距离仅描述地形，不含行军耗时，不作策略推演。');
+    for (const model of [mA, getMapPhysicalModel('black-forest', '4v4')!]) expect(renderNote(model)).not.toMatch(/带入|改用|用沙盘继续研究/);
     expect(renderNote(mC)).toBe('黑森林 1v1 缺少同版实测录像，仅展示地图脚本约束，暂不提供沙盘试算入口。');
+    const renderEntry = (size: MapMatchSize) => htmlText(renderInRouter(createElement(MapSandboxCard, {
+      mapId: 'black-forest', mapName: '黑森林', size, seed: 'typical', herd: 'sheep', calibrationState: resolveMapCalibrationSummary(getMapPhysicalModel('black-forest', size)!).state,
+    })));
+    expect(renderEntry('1v1')).toContain('带入 1v1 单局试算');
+    expect(renderEntry('4v4')).toContain('改用 1v1 单局试算');
 
     const bySize: Record<MapMatchSize, MapPhysicalModel> = { '1v1': mA, '2v2': getMapPhysicalModel('black-forest', '2v2')!, '3v3': getMapPhysicalModel('black-forest', '3v3')!, '4v4': getMapPhysicalModel('black-forest', '4v4')! };
     let totalCards = 0;
@@ -408,20 +480,32 @@ describe('游牧工作台：0-TC 物理不变量、12 组环海拓扑 0 叠字�
       return renderInRouter(createElement('div', null,
         createElement(MapSandboxCard, { mapId: 'nomad', mapName: '标准游牧', size, calibrationState: calibration.state }),
         createElement(MapNomadWorkbenchBody, { model, seed: 'typical', calibration }),
+        createElement(MapBaseOpeningGrid, { model, role: 'solo', route: null, seed: 'typical', calibrationState: calibration.state }),
         createElement(MapProvenanceDetails, { model, role: 'solo', calibration, open: true }),
       ));
     };
     const openHtml4 = renderNomad('4v4');
-    expect([openHtml4.includes('0 座城镇中心'), openHtml4.includes('动作流实测'), /石墙内缘|墙半径|2v2 双边家|推荐文明/.test(openHtml4)]).toEqual([true, true, false]);
+    const openText4 = extractSectionText(openHtml4, 'map-opening-section');
+    expect([openText4.includes('0 座'), openText4.includes('3 名'), openText4.includes('0 名'), openText4.includes('随机分散'), openText4.includes('无预置墙门'), openHtml4.includes('动作流实测'), openHtml4.includes('外环海域可建船坞捕鱼')]).toEqual([true, true, true, true, true, true, true]);
+    expect([openHtml4.includes('map-nomad-zero-tc-declaration'), /石墙内缘|墙半径|2v2 双边家|推荐文明/.test(openHtml4)]).toEqual([false, false]);
+    expect(openHtml4).toContain('仅统计标准游牧环海陆岛的地形与资源，不含陆地游牧或水上游牧，不作策略推演。');
 
     setNomadTrialPublicEnabledForTest(true);
     try {
-      expect([renderNomad('1v1').includes('算至首名新训村民'), renderNomad('4v4').includes('改用 1v1 算至首民'), renderNomad('4v4').includes('data-testid="map-sandbox-link"')]).toEqual([true, true, true]);
+      const opening1 = extractSectionText(renderNomad('1v1'), 'map-opening-section');
+      const opening4 = extractSectionText(renderNomad('4v4'), 'map-opening-section');
+      expect(opening1).toContain('1v1 沙盘从散民汇合、建城算到首名新训村民，外环可捕鱼，但试算不含后续经济、船坞或渔船。');
+      expect(opening4).toContain('4v4 仅查资料，试算需改用 1v1，从散民汇合、建城算到首名新训村民，外环可捕鱼，但试算不含后续经济、船坞或渔船。');
+      const entry1 = renderInRouter(createElement(MapSandboxCard, { mapId: 'nomad', mapName: '标准游牧', size: '1v1', calibrationState: 'calibrated' }));
+      const entry4 = renderInRouter(createElement(MapSandboxCard, { mapId: 'nomad', mapName: '标准游牧', size: '4v4', calibrationState: 'calibrated' }));
+      expect(htmlText(entry1.match(/<a[^>]*data-testid="map-sandbox-link"[\s\S]*?<\/a>/)?.[0] ?? '')).toContain('算至首名新训村民');
+      expect(htmlText(entry4.match(/<a[^>]*data-testid="map-sandbox-link"[\s\S]*?<\/a>/)?.[0] ?? '')).toContain('改用 1v1 算至首民');
     } finally { setNomadTrialPublicEnabledForTest(null); }
     setNomadTrialPublicEnabledForTest(false);
     try {
       const closed1 = renderNomad('1v1');
-      expect([closed1.includes('当前仅提供物理资料，暂未开放游牧首民试算。'), closed1.includes('data-testid="map-sandbox-link"')]).toEqual([true, false]);
+      const closedOpening = extractSectionText(closed1, 'map-opening-section');
+      expect([closedOpening.includes('无初始城镇中心，暂不提供首民试算。'), closedOpening.includes('从散民汇合、建城算到首名新训村民'), closed1.includes('data-testid="map-sandbox-link"')]).toEqual([true, false, false]);
     } finally { setNomadTrialPublicEnabledForTest(null); }
     expect([formatMapEnvLabel('nomad'), isSandboxSupportedMapId('nomad'), getSandboxMapPhysicalModel('nomad')]).toEqual(['标准游牧 1v1 · 中档', false, null]);
     expect(resolveSandboxMapCapability('nomad', '1v1', { nomadPublicEnabled: false })).toMatchObject({ kind: 'nomad_first_vil_trial', canSolveDirectly: false, gatedByReleaseHold: true });
