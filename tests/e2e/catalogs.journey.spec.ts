@@ -4,6 +4,13 @@
  * entity history timelines & responsive WCAG AA hygiene.
  */
 import {
+  attachSlashFocusTrace,
+  cleanupSlashFocusTrace,
+  collectSlashFocusTrace,
+  installSlashFocusTrace,
+  snapshotSlashFocusBeforePress,
+} from './helpers/catalogSlashFocusTrace';
+import {
   verifyFullResetNoQueryPreviewCopyAndExceptions,
   verifyMobilePanelsAnd360Reachability,
   verifySingleAndComboMatrix,
@@ -375,10 +382,20 @@ test('placeholder contrast covers extended pickers, inline searches, IME, errors
     all.push(await measureOne(page.locator('#option-search'), { target: 'civ-filter-option-search', width: 1280, theme, state: 'empty-unfocused' }));
   }
 
+  await installSlashFocusTrace(page);
   await openRoute(page, '/units', '#uq', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   const uq = page.locator('#uq');
-  await page.keyboard.press('/');
-  await expect(uq).toBeFocused();
+  await snapshotSlashFocusBeforePress(page);
+  try {
+    await page.keyboard.press('/');
+    await expect(uq).toBeFocused();
+  } catch (error) {
+    const diag = await collectSlashFocusTrace(page);
+    await attachSlashFocusTrace(testInfo, diag);
+    throw error;
+  } finally {
+    await cleanupSlashFocusTrace(page);
+  }
   const beforeIme = page.url();
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.imeSetComposition', { text: 'qi', selectionStart: 2, selectionEnd: 2 });
