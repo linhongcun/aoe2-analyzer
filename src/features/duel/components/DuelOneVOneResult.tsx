@@ -1,8 +1,9 @@
 /** 单兵种 1v1 结果区。 */
-import { useMemo, type Ref, type RefObject } from 'react';
+import { useCallback, useMemo, useState, type Ref, type RefObject } from 'react';
 import { oneWay, unitIsNonAttackingCaster } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
 import type { SimContext } from '../../../domain/simulator';
+import { useDuelZoomFocusCorrection } from '../hooks/useDuelZoomFocusCorrection';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import { effectiveOneMaxHp } from '../logic/dismountFormat';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
@@ -42,6 +43,15 @@ export function OneVOne({
   const ba = useMemo(() => (fallback ? fallback.ba : oneWay(B.F, A.F)), [fallback, B.F, A.F]);
   const unitById = useMemo(() => ({ [A.u.id]: A.u, [B.u.id]: B.u }), [A.u, B.u]);
   const { onSeekReady, seekTime } = useReplaySeek();
+  const [resultNode, setResultNode] = useState<HTMLDivElement | null>(null);
+  const setResultRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      setResultNode(node);
+      if (typeof resultElRef === 'function') resultElRef(node);
+    },
+    [resultElRef],
+  );
+  useDuelZoomFocusCorrection(resultNode, outcome.configSig);
 
   const sim2dTimeline = useMemo(() => {
     if (!sim?.replay) return undefined;
@@ -107,7 +117,7 @@ export function OneVOne({
   const noUnit = aNoAttack ? A.u : B.u, foeUnit = aNoAttack ? B.u : A.u;
 
   return (
-    <div id="duel-res" className="posbox" ref={resultElRef}>
+    <div id="duel-res" className="posbox" ref={setResultRef}>
       {s ? (
         <DuelOutcomeHeader
           title={duelOutcomeTitle(s.status, s.winner, (s.winner === 'a' ? A : B).u.zh)} model="2D 逐单位仿真" tone={summary.winner} neutral={s.status !== 'win'}
