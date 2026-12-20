@@ -40,4 +40,28 @@ describe('Civ catalog return resize geometry and scroll classification', () => {
     expect(classifyCivCatalogScroll({ ...base, targetTopBefore: null, targetTopAfter: null })).toBe('independent');
     expect(classifyCivCatalogScroll({ ...base, targetTopBefore: null, targetTopAfter: null, viewportChanged: true, layoutSyncPending: true })).toBe('layout');
   });
+
+  it('keeps paired scrollY and targetTop snapshots so same-frame +4px scrolls stay independent', () => {
+    const wideFocused = {
+      own: false,
+      historyPending: false,
+      sourceY: 347,
+      previousY: 347,
+      currentY: 351,
+      targetTopBefore: 83.234375,
+      targetTopAfter: 79.234375,
+      viewportChanged: true,
+      layoutSyncPending: true,
+    };
+    const narrowPending = {
+      ...wideFocused,
+      targetTopBefore: 137.828125,
+      targetTopAfter: 133.828125,
+      viewportChanged: false,
+    };
+    expect(classifyCivCatalogScroll(wideFocused)).toBe('independent');
+    expect(classifyCivCatalogScroll(narrowPending)).toBe('independent');
+    expect(classifyCivCatalogScroll({ ...wideFocused, targetTopAfter: 83.234375 })).toBe('layout');
+    expect(classifyCivCatalogScroll({ ...narrowPending, targetTopAfter: 137.828125 })).toBe('layout');
+  });
 });

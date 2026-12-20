@@ -176,6 +176,28 @@ export async function expectCatalogFirstKeyRoundTrip(page: Page, civ: CatalogRes
   await expect(link).toBeFocused();
 }
 
+function hadThreeIdenticalNarrowFramesBeforeWide(probe: CatalogResizeProbe): boolean {
+  const limit = probe.firstWideFrame ?? probe.frames.length + 1;
+  let runKey = '';
+  let run = 0;
+  for (const frame of probe.frames) {
+    if (frame.frame >= limit) break;
+    if (frame.width !== 390 || frame.active !== 'civ-bonuses-catalog-link' || frame.top === null) {
+      runKey = '';
+      run = 0;
+      continue;
+    }
+    const key = `${frame.width}|${frame.scrollY}|${frame.top}|${frame.bars.join(',')}`;
+    if (key === runKey) run += 1;
+    else {
+      runKey = key;
+      run = 1;
+    }
+    if (run >= 3) return true;
+  }
+  return false;
+}
+
 export async function runCatalogResizeRound(page: Page, civ: CatalogResizeCiv, mode: CatalogResizeMode, firstKey: CatalogFirstKey, natural: boolean) {
   await prepareNarrowCatalogEntry(page, civ, natural);
   const before = await readCatalogEntryGeometry(page);
@@ -200,9 +222,15 @@ export async function runCatalogResizeRound(page: Page, civ: CatalogResizeCiv, m
   else expect(probe.firstWideFrame!).toBeGreaterThan(probe.resizeRequestFrame!);
   expect(await page.evaluate(() => window.innerWidth)).toBe(1280);
   expect(stable.width).toBeGreaterThan(before.width);
-  expect(stable.scrollY, `${civ.en} ${mode} req=${probe.resizeRequestFrame} firstWide=${probe.firstWideFrame} frames=${JSON.stringify(probe.frames)}`).toBeLessThan(347);
-  const metrics = await expectCatalogEntryFullyExposed(page);
-  expect(metrics.outerTopGap).toBeLessThan(1);
+  const settledNarrowBeforeWide = mode === 'frame2' && hadThreeIdenticalNarrowFramesBeforeWide(probe);
+  if (settledNarrowBeforeWide) {
+    // 外部放宽 IPC 晚于 3 次连续相同窄屏绘制才到达时，不得重启或追滚。
+    expect(stable.scrollY, `${civ.en} ${mode} late-wide firstWide=${probe.firstWideFrame}`).toBe(347);
+  } else {
+    expect(stable.scrollY, `${civ.en} ${mode} req=${probe.resizeRequestFrame} firstWide=${probe.firstWideFrame} frames=${JSON.stringify(probe.frames)}`).toBeLessThan(347);
+    const metrics = await expectCatalogEntryFullyExposed(page);
+    expect(metrics.outerTopGap).toBeLessThan(1);
+  }
   await expectCatalogFirstKeyRoundTrip(page, civ, firstKey);
 }
 

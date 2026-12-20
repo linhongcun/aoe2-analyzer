@@ -6,11 +6,12 @@ import {
   exposeCatalogResizeControl,
   insertMainTopSpacer,
   prepareHeldFocusedWideReturn,
+  prepareNarrowCatalogEntry,
   releaseCatalogHold,
   runCatalogResizeRound,
   type CatalogResizeCiv,
 } from './helpers/civCatalogReturnResize';
-import { enterCatalog, expectCatalogEntryRestored } from './helpers/civCatalogReturn';
+import { expectCatalogDestination, enterCatalog, expectCatalogEntryRestored } from './helpers/civCatalogReturn';
 import { expect, nextFrames, openRoute, test, withIsolatedPage, type Page } from './helpers/journey';
 
 const franks: CatalogResizeCiv = CATALOG_CASES.Franks;
@@ -126,6 +127,7 @@ test('civ catalog return keeps safe position, does not replay, and classifies sm
         await expect(page.getByTestId('civ-bonuses-catalog-link')).toBeFocused();
         if (kind === 'insert') {
           await expectCatalogEntryFullyExposed(page);
+          expect(await page.evaluate(() => window.scrollY)).toBe(321);
           expect(await page.evaluate(() => (window as unknown as { __catalogFocusCount?: number }).__catalogFocusCount)).toBe(1);
         } else {
           expect(await page.evaluate(() => window.scrollY)).toBe(beforeY + 4);
@@ -214,4 +216,167 @@ test('civ catalog return cancellation covers player takeover in pending and focu
       { hasTouch: action === 'touch' },
     );
   }
+});
+
+test('civ catalog return treats same-frame scrollBy(0, 4) before measure as independent without ariaBusy', async ({ browser }) => {
+  await withIsolatedPage(
+    browser,
+    async (page) => {
+      await openNarrowFranks(page);
+      await prepareNarrowCatalogEntry(page, franks, false);
+      await page.keyboard.press('Enter');
+      await expectCatalogDestination(page, franks);
+      await page.evaluate(() => {
+        const win = window as unknown as { __earlyLive?: { fired: boolean; stop: boolean; focusCount: number; prevTop: number | null; sameCount: number } };
+        const state = { fired: false, stop: false, focusCount: 0, prevTop: null as number | null, sameCount: 0 };
+        win.__earlyLive = state;
+        document.addEventListener(
+          'focusin',
+          (event) => {
+            if (event.target instanceof HTMLElement && event.target.dataset.testid === 'civ-bonuses-catalog-link') state.focusCount += 1;
+          },
+          { capture: true },
+        );
+        const tick = () => {
+          if (state.stop || state.fired) return;
+          const el = document.querySelector<HTMLElement>('[data-testid="civ-bonuses-catalog-link"]');
+          if (el && document.activeElement === el && window.innerWidth === 1280) {
+            const top = el.getBoundingClientRect().top;
+            if (top < 109) {
+              state.sameCount = state.prevTop === top ? state.sameCount + 1 : 1;
+              state.prevTop = top;
+              if (state.sameCount === 2) {
+                state.fired = true;
+                window.scrollBy(0, 4);
+                return;
+              }
+            }
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goBack();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __earlyLive?: { fired: boolean } }).__earlyLive?.fired)).toBe(true);
+      await nextFrames(page, 12);
+      const result = await page.evaluate(() => ({
+        scrollY: window.scrollY,
+        focusCount: (window as unknown as { __earlyLive?: { focusCount: number } }).__earlyLive?.focusCount,
+      }));
+      expect(result).toEqual({ scrollY: 351, focusCount: 1 });
+      await expect(page.getByTestId('civ-bonuses-catalog-link')).toBeFocused();
+      expect(await readEntryCenterHit(page)).toBe(false);
+    },
+    { width: 390, height: 844 },
+  );
+});
+
+test('civ catalog return cancels same-frame scrollBy(0, 4) in both held phases and skips replaced source key', async ({ browser }) => {
+  for (const phase of ['pending', 'focused'] as const) {
+    await withIsolatedPage(
+      browser,
+      async (page) => {
+        await openNarrowFranks(page);
+        await prepareNarrowCatalogEntry(page, franks, false);
+        await page.keyboard.press('Enter');
+        await expectCatalogDestination(page, franks);
+        await page.evaluate(() => {
+          const win = window as unknown as { __earlyHold?: { armed: boolean; fired: boolean; focusCount: number; held: boolean } };
+          const state = { armed: false, fired: false, focusCount: 0, held: false };
+          win.__earlyHold = state;
+          document.addEventListener(
+            'focusin',
+            (event) => {
+              if (event.target instanceof HTMLElement && event.target.dataset.testid === 'civ-bonuses-catalog-link') state.focusCount += 1;
+            },
+            { capture: true },
+          );
+          const tick = () => {
+            if (state.fired) return;
+            if (state.armed) {
+              state.fired = true;
+              window.scrollBy(0, 4);
+              return;
+            }
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+          const observer = new MutationObserver(() => {
+            const section = document.querySelector('[data-testid="civ-bonuses"]');
+            if (!section) return;
+            section.ariaBusy = 'true';
+            observer.disconnect();
+          });
+          observer.observe(document.documentElement, { childList: true, subtree: true });
+        });
+        await page.goBack();
+        await expect(page.getByTestId('civ-bonuses')).toHaveAttribute('aria-busy', 'true');
+        if (phase === 'focused') {
+          await page.evaluate(() => {
+            const win = window as unknown as { __earlyHold?: { held: boolean } };
+            document.addEventListener(
+              'focusin',
+              (event) => {
+                if (!(event.target instanceof HTMLElement) || event.target.dataset.testid !== 'civ-bonuses-catalog-link') return;
+                const section = document.querySelector('[data-testid="civ-bonuses"]');
+                if (section) section.ariaBusy = 'true';
+                if (win.__earlyHold) win.__earlyHold.held = true;
+              },
+              { capture: true, once: true },
+            );
+            const section = document.querySelector('[data-testid="civ-bonuses"]');
+            if (section) section.ariaBusy = 'false';
+          });
+          await expect.poll(() => page.evaluate(() => (window as unknown as { __earlyHold?: { held: boolean } }).__earlyHold?.held)).toBe(true);
+          await page.setViewportSize({ width: 1280, height: 900 });
+          await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1280);
+        }
+        await nextFrames(page, 2);
+        await page.evaluate(() => {
+          const state = (window as unknown as { __earlyHold?: { armed: boolean } }).__earlyHold;
+          if (state) state.armed = true;
+        });
+        await expect.poll(() => page.evaluate(() => (window as unknown as { __earlyHold?: { fired: boolean } }).__earlyHold?.fired)).toBe(true);
+        await releaseCatalogHold(page);
+        const result = await page.evaluate(() => ({
+          scrollY: window.scrollY,
+          tag: document.activeElement?.tagName,
+          testId: document.activeElement instanceof HTMLElement ? (document.activeElement.dataset.testid ?? '') : '',
+          focusCount: (window as unknown as { __earlyHold?: { focusCount: number } }).__earlyHold?.focusCount,
+        }));
+        if (phase === 'pending') expect(result).toEqual({ scrollY: 351, tag: 'BODY', testId: '', focusCount: 0 });
+        else {
+          expect(result).toEqual({ scrollY: 351, tag: 'A', testId: 'civ-bonuses-catalog-link', focusCount: 1 });
+          expect(await readEntryCenterHit(page)).toBe(false);
+        }
+      },
+      { width: 390, height: 844 },
+    );
+  }
+
+  await withIsolatedPage(
+    browser,
+    async (page) => {
+      await openNarrowFranks(page);
+      await enterCatalogThenHoldPendingReturn(page, franks);
+      await page.evaluate(() => {
+        const win = window as unknown as { __replacedKeyFocusCount?: number };
+        win.__replacedKeyFocusCount = 0;
+        document.addEventListener(
+          'focusin',
+          (event) => {
+            if (event.target instanceof HTMLElement && event.target.dataset.testid === 'civ-bonuses-catalog-link') win.__replacedKeyFocusCount! += 1;
+          },
+          { capture: true },
+        );
+        const prev = (window.history.state ?? {}) as Record<string, unknown>;
+        window.history.replaceState({ ...prev, key: 'replaced-source-key' }, '');
+      });
+      await releaseCatalogHold(page);
+      expect(await page.evaluate(() => (window as unknown as { __replacedKeyFocusCount?: number }).__replacedKeyFocusCount)).toBe(0);
+      expect((await readActiveFocus(page)).testId).not.toBe('civ-bonuses-catalog-link');
+    },
+    { width: 390, height: 844 },
+  );
 });

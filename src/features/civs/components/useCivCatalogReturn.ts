@@ -245,12 +245,11 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
     let stableKey: string | null = null;
     let stableCount = 0;
     let revealScrolled = false;
-    let lastTargetTop: number | null = null;
+    let scrollSnap: { y: number; targetTop: number | null } = { y: window.scrollY, targetTop: null };
     let historyRestorePending = true;
     let passiveLayoutScrollSeen = false;
     let ownScrollCredit = 0;
     let ownScrollY = 0;
-    let lastScrollY = window.scrollY;
 
     function removeListeners() {
       for (const event of USER_INTERRUPT_EVENTS) window.removeEventListener(event, cancel, true);
@@ -278,6 +277,48 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
       const entry = sourceEntry();
       return window.location.href === sourceUrl && entry?.idx === sourceIdx && entry.key === sourceKey;
     }
+    function currentTarget(section?: HTMLElement | null) {
+      return (
+        target ??
+        section?.querySelector<HTMLElement>('.civ-bonus-catalog-link') ??
+        document.querySelector<HTMLElement>('#bonuses .civ-bonus-catalog-link') ??
+        document.getElementById('civ-bonus-title')
+      );
+    }
+    function recordSnap(y: number, targetTop: number | null) {
+      scrollSnap = { y, targetTop };
+    }
+    function reconcileScroll(measuredTarget: HTMLElement | null, fromScrollEvent: boolean) {
+      if (stopped) return false;
+      const currentY = window.scrollY;
+      const targetTopAfter = measuredTarget?.getBoundingClientRect().top ?? null;
+      if (currentY === scrollSnap.y) {
+        if (fromScrollEvent && ownScrollCredit > 0 && Math.abs(currentY - ownScrollY) <= 0.5) ownScrollCredit = 0;
+        recordSnap(currentY, targetTopAfter);
+        return true;
+      }
+      const own = ownScrollCredit > 0 && Math.abs(currentY - ownScrollY) <= 0.5;
+      const cause = classifyCivCatalogScroll({
+        own,
+        historyPending: historyRestorePending,
+        sourceY: scrollY,
+        previousY: scrollSnap.y,
+        currentY,
+        targetTopBefore: scrollSnap.targetTop,
+        targetTopAfter,
+        viewportChanged: viewportChanged(),
+        layoutSyncPending: stableCount < REQUIRED_STABLE_FRAMES,
+      });
+      if (cause === 'independent') {
+        cancel();
+        return false;
+      }
+      if (cause === 'own') ownScrollCredit = 0;
+      if (cause === 'history') historyRestorePending = false;
+      if (cause === 'layout') passiveLayoutScrollSeen = true;
+      recordSnap(currentY, targetTopAfter);
+      return true;
+    }
     function performScrollTo(top: number) {
       const before = window.scrollY;
       const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
@@ -287,12 +328,7 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
       ownScrollY = clamped;
       window.scrollTo({ top: clamped, behavior: 'instant' });
       ownScrollY = window.scrollY;
-      lastScrollY = window.scrollY;
-      const measured =
-        target ??
-        document.querySelector<HTMLElement>('#bonuses .civ-bonus-catalog-link') ??
-        document.getElementById('civ-bonus-title');
-      if (measured) lastTargetTop = measured.getBoundingClientRect().top;
+      recordSnap(window.scrollY, currentTarget()?.getBoundingClientRect().top ?? null);
       if (before === ownScrollY) ownScrollCredit = 0;
     }
     function tryFocus(el: HTMLElement) {
@@ -313,38 +349,7 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
       cancel();
     }
     function onScroll() {
-      if (stopped) return;
-      const own = ownScrollCredit > 0 && Math.abs(window.scrollY - ownScrollY) <= 0.5;
-      const measuredTarget =
-        target ??
-        document.querySelector<HTMLElement>('#bonuses .civ-bonus-catalog-link') ??
-        document.getElementById('civ-bonus-title');
-      const targetTopAfter = measuredTarget?.getBoundingClientRect().top ?? null;
-      const previousY = lastScrollY;
-      lastScrollY = window.scrollY;
-      const cause = classifyCivCatalogScroll({
-        own,
-        historyPending: historyRestorePending,
-        sourceY: scrollY,
-        previousY,
-        currentY: window.scrollY,
-        targetTopBefore: lastTargetTop,
-        targetTopAfter,
-        viewportChanged: viewportChanged(),
-        layoutSyncPending: stableCount < REQUIRED_STABLE_FRAMES,
-      });
-      if (cause === 'own') {
-        ownScrollCredit = 0;
-        if (targetTopAfter !== null) lastTargetTop = targetTopAfter;
-        return;
-      }
-      if (cause === 'independent') {
-        cancel();
-        return;
-      }
-      if (targetTopAfter !== null) lastTargetTop = targetTopAfter;
-      if (cause === 'history') historyRestorePending = false;
-      if (cause === 'layout') passiveLayoutScrollSeen = true;
+      reconcileScroll(currentTarget(), true);
     }
     function resetStability() {
       stableKey = null;
@@ -354,6 +359,10 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
       if (!stopped) frame = requestAnimationFrame(measure);
     }
     function focusOnce(section: HTMLElement) {
+      if (!routeIsCurrent()) {
+        finish();
+        return false;
+      }
       if (!passiveLayoutScrollSeen && !viewportChanged() && window.scrollY !== scrollY) performScrollTo(scrollY);
       target = focusCatalogTarget(
         section.querySelector<HTMLElement>('.civ-bonus-catalog-link'),
@@ -364,7 +373,7 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
         finish();
         return false;
       }
-      lastTargetTop = target.getBoundingClientRect().top;
+      recordSnap(window.scrollY, target.getBoundingClientRect().top);
       return true;
     }
     function assessAndReveal() {
@@ -399,9 +408,7 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
         return;
       }
       const section = document.getElementById('bonuses');
-      const measuredTarget = section?.querySelector<HTMLElement>('.civ-bonus-catalog-link') ?? document.getElementById('civ-bonus-title');
-      const activeTarget = target ?? measuredTarget;
-      if (activeTarget) lastTargetTop = activeTarget.getBoundingClientRect().top;
+      if (!reconcileScroll(currentTarget(section), false)) return;
       if (!section || section.ariaBusy === 'true' || !section.getClientRects().length) {
         resetStability();
         schedule();
