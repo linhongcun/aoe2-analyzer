@@ -205,4 +205,81 @@ describe('#2387 账本隔离、复合 groupKey、双资源骡车与未完工边�
       missingRecord: true,
     });
   });
+
+  it('recordGatherDeposit：共享 prevAfter、有界 delta 缓存、同刻夹入采集、-0 归一化与大库存边界', () => {
+    // 1) 连续入账共享 prevAfter 与 delta；超 4096 上限后仍正常分配并保持不可变只读值
+    const rec = createCashflowRecorder({ food: 0, wood: 0, gold: 0, stone: 0 }, { used: 4, cap: 5 });
+    const stock = { food: 0, wood: 0, gold: 0, stone: 0 };
+    const prev1 = stock.food;
+    stock.food += 0.5;
+    rec.recordGatherDeposit(1.0, 'food', prev1, 0.5, stock, '食物交存');
+    const prev2 = stock.food;
+    stock.food += 0.5;
+    rec.recordGatherDeposit(1.1, 'food', prev2, 0.5, stock, '食物交存');
+    const [ev1, ev2] = rec.events();
+    expect(ev2!.before).toBe(ev1!.after);
+    expect(ev2!.delta).toBe(ev1!.delta);
+    expect(Object.getPrototypeOf(ev1)).toBe(Object.prototype);
+    expect(Object.keys(ev1!)).toEqual(['atSec', 'seq', 'stepIndex', 'kind', 'entityKind', 'before', 'delta', 'after', 'labelZh']);
+    // 极小正数 / -0 / NaN 均跳过记账且不推进 seq
+    expect(rec.recordGatherDeposit(1.2, 'food', stock.food, 1e-10, stock, '食物交存')).toBeNull();
+    expect(rec.recordGatherDeposit(1.2, 'food', stock.food, -0, stock, '食物交存')).toBeNull();
+    expect(rec.recordGatherDeposit(1.2, 'food', stock.food, Number.NaN, stock, '食物交存')).toBeNull();
+    expect(rec.events()).toHaveLength(2);
+    // 库存外部不连续变更时断链重置，绝不沿用过期 prevAfter
+    stock.wood = 11;
+    const prev3 = stock.food;
+    stock.food += 1;
+    rec.recordGatherDeposit(1.3, 'food', prev3, 1, stock, '食物交存');
+    const ev3 = rec.events()[2]!;
+    expect(ev3.before).not.toBe(ev2!.after);
+    expect(ev3.before.wood).toBe(11);
+    expect(ev3.after.food).toBe(2);
+    // 超过每资源 4096 项缓存上限后仍精确记账
+    for (let i = 1; i <= 4100; i++) {
+      const amt = 0.01 * i;
+      const pv = stock.gold;
+      stock.gold += amt;
+      rec.recordGatherDeposit(2.0, 'gold', pv, amt, stock, '黄金交存');
+    }
+    const lastGold = rec.events().at(-1)!;
+    expect(lastGold.delta.gold).toBeCloseTo(41, 12);
+    // 大库存 1e8 + 1e-8 边界保持与 before + amount 完全一致
+    const bigRec = createCashflowRecorder({ food: 1e8, wood: 0, gold: 0, stone: -0 }, { used: 4, cap: 5 });
+    const bigStock = { food: 1e8, wood: 0, gold: 0, stone: -0 };
+    bigStock.food += 1e-8;
+    bigRec.recordGatherDeposit(3.0, 'food', 1e8, 1e-8, bigStock, '食物交存');
+    const bigEv = bigRec.events()[0]!;
+    expect(Object.is(bigEv.before.stone, -0)).toBe(true);
+    expect(Object.is(bigEv.after.stone, 0)).toBe(true);
+    expect(Object.is(bigEv.delta.food, 1e-8)).toBe(true);
+    expect(Object.is(bigEv.after.food, 1e8 + 1e-8)).toBe(true);
+
+    // 2) 5s 同刻夹入采集（含与不含前置 mule_relocate）必须完整保留全部同刻非采集事件与 lastAtPay.after
+    for (const withPreMarker of [false, true]) {
+      const r = createCashflowRecorder({ food: 200, wood: 200, gold: 0, stone: 0 }, { used: 4, cap: 5 });
+      const st = { food: 200, wood: 200, gold: 0, stone: 0 };
+      if (withPreMarker) r.recordMarker(5, null, 'mule_relocate', { ...st }, { labelZh: '骡车前移' });
+      const dep = () => {
+        const pv = st.food;
+        st.food += 1;
+        r.recordGatherDeposit(5, 'food', pv, 1, st, '食物交存');
+      };
+      dep();
+      const b1 = { ...st };
+      st.food -= 50;
+      r.recordSpend(5, null, 'train_start', b1, { food: 50, wood: 0, gold: 0, stone: 0 }, { entityKind: 'unit', entityId: 83, count: 1, labelZh: '村民 ×1' });
+      dep();
+      const b2 = { ...st };
+      st.wood -= 25;
+      r.recordSpend(5, null, 'auto_house', b2, { food: 0, wood: 25, gold: 0, stone: 0 }, { entityKind: 'building', entityId: 70, count: 1, labelZh: '自动补房 ×1' });
+      dep();
+      const fdp = r.buildSummary().firstDeferredPayment!;
+      expect(fdp.eventsAtPaymentSec.map((e) => `${e.seq}:${e.kind}`)).toEqual(
+        withPreMarker ? ['1:mule_relocate', '3:train_start', '5:auto_house'] : ['2:train_start', '4:auto_house'],
+      );
+      expect(fdp.depositsBeforePayment).toEqual({ food: 1, wood: 0, gold: 0, stone: 0 });
+      expect(fdp.afterStock).toEqual({ food: 152, wood: 175, gold: 0, stone: 0 });
+    }
+  });
 });

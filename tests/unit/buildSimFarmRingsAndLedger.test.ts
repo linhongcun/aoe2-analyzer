@@ -237,6 +237,16 @@ describe('Issue 2388 沙盘二期 · 多圈农田、高棉受控对照、误报�
       const startSec = series.landingEndSec;
       const sStart = series.samples.find((s) => s.atSec >= startSec)!;
       const sEnd = series.samples.find((s) => s.atSec >= startSec + 600)!;
+      if (civ === 'Khmer' && order === orderA2) {
+        const obs = tl.observationTrace!;
+        expect(obs.cashflowEvents.length).toBe(farmers === 32 ? 332898 : 249674);
+        const led1200 = computeRollingResourceLedger(obs, series, 1200, 'food');
+        expect(led1200.complete).toBe(true);
+        expect(led1200.residualError).toBeLessThan(1e-5);
+        expect(led1200.windowEvents.length).toBe(farmers * 600);
+        expect(led1200.latestEvent?.atSec).toBe(1200);
+        expect(led1200.prevEvent?.atSec).toBe(1200);
+      }
       return sEnd.cumulativeGathered.food - sStart.cumulativeGathered.food;
     };
     const genA2 = runFarm(orderA2, 'Generic');
