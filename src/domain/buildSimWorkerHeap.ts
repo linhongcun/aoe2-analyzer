@@ -27,6 +27,18 @@ export interface ScheduledWorker extends WorkerAgent {
   reserved: number;
 }
 
+export interface WorkerEventSchedulerSnapshot {
+  readonly curTick: number;
+  readonly baseTick: number;
+  readonly scheduleDirty: boolean;
+  readonly hasLastFoodDraw: boolean;
+  readonly fillStep: Float64Array;
+  readonly capMinusEps: Float64Array;
+  readonly poolReserved: Float64Array;
+  readonly lazyHeap: readonly number[];
+  readonly eagerList: readonly number[];
+}
+
 const heapLess = (a: ScheduledWorker, b: ScheduledWorker) => a.nextTick < b.nextTick || (a.nextTick === b.nextTick && a.id < b.id);
 
 export function createWorkerEventScheduler(
@@ -46,6 +58,12 @@ export function createWorkerEventScheduler(
   let baseTick = 0;
   let scheduleDirty = true;
   let lastFoodDraw: WorkerFoodDraw | undefined;
+  let tickHadDeposit = false;
+  let tickOnDeposit: DepositCallback | null = null;
+  const emitDeposit: DepositCallback = (task, res, amount, insideGoldPart, woodCampId) => {
+    tickHadDeposit = true;
+    tickOnDeposit!(task, res, amount, insideGoldPart, woodCampId);
+  };
 
   const siftUp = (idx: number) => {
     const item = lazyHeap[idx]!;
@@ -343,6 +361,33 @@ export function createWorkerEventScheduler(
       }
       return upper;
     },
+    estimateForceDropJumpCap(workers: ScheduledWorker[], needRawFood: number): number {
+      if (scheduleDirty || eagerList.length > 0 || baseTick <= 0) return 0;
+      let upper = 0;
+      let maxRate = 0;
+      for (let i = 0; i < workers.length; i++) {
+        const w = workers[i]!;
+        if (w.borrowed) continue;
+        const ti = w.taskIdx;
+        if (canDep[ti] === 0) continue;
+        if (w.carryTaskIdx === ti && (ti <= 3 || ti === FARM_IDX)) {
+          if (w.phase === WorkerPhase.WalkToDrop) {
+            if (w.carried > EPS) upper += w.carried;
+          } else if (w.phase === WorkerPhase.Gathering) {
+            const step = workerFillStep(w, ti);
+            let est = w.carried;
+            if (w.heapIdx >= 0 && w.nextTick < 1e9) {
+              if (curTick > w.lastTick) est += (curTick - w.lastTick) * step;
+              if (step > EPS) maxRate += step;
+            }
+            if (est > EPS) upper += est;
+          }
+        }
+      }
+      if (upper + EPS >= needRawFood) return 0;
+      if (maxRate <= EPS) return 1e9;
+      return Math.max(0, Math.floor((needRawFood - upper - EPS) / maxRate) - 1);
+    },
     flushWorker,
     unschedule,
     scheduleIfReady(w: ScheduledWorker) {
@@ -354,6 +399,32 @@ export function createWorkerEventScheduler(
     },
     advanceClock(delta: number) {
       curTick += delta;
+    },
+    snapshot(workerIndexOf: (w: ScheduledWorker) => number): WorkerEventSchedulerSnapshot {
+      return {
+        curTick,
+        baseTick,
+        scheduleDirty,
+        hasLastFoodDraw: lastFoodDraw !== undefined,
+        fillStep: new Float64Array(fillStep),
+        capMinusEps: new Float64Array(capMinusEps),
+        poolReserved: new Float64Array(poolReserved),
+        lazyHeap: lazyHeap.map(workerIndexOf),
+        eagerList: eagerList.map(workerIndexOf),
+      };
+    },
+    restore(s: WorkerEventSchedulerSnapshot, workerList: ScheduledWorker[], foodDraw: WorkerFoodDraw | undefined) {
+      curTick = s.curTick;
+      baseTick = s.baseTick;
+      scheduleDirty = s.scheduleDirty;
+      lastFoodDraw = s.hasLastFoodDraw ? foodDraw : undefined;
+      fillStep.set(s.fillStep);
+      capMinusEps.set(s.capMinusEps);
+      poolReserved.set(s.poolReserved);
+      lazyHeap.length = 0;
+      for (let i = 0; i < s.lazyHeap.length; i++) lazyHeap.push(workerList[s.lazyHeap[i]!]!);
+      eagerList.length = 0;
+      for (let i = 0; i < s.eagerList.length; i++) eagerList.push(workerList[s.eagerList[i]!]!);
     },
     tick(tick: number, onDeposit: DepositCallback, foodDraw?: WorkerFoodDraw): boolean {
       const hasFoodNow = foodDraw !== undefined;
@@ -370,11 +441,8 @@ export function createWorkerEventScheduler(
       curTick++;
 
       const eagerLen = eagerList.length;
-      let hadDeposit = eagerLen > 0;
-      const emitDeposit: DepositCallback = (task, res, amount, insideGoldPart, woodCampId) => {
-        hadDeposit = true;
-        onDeposit(task, res, amount, insideGoldPart, woodCampId);
-      };
+      tickHadDeposit = eagerLen > 0;
+      tickOnDeposit = onDeposit;
       if (eagerLen > 0) {
         const drawNatIdx = foodDraw?.drawNaturalIdx;
         let toReschedule: ScheduledWorker[] | null = null;
@@ -465,7 +533,8 @@ export function createWorkerEventScheduler(
         }
         scheduleWorker(w, foodDraw);
       }
-      return hadDeposit;
+      tickOnDeposit = null;
+      return tickHadDeposit;
     },
   };
 }

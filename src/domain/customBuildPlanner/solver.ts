@@ -3,7 +3,10 @@ import { checkSemantics, checkShape, type BuildOrder } from '../buildOrder';
 import { ECO } from '../../data/eco';
 import { buildingAge, trainingUnitAge } from '../availabilityAge';
 import { productionTechAge } from '../productionTechAge';
-import { simulateBuild, type Res, type Stock, type UpgradeData } from '../buildSim';
+import { civNoHouses, simulateBuild, type Res, type Stock, type UpgradeData } from '../buildSim';
+import { createStage1PrefixCache } from '../buildSimStage1Checkpoint';
+import { freeEcoTechIds } from './steadyState';
+import { buildCivCampPhysicsSnapshot } from './planCampExpansion';
 import { hasActiveHarassmentEvents } from '../buildHarassment';
 import { simSupport } from '../buildSimCoverage';
 import { constructionTownCenterBuildTime } from '../buildTimeFacts';
@@ -122,6 +125,12 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const allowDelayedOpeningHouse =
     goal.opening.townCenterCount === 0 || goal.opening.stock.wood < (goal.civ === 'Chinese' ? 25 : 50) || startVils < 2 || goal.opening.overPop;
   const notes = [...goal.notes, ...steady.warnings];
+  const preAutoFreeTechs = new Set(freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team));
+  const prePlanCtx = {
+    noHouses: civNoHouses(eco, goal.civ),
+    autoFreeTechs: preAutoFreeTechs,
+    campPhysics: buildCivCampPhysicsSnapshot(eco, goal, [...new Set([...goal.techs.effectiveEcoTechs, ...preAutoFreeTechs])]),
+  };
 
   const makeConflictResult = (params: PlanParams, conflict: PlanBlocker): CustomBuildPlanResult => ({
     schemaVersion: 1,
@@ -158,16 +167,17 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     const ids = new Set<string>();
     for (const st of order.steps) {
       for (const a of st.actions) {
+        ids.add(`a:${a.type}`);
         if (a.type === 'build') ids.add(`b:${a.building}`);
         else if (a.type === 'research') ids.add(`r:${a.tech}`);
-        else if (a.type === 'train') ids.add(`u:${a.unit}`);
+        else if (a.type === 'train' || a.type === 'upgrade') ids.add(`u:${a.unit}`);
       }
     }
-    const k = [...ids].sort().join(',');
-    let hit = localSupportCache.get(k);
+    const scopeKey = [...ids].sort().join(',');
+    let hit = localSupportCache.get(scopeKey);
     if (!hit) {
       hit = simSupport(eco, goal.civ, [order]);
-      localSupportCache.set(k, hit);
+      localSupportCache.set(scopeKey, hit);
     }
     return hit;
   };
@@ -175,6 +185,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const hasActiveHarassment = hasActiveHarassmentEvents(goal.simParams.harassmentEvents);
   const stage1SimParams = hasActiveHarassment ? { ...goal.simParams, harassmentEvents: undefined } : goal.simParams;
   const stage1SimCache = new Map<string, ReturnType<typeof simulateBuild>>();
+  const stage1PrefixCache = createStage1PrefixCache();
   const runAttempt = (
     seedOffset: PlannerRunOptions['initialSeedOffset'],
     returnOnlyIfFeasible: boolean,
@@ -213,7 +224,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     let noImproveStreak = 0;
     for (let iteration = 1; iteration <= maxIterations; iteration++) {
       iterations = iteration;
-      const plan = generateCandidatePlan(goal, steady, params, eco, buildingAgeMap, ctx.trees);
+      const plan = generateCandidatePlan(goal, steady, params, eco, buildingAgeMap, ctx.trees, prePlanCtx);
       const support = checkSupport(plan.order);
       const degraded = goal.civ !== 'Generic' && !support.supported;
       const simCiv = degraded ? 'Generic' : goal.civ;
@@ -227,11 +238,19 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
       custom.skipTimelineSeries = true;
       let timeline: ReturnType<typeof simulateBuild> | null = null;
       if (errors.length === 0) {
-        const cacheKey = JSON.stringify([simCiv, plan.order, custom.builderPlans]);
+        const bpKey = JSON.stringify(custom.builderPlans);
+        const stepKeys = plan.order.steps.map((s) => JSON.stringify([s.vils, s.phase, s.waitForBuilt, s.actions]));
+        const cacheKey = `${simCiv}|${bpKey}|${plan.order.id}|${stepKeys.join(';')}`;
         const cached = stage1SimCache.get(cacheKey);
         if (cached) {
           timeline = cached;
         } else {
+          custom.stage1Cache = {
+            cache: stage1PrefixCache,
+            bpKey,
+            stepKeys,
+            captureAllowed: iteration >= 2 || Boolean(seedOffset),
+          };
           timeline = simulateBuild(plan.order, simCiv, eco, upgrades, stage1SimParams, custom);
           stage1SimCache.set(cacheKey, timeline);
         }
