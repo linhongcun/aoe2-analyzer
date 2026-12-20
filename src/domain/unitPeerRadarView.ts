@@ -87,6 +87,11 @@ export interface PeerPortraitViewModel {
   readonly highAxes: readonly PeerStatCellModel[];
   readonly lowAxes: readonly PeerStatCellModel[];
   readonly geometry: PeerRadarSvgGeometry | null;
+  readonly isComparable: boolean;
+  readonly currentConditionText: string;
+  readonly peerConditionText: string;
+  readonly conditionHint: string | null;
+  readonly conditionHintRest: string | null;
   readonly svgAriaLabel: string;
   readonly liveAnnouncement: string;
 }
@@ -100,6 +105,8 @@ export interface BuildPeerPortraitViewModelInput {
   readonly selectedTechCount: number;
   readonly reference: PeerRadarReferenceModel | null;
   readonly referenceState: 'ready' | 'loading' | 'error' | 'no-table';
+  readonly cannotTrain?: boolean;
+  readonly canAutoFullOnFirstPick?: boolean;
 }
 
 const AXIS_META: Readonly<
@@ -115,6 +122,36 @@ const AXIS_META: Readonly<
   rng: { label: '射程', shortLabel: '射程', unitLabel: '格', inRadar: false },
 };
 const MODE_LABELS: Readonly<Record<UnitCoreMode, string>> = { base: '基础属性', 'civ-bonus': '文明加成', 'full-tech': '帝王满科技', custom: '自选科技' };
+const PEER_CONDITION_TEXT = '帝王满科技';
+
+function buildCurrentConditionText(
+  mode: UnitCoreMode,
+  civZh: string | null,
+  activeAge: number,
+  selectedTechCount: number,
+  cannotTrain: boolean,
+): string {
+  if (cannotTrain) return '基础属性 · 未计文明加成';
+  const civDesc = civZh ?? '未指定文明';
+  if (mode === 'full-tech') return `${civDesc} · 帝王满科技`;
+  if (mode === 'base') return `${civDesc} · 基础属性 · 未计文明加成`;
+  const ageDesc = `${AGE_SHORT_ZH[activeAge as 1 | 2 | 3 | 4] ?? String(activeAge)}时代`;
+  if (mode === 'civ-bonus') return `${civDesc} · ${ageDesc} · 文明加成 · 已选 0 项`;
+  return `${civDesc} · ${ageDesc} · 自选科技 · 已选 ${selectedTechCount} 项`;
+}
+
+function buildConditionHintRest(input: {
+  isComparable: boolean;
+  cannotTrain: boolean;
+  canAutoFullOnFirstPick: boolean;
+  civZh: string | null;
+}): string | null {
+  if (input.isComparable) return null;
+  if (input.cannotTrain) return '请先切换可用文明。';
+  if (input.canAutoFullOnFirstPick) return '选择可训练文明后，将按帝王满科技比较。';
+  if (input.civZh) return '切换至「帝王满科技」可查看同类差值。';
+  return '选定文明后，可切换至帝王满科技。';
+}
 
 const cleanZero = (n: number) => (Object.is(n, -0) || Math.abs(n) <= EPSILON ? 0 : n);
 export const fmtTrim4 = (value: number): string => (Number.isFinite(value) ? toDisplayMinus(fmtTrim(cleanZero(value), 4)) : '—');
@@ -158,6 +195,7 @@ function buildCell(
   preview: UnitCorePreviewResult | null,
   agg: PeerAxisAggregate | null,
   referenceState: 'ready' | 'loading' | 'error' | 'no-table',
+  isComparable: boolean,
 ): PeerStatCellModel {
   const meta = AXIS_META[key];
   const currentNumberText = curVal !== null ? formatAxisNumber(key, curVal) : missingReason ? '不适用' : '未知';
@@ -208,9 +246,9 @@ function buildCell(
   const hasStats = agg.subjectCount >= 3 && agg.peak !== null && agg.mean !== null;
   const peak = hasStats ? agg.peak : null,
     mean = hasStats ? agg.mean : null;
-  const diffFromMean = hasStats && curVal !== null && mean !== null ? curVal - mean : null;
-  const canComputePct = effectiveStatus === 'ready' && curVal !== null && mean !== null && mean > EPSILON;
-  const thresholdFlag = evaluatePeerThreshold(curVal, mean, hasNegative, meta.inRadar);
+  const diffFromMean = isComparable && hasStats && curVal !== null && mean !== null ? curVal - mean : null;
+  const canComputePct = isComparable && effectiveStatus === 'ready' && curVal !== null && mean !== null && mean > EPSILON;
+  const thresholdFlag = isComparable ? evaluatePeerThreshold(curVal, mean, hasNegative, meta.inRadar) : 'none';
 
   let meanRatio: number | null = null,
     currentRatio: number | null = null,
@@ -220,7 +258,7 @@ function buildCell(
     if (curVal !== null) {
       if (Math.abs(curVal) <= EPSILON) currentRatio = 0;
       else if (curVal > peak + EPSILON) {
-        exceedsPeak = true;
+        exceedsPeak = isComparable;
         currentRatio = 1;
       } else currentRatio = Math.max(0, curVal / peak);
     }
@@ -250,7 +288,21 @@ function buildCell(
 
 /** 合成同类雷达渲染视图模型、六轴几何、高低清单与同步无障碍播报。 */
 export function buildPeerPortraitViewModel(input: BuildPeerPortraitViewModelInput): PeerPortraitViewModel {
-  const { unit, baseStats, preview, mode, civZh, activeAge, selectedTechCount, reference, referenceState } = input;
+  const {
+    unit, baseStats, preview, mode, civZh, activeAge, selectedTechCount, reference, referenceState,
+    cannotTrain = false, canAutoFullOnFirstPick = false,
+  } = input;
+  const isComparable =
+    referenceState === 'ready' &&
+    Boolean(reference && reference.archetype !== null) &&
+    !cannotTrain &&
+    Boolean(civZh) &&
+    mode === 'full-tech' &&
+    Boolean(preview && preview.mode === 'full-tech');
+  const currentConditionText = buildCurrentConditionText(mode, civZh, activeAge, selectedTechCount, cannotTrain);
+  const conditionHintRest = buildConditionHintRest({ isComparable, cannotTrain, canAutoFullOnFirstPick, civZh });
+  const conditionHint = conditionHintRest ? `科技条件不同。${conditionHintRest}` : null;
+
   const baseSamples = extractRawAxisSamples(unit, baseStats);
   const curSamples = preview ? extractRawAxisSamples(unit, preview.simStats) : baseSamples;
   const cells = PEER_ALL_AXIS_ORDER.map((key) =>
@@ -263,6 +315,7 @@ export function buildPeerPortraitViewModel(input: BuildPeerPortraitViewModelInpu
       preview,
       referenceState === 'ready' ? (reference?.axes[key] ?? null) : null,
       referenceState,
+      isComparable,
     ),
   );
   const cellByKey = Object.fromEntries(cells.map((c) => [c.key, c])) as Record<PeerStatAxisKey, PeerStatCellModel>;
@@ -308,23 +361,33 @@ export function buildPeerPortraitViewModel(input: BuildPeerPortraitViewModelInpu
     };
   }
 
-  const civDesc = civZh ?? '未指定文明',
+  const civDesc = cannotTrain ? '未生效文明' : (civZh ?? '未指定文明'),
     modeDesc = MODE_LABELS[mode],
     archetypeDesc = reference?.archetypeZh ?? '暂无同类对照表';
   const axisSummaries = radarCells
-    .map((c) =>
-      (c.refStatus === 'ready' || c.refStatus === 'signed-only') && c.meanText && c.peakText
-        ? `${c.shortLabel} 当前 ${c.currentText}，均值 ${c.meanText}，上限 ${c.peakText}${c.refStatus === 'signed-only' ? '（含负值断开）' : ''}`
-        : `${c.shortLabel} 当前 ${c.currentText}${c.refStatus === 'insufficient-sample' ? '（有效单位不足 3 个）' : ''}`,
-    )
+    .map((c) => {
+      if ((c.refStatus === 'ready' || c.refStatus === 'signed-only') && c.meanText && c.peakText) {
+        const diffPart =
+          isComparable && c.diffFromMeanText
+            ? `，较同类均值 ${c.diffFromMeanText}${c.pctFromMeanText ? `（${c.pctFromMeanText}）` : ''}`
+            : '';
+        return `${c.shortLabel} 当前 ${c.currentText}，均值 ${c.meanText}，上限 ${c.peakText}${diffPart}${c.refStatus === 'signed-only' ? (isComparable ? '（含负值，仅看原值与点差）' : '（含负值，不算比例）') : ''}`;
+      }
+      return `${c.shortLabel} 当前 ${c.currentText}${c.refStatus === 'insufficient-sample' ? `（${c.subjectCount} 个有效单位，不足 3 个，不作比较）` : ''}`;
+    })
     .join('；');
   const dpsCell = cellByKey.dps;
   return {
     cells,
-    highAxes: radarCells.filter((c) => c.thresholdFlag === 'high'),
-    lowAxes: radarCells.filter((c) => c.thresholdFlag === 'low'),
+    highAxes: isComparable ? radarCells.filter((c) => c.thresholdFlag === 'high') : [],
+    lowAxes: isComparable ? radarCells.filter((c) => c.thresholdFlag === 'low') : [],
     geometry,
-    svgAriaLabel: `${unit.zh}同类雷达图（${civDesc}，${modeDesc}，${archetypeDesc}）：${axisSummaries}`,
+    isComparable,
+    currentConditionText,
+    peerConditionText: PEER_CONDITION_TEXT,
+    conditionHint,
+    conditionHintRest,
+    svgAriaLabel: `${unit.zh}同类雷达图（当前 ${currentConditionText}，同类 ${PEER_CONDITION_TEXT}，${archetypeDesc}${!isComparable && referenceState === 'ready' && reference?.archetype ? '，科技条件不同，不显示同类差值' : ''}）：${axisSummaries}`,
     liveAnnouncement: `${unit.zh} · ${civDesc} · ${AGE_SHORT_ZH[activeAge as 1 | 2 | 3 | 4] ?? String(activeAge)}时代 · ${modeDesc} · ${dpsCell.currentValue !== null ? `裸 DPS ${dpsCell.currentNumberText}` : `裸 DPS ${dpsCell.currentMissingReason ?? '不适用'}`} · 生命 ${cellByKey.hp.currentNumberText} · ${selectedTechCount} 项科技 · ${archetypeDesc}`,
   };
 }

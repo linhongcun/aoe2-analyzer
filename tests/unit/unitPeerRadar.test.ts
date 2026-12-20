@@ -118,7 +118,8 @@ describe('同类雷达全库 253 入口聚合与标杆复算', () => {
     expect(Math.abs(ref531.axes.pa.mean! - 677 / 156)).toBeLessThan(1e-12);
     expect(ref531.axes.pa.peakHolders.map((h) => `${h.unitId}@${h.civ}`)).toEqual(['567@Malians']);
     const paBase = base531.cells.find((c) => c.key === 'pa')!;
-    expect([paBase.currentValue, paBase.currentRatio, paBase.pctFromMeanText, paBase.thresholdFlag]).toEqual([0, 0, '\u2212100.00%', 'low']);
+    expect([paBase.currentValue, paBase.currentRatio, paBase.diffFromMeanText, paBase.pctFromMeanText, paBase.thresholdFlag]).toEqual([0, 0, null, null, 'none']);
+    expect(base531.isComparable).toBe(false);
     expect(base531.geometry!.points.find((p) => p.key === 'pa')).toMatchObject({ isZero: true, currentPoint: [120, 112] });
 
     const knight = entryById(38);
@@ -172,9 +173,25 @@ describe('六轴环形分段、阈值精度与路由状态清洗', () => {
       },
     };
     expect(makePortraitVm(38, null, 'base', undefined, lowRef).vm.geometry).toMatchObject({ plottableAxisCount: 2, canRenderPolygon: false });
-    const overVm = makePortraitVm(38, null, 'base', { ...baseStats(entryById(38).unit), hp: 500, spd: 1e-4 }).vm;
-    expect(overVm.cells.find((c) => c.key === 'hp')).toMatchObject({ exceedsPeak: true, currentRatio: 1, thresholdFlag: 'high' });
-    expect(overVm.cells.find((c) => c.key === 'spd')!.currentRatio!).toBeLessThan(0.001);
+    const overBaseVm = makePortraitVm(38, 'Franks', 'base', { ...baseStats(entryById(38).unit), hp: 500, spd: 1e-4 }).vm;
+    expect(overBaseVm.isComparable).toBe(false);
+    expect(overBaseVm.cells.find((c) => c.key === 'hp')).toMatchObject({ exceedsPeak: false, currentRatio: 1, thresholdFlag: 'none', diffFromMeanText: null, pctFromMeanText: null });
+    expect(overBaseVm.cells.find((c) => c.key === 'spd')!.currentRatio!).toBeLessThan(0.001);
+    const overFullEntry = entryById(38);
+    const overFullPreview = buildUnitCorePreview({ ctx: SIM_CTX, unit: overFullEntry.unit, owner: overFullEntry.owner, civ: 'Franks', mode: 'full-tech' });
+    const overFullVm = buildPeerPortraitViewModel({
+      unit: overFullEntry.unit,
+      baseStats: overFullPreview.baseStats,
+      preview: { ...overFullPreview, simStats: { ...overFullPreview.simStats, hp: 500 } },
+      mode: 'full-tech',
+      civZh: '法兰克',
+      activeAge: 4,
+      selectedTechCount: overFullPreview.selectedTechIds.length,
+      reference: ref,
+      referenceState: 'ready',
+    });
+    expect(overFullVm.isComparable).toBe(true);
+    expect(overFullVm.cells.find((c) => c.key === 'hp')).toMatchObject({ exceedsPeak: true, currentRatio: 1, thresholdFlag: 'high' });
     expect([buildRingRadarSegments([]), buildRingRadarSegments([[1, 1], null, [2, 2], null, null, null])]).toEqual([[], []]);
   });
 
