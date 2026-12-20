@@ -1,0 +1,5 @@
+{
+  "issue": 2491,
+  "bump": "patch",
+  "summary": "修复沙盘经济曲线横向触控拖查后，部分 Chromium 内核（Android/Windows/Linux）首次点按「解除锁定」等按钮无响应的问题：将画布容器与 SVG 改为 touch-action: manipulation，并在单指横向拖动时阻止默认水平滚动与惯性。（#2491）"
+}

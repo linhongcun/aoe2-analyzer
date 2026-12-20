@@ -224,7 +224,7 @@
 #builds.pane .tl-chart .tlc-ctx-jump { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 44px; min-width: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-bad); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-bad); font: inherit; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; cursor: pointer; }
 #builds.pane .tlc-ctx-jump:hover { background: var(--color-bad-soft); }
 
-#builds.pane .tlc-svg-wrap { position: relative; width: 100%; min-width: 0; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); touch-action: pan-y; overflow: hidden; }
+#builds.pane .tlc-svg-wrap { position: relative; width: 100%; min-width: 0; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); touch-action: manipulation; overflow: hidden; }
 #builds.pane .tlc-svg { display: block; width: 100%; user-select: none; cursor: crosshair; }
 #builds.pane .tlc-svg text { font-variant-numeric: tabular-nums; font-family: var(--font-sans); }
 #builds.pane .tlc-bn-soft { fill: color-mix(in srgb, var(--color-bad) 9%, transparent); }

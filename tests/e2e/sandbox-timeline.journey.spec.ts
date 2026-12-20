@@ -410,13 +410,16 @@ test.describe('mobile chart', () => {
       const svgWrap = page.locator('.tlc-svg-wrap');
       const defaultClock = (await clock.innerText()).trim();
       const defaultMode = (await modePill.innerText()).trim();
+      expect(await svgWrap.evaluate((el) => [getComputedStyle(el).touchAction, getComputedStyle(el.querySelector('.tlc-svg')!).touchAction])).toEqual(['manipulation', 'manipulation']);
 
       await page.evaluate(() => {
         const events: Record<string, unknown>[] = [];
-        const names = ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'mousedown', 'mouseup', 'click', 'focusin', 'focusout', 'scroll'] as const;
+        const names = ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'mousedown', 'mouseup', 'click', 'focusin', 'focusout', 'scroll'] as const;
         for (const name of names) {
           window.addEventListener(name, (ev) => {
-            if (name === 'scroll' && events.length && events[events.length - 1]?.type === 'scroll') return;
+            const prev = events[events.length - 1];
+            if (name === 'scroll' && prev?.type === 'scroll') return;
+            if (name === 'touchmove' && prev?.type === 'touchmove' && prev.dp === ev.defaultPrevented) return;
             const target = ev.target instanceof Element ? ev.target : null;
             const pe = ev as PointerEvent;
             const pt = (ev as TouchEvent).changedTouches?.[0];
@@ -434,7 +437,7 @@ test.describe('mobile chart', () => {
               live: document.querySelector('[data-testid="sbx-reading-live"]')?.textContent ?? null,
               chartLive: document.querySelector('[data-testid="tlc-sr-live"]')?.textContent ?? null,
             });
-          }, { capture: true, passive: true });
+          }, { capture: name !== 'touchmove', passive: true });
         }
         (window as unknown as { __touchTrace?: Record<string, unknown>[] }).__touchTrace = events;
       });
@@ -444,6 +447,7 @@ test.describe('mobile chart', () => {
       let lastTs = Date.now() / 1000;
       const nextTs = () => (lastTs = Math.max(Date.now() / 1000, lastTs + 0.016));
       const drag = async (dx: number, dy: number) => {
+        const startIdx = await page.evaluate(() => (window as unknown as { __touchTrace?: unknown[] }).__touchTrace?.length ?? 0);
         const id = nextTouchId++;
         const box = (await page.locator('.tlc-svg').boundingBox())!;
         for (let i = 0; i <= 8; i++) {
@@ -451,6 +455,7 @@ test.describe('mobile chart', () => {
         }
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: nextTs() });
         await nextFrames(page);
+        return page.evaluate((idx) => ((window as unknown as { __touchTrace?: { type: string; dp: boolean }[] }).__touchTrace ?? []).slice(idx).filter((e) => e.type === 'touchmove').map((e) => e.dp), startIdx);
       };
       const tapTouch = async (target: ReturnType<Page['locator']>) => {
         await expect(target).toBeVisible();
@@ -468,8 +473,7 @@ test.describe('mobile chart', () => {
       const unlockAt = async (expectedClicks: number) => {
         await tapTouch(unlock);
         await expect(unlock).toHaveCount(0);
-        await expect(modePill).toHaveText(defaultMode);
-        await expect(clock).toHaveText(defaultClock);
+        await expect(modePill).toHaveText(defaultMode); await expect(clock).toHaveText(defaultClock);
         await expect(page.getByTestId('tlc-sr-live')).toContainText('已解除时刻锁定');
         await expect(svgWrap).toBeFocused();
         const clicks = await page.evaluate(() => ((window as unknown as { __touchTrace?: { type: string; trusted: boolean; tid: string | null }[] }).__touchTrace ?? []).filter((e) => e.tid === 'tlc-unlock' && e.type === 'click'));
@@ -482,37 +486,33 @@ test.describe('mobile chart', () => {
           addEventListener('scrollend', () => { (window as unknown as { __scrollEnded?: boolean }).__scrollEnded = true; }, { once: true });
           return scrollY;
         });
-        await drag(0, -14);
+        const vMoves = await drag(0, -14);
+        expect(vMoves.length > 0 && vMoves.every((dp) => !dp)).toBe(true);
         await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y0);
         await page.waitForFunction(() => Boolean((window as unknown as { __scrollEnded?: boolean }).__scrollEnded));
       };
       let failed = true;
       try {
         const before = await page.evaluate(() => scrollY);
-        await drag(15, 0);
-        await expect(modePill).toHaveText('已锁定');
-        await expect(unlock).toHaveCount(1);
+        expect((await drag(15, 0)).some(Boolean)).toBe(true);
+        await expect(modePill).toHaveText('已锁定'); await expect(unlock).toHaveCount(1);
         const lockedClock = (await clock.innerText()).trim();
         expect(lockedClock).not.toBe(defaultClock);
         expect(await page.evaluate(() => scrollY)).toBe(before);
         // Unlock immediately after horizontal drag (adjacent gesture), then verify native scroll while unlocked.
         await unlockAt(1);
-        await frameChart(page);
-        await scrollVerticalAndSettle();
+        await frameChart(page); await scrollVerticalAndSettle();
         await expect(unlock).toHaveCount(0);
-        await expect(modePill).toHaveText(defaultMode);
-        await expect(clock).toHaveText(defaultClock);
+        await expect(modePill).toHaveText(defaultMode); await expect(clock).toHaveText(defaultClock);
         // Re-lock separately to confirm vertical drag while locked scrolls natively without clearing or changing the lock.
         await frameChart(page);
-        await drag(15, 0);
+        expect((await drag(15, 0)).some(Boolean)).toBe(true);
         await expect(modePill).toHaveText('已锁定');
         const lockedClock2 = (await clock.innerText()).trim();
         await scrollVerticalAndSettle();
-        await expect(modePill).toHaveText('已锁定');
-        await expect(unlock).toHaveCount(1);
+        await expect(modePill).toHaveText('已锁定'); await expect(unlock).toHaveCount(1);
         await expect(clock).toHaveText(lockedClock2);
-        await frameChart(page);
-        await unlockAt(2);
+        await frameChart(page); await unlockAt(2);
 
         await page.locator('[data-shape="area"]').tap();
         await page.getByTestId('sbx-edit-config-btn').tap();
@@ -522,10 +522,8 @@ test.describe('mobile chart', () => {
         await checkLegend(page, ['食物', '木材', '黄金', '石料', '施工/停采/闲置', '总村民线'], false);
         for (const btn of await page.locator('.tlc-legend-btn').all()) {
           const attr = await btn.getAttribute('role') === 'switch' ? 'aria-checked' : 'aria-pressed';
-          await btn.tap();
-          await expect(btn).toHaveAttribute(attr, 'false');
-          await btn.tap();
-          await expect(btn).toHaveAttribute(attr, 'true');
+          await btn.tap(); await expect(btn).toHaveAttribute(attr, 'false');
+          await btn.tap(); await expect(btn).toHaveAttribute(attr, 'true');
         }
         failed = false;
       } finally {
