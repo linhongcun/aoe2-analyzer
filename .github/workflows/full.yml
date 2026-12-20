@@ -30,7 +30,8 @@ jobs:
         run: node scripts/ci-commands.mjs main
       - name: Unit tests
         if: ${{ !cancelled() }}
-        run: npx vitest run
+        # Limit concurrent Vitest forks to avoid CPU contention on shared Ubuntu runners.
+        run: npx vitest run --maxWorkers=2
       - name: Build
         if: ${{ !cancelled() }}
         run: npm run build

@@ -121,22 +121,52 @@ function runPool(opts: {
 }
 
 describe('骚扰模拟：守恒、算例 ①②③、重叠免疫与转次金状态机', () => {
-  it('确定性、零值恒等、多文明全通道守恒（含渔船）与算例 ①② 精准复现', () => {
+  const DEFAULT_HARASS_EVS: readonly HarassmentEvent[] = [
+    { type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 },
+    { type: 'gold_relocate', atSec: 720, campStrategy: 'build_camp', targetSite: 'secondary' },
+  ];
+
+  it('确定性、默认无骚扰基线与 Generic 全通道守恒', () => {
     expect([RAID_PHASE_PRIORITY[WorkerPhase.Gathering], TRANSFER_PHASE_PRIORITY[WorkerPhase.BuildSecondaryCamp]]).toEqual([0, 6]);
-    const evs: HarassmentEvent[] = [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 }, { type: 'gold_relocate', atSec: 720, campStrategy: 'build_camp', targetSite: 'secondary' }];
     const base = simulateBuild(FC_BOOM, 'Generic', ECO, UPS, { walkTiles: 4, autoHouses: true });
     expect(base.harassmentReport).toBeUndefined();
-    expect(simulateBuild(FC_BOOM, 'Generic', ECO, UPS, { walkTiles: 4, autoHouses: true, harassmentEvents: evs })).toEqual(simulateBuild(FC_BOOM, 'Generic', ECO, UPS, { walkTiles: 4, autoHouses: true, harassmentEvents: evs }));
-    for (const z of [[], [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 0, durationSec: 30 } satisfies HarassmentEvent], [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 0 } satisfies HarassmentEvent]]) {
+    const det1 = simulateBuild(FC_BOOM, 'Generic', ECO, UPS, { walkTiles: 4, autoHouses: true, harassmentEvents: DEFAULT_HARASS_EVS });
+    const det2 = simulateBuild(FC_BOOM, 'Generic', ECO, UPS, { walkTiles: 4, autoHouses: true, harassmentEvents: DEFAULT_HARASS_EVS });
+    expect(det1).toEqual(det2);
+    const rep = det1.harassmentReport!;
+    assertConservation(rep.ledgerAtEnd, 'Generic');
+    if (rep.ledgerAtLastWindowEnd) assertConservation(rep.ledgerAtLastWindowEnd, 'Generic-win');
+  });
+
+  it('零值事件恒等（空列表 / count=0 / duration=0）', () => {
+    const base = simulateBuild(FC_BOOM, 'Generic', ECO, UPS, { walkTiles: 4, autoHouses: true });
+    for (const z of [
+      [],
+      [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 0, durationSec: 30 } satisfies HarassmentEvent],
+      [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 0 } satisfies HarassmentEvent],
+    ]) {
       expect(simulateBuild(FC_BOOM, 'Generic', ECO, UPS, { walkTiles: 4, autoHouses: true, harassmentEvents: z })).toEqual(base);
     }
-    for (const civ of ['Generic', 'Danes', 'Portuguese', 'Poles', 'Varangians', 'Spanish', 'Ethiopians', 'Mayans']) {
-      const rep = simulateBuild(FC_BOOM, civ, ECO, UPS, { walkTiles: 4, autoHouses: true, harassmentEvents: evs }).harassmentReport!;
-      assertConservation(rep.ledgerAtEnd, civ);
-      if (rep.ledgerAtLastWindowEnd) assertConservation(rep.ledgerAtLastWindowEnd, `${civ}-win`);
-    }
-    assertConservation(simulateBuild(HYBRID_FISH, 'Varangians', ECO, UPS, { walkTiles: 4, autoHouses: true, harassmentEvents: [{ type: 'raid_shelter', atSec: 420, task: 'wood', count: 3, durationSec: 20 }] }).harassmentReport!.ledgerAtEnd, 'fish');
+  });
 
+  it.each(['Danes', 'Portuguese', 'Poles', 'Varangians', 'Spanish', 'Ethiopians', 'Mayans'])('多文明全通道守恒：%s', (civ) => {
+    const rep = simulateBuild(FC_BOOM, civ, ECO, UPS, { walkTiles: 4, autoHouses: true, harassmentEvents: DEFAULT_HARASS_EVS }).harassmentReport!;
+    assertConservation(rep.ledgerAtEnd, civ);
+    if (rep.ledgerAtLastWindowEnd) assertConservation(rep.ledgerAtLastWindowEnd, `${civ}-win`);
+  });
+
+  it('混合渔船（Varangians）全通道守恒', () => {
+    assertConservation(
+      simulateBuild(HYBRID_FISH, 'Varangians', ECO, UPS, {
+        walkTiles: 4,
+        autoHouses: true,
+        harassmentEvents: [{ type: 'raid_shelter', atSec: 420, task: 'wood', count: 3, durationSec: 20 }],
+      }).harassmentReport!.ledgerAtEnd,
+      'fish',
+    );
+  });
+
+  it('算例 ①② 精准复现（r4 / r9 / rG 与双池守恒）', () => {
     // 算例 ①
     const r4 = simulateBuild(FC_BOOM, 'Generic', ECO, UPS, { walkTiles: 4, autoHouses: true, harassmentEvents: [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 4, durationSec: 30 }] }).harassmentReport!;
     const r9 = simulateBuild(FC_BOOM, 'Generic', ECO, UPS, { walkTiles: 4, autoHouses: true, harassmentEvents: [{ type: 'raid_shelter', atSec: 630, task: 'wood', count: 9, durationSec: 30 }] }).harassmentReport!;
