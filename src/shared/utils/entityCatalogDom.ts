@@ -6,6 +6,74 @@ export function measureTopbarHeight(): number {
   return h > 0 ? h : 64;
 }
 
+interface CatalogClearScrollGeometry {
+  readonly headerBottom: number;
+  readonly inputTop: number;
+  readonly focusRingOutset: number;
+  readonly initialScrollY: number;
+  readonly currentScrollY: number;
+  readonly sticky: boolean;
+}
+
+export function resolveCatalogClearScrollTarget({
+  headerBottom,
+  inputTop,
+  focusRingOutset,
+  initialScrollY,
+  currentScrollY,
+  sticky,
+}: CatalogClearScrollGeometry): number {
+  const topAtInitialScroll = sticky ? inputTop : inputTop + currentScrollY - initialScrollY;
+  if (topAtInitialScroll - focusRingOutset >= headerBottom) return initialScrollY;
+  const delta = Math.ceil(headerBottom + 8 + Math.max(5, focusRingOutset) - topAtInitialScroll);
+  return Math.max(0, initialScrollY - delta);
+}
+
+function measureTopbarBottom(): number {
+  const header = document.querySelector<HTMLElement>('header.topbar');
+  const rect = header?.getBoundingClientRect();
+  return rect && rect.height > 0 ? rect.bottom : measureTopbarHeight();
+}
+
+function measuredFocusRingOutset(input: HTMLInputElement, expected: number): number {
+  const style = window.getComputedStyle(input);
+  const width = Number.parseFloat(style.outlineWidth);
+  const offset = Number.parseFloat(style.outlineOffset);
+  const measured = (Number.isFinite(width) ? width : 0) + (Number.isFinite(offset) ? offset : 0);
+  return Math.max(expected, measured);
+}
+
+function hasStickyAncestor(input: HTMLInputElement): boolean {
+  for (let node = input.parentElement; node; node = node.parentElement) {
+    if (window.getComputedStyle(node).position === 'sticky') return true;
+  }
+  return false;
+}
+
+/** 记录全清前滚位与当前输入框引用；随后由调用方在原回焦时机执行返回的聚焦与最小补滚。 */
+export function prepareCatalogClearSearchFocus(
+  inputSource: HTMLInputElement | null | { readonly current: HTMLInputElement | null },
+  { focusRingOutset }: { readonly focusRingOutset: number },
+): () => void {
+  const input = inputSource && 'current' in inputSource ? inputSource.current : inputSource;
+  const initialScrollY = window.scrollY;
+  return () => {
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    if (!input.isConnected || document.activeElement !== input) return;
+    const currentScrollY = window.scrollY;
+    const targetY = resolveCatalogClearScrollTarget({
+      headerBottom: measureTopbarBottom(),
+      inputTop: input.getBoundingClientRect().top,
+      focusRingOutset: measuredFocusRingOutset(input, focusRingOutset),
+      initialScrollY,
+      currentScrollY,
+      sticky: hasStickyAncestor(input),
+    });
+    if (currentScrollY !== targetY) window.scrollTo({ top: targetY, behavior: 'instant' });
+  };
+}
+
 const COMPACT_HEAD_SELECTOR = '.unit-head, .b-head, .tech-head';
 const COMPACT_GRID_SELECTOR = '#ugrid[data-view="compact"], #bgrid[data-view="compact"], #tgrid[data-view="compact"]';
 
