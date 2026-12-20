@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
-import { expect, test } from './fixtures';
-import { ensureBatchUnlocked, expectSingleSideMixDuelHref, queryFromHref, readConfirmedProductionHref } from './helpers/formationUi';
+import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, test } from './fixtures';
+import { ensureBatchUnlocked, expectSingleSideMixDuelHref, openLineupModalAndSelect, queryFromHref, readConfirmedProductionHref, selectGoldTier } from './helpers/formationUi';
 
 interface CivFormationRouteData {
   readonly id: string;
@@ -112,3 +112,105 @@ for (const shard of SHARDS) {
     }
   });
 }
+
+test('动态说明随搭配与免金科技切换、隐藏播报零滞留、三宽双主题可读性与三工具传参', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+  // 1. 法兰克三档：常规（单金）/ 充裕（双金）/ 缺金（零金），并验证隐藏播报零滞留
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', {
+    ready: '#formation-franks-paladin-skirmisher',
+    viewport: DESKTOP,
+    theme: 'light',
+  });
+  await expect(page.getByTestId('fm-weakness-bar')).toContainText('只有主攻的游侠耗金');
+  await expect(page.getByTestId('fm-weakness-bar')).not.toContainText('双线耗金');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('1,125');
+  await page.getByTestId('fm-details-toggle').click();
+  await expect(page.getByTestId('fm-details-body')).not.toContainText('枪阵厚');
+  await expect(page.getByTestId('fm-details-body')).toContainText('遇冠军剑士等强步兵护弓');
+
+  await selectGoldTier(page, 'high');
+  await expect(page.getByTestId('fm-weakness-bar')).toContainText('双线耗金又争食');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('1,500');
+  await expect(page.getByTestId('fm-details-body')).toContainText('退回常规，换精锐掷矛手');
+  await expect(page.getByTestId('fm-gold-announcement')).toContainText('充裕');
+  await expect(page.getByTestId('fm-gold-announcement')).toContainText('1,500 金');
+
+  await selectGoldTier(page, 'low');
+  await expect(page.getByTestId('fm-weakness-bar')).toContainText('免金仅指训练 0 金，升级费另计');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('0');
+  await expect(page.getByTestId('fm-gold-announcement')).toContainText('缺金');
+
+  await selectGoldTier(page, 'balanced');
+  await expect(page.getByTestId('fm-gold-announcement')).toContainText('1,125 金');
+  // 同页 hash 直达充裕档：隐藏播报不得残留常规 1,125 金
+  await page.evaluate(() => {
+    window.location.hash = '#/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&pick=531&n=30';
+  });
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('1,500');
+  await expect(page.getByTestId('fm-gold-announcement')).toHaveText('');
+  await expect(page.getByTestId('fm-batch-announcement')).toHaveText('');
+
+  // 主动切充裕后再加兵到 31：旧 30 名 / 1,500 金播报必须立即清空
+  await selectGoldTier(page, 'balanced');
+  await selectGoldTier(page, 'high');
+  await expect(page.getByTestId('fm-gold-announcement')).toContainText('1,500 金');
+  await page.getByTestId('fm-total-plus').click();
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('1,575');
+  await expect(page.getByTestId('fm-gold-announcement')).toHaveText('');
+
+  // 法兰克常规与充裕下游三工具传参回归
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', { ready: '#fm-train-total', viewport: DESKTOP, theme: 'light' });
+  await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)15(?:%2C|,)6(?:%3A|:)15/);
+  await expect(await readConfirmedProductionHref(page)).toContain('rows=569%3A101%3A1%2C6%3A87%3A1');
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&pick=531', { ready: '#fm-train-total', viewport: DESKTOP, theme: 'light' });
+  await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)15(?:%2C|,)531(?:%3A|:)15/);
+  await expect(await readConfirmedProductionHref(page)).toContain('rows=569%3A101%3A1%2C531%3A82%3A1');
+
+  // 2. 同档换搭配：凯尔特重投 ↔ 重型弩炮
+  await openHash('/formations?civ=Celts&age=4&route=celts-halberdier-siege-deathball', { ready: '#formation-celts-halberdier-siege-deathball', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-weakness-bar')).toContainText('重投可能误伤长戟兵');
+  await openLineupModalAndSelect(page, { routeId: 'celts-halberdier-siege-deathball', pick: '542' });
+  await expect(page.getByTestId('fm-weakness-bar')).toContainText('沿直线打穿密集队列');
+  await expect(page.getByTestId('fm-weakness-bar')).not.toContainText('误伤长戟兵');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('750');
+
+  // 3. 波斯 ctech=488 与马扎尔 ctech=514 两态切换 + 隐藏科技播报零滞留
+  await openHash('/formations?civ=Persians&age=4&route=persians-halberdier-crossbow-zero-gold', { ready: '[data-testid="fm-cost-tech-488"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-lineup-title')).toHaveText('长戟兵＋弩手');
+  await expect(page.getByTestId('fm-weakness-bar')).toContainText('未研波斯步弓手，弩手仍耗金');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('675');
+  await page.getByTestId('fm-cost-tech-488').click();
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('0');
+  await expect(page.getByTestId('fm-weakness-bar')).toContainText('已计入波斯步弓手，训练 0 金');
+  await expect(page.getByTestId('fm-batch-announcement')).toHaveText('已计入波斯步弓手');
+  // 波斯开科技后同页直达法兰克：隐藏播报不得残留波斯步弓手
+  await page.evaluate(() => {
+    window.location.hash = '#/formations?civ=Franks&age=4&route=franks-paladin-skirmisher';
+  });
+  await expect(page.locator('#formation-franks-paladin-skirmisher')).toBeVisible();
+  await expect(page.getByTestId('fm-batch-announcement')).toHaveText('');
+
+  await openHash('/formations?civ=Magyars&age=4&route=magyars-huszar-trash-zero-gold', { ready: '[data-testid="fm-cost-tech-514"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-weakness-bar')).toContainText('未研科维尼安军队');
+  await expect(page.getByTestId('fm-weakness-bar')).not.toContainText('514');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('675');
+  await page.getByTestId('fm-cost-tech-514').click();
+  await expect(page.getByTestId('fm-weakness-bar')).toContainText('已计入科维尼安军队，训练 0 金');
+  await expect(page.getByTestId('fm-batch-announcement')).toHaveText('已计入科维尼安军队');
+  // 马扎尔精矛组开科技后「换搭配」选长戟组：开关清空、675 金、播报不得残留已计入科维尼安军队
+  await openLineupModalAndSelect(page, { routeId: 'magyars-huszar-trash-zero-gold', pick: '359.871' });
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('675');
+  await expect(page.getByTestId('fm-weakness-bar')).toContainText('未研科维尼安军队，马扎尔骠骑仍耗金');
+  await expect(page.getByTestId('fm-batch-announcement')).toHaveText('');
+
+  // 4. 三宽双主题零横向溢出与数字不换行
+  for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }]) {
+    await page.setViewportSize(vp);
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', { ready: '#formation-franks-paladin-skirmisher', viewport: vp, theme });
+      await expectNoHorizontalOverflow(page, `Franks ${vp.width} ${theme}`);
+      await expectNoWrappedNums(page, '[data-testid="fm-weakness-bar"]');
+    }
+  }
+});

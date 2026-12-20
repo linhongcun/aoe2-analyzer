@@ -11,6 +11,7 @@ import type {
 import { formationAnchor } from '../../../domain/formationRoute';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
+import { renderProtectedCopy } from '../logic/formationCopyText';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
 
 export type RememberEntityFn = (
@@ -105,7 +106,7 @@ export function FormationLineupCard({
 
       <div className="fm-weakness-bar" data-testid="fm-weakness-bar">
         <Icon name="lightbulb" />
-        <p>{route.weakness}</p>
+        <p>{renderProtectedCopy(view.guidance.weakness)}</p>
       </div>
     </section>
   );

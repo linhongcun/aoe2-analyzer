@@ -19,6 +19,16 @@ export const SCHEMA_DIRECTORY: string;
 export const SCHEMA_ID_BASE: string;
 export function schemaFileFor(file: string): string | null;
 export function validateDocument(file: string, data: unknown): { valid: boolean; problems: JsonProblem[] };
+export function formationSkeletonProblems(input: {
+  formations: unknown;
+  civs: unknown;
+  units: unknown;
+  buildings: unknown;
+  techs: unknown;
+  trees: unknown;
+  playbooks?: unknown;
+  armyResearch?: unknown;
+}): JsonProblem[];
 export function checkDirectory(root?: string): { files: string[]; problems: JsonProblem[] };
 export function ratchetProblems(problems: readonly JsonProblem[], baseline?: readonly LegacySourceEntry[]): { warnings: JsonProblem[]; errors: JsonProblem[] };
 export function createSchemaCompiler(options?: { schemaFiles?: string[] }): import('ajv').default;

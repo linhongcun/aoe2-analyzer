@@ -75,6 +75,9 @@
         "reviewIssue": {"$ref": "#/$defs/positiveInt"},
         "goldTier": {"$ref": "#/$defs/goldTier"},
         "choiceGoldTiers": {"$ref": "#/$defs/choiceGoldTiers"},
+        "choiceWeaknesses": {"$ref": "#/$defs/choiceWeaknesses"},
+        "choiceWhens": {"$ref": "#/$defs/choiceWhens"},
+        "costTechGuidance": {"$ref": "#/$defs/costTechGuidance"},
         "batchRoleOverrides": {"$ref": "#/$defs/batchRoleOverrides"}
       }
     },
@@ -119,6 +122,40 @@
       "type": "array",
       "minItems": 2,
       "items": {"$ref": "#/$defs/goldTier"}
+    },
+    "choiceWeaknesses": {
+      "type": "array",
+      "minItems": 2,
+      "items": {"type": "string", "minLength": 1, "maxLength": 60}
+    },
+    "choiceWhens": {
+      "type": "array",
+      "minItems": 2,
+      "items": {"type": "string", "minLength": 1, "maxLength": 90}
+    },
+    "costTechGuidanceState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["weaknessOff", "weaknessOn", "whenOff", "whenOn"],
+      "properties": {
+        "weaknessOff": {"type": "string", "minLength": 1, "maxLength": 60},
+        "weaknessOn": {"type": "string", "minLength": 1, "maxLength": 60},
+        "whenOff": {"type": "string", "minLength": 1, "maxLength": 90},
+        "whenOn": {"type": "string", "minLength": 1, "maxLength": 90}
+      }
+    },
+    "costTechGuidance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["techId", "states"],
+      "properties": {
+        "techId": {"$ref": "#/$defs/positiveInt"},
+        "states": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/costTechGuidanceState"}
+        }
+      }
     },
     "batchRoleOverrides": {
       "type": "object",
