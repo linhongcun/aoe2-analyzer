@@ -98,6 +98,43 @@ export function expectCrossTargetFuzzyTouch(events: readonly HitEvent[], start: 
   expect(click).toMatchObject({ target, pointerType: 'touch', trusted: true });
 }
 
+const GUARDED_TARGET_PREFIXES = ['duel-hit-point-', 'duel-hit-range-', 'duel-hit-list-'] as const;
+
+export function expectOutsideTouchOutcome(events: readonly HitEvent[], start: HitPoint, rect: HitRect, target: string): 'retargeted' | 'background' {
+  const down = events.find((event) => event.type === 'pointerdown');
+  const mouse = events.find((event) => event.type === 'mousedown');
+  const click = events.find((event) => event.type === 'click');
+  if (!down || !mouse || !click) throw new Error(`missing touch compatibility events for ${target}: ${JSON.stringify(events)}`);
+  expect(down.pointerType).toBe('touch');
+  expect(down.target).not.toBe(target);
+  expect(Math.abs(down.x - start.x)).toBeLessThan(0.5);
+  expect(Math.abs(down.y - start.y)).toBeLessThan(0.5);
+  if (mouse.target === target) {
+    expectCrossTargetFuzzyTouch(events, start, rect, target);
+    return 'retargeted';
+  }
+  const guarded = (name: string) => GUARDED_TARGET_PREFIXES.some((prefix) => name.startsWith(prefix));
+  expect(guarded(mouse.target), `unexpected guarded mousedown target ${mouse.target}`).toBe(false);
+  expect(guarded(click.target), `unexpected guarded click target ${click.target}`).toBe(false);
+  expect(click).toMatchObject({ target: mouse.target, pointerType: 'touch', trusted: true });
+  return 'background';
+}
+
+export function expectInertOutsideFocus(
+  outcome: 'retargeted' | 'background',
+  events: readonly HitEvent[],
+  beforeFocus: string | null | undefined,
+  afterFocus: string | null | undefined,
+  label: string,
+) {
+  const mouseTarget = events.find((event) => event.type === 'mousedown')?.target;
+  if (outcome === 'retargeted' || mouseTarget === 'duel-hit-track') {
+    expect(afterFocus, `${label} focus`).toBe(beforeFocus);
+  } else {
+    expect(afterFocus === beforeFocus || afterFocus === 'BODY' || afterFocus === null, `${label} focus got ${String(afterFocus)}`).toBe(true);
+  }
+}
+
 export async function touchDragTo(page: Page, start: HitPoint, end: HitPoint) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: start.x, y: start.y, id: 1 }] });

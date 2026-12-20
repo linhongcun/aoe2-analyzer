@@ -1,7 +1,9 @@
 import { expect, nextFrames, openRoute, test, withIsolatedPage, type Page } from './helpers/journey';
 import {
   clearHitEvents,
-  expectCrossTargetFuzzyTouch,
+  expectFuzzyTouch,
+  expectInertOutsideFocus,
+  expectOutsideTouchOutcome,
   hitControlRect,
   installHitEventProbe,
   readHitEvents,
@@ -24,11 +26,25 @@ async function readTimelineState(page: Page) {
 }
 
 async function expectStartOutsideTimelineRoot(page: Page, x: number, y: number) {
-  const inside = await page.evaluate(
-    ([px, py]) => Boolean(document.elementFromPoint(px, py)?.closest('.duel-hit-one')),
-    [x, y] as const,
-  );
+  const inside = await page.evaluate(([px, py]) => Boolean(document.elementFromPoint(px, py)?.closest('.duel-hit-one')), [x, y] as const);
   expect(inside, `起点 (${x}, ${y}) 应位于 .duel-hit-one 之外`).toBe(false);
+}
+
+async function expectInertState(
+  after: Awaited<ReturnType<typeof readTimelineState>>,
+  before: Awaited<ReturnType<typeof readTimelineState>>,
+  outcome: 'retargeted' | 'background',
+  events: Awaited<ReturnType<typeof readHitEvents>>,
+  label: string,
+) {
+  expect({ time: after.time, selected: after.selected, play: after.play, scroll: after.scroll, open: after.open }, label).toEqual({
+    time: before.time,
+    selected: before.selected,
+    play: before.play,
+    scroll: before.scroll,
+    open: before.open,
+  });
+  expectInertOutsideFocus(outcome, events, before.focus, after.focus, label);
 }
 
 for (const width of [360, 390, 1280]) {
@@ -48,6 +64,18 @@ for (const width of [360, 390, 1280]) {
           const lastId = await last.evaluate((el) => el.dataset.t!);
           await installHitEventProbe(page);
 
+          await last.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+          await nextFrames(page, 2);
+          const fuzzyRect = await hitControlRect(page, lastId);
+          const fuzzyStart = { x: fuzzyRect.centerX, y: fuzzyRect.bottom + 7 };
+          await expectStartOutsideTimelineRoot(page, fuzzyStart.x, fuzzyStart.y);
+          const beforeFuzzy = await readTimelineState(page);
+          await clearHitEvents(page);
+          await page.touchscreen.tap(fuzzyStart.x, fuzzyStart.y);
+          await nextFrames(page, 2);
+          expect(await readTimelineState(page), `w=${width} outside=7 tap`).toEqual(beforeFuzzy);
+          expectFuzzyTouch(await readHitEvents(page), fuzzyStart, fuzzyRect, lastId);
+
           for (const [outside, distance] of [
             [10, 6],
             [16, 12],
@@ -62,8 +90,9 @@ for (const width of [360, 390, 1280]) {
             await touchDragUp(page, start.x, start.y, distance);
             await waitTouchScrollSettled(page);
             await page.waitForTimeout(150);
-            expect(await readTimelineState(page), `w=${width} outside=${outside} drag=${distance}`).toEqual(before);
-            expectCrossTargetFuzzyTouch(await readHitEvents(page), start, rect, lastId);
+            const events = await readHitEvents(page);
+            const outcome = expectOutsideTouchOutcome(events, start, rect, lastId);
+            await expectInertState(await readTimelineState(page), before, outcome, events, `w=${width} outside=${outside} drag=${distance}`);
           }
 
           await last.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -91,15 +120,25 @@ for (const width of [360, 390, 1280]) {
         await range.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
         await nextFrames(page, 2);
         const rangeRect = await hitControlRect(page, rangeId);
+        const rangeFuzzyStart = { x: rangeRect.left - 7, y: rangeRect.centerY };
+        await expectStartOutsideTimelineRoot(page, rangeFuzzyStart.x, rangeFuzzyStart.y);
+        let before = await readTimelineState(page);
+        await clearHitEvents(page);
+        await page.touchscreen.tap(rangeFuzzyStart.x, rangeFuzzyStart.y);
+        await nextFrames(page, 2);
+        expect(await readTimelineState(page), `w=${width} range left-7 tap`).toEqual(before);
+        expectFuzzyTouch(await readHitEvents(page), rangeFuzzyStart, rangeRect, rangeId);
+
         const rangeStart = { x: rangeRect.left - 10, y: rangeRect.centerY };
         const rangeEnd = { x: rangeRect.left - 4, y: rangeRect.centerY - 10 };
         await expectStartOutsideTimelineRoot(page, rangeStart.x, rangeStart.y);
-        let before = await readTimelineState(page);
+        before = await readTimelineState(page);
         await clearHitEvents(page);
         await touchDragTo(page, rangeStart, rangeEnd);
         await waitTouchScrollSettled(page);
-        expect(await readTimelineState(page), `w=${width} range left perimeter`).toEqual(before);
-        expectCrossTargetFuzzyTouch(await readHitEvents(page), rangeStart, rangeRect, rangeId);
+        const rangeEvents = await readHitEvents(page);
+        const rangeOutcome = expectOutsideTouchOutcome(rangeEvents, rangeStart, rangeRect, rangeId);
+        await expectInertState(await readTimelineState(page), before, rangeOutcome, rangeEvents, `w=${width} range left perimeter`);
 
         await range.tap();
         await expect(page.locator('.duel-hit-list-details')).toHaveJSProperty('open', true);
@@ -108,6 +147,15 @@ for (const width of [360, 390, 1280]) {
         await first.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
         await nextFrames(page, 2);
         const firstRect = await hitControlRect(page, 'duel-hit-list-a-0');
+        const firstFuzzyStart = { x: firstRect.left - 7, y: firstRect.centerY };
+        await expectStartOutsideTimelineRoot(page, firstFuzzyStart.x, firstFuzzyStart.y);
+        before = await readTimelineState(page);
+        await clearHitEvents(page);
+        await page.touchscreen.tap(firstFuzzyStart.x, firstFuzzyStart.y);
+        await nextFrames(page, 2);
+        expect(await readTimelineState(page), `w=${width} first item left-7 tap`).toEqual(before);
+        expectFuzzyTouch(await readHitEvents(page), firstFuzzyStart, firstRect, 'duel-hit-list-a-0');
+
         const firstStart = { x: firstRect.left - 10, y: firstRect.centerY };
         const firstEnd = { x: firstRect.left - 4, y: firstRect.centerY - 10 };
         await expectStartOutsideTimelineRoot(page, firstStart.x, firstStart.y);
@@ -115,8 +163,9 @@ for (const width of [360, 390, 1280]) {
         await clearHitEvents(page);
         await touchDragTo(page, firstStart, firstEnd);
         await waitTouchScrollSettled(page);
-        expect(await readTimelineState(page), `w=${width} first item left perimeter`).toEqual(before);
-        expectCrossTargetFuzzyTouch(await readHitEvents(page), firstStart, firstRect, 'duel-hit-list-a-0');
+        const firstEvents = await readHitEvents(page);
+        const firstOutcome = expectOutsideTouchOutcome(firstEvents, firstStart, firstRect, 'duel-hit-list-a-0');
+        await expectInertState(await readTimelineState(page), before, firstOutcome, firstEvents, `w=${width} first item left perimeter`);
       },
       { width, height },
       { isMobile: width < 600, hasTouch: true },
