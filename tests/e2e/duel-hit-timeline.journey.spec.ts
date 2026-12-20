@@ -4,6 +4,7 @@ import { installScrollBehaviorRecorder, readScrollBehaviorCalls } from './helper
 import {
   centerTimeline,
   clearHitEvents,
+  expectCrossTargetFuzzyTouch,
   expectFuzzyTouch,
   hitA05,
   hitA24,
@@ -13,6 +14,7 @@ import {
   outsideHitSpecs,
   readHitEvents,
   touchDragUp,
+  touchDragVertical,
   waitTouchScrollSettled,
 } from './helpers/duelHitTouch';
 
@@ -198,6 +200,23 @@ for (const width of [1280, 390, 360]) {
             await nextFrames(page, 2);
             return { before, after: await timelineFrame(page), events: await readHitEvents(page), rect, start };
           };
+          const sampleCrossDrag = async (offset: number) => {
+            await centerTimeline(page);
+            const rect = await hitControlRect(page, hitB28);
+            const start = { x: rect.centerX, y: rect.bottom + offset };
+            const before = await timelineFrame(page);
+            await clearHitEvents(page);
+            await touchDragUp(page, start.x, start.y, 12);
+            await waitTouchScrollSettled(page);
+            return { before, after: await timelineFrame(page), events: await readHitEvents(page), rect, start };
+          };
+          const expectInertCrossDrag = async (offset: number, phase: string) => {
+            const result = await sampleCrossDrag(offset);
+            expect(result.after, `${phase} B2.8底边外${offset}上拖12`).toEqual(result.before);
+            expectCrossTargetFuzzyTouch(result.events, result.start, result.rect, hitB28);
+            records.push({ phase, offset, start: result.start, before: result.before, after: result.after, events: result.events });
+            return result;
+          };
 
           for (const spec of outsideHitSpecs) {
             await centerTimeline(page);
@@ -224,6 +243,8 @@ for (const width of [1280, 390, 360]) {
             records.push({ phase: 'paused-0', name: spec.name, start, rect, before, after: afterTouch, events });
           }
 
+          for (const offset of [16, 10]) await expectInertCrossDrag(offset, 'paused-0-cross');
+
           await activateHit(page, hitA05, 0.5, width);
           const paused = await sampleOutside();
           expect(paused.after).toEqual(paused.before);
@@ -246,10 +267,23 @@ for (const width of [1280, 390, 360]) {
           ]);
           records.push({ phase: 'playing', start: playing.start, before: playing.before, after: playingContinued, events: playing.events });
 
+          const playingCrosses = [];
+          for (const offset of [16, 10]) {
+            const cross = await sampleCrossDrag(offset);
+            expect(cross.after.play).toBe('暂停');
+            expect(cross.after.time).not.toBe('2.8 秒');
+            expect([cross.after.selected, cross.after.focus, cross.after.scroll]).toEqual([cross.before.selected, cross.before.focus, cross.before.scroll]);
+            expectCrossTargetFuzzyTouch(cross.events, cross.start, cross.rect, hitB28);
+            playingCrosses.push(cross);
+            records.push({ phase: 'playing-cross', offset, start: cross.start, before: cross.before, after: cross.after, events: cross.events });
+          }
+          await expect.poll(async () => (await timelineFrame(page)).progress, { timeout: 1_000 }).toBeGreaterThan(playingCrosses[0]!.before.progress);
+
           await activateHit(page, hitB28, 2.8, width);
           const selected = await sampleOutside();
           expect(selected.after).toEqual(selected.before);
           records.push({ phase: 'selected-2.8', start: selected.start, before: selected.before, after: selected.after, events: selected.events });
+          for (const offset of [16, 10]) await expectInertCrossDrag(offset, 'selected-2.8-cross');
 
           await centerTimeline(page);
           await page.locator(`[data-t="${hitB28}"]`).evaluate((el) => (el as HTMLElement).click());
@@ -429,6 +463,17 @@ test('touch outside elephant range buttons and precise list items stays inert', 
       expectFuzzyTouch(rangeEvents, rangeStart, rangeRect, rangeId);
       records.push({ control: 'range', start: rangeStart, before, after: afterRangeTouch, events: rangeEvents });
 
+      const rangeDragStart = { x: rangeRect.centerX, y: rangeRect.bottom + 16 };
+      before = await state();
+      await clearHitEvents(page);
+      await touchDragUp(page, rangeDragStart.x, rangeDragStart.y, 12);
+      await waitTouchScrollSettled(page);
+      const afterRangeDrag = await state();
+      expect(afterRangeDrag).toEqual(before);
+      const rangeDragEvents = await readHitEvents(page);
+      expectCrossTargetFuzzyTouch(rangeDragEvents, rangeDragStart, rangeRect, rangeId);
+      records.push({ control: 'range-cross-drag', start: rangeDragStart, before, after: afterRangeDrag, events: rangeDragEvents });
+
       await page.touchscreen.tap(rangeRect.centerX, rangeRect.centerY);
       await expect(details).toHaveJSProperty('open', true);
       const secondItem = page.locator('[data-t="duel-hit-list-b-0"]');
@@ -450,6 +495,19 @@ test('touch outside elephant range buttons and precise list items stays inert', 
       const itemEvents = await readHitEvents(page);
       expectFuzzyTouch(itemEvents, itemStart, secondRect, 'duel-hit-list-b-0');
       records.push({ control: 'precise-item', start: itemStart, before, after: afterItemTouch, events: itemEvents });
+
+      for (const offset of [1, 2]) {
+        const gapStart = { x: firstRect.centerX, y: firstRect.bottom + offset };
+        before = await state();
+        await clearHitEvents(page);
+        await touchDragVertical(page, gapStart.x, gapStart.y, 12);
+        await waitTouchScrollSettled(page);
+        const afterGapDrag = await state();
+        expect(afterGapDrag).toEqual(before);
+        const gapEvents = await readHitEvents(page);
+        expectCrossTargetFuzzyTouch(gapEvents, gapStart, secondRect, 'duel-hit-list-b-0');
+        records.push({ control: 'precise-gap-cross-drag', offset, start: gapStart, before, after: afterGapDrag, events: gapEvents });
+      }
       await clearHitEvents(page);
       await page.mouse.click(itemStart.x, itemStart.y);
       await nextFrames(page, 2);

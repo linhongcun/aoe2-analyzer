@@ -81,13 +81,34 @@ export function expectFuzzyTouch(events: readonly HitEvent[], start: HitPoint, r
   expect(click).toMatchObject({ target, pointerType: 'touch', trusted: true });
 }
 
-export async function touchDragUp(page: Page, x: number, y: number, distance: number) {
+export function expectCrossTargetFuzzyTouch(events: readonly HitEvent[], start: HitPoint, rect: HitRect, target: string) {
+  const down = events.find((event) => event.type === 'pointerdown');
+  const mouse = events.find((event) => event.type === 'mousedown');
+  const click = events.find((event) => event.type === 'click');
+  if (!down || !mouse || !click) throw new Error(`missing touch compatibility events for ${target}: ${JSON.stringify(events)}`);
+  expect(down.pointerType).toBe('touch');
+  expect(down.target).not.toBe(target);
+  expect(Math.abs(down.x - start.x)).toBeLessThan(0.5);
+  expect(Math.abs(down.y - start.y)).toBeLessThan(0.5);
+  expect(mouse.target).toBe(target);
+  expect(mouse.x).toBeGreaterThanOrEqual(rect.left - 1);
+  expect(mouse.x).toBeLessThanOrEqual(rect.right + 1);
+  expect(mouse.y).toBeGreaterThanOrEqual(rect.top - 1);
+  expect(mouse.y).toBeLessThanOrEqual(rect.bottom + 1);
+  expect(click).toMatchObject({ target, pointerType: 'touch', trusted: true });
+}
+
+export async function touchDragVertical(page: Page, x: number, y: number, offsetY: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
   for (const part of [0.25, 0.5, 0.75, 1])
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - distance * part, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + offsetY * part, id: 1 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
+}
+
+export async function touchDragUp(page: Page, x: number, y: number, distance: number) {
+  await touchDragVertical(page, x, y, -distance);
 }
 
 export async function waitTouchScrollSettled(page: Page) {
