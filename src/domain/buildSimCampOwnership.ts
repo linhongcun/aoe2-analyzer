@@ -69,6 +69,15 @@ export interface RegisterCampConstructionInput {
   readonly replacesCampId?: number | null;
 }
 
+export interface CampOwnershipSnapshot {
+  readonly entities: readonly CampEntity[];
+  readonly byConstr: readonly (readonly [number, number])[];
+  readonly nextZoneIndexByTask: Readonly<Record<CampResourceTask, number>>;
+  readonly nextCampId: number;
+  readonly secondaryGoldIsolated: boolean;
+  readonly unboundActiveCount: number;
+}
+
 export interface CampOwnershipTracker {
   registerStartingFreeCamp(buildingId: number, explicitTask?: CampAssignmentTask | null): CampEntity;
   registerCampConstruction(input: RegisterCampConstructionInput): CampEntity;
@@ -97,6 +106,8 @@ export interface CampOwnershipTracker {
   countEligibleFarmAnchors(built: ReadonlyMap<number, number>): number;
   woodlineZoneStates(relocating?: ReadonlyMap<number, { readonly startedAt: number; readonly until: number }>): readonly WoodlineZoneState[];
   verifyCapacityInvariant(built: ReadonlyMap<number, number>): boolean;
+  snapshot(constructions: readonly object[]): CampOwnershipSnapshot;
+  restore(s: CampOwnershipSnapshot, constructions: readonly object[]): void;
 }
 
 export type Phase2CampOwnershipExtension = CampOwnershipTracker;
@@ -353,7 +364,50 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
     return rec;
   };
 
+  const snapshot = (constructions: readonly object[]): CampOwnershipSnapshot => {
+    const entityIdx = new Map<MutableCampEntity, number>();
+    const clonedEntities = entities.map((e, i) => {
+      entityIdx.set(e, i);
+      return { ...e, cashflowSeqs: [...e.cashflowSeqs] };
+    });
+    const byConstr: [number, number][] = [];
+    for (let ci = 0; ci < constructions.length; ci++) {
+      const ent = byConstruction.get(constructions[ci]!);
+      if (ent) {
+        const ei = entityIdx.get(ent);
+        if (ei !== undefined) byConstr.push([ci, ei]);
+      }
+    }
+    return {
+      entities: clonedEntities,
+      byConstr,
+      nextZoneIndexByTask: { ...nextZoneIndexByTask },
+      nextCampId,
+      secondaryGoldIsolated,
+      unboundActiveCount,
+    };
+  };
+  const restore = (s: ReturnType<typeof snapshot>, constructions: readonly object[]) => {
+    entities.length = 0;
+    for (let i = 0; i < s.entities.length; i++) {
+      const e = s.entities[i]!;
+      entities.push({ ...e, cashflowSeqs: [...e.cashflowSeqs] });
+    }
+    for (let i = 0; i < s.byConstr.length; i++) {
+      const [ci, ei] = s.byConstr[i]!;
+      byConstruction.set(constructions[ci]!, entities[ei]!);
+    }
+    nextZoneIndexByTask.wood = s.nextZoneIndexByTask.wood;
+    nextZoneIndexByTask.gold = s.nextZoneIndexByTask.gold;
+    nextZoneIndexByTask.stone = s.nextZoneIndexByTask.stone;
+    nextZoneIndexByTask.berries = s.nextZoneIndexByTask.berries;
+    nextCampId = s.nextCampId;
+    secondaryGoldIsolated = s.secondaryGoldIsolated;
+    unboundActiveCount = s.unboundActiveCount;
+  };
   return {
+    snapshot,
+    restore,
     registerStartingFreeCamp(buildingId, explicitTask = null) {
       const task = normalizeInitialTask(buildingId, explicitTask);
       const zoneIndex = task !== null && task !== 'farm' ? nextZoneIndexByTask[task]++ : null;

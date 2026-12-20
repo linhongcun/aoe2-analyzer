@@ -11,7 +11,7 @@ import {
   transferRelocateGoldWorker, walkOrGather, walkWorkerFromGoldToNewTask as walkGoldWorkerToNewTask,
   type HarassmentWorkerTickContext,
 } from './buildSimWorkerHarassment';
-import { advanceFishingShips, createWorkerEventScheduler, type ScheduledWorker } from './buildSimWorkerHeap';
+import { advanceFishingShips, createWorkerEventScheduler, type ScheduledWorker, type WorkerEventSchedulerSnapshot } from './buildSimWorkerHeap';
 import {
   clearWorkerMuleRelocate, isCampOrFarmSlotTaskIdx, pauseWoodZoneForMuleRelocateInPool, resetWorkerCampSlot,
   resumeWoodZoneFromMuleRelocateInPool, syncCampTaskSlotsForPool, syncFarmRingSlotsForPool,
@@ -40,6 +40,24 @@ export interface WorkerPoolTickHarassmentCtx {
   readonly outsideThirdGoldActive: boolean;
   readonly secondaryGoldPendingArrival: boolean;
   readonly stepCtx: HarassmentWorkerTickContext;
+}
+
+export interface WorkerPoolSnapshot {
+  readonly workers: ScheduledWorker[];
+  readonly ships: FishingShipAgent[];
+  readonly lockedEntries: readonly (readonly [number, readonly ScheduledWorker[]])[];
+  readonly borrowedIdx: readonly (readonly [number, number])[];
+  readonly activeDistances: SiteDistances;
+  readonly secondaryGoldTiles: number | null;
+  readonly nextWorkerId: number;
+  readonly cacheDirty: boolean;
+  readonly slotDirtyMask: number;
+  readonly fillRate: Float64Array;
+  readonly carryCap: Float64Array;
+  readonly dropSec: Float64Array;
+  readonly directDep: Uint8Array;
+  readonly canDep: Uint8Array;
+  readonly sched: WorkerEventSchedulerSnapshot;
 }
 
 export function createWorkerPool(
@@ -475,8 +493,76 @@ export function createWorkerPool(
     countAvailableForLock,
     sumCarriedByRes: () => { sched.flushAll(); return sumPoolCarriedByRes(workers, ships); },
     ensureCache, spawn, transfer, startLureBoar, borrow, releaseBorrowed, lockForConstruction, releaseLocked, tryForceDropFood, tickWorkers,
+    snapshot(constructions: readonly object[]): WorkerPoolSnapshot {
+      const idxMap = new Map<ScheduledWorker, number>();
+      const clonedWorkers = workers.map((w, i) => {
+        idxMap.set(w, i);
+        return { ...w };
+      });
+      const lockedEntries: [number, ScheduledWorker[]][] = [];
+      for (let ci = 0; ci < constructions.length; ci++) {
+        const list = lockedByConstruction.get(constructions[ci]!);
+        if (list) lockedEntries.push([ci, list.map((w) => ({ ...w }))]);
+      }
+      const borrowedIdx: [number, number][] = [];
+      for (let ci = 0; ci < constructions.length; ci++) {
+        const b = (constructions[ci] as { borrowed?: WorkerAgent }).borrowed;
+        if (b) {
+          const wi = idxMap.get(b as ScheduledWorker);
+          if (wi !== undefined) borrowedIdx.push([ci, wi]);
+        }
+      }
+      return {
+        workers: clonedWorkers,
+        ships: ships.map((sh) => ({ ...sh })),
+        lockedEntries,
+        borrowedIdx,
+        activeDistances: { ...activeDistances },
+        secondaryGoldTiles,
+        nextWorkerId,
+        cacheDirty,
+        slotDirtyMask,
+        fillRate: new Float64Array(fillRate),
+        carryCap: new Float64Array(carryCap),
+        dropSec: new Float64Array(dropSec),
+        directDep: new Uint8Array(directDep),
+        canDep: new Uint8Array(canDep),
+        sched: sched.snapshot((w) => idxMap.get(w)!),
+      };
+    },
+    restore(s: WorkerPoolSnapshot, constructions: readonly { borrowed?: WorkerAgent }[], foodDraw: WorkerFoodDraw | undefined) {
+      workers.length = 0;
+      for (let i = 0; i < s.workers.length; i++) workers.push({ ...s.workers[i]! });
+      ships.length = 0;
+      for (let i = 0; i < s.ships.length; i++) ships.push({ ...s.ships[i]! });
+      lockedByConstruction.clear();
+      for (let i = 0; i < s.lockedEntries.length; i++) {
+        const [ci, list] = s.lockedEntries[i]!;
+        lockedByConstruction.set(constructions[ci]!, list.map((w: ScheduledWorker) => ({ ...w })));
+      }
+      for (let i = 0; i < s.borrowedIdx.length; i++) {
+        const [ci, wi] = s.borrowedIdx[i]!;
+        constructions[ci]!.borrowed = workers[wi]!;
+      }
+      Object.assign(activeDistances, s.activeDistances);
+      secondaryGoldTiles = s.secondaryGoldTiles;
+      nextWorkerId = s.nextWorkerId;
+      cacheDirty = s.cacheDirty;
+      slotDirtyMask = s.slotDirtyMask;
+      fillRate.set(s.fillRate);
+      carryCap.set(s.carryCap);
+      dropSec.set(s.dropSec);
+      directDep.set(s.directDep);
+      canDep.set(s.canDep);
+      sched.restore(s.sched, workers, foodDraw);
+    },
     nextEventDelta: sched.nextEventDelta,
     advanceClock: sched.advanceClock,
+    estimateForceDropJumpCap: (needFood: number, foodDepositBonus: number) => {
+      const bonusMul = 1 + foodDepositBonus;
+      if (bonusMul <= EPS) return 1e9;
+      return sched.estimateForceDropJumpCap(workers, needFood / bonusMul);
+    },
     addFishingShip: () => ships.push({ phase: WorkerPhase.Gathering, walkLeft: 0, carried: 0 }),
     tickFishingShips: (tick: number, sp: FishingShipPhysics, onDeposit: (amount: number) => void) => advanceFishingShips(ships, tick, sp.fillRate, sp.carryCap, sp.dropSec, onDeposit),
     verifyAllocInvariant: (): boolean => {

@@ -3,8 +3,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import ecoRaw from '../../data/game/eco.json';
 import units from '../../data/game/units.json';
 import { loadCore, loadTrees } from '../../src/data';
+import { buildOrders } from '../../src/data/buildOrders';
 import { checkSemantics, type Action, type BuildOrder, type Task } from '../../src/domain/buildOrder';
-import { simulateBuild, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
+import { simulateBuild, type BuildTimeline, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
+import { createStage1PrefixCache, type Stage1PrefixCache } from '../../src/domain/buildSimStage1Checkpoint';
+import { DEFAULT_INITIAL_SETUP_CONFIG, resolveOpeningState } from '../../src/domain/sandboxStartConfig';
 import {
   CUSTOM_BUILD_SCHEMA_VERSION, FORAGE_BUSH_FOOD, computeSteadyState,
   normalizeCivBuilding, planCustomBuild, solveCustomBuildPlan,
@@ -211,4 +214,109 @@ describe('代表路线、市场/封建过渡/直帝与仿真力学', () => {
     const arabia = planCustomBuild(ctx, { ...seedGoal, mapContext: { mapId: 'arabia' } });
     expect([arabia.goal.mapContext?.mineCaps, arabia.simOptions?.mineCaps]).toEqual([{ gold: 5600, stone: 1750 }, { gold: 5600, stone: 1750 }]);
   }, 10_000);
+
+  it('求解热路径等价回归：格鲁吉亚三靶场、单 TC 稳态与纵深锚点、前缀缓存开关与无 custom 开局', () => {
+    const nonEnumProps = ['combatTrace', 'timelineSeries', 'cashflowEvents', 'openingLedger', 'observationTrace'] as const;
+    const assertExactTimeline = (actual: BuildTimeline, expected: BuildTimeline, label: string) => {
+      expect(JSON.stringify(actual), label).toBe(JSON.stringify(expected));
+      for (const prop of nonEnumProps) {
+        expect(Object.getOwnPropertyDescriptor(actual, prop), `${label}.${prop}`).toEqual(Object.getOwnPropertyDescriptor(expected, prop));
+      }
+    };
+    const tsSamplesLen = (tl: BuildTimeline) =>
+      (Object.getOwnPropertyDescriptor(tl, 'timelineSeries')?.value as { samples?: unknown[] } | undefined)?.samples?.length ?? -1;
+
+    // P1-1: 格鲁吉亚封建三靶场 — 保留第 2 轮惩罚分与无缓存直跑完全一致
+    const georgiansGoal: CustomBuildGoal = {
+      schemaVersion: 1, civ: 'Georgians', targetAge: 2, milestoneBuildings: [],
+      steadyProduction: [{ unitId: 4, buildingId: 87, count: 3 }],
+      horizonSec: 900, techs: { loom: 'dark' }, simParams: { autoHouses: true }, opening: DEFAULT_INITIAL_SETUP_CONFIG,
+    };
+    const g1 = solveCustomBuildPlan(ctx, georgiansGoal);
+    const g2 = solveCustomBuildPlan(ctx, georgiansGoal);
+    expect([g1.iterationTrace?.[1]?.penaltyScore, 'stage1Cache' in (g1.simOptions ?? {})]).toEqual([1221, false]);
+    expect(JSON.stringify(g2)).toBe(JSON.stringify(g1));
+    assertExactTimeline(g2.timeline!, g1.timeline!, 'georgians-repeat');
+
+    // P1-2: 单 TC Generic 稳态开训（walkTiles = 2, 4, 7）补房与宏/时间线采样帧
+    const genFeudalGoal: CustomBuildGoal = {
+      schemaVersion: 1, civ: 'Generic', targetAge: 2, milestoneBuildings: [],
+      steadyProduction: [{ unitId: 4, buildingId: 87, count: 1 }],
+      horizonSec: 900, techs: { ecoTechs: [202], loom: 'dark' }, simParams: { autoHouses: true }, opening: DEFAULT_INITIAL_SETUP_CONFIG,
+    };
+    const genFeudal = solveCustomBuildPlan(ctx, genFeudalGoal);
+    const singleTcOrder: BuildOrder = {
+      ...genFeudal.order!,
+      steps: [
+        { vils: 2, actions: [{ type: 'gather', task: 'wood', count: 2 }, { type: 'build', building: 562 }, { type: 'build', building: 584 }, { type: 'build', building: 12 }] },
+        { vils: 2, phase: 'feudal-click', actions: [{ type: 'ageUp', age: 2 }] },
+        { vils: 2, phase: 'feudal', actions: [{ type: 'build', building: 87 }, { type: 'gather', from: 'wood', task: 'gold', count: 1 }] },
+      ],
+    };
+    const singleTcOpening = resolveOpeningState({
+      config: { version: 1, preset: 'standard', overrides: { townCenterCount: 1, villagers: 2, scouts: 0, food: 600, wood: 900, gold: 0, stone: 0 } },
+      civ: 'Generic', effectiveMapId: null, eco,
+    });
+    const singleTcRows = ([2, 4, 7] as const).map((walkTiles) => {
+      const tl = simulateBuild(singleTcOrder, 'Generic', eco, ups, { walkTiles, autoHouses: true }, { ...genFeudal.simOptions!, opening: singleTcOpening, skipErrorBand: true, horizonSec: 500 });
+      return [tl.housePaidAt, tl.macroTrace?.samples.length ?? -1, tsSamplesLen(tl)];
+    });
+    expect(singleTcRows).toEqual([
+      [[324.9], 530, 69],
+      [[334], 528, 69],
+      [[348.6], 529, 63],
+    ]);
+
+    // P1-3: 真实求解订单删除 recordMacroTrace 后纵深期不写额外跳步锚点
+    const franksStd = solveCustomBuildPlan(ctx, {
+      schemaVersion: 1, civ: 'Franks', targetAge: 3, milestoneBuildings: [],
+      steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
+      horizonSec: 1500, techs: { ecoTechs: [202], loom: 'dark' }, simParams: { autoHouses: true }, opening: DEFAULT_INITIAL_SETUP_CONFIG,
+    });
+    const p13Rows = ([
+      ['Georgians', g1],
+      ['Franks', franksStd],
+      ['Generic', genFeudal],
+    ] as const).map(([civ, res]) => {
+      const opts = { ...res.simOptions! };
+      delete opts.recordMacroTrace;
+      return tsSamplesLen(simulateBuild(res.order!, civ, eco, ups, { autoHouses: true }, opts));
+    });
+    expect(p13Rows).toEqual([666, 1774, 720]);
+
+    // stage1PrefixCache 开启/关闭与无缓存直跑严格一致，且命中前缀不污染跨调用结果
+    const baseOpts: CustomSimOptions = { ...g1.simOptions!, skipErrorBand: true, skipTimelineSeries: true };
+    delete baseOpts.horizonSec;
+    delete baseOpts.dynamicPool;
+    delete baseOpts.recordMacroTrace;
+    delete baseOpts.recordCashflow;
+    const bpKey = JSON.stringify(baseOpts.builderPlans);
+    const orderA = g1.order!;
+    const orderB: BuildOrder = {
+      ...orderA,
+      id: `${orderA.id}-prefix-b`,
+      steps: orderA.steps.map((st, idx) => (idx === orderA.steps.length - 1 ? { ...st, vils: st.vils + 1 } : st)),
+    };
+    const stepKeysOf = (bo: BuildOrder) => bo.steps.map((s) => JSON.stringify([s.vils, s.phase, s.waitForBuilt, s.actions]));
+    const directB = simulateBuild(orderB, 'Georgians', eco, ups, { autoHouses: true }, baseOpts);
+    const runWithCache = (cache: Stage1PrefixCache) => {
+      simulateBuild(orderA, 'Georgians', eco, ups, { autoHouses: true }, { ...baseOpts, stage1Cache: { cache, bpKey, stepKeys: stepKeysOf(orderA), captureAllowed: true } });
+      return simulateBuild(orderB, 'Georgians', eco, ups, { autoHouses: true }, { ...baseOpts, stage1Cache: { cache, bpKey, stepKeys: stepKeysOf(orderB), captureAllowed: true } });
+    };
+    const cacheOn = createStage1PrefixCache();
+    const cacheOff: Stage1PrefixCache = { ...createStage1PrefixCache(), disablePrefixBuckets: true };
+    const cachedB = runWithCache(cacheOn);
+    const noBucketB = runWithCache(cacheOff);
+    assertExactTimeline(cachedB, directB, 'prefix-cache-on');
+    assertExactTimeline(noBucketB, directB, 'prefix-cache-off');
+    expect(cacheOff.lastHitKind).toBe('miss');
+    expect(['mid', 'terminal']).toContain(cacheOn.lastHitKind);
+
+    // 普通无 custom 开局（buildOrders[0]）稳定零误差
+    const plainOrder = buildOrders[0]!;
+    const plain1 = simulateBuild(plainOrder, 'Generic', eco, ups, {});
+    const plain2 = simulateBuild(plainOrder, 'Generic', eco, ups, { autoHouses: true });
+    expect([plainOrder.id, plain1.anomalies.some((a) => a.type === 'timeout'), plain2.anomalies.some((a) => a.type === 'timeout')]).toEqual([plainOrder.id, false, false]);
+    assertExactTimeline(simulateBuild(plainOrder, 'Generic', eco, ups, {}), plain1, 'plain-repeat');
+  }, 20_000);
 });

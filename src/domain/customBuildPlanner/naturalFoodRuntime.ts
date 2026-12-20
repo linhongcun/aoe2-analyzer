@@ -292,11 +292,23 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     return best;
   }
 
-  function advanceReseeding(dt: number) {
-    if (reseedingFarmCount === 0 || dt <= 0) return;
-    for (let i = 0; i < farmPlots.length; i++) {
-      const plot = farmPlots[i]!;
-      if (plot.reseedLeft > 0) plot.reseedLeft = Math.max(0, plot.reseedLeft - dt);
+  function countFallow(allocFarm: number): number {
+    const need = allocFarm - activeFarmCount - reseedingFarmCount;
+    if (need <= 0) return 0;
+    const inactive = farmPlots.length - activeFarmCount - reseedingFarmCount;
+    return inactive > 0 ? Math.min(need, inactive) : 0;
+  }
+  function advanceReseeding(dt: number, allocFarm = 0, canAffordWood = true) {
+    if (dt <= 0) return;
+    if (reseedingFarmCount > 0) {
+      for (let i = 0; i < farmPlots.length; i++) {
+        const plot = farmPlots[i]!;
+        if (plot.reseedLeft > 0) plot.reseedLeft = Math.max(0, plot.reseedLeft - dt);
+      }
+    }
+    if (!canAffordWood) {
+      const fallow = countFallow(allocFarm);
+      if (fallow > 0) fallowVillagerSeconds += fallow * dt;
     }
   }
 
@@ -321,7 +333,52 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
 
   const poolTrace = (pool: FoodPool) => ({ remaining: Math.max(0, r3(pool.remaining)), depletedAt: pool.depletedAt, gathered: r3(pool.gathered) });
 
+  function snapshot() {
+    const plotIdx = new Map<FarmPlot, number>();
+    const clonedPlots = farmPlots.map((p, i) => {
+      plotIdx.set(p, i);
+      return { ...p };
+    });
+    const pbw: number[] = plotByWorker.map((p) => (p ? (plotIdx.get(p) ?? -1) : -1));
+    return {
+      sheep: { ...sheepPool },
+      boar: { ...boarPool },
+      berries: { ...berriesPool },
+      deer: { ...deerPool },
+      farmPlots: clonedPlots,
+      plotByWorker: pbw,
+      millBuilt,
+      activeFarmCount,
+      reseedingFarmCount,
+      firstFarmPaidAt,
+      firstFarmCompletedAt,
+      reseedCount,
+      fallowVillagerSeconds,
+    };
+  }
+  function restore(s: ReturnType<typeof snapshot>) {
+    Object.assign(sheepPool, s.sheep);
+    Object.assign(boarPool, s.boar);
+    Object.assign(berriesPool, s.berries);
+    Object.assign(deerPool, s.deer);
+    farmPlots.length = 0;
+    for (let i = 0; i < s.farmPlots.length; i++) farmPlots.push({ ...s.farmPlots[i]! });
+    plotByWorker.length = 0;
+    for (let i = 0; i < s.plotByWorker.length; i++) {
+      const idx = s.plotByWorker[i]!;
+      plotByWorker.push(idx >= 0 ? farmPlots[idx] : undefined);
+    }
+    millBuilt = s.millBuilt;
+    activeFarmCount = s.activeFarmCount;
+    reseedingFarmCount = s.reseedingFarmCount;
+    firstFarmPaidAt = s.firstFarmPaidAt;
+    firstFarmCompletedAt = s.firstFarmCompletedAt;
+    reseedCount = s.reseedCount;
+    fallowVillagerSeconds = s.fallowVillagerSeconds;
+  }
   return {
+    snapshot,
+    restore,
     noteFarmPaid: (at: number) => {
       firstFarmPaidAt ??= r1(at);
     },
@@ -340,7 +397,7 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     drawFarmSingle,
     releaseFarmPlot,
     farmRemaining,
-    hasPendingFarmWork: (allocFarm: number) => allocFarm > activeFarmCount + reseedingFarmCount && farmPlots.length > activeFarmCount + reseedingFarmCount,
+    hasPendingFarmWork: (allocFarm: number, canAffordWood = true) => canAffordWood && allocFarm > activeFarmCount + reseedingFarmCount && farmPlots.length > activeFarmCount + reseedingFarmCount,
     minReseedLeftSec,
     advanceReseeding,
     naturalFoodState: () => pools,

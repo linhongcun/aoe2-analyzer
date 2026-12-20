@@ -67,10 +67,14 @@
 .map-res-core-note, .map-res-core-sub, .map-res-radius-note { margin: 0; color: var(--color-muted); font-size: var(--fs-xs); }
 .map-res-core-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .map-res-core-card, .map-opening-cell { display: grid; gap: 4px; padding: 12px; }
+.map-opening-cell { align-content: start; }
 .map-res-core-label, .map-opening-cell dt { color: var(--color-muted); font-size: var(--fs-xs); font-weight: 700; }
 .map-res-core-card strong { font-size: 18px; }
-.map-opening-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.map-opening-head-note { color: var(--color-text-2); line-height: 1.5; white-space: nowrap; }
+.map-opening-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; align-items: stretch; }
 .map-opening-cell dd { margin: 0; font-size: var(--fs-body); font-weight: 700; }
+.map-opening-cell .map-opening-sub { color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 400; line-height: 1.5; }
+.map-opening-section .map-opening-scope { margin: 8px 0 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.6; }
 
 /* 沙盘卡、右侧辅栏卡与来源 */
 .map-sandbox-card, .map-rail-card, .map-basic-sources, .map-overview {

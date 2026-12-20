@@ -232,7 +232,7 @@ export default function MapPhysicalWorkbench({
         ) : null}
         <MapResourceCoreSummary model={model} zoneSummary={zoneSummary} />
       </div>
-      <MapBaseOpeningGrid model={model} />
+      <MapBaseOpeningGrid model={model} role={activeState.role} route={activeState.route} seed={activeState.seed} herd={activeState.herd} calibrationState={calibration.state} />
       <div id="sec-provenance" className="map-wb-anchor-block">
         <MapProvenanceDetails id="map-wb-provenance-details" detailsRef={provenanceDetailsRef} model={model} role={activeState.role} calibration={calibration} open={provenanceOpen} onToggle={(e) => setProvOpen(e.currentTarget.open)} />
       </div>

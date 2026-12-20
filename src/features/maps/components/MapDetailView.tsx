@@ -119,8 +119,13 @@ export function MapDetailView({ target }: MapDetailViewProps) {
       if (!section) return;
       const behavior = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
       const el = chapterId === 'sec-provenance' ? (provenanceRef.current ?? section.querySelector<HTMLElement>('#map-wb-provenance-details')) : section;
+      const focusSelector =
+        chapterId === 'sec-resources' ? '#map-wb-zones-head'
+          : chapterId === 'sec-opening' ? '#map-opening-head'
+            : chapterId === 'sec-provenance' ? 'summary'
+              : 'h3, h4, summary';
       el?.scrollIntoView({ behavior, block: 'start' });
-      el?.querySelector<HTMLElement>(chapterId === 'sec-provenance' ? 'summary' : 'h3, h4, summary')?.focus({ preventScroll: true });
+      el?.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
     });
   }, [provenanceScopeKey]);
 
@@ -193,9 +198,9 @@ export function MapDetailView({ target }: MapDetailViewProps) {
           <>
             <nav className="map-chapter-nav" aria-label="地图详情章节">
               {CHAPTERS.map((ch) => (
-                <button key={ch.id} type="button" className="map-chapter-btn" aria-label={ch.label} onClick={() => jumpToChapter(ch.id)}>
+                <button key={ch.id} type="button" className="map-chapter-btn" onClick={() => jumpToChapter(ch.id)}>
                   <span className="map-chapter-full">{ch.label}</span>
-                  <span className="map-chapter-short" aria-hidden="true">{ch.short}</span>
+                  <span className="map-chapter-short">{ch.short}</span>
                 </button>
               ))}
             </nav>
