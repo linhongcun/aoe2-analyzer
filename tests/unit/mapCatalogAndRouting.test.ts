@@ -104,6 +104,25 @@ describe('地图目录筛选、编解码、详页靶向与同图换人数切换'
     expect(parseMapAnalysisParams(new URLSearchParams('map=nomad&size=5v5'), { availableSizes: MAP_SIZES, mapId: 'nomad', mapName: '游牧' }).notices).toEqual(['人数与当前地图或人数不符，已按有效条件显示。']);
     expect(serializeMapAnalysisParams('nomad', { size: '4v4', role: 'pocket', route: 'flank_to_direct_enemy_wall', seed: 'min', herd: 'cow' }).toString()).toBe('map=nomad&size=4v4&seed=min');
 
+    // 基础未建模图（岛屿）size 规范化与异常值清洗
+    const islBase = { rawMap: 'islands', missing: false, selectedId: 'islands', selectedName: '岛屿', availableSizes: [] as const, isOpenMap: false, hasHerdChoice: false };
+    for (const [query, expectedSearch, expectedClean] of [
+      ['map=islands', 'map=islands', false],
+      ['map=islands&size=2v2', 'map=islands&size=2v2', false],
+      ['map=islands&size=3v3', 'map=islands&size=3v3', false],
+      ['map=islands&size=4v4', 'map=islands&size=4v4', false],
+      ['map=islands&size=%204v4%20', 'map=islands&size=4v4', true],
+      ['map=islands&size=1v1', 'map=islands', true],
+      ['map=islands&size=', 'map=islands', true],
+      ['map=islands&size=5v5', 'map=islands', true],
+      ['map=islands&size=4v4&size=4v4', 'map=islands', true],
+      ['map=islands&size=2v2&size=4v4', 'map=islands', true],
+      ['map=islands&size=4v4&q=foo&coverage=basic', 'map=islands&size=4v4', true],
+    ] as const) {
+      const res = canonicalizeMapSearchParams({ ...islBase, params: new URLSearchParams(query) });
+      expect([res.canonicalSearch, res.needsClean, res.parsed], query).toEqual([expectedSearch, expectedClean, null]);
+    }
+
     // 竞技场 4v4 -> 3v3 -> 2v2 -> 1v1 切换
     const t43 = computeSwitchSizeTransition({ mapId: 'arena', current: { size: '4v4', role: 'pocket', route: 'pocket_to_ally_pocket_wall', seed: 'max', herd: 'cow' }, nextSize: '3v3', isOpenMap: false, isScatteredNomad: false });
     expect([t43.nextState.role, t43.nextState.route, t43.notice]).toEqual(['pocket', 'pocket_to_ally_same_flank_wall', '原路线在此人数下不可用，已改看默认路线。']);
