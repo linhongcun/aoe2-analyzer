@@ -494,3 +494,104 @@ test('/market #2445: merged/fallback states, critical actions, keyboard detail r
   await expect(page.getByTestId('market-summary-0').locator('h3')).toHaveText('方案 A');
   await expect(page.getByTestId('market-summary-1')).toBeVisible();
 });
+
+test('/relic-income compact display: four combinations, narrow-screen jump rects, conflict recovery & share fallback', async ({ page, context, browser }) => {
+  test.setTimeout(120_000);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const readTable = (p: Page) =>
+    p.evaluate(() => {
+      const grid = document.querySelector<HTMLElement>('.relic-timeline-grid');
+      if (!grid) return null;
+      const head = grid.querySelector<HTMLElement>('.relic-timeline-row.is-head');
+      const cols = (el: Element | null) => (el ? getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length : 0);
+      const rows = [...grid.querySelectorAll<HTMLElement>('.relic-timeline-row:not(.is-head)')].map((r) => ({
+        cells: [...r.querySelectorAll('[role="rowheader"], [role="cell"]')].map((c) => c.textContent?.replace(/\s+/g, ' ').trim() ?? ''), tracks: cols(r), bottom: r.getBoundingClientRect().bottom,
+      }));
+      const hr = head?.getBoundingClientRect();
+      return { headers: [...grid.querySelectorAll('[role="columnheader"]')].map((e) => e.textContent?.trim() ?? ''), headTracks: cols(head), headTop: hr?.top ?? -1, headBottom: hr?.bottom ?? Infinity, rows };
+    });
+  const sel = { title: '#relic-result-title', critical: '[data-relic-critical]', scope: '[data-testid="relic-result"]' };
+  const assertLanding = async (p: Page, mode: 'kb' | 'touch', label: string) => {
+    await scrollToDocumentTop(p); const btn = dockButton(p, '看结果'); await expect(btn).toBeVisible();
+    if (mode === 'kb') { await btn.focus(); await p.keyboard.press('Enter'); }
+    else { const b = await btn.boundingBox(); if (!b) throw new Error('no jump box'); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); }
+    await waitForScrollSettled(p); await settleCalcDock(p); const m = await measureCalcDock(p, sel);
+    expect(m.activeId, `${label} ${mode}`).toBe('relic-result-title');
+    if (mode === 'kb') expect(m.focusOutline).toEqual({ width: '2px', offset: '2px', style: 'solid' });
+    const t = await readTable(p);
+    expect([t?.headers, t?.headTracks, t?.rows[0]?.cells, t?.rows.every((r) => r.cells.length === 2 && r.tracks === 2)]).toEqual([['游戏分钟', '黄金'], 2, ['5', '150'], true]);
+    expect(m.fixedBar && t!.headTop >= 0 && t!.headBottom <= m.barTop! - 8 && t!.rows[0]!.bottom <= m.barTop! - 8).toBe(true);
+  };
+  for (const [width, height, theme, reducedMotion] of [[390, 844, 'dark', 'no-preference'], [390, 844, 'light', 'reduce'], [360, 800, 'light', 'no-preference'], [360, 800, 'dark', 'reduce']] as const) {
+    await withIsolatedPage(browser, async (p) => {
+      await p.emulateMedia({ reducedMotion });
+      await openRoute(p, '/relic-income', '[data-testid="relic-rate-Gold"]', { viewport: { width, height }, theme });
+      await expect(p.getByTestId('relic-rate-Food')).toHaveCount(0);
+      await expect(p.getByTestId('relic-compact-hint')).toHaveText('食物收入为 0 · 未设置黄金目标');
+      await expect(p.locator('#relic-target-title')).toHaveCount(0); await expect(p.getByRole('progressbar')).toHaveCount(0);
+      await assertLanding(p, 'kb', `${width}x${height}-${theme}`); await assertLanding(p, 'touch', `${width}x${height}-${theme}`); await expectNoHorizontalOverflow(p);
+    }, { width, height }, { isMobile: true, hasTouch: true });
+  }
+  for (const theme of ['light', 'dark'] as const) {
+    await openRoute(page, '/relic-income', '[data-testid="relic-rate-Gold"]', { viewport: { width: 1280, height: 844 }, theme });
+    const dl = await page.evaluate(() => { const w = document.querySelector<HTMLElement>('.relic-resources')!; const rows = [...document.querySelectorAll<HTMLElement>('.relic-timeline-row:not(.is-head)')].map((r) => ({ cells: [...r.querySelectorAll('[role="rowheader"], [role="cell"]')].map((c) => c.textContent?.trim()), bottom: r.getBoundingClientRect().bottom })); return { single: Math.abs(w.getBoundingClientRect().width - w.querySelector('.relic-resource.is-gold')!.getBoundingClientRect().width) < 2, rows, h: window.innerHeight }; });
+    expect([dl.single, dl.rows.map((r) => r.cells), dl.rows[1]!.bottom <= dl.h]).toEqual([true, [['5', '150'], ['10 终点', '300']], true]); await expectNoHorizontalOverflow(page);
+  }
+  await expectAxeClean(page, { include: '[data-testid="relic-result"]', tags: PROD_AXE_TAGS, label: 'relic compact axe' });
+  await openRoute(page, relicIncomeHash('Burgundians', '2', '10', '100'), '[data-testid="relic-rate-Gold"]', { viewport: { width: 1280, height: 844 }, theme: 'dark' });
+  await expect(page.getByTestId('relic-rate-Food')).toHaveText('40 食物／游戏分钟'); await expect(page.getByTestId('relic-compact-hint')).toHaveCount(0);
+  await expect(page.getByTestId('relic-target-status')).toHaveText('每游戏分钟'); await expect(page.getByTestId('relic-gap')).toHaveText('40 金');
+  await expectAxeClean(page, { include: '[data-testid="relic-result"]', tags: PROD_AXE_TAGS, label: 'relic dual+target dark axe' });
+  const targetInput = page.locator('#relic-target'); await targetInput.fill('0');
+  await expect(page.getByTestId('relic-compact-hint')).toHaveText('未设置黄金目标'); await expect(page.locator('#relic-target-title')).toHaveCount(0);
+  expect((await readTable(page))?.headers).toEqual(['游戏分钟', '黄金', '食物']);
+  await pickCiv(page, '#relic-civ', 'Franks'); await expect(page.getByTestId('relic-rate-Food')).toHaveCount(0);
+  await expect(page.getByTestId('relic-compact-hint')).toHaveText('食物收入为 0 · 未设置黄金目标'); await expect(page.getByTestId('relic-total-Gold')).toHaveText('600 金');
+  expect((await readTable(page))?.headers).toEqual(['游戏分钟', '黄金']);
+  for (const [val, status, gap] of [['100', '每游戏分钟', '40 金'], ['60', '每游戏分钟 · 已覆盖', '0 金'], ['40', '每游戏分钟 · 已覆盖', '0 金']] as const) {
+    await targetInput.fill(val); await expect(page.getByTestId('relic-compact-hint')).toHaveText('食物收入为 0');
+    await expect(page.getByTestId('relic-target-status')).toHaveText(status); await expect(page.getByTestId('relic-gap')).toHaveText(gap);
+  }
+  await targetInput.fill('0'); await expect(page.getByTestId('relic-compact-hint')).toHaveText('食物收入为 0 · 未设置黄金目标');
+  await openRoute(page, relicIncomeHash('Burgundians', '0', '10', '100'), '[data-testid="relic-rate-Gold"]');
+  await expect(page.getByTestId('relic-compact-hint')).toHaveText('食物收入为 0'); await expect(page.getByText('没有生效的圣物，本期无贡献。')).toBeVisible();
+  await page.locator('#relic-count').fill('2'); await page.locator('#relic-minutes').fill('0'); await expect(page.getByTestId('relic-total-Food')).toHaveText('0 食物');
+  expect((await readTable(page))?.rows.map((r) => r.cells)).toEqual([['0 终点', '0', '0']]);
+  await page.locator('#relic-minutes').fill('7.5'); expect((await readTable(page))?.rows.map((r) => r.cells)).toEqual([['5', '300', '200'], ['7.5 终点', '450', '300']]);
+  await page.locator('#relic-minutes').fill('36'); expect((await readTable(page))?.rows.map((r) => r.cells[0])).toEqual(['5', '10', '15', '20', '25', '30', '36 终点']);
+  await page.locator('#relic-minutes').fill('0.00001'); await expect(page.getByTestId('relic-total-Gold')).toHaveText('6E-4 金'); await expect(page.getByTestId('relic-total-Food')).toHaveText('4E-4 食物');
+  await page.locator('#relic-minutes').fill('10'); await page.locator('#relic-target').fill('60.001');
+  await expect(page.getByTestId('relic-gap')).toHaveText('1E-3 金'); await expect(page.getByTestId('relic-target-status')).toHaveText('每游戏分钟');
+  await openRoute(page, relicIncomeHash('Franks', '1', '10', '0.001'), '[data-testid="relic-rate-Gold"]');
+  await expect(page.getByTestId('relic-target-value')).toHaveText('1E-3 金'); await expect(page.getByTestId('relic-target-status')).toHaveText('每游戏分钟 · 已覆盖');
+  await openRoute(page, relicIncomeHash('Burgundians', '2', '10', '100', 'unknown'), '#relic-result-title');
+  await expect(page.locator('#relic-result-title')).toHaveText('黄金与食物已暂停'); await expect(page.getByTestId('relic-compact-hint')).toHaveCount(0); await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeEnabled();
+  await page.locator('#relic-count').fill('-1'); await expect(page.getByRole('alert')).toContainText('输入有误，已暂停计算'); await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: '修正输入', exact: true }).focus(); await page.keyboard.press('Enter'); await expect(page.locator('#relic-count')).toBeFocused();
+  await page.locator('#relic-count').fill('3'); await page.getByRole('combobox', { name: '无神论状态', exact: true }).selectOption('changing'); await expect(page.locator('#relic-result-title')).toHaveText('黄金与食物已暂停');
+  await page.getByRole('combobox', { name: '无神论状态', exact: true }).selectOption('none'); await expect(page.getByTestId('relic-rate-Gold')).toHaveText('90 金／游戏分钟'); await expect(page.getByTestId('relic-gap')).toHaveText('10 金');
+  await openRoute(page, relicIncomeHash('Burgundians', '2', '10', '100', 'multiple'), '#relic-result-title'); await expect(page.locator('#relic-result-title')).toHaveText('黄金与食物已暂停'); await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeEnabled();
+  for (const [ath, btn, focusId, gold, total, gap, food] of [['none', '改选印度斯坦', '#relic-grand-trunk-road', '66 金／游戏分钟', '660 金', '34 金', null], ['one', '取消大干道', '#relic-civ', '30 金／游戏分钟', '300 金', '70 金', '20 食物／游戏分钟']] as const) {
+    await openRoute(page, `/relic-income?v=1&civ=Burgundians&count=2&minutes=10&target=100&gtr=1&atheism=${ath}`, '[role="alert"]');
+    await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: btn, exact: true }).click(); await expect(page.locator(focusId)).toBeFocused();
+    await expect(page.getByTestId('relic-rate-Gold')).toHaveText(gold); await expect(page.getByTestId('relic-total-Gold')).toHaveText(total); await expect(page.getByTestId('relic-gap')).toHaveText(gap);
+    if (food) await expect(page.getByTestId('relic-rate-Food')).toHaveText(food); else await expect(page.getByTestId('relic-rate-Food')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeEnabled();
+  }
+  await openRoute(page, '/relic-income?gtr=1', '[role="alert"]'); await page.getByRole('button', { name: '重置圣物方案', exact: true }).click();
+  await expect(page.locator('#relic-civ')).toBeFocused(); await expect(page.getByTestId('relic-compact-hint')).toHaveText('食物收入为 0 · 未设置黄金目标');
+  const expectKeys = (url: string, atheism: string) => expect(Object.fromEntries(new URLSearchParams(new URL(url).hash.split('?')[1]).entries())).toEqual({ v: '1', civ: 'Burgundians', count: '3', minutes: '10', target: '0', gtr: '0', atheism });
+  for (const atheism of ['none', 'unknown'] as const) { await openRoute(page, relicIncomeHash('Burgundians', '3', '10', '0', atheism), '#relic-result-title'); await page.getByRole('button', { name: '复制方案链接', exact: true }).click(); await expect(page.getByText('方案链接已复制，包含文明、圣物数、时长与研究状态。')).toBeVisible(); expectKeys(await page.evaluate(() => navigator.clipboard.readText()), atheism); }
+  await withIsolatedPage(browser, async (p) => {
+    await p.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('denied')) } }));
+    for (const atheism of ['none', 'unknown'] as const) {
+      await openRoute(p, relicIncomeHash('Burgundians', '3', '10', '0', atheism), '#relic-result-title', { viewport: { width: 390, height: 844 } });
+      await p.getByRole('button', { name: '复制方案链接', exact: true }).click();
+      const url = await p.getByRole('textbox', { name: '完整方案链接', exact: true }).inputValue(); expectKeys(url, atheism);
+      await p.goto('about:blank'); await p.goto(url);
+      await expect(p.locator('#relic-result-title')).toHaveText(atheism === 'none' ? '分资源收入' : '黄金与食物已暂停');
+      if (atheism === 'none') await expect(p.getByTestId('relic-rate-Food')).toHaveText('60 食物／游戏分钟');
+    }
+  }, { width: 390, height: 844 });
+});

@@ -138,3 +138,23 @@ export function relicMinutesNumber(value: string): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
 }
+
+export interface RelicResultDisplay {
+  hasFood: boolean;
+  hasTarget: boolean;
+  targetCovered: boolean;
+  targetStatusLabel: string;
+}
+
+export function relicResultDisplay(result: RelicIncomeResult): RelicResultDisplay {
+  const valid = result.status === 'valid';
+  const hasFood = valid && result.resources.Food.perMinute !== null && result.resources.Food.perMinute > 0;
+  const hasTarget = valid && result.target !== null && result.target > 0;
+  const targetCovered = hasTarget && result.gap === 0;
+  return {
+    hasFood,
+    hasTarget,
+    targetCovered,
+    targetStatusLabel: targetCovered ? '每游戏分钟 · 已覆盖' : '每游戏分钟',
+  };
+}

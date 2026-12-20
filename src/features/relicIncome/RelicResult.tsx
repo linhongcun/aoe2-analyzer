@@ -3,7 +3,7 @@ import { civByEn } from '../../data';
 import type { RelicIncomeConfig, RelicIncomeData, RelicIncomeResult, RelicResource } from '../../domain/relicIncome';
 import { RK, StatIcon } from '../../shared/ui/art';
 import type { RelicIncomeStatus } from '../../shared/hooks/useRelicIncomeData';
-import { relicAtheismSummary, relicCountNumber, relicMinutesNumber, relicResultErrorText, relicTargetNumber, relicTimelineRows } from './relicIncomeView';
+import { relicAtheismSummary, relicCountNumber, relicMinutesNumber, relicResultDisplay, relicResultErrorText, relicTargetNumber, relicTimelineRows } from './relicIncomeView';
 
 const resourceNames: Record<RelicResource, string> = { Gold: '黄金', Food: '食物', Wood: '木材', Stone: '石料' };
 const resourceUnits: Record<RelicResource, string> = { Gold: '金', Food: '食物', Wood: '木材', Stone: '石料' };
@@ -94,7 +94,8 @@ export function RelicResult({
   const minutes = relicMinutesNumber(config.minutes);
   const rows = result ? relicTimelineRows(result, minutes) : [];
   const target = result?.target ?? relicTargetNumber(config.target);
-  const progress = result && target > 0 && result.covered !== null ? Math.min(100, (result.covered / target) * 100) : 0;
+  const display = result ? relicResultDisplay(result) : null;
+  const progress = result && display?.hasTarget && result.covered !== null ? Math.min(100, (result.covered / target) * 100) : 0;
   const count = relicCountNumber(config.count);
   const [resultRef, sticky] = useStickyWhenFits();
 
@@ -165,60 +166,72 @@ export function RelicResult({
               返回编辑
             </button>
           </>
-        ) : (
+        ) : display ? (
           <>
-            <div className="relic-resources">
+            <div className={`relic-resources${display.hasFood ? '' : ' is-single'}`}>
               <ResourceCard result={result} resource="Gold" />
-              <ResourceCard result={result} resource="Food" />
+              {display.hasFood && <ResourceCard result={result} resource="Food" />}
             </div>
-            <section className="relic-target-block" aria-labelledby="relic-target-title" data-relic-critical>
-              <div className="relic-section-head">
-                <h3 id="relic-target-title">黄金供需</h3>
-                <span>每游戏分钟</span>
-              </div>
-              <dl className="relic-target">
-                {([
-                  ['目标', undefined, target],
-                  ['已覆盖', 'relic-covered', result.covered ?? 0],
-                  ['还缺', 'relic-gap', result.gap ?? 0],
-                ] as const).map(([label, testId, val]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd data-testid={testId}><span className="num nw">{relicNum(val)} 金</span></dd>
-                  </div>
-                ))}
-              </dl>
-              {target > 0 && (
-                <div
-                  className="relic-progress"
-                  role="progressbar"
-                  aria-label="黄金目标覆盖比例"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(progress)}
-                >
-                  <span style={{ width: `${progress}%` }} />
-                </div>
-              )}
-              {target === 0 && (
-                <p className="relic-note">
-                  目标为 <span className="num nw">0</span>，未设置黄金需求。
+            <div className={`relic-summary-block${display.hasFood && display.hasTarget ? ' is-full' : ''}`} data-relic-critical>
+              {(!display.hasFood || !display.hasTarget) && (
+                <p className="relic-compact-hint" data-testid="relic-compact-hint">
+                  {!display.hasFood && !display.hasTarget ? (
+                    <>
+                      食物收入为 <span className="num nw">0</span> · 未设置黄金目标
+                    </>
+                  ) : !display.hasFood ? (
+                    <>
+                      食物收入为 <span className="num nw">0</span>
+                    </>
+                  ) : (
+                    '未设置黄金目标'
+                  )}
                 </p>
+              )}
+              {display.hasTarget && (
+                <section className="relic-target-block" aria-labelledby="relic-target-title">
+                  <div className="relic-section-head">
+                    <h3 id="relic-target-title">黄金供需</h3>
+                    <span data-testid="relic-target-status">{display.targetStatusLabel}</span>
+                  </div>
+                  <dl className="relic-target">
+                    {([
+                      ['目标', 'relic-target-value', target],
+                      ['已覆盖', 'relic-covered', result.covered ?? 0],
+                      ['还缺', 'relic-gap', result.gap ?? 0],
+                    ] as const).map(([label, testId, val]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd data-testid={testId}><span className="num nw">{relicNum(val)} 金</span></dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div
+                    className="relic-progress"
+                    role="progressbar"
+                    aria-label="黄金目标覆盖比例"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(progress)}
+                  >
+                    <span style={{ width: `${progress}%` }} />
+                  </div>
+                </section>
               )}
               {count === 0 && <p className="relic-note">没有生效的圣物，本期无贡献。</p>}
               <p className="relic-note">
                 木材、石料收入均为 <span className="num nw">0</span>。食物不抵黄金，黄金达标不代表整条产线可以持续。
               </p>
-            </section>
+            </div>
 
             <section className="relic-timeline" aria-labelledby="relic-timeline-title">
               <h3 id="relic-timeline-title">累计收入</h3>
-              <div className="relic-timeline-grid" role="table" aria-label="累计收入时间对照">
+              <div className={`relic-timeline-grid${display.hasFood ? '' : ' is-two-col'}`} role="table" aria-label="累计收入时间对照">
                 <div role="rowgroup">
                   <div role="row" className="relic-timeline-row is-head">
                     <span role="columnheader">游戏分钟</span>
                     <span role="columnheader">黄金</span>
-                    <span role="columnheader">食物</span>
+                    {display.hasFood && <span role="columnheader">食物</span>}
                   </div>
                 </div>
                 <div role="rowgroup">
@@ -226,7 +239,7 @@ export function RelicResult({
                     <div role="row" key={row.time} className={`relic-timeline-row${row.end ? ' is-end' : ''}`}>
                       <span role="rowheader"><span className="num nw">{relicNum(row.time)}{row.end ? ' 终点' : ''}</span></span>
                       <span role="cell"><span className="num nw">{relicNum(row.gold)}</span></span>
-                      <span role="cell"><span className="num nw">{relicNum(row.food)}</span></span>
+                      {display.hasFood && <span role="cell"><span className="num nw">{relicNum(row.food)}</span></span>}
                     </div>
                   ))}
                 </div>
@@ -264,7 +277,7 @@ export function RelicResult({
             </details>
             <button className="relic-back" type="button" onClick={onBackToEdit}>返回编辑</button>
           </>
-        )
+        ) : null
       ) : null}
     </section>
   );

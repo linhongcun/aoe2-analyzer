@@ -30,6 +30,7 @@ import {
   RELIC_TRUNK_ERROR,
   relicCountNumber,
   relicErrorText,
+  relicResultDisplay,
   relicResultErrorText,
   relicTimelineRows,
   showRelicGrandTrunkRoad,
@@ -133,5 +134,66 @@ describe('圣物收益引擎、分享编解码与输入/时间对照视图', () 
     expect([relicTimelineRows(calculateRelicIncome(config({ minutes: '4' }), data), 4), relicTimelineRows(calculateRelicIncome(config({ minutes: '0' }), data), 0)]).toEqual([
       [{ time: 4, gold: 120, food: 0, end: true }], [{ time: 0, gold: 0, food: 0, end: true }],
     ]);
+    expect(relicTimelineRows(calculateRelicIncome(config({ minutes: '36' }), data), 36).map((r) => [r.time, r.end])).toEqual([
+      [5, false], [10, false], [15, false], [20, false], [25, false], [30, false], [36, true],
+    ]);
+  });
+
+  it('按有效原始食物速率与黄金目标独立判断四组合、零值、微小非零与冲突恢复态', () => {
+    // 四组合与恰好/超额覆盖
+    expect(relicResultDisplay(run())).toEqual({ hasFood: false, hasTarget: false, targetCovered: false, targetStatusLabel: '每游戏分钟' });
+    expect(relicResultDisplay(run({ count: '2', target: '100' }))).toEqual({ hasFood: false, hasTarget: true, targetCovered: false, targetStatusLabel: '每游戏分钟' });
+    expect(relicResultDisplay(run({ count: '2', target: '60' }))).toEqual({ hasFood: false, hasTarget: true, targetCovered: true, targetStatusLabel: '每游戏分钟 · 已覆盖' });
+    expect(relicResultDisplay(run({ civ: 'Burgundians', count: '2', target: '0' }))).toEqual({ hasFood: true, hasTarget: false, targetCovered: false, targetStatusLabel: '每游戏分钟' });
+    expect(relicResultDisplay(run({ civ: 'Burgundians', count: '2', target: '100' }))).toEqual({ hasFood: true, hasTarget: true, targetCovered: false, targetStatusLabel: '每游戏分钟' });
+    expect(relicResultDisplay(run({ civ: 'Burgundians', count: '2', target: '60' }))).toEqual({ hasFood: true, hasTarget: true, targetCovered: true, targetStatusLabel: '每游戏分钟 · 已覆盖' });
+    expect(relicResultDisplay(run({ civ: 'Burgundians', count: '2', target: '40' }))).toEqual({ hasFood: true, hasTarget: true, targetCovered: true, targetStatusLabel: '每游戏分钟 · 已覆盖' });
+
+    // 0 件与 0 分钟
+    const bgZeroCount = run({ civ: 'Burgundians', count: '0', target: '100' });
+    expect([bgZeroCount.resources.Gold.perMinute, bgZeroCount.resources.Food.perMinute, bgZeroCount.gap, relicResultDisplay(bgZeroCount)]).toEqual([
+      0, 0, 100, { hasFood: false, hasTarget: true, targetCovered: false, targetStatusLabel: '每游戏分钟' },
+    ]);
+    const bgZeroMin = run({ civ: 'Burgundians', count: '2', minutes: '0', target: '100' });
+    expect([bgZeroMin.resources.Gold, bgZeroMin.resources.Food, bgZeroMin.gap, relicResultDisplay(bgZeroMin), relicTimelineRows(bgZeroMin, 0)]).toEqual([
+      { perMinute: 60, total: 0 },
+      { perMinute: 40, total: 0 },
+      40,
+      { hasFood: true, hasTarget: true, targetCovered: false, targetStatusLabel: '每游戏分钟' },
+      [{ time: 0, gold: 0, food: 0, end: true }],
+    ]);
+
+    // 微小非零严禁因显示舍入被误判为零或已覆盖
+    const bgTinyMin = run({ civ: 'Burgundians', count: '2', minutes: '0.00001', target: '60.001' });
+    expect(bgTinyMin.resources.Gold.total).toBeCloseTo(0.0006, 10);
+    expect(bgTinyMin.resources.Food.total).toBeCloseTo(0.0004, 10);
+    expect(bgTinyMin.covered).toBe(60);
+    expect(bgTinyMin.gap).toBeCloseTo(0.001, 10);
+    expect(relicResultDisplay(bgTinyMin)).toEqual({ hasFood: true, hasTarget: true, targetCovered: false, targetStatusLabel: '每游戏分钟' });
+
+    const bgNearZeroGap = run({ civ: 'Burgundians', count: '2', target: '60.0001' });
+    expect(Math.round((bgNearZeroGap.covered! / bgNearZeroGap.target!) * 100)).toBe(100);
+    expect(bgNearZeroGap.gap).toBeGreaterThan(0);
+    expect(relicResultDisplay(bgNearZeroGap).targetCovered).toBe(false);
+
+    const frTinyTarget = run({ target: '0.001' });
+    expect([frTinyTarget.target, frTinyTarget.covered, frTinyTarget.gap, relicResultDisplay(frTinyTarget)]).toEqual([
+      0.001, 0.001, 0, { hasFood: false, hasTarget: true, targetCovered: true, targetStatusLabel: '每游戏分钟 · 已覆盖' },
+    ]);
+
+    // 大干道与无神论全程生效修复态
+    const hind = run({ civ: 'Hindustanis', count: '2', minutes: '10', target: '100', grandTrunkRoad: true, atheism: 'none' });
+    expect([hind.resources.Gold.perMinute, hind.resources.Gold.total, hind.resources.Food, hind.covered, hind.gap, relicResultDisplay(hind).hasFood]).toEqual([
+      expect.closeTo(66, 4), expect.closeTo(660, 3), { perMinute: 0, total: 0 }, expect.closeTo(66, 4), expect.closeTo(34, 4), false,
+    ]);
+    const bgAtheism = run({ civ: 'Burgundians', count: '2', minutes: '10', target: '100', grandTrunkRoad: false, atheism: 'one' });
+    expect([bgAtheism.resources.Gold, bgAtheism.resources.Food, bgAtheism.covered, bgAtheism.gap, relicResultDisplay(bgAtheism).hasFood]).toEqual([
+      { perMinute: 30, total: 300 }, { perMinute: 20, total: 200 }, 30, 70, true,
+    ]);
+
+    // 暂停与非法态绝不输出有效态展示标记
+    for (const nonValid of [run({ atheism: 'unknown' }), run({ atheism: 'changing' }), run({ atheism: 'multiple' }), run({ count: '-1' })]) {
+      expect(relicResultDisplay(nonValid)).toEqual({ hasFood: false, hasTarget: false, targetCovered: false, targetStatusLabel: '每游戏分钟' });
+    }
   });
 });
