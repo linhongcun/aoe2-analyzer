@@ -3,6 +3,8 @@
  * readout locking & harassment markers, animation/steps/chart tab sync, bottleneck jump,
  * wood reconciliation, same-tick sub-steps, no practice residue & responsive Axe hygiene.
  */
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { expect, expectAxeClean, expectNoHorizontalOverflow, expectResponsiveClean, hashParams, nextFrames, openRoute, test, type Page } from './helpers/journey';
 import { activateSandboxAnimation, activateSandboxChart, activateSandboxSteps, expectWoodReconZeroResidual, SANDBOX_AXE_TAGS, seekSandboxClock } from './helpers/sandbox';
 
@@ -467,6 +469,19 @@ test.describe('mobile chart', () => {
         await nextFrames(page);
       };
 
+      const unlockAt = async (expectedClicks: number) => {
+        await tapTouch(unlock);
+        await expect(unlock).toHaveCount(0);
+        await expect(modePill).toHaveText(defaultMode);
+        await expect(clock).toHaveText(defaultClock);
+        await expect(page.getByTestId('tlc-sr-live')).toContainText('已解除时刻锁定');
+        await expect(svgWrap).toBeFocused();
+        const clicks = await page.evaluate(() =>
+          ((window as unknown as { __touchTrace?: { type: string; trusted: boolean; tid: string | null }[] }).__touchTrace ?? [])
+            .filter((e) => e.tid === 'tlc-unlock' && e.type === 'click'));
+        expect(clicks).toHaveLength(expectedClicks);
+        expect(clicks.every((e) => e.trusted)).toBe(true);
+      };
       let failed = true;
       try {
         const before = await page.evaluate(() => scrollY);
@@ -476,30 +491,8 @@ test.describe('mobile chart', () => {
         const lockedClock = (await clock.innerText()).trim();
         expect(lockedClock).not.toBe(defaultClock);
         expect(await page.evaluate(() => scrollY)).toBe(before);
-
-        // Vertical drag while locked scrolls natively without clearing or changing the locked timestamp.
-        const lockedY = await page.evaluate(() => scrollY);
-        await drag(0, -14);
-        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(lockedY);
-        await expect(modePill).toHaveText('已锁定');
-        await expect(unlock).toHaveCount(1);
-        await expect(clock).toHaveText(lockedClock);
-
-        // Re-frame and unlock via the same sequential CDP touch pipeline, then verify immediate unlock state.
-        await frameChart(page);
-        await tapTouch(unlock);
-        await expect(unlock).toHaveCount(0);
-        await expect(modePill).toHaveText(defaultMode);
-        await expect(clock).toHaveText(defaultClock);
-        await expect(page.getByTestId('tlc-sr-live')).toContainText('已解除时刻锁定');
-        await expect(svgWrap).toBeFocused();
-        const unlockClicks = await page.evaluate(() =>
-          ((window as unknown as { __touchTrace?: { type: string; trusted: boolean; tid: string | null }[] }).__touchTrace ?? [])
-            .filter((e) => e.tid === 'tlc-unlock' && e.type === 'click'));
-        expect(unlockClicks).toHaveLength(1);
-        expect(unlockClicks[0]?.trusted).toBe(true);
-
-        // Native vertical drag after unlock scrolls the page without re-locking.
+        // Unlock immediately after horizontal drag (adjacent gesture), then verify native scroll while unlocked.
+        await unlockAt(1);
         await frameChart(page);
         const y = await page.evaluate(() => scrollY);
         await drag(0, -14);
@@ -507,6 +500,19 @@ test.describe('mobile chart', () => {
         await expect(unlock).toHaveCount(0);
         await expect(modePill).toHaveText(defaultMode);
         await expect(clock).toHaveText(defaultClock);
+        // Re-lock separately to confirm vertical drag while locked scrolls natively without clearing or changing the lock.
+        await frameChart(page);
+        await drag(15, 0);
+        await expect(modePill).toHaveText('已锁定');
+        const lockedClock2 = (await clock.innerText()).trim();
+        const lockedY = await page.evaluate(() => scrollY);
+        await drag(0, -14);
+        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(lockedY);
+        await expect(modePill).toHaveText('已锁定');
+        await expect(unlock).toHaveCount(1);
+        await expect(clock).toHaveText(lockedClock2);
+        await frameChart(page);
+        await unlockAt(2);
 
         await page.locator('[data-shape="area"]').tap();
         await page.getByTestId('sbx-edit-config-btn').tap();
@@ -525,7 +531,11 @@ test.describe('mobile chart', () => {
       } finally {
         if (failed) {
           const trace = await page.evaluate(() => (window as unknown as { __touchTrace?: Record<string, unknown>[] }).__touchTrace ?? []).catch(() => []);
-          await testInfo.attach(`touch-trace-${width}.json`, { body: JSON.stringify(trace, null, 2), contentType: 'application/json' });
+          const traceName = `touch-trace-${width}.json`;
+          const tracePath = testInfo.outputPath(traceName);
+          await mkdir(dirname(tracePath), { recursive: true });
+          await writeFile(tracePath, JSON.stringify(trace, null, 2), 'utf8');
+          await testInfo.attach(traceName, { path: tracePath, contentType: 'application/json' });
         }
         await cdp.detach().catch(() => {});
       }
