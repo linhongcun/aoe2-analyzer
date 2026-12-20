@@ -65,6 +65,7 @@
 .relic-config-line { margin: 0 0 var(--space-4); color: var(--color-muted); font-size: var(--fs-sm); }
 
 .relic-resources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.relic-resources.is-single { grid-template-columns: minmax(0, 1fr); }
 .relic-resource { min-width: 0; padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface-2); }
 .relic-resource.is-gold { background: var(--color-accent-soft); }
 .relic-resource h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--color-text-2); font-size: var(--fs-sm); }
@@ -76,18 +77,23 @@
 .relic-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .relic-section-head h3, .relic-timeline h3 { margin: 0; font-size: var(--fs-body); }
 .relic-section-head span { color: var(--color-muted); font-size: var(--fs-xs); }
-.relic-target-block, .relic-timeline { margin-top: var(--space-5); }
+.relic-summary-block { margin-top: var(--space-3); }
+.relic-summary-block.is-full { margin-top: var(--space-5); }
+.relic-compact-hint { margin: 0 0 var(--space-2); color: var(--color-text); font-size: var(--fs-sm); font-weight: 600; line-height: var(--lh-body); }
+.relic-target-block { margin: 0 0 var(--space-3); }
+.relic-timeline { margin-top: var(--space-5); }
 .relic-target { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-3) 0 var(--space-2); }
 .relic-target > div { min-width: 0; }
 .relic-target dt { color: var(--color-muted); font-size: var(--fs-xs); }
 .relic-target dd { margin: var(--space-1) 0 0; font-size: var(--fs-h3); font-weight: 700; }
 .relic-target > div:nth-child(2) dd { color: var(--color-accent); }
 .relic-target > div:nth-child(3) dd { color: var(--color-warn); }
-.relic-progress { height: 6px; margin: var(--space-2) 0 var(--space-3); overflow: hidden; border-radius: var(--radius-pill); background: var(--color-control); }
+.relic-progress { height: 6px; margin: var(--space-2) 0 0; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-control); }
 .relic-progress span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); }
 
 .relic-timeline-grid { width: 100%; margin-top: var(--space-3); font-size: var(--fs-sm); }
 .relic-timeline-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: baseline; }
+.relic-timeline-grid.is-two-col .relic-timeline-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .relic-timeline-row :is([role='columnheader'], [role='rowheader'], [role='cell']) { padding: var(--space-2) var(--space-1); text-align: right; font-weight: 500; }
 .relic-timeline-row.is-head [role='columnheader'] { color: var(--color-muted); font-size: var(--fs-xs); font-weight: 600; }
 .relic-timeline-row [role='columnheader']:first-child, .relic-timeline-row [role='rowheader'] { text-align: left; }
