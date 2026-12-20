@@ -95,9 +95,26 @@ export function resolvePreviewCiv(
 export const summarizePreviewNames = (names: readonly string[], max = 3): string =>
   names.length <= max ? names.join('、') : `${names.slice(0, max).join('、')} 等`;
 
+export const CATALOG_FILTERED_EMPTY_BODY = '可在上方逐项移除条件，或清空筛选查看全部。';
+
+export function isCatalogFilteredEmpty(opts: {
+  loading: boolean;
+  error: boolean;
+  invalid: boolean;
+  total: number;
+  filtered: boolean;
+  matched: number;
+}): boolean {
+  return !opts.loading && !opts.error && !opts.invalid && opts.total > 0 && opts.filtered && opts.matched === 0;
+}
+
+export function isCatalogResultFilteredEmpty(state: CatalogResultState, blockedOrLoading = false): boolean {
+  return !blockedOrLoading && state.kind === 'count' && state.total > 0 && state.filtered && state.matched === 0;
+}
+
 export type CatalogStateBox =
   | { kind: 'loading'; title: string; testId: string }
-  | { kind: 'error' | 'invalid' | 'empty'; title: string; body: string; actionLabel: string; onAction: () => void; className?: string; testId: string }
+  | { kind: 'error' | 'invalid' | 'empty'; title: string; body: string; actionLabel?: string; onAction?: () => void; className?: string; testId: string }
   | null;
 
 export function buildCatalogStatusAndBox(opts: {
@@ -113,8 +130,16 @@ export function buildCatalogStatusAndBox(opts: {
   filtered: boolean;
   onRetry: () => void;
   onReset: () => void;
-}): { resultState: CatalogResultState; stateBox: CatalogStateBox } {
+}): { resultState: CatalogResultState; stateBox: CatalogStateBox; showActiveBarReset: boolean } {
   const { prefix, entityZh, countUnit, emptyClassName, corePending, coreError, hasInvalidFilters, matched, total, filtered, onRetry, onReset } = opts;
+  const filteredEmpty = isCatalogFilteredEmpty({
+    loading: corePending,
+    error: coreError,
+    invalid: hasInvalidFilters,
+    total,
+    filtered,
+    matched,
+  });
   const resultState: CatalogResultState = corePending ? { kind: 'status', label: '读取中' }
     : coreError ? { kind: 'status', label: '加载失败' }
     : hasInvalidFilters ? { kind: 'status', label: '条件有误' }
@@ -122,9 +147,10 @@ export function buildCatalogStatusAndBox(opts: {
   const stateBox: CatalogStateBox = corePending ? { kind: 'loading', title: `正在读取${entityZh}资料…`, testId: `${prefix}-loading` }
     : coreError ? { kind: 'error', title: `${entityZh}资料加载失败`, body: '已保留筛选条件，请检查网络后重试。', actionLabel: '重试', onAction: onRetry, testId: `${prefix}-error` }
     : hasInvalidFilters ? { kind: 'invalid', title: '链接中的筛选条件有误', body: '请移除上方无效条件，或清空筛选后再试。', actionLabel: '清空筛选', onAction: onReset, testId: `${prefix}-invalid` }
-    : matched === 0 ? { kind: 'empty', title: `没有符合条件的${entityZh}`, body: '移除一项条件，或清空筛选后再试。', actionLabel: '清空筛选', onAction: onReset, className: emptyClassName, testId: `${prefix}-empty` }
+    : filteredEmpty ? { kind: 'empty', title: `没有符合条件的${entityZh}`, body: CATALOG_FILTERED_EMPTY_BODY, actionLabel: '清空筛选', onAction: onReset, className: emptyClassName, testId: `${prefix}-empty` }
+    : matched === 0 ? { kind: 'empty', title: `暂无${entityZh}资料`, body: `当前没有可显示的${entityZh}资料。`, className: emptyClassName, testId: `${prefix}-empty` }
     : null;
-  return { resultState, stateBox };
+  return { resultState, stateBox, showActiveBarReset: !filteredEmpty };
 }
 
 const CHAPTER_SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);

@@ -16,6 +16,7 @@ import {
   type CatalogHelpItem,
 } from '../../../shared/ui/CatalogShell';
 import { EntityActiveFilterBar, EntityCopyFilterLink, EntitySearchBox, EntitySortGroup, type EntityActiveChip } from '../../../shared/ui/EntityCatalogParts';
+import { isCatalogResultFilteredEmpty } from '../../../shared/utils/entityPreviewShared';
 import { BUILDING_SORT_OPTIONS, type BuildingCatalogQuery, type BuildingInvalidParam } from '../logic/buildingCatalog';
 
 const AGE_GUIDES = [[101, '封建时代说明'], [102, '城堡时代说明'], [103, '帝王时代说明']] as const;
@@ -134,7 +135,14 @@ export default function BuildingCatalogToolbar({
           count={<CatalogResultCount id="bcnt" state={resultState} />}
           help={<CatalogHelp items={BUILDING_HELP_ITEMS} />}
           actions={<CatalogViewToggle value={view} onChange={onChangeView} />}
-          activeBar={<EntityActiveFilterBar chips={activeChips} invalidParams={invalidChipItems} onReset={onReset} />}
+          activeBar={
+            <EntityActiveFilterBar
+              chips={activeChips}
+              invalidParams={invalidChipItems}
+              showReset={!isCatalogResultFilteredEmpty(resultState, blockedOrLoading)}
+              onReset={onReset}
+            />
+          }
         />
       }
     />

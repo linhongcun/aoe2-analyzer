@@ -6,6 +6,7 @@ import { AGE_ZH } from '../../../domain/ratings';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CatalogFilterToggle, CatalogHelp, CatalogResultBar, CatalogResultCount, CatalogToolbar, CatalogViewToggle, type CatalogHelpItem } from '../../../shared/ui/CatalogShell';
 import { EntityActiveFilterBar, EntityCopyFilterLink, EntitySearchBox, EntitySortGroup, type EntityActiveChip } from '../../../shared/ui/EntityCatalogParts';
+import { isCatalogResultFilteredEmpty } from '../../../shared/utils/entityPreviewShared';
 import { TECH_SORT_OPTIONS, TECH_TYPE_OPTIONS, TECH_TYPE_ZH, type TechCatalogQuery, type TechInvalidParam } from '../logic/techCatalog';
 
 const TECH_HELP_ITEMS: readonly CatalogHelpItem[] = [
@@ -100,7 +101,14 @@ export default function TechCatalogToolbar({
           scopeNote="默认按首发版本排序"
           help={<CatalogHelp items={TECH_HELP_ITEMS} />}
           actions={<CatalogViewToggle value={view} onChange={onChangeView} />}
-          activeBar={<EntityActiveFilterBar chips={activeChips} invalidParams={invalidChipItems} onReset={onReset} />}
+          activeBar={
+            <EntityActiveFilterBar
+              chips={activeChips}
+              invalidParams={invalidChipItems}
+              showReset={!isCatalogResultFilteredEmpty(resultState, blockedOrLoading)}
+              onReset={onReset}
+            />
+          }
         />
       }
     />
