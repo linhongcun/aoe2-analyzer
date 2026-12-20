@@ -21,7 +21,23 @@ import { BONUS_INLINE_LIMIT, norm, PY_RESERVE, score, search, searchGrouped, SIE
 import { canonicalMetaKey, PAGE_META, pageKey, sharePageUrl } from '../../src/domain/sharePage';
 import { decideSimCanonical, parseUnitPath, routeWithQueryCiv, unitHashLocation, unitPath } from '../../src/domain/simRoute';
 import Home from '../../src/features/home/components/Home';
+import { ToolCardPreview } from '../../src/features/home/components/ToolCardPreview';
 import { heroStats } from '../../src/features/home/heroStats';
+import { previewIconPath, previewResourcePath, TOOL_PREVIEW_SAMPLES } from '../../src/features/home/toolPreviewSamples';
+import { CORE } from '../../src/data/core';
+import { ECO } from '../../src/data/eco';
+import { loadTrees } from '../../src/data';
+import { findTimelineSeriesSampleAt, type EcoData } from '../../src/domain/buildSim';
+import { planCustomBuild } from '../../src/domain/customBuildPlanner';
+import { allocateFormationBatchBaseline } from '../../src/domain/formationBatchAlloc';
+import { calculateProduction } from '../../src/domain/production';
+import { runSim2d, SIM2D_DEFAULT_SEED } from '../../src/domain/sim2d/index';
+import { DEFAULT_CUSTOM_BUILD_DRAFT } from '../../src/features/builds/custom/customBuildCodec';
+import { goalFromDraft } from '../../src/features/builds/custom/plannerAdapter';
+import { DEF_A, DEF_B } from '../../src/features/duel/logic/duelPageDefaults';
+import { isUnavail, resolve as resolveDuelSide } from '../../src/features/duel/logic/duelSide';
+import { buildSim2dRowInput } from '../../src/features/duel/logic/sim2dAdapter';
+import { buildSim2dReplayViewModel, getSim2dFrameMetrics } from '../../src/features/duel/logic/sim2dViewModel';
 import { hasEntryPlacement, LAZY_COMPONENTS, PAGES, PLACEMENT_ALLOWLIST, SECTION_GROUPS } from '../../src/shared/nav/pageRegistry';
 import { ALL, HOME_GROUPS, HOME_QUICK_SECTIONS, navPlacement, sectionOf, WIKI, WIKI_MENU_SECTIONS } from '../../src/shared/nav/sections';
 import { buildAgeOptions } from '../../src/shared/ui/AgePicker';
@@ -30,6 +46,8 @@ import {
   probeCrossDeployEntry, tryRecoverCrossDeployChunkError,
 } from '../../src/shared/utils/chunkRecoveryBrowser';
 import { DATA_SOURCES } from '../../src/shared/utils/dataInfo';
+import { SIM_CTX } from './helpers/coreContext';
+import { mustOk } from './helpers/sim2dFixtures';
 import { buildFullSearchIndex } from './searchTestIndex';
 
 const memStorage = (): ReloadStorageLike => {
@@ -168,20 +186,27 @@ describe('首页门面与 heroStats 纯函数', () => {
         expect(html).toContain(frag);
       }
     }
+    const visibleText = html.replace(/<[^>]+>/g, '');
     for (const expected of [
       'data-testid="home-catalog"', '<h2 id="home-catalog-title">全部工具与资料</h2>',
       '<h1 id="site-title">帝国时代 II <span class="home-title-accent">分析器</span></h1>',
       `DE ${DATA_SOURCES.patch.build}`, DATA_SOURCES.patch.date, ' · 数据来源',
       'class="home-search-bar"', '搜索文明、单位、地图或工具',
       '探索百科', '按类别查资料，也可直接搜索名称。',
-      'data-k="sandbox"', '<h2>沙盘</h2>', '选择文明和地图，推演开局步骤与经济曲线。',
-      'data-k="duel"', '<h2>单位 PK</h2>', '配置对战双方，比较伤害并查看战斗回放。',
-      '阵容推荐', '生产与费用', '开源共建，数值可追溯。',
+      'data-k="sandbox"', '<h2>沙盘</h2>',
+      'data-k="duel"', '<h2>单位 PK</h2>',
+      '阵容推荐', '生产与费用', '估算持续生产所需村民和费用。', '开源共建，数值可追溯。',
       '这是非官方玩家工具。你可以核对游戏数据版本、来源与补丁变化。', '核对数据来源',
       ...['蒙古', '游侠', '双刃斧', '箭塔'].map((term) => `data-search-hot="${term}"`),
       ...['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'].map((key) => `class="home-wiki-tile" data-k="${key}"`),
       ...HOME_QUICK_SECTIONS.map((s) => `data-k="${s.key}"`),
     ]) expect(html).toContain(expected);
+    for (const sentence of [
+      '选择文明和地图，推演开局步骤与经济曲线。',
+      '配置对战双方，比较伤害并查看战斗回放。',
+      '选择我方文明，查看配兵建议。',
+      '估算持续生产所需村民和费用。',
+    ]) expect(visibleText).toContain(sentence);
     for (const absent of ['home-tabs', 'home-hero.webp', 'home-mast', '雷达评估']) expect(html).not.toContain(absent);
   });
 
@@ -190,6 +215,164 @@ describe('首页门面与 heroStats 纯函数', () => {
       ['civs', 1, '个文明'], ['units', 2, '个系列'], ['buildings', 3, '种建筑'], ['techs', 4, '项科技'], ['maps', 5, '张标准随机地图'], ['bonuses', 6, '条（含团队）'],
     ]);
     expect(renderHome('?sg=v&sgv=1&x=2')).toBe('');
+  });
+});
+
+describe('首页四卡静态样例契约与测试期防漂移', () => {
+  it('四卡保持单一无参链接、aria-hidden 预览区、示例标识、pic=0 放行与窄屏两档删减', () => {
+    const html = renderHome();
+    const expectedPaths = {
+      sandbox: '/sandbox',
+      duel: '/duel',
+      formations: '/formations',
+      production: '/production',
+    } as const;
+    for (const [key, path] of Object.entries(expectedPaths)) {
+      const m = new RegExp(`<a\\b[^>]*\\bdata-k="${key}"[^>]*>([\\s\\S]*?)<\\/a>`).exec(html);
+      expect(m, key).not.toBeNull();
+      const openTag = m![0]!.slice(0, m![0]!.indexOf('>') + 1);
+      expect(openTag, `${key} exact path without query`).toContain(`href="${path}"`);
+      const inner = m![1]!;
+      expect(inner, `${key} preview marker`).toContain(`data-preview="${key}" aria-hidden="true"`);
+      expect(inner, `${key} badge`).toContain('>示例<');
+      expect(inner, `${key} no nested interactive`).not.toMatch(/<(?:a|button)\b|tabindex=/i);
+    }
+    expect(html.match(/data-preview="/g)?.length).toBe(4);
+    expect(html).toContain('到达城堡 17:51');
+    expect(html).toContain('33 村民');
+    expect(html).toContain('155/192');
+    expect(html).toContain('45/60');
+    expect(html).toContain('游侠');
+    expect(html).toContain('精锐掷矛手');
+    expect(html).toContain('×15');
+    for (const w of ['5人', '4人', '6人', '0人']) expect(html).toContain(w);
+
+    // pic=0 valid; negative/non-integer/missing returns null
+    expect(previewIconPath({ kind: 'building', pic: 0 })).toBe('buildings/0.webp');
+    expect(existsSync('public/img/buildings/0.webp')).toBe(true);
+    expect([
+      previewIconPath({ kind: 'building', pic: -1 }),
+      previewIconPath({ kind: 'unit', pic: 1.5 }),
+      previewIconPath(null),
+      previewResourcePath('food'),
+    ]).toEqual([null, null, null, 'stats/food.webp']);
+
+    // Verify all referenced static assets match real entity pic and exist on disk
+    const unitById = new Map(CORE.units.map((u) => [u.id, u]));
+    const bldgById = new Map(CORE.buildings.map((b) => [b.id, b]));
+    const entityIcons = [
+      ...TOOL_PREVIEW_SAMPLES.sandbox.icons,
+      TOOL_PREVIEW_SAMPLES.duel.left.icon,
+      TOOL_PREVIEW_SAMPLES.duel.right.icon,
+      ...TOOL_PREVIEW_SAMPLES.formations.units.map((u) => u.icon),
+    ];
+    for (const icon of entityIcons) {
+      const entity = icon.kind === 'building' ? bldgById.get(icon.entityId) : unitById.get(icon.entityId);
+      expect(entity?.pic, `${icon.kind}:${icon.entityId}`).toBe(icon.pic);
+      const rel = previewIconPath(icon)!;
+      expect(existsSync(`public/img/${rel}`), rel).toBe(true);
+    }
+    for (const r of TOOL_PREVIEW_SAMPLES.production.resources) {
+      expect(existsSync(`public/img/${previewResourcePath(r.resource)}`), r.resource).toBe(true);
+    }
+
+    // Compact preview omits desktop condition line; CSS contains 379px and 347px progressive hiding tiers
+    const compactHtml = renderToStaticMarkup(createElement(ToolCardPreview, { toolKey: 'sandbox', compact: true }));
+    expect(compactHtml).not.toContain('home-pv-cond');
+    expect(compactHtml).toContain('home-pv-arrival-extra');
+    const homeCss = readFileSync('src/features/home/home.css', 'utf8');
+    expect(homeCss).toContain('@media (max-width: 379px)');
+    expect(homeCss).toContain('@media (max-width: 347px)');
+    expect(homeCss).toContain('.home-pv-arrival-extra, #home .home-pv-hp { display: none; }');
+    expect(homeCss).toContain('.home-pv-arrival, #home .home-pv-unit-name { display: none; }');
+  });
+
+  it('测试期实时复算核对沙盘、单位 PK、阵容推荐与生产与费用静态样例防漂移', async () => {
+    const trees = await loadTrees();
+
+    // 1. Sandbox: default generic castle plan, arrival curve sample (NOT raw step 44) & 17-point series
+    const s = TOOL_PREVIEW_SAMPLES.sandbox;
+    const plan = planCustomBuild({ core: CORE, trees, eco: ECO as unknown as EcoData }, goalFromDraft(DEFAULT_CUSTOM_BUILD_DRAFT));
+    expect(plan.status).toBe('feasible');
+    expect(plan.timeline).not.toBeNull();
+    const timeline = plan.timeline!;
+    const reachAge = timeline.ageUps.find((a) => a.age === 'castle')!;
+    const samples = timeline.timelineSeries!.samples;
+    const atArrival = findTimelineSeriesSampleAt(samples, reachAge.reachAt)!;
+    expect([reachAge.reachAt, atArrival.aliveVillagers, atArrival.villagers.food, atArrival.villagers.wood]).toEqual([
+      s.arrivalSec, s.totalVillagers, s.foodWorkers, s.woodWorkers,
+    ]);
+    const sampled = Array.from({ length: 17 }, (_, i) => findTimelineSeriesSampleAt(samples, (reachAge.reachAt * i) / 16)!);
+    expect({
+      food: sampled.map((x) => x.villagers.food),
+      wood: sampled.map((x) => x.villagers.wood),
+      total: sampled.map((x) => x.aliveVillagers),
+    }).toEqual(s.series);
+
+    // 2. Duel: default DEF_A vs DEF_B melee contact frame at 0.5s
+    const d = TOOL_PREVIEW_SAMPLES.duel;
+    expect([DEF_A.uid, DEF_A.civ, DEF_A.age, DEF_B.uid, DEF_B.civ, DEF_B.age]).toEqual([
+      d.left.icon.entityId, d.left.civ, d.left.age, d.right.icon.entityId, d.right.civ, d.right.age,
+    ]);
+    const resA = resolveDuelSide(SIM_CTX, CORE.unitById, { ...DEF_A, ageSet: true }, DEF_A.uid);
+    const resB = resolveDuelSide(SIM_CTX, CORE.unitById, { ...DEF_B, ageSet: true }, DEF_B.uid);
+    if (isUnavail(resA) || isUnavail(resB)) throw new Error('default duel side unavailable');
+    const aRows = [buildSim2dRowInput(resA, 1)];
+    const bRows = [buildSim2dRowInput(resB, 1)];
+    const sim = mustOk(runSim2d({ a: aRows, b: bRows, options: { seed: SIM2D_DEFAULT_SEED, recordReplay: true } }));
+    const vm = buildSim2dReplayViewModel({ kind: 'one', summary: sim.summary, replay: sim.replay!, aRows, bRows, aCivZh: '法兰克', bCivZh: '日本' });
+    const frameIndex = sim.replay!.times.findIndex((t) => Math.abs(t - d.sampleSec) < 0.001);
+    expect(frameIndex).toBeGreaterThan(0);
+    const fmStart = getSim2dFrameMetrics(vm, 0);
+    const fm = getSim2dFrameMetrics(vm, frameIndex);
+    expect([Math.round(fm.a.hp), Math.round(fmStart.a.hp), Math.round(fm.b.hp), Math.round(fmStart.b.hp)]).toEqual([
+      d.left.hp, d.left.maxHp, d.right.hp, d.right.maxHp,
+    ]);
+
+    // 3. Formations: Franks first route, choice 0, balanced gold tier, total 30
+    const f = TOOL_PREVIEW_SAMPLES.formations;
+    const cf = JSON.parse(readFileSync('data/content/civ-formations.json', 'utf8')) as Array<{
+      civ: string;
+      routes: Array<{ id: string; age: number; goldTier?: string; units: { core: number[]; choices?: number[][] } }>;
+    }>;
+    const fr = cf.find((c) => c.civ === f.civ)!;
+    const route = fr.routes[0]!;
+    expect([route.id, route.age, route.goldTier]).toEqual([f.routeId, f.age, f.goldTier]);
+    const unitIds = [...route.units.core, ...(route.units.choices?.[0] ?? [])];
+    expect(unitIds).toEqual(f.units.map((u) => u.icon.entityId));
+    const alloc = allocateFormationBatchBaseline(
+      unitIds.map((unitId) => ({ unitId, minQty: 1 })),
+      f.totalCount,
+      Object.fromEntries(CORE.units.map((u) => [u.id, u.zh])),
+    );
+    expect(alloc.ok).toBe(true);
+    if (!alloc.ok) throw new Error('formation alloc failed');
+    expect(alloc.qtys).toEqual(f.units.map((u) => u.count));
+    expect(unitIds.map((id) => CORE.unitById[id]!.zh)).toEqual(f.units.map((u) => u.name));
+
+    // 4. Production: Franks castle age, 1 TC Villager + 1 Range Crossbowman, walk=3, farm=1
+    const p = TOOL_PREVIEW_SAMPLES.production;
+    const prod = calculateProduction(
+      { core: CORE, trees },
+      {
+        civ: p.civ,
+        age: p.age,
+        walk: p.walk,
+        farm: p.farm,
+        techs: [],
+        rows: p.rows.map((r) => ({ unit: r.unitId, building: r.buildingId, count: String(r.count) })),
+      },
+    );
+    expect(prod.errors).toEqual([]);
+    const resMap = new Map(prod.resources.map((r) => [r.key.toLowerCase(), r]));
+    expect(resMap.get('food')?.spend).toBeGreaterThan(0);
+    expect(p.resources.map((r) => [r.resource, r.workers])).toEqual([
+      ['food', resMap.get('food')?.rounded ?? 0],
+      ['wood', resMap.get('wood')?.rounded ?? 0],
+      ['gold', resMap.get('gold')?.rounded ?? 0],
+      ['stone', resMap.get('stone')?.rounded ?? 0],
+    ]);
+    expect(prod.total).toBe(p.totalWorkers);
   });
 });
 

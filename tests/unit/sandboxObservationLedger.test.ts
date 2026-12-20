@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
-import { findTimelineSeriesSampleAt } from '../../src/domain/buildSim';
+import { findTimelineSeriesSampleAt, simulateBuild } from '../../src/domain/buildSim';
+import type { BuildOrder } from '../../src/domain/buildOrder';
+import { resolveOpeningState } from '../../src/domain/sandboxStartConfig';
 import type { BuildSimObservationTrace } from '../../src/domain/buildSimObservationTypes';
 import type { TimelineSeriesTrace } from '../../src/domain/buildSimTimelineSeries';
 import { planCustomBuild } from '../../src/domain/customBuildPlanner';
 import { buildSandboxDuelExport, effectiveTimelineEndSec, extractTimelineKeyNodes, findFirstCombatUnitTime, timelineEndSec } from '../../src/domain/sandboxDuelExport';
 import { computeRollingResourceLedger, resolveBaseStateAt } from '../../src/domain/sandboxRollingLedger';
 import { extractSandboxSnapshotAt } from '../../src/domain/sandboxSnapshot';
-import { assertFullConservation, DATA_VER, franksMainGoal, LOOKUP, PLANNER_CTX, RES4, ZERO_STOCK } from './helpers/sandboxFixtures';
+import { assertFullConservation, DATA_VER, ECO_DATA, franksMainGoal, LOOKUP, PLANNER_CTX, RES4, UPS, ZERO_STOCK } from './helpers/sandboxFixtures';
 
 describe('沙盘同刻观测账本与唯一相位时钟守恒', () => {
   it('法兰克 25 分钟主基准：全 15,001 个 0.1s 守恒与关键落点逐位核验', () => {
@@ -137,5 +139,79 @@ describe('沙盘同刻观测账本与唯一相位时钟守恒', () => {
     };
     const at111 = computeRollingResourceLedger(obs, series, 11.1, 'wood');
     expect([at111.complete, at111.closing, at111.paidOut, computeRollingResourceLedger({ ...obs, ledgerComplete: false }, series, 11.1, 'wood').complete]).toEqual([true, 70, 0, false]);
+  });
+
+  it('高棉 25m 规划、Georgians 首付前同刻非采集、零资源 91s 首付与 -0 通道严格位等价回归', () => {
+    const khm = planCustomBuild(PLANNER_CTX, franksMainGoal({ civ: 'Khmer' }));
+    expect(khm.status).toBe('feasible');
+    const kTl = khm.timeline!;
+    expect(kTl.cashflowEvents?.length).toBe(93666);
+    expect(kTl.timelineSeries?.samples.length).toBe(10541);
+    expect(kTl.macroTrace?.samples.length).toBe(10901);
+    expect(kTl.cashflowEvents?.find((e) => e.atSec === 50 && e.kind === 'train_start')?.seq).toBe(6);
+    const kLed1200 = computeRollingResourceLedger(kTl.observationTrace, kTl.timelineSeries, 1200, 'food');
+    expect(kLed1200.windowEvents.length).toBe(9004);
+    expect(Object.is(kLed1200.gatheredIn, 360.00000000003655)).toBe(true);
+    expect([kLed1200.prevEvent?.atSec, kLed1200.latestEvent?.atSec]).toEqual([1200, 1200]);
+
+    // 零资源 91s 首付 seq 与 -0 非入账通道归一化
+    const khmNeg = planCustomBuild(PLANNER_CTX, {
+      civ: 'Khmer',
+      targetAge: 2,
+      milestoneBuildings: [],
+      steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }],
+      techs: { loom: 'dark', ecoTechs: [202] },
+      simParams: { autoHouses: true },
+      opening: { version: 1, preset: 'zero', overrides: { stone: -0 } },
+    });
+    expect(khmNeg.status).toBe('feasible');
+    expect(khmNeg.timeline!.openingLedger!.firstDeferredPayment?.eventsAtPaymentSec[0]?.seq).toBe(8);
+    expect(khmNeg.timeline!.openingLedger!.firstDeferredPayment?.depositsBeforePayment).toEqual({ food: 50.032, wood: 10, gold: 0, stone: 0 });
+    const firstGather = khmNeg.timeline!.cashflowEvents!.find((e) => e.kind === 'gather_deposit')!;
+    expect(Object.is(firstGather.before.stone, -0)).toBe(true);
+    expect(Object.is(firstGather.after.stone, 0)).toBe(true);
+
+    // Georgians 零资源采果躲避 280/281/282s：595s 首付前同刻骡车前移必须完整保留
+    const geoBo: BuildOrder = {
+      id: 'geo-zero-repro',
+      name: { zh: '格鲁吉亚零资源', en: 'Georgians Zero' },
+      style: 'other',
+      civs: ['Georgians'],
+      map: 'Arabia',
+      difficulty: 'intermediate',
+      target: { age: 2, vils: 5 },
+      summary: 'test',
+      sources: [],
+      steps: [
+        { vils: 4, actions: [{ type: 'gather', task: 'wood', count: 3 }, { type: 'gather', task: 'berries', count: 1 }] },
+        { vils: 5, actions: [{ type: 'gather', task: 'wood', count: 1 }] },
+        { vils: 5, note: '建房', houseText: ['建房'], actions: [{ type: 'build', building: 70, count: 1 }] },
+      ],
+    } as unknown as BuildOrder;
+    const geoOpen = resolveOpeningState({
+      config: { version: 1, preset: 'zero', overrides: { villagers: 4, scouts: 0, food: 0 } },
+      civ: 'Georgians',
+      effectiveMapId: null,
+      eco: ECO_DATA,
+    });
+    const runGeo = (durationSec: number) =>
+      simulateBuild(
+        geoBo,
+        'Georgians',
+        ECO_DATA,
+        UPS,
+        {
+          autoHouses: false,
+          walkTiles: 4,
+          siteDistances: { berries: 10 },
+          harassmentEvents: [{ type: 'raid_shelter', atSec: 15, task: 'berries', count: 1, durationSec }],
+        },
+        { opening: geoOpen, recordCashflow: true },
+      ).openingLedger!.firstDeferredPayment!;
+    expect([runGeo(280).eventsAtPaymentSec.map((e) => e.seq), runGeo(281).eventsAtPaymentSec.map((e) => e.seq), runGeo(282).eventsAtPaymentSec.map((e) => e.seq)]).toEqual([
+      [66],
+      [68, 69],
+      [69],
+    ]);
   });
 });
