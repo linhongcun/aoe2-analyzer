@@ -1,0 +1,253 @@
+import type { Browser } from '@playwright/test';
+import { expect, nextFrames, expectNoHorizontalOverflow, openRoute, pickCiv, withIsolatedPage, type Page } from './journey';
+
+async function countCompleteVisibleBonusRows(page: Page): Promise<{ count: number; armenians: number; aztecs: number }> {
+  await page.evaluate(() => document.fonts.ready);
+  await nextFrames(page, 2);
+  return page.evaluate(() => {
+    const root = document.getElementById('bonuses')!;
+    const sticky = root.querySelector<HTMLElement>(window.matchMedia('(max-width: 720px)').matches ? '.bon-filter-main' : '.bon-filter')!;
+    const topbar = document.querySelector<HTMLElement>('header.topbar');
+    const safeTop = Math.max(topbar?.getBoundingClientRect().bottom ?? 0, sticky.getBoundingClientRect().bottom);
+    let count = 0;
+    let armenians = 0;
+    let aztecs = 0;
+    for (const a of root.querySelectorAll<HTMLAnchorElement>('.bg-row > a')) {
+      const r = a.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (r.top >= safeTop - 0.5 && r.bottom <= window.innerHeight + 0.5) {
+        count += 1;
+        const key = a.dataset.bonusKey ?? '';
+        if (key.startsWith('Armenians:')) armenians += 1;
+        if (key.startsWith('Aztecs:')) aztecs += 1;
+      }
+    }
+    return { count, armenians, aztecs };
+  });
+}
+
+function auditBonusRows(page: Page) {
+  return page.evaluate(() => {
+    const parseRgb = (s: string) => {
+      const m = s.match(/rgba?\(([^)]+)\)/);
+      if (!m) return null;
+      const [r, g, b] = m[1]!.split(',').map((x) => Number(x.trim()));
+      return { r: r ?? 0, g: g ?? 0, b: b ?? 0 };
+    };
+    const relLum = (rgb: { r: number; g: number; b: number }) => {
+      const f = (v: number) => {
+        const n = v / 255;
+        return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(rgb.r) + 0.7152 * f(rgb.g) + 0.0722 * f(rgb.b);
+    };
+    const ratio = (a: string, b: string) => {
+      const c1 = parseRgb(a);
+      const c2 = parseRgb(b);
+      if (!c1 || !c2) return 0;
+      const l1 = relLum(c1);
+      const l2 = relLum(c2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+    const cardBg = getComputedStyle(document.querySelector('.bg-card')!).backgroundColor;
+    const badTouch: string[] = [];
+    const badPill: string[] = [];
+    const badAlign: string[] = [];
+    const badNumWrap: string[] = [];
+    const badContrast: string[] = [];
+    for (const card of document.querySelectorAll('.bg-card')) {
+      const lefts = [...card.querySelectorAll('.bg-zh')].map((el) => Math.round(el.getBoundingClientRect().left));
+      if (new Set(lefts).size > 1) badAlign.push(`${card.id}:${[...new Set(lefts)].join(',')}`);
+    }
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('.bg-row > a')) {
+      const r = a.getBoundingClientRect();
+      if (r.width < 43.5 || r.height < 43.5) badTouch.push(`${a.dataset.bonusKey}:${r.width}x${r.height}`);
+    }
+    for (const cat of document.querySelectorAll('.bg-cat')) {
+      const cs = getComputedStyle(cat);
+      if (cs.borderTopWidth !== '0px' || cs.backgroundColor !== 'rgba(0, 0, 0, 0)') badPill.push(cat.textContent ?? '');
+    }
+    for (const el of document.querySelectorAll('.bg-zh .num.nw')) {
+      const tops = [...el.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top));
+      if (new Set(tops).size > 1) badNumWrap.push(el.textContent ?? '');
+    }
+    for (const sel of ['.bg-zh', '.bg-cat', '.bg-team-note', '.bg-lv.ok', '.bg-lv.part', '.bg-lv.txt']) {
+      const el = document.querySelector(sel);
+      if (!el) continue;
+      const cr = ratio(getComputedStyle(el).color, cardBg);
+      if (cr < 4.5) badContrast.push(`${sel}:${cr.toFixed(2)}`);
+    }
+    const azt0 = document.querySelector('[data-bonus-key="Aztecs:0"]')!;
+    const azt0ZhTop = azt0.querySelector('.bg-zh')!.getBoundingClientRect().top;
+    const azt0CatTop = azt0.querySelector('.bg-cat')!.getBoundingClientRect().top;
+    const azt0LvTop = azt0.querySelector('.bg-lv')!.getBoundingClientRect().top;
+    const arm3Lines = [...document.querySelector('[data-bonus-key="Armenians:3"] .bg-zh')!.getClientRects()].filter((x) => x.width > 0).length;
+    const armTeam = document.querySelector('[data-bonus-key="Armenians:team"]')!;
+    const armTeamZhTop = armTeam.querySelector('.bg-zh')!.getBoundingClientRect().top;
+    const armTeamNoteTop = armTeam.querySelector('.bg-team-note')!.getBoundingClientRect().top;
+    return {
+      badTouch,
+      badPill,
+      badAlign,
+      badNumWrap,
+      badContrast,
+      azt0SameLine: Math.abs(azt0ZhTop - azt0CatTop) < 6 && Math.abs(azt0ZhTop - azt0LvTop) < 6,
+      arm3Lines,
+      armTeamWrapped: armTeamNoteTop > armTeamZhTop + 10,
+    };
+  });
+}
+
+export async function runBonusEffectFirstDensityAudit(browser: Browser): Promise<void> {
+  const densityCases = [
+    { width: 1280, height: 900, min: 11, arm: 6, azt: 5 },
+    { width: 390, height: 844, min: 3, arm: 0, azt: 0 },
+    { width: 360, height: 800, min: 2, arm: 0, azt: 0 },
+  ] as const;
+
+  for (const theme of ['light', 'dark'] as const) {
+    for (const c of densityCases) {
+      await withIsolatedPage(
+        browser,
+        async (page) => {
+          await openRoute(page, '/bonuses', '#blist li', { viewport: { width: c.width, height: c.height }, theme });
+          expect(await page.evaluate(() => window.scrollY)).toBe(0);
+          const got = await countCompleteVisibleBonusRows(page);
+          const label = `${c.width}x${c.height} ${theme}`;
+          expect(got.count, label).toBeGreaterThanOrEqual(c.min);
+          if (c.arm > 0) expect(got.armenians, `${label} Armenians`).toBe(c.arm);
+          if (c.azt > 0) expect(got.aztecs, `${label} Aztecs`).toBe(c.azt);
+          await expectNoHorizontalOverflow(page);
+
+          const audit = await auditBonusRows(page);
+          expect(audit.badTouch, `${label} touch`).toEqual([]);
+          expect(audit.badPill, `${label} no-pill`).toEqual([]);
+          expect(audit.badAlign, `${label} align`).toEqual([]);
+          expect(audit.badNumWrap, `${label} num wrap`).toEqual([]);
+          expect(audit.badContrast, `${label} contrast`).toEqual([]);
+          expect(audit.azt0SameLine, `${label} Aztecs:0 short inline`).toBe(true);
+          if (c.width === 390) expect(audit.arm3Lines, `${label} Armenians:3 no orphan`).toBe(1);
+          if (c.width <= 390) expect(audit.armTeamWrapped, `${label} team note below effect`).toBe(true);
+        },
+        { width: c.width, height: c.height },
+      );
+    }
+  }
+
+  await withIsolatedPage(
+    browser,
+    async (page) => {
+      await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 844 }, theme: 'dark' });
+      const per1 = page.locator('[data-bonus-key="Persians:1"]');
+      await expect(per1.locator('.bg-zh')).toContainText('城镇中心和码头的生命值 +100%，在黑暗/封建/城堡/帝王时代的工作速度 +5/10/15/20%');
+      await expect(per1.locator('.bg-cats')).toHaveText('经济、军事、建筑、海军');
+      await expect(per1.locator('.bg-lv')).toHaveText('已计入');
+      await expect(page.locator('[data-bonus-key="Franks:1"] .bg-key')).toHaveText('免费');
+      await expect(page.locator('[data-bonus-key="Armenians:2"] .bg-key')).toHaveText('提前一个时代');
+
+      await page.setViewportSize({ width: 360, height: 800 });
+      await nextFrames(page, 2);
+      const jur3 = page.locator('[data-bonus-key="Jurchens:3"]');
+      await expect(jur3.locator('.bg-zh')).toContainText('攻城和防御工事升级木材费用 -75%，研究速度 +100%');
+      await expect(jur3.locator('.bg-cats')).toHaveText('经济、军事、建筑、科技、费用');
+      await expect(jur3.locator('.bg-lv')).toHaveText('部分计入');
+      await expectNoHorizontalOverflow(page);
+    },
+    { width: 390, height: 844 },
+  );
+}
+
+export async function runBonusFilterAndReturnAudit(browser: Browser): Promise<void> {
+  await withIsolatedPage(
+    browser,
+    async (page) => {
+      await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+      await expect(page.locator('#bcnt')).toContainText('281');
+      await expect(page.locator('#blist > section')).toHaveCount(56);
+
+      const catGroup = page.getByRole('radiogroup', { name: '类别' });
+      const lvGroup = page.getByRole('radiogroup', { name: '计入' });
+      const checkFilter = async (cat: string, lv: RegExp | null, expectedRows: number, expectedGroups: number) => {
+        await catGroup.getByRole('radio', { name: cat, exact: true }).click();
+        if (lv) await lvGroup.getByRole('radio', { name: lv }).click();
+        await expect(page.locator('#blist .bg-row')).toHaveCount(expectedRows);
+        await expect(page.locator('#blist > section')).toHaveCount(expectedGroups);
+      };
+
+      await checkFilter('全部', /有计入/, 198, 56);
+      await checkFilter('全部', /仅文本/, 83, 44);
+      await lvGroup.getByRole('radio', { name: '全部', exact: true }).click();
+      await checkFilter('建筑', null, 85, 48);
+      await expect(page.locator('#bg-Armenians .bg-row')).toHaveCount(1);
+      await checkFilter('费用', null, 83, 47);
+      await expect(page.locator('#bg-Armenians .bg-row')).toHaveCount(2);
+      await checkFilter('僧侣', null, 15, 12);
+      await expect(page.locator('#bg-Armenians .bg-row')).toHaveCount(1);
+
+      await checkFilter('团队', null, 56, 56);
+      await checkFilter('团队', /仅文本/, 27, 27);
+      await checkFilter('团队', /有计入/, 29, 29);
+      await expect(page.locator('#bg-Aztecs .bg-n')).toHaveText('1 / 5 条');
+
+      await page.locator('#bq').fill('aZtEcS');
+      await expect(page.locator('#blist > section')).toHaveCount(1);
+      await expect(page.locator('#bg-Aztecs .bg-n')).toHaveText('1 / 5 条');
+      await page.locator('#bq').fill('no-such-bonus-entry');
+      await expect(page.locator('#bon-jump')).toBeDisabled();
+      await page.getByRole('button', { name: '清除筛选' }).click();
+      await expect(page.locator('#blist .bg-row')).toHaveCount(281);
+      await expect(page.locator('#bq')).toBeFocused();
+
+      await checkFilter('团队', /有计入/, 29, 29);
+      await pickCiv(page, '#bon-jump', 'Aztecs', { assertValue: false });
+      await expect(page.locator('#bg-Aztecs .bg-head a')).toBeFocused();
+      await page.keyboard.press('Tab');
+      const aztTeam = page.locator('[data-bonus-key="Aztecs:team"]');
+      await expect(aztTeam).toBeFocused();
+      const aztTopBefore = await aztTeam.evaluate((el) => el.getBoundingClientRect().top);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/#\/civ\/Aztecs\/bonus\/team$/);
+      await page.goBack();
+      await expect(page.locator('#blist .bg-row')).toHaveCount(29);
+      await expect(aztTeam).toBeFocused();
+      await expect.poll(async () => Math.abs((await aztTeam.evaluate((el) => el.getBoundingClientRect().top)) - aztTopBefore)).toBeLessThanOrEqual(1);
+
+      for (const sel of ['.bg-team-note', '.bg-zh', '.bg-lv', '.ic']) {
+        await aztTeam.locator(sel).click();
+        await expect(page).toHaveURL(/#\/civ\/Aztecs\/bonus\/team$/);
+        await page.goBack();
+        await expect(page.locator('#blist .bg-row')).toHaveCount(29);
+      }
+    },
+    { width: 1280, height: 900 },
+  );
+
+  await withIsolatedPage(
+    browser,
+    async (page) => {
+      await openRoute(page, '/bonuses', '#blist li', { viewport: { width: 390, height: 844 }, theme: 'light' });
+      const arm3 = page.locator('[data-bonus-key="Armenians:3"]');
+      await arm3.scrollIntoViewIfNeeded();
+      await nextFrames(page, 2);
+      const before390 = await arm3.evaluate((el) => el.getBoundingClientRect().top);
+      await arm3.locator('.bg-cat').first().click();
+      await expect(page).toHaveURL(/#\/civ\/Armenians\/bonus\/3$/);
+      await page.goBack();
+      await expect(page.locator('#blist .bg-row')).toHaveCount(281);
+      await expect(arm3).toBeFocused();
+      await expect.poll(async () => Math.abs((await arm3.evaluate((el) => el.getBoundingClientRect().top)) - before390)).toBeLessThanOrEqual(1);
+
+      await arm3.locator('.bg-lv').click();
+      await expect(page).toHaveURL(/#\/civ\/Armenians\/bonus\/3$/);
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goBack();
+      await expect(page.locator('#blist .bg-row')).toHaveCount(281);
+      await expect(arm3).toBeFocused();
+      const crossBox = await arm3.boundingBox();
+      const stickyBottom = await page.evaluate(() => document.querySelector('.bon-filter-main')!.getBoundingClientRect().bottom);
+      expect(crossBox!.y).toBeGreaterThanOrEqual(stickyBottom - 1);
+      expect(crossBox!.y + crossBox!.height).toBeLessThanOrEqual(800);
+    },
+    { width: 390, height: 844 },
+  );
+}

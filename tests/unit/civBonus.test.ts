@@ -44,6 +44,19 @@ describe('实体与原文', () => {
   it('覆盖率：至少 50 条加成已计入数值', () => {
     expect(allCivBonuses(civs).filter((b) => b.encoded).length).toBeGreaterThanOrEqual(50);
   });
+  it('多类别去重且按固定顺序返回，建筑/费用/僧侣命中数与亚美尼亚教堂唯一性正确', () => {
+    const all = allCivBonuses(civs);
+    for (const b of all) expect(new Set(b.cats).size, b.id).toBe(b.cats.length);
+    const stats = (cat: (typeof all)[number]['cats'][number]) => {
+      const rows = all.filter((b) => b.cats.includes(cat));
+      return { rows: rows.length, civs: new Set(rows.map((b) => b.civ)).size, armenians: rows.filter((b) => b.civ === 'Armenians').length };
+    };
+    expect(stats('建筑')).toEqual({ rows: 85, civs: 48, armenians: 1 });
+    expect(stats('费用')).toEqual({ rows: 83, civs: 47, armenians: 2 });
+    expect(stats('僧侣')).toEqual({ rows: 15, civs: 12, armenians: 1 });
+    const church = all.find((b) => b.id === 'Armenians-3')!;
+    expect(church.cats).toEqual(['建筑', '费用', '僧侣']);
+  });
 });
 
 describe('数值示例与作用对象（与模拟器同一判定）', () => {

@@ -80,6 +80,7 @@ import {
 import { filterCivs } from '../../src/features/civs/logic/filter';
 import { civBonusIcon, civBonusIconMatch } from '../../src/features/civs/logic/civBonusIcon';
 import { CivBonusText } from '../../src/features/civs/components/civBonusText';
+import { BonusRowText } from '../../src/features/bonuses/components/bonusRowText';
 import { BONUS_EPS, fmtBonusDelta, fmtBonusNum, fmtStat, hasBonusDelta } from '../../src/shared/utils/simFormat';
 import { ctx as simCtx, techs, trees, units } from './helpers';
 
@@ -456,5 +457,59 @@ describe('Civ browse, type taxonomy, return snapshot, kit assembly & metadata (#
       const text = unescape(html(b.zh, true).replace(/<[^>]+>/g, ''));
       expect(text, b.id).toBe(b.zh);
     }
+  });
+
+  it('renders effect-first catalog BonusRowText: non-linked round-trip, team 3-tier counts, key phrases & decimal-unit samples', () => {
+    const all = allCivBonuses(civs);
+    const team = all.filter((b) => b.team);
+    const countLevels = (list: typeof all) =>
+      list.reduce(
+        (acc, b) => {
+          acc[bonusLevel(b)] += 1;
+          return acc;
+        },
+        { all: 0, part: 0, none: 0 },
+      );
+    expect([all.length, countLevels(all)]).toEqual([281, { all: 180, part: 18, none: 83 }]);
+    expect([team.length, countLevels(team)]).toEqual([56, { all: 27, part: 2, none: 27 }]);
+    expect(bonusLevel(all.find((b) => b.id === 'Aztecs-team')!)).toBe('part');
+    expect(bonusLevel(all.find((b) => b.id === 'Armenians-3')!)).toBe('none');
+    expect(bonusLevel(all.find((b) => b.id === 'Franks-1')!)).toBe('all');
+
+    const unescape = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'");
+    const render = (b: (typeof all)[number]) => renderToStaticMarkup(createElement(BonusRowText, { b }));
+    const nums = (markup: string) => [...markup.matchAll(/<span class="num nw">([^<]+)<\/span>/g)].map((m) => unescape(m[1]!));
+    const keys = (markup: string) => [...markup.matchAll(/<span class="bg-key nw">([^<]+)<\/span>/g)].map((m) => unescape(m[1]!));
+
+    for (const b of all) {
+      const markup = render(b);
+      expect(markup, `${b.id} non-linked`).not.toContain('<a ');
+      expect(unescape(markup.replace(/<[^>]+>/g, '')), `${b.id} round-trip`).toBe(b.zh);
+      if (/\d/.test(b.zh)) {
+        expect(nums(markup).length, `${b.id} has num.nw`).toBeGreaterThan(0);
+        expect(keys(markup), `${b.id} digit bonus skips bg-key`).toEqual([]);
+      }
+    }
+
+    const byId = (id: string) => all.find((b) => b.id === id)!;
+    expect(nums(render(byId('Persians-1')))).toEqual(['+100%', '+5/10/15/20%']);
+    expect(nums(render(byId('Jurchens-3')))).toEqual(['-75%', '+100%']);
+    expect(nums(render(byId('Aztecs-0')))).toEqual(['+50']);
+    expect(nums(render(byId('Aztecs-team')))).toEqual(['+33%']);
+    expect(keys(render(byId('Armenians-2')))).toEqual(['提前一个时代']);
+    expect(keys(render(byId('Armenians-3')))).toEqual(['免费']);
+    expect(keys(render(byId('Franks-1')))).toEqual(['免费']);
+    expect(keys(render(byId('Khitans-0')))).toEqual([]);
+    expect(nums(render(byId('Khitans-0')))).toEqual([]);
+    expect(nums(render(byId('Burgundians-0')))).toEqual(['-40%']);
+    expect(keys(render(byId('Burgundians-0')))).toEqual([]);
+    expect(nums(render(byId('Turks-1')))).toEqual(['+1']);
+    expect(keys(render(byId('Turks-1')))).toEqual([]);
+    expect(nums(render(byId('Turks-2')))).toEqual(['-50%']);
+    expect(keys(render(byId('Turks-2')))).toEqual([]);
+
+    // 构造小数+符号+单位样例：数字与单位保持在同一 .num.nw 内不拆
+    const sample = { ...byId('Aztecs-0'), id: 'Synthetic-0', zh: '单位攻击间隔 -0.25 秒，生命值 +12.5%，射程 +1.5 格' };
+    expect(nums(render(sample))).toEqual(['-0.25 秒', '+12.5%', '+1.5 格']);
   });
 });
