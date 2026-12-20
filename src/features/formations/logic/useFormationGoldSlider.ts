@@ -6,6 +6,7 @@ import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../../domain/formationBatchAll
 import { buildFormationsSearch, type FormationsSearchParams } from '../../../domain/formationRoute';
 import { batchToSearchParams, fmtVal, serializeBatchKey } from './formationQueryParams';
 import { getCachedProjectedBundle, projectFormationBundleCached, type CivFormationsModule, type ProjectedFormationBundle } from './formationsLoader';
+import { useScopedAnnouncement } from './useScopedAnnouncement';
 
 const TIER_SHORT_LABEL: Record<ImperialGoldTierId, string> = { low: '缺金', balanced: '常规', high: '充裕' };
 type AvailableSlot = Extract<ImperialGoldTierSlot, { readonly status: 'available' }>;
@@ -19,9 +20,11 @@ interface PreviewState { readonly tierId: ImperialGoldTierId; readonly expectedS
 
 interface UseFormationGoldSliderOptions {
   readonly civEn: string; readonly search: string; readonly disabled: boolean;
-  readonly activeBundle: ProjectedFormationBundle | null; readonly projectionError: boolean;
+  readonly activeBundle: ProjectedFormationBundle | null; readonly projectionPending: boolean; readonly projectionError: boolean;
   readonly goldTiers: ImperialGoldTiersProjection | null; readonly allRoutes: readonly CivFormationRoute[] | null;
   readonly formationsData: CivFormationsModule | null; readonly catalog: FormationCatalog | null;
+  readonly announcementSuppressed: boolean;
+  readonly onAnnounce: () => void;
   readonly onCommitNavigation: (params: FormationsSearchParams) => void;
   readonly onMinTotalLift: (nextSearch: string, minTotal: number, nextN: number) => void;
   readonly onClearMinTotalLift: () => void;
@@ -43,8 +46,8 @@ function releaseCapture(el: HTMLElement, pointerId: number): void {
 }
 
 export function useFormationGoldSlider({
-  civEn, search, disabled, activeBundle, projectionError, goldTiers, allRoutes,
-  formationsData, catalog, onCommitNavigation, onMinTotalLift, onClearMinTotalLift,
+  civEn, search, disabled, activeBundle, projectionPending, projectionError, goldTiers, allRoutes,
+  formationsData, catalog, announcementSuppressed, onAnnounce, onCommitNavigation, onMinTotalLift, onClearMinTotalLift,
 }: UseFormationGoldSliderOptions) {
   const availableSlots: readonly AvailableSlot[] = useMemo(() => goldTiers?.availableSlots ?? [], [goldTiers]);
   const activeTierId = goldTiers?.activeTierId ?? null;
@@ -58,10 +61,14 @@ export function useFormationGoldSlider({
   const [dragVisualPct, setDragVisualPct] = useState<number | null>(null);
   const [dragTierId, setDragTierId] = useState<ImperialGoldTierId | null>(null);
   const [previewState, setPreviewState] = useState<PreviewState | null>(null);
-  const [sliderAnnouncement, setSliderAnnouncement] = useState('');
+  const { activePayload: announcedTierId, announce: announceTier, clear: clearGoldAnnouncement } = useScopedAnnouncement<ImperialGoldTierId>(search);
 
   const effectivePreview = previewState && !projectionError && (previewState.expectedSearch === null || (previewState.expectedSearch === search && !activeBundle)) ? previewState : null;
   const slotForTier = useCallback((tierId: ImperialGoldTierId) => availableSlots.find((s) => s.tierId === tierId), [availableSlots]);
+  const announcementSlot = announcedTierId && !announcementSuppressed && activeBundle && !projectionPending && !projectionError && activeTierId === announcedTierId
+    ? slotForTier(announcedTierId)
+    : undefined;
+  const sliderAnnouncement = announcementSlot && activeBundle ? formatPriceAnnouncement(announcementSlot, activeBundle) : '';
   const nearestSlot = useCallback((p: number) =>
     !availableSlots.length ? undefined : availableSlots.length === 1 ? availableSlots[0] : availableSlots[clamp(Math.round(clamp(p, 0, 1) * (availableSlots.length - 1)), 0, availableSlots.length - 1)],
   [availableSlots]);
@@ -97,10 +104,11 @@ export function useFormationGoldSlider({
     const nextSearch = buildFormationsSearch(nextParams);
     if (lifted) onMinTotalLift(nextSearch, targetMin, nextTotal); else onClearMinTotalLift();
     setPreviewState((prev) => (prev && prev.tierId === tierId ? { ...prev, expectedSearch: nextSearch } : null));
-    setSliderAnnouncement(formatPriceAnnouncement(slot, previewState?.tierId === tierId ? previewState.bundle : null));
+    announceTier(nextSearch, tierId);
+    onAnnounce();
     onCommitNavigation(nextParams);
     if (focusSliderAfterCandidate) requestAnimationFrame(() => sliderRef.current?.focus({ preventScroll: true }));
-  }, [activeTierId, civEn, disabled, goldTiers?.isCandidateView, onClearMinTotalLift, onCommitNavigation, onMinTotalLift, previewState, slotForTier]);
+  }, [activeTierId, announceTier, civEn, disabled, goldTiers?.isCandidateView, onAnnounce, onClearMinTotalLift, onCommitNavigation, onMinTotalLift, slotForTier]);
 
   const cancelDrag = useCallback(() => {
     const snap = dragRef.current;
@@ -176,7 +184,7 @@ export function useFormationGoldSlider({
 
   return {
     isDragging, dragVisualPct, previewBundle: effectivePreview?.bundle ?? null, previewTierId: effectivePreview?.tierId ?? (isDragging ? dragTierId : null),
-    sliderAnnouncement, trackRef, sliderRef, onHitPointerDown, onHitPointerMove, onHitPointerUp,
+    sliderAnnouncement, clearGoldAnnouncement, trackRef, sliderRef, onHitPointerDown, onHitPointerMove, onHitPointerUp,
     onHitPointerCancel: useCallback((e: PointerEvent<HTMLDivElement>) => { if (dragRef.current?.pointerId === e.pointerId) cancelDrag(); }, [cancelDrag]),
     onHitLostPointerCapture: useCallback((e: PointerEvent<HTMLDivElement>) => { if (!cancellingRef.current && dragRef.current?.pointerId === e.pointerId) cancelDrag(); }, [cancelDrag]),
     onHitClick: useCallback((e: MouseEvent<HTMLDivElement>) => { if (suppressClickRef.current) { e.preventDefault(); e.stopPropagation(); } }, []),

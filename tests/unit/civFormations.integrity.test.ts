@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import formations from '../../data/content/civ-formations.json';
 import treesJson from '../../data/game/trees.json';
-import { validateDocument } from '../../scripts/content-schema.mjs';
+import { validateDocument, formationSkeletonProblems } from '../../scripts/content-schema.mjs';
 import { ARMY_RESEARCH } from '../../src/data/armyResearch';
 import { civs } from '../../src/data';
 import { civFormationContent, civFormationPlaybooks } from '../../src/data/civFormations';
@@ -182,5 +182,42 @@ describe('Civ formations data integrity & schema invariants (all 56 civs)', () =
     const gurjaras = civFormationContent.find((entry) => entry.civ === 'Gurjaras')!;
     expect(gurjaras.goldTierGaps?.low?.kind).toBe('natural-gap');
     expect(gurjaras.routes.every((r) => r.candidate !== true)).toBe(true);
+  });
+
+  it('rejects invalid choice/costTech guidance metadata and bare entity IDs without false positives', () => {
+    const baseInput = {
+      formations: structuredClone(formations),
+      civs,
+      units: CORE.units,
+      buildings: CORE.buildings,
+      techs: CORE.techs,
+      trees,
+      playbooks: civFormationPlaybooks,
+      armyResearch: ARMY_RESEARCH,
+    };
+    expect(formationSkeletonProblems(baseInput)).toEqual([]);
+
+    const checkMutate = (civEn: string, routeId: string, mutate: (route: CivFormationRoute) => void) => {
+      const cloned = structuredClone(formations);
+      const route = cloned.find((e) => e.civ === civEn)!.routes.find((r) => r.id === routeId)! as CivFormationRoute;
+      mutate(route);
+      return formationSkeletonProblems({ ...baseInput, formations: cloned });
+    };
+
+    expect(checkMutate('Franks', 'franks-paladin-skirmisher', (r) => { r.choiceWeaknesses = ['仅一项']; }).some((p) => p.message.includes('choice-weakness-length'))).toBe(true);
+    expect(checkMutate('Franks', 'franks-paladin-skirmisher', (r) => { r.choiceWeaknesses![0] = '与默认不同'; }).some((p) => p.message.includes('choice-weakness-default'))).toBe(true);
+    expect(checkMutate('Franks', 'franks-paladin-skirmisher', (r) => { r.choiceWhens![0] = '与默认不同'; }).some((p) => p.message.includes('choice-when-default'))).toBe(true);
+    expect(checkMutate('Franks', 'franks-paladin-skirmisher', (r) => { r.choiceWeaknesses![1] = '   '; }).some((p) => p.message.includes('blank-guidance-text'))).toBe(true);
+    expect(checkMutate('Franks', 'franks-throwing-axeman-light-cav', (r) => { r.choiceWeaknesses = ['a', 'b']; }).some((p) => p.message.includes('choice-weakness-length'))).toBe(true);
+    expect(checkMutate('Persians', 'persians-halberdier-crossbow-zero-gold', (r) => { r.costTechGuidance!.techId = 514; }).some((p) => p.message.includes('invalid-cost-tech-guidance-tech'))).toBe(true);
+    expect(checkMutate('Magyars', 'magyars-huszar-trash-zero-gold', (r) => { r.costTechGuidance!.states.pop(); }).some((p) => p.message.includes('cost-tech-guidance-length'))).toBe(true);
+    expect(checkMutate('Persians', 'persians-halberdier-crossbow-zero-gold', (r) => { r.costTechGuidance!.states[0]!.weaknessOff = '不一致'; }).some((p) => p.message.includes('cost-tech-guidance-default'))).toBe(true);
+
+    for (const bad of ['须先研 514；免金仅指训练 0 金', '研究488后免金', '单位 531 耗金', '先看科技 #514']) {
+      expect(checkMutate('Franks', 'franks-paladin-skirmisher', (r) => { r.weakness = bad; r.choiceWeaknesses![0] = bad; }).some((p) => p.message.includes('bare-entity-id')), bad).toBe(true);
+    }
+    for (const ok of ['先花300食300金研究', '研究费高达8815，成型慢', '每名50 木、0 金']) {
+      expect(checkMutate('Franks', 'franks-paladin-skirmisher', (r) => { r.weakness = ok; r.choiceWeaknesses![0] = ok; }).some((p) => p.message.includes('bare-entity-id')), ok).toBe(false);
+    }
   });
 });

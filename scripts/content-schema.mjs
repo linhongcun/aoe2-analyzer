@@ -55,6 +55,67 @@ function formationUnitIds(route) {
   return [...route.units.core, ...(route.units.choices ?? []).flat()];
 }
 
+const BARE_ID_PATTERN = /(?:先研|研究|需研|科技|单位|ID|id|#)\s*\d{1,5}(?!\s*[食木金石血秒名座格点级%])/u;
+const STANDALONE_ID_PATTERN = /(?<![\d.])(\d{3,4})(?![\d.])/gu;
+
+function findBareIdToken(text) {
+  const labeled = BARE_ID_PATTERN.exec(text);
+  if (labeled) return labeled[0];
+  for (const match of text.matchAll(STANDALONE_ID_PATTERN)) {
+    const idx = match.index ?? 0;
+    const before = text.slice(Math.max(0, idx - 6), idx);
+    const after = text.slice(idx + match[0].length, idx + match[0].length + 4);
+    if (/^\s*(?:食|木|金|石|血|秒|名|座|格|点|级|%)/u.test(after)) continue;
+    if (/(?:研究费|升级费|费用|造价|成本)(?:高达|约|为|共|需|达)?\s*$/u.test(before)) continue;
+    if (/(?:高达|总计|合计|约)\s*$/u.test(before)) continue;
+    return match[0];
+  }
+  return null;
+}
+
+function checkGuidanceCopy(add, route, basePath, techsById, civ) {
+  const choiceCount = route.units.choices?.length ?? 0;
+  const checkText = (fieldPath, text) => {
+    if (typeof text !== 'string' || !text.trim()) {
+      add('blank-guidance-text', `说明文本不能为空白：${route.id}`, fieldPath);
+      return;
+    }
+    const bare = findBareIdToken(text);
+    if (bare) add('bare-entity-id', `说明文本禁止包含裸编号「${bare}」：${route.id}`, fieldPath);
+  };
+  for (const key of ['title', 'weakness', 'when', 'keepOrStop', 'next', 'civNote']) {
+    if (route[key] !== undefined) checkText(`${basePath}/${key}`, route[key]);
+  }
+  if (route.choiceWeaknesses !== undefined) {
+    if (choiceCount < 2 || route.choiceWeaknesses.length !== choiceCount)
+      add('choice-weakness-length', `choiceWeaknesses 必须与 choices 等长：${route.id}`, `${basePath}/choiceWeaknesses`);
+    else if (route.choiceWeaknesses[0] !== route.weakness)
+      add('choice-weakness-default', `choiceWeaknesses 首项必须等于路线 weakness：${route.id}`, `${basePath}/choiceWeaknesses/0`);
+    route.choiceWeaknesses.forEach((text, i) => checkText(`${basePath}/choiceWeaknesses/${i}`, text));
+  }
+  if (route.choiceWhens !== undefined) {
+    if (choiceCount < 2 || route.choiceWhens.length !== choiceCount)
+      add('choice-when-length', `choiceWhens 必须与 choices 等长：${route.id}`, `${basePath}/choiceWhens`);
+    else if (route.choiceWhens[0] !== route.when)
+      add('choice-when-default', `choiceWhens 首项必须等于路线 when：${route.id}`, `${basePath}/choiceWhens/0`);
+    route.choiceWhens.forEach((text, i) => checkText(`${basePath}/choiceWhens/${i}`, text));
+  }
+  if (route.costTechGuidance !== undefined) {
+    const { techId, states } = route.costTechGuidance;
+    const tech = techsById.get(techId);
+    if (!tech || !tech.civs.includes(civ))
+      add('invalid-cost-tech-guidance-tech', `costTechGuidance 引用无效科技 ${techId}：${route.id}`, `${basePath}/costTechGuidance/techId`);
+    const expectedStates = Math.max(1, choiceCount);
+    if (states.length !== expectedStates)
+      add('cost-tech-guidance-length', `costTechGuidance.states 必须等于搭配组数（${expectedStates}）：${route.id}`, `${basePath}/costTechGuidance/states`);
+    else if (states[0].weaknessOff !== route.weakness || states[0].whenOff !== route.when)
+      add('cost-tech-guidance-default', `costTechGuidance 首组关闭态必须等于路线默认 weakness/when：${route.id}`, `${basePath}/costTechGuidance/states/0`);
+    states.forEach((st, i) => {
+      for (const k of ['weaknessOff', 'weaknessOn', 'whenOff', 'whenOn']) checkText(`${basePath}/costTechGuidance/states/${i}/${k}`, st[k]);
+    });
+  }
+}
+
 /** Lightweight cross-file checks for formation routes and their shared playbook references. */
 export function formationSkeletonProblems({ formations, civs, units, buildings, techs, trees, playbooks = null, armyResearch = null }) {
   const problems = [];
@@ -129,6 +190,7 @@ export function formationSkeletonProblems({ formations, civs, units, buildings, 
         if (!Number.isSafeInteger(uid) || uid <= 0 || !formationUnitIds(route).includes(uid))
           add('unknown-batch-role-override-unit', `配兵职责覆盖引用非路线单位 ${uidText}（${role}）：${route.id}`, basePath);
       }
+      checkGuidanceCopy(add, route, basePath, techsById, entry.civ);
       const playbook = route.playbook === undefined ? undefined : playbookById.get(route.playbook);
       if (route.playbook !== undefined && playbooks !== null && !playbook) add('unknown-playbook', `未知打法模板 ${route.playbook}：${route.id}`, basePath);
       if (playbook && playbook.age !== route.age)

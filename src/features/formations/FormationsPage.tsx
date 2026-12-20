@@ -121,8 +121,14 @@ export default function FormationsPage() {
     return { civ: activeCivEn, age: activeRoute.age, route: activeRoute.id, ...(canonicalPick ? { pick: canonicalPick } : {}) };
   }, [activeCivEn, activeRoute, canonicalPick]);
 
+  const [announcementOwner, setAnnouncementOwner] = useState<'gold' | 'batch' | null>(null);
+  const announceBatch = useCallback(() => setAnnouncementOwner('batch'), []);
+  const announceGold = useCallback(() => setAnnouncementOwner('gold'), []);
+  const clearAnnouncements = useCallback(() => setAnnouncementOwner(null), []);
   const batchControls = useFormationsBatchControls({
-    search: location.search, displayedBundle: effectiveDisplayedBundle, currentBaseParams, navigateRouteParams, navigateWithReturnSnapshot: entityReturn.navigateWithReturnSnapshot,
+    search: location.search, activeBundle, displayedBundle: effectiveDisplayedBundle, projectionPending: effectiveProjectionPending,
+    announcementSuppressed: announcementOwner !== 'batch', onAnnounce: announceBatch, onClearAnnouncement: clearAnnouncements,
+    currentBaseParams, navigateRouteParams, navigateWithReturnSnapshot: entityReturn.navigateWithReturnSnapshot,
   });
 
   const currentValidTotal = useCallback(() => {
@@ -132,6 +138,7 @@ export default function FormationsPage() {
 
   const commitSwitchWithTotal = useCallback(
     (opts: { civ?: string; age?: FormationAge; routeId?: string; pick?: string; minTotal: number; fromTotal?: number; replace?: boolean; state?: unknown; withTotal?: boolean }) => {
+      clearAnnouncements();
       const baseTotal = opts.fromTotal ?? currentValidTotal();
       const applyTotal = opts.withTotal !== false && Boolean(opts.civ);
       const lifted = applyTotal && baseTotal < opts.minTotal;
@@ -148,14 +155,15 @@ export default function FormationsPage() {
       navigate(`/formations${nextSearch}`, { replace: opts.replace ?? true, state: opts.state ?? location.state });
       return nextSearch;
     },
-    [batchControls, currentValidTotal, location.state, navigate],
+    [batchControls, clearAnnouncements, currentValidTotal, location.state, navigate],
   );
 
   const goldSlider = useFormationGoldSlider({
     civEn: activeCivEn, search: location.search,
     disabled: Boolean(effectiveProjectionPending || batchControls.hasLocalDraftError || projectionError || anyResourceError),
-    activeBundle, projectionError: Boolean(projectionError || anyResourceError),
+    activeBundle, projectionPending: effectiveProjectionPending, projectionError: Boolean(projectionError || anyResourceError),
     goldTiers: effectiveDisplayedBundle?.batch.goldTiers ?? null, allRoutes, formationsData, catalog,
+    announcementSuppressed: announcementOwner !== 'gold', onAnnounce: announceGold,
     onCommitNavigation: (params) => { batchControls.clearTotalDraft(); navigateRouteParams(params, true); },
     onMinTotalLift: batchControls.recordMinTotalLift, onClearMinTotalLift: batchControls.clearMinTotalLift,
   });
