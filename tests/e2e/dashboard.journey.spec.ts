@@ -4,10 +4,13 @@
  * Saxons/team bonuses, nogold/early tabs, plain-language jargon check & WCAG AA hygiene.
  */
 import {
+  applyTheme,
   expect,
   expectAxeClean,
   expectNoHorizontalOverflow,
+  expectNoWrappedNums,
   expectResponsiveClean,
+  nextFrames,
   openRoute,
   test,
 } from './helpers/journey';
@@ -81,7 +84,7 @@ test('ceilings, economy handoffs, combat breakpoints, plain-language audit & WCA
   const bp = page.locator('#dash-combat-breakpoints');
   await bp.getByRole('radio', { name: '帝王', exact: true }).click();
   await bp.getByRole('button', { name: '少打至少 1 下', exact: true }).click();
-  await expect(bp).toContainText('契丹队加 +2 对弓 · 精锐火矛打重骑射');
+  await expect(bp).toContainText('精锐火矛兵换为契丹，获得本方团队加成');
   await expect(page.locator('#dash-combat-special')).toContainText('撒克逊人');
 
   // Nogold, early & combat tabs at 360px have zero banned jargon & zero overflow
@@ -96,4 +99,276 @@ test('ceilings, economy handoffs, combat breakpoints, plain-language audit & WCA
   await expectResponsiveClean(page, { scope: '#dashboard', widths: [360, 1280], themes: ['light', 'dark'], label: 'dashboard' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#dashboard', tags: AXE_TAGS, label: 'dashboard axe' });
+});
+
+test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 721/720 breakpoints, a11y order & focus', async ({ page }) => {
+  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  const bp = page.locator('#dash-combat-breakpoints');
+  await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(14);
+  await expect(bp.locator('.combat-breakpoint-card[data-metric-layout="shared"]')).toHaveCount(9);
+  await expect(bp.locator('.combat-breakpoint-card[data-metric-layout="split"]')).toHaveCount(5);
+
+  // Core card 1: Persians team bonus knight vs 35 HP Britons crossbow (shared 2 rows, evidence link kept)
+  const persians = bp.locator('[data-breakpoint-id="persian-team-knight-crossbow"]');
+  await expect(persians).toHaveAttribute('data-metric-layout', 'shared');
+  await expect(persians).toContainText('城堡 · 攻击 骑士 · 波斯 对 防守 弩手 · 不列颠');
+  await expect(persians).toContainText('骑士换为波斯，获得本方团队加成');
+  await expect(persians).toContainText('攻击少打');
+  await expect(persians).toContainText('攻击方命中率 100%');
+  await expect(persians).toContainText('近战必中，两种口径一致。');
+  await expect(persians.locator('.combat-bp-shared-row')).toHaveCount(2);
+  await expect(persians).toContainText('骑士少出手 1 次');
+  await expect(persians).toContainText('10 点');
+  await expect(persians).toContainText('12 点');
+  await expect(persians).toContainText('防守 35 血');
+  await expect(persians).toContainText('期望出手对应单位 PK 的「击杀所需次数」。这是模型估算，单局实际出手可能不同。');
+  await expect(persians.locator('.combat-bp-actions a')).toHaveCount(6);
+  await expect(persians.getByRole('link', { name: '加成证据' })).toHaveAttribute('href', '#/civ/Persians/bonus/team');
+
+  // Core card 2: Huns forging vs same 35 HP Britons crossbow (shared 2 rows, damage up hits unchanged)
+  const forge = bp.locator('[data-breakpoint-id="knight-crossbow-no-cross"]');
+  await expect(forge).toHaveAttribute('data-metric-layout', 'shared');
+  await expect(forge).toContainText('骑士只补锻造');
+  await expect(forge).toContainText('伤害增加，次数不变');
+  await expect(forge.locator('.combat-bp-shared-row')).toHaveCount(2);
+  await expect(forge.locator('.combat-bp-delta')).toHaveCount(0);
+  await expect(forge).toContainText('10 点');
+  await expect(forge).toContainText('11 点');
+  await expect(forge).toContainText('防守 35 血');
+  await expect(forge.locator('.combat-bp-actions a')).toHaveCount(5);
+
+  // Core card 3: 85% Britons crossbow vs 70 HP Persians CA with Parthian Tactics (split 4 items)
+  const parthian = bp.locator('[data-breakpoint-id="persians-castle-parthian-ca"]');
+  await expect(parthian).toHaveAttribute('data-metric-layout', 'split');
+  await expect(parthian).toContainText('骑射手只补帕提亚战术');
+  await expect(parthian).toContainText('防守方 · 骑射手更耐打');
+  await expect(parthian).toContainText('攻击方命中率 85%');
+  await expect(parthian).not.toContainText('两种口径一致');
+  await expect(parthian.locator('.combat-bp-split-item')).toHaveCount(4);
+  await expect(parthian).toContainText('14 箭');
+  await expect(parthian).toContainText('24 箭');
+  await expect(parthian).toContainText('弩手全命中多 10 箭');
+  await expect(parthian).toContainText('17 次');
+  await expect(parthian).toContainText('28 次');
+  await expect(parthian).toContainText('弩手期望多出手 11 次');
+  await expect(parthian).toContainText('5 点');
+  await expect(parthian).toContainText('3 点');
+  await expect(parthian).toContainText('4.25 点');
+  await expect(parthian).toContainText('2.55 点');
+  await expect(parthian).toContainText('2 / 2 变为 3 / 4');
+  await expect(parthian).toContainText('防守 70 血');
+  await expect(parthian).toContainText('近防 / 远防 3 / 4');
+
+  // Accessible reading order & zero duplicate visual readout (shared + split)
+  const sharedAria = await persians.ariaSnapshot();
+  const sharedOrder = [
+    '城堡 · 攻击 骑士 · 波斯 对 防守 弩手 · 不列颠',
+    '骑士换为波斯，获得本方团队加成',
+    '攻击少打',
+    '攻击方命中率 100%',
+    '全命中，变化前 4 击，变化后 3 击，少 1 击',
+    '计入命中率的期望出手，变化前 4 次，变化后 3 次，少出手 1 次',
+    '每次伤害，变化前 10 点，变化后 12 点',
+    '含命中率平均伤害，变化前 10 点，变化后 12 点',
+  ];
+  let prevIdx = -1;
+  for (const snippet of sharedOrder) {
+    const idx = sharedAria.indexOf(snippet);
+    expect(idx, `shared aria missing "${snippet}"`).toBeGreaterThan(prevIdx);
+    prevIdx = idx;
+  }
+  expect(sharedAria).not.toContain('骑士少出手 1 次');
+  expect(sharedAria).toContain('加成证据');
+
+  const splitAria = await parthian.ariaSnapshot();
+  const splitOrder = [
+    '城堡 · 攻击 弩手 · 不列颠 对 防守 骑射手 · 波斯',
+    '骑射手只补帕提亚战术',
+    '防守方 · 骑射手更耐打',
+    '攻击方命中率 85%',
+    '全命中，变化前 14 箭，变化后 24 箭，多 10 箭',
+    '计入命中率的期望出手，变化前 17 次，变化后 28 次，多出手 11 次',
+    '每次伤害，变化前 5 点，变化后 3 点',
+    '含命中率平均伤害，变化前 4.25 点，变化后 2.55 点',
+  ];
+  prevIdx = -1;
+  for (const snippet of splitOrder) {
+    const idx = splitAria.indexOf(snippet);
+    expect(idx, `split aria missing "${snippet}"`).toBeGreaterThan(prevIdx);
+    prevIdx = idx;
+  }
+  expect(splitAria).not.toContain('弩手全命中多 10 箭');
+  expect(splitAria).not.toContain('弩手期望多出手 11 次');
+  expect(splitAria).toContain('变化后 PK');
+
+  // Breakpoint transitions: 1101/1100 (2 vs 1 card col) and 721/720 (split 2 vs 1 col, actions 3 vs 2 col, padding, icons)
+  const colCount = async (sel: string) =>
+    bp.locator(sel).first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+  await page.setViewportSize({ width: 1101, height: 900 });
+  await nextFrames(page, 2);
+  expect(await colCount('.combat-breakpoint-grid')).toBe(2);
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await nextFrames(page, 2);
+  expect(await colCount('.combat-breakpoint-grid')).toBe(1);
+
+  await page.setViewportSize({ width: 721, height: 900 });
+  await nextFrames(page, 2);
+  expect(await colCount('.combat-bp-split')).toBe(2);
+  expect(await colCount('.combat-bp-actions')).toBe(3);
+  expect(await persians.evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('16px');
+  expect(await persians.locator('.combat-bp-icons').evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
+
+  await page.setViewportSize({ width: 720, height: 900 });
+  await nextFrames(page, 2);
+  expect(await colCount('.combat-bp-split')).toBe(1);
+  expect(await colCount('.combat-bp-actions')).toBe(2);
+  expect(await persians.evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('12px');
+  expect(await persians.locator('.combat-bp-icons').evaluate((el) => getComputedStyle(el).display)).toBe('none');
+
+  // 1280, 390, 360 x light & dark: zero overflow, zero wrapped nums, >= 44x44 touch targets, zero clipping
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    for (const width of [1280, 390, 360] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await nextFrames(page, 2);
+      await expectNoHorizontalOverflow(page, `breakpoints ${theme}@${width}`);
+      await expectNoWrappedNums(page, '#dash-combat-breakpoints', `breakpoints ${theme}@${width}`);
+      const badTargets = await bp.locator('.combat-bp-actions a').evaluateAll((els) =>
+        els
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return { text: el.textContent?.trim(), w: r.width, h: r.height, clip: el.scrollWidth > el.clientWidth + 1 };
+          })
+          .filter((x) => x.w < 43.5 || x.h < 43.5 || x.clip),
+      );
+      expect(badTargets, `breakpoints targets ${theme}@${width}`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expectAxeClean(page, { include: '#dash-combat-breakpoints', tags: AXE_TAGS, label: `breakpoints axe ${theme}` });
+  }
+
+  // Keyboard focus ring on action link (3px outline, 2px offset)
+  await applyTheme(page, 'light');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const firstAction = persians.getByRole('link', { name: '变化前 PK' });
+  await firstAction.focus();
+  await page.keyboard.press('Tab');
+  const focusedStyle = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    return { text: el.textContent?.trim(), outlineWidth: cs.outlineWidth, outlineOffset: cs.outlineOffset };
+  });
+  expect(focusedStyle).toEqual({ text: '变化后 PK', outlineWidth: '3px', outlineOffset: '2px' });
+});
+
+test('combat breakpoints deep links, 75 entry params, duel expectedHits & browser back restore', async ({ page }) => {
+  // Deep links: Castle x crossed = 5/14, Castle x unchanged = 4/14, clear -> 9/14 -> 14/14
+  await openRoute(page, '/dashboard?tab=combat&age=3&effect=crossed', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  const bp = page.locator('#dash-combat-breakpoints');
+  await expect(bp.locator('.combat-count')).toContainText('5 / 14');
+  await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(5);
+
+  await openRoute(page, '/dashboard?tab=combat&age=3&effect=unchanged', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  await expect(bp.locator('.combat-count')).toContainText('4 / 14');
+  await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(4);
+
+  await bp.getByRole('button', { name: '全部 14', exact: true }).click();
+  await expect(bp.locator('.combat-count')).toContainText('9 / 14');
+  await bp.getByRole('radio', { name: '全部', exact: true }).click();
+  await expect(bp.locator('.combat-count')).toContainText('14 / 14');
+
+  // Verify all 75 links across 14 cards (28 PK + 14 5v5 + 14 budget + 14 sim + 5 evidence)
+  const linkSummary = await bp.locator('.combat-breakpoint-card').evaluateAll((cards) => {
+    let beforePk = 0, afterPk = 0, fiveV5 = 0, budget = 0, sim = 0, evidence = 0;
+    const evidenceHrefs: string[] = [];
+    for (const card of cards) {
+      const links = Array.from(card.querySelectorAll<HTMLAnchorElement>('.combat-bp-actions a')).map((a) => ({
+        text: (a.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        href: a.getAttribute('href') ?? '',
+      }));
+      for (const l of links) {
+        if (l.text === '变化前 PK' && l.href.startsWith('#/duel?') && l.href.includes('m=1')) beforePk++;
+        else if (l.text === '变化后 PK' && l.href.startsWith('#/duel?') && l.href.includes('m=1')) afterPk++;
+        else if (l.text === '5v5' && l.href.includes('m=n') && l.href.includes('na=5') && l.href.includes('nb=5')) fiveV5++;
+        else if (l.text === '资源 1000' && l.href.includes('m=r') && l.href.includes('bud=1000')) budget++;
+        else if (l.text === '属性模拟器' && l.href.includes('/unit/') && l.href.includes('tab=sim')) sim++;
+        else if (l.text === '加成证据' && l.href.startsWith('#/civ/')) {
+          evidence++;
+          evidenceHrefs.push(l.href);
+        }
+      }
+    }
+    return { beforePk, afterPk, fiveV5, budget, sim, evidence, total: beforePk + afterPk + fiveV5 + budget + sim + evidence, evidenceHrefs };
+  });
+  expect(linkSummary).toEqual({
+    beforePk: 14,
+    afterPk: 14,
+    fiveV5: 14,
+    budget: 14,
+    sim: 14,
+    evidence: 5,
+    total: 75,
+    evidenceHrefs: [
+      '#/civ/Persians/bonus/team',
+      '#/civ/Sicilians/bonus/2',
+      '#/civ/Sicilians/bonus/2',
+      '#/civ/Varangians/bonus/team',
+      '#/civ/Khitans/bonus/team',
+    ],
+  });
+
+  // Parthian Tactics before/after PK match expectedHits 17 / 28 & Back restores focus
+  const parthian = bp.locator('[data-breakpoint-id="persians-castle-parthian-ca"]');
+  for (const [label, expectedCell] of [['变化前 PK', '17 击'], ['变化后 PK', '28 击']] as const) {
+    const link = parthian.getByRole('link', { name: label });
+    await link.scrollIntoViewIfNeeded();
+    await link.click();
+    await expect(page.locator('table.duel-tab')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('table.duel-tab tbody tr', { hasText: '击杀所需次数' }).locator('td').nth(1)).toHaveText(expectedCell);
+    await page.goBack();
+    await expect(bp).toBeVisible({ timeout: 15_000 });
+    await expect(parthian.getByRole('link', { name: label })).toBeFocused();
+  }
+
+  // Filtered Persians card: verify all 6 handoff targets + Back restores filter, scroll position & focus
+  await openRoute(page, '/dashboard?tab=combat&age=3&effect=crossed', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  const persians = bp.locator('[data-breakpoint-id="persian-team-knight-crossbow"]');
+  for (const check of [
+    { label: '变化前 PK', ready: 'table.duel-tab', hits: '4 击' },
+    { label: '变化后 PK', ready: 'table.duel-tab', hits: '3 击' },
+    { label: '5v5', ready: '#duel', urlRe: /m=n&na=5&nb=5/ },
+    { label: '资源 1000', ready: '#duel', urlRe: /m=r&bud=1000/ },
+    { label: '属性模拟器', ready: 'main', urlRe: /#\/unit\/38\/Persians\/3\?tab=sim/ },
+    { label: '加成证据', ready: 'main', urlRe: /#\/civ\/Persians\/bonus\/team/ },
+  ]) {
+    const link = persians.getByRole('link', { name: check.label });
+    await link.scrollIntoViewIfNeeded();
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    await link.click();
+    await expect(page.locator(check.ready)).toBeVisible({ timeout: 15_000 });
+    if (check.hits) await expect(page.locator('table.duel-tab tbody tr', { hasText: '击杀所需次数' }).locator('td').nth(1)).toHaveText(check.hits);
+    if (check.urlRe) await expect(page).toHaveURL(check.urlRe);
+    await page.goBack();
+    await expect(bp.locator('.combat-count')).toContainText('5 / 14', { timeout: 15_000 });
+    await expect(persians.getByRole('link', { name: check.label })).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(Math.max(0, scrollBefore - 120));
+  }
+
+  // Verify remaining bonus evidence destinations (Sicilians, Varangians, Khitans) & Back restore
+  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  for (const [cardId, urlRe] of [
+    ['sicilians-bdr-camel-knight', /#\/civ\/Sicilians\/bonus\/2/],
+    ['varangians-team-knight-longsword', /#\/civ\/Varangians\/bonus\/team/],
+    ['khitans-team-firelancer-hca', /#\/civ\/Khitans\/bonus\/team/],
+  ] as const) {
+    const evLink = bp.locator(`[data-breakpoint-id="${cardId}"]`).getByRole('link', { name: '加成证据' });
+    await evLink.scrollIntoViewIfNeeded();
+    await evLink.click();
+    await expect(page).toHaveURL(urlRe);
+    await expect(page.locator('main')).toBeVisible({ timeout: 15_000 });
+    await page.goBack();
+    await expect(bp).toBeVisible({ timeout: 15_000 });
+    await expect(evLink).toBeFocused();
+  }
 });
