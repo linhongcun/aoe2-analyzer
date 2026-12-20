@@ -3,6 +3,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { useEntityCatalogController } from '../../../shared/hooks/useEntityCatalogController';
 import { useCatalogFilterFold } from '../../../shared/ui/CatalogShell';
 import { EntityCatalogPage } from '../../../shared/ui/EntityCatalogPage';
+import { prepareCatalogClearSearchFocus } from '../../../shared/utils/entityCatalogDom';
 import { buildCatalogStatusAndBox } from '../../../shared/utils/entityPreviewShared';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { buildTechCatalog, readTechCatalogQuery, writeTechCatalogQuery, type TechCatalogQuery } from '../logic/techCatalog';
@@ -72,10 +73,11 @@ export default function TechList() {
     ctrl.scheduleFocusGuard();
   }, [params, setParams, ctrl]);
   const reset = useCallback(() => {
+    const refocusSearch = prepareCatalogClearSearchFocus(ctrl.searchRef, { focusRingOutset: 5 });
     setSortNotice(false);
     setFiltersOpen(false);
     setParams(writeTechCatalogQuery({ q: '', type: '', age: '', building: '', release: '', sort: query.sort }), { replace: true });
-    window.requestAnimationFrame(() => ctrl.searchRef.current?.focus());
+    window.requestAnimationFrame(refocusSearch);
   }, [query.sort, setParams, ctrl.searchRef]);
 
   const closeFilters = useCallback(() => setFiltersOpen(false), []);
