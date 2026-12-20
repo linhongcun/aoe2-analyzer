@@ -104,6 +104,18 @@
   color: var(--color-text);
 }
 #duel .duel-outcome-secondary .duel-return-fire-pill .num { color: var(--color-accent); font-weight: 700; }
+#duel .duel-outcome-head.has-key-clash { margin-bottom: var(--space-5); padding: var(--space-5) var(--space-6); }
+#duel .duel-outcome-head.has-key-clash .duel-outcome-duration { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); }
+#duel .duel-outcome-head.has-key-clash .duel-duration-melee-desktop { white-space: nowrap; }
+#duel .duel-outcome-head.has-key-clash .duel-duration-melee-desktop .num { color: var(--color-text); }
+#duel .duel-key-clash {
+  margin: var(--space-2) 0 0; color: var(--color-text); font-size: var(--fs-body); font-weight: 600; line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#duel .duel-key-clash-prefix { color: var(--color-text-2); font-weight: 500; }
+#duel .duel-key-clash-stat { font-weight: 800; }
+#duel .duel-key-clash-stat.is-a { color: var(--color-accent); }
+#duel .duel-key-clash-stat.is-b { color: var(--color-link); }
 @media (min-width: 721px) {
   #duel .duel-duration-melee-mobile { display: none; }
 }
@@ -433,11 +445,19 @@
   #duel .duel-outcome-head.has-mobile-secondary .duel-outcome-secondary { display: flex; padding-left: 0; font-size: var(--fs-xs); line-height: 1.4; gap: 4px 8px; }
   #duel .duel-outcome-head.has-mobile-secondary .duel-secondary-melee-desktop { display: none; }
   #duel .duel-outcome-secondary .duel-return-fire-pill { padding: 2px 6px; }
+  #duel .duel-outcome-head.has-key-clash { margin-bottom: var(--space-2); padding: var(--space-2) 10px; }
+  #duel .duel-outcome-head.has-key-clash .duel-outcome-duration { display: block; }
+  #duel .duel-duration-melee-desktop { display: none; }
+  #duel .duel-key-clash { margin-top: var(--space-1); font-size: var(--fs-sm); line-height: 1.385; }
   #duel .mix-result > p[role='status'] { margin: 2px 0 4px; font-size: var(--fs-xs); line-height: 1.3; }
   #duel .duel-result-card { padding: 12px; }
   #duel .duel-loss-grid { grid-template-columns: minmax(0, 1fr); }
   #duel .opening-head-sep { display: none; }
   #duel .opening-head-metrics { display: block; }
+}
+@media (max-width: 374px) {
+  #duel .duel-outcome-head.has-key-clash { margin-bottom: var(--space-1); padding: var(--space-1) 10px; }
+  #duel .duel-outcome-head.has-key-clash .duel-outcome-mainline { row-gap: 2px; }
 }
 #duel .duel-hit-one.is-compact .duel-hit-label, #duel .duel-hit-one.is-compact .duel-hit-row-legend { font-size: var(--fs-sm); }
 #duel .duel-hit-one.is-compact .duel-hit-row-head { gap: 4px; }

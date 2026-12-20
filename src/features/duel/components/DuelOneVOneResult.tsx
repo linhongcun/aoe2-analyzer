@@ -1,5 +1,5 @@
 /** 单兵种 1v1 结果区。 */
-import { useCallback, useMemo, useState, type Ref, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useState, type Ref, type RefObject } from 'react';
 import { oneWay, unitIsNonAttackingCaster } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
 import type { SimContext } from '../../../domain/simulator';
@@ -8,7 +8,7 @@ import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import { effectiveOneMaxHp } from '../logic/dismountFormat';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { hasAnyKiteEnabled } from '../logic/duelKiteView';
-import { duelOutcomeTitle } from '../logic/duelOutcomeCopy';
+import { duelOutcomeTitle, keyClashSideLabels, resolveOneVOneKeyClash } from '../logic/duelOutcomeCopy';
 import { buildShareNote, shareDurationLabel, unmodeledEntries, vgSidesOf } from '../logic/duelResultHelpers';
 import type { Resolved } from '../logic/duelSide';
 import { summarizeOneVOne } from '../logic/duelSummary';
@@ -30,6 +30,8 @@ import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
 import { DuelMechNotes } from './IgnoreArmorNotes';
 import { DisengagedNotice, KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
 
+const NARROW_KEY_CLASH_QUERY = '(max-width: 720px)';
+
 export function OneVOne({
   ctx, A, B, outcome, envView, showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch, resultElRef, headingRef, onBackToConfig,
 }: {
@@ -43,6 +45,32 @@ export function OneVOne({
   const ba = useMemo(() => (fallback ? fallback.ba : oneWay(B.F, A.F)), [fallback, B.F, A.F]);
   const unitById = useMemo(() => ({ [A.u.id]: A.u, [B.u.id]: B.u }), [A.u, B.u]);
   const { onSeekReady, seekTime } = useReplaySeek();
+  const [isNarrowKeyClash, setIsNarrowKeyClash] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_KEY_CLASH_QUERY).matches : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(NARROW_KEY_CLASH_QUERY);
+    const sync = () => setIsNarrowKeyClash(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  const keyClash = useMemo(
+    () =>
+      resolveOneVOneKeyClash({
+        mode: '1',
+        engineKind: outcome.engineKind,
+        summary: sim?.summary,
+        replay: sim?.replay,
+        aRow: sim?.rowInputs?.a.length === 1 ? sim.rowInputs.a[0] : undefined,
+        bRow: sim?.rowInputs?.b.length === 1 ? sim.rowInputs.b[0] : undefined,
+        activeSim2dMechs: sim?.activeSim2dMechs,
+        aName: A.u.zh,
+        bName: B.u.zh,
+      }),
+    [outcome.engineKind, sim, A.u.zh, B.u.zh],
+  );
   const [resultNode, setResultNode] = useState<HTMLDivElement | null>(null);
   const setResultRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -115,6 +143,20 @@ export function OneVOne({
   const aAlive = s ? s.a.total.alive : r!.mode === 'contact' ? (r!.aHp > 0 ? 1 : 0) : r!.outcome === 'win' ? (r!.winner === 'a' ? 1 : 0) : r!.outcome === 'draw' ? 0 : 1;
   const bAlive = s ? s.b.total.alive : r!.mode === 'contact' ? (r!.bHp > 0 ? 1 : 0) : r!.outcome === 'win' ? (r!.winner === 'b' ? 1 : 0) : r!.outcome === 'draw' ? 0 : 1;
   const noUnit = aNoAttack ? A.u : B.u, foeUnit = aNoAttack ? B.u : A.u;
+  const hasOnlyMeleeSecondary = Boolean(s && s.keyTimes.meleeContactAt !== null && s.keyTimes.firstFireAt === null && !(hasOpening && opening));
+  const keyClashNote = keyClash ? (() => {
+    const { winnerLabel, loserLabel } = keyClashSideLabels(keyClash, isNarrowKeyClash);
+    return (
+      <p className="duel-key-clash" data-t="duel-key-clash">
+        <span className="duel-key-clash-prefix">终局 · </span>
+        <span>{winnerLabel}</span>
+        <span className={`duel-key-clash-stat is-${keyClash.winner} num nw`}>第 {keyClash.winnerHits} 击</span>
+        <span>取胜，{loserLabel}命中 </span>
+        <span className={`duel-key-clash-stat is-${keyClash.loser} num nw`}>{keyClash.loserHits} 次</span>
+        <span>。</span>
+      </p>
+    );
+  })() : undefined;
 
   return (
     <div id="duel-res" className="posbox" ref={setResultRef}>
@@ -128,6 +170,11 @@ export function OneVOne({
               {hasOpening && s.keyTimes.meleeContactAt !== null && <span className="duel-duration-melee-mobile"> · <span className="num nw">{formatGameSeconds(s.keyTimes.meleeContactAt)} 秒</span>近战接敌</span>}
             </>
           }
+          inlineDurationExtra={
+            keyClashNote && hasOnlyMeleeSecondary && s.keyTimes.meleeContactAt !== null ? (
+              <span className="duel-duration-melee-desktop">近战接敌 <span className="num nw">{formatGameSeconds(s.keyTimes.meleeContactAt)} 秒</span></span>
+            ) : undefined
+          }
           primaryMetric={
             s.status === 'win' && winnerTotals ? (
               <FinalMetric kind="one" {...winnerTotals} />
@@ -138,15 +185,18 @@ export function OneVOne({
               </>
             )
           }
+          keyClashNote={keyClashNote}
           secondaryMetrics={
-            <>
-              {s.keyTimes.firstFireAt !== null && <span>首次开火 <span className="num nw">{formatGameSeconds(s.keyTimes.firstFireAt)} 秒</span></span>}
-              {hasOpening && opening && <span data-t="duel-opening">{opening.side.toUpperCase()} 方先发 <span className="num nw">{opening.volleys} 轮</span></span>}
-              {hasOpening && opening?.endReason === 'return-fire' && s.keyTimes.returnFireAt !== null && s.keyTimes.returnFireSide !== null && (
-                <span className="duel-return-fire-pill" data-t="duel-return-fire">{s.keyTimes.returnFireSide.toUpperCase()} 方于 <span className="num nw">{formatGameSeconds(s.keyTimes.returnFireAt)} 秒</span>远程还击</span>
-              )}
-              {s.keyTimes.meleeContactAt !== null && <span className="duel-secondary-melee-desktop">近战接敌 <span className="num nw">{formatGameSeconds(s.keyTimes.meleeContactAt)} 秒</span></span>}
-            </>
+            keyClashNote && hasOnlyMeleeSecondary ? undefined : (
+              <>
+                {s.keyTimes.firstFireAt !== null && <span>首次开火 <span className="num nw">{formatGameSeconds(s.keyTimes.firstFireAt)} 秒</span></span>}
+                {hasOpening && opening && <span data-t="duel-opening">{opening.side.toUpperCase()} 方先发 <span className="num nw">{opening.volleys} 轮</span></span>}
+                {hasOpening && opening?.endReason === 'return-fire' && s.keyTimes.returnFireAt !== null && s.keyTimes.returnFireSide !== null && (
+                  <span className="duel-return-fire-pill" data-t="duel-return-fire">{s.keyTimes.returnFireSide.toUpperCase()} 方于 <span className="num nw">{formatGameSeconds(s.keyTimes.returnFireAt)} 秒</span>远程还击</span>
+                )}
+                {s.keyTimes.meleeContactAt !== null && <span className="duel-secondary-melee-desktop">近战接敌 <span className="num nw">{formatGameSeconds(s.keyTimes.meleeContactAt)} 秒</span></span>}
+              </>
+            )
           }
         />
       ) : (

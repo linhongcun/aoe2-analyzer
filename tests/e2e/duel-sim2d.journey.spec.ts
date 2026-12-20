@@ -438,3 +438,89 @@ test('新局计算中没有旧结论，纯建筑侧失败无伪战果并可原�
     await expect(tab.locator('.br-range')).toHaveValue('0');
   });
 });
+
+test('1v1 关键交手短句：回放全态稳定、乱序旧响应屏蔽与报错重试恢复', async ({ page, context }) => {
+  const main = '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1';
+  const clash = page.locator('[data-t="duel-key-clash"]');
+  await openRoute(page, main, '.br-range', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(clash).toHaveText('终局 · 游侠第 4 击取胜，长戟兵命中 3 次。');
+  const range = page.locator('.br-range');
+  const play = page.locator('.br-btn-pri');
+  const time = page.locator('[data-t="replay-time"]');
+
+  // 先验时间线点击回看与接敌读数，再定位停稳后跑实播/拖动零抖动探针
+  await page.locator('[data-t="duel-hit-point-ab-a-0"]').click();
+  await expect(page.locator('[data-t="replay-live-hp-a"]')).toHaveText('155');
+  await expect(page.locator('[data-t="replay-live-hp-b"]')).toHaveText('45');
+  await expect(clash).toHaveText('终局 · 游侠第 4 击取胜，长戟兵命中 3 次。');
+  await range.press('Home');
+  await expect(page.locator('[data-t="replay-live-hp-a"]')).toHaveText('192');
+  await expect(page.locator('[data-t="replay-live-hp-b"]')).toHaveText('60');
+
+  await startProbe(page);
+  await range.press('End');
+  await expect(page.locator('[data-t="replay-live-hp-a"]')).toHaveText('81');
+  await expect(page.locator('[data-t="replay-live-hp-b"]')).toHaveText('0');
+  await range.press('Home');
+  await expect(page.locator('[data-t="replay-live-hp-a"]')).toHaveText('192');
+  await expect(page.locator('[data-t="replay-live-hp-b"]')).toHaveText('60');
+  await page.locator('[data-speed="5"]').click();
+  await play.click();
+  await expect(time).toHaveText('6.2 秒');
+  await expect(play).toHaveText('播放');
+  await page.locator('.br-actions button').last().click();
+  await expect(play).toHaveText('暂停');
+  await page.waitForFunction(() => Number(document.querySelector<HTMLInputElement>('.br-range')!.value) > 0.5);
+  await play.click();
+  const box = (await range.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(clash).toHaveText('终局 · 游侠第 4 击取胜，长戟兵命中 3 次。');
+  const stats = await page.evaluate(() => (window as unknown as FrameProbe).stopProbe());
+  expect(stats.changed).toBe(false);
+  for (const [i, limit] of [1, 1, 1, 0.5, 0.01, 0.01].entries()) expect(stats.spans[i], JSON.stringify(stats)).toBeLessThanOrEqual(limit);
+
+  // 乱序/迟到响应不覆盖新配置短句
+  await page.evaluate(() => {
+    const win = window as unknown as { __delayNext?: boolean; __releaseDelayed?: () => void };
+    win.__delayNext = false;
+    const orig = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, options) {
+      if (message?.type === 'run' && win.__delayNext) {
+        win.__delayNext = false;
+        const send = () => orig.call(this, message, options);
+        new Promise<void>((resolve) => {
+          win.__releaseDelayed = resolve;
+        }).then(send);
+        return;
+      }
+      return orig.call(this, message, options);
+    };
+  });
+  await page.evaluate(() => { (window as unknown as { __delayNext: boolean }).__delayNext = true; });
+  await page.getByRole('button', { name: '互换 A、B 双方', exact: true }).click();
+  await expect(clash).toHaveCount(0);
+  // 立即切换 B 无科技（当前 B 为法兰克游侠），触发新请求 #3（先返回）
+  await page.getByRole('radio', { name: '无科技' }).nth(1).click();
+  await expect(page.locator('[data-t="duel-outcome-head"]')).toContainText('9.5 游戏秒');
+  await expect(clash).toHaveText('终局 · 长戟兵第 5 击取胜，游侠命中 5 次。');
+  await expect(clash.locator('.is-a')).toHaveText('第 5 击');
+  // 释放迟到的请求 #2，当前短句不得被覆盖
+  await page.evaluate(() => { (window as unknown as { __releaseDelayed?: () => void }).__releaseDelayed?.(); });
+  await page.waitForTimeout(200);
+  await expect(clash).toHaveText('终局 · 长戟兵第 5 击取胜，游侠命中 5 次。');
+  await expect(clash.locator('.is-a')).toHaveText('第 5 击');
+
+  // Worker 报错降级无句，原位重试恢复唯一一条
+  await withWatchedTab(context, async (tab) => {
+    await installFailFirstWorker(tab);
+    await openRoute(tab, main, '#duel-res', { viewport: { width: 1280, height: 900 } });
+    await expect(tab.locator('[data-t="duel-key-clash"]')).toHaveCount(0);
+    await expect(tab.locator('.duel-outcome-head')).not.toHaveClass(/has-key-clash/);
+    await tab.locator('[data-t="replay-worker-retry"]').click();
+    await expect(tab.locator('[data-t="duel-key-clash"]')).toHaveCount(1);
+    await expect(tab.locator('[data-t="duel-key-clash"]')).toHaveText('终局 · 游侠第 4 击取胜，长戟兵命中 3 次。');
+  });
+});
