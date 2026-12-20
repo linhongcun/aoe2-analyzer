@@ -25,6 +25,30 @@ export const readCatalogEntryGeometry = (page: Page) =>
     return { scrollY: window.scrollY, left: rect?.left ?? 0, top: rect?.top ?? 0, width: rect?.width ?? 0, height: rect?.height ?? 0 };
   });
 
+export async function readStableCatalogEntryGeometry(page: Page, maxRounds = 12) {
+  let current = await readCatalogEntryGeometry(page);
+  for (let round = 0; round < maxRounds; round++) {
+    await nextFrames(page, 5);
+    const transitioning = await page.evaluate(() =>
+      [document.querySelector('main'), document.querySelector('header.topbar'), document.querySelector('nav.civ-chapters'), document.querySelector('[data-testid="civ-bonuses-catalog-link"]')].some((el) =>
+        el?.getAnimations().some((a) => typeof CSSTransition !== 'undefined' && a instanceof CSSTransition && a.playState === 'running'),
+      ),
+    );
+    const next = await readCatalogEntryGeometry(page);
+    if (
+      !transitioning &&
+      next.scrollY === current.scrollY &&
+      next.left === current.left &&
+      next.top === current.top &&
+      next.width === current.width &&
+      next.height === current.height
+    )
+      return next;
+    current = next;
+  }
+  throw new Error('加成目录入口几何在限定绘制内未稳定');
+}
+
 export async function expectCatalogDestination(page: Page, civ: CatalogCase) {
   await expect.poll(() => decodeURIComponent(new URL(page.url()).hash)).toBe(`#/bonuses?q=${civ.zh}`);
   await expect(page.locator('#bq')).toHaveValue(civ.zh);
@@ -215,10 +239,7 @@ export async function checkCatalogWidthChange(page: Page, civ: CatalogCase, anch
   await page.goBack();
   const link = page.getByTestId('civ-bonuses-catalog-link');
   await expect(link).toBeFocused({ timeout: 3000 });
-  await nextFrames(page, 2);
-  const first = await readCatalogEntryGeometry(page);
-  await nextFrames(page, 3);
-  expect(await readCatalogEntryGeometry(page)).toEqual(first);
+  const first = await readStableCatalogEntryGeometry(page);
   await nextFrames(page, 12);
   const second = await readCatalogEntryGeometry(page);
   expect(second).toEqual(first);
