@@ -4,8 +4,9 @@ import { installScrollBehaviorRecorder, readScrollBehaviorCalls } from './helper
 import {
   centerTimeline,
   clearHitEvents,
-  expectCrossTargetFuzzyTouch,
   expectFuzzyTouch,
+  expectInertOutsideFocus,
+  expectOutsideTouchOutcome,
   hitA05,
   hitA24,
   hitB28,
@@ -43,7 +44,7 @@ async function timelineFrame(page: Page) {
       selected: text('duel-hit-selected'),
       outcome: text('duel-outcome-head'),
       scroll: scrollY,
-      focus: document.activeElement?.getAttribute('data-t'),
+      focus: document.activeElement?.getAttribute('data-t') ?? document.activeElement?.tagName ?? '',
     };
   });
 }
@@ -212,9 +213,11 @@ for (const width of [1280, 390, 360]) {
           };
           const expectInertCrossDrag = async (offset: number, phase: string) => {
             const result = await sampleCrossDrag(offset);
-            expect(result.after, `${phase} B2.8底边外${offset}上拖12`).toEqual(result.before);
-            expectCrossTargetFuzzyTouch(result.events, result.start, result.rect, hitB28);
-            records.push({ phase, offset, start: result.start, before: result.before, after: result.after, events: result.events });
+            const outcome = expectOutsideTouchOutcome(result.events, result.start, result.rect, hitB28);
+            const label = `${phase} B2.8底边外${offset}上拖12`;
+            expect({ ...result.after, focus: undefined }, label).toEqual({ ...result.before, focus: undefined });
+            expectInertOutsideFocus(outcome, result.events, result.before.focus, result.after.focus, label);
+            records.push({ phase, offset, outcome, start: result.start, before: result.before, after: result.after, events: result.events });
             return result;
           };
 
@@ -270,12 +273,13 @@ for (const width of [1280, 390, 360]) {
           const playingCrosses = [];
           for (const offset of [16, 10]) {
             const cross = await sampleCrossDrag(offset);
+            const outcome = expectOutsideTouchOutcome(cross.events, cross.start, cross.rect, hitB28);
             expect(cross.after.play).toBe('暂停');
             expect(cross.after.time).not.toBe('2.8 秒');
-            expect([cross.after.selected, cross.after.focus, cross.after.scroll]).toEqual([cross.before.selected, cross.before.focus, cross.before.scroll]);
-            expectCrossTargetFuzzyTouch(cross.events, cross.start, cross.rect, hitB28);
+            expect([cross.after.selected, cross.after.scroll]).toEqual([cross.before.selected, cross.before.scroll]);
+            expectInertOutsideFocus(outcome, cross.events, cross.before.focus, cross.after.focus, `playing-cross ${offset}`);
             playingCrosses.push(cross);
-            records.push({ phase: 'playing-cross', offset, start: cross.start, before: cross.before, after: cross.after, events: cross.events });
+            records.push({ phase: 'playing-cross', offset, outcome, start: cross.start, before: cross.before, after: cross.after, events: cross.events });
           }
           await expect.poll(async () => (await timelineFrame(page)).progress, { timeout: 1_000 }).toBeGreaterThan(playingCrosses[0]!.before.progress);
 
@@ -469,10 +473,11 @@ test('touch outside elephant range buttons and precise list items stays inert', 
       await touchDragUp(page, rangeDragStart.x, rangeDragStart.y, 12);
       await waitTouchScrollSettled(page);
       const afterRangeDrag = await state();
-      expect(afterRangeDrag).toEqual(before);
       const rangeDragEvents = await readHitEvents(page);
-      expectCrossTargetFuzzyTouch(rangeDragEvents, rangeDragStart, rangeRect, rangeId);
-      records.push({ control: 'range-cross-drag', start: rangeDragStart, before, after: afterRangeDrag, events: rangeDragEvents });
+      const rangeDragOutcome = expectOutsideTouchOutcome(rangeDragEvents, rangeDragStart, rangeRect, rangeId);
+      expect({ ...afterRangeDrag, focus: undefined }, 'range-cross-drag').toEqual({ ...before, focus: undefined });
+      expectInertOutsideFocus(rangeDragOutcome, rangeDragEvents, before.focus, afterRangeDrag.focus, 'range-cross-drag');
+      records.push({ control: 'range-cross-drag', outcome: rangeDragOutcome, start: rangeDragStart, before, after: afterRangeDrag, events: rangeDragEvents });
 
       await page.touchscreen.tap(rangeRect.centerX, rangeRect.centerY);
       await expect(details).toHaveJSProperty('open', true);
@@ -503,10 +508,11 @@ test('touch outside elephant range buttons and precise list items stays inert', 
         await touchDragVertical(page, gapStart.x, gapStart.y, 12);
         await waitTouchScrollSettled(page);
         const afterGapDrag = await state();
-        expect(afterGapDrag).toEqual(before);
         const gapEvents = await readHitEvents(page);
-        expectCrossTargetFuzzyTouch(gapEvents, gapStart, secondRect, 'duel-hit-list-b-0');
-        records.push({ control: 'precise-gap-cross-drag', offset, start: gapStart, before, after: afterGapDrag, events: gapEvents });
+        const gapOutcome = expectOutsideTouchOutcome(gapEvents, gapStart, secondRect, 'duel-hit-list-b-0');
+        expect({ ...afterGapDrag, focus: undefined }, `precise-gap-cross-drag ${offset}`).toEqual({ ...before, focus: undefined });
+        expectInertOutsideFocus(gapOutcome, gapEvents, before.focus, afterGapDrag.focus, `precise-gap-cross-drag ${offset}`);
+        records.push({ control: 'precise-gap-cross-drag', offset, outcome: gapOutcome, start: gapStart, before, after: afterGapDrag, events: gapEvents });
       }
       await clearHitEvents(page);
       await page.mouse.click(itemStart.x, itemStart.y);
