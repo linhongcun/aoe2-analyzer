@@ -6,18 +6,33 @@
 import civs from '../../data/game/civs.json' with { type: 'json' };
 import techs from '../../data/game/techs.json' with { type: 'json' };
 import {
+  applyTheme,
   expect,
   expectAxeClean,
   expectNoHorizontalOverflow,
+  expectNoWrappedNums,
   expectResponsiveClean,
   openRoute,
   pickCiv,
   test,
+  type Page,
 } from './helpers/journey';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const total = techs.length;
 const uniqueCount = techs.filter((t) => t.type === 'UniqueTech').length;
+
+async function nextFrames(page: Page, count = 2): Promise<void> {
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        let left = n;
+        const step = () => (--left <= 0 ? resolve() : requestAnimationFrame(step));
+        requestAnimationFrame(step);
+      }),
+    count,
+  );
+}
 
 test('techs catalog: total, unique filter, pinyin search, preview & homonym disambiguation', async ({ page }) => {
   await openRoute(page, '/techs', '#tgrid .tech-row', { viewport: { width: 1280, height: 900 } });
@@ -88,4 +103,329 @@ test('tech detail hero, effects, civ affects filter, static route, cost/pop chan
   await expectResponsiveClean(page, { scope: '#tech', widths: [360, 1280], themes: ['light', 'dark'], label: 'tech-detail' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#tech', tags: AXE_TAGS, label: 'tech-detail axe' });
+});
+
+test('fletching multi-rule alignment, responsive order, conditions, data attrs & bilingual jump', async ({ page }) => {
+  await openRoute(page, '/tech/199', '#tech-research [data-t="effect-rule-list"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="effect-scope-note"]')).toHaveText('全目录按规则计组，同一对象可重复出现。下方名单随文明和筛选变化。');
+  await expect(page.locator('[data-t="effect-coverage-note"]')).toContainText('8 条效果规则');
+
+  const expectedRules = [
+    { rule: 'unit-0', kind: 'base', req: '', obj: '弓兵、船只', count: '27 组', gain: '攻击 +1、视野 +1、射程 +1', cond: null },
+    { rule: 'unit-1', kind: 'base', req: '', obj: '步兵', count: '1 组', gain: '视野 +1', cond: null },
+    { rule: 'building-0', kind: 'base', req: '', obj: '建筑', count: '7 组', gain: '攻击 +1、视野 +1、射程 +1', cond: null },
+    { rule: 'building-1', kind: 'base', req: '', obj: '建筑 · 船坞、巨港', count: '2 组', gain: '攻击 +1', cond: null },
+    { rule: 'building-2', kind: 'base', req: '', obj: '建筑 · 城镇中心', count: '1 组', gain: '攻击 +1、视野 +1', cond: null },
+    { rule: 'combo-23', kind: 'combo', req: 'Fletching|Thalassocracy', obj: '建筑 · 船坞', count: '1 组', gain: '视野 +1、射程 +1', cond: '需组合 箭羽、海上霸主' },
+    { rule: 'combo-24', kind: 'combo', req: 'Fletching|Thalassocracy', obj: '建筑 · 巨港', count: '1 组', gain: '攻击 +1、视野 +1、射程 +1', cond: '需组合 箭羽、海上霸主' },
+    { rule: 'combo-31', kind: 'combo', req: 'Fletching', obj: '建筑 · 强化教堂', count: '1 组', gain: '攻击 +1、射程 +2', cond: null },
+  ];
+
+  const items = page.locator('#tech-research .td-rule-item');
+  await expect(items).toHaveCount(8);
+  await expect(page.locator('#tech-research [data-t="effect-req"]')).toHaveCount(2);
+
+  for (let i = 0; i < expectedRules.length; i++) {
+    const exp = expectedRules[i]!;
+    const item = items.nth(i);
+    const summary = item.locator('[data-t="effect-summary"]');
+    await expect(summary).toHaveAttribute('data-rule', exp.rule);
+    await expect(summary).toHaveAttribute('data-kind', exp.kind);
+    await expect(summary).toHaveAttribute('data-req', exp.req);
+    await expect(item.locator('.td-rule-obj')).toContainText(exp.obj);
+    await expect(item.locator('.td-rule-count')).toContainText(exp.count);
+    await expect(summary).toHaveText(exp.gain);
+    if (exp.cond) {
+      await expect(item.locator('[data-t="effect-req"]')).toHaveText(exp.cond);
+    } else {
+      await expect(item.locator('[data-t="effect-req"]')).toHaveCount(0);
+    }
+  }
+
+  // Wide alignment check across 1280, 960, 961 in both light and dark themes
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    for (const width of [1280, 960, 961]) {
+      await page.setViewportSize({ width, height: 900 });
+      await nextFrames(page, 2);
+      await expectNoHorizontalOverflow(page, `fletch ${theme}@${width}`);
+      await expectNoWrappedNums(page, '#tech-research', `fletch nums ${theme}@${width}`);
+      const colHead = page.locator('#tech-research .td-rule-col-head');
+      await expect(colHead).toBeVisible();
+      const metrics = await page.evaluate(() => {
+        const heads = [...document.querySelectorAll('#tech-research .td-rule-col-head > span')].map((el) => el.getBoundingClientRect().left);
+        const rows = [...document.querySelectorAll('#tech-research .td-rule-item')].map((row) => ({
+          obj: row.querySelector('.td-rule-obj')!.getBoundingClientRect().left,
+          cnt: row.querySelector('.td-rule-count')!.getBoundingClientRect().left,
+          eff: row.querySelector('[data-t="effect-summary"]')!.getBoundingClientRect().left,
+        }));
+        return { heads, rows };
+      });
+      for (const row of metrics.rows) {
+        expect(Math.abs(row.obj - metrics.heads[0]!), `${theme}@${width} obj`).toBeLessThanOrEqual(1);
+        expect(Math.abs(row.cnt - metrics.heads[1]!), `${theme}@${width} cnt`).toBeLessThanOrEqual(1);
+        expect(Math.abs(row.eff - metrics.heads[2]!), `${theme}@${width} eff`).toBeLessThanOrEqual(1);
+      }
+    }
+
+    // Narrow layout checks at 390×844 and 360×844
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      await nextFrames(page, 2);
+      await expectNoHorizontalOverflow(page, `fletch ${theme}@${width}`);
+      await expectNoWrappedNums(page, '#tech-research', `fletch nums ${theme}@${width}`);
+      await expect(page.locator('#tech-research .td-rule-col-head')).toBeHidden();
+      await expect(page.locator('[data-t="effect-scope-note"]')).toBeVisible();
+
+      const narrowCheck = await page.evaluate(() => {
+        const sectionRect = document.querySelector('#tech-research')!.getBoundingClientRect();
+        const rows = [...document.querySelectorAll('#tech-research .td-rule-item')].map((row) => {
+          const obj = row.querySelector('.td-rule-obj')!.getBoundingClientRect();
+          const cnt = row.querySelector('.td-rule-count')!.getBoundingClientRect();
+          const eff = row.querySelector('[data-t="effect-summary"]')!.getBoundingClientRect();
+          const reqEl = row.querySelector('[data-t="effect-req"]');
+          const req = reqEl ? reqEl.getBoundingClientRect() : null;
+          const badge = reqEl?.querySelector('.td-rule-req-badge')?.getBoundingClientRect() ?? null;
+          const firstName = reqEl?.querySelector('.td-rule-req-name')?.getBoundingClientRect() ?? null;
+          const phrases = [...row.querySelectorAll('.td-effect-phrase')].map((p) => {
+            const range = document.createRange();
+            range.selectNodeContents(p);
+            const tops = [...range.getClientRects()]
+              .filter((rect) => rect.width > 0 && rect.height > 0)
+              .map((rect) => Math.round(rect.top));
+            return new Set(tops).size;
+          });
+          return {
+            objTop: obj.top,
+            cntTop: cnt.top,
+            effTop: eff.top,
+            reqTop: req?.top ?? null,
+            badgeMid: badge ? badge.top + badge.height / 2 : null,
+            firstNameMid: firstName ? firstName.top + firstName.height / 2 : null,
+            overflowsRight: eff.right > sectionRect.right + 1 || (req ? req.right > sectionRect.right + 1 : false),
+            phrases,
+          };
+        });
+        return rows;
+      });
+      for (const r of narrowCheck) {
+        expect(r.effTop, `${theme}@${width} eff below obj`).toBeGreaterThan(r.objTop);
+        expect(r.effTop, `${theme}@${width} eff below cnt`).toBeGreaterThan(r.cntTop);
+        if (r.reqTop !== null) {
+          expect(r.reqTop, `${theme}@${width} req below eff`).toBeGreaterThan(r.effTop);
+          expect(Math.abs((r.badgeMid ?? 0) - (r.firstNameMid ?? 0)), `${theme}@${width} badge aligned with first tech`).toBeLessThanOrEqual(4);
+        }
+        expect(r.overflowsRight, `${theme}@${width} no right overflow`).toBe(false);
+        expect(r.phrases.every((lines) => lines === 1), `${theme}@${width} effect phrases unbroken`).toBe(true);
+      }
+    }
+  }
+
+  // Bilingual notes jump & focus + aria order check
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await applyTheme(page, 'light');
+  const firstItemText = await page.locator('#tech-research .td-rule-item').nth(5).innerText();
+  expect(firstItemText.indexOf('建筑 · 船坞')).toBeLessThan(firstItemText.indexOf('1 组'));
+  expect(firstItemText.indexOf('1 组')).toBeLessThan(firstItemText.indexOf('视野 +1'));
+  expect(firstItemText.indexOf('视野 +1')).toBeLessThan(firstItemText.indexOf('需组合'));
+  await expectAxeClean(page, { include: '#tech-research', tags: AXE_TAGS, label: 'fletching light axe' });
+  await applyTheme(page, 'dark');
+  await expectAxeClean(page, { include: '#tech-research', tags: AXE_TAGS, label: 'fletching dark axe' });
+  await applyTheme(page, 'light');
+  await page.getByRole('button', { name: '查看游戏说明', exact: true }).click();
+  await expect(page.locator('#tech-notes h2')).toBeFocused();
+  await expect(page.locator('#tech-notes [lang="en"]')).toBeVisible();
+});
+
+test('fletching scope counts, dock disambiguation, malay harbor sim, civ switch cleanup & error recovery', async ({ page }) => {
+  await openRoute(page, '/tech/199', '#affects [data-t="affects-count"]', { viewport: { width: 1280, height: 900 } });
+  const count = page.locator('[data-t="affects-count"]');
+  const searchInput = page.locator('.td-aff-search-input');
+  const ruleItems = page.locator('#tech-research .td-rule-item');
+
+  // Unspecified civ: 41/41 (folded to 8, expandable to 41) -> building 13/41 -> Dock 2/41
+  await expect(count).toContainText('全部文明 · 命中 41 / 41 组');
+  await expect(page.locator('#affects .td-aff-row-block')).toHaveCount(8);
+  await page.getByRole('button', { name: '展开全部', exact: true }).click();
+  await expect(page.locator('#affects .td-aff-row-block')).toHaveCount(41);
+
+  await page.locator('#affects button[data-group="building"]').click();
+  await expect(count).toContainText('全部文明 · 命中 13 / 41 组');
+  await expect(ruleItems).toHaveCount(8);
+
+  await searchInput.fill('船坞');
+  await searchInput.press('Enter');
+  await expect(count).toContainText('全部文明 · 命中 2 / 41 组');
+
+  const dockBaseRow = page.locator('[data-row-key="building-1:b:45"]');
+  const dockComboRow = page.locator('[data-row-key="combo-23:b:45"]');
+  await dockBaseRow.locator('[data-t="row-sim-btn"]').click();
+  await expect(dockBaseRow).toHaveClass(/is-selected/);
+  await expect(dockComboRow).not.toHaveClass(/is-selected/);
+  await expect(dockBaseRow.locator('[data-t="inline-sim-panel"]')).toContainText('文明');
+
+  await dockComboRow.locator('[data-t="row-sim-btn"]').click();
+  await expect(dockComboRow).toHaveClass(/is-selected/);
+  await expect(dockBaseRow).not.toHaveClass(/is-selected/);
+
+  // Malay: 14/14 -> building 10/14 -> Dock 2/14
+  await page.locator('.td-aff-clear-input').click();
+  await expect(searchInput).toBeFocused();
+  await page.locator('#affects button[data-group="building"]').click(); // back to all
+  await pickCiv(page, '#affciv', 'Malay');
+  await expect(count).toContainText('马来 · 命中 14 / 14 组');
+  await expect(ruleItems).toHaveCount(8);
+
+  await page.locator('#affects button[data-group="building"]').click();
+  await expect(count).toContainText('马来 · 命中 10 / 14 组');
+
+  await searchInput.fill('船坞');
+  await searchInput.press('Enter');
+  await expect(count).toContainText('马来 · 命中 2 / 14 组');
+  await dockBaseRow.locator('[data-t="row-sim-btn"]').click();
+  await expect(dockBaseRow.locator('[data-t="inline-sim-panel"]')).toContainText('3');
+  await expect(dockBaseRow.locator('[data-t="inline-sim-panel"]')).toContainText('4');
+  await dockComboRow.locator('[data-t="row-sim-btn"]').click();
+  await expect(dockComboRow.locator('[data-t="inline-sim-panel"]')).toContainText('海上霸主');
+
+  // Clear search only -> building 10/14, inspect Malay Harbor base (3 -> 5) & combo
+  await page.locator('.td-aff-clear-input').click();
+  await expect(searchInput).toBeFocused();
+  await expect(count).toContainText('马来 · 命中 10 / 14 组');
+  await expect(ruleItems.nth(3).locator('[data-t="effect-summary"]')).toHaveText('攻击 +1');
+  const harborBaseRow = page.locator('[data-row-key="building-1:b:1189"]');
+  const harborComboRow = page.locator('[data-row-key="combo-24:b:1189"]');
+  await harborBaseRow.locator('[data-t="row-sim-btn"]').click();
+  await expect(harborBaseRow.locator('[data-t="inline-sim-panel"]')).toContainText('3');
+  await expect(harborBaseRow.locator('[data-t="inline-sim-panel"]')).toContainText('5');
+  await harborComboRow.locator('[data-t="row-sim-btn"]').click();
+  await expect(harborComboRow.locator('[data-t="inline-sim-panel"]')).toContainText('海上霸主');
+
+  // Reselect base Harbor, switch to Britons -> notice + cleared + 7/12
+  await harborBaseRow.locator('[data-t="row-sim-btn"]').click();
+  await expect(harborBaseRow).toHaveClass(/is-selected/);
+  await pickCiv(page, '#affciv', 'Britons');
+  await expect(page.locator('[data-t="target-excluded-notice"]')).toContainText('巨港已不在当前名单，已清除选择。');
+  await expect(page.locator('[data-t="inline-sim-panel"]')).toHaveCount(0);
+  await expect(count).toContainText('不列颠 · 命中 7 / 12 组');
+  await expect(ruleItems).toHaveCount(8);
+
+  await searchInput.fill('船坞');
+  await searchInput.press('Enter');
+  await expect(count).toContainText('不列颠 · 命中 2 / 12 组');
+  await page.locator('.td-aff-clear-input').click();
+  await page.locator('#affects button[data-group="building"]').click();
+  await expect(count).toContainText('不列颠 · 命中 12 / 12 组');
+
+  // Re-apply building & clear civ -> 13/41, focus returns to civ picker
+  await page.locator('#affects button[data-group="building"]').click();
+  await expect(count).toContainText('不列颠 · 命中 7 / 12 组');
+  await page.locator('#tech-conditions .td-clear-mini').click();
+  await expect(count).toContainText('全部文明 · 命中 13 / 41 组');
+  await expect(page.locator('#tech-conditions #affciv')).toBeFocused();
+  await expect(page.locator('[data-t="inline-sim-panel"]')).toHaveCount(0);
+
+  // Filter empty -> clear object filters -> 41/41 & focus search input
+  await searchInput.fill('不存在的测试对象');
+  await searchInput.press('Enter');
+  await expect(page.locator('[data-t="affects-filter-empty"]')).toBeVisible();
+  await page.getByRole('button', { name: '清空对象筛选', exact: true }).click();
+  await expect(count).toContainText('全部文明 · 命中 41 / 41 组');
+  await expect(searchInput).toBeFocused();
+
+  // Bad civ query param recovery
+  await openRoute(page, '/tech/199?civ=UnknownCiv', '[data-t="tech-query-errors"]');
+  await page.locator('[data-t="remove-param-btn"]').first().click();
+  await expect(page.locator('[data-t="tech-query-errors"]')).toHaveCount(0);
+  await expect(count).toContainText('全部文明 · 命中 41 / 41 组');
+});
+
+test('fletching delayed trees loading recovers Malay scope count', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  let releaseTrees: (() => void) | null = null;
+  let resolveIntercepted!: () => void;
+  const treesIntercepted = new Promise<void>((resolve) => {
+    resolveIntercepted = resolve;
+  });
+  await page.route(/\/assets\/trees-[^/]+\.js$/, async (route) => {
+    resolveIntercepted();
+    await new Promise<void>((done) => {
+      releaseTrees = done;
+    });
+    await route.continue();
+  });
+  await page.goto(`${baseURL ?? 'http://127.0.0.1:4173/'}#/tech/199?civ=Malay`, { waitUntil: 'domcontentloaded' });
+  await treesIntercepted;
+  await expect(page.locator('[data-t="effect-rule-list"] .td-rule-item')).toHaveCount(8);
+  await expect(page.locator('[data-t="affects-loading"]')).toBeVisible();
+  releaseTrees?.();
+  await expect(page.locator('[data-t="affects-count"]')).toContainText('马来 · 命中 14 / 14 组');
+  await context.close();
+});
+
+test('tech detail special forms: wheelbarrow, bloodlines, guard tower, double-bit axe, partial previews & thumb ring', async ({ page }) => {
+  // Wheelbarrow (213) + Mongols
+  await openRoute(page, '/tech/213?civ=Mongols', '#tech-research [data-t="effect-rule-list"]', { viewport: { width: 1280, height: 900 } });
+  const wbItems = page.locator('#tech-research .td-rule-item');
+  await expect(wbItems).toHaveCount(2);
+  await expect(wbItems.nth(0).locator('.td-rule-obj')).toContainText('其他');
+  await expect(wbItems.nth(1).locator('.td-rule-obj')).toContainText('建筑 · 骡车');
+  await expect(wbItems.nth(0).locator('[data-t="effect-summary"]')).toHaveText('移动速度 +10%');
+  await expect(wbItems.nth(1).locator('[data-t="effect-summary"]')).toHaveText('移动速度 +10%');
+  await expect(page.locator('[data-t="carry-capacity-note"]')).toContainText('均不用于骡车');
+  await expect(page.locator('[data-t="affects-count"]')).toContainText('蒙古 · 命中 1 / 1 组');
+
+  // Bloodlines (435) Franks + Castle age: single rule, single clear button keeps age=3 & refocuses civ picker
+  await openRoute(page, '/tech/435?civ=Franks&age=3', '#tech-research [data-t="effect-rule-list"]');
+  await expect(page.locator('#tech-research .td-rule-list.is-single')).toBeVisible();
+  await expect(page.locator('#tech-research .td-rule-col-head')).toHaveCount(0);
+  await expect(page.locator('[data-t="effect-scope-note"]')).toHaveCount(0);
+  await expect(page.locator('#tech-research .td-rule-count')).toContainText('全目录 45 组');
+  await expect(page.locator('#tech-research [data-t="effect-summary"]')).toHaveText('生命值 +20');
+  const clearCivBtns = page.locator('#tech-conditions').getByRole('button', { name: /清除/ });
+  await expect(clearCivBtns).toHaveCount(1);
+  await clearCivBtns.click();
+  await expect(page).toHaveURL(/age=3/);
+  await expect(page).not.toHaveURL(/civ=Franks/);
+  await expect(page.locator('#tech-conditions #affciv')).toBeFocused();
+
+  // Guard Tower (140): single combo rule with full requirements
+  await openRoute(page, '/tech/140', '#tech-research [data-t="effect-rule-list"]');
+  await expect(page.locator('#tech-research .td-rule-list.is-single')).toBeVisible();
+  await expect(page.locator('#tech-research .td-rule-col-head')).toHaveCount(0);
+  await expect(page.locator('#tech-research .td-rule-obj')).toContainText('建筑');
+  await expect(page.locator('#tech-research .td-rule-count')).toContainText('全目录 4 组');
+  await expect(page.locator('#tech-research [data-t="effect-summary"]')).toHaveText('攻击 +1');
+  await expect(page.locator('#tech-research [data-t="effect-req"]')).toHaveText('需组合 射箭槽、警戒箭塔');
+
+  // Double-Bit Axe (202): text-only bilingual, no rule table
+  await openRoute(page, '/tech/202', '#tech-research');
+  await expect(page.locator('#tech-research [data-t="effect-rule-list"]')).toHaveCount(0);
+  await expect(page.locator('#tech-research [lang="en"]')).toBeVisible();
+  await expect(page.locator('[data-t="effect-coverage-note"]')).toContainText('暂无结构化作用名单');
+
+  // Conscription (625) & Mahayana (834): partial preview, no rule table
+  for (const id of [625, 834]) {
+    await openRoute(page, `/tech/${id}`, '#tech-research');
+    await expect(page.locator('#tech-research [data-t="effect-rule-list"]')).toHaveCount(0);
+    await expect(page.locator('[data-t="effect-coverage-note"]')).toContainText('仅展示部分样本');
+  }
+
+  // Thumb Ring (437): 6 rules, exact source coefficients preserved, copy/reopen & back
+  await openRoute(page, '/tech/437', '#tech-research [data-t="effect-rule-list"]');
+  await expect(page.locator('#tech-research .td-rule-item')).toHaveCount(6);
+  const src = page.locator('[data-t="effect-source"]');
+  await src.locator('summary').click();
+  await expect(src).toContainText('v:0.111111');
+  await expect(src).toContainText('v:0.111116');
+  await expect(src).toContainText('v:0.25');
+  await expect(src).toContainText('v:0.250002');
+  const shareUrl = page.url();
+  await openRoute(page, '/tech/199?tab=affects&civ=Malay&group=building', '#affects [data-t="affects-count"]');
+  await expect(page.locator('[data-t="affects-count"]')).toContainText('马来 · 命中 10 / 14 组');
+  await page.goto(shareUrl);
+  await expect(page.locator('#tech h1')).toContainText('扳指');
+  await page.goBack();
+  await expect(page.locator('[data-t="affects-count"]')).toContainText('马来 · 命中 10 / 14 组');
 });

@@ -1,10 +1,12 @@
 import { createElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { civByEn } from '../../src/data';
+import { civByEn, civs } from '../../src/data';
 import { PENDING_UNIT_ALIASES, UNIT_ALIAS_ROWS, UNIT_ALIASES } from '../../src/data/aliases';
 import { CORE } from '../../src/data/core';
 import { formatCatalogResultText, isCatalogResultZero } from '../../src/domain/catalogResultCount';
+import { EMPTY_CIV_FILTERS, readCivRequirements } from '../../src/domain/civRequirements';
 import { civNote, dupIdsIn, dupNameGroups, dupPeers, nameKey } from '../../src/domain/dupNames';
 import { collapse } from '../../src/domain/family';
 import { score, search, TIER, type SearchItem } from '../../src/domain/search';
@@ -12,12 +14,15 @@ import { filterUnitFamilies, type UnitFilters } from '../../src/domain/unitFilte
 import { resolveUnitPeers } from '../../src/domain/unitPeers';
 import { buildBuildingCatalog, readBuildingCatalogQuery, writeBuildingCatalogQuery } from '../../src/features/buildings/logic/buildingCatalog';
 import { evaluateBuildingPreviewTools } from '../../src/features/buildings/logic/buildingPreviewTools';
+import { CivActiveFilterBar } from '../../src/features/civs/components/CivCatalogToolbarCard';
+import { browseCivs } from '../../src/features/civs/logic/browse';
 import { dashboardOverviewFullSlots } from '../../src/features/dashboard/components/DashboardRankBar';
 import { buildTechCatalog, readTechCatalogQuery, writeTechCatalogQuery } from '../../src/features/techs/logic/techCatalog';
 import { evaluateTechPreviewTools } from '../../src/features/techs/logic/techPreviewTools';
 import { buildUnitCatalog, readUnitCatalogQuery, unitBatchCostInfo, writeUnitCatalogQuery } from '../../src/features/units/logic/unitCatalog';
 import { evaluateUnitPreviewTools } from '../../src/features/units/logic/unitPreviewTools';
-import { createEntityCompactFocusGuard, syncEntityStickyLayout, useEntityStickyLayout } from '../../src/shared/hooks/useEntityCatalog';
+import { createEntityCompactFocusGuard, syncEntityStickyLayout, useEntityCatalogHotkeys, useEntityStickyLayout } from '../../src/shared/hooks/useEntityCatalog';
+import { EntityActiveFilterBar, EntityStateBox } from '../../src/shared/ui/EntityCatalogParts';
 import { measureCatalogStickyBottom, measureCatalogStickyReserve, revealCatalogKeyboardFocus } from '../../src/shared/utils/entityCatalogDom';
 import {
   captureEntityReturnSnapshot,
@@ -27,6 +32,12 @@ import {
   readLiveEntityBreadcrumbReturn,
   resolveEntityReturnRequest,
 } from '../../src/shared/utils/entityCatalogReturn';
+import {
+  buildCatalogStatusAndBox,
+  CATALOG_FILTERED_EMPTY_BODY,
+  isCatalogFilteredEmpty,
+  isCatalogResultFilteredEmpty,
+} from '../../src/shared/utils/entityPreviewShared';
 import { TREES as trees } from './helpers/coreContext';
 
 type Listener = (e: Record<string, unknown>) => void;
@@ -305,5 +316,241 @@ describe('实体目录宽容器吸顶测量与键盘聚焦补滚调度', () => {
       return reveal.mock.calls.length;
     };
     expect([runGuard(), runGuard('pointerdown'), runGuard('wheel'), runGuard('touchstart'), runGuard('Enter'), runGuard(undefined, true)]).toEqual([1, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('四目录零结果去重、状态判定优先级与无词筛空组合', () => {
+  it('覆盖加载/失败/无效/全量为零/无条件/有命中/真零结果状态分支与文案', () => {
+    const onRetry = vi.fn();
+    const onReset = vi.fn();
+    const base = {
+      prefix: 'units' as const,
+      entityZh: '单位',
+      countUnit: '个系列',
+      emptyClassName: 'unit-filter-empty',
+      corePending: false,
+      coreError: false,
+      hasInvalidFilters: false,
+      matched: 0,
+      total: 163,
+      filtered: true,
+      onRetry,
+      onReset,
+    };
+
+    // 1. 加载/失败/坏条件优先，绝不隐藏栏内全清
+    const loading = buildCatalogStatusAndBox({ ...base, corePending: true });
+    expect([loading.stateBox?.kind, loading.showActiveBarReset, isCatalogResultFilteredEmpty(loading.resultState, true)]).toEqual(['loading', true, false]);
+    const errored = buildCatalogStatusAndBox({ ...base, coreError: true });
+    expect([errored.stateBox?.kind, errored.stateBox?.kind === 'error' ? errored.stateBox.actionLabel : null, errored.showActiveBarReset]).toEqual(['error', '重试', true]);
+    const invalid = buildCatalogStatusAndBox({ ...base, hasInvalidFilters: true });
+    expect([invalid.stateBox?.kind, invalid.stateBox?.kind === 'invalid' ? invalid.stateBox.actionLabel : null, invalid.showActiveBarReset]).toEqual(['invalid', '清空筛选', true]);
+
+    // 2. 数据全量为零：不隐藏原恢复手段，也不承诺清空筛选可恢复
+    for (const filtered of [true, false]) {
+      const zeroTotal = buildCatalogStatusAndBox({ ...base, total: 0, matched: 0, filtered });
+      expect(zeroTotal.showActiveBarReset).toBe(true);
+      expect(isCatalogResultFilteredEmpty(zeroTotal.resultState, false)).toBe(false);
+      expect(zeroTotal.stateBox).toMatchObject({ kind: 'empty', title: '暂无单位资料' });
+      expect(zeroTotal.stateBox && 'actionLabel' in zeroTotal.stateBox ? zeroTotal.stateBox.actionLabel : undefined).toBeUndefined();
+    }
+
+    // 3. 无生效条件与有命中（含全量命中）：仅栏内保留全清（无条件时不渲染条件栏）
+    const noFilter = buildCatalogStatusAndBox({ ...base, filtered: false, matched: 163 });
+    expect([noFilter.stateBox, noFilter.showActiveBarReset]).toEqual([null, true]);
+    for (const matched of [40, 163]) {
+      const hit = buildCatalogStatusAndBox({ ...base, filtered: true, matched });
+      expect([hit.stateBox, hit.showActiveBarReset, isCatalogResultFilteredEmpty(hit.resultState, false)]).toEqual([null, true, false]);
+    }
+
+    // 4. 真零结果：三实体统一文案与唯一空卡全清，栏内全清卸载
+    for (const [prefix, entityZh, countUnit, emptyClassName, total] of [
+      ['units', '单位', '个系列', 'unit-filter-empty', 163],
+      ['buildings', '建筑', '座建筑', 'b-empty', 38],
+      ['techs', '科技', '项科技', 'tech-empty', 199],
+    ] as const) {
+      const empty = buildCatalogStatusAndBox({ ...base, prefix, entityZh, countUnit, emptyClassName, total, matched: 0, filtered: true });
+      expect(empty.showActiveBarReset).toBe(false);
+      expect(isCatalogResultFilteredEmpty(empty.resultState, false)).toBe(true);
+      expect(empty.stateBox).toEqual({
+        kind: 'empty',
+        title: `没有符合条件的${entityZh}`,
+        body: CATALOG_FILTERED_EMPTY_BODY,
+        actionLabel: '清空筛选',
+        onAction: onReset,
+        className: emptyClassName,
+        testId: `${prefix}-empty`,
+      });
+    }
+
+    expect([
+      isCatalogFilteredEmpty({ loading: true, error: false, invalid: false, total: 56, filtered: true, matched: 0 }),
+      isCatalogFilteredEmpty({ loading: false, error: true, invalid: false, total: 56, filtered: true, matched: 0 }),
+      isCatalogFilteredEmpty({ loading: false, error: false, invalid: true, total: 56, filtered: true, matched: 0 }),
+      isCatalogFilteredEmpty({ loading: false, error: false, invalid: false, total: 0, filtered: true, matched: 0 }),
+      isCatalogFilteredEmpty({ loading: false, error: false, invalid: false, total: 56, filtered: false, matched: 0 }),
+      isCatalogFilteredEmpty({ loading: false, error: false, invalid: false, total: 56, filtered: true, matched: 1 }),
+      isCatalogFilteredEmpty({ loading: false, error: false, invalid: false, total: 56, filtered: true, matched: 0 }),
+    ]).toEqual([false, false, false, false, false, false, true]);
+  });
+
+  it('条件栏按状态挂载或卸载栏内全清，且四页无词候选合法并确为零交集', () => {
+    const noop = () => {};
+    const chips = [{ key: 'q', label: '搜索 · “zzzxxx”', removeLabel: '移除搜索zzzxxx', onRemove: noop }];
+    const countButtons = (node: ReturnType<typeof createElement>) => {
+      const tree = create(node);
+      const resetBtns = tree.root.findAll((el) => el.type === 'button' && el.props.className === 'cat-reset-btn');
+      const allBtns = tree.root.findAllByType('button');
+      tree.unmount();
+      return { resetCount: resetBtns.length, totalButtons: allBtns.length };
+    };
+
+    expect(countButtons(createElement(EntityActiveFilterBar, { chips, invalidParams: [], onReset: noop }))).toEqual({ resetCount: 1, totalButtons: 2 });
+    expect(countButtons(createElement(EntityActiveFilterBar, { chips, invalidParams: [], showReset: false, onReset: noop }))).toEqual({ resetCount: 0, totalButtons: 1 });
+    expect(countButtons(createElement(EntityActiveFilterBar, { chips: [], invalidParams: [], showReset: true, onReset: noop }))).toEqual({ resetCount: 0, totalButtons: 0 });
+    expect(countButtons(createElement(EntityStateBox, { kind: 'empty', title: '暂无单位资料', body: '当前没有可显示的单位资料。' }))).toEqual({ resetCount: 0, totalButtons: 0 });
+
+    const civBarProps = {
+      filters: { q: 'zzzxxx', ty: 'cav', dlc: '' },
+      conditions: [],
+      resolved: [],
+      hasContext: true,
+      onRemoveFilter: noop,
+      onRemoveCondition: noop,
+      onReset: noop,
+    };
+    expect(countButtons(createElement(MemoryRouter, null, createElement(CivActiveFilterBar, civBarProps)))).toEqual({ resetCount: 1, totalButtons: 3 });
+    expect(countButtons(createElement(MemoryRouter, null, createElement(CivActiveFilterBar, { ...civBarProps, isFilteredEmpty: true })))).toEqual({ resetCount: 0, totalButtons: 2 });
+
+    // 验证四页无词筛空组合均合法且交集确为零，单删后恢复预期数量
+    const civCtx = { units: CORE.units, techs: CORE.techs, trees };
+    const civNoQ = readCivRequirements(new URLSearchParams('ty=cav&req=u:759'), EMPTY_CIV_FILTERS);
+    const civZero = browseCivs(civs, civNoQ.filters, civNoQ.conditions, civCtx);
+    const civRestored = browseCivs(civs, civNoQ.filters, [], civCtx);
+    expect([civZero.loading, civZero.blocked, civZero.civs.length, civRestored.civs.length]).toEqual([false, false, 0, 28]);
+
+    const unitNoQ = readUnitCatalogQuery(new URLSearchParams('type=UniqueUnit&age=1'));
+    expect([unitNoQ.hasInvalidFilters, buildUnitCatalog(CORE, unitNoQ.query).items.length, buildUnitCatalog(CORE, { ...unitNoQ.query, type: '' }).items.length]).toEqual([false, 0, 5]);
+
+    const bldgNoQ = readBuildingCatalogQuery(new URLSearchParams('type=other&age=1'));
+    expect([bldgNoQ.hasInvalidFilters, buildBuildingCatalog(CORE, bldgNoQ.query).items.length, buildBuildingCatalog(CORE, { ...bldgNoQ.query, age: '' }).items.length]).toEqual([false, 0, 5]);
+
+    const validBuildingIds = new Set(buildTechCatalog(CORE, readTechCatalogQuery(new URLSearchParams(), null).query).buildingIds);
+    const techNoQ = readTechCatalogQuery(new URLSearchParams('type=UniqueTech&building=12'), validBuildingIds);
+    expect([techNoQ.hasInvalidFilters, buildTechCatalog(CORE, techNoQ.query).items.length, buildTechCatalog(CORE, { ...techNoQ.query, building: '' }).items.length]).toEqual([false, 0, 112]);
+  });
+});
+
+describe('useEntityCatalogHotkeys 布局阶段同步挂载与跨目录切换防吞键', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('在 commit 的 layout 阶段同步切换 document keydown 监听、跳过无效引用且不因状态变化重绑', async () => {
+    class MockEl {
+      tagName: string;
+      isContentEditable: boolean;
+      isConnected: boolean;
+      focus = vi.fn();
+      constructor(tagName = 'DIV', opts: { editable?: boolean; connected?: boolean } = {}) {
+        this.tagName = tagName;
+        this.isContentEditable = Boolean(opts.editable);
+        this.isConnected = opts.connected ?? true;
+      }
+    }
+    const listeners = new Set<(e: Record<string, unknown>) => void>();
+    const addSpy = vi.fn((type: string, cb: (e: Record<string, unknown>) => void) => {
+      if (type === 'keydown') listeners.add(cb);
+    });
+    const removeSpy = vi.fn((type: string, cb: (e: Record<string, unknown>) => void) => {
+      if (type === 'keydown') listeners.delete(cb);
+    });
+    let overlayOpen = false;
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('HTMLElement', MockEl);
+    vi.stubGlobal('document', {
+      addEventListener: addSpy,
+      removeEventListener: removeSpy,
+      querySelector: () => (overlayOpen ? new MockEl('DIV') : null),
+    });
+
+    const fire = (overrides: Record<string, unknown> = {}) => {
+      const ev = {
+        key: '/',
+        defaultPrevented: false,
+        isComposing: false,
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        target: new MockEl('BODY'),
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        ...overrides,
+      };
+      for (const cb of [...listeners]) cb(ev);
+      return ev;
+    };
+
+    const civSearch = new MockEl('INPUT', { connected: true });
+    const unitSearch = new MockEl('INPUT', { connected: true });
+    const civRef: { current: HTMLInputElement | null } = { current: civSearch as unknown as HTMLInputElement };
+    const unitRef: { current: HTMLInputElement | null } = { current: unitSearch as unknown as HTMLInputElement };
+
+    function Harness({ route, previewOpen, narrowModalOpen, onClose }: { route: 'civs' | 'units'; previewOpen: boolean; narrowModalOpen: boolean; onClose: () => void }) {
+      useEntityCatalogHotkeys({
+        previewOpen,
+        narrowModalOpen,
+        searchRef: route === 'civs' ? civRef : unitRef,
+        closePreview: onClose,
+      });
+      return null;
+    }
+
+    const close1 = vi.fn();
+    const close2 = vi.fn();
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(createElement(Harness, { route: 'civs', previewOpen: false, narrowModalOpen: false, onClose: close1 }));
+    });
+    expect([addSpy.mock.calls.length, removeSpy.mock.calls.length, listeners.size]).toEqual([1, 0, 1]);
+
+    // 切换路由时旧监听同步卸下、新监听同步挂上，直接命中 #uq 而不会被旧目录吞键
+    await act(async () => {
+      view.update(createElement(Harness, { route: 'units', previewOpen: true, narrowModalOpen: false, onClose: close2 }));
+    });
+    expect([addSpy.mock.calls.length, removeSpy.mock.calls.length, listeners.size]).toEqual([2, 1, 1]);
+    const slashUnit = fire();
+    expect([slashUnit.defaultPrevented, civSearch.focus.mock.calls.length, unitSearch.focus.mock.calls.length]).toEqual([true, 0, 1]);
+
+    // 状态与回调更新不重绑 document 监听，Escape 仍读取最新回调
+    await act(async () => {
+      view.update(createElement(Harness, { route: 'units', previewOpen: true, narrowModalOpen: false, onClose: close1 }));
+    });
+    expect([addSpy.mock.calls.length, removeSpy.mock.calls.length, listeners.size]).toEqual([2, 1, 1]);
+    const esc = fire({ key: 'Escape' });
+    expect([esc.defaultPrevented, close1.mock.calls.length, close2.mock.calls.length]).toEqual([true, 1, 0]);
+
+    // 浮层、可编辑目标、修饰键、合成态、窄屏模态均不抢焦且不拦截
+    overlayOpen = true;
+    expect(fire().defaultPrevented).toBe(false);
+    overlayOpen = false;
+    expect(fire({ target: new MockEl('INPUT') }).defaultPrevented).toBe(false);
+    expect(fire({ target: new MockEl('DIV', { editable: true }) }).defaultPrevented).toBe(false);
+    expect(fire({ ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(fire({ isComposing: true }).defaultPrevented).toBe(false);
+    await act(async () => {
+      view.update(createElement(Harness, { route: 'units', previewOpen: false, narrowModalOpen: true, onClose: close1 }));
+    });
+    expect(fire().defaultPrevented).toBe(false);
+
+    // 断开连接或空 searchRef 不调用 preventDefault，避免静默吞掉 '/'
+    await act(async () => {
+      view.update(createElement(Harness, { route: 'units', previewOpen: false, narrowModalOpen: false, onClose: close1 }));
+    });
+    unitSearch.isConnected = false;
+    expect(fire().defaultPrevented).toBe(false);
+    unitRef.current = null;
+    expect(fire().defaultPrevented).toBe(false);
+    await act(async () => view.unmount());
+    expect(listeners.size).toBe(0);
   });
 });

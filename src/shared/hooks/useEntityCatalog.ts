@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { CATALOG_SIDE_BY_SIDE_QUERY } from '../utils/catalogSelection';
 import {
   ensureCatalogPanelVisible,
@@ -138,6 +138,8 @@ export function useEntityCompactFocusGuard(rootRef: RefObject<HTMLElement>): voi
   }, [rootRef]);
 }
 
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 export function useEntityCatalogHotkeys(args: {
   previewOpen: boolean;
   narrowModalOpen: boolean;
@@ -145,25 +147,32 @@ export function useEntityCatalogHotkeys(args: {
   closePreview: () => void;
 }): void {
   const { previewOpen, narrowModalOpen, searchRef, closePreview } = args;
-  useEffect(() => {
+  const stateRef = useRef({ previewOpen, narrowModalOpen, closePreview });
+  useBrowserLayoutEffect(() => {
+    stateRef.current = { previewOpen, narrowModalOpen, closePreview };
+  }, [previewOpen, narrowModalOpen, closePreview]);
+  useBrowserLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      const { previewOpen: isPreviewOpen, narrowModalOpen: isNarrowModalOpen, closePreview: onClosePreview } = stateRef.current;
       if (event.defaultPrevented || event.isComposing || isCatalogOverlayActive()) return;
       if (event.key === 'Escape') {
-        if (previewOpen) {
+        if (isPreviewOpen) {
           event.preventDefault();
-          closePreview();
+          onClosePreview();
         }
         return;
       }
-      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || narrowModalOpen) return;
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || isNarrowModalOpen) return;
       const target = event.target;
       if (!(target instanceof HTMLElement) || target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      const searchInput = searchRef.current;
+      if (!searchInput || searchInput.isConnected === false) return;
       event.preventDefault();
-      searchRef.current?.focus();
+      searchInput.focus();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [previewOpen, narrowModalOpen, searchRef, closePreview]);
+  }, [searchRef]);
 }
 
 export function useEntityPanelFocus(args: {

@@ -4,6 +4,19 @@
  * entity history timelines & responsive WCAG AA hygiene.
  */
 import {
+  attachSlashFocusTrace,
+  cleanupSlashFocusTrace,
+  collectSlashFocusTrace,
+  installSlashFocusTrace,
+  snapshotSlashFocusBeforePress,
+} from './helpers/catalogSlashFocusTrace';
+import {
+  verifyFullResetNoQueryPreviewCopyAndExceptions,
+  verifyMobilePanelsAnd360Reachability,
+  verifySingleAndComboMatrix,
+  verifySingleRemoveEscAndMobileBar360x410,
+} from './helpers/catalogZeroClear';
+import {
   applyTheme,
   expect,
   expectAxeClean,
@@ -369,10 +382,20 @@ test('placeholder contrast covers extended pickers, inline searches, IME, errors
     all.push(await measureOne(page.locator('#option-search'), { target: 'civ-filter-option-search', width: 1280, theme, state: 'empty-unfocused' }));
   }
 
+  await installSlashFocusTrace(page);
   await openRoute(page, '/units', '#uq', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   const uq = page.locator('#uq');
-  await page.keyboard.press('/');
-  await expect(uq).toBeFocused();
+  await snapshotSlashFocusBeforePress(page);
+  try {
+    await page.keyboard.press('/');
+    await expect(uq).toBeFocused();
+  } catch (error) {
+    const diag = await collectSlashFocusTrace(page);
+    await attachSlashFocusTrace(testInfo, diag);
+    throw error;
+  } finally {
+    await cleanupSlashFocusTrace(page);
+  }
   const beforeIme = page.url();
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.imeSetComposition', { text: 'qi', selectionStart: 2, selectionEnd: 2 });
@@ -405,4 +428,24 @@ test('placeholder contrast covers extended pickers, inline searches, IME, errors
     body: JSON.stringify({ count: all.length, minRatio, measurements: all }, null, 2),
     contentType: 'application/json',
   });
+});
+
+test('four entity catalogs deduplicate zero-result clear action across 48 matrix states & keyboard Tab order', async ({ page }) => {
+  test.setTimeout(180_000);
+  await verifySingleAndComboMatrix(page);
+});
+
+test('four entity catalogs preserve mobile drawer/inline panel reachability and desktop sidebar state on zero-result clear', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await verifyMobilePanelsAnd360Reachability(page, browser);
+});
+
+test('four entity catalogs handle single-item removal focus, search Esc and 360x410 sticky mobile bar clear', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await verifySingleRemoveEscAndMobileBar360x410(page, browser);
+});
+
+test('four entity catalogs preserve sort/view on Space/Enter reset, cover no-query combos, preview, copy, errors & controls', async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  await verifyFullResetNoQueryPreviewCopyAndExceptions(page, browser);
 });

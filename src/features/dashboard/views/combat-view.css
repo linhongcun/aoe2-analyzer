@@ -71,6 +71,75 @@
 }
 .combat-action.compact { padding: var(--space-1) var(--space-2); font-size: var(--fs-xs); }
 
+/* 升级少打几下卡片（Issue 2450）：次数在前、伤害紧随、近战双端逐值一致共用两行。 */
+.combat-breakpoint-card {
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+}
+.combat-bp-head { align-items: flex-start; }
+.combat-bp-meta { margin: 0 0 2px; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.45; }
+.combat-bp-title { margin: 0; color: var(--color-text); font-size: 16px; font-weight: 700; line-height: 1.35; }
+.combat-bp-summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+.combat-bp-conclusion { margin: 0; color: var(--color-accent); font-size: 16px; font-weight: 700; line-height: 1.35; }
+.combat-bp-conclusion.is-muted { color: var(--color-text-2); }
+.combat-bp-acc { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.45; }
+.combat-bp-acc-visual { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+.combat-bp-metrics { display: grid; gap: var(--space-2); }
+.combat-bp-caption {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-1);
+  margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.45;
+}
+.combat-bp-dir-hint { display: inline-flex; align-items: center; gap: 4px; }
+
+.combat-bp-shared, .combat-bp-split {
+  margin: 0; padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);
+}
+.combat-bp-shared { display: grid; gap: var(--space-3); }
+.combat-bp-shared-row {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: var(--space-1) var(--space-3); min-width: 0;
+}
+.combat-bp-shared-right { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+
+.combat-bp-split {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4); list-style: none;
+}
+.combat-bp-split-item { min-width: 0; }
+.combat-bp-split-visual { display: grid; gap: var(--space-1); min-width: 0; }
+.combat-bp-hit-line { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.combat-bp-label { color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.4; }
+.combat-bp-vals { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
+.combat-bp-val-before { color: var(--color-text); font-size: 21px; font-weight: 700; line-height: 1.2; }
+.combat-bp-val-after { color: var(--color-accent); font-size: 24px; font-weight: 800; line-height: 1.15; }
+.combat-bp-delta { color: var(--color-accent); font-size: 14px; font-weight: 700; line-height: 1.35; }
+.combat-bp-delta.is-muted { color: var(--color-text-2); font-weight: 600; }
+.combat-bp-dmg-val { color: var(--color-text); font-size: 16px; font-weight: 700; line-height: 1.3; }
+.combat-bp-arrow { width: 16px; height: 16px; color: var(--color-text-2); flex: 0 0 auto; align-self: center; }
+.combat-bp-arrow-sm { width: 14px; height: 14px; color: var(--color-text-2); flex: 0 0 auto; align-self: center; }
+
+.combat-bp-pk-note { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.55; }
+.combat-bp-control-note { margin: 0; color: var(--color-text); font-size: var(--fs-sm); line-height: 1.55; }
+.combat-bp-basis {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md); padding: 10px var(--space-3);
+  background: var(--color-surface-2); color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.45;
+}
+.combat-bp-basis-head { color: var(--color-text); font-weight: 700; white-space: nowrap; }
+.combat-bp-basis-item { white-space: nowrap; }
+
+.combat-bp-actions {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2); margin-top: auto;
+}
+.combat-bp-actions .combat-action { width: 100%; min-width: 0; padding: var(--space-2); }
+
 .combat-subsection { margin-top: var(--space-5); border-top: 1px solid var(--color-border); padding-top: var(--space-4); }
 .combat-subhead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-3); }
 .combat-subhead h3 { margin: 0 0 var(--space-1); font-family: var(--font-sans); }
@@ -129,8 +198,12 @@
   .combat-mobile-list { display: grid; gap: var(--space-3); }
 }
 @media (max-width: 720px) {
-  .combat-topic, .combat-filter-panel, .combat-redline { padding: var(--space-3); }
-  .combat-card-grid, .combat-team-grid, .combat-unit-chip-grid, .combat-metrics-grid { grid-template-columns: 1fr; }
+  .combat-topic, .combat-filter-panel, .combat-redline, .combat-breakpoint-card { padding: var(--space-3); }
+  .combat-card-grid, .combat-team-grid, .combat-unit-chip-grid, .combat-metrics-grid, .combat-bp-split { grid-template-columns: 1fr; }
+  .combat-bp-icons { display: none; }
+  .combat-bp-shared-row { flex-direction: column; align-items: flex-start; }
+  .combat-bp-hit-line { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) 10px; }
+  .combat-bp-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .combat-subhead { display: grid; }
   .combat-mini-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .combat-action { flex: 1 1 auto; }

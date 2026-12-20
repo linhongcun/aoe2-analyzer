@@ -1,106 +1,240 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { formatCombatNumber, type BreakpointCard } from '../../../domain/dashboardCombatBreakpoints';
-import { formatBdrPercent } from '../../../domain/damageCore';
+import type { BreakpointCard } from '../../../domain/dashboardCombatBreakpoints';
 import { buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { UnitIcon } from '../../../shared/ui/art';
 import { SectionFrame } from '../../../shared/ui/DashboardSectionShell';
 import { Icon } from '../../../shared/ui/Icon';
-import { DashboardAgeSegmented, DashboardCivName, DashboardSegmented } from '../components/DashboardPrimitives';
+import { DashboardAgeSegmented, DashboardSegmented } from '../components/DashboardPrimitives';
+import {
+  BREAKPOINT_PK_NOTE,
+  buildBreakpointCardViewModel,
+  isBreakpointCrossed,
+  type BreakpointCardViewModel,
+  type BreakpointMetricDisplay,
+  type TextSegment,
+} from './combatBreakpointsModel';
 
-const AGE_LABEL: Readonly<Record<number, string>> = Object.freeze({ 2: '封建', 3: '城堡', 4: '帝王' });
 type EraFilter = 0 | 2 | 3 | 4;
 type ResultFilter = 'all' | 'crossed' | 'unchanged';
 
-function conclusion(card: BreakpointCard): { key: 'crossed' | 'raised' | 'unchanged'; label: string } {
-  if (card.after.hitThreshold < card.before.hitThreshold) return { key: 'crossed', label: '攻击少打' };
-  if (card.after.hitThreshold > card.before.hitThreshold) return { key: 'raised', label: '防守更耐打' };
-  return { key: 'unchanged', label: '次数不变' };
+function RenderSegments({ segments }: { segments: readonly TextSegment[] }) {
+  return (
+    <>
+      {segments.map((part, idx) =>
+        part.numeric ? (
+          <span key={idx} className="num nw">
+            {part.text}
+          </span>
+        ) : (
+          <Fragment key={idx}>{part.text}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+function SplitHitCell({ metric }: { metric: BreakpointMetricDisplay }) {
+  return (
+    <li className="combat-bp-split-item is-hits">
+      <span className="sr-only">{metric.srText}</span>
+      <div className="combat-bp-split-visual" aria-hidden="true">
+        <span className="combat-bp-label">{metric.label}</span>
+        <div className="combat-bp-hit-line">
+          <span className="combat-bp-vals">
+            <span className={metric.beforeNumeric ? 'combat-bp-val-before num nw' : 'combat-bp-val-before nw'}>
+              {metric.beforeText}
+            </span>
+            <Icon name="arrow-right" className="ic combat-bp-arrow" />
+            <strong className={metric.afterNumeric ? 'combat-bp-val-after num nw' : 'combat-bp-val-after nw'}>
+              {metric.afterText}
+            </strong>
+          </span>
+          {metric.deltaSegments && (
+            <span className={`combat-bp-delta ${metric.deltaTone === 'muted' ? 'is-muted' : ''}`}>
+              <RenderSegments segments={metric.deltaSegments} />
+            </span>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function BreakpointMetrics({ vm }: { vm: BreakpointCardViewModel }) {
+  if (vm.shared) {
+    return (
+      <div className="combat-bp-metrics is-shared">
+        <p className="combat-bp-caption">
+          <span>近战必中，两种口径一致。</span>
+          <span className="combat-bp-dir-hint" aria-hidden="true">
+            变化前 <Icon name="arrow-right" className="ic combat-bp-arrow-sm" /> 变化后
+          </span>
+        </p>
+        <ul className="sr-only">
+          <li>{vm.fullHits.srText}</li>
+          <li>{vm.expectedHits.srText}</li>
+          <li>{vm.damagePerHit.srText}</li>
+          <li>{vm.expectedDamage.srText}</li>
+        </ul>
+        <div className="combat-bp-shared" aria-hidden="true">
+          <div className="combat-bp-shared-row is-hits">
+            <span className="combat-bp-label">{vm.sharedHitsLabel}</span>
+            <div className="combat-bp-shared-right">
+              <span className="combat-bp-vals">
+                <span className="combat-bp-val-before num nw">{vm.sharedHitsBefore}</span>
+                <Icon name="arrow-right" className="ic combat-bp-arrow" />
+                <strong className="combat-bp-val-after num nw">{vm.sharedHitsAfter}</strong>
+              </span>
+              {vm.sharedHitsDeltaSegments && (
+                <span className="combat-bp-delta">
+                  <RenderSegments segments={vm.sharedHitsDeltaSegments} />
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="combat-bp-shared-row is-dmg">
+            <span className="combat-bp-label">{vm.sharedDamageLabel}</span>
+            <div className="combat-bp-shared-right">
+              <span className="combat-bp-vals">
+                <span className="combat-bp-dmg-val num nw">{vm.damagePerHit.beforeText}</span>
+                <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
+                <strong className="combat-bp-dmg-val num nw">{vm.damagePerHit.afterText}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="combat-bp-metrics is-split">
+      <p className="combat-bp-caption" aria-hidden="true">
+        <span className="combat-bp-dir-hint">
+          变化前 <Icon name="arrow-right" className="ic combat-bp-arrow-sm" /> 变化后
+        </span>
+      </p>
+      <ul className="combat-bp-split">
+        <SplitHitCell metric={vm.fullHits} />
+        <SplitHitCell metric={vm.expectedHits} />
+        <li className="combat-bp-split-item is-dmg">
+          <span className="sr-only">{vm.damagePerHit.srText}</span>
+          <div className="combat-bp-split-visual" aria-hidden="true">
+            <span className="combat-bp-label">{vm.damagePerHit.label}</span>
+            <span className="combat-bp-vals">
+              <span className={vm.damagePerHit.beforeNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val nw'}>
+                {vm.damagePerHit.beforeText}
+              </span>
+              <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
+              <strong className={vm.damagePerHit.afterNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val nw'}>
+                {vm.damagePerHit.afterText}
+              </strong>
+            </span>
+          </div>
+        </li>
+        <li className="combat-bp-split-item is-dmg">
+          <span className="sr-only">{vm.expectedDamage.srText}</span>
+          <div className="combat-bp-split-visual" aria-hidden="true">
+            <span className="combat-bp-label">{vm.expectedDamage.label}</span>
+            <span className="combat-bp-vals">
+              <span className={vm.expectedDamage.beforeNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val nw'}>
+                {vm.expectedDamage.beforeText}
+              </span>
+              <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
+              <strong className={vm.expectedDamage.afterNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val nw'}>
+                {vm.expectedDamage.afterText}
+              </strong>
+            </span>
+          </div>
+        </li>
+      </ul>
+    </div>
+  );
 }
 
 function BreakpointCardView({ card }: { card: BreakpointCard }) {
-  const result = conclusion(card);
+  const vm = useMemo(() => buildBreakpointCardViewModel(card), [card]);
   const attacker = card.after.attacker;
   const defender = card.after.defender;
-  const word = attacker.ranged ? '箭' : '击';
-  const simSide = card.simSide === 'afterA' ? attacker : defender;
-  const metrics = [
-    { label: '全命中所需次数（100% 命中）', before: card.before.hitThreshold, after: card.after.hitThreshold, unit: ` ${word}` },
-    { label: '计入命中率的期望出手（对齐 PK 结果表）', before: card.before.expectedHits, after: card.after.expectedHits, unit: ' 次' },
-    { label: '每次伤害', before: card.before.damagePerHit, after: card.after.damagePerHit, unit: ' 点' },
-    { label: '含命中率平均伤害', before: card.before.expectedDamage, after: card.after.expectedDamage, unit: ' 点' },
-  ];
-  const miniStats = [
-    { label: '防守血量', value: <span className="num nw">{formatCombatNumber(defender.hp)}</span> },
-    { label: '近防 / 远防', value: <span className="num nw">{defender.ma} / {defender.pa}</span> },
-    { label: '命中率', value: <span className="num nw">{attacker.accPercent}%</span> },
-    { label: '对比侧科技', value: simSide.techIds.length ? <span className="num nw">{simSide.techIds.length} 项科技已计入</span> : <span className="combat-muted">无额外科技</span> },
-  ];
   const links = [
-    { to: card.duelBefore1v1Href, label: '变化前 PK' },
-    { to: card.duel1v1Href, label: '变化后 PK', primary: true },
-    { to: card.duel5v5Href, label: '5v5' },
-    { to: card.duelBudgetHref, label: '资源 1000' },
-    { to: card.simHref, label: '属性模拟器' },
-    ...(card.bonusDetailHref ? [{ to: card.bonusDetailHref, label: '加成证据' }] : []),
+    { to: card.duelBefore1v1Href, label: '变化前 PK', key: 'before-1v1' },
+    { to: card.duel1v1Href, label: '变化后 PK', primary: true, key: 'after-1v1' },
+    { to: card.duel5v5Href, label: '5v5', numericLabel: true, key: '5v5' },
+    { to: card.duelBudgetHref, label: '资源 1000', key: 'budget' },
+    { to: card.simHref, label: '属性模拟器', key: 'sim' },
+    ...(card.bonusDetailHref ? [{ to: card.bonusDetailHref, label: '加成证据', key: 'bonus' }] : []),
   ];
 
   return (
-    <article className="combat-card combat-breakpoint-card" data-breakpoint-id={card.id} data-conclusion={result.key}>
-      <header className="combat-card-head">
-        <div className="combat-card-icons ds-row" aria-hidden="true">
+    <article
+      className="combat-card combat-breakpoint-card"
+      data-breakpoint-id={card.id}
+      data-conclusion={vm.conclusionKey}
+      data-metric-layout={vm.shared ? 'shared' : 'split'}
+      data-dash-return-scope={`breakpoint:${card.id}`}
+    >
+      <header className="combat-card-head combat-bp-head">
+        <div className="combat-card-icons combat-bp-icons ds-row" aria-hidden="true">
           <UnitIcon u={attacker.unit} />
           <span className="combat-vs">×</span>
           <UnitIcon u={defender.unit} />
         </div>
         <div className="combat-card-titlebox">
-          <div className="combat-card-eyebrow ds-row-wrap ds-field-label">
-            <span>{AGE_LABEL[card.era]}</span>
-            <span className={`combat-result-pill ${result.key}`}>{result.label}</span>
-          </div>
-          <h3>{card.title}</h3>
+          <p className="combat-bp-meta">{vm.pairMeta}</p>
+          <h3 className="combat-bp-title">
+            <RenderSegments segments={vm.titleSegments} />
+          </h3>
         </div>
       </header>
-      <div className="combat-pairline ds-wrap ds-text2-sm">
-        <span>{attacker.unit.zh} · <DashboardCivName en={attacker.spec.civ} icon={false} /></span>
-        <span className="combat-muted">攻击</span>
-        <span>{defender.unit.zh} · <DashboardCivName en={defender.spec.civ} icon={false} /></span>
-        <span className="combat-muted">防守</span>
-      </div>
-      <div className="combat-metrics-grid ds-grid-2">
-        {metrics.map((m) => (
-          <div key={m.label} className={`combat-metric ${m.before !== m.after ? 'changed' : ''}`}>
-            <span className="combat-metric-label ds-text2-xs">{m.label}</span>
-            <span className="combat-metric-values ds-row">
-              <span className="num nw">{formatCombatNumber(m.before)}{m.unit}</span>
-              <Icon name="arrow-right" />
-              <strong className="num nw">{formatCombatNumber(m.after)}{m.unit}</strong>
-            </span>
-          </div>
-        ))}
-      </div>
-      {card.meleeSureHit && <p className="combat-inline-note ds-text2-sm">近战必中，两口径一致。</p>}
-      {!card.meleeSureHit && attacker.accPercent < 100 && (
-        <p className="combat-acc-align ds-row">
-          <Icon name="info" />
-          <span>
-            攻击方命中率 <span className="num nw">{attacker.accPercent}%</span>；「含命中率期望出手」与单位 PK 结果表的「击杀所需次数」完全一致（本例{' '}
-            <span className="num nw">{formatCombatNumber(card.before.expectedHits)}</span> 至 <span className="num nw">{formatCombatNumber(card.after.expectedHits)} 次</span>）。
-          </span>
+
+      <div className="combat-bp-summary">
+        <p className={`combat-bp-conclusion ${vm.conclusionKey === 'unverified' ? 'is-muted' : ''}`}>{vm.conclusionText}</p>
+        <p className="combat-bp-acc">
+          {vm.accuracy.changed ? (
+            <>
+              <span className="sr-only">{vm.accuracy.srText}</span>
+              <span className="combat-bp-acc-visual" aria-hidden="true">
+                攻击方命中率{' '}
+                <span className={vm.accuracy.beforeNumeric ? 'num nw' : 'nw'}>{vm.accuracy.beforeText}</span>
+                <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
+                <span className={vm.accuracy.afterNumeric ? 'num nw' : 'nw'}>{vm.accuracy.afterText}</span>
+              </span>
+            </>
+          ) : (
+            <>
+              攻击方命中率 <span className={vm.accuracy.afterNumeric ? 'num nw' : 'nw'}>{vm.accuracy.afterText}</span>
+            </>
+          )}
         </p>
-      )}
-      {card.after.bdr.netPositive && (
-        <p className="combat-inline-note combat-bdr-note ds-text2-sm">
-          额外伤害减免 <span className="num nw">{formatBdrPercent(card.after.bdr.rate)}</span> 已作用于非基础类别加伤。
-        </p>
-      )}
-      <p className="combat-change-summary ds-text2-sm">{card.changeSummary}</p>
-      <dl className="combat-mini-stats ds-grid-2-sm">
-        {miniStats.map((s) => <div key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}
-      </dl>
-      <div className="combat-actions ds-wrap" aria-label={`${card.title} 复核入口`}>
+      </div>
+
+      <BreakpointMetrics vm={vm} />
+
+      <p className="combat-bp-pk-note">{BREAKPOINT_PK_NOTE}</p>
+      <p className="combat-bp-control-note">
+        <RenderSegments segments={vm.controlNoteSegments} />
+      </p>
+
+      <div className="combat-bp-basis">
+        <strong className="combat-bp-basis-head">变化后</strong>
+        <span className="combat-bp-basis-item">
+          防守 <span className={vm.defenderHpNumeric ? 'num nw' : 'nw'}>{vm.defenderHpText}</span>
+        </span>
+        <span className="combat-bp-basis-item">
+          近防 / 远防 <span className="num nw">{vm.defenderArmorText}</span>
+        </span>
+        <span className="combat-bp-basis-item">
+          {vm.techSideLabel}{' '}
+          {vm.techCount > 0 ? <span className="num nw">{vm.techCount} 项</span> : <span>无额外科技</span>}
+        </span>
+      </div>
+
+      <div className="combat-actions combat-bp-actions" aria-label={vm.actionsAriaLabel}>
         {links.map((l) => (
-          <Link key={`${l.to}:${l.label}`} className={l.primary ? 'combat-action primary' : 'combat-action'} to={l.to}>{l.label}</Link>
+          <Link key={l.key} className={l.primary ? 'combat-action primary' : 'combat-action'} to={l.to}>
+            {l.key === 'budget' || l.numericLabel ? <span className="num nw">{l.label}</span> : l.label}
+          </Link>
         ))}
       </div>
     </article>
@@ -124,12 +258,13 @@ export function CombatBreakpointsSection({
     () =>
       cards.filter((c) => {
         if (era !== 0 && c.era !== era) return false;
-        if (result === 'crossed') return c.after.hitThreshold < c.before.hitThreshold;
-        if (result === 'unchanged') return c.after.hitThreshold >= c.before.hitThreshold;
+        if (result === 'crossed') return isBreakpointCrossed(c);
+        if (result === 'unchanged') return !isBreakpointCrossed(c);
         return true;
       }),
     [cards, era, result],
   );
+
   return (
     <SectionFrame
       id="dash-combat-breakpoints"
@@ -158,7 +293,11 @@ export function CombatBreakpointsSection({
         <DashboardSegmented<ResultFilter>
           label="效果"
           value={result}
-          options={[{ value: 'all', label: `全部 ${cards.length}` }, { value: 'crossed', label: '少打至少 1 下' }, { value: 'unchanged', label: '没少打 / 防守更耐打' }]}
+          options={[
+            { value: 'all', label: `全部 ${cards.length}` },
+            { value: 'crossed', label: '少打至少 1 下' },
+            { value: 'unchanged', label: '没少打 / 防守更耐打' },
+          ]}
           onChange={onResultChange}
         />
         <p className="combat-count" role="status">
@@ -167,7 +306,9 @@ export function CombatBreakpointsSection({
       </div>
       {filtered.length ? (
         <div className="combat-card-grid combat-breakpoint-grid ds-grid-2">
-          {filtered.map((card) => <BreakpointCardView key={card.id} card={card} />)}
+          {filtered.map((card) => (
+            <BreakpointCardView key={card.id} card={card} />
+          ))}
         </div>
       ) : (
         <p className="combat-empty" role="status">当前筛选没有对比卡片。</p>

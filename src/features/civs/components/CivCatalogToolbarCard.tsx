@@ -132,13 +132,14 @@ interface CivActiveFilterBarProps {
   conditions: readonly RequirementCondition[];
   resolved: readonly ResolvedRequirement[];
   hasContext: boolean;
+  isFilteredEmpty?: boolean;
   onRemoveFilter: (partial: Partial<BrowseFilters>) => void;
   onRemoveCondition: (index: number) => void;
   onReset: () => void;
 }
 
 export function CivActiveFilterBar({
-  filters, conditions, resolved, hasContext, onRemoveFilter, onRemoveCondition, onReset,
+  filters, conditions, resolved, hasContext, isFilteredEmpty = false, onRemoveFilter, onRemoveCondition, onReset,
 }: CivActiveFilterBarProps) {
   const activeChips = [
     ...(filters.q.trim() ? [{ key: 'q', label: `名称：${filters.q.trim()}`, aria: `移除名称 ${filters.q.trim()}`, onRemove: () => onRemoveFilter({ q: '' }) }] : []),
@@ -179,7 +180,7 @@ export function CivActiveFilterBar({
           </button>
         </span>
       ))}
-      <button type="button" className="cat-reset-btn" onClick={onReset}>清空筛选</button>
+      {!isFilteredEmpty && <button type="button" className="cat-reset-btn" onClick={onReset}>清空筛选</button>}
     </div>
   );
 }

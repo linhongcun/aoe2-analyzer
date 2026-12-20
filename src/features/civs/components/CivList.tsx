@@ -8,6 +8,7 @@ import { scrollToCatalogToolbar } from '../../../shared/ui/CatalogMobileBar';
 import { CatalogResultBar, CatalogResultCount, CatalogToolbar, CatalogViewToggle } from '../../../shared/ui/CatalogShell';
 import { EntityCatalogPage } from '../../../shared/ui/EntityCatalogPage';
 import { focusCatalogFallback, measureTopbarHeight } from '../../../shared/utils/entityCatalogDom';
+import { CATALOG_FILTERED_EMPTY_BODY, isCatalogFilteredEmpty } from '../../../shared/utils/entityPreviewShared';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import {
   BROWSE_SORT_OPTIONS,
@@ -121,7 +122,7 @@ export default function CivList() {
     if (!filterOpen) return;
     const wantSearch = focusOptionSearchRef.current;
     focusOptionSearchRef.current = false;
-    window.requestAnimationFrame(() => {
+    const focusFrame = window.requestAnimationFrame(() => {
       (wantSearch ? document.querySelector<HTMLInputElement>('#option-search') : filterCloseRef.current)?.focus({ preventScroll: true });
     });
     const onKey = (event: KeyboardEvent) => {
@@ -131,7 +132,10 @@ export default function CivList() {
       }
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [filterOpen]);
 
   const active = Boolean(filters.q.trim() || filters.ty || filters.dlc || conditions.length);
@@ -214,15 +218,26 @@ export default function CivList() {
         ? { kind: 'status', label: '加载失败', detail: '科技树加载失败' }
         : { kind: 'count', matched: result.civs.length, total: civs.length, unit: '个文明', filtered: active };
 
+  const filteredEmpty = isCatalogFilteredEmpty({
+    loading: result.loading,
+    error: reqLoadError,
+    invalid: result.blocked,
+    total: civs.length,
+    filtered: active,
+    matched: result.civs.length,
+  });
+
   const stateBox = result.loading
     ? { kind: 'loading' as const, testId: 'requirements-loading', title: '正在核对科技树可用性', body: '请稍候，核对完成后显示结果。' }
     : result.blocked
       ? { kind: 'invalid' as const, className: 'requirements-blocked', testId: 'requirements-blocked', title: '链接中的筛选条件无效', body: '请移除上方无效项，或清空筛选后重新查询。' }
       : reqLoadError
         ? { kind: 'error' as const, testId: 'requirements-error', title: '科技树加载失败', body: '暂时无法核对必备条件。已保留筛选，请重试。', actionLabel: '重试', onAction: resources.retry }
-        : !result.civs.length
-          ? { kind: 'empty' as const, testId: 'civ-empty', title: '没有符合当前条件的文明', body: '试试其他名称，或清空筛选查看全部文明。', actionLabel: '清空筛选', onAction: reset }
-          : null;
+        : filteredEmpty
+          ? { kind: 'empty' as const, testId: 'civ-empty', title: '没有符合条件的文明', body: CATALOG_FILTERED_EMPTY_BODY, actionLabel: '清空筛选', onAction: reset }
+          : !result.civs.length
+            ? { kind: 'empty' as const, testId: 'civ-empty', title: '暂无文明资料', body: '当前没有可显示的文明资料。' }
+            : null;
 
   const hasDesktopPanel = ctrl.isDesktop && (filterOpen || ctrl.previewOpen);
 
@@ -294,6 +309,7 @@ export default function CivList() {
                       conditions={conditions}
                       resolved={resolved}
                       hasContext={Boolean(context)}
+                      isFilteredEmpty={filteredEmpty}
                       onRemoveFilter={removeFilter}
                       onRemoveCondition={removeCondition}
                       onReset={reset}
