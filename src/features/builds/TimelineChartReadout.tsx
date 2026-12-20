@@ -7,6 +7,8 @@ import type { TimelineSeriesSample } from '../../domain/buildSim';
 import { formatSandboxClock } from '../../domain/sandboxDuelCore';
 import { Icon } from '../../shared/ui/Icon';
 import { AGE_FULL_ZH, formatCompactInt, type ChartDim, type SeriesFeatures } from './timelineChartModel';
+import type { SandboxWaitHint } from './custom/sandboxWaitHint';
+import { formatSandboxWaitSeconds } from './custom/sandboxWaitHint';
 import { contextMeasureStateKey, type NonGatherMeasureState, type TimelineContextMeasureState } from './timelineReadoutModel';
 import { mmss, RES_ZH, type Bottleneck } from './timelineModel';
 
@@ -21,6 +23,7 @@ interface TimelineChartReadoutProps {
   readonly inHorizonTail: boolean;
   readonly isTimeout: boolean;
   readonly contextBn: Bottleneck | null;
+  readonly liveWaitHint?: SandboxWaitHint | null;
   readonly contextHarass: readonly HarassmentTimelineWindow[];
   readonly nonGatherMeasureStates: readonly NonGatherMeasureState[];
   readonly contextMeasureStates: readonly TimelineContextMeasureState[];
@@ -46,47 +49,67 @@ function NonGatherContent({ state, aliveVillagers }: { state: NonGatherMeasureSt
   );
 }
 
-function formatContextWaitCopy(bn: Bottleneck, activeSec: number, measure: boolean): string | null {
+function formatContextWaitDisplay(
+  bn: Bottleneck | null,
+  liveWaitHint: SandboxWaitHint | null | undefined,
+  activeSec: number,
+  measure: boolean,
+): { readonly text: string; readonly step: number; readonly stepNo: number } | null {
+  if (!measure && liveWaitHint) {
+    const waitText = formatSandboxWaitSeconds(liveWaitHint.waitSec);
+    const gap = Math.max(1, Math.ceil(liveWaitHint.shortfall - 1e-6));
+    return {
+      text: `此刻等待：${liveWaitHint.resourceZh}差 ${gap}${waitText ? ` · 约再等 ${waitText}` : ''}`,
+      step: liveWaitHint.stepIndex,
+      stepNo: liveWaitHint.stepNo,
+    };
+  }
+  if (!bn) return null;
   if (bn.type === 'resource_short') {
-    const inWindow = measure || (activeSec + 1e-6 >= bn.from && activeSec < bn.to);
-    if (!measure && activeSec >= bn.to - 1e-6) return null;
+    if (!measure && (activeSec + 1e-6 < bn.from || activeSec >= bn.to)) return null;
+    if (!measure && liveWaitHint === null) return null;
     const resZh = bn.resource ? RES_ZH[bn.resource] : '资源';
     const gap = bn.shortfall !== undefined ? Math.max(1, Math.ceil(bn.shortfall - 1e-6)) : '?';
-    const remSec = measure ? Math.max(0, bn.to - bn.from) : inWindow ? Math.max(0, bn.to - activeSec) : null;
-    const waitText = remSec === null ? null : remSec < 1 ? '不足 1 秒' : `${Math.max(1, Math.round(remSec))} 秒`;
-    return `此刻等待：${resZh}差 ${gap}${waitText ? ` · 约再等 ${waitText}` : ''}`;
+    const remSec = measure ? Math.max(0, bn.to - bn.from) : Math.max(0, bn.to - activeSec);
+    const waitText = formatSandboxWaitSeconds(remSec);
+    return {
+      text: `此刻等待：${resZh}差 ${gap}${waitText ? ` · 约再等 ${waitText}` : ''}`,
+      step: bn.step,
+      stepNo: bn.step + 1,
+    };
   }
-  return `此刻等待：${bn.label}`;
+  return { text: `此刻等待：${bn.label}`, step: bn.step, stepNo: bn.step + 1 };
 }
 
 function ContextLayer({
   state,
+  liveWaitHint,
   activeSec,
   measure,
   onSelectStep,
 }: {
   state: TimelineContextMeasureState;
+  liveWaitHint?: SandboxWaitHint | null;
   activeSec: number;
   measure: boolean;
   onSelectStep?: (step: number) => void;
 }) {
-  const waitCopy = state.bottleneck !== null ? formatContextWaitCopy(state.bottleneck, activeSec, measure) : null;
-  const shownBn = waitCopy !== null ? state.bottleneck : null;
-  const empty = shownBn === null && state.harass.length === 0;
+  const display = formatContextWaitDisplay(state.bottleneck, liveWaitHint, activeSec, measure);
+  const empty = display === null && state.harass.length === 0;
   return (
-    <div className={`tlc-context-layer${shownBn !== null && state.harass.length > 0 ? ' has-both' : ''}${measure ? ' tlc-context-measure' : ' tlc-context-current'}`} aria-hidden={measure ? true : undefined}>
+    <div className={`tlc-context-layer${display !== null && state.harass.length > 0 ? ' has-both' : ''}${measure ? ' tlc-context-measure' : ' tlc-context-current'}`} aria-hidden={measure ? true : undefined}>
       {empty ? <span className="tlc-context-empty">此刻无卡点，也无外部骚扰</span> : null}
-      {shownBn !== null && waitCopy !== null && (
+      {display !== null && (
         <div className="tlc-ctx-bn">
           <span className="tlc-ctx-badge is-bad">
             <Icon name="triangle-alert" />
-            <span className="tlc-ctx-text">{waitCopy}（第 <span className="num nw">{shownBn.step + 1}</span> 步）</span>
+            <span className="tlc-ctx-text">{display.text}（第 <span className="num nw">{display.stepNo}</span> 步）</span>
           </span>
           {measure ? (
-            <span className="tlc-ctx-jump"><span>跳至第 <span className="num nw">{shownBn.step + 1}</span> 步</span><Icon name="arrow-right" /></span>
+            <span className="tlc-ctx-jump"><span>跳至第 <span className="num nw">{display.stepNo}</span> 步</span><Icon name="arrow-right" /></span>
           ) : onSelectStep ? (
-            <button type="button" className="tlc-ctx-jump" data-testid="tlc-ctx-bn-jump" onClick={() => onSelectStep(shownBn.step)}>
-              <span>跳至第 <span className="num nw">{shownBn.step + 1}</span> 步</span><Icon name="arrow-right" />
+            <button type="button" className="tlc-ctx-jump" data-testid="tlc-ctx-bn-jump" onClick={() => onSelectStep(display.step)}>
+              <span>跳至第 <span className="num nw">{display.stepNo}</span> 步</span><Icon name="arrow-right" />
             </button>
           ) : null}
         </div>
@@ -109,7 +132,7 @@ function KvBar({ color, text }: { color: string; text: string }) {
 }
 
 export function TimelineChartReadout(props: TimelineChartReadoutProps) {
-  const { dim, activeSec, sample, features, cursorMode, defaultBadgeZh, hasHorizonExt, inHorizonTail, isTimeout, contextBn, contextHarass, nonGatherMeasureStates, contextMeasureStates, onUnlock, onSelectStep } = props;
+  const { dim, activeSec, sample, features, cursorMode, defaultBadgeZh, hasHorizonExt, inHorizonTail, isTimeout, contextBn, liveWaitHint, contextHarass, nonGatherMeasureStates, contextMeasureStates, onUnlock, onSelectStep } = props;
   const modeBadgeZh = cursorMode === 'locked' ? '已锁定' : cursorMode === 'drag' ? '滑动读数' : cursorMode === 'hover' ? '悬停读数' : defaultBadgeZh;
   const v = sample.villagers;
   const totalGathered = sample.cumulativeGathered.food + sample.cumulativeGathered.wood + sample.cumulativeGathered.gold + sample.cumulativeGathered.stone;
@@ -194,7 +217,7 @@ export function TimelineChartReadout(props: TimelineChartReadoutProps) {
       {contextMeasureStates.length > 0 && (
         <div className="tlc-context-row">
           {contextMeasureStates.map((state) => <ContextLayer key={`m-${contextMeasureStateKey(state)}`} state={state} activeSec={activeSec} measure />)}
-          <ContextLayer state={{ bottleneck: contextBn, harass: contextHarass }} activeSec={activeSec} measure={false} onSelectStep={onSelectStep} />
+          <ContextLayer state={{ bottleneck: contextBn, harass: contextHarass }} liveWaitHint={liveWaitHint} activeSec={activeSec} measure={false} onSelectStep={onSelectStep} />
         </div>
       )}
     </div>

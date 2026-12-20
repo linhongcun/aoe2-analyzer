@@ -17,8 +17,8 @@ export interface OpeningTextFacts {
   readonly firstUnitZh: string | null;
   readonly hasMilitaryLine?: boolean;
   readonly effectiveEndSec: number;
-  readonly endAllocation: readonly [number, number, number, number];
-  readonly endVillagers: number;
+  readonly endAllocation: readonly [number, number, number, number] | null;
+  readonly endVillagers: number | null;
   readonly endNonGatherers?: number;
   readonly combatArmyDone: number;
   readonly lastUnitAtSec: number | null;
@@ -83,7 +83,9 @@ export function serializeOpeningPlan(facts: OpeningTextFacts): string {
   const nonGatherers = Math.max(0, Math.round(facts.endNonGatherers ?? 0));
   const thirdMetric =
     facts.hasMilitaryLine === false
-      ? `方案末村民 ${Math.round(facts.endVillagers)} 人${nonGatherers > 0 ? `（${nonGatherers} 人未采集）` : ''}`
+      ? facts.endVillagers === null
+        ? '方案末村民 未取得'
+        : `方案末村民 ${Math.round(facts.endVillagers)} 人${nonGatherers > 0 ? `（${nonGatherers} 人未采集）` : ''}`
       : facts.firstUnitAtSec === null
         ? '首批出兵 未成可战兵'
         : `首批出兵 ${fmt(facts.firstUnitAtSec)}${facts.firstUnitZh ? ` ${facts.firstUnitZh}` : ''}`;
@@ -93,7 +95,7 @@ export function serializeOpeningPlan(facts: OpeningTextFacts): string {
       `到达${facts.targetZh} ${facts.reachAgeAtSec === null ? '观察期未到达' : fmt(facts.reachAgeAtSec)}`,
       thirdMetric,
       `终点 ${fmt(facts.effectiveEndSec)}`,
-      `末期分配 ${allocationText(facts.endAllocation)}`,
+      facts.endAllocation === null ? '末期分配 未取得' : `末期分配 ${allocationText(facts.endAllocation)}`,
       bottleneckText(facts.bottleneck, facts.resultStatus),
     ].join(' · '),
   );
@@ -113,7 +115,11 @@ export function serializeOpeningPlan(facts: OpeningTextFacts): string {
 
   if (facts.hasHorizonExtension) {
     lines.push('');
-    const extension = [`延展至 ${fmt(facts.effectiveEndSec)}`, `村民 ${Math.round(facts.endVillagers)} 人`, `已成军 ${Math.round(facts.combatArmyDone)}`];
+    const extension = [
+      `延展至 ${fmt(facts.effectiveEndSec)}`,
+      facts.endVillagers === null ? '村民 未取得' : `村民 ${Math.round(facts.endVillagers)} 人`,
+      `已成军 ${Math.round(facts.combatArmyDone)}`,
+    ];
     if (facts.lastUnitAtSec !== null) extension.push(`末兵 ${fmt(facts.lastUnitAtSec)}`);
     lines.push(extension.join(' · '));
   }

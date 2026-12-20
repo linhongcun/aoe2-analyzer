@@ -177,8 +177,12 @@ export function buildStackedAreaPaths(samples: readonly TimelineSeriesSample[], 
   });
 }
 
+const CONTEXT_EPS = 1e-6;
+
 export function findContextBottleneck(v: TimelineView, activeSec: number): Bottleneck | null {
-  const hits = v.bottlenecks.filter((b) => activeSec >= b.from - 0.5 && activeSec <= b.to + 0.5);
+  const hits = v.bottlenecks.filter((b) =>
+    b.type === 'timeout' ? activeSec + CONTEXT_EPS >= b.from : activeSec + CONTEXT_EPS >= b.from && activeSec < b.to,
+  );
   if (hits.length === 0) return null;
   if (v.top) {
     const topHit = hits.find((b) => b.from === v.top!.from && b.to === v.top!.to && b.type === v.top!.type && b.step === v.top!.step);

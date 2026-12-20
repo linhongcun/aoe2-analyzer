@@ -365,6 +365,7 @@
 
 /* —— 落地分民点阵、占比条与折叠说明 —— */
 #builds.pane .cbo-allocation { display: grid; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--color-line); }
+#builds.pane .cbo-summary-sheet .cbo-allocation { margin-top: calc(var(--space-6) + 2px); padding-top: var(--space-4); }
 #builds.pane .cbo-allocation-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
 #builds.pane .cbo-allocation-head h4 { margin: 0; color: var(--color-text); font-size: var(--fs-body); }
 #builds.pane .cbo-allocation-head small { color: var(--color-muted); font-size: var(--fs-xs); font-weight: 400; }

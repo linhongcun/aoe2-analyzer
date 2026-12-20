@@ -81,7 +81,7 @@ export function SandboxPlanKpiGrid({
   const reach = byId.get('reach_age') ?? null;
   const first = byId.get('first_unit') ?? null;
   const end = byId.get('end') ?? null;
-  const endAllocation = endSample?.villagers ?? { food: 0, wood: 0, gold: 0, stone: 0, build: 0, harassed: 0, idle: 0 };
+  const endAllocation = endSample?.villagers ?? null;
   const thirdIsMilitary = hasMilitaryLine && first;
   const endLabel = thirdIsMilitary && endSample ? `方案末村民 ${fmtInt(endSample.aliveVillagers)} 人` : '末期分配';
   const isCurrent = (item: SandboxMilestoneItem | null | undefined) =>
@@ -142,18 +142,22 @@ export function SandboxPlanKpiGrid({
         </KpiButton>
       )}
 
-      <KpiButton testId="sbx-ms-end" label={endLabel} current={isCurrent(end)} atSec={end?.atSec ?? effectiveEndSec} onJump={onJump}>
-        <strong className="sbx-kpi-main sbx-kpi-end-res">
-          {RES4.map(([key, zh]) => (
-            <span key={key} className="sbx-kpi-res-item">
-              <StatIcon k={key} t={zh} />
-              <span className="num nw">{fmtInt(endAllocation[key])}</span>
+      <KpiButton testId="sbx-ms-end" label={endLabel} current={isCurrent(end)} atSec={endSample ? (end?.atSec ?? effectiveEndSec) : null} emptyText="未取得" onJump={onJump}>
+        {endAllocation && (
+          <>
+            <strong className="sbx-kpi-main sbx-kpi-end-res">
+              {RES4.map(([key, zh]) => (
+                <span key={key} className="sbx-kpi-res-item">
+                  <StatIcon k={key} t={zh} />
+                  <span className="num nw">{fmtInt(endAllocation[key])}</span>
+                </span>
+              ))}
+            </strong>
+            <span className="sbx-kpi-sub sbx-kpi-end-sub">
+              <span className="sbx-kpi-end-part num nw">{`终点 ${formatSandboxClock(effectiveEndSec)}`}</span>
             </span>
-          ))}
-        </strong>
-        <span className="sbx-kpi-sub sbx-kpi-end-sub">
-          <span className="sbx-kpi-end-part num nw">{`终点 ${formatSandboxClock(effectiveEndSec)}`}</span>
-        </span>
+          </>
+        )}
       </KpiButton>
     </div>
   );

@@ -84,12 +84,14 @@ test('mobile 390/360 summary sheet scrolling, focus loop, Esc & restore', async 
     await expect(flowBtn).toBeVisible();
     await expect(flowBtn).toContainText('下滑看收支');
 
-    const footGap = await sheet.evaluate((el) => {
+    const layout = await sheet.evaluate((el) => {
       const scroller = el.querySelector('.cbo-steady-scroll')!.getBoundingClientRect();
       const foot = el.querySelector('.cbo-steady-foot')!.getBoundingClientRect();
-      return foot.top - scroller.bottom;
+      const alloc = el.querySelector('[data-testid="cbo-steady-allocation"]')!.getBoundingClientRect();
+      return { footGap: foot.top - scroller.bottom, allocStartsAfterFold: alloc.top >= scroller.bottom - 1 };
     });
-    expect(footGap).toBeGreaterThanOrEqual(0);
+    expect(layout.footGap).toBeGreaterThanOrEqual(0);
+    expect(layout.allocStartsAfterFold).toBe(true);
 
     await flowBtn.click();
     await expect(sheet.getByTestId('cbo-allocation-food')).toBeInViewport();
@@ -108,6 +110,7 @@ test('mobile 390/360 summary sheet scrolling, focus loop, Esc & restore', async 
 });
 
 test('mobile 390 default & 360 stable scout: zero clipping, waits, clock 7-char input & paid jump', async ({ page }) => {
+  test.setTimeout(60_000);
   // 390 浅色默认方案第 36 步
   await openRoute(page, DEFAULT_PLAN, '.cbo-result', { viewport: { width: 390, height: 844 }, theme: 'light' });
   const bn390 = page.getByTestId('sbx-top-bottleneck-btn');
@@ -145,13 +148,24 @@ test('mobile 390 default & 360 stable scout: zero clipping, waits, clock 7-char 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('sbx-clock-err')).toHaveCount(0);
 
-  // 曲线三时刻（15:11.6 / 15:21.6 / 15:29.9 实付后清空倒计时）
-  await activateSandboxChart(page);
-  await expect(page.getByTestId('timeline-chart')).toBeVisible();
-  await expect(page.locator('.tlc-context-current')).toBeVisible();
+  // 动画与曲线四时刻逐字同口径（默认：15:11.3 开始前第 34 步 / 15:11.6 开始 / 15:21.6 差 20 木 / 15:29.9 实付清退）
+  for (const pt of [
+    { clock: '15:11.3', animMust: /第 34 步/, chartMust: /第 34 步/, chartMustNot: /第 36 步/ },
+    { clock: '15:11.6', animMust: /木材差 40.*第 36 步/s, chartMust: /木材差 40.*约再等 18 秒.*第 36 步/s },
+    { clock: '15:21.6', animMust: /木材差 20.*约再等 8 秒.*第 36 步/s, chartMust: /木材差 20.*约再等 8 秒.*第 36 步/s },
+    { clock: '15:29.9', animMust: null, chartMust: /此刻无卡点/ },
+  ]) {
+    await activateSandboxAnimation(page);
+    await seekSandboxClock(page, pt.clock);
+    if (pt.animMust) await expect(page.getByTestId('sbx-wait-hint')).toContainText(pt.animMust);
+    else await expect(page.getByTestId('sbx-wait-hint')).toHaveCount(0);
+    await activateSandboxChart(page);
+    await expect(page.locator('.tlc-context-current')).toContainText(pt.chartMust);
+    if (pt.chartMustNot) await expect(page.locator('.tlc-context-current')).not.toContainText(pt.chartMustNot);
+  }
   await expectNoHorizontalOverflow(page);
 
-  // 360 深色马厩方案第 21 步
+  // 360 深色马厩方案第 21 步（含 9:10.3 / 9:14.3 / 9:18.5 动画与曲线同口径）
   await openRoute(page, STABLE_SCOUT, '.cbo-result', { viewport: { width: 360, height: 800 }, theme: 'dark' });
   const bn360 = page.getByTestId('sbx-top-bottleneck-btn');
   await expect(bn360).toContainText('全程累计约 5:55');
@@ -167,6 +181,19 @@ test('mobile 390 default & 360 stable scout: zero clipping, waits, clock 7-char 
   await ensureSandboxSummaryOpen(page);
   await expect(page.getByTestId('sbx-plan-audit')).toContainText('采集 33 人');
   await expect(page.getByTestId('sbx-plan-audit')).toContainText('验证期新出未分配 3 人');
+  for (const pt of [
+    { clock: '9:10.3', animMust: /木材差 40.*第 21 步/s, chartMust: /木材差 40.*第 21 步/s, chartMustNot: undefined },
+    { clock: '9:14.3', animMust: /木材差 10.*约再等 4 秒.*第 21 步/s, chartMust: /木材差 10.*约再等 4 秒.*第 21 步/s, chartMustNot: undefined },
+    { clock: '9:18.5', animMust: null, chartMust: undefined, chartMustNot: /木材差|第 21 步/ },
+  ]) {
+    await activateSandboxAnimation(page);
+    await seekSandboxClock(page, pt.clock);
+    if (pt.animMust) await expect(page.getByTestId('sbx-wait-hint')).toContainText(pt.animMust);
+    else await expect(page.getByTestId('sbx-wait-hint')).toHaveCount(0);
+    await activateSandboxChart(page);
+    if (pt.chartMust) await expect(page.locator('.tlc-context-current')).toContainText(pt.chartMust);
+    if (pt.chartMustNot) await expect(page.locator('.tlc-context-current')).not.toContainText(pt.chartMustNot);
+  }
   await expectNoHorizontalOverflow(page);
 });
 
@@ -222,6 +249,7 @@ test('stale edit, infeasible never green no-wait, no_legal_action focus & nomad 
   await openRoute(page, '/sandbox?map=nomad', '[data-testid="cbo-mobile-generate"]', { viewport: { width: 390, height: 844 }, theme: 'light' });
   await page.getByTestId('cbo-mobile-generate').click();
   await expect(page.getByTestId('nomad-trial-result')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('nomad-trial-basis')).toContainText('仅算至首名新训村民完成，不含升城卡点分析');
   await expect(page.getByTestId('sbx-bn-strip')).toHaveCount(0);
   await expect(page.getByTestId('sbx-kpi-grid')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);

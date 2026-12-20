@@ -1,10 +1,15 @@
+import { createElement } from 'react';
+import { act, create } from 'react-test-renderer';
 import { describe, expect, it } from 'vitest';
 import type { BuildTimeline, TimelineSeriesSample } from '../../src/domain/buildSim';
+import type { SandboxMilestoneItem } from '../../src/domain/sandboxReadingModel';
 import type { SandboxOrderedStepItem } from '../../src/domain/sandboxTimelineContract';
+import { SandboxPlanKpiGrid } from '../../src/features/builds/custom/SandboxPlanKpiGrid';
 import { localizeBlockerText } from '../../src/features/builds/custom/sandboxBlockerCopy';
 import { resolveEndPopBreakdown } from '../../src/features/builds/custom/sandboxEndPopBreakdown';
 import { serializeOpeningPlan, type OpeningTextFacts } from '../../src/features/builds/custom/serializeOpening';
 import { formatSandboxWaitSeconds, resolveSandboxWaitHint } from '../../src/features/builds/custom/sandboxWaitHint';
+import { findContextBottleneck } from '../../src/features/builds/timelineChartModel';
 import type { TimelineView } from '../../src/features/builds/timelineModel';
 
 const emptyStock = { food: 0, wood: 0, gold: 0, stone: 0 };
@@ -265,5 +270,109 @@ describe('sandboxWaitHint 边界', () => {
     expect(resolveSandboxWaitHint({ v, activeStep: null, currentSec: 911.6, currentStock: emptyStock })?.waitSec).toBeCloseTo(18.3, 1);
     expect(resolveSandboxWaitHint({ v, activeStep: null, currentSec: 921.6, currentStock: emptyStock })?.waitSec).toBeCloseTo(8.3, 1);
     expect(resolveSandboxWaitHint({ v, activeStep: null, currentSec: 929.9, currentStock: emptyStock })).toBeNull();
+  });
+
+  it('findContextBottleneck 严格按 [from, to) 不提前跳步，orderedSteps 计算实时剩余缺口', () => {
+    const step34Bn = { type: 'resource_short' as const, from: 900, to: 911.6, sec: 11.6, label: '食物差 20 · 约 0:11', reasonZh: '', step: 33, resource: 'food' as const, shortfall: 20 };
+    const step36Bn = { type: 'resource_short' as const, from: 911.6, to: 929.9, sec: 18.3, label: '木材差 40 · 约 0:18', reasonZh: '', step: 35, resource: 'wood' as const, shortfall: 40 };
+    const v: TimelineView = {
+      end: 1200,
+      rows: { tc: [], food: [], wood: [], gold: [], stone: [], military: [] },
+      ages: [],
+      bottlenecks: [step34Bn, step36Bn],
+      top: step36Bn,
+      timeout: false,
+      tOut: Infinity,
+      tcIdleTotal: 6.5,
+    };
+
+    expect(findContextBottleneck(v, 911.3)?.step).toBe(33);
+    expect(findContextBottleneck(v, 911.6)?.step).toBe(35);
+    expect(findContextBottleneck(v, 929.9)).toBeNull();
+
+    const step36: SandboxOrderedStepItem = {
+      resultGeneration: 1,
+      stepIndex: 35,
+      displayStepNo: 36,
+      startAtSec: 911.6,
+      startAtTenth: 9116,
+      timePrecision: 'exact_0_1s',
+      startAge: 2,
+      sameTickGroupKey: '9116',
+      sameTickPos: 1,
+      sameTickTotal: 1,
+      isKeyNode: true,
+      noteZh: '农田',
+      stepVillagers: { food: 15, wood: 15, gold: 0, stone: 0, build: 0, harassed: 0, idle: 0 },
+      deltaFromPrevStep: null,
+      preStock: { food: 0, wood: 20, gold: 0, stone: 0 },
+      actions: [{ stepIndex: 35, actionIndex: 0, kind: 'build', count: 1, queuedAt: 911.6, paidAt: 929.9, startedAt: 929.9, doneAt: 944.8, cost: { food: 0, wood: 60, gold: 0, stone: 0 }, cashflowSeqs: [] }],
+      subEvents: [],
+      cashflowEvents: [],
+    };
+    const midHint = resolveSandboxWaitHint({
+      v,
+      activeStep: null,
+      orderedSteps: [step36],
+      currentSec: 921.6,
+      currentStock: { food: 0, wood: 40, gold: 0, stone: 0 },
+    });
+    expect(midHint?.shortfall).toBe(20);
+    expect(midHint?.waitSec).toBeCloseTo(8.3, 1);
+    expect(midHint?.stepNo).toBe(36);
+  });
+
+  it('缺末采样时末期分配 KPI 只读显未取得，复制文字不补零', () => {
+    const milestones: readonly SandboxMilestoneItem[] = [
+      { id: 'click_age', labelZh: '点击城堡', atSec: 911.5, emptyTextZh: '未点击' },
+      { id: 'reach_age', labelZh: '到达城堡', atSec: 1071.5, emptyTextZh: '未到达' },
+      { id: 'end', labelZh: '终点', atSec: 1146.5, emptyTextZh: '无终点' },
+    ];
+    let tree: ReturnType<typeof create>;
+    act(() => {
+      tree = create(
+        createElement(SandboxPlanKpiGrid, {
+          milestones,
+          clickSample: null,
+          reachSample: null,
+          endSample: null,
+          effectiveEndSec: 1146.5,
+          hasMilitaryLine: false,
+          firstUnitZh: null,
+          activeSec: 0,
+          onJump: () => {},
+        }),
+      );
+    });
+    const endNode = tree!.root.findByProps({ 'data-testid': 'sbx-ms-end' });
+    expect(endNode.type).toBe('div');
+    expect(endNode.findByType('strong').children).toEqual(['未取得']);
+    expect(endNode.findAllByType('button')).toHaveLength(0);
+
+    const text = serializeOpeningPlan({
+      civZh: '通用文明',
+      targetZh: '城堡',
+      openingTitle: '标准开局',
+      mapLabel: '通用地图',
+      resultStatus: 'feasible',
+      clickAgeAtSec: 911.5,
+      reachAgeAtSec: 1071.5,
+      firstUnitAtSec: null,
+      firstUnitZh: null,
+      hasMilitaryLine: false,
+      effectiveEndSec: 1146.5,
+      endAllocation: null,
+      endVillagers: null,
+      combatArmyDone: 0,
+      lastUnitAtSec: null,
+      bottleneck: null,
+      isHunsNoHouse: false,
+      hasHorizonExtension: false,
+      patchBuild: '188329',
+      steps: [],
+    });
+    expect(text).toContain('方案末村民 未取得');
+    expect(text).toContain('末期分配 未取得');
+    expect(text).not.toContain('0/0/0/0');
   });
 });
