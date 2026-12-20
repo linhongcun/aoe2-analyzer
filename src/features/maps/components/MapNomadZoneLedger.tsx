@@ -1,8 +1,7 @@
-/** 标准游牧板块三：全岛海陆离散资源账本、0-TC 开局声明与纯物理/沙盘边界说明。 */
+/** 标准游牧板块三：全岛海陆离散资源账本与纯物理边界说明。 */
 import type { ReactNode } from 'react';
 import { formatMapInt, formatMapPercent, formatMapTiles1 } from '../../../domain/mapMetricFormat';
 import type { DistanceTier, MapPhysicalModel } from '../../../domain/mapModelTypes';
-import { isNomadTrialPublicEnabled } from '../../../domain/sandboxMapCapability';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { pickNomadQuantile } from '../mapNomadFormat';
 import { MapZoneDl, type ZoneDlRow } from './MapWorkbenchPrimitives';
@@ -28,17 +27,7 @@ export function MapNomadZoneLedger({ model, seed }: MapNomadZoneLedgerProps) {
     </span>
   );
 
-  const trialBoundary = <>沙盘按 <Nw>1v1</Nw> 从散民汇合、建城算到首名新训村民，不含后续开局流程、船坞和渔船经济、地图策略或单位 PK。</>;
-  const scopeNote = (
-    <>
-      本页展示标准游牧（环海陆岛，不含陆地游牧或水上游牧）的地形与资源实测。游牧为 <Nw>0-TC</Nw> 散民开局，不适用标准 TC 完整沙盘经济仿真。
-      {isNomadTrialPublicEnabled() ? (
-        model.matchSize === '1v1'
-          ? <>在「用沙盘继续研究」卡片中选<Nw>「算至首名新训村民」</Nw>。{trialBoundary}</>
-          : <><Nw>{model.matchSize}</Nw> 仅提供物理资料。在「用沙盘继续研究」卡片中选<Nw>「改用 1v1 算至首民」</Nw>。{trialBoundary}</>
-      ) : '当前仅提供物理资料，暂未开放游牧首民试算。'}
-    </>
-  );
+  const scopeNote = '仅统计标准游牧环海陆岛的地形与资源，不含陆地游牧或水上游牧，不作策略推演。';
 
   const cards: readonly { readonly key: string; readonly icon: IconName; readonly title: string; readonly rows: readonly (ZoneDlRow | false | null | undefined)[] }[] = [
     {
@@ -72,9 +61,9 @@ export function MapNomadZoneLedger({ model, seed }: MapNomadZoneLedgerProps) {
   ];
 
   return (
-    <section id="sec-resources" className="map-wb-section map-wb-anchor-block" aria-labelledby="map-nomad-zone-head" data-testid="map-nomad-zone-ledger">
+    <section id="sec-resources" className="map-wb-section map-wb-anchor-block" aria-labelledby="map-wb-zones-head" data-testid="map-nomad-zone-ledger">
       <div className="map-wb-section-head ds-row-wrap-between">
-        <h4 id="map-nomad-zone-head" className="map-wb-section-title ds-row" tabIndex={-1}><span className="ds-diamond" aria-hidden="true" />全岛海陆离散资源账本与 0-TC 开局规则</h4>
+        <h4 id="map-wb-zones-head" className="map-wb-section-title ds-row" tabIndex={-1}><span className="ds-diamond" aria-hidden="true" />全岛海陆离散资源账本</h4>
         <span className="map-wb-pill map-wb-pill-link nw">环海陆岛 · 外环海域可建船坞捕鱼</span>
       </div>
       <div className="map-zone-grid ds-grid" data-testid="map-nomad-zone-grid">
@@ -84,9 +73,6 @@ export function MapNomadZoneLedger({ model, seed }: MapNomadZoneLedgerProps) {
             <MapZoneDl rows={c.rows} />
           </article>
         ))}
-      </div>
-      <div className="map-zone-summary-bar ds-subcard" data-testid="map-nomad-zero-tc-declaration">
-        <p>标准游牧 <Nw>{model.matchSize}</Nw> 单家开局实体：<strong className="num nw">0 座城镇中心</strong> · <strong className="num nw">3 名随机分散村民</strong> · <strong className="num nw">0 名初始斥候</strong> · 无预建石墙与城门 · 外环海域可建船坞捕鱼（不含单文明开局特例）。</p>
       </div>
       <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-nomad-scope-note">
         <Icon name="info" className="ic map-wb-inline-ic" />

@@ -1,6 +1,9 @@
 /** 详情页资源核心三格（主金/主石/圣物）与单家基础开局四格（TC/村民或散民/斥候/墙门）共享原语。 */
+import type { ReactNode } from 'react';
+import type { MapCalibrationState } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt } from '../../../domain/mapMetricFormat';
-import type { MapPhysicalModel, MapZoneResourceSummary } from '../../../domain/mapModelTypes';
+import type { DistanceTier, MapHerdPresetId, MapPhysicalModel, MapPlayerRole, MapSpatialRouteId, MapZoneResourceSummary } from '../../../domain/mapModelTypes';
+import { resolveMapSandboxGuidance } from '../mapSandboxMeta';
 
 export function MapResourceCoreSummary({ model, zoneSummary }: { readonly model: MapPhysicalModel; readonly zoneSummary: MapZoneResourceSummary }) {
   const isNomad = Boolean(model.nomadProfile) || model.startingAssets.townCenterCount === 0;
@@ -58,10 +61,50 @@ export function MapResourceCoreSummary({ model, zoneSummary }: { readonly model:
   );
 }
 
-export function MapBaseOpeningGrid({ model }: { readonly model: MapPhysicalModel }) {
+interface MapBaseOpeningGridProps {
+  readonly model: MapPhysicalModel;
+  readonly role?: MapPlayerRole;
+  readonly route?: MapSpatialRouteId | null;
+  readonly seed?: DistanceTier;
+  readonly herd?: MapHerdPresetId;
+  readonly calibrationState: MapCalibrationState;
+}
+
+const Nw = ({ children }: { readonly children: ReactNode }) => <span className="nw">{children}</span>;
+
+function openingScopeSuffix(model: MapPhysicalModel): ReactNode {
+  if (model.mapId === 'black-forest')
+    return (
+      <>
+        仅用 <Nw>1 局样本</Nw>的林道中位值试算，无近远档。
+      </>
+    );
+  if (model.mapId === 'nomad') return '从散民汇合、建城算到首名新训村民，外环可捕鱼，但试算不含后续经济、船坞或渔船。';
+  return '支持完整开局方案，可结合文明看差异。';
+}
+
+export function MapBaseOpeningGrid({ model, role, route, seed, herd, calibrationState }: MapBaseOpeningGridProps) {
   const isNomad = Boolean(model.nomadProfile) || model.startingAssets.townCenterCount === 0;
-  const hasWall = model.startingAssets.initialPresetWall || model.startingAssets.initialPresetGate;
-  const wallText = hasWall ? '有预置石墙与城门' : '无预置墙门';
+  const isForestChoke = model.topology.enclosedKind === 'forest_choke';
+  const hasPresetWallAndGate = model.startingAssets.initialPresetWall && model.startingAssets.initialPresetGate;
+  const wallText = hasPresetWallAndGate ? '预建石墙与城门' : isForestChoke ? '无预建墙门' : '无预置墙门';
+  const wallQualifier =
+    model.topology.enclosedKind === 'open' ? '开放地形' : isForestChoke ? '树海分隔，林间隘口需自行封堵' : hasPresetWallAndGate ? '城门朝向中场' : null;
+  const guidance = resolveMapSandboxGuidance({ mapId: model.mapId, mapName: model.name, size: model.matchSize, role, route, seed, herd, calibrationState });
+  const canUseSandbox = Boolean(guidance.href && guidance.actionLabel);
+  const scopeText: ReactNode = canUseSandbox ? (
+    model.matchSize === '1v1' ? (
+      <>
+        <Nw>1v1</Nw> 沙盘{openingScopeSuffix(model)}
+      </>
+    ) : (
+      <>
+        <Nw>{model.matchSize}</Nw> 仅查资料，试算需改用 <Nw>1v1</Nw>，{openingScopeSuffix(model)}
+      </>
+    )
+  ) : (
+    guidance.description
+  );
 
   return (
     <section id="sec-opening" className="map-wb-section map-opening-section" aria-labelledby="map-opening-head" data-testid="map-opening-section">
@@ -70,26 +113,37 @@ export function MapBaseOpeningGrid({ model }: { readonly model: MapPhysicalModel
           <span className="ds-diamond" aria-hidden="true" />
           开局条件
         </h4>
-        <span className="note">每家基础开局 · 按地图脚本，未计文明特例。</span>
+        <span className="note map-opening-head-note">每家基础开局 · 按地图脚本，未计文明特例。</span>
       </div>
       <dl className="map-opening-grid">
         <div className="map-opening-cell ds-subcard">
           <dt>城镇中心</dt>
-          <dd className="num nw">{formatMapInt(model.startingAssets.townCenterCount)} 座</dd>
+          <dd>
+            <span className="num nw">{formatMapInt(model.startingAssets.townCenterCount)} 座</span>
+          </dd>
         </div>
         <div className="map-opening-cell ds-subcard">
           <dt>{isNomad ? '散民' : '村民'}</dt>
-          <dd className="num nw">{formatMapInt(model.startingAssets.baseVillagerCount)} 名</dd>
+          <dd>
+            <span className="num nw">{formatMapInt(model.startingAssets.baseVillagerCount)} 名</span>
+          </dd>
+          {isNomad && <dd className="map-opening-sub">随机分散</dd>}
         </div>
         <div className="map-opening-cell ds-subcard">
           <dt>初始斥候</dt>
-          <dd className="num nw">{formatMapInt(model.startingAssets.scoutCount)} 名</dd>
+          <dd>
+            <span className="num nw">{formatMapInt(model.startingAssets.scoutCount)} 名</span>
+          </dd>
         </div>
         <div className="map-opening-cell ds-subcard">
           <dt>预置墙门</dt>
           <dd>{wallText}</dd>
+          {wallQualifier && <dd className="map-opening-sub">{wallQualifier}</dd>}
         </div>
       </dl>
+      <p className="map-opening-scope" data-testid="map-opening-sandbox-scope">
+        {scopeText}
+      </p>
     </section>
   );
 }

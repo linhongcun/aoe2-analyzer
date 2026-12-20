@@ -104,25 +104,10 @@ export function MapOpenWorkbenchBody({
 
       <MapZoneLedger model={model} zoneSummary={zoneSummary} herdChoice={herdChoice} />
 
-      {isTeam ? (
-        <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-wb-team-scope-note">
-          <Icon name="info" className="ic map-wb-inline-ic" />
-          <span>
-            2v2–4v4
-            开放图模式专注多规模物理尺度、无围墙拓扑、双口径推进路径与高地/开阔度实测；需结合文明、开局流程或兵种攻防做策略推演，请通过「用沙盘继续研究」卡片中的「改用
-            1v1 生成开局方案」前往沙盘（沙盘当前基于 1v1 模型）。
-          </span>
-        </div>
-      ) : (
-        <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-wb-open-scope-note">
-          <Icon name="info" className="ic map-wb-inline-ic" />
-          <span>
-            开放图模式专注阿拉伯半岛 1v1
-            物理尺度、开放地形拓扑、双口径路径与高地/开阔度实测；如需结合文明、开局流程、兵种行军或骚扰转矿做策略推演，请通过「用沙盘继续研究」卡片中的「带入
-            1v1 开局方案」前往沙盘。
-          </span>
-        </div>
-      )}
+      <div className="map-wb-notice-bar is-status map-wb-scope-note ds-row" data-testid="map-wb-open-scope-note">
+        <Icon name="info" className="ic map-wb-inline-ic" />
+        <span>开放地形的距离、高地与开阔度仅描述地图条件，不作策略推演。</span>
+      </div>
     </>
   );
 

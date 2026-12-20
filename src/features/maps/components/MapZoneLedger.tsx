@@ -1,4 +1,4 @@
-/** 板块二：三分区资源账本与开局规则（表驱动行配置，动态消费 summarizeZoneResources 与实测 Profile）。 */
+/** 板块二：三分区资源账本（表驱动行配置，动态消费 summarizeZoneResources 与实测 Profile）。 */
 import type { ReactNode } from 'react';
 import { resolveMapCalibrationSummary, type MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt, formatMapPercent, formatMapTiles1, getQuantileTierLabels, resolveDualDistance } from '../../../domain/mapMetricFormat';
@@ -146,7 +146,7 @@ export function MapZoneLedger({ model, zoneSummary, calibration, herdChoice }: M
       <div className="map-wb-section-head ds-row-wrap-between">
         <h4 id="map-wb-zones-head" className="map-wb-section-title ds-row" tabIndex={-1}>
           <span className="ds-diamond" aria-hidden="true" />
-          {isOpen ? '三分区开放资源账本与开局规则' : isForestChoke ? '黑森林三分区资源账本与开局规则' : '三分区资源账本与开局规则'}
+          {isOpen ? '三分区开放资源账本' : isForestChoke ? '黑森林三分区资源账本' : '三分区资源账本'}
         </h4>
         {isForestChoke ? (
           <span className="map-wb-pill map-wb-pill-link nw" data-testid="map-bf-water-pill"><Icon name="info" className="ic map-wb-pill-ic" />内陆概率小池塘（岸鱼）· 非海战水域</span>
@@ -165,13 +165,6 @@ export function MapZoneLedger({ model, zoneSummary, calibration, herdChoice }: M
             <MapZoneDl rows={card.rows} />
           </div>
         ))}
-      </div>
-      <div className="map-zone-summary-bar ds-subcard">
-        <p>
-          <strong>{isForestChoke || isTeamSize ? `标准 ${model.matchSize} 单家开局实体：` : '标准 1v1 开局实体：'}</strong>
-          <span className="num nw">{model.startingAssets.townCenterCount} 座</span>城镇中心 · <span className="num nw">{model.startingAssets.baseVillagerCount} 名</span>村民 · <span className="num nw">{model.startingAssets.scoutCount} 名</span>初始斥候 ·{' '}
-          {isForestChoke ? '无预建石墙与城门（树海分隔、需自行封堵林间隘口）（不含单文明开局特例）。' : `${isOpen ? '无预置石墙与城门（开放地形）' : '朝向中场预建石墙与城门'}（不含单文明开局特例，文明差异见沙盘）。`}
-        </p>
       </div>
     </section>
   );
