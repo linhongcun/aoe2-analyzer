@@ -101,6 +101,12 @@ import {
 import type { ChineseRawTech } from './chineseEconomy';
 import { alignAggregatedFactor, civDiscountFactors } from './costPolicy';
 import { createCustomSimRuntime } from './customBuildPlanner/customSimState';
+import {
+  cloneModsObj,
+  computePreparedScopeKey,
+  findBestStage1Checkpoint,
+  type Stage1PrefixCache,
+} from './buildSimStage1Checkpoint';
 import type { CustomSimOptions, CustomTimelineTrace } from './customBuildPlanner/types';
 import { HOUSE_ID, TC_BY_AGE, VILLAGER_UNIT_ID } from './gameIds';
 import { effectiveGatherRate } from './gatherRate';
@@ -537,6 +543,14 @@ function filterTimelineRows(eco: EcoData, civ: string, scope: ReturnType<typeof 
   );
 }
 
+interface Stage1PrepCacheEntry {
+  readonly scope: ReturnType<typeof simScope>;
+  readonly rows: EffectRow[];
+  readonly zeroTcPartition: ReturnType<typeof partitionAge1RowsForZeroTc> | null;
+  readonly freeChemistry: boolean;
+  readonly freeIds: Set<number>;
+}
+
 function calcGatherWorkCarry(eco: EcoData, m: ReturnType<typeof baseMods>, et: string) {
   const base = eco.villager.tasks[et]!;
   const workRate =
@@ -589,11 +603,16 @@ function calcResourceCost(
   return out;
 }
 
-function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P: SimParams, custom?: SimulateBuildCustom, recordTimelineSeries = false) {
+function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P: SimParams, custom?: SimulateBuildCustom, recordTimelineSeries = false, preparedChanged = false) {
   const m = baseMods();
   const legacy = legacyCiv(eco, civ);
-  const scope = simScope(eco, [bo], civ);
+  const stage1Hint = custom && 'naturalFood' in custom ? custom.stage1Cache : undefined;
+  const stage1Shared: Stage1PrefixCache | undefined = stage1Hint?.cache;
+  const preparedScopeKey = stage1Shared ? computePreparedScopeKey(bo) : '';
   const mechanism = civMechanism(civ);
+  const prepCacheKey = stage1Shared ? `${civ}|${P.team ? 1 : 0}|${custom?.opening?.townCenterCount === 0 ? 1 : 0}|${preparedScopeKey}` : '';
+  let cachedPrep = prepCacheKey ? (stage1Shared!.prep.get(prepCacheKey) as Stage1PrepCacheEntry | undefined) : undefined;
+  const scope = cachedPrep ? cachedPrep.scope : simScope(eco, [bo], civ);
   const campTracker = createCampOwnershipTracker();
   const fullCustom = custom && 'naturalFood' in custom ? custom : undefined;
   const customRuntime =
@@ -614,29 +633,41 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const builderMultiplier = mechanism.builderMultiplier?.(scope) ?? 1;
   const { weiRewards: weiFamily, bengaliRewards: bengaliFamily, armenians, georgians } = scope;
   m.farmNoWalk = !!mechanism.farmNoWalk?.(scope);
-  const rows = filterTimelineRows(eco, civ, scope, P.team);
+  const rows = cachedPrep ? cachedPrep.rows : filterTimelineRows(eco, civ, scope, P.team);
   const opening = custom?.opening;
   const isZeroTcStart = opening?.townCenterCount === 0;
-  const zeroTcPartition = isZeroTcStart ? partitionAge1RowsForZeroTc(rows, builderMultiplier) : null;
+  const zeroTcPartition = cachedPrep ? cachedPrep.zeroTcPartition : isZeroTcStart ? partitionAge1RowsForZeroTc(rows, builderMultiplier) : null;
   let deferredFirstTcApplied = !isZeroTcStart;
 
   let age = 1,
     ageUpClickedMask = 0,
     cachedFarmWood = -1,
     cachedHouseBt = -1,
+    cachedHouseCost: Stock | null = null,
     cachedVilCost: Stock | null = null,
+    cachedPayQHead: Pending | null = null,
+    cachedPayQHeadCost: Stock | null = null,
     cachedTcRate = 1,
     tickSheepYieldMul = 1,
     tickHuntYieldMul = 1,
     tickBerriesYieldMul = 1;
-  const costCache = new Map<string, Stock>();
+  const unitCostCache = new Map<number, Stock>();
+  const buildingCostCache = new Map<number, Stock>();
+  const techCostCache = new Map<number, Stock>();
+  const upCostCache = new Map<number, Stock>();
   let workerPool: ReturnType<typeof createWorkerPool> | null = null;
   const resetRateCache = () => {
     workerPool?.invalidateCache();
-    costCache.clear();
+    unitCostCache.clear();
+    buildingCostCache.clear();
+    techCostCache.clear();
+    upCostCache.clear();
     cachedFarmWood = -1;
     cachedHouseBt = -1;
+    cachedHouseCost = null;
     cachedVilCost = null;
+    cachedPayQHead = null;
+    cachedPayQHeadCost = null;
     cachedTcRate = m.tcRate['unit:' + TC_BY_AGE[age - 1]!] ?? 1;
     tickSheepYieldMul = m.sheepFoodMul * (m.mayanProductivity[ECO_TASK.sheep] ?? 1);
     tickHuntYieldMul = m.huntFoodMul * (m.mayanProductivity.hunt ?? 1);
@@ -677,12 +708,23 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         )
       : null;
 
-  const freeNames = new Set(rows.flatMap((r) => r.effects.filter((e) => e.kind === 'freeTech').map((e) => (e.techName ?? '').toLowerCase())));
-  const freeChemistry = freeNames.has(((eco.techs[47] as { en?: string } | undefined)?.en ?? 'chemistry').toLowerCase());
-  const freeIds = new Set<number>();
-  for (const [id, et] of Object.entries(eco.ecoTechs)) {
-    const row = et as { en?: string; name?: string };
-    if ([row.en, row.name].some((n) => n && freeNames.has(n.toLowerCase()))) freeIds.add(Number(id));
+  let freeChemistry: boolean;
+  let freeIds: Set<number>;
+  if (cachedPrep) {
+    freeChemistry = cachedPrep.freeChemistry;
+    freeIds = cachedPrep.freeIds;
+  } else {
+    const freeNames = new Set(rows.flatMap((r) => r.effects.filter((e) => e.kind === 'freeTech').map((e) => (e.techName ?? '').toLowerCase())));
+    freeChemistry = freeNames.has(((eco.techs[47] as { en?: string } | undefined)?.en ?? 'chemistry').toLowerCase());
+    freeIds = new Set<number>();
+    for (const [id, et] of Object.entries(eco.ecoTechs)) {
+      const row = et as { en?: string; name?: string };
+      if ([row.en, row.name].some((n) => n && freeNames.has(n.toLowerCase()))) freeIds.add(Number(id));
+    }
+    if (prepCacheKey) {
+      cachedPrep = { scope, rows, zeroTcPartition, freeChemistry, freeIds };
+      stage1Shared!.prep.set(prepCacheKey, cachedPrep);
+    }
   }
   const frankMillFree = !!mechanism.freeResearchOnce;
   const freeApplied = new Set<number>();
@@ -784,10 +826,12 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     paidVils = 0,
     bonusVils = 0,
     steadyObserverVils = 0;
-  const queue: Task[] = [];
-  for (const st of bo.steps) for (const a of st.actions) if (a.type === 'gather' && !a.from) for (let i = 0; i < a.count; i++) queue.push(a.task);
+  const fullQueue: Task[] = [];
+  for (const st of bo.steps) for (const a of st.actions) if (a.type === 'gather' && !a.from) for (let i = 0; i < a.count; i++) fullQueue.push(a.task);
+  let queueCursor = 0;
+  let queueExhausted = false;
   const assign = (at = 0) => {
-    const t = queue.shift();
+    const t = queueCursor < fullQueue.length ? fullQueue[queueCursor++] : ((queueExhausted = true), undefined);
     if (t) {
       pool.spawn(t, at, villagerSpeed());
       tryBindUnboundCamps();
@@ -891,8 +935,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   let researching = false;
 
   const costOf = (kind: 'unit' | 'building' | 'tech' | 'up', id: number): Stock => {
-    const cacheKey = kind + ':' + id;
-    const cached = costCache.get(cacheKey);
+    const cacheMap = kind === 'unit' ? unitCostCache : kind === 'building' ? buildingCostCache : kind === 'tech' ? techCostCache : upCostCache;
+    const cached = cacheMap.get(id);
     if (cached) return cached;
     const c: Cost =
       kind === 'unit'
@@ -907,7 +951,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (kind === 'tech') {
       if (frankMillFree && freeIds.has(id)) {
         const zero = zeroStock();
-        costCache.set(cacheKey, zero);
+        cacheMap.set(id, zero);
         return zero;
       }
       const out = zeroStock();
@@ -918,17 +962,17 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         const r = RES_LIST[ri]!;
         out[r] = Math.max(0, Math.round(applyMod(applyMod(out[r] * (applyAll ? m.techCostAll : 1), tm.all), tm[r])));
       }
-      costCache.set(cacheKey, out);
+      cacheMap.set(id, out);
       return out;
     }
     if (kind === 'up' && mechanism.techCostRule?.('up', id, scope)?.applyTechCostAll) {
       const out = zeroStock();
       for (const [k, v] of Object.entries(c)) out[RES_OF[k]!] = Math.max(0, Math.round((v ?? 0) * m.techCostAll));
-      costCache.set(cacheKey, out);
+      cacheMap.set(id, out);
       return out;
     }
     const out = calcResourceCost(c, m, kind, id, eco, civ, age, legacy);
-    costCache.set(cacheKey, out);
+    cacheMap.set(id, out);
     return out;
   };
   const techTimeOf = (tech: number) => Math.max(0, applyMod(eco.techs[tech]?.researchTime ?? 0, m.techTime[tech]));
@@ -1000,7 +1044,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   ) => {
     for (const reward of rewards) {
       const tasks = Array.from({ length: reward.count }, () =>
-        useDynamic && (queue.length === 0 || born >= finalVils) ? assignDynamicWorker(t, costOf('building', 50).wood) : assign(t),
+        useDynamic && (queueCursor >= fullQueue.length || born >= finalVils) ? assignDynamicWorker(t, costOf('building', 50).wood) : assign(t),
       );
       bonusVils += reward.count;
       rewardedSet.add(reward.tech);
@@ -1275,6 +1319,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (a.type === 'ageUp') return costOf('tech', 100 + a.age - 1);
     return zeroStock();
   };
+  const payQHeadActionCost = (p: Pending): Stock => {
+    if (cachedPayQHead === p && cachedPayQHeadCost !== null) return cachedPayQHeadCost;
+    const c = actionCost(p.a);
+    cachedPayQHead = p;
+    cachedPayQHeadCost = c;
+    return c;
+  };
   const finish = (p: Pending, t: number) => {
     p.done = true;
     obsRecorder?.noteActionDone(p.obsAction, t);
@@ -1293,7 +1344,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const spawnPaidVillager = (from: number, tcSlot: number | undefined, t: number, horizonActive: boolean) => {
     paidVils++;
     villagerEvents.push({ from, to: r1(t), step: activeStep(), ...(tcSlot !== undefined ? { tcSlot } : {}) });
-    if (horizonActive && (queue.length === 0 || born >= finalVils)) {
+    if (horizonActive && (queueCursor >= fullQueue.length || born >= finalVils)) {
       if (cachedFarmWood < 0) cachedFarmWood = costOf('building', 50).wood;
       assignDynamicWorker(t, cachedFarmWood);
     } else if (customRuntime?.isSteadyObserving() && born >= finalVils) assignObserver();
@@ -1468,44 +1519,37 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     ledger && requestedLedgerAt !== undefined && requestedLedgerAt <= 1e-9 ? ledger.snapshot(0, stock, pool.sumCarriedByRes()) : undefined;
   const useDynamicPool = Boolean(fullCustom?.dynamicPool && customRuntime);
   const horizonLimit = fullCustom?.horizonSec;
-  let t: number;
+  let t = 0;
   let timedOut = false;
 
-  for (let tick = 0; ; tick++) {
-    t = tick * TICK;
-    tickNow = t;
-    cashflowAtSec = r1(t);
+  const onReseedWood =
+    macroLedger || cashflow || obsRecorder
+      ? (w: number) => {
+          macroLedger?.noteFarmReseedWood(w, t);
+          if (cashflow && w > 1e-9) {
+            const before = { ...stock, wood: stock.wood + w };
+            cashflow.recordSpend(cashflowAtSec, null, 'auto_farm', before, { food: 0, wood: w, gold: 0, stone: 0 }, { entityKind: 'building', entityId: 50, count: 1, labelZh: '自动续田' });
+          }
+        }
+      : undefined;
+  const payAutoHouse = (): boolean => {
+    const c = cachedHouseCost ?? (cachedHouseCost = costOf('building', HOUSE_ID));
+    if (!afford(c)) return false;
+    pay(c, 'eco', cashflow ? { stepIndex: null, kind: 'auto_house', meta: { entityKind: 'building', entityId: HOUSE_ID, count: 1, labelZh: '自动补房 ×1' } } : undefined);
+    housePaidAt.push(r1(t));
+    const autoHouseItem: Construction = { building: HOUSE_ID, progress: 0, bt: buildingTime(HOUSE_ID, 25), step: -1, auto: true };
+    constructions.push(autoHouseItem);
+    obsRecorder?.bindBuildingConstruction(autoHouseItem, { buildingId: HOUSE_ID, stepIndex: null, source: 'auto_house', queuedAt: cashflowAtSec, paidAt: cashflowAtSec, builders: 1 });
+    return true;
+  };
+  const countBorrowedBuilders = (): number => {
+    let n = 0;
+    for (let i = 0; i < constructions.length; i++) if (constructions[i]!.borrowed) n++;
+    return n;
+  };
+
+  const processPayQ = (horizonActive: boolean): boolean => {
     let didSimEvent = false;
-    const horizonActive = useDynamicPool && customRuntime!.isSteadyObserving() && (horizonLimit === undefined || t <= horizonLimit + 1e-9);
-    const multiTcOrdered = horizonActive || tcBuiltCount >= 2;
-    while (nextStep < nSteps) {
-      const st = bo.steps[nextStep]!;
-      if (born < st.vils) break;
-      if (st.phase && !st.phase.endsWith('-click') && age < PHASE_AGE[st.phase as 'feudal' | 'castle' | 'imperial']) break;
-      if (st.waitForBuilt?.some((bid) => (built.get(bid) ?? 0) <= 0)) break;
-      if (nextStep > 0 && stepPending[nextStep - 1]!.some((x) => !x.paid)) break;
-      startStep(nextStep, t);
-      nextStep++;
-      didSimEvent = true;
-    }
-    harassmentRt?.tickBeforeActions(t);
-    if (customRuntime) {
-      if (cachedFarmWood < 0) cachedFarmWood = costOf('building', 50).wood;
-      const woodBefore = stock.wood;
-      const onReseedWood =
-        macroLedger || cashflow || obsRecorder
-          ? (w: number) => {
-              macroLedger?.noteFarmReseedWood(w, t);
-              if (cashflow && w > 1e-9) {
-                const before = { ...stock, wood: stock.wood + w };
-                cashflow.recordSpend(cashflowAtSec, null, 'auto_farm', before, { food: 0, wood: w, gold: 0, stone: 0 }, { entityKind: 'building', entityId: 50, count: 1, labelZh: '自动续田' });
-              }
-            }
-          : undefined;
-      if (customRuntime.tickFarms(alloc.farm, cachedFarmWood, stock, TICK, onReseedWood)) pool.markScheduleDirty();
-      const reseedWood = woodBefore - stock.wood;
-      if (reseedWood > 1e-9) ledger?.onSpend({ food: 0, wood: reseedWood, gold: 0, stone: 0 });
-    }
     const payQLenBefore = payQ.length;
     const skipPay = (p: Pending, markEvent = false) => {
       p.paid = true;
@@ -1708,7 +1752,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         p.prereq = false;
         p.blockedSince = undefined;
       }
-      const c = actionCost(a);
+      const c = payQHeadActionCost(p);
       if (!canPayWithForceDrop(c, a.type === 'ageUp')) {
         if (p.blockedSince === undefined) {
           p.blockedSince = t;
@@ -1919,20 +1963,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     }
     if (payQ.length !== payQLenBefore) didSimEvent = true;
 
+    return didSimEvent;
+  };
+  const processAutoHousesAndFarms = (horizonActive: boolean): boolean => {
+    let didSimEvent = false;
     let houseBt = 0;
     if (customRuntime) houseBt = cachedHouseBt < 0 ? (cachedHouseBt = buildingTime(HOUSE_ID, 25)) : cachedHouseBt;
     const autoHouseMargin = customRuntime ? customRuntime.autoHouseMargin(houseBt) : 2;
-    const payAutoHouse = () => {
-      const c = costOf('building', HOUSE_ID);
-      if (!afford(c)) return false;
-      pay(c, 'eco', cashflow ? { stepIndex: null, kind: 'auto_house', meta: { entityKind: 'building', entityId: HOUSE_ID, count: 1, labelZh: '自动补房 ×1' } } : undefined);
-      housePaidAt.push(r1(t));
-      const autoHouseItem: Construction = { building: HOUSE_ID, progress: 0, bt: buildingTime(HOUSE_ID, 25), step: -1, auto: true };
-      constructions.push(autoHouseItem);
-      obsRecorder?.bindBuildingConstruction(autoHouseItem, { buildingId: HOUSE_ID, stepIndex: null, source: 'auto_house', queuedAt: cashflowAtSec, paidAt: cashflowAtSec, builders: 1 });
-      didSimEvent = true;
-      return true;
-    };
     if (horizonActive) {
       if (tcBuiltCount > 0 && P.autoHouses && popCap < 200) {
         let activeAutoHouses = 0;
@@ -1946,6 +1983,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           if (popCap + pendingHousePop >= 200 || popCap + pendingHousePop - (popUsed() + pendingVils) > horizonHouseMargin) break;
           const wasConcurrent = activeAutoHouses >= 1;
           if (!payAutoHouse()) break;
+          didSimEvent = true;
           macroLedger?.noteAutoHouseBuilt(wasConcurrent);
           activeAutoHouses++;
         }
@@ -1966,10 +2004,14 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         }
       }
     } else if (tcBuiltCount > 0 && P.autoHouses && popCap < 200 && popCap - popUsed() <= autoHouseMargin && !constructions.some((c) => c.building === HOUSE_ID)) {
-      payAutoHouse();
+      if (payAutoHouse()) didSimEvent = true;
     }
 
-    if (tick % 10 === 0 && payQ.length === 0 && tcBuiltCount > 0) {
+    return didSimEvent;
+  };
+  const evaluatePhase2Auto = (horizonActive: boolean): boolean => {
+    let didSimEvent = false;
+    if (payQ.length === 0 && tcBuiltCount > 0) {
       const remainingWindowSec =
         horizonLimit !== undefined
           ? horizonActive && landingCapturedAt !== null
@@ -2359,6 +2401,10 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       }
     }
 
+    return didSimEvent;
+  };
+  const advanceConstructions = (): boolean => {
+    let didSimEvent = false;
     if (constructions.length > 0) {
       const builders = alloc.build,
         firstBuild = findFirstManualBuild();
@@ -2435,6 +2481,12 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       }
     }
 
+    return didSimEvent;
+  };
+  let didSteadyStart = false;
+  let phase2WoodCheckedClean = false;
+  const advanceQueuesAndTc = (multiTcOrdered: boolean, horizonActive: boolean): boolean => {
+    let didSimEvent = false;
     const passQueues = multiTcOrdered ? 1 : 0;
     for (let pass = 0; pass < 2; pass++) {
       if (pass === passQueues) {
@@ -2488,7 +2540,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           steadySlotDriver.at = t;
           steadySlotDriver.horizonActive = horizonActive;
           steadySlotDriver.tcVilBusy = tcState?.kind === 'vil' ? 1 : 0;
-          customRuntime.fillSteadySlots(steadySlotDriver, 'all');
+          if (customRuntime.fillSteadySlots(steadySlotDriver, 'all')) didSteadyStart = true;
         }
       } else if (tcState) {
         tcState.left -= TICK * cachedTcRate;
@@ -2546,6 +2598,486 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         }
       }
     }
+    return didSimEvent;
+  };
+  const tryIdleJump = (tick: number, tcWaitingFood: boolean, horizonActive: boolean): number => {
+    let jump = pool.nextEventDelta() - 1;
+    if (jump < 1) return 0;
+    let usedNewRelaxation = Boolean(macroLedger || horizonActive || tcWaitingFood);
+    if (macroLedger || horizonActive) {
+      const toNextSec = 9 - (tick % 10);
+      if (toNextSec < jump) jump = toNextSec;
+      if (jump < 1) return 0;
+      if (horizonLimit !== undefined) {
+        const toHorizon = Math.floor((horizonLimit - t) / TICK) - 1;
+        if (toHorizon < jump) jump = toHorizon;
+        if (jump < 1) return 0;
+      }
+    }
+    if (tcWaitingFood) {
+      const vc = cachedVilCost ?? (cachedVilCost = costOf('unit', VILLAGER_UNIT_ID));
+      const needFood = vc.food - stock.food;
+      if (needFood > 1e-9 && stock.wood + 1e-9 >= vc.wood && stock.gold + 1e-9 >= vc.gold && stock.stone + 1e-9 >= vc.stone) {
+        const fdCap = pool.estimateForceDropJumpCap(needFood, m.depositBonus.food ?? 0);
+        if (fdCap < jump) jump = fdCap;
+        if (jump < 1) return 0;
+      }
+    }
+    const relaxNoSeries = !seriesRecorder;
+    const canAffordFarmWood = customRuntime === undefined ? true : stock.wood + 1e-9 >= (cachedFarmWood < 0 ? (cachedFarmWood = costOf('building', 50).wood) : cachedFarmWood);
+    if (customRuntime !== undefined) {
+      if (relaxNoSeries && !canAffordFarmWood) {
+        const origSec = customRuntime.maxIdleSkipSec(alloc.farm, t, built, true);
+        if (origSec === 0) usedNewRelaxation = true;
+      }
+      const customSec = customRuntime.maxIdleSkipSec(alloc.farm, t, built, relaxNoSeries ? canAffordFarmWood : true);
+      const customTicks = customSec >= 1e8 ? jump : Math.floor(customSec / TICK) - 1;
+      if (customTicks < jump) jump = customTicks;
+    }
+    if (jump < 1) return 0;
+    if (tcState !== null) jump = Math.min(jump, Math.ceil((tcState.left - 1e-9) / (TICK * cachedTcRate)) - 1);
+    if (jump >= 1 && payQ.length > 0) {
+      const a0 = payQ[0]!.a;
+      if (a0.type !== 'marketTrade' && !(a0.type === 'research' && (a0.tech === 47 || a0.tech === 15) && doneTechs.has(a0.tech))) {
+        const c0 = payQHeadActionCost(payQ[0]!);
+        if (c0.food > 0 && stock.food + 1e-9 < c0.food && stock.wood + 1e-9 >= c0.wood && stock.gold + 1e-9 >= c0.gold && stock.stone + 1e-9 >= c0.stone) {
+          if (!relaxNoSeries) {
+            jump = 0;
+          } else {
+            usedNewRelaxation = true;
+            if (a0.type === 'ageUp') {
+              const fdCap = pool.estimateForceDropJumpCap(c0.food - stock.food, m.depositBonus.food ?? 0);
+              if (fdCap < jump) jump = fdCap;
+            }
+          }
+        }
+      }
+    }
+    if (jump < 1) return 0;
+    if (unitBusy.size > 0) {
+      for (const active of unitBusy.values()) {
+        jump = Math.min(jump, Math.ceil((active.left - 1e-9) / TICK) - 1);
+        if (jump < 1) break;
+      }
+    }
+    if (jump >= 1 && constructions.length > 0) {
+      const builders = alloc.build,
+        firstBuild = findFirstManualBuild();
+      for (let i = 0; i < constructions.length; i++) {
+        const c = constructions[i]!;
+        if (customRuntime?.isLockedConstruction(c)) {
+          if (!relaxNoSeries) {
+            jump = 0;
+            break;
+          }
+          usedNewRelaxation = true;
+          const lRate = customRuntime.lockedProgressPerTick(c, TICK, builderMultiplier);
+          jump = Math.min(jump, lRate > 0 ? Math.ceil((1 - 1e-9 - c.progress) / lRate) - 1 : 0);
+          if (jump < 1) break;
+          continue;
+        }
+        let rate: number;
+        if (c.building > 0) {
+          if (builders > 0 && !c.auto) {
+            if (i !== firstBuild) continue;
+            rate = c.bt > 0 ? (TICK * (builders + 2) * builderMultiplier) / (3 * c.bt) : 1;
+          } else {
+            if (!c.borrowed) {
+              jump = 0;
+              break;
+            }
+            rate = c.bt > 0 ? (TICK * builderMultiplier) / c.bt : 1;
+          }
+        } else rate = c.bt > 0 ? TICK / c.bt : 1;
+        jump = Math.min(jump, Math.ceil((1 - 1e-9 - c.progress) / rate) - 1);
+        if (jump < 1) break;
+      }
+    }
+    if (jump < 1) return 0;
+    if (didSteadyStart && usedNewRelaxation) return 0;
+    // P1-1 guard: on newly-relaxed jumps only, never cross the first unchecked whole-second Phase 2 woodline/mule decision!
+    if (usedNewRelaxation && !phase2WoodCheckedClean && !macroLedger && !horizonActive && payQ.length === 0 && tcBuiltCount > 0 && !phase2Policy?.disableWoodlineDegradation && alloc.wood > 0) {
+      const toNextSec = 9 - (tick % 10);
+      if (toNextSec < jump) jump = toNextSec;
+      if (jump < 1) return 0;
+    }
+    jump = Math.min(jump, Math.floor(((fullCustom?.maxTimeSec ?? MAX_T) - t) / TICK) - 1);
+    if (jump < 1) return 0;
+    pool.advanceClock(jump);
+    customRuntime?.advanceReseedingFarms(jump * TICK, alloc.farm, relaxNoSeries ? canAffordFarmWood : true);
+    if (tcState !== null) tcState.left -= jump * TICK * cachedTcRate;
+    const dt = jump * TICK;
+    for (const active of unitBusy.values()) active.left -= dt;
+    if (constructions.length > 0) {
+      const builders = alloc.build,
+        firstBuild = findFirstManualBuild();
+      for (let i = 0; i < constructions.length; i++) {
+        const c = constructions[i]!;
+        if (customRuntime?.isLockedConstruction(c)) {
+          customRuntime.progressLocked(c, dt, builderMultiplier);
+          continue;
+        }
+        if (c.building > 0) {
+          if (builders > 0 && !c.auto) {
+            if (i !== firstBuild) continue;
+            c.progress += c.bt > 0 ? (dt * (builders + 2) * builderMultiplier) / (3 * c.bt) : jump;
+          } else c.progress += c.bt > 0 ? (dt * builderMultiplier) / c.bt : jump;
+        } else c.progress += c.bt > 0 ? dt / c.bt : jump;
+      }
+    }
+    if (seriesRecorder && !macroLedger && !horizonActive) {
+      const jumpAt = r1((tick + jump) * TICK);
+      if (jumpAt - seriesRecorder.lastAtSec() >= 1.0 - 1e-9) seriesRecorder.recordJumpAnchor(jumpAt);
+    }
+    return jump;
+  };
+
+  const maxBornForAgeCheck = [0, 0, -1, -1, -1];
+  let checkedNoNextClick = false;
+  const prefixCache = stage1Shared?.disablePrefixBuckets ? undefined : stage1Shared?.buckets;
+  const canUsePrefixCache = Boolean(
+    prefixCache &&
+      stage1Hint &&
+      fullCustom?.skipErrorBand &&
+      !recordTimelineSeries &&
+      !cashflow &&
+      !obsRecorder &&
+      !macroLedger &&
+      !ledger &&
+      !mineTracker &&
+      !harassmentRt &&
+      customRuntime,
+  );
+  const runMaxTimeSec = fullCustom?.maxTimeSec ?? MAX_T;
+  let prefixBaseKey = '';
+  let stepKeyList: readonly string[] = [];
+  let startTick = 0;
+  let resumedAtStep = 0;
+  let resumedMidTick = false;
+
+  const captureStage1Snapshot = (curTick: number, stepCount: number, isTerminalTimeout = false) => {
+    const allPendings: Pending[] = [];
+    const pIdxMap = new Map<Pending, number>();
+    const regP = (p: Pending | undefined): number => {
+      if (!p) return -1;
+      let idx = pIdxMap.get(p);
+      if (idx === undefined) {
+        idx = allPendings.length;
+        pIdxMap.set(p, idx);
+        allPendings.push(p);
+      }
+      return idx;
+    };
+    const spIdx = stepPending.slice(0, stepCount).map((arr) => arr.map((p) => regP(p)));
+    const payQIdx = payQ.map((p) => regP(p));
+    const tcResIdx = tcResearch.map((p) => regP(p));
+    const tcStateSnap = tcState ? { kind: tcState.kind, left: tcState.left, pIdx: regP(tcState.p), age: tcState.age, tech: tcState.tech } : null;
+    const uqSnap = [...unitQueues.entries()].map(([b, q]) => [b, q.map((item) => ({ pIdx: regP(item.p), left: item.left, unit: item.unit, transitionIndex: item.transitionIndex }))] as const);
+    const ubSnap = [...unitBusy.entries()].map(([k, v]) => [k, { left: v.left, job: { pIdx: regP(v.job.p), left: v.job.left, unit: v.job.unit, transitionIndex: v.job.transitionIndex, startedAt: v.job.startedAt, batchIdx: v.job.combatBatch ? combatArmyBatches.indexOf(v.job.combatBatch) : -1 } }] as const);
+    const constrSnap = constructions.map((c) => ({
+      building: c.building, progress: c.progress, bt: c.bt, step: c.step, pIdx: regP(c.p),
+      auto: c.auto, campTask: c.campTask, autoCampTask: c.autoCampTask, autoCampKind: c.autoCampKind,
+      autoCampIsSecondaryGold: c.autoCampIsSecondaryGold, replacesCampId: c.replacesCampId, preferCampId: c.preferCampId,
+    }));
+    const pendingsSnap = allPendings.map((p) => ({
+      step: p.step, a: p.a, paid: p.paid, done: p.done, blockedSince: p.blockedSince,
+      short: p.short ? p.short.map((x) => ({ ...x })) : undefined,
+      prereq: p.prereq, missing: p.missing ? [...p.missing] : undefined,
+      siteBlockedSince: p.siteBlockedSince, siteIds: p.siteIds ? [...p.siteIds] : undefined,
+      startedAt: p.startedAt, queuedAt: p.queuedAt, queuedBusy: p.queuedBusy,
+    }));
+    return {
+      isTerminalTimeout,
+      nextStepTrigger: stepCount < nSteps ? JSON.stringify([bo.steps[stepCount]!.vils, bo.steps[stepCount]!.phase, bo.steps[stepCount]!.waitForBuilt]) : null,
+      stepKeys: stepKeyList.slice(0, stepCount),
+      queuePrefix: fullQueue.slice(0, queueCursor),
+      queueCursor,
+      queueExhausted,
+      clickVilsByAge: { ...clickVilsByAge },
+      maxBornForAgeCheck: [...maxBornForAgeCheck],
+      checkedNoNextClick,
+      finalVils,
+      maxTimeSec: runMaxTimeSec,
+      tick: curTick,
+      t,
+      nextStep: stepCount,
+      completedStepsCount,
+      landingCapturedAt,
+      landingEffectiveCampsSnapshot: landingEffectiveCampsSnapshot ? { ...landingEffectiveCampsSnapshot } : undefined,
+      landingFarmAnchorsSnapshot,
+      age,
+      ageUpClickedMask,
+      researching,
+      deferredFirstTcApplied,
+      firstPopReadyAt,
+      idleVils,
+      born,
+      paidVils,
+      bonusVils,
+      steadyObserverVils,
+      popCap,
+      fishingShips,
+      military,
+      tcBuiltCount,
+      drainPaidBirth,
+      villagerStartedAt,
+      tcIdleFrom,
+      tcIdleCause,
+      tcIdleTotal,
+      completedCombatArmy,
+      m: cloneModsObj(m),
+      stock: { ...stock },
+      alloc: { ...alloc },
+      built: [...built.entries()],
+      doneTechs: [...doneTechs],
+      freeApplied: [...freeApplied],
+      completedResearch: [...completedResearch],
+      rewardedWei: [...rewardedWei],
+      rewardedBengalis: [...rewardedBengalis],
+      appliedArmenianResearch: [...appliedArmenianResearch],
+      buildingsDone: buildingsDone.map((x) => ({ ...x })),
+      housePaidAt: [...housePaidAt],
+      villagerEvents: villagerEvents.map((x) => ({ ...x })),
+      bonusVillagerEvents: bonusVillagerEvents.map((x) => ({ ...x, pop: { ...x.pop } })),
+      idleList: idleList.map((x) => ({ ...x })),
+      ageUps: ageUps.map((x) => ({ ...x })),
+      combatArmyBatches: combatArmyBatches.map((x) => ({ ...x })),
+      combatUnitUpgrades: combatUnitUpgrades.map((x) => ({ ...x })),
+      combatTechDoneAt: { ...combatTechDoneAt },
+      startAt: startAt.slice(0, stepCount),
+      doneAt: doneAt.slice(0, stepCount),
+      snap: snap.slice(0, stepCount).map((x) => (x ? { stock: { ...x.stock }, pop: { ...x.pop }, villagers: { ...x.villagers } } : null)),
+      stepAnoms: stepAnoms.slice(0, stepCount).map((arr) => arr.map((a) => ({ ...a }))),
+      stepCost: stepCost.slice(0, stepCount).map((c) => (c ? { ...c } : undefined)),
+      pendingsSnap,
+      spIdx,
+      payQIdx,
+      tcResIdx,
+      tcStateSnap,
+      uqSnap,
+      ubSnap,
+      constrSnap,
+      activeMuleRelocations: activeMuleRelocations.map((x) => ({ ...x })),
+      market: marketState.snapshot(),
+      camp: campTracker.snapshot(constructions),
+      pool: pool.snapshot(constructions),
+      customRt: customRuntime!.snapshot(constructions, allPendings),
+    };
+  };
+
+  const restoreStage1Snapshot = (s: ReturnType<typeof captureStage1Snapshot>) => {
+    queueCursor = s.queueCursor;
+    queueExhausted = s.queueExhausted;
+    checkedNoNextClick = s.checkedNoNextClick;
+    for (let i = 0; i < 5; i++) maxBornForAgeCheck[i] = s.maxBornForAgeCheck[i]!;
+    t = s.t;
+    nextStep = s.nextStep;
+    completedStepsCount = s.completedStepsCount;
+    landingCapturedAt = s.landingCapturedAt;
+    landingEffectiveCampsSnapshot = s.landingEffectiveCampsSnapshot ? { ...s.landingEffectiveCampsSnapshot } : undefined;
+    landingFarmAnchorsSnapshot = s.landingFarmAnchorsSnapshot;
+    age = s.age;
+    ageUpClickedMask = s.ageUpClickedMask;
+    researching = s.researching;
+    deferredFirstTcApplied = s.deferredFirstTcApplied;
+    firstPopReadyAt = s.firstPopReadyAt;
+    idleVils = s.idleVils;
+    born = s.born;
+    paidVils = s.paidVils;
+    bonusVils = s.bonusVils;
+    steadyObserverVils = s.steadyObserverVils;
+    popCap = s.popCap;
+    fishingShips = s.fishingShips;
+    military = s.military;
+    tcBuiltCount = s.tcBuiltCount;
+    drainPaidBirth = s.drainPaidBirth;
+    villagerStartedAt = s.villagerStartedAt;
+    tcIdleFrom = s.tcIdleFrom;
+    tcIdleCause = s.tcIdleCause;
+    tcIdleTotal = s.tcIdleTotal;
+    completedCombatArmy = s.completedCombatArmy;
+    Object.assign(m, cloneModsObj(s.m));
+    resetRateCache();
+    Object.assign(stock, s.stock);
+    Object.assign(alloc, s.alloc);
+    built.clear();
+    for (const [k, v] of s.built) built.set(k, v);
+    doneTechs.clear(); for (const x of s.doneTechs) doneTechs.add(x);
+    freeApplied.clear(); for (const x of s.freeApplied) freeApplied.add(x);
+    completedResearch.clear(); for (const x of s.completedResearch) completedResearch.add(x);
+    rewardedWei.clear(); for (const x of s.rewardedWei) rewardedWei.add(x);
+    rewardedBengalis.clear(); for (const x of s.rewardedBengalis) rewardedBengalis.add(x);
+    appliedArmenianResearch.clear(); for (const x of s.appliedArmenianResearch) appliedArmenianResearch.add(x);
+    buildingsDone.length = 0; for (const x of s.buildingsDone) buildingsDone.push({ ...x });
+    housePaidAt.length = 0; for (const x of s.housePaidAt) housePaidAt.push(x);
+    villagerEvents.length = 0; for (const x of s.villagerEvents) villagerEvents.push({ ...x });
+    bonusVillagerEvents.length = 0; for (const x of s.bonusVillagerEvents) bonusVillagerEvents.push({ ...x, pop: { ...x.pop } });
+    idleList.length = 0; for (const x of s.idleList) idleList.push({ ...x });
+    ageUps.length = 0; for (const x of s.ageUps) ageUps.push({ ...x });
+    combatArmyBatches.length = 0; for (const x of s.combatArmyBatches) combatArmyBatches.push({ ...x });
+    combatUnitUpgrades.length = 0; for (const x of s.combatUnitUpgrades) combatUnitUpgrades.push({ ...x });
+    for (const k of Object.keys(combatTechDoneAt)) delete combatTechDoneAt[Number(k)];
+    Object.assign(combatTechDoneAt, s.combatTechDoneAt);
+    for (let i = 0; i < s.nextStep; i++) {
+      startAt[i] = s.startAt[i]!;
+      doneAt[i] = s.doneAt[i]!;
+      const sn = s.snap[i];
+      snap[i] = sn ? { stock: { ...sn.stock }, pop: { ...sn.pop }, villagers: { ...sn.villagers } } : null;
+      stepAnoms[i] = s.stepAnoms[i]!.map((a) => ({ ...a }));
+      stepCost[i] = s.stepCost[i] ? { ...s.stepCost[i]! } : undefined;
+    }
+    const restoredPendings: Pending[] = s.pendingsSnap.map((p) => ({
+      step: p.step, a: p.a, paid: p.paid, done: p.done, blockedSince: p.blockedSince,
+      short: p.short ? p.short.map((x) => ({ ...x })) : undefined,
+      prereq: p.prereq, missing: p.missing ? [...p.missing] : undefined,
+      siteBlockedSince: p.siteBlockedSince, siteIds: p.siteIds ? [...p.siteIds] : undefined,
+      startedAt: p.startedAt, queuedAt: p.queuedAt, queuedBusy: p.queuedBusy,
+    }));
+    for (let i = 0; i < s.nextStep; i++) stepPending[i] = s.spIdx[i]!.map((idx) => restoredPendings[idx]!);
+    payQ.length = 0; for (const idx of s.payQIdx) payQ.push(restoredPendings[idx]!);
+    tcResearch.length = 0; for (const idx of s.tcResIdx) tcResearch.push(restoredPendings[idx]!);
+    tcState = s.tcStateSnap ? { kind: s.tcStateSnap.kind, left: s.tcStateSnap.left, p: s.tcStateSnap.pIdx >= 0 ? restoredPendings[s.tcStateSnap.pIdx] : undefined, age: s.tcStateSnap.age, tech: s.tcStateSnap.tech } : null;
+    unitQueues.clear();
+    for (const [b, q] of s.uqSnap) unitQueues.set(b, q.map((item) => ({ p: restoredPendings[item.pIdx]!, left: item.left, unit: item.unit, ...(item.transitionIndex !== undefined ? { transitionIndex: item.transitionIndex } : {}) })));
+    unitBusy.clear();
+    for (const [k, v] of s.ubSnap) {
+      unitBusy.set(k, {
+        left: v.left,
+        job: {
+          ...(v.job.pIdx >= 0 ? { p: restoredPendings[v.job.pIdx]! } : {}),
+          left: v.job.left,
+          unit: v.job.unit,
+          ...(v.job.transitionIndex !== undefined ? { transitionIndex: v.job.transitionIndex } : {}),
+          ...(v.job.startedAt !== undefined ? { startedAt: v.job.startedAt } : {}),
+          ...(v.job.batchIdx >= 0 ? { combatBatch: combatArmyBatches[v.job.batchIdx]! } : {}),
+        },
+      });
+    }
+    constructions.length = 0;
+    for (const c of s.constrSnap) {
+      constructions.push({
+        building: c.building, progress: c.progress, bt: c.bt, step: c.step,
+        ...(c.pIdx >= 0 ? { p: restoredPendings[c.pIdx]! } : {}),
+        ...(c.auto !== undefined ? { auto: c.auto } : {}),
+        ...(c.campTask !== undefined ? { campTask: c.campTask } : {}),
+        ...(c.autoCampTask !== undefined ? { autoCampTask: c.autoCampTask } : {}),
+        ...(c.autoCampKind !== undefined ? { autoCampKind: c.autoCampKind } : {}),
+        ...(c.autoCampIsSecondaryGold !== undefined ? { autoCampIsSecondaryGold: c.autoCampIsSecondaryGold } : {}),
+        ...(c.replacesCampId !== undefined ? { replacesCampId: c.replacesCampId } : {}),
+        ...(c.preferCampId !== undefined ? { preferCampId: c.preferCampId } : {}),
+      });
+    }
+    activeMuleRelocations.length = 0;
+    for (const r of s.activeMuleRelocations) activeMuleRelocations.push({ ...r });
+    marketState.restore(s.market);
+    campTracker.restore(s.camp, constructions);
+    pool.restore(s.pool, constructions, workerFoodDraw);
+    customRuntime!.restore(s.customRt, constructions, restoredPendings);
+  };
+
+  let terminalRestored = false;
+  if (stage1Shared) stage1Shared.lastHitKind = 'miss';
+  if (canUsePrefixCache) {
+    prefixBaseKey = `${civ}|${preparedScopeKey}|${stage1Hint!.bpKey}`;
+    stepKeyList = !preparedChanged && stage1Hint!.stepKeys
+      ? stage1Hint!.stepKeys
+      : bo.steps.map((s) => JSON.stringify([s.vils, s.phase, s.waitForBuilt, s.actions]));
+    const bucket = prefixCache!.get(prefixBaseKey) as ReturnType<typeof captureStage1Snapshot>[] | undefined;
+    if (bucket) {
+      const bestCp = findBestStage1Checkpoint(bucket, { bo, stepKeyList, fullQueue, finalVils, maxTimeSec: runMaxTimeSec, clickVilsByAge });
+      if (bestCp) {
+        restoreStage1Snapshot(bestCp);
+        if (bestCp.isTerminalTimeout) {
+          timedOut = true;
+          terminalRestored = true;
+          stage1Shared!.lastHitKind = 'terminal';
+        } else {
+          startTick = bestCp.tick;
+          resumedAtStep = bestCp.nextStep;
+          resumedMidTick = true;
+          stage1Shared!.lastHitKind = 'mid';
+        }
+      }
+    }
+  }
+
+  const runTickLoop = () => {
+    if (terminalRestored) return;
+    let cpBucket = canUsePrefixCache ? prefixCache!.get(prefixBaseKey) : undefined;
+    if (canUsePrefixCache && !cpBucket) {
+      cpBucket = [];
+      prefixCache!.set(prefixBaseKey, cpBucket);
+    }
+    let lastCapturedTick = startTick;
+    let capturedThisRun = 0;
+    phase2WoodCheckedClean = false;
+    for (let tick = startTick; ; tick++) {
+      t = tick * TICK;
+      tickNow = t;
+      cashflowAtSec = r1(t);
+      let didSimEvent = resumedMidTick;
+      didSteadyStart = false;
+      resumedMidTick = false;
+      const horizonActive = useDynamicPool && customRuntime!.isSteadyObserving() && (horizonLimit === undefined || t <= horizonLimit + 1e-9);
+      const multiTcOrdered = horizonActive || tcBuiltCount >= 2;
+      while (nextStep < nSteps) {
+        const st = bo.steps[nextStep]!;
+        if (born < st.vils) break;
+        if (st.phase && !st.phase.endsWith('-click') && age < PHASE_AGE[st.phase as 'feudal' | 'castle' | 'imperial']) break;
+        if (st.waitForBuilt?.some((bid) => (built.get(bid) ?? 0) <= 0)) break;
+        if (nextStep > 0 && stepPending[nextStep - 1]!.some((x) => !x.paid)) break;
+        startStep(nextStep, t);
+        nextStep++;
+        didSimEvent = true;
+        if (
+          canUsePrefixCache &&
+          stage1Hint!.captureAllowed &&
+          cpBucket &&
+          stage1Shared!.totalSnapshots < stage1Shared!.maxTotalSnapshots &&
+          nextStep > resumedAtStep &&
+          tick - lastCapturedTick >= 60 &&
+          nextStep < nSteps &&
+          capturedThisRun < 16
+        ) {
+          let dup = false;
+          for (let ci = cpBucket.length - 1; ci >= 0; ci--) {
+            const ex = cpBucket[ci]!;
+            if (!ex.isTerminalTimeout && ex.nextStep === nextStep && ex.tick === tick && ex.clickVilsByAge[2] === clickVilsByAge[2]) {
+              dup = true;
+              break;
+            }
+          }
+          if (!dup) {
+            cpBucket.push(captureStage1Snapshot(tick, nextStep, false));
+            stage1Shared!.totalSnapshots++;
+            lastCapturedTick = tick;
+            capturedThisRun++;
+          }
+        }
+      }
+      harassmentRt?.tickBeforeActions(t);
+      if (customRuntime) {
+        if (cachedFarmWood < 0) cachedFarmWood = costOf('building', 50).wood;
+        const woodBefore = stock.wood;
+        if (customRuntime.tickFarms(alloc.farm, cachedFarmWood, stock, TICK, onReseedWood)) pool.markScheduleDirty();
+        const reseedWood = woodBefore - stock.wood;
+        if (reseedWood > 1e-9) {
+          phase2WoodCheckedClean = false;
+          ledger?.onSpend({ food: 0, wood: reseedWood, gold: 0, stone: 0 });
+        }
+      }
+      if (payQ.length > 0 && processPayQ(horizonActive)) didSimEvent = true;
+      if ((horizonActive || (tcBuiltCount > 0 && P.autoHouses && popCap < 200)) && processAutoHousesAndFarms(horizonActive)) didSimEvent = true;
+      if (tick % 10 === 0 && payQ.length === 0 && tcBuiltCount > 0) {
+        if (evaluatePhase2Auto(horizonActive)) {
+          didSimEvent = true;
+          phase2WoodCheckedClean = false;
+        } else if (!horizonActive) {
+          phase2WoodCheckedClean = true;
+        }
+      }
+      if (constructions.length > 0 && advanceConstructions()) didSimEvent = true;
+      if ((unitQueues.size > 0 || unitBusy.size > 0 || tcState !== null || (!multiTcOrdered && customRuntime !== undefined && steadySlotDriver !== null && customRuntime.isSteadyObserving())) && advanceQueuesAndTc(multiTcOrdered, horizonActive)) didSimEvent = true;
     let tcWaitingFood = false;
     if (tcBuiltCount > 0 && !tcState) {
       let cause: 'pop' | 'food' | 'other' | null = null;
@@ -2570,12 +3102,19 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         didSimEvent = true;
       } else if (!researching) {
         let nextClick: number | undefined;
+        let nextClickAge = 0;
         for (let a = age + 1; a <= 4; a++) {
           const cv = clickVilsByAge[a];
           if (cv !== undefined && (ageUpClickedMask & (1 << a)) === 0) {
             nextClick = cv;
+            nextClickAge = a;
             break;
           }
+        }
+        if (nextClick !== undefined) {
+          if (born > maxBornForAgeCheck[nextClickAge]!) maxBornForAgeCheck[nextClickAge] = born;
+        } else {
+          checkedNoNextClick = true;
         }
         const limit = customRuntime?.shouldKeepTcVillagers() ? Number.POSITIVE_INFINITY : Math.min(finalVils, nextClick ?? finalVils);
         if (born < limit) {
@@ -2613,8 +3152,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       steadySlotDriver.at = t;
       steadySlotDriver.horizonActive = horizonActive;
       steadySlotDriver.tcVilBusy = tcState?.kind === 'vil' ? 1 : 0;
-      customRuntime.fillSteadySlots(steadySlotDriver, 'tc_only');
-      customRuntime.fillSteadySlots(steadySlotDriver, 'non_tc');
+      if (customRuntime.fillSteadySlots(steadySlotDriver, 'tc_only')) didSteadyStart = true;
+      if (customRuntime.fillSteadySlots(steadySlotDriver, 'non_tc')) didSteadyStart = true;
     }
     const stepsFinished = nextStep >= nSteps && completedStepsCount === nSteps && !(drainPaidBirth && tcState?.kind === 'vil');
     if (stepsFinished && landingCapturedAt === null) {
@@ -2625,13 +3164,6 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     }
     const atHorizon = horizonLimit !== undefined && Math.abs(t - horizonLimit) <= 1e-9;
     let borrowedBuilders = -1;
-    const getBorrowedBuilders = () => {
-      if (borrowedBuilders < 0) {
-        borrowedBuilders = 0;
-        for (let i = 0; i < constructions.length; i++) if (constructions[i]!.borrowed) borrowedBuilders++;
-      }
-      return borrowedBuilders;
-    };
     if (macroLedger && horizonLimit !== undefined && t <= horizonLimit + 1e-9) {
       macroLedger.recordSampleIfNeeded({
         tick,
@@ -2642,11 +3174,11 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         paidVillagers: paidVils,
         bonusVillagers: bonusVils,
         byTask: {
-          food: FOOD.reduce((s, k) => s + alloc[k], 0),
+          food: (alloc.sheep + alloc.boar + alloc.deer + alloc.hunt + alloc.berries + alloc.farm + alloc.fish),
           wood: alloc.wood,
           gold: alloc.gold,
           stone: alloc.stone,
-          build: alloc.build + (customRuntime?.lockedBuilderCount() ?? 0) + getBorrowedBuilders(),
+          build: alloc.build + (customRuntime?.lockedBuilderCount() ?? 0) + (borrowedBuilders < 0 ? (borrowedBuilders = countBorrowedBuilders()) : borrowedBuilders),
           idle: idleVils + steadyObserverVils,
         },
         stock,
@@ -2658,7 +3190,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       const lockedBuilders = customRuntime?.lockedBuilderCount() ?? 0;
       const zeroVils = harassmentRt
         ? classifyWorkerPoolBuckets(pool.peekWorkers(), lockedBuilders, idleVils, steadyObserverVils)
-        : classifyAllocFastBuckets(alloc, lockedBuilders, getBorrowedBuilders(), idleVils, steadyObserverVils);
+        : classifyAllocFastBuckets(alloc, lockedBuilders, borrowedBuilders < 0 ? countBorrowedBuilders() : borrowedBuilders, idleVils, steadyObserverVils);
       cashflow.captureZeroSecEnd(stock, {
         food: zeroVils.food,
         wood: zeroVils.wood,
@@ -2674,7 +3206,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       const lockedBuilders = customRuntime?.lockedBuilderCount() ?? 0;
       const villagers = harassmentRt
         ? classifyWorkerPoolBuckets(pool.peekWorkers(), lockedBuilders, idleVils, steadyObserverVils)
-        : classifyAllocFastBuckets(alloc, lockedBuilders, getBorrowedBuilders(), idleVils, steadyObserverVils);
+        : classifyAllocFastBuckets(alloc, lockedBuilders, borrowedBuilders < 0 ? countBorrowedBuilders() : borrowedBuilders, idleVils, steadyObserverVils);
       seriesRecorder.recordIfNeeded({
         atSec: t,
         reachedAge: age as 1 | 2 | 3 | 4,
@@ -2744,100 +3276,21 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (nextStep >= nSteps && completedStepsCount === nSteps && !(drainPaidBirth && tcState?.kind === 'vil') && (!customRuntime || customRuntime.steadyWindowFinished(t))) break;
     if (t >= (fullCustom?.maxTimeSec ?? MAX_T)) {
       timedOut = true;
+      if (canUsePrefixCache && stage1Hint!.captureAllowed && cpBucket && nextStep < nSteps && stage1Shared!.totalSnapshots < stage1Shared!.maxTotalSnapshots) {
+        cpBucket.push(captureStage1Snapshot(tick, nextStep, true));
+        stage1Shared!.totalSnapshots++;
+      }
       break;
     }
 
-    if (!didWorkerEvent && !didSimEvent && activeMuleRelocations.length === 0 && fishingShips === 0 && !tcWaitingFood && unitQueues.size === 0 && !ledger && !macroLedger && !horizonActive) {
-      let jump = pool.nextEventDelta() - 1;
-      if (jump >= 1 && customRuntime !== undefined) {
-        const customSec = customRuntime.maxIdleSkipSec(alloc.farm, t, built);
-        const customTicks = customSec >= 1e8 ? jump : Math.floor(customSec / TICK) - 1;
-        if (customTicks < jump) jump = customTicks;
-      }
-      if (jump >= 1) {
-        if (tcState !== null) jump = Math.min(jump, Math.ceil((tcState.left - 1e-9) / (TICK * cachedTcRate)) - 1);
-        if (jump >= 1 && payQ.length > 0) {
-          const a0 = payQ[0]!.a;
-          if (a0.type !== 'marketTrade' && !(a0.type === 'research' && (a0.tech === 47 || a0.tech === 15) && doneTechs.has(a0.tech))) {
-            const c0 = actionCost(a0);
-            if (c0.food > 0 && stock.food + 1e-9 < c0.food && stock.wood + 1e-9 >= c0.wood && stock.gold + 1e-9 >= c0.gold && stock.stone + 1e-9 >= c0.stone) jump = 0;
-          }
-        }
-        if (jump >= 1 && unitBusy.size > 0) {
-          for (const active of unitBusy.values()) {
-            jump = Math.min(jump, Math.ceil((active.left - 1e-9) / TICK) - 1);
-            if (jump < 1) break;
-          }
-        }
-        if (jump >= 1 && constructions.length > 0) {
-          const builders = alloc.build,
-            firstBuild = findFirstManualBuild();
-          for (let i = 0; i < constructions.length; i++) {
-            const c = constructions[i]!;
-            if (customRuntime?.isLockedConstruction(c)) {
-              jump = 0;
-              break;
-            }
-            let rate: number;
-            if (c.building > 0) {
-              if (builders > 0 && !c.auto) {
-                if (i !== firstBuild) continue;
-                rate = c.bt > 0 ? (TICK * (builders + 2) * builderMultiplier) / (3 * c.bt) : 1;
-              } else {
-                if (!c.borrowed) {
-                  jump = 0;
-                  break;
-                }
-                rate = c.bt > 0 ? (TICK * builderMultiplier) / c.bt : 1;
-              }
-            } else rate = c.bt > 0 ? TICK / c.bt : 1;
-            jump = Math.min(jump, Math.ceil((1 - 1e-9 - c.progress) / rate) - 1);
-            if (jump < 1) break;
-          }
-        }
-        jump = Math.min(jump, Math.floor(((fullCustom?.maxTimeSec ?? MAX_T) - t) / TICK) - 1);
-        if (jump >= 1) {
-          tick += jump;
-          pool.advanceClock(jump);
-          customRuntime?.advanceReseedingFarms(jump * TICK);
-          if (tcState !== null) tcState.left -= jump * TICK * cachedTcRate;
-          const dt = jump * TICK;
-          for (const active of unitBusy.values()) active.left -= dt;
-          if (constructions.length > 0) {
-            const builders = alloc.build,
-              firstBuild = findFirstManualBuild();
-            for (let i = 0; i < constructions.length; i++) {
-              const c = constructions[i]!;
-              if (c.building > 0) {
-                if (builders > 0 && !c.auto) {
-                  if (i !== firstBuild) continue;
-                  c.progress += c.bt > 0 ? (dt * (builders + 2) * builderMultiplier) / (3 * c.bt) : jump;
-                } else c.progress += c.bt > 0 ? (dt * builderMultiplier) / c.bt : jump;
-              } else c.progress += c.bt > 0 ? dt / c.bt : jump;
-            }
-          }
-          if (tick === 0 && cashflow) {
-      const lockedBuilders = customRuntime?.lockedBuilderCount() ?? 0;
-      const zeroVils = harassmentRt
-        ? classifyWorkerPoolBuckets(pool.peekWorkers(), lockedBuilders, idleVils, steadyObserverVils)
-        : classifyAllocFastBuckets(alloc, lockedBuilders, getBorrowedBuilders(), idleVils, steadyObserverVils);
-      cashflow.captureZeroSecEnd(stock, {
-        food: zeroVils.food,
-        wood: zeroVils.wood,
-        gold: zeroVils.gold,
-        stone: zeroVils.stone,
-        build: zeroVils.build,
-        idle: zeroVils.idle,
-      });
+    if (didWorkerEvent || didSimEvent || didSteadyStart) phase2WoodCheckedClean = false;
+    if (!didWorkerEvent && !didSimEvent && !(didSteadyStart && (macroLedger || horizonActive)) && activeMuleRelocations.length === 0 && fishingShips === 0 && (!tcWaitingFood || !seriesRecorder) && unitQueues.size === 0 && !ledger && !(horizonActive && tcBuiltCount >= 2)) {
+      const jump = tryIdleJump(tick, tcWaitingFood, horizonActive);
+      if (jump >= 1) tick += jump;
     }
-    if (seriesRecorder) {
-            const jumpAt = r1(tick * TICK);
-            if (jumpAt - seriesRecorder.lastAtSec() >= 1.0 - 1e-9) seriesRecorder.recordJumpAnchor(jumpAt);
-          }
-        }
-      }
     }
-  }
+  };
+  runTickLoop();
   if (tcIdleFrom !== null) {
     idleList.push({ from: tcIdleFrom, to: t, cause: tcIdleCause, step: activeStep() });
     if (customRuntime) tcIdleTotal += t - tcIdleFrom;
@@ -3037,7 +3490,7 @@ export function simulateBuild(
     }
     return reusedOut;
   }
-  const R = runOnce(preparedBo, civ, eco, ups, P, custom, wantTimelineSeries);
+  const R = runOnce(preparedBo, civ, eco, ups, P, custom, wantTimelineSeries, preparedBo !== input);
   const nearR = near ?? R,
     farR = far ?? R;
   const steps: TimelineStep[] = preparedBo.steps.map((st, i) => {

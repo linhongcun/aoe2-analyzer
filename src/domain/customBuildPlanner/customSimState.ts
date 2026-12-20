@@ -129,7 +129,77 @@ export function createCustomSimRuntime(custom: CustomSimOptions, campOptions?: N
     return out;
   }
 
+  const snapshot = (constructions: readonly object[], pendings: readonly object[]) => {
+    const lockedEntries: [number, LockedMeta][] = [];
+    for (let ci = 0; ci < constructions.length; ci++) {
+      const meta = locked.get(constructions[ci]!);
+      if (meta) lockedEntries.push([ci, { ...meta, origins: { ...meta.origins } }]);
+    }
+    const paidEntries: [number, PaidBuild][] = [];
+    for (let pi = 0; pi < pendings.length; pi++) {
+      const pb = paidBuilds.get(pendings[pi]!);
+      if (pb) paidEntries.push([pi, { ...pb }]);
+    }
+    return {
+      food: food.snapshot(),
+      completedTechs: [...completedTechs],
+      techDoneAt: [...techDoneAt.entries()],
+      transitionBatches: transitionBatches.map((b) => ({ ...b })),
+      lockedEntries,
+      paidEntries,
+      buildingEvents: buildingEvents.map((e) => ({ ...e, returned: { ...e.returned } })),
+      tcResearchIntervals: tcResearchIntervals.map((iv) => ({ ...iv })),
+      completionTimes: [...completionTimes.entries()].map(([k, v]) => [k, [...v]] as [number, number[]]),
+      desiredState: desired.map((d) => ({ batches: d.batches.map((b) => ({ ...b })), readyDoneCount: d.readyDoneCount })),
+      steadyStartAt,
+      preTargetAgePopBlockSec,
+      darkMaxSingleTcIdleSec,
+      effectiveTcIdleTotal,
+      effectiveDarkMaxSingleTcIdleSec,
+      effectivePreTargetAgePopBlockSec,
+      feudalReachAt,
+      targetAgeReachedAt,
+    };
+  };
+  const restore = (s: ReturnType<typeof snapshot>, constructions: readonly object[], pendings: readonly object[]) => {
+    food.restore(s.food);
+    completedTechs.clear();
+    for (const id of s.completedTechs) completedTechs.add(id);
+    techDoneAt.clear();
+    for (const [k, v] of s.techDoneAt) techDoneAt.set(k, v);
+    transitionBatches.length = 0;
+    for (const b of s.transitionBatches) transitionBatches.push({ ...b });
+    lockedList.clear();
+    for (const [ci, meta] of s.lockedEntries) {
+      const c = constructions[ci]!;
+      locked.set(c, { ...meta, origins: { ...meta.origins } });
+      lockedList.add(c);
+    }
+    for (const [pi, pb] of s.paidEntries) {
+      paidBuilds.set(pendings[pi]!, { ...pb });
+    }
+    buildingEvents.length = 0;
+    for (const e of s.buildingEvents) buildingEvents.push({ ...e, returned: { ...e.returned } });
+    tcResearchIntervals.length = 0;
+    for (const iv of s.tcResearchIntervals) tcResearchIntervals.push({ ...iv });
+    completionTimes.clear();
+    for (const [k, v] of s.completionTimes) completionTimes.set(k, [...v]);
+    for (let i = 0; i < desired.length; i++) {
+      desired[i]!.batches = s.desiredState[i]!.batches.map((b) => ({ ...b }));
+      desired[i]!.readyDoneCount = s.desiredState[i]!.readyDoneCount;
+    }
+    steadyStartAt = s.steadyStartAt;
+    preTargetAgePopBlockSec = s.preTargetAgePopBlockSec;
+    darkMaxSingleTcIdleSec = s.darkMaxSingleTcIdleSec;
+    effectiveTcIdleTotal = s.effectiveTcIdleTotal;
+    effectiveDarkMaxSingleTcIdleSec = s.effectiveDarkMaxSingleTcIdleSec;
+    effectivePreTargetAgePopBlockSec = s.effectivePreTargetAgePopBlockSec;
+    feudalReachAt = s.feudalReachAt;
+    targetAgeReachedAt = s.targetAgeReachedAt;
+  };
   return {
+    snapshot,
+    restore,
     completedTechs,
     trainingSitesFor: (unit: number): number[] | undefined => custom.trainingSites[unit],
     onResearchComplete(id: number, at = 0) { completedTechs.add(id); if (!techDoneAt.has(id)) techDoneAt.set(id, r1(at)); },
@@ -183,6 +253,12 @@ export function createCustomSimRuntime(custom: CustomSimOptions, campOptions?: N
       c.progress += c.bt > 0 ? (tick * (meta.total + 2) * builderMultiplier) / (3 * c.bt) : 1;
       meta.villagerSeconds += meta.total * tick;
     },
+    lockedProgressPerTick(construction: object, tick: number, builderMultiplier: number): number {
+      const meta = locked.get(construction);
+      if (!meta) return 0;
+      const c = construction as { bt: number };
+      return c.bt > 0 ? (tick * (meta.total + 2) * builderMultiplier) / (3 * c.bt) : 1;
+    },
     completeConstruction(construction: object, at: number, alloc: Alloc): Partial<Record<Task, number>> | null {
       const c = construction as { building: number; p?: object };
       if (c.building > 0) {
@@ -216,8 +292,8 @@ export function createCustomSimRuntime(custom: CustomSimOptions, campOptions?: N
     releaseFarmPlot: food.releaseFarmPlot,
     farmRemaining: food.farmRemaining,
     advanceReseedingFarms: food.advanceReseeding,
-    maxIdleSkipSec(allocFarm: number, at: number, built: BuiltMap): number {
-      if (food.hasPendingFarmWork(allocFarm)) return 0;
+    maxIdleSkipSec(allocFarm: number, at: number, built: BuiltMap, canAffordFarmWood = true): number {
+      if (food.hasPendingFarmWork(allocFarm, canAffordFarmWood)) return 0;
       const reseedCap = food.minReseedLeftSec();
       if (steadyStartAt === null) return reseedCap;
       let capAt = Number.POSITIVE_INFINITY;
@@ -255,8 +331,9 @@ export function createCustomSimRuntime(custom: CustomSimOptions, campOptions?: N
     fillSteadySlots(
       input: { at: number; built: BuiltMap; busy: (b: number, s: number) => boolean; queued: (b: number, u: number) => boolean; paying: (u: number) => boolean; start: (u: number, b: number, s: number) => number | null },
       filter: 'all' | 'tc_only' | 'non_tc' = 'all',
-    ) {
-      if (steadyStartAt === null) return;
+    ): boolean {
+      if (steadyStartAt === null) return false;
+      let started = false;
       for (const slot of desired) {
         const isExtraTc = slot.unitId === 83 && slot.buildingId === 109;
         if ((isExtraTc && slot.slot === 0) || (filter === 'tc_only' && !isExtraTc) || (filter === 'non_tc' && isExtraTc)) continue;
@@ -264,8 +341,10 @@ export function createCustomSimRuntime(custom: CustomSimOptions, campOptions?: N
         if (openBatch(slot) || input.busy(slot.buildingId, slot.slot) || input.queued(slot.buildingId, slot.unitId) || input.paying(slot.unitId)) continue;
         if (input.start(slot.unitId, slot.buildingId, slot.slot) !== null) {
           slot.batches.push({ unitId: slot.unitId, buildingId: slot.buildingId, slot: slot.slot, startedAt: r1(input.at), doneAt: null, source: 'steady' });
+          started = true;
         }
       }
+      return started;
     },
     steadyWindowFinished(at: number) {
       if (custom.horizonSec !== undefined) return at >= custom.horizonSec - EPS;

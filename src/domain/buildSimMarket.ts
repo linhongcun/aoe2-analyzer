@@ -186,7 +186,29 @@ export function createSimMarketState() {
     return failure;
   }
 
-  return { base, trades, failures, execute, recordMissingMarket };
+  function snapshot() {
+    return {
+      base: { ...base },
+      trades: trades.map((tr) => ({ ...tr, stockBefore: { ...tr.stockBefore }, stockAfter: { ...tr.stockAfter }, nextQuote: { ...tr.nextQuote } })),
+      failures: failures.map((fl) => ({ ...fl, stockAfter: { ...fl.stockAfter } })),
+    };
+  }
+  function restore(s: ReturnType<typeof snapshot>) {
+    base.Food = s.base.Food;
+    base.Wood = s.base.Wood;
+    base.Stone = s.base.Stone;
+    trades.length = 0;
+    for (let i = 0; i < s.trades.length; i++) {
+      const tr = s.trades[i]!;
+      trades.push({ ...tr, stockBefore: { ...tr.stockBefore }, stockAfter: { ...tr.stockAfter }, nextQuote: { ...tr.nextQuote } });
+    }
+    failures.length = 0;
+    for (let i = 0; i < s.failures.length; i++) {
+      const fl = s.failures[i]!;
+      failures.push({ ...fl, stockAfter: { ...fl.stockAfter } });
+    }
+  }
+  return { base, trades, failures, execute, recordMissingMarket, snapshot, restore };
 }
 
 /** 供规划器预估有序市场操作的净黄金与净资源收支（同源 marketQuote，不另写公式）。 */

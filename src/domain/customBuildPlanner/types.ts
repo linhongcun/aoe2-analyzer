@@ -11,6 +11,7 @@ import type { BuildSimLedgerOptions } from '../buildHarassmentTypes';
 import type { MineCapsInput } from '../buildMineDepletion';
 import type { DistanceTier, MapHerdPresetId, MapPhysicalModel } from '../mapModelTypes';
 import type { InitialSetupConfig, NoLegalActionDiagnosis, ResolvedOpeningState } from '../sandboxStartConfig';
+import type { Stage1SimHint } from '../buildSimStage1Checkpoint';
 import type { Trees } from '../types';
 import type {
   CustomMarketGoal,
@@ -422,6 +423,7 @@ export interface CustomSimOptions extends BuildSimLedgerOptions {
   dynamicAssignOverride?: Task;
   /** 二期领域层内部测试策略选项（不暴露至 UI 或 URL） */
   phase2Policy?: BuildSimPhase2PolicyOptions;
+  stage1Cache?: Stage1SimHint;
   /** 动态配工稳态配比参考（由 makeCustomSimOptions 从 steady 派生） */
   dynamicTargetHint?: {
     readonly requiredExact: Readonly<Record<Res, number>>;

@@ -46,8 +46,9 @@ export function generateCandidatePlan(
   eco: EcoData,
   buildingAge?: Record<number, number>,
   trees?: Trees,
+  precomputed?: { readonly noHouses: boolean; readonly autoFreeTechs: ReadonlySet<number>; readonly campPhysics: ReturnType<typeof buildCivCampPhysicsSnapshot> },
 ): GeneratedPlan {
-  const noHouses = civNoHouses(eco, goal.civ);
+  const noHouses = precomputed ? precomputed.noHouses : civNoHouses(eco, goal.civ);
   const click = params.feudalClickVils;
   const castleClick = goal.targetAge >= 3 ? click + params.feudalAddedVils : click;
   const freeAtCastle = goal.targetAge >= 3 && goal.civ === 'Bengalis' ? 2 : 0;
@@ -60,9 +61,8 @@ export function generateCandidatePlan(
   const writer = createPlanWriter(goal.civ, goal.opening.townCenterCount, freeCampBuildings);
   const { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, campOnce } = writer;
   const builderPlans: BuilderPlan[] = [];
-  const autoFreeTechs = new Set(freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team));
-  const allPlanTechs = [...new Set([...goal.techs.effectiveEcoTechs, ...autoFreeTechs])];
-  const campPhysics = buildCivCampPhysicsSnapshot(eco, goal, allPlanTechs);
+  const autoFreeTechs = precomputed ? precomputed.autoFreeTechs : new Set(freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team));
+  const campPhysics = precomputed ? precomputed.campPhysics : buildCivCampPhysicsSnapshot(eco, goal, [...new Set([...goal.techs.effectiveEcoTechs, ...autoFreeTechs])]);
   const explicitTechSet = new Set(goal.techs.ecoTechs);
   const needResearchTech = (id: number) => !autoFreeTechs.has(id) || explicitTechSet.has(id);
   const ftBudget = feudalTransitionBudget(goal.feudalTransition, eco, goal.civ);
