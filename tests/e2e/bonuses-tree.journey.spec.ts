@@ -20,6 +20,7 @@ import {
   type Page,
 } from './helpers/journey';
 
+import { runBonusEffectFirstDensityAudit, runBonusFilterAndReturnAudit } from './helpers/bonusCatalogRows';
 import { expectTreeNodeTouchRoundTrip, openTechTreeScenario, pickTreeCiv, readTreeGeometry, settleTreeGeometry } from './helpers/tree';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -196,7 +197,7 @@ test('bonuses encyclopedia: 56 civs / 281 entries, English search, team filter, 
   await page.locator('#bq').fill('');
   await page.getByRole('radio', { name: '团队', exact: true }).click();
   await page.getByRole('radio', { name: /仅文本/ }).click();
-  await expect(page.locator('#blist li').first().locator('.tag.team')).toHaveText('团队加成 · 1v1 本方常驻');
+  await expect(page.locator('#blist li').first().locator('.bg-team-note')).toHaveText('团队加成 · 1v1 本方常驻');
   await page.locator('#bq').fill('没有这个加成zz');
   await expect(page.locator('#blist[role="status"]')).toContainText('没有符合条件的加成。');
   await page.getByRole('button', { name: '清除筛选' }).click();
@@ -422,6 +423,8 @@ for (const width of [360, 390, 1280] as const) {
     await page.waitForTimeout(230);
     await scrollBonusesMid(page);
     await nextFrames(page, 1);
+    const midScrollY = await page.evaluate(() => window.scrollY);
+    expect(midScrollY).toBeGreaterThan(5000);
     await instrumentBonusScrollTo(page);
 
     await bq.click();
@@ -430,7 +433,7 @@ for (const width of [360, 390, 1280] as const) {
     await cdp.send('Input.imeSetComposition', { text: 'falan', selectionStart: 5, selectionEnd: 5 });
     await page.waitForTimeout(180);
     await expect(bq).toHaveValue('falan');
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(9000);
+    expect(await page.evaluate(() => window.scrollY)).toBe(midScrollY);
     expect(await bonusScrollCalls(page)).toBe(0);
 
     await page.waitForTimeout(120);
@@ -440,7 +443,10 @@ for (const width of [360, 390, 1280] as const) {
     await expect(firstBonusGroup(page).locator('.bg-head h2')).toHaveText('法兰克');
     await expect(bq).toHaveValue('法兰克');
     await expect(bq).toBeFocused();
-    expect(await bonusScrollCalls(page)).toBe(1);
+    // 若浏览器在结果缩小时已把 scrollY 钳制到新 maxScroll 且锚点已露出在吸顶栏下方，BonusList 正确跳过多余滚动
+    const afterIme = await bonusAnchorMetrics(page, width <= 720);
+    expect(afterIme.anchorTop).toBeGreaterThanOrEqual(afterIme.stickyBottom - 1);
+    expect(await bonusScrollCalls(page)).toBeLessThanOrEqual(1);
 
     await bq.pressSequentially('x');
     await expect(page.locator('#bcnt')).toContainText('0 / 281');
@@ -573,4 +579,14 @@ test('bonuses scroll reset preserves jump-to-civ, detail return and ?q= hydratio
   await nextFrames(page, 2);
   await expectAxeClean(page, { include: '#bonuses', tags: AXE_TAGS, label: 'bonuses-list axe' });
   await expectNoHorizontalOverflow(page);
+});
+
+test('bonuses effect-first density, wrapping, no-pill cats, contrast & team boundary across viewports/themes', async ({ browser }) => {
+  test.setTimeout(90_000);
+  await runBonusEffectFirstDensityAudit(browser);
+});
+
+test('bonuses exact filter counts, child click zones, Tab/Enter & cross-width return round-trips', async ({ browser }) => {
+  test.setTimeout(90_000);
+  await runBonusFilterAndReturnAudit(browser);
 });

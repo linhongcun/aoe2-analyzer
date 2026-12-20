@@ -6,12 +6,12 @@ import { allCivBonuses, BONUS_CATS, type CivBonusEnt } from '../../../domain/civ
 import { bonusLevel, LEVEL_ZH, type BonusLevel } from '../../../domain/bonusUsage';
 import type { CatalogResultState } from '../../../domain/catalogResultCount';
 import { CivIcon } from '../../../shared/ui/art';
-import { BonusText } from '../../../shared/ui/BonusBody';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { CatalogResultCount, CatalogShell } from '../../../shared/ui/CatalogShell';
 import { SearchInput } from '../../../shared/ui/widgets';
 import { useSticky } from '../../../shared/utils/sticky';
+import { BonusRowText } from './bonusRowText';
 import {
   currentBonusHistoryEntryKey,
   hasAppliedBonusIncomingKey,
@@ -423,27 +423,21 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
                           data-bonus-key={`${b.civ}:${b.idx}`}
                           onClick={handleRowClick({ kind: 'bonus', civ: b.civ, idx: String(b.idx), destinationPath: dest })}
                         >
-                          {b.team ? (
-                            <>
-                              <span className="bg-team-top">
-                                <span className="tag team">团队加成 · 1v1 本方常驻</span>
-                                <span className={`tag bg-lv ${LEVEL_CLASS[level]}`}>{LEVEL_ZH[level]}</span>
-                              </span>
-                              <span className="bg-zh"><BonusText b={b} linked={false} /></span>
-                            </>
-                          ) : (
-                            <>
-                              <span className="bg-row-main">
-                                {b.cats.length > 0 && (
-                                  <span className="bg-cats">
-                                    {b.cats.map((c) => <span key={c} className="tag bg-cat">{c}</span>)}
-                                  </span>
-                                )}
-                                <span className="bg-zh"><BonusText b={b} linked={false} /></span>
-                              </span>
-                              <span className={`tag bg-lv ${LEVEL_CLASS[level]}`}>{LEVEL_ZH[level]}</span>
-                            </>
-                          )}
+                          <span className="bg-row-body">
+                            <span className="bg-zh"><BonusRowText b={b} /></span>
+                            <span className="bg-meta">
+                              {b.team ? (
+                                <span className="bg-team-note">团队加成 · 1v1 本方常驻</span>
+                              ) : b.cats.length > 0 ? (
+                                <span className="bg-cats">
+                                  {b.cats.map((c, index) => (
+                                    <span key={c} className="bg-cat">{index < b.cats.length - 1 ? `${c}、` : c}</span>
+                                  ))}
+                                </span>
+                              ) : null}
+                              <span className={`bg-lv ${LEVEL_CLASS[level]}`}>{LEVEL_ZH[level]}</span>
+                            </span>
+                          </span>
                           <Icon name="chevron-right" />
                         </Link>
                       </li>
