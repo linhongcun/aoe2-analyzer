@@ -122,7 +122,7 @@ export default function CivList() {
     if (!filterOpen) return;
     const wantSearch = focusOptionSearchRef.current;
     focusOptionSearchRef.current = false;
-    window.requestAnimationFrame(() => {
+    const focusFrame = window.requestAnimationFrame(() => {
       (wantSearch ? document.querySelector<HTMLInputElement>('#option-search') : filterCloseRef.current)?.focus({ preventScroll: true });
     });
     const onKey = (event: KeyboardEvent) => {
@@ -132,7 +132,10 @@ export default function CivList() {
       }
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [filterOpen]);
 
   const active = Boolean(filters.q.trim() || filters.ty || filters.dlc || conditions.length);

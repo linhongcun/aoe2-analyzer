@@ -21,7 +21,7 @@ import { buildTechCatalog, readTechCatalogQuery, writeTechCatalogQuery } from '.
 import { evaluateTechPreviewTools } from '../../src/features/techs/logic/techPreviewTools';
 import { buildUnitCatalog, readUnitCatalogQuery, unitBatchCostInfo, writeUnitCatalogQuery } from '../../src/features/units/logic/unitCatalog';
 import { evaluateUnitPreviewTools } from '../../src/features/units/logic/unitPreviewTools';
-import { createEntityCompactFocusGuard, syncEntityStickyLayout, useEntityStickyLayout } from '../../src/shared/hooks/useEntityCatalog';
+import { createEntityCompactFocusGuard, syncEntityStickyLayout, useEntityCatalogHotkeys, useEntityStickyLayout } from '../../src/shared/hooks/useEntityCatalog';
 import { EntityActiveFilterBar, EntityStateBox } from '../../src/shared/ui/EntityCatalogParts';
 import { measureCatalogStickyBottom, measureCatalogStickyReserve, revealCatalogKeyboardFocus } from '../../src/shared/utils/entityCatalogDom';
 import {
@@ -438,5 +438,119 @@ describe('四目录零结果去重、状态判定优先级与无词筛空组合'
     const validBuildingIds = new Set(buildTechCatalog(CORE, readTechCatalogQuery(new URLSearchParams(), null).query).buildingIds);
     const techNoQ = readTechCatalogQuery(new URLSearchParams('type=UniqueTech&building=12'), validBuildingIds);
     expect([techNoQ.hasInvalidFilters, buildTechCatalog(CORE, techNoQ.query).items.length, buildTechCatalog(CORE, { ...techNoQ.query, building: '' }).items.length]).toEqual([false, 0, 112]);
+  });
+});
+
+describe('useEntityCatalogHotkeys 布局阶段同步挂载与跨目录切换防吞键', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('在 commit 的 layout 阶段同步切换 document keydown 监听、跳过无效引用且不因状态变化重绑', async () => {
+    class MockEl {
+      tagName: string;
+      isContentEditable: boolean;
+      isConnected: boolean;
+      focus = vi.fn();
+      constructor(tagName = 'DIV', opts: { editable?: boolean; connected?: boolean } = {}) {
+        this.tagName = tagName;
+        this.isContentEditable = Boolean(opts.editable);
+        this.isConnected = opts.connected ?? true;
+      }
+    }
+    const listeners = new Set<(e: Record<string, unknown>) => void>();
+    const addSpy = vi.fn((type: string, cb: (e: Record<string, unknown>) => void) => {
+      if (type === 'keydown') listeners.add(cb);
+    });
+    const removeSpy = vi.fn((type: string, cb: (e: Record<string, unknown>) => void) => {
+      if (type === 'keydown') listeners.delete(cb);
+    });
+    let overlayOpen = false;
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('HTMLElement', MockEl);
+    vi.stubGlobal('document', {
+      addEventListener: addSpy,
+      removeEventListener: removeSpy,
+      querySelector: () => (overlayOpen ? new MockEl('DIV') : null),
+    });
+
+    const fire = (overrides: Record<string, unknown> = {}) => {
+      const ev = {
+        key: '/',
+        defaultPrevented: false,
+        isComposing: false,
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        target: new MockEl('BODY'),
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        ...overrides,
+      };
+      for (const cb of [...listeners]) cb(ev);
+      return ev;
+    };
+
+    const civSearch = new MockEl('INPUT', { connected: true });
+    const unitSearch = new MockEl('INPUT', { connected: true });
+    const civRef: { current: HTMLInputElement | null } = { current: civSearch as unknown as HTMLInputElement };
+    const unitRef: { current: HTMLInputElement | null } = { current: unitSearch as unknown as HTMLInputElement };
+
+    function Harness({ route, previewOpen, narrowModalOpen, onClose }: { route: 'civs' | 'units'; previewOpen: boolean; narrowModalOpen: boolean; onClose: () => void }) {
+      useEntityCatalogHotkeys({
+        previewOpen,
+        narrowModalOpen,
+        searchRef: route === 'civs' ? civRef : unitRef,
+        closePreview: onClose,
+      });
+      return null;
+    }
+
+    const close1 = vi.fn();
+    const close2 = vi.fn();
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(createElement(Harness, { route: 'civs', previewOpen: false, narrowModalOpen: false, onClose: close1 }));
+    });
+    expect([addSpy.mock.calls.length, removeSpy.mock.calls.length, listeners.size]).toEqual([1, 0, 1]);
+
+    // 切换路由时旧监听同步卸下、新监听同步挂上，直接命中 #uq 而不会被旧目录吞键
+    await act(async () => {
+      view.update(createElement(Harness, { route: 'units', previewOpen: true, narrowModalOpen: false, onClose: close2 }));
+    });
+    expect([addSpy.mock.calls.length, removeSpy.mock.calls.length, listeners.size]).toEqual([2, 1, 1]);
+    const slashUnit = fire();
+    expect([slashUnit.defaultPrevented, civSearch.focus.mock.calls.length, unitSearch.focus.mock.calls.length]).toEqual([true, 0, 1]);
+
+    // 状态与回调更新不重绑 document 监听，Escape 仍读取最新回调
+    await act(async () => {
+      view.update(createElement(Harness, { route: 'units', previewOpen: true, narrowModalOpen: false, onClose: close1 }));
+    });
+    expect([addSpy.mock.calls.length, removeSpy.mock.calls.length, listeners.size]).toEqual([2, 1, 1]);
+    const esc = fire({ key: 'Escape' });
+    expect([esc.defaultPrevented, close1.mock.calls.length, close2.mock.calls.length]).toEqual([true, 1, 0]);
+
+    // 浮层、可编辑目标、修饰键、合成态、窄屏模态均不抢焦且不拦截
+    overlayOpen = true;
+    expect(fire().defaultPrevented).toBe(false);
+    overlayOpen = false;
+    expect(fire({ target: new MockEl('INPUT') }).defaultPrevented).toBe(false);
+    expect(fire({ target: new MockEl('DIV', { editable: true }) }).defaultPrevented).toBe(false);
+    expect(fire({ ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(fire({ isComposing: true }).defaultPrevented).toBe(false);
+    await act(async () => {
+      view.update(createElement(Harness, { route: 'units', previewOpen: false, narrowModalOpen: true, onClose: close1 }));
+    });
+    expect(fire().defaultPrevented).toBe(false);
+
+    // 断开连接或空 searchRef 不调用 preventDefault，避免静默吞掉 '/'
+    await act(async () => {
+      view.update(createElement(Harness, { route: 'units', previewOpen: false, narrowModalOpen: false, onClose: close1 }));
+    });
+    unitSearch.isConnected = false;
+    expect(fire().defaultPrevented).toBe(false);
+    unitRef.current = null;
+    expect(fire().defaultPrevented).toBe(false);
+    await act(async () => view.unmount());
+    expect(listeners.size).toBe(0);
   });
 });
