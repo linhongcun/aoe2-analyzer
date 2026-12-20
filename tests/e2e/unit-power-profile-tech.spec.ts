@@ -320,3 +320,78 @@ test('responsive themes, axe cleanliness and downstream tool handoff stay intact
   await openRoute(page, '/simulator', '#simwork .simtab', { viewport: { width: 1280, height: 900 } });
   await expect(page).toHaveURL(/#\/simulator$/);
 });
+
+test('manual mode switch while trees pending or failed preserves civ and full-tech intent', async ({ browser }) => {
+  const runCase = async (mode: 'hold' | 'fail', clickTarget: '帝王满科技' | '基础属性') => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const errors: string[] = [];
+    try {
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => errors.push(String(e)));
+      p.on('console', (msg) => {
+        if (msg.type() === 'error') errors.push(msg.text());
+      });
+      let phase: 'hold' | 'fail' | 'pass' = mode;
+      let releaseHold!: () => void;
+      const hold = new Promise<void>((resolve) => (releaseHold = resolve));
+      await p.route(/\/assets\/trees-[^/]+\.js(?:\?.*)?$/, async (route) => {
+        if (phase === 'hold') await hold;
+        if (phase === 'fail') return route.abort();
+        return route.continue();
+      });
+      await openRoute(p, '/unit/569', '#unit-core .ud-peer-cell', { viewport: { width: 1280, height: 900 } });
+      await pickCiv(p, '#unitciv', 'Franks');
+      await expect(p.locator('[data-t="unit-core-mode-pill"]')).toHaveText('待恢复');
+      if (mode === 'fail') await expect(p.locator('[data-t="unit-core-trees-retry"]')).toBeVisible();
+      await modeBtn(p, clickTarget).click();
+      if (clickTarget === '帝王满科技') {
+        await expect(p, `${mode} 切满档不应提前写空数组`).toHaveURL(/#\/unit\/569$/);
+      } else {
+        await expect(p, `${mode} 切基础应保留法兰克`).toHaveURL(/#\/unit\/569\?civ=Franks$/);
+      }
+      phase = 'pass';
+      if (mode === 'hold') releaseHold();
+      else await p.locator('[data-t="unit-core-trees-retry"]').click();
+      if (clickTarget === '帝王满科技') {
+        await expect(p).toHaveURL(/#\/unit\/569\/Franks\/4\/39,67,68,75,80,81,82/);
+        await expect(p.locator('[data-stat="ma"] .ud-stat-val .num').first()).toHaveText('5');
+        await expect(p.locator('[data-stat="pa"] .ud-stat-val .num').first()).toHaveText('7');
+        await expect(p.locator('[data-stat="dps"] .ud-stat-val .num').first()).toHaveText('9.47');
+        await expect(p.locator('[data-t="unit-peer-condition"]')).toContainText('法兰克 · 帝王满科技');
+      } else {
+        await expect(p).toHaveURL(/#\/unit\/569\?civ=Franks$/);
+        await expect(p.locator('#unitciv')).toHaveAttribute('data-value', 'Franks');
+        await expect(modeBtn(p, '基础属性')).toHaveAttribute('aria-checked', 'true');
+        await expect(p.locator('[data-t="unit-peer-condition"]')).toContainText('法兰克 · 基础属性 · 未计文明加成');
+        await expect(p.locator('#unit-core .ud-peer-diff-block')).toHaveCount(0);
+      }
+      const expectedNoise = /Failed to load resource|net::ERR_FAILED|dynamically imported module/;
+      expect(errors.filter((e) => !expectedNoise.test(e))).toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+  };
+  await runCase('hold', '帝王满科技');
+  await runCase('hold', '基础属性');
+  await runCase('fail', '帝王满科技');
+  await runCase('fail', '基础属性');
+});
+
+test('sample modal clears open state across unit history back and forward', async ({ page }) => {
+  await openRoute(page, '/unit/83', '#unit-core .ud-peer-cell', { viewport: { width: 1280, height: 900 } });
+  await page.evaluate(() => {
+    window.location.hash = '#/unit/569/Franks/4/39,67,68,75,80,81,82';
+  });
+  const maCell = page.locator('button.ud-peer-cell[data-stat="ma"]');
+  await expect(maCell).toBeVisible();
+  await maCell.click();
+  const modal = page.locator('[data-t="unit-peer-sample-modal"]');
+  await expect(modal).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/unit\/83/);
+  await expect(modal).toHaveCount(0);
+  await page.goForward();
+  await expect(page).toHaveURL(/#\/unit\/569\/Franks\/4\/39,67,68,75,80,81,82/);
+  await expect(modal).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement?.textContent ?? '')).not.toContain('关闭说明');
+});

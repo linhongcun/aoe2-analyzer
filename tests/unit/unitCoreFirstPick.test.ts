@@ -6,7 +6,12 @@ import { resolveUnitOrForm } from '../../src/domain/unitForm';
 import { buildPeerRadarReference, type PeerRadarReferenceModel } from '../../src/domain/unitPeerRadar';
 import { buildPeerPortraitViewModel } from '../../src/domain/unitPeerRadarView';
 import { resolveUnitPeers } from '../../src/domain/unitPeers';
-import { isBareFirstPickEligible, isPendingFirstPickValid, type PendingFirstPick } from '../../src/features/units/unitCoreRoute';
+import {
+  decideUnitCoreModeSelect,
+  isBareFirstPickEligible,
+  isPendingFirstPickValid,
+  type PendingFirstPick,
+} from '../../src/features/units/unitCoreRoute';
 import { SIM_CTX } from './helpers/coreContext';
 
 const entryById = (id: number) => {
@@ -56,6 +61,37 @@ describe('首次主动选文明资格与延迟待恢复校验', () => {
     expect(isPendingFirstPickValid(pending, { unitId: 569, pathname: '/unit/569?civ=Huns', search: '', locKey: 'k1' })).toBe(false);
     expect(isPendingFirstPickValid(pending, { unitId: 569, pathname: '/unit/569', search: '?from=units', locKey: 'k1' })).toBe(false);
     expect(isPendingFirstPickValid(pending, { unitId: 569, pathname: '/unit/569', search: '', locKey: 'k2' })).toBe(false);
+  });
+
+  it('待恢复期间手动切档保留目标文明且不提前写入空满科技', () => {
+    const base = {
+      effectiveCiv: null as string | null,
+      pendingFirstPickCiv: 'Franks' as string | null,
+      isSingleCiv: false,
+      ownerSingleCiv: 'Franks' as string | null,
+      cannotTrain: false,
+      invalidCombatProjection: false,
+      treesReady: false,
+    };
+    expect(decideUnitCoreModeSelect({ ...base, target: 'full-tech' })).toEqual({ kind: 'full-pending', civ: 'Franks' });
+    expect(decideUnitCoreModeSelect({ ...base, target: 'base' })).toEqual({ kind: 'base', civ: 'Franks' });
+    expect(decideUnitCoreModeSelect({ ...base, target: 'civ-bonus' })).toEqual({ kind: 'civ-bonus', civ: 'Franks' });
+    expect(decideUnitCoreModeSelect({ ...base, effectiveCiv: 'Franks', pendingFirstPickCiv: null, target: 'full-tech' })).toEqual({
+      kind: 'full-pending',
+      civ: 'Franks',
+    });
+    expect(decideUnitCoreModeSelect({ ...base, effectiveCiv: 'Franks', pendingFirstPickCiv: null, treesReady: true, target: 'full-tech' })).toEqual({
+      kind: 'full-now',
+      civ: 'Franks',
+    });
+    expect(decideUnitCoreModeSelect({ ...base, pendingFirstPickCiv: null, target: 'full-tech' })).toEqual({ kind: 'need-civ' });
+    expect(decideUnitCoreModeSelect({ ...base, pendingFirstPickCiv: null, isSingleCiv: true, target: 'full-tech' })).toEqual({
+      kind: 'full-pending',
+      civ: 'Franks',
+    });
+    expect(decideUnitCoreModeSelect({ ...base, cannotTrain: true, pendingFirstPickCiv: null, target: 'full-tech' })).toEqual({ kind: 'noop' });
+    expect(decideUnitCoreModeSelect({ ...base, cannotTrain: true, pendingFirstPickCiv: null, target: 'base' })).toEqual({ kind: 'base', civ: null });
+    expect(decideUnitCoreModeSelect({ ...base, invalidCombatProjection: true, target: 'civ-bonus' })).toEqual({ kind: 'noop' });
   });
 });
 

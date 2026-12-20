@@ -19,6 +19,7 @@ import { buildPeerPortraitViewModel, type PeerPortraitViewModel } from '../../do
 import { buildSelectableTechGroups, buildUnitPortraitDps, type UnitCoreSelectableGroup, type UnitPortraitDpsView } from '../../domain/unitPortrait';
 import {
   computeTechToggleOutcome,
+  decideUnitCoreModeSelect,
   isBareFirstPickEligible,
   isPendingFirstPickValid,
   splitTechsForTargetAge,
@@ -363,31 +364,44 @@ export function useUnitCoreState({
 
   const selectMode = (target: Exclude<UnitCoreMode, 'custom'>) => {
     if (!u || !owner) return;
-    if (invalidCombatProjection && target !== 'base') return;
-    disarmFirstPick();
+    const action = decideUnitCoreModeSelect({
+      target,
+      effectiveCiv,
+      pendingFirstPickCiv,
+      isSingleCiv,
+      ownerSingleCiv: owner.civs[0] ?? null,
+      cannotTrain,
+      invalidCombatProjection,
+      treesReady: treesReady && Boolean(simCtx),
+    });
+    if (action.kind === 'noop') return;
     clearNotices();
-    if (target === 'base') {
+    if (action.kind === 'base') {
+      disarmFirstPick();
       setGuidedUnitId(null);
-      resetCoreToBase(effectiveCiv, isSingleCiv);
+      resetCoreToBase(action.civ, isSingleCiv);
       return;
     }
-    if (cannotTrain) return;
-    const anchorCiv = effectiveCiv ?? pendingFirstPickCiv ?? (isSingleCiv ? (owner.civs[0] ?? null) : null);
-    if (!anchorCiv) {
+    if (action.kind === 'need-civ') {
+      disarmFirstPick();
       setGuidedUnitId(u.id);
       onNeedPickCiv?.();
       return;
     }
     setGuidedUnitId(null);
-    if (target === 'civ-bonus') {
-      syncCoreRoute(anchorCiv, hasEncodedRoute ? activeAge : natAge, []);
+    if (action.kind === 'civ-bonus') {
+      disarmFirstPick();
+      const targetNatAge = unitCoreNaturalAge(action.civ, owner);
+      syncCoreRoute(action.civ, hasEncodedRoute ? activeAge : targetNatAge, []);
       return;
     }
-    if (!treesReady) {
-      syncCoreRoute(anchorCiv, 4, []);
+    if (action.kind === 'full-pending') {
+      committedPendingRef.current = null;
+      setVisit({ unitId, disarmed: true, pending: { unitId, civ: action.civ, pathname, search, locKey } });
       return;
     }
-    syncCoreRoute(anchorCiv, 4, fullTechIds, fullTechIds.length === 0 ? 'full' : undefined);
+    disarmFirstPick();
+    syncCoreRoute(action.civ, 4, fullTechIds, fullTechIds.length === 0 ? 'full' : undefined);
   };
 
   const handleAgeChange = (targetAge: number) => {

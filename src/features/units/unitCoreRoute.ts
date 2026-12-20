@@ -70,6 +70,34 @@ export function isPendingFirstPickValid(
   );
 }
 
+export type ModeSelectAction =
+  | { readonly kind: 'noop' }
+  | { readonly kind: 'base'; readonly civ: string | null }
+  | { readonly kind: 'need-civ' }
+  | { readonly kind: 'civ-bonus'; readonly civ: string }
+  | { readonly kind: 'full-pending'; readonly civ: string }
+  | { readonly kind: 'full-now'; readonly civ: string };
+
+export function decideUnitCoreModeSelect(input: {
+  readonly target: 'base' | 'civ-bonus' | 'full-tech';
+  readonly effectiveCiv: string | null;
+  readonly pendingFirstPickCiv: string | null;
+  readonly isSingleCiv: boolean;
+  readonly ownerSingleCiv: string | null;
+  readonly cannotTrain: boolean;
+  readonly invalidCombatProjection: boolean;
+  readonly treesReady: boolean;
+}): ModeSelectAction {
+  if (input.invalidCombatProjection && input.target !== 'base') return { kind: 'noop' };
+  const targetCiv = input.effectiveCiv ?? input.pendingFirstPickCiv;
+  if (input.target === 'base') return { kind: 'base', civ: targetCiv };
+  if (input.cannotTrain) return { kind: 'noop' };
+  const anchorCiv = targetCiv ?? (input.isSingleCiv ? input.ownerSingleCiv : null);
+  if (!anchorCiv) return { kind: 'need-civ' };
+  if (input.target === 'civ-bonus') return { kind: 'civ-bonus', civ: anchorCiv };
+  return input.treesReady ? { kind: 'full-now', civ: anchorCiv } : { kind: 'full-pending', civ: anchorCiv };
+}
+
 function strippedParams(search: string): URLSearchParams {
   const params = asSearchParams(search);
   params.delete('civ');
