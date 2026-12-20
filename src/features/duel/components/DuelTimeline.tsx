@@ -93,7 +93,7 @@ export function OneTimeline({
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const [trackWidth, setTrackWidth] = useState(0);
   const [selectedTime, setSelectedTime] = useState<number | null>(null);
-  const outsideTouchGuard = useOutsideTouchClickGuard();
+  const outsideTouchGuard = useOutsideTouchClickGuard(rootRef);
 
   const duration = Math.max(sim2d?.duration ?? 0, 0.01);
   const layoutA = useMemo(() => layoutDuelHitPoints(sim2d?.hitsA ?? [], duration, trackWidth), [sim2d?.hitsA, duration, trackWidth]);

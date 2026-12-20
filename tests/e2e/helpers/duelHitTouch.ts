@@ -98,13 +98,21 @@ export function expectCrossTargetFuzzyTouch(events: readonly HitEvent[], start: 
   expect(click).toMatchObject({ target, pointerType: 'touch', trusted: true });
 }
 
-export async function touchDragVertical(page: Page, x: number, y: number, offsetY: number) {
+export async function touchDragTo(page: Page, start: HitPoint, end: HitPoint) {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
-  for (const part of [0.25, 0.5, 0.75, 1])
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + offsetY * part, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: start.x, y: start.y, id: 1 }] });
+  for (const part of [0.25, 0.5, 0.75, 1]) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part, id: 1 }],
+    });
+  }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
+}
+
+export async function touchDragVertical(page: Page, x: number, y: number, offsetY: number) {
+  await touchDragTo(page, { x, y }, { x, y: y + offsetY });
 }
 
 export async function touchDragUp(page: Page, x: number, y: number, distance: number) {
