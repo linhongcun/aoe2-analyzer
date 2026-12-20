@@ -242,7 +242,7 @@ function ProductionBody({
   return (
     <section className="pane production-page" data-testid="production-page">
       <ToolPageHeader
-        className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} description="按专用生产建筑座数，估算每分钟资源用量和所需村民。"
+        className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} description="按专用建筑座数，估算每分钟资源用量和所需村民。"
         top={<ProductionCrumbs />} subnav={<ProductionModeNav targets={productionTargets} />}
         dock={
           <CalcDock

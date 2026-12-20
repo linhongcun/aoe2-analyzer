@@ -174,7 +174,7 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
     <section className="pane production-page army-supply" data-testid="army-supply-page">
       <ToolPageHeader
         className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />}
-        description="在原阵容的基础上确认科技口径、形态和专用生产建筑。"
+        description="按原阵容确认科技口径、形态和专用生产建筑。"
         dock={
           <CalcDock
             note={supplyErrors.length ? '请先修正多元供给设置中的错误，再复制方案。' : share.status}
