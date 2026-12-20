@@ -50,6 +50,7 @@ type FooterMetrics = {
   noteBox: Box;
   noteLines: FooterLine[];
   noteMaxWidth: string;
+  brandTaglineLines: number;
   overlapLinks: boolean;
   overlapNote: boolean;
   footerHeight: number;
@@ -111,6 +112,29 @@ async function measureSharedFooter(page: Page): Promise<FooterMetrics> {
       return rows.sort((a, b) => a.top - b.top);
     })();
 
+    const countDirectTextLines = (el: Element | null): number => {
+      if (!el) return 0;
+      const textNode = [...el.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) as Text | undefined;
+      if (!textNode) return 0;
+      const rows: Array<{ top: number; bottom: number }> = [];
+      const range = document.createRange();
+      for (let index = 0; index < textNode.data.length; index += 1) {
+        range.setStart(textNode, index);
+        range.setEnd(textNode, index + 1);
+        const r = range.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        let row = rows.find((item) => r.top < item.bottom - 2 && r.bottom > item.top + 2);
+        if (!row) {
+          row = { top: r.top, bottom: r.bottom };
+          rows.push(row);
+        }
+        row.top = Math.min(row.top, r.top);
+        row.bottom = Math.max(row.bottom, r.bottom);
+      }
+      return rows.length;
+    };
+    const brandTaglineLines = countDirectTextLines(footer.querySelector('.footer-brand > span'));
+
     const first = rect(links[0]!);
     const second = rect(links[1]!);
     const noteBox = rect(note);
@@ -125,6 +149,7 @@ async function measureSharedFooter(page: Page): Promise<FooterMetrics> {
       noteBox,
       noteLines,
       noteMaxWidth: getComputedStyle(note).maxWidth,
+      brandTaglineLines,
       overlapLinks: first.right > second.left && second.right > first.left,
       overlapNote: noteBox.top < Math.max(first.bottom, second.bottom),
       footerHeight: rect(footer).height,
@@ -136,6 +161,40 @@ async function measureSharedFooter(page: Page): Promise<FooterMetrics> {
 
 async function readFooterClickLog(page: Page): Promise<string[]> {
   return page.evaluate(() => [...((window as unknown as { __footerClickLog?: string[] }).__footerClickLog ?? [])]);
+}
+
+async function readFooterBuildIdentity(page: Page): Promise<{ version: string; build: string }> {
+  return page.evaluate(() => {
+    const version = document.querySelector('[data-t="footer-app-version"]')?.textContent?.trim();
+    const build = document.querySelector('[data-t="footer-build"]')?.textContent?.trim();
+    if (!version || !build) throw new Error('共享页脚版本结构不完整');
+    return { version, build };
+  });
+}
+
+async function writeFooterBuildIdentity(page: Page, identity: { version: string; build: string }): Promise<void> {
+  await page.evaluate((next) => {
+    const version = document.querySelector('[data-t="footer-app-version"]');
+    const build = document.querySelector('[data-t="footer-build"]');
+    if (!version || !build) throw new Error('共享页脚版本结构不完整');
+    version.textContent = next.version;
+    build.textContent = next.build;
+  }, identity);
+  await nextFrames(page, 2);
+}
+
+async function setFooterZoomTest(page: Page, enabled: boolean): Promise<void> {
+  await page.evaluate((on) => {
+    const id = 'footer-zoom-14-test';
+    document.getElementById(id)?.remove();
+    if (!on) return;
+    const style = document.createElement('style');
+    style.id = id;
+    style.textContent =
+      'footer.editorial-footer, footer.editorial-footer .footer-feedback-note, footer.editorial-footer .footer-brand strong { font-size: 14px !important; }';
+    document.head.append(style);
+  }, enabled);
+  await nextFrames(page, 2);
 }
 
 async function expectSharedFooterGeometry(page: Page, theme: 'light' | 'dark', width: number, noteLines: number): Promise<FooterMetrics> {
@@ -295,6 +354,41 @@ test('shared footer feedback actions stay separated and keep 44px pixel-accurate
   expect(clickLog).toEqual(['feedback', 'feedback', 'feature', 'feature']);
   await page.mouse.click(metrics.noteBox.left + metrics.noteBox.width / 2, metrics.noteBox.top + metrics.noteBox.height / 2);
   expect(await readFooterClickLog(page)).toEqual(clickLog);
+});
+
+test('shared footer keeps the note stable with worst-case injected build metadata', async ({ page }) => {
+  await openRoute(page, '/', '#home [data-testid="home-catalog"]', { viewport: { width: 960, height: 900 }, waitFonts: true });
+  const identity = await readFooterBuildIdentity(page);
+
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    await page.setViewportSize({ width: 960, height: 900 });
+    await writeFooterBuildIdentity(page, identity);
+    const real = await expectSharedFooterGeometry(page, theme, 960, 1);
+    expect(real.brandTaglineLines, `${theme}@960 真实构建信息左栏说明行数`).toBeLessThanOrEqual(2);
+
+    await writeFooterBuildIdentity(page, { version: 'v0.270.100', build: '构建 8888888' });
+    const widest = await expectSharedFooterGeometry(page, theme, 960, 1);
+    expect(widest.noteLines[0]?.text, `${theme}@960 最宽构建信息说明单行`).toBe(FEEDBACK_NOTE_TEXT);
+    expect(widest.brandTaglineLines, `${theme}@960 最宽构建信息左栏说明行数`).toBeLessThanOrEqual(2);
+
+    for (const width of [959, 930, 901] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await nextFrames(page, 2);
+      const narrow = await expectSharedFooterGeometry(page, theme, width, 2);
+      expect(narrow.brandTaglineLines, `${theme}@${width} 最宽构建信息左栏说明行数`).toBeLessThanOrEqual(2);
+      const widths = narrow.noteLines.map((line) => line.right - line.left);
+      const balance = Math.min(...widths) / Math.max(...widths);
+      expect(balance, `${theme}@${width} 窄三栏说明均衡两行`).toBeGreaterThan(0.5);
+    }
+
+    await page.setViewportSize({ width: 960, height: 900 });
+    await setFooterZoomTest(page, true);
+    const zoomedProbe = await measureSharedFooter(page);
+    expect(zoomedProbe.noteLines.length, `${theme}@960 14px 说明自然折行`).toBeGreaterThan(1);
+    await expectSharedFooterGeometry(page, theme, 960, zoomedProbe.noteLines.length);
+    await setFooterZoomTest(page, false);
+  }
 });
 
 test('shared footer keyboard order, contracts, disclosure and isolated feedback entry points survive intact', async ({ page }) => {
