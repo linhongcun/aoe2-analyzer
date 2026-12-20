@@ -4,6 +4,7 @@ import type { DuelResult, GroupOutcome, OneVOneResult } from '../../../domain/du
 import type { Sim2dSide, Sim2dStatus } from '../../../domain/sim2d/types';
 import type { Resolved } from '../logic/duelSide';
 import type { ReplaySeekHandler } from '../logic/replayReview';
+import { useOutsideTouchClickGuard } from '../hooks/useOutsideTouchClickGuard';
 import { formatHp } from '../../../domain/hpFormat';
 import { formatGameSeconds } from '../logic/duelTime';
 import type { Sim2dGroupTimelineSeries } from '../logic/sim2dAdapter';
@@ -92,6 +93,7 @@ export function OneTimeline({
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const [trackWidth, setTrackWidth] = useState(0);
   const [selectedTime, setSelectedTime] = useState<number | null>(null);
+  const outsideTouchGuard = useOutsideTouchClickGuard(rootRef);
 
   const duration = Math.max(sim2d?.duration ?? 0, 0.01);
   const layoutA = useMemo(() => layoutDuelHitPoints(sim2d?.hitsA ?? [], duration, trackWidth), [sim2d?.hitsA, duration, trackWidth]);
@@ -243,6 +245,7 @@ export function OneTimeline({
       <div
         className={trackWidth <= 380 ? 'duel-hit-one is-compact' : 'duel-hit-one'}
         ref={rootRef}
+        {...outsideTouchGuard}
         onFocus={(event) => {
           const element = event.target;
           focused.current = element.dataset.hitSide ? { element, index: Number(element.dataset.hitIndex) } : null;
