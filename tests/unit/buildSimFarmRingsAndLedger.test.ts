@@ -118,7 +118,7 @@ function makeFarmBenchmarkOrder(opts: { farmers: number; extraMills?: number }):
 }
 
 describe('Issue 2388 沙盘二期 · 多圈农田、高棉受控对照、误报过滤与零变动账本', () => {
-  it('1) 多圈农田走距阶梯、手推车+重犁外圈不误节流、0-TC 与 food=0 防 NaN、以及高棉受控对照', () => {
+  it('1a) 多圈农田走距阶梯、手推车+重犁外圈不误节流、0-TC 与 food=0 防 NaN、以及高棉公式不变性', () => {
     expect(farmRingForOrdinal(0, 1)).toBe(0);
     expect(farmRingForOrdinal(7, 1)).toBe(0);
     expect(farmRingForOrdinal(8, 1)).toBe(1);
@@ -177,57 +177,6 @@ describe('Issue 2388 沙盘二期 · 多圈农田、高棉受控对照、误报�
       expect(Number.isFinite(zeroFood.incomePerVilPerMin.food)).toBe(true);
     }
 
-    // 高棉受控对照（24 & 32 块田 × 同 10 分钟持续工时 × A_farm=2 vs A_farm=4，关闭 auto_farm_anchor）
-    for (const farmers of [24, 32]) {
-      const orderA2 = makeFarmBenchmarkOrder({ farmers, extraMills: 0 });
-      const orderA4 = makeFarmBenchmarkOrder({ farmers, extraMills: 2 });
-      const openingF = (civ: string) =>
-        resolveOpeningState({
-          config: {
-            version: 1,
-            preset: 'standard',
-            overrides: { townCenterCount: 1, villagers: farmers, scouts: 0, food: 700, wood: 12000, gold: 200, stone: 200 },
-          },
-          civ,
-          effectiveMapId: null,
-          eco,
-        });
-      const runFarm = (order: BuildOrder, civ: string) => {
-        const tl = simulateBuild(
-          order,
-          civ,
-          eco,
-          ups,
-          { walkTiles: 4, autoHouses: false },
-          makeHorizonCustom({
-            opening: openingF(civ),
-            horizonSec: 1200,
-            targetAge: 2,
-            builderPlans: [
-              { buildingId: 68, builders: 4, fromPriority: ['wood', 'farm'] },
-              { buildingId: 12, builders: 2, fromPriority: ['wood', 'farm'] },
-              { buildingId: 50, builders: 1, fromPriority: ['wood', 'farm'] },
-            ],
-            policy: { disableAutoFarmAnchor: true, disableWoodlineDegradation: true },
-          }),
-        );
-        const series = tl.timelineSeries!;
-        const startSec = series.landingEndSec;
-        const sStart = series.samples.find((s) => s.atSec >= startSec)!;
-        const sEnd = series.samples.find((s) => s.atSec >= startSec + 600)!;
-        return sEnd.cumulativeGathered.food - sStart.cumulativeGathered.food;
-      };
-      const genA2 = runFarm(orderA2, 'Generic');
-      const genA4 = runFarm(orderA4, 'Generic');
-      const khmA2 = runFarm(orderA2, 'Khmer');
-      const khmA4 = runFarm(orderA4, 'Khmer');
-
-      expect(genA4).toBeGreaterThan(genA2 + 250);
-      expect(Math.abs(khmA4 - khmA2)).toBeLessThan(1e-3);
-      expect(khmA2).toBeLessThanOrEqual(farmers * 0.4 * 600 + 1e-3);
-      expect(khmA2 / genA2).toBeGreaterThan(khmA4 / genA4);
-    }
-
     const khmSumA2 = computeMultiRingFarmRates({
       farmCount: 32,
       farmAnchors: 2,
@@ -248,6 +197,57 @@ describe('Issue 2388 沙盘二期 · 多圈农田、高棉受控对照、误报�
     });
     expect(khmSumA2.totalPerMin).toBeCloseTo(khmSumA4.totalPerMin, 9);
     expect(khmSumA2.avgPerVilPerMin).toBeLessThanOrEqual(24.0 + 1e-9);
+  });
+
+  // 高棉受控对照（24 & 32 块田 × 同 10 分钟持续工时 × A_farm=2 vs A_farm=4，关闭 auto_farm_anchor）
+  it.each([24, 32] as const)('1b) 高棉受控对照 · %i 块田（A_farm=2 vs A_farm=4）', (farmers) => {
+    const orderA2 = makeFarmBenchmarkOrder({ farmers, extraMills: 0 });
+    const orderA4 = makeFarmBenchmarkOrder({ farmers, extraMills: 2 });
+    const openingF = (civ: string) =>
+      resolveOpeningState({
+        config: {
+          version: 1,
+          preset: 'standard',
+          overrides: { townCenterCount: 1, villagers: farmers, scouts: 0, food: 700, wood: 12000, gold: 200, stone: 200 },
+        },
+        civ,
+        effectiveMapId: null,
+        eco,
+      });
+    const runFarm = (order: BuildOrder, civ: string) => {
+      const tl = simulateBuild(
+        order,
+        civ,
+        eco,
+        ups,
+        { walkTiles: 4, autoHouses: false },
+        makeHorizonCustom({
+          opening: openingF(civ),
+          horizonSec: 1200,
+          targetAge: 2,
+          builderPlans: [
+            { buildingId: 68, builders: 4, fromPriority: ['wood', 'farm'] },
+            { buildingId: 12, builders: 2, fromPriority: ['wood', 'farm'] },
+            { buildingId: 50, builders: 1, fromPriority: ['wood', 'farm'] },
+          ],
+          policy: { disableAutoFarmAnchor: true, disableWoodlineDegradation: true },
+        }),
+      );
+      const series = tl.timelineSeries!;
+      const startSec = series.landingEndSec;
+      const sStart = series.samples.find((s) => s.atSec >= startSec)!;
+      const sEnd = series.samples.find((s) => s.atSec >= startSec + 600)!;
+      return sEnd.cumulativeGathered.food - sStart.cumulativeGathered.food;
+    };
+    const genA2 = runFarm(orderA2, 'Generic');
+    const genA4 = runFarm(orderA4, 'Generic');
+    const khmA2 = runFarm(orderA2, 'Khmer');
+    const khmA4 = runFarm(orderA4, 'Khmer');
+
+    expect(genA4).toBeGreaterThan(genA2 + 250);
+    expect(Math.abs(khmA4 - khmA2)).toBeLessThan(1e-3);
+    expect(khmA2).toBeLessThanOrEqual(farmers * 0.4 * 600 + 1e-3);
+    expect(khmA2 / genA2).toBeGreaterThan(khmA4 / genA4);
   });
 
   it('2) 延展 auto_farm_anchor 对非高棉外圈溢出自动触发并计次，对高棉严格零触发', () => {

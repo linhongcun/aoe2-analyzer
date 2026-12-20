@@ -27,7 +27,7 @@ const byUidRowStats = (summary: { rows: readonly { uid: number; alive: number; h
 describe('sim2d cross-class row-order determinism', () => {
   const [xbow, pike, knight] = [resRow(24, 'Britons', 6, [], 3), resRow(358, 'Britons', 2, [], 3), resRow(38, 'Franks', 3, [], 3)];
 
-  it('matches default seed 188329, kite summary, replay row-cleared markers & 0/100 batch flips across [Xbow, Pike] vs [Pike, Xbow]', () => {
+  it('matches default seed 188329, kite summary, and replay row-cleared markers across [Xbow, Pike] vs [Pike, Xbow]', () => {
     const [r1, r2] = [
       mustOk(runSim2d({ a: [xbow, pike], b: [knight], options: { seed: SIM2D_DEFAULT_SEED, kite: { a: true, b: false }, recordReplay: true } })),
       mustOk(runSim2d({ a: [pike, xbow], b: [knight], options: { seed: SIM2D_DEFAULT_SEED, kite: { a: true, b: false }, recordReplay: true } })),
@@ -51,9 +51,17 @@ describe('sim2d cross-class row-order determinism', () => {
       true, true, ['长枪兵'], ['长枪兵'], k2.a.activatedAt, 1, 1, true, true, 1, 0,
     ]);
     expect(r1.summary.a.kite.retreated).toBeCloseTo(r2.summary.a.kite.retreated, 9);
+  });
 
+  it.each([
+    [0, 20],
+    [20, 40],
+    [40, 60],
+    [60, 80],
+    [80, 100],
+  ] as const)('achieves 0/20 winner flips across batchRunSeed(188329, k in [%i, %i))', (start, end) => {
     let flips = 0;
-    for (let k = 0; k < 100; k++) {
+    for (let k = start; k < end; k++) {
       const seed = batchRunSeed(SIM2D_DEFAULT_SEED, k);
       const [b1, b2] = [
         mustOk(runSim2d({ a: [xbow, pike], b: [knight], options: { seed, kite: { a: true, b: false }, recordReplay: false } })),
