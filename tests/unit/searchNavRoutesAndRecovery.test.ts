@@ -12,6 +12,8 @@ import {
   extractEntryModuleScriptSrc, formatErrorDetail, isChunkLoadError, isCrossDeployEntryHtml,
   normalizeEntryScriptUrl, normalizeHashPath, readChunkReloadState, type ReloadStorageLike,
 } from '../../src/domain/chunkRecovery';
+import { MAP_CATALOG } from '../../src/data/mapCatalog';
+import { extractMapInitials } from '../../src/domain/mapSearchMeta';
 import { isApplePlatform, searchShortcutLabel } from '../../src/domain/platform';
 import { canStepQuantity, parseStrictDecimal, stepQuantity } from '../../src/domain/qtyStepper';
 import { suggestRoutes } from '../../src/domain/routeSuggestions';
@@ -170,7 +172,7 @@ describe('首页门面与 heroStats 纯函数', () => {
       'data-testid="home-catalog"', '<h2 id="home-catalog-title">全部工具与资料</h2>',
       '<h1 id="site-title">帝国时代 II <span class="home-title-accent">分析器</span></h1>',
       `DE ${DATA_SOURCES.patch.build}`, DATA_SOURCES.patch.date, ' · 数据来源',
-      'class="home-search-bar"', '搜索文明、单位、科技、建筑、加成或工具',
+      'class="home-search-bar"', '搜索文明、单位、地图或工具',
       '探索百科', '按类别查资料，也可直接搜索名称。',
       'data-k="sandbox"', '<h2>沙盘</h2>', '选择文明和地图，推演开局步骤与经济曲线。',
       'data-k="duel"', '<h2>单位 PK</h2>', '配置对战双方，比较伤害并查看战斗回放。',
@@ -258,6 +260,78 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
     const [ramFlat, ramGrouped] = [search(fullIndex, '冲车'), searchGrouped(fullIndex, '冲车')];
     expect(ramFlat).toEqual(ramGrouped.groups.flatMap((g) => g.items));
     expect(ramFlat.find((x) => x.kind === 'page' && x.id === 'siege')?.href).toBe(`/siege?unit=${SIEGE_SEARCH_RAM_UNIT_ID}`);
+  });
+
+  it('syncs all 83 standard maps, scores multi-letter initials at TIER.abbr, and preserves cross-type/map disambiguation', () => {
+    expect(MAP_CATALOG.maps.length).toBe(83);
+    expect([TIER.py < TIER.abbr, TIER.abbr < TIER.sub, TIER.abbr]).toEqual([true, true, 35]);
+
+    const allMapItems = fullIndex.filter((it) => it.kind === 'map');
+    expect(allMapItems).toHaveLength(MAP_CATALOG.maps.length);
+    const abbrCodes = new Set<string>();
+    for (const m of MAP_CATALOG.maps) {
+      const zhHits = search(fullIndex, m.name, 200);
+      expect(zhHits.some((it) => it.kind === 'map' && it.id === m.id && it.href === `/maps?map=${m.id}`), `zh:${m.name}`).toBe(true);
+      const enHits = search(fullIndex, m.en, 200);
+      expect(enHits.some((it) => it.kind === 'map' && it.id === m.id && it.href === `/maps?map=${m.id}`), `en:${m.en}`).toBe(true);
+      const initials = extractMapInitials(m.en);
+      if (initials.length >= 2) {
+        abbrCodes.add(initials.toLowerCase());
+        const abbrHits = search(fullIndex, initials.toLowerCase(), 200);
+        expect(abbrHits.some((it) => it.kind === 'map' && it.id === m.id && it.href === `/maps?map=${m.id}`), `abbr:${initials}`).toBe(true);
+      }
+    }
+    expect([allMapItems.filter((it) => it.abbr).length, abbrCodes.size]).toEqual([34, 30]);
+
+    // Single-letter does not trigger abbr; bf places Black Forest first; al keeps Alpine Lakes prefix tier (80)
+    const bfHits = searchGrouped(fullIndex, 'bf').groups.find((g) => g.key === 'entities')!.items;
+    expect(bfHits.slice(0, 5).map((x) => `${x.kind}:${x.zh}`)).toEqual([
+      'map:黑森林',
+      'unit:百夫长',
+      'tech:边防部队',
+      'tech:北方人之怒',
+      'map:北方群岛',
+    ]);
+    const singleAbbrMap: SearchItem = { kind: 'map', id: 'single-abbr', zh: '测试', en: 'Test', abbr: 'B', href: '/maps?map=single-abbr', sub: '其他' };
+    expect(score(singleAbbrMap, 'b')).toBe(0);
+    expect(score(allMapItems.find((x) => x.id === 'black-forest')!, 'BF')).toBe(TIER.abbr);
+    expect(score(allMapItems.find((x) => x.id === 'alpine-lakes')!, 'al')).toBe(TIER.prefix);
+    expect(search(fullIndex, 'mr').filter((x) => x.kind === 'map').map((x) => x.id).sort()).toEqual(['megarandom', 'mountain-ridge', 'mountain_range']);
+    for (const q of ['at', 'ti', 'vi']) {
+      const top = search(fullIndex, q)[0]!;
+      expect(score(top, q), q).toBeGreaterThanOrEqual(TIER.sub);
+    }
+
+    // Cross-type exact collisions preserve existing primary order with map immediately after tech
+    expect(search(fullIndex, '蒙古').slice(0, 2).map((x) => `${x.kind}:${x.zh}`)).toEqual(['civ:蒙古', 'map:蒙古']);
+    expect(search(fullIndex, '市场').slice(0, 2).map((x) => `${x.kind}:${x.zh}`)).toEqual(['building:市场', 'map:市场']);
+    expect(search(fullIndex, '游牧').slice(0, 2).map((x) => `${x.kind}:${x.zh}`)).toEqual(['tech:游牧', 'map:游牧']);
+    expect(search(fullIndex, '堡垒').slice(0, 3).map((x) => `${x.kind}:${x.zh}`)).toEqual(['tech:堡垒', 'tech:堡垒', 'map:堡垒']);
+    expect(search(fullIndex, 'Nomad')[0]).toMatchObject({ kind: 'map', id: 'nomad' });
+    expect(search(fullIndex, 'Fortress')[0]).toMatchObject({ kind: 'map', id: 'fortress' });
+    expect(search(fullIndex, 'Steppe')[0]).toMatchObject({ kind: 'map', id: 'steppe' });
+
+    // In-catalog duplicate Chinese names (Bogland/Morass) flag disambiguation while inline-EN Shoals/Wade do not
+    const swampMaps = search(fullIndex, '沼泽').filter((x) => x.kind === 'map');
+    expect(swampMaps.map((x) => [x.id, x.en, x.sub, Boolean(x.disambiguateEn)])).toEqual([
+      ['bogland', 'Bogland', '封闭陆图', true],
+      ['morass', 'Morass', '其他', true],
+      ['golden-swamp', 'Golden Swamp', '水陆混合', false],
+      ['salt-marsh', 'Salt Marsh', '水陆混合', false],
+    ]);
+    for (const id of ['shoals', 'wade']) {
+      expect(allMapItems.find((x) => x.id === id)?.disambiguateEn, id).toBeUndefined();
+    }
+
+    // Pinyin hits (heisenlin, hsl, jjc, lvzhou/luzhou) and generic '地图' directory entry
+    expect(search(fullIndex, 'heisenlin')[0]).toMatchObject({ kind: 'map', id: 'black-forest' });
+    expect(search(fullIndex, 'hsl')[0]).toMatchObject({ kind: 'map', id: 'black-forest' });
+    expect(search(fullIndex, 'jjc')[0]).toMatchObject({ kind: 'map', id: 'arena' });
+    expect(search(fullIndex, 'lvzhou')[0]).toMatchObject({ kind: 'map', id: 'oasis' });
+    expect(search(fullIndex, 'luzhou')[0]).toMatchObject({ kind: 'map', id: 'oasis' });
+    const mapEntry = searchGrouped(fullIndex, '地图');
+    expect(mapEntry.groups.find((g) => g.key === 'pages')?.items[0]).toMatchObject({ kind: 'page', id: 'maps', href: '/maps' });
+    expect(mapEntry.groups.find((g) => g.key === 'bonuses')?.total).toBe(3);
   });
 });
 

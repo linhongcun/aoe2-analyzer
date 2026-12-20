@@ -60,7 +60,7 @@ function HomeContent() {
           onFocus={preloadGlobalSearch}
         >
           <Icon name="search" className="ic home-search-ic" />
-          <span className="home-search-placeholder">搜索文明、单位、科技、建筑、加成或工具</span>
+          <span className="home-search-placeholder">搜索文明、单位、地图或工具</span>
           <kbd className="home-search-kbd">{searchShortcutLabel()}</kbd>
         </button>
         <div className="home-hot-row" aria-label="热门搜索词">

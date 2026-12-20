@@ -1,6 +1,6 @@
 /** 地图完整详情视图：浅色/主题自适应概要、章节跳转、建模物理工作台或仅基础资料、辅栏与同页精准回程。 */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { MAP_CATALOG as catalog } from '../../../data/mapCatalog';
 import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../../data/mapModels';
 import { resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
@@ -18,6 +18,8 @@ import { MapShareCopyControl } from './MapShareCopyControl';
 
 const LazyMapPhysicalWorkbench = lazy(() => import('./MapPhysicalWorkbench'));
 
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 const CHAPTERS = [
   { id: 'sec-topology', label: '地形与距离', short: '地形' },
   { id: 'sec-resources', label: '资源分布', short: '资源' },
@@ -33,6 +35,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const isCompactDetail = useMediaQuery('(max-width: 900px)', false);
 
   const selected = target.kind === 'valid' ? catalog.maps.find((m) => m.id === target.id) : undefined;
@@ -96,7 +99,18 @@ export function MapDetailView({ target }: MapDetailViewProps) {
     if (canonical.needsClean && target.kind !== 'error') setParams(new URLSearchParams(canonical.canonicalSearch), { replace: true, state: location.state });
   }, [canonical.needsClean, canonical.canonicalSearch, location.state, setParams, target.kind]);
 
-  useEffect(() => { titleRef.current?.focus({ preventScroll: true }); }, [selected?.id, target.kind]);
+  const navigationTypeRef = useRef(navigationType);
+  useBrowserLayoutEffect(() => {
+    navigationTypeRef.current = navigationType;
+  });
+  const lastFocusedMapKeyRef = useRef<string | null>(null);
+  const focusKey = target.kind === 'error' ? `error:${target.reason}` : (selected?.id ?? '');
+  useBrowserLayoutEffect(() => {
+    if (lastFocusedMapKeyRef.current === focusKey) return;
+    lastFocusedMapKeyRef.current = focusKey;
+    if (navigationTypeRef.current !== 'POP') window.scrollTo(0, 0);
+    titleRef.current?.focus({ preventScroll: true });
+  }, [focusKey]);
 
   const handleUpdateParams = useCallback((nextParams: URLSearchParams) => {
     setCleanedNotice(null);

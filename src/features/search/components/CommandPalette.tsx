@@ -28,7 +28,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { useScrollActiveOption } from '../../../shared/ui/PickerShell';
 import { useSearchIndex } from '../hooks';
 
-const KIND = { page: '页面', civ: '文明', unit: '单位', tech: '科技', building: '建筑', bonus: '加成' } as const;
+const KIND = { page: '页面', civ: '文明', unit: '单位', tech: '科技', building: '建筑', map: '地图', bonus: '加成' } as const;
 const GROUP_LABEL: Record<SearchGroupKey, string> = {
   pages: '页面与工具',
   entities: '百科条目',
@@ -146,6 +146,7 @@ export default function CommandPalette({ query, onNavigateSelect }: CommandPalet
   const [expansionState, setExpansionState] = useState<ExpansionState>(() => ({ query, pages: 0, entities: 0 }));
   const [liveState, setLiveState] = useState(() => ({ query, text: '' }));
   const [queryEpoch, setQueryEpoch] = useState(query);
+  const [failedMapImgs, setFailedMapImgs] = useState<Record<string, true>>({});
   const listRef = useRef<HTMLUListElement>(null);
   const pointerRef = useRef({ x: -1, y: -1, locked: false });
   const pointerTypeRef = useRef<string | null>(null);
@@ -418,11 +419,16 @@ export default function CommandPalette({ query, onNavigateSelect }: CommandPalet
                         onMouseMove={(e) => handleOptionHover(optionIdx, e)}
                         onClick={() => activate(optionIdx)}
                       >
-                        {r.img ? (
-                          <img src={img(r.img)} alt="" />
+                        {r.img && !(r.kind === 'map' && failedMapImgs[r.img]) ? (
+                          <img
+                            className={r.kind === 'map' ? 'cmdk-map-img' : undefined}
+                            src={img(r.img)}
+                            alt=""
+                            onError={r.kind === 'map' ? () => setFailedMapImgs((prev) => (prev[r.img!] ? prev : { ...prev, [r.img!]: true })) : undefined}
+                          />
                         ) : (
-                          <span className="cmdk-ph">
-                            <Icon name={pageIcon ?? 'arrow-right'} />
+                          <span className="cmdk-ph" aria-hidden="true">
+                            <Icon name={r.kind === 'map' ? 'map' : (pageIcon ?? 'arrow-right')} />
                           </span>
                         )}
                         {isBonus ? (
@@ -438,7 +444,9 @@ export default function CommandPalette({ query, onNavigateSelect }: CommandPalet
                             {r.civNote && flatItems.some((o) => o !== r && o.kind === 'unit' && o.zh === r.zh) && (
                               <span className="civnote">{r.civNote}</span>
                             )}{' '}
-                            <small>{r.en}</small>
+                            <small className={r.disambiguateEn ? 'cmdk-disambig' : undefined} lang={r.kind === 'map' ? 'en' : undefined}>
+                              {r.en}
+                            </small>
                             <br />
                             <small className="note">{r.sub}</small>
                           </span>

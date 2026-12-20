@@ -4,12 +4,13 @@ import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../data/mapMo
 import { resolveMapCalibrationSummary } from '../../domain/mapCalibrationSummary';
 import type { MapMatchSize } from '../../domain/mapModelTypes';
 import { getDefaultMatchSizeForMap, isMapMatchSize, MAP_MATCH_SIZES } from '../../domain/mapSpatial';
+import { isMapGroupKey, MAP_GROUP_LABELS, MAP_GROUP_ORDER, type MapGroupKey } from '../../domain/mapSearchMeta';
 import { mapMatchesQuery } from './mapSelection';
 
+export { isMapGroupKey, MAP_GROUP_LABELS, MAP_GROUP_ORDER, type MapGroupKey };
 export type MapCatalogItem = (typeof MAP_CATALOG)['maps'][number];
 export type MapCoverageFilter = 'all' | 'model' | 'basic';
 export type MapCatalogSort = 'default' | 'name';
-export type MapGroupKey = 'open' | 'closed' | 'hybrid' | 'water' | 'nomad' | 'other';
 export type MapInvalidDimKey = 'coverage' | 'featured' | 'group' | 'forSize' | 'q';
 
 export interface MapCatalogFilterState {
@@ -53,19 +54,8 @@ export interface MapCatalogEntrySummary {
   readonly shortDescription: string;
 }
 
-export const MAP_GROUP_LABELS: Readonly<Record<MapGroupKey, string>> = {
-  open: '开放陆图',
-  closed: '封闭陆图',
-  hybrid: '水陆混合',
-  water: '海图',
-  nomad: '游牧开局',
-  other: '其他',
-};
-
-export const MAP_GROUP_ORDER: readonly MapGroupKey[] = ['open', 'closed', 'hybrid', 'water', 'nomad', 'other'];
 export const MAP_CATALOG_QUERY_KEYS = ['q', 'coverage', 'featured', 'group', 'forSize', 'sort'] as const;
 
-const VALID_GROUPS = new Set<string>(MAP_GROUP_ORDER);
 const VALID_COVERAGES = new Set<string>(['model', 'basic']);
 const INVALID_DIM_KEYS = new Set<string>(['q', 'coverage', 'featured', 'group', 'forSize']);
 
@@ -77,8 +67,6 @@ export const DEFAULT_MAP_CATALOG_STATE: MapCatalogFilterState = {
   forSize: '',
   sort: 'default',
 };
-
-export const isMapGroupKey = (value: string): value is MapGroupKey => VALID_GROUPS.has(value);
 
 /** 去除地图说明开头重复的地图名称前缀，仅剥离与名称完全一致的前缀。 */
 export function stripMapNamePrefix(description: string, mapName: string): string {

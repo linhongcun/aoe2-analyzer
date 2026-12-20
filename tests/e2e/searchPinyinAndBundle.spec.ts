@@ -56,4 +56,17 @@ test.describe('构建产物与入口包体预算', () => {
     expect(MAIN_GZIP_LIMIT).toBe(121_063);
     expect(entries[0]!.gz, `入口 ${entries[0]!.f} gzip ${entries[0]!.gz}，上限 ${MAIN_GZIP_LIMIT}`).toBeLessThanOrEqual(MAIN_GZIP_LIMIT);
   });
+
+  test('入口主包不包含地图目录载荷，搜索分包不引入物理模型 mapModels', () => {
+    const all = distJs();
+    const entry = all.find(({ f }) => /^index-.*\.js$/.test(f))!;
+    const entryText = entry.buf.toString('utf8');
+    expect(entryText).not.toMatch(/black-forest|golden-swamp|salt-marsh|黑森林/);
+    expect(entryText).not.toMatch(/mapModels|actualGridDimensionTiles|enclosedKind/);
+    const searchChunks = all.filter(({ f }) => /^(CommandPalette|search|mapCatalog)-.*\.js$/.test(f));
+    expect(searchChunks.length).toBeGreaterThanOrEqual(3);
+    for (const chunk of searchChunks) {
+      expect(chunk.buf.toString('utf8'), chunk.f).not.toMatch(/mapModels|actualGridDimensionTiles|enclosedKind/);
+    }
+  });
 });

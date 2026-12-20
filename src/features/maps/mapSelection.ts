@@ -1,3 +1,5 @@
+import { extractMapInitials } from '../../domain/mapSearchMeta';
+
 const normalize = (text: string) =>
   text
     .normalize('NFKC')
@@ -7,7 +9,7 @@ const normalize = (text: string) =>
 export function mapMatchesQuery(map: { name: string; en: string; id: string }, query: string): boolean {
   const term = normalize(query);
   if (!term) return true;
-  const initials = map.en.match(/[A-Z]/g)?.join('') ?? '';
+  const initials = extractMapInitials(map.en);
   return [map.name, map.en, map.id, `rm_${map.id}`, initials].some((name) => normalize(name).includes(term));
 }
 

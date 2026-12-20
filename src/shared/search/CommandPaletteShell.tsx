@@ -139,7 +139,7 @@ export function CommandPaletteShell({
               ref={input}
               autoFocus
               aria-label="全局搜索"
-              placeholder="搜索文明、单位、科技或工具"
+              placeholder="搜索文明、单位、地图或工具"
               {...restInputProps}
               {...comboboxProps}
               onKeyDown={handleInputKeyDown}

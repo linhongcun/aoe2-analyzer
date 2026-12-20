@@ -219,6 +219,19 @@
   flex: none;
   border-radius: 4px;
 }
+.cmdk-list img.cmdk-map-img {
+  object-fit: contain;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+.cmdk-t > small.cmdk-disambig {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
 .cmdk-ph {
   border-radius: var(--radius-sm);
   background: var(--color-accent-soft);
@@ -410,7 +423,7 @@
     gap: 8px;
     padding: 6px 8px;
   }
-  .cmdk-t > small:first-of-type:not(.note) {
+  .cmdk-t > small:first-of-type:not(.note):not(.cmdk-disambig) {
     display: none;
   }
   .cmdk-foot-keys {

@@ -45,10 +45,10 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
     const war = extra('战', 'entities', SEARCH_EXPAND_STEP);
     expect([group(war, 'entities').shown, group(war, 'entities').total]).toEqual([58, 169]);
     const a = extra('a', 'entities', SEARCH_EXPAND_STEP);
-    expect([group(a, 'entities').shown, group(a, 'entities').total]).toEqual([59, 344]);
+    expect([group(a, 'entities').shown, group(a, 'entities').total]).toEqual([59, 411]);
     for (const [q, total] of [
       ['战', 169],
-      ['a', 344],
+      ['a', 411],
     ] as const) {
       let prior = group(searchGrouped(fullIndex, q), 'entities').shown;
       for (let batch = 1; prior < total; batch++) {
@@ -60,9 +60,9 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
     }
 
     const p0 = searchGrouped(fullIndex, 'p');
-    expect([group(p0, 'entities').shown, group(p0, 'entities').total]).toEqual([27, 100]);
-    expect([group(extra('p', 'entities', SEARCH_EXPAND_STEP * 2), 'entities').shown, group(p0, 'entities').total]).toEqual([87, 100]);
-    expect([group(extra('p', 'entities', SEARCH_EXPAND_STEP * 3), 'entities').shown, group(p0, 'entities').total]).toEqual([100, 100]);
+    expect([group(p0, 'entities').shown, group(p0, 'entities').total]).toEqual([27, 112]);
+    expect([group(extra('p', 'entities', SEARCH_EXPAND_STEP * 2), 'entities').shown, group(p0, 'entities').total]).toEqual([87, 112]);
+    expect([group(extra('p', 'entities', SEARCH_EXPAND_STEP * 3), 'entities').shown, group(p0, 'entities').total]).toEqual([112, 112]);
   });
 
   it('restores zero-shown primary groups and expands pages independently without moving other groups', () => {
@@ -94,7 +94,7 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
 
     const s0 = searchGrouped(fullIndex, 's');
     expect([group(s0, 'pages').shown, group(s0, 'pages').total]).toEqual([3, 19]);
-    expect([group(s0, 'entities').shown, group(s0, 'entities').total]).toEqual([27, 256]);
+    expect([group(s0, 'entities').shown, group(s0, 'entities').total]).toEqual([27, 302]);
     const sOpen = extra('s', 'pages', SEARCH_EXPAND_STEP);
     expect([group(sOpen, 'pages').shown, group(sOpen, 'pages').total]).toEqual([19, 19]);
     expect(group(sOpen, 'entities')).toEqual(group(s0, 'entities'));

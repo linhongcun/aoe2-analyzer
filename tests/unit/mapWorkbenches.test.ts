@@ -115,8 +115,8 @@ describe('地图目录选择、标记、客观详情与 URL surface', () => {
     ];
     expect([
       /path=["']\/map\//.test(routesSrc), mapsSrc.includes('catalog.maps.length'),
-      mapsSrc.includes('83 张'), mapsSrc.includes('PREVIEW_LIMIT'), searchHooksSrc.includes('mapCatalog'),
-    ]).toEqual([false, true, false, false, false]);
+      mapsSrc.includes('83 张'), mapsSrc.includes('PREVIEW_LIMIT'), searchHooksSrc.includes('loadMapCatalog'),
+    ]).toEqual([false, true, false, false, true]);
 
     const listHtml = renderMapsPage();
     for (const has of [

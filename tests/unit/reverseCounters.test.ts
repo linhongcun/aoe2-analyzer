@@ -175,7 +175,7 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
     expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/availabilityAgeDomain.test.ts');
     const pageMeta = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
-    expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([847, 297]);
+    expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([847, 379]);
     expect(pageMeta['/compare']).toBeUndefined();
     expect(searchPy['文明对比']).toBeUndefined();
     for (const p of retired) expect(pageMeta[p]).toBeUndefined();

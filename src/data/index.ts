@@ -37,3 +37,17 @@ export function loadTrees(): Promise<Trees> {
     });
   return treesPromise;
 }
+
+export type MapCatalogData = (typeof import('./mapCatalog'))['MAP_CATALOG'];
+let mapCatalogPromise: Promise<MapCatalogData> | null = null;
+export let mapCatalogCache: MapCatalogData | null = null;
+/** 动态加载 83 张标准随机地图目录，避免打入主包或拖入 mapModels。 */
+export function loadMapCatalog(): Promise<MapCatalogData> {
+  mapCatalogPromise ??= import('./mapCatalog')
+    .then(({ MAP_CATALOG }) => (mapCatalogCache = MAP_CATALOG))
+    .catch((error: unknown) => {
+      mapCatalogPromise = null;
+      throw error;
+    });
+  return mapCatalogPromise;
+}
