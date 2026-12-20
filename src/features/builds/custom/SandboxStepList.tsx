@@ -13,7 +13,7 @@ import { RowSegs } from '../RowSegs';
 import { TimelineSegmentList } from '../TimelineChart';
 import { AGE_FULL_ZH } from '../timelineChartModel';
 import { stepEntities, villagerGroups } from '../timelineFollowups';
-import { mmss, noteParts, prereqDetail, ROW_SEG_MAX, rowSegments, segLabel, type TimelineView } from '../timelineModel';
+import { mmss, noteParts, prereqDetail, RES_ZH, ROW_SEG_MAX, rowSegments, segLabel, type TimelineView } from '../timelineModel';
 import { OpeningLedgerSection } from './OpeningLedgerSection';
 import { SandboxExtensionEventsList } from './SandboxExtensionEventsList';
 import { SandboxStepFinance } from './SandboxStepFinance';
@@ -199,6 +199,24 @@ export function SandboxStepList(props: SandboxStepListProps) {
                               <span key={`${ev.kind}-${ev.atTenth}`} className="sbx-subev-btn is-out">{ev.labelZh} <span className="num nw">{clock}</span>（超出观察期）</span>
                             );
                           })}
+                        </div>
+                      )}
+
+                      {segs.some((x) => x.a.type === 'resource_short') && (
+                        <div className="sbx-step-wait-banner" data-testid="sbx-step-wait-banner">
+                          {segs
+                            .filter((x) => x.a.type === 'resource_short')
+                            .map((x, k) => {
+                              const sec = Math.max(0, x.end - x.start);
+                              const res = x.a.resource ? RES_ZH[x.a.resource] : '资源';
+                              const gap = x.a.shortfall ?? '?';
+                              const waitText = sec < 1 ? '不足 1 秒' : `约等 ${Math.max(1, Math.round(sec))} 秒`;
+                              return (
+                                <span key={k} className="num nw">
+                                  本步{res}差 {gap} {waitText}
+                                </span>
+                              );
+                            })}
                         </div>
                       )}
 

@@ -589,7 +589,7 @@ for (const theme of ['light', 'dark'] as const) {
         contexts.push(point.context);
       }
       expect([...ages]).toEqual(['黑暗时代', '封建时代', '城堡时代']);
-      expect(contexts.some((c) => c.includes('当刻卡点'))).toBe(true);
+      expect(contexts.some((c) => c.includes('此刻等待'))).toBe(true);
       expect(contexts.some((c) => c.includes('此刻无卡点'))).toBe(true);
       expect(contexts.some((c) => c.includes('外部骚扰：'))).toBe(route === FISH);
     });

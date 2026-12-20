@@ -8,7 +8,7 @@ import { formatSandboxClock } from '../../domain/sandboxDuelCore';
 import { Icon } from '../../shared/ui/Icon';
 import { AGE_FULL_ZH, formatCompactInt, type ChartDim, type SeriesFeatures } from './timelineChartModel';
 import { contextMeasureStateKey, type NonGatherMeasureState, type TimelineContextMeasureState } from './timelineReadoutModel';
-import { mmss, type Bottleneck } from './timelineModel';
+import { mmss, RES_ZH, type Bottleneck } from './timelineModel';
 
 interface TimelineChartReadoutProps {
   readonly dim: ChartDim;
@@ -46,22 +46,47 @@ function NonGatherContent({ state, aliveVillagers }: { state: NonGatherMeasureSt
   );
 }
 
-function ContextLayer({ state, measure, onSelectStep }: { state: TimelineContextMeasureState; measure: boolean; onSelectStep?: (step: number) => void }) {
-  const empty = state.bottleneck === null && state.harass.length === 0;
+function formatContextWaitCopy(bn: Bottleneck, activeSec: number, measure: boolean): string | null {
+  if (bn.type === 'resource_short') {
+    const inWindow = measure || (activeSec + 1e-6 >= bn.from && activeSec < bn.to);
+    if (!measure && activeSec >= bn.to - 1e-6) return null;
+    const resZh = bn.resource ? RES_ZH[bn.resource] : '资源';
+    const gap = bn.shortfall !== undefined ? Math.max(1, Math.ceil(bn.shortfall - 1e-6)) : '?';
+    const remSec = measure ? Math.max(0, bn.to - bn.from) : inWindow ? Math.max(0, bn.to - activeSec) : null;
+    const waitText = remSec === null ? null : remSec < 1 ? '不足 1 秒' : `${Math.max(1, Math.round(remSec))} 秒`;
+    return `此刻等待：${resZh}差 ${gap}${waitText ? ` · 约再等 ${waitText}` : ''}`;
+  }
+  return `此刻等待：${bn.label}`;
+}
+
+function ContextLayer({
+  state,
+  activeSec,
+  measure,
+  onSelectStep,
+}: {
+  state: TimelineContextMeasureState;
+  activeSec: number;
+  measure: boolean;
+  onSelectStep?: (step: number) => void;
+}) {
+  const waitCopy = state.bottleneck !== null ? formatContextWaitCopy(state.bottleneck, activeSec, measure) : null;
+  const shownBn = waitCopy !== null ? state.bottleneck : null;
+  const empty = shownBn === null && state.harass.length === 0;
   return (
-    <div className={`tlc-context-layer${state.bottleneck !== null && state.harass.length > 0 ? ' has-both' : ''}${measure ? ' tlc-context-measure' : ' tlc-context-current'}`} aria-hidden={measure ? true : undefined}>
+    <div className={`tlc-context-layer${shownBn !== null && state.harass.length > 0 ? ' has-both' : ''}${measure ? ' tlc-context-measure' : ' tlc-context-current'}`} aria-hidden={measure ? true : undefined}>
       {empty ? <span className="tlc-context-empty">此刻无卡点，也无外部骚扰</span> : null}
-      {state.bottleneck !== null && (
+      {shownBn !== null && waitCopy !== null && (
         <div className="tlc-ctx-bn">
           <span className="tlc-ctx-badge is-bad">
             <Icon name="triangle-alert" />
-            <span className="tlc-ctx-text">当刻卡点：{state.bottleneck.label}（第 <span className="num nw">{state.bottleneck.step + 1}</span> 步）</span>
+            <span className="tlc-ctx-text">{waitCopy}（第 <span className="num nw">{shownBn.step + 1}</span> 步）</span>
           </span>
           {measure ? (
-            <span className="tlc-ctx-jump"><span>跳至第 <span className="num nw">{state.bottleneck.step + 1}</span> 步</span><Icon name="arrow-right" /></span>
+            <span className="tlc-ctx-jump"><span>跳至第 <span className="num nw">{shownBn.step + 1}</span> 步</span><Icon name="arrow-right" /></span>
           ) : onSelectStep ? (
-            <button type="button" className="tlc-ctx-jump" data-testid="tlc-ctx-bn-jump" onClick={() => onSelectStep(state.bottleneck!.step)}>
-              <span>跳至第 <span className="num nw">{state.bottleneck.step + 1}</span> 步</span><Icon name="arrow-right" />
+            <button type="button" className="tlc-ctx-jump" data-testid="tlc-ctx-bn-jump" onClick={() => onSelectStep(shownBn.step)}>
+              <span>跳至第 <span className="num nw">{shownBn.step + 1}</span> 步</span><Icon name="arrow-right" />
             </button>
           ) : null}
         </div>
@@ -168,8 +193,8 @@ export function TimelineChartReadout(props: TimelineChartReadoutProps) {
 
       {contextMeasureStates.length > 0 && (
         <div className="tlc-context-row">
-          {contextMeasureStates.map((state) => <ContextLayer key={`m-${contextMeasureStateKey(state)}`} state={state} measure />)}
-          <ContextLayer state={{ bottleneck: contextBn, harass: contextHarass }} measure={false} onSelectStep={onSelectStep} />
+          {contextMeasureStates.map((state) => <ContextLayer key={`m-${contextMeasureStateKey(state)}`} state={state} activeSec={activeSec} measure />)}
+          <ContextLayer state={{ bottleneck: contextBn, harass: contextHarass }} activeSec={activeSec} measure={false} onSelectStep={onSelectStep} />
         </div>
       )}
     </div>

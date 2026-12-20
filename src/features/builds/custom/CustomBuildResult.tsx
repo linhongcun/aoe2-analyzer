@@ -195,6 +195,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     timeline,
     v,
     series,
+    resultStatus: result.status,
     effectiveEndSec,
     clickAt: timing.click,
     reachAt: timing.at,

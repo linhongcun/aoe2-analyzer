@@ -12,6 +12,7 @@ import { netEcoSurplusOf, symmetricRound, total4Stock, type SandboxTimeSnapshot 
 import { Icon } from '../../../shared/ui/Icon';
 import { hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
 import { ZeroTcNoLegalActionCard } from './OpeningLedgerSection';
+import { localizeBlockerText } from './sandboxBlockerCopy';
 import { SandboxDuelLaunchButton } from './SandboxDuelLaunchButton';
 import { RES4, RES_SHORT, SandboxStaleBanner } from './sandboxUiParts';
 
@@ -137,7 +138,7 @@ export function SandboxResultBanners(props: {
             <p>用户微调锁定的参数不会被静默覆盖；请放宽约束或恢复引擎推荐值。</p>
             <ul>
               {(result.errors.length ? result.errors.map((x) => x.messageZh) : result.blockers.map((x) => `${x.reasonZh} ${x.suggestionZh}`)).slice(0, 5).map((x) => (
-                <li key={x}>{x}</li>
+                <li key={x}>{localizeBlockerText(x)}</li>
               ))}
             </ul>
             <div className="cbo-banner-actions ds-wrap">

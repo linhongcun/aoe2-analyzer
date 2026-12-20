@@ -52,11 +52,16 @@ export function SandboxMobileSetupBar({
           {solving ? (
             <span className="cbo-mobile-secondary-main">正在实算…</span>
           ) : summarySubTextZh ? (
-            <span className="num nw">{summarySubTextZh}</span>
+            <>
+              <span className="num nw">{summarySubTextZh}</span>
+              <small>查看摘要</small>
+            </>
           ) : (
-            <span className="num nw">{target}时代 · {totalVillagers ?? '—'} 人</span>
+            <>
+              <span className="num nw">维持生产所需 {totalVillagers ?? '—'} 人</span>
+              <small>{target}时代 · 查看摘要</small>
+            </>
           )}
-          <small>查看摘要</small>
         </button>
       )}
       <button type="button" className="cbo-mobile-primary" data-testid="cbo-mobile-generate" disabled={solving || invalid} onClick={onGenerate}>

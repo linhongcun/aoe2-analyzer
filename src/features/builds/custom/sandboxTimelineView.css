@@ -140,6 +140,7 @@
 #builds.pane .sbx-reading-shell .sbx-age-group-title { margin: 0 0 var(--space-2); font-size: var(--fs-sm); font-weight: 700; color: var(--color-muted); }
 #builds.pane .sbx-reading-shell .sbx-same-tick-badge { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--color-link-soft); color: var(--color-link); font-size: var(--fs-xs); font-weight: 700; }
 #builds.pane .sbx-reading-shell .sbx-step-detail { display: grid; gap: var(--space-2); }
+#builds.pane .sbx-reading-shell .sbx-step-wait-banner { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 700; }
 #builds.pane .sbx-reading-shell .sbx-subevents { display: flex; flex-wrap: wrap; gap: 6px; }
 #builds.pane .sbx-reading-shell .sbx-step-finance { display: grid; gap: 6px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); font-size: var(--fs-xs); }
 #builds.pane .sbx-reading-shell .sbx-fin-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }

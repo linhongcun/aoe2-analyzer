@@ -58,8 +58,21 @@
 /* —— 主卡点、折叠核对与等权三页签 —— */
 #builds.pane .sbx-reading-shell .sbx-plan-bottomline { grid-area: bottom; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
 #builds.pane .sbx-reading-shell .sbx-bn-strip { min-width: 0; }
-#builds.pane .sbx-reading-shell .sbx-bn-jump { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 4px 9px; overflow: hidden; border: 1px solid var(--color-warn); border-radius: var(--radius-sm); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-#builds.pane .sbx-reading-shell .sbx-bn-none { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 4px 9px; border: 1px solid var(--color-good-soft); border-radius: var(--radius-sm); background: var(--color-good-soft); color: var(--color-good); font-size: var(--fs-xs); font-weight: 800; }
+#builds.pane .sbx-reading-shell .sbx-bn-jump { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--color-warn); border-radius: var(--radius-sm); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 800; text-align: left; }
+#builds.pane .sbx-reading-shell .sbx-bn-jump .ic { flex: 0 0 auto; }
+#builds.pane .sbx-reading-shell .sbx-bn-main { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+#builds.pane .sbx-reading-shell .sbx-bn-step-wrap { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; padding-left: 8px; border-left: 1px solid color-mix(in srgb, var(--color-warn) 45%, transparent); }
+#builds.pane .sbx-reading-shell .sbx-bn-none { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 4px 10px; border: 1px solid var(--color-good-soft); border-radius: var(--radius-sm); background: var(--color-good-soft); color: var(--color-good); font-size: var(--fs-xs); font-weight: 800; }
+#builds.pane .sbx-reading-shell .sbx-bn-infeasible-empty { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 4px 10px; border: 1px solid var(--color-warn); border-radius: var(--radius-sm); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 800; }
+#builds.pane .sbx-reading-shell .sbx-audit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 8px; font-size: var(--fs-sm); }
+#builds.pane .sbx-reading-shell .sbx-plan-audit-open section:first-child .sbx-audit-row strong, #builds.pane .sbx-reading-shell .sbx-audit-row strong { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--color-text); }
+#builds.pane .sbx-reading-shell .sbx-audit-split-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: var(--fs-sm); }
+#builds.pane .sbx-reading-shell .sbx-audit-end-head { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--color-line); }
+#builds.pane .sbx-reading-shell .sbx-audit-nongather { color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.45; }
+#builds.pane .sbx-reading-shell .sbx-audit-bn-btn { display: grid; gap: 3px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--color-warn); border-radius: var(--radius-md); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 700; text-align: left; cursor: pointer; }
+#builds.pane .sbx-reading-shell .sbx-audit-bn-btn strong { font-size: var(--fs-sm); color: var(--color-warn); }
+#builds.pane .sbx-reading-shell .sbx-audit-bn-jump { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+#builds.pane .sbx-reading-shell .sbx-audit-infeasible-empty { color: var(--color-warn); font-size: var(--fs-sm); }
 #builds.pane .sbx-reading-shell .sbx-summary-toggle { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--color-text); font-size: var(--fs-xs); font-weight: 800; }
 #builds.pane .sbx-reading-shell .sbx-summary-toggle:hover { background: var(--color-surface-2); }
 #builds.pane .sbx-reading-shell .sbx-summary-toggle[aria-expanded='true'] .ic { transform: rotate(180deg); }
@@ -113,9 +126,11 @@
   #builds.pane .sbx-reading-shell .sbx-kpi-main { font-size: 19px; }
   #builds.pane .sbx-reading-shell .sbx-kpi-end-res { gap: 3px; font-size: 12px; }
   #builds.pane .sbx-reading-shell .sbx-kpi-res-item .si { width: 14px; height: 14px; }
-  #builds.pane .sbx-reading-shell .sbx-plan-bottomline { align-items: flex-start; }
-  #builds.pane .sbx-reading-shell .sbx-bn-jump { max-width: min(100%, 230px); }
-  #builds.pane .sbx-reading-shell .sbx-bn-duration { display: none; }
+  #builds.pane .sbx-reading-shell .sbx-plan-bottomline { flex-direction: column; align-items: stretch; gap: 6px; }
+  #builds.pane .sbx-reading-shell .sbx-bn-strip { width: 100%; }
+  #builds.pane .sbx-reading-shell .sbx-bn-jump { display: flex; width: 100%; max-width: none; min-height: 54px; padding: 7px 10px; white-space: normal; overflow: visible; }
+  #builds.pane .sbx-reading-shell .sbx-bn-main { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; }
+  #builds.pane .sbx-reading-shell .sbx-summary-toggle { align-self: flex-end; }
   #builds.pane .sbx-reading-shell .sbx-reading-tabs { width: 100%; gap: 3px; }
   #builds.pane .sbx-reading-shell .sbx-reading-tab { padding: 0 4px; }
   #builds.pane .sbx-reading-shell .sbx-opening-manual { height: 42vh; }

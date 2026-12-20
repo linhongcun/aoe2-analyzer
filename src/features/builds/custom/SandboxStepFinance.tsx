@@ -61,7 +61,7 @@ export function SandboxStepFinance({
                         </span>
                       ) : deficits.length > 0 ? (
                         <span>
-                          尚差{' '}
+                          此刻尚差{' '}
                           {deficits.map((d, di) => (
                             <span key={d.res} className="num nw">
                               {di > 0 ? ' · ' : ''}

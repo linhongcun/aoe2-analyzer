@@ -197,7 +197,7 @@ export function formatSrLiveAnnouncement(sample: TimelineSeriesSample, bn: Bottl
     `食 ${v.food} 木 ${v.wood} 金 ${v.gold}${v.stone > 0 ? ` 石 ${v.stone}` : ''}`,
     ...(v.build > 0 ? [`施工 ${v.build}`] : []), ...(v.harassed > 0 ? [`躲TC·转场 ${v.harassed}`] : []), ...(v.idle > 0 ? [`闲置 ${v.idle}`] : []),
     `人口 ${sample.popUsed}/${sample.popCap}`, ...(sample.combatArmyCount > 0 ? [`已成军 ${sample.combatArmyCount}`] : []),
-    ...(bn ? [`当刻卡点 ${bn.label}`] : []), ...(harass.length > 0 ? [`外部骚扰 ${harass.map((w) => w.shortLabelZh).join('、')}`] : []),
+    ...(bn ? [`此刻等待 ${bn.label}`] : []), ...(harass.length > 0 ? [`外部骚扰 ${harass.map((w) => w.shortLabelZh).join('、')}`] : []),
   ];
   return parts.join('，');
 }
