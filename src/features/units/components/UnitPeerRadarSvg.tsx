@@ -19,6 +19,45 @@ export interface UnitPeerRadarSvgProps {
   readonly onOpenOverview: (trigger: HTMLElement | null) => void;
 }
 
+function renderConditionText(text: string) {
+  const match = /^(.*)(已选 \d+ 项)$/.exec(text);
+  if (!match) return text;
+  return (
+    <>
+      {match[1]}
+      <span className="nw">{match[2]}</span>
+    </>
+  );
+}
+
+export function UnitPeerConditionBox({
+  id,
+  view,
+  classPrefix = 'ud-peer',
+}: {
+  readonly id?: string;
+  readonly view: Pick<PeerPortraitViewModel, 'isComparable' | 'currentConditionText' | 'peerConditionText'>;
+  readonly classPrefix?: 'ud-peer' | 'ud-modal';
+}) {
+  return (
+    <div id={id} className={`${classPrefix}-condition`} data-t={classPrefix === 'ud-peer' ? 'unit-peer-condition' : 'unit-modal-condition'}>
+      <div className={`${classPrefix}-condition-row`}>
+        <strong>当前</strong>
+        <span>{renderConditionText(view.currentConditionText)}</span>
+      </div>
+      <div className={`${classPrefix}-condition-row`}>
+        <strong>同类</strong>
+        <span>{view.peerConditionText}</span>
+      </div>
+      {!view.isComparable && (
+        <p className={`${classPrefix}-condition-note`} data-t="unit-peer-condition-diff-note">
+          <strong>科技条件不同</strong>，不显示同类差值。
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function UnitPeerRadarSvg({ view, referenceState, onOpenOverview }: UnitPeerRadarSvgProps) {
   if (referenceState === 'no-table') {
     return (
@@ -42,7 +81,7 @@ export function UnitPeerRadarSvg({ view, referenceState, onOpenOverview }: UnitP
     );
   }
 
-  const { geometry, highAxes, lowAxes, svgAriaLabel } = view;
+  const { geometry, highAxes, lowAxes, svgAriaLabel, isComparable, currentConditionText, peerConditionText, conditionHintRest } = view;
   const flagRows = [
     { lab: '高于同类', dt: 'radar-high-list', cls: 'is-high', items: highAxes },
     { lab: '低于同类', dt: 'radar-low-list', cls: 'is-low', items: lowAxes },
@@ -86,28 +125,48 @@ export function UnitPeerRadarSvg({ view, referenceState, onOpenOverview }: UnitP
         </svg>
       ) : <p className="ud-radar-degraded ds-text2-sm" data-t="unit-radar-degraded">可绘项少于 3 项，仅列读数。</p>}
 
-      <div className="ud-radar-legend ds-wrap" aria-label="雷达图例">
-        <span className="ud-radar-legend-item"><span className="ud-legend-line is-current" aria-hidden="true" />当前</span>
-        <span className="ud-radar-legend-item"><span className="ud-legend-line is-mean" aria-hidden="true" />同类均值</span>
-        <span className="ud-radar-legend-item"><span className="ud-legend-line is-peak" aria-hidden="true" />上限</span>
+      <div className="ud-radar-legend-cond" aria-label="雷达图例" data-t="unit-radar-legend">
+        <span className="ud-radar-legend-line">
+          <span className="ud-legend-line is-current" aria-hidden="true" />
+          <span className="ud-radar-legend-lab">当前</span>
+          <span>{renderConditionText(currentConditionText)}</span>
+        </span>
+        <span className="ud-radar-legend-line">
+          <span className="ud-legend-line is-mean" aria-hidden="true" />
+          <span className="ud-radar-legend-lab">同类均值</span>
+          <span>{peerConditionText}</span>
+        </span>
+        <span className="ud-radar-legend-line">
+          <span className="ud-legend-line is-peak" aria-hidden="true" />
+          <span className="ud-radar-legend-lab">外圈</span>
+          <span>同类{peerConditionText}上限</span>
+        </span>
       </div>
 
-      <div className="ud-radar-flags" data-t="unit-radar-flags">
-        {flagRows.map((row) => (
-          <div key={row.dt} className="ud-radar-flag-row">
-            <span className="ud-radar-flag-lab">{row.lab}</span>
-            <span className="ud-radar-flag-vals" data-t={row.dt}>
-              {row.items.length > 0 ? row.items.map((c) => (
-                <span key={c.key} className={`ud-flag-pill ${row.cls}`}>{c.shortLabel} <span className="num nw">{c.pctFromMeanText}</span></span>
-              )) : <span className="ud-flag-none">无</span>}
-            </span>
-          </div>
-        ))}
-        <p className="ud-radar-threshold-note ds-muted-xs">高 <span className="num nw">≥ +25%</span>　低 <span className="num nw">≤ {'\u2212'}20%</span></p>
-      </div>
+      {isComparable ? (
+        <div className="ud-radar-flags" data-t="unit-radar-flags">
+          {flagRows.map((row) => (
+            <div key={row.dt} className="ud-radar-flag-row">
+              <span className="ud-radar-flag-lab">{row.lab}</span>
+              <span className="ud-radar-flag-vals" data-t={row.dt}>
+                {row.items.length > 0 ? row.items.map((c) => (
+                  <span key={c.key} className={`ud-flag-pill ${row.cls}`}>{c.shortLabel} <span className="num nw">{c.pctFromMeanText}</span></span>
+                )) : <span className="ud-flag-none">无</span>}
+              </span>
+            </div>
+          ))}
+          <p className="ud-radar-threshold-note ds-muted-xs">高 <span className="num nw">≥ +25%</span>　低 <span className="num nw">≤ {'\u2212'}20%</span></p>
+        </div>
+      ) : (
+        <p className="ud-radar-cond-hint" data-t="unit-radar-cond-hint">
+          <strong>科技条件不同。</strong>{conditionHintRest}
+        </p>
+      )}
 
       <div className="ud-radar-foot">
-        <p className="ud-radar-disclaimer ds-muted-xs">同类按帝王满科技比较。均值下方为点差与变化率，点数值格查看样本和来源。仅作资料对照，不代表胜负。</p>
+        <p className="ud-radar-disclaimer ds-muted-xs">
+          {isComparable ? '均值下方为点差与变化率。' : ''}点数值格查看样本和来源。仅作资料对照，不代表胜负。
+        </p>
         <button type="button" className="ud-btn ud-radar-help-btn" data-t="unit-radar-help" onClick={(e) => onOpenOverview(e.currentTarget)}>
           <Icon name="circle-help" /><span>雷达图说明</span>
         </button>

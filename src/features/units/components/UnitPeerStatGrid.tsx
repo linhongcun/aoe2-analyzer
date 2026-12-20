@@ -2,9 +2,10 @@
 import type { Unit } from '../../../domain/types';
 import type { UnitCorePreviewResult } from '../../../domain/unitCorePreview';
 import type { PeerStatAxisKey } from '../../../domain/unitPeerRadar';
-import type { PeerStatCellModel } from '../../../domain/unitPeerRadarView';
+import type { PeerStatCellModel, PeerPortraitViewModel } from '../../../domain/unitPeerRadarView';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { RangeB, rangeB } from '../../../shared/ui/RangeB';
+import { UnitPeerConditionBox } from './UnitPeerRadarSvg';
 
 const AXIS_ICON: Readonly<Record<PeerStatAxisKey, IconName>> = {
   dps: 'swords',
@@ -23,11 +24,24 @@ const showsSelfDelta = (cell: PeerStatCellModel) => cell.selfDeltaText !== null 
 export interface UnitPeerStatGridProps {
   readonly u: Unit;
   readonly preview: UnitCorePreviewResult | null;
-  readonly cells: readonly PeerStatCellModel[];
+  readonly view: PeerPortraitViewModel;
+  readonly referenceState: 'ready' | 'loading' | 'error' | 'no-table';
   readonly onInspectAxis: (key: PeerStatAxisKey, trigger: HTMLElement | null) => void;
 }
 
-function CellBody({ cell, u, preview, interactive }: { cell: PeerStatCellModel; u: Unit; preview: UnitCorePreviewResult | null; interactive: boolean }) {
+function CellBody({
+  cell,
+  u,
+  preview,
+  interactive,
+  isComparable,
+}: {
+  cell: PeerStatCellModel;
+  u: Unit;
+  preview: UnitCorePreviewResult | null;
+  interactive: boolean;
+  isComparable: boolean;
+}) {
   const isDps = cell.key === 'dps';
   const rangeLike = preview ? { rng: preview.grid.rng.value, rngB: preview.rngB ?? undefined } : u;
   const iconName: IconName = cell.key === 'atk' && cell.damageTypeLabel === '穿刺' ? 'bow-arrow' : AXIS_ICON[cell.key];
@@ -39,12 +53,29 @@ function CellBody({ cell, u, preview, interactive }: { cell: PeerStatCellModel; 
         : null;
   const fillPct = cell.currentRatio !== null ? Math.round(cell.currentRatio * 1000) / 10 : null;
   const meanPct = cell.meanRatio !== null ? Math.round(cell.meanRatio * 1000) / 10 : null;
-  const flagCls = cell.thresholdFlag === 'high' ? ' is-high' : cell.thresholdFlag === 'low' ? ' is-low' : '';
+  const flagCls = isComparable && cell.thresholdFlag === 'high' ? ' is-high' : isComparable && cell.thresholdFlag === 'low' ? ' is-low' : '';
   const isNoTable = cell.refStatus === 'no-table';
   const hasBar = cell.refStatus === 'ready' && meanPct !== null;
   const hasStats = (cell.refStatus === 'ready' || cell.refStatus === 'signed-only') && cell.meanText && cell.peakText;
-  const thresholdText = cell.exceedsPeak ? '超出上限' : cell.thresholdFlag === 'high' ? '高于同类' : cell.thresholdFlag === 'low' ? '低于同类' : null;
-  const thresholdCls = cell.exceedsPeak ? ' is-warn' : cell.thresholdFlag === 'high' ? ' is-high' : cell.thresholdFlag === 'low' ? ' is-low' : '';
+  const showDiffBlock = isComparable || cell.refStatus === 'signed-only';
+  const thresholdText = !isComparable
+    ? null
+    : cell.exceedsPeak
+      ? '超出上限'
+      : cell.thresholdFlag === 'high'
+        ? '高于同类'
+        : cell.thresholdFlag === 'low'
+          ? '低于同类'
+          : null;
+  const thresholdCls = !isComparable
+    ? ''
+    : cell.exceedsPeak
+      ? ' is-warn'
+      : cell.thresholdFlag === 'high'
+        ? ' is-high'
+        : cell.thresholdFlag === 'low'
+          ? ' is-low'
+          : '';
 
   return (
     <>
@@ -99,24 +130,29 @@ function CellBody({ cell, u, preview, interactive }: { cell: PeerStatCellModel; 
                   均值 <span className="num nw">{cell.meanText}</span>
                 </span>
               </span>
-              <span className="ud-peer-diff-block">
-                {cell.diffFromMeanText && (
-                  <span className="ud-peer-diff-line">
-                    {cell.refStatus === 'signed-only' ? (
-                      <span>
-                        点差 <span className="num nw">{cell.diffFromMeanText}</span>
-                      </span>
-                    ) : (
-                      <>
-                        <span className="num nw">{cell.diffFromMeanText}</span>
-                        {cell.pctFromMeanText && <span className={`ud-peer-pct num nw${flagCls}`}>{cell.pctFromMeanText}</span>}
-                      </>
-                    )}
-                  </span>
-                )}
-                {thresholdText && <span className={`ud-peer-threshold${thresholdCls}`}>{thresholdText}</span>}
-                {cell.refStatus === 'signed-only' && <span className="ud-peer-note">含负值，仅看原值与点差</span>}
-              </span>
+              {showDiffBlock && (
+                <span className="ud-peer-diff-block">
+                  {isComparable && cell.diffFromMeanText && (
+                    <span className="ud-peer-diff-line">
+                      <span className="sr-only">较同类均值 </span>
+                      {cell.refStatus === 'signed-only' ? (
+                        <span>
+                          点差 <span className="num nw">{cell.diffFromMeanText}</span>
+                        </span>
+                      ) : (
+                        <>
+                          <span className="num nw">{cell.diffFromMeanText}</span>
+                          {cell.pctFromMeanText && <span className={`ud-peer-pct num nw${flagCls}`}>{cell.pctFromMeanText}</span>}
+                        </>
+                      )}
+                    </span>
+                  )}
+                  {thresholdText && <span className={`ud-peer-threshold${thresholdCls}`}>{thresholdText}</span>}
+                  {cell.refStatus === 'signed-only' && (
+                    <span className="ud-peer-note">{isComparable ? '含负值，仅看原值与点差' : '含负值，不算比例'}</span>
+                  )}
+                </span>
+              )}
             </>
           ) : (
             <span className="ud-peer-state-note">
@@ -127,7 +163,12 @@ function CellBody({ cell, u, preview, interactive }: { cell: PeerStatCellModel; 
               )}
               {cell.refStatus === 'insufficient-sample' && (
                 <>
-                  有效单位不足 <span className="num nw">3 个</span>
+                  <span className="ud-peer-state-line">
+                    <span className="num nw">{cell.subjectCount} 个</span>有效单位
+                  </span>
+                  <span className="ud-peer-state-line">
+                    不足 <span className="num nw">3 个</span>，不作比较
+                  </span>
                 </>
               )}
               {isReferencePending(cell) && '参照待恢复'}
@@ -145,23 +186,34 @@ function CellBody({ cell, u, preview, interactive }: { cell: PeerStatCellModel; 
   );
 }
 
-export function UnitPeerStatGrid({ u, preview, cells, onInspectAxis }: UnitPeerStatGridProps) {
+export function UnitPeerStatGrid({ u, preview, view, referenceState, onInspectAxis }: UnitPeerStatGridProps) {
+  const showConditionBox = referenceState === 'ready';
+  const conditionId = 'unit-peer-condition-summary';
   return (
-    <div className="ud-peer-grid" data-t="unit-peer-stat-grid">
-      {cells.map((cell) => {
-        const rowCount = cell.refStatus === 'no-table' ? (showsSelfDelta(cell) ? 3 : 2) : isReferencePending(cell) ? 5 : 6;
-        const cls = `ud-stat ud-peer-cell${cell.inRadar ? ' is-radar-axis' : ' is-extra-axis'}${cell.canInspectSamples ? ' is-interactive' : ' is-static'} is-rows-${rowCount}${cell.refStatus === 'no-table' ? ' is-no-table' : ''}${isReferencePending(cell) ? ' is-reference-pending' : ''}`;
-        const dt = cell.key === 'dps' ? 'unit-core-dps' : undefined;
-        return cell.canInspectSamples ? (
-          <button key={cell.key} type="button" className={cls} data-stat={cell.key} data-t={dt} onClick={(e) => onInspectAxis(cell.key, e.currentTarget)}>
-            <CellBody cell={cell} u={u} preview={preview} interactive />
-          </button>
-        ) : (
-          <div key={cell.key} className={cls} data-stat={cell.key} data-t={dt}>
-            <CellBody cell={cell} u={u} preview={preview} interactive={false} />
-          </div>
-        );
-      })}
+    <div className="ud-peer-grid-col">
+      {showConditionBox && <UnitPeerConditionBox id={conditionId} view={view} />}
+      <div
+        className="ud-peer-grid"
+        data-t="unit-peer-stat-grid"
+        role={showConditionBox ? 'group' : undefined}
+        aria-label={showConditionBox ? '单位属性与同类参照' : undefined}
+        aria-describedby={showConditionBox ? conditionId : undefined}
+      >
+        {view.cells.map((cell) => {
+          const rowCount = cell.refStatus === 'no-table' ? (showsSelfDelta(cell) ? 3 : 2) : isReferencePending(cell) ? 5 : 6;
+          const cls = `ud-stat ud-peer-cell${cell.inRadar ? ' is-radar-axis' : ' is-extra-axis'}${cell.canInspectSamples ? ' is-interactive' : ' is-static'} is-rows-${rowCount}${cell.refStatus === 'no-table' ? ' is-no-table' : ''}${isReferencePending(cell) ? ' is-reference-pending' : ''}`;
+          const dt = cell.key === 'dps' ? 'unit-core-dps' : undefined;
+          return cell.canInspectSamples ? (
+            <button key={cell.key} type="button" className={cls} data-stat={cell.key} data-t={dt} onClick={(e) => onInspectAxis(cell.key, e.currentTarget)}>
+              <CellBody cell={cell} u={u} preview={preview} interactive isComparable={view.isComparable} />
+            </button>
+          ) : (
+            <div key={cell.key} className={cls} data-stat={cell.key} data-t={dt}>
+              <CellBody cell={cell} u={u} preview={preview} interactive={false} isComparable={view.isComparable} />
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

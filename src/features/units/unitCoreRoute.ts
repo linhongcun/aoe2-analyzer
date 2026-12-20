@@ -16,6 +16,60 @@ export interface CivSwitchNotice {
   readonly text: string;
 }
 
+export interface FirstPickEligibilityInput {
+  readonly hasUnit: boolean;
+  readonly hasPeerTable: boolean;
+  readonly isSingleCiv: boolean;
+  readonly invalidCombatProjection: boolean;
+  readonly workspace: boolean;
+  readonly effectiveCiv: string | null;
+  readonly cannotTrain: boolean;
+  readonly hasUnknownCivInput: boolean;
+  readonly hasEncodedRoute: boolean;
+  readonly needsCanonicalReplace: boolean;
+  readonly search: string;
+}
+
+export interface PendingFirstPick {
+  readonly unitId: number;
+  readonly civ: string;
+  readonly pathname: string;
+  readonly search: string;
+  readonly locKey: string;
+}
+
+export function isBareFirstPickEligible(input: FirstPickEligibilityInput): boolean {
+  if (
+    !input.hasUnit ||
+    !input.hasPeerTable ||
+    input.isSingleCiv ||
+    input.invalidCombatProjection ||
+    input.workspace ||
+    input.effectiveCiv !== null ||
+    input.cannotTrain ||
+    input.hasUnknownCivInput ||
+    input.hasEncodedRoute ||
+    input.needsCanonicalReplace
+  ) {
+    return false;
+  }
+  const params = asSearchParams(input.search);
+  return !params.has('civ') && !params.has('preset');
+}
+
+export function isPendingFirstPickValid(
+  pending: PendingFirstPick | null,
+  current: { readonly unitId: number; readonly pathname: string; readonly search: string; readonly locKey: string },
+): pending is PendingFirstPick {
+  return Boolean(
+    pending &&
+    pending.unitId === current.unitId &&
+    pending.pathname === current.pathname &&
+    pending.search === current.search &&
+    pending.locKey === current.locKey,
+  );
+}
+
 function strippedParams(search: string): URLSearchParams {
   const params = asSearchParams(search);
   params.delete('civ');

@@ -82,7 +82,11 @@ export function UnitCoreTechConfig({ u, state, treesPending, treesError, onPickC
       ) : !effectiveCiv ? (
         <div className="ud-config-guide ds-stack-md" data-t="unit-core-config-guide">
           <p className="ud-config-guide-text ds-text2-sm">
-            选定可训练{u.zh}的文明（共 <span className="num nw">{u.civs.length} 个</span>）后，即可在此直接点亮科技并实时更新雷达轮廓与裸 DPS。
+            {state.canAutoFullOnFirstPick ? (
+              '首次选定可训练文明后，直接显示帝王满科技。也可切回基础属性或自选科技。'
+            ) : (
+              <>选定可训练{u.zh}的文明（共 <span className="num nw">{u.civs.length} 个</span>）后，即可在此直接点亮科技并实时更新雷达轮廓与裸 DPS。</>
+            )}
           </p>
           <button type="button" className="ud-btn ud-config-guide-btn" data-t="unit-core-config-civ-guide" onClick={(e) => onPickCiv(e.currentTarget)}>
             <Icon name="arrow-up" /><span>在页顶选择文明</span>
