@@ -60,6 +60,7 @@ function labels(node) {
 }
 labels(sections);
 for (const c of JSON.parse(fs.readFileSync('data/game/civs.json', 'utf8'))) names.push(...c.bon, c.tb);
+for (const m of JSON.parse(fs.readFileSync('data/game/mapCatalog.json', 'utf8')).maps) names.push(m.name);
 const extra = Object.fromEntries([...new Set(names)].sort().map((zh) => [zh, toPy(zh)]));
 const path = 'data/game/search-py.json';
 const out = formatCompactJson(extra);

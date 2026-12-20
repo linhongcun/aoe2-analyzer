@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
-import { civs, civByEn, coreCache, loadCore } from '../../data';
+import { useCallback, useMemo } from 'react';
+import { civs, civByEn, coreCache, loadCore, loadMapCatalog, mapCatalogCache } from '../../data';
 import { withSearchPy, type SearchItem } from '../../domain/search';
+import { mapCatalogToSearchItems } from '../../domain/mapSearchMeta';
 import { ALL } from '../../shared/nav/sections';
 import { PAGES } from '../../shared/nav/pageRegistry';
 import { collapse } from '../../domain/family';
@@ -84,7 +85,9 @@ export interface SearchIndexResult {
 
 export function useSearchIndex(needEntities: boolean): SearchIndexResult {
   const coreRes = useLazyResource(coreCache, loadCore, needEntities);
+  const mapRes = useLazyResource(mapCatalogCache, loadMapCatalog, needEntities);
   const core = coreRes.data;
+  const mapCatalog = mapRes.data;
   const items = useMemo(() => {
     const items: SearchItem[] = ALL.filter((s) => !s.status).map((s) => ({
       kind: 'page',
@@ -167,6 +170,7 @@ export function useSearchIndex(needEntities: boolean): SearchIndexResult {
         pyi: b.pyi,
       }),
     );
+    if (mapCatalog) items.push(...mapCatalogToSearchItems(mapCatalog.maps));
     allCivBonuses(civs).forEach((b) =>
       items.push({
         kind: 'bonus',
@@ -180,12 +184,21 @@ export function useSearchIndex(needEntities: boolean): SearchIndexResult {
       }),
     );
     return [...items, ...searchEntries, ...MODE_TASKS].map(withSearchPy);
-  }, [core]);
+  }, [core, mapCatalog]);
+  const error = needEntities && ((coreRes.error && !core) || (mapRes.error && !mapCatalog));
+  const ready = !needEntities || (Boolean(core) && Boolean(mapCatalog));
+  const loading = needEntities && !ready && !error;
+  const retryCore = coreRes.retry;
+  const retryMaps = mapRes.retry;
+  const retry = useCallback(() => {
+    if (!core) retryCore();
+    if (!mapCatalog) retryMaps();
+  }, [core, mapCatalog, retryCore, retryMaps]);
   return {
     items,
-    ready: !needEntities || Boolean(core),
-    loading: needEntities && coreRes.pending && !core,
-    error: needEntities && coreRes.error && !core,
-    retry: coreRes.retry,
+    ready,
+    loading,
+    error,
+    retry,
   };
 }

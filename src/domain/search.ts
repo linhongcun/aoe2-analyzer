@@ -1,9 +1,9 @@
-/** 全局搜索：文明/单位/科技/建筑/加成/页面统一索引与打分（纯函数） */
+/** 全局搜索：文明/单位/科技/建筑/地图/加成/页面统一索引与打分（纯函数） */
 import extraPy from '../../data/game/search-py.json';
 import { PAGES } from '../shared/nav/pageRegistry';
 
 export interface SearchItem {
-  kind: 'civ' | 'unit' | 'tech' | 'building' | 'bonus' | 'page';
+  kind: 'civ' | 'unit' | 'tech' | 'building' | 'map' | 'bonus' | 'page';
   id: string;
   zh: string;
   en: string;
@@ -14,6 +14,10 @@ export interface SearchItem {
   alt?: string[];
   /** 玩家俗称（src/data/aliases.ts），排在名称前缀之后、名称包含之前 */
   aliases?: string[];
+  /** 至少两字母的英文大写首字母缩写，仅整码精确匹配计 abbr 档。 */
+  abbr?: string;
+  /** 目录重名地图需在窄屏也紧接中文显示英文以消歧。 */
+  disambiguateEn?: boolean;
   /** 护甲类别等检索关键词，排在名称、别名和拼音之后。 */
   keywords?: string[];
   /** 结果右端的精确分类标签；缺省按 kind 显示 */
@@ -33,17 +37,16 @@ export interface SearchItem {
 /** 归一化：不分大小写、忽略所有空白（「Fast Castle」=「fastcastle」） */
 export const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
 
-/** issue 162 加成和页面共用构建时生成的拼音，排序与其他类型一致。 */
+/** 补全加成、页面与地图在构建期生成的拼音字段，排序与其他类型一致。 */
 export function withSearchPy(it: SearchItem): SearchItem {
-  if (!['bonus', 'page'].includes(it.kind)) return it;
+  if (it.kind !== 'bonus' && it.kind !== 'page' && it.kind !== 'map') return it;
   const table = extraPy as Record<string, { py: string; pyi: string }>;
-  const lookup = (name: string) => PAGES.find((page) => page.label === name)?.searchPy ?? table[name];
-  const fields = lookup(it.zh);
+  const fields = it.kind === 'page' ? (PAGES.find((page) => page.label === it.zh)?.searchPy ?? table[it.zh]) : table[it.zh];
   return fields ? { ...it, ...fields } : it;
 }
 
-/** 分档：名称完全匹配 > 名称前缀 > 别名完全匹配 > 名称包含 > 别名包含 > 拼音前缀（issue 123） */
-export const TIER = { exact: 100, prefix: 80, word: 75, alias: 70, sub: 40, aliasSub: 30, py: 20 } as const;
+/** 分档：名称完全匹配 > 名称前缀 > 英文词前缀 > 别名完全匹配 > 名称包含 > 首字母缩写精确匹配 > 别名包含 > 拼音前缀 */
+export const TIER = { exact: 100, prefix: 80, word: 75, alias: 70, sub: 40, abbr: 35, aliasSub: 30, py: 20 } as const;
 
 export function score(it: SearchItem, raw: string): number {
   const q = norm(raw);
@@ -54,8 +57,9 @@ export function score(it: SearchItem, raw: string): number {
     const n = norm(x);
     return n === q ? TIER.alias : n.includes(q) ? TIER.aliasSub : 0;
   });
+  const abbrScore = it.abbr && it.abbr.length >= 2 && norm(it.abbr) === q ? TIER.abbr : 0;
   const keyword = it.keywords?.some((x) => norm(x).includes(q)) ? 10 : 0;
-  return Math.max(main, ...a, ...al, pyMatch(it, q) || (it.altPy ?? []).some((x) => pyMatch(x, q)) ? TIER.py : 0, keyword, 0);
+  return Math.max(main, ...a, ...al, abbrScore, pyMatch(it, q) || (it.altPy ?? []).some((x) => pyMatch(x, q)) ? TIER.py : 0, keyword, 0);
 }
 /** issue 123 拼音只认前缀，ü 写 v 和写 u 都算 */
 export const pyMatch = (it: { py?: string; pyi?: string }, q: string) => {
@@ -78,7 +82,7 @@ function score1(zh: string, en: string, q: string): number {
   if (z.includes(q) || e.includes(q)) return TIER.sub;
   return 0;
 }
-const KIND_ORDER = { page: 0, civ: 2, unit: 3, building: 4, tech: 5, bonus: 6 } as const;
+const KIND_ORDER = { page: 0, civ: 2, unit: 3, building: 4, tech: 5, map: 6, bonus: 7 } as const;
 /** issue 145 E：给只靠拼音命中的结果最多预留这么多位，并提前展示 */
 export const PY_RESERVE = 5;
 /** issue 2057：与主结果共存时，文明与团队加成最多内联展示条数 */

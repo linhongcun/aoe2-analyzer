@@ -321,6 +321,9 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       }
       let focusedAt: number | null = null;
       let focusedTarget: HTMLElement | null = null;
+      const targetPathname = targetFullUrl.split(/[?#]/u)[0] ?? '';
+      const targetSearch = targetFullUrl.split('?')[1]?.split('#')[0] ?? '';
+      const isMapDetailTarget = !fragment && targetPathname === '/maps' && new URLSearchParams(targetSearch).has('map');
       const evaluate = () => {
         if (stopped) return;
         if (normalizeFullRoute(window.location.hash.replace(/^#/, '') || '/') !== targetFullUrl) {
@@ -340,11 +343,21 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
           target = ([...main.querySelectorAll('h1')].find((el) => isVisible(el) && !el.classList.contains('sr-only')) as HTMLElement | undefined) ?? null;
         }
         if (target) {
-          if (document.activeElement === target) {
+          const active = document.activeElement;
+          if (active === target) {
+            if (isMapDetailTarget && target.classList.contains('map-detail-h1')) {
+              focusedTarget = target;
+              focusedAt = performance.now();
+              cancel();
+              return;
+            }
             if (focusedTarget === target && focusedAt !== null && performance.now() - focusedAt >= 500) {
               cancel();
               return;
             }
+          } else if (isMapDetailTarget && active instanceof HTMLElement && active !== main && main.contains(active)) {
+            cancel();
+            return;
           } else if (focusedTarget?.isConnected) {
             cancel();
             return;

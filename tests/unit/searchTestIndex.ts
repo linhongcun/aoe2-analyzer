@@ -1,8 +1,10 @@
 import { civByEn, civs } from '../../src/data';
 import { TECH_AKA, UNIT_ALIASES } from '../../src/data/aliases';
 import { CORE } from '../../src/data/core';
+import { MAP_CATALOG } from '../../src/data/mapCatalog';
 import { allCivBonuses } from '../../src/domain/civBonus';
 import { collapse } from '../../src/domain/family';
+import { mapCatalogToSearchItems } from '../../src/domain/mapSearchMeta';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../src/domain/productionMode';
 import { TYPE_ZH } from '../../src/domain/ratings';
 import { withSearchPy, type SearchItem } from '../../src/domain/search';
@@ -83,6 +85,7 @@ export function buildFullSearchIndex(): SearchItem[] {
       pyi: b.pyi,
     }),
   );
+  items.push(...mapCatalogToSearchItems(MAP_CATALOG.maps));
   allCivBonuses(civs).forEach((b) =>
     items.push({
       kind: 'bonus',
