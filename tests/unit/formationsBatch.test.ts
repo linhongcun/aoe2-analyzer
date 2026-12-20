@@ -1,7 +1,10 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
-import { projectFormationBundle } from '../../src/domain/civFormations';
+import { projectFormationBundle, type FormationBatchEvaluation } from '../../src/domain/civFormations';
 import { billRosterFromQuotedLines, evaluateFormationBatch } from '../../src/domain/formationBatch';
 import { allocateFormationBatchBaseline, hamiltonBoundedExact } from '../../src/domain/formationBatchAlloc';
 import { validateProductionQueueDraft } from '../../src/domain/formationProductionQueue';
@@ -9,6 +12,9 @@ import { buildFormationsSearch, buildProductionTargetHref, parseFormationsQuery 
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction, encodeProduction } from '../../src/domain/production';
 import { evaluateTrainTotal } from '../../src/domain/trainTotal';
+import { FormationCostPanel } from '../../src/features/formations/components/FormationCostPanel';
+import { FormationDetailsDrawer } from '../../src/features/formations/components/FormationDetailsDrawer';
+import { describeBatchFormationActions } from '../../src/features/formations/logic/formationActions';
 import { batchToSearchParams, serializeBatchKey } from '../../src/features/formations/logic/formationQueryParams';
 import { FORMATION_CATALOG, makeBatchQuery, projectBundle } from './helpers/formations';
 
@@ -276,5 +282,92 @@ describe('批次与队列 URL 编解码、退役键剥离与错误分流', () =>
 
     const href = buildProductionTargetHref('Saxons', 4, [], [{ unit: 2706, building: 82, count: 1 }, { unit: 331, building: 82, count: 0 }]);
     expect(href).toBe(`/production?${encodeProduction({ civ: 'Saxons', age: 4, walk: 3, farm: 1, techs: [], rows: [{ unit: 2706, building: 82, count: '1' }, { unit: 331, building: 82, count: '0' }] })}`);
+  });
+
+  it('低兵量无行显隐、核费原因优先级（含缺价/不可训练夹具）、估算批产保留与自定义队列校验', async () => {
+    const noop = () => {};
+    const renderCost = (evaluation: FormationBatchEvaluation, actions: ReturnType<typeof describeBatchFormationActions>) =>
+      renderToStaticMarkup(createElement(FormationCostPanel, {
+        evaluation, actions, totalDraft: String(evaluation.total), totalDraftError: null, minTotalLiftNotice: null, disabled: false,
+        onTotalInputChange: noop, onStepTotal: noop, onRestoreValidTotal: noop, onResetTotalTo: noop, onToggleUnlockTech: noop, onToggleCostTech: noop,
+      }));
+    const renderDrawer = (civ: string, bundle: Awaited<ReturnType<typeof projectBundle>>, evalOverride?: Partial<FormationBatchEvaluation>) => {
+      const batch = evalOverride ? { ...bundle.batch, evaluation: { ...bundle.batch.evaluation, ...evalOverride } } : bundle.batch;
+      return renderToStaticMarkup(createElement(StaticRouter, { location: '/formations' }, createElement(FormationDetailsDrawer, {
+        civ, view: bundle.view, batch, actions: describeBatchFormationActions(batch), detailsOpen: true, toolsDisabled: false,
+        onDetailsOpenChange: noop, onOpenProductionModal: noop, onNavigateTool: noop, onEntityClick: noop,
+      })));
+    };
+
+    const frLow = await projectBundle('Franks', 'franks-paladin-skirmisher', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }) });
+    expect([frLow.batch.evaluation.pricingStatus, frLow.batch.evaluation.rows, frLow.batch.evaluation.totals, frLow.batch.evaluation.inPlaceError?.suggestedTotal]).toEqual(['exact', null, null, 2]);
+    const frLowCost = renderCost(frLow.batch.evaluation, describeBatchFormationActions(frLow.batch));
+    expect(frLowCost).toContain('data-testid="fm-low-count-price-note">总兵量不足，请在上方调整或恢复总兵量后再核对。</p>');
+    expect(frLowCost).not.toContain('fm-total-prices');
+    const frLowDrawer = renderDrawer('Franks', frLow);
+    expect(frLowDrawer).not.toContain('fm-unit-price-breakdown');
+    expect(frLowDrawer).not.toContain('单价与配比');
+    expect(frLowDrawer).toContain('fm-gold-delta-list');
+    expect(renderDrawer('Franks', frLow, { rows: [] })).not.toContain('fm-unit-price-breakdown');
+
+    const spBoth = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }) });
+    expect(renderCost(spBoth.batch.evaluation, describeBatchFormationActions(spBoth.batch))).toContain('需先确认化学，才能核费并带入其他工具。');
+    expect(renderDrawer('Spanish', spBoth)).not.toContain('fm-unit-price-breakdown');
+    const spUnlockedLow = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true, unlockTechIds: [47] }) });
+    expect(renderCost(spUnlockedLow.batch.evaluation, describeBatchFormationActions(spUnlockedLow.batch))).toContain('总兵量不足，请在上方调整或恢复总兵量后再核对。');
+    const spLockedTwo = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
+    expect(renderCost(spLockedTwo.batch.evaluation, describeBatchFormationActions(spLockedTwo.batch))).toContain('需先确认化学，才能核费并带入其他工具。');
+    const spLockedTwoDrawer = renderDrawer('Spanish', spLockedTwo);
+    expect(spLockedTwoDrawer).toContain('fm-unit-price-breakdown');
+    expect(spLockedTwoDrawer).toContain('待确认解锁');
+
+    const frTwo = await projectBundle('Franks', 'franks-paladin-skirmisher', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
+    const actionsTwo = describeBatchFormationActions(frTwo.batch);
+    const missingFixture = renderCost({ ...frTwo.batch.evaluation, totals: null, inPlaceError: null, unavailableReason: null }, actionsTwo);
+    expect(missingFixture).toContain('data-testid="fm-unavailable-price-note">当前搭配暂时无法核费。</p>');
+    expect(missingFixture).not.toContain('总兵量不足');
+    expect(missingFixture).not.toContain('fm-total-prices');
+    const unavailFixture = renderCost({ ...frLow.batch.evaluation, pricingStatus: 'unavailable', unavailableReason: '当前时代不可训练示例兵种。' }, actionsTwo);
+    expect(unavailFixture).toContain('data-testid="fm-unavailable-price-note">当前时代不可训练示例兵种。</p>');
+    expect(unavailFixture).not.toContain('总兵量不足');
+    expect(unavailFixture).not.toContain('fm-total-prices');
+
+    const mapEst = await projectBundle('Mapuche', 'mapuche-imperial-bolas-hold', { batchQuery: makeBatchQuery({ costTechIds: [1380] }) });
+    expect(renderCost(mapEst.batch.evaluation, describeBatchFormationActions(mapEst.batch))).toContain('data-testid="fm-estimate-note"');
+    expect(renderDrawer('Mapuche', mapEst)).toContain('fm-unit-price-breakdown');
+    const tupi = await projectBundle('Tupi', 'tupi-blackwood-halberdier');
+    const tupiDrawer = renderDrawer('Tupi', tupi);
+    expect(tupiDrawer).toContain('fm-unit-price-breakdown');
+    expect(tupiDrawer).toContain('fm-batch-subbox-2581');
+    expect(tupiDrawer).toContain('8 批');
+    expect(tupiDrawer).toContain('1 名');
+
+    const saxonValidQ = await projectBundle('Saxons', 'saxons-retainer-tower', {
+      batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }),
+      queueQuery: { kind: 'explicit', rows: [{ unit: 2706, building: 82, count: 1 }, { unit: 331, building: 82, count: 0 }] },
+    });
+    expect([saxonValidQ.batch.production.canOpenModal, saxonValidQ.batch.production.queueError, saxonValidQ.batch.production.isCustomQueue]).toEqual([false, null, true]);
+    expect(saxonValidQ.batch.production.activeQueue).toEqual([{ unit: 2706, building: 82, count: 1 }, { unit: 331, building: 82, count: 0 }]);
+
+    const frValidQ = await projectBundle('Franks', 'franks-paladin-skirmisher', {
+      batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }),
+      queueQuery: { kind: 'explicit', rows: [{ unit: 569, building: 101, count: 2 }, { unit: 6, building: 87, count: 1 }] },
+    });
+    expect([frValidQ.batch.production.canOpenModal, frValidQ.batch.production.queueError, frValidQ.batch.production.isCustomQueue]).toEqual([false, null, true]);
+    expect(frValidQ.batch.production.activeQueue).toEqual([{ unit: 569, building: 101, count: 2 }, { unit: 6, building: 87, count: 1 }]);
+
+    const wrongOrderQ = await projectBundle('Saxons', 'saxons-retainer-tower', {
+      batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }),
+      queueQuery: { kind: 'explicit', rows: [{ unit: 331, building: 82, count: 0 }, { unit: 2706, building: 82, count: 1 }] },
+    });
+    expect([wrongOrderQ.batch.production.canOpenModal, wrongOrderQ.batch.production.isCustomQueue, Boolean(wrongOrderQ.batch.production.queueError)]).toEqual([false, false, true]);
+    expect(wrongOrderQ.batch.production.activeQueue).toEqual(wrongOrderQ.batch.production.defaultQueue);
+
+    const parsedPaused = parseFormationsQuery('?civ=Saxons&age=4&route=saxons-retainer-tower&n=1&queue=2706:82:0,331:82:0', civs);
+    expect(parsedPaused.kind === 'civ' && parsedPaused.queue.kind === 'invalid').toBe(true);
+    if (parsedPaused.kind === 'civ') {
+      const pausedQ = await projectBundle('Saxons', 'saxons-retainer-tower', { batchQuery: parsedPaused.batch, queueQuery: parsedPaused.queue });
+      expect([pausedQ.batch.production.canOpenModal, pausedQ.batch.production.isCustomQueue, Boolean(pausedQ.batch.production.queueError)]).toEqual([false, false, true]);
+    }
   });
 });

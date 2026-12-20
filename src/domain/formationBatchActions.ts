@@ -145,7 +145,6 @@ export function buildBatchProductionAction(
   });
 
   if (batch.linkError) return baseBlocked('请先重设损坏的链接参数后再测算持续生产。');
-  if (batch.inPlaceError) return baseBlocked(batch.inPlaceError.message);
   if (batch.pricingStatus === 'unlock-required') return baseBlocked(`需先确认${batch.missingUnlocks.map((u) => u.zh).join('、')}，才能核费并带入其他工具。`, true);
   if (batch.pricingStatus === 'unavailable') return baseBlocked(batch.unavailableReason ?? '当前组合存在不可训练的兵种，暂不能测算持续生产。');
   if (batch.unitIds.length === 0 || batch.unitIds.length > FORMATION_PRODUCTION_ROW_LIMIT) return baseBlocked(`持续生产最多支持 ${FORMATION_PRODUCTION_ROW_LIMIT} 行，请先缩减阵容行数。`);
@@ -162,6 +161,13 @@ export function buildBatchProductionAction(
       activeQueue = rows;
       isCustomQueue = rows.some((r, i) => r.building !== defaultQueue[i]?.building || r.count !== defaultQueue[i]?.count);
     }
+  }
+
+  if (batch.inPlaceError) {
+    return {
+      href: undefined, canOpenModal: false, queueError, isCustomQueue, activeQueue, defaultQueue,
+      techIds, techNames, rowSites, buildingZhById, blockedReason: batch.inPlaceError.message, needsUnlock: false,
+    };
   }
 
   const config: ProductionConfig = {

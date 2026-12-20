@@ -86,6 +86,7 @@ export function FormationDetailsDrawer({
   ].filter((t) => { const k = `${t.kind}-${t.id}`; if (seenRelated.has(k)) return false; seenRelated.add(k); return true; });
 
   const otherGoldSlots = goldTiers && !goldTiers.isCandidateView ? goldTiers.availableSlots.filter((s) => !s.active) : [];
+  const breakdownRows = evaluation.rows ?? [];
   const techTreeHref = `/civ/${encodeURIComponent(civ)}#techtree`;
 
   return (
@@ -177,29 +178,31 @@ export function FormationDetailsDrawer({
         </div>
 
         <div className="fm-details-col ds-stack-lg ds-min-0">
-          <div className="fm-details-block" data-testid="fm-unit-price-breakdown">
-            <h3>单价与配比</h3>
-            <div className="fm-breakdown-list ds-stack-md">
-              {(evaluation.rows ?? []).map((row) => (
-                <div key={row.unitId} className="fm-breakdown-item ds-stack-sm" data-testid={`fm-breakdown-row-${row.unitId}`}>
-                  <div className="fm-breakdown-head">
-                    <strong className="fm-breakdown-name">{row.unitZh} · <span className="num nw">{formatShareTenths(row.shareTenths)}</span></strong>
-                    <span className="fm-breakdown-unit-cost">
-                      {row.unitBatchCost
-                        ? <><span className={row.trainCount > 1 ? 'num nw' : 'nw'}>{row.trainCount > 1 ? `每批 ${row.trainCount} 名` : '每名'}</span> <CompactCost cost={row.unitBatchCost} emptyText="0" /></>
-                        : <span className="nw">{evaluation.pricingStatus === 'unlock-required' ? '待确认解锁' : '估算'}</span>}
-                    </span>
-                  </div>
-                  {row.trainCount > 1 && (
-                    <div className="fm-batch-subbox" data-testid={`fm-batch-subbox-${row.unitId}`}>
-                      <p>实付 <span className="num nw">{row.billedBatches} 批</span>，产出 <span className="num nw">{row.deliveredQty} 名</span>，留余 <span className="num nw">{row.surplusQty} 名</span>。</p>
-                      {row.subtotal && <p><CompactCost cost={row.subtotal} emptyText="0" /></p>}
+          {breakdownRows.length > 0 && (
+            <div className="fm-details-block" data-testid="fm-unit-price-breakdown">
+              <h3>单价与配比</h3>
+              <div className="fm-breakdown-list ds-stack-md">
+                {breakdownRows.map((row) => (
+                  <div key={row.unitId} className="fm-breakdown-item ds-stack-sm" data-testid={`fm-breakdown-row-${row.unitId}`}>
+                    <div className="fm-breakdown-head">
+                      <strong className="fm-breakdown-name">{row.unitZh} · <span className="num nw">{formatShareTenths(row.shareTenths)}</span></strong>
+                      <span className="fm-breakdown-unit-cost">
+                        {row.unitBatchCost
+                          ? <><span className={row.trainCount > 1 ? 'num nw' : 'nw'}>{row.trainCount > 1 ? `每批 ${row.trainCount} 名` : '每名'}</span> <CompactCost cost={row.unitBatchCost} emptyText="0" /></>
+                          : <span className="nw">{evaluation.pricingStatus === 'unlock-required' ? '待确认解锁' : '估算'}</span>}
+                      </span>
                     </div>
-                  )}
-                </div>
-              ))}
+                    {row.trainCount > 1 && (
+                      <div className="fm-batch-subbox" data-testid={`fm-batch-subbox-${row.unitId}`}>
+                        <p>实付 <span className="num nw">{row.billedBatches} 批</span>，产出 <span className="num nw">{row.deliveredQty} 名</span>，留余 <span className="num nw">{row.surplusQty} 名</span>。</p>
+                        {row.subtotal && <p><CompactCost cost={row.subtotal} emptyText="0" /></p>}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {otherGoldSlots.length > 0 && (
             <div className="fm-details-block" data-testid="fm-gold-delta-list">
