@@ -107,16 +107,60 @@
 #bonuses .bon-legend { margin: var(--space-6) 0 var(--space-3); }
 #bonuses .bon-legend b { font-weight: 650; }
 
-/* 加成证据页头图纹章、1v1 团队胶囊与侧栏索引 */
-.detail .dhead .tag.bon-kind { white-space: nowrap; }
-.bon-hero-ic {
+/* 加成证据页头：中文原文领先、英文原句紧随，状态条与首屏覆盖结论相邻 */
+#bonus .bon-hero .dh-hero-art { opacity: 0.16; }
+:root[data-theme='dark'] #bonus .bon-hero .dh-hero-art { opacity: 0.16; }
+#bonus .bon-hero .dh-hero-body {
+  grid-template-columns: auto var(--space-4) minmax(0, 1fr) var(--space-4) minmax(160px, 300px);
+  gap: var(--space-4) 0;
+  padding-bottom: 0;
+}
+#bonus .bon-hero .dh-media { grid-column: 1; grid-row: 1; line-height: 0; }
+#bonus .bon-hero .dh-main { grid-column: 3; grid-row: 1; }
+#bonus .bon-hero .dh-actions { display: contents; }
+#bonus .bon-hero .bon-copy {
+  grid-column: 5; grid-row: 1; align-self: start; justify-self: end;
+  display: flex; flex-direction: column; align-items: flex-end; width: 100%; min-width: 0;
+}
+#bonus .bon-hero .bon-status {
+  grid-column: 1 / -1; grid-row: 2;
+  margin: 0; padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--color-accent); background: var(--color-surface-2);
+  color: var(--color-text); font-size: 16px; font-weight: 650; line-height: 1.5;
+}
+#bonus .bon-hero h1 {
+  margin: 0; color: var(--color-text); font-size: 28px; font-weight: 700; line-height: 1.36; letter-spacing: -0.02em;
+}
+#bonus .bon-hero .bon-hero-en {
+  margin: var(--space-2) 0 0; color: var(--color-text-2); font-size: 17px; line-height: 1.5;
+}
+#bonus .bon-hero .bon-meta {
+  display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: var(--space-3);
+  color: var(--color-muted); font-size: 14px; line-height: 1.5;
+}
+#bonus .bon-hero .bon-meta-group { min-width: 0; white-space: nowrap; }
+#bonus .bon-hero .bon-meta-group.bon-meta-note { white-space: normal; }
+#bonus .bon-hero .bon-hero-ic {
+  display: flex;
   width: 56px; height: 56px; padding: 3px; overflow: hidden;
   border: 1px solid var(--color-accent-border); box-shadow: var(--shadow-1);
 }
-.detail .bon-hero-ic .ico { display: block; width: 48px; height: 48px; max-width: 100%; max-height: 100%; object-fit: contain; }
-.detail .dhead .tag.bon-kind.is-team {
-  border: 1px solid var(--color-accent-border); background: var(--color-accent-soft);
-  color: var(--color-accent); font-weight: 600;
+#bonus .bon-hero .bon-hero-ic .ico { display: block; width: 48px; height: 48px; max-width: 100%; max-height: 100%; object-fit: contain; filter: none; }
+#bonus .bon-hero :is(a, button, input):focus-visible { outline-width: 3px; outline-offset: 2px; }
+#bonus .bon-hero .detail-copy-fallback {
+  position: static; width: 100%; max-width: 100%; margin-top: var(--space-2);
+}
+@media (max-width: 760px) {
+  #bonus .bon-hero .dh-hero-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-3) 0; }
+  #bonus .bon-hero .dh-media { grid-column: 1; grid-row: 1; }
+  #bonus .bon-hero .dh-main { grid-column: 1; grid-row: 2; }
+  #bonus .bon-hero .bon-copy { grid-column: 1; grid-row: 3; align-items: stretch; justify-self: stretch; }
+  #bonus .bon-hero .bon-copy .detail-copy-button { width: 100%; justify-content: center; }
+  #bonus .bon-hero .bon-status { grid-column: 1 / -1; grid-row: 4; }
+  #bonus .bon-hero h1 { font-size: 22px; }
+  #bonus .bon-hero .bon-hero-en { font-size: 16px; }
+  #bonus .bon-hero .bon-hero-ic { width: 44px; height: 44px; padding: 3px; border-radius: var(--radius-md); }
+  #bonus .bon-hero .bon-hero-ic .ico { width: 36px; height: 36px; }
 }
 .bon-aside .sideblk { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .bon-aside .sideblk h4 { margin: 0 0 var(--space-3); color: var(--color-text); font-family: var(--font-serif); font-size: var(--fs-h3); font-weight: 700; }
