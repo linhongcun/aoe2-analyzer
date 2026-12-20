@@ -12,32 +12,36 @@ import {
 
 const CLEAR_WIDTHS: readonly ClearWidth[] = [360, 390, 1280];
 const CLEAR_ENTRIES: readonly ClearEntry[] = ['empty', 'inline'];
+const CLEAR_THEMES = ['light', 'dark'] as const;
 const ACTIVATIONS: readonly ClearActivation[] = ['click', 'enter', 'space', 'tap'];
 
-test('five catalogs explicit clear corrects hidden focus ring and preserves visible position', async ({ browser }) => {
-  await withIsolatedPage(
-    browser,
-    async (page) => {
-      let index = 0;
-      for (const theme of ['light', 'dark'] as const) {
-        for (const spec of CLEAR_SCROLL_SPECS) {
-          for (const entry of CLEAR_ENTRIES) {
-            for (const width of CLEAR_WIDTHS) {
+for (const [specIndex, spec] of CLEAR_SCROLL_SPECS.entries()) {
+  test(`${spec.key} explicit clear corrects hidden focus ring and preserves visible position`, async ({ browser }) => {
+    await withIsolatedPage(
+      browser,
+      async (page) => {
+        for (const [themeIndex, theme] of CLEAR_THEMES.entries()) {
+          for (const [entryIndex, entry] of CLEAR_ENTRIES.entries()) {
+            for (const [widthIndex, width] of CLEAR_WIDTHS.entries()) {
+              const index =
+                themeIndex * CLEAR_SCROLL_SPECS.length * CLEAR_ENTRIES.length * CLEAR_WIDTHS.length +
+                specIndex * CLEAR_ENTRIES.length * CLEAR_WIDTHS.length +
+                entryIndex * CLEAR_WIDTHS.length +
+                widthIndex;
               await verifyCatalogClearScenario(page, spec, entry, width, {
                 theme,
                 activation: ACTIVATIONS[index % ACTIVATIONS.length]!,
                 reducedMotion: index % 3 === 0 ? 'reduce' : 'no-preference',
               });
-              index += 1;
             }
           }
         }
-      }
-    },
-    { width: 1280, height: 900 },
-    { hasTouch: true },
-  );
-});
+      },
+      { width: 1280, height: 900 },
+      { hasTouch: true },
+    );
+  });
+}
 
 test('360 unit inline clear boundary keeps 4px/exact positions and corrects 1px ring overlap instantly', async ({ browser }) => {
   await withIsolatedPage(
