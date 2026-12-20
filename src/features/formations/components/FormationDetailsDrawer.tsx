@@ -4,6 +4,7 @@ import type { FormationBatchProjection, FormationEntityLink, FormationRouteView 
 import { formatShareTenths } from '../../../domain/formationBatchAlloc';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import type { BatchFormationActionsDescription } from '../logic/formationActions';
+import { renderProtectedCopy } from '../logic/formationCopyText';
 import { fmtVal } from '../logic/formationQueryParams';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
 import type { RememberEntityFn } from './FormationLineupCard';
@@ -117,8 +118,8 @@ export function FormationDetailsDrawer({
           <div className="fm-details-block">
             <h3>选用时机与转线</h3>
             {route.title !== displayTitle && <p className="fm-details-route-fullname">{route.title}</p>}
-            <p>{guidance.when}</p>
-            <p>{guidance.keepOrStop}</p>
+            <p>{renderProtectedCopy(guidance.when)}</p>
+            <p>{renderProtectedCopy(guidance.keepOrStop)}</p>
             {guidance.civNote && <p>{guidance.civNote}</p>}
           </div>
 

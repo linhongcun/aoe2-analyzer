@@ -5,6 +5,7 @@ import { buildFormationsSearch, buildProductionTargetHref, type FormationQueueRo
 import { batchToSearchParams, queueToSearchParams } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
 import type { NavigateReturnOptions } from './useFormationsReturn';
+import { useScopedAnnouncement } from './useScopedAnnouncement';
 
 export interface LocalDraftError {
   readonly message: string;
@@ -16,7 +17,12 @@ const POSITIVE_INT_RE = /^[1-9]\d*$/;
 
 interface UseFormationsBatchControlsOptions {
   readonly search: string;
+  readonly activeBundle: ProjectedFormationBundle | null;
   readonly displayedBundle: ProjectedFormationBundle | null;
+  readonly projectionPending: boolean;
+  readonly announcementSuppressed: boolean;
+  readonly onAnnounce: () => void;
+  readonly onClearAnnouncement: () => void;
   readonly currentBaseParams: () => FormationsSearchParams;
   readonly navigateRouteParams: (params: FormationsSearchParams, replace?: boolean, state?: unknown) => void;
   readonly navigateWithReturnSnapshot: (to: string, opts: NavigateReturnOptions) => void;
@@ -37,12 +43,18 @@ const toggleId = (ids: readonly number[], id: number) =>
 
 export function useFormationsBatchControls({
   search,
+  activeBundle,
   displayedBundle,
+  projectionPending,
+  announcementSuppressed,
+  onAnnounce,
+  onClearAnnouncement,
   currentBaseParams,
   navigateRouteParams,
   navigateWithReturnSnapshot,
 }: UseFormationsBatchControlsOptions) {
-  const [batchAnnouncement, setBatchAnnouncement] = useState('');
+  const { activePayload: activeBatchText, announce: announceBatchText, clear: clearBatchAnnouncement } = useScopedAnnouncement<string>(search);
+  const batchAnnouncement = !announcementSuppressed && activeBatchText && activeBundle && !projectionPending ? activeBatchText : '';
   const [modalState, setModalState] = useState({ key: '', open: false });
   const productionModalOpen = modalState.key === search && modalState.open;
   const setProductionModalOpen = useCallback((open: boolean) => setModalState({ key: search, open }), [search]);
@@ -100,11 +112,13 @@ export function useFormationsBatchControls({
   const commitTotal = useCallback(
     (nextTotal: number) => {
       if (!evaluation) return;
+      clearBatchAnnouncement();
+      onClearAnnouncement();
       setTotalDraftState(null);
       setLiftNoticeState(null);
       navigateRouteParams({ ...buildUpstreamParams(), ...currentBatchParams(evaluation, { total: nextTotal }), ...currentQueueParams() });
     },
-    [buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams],
+    [buildUpstreamParams, clearBatchAnnouncement, currentQueueParams, evaluation, navigateRouteParams, onClearAnnouncement],
   );
 
   const handleTotalInputChange = useCallback(
@@ -136,28 +150,34 @@ export function useFormationsBatchControls({
     (techId: number, zh: string) => {
       if (!evaluation) return;
       const has = evaluation.activePaidUnlockIds.includes(techId);
-      setBatchAnnouncement(has ? `已取消假设研究${zh}` : `已假设研究${zh}`);
-      navigateRouteParams({ ...buildUpstreamParams(), ...currentBatchParams(evaluation, { unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId) }), ...currentQueueParams() });
+      const nextParams = { ...buildUpstreamParams(), ...currentBatchParams(evaluation, { unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId) }), ...currentQueueParams() };
+      announceBatchText(buildFormationsSearch(nextParams), has ? `已取消假设研究${zh}` : `已假设研究${zh}`);
+      onAnnounce();
+      navigateRouteParams(nextParams);
     },
-    [buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams],
+    [announceBatchText, buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams, onAnnounce],
   );
 
   const handleToggleCostTech = useCallback(
     (techId: number, zh: string) => {
       if (!evaluation) return;
       const has = evaluation.activeCostTechIds.includes(techId);
-      setBatchAnnouncement(has ? `已取消${zh}` : `已计入${zh}`);
-      navigateRouteParams({ ...buildUpstreamParams(), ...currentBatchParams(evaluation, { costTechIds: toggleId(evaluation.activeCostTechIds, techId) }), ...currentQueueParams() });
+      const nextParams = { ...buildUpstreamParams(), ...currentBatchParams(evaluation, { costTechIds: toggleId(evaluation.activeCostTechIds, techId) }), ...currentQueueParams() };
+      announceBatchText(buildFormationsSearch(nextParams), has ? `已取消${zh}` : `已计入${zh}`);
+      onAnnounce();
+      navigateRouteParams(nextParams);
     },
-    [buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams],
+    [announceBatchText, buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams, onAnnounce],
   );
 
   const handleResetBadBatchLink = useCallback(() => {
     setTotalDraftState(null);
     setLiftNoticeState(null);
-    setBatchAnnouncement('已重设为 30 名。');
-    navigateRouteParams({ ...buildUpstreamParams() });
-  }, [buildUpstreamParams, navigateRouteParams]);
+    const nextParams = { ...buildUpstreamParams() };
+    announceBatchText(buildFormationsSearch(nextParams), '已重设为 30 名。');
+    onAnnounce();
+    navigateRouteParams(nextParams);
+  }, [announceBatchText, buildUpstreamParams, navigateRouteParams, onAnnounce]);
 
   const handleConfirmProduction = useCallback(
     (rows: readonly FormationQueueRowSpec[]) => {
@@ -175,7 +195,7 @@ export function useFormationsBatchControls({
 
   return {
     batchAnnouncement,
-    setBatchAnnouncement,
+    clearBatchAnnouncement,
     productionModalOpen,
     setProductionModalOpen,
     totalDraft,
