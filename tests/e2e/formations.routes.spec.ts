@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
-import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, test } from './fixtures';
+import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, test } from './fixtures';
 import { ensureBatchUnlocked, expectSingleSideMixDuelHref, openLineupModalAndSelect, queryFromHref, readConfirmedProductionHref, selectGoldTier } from './helpers/formationUi';
 
 interface CivFormationRouteData {
@@ -274,7 +274,10 @@ test('异常链接禁用快捷档并回焦、逐行核账汇总、360 顺序与 
   await expect(page.getByTestId('fm-breakdown-summary')).toContainText('未用 0 人口');
   await expect(page.getByTestId('fm-breakdown-total-cost')).toContainText('5,040 食');
   const order360 = await page.evaluate(() => {
-    const top = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().top ?? -1;
+    const top = (sel: string) => {
+      const el = document.querySelector(sel);
+      return el ? el.getBoundingClientRect().top + window.scrollY : -1;
+    };
     return {
       costTop: top('[data-testid="fm-cost-panel"]'),
       rosterTop: top('[data-testid="fm-lineup-card"]'),
