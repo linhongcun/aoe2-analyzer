@@ -251,7 +251,7 @@ describe('fm= 来源核验、逐键解析错误留存与主动回填联动', () 
               effectiveUnitIds: unitIds,
               activePick: group.length && group !== route.units.choices?.[0] ? group.join('.') : '',
               catalog: coreCatalog as never,
-              batchQuery: { kind: 'valid', values: { total: 70, age: 4, hasExplicitTotal: false, unlockTechIds: unlockIds, costTechIds: [] } },
+              batchQuery: { kind: 'valid', values: { total: 70, hasExplicitTotal: false, unlockTechIds: unlockIds, costTechIds: [] } },
               queueQuery: { kind: 'explicit', rows: lockedProj.production.activeQueue },
               steadyQuery: { kind: 'valid', values: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true } },
             });

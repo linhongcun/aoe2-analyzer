@@ -175,7 +175,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       effectiveUnitIds: [569, 6],
       activePick: '',
       catalog: FORMATION_CATALOG,
-      batchQuery: { kind: 'valid', values: { total: 70, age: 4, hasExplicitTotal: true, unlockTechIds: [], costTechIds: [] } },
+      batchQuery: { kind: 'valid', values: { total: 70, hasExplicitTotal: true, unlockTechIds: [], costTechIds: [] } },
       queueQuery: { kind: 'explicit', rows: [{ unit: 569, building: 101, count: 100 }, { unit: 6, building: 87, count: 100 }] },
       steadyQuery: { kind: 'valid', values: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true } },
     });
@@ -206,7 +206,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       effectiveUnitIds: [2579, 359],
       activePick: '',
       catalog: FORMATION_CATALOG,
-      batchQuery: { kind: 'valid', values: { total: 150, age: 4, hasExplicitTotal: true, unlockTechIds: [], costTechIds: [] } },
+      batchQuery: { kind: 'valid', values: { total: 150, hasExplicitTotal: true, unlockTechIds: [], costTechIds: [] } },
       steadyQuery: { kind: 'valid', values: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false } },
     });
     expect(tupiManual.duel.duelOverCapNotice).toContain('手动本批');
