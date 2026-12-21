@@ -118,7 +118,7 @@ export function FormationRoutePanel({
             steadyQuery={steadyQuery}
             manualTotal={visibleBundle.batch.evaluation.age === 4 && visibleBundle.batch.evaluation.hasExplicitTotal ? visibleBundle.batch.evaluation.total : undefined}
             disabled={toolsDisabled}
-            inputsDisabled={Boolean(projectionPending || isPreviewing || hasGlobalLinkError || hasInPlaceError || batchControls.hasTotalDraftError)}
+            inputsDisabled={Boolean(isPreviewing || hasGlobalLinkError || hasInPlaceError || batchControls.hasTotalDraftError)}
             splitDraft={batchControls.steadySplitDraft}
             countDrafts={batchControls.steadyCountDrafts}
             scopeKey={batchControls.steadyScopeKey}
