@@ -101,7 +101,7 @@ export function useFormationsProjection(search: string) {
   }, [activeBundle, activeCivEn, activeRoute, catalog]);
 
   const fallbackBundle = (prefix: string, cached: ProjectedFormationBundle | undefined) =>
-    !activeBundle && prefix ? (projection.bundle && projection.key.startsWith(prefix) ? projection.bundle : (cached ?? null)) : null;
+    !activeBundle && prefix ? (cached ?? (projection.bundle && projection.key.startsWith(prefix) ? projection.bundle : null)) : null;
   const pendingSameRouteBundle = activeCivEn && activeRoute
     ? fallbackBundle(`${activeCivEn}|${activeRoute.age}|${activeRoute.id}|`, catalog ? getLastCachedRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, catalog) : undefined)
     : null;

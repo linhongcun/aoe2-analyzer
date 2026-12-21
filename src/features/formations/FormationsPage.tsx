@@ -299,8 +299,14 @@ export default function FormationsPage() {
   }, [activeCivEn, activeRoute, canonicalPick, dismissedReceiptToken, rawBackfillReceipt, receiptToken]);
   const focusedReceiptTokenRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!activeBackfillReceipt || !receiptToken || !activeBundle || navigationType === 'POP' || entityReturn.ownsRestore) return;
+    if (!activeBackfillReceipt || !receiptToken || !activeBundle) return;
     if (focusedReceiptTokenRef.current === receiptToken) return;
+    if (navigationType === 'POP' || entityReturn.ownsRestore) {
+      if (document.querySelector('[data-testid="fm-backfill-summary"]')) {
+        focusedReceiptTokenRef.current = receiptToken;
+      }
+      return;
+    }
     const frame = requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>('[data-testid="fm-backfill-summary"]');
       if (!el) return;
