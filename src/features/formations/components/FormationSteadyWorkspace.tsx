@@ -1,6 +1,7 @@
-import { useState, type ChangeEvent } from 'react';
+import { type ChangeEvent } from 'react';
 import type { FormationBatchProjection, FormationCatalog } from '../../../domain/civFormations';
 import type { FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
+import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
 import type { FormationSteadyQuery, FormationSteadyQueryValues } from '../../../domain/formationSteadyRoute';
 import { TechIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -30,8 +31,20 @@ export function FormationSteadyWorkspace({
   steadyQuery,
   manualTotal,
   disabled,
+  inputsDisabled = false,
+  splitDraft,
+  countDrafts,
+  scopeKey,
+  splitInvalid,
+  draftError,
+  backfillReceipt = null,
+  onSplitDraftChange,
+  onCountDraftChange,
+  onClearDrafts,
   onUpdateSteady,
   onApplySteadyArmy,
+  onResetDefaultImperial,
+  onDismissBackfillReceipt,
   onNavigateProduction,
 }: {
   readonly batch: FormationBatchProjection;
@@ -39,12 +52,22 @@ export function FormationSteadyWorkspace({
   readonly steadyQuery: FormationSteadyQuery;
   readonly manualTotal?: number;
   readonly disabled: boolean;
+  readonly inputsDisabled?: boolean;
+  readonly splitDraft: string;
+  readonly countDrafts: Readonly<Record<number, string>>;
+  readonly scopeKey: string;
+  readonly splitInvalid: boolean;
+  readonly draftError: string | null;
+  readonly backfillReceipt?: FormationBackfillReceipt | null;
+  readonly onSplitDraftChange: (scope: string, value: string | null) => void;
+  readonly onCountDraftChange: (scope: string, drafts: Record<number, string> | null) => void;
+  readonly onClearDrafts: () => void;
   readonly onUpdateSteady: (patch: FormationSteadyControlPatch) => void;
   readonly onApplySteadyArmy: () => void;
+  readonly onResetDefaultImperial: () => void;
+  readonly onDismissBackfillReceipt: () => void;
   readonly onNavigateProduction: (href: string) => void;
 }) {
-  const [splitDraftState, setSplitDraftState] = useState<{ scope: string; value: string } | null>(null);
-  const [countDraftState, setCountDraftState] = useState<{ scope: string; drafts: Record<number, string> } | null>(null);
   const steady = batch.production.steady;
   if (batch.evaluation.age !== 4 || steadyQuery.kind !== 'valid' || !steady?.ok) return null;
   const values = steadyQuery.values;
@@ -53,19 +76,14 @@ export function FormationSteadyWorkspace({
   const selectedStech = currentStechIds(steady, values);
   const candidateStech = steady.productionTechResolution.overrideCandidateIds;
   const queueRows = batch.production.activeQueue;
-  const scopeKey = `${batch.evaluation.civ}|${batch.activePick}|${values.mode}|${values.splitVillagerPop}|${queueRows.map((r) => `${r.unit}:${r.count}`).join(',')}`;
-  const splitDraft = splitDraftState?.scope === scopeKey ? splitDraftState.value : String(values.splitVillagerPop);
-  const countDrafts = countDraftState?.scope === scopeKey ? countDraftState.drafts : {};
-  const splitInvalid = values.mode === 'split' && (!/^\d+$/.test(splitDraft.trim()) || Number(splitDraft.trim()) < 20 || Number(splitDraft.trim()) > 180);
-  const draftRows = queueRows.map((row) => {
-    const raw = countDrafts[row.unit];
-    if (raw === undefined) return { unit: row.unit, value: row.count, valid: true };
-    const trimmed = raw.trim();
-    const ok = /^\d+$/.test(trimmed) && Number(trimmed) >= 0 && Number(trimmed) <= 100;
-    return { unit: row.unit, value: ok ? Number(trimmed) : -1, valid: ok };
-  });
-  const countFieldInvalid = draftRows.some((item) => !item.valid);
-  const allPausedDraft = draftRows.length > 0 && draftRows.every((item) => item.valid && item.value === 0);
+  const hasNonDefaultAssumptions =
+    values.mode !== 'pace' ||
+    values.paceMinutes !== 3 ||
+    values.walk !== 3 ||
+    values.farm !== 1 ||
+    values.stech !== undefined ||
+    values.sites.length > 0 ||
+    (batch.evaluation.civ === 'Bengalis' && values.mahayana === false);
   const update = (patch: FormationSteadyControlPatch) => { if (!disabled) onUpdateSteady(patch); };
 
   const setSite = (unitId: number, building: number, defaultBuilding: number) => {
@@ -92,6 +110,38 @@ export function FormationSteadyWorkspace({
           </button>
         )}
       </div>
+
+      {backfillReceipt && (
+        <section className="fm-backfill-banner" role="region" aria-label="已应用持续生产调整" tabIndex={-1} data-testid="fm-backfill-summary">
+          <div className="fm-backfill-copy">
+            <h3><Icon name="check" /><span>已应用持续生产调整</span></h3>
+            {backfillReceipt.changes.length > 0 ? (
+              <ul className="fm-backfill-list">
+                {backfillReceipt.changes.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            ) : <p>队列与科技均与出发时一致。</p>}
+            {backfillReceipt.removedUnits.length > 0 && <p>已暂停：{backfillReceipt.removedUnits.join('、')}</p>}
+            {backfillReceipt.extraUnits.length > 0 && <p>已忽略非本阵容兵种：{backfillReceipt.extraUnits.join('、')}</p>}
+            {backfillReceipt.ignoredExternalSupplies.length > 0 && <p>仅在持续生产生效（未计入 200 人口稳态）：{backfillReceipt.ignoredExternalSupplies.join('、')}</p>}
+            {backfillReceipt.missingPaidUnlocks.length > 0 && <p>尚未确认解锁科技：{backfillReceipt.missingPaidUnlocks.join('、')}</p>}
+          </div>
+          <div className="fm-backfill-actions">
+            <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-reset-default-imperial" disabled={inputsDisabled} onClick={onResetDefaultImperial}>
+              <Icon name="rotate-ccw" /><span>恢复默认帝王假设</span>
+            </button>
+            <button type="button" className="fm-btn" data-testid="fm-dismiss-backfill-summary" onClick={onDismissBackfillReceipt}>收起提示</button>
+          </div>
+        </section>
+      )}
+
+      {!backfillReceipt && hasNonDefaultAssumptions && (
+        <p className="fm-steady-manual-note" role="status" data-testid="fm-steady-nondefault-note">
+          当前使用自定义帝王生产假设（{values.mode === 'bldg' ? '建筑队列' : values.mode === 'split' ? '农军人口' : `节奏 ${values.paceMinutes} 分`}{values.stech !== undefined ? ' · 已覆盖科技' : ''}{values.walk !== 3 || values.farm !== 1 ? ' · 已改距离' : ''}）。
+          <button type="button" className="fm-inline-btn" data-testid="fm-reset-default-imperial" disabled={inputsDisabled} onClick={onResetDefaultImperial}>
+            恢复默认帝王假设
+          </button>
+        </p>
+      )}
 
       {manualTotal !== undefined && (
         <p className="fm-steady-manual-note" role="status" data-testid="fm-steady-manual-note">
@@ -136,24 +186,35 @@ export function FormationSteadyWorkspace({
           <div className="fm-steady-split-control" data-testid="fm-steady-split-control">
             <label>
               目标农人口
-              <input type="text" inputMode="numeric" maxLength={3} data-testid="fm-steady-split-input" aria-invalid={splitInvalid || undefined} value={splitDraft} disabled={disabled} onChange={(e) => {
+              <input type="text" inputMode="numeric" maxLength={3} data-testid="fm-steady-split-input" aria-invalid={splitInvalid || undefined} value={splitDraft} disabled={inputsDisabled} onChange={(e) => {
                 const raw = e.target.value;
-                setSplitDraftState({ scope: scopeKey, value: raw });
+                onSplitDraftChange(scopeKey, raw);
                 const trimmed = raw.trim();
                 const n = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
                 if (Number.isSafeInteger(n) && n >= 20 && n <= 180) {
-                  setSplitDraftState(null);
-                  update({ mode: 'split', splitVillagerPop: n });
+                  onSplitDraftChange(scopeKey, null);
+                  onUpdateSteady({ mode: 'split', splitVillagerPop: n });
                 }
               }} />
             </label>
             <div className="fm-segmented fm-steady-quick" role="group" aria-label="农人口快捷档">
-              {SPLIT_QUICK.map((n) => <button key={n} type="button" data-testid={`fm-steady-split-${n}`} aria-pressed={values.splitVillagerPop === n} disabled={disabled} onClick={() => { setSplitDraftState(null); update({ mode: 'split', splitVillagerPop: n }); }}><span className="num nw">{n}</span></button>)}
+              {SPLIT_QUICK.map((n) => <button key={n} type="button" data-testid={`fm-steady-split-${n}`} aria-pressed={values.splitVillagerPop === n} disabled={inputsDisabled} onClick={() => { onClearDrafts(); onUpdateSteady({ mode: 'split', splitVillagerPop: n }); }}><span className="num nw">{n}</span></button>)}
             </div>
-            {splitInvalid && <p className="fm-steady-alert" role="alert" data-testid="fm-steady-split-error">请输入 20 至 180 的整数农人口。</p>}
+            {splitInvalid && draftError && (
+              <div className="fm-steady-draft-bar" role="alert" data-testid="fm-steady-split-error">
+                <span>{draftError}</span>
+                <button type="button" className="fm-inline-btn" data-testid="fm-steady-restore-draft" onClick={onClearDrafts}>恢复有效值</button>
+              </div>
+            )}
           </div>
         )}
       </div>
+
+      {values.mode === 'split' && (
+        <p className="fm-steady-note" data-testid="fm-steady-split-compare">
+          目标 <span className="num nw">{values.splitVillagerPop} 农</span> / <span className="num nw">{Math.max(0, 200 - values.splitVillagerPop)} 军人口</span>，整数建筑落地 <span className="num nw">{fmtPop(steady.villagerPopMilli)} 农</span> / <span className="num nw">{fmtPop(armyBudgetMilli)} 军人口</span>。
+        </p>
+      )}
 
       <div className="fm-steady-summary" data-testid="fm-steady-summary">
         <div><span>补兵村民</span><strong className="num nw" data-testid="fm-steady-villagers">{steady.villagers} 名 / {fmtPop(steady.villagerPopMilli)} 人口</strong></div>
@@ -163,26 +224,27 @@ export function FormationSteadyWorkspace({
       </div>
 
       <div className="fm-steady-rows" data-testid="fm-steady-rows">
-        {steady.rows.map((row) => {
+        {steady.rows.map((row, rowIndex) => {
           const unit = catalog.core.unitById[row.unitId];
           const site = batch.production.rowSites.find((item) => item.unitId === row.unitId);
           const queueRow = queueRows.find((item) => item.unit === row.unitId) ?? { unit: row.unitId, building: row.building, count: row.count };
           const countDraft = countDrafts[row.unitId] ?? String(queueRow.count);
+          const perMinute = result.lines[rowIndex]?.perMinute ?? 0;
           const setBuilding = (building: number) => {
             if (values.mode === 'bldg') update({ mode: 'bldg', queueRows: queueRows.map((item) => (item.unit === row.unitId ? { ...item, building } : item)) });
             else setSite(row.unitId, building, site?.defaultBuildingId ?? row.building);
           };
           const handleCountChange = (raw: string) => {
             const nextDrafts = { ...countDrafts, [row.unitId]: raw };
-            setCountDraftState({ scope: scopeKey, drafts: nextDrafts });
+            onCountDraftChange(scopeKey, nextDrafts);
             const trimmed = raw.trim();
             if (!/^\d+$/.test(trimmed)) return;
             const count = Number(trimmed);
             if (!Number.isSafeInteger(count) || count < 0 || count > 100) return;
             const nextRows = queueRows.map((item) => (item.unit === row.unitId ? { ...item, count } : item));
             if (nextRows.every((item) => item.count === 0)) return;
-            setCountDraftState(null);
-            update({ mode: 'bldg', queueRows: nextRows });
+            onClearDrafts();
+            onUpdateSteady({ mode: 'bldg', queueRows: nextRows });
           };
           const hideAllocation = steady.status === 'unreachable' || steady.status === 'insufficient-army';
           return (
@@ -201,25 +263,28 @@ export function FormationSteadyWorkspace({
               <div className="fm-steady-row-controls">
                 <label className="fm-steady-mini-field">
                   <span>训练地点</span>
-                  <select data-testid={`fm-steady-site-${row.unitId}`} value={queueRow.building} disabled={disabled || (site?.allowedSites.length ?? 1) <= 1} onChange={(e) => setBuilding(Number(e.target.value))}>
+                  <select data-testid={`fm-steady-site-${row.unitId}`} value={queueRow.building} disabled={inputsDisabled || (site?.allowedSites.length ?? 1) <= 1} onChange={(e) => setBuilding(Number(e.target.value))}>
                     {(site?.allowedSites.length ? site.allowedSites : [row.building]).map((bid) => <option key={bid} value={bid}>{batch.production.buildingZhById[bid] ?? catalog.core.buildingById[bid]?.zh ?? `建筑 ${bid}`}</option>)}
                   </select>
                 </label>
                 <label className="fm-steady-mini-field">
                   <span>建筑座数</span>
-                  <input type="text" inputMode="numeric" maxLength={3} data-testid={`fm-steady-count-${row.unitId}`} aria-invalid={countDrafts[row.unitId] !== undefined && (!/^\d+$/.test(countDraft.trim()) || Number(countDraft.trim()) > 100) || undefined} value={countDraft} disabled={disabled} onChange={(e) => handleCountChange(e.target.value)} />
+                  <input type="text" inputMode="numeric" maxLength={3} data-testid={`fm-steady-count-${row.unitId}`} aria-invalid={countDrafts[row.unitId] !== undefined && (!/^\d+$/.test(countDraft.trim()) || Number(countDraft.trim()) > 100) || undefined} value={countDraft} disabled={inputsDisabled} onChange={(e) => handleCountChange(e.target.value)} />
                 </label>
-                <span className="fm-steady-theory num nw">{row.theoreticalCount === null ? `实际 ${row.count} 座` : `理论 ${fmtVal(row.theoreticalCount)} 座 · 实际 ${row.count} 座`}</span>
+                <span className="fm-steady-theory num nw" data-testid={`fm-steady-rate-${row.unitId}`}>
+                  {row.paused ? '暂停产出' : `产速 ${fmtVal(perMinute)} / 分`} · {row.theoreticalCount === null ? `实际 ${row.count} 座` : `理论 ${fmtVal(row.theoreticalCount)} 座 · 实际 ${row.count} 座`}
+                </span>
               </div>
             </article>
           );
         })}
       </div>
 
-      {(countFieldInvalid || allPausedDraft) && (
-        <p className="fm-steady-alert" role="alert" data-testid="fm-steady-draft-error">
-          {allPausedDraft ? '请至少保留一路大于 0 座建筑。' : '请输入 0 至 100 的整数建筑座数。'}
-        </p>
+      {!splitInvalid && draftError && (
+        <div className="fm-steady-draft-bar" role="alert" data-testid="fm-steady-draft-error">
+          <span>{draftError}</span>
+          <button type="button" className="fm-inline-btn" data-testid="fm-steady-restore-draft" onClick={onClearDrafts}>恢复有效值</button>
+        </div>
       )}
 
       {steady.status === 'ok' && steady.actualRebuildMinutes !== null && (

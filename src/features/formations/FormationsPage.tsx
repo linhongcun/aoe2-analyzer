@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { CivFormationRoute, FormalLineupOption, ImperialGoldTierId } from '../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP } from '../../domain/formationBatchAlloc';
+import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
 import { buildFormationsSearch, formationAnchor, type FormationsSearchParams } from '../../domain/formationRoute';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
@@ -28,6 +29,13 @@ function stripFocusRouteState(state: unknown): unknown {
   if (!state || typeof state !== 'object' || !('focusFormationRoute' in state)) return state;
   const rest = { ...(state as Record<string, unknown>) };
   delete rest.focusFormationRoute;
+  return Object.keys(rest).length > 0 ? rest : null;
+}
+
+function stripBackfillReceiptState(state: unknown): unknown {
+  if (!state || typeof state !== 'object' || !('formationBackfillReceipt' in state)) return state;
+  const rest = { ...(state as Record<string, unknown>) };
+  delete rest.formationBackfillReceipt;
   return Object.keys(rest).length > 0 ? rest : null;
 }
 
@@ -266,6 +274,38 @@ export default function FormationsPage() {
   const loadingRouteHint = useMemo(() => (explicitRouteId === undefined ? undefined : (allRoutes?.find((r) => r.id === explicitRouteId)?.title ?? explicitRouteId)), [explicitRouteId, allRoutes]);
   const invalidPickGroupNames = useMemo(() => (activeRoute?.units.choices ?? []).map((g) => g.map((id) => catalog?.core.unitById[id]?.zh ?? `单位 ${id}`).join('＋')), [activeRoute, catalog]);
 
+  const rawBackfillReceipt = (location.state as { formationBackfillReceipt?: FormationBackfillReceipt } | null)?.formationBackfillReceipt ?? null;
+  const [dismissedReceiptKey, setDismissedReceiptKey] = useState<string | null>(null);
+  const activeBackfillReceipt = useMemo(() => {
+    if (!rawBackfillReceipt || dismissedReceiptKey === location.key) return null;
+    if (!activeCivEn || !activeRoute || activeRoute.age !== 4) return null;
+    if (rawBackfillReceipt.civ !== activeCivEn || rawBackfillReceipt.route !== activeRoute.id) return null;
+    if ((rawBackfillReceipt.pick ?? '') !== canonicalPick) return null;
+    return rawBackfillReceipt;
+  }, [activeCivEn, activeRoute, canonicalPick, dismissedReceiptKey, location.key, rawBackfillReceipt]);
+  const focusedReceiptKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeBackfillReceipt || !effectiveDisplayedBundle || navigationType === 'POP' || entityReturn.ownsRestore) return;
+    if (focusedReceiptKeyRef.current === location.key) return;
+    const frame = requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="fm-backfill-summary"]');
+      if (!el) return;
+      focusedReceiptKeyRef.current = location.key;
+      el.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeBackfillReceipt, effectiveDisplayedBundle, entityReturn.ownsRestore, location.key, navigationType]);
+
+  const handleDismissBackfillReceipt = useCallback(() => {
+    setDismissedReceiptKey(location.key);
+    navigate({ pathname: '/formations', search: location.search }, { replace: true, state: stripBackfillReceiptState(location.state) });
+  }, [location.key, location.search, location.state, navigate]);
+
+  const handleResetDefaultImperial = useCallback(() => {
+    setDismissedReceiptKey(location.key);
+    batchControls.handleResetDefaultImperial(stripBackfillReceiptState(location.state));
+  }, [batchControls, location.key, location.state]);
+
   const batchEval = effectiveDisplayedBundle?.batch.evaluation;
   const hasConflict = Boolean(batchEval?.linkError || batchEval?.inPlaceError || effectiveDisplayedBundle?.batch.production.queueError);
   const isSliderPreviewing = goldSlider.isDragging || Boolean(goldSlider.previewBundle);
@@ -326,6 +366,9 @@ export default function FormationsPage() {
         agePanelMinHeight={pendingAgeTransition?.panelHeight}
         batchControls={batchControls}
         steadyQuery={steadyQuery}
+        backfillReceipt={activeBackfillReceipt}
+        onResetDefaultImperial={handleResetDefaultImperial}
+        onDismissBackfillReceipt={handleDismissBackfillReceipt}
         goldSlider={goldSlider}
         onPickCiv={handlePickCiv}
         onAgeRetry={() => { resumeAgeViewportAfterError(); handleRetry(); }}

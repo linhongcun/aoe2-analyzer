@@ -1,7 +1,7 @@
 /** 阵容来源真值核验与持续生产主动回填判定；不静态引入阵容目录，目录索引由调用方动态注入。 */
 import { evaluateTrainTotal } from './trainTotal';
 import { buildFormationsSearch } from './formationRoute';
-import type { FormationProductionOriginV1, FormationProductionQueueRow } from './formationProductionOrigin';
+import type { FormationBackfillReceipt, FormationProductionOriginV1, FormationProductionQueueRow } from './formationProductionOrigin';
 import { buildFormationProductionReturnOriginalHref } from './formationProductionOrigin';
 import {
   BUILDING_LIMIT,
@@ -340,6 +340,58 @@ export function buildApplyBackfillHref(
 
 export function buildReturnOriginalHref(verified: VerifiedFormationProductionOrigin): string {
   return buildFormationProductionReturnOriginalHref(verified.origin);
+}
+
+/** 构造生产页确认回填后交给阵容页展示的变更摘要与忽略项回执。 */
+export function buildFormationBackfillReceipt(
+  ctx: ProductionContext,
+  verified: VerifiedFormationProductionOrigin,
+  applied: ProductionBackfillAppliedResult,
+): FormationBackfillReceipt {
+  const origin = verified.origin;
+  const unitName = (id: number) => ctx.core.unitById[id]?.zh ?? `单位 ${id}`;
+  const bldName = (id: number) => ctx.core.buildingById[id]?.zh ?? `建筑 ${id}`;
+  const techName = (id: number) => ctx.core.techById[id]?.zh ?? `科技 ${id}`;
+  const changes: string[] = [];
+
+  for (const nextRow of applied.queue) {
+    const prevRow = origin.sentRows.find((r) => r.unit === nextRow.unit);
+    if (!prevRow) continue;
+    if (prevRow.building !== nextRow.building || prevRow.count !== nextRow.count) {
+      if (prevRow.building !== nextRow.building) {
+        changes.push(`${unitName(nextRow.unit)}：${bldName(prevRow.building)} ${prevRow.count} 座 → ${bldName(nextRow.building)} ${nextRow.count} 座`);
+      } else {
+        changes.push(`${bldName(nextRow.building)}：${prevRow.count} → ${nextRow.count} 座`);
+      }
+    }
+  }
+  if (origin.sentWalk !== applied.walk) changes.push(`木金石距离：${origin.sentWalk} → ${applied.walk} 格`);
+  if (origin.sentFarm !== applied.farm) changes.push(`农田距离：${origin.sentFarm} → ${applied.farm} 格`);
+  if (origin.civ === 'Bengalis' && origin.sentMaha !== Boolean(applied.mahayana)) {
+    changes.push(`大乘佛教：${origin.sentMaha ? '开' : '关'} → ${applied.mahayana ? '开' : '关'}`);
+  }
+
+  const freeSet = freeProductionTechs(ctx, { civ: origin.civ, age: 4 });
+  const prevTechSet = new Set(origin.sentTechs.filter((id) => !freeSet.has(id) && !isCivSupplyTech(id, origin.civ)));
+  const nextStechIds = applied.nextStech === 'none' ? [] : applied.nextStech;
+  const nextTechSet = new Set([...applied.nextUnlocks, ...applied.nextCtechs.filter((id) => !verified.eligiblePopTechIds.includes(id)), ...nextStechIds]);
+  if (origin.civ === 'Hindustanis' && origin.sentTechs.includes(506)) prevTechSet.add(506);
+  const removedTechs = [...prevTechSet].filter((id) => !nextTechSet.has(id)).sort((a, b) => a - b);
+  const addedTechs = [...nextTechSet].filter((id) => !prevTechSet.has(id)).sort((a, b) => a - b);
+  if (removedTechs.length > 0) changes.push(`已关闭：${removedTechs.map(techName).join('、')}`);
+  if (addedTechs.length > 0) changes.push(`已开启：${addedTechs.map(techName).join('、')}`);
+
+  return {
+    v: 1,
+    civ: origin.civ,
+    route: origin.route,
+    ...(origin.pick ? { pick: origin.pick } : {}),
+    changes,
+    ignoredExternalSupplies: applied.ignoredExternalSupplies,
+    extraUnits: applied.extraUnits.map(unitName),
+    removedUnits: applied.removedUnits.map(unitName),
+    missingPaidUnlocks: applied.missingPaidUnlocks.map(techName),
+  };
 }
 
 export type { FormationSteadyTechOverride };

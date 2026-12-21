@@ -10,7 +10,7 @@ import {
 } from '../../domain/production';
 import { productionMode, PRODUCTION_MODE_LABELS, selectedProductionMode } from '../../domain/productionMode';
 import { stripProductionFmFromLegacySearch } from '../../domain/formationProductionOrigin';
-import { buildApplyBackfillHref, buildReturnOriginalHref, evaluateProductionBackfill } from '../../domain/formationProductionBackfill';
+import { buildApplyBackfillHref, buildFormationBackfillReceipt, buildReturnOriginalHref, evaluateProductionBackfill } from '../../domain/formationProductionBackfill';
 import { validateProductionSupply } from '../../domain/productionSupply';
 import { encodeProductionPreservingUnfixed, normalizeProductionSupplyForContext, type ProductionEditAction, type SupplyParamKey } from '../../domain/productionSupplyCodec';
 import { DEFAULT_PRODUCTION_SUPPLY, type SupplyFieldErrors } from '../../domain/productionSupplyTypes';
@@ -243,6 +243,10 @@ function ProductionBody({
     [ctx, originState, config, result, linkErrors, hasInvalidProductionInput],
   );
   const formationApplyHref = originState.kind === 'verified' && formationBackfill.canApply ? buildApplyBackfillHref(ctx, originState.verified, formationBackfill) : undefined;
+  const formationApplyReceipt = useMemo(
+    () => (originState.kind === 'verified' && formationBackfill.canApply ? buildFormationBackfillReceipt(ctx, originState.verified, formationBackfill) : undefined),
+    [ctx, originState, formationBackfill],
+  );
   const formationReturnHref = originState.kind === 'verified' ? buildReturnOriginalHref(originState.verified) : undefined;
   const encodeRepairSearch = useCallback(
     (nextConfig: ProductionConfig, action: ProductionEditAction) => encodeProductionPreservingUnfixed(nextConfig, rawInvalid, action, carryRawFm),
@@ -340,6 +344,7 @@ function ProductionBody({
         originState={originState}
         evaluation={formationBackfill}
         {...(formationApplyHref ? { applyHref: formationApplyHref } : {})}
+        {...(formationApplyReceipt ? { applyReceipt: formationApplyReceipt } : {})}
         {...(formationReturnHref ? { returnHref: formationReturnHref } : {})}
         showDamagedRowActions={Boolean(rawInvalid.droppedRows?.length || rawInvalid.rowsOverflowRaw)}
         onDiscardDamagedRows={handleDiscardDamagedRows}

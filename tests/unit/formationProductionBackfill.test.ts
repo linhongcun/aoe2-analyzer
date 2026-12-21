@@ -5,10 +5,12 @@ import { findFormationRoute, resolveFormationPick } from '../../src/domain/civFo
 import { evaluateFormationBatch } from '../../src/domain/formationBatch';
 import {
   buildApplyBackfillHref,
+  buildFormationBackfillReceipt,
   buildReturnOriginalHref,
   evaluateProductionBackfill,
   verifyFormationProductionOrigin,
 } from '../../src/domain/formationProductionBackfill';
+import { projectFormationBatch } from '../../src/domain/formationBatchActions';
 import {
   decodeFormationProductionOrigin,
   encodeFormationProductionOrigin,
@@ -223,10 +225,74 @@ describe('fm= 来源核验、逐键解析错误留存与主动回填联动', () 
             currentConfig: badTech.config, currentResult: calculateProduction(ctx, badTech.config), linkErrors: decodeProductionWithDiagnostics(persisted).errors, hasInvalidDraft: false,
           });
           expect(blocked.canApply).toBe(false);
+
+          // P1-1: 缺解锁落地与恢复解锁时完整保留待恢复队列（含 0 座暂停受限行）
+          const queueCases = sentRows.length >= 2
+            ? [sentRows, sentRows.map((row, idx) => (idx === 0 ? { ...row, count: 0 } : row))]
+            : [sentRows];
+          for (const rows of queueCases) {
+            const lockedProj = projectFormationBatch({
+              civ: entry.civ,
+              route,
+              effectiveUnitIds: unitIds,
+              activePick: group.length && group !== route.units.choices?.[0] ? group.join('.') : '',
+              catalog: coreCatalog as never,
+              queueQuery: { kind: 'explicit', rows },
+              steadyQuery: { kind: 'valid', values: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true } },
+            });
+            expect(lockedProj.production.needsUnlock, `${entry.civ}/${route.id} locked`).toBe(true);
+            expect(lockedProj.production.queueError, `${entry.civ}/${route.id} queueError`).toBeNull();
+            expect(lockedProj.production.isCustomQueue, `${entry.civ}/${route.id} isCustomQueue`).toBe(true);
+            expect(lockedProj.production.activeQueue, `${entry.civ}/${route.id} pending queue`).toEqual(rows);
+
+            const unlockedProj = projectFormationBatch({
+              civ: entry.civ,
+              route,
+              effectiveUnitIds: unitIds,
+              activePick: group.length && group !== route.units.choices?.[0] ? group.join('.') : '',
+              catalog: coreCatalog as never,
+              batchQuery: { kind: 'valid', values: { total: 70, age: 4, hasExplicitTotal: false, unlockTechIds: unlockIds, costTechIds: [] } },
+              queueQuery: { kind: 'explicit', rows: lockedProj.production.activeQueue },
+              steadyQuery: { kind: 'valid', values: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true } },
+            });
+            expect(unlockedProj.production.queueError, `${entry.civ}/${route.id} restored queueError`).toBeNull();
+            expect(unlockedProj.production.activeQueue, `${entry.civ}/${route.id} restored queue`).toEqual(rows);
+            expect(unlockedProj.production.steady?.ok, `${entry.civ}/${route.id} restored steady`).toBe(true);
+          }
         }
       }
     }
     expect(unlockCount).toBe(27);
+
+    // P1-4: 法兰克 4+4 -> 5+4、取消征招与外供捕鱼船的回填摘要回执
+    const frDefaults = resolveDefaultImperialProductionTechs({ ctx, civ: 'Franks', refillUnitIds: [569, 6], rowBuildings: [101, 87] });
+    const frOrigin: FormationProductionOriginV1 = {
+      v: 1, civ: 'Franks', route: 'franks-paladin-skirmisher', age: 4, unitIds: [569, 6],
+      prevMode: 'pace', prevPace: '3', prevWalk: 3, prevFarm: 1, prevStech: 'default',
+      sentRows: [{ unit: 569, building: 101, count: 4 }, { unit: 6, building: 87, count: 4 }],
+      sentTechs: [...frDefaults.techIds], sentWalk: 3, sentFarm: 1, sentMaha: false,
+    };
+    const frVer = verifyFormationProductionOrigin(ctx, frOrigin, catalogIndex);
+    expect(frVer.ok).toBe(true);
+    if (frVer.ok) {
+      const frCfg = plan({
+        civ: 'Franks', age: 4,
+        techs: frDefaults.techIds.filter((id) => id !== 315),
+        rows: [{ unit: 569, building: 101, count: '5' }, { unit: 6, building: 87, count: '4' }],
+        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: '1' },
+      });
+      const frEval = evaluateProductionBackfill({
+        ctx, originState: { kind: 'verified', rawFm: 'raw', verified: frVer.verified },
+        currentConfig: frCfg, currentResult: calculateProduction(ctx, frCfg), linkErrors: [], hasInvalidDraft: false,
+      });
+      expect(frEval.canApply).toBe(true);
+      if (frEval.canApply) {
+        const receipt = buildFormationBackfillReceipt(ctx, frVer.verified, frEval);
+        expect(receipt.changes.some((line) => line.includes('5 座'))).toBe(true);
+        expect(receipt.changes.some((line) => line.includes('征招'))).toBe(true);
+        expect(receipt.ignoredExternalSupplies.some((line) => line.includes('捕鱼船'))).toBe(true);
+      }
+    }
 
     const hinOrigin: FormationProductionOriginV1 = {
       v: 1, civ: 'Hindustanis', route: 'hindustani-camel-handcannon', age: 4, unitIds: [330, 5],

@@ -4,13 +4,14 @@ import type { BatchTrainTotalAction } from './formationBatchActions';
 import { FORMATION_PRODUCTION_ROW_LIMIT } from './formationBatchAlloc';
 import { encodeTrainTotal, TRAIN_TOTAL_QTY_MAX } from './trainTotal';
 
-export function buildBatchTrainTotalAction(batch: FormationBatchEvaluation): BatchTrainTotalAction {
+export function buildBatchTrainTotalAction(batch: FormationBatchEvaluation, steadyBlockedReason: string | null = null): BatchTrainTotalAction {
   const rows = batch.rows ? batch.rows.map((r) => ({ unitId: r.unitId, qty: r.qty })) : [];
   const techIds = [...batch.activePaidUnlockIds, ...batch.activeCostTechIds].sort((a, b) => a - b);
   const block = (blockedReason: string, extra: { needsUnlock?: boolean; isEstimate?: boolean } = {}): BatchTrainTotalAction => ({
     href: undefined, techIds, rows, blockedReason, needsUnlock: extra.needsUnlock ?? false, isEstimate: extra.isEstimate ?? false,
   });
 
+  if (steadyBlockedReason) return block(steadyBlockedReason);
   if (batch.linkError) return block('请先重设损坏的链接参数后再核对训练总价。');
   if (batch.inPlaceError) return block(batch.inPlaceError.message);
   if (batch.pricingStatus === 'unlock-required') return block(`需先确认${batch.missingUnlocks.map((u) => u.zh).join('、')}，才能核费并带入其他工具。`, { needsUnlock: true });

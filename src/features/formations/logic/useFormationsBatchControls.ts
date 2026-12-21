@@ -118,6 +118,47 @@ export function useFormationsBatchControls({
   }, [recordBudgetNotice]);
   const clearMinTotalLift = useCallback(() => setLiftNoticeState(null), []);
   const clearTotalDraft = useCallback(() => setTotalDraftState(null), []);
+  const [steadySplitDraftState, setSteadySplitDraftState] = useState<{ scope: string; value: string } | null>(null);
+  const [steadyCountDraftState, setSteadyCountDraftState] = useState<{ scope: string; drafts: Record<number, string> } | null>(null);
+  const steadyValuesForScope = steadyQuery.kind === 'valid' ? steadyQuery.values : null;
+  const steadyQueueForScope = displayedBundle?.batch.production.activeQueue ?? [];
+  const steadyScopeKey =
+    evaluation?.age === 4 && steadyValuesForScope && displayedBundle
+      ? `${evaluation.civ}|${displayedBundle.batch.activePick}|${steadyValuesForScope.mode}|${steadyValuesForScope.splitVillagerPop}|${steadyQueueForScope.map((r) => `${r.unit}:${r.count}`).join(',')}`
+      : '';
+  const steadySplitDraft = steadySplitDraftState && steadySplitDraftState.scope === steadyScopeKey ? steadySplitDraftState.value : String(steadyValuesForScope?.splitVillagerPop ?? 100);
+  const steadyCountDrafts = steadyCountDraftState && steadyCountDraftState.scope === steadyScopeKey ? steadyCountDraftState.drafts : {};
+  const steadySplitInvalid = Boolean(
+    evaluation?.age === 4 &&
+    steadyValuesForScope?.mode === 'split' &&
+    (!/^\d+$/.test(steadySplitDraft.trim()) || Number(steadySplitDraft.trim()) < 20 || Number(steadySplitDraft.trim()) > 180),
+  );
+  const steadyDraftRows = steadyQueueForScope.map((row) => {
+    const raw = steadyCountDrafts[row.unit];
+    if (raw === undefined) return { unit: row.unit, value: row.count, valid: true };
+    const trimmed = raw.trim();
+    const ok = /^\d+$/.test(trimmed) && Number(trimmed) >= 0 && Number(trimmed) <= 100;
+    return { unit: row.unit, value: ok ? Number(trimmed) : -1, valid: ok };
+  });
+  const steadyCountInvalid = evaluation?.age === 4 && steadyDraftRows.some((item) => !item.valid);
+  const steadyAllPausedDraft = evaluation?.age === 4 && steadyDraftRows.length > 0 && steadyDraftRows.every((item) => item.valid && item.value === 0);
+  const steadyDraftError = steadySplitInvalid
+    ? '请输入 20 至 180 的整数农人口。草稿未生效，当前显示与下方测算仍为上次有效结果。'
+    : steadyAllPausedDraft
+      ? '请至少保留一路大于 0 座建筑。草稿未生效，当前显示与下方测算仍为上次有效结果。'
+      : steadyCountInvalid
+        ? '请输入 0 至 100 的整数建筑座数。草稿未生效，当前显示与下方测算仍为上次有效结果。'
+        : null;
+  const clearSteadyDrafts = useCallback(() => {
+    setSteadySplitDraftState(null);
+    setSteadyCountDraftState(null);
+  }, []);
+  const setSteadySplitDraft = useCallback((scope: string, value: string | null) => {
+    setSteadySplitDraftState(value === null ? null : { scope, value });
+  }, []);
+  const setSteadyCountDraft = useCallback((scope: string, drafts: Record<number, string> | null) => {
+    setSteadyCountDraftState(drafts === null ? null : { scope, drafts });
+  }, []);
 
   const buildUpstreamParams = useCallback((): FormationsSearchParams => {
     const rawBase = currentBaseParams();
@@ -269,9 +310,32 @@ export function useFormationsBatchControls({
     clearBatchAnnouncement();
     onClearAnnouncement();
     setTotalDraftState(null);
+    clearSteadyDrafts();
     setLiftNoticeState(null);
     navigateRouteParams(nextParams);
-  }, [buildUpstreamParams, clearBatchAnnouncement, currentSteadyValues, displayedBundle, evaluation, navigateRouteParams, onClearAnnouncement, steadyNavigationParams]);
+  }, [buildUpstreamParams, clearBatchAnnouncement, clearSteadyDrafts, currentSteadyValues, displayedBundle, evaluation, navigateRouteParams, onClearAnnouncement, steadyNavigationParams]);
+
+  const handleResetDefaultImperial = useCallback((stripReceiptState?: unknown) => {
+    if (!evaluation || evaluation.age !== 4) return;
+    const nextParams: FormationsSearchParams = {
+      ...buildUpstreamParams(),
+      ...batchToSearchParams({
+        total: FORMATION_AGE_DEFAULT_POP[4],
+        age: 4,
+        explicitTotal: false,
+        unlockTechIds: evaluation.activePaidUnlockIds,
+        costTechIds: evaluation.activeCostTechIds,
+      }),
+    };
+    const nextSearch = buildFormationsSearch(nextParams);
+    setTotalDraftState(null);
+    clearSteadyDrafts();
+    setLiftNoticeState(null);
+    announceBatchText(nextSearch, '已恢复默认帝王假设（常规 3.0 分）。');
+    onAnnounce();
+    navigateRouteParams(nextParams, true, stripReceiptState);
+    requestAnimationFrame(() => document.getElementById('fm-steady-pace-3')?.focus({ preventScroll: true }));
+  }, [announceBatchText, buildUpstreamParams, clearSteadyDrafts, evaluation, navigateRouteParams, onAnnounce]);
 
   const handleApplySteadyArmy = useCallback(() => {
     if (!evaluation) return;
@@ -315,7 +379,18 @@ export function useFormationsBatchControls({
     setProductionModalOpen,
     totalDraft,
     totalDraftError,
-    hasLocalDraftError: Boolean(totalDraftError),
+    steadyScopeKey,
+    steadySplitDraft,
+    steadyCountDrafts,
+    steadySplitInvalid,
+    steadyCountInvalid,
+    steadyAllPausedDraft,
+    steadyDraftError,
+    setSteadySplitDraft,
+    setSteadyCountDraft,
+    clearSteadyDrafts,
+    hasLocalDraftError: Boolean(totalDraftError || steadyDraftError),
+    hasTotalDraftError: Boolean(totalDraftError),
     minTotalLiftNotice,
     recordMinTotalLift,
     recordBudgetNotice,
@@ -332,6 +407,7 @@ export function useFormationsBatchControls({
     handleResetTotalTo: commitTotal,
     handleUpdateSteady,
     handleApplySteadyArmy,
+    handleResetDefaultImperial,
     handleConfirmProduction,
   };
 }

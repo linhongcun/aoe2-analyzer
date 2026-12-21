@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CivFormationRoute, FormalLineupOption, FormationCatalog } from '../../../domain/civFormations';
+import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
 import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
 import { describeBatchFormationActions } from '../logic/formationActions';
 import type { ProjectedFormationBundle } from '../logic/formationsLoader';
@@ -27,6 +28,9 @@ interface FormationRoutePanelProps {
   readonly detailsOpen: boolean;
   readonly batchControls: ReturnType<typeof useFormationsBatchControls>;
   readonly steadyQuery: FormationSteadyQuery;
+  readonly backfillReceipt?: FormationBackfillReceipt | null;
+  readonly onResetDefaultImperial: () => void;
+  readonly onDismissBackfillReceipt: () => void;
   readonly goldSlider: ReturnType<typeof useFormationGoldSlider>;
   readonly onDetailsOpenChange: (open: boolean) => void;
   readonly onSelectLineupOption: (option: FormalLineupOption) => void;
@@ -38,7 +42,7 @@ interface FormationRoutePanelProps {
 
 export function FormationRoutePanel({
   civ, civZh, route, bundle, candidateRoutes, catalog, stateContent, preserveMinHeight,
-  projectionPending, detailsOpen, batchControls, steadyQuery, goldSlider,
+  projectionPending, detailsOpen, batchControls, steadyQuery, backfillReceipt = null, onResetDefaultImperial, onDismissBackfillReceipt, goldSlider,
   onDetailsOpenChange, onSelectLineupOption, onOpenCandidate, onBackToFormal, onNavigateTool, onEntityClick,
 }: FormationRoutePanelProps) {
   const altTriggerRef = useRef<HTMLButtonElement>(null);
@@ -114,8 +118,20 @@ export function FormationRoutePanel({
             steadyQuery={steadyQuery}
             manualTotal={visibleBundle.batch.evaluation.age === 4 && visibleBundle.batch.evaluation.hasExplicitTotal ? visibleBundle.batch.evaluation.total : undefined}
             disabled={toolsDisabled}
+            inputsDisabled={Boolean(projectionPending || isPreviewing || hasGlobalLinkError || hasInPlaceError || batchControls.hasTotalDraftError)}
+            splitDraft={batchControls.steadySplitDraft}
+            countDrafts={batchControls.steadyCountDrafts}
+            scopeKey={batchControls.steadyScopeKey}
+            splitInvalid={batchControls.steadySplitInvalid}
+            draftError={batchControls.steadyDraftError}
+            backfillReceipt={backfillReceipt}
+            onSplitDraftChange={batchControls.setSteadySplitDraft}
+            onCountDraftChange={batchControls.setSteadyCountDraft}
+            onClearDrafts={batchControls.clearSteadyDrafts}
             onUpdateSteady={batchControls.handleUpdateSteady}
             onApplySteadyArmy={batchControls.handleApplySteadyArmy}
+            onResetDefaultImperial={onResetDefaultImperial}
+            onDismissBackfillReceipt={onDismissBackfillReceipt}
             onNavigateProduction={(href) => onNavigateTool(href, 'fm-steady-production-link')}
           />
           <FormationCostPanel
@@ -141,6 +157,7 @@ export function FormationRoutePanel({
             catalog={catalog}
             resetKey={`${visibleBundle.view.route.id}|${visibleBundle.batch.activePick}|${visibleBundle.batch.evaluation.total}|${visibleBundle.batch.evaluation.totalQty}`}
             disabled={toolsDisabled}
+            isManualBatch={visibleBundle.batch.evaluation.hasExplicitTotal}
             onNavigateTool={onNavigateTool}
           />
           <FormationDetailsDrawer
@@ -151,6 +168,7 @@ export function FormationRoutePanel({
             actions={actions}
             detailsOpen={detailsOpen}
             toolsDisabled={toolsDisabled}
+            steadyBlockedText={priceNotice?.text ?? null}
             onDetailsOpenChange={onDetailsOpenChange}
             onOpenProductionModal={() => batchControls.setProductionModalOpen(true)}
             onNavigateTool={onNavigateTool}

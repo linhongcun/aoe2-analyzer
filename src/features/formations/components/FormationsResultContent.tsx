@@ -1,4 +1,5 @@
 import type { FormalLineupOption } from '../../../domain/civFormations';
+import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
 import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
 import type { useFormationGoldSlider } from '../logic/useFormationGoldSlider';
 import type { useFormationsBatchControls } from '../logic/useFormationsBatchControls';
@@ -29,6 +30,9 @@ interface FormationsResultContentProps {
   readonly agePanelMinHeight?: number;
   readonly batchControls: ReturnType<typeof useFormationsBatchControls>;
   readonly steadyQuery: FormationSteadyQuery;
+  readonly backfillReceipt?: FormationBackfillReceipt | null;
+  readonly onResetDefaultImperial: () => void;
+  readonly onDismissBackfillReceipt: () => void;
   readonly goldSlider: ReturnType<typeof useFormationGoldSlider>;
   readonly onPickCiv: (civEn: string) => void;
   readonly onAgeRetry: () => void;
@@ -121,6 +125,9 @@ export function FormationsResultContent(props: FormationsResultContentProps) {
         detailsOpen={props.detailsOpen}
         batchControls={props.batchControls}
         steadyQuery={props.steadyQuery}
+        backfillReceipt={props.backfillReceipt}
+        onResetDefaultImperial={props.onResetDefaultImperial}
+        onDismissBackfillReceipt={props.onDismissBackfillReceipt}
         goldSlider={props.goldSlider}
         onDetailsOpenChange={props.onDetailsOpenChange}
         onSelectLineupOption={props.onSelectLineupOption}

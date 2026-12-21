@@ -70,7 +70,7 @@ export function defaultProductionQueueForUnits(
   return { rowSites, defaultQueue, buildingZhById };
 }
 
-export function buildBatchDuelAction(batch: FormationBatchEvaluation, catalog: FormationCatalog, steadyBlockReason: string | null = null): BatchDuelAction {
+export function buildBatchDuelAction(batch: FormationBatchEvaluation, catalog: FormationCatalog, steadyBlockReason: string | null = null, isManualBatch = false): BatchDuelAction {
   const allRows = batch.rows ?? [];
   const trebRow = allRows.find((r) => r.unitId === TREBUCHET_UNIT_ID);
   const sourceFieldRows = allRows.filter((r) => r.unitId !== TREBUCHET_UNIT_ID);
@@ -98,13 +98,14 @@ export function buildBatchDuelAction(batch: FormationBatchEvaluation, catalog: F
   }
   const aTechIds = [...new Set(duelEligibleCostIds)].sort((a, b) => a - b);
 
+  const batchPrefix = isManualBatch ? '手动本批' : '';
   const countText = trebuchetExcluded ? `带入野战单位 ${aFieldTotal} 名` : `实编 ${aFieldTotal} 名`;
   const hasEligibleBatch = !batch.linkError && !batch.inPlaceError && batch.pricingStatus !== 'unlock-required' && batch.pricingStatus !== 'unavailable' && Boolean(batch.rows);
   const fastFallbackNotice =
     aFieldTotal > FORMATION_DUEL_SIM2D_ENTITY_CAP && aFieldTotal <= 200
-      ? `实占 ${aFieldPopUsed} 人口 / ${countText}，超 120 实体将用快速解析。`
+      ? `${batchPrefix}实占 ${aFieldPopUsed} 人口 / ${countText}，超 120 实体将用快速解析。`
       : null;
-  const overCapText = `实占 ${aFieldPopUsed} 人口 / ${countText}，超过 PK 单侧 200 实体上限。请调低军队人口。${batch.pricingStatus === 'exact' && batch.totals ? '仍可核对训练总价。' : ''}`;
+  const overCapText = `${batchPrefix}实占 ${aFieldPopUsed} 人口 / ${countText}，超过 PK 单侧 200 实体上限。请调低军队人口。${batch.pricingStatus === 'exact' && batch.totals ? '仍可核对训练总价。' : ''}`;
   const buildScaleAction = (targetCap: 120 | 200): BatchDuelScaleAction | null => {
     if (aFieldRows.length === 0 || aFieldRows.length > 3 || aFieldTotal <= targetCap) return null;
     const scaled = scaleFormationDuelRows(
@@ -217,7 +218,46 @@ export function buildBatchProductionAction(
   });
 
   if (batch.linkError) return finishBlocked('请先重设损坏的链接参数后再测算持续生产。');
-  if (batch.pricingStatus === 'unlock-required') return finishBlocked(`需先确认${batch.missingUnlocks.map((u) => u.zh).join('、')}，才能核费并带入其他工具。`, true);
+  if (batch.pricingStatus === 'unlock-required') {
+    const unlockIds = [...new Set([...batch.activePaidUnlockIds, ...batch.missingUnlocks.map((u) => u.techId)])];
+    const probeSites = defaultProductionQueueForUnits(catalog, batch.civ, batch.age, refillUnitIds, unlockIds);
+    let pendingQueue: readonly FormationQueueRowSpec[] = activeQueue;
+    let pendingCustom = false;
+    if (!queueError && queueQuery.kind === 'explicit') {
+      const rows = queueQuery.rows;
+      const validWithUnlocks =
+        rows.length === probeSites.rowSites.length &&
+        rows.every((row, i) =>
+          row.unit === probeSites.rowSites[i]!.unitId &&
+          probeSites.rowSites[i]!.allowedSites.includes(row.building) &&
+          Number.isInteger(row.count) &&
+          row.count >= 0 &&
+          row.count <= FORMATION_PRODUCTION_BUILDING_MAX,
+        ) &&
+        rows.some((r) => r.count > 0);
+      if (validWithUnlocks) {
+        pendingQueue = rows;
+        pendingCustom = true;
+      } else {
+        queueError = '链接里的生产建筑队列与当前组合不符。请重新确认生产建筑。';
+      }
+    }
+    return {
+      href: undefined,
+      canOpenModal: false,
+      queueError,
+      isCustomQueue: pendingCustom,
+      activeQueue: pendingQueue,
+      defaultQueue: probeSites.defaultQueue,
+      techIds,
+      techNames,
+      rowSites: probeSites.rowSites,
+      buildingZhById: { ...buildingZhById, ...probeSites.buildingZhById },
+      blockedReason: `需先确认${batch.missingUnlocks.map((u) => u.zh).join('、')}，才能核费并带入其他工具。`,
+      needsUnlock: true,
+      steady: null,
+    };
+  }
   if (batch.pricingStatus === 'unavailable') return finishBlocked(batch.unavailableReason ?? '当前组合存在不可训练的兵种，暂不能测算持续生产。');
   if (refillUnitIds.length > FORMATION_PRODUCTION_ROW_LIMIT) return finishBlocked(`持续生产最多支持 ${FORMATION_PRODUCTION_ROW_LIMIT} 行，请先缩减阵容行数。`);
   if (refillUnitIds.length > 0 && rowSites.some((site) => site.allowedSites.length === 0)) return finishBlocked('当前组合缺少可训练建筑，暂不能测算持续生产。');
@@ -443,10 +483,27 @@ export function projectFormationBatch({
     route.age === 4 && manualTotal === undefined && steadyResult?.ok && (steadyResult.status === 'unreachable' || steadyResult.status === 'insufficient-army')
       ? (steadyResult.status === 'unreachable' ? '当前建筑满产所需村民已达人口上限，无法留出军队。' : '余军不足以编齐各路，请减少建筑座数。')
       : null;
+  if (steadyBlockedReason) {
+    evaluation = {
+      ...evaluation,
+      total: 0,
+      rows: null,
+      totals: null,
+      unweightedSum: 0,
+      goldSharePct: null,
+      totalQty: 0,
+      totalPopUsed: 0,
+      totalPopUsedMilli: 0,
+      unspentPop: 0,
+      unspentPopMilli: 0,
+      totalDeliveredQty: 0,
+      totalSurplusQty: 0,
+    };
+  }
   return {
     displayTitle, activePick, evaluation, goldTiers, lineupOptions,
-    trainTotal: buildBatchTrainTotalAction(evaluation),
-    duel: buildBatchDuelAction(evaluation, catalog, steadyBlockedReason),
+    trainTotal: buildBatchTrainTotalAction(evaluation, steadyBlockedReason),
+    duel: buildBatchDuelAction(evaluation, catalog, steadyBlockedReason, manualTotal !== undefined),
     production: buildBatchProductionAction(evaluation, catalog, {
       ...(queueQuery ? { queueQuery } : {}),
       ...(steadyQuery ? { steadyQuery } : {}),

@@ -2,6 +2,18 @@
 import { civByEn } from '../data';
 import { buildFormationsSearch } from './formationRoute';
 
+export interface FormationBackfillReceipt {
+  readonly v: 1;
+  readonly civ: string;
+  readonly route: string;
+  readonly pick?: string;
+  readonly changes: readonly string[];
+  readonly ignoredExternalSupplies: readonly string[];
+  readonly extraUnits: readonly string[];
+  readonly removedUnits: readonly string[];
+  readonly missingPaidUnlocks: readonly string[];
+}
+
 export interface FormationProductionQueueRow { readonly unit: number; readonly building: number; readonly count: number }
 export interface FormationProductionSiteRow { readonly unit: number; readonly building: number }
 export interface FormationProductionOriginV1 {

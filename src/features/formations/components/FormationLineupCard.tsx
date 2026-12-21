@@ -110,6 +110,7 @@ export function FormationLineupCard({
       </div>
 
       {(() => {
+        if (evaluation.rows === null) return null;
         const alloc = evaluation.allocation;
         if (!alloc.ok) return null;
         const unitName = (uid: number) => catalog.core.unitById[uid]?.zh ?? `单位 ${uid}`;

@@ -58,12 +58,13 @@ function ToolLinkButton({ id, testId, icon, label, href, disabled, blockedReason
 interface FormationDetailsDrawerProps {
   readonly civ: string; readonly view: FormationRouteView; readonly batch: FormationBatchProjection; readonly catalog: FormationCatalog;
   readonly actions: BatchFormationActionsDescription; readonly detailsOpen: boolean; readonly toolsDisabled: boolean;
+  readonly steadyBlockedText?: string | null;
   readonly onDetailsOpenChange: (open: boolean) => void; readonly onOpenProductionModal: () => void;
   readonly onNavigateTool: (href: string, domId: string) => void; readonly onEntityClick: RememberEntityFn;
 }
 
 export function FormationDetailsDrawer({
-  civ, view, batch, catalog, actions, detailsOpen, toolsDisabled, onDetailsOpenChange, onOpenProductionModal, onNavigateTool, onEntityClick,
+  civ, view, batch, catalog, actions, detailsOpen, toolsDisabled, steadyBlockedText = null, onDetailsOpenChange, onOpenProductionModal, onNavigateTool, onEntityClick,
 }: FormationDetailsDrawerProps) {
   const { route, readiness, guidance } = view;
   const { evaluation, goldTiers, displayTitle } = batch;
@@ -222,7 +223,7 @@ export function FormationDetailsDrawer({
             );
           })()}
 
-          {otherGoldSlots.length > 0 && (
+          {!steadyBlockedText && otherGoldSlots.length > 0 && (
             <div className="fm-details-block" data-testid="fm-gold-delta-list">
               <h3>其他档位用金差额</h3>
               <div className="fm-delta-rows ds-stack-sm">

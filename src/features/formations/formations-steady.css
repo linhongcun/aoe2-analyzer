@@ -7,6 +7,15 @@
 .fm-inline-btn:hover:not(:disabled) { text-decoration: underline; }
 .fm-inline-btn:disabled, .fm-steady-row-controls :disabled, .fm-steady-settings :disabled, .fm-steady-tech-list :disabled { opacity: 0.48; cursor: not-allowed; }
 .fm-steady-alert { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-bad); border-radius: var(--radius-md); background: var(--color-bad-soft); color: var(--color-bad); font-size: var(--fs-sm); font-weight: 650; line-height: 1.5; }
+.fm-steady-draft-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-bad); border-radius: var(--radius-md); background: var(--color-bad-soft); color: var(--color-bad); font-size: var(--fs-sm); font-weight: 650; line-height: 1.5; }
+.fm-backfill-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-accent-border); border-radius: var(--radius-lg); background: var(--color-accent-soft); color: var(--color-text); }
+.fm-backfill-banner:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.fm-backfill-copy { min-width: 0; display: grid; gap: 4px; font-size: var(--fs-sm); line-height: 1.5; }
+.fm-backfill-copy h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-sm); font-weight: 800; color: var(--color-text); }
+.fm-backfill-copy h3 .ic { width: 16px; height: 16px; color: var(--color-accent); }
+.fm-backfill-copy p { margin: 0; color: var(--color-text-2); }
+.fm-backfill-list { margin: 0; padding-left: 18px; color: var(--color-text-2); }
+.fm-backfill-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); flex: none; }
 .fm-steady-note { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-2); }
 .fm-steady-note p { margin: 0; }
 .fm-steady-note p + p { margin-top: 2px; }
@@ -67,7 +76,8 @@
 }
 @media (max-width: 800px) {
   .fm-steady-section { padding: var(--space-5) var(--fm-gutter); }
-  .fm-steady-mode-grid, .fm-steady-head { align-items: stretch; flex-direction: column; }
+  .fm-steady-mode-grid, .fm-steady-head, .fm-backfill-banner { align-items: stretch; flex-direction: column; }
+  .fm-backfill-actions { justify-content: flex-start; }
   .fm-segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   .fm-segmented button { padding-inline: var(--space-1); }
   .fm-steady-rows, .fm-steady-tech-list { grid-template-columns: minmax(0, 1fr); }

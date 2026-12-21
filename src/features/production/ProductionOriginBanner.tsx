@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import type { FormationOriginUiState } from '../../domain/formationProductionBackfill';
-import type { ProductionBackfillEvaluation } from '../../domain/formationProductionBackfill';
+import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
+import type { FormationOriginUiState, ProductionBackfillEvaluation } from '../../domain/formationProductionBackfill';
 import type { ProductionContext } from '../../domain/production';
 import { Icon } from '../../shared/ui/Icon';
 
@@ -20,6 +20,7 @@ export function ProductionOriginBanner({
   originState,
   evaluation,
   applyHref,
+  applyReceipt,
   returnHref,
   onDiscardDamagedRows,
   onRestoreOriginRows,
@@ -29,6 +30,7 @@ export function ProductionOriginBanner({
   readonly originState: FormationOriginUiState;
   readonly evaluation: ProductionBackfillEvaluation | null;
   readonly applyHref?: string;
+  readonly applyReceipt?: FormationBackfillReceipt;
   readonly returnHref?: string;
   readonly onDiscardDamagedRows: () => void;
   readonly onRestoreOriginRows: () => void;
@@ -77,7 +79,7 @@ export function ProductionOriginBanner({
           </>
         )}
         {canApply && applyHref ? (
-          <Link className="prod-origin-primary" data-testid="production-apply-backfill" to={applyHref}><Icon name="arrow-left-right" /><span>应用调整并带回阵容</span></Link>
+          <Link className="prod-origin-primary" data-testid="production-apply-backfill" to={applyHref} state={applyReceipt ? { formationBackfillReceipt: applyReceipt } : undefined}><Icon name="arrow-left-right" /><span>应用调整并带回阵容</span></Link>
         ) : (
           <button type="button" className="prod-origin-primary" data-testid="production-apply-backfill" disabled title={evaluation && !evaluation.canApply ? blockText(evaluation.blockKind) : undefined}><Icon name="arrow-left-right" /><span>应用调整并带回阵容</span></button>
         )}

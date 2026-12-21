@@ -12,12 +12,14 @@ export function FormationDuelScalePreview({
   catalog,
   resetKey,
   disabled,
+  isManualBatch = false,
   onNavigateTool,
 }: {
   readonly batch: FormationBatchProjection;
   readonly catalog: FormationCatalog;
   readonly resetKey: string;
   readonly disabled: boolean;
+  readonly isManualBatch?: boolean;
   readonly onNavigateTool: (href: string, domId: string) => void;
 }) {
   const duel = batch.duel;
@@ -43,7 +45,7 @@ export function FormationDuelScalePreview({
     <div className="fm-duel-scale ds-stack-sm" data-testid="fm-duel-scale">
       {over200 && (
         <p className="fm-duel-scale-warning" role="alert" data-testid="fm-duel-over-200-note">
-          当前稳态实编 <span className="num nw">{total} 名</span>，超过单位 PK 单侧 <span className="num nw">200</span> 实体上限。
+          当前{isManualBatch ? '手动本批' : '稳态'}实编 <span className="num nw">{total} 名</span>，超过单位 PK 单侧 <span className="num nw">200</span> 实体上限。
         </p>
       )}
       <div className="fm-duel-scale-actions ds-row-wrap" role="group" aria-label="按比例缩编进入单位 PK">
