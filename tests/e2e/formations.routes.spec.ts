@@ -214,3 +214,112 @@ test('动态说明随搭配与免金科技切换、隐藏播报零滞留、三�
     }
   }
 });
+
+test('异常链接禁用快捷档并回焦、逐行核账汇总、360 顺序与 390 实体不换行', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+
+  // P1-1: 全局冲突链接禁用快捷档与输入/步进/开关，仅横幅重设可恢复并省略 n 且回焦输入
+  for (const cfg of [
+    { path: '/formations?civ=Franks&age=3&n=201', presets: [16, 24, 40], expected: '24' },
+    { path: '/formations?civ=Franks&age=4&ctech=924&n=100', presets: [30, 70, 100], expected: '70' },
+  ]) {
+    await openHash(cfg.path, { ready: '[data-testid="fm-invalid-batch-banner"]', viewport: DESKTOP, theme: 'light' });
+    const beforeUrl = page.url();
+    const totalInput = page.getByTestId('fm-total-input');
+    await expect(totalInput).toBeDisabled();
+    await expect(page.getByTestId('fm-total-minus')).toBeDisabled();
+    await expect(page.getByTestId('fm-total-plus')).toBeDisabled();
+    for (const p of cfg.presets) await expect(page.getByTestId(`fm-pop-preset-${p}`)).toBeDisabled();
+    await expect(page.locator('#fm-duel')).toBeDisabled();
+    await expect(page.locator('#fm-production-confirm')).toBeDisabled();
+    await expect(page.locator('#fm-train-total')).toBeDisabled();
+    expect(page.url()).toBe(beforeUrl);
+
+    await page.getByTestId('fm-reset-batch-link').click();
+    await expect(page.getByTestId('fm-invalid-batch-banner')).toHaveCount(0);
+    expect(hashParams(page).has('n')).toBe(false);
+    expect(hashParams(page).has('ctech')).toBe(false);
+    await expect(totalInput).toHaveValue(cfg.expected);
+    await expect(totalInput).toBeEnabled();
+    await expect(totalInput).toBeFocused();
+    for (const p of cfg.presets) await expect(page.getByTestId(`fm-pop-preset-${p}`)).toBeEnabled();
+    await expect(page.locator('#fm-train-total')).toBeEnabled();
+  }
+
+  // P1-1: 低预算链接禁用快捷档但保留步进与恢复（含合法队列保留与回焦）
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&n=1&queue=569:101:2,6:87:1', { ready: '[data-testid="fm-fix-total"]', viewport: DESKTOP, theme: 'light' });
+  for (const p of [30, 70, 100]) await expect(page.getByTestId(`fm-pop-preset-${p}`)).toBeDisabled();
+  await expect(page.getByTestId('fm-total-plus')).toBeEnabled();
+  await page.getByTestId('fm-total-plus').click();
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('2');
+  expect(hashParams(page).get('queue')).toBe('569:101:2,6:87:1');
+  await expect(page.getByTestId('fm-pop-preset-30')).toBeEnabled();
+
+  // P1-2 + P2-1 + P2-2: 格鲁吉亚双骑 100（开 924）与图皮 70 逐行小计、全队汇总、零未用、924 aria-describedby 与 360 阅读顺序
+  await openHash('/formations?civ=Georgians&age=4&route=georgians-monaspa-field&pick=441.474&n=100&ctech=924', {
+    ready: '[data-testid="fm-cost-tech-924"]',
+    viewport: { width: 360, height: 800 },
+    theme: 'light',
+    waitFonts: true,
+  });
+  await expect(page.getByTestId('fm-cost-tech-924')).toHaveAttribute('aria-describedby', 'fm-pop-tech-hint-924');
+  await expect(page.locator('#fm-pop-tech-hint-924')).toBeVisible();
+  await expect(page.getByTestId('fm-population-summary')).toContainText('未用 0 人口');
+  await page.getByTestId('fm-details-toggle').click();
+  await expect(page.getByTestId('fm-batch-subbox-441')).toContainText('63 批');
+  await expect(page.getByTestId('fm-batch-subbox-441')).toContainText('5,040 食');
+  await expect(page.getByTestId('fm-batch-subbox-474')).toContainText('62 批');
+  await expect(page.getByTestId('fm-batch-subbox-474')).toContainText('2,480 木');
+  await expect(page.getByTestId('fm-batch-subbox-474')).toContainText('3,720 金');
+  await expect(page.getByTestId('fm-breakdown-summary')).toContainText('未用 0 人口');
+  await expect(page.getByTestId('fm-breakdown-total-cost')).toContainText('5,040 食');
+  const order360 = await page.evaluate(() => {
+    const top = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().top ?? -1;
+    return {
+      costTop: top('[data-testid="fm-cost-panel"]'),
+      rosterTop: top('[data-testid="fm-lineup-card"]'),
+      breakdownTop: top('[data-testid="fm-unit-price-breakdown"]'),
+      readinessTop: top('[data-testid="formation-readiness"]'),
+      supportTop: top('[data-testid="formation-support-buildings"]'),
+    };
+  });
+  expect(order360.costTop).toBeGreaterThanOrEqual(0);
+  expect(order360.costTop).toBeLessThan(order360.rosterTop);
+  expect(order360.breakdownTop).toBeLessThan(order360.readinessTop);
+  expect(order360.breakdownTop).toBeLessThan(order360.supportTop);
+  await expectNoHorizontalOverflow(page, 'Georgians 360 order');
+
+  await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier&n=70', { ready: '[data-testid="fm-population-summary"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-population-summary')).toContainText('未用 0 人口');
+  await page.getByTestId('fm-details-toggle').click();
+  await expect(page.getByTestId('fm-batch-subbox-359')).toContainText('35 批');
+  await expect(page.getByTestId('fm-batch-subbox-359')).toContainText('1,225 食');
+  await expect(page.getByTestId('fm-batch-subbox-359')).toContainText('875 木');
+  await expect(page.getByTestId('fm-breakdown-summary')).toContainText('留余 0 只');
+  await expect(page.getByTestId('fm-breakdown-summary')).toContainText('未用 0 人口');
+
+  // P2-2: 390 宽下「200 实体」严格单行不折行（Range.getClientRects）
+  await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier&n=150', {
+    ready: '[data-testid="fm-duel-cap-note"]',
+    viewport: { width: 390, height: 844 },
+    theme: 'light',
+    waitFonts: true,
+  });
+  const rectCount = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="fm-duel-cap-note"]');
+    if (!el) return -1;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const idx = (node.textContent ?? '').indexOf('200 实体');
+      if (idx !== -1) {
+        const range = document.createRange();
+        range.setStart(node, idx);
+        range.setEnd(node, idx + '200 实体'.length);
+        return range.getClientRects().length;
+      }
+    }
+    return -1;
+  });
+  expect(rectCount).toBe(1);
+});

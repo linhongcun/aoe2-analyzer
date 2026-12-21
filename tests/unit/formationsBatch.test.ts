@@ -375,6 +375,7 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     const t150Cost = renderCost(t150.batch.evaluation, describeBatchFormationActions(t150.batch));
     expect(t150Cost).toContain('data-testid="fm-duel-cap-note"');
     expect(t150Cost).not.toContain('fm-fast-fallback-note');
+    expect(t150Cost).toContain('<span class="num nw">200 实体</span>');
     expect(renderDrawer('Tupi', t150)).toContain('aria-describedby="fm-duel-cap-note"');
 
     const burmese100 = await projectBundle('Burmese', 'burmese-elephant-onager-scorpion', { batchQuery: makeBatchQuery({ total: 100, hasExplicitTotal: true }) });
@@ -385,21 +386,54 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     const frLowCost = renderCost(frLow.batch.evaluation, describeBatchFormationActions(frLow.batch));
     expect(frLowCost).toContain('data-testid="fm-low-count-price-note">人口预算不足，请在上方调整或恢复人口预算后再核对。</p>');
     expect(frLowCost).not.toContain('fm-total-prices');
+    expect(frLowCost).toMatch(/data-testid="fm-pop-preset-30"[^>]*disabled/);
     const frLowDrawer = renderDrawer('Franks', frLow);
     expect(frLowDrawer).not.toContain('fm-unit-price-breakdown');
     expect(frLowDrawer).not.toContain('单价与配比');
     expect(frLowDrawer).toContain('人口不足，暂不比较');
 
+    const frBadLink = await projectBundle('Franks', 'franks-paladin-skirmisher', { batchQuery: { kind: 'invalid', reason: 'test' } });
+    const frBadCost = renderCost(frBadLink.batch.evaluation, describeBatchFormationActions(frBadLink.batch));
+    expect(frBadCost).toMatch(/data-testid="fm-pop-preset-30"[^>]*disabled/);
+    expect(frBadCost).toMatch(/data-testid="fm-pop-preset-70"[^>]*disabled/);
+    expect(frBadCost).toMatch(/data-testid="fm-pop-preset-100"[^>]*disabled/);
+
     const spBoth = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }) });
     expect(renderCost(spBoth.batch.evaluation, describeBatchFormationActions(spBoth.batch))).toContain('需先确认化学，才能核费并带入其他工具。');
     const spUnlockedLow = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true, unlockTechIds: [47] }) });
     expect(renderCost(spUnlockedLow.batch.evaluation, describeBatchFormationActions(spUnlockedLow.batch))).toContain('人口预算不足，请在上方调整或恢复人口预算后再核对。');
+    const spLockedOk = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
+    const spLockedDrawer = renderDrawer('Spanish', spLockedOk);
+    expect(spLockedDrawer).toContain('data-testid="fm-breakdown-total-cost"');
+    expect(spLockedDrawer).toContain('待确认解锁');
+    expect(spLockedDrawer).not.toContain('fm-batch-subbox-620');
 
     const t70 = await projectBundle('Tupi', 'tupi-blackwood-halberdier');
+    const t70Cost = renderCost(t70.batch.evaluation, describeBatchFormationActions(t70.batch));
+    expect(t70Cost).toContain('未用 <span class="num nw">0 人口</span>');
     const t70Drawer = renderDrawer('Tupi', t70);
     expect(t70Drawer).toContain('fm-unit-price-breakdown');
+    expect(t70Drawer).toContain('fm-breakdown-summary');
+    expect(t70Drawer).toContain('fm-batch-subbox-359');
+    expect(t70Drawer).toContain('实付 <span class="num nw">35 批</span>（每批 <span class="num nw">1 只</span>）');
+    expect(t70Drawer).toContain('1,225 食');
+    expect(t70Drawer).toContain('875 木');
     expect(t70Drawer).toContain('每批 2 只');
     expect(t70Drawer).toContain('留余 <span class="num nw">0 只</span>');
+    expect(t70Drawer.indexOf('fm-unit-price-breakdown')).toBeLessThan(t70Drawer.indexOf('formation-readiness'));
+
+    const gDual100 = await projectBundle('Georgians', 'georgians-monaspa-field', { pick: '441.474', batchQuery: makeBatchQuery({ total: 100, hasExplicitTotal: true, costTechIds: [924] }) });
+    const gDual100Cost = renderCost(gDual100.batch.evaluation, describeBatchFormationActions(gDual100.batch));
+    expect(gDual100Cost).toContain('aria-describedby="fm-pop-tech-hint-924"');
+    expect(gDual100Cost).toContain('id="fm-pop-tech-hint-924"');
+    expect(gDual100Cost).toContain('未用 <span class="num nw">0 人口</span>');
+    const gDual100Drawer = renderDrawer('Georgians', gDual100);
+    expect(gDual100Drawer).toContain('fm-batch-subbox-441');
+    expect(gDual100Drawer).toContain('fm-batch-subbox-474');
+    expect(gDual100Drawer).toContain('5,040 食');
+    expect(gDual100Drawer).toContain('2,480 木');
+    expect(gDual100Drawer).toContain('3,720 金');
+    expect(gDual100Drawer).toContain('fm-breakdown-summary');
 
     expect(
       billRosterFromQuotedLines(

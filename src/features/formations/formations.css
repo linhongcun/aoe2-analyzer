@@ -162,9 +162,10 @@
   .fm-top-civ-pair { justify-content: space-between; }
   .fm-age-radiogroup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   .fm-age-step { padding: 0 var(--space-2); }
-  .fm-main-card, .fm-main-card.is-non-imperial { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'gold' 'roster' 'cost' 'links' 'more'; grid-template-rows: auto; border-radius: 22px; }
-  .fm-roster-section { border-right: 0; padding: var(--space-5) var(--fm-gutter); gap: var(--space-3); }
+  .fm-main-card, .fm-main-card.is-non-imperial { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'gold' 'cost' 'roster' 'links' 'more'; grid-template-rows: auto; border-radius: 22px; }
+  .fm-roster-section { border-right: 0; border-top: 1px solid var(--color-line); padding: var(--space-5) var(--fm-gutter); gap: var(--space-3); }
   .fm-cost-section { padding: var(--space-5) var(--fm-gutter); border-top: 1px solid var(--color-line); gap: var(--space-3); }
+  .fm-main-card.is-non-imperial .fm-cost-section { border-top: 0; }
   .fm-roster-row { min-height: 72px; padding: var(--space-3) 0; gap: var(--space-3); }
   .fm-roster-row .uico.big { width: 48px; height: 48px; }
   .fm-roster-unit-link { font-size: 16px; }

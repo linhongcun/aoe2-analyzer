@@ -139,6 +139,115 @@ export function FormationDetailsDrawer({
 
       <section id={bodyId} className="fm-details-body" hidden={!detailsOpen} data-testid="fm-details-body" aria-label="配兵依据与费用明细">
         <div className="fm-details-col ds-stack-lg ds-min-0">
+          {breakdownRows.length > 0 && (() => {
+            const unspentNote =
+              evaluation.unspentPopMilli === 0
+                ? null
+                : evaluation.allocation.ok && evaluation.allocation.rows.every((r) => r.hitCap || r.lockedByTrainLimit)
+                  ? '已达上限'
+                  : '不足一整步';
+            const totalStatusText =
+              evaluation.pricingStatus === 'unlock-required'
+                ? '待确认解锁'
+                : evaluation.pricingStatus === 'estimate'
+                  ? '估算，暂不显示精确总额'
+                  : evaluation.pricingStatus === 'unavailable'
+                    ? '暂不可核费'
+                    : null;
+            return (
+              <div className="fm-details-block" data-testid="fm-unit-price-breakdown">
+                <h3>单价与配比</h3>
+                <div className="fm-breakdown-list ds-stack-md">
+                  {breakdownRows.map((row) => (
+                    <div key={row.unitId} className="fm-breakdown-item ds-stack-sm" data-testid={`fm-breakdown-row-${row.unitId}`}>
+                      <div className="fm-breakdown-head">
+                        <strong className="fm-breakdown-name">
+                          {row.unitZh} · <span className="num nw">{row.qty} 只</span> · <span className="num nw">{row.popUsed} 人口</span> · <span className="num nw">{formatShareTenths(row.popShareTenths)}</span>
+                        </strong>
+                        <span className="fm-breakdown-unit-cost">
+                          {row.unitBatchCost
+                            ? <><span className={row.trainCount > 1 ? 'num nw' : 'nw'}>{row.trainCount > 1 ? `每批 ${row.trainCount} 只` : '每只'}</span> <CompactCost cost={row.unitBatchCost} emptyText="0" /></>
+                            : <span className="nw">{evaluation.pricingStatus === 'unlock-required' ? '待确认解锁' : '估算'}</span>}
+                        </span>
+                      </div>
+                      <p className="fm-breakdown-formula ds-muted-xs">
+                        <span className="num nw">{row.qty} 只</span> × <span className="num nw">{row.popPerUnit} 人口</span> = <span className="num nw">{row.popUsed} 人口</span>
+                      </p>
+                      {(row.subtotal || row.trainCount > 1) && (
+                        <div className="fm-batch-subbox" data-testid={`fm-batch-subbox-${row.unitId}`}>
+                          {row.trainCount > 1 ? (
+                            <p>实付 <span className="num nw">{row.billedBatches} 批</span>，产出 <span className="num nw">{row.deliveredQty} 只</span>，留余 <span className="num nw">{row.surplusQty} 只</span>。</p>
+                          ) : (
+                            <p>实付 <span className="num nw">{row.billedBatches} 批</span>（每批 <span className="num nw">1 只</span>）。</p>
+                          )}
+                          {row.subtotal && <p>小计：<CompactCost cost={row.subtotal} emptyText="0" /></p>}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="fm-summary-box fm-breakdown-summary ds-stack-sm" data-testid="fm-breakdown-summary">
+                  <div className="fm-summary-row">
+                    <span>人口汇总</span>
+                    <span>
+                      预算 <span className="num nw">{evaluation.total} 人口</span> · 实占 <span className="num nw">{evaluation.totalPopUsed} 人口</span> ·{' '}
+                      {evaluation.unspentPopMilli === 0
+                        ? <>未用 <span className="num nw">0 人口</span></>
+                        : <>未用 <span className="num nw">{evaluation.unspentPop} 人口</span>（{unspentNote}）</>}
+                    </span>
+                  </div>
+                  <div className="fm-summary-row">
+                    <span>数量汇总</span>
+                    <span>
+                      实编 <span className="num nw">{evaluation.totalQty} 只</span> · 交付 <span className="num nw">{evaluation.totalDeliveredQty} 只</span>
+                      {(evaluation.totalSurplusQty > 0 || breakdownRows.some((r) => r.trainCount > 1)) && (
+                        <> · 留余 <span className="num nw">{evaluation.totalSurplusQty} 只</span></>
+                      )}
+                    </span>
+                  </div>
+                  <div className="fm-summary-row">
+                    <span>训练总费</span>
+                    <span data-testid="fm-breakdown-total-cost">
+                      {evaluation.pricingStatus === 'exact' && evaluation.totals
+                        ? <CompactCost cost={evaluation.totals} emptyText="0" />
+                        : <span className="nw">{totalStatusText ?? '暂不可核费'}</span>}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {otherGoldSlots.length > 0 && (
+            <div className="fm-details-block" data-testid="fm-gold-delta-list">
+              <h3>其他档位用金差额</h3>
+              <div className="fm-delta-rows ds-stack-sm">
+                {otherGoldSlots.map((slot) => (
+                  <div key={slot.tierId} className="fm-delta-row" data-testid={`fm-gold-delta-${slot.tierId}`}>
+                    <span>{slot.label}</span>
+                    <span className="fm-delta-val num nw">
+                      {slot.fallbackTotal !== null ? '人口不足，暂不比较'
+                        : slot.goldDelta === null ? '无法精确比较'
+                        : slot.goldDelta === 0 ? '用金相同'
+                        : `${slot.goldDelta > 0 ? '多用 ' : '少用 '}${fmtVal(Math.abs(slot.goldDelta))} 金`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="fm-details-footnote ds-muted-xs">按相同人口预算，与各档默认搭配比较。</p>
+            </div>
+          )}
+
+          <div className="fm-details-block" data-testid="formation-basis-note">
+            <h3>费用口径</h3>
+            <p>
+              按{AGE_FULL[route.age]}的兵种职责分配军队人口。训练费不含研究、建筑与住房。<span className="num nw">DE {DATA_PATCH.build}</span>
+              {appliedTechSummary.length > 0 ? ` · 已计：${appliedTechSummary.join('、')}` : ''}
+            </p>
+          </div>
+        </div>
+
+        <div className="fm-details-col ds-stack-lg ds-min-0">
           <div className="fm-details-block">
             <h3>选用时机与转线</h3>
             {route.title !== displayTitle && <p className="fm-details-route-fullname">{route.title}</p>}
@@ -225,67 +334,6 @@ export function FormationDetailsDrawer({
               <p className="fm-details-footnote ds-muted-xs">仅作阵容配套展示，不进入费用、生产与人口模型。</p>
             </div>
           )}
-        </div>
-
-        <div className="fm-details-col ds-stack-lg ds-min-0">
-          {breakdownRows.length > 0 && (
-            <div className="fm-details-block" data-testid="fm-unit-price-breakdown">
-              <h3>单价与配比</h3>
-              <div className="fm-breakdown-list ds-stack-md">
-                {breakdownRows.map((row) => (
-                  <div key={row.unitId} className="fm-breakdown-item ds-stack-sm" data-testid={`fm-breakdown-row-${row.unitId}`}>
-                    <div className="fm-breakdown-head">
-                      <strong className="fm-breakdown-name">
-                        {row.unitZh} · <span className="num nw">{row.qty} 只</span> · <span className="num nw">{row.popUsed} 人口</span> · <span className="num nw">{formatShareTenths(row.popShareTenths)}</span>
-                      </strong>
-                      <span className="fm-breakdown-unit-cost">
-                        {row.unitBatchCost
-                          ? <><span className={row.trainCount > 1 ? 'num nw' : 'nw'}>{row.trainCount > 1 ? `每批 ${row.trainCount} 只` : '每只'}</span> <CompactCost cost={row.unitBatchCost} emptyText="0" /></>
-                          : <span className="nw">{evaluation.pricingStatus === 'unlock-required' ? '待确认解锁' : '估算'}</span>}
-                      </span>
-                    </div>
-                    <p className="fm-breakdown-formula ds-muted-xs">
-                      <span className="num nw">{row.qty} 只</span> × <span className="num nw">{row.popPerUnit} 人口</span> = <span className="num nw">{row.popUsed} 人口</span>
-                    </p>
-                    {row.trainCount > 1 && (
-                      <div className="fm-batch-subbox" data-testid={`fm-batch-subbox-${row.unitId}`}>
-                        <p>实付 <span className="num nw">{row.billedBatches} 批</span>，产出 <span className="num nw">{row.deliveredQty} 只</span>，留余 <span className="num nw">{row.surplusQty} 只</span>。</p>
-                        {row.subtotal && <p><CompactCost cost={row.subtotal} emptyText="0" /></p>}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {otherGoldSlots.length > 0 && (
-            <div className="fm-details-block" data-testid="fm-gold-delta-list">
-              <h3>其他档位用金差额</h3>
-              <div className="fm-delta-rows ds-stack-sm">
-                {otherGoldSlots.map((slot) => (
-                  <div key={slot.tierId} className="fm-delta-row" data-testid={`fm-gold-delta-${slot.tierId}`}>
-                    <span>{slot.label}</span>
-                    <span className="fm-delta-val num nw">
-                      {slot.fallbackTotal !== null ? '人口不足，暂不比较'
-                        : slot.goldDelta === null ? '无法精确比较'
-                        : slot.goldDelta === 0 ? '用金相同'
-                        : `${slot.goldDelta > 0 ? '多用 ' : '少用 '}${fmtVal(Math.abs(slot.goldDelta))} 金`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <p className="fm-details-footnote ds-muted-xs">按相同人口预算，与各档默认搭配比较。</p>
-            </div>
-          )}
-
-          <div className="fm-details-block" data-testid="formation-basis-note">
-            <h3>费用口径</h3>
-            <p>
-              按{AGE_FULL[route.age]}的兵种职责分配军队人口。训练费不含研究、建筑与住房。<span className="num nw">DE {DATA_PATCH.build}</span>
-              {appliedTechSummary.length > 0 ? ` · 已计：${appliedTechSummary.join('、')}` : ''}
-            </p>
-          </div>
         </div>
 
         <div className="fm-details-links ds-row-wrap">

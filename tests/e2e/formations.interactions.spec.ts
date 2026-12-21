@@ -176,8 +176,11 @@ test('越界校验、坏链/损坏队列隔离、生产弹层与单侧 PK/总价
 
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&n=0', { ready: '[data-testid="fm-invalid-batch-banner"]' });
   await expect(copyBtn).toBeDisabled();
+  for (const preset of [30, 70, 100]) await expect(page.getByTestId(`fm-pop-preset-${preset}`)).toBeDisabled();
   await page.getByTestId('fm-reset-batch-link').click();
   await expect(page.getByTestId('fm-invalid-batch-banner')).toHaveCount(0);
+  await expect(totalInput).toBeFocused();
+  for (const preset of [30, 70, 100]) await expect(page.getByTestId(`fm-pop-preset-${preset}`)).toBeEnabled();
 
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&queue=531:82:0,546:101:0', { ready: '[data-testid="fm-queue-error"]' });
   await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /mode=train-total/);
@@ -369,12 +372,12 @@ test('低兵量直达无空节、键盘一步恢复回焦、复合解锁双顺�
   await expect(page.getByTestId('fm-gold-delta-high')).toContainText('人口不足，暂不比较');
   await expect(page.getByTestId('formation-basis-note')).toBeVisible();
 
+  for (const preset of [30, 70, 100]) await expect(page.getByTestId(`fm-pop-preset-${preset}`)).toBeDisabled();
   await totalInput.focus();
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('fm-total-plus')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByTestId('fm-pop-preset-30')).toBeFocused();
-  await page.getByTestId('fm-fix-total').focus();
+  await expect(page.getByTestId('fm-fix-total')).toBeFocused();
   await page.keyboard.press('Enter');
 
   await expect(page).toHaveURL(/route=franks-paladin-skirmisher&n=2/);

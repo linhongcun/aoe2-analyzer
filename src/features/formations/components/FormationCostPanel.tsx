@@ -22,6 +22,20 @@ function formatCostText(cost: Partial<Record<'Food' | 'Wood' | 'Gold' | 'Stone',
     .join('、');
 }
 
+const NUM_UNIT_RE = /(\d+(?:\.\d+)?\s*(?:人口|名|实体|只|架|批))/g;
+
+function renderNoticeWithNowrap(text: string) {
+  return text.split(NUM_UNIT_RE).map((part, i) =>
+    i % 2 === 1 ? <span key={`${i}-${part}`} className="num nw">{part}</span> : part,
+  );
+}
+
+interface ResetFocusRequest {
+  readonly token: number;
+  readonly scope: string;
+  readonly total: number;
+}
+
 interface FormationCostPanelProps {
   readonly evaluation: FormationBatchEvaluation;
   readonly actions: BatchFormationActionsDescription;
@@ -29,6 +43,9 @@ interface FormationCostPanelProps {
   readonly totalDraftError: LocalDraftError | null;
   readonly minTotalLiftNotice: string | null;
   readonly disabled: boolean;
+  readonly presetsDisabled?: boolean;
+  readonly resetFocusRequest?: ResetFocusRequest | null;
+  readonly onConsumeResetFocus?: () => void;
   readonly onTotalInputChange: (raw: string) => void;
   readonly onStepTotal: (delta: number) => void;
   readonly onRestoreValidTotal: () => void;
@@ -44,6 +61,9 @@ export function FormationCostPanel({
   totalDraftError,
   minTotalLiftNotice,
   disabled,
+  presetsDisabled = false,
+  resetFocusRequest = null,
+  onConsumeResetFocus,
   onTotalInputChange,
   onStepTotal,
   onRestoreValidTotal,
@@ -69,6 +89,20 @@ export function FormationCostPanel({
     pendingFocusRef.current = null;
     inputRef.current?.focus({ preventScroll: true });
   }, [disabled, errMessage, evaluation.linkError, evaluation.total, focusScope]);
+
+  useEffect(() => {
+    if (!resetFocusRequest) return;
+    const curScope = `${evaluation.civ}|${evaluation.age}`;
+    if (resetFocusRequest.scope !== curScope) {
+      onConsumeResetFocus?.();
+      return;
+    }
+    if (disabled || errMessage || evaluation.linkError || evaluation.total !== resetFocusRequest.total) return;
+    onConsumeResetFocus?.();
+    inputRef.current?.focus({ preventScroll: true });
+  }, [disabled, errMessage, evaluation.age, evaluation.civ, evaluation.linkError, evaluation.total, onConsumeResetFocus, resetFocusRequest]);
+
+  const effectivePresetsDisabled = Boolean(disabled || presetsDisabled || evaluation.linkError || evaluation.inPlaceError);
 
   const freeGoldHintByTech = new Map(evaluation.freeGoldTechHints.map((h) => [h.techId, h.text]));
   const switches = [
@@ -174,8 +208,8 @@ export function FormationCostPanel({
             className="fm-pop-preset"
             data-testid={`fm-pop-preset-${preset}`}
             aria-pressed={evaluation.total === preset}
-            disabled={disabled}
-            onClick={() => onResetTotalTo(preset)}
+            disabled={effectivePresetsDisabled}
+            onClick={() => { if (!effectivePresetsDisabled) onResetTotalTo(preset); }}
           >
             <span className="num nw">{preset} 人口</span>
             {preset === FORMATION_AGE_DEFAULT_POP[evaluation.age] && <span className="fm-pop-preset-default">默认</span>}
@@ -210,11 +244,20 @@ export function FormationCostPanel({
         <div className="fm-tech-switches ds-stack-sm" data-testid="fm-tech-switches">
           {switches.map((sw) => (
             <div className="fm-tech-switch-item ds-stack-xs" key={sw.key}>
-              <button type="button" role="switch" aria-checked={sw.checked} className="fm-tech-switch" data-testid={sw.testId} disabled={sw.disabled} onClick={sw.onClick}>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={sw.checked}
+                aria-describedby={sw.hint && sw.hintTestId ? sw.hintTestId : undefined}
+                className="fm-tech-switch"
+                data-testid={sw.testId}
+                disabled={sw.disabled}
+                onClick={sw.onClick}
+              >
                 <span className="fm-tech-switch-label">{sw.label}</span>
                 <span className={`fm-switch-track${sw.checked ? ' is-on' : ''}`} aria-hidden="true"><span className="fm-switch-thumb" /></span>
               </button>
-              {sw.hint && <p className="fm-tech-hint ds-muted-xs" data-testid={sw.hintTestId}>{sw.hint}</p>}
+              {sw.hint && <p id={sw.hintTestId} className="fm-tech-hint ds-muted-xs" data-testid={sw.hintTestId}>{renderNoticeWithNowrap(sw.hint)}</p>}
             </div>
           ))}
         </div>
@@ -254,21 +297,31 @@ export function FormationCostPanel({
         </div>
       )}
 
-      {evaluation.rows && evaluation.rows.length > 0 && (
-        <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-population-summary">
-          目标 <span className="num nw">{evaluation.total} 人口</span>，实占 <span className="num nw">{evaluation.totalPopUsed} 人口</span>，实编{' '}
-          <span className="num nw">{evaluation.totalQty} 只</span>
-          {evaluation.unspentPopMilli > 0 && <>，未用 <span className="num nw">{evaluation.unspentPop} 人口</span></>}。
-        </p>
-      )}
+      {evaluation.rows && evaluation.rows.length > 0 && (() => {
+        const unspentNote =
+          evaluation.unspentPopMilli === 0
+            ? null
+            : evaluation.allocation.ok && evaluation.allocation.rows.every((r) => r.hitCap || r.lockedByTrainLimit)
+              ? '已达上限'
+              : '不足一整步';
+        return (
+          <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-population-summary">
+            目标 <span className="num nw">{evaluation.total} 人口</span>，实占 <span className="num nw">{evaluation.totalPopUsed} 人口</span>，实编{' '}
+            <span className="num nw">{evaluation.totalQty} 只</span>
+            {evaluation.unspentPopMilli === 0
+              ? <>，未用 <span className="num nw">0 人口</span></>
+              : <>，未用 <span className="num nw">{evaluation.unspentPop} 人口</span>（{unspentNote}）</>}。
+          </p>
+        );
+      })()}
       {evaluation.rows?.some((row) => row.trainCount > 1) && (
         <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-surplus-note">
           整批交付 <span className="num nw">{evaluation.totalDeliveredQty} 只</span>，留余 <span className="num nw">{evaluation.totalSurplusQty} 只</span>；留余不进入单位 PK。
         </p>
       )}
-      {actions.trebuchetNote && <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-trebuchet-note">{actions.trebuchetNote}</p>}
-      {actions.fastFallbackNotice && <p className="fm-info-box ds-inset ds-text2-xs" id="fm-fast-fallback-note" data-testid="fm-fast-fallback-note">{actions.fastFallbackNotice}</p>}
-      {actions.duelOverCapNotice && <p className="fm-price-notice is-warn" id="fm-duel-cap-note" role="alert" data-testid="fm-duel-cap-note">{actions.duelOverCapNotice}</p>}
+      {actions.trebuchetNote && <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-trebuchet-note">{renderNoticeWithNowrap(actions.trebuchetNote)}</p>}
+      {actions.fastFallbackNotice && <p className="fm-info-box ds-inset ds-text2-xs" id="fm-fast-fallback-note" data-testid="fm-fast-fallback-note">{renderNoticeWithNowrap(actions.fastFallbackNotice)}</p>}
+      {actions.duelOverCapNotice && <p className="fm-price-notice is-warn" id="fm-duel-cap-note" role="alert" data-testid="fm-duel-cap-note">{renderNoticeWithNowrap(actions.duelOverCapNotice)}</p>}
       {actions.partialNotes.length > 0 && (
         <div className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-partial-notes">
           {actions.partialNotes.map((n) => <p key={n}>{n}</p>)}
