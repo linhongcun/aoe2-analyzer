@@ -483,6 +483,8 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await page.getByTestId('fm-steady-count-569').fill('');
   await expectDownstreamDisabled(true);
   await page.getByTestId('fm-steady-count-569').fill('0');
+  await expect.poll(() => hashParams(page).get('queue')).toBe('569:101:0,6:87:3');
+  await expect(page.getByTestId('fm-steady-rate-569')).toContainText('暂停产出');
   await page.getByTestId('fm-steady-count-6').fill('0');
   await expect(page.getByTestId('fm-steady-draft-error')).toContainText('大于 0 座');
   await expectDownstreamDisabled(true);
