@@ -99,7 +99,7 @@
       "enum": ["high", "balanced", "low"]
     },
     "batchRole": {
-      "enum": ["field", "field-heavy", "siege-field", "siege-burst", "siege-anchor-ranged", "siege-anchor-push"]
+      "enum": ["field", "field-heavy", "siege-field", "siege-burst", "siege-anchor-ranged", "siege-anchor-push", "aura-support", "siege-shield"]
     },
     "goldTierGap": {
       "type": "object",

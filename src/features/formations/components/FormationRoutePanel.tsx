@@ -112,6 +112,7 @@ export function FormationRoutePanel({
             civ={civ}
             view={visibleBundle.view}
             batch={visibleBundle.batch}
+            catalog={catalog}
             actions={actions}
             detailsOpen={detailsOpen}
             toolsDisabled={toolsDisabled}

@@ -1,6 +1,6 @@
 /** 阵容推荐同兵量与生产队列的 URL 编解码模块（零循环依赖、零 CORE 依赖）。 */
 import {
-  FORMATION_BATCH_DEFAULT_TOTAL, FORMATION_BATCH_MAX_TOTAL,
+  FORMATION_BATCH_MAX_TOTAL,
   FORMATION_PRODUCTION_BUILDING_MAX, FORMATION_PRODUCTION_ROW_LIMIT,
 } from './formationBatchAlloc';
 
@@ -12,7 +12,7 @@ const POSITIVE_INT_LIST_RE = /^[1-9]\d*(?:\.[1-9]\d*)*$/;
 
 export interface FormationQueueRowSpec { readonly unit: number; readonly building: number; readonly count: number; }
 export interface FormationBatchQueryValues {
-  readonly total: number; readonly hasExplicitTotal: boolean; readonly unlockTechIds?: readonly number[]; readonly costTechIds?: readonly number[];
+  readonly total?: number; readonly hasExplicitTotal: boolean; readonly unlockTechIds?: readonly number[]; readonly costTechIds?: readonly number[];
 }
 export type FormationBatchQuery = { readonly kind: 'valid'; readonly values: FormationBatchQueryValues } | { readonly kind: 'invalid'; readonly reason: string };
 export type FormationQueueQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly rows: readonly FormationQueueRowSpec[] } | { readonly kind: 'invalid'; readonly reason: string };
@@ -33,10 +33,10 @@ function parseDotIds(raw: string): number[] | null {
 export function parseBatchParams(params: URLSearchParams): FormationBatchQuery {
   for (const key of BATCH_CORE_KEYS) if (params.getAll(key).length > 1) return { kind: 'invalid', reason: `链接参数 ${key} 重复。` };
 
-  let total = FORMATION_BATCH_DEFAULT_TOTAL, hasExplicitTotal = false;
+  let total: number | undefined, hasExplicitTotal = false;
   if (params.has('n')) {
     const parsed = parseStrictInt(params.get('n')!, POSITIVE_INT_RE, 1, FORMATION_BATCH_MAX_TOTAL);
-    if (parsed === null) return { kind: 'invalid', reason: '链接中的总兵量格式或范围无效。' };
+    if (parsed === null) return { kind: 'invalid', reason: '链接中的人口预算格式或范围无效。' };
     total = parsed; hasExplicitTotal = true;
   }
   let unlockTechIds: number[] | undefined;
@@ -51,7 +51,7 @@ export function parseBatchParams(params: URLSearchParams): FormationBatchQuery {
     if (!ids) return { kind: 'invalid', reason: '链接中的费用科技参数格式无效。' };
     costTechIds = ids;
   }
-  return { kind: 'valid', values: { total, hasExplicitTotal, ...(unlockTechIds ? { unlockTechIds } : {}), ...(costTechIds ? { costTechIds } : {}) } };
+  return { kind: 'valid', values: { ...(total !== undefined ? { total } : {}), hasExplicitTotal, ...(unlockTechIds ? { unlockTechIds } : {}), ...(costTechIds ? { costTechIds } : {}) } };
 }
 
 export function parseQueueParam(params: URLSearchParams): FormationQueueQuery {

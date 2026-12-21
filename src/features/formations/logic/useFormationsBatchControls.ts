@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
-import { FORMATION_BATCH_DEFAULT_TOTAL, FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
+import { FORMATION_AGE_DEFAULT_POP, FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
 import { buildFormationsSearch, buildProductionTargetHref, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
 import { batchToSearchParams, queueToSearchParams } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
@@ -34,6 +34,7 @@ const currentBatchParams = (
 ) =>
   batchToSearchParams({
     total: overrides.total ?? ev.total,
+    age: ev.age,
     unlockTechIds: overrides.unlockTechIds ?? ev.activePaidUnlockIds,
     costTechIds: overrides.costTechIds ?? ev.activeCostTechIds,
   });
@@ -62,7 +63,7 @@ export function useFormationsBatchControls({
   const [liftNoticeState, setLiftNoticeState] = useState<{ search: string; text: string } | null>(null);
 
   const evaluation = displayedBundle?.batch.evaluation ?? null;
-  const totalDraft = totalDraftState && totalDraftState.search === search ? totalDraftState.value : String(evaluation?.total ?? FORMATION_BATCH_DEFAULT_TOTAL);
+  const totalDraft = totalDraftState && totalDraftState.search === search ? totalDraftState.value : String(evaluation?.total ?? FORMATION_AGE_DEFAULT_POP[4]);
   const minTotalLiftNotice = liftNoticeState && liftNoticeState.search === search ? liftNoticeState.text : null;
 
   const hasValidTotal = Boolean(
@@ -80,21 +81,24 @@ export function useFormationsBatchControls({
     if (!Number.isSafeInteger(parsed) || parsed < evaluation.minTotal || parsed > FORMATION_BATCH_MAX_TOTAL) {
       totalDraftError = hasValidTotal
         ? {
-            message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数。仍按 ${evaluation.total} 名计算。`,
+            message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数人口。仍按 ${evaluation.total} 人口计算。`,
             restoreTotal: evaluation.total,
             requiresCommit: false,
           }
         : {
-            message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数。`,
+            message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数人口。`,
             restoreTotal: evaluation.inPlaceError?.suggestedTotal ?? evaluation.minTotal,
             requiresCommit: true,
           };
     }
   }
 
-  const recordMinTotalLift = useCallback((nextSearch: string, minTotal: number, nextN: number) => {
-    setLiftNoticeState({ search: nextSearch, text: `新搭配至少需要 ${minTotal} 名，已按 ${nextN} 名显示。` });
+  const recordBudgetNotice = useCallback((nextSearch: string, text: string) => {
+    setLiftNoticeState({ search: nextSearch, text });
   }, []);
+  const recordMinTotalLift = useCallback((nextSearch: string, minTotal: number, nextN: number) => {
+    recordBudgetNotice(nextSearch, `新搭配至少需要 ${minTotal} 人口，已按 ${nextN} 人口显示。`);
+  }, [recordBudgetNotice]);
   const clearMinTotalLift = useCallback(() => setLiftNoticeState(null), []);
   const clearTotalDraft = useCallback(() => setTotalDraftState(null), []);
 
@@ -174,10 +178,10 @@ export function useFormationsBatchControls({
     setTotalDraftState(null);
     setLiftNoticeState(null);
     const nextParams = { ...buildUpstreamParams() };
-    announceBatchText(buildFormationsSearch(nextParams), '已重设为 30 名。');
+    announceBatchText(buildFormationsSearch(nextParams), `已重设为 ${FORMATION_AGE_DEFAULT_POP[evaluation?.age ?? 4]} 人口。`);
     onAnnounce();
     navigateRouteParams(nextParams);
-  }, [announceBatchText, buildUpstreamParams, navigateRouteParams, onAnnounce]);
+  }, [announceBatchText, buildUpstreamParams, evaluation?.age, navigateRouteParams, onAnnounce]);
 
   const handleConfirmProduction = useCallback(
     (rows: readonly FormationQueueRowSpec[]) => {
@@ -203,6 +207,7 @@ export function useFormationsBatchControls({
     hasLocalDraftError: Boolean(totalDraftError),
     minTotalLiftNotice,
     recordMinTotalLift,
+    recordBudgetNotice,
     clearMinTotalLift,
     clearTotalDraft,
     handleTotalInputChange,

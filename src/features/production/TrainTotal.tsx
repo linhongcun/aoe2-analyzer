@@ -290,9 +290,9 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
         <div className="train-total-results">
           <TrainTotalResult config={config} decodedWarnings={decoded.warnings} result={result} summary={summary} excluded={excluded} write={write} />
           <section className="train-total-techs" aria-labelledby="train-total-techs-title">
-            <h2 id="train-total-techs-title">影响训练单价的科技</h2>
+            <h2 id="train-total-techs-title">影响训练单价与人口的科技</h2>
             <p className="note">
-              科技全方案共享。是否改价按每个单位单独判断；已选不等于每一行都计入，也不等于效果已全部完整计入。切文明或时代后，失效的已选科技会保留并标明原因，停止计入，需手动移除。
+              科技全方案共享。是否改价按每个单位单独判断；已选不等于每一行都计入，也不等于效果已全部完整计入。人口科技只改变人口占用，不改变训练单价。切文明或时代后，失效的已选科技会保留并标明原因，停止计入，需手动移除。
             </p>
             {costs.length === 0 && <p className="note">当前文明和时代没有可选手动费用科技。</p>}
             {costs.map((tech) => <TechCheck key={tech.id} choice={tech} onToggle={() => toggleTech(tech.id)} />)}

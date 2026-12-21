@@ -1,67 +1,122 @@
 /**
- * 阵容推荐同兵量整数分配、职责固定配比、受限让位池、千分比占比与生产队列草稿校验。
- * 严格零外部依赖，可供 UI 与动态分包层共同安全静态导入，不引入 CORE。
+ * 阵容推荐军队人口分配、职责上限、毫人口精确算术与生产队列常量。
+ * 严格零重外部依赖，可供 UI 与动态分包层共同安全静态导入，不引入 CORE。
  */
+import {
+  cappedTargetMilliFrac,
+  ceilDivBig,
+  POP_SCALE,
+  reduceRoundedRows,
+  roundDivBig,
+  scaledIdealWeight,
+  waterFillSteps,
+  type ParsedPopRow,
+} from './formationBatchWaterFill';
 
-export const FORMATION_BATCH_DEFAULT_TOTAL = 30;
+export const FORMATION_AGE_DEFAULT_POP = { 2: 10, 3: 24, 4: 70 } as const;
+export const FORMATION_AGE_POP_PRESETS = {
+  2: [6, 10, 16] as const,
+  3: [16, 24, 40] as const,
+  4: [30, 70, 100] as const,
+} as const;
 export const FORMATION_BATCH_MAX_TOTAL = 200;
 export const FORMATION_DUEL_SIM2D_ENTITY_CAP = 120;
 export const FORMATION_PRODUCTION_ROW_LIMIT = 12;
 export const FORMATION_PRODUCTION_BUILDING_MAX = 100;
 
 export type ImperialGoldTierId = 'high' | 'balanced' | 'low';
-export type FormationBatchRole = 'field' | 'field-heavy' | 'siege-field' | 'siege-burst' | 'siege-anchor-ranged' | 'siege-anchor-push';
+export type FormationAge = 2 | 3 | 4;
+export type FormationBatchRole =
+  'field' | 'field-heavy' | 'siege-field' | 'siege-burst' | 'siege-anchor-ranged' | 'siege-anchor-push' | 'aura-support' | 'siege-shield';
 
-export interface FormationBatchRowConstraint {
+export interface FormationPopRowConstraint {
   readonly unitId: number;
-  /** 最低必留人数，正整数，默认 1（若上游规则更严则取其值）。 */
-  readonly minQty: number;
-  /** 仅当该行具备上游独立小队依据且被玩家锁定时有值，须满足 lockedQty >= minQty。 */
-  readonly lockedQty?: number;
-  /** 上游限定可让位行（缺省表示所有其余未锁定可调行均可让位；设置时必须为非空可调行子集）。 */
-  readonly allowedDonorIds?: readonly number[];
+  /** 最低必留只数，正整数，默认 1（向上对齐到 trainCount 整步；若大于角色上限或 trainLimit 将报 invalid-rows）。 */
+  readonly minQty?: number;
+  /** 单只有效人口空间（来自 resolveEffectiveUnitPopSpace，正有限数，精度至 0.001，默认 1）。 */
+  readonly popPerUnit?: number;
+  /** 每批训练只数（来自 unitTrainCount，正整数，默认 1；成对单位为 2；带 trainLimit 时须为 1）。 */
+  readonly trainCount?: number;
+  /** 唯一英雄同场上限（来自 unit.trainLimit，正整数；存在时硬锁 qty === trainLimit 且永不吸收余量）。 */
+  readonly trainLimit?: number;
   readonly unitZh?: string;
-  /** 可选单行职责覆盖；缺省按 route.batchRoleOverrides，再按全局兵种职责表。 */
   readonly role?: FormationBatchRole;
 }
 
-export interface FormationAllocationSuccess {
+export interface FormationMinPopInfo {
+  readonly minPop: number;
+  readonly minPopExact: number;
+  readonly minPopExactMilli: number;
+  readonly sumMinPopMilli: number;
+  readonly siegeMinPopMilli: number;
+  readonly raisedBySiegeCap: boolean;
+  readonly siegeRowCount: number;
+  readonly hasUncappedField: boolean;
+}
+
+export interface FormationAllocatedPopRow {
+  readonly unitId: number;
+  readonly role: FormationBatchRole;
+  readonly qty: number;
+  readonly popPerUnit: number;
+  readonly popPerUnitMilli: number;
+  readonly popUsed: number;
+  readonly popUsedMilli: number;
+  /** 以 totalPopUsedMilli 为分母的千分比（0–1000 整数，全队之和恒 1000‰）。 */
+  readonly popShareTenths: number;
+  readonly trainCount: number;
+  readonly billedBatches: number;
+  readonly deliveredQty: number;
+  readonly surplusQty: number;
+  readonly minQty: number;
+  readonly maxQty: number | null;
+  readonly hitCap: boolean;
+  readonly lockedByTrainLimit: boolean;
+}
+
+export interface FormationPopAllocationSuccess {
   readonly ok: true;
-  readonly total: number;
-  readonly minTotal: number;
-  readonly maxTotal: number;
-  readonly qtys: readonly number[];
-  readonly adjustableIndices: readonly number[];
-  readonly lockedIndices: readonly number[];
+  readonly age: FormationAge;
+  readonly popBudget: number;
+  readonly popBudgetMilli: number;
+  readonly minPop: number;
+  readonly minPopExact: number;
+  readonly maxPop: number;
+  readonly totalPopUsed: number;
+  readonly totalPopUsedMilli: number;
+  readonly unspentPop: number;
+  readonly unspentPopMilli: number;
+  readonly totalQty: number;
+  readonly totalDeliveredQty: number;
+  readonly totalSurplusQty: number;
+  readonly siegeCapApplied: boolean;
+  readonly rows: readonly FormationAllocatedPopRow[];
 }
 
-export interface FormationAllocationFailure {
+export interface FormationPopAllocationFailure {
   readonly ok: false;
-  readonly code:
-    | 'invalid-rows'
-    | 'invalid-lock'
-    | 'invalid-donor-pool'
-    | 'invalid-total-format'
-    | 'below-min'
-    | 'above-max'
-    | 'all-locked-with-remainder'
-    | 'locked-exceeds-cap'
-    | 'donor-cap-exceeded';
-  readonly minTotal: number;
-  readonly maxTotal: number;
+  readonly code: 'invalid-rows' | 'invalid-budget-format' | 'below-min' | 'above-max';
+  readonly minPop: number;
+  readonly minPopExact: number;
+  readonly maxPop: number;
+  readonly raisedBySiegeCap: boolean;
+  readonly siegeRowCount: number;
   readonly message: string;
-  readonly suggestedTotal?: number;
-  readonly donorUnitIds?: readonly number[];
-  readonly donorMaxGive?: number;
+  readonly suggestedPop?: number;
 }
 
-export type FormationAllocationResult = FormationAllocationSuccess | FormationAllocationFailure;
+export type FormationPopAllocationResult = FormationPopAllocationSuccess | FormationPopAllocationFailure;
 
 const MELEE_ELEPHANT_IDS = new Set([1132, 1134, 239, 558]);
 const SIEGE_FIELD_IDS = new Set([279, 542]);
-const SIEGE_BURST_IDS = new Set([280, 588, 1904, 1907]);
+const SIEGE_BURST_IDS = new Set([280, 550, 588, 1904, 1907]);
 const SIEGE_ANCHOR_RANGED_IDS = new Set([331, 36, 1709, 1942]);
-const SIEGE_ANCHOR_PUSH_IDS = new Set([548, 1923]);
+const SIEGE_ANCHOR_PUSH_IDS = new Set([1258, 422, 548, 1923, 1744, 1746]);
+const AURA_SUPPORT_IDS = new Set([1790, 1792]);
+const SIEGE_SHIELD_IDS = new Set([1704, 1706]);
+const SIEGE_ROLES = new Set<FormationBatchRole>(['siege-anchor-ranged', 'siege-anchor-push', 'siege-burst', 'siege-field', 'siege-shield']);
+const CAPPED_ROLES = new Set<FormationBatchRole>([...SIEGE_ROLES, 'aura-support']);
+const MAIN_FIELD_ROLES = new Set<FormationBatchRole>(['field', 'field-heavy']);
 
 export const DEFAULT_BATCH_ROLE_BY_UNIT_ID: Readonly<Record<number, FormationBatchRole>> = Object.freeze({
   ...Object.fromEntries([...MELEE_ELEPHANT_IDS].map((unitId) => [unitId, 'field-heavy' as const])),
@@ -69,6 +124,8 @@ export const DEFAULT_BATCH_ROLE_BY_UNIT_ID: Readonly<Record<number, FormationBat
   ...Object.fromEntries([...SIEGE_BURST_IDS].map((unitId) => [unitId, 'siege-burst' as const])),
   ...Object.fromEntries([...SIEGE_ANCHOR_RANGED_IDS].map((unitId) => [unitId, 'siege-anchor-ranged' as const])),
   ...Object.fromEntries([...SIEGE_ANCHOR_PUSH_IDS].map((unitId) => [unitId, 'siege-anchor-push' as const])),
+  ...Object.fromEntries([...AURA_SUPPORT_IDS].map((unitId) => [unitId, 'aura-support' as const])),
+  ...Object.fromEntries([...SIEGE_SHIELD_IDS].map((unitId) => [unitId, 'siege-shield' as const])),
 });
 
 export function defaultFormationBatchRole(unitId: number): FormationBatchRole {
@@ -79,430 +136,363 @@ export function resolveFormationBatchRole(unitId: number, overrides?: Readonly<R
   return overrides?.[String(unitId)] ?? defaultFormationBatchRole(unitId);
 }
 
-function batchRole(row: FormationBatchRowConstraint, overrides?: Readonly<Record<string, FormationBatchRole>>): FormationBatchRole {
-  return row.role ?? overrides?.[String(row.unitId)] ?? defaultFormationBatchRole(row.unitId);
+function batchRole(row: FormationPopRowConstraint, overrides?: Readonly<Record<string, FormationBatchRole>>): FormationBatchRole {
+  return row.role ?? resolveFormationBatchRole(row.unitId, overrides);
 }
 
-function compareFrac(n1: bigint, d1: bigint, n2: bigint, d2: bigint): number {
-  const lhs = n1 * d2;
-  const rhs = n2 * d1;
-  return lhs < rhs ? -1 : lhs > rhs ? 1 : 0;
+const fromMilli = (milli: number): number => milli / POP_SCALE;
+
+function roleMaxQty(role: FormationBatchRole, age: FormationAge): number {
+  const imperial = age === 4;
+  switch (role) {
+    case 'siege-anchor-ranged':
+      return 5;
+    case 'siege-anchor-push':
+      return 6;
+    case 'siege-burst':
+      return imperial ? 8 : 4;
+    case 'siege-field':
+      return imperial ? 16 : 6;
+    case 'siege-shield':
+      return imperial ? 12 : 6;
+    case 'aura-support':
+      return imperial ? 8 : 4;
+    default:
+      return Infinity;
+  }
 }
 
-function compareWaterSumToBudget(
-  lamNum: bigint,
-  lamDen: bigint,
-  budgetBig: bigint,
-  weightsBig: readonly bigint[],
-  minsBig: readonly bigint[],
-  maxsBig: readonly bigint[],
-): number {
-  let sumScaled = 0n;
-  for (let i = 0; i < weightsBig.length; i += 1) {
-    const val = lamNum * weightsBig[i]!;
-    const lo = minsBig[i]! * lamDen;
-    const hi = maxsBig[i]! * lamDen;
-    if (val <= lo) sumScaled += lo;
-    else if (val >= hi) sumScaled += hi;
-    else sumScaled += val;
-  }
-  const target = budgetBig * lamDen;
-  return sumScaled < target ? -1 : sumScaled > target ? 1 : 0;
+function normalizeMilli(value: number): number | null {
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const scaled = value * POP_SCALE;
+  const rounded = Math.round(scaled);
+  return rounded > 0 && Math.abs(scaled - rounded) <= 1e-6 ? rounded : null;
 }
 
-/** 精确有理数分段线性水漫 + 双界 Hamilton 最大余数法；输入权重须为严格正整数。 */
-export function hamiltonBoundedExact(budget: number, weights: readonly number[], mins: readonly number[], maxs: readonly number[]): number[] {
-  const m = weights.length;
-  const minSum = mins.reduce((sum, value) => sum + value, 0);
-  const maxSum = maxs.reduce((sum, value) => sum + value, 0);
-  if (budget <= minSum) return [...mins];
-  if (budget >= maxSum) return [...maxs];
+function parsePopRows(
+  age: FormationAge,
+  rawRows: readonly FormationPopRowConstraint[],
+  roleOverrides?: Readonly<Record<string, FormationBatchRole>>,
+): { readonly ok: true; readonly rows: ParsedPopRow[] } | { readonly ok: false; readonly message: string } {
+  if (!rawRows.length) return { ok: false, message: '当前没有可分配的兵种。' };
+  const seen = new Set<number>();
+  const rows: ParsedPopRow[] = [];
+  for (let idx = 0; idx < rawRows.length; idx += 1) {
+    const row = rawRows[idx]!;
+    const label = row.unitZh ?? `单位 ${row.unitId}`;
+    if (!Number.isSafeInteger(row.unitId) || row.unitId <= 0) return { ok: false, message: '兵种配置无效，请重新选组。' };
+    if (seen.has(row.unitId)) return { ok: false, message: `${label}重复了，请重新选组。` };
+    seen.add(row.unitId);
 
-  const budgetBig = BigInt(budget);
-  const weightsBig = weights.map((value) => BigInt(value));
-  const minsBig = mins.map((value) => BigInt(value));
-  const maxsBig = maxs.map((value) => BigInt(value));
+    const popPerUnitMilli = normalizeMilli(row.popPerUnit ?? 1);
+    if (popPerUnitMilli === null) return { ok: false, message: `${label}的人口空间配置无效。` };
+    const trainCount = row.trainCount ?? 1;
+    if (!Number.isSafeInteger(trainCount) || trainCount < 1) return { ok: false, message: `${label}的整批训练数配置无效。` };
+    const inputMinQty = row.minQty ?? 1;
+    if (!Number.isSafeInteger(inputMinQty) || inputMinQty < 1) return { ok: false, message: `${label}的最低只数配置无效。` };
 
-  const rawPts: { num: bigint; den: bigint }[] = [];
-  for (let i = 0; i < m; i += 1) {
-    rawPts.push({ num: minsBig[i]!, den: weightsBig[i]! });
-    rawPts.push({ num: maxsBig[i]!, den: weightsBig[i]! });
+    const isHero = row.trainLimit !== undefined;
+    if (isHero && (!Number.isSafeInteger(row.trainLimit) || row.trainLimit! < 1 || trainCount !== 1 || inputMinQty > row.trainLimit!)) {
+      return { ok: false, message: `${label}的唯一英雄上限配置无效。` };
+    }
+    const stepQty = isHero ? 1 : trainCount;
+    const stepPopMilli = stepQty * popPerUnitMilli;
+    const minSteps = isHero ? row.trainLimit! : Math.max(1, Math.ceil(inputMinQty / stepQty));
+    const role = batchRole(row, roleOverrides);
+    const roleCap = isHero ? row.trainLimit! : roleMaxQty(role, age);
+    const maxSteps = Number.isFinite(roleCap) ? Math.floor(roleCap / stepQty) : Infinity;
+    if (minSteps > maxSteps) return { ok: false, message: `${label}的最低只数超过该职责上限。` };
+    rows.push({
+      idx,
+      unitId: row.unitId,
+      role,
+      isHero,
+      ...(row.trainLimit !== undefined ? { trainLimit: row.trainLimit } : {}),
+      trainCount,
+      stepQty,
+      popPerUnitMilli,
+      stepPopMilli,
+      minSteps,
+      maxSteps,
+      minPopMilli: minSteps * stepPopMilli,
+      maxPopMilli: Number.isFinite(maxSteps) ? maxSteps * stepPopMilli : Infinity,
+      inputMinQty,
+      ...(row.unitZh !== undefined ? { unitZh: row.unitZh } : {}),
+    });
   }
-  rawPts.sort((a, b) => compareFrac(a.num, a.den, b.num, b.den));
-  const pts = [rawPts[0]!];
-  for (let i = 1; i < rawPts.length; i += 1) {
-    const prev = pts[pts.length - 1]!;
-    if (compareFrac(prev.num, prev.den, rawPts[i]!.num, rawPts[i]!.den) !== 0) pts.push(rawPts[i]!);
-  }
+  return { ok: true, rows };
+}
 
-  let lo = 0;
-  let hi = pts.length - 1;
-  while (lo + 1 < hi) {
-    const mid = (lo + hi) >> 1;
-    const cmp = compareWaterSumToBudget(pts[mid]!.num, pts[mid]!.den, budgetBig, weightsBig, minsBig, maxsBig);
-    if (cmp <= 0) lo = mid;
-    else hi = mid;
-  }
+interface MinPopComputation {
+  readonly sumMinMilli: bigint;
+  readonly siegeMinMilli: bigint;
+  readonly minExactMilli: bigint;
+  readonly minPopInt: number;
+  readonly raisedBySiegeCap: boolean;
+  readonly siegeRowCount: number;
+  readonly hasUncappedField: boolean;
+}
 
-  const pLo = pts[lo]!;
-  const pHi = pts[lo + 1]!;
-  const exactAtLo = compareWaterSumToBudget(pLo.num, pLo.den, budgetBig, weightsBig, minsBig, maxsBig) === 0;
-  const out = new Array<number>(m).fill(0);
-  const free: number[] = [];
-  let rem = budget;
-  let freeWSum = 0;
-
-  for (let i = 0; i < m; i += 1) {
-    const boundary = exactAtLo ? pLo : pHi;
-    const hitMin = compareFrac(minsBig[i]!, weightsBig[i]!, boundary.num, boundary.den) >= 0;
-    const hitMax = compareFrac(maxsBig[i]!, weightsBig[i]!, pLo.num, pLo.den) <= 0;
-    if (hitMin) {
-      out[i] = mins[i]!;
-      rem -= mins[i]!;
-    } else if (hitMax) {
-      out[i] = maxs[i]!;
-      rem -= maxs[i]!;
-    } else {
-      free.push(i);
-      freeWSum += weights[i]!;
+function computeMinPopFromParsed(rows: readonly ParsedPopRow[]): MinPopComputation {
+  let sumMinMilli = 0n;
+  let siegeMinMilli = 0n;
+  let hasUncappedField = false;
+  let siegeRowCount = 0;
+  for (const row of rows) {
+    const minPop = BigInt(row.minPopMilli);
+    sumMinMilli += minPop;
+    if (!row.isHero && MAIN_FIELD_ROLES.has(row.role)) hasUncappedField = true;
+    if (!row.isHero && SIEGE_ROLES.has(row.role)) {
+      siegeMinMilli += minPop;
+      siegeRowCount += 1;
     }
   }
-
-  if (free.length > 0) {
-    const rems: { idx: number; numRem: bigint }[] = [];
-    let sumFree = 0;
-    const remBig = BigInt(rem);
-    const wSumBig = BigInt(freeWSum);
-    for (const idx of free) {
-      const prod = remBig * weightsBig[idx]!;
-      const fl = Number(prod / wSumBig);
-      const numRem = prod % wSumBig;
-      out[idx] = fl;
-      sumFree += fl;
-      rems.push({ idx, numRem });
-    }
-    const deficit = rem - sumFree;
-    rems.sort((a, b) => (b.numRem !== a.numRem ? (b.numRem > a.numRem ? 1 : -1) : a.idx - b.idx));
-    for (let k = 0; k < deficit; k += 1) out[rems[k]!.idx] = out[rems[k]!.idx]! + 1;
-  }
-
-  return out;
+  const siegeReqMilli = hasUncappedField && siegeMinMilli > 0n ? ceilDivBig(siegeMinMilli * 20n, 7n) : 0n;
+  const minExactMilli = sumMinMilli > siegeReqMilli ? sumMinMilli : siegeReqMilli;
+  const minPopIntFromSum = Number(ceilDivBig(sumMinMilli, BigInt(POP_SCALE)));
+  const minPopIntFromSiege = hasUncappedField && siegeMinMilli > 0n ? Number(ceilDivBig(siegeMinMilli * 20n, 7n * BigInt(POP_SCALE))) : 0;
+  return {
+    sumMinMilli,
+    siegeMinMilli,
+    minExactMilli,
+    minPopInt: Math.max(1, minPopIntFromSum, minPopIntFromSiege),
+    raisedBySiegeCap: minPopIntFromSiege > minPopIntFromSum,
+    siegeRowCount,
+    hasUncappedField,
+  };
 }
 
-function clampInt(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-function rawBaseWeight(idx: number, roleByIndex: readonly FormationBatchRole[], hasNonElephantField: boolean): number {
-  const role = roleByIndex[idx]!;
-  if (role === 'siege-field') return 1;
-  if (role === 'field-heavy') return hasNonElephantField ? 1 : 2;
-  return 2;
-}
-
-/** 野战池正整数权重合成；只读索引与原始行序，绝不重排输入 rows。 */
-export function computeFieldPoolIntegerWeights(
-  fieldIndices: readonly number[],
-  rows: readonly FormationBatchRowConstraint[],
+export function computeFormationMinPop(
+  rows: readonly FormationPopRowConstraint[],
   roleOverrides?: Readonly<Record<string, FormationBatchRole>>,
-): number[] {
-  const roleByIndex = rows.map((row) => batchRole(row, roleOverrides));
-  const hasNonElephantField = fieldIndices.some((idx) => roleByIndex[idx] !== 'field-heavy' && rows[idx]!.unitId !== 875);
-  const base = new Map(fieldIndices.map((idx) => [idx, rawBaseWeight(idx, roleByIndex, hasNonElephantField)]));
-  const burstLocal = fieldIndices.filter((idx) => roleByIndex[idx] === 'siege-burst');
-  const nonBurstLocal = fieldIndices.filter((idx) => roleByIndex[idx] !== 'siege-burst');
-  if (!burstLocal.length) return fieldIndices.map((idx) => base.get(idx)!);
-  if (!nonBurstLocal.length) return fieldIndices.map(() => 1);
-  const b = burstLocal.length;
-  const pct = Math.min(80, 20 * b);
-  const rest = 100 - pct;
-  const W = nonBurstLocal.reduce((sum, idx) => sum + base.get(idx)!, 0);
-  return fieldIndices.map((idx) => (roleByIndex[idx] === 'siege-burst' ? pct * W : rest * b * base.get(idx)!));
+): FormationMinPopInfo {
+  const parsed = parsePopRows(4, rows, roleOverrides);
+  if (!parsed.ok) {
+    return {
+      minPop: 1,
+      minPopExact: 1,
+      minPopExactMilli: POP_SCALE,
+      sumMinPopMilli: POP_SCALE,
+      siegeMinPopMilli: 0,
+      raisedBySiegeCap: false,
+      siegeRowCount: 0,
+      hasUncappedField: false,
+    };
+  }
+  const info = computeMinPopFromParsed(parsed.rows);
+  return {
+    minPop: info.minPopInt,
+    minPopExact: Number(info.minExactMilli) / POP_SCALE,
+    minPopExactMilli: Number(info.minExactMilli),
+    sumMinPopMilli: Number(info.sumMinMilli),
+    siegeMinPopMilli: Number(info.siegeMinMilli),
+    raisedBySiegeCap: info.raisedBySiegeCap,
+    siegeRowCount: info.siegeRowCount,
+    hasUncappedField: info.hasUncappedField,
+  };
 }
 
-function allocateSubsetByRole(
-  subsetIndices: readonly number[],
-  budget: number,
-  totalForAnchor: number,
-  rows: readonly FormationBatchRowConstraint[],
-  maxs?: Readonly<Record<number, number>>,
-  roleOverrides?: Readonly<Record<string, FormationBatchRole>>,
-): Map<number, number> {
-  const out = new Map<number, number>();
-  if (!subsetIndices.length) return out;
-  if (subsetIndices.length === 1) {
-    out.set(subsetIndices[0]!, budget);
-    return out;
+function failure(
+  code: FormationPopAllocationFailure['code'],
+  minInfo: FormationMinPopInfo,
+  message: string,
+  suggestedPop?: number,
+): FormationPopAllocationFailure {
+  return {
+    ok: false,
+    code,
+    minPop: minInfo.minPop,
+    minPopExact: minInfo.minPopExact,
+    maxPop: FORMATION_BATCH_MAX_TOTAL,
+    raisedBySiegeCap: minInfo.raisedBySiegeCap,
+    siegeRowCount: minInfo.siegeRowCount,
+    message,
+    ...(suggestedPop !== undefined ? { suggestedPop } : {}),
+  };
+}
+
+export function allocateFormationPop(
+  age: FormationAge,
+  popBudget: number,
+  rows: readonly FormationPopRowConstraint[],
+  options: {
+    readonly unitNameById?: Readonly<Record<number, string>>;
+    readonly roleOverrides?: Readonly<Record<string, FormationBatchRole>>;
+    readonly requireIntegerBudget?: boolean;
+  } = {},
+): FormationPopAllocationResult {
+  const namedRows = rows.map((row) => ({ ...row, unitZh: row.unitZh ?? options.unitNameById?.[row.unitId] }));
+  const parsed = parsePopRows(age, namedRows, options.roleOverrides);
+  if (!parsed.ok) {
+    return failure('invalid-rows', computeFormationMinPop([], options.roleOverrides), parsed.message);
   }
+  const parsedRows = parsed.rows;
+  const minComputation = computeMinPopFromParsed(parsedRows);
+  const minInfo: FormationMinPopInfo = {
+    minPop: minComputation.minPopInt,
+    minPopExact: Number(minComputation.minExactMilli) / POP_SCALE,
+    minPopExactMilli: Number(minComputation.minExactMilli),
+    sumMinPopMilli: Number(minComputation.sumMinMilli),
+    siegeMinPopMilli: Number(minComputation.siegeMinMilli),
+    raisedBySiegeCap: minComputation.raisedBySiegeCap,
+    siegeRowCount: minComputation.siegeRowCount,
+    hasUncappedField: minComputation.hasUncappedField,
+  };
 
-  const roleByIndex = rows.map((row) => batchRole(row, roleOverrides));
-  const upper = (idx: number) => maxs?.[idx] ?? budget;
-  const anchorIndices = subsetIndices.filter((idx) => roleByIndex[idx] === 'siege-anchor-ranged' || roleByIndex[idx] === 'siege-anchor-push');
-  const fieldIndices = subsetIndices.filter((idx) => !anchorIndices.includes(idx));
-
-  if (!fieldIndices.length) {
-    const qtys = hamiltonBoundedExact(
-      budget,
-      subsetIndices.map(() => 1),
-      subsetIndices.map((idx) => rows[idx]!.minQty),
-      subsetIndices.map((idx) => upper(idx)),
+  const budgetMilli = normalizeMilli(popBudget);
+  if (budgetMilli === null || (options.requireIntegerBudget === true && !Number.isSafeInteger(popBudget))) {
+    return failure(
+      'invalid-budget-format',
+      minInfo,
+      `军队人口须为 ${minInfo.minPop}–${FORMATION_BATCH_MAX_TOTAL} 的正整数。`,
+      Math.max(minInfo.minPop, FORMATION_AGE_DEFAULT_POP[age]),
     );
-    subsetIndices.forEach((idx, pos) => out.set(idx, qtys[pos]!));
-    return out;
+  }
+  if (budgetMilli > FORMATION_BATCH_MAX_TOTAL * POP_SCALE) {
+    return failure('above-max', minInfo, `军队人口须为 ${minInfo.minPop}–${FORMATION_BATCH_MAX_TOTAL} 的正整数。`, FORMATION_BATCH_MAX_TOTAL);
+  }
+  const budgetBig = BigInt(budgetMilli);
+  const feasible = budgetBig >= minComputation.sumMinMilli && (!minComputation.hasUncappedField || minComputation.siegeMinMilli * 20n <= budgetBig * 7n);
+  if (!feasible) {
+    return failure('below-min', minInfo, `当前搭配至少需 ${minInfo.minPopExact} 人口（表单整数下限 ${minInfo.minPop}）。`, minInfo.minPop);
   }
 
-  const anchorQty = new Map<number, number>();
-  let slack = budget - subsetIndices.reduce((sum, idx) => sum + rows[idx]!.minQty, 0);
-  for (const idx of anchorIndices) {
-    const role = roleByIndex[idx]!;
-    const ideal = role === 'siege-anchor-ranged' ? clampInt(Math.round(totalForAnchor / 15), 1, 5) : clampInt(Math.round(totalForAnchor / 10), 2, 6);
-    const target = Math.min(ideal, upper(idx));
-    const need = Math.max(0, target - rows[idx]!.minQty);
-    const give = Math.min(need, slack, upper(idx) - rows[idx]!.minQty);
-    anchorQty.set(idx, rows[idx]!.minQty + Math.max(0, give));
-    slack -= Math.max(0, give);
-  }
+  const heroRows = parsedRows.filter((r) => r.isHero);
+  const mainRows = parsedRows.filter((r) => !r.isHero && MAIN_FIELD_ROLES.has(r.role));
+  const cappedRows = parsedRows.filter((r) => !r.isHero && CAPPED_ROLES.has(r.role));
+  const siegeRows = cappedRows.filter((r) => SIEGE_ROLES.has(r.role));
+  const auraRows = cappedRows.filter((r) => r.role === 'aura-support');
 
-  let fieldBudget = budget - [...anchorQty.values()].reduce((sum, qty) => sum + qty, 0);
-  const fieldMaxSum = fieldIndices.reduce((sum, idx) => sum + upper(idx), 0);
-  if (fieldBudget > fieldMaxSum) {
-    let overflow = fieldBudget - fieldMaxSum;
-    fieldBudget = fieldMaxSum;
-    for (const idx of anchorIndices) {
-      if (overflow <= 0) break;
-      const room = upper(idx) - anchorQty.get(idx)!;
-      const give = Math.min(room, overflow);
-      anchorQty.set(idx, anchorQty.get(idx)! + give);
-      overflow -= give;
-    }
-  }
+  const steps = new Array<number>(parsedRows.length).fill(0);
+  for (const r of heroRows) steps[r.idx] = r.minSteps;
+  const heroUsed = heroRows.reduce((sum, r) => sum + r.minPopMilli, 0);
+  let siegeCapApplied = false;
 
-  const fieldQtys = hamiltonBoundedExact(
-    fieldBudget,
-    computeFieldPoolIntegerWeights(fieldIndices, rows, roleOverrides),
-    fieldIndices.map((idx) => rows[idx]!.minQty),
-    fieldIndices.map((idx) => upper(idx)),
-  );
-  fieldIndices.forEach((idx, pos) => out.set(idx, fieldQtys[pos]!));
-  for (const [idx, qty] of anchorQty) out.set(idx, qty);
-  return out;
-}
-
-function resolveName(row: FormationBatchRowConstraint, nameMap?: Readonly<Record<number, string>>): string {
-  return row.unitZh ?? nameMap?.[row.unitId] ?? `单位 ${row.unitId}`;
-}
-
-function buildBelowMinMessage(
-  rows: readonly FormationBatchRowConstraint[],
-  lockedIndices: readonly number[],
-  adjustableIndices: readonly number[],
-  minTotal: number,
-  nameMap?: Readonly<Record<number, string>>,
-): string {
-  if (lockedIndices.length > 0 && adjustableIndices.length > 0) {
-    const lockedDesc = lockedIndices.map((idx) => `${resolveName(rows[idx]!, nameMap)} ${rows[idx]!.lockedQty} 名`).join('、');
-    const allMinOne = adjustableIndices.every((idx) => rows[idx]!.minQty === 1);
-    if (allMinOne) {
-      return `已锁定${lockedDesc}，其余 ${adjustableIndices.length} 种兵各需至少 1 名。总兵量须为 ${minTotal}–${FORMATION_BATCH_MAX_TOTAL} 的整数。`;
-    }
-    return `已锁定${lockedDesc}，其余兵种需留足最低人数。总兵量须为 ${minTotal}–${FORMATION_BATCH_MAX_TOTAL} 的整数。`;
-  }
-  return `总兵量须为 ${minTotal}–${FORMATION_BATCH_MAX_TOTAL} 的整数。`;
-}
-
-/** 确定性职责固定配比分配；输出数组位置严格跟随输入 rows 原行序。 */
-export function allocateFormationBatchBaseline(
-  rows: readonly FormationBatchRowConstraint[],
-  total: number,
-  unitNameById?: Readonly<Record<number, string>>,
-  roleOverrides?: Readonly<Record<string, FormationBatchRole>>,
-): FormationAllocationResult {
-  if (!rows.length) {
-    return { ok: false, code: 'invalid-rows', minTotal: 1, maxTotal: FORMATION_BATCH_MAX_TOTAL, message: '当前没有可分配的兵种。' };
-  }
-
-  const indexByUnitId = new Map<number, number>();
-  for (let i = 0; i < rows.length; i += 1) {
-    const row = rows[i]!;
-    if (!Number.isSafeInteger(row.unitId) || row.unitId <= 0 || !Number.isSafeInteger(row.minQty) || row.minQty < 1) {
-      return { ok: false, code: 'invalid-rows', minTotal: rows.length, maxTotal: FORMATION_BATCH_MAX_TOTAL, message: '兵种或最低人数配置无效，请重新选组。' };
-    }
-    if (indexByUnitId.has(row.unitId)) {
-      return {
-        ok: false,
-        code: 'invalid-rows',
-        minTotal: rows.length,
-        maxTotal: FORMATION_BATCH_MAX_TOTAL,
-        message: `${resolveName(row, unitNameById)}重复了，请重新选组。`,
-      };
-    }
-    indexByUnitId.set(row.unitId, i);
-  }
-
-  const adjustable: number[] = [];
-  const unrestrictedLocked: number[] = [];
-  const constrainedLocked: number[] = [];
-  for (let i = 0; i < rows.length; i += 1) {
-    const row = rows[i]!;
-    if (row.lockedQty === undefined) adjustable.push(i);
-    else {
-      if (!Number.isSafeInteger(row.lockedQty) || row.lockedQty < row.minQty) {
-        return {
-          ok: false,
-          code: 'invalid-lock',
-          minTotal: rows.reduce((sum, item) => sum + item.minQty, 0),
-          maxTotal: FORMATION_BATCH_MAX_TOTAL,
-          message: `${resolveName(row, unitNameById)}锁定人数须为不小于 ${row.minQty} 的整数。`,
-        };
-      }
-      if (row.allowedDonorIds === undefined) unrestrictedLocked.push(i);
-      else constrainedLocked.push(i);
-    }
-  }
-
-  const adjustableSet = new Set(adjustable);
-  const donorPools = new Map<number, number[]>();
-  for (const c of constrainedLocked) {
-    const rawDonors = rows[c]!.allowedDonorIds ?? [];
-    if (!rawDonors.length) {
-      return {
-        ok: false,
-        code: 'invalid-donor-pool',
-        minTotal: rows.reduce((sum, item) => sum + (item.lockedQty ?? item.minQty), 0),
-        maxTotal: FORMATION_BATCH_MAX_TOTAL,
-        message: `${resolveName(rows[c]!, unitNameById)}缺少可用的让位兵种。`,
-      };
-    }
-    const seen = new Set<number>();
-    const indices: number[] = [];
-    for (const donorUid of rawDonors) {
-      if (seen.has(donorUid) || donorUid === rows[c]!.unitId) {
-        return {
-          ok: false,
-          code: 'invalid-donor-pool',
-          minTotal: rows.reduce((sum, item) => sum + (item.lockedQty ?? item.minQty), 0),
-          maxTotal: FORMATION_BATCH_MAX_TOTAL,
-          message: `${resolveName(rows[c]!, unitNameById)}的让位兵种配置无效。`,
-        };
-      }
-      seen.add(donorUid);
-      const donorIdx = indexByUnitId.get(donorUid);
-      if (donorIdx === undefined || !adjustableSet.has(donorIdx)) {
-        return {
-          ok: false,
-          code: 'invalid-donor-pool',
-          minTotal: rows.reduce((sum, item) => sum + (item.lockedQty ?? item.minQty), 0),
-          maxTotal: FORMATION_BATCH_MAX_TOTAL,
-          message: `${resolveName(rows[c]!, unitNameById)}指定的让位兵种当前不可调整。`,
-        };
-      }
-      indices.push(donorIdx);
-    }
-    indices.sort((a, b) => a - b);
-    donorPools.set(c, indices);
-  }
-
-  const lockedIndices = [...unrestrictedLocked, ...constrainedLocked].sort((a, b) => a - b);
-  const minTotal = lockedIndices.reduce((sum, idx) => sum + rows[idx]!.lockedQty!, 0) + adjustable.reduce((sum, idx) => sum + rows[idx]!.minQty, 0);
-  if (minTotal > FORMATION_BATCH_MAX_TOTAL) {
-    return {
-      ok: false,
-      code: 'locked-exceeds-cap',
-      minTotal,
-      maxTotal: FORMATION_BATCH_MAX_TOTAL,
-      message: `锁定人数与其余必留人数合计已超过 ${FORMATION_BATCH_MAX_TOTAL} 名，请先减少锁定人数。`,
-    };
-  }
-  if (!Number.isSafeInteger(total) || total <= 0) {
-    return {
-      ok: false,
-      code: 'invalid-total-format',
-      minTotal,
-      maxTotal: FORMATION_BATCH_MAX_TOTAL,
-      message: `总兵量须为 ${minTotal}–${FORMATION_BATCH_MAX_TOTAL} 的整数。`,
-      suggestedTotal: Math.max(minTotal, Math.min(FORMATION_BATCH_MAX_TOTAL, FORMATION_BATCH_DEFAULT_TOTAL)),
-    };
-  }
-  if (total < minTotal) {
-    return {
-      ok: false,
-      code: 'below-min',
-      minTotal,
-      maxTotal: FORMATION_BATCH_MAX_TOTAL,
-      message: buildBelowMinMessage(rows, lockedIndices, adjustable, minTotal, unitNameById),
-      suggestedTotal: minTotal,
-    };
-  }
-  if (total > FORMATION_BATCH_MAX_TOTAL) {
-    return {
-      ok: false,
-      code: 'above-max',
-      minTotal,
-      maxTotal: FORMATION_BATCH_MAX_TOTAL,
-      message: `总兵量须为 ${minTotal}–${FORMATION_BATCH_MAX_TOTAL} 的整数。`,
-      suggestedTotal: FORMATION_BATCH_MAX_TOTAL,
-    };
-  }
-  if (!adjustable.length) {
-    if (total === minTotal) {
-      return { ok: true, total, minTotal, maxTotal: FORMATION_BATCH_MAX_TOTAL, qtys: rows.map((row) => row.lockedQty!), adjustableIndices: [], lockedIndices };
-    }
-    return {
-      ok: false,
-      code: 'all-locked-with-remainder',
-      minTotal,
-      maxTotal: FORMATION_BATCH_MAX_TOTAL,
-      message: '所有兵种均已锁定，请调整总兵量或锁定人数。',
-      suggestedTotal: minTotal,
-    };
-  }
-
-  if (rows.length === 1) {
-    return { ok: true, total, minTotal, maxTotal: FORMATION_BATCH_MAX_TOTAL, qtys: [total], adjustableIndices: adjustable, lockedIndices };
-  }
-
-  const qtys = new Array<number>(rows.length).fill(0);
-  const fixedUnrestricted = unrestrictedLocked.reduce((sum, idx) => sum + rows[idx]!.lockedQty!, 0);
-
-  if (!constrainedLocked.length) {
-    for (const idx of unrestrictedLocked) qtys[idx] = rows[idx]!.lockedQty!;
-    const allocated = allocateSubsetByRole(adjustable, total - fixedUnrestricted, total, rows, undefined, roleOverrides);
-    for (const [idx, qty] of allocated) qtys[idx] = qty;
+  if (mainRows.length === 0) {
+    if (cappedRows.length > 0)
+      waterFillSteps(
+        cappedRows.map((r) => ({ r, weightBig: 1n })),
+        budgetMilli - heroUsed,
+        steps,
+      );
   } else {
-    const working = new Array<number>(rows.length).fill(0);
-    for (const idx of unrestrictedLocked) working[idx] = rows[idx]!.lockedQty!;
-    const baseline = allocateSubsetByRole(adjustable, total - fixedUnrestricted, total, rows, undefined, roleOverrides);
-    for (const [idx, qty] of baseline) working[idx] = qty;
+    const minNeededForMain = mainRows.reduce((sum, r) => sum + r.minPopMilli, 0);
+    const minNeededForAura = auraRows.reduce((sum, r) => sum + r.minPopMilli, 0);
+    const siegeCap35Milli = Number((budgetBig * 7n) / 20n);
+    const siegeHardCapMilli = Math.min(siegeCap35Milli, budgetMilli - heroUsed - minNeededForAura - minNeededForMain);
+    const idealByIdx = new Map<number, { readonly num: bigint; readonly den: bigint }>();
+    for (const r of cappedRows) idealByIdx.set(r.idx, cappedTargetMilliFrac(r.role, budgetMilli, r));
 
-    for (const c of constrainedLocked) {
-      const pool = donorPools.get(c)!;
-      const need = rows[c]!.lockedQty!;
-      const totalSlack = pool.reduce((sum, idx) => sum + working[idx]! - rows[idx]!.minQty, 0);
-      if (need > totalSlack) {
-        const donorNames = pool.map((idx) => resolveName(rows[idx]!, unitNameById));
-        return {
-          ok: false,
-          code: 'donor-cap-exceeded',
-          minTotal,
-          maxTotal: FORMATION_BATCH_MAX_TOTAL,
-          message:
-            donorNames.length === 1
-              ? `${donorNames[0]}最多能让出 ${totalSlack} 名，请减少小队人数。`
-              : `${donorNames.join('、')}合计最多能让出 ${totalSlack} 名，请减少小队人数。`,
-          donorUnitIds: pool.map((idx) => rows[idx]!.unitId),
-          donorMaxGive: totalSlack,
-        };
+    if (siegeRows.length > 0) {
+      let siegeIdealSum100 = 0n;
+      for (const r of siegeRows) siegeIdealSum100 += scaledIdealWeight(idealByIdx.get(r.idx)!);
+      if (siegeIdealSum100 <= BigInt(siegeHardCapMilli) * 100n) {
+        for (const r of siegeRows) {
+          const ideal = idealByIdx.get(r.idx)!;
+          const idealSteps = Number(roundDivBig(ideal.num, ideal.den * BigInt(r.stepPopMilli)));
+          steps[r.idx] = Math.max(r.minSteps, Math.min(r.maxSteps, idealSteps));
+        }
+        const currentSiege = siegeRows.reduce((sum, r) => sum + steps[r.idx]! * r.stepPopMilli, 0);
+        if (currentSiege > siegeCap35Milli) siegeCapApplied = true;
+        reduceRoundedRows(siegeRows, steps, siegeHardCapMilli, idealByIdx);
+      } else {
+        if (siegeIdealSum100 > BigInt(siegeCap35Milli) * 100n) siegeCapApplied = true;
+        waterFillSteps(
+          siegeRows.map((r) => ({ r, weightBig: scaledIdealWeight(idealByIdx.get(r.idx)!) })),
+          siegeHardCapMilli,
+          steps,
+        );
       }
-      const poolSum = pool.reduce((sum, idx) => sum + working[idx]!, 0);
-      const poolMaxs = Object.fromEntries(pool.map((idx) => [idx, working[idx]!]));
-      const next = allocateSubsetByRole(pool, poolSum - need, total, rows, poolMaxs, roleOverrides);
-      for (const idx of pool) working[idx] = next.get(idx)!;
-      working[c] = need;
     }
-    for (let i = 0; i < rows.length; i += 1) qtys[i] = working[i]!;
+
+    const siegeUsed = siegeRows.reduce((sum, r) => sum + steps[r.idx]! * r.stepPopMilli, 0);
+    if (auraRows.length > 0) {
+      const auraHardCapMilli = budgetMilli - heroUsed - siegeUsed - minNeededForMain;
+      let auraIdealSum100 = 0n;
+      for (const r of auraRows) auraIdealSum100 += scaledIdealWeight(idealByIdx.get(r.idx)!);
+      if (auraIdealSum100 <= BigInt(auraHardCapMilli) * 100n) {
+        for (const r of auraRows) {
+          const ideal = idealByIdx.get(r.idx)!;
+          const idealSteps = Number(roundDivBig(ideal.num, ideal.den * BigInt(r.stepPopMilli)));
+          steps[r.idx] = Math.max(r.minSteps, Math.min(r.maxSteps, idealSteps));
+        }
+        reduceRoundedRows(auraRows, steps, auraHardCapMilli, idealByIdx);
+      } else {
+        waterFillSteps(
+          auraRows.map((r) => ({ r, weightBig: scaledIdealWeight(idealByIdx.get(r.idx)!) })),
+          auraHardCapMilli,
+          steps,
+        );
+      }
+    }
+
+    const auraUsed = auraRows.reduce((sum, r) => sum + steps[r.idx]! * r.stepPopMilli, 0);
+    const mainBudgetMilli = budgetMilli - heroUsed - siegeUsed - auraUsed;
+    const hasNonElephantField = mainRows.some((r) => r.role === 'field' && r.unitId !== 873 && r.unitId !== 875);
+    waterFillSteps(
+      mainRows.map((r) => ({
+        r,
+        weightBig: BigInt(r.role === 'field-heavy' ? (hasNonElephantField ? 1 : 2) : 2),
+      })),
+      mainBudgetMilli,
+      steps,
+    );
   }
 
-  return { ok: true, total, minTotal, maxTotal: FORMATION_BATCH_MAX_TOTAL, qtys, adjustableIndices: adjustable, lockedIndices };
+  type MutableAllocatedPopRow = { -readonly [K in keyof FormationAllocatedPopRow]: FormationAllocatedPopRow[K] };
+  const outRows: MutableAllocatedPopRow[] = parsedRows.map((r) => {
+    const qty = steps[r.idx]! * r.stepQty;
+    const popUsedMilli = qty * r.popPerUnitMilli;
+    return {
+      unitId: r.unitId,
+      role: r.role,
+      qty,
+      popPerUnit: fromMilli(r.popPerUnitMilli),
+      popPerUnitMilli: r.popPerUnitMilli,
+      popUsed: fromMilli(popUsedMilli),
+      popUsedMilli,
+      popShareTenths: 0,
+      trainCount: r.trainCount,
+      billedBatches: steps[r.idx]!,
+      deliveredQty: qty,
+      surplusQty: 0,
+      minQty: r.minSteps * r.stepQty,
+      maxQty: Number.isFinite(r.maxSteps) ? r.maxSteps * r.stepQty : null,
+      hitCap: Number.isFinite(r.maxSteps) && steps[r.idx]! >= r.maxSteps,
+      lockedByTrainLimit: r.isHero,
+    };
+  });
+
+  const totalPopUsedMilli = outRows.reduce((sum, r) => sum + r.popUsedMilli, 0);
+  const unspentPopMilli = budgetMilli - totalPopUsedMilli;
+  if (totalPopUsedMilli > 0) {
+    const shares = computeFormationShareTenths(
+      outRows.map((r) => r.popUsedMilli),
+      totalPopUsedMilli,
+    );
+    outRows.forEach((row, index) => {
+      row.popShareTenths = shares[index] ?? 0;
+    });
+  }
+
+  return {
+    ok: true,
+    age,
+    popBudget: fromMilli(budgetMilli),
+    popBudgetMilli: budgetMilli,
+    minPop: minInfo.minPop,
+    minPopExact: minInfo.minPopExact,
+    maxPop: FORMATION_BATCH_MAX_TOTAL,
+    totalPopUsed: fromMilli(totalPopUsedMilli),
+    totalPopUsedMilli,
+    unspentPop: fromMilli(unspentPopMilli),
+    unspentPopMilli,
+    totalQty: outRows.reduce((sum, r) => sum + r.qty, 0),
+    totalDeliveredQty: outRows.reduce((sum, r) => sum + r.deliveredQty, 0),
+    totalSurplusQty: outRows.reduce((sum, r) => sum + r.surplusQty, 0),
+    siegeCapApplied,
+    rows: outRows,
+  };
 }
 
 /** 精确千分比最大余数法（0–1000 整数，总和恒为 1000‰ 即 100.0%，同余按原行序）。 */

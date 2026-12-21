@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { CivFormationRoute, FormalLineupOption, ImperialGoldTierId } from '../../domain/civFormations';
-import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../domain/formationBatchAlloc';
+import { FORMATION_AGE_DEFAULT_POP } from '../../domain/formationBatchAlloc';
 import { buildFormationsSearch, formationAnchor, type FormationsSearchParams } from '../../domain/formationRoute';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
@@ -10,7 +10,7 @@ import { FormationsResultContent } from './components/FormationsResultContent';
 import { InvalidBatchLinkBanner } from './components/FormationStateCards';
 import { FormationTopControls } from './components/FormationTopControls';
 import { batchToSearchParams, buildDisplayedFormationShareParams } from './logic/formationQueryParams';
-import { findFirstImperialTierTarget, minTotalForRouteLineup } from './logic/formationsLoader';
+import { findFirstImperialTierTarget, formationMinPopForUnits, minTotalForRouteLineup } from './logic/formationsLoader';
 import { useFormationAgeViewport } from './logic/useFormationAgeViewport';
 import { useFormationGoldSlider } from './logic/useFormationGoldSlider';
 import { useFormationsBatchControls } from './logic/useFormationsBatchControls';
@@ -21,6 +21,8 @@ import './formations.css';
 import './formations-slider.css';
 import './formations-details.css';
 
+const AGE_FULL_ZH = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
+
 function stripFocusRouteState(state: unknown): unknown {
   if (!state || typeof state !== 'object' || !('focusFormationRoute' in state)) return state;
   const rest = { ...(state as Record<string, unknown>) };
@@ -28,12 +30,12 @@ function stripFocusRouteState(state: unknown): unknown {
   return Object.keys(rest).length > 0 ? rest : null;
 }
 
-function resolveTierSwitch(routes: readonly CivFormationRoute[], age: FormationAge, rememberedTier: ImperialGoldTierId | null) {
+function resolveTierSwitch(routes: readonly CivFormationRoute[], age: FormationAge, rememberedTier: ImperialGoldTierId | null, catalog: ReturnType<typeof useFormationsProjection>['catalog']) {
   if (age === 4 && rememberedTier) {
-    const target = findFirstImperialTierTarget(routes, rememberedTier);
+    const target = findFirstImperialTierTarget(routes, rememberedTier, catalog);
     if (target) return { routeId: target.routeId, pick: target.pick || undefined, minTotal: target.minTotal };
   }
-  return { routeId: undefined, pick: undefined, minTotal: minTotalForRouteLineup(routes.find((r) => r.age === age && r.candidate !== true)) };
+  return { routeId: undefined, pick: undefined, minTotal: minTotalForRouteLineup(routes.find((r) => r.age === age && r.candidate !== true), '', catalog) };
 }
 
 export default function FormationsPage() {
@@ -133,29 +135,33 @@ export default function FormationsPage() {
 
   const currentValidTotal = useCallback(() => {
     const ev = effectiveDisplayedBundle?.batch.evaluation;
-    return !ev || ev.linkError || ev.inPlaceError ? FORMATION_BATCH_DEFAULT_TOTAL : ev.total;
-  }, [effectiveDisplayedBundle]);
+    return !ev || ev.linkError || ev.inPlaceError ? FORMATION_AGE_DEFAULT_POP[ev?.age ?? effectiveAge] : ev.total;
+  }, [effectiveAge, effectiveDisplayedBundle]);
 
   const commitSwitchWithTotal = useCallback(
     (opts: { civ?: string; age?: FormationAge; routeId?: string; pick?: string; minTotal: number; fromTotal?: number; replace?: boolean; state?: unknown; withTotal?: boolean }) => {
       clearAnnouncements();
       const baseTotal = opts.fromTotal ?? currentValidTotal();
-      const applyTotal = opts.withTotal !== false && Boolean(opts.civ);
+      const targetAge = opts.age ?? effectiveAge;
+      const ageChanged = Boolean(opts.civ && opts.age !== undefined && opts.civ === activeCivEn && opts.age !== effectiveAge);
+      const applyTotal = opts.withTotal !== false && Boolean(opts.civ) && !ageChanged;
       const lifted = applyTotal && baseTotal < opts.minTotal;
-      const nextTotal = lifted ? Math.max(FORMATION_BATCH_DEFAULT_TOTAL, opts.minTotal) : baseTotal;
+      const nextTotal = lifted ? Math.max(FORMATION_AGE_DEFAULT_POP[targetAge], opts.minTotal) : baseTotal;
       const nextSearch = buildFormationsSearch({
         ...(opts.civ ? { civ: opts.civ } : {}),
         ...(opts.age !== undefined ? { age: opts.age } : {}),
         ...(opts.routeId ? { route: opts.routeId } : {}),
         ...(opts.pick ? { pick: opts.pick } : {}),
-        ...(applyTotal ? batchToSearchParams({ total: nextTotal }) : {}),
+        ...(applyTotal ? batchToSearchParams({ total: nextTotal, age: targetAge }) : {}),
       });
-      if (lifted) batchControls.recordMinTotalLift(nextSearch, opts.minTotal, nextTotal);
+      if (ageChanged && baseTotal !== FORMATION_AGE_DEFAULT_POP[effectiveAge]) {
+        batchControls.recordBudgetNotice(nextSearch, `已切换到${AGE_FULL_ZH[targetAge]}，军队人口已重设为 ${FORMATION_AGE_DEFAULT_POP[targetAge]} 人口。`);
+      } else if (lifted) batchControls.recordMinTotalLift(nextSearch, opts.minTotal, nextTotal);
       else batchControls.clearMinTotalLift();
       navigate(`/formations${nextSearch}`, { replace: opts.replace ?? true, state: opts.state ?? location.state });
       return nextSearch;
     },
-    [batchControls, clearAnnouncements, currentValidTotal, location.state, navigate],
+    [activeCivEn, batchControls, clearAnnouncements, currentValidTotal, effectiveAge, location.state, navigate],
   );
 
   const goldSlider = useFormationGoldSlider({
@@ -172,22 +178,22 @@ export default function FormationsPage() {
     const pending = pendingCivTierRef.current;
     if (!pending || pending.civ !== activeCivEn || effectiveAge !== 4 || !allRoutes) return;
     pendingCivTierRef.current = null;
-    const target = findFirstImperialTierTarget(allRoutes, pending.tier);
+    const target = findFirstImperialTierTarget(allRoutes, pending.tier, catalog);
     const firstFormal = allRoutes.find((r) => r.age === 4 && r.candidate !== true);
     if (!target || (firstFormal && target.routeId === firstFormal.id && !target.pick)) return;
     commitSwitchWithTotal({ civ: activeCivEn, age: 4, routeId: target.routeId, pick: target.pick, minTotal: target.minTotal, fromTotal: pending.fromTotal, replace: true });
-  }, [activeCivEn, allRoutes, commitSwitchWithTotal, effectiveAge]);
+  }, [activeCivEn, allRoutes, catalog, commitSwitchWithTotal, effectiveAge]);
 
   const selectAge = useCallback(
     (nextAge: FormationAge, replace = false) => {
       if (!replace && nextAge === effectiveAge && !ageInvalid && !routeInvalid) return;
       batchControls.clearTotalDraft();
       const remembered = activeCivEn ? (lastFormalTierByCivRef.current[activeCivEn] ?? lastFormalTierRef.current) : null;
-      const target = activeCivEn && allRoutes ? resolveTierSwitch(allRoutes, nextAge, remembered) : { routeId: undefined, pick: undefined, minTotal: 1 };
+      const target = activeCivEn && allRoutes ? resolveTierSwitch(allRoutes, nextAge, remembered, catalog) : { routeId: undefined, pick: undefined, minTotal: 1 };
       const nextSearch = commitSwitchWithTotal({ civ: activeCivEn || undefined, age: nextAge, ...target, replace, state: stripFocusRouteState(location.state) });
       if (activeCivEn && !replace) beginAgeViewport(nextAge, nextSearch);
     },
-    [activeCivEn, ageInvalid, allRoutes, batchControls, beginAgeViewport, commitSwitchWithTotal, effectiveAge, location.state, routeInvalid],
+    [activeCivEn, ageInvalid, allRoutes, batchControls, beginAgeViewport, catalog, commitSwitchWithTotal, effectiveAge, location.state, routeInvalid],
   );
 
   const handlePickCiv = useCallback(
@@ -200,20 +206,21 @@ export default function FormationsPage() {
       const prevTier = activeTierId ?? lastFormalTierRef.current;
       const nextRoutes = formationsData?.formationRoutesFor(nextEn) ?? null;
       let target: { routeId?: string; pick?: string; minTotal: number } = { minTotal: 1 };
-      if (nextRoutes) target = resolveTierSwitch(nextRoutes, effectiveAge, prevTier);
+      if (nextRoutes) target = resolveTierSwitch(nextRoutes, effectiveAge, prevTier, catalog);
       else if (effectiveAge === 4 && prevTier) pendingCivTierRef.current = { civ: nextEn, tier: prevTier, fromTotal: currentValidTotal() };
       commitSwitchWithTotal({ civ: nextEn, age: effectiveAge, ...target, replace: false });
     },
-    [activeCivEn, activeTierId, anyResourceError, batchControls, clearRetryingCiv, commitSwitchWithTotal, currentValidTotal, effectiveAge, formationsData, handleRetry, navigate, projectionError, queryAge],
+    [activeCivEn, activeTierId, anyResourceError, batchControls, catalog, clearRetryingCiv, commitSwitchWithTotal, currentValidTotal, effectiveAge, formationsData, handleRetry, navigate, projectionError, queryAge],
   );
 
   const handleSelectLineupOption = useCallback(
     (opt: FormalLineupOption) => {
       if (!activeCivEn || !activeRoute || (opt.routeId === activeRoute.id && opt.pick === canonicalPick)) return;
       batchControls.clearTotalDraft();
-      commitSwitchWithTotal({ civ: activeCivEn, age: opt.age, routeId: opt.routeId, pick: opt.pick, minTotal: opt.unitIds.length, replace: true });
+      const targetRoute = allRoutes?.find((r) => r.id === opt.routeId);
+      commitSwitchWithTotal({ civ: activeCivEn, age: opt.age, routeId: opt.routeId, pick: opt.pick, minTotal: formationMinPopForUnits(catalog, opt.unitIds, targetRoute?.batchRoleOverrides), replace: true });
     },
-    [activeCivEn, activeRoute, batchControls, canonicalPick, commitSwitchWithTotal],
+    [activeCivEn, activeRoute, allRoutes, batchControls, canonicalPick, catalog, commitSwitchWithTotal],
   );
 
   const handleOpenCandidate = useCallback(
@@ -221,10 +228,10 @@ export default function FormationsPage() {
       if (!activeCivEn || !activeRoute) return;
       lastFormalRouteByScopeRef.current[`${activeCivEn}|${effectiveAge}`] = { routeId: activeRoute.id, pick: canonicalPick };
       batchControls.clearTotalDraft();
-      commitSwitchWithTotal({ civ: activeCivEn, age: effectiveAge, routeId: candidateRouteId, minTotal: minTotalForRouteLineup(allRoutes?.find((r) => r.id === candidateRouteId)), replace: true });
+      commitSwitchWithTotal({ civ: activeCivEn, age: effectiveAge, routeId: candidateRouteId, minTotal: minTotalForRouteLineup(allRoutes?.find((r) => r.id === candidateRouteId), '', catalog), replace: true });
       requestAnimationFrame(() => rootRef.current?.querySelector<HTMLButtonElement>('[data-testid="fm-back-to-formal-route"]')?.focus({ preventScroll: true }));
     },
-    [activeCivEn, activeRoute, allRoutes, batchControls, canonicalPick, commitSwitchWithTotal, effectiveAge],
+    [activeCivEn, activeRoute, allRoutes, batchControls, canonicalPick, catalog, commitSwitchWithTotal, effectiveAge],
   );
 
   const handleBackToFormal = useCallback(() => {
@@ -234,9 +241,9 @@ export default function FormationsPage() {
     const targetPick = saved ? saved.pick : '';
     if (!targetRouteId) return;
     batchControls.clearTotalDraft();
-    commitSwitchWithTotal({ civ: activeCivEn, age: effectiveAge, routeId: targetRouteId, pick: targetPick, minTotal: minTotalForRouteLineup(allRoutes?.find((r) => r.id === targetRouteId), targetPick), replace: true });
+    commitSwitchWithTotal({ civ: activeCivEn, age: effectiveAge, routeId: targetRouteId, pick: targetPick, minTotal: minTotalForRouteLineup(allRoutes?.find((r) => r.id === targetRouteId), targetPick, catalog), replace: true });
     requestAnimationFrame(() => rootRef.current?.querySelector<HTMLButtonElement>('[data-testid^="fm-open-candidate-"]')?.focus({ preventScroll: true }));
-  }, [activeCivEn, allRoutes, batchControls, commitSwitchWithTotal, effectiveAge, formalRoutes]);
+  }, [activeCivEn, allRoutes, batchControls, catalog, commitSwitchWithTotal, effectiveAge, formalRoutes]);
 
   const loadingRouteHint = useMemo(() => (explicitRouteId === undefined ? undefined : (allRoutes?.find((r) => r.id === explicitRouteId)?.title ?? explicitRouteId)), [explicitRouteId, allRoutes]);
   const invalidPickGroupNames = useMemo(() => (activeRoute?.units.choices ?? []).map((g) => g.map((id) => catalog?.core.unitById[id]?.zh ?? `单位 ${id}`).join('＋')), [activeRoute, catalog]);
@@ -265,7 +272,7 @@ export default function FormationsPage() {
 
       {helpOpen && (
         <section id="fm-help-panel" className="fm-help-panel ds-panel" data-testid="fm-help-panel" aria-label="使用说明">
-          <p>选择我方文明和时代。帝王时代可拖动黄金滑杆切换整套阵容。调整总兵量后，查看配兵人数和训练总费。</p>
+          <p>选择我方文明和时代。帝王时代可拖动黄金滑杆切换整套阵容。调整人口预算后，查看实编数量、占用人口和训练总费。</p>
         </section>
       )}
 
@@ -284,7 +291,7 @@ export default function FormationsPage() {
       )}
 
       {effectiveDisplayedBundle?.batch.evaluation.linkError && (
-        <InvalidBatchLinkBanner reason={effectiveDisplayedBundle.batch.evaluation.linkError} onReset={batchControls.handleResetBadBatchLink} />
+        <InvalidBatchLinkBanner reason={effectiveDisplayedBundle.batch.evaluation.linkError} defaultPop={FORMATION_AGE_DEFAULT_POP[effectiveDisplayedBundle.batch.evaluation.age]} onReset={batchControls.handleResetBadBatchLink} />
       )}
 
       <FormationsResultContent
@@ -306,7 +313,7 @@ export default function FormationsPage() {
         onSelectGroup={(idx, ids) => {
           if (!activeCivEn || !activeRoute) return;
           batchControls.clearTotalDraft();
-          navigateRouteParams({ civ: activeCivEn, route: activeRoute.id, age: activeRoute.age, ...(idx > 0 ? { pick: ids.join('.') } : {}), ...batchToSearchParams({ total: currentValidTotal() }) }, true);
+          navigateRouteParams({ civ: activeCivEn, route: activeRoute.id, age: activeRoute.age, ...(idx > 0 ? { pick: ids.join('.') } : {}), ...batchToSearchParams({ total: currentValidTotal(), age: activeRoute.age }) }, true);
         }}
         onSelectLineupOption={handleSelectLineupOption}
         onOpenCandidate={handleOpenCandidate}

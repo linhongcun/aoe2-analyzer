@@ -54,7 +54,7 @@ describe('全库帝王黄金档位内容契约与换搭配展开', () => {
         }
         for (const [unitId, role] of Object.entries(route.batchRoleOverrides ?? {})) {
           expect(ids.has(Number(unitId)), route.id).toBe(true);
-          expect(['field', 'field-heavy', 'siege-field', 'siege-burst', 'siege-anchor-ranged', 'siege-anchor-push']).toContain(role);
+          expect(['field', 'field-heavy', 'siege-field', 'siege-burst', 'siege-anchor-ranged', 'siege-anchor-push', 'aura-support', 'siege-shield']).toContain(role);
         }
         if (!formalImperial) continue;
         for (let i = 0; i < choiceCount; i += 1) {
@@ -117,18 +117,18 @@ describe('帝王黄金档位投影、报价、回退与分批标定', () => {
     const weiHigh = await projectBundle('Wei', 'wei-heavy-cavalry-heavy-scorpion');
     const [wLow, wBal, wHigh] = weiHigh.batch.goldTiers!.slots;
     expect(weiHigh.batch.goldTiers!.activeTierId).toBe('high');
-    if (wHigh.status === 'available') expect([wHigh.active, wHigh.quote.rows?.map((r) => r.qty), wHigh.quote.totals?.Gold]).toEqual([true, [20, 10], 2050]);
-    if (wBal.status === 'available') expect([wBal.quote.totals?.Gold, wBal.goldDelta]).toEqual([975, -1075]);
-    if (wLow.status === 'available') expect([wLow.quote.totals?.Gold, wLow.goldDelta]).toEqual([0, -2050]);
+    if (wHigh.status === 'available') expect([wHigh.active, wHigh.quote.rows?.map((r) => r.qty), wHigh.quote.totals?.Gold]).toEqual([true, [56, 14], 4690]);
+    if (wBal.status === 'available') expect([wBal.quote.totals?.Gold, wBal.goldDelta]).toEqual([2275, -2415]);
+    if (wLow.status === 'available') expect([wLow.quote.totals?.Gold, wLow.goldDelta]).toEqual([0, -4690]);
     const weiLow = await projectBundle('Wei', 'wei-hussar-elite-skirmisher');
-    expect(weiLow.batch.goldTiers!.slots[2].status === 'available' ? weiLow.batch.goldTiers!.slots[2].goldDelta : null).toBe(2050);
+    expect(weiLow.batch.goldTiers!.slots[2].status === 'available' ? weiLow.batch.goldTiers!.slots[2].goldDelta : null).toBe(4690);
 
     const franks = await projectBundle('Franks', 'franks-paladin-skirmisher', { pick: '531' });
     expect(franks.batch.goldTiers!.activeTierId).toBe('high');
     const [fLow, fBal, fHigh] = franks.batch.goldTiers!.slots;
-    if (fHigh.status === 'available') expect([fHigh.targetPick, fHigh.quote.totals?.Gold]).toEqual(['531', 1500]);
-    if (fBal.status === 'available') expect([fBal.targetPick, fBal.quote.totals?.Gold, fBal.goldDelta]).toEqual(['', 1125, -375]);
-    if (fLow.status === 'available') expect([fLow.targetRouteId, fLow.quote.totals?.Gold, fLow.goldDelta]).toEqual(['franks-halberdier-light-cavalry-zero-gold', 0, -1500]);
+    if (fHigh.status === 'available') expect([fHigh.targetPick, fHigh.quote.totals?.Gold]).toEqual(['531', 3500]);
+    if (fBal.status === 'available') expect([fBal.targetPick, fBal.quote.totals?.Gold, fBal.goldDelta]).toEqual(['', 2625, -875]);
+    if (fLow.status === 'available') expect([fLow.targetRouteId, fLow.quote.totals?.Gold, fLow.goldDelta]).toEqual(['franks-halberdier-light-cavalry-zero-gold', 0, -3500]);
 
     const china = await projectBundle('Chinese', 'china-fire-lancer-tower');
     expect(china.batch.goldTiers!.slots[1]).toMatchObject({ status: 'available', active: true, targetRouteId: 'china-fire-lancer-tower' });
@@ -136,7 +136,7 @@ describe('帝王黄金档位投影、报价、回退与分批标定', () => {
     expect(turks.batch.goldTiers!.slots[0]).toMatchObject({ status: 'natural-gap' });
     const incasCand = await projectBundle('Incas', 'incas-champi-candidate');
     expect([incasCand.batch.goldTiers!.activeTierId, incasCand.batch.goldTiers!.isCandidateView]).toEqual([null, true]);
-    if (incasCand.batch.goldTiers!.slots[1].status === 'available') expect(incasCand.batch.goldTiers!.slots[1].goldDelta).toBe(70);
+    if (incasCand.batch.goldTiers!.slots[1].status === 'available') expect(incasCand.batch.goldTiers!.slots[1].goldDelta).toBe(240);
 
     const persianHigh = await projectBundle('Persians', 'persians-savar-handcannon');
     if (persianHigh.batch.goldTiers!.slots[1].status === 'available') {
@@ -152,18 +152,18 @@ describe('帝王黄金档位投影、报价、回退与分批标定', () => {
     const pLocked = await projectBundle('Persians', 'persians-savar-handcannon', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
     expect(pLocked.batch.evaluation.pricingStatus).toBe('unlock-required');
     const pSlot = pLocked.batch.goldTiers!.slots[1];
-    expect(pSlot.status === 'available' ? [pSlot.fallbackTotal, pSlot.goldDelta] : null).toEqual([30, null]);
+    expect(pSlot.status === 'available' ? [pSlot.fallbackTotal, pSlot.goldDelta] : null).toEqual([70, null]);
 
     const mapEst = await projectBundle('Mapuche', 'mapuche-imperial-bolas-hold', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true, costTechIds: [1380] }) });
     expect(mapEst.batch.evaluation.pricingStatus).toBe('estimate');
     for (const s of mapEst.batch.goldTiers!.slots) {
-      if (s.status === 'available' && !s.active && s.quote.minTotal > 2) expect([s.fallbackTotal, s.goldDelta]).toEqual([30, null]);
+      if (s.status === 'available' && !s.active && s.quote.minTotal > 2) expect([s.fallbackTotal, s.goldDelta]).toEqual([70, null]);
     }
 
     const frOne = await projectBundle('Franks', 'franks-paladin-skirmisher', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }) });
     const frOneSlots = frOne.batch.goldTiers!.slots;
-    expect(frOneSlots[0].status === 'available' ? [frOneSlots[0].fallbackTotal, frOneSlots[0].goldDelta] : null).toEqual([30, null]);
-    expect(frOneSlots[2].status === 'available' ? [frOneSlots[2].fallbackTotal, frOneSlots[2].goldDelta] : null).toEqual([30, null]);
+    expect(frOneSlots[0].status === 'available' ? [frOneSlots[0].fallbackTotal, frOneSlots[0].goldDelta] : null).toEqual([70, null]);
+    expect(frOneSlots[2].status === 'available' ? [frOneSlots[2].fallbackTotal, frOneSlots[2].goldDelta] : null).toEqual([70, null]);
 
     const frTwo = await projectBundle('Franks', 'franks-paladin-skirmisher', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
     expect(frTwo.batch.evaluation.totals).toEqual({ Food: 85, Wood: 35, Gold: 75, Stone: 0 });
@@ -172,14 +172,14 @@ describe('帝王黄金档位投影、报价、回退与分批标定', () => {
 
     const turksTwo = await projectBundle('Turks', 'turks-hussar-handcannon', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
     expect(turksTwo.batch.goldTiers!.slots[0].status).toBe('natural-gap');
-    expect(turksTwo.batch.goldTiers!.slots[2].status === 'available' ? [turksTwo.batch.goldTiers!.slots[2].fallbackTotal, turksTwo.batch.goldTiers!.slots[2].goldDelta] : null).toEqual([30, null]);
+    expect(turksTwo.batch.goldTiers!.slots[2].status === 'available' ? [turksTwo.batch.goldTiers!.slots[2].fallbackTotal, turksTwo.batch.goldTiers!.slots[2].goldDelta] : null).toEqual([70, null]);
     const turksThree = await projectBundle('Turks', 'turks-hussar-handcannon', { batchQuery: makeBatchQuery({ total: 3, hasExplicitTotal: true }) });
     expect(turksThree.batch.evaluation.totals).toEqual({ Food: 125, Wood: 225, Gold: 275, Stone: 0 });
     expect(turksThree.batch.goldTiers!.slots[2].status === 'available' ? turksThree.batch.goldTiers!.slots[2].goldDelta : null).toBe(60);
 
     const chinaTwo = await projectBundle('Chinese', 'china-chu-ko-nu', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
     expect(chinaTwo.batch.goldTiers!.slots[0].status === 'available' ? [chinaTwo.batch.goldTiers!.slots[0].fallbackTotal, chinaTwo.batch.goldTiers!.slots[0].goldDelta] : null).toEqual([null, null]);
-    expect(chinaTwo.batch.goldTiers!.slots[2].status === 'available' ? [chinaTwo.batch.goldTiers!.slots[2].fallbackTotal, chinaTwo.batch.goldTiers!.slots[2].goldDelta] : null).toEqual([30, null]);
+    expect(chinaTwo.batch.goldTiers!.slots[2].status === 'available' ? [chinaTwo.batch.goldTiers!.slots[2].fallbackTotal, chinaTwo.batch.goldTiers!.slots[2].goldDelta] : null).toEqual([70, null]);
 
     const saxonTwo = await projectBundle('Saxons', 'saxons-halberdier-onager-arbalester', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
     const [sxLow, sxBal, sxHigh] = saxonTwo.batch.goldTiers!.slots;
@@ -197,38 +197,38 @@ describe('帝王黄金档位投影、报价、回退与分批标定', () => {
   });
 
   it.each([
-    ['Khmer', 'khmer-elephant-heavy-scorpion', undefined, [15, 15], undefined],
-    ['Bohemians', 'bohemians-hussite-wagon-handcannon-houfnice', undefined, [14, 14, 2], undefined],
-    ['Ethiopians', 'ethiopians-heavy-camel-siege-onager-skirmisher', undefined, [12, 6, 12], undefined],
-    ['Vietnamese', 'vietnamese-elephant-rattan-arbalester', undefined, [10, 20], undefined],
-    ['Celts', 'celts-champion-siege-push', undefined, [16, 6, 8], undefined],
-    ['Celts', 'celts-champion-siege-push', '567.548.588', [22, 3, 5], undefined],
-    ['Aztecs', 'aztecs-pikeman-so-jaguar-skirmisher', undefined, [12, 6, 12], undefined],
-    ['Georgians', 'georgians-cavalry-so-ranged', undefined, [12, 6, 12], undefined],
-    ['Cumans', 'cumans-paladin-kipchak-so', '569.588.1233', [12, 6, 12], undefined],
-    ['Saracens', 'saracens-mameluke-so-champion', undefined, [12, 6, 12], undefined],
-    ['Saxons', 'saxons-halberdier-onager-arbalester', undefined, [12, 6, 12], 1350],
-    ['Tupi', 'tupi-halberdier-onager-blackwood', undefined, [12, 6, 12], 1080],
-    ['Tupi', 'tupi-halberdier-onager-blackwood', '359.550.492', [12, 6, 12], 1350],
-    ['Tupi', 'tupi-halberdier-onager-blackwood', '2554.2581', [15, 15], 735],
-    ['Burmese', 'burmese-elephant-onager-scorpion', undefined, [12, 6, 12], 2550],
-    ['Burmese', 'burmese-elephant-onager-scorpion', '1134.542', [15, 15], 2175],
-    ['Berbers', 'berbers-heavy-camel-camel-archer-high-gold', undefined, [15, 15], 1620],
-    ['Berbers', 'berbers-heavy-camel-camel-archer-high-gold', '330.550.1009', [12, 6, 12], 2106],
-    ['Gurjaras', 'gurjaras-camel-elephant-archer', undefined, [15, 15], 2100],
-    ['Wu', 'wu-halberdier-onager-ranged', undefined, [12, 6, 12], 1350],
-    ['Wu', 'wu-halberdier-onager-ranged', '1970', [12, 6, 12], 1350],
-    ['Malay', 'malay-elephant-skirmisher-halb-arb', undefined, [10, 20], 455],
-    ['Malay', 'malay-elephant-skirmisher-halb-arb', '359.492', [15, 15], 675],
-    ['Khitans', 'khitans-steppe-mounted-trebuchet', undefined, [3, 27], 1605],
-    ['Khitans', 'khitans-steppe-mounted-trebuchet', '441', [3, 27], 525],
+    ['Khmer', 'khmer-elephant-heavy-scorpion', undefined, [56, 14], undefined],
+    ['Bohemians', 'bohemians-hussite-wagon-handcannon-houfnice', undefined, [11, 54, 5], undefined],
+    ['Ethiopians', 'ethiopians-heavy-camel-siege-onager-skirmisher', undefined, [32, 7, 31], undefined],
+    ['Vietnamese', 'vietnamese-elephant-rattan-arbalester', undefined, [23, 47], undefined],
+    ['Celts', 'celts-champion-siege-push', undefined, [49, 7, 14], undefined],
+    ['Celts', 'celts-champion-siege-push', '567.548.588', [57, 6, 7], undefined],
+    ['Aztecs', 'aztecs-pikeman-so-jaguar-skirmisher', undefined, [32, 7, 31], undefined],
+    ['Georgians', 'georgians-cavalry-so-ranged', undefined, [32, 7, 31], undefined],
+    ['Cumans', 'cumans-paladin-kipchak-so', '569.588.1233', [32, 7, 31], undefined],
+    ['Saracens', 'saracens-mameluke-so-champion', undefined, [32, 7, 31], undefined],
+    ['Saxons', 'saxons-halberdier-onager-arbalester', undefined, [32, 7, 31], 2340],
+    ['Tupi', 'tupi-halberdier-onager-blackwood', undefined, [32, 7, 62], 2340],
+    ['Tupi', 'tupi-halberdier-onager-blackwood', '359.550.492', [32, 7, 31], 2340],
+    ['Tupi', 'tupi-halberdier-onager-blackwood', '2554.2581', [35, 70], 2450],
+    ['Burmese', 'burmese-elephant-onager-scorpion', undefined, [49, 7, 14], 5425],
+    ['Burmese', 'burmese-elephant-onager-scorpion', '1134.542', [56, 14], 4970],
+    ['Berbers', 'berbers-heavy-camel-camel-archer-high-gold', undefined, [35, 35], 3780],
+    ['Berbers', 'berbers-heavy-camel-camel-archer-high-gold', '330.550.1009', [32, 7, 31], 4341],
+    ['Gurjaras', 'gurjaras-camel-elephant-archer', undefined, [35, 35], 4900],
+    ['Wu', 'wu-halberdier-onager-ranged', undefined, [32, 7, 31], 2340],
+    ['Wu', 'wu-halberdier-onager-ranged', '1970', [32, 7, 31], 2340],
+    ['Malay', 'malay-elephant-skirmisher-halb-arb', undefined, [23, 47], 1046.5],
+    ['Malay', 'malay-elephant-skirmisher-halb-arb', '359.492', [35, 35], 1575],
+    ['Khitans', 'khitans-steppe-mounted-trebuchet', undefined, [6, 64], 3610],
+    ['Khitans', 'khitans-steppe-mounted-trebuchet', '441', [6, 64], 1050],
   ] as const)('关键配比与黄金报价锁定：%s / %s (pick=%s)', async (civ, routeId, pick, qtys, gold) => {
     const bundle = await projectBundle(civ, routeId, { pick });
     expect(bundle.batch.evaluation.rows?.map((r) => r.qty)).toEqual([...qtys]);
     if (gold !== undefined) expect(bundle.batch.evaluation.totals?.Gold).toBe(gold);
   });
 
-  it('550 覆写、独科标定、零金低档与 4 类免金提示精确一致', async () => {
+  it('550 默认归入爆发攻城（已清 5 处冗余覆写）、独科标定、零金低档与 4 类免金提示精确一致', async () => {
     for (const [civ, routeId] of [
       ['Tupi', 'tupi-halberdier-onager-blackwood'],
       ['Saxons', 'saxons-halberdier-onager-arbalester'],
@@ -236,7 +236,8 @@ describe('帝王黄金档位投影、报价、回退与分批标定', () => {
       ['Berbers', 'berbers-heavy-camel-camel-archer-high-gold'],
       ['Wu', 'wu-halberdier-onager-ranged'],
     ] as const) {
-      expect(findRouteOrThrow(civ, routeId).batchRoleOverrides).toEqual({ 550: 'siege-burst' });
+      expect(findRouteOrThrow(civ, routeId).batchRoleOverrides).toBeUndefined();
+      expect(resolveFormationBatchRole(550)).toBe('siege-burst');
     }
     for (const [civ, routeId, techs] of [
       ['Koreans', 'koreans-fire-lancer-garrison', [486]], ['Vietnamese', 'vietnamese-halberdier-rattan', [629]],
@@ -254,18 +255,18 @@ describe('帝王黄金档位投影、报价、回退与分批标定', () => {
     }
     const malay = await projectBundle('Malay', 'malay-two-handed-swordsman-sustain');
     const malayFree = await projectBundle('Malay', 'malay-two-handed-swordsman-sustain', { batchQuery: makeBatchQuery({ costTechIds: [625] }) });
-    expect([malay.batch.evaluation.totals?.Gold, malayFree.batch.evaluation.totals?.Gold]).toEqual([600, 0]);
+    expect([malay.batch.evaluation.totals?.Gold, malayFree.batch.evaluation.totals?.Gold]).toEqual([1400, 0]);
     expect(malay.batch.evaluation.freeGoldTechHints[0]?.text).toBe('研究强征兵役后，双手剑士训练 0 金，升级费另计。');
     expect(malayFree.batch.evaluation.freeGoldTechHints[0]?.text).toBe('已研究强征兵役，双手剑士训练 0 金，升级费另计。');
 
     const persian = await projectBundle('Persians', 'persian-savar-crossbow-bombard', { batchQuery: makeBatchQuery({ unlockTechIds: [47] }) });
     const persianFree = await projectBundle('Persians', 'persian-savar-crossbow-bombard', { batchQuery: makeBatchQuery({ unlockTechIds: [47], costTechIds: [488] }) });
-    expect([persian.batch.evaluation.totals?.Gold, persianFree.batch.evaluation.totals?.Gold]).toEqual([2130, 1500]);
+    expect([persian.batch.evaluation.totals?.Gold, persianFree.batch.evaluation.totals?.Gold]).toEqual([5040, 3600]);
 
     const magyar = await projectBundle('Magyars', 'magyars-huszar-hca');
     const magyarFree = await projectBundle('Magyars', 'magyars-huszar-hca', { batchQuery: makeBatchQuery({ costTechIds: [514] }) });
     expect([magyar.batch.evaluation.totals?.Gold, magyarFree.batch.evaluation.totals?.Gold, magyarFree.batch.evaluation.freeGoldTechHints[0]?.affectedUnitNames]).toEqual([
-      1870, 1240, ['精锐马扎尔骠骑'],
+      4405, 2920, ['精锐马扎尔骠骑'],
     ]);
 
     const incas = await projectBundle('Incas', 'incas-halberdier-slinger-zero-gold');

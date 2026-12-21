@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import type {
   CivFormationRoute, FormationCatalog, ImperialGoldTierId, ImperialGoldTierSlot, ImperialGoldTiersProjection,
 } from '../../../domain/civFormations';
-import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../../domain/formationBatchAlloc';
+import { FORMATION_AGE_DEFAULT_POP } from '../../../domain/formationBatchAlloc';
 import { buildFormationsSearch, type FormationsSearchParams } from '../../../domain/formationRoute';
 import { batchToSearchParams, fmtVal, serializeBatchKey } from './formationQueryParams';
-import { getCachedProjectedBundle, projectFormationBundleCached, type CivFormationsModule, type ProjectedFormationBundle } from './formationsLoader';
+import { formationMinPopForUnits, getCachedProjectedBundle, projectFormationBundleCached, type CivFormationsModule, type ProjectedFormationBundle } from './formationsLoader';
 import { useScopedAnnouncement } from './useScopedAnnouncement';
 
 const TIER_SHORT_LABEL: Record<ImperialGoldTierId, string> = { low: '缺金', balanced: '常规', high: '充裕' };
@@ -38,7 +38,7 @@ function formatPriceAnnouncement(slot: AvailableSlot, bundle: ProjectedFormation
     ev.pricingStatus === 'exact' && ev.totals ? `训练用金 ${fmtVal(ev.totals.Gold)} 金`
     : ev.pricingStatus === 'unlock-required' ? `需先确认${ev.missingUnlocks.map((u) => u.zh).join('、')}`
     : ev.pricingStatus === 'estimate' ? '估算' : '当前搭配暂时无法核费';
-  return `${TIER_SHORT_LABEL[slot.tierId]}，${bundle?.batch.displayTitle ?? slot.displayTitle}，${ev.total} 名，${summary}`;
+  return `${TIER_SHORT_LABEL[slot.tierId]}，${bundle?.batch.displayTitle ?? slot.displayTitle}，${ev.total} 人口，${summary}`;
 }
 
 function releaseCapture(el: HTMLElement, pointerId: number): void {
@@ -51,7 +51,7 @@ export function useFormationGoldSlider({
 }: UseFormationGoldSliderOptions) {
   const availableSlots: readonly AvailableSlot[] = useMemo(() => goldTiers?.availableSlots ?? [], [goldTiers]);
   const activeTierId = goldTiers?.activeTierId ?? null;
-  const currentTotal = activeBundle?.batch.evaluation.total ?? FORMATION_BATCH_DEFAULT_TOTAL;
+  const currentTotal = activeBundle?.batch.evaluation.total ?? FORMATION_AGE_DEFAULT_POP[4];
 
   const trackRef = useRef<HTMLDivElement>(null), sliderRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<GoldDragSnapshot | null>(null);
@@ -77,9 +77,10 @@ export function useFormationGoldSlider({
     const slot = slotForTier(tierId);
     const targetRoute = slot && allRoutes ? allRoutes.find((r) => r.id === slot.targetRouteId) : null;
     if (!slot || !formationsData || !catalog || !targetRoute) return;
-    const targetMin = slot.options[0]?.unitIds.length ?? slot.quote.minTotal;
-    const previewTotal = startTotal >= targetMin ? startTotal : Math.max(FORMATION_BATCH_DEFAULT_TOTAL, targetMin);
-    const batchQuery = { kind: 'valid' as const, values: { total: previewTotal, hasExplicitTotal: previewTotal !== FORMATION_BATCH_DEFAULT_TOTAL } };
+    const targetUnits = slot.options[0]?.unitIds ?? [];
+    const targetMin = targetUnits.length ? formationMinPopForUnits(catalog, targetUnits, targetRoute.batchRoleOverrides) : slot.quote.minTotal;
+    const previewTotal = startTotal >= targetMin ? startTotal : Math.max(FORMATION_AGE_DEFAULT_POP[4], targetMin);
+    const batchQuery = { kind: 'valid' as const, values: { total: previewTotal, hasExplicitTotal: previewTotal !== FORMATION_AGE_DEFAULT_POP[4] } };
     const batchKey = serializeBatchKey(batchQuery);
     const cached = getCachedProjectedBundle(civEn, 4, targetRoute.id, slot.targetPick, catalog, batchKey, 'default');
     const seq = ++previewSeqRef.current;
@@ -97,10 +98,11 @@ export function useFormationGoldSlider({
     if (activeTierId === tierId && !goldTiers?.isCandidateView) { setPreviewState(null); return; }
     const firstOpt = slot.options[0];
     const targetRouteId = firstOpt?.routeId ?? slot.targetRouteId, targetPick = firstOpt?.pick ?? slot.targetPick;
-    const targetMin = firstOpt?.unitIds.length ?? slot.quote.minTotal;
+    const targetRoute = allRoutes?.find((r) => r.id === targetRouteId);
+    const targetMin = firstOpt && catalog ? formationMinPopForUnits(catalog, firstOpt.unitIds, targetRoute?.batchRoleOverrides) : slot.quote.minTotal;
     const lifted = fromTotal < targetMin;
-    const nextTotal = lifted ? Math.max(FORMATION_BATCH_DEFAULT_TOTAL, targetMin) : fromTotal;
-    const nextParams: FormationsSearchParams = { civ: civEn, age: 4, route: targetRouteId, ...(targetPick ? { pick: targetPick } : {}), ...batchToSearchParams({ total: nextTotal }) };
+    const nextTotal = lifted ? Math.max(FORMATION_AGE_DEFAULT_POP[4], targetMin) : fromTotal;
+    const nextParams: FormationsSearchParams = { civ: civEn, age: 4, route: targetRouteId, ...(targetPick ? { pick: targetPick } : {}), ...batchToSearchParams({ total: nextTotal, age: 4 }) };
     const nextSearch = buildFormationsSearch(nextParams);
     if (lifted) onMinTotalLift(nextSearch, targetMin, nextTotal); else onClearMinTotalLift();
     setPreviewState((prev) => (prev && prev.tierId === tierId ? { ...prev, expectedSearch: nextSearch } : null));
@@ -108,7 +110,7 @@ export function useFormationGoldSlider({
     onAnnounce();
     onCommitNavigation(nextParams);
     if (focusSliderAfterCandidate) requestAnimationFrame(() => sliderRef.current?.focus({ preventScroll: true }));
-  }, [activeTierId, announceTier, civEn, disabled, goldTiers?.isCandidateView, onAnnounce, onClearMinTotalLift, onCommitNavigation, onMinTotalLift, slotForTier]);
+  }, [activeTierId, allRoutes, announceTier, catalog, civEn, disabled, goldTiers?.isCandidateView, onAnnounce, onClearMinTotalLift, onCommitNavigation, onMinTotalLift, slotForTier]);
 
   const cancelDrag = useCallback(() => {
     const snap = dragRef.current;

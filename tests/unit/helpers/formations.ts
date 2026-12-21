@@ -27,7 +27,7 @@ export const makeBatchQuery = (
   values: Partial<Extract<FormationBatchQuery, { kind: 'valid' }>['values']> = {},
 ): FormationBatchQuery => ({
   kind: 'valid',
-  values: { total: 30, hasExplicitTotal: false, ...values },
+  values: { hasExplicitTotal: false, ...values },
 });
 
 export function expectExactCost(actual: Cost | null | undefined, expected: Cost, label?: string) {

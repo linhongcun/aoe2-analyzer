@@ -178,7 +178,7 @@ export const InvalidPickState = ({
   </StateCardShell>
 );
 
-export const InvalidBatchLinkBanner = ({ reason, onReset }: { readonly reason: string; readonly onReset: () => void }) => (
+export const InvalidBatchLinkBanner = ({ reason, defaultPop, onReset }: { readonly reason: string; readonly defaultPop: number; readonly onReset: () => void }) => (
   <section className="fm-conflict-banner ds-row-wrap-between" role="alert" data-testid="fm-invalid-batch-banner">
     <div className="fm-conflict-copy">
       <h2><Icon name="triangle-alert" /><span>链接参数不符</span></h2>
@@ -186,7 +186,7 @@ export const InvalidBatchLinkBanner = ({ reason, onReset }: { readonly reason: s
     </div>
     <div className="fm-conflict-actions">
       <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-reset-batch-link" onClick={onReset}>
-        <Icon name="rotate-ccw" /><span>重设为 30 名</span>
+        <Icon name="rotate-ccw" /><span>重设为 {defaultPop} 人口</span>
       </button>
     </div>
   </section>

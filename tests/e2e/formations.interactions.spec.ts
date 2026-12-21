@@ -119,8 +119,8 @@ test('付费解锁门控、估算降级与特科免金实时联动', async ({ pa
 
   await page.getByTestId('fm-assume-unlock-47').click();
   await expect(page).toHaveURL(/unlock=47/);
-  await expect(page.getByTestId('fm-total-gold')).toHaveText('750');
-  await expect(page.getByTestId('fm-gold-delta-low')).toContainText('少用 750 金');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('1,750');
+  await expect(page.getByTestId('fm-gold-delta-low')).toContainText('少用 1,750 金');
   const { params } = await expectSingleSideMixDuelHref(page);
   const decoded = decodeMixedDuel(params);
   expect(decoded.bPending).toBe(true);
@@ -139,13 +139,13 @@ test('付费解锁门控、估算降级与特科免金实时联动', async ({ pa
   await selectGoldTier(page, 'high');
   await expect(page).toHaveURL(/route=mapuche-imperial-bolas-hold&pick=2568/);
   await expect(page).not.toHaveURL(/ctech=/);
-  await expect(page.getByTestId('fm-total-gold')).toHaveText('1,425');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('3,325');
 
   // 特科免金实时联动（波斯 488 / 马来 625 / 马扎尔 514）
   const freeGoldCases = [
-    { path: '/formations?civ=Persians&age=4&route=persian-savar-crossbow-bombard&unlock=47', tech: 488, before: '2,130', after: '1,500' },
-    { path: '/formations?civ=Malay&age=4&route=malay-two-handed-swordsman-sustain', tech: 625, before: '600', after: '0' },
-    { path: '/formations?civ=Magyars&age=4&route=magyars-huszar-hca', tech: 514, before: '1,870', after: '1,240' },
+    { path: '/formations?civ=Persians&age=4&route=persian-savar-crossbow-bombard&unlock=47', tech: 488, before: '5,040', after: '3,600' },
+    { path: '/formations?civ=Malay&age=4&route=malay-two-handed-swordsman-sustain', tech: 625, before: '1,400', after: '0' },
+    { path: '/formations?civ=Magyars&age=4&route=magyars-huszar-hca', tech: 514, before: '4,405', after: '2,920' },
   ] as const;
   for (const item of freeGoldCases) {
     await openHash(item.path, { ready: `[data-testid="fm-cost-tech-${item.tech}"]`, viewport: DESKTOP });
@@ -184,12 +184,12 @@ test('越界校验、坏链/损坏队列隔离、生产弹层与单侧 PK/总价
   await expect(page.locator('#fm-production-confirm')).toContainText('重新确认生产建筑');
 
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&n=121', { ready: '#fm-duel' });
-  await expect(page.getByTestId('fm-fast-fallback-note')).toHaveText('野战单位超过 120 名，单位 PK 将使用快速解析。');
+  await expect(page.getByTestId('fm-fast-fallback-note')).toHaveText('实占 121 人口 / 实编 121 名，超 120 实体将用快速解析。');
 
   // 撒克逊巨投单次提示 + 生产弹层校验/暂停 1-0/提交/返回回焦 + 穆伊斯卡切训练建筑 12->104
   await openHash('/formations?civ=Saxons&age=4&route=saxons-retainer-tower', { ready: '#fm-duel' });
   await expect(page.getByTestId('fm-trebuchet-note')).toHaveCount(1);
-  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机 2 名不支持 PK');
+  await expect(page.getByTestId('fm-trebuchet-note')).toContainText('巨型投石机 5 架不参加 PK');
   const { href: saxonDuel } = await expectSingleSideMixDuelHref(page);
   expect(decodeURIComponent(saxonDuel)).not.toContain('"uid":"331"');
 
@@ -232,7 +232,7 @@ test('越界校验、坏链/损坏队列隔离、生产弹层与单侧 PK/总价
   await page.goBack();
   await expect(page.locator('#fm-duel')).toBeFocused({ timeout: 10_000 });
   await expect(page.locator('#fm-duel')).toHaveAttribute('data-return-focus', '1');
-  expect(decodeMixedDuel(queryFromHref((await page.locator('#fm-duel').getAttribute('href'))!)).input.a.rows[0]?.qty).toBe('14');
+  expect(decodeMixedDuel(queryFromHref((await page.locator('#fm-duel').getAttribute('href'))!)).input.a.rows[0]?.qty).toBe('33');
   await page.getByTestId('fm-help-toggle').focus();
   await expect(page.locator('#fm-duel')).not.toHaveAttribute('data-return-focus', '1');
   await openProductionViaConfirm(page);
@@ -246,19 +246,19 @@ test('越界校验、坏链/损坏队列隔离、生产弹层与单侧 PK/总价
   await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&pick=531', { ready: '#fm-train-total' });
   await page.locator('#fm-train-total').click();
   await expect(page).toHaveURL(/#\/production\?.*mode=train-total/);
-  expect(hashParams(page).get('units')).toBe('569:15,531:15');
+  expect(hashParams(page).get('units')).toBe('569:35,531:35');
   await page.goBack();
   await expect(page.locator('#fm-train-total')).toBeFocused({ timeout: 10_000 });
 });
 
-test('代表文明职责配比、余出提示、禁用单位与独科展示核对', async ({ page, openHash }) => {
+test('代表文明职责配比、零留余提示、禁用单位与独科展示核对', async ({ page, openHash }) => {
   test.setTimeout(180_000);
 
-  // 图皮整批余出 1 名不进 PK
+  // 图皮帝王默认 70 人口偶数对齐零留余
   await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier', { ready: '[data-testid="fm-surplus-note"]', viewport: DESKTOP });
-  await expect(page.getByTestId('fm-total-gold')).toHaveText('360');
-  await expect(page.getByTestId('fm-surplus-note')).toContainText('实际交付 31 名');
-  await expect(page.getByTestId('fm-surplus-note')).toContainText('多出的 1 名不进入单位 PK');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('1,575');
+  await expect(page.getByTestId('fm-surplus-note')).toContainText('整批交付 105 只');
+  await expect(page.getByTestId('fm-surplus-note')).toContainText('留余 0 只');
 
   // 土耳其禁用兵种排除与免费前置；勃艮第封建注记
   await openHash('/formations?civ=Turks&route=turks-hussar-handcannon', { ready: '#formation-turks-hussar-handcannon' });
@@ -272,23 +272,23 @@ test('代表文明职责配比、余出提示、禁用单位与独科展示核�
   await page.getByTestId('fm-details-toggle').click();
   await expect(page.getByTestId('fm-details-body')).toContainText('弗拉芒民兵每件 35 食 25 金');
 
-  // 柏柏尔 & 吴 12/6/12 职责配比 + 马来换搭配 + 瞿折罗缺档转正
+  // 柏柏尔 & 吴 32/7/31 职责配比 + 马来换搭配 + 瞿折罗缺档转正
   await openHash('/formations?civ=Berbers&age=4&route=berbers-heavy-camel-camel-archer-high-gold', { ready: '[data-testid="fm-gold-panel"]' });
   await openLineupModalAndSelect(page, { routeId: 'berbers-heavy-camel-camel-archer-high-gold', pick: '330.550.1009' });
-  await expect(page.getByTestId('fm-roster-qty-330')).toContainText('12 名');
-  await expect(page.getByTestId('fm-roster-qty-550')).toContainText('6 名');
-  await expect(page.getByTestId('fm-roster-qty-1009')).toContainText('12 名');
-  await expect(page.getByTestId('fm-total-gold')).toHaveText('2,106');
+  await expect(page.getByTestId('fm-roster-qty-330')).toContainText('32 只');
+  await expect(page.getByTestId('fm-roster-qty-550')).toContainText('7 只');
+  await expect(page.getByTestId('fm-roster-qty-1009')).toContainText('31 只');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('4,341');
 
   await openHash('/formations?civ=Wu&age=4&route=wu-halberdier-onager-ranged', { ready: '[data-testid="fm-gold-panel"]' });
-  await expect(page.getByTestId('fm-roster-qty-550')).toContainText('6 名');
+  await expect(page.getByTestId('fm-roster-qty-550')).toContainText('7 只');
   await openLineupModalAndSelect(page, { routeId: 'wu-halberdier-onager-ranged', pick: '1970' });
-  await expect(page.getByTestId('fm-roster-qty-1970')).toContainText('12 名');
+  await expect(page.getByTestId('fm-roster-qty-1970')).toContainText('31 只');
 
   await openHash('/formations?civ=Malay&age=4&route=malay-elephant-skirmisher-halb-arb', { ready: '[data-testid="fm-gold-panel"]' });
-  await expect(page.getByTestId('fm-roster-qty-1134')).toContainText('10 名');
+  await expect(page.getByTestId('fm-roster-qty-1134')).toContainText('23 只');
   await openLineupModalAndSelect(page, { routeId: 'malay-elephant-skirmisher-halb-arb', pick: '359.492' });
-  await expect(page.getByTestId('fm-total-gold')).toHaveText('675');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('1,575');
 
   await openHash('/formations?civ=Gurjaras&age=4&route=gurjaras-camel-elephant-archer', { ready: '[data-testid="fm-gold-panel"]' });
   await expect(page.locator('.fm-pill-candidate')).toHaveCount(0);
@@ -348,12 +348,12 @@ test('低兵量直达无空节、键盘一步恢复回焦、复合解锁双顺�
   await expect(totalInput).toHaveValue('1');
   await expect(totalInput).toHaveAttribute('aria-invalid', 'true');
   await expect(totalInput).toHaveAttribute('aria-describedby', 'fm-total-error');
-  await expect(page.getByTestId('fm-total-error')).toContainText('总兵量须为 2–200 的整数。');
-  await expect(page.getByTestId('fm-fix-total')).toContainText('恢复 2 名');
+  await expect(page.getByTestId('fm-total-error')).toContainText('至少需 2 人口');
+  await expect(page.getByTestId('fm-fix-total')).toContainText('恢复 2 人口');
   await expect(page.getByTestId('fm-roster-qty-569')).toHaveText('—');
   await expect(page.getByTestId('fm-roster-qty-6')).toHaveText('—');
   await expect(page.getByTestId('fm-total-prices')).toHaveCount(0);
-  await expect(page.getByTestId('fm-low-count-price-note')).toHaveText('总兵量不足，请在上方调整或恢复总兵量后再核对。');
+  await expect(page.getByTestId('fm-low-count-price-note')).toHaveText('人口预算不足，请在上方调整或恢复人口预算后再核对。');
   await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
   await expect(page.locator('#fm-duel')).toBeDisabled();
   await expect(page.locator('#fm-production-confirm')).toBeDisabled();
@@ -365,15 +365,16 @@ test('低兵量直达无空节、键盘一步恢复回焦、复合解锁双顺�
   await expect(page.getByTestId('formation-upgrade-cost')).toContainText('1,600 食 230 木 1,180 金');
   await expect(page.getByTestId('formation-upgrade-continuation')).toContainText('1,300 食 230 木 880 金');
   await expect(page.getByTestId('formation-sustain-cost')).toContainText('188.182 食 95.455 木 150 金');
-  await expect(page.getByTestId('fm-gold-delta-low')).toContainText('兵量不足，暂不比较');
-  await expect(page.getByTestId('fm-gold-delta-high')).toContainText('兵量不足，暂不比较');
+  await expect(page.getByTestId('fm-gold-delta-low')).toContainText('人口不足，暂不比较');
+  await expect(page.getByTestId('fm-gold-delta-high')).toContainText('人口不足，暂不比较');
   await expect(page.getByTestId('formation-basis-note')).toBeVisible();
 
   await totalInput.focus();
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('fm-total-plus')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByTestId('fm-fix-total')).toBeFocused();
+  await expect(page.getByTestId('fm-pop-preset-30')).toBeFocused();
+  await page.getByTestId('fm-fix-total').focus();
   await page.keyboard.press('Enter');
 
   await expect(page).toHaveURL(/route=franks-paladin-skirmisher&n=2/);
@@ -382,8 +383,8 @@ test('低兵量直达无空节、键盘一步恢复回焦、复合解锁双顺�
   await expect(totalInput).not.toHaveAttribute('aria-invalid', 'true');
   await expect(totalInput).not.toHaveAttribute('aria-describedby', 'fm-total-error');
   await expect(page.getByTestId('fm-total-error')).toHaveCount(0);
-  await expect(page.getByTestId('fm-roster-qty-569')).toContainText('1 名');
-  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('1 名');
+  await expect(page.getByTestId('fm-roster-qty-569')).toContainText('1 只');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('1 只');
   await expect(page.getByTestId('fm-total-food')).toHaveText('85');
   await expect(page.getByTestId('fm-total-wood')).toHaveText('35');
   await expect(page.getByTestId('fm-total-gold')).toHaveText('75');
@@ -426,7 +427,7 @@ test('低兵量直达无空节、键盘一步恢复回焦、复合解锁双顺�
     await page.getByTestId('fm-details-toggle').click();
     await expect(page.getByTestId('fm-unit-price-breakdown')).toHaveCount(0);
     await page.getByTestId(`fm-assume-unlock-${c.unlock}`).click();
-    await expect(page.getByTestId('fm-low-count-price-note')).toHaveText('总兵量不足，请在上方调整或恢复总兵量后再核对。');
+    await expect(page.getByTestId('fm-low-count-price-note')).toHaveText('人口预算不足，请在上方调整或恢复人口预算后再核对。');
     await expect(page.getByTestId('fm-unit-price-breakdown')).toHaveCount(0);
     await page.getByTestId('fm-fix-total').click();
     await expect(totalInput).toHaveValue(c.target);
@@ -464,8 +465,8 @@ test('低兵量直达无空节、键盘一步恢复回焦、复合解锁双顺�
       if (bad === '1') await totalInput.fill('');
       await totalInput.fill(bad);
       const err = page.getByTestId('fm-total-error');
-      await expect(err).toContainText(`请输入 ${cfg.min} 至 200 的整数。`);
-      if (cfg.hasValid) await expect(err).toContainText(`仍按 ${cfg.target} 名计算。`);
+      await expect(err).toContainText(`请输入 ${cfg.min} 至 200 的整数人口。`);
+      if (cfg.hasValid) await expect(err).toContainText(`仍按 ${cfg.target} 人口计算。`);
       else await expect(err).not.toContainText('仍按');
       await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
       if (await page.getByTestId('fm-alt-trigger').count()) await expect(page.getByTestId('fm-alt-trigger')).toBeDisabled();
@@ -483,14 +484,14 @@ test('低兵量直达无空节、键盘一步恢复回焦、复合解锁双顺�
   await expect(page).toHaveURL(/ctech=488/);
 
   for (const qCase of [
-    { path: '/formations?civ=Saxons&age=4&route=saxons-retainer-tower&n=1&queue=2706:82:1,331:82:0', ids: [2706, 331] as const, expected: ['1', '0'] as const },
-    { path: '/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&n=1&queue=569:101:2,6:87:1', ids: [569, 6] as const, expected: ['2', '1'] as const },
-    { path: '/formations?civ=Saxons&age=4&route=saxons-retainer-tower&n=1&queue=331:82:0,2706:82:1', ids: [2706, 331] as const, expected: ['1', '1'] as const },
-    { path: '/formations?civ=Saxons&age=4&route=saxons-retainer-tower&n=1&queue=2706:82:0,331:82:0', ids: [2706, 331] as const, expected: ['1', '1'] as const },
+    { path: '/formations?civ=Saxons&age=4&route=saxons-retainer-tower&n=1&queue=2706:82:1,331:82:0', min: '3', ids: [2706, 331] as const, expected: ['1', '0'] as const },
+    { path: '/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&n=1&queue=569:101:2,6:87:1', min: '2', ids: [569, 6] as const, expected: ['2', '1'] as const },
+    { path: '/formations?civ=Saxons&age=4&route=saxons-retainer-tower&n=1&queue=331:82:0,2706:82:1', min: '3', ids: [2706, 331] as const, expected: ['1', '1'] as const },
+    { path: '/formations?civ=Saxons&age=4&route=saxons-retainer-tower&n=1&queue=2706:82:0,331:82:0', min: '3', ids: [2706, 331] as const, expected: ['1', '1'] as const },
   ]) {
     await openHash(qCase.path, { ready: '[data-testid="fm-fix-total"]' });
     await page.getByTestId('fm-fix-total').click();
-    await expect(totalInput).toHaveValue('2');
+    await expect(totalInput).toHaveValue(qCase.min);
     await page.locator('#fm-production-confirm').click();
     const modal = page.getByTestId('fm-production-modal');
     await expect(modal.getByTestId(`fm-prod-count-${qCase.ids[0]}`)).toHaveValue(qCase.expected[0]);

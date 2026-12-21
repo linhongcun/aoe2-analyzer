@@ -1,79 +1,104 @@
-/** 阵容推荐整批 O(n) 计费共享类型与逐行核费工具（civFormations 动态分包子树内）。 */
-import { computeFormationShareTenths, type FormationBatchRowConstraint } from './formationBatchAlloc';
-import { emptyCost, RESOURCE_KEYS, roundTo, type ResourceKey } from './shared/formatNumbers';
-import { batchesForQty, deliveredQty } from './trainBatch';
-import type { TrainTotalLine } from './trainTotal';
+/** 阵容核价账单行、科技选项类型与成批训练折算（civFormations 动态分包子树内）。 */
 import type { Cost } from './types';
+import type { FormationAllocatedPopRow } from './formationBatchAlloc';
 
-export type { ResourceKey };
+export type ResourceKey = 'Food' | 'Wood' | 'Gold' | 'Stone';
+export type FormationCostTotals = Record<ResourceKey, number>;
+export type FormationBatchPricingStatus = 'exact' | 'estimate' | 'unlock-required' | 'unavailable';
+export interface FormationBatchInPlaceError {
+  readonly kind: 'total-out-of-range'; readonly message: string; readonly minTotal: number; readonly suggestedTotal: number;
+}
 
-export interface BatchFreeUnlockInfo { readonly techId: number; readonly zh: string; }
 export interface BatchUnlockOption {
   readonly techId: number; readonly zh: string; readonly selectable: boolean; readonly selected: boolean;
   readonly affectedUnitIds: readonly number[]; readonly affectedUnitNames: readonly string[];
 }
-export interface BatchCostTechOption { readonly techId: number; readonly zh: string; readonly supported: boolean; readonly partial: boolean; readonly selected: boolean; }
+export interface BatchFreeUnlockInfo { readonly techId: number; readonly zh: string }
+export interface BatchCostTechOption {
+  readonly techId: number;
+  readonly zh: string;
+  readonly supported: boolean;
+  readonly partial: boolean;
+  readonly selected: boolean;
+  /** 费用、人口空间或二者兼有；URL 统一仍走 ctech。 */
+  readonly effectKind: 'cost' | 'pop-space' | 'both';
+  readonly affectedUnitIds?: readonly number[];
+  readonly effectivePopSpace?: number;
+  readonly researchCost?: Cost;
+}
+
 export interface QuotedBatchUnitLine {
   readonly unitId: number; readonly unitZh: string; readonly trainCount: number; readonly cost: Cost | null;
-  readonly notes: readonly string[]; readonly pricingProblems: readonly string[]; readonly status: TrainTotalLine['status'];
-  readonly reason: string; readonly needUnlockId: number | null; readonly unlockName: string; readonly unlockSelectable: boolean;
-}
-export interface BilledBatchRow {
-  readonly unitId: number; readonly unitZh: string; readonly qty: number; readonly shareTenths: number; readonly trainCount: number;
-  readonly unitBatchCost: Cost | null; readonly billedBatches: number; readonly deliveredQty: number; readonly surplusQty: number;
-  readonly subtotal: Cost | null; readonly locked: boolean; readonly minQty: number;
   readonly notes: readonly string[]; readonly pricingProblems: readonly string[];
+  readonly status: 'ok' | 'pending' | 'badqty' | 'unavail'; readonly reason: string;
+  readonly needUnlockId: number | null; readonly unlockName: string; readonly unlockSelectable: boolean;
 }
-export interface FormationCostTotals { readonly Food: number; readonly Wood: number; readonly Gold: number; readonly Stone: number; }
-export type FormationBatchPricingStatus = 'exact' | 'unlock-required' | 'estimate' | 'unavailable';
-export interface FormationBatchInPlaceError { readonly kind: 'total-out-of-range'; readonly message: string; readonly minTotal?: number; readonly suggestedTotal?: number; }
 
-export const round3 = (value: number): number => roundTo(value, 3);
-export const zeroTotals = (): FormationCostTotals => emptyCost();
-export const diffTotals = (target: FormationCostTotals, base: FormationCostTotals): FormationCostTotals => ({
-  Food: round3(target.Food - base.Food), Wood: round3(target.Wood - base.Wood),
-  Gold: round3(target.Gold - base.Gold), Stone: round3(target.Stone - base.Stone),
-});
+export interface BilledBatchRow {
+  readonly unitId: number; readonly unitZh: string; readonly qty: number;
+  /** 人口占比千分位（各行合计恰为 1000）；shareTenths 为兼容别名，同义同值。 */
+  readonly popShareTenths: number; readonly shareTenths: number;
+  readonly popPerUnit: number; readonly popUsed: number; readonly popUsedMilli: number;
+  readonly minQty: number; readonly trainCount: number; readonly billedBatches: number;
+  readonly deliveredQty: number; readonly surplusQty: number; readonly lockedByTrainLimit: boolean;
+  readonly unitBatchCost: Cost | null; readonly subtotal: Cost | null;
+}
+export interface BilledBatchRoster {
+  readonly rows: readonly BilledBatchRow[]; readonly total: FormationCostTotals;
+  readonly unweightedSum: number; readonly goldSharePct: number | null;
+  readonly totalDeliveredQty: number; readonly totalSurplusQty: number;
+  readonly totalPopUsedMilli: number; readonly totalPopUsed: number;
+}
 
-/** O(n) 整批精确计费，与 trainTotal 逐比特一致。 */
+const RES: readonly ResourceKey[] = ['Food', 'Wood', 'Gold', 'Stone'];
+export const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
+function scaleCost(cost: Cost, n: number): Cost {
+  const out: Cost = {};
+  for (const key of RES) {
+    const value = cost[key];
+    if (value !== undefined && value !== 0) out[key] = value * n;
+  }
+  return out;
+}
+function addInto(total: FormationCostTotals, part: Cost): void {
+  for (const key of RES) total[key] = round3((total[key] ?? 0) + (part[key] ?? 0));
+}
+
+/**
+ * 由人口分配结果与单价核费。成批单位在分配器中按整批步进，
+ * 因此 billedBatches 直接采用分配步数，不再按目标只数二次向上取整。
+ */
 export function billRosterFromQuotedLines(
-  quotedLines: readonly QuotedBatchUnitLine[], qtys: readonly number[], constraints: readonly FormationBatchRowConstraint[], totalQty: number,
-): {
-  readonly rows: readonly BilledBatchRow[]; readonly total: FormationCostTotals; readonly unweightedSum: number;
-  readonly goldSharePct: number | null; readonly totalDeliveredQty: number; readonly totalSurplusQty: number;
-} {
-  const shares = computeFormationShareTenths(qtys, totalQty);
-  let food = 0, wood = 0, gold = 0, stone = 0, totalDeliveredQty = 0;
-
-  const rows: BilledBatchRow[] = quotedLines.map((line, i) => {
-    const qty = qtys[i] ?? 0, tc = line.trainCount;
-    const billedBatches = batchesForQty(qty, tc), deliv = deliveredQty(qty, tc);
-    totalDeliveredQty += deliv;
-    let subtotal: Cost | null = null;
-    if (line.cost !== null) {
-      const sub: Cost = {};
-      for (const res of RESOURCE_KEYS) {
-        const unitVal = line.cost[res] ?? 0;
-        if (unitVal > 0) sub[res] = round3(unitVal * billedBatches);
-      }
-      subtotal = sub;
-      food = round3(food + (line.cost.Food ?? 0) * billedBatches);
-      wood = round3(wood + (line.cost.Wood ?? 0) * billedBatches);
-      gold = round3(gold + (line.cost.Gold ?? 0) * billedBatches);
-      stone = round3(stone + (line.cost.Stone ?? 0) * billedBatches);
+  lines: readonly QuotedBatchUnitLine[],
+  allocationRows: readonly FormationAllocatedPopRow[],
+  totalPopUsedMilli = allocationRows.reduce((sum, row) => sum + row.popUsedMilli, 0),
+): BilledBatchRoster {
+  const rows: BilledBatchRow[] = allocationRows.map((alloc) => {
+    const line = lines.find((l) => l.unitId === alloc.unitId);
+    if (!line || alloc.trainCount !== line.trainCount) {
+      throw new Error(`billRosterFromQuotedLines: mismatched allocation row ${alloc.unitId}`);
     }
-    const constraint = constraints[i];
+    const unitBatchCost = line.cost;
+    const subtotal = unitBatchCost ? scaleCost(unitBatchCost, alloc.billedBatches) : null;
     return {
-      unitId: line.unitId, unitZh: line.unitZh, qty, shareTenths: shares[i] ?? 0, trainCount: tc, unitBatchCost: line.cost,
-      billedBatches, deliveredQty: deliv, surplusQty: Math.max(0, deliv - qty), subtotal,
-      locked: constraint?.lockedQty !== undefined, minQty: constraint?.minQty ?? 1, notes: line.notes, pricingProblems: line.pricingProblems,
+      unitId: alloc.unitId, unitZh: line.unitZh, qty: alloc.qty,
+      popShareTenths: alloc.popShareTenths, shareTenths: alloc.popShareTenths,
+      popPerUnit: alloc.popPerUnit, popUsed: alloc.popUsed, popUsedMilli: alloc.popUsedMilli,
+      minQty: alloc.minQty, trainCount: alloc.trainCount, billedBatches: alloc.billedBatches,
+      deliveredQty: alloc.deliveredQty, surplusQty: alloc.surplusQty, lockedByTrainLimit: alloc.lockedByTrainLimit,
+      unitBatchCost, subtotal,
     };
   });
-
-  const total: FormationCostTotals = { Food: food, Wood: wood, Gold: gold, Stone: stone };
-  const unweightedSum = round3(food + wood + gold + stone);
+  const total: FormationCostTotals = { Food: 0, Wood: 0, Gold: 0, Stone: 0 };
+  for (const row of rows) if (row.subtotal) addInto(total, row.subtotal);
+  const unweightedSum = round3(total.Food + total.Wood + total.Gold + total.Stone);
+  const goldSharePct = unweightedSum > 0 ? round3((total.Gold / unweightedSum) * 100) : null;
   return {
-    rows, total, unweightedSum, goldSharePct: unweightedSum > 0 ? round3((gold / unweightedSum) * 100) : null,
-    totalDeliveredQty, totalSurplusQty: Math.max(0, totalDeliveredQty - totalQty),
+    rows, total, unweightedSum, goldSharePct,
+    totalDeliveredQty: rows.reduce((sum, row) => sum + row.deliveredQty, 0),
+    totalSurplusQty: rows.reduce((sum, row) => sum + row.surplusQty, 0),
+    totalPopUsedMilli,
+    totalPopUsed: totalPopUsedMilli / 1000,
   };
 }

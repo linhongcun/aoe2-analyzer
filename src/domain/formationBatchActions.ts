@@ -17,6 +17,7 @@ import { MIXED_RULE, mixedFighterError } from './mixedFight';
 import { calculateProduction, encodeProduction, freeProductionTechs, productionTechs, type ProductionConfig } from './production';
 import { baseStats, makeSimContext } from './simulator';
 import { unitAvailable } from './unitAvailability';
+import { applicablePopSpaceTechs } from './unitPopulation';
 
 export interface BatchTrainTotalAction {
   readonly href?: string; readonly techIds: readonly number[]; readonly rows: readonly { readonly unitId: number; readonly qty: number }[];
@@ -25,9 +26,9 @@ export interface BatchTrainTotalAction {
 export interface BatchDuelAction {
   readonly href?: string; readonly label: string;
   readonly aFieldRows: readonly { readonly unitId: number; readonly unitZh: string; readonly qty: number }[];
-  readonly aFieldTotal: number; readonly aTechIds: readonly number[]; readonly trebuchetExcluded: boolean;
+  readonly aFieldTotal: number; readonly aFieldPopUsed: number; readonly aTechIds: readonly number[]; readonly trebuchetExcluded: boolean;
   readonly trebuchetQty: number; readonly trebuchetNote: string | null; readonly fastFallbackNotice: string | null;
-  readonly blockedReason: string | null; readonly needsUnlock: boolean;
+  readonly duelOverCapNotice: string | null; readonly blockedReason: string | null; readonly needsUnlock: boolean;
   readonly ourUnsupportedUnits: readonly string[]; readonly ourTooManyRows: boolean;
 }
 export interface ProductionRowSiteInfo {
@@ -62,12 +63,14 @@ export function defaultProductionQueueForUnits(
 export function buildBatchDuelAction(batch: FormationBatchEvaluation, catalog: FormationCatalog): BatchDuelAction {
   const allRows = batch.rows ?? [];
   const trebRow = allRows.find((r) => r.unitId === TREBUCHET_UNIT_ID);
-  const aFieldRows = allRows.filter((r) => r.unitId !== TREBUCHET_UNIT_ID).map((r) => ({ unitId: r.unitId, unitZh: r.unitZh, qty: r.qty }));
+  const sourceFieldRows = allRows.filter((r) => r.unitId !== TREBUCHET_UNIT_ID);
+  const aFieldRows = sourceFieldRows.map((r) => ({ unitId: r.unitId, unitZh: r.unitZh, qty: r.qty }));
   const aFieldTotal = aFieldRows.reduce((sum, r) => sum + r.qty, 0);
+  const aFieldPopUsed = Math.round(sourceFieldRows.reduce((sum, r) => sum + r.popUsedMilli, 0)) / 1000;
   const trebuchetExcluded = Boolean(trebRow && aFieldRows.length > 0);
   const trebuchetQty = trebRow?.qty ?? 0;
   const trebuchetNote = trebuchetExcluded
-    ? `原队 ${batch.total} 名，巨型投石机 ${trebuchetQty} 名不支持 PK。只送 ${aFieldTotal} 名野战单位，不补足。核费与生产仍保留巨投。`
+    ? `实编 ${batch.totalQty} 只，巨型投石机 ${trebuchetQty} 架不参加 PK。仅带入 ${aFieldTotal} 只野战单位，不补兵。核费与生产仍保留巨投。`
     : null;
 
   const simCtx = makeSimContext(catalog.core.techs, catalog.trees);
@@ -76,21 +79,31 @@ export function buildBatchDuelAction(batch: FormationBatchEvaluation, catalog: F
     const eligibleSet = new Set<number>();
     for (const row of aFieldRows) {
       const unit = catalog.core.unitById[row.unitId];
-      if (unit) for (const item of applicableTrainingTechs(simCtx, unit, batch.civ, batch.age)) eligibleSet.add(item.tech.id);
+      if (unit) {
+        for (const item of applicableTrainingTechs(simCtx, unit, batch.civ, batch.age)) eligibleSet.add(item.tech.id);
+        for (const item of applicablePopSpaceTechs(simCtx, unit, batch.civ, batch.age)) eligibleSet.add(item.tech.id);
+      }
     }
     for (const tid of batch.activeCostTechIds) if (eligibleSet.has(tid)) duelEligibleCostIds.push(tid);
   }
   const aTechIds = [...new Set(duelEligibleCostIds)].sort((a, b) => a - b);
 
+  const countText = trebuchetExcluded ? `带入野战单位 ${aFieldTotal} 名` : `实编 ${aFieldTotal} 名`;
+  const hasEligibleBatch = !batch.linkError && !batch.inPlaceError && batch.pricingStatus !== 'unlock-required' && batch.pricingStatus !== 'unavailable' && Boolean(batch.rows);
+  const fastFallbackNotice =
+    aFieldTotal > FORMATION_DUEL_SIM2D_ENTITY_CAP && aFieldTotal <= 200
+      ? `实占 ${aFieldPopUsed} 人口 / ${countText}，超 120 实体将用快速解析。`
+      : null;
+  const overCapText = `实占 ${aFieldPopUsed} 人口 / ${countText}，超过 PK 单侧 200 实体上限。请调低军队人口。${batch.pricingStatus === 'exact' && batch.totals ? '仍可核对训练总价。' : ''}`;
   const base = {
-    label: trebuchetExcluded ? '仅测野战单位' : '单位 PK', aFieldRows, aFieldTotal, aTechIds, trebuchetExcluded, trebuchetQty, trebuchetNote,
-    fastFallbackNotice: aFieldTotal > FORMATION_DUEL_SIM2D_ENTITY_CAP ? '野战单位超过 120 名，单位 PK 将使用快速解析。' : null,
+    label: trebuchetExcluded ? '仅测野战单位' : '单位 PK', aFieldRows, aFieldTotal, aFieldPopUsed, aTechIds, trebuchetExcluded, trebuchetQty, trebuchetNote,
+    fastFallbackNotice, duelOverCapNotice: null as string | null,
   };
   const block = (
     blockedReason: string,
-    extra: { needsUnlock?: boolean; ourUnsupportedUnits?: readonly string[]; ourTooManyRows?: boolean } = {},
+    extra: { needsUnlock?: boolean; ourUnsupportedUnits?: readonly string[]; ourTooManyRows?: boolean; duelOverCapNotice?: string | null } = {},
   ): BatchDuelAction => ({
-    ...base, href: undefined, blockedReason, needsUnlock: extra.needsUnlock ?? false,
+    ...base, href: undefined, duelOverCapNotice: extra.duelOverCapNotice ?? null, blockedReason, needsUnlock: extra.needsUnlock ?? false,
     ourUnsupportedUnits: extra.ourUnsupportedUnits ?? [], ourTooManyRows: extra.ourTooManyRows ?? false,
   });
 
@@ -117,7 +130,8 @@ export function buildBatchDuelAction(batch: FormationBatchEvaluation, catalog: F
     const reason = ourUnsupportedUnits.length === 1 && aFieldRows.length === 0 ? ourUnsupportedUnits[0]! : `单位 PK 暂不可测算：${ourUnsupportedUnits.join('、')}。`;
     return block(reason, { ourUnsupportedUnits });
   }
-  if (aFieldTotal < 1 || aFieldTotal > 200) return block('我方野战总人数须为 1–200 名。');
+  if (aFieldTotal < 1) return block('我方野战总人数须为 1–200 名。');
+  if (aFieldTotal > 200) return block(overCapText, { duelOverCapNotice: hasEligibleBatch ? overCapText : null });
 
   const encoded = encodeMixedDuelPendingB({
     rule: MIXED_RULE, data: mixedDataVersion(DATA_SOURCES),

@@ -107,6 +107,35 @@ class UnitDatPipelineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 dat_source.derive_train_count(bad, 2579)
 
+        # derive_population_space / derive_train_limit
+        self.assertIsNone(units_build.derive_population_space({'PopSpace': -1.0}, 83))
+        self.assertEqual(units_build.derive_population_space({'PopSpace': -0.5}, 1123), 0.5)
+        with self.assertRaises(ValueError):
+            units_build.derive_population_space({}, 83)
+        for bad in (True, 0, 1, math.nan, math.inf, [-0.5], '-0.5'):
+            with self.assertRaises(ValueError):
+                units_build.derive_population_space({'PopSpace': bad}, 1123)
+
+        empty_effects = [{'EffectCommands': []}]
+        empty_techs = [{'EffectID': 0}]
+        c126_effects = [
+            {'EffectCommands': [{'Type': 0, 'A': 1954, 'C': 126, 'D': 1}]},
+            {'EffectCommands': [{'Type': 0, 'A': 1744, 'C': 126, 'D': 1}]},
+        ]
+        c126_techs = [{'EffectID': 0}, {'EffectID': 1}, {'EffectID': -1}]
+        self.assertEqual(units_build.derive_train_limit(1954, {'HeroMode': 1}, c126_effects, c126_techs), 1)
+        self.assertIsNone(units_build.derive_train_limit(1744, {'HeroMode': 8}, empty_effects, empty_techs))
+        with self.assertRaises(ValueError):
+            units_build.derive_train_limit(1744, {'HeroMode': 8}, c126_effects, c126_techs)
+        with self.assertRaises(ValueError):
+            units_build.derive_train_limit(1744, {'HeroMode': 1}, empty_effects, empty_techs)
+        conflict_effects = [{'EffectCommands': [{'Type': 0, 'A': 1954, 'C': 126, 'D': 1}]}, {'EffectCommands': [{'Type': 0, 'A': 1954, 'C': 126, 'D': 2}]}]
+        with self.assertRaises(ValueError):
+            units_build.derive_train_limit(1954, {'HeroMode': 1}, conflict_effects, [{'EffectID': 0}, {'EffectID': 1}])
+        for bad in (True, -1, 1.5, '1', None):
+            with self.assertRaises(ValueError):
+                units_build.derive_train_limit(1954, {'HeroMode': bad}, empty_effects, empty_techs)
+
         # derive_unmodeled_dat_fields + enrich_form_dat_fields
         pt_table = [
             None,
@@ -252,6 +281,10 @@ class UnitDatPipelineTests(unittest.TestCase):
         self.assertEqual({u['id']: u['regenRate'] for u in self.units if 'regenRate' in u}, {692: 40, 694: 40, 1966: 15})
         self.assertEqual(sorted(u['id'] for u in self.units if 'trainCount' in u), [2579, 2581])
         self.assertEqual(sorted(int(k) for k, v in self.eco['units'].items() if 'trainCount' in v), [2579, 2581])
+        self.assertEqual({u['id']: u['populationSpace'] for u in self.units if 'populationSpace' in u}, {1123: 0.5, 1125: 0.5, 2579: 0.5, 2581: 0.5})
+        self.assertEqual({u['id']: u['trainLimit'] for u in self.units if 'trainLimit' in u}, {1954: 1, 1966: 1, 1978: 1})
+        for uid in (1744, 1746):
+            self.assertNotIn('trainLimit', self.by_id[uid])
         self.assertEqual({u['id']: u['chargeTarget'] for u in self.units if 'chargeTarget' in u}, EXPECTED_CHARGE_TARGETS)
         self.assertEqual([self.by_id[i]['rechargeRate'] for i in (1968, 1970)], [3199999949781598208, 3199999949781598208])
         self.assertEqual(sorted(u['id'] for u in self.units if u.get('projectilePassThrough') is True), [279, 542, 1004, 1006, 1120, 1122, 1741, 1743, 1962])
@@ -376,6 +409,19 @@ class UnitDatPipelineTests(unittest.TestCase):
         self.assertEqual((self.by_id[1962]['projectileSpeed'], self.by_id[1962]['form']['projectileSpeed']), (8, 8))
         for uid in set(self.ar['nodes']['834']['populationUnits']) | set(self.ar['nodes']['924']['populationUnits']):
             self.assertEqual(du[uid]['PopSpace'], -1.0)
+        self.assertEqual({uid: du[uid]['PopSpace'] for uid in (1123, 1125, 2579, 2581)}, {1123: -0.5, 1125: -0.5, 2579: -0.5, 2581: -0.5})
+        self.assertEqual((du[1870]['Name'], du[1870]['HeroMode']), ('CHIEFSYURT', 0))
+        self.assertEqual({uid: du[uid]['HeroMode'] for uid in (1744, 1746, 1954, 1966, 1978)}, {1744: 8, 1746: 8, 1954: 1, 1966: 1, 1978: 1})
+        for ent in all_entities:
+            dat_ent = du[ent['id']]
+            expected_pop = units_build.derive_population_space(dat_ent, ent['id'])
+            self.assertEqual(ent.get('populationSpace'), expected_pop)
+        for u in self.units:
+            expected_limit = units_build.derive_train_limit(u['id'], du[u['id']], self.dat['Effects'], self.dat['Techs'])
+            self.assertEqual(u.get('trainLimit'), expected_limit)
+        for form in (u['form'] for u in self.units if 'form' in u):
+            self.assertNotIn('populationSpace', form)
+            self.assertNotIn('trainLimit', form)
         # dat_tasks354：action 151 ResMul & 渔船渔网/深海鱼
         for uid, mul in {1228: 213, 1230: 213, 2562: 287, 2564: 287, 2703: 297, 2704: 297, 82: 521, 2418: 521}.items():
             rows = [t for t in self.dat['Tasks'][str(uid)] if t['Action'] == 151]
@@ -383,7 +429,7 @@ class UnitDatPipelineTests(unittest.TestCase):
         fish = self.dat['Tasks']['13']
         self.assertEqual(next(t for t in fish if t['Action'] == 5 and t['Class'] == 5)['Value'], 1.75)
         self.assertAlmostEqual(next(t for t in fish if t['Action'] == 5 and t['Unit'] == 199)['Value'], 1.45, places=5)
-        self.assertIn('dat.v36.%s.json', inspect.getsource(dat_source.parse))
+        self.assertIn('dat.v37.%s.json', inspect.getsource(dat_source.parse))
         self.assertEqual(len(self.dat['Civs']), 63)
         self.assertTrue(all(type(c.get('IconSet')) is int for c in self.dat['Civs']))
         self.assertEqual((du[4]['FrameDelay'], du[4]['AttackDelaySeconds']), (15, 0.35))

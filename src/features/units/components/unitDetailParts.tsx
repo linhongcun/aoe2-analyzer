@@ -8,6 +8,7 @@ import { baseStats } from '../../../domain/simulator';
 import { perUnitCost, perUnitTime, unitTrainCount } from '../../../domain/trainBatch';
 import type { Cost, Unit } from '../../../domain/types';
 import type { UnitCorePreviewResult } from '../../../domain/unitCorePreview';
+import { unitBasePopSpace } from '../../../domain/unitPopulation';
 import type { discountView } from '../../../domain/unitDetailView';
 import { buildUnitPortraitDps, buildUnitPortraitRadar, unitHasAttack } from '../../../domain/unitPortrait';
 import type { DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
@@ -53,15 +54,18 @@ export function CatalogCostColumn({ u, discount, displayAge, buildingLabel }: {
 }) {
   const tc = unitTrainCount(u);
   const isPair = tc > 1;
+  const basePop = unitBasePopSpace(u);
+  const basePopText = String(Math.round(basePop * 1000) / 1000);
   return (
     <div className="ud-cost-inner">
       <h2 className="ds-card-title">权威造价与训练</h2>
       <p className="ud-kicker">目录造价，未计文明折扣，不含交互配置与模拟器科技改价。</p>
       <div className="ud-cost" data-t="catalog-cost"><CostView c={u.cost} /></div>
+      <p className="ud-kicker" data-t="catalog-base-population">基础人口：每只 <span className="num nw">{basePopText} 人口</span></p>
       {isPair && (
         <p className="ud-pair-note ds-wrap ds-muted-sm" data-t="ud-pair-note">
           <PairBadge dataT="ud-pair-badge">每次训练 <span className="num nw">{tc} 只</span></PairBadge>
-          <span>上面是一对的价格。游戏里只能成对训练，不能单买 <span className="num nw">1 只</span>；每只占 <span className="num nw">0.5 人口</span>。</span>
+          <span>上面是一对的价格。每批占 <span className="num nw">{String(Math.round(tc * basePop * 1000) / 1000)} 人口</span>，只能成对训练。</span>
         </p>
       )}
       {(u.id === 1759 || u.id === 1761) && (u.cost.Food ?? 0) === 0 && <p className="ud-kicker">训练不消耗食物。</p>}

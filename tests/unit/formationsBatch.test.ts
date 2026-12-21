@@ -6,211 +6,237 @@ import { civs } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
 import { projectFormationBundle, type FormationBatchEvaluation } from '../../src/domain/civFormations';
 import { billRosterFromQuotedLines, evaluateFormationBatch } from '../../src/domain/formationBatch';
-import { allocateFormationBatchBaseline, hamiltonBoundedExact } from '../../src/domain/formationBatchAlloc';
+import {
+  allocateFormationPop,
+  computeFormationMinPop,
+  FORMATION_AGE_DEFAULT_POP,
+  FORMATION_AGE_POP_PRESETS,
+  type FormationPopAllocationSuccess,
+  type FormationPopRowConstraint,
+} from '../../src/domain/formationBatchAlloc';
 import { validateProductionQueueDraft } from '../../src/domain/formationProductionQueue';
 import { buildFormationsSearch, buildProductionTargetHref, parseFormationsQuery } from '../../src/domain/formationRoute';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction, encodeProduction } from '../../src/domain/production';
+import { makeSimContext } from '../../src/domain/simulator';
+import { unitTrainCount } from '../../src/domain/trainBatch';
 import { evaluateTrainTotal } from '../../src/domain/trainTotal';
+import { resolveEffectiveUnitPopSpace } from '../../src/domain/unitPopulation';
+import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { buildMixedTechOptionReceipt } from '../../src/features/duel/logic/mixedTechReceipt';
 import { FormationCostPanel } from '../../src/features/formations/components/FormationCostPanel';
 import { FormationDetailsDrawer } from '../../src/features/formations/components/FormationDetailsDrawer';
+import { FormationLineupCard } from '../../src/features/formations/components/FormationLineupCard';
 import { describeBatchFormationActions } from '../../src/features/formations/logic/formationActions';
 import { batchToSearchParams, serializeBatchKey } from '../../src/features/formations/logic/formationQueryParams';
 import { FORMATION_CATALOG, makeBatchQuery, projectBundle } from './helpers/formations';
 
-describe('同兵量两阶段注水均衡分配与受限让位池不变量', () => {
-  it('受限让位池不挪用非让位行，满池等价与双受限锁属性扫描零反例', () => {
-    const ok = allocateFormationBatchBaseline([
-      { unitId: 10, minQty: 1, unitZh: '兵A' },
-      { unitId: 20, minQty: 1, unitZh: '兵B' },
-      { unitId: 30, minQty: 1, lockedQty: 9, allowedDonorIds: [10], unitZh: '兵C' },
-    ], 30);
-    expect(ok).toMatchObject({ ok: true, qtys: [6, 15, 9] });
+const SIEGE_ROLES = new Set(['siege-anchor-ranged', 'siege-anchor-push', 'siege-burst', 'siege-field', 'siege-shield']);
+const MAIN_ROLES = new Set(['field', 'field-heavy']);
 
-    const over = allocateFormationBatchBaseline([
-      { unitId: 10, minQty: 1 },
-      { unitId: 20, minQty: 1 },
-      { unitId: 30, minQty: 1, lockedQty: 15, allowedDonorIds: [10] },
-    ], 30);
-    expect(over).toMatchObject({ ok: false, code: 'donor-cap-exceeded', donorMaxGive: 14, donorUnitIds: [10] });
-
-    const four = allocateFormationBatchBaseline([
-      { unitId: 1, minQty: 1 }, { unitId: 2, minQty: 1 }, { unitId: 3, minQty: 1 },
-      { unitId: 4, minQty: 1, lockedQty: 7, allowedDonorIds: [1, 2] },
-    ], 30);
-    expect(four).toMatchObject({ ok: true, qtys: [7, 6, 10, 7] });
-
-    for (const total of [11, 12, 29, 30, 31, 32, 100, 200]) {
-      for (const m1 of [1, 2]) {
-        for (const m2 of [1, 3]) {
-          const u = allocateFormationBatchBaseline([{ unitId: 1, minQty: m1 }, { unitId: 2, minQty: m2 }, { unitId: 3, minQty: 1, lockedQty: 6 }], total);
-          const f = allocateFormationBatchBaseline([{ unitId: 1, minQty: m1 }, { unitId: 2, minQty: m2 }, { unitId: 3, minQty: 1, lockedQty: 6, allowedDonorIds: [1, 2] }], total);
-          expect(f.ok).toBe(u.ok);
-          if (f.ok && u.ok) expect(f.qtys).toEqual(u.qtys);
-        }
-      }
+function assertFrozenInvariants(res: FormationPopAllocationSuccess, inputRows: readonly FormationPopRowConstraint[], label: string) {
+  expect(res.rows.map((r) => r.unitId), `${label}: row order`).toEqual(inputRows.map((r) => r.unitId));
+  expect(res.rows.reduce((s, r) => s + r.popUsedMilli, 0), `${label}: pop sum`).toBe(res.totalPopUsedMilli);
+  expect(res.totalPopUsedMilli + res.unspentPopMilli, `${label}: budget sum`).toBe(res.popBudgetMilli);
+  expect(res.totalPopUsedMilli, `${label}: used <= budget`).toBeLessThanOrEqual(res.popBudgetMilli);
+  expect(res.unspentPopMilli, `${label}: unspent >= 0`).toBeGreaterThanOrEqual(0);
+  expect(res.totalSurplusQty, `${label}: zero surplus`).toBe(0);
+  if (res.totalPopUsedMilli > 0) {
+    expect(res.rows.reduce((s, r) => s + r.popShareTenths, 0), `${label}: share sum`).toBe(1000);
+  }
+  const hasUncappedField = res.rows.some((r) => !r.lockedByTrainLimit && MAIN_ROLES.has(r.role));
+  let siegeMilli = 0n;
+  for (let i = 0; i < res.rows.length; i += 1) {
+    const r = res.rows[i]!;
+    const c = inputRows[i]!;
+    expect(r.qty + r.surplusQty, `${label}: delivered`).toBe(r.deliveredQty);
+    expect(r.surplusQty, `${label}: row surplus`).toBe(0);
+    expect(r.qty, `${label}: qty >= min`).toBeGreaterThanOrEqual(r.minQty);
+    if (r.maxQty !== null) expect(r.qty, `${label}: qty <= max`).toBeLessThanOrEqual(r.maxQty);
+    if (c.trainLimit !== undefined) {
+      expect([r.lockedByTrainLimit, r.maxQty, r.qty], `${label}: hero limit`).toEqual([true, c.trainLimit, c.trainLimit]);
     }
-
-    let checked = 0;
-    for (const total of [20, 30, 45]) {
-      for (const mA of [1, 2]) {
-        for (const mB of [1, 2]) {
-          for (const lock1 of [1, 4, 8]) {
-            for (const lock2 of [1, 3, 6]) {
-              const before = allocateFormationBatchBaseline([{ unitId: 1, minQty: mA }, { unitId: 2, minQty: mB }, { unitId: 3, minQty: 1 }], total);
-              const res = allocateFormationBatchBaseline([
-                { unitId: 1, minQty: mA }, { unitId: 2, minQty: mB }, { unitId: 3, minQty: 1 },
-                { unitId: 4, minQty: 1, lockedQty: lock1, allowedDonorIds: [1] },
-                { unitId: 5, minQty: 1, lockedQty: lock2, allowedDonorIds: [1, 2] },
-              ], total);
-              checked += 1;
-              if (res.ok && before.ok) {
-                expect(res.qtys.reduce((a, b) => a + b, 0)).toBe(total);
-                expect(res.qtys[2]).toBe(before.qtys[2]);
-                expect(res.qtys[0]!).toBeLessThanOrEqual(before.qtys[0]!);
-                expect(res.qtys[1]!).toBeLessThanOrEqual(before.qtys[1]!);
-                expect(res.qtys[0]!).toBeGreaterThanOrEqual(mA);
-                expect(res.qtys[1]!).toBeGreaterThanOrEqual(mB);
-              }
-            }
-          }
-        }
-      }
+    if (!r.lockedByTrainLimit && SIEGE_ROLES.has(r.role)) siegeMilli += BigInt(r.popUsedMilli);
+  }
+  if (hasUncappedField) {
+    expect(siegeMilli * 20n <= BigInt(res.popBudgetMilli) * 7n, `${label}: siege <= 35%`).toBe(true);
+  }
+  // §6.4.7 无可增整步终态断言
+  const pool = hasUncappedField ? res.rows.filter((r) => !r.lockedByTrainLimit && MAIN_ROLES.has(r.role)) : res.rows.filter((r) => !r.lockedByTrainLimit);
+  for (const r of pool) {
+    const canStepMax = r.maxQty === null || r.qty + r.trainCount <= r.maxQty;
+    const stepPop = r.trainCount * r.popPerUnitMilli;
+    const siegeOk = !hasUncappedField || !SIEGE_ROLES.has(r.role) || (siegeMilli + BigInt(stepPop)) * 20n <= BigInt(res.popBudgetMilli) * 7n;
+    if (canStepMax && siegeOk) {
+      expect(stepPop, `${label}: unspent ${res.unspentPopMilli} can fit unit ${r.unitId}`).toBeGreaterThan(res.unspentPopMilli);
     }
-    expect(checked).toBeGreaterThan(100);
+  }
+}
+
+describe('R3 分配器冻结契约、7 条反例、唯一英雄与二期小数精度', () => {
+  it('三时代默认人口与快捷档常量符合契约', () => {
+    expect(FORMATION_AGE_DEFAULT_POP).toEqual({ 2: 10, 3: 24, 4: 70 });
+    expect(FORMATION_AGE_POP_PRESETS).toEqual({ 2: [6, 10, 16], 3: [16, 24, 40], 4: [30, 70, 100] });
   });
 
-  it('BigInt 分段水漫 oracle 与拒绝重复/全锁/超上限边界', () => {
-    expect(hamiltonBoundedExact(10, [1, 1, 1], [5, 2, 2], [10, 10, 10])).toEqual([5, 3, 2]);
-    expect(hamiltonBoundedExact(10, [1, 1, 1], [5, 2, 1], [10, 10, 10])).toEqual([5, 3, 2]);
-    expect(hamiltonBoundedExact(36, [4, 20, 240, 1], [1, 1, 1, 1], [21, 8, 9, 25])).toEqual([15, 8, 9, 4]);
-
-    const continuousWater = (budget: number, weights: readonly number[], mins: readonly number[], maxs: readonly number[]) => {
-      const sumAt = (lambda: number) => weights.reduce((s, w, i) => s + Math.max(mins[i]!, Math.min(maxs[i]!, lambda * w)), 0);
-      let lo = 0;
-      let hi = Math.max(...weights.map((w, i) => maxs[i]! / w));
-      for (let step = 0; step < 100; step += 1) {
-        const mid = (lo + hi) / 2;
-        if (sumAt(mid) <= budget) lo = mid;
-        else hi = mid;
-      }
-      return weights.map((w, i) => Math.max(mins[i]!, Math.min(maxs[i]!, lo * w)));
-    };
-    let seed = 2340;
-    const rand = (bound: number) => ((seed = (seed * 48271) % 2147483647), seed % bound);
-    for (let t = 0; t < 500; t += 1) {
-      const m = 1 + rand(8);
-      const weights = Array.from({ length: m }, () => 1 + rand(500));
-      const mins = Array.from({ length: m }, () => 1 + rand(5));
-      const maxs = mins.map((min) => min + rand(31));
-      const minSum = mins.reduce((a, b) => a + b, 0);
-      const maxSum = maxs.reduce((a, b) => a + b, 0);
-      if (maxSum <= minSum) continue;
-      const budget = minSum + rand(maxSum - minSum + 1);
-      const out = hamiltonBoundedExact(budget, weights, mins, maxs);
-      const cont = continuousWater(budget, weights, mins, maxs);
-      expect(out.reduce((a, b) => a + b, 0)).toBe(budget);
-      out.forEach((q, i) => {
-        expect(q).toBeGreaterThanOrEqual(mins[i]!);
-        expect(q).toBeLessThanOrEqual(maxs[i]!);
-        expect(Math.abs(q - cont[i]!)).toBeLessThan(1 + 1e-8);
-      });
+  it('7 条反例回归、矛盾约束拒绝与二期浮点归一化', () => {
+    const counterexamples: readonly [readonly FormationPopRowConstraint[], number, readonly number[], string][] = [
+      [[{ unitId: 542, minQty: 12 }, { unitId: 331 }], 21, [16, 5], 'ce1'],
+      [[{ unitId: 1125, minQty: 5, popPerUnit: 0.5 }, { unitId: 359 }], 4, [6, 1], 'ce2'],
+      [[{ unitId: 359 }, { unitId: 441, minQty: 4, popPerUnit: 0.8 }], 5, [1, 5], 'ce3'],
+      [[{ unitId: 1125, minQty: 5, popPerUnit: 0.5 }, { unitId: 2581, popPerUnit: 0.5, trainCount: 2 }], 4, [6, 2], 'ce4'],
+      [[{ unitId: 542, minQty: 8 }, { unitId: 331 }, { unitId: 1706 }], 23, [9, 5, 9], 'ce5'],
+      [[{ unitId: 1125, popPerUnit: 0.5 }, { unitId: 1134 }], 1.5, [1, 1], 'ce6'],
+      [[{ unitId: 569, minQty: 3 }, { unitId: 6 }], 4, [3, 1], 'ce7'],
+    ];
+    for (const [rows, budget, expectedQtys, label] of counterexamples) {
+      const res = allocateFormationPop(4, budget, rows);
+      expect(res.ok, label).toBe(true);
+      if (!res.ok) continue;
+      expect(res.rows.map((r) => r.qty), label).toEqual([...expectedQtys]);
+      assertFrozenInvariants(res, rows, label);
     }
 
-    const dup = allocateFormationBatchBaseline([{ unitId: 531, minQty: 1 }, { unitId: 531, minQty: 1 }], 30);
-    expect(dup.ok === false && dup.message.includes('重复')).toBe(true);
-    expect(allocateFormationBatchBaseline([{ unitId: 531, minQty: 1, lockedQty: 10 }], 30)).toMatchObject({ ok: false, code: 'all-locked-with-remainder' });
-    const overCap = allocateFormationBatchBaseline([{ unitId: 531, minQty: 1, lockedQty: 200 }, { unitId: 546, minQty: 1 }], 200);
-    expect(overCap).toMatchObject({ ok: false, code: 'locked-exceeds-cap' });
-    if (!overCap.ok) expect(overCap.suggestedTotal).toBeUndefined();
+    // 矛盾约束与非法格式 fail-closed
+    expect(allocateFormationPop(4, 30, [{ unitId: 331, minQty: 6 }])).toMatchObject({ ok: false, code: 'invalid-rows' });
+    expect(allocateFormationPop(4, 30, [{ unitId: 1954, trainLimit: 1, minQty: 2 }])).toMatchObject({ ok: false, code: 'invalid-rows' });
+    expect(allocateFormationPop(4, 30, [{ unitId: 1954, trainLimit: 1, trainCount: 2 }])).toMatchObject({ ok: false, code: 'invalid-rows' });
+    expect(allocateFormationPop(4, 30, [{ unitId: 569 }, { unitId: 569 }])).toMatchObject({ ok: false, code: 'invalid-rows' });
+    expect(allocateFormationPop(4, 73.6005, [{ unitId: 569 }])).toMatchObject({ ok: false, code: 'invalid-budget-format' });
+    expect(allocateFormationPop(4, 201, [{ unitId: 569 }])).toMatchObject({ ok: false, code: 'above-max' });
+    expect(allocateFormationPop(4, 10.5, [{ unitId: 569 }], { requireIntegerBudget: true })).toMatchObject({ ok: false, code: 'invalid-budget-format' });
+
+    // 二期浮点误差归一化与 Pattern B 英雄剥离
+    const floatBudget = 200 - 74 * 0.9; // 133.39999999999998
+    const floatRes = allocateFormationPop(4, floatBudget, [{ unitId: 441, popPerUnit: 0.8 }, { unitId: 474, popPerUnit: 0.8 }]);
+    expect(floatRes.ok).toBe(true);
+    if (floatRes.ok) {
+      expect([floatRes.popBudget, floatRes.popBudgetMilli]).toEqual([133.4, 133400]);
+      assertFrozenInvariants(floatRes, [{ unitId: 441, popPerUnit: 0.8 }, { unitId: 474, popPerUnit: 0.8 }], 'phase2-float');
+    }
+
+    // 魏：Pattern A（一期含英雄总预算 23）vs Pattern B（二期剥离英雄后传 22）
+    const weiA = allocateFormationPop(4, 23, [{ unitId: 1954, trainLimit: 1 }, { unitId: 359 }, { unitId: 542 }]);
+    expect(weiA.ok).toBe(true);
+    if (weiA.ok) {
+      expect(weiA.rows.map((r) => r.qty)).toEqual([1, 17, 5]);
+      assertFrozenInvariants(weiA, [{ unitId: 1954, trainLimit: 1 }, { unitId: 359 }, { unitId: 542 }], 'wei-A');
+    }
+    const weiB = allocateFormationPop(4, 22, [{ unitId: 359 }, { unitId: 542 }]);
+    expect(weiB.ok).toBe(true);
+    if (weiB.ok) {
+      expect(weiB.rows.map((r) => r.qty)).toEqual([18, 4]);
+      assertFrozenInvariants(weiB, [{ unitId: 359 }, { unitId: 542 }], 'wei-B');
+    }
+  });
+
+  it('三国唯一英雄（1954/1966/1978）单编与混编在 10/30/70/100/200 恒为 qty=1', () => {
+    for (const heroId of [1954, 1966, 1978]) {
+      for (const pop of [10, 30, 70, 100, 200]) {
+        const soloRows: FormationPopRowConstraint[] = [{ unitId: heroId, trainLimit: 1 }];
+        const solo = allocateFormationPop(4, pop, soloRows);
+        expect(solo.ok).toBe(true);
+        if (solo.ok) {
+          expect([solo.rows[0]!.qty, solo.rows[0]!.lockedByTrainLimit, solo.unspentPop]).toEqual([1, true, pop - 1]);
+          assertFrozenInvariants(solo, soloRows, `hero-solo-${heroId}-${pop}`);
+        }
+        const mixedRows: FormationPopRowConstraint[] = [{ unitId: heroId, trainLimit: 1 }, { unitId: 359 }, { unitId: 542 }];
+        const mixed = allocateFormationPop(4, pop, mixedRows);
+        expect(mixed.ok).toBe(true);
+        if (mixed.ok) {
+          expect(mixed.rows[0]!.qty).toBe(1);
+          assertFrozenInvariants(mixed, mixedRows, `hero-mixed-${heroId}-${pop}`);
+        }
+      }
+    }
+  });
+
+  it('马来爪刀单只训练与 100 人口 200 只', () => {
+    const malayRows: FormationPopRowConstraint[] = [{ unitId: 1125, popPerUnit: 0.5, trainCount: 1 }];
+    const res = allocateFormationPop(4, 100, malayRows);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect([res.totalQty, res.totalPopUsed, res.unspentPop, res.totalSurplusQty]).toEqual([200, 100, 0, 0]);
+      assertFrozenInvariants(res, malayRows, 'malay-karambit-100');
+    }
   });
 });
 
-describe('职责固定配比标杆、核费边界与全库 403 组不变量', () => {
-  it('职责标杆配比与法兰克/图皮/土耳其/零金/解锁/估算/巨投/121名回落精确一致', async () => {
-    for (const [ids, total, expected] of [
-      [[359, 588], 30, [24, 6]], [[41, 588, 6], 30, [12, 6, 12]], [[1134, 542], 30, [15, 15]],
-      [[1706, 5, 1709], 30, [14, 14, 2]], [[330, 588, 6], 30, [12, 6, 12]], [[559, 546, 331], 30, [14, 14, 2]],
-      [[441, 5, 36], 30, [14, 14, 2]], [[2706, 331], 30, [28, 2]], [[1923, 1754], 30, [3, 27]],
-      [[548, 359], 30, [3, 27]], [[1132, 359], 30, [10, 20]], [[1134, 1131], 30, [10, 20]],
-      [[567, 588, 542], 30, [16, 6, 8]], [[567, 548, 588], 30, [22, 3, 5]], [[1132, 875], 30, [15, 15]],
-      [[1134, 875, 492], 30, [6, 12, 12]], [[359, 588, 875], 30, [12, 6, 12]], [[359, 588, 1907], 30, [18, 6, 6]],
-      [[359, 542, 588], 30, [16, 8, 6]], [[331, 548], 10, [5, 5]], [[559, 331, 548], 30, [25, 2, 3]],
-    ] as const) {
-      const res = allocateFormationBatchBaseline(ids.map((unitId) => ({ unitId, minQty: 1 })), total);
-      expect(res.ok ? res.qtys : [], ids.join('+')).toEqual([...expected]);
-    }
+describe('失真配比收敛、全库 409 组扫描与 26 套低预算下限', () => {
+  it('缅甸/凯尔特/高棉/罗马/波希米亚/图皮/格鲁吉亚代表数值精确锁定', () => {
+    const check = (age: 2 | 3 | 4, civ: string, unitIds: number[], pop: number, qtys: number[], ctechs: number[] = []) => {
+      const ev = evaluateFormationBatch({
+        civ, age, effectiveOurUnits: unitIds, catalog: FORMATION_CATALOG,
+        batchQuery: makeBatchQuery({ total: pop, hasExplicitTotal: pop !== FORMATION_AGE_DEFAULT_POP[age], ...(ctechs.length ? { costTechIds: ctechs } : {}) }),
+      });
+      expect([ev.linkError, ev.inPlaceError, ev.allocation.ok], `${civ}@${pop}`).toEqual([null, null, true]);
+      expect(ev.rows!.map((r) => r.qty), `${civ}@${pop}`).toEqual(qtys);
+      return ev;
+    };
+    check(4, 'Burmese', [1134, 550, 542], 100, [76, 8, 16]);
+    check(4, 'Celts', [567, 588, 542], 100, [76, 8, 16]);
+    check(4, 'Khmer', [1134, 542], 100, [84, 16]);
+    check(4, 'Romans', [1793, 1792], 100, [92, 8]);
+    check(4, 'Romans', [1793, 1792], 70, [62, 8]);
+    check(4, 'Bohemians', [1706, 5, 1709], 100, [12, 83, 5]);
+    check(4, 'Bohemians', [1706, 5, 1709], 70, [11, 54, 5]);
 
-    const fr = evaluateFormationBatch({ civ: 'Franks', age: 4, effectiveOurUnits: [531, 546], catalog: FORMATION_CATALOG });
-    expect([fr.pricingStatus, fr.rows?.map((r) => r.qty), fr.totals, fr.goldSharePct]).toEqual(['exact', [15, 15], { Food: 2025, Wood: 0, Gold: 375, Stone: 0 }, 15.625]);
-    const frAt = (total: number) => evaluateFormationBatch({ civ: 'Franks', age: 4, effectiveOurUnits: [531, 546], catalog: FORMATION_CATALOG, batchQuery: makeBatchQuery({ total, hasExplicitTotal: total !== 30 }) });
-    expect([frAt(31).rows?.map((r) => r.qty), frAt(3).rows?.map((r) => r.qty), frAt(2).rows?.map((r) => r.qty)]).toEqual([[16, 15], [2, 1], [1, 1]]);
-    expect(frAt(1).inPlaceError).toMatchObject({ kind: 'total-out-of-range', minTotal: 2, suggestedTotal: 2 });
+    const t30 = check(4, 'Tupi', [2581, 359], 30, [30, 15]);
+    expect([t30.totalQty, t30.totalPopUsed, t30.totalSurplusQty, t30.totals]).toEqual([45, 30, 0, { Food: 525, Wood: 975, Gold: 675, Stone: 0 }]);
+    const t70 = check(4, 'Tupi', [2581, 359], 70, [70, 35]);
+    expect([t70.totalQty, t70.totalPopUsed, t70.totalSurplusQty, t70.totals]).toEqual([105, 70, 0, { Food: 1225, Wood: 2275, Gold: 1575, Stone: 0 }]);
+    const t100 = check(4, 'Tupi', [2581, 359], 100, [100, 50]);
+    expect([t100.totalQty, t100.totalPopUsed, t100.totalSurplusQty, t100.totals]).toEqual([150, 100, 0, { Food: 1750, Wood: 3250, Gold: 2250, Stone: 0 }]);
+    const t150 = check(4, 'Tupi', [2581, 359], 150, [150, 75]);
+    expect([t150.totalQty, t150.totalPopUsed, t150.totalSurplusQty, t150.totals]).toEqual([225, 150, 0, { Food: 2625, Wood: 4875, Gold: 3375, Stone: 0 }]);
 
-    const tupiEval = evaluateFormationBatch({ civ: 'Tupi', age: 4, effectiveOurUnits: [2581, 359], catalog: FORMATION_CATALOG });
-    expect([tupiEval.totals, tupiEval.totalDeliveredQty, tupiEval.totalSurplusQty]).toEqual([{ Food: 525, Wood: 695, Gold: 360, Stone: 0 }, 31, 1]);
-    expect(tupiEval.rows?.[0]).toMatchObject({ billedBatches: 8, deliveredQty: 16, surplusQty: 1 });
-    const tupiBundle = await projectBundle('Tupi', 'tupi-blackwood-halberdier');
-    expect(tupiBundle.batch.duel.aFieldTotal).toBe(30);
-    expect(decodeMixedDuel(new URLSearchParams(tupiBundle.batch.duel.href!.split('?')[1]!))).toMatchObject({ errors: [], bPending: true });
-
-    const turks = await projectBundle('Turks', 'turks-hussar-handcannon');
-    expect([turks.batch.evaluation.freeUnlocks.map((u) => u.techId), turks.batch.trainTotal.techIds]).toEqual([[47], []]);
-    const turksLow = await projectBundle('Turks', 'turks-hussar-handcannon', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
-    expect(turksLow.batch.evaluation.inPlaceError).toMatchObject({ kind: 'total-out-of-range', suggestedTotal: 3 });
-
-    expect(evaluateFormationBatch({ civ: 'Incas', age: 4, effectiveOurUnits: [359, 185], catalog: FORMATION_CATALOG }).totals).toEqual({ Food: 892.5, Wood: 750, Gold: 0, Stone: 0 });
-    expect(evaluateFormationBatch({ civ: 'Muisca', age: 4, effectiveOurUnits: [492, 2587], catalog: FORMATION_CATALOG }).totals?.Gold).toBe(1350);
-    expect(evaluateFormationBatch({ civ: 'Byzantines', age: 4, effectiveOurUnits: [553, 359, 6], catalog: FORMATION_CATALOG, batchQuery: makeBatchQuery({ total: 31, hasExplicitTotal: true }) }).rows?.map((r) => [r.unitId, r.qty])).toEqual([[553, 11], [359, 10], [6, 10]]);
-
-    const spLocked = await projectBundle('Spanish', 'handcannon-halberdier');
-    expect([spLocked.batch.evaluation.pricingStatus, spLocked.batch.trainTotal.href, spLocked.batch.duel.href, spLocked.batch.production.canOpenModal]).toEqual(['unlock-required', undefined, undefined, false]);
-    const spUnlocked = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ unlockTechIds: [47] }) });
-    expect([spUnlocked.batch.evaluation.pricingStatus, spUnlocked.batch.trainTotal.techIds.includes(47), spUnlocked.batch.duel.aTechIds.includes(47)]).toEqual(['exact', true, false]);
-
-    const mapEst = await projectBundle('Mapuche', 'mapuche-imperial-bolas-hold', { batchQuery: makeBatchQuery({ costTechIds: [1380] }) });
-    expect([mapEst.batch.evaluation.pricingStatus, mapEst.batch.trainTotal.href, mapEst.batch.production.canOpenModal]).toEqual(['estimate', undefined, true]);
-
-    const saxon = await projectBundle('Saxons', 'saxons-retainer-tower');
-    expect([saxon.batch.duel.trebuchetExcluded, saxon.batch.duel.aFieldTotal, saxon.batch.duel.label]).toEqual([true, 28, '仅测野战单位']);
-
-    const big121 = await projectBundle('Franks', 'franks-throwing-axeman-light-cav', { batchQuery: makeBatchQuery({ total: 121, hasExplicitTotal: true }) });
-    expect(big121.batch.duel.fastFallbackNotice).toBe('野战单位超过 120 名，单位 PK 将使用快速解析。');
-
-    expect(
-      billRosterFromQuotedLines(
-        [{ unitId: 1, unitZh: '零费兵', trainCount: 1, cost: { Food: 0, Wood: 0, Gold: 0, Stone: 0 }, notes: [], pricingProblems: [], status: 'ok', reason: '', needUnlockId: null, unlockName: '', unlockSelectable: false }],
-        [30],
-        [{ unitId: 1, minQty: 1 }],
-        30,
-      ).goldSharePct,
-    ).toBeNull();
+    const g100Off = check(4, 'Georgians', [441, 474], 100, [50, 50]);
+    expect([g100Off.totals, g100Off.researchCostTotals]).toEqual([{ Food: 4000, Wood: 2000, Gold: 3000, Stone: 0 }, null]);
+    const g100On = check(4, 'Georgians', [441, 474], 100, [63, 62], [924]);
+    expect([g100On.totalQty, g100On.totalPopUsed, g100On.unspentPop, g100On.totals]).toEqual([125, 100, 0, { Food: 5040, Wood: 2480, Gold: 3720, Stone: 0 }]);
+    expect(g100On.researchCostTotals).toEqual({ Food: 550, Wood: 0, Gold: 250, Stone: 0 });
+    const g70On = check(4, 'Georgians', [441, 474], 70, [44, 43], [924]);
+    expect([g70On.totalQty, g70On.totalPopUsed, g70On.unspentPop, g70On.rows!.map((r) => r.popShareTenths)]).toEqual([87, 69.6, 0.4, [506, 494]]);
+    expect(g70On.totals).toEqual({ Food: 3520, Wood: 1720, Gold: 2580, Stone: 0 });
   });
 
-  it('全库 56 文明 403 组 × 4 场景：快算与 evaluateTrainTotal 零偏差、三工具编解码零失败', async () => {
+  it('全库 56 文明 403 搭配 + 6 套格鲁吉亚 924 = 409 组：26 套抬高 minPop、不变量全绿、零 ma.buildings 注入', async () => {
     let groups = 0;
-    let cases = 0;
+    let raisedCount = 0;
+    let buildingRoutes = 0;
+    let buildingPairs = 0;
+    let georgian924Count = 0;
+
     for (const civEntry of civFormationContent) {
       for (const route of civEntry.routes) {
+        if (route.buildings?.length) buildingRoutes += 1;
         for (const group of route.units.choices?.length ? route.units.choices : [[]]) {
           groups += 1;
+          if (route.buildings?.length) buildingPairs += 1;
           const unitIds = [...new Set([...route.units.core, ...group])];
+          const baseConstraints: FormationPopRowConstraint[] = unitIds.map((uid) => {
+            const unit = FORMATION_CATALOG.core.unitById[uid];
+            return {
+              unitId: uid,
+              popPerUnit: resolveEffectiveUnitPopSpace(uid, civEntry.civ, [], { ...FORMATION_CATALOG.core, trees: FORMATION_CATALOG.trees, age: route.age }),
+              trainCount: unitTrainCount(unit),
+              ...(unit?.trainLimit !== undefined ? { trainLimit: unit.trainLimit } : {}),
+            };
+          });
+          const minInfo = computeFormationMinPop(baseConstraints, route.batchRoleOverrides);
+          if (minInfo.raisedBySiegeCap) raisedCount += 1;
+
           const probe = evaluateFormationBatch({ civ: civEntry.civ, age: route.age, effectiveOurUnits: unitIds, catalog: FORMATION_CATALOG });
           const unlockTechIds = probe.requiredUnlocks.filter((u) => u.selectable).map((u) => u.techId);
-          const totals = [...new Set([probe.minTotal, 30, 31, 200])];
-          while (totals.length < 4) totals.push(totals.at(-1)!);
+          const presets = FORMATION_AGE_POP_PRESETS[route.age];
+          const totals = [...new Set([minInfo.minPop, ...presets, 200])];
           for (const total of totals) {
-            cases += 1;
             const res = evaluateFormationBatch({
-              civ: civEntry.civ,
-              age: route.age,
-              effectiveOurUnits: unitIds,
-              catalog: FORMATION_CATALOG,
-              batchQuery: makeBatchQuery({ total, hasExplicitTotal: total !== 30, ...(unlockTechIds.length ? { unlockTechIds } : {}) }),
+              civ: civEntry.civ, age: route.age, effectiveOurUnits: unitIds, catalog: FORMATION_CATALOG,
+              batchQuery: makeBatchQuery({ total, hasExplicitTotal: total !== FORMATION_AGE_DEFAULT_POP[route.age], ...(unlockTechIds.length ? { unlockTechIds } : {}) }),
             });
             expect([res.pricingStatus, res.linkError, res.allocation.ok], `${civEntry.civ}|${route.id}|${total}`).toEqual(['exact', null, true]);
-            expect(res.rows!.map((r) => r.unitId)).toEqual(unitIds);
-            expect([res.rows!.reduce((s, r) => s + r.qty, 0), res.rows!.reduce((s, r) => s + r.shareTenths, 0)]).toEqual([total, 1000]);
+            if (res.allocation.ok) assertFrozenInvariants(res.allocation, res.constraints, `${civEntry.civ}|${route.id}|${total}`);
             const ref = evaluateTrainTotal(FORMATION_CATALOG, {
               civ: civEntry.civ, age: route.age, ageRaw: null, techs: [...res.activePaidUnlockIds],
               rows: res.rows!.map((r) => ({ unit: r.unitId, qty: String(r.qty) })),
@@ -219,72 +245,114 @@ describe('职责固定配比标杆、核费边界与全库 403 组不变量', ()
               [], ref.total.Food ?? 0, ref.total.Wood ?? 0, ref.total.Gold ?? 0, ref.total.Stone ?? 0,
             ]);
           }
+
           const proj = (await projectFormationBundle(civEntry.civ, route, FORMATION_CATALOG, {
             pick: group.length ? group : undefined,
             batchQuery: makeBatchQuery(unlockTechIds.length ? { unlockTechIds } : {}),
           }))!;
           expect(decodeProduction(proj.batch.production.href!.split('?')[1]!).errors).toEqual([]);
-          const dp = new URLSearchParams(proj.batch.duel.href!.split('?')[1]!);
-          expect(dp.has('mb')).toBe(false);
-          expect(decodeMixedDuel(dp)).toMatchObject({ errors: [], bPending: true });
+          if (proj.batch.duel.href) {
+            const dp = new URLSearchParams(proj.batch.duel.href.split('?')[1]!);
+            expect(dp.has('mb')).toBe(false);
+            const ma = JSON.parse(dp.get('ma') ?? '{}') as { buildings?: unknown };
+            expect(ma.buildings).toBeUndefined();
+            expect(decodeMixedDuel(dp)).toMatchObject({ errors: [], bPending: true });
+          }
+
+          // 格鲁吉亚 924 变体全量扫描
+          if (civEntry.civ === 'Georgians' && route.age === 4 && probe.costTechOptions.some((o) => o.techId === 924)) {
+            georgian924Count += 1;
+            const ctechs = [924];
+            for (const total of [...new Set([minInfo.minPop, 30, 70, 100, 200])]) {
+              const gRes = evaluateFormationBatch({
+                civ: civEntry.civ, age: 4, effectiveOurUnits: unitIds, catalog: FORMATION_CATALOG,
+                batchQuery: makeBatchQuery({ total, hasExplicitTotal: total !== 70, costTechIds: ctechs, ...(unlockTechIds.length ? { unlockTechIds } : {}) }),
+              });
+              expect([gRes.pricingStatus, gRes.linkError, gRes.allocation.ok]).toEqual(['exact', null, true]);
+              if (gRes.allocation.ok) assertFrozenInvariants(gRes.allocation, gRes.constraints, `geo924|${route.id}|${total}`);
+            }
+          }
         }
       }
     }
-    expect([civs.length, groups, cases]).toEqual([56, 403, 1612]);
+    expect([civs.length, groups, raisedCount, buildingRoutes, buildingPairs, georgian924Count]).toEqual([56, 403, 26, 18, 21, 6]);
+    expect(computeFormationMinPop([{ unitId: 569 }, { unitId: 6 }]).minPop).toBe(2);
+    expect(computeFormationMinPop([{ unitId: 2706 }, { unitId: 331 }]).minPop).toBe(3);
+    expect(computeFormationMinPop([{ unitId: 1706 }, { unitId: 5 }, { unitId: 1709 }]).minPop).toBe(6);
   }, 90000);
 });
 
-describe('批次与队列 URL 编解码、退役键剥离与错误分流', () => {
-  it('默认洁净省略、完整分享链、缺 civ 分流与 17 退役键静默剥离', () => {
-    expect([batchToSearchParams({ total: 30 }), batchToSearchParams({ total: 30 }, { fullShare: true })]).toEqual([{}, { n: 30 }]);
-    expect(batchToSearchParams({ total: 32, unlockTechIds: [47], costTechIds: [488] }, { fullShare: true })).toEqual({ n: 32, unlock: '47', ctech: '488' });
-    const search = buildFormationsSearch({ civ: 'Franks', age: 4, route: 'franks-throwing-axeman-light-cav', n: 30, unlock: '47', ctech: '488', queue: '531:82:1,546:101:2' });
-    expect(search).not.toMatch(/[?&](?:k|tier|roster|lock|kind|ec|enemy|act)=/);
-    const parsed = parseFormationsQuery(search, civs);
-    expect(parsed).toMatchObject({
-      kind: 'civ',
-      batch: { kind: 'valid', values: { total: 30, unlockTechIds: [47], costTechIds: [488] } },
-      queue: { kind: 'explicit', rows: [{ unit: 531, building: 82, count: 1 }, { unit: 546, building: 101, count: 2 }] },
+describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算/队列边界', () => {
+  it('924 在 trainTotal、duel、mixedTechReceipt 与持续生产隔离全链路打通', async () => {
+    // 1. formations -> trainTotal -> duel -> production
+    const geo = await projectBundle('Georgians', 'georgians-monaspa-field', {
+      batchQuery: makeBatchQuery({ total: 100, hasExplicitTotal: true, costTechIds: [924] }),
     });
-    if (parsed.kind === 'civ') expect(serializeBatchKey(parsed.batch)).toBe('v:30|47|488');
+    expect(geo.batch.evaluation.linkError).toBeNull();
+    expect(geo.batch.trainTotal.techIds).toContain(924);
+    expect(geo.batch.duel.aTechIds).toContain(924);
+    expect(geo.batch.production.techIds).not.toContain(924);
 
-    expect(parseFormationsQuery('?n=30', civs)).toMatchObject({ kind: 'invalid-civ', reason: 'missing-with-batch' });
-    expect(parseFormationsQuery('?queue=531:82:1', civs)).toMatchObject({ kind: 'invalid-civ', reason: 'missing-with-batch' });
-    expect(parseFormationsQuery('?k=2&tier=high', civs)).toEqual({ kind: 'empty', age: { kind: 'default' }, needsCanonicalize: true, canonicalSearch: '' });
-    expect(parseFormationsQuery('?age=4&roster=bad', civs)).toEqual({ kind: 'empty', age: { kind: 'explicit', age: 4 }, needsCanonicalize: true, canonicalSearch: '?age=4' });
-    expect(parseFormationsQuery('?kind=rush&ec=Franks&lock=36:0&act=tight', civs)).toEqual({ kind: 'empty', age: { kind: 'default' }, needsCanonicalize: true, canonicalSearch: '' });
+    // 2. evaluateTrainTotal 精准回执（跳过费用兜底）且不改单价
+    const tt = evaluateTrainTotal(FORMATION_CATALOG, {
+      civ: 'Georgians', age: 4, ageRaw: null, techs: [924],
+      rows: [{ unit: 441, qty: '63' }, { unit: 474, qty: '62' }],
+    });
+    expect(tt.invalidTechIds).toEqual([]);
+    expect(tt.incomplete).toBe(false);
+    expect(tt.total).toEqual({ Food: 5040, Wood: 2480, Gold: 3720 });
+    const c924 = tt.techs.find((c) => c.id === 924);
+    expect(c924?.effectKind).toBe('pop-space');
+    expect(c924?.hint).toContain('仅影响人口占用');
+    expect(c924?.hint).toContain('0.8');
 
-    for (const bad of ['?civ=Franks&n=0', '?civ=Franks&n=201', '?civ=Franks&n=10&n=20', '?civ=Franks&unlock=47.47', '?civ=Franks&ctech=abc']) {
-      const r = parseFormationsQuery(bad, civs);
-      expect(r.kind === 'civ' && r.batch.kind === 'invalid', bad).toBe(true);
+    // 3. 非格鲁吉亚拒绝 924
+    const wrongCiv = evaluateTrainTotal(FORMATION_CATALOG, {
+      civ: 'Franks', age: 4, ageRaw: null, techs: [924], rows: [{ unit: 569, qty: '10' }],
+    });
+    expect(wrongCiv.invalidTechIds).toContain(924);
+
+    // 4. mixedDuel + mixedTechReceipt 按独立 popSpaceRows 区分骑乘与非骑乘（重投 588）
+    const simCtx = makeSimContext(FORMATION_CATALOG.core.techs, FORMATION_CATALOG.trees);
+    const sideInput = {
+      civ: 'Georgians',
+      age: '4',
+      techs: ['924'],
+      rows: [{ uid: '441', qty: '10' }, { uid: '588', qty: '2' }],
+    };
+    const sideView = resolveMixedSide(simCtx, FORMATION_CATALOG.core, sideInput, 'a');
+    const opt924 = sideView.techs.find((t) => t.t.id === 924);
+    expect(opt924?.popSpace).toBe(true);
+    expect(opt924?.popSpaceRows).toEqual([0]);
+    if (opt924) {
+      const receipt = buildMixedTechOptionReceipt({ ctx: simCtx, side: 'a', opt: opt924, input: sideInput, sideView });
+      expect(receipt.segments.some((s) => s.text.includes('仅影响人口占用') && s.rowCodes.includes('A1'))).toBe(true);
+      expect(receipt.segments.some((s) => s.kind === 'excluded' && s.rowCodes.includes('A2'))).toBe(true);
     }
-    for (const badQ of ['?civ=Franks&queue=', '?civ=Franks&queue=531:82:101', '?civ=Franks&queue=531:82:0,546:101:0', '?civ=Franks&queue=531:82:1,531:82:1', '?civ=Franks&queue=531:82:1&queue=546:101:1']) {
-      const r = parseFormationsQuery(badQ, civs);
-      expect(r.kind === 'civ' && r.batch.kind === 'valid' && r.queue.kind === 'invalid', badQ).toBe(true);
-    }
-
-    expect(parseFormationsQuery('?civ=Chinese&age=4&k=2&tier=high&roster=559:10,546:8,331:12', civs)).toMatchObject({ kind: 'civ', canonicalSearch: '?civ=Chinese&age=4', batch: { kind: 'valid', values: { total: 30 } } });
-    expect(parseFormationsQuery('?civ=Franks&n=10&n=20&kind=rush&lock=1:2', civs)).toMatchObject({ kind: 'civ', needsCanonicalize: true, canonicalSearch: '?civ=Franks&n=10&n=20', batch: { kind: 'invalid' } });
-    expect(parseFormationsQuery('?civ=Wei&age=4&kind=rush&eg=1&ec=Franks&ea=4&enemy=569&partner=none&act=tight&lock=2567:20&n=40', civs)).toMatchObject({ kind: 'civ', canonicalSearch: '?civ=Wei&age=4&n=40', batch: { kind: 'valid', values: { total: 40 } } });
   });
 
-  it('损坏 queue 隔离持续生产与草稿实时校验对齐 encodeProduction', async () => {
-    const res = await projectBundle('Franks', 'franks-throwing-axeman-light-cav', { queueQuery: { kind: 'invalid', reason: '生产建筑队列参数格式无效。' } });
-    expect([res.batch.production.queueError, res.batch.production.href, res.batch.production.canOpenModal]).toEqual(['生产建筑队列参数格式无效。', undefined, true]);
-    expect(res.batch.trainTotal.href && res.batch.duel.href && !res.batch.duel.href.includes('mb=')).toBe(true);
+  it('120/121/200/201/225 实体门槛互斥、低兵量无行与队列守卫', async () => {
+    const t80 = await projectBundle('Tupi', 'tupi-blackwood-halberdier', { batchQuery: makeBatchQuery({ total: 80, hasExplicitTotal: true }) });
+    expect([t80.batch.duel.aFieldTotal, t80.batch.duel.fastFallbackNotice, t80.batch.duel.duelOverCapNotice]).toEqual([120, null, null]);
+    expect(t80.batch.duel.href).toBeTruthy();
 
-    const sites = { 2706: [82], 331: [82], 2587: [12, 104] };
-    const names = { 82: '城堡', 12: '兵营', 104: '修道院' };
-    expect(validateProductionQueueDraft([{ unit: 2706, building: 82, count: '1' }, { unit: 331, building: 82, count: '1' }], sites, names).repeatedBuildings).toHaveLength(1);
-    expect(validateProductionQueueDraft([{ unit: 2706, building: 82, count: '1' }, { unit: 331, building: 82, count: '0' }], sites, names).repeatedBuildings).toEqual([]);
-    expect(validateProductionQueueDraft([{ unit: 2706, building: 82, count: '0' }, { unit: 331, building: 82, count: '0' }], sites, names)).toMatchObject({ ok: false, allPaused: true });
-    expect(validateProductionQueueDraft([{ unit: 2587, building: 104, count: '101' }], sites, names).rowErrors[0]).toContain('0–100');
+    const t100 = await projectBundle('Tupi', 'tupi-blackwood-halberdier', { batchQuery: makeBatchQuery({ total: 100, hasExplicitTotal: true }) });
+    expect([t100.batch.duel.aFieldTotal, Boolean(t100.batch.duel.fastFallbackNotice), t100.batch.duel.duelOverCapNotice]).toEqual([150, true, null]);
 
-    const href = buildProductionTargetHref('Saxons', 4, [], [{ unit: 2706, building: 82, count: 1 }, { unit: 331, building: 82, count: 0 }]);
-    expect(href).toBe(`/production?${encodeProduction({ civ: 'Saxons', age: 4, walk: 3, farm: 1, techs: [], rows: [{ unit: 2706, building: 82, count: '1' }, { unit: 331, building: 82, count: '0' }] })}`);
-  });
+    const t150 = await projectBundle('Tupi', 'tupi-blackwood-halberdier', { batchQuery: makeBatchQuery({ total: 150, hasExplicitTotal: true }) });
+    expect([t150.batch.duel.aFieldTotal, t150.batch.duel.href, t150.batch.duel.fastFallbackNotice, Boolean(t150.batch.duel.duelOverCapNotice)]).toEqual([225, undefined, null, true]);
+    expect(t150.batch.trainTotal.href).toBeTruthy();
+    expect(t150.batch.production.canOpenModal).toBe(true);
 
-  it('低兵量无行显隐、核费原因优先级（含缺价/不可训练夹具）、估算批产保留与自定义队列校验', async () => {
+    const g160 = await projectBundle('Georgians', 'georgians-monaspa-field', { batchQuery: makeBatchQuery({ total: 160, hasExplicitTotal: true, costTechIds: [924] }) });
+    expect([g160.batch.duel.aFieldTotal, Boolean(g160.batch.duel.fastFallbackNotice), g160.batch.duel.duelOverCapNotice]).toEqual([200, true, null]);
+    const g161 = await projectBundle('Georgians', 'georgians-monaspa-field', { batchQuery: makeBatchQuery({ total: 161, hasExplicitTotal: true, costTechIds: [924] }) });
+    expect([g161.batch.duel.aFieldTotal, g161.batch.duel.fastFallbackNotice, Boolean(g161.batch.duel.duelOverCapNotice)]).toEqual([201, null, true]);
+
+    const saxon = await projectBundle('Saxons', 'saxons-retainer-tower');
+    expect([saxon.batch.duel.trebuchetExcluded, saxon.batch.duel.label]).toEqual([true, '仅测野战单位']);
+
+    // SSR 渲染检查
     const noop = () => {};
     const renderCost = (evaluation: FormationBatchEvaluation, actions: ReturnType<typeof describeBatchFormationActions>) =>
       renderToStaticMarkup(createElement(FormationCostPanel, {
@@ -294,80 +362,80 @@ describe('批次与队列 URL 编解码、退役键剥离与错误分流', () =>
     const renderDrawer = (civ: string, bundle: Awaited<ReturnType<typeof projectBundle>>, evalOverride?: Partial<FormationBatchEvaluation>) => {
       const batch = evalOverride ? { ...bundle.batch, evaluation: { ...bundle.batch.evaluation, ...evalOverride } } : bundle.batch;
       return renderToStaticMarkup(createElement(StaticRouter, { location: '/formations' }, createElement(FormationDetailsDrawer, {
-        civ, view: bundle.view, batch, actions: describeBatchFormationActions(batch), detailsOpen: true, toolsDisabled: false,
+        civ, view: bundle.view, batch, catalog: FORMATION_CATALOG, actions: describeBatchFormationActions(batch), detailsOpen: true, toolsDisabled: false,
         onDetailsOpenChange: noop, onOpenProductionModal: noop, onNavigateTool: noop, onEntityClick: noop,
       })));
     };
+    const renderLineup = (civ: string, bundle: Awaited<ReturnType<typeof projectBundle>>) =>
+      renderToStaticMarkup(createElement(StaticRouter, { location: '/formations' }, createElement(FormationLineupCard, {
+        civ, view: bundle.view, batch: bundle.batch, catalog: FORMATION_CATALOG, candidateRoutes: [], lineupOptions: [],
+        altTriggerRef: { current: null }, disabled: false, onOpenAltModal: noop, onOpenCandidate: noop, onBackToFormal: noop, onEntityClick: noop,
+      })));
+
+    const t150Cost = renderCost(t150.batch.evaluation, describeBatchFormationActions(t150.batch));
+    expect(t150Cost).toContain('data-testid="fm-duel-cap-note"');
+    expect(t150Cost).not.toContain('fm-fast-fallback-note');
+    expect(renderDrawer('Tupi', t150)).toContain('aria-describedby="fm-duel-cap-note"');
+
+    const burmese100 = await projectBundle('Burmese', 'burmese-elephant-onager-scorpion', { batchQuery: makeBatchQuery({ total: 100, hasExplicitTotal: true }) });
+    expect(renderLineup('Burmese', burmese100)).toContain('data-testid="fm-cap-notices"');
 
     const frLow = await projectBundle('Franks', 'franks-paladin-skirmisher', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }) });
     expect([frLow.batch.evaluation.pricingStatus, frLow.batch.evaluation.rows, frLow.batch.evaluation.totals, frLow.batch.evaluation.inPlaceError?.suggestedTotal]).toEqual(['exact', null, null, 2]);
     const frLowCost = renderCost(frLow.batch.evaluation, describeBatchFormationActions(frLow.batch));
-    expect(frLowCost).toContain('data-testid="fm-low-count-price-note">总兵量不足，请在上方调整或恢复总兵量后再核对。</p>');
+    expect(frLowCost).toContain('data-testid="fm-low-count-price-note">人口预算不足，请在上方调整或恢复人口预算后再核对。</p>');
     expect(frLowCost).not.toContain('fm-total-prices');
     const frLowDrawer = renderDrawer('Franks', frLow);
     expect(frLowDrawer).not.toContain('fm-unit-price-breakdown');
     expect(frLowDrawer).not.toContain('单价与配比');
-    expect(frLowDrawer).toContain('fm-gold-delta-list');
-    expect(renderDrawer('Franks', frLow, { rows: [] })).not.toContain('fm-unit-price-breakdown');
+    expect(frLowDrawer).toContain('人口不足，暂不比较');
 
     const spBoth = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }) });
     expect(renderCost(spBoth.batch.evaluation, describeBatchFormationActions(spBoth.batch))).toContain('需先确认化学，才能核费并带入其他工具。');
-    expect(renderDrawer('Spanish', spBoth)).not.toContain('fm-unit-price-breakdown');
     const spUnlockedLow = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true, unlockTechIds: [47] }) });
-    expect(renderCost(spUnlockedLow.batch.evaluation, describeBatchFormationActions(spUnlockedLow.batch))).toContain('总兵量不足，请在上方调整或恢复总兵量后再核对。');
-    const spLockedTwo = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
-    expect(renderCost(spLockedTwo.batch.evaluation, describeBatchFormationActions(spLockedTwo.batch))).toContain('需先确认化学，才能核费并带入其他工具。');
-    const spLockedTwoDrawer = renderDrawer('Spanish', spLockedTwo);
-    expect(spLockedTwoDrawer).toContain('fm-unit-price-breakdown');
-    expect(spLockedTwoDrawer).toContain('待确认解锁');
+    expect(renderCost(spUnlockedLow.batch.evaluation, describeBatchFormationActions(spUnlockedLow.batch))).toContain('人口预算不足，请在上方调整或恢复人口预算后再核对。');
 
-    const frTwo = await projectBundle('Franks', 'franks-paladin-skirmisher', { batchQuery: makeBatchQuery({ total: 2, hasExplicitTotal: true }) });
-    const actionsTwo = describeBatchFormationActions(frTwo.batch);
-    const missingFixture = renderCost({ ...frTwo.batch.evaluation, totals: null, inPlaceError: null, unavailableReason: null }, actionsTwo);
-    expect(missingFixture).toContain('data-testid="fm-unavailable-price-note">当前搭配暂时无法核费。</p>');
-    expect(missingFixture).not.toContain('总兵量不足');
-    expect(missingFixture).not.toContain('fm-total-prices');
-    const unavailFixture = renderCost({ ...frLow.batch.evaluation, pricingStatus: 'unavailable', unavailableReason: '当前时代不可训练示例兵种。' }, actionsTwo);
-    expect(unavailFixture).toContain('data-testid="fm-unavailable-price-note">当前时代不可训练示例兵种。</p>');
-    expect(unavailFixture).not.toContain('总兵量不足');
-    expect(unavailFixture).not.toContain('fm-total-prices');
+    const t70 = await projectBundle('Tupi', 'tupi-blackwood-halberdier');
+    const t70Drawer = renderDrawer('Tupi', t70);
+    expect(t70Drawer).toContain('fm-unit-price-breakdown');
+    expect(t70Drawer).toContain('每批 2 只');
+    expect(t70Drawer).toContain('留余 <span class="num nw">0 只</span>');
 
-    const mapEst = await projectBundle('Mapuche', 'mapuche-imperial-bolas-hold', { batchQuery: makeBatchQuery({ costTechIds: [1380] }) });
-    expect(renderCost(mapEst.batch.evaluation, describeBatchFormationActions(mapEst.batch))).toContain('data-testid="fm-estimate-note"');
-    expect(renderDrawer('Mapuche', mapEst)).toContain('fm-unit-price-breakdown');
-    const tupi = await projectBundle('Tupi', 'tupi-blackwood-halberdier');
-    const tupiDrawer = renderDrawer('Tupi', tupi);
-    expect(tupiDrawer).toContain('fm-unit-price-breakdown');
-    expect(tupiDrawer).toContain('fm-batch-subbox-2581');
-    expect(tupiDrawer).toContain('8 批');
-    expect(tupiDrawer).toContain('1 名');
+    expect(
+      billRosterFromQuotedLines(
+        [{ unitId: 1, unitZh: '零费兵', trainCount: 1, cost: { Food: 0, Wood: 0, Gold: 0, Stone: 0 }, notes: [], pricingProblems: [], status: 'ok', reason: '', needUnlockId: null, unlockName: '', unlockSelectable: false }],
+        [{ unitId: 1, role: 'field', qty: 30, popPerUnit: 1, popPerUnitMilli: 1000, popUsed: 30, popUsedMilli: 30000, popShareTenths: 1000, trainCount: 1, billedBatches: 30, deliveredQty: 30, surplusQty: 0, minQty: 1, maxQty: null, hitCap: false, lockedByTrainLimit: false }],
+        30000,
+      ).goldSharePct,
+    ).toBeNull();
+  });
 
-    const saxonValidQ = await projectBundle('Saxons', 'saxons-retainer-tower', {
-      batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }),
-      queueQuery: { kind: 'explicit', rows: [{ unit: 2706, building: 82, count: 1 }, { unit: 331, building: 82, count: 0 }] },
+  it('URL 省略、坏链与队列隔离', async () => {
+    expect([batchToSearchParams({ total: 70, age: 4 }), batchToSearchParams({ total: 70, age: 4 }, { fullShare: true })]).toEqual([{}, { n: 70 }]);
+    expect([batchToSearchParams({ total: 24, age: 3 }), batchToSearchParams({ total: 10, age: 2 })]).toEqual([{}, {}]);
+    expect(batchToSearchParams({ total: 32, age: 4, unlockTechIds: [47], costTechIds: [488] }, { fullShare: true })).toEqual({ n: 32, unlock: '47', ctech: '488' });
+    const search = buildFormationsSearch({ civ: 'Franks', age: 4, route: 'franks-throwing-axeman-light-cav', n: 30, unlock: '47', ctech: '488', queue: '531:82:1,546:101:2' });
+    const parsed = parseFormationsQuery(search, civs);
+    expect(parsed).toMatchObject({
+      kind: 'civ',
+      batch: { kind: 'valid', values: { total: 30, unlockTechIds: [47], costTechIds: [488] } },
+      queue: { kind: 'explicit', rows: [{ unit: 531, building: 82, count: 1 }, { unit: 546, building: 101, count: 2 }] },
     });
-    expect([saxonValidQ.batch.production.canOpenModal, saxonValidQ.batch.production.queueError, saxonValidQ.batch.production.isCustomQueue]).toEqual([false, null, true]);
-    expect(saxonValidQ.batch.production.activeQueue).toEqual([{ unit: 2706, building: 82, count: 1 }, { unit: 331, building: 82, count: 0 }]);
+    if (parsed.kind === 'civ') expect(serializeBatchKey(parsed.batch)).toBe('v:30|47|488');
 
-    const frValidQ = await projectBundle('Franks', 'franks-paladin-skirmisher', {
-      batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }),
-      queueQuery: { kind: 'explicit', rows: [{ unit: 569, building: 101, count: 2 }, { unit: 6, building: 87, count: 1 }] },
-    });
-    expect([frValidQ.batch.production.canOpenModal, frValidQ.batch.production.queueError, frValidQ.batch.production.isCustomQueue]).toEqual([false, null, true]);
-    expect(frValidQ.batch.production.activeQueue).toEqual([{ unit: 569, building: 101, count: 2 }, { unit: 6, building: 87, count: 1 }]);
+    const noN = parseFormationsQuery('?civ=Franks&age=2', civs);
+    expect(noN).toMatchObject({ kind: 'civ', batch: { kind: 'valid', values: { hasExplicitTotal: false } } });
+    if (noN.kind === 'civ') expect(noN.batch.kind === 'valid' && noN.batch.values.total).toBeUndefined();
 
-    const wrongOrderQ = await projectBundle('Saxons', 'saxons-retainer-tower', {
-      batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }),
-      queueQuery: { kind: 'explicit', rows: [{ unit: 331, building: 82, count: 0 }, { unit: 2706, building: 82, count: 1 }] },
-    });
-    expect([wrongOrderQ.batch.production.canOpenModal, wrongOrderQ.batch.production.isCustomQueue, Boolean(wrongOrderQ.batch.production.queueError)]).toEqual([false, false, true]);
-    expect(wrongOrderQ.batch.production.activeQueue).toEqual(wrongOrderQ.batch.production.defaultQueue);
+    expect(parseFormationsQuery('?civ=Franks&n=0', civs)).toMatchObject({ kind: 'civ', batch: { kind: 'invalid' } });
+    expect(parseFormationsQuery('?civ=Franks&n=201', civs)).toMatchObject({ kind: 'civ', batch: { kind: 'invalid' } });
+    expect(parseFormationsQuery('?civ=Franks&queue=531:82:0,546:101:0', civs)).toMatchObject({ kind: 'civ', queue: { kind: 'invalid' } });
 
-    const parsedPaused = parseFormationsQuery('?civ=Saxons&age=4&route=saxons-retainer-tower&n=1&queue=2706:82:0,331:82:0', civs);
-    expect(parsedPaused.kind === 'civ' && parsedPaused.queue.kind === 'invalid').toBe(true);
-    if (parsedPaused.kind === 'civ') {
-      const pausedQ = await projectBundle('Saxons', 'saxons-retainer-tower', { batchQuery: parsedPaused.batch, queueQuery: parsedPaused.queue });
-      expect([pausedQ.batch.production.canOpenModal, pausedQ.batch.production.isCustomQueue, Boolean(pausedQ.batch.production.queueError)]).toEqual([false, false, true]);
-    }
+    const sites = { 2706: [82], 331: [82], 2587: [12, 104] };
+    const names = { 82: '城堡', 12: '兵营', 104: '修道院' };
+    expect(validateProductionQueueDraft([{ unit: 2706, building: 82, count: '1' }, { unit: 331, building: 82, count: '0' }], sites, names).repeatedBuildings).toEqual([]);
+    expect(validateProductionQueueDraft([{ unit: 2706, building: 82, count: '0' }, { unit: 331, building: 82, count: '0' }], sites, names)).toMatchObject({ ok: false, allPaused: true });
+    const href = buildProductionTargetHref('Saxons', 4, [], [{ unit: 2706, building: 82, count: 1 }, { unit: 331, building: 82, count: 0 }]);
+    expect(href).toBe(`/production?${encodeProduction({ civ: 'Saxons', age: 4, walk: 3, farm: 1, techs: [], rows: [{ unit: 2706, building: 82, count: '1' }, { unit: 331, building: 82, count: '0' }] })}`);
   });
 });

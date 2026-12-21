@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { civByEn, civs } from '../../../data';
-import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../../domain/formationBatchAlloc';
 import { parseFormationsQuery, type FormationBatchQuery, type FormationQueueQuery } from '../../../domain/formationRoute';
 import { useCoreTrees, useLazyResource } from '../../../shared/utils/useCoreTrees';
 import { serializeBatchKey, serializeQueueKey } from './formationQueryParams';
@@ -11,7 +10,7 @@ import {
 } from './formationsLoader';
 import type { FormationAge } from './useFormationsOrigin';
 
-const DEFAULT_BATCH_QUERY: FormationBatchQuery = { kind: 'valid', values: { total: FORMATION_BATCH_DEFAULT_TOTAL, hasExplicitTotal: false } };
+const DEFAULT_BATCH_QUERY: FormationBatchQuery = { kind: 'valid', values: { hasExplicitTotal: false } };
 const DEFAULT_QUEUE_QUERY: FormationQueueQuery = { kind: 'default' };
 const INITIAL_PROJECTION: { readonly key: string; readonly bundle: ProjectedFormationBundle | null; readonly error: boolean } = { key: '', bundle: null, error: false };
 const validQueryAge = (age: { kind: string; age?: number }): FormationAge | undefined =>

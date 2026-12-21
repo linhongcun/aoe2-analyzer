@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
+import { FORMATION_AGE_DEFAULT_POP, FORMATION_AGE_POP_PRESETS } from '../../../domain/formationBatchAlloc';
 import { img, RK } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import type { BatchFormationActionsDescription } from '../logic/formationActions';
@@ -12,6 +13,14 @@ const RESOURCE_ITEMS = [
   { key: 'Gold' as const, label: '黄金', optional: false },
   { key: 'Stone' as const, label: '石料', optional: true },
 ];
+
+function formatCostText(cost: Partial<Record<'Food' | 'Wood' | 'Gold' | 'Stone', number>>): string {
+  const labels = { Food: '食', Wood: '木', Gold: '金', Stone: '石' } as const;
+  return RESOURCE_ITEMS.map(({ key }) => ({ key, value: cost[key] ?? 0 }))
+    .filter(({ value }) => value > 0)
+    .map(({ key, value }) => `${fmtVal(value)} ${labels[key]}`)
+    .join('、');
+}
 
 interface FormationCostPanelProps {
   readonly evaluation: FormationBatchEvaluation;
@@ -80,8 +89,10 @@ export function FormationCostPanel({
       disabled,
       label: `假设已研究${opt.zh}`,
       onClick: () => onToggleCostTech(opt.techId, opt.zh),
-      hint: freeGoldHintByTech.get(opt.techId),
-      hintTestId: `fm-free-gold-hint-${opt.techId}`,
+      hint: opt.effectKind === 'pop-space'
+        ? `仅影响人口占用（每只占 ${opt.effectivePopSpace ?? 1} 人口），不改训练单价。研究费用不计。`
+        : freeGoldHintByTech.get(opt.techId),
+      hintTestId: opt.effectKind === 'pop-space' ? `fm-pop-tech-hint-${opt.techId}` : `fm-free-gold-hint-${opt.techId}`,
     })),
   ];
 
@@ -113,7 +124,7 @@ export function FormationCostPanel({
         : evaluation.pricingStatus === 'unavailable'
           ? { testId: 'fm-unavailable-price-note', text: evaluation.unavailableReason ?? '当前搭配暂时无法核费。' }
           : isPureLowCount
-            ? { testId: 'fm-low-count-price-note', text: '总兵量不足，请在上方调整或恢复总兵量后再核对。' }
+            ? { testId: 'fm-low-count-price-note', text: '人口预算不足，请在上方调整或恢复人口预算后再核对。' }
             : !evaluation.totals
               ? { testId: 'fm-unavailable-price-note', text: evaluation.unavailableReason ?? '当前搭配暂时无法核费。' }
               : null;
@@ -121,9 +132,9 @@ export function FormationCostPanel({
   return (
     <section className="fm-cost-section ds-stack-md" aria-label="兵量与训练费用" data-testid="fm-cost-panel">
       <div className="fm-total-row ds-row-between">
-        <label htmlFor="fm-total-input" className="fm-section-label">总兵量</label>
+        <label htmlFor="fm-total-input" className="fm-section-label">军队人口</label>
         <div className="fm-total-stepper ds-surface-2">
-          <button type="button" className="fm-step-btn" data-testid="fm-total-minus" aria-label="减少一名" disabled={disabled || evaluation.total <= evaluation.minTotal} onClick={() => onStepTotal(-1)}>
+          <button type="button" className="fm-step-btn" data-testid="fm-total-minus" aria-label="减少 1 人口" disabled={disabled || evaluation.total <= evaluation.minTotal} onClick={() => onStepTotal(-1)}>
             <Icon name="minus" />
           </button>
           <div className="fm-total-input-box">
@@ -134,9 +145,9 @@ export function FormationCostPanel({
               inputMode="numeric"
               className="fm-total-input num"
               data-testid="fm-total-input"
-              maxLength={4}
+              maxLength={3}
               autoComplete="off"
-              aria-label="总兵量，单位为名"
+              aria-label="军队人口预算，单位为人口"
               aria-invalid={errMessage ? true : undefined}
               aria-describedby={errMessage ? 'fm-total-error' : undefined}
               disabled={disabled}
@@ -147,12 +158,29 @@ export function FormationCostPanel({
               }}
               onKeyDown={handleKeyDown}
             />
-            <span className="fm-total-unit nw" aria-hidden="true">名</span>
+            <span className="fm-total-unit nw" aria-hidden="true">人口</span>
           </div>
-          <button type="button" className="fm-step-btn" data-testid="fm-total-plus" aria-label="增加一名" disabled={disabled || evaluation.total >= evaluation.maxTotal} onClick={() => onStepTotal(1)}>
+          <button type="button" className="fm-step-btn" data-testid="fm-total-plus" aria-label="增加 1 人口" disabled={disabled || evaluation.total >= evaluation.maxTotal} onClick={() => onStepTotal(1)}>
             <Icon name="plus" />
           </button>
         </div>
+      </div>
+
+      <div className="fm-pop-presets ds-row-wrap" data-testid="fm-pop-presets" aria-label="军队人口快捷档">
+        {FORMATION_AGE_POP_PRESETS[evaluation.age].map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            className="fm-pop-preset"
+            data-testid={`fm-pop-preset-${preset}`}
+            aria-pressed={evaluation.total === preset}
+            disabled={disabled}
+            onClick={() => onResetTotalTo(preset)}
+          >
+            <span className="num nw">{preset} 人口</span>
+            {preset === FORMATION_AGE_DEFAULT_POP[evaluation.age] && <span className="fm-pop-preset-default">默认</span>}
+          </button>
+        ))}
       </div>
 
       {errMessage && (
@@ -165,7 +193,7 @@ export function FormationCostPanel({
               data-testid="fm-fix-total"
               onClick={handleFixTotalClick}
             >
-              恢复 <span className="num nw">{restoreTotal} 名</span>
+              恢复 <span className="num nw">{restoreTotal} 人口</span>
             </button>
           )}
         </div>
@@ -192,6 +220,20 @@ export function FormationCostPanel({
         </div>
       )}
 
+      {evaluation.researchCostItems.length > 0 && (
+        <div className="fm-research-cost-note ds-inset ds-text2-xs" data-testid="fm-research-cost-note">
+          <strong>可选研究费（不计入训练费）</strong>
+          <ul className="ds-list-reset">
+            {evaluation.researchCostItems.map((item) => (
+              <li key={item.techId} data-testid={`fm-research-cost-${item.techId}`}>
+                {item.zh} <span className="num nw">{formatCostText(item.cost)}</span>
+              </li>
+            ))}
+          </ul>
+          {evaluation.researchCostTotals && <p>合计 <span className="num nw">{formatCostText(evaluation.researchCostTotals)}</span>，重复前置只记一次。</p>}
+        </div>
+      )}
+
       {priceNotice ? (
         <p className="fm-price-notice is-warn" data-testid={priceNotice.testId}>{priceNotice.text}</p>
       ) : (
@@ -212,14 +254,21 @@ export function FormationCostPanel({
         </div>
       )}
 
-      {evaluation.totalSurplusQty > 0 && (
+      {evaluation.rows && evaluation.rows.length > 0 && (
+        <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-population-summary">
+          目标 <span className="num nw">{evaluation.total} 人口</span>，实占 <span className="num nw">{evaluation.totalPopUsed} 人口</span>，实编{' '}
+          <span className="num nw">{evaluation.totalQty} 只</span>
+          {evaluation.unspentPopMilli > 0 && <>，未用 <span className="num nw">{evaluation.unspentPop} 人口</span></>}。
+        </p>
+      )}
+      {evaluation.rows?.some((row) => row.trainCount > 1) && (
         <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-surplus-note">
-          目标 <span className="num nw">{evaluation.total} 名</span>，实际交付 <span className="num nw">{evaluation.totalDeliveredQty} 名</span>，多出的{' '}
-          <span className="num nw">{evaluation.totalSurplusQty} 名</span>不进入单位 PK。
+          整批交付 <span className="num nw">{evaluation.totalDeliveredQty} 只</span>，留余 <span className="num nw">{evaluation.totalSurplusQty} 只</span>；留余不进入单位 PK。
         </p>
       )}
       {actions.trebuchetNote && <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-trebuchet-note">{actions.trebuchetNote}</p>}
-      {actions.fastFallbackNotice && <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-fast-fallback-note">{actions.fastFallbackNotice}</p>}
+      {actions.fastFallbackNotice && <p className="fm-info-box ds-inset ds-text2-xs" id="fm-fast-fallback-note" data-testid="fm-fast-fallback-note">{actions.fastFallbackNotice}</p>}
+      {actions.duelOverCapNotice && <p className="fm-price-notice is-warn" id="fm-duel-cap-note" role="alert" data-testid="fm-duel-cap-note">{actions.duelOverCapNotice}</p>}
       {actions.partialNotes.length > 0 && (
         <div className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-partial-notes">
           {actions.partialNotes.map((n) => <p key={n}>{n}</p>)}
