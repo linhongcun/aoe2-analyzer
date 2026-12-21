@@ -536,6 +536,9 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await expect(count569).toHaveValue('10');
   await expect(count569).toBeFocused();
   await expect.poll(() => hashParams(page).get('queue')).toBe('569:101:10,6:87:4');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('161 名');
+  await page.getByTestId('fm-steady-techs').locator('summary').click();
+  await page.getByTestId('fm-steady-tech-315').click();
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('213 名');
   await expect(page.getByTestId('fm-steady-unreachable')).toBeVisible();
   await page.getByTestId('fm-steady-production-link').click();
