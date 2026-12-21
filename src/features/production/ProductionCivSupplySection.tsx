@@ -5,6 +5,7 @@ import type { ProductionConfig, ProductionContext } from '../../domain/productio
 import { feitoriaRatesPerMin, isCivSupplyTechActive, paperMoneyTierState, readCivSupplyData } from '../../domain/productionCivSupply';
 import { cleanCivSpecific } from '../../domain/productionCivSupplyCodec';
 import { parseSupplyCount, validateProductionSupply } from '../../domain/productionSupply';
+import type { ProductionEditAction, SupplyParamKey } from '../../domain/productionSupplyCodec';
 import {
   DEFAULT_PRODUCTION_SUPPLY,
   LEDGER_RESOURCE_ORDER,
@@ -35,7 +36,7 @@ export function ProductionCivSupplySection({
   config: ProductionConfig;
   selected: ReadonlySet<number>;
   ledger?: ProductionSupplyLedger;
-  onSupply: (next: ProductionSupplyConfig) => void;
+  onSupply: (next: ProductionSupplyConfig, action?: ProductionEditAction) => void;
   onToggleCivTech?: (id: number, checked: boolean) => void;
   netLedgerUnknown?: boolean;
   mode: 'legacy' | 'army';
@@ -51,7 +52,13 @@ export function ProductionCivSupplySection({
     const next: ProductionSupplyConfig = { ...supply, enabled: true };
     if (cleaned) next.civSpecific = cleaned;
     else delete next.civSpecific;
-    onSupply(next);
+    const keys: SupplyParamKey[] = [];
+    if ('feitoria' in part) keys.push('feit');
+    if ('churchAura' in part) keys.push('fc');
+    if ('millSheep' in part) keys.push('msheep');
+    if ('millCows' in part) keys.push('mcow');
+    if ('tuntian' in part || 'tuntianSoldiers' in part) keys.push('tunt');
+    onSupply(next, keys.length ? { kind: 'supply-keys', keys } : { kind: 'supply-keys', keys: ['sup'] });
   };
 
   if (config.civ === cs.feitoria.civ && config.age === cs.feitoria.age) {

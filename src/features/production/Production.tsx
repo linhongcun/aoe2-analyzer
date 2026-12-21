@@ -3,13 +3,16 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { civAgeRelatedItems } from '../../domain/civAgeHandoff';
 import {
-  BUILDING_LIMIT, DEFAULT_PRODUCTION, calculateProduction, decodeProduction, effectiveProductionTechs,
+  BUILDING_LIMIT, DEFAULT_PRODUCTION, calculateProduction, effectiveProductionTechs,
   encodeProduction, freeProductionTechs, productionBuildings, productionTechs, productionUnits,
+  decodeProductionWithDiagnostics,
   type ProductionConfig, type ProductionContext,
 } from '../../domain/production';
 import { productionMode, PRODUCTION_MODE_LABELS, selectedProductionMode } from '../../domain/productionMode';
+import { stripProductionFmFromLegacySearch } from '../../domain/formationProductionOrigin';
+import { buildApplyBackfillHref, buildFormationBackfillReceipt, buildReturnOriginalHref, evaluateProductionBackfill } from '../../domain/formationProductionBackfill';
 import { validateProductionSupply } from '../../domain/productionSupply';
-import { normalizeProductionSupplyForContext } from '../../domain/productionSupplyCodec';
+import { encodeProductionPreservingUnfixed, normalizeProductionSupplyForContext, type ProductionEditAction, type SupplyParamKey } from '../../domain/productionSupplyCodec';
 import { DEFAULT_PRODUCTION_SUPPLY, type SupplyFieldErrors } from '../../domain/productionSupplyTypes';
 import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
 import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
@@ -20,6 +23,8 @@ import { hashShareUrl, ManualShareLink, ToolGrid } from '../../shared/ui/ToolShe
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { Loading } from '../../shared/ui/widgets';
 import { ProductionCivSupplySection } from './ProductionCivSupplySection';
+import { ProductionOriginBanner } from './ProductionOriginBanner';
+import { useProductionFormationOrigin } from './useProductionFormationOrigin';
 import { ProductionCompareError } from './ProductionCompareError';
 import {
   markLegacyProductionEdit, readProductionDrafts, resetProductionDraft, saveProductionDraft,
@@ -43,6 +48,7 @@ import { useRelicRetryFocus } from './useRelicRetryFocus';
 import './production-workspace.css';
 import './productionSupply.css';
 import './productionModes.css';
+import './productionOrigin.css';
 
 export { ProductionModeNav };
 const ArmyCost = lazy(() => import('./ArmyCost'));
@@ -84,9 +90,51 @@ export default function Production() {
     : <ProductionTrainCompare context={context} config={decoded!.config!} />;
 }
 
+const sameTechIds = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id, index) => id === b[index]);
+const sameRows = (a: ProductionConfig['rows'], b: ProductionConfig['rows']) =>
+  a.length === b.length && a.every((row, index) => row.unit === b[index]?.unit && row.building === b[index]?.building && row.count === b[index]?.count);
+
+function supplyDiffAction(prev: ProductionConfig['supply'], next: ProductionConfig['supply']): ProductionEditAction | null {
+  if (prev?.enabled !== true && next?.enabled !== true) return null;
+  if (next?.enabled !== true) return { kind: 'supply-reset-all' };
+  if (prev?.enabled !== true) return { kind: 'supply-keys', keys: ['sup'] };
+  const keys = new Set<SupplyParamKey>();
+  if (prev.relics !== next.relics) keys.add('relics');
+  if (prev.atheism !== next.atheism) keys.add('ath');
+  if (prev.ships !== next.ships) keys.add('ships');
+  if (prev.fishSource !== next.fishSource) keys.add('fsrc');
+  if (prev.fishWalk !== next.fishWalk) keys.add('fwalk');
+  if (!sameTechIds(prev.fishTechs, next.fishTechs)) keys.add('ftech');
+  if (prev.foodTask !== next.foodTask) keys.add('ftask');
+  if (prev.mahayana !== next.mahayana) keys.add('maha');
+  if (prev.grandTrunkRoad !== next.grandTrunkRoad) keys.add('gtr');
+  const pa = prev.civSpecific ?? {}, na = next.civSpecific ?? {};
+  if (pa.feitoria !== na.feitoria) keys.add('feit');
+  if (JSON.stringify(pa.churchAura ?? []) !== JSON.stringify(na.churchAura ?? [])) keys.add('fc');
+  if (pa.millSheep !== na.millSheep) keys.add('msheep');
+  if (pa.millCows !== na.millCows) keys.add('mcow');
+  if (pa.tuntianSoldiers !== na.tuntianSoldiers || pa.tuntian !== na.tuntian) keys.add('tunt');
+  return keys.size ? { kind: 'supply-keys', keys: [...keys] } : null;
+}
+
+function inferProductionEditAction(prev: ProductionConfig, next: ProductionConfig, reset: boolean): ProductionEditAction {
+  if (reset) return { kind: 'reset-all' };
+  if (prev.civ !== next.civ) return { kind: 'civ' };
+  if (prev.age !== next.age) return { kind: 'age' };
+  if (prev.walk !== next.walk) return { kind: 'walk' };
+  if (prev.farm !== next.farm) return { kind: 'farm' };
+  if (!sameTechIds(prev.techs, next.techs)) return { kind: 'techs' };
+  const supplyAction = supplyDiffAction(prev.supply, next.supply);
+  if (supplyAction) return supplyAction;
+  if (!sameRows(prev.rows, next.rows)) return { kind: 'rows-edit' };
+  return { kind: 'rows-edit' };
+}
+
 function LegacyProduction({ context, migration }: { context: ProductionContext; migration?: ProductionDrafts['lastContextChange'] }) {
   const location = useLocation(), navigate = useNavigate(), navigationType = useNavigationType();
-  const decodedRaw = useMemo(() => decodeProduction(location.search), [location.search]);
+  const legacySearch = useMemo(() => stripProductionFmFromLegacySearch(location.search), [location.search]);
+  const decodedRaw = useMemo(() => decodeProductionWithDiagnostics(legacySearch), [legacySearch]);
+  const originState = useProductionFormationOrigin(context, location.search);
   const normalized = useMemo(() => normalizeProductionSupplyForContext(context, decodedRaw.config), [context, decodedRaw.config]);
   const decoded = useMemo(() => ({ ...decodedRaw, config: normalized.config }), [decodedRaw, normalized.config]);
   const [observed, setObserved] = useState({ key: location.key, search: location.search });
@@ -110,39 +158,46 @@ function LegacyProduction({ context, migration }: { context: ProductionContext; 
     failureMessage: '自动复制失败，请手动复制下方链接。',
   });
   const resetShare = share.reset;
-  const update = useCallback((next: ProductionConfig, reset = false, explicitSearch?: string) => {
+  const carryRawFm = originState.kind === 'loading' || originState.kind === 'verified' ? originState.rawFm : null;
+  const update = useCallback((next: ProductionConfig, reset = false, explicitSearch?: string, explicitAction?: ProductionEditAction) => {
     const nextDrafts: Record<number, string> = {};
     const urlConfig: ProductionConfig = { ...next, rows: next.rows.map((r, i) => (/[,:]/.test(r.count) ? ((nextDrafts[i] = r.count), { ...r, count: '' }) : r)) };
-    const nextSearch = explicitSearch !== undefined ? explicitSearch : '?' + encodeProduction(urlConfig);
+    const nextSearch = explicitSearch !== undefined
+      ? explicitSearch
+      : encodeProductionPreservingUnfixed(urlConfig, decodedRaw.rawInvalid, explicitAction ?? inferProductionEditAction(config, urlConfig, reset), carryRawFm);
     if (reset) resetProductionDraft(config);
     else markLegacyProductionEdit(nextSearch, config, next);
     setRawCounts({ search: nextSearch, drafts: nextDrafts });
     if (nextSearch !== location.search) navigate({ pathname: '/production', search: nextSearch }, { replace: true, state: location.state });
     else syncProductionControlledArrival(nextSearch);
     resetShare();
-  }, [config, location.search, location.state, navigate, resetShare]);
+  }, [carryRawFm, config, decodedRaw.rawInvalid, location.search, location.state, navigate, resetShare]);
 
   return (
     <ProductionBody
       context={context} migration={migration} config={config} linkErrors={decoded.errors}
       supplyNotices={normalized.supplyNotices} update={update} shareStatus={share.status} manualLink={share.manualLink}
+      originState={originState} rawInvalid={decodedRaw.rawInvalid} carryRawFm={carryRawFm}
       share={() => share.copy(() => hashShareUrl('/production', encodeProduction(config)))}
     />
   );
 }
 
 function ProductionBody({
-  context: ctx, migration, config, linkErrors, supplyNotices, update, share, shareStatus, manualLink,
+  context: ctx, migration, config, linkErrors, supplyNotices, update, share, shareStatus, manualLink, originState, rawInvalid, carryRawFm,
 }: {
   context: ProductionContext;
   migration?: ProductionDrafts['lastContextChange'];
   config: ProductionConfig;
   linkErrors: string[];
   supplyNotices: string[];
-  update: (next: ProductionConfig, reset?: boolean, explicitSearch?: string) => void;
+  update: (next: ProductionConfig, reset?: boolean, explicitSearch?: string, action?: ProductionEditAction) => void;
   share: () => Promise<unknown>;
   shareStatus: string;
   manualLink: string;
+  originState: ReturnType<typeof useProductionFormationOrigin>;
+  rawInvalid: Parameters<typeof encodeProductionPreservingUnfixed>[1];
+  carryRawFm: string | null;
 }) {
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -182,11 +237,27 @@ function ProductionBody({
     [ctx, config, units],
   );
   const rowLines = useMemo(() => matchProductionLines(config, result, rowStates), [config, result, rowStates]);
-  const applyUpdate = useProductionFieldReveal(config, rowStates, supplyValidation.fieldErrors, (next) => update(next));
+  const hasInvalidProductionInput = rowStates.some((row) => row.countInvalid);
+  const formationBackfill = useMemo(
+    () => evaluateProductionBackfill({ ctx, originState, currentConfig: config, currentResult: result, linkErrors, hasInvalidDraft: hasInvalidProductionInput }),
+    [ctx, originState, config, result, linkErrors, hasInvalidProductionInput],
+  );
+  const formationApplyHref = originState.kind === 'verified' && formationBackfill.canApply ? buildApplyBackfillHref(ctx, originState.verified, formationBackfill) : undefined;
+  const formationApplyReceipt = useMemo(
+    () => (originState.kind === 'verified' && formationBackfill.canApply ? buildFormationBackfillReceipt(ctx, originState.verified, formationBackfill) : undefined),
+    [ctx, originState, formationBackfill],
+  );
+  const formationReturnHref = originState.kind === 'verified' ? buildReturnOriginalHref(originState.verified) : undefined;
+  const encodeRepairSearch = useCallback(
+    (nextConfig: ProductionConfig, action: ProductionEditAction) => encodeProductionPreservingUnfixed(nextConfig, rawInvalid, action, carryRawFm),
+    [carryRawFm, rawInvalid],
+  );
+  const droppedRowCount = rawInvalid.droppedRows?.length ?? 0;
+  const applyUpdate = useProductionFieldReveal(config, rowStates, supplyValidation.fieldErrors, (next, action) => update(next, false, undefined, action));
 
   const stepHistory = useProductionStepHistory({
     ctx, config, locationSearch: location.search, locationKey: location.key, navigationType, linkErrors,
-    relicData: relic.data, relicBlocked: Boolean(relicSurfaceState),
+    relicData: relic.data, relicBlocked: Boolean(relicSurfaceState), encodeSearch: encodeRepairSearch,
     onRestoreUndo: (prevConfig, prevSearch) => update(prevConfig, false, prevSearch),
     onExpandSupply: () => setSupplyExpanded(true),
   });
@@ -222,7 +293,9 @@ function ProductionBody({
   const gtrSyncedOnly = config.civ === 'Hindustanis' && config.age >= 3 && config.supply?.enabled === true && config.supply.grandTrunkRoad === true && !selected.has(506);
   const techSelected = gtrSyncedOnly ? new Set([...selected, 506]) : selected;
   const syncedSupplyTechs = gtrSyncedOnly ? new Set([506]) : undefined;
-  const actions = useProductionActions({ ctx, config, locationSearch: location.search, gtrSyncedOnly, stepHistory, update, applyUpdate });
+  const actions = useProductionActions({
+    ctx, config, locationSearch: location.search, gtrSyncedOnly, droppedRowCount, encodeSearch: encodeRepairSearch, stepHistory, update, applyUpdate,
+  });
 
   const related = [
     { to: '/market', label: '市场买卖预算' },
@@ -231,12 +304,24 @@ function ProductionBody({
   ];
   const handleReturnEdit = () => stepHistory.focusReturnEdit(fieldErrorTargets);
   const applyTechs = (techs: number[], stripSupply = false) =>
-    actions.applyGlobalUpdate(normalizeProductionSupplyForContext(ctx, { ...config, techs, ...(stripSupply && config.supply ? { supply: stripSupplyGtr(config.supply) } : {}) }).config);
+    actions.applyGlobalUpdate(
+      normalizeProductionSupplyForContext(ctx, { ...config, techs, ...(stripSupply && config.supply ? { supply: stripSupplyGtr(config.supply) } : {}) }).config,
+      { editAction: { kind: 'techs' } },
+    );
   const removeInvalidTechs = () => applyTechs(config.techs.filter((id) => availableIdSet.has(id)));
   const dockActions: CalcDockAction[] = [{ label: '复制方案链接', actionId: 'copy-link', icon: 'copy', primary: true, disabled: errors.length > 0, onClick: () => void share() }];
   const dockReturnAction: CalcDockAction = {
     label: errors.length > 0 ? '去修正' : '返回编辑', actionId: 'return-edit',
     icon: (errors.length > 0 ? 'triangle-alert' : 'arrow-up') as CalcDockAction['icon'], onClick: handleReturnEdit,
+  };
+  const handleDiscardDamagedRows = () => update(config, false, encodeRepairSearch(config, { kind: 'rows-discard-dropped' }));
+  const handleRestoreOriginRows = () => {
+    if (originState.kind !== 'verified') return;
+    const nextConfig: ProductionConfig = {
+      ...config,
+      rows: originState.verified.origin.sentRows.map((row) => ({ unit: row.unit, building: row.building, count: String(row.count) })),
+    };
+    update(nextConfig, false, encodeRepairSearch(nextConfig, { kind: 'rows-restore-origin' }));
   };
 
   return (
@@ -254,6 +339,17 @@ function ProductionBody({
       />
       <ProductionTransferBanner />
       <ManualShareLink label="方案链接" value={manualLink} className="production-manual" />
+      <ProductionOriginBanner
+        ctx={ctx}
+        originState={originState}
+        evaluation={formationBackfill}
+        {...(formationApplyHref ? { applyHref: formationApplyHref } : {})}
+        {...(formationApplyReceipt ? { applyReceipt: formationApplyReceipt } : {})}
+        {...(formationReturnHref ? { returnHref: formationReturnHref } : {})}
+        showDamagedRowActions={Boolean(rawInvalid.droppedRows?.length || rawInvalid.rowsOverflowRaw)}
+        onDiscardDamagedRows={handleDiscardDamagedRows}
+        onRestoreOriginRows={handleRestoreOriginRows}
+      />
       {supplyNotices.length > 0 && !noticeCleared && (
         <SupplyUrlNotice
           notices={supplyNotices}
@@ -264,13 +360,13 @@ function ProductionBody({
           }}
         />
       )}
-      <ProductionSettingsCard config={config} onContextChange={actions.normalizeContextUpdate} onDistanceChange={(part) => actions.applyGlobalUpdate({ ...config, ...part })} />
+      <ProductionSettingsCard config={config} onContextChange={actions.normalizeContextUpdate} onDistanceChange={(part) => actions.applyGlobalUpdate({ ...config, ...part }, { editAction: part.walk !== undefined ? { kind: 'walk' } : { kind: 'farm' } })} />
       {actions.activeContextNotice && <p className="production-context-notice" role="status">{actions.activeContextNotice}</p>}
       <ToolGrid className="production-workspace-grid">
         <div className="production-conditions">
           <ProductionDemandsSection
             ctx={ctx} config={config} rowStates={rowStates as ProductionRowState[]} rowKeys={stepHistory.rowKeys}
-            rowLines={rowLines} unitEntries={unitEntries} buildingHints={actions.activeBuildingHints}
+            rowLines={rowLines} unitEntries={unitEntries} buildingHints={actions.activeBuildingHints} droppedRowCount={droppedRowCount}
             onAddRow={actions.handleAddRow} onUnitChange={actions.handleUnitChange} onBuildingChange={actions.handleBuildingChange}
             onCountStep={actions.handleCountStep} onCountInput={actions.handleCountInput} onCountCommit={stepHistory.commitManualCount}
             onControlFocus={(idx, control) => stepHistory.recordFocusTarget(idx, control)} onDelete={actions.handleDeleteRow}
@@ -297,7 +393,7 @@ function ProductionBody({
           relicReadiness={relicReadiness} relicSurfaceState={relicSurfaceState} relicRetryHandlers={relicRetryHandlers}
           stepDiff={stepHistory.stepDiff} stepAnnouncement={stepHistory.announcement} onUndoStep={stepHistory.undo}
           onJumpError={stepHistory.focusFieldTarget} onReturnEdit={handleReturnEdit} onClearInvalid={removeInvalidTechs}
-          onResetSupply={() => actions.updateSupply({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true })}
+          onResetSupply={() => actions.updateSupply({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true }, { kind: 'supply-reset-all' })}
           onResetAll={() => actions.applyGlobalUpdate({ ...DEFAULT_PRODUCTION }, { reset: true })}
         />
       </ToolGrid>

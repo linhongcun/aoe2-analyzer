@@ -1,8 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP, FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
-import { buildFormationsSearch, buildProductionTargetHref, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
-import { batchToSearchParams, queueToSearchParams } from './formationQueryParams';
+import { parseQueueParam } from '../../../domain/formationBatchRoute';
+import { buildFormationsSearch, buildProductionTargetHref, formatQueueParam, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
+import { defaultFormationSteadyValues, type FormationSteadyMode, type FormationSteadyQuery, type FormationSteadyQueryValues, type FormationSteadySiteSpec, type FormationSteadyTechOverride } from '../../../domain/formationSteadyRoute';
+import { batchToSearchParams, queueToSearchParams, steadyToSearchParams } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
 import type { NavigateReturnOptions } from './useFormationsReturn';
 import { useScopedAnnouncement } from './useScopedAnnouncement';
@@ -17,12 +19,14 @@ const POSITIVE_INT_RE = /^[1-9]\d*$/;
 
 interface UseFormationsBatchControlsOptions {
   readonly search: string;
+  readonly locationKey: string;
   readonly activeBundle: ProjectedFormationBundle | null;
   readonly displayedBundle: ProjectedFormationBundle | null;
   readonly projectionPending: boolean;
   readonly announcementSuppressed: boolean;
   readonly onAnnounce: () => void;
   readonly onClearAnnouncement: () => void;
+  readonly steadyQuery: FormationSteadyQuery;
   readonly currentBaseParams: () => FormationsSearchParams;
   readonly navigateRouteParams: (params: FormationsSearchParams, replace?: boolean, state?: unknown) => void;
   readonly navigateWithReturnSnapshot: (to: string, opts: NavigateReturnOptions) => void;
@@ -37,13 +41,31 @@ const currentBatchParams = (
     age: ev.age,
     unlockTechIds: overrides.unlockTechIds ?? ev.activePaidUnlockIds,
     costTechIds: overrides.costTechIds ?? ev.activeCostTechIds,
+    explicitTotal: overrides.total !== undefined ? true : ev.hasExplicitTotal,
   });
 
 const toggleId = (ids: readonly number[], id: number) =>
   ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id].sort((a, b) => a - b);
 
+export interface FormationSteadyControlPatch {
+  readonly mode?: FormationSteadyMode;
+  readonly paceMinutes?: 4.5 | 3 | 2;
+  readonly splitVillagerPop?: number;
+  readonly sites?: readonly FormationSteadySiteSpec[];
+  readonly walk?: number;
+  readonly farm?: number;
+  readonly stech?: FormationSteadyTechOverride | 'default';
+  readonly mahayana?: boolean;
+  readonly queueRows?: readonly FormationQueueRowSpec[];
+}
+
+const sameUnitOrder = (a: readonly FormationQueueRowSpec[], b: readonly FormationQueueRowSpec[]) =>
+  a.length === b.length && a.every((row, i) => row.unit === b[i]?.unit);
+
 export function useFormationsBatchControls({
   search,
+  locationKey,
+  steadyQuery,
   activeBundle,
   displayedBundle,
   projectionPending,
@@ -101,7 +123,77 @@ export function useFormationsBatchControls({
     recordBudgetNotice(nextSearch, `新搭配至少需要 ${minTotal} 人口，已按 ${nextN} 人口显示。`);
   }, [recordBudgetNotice]);
   const clearMinTotalLift = useCallback(() => setLiftNoticeState(null), []);
-  const clearTotalDraft = useCallback(() => setTotalDraftState(null), []);
+  const [steadySplitDraftState, setSteadySplitDraftState] = useState<{ scope: string; value: string } | null>(null);
+  const [steadyCountDraftState, setSteadyCountDraftState] = useState<{ scope: string; drafts: Record<number, string> } | null>(null);
+  const [pendingSteadyQueueState, setPendingSteadyQueueState] = useState<{ fromKey: string; fromSearch: string; entityKey: string; rows: readonly FormationQueueRowSpec[] } | null>(null);
+  const clearTotalDraft = useCallback(() => {
+    setTotalDraftState(null);
+    setPendingSteadyQueueState(null);
+  }, []);
+  const steadyValuesForScope = steadyQuery.kind === 'valid' ? steadyQuery.values : null;
+  const searchParams = useMemo(() => new URLSearchParams(search), [search]);
+  const steadyQueueUrlKey = searchParams.get('queue') ?? '';
+  const steadyRouteKey = searchParams.get('route') ?? displayedBundle?.view.route.id ?? '';
+  const steadyPickKey = searchParams.get('pick') ?? '';
+  const steadyEntityKey =
+    evaluation?.age === 4 && displayedBundle
+      ? `${evaluation.civ}|${steadyRouteKey}|${steadyPickKey}`
+      : '';
+  const displayedQueueRows = useMemo(() => displayedBundle?.batch.production.activeQueue ?? [], [displayedBundle]);
+  const parsedUrlQueue = useMemo(
+    () => (steadyValuesForScope?.mode === 'bldg' ? parseQueueParam(searchParams) : null),
+    [searchParams, steadyValuesForScope?.mode],
+  );
+  const effectivePendingQueue =
+    pendingSteadyQueueState &&
+    pendingSteadyQueueState.fromKey === locationKey &&
+    pendingSteadyQueueState.fromSearch === search &&
+    pendingSteadyQueueState.entityKey === steadyEntityKey &&
+    sameUnitOrder(pendingSteadyQueueState.rows, displayedQueueRows)
+      ? pendingSteadyQueueState.rows
+      : null;
+  const effectiveUrlQueue =
+    parsedUrlQueue?.kind === 'explicit' && sameUnitOrder(parsedUrlQueue.rows, displayedQueueRows)
+      ? parsedUrlQueue.rows
+      : null;
+  const steadyEffectiveQueue = effectivePendingQueue ?? effectiveUrlQueue ?? displayedQueueRows;
+  const steadyScopeKey =
+    steadyEntityKey && steadyValuesForScope
+      ? `${steadyEntityKey}|${steadyValuesForScope.mode}|${steadyValuesForScope.splitVillagerPop}|${steadyQueueUrlKey}`
+      : '';
+  const steadySplitDraft = steadySplitDraftState && steadySplitDraftState.scope === steadyScopeKey ? steadySplitDraftState.value : String(steadyValuesForScope?.splitVillagerPop ?? 100);
+  const steadyCountDrafts = steadyCountDraftState && steadyCountDraftState.scope === steadyScopeKey ? steadyCountDraftState.drafts : {};
+  const steadySplitInvalid = Boolean(
+    evaluation?.age === 4 &&
+    steadyValuesForScope?.mode === 'split' &&
+    (!/^\d+$/.test(steadySplitDraft.trim()) || Number(steadySplitDraft.trim()) < 20 || Number(steadySplitDraft.trim()) > 180),
+  );
+  const steadyDraftRows = steadyEffectiveQueue.map((row) => {
+    const raw = steadyCountDrafts[row.unit];
+    if (raw === undefined) return { unit: row.unit, value: row.count, valid: true };
+    const trimmed = raw.trim();
+    const ok = /^\d+$/.test(trimmed) && Number(trimmed) >= 0 && Number(trimmed) <= 100;
+    return { unit: row.unit, value: ok ? Number(trimmed) : -1, valid: ok };
+  });
+  const steadyCountInvalid = evaluation?.age === 4 && steadyDraftRows.some((item) => !item.valid);
+  const steadyAllPausedDraft = evaluation?.age === 4 && steadyDraftRows.length > 0 && steadyDraftRows.every((item) => item.valid && item.value === 0);
+  const steadyDraftError = steadySplitInvalid
+    ? '请输入 20 至 180 的整数农人口。草稿未生效，当前显示与下方测算仍为上次有效结果。'
+    : steadyAllPausedDraft
+      ? '请至少保留一路大于 0 座建筑。草稿未生效，当前显示与下方测算仍为上次有效结果。'
+      : steadyCountInvalid
+        ? '请输入 0 至 100 的整数建筑座数。草稿未生效，当前显示与下方测算仍为上次有效结果。'
+        : null;
+  const clearSteadyDrafts = useCallback(() => {
+    setSteadySplitDraftState(null);
+    setSteadyCountDraftState(null);
+  }, []);
+  const setSteadySplitDraft = useCallback((scope: string, value: string | null) => {
+    setSteadySplitDraftState(value === null ? null : { scope, value });
+  }, []);
+  const setSteadyCountDraft = useCallback((scope: string, drafts: Record<number, string> | null) => {
+    setSteadyCountDraftState(drafts === null ? null : { scope, drafts });
+  }, []);
 
   const buildUpstreamParams = useCallback((): FormationsSearchParams => {
     const rawBase = currentBaseParams();
@@ -111,8 +203,16 @@ export function useFormationsBatchControls({
 
   const currentQueueParams = useCallback((): Partial<FormationsSearchParams> => {
     const prod = displayedBundle?.batch.production;
-    return !prod || prod.queueError || !prod.isCustomQueue ? {} : queueToSearchParams(prod.activeQueue, prod.defaultQueue);
-  }, [displayedBundle]);
+    if (!prod || prod.queueError) return {};
+    const force = evaluation?.age === 4 && steadyQuery.kind === 'valid' && steadyQuery.values.mode === 'bldg';
+    if (!force && !prod.isCustomQueue) return {};
+    return queueToSearchParams(prod.activeQueue, prod.defaultQueue, { force });
+  }, [displayedBundle, evaluation?.age, steadyQuery]);
+
+  const currentSteadyParams = useCallback((): Partial<FormationsSearchParams> => {
+    if (evaluation?.age !== 4 || steadyQuery.kind !== 'valid') return {};
+    return steadyToSearchParams(steadyQuery);
+  }, [evaluation?.age, steadyQuery]);
 
   const commitTotal = useCallback(
     (nextTotal: number) => {
@@ -122,9 +222,9 @@ export function useFormationsBatchControls({
       setTotalDraftState(null);
       setLiftNoticeState(null);
       setResetFocusRequest(null);
-      navigateRouteParams({ ...buildUpstreamParams(), ...currentBatchParams(evaluation, { total: nextTotal }), ...currentQueueParams() });
+      navigateRouteParams({ ...buildUpstreamParams(), ...currentBatchParams(evaluation, { total: nextTotal }), ...currentSteadyParams(), ...currentQueueParams() });
     },
-    [buildUpstreamParams, clearBatchAnnouncement, currentQueueParams, evaluation, navigateRouteParams, onClearAnnouncement],
+    [buildUpstreamParams, clearBatchAnnouncement, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onClearAnnouncement],
   );
 
   const handleTotalInputChange = useCallback(
@@ -143,7 +243,8 @@ export function useFormationsBatchControls({
   const handleStepTotal = useCallback(
     (delta: number) => {
       if (!evaluation || evaluation.linkError) return;
-      const next = Math.max(evaluation.minTotal, Math.min(FORMATION_BATCH_MAX_TOTAL, evaluation.total + delta));
+      const base = evaluation.age === 4 && !evaluation.hasExplicitTotal ? Math.round(evaluation.total) : evaluation.total;
+      const next = Math.max(evaluation.minTotal, Math.min(FORMATION_BATCH_MAX_TOTAL, base + delta));
       if (next !== evaluation.total || totalDraftError) commitTotal(next);
     },
     [commitTotal, evaluation, totalDraftError],
@@ -157,24 +258,24 @@ export function useFormationsBatchControls({
     (techId: number, zh: string) => {
       if (!evaluation || evaluation.linkError) return;
       const has = evaluation.activePaidUnlockIds.includes(techId);
-      const nextParams = { ...buildUpstreamParams(), ...currentBatchParams(evaluation, { unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId) }), ...currentQueueParams() };
+      const nextParams = { ...buildUpstreamParams(), ...currentBatchParams(evaluation, { unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId) }), ...currentSteadyParams(), ...currentQueueParams() };
       announceBatchText(buildFormationsSearch(nextParams), has ? `已取消假设研究${zh}` : `已假设研究${zh}`);
       onAnnounce();
       navigateRouteParams(nextParams);
     },
-    [announceBatchText, buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams, onAnnounce],
+    [announceBatchText, buildUpstreamParams, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onAnnounce],
   );
 
   const handleToggleCostTech = useCallback(
     (techId: number, zh: string) => {
       if (!evaluation || evaluation.linkError) return;
       const has = evaluation.activeCostTechIds.includes(techId);
-      const nextParams = { ...buildUpstreamParams(), ...currentBatchParams(evaluation, { costTechIds: toggleId(evaluation.activeCostTechIds, techId) }), ...currentQueueParams() };
+      const nextParams = { ...buildUpstreamParams(), ...currentBatchParams(evaluation, { costTechIds: toggleId(evaluation.activeCostTechIds, techId) }), ...currentSteadyParams(), ...currentQueueParams() };
       announceBatchText(buildFormationsSearch(nextParams), has ? `已取消${zh}` : `已计入${zh}`);
       onAnnounce();
       navigateRouteParams(nextParams);
     },
-    [announceBatchText, buildUpstreamParams, currentQueueParams, evaluation, navigateRouteParams, onAnnounce],
+    [announceBatchText, buildUpstreamParams, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onAnnounce],
   );
 
   const handleResetBadBatchLink = useCallback(() => {
@@ -182,12 +283,119 @@ export function useFormationsBatchControls({
     setLiftNoticeState(null);
     const nextAge = evaluation?.age ?? 4;
     const nextTotal = FORMATION_AGE_DEFAULT_POP[nextAge];
-    const nextParams = { ...buildUpstreamParams() };
+    const rawHasExplicitN = new URLSearchParams(search).has('n');
+    const keepExplicitN = nextAge === 4 && rawHasExplicitN;
+    const imperialAuto = nextAge === 4 && !rawHasExplicitN;
+    const nextParams: FormationsSearchParams = { ...buildUpstreamParams(), ...(keepExplicitN ? { n: nextTotal } : {}) };
     setResetFocusRequest((prev) => ({ token: (prev?.token ?? 0) + 1, scope: `${evaluation?.civ ?? ''}|${nextAge}`, total: nextTotal }));
-    announceBatchText(buildFormationsSearch(nextParams), `已重设为 ${nextTotal} 人口。`);
+    const nextSearch = buildFormationsSearch(nextParams);
+    announceBatchText(nextSearch, imperialAuto ? '已重设为帝王自动稳态（常规拉锯 3.0 分）。' : `已重设为 ${nextTotal} 人口。`);
     onAnnounce();
     navigateRouteParams(nextParams);
-  }, [announceBatchText, buildUpstreamParams, evaluation?.age, evaluation?.civ, navigateRouteParams, onAnnounce]);
+    if (imperialAuto) requestAnimationFrame(() => document.getElementById('fm-steady-pace-3')?.focus({ preventScroll: true }));
+  }, [announceBatchText, buildUpstreamParams, evaluation?.age, evaluation?.civ, navigateRouteParams, onAnnounce, search]);
+
+  const currentSteadyValues = useCallback((): FormationSteadyQueryValues => {
+    if (steadyQuery.kind === 'valid') return steadyQuery.values;
+    return defaultFormationSteadyValues(displayedBundle?.batch.production.steady?.ok === true && displayedBundle.batch.production.steady.mode === 'bldg');
+  }, [displayedBundle, steadyQuery]);
+
+  const steadyNavigationParams = useCallback((values: FormationSteadyQueryValues, queueRows?: readonly FormationQueueRowSpec[]): FormationsSearchParams => {
+    const query: FormationSteadyQuery = { kind: 'valid', values };
+    const raw = steadyToSearchParams(query);
+    const params: { -readonly [K in keyof FormationsSearchParams]?: FormationsSearchParams[K] } = { ...raw };
+    if (values.mode === 'bldg' && queueRows?.length) params.queue = formatQueueParam(queueRows);
+    return params as FormationsSearchParams;
+  }, []);
+
+  const handleUpdateSteady = useCallback((patch: FormationSteadyControlPatch) => {
+    if (!displayedBundle) return;
+    const cur = currentSteadyValues();
+    const nextMode = patch.mode ?? cur.mode;
+    const prod = displayedBundle.batch.production;
+    const convertedSites = patch.mode !== undefined && cur.mode === 'bldg' && patch.sites === undefined
+      ? prod.activeQueue.flatMap((row) => {
+          const site = prod.rowSites.find((item) => item.unitId === row.unit);
+          return site && row.building !== site.defaultBuildingId ? [{ unit: row.unit, building: row.building }] : [];
+        })
+      : undefined;
+    const values: FormationSteadyQueryValues = {
+      mode: nextMode,
+      paceMinutes: patch.paceMinutes ?? cur.paceMinutes,
+      splitVillagerPop: patch.splitVillagerPop ?? cur.splitVillagerPop,
+      sites: nextMode === 'bldg' ? [] : patch.sites ?? convertedSites ?? cur.sites,
+      walk: patch.walk ?? cur.walk,
+      farm: patch.farm ?? cur.farm,
+      ...(patch.stech === 'default' ? {} : patch.stech !== undefined ? { stech: patch.stech } : cur.stech !== undefined ? { stech: cur.stech } : {}),
+      ...(patch.mahayana !== undefined ? { mahayana: patch.mahayana } : cur.mahayana !== undefined ? { mahayana: cur.mahayana } : {}),
+      requiresQueue: nextMode === 'bldg',
+    };
+    const queueRows = nextMode === 'bldg' ? (patch.queueRows ?? steadyEffectiveQueue) : undefined;
+    const nextParams: FormationsSearchParams = {
+      ...buildUpstreamParams(),
+      ...batchToSearchParams({
+        total: FORMATION_AGE_DEFAULT_POP[4],
+        age: 4,
+        explicitTotal: false,
+        unlockTechIds: evaluation?.activePaidUnlockIds ?? [],
+        costTechIds: evaluation?.activeCostTechIds ?? [],
+      }),
+      ...steadyNavigationParams(values, queueRows),
+    };
+    if (nextMode === 'bldg' && queueRows?.length && steadyEntityKey) {
+      setPendingSteadyQueueState({ fromKey: locationKey, fromSearch: search, entityKey: steadyEntityKey, rows: queueRows });
+    } else {
+      setPendingSteadyQueueState(null);
+    }
+    clearBatchAnnouncement();
+    onClearAnnouncement();
+    setTotalDraftState(null);
+    clearSteadyDrafts();
+    setLiftNoticeState(null);
+    navigateRouteParams(nextParams);
+  }, [buildUpstreamParams, clearBatchAnnouncement, clearSteadyDrafts, currentSteadyValues, displayedBundle, evaluation, locationKey, navigateRouteParams, onClearAnnouncement, search, steadyEffectiveQueue, steadyEntityKey, steadyNavigationParams]);
+
+  const handleResetDefaultImperial = useCallback((stripReceiptState?: unknown) => {
+    if (!evaluation || evaluation.age !== 4) return;
+    const nextParams: FormationsSearchParams = {
+      ...buildUpstreamParams(),
+      ...batchToSearchParams({
+        total: FORMATION_AGE_DEFAULT_POP[4],
+        age: 4,
+        explicitTotal: false,
+        unlockTechIds: evaluation.activePaidUnlockIds,
+        costTechIds: evaluation.activeCostTechIds,
+      }),
+    };
+    const nextSearch = buildFormationsSearch(nextParams);
+    setTotalDraftState(null);
+    setPendingSteadyQueueState(null);
+    clearSteadyDrafts();
+    setLiftNoticeState(null);
+    announceBatchText(nextSearch, '已恢复默认帝王假设（常规 3.0 分）。');
+    onAnnounce();
+    navigateRouteParams(nextParams, true, stripReceiptState);
+    requestAnimationFrame(() => document.getElementById('fm-steady-pace-3')?.focus({ preventScroll: true }));
+  }, [announceBatchText, buildUpstreamParams, clearSteadyDrafts, evaluation, navigateRouteParams, onAnnounce]);
+
+  const handleApplySteadyArmy = useCallback(() => {
+    if (!evaluation) return;
+    const cur = currentSteadyValues();
+    const prod = displayedBundle?.batch.production;
+    const nextParams: FormationsSearchParams = {
+      ...buildUpstreamParams(),
+      ...batchToSearchParams({
+        total: FORMATION_AGE_DEFAULT_POP[4],
+        age: 4,
+        explicitTotal: false,
+        unlockTechIds: evaluation.activePaidUnlockIds,
+        costTechIds: evaluation.activeCostTechIds,
+      }),
+      ...steadyNavigationParams(cur, cur.mode === 'bldg' ? prod?.activeQueue : undefined),
+    };
+    setTotalDraftState(null);
+    navigateRouteParams(nextParams);
+  }, [buildUpstreamParams, currentSteadyValues, displayedBundle, evaluation, navigateRouteParams, steadyNavigationParams]);
 
   const consumeResetFocus = useCallback(() => setResetFocusRequest(null), []);
 
@@ -212,7 +420,19 @@ export function useFormationsBatchControls({
     setProductionModalOpen,
     totalDraft,
     totalDraftError,
-    hasLocalDraftError: Boolean(totalDraftError),
+    steadyScopeKey,
+    steadyEffectiveQueue,
+    steadySplitDraft,
+    steadyCountDrafts,
+    steadySplitInvalid,
+    steadyCountInvalid,
+    steadyAllPausedDraft,
+    steadyDraftError,
+    setSteadySplitDraft,
+    setSteadyCountDraft,
+    clearSteadyDrafts,
+    hasLocalDraftError: Boolean(totalDraftError || steadyDraftError),
+    hasTotalDraftError: Boolean(totalDraftError),
     minTotalLiftNotice,
     recordMinTotalLift,
     recordBudgetNotice,
@@ -227,6 +447,9 @@ export function useFormationsBatchControls({
     resetFocusRequest,
     consumeResetFocus,
     handleResetTotalTo: commitTotal,
+    handleUpdateSteady,
+    handleApplySteadyArmy,
+    handleResetDefaultImperial,
     handleConfirmProduction,
   };
 }

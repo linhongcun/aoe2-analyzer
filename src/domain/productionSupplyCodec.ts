@@ -131,3 +131,130 @@ export function decodeProductionBase(
   }
   return { config, errors };
 }
+
+export interface RawInvalidFields {
+  readonly civ?: string;
+  readonly age?: string;
+  readonly walk?: string;
+  readonly farm?: string;
+  readonly techs?: string;
+  readonly droppedRows?: readonly string[];
+  readonly rowsOverflowRaw?: string;
+  readonly supply?: Readonly<Record<string, string>>;
+}
+
+export type SupplyParamKey =
+  | 'sup' | 'relics' | 'ath' | 'ships' | 'fsrc' | 'fwalk' | 'ftech' | 'ftask' | 'maha' | 'gtr'
+  | 'feit' | 'fc' | 'msheep' | 'mcow' | 'tunt';
+
+export type ProductionEditAction =
+  | { readonly kind: 'civ' }
+  | { readonly kind: 'age' }
+  | { readonly kind: 'walk' }
+  | { readonly kind: 'farm' }
+  | { readonly kind: 'techs' }
+  | { readonly kind: 'supply-keys'; readonly keys: readonly SupplyParamKey[] }
+  | { readonly kind: 'supply-reset-all' }
+  | { readonly kind: 'rows-edit' }
+  | { readonly kind: 'rows-discard-dropped' }
+  | { readonly kind: 'rows-restore-origin' }
+  | { readonly kind: 'reset-all' };
+
+export const SUPPLY_PARAM_KEYS: readonly SupplyParamKey[] = [
+  'sup', 'relics', 'ath', 'ships', 'fsrc', 'fwalk', 'ftech', 'ftask', 'maha', 'gtr', 'feit', 'fc', 'msheep', 'mcow', 'tunt',
+];
+
+/** 在既有宽松解码之外并行给出按字段持久化所需的原始坏段，不改变既有 config/errors 契约。 */
+export function decodeProductionBaseWithDiagnostics(
+  search: string,
+  defaults: ProductionConfig,
+  rowLimit: number,
+  validCiv: (civ: string) => boolean,
+): { config: ProductionConfig; errors: string[]; rawInvalid: RawInvalidFields } {
+  const base = decodeProductionBase(search, defaults, rowLimit, validCiv);
+  const p = asSearchParams(search);
+  const rawInvalid: {
+    civ?: string;
+    age?: string;
+    walk?: string;
+    farm?: string;
+    techs?: string;
+    droppedRows?: readonly string[];
+    rowsOverflowRaw?: string;
+    supply?: Readonly<Record<string, string>>;
+  } = {};
+
+  const civ = p.get('civ');
+  if (civ !== null && !validCiv(civ)) rawInvalid.civ = civ;
+  for (const key of ['age', 'walk', 'farm'] as const) {
+    const raw = p.get(key);
+    if (raw === null) continue;
+    const n = Number(raw);
+    const ok = raw.trim() !== '' && Number.isFinite(n) && (key === 'age' ? [1, 2, 3, 4].includes(n) : n >= 0 && n <= 10);
+    if (!ok) rawInvalid[key] = raw;
+  }
+  if (p.has('techs')) {
+    const raw = p.get('techs')!;
+    if (raw && !/^\d+(,\d+)*$/.test(raw)) rawInvalid.techs = raw;
+  }
+  if (p.has('rows')) {
+    const raw = p.get('rows')!;
+    if (raw) {
+      const items = raw.split(',');
+      if (items.length > rowLimit) rawInvalid.rowsOverflowRaw = raw;
+      else {
+        const dropped = items.filter((item) => !/^(\d+):(\d+):([^:]*)$/.test(item));
+        if (dropped.length > 0) rawInvalid.droppedRows = dropped;
+      }
+    }
+  }
+
+  if (base.errors.length > 0 && SUPPLY_PARAM_KEYS.some((key) => p.has(key))) {
+    const badSupply: Record<string, string> = {};
+    for (const key of SUPPLY_PARAM_KEYS) {
+      if (!p.has(key)) continue;
+      const probe = decodeProductionBase(`civ=Franks&age=4&${key}=${encodeURIComponent(p.get(key)!)}`, defaults, rowLimit, validCiv);
+      if (probe.errors.length > 0) badSupply[key] = p.get(key)!;
+    }
+    if (Object.keys(badSupply).length > 0) rawInvalid.supply = badSupply;
+  }
+  return { ...base, rawInvalid };
+}
+
+/** 统一编辑编码器：仅显式修复的字段出 URL，其余未修正坏段逐字保留；可追加单份已透传 fm。 */
+export function encodeProductionPreservingUnfixed(
+  nextConfig: ProductionConfig,
+  prevRawInvalid: RawInvalidFields,
+  editAction: ProductionEditAction,
+  carryRawFm: string | null = null,
+): string {
+  if (editAction.kind === 'reset-all') return '?' + encodeProductionBase(nextConfig);
+  const p = new URLSearchParams(encodeProductionBase(nextConfig));
+
+  if (editAction.kind !== 'civ' && prevRawInvalid.civ !== undefined) p.set('civ', prevRawInvalid.civ);
+  if (editAction.kind !== 'age' && prevRawInvalid.age !== undefined) p.set('age', prevRawInvalid.age);
+  if (editAction.kind !== 'walk' && prevRawInvalid.walk !== undefined) p.set('walk', prevRawInvalid.walk);
+  if (editAction.kind !== 'farm' && prevRawInvalid.farm !== undefined) p.set('farm', prevRawInvalid.farm);
+  if (editAction.kind !== 'techs' && prevRawInvalid.techs !== undefined) p.set('techs', prevRawInvalid.techs);
+
+  if (editAction.kind !== 'supply-reset-all' && prevRawInvalid.supply) {
+    const cleared = editAction.kind === 'supply-keys' ? new Set<string>(editAction.keys) : new Set<string>();
+    for (const [key, value] of Object.entries(prevRawInvalid.supply)) if (!cleared.has(key)) p.set(key, value);
+  }
+
+  if (editAction.kind !== 'rows-discard-dropped' && editAction.kind !== 'rows-restore-origin') {
+    if (prevRawInvalid.rowsOverflowRaw !== undefined) {
+      p.set('rows', prevRawInvalid.rowsOverflowRaw);
+    } else if (prevRawInvalid.droppedRows?.length) {
+      const validRows = nextConfig.rows.map((row) => `${row.unit}:${row.building}:${row.count}`).join(',');
+      const droppedRows = prevRawInvalid.droppedRows.join(',');
+      p.set('rows', validRows ? `${validRows},${droppedRows}` : droppedRows);
+    }
+  }
+
+  if (carryRawFm !== null) {
+    const body = p.toString();
+    return '?' + (body ? `${body}&fm=${carryRawFm}` : `fm=${carryRawFm}`);
+  }
+  return '?' + p.toString();
+}

@@ -44,6 +44,7 @@ interface FormationCostPanelProps {
   readonly minTotalLiftNotice: string | null;
   readonly disabled: boolean;
   readonly presetsDisabled?: boolean;
+  readonly steadyBlockedText?: string | null;
   readonly resetFocusRequest?: ResetFocusRequest | null;
   readonly onConsumeResetFocus?: () => void;
   readonly onTotalInputChange: (raw: string) => void;
@@ -62,6 +63,7 @@ export function FormationCostPanel({
   minTotalLiftNotice,
   disabled,
   presetsDisabled = false,
+  steadyBlockedText = null,
   resetFocusRequest = null,
   onConsumeResetFocus,
   onTotalInputChange,
@@ -151,7 +153,9 @@ export function FormationCostPanel({
     !evaluation.rows?.length;
 
   const priceNotice =
-    evaluation.pricingStatus === 'unlock-required'
+    steadyBlockedText
+      ? { testId: 'fm-steady-cost-blocked-note', text: steadyBlockedText }
+      : evaluation.pricingStatus === 'unlock-required'
       ? { testId: 'fm-unlock-required-note', text: `需先确认${evaluation.missingUnlocks.map((u) => u.zh).join('、')}，才能核费并带入其他工具。` }
       : evaluation.pricingStatus === 'estimate'
         ? { testId: 'fm-estimate-note', text: `估算 · ${evaluation.costTechOptions.filter((o) => o.selected && (!o.supported || o.partial)).map((o) => o.zh).join('、') || '所选科技'}的部分费用效果尚未核实，暂不显示精确总额。` }
@@ -181,6 +185,7 @@ export function FormationCostPanel({
               data-testid="fm-total-input"
               maxLength={3}
               autoComplete="off"
+              placeholder={evaluation.age === 4 && !evaluation.hasExplicitTotal ? '自动' : undefined}
               aria-label="军队人口预算，单位为人口"
               aria-invalid={errMessage ? true : undefined}
               aria-describedby={errMessage ? 'fm-total-error' : undefined}
@@ -207,7 +212,7 @@ export function FormationCostPanel({
             type="button"
             className="fm-pop-preset"
             data-testid={`fm-pop-preset-${preset}`}
-            aria-pressed={evaluation.total === preset}
+            aria-pressed={evaluation.hasExplicitTotal && evaluation.total === preset}
             disabled={effectivePresetsDisabled}
             onClick={() => { if (!effectivePresetsDisabled) onResetTotalTo(preset); }}
           >
@@ -297,7 +302,7 @@ export function FormationCostPanel({
         </div>
       )}
 
-      {evaluation.rows && evaluation.rows.length > 0 && (() => {
+      {!steadyBlockedText && evaluation.rows && evaluation.rows.length > 0 && (() => {
         const unspentNote =
           evaluation.unspentPopMilli === 0
             ? null
@@ -314,7 +319,7 @@ export function FormationCostPanel({
           </p>
         );
       })()}
-      {evaluation.rows?.some((row) => row.trainCount > 1) && (
+      {!steadyBlockedText && evaluation.rows?.some((row) => row.trainCount > 1) && (
         <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-surplus-note">
           整批交付 <span className="num nw">{evaluation.totalDeliveredQty} 只</span>，留余 <span className="num nw">{evaluation.totalSurplusQty} 只</span>；留余不进入单位 PK。
         </p>

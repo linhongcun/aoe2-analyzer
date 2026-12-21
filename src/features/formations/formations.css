@@ -51,7 +51,7 @@
 .formation-age-restore-note { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-accent-border); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text); font-size: var(--fs-sm); }
 .fm-main-card {
   display: grid; grid-template-columns: minmax(0, 1.48fr) minmax(348px, 1fr);
-  grid-template-areas: 'roster gold' 'roster cost' 'links links' 'more more'; grid-template-rows: auto 1fr auto auto;
+  grid-template-areas: 'roster gold' 'roster cost' 'steady steady' 'links links' 'more more'; grid-template-rows: auto 1fr auto auto;
   border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-1); overflow: hidden;
 }
 .fm-main-card.is-non-imperial { grid-template-areas: 'roster cost' 'links links' 'more more'; grid-template-rows: 1fr auto auto; }
@@ -162,7 +162,7 @@
   .fm-top-civ-pair { justify-content: space-between; }
   .fm-age-radiogroup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   .fm-age-step { padding: 0 var(--space-2); }
-  .fm-main-card, .fm-main-card.is-non-imperial { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'gold' 'cost' 'roster' 'links' 'more'; grid-template-rows: auto; border-radius: 22px; }
+  .fm-main-card, .fm-main-card.is-non-imperial { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'gold' 'cost' 'roster' 'steady' 'links' 'more'; grid-template-rows: auto; border-radius: 22px; }
   .fm-roster-section { border-right: 0; border-top: 1px solid var(--color-line); padding: var(--space-5) var(--fm-gutter); gap: var(--space-3); }
   .fm-cost-section { padding: var(--space-5) var(--fm-gutter); border-top: 1px solid var(--color-line); gap: var(--space-3); }
   .fm-main-card.is-non-imperial .fm-cost-section { border-top: 0; }

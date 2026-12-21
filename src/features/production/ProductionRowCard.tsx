@@ -311,6 +311,7 @@ export function ProductionDemandsSection({
   rowLines,
   unitEntries,
   buildingHints,
+  droppedRowCount = 0,
   onAddRow,
   ...handlers
 }: ProductionRowHandlers & {
@@ -321,21 +322,23 @@ export function ProductionDemandsSection({
   rowLines: readonly (ProductionLine | undefined)[];
   unitEntries: { u: NonNullable<ProductionRowState['unit']> }[];
   buildingHints: Record<number, string>;
+  droppedRowCount?: number;
   onAddRow: () => void;
 }) {
+  const usedRows = config.rows.length + droppedRowCount;
   return (
     <section className="production-demands" aria-labelledby="production-demands-title">
       <div className="production-section-title">
         <h2 id="production-demands-title">
-          生产需求 <span className="production-demands-count num nw">{config.rows.length} / {PRODUCTION_LIMIT} 行</span>
+          生产需求 <span className="production-demands-count num nw">{usedRows} / {PRODUCTION_LIMIT} 行</span>
         </h2>
-        <button id="production-add-row" type="button" className="btn" disabled={config.rows.length >= PRODUCTION_LIMIT} onClick={onAddRow}>
+        <button id="production-add-row" type="button" className="btn" disabled={usedRows >= PRODUCTION_LIMIT} onClick={onAddRow}>
           <Icon name="plus" />添加需求
         </button>
       </div>
       <p className="note">
         每行最多 <span className="num nw">{BUILDING_LIMIT} 座</span>专用建筑，填 <span className="num nw">0 座</span>暂停。
-        {config.rows.length >= PRODUCTION_LIMIT ? '已达上限，删除一行后可添加。' : '单位随文明、时代和科技变化。'}
+        {usedRows >= PRODUCTION_LIMIT ? '已达上限，删除一行或忽略损坏行后可添加。' : '单位随文明、时代和科技变化。'}
       </p>
       {config.rows.length === 0 ? (
         <div className="production-demands-empty">

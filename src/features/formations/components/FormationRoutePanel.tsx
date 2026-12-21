@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CivFormationRoute, FormalLineupOption, FormationCatalog } from '../../../domain/civFormations';
+import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
+import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
 import { describeBatchFormationActions } from '../logic/formationActions';
 import type { ProjectedFormationBundle } from '../logic/formationsLoader';
 import type { useFormationGoldSlider } from '../logic/useFormationGoldSlider';
@@ -10,6 +12,8 @@ import { FormationGoldSlider } from './FormationGoldSlider';
 import { FormationLineupCard, type RememberEntityFn } from './FormationLineupCard';
 import { FormationLineupModal } from './FormationLineupModal';
 import { FormationProductionModal } from './FormationProductionModal';
+import { FormationSteadyWorkspace } from './FormationSteadyWorkspace';
+import { FormationDuelScalePreview } from './FormationDuelScalePreview';
 
 interface FormationRoutePanelProps {
   readonly civ: string;
@@ -23,6 +27,10 @@ interface FormationRoutePanelProps {
   readonly projectionPending: boolean;
   readonly detailsOpen: boolean;
   readonly batchControls: ReturnType<typeof useFormationsBatchControls>;
+  readonly steadyQuery: FormationSteadyQuery;
+  readonly backfillReceipt?: FormationBackfillReceipt | null;
+  readonly onResetDefaultImperial: () => void;
+  readonly onDismissBackfillReceipt: () => void;
   readonly goldSlider: ReturnType<typeof useFormationGoldSlider>;
   readonly onDetailsOpenChange: (open: boolean) => void;
   readonly onSelectLineupOption: (option: FormalLineupOption) => void;
@@ -34,7 +42,7 @@ interface FormationRoutePanelProps {
 
 export function FormationRoutePanel({
   civ, civZh, route, bundle, candidateRoutes, catalog, stateContent, preserveMinHeight,
-  projectionPending, detailsOpen, batchControls, goldSlider,
+  projectionPending, detailsOpen, batchControls, steadyQuery, backfillReceipt = null, onResetDefaultImperial, onDismissBackfillReceipt, goldSlider,
   onDetailsOpenChange, onSelectLineupOption, onOpenCandidate, onBackToFormal, onNavigateTool, onEntityClick,
 }: FormationRoutePanelProps) {
   const altTriggerRef = useRef<HTMLButtonElement>(null);
@@ -49,7 +57,15 @@ export function FormationRoutePanel({
   const hasInPlaceError = Boolean(visibleBundle?.batch.evaluation.inPlaceError);
   const controlsDisabled = Boolean(projectionPending || batchControls.hasLocalDraftError);
   const toolsDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError || hasInPlaceError);
-  const activeTierLabel = goldTiers?.activeTierId ? (goldTiers.availableSlots.find((s) => s.tierId === goldTiers.activeTierId)?.label ?? null) : null;
+  const steadyBlocked = Boolean(
+    visibleBundle?.batch.evaluation.age === 4 &&
+    !visibleBundle.batch.evaluation.hasExplicitTotal &&
+    visibleBundle.batch.production.steady?.ok &&
+    (visibleBundle.batch.production.steady.status === 'unreachable' || visibleBundle.batch.production.steady.status === 'insufficient-army'),
+  );
+  const priceNotice = steadyBlocked
+    ? { testId: 'fm-steady-cost-blocked-note', text: '稳态余军不足，减少建筑座数后再核费。' }
+    : null;
 
   return (
     <div
@@ -96,10 +112,34 @@ export function FormationRoutePanel({
               onSelectTick={goldSlider.onSelectTick}
             />
           )}
+          <FormationSteadyWorkspace
+            batch={visibleBundle.batch}
+            catalog={catalog}
+            steadyQuery={steadyQuery}
+            manualTotal={visibleBundle.batch.evaluation.age === 4 && visibleBundle.batch.evaluation.hasExplicitTotal ? visibleBundle.batch.evaluation.total : undefined}
+            disabled={toolsDisabled}
+            inputsDisabled={Boolean(isPreviewing || hasGlobalLinkError || hasInPlaceError || batchControls.hasTotalDraftError)}
+            splitDraft={batchControls.steadySplitDraft}
+            countDrafts={batchControls.steadyCountDrafts}
+            effectiveQueueRows={batchControls.steadyEffectiveQueue}
+            scopeKey={batchControls.steadyScopeKey}
+            splitInvalid={batchControls.steadySplitInvalid}
+            draftError={batchControls.steadyDraftError}
+            backfillReceipt={backfillReceipt}
+            onSplitDraftChange={batchControls.setSteadySplitDraft}
+            onCountDraftChange={batchControls.setSteadyCountDraft}
+            onClearDrafts={batchControls.clearSteadyDrafts}
+            onUpdateSteady={batchControls.handleUpdateSteady}
+            onApplySteadyArmy={batchControls.handleApplySteadyArmy}
+            onResetDefaultImperial={onResetDefaultImperial}
+            onDismissBackfillReceipt={onDismissBackfillReceipt}
+            onNavigateProduction={(href) => onNavigateTool(href, 'fm-steady-production-link')}
+          />
           <FormationCostPanel
             evaluation={visibleBundle.batch.evaluation}
             actions={actions}
-            totalDraft={isPreviewing ? String(visibleBundle.batch.evaluation.total) : batchControls.totalDraft}
+            steadyBlockedText={priceNotice?.text ?? null}
+            totalDraft={isPreviewing ? String(visibleBundle.batch.evaluation.total) : visibleBundle.batch.evaluation.age === 4 && !visibleBundle.batch.evaluation.hasExplicitTotal ? '' : batchControls.totalDraft}
             totalDraftError={isPreviewing ? null : batchControls.totalDraftError}
             minTotalLiftNotice={isPreviewing ? null : batchControls.minTotalLiftNotice}
             disabled={Boolean(projectionPending || isPreviewing || hasGlobalLinkError)}
@@ -113,6 +153,14 @@ export function FormationRoutePanel({
             onToggleUnlockTech={batchControls.handleToggleUnlockTech}
             onToggleCostTech={batchControls.handleToggleCostTech}
           />
+          <FormationDuelScalePreview
+            batch={visibleBundle.batch}
+            catalog={catalog}
+            resetKey={`${visibleBundle.view.route.id}|${visibleBundle.batch.activePick}|${visibleBundle.batch.evaluation.total}|${visibleBundle.batch.evaluation.totalQty}`}
+            disabled={toolsDisabled}
+            isManualBatch={visibleBundle.batch.evaluation.hasExplicitTotal}
+            onNavigateTool={onNavigateTool}
+          />
           <FormationDetailsDrawer
             civ={civ}
             view={visibleBundle.view}
@@ -121,6 +169,7 @@ export function FormationRoutePanel({
             actions={actions}
             detailsOpen={detailsOpen}
             toolsDisabled={toolsDisabled}
+            steadyBlockedText={priceNotice?.text ?? null}
             onDetailsOpenChange={onDetailsOpenChange}
             onOpenProductionModal={() => batchControls.setProductionModalOpen(true)}
             onNavigateTool={onNavigateTool}
@@ -130,14 +179,14 @@ export function FormationRoutePanel({
             open={altModalOpen && !isPreviewing}
             civZh={civZh}
             age={visibleBundle.view.route.age}
-            tierLabel={activeTierLabel}
+            tierLabel={goldTiers?.activeTierId ? (goldTiers.availableSlots.find((s) => s.tierId === goldTiers.activeTierId)?.label ?? null) : null}
             options={visibleBundle.batch.lineupOptions}
             catalog={catalog}
             triggerRef={altTriggerRef}
             onClose={() => setAltModalOpen(false)}
             onSelect={(option) => { setAltModalOpen(false); onSelectLineupOption(option); }}
           />
-          {bundle && (
+          {bundle && route.age !== 4 && (
             <FormationProductionModal
               open={batchControls.productionModalOpen}
               evaluation={bundle.batch.evaluation}

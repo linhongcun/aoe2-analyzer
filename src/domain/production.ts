@@ -23,7 +23,7 @@ import { requiredTrainingUnlockTech, TRAINING_UNLOCK_TECH_ID_SET, TRAINING_UNLOC
 import { productionSupplyGather } from './productionSupplyGather';
 import { isCivSupplyTech } from './productionCivSupply';
 import { applySupplyToResources, validateProductionSupply } from './productionSupply';
-import { decodeProductionBase, encodeProductionBase } from './productionSupplyCodec';
+import { decodeProductionBase, decodeProductionBaseWithDiagnostics, encodeProductionBase } from './productionSupplyCodec';
 import type { ProductionCalculateOptions, ProductionSupplyConfig, ProductionSupplyLedger } from './productionSupplyTypes';
 
 export const PRODUCTION_RES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
@@ -513,4 +513,8 @@ export function encodeProduction(config: ProductionConfig): string {
 }
 export function decodeProduction(search: string): { config: ProductionConfig; errors: string[] } {
   return decodeProductionBase(search, DEFAULT_PRODUCTION, PRODUCTION_LIMIT, (civ) => civByEn(civ) !== undefined);
+}
+
+export function decodeProductionWithDiagnostics(search: string): { config: ProductionConfig; errors: string[]; rawInvalid: import('./productionSupplyCodec').RawInvalidFields } {
+  return decodeProductionBaseWithDiagnostics(search, DEFAULT_PRODUCTION, PRODUCTION_LIMIT, (civ) => civByEn(civ) !== undefined);
 }

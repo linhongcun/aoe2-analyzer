@@ -56,9 +56,11 @@ export interface QuoteFormationBatchLineupInput {
   readonly catalog: FormationCatalog; readonly activePaidUnlockIds?: readonly number[];
   readonly activeCostTechIds?: readonly number[]; readonly minQtyByUnit?: Readonly<Record<number, number>>;
   readonly batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>;
+  /** 帝王自动稳态余军允许毫人口级小数预算；手动 URL n 仍必须为正整数。 */
+  readonly allowFractionalBudget?: boolean;
 }
 export interface FormationBatchEvaluation extends SingleLineupQuote {
-  readonly civ: string; readonly age: 2 | 3 | 4; readonly maxTotal: number;
+  readonly civ: string; readonly age: 2 | 3 | 4; readonly maxTotal: number; readonly hasExplicitTotal: boolean;
   readonly linkError: string | null; readonly inPlaceError: FormationBatchInPlaceError | null;
 }
 export interface EvaluateFormationBatchInput {
@@ -186,7 +188,7 @@ function popSpaceContext(catalog: FormationCatalog, age: 2 | 3 | 4): UnitPopSpac
 
 /** 单一阵容唯一纯报价原语；allocation 失败时 rows/totals 严格为 null，绝不退化为伪 0 金。 */
 export function quoteFormationBatchLineup({
-  civ, age, unitIds, total, catalog, activePaidUnlockIds = [], activeCostTechIds = [], minQtyByUnit, batchRoleOverrides,
+  civ, age, unitIds, total, catalog, activePaidUnlockIds = [], activeCostTechIds = [], minQtyByUnit, batchRoleOverrides, allowFractionalBudget = false,
 }: QuoteFormationBatchLineupInput): SingleLineupQuote {
   const unitNameById: Record<number, string> = {};
   for (const uid of unitIds) unitNameById[uid] = catalog.core.unitById[uid]?.zh ?? `单位 ${uid}`;
@@ -258,7 +260,7 @@ export function quoteFormationBatchLineup({
       ...(role !== undefined ? { role } : {}),
     };
   });
-  const allocation = allocateFormationPop(age, total, constraints, { unitNameById, roleOverrides: batchRoleOverrides, requireIntegerBudget: true });
+  const allocation = allocateFormationPop(age, total, constraints, { unitNameById, roleOverrides: batchRoleOverrides, requireIntegerBudget: !allowFractionalBudget });
   const billed = allocation.ok ? billRosterFromQuotedLines(quotedLines, allocation.rows, allocation.totalPopUsedMilli) : null;
   const researchCostItems = collectResearchCostItems(costTechOptions, catalog);
   return {
@@ -324,7 +326,7 @@ export function evaluateFormationBatch({
     });
     if (probe.invalidTechIds.length > 0) linkError = '链接里的训练科技与当前组合不符。';
   }
-  return { ...quote, civ, age, maxTotal: FORMATION_BATCH_MAX_TOTAL, linkError, inPlaceError };
+  return { ...quote, civ, age, maxTotal: FORMATION_BATCH_MAX_TOTAL, hasExplicitTotal: !linkError && values.hasExplicitTotal, linkError, inPlaceError };
 }
 
 /** 按当前解锁状态查单行可用训练建筑。 */

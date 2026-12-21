@@ -416,8 +416,12 @@ describe('三时代代表路径、续升明示与分包查询契约', () => {
     const consumers = sourceFiles().flatMap((file: string) =>
       parseImports(file).filter((e: { typeOnly?: boolean; to?: string }) => !e.typeOnly && e.to === 'src/domain/civFormations.ts').map((e: { from: string }) => e.from),
     );
-    expect(consumers).toEqual(['src/features/formations/logic/formationsLoader.ts']);
+    expect(consumers).toEqual([
+      'src/features/formations/logic/formationsLoader.ts',
+      'src/features/production/useProductionFormationOrigin.ts',
+    ]);
     expect((parseImports(join(ROOT, 'src/features/formations/logic/formationsLoader.ts')) as { to?: string; dynamic?: boolean }[]).some((e) => e.to === 'src/domain/civFormations.ts' && e.dynamic)).toBe(true);
+    expect((parseImports(join(ROOT, 'src/features/production/useProductionFormationOrigin.ts')) as { to?: string; dynamic?: boolean }[]).every((e) => e.to !== 'src/domain/civFormations.ts' || e.dynamic)).toBe(true);
 
     const arm = findFormationRoute('Armenians', 'armenians-composite-bowman-infantry')!;
     expect(findFormationRoute('Armenians', 'britons-feudal-archer')).toBeUndefined();

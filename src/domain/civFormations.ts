@@ -14,7 +14,7 @@ export type {
   BatchCostTechOption, BatchFreeUnlockInfo, BatchUnlockOption, BilledBatchRow, FormationBatchEvaluation,
   FormationBatchInPlaceError, FormationBatchPricingStatus, FormationCostTotals, FreeGoldTechHint, QuotedBatchUnitLine, SingleLineupQuote,
 } from './formationBatch';
-export type { BatchDuelAction, BatchProductionAction, BatchTrainTotalAction, FormationBatchProjection, ProductionRowSiteInfo } from './formationBatchActions';
+export type { BatchDuelAction, BatchDuelScaleAction, BatchProductionAction, BatchTrainTotalAction, FormationBatchProjection, ProductionRowSiteInfo } from './formationBatchActions';
 export type { FormalLineupOption, ImperialGoldTierId, ImperialGoldTierSlot, ImperialGoldTiersProjection } from './formationGoldTiers';
 export type { FormationGuidance, FormationGuidanceView, FormationReadiness, FormationReadinessContinuation, FormationReadinessPrereq, FormationReadinessQueue, FormationReadinessView } from './formationEconomics';
 
@@ -216,7 +216,7 @@ export async function projectFormationReadiness(
 
 export async function projectFormationBundle(
   civ: string, route: CivFormationRoute, catalog: FormationCatalog,
-  options: { readonly pick?: string | readonly number[] | null; readonly groupIndex?: number; readonly batchQuery?: import('./formationBatchRoute').FormationBatchQuery; readonly queueQuery?: import('./formationBatchRoute').FormationQueueQuery } = {},
+  options: { readonly pick?: string | readonly number[] | null; readonly groupIndex?: number; readonly batchQuery?: import('./formationBatchRoute').FormationBatchQuery; readonly queueQuery?: import('./formationBatchRoute').FormationQueueQuery; readonly steadyQuery?: import('./formationSteadyRoute').FormationSteadyQuery } = {},
 ): Promise<{ readonly view: FormationRouteView; readonly batch: import('./formationBatchActions').FormationBatchProjection } | null> {
   const pick = resolvePickOption(route, options.pick);
   if (!pick.ok) return null;
@@ -225,7 +225,7 @@ export async function projectFormationBundle(
   const { projectFormationBatch } = await import('./formationBatchActions');
   const batch = projectFormationBatch({
     civ, route, effectiveUnitIds: unique([...route.units.core, ...(group ?? route.units.choices?.[0] ?? [])]),
-    activePick: selectedGroupIndex > 0 && group ? group.join('.') : '', catalog, batchQuery: options.batchQuery, queueQuery: options.queueQuery,
+    activePick: selectedGroupIndex > 0 && group ? group.join('.') : '', catalog, batchQuery: options.batchQuery, queueQuery: options.queueQuery, steadyQuery: options.steadyQuery,
     ageRoutes: formationRoutesForAge(civ, route.age), goldTierGaps: formationGoldTierGapsFor(civ),
   });
   const activeCostTechIds = batch.evaluation.linkError

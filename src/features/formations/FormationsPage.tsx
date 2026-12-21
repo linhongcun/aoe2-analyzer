@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { CivFormationRoute, FormalLineupOption, ImperialGoldTierId } from '../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP } from '../../domain/formationBatchAlloc';
+import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
 import { buildFormationsSearch, formationAnchor, type FormationsSearchParams } from '../../domain/formationRoute';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
@@ -9,7 +10,7 @@ import { FormationCopyLink } from './components/FormationCopyLink';
 import { FormationsResultContent } from './components/FormationsResultContent';
 import { InvalidBatchLinkBanner } from './components/FormationStateCards';
 import { FormationTopControls } from './components/FormationTopControls';
-import { batchToSearchParams, buildDisplayedFormationShareParams } from './logic/formationQueryParams';
+import { batchToSearchParams, buildDisplayedFormationShareParams, steadyToSearchParams } from './logic/formationQueryParams';
 import { findFirstImperialTierTarget, formationMinPopForUnits, minTotalForRouteLineup } from './logic/formationsLoader';
 import { useFormationAgeViewport } from './logic/useFormationAgeViewport';
 import { useFormationGoldSlider } from './logic/useFormationGoldSlider';
@@ -20,6 +21,7 @@ import { useFormationsReturn } from './logic/useFormationsReturn';
 import './formations.css';
 import './formations-slider.css';
 import './formations-details.css';
+import './formations-steady.css';
 
 const AGE_FULL_ZH = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
 
@@ -27,6 +29,13 @@ function stripFocusRouteState(state: unknown): unknown {
   if (!state || typeof state !== 'object' || !('focusFormationRoute' in state)) return state;
   const rest = { ...(state as Record<string, unknown>) };
   delete rest.focusFormationRoute;
+  return Object.keys(rest).length > 0 ? rest : null;
+}
+
+function stripBackfillReceiptState(state: unknown): unknown {
+  if (!state || typeof state !== 'object' || !('formationBackfillReceipt' in state)) return state;
+  const rest = { ...(state as Record<string, unknown>) };
+  delete rest.formationBackfillReceipt;
   return Object.keys(rest).length > 0 ? rest : null;
 }
 
@@ -48,7 +57,7 @@ export default function FormationsPage() {
   const {
     queryState, ageInvalid, queryAge, activeCivEn, activeCiv, formationsData, catalog, allRoutes,
     explicitRouteId, routeInvalid, effectiveAge, formalRoutes, activeRoute, canonicalPick,
-    activeBundle, displayedBundle, projectionPending, projectionError, anyResourceError, handleRetry, clearRetryingCiv,
+    activeBundle, displayedBundle, projectionPending, projectionError, anyResourceError, handleRetry, clearRetryingCiv, steadyQuery,
   } = proj;
 
   useEffect(() => {
@@ -90,13 +99,14 @@ export default function FormationsPage() {
   const resultProj = pendingAgeTransition ? { ...proj, displayedBundle: effectiveDisplayedBundle, projectionPending: false } : proj;
 
   const stateFocusRouteId = (location.state as { focusFormationRoute?: unknown } | null)?.focusFormationRoute;
+  const rawBackfillReceipt = (location.state as { formationBackfillReceipt?: FormationBackfillReceipt } | null)?.formationBackfillReceipt ?? null;
   const lastScrollTopKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (navigationType !== 'PUSH' || entityReturn.ownsRestore || shouldSkipAgeScrollTop(location.search) || (typeof stateFocusRouteId === 'string' && stateFocusRouteId)) return;
+    if (navigationType !== 'PUSH' || entityReturn.ownsRestore || shouldSkipAgeScrollTop(location.search) || (typeof stateFocusRouteId === 'string' && stateFocusRouteId) || rawBackfillReceipt) return;
     if (lastScrollTopKeyRef.current === location.key) return;
     lastScrollTopKeyRef.current = location.key;
     window.scrollTo(0, 0);
-  }, [entityReturn.ownsRestore, location.key, location.search, navigationType, shouldSkipAgeScrollTop, stateFocusRouteId]);
+  }, [entityReturn.ownsRestore, location.key, location.search, navigationType, rawBackfillReceipt, shouldSkipAgeScrollTop, stateFocusRouteId]);
 
   const consumedFocusKeyRef = useRef<string | null>(null);
   useEffect(() => {
@@ -128,7 +138,7 @@ export default function FormationsPage() {
   const announceGold = useCallback(() => setAnnouncementOwner('gold'), []);
   const clearAnnouncements = useCallback(() => setAnnouncementOwner(null), []);
   const batchControls = useFormationsBatchControls({
-    search: location.search, activeBundle, displayedBundle: effectiveDisplayedBundle, projectionPending: effectiveProjectionPending,
+    search: location.search, locationKey: location.key, steadyQuery, activeBundle, displayedBundle: effectiveDisplayedBundle, projectionPending: effectiveProjectionPending,
     announcementSuppressed: announcementOwner !== 'batch', onAnnounce: announceBatch, onClearAnnouncement: clearAnnouncements,
     currentBaseParams, navigateRouteParams, navigateWithReturnSnapshot: entityReturn.navigateWithReturnSnapshot,
   });
@@ -144,7 +154,23 @@ export default function FormationsPage() {
       const baseTotal = opts.fromTotal ?? currentValidTotal();
       const targetAge = opts.age ?? effectiveAge;
       const ageChanged = Boolean(opts.civ && opts.age !== undefined && opts.civ === activeCivEn && opts.age !== effectiveAge);
-      const applyTotal = opts.withTotal !== false && Boolean(opts.civ) && !ageChanged;
+      const ev = effectiveDisplayedBundle?.batch.evaluation;
+      const explicitImperialManual = targetAge === 4 && !ageChanged && ev?.age === 4 && ev.hasExplicitTotal;
+      const keepImperialAuto = targetAge === 4 && !ageChanged && !explicitImperialManual && opts.withTotal !== false && Boolean(opts.civ);
+      const keepSteadyParams: Partial<FormationsSearchParams> =
+        keepImperialAuto && ev?.age === 4 && !ev.linkError && steadyQuery.kind === 'valid'
+          ? {
+              ...(steadyQuery.values.mode === 'split'
+                ? { sm: 'split', ...(steadyQuery.values.splitVillagerPop !== 100 ? { sv: steadyQuery.values.splitVillagerPop } : {}) }
+                : steadyQuery.values.mode === 'pace' && steadyQuery.values.paceMinutes !== 3
+                  ? { pace: String(steadyQuery.values.paceMinutes) }
+                  : {}),
+              ...(steadyQuery.values.walk !== 3 ? { sw: steadyQuery.values.walk } : {}),
+              ...(steadyQuery.values.farm !== 1 ? { sf: steadyQuery.values.farm } : {}),
+              ...(opts.civ === 'Bengalis' && steadyQuery.values.mahayana === false ? { maha: '0' } : {}),
+            }
+          : {};
+      const applyTotal = opts.withTotal !== false && Boolean(opts.civ) && !ageChanged && !keepImperialAuto;
       const lifted = applyTotal && baseTotal < opts.minTotal;
       const nextTotal = lifted ? Math.max(FORMATION_AGE_DEFAULT_POP[targetAge], opts.minTotal) : baseTotal;
       const nextSearch = buildFormationsSearch({
@@ -152,7 +178,8 @@ export default function FormationsPage() {
         ...(opts.age !== undefined ? { age: opts.age } : {}),
         ...(opts.routeId ? { route: opts.routeId } : {}),
         ...(opts.pick ? { pick: opts.pick } : {}),
-        ...(applyTotal ? batchToSearchParams({ total: nextTotal, age: targetAge }) : {}),
+        ...(applyTotal ? batchToSearchParams({ total: nextTotal, age: targetAge, ...(targetAge === 4 ? { explicitTotal: true } : {}) }) : {}),
+        ...keepSteadyParams,
       });
       if (ageChanged && baseTotal !== FORMATION_AGE_DEFAULT_POP[effectiveAge]) {
         batchControls.recordBudgetNotice(nextSearch, `已切换到${AGE_FULL_ZH[targetAge]}，军队人口已重设为 ${FORMATION_AGE_DEFAULT_POP[targetAge]} 人口。`);
@@ -161,14 +188,14 @@ export default function FormationsPage() {
       navigate(`/formations${nextSearch}`, { replace: opts.replace ?? true, state: opts.state ?? location.state });
       return nextSearch;
     },
-    [activeCivEn, batchControls, clearAnnouncements, currentValidTotal, effectiveAge, location.state, navigate],
+    [activeCivEn, batchControls, clearAnnouncements, currentValidTotal, effectiveAge, effectiveDisplayedBundle, location.state, navigate, steadyQuery],
   );
 
   const goldSlider = useFormationGoldSlider({
     civEn: activeCivEn, search: location.search,
     disabled: Boolean(effectiveProjectionPending || batchControls.hasLocalDraftError || projectionError || anyResourceError),
     activeBundle, projectionPending: effectiveProjectionPending, projectionError: Boolean(projectionError || anyResourceError),
-    goldTiers: effectiveDisplayedBundle?.batch.goldTiers ?? null, allRoutes, formationsData, catalog,
+    goldTiers: effectiveDisplayedBundle?.batch.goldTiers ?? null, allRoutes, formationsData, catalog, steadyQuery,
     announcementSuppressed: announcementOwner !== 'gold', onAnnounce: announceGold,
     onCommitNavigation: (params) => { batchControls.clearTotalDraft(); navigateRouteParams(params, true); },
     onMinTotalLift: batchControls.recordMinTotalLift, onClearMinTotalLift: batchControls.clearMinTotalLift,
@@ -248,10 +275,66 @@ export default function FormationsPage() {
   const loadingRouteHint = useMemo(() => (explicitRouteId === undefined ? undefined : (allRoutes?.find((r) => r.id === explicitRouteId)?.title ?? explicitRouteId)), [explicitRouteId, allRoutes]);
   const invalidPickGroupNames = useMemo(() => (activeRoute?.units.choices ?? []).map((g) => g.map((id) => catalog?.core.unitById[id]?.zh ?? `单位 ${id}`).join('＋')), [activeRoute, catalog]);
 
+  const [dismissedReceiptToken, setDismissedReceiptToken] = useState<string | null>(null);
+  const receiptToken = useMemo(() => {
+    if (!rawBackfillReceipt) return null;
+    if (rawBackfillReceipt.receiptId) return rawBackfillReceipt.receiptId;
+    return [
+      rawBackfillReceipt.civ,
+      rawBackfillReceipt.route,
+      rawBackfillReceipt.pick ?? '',
+      rawBackfillReceipt.changes.join(';'),
+      rawBackfillReceipt.ignoredExternalSupplies.join(';'),
+      rawBackfillReceipt.removedUnits.join(';'),
+      rawBackfillReceipt.extraUnits.join(';'),
+      rawBackfillReceipt.missingPaidUnlocks.join(';'),
+    ].join('|');
+  }, [rawBackfillReceipt]);
+  const activeBackfillReceipt = useMemo(() => {
+    if (!rawBackfillReceipt || !receiptToken || dismissedReceiptToken === receiptToken) return null;
+    if (!activeCivEn || !activeRoute || activeRoute.age !== 4) return null;
+    if (rawBackfillReceipt.civ !== activeCivEn || rawBackfillReceipt.route !== activeRoute.id) return null;
+    if ((rawBackfillReceipt.pick ?? '') !== canonicalPick) return null;
+    return rawBackfillReceipt;
+  }, [activeCivEn, activeRoute, canonicalPick, dismissedReceiptToken, rawBackfillReceipt, receiptToken]);
+  const focusedReceiptTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeBackfillReceipt || !receiptToken || !activeBundle) return;
+    if (focusedReceiptTokenRef.current === receiptToken) return;
+    if (navigationType === 'POP' || entityReturn.ownsRestore) {
+      if (document.querySelector('[data-testid="fm-backfill-summary"]')) {
+        focusedReceiptTokenRef.current = receiptToken;
+      }
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="fm-backfill-summary"]');
+      if (!el) return;
+      focusedReceiptTokenRef.current = receiptToken;
+      el.focus({ preventScroll: true });
+      const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+      const rect = el.getBoundingClientRect();
+      if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
+        window.scrollBy(0, rect.top - (topbarBottom + 16));
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeBackfillReceipt, activeBundle, entityReturn.ownsRestore, navigationType, receiptToken]);
+
+  const handleDismissBackfillReceipt = useCallback(() => {
+    if (receiptToken) setDismissedReceiptToken(receiptToken);
+    navigate({ pathname: '/formations', search: location.search }, { replace: true, state: stripBackfillReceiptState(location.state) });
+  }, [location.search, location.state, navigate, receiptToken]);
+
+  const handleResetDefaultImperial = useCallback(() => {
+    if (receiptToken) setDismissedReceiptToken(receiptToken);
+    batchControls.handleResetDefaultImperial(stripBackfillReceiptState(location.state));
+  }, [batchControls, location.state, receiptToken]);
+
   const batchEval = effectiveDisplayedBundle?.batch.evaluation;
   const hasConflict = Boolean(batchEval?.linkError || batchEval?.inPlaceError || effectiveDisplayedBundle?.batch.production.queueError);
   const isSliderPreviewing = goldSlider.isDragging || Boolean(goldSlider.previewBundle);
-  const shareParams = useMemo(() => buildDisplayedFormationShareParams({ activeCiv, activeRoute, canonicalPick, displayedBundle: effectiveDisplayedBundle }), [activeCiv, activeRoute, canonicalPick, effectiveDisplayedBundle]);
+  const shareParams = useMemo(() => buildDisplayedFormationShareParams({ activeCiv, activeRoute, canonicalPick, displayedBundle: effectiveDisplayedBundle, steadyQuery }), [activeCiv, activeRoute, canonicalPick, effectiveDisplayedBundle, steadyQuery]);
   const copyDisabled = Boolean(!activeCiv || !activeRoute || !effectiveDisplayedBundle || hasConflict || batchControls.hasLocalDraftError || effectiveProjectionPending || isSliderPreviewing);
   const copyDisabledHint = isSliderPreviewing ? '松手确认档位后再复制链接' : effectiveProjectionPending ? '正在核对兵种和训练费，完成后再复制链接' : !activeCiv || !activeRoute || !effectiveDisplayedBundle ? '请先选择有效路线' : '当前存在冲突或越界参数，请先更正后再复制链接';
 
@@ -291,7 +374,12 @@ export default function FormationsPage() {
       )}
 
       {effectiveDisplayedBundle?.batch.evaluation.linkError && (
-        <InvalidBatchLinkBanner reason={effectiveDisplayedBundle.batch.evaluation.linkError} defaultPop={FORMATION_AGE_DEFAULT_POP[effectiveDisplayedBundle.batch.evaluation.age]} onReset={batchControls.handleResetBadBatchLink} />
+        <InvalidBatchLinkBanner
+          reason={effectiveDisplayedBundle.batch.evaluation.linkError}
+          defaultPop={FORMATION_AGE_DEFAULT_POP[effectiveDisplayedBundle.batch.evaluation.age]}
+          resetLabel={effectiveDisplayedBundle.batch.evaluation.age === 4 && !new URLSearchParams(location.search).has('n') ? '重设为常规 3.0 分' : undefined}
+          onReset={batchControls.handleResetBadBatchLink}
+        />
       )}
 
       <FormationsResultContent
@@ -302,6 +390,10 @@ export default function FormationsPage() {
         ageTransitionActive={Boolean(pendingAgeTransition)}
         agePanelMinHeight={pendingAgeTransition?.panelHeight}
         batchControls={batchControls}
+        steadyQuery={steadyQuery}
+        backfillReceipt={activeBackfillReceipt}
+        onResetDefaultImperial={handleResetDefaultImperial}
+        onDismissBackfillReceipt={handleDismissBackfillReceipt}
         goldSlider={goldSlider}
         onPickCiv={handlePickCiv}
         onAgeRetry={() => { resumeAgeViewportAfterError(); handleRetry(); }}
@@ -313,7 +405,15 @@ export default function FormationsPage() {
         onSelectGroup={(idx, ids) => {
           if (!activeCivEn || !activeRoute) return;
           batchControls.clearTotalDraft();
-          navigateRouteParams({ civ: activeCivEn, route: activeRoute.id, age: activeRoute.age, ...(idx > 0 ? { pick: ids.join('.') } : {}), ...batchToSearchParams({ total: currentValidTotal(), age: activeRoute.age }) }, true);
+          navigateRouteParams({
+            civ: activeCivEn,
+            route: activeRoute.id,
+            age: activeRoute.age,
+            ...(idx > 0 ? { pick: ids.join('.') } : {}),
+            ...(activeRoute.age === 4 && effectiveDisplayedBundle?.batch.evaluation.hasExplicitTotal !== true
+              ? (steadyQuery.kind === 'valid' ? steadyToSearchParams({ kind: 'valid', values: { ...steadyQuery.values, mode: steadyQuery.values.mode === 'bldg' ? 'pace' : steadyQuery.values.mode, sites: [], requiresQueue: false } }) : {})
+              : batchToSearchParams({ total: currentValidTotal(), age: activeRoute.age })),
+          }, true);
         }}
         onSelectLineupOption={handleSelectLineupOption}
         onOpenCandidate={handleOpenCandidate}

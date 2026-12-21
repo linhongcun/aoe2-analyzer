@@ -2,6 +2,7 @@ import { formatProductionNumber as num } from '../../domain/formatTime';
 import type { ProductionConfig, ProductionContext } from '../../domain/production';
 import { parseSupplyCount, validateProductionSupply } from '../../domain/productionSupply';
 import { fishingShipUnitRates, fishingTechEarliestAge, normalizedFishTechs } from '../../domain/productionSupplyGather';
+import type { ProductionEditAction, SupplyParamKey } from '../../domain/productionSupplyCodec';
 import {
   SUPPLY_FISH_WALKS, SUPPLY_RELIC_MAX, SUPPLY_SHIP_MAX,
   type FishingSource, type FoodGatherTask, type ProductionSupplyConfig, type ProductionSupplyLedger,
@@ -25,7 +26,7 @@ export function ProductionSupplySections({
   config: ProductionConfig;
   supply: ProductionSupplyConfig;
   ledger?: ProductionSupplyLedger;
-  onSupply: (next: ProductionSupplyConfig) => void;
+  onSupply: (next: ProductionSupplyConfig, action?: ProductionEditAction) => void;
   relic: RelicIncomeLoadState;
   mode: 'legacy' | 'army';
   syncedTechs?: ReadonlySet<number>;
@@ -33,7 +34,8 @@ export function ProductionSupplySections({
   relicRetryHandlers: RelicRetryHandlers;
 }) {
   const validation = validateProductionSupply(ctx, config, supply);
-  const patch = (part: Partial<ProductionSupplyConfig>) => onSupply({ ...supply, ...part, enabled: true });
+  const patch = (part: Partial<ProductionSupplyConfig>, keys: readonly SupplyParamKey[]) =>
+    onSupply({ ...supply, ...part, enabled: true }, { kind: 'supply-keys', keys });
   const relicInvalid = Boolean(validation.fieldErrors.relics);
   const shipsInvalid = Boolean(validation.fieldErrors.ships);
   const relicSurfaceState = relicSurfaceStateOf(readiness);
@@ -57,7 +59,7 @@ export function ProductionSupplySections({
       <label className={`production-checkbox supply-tech${usable ? '' : ' is-disabled'}`} key={id}>
         <input
           type="checkbox" checked={checked} disabled={!usable}
-          onChange={() => patch({ fishTechs: checked ? supply.fishTechs.filter((item) => item !== id && (id !== 906 || item !== 65)) : normalizedFishTechs([...supply.fishTechs, id]) })}
+          onChange={() => patch({ fishTechs: checked ? supply.fishTechs.filter((item) => item !== id && (id !== 906 || item !== 65)) : normalizedFishTechs([...supply.fishTechs, id]) }, ['ftech'])}
         />
         {tech && <TechIcon t={tech} />}
         <span>
@@ -83,11 +85,11 @@ export function ProductionSupplySections({
             id="production-supply-relics" label={<>圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）</>}
             value={supply.relics} max={SUPPLY_RELIC_MAX} inputLabel="圣物数量" unitName="圣物数量" invalid={relicInvalid}
             errorText={SUPPLY_COUNT_ERRORS.relics} describedBy={relicSurfaceState ? 'production-supply-relic-status' : undefined}
-            onChange={(relics) => patch({ relics })}
+            onChange={(relics) => patch({ relics }, ['relics'])}
           />
           <label className="production-field">
             敌方匈奴无神论
-            <select aria-label="敌方匈奴无神论" value={supply.atheism ? 'one' : 'none'} onChange={(event) => patch({ atheism: event.target.value === 'one' })}>
+            <select aria-label="敌方匈奴无神论" value={supply.atheism ? 'one' : 'none'} onChange={(event) => patch({ atheism: event.target.value === 'one' }, ['ath'])}>
               <option value="none">未生效（默认）</option>
               <option value="one">敌方匈奴已研究（圣物产出 ×0.5）</option>
             </select>
@@ -113,17 +115,17 @@ export function ProductionSupplySections({
           <SupplyStepperField
             id="production-supply-ships" label={<>捕鱼船数量（<span className="num nw">0–{SUPPLY_SHIP_MAX}</span>）</>}
             value={supply.ships} max={SUPPLY_SHIP_MAX} inputLabel="捕鱼船数量" unitName="捕鱼船数量" invalid={shipsInvalid}
-            errorText={SUPPLY_COUNT_ERRORS.ships} onChange={(ships) => patch({ ships })}
+            errorText={SUPPLY_COUNT_ERRORS.ships} onChange={(ships) => patch({ ships }, ['ships'])}
           />
           <label className="production-field">
             鱼源类型
-            <select aria-label="鱼源类型" value={supply.fishSource} onChange={(event) => patch({ fishSource: event.target.value as FishingSource })}>
+            <select aria-label="鱼源类型" value={supply.fishSource} onChange={(event) => patch({ fishSource: event.target.value as FishingSource }, ['fsrc'])}>
               {Object.entries(FISH_SOURCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
           <label className="production-field">
             渔船单程距离
-            <select aria-label="渔船单程距离" value={supply.fishWalk} onChange={(event) => patch({ fishWalk: Number(event.target.value) })}>
+            <select aria-label="渔船单程距离" value={supply.fishWalk} onChange={(event) => patch({ fishWalk: Number(event.target.value) }, ['fwalk'])}>
               {SUPPLY_FISH_WALKS.map((distance) => <option key={distance} value={distance}>{distance} 格</option>)}
             </select>
           </label>
@@ -150,20 +152,20 @@ export function ProductionSupplySections({
         <div className={`ds-grid-2 supply-grid-2${hasExtraFoodControl ? '' : ' is-single'}`}>
           <label className="production-field">
             村民食物采集方式
-            <select aria-label="村民食物采集方式" value={supply.foodTask} onChange={(event) => patch({ foodTask: event.target.value as FoodGatherTask })}>
+            <select aria-label="村民食物采集方式" value={supply.foodTask} onChange={(event) => patch({ foodTask: event.target.value as FoodGatherTask }, ['ftask'])}>
               {(Object.keys(FOOD_TASK_LABELS) as FoodGatherTask[]).map((task) => <option key={task} value={task}>{foodTaskOptionText(config, task, hasExtraFoodControl)}</option>)}
             </select>
           </label>
           {config.civ === 'Bengalis' && config.age >= 4 && (
             <label className="production-checkbox supply-mahayana">
-              <input type="checkbox" checked={supply.mahayana} onChange={(event) => patch({ mahayana: event.target.checked })} />
+              <input type="checkbox" checked={supply.mahayana} onChange={(event) => patch({ mahayana: event.target.checked }, ['maha'])} />
               {mahayanaTech && <TechIcon t={mahayanaTech} />}
               <span>大乘佛教（村民占 <span className="num nw">0.9 人口</span>）{supply.mahayana && syncedTechs.has(834) && <em className="supply-synced">同步自原账本</em>}</span>
             </label>
           )}
           {mode === 'army' && config.civ === 'Hindustanis' && config.age >= 3 && (
             <label className="production-checkbox supply-grand-trunk">
-              <input type="checkbox" checked={supply.grandTrunkRoad === true} onChange={(event) => patch({ grandTrunkRoad: event.target.checked })} />
+              <input type="checkbox" checked={supply.grandTrunkRoad === true} onChange={(event) => patch({ grandTrunkRoad: event.target.checked }, ['gtr'])} />
               {gtrTech && <TechIcon t={gtrTech} />}
               <span>大干道（采金效率提升 · 圣物金 <span className="num nw">×1.10</span>）{supply.grandTrunkRoad === true && syncedTechs.has(506) && <em className="supply-synced">同步自原账本</em>}</span>
             </label>
