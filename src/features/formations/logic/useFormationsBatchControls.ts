@@ -122,9 +122,10 @@ export function useFormationsBatchControls({
   const [steadyCountDraftState, setSteadyCountDraftState] = useState<{ scope: string; drafts: Record<number, string> } | null>(null);
   const steadyValuesForScope = steadyQuery.kind === 'valid' ? steadyQuery.values : null;
   const steadyQueueForScope = displayedBundle?.batch.production.activeQueue ?? [];
+  const steadyQueueUrlKey = new URLSearchParams(search).get('queue') ?? '';
   const steadyScopeKey =
     evaluation?.age === 4 && steadyValuesForScope && displayedBundle
-      ? `${evaluation.civ}|${displayedBundle.batch.activePick}|${steadyValuesForScope.mode}|${steadyValuesForScope.splitVillagerPop}|${steadyQueueForScope.map((r) => `${r.unit}:${r.count}`).join(',')}`
+      ? `${evaluation.civ}|${displayedBundle.batch.activePick}|${steadyValuesForScope.mode}|${steadyValuesForScope.splitVillagerPop}|${steadyQueueUrlKey}`
       : '';
   const steadySplitDraft = steadySplitDraftState && steadySplitDraftState.scope === steadyScopeKey ? steadySplitDraftState.value : String(steadyValuesForScope?.splitVillagerPop ?? 100);
   const steadyCountDrafts = steadyCountDraftState && steadyCountDraftState.scope === steadyScopeKey ? steadyCountDraftState.drafts : {};
