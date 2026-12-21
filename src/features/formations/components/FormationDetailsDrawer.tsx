@@ -125,14 +125,18 @@ export function FormationDetailsDrawer({
 
         <div className="fm-tool-actions ds-row-wrap" data-testid="fm-tool-actions">
           <ToolLinkButton id="fm-duel" testId="fm-action-duel" icon="swords" label={actions.duelLabel} href={actions.duelHref} disabled={toolsDisabled} blockedReason={actions.duelBlockedReason} describedBy={actions.fastFallbackNotice ? 'fm-fast-fallback-note' : actions.duelOverCapNotice ? 'fm-duel-cap-note' : undefined} onNavigate={onNavigateTool} />
-          <button
-            type="button" id="fm-production-confirm" className="fm-tool-btn" data-testid="fm-action-production"
-            data-production-href={actions.productionHref ? `#${actions.productionHref}` : undefined}
-            disabled={toolsDisabled || !actions.canOpenProductionModal} title={actions.productionBlockedReason ?? undefined} onClick={onOpenProductionModal}
-          >
-            <Icon name="factory" className="ic fm-tool-ico" />
-            <span className="nw">{actions.queueError ? '重新确认生产建筑' : '持续生产'}</span>
-          </button>
+          {route.age === 4 ? (
+            <ToolLinkButton id="fm-production-confirm" testId="fm-action-production" icon="factory" label="持续生产" href={actions.productionHref} disabled={toolsDisabled} blockedReason={actions.productionBlockedReason} onNavigate={onNavigateTool} />
+          ) : (
+            <button
+              type="button" id="fm-production-confirm" className="fm-tool-btn" data-testid="fm-action-production"
+              data-production-href={actions.productionHref ? `#${actions.productionHref}` : undefined}
+              disabled={toolsDisabled || !actions.canOpenProductionModal} title={actions.productionBlockedReason ?? undefined} onClick={onOpenProductionModal}
+            >
+              <Icon name="factory" className="ic fm-tool-ico" />
+              <span className="nw">{actions.queueError ? '重新确认生产建筑' : '持续生产'}</span>
+            </button>
+          )}
           <ToolLinkButton id="fm-train-total" testId="fm-action-train-total" icon="calculator" label="核对训练总价" href={actions.trainTotalHref} disabled={toolsDisabled} blockedReason={actions.trainTotalBlockedReason} onNavigate={onNavigateTool} />
         </div>
       </div>

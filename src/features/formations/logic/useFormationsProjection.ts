@@ -3,6 +3,7 @@ import { civByEn, civs } from '../../../data';
 import { parseFormationsQuery, type FormationBatchQuery, type FormationQueueQuery } from '../../../domain/formationRoute';
 import { useCoreTrees, useLazyResource } from '../../../shared/utils/useCoreTrees';
 import { serializeBatchKey, serializeQueueKey } from './formationQueryParams';
+import { serializeFormationSteadyKey, type FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
 import {
   civFormationsCache, clearCachedProjectedRoutes, formationProjectionKey, getCachedProjectedBundle,
   getLastCachedAgeBundle, getLastCachedRouteBundle, loadCivFormations, projectFormationBundleCached,
@@ -12,6 +13,7 @@ import type { FormationAge } from './useFormationsOrigin';
 
 const DEFAULT_BATCH_QUERY: FormationBatchQuery = { kind: 'valid', values: { hasExplicitTotal: false } };
 const DEFAULT_QUEUE_QUERY: FormationQueueQuery = { kind: 'default' };
+const DEFAULT_STEADY_QUERY: FormationSteadyQuery = { kind: 'valid', values: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false } };
 const INITIAL_PROJECTION: { readonly key: string; readonly bundle: ProjectedFormationBundle | null; readonly error: boolean } = { key: '', bundle: null, error: false };
 const validQueryAge = (age: { kind: string; age?: number }): FormationAge | undefined =>
   age.kind === 'explicit' && (age.age === 2 || age.age === 3 || age.age === 4) ? age.age : undefined;
@@ -66,13 +68,15 @@ export function useFormationsProjection(search: string) {
 
   const batchQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.batch : DEFAULT_BATCH_QUERY), [queryState]);
   const queueQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.queue : DEFAULT_QUEUE_QUERY), [queryState]);
+  const steadyQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.steady : DEFAULT_STEADY_QUERY), [queryState]);
   const batchKey = serializeBatchKey(batchQuery);
   const queueKey = serializeQueueKey(queueQuery);
-  const projectionKey = activeRoute && !pickInvalid ? formationProjectionKey(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, batchKey, queueKey) : '';
+  const steadyKey = serializeFormationSteadyKey(steadyQuery);
+  const projectionKey = activeRoute && !pickInvalid ? formationProjectionKey(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, batchKey, queueKey, steadyKey) : '';
 
   const cachedBundle = useMemo(
-    () => (projectionKey && catalog && activeRoute ? (getCachedProjectedBundle(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, catalog, batchKey, queueKey) ?? null) : null),
-    [activeCivEn, activeRoute, batchKey, canonicalPick, catalog, projectionKey, queueKey],
+    () => (projectionKey && catalog && activeRoute ? (getCachedProjectedBundle(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, catalog, batchKey, queueKey, steadyKey) ?? null) : null),
+    [activeCivEn, activeRoute, batchKey, canonicalPick, catalog, projectionKey, queueKey, steadyKey],
   );
 
   const [projection, setProjection] = useState(INITIAL_PROJECTION);
@@ -84,12 +88,12 @@ export function useFormationsProjection(search: string) {
     if (!shouldLoad || !activeCivEn || !formationsData || !catalog || !activeRoute || pickInvalid || !projectionKey || cachedBundle) return;
     let live = true;
     const seq = ++projectionSeqRef.current;
-    projectFormationBundleCached(formationsData, activeCivEn, activeRoute, canonicalPick, rawPickForProjection, { batchKey, queueKey, batchQuery, queueQuery }, catalog).then(
+    projectFormationBundleCached(formationsData, activeCivEn, activeRoute, canonicalPick, rawPickForProjection, { batchKey, queueKey, steadyKey, batchQuery, queueQuery, steadyQuery }, catalog).then(
       (bundle) => { if (live && projectionSeqRef.current === seq) { setProjection({ key: projectionKey, bundle, error: false }); setRetryingCiv(null); } },
       () => { if (live && projectionSeqRef.current === seq) { setProjection({ key: projectionKey, bundle: null, error: true }); setRetryingCiv(null); } },
     );
     return () => { live = false; };
-  }, [activeCivEn, activeRoute, batchKey, batchQuery, cachedBundle, canonicalPick, catalog, formationsData, pickInvalid, projectionAttempt, projectionKey, queueKey, queueQuery, rawPickForProjection, shouldLoad]);
+  }, [activeCivEn, activeRoute, batchKey, batchQuery, cachedBundle, canonicalPick, catalog, formationsData, pickInvalid, projectionAttempt, projectionKey, queueKey, queueQuery, rawPickForProjection, shouldLoad, steadyKey, steadyQuery]);
 
   const activeBundle = cachedBundle ?? (projection.key === projectionKey ? projection.bundle : null);
   useEffect(() => {
@@ -125,7 +129,7 @@ export function useFormationsProjection(search: string) {
   return {
     queryState, ageInvalid, queryAge, activeCivEn, activeCiv, needsCanonicalize, formationsData, formationsPending, formationsError,
     catalog, allRoutes, explicitRouteId, routeInvalid, effectiveAge, ageRoutes, formalRoutes, candidateRoutes, activeRoute,
-    candidateOnly, pickInvalid, canonicalPick, batchQuery, queueQuery, batchKey, queueKey, activeBundle, displayedBundle,
+    candidateOnly, pickInvalid, canonicalPick, batchQuery, queueQuery, steadyQuery, batchKey, queueKey, steadyKey, activeBundle, displayedBundle,
     projectionPending, projectionError, anyResourcePending, anyResourceError, isRetrying, handleRetry, clearRetryingCiv,
   };
 }

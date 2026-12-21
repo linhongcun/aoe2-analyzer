@@ -3,6 +3,7 @@ import {
   appendBatchSearchParams, BATCH_QUERY_KEYS, parseBatchParams, parseQueueParam,
   type FormationBatchQuery, type FormationBatchSearchParams, type FormationQueueQuery,
 } from './formationBatchRoute';
+import { appendFormationSteadySearchParams, FORMATION_STEADY_QUERY_KEYS, parseFormationSteadyParams, type FormationSteadyQuery, type FormationSteadySearchParams } from './formationSteadyRoute';
 
 export {
   BATCH_QUERY_KEYS, buildProductionTargetHref, formatQueueParam, type FormationBatchQuery,
@@ -32,10 +33,10 @@ export type FormationsQueryState =
   | {
       readonly kind: 'civ'; readonly civ: string; readonly needsCanonicalize: boolean; readonly canonicalSearch: string;
       readonly route: FormationsRouteQuery; readonly age: FormationAgeQuery; readonly pick: FormationPickQuery;
-      readonly batch: FormationBatchQuery; readonly queue: FormationQueueQuery;
+      readonly batch: FormationBatchQuery; readonly queue: FormationQueueQuery; readonly steady: FormationSteadyQuery;
     };
 
-export interface FormationsSearchParams extends FormationBatchSearchParams {
+export interface FormationsSearchParams extends FormationBatchSearchParams, FormationSteadySearchParams {
   readonly civ?: string; readonly route?: string; readonly age?: number | string; readonly pick?: string;
 }
 
@@ -55,6 +56,7 @@ export function buildFormationsSearch(params: FormationsSearchParams): string {
   if (params.route !== undefined) query.set('route', params.route);
   if (params.pick !== undefined) query.set('pick', params.pick);
   appendBatchSearchParams(query, params);
+  appendFormationSteadySearchParams(query, params);
   const encoded = query.toString();
   return encoded ? `?${encoded}` : '';
 }
@@ -123,13 +125,22 @@ export function parseFormationsQuery(search: string, civCatalog: readonly { en: 
   const pickParsed = parseNonBlankSingle(rawPicks);
   const pick: FormationPickQuery = pickParsed.kind === 'explicit' ? { kind: 'explicit', raw: pickParsed.value } : pickParsed;
 
+  const steadyKeySet: ReadonlySet<string> = new Set<string>(FORMATION_STEADY_QUERY_KEYS);
+  const explicitNonImperial = age.kind === 'explicit' && age.age !== 4;
+  const steadyParams = new URLSearchParams();
+  let strippedCrossAgeSteady = false;
+  for (const [k, v] of params.entries()) {
+    if (explicitNonImperial && (steadyKeySet.has(k) || k === 'queue')) strippedCrossAgeSteady = true;
+    else steadyParams.append(k, v);
+  }
+
   const canonical = new URLSearchParams();
-  for (const [k, v] of params.entries()) canonical.append(k, k === 'civ' ? matched.en : v);
+  for (const [k, v] of steadyParams.entries()) canonical.append(k, k === 'civ' ? matched.en : v);
   const canonicalBody = canonical.toString();
 
   return {
-    kind: 'civ', civ: matched.en, needsCanonicalize: stripped || rawCiv !== matched.en,
+    kind: 'civ', civ: matched.en, needsCanonicalize: stripped || rawCiv !== matched.en || strippedCrossAgeSteady,
     canonicalSearch: canonicalBody ? `?${canonicalBody}` : '', route, age, pick,
-    batch: parseBatchParams(params), queue: parseQueueParam(params),
+    batch: parseBatchParams(steadyParams), queue: parseQueueParam(steadyParams), steady: parseFormationSteadyParams(steadyParams),
   };
 }

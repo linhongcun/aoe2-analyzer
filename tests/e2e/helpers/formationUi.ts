@@ -96,7 +96,11 @@ export async function ensureBatchUnlocked(page: Page): Promise<boolean> {
       () => {
         const pendingSwitch = document.querySelector('[data-testid^="fm-assume-unlock-"][aria-checked="false"]');
         const production = document.querySelector('#fm-production-confirm');
-        return Boolean(pendingSwitch) || (production instanceof HTMLButtonElement && !production.disabled);
+        return (
+          Boolean(pendingSwitch) ||
+          (production instanceof HTMLAnchorElement && Boolean(production.getAttribute('href'))) ||
+          (production instanceof HTMLButtonElement && !production.disabled)
+        );
       },
       undefined,
       { timeout: 15_000 },
@@ -121,9 +125,9 @@ export async function readConfirmedProductionHref(page: Page): Promise<string> {
   const btn = page.locator('#fm-production-confirm');
   await expect(btn).toBeVisible({ timeout: 15_000 });
   await expect(btn).toBeEnabled();
-  const href = await btn.getAttribute('data-production-href');
-  if (!href) throw new Error('missing data-production-href on #fm-production-confirm');
-  return href;
+  const href = (await btn.getAttribute('data-production-href')) ?? (await btn.getAttribute('href'));
+  if (!href) throw new Error('missing href on #fm-production-confirm');
+  return href.replace(/^#/, '');
 }
 
 export async function openProductionViaConfirm(page: Page): Promise<void> {

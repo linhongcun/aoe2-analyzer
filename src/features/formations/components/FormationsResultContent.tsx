@@ -1,4 +1,5 @@
 import type { FormalLineupOption } from '../../../domain/civFormations';
+import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
 import type { useFormationGoldSlider } from '../logic/useFormationGoldSlider';
 import type { useFormationsBatchControls } from '../logic/useFormationsBatchControls';
 import type { FormationAge } from '../logic/useFormationsOrigin';
@@ -27,6 +28,7 @@ interface FormationsResultContentProps {
   readonly ageTransitionActive: boolean;
   readonly agePanelMinHeight?: number;
   readonly batchControls: ReturnType<typeof useFormationsBatchControls>;
+  readonly steadyQuery: FormationSteadyQuery;
   readonly goldSlider: ReturnType<typeof useFormationGoldSlider>;
   readonly onPickCiv: (civEn: string) => void;
   readonly onAgeRetry: () => void;
@@ -118,6 +120,7 @@ export function FormationsResultContent(props: FormationsResultContentProps) {
         projectionPending={projectionPending}
         detailsOpen={props.detailsOpen}
         batchControls={props.batchControls}
+        steadyQuery={props.steadyQuery}
         goldSlider={props.goldSlider}
         onDetailsOpenChange={props.onDetailsOpenChange}
         onSelectLineupOption={props.onSelectLineupOption}

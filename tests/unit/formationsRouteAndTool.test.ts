@@ -25,6 +25,7 @@ const AGE_DEF = { kind: 'default' } as const;
 const PICK_DEF = { kind: 'default' } as const;
 const BATCH_DEF = { kind: 'valid', values: { hasExplicitTotal: false } } as const;
 const QUEUE_DEF = { kind: 'default' } as const;
+const STEADY_DEF = { kind: 'valid', values: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false } } as const;
 
 describe('Formation route URL protocol & legacy redirects', () => {
   it('parses formation anchors safely including malformed percent-encoding', () => {
@@ -69,11 +70,11 @@ describe('Formation route URL protocol & legacy redirects', () => {
     ['?pick=359', { kind: 'invalid-civ', reason: 'missing-with-pick', age: AGE_DEF }],
     ['?civ=Franks&civ=Britons', { kind: 'invalid-civ', reason: 'duplicate', rawCiv: 'Franks', age: AGE_DEF }],
     ['?civ=Franks&civ=Franks', { kind: 'invalid-civ', reason: 'duplicate', rawCiv: 'Franks', age: AGE_DEF }],
-    ['?civ=armenians', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians', route: { kind: 'default' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF }],
-    ['?civ=armenians&route=&age=3&pick=359', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=&age=3&pick=359', route: { kind: 'invalid', reason: 'blank' }, age: { kind: 'explicit', age: 3 }, pick: { kind: 'explicit', raw: '359' }, batch: BATCH_DEF, queue: QUEUE_DEF }],
-    ['?civ=armenians&route=a&route=b', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=a&route=b', route: { kind: 'invalid', reason: 'duplicate' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF }],
-    ['?civ=Armenians&route=armenians-composite-bowman-infantry', { kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&route=armenians-composite-bowman-infantry', route: { kind: 'explicit', routeId: 'armenians-composite-bowman-infantry' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF }],
-    ['?civ=Armenians&age=foo&pick=', { kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&age=foo&pick=', route: { kind: 'default' }, age: { kind: 'invalid', reason: 'unknown' }, pick: { kind: 'invalid', reason: 'blank' }, batch: BATCH_DEF, queue: QUEUE_DEF }],
+    ['?civ=armenians', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians', route: { kind: 'default' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
+    ['?civ=armenians&route=&age=3&pick=359', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=&age=3&pick=359', route: { kind: 'invalid', reason: 'blank' }, age: { kind: 'explicit', age: 3 }, pick: { kind: 'explicit', raw: '359' }, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
+    ['?civ=armenians&route=a&route=b', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=a&route=b', route: { kind: 'invalid', reason: 'duplicate' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
+    ['?civ=Armenians&route=armenians-composite-bowman-infantry', { kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&route=armenians-composite-bowman-infantry', route: { kind: 'explicit', routeId: 'armenians-composite-bowman-infantry' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
+    ['?civ=Armenians&age=foo&pick=', { kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&age=foo&pick=', route: { kind: 'default' }, age: { kind: 'invalid', reason: 'unknown' }, pick: { kind: 'invalid', reason: 'blank' }, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
   ])('parses /formations query %j', (search, expected) => {
     expect(parseFormationsQuery(search, civs)).toEqual(expected);
   });
@@ -221,7 +222,18 @@ describe('Single dynamic chunk & zero heavy static dependency guards', () => {
     const runtimeConsumers = sourceFiles().flatMap((file: string) =>
       parseImports(file).filter((e: { typeOnly: boolean; to: string | null }) => !e.typeOnly && e.to === 'src/domain/civFormations.ts').map((e: { from: string }) => e.from),
     );
-    expect(runtimeConsumers).toEqual(['src/features/formations/logic/formationsLoader.ts']);
+    expect(runtimeConsumers).toEqual([
+      'src/features/formations/logic/formationsLoader.ts',
+      'src/features/production/useProductionFormationOrigin.ts',
+    ]);
+    expect(
+      (parseImports(join(ROOT, 'src/features/production/useProductionFormationOrigin.ts')) as { to?: string; dynamic?: boolean }[])
+        .filter((e) => e.to === 'src/domain/civFormations.ts')
+        .every((e) => e.dynamic === true),
+    ).toBe(true);
+    for (const forbidden of ['src/domain/civFormations.ts', 'src/data/civFormations.ts', 'data/content/civ-formations.json']) {
+      expect(reachableFrom('src/features/production/Production.tsx', buildStaticImportGraph(false)).has(forbidden), `Production.tsx 静态图不得直达 ${forbidden}`).toBe(false);
+    }
     for (const edge of parseImports(join(ROOT, 'src/features/formations/logic/formationActions.ts'))) {
       if (edge.to === 'src/domain/civFormations.ts') expect(edge.typeOnly).toBe(true);
     }

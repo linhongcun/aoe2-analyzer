@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { ProductionConfig } from '../../domain/production';
+import type { ProductionEditAction } from '../../domain/productionSupplyCodec';
 import type { SupplyFieldErrors } from '../../domain/productionSupplyTypes';
 
 interface FieldErrorTarget {
@@ -58,18 +59,18 @@ export function useProductionFieldReveal(
   config: ProductionConfig,
   rowStates: readonly { index: number; unitInvalid: boolean; buildingInvalid: boolean; countInvalid: boolean }[],
   supplyFieldErrors: SupplyFieldErrors,
-  update: (next: ProductionConfig) => void,
+  update: (next: ProductionConfig, action?: ProductionEditAction) => void,
 ) {
   const prevInvalidRef = useRef<Set<string> | null>(null);
   const pendingInteractionRef = useRef<{ visibleBefore: Set<string>; forceKey?: string } | null>(null);
 
-  const applyUpdate = (next: ProductionConfig, forceKey?: string) => {
+  const applyUpdate = (next: ProductionConfig, forceKey?: string, action?: ProductionEditAction) => {
     const fieldIds = [
       ...config.rows.flatMap((_, i) => [`production-unit-${i}`, `production-building-${i}`, `production-count-${i}`]),
       ...SUPPLY_FIELD_TARGETS.map(([, fieldId]) => fieldId),
     ];
     pendingInteractionRef.current = { visibleBefore: captureVisibleFieldIds(fieldIds), forceKey };
-    update(next);
+    update(next, action);
   };
 
   useLayoutEffect(() => {

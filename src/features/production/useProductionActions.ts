@@ -3,6 +3,7 @@ import { civByEn } from '../../data';
 import {
   BUILDING_LIMIT,
   DEFAULT_PRODUCTION_COUNT,
+  PRODUCTION_LIMIT,
   effectiveProductionTechs,
   encodeProduction,
   toggleProductionTech,
@@ -11,7 +12,7 @@ import {
 } from '../../domain/production';
 import { isCivSupplyTech } from '../../domain/productionCivSupply';
 import { pruneCivSupplyForContext } from '../../domain/productionCivSupplyCodec';
-import { normalizeProductionSupplyForContext } from '../../domain/productionSupplyCodec';
+import { normalizeProductionSupplyForContext, type ProductionEditAction } from '../../domain/productionSupplyCodec';
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../domain/productionSupplyTypes';
 import { AGE_ZH } from '../../domain/ratings';
 import type { useProductionStepHistory } from './useProductionStepHistory';
@@ -28,6 +29,8 @@ export function useProductionActions({
   config,
   locationSearch,
   gtrSyncedOnly,
+  droppedRowCount = 0,
+  encodeSearch,
   stepHistory,
   update,
   applyUpdate,
@@ -36,30 +39,37 @@ export function useProductionActions({
   config: ProductionConfig;
   locationSearch: string;
   gtrSyncedOnly: boolean;
+  droppedRowCount?: number;
+  encodeSearch?: (nextConfig: ProductionConfig, action: ProductionEditAction) => string;
   stepHistory: ReturnType<typeof useProductionStepHistory>;
-  update: (next: ProductionConfig, reset?: boolean, explicitSearch?: string) => void;
-  applyUpdate: (next: ProductionConfig, forceKey?: string) => void;
+  update: (next: ProductionConfig, reset?: boolean, explicitSearch?: string, action?: ProductionEditAction) => void;
+  applyUpdate: (next: ProductionConfig, forceKey?: string, action?: ProductionEditAction) => void;
 }) {
   const [contextNotice, setContextNotice] = useState<{ search: string; text: string }>({ search: '', text: '' });
   const [techNotice, setTechNotice] = useState<{ search: string; text: string }>({ search: '', text: '' });
   const [buildingHints, setBuildingHints] = useState<{ search: string; map: Record<number, string> }>({ search: '', map: {} });
 
-  const applyGlobalUpdate = (next: ProductionConfig, opts?: { reset?: boolean; ctxText?: string; techText?: string }) => {
-    const nextSearch = '?' + encodeProduction(next);
+  const searchFor = (next: ProductionConfig, action: ProductionEditAction) =>
+    encodeSearch ? encodeSearch(next, action) : '?' + encodeProduction(next);
+
+  const applyGlobalUpdate = (next: ProductionConfig, opts?: { reset?: boolean; ctxText?: string; techText?: string; editAction?: ProductionEditAction }) => {
+    const action: ProductionEditAction = opts?.reset ? { kind: 'reset-all' } : (opts?.editAction ?? { kind: 'rows-edit' });
+    const nextSearch = searchFor(next, action);
     stepHistory.markControlledSearch(nextSearch);
     stepHistory.clearHistory();
     setContextNotice(opts?.ctxText !== undefined ? { search: nextSearch, text: opts.ctxText } : { search: '', text: '' });
     setTechNotice(opts?.techText !== undefined ? { search: nextSearch, text: opts.techText } : { search: '', text: '' });
     setBuildingHints({ search: '', map: {} });
-    if (opts?.reset) update(next, true);
-    else applyUpdate(next);
+    if (opts?.reset) update(next, true, undefined, { kind: 'reset-all' });
+    else applyUpdate(next, undefined, action);
   };
 
-  const updateSupply = (supply: ProductionConfig['supply'] | undefined) => {
+  const updateSupply = (supply: ProductionConfig['supply'] | undefined, action?: ProductionEditAction) => {
     const next: ProductionConfig = { ...config };
     if (supply?.enabled) next.supply = supply;
     else delete next.supply;
-    applyGlobalUpdate(next);
+    const editAction: ProductionEditAction = action ?? (supply?.enabled ? { kind: 'supply-keys', keys: ['sup'] } : { kind: 'supply-reset-all' });
+    applyGlobalUpdate(next, { editAction });
   };
 
   const normalizeContextUpdate = (part: Partial<ProductionConfig>) => {
@@ -70,11 +80,12 @@ export function useProductionActions({
         : part.age !== undefined
           ? `已切换到${AGE_ZH[part.age] ?? `时代 ${part.age}`}。请核对单位、建筑和科技。`
           : undefined;
-    applyGlobalUpdate(next, { ctxText });
+    const editAction: ProductionEditAction = part.civ !== undefined ? { kind: 'civ' } : { kind: 'age' };
+    applyGlobalUpdate(next, { ctxText, editAction });
   };
 
   const toggleTechWithSupply = (id: number) => {
-    if (id === 506 && gtrSyncedOnly) return updateSupply(stripSupplyGtr(config.supply));
+    if (id === 506 && gtrSyncedOnly) return updateSupply(stripSupplyGtr(config.supply), { kind: 'supply-keys', keys: ['gtr'] });
     const prevEffective = effectiveProductionTechs(ctx, config);
     const nextTechs = toggleProductionTech(ctx, config, id);
     const baseSupply =
@@ -91,10 +102,11 @@ export function useProductionActions({
       : removedExtras.length
         ? `已一并取消「${removedExtras.join('」「')}」。`
         : '';
-    applyGlobalUpdate(next, { techText });
+    applyGlobalUpdate(next, { techText, editAction: { kind: 'techs' } });
   };
 
   const handleAddRow = () => {
+    if (config.rows.length + droppedRowCount >= PRODUCTION_LIMIT) return;
     const newRow = { unit: 83, building: 109, count: DEFAULT_PRODUCTION_COUNT };
     const nextConfig: ProductionConfig = { ...config, rows: [...config.rows, newRow] };
     const newIndex = config.rows.length;
@@ -108,7 +120,7 @@ export function useProductionActions({
       focusAfterUndo: { rowKey: null, rowIndex: newIndex, control: 'add' },
       nextEditTarget: { rowKey: nextKeys[newIndex] ?? null, rowIndex: newIndex, control: 'unit' },
     });
-    update(nextConfig);
+    update(nextConfig, false, undefined, { kind: 'rows-edit' });
     requestAnimationFrame(() => document.getElementById(`production-unit-${newIndex}`)?.focus());
   };
 
@@ -131,7 +143,7 @@ export function useProductionActions({
       focusAfterUndo: { rowKey: deletedKey, rowIndex: index, control: 'unit' },
       nextEditTarget: nextFocusTarget,
     });
-    update(nextConfig);
+    update(nextConfig, false, undefined, { kind: 'rows-edit' });
     requestAnimationFrame(() => {
       const target = nextRows.length === 0 ? document.getElementById('production-add-row') : document.getElementById(`production-unit-${fallbackIndex}`);
       target?.focus();
@@ -160,28 +172,28 @@ export function useProductionActions({
     commitEditedRow(index, 'unit', 'unit', nextConfig);
     if (prevRow && prevRow.building !== nextBuilding) {
       const bZh = ctx.core.buildingById[nextBuilding]?.zh ?? String(nextBuilding);
-      setBuildingHints({ search: '?' + encodeProduction(nextConfig), map: { [index]: `需求 ${index + 1} 已改用${bZh}。` } });
+      setBuildingHints({ search: searchFor(nextConfig, { kind: 'rows-edit' }), map: { [index]: `需求 ${index + 1} 已改用${bZh}。` } });
     } else setBuildingHints({ search: '', map: {} });
-    applyUpdate(nextConfig);
+    applyUpdate(nextConfig, undefined, { kind: 'rows-edit' });
   };
 
   const handleBuildingChange = (index: number, buildingId: number) => {
     const nextConfig = patchRow(index, { building: buildingId });
     commitEditedRow(index, 'building', 'building', nextConfig);
     setBuildingHints({ search: '', map: {} });
-    applyUpdate(nextConfig);
+    applyUpdate(nextConfig, undefined, { kind: 'rows-edit' });
   };
 
   const handleCountStep = (index: number, count: string, control: 'count-dec' | 'count-inc') => {
     const nextConfig = patchRow(index, { count });
     commitEditedRow(index, 'count', control, nextConfig);
-    applyUpdate(nextConfig, !/^\d+$/.test(count) || +count > BUILDING_LIMIT ? `count:${index}` : undefined);
+    applyUpdate(nextConfig, !/^\d+$/.test(count) || +count > BUILDING_LIMIT ? `count:${index}` : undefined, { kind: 'rows-edit' });
   };
 
   const handleCountInput = (index: number, count: string) => {
     const nextConfig = patchRow(index, { count });
     stepHistory.startOrContinueManualCount(index, nextConfig);
-    applyUpdate(nextConfig, !/^\d+$/.test(count) || +count > BUILDING_LIMIT ? `count:${index}` : undefined);
+    applyUpdate(nextConfig, !/^\d+$/.test(count) || +count > BUILDING_LIMIT ? `count:${index}` : undefined, { kind: 'rows-edit' });
   };
 
   return {

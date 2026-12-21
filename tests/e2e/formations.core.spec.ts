@@ -213,8 +213,11 @@ test('复制链接乱序防抖、三时代单选组键盘/几何/历史与错配
   await expect(page.getByTestId('fm-tri-age-4')).toBeFocused();
   await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=4(?:&route=[^&]+)?$/);
   await expect(page.locator('#formation-franks-paladin-skirmisher')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('fm-total-input')).toHaveValue('70');
-  await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)35(?:%2C|,)6(?:%3A|:)35/);
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('');
+  await expect(page.getByTestId('fm-total-input')).toHaveAttribute('placeholder', '自动');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('104 名');
+  await expect(page.getByTestId('fm-steady-remaining')).toContainText('96 人口');
+  await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)48(?:%2C|,)6(?:%3A|:)48/);
   expect(
     await page.evaluate(() => document.querySelector('.fm-age-radiogroup') === (window as unknown as { __fmAgeGroup?: Element }).__fmAgeGroup),
   ).toBe(true);
@@ -252,7 +255,7 @@ test('黄金滑杆拖动预览/三路径取消、缺档键盘边界、候选切�
   test.setTimeout(180_000);
 
   // 魏三档双向切换、金差、同面板挂载与 n=200
-  await openHash('/formations?civ=Wei&age=4', { ready: '[data-testid="fm-gold-panel"]', viewport: DESKTOP, theme: 'light' });
+  await openHash('/formations?civ=Wei&age=4&n=70', { ready: '[data-testid="fm-gold-panel"]', viewport: DESKTOP, theme: 'light' });
   await expectGoldSliderState(page, { activeTier: 'high', availableTiers: ['low', 'balanced', 'high'] });
   await expect(page.getByTestId('fm-total-gold')).toHaveText('4,690');
   await page.getByTestId('fm-details-toggle').click();
@@ -384,7 +387,8 @@ test('低兵量坏链分流、省略 n、换搭配/切档、全时代无空节�
   await openHash('/formations?civ=Franks&age=4', { ready: '[data-testid="fm-total-input"]' });
   await expect(page.getByTestId('fm-invalid-batch-banner')).toHaveCount(0);
   await expect(page.getByTestId('fm-total-error')).toHaveCount(0);
-  await expect(page.getByTestId('fm-total-input')).toHaveValue('70');
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('');
+  await expect(page.getByTestId('fm-total-input')).toHaveAttribute('placeholder', '自动');
 
   // 直达 n=1 换搭配回 70 无提示；切缺金回 70 并提示下限 2
   await openHash('/formations?civ=Franks&age=4&n=1', { ready: '[data-testid="fm-alt-trigger"]' });
@@ -426,8 +430,8 @@ test('低兵量坏链分流、省略 n、换搭配/切档、全时代无空节�
   await expect(page.getByTestId('fm-total-prices')).toHaveCount(0);
   await expect(page.locator('#fm-train-total')).toBeDisabled();
   await expect(page.locator('#fm-duel')).toHaveAttribute('href', /2571.*35|359.*35/);
-  await expect(page.locator('#fm-production-confirm')).toBeEnabled();
-  await expect(page.locator('#fm-production-confirm')).toHaveAttribute('data-production-href', /techs=1380/);
+  await expect(page.locator('#fm-production-confirm')).toBeVisible();
+  await expect(page.locator('#fm-production-confirm')).toHaveAttribute('href', /techs=.*1380/);
   await page.getByTestId('fm-details-toggle').click();
   await expect(page.getByTestId('fm-unit-price-breakdown')).toHaveCount(1);
 

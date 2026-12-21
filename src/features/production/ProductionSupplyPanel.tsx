@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Icon } from '../../shared/ui/Icon';
 import type { ProductionConfig, ProductionContext } from '../../domain/production';
 import { validateProductionSupply } from '../../domain/productionSupply';
+import type { ProductionEditAction } from '../../domain/productionSupplyCodec';
 import { DEFAULT_PRODUCTION_SUPPLY, type ProductionSupplyConfig, type ProductionSupplyLedger } from '../../domain/productionSupplyTypes';
 import { ProductionRelicPanelStatus, type RelicRetryHandlers } from './ProductionRelicStatus';
 import { ProductionSupplySections } from './ProductionSupplySections';
@@ -39,7 +40,7 @@ export function ProductionSupplyPanel({
   relic: RelicIncomeLoadState;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
-  onSupply: (next: ProductionSupplyConfig | undefined) => void;
+  onSupply: (next: ProductionSupplyConfig | undefined, action?: ProductionEditAction) => void;
   mode: 'legacy' | 'army';
   syncedTechs?: ReadonlySet<number>;
   extraSection?: ReactNode;
@@ -83,14 +84,14 @@ export function ProductionSupplyPanel({
                 type="checkbox"
                 checked={enabled}
                 onChange={(event) => {
-                  if (event.target.checked) onSupply({ ...supply, enabled: true });
-                  else onSupply({ ...supply, enabled: false });
+                  if (event.target.checked) onSupply({ ...supply, enabled: true }, { kind: 'supply-keys', keys: ['sup'] });
+                  else onSupply({ ...supply, enabled: false }, { kind: 'supply-reset-all' });
                 }}
               />
               <span>{SUPPLY_ENABLE_LABEL}</span>
             </label>
             {enabled && (
-              <button type="button" className="btn supply-reset" onClick={() => onSupply(undefined)}>
+              <button type="button" className="btn supply-reset" onClick={() => onSupply(undefined, { kind: 'supply-reset-all' })}>
                 <Icon name="rotate-ccw" />
                 恢复基础基线
               </button>
@@ -102,7 +103,7 @@ export function ProductionSupplyPanel({
             config={config}
             supply={supply}
             ledger={ledger}
-            onSupply={(next) => onSupply(next)}
+            onSupply={(next, action) => onSupply(next, action)}
             relic={relic}
             mode={mode}
             syncedTechs={syncedTechs}

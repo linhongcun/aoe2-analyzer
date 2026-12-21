@@ -342,7 +342,10 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     const t150 = await projectBundle('Tupi', 'tupi-blackwood-halberdier', { batchQuery: makeBatchQuery({ total: 150, hasExplicitTotal: true }) });
     expect([t150.batch.duel.aFieldTotal, t150.batch.duel.href, t150.batch.duel.fastFallbackNotice, Boolean(t150.batch.duel.duelOverCapNotice)]).toEqual([225, undefined, null, true]);
     expect(t150.batch.trainTotal.href).toBeTruthy();
-    expect(t150.batch.production.canOpenModal).toBe(true);
+    expect(t150.batch.production.canOpenModal).toBe(false);
+    expect(t150.batch.production.href).toBeTruthy();
+    expect(t150.batch.duel.scale120?.scaledTotal).toBeLessThanOrEqual(120);
+    expect(t150.batch.duel.scale200?.scaledTotal).toBeLessThanOrEqual(200);
 
     const g160 = await projectBundle('Georgians', 'georgians-monaspa-field', { batchQuery: makeBatchQuery({ total: 160, hasExplicitTotal: true, costTechIds: [924] }) });
     expect([g160.batch.duel.aFieldTotal, Boolean(g160.batch.duel.fastFallbackNotice), g160.batch.duel.duelOverCapNotice]).toEqual([200, true, null]);
@@ -445,7 +448,11 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
   });
 
   it('URL 省略、坏链与队列隔离', async () => {
-    expect([batchToSearchParams({ total: 70, age: 4 }), batchToSearchParams({ total: 70, age: 4 }, { fullShare: true })]).toEqual([{}, { n: 70 }]);
+    expect([
+      batchToSearchParams({ total: 70, age: 4 }),
+      batchToSearchParams({ total: 70, age: 4, explicitTotal: false }, { fullShare: true }),
+      batchToSearchParams({ total: 70, age: 4, explicitTotal: true }, { fullShare: true }),
+    ]).toEqual([{}, {}, { n: 70 }]);
     expect([batchToSearchParams({ total: 24, age: 3 }), batchToSearchParams({ total: 10, age: 2 })]).toEqual([{}, {}]);
     expect(batchToSearchParams({ total: 32, age: 4, unlockTechIds: [47], costTechIds: [488] }, { fullShare: true })).toEqual({ n: 32, unlock: '47', ctech: '488' });
     const search = buildFormationsSearch({ civ: 'Franks', age: 4, route: 'franks-throwing-axeman-light-cav', n: 30, unlock: '47', ctech: '488', queue: '531:82:1,546:101:2' });
@@ -455,7 +462,7 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
       batch: { kind: 'valid', values: { total: 30, unlockTechIds: [47], costTechIds: [488] } },
       queue: { kind: 'explicit', rows: [{ unit: 531, building: 82, count: 1 }, { unit: 546, building: 101, count: 2 }] },
     });
-    if (parsed.kind === 'civ') expect(serializeBatchKey(parsed.batch)).toBe('v:30|47|488');
+    if (parsed.kind === 'civ') expect(serializeBatchKey(parsed.batch)).toBe('v:explicit:30|47|488');
 
     const noN = parseFormationsQuery('?civ=Franks&age=2', civs);
     expect(noN).toMatchObject({ kind: 'civ', batch: { kind: 'valid', values: { hasExplicitTotal: false } } });

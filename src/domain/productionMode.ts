@@ -1,3 +1,5 @@
+import { inspectRawQueryForLegacyFm } from './formationProductionOrigin';
+
 export const PRODUCTION_MODE_LABELS = {
   legacy: '持续生产',
   total: '训练总价',
@@ -14,17 +16,19 @@ export function productionMode(search: string): {
   subject?: 'total' | 'compare' | 'army';
 } {
   // The strict army codec owns malformed links too, so they cannot fall through to legacy defaults.
-  const armyParams = new URLSearchParams(search);
+  const inspected = inspectRawQueryForLegacyFm(search);
+  const targetSearch = inspected.isLegacyCandidate ? inspected.nonFmSearch : search;
+  const armyParams = new URLSearchParams(targetSearch);
   if (armyParams.getAll('mode').some((mode) => mode.startsWith('army-supply')) || ['asv', 'asSource', 'asPlan'].some((key) => armyParams.has(key)))
     return { kind: 'supply', errors: [] };
   if (armyParams.getAll('mode').some((mode) => mode.startsWith('army-cost')) || [...armyParams.keys()].some((key) => key.startsWith('ac')))
     return { kind: 'army', errors: [] };
   let params: URLSearchParams;
   try {
-    params = new URLSearchParams(search);
-    decodeURIComponent(search.replace(/\+/g, ' '));
+    params = new URLSearchParams(targetSearch);
+    decodeURIComponent(targetSearch.replace(/\+/g, ' '));
   } catch {
-    const subject = search.includes('train-total') ? 'total' : 'compare';
+    const subject = targetSearch.includes('train-total') ? 'total' : 'compare';
     return { kind: 'error', errors: [subject === 'total' ? '训练总价链接编码损坏。' : '对照链接编码损坏。'], subject };
   }
   const modes = params.getAll('mode');

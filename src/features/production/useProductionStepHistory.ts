@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { calculateProduction, encodeProduction, type ProductionConfig, type ProductionContext } from '../../domain/production';
+import type { ProductionEditAction } from '../../domain/productionSupplyCodec';
 import type { RelicIncomeData } from '../../domain/relicIncome';
 import {
   cloneProductionConfig,
@@ -43,7 +44,7 @@ function resolveControlElement(index: number, control: ProductionControlKind): H
 }
 
 export function useProductionStepHistory({
-  ctx, config, locationSearch, locationKey, navigationType, linkErrors, relicData, relicBlocked, onRestoreUndo, onExpandSupply,
+  ctx, config, locationSearch, locationKey, navigationType, linkErrors, relicData, relicBlocked, encodeSearch, onRestoreUndo, onExpandSupply,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -53,6 +54,7 @@ export function useProductionStepHistory({
   linkErrors: readonly string[];
   relicData: RelicIncomeData | null;
   relicBlocked: boolean;
+  encodeSearch?: (nextConfig: ProductionConfig, action: ProductionEditAction) => string;
   onRestoreUndo: (prevConfig: ProductionConfig, prevSearch: string) => void;
   onExpandSupply: () => void;
 }) {
@@ -120,12 +122,17 @@ export function useProductionStepHistory({
     }
   }, [ctx, emitAnnouncement]);
 
+  const encodeRowSearch = useCallback(
+    (nextConfig: ProductionConfig) => (encodeSearch ? encodeSearch(nextConfig, { kind: 'rows-edit' }) : '?' + encodeProduction(nextConfig)),
+    [encodeSearch],
+  );
+
   const commitRowStep = useCallback((args: {
     kind: ProductionStepKind; rowIndex: number; prevConfig: ProductionConfig; nextConfig: ProductionConfig;
     nextRowKeys: string[]; focusAfterUndo: ProductionFocusTarget; nextEditTarget: ProductionFocusTarget;
   }) => {
     const { kind, rowIndex, prevConfig, nextConfig, nextRowKeys, focusAfterUndo, nextEditTarget } = args;
-    const nextSearch = '?' + encodeProduction(nextConfig);
+    const nextSearch = encodeRowSearch(nextConfig);
     markControlledSearch(nextSearch);
     pendingManualRef.current = null;
     setTypingSearch(null);
@@ -136,10 +143,10 @@ export function useProductionStepHistory({
       prevSearch: latestRef.current.search, prevConfig: cloneProductionConfig(prevConfig), prevRowKeys: [...effectiveRowKeys],
       afterSearch: nextSearch, afterConfig: cloneProductionConfig(nextConfig), focusAfterUndo,
     }, prevConfig, nextConfig);
-  }, [effectiveRowKeys, markControlledSearch, recordStepIfValid]);
+  }, [effectiveRowKeys, encodeRowSearch, markControlledSearch, recordStepIfValid]);
 
   const startOrContinueManualCount = useCallback((rowIndex: number, nextConfig: ProductionConfig) => {
-    const nextSearch = '?' + encodeProduction(nextConfig);
+    const nextSearch = encodeRowSearch(nextConfig);
     markControlledSearch(nextSearch);
     const rowKey = effectiveRowKeys[rowIndex] ?? `prod-row-${rowIndex}`;
     lastEditTargetRef.current = { rowKey, rowIndex, control: 'count-input' };
@@ -151,7 +158,7 @@ export function useProductionStepHistory({
       };
     }
     setTypingSearch(nextSearch);
-  }, [effectiveRowKeys, markControlledSearch]);
+  }, [effectiveRowKeys, encodeRowSearch, markControlledSearch]);
 
   const commitManualCount = useCallback((rowIndex: number) => {
     const pending = pendingManualRef.current;
