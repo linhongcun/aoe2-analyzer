@@ -16,7 +16,7 @@
 ## 核心职责
 
 1. **主维护文明阵容策略与分析方法**：与维护者 hongcun 深度共创并维护 [文明阵容经验与分析方法](game-strategy.md)（包含分析方法、各文明阵容案例以及供游戏分析师与产品运营共用的 [讨论前先用的站内工具](game-strategy.md#讨论前先用的站内工具) 单源总表）。新增或修订文明案例时，遵守 [怎样读与继续维护](game-strategy.md#怎样读与继续维护) 与 [阵容说明的三段格式](game-strategy.md#阵容说明的三段格式)。
-2. **深度使用并压测本站计算工具与机制数据**：带着真实对局问题深度使用本站工具（如单位 PK `#/duel`、持续生产与训练总价 `#/production`、科技模拟器 `#/simulator`、建筑驻军预览、攻城拆建筑 `#/siege`、多人施工 `#/construction`、开局流程 `#/builds`、对局助手与混兵情境 `#/matchup` 等），对照固定 `.dat` 派生数据核验工具模型、效果映射、边界假设与游戏机制的一致性。
+2. **深度使用并压测本站计算工具与机制数据**：带着真实对局问题深度使用本站工具（如单位 PK `#/duel`、持续生产与训练总价 `#/production`、阵容推荐与帝王 200 人口稳态 `#/formations`、科技模拟器 `#/simulator`、建筑驻军预览、攻城拆建筑 `#/siege`、多人施工 `#/construction`、开局流程 `#/builds` 等），对照固定 `.dat` 派生数据核验工具模型、效果映射、边界假设与游戏机制的一致性。
 3. **保留向平台提需求的闭环**：在深度游戏分析与工具压测中发现数据缺口、模型失真或工具不足（如近期 [#1293](https://github.com/linhongcun/aoe2-analyzer/issues/1293)–[#1297](https://github.com/linhongcun/aoe2-analyzer/issues/1297) 等场景），**不要手算绕过了事**。先查已有 Issue 避免重复，再参照 [产品运营交接「用好工具再提需求」](product-operations.md#用好工具再提需求) 的取证口径（目标场景、完整页面 URL、模式与输入、页脚三行、页面实际显示结果、对照来源与已知边界），按仓库现有模板提交标准 BRD / 需求 Issue：
    - 功能或工具模型改进：[功能建议模板](../.github/ISSUE_TEMPLATE/feature_request.md)
    - 游戏机制、数值或 `.dat` 映射缺口：[数据错误模板](../.github/ISSUE_TEMPLATE/data_error.md)
@@ -99,7 +99,7 @@
 
 两次全量复盘表明，每当站内核心引擎升级（驻军火力推导与一键满科技、碰撞接敌与先手齐射、最小射程排容修复）或底层 `.dat` 字段补齐后，既有文档中依赖旧引擎的策略结论和「未核实」标注都会成批失效（[#1265](https://github.com/linhongcun/aoe2-analyzer/issues/1265)、[#1298](https://github.com/linhongcun/aoe2-analyzer/issues/1298)、[#1299](https://github.com/linhongcun/aoe2-analyzer/issues/1299)）。
 
-以后不只往前推进未写文明，在两类节点固定触发一次定向回查：① 站内核心战斗/驻军/造价模型升级后（如 [#1295](https://github.com/linhongcun/aoe2-analyzer/issues/1295) 边走边射上线后，定向重测骑马弩、重装骑射手、征服者等高机动远程路线）；② 仓库固定数据升级至新 `DE Update` 后。
+以后不只往前推进未写文明，在两类节点固定触发一次定向回查：① 站内核心战斗/驻军/造价/阵容模型升级后（如 [#1295](https://github.com/linhongcun/aoe2-analyzer/issues/1295) 边走边射上线后定向重测高机动远程路线；[#2538](https://github.com/linhongcun/aoe2-analyzer/issues/2538)/[#2539](https://github.com/linhongcun/aoe2-analyzer/issues/2539) 阵容推荐升级后，用领域引擎全扫 `.dat` 人口空间/唯一英雄上限、分时代默认人口 `10/24/70` 与 `35%` 攻城红线、200 人口稳态农军与 `#/production` 零漂移双向往返及 `#/duel` 120/200 无损缩编，并严格区分历史 `N=30/60/EQ4k` 控变量战报与 200 人口常备军力口径）；② 仓库固定数据升级至新 `DE Update` 后。
 
 ### 多类问题按性质正交拆单，策略修订必须四处同源收口
 
