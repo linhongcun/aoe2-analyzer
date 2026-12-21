@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
 import type { FormationOriginUiState, ProductionBackfillEvaluation } from '../../domain/formationProductionBackfill';
 import type { ProductionContext } from '../../domain/production';
@@ -36,6 +36,7 @@ export function ProductionOriginBanner({
   readonly onRestoreOriginRows: () => void;
   readonly showDamagedRowActions: boolean;
 }) {
+  const navigate = useNavigate();
   if (originState.kind === 'absent') return null;
   if (originState.kind === 'invalid') {
     return (
@@ -79,7 +80,20 @@ export function ProductionOriginBanner({
           </>
         )}
         {canApply && applyHref ? (
-          <Link className="prod-origin-primary" data-testid="production-apply-backfill" to={applyHref} state={applyReceipt ? { formationBackfillReceipt: applyReceipt } : undefined}><Icon name="arrow-left-right" /><span>应用调整并带回阵容</span></Link>
+          <Link
+            className="prod-origin-primary"
+            data-testid="production-apply-backfill"
+            to={applyHref}
+            state={applyReceipt ? { formationBackfillReceipt: applyReceipt } : undefined}
+            onClick={(e) => {
+              if (!applyReceipt || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              const receiptId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+              navigate(applyHref, { state: { formationBackfillReceipt: { ...applyReceipt, receiptId } } });
+            }}
+          >
+            <Icon name="arrow-left-right" /><span>应用调整并带回阵容</span>
+          </Link>
         ) : (
           <button type="button" className="prod-origin-primary" data-testid="production-apply-backfill" disabled title={evaluation && !evaluation.canApply ? blockText(evaluation.blockKind) : undefined}><Icon name="arrow-left-right" /><span>应用调整并带回阵容</span></button>
         )}

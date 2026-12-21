@@ -123,7 +123,11 @@ export function FormationSteadyWorkspace({
             {backfillReceipt.removedUnits.length > 0 && <p>已暂停：{backfillReceipt.removedUnits.join('、')}</p>}
             {backfillReceipt.extraUnits.length > 0 && <p>已忽略非本阵容兵种：{backfillReceipt.extraUnits.join('、')}</p>}
             {backfillReceipt.ignoredExternalSupplies.length > 0 && <p>仅在持续生产生效（未计入 200 人口稳态）：{backfillReceipt.ignoredExternalSupplies.join('、')}</p>}
-            {backfillReceipt.missingPaidUnlocks.length > 0 && <p>尚未确认解锁科技：{backfillReceipt.missingPaidUnlocks.join('、')}</p>}
+            {(() => {
+              const currentMissing = new Set(batch.evaluation.missingUnlocks.map((u) => u.zh));
+              const stillMissing = backfillReceipt.missingPaidUnlocks.filter((name) => currentMissing.has(name));
+              return stillMissing.length > 0 ? <p>尚未确认解锁科技：{stillMissing.join('、')}</p> : null;
+            })()}
           </div>
           <div className="fm-backfill-actions">
             <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-reset-default-imperial" disabled={inputsDisabled} onClick={onResetDefaultImperial}>
@@ -237,11 +241,17 @@ export function FormationSteadyWorkspace({
           const handleCountChange = (raw: string) => {
             const nextDrafts = { ...countDrafts, [row.unitId]: raw };
             onCountDraftChange(scopeKey, nextDrafts);
-            const trimmed = raw.trim();
-            if (!/^\d+$/.test(trimmed)) return;
-            const count = Number(trimmed);
-            if (!Number.isSafeInteger(count) || count < 0 || count > 100) return;
-            const nextRows = queueRows.map((item) => (item.unit === row.unitId ? { ...item, count } : item));
+            const mergedRows = queueRows.map((item) => {
+              const draft = nextDrafts[item.unit];
+              if (draft === undefined) return { valid: true, row: item };
+              const trimmed = draft.trim();
+              if (!/^\d+$/.test(trimmed)) return { valid: false, row: item };
+              const count = Number(trimmed);
+              if (!Number.isSafeInteger(count) || count < 0 || count > 100) return { valid: false, row: item };
+              return { valid: true, row: { ...item, count } };
+            });
+            if (mergedRows.some((entry) => !entry.valid)) return;
+            const nextRows = mergedRows.map((entry) => entry.row);
             if (nextRows.every((item) => item.count === 0)) return;
             onClearDrafts();
             onUpdateSteady({ mode: 'bldg', queueRows: nextRows });

@@ -4,6 +4,7 @@ import { buildFormationsSearch } from './formationRoute';
 
 export interface FormationBackfillReceipt {
   readonly v: 1;
+  readonly receiptId?: string;
   readonly civ: string;
   readonly route: string;
   readonly pick?: string;

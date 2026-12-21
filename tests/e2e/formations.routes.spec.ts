@@ -477,6 +477,9 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await page.getByTestId('fm-steady-count-569').fill('101');
   await expect(page.getByTestId('fm-steady-draft-error')).toBeVisible();
   await expectDownstreamDisabled(true);
+  await page.getByTestId('fm-steady-count-6').fill('3');
+  await expect(page.getByTestId('fm-steady-draft-error')).toBeVisible();
+  await expectDownstreamDisabled(true);
   await page.getByTestId('fm-steady-count-569').fill('');
   await expectDownstreamDisabled(true);
   await page.getByTestId('fm-steady-count-569').fill('0');
@@ -486,7 +489,12 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await page.getByTestId('fm-steady-count-569').fill('6');
   await expect(page.getByTestId('fm-steady-draft-error')).toHaveCount(0);
   await expectDownstreamDisabled(false);
-  await expect.poll(() => hashParams(page).get('queue')).toContain('569:101:6');
+  await expect.poll(() => hashParams(page).get('queue')).toBe('569:101:6,6:87:0');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('110 名');
+  await page.getByTestId('fm-steady-production-link').click();
+  await expect(page).toHaveURL(/#\/production\?.*rows=569%3A101%3A6%2C6%3A87%3A0|rows=569:101:6,6:87:0/);
+  await page.getByTestId('production-return-original').click();
+  await expect(page.getByTestId('fm-steady-mode-split')).toBeVisible();
 
   await page.getByTestId('fm-steady-mode-split').click();
   await expect(page.getByTestId('fm-steady-split-compare')).toContainText('目标');
@@ -518,10 +526,41 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await expect(summary).toContainText('5 座');
   await expect(summary).toContainText('征招');
   await expect(summary).toContainText('捕鱼船');
+  // R2 P1-2: 保留摘要前提下逐键输入 1 -> 300ms -> 0，不得抢焦丢第二键
+  const count569 = page.getByTestId('fm-steady-count-569');
+  await count569.click();
+  await count569.selectText();
+  await page.keyboard.press('1');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('0');
+  await expect(count569).toHaveValue('10');
+  await expect(count569).toBeFocused();
+  await expect.poll(() => hashParams(page).get('queue')).toBe('569:101:10,6:87:4');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('213 名');
+  await expect(page.getByTestId('fm-steady-unreachable')).toBeVisible();
+  await page.getByTestId('fm-steady-production-link').click();
+  await expect(page.locator('#production-count-0')).toHaveValue('10');
+  await expect(page.locator('#production-count-1')).toHaveValue('4');
+  await page.getByTestId('production-return-original').click();
+  await expect(page.getByTestId('fm-reset-default-imperial')).toBeVisible();
   await page.getByTestId('fm-reset-default-imperial').click();
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('104 名');
   expect(hashParams(page).get('stech')).toBeNull();
   expect(hashParams(page).get('queue')).toBeNull();
+
+  // R2 P2-1 + P2-2: 解锁恢复后清除过期未确认提示；390 窄屏回填首次聚焦滚入视口
+  await openHash('/formations?civ=Spanish&age=4&route=handcannon-halberdier&unlock=47&sm=bldg&queue=5:87:7,359:12:5', {
+    ready: '[data-testid="fm-steady-production-link"]', viewport: { width: 390, height: 844 }, theme: 'light',
+  });
+  await page.getByTestId('fm-steady-production-link').click();
+  await page.getByRole('checkbox', { name: /化学/ }).uncheck();
+  await page.getByTestId('production-apply-backfill').click();
+  await page.getByTestId('fm-assume-unlock-47').click();
+  await expect(page.getByTestId('fm-backfill-summary')).toBeVisible();
+  await expect(page.getByTestId('fm-backfill-summary')).toBeFocused();
+  await expect(page.getByTestId('fm-backfill-summary')).not.toContainText('尚未确认解锁科技');
+  const box = await page.getByTestId('fm-backfill-summary').boundingBox();
+  expect(box && box.y >= 0 && box.y < 844).toBe(true);
 
   // 普通持续生产入口无来源条
   await openHash('/production', { ready: '[data-testid="production-page"]', viewport: DESKTOP, theme: 'light' });
