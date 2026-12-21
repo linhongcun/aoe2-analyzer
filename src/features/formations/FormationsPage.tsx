@@ -138,7 +138,7 @@ export default function FormationsPage() {
   const announceGold = useCallback(() => setAnnouncementOwner('gold'), []);
   const clearAnnouncements = useCallback(() => setAnnouncementOwner(null), []);
   const batchControls = useFormationsBatchControls({
-    search: location.search, steadyQuery, activeBundle, displayedBundle: effectiveDisplayedBundle, projectionPending: effectiveProjectionPending,
+    search: location.search, locationKey: location.key, steadyQuery, activeBundle, displayedBundle: effectiveDisplayedBundle, projectionPending: effectiveProjectionPending,
     announcementSuppressed: announcementOwner !== 'batch', onAnnounce: announceBatch, onClearAnnouncement: clearAnnouncements,
     currentBaseParams, navigateRouteParams, navigateWithReturnSnapshot: entityReturn.navigateWithReturnSnapshot,
   });
@@ -299,7 +299,7 @@ export default function FormationsPage() {
   }, [activeCivEn, activeRoute, canonicalPick, dismissedReceiptToken, rawBackfillReceipt, receiptToken]);
   const focusedReceiptTokenRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!activeBackfillReceipt || !receiptToken || !effectiveDisplayedBundle || navigationType === 'POP' || entityReturn.ownsRestore) return;
+    if (!activeBackfillReceipt || !receiptToken || !activeBundle || navigationType === 'POP' || entityReturn.ownsRestore) return;
     if (focusedReceiptTokenRef.current === receiptToken) return;
     const frame = requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>('[data-testid="fm-backfill-summary"]');
@@ -313,7 +313,7 @@ export default function FormationsPage() {
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [activeBackfillReceipt, effectiveDisplayedBundle, entityReturn.ownsRestore, navigationType, receiptToken]);
+  }, [activeBackfillReceipt, activeBundle, entityReturn.ownsRestore, navigationType, receiptToken]);
 
   const handleDismissBackfillReceipt = useCallback(() => {
     if (receiptToken) setDismissedReceiptToken(receiptToken);

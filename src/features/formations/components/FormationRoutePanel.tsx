@@ -121,6 +121,7 @@ export function FormationRoutePanel({
             inputsDisabled={Boolean(isPreviewing || hasGlobalLinkError || hasInPlaceError || batchControls.hasTotalDraftError)}
             splitDraft={batchControls.steadySplitDraft}
             countDrafts={batchControls.steadyCountDrafts}
+            effectiveQueueRows={batchControls.steadyEffectiveQueue}
             scopeKey={batchControls.steadyScopeKey}
             splitInvalid={batchControls.steadySplitInvalid}
             draftError={batchControls.steadyDraftError}

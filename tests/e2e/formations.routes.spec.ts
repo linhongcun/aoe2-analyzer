@@ -565,7 +565,29 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await expect(page.getByTestId('fm-backfill-summary')).toBeFocused();
   await expect(page.getByTestId('fm-backfill-summary')).not.toContainText('尚未确认解锁科技');
   const box = await page.getByTestId('fm-backfill-summary').boundingBox();
-  expect(box && box.y >= 0 && box.y < 844).toBe(true);
+  const topbarBottom = await page.evaluate(() => document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0);
+  expect(box && box.y >= topbarBottom && box.y < 844).toBe(true);
+
+  // R3 P1: 异步重算完成前快速连按 1、0 不退回旧值 5 导致提交 50+4
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&sm=bldg&queue=569:101:5,6:87:4', { ready: '[data-testid="fm-steady-count-569"]', viewport: { width: 390, height: 844 }, theme: 'light' });
+  const rapidInput = page.getByTestId('fm-steady-count-569');
+  await rapidInput.click(); await rapidInput.selectText();
+  await page.keyboard.press('1'); await page.keyboard.press('0');
+  await expect(rapidInput).toHaveValue('10'); await expect(rapidInput).toBeFocused();
+  await expect.poll(() => hashParams(page).get('queue')).toBe('569:101:10,6:87:4');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('213 名');
+  await page.getByTestId('fm-steady-production-link').click();
+  await expect(page.locator('#production-count-0')).toHaveValue('10'); await expect(page.locator('#production-count-1')).toHaveValue('4');
+  // R3 P2-1: 同文明跨路线后退不串草稿
+  await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&sm=split&sv=120', { ready: '[data-testid="fm-steady-split-input"]', viewport: DESKTOP, theme: 'light' });
+  await page.evaluate(() => { window.location.hash = '#/formations?civ=Franks&age=4&route=franks-halberdier-light-cavalry-zero-gold&sm=split&sv=120'; });
+  await expect(page.getByTestId('fm-steady-split-input')).toHaveValue('120');
+  await page.getByTestId('fm-steady-split-input').fill('19');
+  await expect(page.getByTestId('fm-steady-split-error')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('fm-steady-split-input')).toHaveValue('120');
+  await expect(page.getByTestId('fm-steady-split-error')).toHaveCount(0);
+  await expect(page.getByTestId('fm-steady-production-link')).toBeEnabled();
 
   // 普通持续生产入口无来源条
   await openHash('/production', { ready: '[data-testid="production-page"]', viewport: DESKTOP, theme: 'light' });

@@ -2,6 +2,7 @@ import { type ChangeEvent } from 'react';
 import type { FormationBatchProjection, FormationCatalog } from '../../../domain/civFormations';
 import type { FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
 import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
+import type { FormationQueueRowSpec } from '../../../domain/formationRoute';
 import type { FormationSteadyQuery, FormationSteadyQueryValues } from '../../../domain/formationSteadyRoute';
 import { TechIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -34,6 +35,7 @@ export function FormationSteadyWorkspace({
   inputsDisabled = false,
   splitDraft,
   countDrafts,
+  effectiveQueueRows,
   scopeKey,
   splitInvalid,
   draftError,
@@ -55,6 +57,7 @@ export function FormationSteadyWorkspace({
   readonly inputsDisabled?: boolean;
   readonly splitDraft: string;
   readonly countDrafts: Readonly<Record<number, string>>;
+  readonly effectiveQueueRows?: readonly FormationQueueRowSpec[];
   readonly scopeKey: string;
   readonly splitInvalid: boolean;
   readonly draftError: string | null;
@@ -75,7 +78,7 @@ export function FormationSteadyWorkspace({
   const armyBudgetMilli = steady.heroPopMilli + steady.remainingPopMilli;
   const selectedStech = currentStechIds(steady, values);
   const candidateStech = steady.productionTechResolution.overrideCandidateIds;
-  const queueRows = batch.production.activeQueue;
+  const queueRows = effectiveQueueRows ?? batch.production.activeQueue;
   const hasNonDefaultAssumptions =
     values.mode !== 'pace' ||
     values.paceMinutes !== 3 ||
@@ -253,7 +256,6 @@ export function FormationSteadyWorkspace({
             if (mergedRows.some((entry) => !entry.valid)) return;
             const nextRows = mergedRows.map((entry) => entry.row);
             if (nextRows.every((item) => item.count === 0)) return;
-            onClearDrafts();
             onUpdateSteady({ mode: 'bldg', queueRows: nextRows });
           };
           const hideAllocation = steady.status === 'unreachable' || steady.status === 'insufficient-army';
