@@ -186,7 +186,7 @@ test('越界校验、坏链/损坏队列隔离、生产弹层与单侧 PK/总价
   await expect(page.getByTestId('fm-reset-batch-link')).toContainText('重设为常规 3.0 分');
 
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&n=121', { ready: '#fm-duel' });
-  await expect(page.getByTestId('fm-fast-fallback-note')).toHaveText('实占 121 人口 / 实编 121 名，超 120 实体将用快速解析。');
+  await expect(page.getByTestId('fm-fast-fallback-note')).toHaveText('手动本批实占 121 人口 / 实编 121 名，超 120 实体将用快速解析。');
 
   // 撒克逊巨投单次提示 + 帝王直接带入持续生产（携带 fm= 来源快照）
   await openHash('/formations?civ=Saxons&age=4&route=saxons-retainer-tower', { ready: '#fm-duel' });
