@@ -20,6 +20,7 @@ import { parseRelicCount } from '../../../domain/relicParams';
 import { civStatus, simTechs, type SimContext } from '../../../domain/simulator';
 import type { Tech, Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
+import { applicablePopSpaceTechs } from '../../../domain/unitPopulation';
 import { resolveUnitOrForm } from '../../../domain/unitForm';
 import { isUnavail, resolve, type Resolved } from './duelSide';
 import { computeMixedSideEntityTotal, resolveMixedBuildingSlot, type MixedResolvedBuildingSlot, type MixedSideEntityCounts } from './mixedBuildings';
@@ -39,6 +40,9 @@ export interface MixedTechOption {
   unmodeled?: boolean;
   cost: boolean;
   partial?: boolean;
+  /** 纯人口空间效果及独立命中行；不复用 rows 的混编命中集合。 */
+  popSpace?: boolean;
+  popSpaceRows?: number[];
   rows: number[];
   chargeOnlyRows?: number[];
   buildingIndices?: number[];
@@ -175,6 +179,12 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
       const opt = ensureOpt(tech, i);
       if (supported && !partial) opt.cost = true;
       if (partial) opt.partial = true;
+    }
+    for (const { tech } of applicablePopSpaceTechs(ctx, u, input.civ, age ?? 4)) {
+      if (!status['t' + tech.id]) continue;
+      const opt = ensureOpt(tech, i);
+      opt.popSpace = true;
+      pushUnique((opt.popSpaceRows ??= []), i);
     }
   });
 

@@ -1,8 +1,11 @@
 /** 帝王离散黄金档位映射、全时代「换搭配」展开与同兵量金差投影（civFormations 动态分包子树内）。 */
-import type { CivFormationContent, CivFormationRoute, FormationCatalog } from './civFormations';
+import type { CivFormationContent, CivFormationRoute, FormationBatchRole, FormationCatalog } from './civFormations';
 import { quoteFormationBatchLineup, type FormationBatchEvaluation, type SingleLineupQuote } from './formationBatch';
 import type { ImperialGoldTierId } from './formationBatchAlloc';
 import { round3 } from './formationBatchTiers';
+import { computeFormationMinPop, FORMATION_AGE_DEFAULT_POP, type FormationPopRowConstraint } from './formationBatchAlloc';
+import { unitTrainCount } from './trainBatch';
+import { resolveEffectiveUnitPopSpace } from './unitPopulation';
 
 export type { ImperialGoldTierId } from './formationBatchAlloc';
 
@@ -56,6 +59,26 @@ export function buildFormalLineupOptions({ routes, age, tierId, activeRouteId, a
   return out;
 }
 
+export function formationLineupMinPop(
+  catalog: FormationCatalog,
+  age: 2 | 3 | 4,
+  civ: string,
+  unitIds: readonly number[],
+  batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>,
+): number {
+  const constraints: FormationPopRowConstraint[] = unitIds.map((uid) => {
+    const unit = catalog.core.unitById[uid];
+    return {
+      unitId: uid,
+      popPerUnit: resolveEffectiveUnitPopSpace(uid, civ, [], { ...catalog.core, trees: catalog.trees, age }),
+      trainCount: unitTrainCount(unit),
+      ...(unit?.trainLimit !== undefined ? { trainLimit: unit.trainLimit } : {}),
+      unitZh: unit?.zh ?? `单位 ${uid}`,
+    };
+  });
+  return computeFormationMinPop(constraints, batchRoleOverrides).minPop;
+}
+
 const exactQuote = (q: SingleLineupQuote) => q.pricingStatus === 'exact' && q.allocation.ok && q.totals !== null;
 
 function resolveActiveImperialTier(route: CivFormationRoute, activePick: string): ImperialGoldTierId | null {
@@ -89,11 +112,12 @@ export function evaluateImperialGoldTiers({ civ, route, activePick, evaluation, 
     }
     const active = activeTierId === tierId;
     const target = active ? (options.find((o) => o.active) ?? defaultTarget) : defaultTarget;
-    const targetMinTotal = target.unitIds.length, currentN = evaluation.total;
-    const effectiveTargetN = currentN >= targetMinTotal ? currentN : Math.max(30, targetMinTotal);
+    const targetRoute = routeById.get(target.routeId);
+    const targetMinTotal = formationLineupMinPop(catalog, 4, civ, target.unitIds, targetRoute?.batchRoleOverrides), currentN = evaluation.total;
+    const effectiveTargetN = currentN >= targetMinTotal ? currentN : Math.max(FORMATION_AGE_DEFAULT_POP[4], targetMinTotal);
     const fallbackTotal = currentN < targetMinTotal ? effectiveTargetN : null;
     const quote = active ? evaluation : quoteFormationBatchLineup({
-      civ, age: 4, unitIds: target.unitIds, total: effectiveTargetN, catalog, batchRoleOverrides: routeById.get(target.routeId)?.batchRoleOverrides,
+      civ, age: 4, unitIds: target.unitIds, total: effectiveTargetN, catalog, batchRoleOverrides: targetRoute?.batchRoleOverrides,
     });
     const goldDelta = !active && fallbackTotal === null && currentHasExactQuote && exactQuote(quote) && evaluation.totals && quote.totals
       ? round3(quote.totals.Gold - evaluation.totals.Gold) : null;

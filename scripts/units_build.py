@@ -491,6 +491,69 @@ def _norm_dat_float(val, digits=6):
     return int(rounded) if rounded.is_integer() else rounded
 
 
+def derive_population_space(source_unit, unit_id=None):
+    """从固定 DAT resource_storages[type=4] 派生基础人口空间（负值转正，1 稀疏省略，fail-closed）。"""
+    if not isinstance(source_unit, dict) or 'PopSpace' not in source_unit:
+        raise ValueError(f'Missing PopSpace for unit {unit_id}: {source_unit!r}')
+    val = source_unit['PopSpace']
+    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or val >= 0:
+        raise ValueError(f'Invalid PopSpace for unit {unit_id}: {val!r}')
+    pos = _norm_dat_float(-float(val))
+    return None if abs(pos - 1.0) < 1e-6 else pos
+
+
+def derive_train_limit(unit_id, source_unit, dat_effects, dat_techs):
+    """从固定 DAT Type=0/C=126 命令派生同场训练上限，并与 hero_mode 最低位双向校验。"""
+    if not isinstance(source_unit, dict) or 'HeroMode' not in source_unit:
+        raise ValueError(f'Missing HeroMode for unit {unit_id}: {source_unit!r}')
+    hero_mode = source_unit['HeroMode']
+    if type(hero_mode) is not int or hero_mode < 0:
+        raise ValueError(f'Invalid HeroMode for unit {unit_id}: {hero_mode!r}')
+    if not isinstance(dat_effects, list) or not isinstance(dat_techs, list):
+        raise ValueError('Invalid dat effects/techs input')
+
+    effect_ids = []
+    seen_effect_ids = set()
+    for tech_index, tech in enumerate(dat_techs):
+        if not isinstance(tech, dict) or 'EffectID' not in tech:
+            raise ValueError(f'Missing EffectID for tech {tech_index}')
+        effect_id = tech['EffectID']
+        if type(effect_id) is not int:
+            raise ValueError(f'Invalid EffectID for tech {tech_index}: {effect_id!r}')
+        if 0 <= effect_id < len(dat_effects) and effect_id not in seen_effect_ids:
+            seen_effect_ids.add(effect_id)
+            effect_ids.append(effect_id)
+
+    limits = []
+    for effect_id in effect_ids:
+        effect = dat_effects[effect_id]
+        if not isinstance(effect, dict) or not isinstance(effect.get('EffectCommands'), list):
+            raise ValueError(f'Invalid effect {effect_id}')
+        for command in effect['EffectCommands']:
+            if not isinstance(command, dict):
+                raise ValueError(f'Invalid effect command in effect {effect_id}: {command!r}')
+            if command.get('Type') == 0 and command.get('A') == unit_id and command.get('C') == 126:
+                raw_limit = command.get('D')
+                if (
+                    isinstance(raw_limit, bool)
+                    or not isinstance(raw_limit, (int, float))
+                    or not math.isfinite(raw_limit)
+                    or raw_limit <= 0
+                    or abs(raw_limit - round(raw_limit)) >= 1e-6
+                ):
+                    raise ValueError(f'Invalid train limit D for unit {unit_id}: {raw_limit!r}')
+                limits.append(int(round(raw_limit)))
+    distinct = sorted(set(limits))
+    if len(distinct) > 1:
+        raise ValueError(f'Conflicting train limits for unit {unit_id}: {distinct!r}')
+    hero_bit = (hero_mode & 1) != 0
+    if distinct and not hero_bit:
+        raise ValueError(f'Train limit without hero bit for unit {unit_id}: HeroMode={hero_mode!r}')
+    if hero_bit and not distinct:
+        raise ValueError(f'Hero bit without train limit for unit {unit_id}: HeroMode={hero_mode!r}')
+    return distinct[0] if distinct else None
+
+
 def derive_dat_class(source_unit, unit_id=None):
     """issue 2045：从固定 DAT 派生单位 Class（u.class_，fail-closed 非负整数）。"""
     if not isinstance(source_unit, dict) or 'Class' not in source_unit:
@@ -847,6 +910,12 @@ def main():
             train_count = _derive_train_count(source_unit, u['id'])
             if train_count > 1:
                 u['trainCount'] = train_count
+            population_space = derive_population_space(source_unit, u['id'])
+            if population_space is not None:
+                u['populationSpace'] = population_space
+            train_limit = derive_train_limit(u['id'], source_unit, _DE, _DT)
+            if train_limit is not None:
+                u['trainLimit'] = train_limit
         dd = rngBd(u['id'])
         if dd:  # 插在 rng 之后，保持字段顺序
             it = list(u.items())

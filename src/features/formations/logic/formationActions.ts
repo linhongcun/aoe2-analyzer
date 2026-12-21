@@ -53,6 +53,7 @@ export interface BatchFormationActionsDescription {
   readonly duelBlockedReason: string | null;
   readonly trebuchetNote: string | null;
   readonly fastFallbackNotice: string | null;
+  readonly duelOverCapNotice: string | null;
   readonly productionHref?: string;
   readonly canOpenProductionModal: boolean;
   readonly productionBlockedReason: string | null;
@@ -84,6 +85,7 @@ export function describeBatchFormationActions(batch: FormationBatchProjection): 
     duelBlockedReason: duel.blockedReason,
     trebuchetNote: duel.trebuchetNote,
     fastFallbackNotice: duel.fastFallbackNotice,
+    duelOverCapNotice: duel.duelOverCapNotice,
     productionHref: prodParsed.valid ? production.href : undefined,
     canOpenProductionModal: production.canOpenModal,
     productionBlockedReason: production.blockedReason,

@@ -2,11 +2,15 @@ import type { Core } from '../../../data/core';
 import type {
   CivFormationRoute,
   FormationBatchProjection,
+  FormationBatchRole,
   FormationCatalog,
   FormationRouteView,
   ImperialGoldTierId,
 } from '../../../domain/civFormations';
+import { computeFormationMinPop, type FormationPopRowConstraint } from '../../../domain/formationBatchAlloc';
 import type { FormationBatchQuery, FormationQueueQuery } from '../../../domain/formationRoute';
+import { unitTrainCount } from '../../../domain/trainBatch';
+import { unitBasePopSpace } from '../../../domain/unitPopulation';
 import type { Trees } from '../../../domain/types';
 
 export type CivFormationsModule = typeof import('../../../domain/civFormations');
@@ -120,10 +124,37 @@ export async function projectFormationBundleCached(
   return bundle;
 }
 
-/** 纯内存查找某文明帝王时代指定黄金档的首套正式搭配（零 CORE 依赖）。 */
+/** 用统一人口分配器的下限口径计算一套搭配的最小军队人口。catalog 尚未加载时仅作导航前瞬态回退。 */
+export function formationMinPopForUnits(
+  catalog: FormationCatalog | null,
+  unitIds: readonly number[],
+  batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>,
+): number {
+  if (!catalog) return 1;
+  const constraints: FormationPopRowConstraint[] = unitIds.map((uid) => {
+    const unit = catalog.core.unitById[uid];
+    return {
+      unitId: uid,
+      popPerUnit: unitBasePopSpace(unit),
+      trainCount: unitTrainCount(unit),
+      ...(unit?.trainLimit !== undefined ? { trainLimit: unit.trainLimit } : {}),
+      unitZh: unit?.zh ?? `单位 ${uid}`,
+    };
+  });
+  return computeFormationMinPop(constraints, batchRoleOverrides).minPop;
+}
+
+function lineupUnitIds(route: CivFormationRoute, pick = ''): readonly number[] {
+  const groups = route.units.choices ?? [];
+  const group = pick ? groups.find((g) => g.join('.') === pick) : groups[0];
+  return [...new Set([...route.units.core, ...(group ?? [])])];
+}
+
+/** 纯内存查找某文明帝王时代指定黄金档的首套正式搭配；minTotal 为统一人口下限。 */
 export function findFirstImperialTierTarget(
   routes: readonly CivFormationRoute[] | null,
   tierId: ImperialGoldTierId,
+  catalog: FormationCatalog | null = null,
 ): { readonly routeId: string; readonly pick: string; readonly minTotal: number } | null {
   if (!routes) return null;
   for (const route of routes) {
@@ -132,20 +163,19 @@ export function findFirstImperialTierTarget(
     for (let i = 0; i < count; i += 1) {
       if ((route.choiceGoldTiers?.[i] ?? route.goldTier) !== tierId) continue;
       const group = route.units.choices?.[i];
+      const pick = i > 0 && group ? group.join('.') : '';
       return {
         routeId: route.id,
-        pick: i > 0 && group ? group.join('.') : '',
-        minTotal: new Set([...route.units.core, ...(group ?? [])]).size,
+        pick,
+        minTotal: formationMinPopForUnits(catalog, lineupUnitIds(route, pick), route.batchRoleOverrides),
       };
     }
   }
   return null;
 }
 
-/** 查指定路线的最小合法兵量（去重单位数）。 */
-export function minTotalForRouteLineup(route: CivFormationRoute | undefined, pick = ''): number {
+/** 查指定路线的最小合法军队人口。 */
+export function minTotalForRouteLineup(route: CivFormationRoute | undefined, pick = '', catalog: FormationCatalog | null = null): number {
   if (!route) return 1;
-  const groups = route.units.choices ?? [];
-  const group = pick ? groups.find((g) => g.join('.') === pick) : groups[0];
-  return new Set([...route.units.core, ...(group ?? [])]).size || 1;
+  return formationMinPopForUnits(catalog, lineupUnitIds(route, pick), route.batchRoleOverrides);
 }

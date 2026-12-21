@@ -128,6 +128,8 @@
       "frameDelay": {"type": "integer", "minimum": 0},
       "tt": {"type": "number"},
       "trainCount": {"type": "integer", "minimum": 2},
+      "populationSpace": {"type": "number", "exclusiveMinimum": 0},
+      "trainLimit": {"type": "integer", "minimum": 1},
       "acc": {"type": "number"},
       "displayedReloadTime": {"type": "number"},
       "accuracyDispersion": {"type": "number", "minimum": 0},

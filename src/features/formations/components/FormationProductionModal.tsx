@@ -37,6 +37,7 @@ function ProductionModalInner({ evaluation, production, catalog, onClose, onConf
   const allowedSitesByUnit = useMemo(() => Object.fromEntries(production.rowSites.map((s) => [s.unitId, s.allowedSites])), [production.rowSites]);
   const qtyByUnit = useMemo(() => new Map((evaluation.rows ?? []).map((r) => [r.unitId, r.qty])), [evaluation.rows]);
   const validation = useMemo(() => validateProductionQueueDraft(drafts, allowedSitesByUnit, production.buildingZhById), [allowedSitesByUnit, drafts, production.buildingZhById]);
+  const hasPurePopTech = evaluation.costTechOptions.some((opt) => opt.selected && opt.effectKind === 'pop-space');
 
   const updateRow = (idx: number, patch: Partial<ProductionQueueDraftRow>) =>
     setDrafts((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
@@ -84,7 +85,7 @@ function ProductionModalInner({ evaluation, production, catalog, onClose, onConf
                   {unit && <UnitIcon u={unit} />}
                   <div className="fm-prod-row-unit-copy">
                     <b>{site.unitZh}</b>
-                    <span className="fm-prod-row-qty ds-muted-xs num nw">本批 {qtyByUnit.get(row.unit) ?? 0} 名</span>
+                    <span className="fm-prod-row-qty ds-muted-xs num nw">本批 {qtyByUnit.get(row.unit) ?? 0} 只</span>
                   </div>
                   {parsed === 0 && <span className="fm-pill ds-pill fm-pill-paused" data-testid={`fm-prod-paused-${row.unit}`}>暂停</span>}
                 </div>
@@ -156,6 +157,7 @@ function ProductionModalInner({ evaluation, production, catalog, onClose, onConf
           木、金、石单程 <span className="num nw">3 格</span>，农田 <span className="num nw">1 格</span>。
           {production.techNames.length > 0 ? `已计研究：${production.techNames.join('、')}。` : ''}
           不带入本批人数和战斗专属科技。
+          {hasPurePopTech ? '纯人口科技（如阿兹瑙里骑兵）不改变持续生产产能，不带入持续生产。' : ''}
         </p>
       </div>
     </FormationModalFrame>

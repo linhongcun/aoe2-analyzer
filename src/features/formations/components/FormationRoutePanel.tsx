@@ -45,8 +45,10 @@ export function FormationRoutePanel({
   const goldTiers = bundle?.batch.goldTiers ?? visibleBundle?.batch.goldTiers ?? null;
   const isImperial = route.age === 4 && goldTiers !== null;
   const isPreviewing = goldSlider.isDragging || Boolean(goldSlider.previewBundle);
+  const hasGlobalLinkError = Boolean(visibleBundle?.batch.evaluation.linkError);
+  const hasInPlaceError = Boolean(visibleBundle?.batch.evaluation.inPlaceError);
   const controlsDisabled = Boolean(projectionPending || batchControls.hasLocalDraftError);
-  const toolsDisabled = Boolean(controlsDisabled || isPreviewing || visibleBundle?.batch.evaluation.linkError || visibleBundle?.batch.evaluation.inPlaceError);
+  const toolsDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError || hasInPlaceError);
   const activeTierLabel = goldTiers?.activeTierId ? (goldTiers.availableSlots.find((s) => s.tierId === goldTiers.activeTierId)?.label ?? null) : null;
 
   return (
@@ -100,7 +102,10 @@ export function FormationRoutePanel({
             totalDraft={isPreviewing ? String(visibleBundle.batch.evaluation.total) : batchControls.totalDraft}
             totalDraftError={isPreviewing ? null : batchControls.totalDraftError}
             minTotalLiftNotice={isPreviewing ? null : batchControls.minTotalLiftNotice}
-            disabled={Boolean(projectionPending || isPreviewing)}
+            disabled={Boolean(projectionPending || isPreviewing || hasGlobalLinkError)}
+            presetsDisabled={Boolean(hasGlobalLinkError || hasInPlaceError)}
+            resetFocusRequest={batchControls.resetFocusRequest}
+            onConsumeResetFocus={batchControls.consumeResetFocus}
             onTotalInputChange={batchControls.handleTotalInputChange}
             onStepTotal={batchControls.handleStepTotal}
             onRestoreValidTotal={batchControls.handleRestoreValidTotal}
@@ -112,6 +117,7 @@ export function FormationRoutePanel({
             civ={civ}
             view={visibleBundle.view}
             batch={visibleBundle.batch}
+            catalog={catalog}
             actions={actions}
             detailsOpen={detailsOpen}
             toolsDisabled={toolsDisabled}

@@ -20,6 +20,7 @@ import { AGE_ZH } from '../../../domain/ratings';
 import { scriptedTechMechanism } from '../../../domain/scriptedUnmodeled';
 import type { Sim2dRowSpecialTelemetry, Sim2dRowSummary, Sim2dSpecialMechId } from '../../../domain/sim2d/types';
 import { simTechs, type SimContext } from '../../../domain/simulator';
+import { validPopulationEffectsOf } from '../../../domain/unitPopulation';
 import type { Tech } from '../../../domain/types';
 import { selectedTechsOf } from './duelSide';
 import type { MixedSideView, MixedTechOption } from './mixedDuel';
@@ -70,7 +71,7 @@ type VerdictKind = 'none' | 'active' | 'inactive' | 'zero-regen' | 'scope-only' 
 interface RowEffectEntry {
   readonly rowIndex: number;
   readonly rowCode: string;
-  readonly category: 'sim2d-special' | 'ballistics' | 'unmodeled' | 'cost' | 'fixed' | 'text' | 'needs-check';
+  readonly category: 'sim2d-special' | 'ballistics' | 'unmodeled' | 'cost' | 'pop-space' | 'fixed' | 'text' | 'needs-check';
   readonly requires2d: boolean;
   readonly checklistText: string;
   readonly rowText: string;
@@ -220,6 +221,18 @@ function resolveSim2dSpecialVerdict(
   return val > 0 ? { kind: 'active', pill: PILL_ACTIVE } : { kind: 'inactive', pill: PILL_INACTIVE };
 }
 
+function popSpaceHit(tech: Tech, unitId: number): number | null {
+  let pop: number | null = null;
+  for (const effect of validPopulationEffectsOf(DAT.techs[tech.en]?.eco ?? [])) {
+    if (effect.t?.includes(unitId)) pop = Math.abs(effect.v);
+  }
+  return pop;
+}
+function fmtPopSpace(pop: number): string {
+  const rounded = Math.round(pop * 1000) / 1000;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
 function classifyTechOnRow(
   ctx: SimContext,
   side: 'a' | 'b',
@@ -311,6 +324,12 @@ function classifyTechOnRow(
     );
   }
 
+  const popHit = popSpaceHit(tech, unit.id);
+  if (popHit !== null) {
+    const label = `仅影响人口占用（每只 ${fmtPopSpace(popHit)} 人口），不改战斗与单价`;
+    push('pop-space', false, label, label, 'none', null);
+  }
+
   const hasOtherOnRow = entries.length > 0 || isNumeric || isTrample || isSplash || isPassThrough;
   if (costItem) {
     if (costItem.supported && costItem.partial) {
@@ -360,7 +379,7 @@ export function buildMixedTechOptionReceipt(params: {
     ...classifyTechOnRow(ctx, side, rowIndex, opt.t, isSelected, input, sideView, receiptCtx),
   }));
   const allPureFixed =
-    opt.t.id !== BALLISTICS_TECH_ID && !opt.ballistics && !opt.chargeOnlyRows?.length && !opt.cost && !opt.partial && !opt.unmodeled && !opt.unmodeledRows?.length &&
+    opt.t.id !== BALLISTICS_TECH_ID && !opt.ballistics && !opt.chargeOnlyRows?.length && !opt.cost && !opt.partial && !opt.popSpace && !opt.unmodeled && !opt.unmodeledRows?.length &&
     perRow.every((r) => !r.needsCheck && r.entries.length > 0 && r.entries.every((e) => e.category === 'fixed'));
   if (allPureFixed) return { useLegacyFixedFormat: true, ageLabel, pills: [], segments: [] };
 

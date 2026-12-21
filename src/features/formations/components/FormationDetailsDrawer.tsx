@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { DATA_PATCH } from '../../../data/sources';
-import type { FormationBatchProjection, FormationEntityLink, FormationRouteView } from '../../../domain/civFormations';
+import type { FormationBatchProjection, FormationCatalog, FormationEntityLink, FormationRouteView } from '../../../domain/civFormations';
 import { formatShareTenths } from '../../../domain/formationBatchAlloc';
+import { BuildingIcon } from '../../../shared/ui/art';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import type { BatchFormationActionsDescription } from '../logic/formationActions';
 import { renderProtectedCopy } from '../logic/formationCopyText';
@@ -29,14 +30,14 @@ function entityForPrereq(prereq: { readonly id: number; readonly techId: number;
   return { id: t ? Number(t[1]) : prereq.techId, kind: 'tech', zh: prereq.label, href: prereq.href };
 }
 
-function ToolLinkButton({ id, testId, icon, label, href, disabled, blockedReason, onNavigate }: {
+function ToolLinkButton({ id, testId, icon, label, href, disabled, blockedReason, describedBy, onNavigate }: {
   id: string; testId: string; icon: IconName; label: string; href?: string;
-  disabled: boolean; blockedReason: string | null; onNavigate: (href: string, domId: string) => void;
+  disabled: boolean; blockedReason: string | null; describedBy?: string; onNavigate: (href: string, domId: string) => void;
 }) {
   if (!disabled && href) {
     return (
       <Link
-        id={id} className="fm-tool-btn" data-testid={testId} to={href}
+        id={id} className="fm-tool-btn" data-testid={testId} to={href} aria-describedby={describedBy}
         onClick={(e) => {
           if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
@@ -48,21 +49,21 @@ function ToolLinkButton({ id, testId, icon, label, href, disabled, blockedReason
     );
   }
   return (
-    <button type="button" id={id} className="fm-tool-btn" data-testid={testId} disabled title={blockedReason ?? undefined}>
+    <button type="button" id={id} className="fm-tool-btn" data-testid={testId} disabled title={blockedReason ?? undefined} aria-describedby={describedBy}>
       <Icon name={icon} className="ic fm-tool-ico" /><span className="nw">{label}</span>
     </button>
   );
 }
 
 interface FormationDetailsDrawerProps {
-  readonly civ: string; readonly view: FormationRouteView; readonly batch: FormationBatchProjection;
+  readonly civ: string; readonly view: FormationRouteView; readonly batch: FormationBatchProjection; readonly catalog: FormationCatalog;
   readonly actions: BatchFormationActionsDescription; readonly detailsOpen: boolean; readonly toolsDisabled: boolean;
   readonly onDetailsOpenChange: (open: boolean) => void; readonly onOpenProductionModal: () => void;
   readonly onNavigateTool: (href: string, domId: string) => void; readonly onEntityClick: RememberEntityFn;
 }
 
 export function FormationDetailsDrawer({
-  civ, view, batch, actions, detailsOpen, toolsDisabled, onDetailsOpenChange, onOpenProductionModal, onNavigateTool, onEntityClick,
+  civ, view, batch, catalog, actions, detailsOpen, toolsDisabled, onDetailsOpenChange, onOpenProductionModal, onNavigateTool, onEntityClick,
 }: FormationDetailsDrawerProps) {
   const { route, readiness, guidance } = view;
   const { evaluation, goldTiers, displayTitle } = batch;
@@ -86,6 +87,29 @@ export function FormationDetailsDrawer({
     ...view.supportEntities.filter((e) => e.kind === 'tech'),
   ].filter((t) => { const k = `${t.kind}-${t.id}`; if (seenRelated.has(k)) return false; seenRelated.add(k); return true; });
 
+  const trainingBuildingIds = new Set<number>([
+    ...readiness.queues.map((q) => q.buildingId),
+    ...batch.production.rowSites.flatMap((site) => site.allowedSites),
+  ]);
+  type SupportGroupKey = 'aura' | 'training' | 'defense' | 'economy';
+  const supportGroupMeta: Record<SupportGroupKey, string> = {
+    aura: '阵地光环',
+    training: '防御 · 兼训练点',
+    defense: '防御 / 阵地',
+    economy: '经济',
+  };
+  const supportGroupOf = (entity: FormationEntityLink): SupportGroupKey => {
+    const building = catalog.core.buildingById[entity.id];
+    if (entity.id === 1806) return 'aura';
+    if (building?.type === 'economy') return 'economy';
+    if (trainingBuildingIds.has(entity.id)) return 'training';
+    return 'defense';
+  };
+  const supportBuildings = view.supportEntities.filter((e) => e.kind === 'building' && catalog.core.buildingById[e.id]);
+  const supportGroups = (['aura', 'training', 'defense', 'economy'] as const)
+    .map((key) => ({ key, label: supportGroupMeta[key], items: supportBuildings.filter((entity) => supportGroupOf(entity) === key) }))
+    .filter((group) => group.items.length > 0);
+
   const otherGoldSlots = goldTiers && !goldTiers.isCandidateView ? goldTiers.availableSlots.filter((s) => !s.active) : [];
   const breakdownRows = evaluation.rows ?? [];
   const techTreeHref = `/civ/${encodeURIComponent(civ)}#techtree`;
@@ -100,7 +124,7 @@ export function FormationDetailsDrawer({
         </button>
 
         <div className="fm-tool-actions ds-row-wrap" data-testid="fm-tool-actions">
-          <ToolLinkButton id="fm-duel" testId="fm-action-duel" icon="swords" label={actions.duelLabel} href={actions.duelHref} disabled={toolsDisabled} blockedReason={actions.duelBlockedReason} onNavigate={onNavigateTool} />
+          <ToolLinkButton id="fm-duel" testId="fm-action-duel" icon="swords" label={actions.duelLabel} href={actions.duelHref} disabled={toolsDisabled} blockedReason={actions.duelBlockedReason} describedBy={actions.fastFallbackNotice ? 'fm-fast-fallback-note' : actions.duelOverCapNotice ? 'fm-duel-cap-note' : undefined} onNavigate={onNavigateTool} />
           <button
             type="button" id="fm-production-confirm" className="fm-tool-btn" data-testid="fm-action-production"
             data-production-href={actions.productionHref ? `#${actions.productionHref}` : undefined}
@@ -114,6 +138,115 @@ export function FormationDetailsDrawer({
       </div>
 
       <section id={bodyId} className="fm-details-body" hidden={!detailsOpen} data-testid="fm-details-body" aria-label="配兵依据与费用明细">
+        <div className="fm-details-col ds-stack-lg ds-min-0">
+          {breakdownRows.length > 0 && (() => {
+            const unspentNote =
+              evaluation.unspentPopMilli === 0
+                ? null
+                : evaluation.allocation.ok && evaluation.allocation.rows.every((r) => r.hitCap || r.lockedByTrainLimit)
+                  ? '已达上限'
+                  : '不足一整步';
+            const totalStatusText =
+              evaluation.pricingStatus === 'unlock-required'
+                ? '待确认解锁'
+                : evaluation.pricingStatus === 'estimate'
+                  ? '估算，暂不显示精确总额'
+                  : evaluation.pricingStatus === 'unavailable'
+                    ? '暂不可核费'
+                    : null;
+            return (
+              <div className="fm-details-block" data-testid="fm-unit-price-breakdown">
+                <h3>单价与配比</h3>
+                <div className="fm-breakdown-list ds-stack-md">
+                  {breakdownRows.map((row) => (
+                    <div key={row.unitId} className="fm-breakdown-item ds-stack-sm" data-testid={`fm-breakdown-row-${row.unitId}`}>
+                      <div className="fm-breakdown-head">
+                        <strong className="fm-breakdown-name">
+                          {row.unitZh} · <span className="num nw">{row.qty} 只</span> · <span className="num nw">{row.popUsed} 人口</span> · <span className="num nw">{formatShareTenths(row.popShareTenths)}</span>
+                        </strong>
+                        <span className="fm-breakdown-unit-cost">
+                          {row.unitBatchCost
+                            ? <><span className={row.trainCount > 1 ? 'num nw' : 'nw'}>{row.trainCount > 1 ? `每批 ${row.trainCount} 只` : '每只'}</span> <CompactCost cost={row.unitBatchCost} emptyText="0" /></>
+                            : <span className="nw">{evaluation.pricingStatus === 'unlock-required' ? '待确认解锁' : '估算'}</span>}
+                        </span>
+                      </div>
+                      <p className="fm-breakdown-formula ds-muted-xs">
+                        <span className="num nw">{row.qty} 只</span> × <span className="num nw">{row.popPerUnit} 人口</span> = <span className="num nw">{row.popUsed} 人口</span>
+                      </p>
+                      {(row.subtotal || row.trainCount > 1) && (
+                        <div className="fm-batch-subbox" data-testid={`fm-batch-subbox-${row.unitId}`}>
+                          {row.trainCount > 1 ? (
+                            <p>实付 <span className="num nw">{row.billedBatches} 批</span>，产出 <span className="num nw">{row.deliveredQty} 只</span>，留余 <span className="num nw">{row.surplusQty} 只</span>。</p>
+                          ) : (
+                            <p>实付 <span className="num nw">{row.billedBatches} 批</span>（每批 <span className="num nw">1 只</span>）。</p>
+                          )}
+                          {row.subtotal && <p>小计：<CompactCost cost={row.subtotal} emptyText="0" /></p>}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="fm-summary-box fm-breakdown-summary ds-stack-sm" data-testid="fm-breakdown-summary">
+                  <div className="fm-summary-row">
+                    <span>人口汇总</span>
+                    <span>
+                      预算 <span className="num nw">{evaluation.total} 人口</span> · 实占 <span className="num nw">{evaluation.totalPopUsed} 人口</span> ·{' '}
+                      {evaluation.unspentPopMilli === 0
+                        ? <>未用 <span className="num nw">0 人口</span></>
+                        : <>未用 <span className="num nw">{evaluation.unspentPop} 人口</span>（{unspentNote}）</>}
+                    </span>
+                  </div>
+                  <div className="fm-summary-row">
+                    <span>数量汇总</span>
+                    <span>
+                      实编 <span className="num nw">{evaluation.totalQty} 只</span> · 交付 <span className="num nw">{evaluation.totalDeliveredQty} 只</span>
+                      {(evaluation.totalSurplusQty > 0 || breakdownRows.some((r) => r.trainCount > 1)) && (
+                        <> · 留余 <span className="num nw">{evaluation.totalSurplusQty} 只</span></>
+                      )}
+                    </span>
+                  </div>
+                  <div className="fm-summary-row">
+                    <span>训练总费</span>
+                    <span data-testid="fm-breakdown-total-cost">
+                      {evaluation.pricingStatus === 'exact' && evaluation.totals
+                        ? <CompactCost cost={evaluation.totals} emptyText="0" />
+                        : <span className="nw">{totalStatusText ?? '暂不可核费'}</span>}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {otherGoldSlots.length > 0 && (
+            <div className="fm-details-block" data-testid="fm-gold-delta-list">
+              <h3>其他档位用金差额</h3>
+              <div className="fm-delta-rows ds-stack-sm">
+                {otherGoldSlots.map((slot) => (
+                  <div key={slot.tierId} className="fm-delta-row" data-testid={`fm-gold-delta-${slot.tierId}`}>
+                    <span>{slot.label}</span>
+                    <span className="fm-delta-val num nw">
+                      {slot.fallbackTotal !== null ? '人口不足，暂不比较'
+                        : slot.goldDelta === null ? '无法精确比较'
+                        : slot.goldDelta === 0 ? '用金相同'
+                        : `${slot.goldDelta > 0 ? '多用 ' : '少用 '}${fmtVal(Math.abs(slot.goldDelta))} 金`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="fm-details-footnote ds-muted-xs">按相同人口预算，与各档默认搭配比较。</p>
+            </div>
+          )}
+
+          <div className="fm-details-block" data-testid="formation-basis-note">
+            <h3>费用口径</h3>
+            <p>
+              按{AGE_FULL[route.age]}的兵种职责分配军队人口。训练费不含研究、建筑与住房。<span className="num nw">DE {DATA_PATCH.build}</span>
+              {appliedTechSummary.length > 0 ? ` · 已计：${appliedTechSummary.join('、')}` : ''}
+            </p>
+          </div>
+        </div>
+
         <div className="fm-details-col ds-stack-lg ds-min-0">
           <div className="fm-details-block">
             <h3>选用时机与转线</h3>
@@ -176,62 +309,31 @@ export function FormationDetailsDrawer({
               </>
             )}
           </div>
-        </div>
-
-        <div className="fm-details-col ds-stack-lg ds-min-0">
-          {breakdownRows.length > 0 && (
-            <div className="fm-details-block" data-testid="fm-unit-price-breakdown">
-              <h3>单价与配比</h3>
-              <div className="fm-breakdown-list ds-stack-md">
-                {breakdownRows.map((row) => (
-                  <div key={row.unitId} className="fm-breakdown-item ds-stack-sm" data-testid={`fm-breakdown-row-${row.unitId}`}>
-                    <div className="fm-breakdown-head">
-                      <strong className="fm-breakdown-name">{row.unitZh} · <span className="num nw">{formatShareTenths(row.shareTenths)}</span></strong>
-                      <span className="fm-breakdown-unit-cost">
-                        {row.unitBatchCost
-                          ? <><span className={row.trainCount > 1 ? 'num nw' : 'nw'}>{row.trainCount > 1 ? `每批 ${row.trainCount} 名` : '每名'}</span> <CompactCost cost={row.unitBatchCost} emptyText="0" /></>
-                          : <span className="nw">{evaluation.pricingStatus === 'unlock-required' ? '待确认解锁' : '估算'}</span>}
-                      </span>
+          {supportGroups.length > 0 && (
+            <div className="fm-details-block" data-testid="formation-support-buildings">
+              <h3>配套建筑（不计入训练费与人口）</h3>
+              <div className="fm-support-groups ds-stack-sm">
+                {supportGroups.map((group) => (
+                  <div key={group.key} className="fm-support-group" data-testid={`fm-support-group-${group.key}`}>
+                    <strong className="fm-inline-heading">{group.label}</strong>
+                    <div className="fm-support-items ds-row-wrap">
+                      {group.items.map((entity) => {
+                        const building = catalog.core.buildingById[entity.id]!;
+                        const domId = formationEntityDomId(route.id, entity, 'support');
+                        return (
+                          <Link key={entity.id} id={domId} className="fm-entity-link fm-support-link" to={entity.href} onClick={(e) => onEntityClick(e, civ, route.id, entity, entity.href, domId)}>
+                            <BuildingIcon b={building} />
+                            <span>{entity.zh}</span>
+                          </Link>
+                        );
+                      })}
                     </div>
-                    {row.trainCount > 1 && (
-                      <div className="fm-batch-subbox" data-testid={`fm-batch-subbox-${row.unitId}`}>
-                        <p>实付 <span className="num nw">{row.billedBatches} 批</span>，产出 <span className="num nw">{row.deliveredQty} 名</span>，留余 <span className="num nw">{row.surplusQty} 名</span>。</p>
-                        {row.subtotal && <p><CompactCost cost={row.subtotal} emptyText="0" /></p>}
-                      </div>
-                    )}
                   </div>
                 ))}
               </div>
+              <p className="fm-details-footnote ds-muted-xs">仅作阵容配套展示，不进入费用、生产与人口模型。</p>
             </div>
           )}
-
-          {otherGoldSlots.length > 0 && (
-            <div className="fm-details-block" data-testid="fm-gold-delta-list">
-              <h3>其他档位用金差额</h3>
-              <div className="fm-delta-rows ds-stack-sm">
-                {otherGoldSlots.map((slot) => (
-                  <div key={slot.tierId} className="fm-delta-row" data-testid={`fm-gold-delta-${slot.tierId}`}>
-                    <span>{slot.label}</span>
-                    <span className="fm-delta-val num nw">
-                      {slot.fallbackTotal !== null ? '兵量不足，暂不比较'
-                        : slot.goldDelta === null ? '无法精确比较'
-                        : slot.goldDelta === 0 ? '用金相同'
-                        : `${slot.goldDelta > 0 ? '多用 ' : '少用 '}${fmtVal(Math.abs(slot.goldDelta))} 金`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <p className="fm-details-footnote ds-muted-xs">按相同兵量，与各档默认搭配比较。</p>
-            </div>
-          )}
-
-          <div className="fm-details-block" data-testid="formation-basis-note">
-            <h3>费用口径</h3>
-            <p>
-              按{AGE_FULL[route.age]}的兵种职责分配人数。训练费不含研究、建筑与住房。<span className="num nw">DE {DATA_PATCH.build}</span>
-              {appliedTechSummary.length > 0 ? ` · 已计：${appliedTechSummary.join('、')}` : ''}
-            </p>
-          </div>
         </div>
 
         <div className="fm-details-links ds-row-wrap">

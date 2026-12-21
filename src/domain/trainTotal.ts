@@ -23,6 +23,8 @@ import { makeSimContext } from './simulator';
 import { batchesForQty, deliveredQty, unitTrainCount } from './trainBatch';
 import type { Cost, Tech, Unit } from './types';
 import { unitCost, type UnitCostTech } from './unitCost';
+import { DAT } from './datEffects';
+import { applicablePopSpaceTechs, validPopulationEffectsOf, type PopSpaceTechOption } from './unitPopulation';
 
 export const TRAIN_TOTAL_QTY_MAX = 1000;
 export const TRAIN_TOTAL_DEFAULT_AGE = 4;
@@ -74,6 +76,8 @@ export interface TrainTotalTechChoice {
   appliedSomewhere: boolean;
   supported: boolean;
   partial: boolean;
+  /** 费用、人口空间或二者兼有；缺省等同 cost（兼容既有调用方）。 */
+  effectKind?: 'cost' | 'pop-space' | 'both';
 }
 export interface TrainTotalEvaluation {
   blocked: string[];
@@ -234,6 +238,11 @@ function quoteRow(config: TrainTotalConfig, unit: Unit, inputs: UnitCostTech[], 
   }
   for (const choice of selected) {
     if (choice.panel !== 'cost' || !choice.selected || choice.invalidReason || applied.has(choice.id) || undecoded.has(choice.id)) continue;
+    if (choice.effectKind === 'pop-space') {
+      const pop = popSpaceHit(choice.tech, unit);
+      if (pop !== null) notes.push(`已计入：${choice.zh}（每只占 ${fmtPopSpace(pop)} 人口，单价未改）`);
+      continue;
+    }
     notes.push(`已选${choice.zh}，不作用于该单位，单价未改。`);
   }
   return { cost: priced.cost, notes, applied: [...applied], pricingProblems, blockingPricingProblems };
@@ -245,6 +254,19 @@ export function mergeTrainTotalCostTech(prev: TrainingCostTech | undefined, item
   const supported = prev.supported || item.supported;
   const partial = Boolean(prev.partial || item.partial);
   return partial ? { tech: item.tech, supported, partial: true } : { tech: item.tech, supported };
+}
+
+function popSpaceHit(tech: Tech | null | undefined, unit: Unit | null | undefined): number | null {
+  if (!tech || !unit) return null;
+  let pop: number | null = null;
+  for (const effect of validPopulationEffectsOf(DAT.techs[tech.en]?.eco ?? [])) {
+    if (effect.t?.includes(unit.id)) pop = Math.abs(effect.v);
+  }
+  return pop;
+}
+function fmtPopSpace(pop: number): string {
+  const rounded = Math.round(pop * 1000) / 1000;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
 export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalConfig): TrainTotalEvaluation {
@@ -289,6 +311,7 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
   }
 
   const found = new Map<number, TrainingCostTech>();
+  const popFound = new Map<number, { option: PopSpaceTechOption; affectedUnitIds: number[] }>();
   if (open) {
     const sim = makeSimContext(ctx.core.techs, ctx.trees);
     const units = productionUnits(ctx, shell(config.civ, age!, [...UNLOCK_IDS]));
@@ -297,46 +320,61 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
         if (UNLOCK_IDS.includes(item.tech.id)) continue;
         found.set(item.tech.id, mergeTrainTotalCostTech(found.get(item.tech.id), item));
       }
+      for (const option of applicablePopSpaceTechs(sim, unit, config.civ, age!)) {
+        if (UNLOCK_IDS.includes(option.tech.id)) continue;
+        const existing = popFound.get(option.tech.id);
+        if (existing) {
+          if (!existing.affectedUnitIds.includes(unit.id)) existing.affectedUnitIds.push(unit.id);
+        } else popFound.set(option.tech.id, { option, affectedUnitIds: [unit.id] });
+      }
     }
   }
   const free = open ? freeProductionTechs(ctx, { civ: config.civ, age: age! }) : new Set<number>();
   const costs: TrainTotalTechChoice[] = [];
-  for (const item of found.values()) {
-    const partial = Boolean(item.partial);
-    if (free.has(item.tech.id)) {
+  const effectTechIds = [...new Set([...found.keys(), ...popFound.keys()])].sort((a, b) => a - b);
+  for (const techId of effectTechIds) {
+    const item = found.get(techId);
+    const popItem = popFound.get(techId);
+    const tech = item?.tech ?? popItem?.option.tech;
+    if (!tech) continue;
+    const partial = Boolean(item?.partial);
+    const effectKind: NonNullable<TrainTotalTechChoice['effectKind']> = item && popItem ? 'both' : popItem ? 'pop-space' : 'cost';
+    if (free.has(tech.id)) {
       costs.push({
-        id: item.tech.id,
-        zh: item.tech.zh,
-        tech: item.tech,
+        id: tech.id,
+        zh: tech.zh,
+        tech,
         panel: 'cost',
         selected: true,
         selectable: false,
         free: true,
         invalidReason: '',
-        hint: '免费，已计入。研究费用不计。',
+        hint: effectKind === 'pop-space' ? '免费，已计入人口效果。研究费用不计。' : '免费，已计入。研究费用不计。',
         appliedSomewhere: false,
-        supported: item.supported,
+        supported: item?.supported ?? true,
         partial,
+        effectKind,
       });
       continue;
     }
     costs.push({
-      id: item.tech.id,
-      zh: item.tech.zh,
-      tech: item.tech,
+      id: tech.id,
+      zh: tech.zh,
+      tech,
       panel: 'cost',
-      selected: config.techs.includes(item.tech.id),
+      selected: config.techs.includes(tech.id),
       selectable: true,
       free: false,
       invalidReason: '',
       hint: '',
       appliedSomewhere: false,
-      supported: item.supported,
+      supported: item?.supported ?? true,
       partial,
+      effectKind,
     });
   }
   for (const id of config.techs) {
-    if (UNLOCK_IDS.includes(id) || found.has(id)) continue;
+    if (UNLOCK_IDS.includes(id) || found.has(id) || popFound.has(id)) continue;
     const tech = ctx.core.techById[id];
     const need = tech ? militaryTechAge(config.civ, tech.id, tech.age) : null;
     let invalidReason = `科技 ${id} 无法识别，已停止计入。`;
@@ -360,6 +398,13 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
   }
   for (const choice of costs) {
     if (choice.free || choice.invalidReason || choice.hint) continue;
+    if (choice.effectKind === 'pop-space') {
+      if (!choice.selected) {
+        const pop = popFound.get(choice.id)?.option.effectivePopSpace;
+        choice.hint = `可选。仅影响人口占用（每只占 ${fmtPopSpace(pop ?? 1)} 人口），不改训练单价，研究费用不计。`;
+      }
+      continue;
+    }
     if (!choice.selected)
       choice.hint = choice.partial
         ? '可选。部分费用条目可计入，另含未解码的条件或资源触发效果；研究费用不计。'
@@ -370,7 +415,9 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
   }
 
   const active: UnitCostTech[] = [];
-  for (const choice of costs) if (choice.selected && !choice.invalidReason && choice.tech) active.push(asInput(choice.tech));
+  for (const choice of costs) {
+    if (choice.selected && !choice.invalidReason && choice.tech && choice.effectKind !== 'pop-space') active.push(asInput(choice.tech));
+  }
   const lines: TrainTotalLine[] = [];
   const total: Cost = {};
   let incomplete = costs.some((choice) => choice.selected && !choice.invalidReason && (!choice.supported || choice.partial));
@@ -457,6 +504,23 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
     });
   });
   for (const choice of costs) {
+    if (choice.effectKind === 'pop-space' && !choice.invalidReason) {
+      const hitUnits = [...new Set(lines.flatMap((line) => {
+        if (line.status !== 'ok' || !line.unit) return [] as string[];
+        return popSpaceHit(choice.tech, line.unit) !== null ? [line.unit.zh] : [];
+      }))];
+      const firstHitLine = lines.find((line) => line.status === 'ok' && line.unit && popSpaceHit(choice.tech, line.unit) !== null);
+      const pop = firstHitLine?.unit ? popSpaceHit(choice.tech, firstHitLine.unit) : null;
+      if (!choice.selected) {
+        // 未选文案已在通用扫描阶段给出；这里仅覆盖 free 之外遗漏的边界。
+        if (!choice.hint) choice.hint = `可选。仅影响人口占用（每只占 ${fmtPopSpace(pop ?? 1)} 人口），不改训练单价，研究费用不计。`;
+      } else if (hitUnits.length > 0) {
+        choice.hint = `已选，仅影响人口占用（当前命中：${hitUnits.join('、')}，每只占 ${fmtPopSpace(pop ?? 1)} 人口），不改训练单价。研究费用不计。`;
+      } else {
+        choice.hint = '已选，仅影响人口占用，未命中当前已计入的单位，单价未改。研究费用不计。';
+      }
+      continue;
+    }
     if (appliedSomewhere.has(choice.id)) {
       choice.appliedSomewhere = true;
       if (choice.selected && !choice.free && choice.supported && !choice.invalidReason) {

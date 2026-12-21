@@ -23,7 +23,7 @@ import { legacyFormationRoutes } from './legacyFormations';
 
 const AGE_DEF = { kind: 'default' } as const;
 const PICK_DEF = { kind: 'default' } as const;
-const BATCH_DEF = { kind: 'valid', values: { total: 30, hasExplicitTotal: false } } as const;
+const BATCH_DEF = { kind: 'valid', values: { hasExplicitTotal: false } } as const;
 const QUEUE_DEF = { kind: 'default' } as const;
 
 describe('Formation route URL protocol & legacy redirects', () => {

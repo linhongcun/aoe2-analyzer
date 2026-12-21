@@ -1073,8 +1073,7 @@
         "playbook": "imperial-main-force",
         "when": "黄金充足且需零城堡队列推进时启用，长戟前置、中投居中、劲弩后排；须控火防误伤，城堡留给巨投。",
         "reviewIssue": 2355,
-        "goldTier": "high",
-        "batchRoleOverrides": {"550": "siege-burst"}
+        "goldTier": "high"
       },
       {
         "id": "saxons-arbalester-guard",
@@ -2357,7 +2356,6 @@
         "when": "有城堡且能展开阵地时用。城堡补兵跟不上就换劲弩手。遇超远程强弓拉扯且城堡能续兵，可换蔷琵战士配黑檀木步弓手。",
         "reviewIssue": 2355,
         "goldTier": "high",
-        "batchRoleOverrides": {"550": "siege-burst"},
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "choiceWeaknesses": [
           "长戟兵挡骑，中投和黑檀木步弓手耗金。中投会误伤，接战前控火。黑檀木步弓手由城堡成对训练。",
@@ -2713,8 +2711,7 @@
         "playbook": "imperial-main-force",
         "when": "黄金充足时默认长戟护居中中投配劲弩正面破阵，严守中投居中；遇强弓或高甲集群可切精锐火焰弓箭手。",
         "reviewIssue": 2363,
-        "goldTier": "high",
-        "batchRoleOverrides": {"550": "siege-burst"}
+        "goldTier": "high"
       },
       {
         "id": "wu-feudal-archers",
@@ -3279,7 +3276,6 @@
         "when": "城堡能续兵、金足时用，马格里布骆驼需另研。遇密集步弓阵且还有木金，再加中型投石车。",
         "reviewIssue": 2361,
         "goldTier": "high",
-        "batchRoleOverrides": {"550": "siege-burst"},
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "choiceWeaknesses": [
           "重装骆驼兵挡骑，骆驼射手对付骑射手。双线耗金，射手靠城堡补兵，防长戟和掷矛手。",
@@ -3808,7 +3804,6 @@
         "when": "金足且敌阵密集时用。中投居中，弩炮殿后，前排接敌前控火。要省研究费或难以控火时，撤下中投。",
         "reviewIssue": 2355,
         "goldTier": "high",
-        "batchRoleOverrides": {"550": "siege-burst"},
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "choiceWeaknesses": [
           "象兵掩护中投和重型弩炮破阵。三线耗金，中投会误伤象兵，防长戟、僧侣和敌方手推炮。",

@@ -206,15 +206,15 @@ test('复制链接乱序防抖、三时代单选组键盘/几何/历史与错配
   await page.getByTestId('fm-tri-age-2').focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('fm-tri-age-3')).toBeFocused();
-  await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=3&n=36$/);
+  await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=3$/);
   await expect(page.locator('#formation-franks-castle-knights')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('fm-total-input')).toHaveValue('36');
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('24');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('fm-tri-age-4')).toBeFocused();
-  await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=4(?:&route=[^&]+)?&n=36$/);
+  await expect(page).toHaveURL(/#\/formations\?civ=Franks&age=4(?:&route=[^&]+)?$/);
   await expect(page.locator('#formation-franks-paladin-skirmisher')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('fm-total-input')).toHaveValue('36');
-  await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)18(?:%2C|,)6(?:%3A|:)18/);
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('70');
+  await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)35(?:%2C|,)6(?:%3A|:)35/);
   expect(
     await page.evaluate(() => document.querySelector('.fm-age-radiogroup') === (window as unknown as { __fmAgeGroup?: Element }).__fmAgeGroup),
   ).toBe(true);
@@ -254,10 +254,10 @@ test('黄金滑杆拖动预览/三路径取消、缺档键盘边界、候选切�
   // 魏三档双向切换、金差、同面板挂载与 n=200
   await openHash('/formations?civ=Wei&age=4', { ready: '[data-testid="fm-gold-panel"]', viewport: DESKTOP, theme: 'light' });
   await expectGoldSliderState(page, { activeTier: 'high', availableTiers: ['low', 'balanced', 'high'] });
-  await expect(page.getByTestId('fm-total-gold')).toHaveText('2,050');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('4,690');
   await page.getByTestId('fm-details-toggle').click();
-  await expect(page.getByTestId('fm-gold-delta-balanced')).toContainText('少用 1,075 金');
-  await expect(page.getByTestId('fm-gold-delta-low')).toContainText('少用 2,050 金');
+  await expect(page.getByTestId('fm-gold-delta-balanced')).toContainText('少用 2,415 金');
+  await expect(page.getByTestId('fm-gold-delta-low')).toContainText('少用 4,690 金');
   await page.evaluate(() => {
     (window as unknown as { __fmGold?: Element | null }).__fmGold = document.querySelector('[data-testid="fm-gold-panel"]');
   });
@@ -265,10 +265,10 @@ test('黄金滑杆拖动预览/三路径取消、缺档键盘边界、候选切�
   await expect(page.getByTestId('fm-total-gold')).toHaveText('0');
   expect(await page.evaluate(() => document.querySelector('[data-testid="fm-gold-panel"]') === (window as unknown as { __fmGold?: Element | null }).__fmGold)).toBe(true);
   await selectGoldTier(page, 'balanced');
-  await expect(page.getByTestId('fm-total-gold')).toHaveText('975');
+  await expect(page.getByTestId('fm-total-gold')).toHaveText('2,275');
   await openHash('/formations?civ=Wei&age=4&n=200', { ready: '[data-testid="fm-gold-panel"]' });
-  await expect(page.getByTestId('fm-roster-qty-1946')).toContainText('133 名');
-  await expect(page.getByTestId('fm-roster-qty-542')).toContainText('67 名');
+  await expect(page.getByTestId('fm-roster-qty-1946')).toContainText('184 只');
+  await expect(page.getByTestId('fm-roster-qty-542')).toContainText('16 只');
 
   // 孟加拉拖动预览不改 URL + 松手 replace 不回顶 + Escape/pointercancel/blur 取消还原非首套
   await openHash('/formations?civ=Bengalis', { ready: '[data-testid="fm-gold-slider"]', viewport: { width: 1440, height: 900 } });
@@ -361,13 +361,13 @@ test('黄金滑杆拖动预览/三路径取消、缺档键盘边界、候选切�
 test('低兵量坏链分流、省略 n、换搭配/切档、全时代无空节与估算守卫', async ({ page, openHash }) => {
   test.setTimeout(240_000);
 
-  // 非法/越界/空/重复 n 均走顶栏冲突并保留 30 名完整明细；省略 n 默认 30 无错
+  // 非法/越界/空/重复 n 均走顶栏冲突并预览帝王默认 70 人口；省略 n 默认 70 无错
   for (const suffix of ['n=0', 'n=-5', 'n=abc', 'n=1.5', 'n=201', 'n=9999', 'n=', 'n=10&n=20']) {
     await openHash(`/formations?civ=Franks&age=4&${suffix}`, { ready: '[data-testid="fm-invalid-batch-banner"]', viewport: DESKTOP, theme: 'light' });
     await expect(page.getByTestId('fm-invalid-batch-banner')).toContainText('链接参数不符');
-    await expect(page.getByTestId('fm-total-food')).toHaveText('1,275');
-    await expect(page.getByTestId('fm-total-wood')).toHaveText('525');
-    await expect(page.getByTestId('fm-total-gold')).toHaveText('1,125');
+    await expect(page.getByTestId('fm-total-food')).toHaveText('2,975');
+    await expect(page.getByTestId('fm-total-wood')).toHaveText('1,225');
+    await expect(page.getByTestId('fm-total-gold')).toHaveText('2,625');
     await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
     await expect(page.locator('#fm-duel')).toBeDisabled();
     await expect(page.locator('#fm-production-confirm')).toBeDisabled();
@@ -378,24 +378,24 @@ test('低兵量坏链分流、省略 n、换搭配/切档、全时代无空节�
       await expect(page.getByTestId('fm-gold-delta-low')).toContainText('无法精确比较');
       await page.getByTestId('fm-reset-batch-link').click();
       await expect(page.getByTestId('fm-invalid-batch-banner')).toHaveCount(0);
-      await expect(page.getByTestId('fm-total-input')).toHaveValue('30');
+      await expect(page.getByTestId('fm-total-input')).toHaveValue('70');
     }
   }
   await openHash('/formations?civ=Franks&age=4', { ready: '[data-testid="fm-total-input"]' });
   await expect(page.getByTestId('fm-invalid-batch-banner')).toHaveCount(0);
   await expect(page.getByTestId('fm-total-error')).toHaveCount(0);
-  await expect(page.getByTestId('fm-total-input')).toHaveValue('30');
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('70');
 
-  // 直达 n=1 换搭配回 30 无提示；切缺金回 30 并提示下限 2
+  // 直达 n=1 换搭配回 70 无提示；切缺金回 70 并提示下限 2
   await openHash('/formations?civ=Franks&age=4&n=1', { ready: '[data-testid="fm-alt-trigger"]' });
   await openLineupModalAndSelect(page, { routeId: 'franks-throwing-axeman-light-cav' });
-  await expect(page.getByTestId('fm-total-input')).toHaveValue('30');
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('70');
   await expect(page.getByTestId('fm-lift-notice')).toHaveCount(0);
 
   await openHash('/formations?civ=Franks&age=4&n=1', { ready: '[data-testid="fm-gold-panel"]' });
   await selectGoldTier(page, 'low');
-  await expect(page.getByTestId('fm-total-input')).toHaveValue('30');
-  await expect(page.getByTestId('fm-lift-notice')).toHaveText('新搭配至少需要 2 名，已按 30 名显示。');
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('70');
+  await expect(page.getByTestId('fm-lift-notice')).toHaveText('新搭配至少需要 2 人口，已按 70 人口显示。');
 
   // 孟加拉帝王三档、拜占庭封建与阿兹特克城堡候选 n=1 无空标题（后两者直承费用口径）
   for (const routeId of ['bengalis-halberdier-trash-zero-gold', 'bengalis-light-cav-ratha', 'bengalis-elephant-elephant-archer']) {
@@ -425,7 +425,7 @@ test('低兵量坏链分流、省略 n、换搭配/切档、全时代无空节�
   await openHash('/formations?civ=Mapuche&age=4&route=mapuche-imperial-bolas-hold&ctech=1380', { ready: '[data-testid="fm-estimate-note"]' });
   await expect(page.getByTestId('fm-total-prices')).toHaveCount(0);
   await expect(page.locator('#fm-train-total')).toBeDisabled();
-  await expect(page.locator('#fm-duel')).toHaveAttribute('href', /2571.*15|359.*15/);
+  await expect(page.locator('#fm-duel')).toHaveAttribute('href', /2571.*35|359.*35/);
   await expect(page.locator('#fm-production-confirm')).toBeEnabled();
   await expect(page.locator('#fm-production-confirm')).toHaveAttribute('data-production-href', /techs=1380/);
   await page.getByTestId('fm-details-toggle').click();
@@ -436,7 +436,7 @@ test('低兵量坏链分流、省略 n、换搭配/切档、全时代无空节�
   await openHash('/formations?civ=Turks&age=4&route=turks-hussar-handcannon&n=2', { ready: '[data-testid="fm-low-count-price-note"]' });
   await page.getByTestId('fm-details-toggle').click();
   await expect(page.getByTestId('fm-unit-price-breakdown')).toHaveCount(0);
-  await expect(page.getByTestId('fm-gold-delta-high')).toContainText('兵量不足，暂不比较');
+  await expect(page.getByTestId('fm-gold-delta-high')).toContainText('人口不足，暂不比较');
   await page.getByTestId('fm-fix-total').click();
   await expect(totalInput).toHaveValue('3');
   await expect(page.getByTestId('fm-total-food')).toHaveText('125');
@@ -448,7 +448,7 @@ test('低兵量坏链分流、省略 n、换搭配/切档、全时代无空节�
   await openHash('/formations?civ=Chinese&age=4&route=china-chu-ko-nu&n=2', { ready: '[data-testid="fm-low-count-price-note"]' });
   await page.getByTestId('fm-details-toggle').click();
   await expect(page.getByTestId('fm-gold-delta-low')).toContainText('无法精确比较');
-  await expect(page.getByTestId('fm-gold-delta-high')).toContainText('兵量不足，暂不比较');
+  await expect(page.getByTestId('fm-gold-delta-high')).toContainText('人口不足，暂不比较');
   await selectGoldTier(page, 'low');
   await expect(totalInput).toHaveValue('2');
   await expect(page.getByTestId('fm-lift-notice')).toHaveCount(0);

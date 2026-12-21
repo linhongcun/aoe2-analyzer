@@ -357,7 +357,7 @@ describe('Representative civ domain & projection regressions', () => {
     expect(persianRoute.title).toBe('长戟兵＋弩手');
     const pOff = (await projectFormationBundle('Persians', persianRoute, catalog))!;
     const pOn = (await projectFormationBundle('Persians', persianRoute, catalog, { batchQuery: { kind: 'valid', values: { total: 30, hasExplicitTotal: false, costTechIds: [488] } } }))!;
-    expect([pOff.batch.evaluation.totals?.Gold, pOff.view.guidance.weakness]).toEqual([675, persianRoute.costTechGuidance!.states[0]!.weaknessOff]);
+    expect([pOff.batch.evaluation.totals?.Gold, pOff.view.guidance.weakness]).toEqual([1575, persianRoute.costTechGuidance!.states[0]!.weaknessOff]);
     expect([pOn.batch.evaluation.totals?.Gold, pOn.view.guidance.weakness]).toEqual([0, persianRoute.costTechGuidance!.states[0]!.weaknessOn]);
 
     const magyarRoute = requireRoute('Magyars', 'magyars-huszar-trash-zero-gold');

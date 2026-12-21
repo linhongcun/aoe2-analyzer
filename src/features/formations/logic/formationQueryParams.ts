@@ -1,5 +1,5 @@
 import type { CivFormationRoute, FormationBatchEvaluation } from '../../../domain/civFormations';
-import { FORMATION_BATCH_DEFAULT_TOTAL } from '../../../domain/formationBatchAlloc';
+import { FORMATION_AGE_DEFAULT_POP } from '../../../domain/formationBatchAlloc';
 import {
   formatQueueParam,
   type FormationBatchQuery,
@@ -15,13 +15,15 @@ export function fmtVal(value: number): string {
 
 export interface BatchSearchInput {
   readonly total: number;
+  readonly age?: 2 | 3 | 4;
   readonly unlockTechIds?: readonly number[];
   readonly costTechIds?: readonly number[];
 }
 
 export function batchToSearchParams(input: BatchSearchInput, options: { readonly fullShare?: boolean } = {}): Partial<FormationsSearchParams> {
   const full = options.fullShare === true;
-  const includeN = full || input.total !== FORMATION_BATCH_DEFAULT_TOTAL;
+  const defaultTotal = FORMATION_AGE_DEFAULT_POP[input.age ?? 4];
+  const includeN = full || input.total !== defaultTotal;
   return {
     ...(includeN ? { n: input.total } : {}),
     ...(input.unlockTechIds?.length ? { unlock: [...input.unlockTechIds].sort((a, b) => a - b).join('.') } : {}),
@@ -36,6 +38,7 @@ export function evaluationToBatchSearchParams(
   return batchToSearchParams(
     {
       total: evaluation.total,
+      age: evaluation.age,
       unlockTechIds: evaluation.activePaidUnlockIds,
       costTechIds: evaluation.activeCostTechIds,
     },
@@ -63,7 +66,7 @@ export function serializeBatchKey(query: FormationBatchQuery): string {
   const v = query.values;
   const unlocks = v.unlockTechIds?.join('.') ?? '';
   const ctechs = v.costTechIds?.join('.') ?? '';
-  return `v:${v.total}|${unlocks}|${ctechs}`;
+  return `v:${v.total ?? 'default'}|${unlocks}|${ctechs}`;
 }
 
 export function serializeQueueKey(query: FormationQueueQuery): string {

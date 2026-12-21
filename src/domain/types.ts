@@ -243,6 +243,10 @@ export interface Unit {
   regenRate?: number;
   /** issue 1384：固定 DAT Task 156 每批训练产出数（仅 > 1 时导出，如黑檀木步弓手为 2）。 */
   trainCount?: number;
+  /** 固定 .dat resource_storages[type=4] 基础人口空间；仅非 1 时稀疏导出（DE 188329: 1123/1125/2579/2581 为 0.5），缺省语义为 1。 */
+  populationSpace?: number;
+  /** 固定 .dat C=126 且经 (hero_mode & 1) 双向校验的同场训练上限；仅存在时稀疏导出（DE 188329: 1954/1966/1978 为 1）。 */
+  trainLimit?: number;
   atks: [string, number][];
   arms: [string, number][];
   desc: string;

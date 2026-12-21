@@ -12,11 +12,11 @@ import { getProjectileGuidanceScope } from './duelUnmodeledEco';
 import { GARRISON_NUMERIC_EFFECT_TECH_IDS } from './garrisonTechs';
 import { TRADE_FEE_RES, TRIBUTE_TAX_RES } from './marketFeeFacts';
 import { matchesScriptedTechUnit, scriptedTechMechanism } from './scriptedUnmodeled';
+import { POPULATION_SPACE_ATTR, validPopulationEffectsOf } from './unitPopulation';
 import type { Building, Tech, Unit } from './types';
 import { isUnitCostAttribute } from './unitCostAttrs';
 
 export const TECH_COST_OPS = new Set(['set', 'mul', 'add']);
-export const POPULATION_SPACE_ATTR = 110;
 const CONVERSION_RES = new Set([27, 28, 29, 192, 193]);
 const UNIT_COMBAT_NOTICE_ATTRS = new Set([22, 62, 63, 102, 107, 109, 118]);
 const BUILDING_GARRISON_ATTRS = new Set([102, 107]);
@@ -91,11 +91,10 @@ export interface TechConsumptionDeps {
   buildingById?: Readonly<Record<number, Building>>;
 }
 
+export { POPULATION_SPACE_ATTR, validPopulationEffectsOf };
+
 export const validCostEffectsOf = (datEco: readonly DatEco[]): DatEco[] =>
   datEco.filter((e) => isUnitCostAttribute(e.a) && TECH_COST_OPS.has(e.op) && (e.t?.length ?? 0) > 0);
-
-export const validPopulationEffectsOf = (datEco: readonly DatEco[]): DatEco[] =>
-  datEco.filter((e) => e.a === POPULATION_SPACE_ATTR && e.op === 'set' && typeof e.v === 'number' && Number.isFinite(e.v) && e.v < 0 && (e.t?.length ?? 0) > 0);
 
 const DOMAIN_LABEL: Record<TechAdoptedDomain | TechNoticeDomain, readonly [string, boolean]> = {
   market: ['市场', true],

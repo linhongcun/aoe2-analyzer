@@ -1,9 +1,9 @@
-/** 阵容推荐同兵量单次核价、免费/付费解锁区分、费用科技联动与 URL 语义复核（civFormations 动态分包子树内）。 */
+/** 阵容推荐人口预算单次核价、免费/付费解锁区分、费用/人口科技联动与 URL 语义复核（civFormations 动态分包子树内）。 */
 import type { FormationBatchRole, FormationCatalog } from './civFormations';
 import { applicableTrainingTechs, type TrainingCostTech } from './duelTrainingCost';
 import {
-  allocateFormationBatchBaseline, FORMATION_BATCH_DEFAULT_TOTAL, FORMATION_BATCH_MAX_TOTAL,
-  type FormationAllocationResult, type FormationBatchRowConstraint,
+  allocateFormationPop, FORMATION_AGE_DEFAULT_POP, FORMATION_BATCH_MAX_TOTAL,
+  type FormationPopAllocationResult, type FormationPopRowConstraint,
 } from './formationBatchAlloc';
 import type { FormationBatchQuery, FormationBatchQueryValues } from './formationBatchRoute';
 import {
@@ -16,6 +16,8 @@ import { makeSimContext } from './simulator';
 import { unitTrainCount } from './trainBatch';
 import { TRAINING_UNLOCK_GATES, TRAINING_UNLOCK_TECH_ID_SET } from './trainingUnlocks';
 import { evaluateTrainTotal, mergeTrainTotalCostTech } from './trainTotal';
+import type { Cost } from './types';
+import { applicablePopSpaceTechs, resolveEffectiveUnitPopSpace, type PopSpaceTechOption, type UnitPopSpaceContext } from './unitPopulation';
 
 export {
   billRosterFromQuotedLines, type BatchCostTechOption, type BatchFreeUnlockInfo, type BatchUnlockOption,
@@ -27,20 +29,30 @@ export interface FreeGoldTechHint {
   readonly techId: number; readonly techZh: string; readonly selected: boolean;
   readonly affectedUnitIds: readonly number[]; readonly affectedUnitNames: readonly string[]; readonly text: string;
 }
+export interface BatchResearchCostItem {
+  readonly techId: number; readonly zh: string; readonly cost: Cost;
+  /** 该研究费服务于哪一个已选 ctech；科技自身时为同一 id，升级前置时为前置链中的 id。 */
+  readonly forTechId: number;
+}
 export interface SingleLineupQuote {
   readonly unitIds: readonly number[]; readonly total: number; readonly minTotal: number;
   readonly pricingStatus: FormationBatchPricingStatus; readonly rows: readonly BilledBatchRow[] | null;
   readonly totals: FormationCostTotals | null; readonly unweightedSum: number | null; readonly goldSharePct: number | null;
+  readonly totalQty: number; readonly totalPopUsed: number; readonly totalPopUsedMilli: number;
+  readonly unspentPop: number; readonly unspentPopMilli: number;
   readonly totalDeliveredQty: number; readonly totalSurplusQty: number;
   readonly freeUnlocks: readonly BatchFreeUnlockInfo[]; readonly requiredUnlocks: readonly BatchUnlockOption[];
   readonly missingUnlocks: readonly BatchUnlockOption[]; readonly costTechOptions: readonly BatchCostTechOption[];
   readonly activePaidUnlockIds: readonly number[]; readonly activeCostTechIds: readonly number[];
   readonly freeGoldTechHints: readonly FreeGoldTechHint[]; readonly quotedLines: readonly QuotedBatchUnitLine[];
+  readonly researchCostItems: readonly BatchResearchCostItem[]; readonly researchCostTotals: FormationCostTotals | null;
   readonly estimateProblems: readonly string[]; readonly unavailableReason: string | null;
-  readonly allocation: FormationAllocationResult; readonly constraints: readonly FormationBatchRowConstraint[];
+  readonly allocation: FormationPopAllocationResult; readonly constraints: readonly FormationPopRowConstraint[];
 }
 export interface QuoteFormationBatchLineupInput {
-  readonly civ: string; readonly age: 2 | 3 | 4; readonly unitIds: readonly number[]; readonly total: number;
+  readonly civ: string; readonly age: 2 | 3 | 4; readonly unitIds: readonly number[];
+  /** 军队人口预算；调用方必须已按时代默认值解析成数字。 */
+  readonly total: number;
   readonly catalog: FormationCatalog; readonly activePaidUnlockIds?: readonly number[];
   readonly activeCostTechIds?: readonly number[]; readonly minQtyByUnit?: Readonly<Record<number, number>>;
   readonly batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>;
@@ -55,13 +67,19 @@ export interface EvaluateFormationBatchInput {
   readonly minQtyByUnit?: Readonly<Record<number, number>>; readonly batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>;
 }
 
+interface PopTechAggregate {
+  readonly option: PopSpaceTechOption;
+  readonly affectedUnitIds: number[];
+}
 interface BatchTechContext {
   readonly freeSet: ReadonlySet<number>; readonly freeUnlocks: readonly BatchFreeUnlockInfo[];
   readonly reqUnlockMap: ReadonlyMap<number, { zh: string; selectable: boolean; affectedUnitIds: number[] }>;
   readonly costTechMap: ReadonlyMap<number, TrainingCostTech>;
+  readonly popTechMap: ReadonlyMap<number, PopTechAggregate>;
 }
 
 const uniqueSorted = (ids: readonly number[]) => [...new Set(ids)].sort((a, b) => a - b);
+const RES_KEYS = ['Food', 'Wood', 'Gold', 'Stone'] as const;
 
 function buildBatchTechContext(catalog: FormationCatalog, civ: string, age: 2 | 3 | 4, unitIds: readonly number[]): BatchTechContext {
   const freeSet = freeProductionTechs(catalog, { civ, age });
@@ -80,6 +98,7 @@ function buildBatchTechContext(catalog: FormationCatalog, civ: string, age: 2 | 
 
   const simCtx = makeSimContext(catalog.core.techs, catalog.trees);
   const costTechMap = new Map<number, TrainingCostTech>();
+  const popTechMap = new Map<number, PopTechAggregate>();
   for (const uid of unitIds) {
     const unit = catalog.core.unitById[uid];
     if (!unit) continue;
@@ -88,8 +107,16 @@ function buildBatchTechContext(catalog: FormationCatalog, civ: string, age: 2 | 
         costTechMap.set(item.tech.id, mergeTrainTotalCostTech(costTechMap.get(item.tech.id), item));
       }
     }
+    for (const option of applicablePopSpaceTechs({ techs: catalog.core.techs, trees: catalog.trees }, unit, civ, age)) {
+      if (TRAINING_UNLOCK_TECH_ID_SET.has(option.tech.id) || freeSet.has(option.tech.id)) continue;
+      const existing = popTechMap.get(option.tech.id);
+      if (existing) {
+        if (!existing.affectedUnitIds.includes(uid)) existing.affectedUnitIds.push(uid);
+      } else popTechMap.set(option.tech.id, { option, affectedUnitIds: [uid] });
+    }
   }
-  return { freeSet, freeUnlocks, reqUnlockMap, costTechMap };
+  for (const agg of popTechMap.values()) agg.affectedUnitIds.sort((a, b) => a - b);
+  return { freeSet, freeUnlocks, reqUnlockMap, costTechMap, popTechMap };
 }
 
 function detectFreeGoldTechHints(
@@ -98,7 +125,7 @@ function detectFreeGoldTechHints(
 ): FreeGoldTechHint[] {
   const hints: FreeGoldTechHint[] = [], unlockProbeIds = TRAINING_UNLOCK_GATES.map((g) => g.techId);
   for (const opt of costTechOptions) {
-    if (!opt.supported || opt.partial) continue;
+    if (opt.effectKind === 'pop-space' || !opt.supported || opt.partial) continue;
     const affectedUnitIds: number[] = [];
     for (const uid of unitIds) {
       const baseTechs = uniqueSorted([...unlockProbeIds, ...activeCostTechIds.filter((id) => id !== opt.techId)]);
@@ -116,6 +143,47 @@ function detectFreeGoldTechHints(
   return hints;
 }
 
+function nonZeroCost(cost: Cost | null | undefined): cost is Cost {
+  return Boolean(cost && RES_KEYS.some((key) => (cost[key] ?? 0) > 0));
+}
+
+/** 已选 ctech 的可选研究费；沿 pre 升级前置闭包展开，并按 techId 全局去重，绝不并入训练费。 */
+function collectResearchCostItems(costTechOptions: readonly BatchCostTechOption[], catalog: FormationCatalog): readonly BatchResearchCostItem[] {
+  const items: BatchResearchCostItem[] = [];
+  const emitted = new Set<number>();
+  for (const opt of costTechOptions.filter((o) => o.selected).sort((a, b) => a.techId - b.techId)) {
+    const chain: number[] = [];
+    const seenInChain = new Set<number>();
+    let cur = catalog.core.techById[opt.techId];
+    while (cur && !seenInChain.has(cur.id)) {
+      seenInChain.add(cur.id);
+      chain.unshift(cur.id);
+      cur = cur.pre != null ? catalog.core.techById[cur.pre] : undefined;
+    }
+    for (const techId of chain) {
+      if (emitted.has(techId)) continue;
+      emitted.add(techId);
+      const tech = catalog.core.techById[techId];
+      if (tech && nonZeroCost(tech.cost)) items.push({ techId, zh: tech.zh, cost: tech.cost, forTechId: opt.techId });
+    }
+  }
+  return items;
+}
+
+function sumResearchCosts(items: readonly BatchResearchCostItem[]): FormationCostTotals | null {
+  if (!items.length) return null;
+  const total: FormationCostTotals = { Food: 0, Wood: 0, Gold: 0, Stone: 0 };
+  for (const item of items) {
+    for (const key of RES_KEYS) total[key] += item.cost[key] ?? 0;
+  }
+  for (const key of RES_KEYS) total[key] = Math.round(total[key] * 1000) / 1000;
+  return total;
+}
+
+function popSpaceContext(catalog: FormationCatalog, age: 2 | 3 | 4): UnitPopSpaceContext {
+  return { ...catalog.core, trees: catalog.trees, age };
+}
+
 /** 单一阵容唯一纯报价原语；allocation 失败时 rows/totals 严格为 null，绝不退化为伪 0 金。 */
 export function quoteFormationBatchLineup({
   civ, age, unitIds, total, catalog, activePaidUnlockIds = [], activeCostTechIds = [], minQtyByUnit, batchRoleOverrides,
@@ -131,12 +199,22 @@ export function quoteFormationBatchLineup({
       techId, zh: info.zh, selectable: info.selectable, selected: paidUnlockIds.includes(techId),
       affectedUnitIds: info.affectedUnitIds, affectedUnitNames: info.affectedUnitIds.map((uid) => unitNameById[uid] ?? `单位 ${uid}`),
     }));
-  const costTechOptions: BatchCostTechOption[] = [...context.costTechMap.keys()]
-    .sort((a, b) => a - b)
-    .map((techId) => {
-      const item = context.costTechMap.get(techId)!;
-      return { techId, zh: item.tech.zh, supported: item.supported, partial: Boolean(item.partial), selected: costTechIds.includes(techId) };
-    });
+  const allEffectTechIds = uniqueSorted([...context.costTechMap.keys(), ...context.popTechMap.keys()]);
+  const costTechOptions: BatchCostTechOption[] = allEffectTechIds.map((techId) => {
+    const costItem = context.costTechMap.get(techId);
+    const popItem = context.popTechMap.get(techId);
+    const tech = costItem?.tech ?? popItem?.option.tech ?? catalog.core.techById[techId];
+    return {
+      techId,
+      zh: tech?.zh ?? `科技 ${techId}`,
+      supported: costItem?.supported ?? true,
+      partial: Boolean(costItem?.partial),
+      selected: costTechIds.includes(techId),
+      effectKind: costItem && popItem ? 'both' : popItem ? 'pop-space' : 'cost',
+      ...(popItem ? { affectedUnitIds: popItem.affectedUnitIds, effectivePopSpace: popItem.option.effectivePopSpace } : {}),
+      ...(tech && nonZeroCost(tech.cost) ? { researchCost: tech.cost } : {}),
+    };
+  });
 
   const trainEval = evaluateTrainTotal(catalog, { civ, age, ageRaw: null, techs: [...paidUnlockIds, ...costTechIds], rows: unitIds.map((unit) => ({ unit, qty: '1' })) });
   const quotedLines: QuotedBatchUnitLine[] = unitIds.map((uid, i) => {
@@ -162,28 +240,44 @@ export function quoteFormationBatchLineup({
       for (const prob of line.pricingProblems) if (!estimateProblems.includes(prob)) estimateProblems.push(prob);
     }
     if (!estimateProblems.length) {
-      for (const opt of costTechOptions) if (opt.selected && (!opt.supported || opt.partial)) estimateProblems.push(`${opt.zh}含未解码费用效果，整队结果仅为估算。`);
+      for (const opt of costTechOptions) if (opt.selected && opt.effectKind !== 'pop-space' && (!opt.supported || opt.partial)) estimateProblems.push(`${opt.zh}含未解码费用效果，整队结果仅为估算。`);
     }
   }
 
-  const constraints: FormationBatchRowConstraint[] = unitIds.map((uid) => {
+  const popCtx = popSpaceContext(catalog, age);
+  const constraints: FormationPopRowConstraint[] = unitIds.map((uid) => {
+    const unit = catalog.core.unitById[uid];
     const role = batchRoleOverrides?.[String(uid)];
-    return { unitId: uid, minQty: minQtyByUnit?.[uid] ?? 1, unitZh: unitNameById[uid], ...(role !== undefined ? { role } : {}) };
+    return {
+      unitId: uid,
+      minQty: minQtyByUnit?.[uid] ?? 1,
+      popPerUnit: resolveEffectiveUnitPopSpace(uid, civ, costTechIds, popCtx),
+      trainCount: unitTrainCount(unit),
+      ...(unit?.trainLimit !== undefined ? { trainLimit: unit.trainLimit } : {}),
+      unitZh: unitNameById[uid],
+      ...(role !== undefined ? { role } : {}),
+    };
   });
-  const allocation = allocateFormationBatchBaseline(constraints, total, unitNameById, batchRoleOverrides);
-  const billed = allocation.ok ? billRosterFromQuotedLines(quotedLines, allocation.qtys, constraints, total) : null;
+  const allocation = allocateFormationPop(age, total, constraints, { unitNameById, roleOverrides: batchRoleOverrides, requireIntegerBudget: true });
+  const billed = allocation.ok ? billRosterFromQuotedLines(quotedLines, allocation.rows, allocation.totalPopUsedMilli) : null;
+  const researchCostItems = collectResearchCostItems(costTechOptions, catalog);
   return {
-    unitIds, total, minTotal: allocation.minTotal, pricingStatus, rows: billed?.rows ?? null, totals: billed?.total ?? null,
+    unitIds, total, minTotal: allocation.minPop, pricingStatus, rows: billed?.rows ?? null, totals: billed?.total ?? null,
     unweightedSum: billed?.unweightedSum ?? null, goldSharePct: billed?.goldSharePct ?? null,
+    totalQty: allocation.ok ? allocation.rows.reduce((sum, row) => sum + row.qty, 0) : 0,
+    totalPopUsed: billed?.totalPopUsed ?? 0, totalPopUsedMilli: billed?.totalPopUsedMilli ?? 0,
+    unspentPop: allocation.ok ? allocation.unspentPop : 0, unspentPopMilli: allocation.ok ? allocation.unspentPopMilli : 0,
     totalDeliveredQty: billed?.totalDeliveredQty ?? 0, totalSurplusQty: billed?.totalSurplusQty ?? 0,
     freeUnlocks: context.freeUnlocks, requiredUnlocks, missingUnlocks, costTechOptions,
     activePaidUnlockIds: paidUnlockIds, activeCostTechIds: costTechIds,
     freeGoldTechHints: detectFreeGoldTechHints(catalog, civ, age, unitIds, unitNameById, costTechOptions, costTechIds),
-    quotedLines, estimateProblems, unavailableReason, allocation, constraints,
+    quotedLines, researchCostItems, researchCostTotals: sumResearchCosts(researchCostItems),
+    estimateProblems, unavailableReason, allocation, constraints,
   };
 }
 
-const DEFAULT_BATCH_VALUES: FormationBatchQueryValues = { total: FORMATION_BATCH_DEFAULT_TOTAL, hasExplicitTotal: false };
+const DEFAULT_BATCH_VALUES: FormationBatchQueryValues = { hasExplicitTotal: false };
+export const resolveFormationAgePopBudget = (age: 2 | 3 | 4, total: number | undefined): number => total ?? FORMATION_AGE_DEFAULT_POP[age];
 
 /** URL 感知的一层薄封装：先校验链接内科技合法性，再调用唯一单真源报价。 */
 export function evaluateFormationBatch({
@@ -205,13 +299,14 @@ export function evaluateFormationBatch({
   }
   if (!linkError && values.costTechIds?.length) {
     for (const tid of values.costTechIds) {
-      if (!context.costTechMap.has(tid)) { linkError = '链接里的费用科技与当前组合不符。'; break; }
+      if (!context.costTechMap.has(tid) && !context.popTechMap.has(tid)) { linkError = '链接里的训练科技与当前组合不符。'; break; }
       activeCostTechIds.push(tid);
     }
   }
 
   const quote = quoteFormationBatchLineup({
-    civ, age, unitIds: effectiveOurUnits, total: values.total, catalog,
+    civ, age, unitIds: effectiveOurUnits,
+    total: resolveFormationAgePopBudget(age, linkError ? undefined : values.total), catalog,
     activePaidUnlockIds: linkError ? [] : activePaidUnlockIds, activeCostTechIds: linkError ? [] : activeCostTechIds,
     minQtyByUnit, batchRoleOverrides,
   });
@@ -219,7 +314,7 @@ export function evaluateFormationBatch({
   let inPlaceError: FormationBatchInPlaceError | null = null;
   if (!linkError && !quote.allocation.ok) {
     if (quote.allocation.code === 'below-min') {
-      inPlaceError = { kind: 'total-out-of-range', message: quote.allocation.message, minTotal: quote.allocation.minTotal, suggestedTotal: quote.allocation.suggestedTotal };
+      inPlaceError = { kind: 'total-out-of-range', message: quote.allocation.message, minTotal: quote.allocation.minPop, suggestedTotal: quote.allocation.suggestedPop ?? quote.allocation.minPop };
     } else linkError = quote.allocation.message;
   }
   if (!linkError) {

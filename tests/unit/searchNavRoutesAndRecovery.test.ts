@@ -29,7 +29,7 @@ import { ECO } from '../../src/data/eco';
 import { loadTrees } from '../../src/data';
 import { findTimelineSeriesSampleAt, type EcoData } from '../../src/domain/buildSim';
 import { planCustomBuild } from '../../src/domain/customBuildPlanner';
-import { allocateFormationBatchBaseline } from '../../src/domain/formationBatchAlloc';
+import { allocateFormationPop } from '../../src/domain/formationBatchAlloc';
 import { calculateProduction } from '../../src/domain/production';
 import { runSim2d, SIM2D_DEFAULT_SEED } from '../../src/domain/sim2d/index';
 import { DEFAULT_CUSTOM_BUILD_DRAFT } from '../../src/features/builds/custom/customBuildCodec';
@@ -340,14 +340,15 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
     expect([route.id, route.age, route.goldTier]).toEqual([f.routeId, f.age, f.goldTier]);
     const unitIds = [...route.units.core, ...(route.units.choices?.[0] ?? [])];
     expect(unitIds).toEqual(f.units.map((u) => u.icon.entityId));
-    const alloc = allocateFormationBatchBaseline(
-      unitIds.map((unitId) => ({ unitId, minQty: 1 })),
+    const alloc = allocateFormationPop(
+      f.age as 2 | 3 | 4,
       f.totalCount,
-      Object.fromEntries(CORE.units.map((u) => [u.id, u.zh])),
+      unitIds.map((unitId) => ({ unitId, minQty: 1 })),
+      { unitNameById: Object.fromEntries(CORE.units.map((u) => [u.id, u.zh])) },
     );
     expect(alloc.ok).toBe(true);
     if (!alloc.ok) throw new Error('formation alloc failed');
-    expect(alloc.qtys).toEqual(f.units.map((u) => u.count));
+    expect(alloc.rows.map((r) => r.qty)).toEqual(f.units.map((u) => u.count));
     expect(unitIds.map((id) => CORE.unitById[id]!.zh)).toEqual(f.units.map((u) => u.name));
 
     // 4. Production: Franks castle age, 1 TC Villager + 1 Range Crossbowman, walk=3, farm=1
