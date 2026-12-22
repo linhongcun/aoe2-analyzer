@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { civs, civByEn } from '../../data';
+import { civs } from '../../data';
 import { unitTierOf } from '../../domain/family';
 import type { ProductionContext } from '../../domain/production';
 import { cleanBuildingName } from '../../domain/unitOrder';
-import { CostView } from '../../shared/ui/art';
 import { CalcDock } from '../../shared/ui/CalcDock';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
@@ -16,15 +15,13 @@ import { commitUrl } from '../../shared/utils/dataInfo';
 import { encodeTrainCompare, TRAIN_COMPARE_UNITS, type TrainCompareConfig } from './trainCompareCodec';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 import { availableTrainingCivs, compareTraining } from './trainCompareModel';
-import { AppliedText, CompareNumberText } from './ProductionResources';
+import { TrainCompareResults } from './TrainCompareResults';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
 import { readProductionDrafts, saveTrainCompareDraft } from './productionDrafts';
 import { buildProductionTargets } from './productionTargets';
 
 const DEBOUNCE_MS = 250;
 const DEFAULT_TARGET_N = 10;
-
-const num = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 
 function parseValidTargetCount(raw: string): number | null {
   if (!/^[1-9]\d*$/.test(raw)) return null;
@@ -47,6 +44,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
   const [draft, setDraft] = useState(String(config.n));
   const [observedSearch, setObservedSearch] = useState(location.search);
   const [composing, setComposing] = useState(false);
+  const [resetToken, setResetToken] = useState(0);
   const composingRef = useRef(false);
   const timerRef = useRef<number | null>(null);
   if (observedSearch !== location.search) {
@@ -147,6 +145,7 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
                   composingRef.current = false;
                   setComposing(false);
                   setDraft(String(DEFAULT_TARGET_N));
+                  setResetToken((prev) => prev + 1);
                   reset();
                   navigate(TRAIN_COMPARE_ENTRY);
                 },
@@ -267,80 +266,15 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
               目标数量无效，未更新对照。请填写 <span className="num nw">1–1000</span> 的整数；修正后将自动更新，修正前不能复制对照链接。
             </p>
           )}
-          {!invalidDraft &&
-            (result.errors.length ? (
-              <p role="alert">
-                <CompareNumberText text={result.errors.join(' ')} />
-              </p>
-            ) : !result.civs.length ? (
-              <p className="note" data-testid="train-compare-empty">
-                选择文明后对照。
-              </p>
-            ) : (
-              <>
-                {result.rows.length > 0 && (
-                  <table className="train-compare-table">
-                    <caption>
-                      城堡时代 · <span className="num nw">1 座马厩</span> · 目标 <span className="num nw">{config.n} 个</span>
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">文明</th>
-                        <th scope="col">单个间隔</th>
-                        <th scope="col">单个费用</th>
-                        <th scope="col">
-                          <span className="num nw">{config.n} 个</span>总耗时
-                        </th>
-                      </tr>
-                    </thead>
-                    {result.rows.map((row) => {
-                      const civZh = civByEn(row.civ)?.zh ?? row.civ;
-                      return (
-                        <tbody key={row.civ} data-testid="train-compare-row" data-civ={row.civ}>
-                          <tr>
-                            <th scope="row">{civZh}</th>
-                            <td><span className="num nw">{num(row.line.seconds)} 秒</span></td>
-                            <td><span className="train-compare-cost ds-wrap"><CostView c={row.line.cost} /></span></td>
-                            <td><span className="num nw">{num(row.total)} 秒</span></td>
-                          </tr>
-                          <tr>
-                            <td colSpan={4} className="train-compare-details-cell">
-                              <details>
-                                <summary>来源与限制：{civZh}</summary>
-                                <p>
-                                  已计入训练/费用：
-                                  {row.line.applied.length > 0 ? <AppliedText items={row.line.applied} /> : '固定单位基础训练时间与费用，无额外已计入项。'}
-                                </p>
-                                <p>城堡时代，所选形态已解锁；<span className="num nw">1 座马厩</span>，本时代可用生产相关科技已研究。</p>
-                                {row.warnings.length > 0 && (
-                                  <ul>{row.warnings.map((w) => <li key={w}><CompareNumberText text={w} /></li>)}</ul>
-                                )}
-                              </details>
-                            </td>
-                          </tr>
-                        </tbody>
-                      );
-                    })}
-                  </table>
-                )}
-                {result.unavailable.length > 0 && (
-                  <section className="train-compare-unavailable-list" aria-label="不可用请求">
-                    <h3>所选形态不可用</h3>
-                    {result.unavailable.map((entry) => (
-                      <div key={entry.civ} data-testid="train-compare-unavailable" data-civ={entry.civ}>
-                        <b>{civByEn(entry.civ)?.zh ?? entry.civ}</b>
-                        <p>{entry.reason}</p>
-                        {entry.warnings?.map((warning) => (
-                          <p key={warning}>
-                            <CompareNumberText text={warning} />
-                          </p>
-                        ))}
-                      </div>
-                    ))}
-                  </section>
-                )}
-              </>
-            ))}
+          {!invalidDraft && (
+            <TrainCompareResults
+              context={context}
+              config={config}
+              result={result}
+              availableCount={available.length}
+              resetToken={resetToken}
+            />
+          )}
         </section>
       </div>
       <p className="note train-compare-boundary">

@@ -3,56 +3,30 @@
  * Army Cost ledger & continuous-supply roundtrip (Issue 1195 / 1402 / 2317), and cross-mode navigation.
  */
 import AxeBuilder from '@axe-core/playwright';
-import {
-  applyTheme,
-  expect,
-  expectAxeClean,
-  expectHashParam,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  expectResponsiveClean,
-  expectUnitOptionValue,
-  nextFrames,
-  openRoute,
-  pickUnitOption,
-  test,
-  type Page,
-} from './helpers/journey';
-import {
-  armyCostHash,
-  expectProdHeadDescSingleLine,
-  expectQtyStepperGeometry,
-  PROD_AXE_TAGS,
-  verifyProdModeNavInteractions,
-} from './helpers/production';
+import { applyTheme, expect, expectAxeClean, expectHashParam, expectNoHorizontalOverflow, expectNoWrappedNums, expectResponsiveClean, expectUnitOptionValue, nextFrames, openRoute, pickUnitOption, test, type Page } from './helpers/journey';
+import { armyCostHash, expectProdHeadDescSingleLine, expectQtyStepperGeometry, PROD_AXE_TAGS, verifyProdModeNavInteractions } from './helpers/production';
+
+const trainCompareDefault = '/production?mode=train-compare&v=1&unit=38&age=3&n=10';
+const trainCompareHead = '.train-compare-table thead > tr > th';
 
 test('train-total CRUD, stepper geometry, partial subtotal, bad link & share roundtrip', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await openRoute(page, '/production?mode=train-total', '[data-testid="train-total-empty"]', {
-    viewport: { width: 1280, height: 844 },
-  });
+  await openRoute(page, '/production?mode=train-total', '[data-testid="train-total-empty"]', { viewport: { width: 1280, height: 844 } });
   await expect(page.getByRole('heading', { level: 1, name: '训练总价' })).toBeVisible();
   await expect(page.locator('#train-total-age')).toHaveAttribute('data-value', '4');
-
   await page.getByRole('button', { name: '添加兵种', exact: true }).click();
   await expect(page.getByTestId('train-total-row')).toHaveCount(1);
   const qtyInput = page.getByLabel('兵种 1 训练数量');
   const qtyId = await qtyInput.getAttribute('id');
   if (qtyId) await expectQtyStepperGeometry(page, `#${qtyId}`, 'train-total-qty@1280');
-
   const food = page.getByTestId('train-total-resource-Food');
   const once = (await food.innerText()).replace(/\s/g, '');
   await qtyInput.fill('2');
   await expect.poll(async () => (await food.innerText()).replace(/\s/g, '')).not.toBe(once);
-
   await page.getByRole('button', { name: '复制方案链接', exact: true }).click();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(decodeURIComponent(copied)).toContain(':2');
-
-  // Partial subtotal on mixed invalid rows & bad-link recovery
+  expect(decodeURIComponent(await page.evaluate(() => navigator.clipboard.readText()))).toContain(':2');
   await openRoute(page, '/production?mode=train-total&civ=Franks&age=4&units=83:2,83:abc', '[data-testid="train-total-result"]');
   await expect(page.getByTestId('train-total-result')).toContainText('已计入 1 / 2 行');
-
   await openRoute(page, '/production?mode=train-total&mode=train-total', '[data-testid="train-total-error"]');
   await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
   await page.getByRole('link', { name: '回到训练总价入口', exact: true }).click();
@@ -60,63 +34,69 @@ test('train-total CRUD, stepper geometry, partial subtotal, bad link & share rou
 });
 
 test('cross-civ train-compare deep-link, unit switch unavailable markers & unknown mode guard', async ({ page }) => {
-  await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns', '[data-testid="train-compare-row"]', {
-    viewport: { width: 1280, height: 900 },
-  });
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Franks,Huns', '[data-testid="train-compare-row"]', { viewport: { width: 1280, height: 900 } });
   await expect(page.getByRole('heading', { level: 1, name: '跨文明训练对照', exact: true })).toBeVisible();
   await expectUnitOptionValue(page.locator('#train-compare-unit'), '38');
   await expect(page.getByTestId('train-compare-row')).toHaveCount(2);
 
-  await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=10', '[data-testid="train-compare-row"]');
+  await openRoute(page, trainCompareDefault, '[data-testid="train-compare-row"]');
   await pickUnitOption(page, '#train-compare-unit', '283');
   await expect(page.locator('[data-testid="train-compare-row"][data-civ="Burgundians"]')).toBeVisible();
+  await expect(page.getByTestId('train-compare-unavailable')).toHaveCount(40);
+  const unavail = page.locator('.train-compare-unavailable-list');
+  const commonReason = '该文明在城堡时代无法在马厩生产所选形态。';
+  await expect(unavail.getByText(commonReason)).toHaveCount(1);
+  await expect(unavail.getByRole('button', { name: '展开' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('[data-testid="train-compare-unavailable"][data-civ="Franks"]')).toBeHidden();
+  await unavail.getByRole('button', { name: '展开' }).click();
+  await expect(unavail.getByRole('button', { name: '收起' })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('[data-testid="train-compare-unavailable"][data-civ="Franks"]')).toBeVisible();
 
-  await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=', 'main');
-  await expect(page.locator('main')).toContainText('选择文明后对照');
-  await expect(page.getByTestId('train-compare-row')).toHaveCount(0);
+  await pickUnitOption(page, '#train-compare-unit', '569');
+  await expect(page.locator('.train-compare-table')).toHaveCount(0);
+  await expect(page.locator('.train-compare-summary')).toContainText('所选 41 个文明均不可用');
+  await expect(page.getByTestId('train-compare-unavailable')).toHaveCount(41);
+  await expect(unavail.getByRole('button', { name: '收起' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(unavail.getByText(commonReason)).toHaveCount(1);
 
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=283&age=3&n=10&civs=Burgundians,Aztecs,Franks,Britons,Chinese,Japanese,Huns', '[data-testid="train-compare-row"]');
+  await expect(unavail.getByRole('button', { name: '收起' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('[data-testid="train-compare-unavailable"][data-civ="Franks"]')).toBeVisible();
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=283&age=3&n=10&civs=Burgundians,Aztecs,Franks,Britons,Chinese,Japanese,Huns,Poles', '[data-testid="train-compare-row"]');
+  await expect(unavail.getByRole('button', { name: '展开' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('[data-testid="train-compare-unavailable"][data-civ="Franks"]')).toBeHidden();
+
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=283&age=3&n=10', '[data-testid="train-compare-row"]');
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(1);
+  await expect(page.locator('.train-compare-summary')).toContainText('仅勃艮第可用');
+  await expect(unavail).toHaveCount(0);
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=569&age=3&n=10', '[data-testid="train-compare-empty"]');
+  await expect(page.getByTestId('train-compare-empty')).toContainText('选择文明后对照');
+  await expect(page.getByTestId('train-compare-empty')).toContainText('城堡时代暂无文明可在马厩训练游侠。请更换对照单位。');
+
+  await openRoute(page, trainCompareDefault, '[data-testid="train-compare-row"]');
+  await page.locator('.train-compare-selection summary').click();
+  await page.getByRole('checkbox', { name: /波兰/ }).uncheck();
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(3);
+  await page.getByRole('button', { name: '选择当前可用文明', exact: true }).click();
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(4);
+
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=', '[data-testid="train-compare-empty"]');
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(0);
   await openRoute(page, '/production?mode=unknown&v=1&unit=38&age=3&n=10&civs=Franks', '[role="alert"]');
   await expect(page.getByTestId('production-total')).toHaveCount(0);
 });
 
 test('army-cost decimal discounts, Goths supply projection & 4-mode navigation hygiene', async ({ page }) => {
-  // Decimal discount note & Italian Ballistics ledger at 360px
-  await openRoute(page, armyCostHash({ civ: 'Bulgarians', rows: [{ unit: 1227, qty: '10' }], targets: ['t:75'] }), '[data-t="army-decimal-note"]', {
-    viewport: { width: 1280, height: 900 },
-  });
+  await openRoute(page, armyCostHash({ civ: 'Bulgarians', rows: [{ unit: 1227, qty: '10' }], targets: ['t:75'] }), '[data-t="army-decimal-note"]', { viewport: { width: 1280, height: 900 } });
   await expect(page.locator('[data-t="army-decimal-note"]')).toContainText('有 1 项研究的折后价含小数');
-
-  await openRoute(
-    page,
-    armyCostHash({
-      civ: 'Italians',
-      rows: [
-        { unit: 868, qty: '10' },
-        { unit: 691, qty: '3' },
-      ],
-      targets: ['t:93'],
-    }),
-    '.army-primary',
-    { viewport: { width: 360, height: 800 } },
-  );
+  await openRoute(page, armyCostHash({ civ: 'Italians', rows: [{ unit: 868, qty: '10' }, { unit: 691, qty: '3' }], targets: ['t:93'] }), '.army-primary', { viewport: { width: 360, height: 800 } });
   await expect(page.locator('.army-primary')).toContainText('1,548.75');
   await expectNoHorizontalOverflow(page);
-
-  // Goths army-cost -> continuous supply handoff & back-to-ledger link
-  const gothsLedger = armyCostHash({
-    civ: 'Goths',
-    rows: [
-      { unit: 761, qty: '1' },
-      { unit: 359, qty: '1' },
-      { unit: 36, qty: '1' },
-    ],
-  });
+  const gothsLedger = armyCostHash({ civ: 'Goths', rows: [{ unit: 761, qty: '1' }, { unit: 359, qty: '1' }, { unit: 36, qty: '1' }] });
   await openRoute(page, gothsLedger, '[data-testid="army-cost-page"]', { viewport: { width: 1280, height: 900 } });
   await page.getByRole('link', { name: '用这些兵种规划持续生产' }).click();
   await expect(page.getByTestId('army-supply-page')).toBeVisible();
-
-  // Switch across all 4 production modes cleanly
   await openRoute(page, '/production?mode=army-cost', '[data-testid="army-cost-page"]');
   await expectResponsiveClean(page, { scope: 'main .pane', widths: [360, 390, 1280], themes: ['light', 'dark'], label: 'army-cost' });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -127,15 +107,10 @@ test('army-cost lazy trees chunk failure preserves inputs and recovers on retry'
   let attempts = 0;
   await page.route(/\/assets\/trees-[^/]+\.js$/, async (route) => {
     attempts += 1;
-    if (attempts === 1) {
-      await route.fulfill({ status: 200, contentType: 'text/javascript', body: 'throw new Error("simulated trees chunk failure")' });
-    } else {
-      await route.continue();
-    }
+    if (attempts === 1) await route.fulfill({ status: 200, contentType: 'text/javascript', body: 'throw new Error("simulated trees chunk failure")' });
+    else await route.continue();
   });
-  await openRoute(page, armyCostHash({ civ: 'Franks', rows: [{ unit: 569, qty: '10' }] }), '[data-testid="army-cost-page"]', {
-    viewport: { width: 390, height: 844 },
-  });
+  await openRoute(page, armyCostHash({ civ: 'Franks', rows: [{ unit: 569, qty: '10' }] }), '[data-testid="army-cost-page"]', { viewport: { width: 390, height: 844 } });
   await expect(page.getByRole('heading', { level: 2, name: '研究与训练资料加载失败', exact: true })).toBeVisible();
   await expect(page.locator('#army-civ')).toHaveAttribute('data-value', 'Franks');
   await expect(page.locator('#army-qty-0')).toHaveValue('10');
@@ -145,24 +120,30 @@ test('army-cost lazy trees chunk failure preserves inputs and recovers on retry'
   expect(attempts).toBeGreaterThanOrEqual(2);
 });
 
-const trainCompareDefault = '/production?mode=train-compare&v=1&unit=38&age=3&n=10';
-const trainCompareHead = '.train-compare-table thead > tr > th';
-
 async function scrollToY(page: Page, y: number): Promise<void> {
   await page.evaluate((target) => window.scrollTo(0, target), y);
   await nextFrames(page, 2);
 }
 
+async function expandBaseGroup(page: Page): Promise<void> {
+  const baseBtn = page.locator('[data-testid="train-compare-base"] button');
+  if ((await baseBtn.getAttribute('aria-expanded')) !== 'true') await baseBtn.click();
+  await expect(baseBtn).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(41);
+  await expect(page.getByTestId('train-compare-base')).toContainText('收起 37 国');
+}
+
 async function trainTableGeometry(page: Page) {
   return page.evaluate(() => {
     const tableRect = document.querySelector('.train-compare-table')?.getBoundingClientRect();
+    const res = document.querySelector('.train-compare-results');
+    const rcs = res ? getComputedStyle(res) : null;
+    const containerWidth = res ? res.clientWidth - parseFloat(rcs?.paddingLeft ?? '0') - parseFloat(rcs?.paddingRight ?? '0') : 0;
     return {
-      tableWidth: tableRect?.width ?? 0,
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
+      tableWidth: tableRect?.width ?? 0, containerWidth,
+      scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
       heads: [...document.querySelectorAll<HTMLElement>('.train-compare-table thead > tr > th')].map((th) => {
-        const rect = th.getBoundingClientRect();
-        const cs = getComputedStyle(th);
+        const rect = th.getBoundingClientRect(), cs = getComputedStyle(th);
         return { top: rect.top, bottom: rect.bottom, width: rect.width, position: cs.position, zIndex: cs.zIndex, background: cs.backgroundColor, whiteSpace: cs.whiteSpace, boxShadow: cs.boxShadow };
       }),
     };
@@ -176,10 +157,9 @@ async function trainCellProblems(page: Page): Promise<string[]> {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (!node.textContent?.trim()) continue;
-        const range = document.createRange();
-        range.selectNodeContents(node);
+        const range = document.createRange(); range.selectNodeContents(node);
         for (const rect of range.getClientRects()) {
-          if (rect.width > 0 && rect.height > 0 && !bands.some((band) => rect.top < band.bottom - 2 && rect.bottom > band.top + 2)) bands.push({ top: rect.top, bottom: rect.bottom });
+          if (rect.width > 0 && rect.height > 0 && !bands.some((b) => rect.top < b.bottom - 2 && rect.bottom > b.top + 2)) bands.push({ top: rect.top, bottom: rect.bottom });
         }
         range.detach();
       }
@@ -189,10 +169,14 @@ async function trainCellProblems(page: Page): Promise<string[]> {
     for (const th of document.querySelectorAll<HTMLElement>('.train-compare-table thead > tr > th')) {
       if (lineCount(th) !== 1) problems.push(`表头折行：${th.textContent?.trim()}`);
     }
-    for (const cell of document.querySelectorAll<HTMLTableCellElement>('.train-compare-table tbody[data-testid="train-compare-row"] > tr:first-child > :is(th,td)')) {
-      const cs = getComputedStyle(cell);
-      const contentWidth = cell.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      if (cell.cellIndex === 0 && lineCount(cell) !== 1) problems.push(`文明名折行：${cell.textContent?.trim()}`);
+    for (const cell of document.querySelectorAll<HTMLTableCellElement>('.train-compare-table tr.train-compare-data-row > :is(th,td), .train-compare-table tr.train-compare-base-row > :is(th,td)')) {
+      const cs = getComputedStyle(cell), contentWidth = cell.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (cell.cellIndex === 0) {
+        for (const sel of ['.train-compare-civ-name', '.train-compare-civ-sub']) {
+          const el = cell.querySelector(sel);
+          if (el && lineCount(el) !== 1) problems.push(`首格折行：${el.textContent?.trim()}`);
+        }
+      }
       for (const part of cell.querySelectorAll<HTMLElement>('.num, .nw, .res')) {
         const text = part.textContent?.trim() || part.getAttribute('alt') || part.tagName;
         if (lineCount(part) !== 1) problems.push(`数值或费用折行：${text}`);
@@ -205,7 +189,7 @@ async function trainCellProblems(page: Page): Promise<string[]> {
 
 async function expectTrainHeadStuck(page: Page, width: number, label: string): Promise<void> {
   const geometry = await trainTableGeometry(page);
-  const ratios = width > 720 ? [25, 22, 25, 28] : [25, 20, 23, 32];
+  const ratios = geometry.containerWidth > 620 ? [25, 22, 25, 28] : [25, 19, 26, 30];
   const navH = width > 900 ? 64 : 60;
   expect(geometry.heads, `${label} four native headers`).toHaveLength(4);
   geometry.heads.forEach((head, index) => {
@@ -260,14 +244,19 @@ async function expectOverlayCoversTrainHead(page: Page, selector: string, label:
 
 async function exerciseTrainSummaryKeyboard(page: Page, civ: string, width: number, label: string): Promise<void> {
   const row = page.locator(`[data-testid="train-compare-row"][data-civ="${civ}"]`);
-  const summary = row.locator('summary');
-  const original = (await summary.innerText()).trim();
-  await summary.evaluate((el) => el.focus({ preventScroll: true }));
-  await expect(summary).toBeFocused();
+  const trigger = row.locator('button.train-compare-civ-btn');
+  await expect(trigger).toHaveAccessibleName(/来源与限制/);
+  const detailId = (await trigger.getAttribute('aria-controls'))!;
+  const detailRow = page.locator(`[id="${detailId}"]`);
+  const original = (await trigger.innerText()).trim();
+  await trigger.evaluate((el) => el.focus({ preventScroll: true }));
+  await expect(trigger).toBeFocused();
   await page.keyboard.press('Enter');
-  expect(await row.locator('details').evaluate((el) => el.open), `${label} Enter opens`).toBe(true);
+  await expect(trigger, `${label} Enter opens`).toHaveAttribute('aria-expanded', 'true');
+  await expect(detailRow, `${label} detail visible`).toBeVisible();
   await page.keyboard.press('Space');
-  expect(await row.locator('details').evaluate((el) => el.open), `${label} Space closes`).toBe(false);
+  await expect(trigger, `${label} Space closes`).toHaveAttribute('aria-expanded', 'false');
+  await expect(detailRow, `${label} detail hidden`).toBeHidden();
   await page.keyboard.press('Tab');
   const state = await page.evaluate(() => {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -283,14 +272,14 @@ async function exerciseTrainSummaryKeyboard(page: Page, civ: string, width: numb
     };
   });
   expect(state.text, `${label} Tab moves forward`).not.toBe(original);
-  expect(state.text, `${label} Tab stays in summaries`).toContain('来源与限制：');
+  expect(state.text, `${label} Tab stays in detail buttons`).toContain('来源与限制');
   expect(state.top, `${label} focus below sticky header`).toBeGreaterThanOrEqual(state.headBottom - 0.5);
   expect([state.outlineWidth, state.outlineStyle, state.boxShadow !== 'none'], `${label} focus ring`).toEqual(['2px', 'solid', true]);
   expect(Math.abs(state.scrollTopMargin - (width > 900 ? 112 : 108)), `${label} top scroll margin`).toBeLessThanOrEqual(0.5);
   expect(Math.abs(state.scrollBottomMargin - (width > 720 ? 12 : 84)), `${label} bottom scroll margin`).toBeLessThanOrEqual(0.5);
   if (width <= 720) expect(state.bottom, `${label} focus above bottom dock`).toBeLessThanOrEqual(state.dockTop + 0.5);
   await page.keyboard.press('Shift+Tab');
-  await expect(summary, `${label} Shift+Tab returns`).toBeFocused();
+  await expect(trigger, `${label} Shift+Tab returns`).toBeFocused();
 }
 
 async function expectFullAxeOnlyShellBaseline(page: Page, label: string): Promise<void> {
@@ -299,41 +288,120 @@ async function expectFullAxeOnlyShellBaseline(page: Page, label: string): Promis
   expect(unexpected.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target.join(' ')) })), label).toEqual([]);
 }
 
-test('train-compare sticky header geometry and dynamic target counts across widths and themes', async ({ page }) => {
-  await openRoute(page, trainCompareDefault, '[data-testid="train-compare-row"]', { viewport: { width: 1280, height: 844 } });
-  await expect(page.getByTestId('train-compare-row')).toHaveCount(41);
+test('train-compare grouping, first-screen visibility, sticky header & dynamic target counts', async ({ page }) => {
+  await openRoute(page, trainCompareDefault, '[data-testid="train-compare-row"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(4);
+  await expect(page.getByTestId('train-compare-base')).toHaveCount(1);
+  expect(await page.getByTestId('train-compare-row').evaluateAll((els) => els.map((el) => el.getAttribute('data-civ')))).toEqual(['Huns', 'Poles', 'Berbers', 'Portuguese']);
+  await expect(page.locator('.train-compare-summary')).toContainText('41 个文明可用，4 个有差异');
+  const baseRow = page.getByTestId('train-compare-base');
+  for (const t of ['常规基准', '展开 37 国', '30 秒', '300 秒']) await expect(baseRow).toContainText(t);
+  const hunsCells = page.locator('[data-testid="train-compare-row"][data-civ="Huns"] tr.train-compare-data-row td');
+  await expect(hunsCells.nth(0)).toContainText('−5 秒');
+  await expect(hunsCells.nth(2)).toContainText('−50 秒');
+  await expect(page.locator('[data-testid="train-compare-row"][data-civ="Poles"] .train-compare-cost-diff')).toContainText('−45 金');
+  await expect(page.locator('[data-testid="train-compare-row"][data-civ="Berbers"] .train-compare-cost-diff')).toContainText('−9 食');
+  await expect(page.locator('[data-testid="train-compare-row"][data-civ="Berbers"] .train-compare-cost-diff')).toContainText('−11 金');
+  await expect(page.locator('[data-testid="train-compare-row"][data-civ="Portuguese"] .train-compare-cost-diff')).toContainText('−15 金');
+
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await scrollToY(page, 0);
+    expect(await baseRow.evaluate((el) => el.getBoundingClientRect().bottom), `desktop@${width} first-screen`).toBeLessThanOrEqual(900);
+    expect(await trainCellProblems(page), `desktop@${width} cell lines`).toEqual([]);
+  }
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await scrollToY(page, 0);
+    await page.getByRole('button', { name: '看结果' }).click();
+    await expect(page.locator('#train-compare-results-title')).toBeFocused();
+    await expect.poll(async () => page.evaluate(() => {
+      const baseBottom = document.querySelector('[data-testid="train-compare-base"]')!.getBoundingClientRect().bottom;
+      const dockTop = document.querySelector('.tool-head-actions')!.getBoundingClientRect().top;
+      return baseBottom <= dockTop + 1;
+    }), { message: `mobile@${width} base above dock`, timeout: 3000 }).toBe(true);
+    const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    expect(m.sw, `mobile@${width} no overflow`).toBeLessThanOrEqual(m.iw);
+    expect(await trainCellProblems(page), `mobile@${width} cell lines`).toEqual([]);
+  }
+
+  await expandBaseGroup(page);
+  const allOrder = await page.getByTestId('train-compare-row').evaluateAll((els) => els.map((el) => el.getAttribute('data-civ')));
+  const expectedBase = await page.locator('.train-compare-civ-options input:checked').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value).filter((en) => !['Huns', 'Poles', 'Berbers', 'Portuguese'].includes(en)));
+  expect(allOrder).toEqual(['Huns', 'Poles', 'Berbers', 'Portuguese', ...expectedBase]);
   for (const theme of ['light', 'dark'] as const) {
     await applyTheme(page, theme);
     for (const width of [1280, 390, 360]) {
       await page.setViewportSize({ width, height: 844 });
-      await scrollToY(page, 1800);
+      const midY = await page.evaluate(() => Math.max(0, Math.round(document.querySelector('.train-compare-table')!.getBoundingClientRect().top + window.scrollY + document.querySelector('.train-compare-table')!.getBoundingClientRect().height / 2 - window.innerHeight / 2)));
+      await scrollToY(page, midY);
       await expectTrainHeadStuck(page, width, `${theme}@${width} mid`);
       await scrollNearTrainTableTail(page);
       await expectTrainHeadStuck(page, width, `${theme}@${width} near-tail`);
     }
   }
-
-  await applyTheme(page, 'dark');
-  await page.setViewportSize({ width: 360, height: 844 });
-  await scrollToY(page, 1800);
+  await applyTheme(page, 'dark'); await page.setViewportSize({ width: 360, height: 844 });
   await setTrainTargetCount(page, 1);
-  await scrollToY(page, 1800);
-  await expectTrainHeadStuck(page, 360, 'n=1 360');
-  const huns = page.locator('[data-testid="train-compare-row"][data-civ="Huns"] tr:first-child td');
-  await expect(huns.nth(0)).toContainText('25 秒');
-  await expect(huns.nth(2)).toContainText('25 秒');
-
+  await expect(hunsCells.nth(0)).toContainText('25 秒'); await expect(hunsCells.nth(2)).toContainText('25 秒');
+  await setTrainTargetCount(page, 3);
+  await expect(hunsCells.nth(2)).toContainText('75 秒'); await expect(baseRow).toContainText('90 秒');
   await setTrainTargetCount(page, 1000);
-  await scrollToY(page, 1800);
-  await expectTrainHeadStuck(page, 360, 'n=1000 360');
-  await expect(huns.nth(2)).toContainText('25,000 秒');
+  await expect(hunsCells.nth(2)).toContainText('25,000 秒');
   await expect(page.locator('[data-testid="train-compare-row"][data-civ="Ethiopians"]')).toContainText('埃塞俄比亚');
-  await expect(page.locator('[data-testid="train-compare-row"][data-civ="Ethiopians"] tr:first-child td').nth(2)).toContainText('30,000 秒');
-
+  await expect(page.locator('[data-testid="train-compare-row"][data-civ="Ethiopians"] tr.train-compare-data-row td').nth(2)).toContainText('30,000 秒');
   await setTrainTargetCount(page, 10);
-  await scrollToY(page, 1800);
-  await expectTrainHeadStuck(page, 360, 'n=10 restored 360');
-  await expect(huns.nth(2)).toContainText('250 秒');
+  await expect(hunsCells.nth(2)).toContainText('250 秒');
+});
+
+test('train-compare local search, detail isolation, boundary groups & same-URL reset', async ({ page }) => {
+  await openRoute(page, trainCompareDefault, '[data-testid="train-compare-row"]', { viewport: { width: 390, height: 844 } });
+  const qInput = page.getByLabel('查找已选文明'), startUrl = page.url();
+  for (const q of ['高棉', 'Khmer', 'gaomian']) {
+    await qInput.fill(q);
+    await expect(page.getByTestId('train-compare-row')).toHaveCount(1);
+    await expect(page.locator('[data-testid="train-compare-row"][data-civ="Khmer"]')).toBeVisible();
+    await expect(page.getByTestId('train-compare-base')).toHaveCount(0);
+    await expect(page.getByRole('status')).toContainText('已选 41 个文明，找到 1 个');
+    expect(page.url()).toBe(startUrl);
+  }
+  await page.locator('[data-testid="train-compare-row"][data-civ="Khmer"] button.train-compare-civ-btn').click();
+  await expect(page.locator('.train-compare-detail-box')).toContainText('农民');
+  await page.getByRole('button', { name: '清空查找' }).click();
+  await expect(qInput).toBeFocused();
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(4);
+  await expect(page.getByTestId('train-compare-base')).toContainText('展开 37 国');
+
+  await expandBaseGroup(page);
+  await qInput.fill('波兰');
+  await page.locator('[data-testid="train-compare-row"][data-civ="Poles"] button.train-compare-civ-btn').click();
+  await expect(page.locator('.train-compare-detail-box')).toContainText('贵族特权');
+  await qInput.fill('玛雅');
+  await expect(page.getByTestId('train-compare-no-match')).toContainText('已选文明中没有匹配项');
+  await qInput.press('Escape');
+  await expect(qInput).toBeFocused();
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(41);
+
+  await qInput.fill('日本');
+  await page.getByRole('button', { name: '重置', exact: true }).click();
+  await expect(qInput).toHaveValue('');
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(4);
+  await expect(page.getByTestId('train-compare-base')).toContainText('展开 37 国');
+
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Chinese,Japanese', '[data-testid="train-compare-base"]');
+  await expect(page.locator('.train-compare-summary')).toContainText('2 个文明的训练结果相同');
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(0);
+  await page.locator('[data-testid="train-compare-base"] button').click();
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(2);
+
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=3&civs=Berbers,Huns,Japanese,Poles,Portuguese', '[data-testid="train-compare-row"]');
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(5);
+  await expect(page.getByTestId('train-compare-base')).toHaveCount(0);
+  await expect(page.locator('[data-testid="train-compare-row"][data-civ="Japanese"]')).toContainText('常规基准');
+
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=1000&civs=Berbers,Huns,Poles,Portuguese', '[data-testid="train-compare-row"]');
+  await expect(page.locator('.train-compare-summary')).toContainText('4 个文明均与常规基准不同');
+  await expect(page.getByTestId('train-compare-base')).toHaveCount(0);
+  await expect(page.locator('.train-compare-ref')).toContainText('30,000 秒');
 });
 
 test('train-compare empty, invalid, recovery and true table-end release states', async ({ page }) => {
@@ -348,7 +416,8 @@ test('train-compare empty, invalid, recovery and true table-end release states',
   }
   await input.fill('10');
   await expectHashParam(page, 'n', '10');
-  await expect(page.getByTestId('train-compare-row')).toHaveCount(41);
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(4);
+  await expect(page.getByTestId('train-compare-base')).toHaveCount(1);
   await expect(copy).toBeEnabled();
 
   for (const bad of [
@@ -360,7 +429,8 @@ test('train-compare empty, invalid, recovery and true table-end release states',
     await expect(page.getByRole('alert')).toContainText('对照链接无法完整恢复');
   }
   await page.getByRole('button', { name: '重置对照', exact: true }).click();
-  await expect(page.getByTestId('train-compare-row')).toHaveCount(41);
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(4);
+  await expect(page.getByTestId('train-compare-base')).toHaveCount(1);
 
   await page.locator('.train-compare-selection summary').click();
   await page.getByRole('button', { name: '清空文明', exact: true }).click();
@@ -383,6 +453,7 @@ test('train-compare empty, invalid, recovery and true table-end release states',
   await pickUnitOption(page, '#train-compare-unit', '283');
   await expect(page.getByTestId('train-compare-row')).toHaveCount(1);
   await expect(page.getByTestId('train-compare-unavailable')).toHaveCount(40);
+  await page.locator('.train-compare-unavailable-list').getByRole('button', { name: '展开' }).click();
   await scrollToY(page, await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight));
   const released = await page.evaluate(() => {
     const firstHead = document.querySelector('.train-compare-table thead th')!.getBoundingClientRect();
@@ -408,19 +479,18 @@ test('train-compare lazy data failure has no orphan header and recovers after re
   await expect(page.getByRole('alert')).toContainText('生产资料加载失败');
   await expect(page.locator('.train-compare-table')).toHaveCount(0);
   await page.getByRole('button', { name: '刷新重试', exact: true }).click();
-  await expect(page.getByTestId('train-compare-row')).toHaveCount(41, { timeout: 15_000 });
+  await expect(page.getByTestId('train-compare-row')).toHaveCount(4, { timeout: 15_000 });
+  await expect(page.getByTestId('train-compare-base')).toHaveCount(1);
   expect(attempts).toBeGreaterThanOrEqual(2);
 });
 
 test('train-compare keyboard focus, overlay layering, close focus return and axe baseline', async ({ page }) => {
   await openRoute(page, trainCompareDefault, '[data-testid="train-compare-row"]', { viewport: { width: 1280, height: 844 } });
+  await expandBaseGroup(page);
   await scrollToY(page, 1800);
   await exerciseTrainSummaryKeyboard(page, 'Japanese', 1280, 'desktop keyboard');
 
-  for (const [name, selector] of [
-    ['百科', '#wiki-menu'],
-    ['工具', '#tools-menu'],
-  ] as const) {
+  for (const [name, selector] of [['百科', '#wiki-menu'], ['工具', '#tools-menu']] as const) {
     const trigger = page.getByRole('button', { name, exact: true });
     await trigger.click();
     await expect(page.locator(selector)).toBeVisible();
@@ -429,44 +499,28 @@ test('train-compare keyboard focus, overlay layering, close focus return and axe
     await expect(page.locator(selector)).toBeHidden();
     await expect(trigger).toBeFocused();
   }
-
   const search = page.getByRole('button', { name: '全局搜索', exact: true });
-  await search.click();
-  await expect(page.locator('.cmdk')).toBeVisible();
+  await search.click(); await expect(page.locator('.cmdk')).toBeVisible();
   await expectOverlayCoversTrainHead(page, '.cmdk-mask', 'global search');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.cmdk')).toHaveCount(0);
-  await expect(search).toBeFocused();
-
+  await page.keyboard.press('Escape'); await expect(page.locator('.cmdk')).toHaveCount(0); await expect(search).toBeFocused();
   await scrollToY(page, 340);
   const unitTrigger = page.locator('#train-compare-unit');
-  await unitTrigger.click();
-  await expect(page.locator('.uop-panel')).toBeVisible();
+  await unitTrigger.click(); await expect(page.locator('.uop-panel')).toBeVisible();
   await expectOverlayCoversTrainHead(page, '.uop-panel', 'unit picker overlapping sticky head');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.uop-panel')).toHaveCount(0);
-  await expect(unitTrigger).toBeFocused();
-
+  await page.keyboard.press('Escape'); await expect(page.locator('.uop-panel')).toHaveCount(0); await expect(unitTrigger).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   await scrollToY(page, 1800);
   await exerciseTrainSummaryKeyboard(page, 'Chinese', 390, 'mobile keyboard');
   const burger = page.locator('button.burger');
-  await burger.click();
-  await expect(page.locator('.mainnav.open')).toBeVisible();
+  await burger.click(); await expect(page.locator('.mainnav.open')).toBeVisible();
   await expectOverlayCoversTrainHead(page, '.mainnav.open', 'mobile navigation drawer');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.mainnav.open')).toHaveCount(0);
-  await expect(burger).toBeFocused();
+  await page.keyboard.press('Escape'); await expect(page.locator('.mainnav.open')).toHaveCount(0); await expect(burger).toBeFocused();
   const dock = await page.evaluate(() => {
-    const bar = document.querySelector('.tool-head-actions');
-    const hit = document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 12);
+    const bar = document.querySelector('.tool-head-actions'), hit = document.elementFromPoint(window.innerWidth / 2, window.innerHeight - 12);
     return { zIndex: bar ? getComputedStyle(bar).zIndex : '', hitInside: Boolean(hit?.closest('.tool-head-actions')) };
   });
-  expect(dock.zIndex).toBe('19');
-  expect(dock.hitInside, 'mobile bottom bar paints above table content').toBe(true);
-
-  await applyTheme(page, 'dark');
-  await scrollToY(page, 1800);
+  expect(dock.zIndex).toBe('19'); expect(dock.hitInside, 'mobile bottom bar paints above table content').toBe(true);
+  await applyTheme(page, 'dark'); await scrollToY(page, 1800);
   await expectAxeClean(page, { include: 'main', tags: PROD_AXE_TAGS, label: 'train-compare sticky scoped axe' });
   await expectFullAxeOnlyShellBaseline(page, 'train-compare full-page axe新增违规');
 });
@@ -478,30 +532,25 @@ test('train-compare costs, share link and four production mode geometry remain s
   expect([await costText('Berbers'), await costText('Poles'), await costText('Portuguese')]).toEqual(['5164', '6030', '6060']);
   await expect(page.locator('[data-testid="train-compare-row"][data-civ="Berbers"] img[alt="食物"], [data-testid="train-compare-row"][data-civ="Berbers"] img[alt="黄金"]')).toHaveCount(2);
   await expect(page.locator('[data-testid="train-compare-row"]').first()).toHaveAttribute('data-civ', 'Huns');
-
   await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=10&civs=Aztecs,Berbers,Huns', '[data-testid="train-compare-row"]', { viewport: { width: 1280, height: 844 } });
   await page.getByRole('button', { name: '复制对照链接', exact: true }).click();
-  const copied = decodeURIComponent(await page.evaluate(() => navigator.clipboard.readText()));
-  expect(copied).toMatch(/mode=train-compare.*n=10.*civs=Aztecs,Berbers,Huns/);
-
-  const modes = [
-    ['/production', '[data-testid="production-page"]'], ['/production?mode=train-total', '[data-testid="train-total-empty"]'],
-    [trainCompareDefault, '[data-testid="train-compare-row"]'], ['/production?mode=army-cost', '[data-testid="army-cost-page"]'],
-  ] as const;
-  for (const theme of ['light', 'dark'] as const) {
-    for (const width of [390, 360]) {
-      for (const [route, ready] of modes) {
-        await openRoute(page, route, ready, { viewport: { width, height: 844 }, theme });
-        const geometry = await page.evaluate(() => {
-          const h1 = document.querySelector('.prod-head h1')!.getBoundingClientRect();
-          const nav = document.querySelector('.prod-head nav.team-sections')!.getBoundingClientRect();
-          return { h1x: h1.x, h1y: h1.y, navX: nav.x, navY: nav.y, navH: nav.height };
-        });
-        const expected = [16, 108, 16, 186.64, 118];
-        const actual = [geometry.h1x, geometry.h1y, geometry.navX, geometry.navY, geometry.navH];
-        expect(Math.max(...actual.map((value, index) => Math.abs(value - expected[index]!))), `${theme}@${width} ${route} production chrome`).toBeLessThanOrEqual(0.6);
-      }
-    }
+  expect(decodeURIComponent(await page.evaluate(() => navigator.clipboard.readText()))).toMatch(/mode=train-compare.*n=10.*civs=Aztecs,Berbers,Huns/);
+  await openRoute(page, trainCompareDefault, '[data-testid="train-compare-row"]', { viewport: { width: 1280, height: 844 } });
+  await expandBaseGroup(page); await page.getByLabel('查找已选文明').fill('波兰');
+  await page.getByRole('button', { name: '复制对照链接', exact: true }).click();
+  const sharedUrl = await page.evaluate(() => navigator.clipboard.readText());
+  expect(sharedUrl).not.toContain('波兰');
+  const freshPage = await context.newPage();
+  await freshPage.goto(sharedUrl);
+  await expect(freshPage.getByTestId('train-compare-row')).toHaveCount(4);
+  await expect(freshPage.getByTestId('train-compare-base')).toContainText('展开 37 国');
+  await expect(freshPage.getByLabel('查找已选文明')).toHaveValue('');
+  await freshPage.close();
+  const modes = [['/production', '[data-testid="production-page"]'], ['/production?mode=train-total', '[data-testid="train-total-empty"]'], [trainCompareDefault, '[data-testid="train-compare-row"]'], ['/production?mode=army-cost', '[data-testid="army-cost-page"]']] as const;
+  for (const theme of ['light', 'dark'] as const) for (const width of [390, 360]) for (const [route, ready] of modes) {
+    await openRoute(page, route, ready, { viewport: { width, height: 844 }, theme });
+    const g = await page.evaluate(() => { const h1 = document.querySelector('.prod-head h1')!.getBoundingClientRect(), nav = document.querySelector('.prod-head nav.team-sections')!.getBoundingClientRect(); return [h1.x, h1.y, nav.x, nav.y, nav.height]; });
+    expect(Math.max(...g.map((v, i) => Math.abs(v - [16, 108, 16, 186.64, 118][i]!))), `${theme}@${width} ${route} production chrome`).toBeLessThanOrEqual(0.6);
   }
 });
 

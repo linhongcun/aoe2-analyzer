@@ -78,6 +78,16 @@ import {
 import { buildProductionTargets } from '../../src/features/production/productionTargets';
 import { decodeTrainCompare, encodeTrainCompare } from '../../src/features/production/trainCompareCodec';
 import { availableTrainingCivs, compareTraining } from '../../src/features/production/trainCompareModel';
+import {
+  COMMON_UNAVAILABLE_REASON,
+  defaultUnavailableExpanded,
+  deriveRowDiffs,
+  deriveTrainCompareBaseline,
+  groupTrainCompareRows,
+  isBaselineEqual,
+  matchesSelectedCiv,
+  partitionUnavailableEntries,
+} from '../../src/features/production/trainCompareView';
 import { decodeTrainTotal, legacyHrefFromTotal, trainTotalHrefFrom } from '../../src/features/production/trainTotalCodec';
 import { TRAIN_TOTAL_NONE, trainTotalSummary } from '../../src/features/production/trainTotalCopy';
 import { readProductionTransfer } from '../../src/shared/utils/productionTransferState';
@@ -276,6 +286,55 @@ describe('trainTotal, trainCompare, cross-mode transfers & drafts (#459 / #978 /
     expect(slot.read()).toBe('new');
     expect(encodeTrainTotal(total)).toContain('mode=train-total');
     expect(civs).toHaveLength(56);
+  });
+
+  it('groups train-compare rows against unformatted baseline, sorts diffs, derives sublabels & partitions unavailable', () => {
+    const knightRes = compareTraining(ctx, { unit: 38, age: 3, n: 10, civs: null });
+    const baseline = deriveTrainCompareBaseline(ctx, 38, 10)!;
+    expect(baseline).toMatchObject({ seconds: 30, cost: { Food: 60, Gold: 75 }, total: 300 });
+    const grouped = groupTrainCompareRows(knightRes, baseline, ctx);
+    expect(grouped.diffRows.map((item) => item.row.civ)).toEqual(['Huns', 'Poles', 'Berbers', 'Portuguese']);
+    expect(grouped.diffRows.map((item) => item.sublabel)).toEqual(['团队加成', '需贵族特权', '文明加成', '文明加成']);
+    expect(grouped.baseRows).toHaveLength(37);
+    expect(grouped.baseRows.every((item) => item.sublabel === '常规基准')).toBe(true);
+
+    const hunsDiffs = grouped.diffRows[0]!.diffs;
+    expect(hunsDiffs.interval?.text).toBe('−5 秒');
+    expect(hunsDiffs.total?.text).toBe('−50 秒');
+    expect(hunsDiffs.costs).toEqual([]);
+    const berbersDiffs = grouped.diffRows[2]!.diffs;
+    expect(berbersDiffs.costs.map((item) => item.text)).toEqual(['−9 食', '−11 金']);
+
+    // Unformatted 6-field equality must not treat same resource sum or rounded values as baseline
+    const baseRow = grouped.baseRows[0]!.row;
+    const swappedCostRow = { ...baseRow, line: { ...baseRow.line, cost: { Food: 75, Gold: 60 } } };
+    expect(isBaselineEqual(swappedCostRow, baseline)).toBe(false);
+    const woodDriftRow = { ...baseRow, line: { ...baseRow.line, cost: { Food: 60, Gold: 75, Wood: 0.1 } } };
+    expect(isBaselineEqual(woodDriftRow, baseline)).toBe(false);
+    expect(deriveRowDiffs(woodDriftRow, baseline).costs.map((item) => item.text)).toEqual(['+0.1 木']);
+    const zeroWoodRow = { ...baseRow, line: { ...baseRow.line, cost: { Food: 60, Gold: 75, Wood: 0 } } };
+    expect(isBaselineEqual(zeroWoodRow, baseline)).toBe(true);
+
+    // Search matching supports zh, case-insensitive en, and pinyin
+    expect(matchesSelectedCiv('Khmer', '高棉')).toBe(true);
+    expect(matchesSelectedCiv('Khmer', 'khmer')).toBe(true);
+    expect(matchesSelectedCiv('Khmer', 'gaomian')).toBe(true);
+    expect(matchesSelectedCiv('Khmer', '玛雅')).toBe(false);
+
+    // Unavailable default collapse threshold (A > 0 && U > 6) and common vs special partitioning
+    expect([
+      defaultUnavailableExpanded(1, 6),
+      defaultUnavailableExpanded(1, 7),
+      defaultUnavailableExpanded(0, 41),
+      defaultUnavailableExpanded(0, 1),
+    ]).toEqual([true, false, true, true]);
+    const part = partitionUnavailableEntries([
+      { civ: 'Franks', reason: COMMON_UNAVAILABLE_REASON },
+      { civ: 'Aztecs', reason: '特殊原因' },
+      { civ: 'Mayans', reason: COMMON_UNAVAILABLE_REASON, warnings: ['附加说明'] },
+    ]);
+    expect(part.common.map((e) => e.civ)).toEqual(['Franks']);
+    expect(part.special.map((e) => e.civ)).toEqual(['Aztecs', 'Mayans']);
   });
 
   it('preserves recent active drafts across train-compare, enforces defaults/resets/isolation & keeps production-only techs (Issue 2051)', () => {
