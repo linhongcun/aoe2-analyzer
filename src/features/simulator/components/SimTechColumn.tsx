@@ -114,7 +114,7 @@ export function SimTechColumn({ state, groupsModel, teamBonuses, summaryBar, onT
                   <div key={tech.id} className={rowClass} data-tech-id={tech.id} data-row-status={status}>
                     <div className="simw-tech-main">
                       {checkable && (
-                        <span className="simw-check-wrap">
+                        <span className={`simw-check-wrap ds-check${disabled ? ' is-disabled' : ''}`}>
                           <input
                             id={`sim-tech-${tech.id}`}
                             type="checkbox"
@@ -125,7 +125,7 @@ export function SimTechColumn({ state, groupsModel, teamBonuses, summaryBar, onT
                             aria-describedby={descId}
                             onChange={(e) => onToggleTech(tech.id, e.currentTarget)}
                           />
-                          <span className={`simw-check-box${selected ? ' is-checked' : ''}${disabled ? ' is-disabled' : ''}`} aria-hidden="true">
+                          <span className={`simw-check-box ds-check-box${selected ? ' is-checked' : ''}${disabled ? ' is-disabled' : ''}`} aria-hidden="true">
                             {selected && <Icon name="check" />}
                           </span>
                         </span>

@@ -56,9 +56,10 @@ export function RelicEditor({
   }, [civError.msg]);
 
   const trunkCheckbox = (
-    <label className="relic-check" htmlFor="relic-grand-trunk-road">
+    <label className="relic-check ds-check" htmlFor="relic-grand-trunk-road">
       <input
         id="relic-grand-trunk-road"
+        className="ds-check-input"
         type="checkbox"
         checked={config.grandTrunkRoad}
         {...trunkError.props}

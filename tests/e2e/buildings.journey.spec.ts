@@ -507,3 +507,29 @@ test('building detail tab=sim: dynamic preset state, cross-age, zero-tech farm &
   await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
   await expect(status).toContainText('无可选科技');
 });
+
+test('G9 garrison preview checkbox renders 20px native box and 2px focus outline', async ({ page }) => {
+  await openRoute(page, '/building/109?tab=garrison&civ=Franks', '.garrison-tech-grid label', {
+    viewport: { width: 1280, height: 900 },
+  });
+  const lbl = page.locator('.garrison-tech-grid label', { hasText: '箭羽' }).first();
+  const inp = lbl.locator('input[type="checkbox"]');
+  await inp.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const info = await lbl.evaluate((el) => {
+    const i = el.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const lr = el.getBoundingClientRect(), ir = i.getBoundingClientRect();
+    return { lw: lr.width, lh: lr.height, iw: ir.width, ih: ir.height, ow: getComputedStyle(i).outlineWidth };
+  });
+  expect(info.lw).toBeGreaterThanOrEqual(44);
+  expect(info.lh).toBeGreaterThanOrEqual(44);
+  expect(info.iw).toBeCloseTo(20, 0);
+  expect(info.ih).toBeCloseTo(20, 0);
+  expect(info.ow).toBe('2px');
+  const was = await inp.isChecked();
+  await lbl.click();
+  expect(await inp.isChecked()).toBe(!was);
+  await lbl.click();
+  expect(await inp.isChecked()).toBe(was);
+});

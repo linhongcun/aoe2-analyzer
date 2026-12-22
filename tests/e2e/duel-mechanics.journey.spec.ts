@@ -33,7 +33,7 @@ test('armor ignore, target resistance & bonus damage reduction', async ({ page }
   await openRoute(page, '/duel?a=567.Dravidians.4.f.&b=554.Teutons.4.f.&m=1', '#duel-res');
   await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').nth(1)).toHaveText('18');
   await openDetails(page, '#duel-a details.duel-tech');
-  await page.locator('#duel-a details.duel-tech label', { hasText: '乌兹钢' }).locator('input[type="checkbox"]').uncheck();
+  await page.locator('#duel-a details.duel-tech .simt', { has: page.getByRole('link', { name: '乌兹钢', exact: true }) }).locator('label input[type="checkbox"]').uncheck();
   await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').nth(1)).toHaveText('5');
 
   await openRoute(page, '/duel?a=1236.Lithuanians.4.f.&b=422.Teutons.4.f.&m=1', '#duel-res');
@@ -182,7 +182,7 @@ test('duel drawer SimPanel: dynamic preset state, isolated A/B status IDs, compa
   await expect(statusA).toContainText('城堡预设');
 
   // Uncheck Forging -> drawer custom label omits item count ('自选科技')
-  await page.locator('#duel-a details.duel-tech label.simt', { has: page.getByRole('link', { name: '锻造', exact: true }) }).locator('input').uncheck();
+  await page.locator('#duel-a details.duel-tech .simt', { has: page.getByRole('link', { name: '锻造', exact: true }) }).locator('label input').uncheck();
   await expect(groupA.getByRole('button', { name: '城堡预设', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(statusA).toContainText('自选科技');
   await expect(statusA).not.toContainText('项');

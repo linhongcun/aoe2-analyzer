@@ -107,7 +107,7 @@ class MapsAndToolsScriptsTests(unittest.TestCase):
         tokens_text = (ROOT / 'src/shared/styles/tokens.css').read_text(encoding='utf-8')
         themes = contrast.parse_blocks(tokens_text)
         self.assertEqual((themes['light']['bg'], themes['dark']['bg']), ('#f6f5f1', '#0b1120'))
-        self.assertEqual((len(contrast.checks_for_theme(themes['light'])), len(contrast.checks_for_theme(themes['dark']))), (149, 149))
+        self.assertEqual((len(contrast.checks_for_theme(themes['light'])), len(contrast.checks_for_theme(themes['dark']))), (151, 151))
         # nested @media 不污染顶层 & 缺 dark 块报错 & 循环 var 报错 & alpha 合成
         parsed = contrast.parse_blocks(":root { --color-bg: #f7f7f2; --c-gold: var(--color-bg); }\n:root[data-theme='dark'] { --color-bg: #101713; }\n@media (max-width: 900px) { :root { --color-bg: #000001; } }")
         self.assertEqual((parsed['light']['bg'], contrast.resolve_var(parsed['light']['c-gold'], parsed['light'])), ('#f7f7f2', '#f7f7f2'))
@@ -122,13 +122,24 @@ class MapsAndToolsScriptsTests(unittest.TestCase):
         # CLI 与不达标/缺 token 退出非零
         res = subprocess.run([sys.executable, str(CONTRAST_SCRIPT)], cwd=str(ROOT), text=True, capture_output=True)
         self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
-        self.assertIn('全部 298 组达标', res.stdout)
+        self.assertIn('全部 302 组达标', res.stdout)
         with tempfile.TemporaryDirectory() as d:
             bad_p = Path(d) / 'bad.css'
             bad_p.write_text(tokens_text.replace('--color-text: #0f172a;', '--color-text: #f6f5f1;', 1), encoding='utf-8')
             bad_res = subprocess.run([sys.executable, str(CONTRAST_SCRIPT), '--tokens', str(bad_p)], text=True, capture_output=True)
             self.assertNotEqual(bad_res.returncode, 0)
             self.assertIn('FAIL', bad_res.stdout)
+            # 缺失或贴底的 --color-control-border 必须非零退出
+            miss_p = Path(d) / 'missing-cb.css'
+            miss_p.write_text(tokens_text.replace('  --color-control-border: #56667c;\n', '').replace('  --color-control-border: #90a2ba;\n', ''), encoding='utf-8')
+            miss_res = subprocess.run([sys.executable, str(CONTRAST_SCRIPT), '--tokens', str(miss_p)], text=True, capture_output=True)
+            self.assertNotEqual(miss_res.returncode, 0)
+            self.assertIn('control-border', miss_res.stderr)
+            low_p = Path(d) / 'low-cb.css'
+            low_p.write_text(tokens_text.replace('--color-control-border: #56667c;', '--color-control-border: #dce3ec;', 1), encoding='utf-8')
+            low_res = subprocess.run([sys.executable, str(CONTRAST_SCRIPT), '--tokens', str(low_p)], text=True, capture_output=True)
+            self.assertNotEqual(low_res.returncode, 0)
+            self.assertIn('control-border', low_res.stdout)
 
 
 if __name__ == '__main__':

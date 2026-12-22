@@ -156,9 +156,9 @@ test('/simulator: tech toggle, share roundtrip, unit/civ pruning, Konnik form, e
 
   // Ballistics scope: Saxons Huskarl charge-only, Italians HC excluded
   await openRoute(page, '/unit/2705?tab=sim&civ=Saxons', '#sim');
-  await expect(page.locator('#sim label.simt', { hasText: '弹道学' }).locator('[data-t="sim-scope-note"]')).toContainText('仅蓄力远程攻击适用');
+  await expect(page.locator('#sim .simt', { has: page.getByRole('link', { name: '弹道学', exact: true }) }).locator('[data-t="sim-scope-note"]')).toContainText('仅蓄力远程攻击适用');
   await openRoute(page, '/unit/5?tab=sim&civ=Italians', '#sim');
-  await expect(page.locator('#sim label.simt', { hasText: '弹道学' })).toHaveCount(0);
+  await expect(page.locator('#sim .simt', { has: page.getByRole('link', { name: '弹道学', exact: true }) })).toHaveCount(0);
 
   await openRoute(page, '/simulator', '#simwork .simtab');
   await expectResponsiveClean(page, { scope: '#simwork', widths: [360, 1280], themes: ['light', 'dark'], label: 'simulator' });
@@ -320,7 +320,7 @@ test('/simulator & unit tab=sim: dynamic preset active state, aria-pressed, deep
   await unitGroup.getByRole('button', { name: '帝王满科技', exact: true }).click();
   await expect(unitGroup.getByRole('button', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(unitStatus).toContainText('帝王满科技');
-  await page.locator('#sim label.simt', { has: page.getByRole('link', { name: '畜牧', exact: true }) }).locator('input').uncheck();
+  await page.locator('#sim .simt', { has: page.getByRole('link', { name: '畜牧', exact: true }) }).locator('label input').uncheck();
   await expect(unitGroup.getByRole('button', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(unitStatus).toContainText('自选 6 项');
   await unitGroup.getByRole('button', { name: '城堡预设', exact: true }).click();
@@ -329,4 +329,185 @@ test('/simulator & unit tab=sim: dynamic preset active state, aria-pressed, deep
   await expect(unitStatus).toContainText('未选科技');
   await assertPresetGeometry(page, '#sim .simp-presets', 'unit-sim@390');
   await expectAxeClean(page, { include: '#sim .simp-presets', tags: AXE_TAGS, label: 'unit-sim presets axe' });
+});
+
+async function measureControlBorder(page: Page, selector: string, pseudo?: '::before') {
+  return page.evaluate(
+    ({ sel, ps }) => {
+      const parse = (s: string): [number, number, number, number] => {
+        const m = s.match(/rgba?\(([^)]+)\)/);
+        if (!m) return [255, 255, 255, 0];
+        const parts = m[1]!.replace(/\//g, ' ').split(/[\s,]+/).filter(Boolean).map(Number);
+        return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
+      };
+      const blend = (fg: number[], bg: number[]) => {
+        const a = fg[3] ?? 1;
+        return [0, 1, 2].map((i) => fg[i]! * a + bg[i]! * (1 - a)).concat(1);
+      };
+      const lum = (c: number[]) => {
+        const ch = c.slice(0, 3).map((v) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * ch[0]! + 0.7152 * ch[1]! + 0.0722 * ch[2]!;
+      };
+      const ratio = (a: number[], b: number[]) => {
+        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+        return (hi! + 0.05) / (lo! + 0.05);
+      };
+      const el = document.querySelector<HTMLElement>(sel);
+      if (!el) throw new Error(`Missing ${sel}`);
+      const st = getComputedStyle(el, ps);
+      const chain: number[][] = [];
+      let cur: HTMLElement | null = el;
+      while (cur) {
+        const bg = parse(getComputedStyle(cur).backgroundColor);
+        if (bg[3] > 0) chain.unshift(bg);
+        if (bg[3] >= 1) break;
+        cur = cur.parentElement;
+      }
+      const rootBg = chain.reduce((acc, c) => blend(c, acc), [255, 255, 255, 1]);
+      const border = parse(st.borderTopColor);
+      const ownBg = parse(st.backgroundColor);
+      const fill = ownBg[3] > 0 ? blend(ownBg, rootBg) : rootBg;
+      const rect = el.getBoundingClientRect();
+      return {
+        ratioOuter: ratio(border, rootBg),
+        ratioInner: ratio(border, fill),
+        borderStyle: st.borderTopStyle,
+        borderWidth: st.borderTopWidth,
+        borderRadius: st.borderTopLeftRadius,
+        width: rect.width,
+        height: rect.height,
+        cursor: getComputedStyle(el).cursor,
+        opacity: getComputedStyle(el).opacity,
+      };
+    },
+    { sel: selector, ps: pseudo },
+  );
+}
+
+test('checkbox contrast, shapes, disabled feedback & anti-misclick separation across themes', async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) {
+    // A1: Market guilds unchecked vs disabled
+    await openRoute(page, '/market', '#market-guilds-a', { viewport: { width: 1280, height: 900 }, theme });
+    const mkt = await measureControlBorder(page, '#market-guilds-a', '::before');
+    expect(mkt.ratioOuter, `market ${theme} outer`).toBeGreaterThanOrEqual(3);
+    expect(mkt.ratioInner, `market ${theme} inner`).toBeGreaterThanOrEqual(3);
+    expect(mkt.borderRadius).toBe('4px');
+    expect(mkt.borderStyle).toBe('solid');
+    await pickCiv(page, '#market-civ-a', 'Saracens');
+    await expect(page.locator('#market-guilds-a')).toBeDisabled();
+    const mktDis = await measureControlBorder(page, '#market-guilds-a', '::before');
+    expect(mktDis.borderStyle).toBe('dashed');
+    expect(mktDis.cursor).toBe('not-allowed');
+
+    // A2: Relic Grand Trunk Road
+    await openRoute(page, '/relic-income?v=1&civ=Hindustanis&count=1&minutes=10&target=0&gtr=0&atheism=none', '#relic-grand-trunk-road', { viewport: { width: 1280, height: 900 }, theme });
+    const rel = await measureControlBorder(page, '#relic-grand-trunk-road', '::before');
+    expect(rel.ratioOuter, `relic ${theme} outer`).toBeGreaterThanOrEqual(3);
+    expect(rel.borderRadius).toBe('4px');
+    expect(rel.opacity).toBe('1');
+
+    // A3: Standalone simulator check box + 8px/24px gap
+    await openRoute(page, '/simulator', '#simwork .simw-check-box', { viewport: { width: 1280, height: 900 }, theme });
+    const sim = await measureControlBorder(page, '#simwork .simw-check-box');
+    expect(sim.ratioOuter, `sim ${theme} outer`).toBeGreaterThanOrEqual(3);
+    expect(sim.borderRadius).toBe('4px');
+    expect(sim.borderStyle).toBe('solid');
+    const simDesktopGap = await page.locator('#simwork .simw-tech-main').first().evaluate((el) => {
+      const w = el.querySelector('.simw-check-wrap')!.getBoundingClientRect();
+      const l = el.querySelector('.simw-tech-link')!.getBoundingClientRect();
+      return l.left - w.right;
+    });
+    expect(simDesktopGap, `sim desktop gap ${theme}`).toBeGreaterThanOrEqual(7.5);
+    await page.setViewportSize({ width: 360, height: 844 });
+    const simMobileGap = await page.locator('#simwork .simw-tech-main').first().evaluate((el) => {
+      const w = el.querySelector('.simw-check-wrap')!.getBoundingClientRect();
+      const l = el.querySelector('.simw-tech-link')!.getBoundingClientRect();
+      return l.left - w.right;
+    });
+    expect(simMobileGap, `sim mobile gap ${theme}`).toBeGreaterThanOrEqual(23.5);
+    await expectNoHorizontalOverflow(page, `sim-check@360-${theme}`);
+
+    // A4: Formations steady production tech box
+    await openRoute(page, '/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', '[data-testid="fm-steady-techs"]', { viewport: { width: 1280, height: 900 }, theme });
+    await page.locator('[data-testid="fm-steady-techs"] > summary').click();
+    const firstChecked = page.locator('[data-testid="fm-steady-techs"] button[aria-checked="true"]').first();
+    const checkedTestId = await firstChecked.getAttribute('data-testid');
+    const checkedTech = page.getByTestId(checkedTestId!);
+    await expect(checkedTech).toBeEnabled();
+    await checkedTech.click();
+    await expect(checkedTech).toHaveAttribute('aria-checked', 'false');
+    await expect(checkedTech).toBeEnabled();
+    const fms = await page.locator('[data-testid="fm-steady-techs"] button[aria-checked="false"] .fm-steady-tech-box').first().evaluate((el) => {
+      const st = getComputedStyle(el);
+      return { bw: st.borderTopWidth, bs: st.borderTopStyle, br: st.borderTopLeftRadius, bc: st.borderTopColor };
+    });
+    expect(fms.bs).toBe('solid');
+    expect(fms.bw).toBe('2px');
+    expect(fms.br).toBe('4px');
+    const uncheckedSel = '[data-testid="fm-steady-techs"] button[aria-checked="false"] .fm-steady-tech-box';
+    expect((await measureControlBorder(page, uncheckedSel)).ratioOuter, `fm-steady ${theme}`).toBeGreaterThanOrEqual(3);
+
+    // A5 & A6: Unit 569 square tech filter AND vs round A/B PK slots
+    await openRoute(page, '/unit/569', '[data-t="ucr-tech-filter"]', { viewport: { width: 1280, height: 900 }, theme });
+    const ucrBox = await measureControlBorder(page, '.ucr-tf-check');
+    expect(ucrBox.ratioOuter, `ucr-tf ${theme}`).toBeGreaterThanOrEqual(3);
+    expect(ucrBox.borderRadius).toBe('4px');
+    const ucrCircle = await measureControlBorder(page, '.ucr-sel-btn:not(.is-a):not(.is-b) .ucr-circle');
+    expect(ucrCircle.ratioOuter, `ucr-circle ${theme}`).toBeGreaterThanOrEqual(3);
+    expect(parseFloat(ucrCircle.borderRadius)).toBeGreaterThanOrEqual(12);
+    const selBtns = page.locator('.ucr-table--desktop .ucr-sel-btn');
+    await selBtns.nth(0).click();
+    await selBtns.nth(1).click();
+    const fullInfo = await measureControlBorder(page, '.ucr-table--desktop .ucr-sel-btn.is-full .ucr-circle');
+    expect(fullInfo.borderStyle).toBe('dashed');
+    expect(await page.locator('.ucr-table--desktop .ucr-sel-btn.is-full').first().evaluate((el) => getComputedStyle(el).cursor)).toBe('not-allowed');
+  }
+
+  // Embedded SimPanel: 20x20 native checkbox, 44x44 targets, midpoint does not toggle or navigate
+  await openRoute(page, '/unit/569?tab=sim&civ=Franks&age=4', '#sim .simt.sim-embed', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  const row = page.locator('#sim .simt.sim-embed', { has: page.getByRole('link', { name: '锻造', exact: true }) }).first();
+  await row.scrollIntoViewIfNeeded();
+  const geom = await row.evaluate((el) => {
+    const lbl = el.querySelector<HTMLElement>('.sim-check')!;
+    const inp = el.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const lnk = el.querySelector<HTMLAnchorElement>('.sim-embed-link')!;
+    const lr = lbl.getBoundingClientRect(), ir = inp.getBoundingClientRect(), kr = lnk.getBoundingClientRect();
+    const midX = (lr.right + kr.left) / 2, midY = (lr.top + lr.bottom) / 2;
+    const midHit = document.elementFromPoint(midX, midY);
+    return {
+      lw: lr.width, lh: lr.height, iw: ir.width, ih: ihOf(ir), kw: kr.width, kh: kr.height,
+      gap: kr.left - lr.right, midInsideLabel: lbl.contains(midHit), midInsideLink: lnk.contains(midHit),
+      midX, midY,
+    };
+    function ihOf(r: DOMRect) { return r.height; }
+  });
+  expect(geom.lw).toBeGreaterThanOrEqual(44);
+  expect(geom.lh).toBeGreaterThanOrEqual(44);
+  expect(geom.iw).toBeCloseTo(20, 0);
+  expect(geom.ih).toBeCloseTo(20, 0);
+  expect(geom.kw).toBeGreaterThanOrEqual(44);
+  expect(geom.kh).toBeGreaterThanOrEqual(44);
+  expect(geom.gap).toBeGreaterThanOrEqual(23.5);
+  expect(geom.midInsideLabel).toBe(false);
+  expect(geom.midInsideLink).toBe(false);
+  const urlBefore = page.url();
+  const checkedBefore = await row.locator('input[type="checkbox"]').isChecked();
+  await page.mouse.click(geom.midX, geom.midY);
+  expect(page.url()).toBe(urlBefore);
+  expect(await row.locator('input[type="checkbox"]').isChecked()).toBe(checkedBefore);
+  await row.locator('.sim-embed-link').click();
+  await expect(page).toHaveURL(/#\/tech\//);
+
+  // Market functional regression: Britons 30%->15%, gap 121->47 gold, B unaffected
+  await openRoute(page, '/market', '#market-guilds-a', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expect(page.getByTestId('market-summary-0')).toContainText('有效费率 30%');
+  await expect(page.locator('.market-compare')).toContainText('121');
+  await page.locator('#market-guilds-a').focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('market-summary-0')).toContainText('有效费率 15%');
+  await expect(page.locator('.market-next-compare')).toContainText('47');
+  await expect(page.locator('.market-next-compare')).toContainText('121');
 });

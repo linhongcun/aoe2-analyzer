@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import type { SimResearchPricesData } from '../../../data/simResearchPrices';
 import { militaryTechAge } from '../../../domain/availabilityAge';
@@ -37,6 +38,7 @@ export function SimTechGroupList({
   relicControl?: { value: number; bonus: CivRelicBonus; onChange: (relics: number) => void };
 }) {
   const Subheading = subheadingTag;
+  const noteIdPrefix = useId();
   const groups: Record<string, SimTech[]> = {};
   avail.forEach((item) => (groups[simGroup(item.t)] ??= []).push(item));
 
@@ -65,13 +67,23 @@ export function SimTechGroupList({
             const checkable = isCheckable(item);
             const badge = costTechBadges?.get(t.id);
             const late = militaryTechAge(civ, t.id, t.age) > age && !on;
+            const noteText = !ef && scopeNote ? scopeNote : !ef && t.desc ? t.desc : '';
+            const noteId = noteText ? `${noteIdPrefix}-note-${t.id}` : undefined;
             return (
-              <label key={t.id} className={`simt${on ? ' on' : ''}${checkable ? '' : ' txt'}${late ? ' late' : ''}`}>
-                {checkable ? <input type="checkbox" checked={on} onChange={() => onToggle(t.id)} /> : <span className="tag">仅文本</span>}
-                <TechIcon t={t} />
-                <Link className="ulink tlink" to={`/tech/${t.id}`}>
-                  {t.zh}
-                </Link>
+              <div key={t.id} className={`simt sim-embed${on ? ' on' : ''}${checkable ? '' : ' txt'}${late ? ' late' : ''}`}>
+                <div className="sim-embed-main">
+                  {checkable ? (
+                    <label className="sim-check">
+                      <input type="checkbox" checked={on} aria-label={t.zh} aria-describedby={noteId} onChange={() => onToggle(t.id)} />
+                    </label>
+                  ) : (
+                    <span className="tag">仅文本</span>
+                  )}
+                  <Link className="ulink tlink sim-embed-link" to={`/tech/${t.id}`}>
+                    <TechIcon t={t} />
+                    <span>{t.zh}</span>
+                  </Link>
+                </div>
                 {(badge === 'cost' || badge === 'partial') && (
                   <span className="sim-cost-badge is-good nw" data-t="sim-cost-badge">
                     影响造价
@@ -85,13 +97,13 @@ export function SimTechGroupList({
                 <small>{AGE_ZH[t.age]!.slice(0, 2)}</small>
                 <SimRowPrice quote={quoteSimTechPrice(t, civ, age, researchPrices)} rt={t.rt} />
                 {!ef && scopeNote ? (
-                  <div className="sim-scope-note" data-t="sim-scope-note">
+                  <div id={noteId} className="sim-scope-note" data-t="sim-scope-note">
                     {scopeNote}
                   </div>
                 ) : (
-                  !ef && t.desc && <div className="note">{t.desc}</div>
+                  !ef && t.desc && <div id={noteId} className="note">{t.desc}</div>
                 )}
-              </label>
+              </div>
             );
           })}
         </div>

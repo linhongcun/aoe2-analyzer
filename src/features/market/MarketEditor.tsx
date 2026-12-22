@@ -87,9 +87,10 @@ export function MarketEditor({
           </p>
         </div>
         <div className="market-tech-row ds-wrap">
-          <label className="market-check" htmlFor={`market-guilds-${key}`}>
+          <label className="market-check ds-check" htmlFor={`market-guilds-${key}`}>
             <input
               id={`market-guilds-${key}`}
+              className="ds-check-input"
               type="checkbox"
               checked={plan.guilds}
               disabled={!marketHasGuilds(plan.civ) && !plan.guilds}
@@ -102,9 +103,10 @@ export function MarketEditor({
             <span>已研究行会{!marketHasGuilds(plan.civ) && '（该文明无此科技）'}</span>
           </label>
           {(unique || plan.unique) && (
-            <label className="market-check" htmlFor={`market-unique-${key}`}>
+            <label className="market-check ds-check" htmlFor={`market-unique-${key}`}>
               <input
                 id={`market-unique-${key}`}
+                className="ds-check-input"
                 type="checkbox"
                 checked={plan.unique}
                 {...uniqueErr.props}

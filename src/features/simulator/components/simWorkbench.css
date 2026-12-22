@@ -96,20 +96,18 @@
 #simwork .simw-group-colhead { color: var(--color-muted); font-size: var(--fs-xs); white-space: nowrap; }
 #simwork .simw-group-list { display: flex; flex-direction: column; gap: var(--space-2); }
 
-#simwork .simt.simw-tech-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px var(--space-3); margin: 0; padding: 6px var(--space-3) 6px 4px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); cursor: default; outline: none; }
+#simwork .simt.simw-tech-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px var(--space-3); margin: 0; padding: var(--space-2) var(--space-3) var(--space-2) 4px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); cursor: default; outline: none; }
 #simwork .simt.simw-tech-row:hover { border-color: var(--color-accent-border); background: var(--color-surface); }
 #simwork .simt.simw-tech-row.on { background: var(--color-route-current); border-color: var(--color-accent-border); color: var(--color-on-route-current); outline: none; }
 #simwork .simt.simw-tech-row.is-upgrade { background: var(--color-surface-2); border-color: var(--color-border); }
 #simwork .simt.simw-tech-row:is(.txt, .is-blocked) { padding-left: var(--space-3); background: var(--color-surface-2); border-color: var(--color-border); }
-#simwork .simw-tech-main { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1 1 180px; }
+#simwork .simw-tech-main { display: flex; align-items: center; gap: var(--space-2); min-width: 0; flex: 1 1 180px; }
 
 #simwork .simw-check-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; }
 #simwork .simw-check-input { position: absolute; inset: 0; width: 44px; height: 44px; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
 #simwork .simw-check-input:disabled { cursor: not-allowed; }
-#simwork .simw-check-box { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--color-border); background: var(--color-surface); color: var(--color-on-accent); display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
-#simwork .simw-check-box .ic { width: 14px; height: 14px; }
-#simwork .simw-check-box.is-checked { background: var(--color-accent); border-color: var(--color-accent); }
-#simwork .simw-check-box.is-disabled { background: var(--color-control); border-color: var(--color-border); }
+#simwork .simw-check-box { pointer-events: none; }
+#simwork .simw-check-input:focus-visible { outline: none; }
 #simwork .simw-check-input:focus-visible + .simw-check-box { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 #simwork .simw-tech-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
@@ -175,10 +173,14 @@
   #simwork .simw-field-cmp { flex: 1 1 0; }
   #simwork .simw-tech-card { padding: 10px 12px; }
   #simwork .simw-tech-card .simw-step-head { margin-bottom: 6px; }
+  #simwork .simw-tech-main { gap: var(--space-6); }
   #simwork .simw-error-card .simw-primary-btn { width: 100%; }
 }
+@media (any-pointer: coarse) {
+  #simwork .simw-tech-main { gap: var(--space-6); }
+}
 @media (max-width: 600px) {
-  #simwork .simt.simw-tech-row { align-items: flex-start; padding: 4px 10px 6px 2px; gap: 2px 8px; }
+  #simwork .simt.simw-tech-row { align-items: flex-start; padding: var(--space-2) 10px var(--space-2) 2px; gap: 2px 8px; }
   #simwork .simw-tech-main { flex: 1 0 100%; }
   #simwork .simw-tech-meta { flex: 1 0 100%; min-width: 0; max-width: 100%; margin-left: 0; padding-left: 44px; align-items: flex-start; text-align: left; }
   #simwork .simt:is(.txt, .is-blocked) .simw-tech-meta { padding-left: 0; }

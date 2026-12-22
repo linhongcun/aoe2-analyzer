@@ -261,8 +261,8 @@ test('building simulator: Britons Castle full tech, URL state', async ({ page })
 
 test('building simulator: prerequisite chain (Bracer selects Fletching + Bodkin)', async ({ page }) => {
   await page.goto('./#/building/82?tab=sim&civ=Britons');
-  await page.locator('label.simt', { hasText: '护腕' }).locator('input').check();
-  await expect(page.locator('label.simt.on')).toHaveCount(3);
+  await page.locator('#sim .simt', { hasText: '护腕' }).locator('input').check();
+  await expect(page.locator('#sim .simt.on')).toHaveCount(3);
 });
 
 test('bonus damage is a separate section from self stats (unit + building sim)', async ({ page }) => {
@@ -404,7 +404,7 @@ test('unit duel: elite toggle, civ picker, tech panel', async ({ page }) => {
   await pickCiv(page, 'duel-b-civ', 'Britons');
   await page.locator('#duel-a summary').click();
   await expect(page.locator('#duel-a-sim .simtab')).toBeVisible();
-  await page.locator('#duel-a-sim label.simt input').first().uncheck();
+  await page.locator('#duel-a-sim .simt label input').first().uncheck();
   await expect(page).toHaveURL(/a=531\.Franks\.4\.[\d-]+(?:&|$)/);
 });
 
