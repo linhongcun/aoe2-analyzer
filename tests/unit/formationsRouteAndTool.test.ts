@@ -195,8 +195,8 @@ describe('Formation route URL protocol & legacy redirects', () => {
     expect(fbParams.get('title')).toBe('页面 formations');
     expect(fbParams.get('body')).toContain('文明：Armenians');
 
-    const snap = { sourceKey: 'k1', sourcePath: '/civ/Armenians', sourceSearch: '', sourceHash: '#more', sourceIdx: 2, civ: 'Armenians', targetTestId: 'civ-tool-formations', destinationPath: '/formations', scrollY: 1800 };
-    const loc = { civ: 'Armenians', key: 'k1', pathname: '/civ/Armenians', search: '', hash: '#more' };
+    const snap = { sourceKey: 'k1', sourcePath: '/civ/Armenians', sourceSearch: '', sourceHash: '', sourceIdx: 2, civ: 'Armenians', targetTestId: 'civ-profile-tool-formations', destinationPath: '/formations', scrollY: 1800 };
+    const loc = { civ: 'Armenians', key: 'k1', pathname: '/civ/Armenians', search: '', hash: '' };
     expect(matchesCivToolReturn(snap, loc, { idx: 3, pathname: '/formations' }, { key: 'k1', idx: 2 })).toBe(true);
     expect(matchesCivToolReturn(snap, loc, { idx: 4, pathname: '/formations' }, { key: 'k1', idx: 2 })).toBe(false);
     expect(matchesCivToolReturn(snap, loc, { idx: 3, pathname: '/compare' }, { key: 'k1', idx: 2 })).toBe(false);
@@ -208,6 +208,16 @@ describe('Single dynamic chunk & zero heavy static dependency guards', () => {
     const civReachable = reachableFrom('src/app/CivDetailPage.tsx', buildStaticImportGraph(true));
     for (const p of ['src/domain/civFormations.ts', 'src/data/civFormations.ts', 'data/content/civ-formations.json']) expect(civReachable.has(p)).toBe(false);
     expect([...civReachable].filter((file) => file.startsWith('src/features/formations/'))).toEqual([]);
+
+    const civStatic = reachableFrom('src/app/CivDetailPage.tsx', buildStaticImportGraph(false));
+    for (const forbidden of [
+      'data/game/page-metadata.json',
+      'data/content/civ-formations.json',
+      'src/data/core.ts',
+      'src/features/civs/components/CivDetailShareCard.tsx',
+    ]) {
+      expect(civStatic.has(forbidden), `CivDetailPage 静态图不得直达 ${forbidden}`).toBe(false);
+    }
 
     const formationsStatic = reachableFrom('src/features/formations/FormationsPage.tsx', buildStaticImportGraph(false));
     for (const forbidden of [

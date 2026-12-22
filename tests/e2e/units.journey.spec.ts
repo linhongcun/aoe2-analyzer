@@ -6,24 +6,9 @@
 import eco from '../../data/game/eco.json' with { type: 'json' };
 import units from '../../data/game/units.json' with { type: 'json' };
 import {
-  applyTheme,
-  expect,
-  expectAgeValue,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectNoWrappedNums,
-  expectResponsiveClean,
-  expectTouchTargets,
-  hashParams,
-  nextFrames,
-  openCounterDetails,
-  openRoute,
-  pickAge,
-  pickCiv,
-  test,
-  withIsolatedPage,
-  type Locator,
-  type Page,
+  applyTheme, expect, expectAgeValue, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums,
+  expectResponsiveClean, expectTouchTargets, hashParams, nextFrames, openCounterDetails, openRoute,
+  pickAge, pickCiv, test, withIsolatedPage, type Locator, type Page,
 } from './helpers/journey';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -33,70 +18,37 @@ const paladin = units.find((u) => u.id === 569)!;
 const modeBtn = (page: Page, name: '基础属性' | '文明加成' | '帝王满科技') =>
   page.locator('#unit-core [role="radiogroup"][aria-label="属性视图模式"]').getByRole('radio', { name, exact: true });
 
-interface UnitFilterRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
+interface UnitFilterRect { x: number; y: number; width: number; height: number }
 interface UnitFilterGeometry {
   primary: UnitFilterRect & { display: string };
   civPick: UnitFilterRect & { minWidth: string };
-  civ: UnitFilterRect;
-  role: UnitFilterRect;
-  toggle: UnitFilterRect;
-  nameText: string;
-  nameLines: number;
-  nameClientWidth: number;
-  nameScrollWidth: number;
-  smallVisible: boolean;
-  iconWidth: number;
-  iconHeight: number;
+  civ: UnitFilterRect; role: UnitFilterRect; toggle: UnitFilterRect;
+  nameText: string; nameLines: number; nameClientWidth: number; nameScrollWidth: number;
+  smallVisible: boolean; iconWidth: number; iconHeight: number;
 }
-
 async function readUnitFilterGeometry(page: Page): Promise<UnitFilterGeometry> {
   return page.evaluate(() => {
-    const must = (selector: string): HTMLElement => {
-      const el = document.querySelector<HTMLElement>(selector);
-      if (!el) throw new Error(`missing ${selector}`);
-      return el;
-    };
-    const rect = (el: HTMLElement) => {
-      const r = el.getBoundingClientRect();
-      return { x: r.x, y: r.y, width: r.width, height: r.height };
-    };
+    const must = (s: string) => { const el = document.querySelector<HTMLElement>(s); if (!el) throw new Error(`missing ${s}`); return el; };
+    const rect = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
     const lineCount = (el: HTMLElement) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
+      const range = document.createRange(); range.selectNodeContents(el);
       const lines: { top: number; bottom: number }[] = [];
-      for (const r of [...range.getClientRects()].filter((item) => item.width > 0 && item.height > 0)) {
-        if (!lines.some((line) => r.top < line.bottom - 2 && r.bottom > line.top + 2)) lines.push({ top: r.top, bottom: r.bottom });
+      for (const r of [...range.getClientRects()].filter((i) => i.width > 0 && i.height > 0)) {
+        if (!lines.some((l) => r.top < l.bottom - 2 && r.bottom > l.top + 2)) lines.push({ top: r.top, bottom: r.bottom });
       }
       return lines.length;
     };
-    const primary = must('#units .unit-filters-primary');
-    const civPick = must('#units .unit-filters-primary > .civpick');
-    const civ = must('#uciv');
-    const role = must('#urole');
-    const toggle = must('#units .cat-filter-toggle');
-    const name = must('#uciv .cp-name');
-    const icon = document.querySelector<HTMLElement>('#uciv :is(.ico, .cp-noico)');
-    const iconRect = icon?.getBoundingClientRect();
+    const primary = must('#units .unit-filters-primary'), civPick = must('#units .unit-filters-primary > .civpick');
+    const civ = must('#uciv'), role = must('#urole'), toggle = must('#units .cat-filter-toggle'), name = must('#uciv .cp-name');
+    const iconRect = document.querySelector<HTMLElement>('#uciv :is(.ico, .cp-noico)')?.getBoundingClientRect();
     const small = name.querySelector('small');
     return {
       primary: { ...rect(primary), display: getComputedStyle(primary).display },
       civPick: { ...rect(civPick), minWidth: getComputedStyle(civPick).minWidth },
-      civ: rect(civ),
-      role: rect(role),
-      toggle: rect(toggle),
-      nameText: name.innerText.trim(),
-      nameLines: lineCount(name),
-      nameClientWidth: name.clientWidth,
-      nameScrollWidth: name.scrollWidth,
+      civ: rect(civ), role: rect(role), toggle: rect(toggle),
+      nameText: name.innerText.trim(), nameLines: lineCount(name), nameClientWidth: name.clientWidth, nameScrollWidth: name.scrollWidth,
       smallVisible: Boolean(small && getComputedStyle(small).display !== 'none' && small.getBoundingClientRect().width > 0),
-      iconWidth: iconRect?.width ?? 0,
-      iconHeight: iconRect?.height ?? 0,
+      iconWidth: iconRect?.width ?? 0, iconHeight: iconRect?.height ?? 0,
     };
   });
 }
@@ -327,36 +279,13 @@ test('counters, reverse counter -> duel roundtrip, civ full-tech rank & responsi
 });
 
 
-interface PeerCellGeom {
-  key: string;
-  visualRow: string;
-  col: string;
-  valueBottom?: number;
-  barTop?: number;
-  barBottom?: number;
-  refTop?: number;
-  diffTop?: number;
-  baseTop?: number;
-}
-
+interface PeerCellGeom { key: string; visualRow: string; col: string; valueBottom?: number; barTop?: number; barBottom?: number; refTop?: number; diffTop?: number; baseTop?: number }
 async function readPeerCells(page: Page): Promise<PeerCellGeom[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('#unit-core .ud-peer-cell')].map((cell) => {
-      const cs = getComputedStyle(cell);
-      const top = (selector: string) => cell.querySelector(selector)?.getBoundingClientRect().top;
-      const num = cell.querySelector('.ud-stat-val .num')?.getBoundingClientRect();
-      const bar = cell.querySelector('.ud-peer-bar-slot')?.getBoundingClientRect();
-      return {
-        key: cell.dataset.stat ?? '',
-        visualRow: cs.gridRowStart,
-        col: cs.gridColumnStart,
-        valueBottom: num?.bottom,
-        barTop: bar?.top,
-        barBottom: bar?.bottom,
-        refTop: top('.ud-peer-ref-line'),
-        diffTop: top('.ud-peer-diff-block'),
-        baseTop: top('.ud-peer-self-line'),
-      };
+      const cs = getComputedStyle(cell), top = (s: string) => cell.querySelector(s)?.getBoundingClientRect().top;
+      const num = cell.querySelector('.ud-stat-val .num')?.getBoundingClientRect(), bar = cell.querySelector('.ud-peer-bar-slot')?.getBoundingClientRect();
+      return { key: cell.dataset.stat ?? '', visualRow: cs.gridRowStart, col: cs.gridColumnStart, valueBottom: num?.bottom, barTop: bar?.top, barBottom: bar?.bottom, refTop: top('.ud-peer-ref-line'), diffTop: top('.ud-peer-diff-block'), baseTop: top('.ud-peer-self-line') };
     }),
   );
 }
@@ -595,4 +524,73 @@ test('unit peer grid keeps form switching scroll anchor and adjacent read-only r
   await openRoute(page, '/unit/1761', 'button.ud-peer-cell[data-stat="rng"]', { viewport: { width: 1280, height: 900 } }); await expectPeerReady(page); expectPeerAligned(await readPeerCells(page), '精锐战车远程');
   await page.locator('[data-weapon="melee"]').click(); await expect(page).toHaveURL(/#\/unit\/1740/); await expectPeerReady(page); expectPeerAligned(await readPeerCells(page), '精锐战车近战');
   for (const mode of ['文明加成', '帝王满科技'] as const) { await modeBtn(page, mode).click(); await expectPeerReady(page); expectPeerAligned(await readPeerCells(page), `精锐战车${mode}`); }
+});
+
+test('age counter table stays compact across five units, keeps Franks full-tech base fixed, and separates related-tech copy', async ({ page }) => {
+  const counterSel = 'section[aria-label="按时代类别加成对照"]';
+  const cases = [
+    { id: 38, limits: { 1280: 360, 390: 420, 360: 450 } }, { id: 283, limits: { 1280: 360, 390: 420, 360: 450 } },
+    { id: 569, limits: { 1280: 360, 390: 420, 360: 450 } }, { id: 8, limits: { 390: 380 } }, { id: 530, limits: { 390: 380 } },
+  ] as const;
+  for (const { id, limits } of cases) {
+    await openRoute(page, `/unit/${id}`, counterSel, { viewport: { width: 1280, height: 900 }, theme: 'light', waitFonts: true });
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      for (const width of [1280, 390, 360] as const) {
+        await page.setViewportSize({ width, height: width === 1280 ? 900 : width === 390 ? 844 : 800 }); await nextFrames(page, 2);
+        const m = await page.locator(counterSel).evaluate((el) => {
+          const r = el.getBoundingClientRect(), lr = el.querySelector<HTMLAnchorElement>('.ud-ac-data-link')?.getBoundingClientRect();
+          return { h: r.height, sw: el.scrollWidth, cw: el.clientWidth, lw: lr?.width ?? 0, lh: lr?.height ?? 0, text: el.textContent ?? '' };
+        });
+        await expectNoHorizontalOverflow(page, `/unit/${id} ${theme}@${width} 页面横向溢出`);
+        expect(m.sw, `/unit/${id} ${theme}@${width} 小表横向溢出`).toBeLessThanOrEqual(m.cw + 1);
+        await expectNoWrappedNums(page, counterSel, `/unit/${id} ${theme}@${width} 数值折行`);
+        expect(m.lw, `/unit/${id} ${theme}@${width} 数据说明宽`).toBeGreaterThanOrEqual(44);
+        expect(m.lh, `/unit/${id} ${theme}@${width} 数据说明高`).toBeGreaterThanOrEqual(44);
+        expect(m.text).toContain('DE 188329');
+        const cap = limits[width as keyof typeof limits];
+        if (cap !== undefined) expect(m.h, `/unit/${id} ${theme}@${width} 高度 ${m.h.toFixed(2)}px`).toBeLessThanOrEqual(cap);
+      }
+      if (id === 569 || id === 8) {
+        await page.setViewportSize({ width: 1280, height: 900 }); await nextFrames(page, 2);
+        await expectAxeClean(page, { include: '#unit', tags: AXE_TAGS, label: `/unit/${id} ${theme}@1280 axe` });
+        await page.setViewportSize({ width: 390, height: 844 }); await nextFrames(page, 2);
+        await expectAxeClean(page, { include: counterSel, tags: AXE_TAGS, label: `/unit/${id} ${theme}@390 axe` });
+      }
+    }
+  }
+  for (const id of [40, 1813, 4, 358] as const) {
+    await openRoute(page, `/unit/${id}`, '#unit h1', { viewport: { width: 390, height: 844 }, theme: 'light' });
+    await expect(page.locator(counterSel)).toHaveCount(0);
+  }
+  await openRoute(page, '/unit/569', counterSel, { viewport: { width: 390, height: 844 }, theme: 'light', waitFonts: true });
+  await page.locator(`${counterSel} .ud-ac-data-link`).click(); await expect(page).toHaveURL(/#\/about-data$/);
+  await openRoute(page, '/unit/569', counterSel, { viewport: { width: 390, height: 844 }, theme: 'light', waitFonts: true });
+  const baseTableText = (await page.locator(`${counterSel} table`).textContent()) ?? '';
+  await pickCiv(page, '#unitciv', 'Franks'); await modeBtn(page, '帝王满科技').click();
+  await expect(page.locator(`${counterSel} table`)).toHaveText(baseTableText);
+  await expect(page.locator('#unit-reverse-counters')).toContainText('需要警惕');
+  await openCounterDetails(page);
+  await expect(page.locator('#reverse-counter-age')).toBeVisible();
+  await expect(page.locator('#unit-reverse-counters [data-t="reverse-counter-pk"]').first()).toBeVisible();
+  for (const id of [569, 4] as const) {
+    await openRoute(page, `/unit/${id}`, '[data-t="unit-related-techs"]', { viewport: { width: 1280, height: 900 }, theme: 'light', waitFonts: true });
+    for (const width of [1280, 390, 360] as const) {
+      await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 }); await nextFrames(page, 2);
+      const gap = await page.locator('[data-t="unit-related-techs"]').evaluate((root) => {
+        const kicker = root.querySelector<HTMLElement>('.ud-kicker'), link = root.querySelector<HTMLElement>('.uchips .ulink');
+        if (!kicker || !link) throw new Error('missing related-tech kicker or link');
+        const range = document.createRange(); range.selectNodeContents(kicker);
+        const lastBottom = Math.max(...[...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => r.bottom));
+        const lr = link.getBoundingClientRect();
+        return { gap: lr.top - lastBottom, lw: lr.width, lh: lr.height };
+      });
+      expect(gap.gap, `/unit/${id}@${width} 相关科技净距 ${gap.gap.toFixed(2)}px`).toBeGreaterThan(0);
+      expect(gap.lw, `/unit/${id}@${width} 首项科技宽`).toBeGreaterThanOrEqual(44);
+      expect(gap.lh, `/unit/${id}@${width} 首项科技高`).toBeGreaterThanOrEqual(44);
+    }
+    const firstTech = page.locator('[data-t="unit-related-techs"] .uchips .ulink').first();
+    const href = await firstTech.getAttribute('href');
+    await firstTech.click(); await expect(page).toHaveURL(new RegExp(href!.replace(/^#/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
 });

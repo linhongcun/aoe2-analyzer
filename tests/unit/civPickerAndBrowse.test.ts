@@ -229,7 +229,7 @@ describe('目录预览选中、文明浏览排序/回程、科技树双轴定位
     const toolSnap: CivToolSnapshot = { sourceKey: 'k-o', sourcePath: '/civ/Franks', sourceSearch: '', sourceHash: '', sourceIdx: 1, civ: 'Franks', targetTestId: 'civ-head-techtree', destinationPath: '/civ/Franks', destinationHash: '#techtree', scrollY: 0 };
     expect([
       matchesCivToolReturn(toolSnap, { civ: 'Franks', key: 'k-o', pathname: '/civ/Franks', search: '', hash: '' }, { idx: 2, pathname: '/civ/Franks', hash: '#techtree' }, { key: 'k-o', idx: 1 }),
-      matchesCivToolReturn(toolSnap, { civ: 'Franks', key: 'k-o', pathname: '/civ/Franks', search: '', hash: '' }, { idx: 2, pathname: '/civ/Franks', hash: '#more' }, { key: 'k-o', idx: 1 }),
+      matchesCivToolReturn(toolSnap, { civ: 'Franks', key: 'k-o', pathname: '/civ/Franks', search: '', hash: '' }, { idx: 2, pathname: '/civ/Franks', hash: '#kit' }, { key: 'k-o', idx: 1 }),
     ]).toEqual([true, false]);
 
     expect([

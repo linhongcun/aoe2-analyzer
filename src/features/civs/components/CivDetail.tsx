@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useEffect, useMemo, useRef, type ComponentType, type MouseEventHandler } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, type ComponentType, type MouseEventHandler } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import { civArchSet } from '../../../domain/civArchitecture';
@@ -46,8 +46,9 @@ import { useCivToolReturn } from './useCivToolReturn';
 import './civ-read.css';
 import './civ-kit.css';
 
+const CivDetailShareCard = lazy(() => import('./CivDetailShareCard'));
 const TAB_ANCHOR: Record<string, string> = { ov: 'identity', data: 'identity', tech: 'kit', techtree: 'techtree', history: 'patches' };
-const CHAPTERS = [['identity', '概览'], ['bonuses', '加成'], ['kit', '兵种与科技'], ['techtree', '科技树'], ['patches', '更新日志'], ['more', '工具 · 阵容推荐']] as const;
+const CHAPTERS = [['identity', '概览'], ['bonuses', '加成'], ['kit', '兵种与科技'], ['techtree', '科技树'], ['patches', '更新日志']] as const;
 type TechTreeComponent = ComponentType<{ civEn: string; resources: CoreTreesResources; onSelectCiv?: (nextEn: string) => void }>;
 
 const chapterFocusTarget = (id: string) => {
@@ -145,7 +146,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
       if (!target) return;
       target.scrollIntoView({ block: 'start' });
       if (focus) chapterFocusTarget(id)?.focus({ preventScroll: true });
-      if ((id === 'techtree' || id === 'patches' || id === 'more') && typeof ResizeObserver !== 'undefined') {
+      if ((id === 'techtree' || id === 'patches') && typeof ResizeObserver !== 'undefined') {
         const readRoot = document.querySelector<HTMLElement>('.civ-read');
         if (!readRoot) return;
         let lastHeight = readRoot.getBoundingClientRect().height;
@@ -170,12 +171,6 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const regionalUnits = core ? civRegionalUnitItems(c, core.units, core.techs) : [];
   const regionalBuildingItems = core ? regionalBuildings(c.en, core.buildings) : [];
   const hasShared = regionalUnits.length > 0 || regionalBuildingItems.length > 0;
-  const tools = [
-    ['civ-tool-builds', `/sandbox?civ=${c.en}`, '/sandbox', '沙盘推演', 'compass', false],
-    ['civ-tool-production', `/production?civ=${c.en}`, '/production', '持续生产', 'factory', false],
-    ['civ-tool-train-total', `/production?mode=train-total&civ=${c.en}`, '/production', '训练总价', 'calculator', false],
-    ['civ-tool-formations', `/formations?civ=${c.en}`, '/formations', '打开阵容推荐', 'users', true],
-  ] as const;
   const switchCiv = (nextEn: string, hash = '') => {
     if (!nextEn || nextEn === c.en) return;
     const preserved = new URLSearchParams();
@@ -364,7 +359,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
             </section>
           </>
         }
-        aside={<CivProfileCard civ={c} onCaptureTool={toolReturn.captureClick} />}
+        aside={<CivProfileCard civ={c} notice={toolReturn.notice} onCaptureTool={toolReturn.captureClick} />}
         asideLabel="准备一局"
         fullWidth={
           <>
@@ -374,32 +369,9 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
             </section>
             <DetailSource note="加成、单位与科技来自当前数据目录" />
             <EntityTimeline id="patches" testId="civ-patches" className="civ-patches" headingLevel={2} state={timeline} />
-            <section className="civ-more" id="more" data-testid="civ-more">
-              <h2 id="civ-more-title" tabIndex={-1}>用工具继续研究</h2>
-              <p className="civ-more-lead">只带入{c.zh}，不预设地图、时代、资源、科技或兵量。</p>
-              {toolReturn.notice && (
-                <p className="civ-more-return-notice" role="status" aria-live="polite">
-                  {toolReturn.notice}
-                </p>
-              )}
-              <div className="civ-more-tools" data-testid="civ-related-tools">
-                {tools.map(([id, to, destPath, label, icon, featured]) => (
-                  <Link
-                    key={id}
-                    className={featured ? 'civ-more-tool is-featured' : 'civ-more-tool'}
-                    data-testid={id}
-                    to={to}
-                    onClick={toolReturn.captureClick(id, destPath)}
-                  >
-                    <Icon name={icon} />
-                    <span>{label}</span>
-                  </Link>
-                ))}
-              </div>
-              <div className="civ-more-notes">
-                <p>阵容推荐默认显示帝王时代，可切换时代和调整兵量。</p>
-              </div>
-            </section>
+            <Suspense fallback={null}>
+              <CivDetailShareCard key={c.en} civ={c} />
+            </Suspense>
           </>
         }
       />

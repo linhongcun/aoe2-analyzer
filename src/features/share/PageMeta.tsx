@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { canonicalMetaKey, PAGE_META, sharePageUrl, SITE_NAME } from '../../domain/sharePage';
-import ShareImage from '../../shared/ui/ShareImage';
 import { productionMode, PRODUCTION_MODE_LABELS, selectedProductionMode } from '../../domain/productionMode';
 const notFoundMeta: (typeof PAGE_META)[string] = {
   title: '找不到该页',
@@ -48,10 +47,5 @@ export default function PageMeta({
     const image = ['civ', 'build'].includes(meta.kind ?? '') ? key.slice(1).replaceAll('/', '-') : 'default';
     set('og:image', new URL(`og/${image}.png`, document.baseURI).href, true);
   }, [meta, pathname, search, key]);
-  if (meta.kind !== 'civ') return null;
-  return (
-    <div className="page-share">
-      <ShareImage title={meta.title} stats={meta.stats!} icon={meta.icon} note={meta.note!} />
-    </div>
-  );
+  return null;
 }

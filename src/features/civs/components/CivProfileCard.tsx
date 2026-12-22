@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../../../shared/ui/Icon';
 
 interface CivProfileCardProps {
   readonly civ: Civ;
+  readonly notice?: string;
   readonly onCaptureTool?: (targetTestId: string, destinationPath: string) => MouseEventHandler<HTMLAnchorElement>;
 }
 
@@ -16,17 +17,27 @@ interface PrepToolItem {
   readonly icon: IconName;
   readonly title: string;
   readonly desc: ReactNode;
+  readonly featured?: boolean;
 }
 
-export function CivProfileCard({ civ, onCaptureTool }: CivProfileCardProps) {
+export function CivProfileCard({ civ, notice, onCaptureTool }: CivProfileCardProps) {
   const tools: readonly PrepToolItem[] = [
+    {
+      testId: 'civ-profile-tool-formations',
+      to: `/formations?civ=${civ.en}`,
+      destinationPath: '/formations',
+      icon: 'users',
+      title: '阵容推荐',
+      desc: '默认帝王，可调时代、黄金档位和兵量',
+      featured: true,
+    },
     {
       testId: 'civ-profile-tool-builds',
       to: `/sandbox?civ=${civ.en}`,
       destinationPath: '/sandbox',
       icon: 'compass',
       title: '沙盘推演',
-      desc: '自由推演经济与升时代时点',
+      desc: '推演经济发展与升时代时机',
     },
     {
       testId: 'civ-profile-tool-production',
@@ -42,7 +53,7 @@ export function CivProfileCard({ civ, onCaptureTool }: CivProfileCardProps) {
       destinationPath: '/production',
       icon: 'calculator',
       title: '训练总价',
-      desc: '算指定兵量资源与训练耗时',
+      desc: '按兵量算资源总价和训练耗时',
     },
   ];
 
@@ -55,11 +66,16 @@ export function CivProfileCard({ civ, onCaptureTool }: CivProfileCardProps) {
         <p id="civ-profile-tools-title" className="civ-profile-tools-title ds-muted-sm">
           只带入{civ.zh}，其余条件在工具里设置。
         </p>
-        <div className="civ-profile-tools ds-grid-2-sm" role="group" aria-labelledby="civ-profile-tools-title">
+        {notice && (
+          <p className="civ-profile-return-notice" role="status" aria-live="polite">
+            {notice}
+          </p>
+        )}
+        <div className="civ-profile-tools" role="group" aria-labelledby="civ-profile-tools-title">
           {tools.map((tool) => (
             <Link
               key={tool.testId}
-              className="civ-tool-link"
+              className={tool.featured ? 'civ-tool-link is-featured' : 'civ-tool-link'}
               data-testid={tool.testId}
               to={tool.to}
               onClick={onCaptureTool ? onCaptureTool(tool.testId, tool.destinationPath) : undefined}
@@ -68,9 +84,12 @@ export function CivProfileCard({ civ, onCaptureTool }: CivProfileCardProps) {
                 <Icon name={tool.icon} />
               </span>
               <span className="civ-tool-body">
-                <span className="civ-tool-name">{tool.title}</span> <span className="civ-tool-desc ds-muted-xs">{tool.desc}</span>
+                <span className="civ-tool-head">
+                  <span className="civ-tool-name">{tool.title}</span>
+                  <Icon name="chevron-right" className="ic civ-profile-chevron" />
+                </span>
+                <span className="civ-tool-desc ds-muted-xs">{tool.desc}</span>
               </span>
-              <Icon name="chevron-right" className="ic civ-profile-chevron" />
             </Link>
           ))}
         </div>

@@ -14,6 +14,7 @@ import TechDetail from '../../src/features/techs/components/TechDetail';
 import { techEffectText } from '../../src/features/techs/techEffectText';
 import UnitDetail from '../../src/features/units/components/UnitDetail';
 import SimPanel, { ArmorClasses, BonusTable, type SimPanelProps } from '../../src/shared/ui/sim/SimPanel';
+import { DATA_SOURCES } from '../../src/shared/utils/dataInfo';
 import { SIM_CTX, TREES } from './helpers/coreContext';
 
 const state = vi.hoisted(() => ({ core: null as typeof CORE | null, trees: null as typeof TREES | null }));
@@ -31,8 +32,26 @@ beforeAll(async () => {
 });
 
 const visible = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const plainText = (html: string) => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 const renderUnit = (id: number) => renderToStaticMarkup(createElement(StaticRouter, { location: `/unit/${id}` }, createElement(UnitDetail)));
-const counterRow = (html: string, pair = '358-38') => html.match(new RegExp(`<article[^>]*data-counter-pair="${pair}"[^>]*>([\\s\\S]*?)<\\/article>`))?.[1] ?? '';
+const counterSection = (html: string) => html.match(/<section[^>]*aria-label="按时代类别加成对照"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
+
+function counterBlock(html: string, pair = '358-38'): string {
+  const sec = counterSection(html);
+  const escaped = pair.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const openRe = new RegExp(`<div\\b[^>]*data-pairs="(?:[^"]*\\s)?${escaped}(?:\\s[^"]*)?"[^>]*>`, 'g');
+  const match = openRe.exec(sec);
+  if (!match) return '';
+  let depth = 1;
+  const tagRe = /<\/?div\b[^>]*>/g;
+  tagRe.lastIndex = openRe.lastIndex;
+  let tag: RegExpExecArray | null;
+  while ((tag = tagRe.exec(sec)) !== null) {
+    depth += tag[0].startsWith('</') ? -1 : 1;
+    if (depth === 0) return sec.slice(match.index, tagRe.lastIndex);
+  }
+  return '';
+}
 
 function withUnits(changes: Record<number, Unit | undefined>, check: () => void) {
   const map = { ...CORE.unitById };
@@ -57,33 +76,164 @@ function withUnits(changes: Record<number, Unit | undefined>, check: () => void)
 }
 
 describe('单位克制类别贡献、护甲数值、负加成、溅射与巨投两态', () => {
-  it('按时代类别加成对照（38/283/569/8/530）与单类负贡献/损坏数据隔离', () => {
-    for (const [id, pairs] of [
-      [38, [['358-38', '骑兵', 22], ['329-38', '骑兵', 9], ['359-283', '骑兵', 32], ['330-283', '骑兵', 18], ['359-569', '骑兵', 32], ['330-569', '骑兵', 18]]],
-      [8, [['7-8', '弓手', 3], ['6-8', '弓手', 4], ['6-530', '弓手', 4]]],
-    ] as const) {
+  it('按时代类别加成对照（38/283/569/8/530）：合并拆分、全零/非零分层与异常降级', () => {
+    const zeroNote = '各目标类别护甲均为 0，最终类别贡献等于攻击加成。';
+    for (const [id, currentName] of [[38, '骑士'], [283, '重装骑士'], [569, '游侠']] as const) {
       const html = renderUnit(id);
-      for (const [pair, cat, val] of pairs) {
-        const t = visible(counterRow(html, pair));
-        expect(t).toContain(`${cat}攻击加成 ${val}`);
-        expect(t).toContain(`该类别贡献 ${val}`);
+      const sec = counterSection(html);
+      const text = plainText(sec);
+      expect(sec).toContain('<caption class="sr-only">攻方兵种线对各时代目标的骑兵类加成贡献</caption>');
+      expect(sec).toContain('aria-describedby="');
+      expect(sec.match(/<th[^>]*scope="col"/g)).toHaveLength(3);
+      expect(sec.match(/<th[^>]*scope="row"/g)).toHaveLength(2);
+      expect(sec).toContain(`ud-ac-target-current">${currentName}<span class="sr-only">（当前页）</span>`);
+      expect(sec.match(/两者相同/g)).toHaveLength(1);
+      expect(sec.match(/各目标类别护甲均为/g)).toHaveLength(1);
+      expect(text).toContain(zeroNote);
+      expect(text).toContain('常规目录固定基础值不含科技、文明及团队加成，仅列骑兵类加成贡献，不代表单次总伤害或胜负，特殊形态未列，实际可用性与升级见科技树。');
+      expect(text).toContain(`来源：aoe2techtree 目录攻击加成与护甲类别，DE ${DATA_SOURCES.patch.build}`);
+      expect(sec).toContain('href="/about-data"');
+      expect(sec).not.toContain('<dl class="ud-ac-detail">');
+      for (const [pair, val] of [['358-38', '+22'], ['329-38', '+9'], ['359-283', '+32'], ['330-283', '+18'], ['359-569', '+32'], ['330-569', '+18']] as const) {
+        expect(visible(counterBlock(html, pair))).toContain(val);
       }
     }
-    expect(renderUnit(280)).not.toContain('aria-label="按时代类别加成对照"');
 
-    for (const [atk, arm, dmg] of [[0, 0, 0], [22, 30, 0], [-3, 0, -3], [-3, 4, -3], [-3, -4, 1], [0, -2, 2]] as const) {
+    for (const [id, currentName] of [[8, '长弓兵'], [530, '精锐长弓兵']] as const) {
+      const html = renderUnit(id);
+      const sec = counterSection(html);
+      const text = plainText(sec);
+      expect(sec).toContain('<caption class="sr-only">攻方兵种线对各时代目标的弓手类加成贡献</caption>');
+      expect(sec.match(/<th[^>]*scope="row"/g)).toHaveLength(1);
+      expect(sec).toContain(`ud-ac-target-current">${currentName}<span class="sr-only">（当前页）</span>`);
+      expect(sec).not.toContain('两者相同');
+      expect(sec.match(/各目标类别护甲均为/g)).toHaveLength(1);
+      expect(text).toContain('常规目录固定基础值不含科技、文明及团队加成，仅列弓手类加成贡献，不代表单次总伤害或胜负，特殊形态未列，实际可用性与升级见科技树。');
+      expect(sec).not.toContain('<dl class="ud-ac-detail">');
+      expect(visible(counterBlock(html, '7-8'))).toContain('封建形态沿用');
+      expect(visible(counterBlock(html, '7-8'))).toContain('+3');
+      expect(visible(counterBlock(html, '6-8'))).toContain('+4');
+      expect(visible(counterBlock(html, '6-530'))).toContain('城堡形态沿用');
+      expect(visible(counterBlock(html, '6-530'))).toContain('+4');
+    }
+
+    for (const id of [280, 40, 553, 1813, 4, 358]) {
+      expect(renderUnit(id)).not.toContain('aria-label="按时代类别加成对照"');
+    }
+
+    // 保留原 6 组边界并补充 (22, 12, +10)
+    for (const [atk, arm, dmg, expectedLabel, expectZeroNote] of [
+      [0, 0, '0', '0', true],
+      [22, 30, '0', '0', false],
+      [-3, 0, '-3', '-3', true],
+      [-3, 4, '-3', '-3', false],
+      [-3, -4, '+1', '+1', false],
+      [0, -2, '+2', '+2', false],
+      [22, 12, '+10', '+10', false],
+    ] as const) {
       const a = structuredClone(CORE.unitById[358]!);
       const d = structuredClone(CORE.unitById[38]!);
       a.atks.find(([n]) => n === '骑兵')![1] = atk;
       d.armc.find(([n]) => n === '骑兵')![1] = arm;
-      withUnits({ 358: a, 38: d }, () => expect(visible(counterRow(renderUnit(38)))).toContain(`该类别贡献 ${dmg}`));
+      withUnits({ 358: a, 38: d }, () => {
+        const html = renderUnit(38);
+        const sec = counterSection(html);
+        const block = visible(counterBlock(html, '358-38'));
+        expect(block).toContain(dmg);
+        if (expectZeroNote) {
+          expect(plainText(sec)).toContain(zeroNote);
+          expect(sec).not.toContain('<dl class="ud-ac-detail">');
+        } else {
+          expect(plainText(sec)).not.toContain(zeroNote);
+          expect(block).toContain(`攻击加成 ${atk}`);
+          expect(block).toContain(`目标类别护甲 ${arm}`);
+          expect(block).toContain(`最终贡献 ${expectedLabel}`);
+        }
+      });
     }
+
+    // 目标数值分化（283 护甲 12、569 护甲 0）：两行均拆段，移除整列「两者相同」与全零说明
+    const halberdier = structuredClone(CORE.unitById[359]!);
+    halberdier.atks.find(([n]) => n === '骑兵')![1] = 22;
+    const cavalier12 = structuredClone(CORE.unitById[283]!);
+    cavalier12.armc.find(([n]) => n === '骑兵')![1] = 12;
+    withUnits({ 359: halberdier, 283: cavalier12 }, () => {
+      const html = renderUnit(569);
+      const sec = counterSection(html);
+      expect(sec).not.toContain('两者相同');
+      expect(plainText(sec)).not.toContain(zeroNote);
+      expect(plainText(counterBlock(html, '359-283'))).toContain('对重装骑士');
+      expect(visible(counterBlock(html, '359-283'))).toContain('攻击加成 22 目标类别护甲 12 最终贡献 +10');
+      expect(plainText(counterBlock(html, '359-569'))).toContain('对游侠（当前页）');
+      expect(visible(counterBlock(html, '359-569'))).toContain('攻击加成 22 目标类别护甲 0 最终贡献 +22');
+      expect(plainText(counterBlock(html, '330-283'))).toContain('对重装骑士');
+      expect(visible(counterBlock(html, '330-283'))).toContain('攻击加成 18 目标类别护甲 12 最终贡献 +6');
+      expect(plainText(counterBlock(html, '330-569'))).toContain('对游侠（当前页）');
+      expect(visible(counterBlock(html, '330-569'))).toContain('攻击加成 18 目标类别护甲 0 最终贡献 +18');
+    });
+
+    // 同列中一行分化时，仍同状态的另一行保持合并并标全目标
+    const camelNoBonus = structuredClone(CORE.unitById[330]!);
+    camelNoBonus.atks = camelNoBonus.atks.filter(([n]) => n !== '骑兵');
+    withUnits({ 359: halberdier, 283: cavalier12, 330: camelNoBonus }, () => {
+      const html = renderUnit(569);
+      expect(counterSection(html)).not.toContain('两者相同');
+      expect(plainText(counterBlock(html, '359-283'))).toContain('对重装骑士');
+      expect(plainText(counterBlock(html, '359-569'))).toContain('对游侠（当前页）');
+      expect(plainText(counterBlock(html, '330-283'))).toContain('对重装骑士、游侠（当前页）');
+      expect(visible(counterBlock(html, '330-283'))).toContain('无该类加成');
+      expect(counterBlock(html, '330-283')).toBe(counterBlock(html, '330-569'));
+    });
+
+    // 最终值均为 0 但护甲不同仍须拆分
+    const cav30 = structuredClone(CORE.unitById[283]!);
+    cav30.armc.find(([n]) => n === '骑兵')![1] = 30;
+    const pal25 = structuredClone(CORE.unitById[569]!);
+    pal25.armc.find(([n]) => n === '骑兵')![1] = 25;
+    withUnits({ 359: halberdier, 283: cav30, 569: pal25 }, () => {
+      const html = renderUnit(569);
+      expect(counterSection(html)).not.toContain('两者相同');
+      expect(plainText(counterBlock(html, '359-283'))).toContain('对重装骑士');
+      expect(visible(counterBlock(html, '359-283'))).toContain('攻击加成 22 目标类别护甲 30 最终贡献 0');
+      expect(plainText(counterBlock(html, '359-569'))).toContain('对游侠（当前页）');
+      expect(visible(counterBlock(html, '359-569'))).toContain('攻击加成 22 目标类别护甲 25 最终贡献 0');
+    });
+
+    // 状态分化与异常优先级
     const noCat = structuredClone(CORE.unitById[358]!);
     noCat.atks = noCat.atks.filter(([n]) => n !== '骑兵');
-    withUnits({ 358: noCat }, () => expect(visible(counterRow(renderUnit(38)))).toContain('无该类加成'));
+    withUnits({ 358: noCat }, () => {
+      const html = renderUnit(38);
+      expect(visible(counterBlock(html, '358-38'))).toContain('无该类加成');
+      expect(plainText(counterSection(html))).not.toContain(zeroNote);
+    });
+    const noArmor = structuredClone(CORE.unitById[38]!);
+    noArmor.armc = noArmor.armc.filter(([n]) => n !== '骑兵');
+    withUnits({ 38: noArmor }, () => {
+      expect(visible(counterBlock(renderUnit(38), '358-38'))).toContain('不匹配，不参与该类别伤害');
+    });
     const badTarget = structuredClone(CORE.unitById[283]!);
     (badTarget as unknown as Record<string, unknown>).armc = undefined;
-    withUnits({ 359: { ...CORE.unitById[359]!, atks: [] }, 283: badTarget }, () => expect(visible(counterRow(renderUnit(38), '359-283'))).toContain('数据待确认'));
+    withUnits({ 359: { ...CORE.unitById[359]!, atks: [] }, 283: badTarget }, () => {
+      const html = renderUnit(38);
+      expect(counterSection(html)).not.toContain('两者相同');
+      expect(visible(counterBlock(html, '359-283'))).toContain('数据待确认');
+      expect(visible(counterBlock(html, '359-569'))).toContain('无该类加成');
+    });
+    const dupCat = structuredClone(CORE.unitById[358]!);
+    dupCat.atks = [...dupCat.atks, ['骑兵', 10]];
+    withUnits({ 358: dupCat }, () => {
+      expect(visible(counterBlock(renderUnit(38), '358-38'))).toContain('数据待确认');
+    });
+    withUnits({ 7: undefined, 530: undefined }, () => {
+      const html = renderUnit(8);
+      const block = counterBlock(html, '7-8');
+      expect(visible(block)).toContain('攻方资料待确认');
+      expect(visible(block)).toContain('数据待确认');
+      expect(block).not.toContain('封建形态沿用');
+      expect(block).not.toContain('<img');
+      expect(visible(counterSection(html))).toContain('目标资料待确认');
+    });
   });
 
   it('护甲类别保留零/负护甲、负攻击加成公式与同屏说明', () => {

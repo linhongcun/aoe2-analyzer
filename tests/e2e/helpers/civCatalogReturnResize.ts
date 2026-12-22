@@ -2,7 +2,7 @@ import { expect, nextFrames, type Page } from './journey';
 import {
   expectCatalogDestination,
   expectFirstEvidenceAfterTab,
-  expectFormationsAfterShiftTab,
+  expectPatchesAfterShiftTab,
   readCatalogEntryGeometry,
   readStableCatalogEntryGeometry,
 } from './civCatalogReturn';
@@ -171,7 +171,7 @@ export async function expectCatalogFirstKeyRoundTrip(page: Page, civ: CatalogRes
     await expect(link).toBeFocused();
     return;
   }
-  await expectFormationsAfterShiftTab(page);
+  await expectPatchesAfterShiftTab(page);
   await page.keyboard.press('Tab');
   await expect(link).toBeFocused();
 }
