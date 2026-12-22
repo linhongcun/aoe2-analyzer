@@ -310,7 +310,6 @@ export default function Market() {
       loadState={{ status: 'ready' }}
       header={{
         flush: true,
-        kicker: 'MARKET BUDGET',
         title: '市场买卖',
         description: '按订单顺序核对收支，看看哪一组会停下。',
         dock: {

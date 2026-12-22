@@ -27,9 +27,9 @@
 :is(.fm-help-toggle, .formation-copy-btn, .fm-alt-trigger, .fm-step-btn) .ic { width: 16px; height: 16px; }
 :is(.fm-civ-detail-link, .fm-candidate-link) .ic { width: 15px; height: 15px; }
 
-.fm-help-panel { margin: 0 0 var(--space-4); padding: var(--space-4) var(--space-5); border-radius: var(--radius-lg); color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.65; }
+.fm-help-panel { margin: 0 0 var(--space-5); padding: var(--space-4) var(--space-5); border-radius: var(--radius-lg); color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.65; }
 .fm-help-panel p, .fm-weakness-bar p, .fm-total-error p, .fm-info-box p, .fm-conflict-copy p { margin: 0; }
-.formation-copy-wrap { position: relative; display: inline-flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+.formation-copy-wrap { position: relative; display: inline-flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); max-width: 100%; }
 .formation-copy-fallback { width: min(360px, 85vw); padding: var(--space-3); box-shadow: var(--shadow-2); }
 .formation-copy-fallback-label { margin: 0; color: var(--color-muted); font-size: var(--fs-xs); font-weight: 650; }
 .formation-copy-input { width: 100%; min-height: 36px; padding: 4px var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-text); font-family: var(--font-mono); font-size: var(--fs-xs); }
@@ -57,7 +57,7 @@
 .fm-main-card.is-non-imperial { grid-template-areas: 'roster cost' 'links links' 'more more'; grid-template-rows: 1fr auto auto; }
 .fm-roster-section { grid-area: roster; gap: var(--space-5); min-width: 0; padding: var(--fm-gutter); border-right: 1px solid var(--color-line); }
 .fm-roster-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); min-height: 44px; }
-.fm-lineup-title { margin: 0; color: var(--color-text); font-size: clamp(22px, 2.6vw, 30px); font-weight: 800; line-height: 1.25; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.fm-lineup-title { margin: 0; color: var(--color-text); font-size: var(--fs-h2); font-weight: 700; line-height: 1.25; letter-spacing: -0.025em; overflow-wrap: anywhere; }
 .fm-lineup-title:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-sm); }
 .fm-candidate-bar { margin-top: calc(0px - var(--space-3)); }
 .fm-pill { padding: 3px 10px; background: var(--color-tag); color: var(--color-text-2); font-weight: 700; }
@@ -161,7 +161,7 @@
 .formation-empty-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-lg); background: var(--color-accent-soft); color: var(--color-accent); }
 .formation-empty-icon .ic { width: 26px; height: 26px; }
 .formation-state-copy { max-width: 480px; }
-.formation-state-copy h2 { margin: 0; color: var(--color-text); font-size: var(--fs-h2); font-weight: 800; }
+.formation-state-copy h2 { margin: 0; color: var(--color-text); font-size: var(--fs-h2); font-weight: 700; line-height: 1.25; }
 .formation-state-lead { margin: 0; color: var(--color-muted); font-size: var(--fs-body); line-height: 1.6; }
 .formation-empty-picker .cp-trigger { min-height: 44px; padding: 6px 18px; border-radius: var(--radius-pill); background: var(--color-control); font-weight: 650; }
 .formation-state-actions { justify-content: center; }
@@ -202,13 +202,23 @@
   .fm-roster-row .uico.big { width: 48px; height: 48px; }
   .fm-roster-unit-link { font-size: 16px; }
   .fm-roster-qty b { font-size: 24px; }
-  .fm-lineup-title, .fm-price-item strong { font-size: 22px; }
+  .fm-price-item strong { font-size: 22px; }
   .fm-bill-head { padding-top: var(--space-3); }
 }
 @media (max-width: 720px) {
-  .formations-page header.tool-head .tool-head-main { align-items: center; }
+  .formations-page header.tool-head .tool-head-main { align-items: center; gap: var(--space-1); }
   .formations-page header.tool-head .tool-head-copy { flex: 1 1 auto; }
-  .formations-page header.tool-head .tool-head-actions { position: static; inset: auto; padding: 0; border: 0; background: transparent; box-shadow: none; justify-content: flex-end; }
+  .formations-page header.tool-head .tool-head-actions { justify-content: flex-end; gap: var(--space-1); }
+  .formations-page .fm-tool-dock-actions { gap: var(--space-1); }
+  .formations-page .fm-help-toggle,
+  .formations-page .formation-copy-btn { gap: var(--space-1); padding-inline: var(--space-1); }
+  .formations-page .formation-copy-btn { min-width: 134px; }
+  .formations-page .fm-help-panel { margin-bottom: var(--space-2); }
+  .formations-page .fm-lineup-title,
+  .formations-page .formation-state-copy h2 { font-size: 20px; line-height: 1.25; }
+}
+@media (max-width: 600px) {
+  .formations-page header.tool-head .crumbs-row { padding-bottom: 0; }
 }
 @media (max-width: 500px) {
   .formations-page { --fm-gutter: 16px; }
@@ -221,7 +231,6 @@
 @media (max-width: 370px) {
   .formations-page { --fm-gutter: 14px; }
   .fm-age-step { font-size: var(--fs-xs); padding: 0 4px; }
-  .fm-lineup-title { font-size: 20px; }
   .fm-roster-section { padding-top: var(--space-3); gap: var(--space-2); }
   .fm-roster-row { padding-block: var(--space-2); }
   .fm-weakness-bar { padding-inline: var(--space-3); gap: var(--space-2); }

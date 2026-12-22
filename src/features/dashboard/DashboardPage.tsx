@@ -14,6 +14,7 @@ import { SliceStateGuard } from '../../shared/ui/DashboardSectionShell';
 import { Icon } from '../../shared/ui/Icon';
 import { BreadcrumbsRow } from '../../shared/ui/layout';
 import { ToolFooter } from '../../shared/ui/ToolShell';
+import '../../shared/ui/toolPageHeader.css';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import { readDashboardFocusSection } from './components/DashboardPrimitives';
@@ -212,34 +213,34 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
 
   return (
     <section id="dashboard" className="pane dash-page ds-page" aria-labelledby="dashboard-title" onClickCapture={captureReturn}>
-      <BreadcrumbsRow>
-        <nav className="crumbs" aria-label="面包屑">
-          <Link to="/"><Icon name="home" /> 首页</Link>
-          <Icon name="chevron-right" />
-          <span>{SECTION_GROUPS.find((g) => g.key === 'reference')?.title ?? '资料与数据'}</span>
-          <Icon name="chevron-right" />
-          <span>1v1 数据看板</span>
-        </nav>
-      </BreadcrumbsRow>
-
-      <header className="dash-head">
-        <div className="dash-head-copy ds-min-0">
-          <p className="ds-kicker"><span className="ds-diamond" aria-hidden="true" />1V1 STRATEGY DASHBOARD</p>
-          <h1 id="dashboard-title">1v1 数据看板</h1>
-          <p className="dash-head-desc">{activeView.headerDesc}</p>
-        </div>
-        <div className="dash-head-util ds-row">
-          <button type="button" className="btn btn-secondary dash-copy-btn" onClick={() => void share.copy(() => sharePageUrl('/dashboard', resolved.search, document.baseURI))}>
-            <Icon name={share.copied ? 'check' : 'copy'} />
-            {share.copied ? '已复制链接' : '复制当前链接'}
-          </button>
-          <span {...share.statusProps} className="dash-copy-status">{share.status}</span>
-          {share.manualLink && (
-            <label className="dash-copy-fallback ds-muted-xs">
-              完整链接
-              <textarea ref={manualLinkRef} readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />
-            </label>
-          )}
+      <header className="tool-head dash-head">
+        <BreadcrumbsRow>
+          <nav className="crumbs" aria-label="面包屑">
+            <Link to="/"><Icon name="home" /> 首页</Link>
+            <Icon name="chevron-right" />
+            <span>{SECTION_GROUPS.find((g) => g.key === 'reference')?.title ?? '资料与数据'}</span>
+            <Icon name="chevron-right" />
+            <span>1v1 数据看板</span>
+          </nav>
+        </BreadcrumbsRow>
+        <div className="dash-head-main">
+          <div className="dash-head-copy ds-min-0">
+            <h1 id="dashboard-title" className="tool-page-title">1v1 数据看板</h1>
+            <p className="dash-head-desc tool-page-lead">{activeView.headerDesc}</p>
+          </div>
+          <div className="dash-head-util ds-row">
+            <button type="button" className="btn btn-secondary dash-copy-btn" onClick={() => void share.copy(() => sharePageUrl('/dashboard', resolved.search, document.baseURI))}>
+              <Icon name={share.copied ? 'check' : 'copy'} />
+              {share.copied ? '已复制链接' : '复制当前链接'}
+            </button>
+            <span {...share.statusProps} className="dash-copy-status">{share.status}</span>
+            {share.manualLink && (
+              <label className="dash-copy-fallback ds-muted-xs">
+                完整链接
+                <textarea ref={manualLinkRef} readOnly value={share.manualLink} onFocus={(e) => e.currentTarget.select()} />
+              </label>
+            )}
+          </div>
         </div>
       </header>
 

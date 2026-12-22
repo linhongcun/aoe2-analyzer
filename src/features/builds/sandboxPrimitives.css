@@ -1,9 +1,6 @@
 /* 沙盘共享原语：页头、环境条、分段单选槽、胶囊与折叠披露卡。
  * 全部规则限定 #builds.pane，100% 消费 tokens.css 语义令牌，热区 >= 44px，字号 >= 12px。 */
-/* —— 页头与旧链降级提示 —— */
-#builds.pane .bo-catalog-head.sbx-hero { margin: 0 0 var(--space-5); }
-#builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading { margin: 0; color: var(--color-text); font-family: var(--font-sans); font-size: var(--fs-display); font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
-#builds.pane .bo-catalog-head.sbx-hero .bo-catalog-lede { margin: var(--space-2) 0 0; color: var(--color-muted); font-size: var(--fs-body); line-height: 1.55; }
+/* —— 旧链降级提示 —— */
 #builds.pane .bo-feedback-empty { margin: var(--space-3) 0 0; }
 #builds.pane .bo-civ-summary { margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-accent-border); border-radius: var(--radius-md); background: var(--color-good-soft); color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.5; }
 #builds.pane .bo-civ-summary.sbx-env-meta { margin-top: 0; }
@@ -73,26 +70,14 @@
 #builds.pane .sbx-model-note-body { padding: var(--space-2) var(--space-3) var(--space-3); border-top: 1px solid var(--color-line); display: grid; gap: 6px; color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.6; }
 #builds.pane .sbx-model-note-body p { margin: 0; }
 #builds.pane .sbx-model-note-body strong { color: var(--color-text); }
-@media (max-width: 1100px) {
-  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading { font-size: 40px; }
-}
-@media (max-width: 900px) {
-  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading { font-size: var(--fs-h1); }
-}
 @media (max-width: 720px) {
-  #builds.pane .bo-catalog-head.sbx-hero { margin-bottom: var(--space-4); }
-  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading { font-size: 30px; }
-  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-lede { font-size: var(--fs-sm); }
+  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-lede { display: none; }
   #builds.pane .sbx-env-bar { padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); }
   #builds.pane .sbx-env-civ { flex: 1 1 100%; flex-wrap: wrap; }
   #builds.pane .sbx-env-civ-picker { flex: 1 1 170px; width: auto; min-width: 140px; }
   #builds.pane .sbx-env-civ-picker .cp-trigger small { display: none; }
   #builds.pane .sbx-fold-btn { padding: 8px var(--space-2); }
   #builds.pane .sbx-fold-body { padding: var(--space-2); }
-}
-@media (max-width: 600px) {
-  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-title.page-heading { font-size: 32px; }
-  #builds.pane .bo-catalog-head.sbx-hero .bo-catalog-lede { display: none; }
 }
 @media (max-width: 380px) {
   #builds.pane .sbx-seg button { padding: 6px 8px; font-size: var(--fs-xs); }

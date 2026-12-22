@@ -1,14 +1,7 @@
 /* 持续生产与阵容补给主工作区样式（已拍平覆写层、合并基础/资源/示例与补给微调，纯消费 tokens.css）。 */
 
 /* —— 共用页头与模式胶囊 —— */
-header.tool-head.prod-head { margin-bottom: var(--space-4); }
-header.tool-head.prod-head .crumbs-row { position: relative; padding-bottom: var(--space-2); }
-header.tool-head.prod-head .tool-head-copy h1 { font-size: var(--fs-page-h1); font-weight: 800; letter-spacing: -0.035em; line-height: 1.08; }
-header.tool-head.prod-head .tool-head-desc { margin-top: var(--space-2); font-size: var(--fs-body); line-height: 1.55; }
 header.tool-head.prod-head .tool-head-actions :is(.btn, .calc-dock-jump, .tool-more-trigger) { height: 44px; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill); font-size: var(--fs-sm); }
-header.tool-head.prod-head nav.crumbs a { min-width: 44px; min-height: 44px; margin: -10px -9px; padding: 10px 9px; justify-content: center; }
-header.tool-head.prod-head .crumbs-row > a.fbbtn[href] { min-width: 44px; min-height: 44px; margin: -12px -8px; padding: 12px 8px; align-items: center; }
-header.tool-head.prod-head .tool-head-subnav { margin-top: var(--space-3); padding-top: 0; border-top: 0; }
 header.tool-head.prod-head .tool-head-subnav nav.team-sections {
   display: flex; flex-wrap: nowrap; width: fit-content; max-width: 100%; gap: var(--space-1); margin: 0; padding: var(--space-1);
   border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1);
@@ -290,9 +283,7 @@ section.production-page[data-testid='production-page'] > .tool-foot .tool-relate
   section.production-page[data-testid='production-page'] .production-summary { padding: var(--space-4); }
 }
 @media (max-width: 720px) {
-  header.tool-head.prod-head .tool-head-copy h1 { font-size: var(--fs-page-h1-sm); line-height: 1.15; }
-  header.tool-head.prod-head .tool-head-desc { font-size: var(--fs-sm); }
-  header.tool-head.prod-head .tool-head-subnav { margin-top: var(--space-4); width: 100%; }
+  header.tool-head.prod-head .tool-head-subnav { width: 100%; }
   header.tool-head.prod-head .tool-head-subnav nav.team-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; border-radius: var(--radius-lg); }
   header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item { min-width: 0; grid-template-rows: 28px minmax(24px, auto); }
   header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item > .community-tool-entry { min-width: 0; min-height: 52px; padding: 8px var(--space-2) 24px; border-radius: var(--radius-md); }

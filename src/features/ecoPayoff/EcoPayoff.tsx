@@ -36,7 +36,6 @@ interface FocusOrigin {
 }
 
 const ECO_HEADER = {
-  kicker: 'ECO TECH PAYOFF',
   title: '经济科技收益',
   description: '现在研究，观察期内多采多少？多久能抵掉投入？',
 };

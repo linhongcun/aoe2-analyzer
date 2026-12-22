@@ -56,7 +56,6 @@ interface TrimNoticeState {
 }
 
 const SIEGE_HEADER = {
-  kicker: 'SIEGE CALCULATOR',
   title: '攻城拆建筑',
   description: '按轮次估算拆除用时，换建筑或训练预算再对照。',
 };

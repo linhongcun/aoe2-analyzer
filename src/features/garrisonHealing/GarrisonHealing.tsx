@@ -28,7 +28,6 @@ import { describeHealingIncomingSource, healingSharePolicy } from './healingDisp
 import './garrisonHealing.css';
 
 const HEALING_HEADER = {
-  kicker: 'GARRISON HEALING',
   title: '驻军回血',
   description: '估算一个驻留对象的恢复时间，对照草药生效前后。',
 };

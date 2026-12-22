@@ -96,7 +96,6 @@ export default function RelicIncome() {
       loadState={{ status: 'ready' }}
       header={{
         flush: true,
-        kicker: 'RELIC INCOME',
         title: '圣物收益',
         description: '存放的圣物每分钟产多少金？离目标还差多少？',
         dock: {

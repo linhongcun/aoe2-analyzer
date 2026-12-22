@@ -4,6 +4,7 @@ import { civByEn } from '../../data';
 import { Breadcrumbs } from '../../shared/ui/layout';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { Icon } from '../../shared/ui/Icon';
+import '../../shared/ui/toolPageHeader.css';
 import { SandboxEnvStep } from './SandboxEnvStep';
 import { SandboxScienceFooter } from './SandboxScienceFooter';
 import CustomBuildLoader from './custom/CustomBuildLoader';
@@ -95,10 +96,10 @@ export default function BuildOrderList() {
 
   return (
     <section className="pane" id="builds">
-      <Breadcrumbs />
-      <header className="bo-catalog-head sbx-hero">
-        <h1 className="page-heading bo-catalog-title">沙盘</h1>
-        <p className="bo-catalog-lede">选好文明与地图，按目标自由推演开局流程与经济曲线。</p>
+      <header className="tool-head bo-catalog-head sbx-hero">
+        <Breadcrumbs />
+        <h1 className="page-heading bo-catalog-title tool-page-title">沙盘</h1>
+        <p className="bo-catalog-lede tool-page-lead">选好文明与地图，按目标自由推演开局流程与经济曲线。</p>
       </header>
       <div className="sbx-shell">
         {legacyNotice && (

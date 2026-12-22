@@ -1,6 +1,6 @@
-/* 工具页统一页头。视觉 36px，热区用透明 ::after 补到 44px，压过页面级 44px 按钮规则。 */
-header.tool-head {
-  margin: 0 0 var(--space-6);
+/* 工具页统一页头（单源收口）：全部 12 个工具页共享标题字阶、导语、面包屑与无底线留白规则。 */
+header.tool-head, .tool-page-head {
+  margin: 0 0 var(--space-5);
   padding: 0;
   border: 0;
   background: none;
@@ -8,18 +8,32 @@ header.tool-head {
 }
 header.tool-head.tool-head-flush { margin-bottom: 0; }
 header.tool-head:not(.tool-head-flush):has(+ nav.tool-related) { margin-bottom: var(--space-3); }
-header.tool-head .crumbs-row, header.tool-head nav.team-sections { padding: 0 0 var(--space-2); margin: 0; }
+:is(header.tool-head, .tool-page-head) .crumbs-row,
+:is(header.tool-head, .tool-page-head) nav.team-sections { padding: 0 0 var(--space-3); margin: 0; }
+:is(header.tool-head, .tool-page-head) .crumbs-row { position: relative; z-index: 1; }
+:is(header.tool-head, .tool-page-head) nav.crumbs { font-size: var(--fs-sm); line-height: 24px; }
+:is(header.tool-head, .tool-page-head) nav.crumbs a {
+  position: relative;
+  z-index: 1;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -9px;
+  padding: 10px 9px;
+  justify-content: center;
+  line-height: 24px;
+}
+:is(header.tool-head, .tool-page-head) nav.crumbs > .ic { pointer-events: none; }
+main :is(header.tool-head, .tool-page-head) .crumbs-row > a.fbbtn[href] {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px 0;
+  padding: 10px var(--space-2);
+  align-items: center;
+  justify-content: center;
+}
 header.tool-head nav.team-sections { justify-content: flex-start; }
-header.tool-head .tool-head-subnav {
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line);
-}
-header.tool-head .tool-head-subnav nav.team-sections {
-  justify-content: flex-start;
-  padding: var(--space-1);
-  margin: 0;
-}
+header.tool-head .tool-head-subnav { margin-top: var(--space-3); padding-top: 0; border-top: 0; }
+header.tool-head .tool-head-subnav nav.team-sections { justify-content: flex-start; padding: var(--space-1); margin: 0; }
 header.tool-head .tool-head-main {
   display: flex;
   align-items: flex-end;
@@ -28,29 +42,29 @@ header.tool-head .tool-head-main {
   gap: var(--space-3) var(--space-4);
   min-width: 0;
 }
-
-/* issue 1780：仅在启用 kicker 且无 subnav 的工具页头下方加 1px 底分隔线，保持 header.tool-head 自身 border-bottom 为 0 且零影响 /production* 页 */
-header.tool-head .tool-head-main-ruled { padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-line); }
 header.tool-head .tool-head-copy { min-width: 0; flex: 1 1 16rem; }
-header.tool-head .tool-head-copy h1 {
+header.tool-head .tool-head-copy h1,
+:is(header.tool-head, .tool-page-head) .tool-page-title {
   display: block;
-  font-family: var(--font-serif);
   margin: 0;
   color: var(--color-text);
-  font-size: var(--fs-h2);
-  font-weight: 650;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-family: var(--font-sans);
+  font-size: var(--fs-page-h1);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   text-align: left;
   overflow-wrap: anywhere;
 }
-header.tool-head .tool-head-desc {
+header.tool-head .tool-head-desc,
+:is(header.tool-head, .tool-page-head) .tool-page-lead {
   margin: var(--space-2) 0 0;
   max-width: 64ch;
   color: var(--color-text-2);
   font-size: var(--fs-body);
-  line-height: var(--lh-body);
+  line-height: 1.55;
 }
+:is(header.tool-head .tool-head-desc, :is(header.tool-head, .tool-page-head) .tool-page-lead) .num { line-height: inherit; }
 header.tool-head .tool-head-actions {
   display: flex;
   flex-wrap: wrap;
@@ -72,13 +86,15 @@ header.tool-head .tool-head-actions .tool-more-trigger {
   gap: var(--space-1);
   border-radius: var(--radius-lg);
 }
+header.tool-head + .calc-shell-banners:empty { display: none; }
+header.tool-head + .calc-shell-banners:not(:has(> :not(.sr-only))) { display: contents; }
 @media (min-width: 721px) {
   header.tool-head .tool-head-actions .btn,
   header.tool-head .tool-head-actions .calc-dock-jump,
   header.tool-head .tool-head-actions .tool-more-trigger {
-    position: relative;
-    height: 36px;
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
+    height: auto;
     padding: 0 var(--space-3);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -97,22 +113,12 @@ header.tool-head .tool-head-actions .tool-more-trigger {
     background: var(--color-accent-hover);
     border-color: var(--color-accent-hover);
   }
-  header.tool-head .tool-head-actions .btn::after,
-  header.tool-head .tool-head-actions .calc-dock-jump::after,
-  header.tool-head .tool-head-actions .tool-more-trigger::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 50%;
-    height: 44px;
-    transform: translateY(-50%);
-  }
 }
 @media (min-width: 901px) {
   header.tool-head .tool-head-actions .calc-dock-jump { display: none; }
 }
-header.tool-head .tool-head-actions .btn:disabled, header.tool-head .tool-head-actions .calc-dock-jump:disabled {
+header.tool-head .tool-head-actions .btn:disabled,
+header.tool-head .tool-head-actions .calc-dock-jump:disabled {
   background: var(--color-surface-2);
   border-color: var(--color-border);
   color: var(--color-muted);
@@ -178,7 +184,14 @@ nav.tool-related.tool-related-flush { margin-bottom: 0; }
   line-height: var(--lh-body);
 }
 @media (max-width: 720px) {
-  header.tool-head .tool-head-actions {
+  header.tool-head, .tool-page-head { margin-bottom: var(--space-2); }
+  header.tool-head.tool-head-flush { margin-bottom: 0; }
+  header.tool-head .tool-head-copy h1,
+  :is(header.tool-head, .tool-page-head) .tool-page-title { font-size: var(--fs-page-h1-sm); }
+  header.tool-head .tool-head-desc,
+  :is(header.tool-head, .tool-page-head) .tool-page-lead { margin-top: var(--space-1); font-size: var(--fs-sm); line-height: 1.4; }
+  header.tool-head .tool-head-subnav { margin-top: var(--space-2); }
+  header.tool-head .tool-head-actions.tool-head-dock-fixed {
     position: fixed;
     z-index: 19;
     left: 0;
@@ -232,10 +245,13 @@ nav.tool-related.tool-related-flush { margin-bottom: 0; }
     right: var(--space-3);
     bottom: calc(100% + var(--space-1));
   }
-  body:has(header.tool-head .tool-head-actions) { padding-bottom: calc(180px + env(safe-area-inset-bottom)); }
+  body:has(header.tool-head .tool-head-actions.tool-head-dock-fixed) { padding-bottom: calc(180px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) {
+  :is(header.tool-head, .tool-page-head) .crumbs-row { padding-bottom: var(--space-1); }
 }
 @media (max-width: 480px) {
-  header.tool-head .tool-head-actions { gap: var(--space-2); padding-inline: var(--space-2); }
+  header.tool-head .tool-head-actions.tool-head-dock-fixed { gap: var(--space-2); padding-inline: var(--space-2); }
   header.tool-head .tool-head-actions .btn,
   header.tool-head .tool-head-actions .calc-dock-jump,
   header.tool-head .tool-head-actions .tool-more-trigger {
@@ -249,10 +265,8 @@ nav.tool-related.tool-related-flush { margin-bottom: 0; }
     width: 14px;
     height: 14px;
   }
-  header.tool-head .tool-head-copy h1 { font-size: 24px; }
-  header.tool-head .tool-head-desc { font-size: var(--fs-sm); }
 }
 @media print {
   header.tool-head .tool-head-actions, nav.tool-related { display: none !important; }
-  body:has(header.tool-head .tool-head-actions) { padding-bottom: 0; }
+  body:has(header.tool-head .tool-head-actions.tool-head-dock-fixed) { padding-bottom: 0; }
 }

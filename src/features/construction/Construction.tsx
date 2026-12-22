@@ -34,7 +34,6 @@ const QUICK_BUILDERS = [1, 2, 4, 6, 8] as const;
 const TC_NOTE_BUILDINGS = new Set([TOWN_CENTER_ID, 82, 79, 234, 235, 236, 1665]);
 const CON_HEADER = {
   flush: true,
-  kicker: 'MULTI-BUILDER',
   title: '多人施工',
   description: '多派一名村民，能早多久完工？要多占多少工时？',
 };

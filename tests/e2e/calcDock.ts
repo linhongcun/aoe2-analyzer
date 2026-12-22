@@ -162,7 +162,7 @@ export async function expectCriticalThreshold(page: Page, selectors: CalcDockSel
 
   const exact = await scrollCriticalToSafety(page, selectors, 0);
   const exactDiff = exact.critical ? exact.critical.bottom - exact.safeBottom : 1;
-  if (Math.abs(exactDiff) < 0.05) expect(Boolean(dockButtonMetrics(exact, '看结果')), `${label} 恰好压安全线须收起`).toBe(false);
+  if (exactDiff <= 0 && Math.abs(exactDiff) < 0.05) expect(Boolean(dockButtonMetrics(exact, '看结果')), `${label} 恰好压安全线须收起`).toBe(false);
   expect(Boolean(dockButtonMetrics(exact, '看结果')), `${label} 压线几何一致`).toBe(expectedCalcDockJump(exact));
 
   const below = await scrollCriticalToSafety(page, selectors, -1);

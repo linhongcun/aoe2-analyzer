@@ -52,6 +52,18 @@ test('mobile calc-dock jump threshold, landing focus ring & desktop static basel
   // 3. Desktop 1280px hides jump-to-result button cleanly
   await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]', { viewport: { width: 1280, height: 900 } });
   await expect(dockButton(page, '看结果')).toHaveCount(0);
+
+  // 4. 720/721 fixed-dock threshold & non-fixed pages (/dashboard, /formations) zero 180px bottom padding
+  await page.setViewportSize({ width: 720, height: 844 });
+  expect(await page.locator('.tool-head-actions').evaluate((el) => getComputedStyle(el).position)).toBe('fixed');
+  expect(parseFloat(await page.evaluate(() => getComputedStyle(document.body).paddingBottom))).toBeGreaterThanOrEqual(180);
+  await page.setViewportSize({ width: 721, height: 844 });
+  expect(await page.locator('.tool-head-actions').evaluate((el) => getComputedStyle(el).position)).not.toBe('fixed');
+  expect(parseFloat(await page.evaluate(() => getComputedStyle(document.body).paddingBottom))).toBeLessThan(100);
+
+  await openRoute(page, '/dashboard', '#dashboard-title', { viewport: { width: 390, height: 844 } });
+  expect(await page.locator('.dash-head-util').evaluate((el) => getComputedStyle(el).position)).not.toBe('fixed');
+  expect(parseFloat(await page.evaluate(() => getComputedStyle(document.body).paddingBottom))).toBeLessThan(100);
 });
 
 test('390px production error state: jump to error summary, return via fix button preserving draft & recover total', async ({ page }) => {
