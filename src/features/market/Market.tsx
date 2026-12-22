@@ -424,8 +424,11 @@ export default function Market() {
               固定数据，其余引擎规则尚未在同版游戏逐组复测。游戏内部可能保留小数余额，累计黄金和预算不足的临界点可能不同。
             </p>
             <p>所有玩家共用市场行情；这里仅执行你给定的交易，假设期间无人改变行情。不计建市场、研究科技或采集资源的开销。</p>
-            <details className="market-method">
-              <summary>计算规则与数据来源</summary>
+            <details className="market-method ds-disclosure">
+              <summary>
+                <span>计算规则与数据来源</span>
+                <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+              </summary>
               <p>
                 每组成交 <span className="num nw">{MARKET_DATA.engine.lot} 资源</span>
                 。先使用当前手续费前基价计算买卖报价，按每组四舍五入到整数黄金；成交后，该资源基价按买入增加、卖出减少{' '}

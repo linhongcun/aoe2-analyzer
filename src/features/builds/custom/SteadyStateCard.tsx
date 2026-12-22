@@ -434,16 +434,28 @@ export function SteadyStateCard({
                   );
                 })}
               </div>
-              <details className="cbo-full-cover" data-testid="cbo-full-cover">
-                <summary><span>各项全额覆盖</span><strong className="num nw">{model.ceilTotalVillagers} 人</strong></summary>
+              <details className="cbo-full-cover ds-disclosure ds-disclosure--inset" data-testid="cbo-full-cover">
+                <summary>
+                  <span className="ds-disclosure-title">各项全额覆盖</span>
+                  <span className="ds-disclosure-end">
+                    <strong className="num nw">{model.ceilTotalVillagers} 人</strong>
+                    <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+                  </span>
+                </summary>
                 <p>
                   食 / 木 / 金 / 石分别向上取整，需{' '}
                   {SUMMARY_RES.map((res, i) => <Fragment key={res}>{i > 0 ? ' / ' : ''}<span className="num nw">{model.ceilVillagers[res]}</span></Fragment>)}{' '}
                   人。维持生产分工按每项需求至少覆盖 98% 估算，仍可能有小额缺口。
                 </p>
               </details>
-              <details className="cbo-model-notes">
-                <summary><Icon name="info" /> 模型说明 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · 确定性经济模拟与边界</summary>
+              <details className="cbo-model-notes ds-disclosure ds-disclosure--inset">
+                <summary>
+                  <span className="ds-disclosure-lead">
+                    <Icon name="info" />
+                    <span>模型说明 <span className="num nw">DE {__DATA_SOURCES__.patch.build}</span> · <span className="cbo-model-notes-tail">确定性经济模拟与边界</span></span>
+                  </span>
+                  <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+                </summary>
                 <ul>{buildSteadyModelNotes(steady, draft.civ).map((line) => <li key={line}>{line}</li>)}</ul>
               </details>
             </section>

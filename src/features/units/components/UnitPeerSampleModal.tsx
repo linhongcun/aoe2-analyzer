@@ -142,18 +142,21 @@ function AxisSampleBody({
           {agg.subjects.map((subject) => {
             const ageLabel = AGE_SHORT_ZH[subject.column.displayAge as 1 | 2 | 3 | 4] ?? String(subject.column.displayAge);
             return (
-              <details key={subject.column.id} className="ud-modal-subject" data-sample-unit={subject.column.id}>
+              <details key={subject.column.id} className="ud-modal-subject ds-disclosure ds-disclosure--inset" data-sample-unit={subject.column.id}>
                 <summary className="ud-modal-subject-sum">
                   <span className="ud-modal-subject-main">
                     <UnitIcon u={subject.column.unit} />
-                    <span>
+                    <span className="ud-modal-subject-copy">
                       <strong>{subject.column.unit.zh}</strong>
                       {subject.isCurrent && <span className="ud-modal-pill">当前</span>}
                       {subject.column.crossAgeWarning && <span className="ud-modal-pill is-warn">跨时代</span>}
                       <span className="ud-modal-subject-meta">{ageLabel}时代 · 有效 <span className="num nw">{subject.validCount}</span> / <span className="num nw">{subject.totalCivs} 文明</span></span>
                     </span>
                   </span>
-                  <span className="ud-modal-subject-mean num nw">{subject.unitMean !== null ? fmtTrim4(subject.unitMean) : (subject.excludedReason ?? '无有效样本')}</span>
+                  <span className="ds-disclosure-end">
+                    <span className="ud-modal-subject-mean num nw">{subject.unitMean !== null ? fmtTrim4(subject.unitMean) : (subject.excludedReason ?? '无有效样本')}</span>
+                    <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+                  </span>
                 </summary>
                 {subject.civSamples.length > 0 ? (
                   <ul className="ud-modal-civ-list">

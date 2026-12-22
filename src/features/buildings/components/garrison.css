@@ -29,7 +29,7 @@
 .garrison-facts { gap: var(--space-4); }
 .garrison-facts div { min-width: 0; }
 .garrison-facts dd { margin: var(--space-1) 0 0; white-space: nowrap; }
-.garrison-thresholds summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.garrison-thresholds summary { cursor: pointer; }
 .garrison-thresholds table { width: 100%; text-align: left; }
 .garrison-thresholds :is(th, td) { padding: var(--space-2); border-bottom: 1px solid var(--color-border); white-space: nowrap; }
 .garrison-error { background: var(--color-bad-soft); border: 1px solid var(--color-bad); border-radius: var(--radius-md); padding: var(--space-4); overflow-wrap: anywhere; }

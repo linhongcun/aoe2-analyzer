@@ -140,8 +140,9 @@
 .ud-modal-parts, .ud-modal-peaks, .ud-modal-civ-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 :is(.ud-modal-parts, .ud-modal-peaks, .ud-modal-civ-list) li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--color-surface-2); }
 .ud-modal-subject { border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); }
-.ud-modal-subject-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 12px; cursor: pointer; }
+.ud-modal-subject-sum { padding: 8px 12px; }
 .ud-modal-subject-main { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ud-modal-subject-copy { min-width: 0; overflow-wrap: anywhere; }
 .ud-modal-subject-meta { display: block; color: var(--color-text-2); font-size: var(--fs-xs); }
 .ud-modal-pill { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--fs-xs); font-weight: 600; }
 .ud-modal-pill.is-warn { background: var(--color-warn-soft); color: var(--color-warn); }

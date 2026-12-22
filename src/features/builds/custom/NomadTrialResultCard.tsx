@@ -242,11 +242,16 @@ export function NomadTrialResultCard({
         )}
 
         {result.replayReference && (
-          <details className="sbx-nomad-ref" data-testid="nomad-replay-reference">
+          <details className="sbx-nomad-ref ds-disclosure ds-disclosure--inset" data-testid="nomad-replay-reference">
             <summary>
-              <Icon name="database" />
-              <span>查看汇合依据与录像统计</span>
-              <span className="bo-map-pill num nw">{result.replayReference.sampleMatchCount} 局 · {result.replayReference.observationCount} 观测</span>
+              <span className="ds-disclosure-lead">
+                <Icon name="database" />
+                <span>查看汇合依据与录像统计</span>
+              </span>
+              <span className="ds-disclosure-end">
+                <span className="bo-map-pill num nw">{result.replayReference.sampleMatchCount} 局 · {result.replayReference.observationCount} 观测</span>
+                <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+              </span>
             </summary>
             <div className="sbx-nomad-ref-body">
               <p>

@@ -180,10 +180,13 @@ export default function UnitPreviewPanel({
           <p className="ec-preview-note">{`训练地点 · ${activeUnit.bz || '资料待核'}`}</p>
         )}
         <p className="ec-preview-muted">目录可用不保证当前时代或前置下立即可训。</p>
-        <details key={activeUnit.id} className="ec-civ-disclosure">
+        <details key={activeUnit.id} className="ec-civ-disclosure ds-disclosure ds-disclosure--inset">
           <summary>
-            <span>可用文明</span>
-            <span className="num nw">{`${availableCivNames.length} / ${civs.length}`}</span>
+            <span className="ds-disclosure-title">可用文明</span>
+            <span className="ds-disclosure-end">
+              <span className="num nw">{`${availableCivNames.length} / ${civs.length}`}</span>
+              <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+            </span>
           </summary>
           <ul className="ec-civ-list">
             {availableCivNames.map((name) => <li key={name}>{name}</li>)}

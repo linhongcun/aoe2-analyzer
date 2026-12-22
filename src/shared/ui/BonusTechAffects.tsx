@@ -265,8 +265,11 @@ export function BonusRawEvidenceEntry({
                 );
               })}
               {rule.t.length > 12 && (
-                <details className="bonus-raw-more-targets">
-                  <summary>其余 {rule.t.length - 12} 个对象 ID</summary>
+                <details className="bonus-raw-more-targets ds-disclosure ds-disclosure--inline">
+                  <summary>
+                    <span>其余 <span className="num nw">{rule.t.length - 12} 个</span>对象 ID</span>
+                    <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+                  </summary>
                   {rule.t.slice(12).map((id, targetIndex) => (
                     <span key={`${id}-${targetIndex + 12}`} data-raw-target-id={id}>
                       <code>#{id}</code>{' '}

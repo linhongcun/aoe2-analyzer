@@ -4,6 +4,7 @@ import type { TrainingQuote } from '../../../domain/duelTrainingCost';
 import type { Unit } from '../../../domain/types';
 import { subformBudgetNote } from '../../../domain/unitForm';
 import { formatWeighted, weightedCost } from '../../../domain/weightedCost';
+import { Icon } from '../../../shared/ui/Icon';
 import { trainingLines } from '../logic/trainingCostView';
 
 export function TrainingPrice({
@@ -57,8 +58,11 @@ export function TrainingPrice({
         ),
       )}
       {notes.length > 0 && (
-        <details className="pk-cost-more" data-t="pk-cost-more">
-          <summary>费用说明</summary>
+        <details className="pk-cost-more ds-disclosure ds-disclosure--inline" data-t="pk-cost-more">
+          <summary>
+            <span>费用说明</span>
+            <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+          </summary>
           {notes.map((note) => (
             <p key={note}>{note}</p>
           ))}

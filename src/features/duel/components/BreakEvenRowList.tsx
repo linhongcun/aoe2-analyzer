@@ -91,8 +91,11 @@ export function BreakEvenRowList(props: BreakEvenRowListProps) {
       </div>
       {rows.length > 0 && <RowList rows={rows} props={props} />}
       {overflowRows.length > 0 && (
-        <details className="be-more">
-          <summary>其余已探测档位（<span className="num nw">{overflowRows.length}</span>）</summary>
+        <details className="be-more ds-disclosure">
+          <summary>
+            <span>其余已探测档位<span className="num nw">（{overflowRows.length}）</span></span>
+            <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+          </summary>
           <RowList rows={overflowRows} props={props} />
         </details>
       )}

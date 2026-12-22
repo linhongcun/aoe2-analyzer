@@ -272,8 +272,11 @@ export function BuildingPeakPortrait({
         </div>
       )}
       {removedTechs.length > 0 && (
-        <details className="bd-removed-techs" data-t="removed-techs-notice">
-          <summary>已移除不适用的科技（{removedTechs.length} 项）</summary>
+        <details className="bd-removed-techs ds-disclosure" data-t="removed-techs-notice">
+          <summary>
+            <span>已移除不适用的科技<span className="num nw">（{removedTechs.length} 项）</span></span>
+            <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+          </summary>
           <ul>{removedTechs.map((item) => <li key={item.id}>{item.zh}：{item.reason}</li>)}</ul>
         </details>
       )}

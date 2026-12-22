@@ -382,8 +382,11 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
       footer={{
         related: { label: '相关入口', links: relatedLinks },
         notes: (
-          <details className="healing-model-details" data-testid="healing-model-details">
-            <summary>模型说明</summary>
+          <details className="healing-model-details ds-disclosure" data-testid="healing-model-details">
+            <summary>
+              <span>模型说明</span>
+              <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+            </summary>
             <p>
               固定数据版本：DE Update {__DATA_SOURCES__.patch.build}。建筑治疗速率、相关科技与治疗资格由固定 .dat 导出，驻留资格与驻军兼容性模型同源，最大 HP 与单位科技模型同源。
             </p>

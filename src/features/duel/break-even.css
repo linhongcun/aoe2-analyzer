@@ -153,7 +153,6 @@
 #duel.pane .be-more summary, #duel.pane .be-how-details summary {
   min-height: 44px; align-items: center; border-radius: var(--radius-md); color: var(--color-link); cursor: pointer; font-weight: 600;
 }
-#duel.pane .be-more summary { display: flex; }
 #duel.pane .be-more .be-tab { margin-top: var(--space-2); }
 #duel.pane .be-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-4); }
 #duel.pane .be-act .be-pri, #duel.pane .be-act .be-sec { min-height: 44px; }
