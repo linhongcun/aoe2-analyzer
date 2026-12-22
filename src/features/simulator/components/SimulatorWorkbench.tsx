@@ -87,24 +87,13 @@ function safeLocalStorage(): StorageLike | null {
   }
 }
 
-function SimHeaderDescription() {
-  return (
-    <>
-      <span className="simw-head-icon" aria-hidden="true">
-        <Icon name="flask-conical" />
-      </span>
-      <span>勾选科技，立即查看属性变化与研究费用。</span>
-    </>
-  );
-}
-
 export default function SimulatorWorkbench() {
   const { core, trees, retry } = useCoreTrees();
   if (core.data && trees.data) return <SimulatorWorkbenchReady core={core.data} trees={trees.data} />;
   const hasError = core.error || trees.error;
   return (
     <section id="simwork" className="pane" data-testid="simulator-workbench">
-      <ToolPageHeader className="simw-head" title="科技模拟器" description={<SimHeaderDescription />} />
+      <ToolPageHeader className="simw-head" title="科技模拟器" description="勾选科技，立即查看属性变化与研究费用。" />
       {hasError ? (
         <section className="simw-error-card is-bad ds-stack-md" role="alert" data-t="simw-load-error">
           <h2>资料加载失败</h2>
@@ -451,7 +440,7 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
       <ToolPageHeader
         className="simw-head"
         title="科技模拟器"
-        description={<SimHeaderDescription />}
+        description="勾选科技，立即查看属性变化与研究费用。"
         dock={
           <CalcDock
             note={share.status}

@@ -4,7 +4,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { applyTheme, expect, expectAxeClean, expectHashParam, expectNoHorizontalOverflow, expectNoWrappedNums, expectResponsiveClean, expectUnitOptionValue, nextFrames, openRoute, pickUnitOption, test, type Page } from './helpers/journey';
-import { armyCostHash, expectProdHeadDescSingleLine, expectQtyStepperGeometry, PROD_AXE_TAGS, verifyProdModeNavInteractions } from './helpers/production';
+import { armyCostHash, expectProdHeadChromeMobile, expectProdHeadDescSingleLine, expectQtyStepperGeometry, PROD_AXE_TAGS, verifyProdModeNavInteractions } from './helpers/production';
 
 const trainCompareDefault = '/production?mode=train-compare&v=1&unit=38&age=3&n=10';
 const trainCompareHead = '.train-compare-table thead > tr > th';
@@ -547,10 +547,17 @@ test('train-compare costs, share link and four production mode geometry remain s
   await expect(freshPage.getByLabel('查找已选文明')).toHaveValue('');
   await freshPage.close();
   const modes = [['/production', '[data-testid="production-page"]'], ['/production?mode=train-total', '[data-testid="train-total-empty"]'], [trainCompareDefault, '[data-testid="train-compare-row"]'], ['/production?mode=army-cost', '[data-testid="army-cost-page"]']] as const;
-  for (const theme of ['light', 'dark'] as const) for (const width of [390, 360]) for (const [route, ready] of modes) {
-    await openRoute(page, route, ready, { viewport: { width, height: 844 }, theme });
-    const g = await page.evaluate(() => { const h1 = document.querySelector('.prod-head h1')!.getBoundingClientRect(), nav = document.querySelector('.prod-head nav.team-sections')!.getBoundingClientRect(); return [h1.x, h1.y, nav.x, nav.y, nav.height]; });
-    expect(Math.max(...g.map((v, i) => Math.abs(v - [16, 108, 16, 186.64, 118][i]!))), `${theme}@${width} ${route} production chrome`).toBeLessThanOrEqual(0.6);
+  const gothsLedger = armyCostHash({ civ: 'Goths', rows: [{ unit: 761, qty: '1' }, { unit: 359, qty: '1' }, { unit: 36, qty: '1' }] });
+  for (const theme of ['light', 'dark'] as const) for (const width of [390, 360]) {
+    for (const [route, ready] of modes) {
+      await openRoute(page, route, ready, { viewport: { width, height: 844 }, theme });
+      await expectProdHeadChromeMobile(page, `${theme}@${width} ${route}`);
+    }
+    await openRoute(page, gothsLedger, '[data-testid="army-cost-page"]', { viewport: { width, height: 844 }, theme });
+    await page.getByRole('link', { name: '用这些兵种规划持续生产' }).click();
+    await expect(page.getByTestId('army-supply-page')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expectProdHeadChromeMobile(page, `${theme}@${width} army-supply`);
   }
 });
 
