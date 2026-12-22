@@ -39,7 +39,7 @@ export function MixedRules({ hasBuildings = false, hasKite = false }: { hasBuild
         <div className="mix-rules-body">
           <section className="mix-rules-sec">
             <h2>编队与站位</h2>
-            <p>每方可配 <span className="num nw">0–3 行</span>野战兵和 <span className="num nw">0–3 座</span>防御建筑，至少派出 <span className="num nw">1</span> 个实体，也可只用建筑守波。</p>
+            <p>每方可配 <span className="num nw">0–3 行</span>野战兵和 <span className="num nw">0–3 座</span>防御建筑，至少派出 <span className="num nw">1 个实体</span>，也可只用建筑守波。</p>
             <p>从前到后依次为阵前建筑、近战、居中建筑、远程、阵后建筑。同类按行序排列，只对调相邻近战和远程不改变起始站位。</p>
             <p>初始站位固定。同版本、同配置、同种子可复现。仅弹道命中或散射有随机波动时可换种子重试或运行 <span className="num nw">10 局</span>。</p>
           </section>

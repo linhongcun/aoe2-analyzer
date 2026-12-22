@@ -126,6 +126,7 @@ function DuelCalculator({
   const eq = mode === 'r' || mode === 'w' || mode === 't';
   const A = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(aParam, DEF_A, hasUpgrade), DEF_A.uid, relics.a) : null), [core, ctx, aParam, hasUpgrade, relics.a]);
   const B = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(bParam, DEF_B, hasUpgrade), DEF_B.uid, relics.b) : null), [core, ctx, bParam, hasUpgrade, relics.b]);
+  const modelReady = Boolean(core && ctx && A && B);
 
   const canon = new URLSearchParams(sp);
   for (const dropKey of ['me', 'opp', 'practice']) canon.delete(dropKey);
@@ -192,7 +193,7 @@ function DuelCalculator({
       anchorCanonReplaceRef.current = false;
       return;
     }
-    if (!core) return;
+    if (!modelReady) return;
     if (anchorHandledRef.current?.key === location.key && anchorHandledRef.current.hash === location.hash) return;
     const details = document.getElementById('duel-model');
     if (!(details instanceof HTMLDetailsElement)) return;
@@ -221,11 +222,13 @@ function DuelCalculator({
     let corrected = false;
     let scrolling = !reduced;
     let timerId = 0;
+    let rafId = 0;
     let ro: ResizeObserver | null = null;
     const cancel = () => {
       if (!active) return;
       active = false;
       if (timerId) window.clearTimeout(timerId);
+      if (rafId) window.cancelAnimationFrame(rafId);
       ro?.disconnect();
       window.removeEventListener('wheel', cancel);
       window.removeEventListener('touchstart', cancel);
@@ -239,8 +242,12 @@ function DuelCalculator({
       if (!active || corrected || scrolling || !details.open) return;
       if (isOccluded()) {
         corrected = true;
-        scrollToTarget('auto');
-        cancel();
+        scrollToTarget('instant');
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          if (active && details.open && isOccluded()) scrollToTarget('instant');
+          cancel();
+        });
       }
     };
     const onScrollEnd = () => {
@@ -251,7 +258,7 @@ function DuelCalculator({
       if (!details.open) cancel();
     };
 
-    scrollToTarget(reduced ? 'auto' : 'smooth');
+    scrollToTarget(reduced ? 'instant' : 'smooth');
     window.addEventListener('wheel', cancel, { passive: true });
     window.addEventListener('touchstart', cancel, { passive: true });
     window.addEventListener('touchmove', cancel, { passive: true });
@@ -278,7 +285,7 @@ function DuelCalculator({
     }, reduced ? 160 : 600);
 
     return cancel;
-  }, [location.hash, location.key, core]);
+  }, [location.hash, location.key, modelReady]);
 
   useLayoutEffect(() => {
     const target = pendingModeFocusRef.current;

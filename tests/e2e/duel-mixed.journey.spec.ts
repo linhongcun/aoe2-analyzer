@@ -238,6 +238,16 @@ test('混编唯一三段规则、Tab 顺序与有无建筑条件文案及零耗�
   await expect(rules).toContainText('9 种');
   await expect(rules).toContainText('不含战中维修');
   await expect(page.locator('[data-t="contact-disclosure"], [data-t="duel-compute-ms"]')).toHaveCount(0);
+
+  // 390px: 「1 个实体」不拆行
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+  const oneEntityLines = await rules.locator('.mix-rules-sec .num.nw', { hasText: '1 个实体' }).evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return new Set([...r.getClientRects()].filter((x) => x.width > 0 && x.height > 0).map((x) => Math.round(x.top))).size;
+  });
+  expect(oneEntityLines).toBe(1);
 });
 
 test('单兵种页尾模型说明默认收起四分段、去重零耗时、锚点直达自动展开与单句回放末句', async ({ page }) => {
@@ -345,4 +355,48 @@ test('单兵种页尾模型说明默认收起四分段、去重零耗时、锚�
   await expect(page.locator('#duel-model')).not.toHaveAttribute('open', /.*/);
   await page.waitForTimeout(300);
   await expect(page.locator('#duel-model')).not.toHaveAttribute('open', /.*/);
+});
+
+test('冷启动双向加载顺序下模型锚点自动展开、聚焦、顶栏留白且关闭不复开', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const cases = [
+    { label: 'direct-trees-late', start: '/duel#duel-model', clickTech: false, pattern: '**/assets/trees-*.js', delayMs: 300 },
+    { label: 'tech93-trees-late', start: '/tech/93', clickTech: true, pattern: '**/assets/trees-*.js', delayMs: 300 },
+    { label: 'direct-core-late', start: '/duel#duel-model', clickTech: false, pattern: '**/assets/core-*.js', delayMs: 300 },
+  ] as const;
+
+  for (const c of cases) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const page = await ctx.newPage();
+      await page.route(c.pattern, async (route) => {
+        await new Promise((r) => setTimeout(r, c.delayMs));
+        await route.continue();
+      });
+      await openRoute(page, c.start, c.clickTech ? 'a[href*="duel-model"]' : '.br-note', { viewport: { width: 390, height: 844 } });
+      if (c.clickTech) {
+        await page.locator('a[href*="duel-model"]').click();
+        await expect(page.locator('.br-note')).toBeVisible({ timeout: 20_000 });
+      }
+      const details = page.locator('#duel-model');
+      const summary = details.locator('> summary');
+      await expect(details, c.label).toHaveAttribute('open', '');
+      await expect(summary, c.label).toBeFocused();
+      await page.waitForTimeout(900);
+      const pos = await summary.evaluate((el) => {
+        const header = document.querySelector('header.topbar');
+        const safeBottom = header ? header.getBoundingClientRect().bottom : 0;
+        const rect = el.getBoundingClientRect();
+        return { gap: rect.top - safeBottom, bottom: rect.bottom, vh: window.innerHeight };
+      });
+      expect(pos.gap, `${c.label} clearance`).toBeGreaterThanOrEqual(14);
+      expect(pos.bottom, `${c.label} visible`).toBeLessThanOrEqual(pos.vh);
+      await page.keyboard.press('Space');
+      await expect(details, c.label).not.toHaveAttribute('open', /.*/);
+      await page.waitForTimeout(300);
+      await expect(details, c.label).not.toHaveAttribute('open', /.*/);
+    } finally {
+      await ctx.close();
+    }
+  }
 });
