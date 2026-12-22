@@ -351,7 +351,7 @@
 }
 #duel .pk-miss p { margin: 0; }
 #duel .pk-miss-state { color: var(--color-text-2); }
-#duel .pk-cost-more > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--color-accent); font-size: var(--fs-sm); }
+#duel .pk-cost-more > summary { color: var(--color-accent); font-size: var(--fs-sm); }
 #duel.pane .duel-side .pk-budget { margin-top: 0; }
 #duel.pane .duel-side .pk-brow {
   display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); padding: 3px 0; color: var(--color-text-2);

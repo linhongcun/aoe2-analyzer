@@ -47,7 +47,75 @@ const ACTIVE_ROUTES: readonly RouteCheck[] = [
 
 const AXE_ROUTES = ACTIVE_ROUTES.filter((r) => r.axe);
 
-test('全站 25 条活跃路由桌面端（1280×900）加载、唯一 h1、无溢出与数字不折行', async ({ page, openHash }) => {
+interface SummaryAuditIssue {
+  readonly text: string;
+  readonly reason: string;
+}
+
+const AUDIT_SUMMARIES_JS = () => {
+  const isVisibleEl = (el: Element): boolean => {
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  };
+  const hasVisibleChevron = (summary: Element): boolean => {
+    const icons = summary.querySelectorAll('.ds-disclosure-chevron, svg.lucide-chevron-down, svg.lucide-chevron-up, svg.lucide-chevron-right');
+    for (const icon of icons) {
+      if (isVisibleEl(icon)) return true;
+    }
+    return false;
+  };
+  const hasShapedPseudo = (summary: Element, pseudo: '::before' | '::after'): boolean => {
+    const cs = getComputedStyle(summary, pseudo);
+    if (cs.content === 'none' || cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+    const w = parseFloat(cs.width);
+    const h = parseFloat(cs.height);
+    if (!(w > 0 && h > 0)) return false;
+    const hasBorder = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].some((bw) => parseFloat(bw) > 0);
+    const hasBg = cs.backgroundImage !== 'none' || (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent');
+    return hasBorder || hasBg;
+  };
+  const hasDualStateAction = (summary: Element): boolean => {
+    const pairs: readonly [string, string][] = [
+      ['.bd-armour-action-expand', '.bd-armour-action-collapse'],
+      ['.mix-rules-more', '.mix-rules-less'],
+    ];
+    for (const [a, b] of pairs) {
+      const elA = summary.querySelector(a);
+      const elB = summary.querySelector(b);
+      if (elA && elB && (isVisibleEl(elA) || isVisibleEl(elB))) return true;
+    }
+    const dual = summary.querySelectorAll('[data-disclosure-state]');
+    if (dual.length >= 2) {
+      for (const node of dual) {
+        if (isVisibleEl(node)) return true;
+      }
+    }
+    return false;
+  };
+  const isMarkerCleared = (summary: Element): boolean => {
+    const cs = getComputedStyle(summary);
+    if (cs.display !== 'list-item' || cs.listStyleType === 'none') return true;
+    const markerContent = getComputedStyle(summary, '::marker').content;
+    return markerContent === '""' || markerContent === 'none';
+  };
+  const issues: SummaryAuditIssue[] = [];
+  const summaries = document.querySelectorAll('main details > summary');
+  for (const summary of summaries) {
+    if (!isVisibleEl(summary)) continue;
+    const label = (summary.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (summary.hasAttribute('aria-expanded')) {
+      issues.push({ text: label, reason: 'native summary has forbidden aria-expanded' });
+    }
+    if (isMarkerCleared(summary) && !hasVisibleChevron(summary) && !hasShapedPseudo(summary, '::before') && !hasShapedPseudo(summary, '::after') && !hasDualStateAction(summary)) {
+      issues.push({ text: label, reason: 'marker cleared without visible disclosure indicator' });
+    }
+  }
+  return issues;
+};
+
+test('全站 25 条活跃路由桌面端（1280×900）加载、唯一 h1、无溢出、数字不折行与折叠提示守卫', async ({ page, openHash }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const route of ACTIVE_ROUTES) {
@@ -57,7 +125,28 @@ test('全站 25 条活跃路由桌面端（1280×900）加载、唯一 h1、无�
     if (route.h1) await expect(h1, `h1 text on ${route.path}`).toContainText(route.h1);
     await expectNoHorizontalOverflow(page, `1280 overflow on ${route.path}`);
     expect(await wrappedNums(page, 'main', ':is(.num, .nw):not(:has(.healing-metric-sub))'), `1280 wrapped nums on ${route.path}`).toEqual([]);
+    expect(await page.evaluate(AUDIT_SUMMARIES_JS), `disclosure hints on ${route.path}`).toEqual([]);
   }
+});
+
+test('折叠提示计算样式守卫反向自检：装饰图标、隐藏箭头与手写 aria-expanded 必被捕获', async ({ page, openHash }) => {
+  await openHash('/siege', { ready: '[data-testid="siege-page"]' });
+  const issues = await page.evaluate(() => {
+    const host = document.createElement('div');
+    host.id = '__disclosure_probe__';
+    host.innerHTML = [
+      '<details><summary style="display:flex"><svg class="lucide lucide-info" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>查看说明</summary></details>',
+      '<details><summary style="display:flex"><svg class="lucide lucide-chevron-down" style="display:none" width="16" height="16" viewBox="0 0 24 24"></svg>隐藏箭头</summary></details>',
+      '<details><summary aria-expanded="false" style="display:list-item">禁用属性</summary></details>',
+    ].join('');
+    document.querySelector('main')?.appendChild(host);
+    return true;
+  });
+  expect(issues).toBe(true);
+  const found = await page.evaluate(AUDIT_SUMMARIES_JS);
+  await page.evaluate(() => document.getElementById('__disclosure_probe__')?.remove());
+  expect(found).toHaveLength(3);
+  expect(found.map((x) => x.text)).toEqual(expect.arrayContaining(['查看说明', '隐藏箭头', '禁用属性']));
 });
 
 test('全站 25 条活跃路由窄屏（360×760）加载、无水平溢出与数字不折行', async ({ page, openHash }) => {

@@ -22,8 +22,6 @@
 .tool-foot-notes :is(p, li) { color: var(--color-muted); font-size: var(--fs-sm); }
 .tool-foot-notes strong { color: var(--color-muted); font-weight: 650; }
 .tool-foot summary {
-  display: flex;
-  align-items: center;
   min-height: 44px;
   cursor: pointer;
   color: var(--color-text-2);

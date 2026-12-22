@@ -122,7 +122,7 @@
 .civ-bonus-dialog button, .civ-bonus-dialog-detail { min-width: 44px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-link); background: var(--color-surface); font: inherit; }
 .civ-bonus-dialog-detail { display: inline-flex; align-items: center; }
 .civ-bonus-dialog-close { display: inline-grid; place-items: center; }
-.civ-bonus-dialog-scroll :where(a, summary) { display: inline-flex; min-height: 44px; align-items: center; }
+.civ-bonus-dialog-scroll :where(a) { display: inline-flex; min-height: 44px; align-items: center; }
 .civ-bonus-dialog-scroll .bonus-cond-note a.ulink { margin-block: -10px; padding-inline: 2px; vertical-align: baseline; }
 .civ-bonus-dialog-scroll .bonus-tech-unavail a.ulink { border-bottom: 0; text-decoration: underline; text-underline-offset: 3px; }
 .bonus-evidence-section { margin: 16px 0; }

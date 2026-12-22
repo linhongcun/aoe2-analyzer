@@ -477,6 +477,88 @@
   .ds-collapse-narrow { grid-template-columns: minmax(0, 1fr); }
   .ds-stack-narrow { flex-direction: column; align-items: stretch; }
 }
+/* —— 共享原生折叠原语 —— */
+details.ds-disclosure > summary {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  list-style: none;
+}
+details.ds-disclosure > summary::marker { content: ''; }
+details.ds-disclosure > summary::-webkit-details-marker { display: none; }
+details.ds-disclosure > summary > .ds-disclosure-chevron { margin-inline-start: auto; }
+.ds-disclosure-chevron {
+  width: var(--space-5);
+  height: var(--space-5);
+  flex: 0 0 auto;
+  pointer-events: none;
+  color: var(--color-accent);
+}
+details.ds-disclosure[open] > summary > .ds-disclosure-chevron,
+details.ds-disclosure[open] > summary > .ds-disclosure-end > .ds-disclosure-chevron {
+  transform: rotate(180deg);
+}
+.ds-disclosure-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ds-disclosure-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.5;
+}
+.ds-disclosure-lead > .ic {
+  width: var(--space-4);
+  height: var(--space-4);
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+.ds-disclosure-lead > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ds-disclosure-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+details.ds-disclosure.ds-disclosure--inline > summary {
+  display: inline-flex;
+  width: fit-content;
+  padding-inline: var(--space-1);
+  gap: var(--space-1);
+}
+details.ds-disclosure.ds-disclosure--inline > summary > .ds-disclosure-chevron {
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-inline-start: 0;
+}
+details.ds-disclosure.ds-disclosure--inset > summary:focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  details.ds-disclosure > summary:hover { background: var(--color-control); }
+  details.ds-disclosure > summary:hover > .ds-disclosure-chevron,
+  details.ds-disclosure > summary:hover > .ds-disclosure-end > .ds-disclosure-chevron {
+    color: var(--color-accent-hover);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-disclosure-chevron { transition: transform 150ms ease; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ds-skeleton-bar { animation: none; }
+  details.ds-disclosure .ds-disclosure-chevron { transition: none !important; }
 }

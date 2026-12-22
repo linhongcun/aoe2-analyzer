@@ -23,6 +23,7 @@ import { healingLink } from '../../../domain/garrisonHealing';
 import { AGE_ZH } from '../../../domain/ratings';
 import { sharePageUrl } from '../../../domain/sharePage';
 import type { Building } from '../../../domain/types';
+import { Icon } from '../../../shared/ui/Icon';
 import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { MetricDl } from '../../../shared/ui/DataDisplay';
@@ -308,8 +309,11 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
                 ]}
               />
               {result.thresholds.length > 0 && (
-                <details className="garrison-thresholds">
-                  <summary>{singleVillager ? '查看人数阈值表' : '查看单一单位数量阈值表'}</summary>
+                <details className="garrison-thresholds ds-disclosure">
+                  <summary>
+                    <span>{singleVillager ? '查看人数阈值表' : '查看单一单位数量阈值表'}</span>
+                    <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+                  </summary>
                   <table>
                     <thead><tr><th>总驻军{singleVillager ? '人数' : '数量'}</th><th>总{projectile}数</th></tr></thead>
                     <tbody>

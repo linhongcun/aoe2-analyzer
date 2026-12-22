@@ -109,8 +109,14 @@ export default function BuildingPreviewPanel({
             <div key={dt} className="ec-stat-cell"><dt>{dt}</dt><dd className="num nw">{dd}</dd></div>
           ))}
         </dl>
-        <details key={b.id} className="ec-civ-disclosure">
-          <summary><span>可建文明</span><span className="num nw">{`${buildableCivNames.length} / ${civs.length}`}</span></summary>
+        <details key={b.id} className="ec-civ-disclosure ds-disclosure ds-disclosure--inset">
+          <summary>
+            <span className="ds-disclosure-title">可建文明</span>
+            <span className="ds-disclosure-end">
+              <span className="num nw">{`${buildableCivNames.length} / ${civs.length}`}</span>
+              <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+            </span>
+          </summary>
           <ul className="ec-civ-list">{buildableCivNames.map((name) => <li key={name}>{name}</li>)}</ul>
         </details>
       </div>

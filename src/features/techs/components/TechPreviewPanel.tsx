@@ -108,8 +108,14 @@ export default function TechPreviewPanel({
           <div className="ec-stat-cell"><dt>研究时间</dt><dd className="num nw">{typeof tech.rt === 'number' && Number.isFinite(tech.rt) ? `${tech.rt} 秒` : '资料待核'}</dd></div>
           <div className="ec-stat-cell"><dt>主研究建筑</dt><dd>{mainBuildingName}</dd></div>
         </dl>
-        <details key={tech.id} className="ec-civ-disclosure">
-          <summary><span>适用文明</span><span className="num nw">{`${validCivNames.length} / ${civs.length}`}</span></summary>
+        <details key={tech.id} className="ec-civ-disclosure ds-disclosure ds-disclosure--inset">
+          <summary>
+            <span className="ds-disclosure-title">适用文明</span>
+            <span className="ds-disclosure-end">
+              <span className="num nw">{`${validCivNames.length} / ${civs.length}`}</span>
+              <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+            </span>
+          </summary>
           <ul className="ec-civ-list">{validCivNames.map((name) => <li key={name}>{name}</li>)}</ul>
         </details>
       </div>

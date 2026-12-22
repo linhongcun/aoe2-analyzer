@@ -258,8 +258,11 @@ export function ProductionFooter({
   const settlementSummary = config.civ === 'Mapuche' ? mapucheSettlementFooterSummary() : null;
   return (
     <ToolFooter related={{ links: related }}>
-      <details className="production-methodology">
-        <summary>计算口径与未计入项</summary>
+      <details className="production-methodology ds-disclosure">
+        <summary>
+          <span>计算口径与未计入项</span>
+          <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+        </summary>
         <div className="production-methodology-body">
           <p>每分钟批数等于建筑座数乘 60，再除以实际训练秒数。产量按每批产出计算，费用按批次计。</p>
           {settlementSummary && (

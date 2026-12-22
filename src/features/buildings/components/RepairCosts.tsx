@@ -118,8 +118,11 @@ export function RepairCosts({ facts, civ: currentCiv, onRecheck }: { facts?: Rep
           </p>
         </div>
 
-        <details className="bd-repair-source-details" open data-t="repair-cost-source">
-          <summary>数据来源</summary>
+        <details className="bd-repair-source-details ds-disclosure" open data-t="repair-cost-source">
+          <summary>
+            <span>数据来源</span>
+            <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+          </summary>
           <p className="note">
             修理攻城单位和船，看资源 <Num>{UNIT_REPAIR_RES}</Num>。修理建筑，看资源 <Num>{BUILDING_REPAIR_RES}</Num>。UGC 把这两项写成按造价计算的比例。
           </p>

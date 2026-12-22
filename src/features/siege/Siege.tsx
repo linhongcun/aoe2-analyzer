@@ -445,8 +445,11 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
           ],
         },
         notes: (
-          <details className="siege-model-details" data-testid="siege-model-details">
-            <summary>模型说明</summary>
+          <details className="siege-model-details ds-disclosure" data-testid="siege-model-details">
+            <summary>
+              <span>模型说明</span>
+              <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+            </summary>
             <p>
               固定数据版本：DE Update {__DATA_SOURCES__.patch.build}。按理想射击间隔与完整命中逐轮求解，首轮在 t = 0 发生，游戏秒 = (轮数 − 1) × 间隔，现实秒按标准 1.7 倍速换算。
             </p>

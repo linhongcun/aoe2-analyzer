@@ -390,7 +390,8 @@
 #builds.pane .cbo-shortage { width: fit-content; margin-top: 2px; padding: 1px 5px; border-radius: var(--radius-pill); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 700; }
 #builds.pane .cbo-shortage.is-below { background: var(--color-bad-soft); color: var(--color-bad); }
 #builds.pane .cbo-full-cover, #builds.pane .cbo-model-notes { border-top: 1px solid var(--color-line); padding-top: var(--space-2); }
-#builds.pane .cbo-full-cover summary, #builds.pane .cbo-model-notes summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px; color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+#builds.pane .cbo-full-cover summary, #builds.pane .cbo-model-notes summary { padding: var(--space-1) var(--space-2); color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 700; line-height: 1.5; }
+#builds.pane .cbo-model-notes-tail { display: inline-block; max-width: 100%; }
 #builds.pane .cbo-full-cover summary strong { color: var(--color-text); font-size: var(--fs-h3); }
 #builds.pane .cbo-full-cover p { margin: 0 0 var(--space-2); color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.55; }
 #builds.pane .cbo-model-notes ul { margin: 0 0 var(--space-2); padding-left: var(--space-5); color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.55; }

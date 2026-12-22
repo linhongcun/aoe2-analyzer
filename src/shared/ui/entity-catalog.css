@@ -445,20 +445,14 @@
   background: var(--color-selected);
   color: var(--color-on-selected);
 }
-.ec-civ-disclosure { border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); padding: 0 10px; }
+.ec-civ-disclosure { border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); padding: 0 2px; }
 .ec-civ-disclosure > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
+  padding-inline: var(--space-2);
   color: var(--color-text);
   font-size: var(--fs-sm);
   font-weight: 600;
-  cursor: pointer;
-  list-style: none;
 }
-.ec-civ-disclosure > summary::-webkit-details-marker { display: none; }
-.ec-civ-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px; margin: 0; list-style: none; }
+.ec-civ-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 10px; margin: 0; list-style: none; }
 .ec-civ-list li {
   padding: 2px 8px;
   border: 1px solid var(--color-border);

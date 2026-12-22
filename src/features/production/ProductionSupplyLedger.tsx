@@ -75,8 +75,11 @@ export function ProductionSupplyLedger({ result, supply }: { result: NonNullable
 
   return (
     <div className="supply-ledger" data-testid="production-supply-ledger">
-      <details className="supply-ledger-details" open>
-        <summary>供给明细与人口</summary>
+      <details className="supply-ledger-details ds-disclosure" open>
+        <summary>
+          <span>供给明细与人口</span>
+          <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+        </summary>
         <div className="supply-kpi-strip ds-grid-2" data-testid="supply-kpi-strip">
         <section data-testid="supply-entities">
           <span>实体构成</span>
