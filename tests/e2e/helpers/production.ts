@@ -248,3 +248,40 @@ export async function verifyProdModeNavInteractions(page: Page): Promise<void> {
   await moveAndActivate(2, '360 kbd -> 跨文明训练对照(return)');
   await expect(page.locator('.prod-head .tool-head-desc .num.nw')).toHaveText('1 座马厩');
 }
+
+export async function verifyMarketLedgerMobileLayout(page: Page, openRouteFn: (p: Page, r: string, s: string, o: { viewport: { width: number; height: number }; theme: 'light' | 'dark' }) => Promise<void>, noOverflow: (p: Page) => Promise<void>) {
+  const expected = [
+    { order: '1 / 1', trade: '卖出 100 石料', gold: '+91 金', stock: '黄金 91' },
+    { order: '1 / 2', trade: '卖出 100 石料', gold: '+90 金', stock: '黄金 181' },
+    { order: '2 / 1', trade: '买入 100 食物', gold: '-150 金', stock: '黄金 31' },
+  ] as const;
+
+  for (const vp of [{ width: 360, height: 800 }, { width: 390, height: 844 }] as const) {
+    await openRouteFn(page, '/market', '[data-testid="market-result"]', { viewport: vp, theme: vp.width === 360 ? 'light' : 'dark' });
+    const rows = page.locator('[data-testid="market-trade"]');
+    await expect(rows).toHaveCount(3);
+    for (const [i, item] of expected.entries()) {
+      const row = rows.nth(i);
+      await expect(row.locator('td').nth(0)).toHaveText(item.order);
+      await expect(row.locator('td').nth(1)).toHaveText(item.trade);
+      await expect(row.locator('td').nth(2)).toHaveText(item.gold);
+      await expect(row.locator('td').nth(3)).toContainText(item.stock);
+      const geometry = await row.locator('td').nth(1).evaluate((td) => {
+        const wrap = td.querySelector('span')!;
+        const dirRange = document.createRange();
+        dirRange.selectNodeContents(wrap.firstChild!);
+        const qtyRange = document.createRange();
+        qtyRange.selectNodeContents(wrap.querySelector('span')!);
+        const dRect = dirRange.getBoundingClientRect();
+        const qRect = qtyRange.getBoundingClientRect();
+        return { dirTop: dRect.top, qtyTop: qRect.top, dirRight: dRect.right, qtyLeft: qRect.left, wrapLeftOffset: wrap.getBoundingClientRect().left - td.getBoundingClientRect().left };
+      });
+      expect(Math.abs(geometry.dirTop - geometry.qtyTop), `${item.trade}@${vp.width} same line`).toBeLessThanOrEqual(2);
+      expect(geometry.qtyLeft, `${item.trade}@${vp.width} qty right of dir`).toBeGreaterThanOrEqual(geometry.dirRight - 1);
+      expect(geometry.wrapLeftOffset, `${item.trade}@${vp.width} inside value col`).toBeGreaterThanOrEqual(80);
+    }
+    await noOverflow(page);
+  }
+  await openRouteFn(page, '/market', '.market-ledger', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  expect(await page.locator('.market-ledger').evaluate((el) => getComputedStyle(el).display)).toBe('table');
+}

@@ -101,7 +101,7 @@ export function MarketPlanResult({ plan, result, name, onBackToEdit }: { plan: M
                     {visibleTrades.map((trade) => (
                       <tr key={`${trade.order}-${trade.lot}`} data-testid="market-trade">
                         <td data-label="单 / 组"><span className="num nw">{trade.order} / {trade.lot}</span></td>
-                        <td data-label="交易">{directionName(trade.direction)} <span className="num nw">{MARKET_DATA.engine.lot} {RES_ZH[trade.resource]}</span></td>
+                        <td data-label="交易"><span className="nw">{directionName(trade.direction)} <span className="num nw">{MARKET_DATA.engine.lot} {RES_ZH[trade.resource]}</span></span></td>
                         <td data-label="黄金变化"><span className="num nw">{marketSigned(trade.gold)} 金</span></td>
                         <td data-label="成交后库存">
                           <span className="market-inventory">

@@ -531,3 +531,66 @@ test('Arena 1v1 physical workbench, 4v4 multi-size topology, Nomad scope & respo
   await expectAxeClean(page, { include: '#map-details', tags: AXE_TAGS, label: 'maps-islands-4v4 axe' });
   await expectNoHorizontalOverflow(page);
 });
+
+test('基地核心资源采集距：360/390 四图（含游牧 1v1-4v4）名称与主值同行且右端对齐、1280 桌面对照', async ({ page }) => {
+  const assertSiteListAligned = async (selector: string, label: string) => {
+    const result = await page.evaluate((sel) => {
+      const rows = [...document.querySelectorAll<HTMLElement>(`${sel} .map-site-row`)];
+      const rights: number[] = [];
+      const issues: string[] = [];
+      for (const row of rows) {
+        const nameEl = row.querySelector<HTMLElement>('.map-site-name')!;
+        const valEl = row.querySelector<HTMLElement>('.map-site-right > :first-child')!;
+        const nr = nameEl.getBoundingClientRect();
+        const vr = valEl.getBoundingClientRect();
+        const nameMid = nr.top + nr.height / 2;
+        const valMid = vr.top + vr.height / 2;
+        if (Math.abs(nameMid - valMid) > 6) issues.push(`${nameEl.textContent}:row-diff=${Math.round(nameMid - valMid)}`);
+        if (nr.right > vr.left + 1) issues.push(`${nameEl.textContent}:overlap`);
+        const sub = row.querySelector<HTMLElement>('.map-site-sub');
+        const range = row.querySelector<HTMLElement>('.map-site-range');
+        if (sub && sub.getBoundingClientRect().top < nr.bottom - 1) issues.push(`${nameEl.textContent}:sub-above`);
+        if (range && range.getBoundingClientRect().top < (sub ? sub.getBoundingClientRect().bottom : nr.bottom) - 1) issues.push(`${nameEl.textContent}:range-overlap`);
+        rights.push(vr.right);
+      }
+      const spread = rights.length ? Math.max(...rights) - Math.min(...rights) : 0;
+      return { count: rows.length, spread, issues };
+    }, selector);
+    expect(result.count, `${label} rows`).toBeGreaterThan(0);
+    expect(result.issues, `${label} issues`).toEqual([]);
+    expect(result.spread, `${label} right spread`).toBeLessThanOrEqual(1);
+  };
+
+  for (const vp of [{ width: 360, height: 800 }, { width: 390, height: 844 }] as const) {
+    const theme = vp.width === 360 ? 'light' : 'dark';
+    for (const [mapId, tier] of [['arabia', 'typical'], ['arabia', 'max'], ['arena', 'typical'], ['arena', 'max'], ['black-forest', 'typical'], ['black-forest', 'max']] as const) {
+      await openRoute(page, `/maps?map=${mapId}&seed=${tier}`, '[data-testid="map-base-site-distances-card"]', { viewport: vp, theme });
+      await assertSiteListAligned('[data-testid="map-base-site-distances-card"]', `${mapId}-${tier}@${vp.width}`);
+      await expectNoHorizontalOverflow(page);
+    }
+
+    // 确认阿拉伯 P50 与 P90 切换数据刷新
+    await openRoute(page, '/maps?map=arabia&seed=typical', '[data-testid="map-base-site-distances-card"]', { viewport: vp, theme });
+    const p50Wood = await page.locator('[data-site-key="siteWoodFromTcTiles"] .map-site-right > :first-child').textContent();
+    await openRoute(page, '/maps?map=arabia&seed=max', '[data-testid="map-base-site-distances-card"]', { viewport: vp, theme });
+    const p90Wood = await page.locator('[data-site-key="siteWoodFromTcTiles"] .map-site-right > :first-child').textContent();
+    expect(p50Wood).not.toBe(p90Wood);
+
+    // 标准游牧 1v1-4v4
+    for (const sz of ['1v1', '2v2', '3v3', '4v4'] as const) {
+      await openRoute(page, `/maps?map=nomad&size=${sz}`, '[data-testid="map-nomad-r15-list"]', { viewport: vp, theme });
+      await assertSiteListAligned('[data-testid="map-nomad-r15-list"]', `nomad-${sz}@${vp.width}`);
+      await expectNoHorizontalOverflow(page);
+    }
+  }
+
+  // 1280 桌面对照：保持原有左右 flex 两列
+  await openRoute(page, '/maps?map=arabia&seed=typical', '[data-testid="map-base-site-distances-card"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const desk = await page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>('[data-testid="map-base-site-distances-card"] .map-site-row')!;
+    const left = row.querySelector<HTMLElement>('.map-site-left')!;
+    return { rowDisplay: getComputedStyle(row).display, leftDisplay: getComputedStyle(left).display };
+  });
+  expect(desk.rowDisplay).toBe('flex');
+  expect(desk.leftDisplay).toBe('flex');
+});

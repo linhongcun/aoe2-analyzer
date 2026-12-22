@@ -196,3 +196,84 @@ test('map strategy lazy chunk isolation (Arabia & Arena + relicIncome chunk)', a
     await expectAxeClean(p, { include: '[data-testid="arena-strategy-panel"]', tags: SANDBOX_AXE_TAGS });
   });
 });
+
+test('更多建筑折叠入口：360/390 0-3 座开合、步进不折叠、箭头与标题同行、边缘命中及键盘、1280 对照', async ({ page }) => {
+  const assertSummaryLayout = async (label: string, expectPill: string | null) => {
+    const info = await page.evaluate(() => {
+      const details = document.querySelector<HTMLDetailsElement>('.cbo-more-buildings')!;
+      const sum = details.querySelector<HTMLElement>('summary')!;
+      const sr = sum.getBoundingClientRect();
+      const title = sum.firstElementChild!.getBoundingClientRect();
+      const pill = sum.querySelector<HTMLElement>('.sbx-pill');
+      const note = sum.querySelector<HTMLElement>('.cbo-more-buildings-note')!.getBoundingClientRect();
+      const chev = sum.querySelector<HTMLElement>('.sbx-fold-chevron')!.getBoundingClientRect();
+      return {
+        open: details.open,
+        sumHeight: sr.height,
+        titleMidY: title.top + title.height / 2,
+        chevMidY: chev.top + chev.height / 2,
+        chevRightGap: sr.right - chev.right,
+        pillText: pill?.textContent?.trim() ?? null,
+        pillMidY: pill ? pill.getBoundingClientRect().top + pill.getBoundingClientRect().height / 2 : null,
+        noteTop: note.top,
+        titleBottom: title.bottom,
+      };
+    });
+    expect(info.sumHeight, `${label} height>=44`).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(info.titleMidY - info.chevMidY), `${label} chevron same row`).toBeLessThanOrEqual(4);
+    expect(info.chevRightGap, `${label} chevron flush right`).toBeLessThanOrEqual(16);
+    expect(info.pillText, `${label} pill text`).toBe(expectPill);
+    if (info.pillMidY !== null) expect(Math.abs(info.titleMidY - info.pillMidY), `${label} pill same row`).toBeLessThanOrEqual(4);
+    expect(info.noteTop, `${label} note below title`).toBeGreaterThanOrEqual(info.titleBottom - 1);
+  };
+
+  for (const vp of [{ width: 360, height: 800 }, { width: 390, height: 844 }] as const) {
+    await openRoute(page, '/sandbox?civ=Franks', '.cbo-more-buildings', { viewport: vp, theme: vp.width === 360 ? 'light' : 'dark' });
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.locator('.cbo-more-buildings').waitFor({ state: 'visible' });
+    const details = page.locator('.cbo-more-buildings');
+    const summary = details.locator('> summary');
+    await summary.scrollIntoViewIfNeeded();
+
+    // 0 座收起与键盘 Enter / Space 开合
+    await expect(details).not.toHaveAttribute('open', '');
+    await assertSummaryLayout(`0-closed@${vp.width}`, null);
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(details).toHaveAttribute('open', '');
+    await assertSummaryLayout(`0-open@${vp.width}`, null);
+    await page.keyboard.press('Space');
+    await expect(details).not.toHaveAttribute('open', '');
+
+    // 边缘命中打开
+    const box = (await summary.boundingBox())!;
+    await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2);
+    await expect(details).toHaveAttribute('open', '');
+
+    // 依次增加 3 座建筑，步进不折叠，检查 1-3 座展开与收起
+    const incButtons = details.locator('.cbo-building-grid .cbo-stepper button:last-of-type');
+    await expect(incButtons).toHaveCount(3);
+    for (let count = 1; count <= 3; count++) {
+      await incButtons.nth(count - 1).click();
+      await expect(details).toHaveAttribute('open', '');
+      await assertSummaryLayout(`${count}-open@${vp.width}`, `已选 ${count} 座`);
+    }
+    await summary.click();
+    await expect(details).not.toHaveAttribute('open', '');
+    await assertSummaryLayout(`3-closed@${vp.width}`, '已选 3 座');
+    await expectNoHorizontalOverflow(page);
+  }
+
+  // 1280 桌面对照：单行 44px
+  await openRoute(page, '/sandbox?civ=Franks', '.cbo-more-buildings', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const desk = await page.locator('.cbo-more-buildings > summary').evaluate((sum) => {
+    const r = sum.getBoundingClientRect();
+    const note = sum.querySelector<HTMLElement>('.cbo-more-buildings-note')!.getBoundingClientRect();
+    const chev = sum.querySelector<HTMLElement>('.sbx-fold-chevron')!.getBoundingClientRect();
+    return { height: r.height, noteSameRow: Math.abs((note.top + note.height / 2) - (chev.top + chev.height / 2)) <= 4 };
+  });
+  expect(desk.height).toBeGreaterThanOrEqual(44);
+  expect(desk.height).toBeLessThanOrEqual(48);
+  expect(desk.noteSameRow).toBe(true);
+});

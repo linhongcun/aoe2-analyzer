@@ -92,7 +92,7 @@ button.map-cal-badge:hover { filter: brightness(0.97); }
 .map-spillover-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .map-spillover-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 8px; }
 .map-spillover-item strong { font-size: var(--fs-sm); }
-.map-site-list { display: flex; flex-direction: column; gap: 6px; }
+.map-site-list { display: flex; flex-direction: column; gap: 6px; container: map-site-list / inline-size; }
 .map-site-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; padding-bottom: 6px; border-bottom: 1px solid var(--color-line); }
 .map-site-row:last-child { padding-bottom: 0; border-bottom: 0; }
 .map-site-left, .map-site-right { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -187,3 +187,12 @@ nav.map-manifest-pager { display: grid; grid-template-columns: auto minmax(0, 1f
 }
 @container map-wb (min-width: 720px) { .map-prov-summary-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container map-wb (min-width: 760px) { .map-zone-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container map-site-list (max-width: 379px) {
+  .map-site-row { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; column-gap: var(--space-2); row-gap: 2px; }
+  .map-site-left, .map-site-right { display: contents; }
+  .map-site-name { grid-column: 1; grid-row: 1; min-width: 0; text-align: left; }
+  .map-site-right > :first-child { grid-column: 2; grid-row: 1; justify-self: end; text-align: right; }
+  .map-site-sub, .map-site-range { grid-column: 1 / -1; text-align: left; }
+  .map-site-sub { grid-row: 2; }
+  .map-site-range { grid-row: auto; }
+}

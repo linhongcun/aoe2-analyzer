@@ -372,3 +372,87 @@ test('combat breakpoints deep links, 75 entry params, duel expectedHits & browse
     await expect(evLink).toBeFocused();
   }
 });
+
+test('时代窗口三卡：360/390 默认与全榜箭头同行且热区达标、长名不折、萨拉森依据开合回焦与桌面对照', async ({ page }) => {
+  for (const vp of [{ width: 360, height: 800 }, { width: 390, height: 844 }] as const) {
+    await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: vp, theme: vp.width === 360 ? 'light' : 'dark' });
+    const checkCards = async (label: string) => {
+      const issues = await page.evaluate(() => {
+        const cards = [...document.querySelectorAll<HTMLElement>('#dash-age-windows .dash-subcard')];
+        const problems: string[] = [];
+        for (const [ci, card] of cards.entries()) {
+          for (const li of card.querySelectorAll<HTMLElement>('.dash-mini-ranking > li')) {
+            const main = li.querySelector<HTMLElement>('.dash-mini-main')!;
+            const rank = main.querySelector<HTMLElement>('.dash-rank-badge')!.getBoundingClientRect();
+            const link = main.querySelector<HTMLElement>('.dash-civ-link')!;
+            const linkRect = link.getBoundingClientRect();
+            const nameSpan = link.querySelector('span')!;
+            const r = document.createRange();
+            r.selectNodeContents(nameSpan);
+            const nameLines = new Set([...r.getClientRects()].filter((x) => x.width > 0 && x.height > 0).map((x) => Math.round(x.top))).size;
+            const metrics = main.querySelector<HTMLElement>('.dash-mini-metrics')!.getBoundingClientRect();
+            const btn = main.querySelector<HTMLButtonElement>('.dash-evidence-toggle')!;
+            const br = btn.getBoundingClientRect();
+            const name = nameSpan.textContent ?? '';
+            if (br.width < 44 || br.height < 44) problems.push(`c${ci}:${name}:btn-size ${br.width}x${br.height}`);
+            const midLink = linkRect.top + linkRect.height / 2;
+            const midBtn = br.top + br.height / 2;
+            if (Math.abs(midLink - midBtn) > 4) problems.push(`c${ci}:${name}:btn-row-diff ${Math.round(midLink - midBtn)}`);
+            if (rank.right > linkRect.left + 1) problems.push(`c${ci}:${name}:rank-overlap`);
+            if (linkRect.right > metrics.left + 1) problems.push(`c${ci}:${name}:metrics-overlap`);
+            if (metrics.right > br.left + 1) problems.push(`c${ci}:${name}:btn-overlap`);
+            if (name === '埃塞俄比亚' && nameLines !== 1) problems.push(`c${ci}:${name}:wrapped-${nameLines}`);
+            if (nameLines > 1) problems.push(`c${ci}:${name}:lines-${nameLines}`);
+          }
+        }
+        return problems;
+      });
+      expect(issues, `${label}@${vp.width}`).toEqual([]);
+    };
+
+    // 默认收起态（三张卡同时检查）
+    await checkCards('collapsed');
+    await expectNoHorizontalOverflow(page);
+
+    // 展开升帝王增幅全榜，核查埃塞俄比亚与萨拉森依据开合回焦
+    const lateBloom = page.locator('#dash-age-windows [data-dash-board="lateBloom"]');
+    await lateBloom.locator('.dash-expand-btn').click();
+    await expect(lateBloom.locator('.dash-mini-ranking > li')).toHaveCount(33);
+    await checkCards('lateBloom-expanded');
+
+    const saracensBtn = lateBloom.locator('li[data-en="Saracens"] .dash-evidence-toggle');
+    const beforeRect = await saracensBtn.boundingBox();
+    await saracensBtn.click();
+    await expect(lateBloom.locator('.dash-row-evidence')).toHaveCount(1);
+    await expect(lateBloom.locator('[data-evidence-for="Saracens"]')).toContainText('萨拉森 · 7 项等权平均');
+    const evScrollOverflow = await lateBloom.locator('[data-evidence-for="Saracens"] .dash-evidence-scroll').evaluate(
+      (el) => el.scrollWidth > el.clientWidth + 1,
+    );
+    expect(evScrollOverflow, `Saracens evidence scroll@${vp.width}`).toBe(false);
+    await expectNoHorizontalOverflow(page);
+
+    await saracensBtn.click();
+    await expect(lateBloom.locator('.dash-row-evidence')).toHaveCount(0);
+    await expect(saracensBtn).toBeFocused();
+    const afterRect = await saracensBtn.boundingBox();
+    expect(Math.abs((afterRect?.y ?? 0) - (beforeRect?.y ?? 0))).toBeLessThanOrEqual(2);
+    expect(Math.abs((afterRect?.height ?? 0) - (beforeRect?.height ?? 0))).toBeLessThanOrEqual(1);
+  }
+
+  // 1280 桌面对照：三卡并排、按钮同行 >= 44px
+  await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const desk = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll<HTMLElement>('#dash-age-windows .dash-subcard')];
+    const tops = cards.map((c) => Math.round(c.getBoundingClientRect().top));
+    const tiedBtn = document.querySelector<HTMLElement>('#dash-age-windows [data-dash-board="lateBloom"] li[data-en="Saracens"] .dash-evidence-toggle')!;
+    const tiedLink = document.querySelector<HTMLElement>('#dash-age-windows [data-dash-board="lateBloom"] li[data-en="Saracens"] .dash-civ-link')!;
+    return {
+      cardCount: cards.length,
+      sameTop: tops.every((t) => Math.abs(t - tops[0]!) <= 2),
+      diffY: Math.abs((tiedBtn.getBoundingClientRect().top + tiedBtn.getBoundingClientRect().height / 2) - (tiedLink.getBoundingClientRect().top + tiedLink.getBoundingClientRect().height / 2)),
+    };
+  });
+  expect(desk.cardCount).toBe(3);
+  expect(desk.sameTop).toBe(true);
+  expect(desk.diffY).toBeLessThanOrEqual(4);
+});
