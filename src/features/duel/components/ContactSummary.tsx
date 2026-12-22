@@ -14,37 +14,20 @@ import {
   formatRangedAoeFixed, formatRangedAoePercent, formatRangedAoeRadius,
   type PassThroughInfo, type RangedSplashInfo,
 } from '../../../domain/rangedAoe';
-import { SIM2D_MAX_PER_SIDE, type Sim2dSummary } from '../../../domain/sim2d/types';
-import { Icon } from '../../../shared/ui/Icon';
-import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
+import type { Sim2dSummary } from '../../../domain/sim2d/types';
 import { formatMountedLong } from '../logic/dismountFormat';
-import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { hasAnyKiteEnabled } from '../logic/duelKiteView';
 import { buildSim2dDeployItems } from '../logic/mixedFormationView';
 import type { Sim2dOpeningSummary } from '../logic/sim2dAdapter';
-import { KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
+import { KiteSummaryCard } from './KiteSummaryCard';
 import { Sim2dOpeningBlock } from './Sim2dOpeningBlock';
 import '../duel-result.css';
 
 export const CONTACT_MODEL = '开阔平地快速解析模型';
-export const CONTACT_BOUNDARY =
-  '快速解析引擎按开阔平地共享接触面近似估算：依据固定数据碰撞半径与移速计算接敌周长与后排绕侧补位；常规近战践踏与单发主弹的远程溅射、直线穿透按半径内副目标分散扣血估算。未计入地形高地、窄口卡位、阵型微操、弹道偏移、攻击地面、多弹丸与蓄力副伤、近战定向穿透、落点燃烧、友军误伤、治疗和招降。适合大军团超限回落与盈亏平衡趋势对比。';
 export const STOP_LABELS = { timeout: '达到模拟时限，暂无胜者', limit: '达到计算上限，暂无胜者', disengaged: '双方脱离接战，暂无胜者' } as const;
 
 const GROUP_BRIEF = '快速解析引擎按开阔平地正面无微操近似估算：双方共用接敌周长，后排按目录移速绕侧补位；未计地形高地、窄口卡位、阵型微操与躲箭。';
 const MIXED_BRIEF = '快速解析引擎按开阔平地共享接触面近似估算：前排优先承伤与占位，后排近战有侧翼空位时协同出手；未计高地、窄口与微操。';
-const SIM2D_BRIEFS = {
-  singleOn: '2D 逐单位仿真（默认开阔平地，支持高地坡度、散阵与窄口环境；含碰撞挤压、攻击前摇、弹道飞行、目标分散与空间范围践踏/溅射/穿透；默认计入标准远程溅射友军误伤与女真军事单位 -50% 减免）；不含战中上下坡移位、建筑、僧侣/建筑治疗与招降及微操躲箭。',
-  singleOff: '2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照）；不含战中上下坡移位、建筑、僧侣/建筑治疗与招降及微操躲箭。',
-  mixedOn: '混编 2D 逐单位仿真（支持 9 种陆战防御建筑与驻军协同含爆塔满血弹兵、高地坡度、散阵与窄口、碰撞挤压、攻击前摇、弹道飞行、空间范围践踏/溅射/穿透与标准远程溅射友军误伤）；仍不含战中上下坡移位、建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭。',
-  mixedOff: '混编 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；支持 9 种陆战防御建筑与驻军协同含爆塔满血弹兵）；仍不含战中上下坡移位、建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭。',
-} as const;
-
-function formatSim2dBrief(envView: DuelBattleEnvView | undefined, friendlyFireOnAllies: boolean, hasModeledSplash: boolean, mixed = false): string {
-  const ffOff = !friendlyFireOnAllies && hasModeledSplash;
-  const base = mixed ? (ffOff ? SIM2D_BRIEFS.mixedOff : SIM2D_BRIEFS.mixedOn) : ffOff ? SIM2D_BRIEFS.singleOff : SIM2D_BRIEFS.singleOn;
-  return envView && !envView.isDefault ? `当前环境：${envView.envAndMultPhrase}。${base}` : base;
-}
 
 interface Line {
   fighter: Fighter; count: number; firstVolley: number; maxMelee: number; maxRanged: number;
@@ -116,58 +99,29 @@ const MixedAoeLine = ({ dataT, badge, singleTarget, children }: { dataT: string;
   </p>
 );
 
-function ContactDisclosure({ sim2d = false }: { sim2d?: boolean }) {
-  const build = DATA_SOURCES.patch?.build ?? '待确认';
-  return (
-    <details className="contact-disclosure" data-t="contact-disclosure">
-      <summary className="contact-disclosure-sum">
-        <span>{sim2d ? '查看 2D 仿真口径、数据来源与适用边界' : '查看快速解析口径、数据来源与回落条件'}</span>
-        <Icon name="chevron-down" className="ic contact-disclosure-arrow" />
-      </summary>
-      {sim2d ? (
-        <ol className="contact-disclosure-list">
-          <li>数据来源与战场环境：单位碰撞半径、轮廓半径、移速、攻击前摇与投射物速度取自固定数据 <span className="num nw">DE {build}</span>；默认开阔平地确定性固定种子推演，支持切换高地坡度（自动读取鞑靼高打低 <span className="num nw">+50%</span>、格鲁吉亚高地承伤 <span className="num nw">-40%</span> 文明被动）、散阵 <span className="num nw">2.0×</span> 错排与窄口 <span className="num nw">4.0 格</span>通道，相同链接复现一致。</li>
-          <li>2D 物理结算：逐单位执行移动包抄、碰撞分离、攻击前摇、弹道飞行与弹道学提前量、命中散布与流弹、近战圆形践踏及远程圆形溅射/直线穿透；高地按固定阵营高程差结算（独立副弹丸与固定真伤践踏免高地，最外层保底 <span className="num nw">1 点</span>伤害）；标准远程溅射默认计入对同侧友军的真实友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免），可于页面切换关闭对照微操避伤；近战践踏与直线穿透不伤及友军。</li>
-          <li>特色机制实算：2D 引擎实算下马二阶段、剥甲、投射物闪避盾、胡斯派战车后排减伤、蓄力重击、固有回血、独立副弹丸、击杀成长、百夫长与三国英雄外放光环、莫纳斯帕/盘蛇阵/撒克逊盾墙编队光环、女真铁浮屠近战格挡盾（不耗敌方蓄力槽）与契丹札甲近战反伤（不可递归）、命中流血/箭毒/减速/叠攻速、伤员与失血增伤、同伴阵亡回血、吴国剑士低血变身、陆战充能远程爆发与葡萄牙火绳枪追踪提速；超限回落快速解析时暂未计入并在结果区标明，其余未建模机制另在黄卡列明。</li>
-          <li>规模与回落：单侧最多 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个单位</span>直接运行 2D 引擎；超过上限或用于盈亏平衡批量反解时自动回落快速解析引擎（不计高地、散阵、窄口、远程溅射友军误伤与上述 2D 实算特色机制）。</li>
-          <li>适用边界：高地不模拟战中上下坡移位；混编 2D 支持 9 种陆战防御建筑（箭塔系、城堡、城镇中心、炮塔、西西里城楼、保加利亚营垒、强化教堂）与驻军协同（含爆塔满血弹兵），单兵模式不含建筑攻防；均不含建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣招降与治疗、战中手动切形态与微操躲箭；其余未建模特殊能力（如火焰弓固有溅射、掷弹兵固有溅射、海战充能）另在结果区标明。</li>
-        </ol>
-      ) : (
-        <ol className="contact-disclosure-list">
-          <li>数据来源与平地条件：单位碰撞半径与移速取自固定数据 <span className="num nw">DE {build}</span>；单侧超过 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>时自动回落快速解析引擎以保持流畅。</li>
-          <li>人数语义区分：「首轮实际攻击」为接敌初期首轮出手兵力；「全场峰值」为侧翼展开完成后的最高同时接敌人数。</li>
-          <li>共享周长近似：采用确定性共享周长逐步展开估算，混编下普通主攻击优先命中敌方最前存活行。</li>
-          <li>适用边界：不含地形高地、窄口卡位、复杂微操、远程溅射友军误伤、治疗与招降；将单侧人数调至 <span className="num nw">{SIM2D_MAX_PER_SIDE}</span> 以内可切入 2D 逐单位仿真。</li>
-        </ol>
-      )}
-    </details>
-  );
-}
-
 const ContactShell = ({
-  title, dataT, sim2d = false, hasKite, brief, extra, children,
+  title, dataT, brief, extra, children,
 }: {
-  title: string; dataT?: string; sim2d?: boolean; hasKite: boolean; brief: string; extra?: ReactNode; children: ReactNode;
+  title: string; dataT?: string; brief?: string; extra?: ReactNode; children: ReactNode;
 }) => (
   <section className="contact-summary" data-t={dataT} aria-label={title}>
     <h3>{title}</h3>
     <div className="contact-cards ds-grid-2-sm">{children}</div>
     {extra}
-    <p className="note">{hasKite ? <KiteContactBoundary /> : brief}</p>
-    <ContactDisclosure sim2d={sim2d} />
+    {brief && <p className="note">{brief}</p>}
   </section>
 );
 
 export function Sim2dGroupSummary({
-  summary, kiteSummary, opening, friendlyFireOnAllies = true, hasModeledSplash = false, envView, a, b,
+  summary, kiteSummary, opening, friendlyFireOnAllies = true, a, b,
 }: {
   summary: Sim2dSummary; kiteSummary: KiteSummary; opening: Sim2dOpeningSummary | null;
-  friendlyFireOnAllies?: boolean; hasModeledSplash?: boolean; envView?: DuelBattleEnvView; a: Sim2dSummaryLine; b: Sim2dSummaryLine;
+  friendlyFireOnAllies?: boolean; a: Sim2dSummaryLine; b: Sim2dSummaryLine;
 }) {
   const hasKite = hasAnyKiteEnabled(kiteSummary);
   const ranged = a.fighter.ranged || b.fighter.ranged;
   return (
-    <ContactShell title="2D 仿真摘要" dataT="duel-contact-boundary" sim2d hasKite={hasKite} brief={formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash)}>
+    <ContactShell title="2D 仿真摘要" dataT="duel-contact-boundary">
       {hasKite && <KiteSummaryCard kite={kiteSummary} status={summary.status} headingLevel={4} />}
       {(ranged || summary.keyTimes.firstFireAt !== null || summary.keyTimes.meleeContactAt !== null) && (
         <Card title="接敌与远程先手"><Sim2dOpeningBlock summary={summary} opening={opening} /></Card>
@@ -218,10 +172,10 @@ export function Sim2dGroupSummary({
 }
 
 export function Sim2dMixedSummary({
-  summary, kiteSummary, opening, friendlyFireOnAllies = true, hasModeledSplash = false, envView, a, b,
+  summary, kiteSummary, opening, a, b,
 }: {
   summary: Sim2dSummary; kiteSummary: KiteSummary; opening: Sim2dOpeningSummary | null;
-  friendlyFireOnAllies?: boolean; hasModeledSplash?: boolean; envView?: DuelBattleEnvView; a: readonly Sim2dSummaryLine[]; b: readonly Sim2dSummaryLine[];
+  a: readonly Sim2dSummaryLine[]; b: readonly Sim2dSummaryLine[];
 }) {
   const hasKite = hasAnyKiteEnabled(kiteSummary);
   const deploySide = (side: 'a' | 'b', lines: readonly Sim2dSummaryLine[], bList: Sim2dSummary['a']['buildings']) => {
@@ -253,7 +207,7 @@ export function Sim2dMixedSummary({
     );
   };
   return (
-    <ContactShell title="2D 混编仿真摘要" dataT="duel-contact-boundary" sim2d hasKite={hasKite} brief={formatSim2dBrief(envView, friendlyFireOnAllies, hasModeledSplash, true)}>
+    <ContactShell title="2D 混编仿真摘要" dataT="duel-contact-boundary">
       {hasKite && <KiteSummaryCard kite={kiteSummary} mixed status={summary.status} headingLevel={4} />}
       <Card title="接敌与远程先手"><Sim2dOpeningBlock summary={summary} opening={opening} /></Card>
       <Card title="2D 初始布阵（从前到后）">
@@ -293,7 +247,7 @@ export function GroupContact({ value, status, a, b, standingDeltaVolleys = 0 }: 
   const ranged = a.fighter.ranged || b.fighter.ranged;
   const hasKite = hasAnyKiteEnabled(value.kite);
   return (
-    <ContactShell title={CONTACT_MODEL} dataT="duel-contact-boundary" hasKite={hasKite} brief={GROUP_BRIEF} extra={(!ranged || !value.firstStrike) && <ContactTime value={value} />}>
+    <ContactShell title={CONTACT_MODEL} dataT="duel-contact-boundary" brief={GROUP_BRIEF} extra={(!ranged || !value.firstStrike) && <ContactTime value={value} />}>
       {hasKite && value.kite && <KiteSummaryCard kite={value.kite} status={status} headingLevel={4} />}
       {ranged && value.firstStrike && <Card title="接敌与远程先手"><Opening value={value} standingDeltaVolleys={standingDeltaVolleys} /></Card>}
       {([['A', a, b], ['B', b, a]] as const).map(([side, line, foe]) => {
@@ -338,7 +292,7 @@ export function MixedContact({ value, status, a, b, standingDeltaVolleys = 0 }: 
   const lines = [...a, ...b];
   const hasKite = hasAnyKiteEnabled(value.kite);
   return (
-    <ContactShell title="本场快速解析接触面摘要" hasKite={hasKite} brief={MIXED_BRIEF}>
+    <ContactShell title="本场快速解析接触面摘要" brief={MIXED_BRIEF}>
       {hasKite && value.kite && <KiteSummaryCard kite={value.kite} mixed status={status} headingLevel={4} />}
       {lines.some((l) => l.fighter.ranged) && (
         <Card title="接敌与远程先手">

@@ -44,7 +44,7 @@ import { SingleDuelSummaryCard } from './DuelComparison';
 import { DuelConfigShare } from './DuelConfigShare';
 import { DuelLinkNotices } from './DuelContextBar';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
-import { DuelModelNote } from './DuelModelNote';
+import { DuelModelNote, type DuelModelResultKind } from './DuelModelNote';
 import { DuelModeParams } from './DuelModeParams';
 import { DuelPageHead } from './DuelPageHead';
 import { Side } from './DuelSelection';
@@ -88,6 +88,9 @@ function DuelCalculator({
   const trees = resources.trees.data;
   const [sp, setSp] = useSearchParams();
   const [sideNotices, setSideNotices] = useState<Partial<Record<'a' | 'b', { sideKey: string; info: DuelAutoSwitchInfo }>>>({});
+  const [resultKind, setResultKind] = useState<DuelModelResultKind>('none');
+  const anchorHandledRef = useRef<{ key: string; hash: string } | null>(null);
+  const anchorCanonReplaceRef = useRef(false);
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
@@ -123,6 +126,7 @@ function DuelCalculator({
   const eq = mode === 'r' || mode === 'w' || mode === 't';
   const A = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(aParam, DEF_A, hasUpgrade), DEF_A.uid, relics.a) : null), [core, ctx, aParam, hasUpgrade, relics.a]);
   const B = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(bParam, DEF_B, hasUpgrade), DEF_B.uid, relics.b) : null), [core, ctx, bParam, hasUpgrade, relics.b]);
+  const modelReady = Boolean(core && ctx && A && B);
 
   const canon = new URLSearchParams(sp);
   for (const dropKey of ['me', 'opp', 'practice']) canon.delete(dropKey);
@@ -172,13 +176,116 @@ function DuelCalculator({
           ...(mixedQtyNotice ? { duelMixedQtyNotice: mixedQtyNotice } : {}),
         }
       : undefined;
-    if (location.hash === '#duel-model') navigate({ pathname: location.pathname, search: canonSearch, hash: location.hash }, { replace: true, state: nextState });
-    else setSp(new URLSearchParams(canonStr), { replace: true, state: nextState });
+    if (location.hash === '#duel-model') {
+      if (anchorHandledRef.current) anchorCanonReplaceRef.current = true;
+      navigate({ pathname: location.pathname, search: canonSearch, hash: location.hash }, { replace: true, state: nextState });
+    } else setSp(new URLSearchParams(canonStr), { replace: true, state: nextState });
   }, [canonStr, canonSearch, incoming, setSp, navigate, location.pathname, location.hash, invalidLink, unitReplaced, visibleParamsAdjusted, mixedQtyNotice]);
 
   useEffect(() => {
-    if (location.hash === '#duel-model') document.getElementById('duel-model')?.scrollIntoView({ block: 'start' });
-  }, [location.hash, core]);
+    if (location.hash !== '#duel-model') {
+      anchorHandledRef.current = null;
+      anchorCanonReplaceRef.current = false;
+      return;
+    }
+    if (anchorCanonReplaceRef.current && anchorHandledRef.current) {
+      anchorHandledRef.current = { key: location.key, hash: location.hash };
+      anchorCanonReplaceRef.current = false;
+      return;
+    }
+    if (!modelReady) return;
+    if (anchorHandledRef.current?.key === location.key && anchorHandledRef.current.hash === location.hash) return;
+    const details = document.getElementById('duel-model');
+    if (!(details instanceof HTMLDetailsElement)) return;
+
+    anchorHandledRef.current = { key: location.key, hash: location.hash };
+    details.open = true;
+    const summary = details.querySelector('summary');
+    summary?.focus({ preventScroll: true });
+
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const target = summary ?? details;
+    const getSafeTop = () => {
+      const topbar = document.querySelector('header.topbar');
+      return (topbar ? Math.max(0, topbar.getBoundingClientRect().bottom) : 0) + 16;
+    };
+    const scrollToTarget = (behavior: ScrollBehavior) => {
+      const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - getSafeTop());
+      window.scrollTo({ top, behavior });
+    };
+    const isOccluded = () => {
+      const rect = target.getBoundingClientRect();
+      return rect.top < getSafeTop() - 2 || rect.top > window.innerHeight - 48;
+    };
+
+    let active = true;
+    let corrected = false;
+    let scrolling = !reduced;
+    let timerId = 0;
+    let rafId = 0;
+    let ro: ResizeObserver | null = null;
+    const cancel = () => {
+      if (!active) return;
+      active = false;
+      if (timerId) window.clearTimeout(timerId);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('wheel', cancel);
+      window.removeEventListener('touchstart', cancel);
+      window.removeEventListener('touchmove', cancel);
+      window.removeEventListener('keydown', cancel);
+      window.removeEventListener('pointerdown', cancel);
+      window.removeEventListener('scrollend', onScrollEnd);
+      details.removeEventListener('toggle', onToggle);
+    };
+    const maybeCorrect = () => {
+      if (!active || corrected || scrolling || !details.open) return;
+      if (isOccluded()) {
+        corrected = true;
+        scrollToTarget('instant');
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          if (active && details.open && isOccluded()) scrollToTarget('instant');
+          cancel();
+        });
+      }
+    };
+    const onScrollEnd = () => {
+      scrolling = false;
+      maybeCorrect();
+    };
+    const onToggle = () => {
+      if (!details.open) cancel();
+    };
+
+    scrollToTarget(reduced ? 'instant' : 'smooth');
+    window.addEventListener('wheel', cancel, { passive: true });
+    window.addEventListener('touchstart', cancel, { passive: true });
+    window.addEventListener('touchmove', cancel, { passive: true });
+    window.addEventListener('keydown', cancel);
+    window.addEventListener('pointerdown', cancel);
+    window.addEventListener('scrollend', onScrollEnd);
+    details.addEventListener('toggle', onToggle);
+
+    const duelRoot = document.getElementById('duel');
+    if (typeof ResizeObserver !== 'undefined' && duelRoot) {
+      let seenInitial = false;
+      ro = new ResizeObserver(() => {
+        if (!seenInitial) { seenInitial = true; return; }
+        maybeCorrect();
+      });
+      ro.observe(duelRoot);
+    }
+    if (typeof document.fonts?.ready?.then === 'function') {
+      void document.fonts.ready.then(() => maybeCorrect());
+    }
+    timerId = window.setTimeout(() => {
+      scrolling = false;
+      maybeCorrect();
+    }, reduced ? 160 : 600);
+
+    return cancel;
+  }, [location.hash, location.key, modelReady]);
 
   useLayoutEffect(() => {
     const target = pendingModeFocusRef.current;
@@ -381,6 +488,7 @@ function DuelCalculator({
           budgetErrorParts={hasNumericErrors ? null : budgetErrorParts}
           inputErrors={numericErrors}
           onApplyCapPatch={onApplyCapPatch}
+          onResultKindChange={setResultKind}
         >
           <div className="duel-sides">
             <SingleDuelSummaryCard k="a" side={A} count={sideCntA} investment={!isUnavail(A) ? singleSideInvestment(A, mode, sideCntA, budgetA?.batches ?? null) : null} mode={mode} unitSec={budgetA?.unitSec ?? 0} vils={vils} />
@@ -428,7 +536,7 @@ function DuelCalculator({
             onOpen={(n, m) => set({ m: 'n', na: String(n), nb: String(m), be: '1' }, [], true)}
           />
         )}
-        <DuelModelNote formulaTitle={formulaTitle} damageFormula={hasNegative ? FULL_DAMAGE : SIMPLE_DAMAGE} kiteOpt={kiteOpt} mode={mode} unitIdA={A.u.id} unitIdB={B.u.id} />
+        <DuelModelNote formulaTitle={formulaTitle} damageFormula={hasNegative ? FULL_DAMAGE : SIMPLE_DAMAGE} kiteOpt={kiteOpt} mode={mode} resultKind={resultKind} />
       </section>
       {after}
       <CivArtCredit civs={[A.civ, B.civ]} />

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
-import { formatComputeMs, formatGameSeconds } from '../logic/duelTime';
+import { formatGameSeconds } from '../logic/duelTime';
 import type { Sim2dReplayKind } from '../logic/sim2dViewModel';
 
 export interface BattleReplayRetryBarProps {
@@ -197,11 +197,6 @@ export function BattleReplayRetryBar({
             占比与均值按返回的 <span className="num nw">{doneRuns} 局</span>计算，不含当前局。
             {envView && !envView.isDefault ? `已按当前环境（${envView.envAndMultPhrase}）实算。` : ''}批量运行不改变本局种子和分享链接。
           </p>
-          {Number.isFinite(doneBatch.computeMs) && (
-            <p className="br-multi-compute ds-muted-xs" data-t="replay-multi-compute-ms">
-              本机计算耗时（毫秒） <span className="num nw">{formatComputeMs(doneBatch.computeMs)}</span>；此项只用于诊断，不属于对局战报。
-            </p>
-          )}
         </div>
       )}
     </div>
