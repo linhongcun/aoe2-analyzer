@@ -310,7 +310,7 @@ export function BonusRows({
             <ul className="civ-team-list">{team.map(row)}</ul>
             {c.en === 'Georgians' && (
               <p className="community-tool-row ds-row-wrap">
-                <Link className="community-tool-entry" to="/building/109#repair-cost">查看建筑修复费用</Link>
+                <Link className="community-tool-entry" to="/building/109?civ=Georgians#repair-cost">查看建筑修复费用</Link>
               </p>
             )}
           </div>

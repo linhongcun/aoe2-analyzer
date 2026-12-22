@@ -140,8 +140,8 @@ test('工具页脚 4 处、默认展开 2 处与三目录速览：双主题与 1
     { path: '/production', ready: '[data-testid="production-page"]', selector: 'details.production-methodology', initialOpen: false, textCheck: /农田补种/ },
     { path: '/market', ready: '.market-page', selector: 'details.market-method', initialOpen: false, textCheck: /四舍五入/ },
     { path: '/production', ready: '[data-testid="production-page"]', setup: enableSupplyLedger, selector: 'details.supply-ledger-details', initialOpen: true, textCheck: /供给总人口/ },
-    { path: '/building/82', ready: '#building h1', selector: 'details.bd-repair-source-details', initialOpen: true, textCheck: /单位修复/ },
-    { path: '/building/109', ready: '#building h1', selector: 'details.bd-repair-source-details', initialOpen: true, textCheck: /建筑修复/ },
+    { path: '/building/82', ready: '#building h1', selector: 'details.bd-repair-source-details', initialOpen: false, textCheck: /外部参考/ },
+    { path: '/building/109', ready: '#building h1', selector: 'details.bd-repair-source-details', initialOpen: false, textCheck: /团队加成/ },
   ];
 
   for (const theme of ['light', 'dark'] as const satisfies readonly Theme[]) {
