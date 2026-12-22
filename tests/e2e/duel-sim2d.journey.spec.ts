@@ -92,6 +92,9 @@ test('deterministic vs stochastic seed URL roundtrip, swap preservation & 10-run
 
   await page.locator('[data-t="replay-multi-run"]').click();
   await expect(page.locator('[data-t="replay-multi-panel"]')).toContainText('有效返回 10 / 10 局', { timeout: 15_000 });
+  await expect(page.locator('[data-t="duel-compute-ms"], [data-t="replay-multi-compute-ms"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="replay-multi-panel"]')).not.toContainText('本机计算耗时');
+  await expect(page.locator('[data-t="replay-multi-panel"]')).not.toContainText('此项只用于诊断');
   await page.locator('#duel-na').fill('15');
   await expect(page.locator('[data-t="replay-multi-panel"]')).toHaveCount(0);
 

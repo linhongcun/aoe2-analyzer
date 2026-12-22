@@ -212,10 +212,9 @@
 #duel .br-multi-dist-value { color: var(--color-text-2); }
 #duel .br-multi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
 #duel .br-multi-kpi { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 8px 10px; border-radius: var(--radius-sm); }
-#duel .br-multi-counts, #duel .br-multi-compute, #duel .br-multi-note {
+#duel .br-multi-counts, #duel .br-multi-note {
   margin: var(--space-2) 0 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--color-text-2);
 }
-#duel .br-multi-compute { color: var(--color-muted); }
 #duel .br-note { margin: var(--space-3) 0 0; line-height: 1.5; }
 /* —— 降级态卡片 —— */
 #duel .br-fallback-box { border-radius: var(--radius-sm); line-height: 1.6; }

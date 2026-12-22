@@ -3,11 +3,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
-import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { formatGameSeconds } from '../logic/duelTime';
 import { clearReplayReviewFocus, startBattleReplayReview, type BattleReplayReviewSession, type ReplaySeekHandler } from '../logic/replayReview';
 import type { Sim2dFallbackNotice } from '../logic/sim2dAdapter';
-import { findSim2dFrameIndex, getSim2dFrameMetrics, type Sim2dReplayKind, type Sim2dReplayViewModel } from '../logic/sim2dViewModel';
+import { findSim2dFrameIndex, getSim2dFrameMetrics, type Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { BattleReplayControls } from './BattleReplayControls';
 import { BattleReplayFallback, type BattleReplayFallbackProps } from './BattleReplayFallback';
 import { BattleReplayRetryBar } from './BattleReplayRetryBar';
@@ -16,26 +15,22 @@ import { BattleStageCanvas } from './BattleStageCanvas';
 import '../battle-replay.css';
 import '../battle-replay-stable.css';
 
-const SAME_SOURCE = '，终局胜负、残兵与已损资源与上方结果卡及分享图严格同源。';
-const MIXED_TAIL = '仍不含建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣治疗与招降及微操躲箭';
-const SINGLE_TAIL = '不含建筑、僧侣/建筑治疗、招降与微操躲箭';
-
-function buildReplayFooterNote(kind: Sim2dReplayKind, envView: DuelBattleEnvView | undefined, friendlyFireOnAllies: boolean, hasModeledSplash: boolean): string {
-  const ffOff = !friendlyFireOnAllies && hasModeledSplash;
-  if (envView && !envView.isDefault) {
-    const ffPart = ffOff ? '；已手动关闭远程溅射友军误伤' : '';
-    return kind === 'mixed'
-      ? `混编 2D 逐单位仿真（当前环境：${envView.envAndMultPhrase}${ffPart}；支持 9 种陆战防御建筑与驻军协同含爆塔满血弹兵；${MIXED_TAIL}）${SAME_SOURCE}`
-      : `2D 逐单位仿真（当前环境：${envView.envAndMultPhrase}${ffPart}；${SINGLE_TAIL}）${SAME_SOURCE}`;
-  }
-  if (kind === 'mixed') {
-    return ffOff
-      ? `混编 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；支持 9 种陆战防御建筑与驻军协同，含主/副弹丸齐射、近射孔死角与爆塔满血弹兵；${MIXED_TAIL}）${SAME_SOURCE}`
-      : `混编 2D 逐单位仿真（支持 9 种陆战防御建筑与驻军协同，含主/副弹丸齐射、近射孔死角与爆塔满血弹兵；含碰撞挤压、前摇、弹道、目标分散、标准远程溅射友军误伤与已接入特色机制；${MIXED_TAIL}）${SAME_SOURCE}`;
-  }
-  return ffOff
-    ? `开阔平地 2D 逐单位仿真（当前已手动关闭远程溅射友军误伤作为微操避伤参照；${SINGLE_TAIL}）${SAME_SOURCE}`
-    : `开阔平地 2D 逐单位仿真（含碰撞挤压、攻击前摇、弹道飞行、目标分散、标准远程溅射友军误伤与本场已计入特色机制；${SINGLE_TAIL}）${SAME_SOURCE}`;
+function buildReplayFooterNote(vm: Sim2dReplayViewModel, friendlyFireOnAllies: boolean, hasModeledSplash: boolean): string {
+  const envParts: string[] = [];
+  if (vm.envView?.highSide === 'a') envParts.push('A 方占高地');
+  else if (vm.envView?.highSide === 'b') envParts.push('B 方占高地');
+  if (vm.envView?.effectiveTf === 'staggered') envParts.push('散阵');
+  else if (vm.envView?.effectiveTf === 'chokepoint') envParts.push('窄口');
+  const clauses = [envParts.length ? envParts.join('、') : '开阔平地'];
+  if (vm.summary.a.kite.enabled || vm.summary.b.kite.enabled) clauses.push('已开启边走边射');
+  if (hasModeledSplash && !friendlyFireOnAllies) clauses.push('已关闭远程溅射友伤');
+  clauses.push(
+    vm.hasBuildings
+      ? '计入防御建筑与驻军协同，不含战中维修、手动进出驻军或持续产兵'
+      : '不含僧侣治疗、招降与手动走位',
+  );
+  clauses.push('回放与战报采用同一战果');
+  return `${clauses.join('，')}。`;
 }
 
 interface StageProps {
@@ -191,7 +186,7 @@ function BattleReplay2DStage({
         } : undefined}
         onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} batch={batch} isDeterministic={isDeterministic}
       />
-      <p className="br-note ds-muted-xs">{buildReplayFooterNote(vm.kind, vm.envView, friendlyFireOnAllies, hasModeledSplash)}</p>
+      <p className="br-note ds-muted-xs">{buildReplayFooterNote(vm, friendlyFireOnAllies, hasModeledSplash)}</p>
     </section>
   );
 }

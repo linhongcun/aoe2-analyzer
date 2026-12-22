@@ -27,7 +27,7 @@ import { BattleEnvResultBanner } from './BattleEnvResultBanner';
 import { MixedContact, Sim2dMixedSummary } from './ContactSummary';
 import { DuelFinalLosses } from './DuelFinalLosses';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
-import { DuelComputeMsNote, DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
+import { DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { GroupTimeline } from './DuelTimeline';
 import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
@@ -195,7 +195,7 @@ function MixedResultContent({
         mixed mixedEntityCounts={{ a: a.entityCounts, b: b.entityCounts }}
       />
       {sim ? (
-        <Sim2dMixedSummary summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening} friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} envView={envView} a={toSimLines(a)} b={toSimLines(b)} />
+        <Sim2dMixedSummary summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening} a={toSimLines(a)} b={toSimLines(b)} />
       ) : (
         fb && <MixedContact value={fb.contact} status={fb.status} a={toContactLines(a, 'a')} b={toContactLines(b, 'b')} standingDeltaVolleys={standingDeltaVolleys} />
       )}
@@ -228,7 +228,6 @@ function MixedResultContent({
               ]}
               note={shareNote}
             />
-            <DuelComputeMsNote computeMs={sim?.summary.computeMs} />
             <div className="bar mix-result-actions">
               <button type="button" onClick={() => onEdit()}><Icon name="arrow-left" />修改配置</button>
               <button type="button" className="pri" onClick={onShare}><Icon name="copy" />复制结果分享链接</button>

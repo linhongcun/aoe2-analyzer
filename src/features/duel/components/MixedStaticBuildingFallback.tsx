@@ -11,40 +11,68 @@ import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
+import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { mixedSideCanKite } from '../logic/duelKiteView';
 import { BUILDING_PLACEMENT_META } from '../logic/mixedBuildings';
 import { mixedSideRelicMatchedUnits, type MixedSideView } from '../logic/mixedDuel';
 import { MIXED_ENGINE_MODEL_LABEL, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
-import { CONTACT_BOUNDARY } from './ContactSummary';
+import { KiteContactBoundary } from './KiteSummaryCard';
 
-export function MixedRules() {
+export function MixedRules({ hasBuildings = false, hasKite = false }: { hasBuildings?: boolean; hasKite?: boolean }) {
+  const build = DATA_SOURCES.patch?.build ?? '待确认';
   return (
     <aside className="mix-info mix-rules" aria-label="混编规则">
-      <details>
+      <details className="ds-disclosure ds-disclosure--inset">
         <summary className="mix-rules-summary">
           <span className="mix-rules-main">
             <Icon name="info" className="ic mix-rules-ic" />
             <strong className="mix-rules-title">{MIXED_RULE_LABEL}</strong>
-            <span className="mix-rules-brief">单侧 {SIM2D_MAX_PER_SIDE} 实体以内运行 2D 逐单位仿真（含防御建筑与驻军），超限自动回落快速解析引擎</span>
+            <span className="mix-rules-brief">每侧最多 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个</span>实体，超限自动回落快速解析</span>
           </span>
-          <span className="mix-rules-toggle">
+          <span className="mix-rules-toggle ds-disclosure-end">
             <span className="mix-rules-more">查看完整规则</span>
             <span className="mix-rules-less">收起规则</span>
-            <Icon name="chevron-down" className="ic mix-rules-chevron" />
+            <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
           </span>
         </summary>
         <div className="mix-rules-body">
-          <p>每方可填 <span className="num nw">0–3 行</span>野战兵、配置 <span className="num nw">0–3 座</span>防御建筑，至少要有 <span className="num nw">1</span> 个参战实体，也可只用建筑守波。双方各不超过 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个实体</span>（野战兵、建筑和可战斗驻军合计）时，采用确定性 2D 逐单位仿真。</p>
-          <p className="mix-order-callout"><strong>从前到后依次为阵前建筑、近战、居中建筑、远程、阵后建筑。</strong>近战之间、远程之间，都按填写顺序从前往后排。只交换相邻的近战和远程，起始站位不变。</p>
-          <p>仿真包含防御建筑与驻军齐射、建筑倒塌后驻军出战、碰撞挤压、攻击前摇、弹道飞行、目标分散、溅射、践踏、穿透、高地、散阵、窄口与已接入特色战斗机制。</p>
-          <p>任一方超限时自动回落快速解析，按填写顺序估算交锋（每方最多 <span className="num nw">{FIGHT_CAP} 个单位</span>）。</p>
-          <ul>
-            <li>初始站位固定。同一版本下，配置和种子相同即可复现战果。仅当弹道命中或散射有随机波动时，才能在回放区换弹道随机种子重试，或运行 <span className="num nw">10 局</span>查看弹道波动。无随机波动时，结果完全确定。</li>
-            <li>沿用本站伤害类别、护甲、无视护甲、额外伤害减免、同型满额多弹丸、近战圆形践踏与远程溅射/直线穿透口径；2D 仿真支持高地坡度（含鞑靼、格鲁吉亚被动）、散阵 <span className="num nw">2.0×</span> 错排与窄口 <span className="num nw">4.0 格</span>通道，默认开启标准远程溅射友军误伤（含女真军事单位 <span className="num nw">-50%</span> 减免，可切关闭对照微操避伤；近战践踏与直线穿透免友伤；超 <span className="num nw">{SIM2D_MAX_PER_SIDE} 人</span>回落解析不计友伤、防御建筑与驻军、高地、散阵、窄口与上述特色机制）。</li>
-            <li>仍不含建筑战中维修、手动进出驻军、建筑内回血、持续产兵、僧侣招降与治疗及微操躲箭；达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>时限或双方拉扯脱离接战时停止，显示停止时的存活数量。</li>
-            <li>{CONTACT_BOUNDARY}</li>
-          </ul>
+          <section className="mix-rules-sec">
+            <h2>编队与站位</h2>
+            <p>每方可配 <span className="num nw">0–3 行</span>野战兵和 <span className="num nw">0–3 座</span>防御建筑，至少派出 <span className="num nw">1</span> 个实体，也可只用建筑守波。</p>
+            <p>从前到后依次为阵前建筑、近战、居中建筑、远程、阵后建筑。同类按行序排列，只对调相邻近战和远程不改变起始站位。</p>
+            <p>初始站位固定。同版本、同配置、同种子可复现。仅弹道命中或散射有随机波动时可换种子重试或运行 <span className="num nw">10 局</span>。</p>
+          </section>
+          <section className="mix-rules-sec">
+            <h2>伤害与已计入</h2>
+            <p>沿用伤害类别与对应护甲、无视护甲、额外伤害减免和同型满额多弹丸规则。</p>
+            <p>
+              2D 仿真逐单位计算移动、碰撞、攻击前摇、弹道飞行与目标分散。高地按固定高差和文明被动结算，可选散阵{' '}
+              <span className="num nw">2.0×</span> 错排或窄口 <span className="num nw">4.0 格</span>通道。
+            </p>
+            <p>
+              计入溅射、践踏与穿透。标准远程溅射默认开启友伤，可关闭作对照。女真军事单位所受友伤{' '}
+              <span className="num nw">-50%</span>。近战践踏与直线穿透不伤友军。
+            </p>
+            {hasBuildings && <p>支持 <span className="num nw">9 种</span>陆战防御建筑与驻军协同，计入齐射、近射死角与建筑倒塌后驻军满血出战。</p>}
+            <p>蓄力、护盾、光环和命中效果等特色机制，有适用项时见战果区「本场已计入特色机制」。</p>
+            {hasKite && <p><KiteContactBoundary /></p>}
+          </section>
+          <section className="mix-rules-sec">
+            <h2>未计入与适用上限</h2>
+            <p>
+              碰撞半径、移速、攻击前摇与投射物速度取自 <span className="num nw">DE {build}</span>。每侧{' '}
+              <span className="num nw">{SIM2D_MAX_PER_SIDE} 个</span>实体以内可运行 2D 仿真{hasBuildings ? '，合计野战兵、建筑和可战斗驻军。' : '。'}
+              超限按行序估算，每方最多 <span className="num nw">{FIGHT_CAP} 个</span>单位。
+            </p>
+            <p>
+              快速解析按开阔平地共享接触面估算，不计高地、散阵、窄口、远程溅射友伤及 2D 专属机制。{hasBuildings ? '回落时只计野战兵。' : ''}
+            </p>
+            <p>
+              不模拟战中上下坡、僧侣招降与治疗、手动切换形态或微操躲箭。{hasBuildings ? '不含战中维修、手动进出驻军、建筑内回血或持续产兵。' : ''}
+            </p>
+            <p>达到 <span className="num nw">{FIGHT_TIME} 游戏秒</span>或双方拉扯脱离接战时停止，显示当时的存活数量。</p>
+          </section>
         </div>
       </details>
     </aside>
