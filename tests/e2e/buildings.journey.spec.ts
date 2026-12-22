@@ -444,3 +444,66 @@ test('building peak portrait adjacent buildings: denominators, unbuildable, smal
     await expectPeakPortraitGeometry(page, `building-${id}@360`);
   }
 });
+
+test('building detail tab=sim: dynamic preset state, cross-age, zero-tech farm & unlock pool projection', async ({ page }) => {
+  // Franks Stable: 4-step (Imperial -> Castle -> Feudal -> Clear)
+  await openRoute(page, '/building/101?tab=sim&civ=Franks', '#sim .simp-presets', { viewport: { width: 360, height: 800 } });
+  const group = page.locator('#sim .simp-presets');
+  const status = group.locator('[data-t="simp-preset-status"]');
+  const feudalBtn = group.getByRole('button', { name: '封建预设', exact: true });
+  const castleBtn = group.getByRole('button', { name: '城堡预设', exact: true });
+  const impBtn = group.getByRole('button', { name: '帝王满科技', exact: true });
+  const clearBtn = group.getByRole('button', { name: '清空', exact: true });
+
+  await expect(clearBtn).not.toHaveAttribute('aria-pressed');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('未选科技');
+
+  await impBtn.click();
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(status).toContainText('帝王满科技');
+  await castleBtn.click();
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await feudalBtn.click();
+  await expect(feudalBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'false');
+  await clearBtn.click();
+  await expect(feudalBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('未选科技');
+
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    for (const width of [360, 390, 1280] as const) {
+      await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 });
+      await expectNoHorizontalOverflow(page, `building-sim@${width}-${theme}`);
+      await expectAxeClean(page, { include: '#sim .simp-presets', tags: AXE_TAGS, label: `building-sim presets axe ${width}-${theme}` });
+    }
+  }
+
+  // Turks Bombard Tower 236: pool-outside unlock tech 64 must not break full/empty preset matching
+  await openRoute(page, '/building/236?tab=sim&civ=Turks', '#sim .simp-presets', { viewport: { width: 1280, height: 900 } });
+  const confirmUnlock = page.locator('[data-t="confirm-shape-unlock"]');
+  await expect(confirmUnlock).toBeVisible();
+  await confirmUnlock.click();
+  await expect(page).toHaveURL(/techs=[^&]*64/);
+  await impBtn.click();
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(status).toContainText('帝王满科技');
+  await page.reload();
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'true');
+  await clearBtn.click();
+  await expect(page).toHaveURL(/techs=64(?:&|$)/);
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('未选科技');
+
+  // Byzantines Barracks 12: same tech set across Castle and Imperial
+  await openRoute(page, '/building/12?tab=sim&civ=Byzantines&age=3&profile=custom&techs=8,54,280', '#sim .simp-presets');
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+
+  // Chinese Farm 50: zero-tech guard
+  await openRoute(page, '/building/50?tab=sim&civ=Chinese', '#sim .simp-presets');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('无可选科技');
+});

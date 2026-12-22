@@ -4,6 +4,7 @@
  * and /simulator (unit/civ/age/preset/share/reset, untrainable recovery & Ballistics scope).
  */
 import {
+  applyTheme,
   expect,
   expectAxeClean,
   expectNoHorizontalOverflow,
@@ -163,4 +164,169 @@ test('/simulator: tech toggle, share roundtrip, unit/civ pruning, Konnik form, e
   await expectResponsiveClean(page, { scope: '#simwork', widths: [360, 1280], themes: ['light', 'dark'], label: 'simulator' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#simwork', tags: AXE_TAGS, label: 'simulator axe' });
+});
+
+async function assertPresetGeometry(page: Page, groupSelector: string, label: string) {
+  const report = await page.evaluate((sel) => {
+    const group = document.querySelector<HTMLElement>(sel);
+    if (!group) return { missing: true, overflow: false, small: [] as string[] };
+    const gr = group.getBoundingClientRect();
+    const small: string[] = [];
+    for (const btn of group.querySelectorAll<HTMLButtonElement>('button')) {
+      const r = btn.getBoundingClientRect();
+      if (r.width < 43.5 || r.height < 43.5) small.push(`${btn.textContent?.trim()}:${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
+    }
+    return {
+      missing: false,
+      overflow: group.scrollWidth > group.clientWidth + 1 || gr.right > window.innerWidth + 1,
+      small,
+    };
+  }, groupSelector);
+  expect(report.missing, `${label} preset group exists`).toBe(false);
+  expect(report.overflow, `${label} no overflow`).toBe(false);
+  expect(report.small, `${label} hit targets >= 44x44`).toEqual([]);
+}
+
+test('/simulator & unit tab=sim: dynamic preset active state, aria-pressed, deep links, boundaries & keyboard', async ({ page }) => {
+  await openRoute(page, '/simulator', '#simwork .simtab', { viewport: { width: 1280, height: 900 } });
+  const group = page.locator('#simwork .simw-presets');
+  const castleBtn = group.getByRole('button', { name: '城堡预设', exact: true });
+  const impBtn = group.getByRole('button', { name: '帝王满科技', exact: true });
+  const clearBtn = group.getByRole('button', { name: '清空', exact: true });
+  const status = page.locator('[data-t="simw-preset-status"]');
+  const sub = page.locator('[data-t="sim-compare-context"]');
+  const live = page.locator('[data-t="simw-diff-status"]');
+
+  // Cold open: no preset active, clear has no aria-pressed, no initial live announce
+  await expect(group).toHaveAttribute('aria-describedby', 'simw-preset-status');
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(clearBtn).not.toHaveAttribute('aria-pressed');
+  await expect(status).toContainText('未选科技');
+  await expect(sub).toContainText('法兰克 · 帝王时代 · 未选科技。较基础包含已计入的文明和团队效果。');
+  await expect(live).toHaveText('');
+
+  // Imperial -> Castle -> Clear -> Clear (idempotent) -> Forging -> Imp minus Blast Furnace & Husbandry -> re-check
+  await impBtn.click();
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('帝王满科技');
+  await expect(sub).toContainText('法兰克 · 帝王满科技。较基础包含已计入的文明和团队效果。');
+  await expect(live).toContainText('当前配置，帝王满科技。本次差额：帝王满科技');
+
+  // Idempotent repeat does not re-announce config prefix
+  await impBtn.click();
+  await expect(live).not.toContainText('当前配置，帝王满科技。');
+
+  // Keyboard Enter keeps focus on trigger button
+  await castleBtn.focus();
+  await page.keyboard.press('Enter');
+  await expect(castleBtn).toBeFocused();
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('城堡预设');
+  await expect(sub).toContainText('法兰克 · 城堡预设。');
+
+  await clearBtn.focus();
+  await page.keyboard.press('Space');
+  await expect(clearBtn).toBeFocused();
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('未选科技');
+  await expect(page).toHaveURL(/age=3&techs=$/);
+
+  const techInput = (name: string) =>
+    page.locator('#simwork .simt', { has: page.getByRole('link', { name, exact: true }) }).locator('input');
+  await techInput('锻造').check();
+  await expect(status).toContainText('自选 1 项');
+  await expect(sub).toContainText('法兰克 · 城堡时代 · 自选 1 项。');
+
+  await impBtn.click();
+  await techInput('鼓风炉').uncheck();
+  await expect(status).toContainText('自选 6 项');
+  await techInput('畜牧').uncheck();
+  await expect(status).toContainText('自选 5 项');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await techInput('鼓风炉').check();
+  await techInput('畜牧').check();
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(status).toContainText('帝王满科技');
+
+  // AC2: Dual 5-item deep links, reload & browser back
+  await openRoute(page, '/simulator?u=38&civ=Franks&age=3&techs=39,67,68,81,82', '[data-t="simw-preset-status"]');
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('城堡预设');
+  await page.reload();
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'true');
+
+  await openRoute(page, '/simulator?u=38&civ=Franks&age=4&techs=67,68,80,81,82', '[data-t="simw-preset-status"]');
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('自选 5 项');
+  await page.goBack();
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(status).toContainText('城堡预设');
+
+  // AC3: Zero-tech guards, same-set cross-age & untrainable
+  await openRoute(page, '/simulator?u=422&civ=Cumans&age=4&techs=', '[data-t="simw-preset-status"]');
+  await expect(status).toContainText('无可选科技');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+
+  await openRoute(page, '/simulator?u=13&civ=Franks&age=2&techs=', '[data-t="simw-preset-status"]');
+  await expect(group.getByRole('button', { name: '封建预设', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('未选科技');
+
+  await openRoute(page, '/simulator?u=279&civ=Franks&age=3&techs=', '[data-t="simw-preset-status"]');
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('未选科技');
+
+  await openRoute(page, '/simulator?u=83&civ=Hindustanis&age=3&techs=22,213,249', '[data-t="simw-preset-status"]');
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+  await pickAge(page, '#simage', '4');
+  await expect(castleBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(status).toContainText('帝王满科技');
+
+  await openRoute(page, '/simulator?u=38&civ=Aztecs', '[data-t="simw-untrainable"]');
+  await expect(status).toContainText('该文明无法训练');
+  await expect(impBtn).toBeDisabled();
+  await expect(castleBtn).toBeDisabled();
+  await expect(clearBtn).toBeDisabled();
+  await expect(impBtn).toHaveAttribute('aria-pressed', 'false');
+
+  // Responsive & Axe on preset group (light/dark, 360/390/1280)
+  await openRoute(page, '/simulator?u=38&civ=Franks&age=3&techs=39,67,68,81,82', '[data-t="simw-preset-status"]');
+  for (const theme of ['light', 'dark'] as const) {
+    await applyTheme(page, theme);
+    for (const width of [360, 390, 1280] as const) {
+      await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 });
+      await expectNoHorizontalOverflow(page, `sim-presets@${width}-${theme}`);
+      await assertPresetGeometry(page, '#simwork .simw-presets', `sim-presets@${width}-${theme}`);
+      await expectAxeClean(page, { include: '#simwork .simw-presets', tags: AXE_TAGS, label: `sim-presets axe ${width}-${theme}` });
+    }
+  }
+
+  // AC4: Unit detail tab=sim uses shared SimPanel with same dynamic state rules
+  await openRoute(page, '/unit/38?civ=Franks&tab=sim', '#sim .simp-presets', { viewport: { width: 390, height: 844 } });
+  const unitGroup = page.locator('#sim .simp-presets');
+  const unitStatus = unitGroup.locator('[data-t="simp-preset-status"]');
+  await expect(unitGroup).toHaveAttribute('aria-describedby', 'simp-preset-status');
+  await expect(unitStatus).toHaveAttribute('role', 'status');
+  await expect(unitGroup.getByRole('button', { name: '清空', exact: true })).not.toHaveAttribute('aria-pressed');
+  await expect(unitGroup.getByRole('button', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(unitStatus).toContainText('未选科技');
+  await unitGroup.getByRole('button', { name: '帝王满科技', exact: true }).click();
+  await expect(unitGroup.getByRole('button', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(unitStatus).toContainText('帝王满科技');
+  await page.locator('#sim label.simt', { has: page.getByRole('link', { name: '畜牧', exact: true }) }).locator('input').uncheck();
+  await expect(unitGroup.getByRole('button', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(unitStatus).toContainText('自选 6 项');
+  await unitGroup.getByRole('button', { name: '城堡预设', exact: true }).click();
+  await expect(unitGroup.getByRole('button', { name: '城堡预设', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await unitGroup.getByRole('button', { name: '清空', exact: true }).click();
+  await expect(unitStatus).toContainText('未选科技');
+  await assertPresetGeometry(page, '#sim .simp-presets', 'unit-sim@390');
+  await expectAxeClean(page, { include: '#sim .simp-presets', tags: AXE_TAGS, label: 'unit-sim presets axe' });
 });

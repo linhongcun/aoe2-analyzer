@@ -9,6 +9,7 @@ import type { CivRelicBonus } from '../../../domain/effects';
 import { toggleTech } from '../../../domain/prereq';
 import { AGE_ZH } from '../../../domain/ratings';
 import { allNumeric, presetUpTo, type SimTech } from '../../../domain/simulator';
+import { buildSimPresetTargets, resolveActiveSimPreset } from '../../../domain/simPresetState';
 import { summarizeSimResearch } from '../../../domain/simResearchCost';
 import type { SimCostBadgeKind, SimEffectiveCostView } from '../../../domain/simEffectiveCost';
 import type { StatSet, Tech } from '../../../domain/types';
@@ -105,6 +106,17 @@ export default function SimPanel(p: SimPanelProps) {
     );
   };
   const ownTeamBonuses = ownSimTeamBonuses(p.civ, p.teamBonuses);
+  const selectablePool = new Set(
+    p.avail.filter(({ t, ef }) => Boolean(ef) || Boolean(p.selectableWithoutEffect?.has(t.id))).map(({ t }) => t.id),
+  );
+  const presetState = resolveActiveSimPreset({
+    age: p.age,
+    minAge: p.minAge,
+    sel: p.sel,
+    selectablePool,
+    targets: buildSimPresetTargets(p.avail, p.civ, p.minAge, p.presetExtra),
+  });
+  const presetStatusId = p.embedded ? `${p.embedded}-preset-status` : 'simp-preset-status';
   return (
     <div id={p.embedded ? p.embedded + '-sim' : 'sim'} className={p.embedded ? 'posbox simemb' : 'posbox'}>
       {!p.embedded && (
@@ -143,13 +155,14 @@ export default function SimPanel(p: SimPanelProps) {
             />
           </div>
         )}
-        <div className="simp-presets" role="group" aria-label="一键预设">
+        <div className="simp-presets" role="group" aria-label="一键预设" aria-describedby={presetStatusId}>
           {[2, 3]
             .filter((a) => a >= p.minAge)
             .map((a) => (
               <button
                 key={a}
                 type="button"
+                aria-pressed={presetState.activePreset === a}
                 onClick={() => {
                   const ag = Math.max(p.minAge, a);
                   p.go(p.civ, ag, withExtra(presetUpTo(p.avail, ag, p.civ), ag));
@@ -158,12 +171,40 @@ export default function SimPanel(p: SimPanelProps) {
                 {AGE_ZH[a]!.slice(0, 2)}预设
               </button>
             ))}
-          <button type="button" className="is-primary" onClick={() => p.go(p.civ, 4, withExtra(allNumeric(p.avail), 'all'))}>
+          <button
+            type="button"
+            aria-pressed={presetState.activePreset === 4}
+            onClick={() => p.go(p.civ, 4, withExtra(allNumeric(p.avail), 'all'))}
+          >
             帝王满科技
           </button>
           <button type="button" onClick={() => p.go(p.civ, p.age, [])}>
             清空
           </button>
+          <div
+            id={presetStatusId}
+            className="simp-preset-status"
+            role="status"
+            aria-atomic="true"
+            data-t="simp-preset-status"
+            data-state={presetState.kind}
+          >
+            {sidePrefix && <span className="sr-only">{sidePrefix} </span>}
+            <span className="simp-preset-k">当前配置</span>
+            <span className="simp-preset-v">
+              {presetState.kind === 'custom' ? (
+                p.embedded ? (
+                  '自选科技'
+                ) : (
+                  <>
+                    自选 <span className="num nw">{presetState.selectedCount} 项</span>
+                  </>
+                )
+              ) : (
+                presetState.label
+              )}
+            </span>
+          </div>
         </div>
         {!p.embedded && (
           <div className="simp-field">

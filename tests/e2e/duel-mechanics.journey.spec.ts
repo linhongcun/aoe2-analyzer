@@ -7,6 +7,7 @@ import { AXE_WCAG21, buildMixedDuelHash, clickReplayMarker, openDetails } from '
 import {
   expect,
   expectAxeClean,
+  expectNoHorizontalOverflow,
   expectResponsiveClean,
   hashParams,
   openRoute,
@@ -149,4 +150,60 @@ test('battle environment (elevation/formation), opening volley & responsive Axe 
   await expectResponsiveClean(page, { scope: '#duel', widths: [360, 1280], themes: ['light', 'dark'], label: 'duel-mechanics' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#duel', tags: AXE_WCAG21, label: 'duel-mechanics axe' });
+});
+
+test('duel drawer SimPanel: dynamic preset state, isolated A/B status IDs, compact container & outer radiogroup intact', async ({ page }) => {
+  await openRoute(page, '/duel?a=38.Franks.3.39-67-68-81-82&b=4.Britons.3.&m=1', '#duel-a details.duel-tech', {
+    viewport: { width: 1280, height: 900 },
+  });
+  const outerPresetsA = page.locator('#duel-a .duel-presets');
+  await expect(outerPresetsA).toHaveAttribute('role', 'radiogroup');
+  // Explicit techs list leaves outer radiogroup unchecked (existing DuelSelection behavior untouched)
+  await expect(outerPresetsA.getByRole('radio', { name: '无科技', exact: true })).toHaveAttribute('aria-checked', 'false');
+  await expect(outerPresetsA.getByRole('radio', { name: '当前时代满', exact: true })).toHaveAttribute('aria-checked', 'false');
+  await expect(outerPresetsA.getByRole('radio', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-checked', 'false');
+
+  await openDetails(page, '#duel-a details.duel-tech');
+  await openDetails(page, '#duel-b details.duel-tech');
+  const groupA = page.locator('#duel-a .simp-presets');
+  const groupB = page.locator('#duel-b .simp-presets');
+  const statusA = groupA.locator('[data-t="simp-preset-status"]');
+  const statusB = groupB.locator('[data-t="simp-preset-status"]');
+
+  await expect(groupA).toHaveAttribute('aria-describedby', 'duel-a-preset-status');
+  await expect(groupB).toHaveAttribute('aria-describedby', 'duel-b-preset-status');
+  await expect(statusA).toHaveAttribute('role', 'status');
+  await expect(statusB).toHaveAttribute('role', 'status');
+  await expect(statusA).toContainText('A 方');
+  await expect(statusB).toContainText('B 方');
+  await expect(groupA.getByRole('button', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(groupA.getByRole('button', { name: '城堡预设', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(groupA.getByRole('button', { name: '清空', exact: true })).not.toHaveAttribute('aria-pressed');
+  await expect(statusA).toContainText('城堡预设');
+
+  // Uncheck Forging -> drawer custom label omits item count ('自选科技')
+  await page.locator('#duel-a details.duel-tech label.simt', { has: page.getByRole('link', { name: '锻造', exact: true }) }).locator('input').uncheck();
+  await expect(groupA.getByRole('button', { name: '城堡预设', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(statusA).toContainText('自选科技');
+  await expect(statusA).not.toContainText('项');
+
+  // Check B side 4-button compact container at 901px, 390px, 360px
+  for (const width of [901, 390, 360] as const) {
+    await page.setViewportSize({ width, height: width === 901 ? 900 : 844 });
+    const sizes = await page.evaluate(() =>
+      ['#duel-a .simp-presets', '#duel-b .simp-presets'].flatMap((sel) =>
+        [...document.querySelectorAll<HTMLButtonElement>(`${sel} button`)].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { sel, text: b.textContent?.trim(), w: r.width, h: r.height };
+        }),
+      ),
+    );
+    for (const s of sizes) {
+      expect(s.w, `${s.sel} ${s.text} @${width} width`).toBeGreaterThanOrEqual(43.5);
+      expect(s.h, `${s.sel} ${s.text} @${width} height`).toBeGreaterThanOrEqual(43.5);
+    }
+    await expectNoHorizontalOverflow(page, `duel-drawer@${width}`);
+    await expectAxeClean(page, { include: '#duel-a .simp-presets', tags: AXE_WCAG21, label: `duel-a presets axe @${width}` });
+    await expectAxeClean(page, { include: '#duel-b .simp-presets', tags: AXE_WCAG21, label: `duel-b presets axe @${width}` });
+  }
 });

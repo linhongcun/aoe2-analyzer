@@ -4,7 +4,8 @@ import type { Core } from '../../../data';
 import { TEAM_BONUSES, unitRelicBonus } from '../../../domain/effects';
 import { collapse } from '../../../domain/family';
 import { sharePageUrl } from '../../../domain/sharePage';
-import { buildSimEffectiveCost } from '../../../domain/simEffectiveCost';
+import { buildSimEffectiveCost, presetCostTechIds } from '../../../domain/simEffectiveCost';
+import { buildSimPresetTargets, resolveActiveSimPreset, type SimPresetState } from '../../../domain/simPresetState';
 import { summarizeSimResearch } from '../../../domain/simResearchCost';
 import { allNumeric, baseStats, civBonusNotes, makeSimContext, simTechs, simulate } from '../../../domain/simulator';
 import {
@@ -57,6 +58,23 @@ interface DiffBinding {
   unitId: number;
   action: SimStepAction;
   prevSnapshot: SimComparableSnapshot;
+  prevPresetLabel: string;
+}
+
+interface PresetAnnounceBinding {
+  targetSearch: string;
+  locationKey: string;
+  prevPresetLabel: string;
+}
+
+function deriveReadyPresetState(state: SimReadyState): SimPresetState {
+  return resolveActiveSimPreset({
+    age: state.age,
+    minAge: state.minAge,
+    sel: state.sel,
+    selectablePool: state.selectableAll,
+    targets: buildSimPresetTargets(state.avail, state.civ, state.minAge, (scope) => presetCostTechIds(state.costTechs, scope)),
+  });
 }
 
 const pendingUrlNotices = new Map<string, string>();
@@ -117,6 +135,7 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
   const [noticeState, setNoticeState] = useState<NoticeBinding | null>(null);
   const [, setPendingRev] = useState(0);
   const [diffBinding, setDiffBinding] = useState<DiffBinding | null>(null);
+  const [presetAnnounce, setPresetAnnounce] = useState<PresetAnnounceBinding | null>(null);
 
   const { highlightTargetId, setHighlightTargetId, recordInteracted, handleJumpResult, handleJumpTarget, handleReturnToSelection, handleBeforeDetailLink } =
     useSimReturnFocus({ locationKey: location.key, navigationType, resultHeadingRef });
@@ -138,7 +157,10 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
   const share = useShareLink({ stateKey: canonicalSearch ?? location.search });
 
   useEffect(() => {
-    const clearDiffOnHistoryPop = () => setDiffBinding(null);
+    const clearDiffOnHistoryPop = () => {
+      setDiffBinding(null);
+      setPresetAnnounce(null);
+    };
     window.addEventListener('popstate', clearDiffOnHistoryPop);
     return () => window.removeEventListener('popstate', clearDiffOnHistoryPop);
   }, []);
@@ -164,6 +186,21 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
 
   const pendingUrlNotice = pendingUrlNotices.get(location.search) ?? null;
   const visibleNotice = (noticeState && noticeState.search === location.search ? noticeState.text : null) ?? pendingUrlNotice;
+
+  const presetState = useMemo<SimPresetState | null>(() => {
+    if (state.mode === 'untrainable') {
+      return resolveActiveSimPreset({
+        age: 4,
+        minAge: state.resolved.unit.age,
+        sel: new Set(),
+        selectablePool: new Set(),
+        targets: {},
+        isUntrainable: true,
+      });
+    }
+    if (state.mode !== 'ready') return null;
+    return deriveReadyPresetState(state);
+  }, [state]);
 
   const readyView = useMemo(() => {
     if (state.mode !== 'ready') return null;
@@ -208,13 +245,33 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     return buildSimStepDiff(diffBinding.prevSnapshot, readyView.snapshot, diffBinding.action, core.techById);
   }, [navigationType, location.key, diffBinding, state, readyView, location.search, core.techById]);
 
+  const diffAnnounce = useMemo(() => {
+    if (stepDiff && presetState && diffBinding) {
+      return diffBinding.prevPresetLabel !== presetState.label
+        ? `当前配置，${presetState.label}。${stepDiff.announceText}`
+        : stepDiff.announceText;
+    }
+    if (
+      presetAnnounce &&
+      presetState &&
+      !visibleNotice &&
+      !(navigationType === 'POP' && presetAnnounce.locationKey !== location.key) &&
+      presetAnnounce.targetSearch === location.search &&
+      presetAnnounce.prevPresetLabel !== presetState.label
+    ) {
+      return `当前配置，${presetState.label}。`;
+    }
+    return '';
+  }, [stepDiff, presetState, diffBinding, presetAnnounce, visibleNotice, navigationType, location.key, location.search]);
+
   const commitReady = (
     next: SimReadyState,
     options: {
       persistMemory?: boolean;
       noticeMode: 'keep' | 'replace';
       nextNotice?: string | null;
-      comparable?: { action: SimStepAction; prevSnapshot: SimComparableSnapshot } | null;
+      comparable?: { action: SimStepAction; prevSnapshot: SimComparableSnapshot; prevPresetLabel: string } | null;
+      prevPresetLabel?: string | null;
     },
   ) => {
     const nextSearch = encodeReadyStateQuery(next);
@@ -239,7 +296,13 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
             unitId: next.resolved.unit.id,
             action: options.comparable.action,
             prevSnapshot: options.comparable.prevSnapshot,
+            prevPresetLabel: options.comparable.prevPresetLabel,
           }
+        : null,
+    );
+    setPresetAnnounce(
+      !options.comparable && options.prevPresetLabel
+        ? { targetSearch: nextSearch, locationKey: location.key, prevPresetLabel: options.prevPresetLabel }
         : null,
     );
     if (nextSearch !== location.search) {
@@ -256,9 +319,11 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
         noticeMode: 'replace',
         nextNotice: formatActiveTransitionNotice(state, res, core.techById),
         comparable: null,
+        prevPresetLabel: presetState?.label ?? null,
       });
     } else {
       setDiffBinding(null);
+      setPresetAnnounce(null);
       setNoticeState(null);
       navigate({ pathname: '/simulator', search: `?u=${res.next.resolved.unit.id}` }, { replace: true });
     }
@@ -285,6 +350,7 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
         noticeMode: 'replace',
         nextNotice: formatActiveTransitionNotice(state, res, core.techById),
         comparable: null,
+        prevPresetLabel: presetState?.label ?? null,
       });
     }
   };
@@ -293,25 +359,30 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     if (state.mode !== 'ready') return;
     const res = transitionToAge(state, nextAge, catalog, ctx);
     if (res.next.mode === 'ready') {
-      commitReady(res.next, { noticeMode: 'replace', nextNotice: formatActiveTransitionNotice(state, res, core.techById), comparable: null });
+      commitReady(res.next, {
+        noticeMode: 'replace',
+        nextNotice: formatActiveTransitionNotice(state, res, core.techById),
+        comparable: null,
+        prevPresetLabel: presetState?.label ?? null,
+      });
     }
   };
 
   const handleToggleTech = (techId: number, triggerEl?: HTMLElement | null) => {
-    if (state.mode !== 'ready' || !readyView) return;
+    if (state.mode !== 'ready' || !readyView || !presetState) return;
     recordInteracted(triggerEl);
     commitReady(toggleWorkbenchTech(state, techId, catalog, ctx), {
       noticeMode: 'keep',
-      comparable: { action: { kind: 'toggle', techId }, prevSnapshot: readyView.snapshot },
+      comparable: { action: { kind: 'toggle', techId }, prevSnapshot: readyView.snapshot, prevPresetLabel: presetState.label },
     });
   };
 
   const handleApplyPreset = (scope: 'all' | 'clear' | number, triggerEl?: HTMLElement | null) => {
-    if (state.mode !== 'ready' || !readyView) return;
+    if (state.mode !== 'ready' || !readyView || !presetState) return;
     recordInteracted(triggerEl);
     commitReady(applyWorkbenchPreset(state, scope, catalog, ctx), {
       noticeMode: 'keep',
-      comparable: { action: { kind: 'preset', scope }, prevSnapshot: readyView.snapshot },
+      comparable: { action: { kind: 'preset', scope }, prevSnapshot: readyView.snapshot, prevPresetLabel: presetState.label },
     });
   };
 
@@ -333,6 +404,7 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     setMemoryRev((n) => n + 1);
     share.reset();
     setDiffBinding(null);
+    setPresetAnnounce(null);
     setHighlightTargetId(null);
     setNoticeState(withNotice ? { search: '', text: SIM_RESET_NOTICE } : null);
     if (location.search !== '') navigate({ pathname: '/simulator', search: '' }, { replace: true });
@@ -341,6 +413,7 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
   const configCard = (
     <SimConfigCard
       state={state}
+      presetState={presetState}
       unitList={unitList}
       fam={core.fam}
       onSelectUnit={handleSelectUnit}
@@ -407,10 +480,10 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
       )}
 
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-t="simw-diff-status">
-        {stepDiff?.announceText ?? ''}
+        {diffAnnounce}
       </div>
 
-      {state.mode === 'ready' && readyView ? (
+      {state.mode === 'ready' && readyView && presetState ? (
         <>
           <div className="simw-body">
             <div className="simw-left">
@@ -437,7 +510,7 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
           </div>
 
           <SimResultColumn
-            state={state} base={readyView.base} cur={readyView.cur} dps={readyView.dps}
+            state={state} presetState={presetState} base={readyView.base} cur={readyView.cur} dps={readyView.dps}
             cmpStats={readyView.cmpStats} cmpDps={readyView.cmpDps} cmpRelic={readyView.cmpRelic}
             effectiveCost={readyView.effectiveCost} researchSummary={readyView.researchSummary} selectedReceipt={readyView.selectedReceipt}
             civNotes={readyView.civNotes} teamBonuses={readyView.teamBonuses} stepDiff={stepDiff} duelExport={readyView.duelExport}
