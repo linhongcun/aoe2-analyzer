@@ -3,7 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { collapse } from '../../src/domain/family';
+import { buildBuildingConditionPatch, resolveBuildingCondition } from '../../src/domain/buildingConditionState';
 import { buildSimEffectiveCost, presetCostTechIds } from '../../src/domain/simEffectiveCost';
+import { buildSimPresetTargets, resolveActiveSimPreset } from '../../src/domain/simPresetState';
 import { summarizeSimResearch, type SimResearchSummary } from '../../src/domain/simResearchCost';
 import { parseUnitPath, unitPath } from '../../src/domain/simRoute';
 import { allNumeric, baseStats, presetUpTo, simulate } from '../../src/domain/simulator';
@@ -314,5 +316,125 @@ describe('科技模拟器并排工作台视图、差额模型、账单与 PK 导
     expect(renderToStaticMarkup(createElement(RelicCountSelector, { ...common, variant: 'sim' }))).toContain('（城堡时代起）。帝王满科技、时代预设和清空都不改这里。');
     expect(renderToStaticMarkup(createElement(RelicCountSelector, { ...common, variant: 'duel', side: 'a' }))).toContain('（城堡时代起）。满科技和时代预设不改这里。');
     expect(renderToStaticMarkup(createElement(RelicCountSelector, { ...common, variant: 'mixed', side: 'a', matchedUnits: ['游侠'] }))).toContain('；满科技不改这里。');
+  });
+
+  it('resolveActiveSimPreset 覆盖冷开、预设命中、同数异项、同集跨时代、零科技守卫、手动凑齐、池外投影与不可训练', () => {
+    const derive = (s: SimReadyState) =>
+      resolveActiveSimPreset({
+        age: s.age,
+        minAge: s.minAge,
+        sel: s.sel,
+        selectablePool: s.selectableAll,
+        targets: buildSimPresetTargets(s.avail, s.civ, s.minAge, (scope) => presetCostTechIds(s.costTechs, scope)),
+      });
+
+    // 冷开 0 项、帝王 7 项、城堡 5 项、清空保留城堡
+    const cold = mustReady('?u=38&civ=Franks&age=4&techs=');
+    expect(derive(cold)).toMatchObject({ activePreset: null, kind: 'empty', selectedCount: 0, label: '未选科技' });
+    const imp = applyWorkbenchPreset(cold, 'all', catalog, ctx);
+    expect(derive(imp)).toMatchObject({ activePreset: 4, kind: 'preset', selectedCount: 7, label: '帝王满科技' });
+    const castle = applyWorkbenchPreset(imp, 3, catalog, ctx);
+    expect(derive(castle)).toMatchObject({ activePreset: 3, kind: 'preset', selectedCount: 5, label: '城堡预设' });
+    const cleared = applyWorkbenchPreset(castle, 'clear', catalog, ctx);
+    expect([cleared.age, derive(cleared)]).toEqual([3, expect.objectContaining({ activePreset: null, kind: 'empty', selectedCount: 0, label: '未选科技' })]);
+
+    // 同项数不同项：城堡 5 项预设 vs 帝王 5 项自选
+    const castleLink = mustReady('?u=38&civ=Franks&age=3&techs=39,67,68,81,82');
+    const impCustom5 = mustReady('?u=38&civ=Franks&age=4&techs=67,68,80,81,82');
+    expect([castleLink.sel.size, impCustom5.sel.size]).toEqual([5, 5]);
+    expect(derive(castleLink)).toMatchObject({ activePreset: 3, kind: 'preset', label: '城堡预设' });
+    expect(derive(impCustom5)).toMatchObject({ activePreset: null, kind: 'custom', selectedCount: 5, label: '自选 5 项', compactLabel: '自选科技' });
+
+    // 手动逐项勾回后恢复高亮
+    const reAdded75 = toggleWorkbenchTech(impCustom5, 75, catalog, ctx);
+    expect(derive(reAdded75)).toMatchObject({ activePreset: null, kind: 'custom', selectedCount: 6, label: '自选 6 项' });
+    const reAdded39 = toggleWorkbenchTech(reAdded75, 39, catalog, ctx);
+    expect(derive(reAdded39)).toMatchObject({ activePreset: 4, kind: 'preset', selectedCount: 7, label: '帝王满科技' });
+
+    // 同科技集不同时代：印度斯坦村民 [22,213,249] 城堡选满切帝王
+    const vilCastle = mustReady('?u=83&civ=Hindustanis&age=3&techs=22,213,249');
+    const vilImp = mustReady('?u=83&civ=Hindustanis&age=4&techs=22,213,249');
+    expect(derive(vilCastle)).toMatchObject({ activePreset: 3, kind: 'preset', label: '城堡预设' });
+    expect(derive(vilImp)).toMatchObject({ activePreset: 4, kind: 'preset', label: '帝王满科技' });
+    const vilFeudal = applyWorkbenchPreset(vilCastle, 2, catalog, ctx);
+    expect(derive(vilFeudal)).toMatchObject({ activePreset: 2, kind: 'preset', label: '封建预设' });
+
+    // 零科技守卫：库曼中型冲车无可选科技、封建渔船/城堡弩炮目标为空
+    const ram = mustReady('?u=422&civ=Cumans&age=4&techs=');
+    expect(derive(ram)).toMatchObject({ activePreset: null, kind: 'no-techs', poolCount: 0, label: '无可选科技' });
+    const shipFeudal = mustReady('?u=13&civ=Franks&age=2&techs=');
+    expect(derive(shipFeudal)).toMatchObject({ activePreset: null, kind: 'empty', selectedCount: 0, label: '未选科技' });
+    const scorpionCastle = mustReady('?u=279&civ=Franks&age=3&techs=');
+    expect(derive(scorpionCastle)).toMatchObject({ activePreset: null, kind: 'empty', selectedCount: 0, label: '未选科技' });
+
+    // 不可训练态直接返回禁用状态
+    expect(
+      resolveActiveSimPreset({ age: 4, minAge: 3, sel: new Set([67]), selectablePool: new Set([67]), targets: { 4: new Set([67]) }, isUntrainable: true }),
+    ).toEqual({ activePreset: null, kind: 'untrainable', selectedCount: 0, poolCount: 0, label: '该文明无法训练', compactLabel: '该文明无法训练' });
+
+    // 费用科技纳入目标集：哥特近卫军
+    const goth = mustReady('?u=74&civ=Goths&age=4&techs=');
+    expect(derive(applyWorkbenchPreset(goth, 'all', catalog, ctx))).toMatchObject({ activePreset: 4, kind: 'preset', label: '帝王满科技' });
+    expect(derive(applyWorkbenchPreset(goth, 3, catalog, ctx))).toMatchObject({ activePreset: 3, kind: 'preset', label: '城堡预设' });
+
+    // 建筑池外解锁科技过滤：土耳其炮塔 64、不列颠大型箭塔 63/140
+    const deriveBuilding = (buildingId: number, civ: string, extraUnlockIds: readonly number[], full: boolean) => {
+      const building = CORE.buildingById[buildingId]!;
+      const trees = ctx.trees;
+      const baseCond = resolveBuildingCondition({
+        core: CORE,
+        trees,
+        building,
+        search: `?${new URLSearchParams({ tab: 'sim', ...buildBuildingConditionPatch({ civ, age: 4, profile: full ? 'full' : 'base', techs: [] }) }).toString()}`,
+        surface: 'sim',
+      });
+      const selWithUnlock = new Set([...(full ? baseCond.fullTechIds : []), ...extraUnlockIds]);
+      const cond = resolveBuildingCondition({
+        core: CORE,
+        trees,
+        building,
+        search: `?${new URLSearchParams({ tab: 'sim', ...buildBuildingConditionPatch({ civ, age: 4, profile: 'custom', techs: [...selWithUnlock] }) }).toString()}`,
+        surface: 'sim',
+      });
+      const costIds = new Set(cond.costTechs.map((i) => i.tech.id));
+      const pool = new Set(cond.simAvail.filter((row) => Boolean(row.ef) || costIds.has(row.t.id)).map((row) => row.t.id));
+      return {
+        selectedCountRaw: cond.selectedTechIds.length,
+        shapeUnlockIds: [...cond.shapeUnlockSelectedIds].sort((a, b) => a - b),
+        state: resolveActiveSimPreset({
+          age: cond.age,
+          minAge: cond.minAge,
+          sel: new Set(cond.selectedTechIds),
+          selectablePool: pool,
+          targets: buildSimPresetTargets(cond.simAvail, civ, cond.minAge, (scope) => presetCostTechIds(cond.costTechs, scope)),
+        }),
+      };
+    };
+
+    const turkFull = deriveBuilding(236, 'Turks', [64], true);
+    expect(turkFull.shapeUnlockIds).toEqual([64]);
+    expect(turkFull.selectedCountRaw).toBe(turkFull.state.selectedCount + 1);
+    expect(turkFull.state).toMatchObject({ activePreset: 4, kind: 'preset', label: '帝王满科技' });
+    expect(deriveBuilding(236, 'Turks', [64], false).state).toMatchObject({ activePreset: null, kind: 'empty', selectedCount: 0, label: '未选科技' });
+
+    const britFull = deriveBuilding(235, 'Britons', [63, 140], true);
+    expect(britFull.shapeUnlockIds).toEqual([63, 140]);
+    expect(britFull.selectedCountRaw).toBe(britFull.state.selectedCount + 2);
+    expect(britFull.state).toMatchObject({ activePreset: 4, kind: 'preset', label: '帝王满科技' });
+    expect(deriveBuilding(235, 'Britons', [63, 140], false).state).toMatchObject({ activePreset: null, kind: 'empty', selectedCount: 0, label: '未选科技' });
+
+    // 中国农田零科技守卫
+    const farm = CORE.buildingById[50]!;
+    const farmCond = resolveBuildingCondition({ core: CORE, trees: ctx.trees, building: farm, search: '?tab=sim&civ=Chinese&age=4&profile=base', surface: 'sim' });
+    const farmPool = new Set(farmCond.simAvail.filter((r) => Boolean(r.ef)).map((r) => r.t.id));
+    expect(
+      resolveActiveSimPreset({
+        age: farmCond.age,
+        minAge: farmCond.minAge,
+        sel: new Set(farmCond.selectedTechIds),
+        selectablePool: farmPool,
+        targets: buildSimPresetTargets(farmCond.simAvail, 'Chinese', farmCond.minAge),
+      }),
+    ).toMatchObject({ activePreset: null, kind: 'no-techs', poolCount: 0, label: '无可选科技' });
   });
 });

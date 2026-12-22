@@ -5,6 +5,7 @@ import { mainAttackType } from '../../../domain/duel';
 import type { CivRelicBonus } from '../../../domain/effects';
 import { AGE_ZH } from '../../../domain/ratings';
 import type { SimEffectiveCostView } from '../../../domain/simEffectiveCost';
+import type { SimPresetState } from '../../../domain/simPresetState';
 import type { SimResearchSummary } from '../../../domain/simResearchCost';
 import type { SimReadyState } from '../../../domain/simWorkbench';
 import type { NumStat, StatSet } from '../../../domain/types';
@@ -27,6 +28,7 @@ import type { SimDuelExport } from './simWorkbenchUrlAudit';
 
 export interface SimResultColumnProps {
   state: SimReadyState;
+  presetState: SimPresetState;
   base: StatSet;
   cur: StatSet;
   dps: UnitPortraitDpsView;
@@ -80,6 +82,7 @@ type SpecialRow = {
 /** Full result section below the split workspace. */
 export function SimResultColumn({
   state,
+  presetState,
   base,
   cur,
   dps,
@@ -248,9 +251,18 @@ export function SimResultColumn({
           属性对比
         </h3>
         <p className="simw-card-sub" data-t="sim-compare-context">
+          {presetState.kind === 'preset' ? (
+            `${civZh} · ${presetState.label}。`
+          ) : presetState.kind === 'custom' ? (
+            <>
+              {civZh} · {AGE_ZH[state.age]} · 自选 <span className="num nw">{presetState.selectedCount} 项</span>。
+            </>
+          ) : (
+            `${civZh} · ${AGE_ZH[state.age]} · ${presetState.label}。`
+          )}
           {cmpStats
-            ? `当前为${civZh}自选方案，${cmpZh}为同一单位的帝王满数值科技，圣物为 0 件。对照不计入账单。`
-            : `当前为${civZh}自选方案。较基础包含已计入的文明和团队效果。`}
+            ? `${cmpZh}为同一单位的帝王满数值科技，圣物为 0 件。对照不计入账单。`
+            : '较基础包含已计入的文明和团队效果。'}
         </p>
 
         <div className="sim-table-scroll simw-table-scroll" tabIndex={0} role="region" aria-label="属性对比表">

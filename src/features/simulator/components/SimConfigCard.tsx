@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { entityCivLink } from '../../../domain/civRoute';
 import { baseUnit, isElite, type Families, type FamilyEntry } from '../../../domain/family';
 import { AGE_ZH } from '../../../domain/ratings';
+import type { SimPresetState } from '../../../domain/simPresetState';
 import { DEFAULT_SIM_AGE, type SimWorkbenchState } from '../../../domain/simWorkbench';
 import { FORM_KIND_META } from '../../../domain/unitForm';
 import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';
@@ -12,6 +13,7 @@ import { UnitPicker } from '../../../shared/ui/UnitPicker';
 
 export interface SimConfigCardProps {
   state: SimWorkbenchState;
+  presetState: SimPresetState | null;
   unitList: readonly FamilyEntry[];
   fam: Families;
   onSelectUnit: (unitId: number) => void;
@@ -56,6 +58,7 @@ function SimRadioSeg({
 
 export function SimConfigCard({
   state,
+  presetState,
   unitList,
   fam,
   onSelectUnit,
@@ -111,6 +114,9 @@ export function SimConfigCard({
   const detailHref = entityCivLink('unit', activeUnit.id, state.civ);
   const ageOptions = [1, 2, 3, 4].filter((a) => a >= minAge);
   const presetAges = [2, 3].filter((a) => a >= minAge);
+  const activePreset = !isUntrainable && presetState ? presetState.activePreset : null;
+  const statusKind = isUntrainable ? 'untrainable' : (presetState?.kind ?? 'empty');
+  const statusId = 'simw-preset-status';
 
   return (
     <section className="simw-config ds-panel" aria-labelledby="simw-step1-title" data-t="simw-config">
@@ -178,19 +184,42 @@ export function SimConfigCard({
       </div>
 
       <div className="simw-preset-row">
-        <span className="simw-label simw-label-sr-mobile">一键预设</span>
-        <div className="simw-presets" role="group" aria-label="一键预设">
+        <span className="simw-label simw-label-sr-mobile simw-preset-label">一键预设</span>
+        <div className="simw-presets" role="group" aria-label="一键预设" aria-describedby={statusId}>
           {presetAges.map((a) => (
-            <button key={a} type="button" disabled={isUntrainable} onClick={(e) => onApplyPreset(a, e.currentTarget)}>
+            <button
+              key={a}
+              type="button"
+              aria-pressed={activePreset === a && !isUntrainable}
+              disabled={isUntrainable}
+              onClick={(e) => onApplyPreset(a, e.currentTarget)}
+            >
               {AGE_ZH[a]!.slice(0, 2)}预设
             </button>
           ))}
-          <button type="button" className="is-primary" disabled={isUntrainable} onClick={(e) => onApplyPreset('all', e.currentTarget)}>
+          <button
+            type="button"
+            aria-pressed={activePreset === 4 && !isUntrainable}
+            disabled={isUntrainable}
+            onClick={(e) => onApplyPreset('all', e.currentTarget)}
+          >
             帝王满科技
           </button>
           <button type="button" disabled={isUntrainable} onClick={(e) => onApplyPreset('clear', e.currentTarget)}>
             清空
           </button>
+          <div id={statusId} className="simw-preset-status" data-t="simw-preset-status" data-state={statusKind}>
+            <span className="simw-preset-k">当前配置</span>
+            <span className="simw-preset-v">
+              {statusKind === 'custom' && presetState ? (
+                <>
+                  自选 <span className="num nw">{presetState.selectedCount} 项</span>
+                </>
+              ) : (
+                presetState?.label ?? '未选科技'
+              )}
+            </span>
+          </div>
         </div>
       </div>
 
