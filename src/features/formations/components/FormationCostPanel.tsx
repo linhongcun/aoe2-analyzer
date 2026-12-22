@@ -54,6 +54,7 @@ interface FormationCostPanelProps {
   readonly totalDraftError: LocalDraftError | null;
   readonly minTotalLiftNotice: string | null;
   readonly disabled: boolean;
+  readonly inputDisabled?: boolean;
   readonly presetsDisabled?: boolean;
   readonly steadyBlockedText?: string | null;
   readonly steady?: FormationImperialSteadySuccess | null;
@@ -77,6 +78,7 @@ export function FormationCostPanel({
   totalDraftError,
   minTotalLiftNotice,
   disabled,
+  inputDisabled,
   presetsDisabled = false,
   steadyBlockedText = null,
   steady = null,
@@ -123,6 +125,7 @@ export function FormationCostPanel({
     inputRef.current?.focus({ preventScroll: true });
   }, [disabled, errMessage, evaluation.age, evaluation.civ, evaluation.linkError, evaluation.total, onConsumeResetFocus, resetFocusRequest]);
 
+  const effectiveInputDisabled = inputDisabled ?? disabled;
   const effectivePresetsDisabled = Boolean(disabled || presetsDisabled || evaluation.linkError || evaluation.inPlaceError);
   const isImperial = evaluation.age === 4;
   const isImperialAuto = isImperial && !evaluation.hasExplicitTotal;
@@ -177,7 +180,7 @@ export function FormationCostPanel({
   ];
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (disabled) return;
+    if (effectiveInputDisabled) return;
     if (e.key === 'ArrowUp') { e.preventDefault(); onStepTotal(1); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); onStepTotal(-1); }
   };
@@ -282,7 +285,7 @@ export function FormationCostPanel({
               aria-label={isImperial ? '核费人口预算，单位为人口' : '军队人口预算，单位为人口'}
               aria-invalid={errMessage ? true : undefined}
               aria-describedby={inputDescribedBy}
-              disabled={disabled}
+              disabled={effectiveInputDisabled}
               value={totalDraft}
               onChange={(e) => {
                 pendingFocusRef.current = null;

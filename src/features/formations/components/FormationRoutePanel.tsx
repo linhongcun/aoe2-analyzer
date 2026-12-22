@@ -154,10 +154,19 @@ export function FormationRoutePanel({
             steady={steadyResult}
             steadyQuery={steadyQuery}
             isMobile={isMobile}
-            totalDraft={isPreviewing ? String(visibleBundle.batch.evaluation.total) : visibleBundle.batch.evaluation.age === 4 && !visibleBundle.batch.evaluation.hasExplicitTotal ? '' : batchControls.totalDraft}
+            totalDraft={
+              isPreviewing
+                ? String(visibleBundle.batch.evaluation.total)
+                : batchControls.hasActiveTotalDraft
+                  ? batchControls.totalDraft
+                  : visibleBundle.batch.evaluation.age === 4 && !visibleBundle.batch.evaluation.hasExplicitTotal
+                    ? ''
+                    : batchControls.totalDraft
+            }
             totalDraftError={isPreviewing ? null : batchControls.totalDraftError}
             minTotalLiftNotice={isPreviewing ? null : batchControls.minTotalLiftNotice}
             disabled={Boolean(projectionPending || isPreviewing || hasGlobalLinkError)}
+            inputDisabled={Boolean(isPreviewing || hasGlobalLinkError)}
             presetsDisabled={Boolean(hasGlobalLinkError || hasInPlaceError)}
             resetFocusRequest={batchControls.resetFocusRequest}
             onConsumeResetFocus={batchControls.consumeResetFocus}

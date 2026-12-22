@@ -6,7 +6,7 @@ import { BuildingIcon } from '../../../shared/ui/art';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import type { BatchFormationActionsDescription } from '../logic/formationActions';
 import { renderProtectedCopy } from '../logic/formationCopyText';
-import { fmtInt, fmtPopMilli, fmtVal } from '../logic/formationQueryParams';
+import { fmtInt, fmtPopMilli, fmtPopValue, fmtVal } from '../logic/formationQueryParams';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
 import type { RememberEntityFn } from './FormationLineupCard';
 
@@ -118,7 +118,7 @@ export function FormationDetailsDrawer({
   const steadyArmyBudgetMilli = steadyDetail ? steadyDetail.heroPopMilli + steadyDetail.remainingPopMilli : 0;
   const resLabels = { Food: '食', Wood: '木', Gold: '金', Stone: '石' } as const;
   const breakdownTitle = evaluation.age === 4
-    ? `单价与配比 · ${evaluation.hasExplicitTotal ? '手动' : '自动'} ${fmtInt(evaluation.total)} 人口`
+    ? `单价与配比 · ${evaluation.hasExplicitTotal ? '手动' : '自动'} ${fmtPopValue(evaluation.total)} 人口`
     : '单价与配比';
 
   return (

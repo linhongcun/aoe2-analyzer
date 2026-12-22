@@ -114,6 +114,14 @@ test('帝王稳态精简结论、自动/手动 70 区分、特殊人口、展开
   await openHash('/formations?civ=Bengalis&age=4&route=bengalis-elephant-elephant-archer', { ready: '[data-testid="fm-steady-pop-diff"]', viewport: { width: 360, height: 800 }, theme: 'light' });
   await expect(page.getByTestId('fm-steady-pop-diff')).toContainText('实占 65 人口');
   await expect(page.getByTestId('fm-steady-pop-diff')).toContainText('未用 0.9 人口');
+  await page.getByTestId('fm-details-toggle').click();
+  await expect(page.getByTestId('fm-unit-price-breakdown')).toContainText('单价与配比 · 自动 65.9 人口');
+  await page.getByTestId('fm-details-toggle').click();
+
+  await openHash('/formations?civ=Bengalis&age=4&route=bengalis-halberdier-trash-zero-gold', { ready: '[data-testid="fm-steady-pop-diff"]', viewport: { width: 360, height: 800 }, theme: 'light' });
+  await page.getByTestId('fm-details-toggle').click();
+  await expect(page.getByTestId('fm-unit-price-breakdown')).toContainText('单价与配比 · 自动 121.7 人口');
+  await page.getByTestId('fm-details-toggle').click();
 
   await openHash('/formations?civ=Georgians&age=4&route=georgians-monaspa-field&pick=441.474&ctech=924', { ready: '[data-testid="fm-steady-pop-diff"]', viewport: { width: 390, height: 844 }, theme: 'dark' });
   await expect(page.getByTestId('fm-steady-pop-diff')).toContainText('实占 73.6 人口');
@@ -137,4 +145,85 @@ test('帝王稳态精简结论、自动/手动 70 区分、特殊人口、展开
   await expect(page.getByTestId('fm-cost-status')).toHaveAttribute('data-mode', 'manual-blocked');
   await expect(page.getByTestId('fm-cost-status')).toContainText('稳态余军不足，请减少建筑座数。');
   await expect(page.getByTestId('fm-restore-auto')).toHaveCount(0);
+});
+
+test('R1 回归：逐键输入 96/114 不失焦不丢键、建筑/节奏播报、冷开直链恢复焦点与缩编 Esc 回焦', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+
+  // 1. P1-1: 1280 / 390 / 360 宽逐键输入 96（间隔 180ms）保持聚焦、URL n=96、手动固定 96、食物 4,080
+  for (const vp of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+    { width: 360, height: 800 },
+  ] as const) {
+    await openHash('/formations?civ=Franks', { ready: '[data-testid="fm-total-input"]', viewport: vp, theme: 'light' });
+    const input = page.getByTestId('fm-total-input');
+    await input.click();
+    await page.keyboard.press('9');
+    await page.waitForTimeout(180);
+    await expect(input).toBeFocused();
+    await page.keyboard.press('6');
+    await expect(input).toHaveValue('96');
+    await expect(input).toBeFocused();
+    await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '').get('n')).toBe('96');
+    await expect(page.getByTestId('fm-cost-status')).toHaveAttribute('data-mode', 'manual-same');
+    await expect(page.getByTestId('fm-total-food')).toHaveText('4,080');
+  }
+
+  // 360 宽逐键输入 114（经过无效单键 '1' -> '11' -> '114'）不失焦不丢键
+  await openHash('/formations?civ=Franks', { ready: '[data-testid="fm-total-input"]', viewport: { width: 360, height: 800 }, theme: 'light' });
+  const input114 = page.getByTestId('fm-total-input');
+  await input114.click();
+  await page.keyboard.press('1');
+  await page.waitForTimeout(180);
+  await expect(input114).toBeFocused();
+  await expect(page.getByTestId('fm-total-error')).toBeVisible();
+  await page.keyboard.press('1');
+  await page.waitForTimeout(180);
+  await expect(input114).toBeFocused();
+  await page.keyboard.press('4');
+  await expect(input114).toHaveValue('114');
+  await expect(input114).toBeFocused();
+  await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '').get('n')).toBe('114');
+
+  // 2. P2-1: 建筑 4+4 改 3+4（余军 114）与激战切回常规（余军 96）统一播报结果
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', { ready: '[data-testid="fm-steady-count-569"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-batch-announcement')).toHaveText('');
+  const count569 = page.getByTestId('fm-steady-count-569');
+  await count569.click();
+  await count569.selectText();
+  await page.keyboard.press('3');
+  await expect(page.getByTestId('fm-batch-announcement')).toContainText('按建筑座数');
+  await expect(page.getByTestId('fm-batch-announcement')).toContainText('114 人口');
+
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&pace=2', { ready: '[data-testid="fm-steady-pace-3"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-batch-announcement')).toHaveText('');
+  await page.getByTestId('fm-steady-pace-3').click();
+  await expect(page.getByTestId('fm-batch-announcement')).toContainText('常规 · 3 分目标');
+  await expect(page.getByTestId('fm-batch-announcement')).toContainText('96 人口');
+
+  // 3. P2-2a: 冷开直链 3+4 手动 70，Enter 激活原位恢复 / 自动档 / 下方应用 / 重置默认假设后焦点均不落 BODY
+  for (const [trigger, expectedFocused] of [
+    ['fm-restore-auto', 'fm-pop-auto'],
+    ['fm-pop-auto', 'fm-pop-auto'],
+    ['fm-apply-steady-army', 'fm-steady-mode-bldg'],
+    ['fm-reset-default-imperial', 'fm-steady-pace-3'],
+  ] as const) {
+    await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&sm=bldg&queue=569:101:3,6:87:4&n=70', { ready: `[data-testid="${trigger}"]`, viewport: DESKTOP, theme: 'light' });
+    await page.getByTestId(trigger).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(850);
+    await expect(page.getByTestId(expectedFocused), `${trigger} -> ${expectedFocused}`).toBeFocused();
+  }
+
+  // 4. P2-2b: 图皮打开 120 缩编预览 -> Tab 到确认按钮 -> Esc 关闭回焦触发按钮
+  await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier&n=150', { ready: '[data-testid="fm-duel-scale-120"]', viewport: DESKTOP, theme: 'light' });
+  const scale120 = page.getByTestId('fm-duel-scale-120');
+  await scale120.click();
+  await expect(page.getByTestId('fm-duel-scale-preview')).toBeVisible();
+  await page.getByTestId('fm-duel-scale-confirm').focus();
+  await expect(page.getByTestId('fm-duel-scale-confirm')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fm-duel-scale-preview')).toHaveCount(0);
+  await expect(scale120).toBeFocused();
 });
