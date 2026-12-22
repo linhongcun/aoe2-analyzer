@@ -130,14 +130,14 @@ export async function expectFirstEvidenceAfterTab(page: Page, label: string) {
   await expect(page.getByLabel(label, { exact: true }).first()).toBeFocused();
 }
 
-export async function expectFormationsAfterShiftTab(page: Page) {
+export async function expectPatchesAfterShiftTab(page: Page) {
   await page.keyboard.press('Shift+Tab');
   await expect
     .poll(async () => {
       const active = await readActiveFocus(page);
       return `${active.inChapterNav}:${active.text}`;
     })
-    .toBe('true:工具 · 阵容推荐');
+    .toBe('true:更新日志');
 }
 
 export async function enterCatalog(page: Page, civ: CatalogCase, input: CatalogInput) {

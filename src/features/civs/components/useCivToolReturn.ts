@@ -84,9 +84,7 @@ export function useCivToolReturn(civ: string) {
       const target = document.querySelector<HTMLElement>(`[data-testid="${matching.targetTestId}"]`);
       const fallback = matching.targetTestId === 'civ-head-techtree'
         ? document.querySelector<HTMLElement>('#identity h1')
-        : matching.targetTestId.startsWith('civ-profile-tool-')
-          ? (document.getElementById('civ-profile-title') ?? document.getElementById('civ-more-title'))
-          : (document.getElementById('civ-more-title') ?? document.querySelector<HTMLElement>('#more h2'));
+        : document.getElementById('civ-profile-title');
       const focusEl = target ?? fallback;
       if (!target && initial && matching.targetTestId !== 'civ-head-techtree') setNotice('原入口已不可用，已返回工具。');
       if (initial || document.activeElement === document.body || document.activeElement === focusEl) focusEl?.focus({ preventScroll: true });
