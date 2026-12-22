@@ -413,7 +413,8 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
 
     const t70 = await projectBundle('Tupi', 'tupi-blackwood-halberdier');
     const t70Cost = renderCost(t70.batch.evaluation, describeBatchFormationActions(t70.batch));
-    expect(t70Cost).toContain('未用 <span class="num nw">0 人口</span>');
+    expect(t70Cost).toContain('实编');
+    expect(t70Cost).not.toContain('未用 <span class="num nw">0 人口</span>');
     const t70Drawer = renderDrawer('Tupi', t70);
     expect(t70Drawer).toContain('fm-unit-price-breakdown');
     expect(t70Drawer).toContain('fm-breakdown-summary');
@@ -429,7 +430,8 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     const gDual100Cost = renderCost(gDual100.batch.evaluation, describeBatchFormationActions(gDual100.batch));
     expect(gDual100Cost).toContain('aria-describedby="fm-pop-tech-hint-924"');
     expect(gDual100Cost).toContain('id="fm-pop-tech-hint-924"');
-    expect(gDual100Cost).toContain('未用 <span class="num nw">0 人口</span>');
+    expect(gDual100Cost).toContain('实编');
+    expect(gDual100Cost).not.toContain('未用 <span class="num nw">0 人口</span>');
     const gDual100Drawer = renderDrawer('Georgians', gDual100);
     expect(gDual100Drawer).toContain('fm-batch-subbox-441');
     expect(gDual100Drawer).toContain('fm-batch-subbox-474');
@@ -437,6 +439,17 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     expect(gDual100Drawer).toContain('2,480 木');
     expect(gDual100Drawer).toContain('3,720 金');
     expect(gDual100Drawer).toContain('fm-breakdown-summary');
+
+    const steadyPace3 = { kind: 'valid' as const, values: { mode: 'pace' as const, paceMinutes: 3 as const, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, mahayana: true, requiresQueue: false } };
+    const benEleRoute = civFormationContent.find((c) => c.civ === 'Bengalis')!.routes.find((r) => r.id === 'bengalis-elephant-elephant-archer')!;
+    const benEle = (await projectFormationBundle('Bengalis', benEleRoute, FORMATION_CATALOG, { steadyQuery: steadyPace3 }))!;
+    expect(renderDrawer('Bengalis', benEle)).toContain('单价与配比 · 自动 65.9 人口');
+    expect(renderDrawer('Bengalis', benEle)).not.toContain('单价与配比 · 自动 66 人口');
+
+    const benTrashRoute = civFormationContent.find((c) => c.civ === 'Bengalis')!.routes.find((r) => r.id === 'bengalis-halberdier-trash-zero-gold')!;
+    const benTrash = (await projectFormationBundle('Bengalis', benTrashRoute, FORMATION_CATALOG, { steadyQuery: steadyPace3 }))!;
+    expect(renderDrawer('Bengalis', benTrash)).toContain('单价与配比 · 自动 121.7 人口');
+    expect(renderDrawer('Bengalis', benTrash)).not.toContain('单价与配比 · 自动 122 人口');
 
     expect(
       billRosterFromQuotedLines(

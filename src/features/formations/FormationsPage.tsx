@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { useLastRouteTransition } from '../../shared/utils/navigationEntry';
 import type { CivFormationRoute, FormalLineupOption, ImperialGoldTierId } from '../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP } from '../../domain/formationBatchAlloc';
 import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
@@ -51,7 +52,16 @@ export default function FormationsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
+  const lastTransition = useLastRouteTransition();
   const rootRef = useRef<HTMLElement>(null);
+  const [enteredFromProductionReturn] = useState(() =>
+    Boolean(
+      lastTransition?.navType === 'PUSH' &&
+      lastTransition.from?.pathname === '/production' &&
+      lastTransition.from.search &&
+      new URLSearchParams(lastTransition.from.search).has('fm'),
+    ),
+  );
 
   const proj = useFormationsProjection(location.search);
   const {
@@ -124,6 +134,29 @@ export default function FormationsPage() {
     return () => cancelAnimationFrame(frame);
   }, [effectiveDisplayedBundle, entityReturn.ownsRestore, location.key, navigationType, stateFocusRouteId]);
 
+  const consumedProdReturnKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!enteredFromProductionReturn || !effectiveDisplayedBundle) return;
+    if (navigationType === 'POP' || entityReturn.ownsRestore || rawBackfillReceipt || (typeof stateFocusRouteId === 'string' && stateFocusRouteId) || shouldSkipAgeScrollTop(location.search)) return;
+    if (consumedProdReturnKeyRef.current === location.key) return;
+    const frame = requestAnimationFrame(() => {
+      consumedProdReturnKeyRef.current = location.key;
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) return;
+      const target =
+        rootRef.current?.querySelector<HTMLElement>('#fm-steady-conclusion') ??
+        document.getElementById(formationAnchor(effectiveDisplayedBundle.view.route.id));
+      if (!target || !rootRef.current?.contains(target)) return;
+      target.focus({ preventScroll: true });
+      const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+      const rect = target.getBoundingClientRect();
+      if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
+        window.scrollBy(0, rect.top - (topbarBottom + 16));
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [effectiveDisplayedBundle, enteredFromProductionReturn, entityReturn.ownsRestore, location.key, location.search, navigationType, rawBackfillReceipt, shouldSkipAgeScrollTop, stateFocusRouteId]);
+
   const navigateRouteParams = useCallback(
     (params: FormationsSearchParams, replace = true, state: unknown = location.state) => navigate(`/formations${buildFormationsSearch(params)}`, { replace, state }),
     [location.state, navigate],
@@ -182,7 +215,12 @@ export default function FormationsPage() {
         ...keepSteadyParams,
       });
       if (ageChanged && baseTotal !== FORMATION_AGE_DEFAULT_POP[effectiveAge]) {
-        batchControls.recordBudgetNotice(nextSearch, `已切换到${AGE_FULL_ZH[targetAge]}，军队人口已重设为 ${FORMATION_AGE_DEFAULT_POP[targetAge]} 人口。`);
+        batchControls.recordBudgetNotice(
+          nextSearch,
+          targetAge === 4
+            ? '已切换到帝王时代，编队与费用自动跟随稳态余军。'
+            : `已切换到${AGE_FULL_ZH[targetAge]}，军队人口已重设为 ${FORMATION_AGE_DEFAULT_POP[targetAge]} 人口。`,
+        );
       } else if (lifted) batchControls.recordMinTotalLift(nextSearch, opts.minTotal, nextTotal);
       else batchControls.clearMinTotalLift();
       navigate(`/formations${nextSearch}`, { replace: opts.replace ?? true, state: opts.state ?? location.state });
@@ -323,8 +361,10 @@ export default function FormationsPage() {
 
   const handleDismissBackfillReceipt = useCallback(() => {
     if (receiptToken) setDismissedReceiptToken(receiptToken);
+    const mode = steadyQuery.kind === 'valid' ? steadyQuery.values.mode : 'pace';
     navigate({ pathname: '/formations', search: location.search }, { replace: true, state: stripBackfillReceiptState(location.state) });
-  }, [location.search, location.state, navigate, receiptToken]);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="fm-steady-mode-${mode}"]`)?.focus({ preventScroll: true }));
+  }, [location.search, location.state, navigate, receiptToken, steadyQuery]);
 
   const handleResetDefaultImperial = useCallback(() => {
     if (receiptToken) setDismissedReceiptToken(receiptToken);
@@ -377,7 +417,7 @@ export default function FormationsPage() {
         <InvalidBatchLinkBanner
           reason={effectiveDisplayedBundle.batch.evaluation.linkError}
           defaultPop={FORMATION_AGE_DEFAULT_POP[effectiveDisplayedBundle.batch.evaluation.age]}
-          resetLabel={effectiveDisplayedBundle.batch.evaluation.age === 4 && !new URLSearchParams(location.search).has('n') ? '重设为常规 3.0 分' : undefined}
+          resetLabel={effectiveDisplayedBundle.batch.evaluation.age === 4 && !new URLSearchParams(location.search).has('n') ? '重设为常规 3 分' : undefined}
           onReset={batchControls.handleResetBadBatchLink}
         />
       )}

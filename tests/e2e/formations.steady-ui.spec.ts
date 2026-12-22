@@ -1,0 +1,229 @@
+import { expect, expectNoHorizontalOverflow, test } from './fixtures';
+
+const DESKTOP = { width: 1280, height: 900 } as const;
+
+test('帝王稳态精简结论、自动/手动 70 区分、特殊人口、展开精确明细、唯一入口与返回原阵容焦点', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+
+  // 1. 法兰克默认（1280）：唯一结论、无参考农人口、无默认徽标在 70 上、自动（默认）激活、单一生产入口
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', { ready: '[data-testid="fm-steady-conclusion"]', viewport: DESKTOP, theme: 'light', waitFonts: true });
+  await expect(page.getByTestId('fm-steady-conclusion')).toHaveCount(1);
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('104');
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('96 人口');
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('4 座马厩、4 座靶场');
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('3 分 18 秒');
+  await expect(page.getByTestId('fm-steady-conclusion')).not.toContainText('参考农人口');
+  await expect(page.getByTestId('fm-steady-reseed')).toContainText('与持续生产一致，不含农田补种。');
+  await expect(page.getByTestId('fm-steady-reseed')).toContainText('补种另需约 5 名伐木工，预留后余军少 5 人口。');
+  await expect(page.getByTestId('fm-pop-auto')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('fm-pop-preset-70')).not.toContainText('默认');
+  await expect(page.getByTestId('fm-cost-status')).toHaveAttribute('data-mode', 'auto');
+  await expect(page.getByTestId('fm-cost-status')).toContainText('自动同步稳态');
+  await expect(page.getByTestId('fm-population-summary')).toHaveCount(0);
+  await expect(page.getByTestId('fm-action-production')).toHaveCount(1);
+  expect(await page.getByTestId('fm-action-production').evaluate((el) => el.tagName)).toBe('A');
+  await expect(page.getByText('打开持续生产')).toHaveCount(0);
+  await expect(page.getByTestId('fm-steady-row-569')).not.toContainText('48 只');
+  await expect(page.getByTestId('fm-steady-rate-569')).toHaveText('产速 14.9 / 分');
+  await expect(page.getByTestId('fm-steady-rate-6')).toHaveText('产速 14.5 / 分');
+  await expect(page.getByTestId('fm-steady-resources')).toContainText('1,256 / 分 · 42 农');
+  await expectNoHorizontalOverflow(page, 'Franks 1280 auto');
+
+  // 展开明细核对精确值与基准文案分离
+  await page.getByTestId('fm-details-toggle').click();
+  await expect(page.getByTestId('fm-details-steady')).toContainText('稳态补兵 · 96 人口');
+  await expect(page.getByTestId('fm-details-steady-row-569')).toContainText('理论 4.15 座 · 实际 4 座');
+  await expect(page.getByTestId('fm-details-steady-row-569')).toContainText('产速 14.896 / 分');
+  await expect(page.getByTestId('fm-details-steady-row-569')).toContainText('3.222 分补齐');
+  await expect(page.getByTestId('fm-details-steady-row-6')).toContainText('理论 4.26 座 · 实际 4 座');
+  await expect(page.getByTestId('fm-details-steady-row-6')).toContainText('3.308 分补齐');
+  await expect(page.getByTestId('fm-details-steady-resources')).toContainText('1,256.487 / 分');
+  await expect(page.getByTestId('fm-details-steady-reseed')).toContainText('4.811 名伐木工');
+  await expect(page.getByTestId('fm-unit-price-breakdown')).toContainText('单价与配比 · 自动 96 人口');
+  await expect(page.getByTestId('formation-cost-notes')).toContainText('每路 1 座的每分钟消耗');
+  await page.getByTestId('fm-details-toggle').click();
+
+  // 2. 手动 70 vs 同值固定 96 vs 激战自动 70 vs 恢复自动焦点
+  await page.getByTestId('fm-pop-preset-70').click();
+  await expect(page.getByTestId('fm-cost-status')).toHaveAttribute('data-mode', 'manual');
+  await expect(page.getByTestId('fm-cost-status')).toContainText('手动 70 人口 · 仅试算编队与费用');
+  await expect(page.getByTestId('fm-cost-status')).toContainText('稳态仍为 96 人口');
+  await expect(page.getByTestId('fm-steady-row-569')).toContainText('稳态 48 只');
+  await expect(page.getByTestId('fm-restore-auto')).toBeVisible();
+  await page.getByTestId('fm-restore-auto').click();
+  await expect(page.getByTestId('fm-pop-auto')).toBeFocused();
+  await expect(page.getByTestId('fm-cost-status')).toHaveAttribute('data-mode', 'auto');
+
+  await page.getByTestId('fm-total-input').fill('96');
+  await expect(page.getByTestId('fm-cost-status')).toHaveAttribute('data-mode', 'manual-same');
+  await expect(page.getByTestId('fm-cost-status')).toContainText('手动固定 96 人口 · 编队与费用');
+  await expect(page.getByTestId('fm-cost-status')).toContainText('与稳态相同，切节奏恢复自动。');
+  await expect(page.getByTestId('fm-pop-auto')).toHaveAttribute('aria-pressed', 'false');
+  for (const p of [30, 70, 100]) await expect(page.getByTestId(`fm-pop-preset-${p}`)).toHaveAttribute('aria-pressed', 'false');
+
+  await page.getByTestId('fm-steady-pace-2').click();
+  await expect(page.getByTestId('fm-cost-status')).toHaveAttribute('data-mode', 'auto');
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('130');
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('70 人口');
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('1 分 56 秒');
+
+  // 下方应用稳态余军回焦当前模式按钮
+  await page.getByTestId('fm-pop-preset-30').click();
+  await expect(page.getByTestId('fm-apply-steady-army')).toBeVisible();
+  await page.getByTestId('fm-apply-steady-army').click();
+  await expect(page.getByTestId('fm-steady-mode-pace')).toBeFocused();
+
+  // 3. 跨时代文案：城堡手动 40 切帝王 -> 自动跟随稳态余军提示
+  await openHash('/formations?civ=Franks&age=3&n=40', { ready: '[data-testid="fm-total-input"]', viewport: { width: 390, height: 844 }, theme: 'light' });
+  await page.getByTestId('fm-tri-age-4').click();
+  await expect(page.getByTestId('fm-lift-notice')).toHaveText('已切换到帝王时代，编队与费用自动跟随稳态余军。');
+  await expect(page.getByTestId('fm-pop-auto')).toHaveAttribute('aria-pressed', 'true');
+
+  // 4. 390 首屏农军 100/100 实际落地 104/96 + 360 宽 3+4 手动 70 往返持续生产与「返回原阵容」焦点
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&sm=split&sv=100', { ready: '[data-testid="fm-steady-split-compare"]', viewport: { width: 390, height: 844 }, theme: 'light' });
+  await expect(page.getByTestId('fm-steady-split-compare')).toContainText('已选目标');
+  await expect(page.getByTestId('fm-steady-split-compare')).toContainText('实际人口');
+  await expect(page.getByTestId('fm-steady-split-compare')).toContainText('建筑按整座安排，实际分配与目标有差异。');
+  await expectNoHorizontalOverflow(page, 'Franks 390 split');
+
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&sm=bldg&queue=569:101:3,6:87:4&n=70', { ready: '[data-testid="fm-cost-status"]', viewport: { width: 360, height: 800 }, theme: 'light' });
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('86');
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('114 人口');
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('5 分 6 秒');
+  await expect(page.getByTestId('fm-cost-status')).toContainText('手动 70 人口');
+  await expectNoHorizontalOverflow(page, 'Franks 360 3+4 manual 70');
+  await page.getByTestId('fm-action-production').click();
+  await expect(page).toHaveURL(/#\/production\?.*rows=569%3A101%3A3%2C6%3A87%3A4|rows=569:101:3,6:87:4/);
+  await page.getByTestId('production-return-original').click();
+  await expect(page).toHaveURL(/#\/formations\?.*n=70/);
+  await expect(page.getByTestId('fm-steady-conclusion')).toBeFocused();
+  await expect(page.getByTestId('fm-cost-status')).toContainText('手动 70 人口');
+
+  // 5. 特殊人口、补种边界、暂停零食物与满产无解
+  await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier', { ready: '[data-testid="fm-steady-pop-diff"]', viewport: { width: 360, height: 800 }, theme: 'light' });
+  await expect(page.getByTestId('fm-steady-pop-diff')).toContainText('实编 167 只');
+  await expect(page.getByTestId('fm-roster-qty-2581')).toContainText('56 人口');
+  await expectNoHorizontalOverflow(page, 'Tupi 360');
+
+  await openHash('/formations?civ=Bengalis&age=4&route=bengalis-light-cav-ratha', { ready: '[data-testid="fm-steady-villagers"]', viewport: { width: 360, height: 800 }, theme: 'dark' });
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('120');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('占 108 人口');
+  await expect(page.getByTestId('fm-steady-reseed')).toContainText('余军少 4.5 人口');
+  await expectNoHorizontalOverflow(page, 'Bengalis 360 dark');
+
+  await openHash('/formations?civ=Bengalis&age=4&route=bengalis-elephant-elephant-archer', { ready: '[data-testid="fm-steady-pop-diff"]', viewport: { width: 360, height: 800 }, theme: 'light' });
+  await expect(page.getByTestId('fm-steady-pop-diff')).toContainText('实占 65 人口');
+  await expect(page.getByTestId('fm-steady-pop-diff')).toContainText('未用 0.9 人口');
+  await page.getByTestId('fm-details-toggle').click();
+  await expect(page.getByTestId('fm-unit-price-breakdown')).toContainText('单价与配比 · 自动 65.9 人口');
+  await page.getByTestId('fm-details-toggle').click();
+
+  await openHash('/formations?civ=Bengalis&age=4&route=bengalis-halberdier-trash-zero-gold', { ready: '[data-testid="fm-steady-pop-diff"]', viewport: { width: 360, height: 800 }, theme: 'light' });
+  await page.getByTestId('fm-details-toggle').click();
+  await expect(page.getByTestId('fm-unit-price-breakdown')).toContainText('单价与配比 · 自动 121.7 人口');
+  await page.getByTestId('fm-details-toggle').click();
+
+  await openHash('/formations?civ=Georgians&age=4&route=georgians-monaspa-field&pick=441.474&ctech=924', { ready: '[data-testid="fm-steady-pop-diff"]', viewport: { width: 390, height: 844 }, theme: 'dark' });
+  await expect(page.getByTestId('fm-steady-pop-diff')).toContainText('实占 73.6 人口');
+  await expect(page.getByTestId('fm-steady-pop-diff')).toContainText('实编 92 只');
+  await expect(page.getByTestId('fm-steady-pop-diff')).toContainText('未用 0.4 人口');
+
+  for (const [civ, expected] of [
+    ['Khitans', '牧场取代农田，暂不估算农田补种木耗。'],
+    ['Mayans', '持久农田实收待核，暂不估算补种木耗。'],
+    ['Poles', '未计入大庄园即时收获。'],
+  ] as const) {
+    await openHash(`/formations?civ=${civ}&age=4`, { ready: '[data-testid="fm-steady-reseed"]', viewport: { width: 360, height: 800 }, theme: 'light' });
+    await expect(page.getByTestId('fm-steady-reseed')).toContainText(expected);
+  }
+
+  await openHash('/formations?civ=Britons&age=4&route=britons-imperial-arbalester-halberdier&sm=bldg&queue=492:87:4,359:12:0', { ready: '[data-testid="fm-steady-conclusion"]', viewport: { width: 390, height: 844 }, theme: 'light' });
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('补齐在产兵种（不含暂停兵种）');
+  await expect(page.getByTestId('fm-steady-reseed')).toHaveCount(0);
+
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&sm=bldg&queue=569:101:100,6:87:100&n=70', { ready: '[data-testid="fm-cost-status"]', viewport: { width: 360, height: 800 }, theme: 'dark' });
+  await expect(page.getByTestId('fm-cost-status')).toHaveAttribute('data-mode', 'manual-blocked');
+  await expect(page.getByTestId('fm-cost-status')).toContainText('稳态余军不足，请减少建筑座数。');
+  await expect(page.getByTestId('fm-restore-auto')).toHaveCount(0);
+});
+
+test('R1 回归：逐键输入 96/114 不失焦不丢键、建筑/节奏播报、冷开直链恢复焦点与缩编 Esc 回焦', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+
+  // 1. P1-1: 1280 / 390 / 360 宽逐键输入 96（间隔 180ms）保持聚焦、URL n=96、手动固定 96、食物 4,080
+  for (const vp of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+    { width: 360, height: 800 },
+  ] as const) {
+    await openHash('/formations?civ=Franks', { ready: '[data-testid="fm-total-input"]', viewport: vp, theme: 'light' });
+    const input = page.getByTestId('fm-total-input');
+    await input.click();
+    await page.keyboard.press('9');
+    await page.waitForTimeout(180);
+    await expect(input).toBeFocused();
+    await page.keyboard.press('6');
+    await expect(input).toHaveValue('96');
+    await expect(input).toBeFocused();
+    await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '').get('n')).toBe('96');
+    await expect(page.getByTestId('fm-cost-status')).toHaveAttribute('data-mode', 'manual-same');
+    await expect(page.getByTestId('fm-total-food')).toHaveText('4,080');
+  }
+
+  // 360 宽逐键输入 114（经过无效单键 '1' -> '11' -> '114'）不失焦不丢键
+  await openHash('/formations?civ=Franks', { ready: '[data-testid="fm-total-input"]', viewport: { width: 360, height: 800 }, theme: 'light' });
+  const input114 = page.getByTestId('fm-total-input');
+  await input114.click();
+  await page.keyboard.press('1');
+  await page.waitForTimeout(180);
+  await expect(input114).toBeFocused();
+  await expect(page.getByTestId('fm-total-error')).toBeVisible();
+  await page.keyboard.press('1');
+  await page.waitForTimeout(180);
+  await expect(input114).toBeFocused();
+  await page.keyboard.press('4');
+  await expect(input114).toHaveValue('114');
+  await expect(input114).toBeFocused();
+  await expect.poll(() => new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '').get('n')).toBe('114');
+
+  // 2. P2-1: 建筑 4+4 改 3+4（余军 114）与激战切回常规（余军 96）统一播报结果
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', { ready: '[data-testid="fm-steady-count-569"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-batch-announcement')).toHaveText('');
+  const count569 = page.getByTestId('fm-steady-count-569');
+  await count569.click();
+  await count569.selectText();
+  await page.keyboard.press('3');
+  await expect(page.getByTestId('fm-batch-announcement')).toContainText('按建筑座数');
+  await expect(page.getByTestId('fm-batch-announcement')).toContainText('114 人口');
+
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&pace=2', { ready: '[data-testid="fm-steady-pace-3"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-batch-announcement')).toHaveText('');
+  await page.getByTestId('fm-steady-pace-3').click();
+  await expect(page.getByTestId('fm-batch-announcement')).toContainText('常规 · 3 分目标');
+  await expect(page.getByTestId('fm-batch-announcement')).toContainText('96 人口');
+
+  // 3. P2-2a: 冷开直链 3+4 手动 70，Enter 激活原位恢复 / 自动档 / 下方应用 / 重置默认假设后焦点均不落 BODY
+  for (const [trigger, expectedFocused] of [
+    ['fm-restore-auto', 'fm-pop-auto'],
+    ['fm-pop-auto', 'fm-pop-auto'],
+    ['fm-apply-steady-army', 'fm-steady-mode-bldg'],
+    ['fm-reset-default-imperial', 'fm-steady-pace-3'],
+  ] as const) {
+    await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&sm=bldg&queue=569:101:3,6:87:4&n=70', { ready: `[data-testid="${trigger}"]`, viewport: DESKTOP, theme: 'light' });
+    await page.getByTestId(trigger).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(850);
+    await expect(page.getByTestId(expectedFocused), `${trigger} -> ${expectedFocused}`).toBeFocused();
+  }
+
+  // 4. P2-2b: 图皮打开 120 缩编预览 -> Tab 到确认按钮 -> Esc 关闭回焦触发按钮
+  await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier&n=150', { ready: '[data-testid="fm-duel-scale-120"]', viewport: DESKTOP, theme: 'light' });
+  const scale120 = page.getByTestId('fm-duel-scale-120');
+  await scale120.click();
+  await expect(page.getByTestId('fm-duel-scale-preview')).toBeVisible();
+  await page.getByTestId('fm-duel-scale-confirm').focus();
+  await expect(page.getByTestId('fm-duel-scale-confirm')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fm-duel-scale-preview')).toHaveCount(0);
+  await expect(scale120).toBeFocused();
+});

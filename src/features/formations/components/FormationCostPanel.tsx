@@ -1,10 +1,21 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP, FORMATION_AGE_POP_PRESETS } from '../../../domain/formationBatchAlloc';
+import type { FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
+import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
 import { img, RK } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import type { BatchFormationActionsDescription } from '../logic/formationActions';
-import { fmtVal } from '../logic/formationQueryParams';
+import {
+  describePopulationDiff,
+  fmtInt,
+  fmtPopMilli,
+  fmtPopValue,
+  fmtVal,
+  formatBuildingSummary,
+  formatSteadyModeBadge,
+  isImperialBudgetSameAsSteady,
+} from '../logic/formationQueryParams';
 import type { LocalDraftError } from '../logic/useFormationsBatchControls';
 
 const RESOURCE_ITEMS = [
@@ -43,14 +54,19 @@ interface FormationCostPanelProps {
   readonly totalDraftError: LocalDraftError | null;
   readonly minTotalLiftNotice: string | null;
   readonly disabled: boolean;
+  readonly inputDisabled?: boolean;
   readonly presetsDisabled?: boolean;
   readonly steadyBlockedText?: string | null;
+  readonly steady?: FormationImperialSteadySuccess | null;
+  readonly steadyQuery?: FormationSteadyQuery;
+  readonly isMobile?: boolean;
   readonly resetFocusRequest?: ResetFocusRequest | null;
   readonly onConsumeResetFocus?: () => void;
   readonly onTotalInputChange: (raw: string) => void;
   readonly onStepTotal: (delta: number) => void;
   readonly onRestoreValidTotal: () => void;
   readonly onResetTotalTo: (target: number) => void;
+  readonly onApplyAuto?: () => void;
   readonly onToggleUnlockTech: (techId: number, zh: string) => void;
   readonly onToggleCostTech: (techId: number, zh: string) => void;
 }
@@ -62,14 +78,19 @@ export function FormationCostPanel({
   totalDraftError,
   minTotalLiftNotice,
   disabled,
+  inputDisabled,
   presetsDisabled = false,
   steadyBlockedText = null,
+  steady = null,
+  steadyQuery,
+  isMobile = false,
   resetFocusRequest = null,
   onConsumeResetFocus,
   onTotalInputChange,
   onStepTotal,
   onRestoreValidTotal,
   onResetTotalTo,
+  onApplyAuto,
   onToggleUnlockTech,
   onToggleCostTech,
 }: FormationCostPanelProps) {
@@ -104,7 +125,33 @@ export function FormationCostPanel({
     inputRef.current?.focus({ preventScroll: true });
   }, [disabled, errMessage, evaluation.age, evaluation.civ, evaluation.linkError, evaluation.total, onConsumeResetFocus, resetFocusRequest]);
 
+  const effectiveInputDisabled = inputDisabled ?? disabled;
   const effectivePresetsDisabled = Boolean(disabled || presetsDisabled || evaluation.linkError || evaluation.inPlaceError);
+  const isImperial = evaluation.age === 4;
+  const isImperialAuto = isImperial && !evaluation.hasExplicitTotal;
+  const hasValidSteady = Boolean(isImperial && steady?.ok && steadyQuery?.kind === 'valid' && !evaluation.linkError && !evaluation.inPlaceError);
+  const steadyOk = Boolean(hasValidSteady && steady?.status === 'ok');
+  const steadyIsBlocked = Boolean(hasValidSteady && (steady?.status === 'unreachable' || steady?.status === 'insufficient-army'));
+  const armyBudgetMilli = steady ? steady.heroPopMilli + steady.remainingPopMilli : 0;
+  const sameAsSteady = Boolean(steadyOk && steady && evaluation.hasExplicitTotal && isImperialBudgetSameAsSteady(evaluation.total, steady));
+  const showStatusBar = Boolean(hasValidSteady && steady && steadyQuery?.kind === 'valid' && (evaluation.hasExplicitTotal || steadyOk));
+  const showRestoreAutoBtn = Boolean(showStatusBar && evaluation.hasExplicitTotal && steadyOk && onApplyAuto);
+  const evalRows = evaluation.rows ?? [];
+  const evalHasHero = evaluation.allocation.ok && evaluation.allocation.rows.some((r) => r.lockedByTrainLimit);
+  const evalAllCapped = evaluation.allocation.ok && evaluation.allocation.rows.length > 0 && evaluation.allocation.rows.every((r) => r.hitCap || r.lockedByTrainLimit);
+  const evalDiff = describePopulationDiff({
+    targetMilli: Math.round(evaluation.total * 1000),
+    usedMilli: Math.round(evaluation.totalPopUsed * 1000),
+    unspentMilli: evaluation.unspentPopMilli,
+    totalQty: evaluation.totalQty,
+    hasHero: evalHasHero,
+    allCapped: evalAllCapped,
+  });
+  const desktopContextNote =
+    !isMobile && steady && steadyQuery?.kind === 'valid'
+      ? [formatSteadyModeBadge(steadyQuery.values), formatBuildingSummary(steady.rows)].filter(Boolean).join(' · ')
+      : '';
+  const inputDescribedBy = [errMessage ? 'fm-total-error' : null, showStatusBar ? 'fm-cost-status' : null].filter(Boolean).join(' ') || undefined;
 
   const freeGoldHintByTech = new Map(evaluation.freeGoldTechHints.map((h) => [h.techId, h.text]));
   const switches = [
@@ -133,7 +180,7 @@ export function FormationCostPanel({
   ];
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (disabled) return;
+    if (effectiveInputDisabled) return;
     if (e.key === 'ArrowUp') { e.preventDefault(); onStepTotal(1); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); onStepTotal(-1); }
   };
@@ -169,8 +216,57 @@ export function FormationCostPanel({
 
   return (
     <section className="fm-cost-section ds-stack-md" aria-label="兵量与训练费用" data-testid="fm-cost-panel">
+      {showStatusBar && steady && steadyQuery?.kind === 'valid' && (
+        <div
+          id="fm-cost-status"
+          className={`fm-cost-status${evaluation.hasExplicitTotal ? ' is-manual' : ' is-auto'}`}
+          data-testid="fm-cost-status"
+          data-mode={evaluation.hasExplicitTotal ? (steadyIsBlocked ? 'manual-blocked' : sameAsSteady ? 'manual-same' : 'manual') : 'auto'}
+        >
+          <div className="fm-cost-status-body">
+            <div className="fm-cost-status-head">
+              <strong>
+                {!evaluation.hasExplicitTotal
+                  ? '自动同步稳态 · 编队与费用'
+                  : steadyIsBlocked || !sameAsSteady
+                    ? <>手动 <span className="num nw">{fmtInt(evaluation.total)} 人口</span> · 仅试算编队与费用</>
+                    : <>手动固定 <span className="num nw">{fmtInt(evaluation.total)} 人口</span> · 编队与费用</>}
+              </strong>
+              {!evaluation.hasExplicitTotal && (
+                <span className="fm-cost-status-pop num nw">
+                  {evalDiff.isSimple ? `共 ${fmtPopValue(evaluation.total)} 人口` : `余军 ${fmtPopMilli(armyBudgetMilli)} 人口`}
+                </span>
+              )}
+            </div>
+            {evaluation.hasExplicitTotal ? (
+              <p className="fm-cost-status-sub">
+                {steadyIsBlocked
+                  ? '稳态余军不足，请减少建筑座数。'
+                  : sameAsSteady
+                    ? '与稳态相同，切节奏恢复自动。'
+                    : <>稳态仍为 <span className="num nw">{fmtPopMilli(armyBudgetMilli)} 人口</span>，切节奏恢复自动。</>}
+              </p>
+            ) : (
+              desktopContextNote && <p className="fm-cost-status-sub">{desktopContextNote}</p>
+            )}
+          </div>
+          {showRestoreAutoBtn && (
+            <button
+              type="button"
+              id="fm-restore-auto"
+              className="fm-restore-auto-btn"
+              data-testid="fm-restore-auto"
+              disabled={effectivePresetsDisabled}
+              onClick={() => { if (!effectivePresetsDisabled) onApplyAuto?.(); }}
+            >
+              恢复自动
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="fm-total-row ds-row-between">
-        <label htmlFor="fm-total-input" className="fm-section-label">军队人口</label>
+        <label htmlFor="fm-total-input" className="fm-section-label">{isImperial ? '核费人口' : '军队人口'}</label>
         <div className="fm-total-stepper ds-surface-2">
           <button type="button" className="fm-step-btn" data-testid="fm-total-minus" aria-label="减少 1 人口" disabled={disabled || evaluation.total <= evaluation.minTotal} onClick={() => onStepTotal(-1)}>
             <Icon name="minus" />
@@ -185,11 +281,11 @@ export function FormationCostPanel({
               data-testid="fm-total-input"
               maxLength={3}
               autoComplete="off"
-              placeholder={evaluation.age === 4 && !evaluation.hasExplicitTotal ? '自动' : undefined}
-              aria-label="军队人口预算，单位为人口"
+              placeholder={isImperialAuto ? '自动' : undefined}
+              aria-label={isImperial ? '核费人口预算，单位为人口' : '军队人口预算，单位为人口'}
               aria-invalid={errMessage ? true : undefined}
-              aria-describedby={errMessage ? 'fm-total-error' : undefined}
-              disabled={disabled}
+              aria-describedby={inputDescribedBy}
+              disabled={effectiveInputDisabled}
               value={totalDraft}
               onChange={(e) => {
                 pendingFocusRef.current = null;
@@ -205,7 +301,26 @@ export function FormationCostPanel({
         </div>
       </div>
 
-      <div className="fm-pop-presets ds-row-wrap" data-testid="fm-pop-presets" aria-label="军队人口快捷档">
+      <div
+        className={`fm-pop-presets${isImperial ? ' is-imperial' : ''}`}
+        role="group"
+        data-testid="fm-pop-presets"
+        aria-label={isImperial ? '核费人口快捷档' : '军队人口快捷档'}
+        aria-describedby={showStatusBar ? 'fm-cost-status' : undefined}
+      >
+        {isImperial && (
+          <button
+            type="button"
+            id="fm-pop-auto"
+            className="fm-pop-preset is-auto-btn"
+            data-testid="fm-pop-auto"
+            aria-pressed={isImperialAuto}
+            disabled={effectivePresetsDisabled || Boolean(steady && !steadyOk)}
+            onClick={() => { if (!effectivePresetsDisabled && (!steady || steadyOk)) onApplyAuto?.(); }}
+          >
+            <span className="nw">自动（默认）</span>
+          </button>
+        )}
         {FORMATION_AGE_POP_PRESETS[evaluation.age].map((preset) => (
           <button
             key={preset}
@@ -217,7 +332,7 @@ export function FormationCostPanel({
             onClick={() => { if (!effectivePresetsDisabled) onResetTotalTo(preset); }}
           >
             <span className="num nw">{preset} 人口</span>
-            {preset === FORMATION_AGE_DEFAULT_POP[evaluation.age] && <span className="fm-pop-preset-default">默认</span>}
+            {!isImperial && preset === FORMATION_AGE_DEFAULT_POP[evaluation.age] && <span className="fm-pop-preset-default">默认</span>}
           </button>
         ))}
       </div>
@@ -302,20 +417,31 @@ export function FormationCostPanel({
         </div>
       )}
 
-      {!steadyBlockedText && evaluation.rows && evaluation.rows.length > 0 && (() => {
-        const unspentNote =
-          evaluation.unspentPopMilli === 0
-            ? null
-            : evaluation.allocation.ok && evaluation.allocation.rows.every((r) => r.hitCap || r.lockedByTrainLimit)
-              ? '已达上限'
-              : '不足一整步';
+      {!steadyBlockedText && evalRows.length > 0 && !(isImperialAuto && steadyOk) && (() => {
+        if (evalDiff.isSimple) {
+          return (
+            <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-population-summary">
+              共 <span className="num nw">{fmtInt(evaluation.total)} 人口</span>
+            </p>
+          );
+        }
+        const parts: JSX.Element[] = [
+          <span key="target">目标 <span className="num nw">{fmtInt(evaluation.total)} 人口</span></span>,
+        ];
+        if (evalDiff.showUsed) {
+          parts.push(<span key="used">实占 <span className="num nw">{fmtPopValue(evaluation.totalPopUsed)} 人口</span></span>);
+        }
+        if (evalDiff.showQty) {
+          parts.push(<span key="qty">实编 <span className="num nw">{fmtInt(evaluation.totalQty)} 只</span></span>);
+        }
+        if (evalDiff.showUnspent) {
+          parts.push(<span key="unspent">未用 <span className="num nw">{fmtPopValue(evaluation.unspentPop)} 人口</span>（{evalDiff.unspentReason}）</span>);
+        }
         return (
           <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-population-summary">
-            目标 <span className="num nw">{evaluation.total} 人口</span>，实占 <span className="num nw">{evaluation.totalPopUsed} 人口</span>，实编{' '}
-            <span className="num nw">{evaluation.totalQty} 只</span>
-            {evaluation.unspentPopMilli === 0
-              ? <>，未用 <span className="num nw">0 人口</span></>
-              : <>，未用 <span className="num nw">{evaluation.unspentPop} 人口</span>（{unspentNote}）</>}。
+            {parts.map((part, idx) => (
+              <span key={part.key}>{idx > 0 ? '，' : ''}{part}</span>
+            ))}。
           </p>
         );
       })()}

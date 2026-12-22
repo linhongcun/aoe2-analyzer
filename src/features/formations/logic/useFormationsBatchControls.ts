@@ -1,18 +1,26 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP, FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
 import { parseQueueParam } from '../../../domain/formationBatchRoute';
 import { buildFormationsSearch, buildProductionTargetHref, formatQueueParam, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
 import { defaultFormationSteadyValues, type FormationSteadyMode, type FormationSteadyQuery, type FormationSteadyQueryValues, type FormationSteadySiteSpec, type FormationSteadyTechOverride } from '../../../domain/formationSteadyRoute';
-import { batchToSearchParams, queueToSearchParams, steadyToSearchParams } from './formationQueryParams';
+import { batchToSearchParams, fmtPopMilli, queueToSearchParams, steadyToSearchParams } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
 import type { NavigateReturnOptions } from './useFormationsReturn';
 import { useScopedAnnouncement } from './useScopedAnnouncement';
+import { useSteadyFeedback } from './useSteadyFeedback';
 
 export interface LocalDraftError {
   readonly message: string;
   readonly restoreTotal: number;
   readonly requiresCommit: boolean;
+}
+
+interface TotalDraftState {
+  readonly fromSearch: string;
+  readonly targetSearch: string | null;
+  readonly value: string;
+  readonly committed: boolean;
 }
 
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
@@ -77,16 +85,44 @@ export function useFormationsBatchControls({
   navigateWithReturnSnapshot,
 }: UseFormationsBatchControlsOptions) {
   const { activePayload: activeBatchText, announce: announceBatchText, clear: clearBatchAnnouncement } = useScopedAnnouncement<string>(search);
-  const batchAnnouncement = !announcementSuppressed && activeBatchText && activeBundle && !projectionPending ? activeBatchText : '';
+  const steadyFeedback = useSteadyFeedback({
+    search,
+    activeBundle,
+    projectionPending,
+    paceMinutes: steadyQuery.kind === 'valid' ? steadyQuery.values.paceMinutes : 3,
+  });
+  const batchAnnouncement =
+    !announcementSuppressed && activeBundle && !projectionPending
+      ? (steadyFeedback.pendingAnnouncementText || activeBatchText || '')
+      : '';
   const [modalState, setModalState] = useState({ key: '', open: false });
   const productionModalOpen = modalState.key === search && modalState.open;
   const setProductionModalOpen = useCallback((open: boolean) => setModalState({ key: search, open }), [search]);
-  const [totalDraftState, setTotalDraftState] = useState<{ search: string; value: string } | null>(null);
+  const [totalDraftState, setTotalDraftState] = useState<TotalDraftState | null>(null);
   const [liftNoticeState, setLiftNoticeState] = useState<{ search: string; text: string } | null>(null);
   const [resetFocusRequest, setResetFocusRequest] = useState<{ token: number; scope: string; total: number } | null>(null);
 
+  useEffect(() => {
+    const onPopState = () => setTotalDraftState(null);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const draftMatches = Boolean(
+    totalDraftState &&
+      (totalDraftState.fromSearch === search || (totalDraftState.targetSearch !== null && totalDraftState.targetSearch === search)),
+  );
+  const draftSettled = Boolean(
+    totalDraftState?.committed &&
+      !projectionPending &&
+      activeBundle &&
+      search === totalDraftState.targetSearch &&
+      String(activeBundle.batch.evaluation.total) === totalDraftState.value.trim(),
+  );
+  const hasActiveTotalDraft = draftMatches && !draftSettled;
+
   const evaluation = displayedBundle?.batch.evaluation ?? null;
-  const totalDraft = totalDraftState && totalDraftState.search === search ? totalDraftState.value : String(evaluation?.total ?? FORMATION_AGE_DEFAULT_POP[4]);
+  const totalDraft = hasActiveTotalDraft && totalDraftState ? totalDraftState.value : String(evaluation?.total ?? FORMATION_AGE_DEFAULT_POP[4]);
   const minTotalLiftNotice = liftNoticeState && liftNoticeState.search === search ? liftNoticeState.text : null;
 
   const hasValidTotal = Boolean(
@@ -98,7 +134,7 @@ export function useFormationsBatchControls({
   );
 
   let totalDraftError: LocalDraftError | null = null;
-  if (totalDraftState && totalDraftState.search === search && evaluation) {
+  if (hasActiveTotalDraft && totalDraftState && !totalDraftState.committed && evaluation) {
     const trimmed = totalDraftState.value.trim();
     const parsed = POSITIVE_INT_RE.test(trimmed) ? Number(trimmed) : NaN;
     if (!Number.isSafeInteger(parsed) || parsed < evaluation.minTotal || parsed > FORMATION_BATCH_MAX_TOTAL) {
@@ -215,29 +251,40 @@ export function useFormationsBatchControls({
   }, [evaluation?.age, steadyQuery]);
 
   const commitTotal = useCallback(
-    (nextTotal: number) => {
+    (nextTotal: number, rawDraft?: string) => {
       if (!evaluation || evaluation.linkError) return;
+      steadyFeedback.clearFocus();
+      steadyFeedback.clearAnnounce();
       clearBatchAnnouncement();
       onClearAnnouncement();
-      setTotalDraftState(null);
+      const nextParams = { ...buildUpstreamParams(), ...currentBatchParams(evaluation, { total: nextTotal }), ...currentSteadyParams(), ...currentQueueParams() };
+      const nextSearch = buildFormationsSearch(nextParams);
+      setTotalDraftState(rawDraft !== undefined ? { fromSearch: search, targetSearch: nextSearch, value: rawDraft, committed: true } : null);
       setLiftNoticeState(null);
       setResetFocusRequest(null);
-      navigateRouteParams({ ...buildUpstreamParams(), ...currentBatchParams(evaluation, { total: nextTotal }), ...currentSteadyParams(), ...currentQueueParams() });
+      navigateRouteParams(nextParams);
     },
-    [buildUpstreamParams, clearBatchAnnouncement, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onClearAnnouncement],
+    [buildUpstreamParams, clearBatchAnnouncement, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onClearAnnouncement, search, steadyFeedback],
   );
 
   const handleTotalInputChange = useCallback(
     (raw: string) => {
       if (!evaluation || evaluation.linkError) return;
+      steadyFeedback.clearFocus();
       setResetFocusRequest(null);
-      setTotalDraftState({ search, value: raw });
       const trimmed = raw.trim();
-      if (!POSITIVE_INT_RE.test(trimmed)) return;
+      if (!POSITIVE_INT_RE.test(trimmed)) {
+        setTotalDraftState({ fromSearch: search, targetSearch: null, value: raw, committed: false });
+        return;
+      }
       const parsed = Number(trimmed);
-      if (Number.isSafeInteger(parsed) && parsed >= evaluation.minTotal && parsed <= FORMATION_BATCH_MAX_TOTAL) commitTotal(parsed);
+      if (Number.isSafeInteger(parsed) && parsed >= evaluation.minTotal && parsed <= FORMATION_BATCH_MAX_TOTAL) {
+        commitTotal(parsed, raw);
+      } else {
+        setTotalDraftState({ fromSearch: search, targetSearch: null, value: raw, committed: false });
+      }
     },
-    [commitTotal, evaluation, search],
+    [commitTotal, evaluation, search, steadyFeedback],
   );
 
   const handleStepTotal = useCallback(
@@ -289,11 +336,12 @@ export function useFormationsBatchControls({
     const nextParams: FormationsSearchParams = { ...buildUpstreamParams(), ...(keepExplicitN ? { n: nextTotal } : {}) };
     setResetFocusRequest((prev) => ({ token: (prev?.token ?? 0) + 1, scope: `${evaluation?.civ ?? ''}|${nextAge}`, total: nextTotal }));
     const nextSearch = buildFormationsSearch(nextParams);
-    announceBatchText(nextSearch, imperialAuto ? '已重设为帝王自动稳态（常规拉锯 3.0 分）。' : `已重设为 ${nextTotal} 人口。`);
+    announceBatchText(nextSearch, imperialAuto ? '已重设为常规 3 分。' : nextAge === 4 ? '已切换为手动 70 人口核费。' : `已重设为 ${nextTotal} 人口。`);
     onAnnounce();
+    steadyFeedback.clearAnnounce();
     navigateRouteParams(nextParams);
-    if (imperialAuto) requestAnimationFrame(() => document.getElementById('fm-steady-pace-3')?.focus({ preventScroll: true }));
-  }, [announceBatchText, buildUpstreamParams, evaluation?.age, evaluation?.civ, navigateRouteParams, onAnnounce, search]);
+    if (imperialAuto) steadyFeedback.scheduleFocus(nextSearch, 'pace-3');
+  }, [announceBatchText, buildUpstreamParams, evaluation?.age, evaluation?.civ, navigateRouteParams, onAnnounce, search, steadyFeedback]);
 
   const currentSteadyValues = useCallback((): FormationSteadyQueryValues => {
     if (steadyQuery.kind === 'valid') return steadyQuery.values;
@@ -348,12 +396,14 @@ export function useFormationsBatchControls({
       setPendingSteadyQueueState(null);
     }
     clearBatchAnnouncement();
-    onClearAnnouncement();
+    steadyFeedback.clearFocus();
+    steadyFeedback.scheduleAnnounce(buildFormationsSearch(nextParams));
+    onAnnounce();
     setTotalDraftState(null);
     clearSteadyDrafts();
     setLiftNoticeState(null);
     navigateRouteParams(nextParams);
-  }, [buildUpstreamParams, clearBatchAnnouncement, clearSteadyDrafts, currentSteadyValues, displayedBundle, evaluation, locationKey, navigateRouteParams, onClearAnnouncement, search, steadyEffectiveQueue, steadyEntityKey, steadyNavigationParams]);
+  }, [buildUpstreamParams, clearBatchAnnouncement, clearSteadyDrafts, currentSteadyValues, displayedBundle, evaluation, locationKey, navigateRouteParams, onAnnounce, search, steadyEffectiveQueue, steadyEntityKey, steadyFeedback, steadyNavigationParams]);
 
   const handleResetDefaultImperial = useCallback((stripReceiptState?: unknown) => {
     if (!evaluation || evaluation.age !== 4) return;
@@ -372,16 +422,18 @@ export function useFormationsBatchControls({
     setPendingSteadyQueueState(null);
     clearSteadyDrafts();
     setLiftNoticeState(null);
-    announceBatchText(nextSearch, '已恢复默认帝王假设（常规 3.0 分）。');
+    steadyFeedback.clearAnnounce();
+    announceBatchText(nextSearch, '已恢复默认帝王假设（常规 3 分）。');
     onAnnounce();
+    steadyFeedback.scheduleFocus(nextSearch, 'pace-3');
     navigateRouteParams(nextParams, true, stripReceiptState);
-    requestAnimationFrame(() => document.getElementById('fm-steady-pace-3')?.focus({ preventScroll: true }));
-  }, [announceBatchText, buildUpstreamParams, clearSteadyDrafts, evaluation, navigateRouteParams, onAnnounce]);
+  }, [announceBatchText, buildUpstreamParams, clearSteadyDrafts, evaluation, navigateRouteParams, onAnnounce, steadyFeedback]);
 
-  const handleApplySteadyArmy = useCallback(() => {
+  const handleApplySteadyArmy = useCallback((focusTarget: 'auto' | 'mode' = 'auto') => {
     if (!evaluation) return;
     const cur = currentSteadyValues();
     const prod = displayedBundle?.batch.production;
+    const steady = prod?.steady;
     const nextParams: FormationsSearchParams = {
       ...buildUpstreamParams(),
       ...batchToSearchParams({
@@ -393,9 +445,19 @@ export function useFormationsBatchControls({
       }),
       ...steadyNavigationParams(cur, cur.mode === 'bldg' ? prod?.activeQueue : undefined),
     };
+    const nextSearch = buildFormationsSearch(nextParams);
     setTotalDraftState(null);
+    steadyFeedback.clearAnnounce();
+    if (steady?.ok && steady.status === 'ok') {
+      announceBatchText(nextSearch, `已恢复自动，按稳态余军 ${fmtPopMilli(steady.heroPopMilli + steady.remainingPopMilli)} 人口编队与核费。`);
+      onAnnounce();
+    } else {
+      clearBatchAnnouncement();
+      onClearAnnouncement();
+    }
+    steadyFeedback.scheduleFocus(nextSearch, focusTarget, cur.mode);
     navigateRouteParams(nextParams);
-  }, [buildUpstreamParams, currentSteadyValues, displayedBundle, evaluation, navigateRouteParams, steadyNavigationParams]);
+  }, [announceBatchText, buildUpstreamParams, clearBatchAnnouncement, currentSteadyValues, displayedBundle, evaluation, navigateRouteParams, onAnnounce, onClearAnnouncement, steadyFeedback, steadyNavigationParams]);
 
   const consumeResetFocus = useCallback(() => setResetFocusRequest(null), []);
 
@@ -418,6 +480,7 @@ export function useFormationsBatchControls({
     clearBatchAnnouncement,
     productionModalOpen,
     setProductionModalOpen,
+    hasActiveTotalDraft,
     totalDraft,
     totalDraftError,
     steadyScopeKey,

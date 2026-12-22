@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CivFormationRoute, FormalLineupOption, FormationCatalog } from '../../../domain/civFormations';
 import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
 import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
+import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import { describeBatchFormationActions } from '../logic/formationActions';
 import type { ProjectedFormationBundle } from '../logic/formationsLoader';
 import type { useFormationGoldSlider } from '../logic/useFormationGoldSlider';
@@ -12,6 +13,7 @@ import { FormationGoldSlider } from './FormationGoldSlider';
 import { FormationLineupCard, type RememberEntityFn } from './FormationLineupCard';
 import { FormationLineupModal } from './FormationLineupModal';
 import { FormationProductionModal } from './FormationProductionModal';
+import { FormationSteadyConclusion } from './FormationSteadyConclusion';
 import { FormationSteadyWorkspace } from './FormationSteadyWorkspace';
 import { FormationDuelScalePreview } from './FormationDuelScalePreview';
 
@@ -47,6 +49,7 @@ export function FormationRoutePanel({
 }: FormationRoutePanelProps) {
   const altTriggerRef = useRef<HTMLButtonElement>(null);
   const [altModalOpen, setAltModalOpen] = useState(false);
+  const isMobile = useMediaQuery('(max-width: 800px)', false);
 
   const visibleBundle = goldSlider.previewBundle ?? bundle ?? null;
   const actions = useMemo(() => (visibleBundle ? describeBatchFormationActions(visibleBundle.batch) : null), [visibleBundle]);
@@ -57,15 +60,23 @@ export function FormationRoutePanel({
   const hasInPlaceError = Boolean(visibleBundle?.batch.evaluation.inPlaceError);
   const controlsDisabled = Boolean(projectionPending || batchControls.hasLocalDraftError);
   const toolsDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError || hasInPlaceError);
+  const steadyResult =
+    visibleBundle?.batch.evaluation.age === 4 && visibleBundle.batch.production.steady?.ok
+      ? visibleBundle.batch.production.steady
+      : null;
   const steadyBlocked = Boolean(
     visibleBundle?.batch.evaluation.age === 4 &&
     !visibleBundle.batch.evaluation.hasExplicitTotal &&
-    visibleBundle.batch.production.steady?.ok &&
-    (visibleBundle.batch.production.steady.status === 'unreachable' || visibleBundle.batch.production.steady.status === 'insufficient-army'),
+    steadyResult &&
+    (steadyResult.status === 'unreachable' || steadyResult.status === 'insufficient-army'),
   );
   const priceNotice = steadyBlocked
     ? { testId: 'fm-steady-cost-blocked-note', text: '稳态余军不足，减少建筑座数后再核费。' }
     : null;
+  const showConclusion = Boolean(isImperial && steadyResult && steadyQuery.kind === 'valid' && !hasGlobalLinkError && !hasInPlaceError);
+  const conclusionNode = showConclusion && steadyResult && steadyQuery.kind === 'valid' ? (
+    <FormationSteadyConclusion steady={steadyResult} steadyValues={steadyQuery.values} variant={isMobile ? 'mobile' : 'desktop'} />
+  ) : null;
 
   return (
     <div
@@ -87,6 +98,7 @@ export function FormationRoutePanel({
             lineupOptions={visibleBundle.batch.lineupOptions}
             altTriggerRef={altTriggerRef}
             disabled={controlsDisabled || isPreviewing}
+            steadyConclusion={!isMobile ? conclusionNode : null}
             onOpenAltModal={() => setAltModalOpen(true)}
             onOpenCandidate={onOpenCandidate}
             onBackToFormal={onBackToFormal}
@@ -112,6 +124,7 @@ export function FormationRoutePanel({
               onSelectTick={goldSlider.onSelectTick}
             />
           )}
+          {isMobile && conclusionNode}
           <FormationSteadyWorkspace
             batch={visibleBundle.batch}
             catalog={catalog}
@@ -130,19 +143,30 @@ export function FormationRoutePanel({
             onCountDraftChange={batchControls.setSteadyCountDraft}
             onClearDrafts={batchControls.clearSteadyDrafts}
             onUpdateSteady={batchControls.handleUpdateSteady}
-            onApplySteadyArmy={batchControls.handleApplySteadyArmy}
+            onApplySteadyArmy={() => batchControls.handleApplySteadyArmy('mode')}
             onResetDefaultImperial={onResetDefaultImperial}
             onDismissBackfillReceipt={onDismissBackfillReceipt}
-            onNavigateProduction={(href) => onNavigateTool(href, 'fm-steady-production-link')}
           />
           <FormationCostPanel
             evaluation={visibleBundle.batch.evaluation}
             actions={actions}
             steadyBlockedText={priceNotice?.text ?? null}
-            totalDraft={isPreviewing ? String(visibleBundle.batch.evaluation.total) : visibleBundle.batch.evaluation.age === 4 && !visibleBundle.batch.evaluation.hasExplicitTotal ? '' : batchControls.totalDraft}
+            steady={steadyResult}
+            steadyQuery={steadyQuery}
+            isMobile={isMobile}
+            totalDraft={
+              isPreviewing
+                ? String(visibleBundle.batch.evaluation.total)
+                : batchControls.hasActiveTotalDraft
+                  ? batchControls.totalDraft
+                  : visibleBundle.batch.evaluation.age === 4 && !visibleBundle.batch.evaluation.hasExplicitTotal
+                    ? ''
+                    : batchControls.totalDraft
+            }
             totalDraftError={isPreviewing ? null : batchControls.totalDraftError}
             minTotalLiftNotice={isPreviewing ? null : batchControls.minTotalLiftNotice}
             disabled={Boolean(projectionPending || isPreviewing || hasGlobalLinkError)}
+            inputDisabled={Boolean(isPreviewing || hasGlobalLinkError)}
             presetsDisabled={Boolean(hasGlobalLinkError || hasInPlaceError)}
             resetFocusRequest={batchControls.resetFocusRequest}
             onConsumeResetFocus={batchControls.consumeResetFocus}
@@ -150,6 +174,7 @@ export function FormationRoutePanel({
             onStepTotal={batchControls.handleStepTotal}
             onRestoreValidTotal={batchControls.handleRestoreValidTotal}
             onResetTotalTo={batchControls.handleResetTotalTo}
+            onApplyAuto={() => batchControls.handleApplySteadyArmy('auto')}
             onToggleUnlockTech={batchControls.handleToggleUnlockTech}
             onToggleCostTech={batchControls.handleToggleCostTech}
           />

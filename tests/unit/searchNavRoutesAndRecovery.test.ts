@@ -29,7 +29,7 @@ import { ECO } from '../../src/data/eco';
 import { loadTrees } from '../../src/data';
 import { findTimelineSeriesSampleAt, type EcoData } from '../../src/domain/buildSim';
 import { planCustomBuild } from '../../src/domain/customBuildPlanner';
-import { allocateFormationPop } from '../../src/domain/formationBatchAlloc';
+import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
 import { calculateProduction } from '../../src/domain/production';
 import { runSim2d, SIM2D_DEFAULT_SEED } from '../../src/domain/sim2d/index';
 import { DEFAULT_CUSTOM_BUILD_DRAFT } from '../../src/features/builds/custom/customBuildCodec';
@@ -244,7 +244,9 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
     expect(html).toContain('45/60');
     expect(html).toContain('游侠');
     expect(html).toContain('精锐掷矛手');
-    expect(html).toContain('×15');
+    expect(html).toContain('×48');
+    expect(html).toContain('法兰克 · 帝王稳态');
+    expect(html).not.toContain('×15');
     for (const w of ['5人', '4人', '6人', '0人']) expect(html).toContain(w);
 
     // pic=0 valid; negative/non-integer/missing returns null
@@ -329,7 +331,7 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
       d.left.hp, d.left.maxHp, d.right.hp, d.right.maxHp,
     ]);
 
-    // 3. Formations: Franks first route, choice 0, balanced gold tier, total 30
+    // 3. Formations: Franks default imperial steady route, pace=3, default assumptions, no manual n
     const f = TOOL_PREVIEW_SAMPLES.formations;
     const cf = JSON.parse(readFileSync('data/content/civ-formations.json', 'utf8')) as Array<{
       civ: string;
@@ -337,18 +339,22 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
     }>;
     const fr = cf.find((c) => c.civ === f.civ)!;
     const route = fr.routes[0]!;
-    expect([route.id, route.age, route.goldTier]).toEqual([f.routeId, f.age, f.goldTier]);
+    expect([route.id, route.age, route.goldTier, f.condition]).toEqual([f.routeId, f.age, f.goldTier, '法兰克 · 帝王稳态']);
     const unitIds = [...route.units.core, ...(route.units.choices?.[0] ?? [])];
     expect(unitIds).toEqual(f.units.map((u) => u.icon.entityId));
-    const alloc = allocateFormationPop(
-      f.age as 2 | 3 | 4,
-      f.totalCount,
-      unitIds.map((unitId) => ({ unitId, minQty: 1 })),
-      { unitNameById: Object.fromEntries(CORE.units.map((u) => [u.id, u.zh])) },
+    const steady = solveFormationImperialSteady({
+      ctx: { core: CORE, trees },
+      civ: f.civ,
+      refillUnitIds: unitIds,
+      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+    });
+    expect(steady.ok).toBe(true);
+    if (!steady.ok) throw new Error('formation steady failed');
+    expect(steady.status).toBe('ok');
+    expect((steady.heroPopMilli + steady.remainingPopMilli) / 1000).toBe(f.totalCount);
+    expect(steady.rows.map((r) => [r.unitId, r.allocation?.qty, r.unitZh])).toEqual(
+      f.units.map((u) => [u.icon.entityId, u.count, u.name]),
     );
-    expect(alloc.ok).toBe(true);
-    if (!alloc.ok) throw new Error('formation alloc failed');
-    expect(alloc.rows.map((r) => r.qty)).toEqual(f.units.map((u) => u.count));
     expect(unitIds.map((id) => CORE.unitById[id]!.zh)).toEqual(f.units.map((u) => u.name));
 
     // 4. Production: Franks castle age, 1 TC Villager + 1 Range Crossbowman, walk=3, farm=1

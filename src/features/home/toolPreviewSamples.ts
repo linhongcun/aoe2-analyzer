@@ -139,15 +139,15 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
   },
   formations: {
     key: 'formations',
-    condition: '法兰克 · 帝王时代',
+    condition: '法兰克 · 帝王稳态',
     civ: 'Franks',
     age: 4,
     goldTier: 'balanced',
     routeId: 'franks-paladin-skirmisher',
-    totalCount: 30,
+    totalCount: 96,
     units: [
-      { icon: { kind: 'unit', entityId: 569, pic: 2, fallback: '游' }, name: '游侠', count: 15 },
-      { icon: { kind: 'unit', entityId: 6, pic: 21, fallback: '矛' }, name: '精锐掷矛手', count: 15 },
+      { icon: { kind: 'unit', entityId: 569, pic: 2, fallback: '游' }, name: '游侠', count: 48 },
+      { icon: { kind: 'unit', entityId: 6, pic: 21, fallback: '矛' }, name: '精锐掷矛手', count: 48 },
     ],
   },
   production: {

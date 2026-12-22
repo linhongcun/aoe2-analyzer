@@ -7,6 +7,17 @@ import { scaleFormationDuelRows } from '../../src/domain/formationDuelScale';
 import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
 import { parseFormationsQuery } from '../../src/domain/formationRoute';
 import { parseFormationSteadyParams } from '../../src/domain/formationSteadyRoute';
+import {
+  describePopulationDiff,
+  fmtDurationSec,
+  fmtInt,
+  fmtOneDec,
+  fmtPopMilli,
+  fmtSignedPp,
+  formatSteadyModeBadge,
+  formatSteadyReseedNotice,
+  isImperialBudgetSameAsSteady,
+} from '../../src/features/formations/logic/formationQueryParams';
 import { FORMATION_CATALOG } from './helpers/formations';
 
 describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 双档缩编', () => {
@@ -210,5 +221,88 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       steadyQuery: { kind: 'valid', values: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false } },
     });
     expect(tupiManual.duel.duelOverCapNotice).toContain('手动本批');
+  });
+
+  it('纯展示格式函数与差异去重边界（亚分钟、进位、整分、整数、非整人口、去负零与补种边界）', () => {
+    expect([
+      fmtDurationSec(null),
+      fmtDurationSec(undefined),
+      fmtDurationSec(0.5),
+      fmtDurationSec(59.6 / 60),
+      fmtDurationSec(2),
+      fmtDurationSec(3.308),
+      fmtDurationSec(4.5),
+      fmtDurationSec(5.1),
+    ]).toEqual(['', '', '30 秒', '1 分', '2 分', '3 分 18 秒', '4 分 30 秒', '5 分 6 秒']);
+
+    expect([fmtInt(1256.487), fmtInt(-0.1), fmtOneDec(14.896), fmtOneDec(-0.02), fmtOneDec(67.0)]).toEqual([
+      '1,256', '0', '14.9', '0', '67',
+    ]);
+    expect([fmtPopMilli(96_000), fmtPopMilli(78_300), fmtPopMilli(108_000), fmtPopMilli(-0)]).toEqual([
+      '96', '78.3', '108', '0',
+    ]);
+    expect([fmtSignedPp(-0.02), fmtSignedPp(0), fmtSignedPp(-0.4), fmtSignedPp(1.25)]).toEqual([
+      '0 pp', '0 pp', '−0.4 pp', '+1.3 pp',
+    ]);
+    expect([
+      formatSteadyModeBadge({ mode: 'pace', paceMinutes: 4.5, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false }),
+      formatSteadyModeBadge({ mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false }),
+      formatSteadyModeBadge({ mode: 'pace', paceMinutes: 2, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false }),
+      formatSteadyModeBadge({ mode: 'split', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false }),
+      formatSteadyModeBadge({ mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true }),
+    ]).toEqual(['稳健 · 4 分 30 秒目标', '常规 · 3 分目标', '激战 · 2 分目标', '按农军人口', '按建筑座数']);
+
+    // Franks equal 96 -> simple; Tupi 111 / 167 -> showQty; Bengalis 65.9 / 65 / 0.9 -> showUsed & showUnspent
+    expect(describePopulationDiff({ targetMilli: 96_000, usedMilli: 96_000, unspentMilli: 0, totalQty: 96, hasHero: false, allCapped: false })).toMatchObject({
+      isSimple: true, showUsed: false, showQty: false, showUnspent: false,
+    });
+    expect(describePopulationDiff({ targetMilli: 111_000, usedMilli: 111_000, unspentMilli: 0, totalQty: 167, hasHero: false, allCapped: false })).toMatchObject({
+      isSimple: false, showUsed: false, showQty: true, showUnspent: false,
+    });
+    expect(describePopulationDiff({ targetMilli: 65_900, usedMilli: 65_000, unspentMilli: 900, totalQty: 65, hasHero: false, allCapped: false })).toMatchObject({
+      isSimple: false, showUsed: true, showQty: false, showUnspent: true, unspentReason: '不足一整步',
+    });
+    expect(describePopulationDiff({ targetMilli: 74_000, usedMilli: 73_600, unspentMilli: 400, totalQty: 92, hasHero: false, allCapped: false })).toMatchObject({
+      isSimple: false, showUsed: true, showQty: true, showUnspent: true, unspentReason: '不足一整步',
+    });
+
+    const fr = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6],
+      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+    });
+    expect(fr.ok).toBe(true);
+    if (fr.ok) {
+      expect(isImperialBudgetSameAsSteady(96, fr)).toBe(true);
+      expect(isImperialBudgetSameAsSteady(70, fr)).toBe(false);
+      expect(formatSteadyReseedNotice(fr)).toEqual({
+        primary: '与持续生产一致，不含农田补种。',
+        detail: '补种另需约 5 名伐木工，预留后余军少 5 人口。',
+      });
+    }
+    const benRoute = civFormationContent.find((c) => c.civ === 'Bengalis')!.routes.find((r) => r.id === 'bengalis-elephant-elephant-archer')!;
+    const benUnits = [...benRoute.units.core, ...(benRoute.units.choices?.[0] ?? [])];
+    const ben = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: benUnits,
+      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, mahayana: true, requiresQueue: false },
+    });
+    expect(ben.ok).toBe(true);
+    if (ben.ok) {
+      expect(isImperialBudgetSameAsSteady(66, ben)).toBe(false);
+      expect(isImperialBudgetSameAsSteady(65.9, ben)).toBe(true);
+    }
+    const khi = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG, civ: 'Khitans', refillUnitIds: [569, 6],
+      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+    });
+    if (khi.ok) {
+      expect(formatSteadyReseedNotice(khi)?.detail).toBe('牧场取代农田，暂不估算农田补种木耗。');
+    }
+    const pol = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG, civ: 'Poles', refillUnitIds: [569, 6],
+      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+    });
+    if (pol.ok && pol.farmReseed.kind === 'ok') {
+      expect(formatSteadyReseedNotice(pol)?.detail).toContain('未计入大庄园即时收获。');
+    }
   });
 });

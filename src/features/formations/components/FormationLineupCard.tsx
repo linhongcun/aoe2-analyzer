@@ -1,4 +1,4 @@
-import type { MouseEvent, RefObject } from 'react';
+import type { MouseEvent, ReactNode, RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import type {
   CivFormationRoute,
@@ -12,6 +12,7 @@ import { formationAnchor } from '../../../domain/formationRoute';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { renderProtectedCopy } from '../logic/formationCopyText';
+import { fmtInt, fmtPopValue } from '../logic/formationQueryParams';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
 
 export type RememberEntityFn = (
@@ -32,6 +33,7 @@ interface FormationLineupCardProps {
   readonly lineupOptions: readonly FormalLineupOption[];
   readonly altTriggerRef: RefObject<HTMLButtonElement>;
   readonly disabled: boolean;
+  readonly steadyConclusion?: ReactNode;
   readonly onOpenAltModal: () => void;
   readonly onOpenCandidate: (routeId: string) => void;
   readonly onBackToFormal: () => void;
@@ -39,7 +41,7 @@ interface FormationLineupCardProps {
 }
 
 export function FormationLineupCard({
-  civ, view, batch, catalog, candidateRoutes, lineupOptions, altTriggerRef, disabled,
+  civ, view, batch, catalog, candidateRoutes, lineupOptions, altTriggerRef, disabled, steadyConclusion,
   onOpenAltModal, onOpenCandidate, onBackToFormal, onEntityClick,
 }: FormationLineupCardProps) {
   const { route, readiness } = view;
@@ -83,6 +85,8 @@ export function FormationLineupCard({
         </div>
       ) : null}
 
+      {steadyConclusion}
+
       <div className="fm-roster-list" data-testid="fm-roster-list">
         {view.activeUnits.map((uLink) => {
           const unit = catalog.core.unitById[uLink.id];
@@ -99,8 +103,8 @@ export function FormationLineupCard({
               <div className="fm-roster-qty" data-testid={`fm-roster-qty-${uLink.id}`}>
                 {row ? (
                   <>
-                    <span className="num nw"><b>{row.qty}</b> 只</span>
-                    <span className="fm-roster-pop num nw">{row.popUsed} 人口</span>
+                    <span className="num nw"><b>{fmtInt(row.qty)}</b> 只</span>
+                    {row.popPerUnit !== 1 && <span className="fm-roster-pop num nw">{fmtPopValue(row.popUsed)} 人口</span>}
                   </>
                 ) : <b className="num nw">—</b>}
               </div>
