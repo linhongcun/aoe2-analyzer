@@ -562,3 +562,35 @@ details.ds-disclosure.ds-disclosure--inset > summary:focus-visible { outline-off
   .ds-skeleton-bar { animation: none; }
   details.ds-disclosure .ds-disclosure-chevron { transition: none !important; }
 }
+/* —— 共享方形多选框原语 —— */
+.ds-check { cursor: pointer; }
+.ds-check-box,
+.ds-check > input.ds-check-input::before {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; flex: 0 0 20px; box-sizing: border-box;
+  border: 2px solid var(--color-control-border); border-radius: 4px;
+  background: var(--color-surface); color: var(--color-on-accent);
+}
+.ds-check-box .ic { width: 16px; height: 16px; stroke-width: 3; }
+.ds-check-box.is-checked,
+.ds-check > input.ds-check-input:checked::before { border-color: var(--color-accent); background: var(--color-accent); }
+.ds-check:has(> :disabled), .ds-check.is-disabled { color: var(--color-muted); cursor: not-allowed; }
+.ds-check > input.ds-check-input:disabled { cursor: not-allowed; }
+.ds-check-box.is-disabled:not(.is-checked),
+.ds-check > input.ds-check-input:disabled:not(:checked)::before {
+  border-style: dashed; border-color: var(--color-decorative); background: var(--color-control);
+}
+.ds-check-box.is-disabled.is-checked,
+.ds-check > input.ds-check-input:disabled:checked::before {
+  border-style: solid; border-color: var(--color-muted); background: var(--color-muted); color: var(--color-surface);
+}
+.ds-check > input.ds-check-input:disabled:checked::after { border-color: var(--color-surface); }
+.ds-check-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .ds-check-box, .ds-check > input.ds-check-input::before { border-color: ButtonBorder; background: Field; }
+  .ds-check-box.is-checked, .ds-check > input.ds-check-input:checked::before { border-color: Highlight; background: Highlight; color: HighlightText; }
+  .ds-check-box.is-disabled:not(.is-checked), .ds-check > input.ds-check-input:disabled:not(:checked)::before { border-color: GrayText; background: Canvas; }
+  .ds-check-box.is-disabled.is-checked, .ds-check > input.ds-check-input:disabled:checked::before { border-color: GrayText; background: GrayText; color: Canvas; }
+  .ds-check > input.ds-check-input:checked::after { border-color: HighlightText; }
+  .ds-check > input.ds-check-input:disabled:checked::after { border-color: Canvas; }
+}

@@ -432,6 +432,18 @@ img.si { object-fit: contain; }
 .simt:hover { background: var(--c-control); }
 .simt.on { background: var(--color-accent-soft); outline: 1px solid var(--c-bronze); }
 .simt.txt { cursor: default; }
+.simt.sim-embed { padding: var(--space-2) 6px; gap: var(--space-2); cursor: default; }
+.simt.sim-embed:hover { background: transparent; }
+.simt.sim-embed.on:hover { background: var(--color-accent-soft); }
+.simt.sim-embed .sim-embed-main { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.simt.sim-embed .sim-check { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px; cursor: pointer; }
+.simt.sim-embed .sim-check input[type='checkbox'] { width: 20px; height: 20px; margin: 0; padding: 0; flex: 0 0 20px; accent-color: var(--color-accent); cursor: pointer; }
+.simt.sim-embed .sim-embed-link { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 44px; min-height: 44px; border-bottom: 0; }
+.simt.sim-embed .sim-embed-link > span { border-bottom: 1px dotted var(--color-link); overflow-wrap: anywhere; }
+.simt.sim-embed .sim-embed-link .uico { margin-right: 0; flex: 0 0 auto; }
+@media (max-width: 720px), (any-pointer: coarse) {
+  .simt.sim-embed .sim-embed-main { gap: var(--space-6); }
+}
 .simt.late small { color: var(--c-bad); }
 .simt .note { flex-basis: 100%; margin: 0 0 0 30px; }
 .simt small { color: var(--c-muted); }

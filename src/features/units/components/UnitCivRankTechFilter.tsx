@@ -85,7 +85,7 @@ export function UnitCivRankTechFilter({
                 <span className="ucr-tf-name">{t.zh}</span>
                 <span className="ucr-tf-meta ds-row-sm ds-muted-xs"><span>{t.buildingZh}</span><span className="num nw">{t.availableCount}/{t.totalCount}</span></span>
               </span>
-              <span className="ucr-tf-check ds-center" aria-hidden="true">{active && <Icon name="check" />}</span>
+              <span className={`ucr-tf-check ds-check-box${active ? ' is-checked' : ''}`} aria-hidden="true">{active && <Icon name="check" />}</span>
             </button>
           );
         })}

@@ -82,9 +82,9 @@ test('equal resource & gather time: civ discounts, half-price, popover, trade ra
   await comp.getByRole('button', { name: '保存为升级前', exact: true }).click();
   const techDetails = await openDetails(page, '#duel-a details.duel-tech');
   await techDetails
-    .locator('label.simt')
+    .locator('.simt')
     .filter({ has: page.getByRole('link', { name: '锻造', exact: true }) })
-    .locator('input[type="checkbox"]')
+    .locator('label input[type="checkbox"]')
     .check();
   await expect(comp.locator('[data-t="upgrade-added"]')).toContainText('锻造');
   await expect(comp.locator('[data-metric="ab-hits"] td').nth(1).locator('[data-t="upgrade-value"]')).toHaveText(/^12($|[^\d.])/);

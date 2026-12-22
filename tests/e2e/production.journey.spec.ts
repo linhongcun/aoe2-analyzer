@@ -144,3 +144,28 @@ test('age unlocks, free eco techs, Flemish Militia & multi-supply lazy relic loa
   await expectAxeClean(page, { include: 'main .pane', tags: PROD_AXE_TAGS, label: 'production axe' });
   await expectNoHorizontalOverflow(page);
 });
+
+test('G9 native checkbox sizes and disabled cursor feedback in production modes', async ({ page }) => {
+  await openRoute(page, '/production?civ=Franks&age=3', '[data-testid="production-page"]', { viewport: { width: 1280, height: 900 } });
+  const freeLabel = page.locator('.production-checkbox', { hasText: '马轭' }).first();
+  await expect(freeLabel.locator('input')).toBeDisabled();
+  await expect(freeLabel.locator('input')).toBeChecked();
+  expect(await freeLabel.evaluate((el) => getComputedStyle(el).cursor)).toBe('not-allowed');
+
+  await openRoute(page, '/production?mode=train-total&civ=Franks&age=3', '.train-total-tech', { viewport: { width: 1280, height: 900 } });
+  const chemLabel = page.locator('label.train-total-tech', { hasText: '化学' });
+  await expect(chemLabel.locator('input')).toBeDisabled();
+  const chemInfo = await chemLabel.evaluate((el) => {
+    const inp = el.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const lr = el.getBoundingClientRect(), ir = inp.getBoundingClientRect();
+    return { lh: lr.height, iw: ir.width, ih: ir.height, cursor: getComputedStyle(el).cursor };
+  });
+  expect(chemInfo.lh).toBeGreaterThanOrEqual(44);
+  expect(chemInfo.iw).toBeCloseTo(20, 0);
+  expect(chemInfo.ih).toBeCloseTo(20, 0);
+  expect(chemInfo.cursor).toBe('not-allowed');
+  await pickAge(page, '#train-total-age', '4');
+  await expect(chemLabel.locator('input')).toBeEnabled();
+  await chemLabel.locator('input').check();
+  await expect(chemLabel.locator('input')).toBeChecked();
+});

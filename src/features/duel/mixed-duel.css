@@ -134,10 +134,12 @@
 #duel .mix-checklist { padding: var(--space-3) 0; border-top: 1px solid var(--color-border); }
 #duel .mix-checklist h3 { font-size: var(--fs-body); }
 #duel.pane .mix-check {
-  display: flex; align-items: flex-start; gap: var(--space-2); min-height: 44px; padding: var(--space-2); border-radius: var(--radius-sm);
+  display: flex; align-items: flex-start; gap: var(--space-2); min-width: 44px; min-height: 44px; padding: var(--space-2); border-radius: var(--radius-sm);
   font-size: var(--fs-sm); cursor: pointer;
 }
-#duel .mix-check input { flex-shrink: 0; margin-top: var(--space-1); }
+#duel .mix-check input[type='checkbox'] { width: 20px; height: 20px; margin: 0; padding: 0; flex: 0 0 20px; accent-color: var(--color-accent); cursor: pointer; }
+#duel .mix-check:has(> input:disabled) { color: var(--color-muted); cursor: not-allowed; }
+#duel .mix-check input[type='checkbox']:disabled { cursor: not-allowed; }
 #duel.pane .mix-check input:focus-visible { outline: none; }
 #duel.pane .mix-check:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 #duel .mix-check > span { min-width: 0; }

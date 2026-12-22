@@ -56,8 +56,10 @@ header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item.i
 .production-tech-groups { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-items: start; }
 .production-tech-group { border: 1px solid var(--color-border); border-radius: var(--radius-md); margin: 0; padding: var(--space-2) var(--space-3); min-width: 0; }
 .production-tech-group legend { font-size: var(--fs-sm); color: var(--color-muted); }
-.production-page .production-checkbox { flex-direction: row; align-items: center; gap: var(--space-3); min-height: 44px; font-size: var(--fs-body); }
-.production-checkbox input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--color-accent); }
+.production-page .production-checkbox { flex-direction: row; align-items: center; gap: var(--space-3); min-height: 44px; font-size: var(--fs-body); cursor: pointer; }
+.production-checkbox input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--color-accent); cursor: pointer; }
+.production-page .production-checkbox:has(> input:disabled) { color: var(--color-muted); cursor: not-allowed; }
+.production-checkbox input:disabled { cursor: not-allowed; }
 .production-checkbox span { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
 .production-checkbox small { font-size: var(--fs-xs); color: var(--color-muted); }
 .production-errors { color: var(--color-bad); overflow-wrap: anywhere; }

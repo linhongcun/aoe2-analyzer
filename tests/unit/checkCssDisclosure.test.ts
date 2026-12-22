@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error scripts/check-css.mjs is a native Node ESM module without declaration.
-import { checkCssDirectory, expandSelectorBranches, findUnsafeSummaryRules } from '../../scripts/check-css.mjs';
+import { checkCssDirectory, expandSelectorBranches, findUndefinedColorVars, findUnsafeSummaryRules } from '../../scripts/check-css.mjs';
 
 describe('check-css 原生折叠标题静态守卫', () => {
   it('正确展开逗号组合与 :where() / :is() 选择器', () => {
@@ -61,9 +61,42 @@ describe('check-css 原生折叠标题静态守卫', () => {
     expect(findUnsafeSummaryRules(css)).toEqual([]);
   });
 
-  it('当前 src/ 全部 CSS 文件通过语法与折叠提示守卫', () => {
+  it('当前 src/ 全部 CSS 文件通过语法、折叠提示与未定义颜色变量守卫', () => {
     const res = checkCssDirectory('src');
     expect(res.syntaxErrors).toBe(0);
     expect(res.disclosureViolations).toEqual([]);
+    expect(res.undefinedColorVars).toEqual([]);
+  });
+
+  it('检测未定义 --color-* 变量引用（含多行、嵌套与回退），并放行跨文件定义、字符串、注释和非颜色变量', () => {
+    const violations = findUndefinedColorVars([
+      {
+        file: 'a.css',
+        text: `
+          /* var(--color-comment-only) */
+          .card {
+            content: "var(--color-in-double-quote)";
+            --note: 'var(--color-in-single-quote)';
+            color: var(--color-defined-later);
+            border-color: var(
+              --color-missing-multiline,
+              var(--color-missing-fallback)
+            );
+            background: linear-gradient(var(--color-defined-later), var(--color-missing-nested));
+            gap: var(--space-non-color-missing);
+            --color-alias: var(--color-defined-later);
+          }
+        `,
+      },
+      {
+        file: 'b.css',
+        text: ':root { --color-defined-later: #000000; }',
+      },
+    ]);
+    expect(violations).toEqual([
+      { file: 'a.css', line: 8, variable: '--color-missing-multiline' },
+      { file: 'a.css', line: 9, variable: '--color-missing-fallback' },
+      { file: 'a.css', line: 11, variable: '--color-missing-nested' },
+    ]);
   });
 });

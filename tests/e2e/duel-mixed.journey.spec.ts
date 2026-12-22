@@ -190,6 +190,30 @@ test('mixed tech hints, over-120 fallback & pending-B entry from formations', as
   await expectNoHorizontalOverflow(page);
 });
 
+test('G9 mixed duel checkbox renders 20px native box with 44px hit target', async ({ page }) => {
+  await openRoute(page, '/duel?m=n&a=359.Japanese.4..&b=567.Japanese.4..&na=20&nb=10', '#duel-res', {
+    viewport: { width: 1280, height: 900 },
+  });
+  await page.getByRole('radio', { name: '混编', exact: true }).click();
+  await page.locator('#mix-a-tech-summary').click();
+  const lbl = page.locator('#mix-a-techs label.mix-check', { hasText: '锻造' }).first();
+  const box = await lbl.evaluate((el) => {
+    const inp = el.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const lr = el.getBoundingClientRect(), ir = inp.getBoundingClientRect();
+    return { lw: lr.width, lh: lr.height, iw: ir.width, ih: ir.height };
+  });
+  expect(box.lw).toBeGreaterThanOrEqual(44);
+  expect(box.lh).toBeGreaterThanOrEqual(44);
+  expect(box.iw).toBeCloseTo(20, 0);
+  expect(box.ih).toBeCloseTo(20, 0);
+  const inp = lbl.locator('input[type="checkbox"]');
+  const was = await inp.isChecked();
+  await lbl.click();
+  expect(await inp.isChecked()).toBe(!was);
+  await lbl.click();
+  expect(await inp.isChecked()).toBe(was);
+});
+
 test('混编唯一三段规则、Tab 顺序与有无建筑条件文案及零耗时', async ({ page }) => {
   const noBldgUrl = buildMixedDuelHash(
     { civ: 'Franks', age: '4', techs: ['67', '68', '75'], rows: [{ uid: '569', qty: '15' }] },

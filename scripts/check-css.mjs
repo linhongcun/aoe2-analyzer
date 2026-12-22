@@ -1,4 +1,4 @@
-// CSS 语法检查与原生折叠标题守卫；超过 800 物理行只告警，任一语法或守卫失败退出 1。
+// CSS 语法检查、原生折叠标题守卫与未定义 --color-* 变量守卫；超过 800 物理行只告警，任一语法或守卫失败退出 1。
 import { readFileSync } from 'node:fs';
 import postcss from 'postcss';
 import { countPhysicalLines, isDirectRun, walkFiles } from './lib/fs-walk.mjs';
@@ -263,15 +263,86 @@ export function findUnsafeSummaryRules(cssText, from = '<inline>') {
   return violations;
 }
 
+function stripCssStrings(value) {
+  let out = '';
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (ch === '\\' && i + 1 < value.length) {
+      out += value[i] + value[i + 1];
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      out += ' ';
+      i++;
+      while (i < value.length) {
+        if (value[i] === '\\' && i + 1 < value.length) {
+          if (value[i + 1] === '\n') out += '\n';
+          i += 2;
+          continue;
+        }
+        if (value[i] === '\n') out += '\n';
+        if (value[i] === quote) break;
+        i++;
+      }
+      out += ' ';
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function extractColorVarRefs(value) {
+  const clean = stripCssStrings(value);
+  const refs = [];
+  const re = /\bvar\(\s*(--color-[a-zA-Z0-9_-]+)/g;
+  let match;
+  while ((match = re.exec(clean)) !== null) {
+    const varStart = match.index + match[0].indexOf(match[1]);
+    const lineOffset = clean.slice(0, varStart).split('\n').length - 1;
+    refs.push({ variable: match[1], lineOffset });
+  }
+  return refs;
+}
+
+/** 扫描一组已解析 CSS 文件中的未定义 --color-* 自定义属性引用（回退不掩盖未定义）。 */
+export function findUndefinedColorVars(entries) {
+  const defined = new Set();
+  const parsed = entries.map((entry) => {
+    const root = entry.root ?? postcss.parse(entry.text, { from: entry.file });
+    root.walkDecls((decl) => {
+      if (decl.prop.startsWith('--')) defined.add(decl.prop);
+    });
+    return { file: entry.file, root };
+  });
+  const violations = [];
+  for (const { file, root } of parsed) {
+    root.walkDecls((decl) => {
+      const baseLine = decl.source?.start?.line ?? 1;
+      for (const ref of extractColorVarRefs(decl.value)) {
+        if (!defined.has(ref.variable)) {
+          violations.push({ file, line: baseLine + ref.lineOffset, variable: ref.variable });
+        }
+      }
+    });
+  }
+  return violations;
+}
+
 export function checkCssDirectory(dir = 'src') {
   const files = walkFiles(dir, { filter: (p) => p.endsWith('.css') });
   let syntaxErrors = 0;
   const disclosureViolations = [];
+  const parsedEntries = [];
   for (const f of files) {
     const text = readFileSync(f, 'utf8');
     const lines = countPhysicalLines(text);
     if (lines > 800) console.warn(`${f}: ${lines} 行，超过 800 行，建议按职责拆分（只报告）。`);
     try {
+      const root = postcss.parse(text, { from: f });
+      parsedEntries.push({ file: f, root });
       const found = findUnsafeSummaryRules(text, f);
       disclosureViolations.push(...found);
     } catch (e) {
@@ -279,15 +350,19 @@ export function checkCssDirectory(dir = 'src') {
       console.error(`${f}:${e.line ?? '?'}:${e.column ?? '?'} ${e.reason ?? e.message}`);
     }
   }
-  return { filesCount: files.length, syntaxErrors, disclosureViolations };
+  const undefinedColorVars = findUndefinedColorVars(parsedEntries);
+  return { filesCount: files.length, syntaxErrors, disclosureViolations, undefinedColorVars };
 }
 
 if (isDirectRun(import.meta.url)) {
-  const { filesCount, syntaxErrors, disclosureViolations } = checkCssDirectory(process.argv[2] ?? 'src');
+  const { filesCount, syntaxErrors, disclosureViolations, undefinedColorVars } = checkCssDirectory(process.argv[2] ?? 'src');
   for (const v of disclosureViolations) {
     console.error(`${v.file}:${v.line} [${v.reason}] "${v.selector}" (${v.decls.join(', ')}) 缺少 .ds-disclosure 或显式开合指示约定`);
   }
-  const totalBad = syntaxErrors + disclosureViolations.length;
-  console.log(`CSS 检查：${filesCount} 个文件，${syntaxErrors} 个语法错误，${disclosureViolations.length} 个折叠提示违规`);
+  for (const v of undefinedColorVars) {
+    console.error(`${v.file}:${v.line} 未定义的颜色变量 ${v.variable}`);
+  }
+  const totalBad = syntaxErrors + disclosureViolations.length + undefinedColorVars.length;
+  console.log(`CSS 检查：${filesCount} 个文件，${syntaxErrors} 个语法错误，${disclosureViolations.length} 个折叠提示违规，${undefinedColorVars.length} 个未定义颜色变量`);
   process.exit(totalBad ? 1 : 0);
 }

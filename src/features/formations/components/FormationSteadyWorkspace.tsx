@@ -366,12 +366,12 @@ export function FormationSteadyWorkspace({
                   type="button"
                   role="checkbox"
                   aria-checked={checked}
-                  className={`fm-steady-tech-btn${checked ? ' is-checked' : ''}`}
+                  className={`fm-steady-tech-btn ds-check${checked ? ' is-checked' : ''}${disabled ? ' is-disabled' : ''}`}
                   data-testid={`fm-steady-tech-${techId}`}
                   disabled={disabled}
                   onClick={() => toggleStech(techId)}
                 >
-                  <span className="fm-steady-tech-box" aria-hidden="true">{checked ? <Icon name="check" /> : null}</span>
+                  <span className={`fm-steady-tech-box ds-check-box${checked ? ' is-checked' : ''}${disabled ? ' is-disabled' : ''}`} aria-hidden="true">{checked ? <Icon name="check" /> : null}</span>
                   {tech && <TechIcon t={tech} />}
                   <span>{tech?.zh ?? `科技 ${techId}`}</span>
                 </button>

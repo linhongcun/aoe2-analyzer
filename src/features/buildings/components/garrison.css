@@ -18,8 +18,11 @@
 .garrison-army { min-width: 0; margin: var(--space-6) 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
 :is(.garrison-techs, .garrison-army) legend { font-weight: 600; }
 .garrison-tech-grid { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
-.garrison-tech-grid label { min-height: 44px; display: flex; align-items: center; gap: var(--space-2); }
-.garrison-tech-grid input { flex: none; }
+.garrison-tech-grid label { min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.garrison-tech-grid input[type='checkbox'] { width: 20px; height: 20px; margin: 0; padding: 0; flex: 0 0 20px; accent-color: var(--color-accent); cursor: pointer; }
+.garrison-tech-grid label:has(> input:disabled) { color: var(--color-muted); cursor: not-allowed; }
+.garrison-tech-grid input[type='checkbox']:disabled { cursor: not-allowed; }
+#building.bd .garrison-tech-grid input[type='checkbox']:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .garrison-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
 .garrison-numbers div { padding: var(--space-4); background: var(--color-surface-2); border-radius: var(--radius-md); min-width: 0; }
 :is(.garrison-numbers, .garrison-facts) dt { font-size: var(--fs-sm); color: var(--color-muted); }
