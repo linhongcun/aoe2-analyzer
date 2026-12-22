@@ -73,28 +73,37 @@ test('状态机 S0-S8、冷载零分包、文明详情来路回焦、旧链兼�
   await expect(page).toHaveURL(/#\/civ\/Armenians#patches$/);
   await openHash('/civ/UnknownCiv#formations', { ready: '.not-found-page' });
 
-  // 文明详情 #more 入口 -> POP 后退精准回焦 civ-tool-formations；返回详情按钮与换国不可逆
-  await openHash('/civ/Franks#more', { ready: '[data-testid="civ-tool-formations"]', viewport: DESKTOP, theme: 'light' });
-  await page.getByTestId('civ-tool-formations').click();
+  // 文明详情准备一局入口 -> POP 后退精准回焦 civ-profile-tool-formations；返回详情按钮回干净路径且换国不可逆
+  await openHash('/civ/Franks', { ready: '[data-testid="civ-profile-tool-formations"]', viewport: DESKTOP, theme: 'light' });
+  await page.getByTestId('civ-profile-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Franks$/);
   await expect(page.getByTestId('fm-back-civ-detail')).toContainText('返回法兰克详情');
   await page.goBack();
-  await expect(page).toHaveURL(/#\/civ\/Franks#more$/);
-  await expect(page.getByTestId('civ-tool-formations')).toBeFocused({ timeout: 10_000 });
+  await expect(page).toHaveURL(/#\/civ\/Franks$/);
+  await expect(page.getByTestId('civ-profile-tool-formations')).toBeFocused({ timeout: 10_000 });
 
-  await page.getByTestId('civ-tool-formations').click();
+  await page.getByTestId('civ-profile-tool-formations').click();
   await expect(page).toHaveURL(/#\/formations\?civ=Franks$/);
   await page.getByTestId('fm-tri-age-2').click();
   await expect(page.getByTestId('fm-back-civ-detail')).toContainText('返回法兰克详情');
   await page.getByTestId('fm-back-civ-detail').click();
-  await expect(page).toHaveURL(/#\/civ\/Franks#more$/);
-  await expect(page.getByTestId('civ-tool-formations')).toBeVisible({ timeout: 10_000 });
-  await page.getByTestId('civ-tool-formations').click();
+  await expect(page).toHaveURL(/#\/civ\/Franks$/);
+  await expect(page.getByTestId('civ-profile-tool-formations')).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId('civ-profile-tool-formations').click();
   await pickCiv(page, '#formations-civ-picker', 'Britons');
   await expect(page.getByTestId('fm-view-civ-detail')).toContainText('查看不列颠详情');
   await pickCiv(page, '#formations-civ-picker', 'Franks');
   await expect(page.getByTestId('fm-view-civ-detail')).toContainText('查看法兰克详情');
   await expect(page.getByTestId('fm-back-civ-detail')).toHaveCount(0);
+
+  // 旧 #more 直开仍渲染文明详情，且无旧块
+  await openHash('/civ/Franks#more', { ready: '[data-testid="civ-profile-tool-formations"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.locator('#more')).toHaveCount(0);
+  await page.getByTestId('civ-profile-tool-formations').click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Franks$/);
+  await page.getByTestId('fm-tri-age-2').click();
+  await page.getByTestId('fm-back-civ-detail').click();
+  await expect(page).toHaveURL(/#\/civ\/Franks$/);
 
   // 旧链直达 replace 无中转历史，实体详情回焦
   await openHash('/civs', { ready: '#grid .card' });

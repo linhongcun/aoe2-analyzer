@@ -8,8 +8,6 @@ export type FormationAge = 2 | 3 | 4;
 
 interface EntryCivDetail {
   readonly civEn: string;
-  readonly path: string;
-  readonly hash: string;
   readonly idx: number | null;
 }
 
@@ -39,8 +37,6 @@ export function useFormationsOrigin(activeCivEn: string) {
     if (curIdx !== null && fromIdx !== null && curIdx !== fromIdx + 1) return null;
     return {
       civEn: fromCiv,
-      path: transition.from?.pathname ?? `/civ/${fromCiv}`,
-      hash: transition.from?.hash || '#more',
       idx: fromIdx,
     };
   });
@@ -60,7 +56,7 @@ export function useFormationsOrigin(activeCivEn: string) {
       navigate(-1);
       return;
     }
-    navigate({ pathname: entryCivDetail.path, hash: entryCivDetail.hash });
+    navigate(`/civ/${entryCivDetail.civEn}`);
   }, [entryCivDetail, navigate]);
 
   return {

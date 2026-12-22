@@ -5,7 +5,7 @@
  */
 import civs from '../../data/game/civs.json' with { type: 'json' };
 import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectResponsiveClean, nextFrames, openRoute, pickCiv, test, withIsolatedPage, type Page } from './helpers/journey';
-import { CATALOG_CASES, completeCatalogRoundTrip, enterCatalog, expectCatalogDestination, expectCatalogEntryRestored, expectFirstEvidenceAfterTab, expectFormationsAfterShiftTab, checkPendingCatalogReturn, checkInvalidCatalogEntry, readActiveFocus, readCatalogEntryGeometry, checkCatalogWidthChange, scrollCatalog } from './helpers/civCatalogReturn'; import { checkRepairCostJourney } from './helpers/buildingRepairCost';
+import { CATALOG_CASES, completeCatalogRoundTrip, enterCatalog, expectCatalogDestination, expectCatalogEntryRestored, expectFirstEvidenceAfterTab, expectPatchesAfterShiftTab, checkPendingCatalogReturn, checkInvalidCatalogEntry, readActiveFocus, readCatalogEntryGeometry, checkCatalogWidthChange, scrollCatalog } from './helpers/civCatalogReturn'; import { checkRepairCostJourney } from './helpers/buildingRepairCost'; import { checkCivToolsShareJourney } from './helpers/civToolsShare';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -111,7 +111,7 @@ test('civ catalog filters, DLC & requirement chips, preview drawer, compact view
 test('civ detail kit (regional/unique units & buildings), crumbs, Wei/Shu/FinalCivs & CivPicker', async ({ page }) => {
   await openRoute(page, '/civ/Franks', '#detail h1', { viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#detail h1')).toContainText('法兰克');
-  await expect(page.getByTestId('civ-tool-builds')).toBeVisible();
+  await expect(page.getByTestId('civ-profile-tool-builds')).toBeVisible();
   await expect(page.locator('nav.crumbs a').first()).toHaveAttribute('href', '#/');
 
   // Regional & unique buildings verification across representative civs
@@ -432,7 +432,7 @@ test('civ bonuses catalog browser-back restores focus, reading position and natu
   await expect(page.getByTestId('civ-bonuses-catalog-link')).toHaveCount(0);
   await page.goBack();
   await expect(page.getByTestId('civ-bonuses-catalog-link')).toBeFocused({ timeout: 3000 });
-  await expectFormationsAfterShiftTab(page);
+  await expectPatchesAfterShiftTab(page);
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('civ-bonuses-catalog-link')).toBeFocused();
 
@@ -472,7 +472,7 @@ test('civ bonuses catalog return covers input, theme, motion and width represent
       const before = await completeCatalogRoundTrip(page, item.civ, item.input, item.catalogScroll);
       await expectCatalogEntryRestored(page, before, item.input === 'keyboard');
       if (item.firstKey === 'tab') await expectFirstEvidenceAfterTab(page, item.civ.firstEvidence);
-      else await expectFormationsAfterShiftTab(page);
+      else await expectPatchesAfterShiftTab(page);
     }, { width: item.width, height: item.height }, { isMobile: item.input === 'touch', hasTouch: item.input === 'touch' });
   }
 });
@@ -597,4 +597,4 @@ test('civ bonuses chapter, dialog, single detail and filtered catalog keep disti
   await expect(page.getByTestId('civ-bonuses-catalog-link')).not.toBeFocused();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
-test('repair-cost compact note: entries, occlusion, 4 states, keyboard & zero leaks', ({ page }) => checkRepairCostJourney(page));
+test('repair-cost compact note: entries, occlusion, 4 states, keyboard & zero leaks', ({ page }) => checkRepairCostJourney(page)); test('civ prep tools dedup, 5-chapter nav, POP return, share card alignment, dual copy & folded footer', ({ page, context, browser }) => { test.setTimeout(120_000); return checkCivToolsShareJourney(page, context, browser); });

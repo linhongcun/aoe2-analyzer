@@ -37,8 +37,9 @@ test('direct entry, civ/map env bar, civ detail handoff & legacy URL degradation
 
   // Civ detail handoff carries civ param
   await openRoute(page, '/civ/Franks', '#detail h1');
-  await page.getByTestId('civ-tool-builds').click();
+  await page.getByTestId('civ-profile-tool-builds').click();
   await expect.poll(() => hashParams(page).get('civ')).toBe('Franks');
+  await expect(page.locator('#bociv')).toHaveAttribute('data-value', 'Franks');
 
   // Legacy ?bo= & ?mode=ab degrade cleanly without error alerts
   await openRoute(page, '/sandbox?bo=scouts-18&civ=Franks&map=arabia', '[data-testid="bo-legacy-notice"]');
