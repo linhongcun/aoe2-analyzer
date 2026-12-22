@@ -6,7 +6,7 @@
 import type { MarketOrder, MarketPlan } from '../../src/domain/market';
 import { dockButton, measureCalcDock, scrollToDocumentTop, settleCalcDock, waitForScrollSettled } from './calcDock';
 import { expect, expectAxeClean, expectNoHorizontalOverflow, expectResponsiveClean, expectUnobscured44Targets, openRoute, pickCiv, test, withIsolatedPage, type Page } from './helpers/journey';
-import { marketHash, PROD_AXE_TAGS, RELIC_CHUNK_RE, relicIncomeHash, routeRelicOutcomes } from './helpers/production';
+import { marketHash, PROD_AXE_TAGS, RELIC_CHUNK_RE, relicIncomeHash, routeRelicOutcomes, verifyMarketLedgerMobileLayout } from './helpers/production';
 
 const PROD_RELIC_SAMPLE = '/production?civ=Burgundians&age=3&walk=3&farm=1&techs=&rows=38%3A101%3A2%2C83%3A109%3A1&sup=1&relics=4';
 const marketStock = (patch: Partial<MarketPlan['stock']> = {}): MarketPlan['stock'] => ({ Food: '0', Wood: '0', Gold: '0', Stone: '200', ...patch });
@@ -595,3 +595,5 @@ test('/relic-income compact display: four combinations, narrow-screen jump rects
     }
   }, { width: 390, height: 844 });
 });
+
+test('/market 逐组成交明细：360/390 方向与数量同行且落在值列、1280 五列表格对照', async ({ page }) => { await verifyMarketLedgerMobileLayout(page, openRoute, expectNoHorizontalOverflow); });

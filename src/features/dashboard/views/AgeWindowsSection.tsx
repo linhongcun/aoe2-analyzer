@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { civByEn, civs } from '../../../data';
 import { LAND_AXES } from '../../../domain/civEvaluationTypes';
 import { formatAvgFromSum10, formatSignedAvgDelta, formatSignedTenth, formatTenth, sumTenths } from '../../../domain/dashboardRank';
@@ -32,7 +32,8 @@ const WINDOW_CARDS: readonly { kind: WindowKind; title: string; condition: strin
   { kind: 'lateBloom', title: '升帝王增幅', condition: '城堡至帝王涨幅', caption: '帝王明显强于城堡；按城堡升帝王的涨幅排序。' },
 ];
 
-const axisStatusText = (s: string) => (s === 'locked' ? '本时代未解锁 · 0.0 分' : s === 'no-free-unit' ? '无免金单位 · 0.0 分' : s === 'none' ? '缺线 · 0.0 分' : '');
+const axisStatusParts = (s: string): readonly [string, string] | null =>
+  s === 'locked' ? ['本时代未解锁 ·', '0.0 分'] : s === 'no-free-unit' ? ['无免金单位 ·', '0.0 分'] : s === 'none' ? ['缺线 ·', '0.0 分'] : null;
 
 function LandWindowEvidence({ en, states }: { en: string; states: LandFullSliceStates }) {
   const entries = ([['封建', states.a2Full.data], ['城堡', states.a3Full.data], ['帝王', states.a4Full.data]] as const).map(([age, slice]) => ({ age, entry: slice?.civs[en] }));
@@ -42,8 +43,15 @@ function LandWindowEvidence({ en, states }: { en: string; states: LandFullSliceS
       label: axis.zh,
       cells: entries.map(({ entry }) => {
         if (!entry) return null;
-        const st = axisStatusText(entry.axes[axis.key].status);
-        return st ? <span className="dash-status-badge">{st}</span> : <span className="num nw">{entry.scores[idx]!.toFixed(1)} 分</span>;
+        const st = axisStatusParts(entry.axes[axis.key].status);
+        return st ? (
+          <span className="dash-status-badge">
+            <span>{st[0]}</span>
+            <span className="num nw">{st[1]}</span>
+          </span>
+        ) : (
+          <span className="num nw">{entry.scores[idx]!.toFixed(1)} 分</span>
+        );
       }),
     })),
     {
@@ -52,10 +60,18 @@ function LandWindowEvidence({ en, states }: { en: string; states: LandFullSliceS
       cells: entries.map(({ entry }) => (entry ? <span className="num nw">{formatAvgFromSum10(sumTenths(entry.scores), 7)} 分</span> : null)),
     },
   ];
-  const summary =
-    entries
-      .flatMap(({ age, entry }) => (entry ? [`${age}合计 ${(sumTenths(entry.scores) / 10).toFixed(1)} 分，除以 7 得 ${formatAvgFromSum10(sumTenths(entry.scores), 7)} 分`] : []))
-      .join('；') + '。';
+  const validEntries = entries.filter((item): item is { age: '封建' | '城堡' | '帝王'; entry: NonNullable<typeof item.entry> } => Boolean(item.entry));
+  const summary = (
+    <>
+      {validEntries.map(({ age, entry }, idx) => (
+        <Fragment key={age}>
+          {idx > 0 ? '；' : ''}
+          {age}合计 <span className="num nw">{(sumTenths(entry.scores) / 10).toFixed(1)} 分</span>，除以 <span className="num nw">7</span> 得 <span className="num nw">{formatAvgFromSum10(sumTenths(entry.scores), 7)} 分</span>
+        </Fragment>
+      ))}
+      。
+    </>
+  );
   return <AxisEvidenceTable title={`${civByEn(en)?.zh ?? en} · 7 项等权平均`} firstColHeader="项目" colHeaders={['封建', '城堡', '帝王']} rows={rows} summary={summary} />;
 }
 

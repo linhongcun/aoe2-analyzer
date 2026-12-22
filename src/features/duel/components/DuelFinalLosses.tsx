@@ -94,16 +94,21 @@ export function DuelFinalLosses({
       </div>
       {collapseNotes.length > 0 && <div className="duel-collapse-notes" data-t="duel-collapse-notes">{collapseNotes.map((n) => <p key={n.key} className="duel-result-note">{n.text}</p>)}</div>}
       <h4>来源 / 损失数 / 输出 / 损失资源</h4>
-      <table className="duel-loss-table" data-t="duel-loss-table">
-        <thead><tr><th scope="col">来源</th><th scope="col">损失数</th><th scope="col">输出</th><th scope="col">损失资源</th></tr></thead>
-        <tbody>
+      <table className="duel-loss-table" data-t="duel-loss-table" role="table" aria-labelledby="duel-final-losses-title">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">来源</th><th scope="col" role="columnheader">损失数</th><th scope="col" role="columnheader">输出</th><th scope="col" role="columnheader">损失资源</th></tr></thead>
+        <tbody role="rowgroup">
           {sides.flatMap(({ key, label, data }) =>
             sideRows(data).map((row) => (
-              <tr key={`${key}-${row.key}`} data-t={`duel-loss-row-${key}-${row.key}`}>
-                <th scope="row">{label} · {row.source}{row.note && <div className="duel-loss-detail">{row.note}</div>}</th>
-                <td className="num nw">{row.lostCount}</td>
-                <td className="num nw">{formatHp(row.output)}</td>
-                <td className="num nw">{formatCostBreakdown(row.cost)}{budgetMode === 'w' && row.cost.total > 0 && <span className="duel-loss-detail">加权 {weightedLoss(row.cost)}</span>}</td>
+              <tr key={`${key}-${row.key}`} data-t={`duel-loss-row-${key}-${row.key}`} role="row">
+                <th scope="row" role="rowheader">{label} · {row.source}{row.note && <div className="duel-loss-detail">{row.note}</div>}</th>
+                <td className="num nw" role="cell" data-label="损失数">{row.lostCount}</td>
+                <td className="num nw" role="cell" data-label="输出">{formatHp(row.output)}</td>
+                <td className="duel-loss-cost" role="cell" data-label="损失资源">
+                  <span className="duel-loss-cost-group">
+                    <span className="duel-loss-cost-main num nw">{formatCostBreakdown(row.cost)}</span>
+                    {budgetMode === 'w' && row.cost.total > 0 && <span className="duel-loss-detail duel-loss-weighted num nw">加权 {weightedLoss(row.cost)}</span>}
+                  </span>
+                </td>
               </tr>
             )),
           )}

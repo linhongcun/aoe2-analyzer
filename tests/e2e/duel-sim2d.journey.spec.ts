@@ -524,3 +524,68 @@ test('1v1 关键交手短句：回放全态稳定、乱序旧响应屏蔽与报�
     await expect(tab.locator('[data-t="duel-key-clash"]')).toHaveText('终局 · 游侠第 4 击取胜，长戟兵命中 3 次。');
   });
 });
+
+test('终局战损表：360/390 卡片化无竖排、AX 角色、长名等加权与混编驻军、1280 桌面对照', async ({ page }) => {
+  const weighted = '/duel?a=2584.Tupi.4.f&b=1753.Gurjaras.4.f&m=w&bud=6000';
+  const cases = [
+    { url: paladin + 'r&bud=3000', label: 'equal-3000', hasWeighted: false, minRows: 2 },
+    { url: '/duel?a=2701.Franks.4.f&b=359.Japanese.4.f&m=r&bud=7200', label: 'equal-7200', hasWeighted: false, minRows: 2 },
+    { url: weighted, label: 'weighted-6000', hasWeighted: true, minRows: 2 },
+    { url: defense, label: 'mixed-garrison', hasWeighted: false, minRows: 3 },
+  ] as const;
+  for (const vp of [{ width: 360, height: 800 }, { width: 390, height: 844 }] as const) {
+    for (const c of cases) {
+      await openRoute(page, c.url, '.duel-loss-table', { viewport: vp, theme: vp.width === 360 ? 'light' : 'dark' });
+      const info = await page.evaluate(() => {
+        const table = document.querySelector<HTMLTableElement>('.duel-loss-table')!;
+        const thead = table.querySelector('thead')!;
+        const rows = [...table.querySelectorAll('tbody tr')];
+        const tr = table.getBoundingClientRect();
+        const th = thead.getBoundingClientRect();
+        return {
+          role: table.getAttribute('role'), labelledBy: table.getAttribute('aria-labelledby'),
+          tableDisp: getComputedStyle(table).display, theadDisp: getComputedStyle(thead).display,
+          theadSize: [th.width, th.height], rowDisp: getComputedStyle(rows[0]!).display,
+          cellDisp: getComputedStyle(rows[0]!.querySelector('th')!).display,
+          rows: rows.map((row) => {
+            const src = row.querySelector('th')!;
+            const tds = [...row.querySelectorAll('td')];
+            const r = document.createRange();
+            r.selectNodeContents([...src.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length > 0)!);
+            const lines = new Set([...r.getClientRects()].filter((x) => x.width > 0 && x.height > 0).map((x) => Math.round(x.top))).size;
+            const sr = src.getBoundingClientRect();
+            const dr = tds.map((td) => td.getBoundingClientRect());
+            const wEl = row.querySelector('.duel-loss-weighted');
+            const mEl = row.querySelector('.duel-loss-cost-main');
+            const overlaps = (dr[0]!.right > dr[1]!.left + 1 && dr[0]!.top < dr[1]!.bottom - 1 && dr[1]!.top < dr[0]!.bottom - 1) || dr.some((d) => d.top < sr.bottom - 1);
+            const wAligned = wEl && mEl ? Math.abs(wEl.getBoundingClientRect().left - mEl.getBoundingClientRect().left) <= 1 && wEl.getBoundingClientRect().top >= mEl.getBoundingClientRect().bottom - 1 : true;
+            return {
+              role: row.getAttribute('role'), thRole: src.getAttribute('role'), tdRoles: tds.map((d) => d.getAttribute('role')),
+              tdLabels: tds.map((d) => d.getAttribute('data-label')), srcW: sr.width, lines, overlaps, wAligned,
+              hasW: Boolean(wEl), inside: dr.every((d) => d.right <= tr.right + 1 && d.left >= tr.left - 1),
+            };
+          }),
+        };
+      });
+      expect([info.role, info.labelledBy, info.tableDisp, info.rowDisp, info.cellDisp], `${c.label}@${vp.width}`).toEqual(['table', 'duel-final-losses-title', 'block', 'grid', 'block']);
+      expect(info.theadDisp).not.toBe('none');
+      expect(Math.max(...info.theadSize)).toBeLessThanOrEqual(2);
+      expect(info.rows.length).toBeGreaterThanOrEqual(c.minRows);
+      if (c.hasWeighted) expect(info.rows.some((r) => r.hasW)).toBe(true);
+      for (const r of info.rows) {
+        expect([r.role, r.thRole, r.tdRoles, r.tdLabels]).toEqual(['row', 'rowheader', ['cell', 'cell', 'cell'], ['损失数', '输出', '损失资源']]);
+        expect(r.srcW).toBeGreaterThan(150);
+        expect([r.lines, r.overlaps, r.wAligned, r.inside], `${c.label}@${vp.width}`).toEqual([1, false, true, true]);
+      }
+      await expectNoHorizontalOverflow(page);
+      await expectNoWrappedNums(page, '.duel-loss-table');
+    }
+  }
+  await openRoute(page, weighted, '.duel-loss-table', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const desk = await page.evaluate(() => {
+    const t = document.querySelector<HTMLTableElement>('.duel-loss-table')!;
+    const parts = [...t.querySelectorAll('.duel-loss-cost-group, .duel-loss-cost-main, .duel-loss-weighted')];
+    return [getComputedStyle(t).display, getComputedStyle(t.querySelector('tbody tr')!).display, getComputedStyle(t.querySelector('tbody td')!).display, parts.every((el) => getComputedStyle(el).display === 'inline')];
+  });
+  expect(desk).toEqual(['table', 'table-row', 'table-cell', true]);
+});
