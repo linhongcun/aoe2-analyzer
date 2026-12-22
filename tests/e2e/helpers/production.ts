@@ -249,6 +249,25 @@ export async function verifyProdModeNavInteractions(page: Page): Promise<void> {
   await expect(page.locator('.prod-head .tool-head-desc .num.nw')).toHaveText('1 座马厩');
 }
 
+export async function expectProdHeadChromeMobile(page: Page, label: string): Promise<void> {
+  const g = await page.evaluate(() => {
+    const head = document.querySelector('header.prod-head')!;
+    const h1 = head.querySelector('h1')!, desc = head.querySelector('.tool-head-desc')!, nav = head.querySelector('nav.team-sections')!;
+    const next = head.nextElementSibling as HTMLElement | null;
+    const h1r = h1.getBoundingClientRect(), dr = desc.getBoundingClientRect(), nr = nav.getBoundingClientRect(), hr = head.getBoundingClientRect();
+    return {
+      tuple: [h1r.x, h1r.y, nr.x, nr.y, nr.height] as const,
+      h1Height: h1r.height, h1ToDesc: dr.top - h1r.bottom, descToNav: nr.top - dr.bottom,
+      headToFirst: next ? next.getBoundingClientRect().top - hr.bottom : NaN,
+    };
+  });
+  expect(Math.max(...g.tuple.map((v, i) => Math.abs(v - [16, 104, 16, 168.69, 118][i]!))), `${label} production chrome`).toBeLessThanOrEqual(0.6);
+  expect(Math.abs(g.h1Height - 34.5), `${label} h1 line box`).toBeLessThanOrEqual(0.6);
+  expect(Math.abs(g.h1ToDesc - 4), `${label} h1-to-desc`).toBeLessThanOrEqual(0.6);
+  expect(Math.abs(g.descToNav - 8), `${label} desc-to-nav`).toBeLessThanOrEqual(0.6);
+  expect(Math.abs(g.headToFirst - 8), `${label} head-to-first-block`).toBeLessThanOrEqual(0.6);
+}
+
 export async function verifyMarketLedgerMobileLayout(page: Page, openRouteFn: (p: Page, r: string, s: string, o: { viewport: { width: number; height: number }; theme: 'light' | 'dark' }) => Promise<void>, noOverflow: (p: Page) => Promise<void>) {
   const expected = [
     { order: '1 / 1', trade: '卖出 100 石料', gold: '+91 金', stock: '黄金 91' },

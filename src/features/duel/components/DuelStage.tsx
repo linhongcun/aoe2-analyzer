@@ -25,6 +25,7 @@ import { buildSim2dSpecialBundle } from '../logic/sim2dSpecialAdapter';
 import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { BattleEnvBar } from './BattleEnvBar';
 import { DuelInputInvalidCard } from './DuelNumericFeedback';
+import type { DuelModelResultKind } from './DuelModelNote';
 import { Group, OneVOne } from './DuelResults';
 import { useDeterministicSeedFocus } from './DuelSharedParts';
 import { DuelStickyResult } from './DuelStickyResult';
@@ -44,7 +45,8 @@ const prefersReducedMotion = () =>
 export function DuelStage({
   ctx, A, B, mode, cntA, cntB, bud, vils = 10, mins = 10, economyKey = '', kite, seed, isCustomSeed,
   friendlyFireOnAllies = true, onChangeFriendlyFire, env = { elevation: 'flat', terrainFormation: 'open' },
-  onChangeElevation, onChangeTerrainFormation, onChangeSeed, onResetSeed, budgetErrorParts, inputErrors = [], onApplyCapPatch, children,
+  onChangeElevation, onChangeTerrainFormation, onChangeSeed, onResetSeed, budgetErrorParts, inputErrors = [], onApplyCapPatch,
+  onResultKindChange, children,
 }: {
   ctx: SimContext; A: SideState; B: SideState; mode: Mode; cntA: number | null; cntB: number | null;
   bud: number; vils?: number; mins?: number; economyKey?: string; kite?: KiteOptions; seed: number; isCustomSeed: boolean;
@@ -52,7 +54,7 @@ export function DuelStage({
   onChangeElevation?: (next: DuelElevation) => void; onChangeTerrainFormation?: (next: DuelTerrainFormation) => void;
   onChangeSeed: (nextSeed: number) => void; onResetSeed: () => void;
   budgetErrorParts?: readonly DuelBudgetPart[] | null; inputErrors?: readonly DuelNumericError[];
-  onApplyCapPatch?: (patch: DuelCapPatch) => void; children: ReactNode;
+  onApplyCapPatch?: (patch: DuelCapPatch) => void; onResultKindChange?: (kind: DuelModelResultKind) => void; children: ReactNode;
 }) {
   const [resEl, setResEl] = useState<HTMLDivElement | null>(null);
   const resHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -173,6 +175,10 @@ export function DuelStage({
   }, [simSetup, runState.eligibilityFallback, runState.workerError, runState.workerErrorKind, configSig]);
 
   const resolvedBundle = fallbackBundle ?? sim2dBundle;
+  const effectiveResultKind: DuelModelResultKind = canSim && resolvedBundle ? resolvedBundle.outcome.engineKind : 'none';
+  useEffect(() => {
+    onResultKindChange?.(effectiveResultKind);
+  }, [effectiveResultKind, onResultKindChange]);
   const stickySummary = canSim ? (resolvedBundle?.outcome.stickySummary ?? null) : null;
   const isReadyDeterministic = resolvedBundle?.outcome.engineKind === 'sim2d' && resolvedBundle.outcome.sim2d?.summary.stochasticRolls === 0;
   useDeterministicSeedFocus({ pendingRef: pendingDetFocusRef, expectedSig: nonSeedSig, outcome: resolvedBundle?.outcome, readySig: configSig });

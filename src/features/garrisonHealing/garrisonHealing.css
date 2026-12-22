@@ -1,6 +1,5 @@
 /* 驻军回血页面与双栏样式 */
 .healing-page, .healing-columns { min-width: 0; font-size: var(--fs-body); line-height: 1.5; }
-.healing-page header.tool-head .tool-head-copy h1 { font-size: var(--fs-page-h1); line-height: var(--lh-tight); }
 .healing-page .ic { width: 16px; height: 16px; flex-shrink: 0; }
 
 .healing-columns { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
@@ -138,9 +137,6 @@
 }
 @media (max-width: 1023px) { .healing-hero-num { font-size: 42px; } }
 @media (max-width: 720px) {
-  .healing-page header.tool-head { margin-bottom: var(--space-3); }
-  .healing-page header.tool-head .tool-head-copy h1 { font-size: var(--fs-page-h1-sm); }
-  .healing-page header.tool-head .tool-head-desc { margin-top: var(--space-1); font-size: var(--fs-sm); line-height: 1.45; }
   .healing-result-top, .healing-cond-strip, .healing-hero-box, .healing-metrics, .healing-calc-details { margin-bottom: var(--space-3); }
   .healing-hero-box { padding: var(--space-3); }
   .healing-metrics > div { padding: var(--space-2) var(--space-3); }

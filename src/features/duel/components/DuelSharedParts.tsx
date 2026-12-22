@@ -5,7 +5,7 @@ import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
-import { formatComputeMs, formatGameSeconds } from '../logic/duelTime';
+import { formatGameSeconds } from '../logic/duelTime';
 import type { MixedSideEntityCounts } from '../logic/mixedBuildings';
 import type { ReplaySeekHandler } from '../logic/replayReview';
 import type { DuelResolvedOutcome } from '../logic/sim2dAdapter';
@@ -68,15 +68,6 @@ export function NumericStepper({
       />
       <button type="button" tabIndex={-1} className={btnClass} aria-label={incLabel} onClick={() => step(1)}>+</button>
     </span>
-  );
-}
-
-export function DuelComputeMsNote({ computeMs }: { computeMs: number | undefined }) {
-  if (computeMs === undefined || !Number.isFinite(computeMs)) return null;
-  return (
-    <p className="duel-compute-ms" data-t="duel-compute-ms">
-      本机计算耗时（毫秒） <span className="num nw">{formatComputeMs(computeMs)}</span>；此项只用于诊断，不属于对局战报。
-    </p>
   );
 }
 

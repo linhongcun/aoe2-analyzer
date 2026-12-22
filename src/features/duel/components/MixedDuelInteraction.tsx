@@ -18,6 +18,7 @@ import { setMixedRowQtySource, swapDuelGroupMemory, swapMixedQtyMemory, type Due
 import type { DuelSummary } from '../logic/duelSummary';
 import { swapMixedDuelInput } from '../logic/duelSwap';
 import { collectModeledSplashNames, hasJurchenFriendlyFireReduction, mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
+import { mixedSideCanKite } from '../logic/duelKiteView';
 import type { MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import { resolveMixedSide, type MixedFieldError, type MixedSideView } from '../logic/mixedDuel';
 import { mixedObjectChangeHint, type MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
@@ -245,14 +246,16 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         modeBar={
           <DuelModeBar
             active="mix"
-            tabTargetId="mix-a-civ"
             onSelect={(nextMode, trigger, viaKeyboard) => { if (nextMode !== 'mix') requestExit(nextMode, trigger, viaKeyboard); }}
           />
         }
       />
       {replacedPositions.length > 0 && <p className="note" role="status" data-t="duel-unit-replaced">{formatMixedUnitReplacedNote(replacedPositions)}</p>}
       {showBuildingsCleanedBanner && <p className="mix-info" role="status" data-t="duel-buildings-cleaned">链接中部分不适用于当前文明/时代、超容量或超限的防御建筑配置已自动清理。</p>}
-      <MixedRules />
+      <MixedRules
+        hasBuildings={Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0)}
+        hasKite={Boolean((input.a.kite === true && view?.a && mixedSideCanKite(view.a)) || (input.b.kite === true && view?.b && mixedSideCanKite(view.b)))}
+      />
       <MixedBanners
         bPending={bPending} legacy={legacy} dataMismatch={dataMismatch} dataVersion={DATA_VERSION} input={input}
         ready={ready} loadError={loadError} notice={notice} protocolErrors={protocolErrors} viewError={view?.error ?? ''}

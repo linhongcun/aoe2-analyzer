@@ -1,15 +1,11 @@
 /* 单位 PK 页头、模式条、对战设置、单兵/混编对照卡头、编辑卡与基础造价/校验样式；全部限定 #duel。 */
 /* —— 页头与模式切换 —— */
-#duel .lhead { padding-bottom: var(--space-2); margin-bottom: var(--space-2); }
+#duel .lhead { padding-bottom: 0; margin-bottom: 0; }
 #duel span.nw, #duel b.nw, #duel strong.nw { display: inline-block; }
-#duel.pane .duel-page-head { margin-bottom: var(--space-4); }
+#duel.pane .duel-page-head { margin-bottom: var(--space-5); }
 #duel.pane .duel-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3) var(--space-6); margin: 0; padding: 0; }
 #duel.pane .duel-hero-copy { min-width: 0; }
-#duel.pane .duel-hero h1 {
-  margin: 0; color: var(--color-text); font-family: var(--font-sans); font-size: var(--fs-display); font-weight: 800; letter-spacing: -0.035em;
-  line-height: 1.08;
-}
-#duel.pane .duel-hero-lead { max-width: 680px; margin: var(--space-2) 0 0; color: var(--color-text-2); font-size: var(--fs-body); line-height: 1.55; }
+#duel.pane .duel-hero-lead { max-width: 680px; }
 #duel.pane .duel-hero-modes { display: flex; justify-content: flex-end; min-width: 0; }
 #duel.pane .duel-hero-modes:has(.duel-mode-hint) { padding-bottom: 18px; }
 #duel.pane .duel-mode-shell {
@@ -352,12 +348,8 @@
   #duel.pane .duel-sides, #duel.pane .mix-sides { column-gap: var(--space-3); }
   #duel.pane .duel-compare-card, #duel.pane .mix-compare-card { padding: var(--space-4); }
 }
-@media (max-width: 1100px) and (min-width: 901px) {
-  #duel.pane .duel-hero h1 { font-size: 40px; }
-}
 @media (max-width: 900px) {
   #duel.pane .duel-hero { grid-template-columns: minmax(0, 1fr); align-items: start; }
-  #duel.pane .duel-hero h1 { font-size: 36px; }
   #duel.pane .duel-hero-modes { justify-content: flex-start; }
   #duel.pane .duel-side, #duel.pane .mix-side { padding: var(--space-5); }
   #duel.pane .duel-pickers { grid-template-columns: minmax(0, 1fr); }
@@ -411,11 +403,8 @@
   #duel.pane .duel-compare-mixcomp .duel-compare-sep { display: none; }
 }
 @media (max-width: 720px) {
-  #duel.pane .crumbs-row { padding-bottom: var(--space-1); }
-  #duel.pane .duel-page-head { margin-bottom: var(--space-3); }
-  #duel.pane .duel-hero { gap: 6px 0; }
-  #duel.pane .duel-hero h1 { font-size: 30px; }
-  #duel.pane .duel-hero-lead { margin-top: var(--space-1); font-size: var(--fs-sm); line-height: 1.45; }
+  #duel.pane .duel-page-head { margin-bottom: var(--space-2); }
+  #duel.pane .duel-hero { gap: var(--space-1) 0; }
   #duel.pane .duel-hero-modes, #duel.pane .duel-hero-modes .duel-mode-shell { width: 100%; }
   #duel.pane .duel-hero-modes .duel-mode-shell { justify-content: stretch; padding: 2px; border-radius: var(--radius-lg); }
   #duel.pane .duel-mode-group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }

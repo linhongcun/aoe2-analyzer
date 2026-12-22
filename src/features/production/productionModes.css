@@ -18,6 +18,7 @@
 .army-section-heading, .army-actions { gap: var(--space-3); }
 .army-section-heading :is(h2, h3) { margin: 0; }
 .army-boundary { align-items: start; padding: var(--space-4); border-radius: 8px; line-height: 1.6; }
+header.tool-head + .army-boundary { margin-top: 0; }
 .army-decimal-note, .army-estimate-note { margin: var(--space-3) 0; border-color: var(--color-warn); background: var(--color-warn-soft); color: var(--color-text); }
 .army-estimate-note { font-size: var(--fs-sm); }
 :is(.army-decimal-note, .army-estimate-note) svg { color: var(--color-warn); }
@@ -133,7 +134,6 @@
 
 /* —— 跨文明训练对比（train-compare） —— */
 .train-compare-page { min-width: 0; }
-.train-compare-page h1 { margin-bottom: var(--space-2); }
 .train-compare-page h2 { font-size: var(--fs-h3); }
 .train-compare-workspace { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .train-compare-conditions, .train-compare-results { min-width: 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1); }
@@ -292,16 +292,11 @@
   .army-context { max-width: none; }
   .train-compare-conditions .train-compare-civ-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 721px) {
-  .train-compare-page nav.crumbs a { min-width: auto; min-height: auto; justify-content: flex-start; }
-}
 @media (max-width: 720px) {
   .army-card { padding: var(--space-4); }
   .army-editor-columns, .train-total-setup, .train-total-workspace, .train-compare-settings { grid-template-columns: minmax(0, 1fr); }
-  .train-total-page nav.crumbs a { min-width: 44px; min-height: 44px; justify-content: center; }
   .train-total-row { grid-template-columns: minmax(0, 1fr) auto; }
   .train-total-workspace .train-total-row :is(label, > .train-total-field) { grid-column: 1 / -1; }
-  .train-compare-page header.tool-head { margin-bottom: var(--space-4); }
   .train-compare-civ-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .train-compare-table :is(tbody, tr, summary, button),
   .train-compare-search input[type='text'],

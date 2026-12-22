@@ -203,7 +203,6 @@
 .market-manual textarea { min-height: 96px; overflow-wrap: anywhere; font-size: var(--fs-sm); }
 .market-method li { line-height: 1.7; margin-bottom: var(--space-2); }
 .market-page .market-method a, .market-page .tool-foot-notes a { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 44px; }
-.market-page .crumbs a { position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 46px; }
 
 /* 容器查询与响应式 */
 @container (min-width: 560px) {
@@ -235,6 +234,7 @@
 @media (max-width: 900px) { .market-comparison { grid-template-columns: minmax(0, 1fr); } .market-panel { padding: var(--space-5); } }
 @media (max-width: 720px) {
   .market-page { gap: var(--space-4); }
+  .market-page header.tool-head.tool-head-flush { margin-bottom: calc(var(--space-2) - var(--space-4)); }
   .market-panel { padding: var(--space-4); border-radius: var(--radius-lg); }
   .market-stock, .market-quotes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .market-ledger thead { display: none; }

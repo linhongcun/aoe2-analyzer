@@ -128,7 +128,6 @@
 #duel .duel-result-card > h3 { margin: 0 0 var(--space-2); color: var(--color-text); font-size: 17px; font-weight: 800; line-height: 1.35; }
 #duel .duel-result-card > h4 { margin: var(--space-3) 0 var(--space-2); color: var(--color-text); font-size: 15px; font-weight: 800; }
 #duel .duel-result-note { margin: 0 0 var(--space-2); color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.5; }
-#duel .duel-compute-ms { margin: var(--space-2) 0 0; color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.45; }
 #duel .opening-block { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.65; }
 #duel .opening-block p { margin: 0; }
 #duel .opening-boundary { color: var(--color-text-2); }
@@ -340,17 +339,6 @@
 #duel .contact-order-note {
   margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--color-line); font-size: var(--fs-xs); color: var(--color-muted);
 }
-#duel .contact-disclosure { margin-top: var(--space-2); border-top: 1px solid var(--color-line); padding-top: var(--space-1); }
-#duel .contact-disclosure-sum {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px; padding: 6px 4px; cursor: pointer;
-  list-style: none; color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 600;
-}
-#duel .contact-disclosure-sum::-webkit-details-marker { display: none; }
-#duel .contact-disclosure-sum:hover { color: var(--color-text); }
-#duel .contact-disclosure-arrow { flex: none; transition: transform 0.16s ease; color: var(--color-muted); }
-#duel .contact-disclosure[open] .contact-disclosure-arrow { transform: rotate(180deg); }
-#duel .contact-disclosure-list { margin: var(--space-1) 0 0; padding-left: 1.25rem; font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.6; }
-#duel .contact-disclosure-list li:not(:first-child) { margin-top: 4px; }
 #duel .contact-trample { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--color-line); }
 #duel .contact-trample-detail { color: var(--color-text-2); font-size: var(--fs-xs); }
 #duel .contact-trample-sub {
@@ -490,7 +478,7 @@
 #duel .duel-hit-one.is-compact .duel-hit-row-head { gap: 4px; }
 #duel .duel-hit-one.is-compact .duel-hit-list { grid-template-columns: minmax(0, 1fr); }
 @media (prefers-reduced-motion: reduce) {
-  #duel .duel-outcome-head, #duel .duel-back-config, #duel .duel-hit-point, #duel .contact-disclosure-arrow { transition: none; }
+  #duel .duel-outcome-head, #duel .duel-back-config, #duel .duel-hit-point { transition: none; }
 }
 /* —— 胜负标题、机制注记与引擎状态徽标（自包含原 base.css） —— */
 /* —— 标题层次、训练造价与等采集时间读数（自包含原 base.css） —— */
@@ -511,8 +499,20 @@
 #duel .duel-engine-pill.is-fallback { background: var(--color-link-soft); border-color: var(--color-border); color: var(--color-link); }
 #duel .duel-sim2d-boot { min-height: 64px; display: flex; align-items: center; color: var(--color-text-2); font-size: var(--fs-sm); }
 #duel.pane .duel-note {
-  margin: var(--space-3) 0 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-lg);
-  background: var(--color-surface-2); color: var(--color-text-2); line-height: 1.65; scroll-margin-top: 76px;
+  margin: var(--space-3) 0 0; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text-2); line-height: var(--lh-body); scroll-margin-top: 76px;
+}
+#duel.pane .duel-note > summary { min-height: 48px; padding: var(--space-2) var(--space-4); color: var(--color-text); font-size: var(--fs-body); font-weight: 700; line-height: 1.4; }
+#duel.pane .duel-model-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); row-gap: var(--space-4); padding: var(--space-4); border-top: 1px solid var(--color-line); font-size: var(--fs-sm); }
+#duel.pane .duel-model-sec { min-width: 0; }
+#duel.pane .duel-model-sec h2 { margin: 0 0 var(--space-1); color: var(--color-accent); font-size: var(--fs-body); font-weight: 700; line-height: 1.4; }
+#duel.pane .duel-model-sec p { margin: var(--space-1) 0 0; line-height: var(--lh-body); overflow-wrap: anywhere; }
+#duel.pane .duel-model-sec p:first-of-type { margin-top: 0; }
+#duel.pane .duel-model-sec .duel-model-formula { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-text); }
+@media (max-width: 720px) {
+  #duel.pane .duel-note > summary { padding-inline: var(--space-3); }
+  #duel.pane .duel-model-grid { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-3); padding: var(--space-3); }
+  #duel.pane .duel-model-sec:not(:first-child) { padding-top: var(--space-3); border-top: 1px solid var(--color-line); }
 }
 
 /* —— 属性格、不可用状态与卡底科技/跳转 —— */

@@ -544,3 +544,45 @@ test('R4 回归：建筑态恢复解锁后不卸载输入框、刷新与生产�
     await expect(page.locator('#production-count-1')).toHaveValue('4');
   }
 });
+
+test('统一页头：无贴边间距、H2 层级、帮助开合与窄屏非吸底', async ({ page, openHash }) => {
+  const readMetrics = (selector: string) =>
+    page.evaluate((sel) => {
+      const head = document.querySelector<HTMLElement>('.formations-page header.tool-head')!;
+      const h1 = head.querySelector('h1')!, actions = head.querySelector<HTMLElement>('.tool-head-actions')!;
+      const first = document.querySelector<HTMLElement>(sel)!, h1Cs = getComputedStyle(h1);
+      const h2 = document.querySelector<HTMLElement>('.formations-page .formation-state-copy h2, .formations-page .fm-lineup-title');
+      const h2Cs = h2 ? getComputedStyle(h2) : null;
+      return {
+        h1Size: parseFloat(h1Cs.fontSize), h1Weight: h1Cs.fontWeight,
+        h2Size: h2Cs ? parseFloat(h2Cs.fontSize) : 0, h2Weight: h2Cs?.fontWeight ?? '',
+        gap: first.getBoundingClientRect().top - head.getBoundingClientRect().bottom,
+        actionsPos: getComputedStyle(actions).position, bodyPadBottom: parseFloat(getComputedStyle(document.body).paddingBottom),
+        kickerCount: head.querySelectorAll('.ds-kicker').length, overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      };
+    }, selector);
+
+  await openHash('/formations', { ready: '[data-testid="formations-empty"]', viewport: DESKTOP, theme: 'light' });
+  let m = await readMetrics('[data-testid="formations-empty"]');
+  expect([m.h1Size, m.h1Weight, m.h2Size, m.h2Weight, m.kickerCount]).toEqual([40, '800', 26, '700', 0]);
+  expect(Math.abs(m.gap - 20)).toBeLessThanOrEqual(0.6);
+
+  const helpBtn = page.getByTestId('fm-help-toggle');
+  await helpBtn.press('Enter');
+  await expect(helpBtn).toHaveAttribute('aria-expanded', 'true');
+  await expect(helpBtn).toBeFocused();
+  m = await readMetrics('[data-testid="fm-help-panel"]');
+  expect(Math.abs(m.gap - 20)).toBeLessThanOrEqual(0.6);
+  await helpBtn.press('Space');
+  await expect(helpBtn).toHaveAttribute('aria-expanded', 'false');
+
+  for (const width of [390, 360]) {
+    await openHash('/formations?civ=Britons&age=4', { ready: '.formations-page .fm-lineup-title', viewport: { width, height: 844 }, theme: width === 360 ? 'dark' : 'light' });
+    m = await readMetrics('[data-testid="fm-top-controls"]');
+    expect([m.h1Size, m.h2Size, m.overflow, m.kickerCount]).toEqual([30, 20, false, 0]);
+    expect(Math.abs(m.gap - 8)).toBeLessThanOrEqual(0.6);
+    expect(m.actionsPos).not.toBe('fixed');
+    expect(m.bodyPadBottom).toBeLessThan(100);
+    await expect(page.getByTestId('formation-copy-link')).toBeVisible();
+  }
+});

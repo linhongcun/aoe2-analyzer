@@ -22,13 +22,13 @@ import { OneFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
 import { StaticOneWayTable } from './DuelOneWayTable';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
-import { DuelComputeMsNote, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
+import { DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { OneTimeline } from './DuelTimeline';
 import { TradeRow } from './DuelTradeAndBudget';
 import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
 import { DuelMechNotes } from './IgnoreArmorNotes';
-import { DisengagedNotice, KiteContactBoundary, KiteSummaryCard } from './KiteSummaryCard';
+import { DisengagedNotice, KiteSummaryCard } from './KiteSummaryCard';
 
 const NARROW_KEY_CLASH_QUERY = '(max-width: 720px)';
 
@@ -218,7 +218,6 @@ export function OneVOne({
       {s && hasAnyKiteEnabled(sim!.kiteSummary) && (
         <section className="contact-summary kite-one-summary" data-t="duel-kite-summary" aria-label="拉扯与后撤摘要">
           <KiteSummaryCard kite={sim!.kiteSummary} status={s.status} headingLevel={3} />
-          <p className="note"><KiteContactBoundary /></p>
         </section>
       )}
       <DuelReplaySlot
@@ -245,7 +244,6 @@ export function OneVOne({
           <>
             {s && <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={outcome.fallbackNotice?.kind} />}
             <ShareImage title={`${A.u.zh} 对 ${B.u.zh}：${summary.headline}`} mode={shareMode} stats={shareStats} note={shareNote} />
-            <DuelComputeMsNote computeMs={s?.computeMs} />
           </>
         }
       />

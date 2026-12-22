@@ -381,7 +381,7 @@ export default function FormationsPage() {
   return (
     <section className="pane formations-page" data-testid="formations-page" ref={rootRef}>
       <ToolPageHeader
-        flush
+        mobileDock="inline"
         title="阵容推荐"
         dock={
           <div className="fm-tool-dock-actions ds-inline-wrap">

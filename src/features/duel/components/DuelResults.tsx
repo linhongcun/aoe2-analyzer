@@ -22,7 +22,7 @@ import { DuelAnalysisLinks } from './DuelAnalysisLinks';
 import { GroupFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
-import { DuelComputeMsNote, DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
+import { DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { GroupTimeline } from './DuelTimeline';
 import { BudgetSummary, TradeRow } from './DuelTradeAndBudget';
@@ -123,7 +123,7 @@ export function Group({
       />
       {sim ? (
         <Sim2dGroupSummary
-          summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening} friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} envView={envView}
+          summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening} friendlyFireOnAllies={friendlyFireOnAllies}
           a={{ fighter: A.F, count: na, trample: A.trample, rangedSplash: A.rangedSplash, passThrough: A.passThrough }}
           b={{ fighter: B.F, count: nb, trample: B.trample, rangedSplash: B.rangedSplash, passThrough: B.passThrough }}
         />
@@ -167,7 +167,6 @@ export function Group({
             <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={s ? undefined : outcome.fallbackNotice?.kind} />
             <ShareImage title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${summary.headline}`} mode={shareMode} stats={shareStats} note={shareNote} />
             <BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} budgetMode={budgetMode} vils={vils} mins={mins} />
-            <DuelComputeMsNote computeMs={s?.computeMs} />
           </>
         }
       />

@@ -1,9 +1,8 @@
 /* 数据看板外壳、标签页、表格、排行卡与响应式布局（颜色全部来自设计令牌）。 */
 .dash-page { color: var(--color-text); }
 .dash-page .num { font-family: var(--font-num); }
-.dash-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-5); margin: var(--space-4) 0 var(--space-5); }
-.dash-head h1 { margin: 0; font-family: var(--font-serif); font-size: 34px; line-height: var(--lh-tight); }
-.dash-head-desc { max-width: 720px; margin: var(--space-3) 0 0; color: var(--color-text-2); font-size: var(--fs-body); line-height: var(--lh-body); }
+.dash-head-main { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-5); }
+.dash-head-desc { max-width: 720px; }
 .dash-head-util { flex: 0 0 auto; flex-direction: column; align-items: flex-end; }
 .dash-copy-status { min-height: 18px; color: var(--color-good); font-size: var(--fs-xs); }
 .dash-copy-status:empty { display: none; }
@@ -189,8 +188,8 @@ ol.dash-mini-ranking li:first-child { border-top: 0; padding-top: 0; }
   .dash-subcard-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .dash-head, .dash-topic-head, .dash-view-controls, .dash-filter-row, .dash-error { display: grid; }
-  #dashboard .dash-head h1 { font-size: 26px; }
+  .dash-head-main, .dash-topic-head, .dash-view-controls, .dash-filter-row, .dash-error { display: grid; }
+  .dash-head-main { gap: var(--space-2); }
   #dashboard .dash-topic h2, #dashboard .ceil-topic-head h2, #dashboard .econ-section-head h2 { font-size: 19px; }
   #dashboard .dash-subcard h3, #dashboard .ceil-subhead h3, #dashboard .combat-subhead h3, #dashboard .econ-subhead h3 { font-size: 17px; }
   .dash-head-util { align-items: stretch; }
