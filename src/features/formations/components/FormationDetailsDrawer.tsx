@@ -6,7 +6,7 @@ import { BuildingIcon } from '../../../shared/ui/art';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import type { BatchFormationActionsDescription } from '../logic/formationActions';
 import { renderProtectedCopy } from '../logic/formationCopyText';
-import { fmtVal } from '../logic/formationQueryParams';
+import { fmtInt, fmtPopMilli, fmtVal } from '../logic/formationQueryParams';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
 import type { RememberEntityFn } from './FormationLineupCard';
 
@@ -114,6 +114,12 @@ export function FormationDetailsDrawer({
   const otherGoldSlots = goldTiers && !goldTiers.isCandidateView ? goldTiers.availableSlots.filter((s) => !s.active) : [];
   const breakdownRows = evaluation.rows ?? [];
   const techTreeHref = `/civ/${encodeURIComponent(civ)}#techtree`;
+  const steadyDetail = evaluation.age === 4 && batch.production.steady?.ok && batch.production.steady.status === 'ok' ? batch.production.steady : null;
+  const steadyArmyBudgetMilli = steadyDetail ? steadyDetail.heroPopMilli + steadyDetail.remainingPopMilli : 0;
+  const resLabels = { Food: '食', Wood: '木', Gold: '金', Stone: '石' } as const;
+  const breakdownTitle = evaluation.age === 4
+    ? `单价与配比 · ${evaluation.hasExplicitTotal ? '手动' : '自动'} ${fmtInt(evaluation.total)} 人口`
+    : '单价与配比';
 
   return (
     <>
@@ -144,6 +150,66 @@ export function FormationDetailsDrawer({
 
       <section id={bodyId} className="fm-details-body" hidden={!detailsOpen} data-testid="fm-details-body" aria-label="配兵依据与费用明细">
         <div className="fm-details-col ds-stack-lg ds-min-0">
+          {steadyDetail && (
+            <div className="fm-details-block" data-testid="fm-details-steady">
+              <h3>稳态补兵 · <span className="num nw">{fmtPopMilli(steadyArmyBudgetMilli)} 人口</span></h3>
+              {steadyDetail.actualRebuildMinutes !== null && (
+                <p className="fm-details-steady-lead">
+                  {steadyDetail.hasPausedRows ? '在产路补齐 ' : '整队补齐 '}
+                  <span className="num nw">{fmtVal(steadyDetail.actualRebuildMinutes)} 分</span>
+                  {steadyDetail.hasPausedRows ? '（不含暂停兵种）' : ''} · 不含农田补种
+                </p>
+              )}
+              <div className="fm-breakdown-list ds-stack-sm">
+                {steadyDetail.rows.map((sRow, idx) => {
+                  const perMin = steadyDetail.productionResult.lines[idx]?.perMinute ?? 0;
+                  return (
+                    <div key={sRow.unitId} className="fm-details-steady-row" data-testid={`fm-details-steady-row-${sRow.unitId}`}>
+                      <strong>{sRow.unitZh}</strong>
+                      <p className="fm-breakdown-formula ds-muted-xs">
+                        {sRow.theoreticalCount === null
+                          ? <>{sRow.buildingZh} 实际 <span className="num nw">{fmtInt(sRow.count)} 座</span></>
+                          : <>{sRow.buildingZh} 理论 <span className="num nw">{fmtVal(sRow.theoreticalCount)} 座</span> · 实际 <span className="num nw">{fmtInt(sRow.count)} 座</span></>}
+                        {' · '}
+                        {sRow.paused
+                          ? '暂停产出'
+                          : <>产速 <span className="num nw">{fmtVal(perMin)} / 分</span>{sRow.rebuildMinutes !== null ? <> · <span className="num nw">{fmtVal(sRow.rebuildMinutes)} 分补齐</span></> : null}</>}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="fm-summary-box fm-breakdown-summary ds-stack-sm" data-testid="fm-details-steady-resources">
+                <div className="fm-summary-row is-stacked">
+                  <span>每分钟消耗与分工</span>
+                  <span className="fm-details-res-list">
+                    {steadyDetail.productionResult.resources.map((res) => (
+                      <span key={res.key} className="num nw">{resLabels[res.key]} {fmtVal(res.spend)} / 分 · {fmtInt(res.rounded)} 农</span>
+                    ))}
+                  </span>
+                </div>
+                {steadyDetail.farmReseed.kind === 'ok' && (
+                  <div className="fm-summary-row is-stacked" data-testid="fm-details-steady-reseed">
+                    <span>补种另计</span>
+                    <span>
+                      需约 <span className="num nw">{fmtVal(steadyDetail.farmReseed.villagersExact)} 名伐木工</span>，取整为 <span className="num nw">{fmtInt(steadyDetail.farmReseed.villagers)} 名</span>。
+                      仅估补种木耗，不含播种耗时与住房建造。{steadyDetail.farmReseed.polishNote ? '未计入大庄园即时收获。' : ''}
+                    </span>
+                  </div>
+                )}
+                {steadyDetail.farmReseed.kind === 'unmodeled-khitans' && (
+                  <div className="fm-summary-row is-stacked" data-testid="fm-details-steady-reseed"><span>补种另计</span><span>牧场取代农田，暂不估算农田补种木耗。</span></div>
+                )}
+                {steadyDetail.farmReseed.kind === 'unmodeled-pending' && (
+                  <div className="fm-summary-row is-stacked" data-testid="fm-details-steady-reseed"><span>补种另计</span><span>持久农田实收待核，暂不估算补种木耗。</span></div>
+                )}
+                {steadyDetail.farmReseed.kind === 'unavailable' && (
+                  <div className="fm-summary-row is-stacked" data-testid="fm-details-steady-reseed"><span>补种另计</span><span>暂无法估算补种木耗。</span></div>
+                )}
+              </div>
+            </div>
+          )}
+
           {breakdownRows.length > 0 && (() => {
             const unspentNote =
               evaluation.unspentPopMilli === 0
@@ -161,7 +227,7 @@ export function FormationDetailsDrawer({
                     : null;
             return (
               <div className="fm-details-block" data-testid="fm-unit-price-breakdown">
-                <h3>单价与配比</h3>
+                <h3>{breakdownTitle}</h3>
                 <div className="fm-breakdown-list ds-stack-md">
                   {breakdownRows.map((row) => (
                     <div key={row.unitId} className="fm-breakdown-item ds-stack-sm" data-testid={`fm-breakdown-row-${row.unitId}`}>
@@ -309,7 +375,7 @@ export function FormationDetailsDrawer({
                       <span><CompactCost cost={readiness.continuation.remainingCost} /></span>
                     </div>
                   )}
-                  <div className="fm-summary-row"><span>满产每分钟消耗</span><span data-testid="formation-sustain-cost"><CompactCost cost={readiness.sustainPerMinute} /></span></div>
+                  <div className="fm-summary-row"><span>每路 1 座的每分钟消耗</span><span data-testid="formation-sustain-cost"><CompactCost cost={readiness.sustainPerMinute} /></span></div>
                 </div>
               </>
             )}

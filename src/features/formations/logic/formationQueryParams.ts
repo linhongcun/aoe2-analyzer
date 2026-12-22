@@ -1,5 +1,6 @@
 import type { CivFormationRoute, FormationBatchEvaluation } from '../../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP } from '../../../domain/formationBatchAlloc';
+import type { FormationImperialSteadyRow, FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
 import {
   formatQueueParam,
   type FormationBatchQuery,
@@ -7,11 +8,129 @@ import {
   type FormationQueueRowSpec,
   type FormationsSearchParams,
 } from '../../../domain/formationRoute';
-import { formatFormationSteadySites, type FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
+import { formatFormationSteadySites, type FormationSteadyQuery, type FormationSteadyQueryValues } from '../../../domain/formationSteadyRoute';
 import type { ProjectedFormationBundle } from './formationsLoader';
 
 export function fmtVal(value: number): string {
   return value.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
+}
+
+function normalizeZero(value: number): number {
+  return Object.is(value, -0) || value === 0 ? 0 : value;
+}
+
+/** 补齐时长转分秒：先按秒四舍五入再拆分，不足 60 秒仅写秒，整分不加 0 秒，空值返回空串。 */
+export function fmtDurationSec(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined || !Number.isFinite(minutes)) return '';
+  const totalSec = Math.max(0, Math.round(minutes * 60));
+  if (totalSec < 60) return `${totalSec} 秒`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return secs === 0 ? `${mins} 分` : `${mins} 分 ${secs} 秒`;
+}
+
+/** 整数千分位展示（去 -0），仅用于显示不参与回算。 */
+export function fmtInt(value: number): string {
+  return normalizeZero(Math.round(value)).toLocaleString('zh-CN', { maximumFractionDigits: 0 });
+}
+
+/** 产速与占比展示：至多 1 位小数，去 -0。 */
+export function fmtOneDec(value: number): string {
+  const rounded = normalizeZero(Math.round(value * 10) / 10);
+  return rounded.toLocaleString('zh-CN', { maximumFractionDigits: 1 });
+}
+
+/** 毫人口展示：整人口写整数，非整人口保留至多 1 位小数，去 -0。 */
+export function fmtPopMilli(milli: number): string {
+  const rounded = normalizeZero(Math.round(milli / 100) / 10);
+  return rounded.toLocaleString('zh-CN', { maximumFractionDigits: 1 });
+}
+
+/** 人口值展示：整人口写整数，非整人口保留至多 1 位小数，去 -0。 */
+export function fmtPopValue(value: number): string {
+  const rounded = normalizeZero(Math.round(value * 10) / 10);
+  return rounded.toLocaleString('zh-CN', { maximumFractionDigits: 1 });
+}
+
+/** 有符号百分点差值（至多 1 位小数，去 -0，负号用 U+2212）。 */
+export function fmtSignedPp(value: number): string {
+  const rounded = normalizeZero(Math.round(value * 10) / 10);
+  if (rounded === 0) return '0 pp';
+  const abs = Math.abs(rounded).toLocaleString('zh-CN', { maximumFractionDigits: 1 });
+  return rounded > 0 ? `+${abs} pp` : `−${abs} pp`;
+}
+
+export function formatSteadyPaceShort(paceMinutes: 4.5 | 3 | 2): string {
+  if (paceMinutes === 4.5) return '稳健 4 分 30 秒';
+  if (paceMinutes === 2) return '激战 2 分';
+  return '常规 3 分';
+}
+
+export function formatSteadyModeBadge(values: FormationSteadyQueryValues): string {
+  if (values.mode === 'split') return '按农军人口';
+  if (values.mode === 'bldg') return '按建筑座数';
+  if (values.paceMinutes === 4.5) return '稳健 · 4 分 30 秒目标';
+  if (values.paceMinutes === 2) return '激战 · 2 分目标';
+  return '常规 · 3 分目标';
+}
+
+export function isImperialBudgetSameAsSteady(total: number, steady: FormationImperialSteadySuccess): boolean {
+  return Math.round(total * 1000) === steady.heroPopMilli + steady.remainingPopMilli;
+}
+
+export interface PopulationDiffDescriptor {
+  readonly isSimple: boolean;
+  readonly showUsed: boolean;
+  readonly showQty: boolean;
+  readonly showUnspent: boolean;
+  readonly unspentReason: '已达上限' | '不足一整步' | null;
+}
+
+export function describePopulationDiff(input: {
+  readonly targetMilli: number;
+  readonly usedMilli: number;
+  readonly unspentMilli: number;
+  readonly totalQty: number;
+  readonly hasHero: boolean;
+  readonly allCapped: boolean;
+}): PopulationDiffDescriptor {
+  const qtyMilli = input.totalQty * 1000;
+  const showUnspent = input.unspentMilli > 0;
+  const showUsed = input.usedMilli !== input.targetMilli || showUnspent;
+  const showQty = qtyMilli !== input.usedMilli || input.hasHero;
+  const isSimple = !showUnspent && input.targetMilli === input.usedMilli && qtyMilli === input.usedMilli && !input.hasHero;
+  const unspentReason = showUnspent ? (input.allCapped ? '已达上限' : '不足一整步') : null;
+  return { isSimple, showUsed, showQty, showUnspent, unspentReason };
+}
+
+export function formatBuildingSummary(rows: readonly FormationImperialSteadyRow[]): string {
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    if (row.paused || row.count <= 0) continue;
+    totals.set(row.buildingZh, (totals.get(row.buildingZh) ?? 0) + row.count);
+  }
+  return [...totals.entries()].map(([name, count]) => `${fmtInt(count)} 座${name}`).join('、');
+}
+
+export function formatSteadyReseedNotice(steady: FormationImperialSteadySuccess): { primary: string; detail: string | null } | null {
+  const reseed = steady.farmReseed;
+  if (reseed.kind === 'zero-food') return null;
+  const primary = '与持续生产一致，不含农田补种。';
+  if (reseed.kind === 'unmodeled-khitans') return { primary, detail: '牧场取代农田，暂不估算农田补种木耗。' };
+  if (reseed.kind === 'unmodeled-pending') return { primary, detail: '持久农田实收待核，暂不估算补种木耗。' };
+  if (reseed.kind === 'unavailable') return { primary, detail: '暂无法估算补种木耗。' };
+  const extraPopMilli = Math.max(0, reseed.referenceVillagerPopMilli - steady.villagerPopMilli);
+  const armyBudgetMilli = steady.heroPopMilli + steady.remainingPopMilli;
+  if (extraPopMilli > armyBudgetMilli) {
+    return {
+      primary,
+      detail: `补种另需约 ${fmtInt(reseed.villagers)} 名伐木工，当前余军不足以预留。`,
+    };
+  }
+  return {
+    primary,
+    detail: `补种另需约 ${fmtInt(reseed.villagers)} 名伐木工，预留后余军少 ${fmtPopMilli(extraPopMilli)} 人口。${reseed.polishNote ? '未计入大庄园即时收获。' : ''}`,
+  };
 }
 
 export interface BatchSearchInput {

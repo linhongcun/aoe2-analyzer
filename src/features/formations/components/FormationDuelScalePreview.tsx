@@ -3,9 +3,7 @@ import type { FormationBatchProjection, FormationCatalog } from '../../../domain
 import type { BatchDuelScaleAction } from '../../../domain/civFormations';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import { fmtVal } from '../logic/formationQueryParams';
-
-const signedPp = (v: number) => `${v > 0 ? '+' : ''}${fmtVal(v)} pp`;
+import { fmtOneDec, fmtSignedPp } from '../logic/formationQueryParams';
 
 export function FormationDuelScalePreview({
   batch,
@@ -78,7 +76,7 @@ export function FormationDuelScalePreview({
                   {unit && <UnitIcon u={unit} />}
                   <span className="fm-duel-scale-name">{unit?.zh ?? row.unitZh ?? `单位 ${row.unitId}`}</span>
                   <span className="num nw">{row.origQty} <Icon name="arrow-right" className="ic fm-inline-arrow" /> {row.scaledQty} 名</span>
-                  <span className="num nw">{fmtVal(row.origSharePct)}% <Icon name="arrow-right" className="ic fm-inline-arrow" /> {fmtVal(row.scaledSharePct)}%（{signedPp(row.deltaPp)}）</span>
+                  <span className="num nw">{fmtOneDec(row.origSharePct)}% <Icon name="arrow-right" className="ic fm-inline-arrow" /> {fmtOneDec(row.scaledSharePct)}%（{fmtSignedPp(row.deltaPp)}）</span>
                   {row.lockedByTrainLimit && <span className="fm-duel-scale-hero">唯一英雄锁定</span>}
                 </li>
               );

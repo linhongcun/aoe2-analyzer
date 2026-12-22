@@ -264,7 +264,8 @@ test('异常链接禁用快捷档并回焦、逐行核账汇总、360 顺序与 
   });
   await expect(page.getByTestId('fm-cost-tech-924')).toHaveAttribute('aria-describedby', 'fm-pop-tech-hint-924');
   await expect(page.locator('#fm-pop-tech-hint-924')).toBeVisible();
-  await expect(page.getByTestId('fm-population-summary')).toContainText('未用 0 人口');
+  await expect(page.getByTestId('fm-population-summary')).toContainText('实编');
+  await expect(page.getByTestId('fm-population-summary')).not.toContainText('未用 0 人口');
   await page.getByTestId('fm-details-toggle').click();
   await expect(page.getByTestId('fm-batch-subbox-441')).toContainText('63 批');
   await expect(page.getByTestId('fm-batch-subbox-441')).toContainText('5,040 食');
@@ -293,7 +294,8 @@ test('异常链接禁用快捷档并回焦、逐行核账汇总、360 顺序与 
   await expectNoHorizontalOverflow(page, 'Georgians 360 order');
 
   await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier&n=70', { ready: '[data-testid="fm-population-summary"]', viewport: DESKTOP, theme: 'light' });
-  await expect(page.getByTestId('fm-population-summary')).toContainText('未用 0 人口');
+  await expect(page.getByTestId('fm-population-summary')).toContainText('实编');
+  await expect(page.getByTestId('fm-population-summary')).not.toContainText('未用 0 人口');
   await page.getByTestId('fm-details-toggle').click();
   await expect(page.getByTestId('fm-batch-subbox-359')).toContainText('35 批');
   await expect(page.getByTestId('fm-batch-subbox-359')).toContainText('1,225 食');
@@ -342,7 +344,8 @@ test('帝王 200 人口稳态三态切换、孟加拉大乘、主动回填往返
 
   await page.getByTestId('fm-steady-mode-pace').click();
   await page.getByTestId('fm-steady-pace-3').click();
-  await page.getByTestId('fm-steady-production-link').click();
+  await expect(page.getByTestId('fm-action-production')).toHaveCount(1);
+  await page.getByTestId('fm-action-production').click();
   await expect(page).toHaveURL(/#\/production\?.*fm=/);
   await expect(page.getByTestId('production-origin-banner')).toBeVisible();
   await expect(page.getByTestId('production-apply-backfill')).toBeVisible();
@@ -358,15 +361,16 @@ test('帝王 200 人口稳态三态切换、孟加拉大乘、主动回填往返
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('78.3 人口');
   await page.getByTestId('fm-steady-maha').uncheck();
   await expect(page).toHaveURL(/maha=0/);
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('87 人口');
-  await page.getByTestId('fm-steady-production-link').click();
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('87 名村民');
+  await expect(page.getByTestId('fm-steady-villagers')).not.toContainText('占 ');
+  await page.getByTestId('fm-action-production').click();
   await expect(page.getByTestId('production-return-original')).toBeVisible();
   await page.getByTestId('production-return-original').click();
   await expect(page).toHaveURL(/#\/formations\?.*maha=0/);
 
   // 3. 逐键供给错误留存：孟加拉从真实入口带入，附加 maha=bad&ftech=bad，改捕鱼船并刷新仍双错误阻断
-  await openHash('/formations?civ=Bengalis&age=4&route=bengalis-halberdier-trash-zero-gold', { ready: '[data-testid="fm-steady-production-link"]', viewport: DESKTOP, theme: 'light' });
-  await page.getByTestId('fm-steady-production-link').click();
+  await openHash('/formations?civ=Bengalis&age=4&route=bengalis-halberdier-trash-zero-gold', { ready: '[data-testid="fm-action-production"]', viewport: DESKTOP, theme: 'light' });
+  await page.getByTestId('fm-action-production').click();
   await expect(page).toHaveURL(/#\/production\?.*fm=/);
   const benBaseUrl = new URL(page.url());
   const benParams = new URLSearchParams(benBaseUrl.hash.split('?')[1] ?? '');
@@ -387,8 +391,8 @@ test('帝王 200 人口稳态三态切换、孟加拉大乘、主动回填往返
   await expect(page.getByTestId('production-apply-backfill')).toBeDisabled();
 
   // 4. rows=...,broken 经过加座与刷新持续阻断，显式忽略后放行
-  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', { ready: '[data-testid="fm-steady-production-link"]', viewport: DESKTOP, theme: 'light' });
-  await page.getByTestId('fm-steady-production-link').click();
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', { ready: '[data-testid="fm-action-production"]', viewport: DESKTOP, theme: 'light' });
+  await page.getByTestId('fm-action-production').click();
   await expect(page).toHaveURL(/#\/production\?.*fm=/);
   const frBaseUrl = new URL(page.url());
   const frParams = new URLSearchParams(frBaseUrl.hash.split('?')[1] ?? '');
@@ -469,7 +473,7 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   });
   await expect(page.getByTestId('fm-steady-rate-569')).toContainText('产速');
   const expectDownstreamDisabled = async (disabled: boolean) => {
-    for (const tid of ['fm-steady-production-link', 'fm-action-duel', 'fm-action-production', 'fm-action-train-total', 'formation-copy-link']) {
+    for (const tid of ['fm-action-duel', 'fm-action-production', 'fm-action-train-total', 'formation-copy-link']) {
       if (disabled) await expect(page.getByTestId(tid)).toBeDisabled();
       else await expect(page.getByTestId(tid)).toBeEnabled();
     }
@@ -493,13 +497,13 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await expectDownstreamDisabled(false);
   await expect.poll(() => hashParams(page).get('queue')).toBe('569:101:6,6:87:0');
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('110 名');
-  await page.getByTestId('fm-steady-production-link').click();
+  await page.getByTestId('fm-action-production').click();
   await expect(page).toHaveURL(/#\/production\?.*rows=569%3A101%3A6%2C6%3A87%3A0|rows=569:101:6,6:87:0/);
   await page.getByTestId('production-return-original').click();
   await expect(page.getByTestId('fm-steady-mode-split')).toBeVisible();
 
   await page.getByTestId('fm-steady-mode-split').click();
-  await expect(page.getByTestId('fm-steady-split-compare')).toContainText('目标');
+  await expect(page.getByTestId('fm-steady-split-compare')).toContainText('已选目标');
   await page.getByTestId('fm-steady-split-input').fill('19');
   await expect(page.getByTestId('fm-steady-split-error')).toBeVisible();
   await expectDownstreamDisabled(true);
@@ -513,7 +517,7 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
     ready: '[data-testid="fm-steady-villagers"]', viewport: DESKTOP, theme: 'light',
   });
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('104 名');
-  await page.getByTestId('fm-steady-production-link').click();
+  await page.getByTestId('fm-action-production').click();
   await expect(page).toHaveURL(/#\/production\?.*fm=/);
   await page.locator('#production-count-0').fill('5');
   await page.locator('#production-count-0').press('Enter');
@@ -543,7 +547,7 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await page.getByTestId('fm-steady-tech-315').click();
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('213 名');
   await expect(page.getByTestId('fm-steady-unreachable')).toBeVisible();
-  await page.getByTestId('fm-steady-production-link').click();
+  await page.getByTestId('fm-action-production').click();
   await expect(page.locator('#production-count-0')).toHaveValue('10');
   await expect(page.locator('#production-count-1')).toHaveValue('4');
   await page.getByTestId('production-return-original').click();
@@ -555,9 +559,9 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
 
   // R2 P2-1 + P2-2: 解锁恢复后清除过期未确认提示；390 窄屏回填首次聚焦滚入视口
   await openHash('/formations?civ=Spanish&age=4&route=handcannon-halberdier&unlock=47&sm=bldg&queue=5:87:7,359:12:5', {
-    ready: '[data-testid="fm-steady-production-link"]', viewport: { width: 390, height: 844 }, theme: 'light',
+    ready: '[data-testid="fm-action-production"]', viewport: { width: 390, height: 844 }, theme: 'light',
   });
-  await page.getByTestId('fm-steady-production-link').click();
+  await page.getByTestId('fm-action-production').click();
   await page.getByRole('checkbox', { name: /化学/ }).uncheck();
   await page.getByTestId('production-apply-backfill').click();
   await page.getByTestId('fm-assume-unlock-47').click();
@@ -576,7 +580,7 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await expect(rapidInput).toHaveValue('10'); await expect(rapidInput).toBeFocused();
   await expect.poll(() => hashParams(page).get('queue')).toBe('569:101:10,6:87:4');
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('213 名');
-  await page.getByTestId('fm-steady-production-link').click();
+  await page.getByTestId('fm-action-production').click();
   await expect(page.locator('#production-count-0')).toHaveValue('10'); await expect(page.locator('#production-count-1')).toHaveValue('4');
   // R3 P2-1: 同文明跨路线后退不串草稿
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&sm=split&sv=120', { ready: '[data-testid="fm-steady-split-input"]', viewport: DESKTOP, theme: 'light' });
@@ -587,7 +591,7 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await page.goBack();
   await expect(page.getByTestId('fm-steady-split-input')).toHaveValue('120');
   await expect(page.getByTestId('fm-steady-split-error')).toHaveCount(0);
-  await expect(page.getByTestId('fm-steady-production-link')).toBeEnabled();
+  await expect(page.getByTestId('fm-action-production')).toBeEnabled();
 
   // 普通持续生产入口无来源条
   await openHash('/production', { ready: '[data-testid="production-page"]', viewport: DESKTOP, theme: 'light' });

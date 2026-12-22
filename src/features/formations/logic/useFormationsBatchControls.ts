@@ -4,7 +4,7 @@ import { FORMATION_AGE_DEFAULT_POP, FORMATION_BATCH_MAX_TOTAL } from '../../../d
 import { parseQueueParam } from '../../../domain/formationBatchRoute';
 import { buildFormationsSearch, buildProductionTargetHref, formatQueueParam, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
 import { defaultFormationSteadyValues, type FormationSteadyMode, type FormationSteadyQuery, type FormationSteadyQueryValues, type FormationSteadySiteSpec, type FormationSteadyTechOverride } from '../../../domain/formationSteadyRoute';
-import { batchToSearchParams, queueToSearchParams, steadyToSearchParams } from './formationQueryParams';
+import { batchToSearchParams, fmtPopMilli, queueToSearchParams, steadyToSearchParams } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
 import type { NavigateReturnOptions } from './useFormationsReturn';
 import { useScopedAnnouncement } from './useScopedAnnouncement';
@@ -289,7 +289,7 @@ export function useFormationsBatchControls({
     const nextParams: FormationsSearchParams = { ...buildUpstreamParams(), ...(keepExplicitN ? { n: nextTotal } : {}) };
     setResetFocusRequest((prev) => ({ token: (prev?.token ?? 0) + 1, scope: `${evaluation?.civ ?? ''}|${nextAge}`, total: nextTotal }));
     const nextSearch = buildFormationsSearch(nextParams);
-    announceBatchText(nextSearch, imperialAuto ? '已重设为帝王自动稳态（常规拉锯 3.0 分）。' : `已重设为 ${nextTotal} 人口。`);
+    announceBatchText(nextSearch, imperialAuto ? '已重设为常规 3 分。' : nextAge === 4 ? '已切换为手动 70 人口核费。' : `已重设为 ${nextTotal} 人口。`);
     onAnnounce();
     navigateRouteParams(nextParams);
     if (imperialAuto) requestAnimationFrame(() => document.getElementById('fm-steady-pace-3')?.focus({ preventScroll: true }));
@@ -372,16 +372,17 @@ export function useFormationsBatchControls({
     setPendingSteadyQueueState(null);
     clearSteadyDrafts();
     setLiftNoticeState(null);
-    announceBatchText(nextSearch, '已恢复默认帝王假设（常规 3.0 分）。');
+    announceBatchText(nextSearch, '已恢复默认帝王假设（常规 3 分）。');
     onAnnounce();
     navigateRouteParams(nextParams, true, stripReceiptState);
     requestAnimationFrame(() => document.getElementById('fm-steady-pace-3')?.focus({ preventScroll: true }));
   }, [announceBatchText, buildUpstreamParams, clearSteadyDrafts, evaluation, navigateRouteParams, onAnnounce]);
 
-  const handleApplySteadyArmy = useCallback(() => {
+  const handleApplySteadyArmy = useCallback((focusTarget: 'auto' | 'mode' = 'auto') => {
     if (!evaluation) return;
     const cur = currentSteadyValues();
     const prod = displayedBundle?.batch.production;
+    const steady = prod?.steady;
     const nextParams: FormationsSearchParams = {
       ...buildUpstreamParams(),
       ...batchToSearchParams({
@@ -393,9 +394,30 @@ export function useFormationsBatchControls({
       }),
       ...steadyNavigationParams(cur, cur.mode === 'bldg' ? prod?.activeQueue : undefined),
     };
+    const nextSearch = buildFormationsSearch(nextParams);
     setTotalDraftState(null);
+    if (steady?.ok && steady.status === 'ok') {
+      announceBatchText(nextSearch, `已恢复自动，按稳态余军 ${fmtPopMilli(steady.heroPopMilli + steady.remainingPopMilli)} 人口编队与核费。`);
+      onAnnounce();
+    } else {
+      clearBatchAnnouncement();
+      onClearAnnouncement();
+    }
     navigateRouteParams(nextParams);
-  }, [buildUpstreamParams, currentSteadyValues, displayedBundle, evaluation, navigateRouteParams, steadyNavigationParams]);
+    requestAnimationFrame(() => {
+      const targetEl =
+        focusTarget === 'mode'
+          ? document.querySelector<HTMLElement>(`[data-testid="fm-steady-mode-${cur.mode}"]`)
+          : document.getElementById('fm-pop-auto');
+      if (!targetEl) return;
+      targetEl.focus({ preventScroll: true });
+      const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+      const rect = targetEl.getBoundingClientRect();
+      if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
+        window.scrollBy(0, rect.top - (topbarBottom + 16));
+      }
+    });
+  }, [announceBatchText, buildUpstreamParams, clearBatchAnnouncement, currentSteadyValues, displayedBundle, evaluation, navigateRouteParams, onAnnounce, onClearAnnouncement, steadyNavigationParams]);
 
   const consumeResetFocus = useCallback(() => setResetFocusRequest(null), []);
 

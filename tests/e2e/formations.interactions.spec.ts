@@ -60,7 +60,7 @@ test('唯一折叠明细关闭 0px、重载收起，科技树/训练建筑/前�
 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(body).toContainText('满产每分钟消耗');
+  await expect(body).toContainText('每路 1 座的每分钟消耗');
   await page.reload();
   await expect(page.locator(`#formation-${ARMENIAN_ROUTE}`)).toBeVisible({ timeout: 15_000 });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -174,16 +174,16 @@ test('越界校验、坏链/损坏队列隔离、生产弹层与单侧 PK/总价
 
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&n=0', { ready: '[data-testid="fm-invalid-batch-banner"]' });
   await expect(copyBtn).toBeDisabled();
-  for (const preset of [30, 70, 100]) await expect(page.getByTestId(`fm-pop-preset-${preset}`)).toBeDisabled();
+  for (const preset of ['auto', 30, 70, 100]) await expect(page.getByTestId(`fm-pop-${preset === 'auto' ? 'auto' : `preset-${preset}`}`)).toBeDisabled();
   await page.getByTestId('fm-reset-batch-link').click();
   await expect(page.getByTestId('fm-invalid-batch-banner')).toHaveCount(0);
   await expect(totalInput).toBeFocused();
-  for (const preset of [30, 70, 100]) await expect(page.getByTestId(`fm-pop-preset-${preset}`)).toBeEnabled();
+  for (const preset of ['auto', 30, 70, 100]) await expect(page.getByTestId(`fm-pop-${preset === 'auto' ? 'auto' : `preset-${preset}`}`)).toBeEnabled();
 
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&queue=531:82:0,546:101:0', { ready: '[data-testid="fm-queue-error"]' });
   await expect(page.getByTestId('fm-queue-error')).toBeVisible();
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&sm=bldg', { ready: '[data-testid="fm-invalid-batch-banner"]' });
-  await expect(page.getByTestId('fm-reset-batch-link')).toContainText('重设为常规 3.0 分');
+  await expect(page.getByTestId('fm-reset-batch-link')).toContainText('重设为常规 3 分');
 
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&n=121', { ready: '#fm-duel' });
   await expect(page.getByTestId('fm-fast-fallback-note')).toHaveText('手动本批实占 121 人口 / 实编 121 名，超 120 实体将用快速解析。');
