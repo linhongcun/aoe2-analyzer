@@ -53,11 +53,34 @@ export interface RepairCostFacts {
   georgians: RepairMul | null;
 }
 
+export interface RepairDiscountDisplay {
+  delta: string;
+  factor: string;
+  costPct: string;
+}
+
 const finite = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
 export function formatRepairFactor(value: number): string {
   const rounded = Math.round(value * 1e6) / 1e6;
   return Object.is(rounded, -0) ? '0' : String(rounded);
+}
+
+/** 剥离版本末尾括号日期（如 " (2026-10-28)"），空结果返回 null。 */
+export function formatRepairPatch(patch: string | null | undefined): string | null {
+  if (typeof patch !== 'string') return null;
+  const cleaned = patch.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  return cleaned || null;
+}
+
+/** 由同一有效折扣乘数派生差额、乘数与误读排除百分比；异常值 fail-closed 返回 null。 */
+export function formatRepairDiscount(value: number): RepairDiscountDisplay | null {
+  if (!Number.isFinite(value) || value <= 0 || value >= 1) return null;
+  return {
+    delta: `−${formatRepairFactor((1 - value) * 100)}%`,
+    factor: `×${formatRepairFactor(value)}`,
+    costPct: `${formatRepairFactor(value * 100)}%`,
+  };
 }
 
 function effectsOf(value: unknown): RepairEffect[] {
@@ -85,18 +108,19 @@ function sameMul(effect: RepairEffect, mul: RepairMul): boolean {
 }
 
 function text(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value : null;
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
 function patchOf(file: DatFile, eco: RepairEco): string | null {
-  const ecoPatch = text(eco.meta?.patch);
-  const effectPatch = text(file.meta?.sources?.find((source) => source.id === 'DAT')?.patch);
-  if (ecoPatch && effectPatch && ecoPatch !== effectPatch) return null;
-  return ecoPatch ?? effectPatch;
+  const ecoPatch = text(eco?.meta?.patch);
+  const sources = Array.isArray(file?.meta?.sources) ? file.meta.sources : [];
+  const effectPatch = text(sources.find((source) => source?.id === 'DAT')?.patch);
+  if (!ecoPatch || !effectPatch || ecoPatch !== effectPatch) return null;
+  return ecoPatch;
 }
 
 function rowsOf(eco: RepairEco): RepairRow[] | null {
-  const rows = eco.civEco?.[GEORGIANS_EN];
+  const rows = eco?.civEco?.[GEORGIANS_EN];
   if (!Array.isArray(rows)) return null;
   if (!rows.every((row) => row !== null && typeof row === 'object')) return null;
   return rows as RepairRow[];
@@ -114,7 +138,8 @@ function georgianMul(file: DatFile, eco: RepairEco): RepairMul | null {
   if (hits.length !== 1 || !effect || effect.kind !== 'res' || effect.op !== 'mul') return null;
   const value = finite(effect.v);
   if (value == null) return null;
-  const fromFile = file.civs[GEORGIANS_EN]?.team.eco.filter((row) => row.res === BUILDING_REPAIR_RES) ?? [];
+  const rawTeamEco = file?.civs?.[GEORGIANS_EN]?.team?.eco;
+  const fromFile = Array.isArray(rawTeamEco) ? rawTeamEco.filter((row) => row?.res === BUILDING_REPAIR_RES) : [];
   const match = fromFile[0];
   if (fromFile.length !== 1 || !match || match.op !== 'mul' || match.v !== value) return null;
   return { res: BUILDING_REPAIR_RES, op: 'mul', v: value, text: `×${formatRepairFactor(value)}` };

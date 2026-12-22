@@ -5,7 +5,7 @@
  */
 import civs from '../../data/game/civs.json' with { type: 'json' };
 import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectResponsiveClean, nextFrames, openRoute, pickCiv, test, withIsolatedPage, type Page } from './helpers/journey';
-import { CATALOG_CASES, completeCatalogRoundTrip, enterCatalog, expectCatalogDestination, expectCatalogEntryRestored, expectFirstEvidenceAfterTab, expectFormationsAfterShiftTab, checkPendingCatalogReturn, checkInvalidCatalogEntry, readActiveFocus, readCatalogEntryGeometry, checkCatalogWidthChange, scrollCatalog } from './helpers/civCatalogReturn';
+import { CATALOG_CASES, completeCatalogRoundTrip, enterCatalog, expectCatalogDestination, expectCatalogEntryRestored, expectFirstEvidenceAfterTab, expectFormationsAfterShiftTab, checkPendingCatalogReturn, checkInvalidCatalogEntry, readActiveFocus, readCatalogEntryGeometry, checkCatalogWidthChange, scrollCatalog } from './helpers/civCatalogReturn'; import { checkRepairCostJourney } from './helpers/buildingRepairCost';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -369,10 +369,10 @@ test('civ bonus boundary civs: notes bar, warnings, Jurchens atomic state, Georg
     await expect(page.locator('.brow .civ-bonus-warning').first()).toHaveText('游戏说明与游戏数据不一致');
   }
 
-  // 格鲁吉亚团队横幅保留修复费用链接：无框左对齐主色文字链接、≥44px
+  // 格鲁吉亚团队横幅保留修复费用链接：带参直达、无框左对齐主色文字链接、≥44px
   await openRoute(page, '/civ/Georgians', '[data-testid="civ-team"] .community-tool-entry', { viewport: { width: 1280, height: 900 } });
   const repairLink = page.locator('[data-testid="civ-team"] .community-tool-entry');
-  await expect(repairLink).toHaveAttribute('href', '#/building/109#repair-cost');
+  await expect(repairLink).toHaveAttribute('href', '#/building/109?civ=Georgians#repair-cost');
   const repairStyle = await repairLink.evaluate((el) => {
     const cs = getComputedStyle(el);
     const box = el.getBoundingClientRect();
@@ -597,3 +597,4 @@ test('civ bonuses chapter, dialog, single detail and filtered catalog keep disti
   await expect(page.getByTestId('civ-bonuses-catalog-link')).not.toBeFocused();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
+test('repair-cost compact note: entries, occlusion, 4 states, keyboard & zero leaks', ({ page }) => checkRepairCostJourney(page));

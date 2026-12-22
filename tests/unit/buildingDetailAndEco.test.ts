@@ -40,14 +40,25 @@ import { FoodAmount } from '../../src/features/buildings/components/FoodAmount';
 import { RepairCosts } from '../../src/features/buildings/components/RepairCosts';
 import { evaluateFarmFood, fishTrapFoodAmount } from '../../src/features/buildings/foodAmount';
 import { buildingQueryMatches, filterBuildings, type BuildingFilter } from '../../src/features/buildings/logic/filter';
-import { BUILDING_REPAIR_RES, GEORGIANS_EN, REPAIR_ANCHOR, REPAIR_COST_HREF, repairCostFacts, TOWN_CENTER_ID, UNIT_REPAIR_RES, type RepairEco } from '../../src/features/buildings/repairCost';
+import {
+  BUILDING_REPAIR_RES,
+  GEORGIANS_EN,
+  REPAIR_ANCHOR,
+  REPAIR_COST_HREF,
+  TOWN_CENTER_ID,
+  UGC_REPAIR_HREF,
+  UNIT_REPAIR_RES,
+  formatRepairDiscount,
+  formatRepairPatch,
+  repairCostFacts,
+  type RepairEco,
+} from '../../src/features/buildings/repairCost';
 import { BonusRows } from '../../src/features/civs/components/BonusRows';
 import { CORE_CATALOG } from './helpers/coreContext';
 
 const families = buildFamilies(CORE.units, CORE.unitById);
 const produced = (id: number) => productionEntries(CORE.buildingById[id]!.units.map((uid) => CORE.unitById[uid]!).filter(Boolean), families);
 const bFilter = (overrides: Partial<BuildingFilter> = {}): BuildingFilter => ({ q: '', age: '', type: '', dlc: '', ...overrides });
-const visible = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
 describe('建筑详情视图、目录筛选、治疗资格与基础护甲表', () => {
   it('文明选中、工作区参数、建筑身份、施工/治疗入口、生产合并与 38×56 全矩阵零泄露', () => {
@@ -175,23 +186,108 @@ describe('农田/养鱼场食物量模型与修复费用边界', () => {
     expect(renderToStaticMarkup(createElement(StaticRouter, { location: '/building/199' }, createElement(FoodAmount, { buildingId: 199 })))).toContain('700');
   });
 
-  it('修复费用资源 270/271、格鲁吉亚 ×0.75 校验与待确认边界', () => {
+  it('修复费用资源 270/271 交叉校验、四态文案、零内部字段与 fail-closed 单句降级', () => {
+    const FORBIDDEN_RE = /270|271|Unit Repair Cost|Building Repair Cost|UGC|eco\.json|civEco\.Georgians|\bteam\b|effects\.json|待确认|重新核对|唯一/i;
+    const plain = (html: string) => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    const stripTagsKeepAria = (html: string) => {
+      const textOnly = html.replace(/<[^>]*>/g, ' ');
+      const aria = [...html.matchAll(/(?:aria-label|title)="([^"]*)"/g)].map((m) => m[1] ?? '').join(' ');
+      return `${textOnly} ${aria}`.replace(/\s+/g, ' ').trim();
+    };
+    const renderRepair = (props: Parameters<typeof RepairCosts>[0] = {}, loc = `/building/${TOWN_CENTER_ID}`) =>
+      renderToStaticMarkup(createElement(StaticRouter, { location: loc }, createElement(RepairCosts, props)));
+
+    // 真实数据校验与系数派生
     const facts = repairCostFacts();
     expect([facts.otherRepairEffects, facts.georgians]).toEqual([false, { res: BUILDING_REPAIR_RES, op: 'mul', v: 0.75, text: '×0.75' }]);
+    expect(formatRepairPatch(facts.patch)).toBe('DE Update 188329');
+    expect(formatRepairPatch('DE Update 188329 (2026-10-28)')).toBe('DE Update 188329');
+    expect(formatRepairPatch('   ')).toBeNull();
+    expect(formatRepairDiscount(0.75)).toEqual({ delta: '−25%', factor: '×0.75', costPct: '75%' });
+    for (const bad of [0, 1, -0.25, 1.25, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(formatRepairDiscount(bad)).toBeNull();
+    }
+
+    // 篡改乘数 / 缺行 / 缺版本依据 / 版本不一致 / 额外效果与非空乘数共存 → 全部 fail-closed 单句降级
     const shifted = structuredClone(eco as unknown as RepairEco);
-    const team = (shifted.civEco?.[GEORGIANS_EN] as { source?: string; effects?: { res?: number; v?: number }[] }[]).find((r) => r.source === 'team')!;
-    team.effects![0]!.v = 0.5;
-    expect(repairCostFacts(DAT, shifted).georgians).toBeNull();
+    const shiftedTeam = (shifted.civEco?.[GEORGIANS_EN] as { source?: string; effects?: { res?: number; v?: number }[] }[]).find((r) => r.source === 'team')!;
+    shiftedTeam.effects![0]!.v = 0.5;
+    const shiftedFacts = repairCostFacts(DAT, shifted);
+    expect(shiftedFacts.georgians).toBeNull();
+
+    const missingRow = structuredClone(eco as unknown as RepairEco);
+    missingRow.civEco![GEORGIANS_EN] = (missingRow.civEco?.[GEORGIANS_EN] as { source?: string }[]).filter((r) => r.source !== 'team');
+    const missingRowFacts = repairCostFacts(DAT, missingRow);
+    expect(missingRowFacts.georgians).toBeNull();
+
+    const missingEcoPatch = structuredClone(eco as unknown as RepairEco);
+    delete missingEcoPatch.meta!.patch;
+    expect(repairCostFacts(DAT, missingEcoPatch).patch).toBeNull();
+
+    const mismatchPatch = structuredClone(eco as unknown as RepairEco);
+    mismatchPatch.meta!.patch = 'DE Update 999999 (2099-01-01)';
+    const mismatchPatchFacts = repairCostFacts(DAT, mismatchPatch);
+    expect(mismatchPatchFacts.patch).toBeNull();
+
     const extra = structuredClone(DAT);
     extra.civs.Britons?.team.eco.push({ res: UNIT_REPAIR_RES, op: 'mul', v: 0.4, name: '资源270' });
-    expect(repairCostFacts(extra, eco as unknown as RepairEco).otherRepairEffects).toBe(true);
+    const extraFacts = repairCostFacts(extra, eco as unknown as RepairEco);
+    expect(extraFacts.otherRepairEffects).toBe(true);
+    expect(extraFacts.georgians).toEqual({ res: BUILDING_REPAIR_RES, op: 'mul', v: 0.75, text: '×0.75' });
 
+    for (const badFacts of [
+      shiftedFacts,
+      missingRowFacts,
+      repairCostFacts(DAT, missingEcoPatch),
+      mismatchPatchFacts,
+      extraFacts,
+      { patch: 'DE Update 188329', otherRepairEffects: false, georgians: { res: BUILDING_REPAIR_RES, op: 'mul' as const, v: 1.5, text: '×1.5' } },
+    ]) {
+      const errHtml = renderRepair({ facts: badFacts, civ: GEORGIANS_EN });
+      expect(errHtml).toContain('id="repair-cost"');
+      expect(plain(errHtml)).toBe('修复费用与耗时暂未核实，不能按造价和工期推算，加成数据异常，已隐藏折扣。');
+      expect(errHtml).not.toMatch(/%|\u00d7|<details|<button|<a\s|repair-cost-tag|重新核对/);
+      expect(stripTagsKeepAria(errHtml)).not.toMatch(FORBIDDEN_RE);
+    }
+
+    // 中性入口、格鲁吉亚带参入口与非格鲁吉亚不展示专属入口
     expect(REPAIR_COST_HREF).toBe(`/building/${TOWN_CENTER_ID}#${REPAIR_ANCHOR}`);
-    const rHtml = renderToStaticMarkup(createElement(StaticRouter, { location: `/building/${TOWN_CENTER_ID}` }, createElement(RepairCosts)));
-    expect(visible(rHtml)).toContain('×0.75');
-    expect(visible(rHtml)).toContain('这不是 DE 导出的基准比例');
-    expect(rHtml).not.toContain('<table');
-    expect(renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Georgians' }, createElement(BonusRows, { c: civByEn(GEORGIANS_EN)! })))).toContain(REPAIR_COST_HREF);
-    expect(renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Franks' }, createElement(BonusRows, { c: civByEn('Franks')! })))).not.toContain(REPAIR_COST_HREF);
+    const georgianBonusHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Georgians' }, createElement(BonusRows, { c: civByEn(GEORGIANS_EN)! })));
+    expect(georgianBonusHtml).toContain(`/building/${TOWN_CENTER_ID}?civ=${GEORGIANS_EN}#${REPAIR_ANCHOR}`);
+    expect(georgianBonusHtml).not.toContain(`"${REPAIR_COST_HREF}"`);
+    const frankBonusHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Franks' }, createElement(BonusRows, { c: civByEn('Franks')! })));
+    expect(frankBonusHtml).not.toContain(`#${REPAIR_ANCHOR}`);
+
+    // 正常态 4 态互斥文案、默认收起、唯一未核实提示、两链与零内部标识
+    const cases = [
+      { props: { civ: null }, tag: '条件加成', cond: '己方或队友选格鲁吉亚，仅修复费 −25%（×0.75），非造价的 75%' },
+      { props: { civ: GEORGIANS_EN }, tag: '本方具备', cond: '格鲁吉亚团队加成，仅修复费 −25%（×0.75），非造价的 75%' },
+      { props: { civ: 'Franks' }, tag: '条件加成', cond: '有格鲁吉亚队友时，仅修复费 −25%（×0.75），非造价的 75%' },
+      { props: { civ: null, unavailableCiv: { en: GEORGIANS_EN } }, tag: '条件加成', cond: '需格鲁吉亚队友，仅修复费 −25%（×0.75），非造价的 75%' },
+    ] as const;
+
+    for (const c of cases) {
+      const html = renderRepair(c.props);
+      const text = plain(html);
+      expect(html).toContain('id="repair-cost"');
+      expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|=|>)/);
+      expect(html).not.toMatch(/<table|<dl|<button/);
+      expect(html).toContain('DE Update 188329');
+      expect(html).toContain(`href="/civ/${GEORGIANS_EN}"`);
+      expect(html).toContain(`href="${UGC_REPAIR_HREF}"`);
+      expect(html).toContain('aria-label="外部参考资料（新窗口打开）"');
+      expect(html).not.toContain('aria-expanded');
+      expect(text).toContain('修复费用与耗时暂未核实，不能按造价和工期推算。');
+      expect(text.match(/暂未核实/g)).toHaveLength(1);
+      expect(text).toContain(c.tag);
+      expect(text).toContain(c.cond);
+      expect(text).toContain('说明与来源');
+      expect(text).toContain('外部参考建筑和攻城单位、船只的修复费用分开计算，各按造价的一定比例收取。');
+      expect(text).toContain('数据范围游戏数据未导出估算所需的基础比例、城镇中心和城门的特殊规则及修复速率。');
+      expect(text).toContain('团队加成已核实的格鲁吉亚团队加成只降低建筑修复费用，不改变造价或修复速度。');
+      expect(text).toContain('格鲁吉亚文明');
+      expect(text).toContain('外部参考资料');
+      expect(stripTagsKeepAria(html)).not.toMatch(FORBIDDEN_RE);
+    }
   });
 });

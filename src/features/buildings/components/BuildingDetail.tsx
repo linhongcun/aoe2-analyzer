@@ -115,7 +115,6 @@ export default function BuildingDetail() {
         ['building-workspace', '工作区', null],
         ['building-catalog-section', '生产与研究', 'ov'],
         ['building-notes', '说明', 'ov'],
-        ['repair-cost', '修复费用', 'ov'],
         ['building-civs', '相关文明', 'ov'],
         ...(showCivRank ? ([['building-civ-rank', '各文明对照', 'ov']] as const) : []),
       ] as const
@@ -274,9 +273,9 @@ export default function BuildingDetail() {
                   <WallAgeChanges building={b} />
                   <FoodAmount buildingId={b.id} />
                   <MarketFees buildingId={b.id} />
+                  <RepairCosts key={b.id} civ={civ} unavailableCiv={unavailableCiv} />
                   <DetailSource note={null} />
                 </section>
-                <RepairCosts civ={civ} />
                 <section className="bd-section ds-card" id="building-civs" aria-label="相关文明">
                   <h2>相关文明</h2>
                   <CivAvailability entityKey={`building-${b.id}`} entityKind="building" headingLevel={3} civs={uniqueCivs} contextCiv={requestedCiv?.en ?? civ ?? undefined} rankTargetId={showCivRank ? 'building-civ-rank' : undefined} />
