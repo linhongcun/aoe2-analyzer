@@ -511,3 +511,28 @@ test('checkbox contrast, shapes, disabled feedback & anti-misclick separation ac
   await expect(page.locator('.market-next-compare')).toContainText('47');
   await expect(page.locator('.market-next-compare')).toContainText('121');
 });
+
+test('/siege dark theme AgePicker pills add text-2 border on budget subcard', async ({ page }) => {
+  await openRoute(page, '/siege?unit=1744&n=1&bldg=82&civ=Gurjaras&bage=4', '[data-testid="sbg-era-view"]', { viewport: { width: 1280, height: 900 }, theme: 'dark', waitFonts: true });
+  const info = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-selected)';
+    document.body.appendChild(probe);
+    const selectedBg = getComputedStyle(probe).color;
+    probe.style.color = 'var(--color-on-selected)';
+    const onSelected = getComputedStyle(probe).color;
+    probe.style.color = 'var(--color-text-2)';
+    const text2 = getComputedStyle(probe).color;
+    probe.remove();
+    const eraOn = document.querySelector<HTMLButtonElement>('[data-testid="sbg-era-view"] .agep-radio.is-on')!;
+    const atkOn = document.querySelector<HTMLButtonElement>('[data-testid="siege-attacker-age"] .agep-radio.is-on')!;
+    return {
+      selectedBg, onSelected, text2,
+      era: { bg: getComputedStyle(eraOn).backgroundColor, color: getComputedStyle(eraOn).color, border: getComputedStyle(eraOn).borderTopColor, radius: parseFloat(getComputedStyle(eraOn).borderTopLeftRadius) },
+      atk: { bg: getComputedStyle(atkOn).backgroundColor, color: getComputedStyle(atkOn).color, shadow: getComputedStyle(atkOn).boxShadow },
+    };
+  });
+  expect(info.era).toMatchObject({ bg: info.selectedBg, color: info.onSelected, border: info.text2 });
+  expect(info.era.radius).toBeGreaterThanOrEqual(99);
+  expect(info.atk).toEqual({ bg: info.selectedBg, color: info.onSelected, shadow: 'none' });
+});

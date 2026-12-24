@@ -449,3 +449,127 @@ test('four entity catalogs preserve sort/view on Space/Enter reset, cover no-que
   test.setTimeout(180_000);
   await verifyFullResetNoQueryPreviewCopyAndExceptions(page, browser);
 });
+
+async function readThemeTokens(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const probe = document.createElement('span');
+    const get = (tok: string) => { probe.style.color = `var(${tok})`; return getComputedStyle(probe).color; };
+    document.body.appendChild(probe);
+    const out = { selected: get('--color-selected'), onSelected: get('--color-on-selected'), surface: get('--color-surface') };
+    probe.remove();
+    return out;
+  });
+}
+
+test('units catalog age 不限 solid pill, dual cancel paths, keyboard arrows & 360/390 wrap spacing', async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) {
+    for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+      await openRoute(page, '/units', '#ugrid .unit-row', { viewport: vp, theme, waitFonts: true });
+      const tok = await readThemeTokens(page);
+      if (vp.width <= 720) {
+        const panel = page.locator('#units .unit-filters-secondary');
+        if ((await panel.getAttribute('data-open')) !== 'true') await page.locator('#units .cat-filter-toggle').click();
+        await expect(panel).toHaveAttribute('data-open', 'true');
+      }
+      const ageGroup = page.locator('#units [role="radiogroup"][aria-label="时代快捷筛选"]');
+      const typeGroup = page.locator('#units [role="group"][aria-label="单位归属"]');
+      const ageAny = ageGroup.getByRole('radio', { name: '不限', exact: true });
+      const typeAny = typeGroup.getByRole('button', { name: '不限', exact: true });
+      const ageFeudal = ageGroup.getByRole('radio', { name: '封建', exact: true });
+      const typeUnit = typeGroup.getByRole('button', { name: '通用', exact: true });
+      const styleOf = (loc: typeof ageAny) => loc.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, color: s.color, radius: parseFloat(s.borderTopLeftRadius), shadow: s.boxShadow, h: el.getBoundingClientRect().height };
+      });
+      expect(await styleOf(ageAny)).toMatchObject({ bg: tok.selected, color: tok.onSelected, shadow: 'none' });
+      expect((await styleOf(ageAny)).radius).toBeGreaterThanOrEqual(99);
+      expect((await styleOf(ageAny)).h).toBeGreaterThanOrEqual(44);
+      expect(await styleOf(typeAny)).toMatchObject({ bg: tok.selected, color: tok.onSelected });
+      expect((await styleOf(ageFeudal)).bg).toBe(tok.surface);
+      if (vp.width <= 720) {
+        const gap = await page.locator('#units .unit-filters-secondary').evaluate((sec) => {
+          const rows = [...sec.querySelectorAll<HTMLElement>('.unit-filter-row')];
+          return rows[1]!.getBoundingClientRect().top - rows[0]!.getBoundingClientRect().bottom;
+        });
+        expect(gap).toBeGreaterThanOrEqual(7);
+      }
+      await typeUnit.click();
+      await ageFeudal.click();
+      await expect(page.locator('#ucnt')).toHaveText('10 / 163 个系列');
+      await ageFeudal.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.locator('#ucnt')).toHaveText('8 / 163 个系列');
+      await page.keyboard.press('ArrowLeft');
+      await expect(page.locator('#ucnt')).toHaveText('10 / 163 个系列');
+      await ageAny.click();
+      await expect(page).toHaveURL(/#\/units\?type=Unit$/);
+      await expect(page.locator('#ucnt')).toHaveText('26 / 163 个系列');
+      expect((await styleOf(ageAny)).bg).toBe(tok.selected);
+      expect((await styleOf(typeUnit)).bg).toBe(tok.selected);
+      await ageFeudal.click();
+      await page.getByRole('button', { name: '移除时代封建时代', exact: true }).click();
+      await expect(page).toHaveURL(/#\/units\?type=Unit$/);
+      await expect(ageAny).toHaveAttribute('aria-checked', 'true');
+      await expectNoHorizontalOverflow(page, `units selection ${theme}@${vp.width}`);
+    }
+  }
+});
+
+test('maps 360 coverage hit-testing, civs multi-select checks & bonuses dark solid pills', async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) {
+    await openRoute(page, '/maps', '.map-coverage-seg', { viewport: { width: 360, height: 800 }, theme, waitFonts: true });
+    const tok = await readThemeTokens(page);
+    const geom = await page.evaluate(() => {
+      const seg = document.querySelector<HTMLElement>('.map-coverage-seg')!;
+      const btns = [...seg.querySelectorAll<HTMLButtonElement>('.map-coverage-card')];
+      const sr = seg.getBoundingClientRect();
+      const rects = btns.map((b) => {
+        const r = b.getBoundingClientRect();
+        const hit = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('.map-coverage-card')?.dataset.coverageCard ?? null;
+        return {
+          key: b.dataset.coverageCard, right: r.right, top: r.top, bottom: r.bottom, h: r.height,
+          overflowY: b.scrollHeight - b.clientHeight,
+          hits: [hit(r.left + 1, r.top + r.height / 2), hit(r.right - 1, r.top + r.height / 2), hit(r.left + r.width / 2, r.top + 1), hit(r.left + r.width / 2, r.bottom - 1), hit(r.left + r.width / 2, r.top + r.height / 2)],
+          bg: getComputedStyle(b).backgroundColor, color: getComputedStyle(b).color,
+        };
+      });
+      const gapHits = rects.slice(0, -1).flatMap((r) => [1, 2, 3].map((dx) => document.elementFromPoint(r.right + dx, (r.top + r.bottom) / 2)?.closest('.map-coverage-card') ?? null));
+      return { segBg: getComputedStyle(seg).backgroundColor, segOvY: seg.scrollHeight - seg.clientHeight, segOvX: seg.scrollWidth - seg.clientWidth, bottomDelta: Math.max(...rects.map((r) => r.bottom)) - sr.bottom, rects, gapHits };
+    });
+    expect(geom.segBg).toBe(tok.surface);
+    expect(geom.segOvY).toBeLessThanOrEqual(0);
+    expect(geom.segOvX).toBeLessThanOrEqual(0);
+    expect(geom.bottomDelta).toBeLessThanOrEqual(0);
+    expect(geom.rects[0]).toMatchObject({ key: 'all', bg: tok.selected, color: tok.onSelected });
+    for (const btn of geom.rects) {
+      expect(btn.h).toBeGreaterThanOrEqual(44);
+      expect(btn.overflowY).toBeLessThanOrEqual(0);
+      expect(btn.hits.every((h) => h === btn.key)).toBe(true);
+    }
+    expect(geom.gapHits.every((h) => h === null)).toBe(true);
+    for (const key of ['model', 'all', 'basic', 'model', 'all', 'model'] as const) {
+      await page.locator(`[data-coverage-card="${key}"]`).click();
+      await expect(page.locator(`[data-coverage-card="${key}"]`)).toHaveAttribute('aria-pressed', 'true');
+    }
+    await expectNoHorizontalOverflow(page, `maps 360 coverage (${theme})`);
+
+    await openRoute(page, '/civs?ty=cav&req=u:38,t:435', '#grid .card', { viewport: { width: 1280, height: 900 }, theme, waitFonts: true });
+    await expect(page.locator('#grid .card')).toHaveCount(19);
+    const civChips = await page.locator('[data-testid="civ-quick-filters"] .civ-qchip[aria-pressed="true"]').evaluateAll((els) =>
+      els.map((b) => ({ bg: getComputedStyle(b).backgroundColor, color: getComputedStyle(b).color, hasSvg: Boolean(b.querySelector('svg')) })),
+    );
+    expect(civChips.length).toBeGreaterThanOrEqual(3);
+    for (const c of civChips) expect({ bg: c.bg, color: c.color }).toEqual({ bg: tok.selected, color: tok.onSelected });
+    expect(civChips.filter((c) => c.hasSvg).length).toBe(2);
+
+    await openRoute(page, '/bonuses', '#blist .bg-card', { viewport: { width: 1280, height: 900 }, theme, waitFonts: true });
+    const bonBtns = await page.locator('#bonuses .bon-seg button.on').evaluateAll((els) =>
+      els.map((b) => ({ bg: getComputedStyle(b).backgroundColor, color: getComputedStyle(b).color, radius: parseFloat(getComputedStyle(b).borderTopLeftRadius) })),
+    );
+    expect(bonBtns.length).toBe(2);
+    for (const b of bonBtns) {
+      expect({ bg: b.bg, color: b.color }).toEqual({ bg: tok.selected, color: tok.onSelected });
+      expect(b.radius).toBeGreaterThanOrEqual(99);
+    }
+  }
+});

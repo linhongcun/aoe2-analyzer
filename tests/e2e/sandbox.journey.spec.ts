@@ -278,3 +278,15 @@ test('更多建筑折叠入口：360/390 0-3 座开合、步进不折叠、箭�
   expect(desk.height).toBeLessThanOrEqual(48);
   expect(desk.noteSameRow).toBe(true);
 });
+
+test('sandbox target age cards keep card radius, soft fill & inset bottom accent line', async ({ page }) => {
+  await openRoute(page, '/sandbox?civ=Franks', '.cbo-age-seg', { viewport: { width: 1280, height: 900 }, theme: 'dark', waitFonts: true });
+  const card = await page.locator('.cbo-age-seg .agep-radio.is-on').evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { radius: parseFloat(s.borderTopLeftRadius), shadow: s.boxShadow, minH: parseFloat(s.minHeight), dotContent: getComputedStyle(el, '::after').content };
+  });
+  expect(card.radius).toBe(18);
+  expect(card.minH).toBeGreaterThanOrEqual(52);
+  expect(card.shadow).not.toBe('none');
+  expect(card.dotContent).not.toBe('none');
+});
