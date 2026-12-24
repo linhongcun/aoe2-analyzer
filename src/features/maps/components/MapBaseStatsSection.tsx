@@ -102,9 +102,9 @@ export function MapBaseStatsSection({
           <MapRatioBar
             ariaLabel={`前向 ${formatMapPercent(activeGold.sectorRatios.forward)}、侧向 ${formatMapPercent(activeGold.sectorRatios.side)}、背向 ${formatMapPercent(activeGold.sectorRatios.back)}`}
             items={[
-              { key: 'fwd', segClass: 'is-bad', label: '前向暴露', ratio: activeGold.sectorRatios.forward, count: activeGold.sectorCounts.forward, total: goldDenom },
-              { key: 'side', segClass: 'is-accent', label: '侧向居中', ratio: activeGold.sectorRatios.side, count: activeGold.sectorCounts.side, total: goldDenom },
-              { key: 'back', segClass: 'is-good', label: '背向隐蔽', ratio: activeGold.sectorRatios.back, count: activeGold.sectorCounts.back, total: goldDenom },
+              { key: 'fwd', label: '前向暴露', ratio: activeGold.sectorRatios.forward, count: activeGold.sectorCounts.forward, total: goldDenom },
+              { key: 'side', label: '侧向居中', ratio: activeGold.sectorRatios.side, count: activeGold.sectorCounts.side, total: goldDenom },
+              { key: 'back', label: '背向隐蔽', ratio: activeGold.sectorRatios.back, count: activeGold.sectorCounts.back, total: goldDenom },
             ]}
           />
           <p className="note map-stat-axis-note">{axisHintFor(model, role)}</p>

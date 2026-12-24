@@ -11,13 +11,17 @@ function StepArrow() {
 }
 
 function StepDiffCell({ before, after, delta, srText }: { before: number; after: number; delta: number; srText: string }) {
-  const tone = delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : '';
+  const deltaText = formatSignedDelta(delta);
+  const isZero = deltaText === '0';
   return (
-    <span className={`production-step-diff-cell num${tone}`}>
+    <span className="production-step-diff-cell num">
       <span className="sr-only">{srText}</span>
-      <span aria-hidden="true">
-        <span className="nw">{num(before)} <StepArrow /> {num(after)}</span>{' '}
-        <span className="production-step-delta nw">({formatSignedDelta(delta)})</span>
+      <span aria-hidden="true" className="production-step-diff-val">
+        <span className="production-step-change">
+          <span className="nw">{num(before)}</span>
+          <span className="nw"><StepArrow /> {num(after)}</span>
+        </span>
+        <span className={`production-step-delta nw${isZero ? ' is-zero' : ''}`}>({deltaText})</span>
       </span>
     </span>
   );

@@ -69,7 +69,7 @@ export function ProductionSupplyPanel({
             <Icon name="filter" />
             <span>{SUPPLY_PANEL_TITLE}</span>
           </span>
-          <span className={`supply-head-badge${hasErrors ? ' is-warn' : ''}`} data-testid="supply-head-badge">
+          <span className={`supply-head-badge${hasErrors ? ' is-error' : ''}`} data-testid="supply-head-badge">
             {summary}
           </span>
           <Icon name={expanded ? 'chevron-up' : 'chevron-down'} />

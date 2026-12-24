@@ -78,7 +78,7 @@ export function MapArabiaOpennessSlot({ model, role, seed, calibration }: MapSpe
             <strong className="map-arabia-big-num num nw">{formatMapPercent(activeOpen.baseCliffPresenceRatio.ratio)}</strong>
             <span className="map-stat-count num nw">{activeOpen.baseCliffPresenceRatio.count}/{activeOpen.baseCliffPresenceRatio.total} 观测位</span>
           </div>
-          <MapRatioBar showLegend={false} ariaLabel={`基地周边悬崖出现率 ${formatMapPercent(activeOpen.baseCliffPresenceRatio.ratio)}`} items={[{ key: 'cliff', segClass: 'is-accent', label: '悬崖', ratio: activeOpen.baseCliffPresenceRatio.ratio }]} />
+          <MapRatioBar showLegend={false} ariaLabel={`基地周边悬崖出现率 ${formatMapPercent(activeOpen.baseCliffPresenceRatio.ratio)}`} items={[{ key: 'cliff', label: '悬崖', ratio: activeOpen.baseCliffPresenceRatio.ratio }]} />
           <p className="note map-stat-axis-note">统计距 TC 25 格内存在原生悬崖实体（阻碍通行与建墙）的出生位占比。</p>
         </article>
       )}
@@ -91,9 +91,9 @@ export function MapArabiaOpennessSlot({ model, role, seed, calibration }: MapSpe
           <MapRatioBar
             ariaLabel={`主石前向 ${formatMapPercent(mainStone.forwardRatio)}、侧向 ${formatMapPercent(stoneSideRatio)}、背向 ${formatMapPercent(stoneBackRatio)}`}
             items={[
-              { key: 'fwd', segClass: 'is-bad', label: '前向', ratio: mainStone.forwardRatio, count: mainStone.sectorCounts.forward, total: mainStone.totalSpawns },
-              { key: 'side', segClass: 'is-accent', label: '侧向', ratio: stoneSideRatio, count: mainStone.sectorCounts.side, total: mainStone.totalSpawns },
-              { key: 'back', segClass: 'is-good', label: '背向', ratio: stoneBackRatio, count: mainStone.sectorCounts.back, total: mainStone.totalSpawns },
+              { key: 'fwd', label: '前向', ratio: mainStone.forwardRatio, count: mainStone.sectorCounts.forward, total: mainStone.totalSpawns },
+              { key: 'side', label: '侧向', ratio: stoneSideRatio, count: mainStone.sectorCounts.side, total: mainStone.totalSpawns },
+              { key: 'back', label: '背向', ratio: stoneBackRatio, count: mainStone.sectorCounts.back, total: mainStone.totalSpawns },
             ]}
           />
           <p className="note map-stat-axis-note">全图实测主石方位（沿同角色主参照轴定义）。</p>
@@ -118,9 +118,9 @@ export function MapArabiaOpennessSlot({ model, role, seed, calibration }: MapSpe
             <MapRatioBar
               ariaLabel={`主金前向 ${formatMapPercent(activeGold.sectorRatios.forward)}、侧向 ${formatMapPercent(activeGold.sectorRatios.side)}、背向 ${formatMapPercent(activeGold.sectorRatios.back)}`}
               items={[
-                { key: 'fwd', segClass: 'is-bad', label: '前向暴露', ratio: activeGold.sectorRatios.forward, count: activeGold.sectorCounts.forward, total: goldDenom },
-                { key: 'side', segClass: 'is-accent', label: '侧向居中', ratio: activeGold.sectorRatios.side, count: activeGold.sectorCounts.side, total: goldDenom },
-                { key: 'back', segClass: 'is-good', label: '背向隐蔽', ratio: activeGold.sectorRatios.back, count: activeGold.sectorCounts.back, total: goldDenom },
+                { key: 'fwd', label: '前向暴露', ratio: activeGold.sectorRatios.forward, count: activeGold.sectorCounts.forward, total: goldDenom },
+                { key: 'side', label: '侧向居中', ratio: activeGold.sectorRatios.side, count: activeGold.sectorCounts.side, total: goldDenom },
+                { key: 'back', label: '背向隐蔽', ratio: activeGold.sectorRatios.back, count: activeGold.sectorCounts.back, total: goldDenom },
               ]}
             />
             <p className="note map-stat-axis-note" data-testid="map-arabia-gold-axis-note">
@@ -143,9 +143,9 @@ export function MapArabiaOpennessSlot({ model, role, seed, calibration }: MapSpe
             <MapRatioBar
               ariaLabel={`主金高于周边 ${formatMapPercent(activeElev.mainGoldElevationContrast.higherRatio)}、平地 ${formatMapPercent(activeElev.mainGoldElevationContrast.flatRatio)}、低于周边 ${formatMapPercent(activeElev.mainGoldElevationContrast.lowerRatio)}`}
               items={[
-                { key: 'hi', segClass: 'is-good', label: '高于周边', ratio: activeElev.mainGoldElevationContrast.higherRatio, count: activeElev.mainGoldElevationContrast.higherCount, total: activeElev.mainGoldElevationContrast.totalSpawns },
-                { key: 'fl', segClass: 'is-accent', label: '平地持平', ratio: activeElev.mainGoldElevationContrast.flatRatio, count: activeElev.mainGoldElevationContrast.flatCount, total: activeElev.mainGoldElevationContrast.totalSpawns },
-                { key: 'lo', segClass: 'is-bad', label: '低于周边', ratio: activeElev.mainGoldElevationContrast.lowerRatio, count: activeElev.mainGoldElevationContrast.lowerCount, total: activeElev.mainGoldElevationContrast.totalSpawns },
+                { key: 'hi', label: '高于周边', ratio: activeElev.mainGoldElevationContrast.higherRatio, count: activeElev.mainGoldElevationContrast.higherCount, total: activeElev.mainGoldElevationContrast.totalSpawns },
+                { key: 'fl', label: '平地持平', ratio: activeElev.mainGoldElevationContrast.flatRatio, count: activeElev.mainGoldElevationContrast.flatCount, total: activeElev.mainGoldElevationContrast.totalSpawns },
+                { key: 'lo', label: '低于周边', ratio: activeElev.mainGoldElevationContrast.lowerRatio, count: activeElev.mainGoldElevationContrast.lowerCount, total: activeElev.mainGoldElevationContrast.totalSpawns },
               ]}
             />
             <p className="note map-stat-axis-note">按主金相对周边与朝敌 6 格带高程差实测（不以绝对高程计高地）；低于周边表示受高地俯瞰。</p>
@@ -182,7 +182,7 @@ export function MapArabiaOpennessSlot({ model, role, seed, calibration }: MapSpe
               <strong className="map-arabia-big-num num nw">{formatMapPercent(pickQuantile(activeElev.base15TileSlopeRatio, seed))}</strong>
               <span className="map-stat-kv-sub">{tierLabels.spanPrefix} <span className="num nw">{formatMapPercent(activeElev.base15TileSlopeRatio.p10)}–{formatMapPercent(activeElev.base15TileSlopeRatio.p90)}</span></span>
             </div>
-            <MapRatioBar showLegend={false} ariaLabel={`基地 15 格不可建坡地占比 ${formatMapPercent(pickQuantile(activeElev.base15TileSlopeRatio, seed))}`} items={[{ key: 'slope', segClass: 'is-accent', label: '坡地', ratio: pickQuantile(activeElev.base15TileSlopeRatio, seed) }]} />
+            <MapRatioBar showLegend={false} ariaLabel={`基地 15 格不可建坡地占比 ${formatMapPercent(pickQuantile(activeElev.base15TileSlopeRatio, seed))}`} items={[{ key: 'slope', label: '坡地', ratio: pickQuantile(activeElev.base15TileSlopeRatio, seed) }]} />
             <p className="note map-stat-axis-note">TC 半径 <span className="num nw">15 格</span>内邻接存在高程差的坡地格占比（影响建筑可摆位置与围家平滑度）。</p>
           </article>
         )}

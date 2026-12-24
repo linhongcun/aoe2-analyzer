@@ -44,9 +44,9 @@ export function MapElevationContrastCard({ model, role, seed, calibration }: Map
         <MapRatioBar
           ariaLabel={`主金高于周边 ${formatMapPercent(c.higherRatio)}、平地持平 ${formatMapPercent(c.flatRatio)}、低于周边 ${formatMapPercent(c.lowerRatio)}`}
           items={[
-            { key: 'hi', segClass: 'is-good', label: '高于周边', ratio: c.higherRatio, count: c.higherCount, total: c.totalSpawns },
-            { key: 'fl', segClass: 'is-neutral', label: '平地持平', ratio: c.flatRatio, count: c.flatCount, total: c.totalSpawns },
-            { key: 'lo', segClass: 'is-bad', label: '低于周边', ratio: c.lowerRatio, count: c.lowerCount, total: c.totalSpawns },
+            { key: 'hi', label: '高于周边', ratio: c.higherRatio, count: c.higherCount, total: c.totalSpawns },
+            { key: 'fl', label: '平地持平', ratio: c.flatRatio, count: c.flatCount, total: c.totalSpawns },
+            { key: 'lo', label: '低于周边', ratio: c.lowerRatio, count: c.lowerCount, total: c.totalSpawns },
           ]}
         />
       </div>

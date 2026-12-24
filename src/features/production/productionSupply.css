@@ -14,7 +14,8 @@ section.production-page[data-testid='production-page'] .production-supply-panel 
   display: inline-flex; align-items: center; min-height: 24px; padding: 2px var(--space-2); border: 1px solid var(--color-border);
   border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text-2); font-size: var(--fs-xs); font-style: normal; font-weight: 600; white-space: nowrap;
 }
-.supply-head-badge.is-warn, .supply-badge.is-warn { border-color: var(--color-bad); color: var(--color-bad); }
+.supply-head-badge.is-warn, .supply-badge.is-warn { border-color: var(--color-warn); background: var(--color-warn-soft); color: var(--color-warn); }
+.supply-head-badge.is-error, .supply-badge.is-error { border-color: var(--color-bad); background: var(--color-bad-soft); color: var(--color-bad); }
 .supply-covered-badge { border-color: var(--color-good); color: var(--color-good); }
 .supply-badge.is-active, .supply-mini-badge.is-aura { border-color: var(--color-accent-border); background: var(--color-route-current); color: var(--color-on-route-current); }
 .supply-inline-arrow { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin: 0 2px; flex-shrink: 0; }
@@ -97,7 +98,7 @@ section.production-page[data-testid='production-page'] .production-supply-panel 
 .supply-relic-status-text { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .supply-relic-status-text .ic { width: 18px; height: 18px; flex: 0 0 auto; }
 .supply-relic-status-text strong { font-weight: 700; }
-.supply-relic-retry { min-width: 44px; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill); font-weight: 700; white-space: nowrap; }
+.supply-relic-retry { flex-shrink: 0; min-width: 44px; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill); font-weight: 700; white-space: nowrap; }
 .supply-relic-retry .ic { width: 17px; height: 17px; flex: 0 0 auto; }
 .supply-relic-retry.is-panel { border-color: var(--color-accent-border); background: var(--color-surface); color: var(--color-accent); }
 .supply-relic-retry.is-panel:hover:not([aria-disabled='true']) { background: var(--color-accent-soft); color: var(--color-accent); }
@@ -129,6 +130,10 @@ section.production-page[data-testid='production-page'] .production-supply-panel 
 .supply-pending-demand-item strong { color: var(--color-accent); font-size: var(--fs-body); }
 .supply-pending-demand > p { margin: 0; color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.5; }
 
+@container production-summary (max-width: 479px) {
+  .supply-pending-card { align-items: stretch; flex-direction: column; }
+  .supply-pending-card .supply-relic-retry { width: 100%; }
+}
 @media (max-width: 720px) {
   section.production-page[data-testid='production-page'] .production-supply-panel { border-radius: var(--radius-lg); }
   section.production-page[data-testid='production-page'] .production-supply-panel .supply-accordion-head { min-height: 56px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); }

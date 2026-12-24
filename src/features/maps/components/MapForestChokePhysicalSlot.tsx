@@ -81,11 +81,10 @@ export function MapForestChokePhysicalSlot({ model, role, seed, calibration }: M
             <span className="map-wb-pill map-wb-pill-warn nw">额外侧道率 <strong className="num nw">{formatMapPercent(extra.ratio)}</strong></span>
           </div>
           <MapRatioBar
-            legendClass="map-bf-ratio-legend-2"
             ariaLabel={`1 条单口 ${formatMapPercent(singleRatio)}，2 条及以上含侧道 ${formatMapPercent(extra.ratio)}`}
             items={[
-              { key: 'single', segClass: 'is-good', label: '1 条单口', ratio: singleRatio, count: singleCount, total: extra.total },
-              { key: 'extra', segClass: 'is-accent', label: '≥ 2 条含侧道', ratio: extra.ratio, count: extra.count, total: extra.total },
+              { key: 'single', label: '1 条单口', ratio: singleRatio, count: singleCount, total: extra.total },
+              { key: 'extra', label: '≥ 2 条含侧道', ratio: extra.ratio, count: extra.count, total: extra.total },
             ]}
           />
           <p className="note map-stat-axis-note">
@@ -101,9 +100,9 @@ export function MapForestChokePhysicalSlot({ model, role, seed, calibration }: M
           <MapRatioBar
             ariaLabel={`6 格及以下窄口 ${formatMapPercent(buckets.narrowLe6.ratio)}，7 至 12 格中口 ${formatMapPercent(buckets.medium7To12.ratio)}，大于 12 格宽口 ${formatMapPercent(buckets.wideGt12.ratio)}`}
             items={[
-              { key: 'n', segClass: 'is-good', label: <span className="num nw">≤ 6 格窄口</span>, ratio: buckets.narrowLe6.ratio, count: buckets.narrowLe6.count, total: buckets.narrowLe6.total },
-              { key: 'm', segClass: 'is-accent', label: <span className="num nw">7–12 格中口</span>, ratio: buckets.medium7To12.ratio, count: buckets.medium7To12.count, total: buckets.medium7To12.total },
-              { key: 'w', segClass: 'is-bad', label: <span className="num nw">&gt; 12 格宽口</span>, ratio: buckets.wideGt12.ratio, count: buckets.wideGt12.count, total: buckets.wideGt12.total },
+              { key: 'n', label: <span className="num nw">≤ 6 格窄口</span>, ratio: buckets.narrowLe6.ratio, count: buckets.narrowLe6.count, total: buckets.narrowLe6.total },
+              { key: 'm', label: <span className="num nw">7–12 格中口</span>, ratio: buckets.medium7To12.ratio, count: buckets.medium7To12.count, total: buckets.medium7To12.total },
+              { key: 'w', label: <span className="num nw">&gt; 12 格宽口</span>, ratio: buckets.wideGt12.ratio, count: buckets.wideGt12.count, total: buckets.wideGt12.total },
             ]}
           />
         </div>
@@ -128,9 +127,14 @@ export function MapForestChokePhysicalSlot({ model, role, seed, calibration }: M
                 <div className="map-stat-bar-block ds-stack-md">
                   <div className="map-stat-bar-head ds-row-wrap-between">
                     <span className="map-wb-label">{model.matchSize === '2v2' ? '己方双边家开局自然连通率' : '己方边家与内家开局自然连通率'}</span>
-                    <span className="map-stat-denom"><strong className="num nw">{formatMapPercent(cp.allyFlankPocketConnectedRatio.ratio)}</strong>（<span className="num nw">{cp.allyFlankPocketConnectedRatio.count}/{cp.allyFlankPocketConnectedRatio.total}</span>）</span>
                   </div>
-                  <MapRatioBar showLegend={false} ariaLabel={`己方开局自然连通率 ${formatMapPercent(cp.allyFlankPocketConnectedRatio.ratio)}`} items={[{ key: 'y', segClass: 'is-good', label: '连通', ratio: cp.allyFlankPocketConnectedRatio.ratio }, { key: 'n', segClass: 'is-neutral', label: '隔断', ratio: 1 - cp.allyFlankPocketConnectedRatio.ratio }]} />
+                  <MapRatioBar
+                    ariaLabel={`己方开局自然连通 ${formatMapPercent(cp.allyFlankPocketConnectedRatio.ratio)}、隔断 ${formatMapPercent(1 - cp.allyFlankPocketConnectedRatio.ratio)}`}
+                    items={[
+                      { key: 'y', label: '连通', ratio: cp.allyFlankPocketConnectedRatio.ratio, count: cp.allyFlankPocketConnectedRatio.count, total: cp.allyFlankPocketConnectedRatio.total },
+                      { key: 'n', label: '隔断', ratio: 1 - cp.allyFlankPocketConnectedRatio.ratio, count: cp.allyFlankPocketConnectedRatio.total - cp.allyFlankPocketConnectedRatio.count, total: cp.allyFlankPocketConnectedRatio.total },
+                    ]}
+                  />
                 </div>
               ) : <p className="note map-stat-axis-note">当前样本未采集边内连通率。</p>}
               <MapKvGrid
