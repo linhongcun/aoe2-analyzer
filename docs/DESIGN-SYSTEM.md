@@ -1,30 +1,76 @@
 # 设计系统与扩展规范
 
-本文是 issue 2084（UX Pilot Direction 2）后站内 UI 的唯一设计系统入口，面向后续重构与新功能开发。产品需求、逐页完成态图和验收证据仍以原 Issue 为准；本文只沉淀可复用的工程规则。
+本文是站内 UI 的唯一设计规范入口，说明页面该长什么样、用哪个组件、哪些做法不要用。令牌的具体数值以 [tokens.css](../src/shared/styles/tokens.css) 为准；产品需求、逐页完成态图和验收证据留在原 Issue。
 
-## 1. 设计基因与双主题架构
+- 做新页面：先读第 1、6、7 节，再按第 10 节逐条核对。
+- 改样式：先查第 2–5 节的令牌与组件，再看第 9 节有没有已登记的差异。
+- 规则与线上不一致时，新代码按本文写；存量页面按第 9 节对应的 Issue 整改，不顺手改。
 
-- 浅色为暖灰白画布（`#f6f5f1`）+ 纯白浮卡（`#ffffff`）+ 深海石板蓝（`#0f172a`）/ 翡翠青（`#0c6e67`）/ 暖琥珀金（`#fde68a`），深色为同源深石板蓝（`#0b1120`）；两者是同一语义层级，不是两套页面结构。
-- 主题偏好存 `localStorage` 的 `aoe2-theme`（默认两态直切 `light` / `dark`，兼容历史 `'system'` 存储值），由 `src/app/theme` 解析，绝不写入 URL。
-- 背景层级固定为 `bg → surface → surface-2/control/tag`；边框用 `border/line`，文字用 `text/text-2/muted`，不要为局部页面另造灰阶。
-- 首页核心焦点卡消费独立 `--color-bento-*`（18 项深蓝/翡翠青/暖金）令牌，兼容深幕语义令牌 `--color-home-hero-*` 与详情/目录共享的 `--color-hero-surface` / `--color-hero-scrim-*` 全部保留并对齐石板蓝色系；脚本检查只能给静态下限，图片上文字仍需实显复核。
+## 1. 设计方向与双主题
 
-## 2. 语义令牌选用决策树
+站点是给玩家查资料、算方案用的。页面应当安静、清楚、好扫读，让数字和游戏图标成为主角。
+
+- **宽松留白。** 先用留白和标题分组，再考虑加边框。一屏讲清一件事，不把所有读数同时摊开。
+- **一页一个重点。** 每页只有一个最显眼的结果或操作，其余内容退后。
+- **同类同形。** 作用相同的控件在各页长得一样，玩家学一次就够。
+- **颜色有含义。** 青色表示操作和当前位置，红、绿、黄只表示坏、好、提醒，不拿来装饰或分类。
+- **不做工程报表。** 不放常驻的空框、盒内滚动和重复读数；内部字段名、耗时等调试信息不给玩家看。
+
+双主题：
+
+- 浅色为暖灰白画布（`#f6f5f1`）、纯白卡片、深海石板蓝（`#0f172a`）、翡翠青（`#0c6e67`）和暖琥珀金（`#fde68a`）；深色为同源深石板蓝（`#0b1120`）。两者层级相同，不是两套页面结构。
+- 主题偏好存 `localStorage` 的 `aoe2-theme`（默认 `light` / `dark` 两态直切，兼容历史 `'system'` 值），由 `src/app/theme` 解析，不写入 URL。
+- 背景层级固定为 `bg → surface → surface-2 / control / tag`；边框用 `border / line`，文字用 `text / text-2 / muted`，不为局部页面另造灰阶。
+- 首页焦点卡用独立的 `--color-bento-*` 令牌；`--color-home-hero-*`、`--color-hero-surface`、`--color-hero-scrim-*` 保留给深幕和详情头图。脚本只能检查静态对比度，图片上的文字仍需看实际画面。
+
+## 2. 颜色
 
 1. 先选语义：正文、说明、链接、增益、减益、提醒、选中、当前路线、Bento 焦点卡、科技树身份、时间轴或资源色。
 2. 再选承载面：`bg`、`surface`、`surface-2`、`control`、`tag` 或对应 soft 底。
 3. 翡翠青分双轨：轨 A `--color-accent` 可用于文字、关键数字、激活态和主按钮填充；轨 B `--color-accent-border` / `--color-accent-graphic` 只用于装饰描边、菱形、进度和图标，不写小字正文。
 4. `--c-*` 是兼容层，新代码必须直接消费 `--color-*`。既有键名会继续保留，未迁移页面不得因换值失去语义。
 5. 状态软底使用 `bad-soft/good-soft/warn-soft/link-soft` 与对应状态文字；半透明 `accent-soft` 应按父底色理解，不再手工混色。
+6. 红色（`bad`）只用于错误、减弱、负数和删除；绿色（`good`）只用于增强、正数和通过；黄色（`warn`）只用于提醒。正常花费、方位、分类等中性信息用中性色或同一色系的深浅。文明目录的定位标签沿用 [#2086](https://github.com/linhongcun/aoe2-analyzer/issues/2086) 定下的配色，是唯一例外。
+7. 颜色不能是唯一的区分方式，旁边要有文字、图标或形状。
 
-## 3. 字阶、字体与图标红线
+## 3. 字体、字号与图标
 
 - 字体全部本地无衬线：`--font-sans` 与 `--font-num` 用本地 Inter/系统中文无衬线栈，`--font-serif` 作为兼容别名指向 `var(--font-sans)`；禁止新增外部字体或图标 CDN。
 - 全站所有界面（含开局甘特图与图表刻度）文字计算字号不得低于 12px；`--fs-xs` 就是 12px 下限，全仓 `src/` 源码已清零 `<12px` 规则。数字与「数字+单位」继续用 `.num` / `.nw` 防折行。
 - 全站统一现代无衬线层次（标题通过字重、字号与紧凑字距区分层级），正文、表单和 dense 工具界面保持高可读性。
 - 图标只用 `Icon.tsx` 登记的 Lucide 或 `public/img` 游戏美术；零 emoji/Unicode 装饰符号。菱形微标用 `.ds-diamond` 的纯 CSS 几何并 `aria-hidden`。
 
-## 4. 共享原语与壳组件目录
+| 用途               | 令牌 / 桌面                         | 手机                                      | 字重    |
+| ------------------ | ----------------------------------- | ----------------------------------------- | ------- |
+| 目录页、工具页页名 | `--fs-page-h1` 40px                 | `--fs-page-h1-sm` 30px（目录页现为 32px） | 800     |
+| 工具页卡片标题     | `--fs-h3` 18px（持续生产现为 20px） | 18px                                      | 700     |
+| 正文               | `--fs-body` 15px                    | 15px                                      | 400     |
+| 说明、表单、按钮   | `--fs-sm` 13px                      | 13px                                      | 400–600 |
+| 标签、注释、刻度   | `--fs-xs` 12px                      | 12px                                      | 400–600 |
+
+- 页名是全页最大的文字；核心结果数字可以更大，每页最多一处。同一页内同级标题只用一档字号。
+- 首页标题单独使用 56px / 38px。
+- 页名上方不加英文眉题；百科目录页名旁的英文名、详情页的英文原名保留。
+- 同一组并列项要么都有图标，要么都没有。缺图标时不留空位。
+
+## 4. 圆角、间距、层级与动效
+
+| 圆角令牌                                  | 用在哪里                                     |
+| ----------------------------------------- | -------------------------------------------- |
+| `--radius-pill` 999px                     | 筛选项、模式切换、标签、独立按钮、目录搜索框 |
+| `--radius-xl` 24px / `--radius-card` 20px | 页面级主卡、焦点卡、筛选卡                   |
+| `--radius-lg` 18px                        | 普通内容卡、列表卡                           |
+| `--radius-md` 12px                        | 卡内小格、提示条、表格外框                   |
+| `--radius-sm` 8px                         | 输入框、下拉框、步进器等表单控件             |
+
+- 间距只用 `--space-*`（4 的倍数）。同一组并列卡片的间距、底色和圆角必须相同，相邻卡片不能贴在一起。
+- 带底色或边框的盒子最多三层：页面卡片 → 分组 → 小格。再往下用标题、留白或分隔线，不继续套框。
+- 白卡是默认承载面，`surface-2` 灰底只用于卡内分组；同级卡片不混用灰白。
+- 阴影：普通卡 `--shadow-1`，悬停 `--shadow-2`，弹层 `--shadow-3`。深色主题下前两档自动变成描边。
+- 内容宽度 `--content-max: 1200px`，首页 `--home-max` 与它相同。响应式只用三档：平板 `≤900px`、移动 `≤720px`、窄屏 `≤480px`；首页和 360 / 390 的精细守卫按原契约保留。组件宽度变化大时用 `@container`。
+- 悬停、展开等反馈用 150ms 左右的短过渡。沙盘里新增的村民、建筑和兵种用 `sbx-grow-*` 约 520ms 的生长动画。新增动画都要在 `prefers-reduced-motion` 下关闭。
+
+## 5. 共享组件目录
 
 优先复用而不是新建平行组件：
 
@@ -33,32 +79,106 @@
   - **文明单选统一约定**：凡从文明名单单选一个文明的控件，必须复用 `src/shared/ui/CivPicker.tsx`，禁止新增文明 `<select>`；宿主布局必须采用 `<label htmlFor={id}>` 兄弟结构，严禁使用 `<label>` 包裹 `<CivPicker>`（避免弹层内非交互区点击被转发给触发器导致误关闭）；位于页面右侧列的实例须在 `@media (min-width: 901px)` 为 `.cp-panel` 设置 `left: auto; right: 0;` 防右溢；特殊空值走 `none`、无效旧值走 `emptyText` + `invalid`、瞬态跳转走 `value=""` + `restoreFocusOnSelect={false}`。
   - **时代单选统一约定**：凡从游戏时代（黑暗/封建/城堡/帝王及可选全量首项）单选一个时代的控件，必须复用 `src/shared/ui/AgePicker.tsx`，禁止新增原生时代 `<select>` 或手写平铺时代按钮组；表单配置与紧凑筛选用 `variant="popover"`（采用 `<label htmlFor={id}>` 兄弟结构，严禁 `<label>` 包裹组件，紧凑横排传 `widthMode="auto"`）；原有一键切换（目录图标栏、工作台、对比、攻城、数据看板）用 `variant="inline"`（`inlineStyle="chips" | "segmented" | "grid"`，统一 `radiogroup`/`radio`/`radioKeyboard`）；空选项（「全部」「全部时代」「不限」「全时代最高」）与无效旧值（「无效时代：…」）严禁借用具体时代图标；单代只读说明维持静态文本，不渲染单选项控件；全仓受 `tests/unit/agePicker1942.test.ts` 的 TypeScript AST 防回流守卫约束。
 - 分享/图形：`ShareImage`、`Radar`。Canvas 必须读取计算后的 CSS 令牌并随主题重绘，不得硬编码颜色。
-- 新增视觉原语：`.ds-section-head`、`.ds-kicker`、`.ds-diamond`、`.btn-primary`、`.btn-secondary`。共享基础原语与统一全局 `:focus-visible` / `.num` / `.nw` / `.sr-only` / 卡片面板（`.ds-panel` / `.ds-card` / `.ds-subcard` / `.ds-surface`）/ 布局（`.ds-row*` / `.ds-wrap*` / `.ds-stack*` / `.ds-grid*`）/ 软状态色（`.ds-pill` / `.ds-tone-*`）集中定义于 `src/shared/styles/primitives.css`，四类选择器（`CivPicker` / `UnitPicker` / `UnitOptionPicker` / `AgePicker`）共享 `src/shared/styles/picker-base.css`；全站响应式断点统一为 3 档标准宽度（平板 `≤900px` / 移动 `≤720px` / 窄屏 `≤480px`，首页及 360/390 窄屏精细守卫按原契约保留）。Props、ARIA、`data-*` 测试钩子和键盘顺序没有产品授权不得改变。
-- 现代 Bento 圆角阶梯为 `--radius-sm/md/lg/xl = 8/12/18/24px`，`--radius-pill = 999px`；全站内页内容容器维持 `--content-max: 1200px`（保护单位详情 4 列属性网格），首页及首页顶栏独立消费 `--home-max: 1104px`。计算与经济工具页沿用紧凑工具页头 + 双层配置卡 + 结论卡四层范式；字段报错走条件 `aria-describedby`、页级汇总保持唯一 `role="alert"`；时间轴色带消费 `--color-timeline-*` 与 `--color-on-resource-light/dark`，移动端（`≤720px`）保持 `--lab: 64px` / 行高 `28px` / 条高 `22px` / `12px` 字号。
+- 新增视觉原语：`.ds-section-head`、`.ds-kicker`、`.ds-diamond`、`.btn-primary`、`.btn-secondary`。共享基础原语与统一全局 `:focus-visible` / `.num` / `.nw` / `.sr-only` / 卡片面板（`.ds-panel` / `.ds-card` / `.ds-subcard` / `.ds-surface`）/ 布局（`.ds-row*` / `.ds-wrap*` / `.ds-stack*` / `.ds-grid*`）/ 软状态色（`.ds-pill` / `.ds-tone-*`）集中定义于 `src/shared/styles/primitives.css`，四类选择器（`CivPicker` / `UnitPicker` / `UnitOptionPicker` / `AgePicker`）共享 `src/shared/styles/picker-base.css`；Props、ARIA、`data-*` 测试钩子和键盘顺序没有产品授权不得改变。
+- 计算与经济工具页沿用紧凑页头、双层配置卡、结论卡的结构；字段报错走条件 `aria-describedby`，页级汇总保持唯一 `role="alert"`。
+- 时间轴色带用 `--color-timeline-*` 与 `--color-on-resource-light/dark`；移动端（`≤720px`）保持 `--lab: 64px`、行高 `28px`、条高 `22px`、字号 `12px`。
 
-## 5. 对比度、颜色门禁与 1v1 防线
+## 6. 控件与状态
 
-- `scripts/contrast.py` 从 `tokens.css` 单源解析浅/深主题，覆盖 298 组语义色对（含 10 组输入框提示、32 组 Bento 焦点卡矩阵、时间轴资源条与误差带）并随常规 static CI 运行；新增令牌或新背景组合时先补矩阵，不靠事后截图发现。
+### 选中
+
+选中样式按作用选，不按页面选：
+
+| 作用                           | 样式                                                      | 例子                           |
+| ------------------------------ | --------------------------------------------------------- | ------------------------------ |
+| 筛选值、模式切换、章节导航     | `--color-selected` 实心胶囊，文字用 `--color-on-selected` | 单位目录「归属」、单位 PK 模式 |
+| 只改变显示方式                 | 灰槽里浮起白底，青色文字和细边                            | 目录排序、网格 / 紧凑          |
+| 可点选的卡片、多选、数量快捷档 | `--color-accent-soft` 底加 `--color-accent-border` 边     | 沙盘地图卡、施工人数           |
+
+选中项在浅色和深色下都要一眼可辨，不能只多一道底边线。读屏状态（`aria-pressed`、`aria-checked`、`aria-current`）与外观同步。
+
+### 按钮
+
+- 主按钮 `.btn-primary`：一个区域最多一个，用于最想让玩家做的事。
+- 次按钮 `.btn-secondary`：重置、返回等辅助操作。
+- 独立按钮用胶囊形；步进器、播放条等组合控件里的按钮跟随外层圆角。
+- 删除等破坏性操作才用红色。图标与文字之间留 `--space-1` 以上间距。
+
+### 输入框与选择器
+
+- 高 44px，圆角 `--radius-sm`，默认样式取自 `base.css`。同一张卡里可编辑控件的底色、圆角和字号必须一致，不同底色只表示不可编辑。
+- 并排的字段标签在同一基线，控件等高，撑满各自的列。
+- 未选择时文字靠左，与相邻下拉对齐，不留空白图标位，也不借用某个时代或文明的图标。
+- 报错紧跟字段，写清怎么改。
+
+### 折叠、表格与榜单
+
+- 新增折叠项用 `.ds-disclosure`。箭头紧跟标题，或与内容右边缘对齐，不能停在页面中间。
+- 数字列右对齐，用 `.num`。榜单里的名次、名称、横条、分数各占固定列，横条起点上下对齐。
+- 宽表在手机上改成卡片或只在表格内部横滚，页面本身不横滚。
+
+### 空、加载与错误
+
+- 空结果说明原因，并给一个能恢复的操作。
+- 加载用骨架屏占位，避免内容跳动；失败时提供重试。
+- 未知、不支持、估算与正常结果用不同文案，不用同一个成功样式。
+
+## 7. 页面模板
+
+| 页面     | 从上到下                                                                 | 参考页         |
+| -------- | ------------------------------------------------------------------------ | -------------- |
+| 百科目录 | 面包屑 → 页名与一句说明 → 白色筛选卡 → 结果数与视图切换 → 列表，右侧速览 | `#/units`      |
+| 百科详情 | 面包屑 → 身份卡 → 吸顶章节导航 → 正文与右侧工具栏 → 更新日志 → 来源      | `#/unit/569`   |
+| 工具     | 面包屑 → 页名、说明与复制 / 重置 → 左侧配置、右侧结果 → 说明 → 相关工具  | `#/eco-payoff` |
+
+- 工具页手机端先放配置，用底部操作条「看结果」跳转；攻城和驻军回血先放结果，是既定例外。
+- 多步配置的序号统一写 `1 / 2 / 3`，用 `.ds-step-badge`。
+- 相关工具放在页尾，靠左，说明会不会带入当前条件。
+- 页脚全站共用；文明详情使用可折叠的专属页脚，是既定例外。
+
+## 8. 检查门禁与产品边界
+
+- `scripts/contrast.py` 从 `tokens.css` 单源解析浅/深主题，覆盖全部已登记的语义色对（含输入框提示、Bento 焦点卡、时间轴资源条与误差带），组数以脚本输出为准。它随常规 static CI 运行；新增令牌或新背景组合时先补矩阵，不靠事后截图发现。
 - `scripts/check-colors.mjs` 只允许 `tokens.css` 出现原始颜色值；源码注释不要写会被识别为颜色的 `#2084` / `#1776`，统一写 `issue 2084` / `issue 1776`。
 - 焦点色统一 `--color-focus`。不要为追求一致而移平已有 `outline-offset`，也不要把全局链接强行加 `box-shadow` 外晕。
-- 首页独立消费 `--home-max: 1104px`。文明与文明加成详情 Hero 继续采用 `:has()` 主容器解耦的全幅通栏几何，禁止 `100vw` 负外边距；单位、建筑与科技详情 Hero 采用居中纯内容卡几何。内部内容按 `--page-gutter` 与 `--content-max` 单源居中。
-- 首页焦点卡消费 `--color-bento-*` 令牌，兼容深幕令牌 `--color-home-hero-*` 与详情/目录共用的 `--color-hero-scrim-*` 互不覆写；对比度矩阵保持 298 组全绿。
+- 文明、单位、建筑与科技详情的身份区是居中的内容卡；单条加成详情的头图通栏，用 `:has()` 与主容器解耦，禁止 `100vw` 负外边距。内部内容按 `--page-gutter` 与 `--content-max` 单源居中。
+- 首页焦点卡消费 `--color-bento-*` 令牌，兼容深幕令牌 `--color-home-hero-*` 与详情/目录共用的 `--color-hero-scrim-*` 互不覆写。
 - 单位、建筑与科技详情不使用装饰氛围图、生成式插图、来源不明图或替身图；纯内容卡高度由内容决定。文明与文明加成的可追溯原画保留来源、署名与失败回退，加载失败不得塌陷、破图或产生页面错误。本站不使用 AI 生成或重绘的配图。
 - 1v1/组队/商路等已退役入口不得借设计稿或旧截图回流；页面登记、导航和首页结构以 `pageRegistry` 与当前主干为准。
 
-## 6. 新页面 / 新功能接入 8 步核对清单
+## 9. 已登记的差异
+
+以下是 2026-12-24 走查 v0.270.44 时，线上与本文不一致的地方。整改以各 Issue 评审后的结论为准；结论与本文不同时，同步修订本文，上线后删掉对应行。
+
+| 差异                             | Issue                                                            |
+| -------------------------------- | ---------------------------------------------------------------- |
+| 筛选选中态不统一                 | [#2565](https://github.com/linhongcun/aoe2-analyzer/issues/2565) |
+| 文明加成目录筛选区、目录页头图标 | [#2566](https://github.com/linhongcun/aoe2-analyzer/issues/2566) |
+| 详情页章节导航                   | [#2567](https://github.com/linhongcun/aoe2-analyzer/issues/2567) |
+| 详情页页名与区块标题字号         | [#2568](https://github.com/linhongcun/aoe2-analyzer/issues/2568) |
+| 工具页输入框与步骤序号           | [#2569](https://github.com/linhongcun/aoe2-analyzer/issues/2569) |
+| 选择器未选状态                   | [#2570](https://github.com/linhongcun/aoe2-analyzer/issues/2570) |
+| 科技模拟器对象卡错位             | [#2571](https://github.com/linhongcun/aoe2-analyzer/issues/2571) |
+| 数据看板榜单对齐                 | [#2572](https://github.com/linhongcun/aoe2-analyzer/issues/2572) |
+| 红色用于正常数据                 | [#2573](https://github.com/linhongcun/aoe2-analyzer/issues/2573) |
+| 工具页页尾                       | [#2574](https://github.com/linhongcun/aoe2-analyzer/issues/2574) |
+| 地图详情卡片                     | [#2575](https://github.com/linhongcun/aoe2-analyzer/issues/2575) |
+| 单位 PK 结果区层级               | [#2576](https://github.com/linhongcun/aoe2-analyzer/issues/2576) |
+| 主按钮圆角与分享区               | [#2577](https://github.com/linhongcun/aoe2-analyzer/issues/2577) |
+
+## 10. 新页面 / 新功能接入 8 步核对清单
 
 1. 颜色零硬编码，全部走语义令牌。
 2. 判断轨 A/轨 B、软底与状态色，必要时补 `contrast.py` 矩阵。
 3. 字号 ≥12px，数字/单位使用 `.num` / `.nw`。
 4. 优先复用共享原语；凡文明单选入口必须复用 `CivPicker`（禁止新增文明 `<select>`，采用 `<label htmlFor={id}>` 兄弟结构、右栏 `≥901px` 为 `.cp-panel` 设 `left: auto; right: 0;`、特殊空值用 `none`、无效旧值用 `emptyText` + `invalid`、瞬态跳转用 `value=""` + `restoreFocusOnSelect={false}`）；凡游戏时代单选入口必须复用 `AgePicker`（禁止新增时代 `<select>` 或手写平铺按钮组，按场景选用 `popover` / `inline`，`popover` 须用 `<label htmlFor={id}>` 兄弟结构，空选项与无效旧值严禁借用时代图标）；可点目标保持 44×44 或已有透明热区协议。
 5. 默认、悬停、激活、禁用、焦点五态齐全，焦点可见且不破坏回焦。
-6. 1280 与 390 宽、浅/深主题均无横向溢出。
+6. 选中、按钮、输入框、折叠按第 6 节，页面顺序按第 7 节；1280 与 390 宽、浅/深主题均无横向溢出。
 7. 无外部字体/图标 CDN、无 emoji/Unicode 图标、无破图。
 8. 跑 lint、typecheck、layers、contrast、build 与按风险的单测/E2E。
 
-## 7. 系列消费契约与遗留登记
+## 11. 维护
 
-- 后续所有新页面与改版不得重复发明色板、字体、焦点或共享原语；如需扩展，先改令牌/原语并补门禁。
-- 原留归 `#1781` 的 `layout.css` 窄屏甘特图 `.tl-bar` 10px 与 `.tl-lab` 11px 两处 `<12px` 源码规则已彻底清零并归档，全站不再存在 `<12px` 豁免项。
-- `public/favicon.svg` 未随 issue 1776 改色；品牌 favicon 若调整需单独授权并同步精确快照测试。
+- 新页面与改版不另造色板、字体、焦点样式或平行组件；需要扩展时，先改令牌或共享原语并补检查，再更新本文。
+- 全站文字不小于 12px，没有豁免项。
+- `public/favicon.svg` 未随 issue 1776 改色；调整品牌图标需单独授权，并同步快照测试。
