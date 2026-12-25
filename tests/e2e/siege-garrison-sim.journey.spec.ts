@@ -19,6 +19,7 @@ import {
   type Page,
 } from './helpers/journey';
 import { assertAllStatIconConsumersAndCostBaseline, assertSimConfigCardAlignment } from './helpers/simLayoutAndIcons';
+import { expectEditableFormFields, expectInvalidFieldStyle, expectStepBadges } from './helpers/toolForms';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -544,4 +545,50 @@ test('/simulator config card alignment, 901px popover bounds, conditional row & 
 
 test('all five StatIcon consumers, Jurchens Castle real regen & OrderedCost inline baseline', async ({ page }) => {
   await assertAllStatIconConsumersAndCostBaseline(page);
+});
+
+test('tool form surfaces, step badges & healing 26->25 conditional alert across themes', async ({ page }) => {
+  const franksLink = '/garrison-healing?hv=1&b=82&civ=Franks&age=3&u=83&entry=enter&techs=&current=10&target=25';
+  for (const theme of ['light', 'dark'] as const) {
+    for (const width of [1280, 390, 360] as const) {
+      await openRoute(page, franksLink, '#healing-result-title', { viewport: { width, height: 844 }, theme });
+      if (width < 1024) {
+        const toggle = page.getByTestId('healing-conditions-toggle');
+        if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+      }
+      await expectStepBadges(page, ['1', '2', '3'], `healing@${width}-${theme}`);
+      await expectEditableFormFields(page, '.healing-fields :is(select, input:not([type="checkbox"]), .cp-trigger)', `healing@${width}-${theme}`);
+      await expect(page.locator('#healing-current-hp')).toHaveValue('10');
+      await expect(page.locator('#healing-target-hp')).toHaveValue('25');
+      await expectNoHorizontalOverflow(page, `healing@${width}-${theme}`);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const targetHp = page.locator('#healing-target-hp');
+  await targetHp.fill('26');
+  await expect(targetHp).toHaveAttribute('aria-invalid', 'true');
+  await expect(targetHp).toHaveAttribute('aria-describedby', /healing-error-target-hp/);
+  await expect(page.locator('#healing-error-target-hp .ic')).toBeVisible();
+  await expectInvalidFieldStyle(page, '#healing-target-hp', 'healing target hp invalid');
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await targetHp.fill('25');
+  await expect(targetHp).not.toHaveAttribute('aria-invalid');
+  await expect(targetHp).not.toHaveAttribute('aria-describedby');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await openRoute(page, '/siege', '#siege-unit', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expectStepBadges(page, ['1', '2'], 'siege steps');
+  await expectEditableFormFields(page, '.siege-page :is(#siege-unit, #siege-civ, #siege-building, #siege-defender-civ, .siege-step-input, .sbg-input-wrap)', 'siege fields');
+
+  await openRoute(page, '/simulator', '#simunit', { viewport: { width: 1280, height: 900 }, theme: 'dark' });
+  await expectStepBadges(page, ['1', '2'], 'simulator steps');
+  await expectEditableFormFields(page, '#simwork .simw-config .cp-trigger', 'simulator triggers');
+
+  await openRoute(page, '/relic-income', '#relic-civ', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expectStepBadges(page, ['1', '2', '3'], 'relic steps');
+  await expectEditableFormFields(page, '.relic-settings :is(#relic-civ, #relic-count, #relic-minutes, #relic-target, #relic-atheism)', 'relic fields');
+
+  await openRoute(page, '/market', '#market-civ-a', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expectStepBadges(page, [], 'market has no step badges');
+  await expectEditableFormFields(page, '.market-editor :is(select, input:not([type="checkbox"]), .cp-trigger)', 'market fields');
 });

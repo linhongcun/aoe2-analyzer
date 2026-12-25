@@ -1,14 +1,11 @@
 /* 数量步进器统一基础与物理分区样式（含持续生产需求行、多元供给卡与训练总价行；44x44+ 热区与容器断点）。 */
-.qty-stepper { display: flex; align-items: stretch; width: 100%; min-width: 134px; min-height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; }
-.qty-stepper.is-invalid { border-color: var(--color-bad); }
-.qty-stepper:focus-within { border-color: var(--color-focus); box-shadow: var(--focus-ring); }
+.qty-stepper { display: flex; align-items: stretch; width: 100%; min-width: 134px; min-height: 44px; overflow: hidden; }
 .qty-stepper > .qty-stepper-btn { flex: 0 0 44px; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: var(--color-surface-2); color: var(--color-text); cursor: pointer; }
 .qty-stepper > .qty-stepper-btn:first-child { border-right: 1px solid var(--color-border); }
 .qty-stepper > .qty-stepper-btn:last-child { border-left: 1px solid var(--color-border); }
 .qty-stepper > .qty-stepper-btn:hover:not(:disabled) { background: var(--color-control); }
-.qty-stepper > .qty-stepper-btn:disabled { background: var(--color-surface-2); color: var(--color-muted); cursor: not-allowed; }
-.qty-stepper > input.qty-stepper-input { flex: 1 1 0; width: auto; min-width: 44px; min-height: 44px; padding: 0 var(--space-1); border: 0; border-radius: 0; background: var(--color-surface); color: var(--color-text); text-align: center; font-size: var(--fs-body); font-weight: 600; }
-.qty-stepper.is-invalid > input.qty-stepper-input { background: var(--color-bad-soft); }
+.qty-stepper > .qty-stepper-btn:disabled { background: var(--color-surface-2); color: var(--color-muted); cursor: not-allowed; opacity: 1; }
+.qty-stepper > input.qty-stepper-input { flex: 1 1 0; width: auto; min-width: 44px; min-height: 44px; padding: 0 var(--space-1); border: 0; border-radius: 0; background: transparent; color: var(--color-text); text-align: center; font-size: var(--fs-sm); font-weight: 600; }
 .qty-stepper > :is(.qty-stepper-btn, input.qty-stepper-input):focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 
 /* 持续生产需求行、供给卡与训练总价行：三段物理分隔线（45/46/47px 热区防误触） */
@@ -21,9 +18,6 @@
   column-gap: 2px;
   min-width: 141px;
   min-height: 47px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
   overflow: visible;
 }
 .train-total-page .train-total-row .qty-stepper { isolation: isolate; width: auto; align-self: stretch; margin-inline: -1px; }
@@ -61,7 +55,7 @@
 :is(
   section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
   section.production-page[data-testid='army-supply-page'] .production-supply-panel
-) .qty-stepper:focus-within { border-color: var(--color-focus); box-shadow: none; }
+) .qty-stepper:focus-within:not(.is-invalid) { border-color: var(--color-control-border); box-shadow: none; }
 :is(
   section.production-page[data-testid='production-page'] :is(.production-row, .production-supply-panel),
   section.production-page[data-testid='army-supply-page'] .production-supply-panel

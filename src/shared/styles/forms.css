@@ -1,0 +1,358 @@
+/* 工具页共享表单底座：统一可编辑、悬停/展开、禁用/只读、无效与键盘焦点五态。
+ * 优先级链：禁用/只读 -> 无效 -> 展开/按下/悬停 -> 常态；焦点环独立叠加，不盖过无效红框。
+ * 仅作用于工具页根作用域，排除目录筛选、单位 PK、阵容推荐、数据看板、沙盘图文卡与环境胶囊。 */
+
+/* —— 1. 常规可编辑控件（原生 select、文本/数字 input、弹层选择器触发器与复合框外壳） —— */
+:is(
+  .healing-page,
+  .siege-page,
+  .eco-payoff,
+  .construction-page,
+  .relic-income,
+  .market-page,
+  .production-page,
+  .train-total-page,
+  .army-cost-page,
+  .train-compare-page
+) :is(
+  select,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget),
+  textarea,
+  .cp-trigger,
+  .army-unit-button,
+  .sbg-input-wrap,
+  .eco-stepper,
+  .con-stepper,
+  .qty-stepper
+),
+#simwork .simw-config :is(
+  .cp-trigger,
+  .civpick.agep-pick.is-auto .cp-trigger.agep-trigger
+),
+#simwork .share-link-manual input,
+#builds.pane :is(
+  .cbo-prod-row select,
+  .cbo-ft-unit-row select,
+  .cbo-prod-picker .uop-trigger,
+  .cbo-ft-picker .uop-trigger,
+  .sbx-ms-opp-field .cp-trigger,
+  .sde-side-card .cp-trigger,
+  .sbx-horizon-input,
+  .sbx-arena-num-input,
+  .sde-time-input,
+  .sde-qty-input,
+  .cbo-start-stepper,
+  .cbo-result textarea,
+  .sde-manual-copy textarea,
+  .sbx-share-manual
+) {
+  box-sizing: border-box;
+  min-height: 44px;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+}
+
+/* 触发器内部主值统一为 13px；次行来源信息保留既有 12px。 */
+:is(
+  .healing-page,
+  .siege-page,
+  .eco-payoff,
+  .construction-page,
+  .relic-income,
+  .market-page,
+  .production-page,
+  .train-total-page,
+  .army-cost-page,
+  .train-compare-page
+) :is(.cp-trigger, .army-unit-button) :is(.cp-name, .agep-trigger-text, .uop-trigger-zh, .army-unit-btn-zh),
+#simwork .simw-config .cp-trigger :is(.cp-name, .agep-trigger-text, .uop-trigger-zh),
+#builds.pane :is(.cbo-prod-picker, .cbo-ft-picker, .sbx-ms-opp-field, .sde-side-card) .cp-trigger :is(.cp-name, .agep-trigger-text, .uop-trigger-zh) {
+  font-size: var(--fs-sm);
+}
+
+/* 复合框内部数字输入保持无外框与等宽加粗数字，由外壳统一描边与圆角。 */
+:is(.eco-payoff, .construction-page) :is(.eco-stepper-input, .con-stepper-input),
+:is(.production-page, .train-total-page) .qty-stepper > input.qty-stepper-input,
+.siege-page .sbg-input-wrap > input,
+#builds.pane .cbo-start-stepper > .cbo-start-num-input {
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--color-text);
+  font-family: var(--font-num);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+/* 占位文字统一令牌。 */
+:is(
+  .healing-page,
+  .siege-page,
+  .eco-payoff,
+  .construction-page,
+  .relic-income,
+  .market-page,
+  .production-page,
+  .train-total-page,
+  .army-cost-page,
+  .train-compare-page,
+  #simwork,
+  #builds.pane
+) :is(input, textarea)::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
+
+/* —— 2. 悬停、按下、展开（仅有效且可编辑态切换青色边框） —— */
+:is(
+  .healing-page,
+  .siege-page,
+  .eco-payoff,
+  .construction-page,
+  .relic-income,
+  .market-page,
+  .production-page,
+  .train-total-page,
+  .army-cost-page,
+  .train-compare-page
+) :is(
+  select,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget),
+  textarea,
+  .cp-trigger,
+  .army-unit-button
+):not(:disabled):not([aria-disabled='true']):not([readonly]):not([aria-invalid='true']):is(:hover, :active, [aria-expanded='true']),
+:is(.eco-payoff, .construction-page) :is(.eco-stepper, .con-stepper):not(.is-invalid):not(:has(> input:disabled)):hover,
+:is(.production-page, .train-total-page) .qty-stepper:not(.is-invalid):not(:has(> input:disabled)):hover,
+.siege-page .sbg-input-wrap:not(.is-invalid):not(:has(> input:disabled)):hover,
+#simwork .simw-config :is(.cp-trigger, .civpick.agep-pick.is-auto .cp-trigger.agep-trigger):not(:disabled):not([aria-disabled='true']):not([aria-invalid='true']):is(:hover, :active, [aria-expanded='true']),
+#builds.pane :is(
+  .cbo-prod-row select,
+  .cbo-ft-unit-row select,
+  .cbo-prod-picker .uop-trigger,
+  .cbo-ft-picker .uop-trigger,
+  .sbx-ms-opp-field .cp-trigger,
+  .sde-side-card .cp-trigger,
+  .sbx-horizon-input,
+  .sbx-arena-num-input,
+  .sde-time-input,
+  .sde-qty-input
+):not(:disabled):not([aria-disabled='true']):not([readonly]):not([aria-invalid='true']):not(.is-invalid):is(:hover, :active, [aria-expanded='true']),
+#builds.pane .cbo-start-field:not(.is-invalid) > .cbo-start-stepper:not(:has(> input:disabled)):hover {
+  border-color: var(--color-accent);
+}
+
+/* —— 3. 报错/无效态（优先级高于 hover / active / expanded） —— */
+:is(
+  .healing-page,
+  .siege-page,
+  .eco-payoff,
+  .construction-page,
+  .relic-income,
+  .market-page,
+  .production-page,
+  .train-total-page,
+  .army-cost-page,
+  .train-compare-page
+) :is(
+  select,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget),
+  textarea,
+  .cp-trigger,
+  .army-unit-button
+)[aria-invalid='true']:not(:disabled):not([aria-disabled='true']),
+:is(.eco-payoff, .construction-page) :is(.eco-stepper, .con-stepper).is-invalid:not(:has(> input:disabled)),
+:is(.production-page, .train-total-page) .qty-stepper.is-invalid:not(:has(> input:disabled)),
+.siege-page .sbg-input-wrap.is-invalid:not(:has(> input:disabled)),
+#simwork .simw-config :is(.cp-trigger, .civpick.agep-pick.is-auto .cp-trigger.agep-trigger)[aria-invalid='true']:not(:disabled):not([aria-disabled='true']),
+#builds.pane :is(
+  .cbo-prod-row select,
+  .cbo-ft-unit-row select,
+  .cbo-prod-picker .uop-trigger,
+  .cbo-ft-picker .uop-trigger,
+  .sbx-ms-opp-field .cp-trigger,
+  .sde-side-card .cp-trigger,
+  .sbx-horizon-input,
+  .sbx-arena-num-input,
+  .sde-time-input,
+  .sde-qty-input
+):is([aria-invalid='true'], .is-invalid):not(:disabled):not([aria-disabled='true']),
+#builds.pane .cbo-start-field.is-invalid > .cbo-start-stepper:not(:has(> input:disabled)) {
+  border-color: var(--color-bad);
+  background-color: var(--color-bad-soft);
+  color: var(--color-text);
+}
+
+/* 复合框无效态内部数字框透明以透出外壳 soft 红底。 */
+:is(.eco-payoff, .construction-page) :is(.eco-stepper, .con-stepper).is-invalid > input,
+:is(.production-page, .train-total-page) .qty-stepper.is-invalid > input.qty-stepper-input,
+.siege-page .sbg-input-wrap.is-invalid > input,
+#builds.pane .cbo-start-field.is-invalid > .cbo-start-stepper > .cbo-start-num-input {
+  background-color: transparent;
+}
+
+/* 无效态触发器内部文字保持正文对比度。 */
+:is(
+  .healing-page,
+  .siege-page,
+  .eco-payoff,
+  .construction-page,
+  .relic-income,
+  .market-page,
+  .production-page,
+  .train-total-page,
+  .army-cost-page,
+  .train-compare-page
+) .cp-trigger[aria-invalid='true']:not(:disabled) :is(.cp-name, .agep-trigger-text, .uop-trigger-zh),
+#simwork .simw-config .cp-trigger[aria-invalid='true']:not(:disabled) :is(.cp-name, .agep-trigger-text, .uop-trigger-zh) {
+  color: var(--color-text);
+}
+
+/* —— 4. 禁用/只读态（最高优先级，覆盖 :disabled、fieldset:disabled、[aria-disabled='true'] 与 [readonly]） —— */
+:is(
+  .healing-page,
+  .siege-page,
+  .eco-payoff,
+  .construction-page,
+  .relic-income,
+  .market-page,
+  .production-page,
+  .train-total-page,
+  .army-cost-page,
+  .train-compare-page
+) :is(
+  select,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget),
+  textarea,
+  .cp-trigger,
+  .army-unit-button
+):is(:disabled, [aria-disabled='true'], [readonly]),
+:is(.eco-payoff, .construction-page) :is(.eco-stepper, .con-stepper):has(> input:disabled),
+:is(.production-page, .train-total-page) .qty-stepper:has(> input:disabled),
+.siege-page .sbg-input-wrap:has(> input:disabled),
+#simwork .simw-config :is(.cp-trigger, .civpick.agep-pick.is-auto .cp-trigger.agep-trigger):is(:disabled, [aria-disabled='true']),
+#simwork .share-link-manual input[readonly],
+#builds.pane :is(
+  .cbo-prod-row select,
+  .cbo-ft-unit-row select,
+  .cbo-prod-picker .uop-trigger,
+  .cbo-ft-picker .uop-trigger,
+  .sbx-ms-opp-field .cp-trigger,
+  .sde-side-card .cp-trigger,
+  .sbx-horizon-input,
+  .sbx-arena-num-input,
+  .sde-time-input,
+  .sde-qty-input,
+  .cbo-result textarea,
+  .sde-manual-copy textarea,
+  .sbx-share-manual
+):is(:disabled, [aria-disabled='true'], [readonly]),
+#builds.pane .cbo-start-stepper:has(> input:disabled) {
+  border-color: var(--color-border);
+  background-color: var(--color-surface-2);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* 禁用态内部子节点继承 muted 灰，禁止固有字色盖过禁用态。 */
+:is(
+  .healing-page,
+  .siege-page,
+  .eco-payoff,
+  .construction-page,
+  .relic-income,
+  .market-page,
+  .production-page,
+  .train-total-page,
+  .army-cost-page,
+  .train-compare-page
+) :is(.cp-trigger, .army-unit-button):is(:disabled, [aria-disabled='true']) :is(.cp-name, .agep-trigger-text, .uop-trigger-zh, .uop-trigger-meta, .agep-chevron, .uop-chevron, .ic, small, .army-unit-btn-zh, .army-unit-btn-sub),
+#simwork .simw-config :is(.cp-trigger, .civpick.agep-pick.is-auto .cp-trigger.agep-trigger):is(:disabled, [aria-disabled='true']) :is(.cp-name, .agep-trigger-text, .uop-trigger-zh, .agep-chevron, .uop-chevron, .ic, small),
+#builds.pane :is(.cbo-prod-picker .uop-trigger, .cbo-ft-picker .uop-trigger, .sbx-ms-opp-field .cp-trigger, .sde-side-card .cp-trigger):is(:disabled, [aria-disabled='true']) :is(.cp-name, .agep-trigger-text, .uop-trigger-zh, .uop-trigger-meta, .agep-chevron, .uop-chevron, .ic, small),
+:is(.eco-payoff, .construction-page) :is(.eco-stepper, .con-stepper):has(> input:disabled) > input,
+:is(.production-page, .train-total-page) .qty-stepper:has(> input:disabled) > input.qty-stepper-input,
+.siege-page .sbg-input-wrap:has(> input:disabled) > :is(input, .sbg-input-unit),
+#builds.pane .cbo-start-stepper:has(> input:disabled) > .cbo-start-num-input {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+/* 只读分享链接回退框保持等宽字体以便聚焦/全选/复制。 */
+:is(
+  .healing-page,
+  .siege-page,
+  .eco-payoff,
+  .construction-page,
+  .relic-income,
+  .market-page,
+  .production-page,
+  .train-total-page,
+  .army-cost-page,
+  .train-compare-page,
+  #simwork,
+  #builds.pane
+) :is(textarea[readonly], input[readonly]) {
+  font-family: var(--font-mono);
+}
+
+/* —— 5. 键盘焦点外环（独立叠加，不改写无效红边或引发位移） —— */
+:is(
+  .healing-page,
+  .siege-page,
+  .eco-payoff,
+  .construction-page,
+  .relic-income,
+  .market-page,
+  .production-page,
+  .train-total-page,
+  .army-cost-page,
+  .train-compare-page
+) :is(
+  select,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget),
+  textarea,
+  .cp-trigger,
+  .army-unit-button
+):focus-visible,
+#simwork .simw-config :is(.cp-trigger, .civpick.agep-pick.is-auto .cp-trigger.agep-trigger):focus-visible,
+#builds.pane :is(
+  .cbo-prod-row select,
+  .cbo-ft-unit-row select,
+  .cbo-prod-picker .uop-trigger,
+  .cbo-ft-picker .uop-trigger,
+  .sbx-ms-opp-field .cp-trigger,
+  .sde-side-card .cp-trigger,
+  .sbx-horizon-input,
+  .sbx-arena-num-input,
+  .sde-time-input,
+  .sde-qty-input,
+  .cbo-result textarea,
+  .sde-manual-copy textarea,
+  .sbx-share-manual
+):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* 复合框外壳通过 :has(> :focus-visible) 绘制外青环，避免 overflow: hidden 裁切；无效时保留红内边。 */
+:is(.eco-payoff, .construction-page) :is(.eco-stepper, .con-stepper):has(> :focus-visible),
+:is(.production-page, .train-total-page) .qty-stepper:has(> :focus-visible),
+.siege-page .sbg-input-wrap:has(> input:focus-visible),
+#builds.pane .cbo-start-stepper:has(> :focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+:is(.eco-payoff, .construction-page) :is(.eco-stepper, .con-stepper):focus-within:not(.is-invalid),
+.siege-page .sbg-input-wrap:focus-within:not(.is-invalid) {
+  border-color: var(--color-control-border);
+  box-shadow: none;
+}
+.siege-page .sbg-input-wrap > input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}

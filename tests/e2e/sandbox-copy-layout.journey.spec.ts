@@ -3,6 +3,7 @@
  */
 import { expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, openRoute, test } from './helpers/journey';
 import { activateSandboxAnimation, activateSandboxChart, ensureSandboxSummaryOpen, SANDBOX_AXE_TAGS, seekSandboxClock } from './helpers/sandbox';
+import { expectSandboxStartSteppersUnclipped, expectStepBadges } from './helpers/toolForms';
 
 const DEFAULT_PLAN = '/sandbox?v=1&step=36';
 const STABLE_SCOUT = '/sandbox?v=1&prod=83%3A109%3A1%2C448%3A101%3A1&step=21';
@@ -253,4 +254,45 @@ test('stale edit, infeasible never green no-wait, no_legal_action focus & nomad 
   await expect(page.getByTestId('sbx-bn-strip')).toHaveCount(0);
   await expect(page.getByTestId('sbx-kpi-grid')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
+});
+
+test('sandbox 360px start steppers unclipped, step badges, start/horizon/arena error icons & conditional describedby', async ({ page }) => {
+  await openRoute(page, '/sandbox', '[data-testid="cbo-start-editor"]', { viewport: { width: 360, height: 800 }, theme: 'light' });
+  await expectStepBadges(page, ['1', '2'], 'sandbox steps');
+  await expectSandboxStartSteppersUnclipped(page);
+
+  const foodInput = page.getByTestId('cbo-start-input-food');
+  await foodInput.fill('-1');
+  await expect(page.locator('#cbo-start-err-food .ic')).toBeVisible();
+  await foodInput.fill('200');
+  await expect(page.locator('#cbo-start-err-food')).toHaveCount(0);
+
+  await page.getByTestId('cbo-adv-toggle').click();
+  await page.locator('[data-horizon-opt="custom"]').click();
+  const horizonInput = page.locator('#cbo-horizon-input');
+  await horizonInput.fill('99');
+  await expect(page.locator('#cbo-horizon-err .ic')).toBeVisible();
+  await horizonInput.fill('20');
+  await expect(page.locator('#cbo-horizon-err')).toHaveCount(0);
+
+  await openRoute(page, '/sandbox?map=arena', '[data-testid="cbo-generate"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.getByTestId('cbo-generate').click();
+  await expect(page.getByTestId('arena-tab-castle').or(page.locator('[data-testid="sandbox-map-strategy"]'))).toBeVisible({ timeout: 15_000 });
+  const strategyToggle = page.locator('[data-testid="sandbox-map-strategy"] .sbx-ms-toggle');
+  if (await strategyToggle.isVisible()) {
+    const expanded = await strategyToggle.getAttribute('aria-expanded');
+    if (expanded !== 'true') await strategyToggle.click();
+  }
+  const castleTab = page.getByRole('tab', { name: /前置拍堡/ });
+  if (await castleTab.isVisible()) await castleTab.click();
+  const buildersInput = page.getByTestId('arena-builders-input');
+  await expect(buildersInput).toBeVisible();
+  await buildersInput.fill('201');
+  await expect(buildersInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(buildersInput).toHaveAttribute('aria-describedby', 'arena-builders-error');
+  await expect(page.locator('#arena-builders-error .ic')).toBeVisible();
+  await buildersInput.fill('6');
+  await expect(buildersInput).toHaveAttribute('aria-invalid', 'false');
+  await expect(buildersInput).not.toHaveAttribute('aria-describedby');
+  await expect(page.locator('#arena-builders-error')).toHaveCount(0);
 });

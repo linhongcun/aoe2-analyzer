@@ -15,6 +15,7 @@ import {
   withWatchedTab,
 } from './helpers/journey';
 import { expectQtyStepperGeometry, PROD_AXE_TAGS } from './helpers/production';
+import { expectEditableFormFields, expectStepBadges } from './helpers/toolForms';
 
 const BASE_ROUTE = '/production?civ=Burgundians&age=3&walk=3&farm=1&techs=&rows=38:101:2,83:109:1';
 const SUPPLY_ROUTE = `${BASE_ROUTE}&sup=1&relics=4&ships=8`;
@@ -136,6 +137,8 @@ test('multi-supply steppers (relics & fishing ships) geometry, sharing & WCAG AA
   if (relicsId) await expectQtyStepperGeometry(page, `#${relicsId}`, 'supply-relics');
   if (shipsId) await expectQtyStepperGeometry(page, `#${shipsId}`, 'supply-ships');
 
+  await expectStepBadges(page, [], 'production has no step badges');
+  await expectEditableFormFields(page, '.production-page :is(select, input[type="text"]:not(.qty-stepper-input), .cp-trigger, .qty-stepper)', 'production fields');
   await expectResponsiveClean(page, { scope: 'main .pane', widths: [360, 1280], themes: ['light', 'dark'], label: 'prod-stepper' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: 'main .pane', tags: PROD_AXE_TAGS, label: 'prod-stepper axe' });

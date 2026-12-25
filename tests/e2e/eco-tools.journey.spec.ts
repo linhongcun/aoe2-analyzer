@@ -12,6 +12,7 @@ import {
   pickAge,
   test,
 } from './helpers/journey';
+import { expectDisabledFieldStyle, expectEditableFormFields, expectStepBadges } from './helpers/toolForms';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -42,6 +43,30 @@ test('/eco-payoff: payback calculation, share roundtrip, 0-villager boundary & v
   await expect(page.getByRole('alert')).toContainText('链接参数');
   await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
 
+  await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]');
+  await expectStepBadges(page, ['1', '2', '3'], 'eco-payoff steps');
+  for (const theme of ['light', 'dark'] as const) {
+    for (const width of [1280, 390, 360] as const) {
+      await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]', { viewport: { width, height: 844 }, theme });
+      await expectEditableFormFields(page, '.eco-payoff :is(#eco-civ, #eco-age, #eco-target, #eco-minutes, #eco-distance)', `eco-payoff@${width}-${theme}`);
+      await expectNoHorizontalOverflow(page, `eco-payoff@${width}-${theme}`);
+    }
+  }
+  await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const foodInput = page.getByRole('textbox', { name: '食物村民数', exact: true });
+  const foodDec = page.getByRole('button', { name: '食物村民数减少一人', exact: true });
+  const foodInc = page.getByRole('button', { name: '食物村民数增加一人', exact: true });
+  await expect(foodInput).toHaveValue('0');
+  await expect(foodDec).toBeDisabled();
+  await foodInc.click();
+  await expect(foodInput).toHaveValue('1');
+  await expect(foodDec).toBeEnabled();
+  await foodDec.click();
+  await expect(foodInput).toHaveValue('0');
+  await expect(foodDec).toBeDisabled();
+  await openRoute(page, '/eco-payoff?target=no&age=2&age=3', '.eco-errors', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expectDisabledFieldStyle(page, '#eco-civ', 'eco locked civ');
+  await expectDisabledFieldStyle(page, '#eco-target', 'eco locked target');
   await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]');
   await expectResponsiveClean(page, { scope: 'main .pane', widths: [360, 1280], themes: ['light', 'dark'], label: 'eco-payoff' });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -89,6 +114,8 @@ test('/construction: multi-builder speed, idle-gather loss, Sicilians/Cumans TC 
   await expect(page.getByLabel('警戒箭塔', { exact: true })).toBeChecked();
   await expect(page.getByTestId('construction-seconds')).toBeVisible();
 
+  await expectStepBadges(page, ['1', '2', '3'], 'construction steps');
+  await expectEditableFormFields(page, '.construction-page :is(#construction-civ, #construction-age, #construction-building, #construction-task)', 'construction fields');
   await expectResponsiveClean(page, { scope: 'main .pane', widths: [360, 1280], themes: ['light', 'dark'], label: 'construction' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: 'main .pane', tags: AXE_TAGS, label: 'construction axe' });

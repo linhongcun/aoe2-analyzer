@@ -1,7 +1,7 @@
 /* 多人施工：配置表单、步进器与结果栏样式 */
 .construction-page { display: grid; gap: var(--space-5); font-size: 16px; }
 .construction-page .cp-trigger small { display: none; }
-.construction-page :is(input, select, textarea, button, summary, a):focus-visible { box-shadow: var(--focus-ring); }
+.construction-page :is(button, summary, a):focus-visible { box-shadow: var(--focus-ring); }
 .construction-page .construction-grid { min-width: 0; gap: var(--space-5); align-items: start; }
 @media (min-width: 901px) { .construction-page .construction-grid { grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); } }
 
@@ -50,17 +50,11 @@
 .construction-settings select {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
   padding: var(--space-2) var(--space-3);
-  background-color: var(--color-control);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--fs-sm);
 }
 .construction-settings select { padding-right: 36px; }
-.construction-page .construction-settings input[aria-invalid='true'] { border-color: var(--color-bad); background: var(--color-bad-soft); }
 
 .construction-field-error { align-items: flex-start; color: var(--color-bad); font-size: var(--fs-xs); font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
 .construction-field-error > .ic { width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; }
@@ -74,14 +68,9 @@
   align-items: stretch;
   width: 100%;
   min-width: 138px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
   overflow: hidden;
   box-sizing: border-box;
 }
-.con-stepper.is-invalid { border-color: var(--color-bad); }
-.con-stepper:focus-within { border-color: var(--color-focus); box-shadow: var(--focus-ring); }
 .con-stepper-btn {
   display: inline-flex;
   align-items: center;
@@ -101,7 +90,7 @@
 .con-stepper-btn:first-child { border-right: 1px solid var(--color-border); }
 .con-stepper-btn:last-child { border-left: 1px solid var(--color-border); }
 .con-stepper-btn:hover:not(:disabled) { background: var(--color-control); }
-.con-stepper-btn:disabled { background: var(--color-surface-2); color: var(--color-muted); cursor: not-allowed; }
+.con-stepper-btn:disabled { background: var(--color-surface-2); color: var(--color-muted); cursor: not-allowed; opacity: 1; }
 .con-stepper-btn .ic { width: 16px; height: 16px; pointer-events: none; }
 .con-stepper-input {
   width: 100%;
@@ -111,15 +100,14 @@
   padding: 0 var(--space-1);
   border: 0;
   border-radius: 0;
-  background: var(--color-surface);
+  background: transparent;
   color: var(--color-text);
   text-align: center;
   font-family: var(--font-num);
-  font-size: 16px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   box-sizing: border-box;
 }
-.con-stepper.is-invalid .con-stepper-input { background: var(--color-bad-soft); }
 .con-stepper-btn:focus-visible, .con-stepper-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; box-shadow: none; }
 
 .construction-quick-builders { margin-top: var(--space-4); }

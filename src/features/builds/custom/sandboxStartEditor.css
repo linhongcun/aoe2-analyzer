@@ -125,12 +125,8 @@
   grid-template-columns: 44px minmax(46px, 1fr) 44px;
   align-items: stretch;
   min-height: 46px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
   overflow: hidden;
 }
-#builds.pane .cbo-start-field.is-invalid .cbo-start-stepper { border-color: var(--color-bad); }
 #builds.pane .cbo-start-step-btn {
   display: inline-flex;
   align-items: center;
@@ -144,7 +140,7 @@
   cursor: pointer;
 }
 #builds.pane .cbo-start-step-btn:hover:not(:disabled) { background: var(--color-surface-2); color: var(--color-accent); }
-#builds.pane .cbo-start-step-btn:disabled { color: var(--color-muted); opacity: 0.45; cursor: not-allowed; }
+#builds.pane .cbo-start-step-btn:disabled { color: var(--color-muted); opacity: 1; cursor: not-allowed; }
 #builds.pane .cbo-start-num-input {
   width: 100%;
   min-width: 46px;
@@ -154,11 +150,12 @@
   border-inline: 1px solid var(--color-line);
   background: transparent;
   color: var(--color-text);
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--fs-sm);
+  font-weight: 600;
   text-align: center;
 }
-#builds.pane .cbo-start-field-err { margin: 0; font-size: 12px; line-height: 1.4; color: var(--color-bad); font-weight: 600; }
+#builds.pane .cbo-start-field-err { align-items: flex-start; margin: 0; font-size: 12px; line-height: 1.4; color: var(--color-bad); font-weight: 600; }
+#builds.pane .cbo-start-field-err > .ic { width: 14px; height: 14px; flex: none; margin-top: 1px; color: var(--color-bad); }
 #builds.pane .cbo-tc-radio-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 #builds.pane .cbo-tc-radio {
   min-height: 46px;
@@ -413,6 +410,13 @@
   #builds.pane .cbo-preset-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #builds.pane .cbo-preset-btn:nth-child(-n + 3) { grid-column: span 2; }
   #builds.pane .cbo-preset-btn:nth-child(n + 4) { grid-column: span 3; }
+}
+@container cbo-start (width < 324px) {
+  #builds.pane .cbo-start-field:has(> .cbo-start-stepper) { padding-inline: var(--space-1); }
+}
+@container cbo-start (width < 300px) {
+  #builds.pane .cbo-start-stock-grid,
+  #builds.pane .cbo-start-entities-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 1140px) and (min-width: 961px) {
   #builds.pane .cbo-steady { padding: var(--space-4); }

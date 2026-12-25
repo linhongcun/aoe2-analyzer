@@ -1,4 +1,4 @@
-/** 驻军回血的编号条件表单面板（01 驻留条件 / 02 恢复区间 / 03 相关科技）。 */
+/** 驻军回血的编号条件表单面板（1 驻留条件 / 2 恢复区间 / 3 相关科技）。 */
 import { civByEn } from '../../data';
 import { getGarrisonBuildingAge, type GarrisonCandidate, type GarrisonEntry } from '../../domain/garrisonGeneral';
 import { availableHealingTechs, toggleHealingTech, type HealingConfig, type HealingContext, type HealingResult } from '../../domain/garrisonHealing';
@@ -98,7 +98,7 @@ export function HealingConfigPanel({
 
       <section className="healing-card ds-card-lg" aria-labelledby="healing-step-1">
         <div className="healing-panel-head">
-          <span className="ds-step-badge" aria-hidden="true">01</span>
+          <span className="ds-step-badge" aria-hidden="true">1</span>
           <h2 id="healing-step-1">驻留条件</h2>
         </div>
 
@@ -165,7 +165,7 @@ export function HealingConfigPanel({
 
       <section className="healing-card ds-card-lg" aria-labelledby="healing-step-2">
         <div className="healing-panel-head">
-          <span className="ds-step-badge" aria-hidden="true">02</span>
+          <span className="ds-step-badge" aria-hidden="true">2</span>
           <h2 id="healing-step-2">恢复区间</h2>
         </div>
 
@@ -211,7 +211,7 @@ export function HealingConfigPanel({
 
       <section className="healing-card ds-card-lg" aria-labelledby="healing-step-3">
         <div className="healing-panel-head">
-          <span className="ds-step-badge" aria-hidden="true">03</span>
+          <span className="ds-step-badge" aria-hidden="true">3</span>
           <h2 id="healing-step-3">相关科技</h2>
         </div>
 

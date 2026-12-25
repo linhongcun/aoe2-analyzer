@@ -1,7 +1,7 @@
 /* 市场买卖页面、撤销覆盖工具、对照卡与明细表样式 */
 .market-page { display: grid; gap: var(--space-5); font-size: var(--fs-body); }
 .market-page .num, .market-page .nw { display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.market-page :is(button, input, select, textarea, summary, a):focus-visible { outline-offset: 3px; box-shadow: var(--focus-ring); }
+.market-page :is(button, summary, a):focus-visible { outline-offset: 3px; box-shadow: var(--focus-ring); }
 .market-page button:where(:not(.cp-x)),
 .market-page input:not([type='checkbox']):where(:not(.cp-q)),
 .market-page select,
@@ -105,8 +105,8 @@
 .market-page .market-check input.ds-check-input:focus-visible::before { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 .market-editor input:not([type='checkbox']):where(:not(.cp-q)),
-.market-editor select { width: 100%; min-width: 0; max-width: 100%; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background-color: var(--color-control); color: var(--color-text); }
-.market-editor input[aria-invalid='true'], .market-editor select[aria-invalid='true'] { border-color: var(--color-bad); background: var(--color-bad-soft); }
+.market-editor select { width: 100%; min-width: 0; max-width: 100%; padding: var(--space-2) var(--space-3); }
+.market-editor select { padding-right: 36px; }
 .market-page .eco-field-error { color: var(--color-bad); font-size: var(--fs-sm); font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
 
 .market-base { padding: var(--space-2) 0 var(--space-4); border-top: 1px solid var(--color-line); }

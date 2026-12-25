@@ -46,7 +46,7 @@
 | 目录页、工具页页名 | `--fs-page-h1` 40px                 | `--fs-page-h1-sm` 30px（目录页现为 32px） | 800     |
 | 工具页卡片标题     | `--fs-h3` 18px（持续生产现为 20px） | 18px                                      | 700     |
 | 正文               | `--fs-body` 15px                    | 15px                                      | 400     |
-| 说明、表单、按钮   | `--fs-sm` 13px                      | 13px                                      | 400–600 |
+| 说明、表单、按钮   | `--fs-sm` 13px（桌面与手机表单主值统一） | 13px                                      | 400–600 |
 | 标签、注释、刻度   | `--fs-xs` 12px                      | 12px                                      | 400–600 |
 
 - 页名是全页最大的文字；核心结果数字可以更大，每页最多一处。同一页内同级标题只用一档字号。
@@ -111,10 +111,16 @@
 
 ### 输入框与选择器
 
-- 高 44px，圆角 `--radius-sm`，默认样式取自 `base.css`。同一张卡里可编辑控件的底色、圆角和字号必须一致，不同底色只表示不可编辑。
-- 并排的字段标签在同一基线，控件等高，撑满各自的列。
+- 工具页共享表单样式集中定义于 `src/shared/styles/forms.css`（并在 `src/shared/styles/picker-base.css` 与 `src/shared/ui/AgePicker.css` 收口弹层选择器基础表面与禁用态；通用按钮默认与主次胶囊仍归 `base.css`）。
+- 桌面与手机统一：最小高 44px（复合步进器保留防误触物理分区几何）、圆角 `--radius-sm`（8px）、主值字号 `--fs-sm`（13px，数字可用字重 600 与等宽 tabular-nums，次行来源信息可保留 12px）。
+- 状态优先级固定为：**禁用 / 只读 → 可编辑但无效 → 可编辑且展开 / 按下 / 悬停 → 常态**，键盘焦点环独立叠加（禁止悬停或 `:focus-within` 盖回无效红框）：
+  - **可编辑常态**：`background-color: var(--color-surface)`、边框 `1px solid var(--color-control-border)`；
+  - **悬停 / 按下 / 展开**：仅有效可编辑项切换边框为 `var(--color-accent)`，保留底色、尺寸与原生下拉箭头；
+  - **禁用 / 只读态**：`background-color: var(--color-surface-2)`、`color: var(--color-muted)`、边框 `1px solid var(--color-border)`、`opacity: 1`、`cursor: not-allowed`（覆盖 `:disabled` 含祖先 `fieldset:disabled`、`[aria-disabled="true"]` 与 `[readonly]`；只读链接回退框保持 `--font-mono` 可聚焦/全选/复制）；
+  - **无效态（`aria-invalid="true"`）**：`background-color: var(--color-bad-soft)`、`border-color: var(--color-bad)`、正文 `var(--color-text)`，紧跟字段放 `Icon name="triangle-alert"` 与红字改法，仅在出错时向 `aria-describedby` 条件追加错误 ID；
+  - **键盘焦点（`:focus-visible`）**：`2px solid var(--color-focus)` 外环（常规 `outline-offset: 2px`，复合框经 `:has(> :focus-visible)` 在外壳画环避免裁切，无效时内红边与外青环并存）。
+- 同一张卡里可编辑控件的底色、圆角和字号必须一致，不同底色只表示不可编辑；并排字段标签在同一基线，控件等高撑满列。
 - 未选择时文字靠左，与相邻下拉对齐，不留空白图标位，也不借用某个时代或文明的图标。
-- 报错紧跟字段，写清怎么改。
 
 ### 折叠、表格与榜单
 
@@ -162,7 +168,6 @@
 | -------------------------------- | ---------------------------------------------------------------- |
 | 文明加成目录筛选区、目录页头图标 | [#2566](https://github.com/linhongcun/aoe2-analyzer/issues/2566) |
 | 详情页页名与区块标题字号         | [#2568](https://github.com/linhongcun/aoe2-analyzer/issues/2568) |
-| 工具页输入框与步骤序号           | [#2569](https://github.com/linhongcun/aoe2-analyzer/issues/2569) |
 | 工具页页尾                       | [#2574](https://github.com/linhongcun/aoe2-analyzer/issues/2574) |
 | 地图详情卡片                     | [#2575](https://github.com/linhongcun/aoe2-analyzer/issues/2575) |
 
