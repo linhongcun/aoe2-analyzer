@@ -39,7 +39,7 @@ import { perUnitCost, unitTrainCount } from '../../../domain/trainBatch';
 import type { Building, Effect, StatSet, Tech, Unit } from '../../../domain/types';
 import { resolveUnitOrForm } from '../../../domain/unitForm';
 import type { IconName } from '../../../shared/ui/Icon';
-import { isUnavail, resolve } from './duelSide';
+import { isUnavail, resolve, type Resolved } from './duelSide';
 
 export const RELIC_GARRISON_ID = 285;
 export const BOMBARD_TOWER_ID = 236;
@@ -112,6 +112,8 @@ export interface MixedResolvedGarrisonRow {
   readonly isRelic: boolean;
   readonly valid: boolean;
   readonly error?: string;
+  /** issue 2580：仅供适配层编译驻军特色机制，绝不跨 Worker 传输 */
+  readonly resolved?: Resolved;
 }
 
 export interface MixedResolvedBuildingSlot {
@@ -420,7 +422,7 @@ export function resolveMixedBuildingSlot(params: {
     }
     const trainCount = unitTrainCount(resolvedUnit.owner);
     const unitCost = perUnitCost(resolvedUnit.training.price.cost, trainCount);
-    garrisonRows.push({ input: g, canonicalId, unit: u, candidate: cand, entry, count: qty, isRelic: false, valid: true });
+    garrisonRows.push({ input: g, canonicalId, unit: u, candidate: cand, entry, count: qty, isRelic: false, valid: true, resolved: resolvedUnit });
     garrisonSpecs.push({
       unitId: u.id,
       count: qty,

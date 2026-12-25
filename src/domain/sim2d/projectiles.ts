@@ -126,6 +126,7 @@ function resolveRangedSplashDetonation(ctx: CombatContext, p: Sim2dRuntimeProjec
           isMelee: false,
           ...(p.isSecondary ? { isSecondary: true } : {}),
           ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
+          ...(ic.mult < 1 ? { wasMitigated: true } : {}),
         });
       }
     } else if (ctx.friendlyFireOnAllies && isStandardRangedBlastLevel(p.attackerBlastLevel) && k.id !== p.attackerId) {
@@ -301,6 +302,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
             ...(p.rangedChargeRole ? { rangedChargeRole: p.rangedChargeRole } : {}),
             ...(p.appliesSlowOnHit ? { appliesSlowOnHit: p.appliesSlowOnHit } : {}),
             ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
+            ...(ic.mult < 1 ? { wasMitigated: true } : {}),
           });
         }
       }
@@ -353,6 +355,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
               ...(p.rangedChargeRole ? { rangedChargeRole: p.rangedChargeRole } : {}),
               ...(p.appliesSlowOnHit ? { appliesSlowOnHit: p.appliesSlowOnHit } : {}),
               ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
+              ...(ic.mult < 1 ? { wasMitigated: true } : {}),
             });
           }
           continue;
@@ -390,6 +393,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
               ...(p.rangedChargeRole ? { rangedChargeRole: p.rangedChargeRole } : {}),
               ...(p.appliesSlowOnHit ? { appliesSlowOnHit: p.appliesSlowOnHit } : {}),
               ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
+              ...(ic.mult < 1 ? { wasMitigated: true } : {}),
             });
           }
         }
@@ -428,6 +432,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
             ...(p.rangedChargeRole ? { rangedChargeRole: p.rangedChargeRole } : {}),
             ...(p.appliesSlowOnHit ? { appliesSlowOnHit: p.appliesSlowOnHit } : {}),
             ...(mitigatedDamage > 0 ? { mitigatedDamage } : {}),
+            ...(ic.mult < 1 ? { wasMitigated: true } : {}),
           });
         }
         continue;

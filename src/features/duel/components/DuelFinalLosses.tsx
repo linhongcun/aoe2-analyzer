@@ -38,9 +38,21 @@ export function DuelFinalLosses({
 }) {
   const sides = [{ key: 'a' as const, label: 'A', data: summary.a }, { key: 'b' as const, label: 'B', data: summary.b }];
   const hasGarrison = sides.some(({ data }) => (data.garrison ?? []).some((g) => g.initial > 0));
+  const garGroupKey = (u: Sim2dReplayViewModel['replay']['units'][number]) =>
+    `${u.side}:${u.sourceGarrisonGroupIndex ?? `${u.sourceBuildingIndex ?? -1}:${u.uid}`}`;
+  const garGroupsWithDismount = new Set<string>();
+  if (vm) {
+    for (const u of vm.replay.units) {
+      if (u.entityKind === 'garrison' && u.spawnKind === 'dismount' && (u.side === 'a' || u.side === 'b')) {
+        garGroupsWithDismount.add(garGroupKey(u));
+      }
+    }
+  }
   const garrisonDeaths = vm
     ? vm.replay.units.flatMap((unit, idx) => {
         if (unit.entityKind !== 'garrison' || (unit.side !== 'a' && unit.side !== 'b')) return [];
+        const gKey = garGroupKey(unit);
+        if (garGroupsWithDismount.has(gKey) && unit.spawnKind !== 'dismount') return [];
         let deathFrame = -1;
         for (let f = 0; f < vm.replay.frameCount; f++) {
           if (vm.replay.unitFrames[(f * vm.replay.unitCount + idx) * SIM2D_UNIT_FRAME_STRIDE + 4] === SIM2D_UNIT_STATE.Dead) { deathFrame = f; break; }
@@ -49,14 +61,17 @@ export function DuelFinalLosses({
         const t = vm.replay.times[deathFrame] ?? 0;
         const base = deathFrame * vm.replay.unitCount;
         const sameGroup = vm.replay.units.flatMap((o, oi) =>
-          o.side === unit.side && o.entityKind === 'garrison' && o.uid === unit.uid && o.sourceBuildingIndex === unit.sourceBuildingIndex ? [oi] : [],
+          o.side === unit.side && o.entityKind === 'garrison' && garGroupKey(o) === gKey ? [{ o, oi }] : [],
         );
-        const alive = sameGroup.filter((oi) => {
+        const primaryUnits = sameGroup.filter(({ o }) => o.spawnKind !== 'dismount');
+        const displayName = primaryUnits[0]?.o.name ?? unit.name;
+        const denom = primaryUnits.length || sameGroup.length;
+        const alive = sameGroup.filter(({ oi }) => {
           const st = vm.replay.unitFrames[(base + oi) * SIM2D_UNIT_FRAME_STRIDE + 4];
           return st !== SIM2D_UNIT_STATE.Dead && st !== SIM2D_UNIT_STATE.Unborn;
         }).length;
         const loss = getSim2dFrameLossBreakdown(vm, deathFrame, unit.side);
-        return [{ key: `${unit.side}-${idx}-${deathFrame}`, t, label: `${formatGameSeconds(t)} 秒 ${unit.side.toUpperCase()} 驻军${unit.name}阵亡 · 驻军剩余 ${alive}/${sameGroup.length} · 累计损失 ${loss.total > 0 ? `${formatHp(loss.total)}（${costBreakdownParts(loss).join(' · ')}）` : '0'}` }];
+        return [{ key: `${unit.side}-${idx}-${deathFrame}`, t, label: `${formatGameSeconds(t)} 秒 ${unit.side.toUpperCase()} 驻军${displayName}阵亡 · 驻军剩余 ${alive}/${denom} · 累计损失 ${loss.total > 0 ? `${formatHp(loss.total)}（${costBreakdownParts(loss).join(' · ')}）` : '0'}` }];
       }).sort((x, y) => x.t - y.t)
     : [];
   const collapseNotes = (vm?.replay.events ?? [])

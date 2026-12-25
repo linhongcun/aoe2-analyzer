@@ -336,7 +336,7 @@ export function handleBuildingCollapse(params: BuildingCollapseParams): void {
         });
         u.rngState = unitInitialSeed(battleSeed, 200 + bIdx, k, item.group.fighter);
         ctx.units.push(u);
-        metas.push(toUnitMeta(u));
+        metas.push(toUnitMeta(u, item.group.special));
         if (u.side === 'a') unitsA.push(u);
         else unitsB.push(u);
         onRadiusExpand(u.combatRadius, u.outlineRadius);

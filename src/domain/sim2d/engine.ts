@@ -115,7 +115,6 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const pending: PendingDamage[] = [];
   const pendingReflections: Sim2dReflectionDamageRequest[] = [];
   const pendingDots: Sim2dDotDamageRequest[] = [];
-  const rowSpecials = { a: input.a.map((r) => r.special), b: input.b.map((r) => r.special) };
   const firstRangedCharge = { a: false, b: false };
   const recorder = new Sim2dRecorder(recordReplay, input.a.length, input.b.length, snapshotFps, resolvedSpecial.hasSpecial, chokeHalfWidth);
 
@@ -138,15 +137,30 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     dt,
     units,
     spawnUnit(req: Sim2dDynamicSpawnRequest): Sim2dRuntimeUnit | null {
+      const isGarrisonSpawn = req.entityKind === 'garrison';
       const sideRows = req.side === 'a' ? input.a : input.b;
-      if (req.rowIndex < 0 || req.rowIndex >= sideRows.length) return null;
+      if (isGarrisonSpawn) {
+        if (req.rowIndex !== -1) return null;
+        const sideSlots = req.side === 'a' ? buildingState.slotsA : buildingState.slotsB;
+        const gOffsets = req.side === 'a' ? buildingState.garrisonGroupOffsetA : buildingState.garrisonGroupOffsetB;
+        const bIdx = req.buildingIndex;
+        const gIdx = req.garrisonGroupIndex;
+        if (bIdx === undefined || gIdx === undefined || bIdx < 0 || bIdx >= sideSlots.length) return null;
+        const gStart = gOffsets[bIdx] ?? 0;
+        const gEnd = gStart + (sideSlots[bIdx]!.garrison?.length ?? 0);
+        if (gIdx < gStart || gIdx >= gEnd) return null;
+      } else if (req.rowIndex < 0 || req.rowIndex >= sideRows.length) {
+        return null;
+      }
       const spawnRColl = req.collisionRadius ?? effectiveCollisionRadius(req.fighter);
       const spawnY = chokeHalfWidth !== undefined ? clampChokeY(req.y, spawnRColl, chokeHalfWidth) : req.y;
       const u = createRuntimeUnit({
         id: units.length,
         side: req.side,
         rowIndex: req.rowIndex,
-        formationRowIndex: req.formationRowIndex ?? (req.side === 'a' ? formationRowMap.a[req.rowIndex] : formationRowMap.b[req.rowIndex]) ?? req.rowIndex,
+        formationRowIndex: isGarrisonSpawn
+          ? -1
+          : (req.formationRowIndex ?? (req.side === 'a' ? formationRowMap.a[req.rowIndex] : formationRowMap.b[req.rowIndex]) ?? req.rowIndex),
         slotInRow: req.slotInRow ?? dynamicSlotSeq++,
         uid: req.uid,
         fighter: req.fighter,
@@ -158,6 +172,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         battleSeed: seed,
         isDynamicSpawn: true,
         spawnKind: req.spawnKind ?? 'extra',
+        ...(isGarrisonSpawn ? { entityKind: 'garrison' as const, buildingIndex: req.buildingIndex, garrisonGroupIndex: req.garrisonGroupIndex } : {}),
         ...(req.collisionRadius !== undefined ? { collisionRadius: req.collisionRadius } : {}),
         ...(req.outlineRadius !== undefined ? { outlineRadius: req.outlineRadius } : {}),
         ...(req.nextAttackDelay !== undefined ? { nextAttackStartAt: time + req.nextAttackDelay } : {}),
@@ -209,7 +224,6 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         ...(req.ignoreOrganicArmor ? { ignoreOrganicArmor: true } : {}),
         ...(req.appliesSlowOnHit ? { appliesSlowOnHit: req.appliesSlowOnHit } : {}),
         ...(req.rangedChargeRole ? { rangedChargeRole: req.rangedChargeRole } : {}),
-        ...(req.inheritsAttackerMelee ? { inheritsAttackerMelee: true } : {}),
         ...(req.passThroughRatioOverride !== undefined ? { passThroughRatioOverride: req.passThroughRatioOverride } : {}),
         damageMultiplier: req.damageMultiplier ?? 1,
         x: sx,
@@ -257,7 +271,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     pending,
     pendingReflections,
     pendingDots,
-    rowSpecials,
+    specialLookup: resolvedSpecial.lookup,
     specialTelemetry: resolvedSpecial.telemetry,
     firstRangedCharge,
     grid,
@@ -369,7 +383,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
         hasMeleeB,
         maxCombatR,
         ...(chokeHalfWidth !== undefined ? { chokeHalfWidth } : {}),
-        rowSpecials,
+        specialLookup: resolvedSpecial.lookup,
         time,
         dt,
         estimateRangedDamage: elevationCtx.isFlat

@@ -5,6 +5,7 @@
 import type { Building, StatSet, Tech, Unit } from './types';
 import { BALLISTICS_TECH_ID, ballisticsAffectsBuilding } from './ballistics';
 import { simulateBuilding } from './buildingSim';
+import { discountedCost } from './costDiscount';
 import { DAT } from './datEffects';
 import type { Fighter } from './duelFighter';
 import { explainGeneralGarrison } from './garrison/calculate';
@@ -17,6 +18,7 @@ import type {
   Sim2dBuildingSecondaryConfig,
   Sim2dBuildingSlotInput,
   Sim2dGarrisonGroupInput,
+  Sim2dRowSpecialConfig,
 } from './sim2d/types';
 
 export interface Sim2dBuildingGarrisonSpec {
@@ -27,6 +29,8 @@ export interface Sim2dBuildingGarrisonSpec {
   readonly fighter?: Fighter;
   readonly pic?: Unit['pic'];
   readonly datClass?: number;
+  /** issue 2580：可战斗驻军弹出后生效的纯数据特色机制配置 */
+  readonly special?: Sim2dRowSpecialConfig;
 }
 
 export interface Sim2dBuildingCompileSpec {
@@ -142,6 +146,7 @@ function buildBuildingFighter(
   primaryShots: number,
   secondary: Sim2dBuildingSecondaryConfig | undefined,
   flags: BuildingSpecialFlags,
+  cost: Building['cost'],
 ): Fighter {
   const armor: Record<string, number> = {};
   for (const row of b.armours ?? []) {
@@ -179,7 +184,7 @@ function buildBuildingFighter(
     ...(flags.svanTowersActive && flags.svanRatio > 0 ? { passThrough: { ratio: flags.svanRatio } } : {}),
     ranged: true,
     rng: S.rng,
-    cost: { ...b.cost },
+    cost: { ...cost },
     contact: {
       ...(b.collisionRadiusX !== undefined ? { radiusX: b.collisionRadiusX } : {}),
       ...(b.collisionRadiusY !== undefined ? { radiusY: b.collisionRadiusY } : {}),
@@ -267,6 +272,7 @@ export function compileSim2dBuildingSlot(
       fighter: g.fighter,
       ...(g.pic !== undefined ? { pic: g.pic } : {}),
       ...(g.datClass !== undefined ? { datClass: g.datClass } : {}),
+      ...(g.special ? { special: g.special } : {}),
     });
   }
 
@@ -296,7 +302,8 @@ export function compileSim2dBuildingSlot(
     };
   }
 
-  const fighter = buildBuildingFighter(b, S, primaryShots, secondary, flags);
+  const discounted = discountedCost(b, spec.civ, spec.age).cost;
+  const fighter = buildBuildingFighter(b, S, primaryShots, secondary, flags, discounted);
   const slot: Sim2dBuildingSlotInput = {
     bid: b.id,
     placement: spec.placement,

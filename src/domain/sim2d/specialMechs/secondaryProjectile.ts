@@ -3,19 +3,19 @@
  * 全部随机抽样仅消费发射者独立 rngState 且对 X 偏移乘 sideSign，保证确定性与 A/B 严格镜像对称。
  */
 import { nextRand } from '../rng';
-import { SIM2D_PROJ_KIND, type Sim2dHook, type Sim2dInput, type Sim2dRowSpecialConfig, type Sim2dRuntimeUnit, type Sim2dSpecialTelemetry } from '../types';
+import { SIM2D_PROJ_KIND, type Sim2dHook, type Sim2dInput, type Sim2dSpecialTelemetry } from '../types';
+import { createSpecialLookup, unitSpecialConfig, type Sim2dSpecialLookup } from './unitSpecial';
 
-function rowSpecial(input: Sim2dInput, u: Sim2dRuntimeUnit): Sim2dRowSpecialConfig | undefined {
-  const rows = u.side === 'a' ? input.a : input.b;
-  return rows[u.rowIndex]?.special;
-}
-
-export function createSecondaryProjectileHook(input: Sim2dInput, telemetry: Sim2dSpecialTelemetry): Sim2dHook {
+export function createSecondaryProjectileHook(
+  input: Sim2dInput,
+  telemetry: Sim2dSpecialTelemetry,
+  lookup: Sim2dSpecialLookup = createSpecialLookup(input),
+): Sim2dHook {
   return {
     id: 'secondary-projectile',
     onProjectileSpawn(ctx, attacker, primary) {
-      if (primary.isSecondary || attacker.isDynamicSpawn) return;
-      const cfg = rowSpecial(input, attacker)?.secondaryProjectile;
+      if (primary.isSecondary) return;
+      const cfg = unitSpecialConfig(lookup, attacker)?.secondaryProjectile;
       if (!cfg || cfg.count <= 0) return;
 
       const primaryTarget = primary.primaryTargetId >= 0 && primary.primaryTargetId < ctx.units.length ? ctx.units[primary.primaryTargetId] : undefined;
@@ -89,9 +89,9 @@ export function createSecondaryProjectileHook(input: Sim2dInput, telemetry: Sim2
       }
     },
     onHit(_ctx, attacker, target, hit) {
-      if (hit.isSecondary && !hit.rangedChargeRole && Boolean(rowSpecial(input, attacker)?.secondaryProjectile)) {
+      if (hit.isSecondary && !hit.rangedChargeRole && Boolean(unitSpecialConfig(lookup, attacker)?.secondaryProjectile)) {
         telemetry[attacker.side].secondaryHits += 1;
-        const aRow = telemetry[attacker.side].rows[attacker.rowIndex];
+        const aRow = attacker.rowIndex >= 0 ? telemetry[attacker.side].rows[attacker.rowIndex] : undefined;
         if (aRow) aRow.secondaryHits += 1;
         if (target.side !== attacker.side) {
           telemetry[attacker.side].secondaryDamage += hit.appliedDamage;

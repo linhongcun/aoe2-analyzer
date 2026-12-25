@@ -244,7 +244,7 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
     expect(html).toContain('45/60');
     expect(html).toContain('游侠');
     expect(html).toContain('精锐掷矛手');
-    expect(html).toContain('×48');
+    expect(html).toContain('×44');
     expect(html).toContain('法兰克 · 帝王稳态');
     expect(html).not.toContain('×15');
     for (const w of ['5人', '4人', '6人', '0人']) expect(html).toContain(w);

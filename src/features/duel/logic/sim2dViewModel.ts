@@ -5,6 +5,7 @@ import { costSum } from '../../../domain/duel';
 import {
   SIM2D_UNIT_FRAME_STRIDE,
   SIM2D_UNIT_STATE,
+  type Sim2dBuildingsBySide,
   type Sim2dReplay,
   type Sim2dRowInput,
   type Sim2dSide,
@@ -212,9 +213,10 @@ export function buildSim2dReplayViewModel(params: {
   bRows: readonly Sim2dRowInput[];
   aCivZh: string;
   bCivZh: string;
+  buildings?: Sim2dBuildingsBySide;
   envView?: DuelBattleEnvView;
 }): Sim2dReplayViewModel {
-  const { kind, summary, replay, aRows, bRows, aCivZh, bCivZh, envView } = params;
+  const { kind, summary, replay, aRows, bRows, aCivZh, bCivZh, buildings, envView } = params;
   const clearedByKey = new Map<string, number>();
   for (const ev of replay.events) {
     if (ev.kind === 'row_depleted' && (ev.side === 'a' || ev.side === 'b') && ev.rowIndex !== undefined) {
@@ -250,17 +252,29 @@ export function buildSim2dReplayViewModel(params: {
   const bFieldInitial = bRowMetas.reduce((s, r) => s + r.initial, 0);
   const aInitial = hasBuildings ? summary.a.total.initial : aFieldInitial;
   const bInitial = hasBuildings ? summary.b.total.initial : bFieldInitial;
+  const garrisonSpecialSources = (side: Sim2dSide): Pick<Sim2dRowInput, 'special'>[] => {
+    const out: Pick<Sim2dRowInput, 'special'>[] = [];
+    for (const slot of buildings?.[side] ?? []) {
+      for (const g of slot.garrison ?? []) {
+        if (g.special) out.push({ special: g.special });
+      }
+    }
+    return out;
+  };
+  const aSpecialSources: Pick<Sim2dRowInput, 'special'>[] = [...aRows, ...garrisonSpecialSources('a')];
+  const bSpecialSources: Pick<Sim2dRowInput, 'special'>[] = [...bRows, ...garrisonSpecialSources('b')];
   const allRowsIn = [...aRows, ...bRows];
+  const allSpecialSources = [...aSpecialSources, ...bSpecialSources];
   const hasRangedOrAoe =
     hasBuildings || allRowsIn.some((r) => r.fighter.ranged || Boolean(r.fighter.trample || r.fighter.rangedSplash || r.fighter.passThrough));
   const allMelee = !hasBuildings && allRowsIn.every((r) => !r.fighter.ranged);
-  const activeLegendMechs = collectActiveLegendMechs(allRowsIn, summary.specialTelemetry);
-  const hasHussiteCoverA = aRows.some((r) => Boolean(r.special?.hussiteCover));
-  const hasHussiteCoverB = bRows.some((r) => Boolean(r.special?.hussiteCover));
-  const auraLabelA = auraShortLabelOf(aRows);
-  const auraLabelB = auraShortLabelOf(bRows);
-  const formationKindA = formationKindOf(aRows);
-  const formationKindB = formationKindOf(bRows);
+  const activeLegendMechs = collectActiveLegendMechs(allSpecialSources, summary.specialTelemetry);
+  const hasHussiteCoverA = aSpecialSources.some((r) => Boolean(r.special?.hussiteCover));
+  const hasHussiteCoverB = bSpecialSources.some((r) => Boolean(r.special?.hussiteCover));
+  const auraLabelA = auraShortLabelOf(aSpecialSources);
+  const auraLabelB = auraShortLabelOf(bSpecialSources);
+  const formationKindA = formationKindOf(aSpecialSources);
+  const formationKindB = formationKindOf(bSpecialSources);
 
   const blind = scanBlindZoneFrames(replay, aRows, bRows);
   const opening = deriveSim2dOpeningSummary(summary);
@@ -289,8 +303,8 @@ export function buildSim2dReplayViewModel(params: {
     bRows: bRowMetas,
     aInitial,
     bInitial,
-    aMaxHp: Math.max(summary.a.total.maxHpTotal, peakSideHpA),
-    bMaxHp: Math.max(summary.b.total.maxHpTotal, peakSideHpB),
+    aMaxHp: Math.max(summary.a.total.maxHpTotal, summary.a.total.aliveMaxHpTotal, peakSideHpA),
+    bMaxHp: Math.max(summary.b.total.maxHpTotal, summary.b.total.aliveMaxHpTotal, peakSideHpB),
     hasRangedOrAoe,
     allMelee,
     opening,
@@ -364,14 +378,15 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
   }
 
   const bldgDeltas = vm.hasBuildings ? extractBuildingFrameDeltas(replay, summary, vm.shelteredMaxHpBySide, f) : null;
+  const isLastFrame = f === Math.max(0, replay.frameCount - 1);
 
   const buildSide = (side: Sim2dSide, metas: readonly Sim2dRowMeta[], offset: number): Sim2dSideFrameMetrics => {
     const bd = bldgDeltas?.[side];
     let alive = bd?.alive ?? 0,
       hp = bd?.hp ?? 0,
       aliveMaxHp = bd?.aliveMaxHp ?? 0,
-      dismountedAlive = 0,
-      dismountedTotal = 0;
+      dismountedAlive = bd?.dismountedAlive ?? 0,
+      dismountedTotal = bd?.dismountedTotal ?? 0;
     let lostTotal = bd?.lostTotal ?? 0,
       lostWeighted = bd?.lostWeighted ?? 0,
       mountedLostTotal = bd?.mountedLostTotal ?? 0,
@@ -386,7 +401,8 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
       const rMov = rowMoving[flat] ?? 0;
       const rDisAlive = rowDisAlive[flat] ?? 0;
       const rDisTotal = rowDisTotal[flat] ?? 0;
-      const rAliveMaxHp = rowAliveMaxHp[flat] ?? 0;
+      // issue 2580：末帧以运行时动态 aliveMaxHpTotal 校准内部 rAliveMaxHp（覆盖 kill-scaling 与盘蛇阵）
+      const rAliveMaxHp = isLastFrame && summary[side].rows[idx] ? summary[side].rows[idx]!.aliveMaxHpTotal : (rowAliveMaxHp[flat] ?? 0);
       const rDead = Math.max(0, rm.initial - rAlive);
       const rMountedAlive = rm.hasDismount ? Math.max(0, rAlive - rDisAlive) : rAlive;
       const rMountedLostCount = rm.hasDismount ? Math.min(rm.initial, rDead + rDisAlive) : rDead;
@@ -419,13 +435,14 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
       };
     });
     const initial = side === 'a' ? vm.aInitial : vm.bInitial;
+    const calibratedAliveMaxHp = isLastFrame ? summary[side].total.aliveMaxHpTotal : aliveMaxHp;
     return {
       alive,
       initial,
       dead: Math.max(0, initial - alive),
       hp,
       maxHp: side === 'a' ? vm.aMaxHp : vm.bMaxHp,
-      aliveMaxHp,
+      aliveMaxHp: calibratedAliveMaxHp,
       dismountedAlive,
       dismountedTotal,
       mountedAlive: Math.max(0, alive - dismountedAlive),

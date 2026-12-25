@@ -2,23 +2,24 @@
  * issue 2045：编队光环增益（格鲁吉亚莫纳斯帕 15 格加攻、蜀盘蛇阵 15 格动态生命、撒克逊盾墙 7 格双防）。
  * 均严格排除自身个体、支持跨行同源计数、盘蛇阵上限回落保底 >= 1 HP 且保留 0.5% 浮点精度。
  */
-import type { Sim2dHook, Sim2dInput, Sim2dRowFormationAuraConfig, Sim2dRowSpecialConfig, Sim2dRuntimeUnit, Sim2dSpecialTelemetry } from '../types';
+import type { Sim2dHook, Sim2dInput, Sim2dRowFormationAuraConfig, Sim2dRuntimeUnit, Sim2dSpecialTelemetry } from '../types';
+import { createSpecialLookup, unitSpecialConfig, type Sim2dSpecialLookup } from './unitSpecial';
 
 const RANGE_EPS = 1e-6;
 
-function rowSpecial(input: Sim2dInput, u: Sim2dRuntimeUnit): Sim2dRowSpecialConfig | undefined {
-  const rows = u.side === 'a' ? input.a : input.b;
-  return rows[u.rowIndex]?.special;
-}
-
 function matchesFormationSource(cfg: Sim2dRowFormationAuraConfig, ally: Sim2dRuntimeUnit): boolean {
+  if (ally.entityKind === 'building') return false;
   if (cfg.kind === 'shield-wall') {
     return ally.datClass !== undefined && cfg.sourceClasses.includes(ally.datClass);
   }
   return cfg.sourceUnits.includes(ally.uid);
 }
 
-export function createFormationAuraHook(input: Sim2dInput, telemetry: Sim2dSpecialTelemetry): Sim2dHook {
+export function createFormationAuraHook(
+  input: Sim2dInput,
+  telemetry: Sim2dSpecialTelemetry,
+  lookup: Sim2dSpecialLookup = createSpecialLookup(input),
+): Sim2dHook {
   return {
     id: 'formation-aura',
     onBeforeTick(ctx) {
@@ -33,8 +34,8 @@ export function createFormationAuraHook(input: Sim2dInput, telemetry: Sim2dSpeci
 
       for (let i = 0; i < ctx.units.length; i++) {
         const u = ctx.units[i]!;
-        if (!u.alive || u.isDynamicSpawn) continue;
-        const cfg = rowSpecial(input, u)?.formationAura;
+        if (!u.alive) continue;
+        const cfg = unitSpecialConfig(lookup, u)?.formationAura;
         if (!cfg) continue;
 
         const rMax = cfg.range + RANGE_EPS;
@@ -50,7 +51,7 @@ export function createFormationAuraHook(input: Sim2dInput, telemetry: Sim2dSpeci
         }
 
         const sideTel = telemetry[u.side];
-        const rowTel = sideTel.rows[u.rowIndex];
+        const rowTel = u.rowIndex >= 0 ? sideTel.rows[u.rowIndex] : undefined;
         if (otherCount > sideTel.formationPeakAllies) sideTel.formationPeakAllies = otherCount;
         if (rowTel && otherCount > rowTel.formationPeakAllies) rowTel.formationPeakAllies = otherCount;
 

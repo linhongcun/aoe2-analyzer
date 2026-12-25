@@ -24,11 +24,13 @@ import { createOnHitAttackSpeedHook, createOnHitDotHook, createOnHitSlowHook } f
 import { createRangedChargeHook } from './rangedCharge';
 import { createRegenHook } from './regen';
 import { createSecondaryProjectileHook } from './secondaryProjectile';
+import { createSpecialLookup, type Sim2dSpecialLookup } from './unitSpecial';
 import { createUnitAuraHook } from './unitAura';
 
 export { NON_MILITARY_UIDS };
+export { createSpecialLookup, unitSpecialConfig, type Sim2dSpecialLookup } from './unitSpecial';
 
-type MechFactory = (input: Sim2dInput, telemetry: Sim2dSpecialTelemetry) => Sim2dHook;
+type MechFactory = (input: Sim2dInput, telemetry: Sim2dSpecialTelemetry, lookup: Sim2dSpecialLookup) => Sim2dHook;
 
 const MECH_FACTORIES: Readonly<Record<Sim2dSpecialMechId, MechFactory>> = {
   'unit-aura': createUnitAuraHook,
@@ -160,24 +162,26 @@ export function createSpecialMechTelemetry(aRowCount = 0, bRowCount = 0): Sim2dS
 export interface ResolvedSpecialMechs {
   readonly hooks: Sim2dHook[];
   readonly telemetry?: Sim2dSpecialTelemetry;
+  readonly lookup: Sim2dSpecialLookup;
   readonly hasSpecial: boolean;
 }
 
 /** 依据纯数据 input.options.enabledHookIds 与建筑 onHitDot 按冻结拓扑序装配特殊机制钩子，100% 兼容 Worker 线协议。 */
 export function resolveSpecialMechHooks(input: Sim2dInput): ResolvedSpecialMechs {
+  const lookup = createSpecialLookup(input);
   const rawIds = input.options?.enabledHookIds;
   const hasBuildingDot =
     Boolean(input.buildings?.a?.some((b) => Boolean(b.onHitDot))) || Boolean(input.buildings?.b?.some((b) => Boolean(b.onHitDot)));
-  if (!rawIds?.length && !hasBuildingDot) return { hooks: [], hasSpecial: false };
+  if (!rawIds?.length && !hasBuildingDot) return { hooks: [], lookup, hasSpecial: false };
   const enabled = new Set<string>(rawIds ?? []);
   if (hasBuildingDot) enabled.add('on-hit-dot');
   const telemetry = createSpecialMechTelemetry(input.a.length, input.b.length);
   const hooks: Sim2dHook[] = [];
   for (const id of SIM2D_SPECIAL_MECH_ORDER) {
     if (enabled.has(id)) {
-      hooks.push(MECH_FACTORIES[id](input, telemetry));
+      hooks.push(MECH_FACTORIES[id](input, telemetry, lookup));
     }
   }
-  if (!hooks.length) return { hooks: [], hasSpecial: false };
-  return { hooks, telemetry, hasSpecial: true };
+  if (!hooks.length) return { hooks: [], lookup, hasSpecial: false };
+  return { hooks, telemetry, lookup, hasSpecial: true };
 }

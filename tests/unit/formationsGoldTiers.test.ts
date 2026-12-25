@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { civFormationContent } from '../../src/data/civFormations';
 import { quoteFormationBatchLineup } from '../../src/domain/formationBatch';
 import { resolveFormationBatchRole } from '../../src/domain/formationBatchAlloc';
-import { buildFormalLineupOptions, IMPERIAL_GOLD_TIER_ORDER } from '../../src/domain/formationGoldTiers';
+import { buildFormalLineupOptions, IMPERIAL_GOLD_TIER_ORDER, resolveImperialRouteGoldTier } from '../../src/domain/formationGoldTiers';
 import { evaluateTrainTotal } from '../../src/domain/trainTotal';
 import {
   civEntryOrThrow,
@@ -85,6 +85,35 @@ describe('全库帝王黄金档位内容契约与换搭配展开', () => {
     expect([resolveFormationBatchRole(1942), resolveFormationBatchRole(1923), resolveFormationBatchRole(588), resolveFormationBatchRole(1134), resolveFormationBatchRole(492), resolveFormationBatchRole(492, { 492: 'siege-field' })]).toEqual([
       'siege-anchor-ranged', 'siege-anchor-push', 'siege-burst', 'field-heavy', 'field', 'siege-field',
     ]);
+  }, 15_000);
+
+  it('resolveImperialRouteGoldTier 覆盖全库 288 帝王变体（含印加候选）与 115 非帝王 null', () => {
+    const counts = { low: 0, balanced: 0, high: 0 };
+    let imperialCount = 0;
+    let nonImperialCount = 0;
+    for (const entry of civFormationContent) {
+      for (const route of entry.routes) {
+        const groups = route.units.choices?.length ? route.units.choices : [[]];
+        for (let i = 0; i < groups.length; i += 1) {
+          const pick = i > 0 ? groups[i]!.join('.') : '';
+          const tier = resolveImperialRouteGoldTier(route, FORMATION_CATALOG.core.unitById, pick);
+          if (route.age !== 4) {
+            expect(tier, `${entry.civ}/${route.id}[${i}]`).toBeNull();
+            nonImperialCount += 1;
+          } else {
+            expect(tier, `${entry.civ}/${route.id}[${i}]`).not.toBeNull();
+            counts[tier!] += 1;
+            imperialCount += 1;
+          }
+        }
+      }
+    }
+    expect([imperialCount, nonImperialCount, counts]).toEqual([288, 115, { low: 75, balanced: 129, high: 84 }]);
+    const incaCand = findRouteOrThrow('Incas', 'incas-champi-candidate');
+    expect(resolveImperialRouteGoldTier(incaCand, FORMATION_CATALOG.core.unitById)).toBe('balanced');
+    const frCross = findRouteOrThrow('Franks', 'franks-paladin-skirmisher');
+    expect(resolveImperialRouteGoldTier(frCross, FORMATION_CATALOG.core.unitById, '')).toBe('balanced');
+    expect(resolveImperialRouteGoldTier(frCross, FORMATION_CATALOG.core.unitById, '531')).toBe('high');
   });
 
   it('全时代「换搭配」展开：帝王 90 组多搭配、城堡 2 国、封建 0 国且跨档不串档', () => {

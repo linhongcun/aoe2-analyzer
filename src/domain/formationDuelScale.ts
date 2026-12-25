@@ -110,3 +110,122 @@ export function scaleFormationDuelRows(rows: readonly FormationDuelScaleInputRow
   });
   return { ok: true, targetCap, rows: outRows, scaledTotal, heroEntities, originalTotal };
 }
+
+export interface FormationDuelCoScaledSide {
+  readonly targetCap: number;
+  readonly rows: readonly FormationDuelScaledRow[];
+  readonly scaledTotal: number;
+  readonly heroEntities: number;
+  readonly originalTotal: number;
+}
+
+export type FormationDuelCoScaleResult =
+  | {
+      readonly ok: true;
+      readonly maxPerSide: number;
+      readonly scaled: boolean;
+      readonly scaleFactor: number;
+      readonly a: FormationDuelCoScaledSide;
+      readonly b: FormationDuelCoScaledSide;
+    }
+  | { readonly ok: false; readonly reason: string };
+
+function validateCoScaleSide(
+  rows: readonly FormationDuelScaleInputRow[],
+): { readonly ok: true; readonly total: number; readonly minRequired: number } | { readonly ok: false; readonly reason: string } {
+  if (!rows.length) return { ok: false, reason: '没有可缩编的野战单位。' };
+  let total = 0;
+  let minRequired = 0;
+  for (const row of rows) {
+    if (!validPositiveInt(row.qty)) return { ok: false, reason: '原始野战人数无效。' };
+    total += row.qty;
+    if (row.trainLimit !== undefined) {
+      if (!validPositiveInt(row.trainLimit) || row.trainLimit > row.qty) {
+        return { ok: false, reason: '唯一英雄缩编配置无效。' };
+      }
+      minRequired += row.trainLimit;
+    } else {
+      minRequired += validPositiveInt(row.trainCount) ? row.trainCount! : 1;
+    }
+  }
+  return total > 0 ? { ok: true, total, minRequired } : { ok: false, reason: '原始野战人数无效。' };
+}
+
+function unscaledSide(rows: readonly FormationDuelScaleInputRow[], originalTotal: number): FormationDuelCoScaledSide {
+  let heroEntities = 0;
+  const outRows: FormationDuelScaledRow[] = rows.map((row) => {
+    const isHero = row.trainLimit !== undefined;
+    const stepQty = isHero ? 1 : validPositiveInt(row.trainCount) ? row.trainCount! : 1;
+    if (isHero) heroEntities += row.trainLimit!;
+    const sharePct = (row.qty / originalTotal) * 100;
+    return {
+      unitId: row.unitId,
+      ...(row.unitZh !== undefined ? { unitZh: row.unitZh } : {}),
+      origQty: row.qty,
+      scaledQty: row.qty,
+      stepQty,
+      lockedByTrainLimit: isHero,
+      origSharePct: sharePct,
+      scaledSharePct: sharePct,
+      deltaPp: 0,
+    };
+  });
+  return { targetCap: originalTotal, rows: outRows, scaledTotal: originalTotal, heroEntities, originalTotal };
+}
+
+/** 双侧等比共缩编（默认上限 120，零 CORE 依赖，严格 A/B 交换对称）。 */
+export function coScaleFormationDuelPair(
+  aRows: readonly FormationDuelScaleInputRow[],
+  bRows: readonly FormationDuelScaleInputRow[],
+  maxPerSide = 120,
+): FormationDuelCoScaleResult {
+  if (!Number.isSafeInteger(maxPerSide) || maxPerSide <= 0) return { ok: false, reason: '双侧缩编上限无效。' };
+  const aCheck = validateCoScaleSide(aRows);
+  if (!aCheck.ok) return aCheck;
+  const bCheck = validateCoScaleSide(bRows);
+  if (!bCheck.ok) return bCheck;
+
+  const peak = Math.max(aCheck.total, bCheck.total);
+  if (peak <= maxPerSide) {
+    return {
+      ok: true,
+      maxPerSide,
+      scaled: false,
+      scaleFactor: 1,
+      a: unscaledSide(aRows, aCheck.total),
+      b: unscaledSide(bRows, bCheck.total),
+    };
+  }
+  if (aCheck.minRequired > maxPerSide || bCheck.minRequired > maxPerSide) {
+    return { ok: false, reason: '缩编上限不足以保留每路至少一批与固定英雄。' };
+  }
+  const scaleFactor = maxPerSide / peak;
+  const capFor = (sum: number, minRequired: number) =>
+    sum === peak ? maxPerSide : Math.min(maxPerSide, Math.max(minRequired, Math.round(sum * scaleFactor)));
+  const aCap = capFor(aCheck.total, aCheck.minRequired);
+  const bCap = capFor(bCheck.total, bCheck.minRequired);
+  const aScaled = scaleFormationDuelRows(aRows, aCap);
+  if (!aScaled.ok) return aScaled;
+  const bScaled = scaleFormationDuelRows(bRows, bCap);
+  if (!bScaled.ok) return bScaled;
+  return {
+    ok: true,
+    maxPerSide,
+    scaled: true,
+    scaleFactor,
+    a: {
+      targetCap: aScaled.targetCap,
+      rows: aScaled.rows,
+      scaledTotal: aScaled.scaledTotal,
+      heroEntities: aScaled.heroEntities,
+      originalTotal: aScaled.originalTotal,
+    },
+    b: {
+      targetCap: bScaled.targetCap,
+      rows: bScaled.rows,
+      scaledTotal: bScaled.scaledTotal,
+      heroEntities: bScaled.heroEntities,
+      originalTotal: bScaled.originalTotal,
+    },
+  };
+}

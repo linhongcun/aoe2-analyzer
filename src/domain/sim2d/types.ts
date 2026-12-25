@@ -276,6 +276,8 @@ export interface Sim2dUnitMeta {
   readonly initialGarrisonCount?: number;
   readonly initialRelicCount?: number;
   readonly sourceBuildingIndex?: number;
+  readonly sourceGarrisonGroupIndex?: number;
+  readonly chokepointDeferred?: boolean;
   readonly shieldMax?: number;
   readonly hasCharge?: boolean;
   readonly killScaleMax?: number;

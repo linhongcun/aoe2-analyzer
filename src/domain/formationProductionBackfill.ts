@@ -14,8 +14,15 @@ import {
   type ProductionContext,
   type ProductionResult,
 } from './production';
-import { isCivSupplyTech } from './productionCivSupply';
+import { isCivSupplyTech, readCivSupplyData } from './productionCivSupply';
+import { appendCivSupplyParams } from './productionCivSupplyCodec';
 import { validateProductionSupply } from './productionSupply';
+import {
+  DEFAULT_PRODUCTION_SUPPLY,
+  LEDGER_RESOURCE_ORDER,
+  type ProductionCivSupplyConfig,
+  type ProductionSupplyConfig,
+} from './productionSupplyTypes';
 import { applicableTrainingTechs } from './duelTrainingCost';
 import { makeSimContext } from './simulator';
 import { TRAINING_UNLOCK_TECH_ID_SET } from './trainingUnlocks';
@@ -156,6 +163,129 @@ export function verifyFormationProductionOrigin(
   };
 }
 
+export const FORMATION_CARRIED_SUPPLY_QUERY_KEYS = [
+  'relics', 'ath', 'feit', 'fc', 'msheep', 'mcow', 'tunt', 'vin', 'pm', 'tuntian',
+] as const;
+export type FormationCarriedSupplyQueryKey = (typeof FORMATION_CARRIED_SUPPLY_QUERY_KEYS)[number];
+
+export interface ExtractedFormationSupply {
+  readonly carriedSupply: ProductionSupplyConfig | undefined;
+  readonly remainingIgnored: readonly string[];
+  /** 面向回执的当前外供摘要标签（不含孟加拉默认 mahayana 冗余项）。 */
+  readonly summaryLabels: readonly string[];
+}
+
+export interface ProductionBackfillSupplyOptions {
+  /** 默认 false（现网零回归）；传 true 后移出已承接供给并输出 carriedSupply、携带供给参数的回填链接与当前外供回执摘要。 */
+  readonly carryExtendedSupply?: boolean;
+}
+
+function summarizeCarriedFormationSupply(supply: ProductionSupplyConfig | undefined): string[] {
+  if (!supply?.enabled) return [];
+  const labels: string[] = [];
+  if (supply.relics !== '0') labels.push(`圣物（${supply.relics} 件）`);
+  if (supply.atheism) labels.push('无神论');
+  const cs = supply.civSpecific;
+  if (cs?.feitoria && cs.feitoria !== '0') labels.push(`大商站（${cs.feitoria} 座）`);
+  if (cs?.churchAura?.length) labels.push('强化教堂光环');
+  if ((cs?.millSheep && cs.millSheep !== '0') || (cs?.millCows && cs.millCows !== '0')) labels.push('磨坊驻扎牲畜');
+  if (cs?.tuntian) {
+    labels.push(cs.tuntianSoldiers && cs.tuntianSoldiers !== '0' ? `屯田（${cs.tuntianSoldiers} 名陆军）` : '屯田');
+  }
+  if (cs?.vineyards) labels.push('勃艮第葡萄园');
+  if (cs?.paperMoney) labels.push('纸币');
+  return labels;
+}
+
+/**
+ * 提取可带回帝王 200 人口稳态的外部供给配置。
+ * 硬前提：若 config.supply?.enabled !== true，立即返回
+ * { carriedSupply: undefined, remainingIgnored: [], summaryLabels: [] }，
+ * 绝不凭残留 effectiveTechs（754/629/1061）复活生产页已关闭或已恢复基础基线的文明供给。
+ */
+export function extractCarriedFormationSupply(
+  config: ProductionConfig,
+  civ: string,
+  effectiveTechs: ReadonlySet<number>,
+): ExtractedFormationSupply {
+  if (config.supply?.enabled !== true) {
+    return { carriedSupply: undefined, remainingIgnored: [], summaryLabels: [] };
+  }
+  const supply = config.supply;
+  const csData = readCivSupplyData();
+  const csIn = supply.civSpecific;
+  const nextCs: ProductionCivSupplyConfig = {};
+
+  if (csData) {
+    if (civ === csData.feitoria.civ && csIn?.feitoria && csIn.feitoria !== '0') {
+      nextCs.feitoria = csIn.feitoria;
+    }
+    if (civ === csData.fortifiedChurch.civ && csIn?.churchAura?.length) {
+      const aura = LEDGER_RESOURCE_ORDER.filter((r) => csIn.churchAura!.includes(r));
+      if (aura.length) nextCs.churchAura = aura;
+    }
+    if (civ === csData.gurjaraMill.civ) {
+      if (csIn?.millSheep && csIn.millSheep !== '0') nextCs.millSheep = csIn.millSheep;
+      if (csIn?.millCows && csIn.millCows !== '0') nextCs.millCows = csIn.millCows;
+    }
+    if (civ === csData.tuntian.civ && (Boolean(csIn?.tuntian) || effectiveTechs.has(csData.tuntian.tech))) {
+      nextCs.tuntian = true;
+      if (csIn?.tuntianSoldiers && csIn.tuntianSoldiers !== '0') {
+        nextCs.tuntianSoldiers = csIn.tuntianSoldiers;
+      }
+    }
+    if (civ === csData.vineyards.civ && (Boolean(csIn?.vineyards) || effectiveTechs.has(csData.vineyards.tech))) {
+      nextCs.vineyards = true;
+    }
+    if (civ === csData.paperMoney.civ && (Boolean(csIn?.paperMoney) || effectiveTechs.has(csData.paperMoney.tech))) {
+      nextCs.paperMoney = true;
+    }
+  }
+
+  const remainingIgnored: string[] = [];
+  if (supply.ships !== '0') remainingIgnored.push(`捕鱼船（${supply.ships} 艘）`);
+  if (supply.foodTask !== 'farm') remainingIgnored.push(`非农田食物采集（${supply.foodTask}）`);
+
+  const relics = supply.relics !== '0' ? supply.relics : '0';
+  const atheism = supply.atheism === true;
+  const mahayana = civ === 'Bengalis' && supply.mahayana === true;
+  const hasCs = Object.keys(nextCs).length > 0;
+  if (relics === '0' && !atheism && !mahayana && !hasCs) {
+    return { carriedSupply: undefined, remainingIgnored, summaryLabels: [] };
+  }
+
+  const carriedSupply: ProductionSupplyConfig = {
+    ...DEFAULT_PRODUCTION_SUPPLY,
+    enabled: true,
+    relics,
+    atheism,
+    ships: '0',
+    foodTask: 'farm',
+    fishTechs: [],
+    mahayana,
+    ...(hasCs ? { civSpecific: nextCs } : {}),
+  };
+  return {
+    carriedSupply,
+    remainingIgnored,
+    summaryLabels: summarizeCarriedFormationSupply(carriedSupply),
+  };
+}
+
+export function appendCarriedFormationSupplyParams(
+  query: URLSearchParams,
+  supply: ProductionSupplyConfig | undefined,
+): void {
+  if (!supply?.enabled) return;
+  if (supply.relics !== '0') query.set('relics', supply.relics);
+  if (supply.atheism) query.set('ath', '1');
+  const cs = supply.civSpecific;
+  appendCivSupplyParams(query, cs);
+  if (cs?.vineyards === true) query.set('vin', '1');
+  if (cs?.paperMoney === true) query.set('pm', '1');
+  if (cs?.tuntian === true) query.set('tuntian', '1');
+}
+
 export interface ProductionBackfillAppliedResult {
   readonly canApply: true;
   readonly canReturnOriginal: true;
@@ -170,13 +300,22 @@ export interface ProductionBackfillAppliedResult {
   readonly walk: number;
   readonly farm: number;
   readonly mahayana: boolean | undefined;
+  /** 仅当 carryExtendedSupply === true、currentConfig.supply?.enabled === true 且存在有效可带回供给时非 undefined；默认 false 或供给关闭时恒为 undefined。 */
+  readonly carriedSupply?: ProductionSupplyConfig;
 }
 
 export type ProductionBackfillEvaluation =
   | ProductionBackfillAppliedResult
   | { readonly canApply: false; readonly canReturnOriginal: boolean; readonly blockKind: string };
 
-export function collectIgnoredExternalSupplies(config: ProductionConfig, effectiveTechs: ReadonlySet<number>): string[] {
+export function collectIgnoredExternalSupplies(
+  config: ProductionConfig,
+  effectiveTechs: ReadonlySet<number>,
+  options?: ProductionBackfillSupplyOptions,
+): string[] {
+  if (options?.carryExtendedSupply === true) {
+    return [...extractCarriedFormationSupply(config, config.civ, effectiveTechs).remainingIgnored];
+  }
   const out: string[] = [];
   const supply = config.supply;
   if (supply?.enabled) {
@@ -205,6 +344,7 @@ export function evaluateProductionBackfill({
   currentResult,
   linkErrors,
   hasInvalidDraft,
+  carryExtendedSupply,
 }: {
   readonly ctx: ProductionContext;
   readonly originState: FormationOriginUiState;
@@ -212,6 +352,7 @@ export function evaluateProductionBackfill({
   readonly currentResult: ProductionResult;
   readonly linkErrors: readonly string[];
   readonly hasInvalidDraft: boolean;
+  readonly carryExtendedSupply?: boolean;
 }): ProductionBackfillEvaluation {
   if (originState.kind !== 'verified') return { canApply: false, canReturnOriginal: false, blockKind: originState.kind };
   const { verified } = originState;
@@ -282,13 +423,20 @@ export function evaluateProductionBackfill({
     .filter((techId) => !freeSet.has(techId) && !TRAINING_UNLOCK_TECH_ID_SET.has(techId) && !verified.eligibleCostTechIds.includes(techId) && !isCivSupplyTech(techId, currentConfig.civ))
     .sort((a, b) => a - b);
 
+  const extractedSupply =
+    carryExtendedSupply === true
+      ? extractCarriedFormationSupply(currentConfig, currentConfig.civ, normalizedTechSet)
+      : null;
+
   return {
     canApply: true,
     canReturnOriginal: true,
     queue,
     removedUnits,
     extraUnits,
-    ignoredExternalSupplies: collectIgnoredExternalSupplies(currentConfig, normalizedTechSet),
+    ignoredExternalSupplies: extractedSupply
+      ? [...extractedSupply.remainingIgnored]
+      : collectIgnoredExternalSupplies(currentConfig, normalizedTechSet),
     missingPaidUnlocks,
     nextUnlocks,
     nextCtechs,
@@ -296,6 +444,7 @@ export function evaluateProductionBackfill({
     walk: currentConfig.walk,
     farm: currentConfig.farm,
     mahayana: currentConfig.civ === 'Bengalis' ? Boolean(currentConfig.supply?.enabled && currentConfig.supply.mahayana) : undefined,
+    ...(extractedSupply?.carriedSupply ? { carriedSupply: extractedSupply.carriedSupply } : {}),
   };
 }
 
@@ -308,6 +457,7 @@ export function buildApplyBackfillHref(
   ctx: ProductionContext,
   verified: VerifiedFormationProductionOrigin,
   applied: ProductionBackfillAppliedResult,
+  options?: ProductionBackfillSupplyOptions,
 ): string {
   const origin = verified.origin;
   const base = buildFormationsSearch({
@@ -335,6 +485,9 @@ export function buildApplyBackfillHref(
   if (applied.nextStech === 'none') query.set('stech', 'none');
   else if (!sameIdSet(applied.nextStech, defaults)) query.set('stech', applied.nextStech.join('.'));
   if (origin.civ === 'Bengalis' && applied.mahayana === false) query.set('maha', '0');
+  if (options?.carryExtendedSupply === true && applied.carriedSupply) {
+    appendCarriedFormationSupplyParams(query, applied.carriedSupply);
+  }
   return `/formations?${query.toString()}`;
 }
 
@@ -347,6 +500,7 @@ export function buildFormationBackfillReceipt(
   ctx: ProductionContext,
   verified: VerifiedFormationProductionOrigin,
   applied: ProductionBackfillAppliedResult,
+  options?: ProductionBackfillSupplyOptions,
 ): FormationBackfillReceipt {
   const origin = verified.origin;
   const unitName = (id: number) => ctx.core.unitById[id]?.zh ?? `单位 ${id}`;
@@ -381,6 +535,12 @@ export function buildFormationBackfillReceipt(
   if (removedTechs.length > 0) changes.push(`已关闭：${removedTechs.map(techName).join('、')}`);
   if (addedTechs.length > 0) changes.push(`已开启：${addedTechs.map(techName).join('、')}`);
 
+  const carriedSupplies =
+    options?.carryExtendedSupply === true ? summarizeCarriedFormationSupply(applied.carriedSupply) : undefined;
+  if (carriedSupplies && carriedSupplies.length > 0) {
+    changes.push(`当前外部供给：${carriedSupplies.join('、')}`);
+  }
+
   return {
     v: 1,
     civ: origin.civ,
@@ -391,6 +551,7 @@ export function buildFormationBackfillReceipt(
     extraUnits: applied.extraUnits.map(unitName),
     removedUnits: applied.removedUnits.map(unitName),
     missingPaidUnlocks: applied.missingPaidUnlocks.map(techName),
+    ...(carriedSupplies !== undefined ? { carriedSupplies } : {}),
   };
 }
 

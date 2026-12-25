@@ -6,32 +6,46 @@ import {
   SIM2D_EFFECT_KIND,
   type Sim2dHook,
   type Sim2dInput,
-  type Sim2dRowInput,
-  type Sim2dRowSpecialConfig,
   type Sim2dRuntimeUnit,
   type Sim2dSide,
   type Sim2dSpecialTelemetry,
 } from '../types';
+import { createSpecialLookup, unitSpecialConfig, type Sim2dSpecialLookup } from './unitSpecial';
 
 const EPS = 1e-9;
 const HUSSITE_UIDS = new Set([1704, 1706]);
 
-function rowSpecial(input: Sim2dInput, u: Sim2dRuntimeUnit): Sim2dRowSpecialConfig | undefined {
-  const rows = u.side === 'a' ? input.a : input.b;
-  return rows[u.rowIndex]?.special;
+function isSideEligible(input: Sim2dInput, ownSide: Sim2dSide, enemySide: Sim2dSide): boolean {
+  const ownRows = input[ownSide];
+  const enemyRows = input[enemySide];
+  const ownBlds = input.buildings?.[ownSide] ?? [];
+  const enemyBlds = input.buildings?.[enemySide] ?? [];
+
+  const hasWagon =
+    ownRows.some((r) => Boolean(r.special?.hussiteCover) && r.count > 0) ||
+    ownBlds.some((b) => Boolean(b.garrison?.some((g) => Boolean(g.special?.hussiteCover) && g.count > 0)));
+  if (!hasWagon) return false;
+
+  const hasOtherAlly =
+    ownRows.some((r) => !HUSSITE_UIDS.has(r.uid) && r.count > 0) ||
+    ownBlds.some((b) => Boolean(b.garrison?.some((g) => !HUSSITE_UIDS.has(g.uid) && g.count > 0)));
+  if (!hasOtherAlly) return false;
+
+  const enemyHasThreat =
+    enemyRows.some((r) => r.count > 0 && (r.fighter.ranged || Boolean(r.special?.rangedCharge))) ||
+    enemyBlds.some((b) => b.primaryShots + (b.secondary?.count ?? 0) > 0) ||
+    enemyBlds.some((b) => Boolean(b.garrison?.some((g) => g.count > 0 && (g.fighter.ranged || Boolean(g.special?.rangedCharge)))));
+  return enemyHasThreat;
 }
 
-function isSideEligible(ownRows: readonly Sim2dRowInput[], enemyRows: readonly Sim2dRowInput[]): boolean {
-  const hasWagon = ownRows.some((r) => Boolean(r.special?.hussiteCover) && r.count > 0);
-  const hasOtherAlly = ownRows.some((r) => !HUSSITE_UIDS.has(r.uid) && r.count > 0);
-  const enemyHasRanged = enemyRows.some((r) => r.fighter.ranged && r.count > 0);
-  return hasWagon && hasOtherAlly && enemyHasRanged;
-}
-
-export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecialTelemetry): Sim2dHook {
+export function createHussiteCoverHook(
+  input: Sim2dInput,
+  telemetry: Sim2dSpecialTelemetry,
+  lookup: Sim2dSpecialLookup = createSpecialLookup(input),
+): Sim2dHook {
   const activeSide: Record<Sim2dSide, boolean> = {
-    a: isSideEligible(input.a, input.b),
-    b: isSideEligible(input.b, input.a),
+    a: isSideEligible(input, 'a', 'b'),
+    b: isSideEligible(input, 'b', 'a'),
   };
   const wagonsBySide: Record<Sim2dSide, Sim2dRuntimeUnit[]> = { a: [], b: [] };
   const otherAllyAlive: Record<Sim2dSide, number> = { a: 0, b: 0 };
@@ -39,17 +53,39 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
     a: input.a.findIndex((r) => Boolean(r.special?.hussiteCover)),
     b: input.b.findIndex((r) => Boolean(r.special?.hussiteCover)),
   };
-  const mitigatorRowByTarget = new Map<number, number>();
+  const mitigatorRowsByTarget = new Map<number, number[]>();
+
+  const syncHussiteActive = (side: Sim2dSide) => {
+    const active = activeSide[side] && otherAllyAlive[side] > 0;
+    const wagons = wagonsBySide[side];
+    for (let i = 0; i < wagons.length; i++) {
+      const w = wagons[i]!;
+      if (!w.alive) continue;
+      if (!w.special.custom) w.special.custom = {};
+      w.special.custom.hussiteActive = active;
+    }
+  };
 
   return {
     id: 'hussite-cover',
     onSpawn(_ctx, unit) {
-      if (unit.entityKind !== 'building' && !HUSSITE_UIDS.has(unit.uid)) otherAllyAlive[unit.side]++;
-      if (unit.isDynamicSpawn || !activeSide[unit.side]) return;
-      if (rowSpecial(input, unit)?.hussiteCover) {
-        if (!unit.special.custom) unit.special.custom = {};
-        unit.special.custom.hussiteActive = true;
-        if (HUSSITE_UIDS.has(unit.uid)) wagonsBySide[unit.side].push(unit);
+      if (unit.entityKind !== 'building' && !HUSSITE_UIDS.has(unit.uid)) {
+        otherAllyAlive[unit.side]++;
+        syncHussiteActive(unit.side);
+      }
+      if (!unitSpecialConfig(lookup, unit)?.hussiteCover) return;
+      if (!unit.special.custom) unit.special.custom = {};
+      if (!activeSide[unit.side]) {
+        unit.special.custom.hussiteActive = false;
+        return;
+      }
+      unit.special.custom.hussiteActive = otherAllyAlive[unit.side] > 0;
+      if (HUSSITE_UIDS.has(unit.uid)) wagonsBySide[unit.side].push(unit);
+    },
+    onBeforeTick(_ctx, dt) {
+      if (dt === 0) {
+        syncHussiteActive('a');
+        syncHussiteActive('b');
       }
     },
     onDeath(_ctx, victim) {
@@ -58,14 +94,10 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
       }
     },
     onTick(_ctx, unit) {
-      if (!unit.alive || unit.isDynamicSpawn) return;
-      if (!rowSpecial(input, unit)?.hussiteCover) return;
+      if (!unit.alive) return;
+      if (!unitSpecialConfig(lookup, unit)?.hussiteCover) return;
       if (!unit.special.custom) unit.special.custom = {};
-      if (!activeSide[unit.side]) {
-        unit.special.custom.hussiteActive = false;
-        return;
-      }
-      unit.special.custom.hussiteActive = otherAllyAlive[unit.side] > 0;
+      unit.special.custom.hussiteActive = activeSide[unit.side] && otherAllyAlive[unit.side] > 0;
     },
     onProjectileIntercept(ctx, proj, target) {
       if (proj.attackerSide === target.side || target.entityKind === 'building' || HUSSITE_UIDS.has(target.uid)) return;
@@ -94,20 +126,36 @@ export function createHussiteCoverHook(input: Sim2dInput, telemetry: Sim2dSpecia
             angle: Math.atan2(-proj.dirY, -proj.dirX),
             duration: 0.25,
           });
-          mitigatorRowByTarget.set(target.id, w.rowIndex);
+          let q = mitigatorRowsByTarget.get(target.id);
+          if (!q) {
+            q = [];
+            mitigatorRowsByTarget.set(target.id, q);
+          }
+          q.push(w.rowIndex);
           return { action: 'mitigate', multiplier: 0.5 };
         }
       }
       return undefined;
     },
     onHit(_ctx, _attacker, target, hit) {
-      if (hit.mitigatedDamage && hit.mitigatedDamage > 0) {
-        telemetry[target.side].hussiteMitigated += hit.mitigatedDamage;
-        const wRowIdx = mitigatorRowByTarget.get(target.id) ?? fallbackWagonRow[target.side];
-        mitigatorRowByTarget.delete(target.id);
-        const wRow = wRowIdx >= 0 ? telemetry[target.side].rows[wRowIdx] : undefined;
-        if (wRow) wRow.hussiteMitigated += hit.mitigatedDamage;
+      const hasMitigatedDmg = Boolean(hit.mitigatedDamage && hit.mitigatedDamage > 0);
+      if (!hit.wasMitigated && !hasMitigatedDmg) return;
+      const q = mitigatorRowsByTarget.get(target.id);
+      const poppedRow = q && q.length > 0 ? q.shift() : undefined;
+      if (q && q.length === 0) mitigatorRowsByTarget.delete(target.id);
+      if (!hasMitigatedDmg) return;
+      telemetry[target.side].hussiteMitigated += hit.mitigatedDamage!;
+      // issue 2580：驻军战车 (-1) 严禁回落到 fallbackWagonRow
+      const wRowIdx = poppedRow !== undefined ? poppedRow : fallbackWagonRow[target.side];
+      if (wRowIdx >= 0) {
+        const wRow = telemetry[target.side].rows[wRowIdx];
+        if (wRow) wRow.hussiteMitigated += hit.mitigatedDamage!;
       }
+    },
+    onAfterDamageCommit() {
+      mitigatorRowsByTarget.clear();
+      syncHussiteActive('a');
+      syncHussiteActive('b');
     },
   };
 }

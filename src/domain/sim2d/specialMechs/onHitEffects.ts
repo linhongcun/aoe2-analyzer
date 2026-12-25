@@ -2,17 +2,17 @@
  * issue 2046：命中状态特效（契丹辽刀流血 DoT、图皮箭毒 DoT、蜀白毦命中减速、穆伊斯卡神庙护卫越战越快）。
  */
 import { effectiveUnitRof } from '../combatRangedCharge';
-import type { Sim2dHook, Sim2dInput, Sim2dRowSpecialConfig, Sim2dRuntimeUnit, Sim2dSpecialTelemetry } from '../types';
+import type { Sim2dHook, Sim2dInput, Sim2dSpecialTelemetry } from '../types';
 import { isOrganicLandTarget } from './targetClassifier';
+import { createSpecialLookup, unitSpecialConfig, type Sim2dSpecialLookup } from './unitSpecial';
 
 const EPS = 1e-6;
 
-function rowSpecial(input: Sim2dInput, u: Sim2dRuntimeUnit): Sim2dRowSpecialConfig | undefined {
-  const rows = u.side === 'a' ? input.a : input.b;
-  return rows[u.rowIndex]?.special;
-}
-
-export function createOnHitDotHook(input: Sim2dInput, telemetry: Sim2dSpecialTelemetry): Sim2dHook {
+export function createOnHitDotHook(
+  input: Sim2dInput,
+  telemetry: Sim2dSpecialTelemetry,
+  lookup: Sim2dSpecialLookup = createSpecialLookup(input),
+): Sim2dHook {
   return {
     id: 'on-hit-dot',
     onTick(ctx, unit, dt) {
@@ -45,9 +45,7 @@ export function createOnHitDotHook(input: Sim2dInput, telemetry: Sim2dSpecialTel
       const cfg =
         attacker.entityKind === 'building' && attacker.buildingIndex !== undefined
           ? (attacker.side === 'a' ? input.buildings?.a : input.buildings?.b)?.[attacker.buildingIndex]?.onHitDot
-          : attacker.isDynamicSpawn
-            ? undefined
-            : rowSpecial(input, attacker)?.onHitDot;
+          : unitSpecialConfig(lookup, attacker)?.onHitDot;
       if (!cfg) return;
       if (cfg.kind === 'bleed' && (!hit.isMelee || hit.isSplash)) return;
       if (cfg.kind === 'poison' && hit.isMelee) return;
@@ -76,7 +74,11 @@ export function createOnHitDotHook(input: Sim2dInput, telemetry: Sim2dSpecialTel
   };
 }
 
-export function createOnHitSlowHook(input: Sim2dInput, telemetry: Sim2dSpecialTelemetry): Sim2dHook {
+export function createOnHitSlowHook(
+  input: Sim2dInput,
+  telemetry: Sim2dSpecialTelemetry,
+  lookup: Sim2dSpecialLookup = createSpecialLookup(input),
+): Sim2dHook {
   const uniqueSide = { a: new Set<number>(), b: new Set<number>() };
   const uniqueRows = {
     a: input.a.map(() => new Set<number>()),
@@ -94,20 +96,20 @@ export function createOnHitSlowHook(input: Sim2dInput, telemetry: Sim2dSpecialTe
       }
     },
     onHit(ctx, attacker, target, hit) {
-      if (attacker.isDynamicSpawn || hit.isDot || hit.isReflection || !hit.isMelee || hit.isSplash || target.side === attacker.side || !target.alive) return;
-      const cfg = rowSpecial(input, attacker)?.onHitSlow;
+      if (hit.isDot || hit.isReflection || !hit.isMelee || hit.isSplash || target.side === attacker.side || !target.alive) return;
+      const cfg = unitSpecialConfig(lookup, attacker)?.onHitSlow;
       if (!cfg || !isOrganicLandTarget(target)) return;
 
       target.special.slowSpeedMult = Math.min(target.special.slowSpeedMult, cfg.speedMult);
       target.special.slowUntil = Math.max(target.special.slowUntil, Number((ctx.time + cfg.duration).toFixed(6)));
 
       const sideTel = telemetry[attacker.side];
-      const rowTel = sideTel.rows[attacker.rowIndex];
+      const rowTel = attacker.rowIndex >= 0 ? sideTel.rows[attacker.rowIndex] : undefined;
       sideTel.slowTriggers += 1;
       if (rowTel) rowTel.slowTriggers += 1;
       uniqueSide[attacker.side].add(target.id);
       sideTel.slowUniqueTargets = uniqueSide[attacker.side].size;
-      const rSet = uniqueRows[attacker.side][attacker.rowIndex];
+      const rSet = attacker.rowIndex >= 0 ? uniqueRows[attacker.side][attacker.rowIndex] : undefined;
       if (rSet && rowTel) {
         rSet.add(target.id);
         rowTel.slowUniqueTargets = rSet.size;
@@ -116,7 +118,11 @@ export function createOnHitSlowHook(input: Sim2dInput, telemetry: Sim2dSpecialTe
   };
 }
 
-export function createOnHitAttackSpeedHook(input: Sim2dInput, telemetry: Sim2dSpecialTelemetry): Sim2dHook {
+export function createOnHitAttackSpeedHook(
+  input: Sim2dInput,
+  telemetry: Sim2dSpecialTelemetry,
+  lookup: Sim2dSpecialLookup = createSpecialLookup(input),
+): Sim2dHook {
   return {
     id: 'on-hit-attack-speed',
     onBeforeTick(ctx) {
@@ -124,7 +130,7 @@ export function createOnHitAttackSpeedHook(input: Sim2dInput, telemetry: Sim2dSp
         const u = ctx.units[i]!;
         const list = u.special.atkSpeedExpiries;
         if (!u.alive || !list.length) continue;
-        const cfg = rowSpecial(input, u)?.onHitAttackSpeed;
+        const cfg = unitSpecialConfig(lookup, u)?.onHitAttackSpeed;
         if (!cfg) continue;
         let write = 0;
         for (let k = 0; k < list.length; k++) {
@@ -140,8 +146,8 @@ export function createOnHitAttackSpeedHook(input: Sim2dInput, telemetry: Sim2dSp
       }
     },
     onHit(ctx, attacker, target, hit) {
-      if (attacker.isDynamicSpawn || hit.isDot || hit.isReflection || !hit.isMelee || hit.isSplash || target.side === attacker.side || !attacker.alive) return;
-      const cfg = rowSpecial(input, attacker)?.onHitAttackSpeed;
+      if (hit.isDot || hit.isReflection || !hit.isMelee || hit.isSplash || target.side === attacker.side || !attacker.alive) return;
+      const cfg = unitSpecialConfig(lookup, attacker)?.onHitAttackSpeed;
       if (!cfg) return;
 
       const list = attacker.special.atkSpeedExpiries;
@@ -164,7 +170,7 @@ export function createOnHitAttackSpeedHook(input: Sim2dInput, telemetry: Sim2dSp
       attacker.nextAttackStartAt = attacker.lastWindupStartAt + nextRof;
 
       const sideTel = telemetry[attacker.side];
-      const rowTel = sideTel.rows[attacker.rowIndex];
+      const rowTel = attacker.rowIndex >= 0 ? sideTel.rows[attacker.rowIndex] : undefined;
       sideTel.atkSpeedTriggers += 1;
       if (list.length > sideTel.atkSpeedPeakStacks) sideTel.atkSpeedPeakStacks = list.length;
       if (sideTel.atkSpeedMinRof <= 0 || nextRof < sideTel.atkSpeedMinRof) sideTel.atkSpeedMinRof = nextRof;

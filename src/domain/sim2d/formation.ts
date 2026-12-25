@@ -90,6 +90,7 @@ export interface CreateUnitParams {
   buildingIndex?: number;
   garrisonGroupIndex?: number;
   canFire?: boolean;
+  chokepointDeferred?: boolean;
   collisionRadius?: number;
   outlineRadius?: number;
   combatRadiusOverride?: number;
@@ -131,6 +132,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     ...(p.buildingIndex !== undefined ? { buildingIndex: p.buildingIndex } : {}),
     ...(p.garrisonGroupIndex !== undefined ? { garrisonGroupIndex: p.garrisonGroupIndex } : {}),
     ...(p.canFire !== undefined ? { canFire: p.canFire } : {}),
+    ...(p.chokepointDeferred ? { chokepointDeferred: true } : {}),
     isDynamicSpawn: p.isDynamicSpawn,
     spawnKind: p.spawnKind,
     maxHp: p.fighter.hp,
@@ -161,6 +163,7 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
 
 export function toUnitMeta(u: Sim2dRuntimeUnit, rowSpecial?: Sim2dRowSpecialConfig): Sim2dUnitMeta {
   const isDismountSpawn = u.spawnKind === 'dismount';
+  const allowSpecialMeta = !u.isDynamicSpawn || u.spawnKind === 'garrison';
   return {
     id: u.id,
     side: u.side,
@@ -177,13 +180,20 @@ export function toUnitMeta(u: Sim2dRuntimeUnit, rowSpecial?: Sim2dRowSpecialConf
     costTotal: isDismountSpawn ? 0 : costSum(u.fighter.cost),
     ...(u.isDynamicSpawn ? { isDynamicSpawn: true } : {}),
     ...(u.spawnKind ? { spawnKind: u.spawnKind } : {}),
-    ...(u.entityKind === 'garrison' ? { entityKind: 'garrison' as const, sourceBuildingIndex: u.buildingIndex } : {}),
-    ...(rowSpecial?.dodgeShield && !u.isDynamicSpawn ? { shieldMax: rowSpecial.dodgeShield.maxCharges } : {}),
-    ...(rowSpecial?.charge && !u.isDynamicSpawn ? { hasCharge: true } : {}),
-    ...(rowSpecial?.killScaling && !u.isDynamicSpawn ? { killScaleMax: rowSpecial.killScaling.maxStacks } : {}),
-    ...(rowSpecial?.hussiteCover && !u.isDynamicSpawn ? { hasHussiteCover: true } : {}),
-    ...(rowSpecial?.unitAura && !u.isDynamicSpawn ? { auraRange: rowSpecial.unitAura.range } : {}),
-    ...(rowSpecial?.meleeShield && !u.isDynamicSpawn ? { hasMeleeShield: true } : {}),
+    ...(u.entityKind === 'garrison'
+      ? {
+          entityKind: 'garrison' as const,
+          sourceBuildingIndex: u.buildingIndex,
+          ...(u.garrisonGroupIndex !== undefined ? { sourceGarrisonGroupIndex: u.garrisonGroupIndex } : {}),
+          ...(u.minRange > 0 ? { minRange: u.minRange } : {}),
+        }
+      : {}),
+    ...(rowSpecial?.dodgeShield && allowSpecialMeta ? { shieldMax: rowSpecial.dodgeShield.maxCharges } : {}),
+    ...(rowSpecial?.charge && allowSpecialMeta ? { hasCharge: true } : {}),
+    ...(rowSpecial?.killScaling && allowSpecialMeta ? { killScaleMax: rowSpecial.killScaling.maxStacks } : {}),
+    ...(rowSpecial?.hussiteCover && allowSpecialMeta ? { hasHussiteCover: true } : {}),
+    ...(rowSpecial?.unitAura && allowSpecialMeta ? { auraRange: rowSpecial.unitAura.range } : {}),
+    ...(rowSpecial?.meleeShield && allowSpecialMeta ? { hasMeleeShield: true } : {}),
   };
 }
 

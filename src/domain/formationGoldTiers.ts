@@ -5,6 +5,7 @@ import type { ImperialGoldTierId } from './formationBatchAlloc';
 import { round3 } from './formationBatchTiers';
 import { computeFormationMinPop, FORMATION_AGE_DEFAULT_POP, type FormationPopRowConstraint } from './formationBatchAlloc';
 import { unitTrainCount } from './trainBatch';
+import type { Unit } from './types';
 import { resolveEffectiveUnitPopSpace } from './unitPopulation';
 
 export type { ImperialGoldTierId } from './formationBatchAlloc';
@@ -80,6 +81,25 @@ export function formationLineupMinPop(
 }
 
 const exactQuote = (q: SingleLineupQuote) => q.pricingStatus === 'exact' && q.allocation.ok && q.totals !== null;
+
+const IMPERIAL_GOLD_TIER_ANCHOR_IDS = new Set([331, 36, 1709, 1942, 548, 1923]);
+
+/** 读取帝王路线当前变体的有效金耗档位；正式路线保留显式定档，候选路线按锚点排除规则推导，非帝王返回 null。 */
+export function resolveImperialRouteGoldTier(
+  route: Pick<CivFormationRoute, 'age' | 'candidate' | 'goldTier' | 'choiceGoldTiers' | 'units'>,
+  unitsById: Readonly<Record<number, Pick<Unit, 'cost'> | undefined>>,
+  activePick = '',
+): ImperialGoldTierId | null {
+  if (route.age !== 4) return null;
+  const groups = route.units.choices ?? [];
+  const choiceIndex = groups.length && activePick ? Math.max(0, groups.findIndex((g) => g.join('.') === activePick)) : 0;
+  if (route.candidate !== true) {
+    return route.choiceGoldTiers?.[choiceIndex] ?? route.goldTier ?? null;
+  }
+  const unitIds = [...new Set([...route.units.core, ...(groups[choiceIndex] ?? [])])];
+  const goldFields = unitIds.filter((uid) => !IMPERIAL_GOLD_TIER_ANCHOR_IDS.has(uid) && (unitsById[uid]?.cost?.Gold ?? 0) > 0).length;
+  return goldFields >= 2 ? 'high' : goldFields === 1 || unitIds.includes(1923) ? 'balanced' : 'low';
+}
 
 function resolveActiveImperialTier(route: CivFormationRoute, activePick: string): ImperialGoldTierId | null {
   if (route.age !== 4 || route.candidate === true) return null;

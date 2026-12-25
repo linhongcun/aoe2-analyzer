@@ -13,6 +13,7 @@ export interface FormationBackfillReceipt {
   readonly extraUnits: readonly string[];
   readonly removedUnits: readonly string[];
   readonly missingPaidUnlocks: readonly string[];
+  readonly carriedSupplies?: readonly string[];
 }
 
 export interface FormationProductionQueueRow { readonly unit: number; readonly building: number; readonly count: number }

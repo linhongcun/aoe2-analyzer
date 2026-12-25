@@ -6,9 +6,12 @@ import { DAT, extractRegenPerMinEffects, type DatEco } from '../../../domain/dat
 import { fighterFrom } from '../../../domain/duel';
 import { selectTrainingIds } from '../../../domain/duelTrainingCost';
 import { resolveDamageReflectionRatio, resolveTechChargeGrant } from '../../../domain/duelUnmodeledEco';
-import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit, scriptedTechMechanism } from '../../../domain/scriptedUnmodeled';
+import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit, SCRIPTED_UNMODELED_DATA, scriptedTechMechanism } from '../../../domain/scriptedUnmodeled';
 import {
   SIM2D_SPECIAL_MECH_ORDER,
+  type Sim2dBuildingsBySide,
+  type Sim2dBuildingSlotInput,
+  type Sim2dGarrisonGroupInput,
   type Sim2dRowChargeConfig,
   type Sim2dRowFormationAuraConfig,
   type Sim2dRowInput,
@@ -24,9 +27,12 @@ import type { Tech, Unit } from '../../../domain/types';
 import { projectSubformUnit } from '../../../domain/unitForm';
 import { selectedTechsOf, type Resolved } from './duelSide';
 import { buildSim2dRowInput } from './sim2dAdapter';
-import { deriveStatusAndChargeConfigs } from './sim2dSpecialStatusAdapter';
+import { deriveStatusAndChargeConfigs, hasActiveRangedCharge } from './sim2dSpecialStatusAdapter';
 
 const EPS = 1e-9;
+const HUSSITE_SCRIPTED_ENTRY = SCRIPTED_UNMODELED_DATA.units.find((e) => e.id === 'bohemians-hussite-wagon-rear-mitigation');
+const HUSSITE_CIVS = new Set<string>(HUSSITE_SCRIPTED_ENTRY?.civs ?? ['Bohemians']);
+const HUSSITE_UIDS = new Set<number>(HUSSITE_SCRIPTED_ENTRY?.units ?? [1704, 1706]);
 
 function applyOp(val: number, op: string | undefined, v: number): number {
   if (op === 'set') return v;
@@ -204,6 +210,7 @@ function deriveRowSpecial(
   resolved: Resolved,
   allies: readonly Unit[],
   opponents: readonly Unit[],
+  hussiteCoverEligible?: boolean,
 ): { special?: Sim2dRowSpecialConfig; mechIds: Sim2dSpecialMechId[] } {
   const u = resolved.u;
   const selectedTechs = selectedTechsOf(resolved);
@@ -273,6 +280,10 @@ function deriveRowSpecial(
       hussiteCover = true;
       mechIds.push('hussite-cover');
     }
+  }
+  if (!hussiteCover && hussiteCoverEligible && HUSSITE_CIVS.has(resolved.civ) && HUSSITE_UIDS.has(u.id)) {
+    hussiteCover = true;
+    mechIds.push('hussite-cover');
   }
 
   // ⑥ 独立副弹丸与风琴炮散射
@@ -364,34 +375,133 @@ export interface Sim2dSpecialRowSource {
   readonly count: number;
 }
 
+export interface Sim2dSpecialBuildingSlotContext {
+  readonly slot: Sim2dBuildingSlotInput;
+  /** 仅含可战斗驻军（已过滤 deposit / 圣物），与 slot.garrison 一一配对 */
+  readonly garrison?: readonly (Resolved | undefined)[];
+}
+
+export interface Sim2dSpecialBuildingContext {
+  readonly a?: readonly Sim2dSpecialBuildingSlotContext[];
+  readonly b?: readonly Sim2dSpecialBuildingSlotContext[];
+}
+
 export interface Sim2dSpecialBundle {
   readonly a: Sim2dRowInput[];
   readonly b: Sim2dRowInput[];
+  readonly buildings?: Sim2dBuildingsBySide;
   readonly enabledHookIds: Sim2dSpecialMechId[];
   readonly activeMechs: ReadonlySet<Sim2dSpecialMechId>;
 }
 
-/** 统一构造含全部 7 类特色机制配置与拓扑序 enabledHookIds 的 2D 输入包（单兵与混编共用）。 */
+function sideHasNonHussiteAlly(
+  fieldItems: readonly Sim2dSpecialRowSource[],
+  bldgCtx: readonly Sim2dSpecialBuildingSlotContext[] | undefined,
+): boolean {
+  if (fieldItems.some((it) => it.count > 0 && !HUSSITE_UIDS.has(it.resolved.u.id))) return true;
+  if (!bldgCtx?.length) return false;
+  for (const bc of bldgCtx) {
+    for (const g of bc.slot.garrison ?? []) {
+      if (g.count > 0 && !HUSSITE_UIDS.has(g.uid)) return true;
+    }
+  }
+  return false;
+}
+
+function sideHasProjectileThreat(
+  fieldItems: readonly Sim2dSpecialRowSource[],
+  bldgCtx: readonly Sim2dSpecialBuildingSlotContext[] | undefined,
+): boolean {
+  for (const it of fieldItems) {
+    if (it.count <= 0) continue;
+    if (it.resolved.F.ranged || hasActiveRangedCharge(it.resolved, selectedTechsOf(it.resolved))) return true;
+  }
+  if (!bldgCtx?.length) return false;
+  for (const bc of bldgCtx) {
+    if (bc.slot.primaryShots + (bc.slot.secondary?.count ?? 0) > 0) return true;
+    const garGroups = bc.slot.garrison ?? [];
+    for (let gi = 0; gi < garGroups.length; gi++) {
+      const g = garGroups[gi]!;
+      if (g.count <= 0) continue;
+      if (g.fighter.ranged) return true;
+      const gRes = bc.garrison?.[gi];
+      if (gRes && hasActiveRangedCharge(gRes, selectedTechsOf(gRes))) return true;
+    }
+  }
+  return false;
+}
+
+function collectSideUnits(
+  fieldItems: readonly Sim2dSpecialRowSource[],
+  bldgCtx: readonly Sim2dSpecialBuildingSlotContext[] | undefined,
+): Unit[] {
+  const out = fieldItems.map((x) => x.resolved.u);
+  if (!bldgCtx?.length) return out;
+  for (const bc of bldgCtx) {
+    for (const gRes of bc.garrison ?? []) {
+      if (gRes) out.push(gRes.u);
+    }
+  }
+  return out;
+}
+
+/** 统一构造含全部 20 项特色机制配置（含建筑驻军）与拓扑序 enabledHookIds 的 2D 输入包。 */
 export function buildSim2dSpecialBundle(
   ctx: SimContext,
   aItems: readonly Sim2dSpecialRowSource[],
   bItems: readonly Sim2dSpecialRowSource[],
+  buildingCtx?: Sim2dSpecialBuildingContext,
 ): Sim2dSpecialBundle {
   const activeSet = new Set<Sim2dSpecialMechId>();
-  const aUnits = aItems.map((x) => x.resolved.u);
-  const bUnits = bItems.map((x) => x.resolved.u);
+  const aUnits = collectSideUnits(aItems, buildingCtx?.a);
+  const bUnits = collectSideUnits(bItems, buildingCtx?.b);
+  const hussiteEligibleA = sideHasNonHussiteAlly(aItems, buildingCtx?.a) && sideHasProjectileThreat(bItems, buildingCtx?.b);
+  const hussiteEligibleB = sideHasNonHussiteAlly(bItems, buildingCtx?.b) && sideHasProjectileThreat(aItems, buildingCtx?.a);
 
-  const buildSide = (items: readonly Sim2dSpecialRowSource[], ownUnits: readonly Unit[], oppUnits: readonly Unit[]): Sim2dRowInput[] =>
-    items.map((item, idx) => {
+  const buildSide = (
+    items: readonly Sim2dSpecialRowSource[],
+    ownUnits: readonly Unit[],
+    oppUnits: readonly Unit[],
+    hussiteEligible: boolean,
+  ): Sim2dRowInput[] =>
+    items.map((item) => {
       const base = buildSim2dRowInput(item.resolved, item.count);
-      const allies = ownUnits.filter((u, i) => i !== idx && u.id !== item.resolved.u.id);
-      const { special, mechIds } = deriveRowSpecial(ctx, item.resolved, allies, oppUnits);
+      const allies = ownUnits.filter((u) => u.id !== item.resolved.u.id);
+      const { special, mechIds } = deriveRowSpecial(ctx, item.resolved, allies, oppUnits, hussiteEligible);
       for (const id of mechIds) activeSet.add(id);
       return special ? { ...base, special } : base;
     });
 
-  const a = buildSide(aItems, aUnits, bUnits);
-  const b = buildSide(bItems, bUnits, aUnits);
+  const buildSideBuildings = (
+    bldgCtx: readonly Sim2dSpecialBuildingSlotContext[] | undefined,
+    ownUnits: readonly Unit[],
+    oppUnits: readonly Unit[],
+    hussiteEligible: boolean,
+  ): Sim2dBuildingSlotInput[] | undefined => {
+    if (!bldgCtx?.length) return undefined;
+    return bldgCtx.map((bc) => {
+      const garGroups = bc.slot.garrison;
+      if (!garGroups?.length || !bc.garrison?.length) return bc.slot;
+      const nextGar: Sim2dGarrisonGroupInput[] = garGroups.map((g, gi) => {
+        const gRes = bc.garrison?.[gi];
+        if (!gRes) return g;
+        const allies = ownUnits.filter((u) => u.id !== gRes.u.id);
+        const { special, mechIds } = deriveRowSpecial(ctx, gRes, allies, oppUnits, hussiteEligible);
+        for (const id of mechIds) activeSet.add(id);
+        return special ? { ...g, special } : g;
+      });
+      return { ...bc.slot, garrison: nextGar };
+    });
+  };
+
+  const a = buildSide(aItems, aUnits, bUnits, hussiteEligibleA);
+  const b = buildSide(bItems, bUnits, aUnits, hussiteEligibleB);
+  const aBlds = buildSideBuildings(buildingCtx?.a, aUnits, bUnits, hussiteEligibleA);
+  const bBlds = buildSideBuildings(buildingCtx?.b, bUnits, aUnits, hussiteEligibleB);
+  const buildings: Sim2dBuildingsBySide | undefined =
+    aBlds?.length || bBlds?.length
+      ? { ...(aBlds?.length ? { a: aBlds } : {}), ...(bBlds?.length ? { b: bBlds } : {}) }
+      : undefined;
   const enabledHookIds = SIM2D_SPECIAL_MECH_ORDER.filter((id) => activeSet.has(id));
-  return { a, b, enabledHookIds, activeMechs: activeSet };
+  return { a, b, ...(buildings ? { buildings } : {}), enabledHookIds, activeMechs: activeSet };
 }
