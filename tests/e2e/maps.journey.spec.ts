@@ -16,7 +16,7 @@ import {
   test,
   type Page,
 } from './helpers/journey';
-import { assertChapterJump, assertMapChapterSpyAndProvenance, assertOpeningReadingLayout } from './mapsOpeningJourney';
+import { assertArabiaCardsAndCallout, assertChapterJump, assertMapChapterSpyAndProvenance, assertMapFocusStrategy, assertOpeningReadingLayout } from './mapsOpeningJourney';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -520,6 +520,9 @@ test('Arena 1v1 physical workbench, 4v4 multi-size topology, Nomad scope & respo
     await expect(page.getByTestId('map-unmodeled-size-notice')).toHaveCount(0);
   }
 
+  // Arabia cards, disclosure & deer-chicken callout + focus strategy (cold vs in-app/chapters)
+  await assertArabiaCardsAndCallout(page);
+  await assertMapFocusStrategy(page);
   // Arabia & Islands 4v4 responsive & WCAG AA check
   await openRoute(page, '/maps?map=arabia', '[data-testid="map-physical-workbench"]');
   await expectResponsiveClean(page, { scope: '#map-details', widths: [360, 390, 1280], themes: ['light', 'dark'], label: 'maps-arabia' });

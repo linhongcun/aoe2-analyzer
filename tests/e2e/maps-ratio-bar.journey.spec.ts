@@ -4,7 +4,7 @@
  * 8px short positive segment floor, zero-ratio legend-only preservation,
  * and Black Forest natural connectivity dual legend across 1280/390/360 light & dark.
  */
-import { expect, expectNoHorizontalOverflow, openRoute, test } from './helpers/journey';
+import { expect, expectNoHorizontalOverflow, nextFrames, openRoute, test } from './helpers/journey';
 
 test('MapRatioBar 三阶分布纹样、常驻图例、零值不绘假宽与短段 8px 保底（四图三宽双主题）', async ({ page }) => {
   const probeDistColors = async () =>
@@ -79,6 +79,7 @@ test('MapRatioBar 三阶分布纹样、常驻图例、零值不绘假宽与短�
       if (vp.width < 900) {
         await page.locator('[data-testid="map-arabia-openness-details"] > summary').click();
       }
+      await nextFrames(page, 2);
       await auditRatioBars(`arabia ${theme}@${vp.width}`);
       const arabiaElev = page.getByTestId('map-arabia-kpi-elevation');
       expect(await arabiaElev.locator('.map-ratio-seg[data-dist-step="1"]').evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThanOrEqual(7.9);
