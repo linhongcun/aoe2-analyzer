@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
+import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { evaluateFormationBatch } from '../../src/domain/formationBatch';
 import { projectFormationBatch } from '../../src/domain/formationBatchActions';
-import { scaleFormationDuelRows } from '../../src/domain/formationDuelScale';
+import { coScaleFormationDuelPair, scaleFormationDuelRows } from '../../src/domain/formationDuelScale';
 import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
 import { parseFormationsQuery } from '../../src/domain/formationRoute';
 import { parseFormationSteadyParams } from '../../src/domain/formationSteadyRoute';
+import { decodeProduction, encodeProduction } from '../../src/domain/production';
+import { DEFAULT_PRODUCTION_SUPPLY } from '../../src/domain/productionSupplyTypes';
+import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import {
   describePopulationDiff,
   fmtDurationSec,
@@ -21,8 +25,10 @@ import {
 import { FORMATION_CATALOG } from './helpers/formations';
 
 describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 双档缩编', () => {
-  it('全库 56 国 288 套帝王搭配在三节奏与农军比下守恒且满足单调性', () => {
+  it('全库 56 国 288 套帝王搭配在三节奏与农军比下守恒且满足单调性（开环与闭环）', () => {
     let checked = 0;
+    let over25Count = 0;
+    const deadzones: string[] = [];
     for (const entry of civFormationContent) {
       for (const route of entry.routes) {
         if (route.age !== 4) continue;
@@ -45,22 +51,60 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
           for (const res of paceResults) {
             expect(res.ok, `${entry.civ}/${route.id}`).toBe(true);
             if (!res.ok) continue;
-            expect(res.villagerPopMilli + res.heroPopMilli + res.armyPopUsedMilli + res.unspentPopMilli).toBe(200_000);
+            if (res.status === 'ok') {
+              expect(res.villagerPopMilli + res.facilityPopMilli + res.fishingShipPopMilli + res.heroPopMilli + res.armyPopUsedMilli + res.unspentPopMilli).toBe(200_000);
+            }
             expect(res.remainingPopMilli).toBeGreaterThanOrEqual(0);
-            if (res.actualRebuildMinutes !== null) expect(Number.isFinite(res.actualRebuildMinutes)).toBe(true);
+            expect(res.baseVillagers + res.reseedVillagersApplied).toBe(res.villagers);
+            expect(res.farmReseedClosed).toBe(false);
+            if (res.actualRebuildMinutes !== null) {
+              expect(Number.isFinite(res.actualRebuildMinutes)).toBe(true);
+              if (res.theoreticalRebuildMinutes !== null && res.rows.every((r) => r.maxQty === null)) {
+                if (Math.abs(res.actualRebuildMinutes / res.theoreticalRebuildMinutes - 1) > 0.25) over25Count += 1;
+              }
+            }
             if (entry.civ === 'Khitans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) expect(res.farmReseed.kind).toBe('unmodeled-khitans');
             if (entry.civ === 'Mayans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) expect(res.farmReseed.kind).toBe('unmodeled-pending');
             if (entry.civ === 'Poles' && res.farmReseed.kind === 'ok') expect(res.farmReseed.polishNote).toBe(true);
             if (entry.civ === 'Teutons' && res.farmReseed.kind === 'ok') expect(res.farmReseed.farmWoodCost).toBe(36);
           }
-          if (paceResults[0]!.ok && paceResults[1]!.ok && paceResults[2]!.ok) {
-            expect(paceResults[2]!.villagerPopMilli >= paceResults[0]!.villagerPopMilli - 5000 || paceResults[2]!.rows.every((r) => r.maxQty !== null)).toBe(true);
+          const [r45, r3, r2] = paceResults;
+          if (r45?.ok && r3?.ok && r2?.ok) {
+            const uncapped = r3.rows.every((r) => r.maxQty === null);
+            if (uncapped && r45.status === 'ok' && r3.status === 'ok' && r2.status === 'ok') {
+              const k45 = r45.queueRows.map((q) => q.count).join(',');
+              const k3 = r3.queueRows.map((q) => q.count).join(',');
+              const k2 = r2.queueRows.map((q) => q.count).join(',');
+              if (k45 === k3 || k3 === k2) deadzones.push(`${entry.civ}/${route.id}`);
+              expect(r2.villagerPopMilli, `${entry.civ}/${route.id} mono`).toBeGreaterThanOrEqual(r3.villagerPopMilli);
+              expect(r3.villagerPopMilli, `${entry.civ}/${route.id} mono`).toBeGreaterThanOrEqual(r45.villagerPopMilli);
+            }
+            // 闭环补种 3.0m 守恒校验
+            const closed = solveFormationImperialSteady({
+              ctx: FORMATION_CATALOG, civ: entry.civ, refillUnitIds: refillIds, heroUnitIds: heroIds,
+              activePaidUnlockIds: unlockIds, roleOverrides: route.batchRoleOverrides, closeFarmReseed: true,
+              steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+            });
+            expect(closed.ok, `${entry.civ}/${route.id} closed`).toBe(true);
+            if (closed.ok && closed.status === 'ok') {
+              expect(closed.villagerPopMilli + closed.facilityPopMilli + closed.fishingShipPopMilli + closed.heroPopMilli + closed.armyPopUsedMilli + closed.unspentPopMilli).toBe(200_000);
+              expect(closed.baseVillagers).toBe(closed.productionResult.total);
+              if (closed.farmReseed.kind === 'ok') {
+                expect(closed.farmReseedClosed).toBe(true);
+                expect(closed.reseedVillagersApplied).toBe(closed.farmReseed.villagers);
+              } else if (closed.farmReseed.kind !== 'zero-food') {
+                expect(closed.farmReseedClosed).toBe(false);
+                expect(closed.reseedVillagersApplied).toBe(0);
+              }
+            }
           }
           checked += 1;
         }
       }
     }
     expect(checked).toBe(288);
+    expect(over25Count).toBeLessThanOrEqual(5);
+    expect(deadzones.length).toBeLessThanOrEqual(2);
   }, 60_000);
 
   it('代表数值、纯攻城封顶、Pattern B 英雄隔离、大乘与 924 隔离', () => {
@@ -70,8 +114,8 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     });
     expect(fr.ok && fr.status === 'ok').toBe(true);
     if (fr.ok) {
-      expect([fr.villagers, fr.remainingPopMilli, fr.rows.map((r) => r.count)]).toEqual([104, 96_000, [4, 4]]);
-      expect(fr.farmReseed.kind === 'ok' ? fr.farmReseed.villagers : -1).toBe(5);
+      expect([fr.villagers, fr.remainingPopMilli, fr.rows.map((r) => r.count)]).toEqual([112, 88_000, [4, 5]]);
+      expect(fr.farmReseed.kind === 'ok' ? fr.farmReseed.villagers : -1).toBe(6);
     }
 
     const frSiege = ([4.5, 3, 2] as const).map((paceMinutes) => solveFormationImperialSteady({
@@ -94,7 +138,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     expect(benOn.ok && benOff.ok).toBe(true);
     if (benOn.ok && benOff.ok) {
       expect([benOn.villagers, benOn.villagerPopMilli, benOn.remainingPopMilli]).toEqual([87, 78_300, 121_700]);
-      expect([benOff.villagers, benOff.villagerPopMilli, benOff.remainingPopMilli]).toEqual([87, 87_000, 113_000]);
+      expect([benOff.villagers, benOff.villagerPopMilli, benOff.remainingPopMilli]).toEqual([80, 80_000, 120_000]);
     }
 
     const geo = solveFormationImperialSteady({
@@ -272,11 +316,11 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     });
     expect(fr.ok).toBe(true);
     if (fr.ok) {
-      expect(isImperialBudgetSameAsSteady(96, fr)).toBe(true);
+      expect(isImperialBudgetSameAsSteady(88, fr)).toBe(true);
       expect(isImperialBudgetSameAsSteady(70, fr)).toBe(false);
       expect(formatSteadyReseedNotice(fr)).toEqual({
         primary: '与持续生产一致，不含农田补种。',
-        detail: '补种另需约 5 名伐木工，预留后余军少 5 人口。',
+        detail: '补种另需约 6 名伐木工，预留后余军少 6 人口。',
       });
     }
     const benRoute = civFormationContent.find((c) => c.civ === 'Bengalis')!.routes.find((r) => r.id === 'bengalis-elephant-elephant-archer')!;
@@ -304,5 +348,131 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     if (pol.ok && pol.farmReseed.kind === 'ok') {
       expect(formatSteadyReseedNotice(pol)?.detail).toContain('未计入大庄园即时收获。');
     }
+  });
+
+  it('R1 P1-1 葡萄牙大商站空池/无根拦截、R1 P1-2 去程供给科技往返、圣物 0/3/20、格鲁吉亚单调与双侧等比共缩编', () => {
+    // 1. 格鲁吉亚 monaspa-towers ([1805]) 924 减人口科技在 4.5 / 3.0 / 2.0 三节奏零反转
+    for (const [paceMinutes, expectedBase, expectedReduced] of [[4.5, 109, 136], [3, 87, 108], [2, 63, 78]] as const) {
+      const geoBase = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [1805],
+        steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      });
+      const geoRed = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [1805], activeCostTechIds: [924],
+        steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      });
+      expect(geoBase.ok && geoRed.ok).toBe(true);
+      if (geoBase.ok && geoRed.ok) {
+        expect(geoBase.allocation?.ok ? geoBase.allocation.totalQty : -1).toBe(expectedBase);
+        expect(geoRed.allocation?.ok ? geoRed.allocation.totalQty : -1).toBe(expectedReduced);
+        expect((geoRed.allocation?.ok ? geoRed.allocation.totalQty : 0) >= (geoBase.allocation?.ok ? geoBase.allocation.totalQty : 0)).toBe(true);
+      }
+    }
+
+    // 2. R1 P1-1: 葡萄牙 [359, 6] split 空池/无根边界（开环 + 闭环）
+    const ptCases = [
+      { feit: '5', ships: '0', sv: 99, status: 'ok', theoNull: false },
+      { feit: '5', ships: '0', sv: 100, status: 'ok', theoNull: true },
+      { feit: '5', ships: '0', sv: 101, status: 'ok', theoNull: true },
+      { feit: '9', ships: '0', sv: 20, status: 'ok', theoNull: true },
+      { feit: '9', ships: '18', sv: 20, status: 'ok', theoNull: true },
+      { feit: '9', ships: '19', sv: 20, status: 'insufficient-army', theoNull: true },
+      { feit: '10', ships: '0', sv: 20, status: 'unreachable', theoNull: true },
+      { feit: '5', ships: '100', sv: 20, status: 'unreachable', theoNull: true },
+    ] as const;
+    for (const tc of ptCases) {
+      for (const closeFarmReseed of [false, true]) {
+        const res = solveFormationImperialSteady({
+          ctx: FORMATION_CATALOG, civ: 'Portuguese', refillUnitIds: [359, 6], closeFarmReseed,
+          supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: tc.ships, civSpecific: { feitoria: tc.feit } },
+          steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: tc.sv, sites: [], walk: 3, farm: 1, requiresQueue: false },
+        });
+        expect(res.ok, `pt ${tc.feit}/${tc.ships}/${tc.sv}/${closeFarmReseed}`).toBe(true);
+        if (!res.ok) continue;
+        expect(res.status, `pt status ${tc.feit}/${tc.ships}/${tc.sv}`).toBe(tc.status);
+        expect(res.theoreticalRebuildMinutes === null, `pt theo ${tc.feit}/${tc.ships}/${tc.sv}`).toBe(tc.theoNull);
+        if (tc.theoNull) expect(res.queueRows.map((q) => q.count)).toEqual([1, 1]);
+        if (res.status === 'ok') {
+          expect(res.villagerPopMilli + res.facilityPopMilli + res.fishingShipPopMilli + res.heroPopMilli + res.armyPopUsedMilli + res.unspentPopMilli).toBe(200_000);
+        }
+      }
+    }
+
+    // 3. R1 P1-2: 勃艮第 754 / 越南 629 / 魏 1061 去程同步与 encodeProduction/decodeProduction 无损往返
+    const syncCases = [
+      { civ: 'Burgundians', units: [569, 6], tech: 754, cs: { vineyards: true } },
+      { civ: 'Vietnamese', units: [359, 1129], tech: 629, cs: { paperMoney: true } },
+      { civ: 'Wei', units: [441, 6], tech: 1061, cs: { tuntian: true, tuntianSoldiers: '100' } },
+    ] as const;
+    for (const tc of syncCases) {
+      const on = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: tc.civ, refillUnitIds: tc.units,
+        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, civSpecific: tc.cs },
+        steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      });
+      expect(on.ok, `${tc.civ} on`).toBe(true);
+      if (on.ok) {
+        expect(on.productionConfig.techs.includes(tc.tech)).toBe(true);
+        expect(on.productionTechResolution.defaultStechIds.includes(tc.tech)).toBe(false);
+        const decoded = decodeProduction(`?${encodeProduction(on.productionConfig)}`);
+        expect(decoded.errors, `${tc.civ} roundtrip`).toEqual([]);
+        expect(decoded.config.techs.includes(tc.tech)).toBe(true);
+      }
+      const off = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: tc.civ, refillUnitIds: tc.units,
+        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: false },
+        steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      });
+      expect(off.ok && !off.productionConfig.techs.includes(tc.tech)).toBe(true);
+    }
+
+    // 4. 圣物 0 / 3 / 20 递减村民 + 无 relicData 静默零贡献 + 闭环农田补种代表值
+    expect(validRelicIncomeData(RELIC_INCOME_RAW)).toBe(true);
+    const relicData = RELIC_INCOME_RAW as RelicIncomeData;
+    const relicVils = (['0', '3', '20'] as const).map((relics) => {
+      const r = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6],
+        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, relics },
+        productionOptions: { relicData },
+        steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      });
+      return r.ok ? r.villagers : -1;
+    });
+    expect(relicVils[0]! > relicVils[1]! && relicVils[1]! > relicVils[2]!).toBe(true);
+    const noRelicData = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6],
+      supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, relics: '3' },
+      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+    });
+    expect(noRelicData.ok && noRelicData.villagers === relicVils[0]).toBe(true);
+
+    // 5. C3 双侧等比共缩编（固定 167v113 -> 120v81、实时 156v113 -> 120v87、交换对称、未超限零改动、英雄锁/爪刀/fail-closed）
+    const fixedA = [{ unitId: 2581, qty: 112, trainCount: 2 }, { unitId: 359, qty: 55, trainCount: 1 }];
+    const fixedB = [{ unitId: 492, qty: 57, trainCount: 1 }, { unitId: 359, qty: 56, trainCount: 1 }];
+    const fixedAB = coScaleFormationDuelPair(fixedA, fixedB, 120);
+    const fixedBA = coScaleFormationDuelPair(fixedB, fixedA, 120);
+    expect(fixedAB.ok && fixedBA.ok).toBe(true);
+    if (fixedAB.ok && fixedBA.ok) {
+      expect([fixedAB.scaled, fixedAB.a.rows.map((r) => r.scaledQty), fixedAB.b.rows.map((r) => r.scaledQty)]).toEqual([true, [80, 40], [41, 40]]);
+      expect(fixedBA.a).toEqual(fixedAB.b);
+      expect(fixedBA.b).toEqual(fixedAB.a);
+    }
+    const liveA = [{ unitId: 2581, qty: 104, trainCount: 2 }, { unitId: 359, qty: 52, trainCount: 1 }];
+    const liveAB = coScaleFormationDuelPair(liveA, fixedB, 120);
+    expect(liveAB.ok).toBe(true);
+    if (liveAB.ok) {
+      expect([liveAB.a.scaledTotal, liveAB.b.scaledTotal, liveAB.a.rows.map((r) => r.scaledQty), liveAB.b.rows.map((r) => r.scaledQty)]).toEqual([120, 87, [80, 40], [44, 43]]);
+    }
+    const unscaled = coScaleFormationDuelPair([{ unitId: 569, qty: 44 }], [{ unitId: 359, qty: 50 }], 120);
+    expect(unscaled.ok && !unscaled.scaled && unscaled.a.scaledTotal === 44 && unscaled.b.scaledTotal === 50).toBe(true);
+    const heroPair = coScaleFormationDuelPair(
+      [{ unitId: 1954, qty: 1, trainLimit: 1 }, { unitId: 2581, qty: 140, trainCount: 2 }],
+      [{ unitId: 1126, qty: 100, trainCount: 1 }],
+      120,
+    );
+    expect(heroPair.ok && heroPair.a.rows[0]!.scaledQty === 1 && heroPair.a.rows[1]!.scaledQty === 118 && heroPair.b.rows[0]!.scaledQty === 85).toBe(true);
+    expect(coScaleFormationDuelPair([], fixedB, 120).ok).toBe(false);
+    expect(coScaleFormationDuelPair(fixedA, fixedB, 0).ok).toBe(false);
+    expect(coScaleFormationDuelPair([{ unitId: 1, qty: 1, trainLimit: 2 }], fixedB, 120).ok).toBe(false);
   });
 });

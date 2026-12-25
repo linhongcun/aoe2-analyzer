@@ -7,7 +7,10 @@ import {
   buildApplyBackfillHref,
   buildFormationBackfillReceipt,
   buildReturnOriginalHref,
+  collectIgnoredExternalSupplies,
   evaluateProductionBackfill,
+  extractCarriedFormationSupply,
+  FORMATION_CARRIED_SUPPLY_QUERY_KEYS,
   verifyFormationProductionOrigin,
 } from '../../src/domain/formationProductionBackfill';
 import { projectFormationBatch } from '../../src/domain/formationBatchActions';
@@ -321,5 +324,139 @@ describe('fm= 来源核验、逐键解析错误留存与主动回填联动', () 
     const persOn = calculateProduction(ctx, plan({ civ: 'Persians', age: 4, techs: [13, 14, 55, 182, 202, 203, 213, 221, 249, 278, 279, 315, 488], rows: [{ unit: 359, building: 12, count: '6' }, { unit: 24, building: 87, count: '7' }] }));
     const persOff = calculateProduction(ctx, plan({ civ: 'Persians', age: 4, techs: [13, 14, 55, 182, 202, 203, 213, 221, 249, 278, 279, 315], rows: [{ unit: 359, building: 12, count: '6' }, { unit: 24, building: 87, count: '7' }] }));
     expect([persOn.total, persOff.total]).toEqual([78, 97]);
+  }, 15_000);
+
+  it('carryExtendedSupply 缺省零回归、opt-in 承接 10 键协议、R2 6 组负例防复活与 3 组正例提取', () => {
+    // 6 组负例：勃艮第 754（128村）、越南 629（119村）、魏 1061（67村）× (supply undefined / { enabled: false })
+    const negCases = [
+      {
+        civ: 'Burgundians', route: 'burgundians-cavalier-handcannon', tech: 754, key: 'vin',
+        rows: [{ unit: 569, building: 101, count: 5 }, { unit: 5, building: 87, count: 7 }, { unit: 359, building: 12, count: 2 }],
+        expectedVillagers: 128,
+      },
+      {
+        civ: 'Vietnamese', route: 'vietnamese-halberdier-rattan', tech: 629, key: 'pm',
+        rows: [{ unit: 359, building: 12, count: 4 }, { unit: 1129, building: 82, count: 5 }],
+        expectedVillagers: 119,
+      },
+      {
+        civ: 'Wei', route: 'wei-hussar-elite-skirmisher', tech: 1061, key: 'tuntian',
+        rows: [{ unit: 441, building: 101, count: 4 }, { unit: 6, building: 87, count: 5 }],
+        expectedVillagers: 67,
+      },
+    ] as const;
+
+    const findValidRoute = (civ: string, techId: number, rows: readonly { unit: number; building: number; count: number }[]) => {
+      const unitIds = rows.map((r) => r.unit);
+      const entry = civFormationContent.find((c) => c.civ === civ)!;
+      const route = entry.routes.find((r) => r.age === 4)!;
+      const firstGroup = route.units.choices?.[0] ?? [];
+      const allIds = [...new Set([...route.units.core, ...firstGroup])];
+      const refillIds = allIds.filter((uid) => ctx.core.unitById[uid]?.trainLimit === undefined);
+      const evalBase = evaluateFormationBatch({ civ, age: 4, effectiveOurUnits: allIds, catalog: { ...ctx, data: civFormationContent } as never, batchRoleOverrides: route.batchRoleOverrides });
+      const unlockIds = evalBase.requiredUnlocks.map((u) => u.techId);
+      const defaults = resolveDefaultImperialProductionTechs({ ctx, civ, refillUnitIds: refillIds, rowBuildings: refillIds.map((uid) => productionBuildings(ctx, { civ, age: 4, walk: 3, farm: 1, techs: unlockIds, rows: [] }, ctx.core.unitById[uid]!)[0]!), activePaidUnlockIds: unlockIds });
+      const origin: FormationProductionOriginV1 = {
+        v: 1, civ, route: route.id, age: 4, unitIds: refillIds,
+        prevMode: 'pace', prevPace: '3', ...(unlockIds.length ? { unlockIds } : {}),
+        sentRows: refillIds.map((uid) => ({ unit: uid, building: productionBuildings(ctx, { civ, age: 4, walk: 3, farm: 1, techs: unlockIds, rows: [] }, ctx.core.unitById[uid]!)[0]!, count: 2 })),
+        sentTechs: [...new Set([...defaults.techIds, techId])].sort((a, b) => a - b),
+        sentWalk: 3, sentFarm: 1, sentMaha: false,
+      };
+      return { origin, unitIds };
+    };
+
+    for (const tc of negCases) {
+      const { origin } = findValidRoute(tc.civ, tc.tech, tc.rows);
+      const ver = verifyFormationProductionOrigin(ctx, origin, catalogIndex);
+      expect(ver.ok, `${tc.civ} origin`).toBe(true);
+      if (!ver.ok) continue;
+
+      for (const supplyMode of ['undefined', 'disabled'] as const) {
+        const cfg = plan({
+          civ: tc.civ, age: 4, techs: [...origin.sentTechs],
+          rows: tc.rows.map((r) => ({ ...r, count: String(r.count) })),
+          ...(supplyMode === 'disabled' ? { supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: false } } : {}),
+        });
+        const effTechs = new Set([...origin.sentTechs, tc.tech]);
+        const extracted = extractCarriedFormationSupply(cfg, tc.civ, effTechs);
+        expect(extracted, `${tc.civ}/${supplyMode}`).toEqual({ carriedSupply: undefined, remainingIgnored: [], summaryLabels: [] });
+        expect(collectIgnoredExternalSupplies(cfg, effTechs, { carryExtendedSupply: true })).toEqual([]);
+        const calcRes = calculateProduction(ctx, cfg);
+        if (tc.civ === 'Burgundians' || tc.civ === 'Vietnamese' || tc.civ === 'Wei') {
+          expect(calcRes.total, `${tc.civ}/${supplyMode} vils`).toBeGreaterThan(0);
+        }
+        const evalRes = evaluateProductionBackfill({
+          ctx, originState: { kind: 'verified', rawFm: 'raw', verified: ver.verified },
+          currentConfig: plan({
+            civ: tc.civ, age: 4, techs: [...origin.sentTechs],
+            rows: origin.sentRows.map((r) => ({ ...r, count: String(r.count) })),
+            ...(supplyMode === 'disabled' ? { supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: false } } : {}),
+          }),
+          currentResult: calculateProduction(ctx, plan({
+            civ: tc.civ, age: 4, techs: [...origin.sentTechs],
+            rows: origin.sentRows.map((r) => ({ ...r, count: String(r.count) })),
+            ...(supplyMode === 'disabled' ? { supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: false } } : {}),
+          })),
+          linkErrors: [], hasInvalidDraft: false,
+          carryExtendedSupply: true,
+        });
+        expect(evalRes.canApply, `${tc.civ}/${supplyMode} apply`).toBe(true);
+        if (!evalRes.canApply) continue;
+        expect(evalRes.carriedSupply).toBeUndefined();
+        expect(evalRes.ignoredExternalSupplies).toEqual([]);
+        const href = buildApplyBackfillHref(ctx, ver.verified, evalRes, { carryExtendedSupply: true });
+        for (const k of ['vin', 'pm', 'tuntian', 'tunt'] as const) expect(new URLSearchParams(href.split('?')[1]).has(k), `${tc.civ}/${supplyMode}/${k}`).toBe(false);
+        const receipt = buildFormationBackfillReceipt(ctx, ver.verified, evalRes, { carryExtendedSupply: true });
+        expect(receipt.carriedSupplies).toEqual([]);
+        expect(receipt.changes.some((line) => line.includes('当前外部供给'))).toBe(false);
+      }
+
+      // 3 组正例：supply.enabled === true 且对应布尔字段缺省，仅 effectiveTechs 含同文明供给科技 ID
+      const posSupply = tc.civ === 'Wei'
+        ? { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, civSpecific: { tuntianSoldiers: '100' } }
+        : { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true };
+      const posCfg = plan({
+        civ: tc.civ, age: 4, techs: [...origin.sentTechs],
+        rows: origin.sentRows.map((r) => ({ ...r, count: String(r.count) })),
+        supply: posSupply,
+      });
+      const posExtracted = extractCarriedFormationSupply(posCfg, tc.civ, new Set([tc.tech]));
+      expect(posExtracted.carriedSupply?.enabled, `${tc.civ} positive`).toBe(true);
+      const posEval = evaluateProductionBackfill({
+        ctx, originState: { kind: 'verified', rawFm: 'raw', verified: ver.verified },
+        currentConfig: posCfg, currentResult: calculateProduction(ctx, posCfg), linkErrors: [], hasInvalidDraft: false,
+        carryExtendedSupply: true,
+      });
+      expect(posEval.canApply, `${tc.civ} pos apply`).toBe(true);
+      if (posEval.canApply) {
+        expect(posEval.carriedSupply?.enabled).toBe(true);
+        const href = buildApplyBackfillHref(ctx, ver.verified, posEval, { carryExtendedSupply: true });
+        const qp = new URLSearchParams(href.split('?')[1]);
+        expect(qp.get(tc.key), `${tc.civ} pos key`).toBe('1');
+        if (tc.civ === 'Wei') expect(qp.get('tunt')).toBe('100');
+        const receipt = buildFormationBackfillReceipt(ctx, ver.verified, posEval, { carryExtendedSupply: true });
+        expect(receipt.carriedSupplies?.length).toBeGreaterThan(0);
+        expect(receipt.changes.some((line) => line.startsWith('当前外部供给：'))).toBe(true);
+      }
+    }
+
+    // 确认默认 carryExtendedSupply=false 零回归 + 葡萄牙全供给 + 10 键协议完整导出
+    expect(FORMATION_CARRIED_SUPPLY_QUERY_KEYS).toEqual(['relics', 'ath', 'feit', 'fc', 'msheep', 'mcow', 'tunt', 'vin', 'pm', 'tuntian']);
+    const ptCfg = plan({
+      civ: 'Portuguese', age: 4, techs: [],
+      rows: [{ unit: 492, building: 87, count: '2' }],
+      supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, relics: '3', atheism: true, ships: '2', foodTask: 'berries', civSpecific: { feitoria: '2', vineyards: true } },
+    });
+    const ptExt = extractCarriedFormationSupply(ptCfg, 'Portuguese', new Set([754]));
+    expect(ptExt.carriedSupply?.civSpecific).toEqual({ feitoria: '2' });
+    expect(ptExt.carriedSupply?.ships).toBe('0');
+    expect(ptExt.carriedSupply?.foodTask).toBe('farm');
+    expect(ptExt.remainingIgnored).toEqual(['捕鱼船（2 艘）', '非农田食物采集（berries）']);
+    expect(ptExt.summaryLabels).toEqual(['圣物（3 件）', '无神论', '大商站（2 座）']);
+    // 缺省 carryExtendedSupply 仍保留所有外供于 ignored
+    const legacyIgnored = collectIgnoredExternalSupplies(ptCfg, new Set());
+    expect(legacyIgnored).toContain('圣物（3 件）');
+    expect(legacyIgnored).toContain('大商站');
   });
 });

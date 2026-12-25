@@ -224,9 +224,9 @@ test('复制链接乱序防抖、三时代单选组键盘/几何/历史与错配
   await expect(page.locator('#formation-franks-paladin-skirmisher')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('fm-total-input')).toHaveValue('');
   await expect(page.getByTestId('fm-total-input')).toHaveAttribute('placeholder', '自动');
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('104 名');
-  await expect(page.getByTestId('fm-steady-remaining')).toContainText('96 人口');
-  await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)48(?:%2C|,)6(?:%3A|:)48/);
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('112 名');
+  await expect(page.getByTestId('fm-steady-remaining')).toContainText('88 人口');
+  await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)44(?:%2C|,)6(?:%3A|:)44/);
   expect(
     await page.evaluate(() => document.querySelector('.fm-age-radiogroup') === (window as unknown as { __fmAgeGroup?: Element }).__fmAgeGroup),
   ).toBe(true);
@@ -537,11 +537,11 @@ test('R4 回归：建筑态恢复解锁后不卸载输入框、刷新与生产�
     await expect(input).toBeFocused();
     await page.keyboard.press('0');
     await expect(input).toHaveValue('10'); await expect(input).toBeFocused();
-    await expect.poll(() => new URL(page.url()).hash.split('?')[1] ? new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('queue') : null).toBe('569:101:10,6:87:4');
-    await expect(page.getByTestId('fm-steady-villagers')).toContainText('213');
+    await expect.poll(() => new URL(page.url()).hash.split('?')[1] ? new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('queue') : null).toBe('569:101:10,6:87:5');
+    await expect(page.getByTestId('fm-steady-villagers')).toContainText('221');
     await page.getByTestId('fm-action-production').click();
     await expect(page.locator('#production-count-0')).toHaveValue('10');
-    await expect(page.locator('#production-count-1')).toHaveValue('4');
+    await expect(page.locator('#production-count-1')).toHaveValue('5');
   }
 });
 

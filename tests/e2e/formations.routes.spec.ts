@@ -161,7 +161,7 @@ test('动态说明随搭配与免金科技切换、隐藏播报零滞留、三�
   // 法兰克常规与充裕下游三工具传参回归
   await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&n=70', { ready: '#fm-train-total', viewport: DESKTOP, theme: 'light' });
   await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)35(?:%2C|,)6(?:%3A|:)35/);
-  await expect(await readConfirmedProductionHref(page)).toContain('rows=569%3A101%3A4%2C6%3A87%3A4');
+  await expect(await readConfirmedProductionHref(page)).toContain('rows=569%3A101%3A4%2C6%3A87%3A5');
   await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&pick=531&n=70', { ready: '#fm-train-total', viewport: DESKTOP, theme: 'light' });
   await expect(page.locator('#fm-train-total')).toHaveAttribute('href', /units=569(?:%3A|:)35(?:%2C|,)531(?:%3A|:)35/);
   await expect(await readConfirmedProductionHref(page)).toMatch(/rows=569%3A101%3A\d+%2C531%3A82%3A\d+/);
@@ -333,8 +333,8 @@ test('帝王 200 人口稳态三态切换、孟加拉大乘、主动回填往返
   test.setTimeout(180_000);
   // 1. 法兰克三态切换 + 跳持续生产主动回填
   await openHash('/formations?civ=Franks&age=4', { ready: '[data-testid="fm-steady-workspace"]', viewport: DESKTOP, theme: 'light' });
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('104 名');
-  await expect(page.getByTestId('fm-steady-remaining')).toContainText('96 人口');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('112 名');
+  await expect(page.getByTestId('fm-steady-remaining')).toContainText('88 人口');
   await page.getByTestId('fm-steady-pace-2').click();
   await expect(page).toHaveURL(/pace=2/);
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('130 名');
@@ -361,7 +361,7 @@ test('帝王 200 人口稳态三态切换、孟加拉大乘、主动回填往返
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('78.3 人口');
   await page.getByTestId('fm-steady-maha').uncheck();
   await expect(page).toHaveURL(/maha=0/);
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('87 名村民');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('80 名村民');
   await expect(page.getByTestId('fm-steady-villagers')).not.toContainText('占 ');
   await page.getByTestId('fm-action-production').click();
   await expect(page.getByTestId('production-return-original')).toBeVisible();
@@ -512,11 +512,11 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await expectDownstreamDisabled(false);
   await expect.poll(() => hashParams(page).get('sv')).toBe('120');
 
-  // P1-4: 法兰克 104 村 -> 生产页改 5+4、取消征招、加捕鱼船 -> 回填落地聚焦变更摘要 -> 一键恢复默认帝王假设回 104 村
+  // P1-4: 法兰克 112 村 -> 生产页改 5+5、取消征招、加捕鱼船 -> 回填落地聚焦变更摘要 -> 一键恢复默认帝王假设回 112 村
   await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', {
     ready: '[data-testid="fm-steady-villagers"]', viewport: DESKTOP, theme: 'light',
   });
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('104 名');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('112 名');
   await page.getByTestId('fm-action-production').click();
   await expect(page).toHaveURL(/#\/production\?.*fm=/);
   await page.locator('#production-count-0').fill('5');
@@ -541,19 +541,19 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await page.keyboard.press('0');
   await expect(count569).toHaveValue('10');
   await expect(count569).toBeFocused();
-  await expect.poll(() => hashParams(page).get('queue')).toBe('569:101:10,6:87:4');
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('161 名');
+  await expect.poll(() => hashParams(page).get('queue')).toBe('569:101:10,6:87:5');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('167 名');
   await page.getByTestId('fm-steady-techs').locator('summary').click();
   await page.getByTestId('fm-steady-tech-315').click();
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('213 名');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('221 名');
   await expect(page.getByTestId('fm-steady-unreachable')).toBeVisible();
   await page.getByTestId('fm-action-production').click();
   await expect(page.locator('#production-count-0')).toHaveValue('10');
-  await expect(page.locator('#production-count-1')).toHaveValue('4');
+  await expect(page.locator('#production-count-1')).toHaveValue('5');
   await page.getByTestId('production-return-original').click();
   await expect(page.getByTestId('fm-reset-default-imperial')).toBeVisible();
   await page.getByTestId('fm-reset-default-imperial').click();
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('104 名');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('112 名');
   expect(hashParams(page).get('stech')).toBeNull();
   expect(hashParams(page).get('queue')).toBeNull();
 
