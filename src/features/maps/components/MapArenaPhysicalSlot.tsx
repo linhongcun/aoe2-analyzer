@@ -36,7 +36,7 @@ export function MapArenaPhysicalSlot({ model, role, seed, calibration }: MapSpec
       {activeEnc && (
         <article className="map-wb-card map-arena-wall-card ds-card ds-stack-md" data-testid="map-arena-wall-clearance-card">
           <div className="map-wb-card-head ds-row-wrap-between">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="shield" className="ic map-wb-head-ic" />墙内对象距石墙净距与物理阈值占比</h5>
+            <h3 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="shield" className="ic map-wb-head-ic" />墙内对象距石墙净距与物理阈值占比</h3>
             <span className="map-wb-pill map-wb-pill-neutral nw">纯物理格数 · 不含射程判定</span>
           </div>
           <div className="map-wall-matrix" role="table" aria-label="墙内对象距石墙外缘与前门实测对照">
@@ -82,7 +82,7 @@ export function MapArenaPhysicalSlot({ model, role, seed, calibration }: MapSpec
       {relicSplit && (
         <article className="map-wb-card map-relic-split-card ds-card ds-stack-md" data-testid="map-arena-relic-split-card">
           <div className="map-wb-card-head ds-row-wrap-between">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="scale" className="ic map-wb-head-ic" />1v1 圣物归属不对称度（5 件）</h5>
+            <h3 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="scale" className="ic map-wb-head-ic" />1v1 圣物归属不对称度（5 件）</h3>
             <span className="map-wb-pill map-wb-pill-neutral nw">按己门可通行路径更近划分</span>
           </div>
           <MapRatioBar

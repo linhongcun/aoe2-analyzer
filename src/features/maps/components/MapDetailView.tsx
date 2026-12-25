@@ -137,7 +137,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
         chapterId === 'sec-resources' ? '#map-wb-zones-head'
           : chapterId === 'sec-opening' ? '#map-opening-head'
             : chapterId === 'sec-provenance' ? 'summary'
-              : 'h3, h4, summary';
+              : 'h3, h2, summary';
       el?.scrollIntoView({ behavior, block: 'start' });
       el?.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
     };

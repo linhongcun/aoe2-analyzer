@@ -43,7 +43,7 @@
 .civ-read .ds-shell > nav.detail-chapters + .ds-grid { margin-top: var(--space-5); }
 .civ-read .ds-main, .civ-read .ds-full { gap: var(--space-5); }
 .civ-read .ds-full { margin-top: var(--space-5); }
-.civ-read h2 { margin: 0 0 6px; font-size: 22px; font-weight: 700; line-height: 1.3; }
+.civ-read h2 { margin: 0 0 6px; font-size: var(--detail-h2-fs); font-weight: 700; line-height: 1.3; }
 .civ-kicker { margin: 0 0 4px; color: var(--color-accent); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
 .civ-read .civ-section-head {
   display: flex;
@@ -53,14 +53,7 @@
   gap: var(--space-2) 6px;
   margin: 0 0 var(--space-4);
 }
-.civ-read .civ-section-head > h2, .civ-read .ds-main > section > h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
-  font-size: 24px;
-  line-height: 1.28;
-}
+.civ-read .civ-section-head > h2, .civ-read .ds-main > section > h2 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); }
 .civ-read .civ-section-head > h2 { margin: 0; }
 .civ-read .civ-section-head > h2 .ic, .civ-read .ds-main > section > h2 .ic { width: 20px; height: 20px; flex: none; color: var(--color-accent); }
 
@@ -149,8 +142,8 @@
 .civ-read .civ-identity .civ-official { padding: 3px 10px; border: 1px solid var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 700; }
 .civ-read .civ-identity .civ-dlc { gap: 5px; padding: 3px 9px; border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text-2); font-weight: 600; }
 .civ-read .civ-identity .civ-dlc img { width: 16px; height: 16px; object-fit: contain; }
-.civ-read .civ-identity h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); margin: 0; font-size: var(--fs-display); font-weight: 750; line-height: 1.12; }
-.civ-read .civ-identity h1 span { color: var(--color-muted); font-size: 20px; font-weight: 500; line-height: 1.3; }
+.civ-read .civ-identity h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-3); margin: 0; }
+.civ-read .civ-identity h1 span { color: var(--color-text-2); font-size: var(--detail-en-fs); font-weight: 500; line-height: 1.4; }
 .civ-read .civ-identity .dh-actions.civ-identity-unique { align-self: stretch; justify-content: stretch; width: 100%; }
 .civ-read .civ-identity-panel {
   display: flex;
@@ -350,7 +343,7 @@
 
 /* 右栏「准备一局」卡与页末分享轻卡 */
 .civ-read .civ-profile-card { padding: var(--space-4); }
-.civ-read .civ-profile-card > .ds-card-title { margin: 0; font-size: 22px; line-height: 1.3; }
+.civ-read .civ-profile-card > .ds-card-title { margin: 0; }
 .civ-profile-tools-wrap { margin-top: var(--space-2); }
 .civ-profile-tools-title { margin: 0 0 var(--space-3); font-size: var(--fs-sm); line-height: 1.4; }
 .civ-profile-return-notice { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-sm); line-height: 1.45; }
@@ -371,14 +364,13 @@
 .civ-profile-tools a.civ-tool-link.is-featured .civ-profile-icon { border-color: transparent; background: var(--color-on-accent); color: var(--color-accent); }
 .civ-profile-tools a.civ-tool-link.is-featured .civ-tool-name { color: var(--color-on-accent); font-weight: 750; }
 .civ-profile-tools a.civ-tool-link.is-featured :is(.civ-tool-desc, .civ-profile-chevron) { color: var(--color-on-accent); }
-.civ-patches .et-title { margin: 0; font-size: 22px; line-height: 1.3; }
+.civ-patches .et-title { margin: 0; }
 
 /* 响应式断点 */
 @media (max-width: 1199px) { .civ-read .ds-shell { --ds-gutter: var(--space-8); } }
 @media (max-width: 1100px) {
   .civ-read .civ-identity .dh-hero-body { grid-template-columns: auto minmax(0, 1.02fr) minmax(244px, 0.98fr); gap: var(--space-4); padding: var(--space-6); }
   .civ-read .civ-identity .civ-crest { width: 72px; height: 72px; }
-  .civ-read .civ-identity h1 { font-size: 40px; }
   .civ-read .civ-identity-panel { min-width: 244px; }
 }
 @media (min-width: 901px) and (max-width: 1100px) { .civ-read .blrows { grid-template-columns: minmax(0, 1fr); } }
@@ -390,7 +382,6 @@
   .civ-read .ds-shell { --ds-gutter: var(--space-6); }
   .civ-read .civ-identity:has(.cp-panel) { z-index: 60; }
   .civ-read .civ-identity .civ-crest { width: 60px; height: 60px; }
-  .civ-read .civ-identity h1 { font-size: 36px; }
 }
 @media (min-width: 721px) and (max-width: 900px) {
   .civ-profile-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
@@ -409,13 +400,10 @@
   .civ-read .civ-list-return-note { text-align: left; }
   .civ-read .civ-identity .dh-hero-body { gap: var(--space-3); padding: 14px 16px; border-radius: var(--radius-lg); }
   .civ-read .civ-identity .civ-crest { width: 48px; height: 48px; margin-top: 2px; }
-  .civ-read .civ-identity h1 { font-size: 30px; }
-  .civ-read .civ-identity h1 span { font-size: 14px; }
   .civ-read .civ-primary-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .civ-read .civ-identity .civ-techtree-cta { min-height: 44px; padding-inline: 8px; font-size: var(--fs-sm); }
   .civ-read .civ-identity-panel { gap: 8px; min-width: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: transparent; }
   .civ-read .blrows { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .civ-read .civ-section-head > h2 { font-size: 20px; }
   .civ-techtree { grid-template-columns: minmax(0, 1fr); }
   .civ-techtree > .civ-tt-title { margin-bottom: 4px; }
   .civ-techtree > .civ-tt-head { grid-column: 1; justify-content: flex-start; margin-bottom: 0; }
@@ -442,7 +430,6 @@
   .civ-tt-scroll-btns { flex: 0 0 auto; margin-left: auto; gap: 6px; }
 }
 @media (max-width: 500px) {
-  .civ-read .civ-section-head > h2 { font-size: 18px; }
   .civ-read .civ-bonus-catalog-link { font-size: var(--fs-xs); }
   .civ-read .brow-body { gap: 10px; padding: var(--space-3) var(--space-3) 6px; }
   .civ-read .brow-t { font-size: 15px; }

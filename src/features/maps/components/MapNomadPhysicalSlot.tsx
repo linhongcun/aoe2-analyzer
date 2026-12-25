@@ -33,7 +33,7 @@ export function MapNomadPhysicalSlot({ model, seed, calibration }: MapSpecificPh
     <>
       <article className="map-wb-card map-nomad-coast-card ds-card ds-stack-md" data-testid="map-nomad-coast-card">
         <div className="map-wb-card-head ds-row-wrap-between">
-          <h5 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="compass" className="ic map-wb-head-ic" />靠海落城分层与 15 格可及资源</h5>
+          <h3 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="compass" className="ic map-wb-head-ic" />靠海落城分层与 15 格可及资源</h3>
           <span className="map-wb-pill map-wb-pill-neutral nw">距海岸 <span className="num nw">{formatMapTiles1(pickNomadQuantile(np.tcToCoastlineTiles, seed))} 格</span></span>
         </div>
         <MapRatioBar
@@ -76,7 +76,7 @@ export function MapNomadPhysicalSlot({ model, seed, calibration }: MapSpecificPh
 
       <article className="map-wb-card map-nomad-sea-card ds-card ds-stack-md" data-testid="map-nomad-fishery-card">
         <div className="map-wb-card-head ds-row-wrap-between">
-          <h5 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="map" className="ic map-wb-head-ic" />外环海域与渔场物理实测</h5>
+          <h3 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="map" className="ic map-wb-head-ic" />外环海域与渔场物理实测</h3>
           <span className="map-wb-pill map-wb-pill-link nw">环海陆岛</span>
         </div>
         <MapKvGrid

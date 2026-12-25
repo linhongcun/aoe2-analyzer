@@ -151,8 +151,6 @@
 .upeers-section { overflow: visible; }
 .upeers-heading-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
 .upeers-heading-main { min-width: 0; }
-.upeers-kicker { margin: 0 0 6px; color: var(--color-accent); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; }
-.upeers-kicker .ds-diamond { width: 6px; height: 6px; transform: rotate(45deg); background: var(--color-accent-graphic); }
 .upeers-heading-main h2 { margin: 0; }
 .upeers-subtitle { margin: 4px 0 0; }
 .upeers-scope-pill { flex: 0 0 auto; padding: 5px 10px; border-radius: var(--radius-pill); background: var(--color-tag); color: var(--color-text-2); white-space: nowrap; }

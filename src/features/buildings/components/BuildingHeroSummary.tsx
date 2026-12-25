@@ -85,7 +85,7 @@ export function BuildingHeroSummary({ b, civ, prodAvailable, prodTotal, techAvai
       }
       mediaKey={b.id}
       title={<h1>{b.zh}</h1>}
-      subtitle={<p className="bd-en">{b.en}</p>}
+      subtitle={<p className="bd-en" lang="en">{b.en}</p>}
       tags={
         <div className="bd-tags">
           <span className="bd-tag" data-t="building-type">

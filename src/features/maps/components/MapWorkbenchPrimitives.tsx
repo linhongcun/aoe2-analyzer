@@ -322,14 +322,14 @@ export function MapSpatial1v1PanelShell({
   return (
     <section className="map-wb-card map-spatial1v1-card ds-card ds-stack-md" aria-labelledby={headId} data-testid={testId}>
       <div className="map-wb-card-head ds-row-wrap-between">
-        <h5 id={headId} className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="move-horizontal" className="ic map-wb-head-ic" />{title}</h5>
+        <h3 id={headId} className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="move-horizontal" className="ic map-wb-head-ic" />{title}</h3>
         <span className="map-wb-pill map-wb-pill-link nw">{pill}</span>
       </div>
       <p className="note map-spatial1v1-intro">{intro}</p>
       <div className="map-spatial1v1-groups ds-stack-md">
         {groups.map((group) => (
           <section key={group.title} className="map-spatial1v1-group ds-stack-md" aria-label={group.title}>
-            <h6 className="map-spatial1v1-group-title">{group.title}<span className="num nw">（{group.items.length} 项）</span></h6>
+            <h4 className="map-spatial1v1-group-title">{group.title}<span className="num nw">（{group.items.length} 项）</span></h4>
             <ul className="map-spatial1v1-list ds-list-reset ds-stack-md">
               {group.items.map((item) => {
                 const kind = item.kind ?? 'walkable';
@@ -381,7 +381,7 @@ export function MapRoutesPanelShell<T extends RoutePanelCardBase>({
   return (
     <section className="map-wb-card map-spatial-card ds-card ds-stack-md" aria-labelledby={headId} data-testid={testId}>
       <div className="map-wb-card-head ds-row-wrap-between">
-        <h5 id={headId} className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name={icon} className="ic map-wb-head-ic" />{title}</h5>
+        <h3 id={headId} className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name={icon} className="ic map-wb-head-ic" />{title}</h3>
         <span className="map-wb-pill map-wb-pill-neutral nw">
           <span className="num nw">{matchSize}</span> {rolePillZh}
           {calibration.sampleMatchCount > 0 && <> · <span className="num nw">{formatMapInt(calibration.sampleMatchCount)} 局</span>实测</>}

@@ -33,7 +33,7 @@ export function MapNomadSpatialPanel({ model, seed, calibration }: MapNomadSpati
   return (
     <section className="map-wb-card map-nomad-spatial-card ds-card ds-stack-md" aria-labelledby="map-nomad-spatial-head" data-testid="map-nomad-spatial-panel">
       <div className="map-wb-card-head ds-row-wrap-between">
-        <h5 id="map-nomad-spatial-head" className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="footprints" className="ic map-wb-head-ic" />散民落城与贴脸邻近实测</h5>
+        <h3 id="map-nomad-spatial-head" className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="footprints" className="ic map-wb-head-ic" />散民落城与贴脸邻近实测</h3>
         <span className="map-wb-pill map-wb-pill-link nw"><span className="num nw">{formatMapInt(np.sampleMatchCount)} 局</span> · <span className="num nw">{tierLabels.tierCode[seed]}</span> 档</span>
       </div>
 

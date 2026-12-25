@@ -64,7 +64,7 @@ export function MapProvenanceBasisTable({ sourceRows, basisRows, basisTitle, tie
         </div>
       )}
 
-      <h4 className="map-wb-dist-table-head ds-title-sm">{basisTitle}</h4>
+      <h3 className="map-wb-dist-table-head ds-title-sm">{basisTitle}</h3>
 
       {isNarrow ? (
         <ul className="map-prov-stack-list ds-list-reset" data-testid="map-distance-basis-table" aria-label={basisTitle}>

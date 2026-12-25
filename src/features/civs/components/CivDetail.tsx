@@ -300,7 +300,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
                 {c.dlc != null && <p className="civ-dlc"><DlcImg i={c.dlc} /><span>{DLCS[c.dlc]!.zh}</span></p>}
               </div>
             }
-            title={<h1 tabIndex={-1}>{c.zh}<span>{c.en}</span></h1>}
+            title={<h1 tabIndex={-1}>{c.zh}<span lang="en">{c.en}</span></h1>}
             actionsClassName="civ-identity-unique"
             actions={heroRight}
           />

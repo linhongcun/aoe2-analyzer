@@ -133,10 +133,10 @@
   color: var(--color-text); font-size: 16px; font-weight: 650; line-height: 1.5;
 }
 #bonus .bon-hero h1 {
-  margin: 0; color: var(--color-text); font-size: 28px; font-weight: 700; line-height: 1.36; letter-spacing: -0.02em;
+  margin: 0; color: var(--color-text); font-size: var(--fs-detail-sentence); font-weight: 700; line-height: 1.36; letter-spacing: -0.02em;
 }
 #bonus .bon-hero .bon-hero-en {
-  margin: var(--space-2) 0 0; color: var(--color-text-2); font-size: 17px; line-height: 1.5;
+  margin: var(--space-2) 0 0; color: var(--color-text-2); font-size: var(--fs-detail-sub); font-weight: 500; line-height: 1.4;
 }
 #bonus .bon-hero .bon-meta {
   display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: var(--space-3);
@@ -161,13 +161,11 @@
   #bonus .bon-hero .bon-copy { grid-column: 1; grid-row: 3; align-items: stretch; justify-self: stretch; }
   #bonus .bon-hero .bon-copy .detail-copy-button { width: 100%; justify-content: center; }
   #bonus .bon-hero .bon-status { grid-column: 1 / -1; grid-row: 4; }
-  #bonus .bon-hero h1 { font-size: 22px; }
-  #bonus .bon-hero .bon-hero-en { font-size: 16px; }
   #bonus .bon-hero .bon-hero-ic { width: 44px; height: 44px; padding: 3px; border-radius: var(--radius-md); }
   #bonus .bon-hero .bon-hero-ic .ico { width: 36px; height: 36px; }
 }
 .bon-aside .sideblk { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
-.bon-aside .sideblk h4 { margin: 0 0 var(--space-3); color: var(--color-text); font-family: var(--font-serif); font-size: var(--fs-h3); font-weight: 700; }
+.bon-aside .sideblk h4 { margin: 0 0 var(--space-3); color: var(--color-text); font-family: var(--font-sans); font-size: var(--fs-h3); font-weight: 700; line-height: 1.3; }
 .bon-aside .bside { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .bon-aside .bside li { border-left: 3px solid transparent; border-radius: var(--radius-sm); }
 .bon-aside .bside li.cur { border-left-color: var(--color-accent-graphic); background: var(--color-accent-soft); }
@@ -179,6 +177,8 @@
 .bon-aside .bon-back-btn { width: 100%; margin-top: var(--space-4); }
 
 @media (max-width: 720px) {
+  #bonus .bon-hero h1 { font-size: var(--fs-detail-sentence-sm); }
+  #bonus .bon-hero .bon-hero-en { font-size: var(--fs-detail-micro); }
   #bonuses .bon-filter { display: contents; }
   #bonuses .bon-filter-main {
     position: sticky; top: var(--bon-stick); z-index: 15;

@@ -71,7 +71,7 @@ export function UnitHeroSummary({
           {hasFormOrDupNote && <span className="civnote">{civNote(u, cz)}</span>}
         </h1>
       }
-      subtitle={<p className="ud-en">{u.en}</p>}
+      subtitle={<p className="ud-en" lang="en">{u.en}</p>}
       tags={
         <div className="ud-tags">
           {typeLabel && (
