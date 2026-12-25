@@ -398,13 +398,20 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
               <span>{steadyOrigin.aCivZh}「{steadyOrigin.aTitle}」</span>
               <span aria-hidden="true"> vs </span>
               <span>{steadyOrigin.bCivZh}「{steadyOrigin.bTitle}」</span>
-              <span className="num nw">
-                {steadyOrigin.mode === 'unscaled-analytic'
-                  ? ` · ${steadyOrigin.aOrigTotal} 对 ${steadyOrigin.bOrigTotal}`
-                  : steadyOrigin.scaled
-                    ? <> · {steadyOrigin.aOrigTotal}<Icon name="arrow-right" className="ic mix-steady-arrow" />{steadyOrigin.aScaledTotal} 对 {steadyOrigin.bOrigTotal}<Icon name="arrow-right" className="ic mix-steady-arrow" />{steadyOrigin.bScaledTotal} · 统一缩放 ×{steadyOrigin.scaleFactor.toFixed(4).replace(/\.?0+$/, '')} · 原兵力比 {steadyOrigin.origRatio}∶1 · 取整后 {steadyOrigin.scaledRatio}∶1</>
-                    : ` · ${steadyOrigin.aOrigTotal} 对 ${steadyOrigin.bOrigTotal}（未缩编）`}
-              </span>
+            </p>
+            <p className="mix-steady-origin-metrics">
+              {steadyOrigin.mode === 'unscaled-analytic' ? (
+                <span className="num nw">{steadyOrigin.aOrigTotal} 对 {steadyOrigin.bOrigTotal}</span>
+              ) : steadyOrigin.scaled ? (
+                <>
+                  <span className="num nw">{steadyOrigin.aOrigTotal}<Icon name="arrow-right" className="ic mix-steady-arrow" />{steadyOrigin.aScaledTotal} 对 {steadyOrigin.bOrigTotal}<Icon name="arrow-right" className="ic mix-steady-arrow" />{steadyOrigin.bScaledTotal}</span>
+                  <span className="num nw">统一缩放 ×{steadyOrigin.scaleFactor.toFixed(4).replace(/\.?0+$/, '')}</span>
+                  <span className="num nw">原兵力比 {steadyOrigin.origRatio}∶1</span>
+                  <span className="num nw">取整后 {steadyOrigin.scaledRatio}∶1</span>
+                </>
+              ) : (
+                <span className="num nw">{steadyOrigin.aOrigTotal} 对 {steadyOrigin.bOrigTotal}（未缩编）</span>
+              )}
             </p>
             <p className="mix-steady-origin-meta">
               帝王满战斗科技（A 方 <span className="num nw">{steadyOrigin.aTechCount} 项</span>、B 方 <span className="num nw">{steadyOrigin.bTechCount} 项</span>）
@@ -514,7 +521,16 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
           initialA={input.a}
           initialB={input.b}
           triggerRef={steadyTriggerRef}
-          onClose={() => setSteadyModalOpen(false)}
+          onClose={() => {
+            const capturedSession = ++steadySessionSeqRef.current;
+            setSteadyModalOpen(false);
+            // issue 2584: 由常驻父级回焦触发按钮并校验会话，避免弹窗卸载拦截 rAF
+            requestAnimationFrame(() => {
+              if (steadySessionSeqRef.current === capturedSession && steadyTriggerRef.current?.isConnected) {
+                steadyTriggerRef.current.focus({ preventScroll: true });
+              }
+            });
+          }}
           onConfirm={handleConfirmSteady}
         />
       )}

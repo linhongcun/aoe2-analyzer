@@ -68,11 +68,10 @@ export function useProductionActions({
     const next: ProductionConfig = { ...config };
     const editAction: ProductionEditAction = action ?? (supply?.enabled ? { kind: 'supply-keys', keys: ['sup'] } : { kind: 'supply-reset-all' });
     if (supply?.enabled) next.supply = supply;
-    else {
-      delete next.supply;
-      if (editAction.kind === 'supply-reset-all') {
-        next.techs = config.techs.filter((id) => !isCivSupplyTech(id, config.civ));
-      }
+    else delete next.supply;
+    // issue 2584: 无论重置路径是否传入 enabled: true，均须原子剥离当前文明供给科技（754/629/1061）
+    if (editAction.kind === 'supply-reset-all') {
+      next.techs = config.techs.filter((id) => !isCivSupplyTech(id, config.civ));
     }
     applyGlobalUpdate(next, { editAction });
   };

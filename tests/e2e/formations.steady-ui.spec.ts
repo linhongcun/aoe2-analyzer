@@ -320,3 +320,81 @@ test.describe('issue 2584: 圣物收益加载失败隔离', () => {
     await expect(page.getByTestId('fm-steady-pace-control')).toBeVisible();
   });
 });
+
+test('issue 2584: 换文明迁移不缺队列且保留通用假设、非法供给草稿不锁死、回填后连续键入 10 不截断', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+
+  // 1. 勃艮第按建筑座数切换法兰克 -> 不报缺队列错误，URL 回退节奏模式
+  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-paladin-handcannon-bbc&unlock=47', {
+    ready: '[data-testid="fm-steady-mode-bldg"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-steady-mode-bldg').click();
+  await expect(page).toHaveURL(/sm=bldg/);
+  await page.locator('.fm-top-civ-pair .cp-trigger').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
+  await expect(page).toHaveURL(/civ=Franks/);
+  await expect(page).not.toHaveURL(/sm=bldg/);
+  await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('缺少生产建筑队列');
+
+  // 2. 手动 n=70 下换文明保留通用供给参数，剥离文明专属 vin
+  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-halberdier-handcannon-bbc&n=70&reseed=1&relics=5&ath=1&vin=1', {
+    ready: '[data-testid="fm-steady-workspace"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.locator('.fm-top-civ-pair .cp-trigger').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
+  await expect(page).toHaveURL(/civ=Franks/);
+  await expect(page).toHaveURL(/[?&]n=70(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]reseed=1(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]relics=5(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]ath=1(?:&|$)/);
+  await expect(page).not.toHaveURL(/[?&]vin=/);
+
+  // 3. 葡萄牙大商站非法草稿（11 与空值）不锁死输入框，折叠重开与换文明均解除禁用
+  await openHash('/formations?civ=Portuguese&age=4&route=portuguese-arbalest-halberdier-bbc&unlock=47', {
+    ready: '[data-testid="fm-steady-supply-toggle"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  const feitInput = page.getByTestId('fm-steady-feit-input');
+  await expect(feitInput).toBeVisible();
+  await feitInput.fill('11');
+  await expect(feitInput).toBeEnabled();
+  await expect(page.locator('#fm-steady-feit-input-err')).toBeVisible();
+  await expect(page.getByTestId('fm-steady-pace-4-5')).toBeDisabled();
+  await feitInput.fill('');
+  await expect(feitInput).toBeEnabled();
+  await expect(page.locator('#fm-steady-feit-input-err')).toBeVisible();
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  await expect(feitInput).toBeEnabled();
+  await expect(page.locator('#fm-steady-feit-input-err')).toHaveCount(0);
+  await expect(page.getByTestId('fm-steady-pace-4-5')).toBeEnabled();
+
+  await feitInput.fill('11');
+  await expect(page.getByTestId('fm-steady-pace-4-5')).toBeDisabled();
+  await page.locator('.fm-top-civ-pair .cp-trigger').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
+  await expect(page).toHaveURL(/civ=Franks/);
+  await expect(page.getByTestId('fm-steady-pace-4-5')).toBeEnabled();
+
+  // 4. 葡萄牙 2 座大商站从生产带回 5 圣物后逐键输入 10，不截断、不折叠、不丢焦
+  await openHash('/formations?civ=Portuguese&age=4&route=portuguese-arbalest-halberdier-bbc&unlock=47&feit=2', {
+    ready: '[data-testid="fm-action-production"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-action-production').click();
+  await expect(page).toHaveURL(/#\/production\?.*fm=/);
+  const prodSupplyToggle = page.locator('#production-supply-toggle');
+  if ((await prodSupplyToggle.getAttribute('aria-expanded')) !== 'true') await prodSupplyToggle.click();
+  await page.locator('#production-supply-relics').fill('5');
+  await page.locator('#production-supply-relics').press('Enter');
+  await page.getByTestId('production-apply-backfill').click();
+  await expect(page).toHaveURL(/#\/formations\?.*relics=5/);
+  const backFeit = page.getByTestId('fm-steady-feit-input');
+  await expect(backFeit).toBeVisible();
+  await backFeit.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('10');
+  await expect(backFeit).toBeFocused();
+  await expect(backFeit).toHaveValue('10');
+  await expect(page).toHaveURL(/[?&]feit=10(?:&|$)/);
+});

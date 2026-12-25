@@ -472,13 +472,55 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
   await expectNoHorizontalOverflow(page, 'steady modal 1280');
   await expectAxeClean(page, 'steady modal 1280', { include: '[data-testid="mix-steady-modal"]', tags: AXE_WCAG21 });
 
+  // 弹窗取消/Esc 均回焦触发按钮（避免卸载拦截 rAF）
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mix-steady-modal')).toHaveCount(0);
+  await expect(page.getByTestId('mix-steady-load-trigger')).toBeFocused();
+  await page.getByTestId('mix-steady-load-trigger').click();
+  await expect(page.getByTestId('mix-steady-modal')).toBeVisible();
+  await page.getByTestId('mix-steady-cancel').click();
+  await expect(page.getByTestId('mix-steady-modal')).toHaveCount(0);
+  await expect(page.getByTestId('mix-steady-load-trigger')).toBeFocused();
+
   // 确认载入 -> 横幅出现并支持双向切换
+  await page.getByTestId('mix-steady-load-trigger').click();
+  await page.locator('#mix-steady-civ-a').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Tupi"]').click();
+  await page.getByTestId('mix-steady-route-a').selectOption({ value: 'tupi-blackwood-halberdier' });
+  await page.getByTestId('mix-steady-route-b').selectOption({ value: 'britons-imperial-arbalester-halberdier' });
   await page.getByTestId('mix-steady-confirm').click();
   await expect(page.getByTestId('mix-steady-origin-banner')).toBeVisible();
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('156');
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('120');
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('113');
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('87');
+
+  // 横幅可见时校验窄屏零横向溢出（390 浅色 & 360 深色）
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page, 'mixed steady banner 390 light');
+  const right390 = await page.evaluate(() => {
+    const b = document.querySelector('[data-testid="mix-steady-origin-banner"]');
+    if (!b) return -1;
+    let maxR = b.getBoundingClientRect().right;
+    for (const el of b.querySelectorAll('*')) maxR = Math.max(maxR, el.getBoundingClientRect().right);
+    return maxR;
+  });
+  expect(right390, 'banner 390 right edge').toBeLessThanOrEqual(390);
+  const prevTheme = await page.evaluate(() => document.documentElement.dataset.theme ?? '');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expectNoHorizontalOverflow(page, 'mixed steady banner 360 dark');
+  const right360 = await page.evaluate(() => {
+    const b = document.querySelector('[data-testid="mix-steady-origin-banner"]');
+    if (!b) return -1;
+    let maxR = b.getBoundingClientRect().right;
+    for (const el of b.querySelectorAll('*')) maxR = Math.max(maxR, el.getBoundingClientRect().right);
+    return maxR;
+  });
+  expect(right360, 'banner 360 right edge').toBeLessThanOrEqual(360);
+  await page.evaluate((t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }, prevTheme);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
   await page.getByTestId('mix-steady-toggle-scale').click();
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('已切至原规模快速解析');
   await expect(page.getByTestId('mix-steady-toggle-scale')).toBeFocused();

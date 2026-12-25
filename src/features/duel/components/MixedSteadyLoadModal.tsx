@@ -34,7 +34,7 @@ export interface MixedSteadyLoadModalProps {
   readonly trees: Trees;
   readonly initialA: MixedSideInput;
   readonly initialB: MixedSideInput;
-  readonly triggerRef: RefObject<HTMLButtonElement>;
+  readonly triggerRef?: RefObject<HTMLButtonElement>;
   readonly onClose: () => void;
   readonly onConfirm: (preview: Extract<MixedSteadyPreviewResult, { ok: true }>) => void;
 }
@@ -46,7 +46,6 @@ export function MixedSteadyLoadModal({
   trees,
   initialA,
   initialB,
-  triggerRef,
   onClose,
   onConfirm,
 }: MixedSteadyLoadModalProps) {
@@ -148,13 +147,7 @@ export function MixedSteadyLoadModal({
   if (!open) return null;
 
   const closeAndRestore = () => {
-    const capturedSession = sessionRef.current;
     onClose();
-    requestAnimationFrame(() => {
-      if (mountedRef.current && sessionRef.current === capturedSession && triggerRef.current?.isConnected) {
-        triggerRef.current.focus({ preventScroll: true });
-      }
-    });
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

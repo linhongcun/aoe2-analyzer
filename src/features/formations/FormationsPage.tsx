@@ -64,14 +64,23 @@ export default function FormationsPage() {
     ),
   );
 
-  const [supplyPanelManual, setSupplyPanelManual] = useState<{ key: string; open: boolean } | null>(null);
-  const [hasSupplyDraftError, setHasSupplyDraftError] = useState(false);
   const rawBackfillForRelic = (location.state as { formationBackfillReceipt?: FormationBackfillReceipt } | null)?.formationBackfillReceipt ?? null;
   const parsedForScope = useMemo(() => new URLSearchParams(location.search), [location.search]);
-  const supplyScopeKey = `${parsedForScope.get('civ') ?? ''}|${parsedForScope.get('age') ?? ''}|${parsedForScope.get('route') ?? ''}|${rawBackfillForRelic?.receiptId ?? (rawBackfillForRelic?.hasSupplyChanges ? 'rs' : 'n')}`;
-  const supplyPanelOpen = supplyPanelManual?.key === supplyScopeKey
-    ? supplyPanelManual.open
-    : Boolean(rawBackfillForRelic?.hasSupplyChanges);
+  const supplyScopeKey = `${parsedForScope.get('civ') ?? ''}|${parsedForScope.get('age') ?? ''}|${parsedForScope.get('route') ?? ''}`;
+  const receiptAutoOpenKey = rawBackfillForRelic?.hasSupplyChanges ? `${supplyScopeKey}|${rawBackfillForRelic.receiptId ?? 'rs'}` : '';
+  const [supplyPanelOpenByScope, setSupplyPanelOpenByScope] = useState<Record<string, boolean>>({});
+  const [seenAutoOpenKey, setSeenAutoOpenKey] = useState('');
+  if (receiptAutoOpenKey && receiptAutoOpenKey !== seenAutoOpenKey) {
+    setSeenAutoOpenKey(receiptAutoOpenKey);
+    setSupplyPanelOpenByScope((prev) => ({ ...prev, [supplyScopeKey]: true }));
+  }
+  const supplyPanelOpen = Boolean(supplyPanelOpenByScope[supplyScopeKey]);
+  const [supplyDraftErrState, setSupplyDraftErrState] = useState<{ scope: string; hasError: boolean }>({ scope: '', hasError: false });
+  const hasSupplyDraftError = supplyDraftErrState.scope === supplyScopeKey && supplyDraftErrState.hasError;
+  const setHasSupplyDraftError = useCallback(
+    (hasError: boolean) => setSupplyDraftErrState((prev) => (prev.scope === supplyScopeKey && prev.hasError === hasError ? prev : { scope: supplyScopeKey, hasError })),
+    [supplyScopeKey],
+  );
   const proj = useFormationsProjection(location.search, supplyPanelOpen);
   const {
     queryState, ageInvalid, queryAge, activeCivEn, activeCiv, formationsData, catalog, allRoutes,
@@ -279,13 +288,12 @@ export default function FormationsPage() {
       const ev = effectiveDisplayedBundle?.batch.evaluation;
       const explicitImperialManual = targetAge === 4 && !ageChanged && ev?.age === 4 && ev.hasExplicitTotal;
       const keepImperialAuto = targetAge === 4 && !ageChanged && !explicitImperialManual && opts.withTotal !== false && Boolean(opts.civ);
+      const civChanged = Boolean(opts.civ && opts.civ !== activeCivEn);
       const keepSteadyParams: Partial<FormationsSearchParams> =
-        keepImperialAuto && ev?.age === 4 && !ev.linkError && steadyQuery.kind === 'valid'
+        targetAge === 4 && !ageChanged && ev?.age === 4 && !ev.linkError && steadyQuery.kind === 'valid' && (keepImperialAuto || civChanged)
           ? (() => {
-              const sanitized = opts.civ && opts.civ !== activeCivEn
-                ? stripCivSpecificSteadyValues(steadyQuery.values, opts.civ)
-                : steadyQuery.values;
-              return steadyToSearchParams({ kind: 'valid', values: sanitized });
+              const s = civChanged && opts.civ ? stripCivSpecificSteadyValues(steadyQuery.values, opts.civ) : steadyQuery.values;
+              return steadyToSearchParams({ kind: 'valid', values: civChanged ? { ...s, mode: s.mode === 'bldg' ? 'pace' : s.mode, sites: [], stech: undefined, requiresQueue: false } : s });
             })()
           : {};
       const applyTotal = opts.withTotal !== false && Boolean(opts.civ) && !ageChanged && !keepImperialAuto;
@@ -442,7 +450,9 @@ export default function FormationsPage() {
   }, [location.search, location.state, navigate, receiptToken]);
 
   const handleToggleSupplyPanel = useCallback(() => {
-    setSupplyPanelManual({ key: supplyScopeKey, open: !supplyPanelOpen });
+    const nextOpen = !supplyPanelOpen;
+    setSupplyPanelOpenByScope((prev) => ({ ...prev, [supplyScopeKey]: nextOpen }));
+    if (!nextOpen) setSupplyDraftErrState({ scope: supplyScopeKey, hasError: false });
   }, [supplyPanelOpen, supplyScopeKey]);
 
   const handleOpenSteadyDetails = useCallback(() => {
@@ -519,15 +529,9 @@ export default function FormationsPage() {
 
       {activeCiv && (
         <FormationTopControls
-          activeCivEn={activeCivEn}
-          activeCiv={activeCiv}
-          effectiveAge={effectiveAge}
-          ageInvalid={ageInvalid}
-          isFromMatchingCivDetail={originState.isFromMatchingCivDetail}
-          disabled={Boolean(batchControls.hasLocalDraftError)}
-          onPickCiv={handlePickCiv}
-          onSelectAge={(a) => selectAge(a, false)}
-          onBackToCivDetail={originState.handleBackToCivDetail}
+          activeCivEn={activeCivEn} activeCiv={activeCiv} effectiveAge={effectiveAge} ageInvalid={ageInvalid}
+          isFromMatchingCivDetail={originState.isFromMatchingCivDetail} disabled={Boolean(batchControls.hasLocalDraftError)}
+          onPickCiv={handlePickCiv} onSelectAge={(a) => selectAge(a, false)} onBackToCivDetail={originState.handleBackToCivDetail}
         />
       )}
 
@@ -541,30 +545,17 @@ export default function FormationsPage() {
       )}
 
       <FormationsResultContent
-        proj={resultProj}
-        detailsOpen={detailsOpen}
-        invalidPickGroupNames={invalidPickGroupNames}
-        loadingRouteHint={loadingRouteHint}
-        ageTransitionActive={Boolean(pendingAgeTransition)}
-        agePanelMinHeight={pendingAgeTransition?.panelHeight}
-        batchControls={batchControls}
-        steadyQuery={steadyQuery}
-        backfillReceipt={activeBackfillReceipt}
-        onResetDefaultImperial={handleResetDefaultImperial}
-        onDismissBackfillReceipt={handleDismissBackfillReceipt}
-        supplyPanelOpen={supplyPanelOpen}
-        hasSupplyDraftError={hasSupplyDraftError}
+        proj={resultProj} detailsOpen={detailsOpen} invalidPickGroupNames={invalidPickGroupNames} loadingRouteHint={loadingRouteHint}
+        ageTransitionActive={Boolean(pendingAgeTransition)} agePanelMinHeight={pendingAgeTransition?.panelHeight}
+        batchControls={batchControls} steadyQuery={steadyQuery} backfillReceipt={activeBackfillReceipt}
+        onResetDefaultImperial={handleResetDefaultImperial} onDismissBackfillReceipt={handleDismissBackfillReceipt}
+        supplyPanelOpen={supplyPanelOpen} hasSupplyDraftError={hasSupplyDraftError}
         hasBackfillRelicSource={Boolean(activeBackfillReceipt && (activeBackfillReceipt.hasSupplyChanges || (activeBackfillReceipt.carriedSupplies?.length ?? 0) > 0))}
-        onToggleSupplyPanel={handleToggleSupplyPanel}
-        onSupplyDraftErrorChange={setHasSupplyDraftError}
-        onSwitchAlternative={handleSwitchAlternative}
-        onOpenSteadyDetails={handleOpenSteadyDetails}
-        goldSlider={goldSlider}
-        onPickCiv={handlePickCiv}
-        onAgeRetry={() => { resumeAgeViewportAfterError(); handleRetry(); }}
-        onDetailsOpenChange={setDetailsOpen}
-        onEntityClick={entityReturn.rememberEntityClick}
-        onRecoverAge={(a) => selectAge(a, true)}
+        onToggleSupplyPanel={handleToggleSupplyPanel} onSupplyDraftErrorChange={setHasSupplyDraftError}
+        onSwitchAlternative={handleSwitchAlternative} onOpenSteadyDetails={handleOpenSteadyDetails}
+        goldSlider={goldSlider} onPickCiv={handlePickCiv}
+        onAgeRetry={() => { resumeAgeViewportAfterError(); handleRetry(); }} onDetailsOpenChange={setDetailsOpen}
+        onEntityClick={entityReturn.rememberEntityClick} onRecoverAge={(a) => selectAge(a, true)}
         onSelectRecoveryRoute={(id) => { if (!activeCivEn) return; batchControls.clearTotalDraft(); navigateRouteParams({ civ: activeCivEn, route: id }, true, { focusFormationRoute: id }); }}
         onResetPick={() => { if (activeCivEn && activeRoute) navigateRouteParams({ civ: activeCivEn, route: activeRoute.id, age: activeRoute.age }, true); }}
         onSelectGroup={(idx, ids) => {

@@ -1,5 +1,5 @@
 /** 帝王稳态农田补种闭环开关与 9 类供给轻控件（issue 2584）。 */
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { FormationBatchProjection, FormationCatalog } from '../../../domain/civFormations';
 import type { FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
@@ -84,6 +84,8 @@ function BoundedIntStepper({
   const invalid = draft !== null && (!/^\d+$/.test(draft.trim()) || Number(draft.trim()) > max);
   const inputId = `${testId}-field`;
   const errId = `${testId}-err`;
+
+  useEffect(() => () => onDraftErrorChange(testId, false), [onDraftErrorChange, testId]);
 
   const applyDraft = (raw: string) => {
     setDraft(raw);
@@ -177,15 +179,16 @@ export function FormationSteadySupplyPanel({
   readonly onOpenSteadyDetails: () => void;
   readonly onNavigateTool: (href: string, domId: string) => void;
 }) {
-  const [, setDraftErrors] = useState<Record<string, boolean>>({});
-  const setFieldError = (key: string, hasError: boolean) => {
-    setDraftErrors((prev) => {
-      if (Boolean(prev[key]) === hasError) return prev;
-      const next = { ...prev, [key]: hasError };
-      onSupplyDraftErrorChange(Object.values(next).some(Boolean));
-      return next;
-    });
-  };
+  const draftErrorsRef = useRef<Record<string, boolean>>({});
+  useEffect(() => {
+    draftErrorsRef.current = {};
+    return () => onSupplyDraftErrorChange(false);
+  }, [civ, onSupplyDraftErrorChange]);
+  const handleFieldError = useCallback((key: string, hasError: boolean) => {
+    if (Boolean(draftErrorsRef.current[key]) === hasError) return;
+    draftErrorsRef.current = { ...draftErrorsRef.current, [key]: hasError };
+    onSupplyDraftErrorChange(Object.values(draftErrorsRef.current).some(Boolean));
+  }, [onSupplyDraftErrorChange]);
 
   const reseedKind = steady?.farmReseed.kind;
   const reseedDisabledByCiv = civ === 'Khitans' || civ === 'Mayans' || reseedKind === 'unmodeled-khitans' || reseedKind === 'unmodeled-pending';
@@ -418,7 +421,7 @@ export function FormationSteadySupplyPanel({
                     incAria="增加大商站"
                     disabled={disabled}
                     onCommit={(next) => onUpdateSteady({ feitoria: next })}
-                    onDraftErrorChange={setFieldError}
+                    onDraftErrorChange={handleFieldError}
                   />
                 </div>
               )}
@@ -445,7 +448,7 @@ export function FormationSteadySupplyPanel({
                     incAria="增加合资格陆军存量"
                     disabled={disabled || !values.tuntian}
                     onCommit={(next) => onUpdateSteady({ tuntianSoldiers: next })}
-                    onDraftErrorChange={setFieldError}
+                    onDraftErrorChange={handleFieldError}
                   />
                   <div className="fm-supply-tunt-meta">
                     <span>0–200 名，按填写值计算。</span>
@@ -475,7 +478,7 @@ export function FormationSteadySupplyPanel({
                       incAria="增加绵羊"
                       disabled={disabled}
                       onCommit={(next) => onUpdateSteady({ millSheep: next })}
-                      onDraftErrorChange={setFieldError}
+                      onDraftErrorChange={handleFieldError}
                     />
                     <BoundedIntStepper
                       label="牛"
@@ -486,7 +489,7 @@ export function FormationSteadySupplyPanel({
                       incAria="增加牛"
                       disabled={disabled}
                       onCommit={(next) => onUpdateSteady({ millCows: next })}
-                      onDraftErrorChange={setFieldError}
+                      onDraftErrorChange={handleFieldError}
                     />
                   </div>
                 </div>

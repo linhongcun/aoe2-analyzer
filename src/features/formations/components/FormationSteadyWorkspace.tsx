@@ -311,7 +311,7 @@ export function FormationSteadyWorkspace({
         catalog={catalog}
         steady={steady}
         open={supplyPanelOpen}
-        disabled={disabled}
+        disabled={inputsDisabled}
         relic={relic}
         relicBlocked={false}
         hasBackfillRelicSource={hasBackfillRelicSource}
