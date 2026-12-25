@@ -102,14 +102,27 @@ test('Armenian zero-wood mule cart move, Muisca settlement & Khmer zero-false-po
 
 test('issue 2587 physical bill, harassment compare, arena buy-stone & unmodeled notes', async ({ page }) => {
   test.setTimeout(120_000);
-  // Module A: Armenians 3TC counterfactual & Khmer 44 active farmers
+  // Module A: Armenians 3TC keyboard focus (Tab, Enter, Space), counterfactual & reset on override change
   await openRoute(page, ARMENIANS_3TC_25, '[data-testid="sbx-bill-chips"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expect(page.getByTestId('sbx-bill-actions')).toContainText('增营 2 / 骡车前移 7');
-  await page.getByTestId('sbx-bill-toggle').click();
+  const snapToggle = page.getByTestId('sbx-horizon-snap-toggle');
+  const billToggle = page.getByTestId('sbx-bill-toggle');
+  await snapToggle.focus();
+  await page.keyboard.press('Tab');
+  await expect(billToggle).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId('sbx-bill-body')).toContainText('+960 木', { timeout: 15_000 });
   await expect(page.getByTestId('sbx-bill-zones')).not.toContainText('区 1 区');
   await expect(page.getByTestId('sbx-bill-action-list')).toContainText('09:49 前移');
+  await page.keyboard.press('Space');
+  await expect(billToggle.locator('..')).not.toHaveAttribute('open', '');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('sbx-bill-body')).toContainText('+960 木');
   await expectAxeClean(page, { include: '[data-testid="cbo-horizon-snap"]', tags: SANDBOX_AXE_TAGS });
+  // Changing override resets disclosure cleanly (never stays open with blank body)
+  await page.getByTestId('cbo-overrides-toggle').click();
+  await page.getByRole('button', { name: '点封建村民增加' }).click();
+  await expect(billToggle.locator('..')).not.toHaveAttribute('open', '', { timeout: 15_000 });
 
   await openRoute(page, KHMER_ARENA_3TC_25, '[data-testid="sbx-bill-chips"]');
   await expect(page.getByTestId('sbx-bill-farms')).toContainText('在岗农田 1圈 32 / 2圈 12 / 3圈 0');
@@ -120,26 +133,39 @@ test('issue 2587 physical bill, harassment compare, arena buy-stone & unmodeled 
   await openRoute(page, WU_2TC, '[data-testid="cbo-feasibility-notes"]');
   await expect(page.getByTestId('cbo-feasibility-notes')).toContainText('吴建成军事建筑或码头的赠资 +55 食 未计入沙盘。');
 
-  // Module B: Britons 12:00 build_camp vs walk_tc + reverse unbuilt short-circuit
+  // Module B: Britons 12:00 build_camp vs walk_tc (390 dark visible headers + apply scrolls heading into view + reverse direction)
   await openRoute(page, BRITONS_HARASS_20, '[data-testid="harass-receipt-strip"]', { viewport: { width: 390, height: 844 }, theme: 'dark' });
   await expect(page.getByTestId('harass-wait-wood-pill')).toContainText('等木 121.8s');
   await page.getByTestId('harass-gr-compare-btn').click();
-  await expect(page.getByTestId('harass-gr-compare-result')).toContainText('早 31.5s', { timeout: 15_000 });
-  await expect(page.getByTestId('harass-gr-compare-result')).toContainText('−11 资');
+  const harassResult = page.getByTestId('harass-gr-compare-result');
+  await expect(harassResult).toContainText('早 31.5s', { timeout: 15_000 });
+  await expect(harassResult).toContainText('−11 资');
+  for (const label of ['当前 · 补营', '对比 · 回 TC', '回 TC相对补营']) {
+    await expect(harassResult.locator('thead th', { hasText: label })).toBeVisible();
+  }
   await expectNoHorizontalOverflow(page);
   await expectNoWrappedNums(page, '[data-testid="harass-gr-compare-result"]');
   await expectAxeClean(page, { include: '[data-testid="harass-receipt-strip"]', tags: SANDBOX_AXE_TAGS });
+  await page.getByTestId('harass-gr-apply-btn').click();
+  await expect(page.locator('#cbo-result-heading')).toBeFocused({ timeout: 15_000 });
+  await expect(page.locator('#cbo-result-heading')).toBeInViewport();
+  // Reverse direction (walk_tc -> build_camp) shows swapped headers
+  await page.getByTestId('harass-gr-compare-btn').click();
+  await expect(harassResult.locator('thead th', { hasText: '当前 · 回 TC' })).toBeVisible({ timeout: 15_000 });
+  await expect(harassResult.locator('thead th', { hasText: '对比 · 补营' })).toBeVisible();
 
   await openRoute(page, GENERIC_HARASS_UNBUILT, '[data-testid="harass-receipt-strip"]', { viewport: { width: 360, height: 740 }, theme: 'light' });
   await page.getByTestId('harass-gr-compare-btn').click();
   await expect(page.getByTestId('harass-gr-identical')).toContainText('木材不足', { timeout: 15_000 });
   await expectNoHorizontalOverflow(page);
 
-  // Module C: Arena buy-stone compare (Sicilians mine faster, Italians near tie)
-  await openRoute(page, SICILIANS_ARENA_CASTLE, '[data-testid="sbx-arena-castle-compare"]', { viewport: { width: 360, height: 740 }, theme: 'dark' });
+  // Module C: Arena buy-stone compare (360 light Sicilians visible 2-col headers + partial 1/2 + Italians near tie)
+  await openRoute(page, SICILIANS_ARENA_CASTLE, '[data-testid="sbx-arena-castle-compare"]', { viewport: { width: 360, height: 740 }, theme: 'light' });
   await page.getByTestId('sbx-arena-compare-btn').click();
   await expect(page.getByTestId('sbx-arena-verdict')).toContainText('纯挖石更早落堡', { timeout: 15_000 });
   await expect(page.getByTestId('sbx-arena-compare-result')).toContainText('341 金');
+  await expect(page.getByTestId('sbx-arena-compare-result').locator('thead th', { hasText: '当前 · 纯挖石' })).toBeVisible();
+  await expect(page.getByTestId('sbx-arena-compare-result').locator('thead th', { hasText: '对比 · 买石' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectNoWrappedNums(page, '[data-testid="sbx-arena-castle-compare"]');
   await expectAxeClean(page, { include: '[data-testid="sbx-arena-castle-compare"]', tags: SANDBOX_AXE_TAGS });

@@ -199,11 +199,11 @@ export interface HarassmentCompareSideMetrics {
   readonly strategyLabelZh: '补营' | '回 TC';
   readonly timeSec: number | null;
   readonly timeLabelZh: string;
-  readonly villagers: number;
+  readonly villagers: number | null;
   readonly gatheredTotal: number | null;
   readonly spentEcoTotal: number | null;
   readonly netEcoSurplus: number | null;
-  readonly stockTotal: number;
+  readonly stockTotal: number | null;
 }
 
 export type HarassmentCompareIdenticalReason = 'insufficient_resources' | 'no_miners' | 'after_sim_end';
@@ -230,10 +230,11 @@ function resolveSideMetrics(tl: BuildTimeline, targetAge: 2 | 3 | 4, strategy: G
   const ageKey = targetAge === 2 ? 'feudal' : targetAge === 3 ? 'castle' : 'imperial';
   const ageHit = tl.ageUps.find((a) => a.age === ageKey);
   const macroEnd = tl.macroTrace?.samples.at(-1);
-  const endSec = macroEnd?.atSec ?? tl.steps.at(-1)?.doneAt ?? null;
+  const seriesEnd = tl.timelineSeries?.samples.at(-1);
   const endLedger = tl.harassmentReport?.ledgerAtEnd;
-  const stockTotal = macroEnd ? sumStock4(macroEnd.stock) : endLedger ? sumStock4(endLedger.stock) : 0;
-  const villagers = macroEnd?.aliveVillagers ?? tl.steps.at(-1)?.vils ?? 0;
+  const endSec = macroEnd?.atSec ?? seriesEnd?.atSec ?? endLedger?.atSec ?? null;
+  const stockTotal = macroEnd ? sumStock4(macroEnd.stock) : endLedger ? sumStock4(endLedger.stock) : seriesEnd ? sumStock4(seriesEnd.stock) : null;
+  const villagers = macroEnd?.aliveVillagers ?? seriesEnd?.aliveVillagers ?? null;
   const gatheredTotal = macroEnd ? sumStock4(macroEnd.cumulativeGathered) : null;
   const spentEcoTotal = macroEnd ? sumStock4(macroEnd.spentEco) : null;
   const netEcoSurplus = gatheredTotal !== null && spentEcoTotal !== null ? gatheredTotal - spentEcoTotal : null;
@@ -265,7 +266,7 @@ function buildSpendExplanation(cur: HarassmentCompareSideMetrics, alt: Harassmen
     return null;
   }
   const timeDiff = r1(alt.timeSec - cur.timeSec);
-  const vilDiff = alt.villagers - cur.villagers;
+  const vilDiff = alt.villagers !== null && cur.villagers !== null ? alt.villagers - cur.villagers : null;
   const gatheredDiff = Math.round(alt.gatheredTotal - cur.gatheredTotal);
   const spentDiff = Math.round(alt.spentEcoTotal - cur.spentEcoTotal);
   const netDiff = Math.round(alt.netEcoSurplus - cur.netEcoSurplus);
@@ -273,7 +274,7 @@ function buildSpendExplanation(cur: HarassmentCompareSideMetrics, alt: Harassmen
   const gatherPhrase = gatheredDiff === 0 ? '采集相同' : gatheredDiff > 0 ? `多采 ${gatheredDiff} 资` : `少采 ${Math.abs(gatheredDiff)} 资`;
   const netPhrase = netDiff === 0 ? '净余相同' : netDiff > 0 ? `净余多 ${netDiff} 资` : `净余少 ${Math.abs(netDiff)} 资`;
   const spendPhrase = spentDiff === 0 ? '投入相同' : spentDiff > 0 ? `多投入 ${spentDiff} 资` : `省下 ${Math.abs(spentDiff)} 资投入`;
-  const vilPhrase = vilDiff === 0 ? '' : vilDiff > 0 ? `，多产 ${vilDiff} 民` : `，少产 ${Math.abs(vilDiff)} 民`;
+  const vilPhrase = vilDiff === null || vilDiff === 0 ? '' : vilDiff > 0 ? `，多产 ${vilDiff} 民` : `，少产 ${Math.abs(vilDiff)} 民`;
   return `${alt.strategyLabelZh} ${timePhrase}${vilPhrase}。${spendPhrase}，${gatherPhrase}，${netPhrase}。`;
 }
 
@@ -313,7 +314,7 @@ export function runHarassmentGoldCompare(input: {
     {
       ...result.simOptions,
       skipErrorBand: true,
-      skipTimelineSeries: true,
+      skipTimelineSeries: false,
     },
   );
   const timedOut = altTl.anomalies.some((a) => a.type === 'timeout');

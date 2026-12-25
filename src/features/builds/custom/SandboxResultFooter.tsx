@@ -229,7 +229,8 @@ export function SandboxHorizonSnapCard({
   const reqIdRef = useRef(0);
   const rafRef = useRef<number | null>(null);
   const headingRef = useRef<HTMLElement | null>(null);
-  const [cfOpen, setCfOpen] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const cfOpen = !blocked && openKey === cacheKey;
   const [cfState, setCfState] = useState<{
     readonly key: string;
     readonly status: 'idle' | 'loading' | 'done' | 'error';
@@ -276,7 +277,7 @@ export function SandboxHorizonSnapCard({
   };
 
   const handleToggleDetails = (nextOpen: boolean) => {
-    setCfOpen(nextOpen);
+    setOpenKey(nextOpen ? cacheKey : null);
     if (nextOpen && !blocked && activeCf.status === 'idle') runAttribution(false);
   };
 
@@ -376,7 +377,7 @@ export function SandboxHorizonSnapCard({
         aria-busy={activeCf.status === 'loading'}
         onToggle={(e) => handleToggleDetails(e.currentTarget.open)}
       >
-        <summary ref={headingRef} tabIndex={-1} data-testid="sbx-bill-toggle">
+        <summary ref={headingRef} data-testid="sbx-bill-toggle">
           <span>查看林线收益与动作时刻</span>
           <Icon name="chevron-down" className="ic sbx-fold-chevron" />
         </summary>

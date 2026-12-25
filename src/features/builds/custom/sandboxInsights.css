@@ -287,14 +287,13 @@
 }
 
 @container (max-width: 479px) {
-  .sbx-compare-table thead {
-    display: none;
-  }
   .sbx-compare-table,
+  .sbx-compare-table thead,
   .sbx-compare-table tbody {
     display: grid;
     gap: 6px;
   }
+  .sbx-compare-table thead tr,
   .sbx-compare-table tbody tr {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -304,16 +303,28 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
   }
+  .sbx-compare-table.is-arena thead tr,
+  .sbx-compare-table.is-arena tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sbx-compare-table thead tr {
+    background: var(--color-surface-2);
+  }
+  .sbx-compare-table thead th,
   .sbx-compare-table tbody td {
     border-bottom: 0;
     padding: 2px 0;
     text-align: left;
+    font-size: var(--fs-xs);
+    line-height: 1.35;
   }
+  .sbx-compare-table thead th:first-child,
   .sbx-compare-table tbody td:first-child {
     grid-column: 1 / -1;
     color: var(--color-muted);
     font-size: var(--fs-xs);
   }
+  .sbx-compare-table thead th:last-child,
   .sbx-compare-table tbody td:last-child {
     text-align: right;
   }

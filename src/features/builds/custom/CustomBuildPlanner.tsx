@@ -149,6 +149,17 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
     if (!draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate'))
       planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { autosolve: true });
   };
+  const scrollAndFocusResultHeading = () => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const heading = document.getElementById('cbo-result-heading');
+        if (!heading) return;
+        const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        heading.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+        heading.focus({ preventScroll: true });
+      });
+    });
+  };
   const handleApplyGoldRelocateStrategy = (strategy: 'build_camp' | 'walk_tc') => {
     const targetPreset = strategy === 'walk_tc' ? 'gold-relocate-tc-1200' : 'gold-relocate-camp-1200';
     planner.updateDraft(
@@ -158,11 +169,11 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
       },
       { autosolve: true },
     );
-    requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus({ preventScroll: true }));
+    scrollAndFocusResultHeading();
   };
   const handleApplyArenaBuyStone = () => {
     planner.updateDraft((d) => ({ ...d, market: { strategy: 'buy-stone-castle', buyStoneLots: 2 } }), { autosolve: true });
-    requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus({ preventScroll: true }));
+    scrollAndFocusResultHeading();
   };
 
   const hasMapRequestError = planner.mapRequestError !== null;

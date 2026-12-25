@@ -170,7 +170,7 @@ export function SandboxArenaCastleCompare({
             {verdict.sub ? <> {verdict.sub}</> : null}
           </p>
 
-          <table className="sbx-compare-table">
+          <table className="sbx-compare-table is-arena">
             <thead>
               <tr>
                 <th scope="col">指标</th>

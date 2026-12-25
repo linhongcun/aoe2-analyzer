@@ -342,7 +342,7 @@ describe('issue 2587 module B & C: harassment compare & arena castle buy-stone',
     expect(cmp.hasMacroLedger).toBe(true);
     expect(cmp.canApply).toBe(true);
     expect(cmp.alternative!.timeSec! - cmp.current.timeSec!).toBeCloseTo(-31.5, 1);
-    expect(cmp.alternative!.villagers - cmp.current.villagers).toBe(2);
+    expect(cmp.alternative!.villagers! - cmp.current.villagers!).toBe(2);
     expect(Math.round(cmp.alternative!.netEcoSurplus! - cmp.current.netEcoSurplus!)).toBe(-11);
     expect(cmp.preservedOtherLabelZh).toContain('10:30');
 
@@ -354,22 +354,27 @@ describe('issue 2587 module B & C: harassment compare & arena castle buy-stone',
     expect(Math.round(genCmp.alternative!.netEcoSurplus! - genCmp.current.netEcoSurplus!)).toBe(129);
   });
 
-  it('checks arena buy-stone eligibility, calibrated b82.doneAt table, Saracens 276G, 1/2 shortfall & tie boundary', () => {
-    expect(isArenaCastleBuyStoneEligible({ mapId: 'arena', buildings: [{ buildingId: 82, count: 1 }], marketStrategy: 'none' })).toBe(true);
-    expect(isArenaCastleBuyStoneEligible({ mapId: 'arabia', buildings: [{ buildingId: 82, count: 1 }], marketStrategy: 'none' })).toBe(false);
-    expect(isArenaCastleBuyStoneEligible({ mapId: 'arena', buildings: [{ buildingId: 1251, count: 1 }], marketStrategy: 'none' })).toBe(false);
-    expect(isArenaCastleBuyStoneEligible({ mapId: 'arena', buildings: [{ buildingId: 82, count: 1 }], marketStrategy: 'buy-stone-castle' })).toBe(false);
+  it('uses real timelineSeries end villagers (not last step trigger) for non-horizon Bengalis & Generic compare', () => {
+    const ben = solveQuery('?v=1&civ=Bengalis&map=arabia&bld=109:1&prod=83:109:2&ev=rs:630:w:4:30,gr:720:c');
+    const benGr = ben.timeline!.harassmentReport!.receipts.find((r): r is GoldRelocateReceipt => r.type === 'gold_relocate')!;
+    const benCmp = runHarassmentGoldCompare({ ctx, result: ben, timeline: ben.timeline!, receipt: benGr });
+    expect(benCmp.status).toBe('ok');
+    expect(benCmp.hasMacroLedger).toBe(false);
+    expect([benCmp.current.villagers, benCmp.alternative!.villagers]).toEqual([47, 46]);
+    expect(ben.timeline!.timelineSeries!.endSec).toBeCloseTo(1242.1, 1);
+    expect(benCmp.current.timeLabelZh).toBe('到达城堡时代');
+    expect(benCmp.current.timeSec).toBeCloseTo(1065.2, 1);
 
-    const cases: readonly [string, string, number, number][] = [
-      ['Franks', 'buy2_faster', -201.5, 341],
-      ['Saracens', 'buy2_faster', -172.6, 276],
-      ['Incas', 'buy2_faster', -102.9, 341],
-      ['Italians', 'near_tie', -0.6, 341],
-      ['Shu', 'near_tie', 2.0, 341],
-      ['Sicilians', 'mine_faster', 47.6, 341],
-      ['Spanish', 'mine_faster', 8.2, 341],
-      ['Generic', 'mine_faster', 47.6, 341],
-    ];
+    const genNoHz = solveQuery('?v=1&map=arabia&bld=109:1&prod=83:109:2&ev=rs:630:w:4:30,gr:720:c');
+    const genNoHzGr = genNoHz.timeline!.harassmentReport!.receipts.find((r): r is GoldRelocateReceipt => r.type === 'gold_relocate')!;
+    const genNoHzCmp = runHarassmentGoldCompare({ ctx, result: genNoHz, timeline: genNoHz.timeline!, receipt: genNoHzGr });
+    expect(genNoHzCmp.status).toBe('ok');
+    expect(genNoHzCmp.hasMacroLedger).toBe(false);
+    expect([genNoHzCmp.current.villagers, genNoHzCmp.alternative!.villagers]).toEqual([42, 42]);
+    expect([Math.round(genNoHzCmp.current.stockTotal!), Math.round(genNoHzCmp.alternative!.stockTotal!)]).toEqual([1298, 1427]);
+  });
+
+  const assertArenaCivs = (cases: readonly [string, string, number, number][]) => {
     for (const [civ, expectedVerdict, expectedDelta, expectedGold] of cases) {
       const base = solveQuery(`?v=1&civ=${civ}&map=arena&bld=82:1&loom=0&deer=3`);
       const cmp = runArenaBuyStoneCompare({ ctx, result: base, timeline: base.timeline! });
@@ -379,13 +384,40 @@ describe('issue 2587 module B & C: harassment compare & arena castle buy-stone',
       expect(cmp.stoneGained, civ).toBe(200);
       expect(cmp.executedLots, civ).toBe(2);
     }
+  };
 
-    // 真实 1/2 手缺金部分成交
+  it('arena buy-stone eligibility, buy2_faster civs & Saracens 276G', () => {
+    expect(isArenaCastleBuyStoneEligible({ mapId: 'arena', buildings: [{ buildingId: 82, count: 1 }], marketStrategy: 'none' })).toBe(true);
+    expect(isArenaCastleBuyStoneEligible({ mapId: 'arabia', buildings: [{ buildingId: 82, count: 1 }], marketStrategy: 'none' })).toBe(false);
+    expect(isArenaCastleBuyStoneEligible({ mapId: 'arena', buildings: [{ buildingId: 1251, count: 1 }], marketStrategy: 'none' })).toBe(false);
+    expect(isArenaCastleBuyStoneEligible({ mapId: 'arena', buildings: [{ buildingId: 82, count: 1 }], marketStrategy: 'buy-stone-castle' })).toBe(false);
+    assertArenaCivs([
+      ['Franks', 'buy2_faster', -201.5, 341],
+      ['Saracens', 'buy2_faster', -172.6, 276],
+      ['Incas', 'buy2_faster', -102.9, 341],
+    ]);
+  });
+
+  it('arena buy-stone near_tie civs (Italians, Shu)', () => {
+    assertArenaCivs([
+      ['Italians', 'near_tie', -0.6, 341],
+      ['Shu', 'near_tie', 2.0, 341],
+    ]);
+  });
+
+  it('arena buy-stone mine_faster civs (Sicilians, Spanish, Generic)', () => {
+    assertArenaCivs([
+      ['Sicilians', 'mine_faster', 47.6, 341],
+      ['Spanish', 'mine_faster', 8.2, 341],
+      ['Generic', 'mine_faster', 47.6, 341],
+    ]);
+  });
+
+  it('arena buy-stone 1/2 gold shortfall, missing_market, multi-castle N-th & 3.0/3.1s tie boundary', () => {
     const shortBase = solveQuery('?v=1&map=arena&bld=82:1&loom=0&deer=3&ev=gr:720:t&ov=gd:25');
     const shortCmp = runArenaBuyStoneCompare({ ctx, result: shortBase, timeline: shortBase.timeline! });
     expect(shortCmp).toMatchObject({ verdict: 'insufficient_lots', executedLots: 1, goldSpent: 169, stoneGained: 100, isGoldShortfall: true, canApplyBuy2: false });
 
-    // missing_market 非缺金失败不得误称缺金
     const mm = evaluateArenaBuyStoneOutcome({
       noneTimeline: shortBase.timeline,
       targetCastleCount: 1,
@@ -405,7 +437,6 @@ describe('issue 2587 module B & C: harassment compare & arena castle buy-stone',
     });
     expect(mm).toMatchObject({ verdict: 'insufficient_lots', isGoldShortfall: false, failureReasonZh: '尚未建成市场，无法买石。', canApplyBuy2: false });
 
-    // 3.0s 近似持平 vs 3.1s 分胜负 + 多堡第 N 座提取
     const fakeTl = (doneAtList: number[]) => ({
       ...shortBase.timeline!,
       marketTrades: [

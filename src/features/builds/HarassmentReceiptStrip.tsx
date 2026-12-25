@@ -200,12 +200,13 @@ function GoldRelocateCompareSlot({
         const timeDelta = cur.timeSec !== null && alt.timeSec !== null ? Math.round((alt.timeSec - cur.timeSec) * 10) / 10 : null;
         const timeDeltaText =
           timeDelta === null ? '—' : Math.abs(timeDelta) <= 0.05 ? '同时' : timeDelta < 0 ? `早 ${Math.abs(timeDelta).toFixed(1)}s` : `晚 ${Math.abs(timeDelta).toFixed(1)}s`;
-        const vilDelta = alt.villagers - cur.villagers;
-        const netCur = data.hasMacroLedger ? cur.netEcoSurplus! : cur.stockTotal;
-        const netAlt = data.hasMacroLedger ? alt.netEcoSurplus! : alt.stockTotal;
+        const vilDelta = cur.villagers !== null && alt.villagers !== null ? alt.villagers - cur.villagers : null;
+        const netCur = data.hasMacroLedger ? cur.netEcoSurplus : cur.stockTotal;
+        const netAlt = data.hasMacroLedger ? alt.netEcoSurplus : alt.stockTotal;
+        const netDelta = netCur !== null && netAlt !== null ? netAlt - netCur : null;
         return (
           <div className="ds-grid-sm" data-testid="harass-gr-compare-result">
-            <table className="sbx-compare-table">
+            <table className="sbx-compare-table is-harass">
               <thead>
                 <tr>
                   <th scope="col">转次金应对</th>
@@ -225,9 +226,9 @@ function GoldRelocateCompareSlot({
                 </tr>
                 <tr>
                   <td>终点村民</td>
-                  <td><span className="num nw">{cur.villagers} 民</span></td>
-                  <td><span className="num nw">{alt.villagers} 民</span></td>
-                  <td><span className="num nw">{vilDelta === 0 ? '相同' : fmtSignedDelta(vilDelta, '民')}</span></td>
+                  <td><span className="num nw">{cur.villagers !== null ? `${cur.villagers} 民` : '缺数据'}</span></td>
+                  <td><span className="num nw">{alt.villagers !== null ? `${alt.villagers} 民` : '缺数据'}</span></td>
+                  <td><span className="num nw">{vilDelta === null ? '—' : vilDelta === 0 ? '相同' : fmtSignedDelta(vilDelta, '民')}</span></td>
                 </tr>
                 {data.hasMacroLedger && cur.gatheredTotal !== null && alt.gatheredTotal !== null && (
                   <tr>
@@ -239,10 +240,10 @@ function GoldRelocateCompareSlot({
                 )}
                 <tr>
                   <td>{data.hasMacroLedger ? '扣投入净余' : '可用库存'}</td>
-                  <td><span className="num nw">{fmtInt(netCur)}</span></td>
-                  <td><span className="num nw">{fmtInt(netAlt)}</span></td>
-                  <td className={Math.round(netAlt - netCur) > 0 ? 'sbx-compare-delta-good' : Math.round(netAlt - netCur) < 0 ? 'sbx-compare-delta-warn' : undefined}>
-                    <span className="num nw">{fmtSignedDelta(netAlt - netCur, '资')}</span>
+                  <td><span className="num nw">{netCur !== null ? fmtInt(netCur) : '缺数据'}</span></td>
+                  <td><span className="num nw">{netAlt !== null ? fmtInt(netAlt) : '缺数据'}</span></td>
+                  <td className={netDelta !== null && Math.round(netDelta) > 0 ? 'sbx-compare-delta-good' : netDelta !== null && Math.round(netDelta) < 0 ? 'sbx-compare-delta-warn' : undefined}>
+                    <span className="num nw">{netDelta !== null ? fmtSignedDelta(netDelta, '资') : '—'}</span>
                   </td>
                 </tr>
               </tbody>

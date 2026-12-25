@@ -80,6 +80,24 @@ test('economy section 07 responsive hygiene & Axe at 1280/390/360 light and dark
     await expectNoHorizontalOverflow(page);
     await expectNoWrappedNums(page, '#dash-econ-physical');
     await expectNoWrappedNums(page, '.econ-anchor-nav');
+    if (cfg.width <= 390) {
+      for (const boardTestId of ['econ-phys-farm-board', 'econ-phys-wood-board']) {
+        const firstRow = page.getByTestId(boardTestId).locator('.econ-phys-row').first();
+        const layout = await firstRow.evaluate((row) => {
+          const civ = row.querySelector('.econ-phys-civ')!.getBoundingClientRect();
+          const main = row.querySelector('.econ-phys-main')!.getBoundingClientRect();
+          const bar = row.querySelector('.econ-phys-bar')!.getBoundingClientRect();
+          const unit = row.querySelector('.econ-phys-unit')!;
+          const range = document.createRange();
+          range.selectNodeContents(unit);
+          const unitLines = range.getClientRects().length;
+          return { mainRightOfCiv: main.left >= civ.right - 2, barBelowMain: bar.top >= main.bottom - 2, unitLines };
+        });
+        expect(layout.mainRightOfCiv, `${cfg.width}-${boardTestId} main right of civ`).toBe(true);
+        expect(layout.barBelowMain, `${cfg.width}-${boardTestId} bar below main`).toBe(true);
+        expect(layout.unitLines, `${cfg.width}-${boardTestId} unit single line`).toBe(1);
+      }
+    }
     if ((cfg.width === 1280 && cfg.theme === 'light') || (cfg.width === 390 && cfg.theme === 'dark')) {
       await expectAxeClean(page, { include: '#dash-econ-physical', tags: AXE_TAGS });
     }
