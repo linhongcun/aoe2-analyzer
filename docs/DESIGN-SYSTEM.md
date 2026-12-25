@@ -53,6 +53,7 @@
 - 首页标题单独使用 56px / 38px。
 - 页名上方不加英文眉题；百科目录页名旁的英文名、详情页的英文原名保留。
 - 同一组并列项要么都有图标，要么都没有。缺图标时不留空位。
+- 同一张属性表内游戏图标与 Lucide 线性图标共用等宽槽位（表格 24px 槽内 18px 居中，紧凑格 14px），保证每行文字起点一致。
 
 ## 4. 圆角、间距、层级与动效
 
@@ -161,7 +162,6 @@
 | 详情页页名与区块标题字号         | [#2568](https://github.com/linhongcun/aoe2-analyzer/issues/2568) |
 | 工具页输入框与步骤序号           | [#2569](https://github.com/linhongcun/aoe2-analyzer/issues/2569) |
 | 选择器未选状态                   | [#2570](https://github.com/linhongcun/aoe2-analyzer/issues/2570) |
-| 科技模拟器对象卡错位             | [#2571](https://github.com/linhongcun/aoe2-analyzer/issues/2571) |
 | 数据看板榜单对齐                 | [#2572](https://github.com/linhongcun/aoe2-analyzer/issues/2572) |
 | 工具页页尾                       | [#2574](https://github.com/linhongcun/aoe2-analyzer/issues/2574) |
 | 地图详情卡片                     | [#2575](https://github.com/linhongcun/aoe2-analyzer/issues/2575) |

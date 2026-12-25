@@ -165,17 +165,17 @@ export function Side({
     ],
     ['range', '射程', <><span className="num nw">{r1(side.S.rng)}</span><RangeB u={side.S} compact /></>],
     !fighterCanAttack(side.F)
-      ? ['', '本场命中口径', <span data-t={`pk-no-atk-acc-${k}`}>{NO_NORMAL_ATTACK_REASON}</span>]
+      ? ['acc', '本场命中口径', <span data-t={`pk-no-atk-acc-${k}`}>{NO_NORMAL_ATTACK_REASON}</span>]
       : fighterUsesAssumeHit(side.F)
         ? [
-            '',
+            'acc',
             '本场命中口径',
             <span className="duel-acc-assume" data-t={`pk-assume-hit-stat-${k}`}>
               <span className="pk-acc-pill nw">按每击命中估算</span>
               <small className="note duel-acc-sub">目录准确度 <span className="num nw">0%</span></small>
             </span>,
           ]
-        : ['', '命中率', <span className="num nw">{`${Math.round(side.F.acc * 100)}%`}</span>],
+        : ['acc', '命中率', <span className="num nw">{`${Math.round(side.F.acc * 100)}%`}</span>],
   ];
 
   return (

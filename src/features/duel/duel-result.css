@@ -526,6 +526,7 @@
 }
 #duel.pane .duel-stat-cell dd { margin: 2px 0 0; color: var(--color-text); font-size: var(--fs-body); font-weight: 800; line-height: 1.3; overflow-wrap: normal; }
 #duel .duel-stats .si { width: 14px; height: 14px; margin-right: 0; flex-shrink: 0; }
+#duel .duel-stats .si.si-line { padding: 0; color: var(--color-muted); }
 #duel .duel-atk-val { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-1); }
 #duel .duel-atk-val .duel-proj-pill {
   display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--color-good-soft);

@@ -1,6 +1,6 @@
 import { formatHp } from '../../domain/hpFormat';
 import type { NumStat } from '../../domain/types';
-/** 单位模拟器属性行：[属性键, 中文名, 图标键（null=按主攻击类别选 atk/patk，''=无图标）] */
+/** 单位模拟器属性行：[属性键, 中文名, 图标键（null=按主攻击类别选 atk/patk）] */
 export const SIM_ROWS: [NumStat, string, string | null][] = [
   ['hp', '生命值', 'hp'],
   ['atk', '攻击力', null],
@@ -8,9 +8,9 @@ export const SIM_ROWS: [NumStat, string, string | null][] = [
   ['pa', '穿刺护甲', 'parm'],
   ['rng', '射程', 'range'],
   ['spd', '移动速度', 'speed'],
-  ['los', '视野', ''],
+  ['los', '视野', 'los'],
   ['rof', '攻击间隔', 'rof'],
-  ['acc', '准确度', ''],
+  ['acc', '准确度', 'acc'],
 ];
 export const fmtStat = (k: NumStat, v: number): string =>
   k === 'hp'

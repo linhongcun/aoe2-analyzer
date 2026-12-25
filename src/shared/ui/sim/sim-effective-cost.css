@@ -2,13 +2,12 @@
 .sim-ordered-cost {
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
+  vertical-align: baseline;
   gap: var(--space-2);
 }
 #duel .sim-ordered-cost .res.nw, #duel .sim-ordered-cost .res, .sim-ordered-cost .res {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+  display: inline-block;
   margin-right: 0;
 }
 .sim-ordered-cost .res[data-zero='true'] {
@@ -18,7 +17,10 @@
   color: var(--color-good);
   font-weight: 700;
 }
-.sim-ordered-cost .si { margin-right: 0; }
+.sim-ordered-cost .si {
+  vertical-align: middle;
+  margin-right: var(--space-1);
+}
 .sim-eff-plain {
   gap: var(--space-1);
   margin: 0 0 var(--space-3);
@@ -70,7 +72,7 @@
   line-height: 1.25;
 }
 .sim-eff-base { flex-wrap: wrap; gap: var(--space-1); }
-.sim-eff-base s, .sim-summary-base s, .sim-summary-base s .res { text-decoration: line-through; }
+.sim-eff-base s, .sim-eff-base s .res, .sim-summary-base s, .sim-summary-base s .res { text-decoration: line-through; }
 .sim-delta-pills { gap: var(--space-1) var(--space-2); margin-top: var(--space-2); }
 .sim-delta-pill {
   display: inline-flex;
