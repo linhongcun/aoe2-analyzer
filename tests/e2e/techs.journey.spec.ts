@@ -430,6 +430,32 @@ test('tech detail special forms: wheelbarrow, bloodlines, guard tower, double-bi
   await expect(page.locator('[data-t="affects-count"]')).toContainText('马来 · 命中 10 / 14 组');
 });
 
+test('techs catalog 360/390 primary wrap prevents label clipping and age popover returns focus on Escape', async ({ page }) => {
+  for (const vp of [{ width: 360, height: 800 }, { width: 390, height: 844 }] as const) {
+    await openRoute(page, '/techs', '#tgrid .tech-row', { viewport: vp, theme: 'dark', waitFonts: true });
+    await page.locator('#tt button[data-v="UniqueTech"]').click();
+    const layout = await page.locator('#techs .tech-filters-primary').evaluate((row) => {
+      const chips = [...row.querySelectorAll<HTMLButtonElement>('#tt button')];
+      const toggle = row.querySelector<HTMLButtonElement>('.cat-filter-toggle')!;
+      return {
+        toggleBelow: toggle.getBoundingClientRect().top > chips[0]!.getBoundingClientRect().top + 40,
+        minH: Math.min(...chips.map((c) => c.getBoundingClientRect().height)),
+        maxOverflowX: Math.max(...chips.map((c) => c.scrollWidth - c.clientWidth)),
+      };
+    });
+    expect(layout.toggleBelow).toBe(true);
+    expect(layout.minH).toBeGreaterThanOrEqual(44);
+    expect(layout.maxOverflowX).toBeLessThanOrEqual(0);
+    await expectNoHorizontalOverflow(page, `techs wrap@${vp.width}`);
+  }
+
+  await page.locator('#techs .cat-filter-toggle').click();
+  await page.locator('#ta').click();
+  await expect(page.locator('.agep-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#ta')).toBeFocused();
+});
+
 test('tech detail removes hero text copy, unifies footer share card & cleans invalid query params', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openRoute(page, '/tech/22', '[data-t="tech-share-card"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });

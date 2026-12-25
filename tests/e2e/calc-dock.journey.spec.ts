@@ -124,3 +124,52 @@ test('six tools share pill primary/secondary buttons across widths & themes whil
   const jumpBg = await page.locator('.simw-sum-jump').evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(jumpBg).toBe('rgba(0, 0, 0, 0)');
 });
+
+test('building share card position, pill buttons, tablet single-column cost width & workspaces', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openRoute(page, '/building/82', '[data-t="building-share-card"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const card = page.locator('[data-t="building-share-card"]');
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('#building-share-title')).toHaveText('分享城堡资料');
+  await expect(page.locator('.ds-aside [data-t="building-share-card"]')).toHaveCount(0);
+  await expect(page.locator('.ds-full > #building-history + [data-t="building-share-card"]')).toHaveCount(1);
+
+  // Tablet breakpoint check: 720..959 single full-width cost card, 960/1280 restores 320px right column
+  for (const [w, expectNarrow] of [[720, true], [721, true], [820, true], [900, true], [901, true], [959, true], [960, false], [1280, false]] as const) {
+    await page.setViewportSize({ width: w, height: 900 });
+    const costW = await page.locator('.ds-aside .ds-card').first().evaluate((el) => el.getBoundingClientRect().width);
+    if (expectNarrow) expect(costW, `width=${w} cost card should fill column without empty half`).toBeGreaterThan(w - 140);
+    else expect(costW, `width=${w} cost card should be ~320px sidebar`).toBeLessThanOrEqual(324);
+  }
+
+  for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      await openRoute(page, '/building/82', '[data-t="building-share-card"]', { viewport: vp, theme });
+      const info = await page.evaluate(() => {
+        const hist = document.getElementById('building-history')!.getBoundingClientRect();
+        const share = document.querySelector<HTMLElement>('[data-t="building-share-card"]')!.getBoundingClientRect();
+        const btns = [...document.querySelectorAll<HTMLElement>('[data-t="building-share-card"] .share-actions > button')].map((b) => {
+          const r = b.getBoundingClientRect();
+          const cs = getComputedStyle(b);
+          return { w: r.width, h: r.height, br: cs.borderRadius, desc: b.getAttribute('aria-describedby') };
+        });
+        return { leftDiff: Math.abs(share.left - hist.left), rightDiff: Math.abs(share.right - hist.right), btns };
+      });
+      expect(info.leftDiff).toBeLessThanOrEqual(1);
+      expect(info.rightDiff).toBeLessThanOrEqual(1);
+      expect(info.btns).toHaveLength(2);
+      for (const b of info.btns) {
+        expect(b.h).toBeGreaterThanOrEqual(44);
+        expect(b.br).toBe('999px');
+        expect(b.desc).toBe('building-share-desc');
+      }
+      await expectNoHorizontalOverflow(page, `building ${vp.width} ${theme}`);
+    }
+  }
+
+  // Sim & garrison workspaces keep share card visible at bottom
+  for (const tab of ['sim', 'garrison'] as const) {
+    await openRoute(page, `/building/82?tab=${tab}&civ=Franks`, '[data-t="building-share-card"]', { viewport: { width: 390, height: 844 } });
+    await expect(page.locator('.ds-full [data-t="building-share-card"]')).toHaveCount(1);
+  }
+});

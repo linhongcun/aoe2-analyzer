@@ -111,17 +111,24 @@
   gap: 5px;
   font-size: var(--fs-xs);
 }
+.agep-inline:is(.is-chips, .is-grid) .agep-radio {
+  border-radius: var(--radius-pill);
+}
 .agep-inline:is(.is-chips, .is-grid) .agep-radio:not(:disabled):not(.is-on):hover {
   border-color: var(--color-accent-border);
   background: var(--color-surface-2);
   color: var(--color-text);
 }
 .agep-inline:is(.is-chips, .is-grid) .agep-radio.is-on, .agep-inline:is(.is-chips, .is-grid) .agep-radio.is-on:hover {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
-  color: var(--color-text);
+  background: var(--color-selected);
+  border-color: var(--color-selected);
+  color: var(--color-on-selected);
   font-weight: 700;
-  box-shadow: inset 0 -2px 0 var(--color-accent);
+  box-shadow: none;
+}
+:root[data-theme='dark'] .ds-subcard .agep-inline:is(.is-chips, .is-grid):not(.cbo-age-seg) .agep-radio.is-on,
+:root[data-theme='dark'] .ds-subcard .agep-inline:is(.is-chips, .is-grid):not(.cbo-age-seg) .agep-radio.is-on:hover {
+  border-color: var(--color-text-2);
 }
 .agep-inline.is-segmented {
   display: inline-flex;

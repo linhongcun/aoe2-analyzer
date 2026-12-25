@@ -534,51 +534,52 @@ test('G9 garrison preview checkbox renders 20px native box and 2px focus outline
   expect(await inp.isChecked()).toBe(was);
 });
 
-test('building share card position, pill buttons, tablet single-column cost width & workspaces', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await openRoute(page, '/building/82', '[data-t="building-share-card"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
-  const card = page.locator('[data-t="building-share-card"]');
-  await expect(card).toHaveCount(1);
-  await expect(card.locator('#building-share-title')).toHaveText('分享城堡资料');
-  await expect(page.locator('.ds-aside [data-t="building-share-card"]')).toHaveCount(0);
-  await expect(page.locator('.ds-full > #building-history + [data-t="building-share-card"]')).toHaveCount(1);
+test('buildings catalog & peak portrait align AgePicker solid pills across themes and narrow wrap', async ({ page }) => {
+  const tokenColor = (name: string) => page.evaluate((tok) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${tok})`;
+    document.body.appendChild(probe);
+    const val = getComputedStyle(probe).color;
+    probe.remove();
+    return val;
+  }, name);
 
-  // Tablet breakpoint check: 720..959 single full-width cost card, 960/1280 restores 320px right column
-  for (const [w, expectNarrow] of [[720, true], [721, true], [820, true], [900, true], [901, true], [959, true], [960, false], [1280, false]] as const) {
-    await page.setViewportSize({ width: w, height: 900 });
-    const costW = await page.locator('.ds-aside .ds-card').first().evaluate((el) => el.getBoundingClientRect().width);
-    if (expectNarrow) expect(costW, `width=${w} cost card should fill column without empty half`).toBeGreaterThan(w - 140);
-    else expect(costW, `width=${w} cost card should be ~320px sidebar`).toBeLessThanOrEqual(324);
-  }
+  for (const theme of ['light', 'dark'] as const) {
+    await openRoute(page, '/buildings', '#bgrid .b-card', { viewport: { width: 360, height: 800 }, theme, waitFonts: true });
+    const selectedBg = await tokenColor('--color-selected');
+    const onSelected = await tokenColor('--color-on-selected');
+    const wrap = await page.locator('#buildings .b-filters-primary').evaluate((row) => {
+      const chips = [...row.querySelectorAll<HTMLButtonElement>('.b-chips .b-chip')];
+      const toggle = row.querySelector<HTMLButtonElement>('.cat-filter-toggle')!;
+      const chipTop = chips[0]!.getBoundingClientRect().top;
+      return {
+        toggleBelowChips: toggle.getBoundingClientRect().top > chipTop + 40,
+        minH: Math.min(...chips.map((c) => c.getBoundingClientRect().height)),
+        chipW: chips[0]!.getBoundingClientRect().width,
+        badHits: chips.filter((c) => {
+          const r = c.getBoundingClientRect();
+          return [
+            document.elementFromPoint(r.left + 1, r.top + r.height / 2),
+            document.elementFromPoint(r.right - 1, r.top + r.height / 2),
+          ].some((el) => el?.closest('button') !== c);
+        }).length,
+      };
+    });
+    expect(wrap.toggleBelowChips).toBe(true);
+    expect(wrap.minH).toBeGreaterThanOrEqual(44);
+    expect(wrap.chipW).toBeGreaterThanOrEqual(44);
+    expect(wrap.badHits).toBe(0);
 
-  for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
-    for (const theme of ['light', 'dark'] as const) {
-      await openRoute(page, '/building/82', '[data-t="building-share-card"]', { viewport: vp, theme });
-      const info = await page.evaluate(() => {
-        const hist = document.getElementById('building-history')!.getBoundingClientRect();
-        const share = document.querySelector<HTMLElement>('[data-t="building-share-card"]')!.getBoundingClientRect();
-        const btns = [...document.querySelectorAll<HTMLElement>('[data-t="building-share-card"] .share-actions > button')].map((b) => {
-          const r = b.getBoundingClientRect();
-          const cs = getComputedStyle(b);
-          return { w: r.width, h: r.height, br: cs.borderRadius, desc: b.getAttribute('aria-describedby') };
-        });
-        return { leftDiff: Math.abs(share.left - hist.left), rightDiff: Math.abs(share.right - hist.right), btns };
-      });
-      expect(info.leftDiff).toBeLessThanOrEqual(1);
-      expect(info.rightDiff).toBeLessThanOrEqual(1);
-      expect(info.btns).toHaveLength(2);
-      for (const b of info.btns) {
-        expect(b.h).toBeGreaterThanOrEqual(44);
-        expect(b.br).toBe('999px');
-        expect(b.desc).toBe('building-share-desc');
-      }
-      await expectNoHorizontalOverflow(page, `building ${vp.width} ${theme}`);
-    }
-  }
+    await page.locator('#buildings .cat-filter-toggle').click();
+    const ageAny = page.locator('#buildings .b-age-filter').getByRole('radio', { name: '不限', exact: true });
+    const style = await ageAny.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color, shadow: getComputedStyle(el).boxShadow }));
+    expect(style).toEqual({ bg: selectedBg, color: onSelected, shadow: 'none' });
+    await expectNoHorizontalOverflow(page, `buildings 360 (${theme})`);
 
-  // Sim & garrison workspaces keep share card visible at bottom
-  for (const tab of ['sim', 'garrison'] as const) {
-    await openRoute(page, `/building/82?tab=${tab}&civ=Franks`, '[data-t="building-share-card"]', { viewport: { width: 390, height: 844 } });
-    await expect(page.locator('.ds-full [data-t="building-share-card"]')).toHaveCount(1);
+    await openRoute(page, '/building/109?civ=Franks&age=3', '#building .bd-age-seg', { viewport: { width: 1280, height: 900 }, theme, waitFonts: true });
+    const castleBtn = page.locator('#building .bd-age-seg [role="radio"][aria-checked="true"]');
+    expect(await castleBtn.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color, shadow: getComputedStyle(el).boxShadow }))).toEqual({
+      bg: selectedBg, color: onSelected, shadow: 'none',
+    });
   }
 });

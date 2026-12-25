@@ -25,10 +25,10 @@
 #bonuses .bon-seg { gap: 2px; min-width: 0; }
 #bonuses .bon-seg button {
   height: 44px; min-height: 44px; padding: 0 var(--space-3);
-  border: 0; border-radius: var(--radius-sm); background: transparent;
+  border: 0; border-radius: var(--radius-pill); background: transparent;
   color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.2; white-space: nowrap;
 }
-#bonuses .bon-seg button.on, #bonuses .bon-seg button.on:hover { background: var(--color-text); color: var(--color-surface); }
+#bonuses .bon-seg button.on, #bonuses .bon-seg button.on:hover { background: var(--color-selected); color: var(--color-on-selected); }
 #bonuses .bon-result-row {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3);
   min-width: 0; min-height: 32px; padding-bottom: var(--space-2);
