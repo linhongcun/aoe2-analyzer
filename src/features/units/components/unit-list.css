@@ -16,8 +16,8 @@
 #units .unit-filter-label { flex: none; font-weight: 700; color: var(--color-text-2); line-height: 1.3; white-space: nowrap; }
 #units .unit-filters-secondary { margin-top: var(--space-2); }
 #units .unit-filters-secondary #udlc { flex: 0 1 auto; width: auto; min-width: 168px; max-width: 280px; min-height: 44px; }
-#units .unit-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-#units .unit-chips button {
+#units .unit-chips[role='group'] { display: flex; flex-wrap: wrap; gap: 6px; }
+#units .unit-chips[role='group'] button {
   min-width: 44px;
   min-height: 44px;
   padding: 0 12px;
@@ -29,7 +29,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-#units .unit-chips button:is(.on, [aria-pressed='true']) { border-color: var(--color-selected); background: var(--color-selected); color: var(--color-on-selected); }
+#units .unit-chips[role='group'] button:is(.on, [aria-pressed='true']) { border-color: var(--color-selected); background: var(--color-selected); color: var(--color-on-selected); }
 #units .unit-civ-note {
   display: flex;
   align-items: flex-start;
@@ -199,5 +199,6 @@
   #units .civpick, #units #urole { flex: 0 0 auto; width: 100%; }
   #units .cp-trigger .cp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #units .unit-filter-row { flex-direction: column; align-items: stretch; }
+  #units .unit-filters-secondary[data-open='true'] { display: flex; flex-direction: column; gap: var(--space-2); }
   #units .unit-filters-secondary #udlc { width: 100%; max-width: none; }
 }

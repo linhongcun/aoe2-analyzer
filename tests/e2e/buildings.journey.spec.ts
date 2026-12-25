@@ -533,3 +533,53 @@ test('G9 garrison preview checkbox renders 20px native box and 2px focus outline
   await lbl.click();
   expect(await inp.isChecked()).toBe(was);
 });
+
+test('buildings catalog & peak portrait align AgePicker solid pills across themes and narrow wrap', async ({ page }) => {
+  const tokenColor = (name: string) => page.evaluate((tok) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${tok})`;
+    document.body.appendChild(probe);
+    const val = getComputedStyle(probe).color;
+    probe.remove();
+    return val;
+  }, name);
+
+  for (const theme of ['light', 'dark'] as const) {
+    await openRoute(page, '/buildings', '#bgrid .b-card', { viewport: { width: 360, height: 800 }, theme, waitFonts: true });
+    const selectedBg = await tokenColor('--color-selected');
+    const onSelected = await tokenColor('--color-on-selected');
+    const wrap = await page.locator('#buildings .b-filters-primary').evaluate((row) => {
+      const chips = [...row.querySelectorAll<HTMLButtonElement>('.b-chips .b-chip')];
+      const toggle = row.querySelector<HTMLButtonElement>('.cat-filter-toggle')!;
+      const chipTop = chips[0]!.getBoundingClientRect().top;
+      return {
+        toggleBelowChips: toggle.getBoundingClientRect().top > chipTop + 40,
+        minH: Math.min(...chips.map((c) => c.getBoundingClientRect().height)),
+        chipW: chips[0]!.getBoundingClientRect().width,
+        badHits: chips.filter((c) => {
+          const r = c.getBoundingClientRect();
+          return [
+            document.elementFromPoint(r.left + 1, r.top + r.height / 2),
+            document.elementFromPoint(r.right - 1, r.top + r.height / 2),
+          ].some((el) => el?.closest('button') !== c);
+        }).length,
+      };
+    });
+    expect(wrap.toggleBelowChips).toBe(true);
+    expect(wrap.minH).toBeGreaterThanOrEqual(44);
+    expect(wrap.chipW).toBeGreaterThanOrEqual(44);
+    expect(wrap.badHits).toBe(0);
+
+    await page.locator('#buildings .cat-filter-toggle').click();
+    const ageAny = page.locator('#buildings .b-age-filter').getByRole('radio', { name: '不限', exact: true });
+    const style = await ageAny.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color, shadow: getComputedStyle(el).boxShadow }));
+    expect(style).toEqual({ bg: selectedBg, color: onSelected, shadow: 'none' });
+    await expectNoHorizontalOverflow(page, `buildings 360 (${theme})`);
+
+    await openRoute(page, '/building/109?civ=Franks&age=3', '#building .bd-age-seg', { viewport: { width: 1280, height: 900 }, theme, waitFonts: true });
+    const castleBtn = page.locator('#building .bd-age-seg [role="radio"][aria-checked="true"]');
+    expect(await castleBtn.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color, shadow: getComputedStyle(el).boxShadow }))).toEqual({
+      bg: selectedBg, color: onSelected, shadow: 'none',
+    });
+  }
+});

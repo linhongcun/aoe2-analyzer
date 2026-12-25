@@ -78,7 +78,7 @@
 - 资料页：`ListHead`、`DetailHero` / `DetailShell`、`DetailChapterNav`、`DetailSection`、`DetailSource`、`CopyPageLink`、`StatTiles`。
 - 工具页：`ToolShell`、`ToolPageHeader`、`ToolGrid`、`ToolFooter`、`CalcDock`、`SearchInput`、`CivPicker`、`UnitPicker`、`UnitOptionPicker`、`AgePicker`。
   - **文明单选统一约定**：凡从文明名单单选一个文明的控件，必须复用 `src/shared/ui/CivPicker.tsx`，禁止新增文明 `<select>`；宿主布局必须采用 `<label htmlFor={id}>` 兄弟结构，严禁使用 `<label>` 包裹 `<CivPicker>`（避免弹层内非交互区点击被转发给触发器导致误关闭）；位于页面右侧列的实例须在 `@media (min-width: 901px)` 为 `.cp-panel` 设置 `left: auto; right: 0;` 防右溢；特殊空值走 `none`、无效旧值走 `emptyText` + `invalid`、瞬态跳转走 `value=""` + `restoreFocusOnSelect={false}`。
-  - **时代单选统一约定**：凡从游戏时代（黑暗/封建/城堡/帝王及可选全量首项）单选一个时代的控件，必须复用 `src/shared/ui/AgePicker.tsx`，禁止新增原生时代 `<select>` 或手写平铺时代按钮组；表单配置与紧凑筛选用 `variant="popover"`（采用 `<label htmlFor={id}>` 兄弟结构，严禁 `<label>` 包裹组件，紧凑横排传 `widthMode="auto"`）；原有一键切换（目录图标栏、工作台、对比、攻城、数据看板）用 `variant="inline"`（`inlineStyle="chips" | "segmented" | "grid"`，统一 `radiogroup`/`radio`/`radioKeyboard`）；空选项（「全部」「全部时代」「不限」「全时代最高」）与无效旧值（「无效时代：…」）严禁借用具体时代图标；单代只读说明维持静态文本，不渲染单选项控件；全仓受 `tests/unit/agePicker1942.test.ts` 的 TypeScript AST 防回流守卫约束。
+  - **时代单选统一约定**：凡从游戏时代（黑暗/封建/城堡/帝王及可选全量首项）单选一个时代的控件，必须复用 `src/shared/ui/AgePicker.tsx`，禁止新增原生时代 `<select>` 或手写平铺时代按钮组；表单配置与紧凑筛选用 `variant="popover"`（采用 `<label htmlFor={id}>` 兄弟结构，严禁 `<label>` 包裹组件，紧凑横排传 `widthMode="auto"`）；原有一键切换（目录图标栏、工作台、对比、攻城、数据看板）用 `variant="inline"`（`inlineStyle="chips" | "segmented" | "grid"`，统一 `radiogroup`/`radio`/`radioKeyboard`）；空选项（「全部」「全部时代」「不限」「全时代最高」）与无效旧值（「无效时代：…」）严禁借用具体时代图标；单代只读说明维持静态文本，不渲染单选项控件。
 - 分享/图形：`ShareImage`、`Radar`。Canvas 必须读取计算后的 CSS 令牌并随主题重绘，不得硬编码颜色。
 - 新增视觉原语：`.ds-section-head`、`.ds-kicker`、`.ds-diamond`、`.btn-primary`、`.btn-secondary`。共享基础原语与统一全局 `:focus-visible` / `.num` / `.nw` / `.sr-only` / 卡片面板（`.ds-panel` / `.ds-card` / `.ds-subcard` / `.ds-surface`）/ 布局（`.ds-row*` / `.ds-wrap*` / `.ds-stack*` / `.ds-grid*`）/ 软状态色（`.ds-pill` / `.ds-tone-*`）集中定义于 `src/shared/styles/primitives.css`，四类选择器（`CivPicker` / `UnitPicker` / `UnitOptionPicker` / `AgePicker`）共享 `src/shared/styles/picker-base.css`；Props、ARIA、`data-*` 测试钩子和键盘顺序没有产品授权不得改变。
 - 计算与经济工具页沿用紧凑页头、双层配置卡、结论卡的结构；字段报错走条件 `aria-describedby`，页级汇总保持唯一 `role="alert"`。
@@ -90,13 +90,13 @@
 
 选中样式按作用选，不按页面选：
 
-| 作用                           | 样式                                                      | 例子                           |
-| ------------------------------ | --------------------------------------------------------- | ------------------------------ |
-| 筛选值、模式切换、章节导航     | `--color-selected` 实心胶囊，文字用 `--color-on-selected` | 单位目录「归属」、单位 PK 模式 |
-| 只改变显示方式                 | 灰槽里浮起白底，青色文字和细边                            | 目录排序、网格 / 紧凑          |
-| 可点选的卡片、多选、数量快捷档 | `--color-accent-soft` 底加 `--color-accent-border` 边     | 沙盘地图卡、施工人数           |
+| 作用                                       | 样式                                                                  | 例子                                   |
+| ------------------------------------------ | --------------------------------------------------------------------- | -------------------------------------- |
+| 筛选栏单选与多选、模式切换、章节导航       | `--color-selected` 实心胶囊，文字用 `--color-on-selected`；多选加 `Icon check` | 单位目录「归属」「时代」、文明筛选栏   |
+| 只改变显示方式                             | 灰槽里浮起白底，青色文字和细边                                        | 目录排序、网格 / 紧凑                  |
+| 可选卡片（含多选卡片）、数量快捷档、已选摘要、已生效折叠钮、非默认下拉提示 | `--color-accent-soft` 底加 `--color-accent-border` 边                 | 沙盘地图卡、施工人数、`.ec-chip` 摘要  |
 
-选中项在浅色和深色下都要一眼可辨，不能只多一道底边线。读屏状态（`aria-pressed`、`aria-checked`、`aria-current`）与外观同步。
+表单、抽屉与列表里的方形多选沿用 `.ds-check`（文明目录现有抽屉 `.civ-option input[type=checkbox]` 保持现状），独立布尔开关保留拨动开关形态。选中项在浅色和深色下都要按相邻承载底色保证一眼可辨（深色次级卡片 `surface-2` 上实心选中胶囊补 `--color-text-2` 实边），不能只多一道底边线。读屏状态（`aria-pressed`、`aria-checked`、`aria-current`）与外观同步。
 
 ### 按钮
 
@@ -153,7 +153,6 @@
 
 | 差异                             | Issue                                                            |
 | -------------------------------- | ---------------------------------------------------------------- |
-| 筛选选中态不统一                 | [#2565](https://github.com/linhongcun/aoe2-analyzer/issues/2565) |
 | 文明加成目录筛选区、目录页头图标 | [#2566](https://github.com/linhongcun/aoe2-analyzer/issues/2566) |
 | 详情页章节导航                   | [#2567](https://github.com/linhongcun/aoe2-analyzer/issues/2567) |
 | 详情页页名与区块标题字号         | [#2568](https://github.com/linhongcun/aoe2-analyzer/issues/2568) |
@@ -171,7 +170,7 @@
 1. 颜色零硬编码，全部走语义令牌。
 2. 判断轨 A/轨 B、软底与状态色，必要时补 `contrast.py` 矩阵。
 3. 字号 ≥12px，数字/单位使用 `.num` / `.nw`。
-4. 优先复用共享原语；凡文明单选入口必须复用 `CivPicker`（禁止新增文明 `<select>`，采用 `<label htmlFor={id}>` 兄弟结构、右栏 `≥901px` 为 `.cp-panel` 设 `left: auto; right: 0;`、特殊空值用 `none`、无效旧值用 `emptyText` + `invalid`、瞬态跳转用 `value=""` + `restoreFocusOnSelect={false}`）；凡游戏时代单选入口必须复用 `AgePicker`（禁止新增时代 `<select>` 或手写平铺按钮组，按场景选用 `popover` / `inline`，`popover` 须用 `<label htmlFor={id}>` 兄弟结构，空选项与无效旧值严禁借用时代图标）；可点目标保持 44×44 或已有透明热区协议。
+4. 优先复用共享原语；凡文明单选入口必须复用 `CivPicker`（禁止新增文明 `<select>`，采用 `<label htmlFor={id}>` 兄弟结构、右栏 `≥901px` 为 `.cp-panel` 设 `left: auto; right: 0;`、特殊空值用 `none`、无效旧值用 `emptyText` + `invalid`、瞬态跳转用 `value=""` + `restoreFocusOnSelect={false}`）；凡游戏时代单选入口必须复用 `AgePicker`（禁止新增时代 `<select>` 或手写平铺按钮组，按场景选用 `popover` / `inline`，`popover` 须用 `<label htmlFor={id}>` 兄弟结构，空选项与无效旧值严禁借用时代图标；相关选项生成、操作助手与交互回归见 `tests/unit/searchNavRoutesAndRecovery.test.ts`、`tests/e2e/fixtures.ts` 及各对应 journey 用例，不构成 AST 全仓防回流守卫）；可点目标保持 44×44 或已有透明热区协议。
 5. 默认、悬停、激活、禁用、焦点五态齐全，焦点可见且不破坏回焦。
 6. 选中、按钮、输入框、折叠按第 6 节，页面顺序按第 7 节；1280 与 390 宽、浅/深主题均无横向溢出。
 7. 无外部字体/图标 CDN、无 emoji/Unicode 图标、无破图。
