@@ -18,6 +18,34 @@ from py_build_common import ROOT, format_json, parse_check_flag, read_json
 
 GROUPS = {'open', 'closed', 'hybrid', 'water', 'nomad', 'other'}
 
+# 上游 zh-hans.json 受 data_sources.json sha256 强锁不可手改；
+# 仅对已核实的单字错别字在构建期做精确单次替换（空规则、未命中或多次命中一律 fail-closed 报错）。
+DESCRIPTION_CORRECTIONS = {
+    'fortress': (
+        ('带城们的围墙环绕', '带城门的围墙环绕'),
+    ),
+}
+
+
+def apply_description_corrections(identity, description, corrections):
+    if identity not in corrections:
+        return description
+    rules = corrections[identity]
+    if not isinstance(rules, (list, tuple)) or not rules:
+        raise ValueError(f'{identity}: 简介纠错规则不能为空')
+    updated = description
+    for rule in rules:
+        if not isinstance(rule, (list, tuple)) or len(rule) != 2:
+            raise ValueError(f'{identity}: 简介纠错规则无效')
+        wrong, right = rule
+        if not isinstance(wrong, str) or not isinstance(right, str) or not wrong or not right or wrong == right:
+            raise ValueError(f'{identity}: 简介纠错规则无效')
+        hits = updated.count(wrong)
+        if hits != 1:
+            raise ValueError(f'{identity}: 简介纠错锚点「{wrong}」命中 {hits} 次（须精确命中 1 次）')
+        updated = updated.replace(wrong, right, 1)
+    return updated
+
 
 def read_snapshot(pin, root=ROOT):
     path = root / pin['path']
@@ -38,12 +66,15 @@ def read_snapshot(pin, root=ROOT):
     return indexed
 
 
-def build_maps(source, previews, chinese, english, metadata, require_provenance=False):
+def build_maps(source, previews, chinese, english, metadata, require_provenance=False, description_corrections=None):
     assets = source['assets']
     if set(previews) != set(assets):
         raise ValueError('预览清单与固定图标来源不一致，请先生成 map_previews.py')
     if not isinstance(metadata, dict) or set(metadata) - set(assets):
         raise ValueError('人工地图分类存在未知地图 ID')
+    corrections = {} if description_corrections is None else description_corrections
+    if not isinstance(corrections, dict) or set(corrections) - set(assets):
+        raise ValueError('简介纠错表存在未知地图 ID')
     ordered = []
     for identity, asset in assets.items():
         api_id = f'rm_{identity}'
@@ -105,7 +136,7 @@ def build_maps(source, previews, chinese, english, metadata, require_provenance=
             'id': identity,
             'name': display_name,
             'en': en['mapName'],
-            'description': zh['description'],
+            'description': apply_description_corrections(identity, zh['description'], corrections),
             'group': group,
             'featured': featured,
             'scouting': scouting,
@@ -139,7 +170,15 @@ def main():
                 'previewCommit': source['commit'],
                 'copyright': '游戏图像及游戏内地图说明 © Microsoft；AoE2 Companion 整理。',
             },
-            'maps': build_maps(source, previews, chinese, english, metadata, require_provenance=True),
+            'maps': build_maps(
+                source,
+                previews,
+                chinese,
+                english,
+                metadata,
+                require_provenance=True,
+                description_corrections=DESCRIPTION_CORRECTIONS,
+            ),
         }
         target = ROOT / 'data/game/mapCatalog.json'
         generated = format_json(catalog, sort_keys=False, compact=True).encode('utf-8')

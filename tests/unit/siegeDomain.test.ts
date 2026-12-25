@@ -222,3 +222,79 @@ describe('siege attacker/defender techs, 4-age growth, Persian Citadels & Jurche
     expect(run({ targetBuilding: wall, defenderCiv: 'Cumans', armor: [] }).status).toBe('target-unbuildable');
   });
 });
+
+describe('full building.armours decoding & fail-closed guards (issue 2583)', () => {
+  it('verifies all 12 siege units remain intact across 38 buildings and armor presets', () => {
+    const armorPresets: readonly (readonly number[])[] = [[], [50], [51], [50, 51], [379]];
+    let checked = 0;
+    for (const uid of SIEGE_UNIT_IDS) {
+      const u = CORE.unitById[uid]!;
+      for (const b of CORE.buildings) {
+        const avail = new Set(siegeArmorTechs(b, '', catalog).map((t) => t.id));
+        for (const preset of armorPresets) {
+          const armor = preset.filter((id) => avail.has(id));
+          const r = calculateSiege(u, b, 1, '', armor, [], catalog);
+          if (SIEGE_MANGONEL_IDS.includes(uid)) {
+            expect(r.verified).toBe(false);
+          } else if (isEvidenceSiegeUnit(uid)) {
+            const hasEvidenceBldg = Object.hasOwn(SIEGE_EVIDENCE.buildings, String(b.id));
+            expect(r.verified, `${uid}:${b.id}:${armor.join(',')}`).toBe(hasEvidenceBldg);
+          } else {
+            expect(r.verified, `${uid}:${b.id}:${armor.join(',')}`).toBe(true);
+            checked += 1;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('computes non-siege bonus classes against full building armours (no team bonus)', () => {
+    const palisade = CORE.buildingById[72]!;
+    const cases: readonly [number, string, SiegeTargetAge, number, readonly number[], SiegeTargetAge, number, number, number][] = [
+      [755, 'Huns', 3, 117, [], 3, 20, 90, 169.1],
+      [755, 'Huns', 3, 82, [], 3, 10, 480, 910.1],
+      [755, 'Huns', 3, 82, [50, 51], 4, 10, 581, 1102.0],
+      [755, 'Huns', 4, 82, [50, 51], 4, 10, 581, 1102.0],
+      [757, 'Huns', 4, 117, [], 4, 25, 72, 134.9],
+      [757, 'Huns', 4, 82, [], 4, 15, 320, 606.1],
+      [239, 'Persians', 3, 82, [], 3, 29, 166, 330.0],
+      [239, 'Persians', 3, 117, [], 3, 51, 36, 70.0],
+      [239, 'Persians', 3, 109, [], 3, 42, 58, 114.0],
+      [4, 'Saracens', 2, 72, [], 2, 1, 250, 498.0],
+    ];
+    for (const [uid, civ, aage, bid, armor, bage, dmg, hits, sec] of cases) {
+      const target = CORE.buildingById[bid] ?? palisade;
+      const r = calculateSiege(CORE.unitById[uid]!, target, 1, civ, armor, [], catalog, bage, aage);
+      expect(r.verified && [r.damage, r.hits, Number(r.gameSeconds.toFixed(1))], `${uid}:${civ}:${bid}:${bage}`).toEqual([dmg, hits, sec]);
+    }
+  });
+
+  it('enforces fail-closed missing-target-armor guards on malformed building records', () => {
+    expect(calculateSiege(CORE.unitById[1258]!, { ...castle, barm: null } as unknown as Building, 4, '', [], [], catalog)).toMatchObject({
+      verified: false,
+      code: 'missing-target-armor',
+      missingCategory: '所有建筑',
+    });
+    for (const [uid, civ, age, bid] of [
+      [755, 'Huns', 3, 82],
+      [239, 'Persians', 3, 82],
+      [4, 'Saracens', 2, 72],
+    ] as const) {
+      const b = CORE.buildingById[bid]!;
+      expect(calculateSiege(CORE.unitById[uid]!, { ...b, armours: undefined }, 1, civ, [], [], catalog, age, age), `${uid}`).toMatchObject({
+        verified: false,
+        code: 'missing-target-armor',
+      });
+    }
+    const nanCastle: Building = {
+      ...castle,
+      armours: castle.armours!.map((row) => (row.label === '城堡' ? { ...row, amount: Number.NaN } : row)),
+    };
+    expect(calculateSiege(CORE.unitById[755]!, nanCastle, 1, 'Huns', [], [], catalog, 3, 3)).toMatchObject({
+      verified: false,
+      code: 'missing-target-armor',
+      missingCategory: '城堡',
+    });
+  });
+});

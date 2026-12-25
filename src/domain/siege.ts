@@ -1,4 +1,4 @@
-/** issue 308 / 1469 / 1629 / 1873：固定生成数据驱动的理想齐射模型，不估计未收录的护甲类别。 */
+/** issue 308 / 1469 / 1629 / 1873 / 2583：固定生成数据驱动的理想齐射模型，按全建筑护甲类解码并在残缺数据时 fail-closed。 */
 import { SIEGE_EVIDENCE } from '../data/siege';
 import { militaryTechAge } from './availabilityAge';
 import { BUILDING_EFFECTS, buildingBase, simulateBuilding } from './buildingSim';
@@ -413,14 +413,38 @@ export function calculateSiege(
   const defender = resolveDefenderStats(b, defenderCiv, resolvedAge, armor, techCtx);
   if (!defender || !Number.isFinite(defender.hp) || defender.hp <= 0) return unknown('目标建筑缺少生命数据。', 'missing-target-hp');
 
-  const armors: Record<string, number> = { 近战: defender.ma, 穿刺: defender.pa, 所有建筑: defender.barm };
+  const rows = b.armours;
+  const hasFullArmours = Array.isArray(rows);
+  const armors: Record<string, number> = {};
+  if (hasFullArmours) {
+    for (const row of rows) {
+      const label = row.label?.trim();
+      if (label) armors[label] = row.amount;
+    }
+  }
+  armors['近战'] = defender.ma;
+  armors['穿刺'] = defender.pa;
+  armors['所有建筑'] = defender.barm;
+
+  for (const [category] of filteredAttackEntries) {
+    if (Object.hasOwn(armors, category) && !Number.isFinite(armors[category])) {
+      return unknown(`目标建筑缺少「${category}」类别的护甲数据。`, 'missing-target-armor', category);
+    }
+  }
+
   const applied = damageRows(Object.fromEntries(filteredAttackEntries), armors, {
     negativeAttack: false,
-    missingArmor: 'error',
+    missingArmor: hasFullArmours ? 'skip' : 'error',
     bonusDamageResistance: defender.bdr,
   });
   const bad = applied.problems[0];
-  if (bad !== undefined) return unknown(bad === '石质防御' ? SIEGE_STONE_DEFENSE_REASON : `建筑缺少「${bad}」护甲的可核实数据。`);
+  if (bad !== undefined) {
+    return unknown(
+      bad === '石质防御' ? SIEGE_STONE_DEFENSE_REASON : `建筑缺少「${bad}」护甲的可核实数据。`,
+      'missing-target-armor',
+      bad,
+    );
+  }
   const damage = totalDamage(applied.rows);
   const interval = attacker.rof / attacker.rofx;
   if (!u.atks.length || !Number.isFinite(defender.hp) || defender.hp <= 0 || !Number.isFinite(interval) || interval <= 0) {

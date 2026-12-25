@@ -19,9 +19,11 @@ export const SIEGE_UNIT_IDS: readonly number[] = [1258, 422, 548, 1744, 1746, 33
 export const SIEGE_MANGONEL_IDS: readonly number[] = [280, 550, 588];
 export const SIEGE_EVIDENCE_UNIT_ID = 36;
 export const SIEGE_EVIDENCE_UNIT_IDS: readonly number[] = [36, 1709];
+/** 与建筑无关的攻方附加攻击类别；issue 2583 起常规分支解码完整 building.armours，此处继续排除非建筑类。 */
 export const SIEGE_IRRELEVANT_ATTACK_CLASSES: ReadonlySet<string> = new Set(['攻城武器', '重型攻城武器', '船只', '僧侣', MOUNTED_REDUCTION_CLASS, '掷矛手']);
 export const SIEGE_COMPARE_IDS: readonly number[] = [109, 82, 79, 117, 487];
 export const SIEGE_MANGONEL_REASON = '主弹与副弹的伤害结算尚未对齐，不推算击数与用时。';
+/** issue 2583：保留供结果卡片展示与 armours 缺失时的 fail-closed 回退文案。 */
 export const SIEGE_STONE_DEFENSE_REASON = '建筑的「石质防御」护甲数据尚未对齐，不推算击数与用时。';
 
 export type SiegeTargetAge = 1 | 2 | 3 | 4;

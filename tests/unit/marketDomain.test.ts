@@ -76,6 +76,9 @@ describe('市场模型：费率、顺序成交、分享编码与双案视图状�
     expect([MARKET_DATA.meta.datSha256, MARKET_DATA.meta.datCommit, MARKET_DATA.meta.patch, MARKET_DATA.meta.feeResource, MARKET_DATA.meta.engineVerifiedInPinnedBuild]).toEqual([
       pins.sources.dat.sha256, pins.sources.dat.commit, `${pins.patch.name} (${pins.patch.date})`, 78, false,
     ]);
+    expect(MARKET_DATA.engine.status).toContain('DE 188329');
+    expect(MARKET_DATA.engine.status).not.toContain('185872');
+    expect(MARKET_DATA.engine.status).toContain('未在 DE 188329 引擎逐笔实测');
     const f = funded();
     expect([marketFee(f), marketFee({ ...f, guilds: true }), marketFee({ ...f, civ: 'Saracens' }), marketFee({ ...f, civ: 'Hindustanis', unique: true }), marketHasGuilds('Saracens'), marketHasGuilds('Hindustanis')]).toEqual([
       0.3, 0.15, 0.05, 0.1, false, false,

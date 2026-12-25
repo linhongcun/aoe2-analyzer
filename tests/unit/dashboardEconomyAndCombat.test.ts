@@ -78,7 +78,7 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
 
     expect(PAYOFF_TARGETS).toEqual([202, 203, 221, 55, 182, 278, 279]);
     expect(UNSUPPORTED_PAYOFF_TARGETS.map((x) => x.id)).toEqual([14, 13, 213, 249]);
-    const expectedFinite = [42, 42, 28, 42, 34, 42, 24];
+    const expectedFinite = [46, 46, 30, 44, 35, 46, 28];
     PAYOFF_TARGETS.forEach((t, i) => {
       const res = computeEcoPayoffTarget(ctx, t);
       expect(res.freeRows.length + res.finiteRows.length + res.incompleteRows.length + res.unavailableRows.length).toBe(56);
@@ -87,9 +87,9 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
     expect(computeEcoPayoffTarget(ctx, 55).slowestRanked[0]!.item).toMatchObject({ civ: 'Turks', clock: '7:20' });
     expect(computeEcoPayoffTarget(ctx, 202).fastestRanked[0]!.item).toMatchObject({ civ: 'Vietnamese', clock: '2:19' });
     const doubleAxe = computeEcoPayoffTarget(ctx, 202);
-    expect([doubleAxe.freeRows.length, doubleAxe.finiteRows.length, doubleAxe.incompleteRows.length, doubleAxe.unavailableRows.length]).toEqual([1, 42, 13, 0]);
+    expect([doubleAxe.freeRows.length, doubleAxe.finiteRows.length, doubleAxe.incompleteRows.length, doubleAxe.unavailableRows.length]).toEqual([1, 46, 9, 0]);
     expect(doubleAxe.fastestRanked[0]!.item.balance).toBeCloseTo(139.95, 2);
-    expect(doubleAxe.slowestCollapsed.baselineGroup).toMatchObject({ count: 33 });
+    expect(doubleAxe.slowestCollapsed.baselineGroup).toMatchObject({ count: 36 });
     expect(doubleAxe.slowestCollapsed.baselineGroup?.representative.item.balance).toBeCloseTo(264.39, 2);
     const gtr = calculateEcoPayoff(ctx, decodeEcoPayoff(grandTrunkRoadHref(core.techById[506]!).split('?')[1]!).config);
     expect(gtr.state === 'ready' && fmtClock(gtr.balance!)).toBe('25:30');

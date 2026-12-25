@@ -300,8 +300,14 @@ describe('damageCore, explicit zero attacks, mainAttackType, zero-acc/no-attack 
     expect(changed).toHaveLength(28);
     expect(changed).toEqual(expect.arrayContaining([[7, 875, 3, 7], [279, 1258, 1, 4], [1010, 875, 5, 9]]));
     expect(floorRep.sort((a, b) => a[0] - b[0])).toEqual([[73, 548], [279, 548], [542, 548], [559, 548]]);
-    expect(calculateSiege(byId[SIEGE_DEFAULT_UNIT_ID]!, CORE.buildingById[SIEGE_DEFAULT_BUILDING_ID]!, 4, '', []).verified).toBe(true);
-    expect(calculateSiege(byId[473]!, CORE.buildingById[SIEGE_DEFAULT_BUILDING_ID]!, 4, '', []).verified).toBe(false);
+    const castle = CORE.buildingById[SIEGE_DEFAULT_BUILDING_ID]!;
+    expect(calculateSiege(byId[SIEGE_DEFAULT_UNIT_ID]!, castle, 4, '', []).verified).toBe(true);
+    expect(calculateSiege(byId[473]!, castle, 4, '', [])).toMatchObject({ verified: true, damage: 8, hits: 150, gameSeconds: 298 });
+    expect(calculateSiege(byId[473]!, { ...castle, armours: undefined }, 4, '', [])).toMatchObject({
+      verified: false,
+      code: 'missing-target-armor',
+      missingCategory: '冲击步兵',
+    });
   });
 
   it('locks 28 ranged-melee units, 7 zero-acc ranged units, 7 no-attack units (5v5 Fire Galley, Monk 1v1) & catalog armor', () => {

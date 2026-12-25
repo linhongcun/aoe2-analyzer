@@ -38,6 +38,9 @@ const KNOWN_IDS = catalog.maps.map((m) => m.id);
 describe('地图目录筛选、编解码、详页靶向与同图换人数切换', () => {
   it('83 图覆盖分级、forest 搜索排序、详情链接与目录 URL 严格校验', () => {
     expect(computeCoverageCounts(catalog.maps, DEFAULT_MAP_CATALOG_STATE)).toEqual({ all: 83, model: 4, basic: 79, featured: 30 });
+    const fortress = catalog.maps.find((m) => m.id === 'fortress')!;
+    expect(fortress.description).toContain('带城门的围墙环绕');
+    expect(catalog.maps.some((m) => m.description.includes('城们'))).toBe(false);
     expect(computeCoverageCounts(catalog.maps, { ...DEFAULT_MAP_CATALOG_STATE, coverage: 'basic', featured: true })).toEqual({ all: 30, model: 4, basic: 26, featured: 26 });
     const bf = filterAndSortMaps(catalog.maps, { ...DEFAULT_MAP_CATALOG_STATE, coverage: 'basic', featured: true });
     expect([bf.length, bf.some((e) => e.item.id === 'mediterranean'), bf.some((e) => e.item.id === 'highland')]).toEqual([26, true, false]);
