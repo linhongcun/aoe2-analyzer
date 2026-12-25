@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ROOT } from '../../scripts/check-layers.mjs';
 import { CORE } from '../../src/data/core';
 import { RETREAT_CAP } from '../../src/domain/contactKite';
+import { createElevationContext, type Sim2dElevation } from '../../src/domain/sim2d/battleEnv';
 import {
   runSim2d, SIM2D_DEFAULT_SEED, SIM2D_MAX_PER_SIDE, SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_STATE,
   type Sim2dReplay, type Sim2dSummary,
@@ -368,5 +369,82 @@ describe('1v1 掉血采样镜像固定夹具', () => {
     expect(hitsB).toEqual([0.5, 2.8, 5].map((t) => expect.closeTo(t, 6)));
     expect(countSim2dOneHitDrops(res.replay!, 'a')).toBe(hitsA.length);
     expect(countSim2dOneHitDrops(res.replay!, 'b')).toBe(hitsB.length);
+  });
+});
+
+describe('issue 2611: high-ground passive attribution matrix & physics parity', () => {
+  const matchups: ReadonlyArray<readonly [string, string]> = [
+    ['Georgians', 'Hindustanis'],
+    ['Hindustanis', 'Georgians'],
+    ['Tatars', 'Britons'],
+    ['Georgians', 'Tatars'],
+    ['Tatars', 'Georgians'],
+    ['Georgians', 'Georgians'],
+    ['Tatars', 'Tatars'],
+  ];
+  const elevations: readonly Sim2dElevation[] = ['flat', 'a', 'b'];
+
+  it('matches createElevationContext multipliers and attributes high-ground passives to the high side across all 21 cases', () => {
+    for (const [civA, civB] of matchups) {
+      for (const el of elevations) {
+        const view = buildDuelBattleEnvView({
+          env: { elevation: el, terrain: 'open', staggered: 'none' },
+          isOneVOne: false,
+          sideA: { civ: civA, age: 4 },
+          sideB: { civ: civB, age: 4 },
+        });
+        const ctx = createElevationContext({ elevation: el, elevationModifiers: view.elevationModifiers });
+        const label = `${civA} vs ${civB} (el=${el})`;
+        expect(view.kAB, `${label} kAB`).toBe(ctx.kAB);
+        expect(view.kBA, `${label} kBA`).toBe(ctx.kBA);
+
+        if (el === 'flat') {
+          expect(view.highMult, label).toBe(1);
+          expect(view.lowMult, label).toBe(1);
+          expect(view.lowDefMod, label).toBe(0);
+          expect(view.hasHighDefPassive, label).toBe(false);
+          expect(view.hasHighAtkPassive, label).toBe(false);
+          expect(view.statusPillLabel, label).toBeNull();
+          continue;
+        }
+
+        const highCiv = el === 'a' ? civA : civB;
+        if (highCiv === 'Georgians') {
+          expect(view.lowMult, label).toBe(0.6);
+          expect(view.lowDefMod, label).toBe(-0.15);
+          expect(view.hasHighDefPassive, label).toBe(true);
+          expect(view.hasHighAtkPassive, label).toBe(false);
+          expect(view.statusPillLabel, label).toBe('格鲁吉亚高地 -40% 承伤');
+          expect(view.barSummaryLine, label).toContain('×0.60（格鲁吉亚 -40%）');
+          expect(view.envAndMultPhrase, label).toContain('格鲁吉亚承伤 ×0.60');
+          expect(view.shareEnvPhrase, label).toContain('承伤×0.60');
+          expect(view.canvasTopHighDesktop, label).toContain('格鲁吉亚承伤 ×0.60');
+          expect(view.canvasTopLowDesktop, label).toContain('×0.60');
+        } else if (highCiv === 'Tatars') {
+          expect(view.highMult, label).toBe(1.5);
+          expect(view.lowMult, label).toBe(0.75);
+          expect(view.lowDefMod, label).toBe(0);
+          expect(view.hasHighAtkPassive, label).toBe(true);
+          expect(view.hasHighDefPassive, label).toBe(false);
+          expect(view.statusPillLabel, label).toBe('鞑靼高地 +50%');
+          expect(view.barSummaryLine, label).toContain('鞑靼 +50%');
+          expect(view.barSummaryLine, label).not.toContain('-40%');
+          expect(view.envAndMultPhrase, label).not.toContain('承伤');
+          expect(view.shareEnvPhrase, label).not.toContain('承伤×0.60');
+        } else {
+          expect(view.highMult, label).toBe(1.25);
+          expect(view.lowMult, label).toBe(0.75);
+          expect(view.lowDefMod, label).toBe(0);
+          expect(view.hasHighDefPassive, label).toBe(false);
+          expect(view.hasHighAtkPassive, label).toBe(false);
+          expect(view.statusPillLabel, label).toBe('已生效 · 链接保留');
+          expect(view.barSummaryLine, label).toContain('×0.75');
+          expect(view.barSummaryLine, label).not.toContain('格鲁吉亚');
+          expect(view.barSummaryLine, label).not.toContain('印度斯坦 -40%');
+          expect(view.barSummaryLine, label).not.toContain('鞑靼');
+          expect(view.shareEnvPhrase, label).not.toContain('承伤×0.60');
+        }
+      }
+    }
   });
 });
