@@ -64,6 +64,10 @@
   --color-good-soft: #dcfce7;
   --color-warn-soft: #fef3c7;
   --color-link-soft: #e0f2fe;
+  /* —— 客观物理分布色阶（与分隔色 surface 搭配，非好坏语义） —— */
+  --color-distribution-1: #102749;
+  --color-distribution-2: #34578b;
+  --color-distribution-3: #647d9b;
   --color-shadow: #0f172a1a;
   --color-scrim: #0f172a73;
   /* —— 选中与路线 —— */
@@ -238,6 +242,9 @@
   --color-good-soft: #10332d;
   --color-warn-soft: #36270e;
   --color-link-soft: #102a43;
+  --color-distribution-1: #daedff;
+  --color-distribution-2: #91bcf6;
+  --color-distribution-3: #698eb8;
   --color-shadow: #00000066;
   --color-scrim: #040812bf;
   --color-selected: #0f766e;

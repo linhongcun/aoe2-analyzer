@@ -11,8 +11,9 @@ import {
   openRoute,
   pickAge,
   test,
+  withIsolatedPage,
 } from './helpers/journey';
-import { pickProdCiv, pickProdUnit, PROD_AXE_TAGS, RELIC_CHUNK_RE } from './helpers/production';
+import { armyCostHash, pickProdCiv, pickProdUnit, PROD_AXE_TAGS, RELIC_CHUNK_RE } from './helpers/production';
 
 test('core production CRUD, share roundtrip, validation, empty state & bad-link reset', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -168,4 +169,236 @@ test('G9 native checkbox sizes and disabled cursor feedback in production modes'
   await expect(chemLabel.locator('input')).toBeEnabled();
   await chemLabel.locator('input').check();
   await expect(chemLabel.locator('input')).toBeChecked();
+});
+
+async function resolveThemeColors(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const pick = (token: string, prop: 'color' | 'backgroundColor') => {
+      const el = document.createElement('span');
+      el.style[prop] = `var(${token})`;
+      el.style.position = 'fixed';
+      el.style.visibility = 'hidden';
+      document.body.appendChild(el);
+      const val = getComputedStyle(el)[prop];
+      el.remove();
+      return val;
+    };
+    return {
+      bad: pick('--color-bad', 'color'),
+      badSoft: pick('--color-bad-soft', 'backgroundColor'),
+      good: pick('--color-good', 'color'),
+      warn: pick('--color-warn', 'color'),
+      warnSoft: pick('--color-warn-soft', 'backgroundColor'),
+      text: pick('--color-text', 'color'),
+    };
+  });
+}
+
+test('semantic colors: neutral spend & step diff, pause/error recovery, atheism warn vs errors, relic retry', async ({ page, browser }) => {
+  await openRoute(page, '/production', '[data-testid="production-total"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.getByRole('button', { name: '需求 1 建筑数加 1', exact: true }).click();
+  await expect(page.getByTestId('production-total')).toHaveText('合计 9 人');
+  await expect(page.getByTestId('production-step-diff')).toContainText('(+120)');
+  await expect(page.getByTestId('production-step-diff')).toContainText('(+4)');
+
+  // 正常态除删除按钮外，不出现 bad 红字或 bad-soft 红底；对照上一步差额为中性色
+  for (const theme of ['light', 'dark'] as const) {
+    for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+      await page.setViewportSize(vp);
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const colors = await resolveThemeColors(page);
+      const scan = await page.evaluate((c) => {
+        const badHits: string[] = [];
+        const root = document.querySelector('[data-testid="production-page"]')!;
+        for (const el of root.querySelectorAll<HTMLElement>('*')) {
+          if (el.closest('.production-delete')) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          const cs = getComputedStyle(el);
+          if (cs.color === c.bad) badHits.push(`color:${el.className}:${el.textContent?.slice(0, 20)}`);
+          if (cs.backgroundColor === c.badSoft) badHits.push(`bg:${el.className}:${el.textContent?.slice(0, 20)}`);
+        }
+        const diffDeltas = [...root.querySelectorAll<HTMLElement>('.production-step-delta')].map((el) => ({
+          text: el.textContent?.trim(),
+          color: getComputedStyle(el).color,
+          weight: getComputedStyle(el).fontWeight,
+        }));
+        const diffTitleColor = getComputedStyle(root.querySelector('.production-step-diff-head h3')!).color;
+        const spendCell = root.querySelectorAll<HTMLElement>('.production-metric-cell')[3]!;
+        const singleCell = root.querySelectorAll<HTMLElement>('.production-metric-cell')[0]!;
+        const row = root.querySelector('.production-step-diff-row:not(.is-head)');
+        let overlap = false;
+        if (row) {
+          const cells = [...row.children].map((el) => el.getBoundingClientRect());
+          for (let i = 0; i < cells.length - 1; i++) {
+            if (cells[i]!.right > cells[i + 1]!.left + 0.5) overlap = true;
+          }
+        }
+        return {
+          badHits,
+          diffDeltas,
+          diffTitleColor,
+          spendBg: getComputedStyle(spendCell).backgroundColor,
+          singleBg: getComputedStyle(singleCell).backgroundColor,
+          overlap,
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        };
+      }, colors);
+      expect(scan.badHits, `${theme}@${vp.width} no bad outside delete`).toEqual([]);
+      expect(scan.spendBg, `${theme}@${vp.width} spend matches single bg`).toBe(scan.singleBg);
+      expect(scan.diffTitleColor, `${theme}@${vp.width} diff title neutral`).toBe(colors.text);
+      for (const d of scan.diffDeltas) {
+        expect([d.color === colors.bad, d.color === colors.good], `${theme}@${vp.width} ${d.text} neutral`).toEqual([false, false]);
+      }
+      expect(scan.overlap, `${theme}@${vp.width} diff columns disjoint`).toBe(false);
+      expect(scan.overflow, `${theme}@${vp.width} no overflow`).toBe(false);
+    }
+  }
+
+  // 100 -> 99 长数字（12,000 -> 11,880）在 360 宽不溢出
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.locator('#production-count-0').fill('100');
+  await page.locator('#production-count-0').press('Enter');
+  await page.getByRole('button', { name: '需求 1 建筑数减 1', exact: true }).click();
+  await expect(page.getByTestId('production-step-diff')).toContainText('12,000');
+  await expect(page.getByTestId('production-step-diff')).toContainText('11,880');
+  const longCheck = await page.evaluate(() => {
+    const tbl = document.querySelector<HTMLElement>('.production-step-diff-table')!;
+    return { tblOverflow: tbl.scrollWidth > tbl.clientWidth + 1, pageOverflow: document.documentElement.scrollWidth > window.innerWidth + 1 };
+  });
+  expect(longCheck).toEqual({ tblOverflow: false, pageOverflow: false });
+
+  // 0 虚线暂停、101 单一 alert + aria-describedby、恢复 1 清除关联
+  await page.locator('#production-count-0').fill('0');
+  await page.locator('#production-count-0').press('Enter');
+  expect(await page.getByTestId('production-row').first().evaluate((el) => getComputedStyle(el).borderStyle)).toBe('dashed');
+  await page.locator('#production-count-0').fill('101');
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.locator('#production-count-0')).toHaveAttribute('aria-describedby', 'production-count-error-0');
+  await page.locator('#production-count-0').fill('1');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await page.locator('#production-count-0').getAttribute('aria-describedby')).toBeNull();
+
+  // 零变化样本：30 艘捕鱼船覆盖 1->2 座食物需求，差额 (0) 为 400 字重
+  await openRoute(page, '/production?civ=Franks&age=3&rows=83:109:1&sup=1&ships=30', '[data-testid="production-total"]', { viewport: { width: 1280, height: 900 } });
+  await page.getByRole('button', { name: '需求 1 建筑数加 1', exact: true }).click();
+  const zeroDeltas = await page.locator('.production-step-delta.is-zero').evaluateAll((els) => els.map((e) => getComputedStyle(e).fontWeight));
+  expect(zeroDeltas.length).toBeGreaterThan(0);
+  expect(zeroDeltas.every((w) => w === '400')).toBe(true);
+
+  // 多元供给：无神论切换（中性 -> 黄底黄字）、21 件错误红、1 件恢复黄、捕鱼船 101 错误红、文明专属非法数错误红
+  await openRoute(page, '/production?civ=Franks&age=3&rows=83:109:1&sup=1&relics=1', '[data-testid="supply-head-badge"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const relicBadge = page.locator('section[aria-labelledby="supply-relic-title"] .supply-badge');
+  await expect(relicBadge).toContainText('每件 +30 金/分');
+  const cLight = await resolveThemeColors(page);
+  expect(await relicBadge.evaluate((el) => getComputedStyle(el).color)).not.toBe(cLight.bad);
+  expect(await relicBadge.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(cLight.warnSoft);
+
+  await page.getByRole('combobox', { name: '敌方匈奴无神论', exact: true }).selectOption('one');
+  await expect(relicBadge).toContainText('每件 +15 金/分');
+  expect(await relicBadge.evaluate((el) => getComputedStyle(el).color)).toBe(cLight.warn);
+  expect(await relicBadge.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(cLight.warnSoft);
+
+  await page.getByRole('textbox', { name: '圣物数量', exact: true }).fill('21');
+  await expect(page.getByTestId('supply-head-badge')).toContainText('存在 1 项输入错误');
+  expect(await page.getByTestId('supply-head-badge').evaluate((el) => getComputedStyle(el).color)).toBe(cLight.bad);
+  expect(await relicBadge.evaluate((el) => getComputedStyle(el).color)).toBe(cLight.bad);
+  await page.getByRole('textbox', { name: '圣物数量', exact: true }).fill('1');
+  expect(await relicBadge.evaluate((el) => getComputedStyle(el).color)).toBe(cLight.warn);
+
+  await page.getByRole('textbox', { name: '捕鱼船数量', exact: true }).fill('101');
+  expect(await page.getByTestId('supply-fish-badge').evaluate((el) => getComputedStyle(el).color)).toBe(cLight.bad);
+
+  // 文明专属非法数（葡萄牙大商站 11）
+  await openRoute(page, '/production?civ=Portuguese&age=4&rows=83:109:1&sup=1&feit=11', '[data-testid="supply-civ-badge"]');
+  expect(await page.getByTestId('supply-civ-badge').evaluate((el) => getComputedStyle(el).color)).toBe(cLight.bad);
+
+  // 圣物模块首载失败 -> 状态条与待计算卡保留、桌面窄摘要按钮下置且 >=44x44、重试恢复并回焦；0 件不阻断
+  await withIsolatedPage(browser, async (errPage) => {
+    let relicAttempts = 0;
+    await errPage.route(RELIC_CHUNK_RE, async (route) => {
+      relicAttempts += 1;
+      if (relicAttempts === 1) await route.fulfill({ status: 200, contentType: 'text/javascript', body: 'throw new Error("simulated relic load fail")' });
+      else await route.continue();
+    });
+    await openRoute(errPage, '/production?civ=Franks&age=3&rows=83:109:1&sup=1&relics=1', '[data-testid="supply-relic-pending"]', { viewport: { width: 1280, height: 900 } });
+    const pendingCard = errPage.getByTestId('supply-relic-pending');
+    const summaryRetry = pendingCard.getByRole('button', { name: '重新加载圣物数据' });
+    const cardLayout = await pendingCard.evaluate((el) => {
+      const btn = el.querySelector<HTMLElement>('.supply-relic-retry')!;
+      const br = btn.getBoundingClientRect();
+      return { flexDir: getComputedStyle(el).flexDirection, w: br.width, h: br.height, overflow: btn.scrollWidth > btn.clientWidth + 1 };
+    });
+    expect(cardLayout.flexDir).toBe('column');
+    expect(cardLayout.h).toBeGreaterThanOrEqual(44);
+    expect(cardLayout.w).toBeGreaterThanOrEqual(44);
+    expect(cardLayout.overflow).toBe(false);
+    await summaryRetry.click();
+    await expect(errPage.getByTestId('production-total')).toBeVisible({ timeout: 15_000 });
+    expect(relicAttempts).toBeGreaterThanOrEqual(2);
+  }, { width: 1280, height: 900 });
+
+  // 0 件失败不阻断计算（独立上下文避免已加载模块缓存）
+  await withIsolatedPage(browser, async (zeroPage) => {
+    await zeroPage.route(RELIC_CHUNK_RE, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'text/javascript', body: 'throw new Error("simulated relic zero fail")' });
+    });
+    await openRoute(zeroPage, '/production?civ=Franks&age=3&rows=83:109:1&sup=1&relics=0', '[data-testid="production-total"]', { viewport: { width: 1280, height: 900 } });
+    await expect(zeroPage.getByTestId('supply-relic-zero-error')).toContainText('当前方案不使用圣物，计算不受影响。');
+    await expect(zeroPage.getByTestId('production-total')).toHaveText('合计 5 人');
+  }, { width: 1280, height: 900 });
+});
+
+test('semantic colors: army-supply neutral spend/diff and train-total estimate warn badge', async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) {
+    await openRoute(page, '/production?mode=train-total&civ=Mapuche&age=4&units=2568:10&techs=1380', '.train-total-mark.is-estimate', {
+      viewport: { width: 1280, height: 900 },
+      theme,
+    });
+    const colors = await resolveThemeColors(page);
+    const estStyle = await page.locator('.train-total-mark.is-estimate').first().evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { color: cs.color, bg: cs.backgroundColor };
+    });
+    expect(estStyle.color, `${theme} estimate text warn`).toBe(colors.warn);
+    expect(estStyle.bg, `${theme} estimate bg warn-soft`).toBe(colors.warnSoft);
+  }
+
+  const franksPaladin = armyCostHash({ civ: 'Franks', rows: [{ unit: 569, qty: '10' }] });
+  await openRoute(page, franksPaladin, '[data-testid="army-cost-page"]', { viewport: { width: 1280, height: 900 }, theme: 'dark' });
+  await page.getByRole('link', { name: '用这些兵种规划持续生产' }).click();
+  await expect(page.getByTestId('army-supply-page')).toBeVisible();
+  await page.getByRole('checkbox', { name: '第 1 行 确认形态' }).check();
+  await page.getByRole('combobox', { name: '第 1 行 专用生产建筑' }).selectOption({ label: '马厩' });
+  await page.getByRole('radio', { name: '仅按当前已完成研究' }).check();
+  const countInput = page.locator('#army-supply-count-0');
+  await countInput.fill('1');
+  await countInput.press('Enter');
+  await expect(page.getByTestId('production-total')).toHaveText('合计 14 人');
+  await countInput.fill('2');
+  await expect(page.getByTestId('production-total')).toHaveText('合计 26 人');
+  await countInput.press('Enter');
+  await expect(page.getByTestId('production-step-diff')).toContainText('(+120)');
+  await expect(page.getByTestId('production-step-diff')).toContainText('(+150)');
+  const colors = await resolveThemeColors(page);
+  const checkNeutral = async (label: string) => {
+    const hits = await page.evaluate((c) => {
+      const root = document.querySelector('[data-testid="army-supply-page"]')!;
+      const issues: string[] = [];
+      for (const el of root.querySelectorAll<HTMLElement>('.production-metric-cell, .production-metric-cell *, .production-step-delta')) {
+        const cs = getComputedStyle(el);
+        if (cs.color === c.bad || cs.backgroundColor === c.badSoft) issues.push(`bad:${el.className}:${el.textContent?.slice(0, 16)}`);
+        if (el.classList.contains('production-step-delta') && cs.color === c.good) issues.push(`good:${el.textContent?.slice(0, 16)}`);
+      }
+      return issues;
+    }, colors);
+    expect(hits, label).toEqual([]);
+  };
+  await checkNeutral('dark@1280 army-supply +1');
+  await countInput.fill('1');
+  await expect(page.getByTestId('production-total')).toHaveText('合计 14 人');
+  await countInput.press('Enter');
+  await expect(page.getByTestId('production-step-diff')).toContainText('(−120)');
+  await expect(page.getByTestId('production-step-diff')).toContainText('(−150)');
+  await checkNeutral('dark@1280 army-supply -1');
 });

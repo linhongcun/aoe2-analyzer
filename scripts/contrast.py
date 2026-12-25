@@ -203,6 +203,8 @@ def checks_for_theme(scope: dict[str, str]) -> list[tuple[str, str, tuple[int, i
     add(rows, scope, 'focus', ['bg', 'surface', 'surface-2', 'control'], UI, '焦点轮廓')
     add(rows, scope, 'control-border', ['surface', 'surface-2'], UI, '可用控件边框')
     add(rows, scope, 'accent', ['route-current'], UI, '当前芯片内描边')
+    for fg in ('distribution-1', 'distribution-2', 'distribution-3'):
+        add(rows, scope, fg, ['control', 'surface', 'surface-2'], UI, '分布图形阶梯')
     for fg in ('tree-unit-uq', 'tree-unit-rg', 'tree-tech-rg'):
         add(rows, scope, fg, ['bg', 'surface', 'surface-2', 'control'], UI, '科技树身份边框')
     add(rows, scope, 'tree-unit-uq', ['tree-unit-uq-bg'], TEXT, '独特单位软底')
@@ -268,8 +270,8 @@ def checks_for_theme(scope: dict[str, str]) -> list[tuple[str, str, tuple[int, i
     add(rows, scope, 'bento-gold-text', ['bento-gold', 'bento-gold-hover'], TEXT, 'Bento 暖金卡主标题')
     add(rows, scope, 'bento-gold-sub', ['bento-gold', 'bento-gold-hover'], TEXT, 'Bento 暖金卡说明')
 
-    if len(rows) != 153:
-        raise AssertionError(f'contrast matrix drifted: expected 153 checks per theme, got {len(rows)}')
+    if len(rows) != 162:
+        raise AssertionError(f'contrast matrix drifted: expected 162 checks per theme, got {len(rows)}')
     return rows
 
 

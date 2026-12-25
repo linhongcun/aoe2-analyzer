@@ -76,7 +76,7 @@ export function ProductionSupplySections({
       <section className="supply-section ds-grid" aria-labelledby="supply-relic-title">
         <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-relic-title"><Icon name="church" />圣物供给</h3>
-          <span className={`supply-badge num nw${relicInvalid || supply.atheism || relic.error ? ' is-warn' : ''}`}>
+          <span className={`supply-badge num nw${relicInvalid || relic.error ? ' is-error' : relic.data && supply.atheism ? ' is-warn' : ''}`}>
             {relicBadgeText(config, supply, relic.data, relic.error, relicSurfaceState, relicInvalid)}
           </span>
         </div>
@@ -107,7 +107,7 @@ export function ProductionSupplySections({
       <section className="supply-section ds-grid" aria-labelledby="supply-fish-title">
         <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-fish-title">{fishShipUnit ? <UnitIcon u={fishShipUnit} /> : <Icon name="filter" />}捕鱼船供给</h3>
-          <span className={`supply-badge num nw${shipsInvalid ? ' is-warn' : ''}`} data-testid="supply-fish-badge">
+          <span className={`supply-badge num nw${shipsInvalid ? ' is-error' : ''}`} data-testid="supply-fish-badge">
             {fishingBadgeText(shipsInvalid, shipRates.foodPerShipPerMin, shipRates.goldPerShipPerMin)}
           </span>
         </div>

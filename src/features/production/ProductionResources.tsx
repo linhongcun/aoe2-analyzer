@@ -183,7 +183,7 @@ export function ProductionLineMetrics({
           {formatProductionNumber(line.perMinute)} {outputUnit} / 分钟
         </OutputTag>
       </div>
-      <div className={`production-metric-cell${spendEntries.length > 0 ? ' is-spend' : ''}`}>
+      <div className="production-metric-cell">
         <span className="production-metric-label">每分钟开销</span>
         <span className="production-metric-val production-spend-list">
           {spendEntries.length > 0 ? (

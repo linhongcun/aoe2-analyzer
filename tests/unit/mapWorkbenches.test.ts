@@ -30,6 +30,13 @@ import MapPhysicalWorkbench from '../../src/features/maps/components/MapPhysical
 import { MapProvenanceDetails } from '../../src/features/maps/components/MapProvenanceDetails';
 import { MapSandboxCard } from '../../src/features/maps/components/MapSandboxCard';
 import { MapZoneLedger } from '../../src/features/maps/components/MapZoneLedger';
+import {
+  allocateMultiSegmentWidths,
+  allocateSingleSegmentWidth,
+  distributionStepFor,
+  isValidRatioItems,
+  MapRatioBar,
+} from '../../src/features/maps/components/MapWorkbenchPrimitives';
 import Maps from '../../src/features/maps/Maps';
 import { computeForestChokeTopologyLayout } from '../../src/features/maps/mapForestChokeTopologyLayout';
 import { formatMapDurationMmSs } from '../../src/features/maps/mapNomadFormat';
@@ -509,5 +516,80 @@ describe('游牧工作台：0-TC 物理不变量、12 组环海拓扑 0 叠字�
     } finally { setNomadTrialPublicEnabledForTest(null); }
     expect([formatMapEnvLabel('nomad'), isSandboxSupportedMapId('nomad'), getSandboxMapPhysicalModel('nomad')]).toEqual(['标准游牧 1v1 · 中档', false, null]);
     expect(resolveSandboxMapCapability('nomad', '1v1', { nomadPublicEnabled: false })).toMatchObject({ kind: 'nomad_first_vil_trial', canSolveDirectly: false, gatedByReleaseHold: true });
+  });
+});
+
+describe('MapRatioBar 分布阶梯、保底分配与无数据兜底', () => {
+  it('阶位映射、零值过滤、极短段保底重分配与单段量表', () => {
+    expect([distributionStepFor(0, 1), distributionStepFor(0, 2), distributionStepFor(1, 2)]).toEqual([1, 1, 3]);
+    expect([distributionStepFor(0, 3), distributionStepFor(1, 3), distributionStepFor(2, 3)]).toEqual([1, 2, 3]);
+
+    // 阿拉伯 1v1 主金高差：2.4% 短段保底 8px，其余按权重归一且总宽加缝隙精确等于容器宽 W
+    const arabiaW = allocateMultiSegmentWidths([0.024, 0.635, 0.341], 300)!;
+    expect(arabiaW[0]).toBe(8);
+    expect(arabiaW[1]! + arabiaW[2]! + arabiaW[0]! + 4).toBeCloseTo(300, 6);
+    expect(arabiaW.every((w) => w >= 8)).toBe(true);
+
+    // 多个短段迭代扣除
+    const multiShort = allocateMultiSegmentWidths([0.01, 0.015, 0.975], 200)!;
+    expect([multiShort[0], multiShort[1]]).toEqual([8, 8]);
+    expect(multiShort[0]! + multiShort[1]! + multiShort[2]! + 4).toBeCloseTo(200, 6);
+
+    // 单正段无缝占满；极窄 D < 8k 返回 null（只展示图例）
+    expect(allocateMultiSegmentWidths([1], 240)).toEqual([240]);
+    expect(allocateMultiSegmentWidths([0.3, 0.3, 0.4], 27)).toBeNull();
+    expect(allocateMultiSegmentWidths([0.3, 0.3, 0.4], 28)!.reduce((a, b) => a + b, 0) + 4).toBeCloseTo(28, 6);
+
+    // 单段量表：0 留空槽、1 填满、极小正值保底 8px
+    expect([
+      allocateSingleSegmentWidth(0, 200),
+      allocateSingleSegmentWidth(1, 200),
+      allocateSingleSegmentWidth(0.005, 200),
+      allocateSingleSegmentWidth(0.5, 200),
+    ]).toEqual([0, 200, 8, 100]);
+  });
+
+  it('无效样本兜底、首中尾零值保阶位及黑森林自然连通双类图例 SSR', () => {
+    expect(isValidRatioItems([])).toBe(false);
+    expect(isValidRatioItems([{ key: 'a', label: 'A', ratio: 0.5, count: 1 }])).toBe(false);
+    expect(isValidRatioItems([{ key: 'a', label: 'A', ratio: 0.5, count: 1, total: 0 }])).toBe(false);
+    expect(isValidRatioItems([{ key: 'a', label: 'A', ratio: 0.5, count: 3, total: 2 }])).toBe(false);
+    expect(isValidRatioItems([{ key: 'a', label: 'A', ratio: Number.NaN }])).toBe(false);
+    expect(isValidRatioItems([{ key: 'a', label: 'A', ratio: 1.2 }])).toBe(false);
+    expect(isValidRatioItems([{ key: 'a', label: 'A', ratio: 0 }, { key: 'b', label: 'B', ratio: 0 }])).toBe(false);
+    expect(isValidRatioItems([{ key: 'a', label: 'A', ratio: 0 }])).toBe(true);
+
+    const invalidHtml = renderToStaticMarkup(createElement(MapRatioBar, { ariaLabel: '无效', items: [] }));
+    expect(invalidHtml).toContain('暂无可用样本。');
+    expect(invalidHtml).not.toContain('role="img"');
+
+    // 首/中/尾零项都不进条，但图例按原阶位保留 0.0% 与 0/N
+    const midZero = renderToStaticMarkup(createElement(MapRatioBar, {
+      ariaLabel: '中零',
+      items: [
+        { key: 'a', label: '首', ratio: 0.6, count: 6, total: 10 },
+        { key: 'b', label: '中', ratio: 0, count: 0, total: 10 },
+        { key: 'c', label: '尾', ratio: 0.4, count: 4, total: 10 },
+      ],
+    }));
+    expect((midZero.match(/class="map-ratio-seg /g) ?? []).length).toBe(2);
+    expect(midZero).toContain('is-dist-1');
+    expect(midZero).toContain('is-dist-3');
+    expect(midZero).toContain('data-dist-step="2"');
+    expect(midZero).toContain('0/10');
+    expect(midZero).toContain('0.0%');
+
+    // 黑森林 4v4 边家自然连通率：双类图例含 连通 与 隔断 0/128
+    const bf4 = getMapPhysicalModel('black-forest', '4v4')!;
+    const bfHtml = renderToStaticMarkup(createElement(MapForestChokeWorkbenchBody, {
+      model: bf4,
+      state: { size: '4v4', role: 'flank', route: null, seed: 'typical', herd: 'sheep' },
+      actions: { patchState: () => undefined, switchSize: () => undefined, switchRole: () => undefined, selectRoute: () => undefined },
+      calibration: resolveMapCalibrationSummary(bf4),
+      zoneSummary: summarizeZoneResources(bf4, { herd: 'sheep' }),
+    }));
+    expect(bfHtml).toContain('隔断');
+    expect(bfHtml).toContain('0/128');
+    expect(bfHtml).not.toMatch(/map-ratio-seg is-(?:bad|good|neutral|accent)|map-bf-ratio-legend-2|map-nomad-seg-coast/);
   });
 });
