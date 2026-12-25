@@ -15,6 +15,7 @@ import {
   withWatchedTab,
 } from './helpers/journey';
 import { expectQtyStepperGeometry, PROD_AXE_TAGS } from './helpers/production';
+import { expectCompoundShellStates, expectEditableFormFields, expectStepBadges } from './helpers/toolForms';
 
 const BASE_ROUTE = '/production?civ=Burgundians&age=3&walk=3&farm=1&techs=&rows=38:101:2,83:109:1';
 const SUPPLY_ROUTE = `${BASE_ROUTE}&sup=1&relics=4&ships=8`;
@@ -136,6 +137,13 @@ test('multi-supply steppers (relics & fishing ships) geometry, sharing & WCAG AA
   if (relicsId) await expectQtyStepperGeometry(page, `#${relicsId}`, 'supply-relics');
   if (shipsId) await expectQtyStepperGeometry(page, `#${shipsId}`, 'supply-ships');
 
+  await expectStepBadges(page, [], 'production has no step badges');
+  await expectEditableFormFields(page, '.production-page :is(select, input[type="text"]:not(.qty-stepper-input), .cp-trigger, .qty-stepper)', 'production fields');
+  await expectCompoundShellStates(page, '#production-count-0', '.qty-stepper:has(#production-count-0)', '2', 'production count shell');
+  await openRoute(page, '/production?mode=train-total', '.train-total-add', { viewport: { width: 360, height: 800 }, theme: 'dark' });
+  await page.locator('.train-total-add').click();
+  await expectCompoundShellStates(page, '#train-total-qty-0', '.qty-stepper:has(#train-total-qty-0)', '2', 'train-total qty shell dark');
+  await openRoute(page, SUPPLY_ROUTE, '[data-testid="production-total"]', { viewport: { width: 1280, height: 900 } });
   await expectResponsiveClean(page, { scope: 'main .pane', widths: [360, 1280], themes: ['light', 'dark'], label: 'prod-stepper' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: 'main .pane', tags: PROD_AXE_TAGS, label: 'prod-stepper axe' });

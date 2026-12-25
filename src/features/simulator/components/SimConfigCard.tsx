@@ -72,7 +72,7 @@ export function SimConfigCard({
 }: SimConfigCardProps) {
   const stepHead = (
     <div className="simw-step-head">
-      <span className="simw-step-num num" aria-hidden="true">1</span>
+      <span className="ds-step-badge" aria-hidden="true">1</span>
       <h2 id="simw-step1-title" className="simw-step-title">模拟对象</h2>
     </div>
   );

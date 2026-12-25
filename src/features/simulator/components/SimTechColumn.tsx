@@ -64,9 +64,7 @@ export function SimTechColumn({ state, groupsModel, teamBonuses, summaryBar, onT
       <section className="simw-tech-card ds-panel" aria-labelledby="simw-step2-title" data-t="simw-tech-card">
         <div className="simw-step-head simw-step2-head">
           <div className="simw-step-title-wrap">
-            <span className="simw-step-num num" aria-hidden="true">
-              2
-            </span>
+            <span className="ds-step-badge" aria-hidden="true">2</span>
             <h2 id="simw-step2-title" className="simw-step-title">
               勾选科技
             </h2>

@@ -11,9 +11,8 @@
 .sbg-row { gap: 10px; min-width: 0; }
 .sbg-budget-control { display: inline-flex; }
 .sbg-budget-control label { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text-2); white-space: nowrap; }
-.sbg-input-wrap { display: inline-flex; align-items: center; border-radius: var(--radius-sm); }
-.sbg-input-wrap.is-invalid { border-color: var(--color-bad); background: var(--color-bad-soft); }
-.sbg-input-wrap input { width: 86px; min-height: 44px; border: 0; padding: 0 8px; background: transparent; color: var(--color-text); font-size: 15px; font-weight: 600; text-align: right; }
+.sbg-input-wrap { display: inline-flex; align-items: center; }
+.sbg-input-wrap input { width: 86px; min-height: 44px; border: 0; padding: 0 8px; background: transparent; color: var(--color-text); font-size: var(--fs-sm); font-weight: 600; text-align: right; }
 .sbg-input-unit { padding: 0 10px 0 4px; color: var(--color-muted); font-size: var(--fs-xs); }
 .sbg-chips, .sbg-seg, .sbg-filter-chips { gap: 6px; }
 :is(.sbg-chips button, .sbg-seg button, .sbg-chip-toggle)[aria-pressed='true'] { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-accent); font-weight: 600; }

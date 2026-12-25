@@ -108,6 +108,7 @@ export function SandboxArenaDropTab({
                 className={`sbx-arena-num-input num${builderInvalid ? ' is-invalid' : ''}`}
                 aria-label="自定义施工人数"
                 aria-invalid={builderInvalid}
+                aria-describedby={builderInvalid ? 'arena-builders-error' : undefined}
                 value={builderText}
                 data-testid="arena-builders-input"
                 onChange={(e) => {
@@ -130,7 +131,7 @@ export function SandboxArenaDropTab({
       </div>
 
       {builderInvalid && (
-        <p className="sbx-ms-banner is-warn" role="status" data-testid="arena-builders-error">
+        <p id="arena-builders-error" className="sbx-ms-banner is-bad" role="status" data-testid="arena-builders-error">
           <Icon name="triangle-alert" />
           <span>施工人数须为 1 至 200 的整数；下方暂按上次有效值（{builders} 名村民）显示。</span>
         </p>

@@ -77,7 +77,7 @@ export function RelicEditor({
       <fieldset className="relic-settings" disabled={locked}>
         <legend className="sr-only">圣物条件与目标</legend>
         <section className="relic-input-group" aria-labelledby="relic-civ-tech-title">
-          <h3 id="relic-civ-tech-title"><span aria-hidden="true">1</span>本方文明与科技</h3>
+          <h3 id="relic-civ-tech-title"><span className="ds-step-badge" aria-hidden="true">1</span>本方文明与科技</h3>
           <div className="relic-field">
             <label htmlFor="relic-civ">本方文明</label>
             <CivPicker
@@ -114,7 +114,7 @@ export function RelicEditor({
         </section>
 
         <section className="relic-input-group" aria-labelledby="relic-count-time-title">
-          <h3 id="relic-count-time-title"><span aria-hidden="true">2</span>圣物、时长与目标</h3>
+          <h3 id="relic-count-time-title"><span className="ds-step-badge" aria-hidden="true">2</span>圣物、时长与目标</h3>
           <div className="relic-quick" role="group" aria-label="快捷件数">
             {QUICK_COUNTS.map((count) => (
               <button key={count} type="button" aria-pressed={relicQuickSelected(config.count, count)} onClick={() => update({ ...config, count: String(count) })}>
@@ -146,7 +146,7 @@ export function RelicEditor({
         </section>
 
         <section className="relic-input-group" aria-labelledby="relic-atheism-title">
-          <h3 id="relic-atheism-title"><span aria-hidden="true">3</span>对手无神论状态</h3>
+          <h3 id="relic-atheism-title"><span className="ds-step-badge" aria-hidden="true">3</span>对手无神论状态</h3>
           <label htmlFor="relic-atheism">
             <span className="sr-only">对手无神论状态</span>
             <select

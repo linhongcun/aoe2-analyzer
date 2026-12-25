@@ -140,8 +140,9 @@ export function SandboxStartFieldInput({
       </div>
 
       {hasError && (
-        <p id={errId} className="cbo-start-field-err" data-testid={`cbo-start-err-${field}`}>
-          {error}
+        <p id={errId} className="cbo-start-field-err ds-row-sm" data-testid={`cbo-start-err-${field}`}>
+          <Icon name="triangle-alert" />
+          <span>{error}</span>
         </p>
       )}
     </div>

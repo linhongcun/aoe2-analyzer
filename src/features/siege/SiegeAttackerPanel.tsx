@@ -1,4 +1,4 @@
-/** 攻城拆建筑「01 攻城部队」输入面板（单位、独立三格数量控件、攻方文明、独立攻方时代与攻方攻城科技）。 */
+/** 攻城拆建筑「1 攻城部队」输入面板（单位、独立三格数量控件、攻方文明、独立攻方时代与攻方攻城科技）。 */
 import { unitTierOf, type Families } from '../../domain/family';
 import { canStepQuantity, stepQuantity } from '../../domain/qtyStepper';
 import {
@@ -96,7 +96,7 @@ export function SiegeAttackerPanel({
   return (
     <section className="siege-panel ds-panel" aria-labelledby="siege-attacker-title">
       <div className="siege-panel-head">
-        <span className="siege-step-num num" aria-hidden="true">01</span>
+        <span className="ds-step-badge" aria-hidden="true">1</span>
         <h2 id="siege-attacker-title">攻城部队</h2>
       </div>
       <div className="siege-field-grid">

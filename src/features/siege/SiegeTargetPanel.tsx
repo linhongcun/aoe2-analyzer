@@ -1,4 +1,4 @@
-/** 攻城拆建筑「02 目标与防御」输入面板（目标建筑、守方文明、目标建筑时代 4 档独占行、守方防御科技与驻军说明）。 */
+/** 攻城拆建筑「2 目标与防御」输入面板（目标建筑、守方文明、目标建筑时代 4 档独占行、守方防御科技与驻军说明）。 */
 import { type SiegeDefenderTech, type SiegeTargetAge } from '../../domain/siege';
 import type { Building, Tech } from '../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
@@ -58,7 +58,7 @@ export function SiegeTargetPanel({
   return (
     <section className="siege-panel ds-panel" aria-labelledby="siege-target-title">
       <div className="siege-panel-head">
-        <span className="siege-step-num num" aria-hidden="true">02</span>
+        <span className="ds-step-badge" aria-hidden="true">2</span>
         <h2 id="siege-target-title">目标与防御</h2>
       </div>
       <div className="siege-field-grid">

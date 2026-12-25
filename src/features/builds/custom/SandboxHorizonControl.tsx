@@ -211,8 +211,9 @@ export function SandboxHorizonControl({
       )}
 
       {errorMsg && (
-        <p id={errId} className="sbx-horizon-err ds-field-label" data-testid={`${idPrefix}-err`}>
-          {errorMsg}
+        <p id={errId} className="sbx-horizon-err ds-field-label ds-row-sm" data-testid={`${idPrefix}-err`}>
+          <Icon name="triangle-alert" />
+          <span>{errorMsg}</span>
         </p>
       )}
 

@@ -347,7 +347,7 @@ test('placeholder contrast covers extended pickers, inline searches, IME, errors
     await page.getByRole('button', { name: /添加兵种/ }).first().click();
     const armyInput = page.locator('#army-unit-search');
     await expect(armyInput).toBeFocused();
-    all.push(await measureOne(armyInput, { target: 'army-unit-picker', width: 1280, theme, state: 'focused-empty', surface: 'control' }));
+    all.push(await measureOne(armyInput, { target: 'army-unit-picker', width: 1280, theme, state: 'focused-empty', surface: 'surface' }));
     await page.keyboard.press('Escape');
 
     await openRoute(page, '/garrison-healing', '#healing-unit', { viewport: { width: 1280, height: 900 }, theme });

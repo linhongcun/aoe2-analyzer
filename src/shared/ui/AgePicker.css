@@ -31,9 +31,11 @@
 }
 .civpick.agep-pick.is-auto .cp-trigger.agep-trigger { width: auto; min-width: 136px; }
 .cp-trigger.agep-trigger:disabled {
-  background: var(--color-surface-2);
+  background-color: var(--color-surface-2);
+  border-color: var(--color-border);
   color: var(--color-muted);
-  opacity: 0.72;
+  opacity: 1;
+  cursor: not-allowed;
 }
 .cp-trigger.agep-trigger[aria-invalid='true'], .cp-trigger.agep-trigger[aria-invalid='true'] .agep-chevron { color: var(--color-bad); }
 .agep-trigger-text, .agep-opt-label {
