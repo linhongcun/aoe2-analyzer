@@ -408,11 +408,12 @@ export default function Market() {
       }
       footer={{
         related: {
-          label: '相关经济工具',
+          label: '相关工具',
+          layout: 'compact-3',
           links: [
-            { to: '/relic-income', label: '圣物收益' },
-            { to: '/production', label: '持续生产' },
-            { to: '/eco-payoff', label: '经济科技收益' },
+            { to: '/relic-income', label: '圣物收益', suffix: '（默认条件）' },
+            { to: '/production', label: '持续生产', suffix: '（默认条件）' },
+            { to: '/eco-payoff', label: '经济科技收益', suffix: '（默认条件）' },
           ],
         },
         notes: (
@@ -438,11 +439,14 @@ export default function Market() {
               <p>最低买价由最低基价和当前费率自然计算，不另设统一买价下限。报价是整数预算，实际引擎取整仍需同版复核，临界库存请以游戏为准。</p>
               <p>行会和大干道只切换已研究后的费率，不扣研究费。萨拉森与印度斯坦没有行会，不会叠加两种费率。</p>
               <p className="market-note">数据所用游戏 .dat 的固定版本与校验信息见<Link to="/about-data">关于数据</Link>。</p>
-              <ul>
+              <div className="tool-foot-ext-links">
                 {MARKET_DATA.engine.sources.map((source) => (
-                  <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.scope}</a></li>
+                  <a key={source.url} className="tool-foot-ext-link" href={source.url} target="_blank" rel="noreferrer">
+                    <span>{source.scope}</span>
+                    <Icon name="external-link" />
+                  </a>
                 ))}
-              </ul>
+              </div>
             </details>
           </>
         ),

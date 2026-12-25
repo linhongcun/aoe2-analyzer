@@ -13,6 +13,7 @@ import { SECTION_GROUPS } from '../../shared/nav/pageRegistry';
 import { SliceStateGuard } from '../../shared/ui/DashboardSectionShell';
 import { Icon } from '../../shared/ui/Icon';
 import { BreadcrumbsRow } from '../../shared/ui/layout';
+import type { ToolRelatedLink } from '../../shared/ui/ToolPageHeader';
 import { ToolFooter } from '../../shared/ui/ToolShell';
 import '../../shared/ui/toolPageHeader.css';
 import { useShareLink } from '../../shared/ui/useShareLink';
@@ -23,10 +24,19 @@ import { DASHBOARD_VIEWS, type DashboardViewDef, type DashboardViewParamsOptions
 import './dashboard-shell.css';
 import './dashboard-rank.css';
 
-const RELATED_LINKS = [
-  { to: '/duel', label: '进一步验算具体兵种对拼：单位 PK' },
-  { to: '/civs', label: '查阅全 56 国科技树与加成：文明百科' },
-  { to: '/formations', label: '阵容推荐（需另选文明）' },
+const RELATED_LINKS: ToolRelatedLink[] = [
+  { to: '/duel', label: '进一步验算具体兵种对拼：单位 PK', suffix: '（默认条件）', spanFull: true },
+  {
+    to: '/civs',
+    label: '查阅全 56 国科技树与加成：文明百科',
+    content: (
+      <>
+        查阅全 <span className="num nw">56 国</span>科技树与加成：文明百科
+      </>
+    ),
+    spanFull: true,
+  },
+  { to: '/formations', label: '阵容推荐', suffix: '（需另选文明）', spanFull: true },
 ];
 
 const elementVisible = (el: Element) => el.getClientRects().length > 0 && el.getBoundingClientRect().height > 0;
@@ -307,7 +317,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
         </Suspense>
       </div>
 
-      <ToolFooter related={{ links: [...(activeView.relatedLinks ?? RELATED_LINKS)] }} />
+      <ToolFooter related={{ label: '相关工具', links: [...(activeView.relatedLinks ?? RELATED_LINKS)] }} />
     </section>
   );
 }
