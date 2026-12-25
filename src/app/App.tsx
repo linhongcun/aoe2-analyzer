@@ -1,6 +1,7 @@
 import { HashRouter, useLocation, useNavigate } from 'react-router-dom';
 import { ErrorBoundary } from '../shared/ui/ErrorRecovery';
 import { NavigationEntryProvider } from '../shared/utils/navigationEntry';
+import { RouteScrollProvider } from './navigation/RouteScrollProvider';
 import { Layout } from './Layout';
 import { AppRoutes } from './routes';
 
@@ -21,7 +22,9 @@ export default function App() {
     <ErrorBoundary shell="standalone">
       <HashRouter>
         <NavigationEntryProvider>
-          <RoutedShell />
+          <RouteScrollProvider>
+            <RoutedShell />
+          </RouteScrollProvider>
         </NavigationEntryProvider>
       </HashRouter>
     </ErrorBoundary>

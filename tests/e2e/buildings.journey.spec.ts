@@ -16,6 +16,7 @@ import {
   withIsolatedPage,
   type Page,
 } from './helpers/journey';
+import { checkBuildingsRouteScroll } from './helpers/routeScroll';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -582,4 +583,9 @@ test('buildings catalog & peak portrait align AgePicker solid pills across theme
       bg: selectedBg, color: onSelected, shadow: 'none',
     });
   }
+});
+
+test('route scroll: paladin to castle/blacksmith cold+warm reset, chained back/forward, bd-return cleanup & tab anchors', ({ page, browser }) => {
+  test.setTimeout(120_000);
+  return checkBuildingsRouteScroll(page, browser);
 });

@@ -10,6 +10,7 @@ import {
   type EntityCatalogKind,
 } from '../utils/entityCatalogReturn';
 import { markReturnHistoryEntry, readReturnHistoryEntry } from '../utils/returnHistoryEntry';
+import { useClaimRouteScroll } from '../utils/routeScrollOwner';
 import { useSticky } from '../utils/sticky';
 import {
   getEntityDesktopSnapshot,
@@ -93,6 +94,7 @@ export function useEntityCatalogController<TItem>(opts: EntityCatalogControllerO
     () => resolveEntityReturnRequest({ catalog, state: location.state, navigationType, locationKey: location.key, locationSearch: location.search, sourceKey, sourceIdx, snapshots: readEntityReturnSnapshots() }),
     [catalog, location.key, location.search, location.state, navigationType, sourceKey, sourceIdx],
   );
+  useClaimRouteScroll(Boolean(restoreRequest), 'entity-catalog-return');
   const [selectedId, setSelectedId] = useState<string | null>(() => restoreRequest?.entityId ?? null);
   const [previewIntentOpen, setPreviewIntentOpen] = useState<boolean>(() => (restoreRequest ? false : getEntityDesktopSnapshot()));
   const [userClosed, setUserClosed] = useState<boolean>(() => Boolean(restoreRequest));

@@ -3,6 +3,7 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 import type { TreeEntityKind, TreePreviewTriggerKind } from '../../../domain/treePreview';
 import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
 import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
+import { useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import {
   computeTreeAxisCorrection,
   matchesTreeNodeReturn,
@@ -57,6 +58,16 @@ export function useTreeNodeReturn(args: {
   const location = useLocation();
   const navigation = useNavigationType();
   const previous = usePreviousHistoryEntry();
+  const {
+    transitionSeq,
+    currentEntryId,
+    isTransitionCancelled,
+    subscribeTransitionCancel,
+    reserveOwner,
+    claimOwner,
+    releaseReservation,
+    completeOwnerScroll,
+  } = useRouteScrollContext();
   const resolvedEntryKey = location.key !== 'default' ? location.key : (readReturnHistoryEntry().key ?? location.key);
   const current: TreeReturnRouteIdentity = {
     civ: civEn,
@@ -105,9 +116,18 @@ export function useTreeNodeReturn(args: {
     }
     currentRoute.current = route;
 
-    if (!matching || consumedSnapshots.has(matching)) return;
+    if (!matching || consumedSnapshots.has(matching)) {
+      if (navigation === 'POP' && !disabled && !matching) releaseReservation('tree-node-return');
+      return;
+    }
+    if (isTransitionCancelled(transitionSeq)) {
+      consumedSnapshots.add(matching);
+      completeOwnerScroll('tree-node-return', transitionSeq);
+      return;
+    }
     const scroller = scrollerRef.current;
     if (!scroller) return;
+    claimOwner('tree-node-return', transitionSeq);
 
     let cancelled = false;
     let settleObserver: ResizeObserver | undefined;
@@ -118,6 +138,7 @@ export function useTreeNodeReturn(args: {
     let expectedScrollLeft = matching.scrollLeft;
 
     const stopSettle = () => {
+      if (cancelled) return;
       cancelled = true;
       settleObserver?.disconnect();
       settleObserver = undefined;
@@ -128,7 +149,10 @@ export function useTreeNodeReturn(args: {
       if (rafId) cancelAnimationFrame(rafId);
       rafId = 0;
       for (const evt of USER_INTERRUPT_EVENTS) window.removeEventListener(evt, stopSettle);
+      unsubscribeCancel();
+      completeOwnerScroll('tree-node-return', transitionSeq);
     };
+    const unsubscribeCancel = subscribeTransitionCancel(transitionSeq, stopSettle);
 
     const applyPositionAndFocus = (initial: boolean) => {
       if (cancelled) return;
@@ -228,7 +252,24 @@ export function useTreeNodeReturn(args: {
     }
 
     return () => stopSettle();
-  }, [civEn, location.hash, location.key, location.pathname, location.search, matching, onSuppressPreviewFocus, scrollerRef]);
+  }, [
+    civEn,
+    claimOwner,
+    completeOwnerScroll,
+    disabled,
+    isTransitionCancelled,
+    location.hash,
+    location.key,
+    location.pathname,
+    location.search,
+    matching,
+    navigation,
+    onSuppressPreviewFocus,
+    releaseReservation,
+    scrollerRef,
+    subscribeTransitionCancel,
+    transitionSeq,
+  ]);
 
   const captureNodeReturn = useCallback(
     (input: TreeNodeCaptureInput) => {
@@ -236,6 +277,12 @@ export function useTreeNodeReturn(args: {
       const stampedKey = source.key === 'default' ? (readReturnHistoryEntry().key ?? markReturnHistoryEntry().key) : source.key;
       const history = window.history.state as TreeHistoryState | null;
       const sourceIdx = typeof history?.idx === 'number' ? history.idx : null;
+      reserveOwner({
+        ownerId: 'tree-node-return',
+        mode: 'return-pop',
+        sourceEntryId: currentEntryId,
+        sourcePageKey: `detail:civ:${source.civ.toLowerCase()}`,
+      });
       const snapshot: TreeNodeReturnSnapshot = {
         sourceKey: stampedKey,
         sourcePath: `/civ/${source.civ}`,
@@ -262,7 +309,7 @@ export function useTreeNodeReturn(args: {
       snapshots.push(snapshot);
       if (snapshots.length > 12) snapshots.shift();
     },
-    [scrollerRef],
+    [currentEntryId, reserveOwner, scrollerRef],
   );
 
   return { captureNodeReturn, returnStatus };

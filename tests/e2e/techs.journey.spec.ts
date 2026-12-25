@@ -5,6 +5,7 @@
  */
 import civs from '../../data/game/civs.json' with { type: 'json' };
 import techs from '../../data/game/techs.json' with { type: 'json' };
+import { checkTechsRouteScroll } from './helpers/routeScroll';
 import {
   applyTheme,
   expect,
@@ -482,4 +483,9 @@ test('tech detail removes hero text copy, unifies footer share card & cleans inv
   expect(copied).toContain('civ=Franks');
   expect(copied).not.toContain('age=9');
   await expectNoHorizontalOverflow(page, 'tech invalid query 390 dark');
+});
+
+test('route scroll: loom round-trips, ?tab=affects priority over POP/REPLACE, resize tolerance & cold back_forward cancel control', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await checkTechsRouteScroll(page, context);
 });

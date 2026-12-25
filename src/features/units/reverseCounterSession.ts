@@ -20,11 +20,83 @@ export interface ReverseCounterSession {
   detailsExpanded?: boolean;
 }
 
+export interface ReverseCounterScrollAnchor {
+  readonly version: 1;
+  readonly targetId: number;
+  readonly location: ReverseCounterLocation;
+  readonly anchor: string | null;
+  readonly fallbackAnchor: string | null;
+  readonly offset: number;
+  readonly focus: string | null;
+}
+
 type SessionStorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
+const SCROLL_KEY_PREFIX = 'unit-reverse-counters-scroll:v1:';
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length <= 100 && value.every((item) => typeof item === 'string' && item.length <= 160);
 const sameLocation = (a: ReverseCounterLocation, b: ReverseCounterLocation) => a.pathname === b.pathname && a.search === b.search && a.hash === b.hash;
+
+export function reverseCounterScrollKey(entryId: string | null | undefined): string | null {
+  if (!entryId || typeof entryId !== 'string') return null;
+  return `${SCROLL_KEY_PREFIX}${entryId}`;
+}
+
+export function readReverseCounterScroll(
+  entryId: string | null | undefined,
+  targetId: number | null,
+  location: ReverseCounterLocation,
+  storage: SessionStorageLike | null = sessionStorageOrNull(),
+): ReverseCounterScrollAnchor | null {
+  const key = reverseCounterScrollKey(entryId);
+  if (!key || !storage || targetId === null || !Number.isSafeInteger(targetId) || targetId <= 0) return null;
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return null;
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const record = value as Record<string, unknown>;
+    if (record.version !== 1 || record.targetId !== targetId) return null;
+    if (!record.location || typeof record.location !== 'object' || Array.isArray(record.location)) return null;
+    const savedLoc = record.location as Record<string, unknown>;
+    if (
+      typeof savedLoc.pathname !== 'string' ||
+      typeof savedLoc.search !== 'string' ||
+      typeof savedLoc.hash !== 'string' ||
+      !sameLocation({ pathname: savedLoc.pathname, search: savedLoc.search, hash: savedLoc.hash }, location)
+    ) {
+      return null;
+    }
+    if (typeof record.offset !== 'number' || !Number.isFinite(record.offset) || Math.abs(record.offset) > 10_000) return null;
+    const safeOptional = (item: unknown): string | null => (typeof item === 'string' && item.length <= 160 ? item : null);
+    return {
+      version: 1,
+      targetId,
+      location: { pathname: savedLoc.pathname, search: savedLoc.search, hash: savedLoc.hash },
+      anchor: safeOptional(record.anchor),
+      fallbackAnchor: safeOptional(record.fallbackAnchor),
+      offset: record.offset,
+      focus: safeOptional(record.focus),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeReverseCounterScroll(
+  entryId: string | null | undefined,
+  value: ReverseCounterScrollAnchor,
+  storage: SessionStorageLike | null = sessionStorageOrNull(),
+): boolean {
+  const key = reverseCounterScrollKey(entryId);
+  if (!key || !storage) return false;
+  try {
+    storage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function reverseCounterSessionKey(targetId: number | null, civ: string, location: ReverseCounterLocation): string | null {
   if (targetId === null || !Number.isSafeInteger(targetId) || targetId <= 0) return null;
@@ -134,26 +206,59 @@ export function writeReverseCounterSession(
   }
 }
 
-export function useReverseCounterSession(targetId: number | null, civ: string, location: ReverseCounterLocation) {
+export function useReverseCounterSession(
+  targetId: number | null,
+  civ: string,
+  location: ReverseCounterLocation,
+  entryId: string,
+  isTrueHistoryPop: boolean,
+) {
   const key = reverseCounterSessionKey(targetId, civ, location);
-  const handledKey = JSON.stringify([key, location.pathname, location.search, location.hash]);
+  const handledKey = JSON.stringify([key, entryId, isTrueHistoryPop, location.pathname, location.search, location.hash]);
+  const readCombined = (): ReverseCounterSession | null => {
+    const uiSession = readReverseCounterSession(key, location);
+    const scrollAnchor = isTrueHistoryPop ? readReverseCounterScroll(entryId, targetId, location) : null;
+    if (!uiSession && !scrollAnchor) return null;
+    if (uiSession) {
+      return {
+        ...uiSession,
+        anchor: scrollAnchor?.anchor ?? null,
+        fallbackAnchor: scrollAnchor?.fallbackAnchor ?? null,
+        offset: scrollAnchor?.offset ?? 0,
+        focus: scrollAnchor?.focus ?? null,
+      };
+    }
+    return {
+      version: 1,
+      location: scrollAnchor!.location,
+      filters: { civ: '', age: null },
+      collapsed: [],
+      expandedRows: [],
+      openPk: null,
+      anchor: scrollAnchor!.anchor,
+      fallbackAnchor: scrollAnchor!.fallbackAnchor,
+      offset: scrollAnchor!.offset,
+      focus: scrollAnchor!.focus,
+      detailsExpanded: true,
+    };
+  };
   const [snapshot, setSnapshot] = useState(() => ({
     identity: handledKey,
     lifecycle: 1,
-    record: readReverseCounterSession(key, location),
+    record: readCombined(),
   }));
   let captured = snapshot;
   if (snapshot.identity !== handledKey) {
     captured = {
       identity: handledKey,
       lifecycle: snapshot.lifecycle + 1,
-      record: readReverseCounterSession(key, location),
+      record: readCombined(),
     };
     setSnapshot(captured);
   }
   const [restoredSnapshot, setRestoredSnapshot] = useState<typeof snapshot | null>(null);
   const restoreHandled = restoredSnapshot === captured;
-  const restorePending = !!captured.record && !restoreHandled;
+  const restorePending = Boolean(captured.record && isTrueHistoryPop && (captured.record.anchor || captured.record.fallbackAnchor)) && !restoreHandled;
   const markRestored = useCallback(() => setRestoredSnapshot(captured), [captured]);
   return {
     key,

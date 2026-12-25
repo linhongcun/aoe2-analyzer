@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { focusRestoredReturnTarget, pageReadyForRestore, resolveReturnFocusElement, terminalRestoreErrorTarget } from '../../src/app/navigation/portalDom';
+import {
+  addUserInterventionListeners,
+  focusRestoredReturnTarget,
+  hasPendingLoadIndicator,
+  isMainShowingLoading,
+  pageReadyForRestore,
+  resolveReturnFocusElement,
+  terminalRestoreErrorTarget,
+} from '../../src/app/navigation/portalDom';
 import type { SearchReturnRecord } from '../../src/domain/portalNavigation';
 
 class FakeClassList {
@@ -283,5 +291,55 @@ describe('portalDom 恢复终态', () => {
 
     focusRestoredReturnTarget(outside as unknown as HTMLElement, mainEl);
     expect(outside.scrollIntoViewCalls).toBe(0);
+  });
+
+  it('isMainShowingLoading 精准识别 Loading 占位，hasPendingLoadIndicator 排除常驻 role="status"', () => {
+    const mainEl = main as unknown as HTMLElement;
+    expect(isMainShowingLoading(null)).toBe(true);
+    expect(isMainShowingLoading(mainEl)).toBe(true);
+
+    el(main, 'p', { class: 'note' }, '加载中…');
+    expect(isMainShowingLoading(mainEl)).toBe(true);
+
+    while (main.children.length) main.children.pop();
+    el(main, 'div', { class: 'td-full-state' }, '加载科技中…');
+    expect(isMainShowingLoading(mainEl)).toBe(true);
+
+    el(main, 'h1', {}, '城堡');
+    expect(isMainShowingLoading(mainEl)).toBe(false);
+
+    // 常驻 live region / 命中计数 role="status" 不得被误判为加载中
+    el(main, 'div', { role: 'status' }, '已切换为基础属性。');
+    expect(hasPendingLoadIndicator(mainEl)).toBe(false);
+
+    el(main, 'p', { class: 'civ-tt-skel', role: 'status' }, '正在加载科技树…');
+    expect(hasPendingLoadIndicator(mainEl)).toBe(true);
+  });
+
+  it('addUserInterventionListeners 监听四类介入事件并可干净卸除', () => {
+    const listeners = new Map<string, Set<EventListener>>();
+    const win = {
+      addEventListener: (type: string, fn: EventListener) => {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(fn);
+      },
+      removeEventListener: (type: string, fn: EventListener) => {
+        listeners.get(type)?.delete(fn);
+      },
+    };
+    vi.stubGlobal('window', win);
+    let cancels = 0;
+    const detach = addUserInterventionListeners(() => {
+      cancels += 1;
+    });
+    expect([...listeners.keys()].sort()).toEqual(['keydown', 'pointerdown', 'touchmove', 'wheel']);
+    for (const fn of listeners.get('keydown')!) fn({ key: 'Shift' } as KeyboardEvent);
+    expect(cancels).toBe(0);
+    for (const fn of listeners.get('keydown')!) fn({ key: 'ArrowDown' } as KeyboardEvent);
+    expect(cancels).toBe(1);
+    for (const fn of listeners.get('wheel')!) fn({} as Event);
+    expect(cancels).toBe(2);
+    detach();
+    for (const set of listeners.values()) expect(set.size).toBe(0);
   });
 });

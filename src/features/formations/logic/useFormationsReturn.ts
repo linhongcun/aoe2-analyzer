@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { FormationEntityLink } from '../../../domain/civFormations';
 import { formationAnchor } from '../../../domain/formationRoute';
 import { usePreviousHistoryEntry, type NavigationEntry } from '../../../shared/utils/navigationEntry';
+import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 
 export const formationEntityDomId = (routeId: string, entity: Pick<FormationEntityLink, 'kind' | 'id'>, scope = 'our') =>
   scope === 'our' ? `formation-${routeId}-${entity.kind}-${entity.id}` : `formation-${routeId}-${scope}-${entity.kind}-${entity.id}`;
@@ -102,6 +103,7 @@ export function useFormationsReturn({
   rootRef, civ, age, explicitRouteId, activeRouteId, blocked, detailsOpen, onRestoreDetailsOpen,
 }: UseFormationsReturnOptions) {
   const location = useLocation(), navigate = useNavigate(), navigationType = useNavigationType(), previous = usePreviousHistoryEntry();
+  const { transitionSeq, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll } = useRouteScrollContext();
   const arrivalKey = `${location.key}:${civ}:${age}:${explicitRouteId ?? ''}:${location.search}`;
   const currentArrivalKeyRef = useRef(arrivalKey);
   const detailsOpenRef = useRef(detailsOpen);
@@ -111,6 +113,7 @@ export function useFormationsReturn({
   const matchedToken = matched?.token ?? null;
   const matchedRouteId = matched?.routeId ?? null;
   const ownsRestore = Boolean(matched || (arrivalOwner?.arrivalKey === arrivalKey ? arrivalOwner.token : null));
+  useClaimRouteScroll(ownsRestore, 'formations-return');
   const cancelPendingRestoreRef = useRef<(() => void) | null>(null);
 
   useLayoutEffect(() => {
@@ -130,6 +133,10 @@ export function useFormationsReturn({
 
   useEffect(() => {
     if (!matchedToken || blocked || activeRouteId !== matchedRouteId) return;
+    if (isTransitionCancelled(transitionSeq)) {
+      completeOwnerScroll('formations-return', transitionSeq);
+      return;
+    }
     const findInRoot = (id: string) => { const node = document.getElementById(id); return rootRef.current?.contains(node) ? node : null; };
     let focusFrame = 0, refocusFrame = 0, cancelled = false;
 
@@ -151,10 +158,13 @@ export function useFormationsReturn({
       window.removeEventListener('touchmove', onUserInterrupt, { capture: true });
       window.removeEventListener('pointerdown', onUserInterrupt, { capture: true });
       window.removeEventListener('keydown', onKeyInterrupt, { capture: true });
+      unsubscribeCancel();
       if (cancelPendingRestoreRef.current === cancelAndConsume) cancelPendingRestoreRef.current = null;
       if (consume) consumeSnapshot(matchedToken);
+      completeOwnerScroll('formations-return', transitionSeq);
     };
     const cancelAndConsume = () => cancelAll(true);
+    const unsubscribeCancel = subscribeTransitionCancel(transitionSeq, cancelAndConsume);
     cancelPendingRestoreRef.current = cancelAndConsume;
     window.addEventListener('wheel', onUserInterrupt, { capture: true, passive: true });
     window.addEventListener('touchmove', onUserInterrupt, { capture: true, passive: true });
@@ -197,7 +207,7 @@ export function useFormationsReturn({
       refocusFrame = requestAnimationFrame(() => waitForTarget(0));
     });
     return () => cancelAll(false);
-  }, [activeRouteId, age, blocked, civ, explicitRouteId, location.key, location.search, matchedRouteId, matchedToken, onRestoreDetailsOpen, rootRef]);
+  }, [activeRouteId, age, blocked, civ, completeOwnerScroll, explicitRouteId, isTransitionCancelled, location.key, location.search, matchedRouteId, matchedToken, onRestoreDetailsOpen, rootRef, subscribeTransitionCancel, transitionSeq]);
 
   const navigateWithReturnSnapshot = useCallback((to: string, opts: NavigateReturnOptions) => {
     cancelPendingRestoreRef.current?.();

@@ -9,6 +9,7 @@ import { civBonusInsights } from '../../../domain/insights';
 import type { Civ } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { getSafeSessionStorage, handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
+import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import { BonusEvidenceDialog } from './BonusEvidenceDialog';
 import { CivBonusText } from './civBonusText';
 import { CivInlineNotes } from './CivInlineNotes';
@@ -77,12 +78,15 @@ export function useBonusDialogRecovery(
     const bonus = peeked.status === 'matched' ? (list.find((b) => b.id === peeked.intent.bonusId) ?? null) : null;
     return { hasStoredRecord: peeked.status !== 'empty', bonus, scrollY: bonus && peeked.status === 'matched' ? peeked.intent.scrollY : 0 };
   });
+  useClaimRouteScroll(Boolean(initial.bonus), 'bonus-dialog-recovery');
+  const { transitionSeq, completeOwnerScroll } = useRouteScrollContext();
 
   useEffect(() => {
     if (!initial.hasStoredRecord) return;
     clearBonusDialogRecoveryIntent(getStorage());
     if (initial.bonus && typeof window !== 'undefined' && typeof window.scrollTo === 'function') window.scrollTo(0, initial.scrollY);
-  }, [getStorage, initial]);
+    if (initial.bonus) completeOwnerScroll('bonus-dialog-recovery', transitionSeq);
+  }, [completeOwnerScroll, getStorage, initial, transitionSeq]);
 
   return { bonus: initial.bonus, scrollY: initial.scrollY };
 }

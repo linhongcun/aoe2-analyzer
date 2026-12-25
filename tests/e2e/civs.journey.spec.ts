@@ -5,7 +5,7 @@
  */
 import civs from '../../data/game/civs.json' with { type: 'json' };
 import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectResponsiveClean, nextFrames, openRoute, pickCiv, test, withIsolatedPage, type Page } from './helpers/journey';
-import { CATALOG_CASES, completeCatalogRoundTrip, enterCatalog, expectCatalogDestination, expectCatalogEntryRestored, expectFirstEvidenceAfterTab, expectPatchesAfterShiftTab, checkPendingCatalogReturn, checkInvalidCatalogEntry, readActiveFocus, readCatalogEntryGeometry, checkCatalogWidthChange, scrollCatalog } from './helpers/civCatalogReturn'; import { checkRepairCostJourney } from './helpers/buildingRepairCost'; import { checkCivToolsShareJourney } from './helpers/civToolsShare';
+import { CATALOG_CASES, completeCatalogRoundTrip, enterCatalog, expectCatalogDestination, expectCatalogEntryRestored, expectFirstEvidenceAfterTab, expectPatchesAfterShiftTab, checkPendingCatalogReturn, checkInvalidCatalogEntry, readActiveFocus, readCatalogEntryGeometry, checkCatalogWidthChange, scrollCatalog } from './helpers/civCatalogReturn'; import { checkRepairCostJourney } from './helpers/buildingRepairCost'; import { checkCivToolsShareJourney } from './helpers/civToolsShare'; import { checkTreeSummarySlowCancel } from './helpers/routeScroll';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -597,4 +597,4 @@ test('civ bonuses chapter, dialog, single detail and filtered catalog keep disti
   await expect(page.getByTestId('civ-bonuses-catalog-link')).not.toBeFocused();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
-test('repair-cost compact note: entries, occlusion, 4 states, keyboard & zero leaks', ({ page }) => checkRepairCostJourney(page)); test('civ prep tools dedup, 5-chapter nav, POP return, share card alignment, dual copy & folded footer', ({ page, context, browser }) => { test.setTimeout(120_000); return checkCivToolsShareJourney(page, context, browser); });
+test('repair-cost compact note: entries, occlusion, 4 states, keyboard & zero leaks', ({ page }) => checkRepairCostJourney(page)); test('civ prep tools dedup, 5-chapter nav, POP return, share card alignment, dual copy & folded footer', ({ page, context, browser }) => { test.setTimeout(120_000); return checkCivToolsShareJourney(page, context, browser); }); test('tree unavailable summary return: slow trees load bidirectional cancel control and subsequent POP restore', ({ context }) => { test.setTimeout(120_000); return checkTreeSummarySlowCancel(context); });

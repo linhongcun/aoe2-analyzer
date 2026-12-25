@@ -205,6 +205,15 @@ const BREADCRUMB_CATALOG_BY_PATH: Readonly<Record<string, EntityCatalogKind>> = 
   '/maps': 'maps',
 };
 
+export function hasLiveEntityCatalogReturnState(rawState: unknown, pathname: string, search = ''): boolean {
+  const catalog: EntityCatalogKind | null = BREADCRUMB_CATALOG_BY_PATH[pathname] ?? null;
+  if (!catalog) return false;
+  if (pathname === '/maps' && new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).has('map')) return false;
+  const state = readEntityReturnState(rawState);
+  if (!state || state.catalog !== catalog) return false;
+  return Boolean(findEntityReturnById(readEntityReturnSnapshots(), state.originId, catalog));
+}
+
 export function readLiveEntityBreadcrumbReturn(
   rawState: unknown,
   sectionPath: string,

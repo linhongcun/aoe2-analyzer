@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Icon } from '../../../shared/ui/Icon';
+import { useSuppressAnchorOnHistoryPop } from '../../../shared/utils/routeScrollOwner';
 import {
   GEORGIANS_EN,
   REPAIR_ANCHOR,
@@ -28,6 +29,7 @@ export function RepairCosts({
   unavailableCiv?: RepairUnavailableCiv | null;
 }) {
   const location = useLocation();
+  const suppressAnchorOnHistoryPop = useSuppressAnchorOnHistoryPop();
   const data = facts ?? repairCostFacts();
   const patchLabel = formatRepairPatch(data.patch);
   const discount = data.georgians ? formatRepairDiscount(data.georgians.v) : null;
@@ -39,7 +41,7 @@ export function RepairCosts({
     !isOwnGeorgians && !isUnavailableGeorgians && (Boolean(currentCiv) || Boolean(unavailableCiv));
 
   useEffect(() => {
-    if (location.hash !== `#${REPAIR_ANCHOR}`) return;
+    if (suppressAnchorOnHistoryPop || location.hash !== `#${REPAIR_ANCHOR}`) return;
     let inner = 0;
     const outer = window.requestAnimationFrame(() => {
       inner = window.requestAnimationFrame(() => {
@@ -50,7 +52,7 @@ export function RepairCosts({
       window.cancelAnimationFrame(outer);
       if (inner) window.cancelAnimationFrame(inner);
     };
-  }, [location.hash]);
+  }, [location.hash, suppressAnchorOnHistoryPop]);
 
   if (!isNormal) {
     return (

@@ -1,4 +1,5 @@
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import type { RouteScrollOwnerId } from '../../../shared/utils/routeScrollOwner';
 import type { ReverseCounterSession } from '../reverseCounterSession';
 
 export interface RestoreNoteState {
@@ -25,6 +26,10 @@ interface RestoreEffectOptions {
   setNoteState: Dispatch<SetStateAction<RestoreNoteState>>;
   setOriginButton: Dispatch<SetStateAction<string>>;
   pkButtonId: (category: string, id: number) => string;
+  transitionSeq: number;
+  isTransitionCancelled: (seq?: number) => boolean;
+  subscribeTransitionCancel: (seq: number, listener: () => void) => () => void;
+  completeOwnerScroll: (ownerId: RouteScrollOwnerId, seq?: number) => void;
 }
 
 export function useRestoreNoteState(sessionIdentity: object) {
@@ -53,17 +58,48 @@ export function useRestoreNoteEffect(options: RestoreEffectOptions) {
     setNoteState,
     setOriginButton,
     pkButtonId,
+    transitionSeq,
+    isTransitionCancelled,
+    subscribeTransitionCancel,
+    completeOwnerScroll,
   } = options;
   const { identity: sessionIdentity, restorePending, record, markRestored } = currentSession;
   useEffect(() => {
-    if (skipReaderLocationRestore || !sessionStateReady || !restorePending || !record || treesPending || corePending || coreError) return;
+    if (skipReaderLocationRestore || !sessionStateReady || !restorePending || !record) return;
+    if (isTransitionCancelled(transitionSeq)) {
+      markRestored();
+      completeOwnerScroll('unit-reverse-counters', transitionSeq);
+      return;
+    }
+    let cancelled = false;
+    let frame = 0;
+    const unsubscribe = subscribeTransitionCancel(transitionSeq, () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      markRestored();
+      completeOwnerScroll('unit-reverse-counters', transitionSeq);
+    });
+    if (treesPending || corePending || coreError) {
+      return () => {
+        cancelled = true;
+        unsubscribe();
+      };
+    }
     const exact = record.anchor ? document.getElementById(record.anchor) : null;
     const fallback = record.fallbackAnchor ? document.getElementById(record.fallbackAnchor) : null;
     const destination = record.anchor || record.fallbackAnchor ? (exact ?? fallback ?? document.getElementById('unit-reverse-counters')) : null;
     const note = restoreNoteForRecord(record, !!exact, hasBasePkRow);
-    if (state.sessionIdentity !== sessionIdentity || state.note !== note) return scheduleRestoreNote(state, setNoteState, sessionIdentity, note);
-    const frame = requestAnimationFrame(() => {
-      if (sessionIdentityRef.current !== sessionIdentity) return;
+    if (state.sessionIdentity !== sessionIdentity || state.note !== note) {
+      scheduleRestoreNote(state, setNoteState, sessionIdentity, note);
+      return () => {
+        cancelled = true;
+        unsubscribe();
+      };
+    }
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (cancelled || sessionIdentityRef.current !== sessionIdentity || isTransitionCancelled(transitionSeq)) return;
       if (destination) window.scrollTo({ top: window.scrollY + destination.getBoundingClientRect().top - record.offset, behavior: 'auto' });
       const focus =
         (record.focus ? document.getElementById(record.focus) : null) ??
@@ -71,8 +107,13 @@ export function useRestoreNoteEffect(options: RestoreEffectOptions) {
       if (record.focus || (record.openPk && destination)) (focus ?? destination)?.focus({ preventScroll: true });
       if (record.openPk) setOriginButton(pkButtonId(record.openPk.category, record.openPk.id));
       markRestored();
+      completeOwnerScroll('unit-reverse-counters', transitionSeq);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      unsubscribe();
+    };
   }, [
     sessionIdentity,
     sessionIdentityRef,
@@ -89,6 +130,10 @@ export function useRestoreNoteEffect(options: RestoreEffectOptions) {
     markRestored,
     setOriginButton,
     pkButtonId,
+    transitionSeq,
+    isTransitionCancelled,
+    subscribeTransitionCancel,
+    completeOwnerScroll,
   ]);
 }
 

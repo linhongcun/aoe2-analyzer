@@ -1,6 +1,6 @@
 /* 文明加成证据详情页：复用 DetailHero + DetailShell，按需加载证据正文以在分包失败时保留原文与局部重试。 */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigationType, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { civByEn, civs, coreCache, loadCore, type Core } from '../../../data';
 import { civBonuses, type CivBonusEnt } from '../../../domain/civBonus';
 import { civEnCasePath } from '../../../domain/civRoute';
@@ -109,13 +109,8 @@ function heroSourceText(b: CivBonusEnt, show: boolean) {
 export default function BonusDetail() {
   const { en = '', idx = '' } = useParams();
   const location = useLocation();
-  const navigationType = useNavigationType();
   const errorHeadingRef = useRef<HTMLHeadingElement>(null);
   const evidence = useBonusEvidenceBundle(`${en}:${idx}`);
-
-  useEffect(() => {
-    if (navigationType !== 'POP' && typeof window !== 'undefined') window.scrollTo(0, 0);
-  }, [en, idx, navigationType]);
   const canonicalPath = civEnCasePath(civs, en, `/bonus/${idx}`);
   if (canonicalPath) return <Navigate to={{ pathname: canonicalPath, search: location.search, hash: location.hash }} replace />;
   const c = civByEn(en);

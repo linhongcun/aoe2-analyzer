@@ -1,4 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { createElement, useEffect, type RefObject } from 'react';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { usePortalNavigationCoordinator } from '../../src/app/navigation/usePortalNavigationCoordinator';
+import { useRouteScrollCoordinator } from '../../src/app/navigation/useRouteScrollCoordinator';
+import { useAnchorActivation } from '../../src/shared/ui/useSettledAnchorScroll';
+import { RouteScrollContext, type RouteScrollContextValue } from '../../src/shared/utils/routeScrollOwner';
 import {
   canContinueInternalReplace,
   clampScrollTarget,
@@ -8,6 +15,16 @@ import {
   resolveDesktopFocusSelector,
   type SearchReturnRecord,
 } from '../../src/domain/portalNavigation';
+import {
+  clampRestoredScrollY,
+  classifyRouteScrollTransition,
+  detectExplicitScrollTarget,
+  hasExplicitScrollTarget,
+  hasPendingTreeSummaryFocus,
+  normalizeInitialDocumentNavKind,
+  routePageIdentity,
+  upsertScrollRecordLru,
+} from '../../src/domain/routeScroll';
 import {
   ALL,
   DRAWER_QUICK_SECTIONS,
@@ -118,5 +135,418 @@ describe('portalNavigation 纯逻辑', () => {
     expect(new Set(drawer.map((section) => section.key)).size).toBe(drawer.length);
     expect(getDesktopToolGroups().map((entry) => entry.sections.length)).toEqual([3, 5, 1]);
     expect(getDrawerMoreGroups().map((entry) => entry.sections.length)).toEqual([2, 4]);
+  });
+});
+
+describe('routeScroll 纯领域决策与条目标识', () => {
+  it('routePageIdentity 覆盖全站 26 视图、8 重定向与 404，区分同页更新与跨页切换', () => {
+    expect(routePageIdentity('/')).toEqual({ pageKey: 'home', isRedirect: false });
+    expect(routePageIdentity('/about-data')).toEqual({ pageKey: 'about-data', isRedirect: false });
+    for (const name of ['civs', 'units', 'buildings', 'techs', 'bonuses']) {
+      expect(routePageIdentity(`/${name}`, '?q=test')).toEqual({ pageKey: `catalog:${name}`, isRedirect: false });
+    }
+    expect(routePageIdentity('/maps', '?q=arabia')).toEqual({ pageKey: 'catalog:maps', isRedirect: false });
+    expect(routePageIdentity('/maps', '?map=arabia&size=1v1')).toEqual({ pageKey: 'detail:map:arabia', isRedirect: false });
+    expect(routePageIdentity('/maps', '?map=Arabia&seed=42&herd=2')).toEqual({ pageKey: 'detail:map:arabia', isRedirect: false });
+    expect(routePageIdentity('/civ/Franks')).toEqual({ pageKey: 'detail:civ:franks', isRedirect: false });
+    expect(routePageIdentity('/civ/franks/bonus/0')).toEqual({ pageKey: 'detail:bonus:franks:0', isRedirect: false });
+    expect(routePageIdentity('/unit/569/Franks/4/1,2')).toEqual({ pageKey: 'detail:unit:569', isRedirect: false });
+    expect(routePageIdentity('/unit/569')).toEqual({ pageKey: 'detail:unit:569', isRedirect: false });
+    expect(routePageIdentity('/unit/1759')).toEqual({ pageKey: 'detail:unit:1759', isRedirect: false });
+    expect(routePageIdentity('/unit/1738')).toEqual({ pageKey: 'detail:unit:1738', isRedirect: false });
+    expect(routePageIdentity('/tech/22', '?tab=affects&civ=Chinese')).toEqual({ pageKey: 'detail:tech:22', isRedirect: false });
+    expect(routePageIdentity('/building/82', '?tab=tech')).toEqual({ pageKey: 'detail:building:82', isRedirect: false });
+    expect(routePageIdentity('/formations', '?civ=Britons&age=3')).toEqual({ pageKey: 'tool:formations:britons', isRedirect: false });
+    expect(routePageIdentity('/formations', '')).toEqual({ pageKey: 'tool:formations:empty', isRedirect: false });
+    for (const tool of ['sandbox', 'dashboard', 'simulator', 'duel', 'siege', 'production', 'relic-income', 'construction', 'garrison-healing', 'eco-payoff', 'market']) {
+      expect(routePageIdentity(`/${tool}`)).toEqual({ pageKey: `tool:${tool}`, isRedirect: false });
+    }
+    for (const redir of ['/compare', '/tree', '/tree/Franks', '/dlc', '/builds', '/list', '/garrison', '/garrison-general']) {
+      expect(routePageIdentity(redir).isRedirect).toBe(true);
+    }
+    expect(routePageIdentity('/missing/page')).toEqual({ pageKey: 'not-found:/missing/page', isRedirect: false });
+  });
+
+  it('detectExplicitScrollTarget 精准识别 hash / ?tab= / ?rankTech（含空值）/ state 聚焦并排除无效项', () => {
+    expect(detectExplicitScrollTarget('/civ/Franks', '', '#techtree')).toEqual({ kind: 'hash', value: 'techtree' });
+    expect(detectExplicitScrollTarget('/duel', '', '#duel-model')).toEqual({ kind: 'hash', value: 'duel-model' });
+    expect(detectExplicitScrollTarget('/building/82', '', '#repair-cost')).toEqual({ kind: 'hash', value: 'repair-cost' });
+    expect(detectExplicitScrollTarget('/building/82', '', '#market-fees')).toEqual({ kind: 'hash', value: 'market-fees' });
+    expect(detectExplicitScrollTarget('/building/82', '', '#pop')).toEqual({ kind: 'hash', value: 'pop' });
+    expect(detectExplicitScrollTarget('/tech/22', '?tab=affects', '')).toEqual({ kind: 'tab', value: 'affects' });
+    expect(detectExplicitScrollTarget('/tech/22', '?tab=history', '')).toEqual({ kind: 'tab', value: 'history' });
+    expect(detectExplicitScrollTarget('/building/82', '?tab=tech', '')).toEqual({ kind: 'tab', value: 'tech' });
+    expect(detectExplicitScrollTarget('/building/82', '?tab=ov', '')).toBeNull();
+    expect(detectExplicitScrollTarget('/dashboard', '?tab=windows', '')).toBeNull();
+    expect(detectExplicitScrollTarget('/civ/Franks', '?tab=ov', '')).toEqual({ kind: 'tab', value: 'ov' });
+    expect(detectExplicitScrollTarget('/civ/Franks', '?tab=data', '')).toEqual({ kind: 'tab', value: 'data' });
+    expect(detectExplicitScrollTarget('/unit/569', '?tab=sim', '')).toEqual({ kind: 'tab', value: 'sim' });
+    expect(detectExplicitScrollTarget('/unit/569', '?rankTech=211', '')).toEqual({ kind: 'rank-tech', value: '211' });
+    expect(detectExplicitScrollTarget('/unit/569', '?rankTech=', '')).toEqual({ kind: 'rank-tech', value: '' });
+    expect(detectExplicitScrollTarget('/tree/Japanese', '', '')).toEqual({ kind: 'redirect-tree-civ', value: 'Japanese' });
+    expect(detectExplicitScrollTarget('/formations', '', '', { focusFormationRoute: 'britons-archers' }, 'PUSH')).toEqual({
+      kind: 'state-focus',
+      value: 'britons-archers',
+    });
+    expect(detectExplicitScrollTarget('/formations', '', '', { focusFormationRoute: 'britons-archers' }, 'POP')).toBeNull();
+    expect(hasExplicitScrollTarget('/tech/22?tab=affects')).toBe(true);
+    expect(hasExplicitScrollTarget('/unit/569?rankTech=')).toBe(true);
+    expect(hasExplicitScrollTarget('/building/82')).toBe(false);
+    expect(hasExplicitScrollTarget('/maps?map=arabia')).toBe(false);
+  });
+
+  it('hasPendingTreeSummaryFocus 仅在存在非空 focus 时认领，消费后仅剩 open:true 返回 false', () => {
+    expect(hasPendingTreeSummaryFocus({ treeSummary: { version: 1, civ: 'Japanese', source: '/civ/Japanese#techtree', open: true, focus: '82:t321' } }, 'Japanese')).toBe(true);
+    expect(hasPendingTreeSummaryFocus({ treeSummary: { version: 1, civ: 'Japanese', source: '/civ/Japanese#techtree', open: true } }, 'Japanese')).toBe(false);
+    expect(hasPendingTreeSummaryFocus({ treeSummary: { version: 1, civ: 'Japanese', source: '/civ/Japanese#techtree', open: true, focus: '82:t321' } }, 'Franks')).toBe(false);
+  });
+
+  it('classifyRouteScrollTransition 覆盖首次三态、冷/温/直切/POP/让权与重定向透传', () => {
+    const base = {
+      hasPreviousInDoc: true,
+      initialDocNavKind: null,
+      navigationType: 'PUSH' as const,
+      isTrueHistoryPop: false,
+      isDirectNav: false,
+      samePageKey: false,
+      isRedirect: false,
+      inheritedIntent: null,
+      savedY: null,
+      entryId: 'e1',
+      claimedOwnerId: null,
+      reservedOwnerId: null,
+      explicitTarget: null,
+    };
+
+    expect(normalizeInitialDocumentNavKind('reload')).toBe('reload');
+    expect(normalizeInitialDocumentNavKind('back_forward')).toBe('back_forward');
+    expect(normalizeInitialDocumentNavKind('navigate')).toBe('navigate');
+    expect(normalizeInitialDocumentNavKind(undefined)).toBe('navigate');
+
+    expect(classifyRouteScrollTransition({ ...base, hasPreviousInDoc: false, initialDocNavKind: 'reload', savedY: 800 })).toEqual({
+      kind: 'reset-top',
+      reason: 'reload',
+      intent: 'reload',
+      suppressAnchorOnPop: false,
+    });
+    expect(classifyRouteScrollTransition({ ...base, hasPreviousInDoc: false, initialDocNavKind: 'back_forward', savedY: 640 })).toEqual({
+      kind: 'restore-history',
+      savedY: 640,
+      entryId: 'e1',
+      intent: 'history-pop',
+      suppressAnchorOnPop: true,
+    });
+    expect(classifyRouteScrollTransition({ ...base, hasPreviousInDoc: false, initialDocNavKind: 'navigate' })).toEqual({
+      kind: 'noop',
+      reason: 'initial-load',
+      intent: 'initial',
+      suppressAnchorOnPop: false,
+    });
+    expect(classifyRouteScrollTransition({ ...base, navigationType: 'REPLACE', samePageKey: true })).toEqual({
+      kind: 'noop',
+      reason: 'same-page',
+      intent: 'same-page-replace',
+      suppressAnchorOnPop: false,
+    });
+    expect(classifyRouteScrollTransition({ ...base, navigationType: 'PUSH', samePageKey: true, explicitTarget: { kind: 'hash', value: 'techtree' } })).toEqual({
+      kind: 'yield-explicit',
+      target: { kind: 'hash', value: 'techtree' },
+      intent: 'forward',
+      suppressAnchorOnPop: false,
+    });
+    expect(classifyRouteScrollTransition({ ...base, navigationType: 'POP', isTrueHistoryPop: true, savedY: 1890, explicitTarget: { kind: 'tab', value: 'affects' } })).toEqual({
+      kind: 'restore-history',
+      savedY: 1890,
+      entryId: 'e1',
+      intent: 'history-pop',
+      suppressAnchorOnPop: true,
+    });
+    expect(classifyRouteScrollTransition({ ...base, navigationType: 'POP', isTrueHistoryPop: true, savedY: 1890, reservedOwnerId: 'tech-affects-return' })).toEqual({
+      kind: 'await-owner-claim',
+      ownerId: 'tech-affects-return',
+      fallbackSavedY: 1890,
+      intent: 'history-pop',
+      suppressAnchorOnPop: true,
+    });
+    expect(classifyRouteScrollTransition({ ...base, navigationType: 'POP', isTrueHistoryPop: true, savedY: null, explicitTarget: { kind: 'tab', value: 'affects' } })).toEqual({
+      kind: 'yield-explicit',
+      target: { kind: 'tab', value: 'affects' },
+      intent: 'history-pop',
+      suppressAnchorOnPop: false,
+    });
+    expect(classifyRouteScrollTransition({ ...base, navigationType: 'POP', isDirectNav: true })).toEqual({
+      kind: 'reset-top',
+      reason: 'direct-nav',
+      intent: 'direct-nav',
+      suppressAnchorOnPop: false,
+    });
+    expect(classifyRouteScrollTransition({ ...base, isRedirect: true, isDirectNav: true })).toEqual({
+      kind: 'noop',
+      reason: 'redirect-pending',
+      intent: 'direct-nav',
+      suppressAnchorOnPop: false,
+    });
+    expect(classifyRouteScrollTransition({ ...base, inheritedIntent: 'direct-nav' })).toEqual({
+      kind: 'reset-top',
+      reason: 'direct-nav',
+      intent: 'direct-nav',
+      suppressAnchorOnPop: false,
+    });
+    expect(classifyRouteScrollTransition({ ...base, inheritedIntent: 'forward' })).toEqual({
+      kind: 'reset-top',
+      reason: 'cross-page-redirect',
+      intent: 'forward',
+      suppressAnchorOnPop: false,
+    });
+  });
+
+  it('clampRestoredScrollY 与 upsertScrollRecordLru 严格钳位并维持 64 条上限', () => {
+    expect(clampRestoredScrollY(1500, 900)).toBe(900);
+    expect(clampRestoredScrollY(-20, 900)).toBe(0);
+    expect(clampRestoredScrollY(Number.NaN, 900)).toBe(0);
+    expect(clampRestoredScrollY(300.6, 900)).toBe(301);
+
+    let list = upsertScrollRecordLru([], { entryId: 'e0', pageKey: 'home', scrollY: 10, updatedAt: 1 }, 3);
+    list = upsertScrollRecordLru(list, { entryId: 'e1', pageKey: 'home', scrollY: 20, updatedAt: 2 }, 3);
+    list = upsertScrollRecordLru(list, { entryId: 'e2', pageKey: 'home', scrollY: 30, updatedAt: 3 }, 3);
+    list = upsertScrollRecordLru(list, { entryId: 'e0', pageKey: 'home', scrollY: 99, updatedAt: 4 }, 3);
+    expect(list.map((x) => `${x.entryId}:${x.scrollY}`)).toEqual(['e1:20', 'e2:30', 'e0:99']);
+    list = upsertScrollRecordLru(list, { entryId: 'e3', pageKey: 'home', scrollY: 40, updatedAt: 5 }, 3);
+    expect(list.map((x) => x.entryId)).toEqual(['e2', 'e0', 'e3']);
+  });
+});
+
+describe('useAnchorActivation / 协调器取消守卫 / navigateForward 契约', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function installMinimalBrowser() {
+    const listeners = new Map<string, Set<EventListener>>();
+    const docListeners = new Map<string, Set<EventListener>>();
+    const scrollTo = vi.fn();
+    let hash = '#/civ/Franks';
+    const historyState: Record<string, unknown> = { idx: 0, key: 'k0' };
+    const win = {
+      innerWidth: 1280,
+      innerHeight: 900,
+      scrollY: 0,
+      scrollTo,
+      location: {
+        get hash() {
+          return hash;
+        },
+        set hash(val: string) {
+          hash = val;
+        },
+      },
+      history: {
+        scrollRestoration: 'auto' as ScrollRestoration,
+        get state() {
+          return historyState;
+        },
+        replaceState(next: Record<string, unknown>) {
+          Object.assign(historyState, next);
+        },
+      },
+      sessionStorage: {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+      addEventListener(type: string, fn: EventListener) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: EventListener) {
+        listeners.get(type)?.delete(fn);
+      },
+    };
+    const doc = {
+      visibilityState: 'visible',
+      activeElement: null as unknown,
+      documentElement: { scrollHeight: 2000 },
+      body: {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      getElementById: () => null,
+      addEventListener(type: string, fn: EventListener) {
+        if (!docListeners.has(type)) docListeners.set(type, new Set());
+        docListeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: EventListener) {
+        docListeners.get(type)?.delete(fn);
+      },
+    };
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0) as unknown as number);
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
+    return { listeners, scrollTo, setHash: (h: string) => { hash = h; } };
+  }
+
+  it('useAnchorActivation：POP 抑制后 same-page-replace 不拉回，切换 targetId 与手动 activate 可激活', () => {
+    let latest: ReturnType<typeof useAnchorActivation> | null = null;
+    function Probe(props: { ctx: RouteScrollContextValue; entityId: string; targetId: string | null; enabled: boolean }) {
+      const value = useAnchorActivation({ entityId: props.entityId, targetId: props.targetId, enabled: props.enabled });
+      useEffect(() => {
+        latest = value;
+      });
+      return null;
+    }
+    const baseCtx: RouteScrollContextValue = {
+      transitionSeq: 1,
+      currentEntryId: 'e1',
+      navigationIntent: 'history-pop',
+      isTrueHistoryPop: true,
+      suppressAnchorOnHistoryPop: true,
+      isTransitionCancelled: () => false,
+      subscribeTransitionCancel: () => () => {},
+      reserveOwner: () => {},
+      claimOwner: () => {},
+      releaseReservation: () => {},
+      completeOwnerScroll: () => {},
+    };
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        createElement(
+          RouteScrollContext.Provider,
+          { value: baseCtx },
+          createElement(Probe, { ctx: baseCtx, entityId: '22', targetId: 'affects', enabled: true }),
+        ),
+      );
+    });
+    expect(latest!.activation).toBeNull();
+
+    // 同页筛选 REPLACE 不得拉回
+    const replaceCtx: RouteScrollContextValue = { ...baseCtx, transitionSeq: 2, navigationIntent: 'same-page-replace', suppressAnchorOnHistoryPop: false };
+    act(() => {
+      renderer.update(
+        createElement(
+          RouteScrollContext.Provider,
+          { value: replaceCtx },
+          createElement(Probe, { ctx: replaceCtx, entityId: '22', targetId: 'affects', enabled: true }),
+        ),
+      );
+    });
+    expect(latest!.activation).toBeNull();
+
+    // 切换目标（同 default key 直切）重新激活
+    const switchCtx: RouteScrollContextValue = { ...baseCtx, transitionSeq: 3, navigationIntent: 'direct-nav', suppressAnchorOnHistoryPop: false };
+    act(() => {
+      renderer.update(
+        createElement(
+          RouteScrollContext.Provider,
+          { value: switchCtx },
+          createElement(Probe, { ctx: switchCtx, entityId: '22', targetId: 'tech-notes', enabled: true }),
+        ),
+      );
+    });
+    expect(latest!.activation?.key).toContain('tech-notes');
+
+    // 手动点击章节无条件递增激活
+    const beforeSeq = latest!.activation!.seq;
+    act(() => {
+      latest!.activate();
+    });
+    expect(latest!.activation!.seq).toBe(beforeSeq + 1);
+    act(() => renderer.unmount());
+  });
+
+  it('转换级取消守卫在 claimOwner 后仍监听用户介入，且 10s 安全超时作废待定位状态', () => {
+    vi.useFakeTimers();
+    const { listeners } = installMinimalBrowser();
+    let capturedCtx: RouteScrollContextValue | null = null;
+    function Harness() {
+      const { contextValue } = useRouteScrollCoordinator();
+      useEffect(() => {
+        capturedCtx = contextValue;
+      });
+      return null;
+    }
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(createElement(MemoryRouter, { initialEntries: ['/civ/Japanese#techtree'] }, createElement(Harness)));
+    });
+    expect(capturedCtx).not.toBeNull();
+    const seq1 = capturedCtx!.transitionSeq;
+    let notified = 0;
+    act(() => {
+      capturedCtx!.claimOwner('tree-summary-return');
+      capturedCtx!.subscribeTransitionCancel(seq1, () => {
+        notified += 1;
+      });
+    });
+    expect(capturedCtx!.isTransitionCancelled(seq1)).toBe(false);
+    // 模拟加载期用户介入滚轮
+    act(() => {
+      for (const fn of listeners.get('wheel') ?? []) fn({} as Event);
+    });
+    expect(capturedCtx!.isTransitionCancelled(seq1)).toBe(true);
+    expect(notified).toBe(1);
+    act(() => renderer.unmount());
+
+    // 独立验证 10 秒安全守卫到期作为取消终态（R3 P2）
+    let timeoutCtx: RouteScrollContextValue | null = null;
+    function TimeoutHarness() {
+      const { contextValue } = useRouteScrollCoordinator();
+      useEffect(() => {
+        timeoutCtx = contextValue;
+      });
+      return null;
+    }
+    act(() => {
+      renderer = create(createElement(MemoryRouter, { initialEntries: ['/civ/Japanese#techtree'] }, createElement(TimeoutHarness)));
+    });
+    const seq2 = timeoutCtx!.transitionSeq;
+    let timeoutNotified = 0;
+    act(() => {
+      timeoutCtx!.claimOwner('tree-summary-return');
+      timeoutCtx!.subscribeTransitionCancel(seq2, () => {
+        timeoutNotified += 1;
+      });
+    });
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(timeoutCtx!.isTransitionCancelled(seq2)).toBe(true);
+    expect(timeoutNotified).toBe(1);
+    for (const evt of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
+      expect(listeners.get(evt)?.size ?? 0).toBe(0);
+    }
+    act(() => renderer.unmount());
+    for (const set of listeners.values()) expect(set.size).toBe(0);
+  });
+
+  it('usePortalNavigationCoordinator.navigateForward 对 ?tab= 与 ?rankTech 不调用 scrollTo(0, 0)', () => {
+    vi.useFakeTimers();
+    const { scrollTo, setHash } = installMinimalBrowser();
+    let api: ReturnType<typeof usePortalNavigationCoordinator> | null = null;
+    let navFn: ReturnType<typeof useNavigate> | null = null;
+    const mainRef: RefObject<HTMLElement | null> = { current: null };
+    function Harness() {
+      api = usePortalNavigationCoordinator({ mainRef });
+      navFn = useNavigate();
+      return null;
+    }
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(createElement(MemoryRouter, { initialEntries: ['/building/82'] }, createElement(Harness)));
+    });
+    for (const target of ['/tech/22?tab=affects', '/unit/569?rankTech=211']) {
+      scrollTo.mockClear();
+      setHash(`#${target}`);
+      act(() => {
+        api!.navigateForward(target);
+      });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(scrollTo).not.toHaveBeenCalled();
+    }
+    expect(navFn).not.toBeNull();
+    act(() => renderer.unmount());
   });
 });

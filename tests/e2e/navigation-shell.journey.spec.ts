@@ -16,6 +16,7 @@ import {
   type Locator,
   type Page,
 } from './helpers/journey';
+import { checkShellRouteScroll } from './helpers/routeScroll';
 
 type SourcePins = { patch: { name: string; date: string }; sources: { dat: { commit: string } } };
 const PINS = JSON.parse(readFileSync(new URL('../../data/sources/data_sources.json', import.meta.url), 'utf8')) as SourcePins;
@@ -531,4 +532,9 @@ test('share receipts reset cleanly when switching entities or parameters', async
   await expect(copyBtn).toHaveText('复制页面链接');
   await copyBtn.click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('bud=1501');
+});
+
+test('route scroll: warm shell links reset to top, explicit hash/tab anchors land, and #duel-model remembers open/collapsed state', ({ page }) => {
+  test.setTimeout(90_000);
+  return checkShellRouteScroll(page);
 });

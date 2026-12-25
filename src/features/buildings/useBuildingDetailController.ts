@@ -9,6 +9,8 @@ import type { BuildingPeakAxisKey } from '../../domain/buildingPeakScale';
 import { AGE_ZH } from '../../domain/ratings';
 import type { Building, Trees } from '../../domain/types';
 import type { CivPickerCloseReason } from '../../shared/ui/CivPicker';
+import { useAnchorActivation, useSettledAnchorScroll } from '../../shared/ui/useSettledAnchorScroll';
+import { useSuppressAnchorOnHistoryPop } from '../../shared/utils/routeScrollOwner';
 import { clearBuildingCivGuide, focusBuildingElementAfterRender, openBuildingCivFrom, settleBuildingCivGuide } from './buildingCivGuide';
 import type { BuildingRankVerifyRequest } from './components/BuildingCivRank';
 import type { BuildingCivUnlockNotice, BuildingToolTarget } from './components/BuildingCostSidebarCard';
@@ -42,6 +44,7 @@ export function useBuildingDetailController(input: {
   const nav = useNavigate();
   const params = new URLSearchParams(loc.search);
   const view = buildingSurface(tab, host);
+  const suppressAnchorOnHistoryPop = useSuppressAnchorOnHistoryPop();
 
   const [scrollRequest, setScrollRequest] = useState<{ target: string; seq: number; focusHeading?: boolean; smooth?: boolean } | null>(null);
   const lastScrolledSeq = useRef(0);
@@ -117,10 +120,31 @@ export function useBuildingDetailController(input: {
     return () => { cleanup(); if (activeFocusCleanupRef.current === cleanup) activeFocusCleanupRef.current = null; };
   }, [b, host, tab, view.surface, workspaceFocusIntent]);
 
+  const nonHistoryAnchorTarget =
+    b && !(tab === 'garrison' && !host)
+      ? view.surface === 'overview' && view.anchor && view.anchor !== 'history'
+        ? ANCHOR[view.anchor]
+        : view.surface === 'overview' && loc.hash === `#${POP_ANCHOR}`
+          ? POP_ANCHOR
+          : null
+      : null;
+  const { activation: anchorActivation } = useAnchorActivation({
+    entityId: b?.id,
+    targetId: nonHistoryAnchorTarget,
+    enabled: Boolean(nonHistoryAnchorTarget),
+  });
+  useSettledAnchorScroll({
+    targetId: nonHistoryAnchorTarget,
+    key: anchorActivation?.key ?? '',
+    enabled: Boolean(anchorActivation && nonHistoryAnchorTarget),
+    resourcesReady: Boolean(b && core && (!civ || trees)),
+  });
+
   useEffect(() => {
     if (!b || (tab === 'garrison' && !host)) return;
     const next = buildingSurface(tab, host);
     if (next.surface === 'sim' || next.surface === 'garrison') {
+      if (suppressAnchorOnHistoryPop) return;
       const surfaceKey = `${b.id}:${next.surface}`;
       if (scrolledSurfaceRef.current === surfaceKey) return;
       scrolledSurfaceRef.current = surfaceKey;
@@ -129,22 +153,7 @@ export function useBuildingDetailController(input: {
       return;
     }
     scrolledSurfaceRef.current = null;
-    if (next.anchor) { if (next.anchor !== 'history') document.getElementById(ANCHOR[next.anchor])?.scrollIntoView({ block: 'start' }); }
-    else if (loc.hash === `#${POP_ANCHOR}`) document.getElementById(POP_ANCHOR)?.scrollIntoView({ block: 'start' });
-  }, [b, tab, host, loc.hash, routeScrollTarget, focusUnlock]);
-
-  useEffect(() => {
-    if (!b || typeof window === 'undefined') return;
-    const key = `bd-return:${loc.key}`;
-    try {
-      const saved = sessionStorage.getItem(key);
-      const parsed = saved ? (JSON.parse(saved) as { scrollY?: number }) : null;
-      if (typeof parsed?.scrollY === 'number' && parsed.scrollY > 0) window.requestAnimationFrame(() => window.scrollTo({ top: parsed.scrollY!, behavior: 'auto' }));
-    } catch { /* ignore storage errors */ }
-    const save = () => { try { sessionStorage.setItem(key, JSON.stringify({ scrollY: window.scrollY })); } catch { /* ignore */ } };
-    window.addEventListener('pagehide', save);
-    return () => { save(); window.removeEventListener('pagehide', save); };
-  }, [b, loc.key]);
+  }, [b, tab, host, routeScrollTarget, focusUnlock, suppressAnchorOnHistoryPop]);
 
   const scrollTo = useCallback((target: string, focusHeading = false, smooth = false) => {
     const node = document.getElementById(target);

@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent } from 
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
 import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
+import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import {
   chooseBonusVisibilityDelta,
   correctBonusScrollForElements,
@@ -158,6 +159,9 @@ export function useBonusListReturn(args: {
           matchesBonusListReturn(snapshot, current, previous, typeof window === 'undefined' ? null : (window.history.state as HistoryState | null)),
         )
       : undefined;
+  const ownsBonusRestore = Boolean(matching && !isBonusReturnSnapshotConsumed(matching));
+  useClaimRouteScroll(ownsBonusRestore, 'bonus-list-return');
+  const { transitionSeq, completeOwnerScroll, isTransitionCancelled } = useRouteScrollContext();
 
   const [restoredFilterFor, setRestoredFilterFor] = useState<BonusListReturnSnapshot | null>(null);
   if (matching && !isBonusReturnSnapshotConsumed(matching) && restoredFilterFor !== matching) {
@@ -180,6 +184,15 @@ export function useBonusListReturn(args: {
     if (currentRoute.current.key !== route.key || currentRoute.current.search !== route.search) setReturnNotice('');
     currentRoute.current = route;
     if (!matching || isBonusReturnSnapshotConsumed(matching)) return;
+    if (isTransitionCancelled(transitionSeq)) {
+      consumeBonusReturnSnapshot(matching);
+      completeOwnerScroll('bonus-list-return', transitionSeq);
+      return;
+    }
+    // 全局设 scrollRestoration='manual' 后，在 POP 首帧同步回填离开前滚位，不依赖上一页已归零
+    if (matching.scrollY > 0 && Math.abs(window.scrollY - matching.scrollY) > 1) {
+      window.scrollTo({ top: matching.scrollY, behavior: 'instant' });
+    }
 
     const session = {};
     activeReturnSession = session;
@@ -225,6 +238,7 @@ export function useBonusListReturn(args: {
       removeResize();
       if (raf) cancelAnimationFrame(raf);
       removeFirstKey();
+      completeOwnerScroll('bonus-list-return', transitionSeq);
     };
     detachCancel = attachBonusReturnCancelListeners(window, invalidate);
 
@@ -284,6 +298,7 @@ export function useBonusListReturn(args: {
       consumeBonusReturnSnapshot(matching);
       detachCancel();
       removeResize();
+      completeOwnerScroll('bonus-list-return', transitionSeq);
       if (!withFirstKeyAvoidance || !focusedElement || !rootRef.current) return;
       firstKeyActive = true;
       const cancelOther = () => removeFirstKey();
@@ -430,7 +445,7 @@ export function useBonusListReturn(args: {
       removeFirstKey();
       unmarkFocus?.();
     };
-  }, [location.key, location.pathname, location.search, matching, q, cat, lv, rootRef]);
+  }, [location.key, location.pathname, location.search, matching, q, cat, lv, rootRef, completeOwnerScroll, isTransitionCancelled, transitionSeq]);
 
   const captureRowClick = useCallback(
     (target: { kind: 'bonus' | 'civ'; civ: string; idx: string; destinationPath: string }) => (event: MouseEvent<HTMLAnchorElement>) => {

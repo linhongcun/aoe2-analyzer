@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import type { FormationAge } from './useFormationsOrigin';
 
 const TOP_SAFE_GAP_PX = 12, BOTTOM_SAFE_GAP_PX = 16, SAFETY_INTERIOR_PX = 0.5;
@@ -51,6 +52,7 @@ export function useFormationAgeViewport({ rootRef, civ, effectiveAge, ready, fai
   readonly ready: boolean; readonly failed: boolean;
 }) {
   const location = useLocation(), navigationType = useNavigationType();
+  const { transitionSeq, reserveOwner, completeOwnerScroll } = useRouteScrollContext();
   const nextTokenRef = useRef(0), pendingRef = useRef<PendingAgeAnchor | null>(null);
   const [pendingState, setPendingState] = useState<PendingAgeAnchor | null>(null);
   const updatePending = useCallback((next: PendingAgeAnchor | null) => { pendingRef.current = next; setPendingState(next); }, []);
@@ -58,15 +60,22 @@ export function useFormationAgeViewport({ rootRef, civ, effectiveAge, ready, fai
   const begin = useCallback((age: FormationAge, search: string) => {
     const root = rootRef.current, stepper = root?.querySelector<HTMLElement>('.fm-age-radiogroup');
     if (!civ || !root || !stepper) return;
+    reserveOwner({
+      ownerId: 'formations-age-viewport',
+      mode: 'next-forward',
+      targetPageKey: `tool:formations:${civ.toLowerCase()}`,
+      expectedSearch: search,
+    });
     nextTokenRef.current += 1;
     updatePending({
       token: nextTokenRef.current, age, civ, search, beforeTop: stepper.getBoundingClientRect().top,
       panelHeight: root.querySelector<HTMLElement>('[data-testid="formation-route-panel"]')?.getBoundingClientRect().height ?? 0,
       status: 'waiting', anchorEnabled: true,
     });
-  }, [civ, rootRef, updatePending]);
+  }, [civ, reserveOwner, rootRef, updatePending]);
 
   const pending = pendingState && pendingState.civ === civ && pendingState.search === location.search && navigationType !== 'POP' ? pendingState : null;
+  useClaimRouteScroll(Boolean(pending), 'formations-age-viewport');
 
   useEffect(() => {
     if (!pendingState || (pendingState.civ === civ && pendingState.search === location.search && navigationType !== 'POP')) return;
@@ -120,10 +129,15 @@ export function useFormationAgeViewport({ rootRef, civ, effectiveAge, ready, fai
     if (shouldRestoreFormationAgeFocus({ hasActiveElement: Boolean(active), activeIsBody: active === document.body, activeInsideStepper: Boolean(activeStepButton), activeIsTargetAge: activeStepButton === targetButton })) {
       targetButton?.focus({ preventScroll: true });
     }
-    if (failed) { updatePending({ ...current, status: 'error-settled' }); return; }
+    if (failed) {
+      updatePending({ ...current, status: 'error-settled' });
+      completeOwnerScroll('formations-age-viewport', transitionSeq);
+      return;
+    }
     updatePending({ ...current, status: 'settled' });
+    completeOwnerScroll('formations-age-viewport', transitionSeq);
     requestAnimationFrame(() => { if (pendingRef.current?.token === current.token && pendingRef.current.status === 'settled') updatePending(null); });
-  }, [effectiveAge, failed, pending, ready, rootRef, updatePending]);
+  }, [completeOwnerScroll, effectiveAge, failed, pending, ready, rootRef, transitionSeq, updatePending]);
 
   const resumeAfterError = useCallback(() => {
     const cur = pendingRef.current;

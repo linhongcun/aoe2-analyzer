@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { NavigationType } from 'react-router-dom';
+import { useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 
 const RETURN_ANCHOR_PREFIX = 'aoe2-sim-return-anchor:';
 
@@ -63,34 +64,69 @@ function measureViewportSafeBounds(): { topSafe: number; bottomSafe: number } {
 
 /** Manages jump-to-result, jump-to-changed-target, return-to-selection, and cross-page detail anchor restoration. */
 export function useSimReturnFocus({
-  locationKey,
-  navigationType,
   resultHeadingRef,
 }: {
-  locationKey: string;
-  navigationType: NavigationType;
+  locationKey?: string;
+  navigationType?: NavigationType;
   resultHeadingRef: RefObject<HTMLHeadingElement>;
 }) {
+  const {
+    transitionSeq,
+    currentEntryId,
+    isTrueHistoryPop,
+    isTransitionCancelled,
+    subscribeTransitionCancel,
+    reserveOwner,
+    claimOwner,
+    releaseReservation,
+    completeOwnerScroll,
+  } = useRouteScrollContext();
   const lastInteractedElRef = useRef<HTMLElement | null>(null);
   const returnPointRef = useRef<{ scrollY: number; el: HTMLElement | null } | null>(null);
   const [highlightTargetId, setHighlightTargetId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (navigationType !== 'POP') return;
-    const anchor = readDetailReturnAnchor(locationKey);
-    if (!anchor) return;
+    if (!isTrueHistoryPop) return;
+    if (isTransitionCancelled(transitionSeq)) {
+      readDetailReturnAnchor(currentEntryId);
+      completeOwnerScroll('sim-return', transitionSeq);
+      return;
+    }
+    const anchor = readDetailReturnAnchor(currentEntryId);
+    if (!anchor) {
+      releaseReservation('sim-return');
+      return;
+    }
+    claimOwner('sim-return', transitionSeq);
 
     let cancelled = false;
+    let raf1 = 0;
+    let raf2 = 0;
+    let timer = 0;
     const stop = () => {
+      if (cancelled) return;
       cancelled = true;
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      if (timer) window.clearTimeout(timer);
+      raf1 = 0;
+      raf2 = 0;
+      timer = 0;
+      window.removeEventListener('wheel', stop);
+      window.removeEventListener('touchstart', stop);
+      window.removeEventListener('pointerdown', stop);
+      window.removeEventListener('keydown', stop);
+      unsubscribeCancel();
+      completeOwnerScroll('sim-return', transitionSeq);
     };
+    const unsubscribeCancel = subscribeTransitionCancel(transitionSeq, stop);
     window.addEventListener('wheel', stop, { passive: true, once: true });
     window.addEventListener('touchstart', stop, { passive: true, once: true });
     window.addEventListener('pointerdown', stop, { passive: true, once: true });
     window.addEventListener('keydown', stop, { once: true });
 
     const align = () => {
-      if (cancelled) return;
+      if (cancelled || isTransitionCancelled(transitionSeq)) return;
       const root = document.getElementById('simwork');
       if (!root) return;
       const matches = [...root.querySelectorAll<HTMLAnchorElement>(`a[href="${CSS.escape(anchor.href)}"]`)];
@@ -103,22 +139,23 @@ export function useSimReturnFocus({
       link.focus({ preventScroll: true });
     };
 
-    const raf1 = window.requestAnimationFrame(() => {
+    raf1 = window.requestAnimationFrame(() => {
+      raf1 = 0;
       align();
-      window.requestAnimationFrame(align);
+      raf2 = window.requestAnimationFrame(() => {
+        raf2 = 0;
+        align();
+      });
     });
-    const timer = window.setTimeout(align, 120);
+    timer = window.setTimeout(() => {
+      align();
+      stop();
+    }, 120);
 
     return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(raf1);
-      window.clearTimeout(timer);
-      window.removeEventListener('wheel', stop);
-      window.removeEventListener('touchstart', stop);
-      window.removeEventListener('pointerdown', stop);
-      window.removeEventListener('keydown', stop);
+      stop();
     };
-  }, [navigationType, locationKey]);
+  }, [claimOwner, completeOwnerScroll, currentEntryId, isTransitionCancelled, isTrueHistoryPop, releaseReservation, subscribeTransitionCancel, transitionSeq]);
 
   const recordInteracted = useCallback((el?: HTMLElement | null) => {
     if (el) lastInteractedElRef.current = el;
@@ -182,9 +219,15 @@ export function useSimReturnFocus({
 
   const handleBeforeDetailLink = useCallback(
     (el: HTMLElement | null) => {
-      saveDetailReturnAnchor(locationKey, el);
+      reserveOwner({
+        ownerId: 'sim-return',
+        mode: 'return-pop',
+        sourceEntryId: currentEntryId,
+        sourcePageKey: 'tool:simulator',
+      });
+      saveDetailReturnAnchor(currentEntryId, el);
     },
-    [locationKey],
+    [currentEntryId, reserveOwner],
   );
 
   return {

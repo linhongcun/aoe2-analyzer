@@ -10,6 +10,7 @@ import {
   revealCatalogKeyboardFocus,
 } from '../utils/entityCatalogDom';
 import { consumeEntityReturnSnapshot, type EntityCatalogRestoreRequest } from '../utils/entityCatalogReturn';
+import { useRouteScrollContext } from '../utils/routeScrollOwner';
 
 export function getEntityDesktopSnapshot(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
@@ -226,9 +227,16 @@ export function useEntityCatalogReturnRestore(args: {
     onRestoreTarget,
   } = args;
   const consumedKeysRef = useRef(new Set<string>());
+  const { transitionSeq, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll } = useRouteScrollContext();
 
   useEffect(() => {
     if (!restoreRequest || blockedOrLoading || consumedKeysRef.current.has(restoreRequest.key)) return;
+    if (isTransitionCancelled(transitionSeq)) {
+      consumedKeysRef.current.add(restoreRequest.key);
+      consumeEntityReturnSnapshot(restoreRequest.originId);
+      completeOwnerScroll('entity-catalog-return', transitionSeq);
+      return;
+    }
     const expectedView = restoreRequest.snapshot.listView;
     const targetId = restoreRequest.entityId;
     const finishConsume = () => {
@@ -243,12 +251,13 @@ export function useEntityCatalogReturnRestore(args: {
 
     if (!hasEntity(targetId)) {
       const frame = window.requestAnimationFrame(() => {
-        if (consumedKeysRef.current.has(restoreRequest.key)) return;
+        if (consumedKeysRef.current.has(restoreRequest.key) || isTransitionCancelled(transitionSeq)) return;
         finishConsume();
         onRestoreMissing();
         const firstLink = rootRef.current?.querySelector<HTMLElement>(linkSelector);
         if (firstLink) firstLink.focus({ preventScroll: true });
         else focusCatalogFallback(rootRef.current, searchRef.current, resultsHeadingRef.current);
+        completeOwnerScroll('entity-catalog-return', transitionSeq);
       });
       return () => window.cancelAnimationFrame(frame);
     }
@@ -258,14 +267,18 @@ export function useEntityCatalogReturnRestore(args: {
     let settleTimer = 0;
     const userEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
     const stopSettle = () => {
+      if (stopped) return;
       stopped = true;
       if (raf2) window.cancelAnimationFrame(raf2);
       if (settleTimer) window.clearTimeout(settleTimer);
       for (const ev of userEvents) window.removeEventListener(ev, stopSettle);
+      unsubscribeCancel();
+      completeOwnerScroll('entity-catalog-return', transitionSeq);
     };
+    const unsubscribeCancel = subscribeTransitionCancel(transitionSeq, stopSettle);
 
     const raf1 = window.requestAnimationFrame(() => {
-      if (consumedKeysRef.current.has(restoreRequest.key)) return;
+      if (stopped || consumedKeysRef.current.has(restoreRequest.key) || isTransitionCancelled(transitionSeq)) return;
       const root = rootRef.current;
       const card = root?.querySelector<HTMLElement>(cardSelector(targetId)) ?? null;
       const link = card?.querySelector<HTMLAnchorElement>(linkSelector) ?? null;
@@ -276,13 +289,13 @@ export function useEntityCatalogReturnRestore(args: {
       link.focus({ preventScroll: true });
       for (const ev of userEvents) window.addEventListener(ev, stopSettle, { passive: true, once: true });
       raf2 = window.requestAnimationFrame(() => {
-        if (stopped) return;
+        if (stopped || isTransitionCancelled(transitionSeq)) return;
         const settledCard = rootRef.current?.querySelector<HTMLElement>(cardSelector(targetId)) ?? null;
         const settledLink = settledCard?.querySelector<HTMLAnchorElement>(linkSelector) ?? null;
         if (settledCard) refineEntityCardPosition(rootRef.current, settledCard, restoreRequest.snapshot, view, isDesktop);
         settledLink?.focus({ preventScroll: true });
         settleTimer = window.setTimeout(() => {
-          if (stopped) return;
+          if (stopped || isTransitionCancelled(transitionSeq)) return;
           const finalCard = rootRef.current?.querySelector<HTMLElement>(cardSelector(targetId)) ?? null;
           if (finalCard) refineEntityCardPosition(rootRef.current, finalCard, restoreRequest.snapshot, view, isDesktop);
           stopSettle();
@@ -307,5 +320,9 @@ export function useEntityCatalogReturnRestore(args: {
     resultsHeadingRef,
     onRestoreMissing,
     onRestoreTarget,
+    transitionSeq,
+    isTransitionCancelled,
+    subscribeTransitionCancel,
+    completeOwnerScroll,
   ]);
 }

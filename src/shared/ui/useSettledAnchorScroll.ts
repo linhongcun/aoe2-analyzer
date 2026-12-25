@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigationType } from 'react-router-dom';
+import { useRouteScrollContext } from '../utils/routeScrollOwner';
 
 interface SettledAnchorScrollOptions {
   targetId: string | null;
@@ -11,43 +11,146 @@ interface SettledAnchorScrollOptions {
   timeoutMs?: number;
 }
 
-
 interface AnchorActivationOptions {
-  entityId: string | number | undefined;
-  enabled: boolean;
-  locationKey: string;
+  readonly entityId: string | number | undefined;
+  readonly targetId: string | null;
+  readonly enabled: boolean;
 }
 
-export function useAnchorActivation({ entityId, enabled, locationKey }: AnchorActivationOptions) {
-  const navigationType = useNavigationType();
-  const seqRef = useRef(0);
-  const makeActivation = useCallback(
-    (reason: string) => {
-      seqRef.current += 1;
-      return { key: `${reason}:${entityId ?? 'pending'}:${locationKey}:${seqRef.current}`, seq: seqRef.current };
-    },
-    [entityId, locationKey],
-  );
-  const [activation, setActivation] = useState<{ key: string; seq: number } | null>(() =>
-    enabled ? { key: `initial:${entityId ?? 'pending'}:${locationKey}:0`, seq: 0 } : null,
-  );
-  const prevRef = useRef({ active: enabled, locationKey, entityId });
+interface AnchorActivationState {
+  readonly entityId: string | number | undefined;
+  readonly targetId: string | null;
+  readonly enabled: boolean;
+  readonly lastTransitionSeq: number;
+  readonly settledForTarget: boolean;
+  readonly activation: { key: string; seq: number } | null;
+  readonly seq: number;
+}
 
-  useEffect(() => {
-    const prev = prevRef.current;
-    prevRef.current = { active: enabled, locationKey, entityId };
-    const explicitReturn = navigationType === 'POP' && prev.locationKey !== locationKey;
-    const shouldActivate = enabled && (!prev.active || prev.entityId !== entityId || explicitReturn);
-    const timer = setTimeout(() => {
-      if (!enabled) setActivation(null);
-      else if (shouldActivate) setActivation(makeActivation('route'));
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [enabled, entityId, locationKey, makeActivation, navigationType]);
+export function useAnchorActivation({ entityId, targetId, enabled }: AnchorActivationOptions) {
+  const { transitionSeq, navigationIntent, suppressAnchorOnHistoryPop } = useRouteScrollContext();
+  const [state, setState] = useState<AnchorActivationState>(() => {
+    const active = enabled && Boolean(targetId);
+    if (!active) {
+      return { entityId, targetId, enabled, lastTransitionSeq: transitionSeq, settledForTarget: false, activation: null, seq: 0 };
+    }
+    if (suppressAnchorOnHistoryPop) {
+      return { entityId, targetId, enabled, lastTransitionSeq: transitionSeq, settledForTarget: true, activation: null, seq: 0 };
+    }
+    return {
+      entityId,
+      targetId,
+      enabled,
+      lastTransitionSeq: transitionSeq,
+      settledForTarget: true,
+      activation: { key: `initial:${entityId ?? 'pending'}:${targetId}:0`, seq: 0 },
+      seq: 0,
+    };
+  });
 
-  const activate = useCallback(() => setActivation(makeActivation('chapter')), [makeActivation]);
-  const clear = useCallback(() => setActivation(null), []);
-  return { activation, activate, clear };
+  let current = state;
+  const inputsChanged =
+    state.entityId !== entityId ||
+    state.targetId !== targetId ||
+    state.enabled !== enabled ||
+    state.lastTransitionSeq !== transitionSeq;
+
+  if (inputsChanged) {
+    if (!enabled || !targetId) {
+      current = {
+        entityId,
+        targetId,
+        enabled,
+        lastTransitionSeq: transitionSeq,
+        settledForTarget: false,
+        activation: null,
+        seq: state.seq,
+      };
+    } else if (!state.enabled || state.entityId !== entityId || state.targetId !== targetId) {
+      if (suppressAnchorOnHistoryPop) {
+        current = {
+          entityId,
+          targetId,
+          enabled,
+          lastTransitionSeq: transitionSeq,
+          settledForTarget: true,
+          activation: null,
+          seq: state.seq,
+        };
+      } else {
+        const nextSeq = state.seq + 1;
+        current = {
+          entityId,
+          targetId,
+          enabled,
+          lastTransitionSeq: transitionSeq,
+          settledForTarget: true,
+          activation: { key: `route:${entityId ?? 'pending'}:${targetId}:${nextSeq}`, seq: nextSeq },
+          seq: nextSeq,
+        };
+      }
+    } else if (navigationIntent === 'same-page-replace') {
+      current = {
+        ...state,
+        lastTransitionSeq: transitionSeq,
+      };
+    } else if (navigationIntent === 'history-pop') {
+      if (suppressAnchorOnHistoryPop) {
+        current = {
+          ...state,
+          lastTransitionSeq: transitionSeq,
+          settledForTarget: true,
+          activation: null,
+        };
+      } else if (!state.settledForTarget) {
+        const nextSeq = state.seq + 1;
+        current = {
+          ...state,
+          lastTransitionSeq: transitionSeq,
+          settledForTarget: true,
+          activation: { key: `pop:${entityId ?? 'pending'}:${targetId}:${nextSeq}`, seq: nextSeq },
+          seq: nextSeq,
+        };
+      } else {
+        current = {
+          ...state,
+          lastTransitionSeq: transitionSeq,
+        };
+      }
+    } else {
+      const nextSeq = state.seq + 1;
+      current = {
+        ...state,
+        lastTransitionSeq: transitionSeq,
+        settledForTarget: true,
+        activation: { key: `route:${entityId ?? 'pending'}:${targetId}:${nextSeq}`, seq: nextSeq },
+        seq: nextSeq,
+      };
+    }
+    setState(current);
+  }
+
+  const activate = useCallback(() => {
+    setState((prev) => {
+      const nextSeq = prev.seq + 1;
+      return {
+        ...prev,
+        entityId,
+        targetId,
+        enabled,
+        lastTransitionSeq: transitionSeq,
+        settledForTarget: true,
+        activation: { key: `chapter:${entityId ?? 'pending'}:${targetId ?? 'none'}:${nextSeq}`, seq: nextSeq },
+        seq: nextSeq,
+      };
+    });
+  }, [enabled, entityId, targetId, transitionSeq]);
+
+  const clear = useCallback(() => {
+    setState((prev) => ({ ...prev, activation: null }));
+  }, []);
+
+  return { activation: current.activation, activate, clear };
 }
 
 const PAGE_SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
@@ -95,6 +198,9 @@ export function useSettledAnchorScroll({
     let timeoutTimer = 0;
     let lastHeight = 0;
     let fontsReady = true;
+    let hasScrolledOnce = false;
+    const initialInnerWidth = window.innerWidth;
+    const initialDpr = window.devicePixelRatio || 1;
 
     const target = () => document.getElementById(targetId);
     const stableInputsReady = () => resourcesReadyRef.current && fontsReady;
@@ -158,7 +264,13 @@ export function useSettledAnchorScroll({
       clearFrame();
       frame = window.requestAnimationFrame(() => {
         frame = 0;
-        if (!cancelled && !settled) target()?.scrollIntoView({ block: 'start', behavior });
+        if (!cancelled && !settled) {
+          const el = target();
+          if (el) {
+            hasScrolledOnce = true;
+            el.scrollIntoView({ block: 'start', behavior });
+          }
+        }
       });
     };
     const scheduleSettle = () => {
@@ -240,7 +352,11 @@ export function useSettledAnchorScroll({
       if (nearVerticalScrollbar || nearHorizontalScrollbar) cancel();
     }
     function onWindowResize() {
-      cancel();
+      // 忽略首次滚动前及仅高度变化（如移动端地址栏伸缩）引发的非用户缩放 resize
+      if (!hasScrolledOnce) return;
+      const widthChanged = Math.abs(window.innerWidth - initialInnerWidth) > 1;
+      const dprChanged = Math.abs((window.devicePixelRatio || 1) - initialDpr) > 0.01;
+      if (widthChanged || dprChanged) cancel();
     }
     function onWindowScroll() {
       if (settled) cancel();

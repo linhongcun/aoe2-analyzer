@@ -4,6 +4,7 @@ import { civByEn } from '../../../data';
 import { useCore } from '../../../data/hooks';
 import { DetailSection } from '../../../shared/ui/DetailBlocks';
 import { Icon } from '../../../shared/ui/Icon';
+import { useSuppressAnchorOnHistoryPop } from '../../../shared/utils/routeScrollOwner';
 import {
   BANKING_TECH_ID,
   COINAGE_TECH_ID,
@@ -45,10 +46,11 @@ function SetClause({ before, rate }: { before: ReactNode; rate: MarketRate | nul
  */
 export function MarketFees({ buildingId, facts }: { buildingId: number; facts?: MarketFeeFacts }) {
   const location = useLocation();
+  const suppressAnchorOnHistoryPop = useSuppressAnchorOnHistoryPop();
   const shown = buildingId === MARKET_BUILDING_ID;
   useEffect(() => {
-    if (!shown || location.hash !== `#${MARKET_FEE_ANCHOR}`) return;
-    // issue 1779：双 rAF 等待 DetailChapterNav 首次同步 --detail-nav-top / --detail-chapter-bar-h，确保标题不被吸顶条遮挡。
+    if (!shown || suppressAnchorOnHistoryPop || location.hash !== `#${MARKET_FEE_ANCHOR}`) return;
+    // 双 rAF 等待 DetailChapterNav 首次同步 --detail-nav-top / --detail-chapter-bar-h，确保标题不被吸顶条遮挡。
     let inner = 0;
     const outer = window.requestAnimationFrame(() => {
       inner = window.requestAnimationFrame(() => {
@@ -59,7 +61,7 @@ export function MarketFees({ buildingId, facts }: { buildingId: number; facts?: 
       window.cancelAnimationFrame(outer);
       if (inner) window.cancelAnimationFrame(inner);
     };
-  }, [location.hash, shown]);
+  }, [location.hash, shown, suppressAnchorOnHistoryPop]);
   if (!shown) return null;
   const data = facts ?? marketFeeFacts();
   const civ = civByEn(SARACENS_EN)?.zh ?? SARACENS_EN;

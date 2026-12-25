@@ -3,6 +3,30 @@ import type { SearchReturnRecord, SearchTrigger, SearchTriggerDescriptor } from 
 const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ', 'Tab']);
 const GROUP_SELECTOR = '[role="radiogroup"][aria-label], [role="group"][aria-label]';
 
+export const PENDING_LOAD_SELECTOR =
+  '[aria-busy="true"], .dash-skeleton, .econ-loading, .et-skeleton, .civ-tt-skel, .civ-kit-status, [data-t="affects-loading"], [data-t="simw-loading"], [data-testid="formations-loading"], .map-wb-fallback, .bonus-loading';
+
+/** 仅当 main 可见子元素全为 Loading 或全页加载占位时返回 true。 */
+export function isMainShowingLoading(main: HTMLElement | null): boolean {
+  if (!main) return true;
+  const visibleChildren = [...main.children].filter((child) => isVisible(child));
+  if (visibleChildren.length === 0) return true;
+  return visibleChildren.every(
+    (child) =>
+      (child.tagName === 'P' && child.textContent?.trim() === '加载中…') ||
+      child.classList.contains('td-full-state'),
+  );
+}
+
+/** 检查 main 内是否存在明确加载指示器（绝不裸匹配常驻 role="status"）。 */
+export function hasPendingLoadIndicator(main: HTMLElement | null): boolean {
+  if (!main) return false;
+  for (const el of main.querySelectorAll(PENDING_LOAD_SELECTOR)) {
+    if (isVisible(el)) return true;
+  }
+  return false;
+}
+
 export function isVisible(el: Element | null | undefined): el is HTMLElement {
   return el instanceof HTMLElement && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 }

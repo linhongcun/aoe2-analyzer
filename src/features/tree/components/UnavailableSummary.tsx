@@ -12,6 +12,7 @@ import {
 } from '../../../domain/treeUnavailable';
 import { img } from '../../../shared/ui/art';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
+import { useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 
 function useSummaryInsets() {
@@ -53,6 +54,7 @@ export function UnavailableSummary({
   restoreFocus?: string;
 }) {
   const location = useLocation();
+  const { transitionSeq, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll } = useRouteScrollContext();
   const { core, trees, retry } = resources;
   const summary = useMemo(() => (core.data && trees.data ? unavailableSummary(trees.data, core.data, civ.en) : null), [core.data, trees.data, civ.en]);
   const failed = core.error || trees.error;
@@ -72,6 +74,7 @@ export function UnavailableSummary({
   const textarea = useRef<HTMLTextAreaElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
   const restored = useRef(false);
+  const armedSeqRef = useRef<number | null>(null);
   const returnCopyFocus = useRef(false);
   const { root, header, context, insets } = useSummaryInsets();
 
@@ -83,20 +86,64 @@ export function UnavailableSummary({
     }
   }, [copy]);
   useEffect(() => {
-    if (!restoreFocus || restored.current || pending) return;
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
+    if (!restoreFocus || restored.current) return;
+    if (armedSeqRef.current === null) armedSeqRef.current = transitionSeq;
+    const armedSeq = armedSeqRef.current;
+    let cancelled = false;
+    let frame = 0;
+    let innerFrame = 0;
+    const consumeAndComplete = () => {
+      if (restored.current) return;
+      restored.current = true;
+      window.history.replaceState(consumeTreeSummaryHistory(window.history.state, civ.en), '');
+      completeOwnerScroll('tree-summary-return', armedSeq);
+    };
+    const cancelPending = () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      if (innerFrame) cancelAnimationFrame(innerFrame);
+      frame = 0;
+      innerFrame = 0;
+      consumeAndComplete();
+    };
+    if (isTransitionCancelled(armedSeq)) {
+      cancelPending();
+      return;
+    }
+    const unsubscribe = subscribeTransitionCancel(armedSeq, cancelPending);
+    if (pending) {
+      return () => {
+        cancelled = true;
+        unsubscribe();
+      };
+    }
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (cancelled || restored.current || isTransitionCancelled(armedSeq)) {
+        if (!restored.current) cancelPending();
+        return;
+      }
+      innerFrame = requestAnimationFrame(() => {
+        innerFrame = 0;
+        if (cancelled || restored.current || isTransitionCancelled(armedSeq)) {
+          if (!restored.current) cancelPending();
+          return;
+        }
         const target =
           [...(root.current?.querySelectorAll<HTMLElement>('[data-summary-key]') ?? [])].find((node) => node.dataset.summaryKey === restoreFocus) ??
           root.current?.querySelector<HTMLElement>('#tree-unavailable-title');
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: 'center' });
-        restored.current = true;
-        window.history.replaceState(consumeTreeSummaryHistory(window.history.state, civ.en), '');
+        consumeAndComplete();
       });
     });
-    return () => cancelAnimationFrame(frame);
-  }, [restoreFocus, pending, summary, root, civ.en]);
+    return () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      if (innerFrame) cancelAnimationFrame(innerFrame);
+      unsubscribe();
+    };
+  }, [restoreFocus, pending, summary, root, civ.en, transitionSeq, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll]);
 
   const doCopy = async (fromFallback = false) => {
     if (!available || busy.current) return;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useNavigationType } from 'react-router-dom';
 import { hasUnitRankTechParam } from '../../domain/unitCivRankFilter';
 import { useAnchorActivation, useSettledAnchorScroll } from '../../shared/ui/useSettledAnchorScroll';
+import { useRouteScrollContext } from '../../shared/utils/routeScrollOwner';
 import { CONVERSION_ANCHOR, MONK_ID } from './conversion';
 import { computeUnitFormAnchorScrollDelta, type PendingUnitFormAnchor, type UnitFormAnchorRequest } from './unitFormAnchor';
 
@@ -62,6 +63,14 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
   const { unitId, workspace, hasSavedReverseReaderLocation, showCivRank, showPeers, treesReady } = opts;
   const { key: locationKey, search, hash } = loc;
   const navigationType = useNavigationType();
+  const {
+    transitionSeq,
+    suppressAnchorOnHistoryPop,
+    isTransitionCancelled,
+    reserveOwner,
+    claimOwner,
+    completeOwnerScroll,
+  } = useRouteScrollContext();
   const tab = new URLSearchParams(search).get('tab');
   const hasRankTechParam = hasUnitRankTechParam(search);
   const explicitSectionNavigation = (hash === `#${UNIT_NOTES_ANCHOR}` || hash === `#${UNIT_COUNTER_ANCHOR}`) && navigationType !== 'POP';
@@ -73,9 +82,6 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
   const pendingTreesAlignRef = useRef<{ unitId: number; locationKey: string; targetId: 'unit-civ-rank' } | null>(null);
   const pendingFormAnchorRef = useRef<PendingUnitFormAnchor | null>(null);
   const handledFormAnchorRef = useRef<{ unitId: number; locationKey: string } | null>(null);
-  const scrollPositionsRef = useRef(new Map<string, number>());
-  const currentLocationKeyRef = useRef(locationKey);
-  const latestScrollYRef = useRef(0);
   const lastScrollEffectKeyRef = useRef(locationKey);
 
   const captureFormSwitch = useCallback((request: UnitFormAnchorRequest) => {
@@ -83,28 +89,20 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       request.anchorEl?.closest<HTMLElement>('[data-t="unit-form-archetype-switch"]') ??
       document.querySelector<HTMLElement>('[data-t="unit-form-archetype-switch"]');
     if (!anchor) return;
+    reserveOwner({
+      ownerId: 'unit-form-switch',
+      mode: 'next-forward',
+      targetPageKey: `detail:unit:${request.targetUnitId}`,
+    });
     pendingFormAnchorRef.current = {
       targetUnitId: request.targetUnitId,
       focusSelector: request.focusSelector,
       beforeTop: anchor.getBoundingClientRect().top,
       capturedAt: performance.now(),
     };
-  }, []);
-
-  useEffect(() => {
-    const saveScrollPosition = () => {
-      const historyKey = (window.history.state as { key?: unknown } | null)?.key;
-      const key = typeof historyKey === 'string' ? historyKey : currentLocationKeyRef.current;
-      latestScrollYRef.current = window.scrollY;
-      scrollPositionsRef.current.set(key, window.scrollY);
-    };
-    saveScrollPosition();
-    window.addEventListener('scroll', saveScrollPosition, { passive: true });
-    return () => window.removeEventListener('scroll', saveScrollPosition);
-  }, []);
+  }, [reserveOwner]);
 
   useLayoutEffect(() => {
-    currentLocationKeyRef.current = locationKey;
     const pending = pendingFormAnchorRef.current;
     if (!pending) return;
     if (unitId !== pending.targetUnitId) {
@@ -112,14 +110,20 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       return;
     }
     pendingFormAnchorRef.current = null;
-    if (performance.now() - pending.capturedAt <= FORM_ANCHOR_TIMEOUT_MS && applyUnitFormAnchor(pending)) {
-      handledFormAnchorRef.current = { unitId, locationKey };
+    if (performance.now() - pending.capturedAt <= FORM_ANCHOR_TIMEOUT_MS) {
+      claimOwner('unit-form-switch', transitionSeq);
+      if (!isTransitionCancelled(transitionSeq) && applyUnitFormAnchor(pending)) {
+        handledFormAnchorRef.current = { unitId, locationKey };
+      }
+      completeOwnerScroll('unit-form-switch', transitionSeq);
     }
   });
 
-  const historyEnabled = tab === 'history' && !workspace && !hasSavedReverseReaderLocation;
+  const historyEnabled = tab === 'history' && !workspace && !hasSavedReverseReaderLocation && !suppressAnchorOnHistoryPop;
   const { activation: historyActivation, activate: activateHistory, clear: clearHistoryActivation } = useAnchorActivation({
-    entityId: unitId, enabled: historyEnabled, locationKey,
+    entityId: unitId,
+    targetId: 'unit-history',
+    enabled: historyEnabled,
   });
   const treesStable = treesReady || opts.treesError || (!opts.treesPending && !treesReady);
   useSettledAnchorScroll({
@@ -157,9 +161,9 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     }
 
     if (hasSavedReverseReaderLocation && !explicitSectionNavigation) { pendingTreesAlignRef.current = null; return; }
+    if (suppressAnchorOnHistoryPop) { pendingTreesAlignRef.current = null; return; }
 
     const mountedPop = locationChanged && prev !== null && navigationType === 'POP';
-    const restoreMountedPop = mountedPop && !workspace && tab === null && hash === '';
     const nonHistoryKey = `${unitId ?? ''}:${workspace}:${tab ?? ''}:${hash}:${showCivRank && hasRankTechParam ? 'rank' : ''}`;
     if (tab !== 'history' && !mountedPop && lastNonHistoryKeyRef.current === nonHistoryKey) return;
     lastNonHistoryKeyRef.current = tab === 'history' ? null : nonHistoryKey;
@@ -178,8 +182,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
 
     pendingTreesAlignRef.current = null;
     if (handledFormAnchor) {
-      latestScrollYRef.current = window.scrollY;
-      scrollPositionsRef.current.set(locationKey, window.scrollY);
+      return;
     } else if (workspace) {
       document.getElementById('unit-sim')?.scrollIntoView({ block: 'start' });
     } else if (tab === 'rel') {
@@ -201,18 +204,9 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
         lastAnchorRef.current = anchorKey;
         document.getElementById(hashTargetId)?.scrollIntoView({ block: 'start' });
       }
-    } else {
-      if (restoreMountedPop) {
-        const rememberedY = scrollPositionsRef.current.get(locationKey);
-        if (rememberedY !== undefined && Math.abs(window.scrollY - rememberedY) > 1) window.scrollTo(0, rememberedY);
-      } else {
-        window.scrollTo(0, 0);
-      }
-      latestScrollYRef.current = window.scrollY;
-      scrollPositionsRef.current.set(locationKey, window.scrollY);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unitId, workspace, tab, hash, hasSavedReverseReaderLocation, showCivRank, showPeers, hasRankTechParam, navigationType]);
+  }, [unitId, workspace, tab, hash, hasSavedReverseReaderLocation, showCivRank, showPeers, hasRankTechParam, navigationType, suppressAnchorOnHistoryPop]);
 
   useEffect(() => {
     const pending = pendingTreesAlignRef.current;
