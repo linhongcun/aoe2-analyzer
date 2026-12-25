@@ -134,3 +134,58 @@ export function buildSim2dDeployItems(lines: readonly Sim2dDeployLine[], buildin
     ...deployBuildings(buildings, 'rear'),
   ];
 }
+
+export interface MixedAuraFrontlineHint {
+  readonly rowIndex: number;
+  readonly targetRowIndex: number;
+  readonly unitName: string;
+  readonly title: string;
+  readonly body: string;
+  readonly actionLabel: string;
+}
+
+/**
+ * issue 2586：纯数据驱动光环置后温和提醒。
+ * 仅当活动行拥有 mode==='aura' 外放光环、属于近战、其后存在其他有效近战行，
+ * 且本侧其他有效行存在至少 1 名匹配 targetUnits / targetClasses 的受惠友军时触发。
+ */
+export function detectMixedAuraFrontlineHint(
+  view: MixedSideView,
+  side: 'a' | 'b',
+  rowIndex: number,
+  analyticFallback: boolean,
+): MixedAuraFrontlineHint | null {
+  if (analyticFallback || sideHasFieldRowIssue(view, side)) return null;
+  const row = view.rows[rowIndex];
+  const u = row?.unit;
+  if (!row?.resolved || !u || row.resolved.F.ranged) return null;
+  const auraTasks = u.auraTasks?.filter((t) => t.mode === 'aura');
+  if (!auraTasks?.length) return null;
+
+  let lastMeleeIndex = -1;
+  for (let i = 0; i < view.rows.length; i++) {
+    const r = view.rows[i];
+    if (r?.resolved && !r.resolved.F.ranged) lastMeleeIndex = i;
+  }
+  if (lastMeleeIndex <= rowIndex) return null;
+
+  const hasBeneficiary = view.rows.some((allyRow, j) => {
+    if (j === rowIndex || !allyRow.unit || !allyRow.resolved) return false;
+    const ally = allyRow.unit;
+    return auraTasks.some(
+      (task) =>
+        task.targetUnits?.includes(ally.id) ||
+        Boolean(task.targetClasses && ally.datClass !== undefined && task.targetClasses.includes(ally.datClass)),
+    );
+  });
+  if (!hasBeneficiary) return null;
+
+  return {
+    rowIndex,
+    targetRowIndex: lastMeleeIndex,
+    unitName: u.zh,
+    title: '可以让光环源靠后',
+    body: '外放光环单位当前排在近战靠前位置，较易过早阵亡导致光环中断。',
+    actionLabel: '移至近战末行',
+  };
+}

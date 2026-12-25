@@ -10,6 +10,7 @@ import type { Unit } from '../../../domain/types';
 import { CivArtCredit } from '../../../shared/ui/CivArtCredit';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
+import type { DuelRadarController } from '../hooks/useDuelRadar';
 import { useMixedDuelExit, type MixedExitMode } from '../hooks/useMixedDuelExit';
 import type { UseSim2dBatchController, UseSim2dRunState } from '../hooks/useSim2dEngine';
 import { patchMixedEnvInput, resolveMixedEnvFallbackKind, type DuelBattleEnvView } from '../logic/duelEnvView';
@@ -22,6 +23,8 @@ import { mixedSideCanKite } from '../logic/duelKiteView';
 import type { MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import { resolveMixedSide, type MixedFieldError, type MixedSideView } from '../logic/mixedDuel';
 import { mixedObjectChangeHint, type MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
+import { buildMixedPresetInput, type MixedHighlightPreset, type MixedPresetUndoSnapshot } from '../logic/mixedPresets';
+import { canonicalMixedSidesSig, type MixedSteadyBridgeAdapter } from '../logic/mixedQuickLoadBridge';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MIXED_ENGINE_MODEL_LABEL, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { BattleEnvBar } from './BattleEnvBar';
@@ -33,6 +36,7 @@ import { DuelStickyResult, type DuelStickyTone } from './DuelStickyResult';
 import { FriendlyFireToggle } from './FriendlyFireToggle';
 import { MixedBanners, type MixedNotice } from './MixedBanners';
 import { MixedExitConfirm } from './MixedExitConfirm';
+import { MixedPresetsBar } from './MixedPresetsBar';
 import { MixedRules } from './MixedResult';
 import { MixedResultSection } from './MixedResultSection';
 import { MixedSideEditor } from './MixedSideEditor';
@@ -58,6 +62,11 @@ interface MixedDuelInteractionProps {
   canCompute: boolean; shouldRun: boolean; stale: boolean; mixedHasModeledSplash: boolean; effectiveFf: boolean;
   envView: DuelBattleEnvView; aEntityTotal: number; bEntityTotal: number; predictedOverCap: boolean; receiptPhase: MixedReceiptPhase;
   runState: UseSim2dRunState<MixedSimMeta>; batch: UseSim2dBatchController;
+  radar: DuelRadarController<MixedSimMeta>; onRequestRadarScan: () => void; autoPlayNonce: number;
+  presetsOpen: boolean; setPresetsOpen: StateSetter<boolean>;
+  presetError: string | null; setPresetError: StateSetter<string | null>;
+  undoSnapshot: MixedPresetUndoSnapshot | null; setUndoSnapshot: StateSetter<MixedPresetUndoSnapshot | null>;
+  steadyBridge?: MixedSteadyBridgeAdapter;
   matchedBundle: MixedBundle; fallbackError: Extract<MixedFightResult, { status: 'error' }> | null; resolvedBundle: MixedBundle;
   hasVisibleResult: boolean; stickyState: StickyState; retryResources: () => void;
   replacedPositions: readonly string[]; showBuildingsCleanedBanner: boolean;
@@ -73,18 +82,23 @@ interface MixedDuelInteractionProps {
   shareFallbackRef: RefObject<HTMLTextAreaElement>; lastEditRef: MutableRefObject<{ side: 'a' | 'b'; id?: string } | null>;
   resultHeading: RefObject<HTMLHeadingElement>; configError: RefObject<HTMLElement>;
   pendingResultFocusRef: MutableRefObject<{ signature: string; scroll: boolean } | null>; upgradeFocusRef: MutableRefObject<string | null>;
-  lastSelfWrittenRawRef: MutableRefObject<string | null>; bindResultEl: (el: HTMLElement | null) => void;
+  lastSelfWrittenRawRef: MutableRefObject<string | null>;
+  hasRun: boolean;
+  clearPreloadedSnap: () => void;
+  bindResultEl: (el: HTMLElement | null) => void;
 }
 
 export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   const {
     raw, input, seed, bPending, modeMemory, setParams, core, ctx, view, techAnalysis, training, unitEntries, formatUnitLabel, investments,
     ready, legacy, dataMismatch, loadError, protocolErrors, fields, canCompute, shouldRun, stale, mixedHasModeledSplash, effectiveFf,
-    envView, aEntityTotal, bEntityTotal, predictedOverCap, receiptPhase, runState, batch, matchedBundle, fallbackError, resolvedBundle,
+    envView, aEntityTotal, bEntityTotal, predictedOverCap, receiptPhase, runState, batch, radar, onRequestRadarScan, autoPlayNonce,
+    presetsOpen, setPresetsOpen, presetError, setPresetError, undoSnapshot, setUndoSnapshot, steadyBridge,
+    matchedBundle, fallbackError, resolvedBundle,
     hasVisibleResult, stickyState, retryResources, replacedPositions, showBuildingsCleanedBanner, notice, shareFallback, exitMode, techObjectHints,
     pendingModeFocusRef, setComputeSig, setAutoEligible, setHasRun, setPendingUserEditRaw, setPendingSeedRaw, setPendingUpgradeRaw,
     setFocusTick, setCalcEl, setNotice, setShareFallback, setExitMode, setTechObjectHints, shareRequestRef, originFocusRef, pendingKeyboardExitRef, shareFallbackRef,
-    lastEditRef, resultHeading, configError, pendingResultFocusRef, upgradeFocusRef, lastSelfWrittenRawRef, bindResultEl,
+    lastEditRef, resultHeading, configError, pendingResultFocusRef, upgradeFocusRef, lastSelfWrittenRawRef, hasRun, clearPreloadedSnap, bindResultEl,
   } = props;
 
   const nonSeedRaw = useMemo(() => encodeMixedDuel({ ...input, seed: undefined }, { omitB: bPending }).toString(), [input, bPending]);
@@ -105,14 +119,77 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     });
   };
 
+  const clearPresetState = () => {
+    setUndoSnapshot(null);
+    setPresetError(null);
+  };
   const commitInstantParams = (nextParams: URLSearchParams) => {
     const nextRaw = nextParams.toString();
-    if (nextRaw === raw) return;
+    if (nextRaw === raw) {
+      setHasRun(true);
+      setComputeSig(nextRaw);
+      return;
+    }
     setHasRun(true);
     setPendingSeedRaw(nextRaw);
     setComputeSig(nextRaw);
     lastSelfWrittenRawRef.current = nextRaw;
     setParams(nextParams, { replace: true });
+  };
+  const handleLoadPreset = (preset: MixedHighlightPreset) => {
+    if (!core || !ctx) {
+      setPresetError('无法载入，已保留当前配置。');
+      return;
+    }
+    const built = buildMixedPresetInput(ctx, core, DATA_VERSION, preset);
+    if (!built.ok) {
+      setPresetError('无法载入，已保留当前配置。');
+      return;
+    }
+    const prevSteadyOrigin = steadyBridge?.currentOrigin ?? null;
+    const snap: MixedPresetUndoSnapshot = {
+      presetId: preset.id,
+      presetName: preset.name,
+      fieldSummary: preset.fieldCountLabel,
+      prevRaw: raw,
+      prevInput: input,
+      prevWasSubmitted: shouldRun,
+      prevHadRun: hasRun,
+      prevBPending: bPending,
+      prevNotice: notice?.text ?? null,
+      prevSteadyOrigin,
+    };
+    clearPreloadedSnap();
+    radar.invalidate('clear');
+    steadyBridge?.clearOrigin();
+    setPresetError(null);
+    setPresetsOpen(false);
+    setUndoSnapshot(snap);
+    commitInstantParams(encodeMixedDuel(built.input));
+  };
+  const handleUndoPreset = () => {
+    if (!undoSnapshot) return;
+    const snap = undoSnapshot;
+    clearPreloadedSnap();
+    radar.invalidate('clear');
+    setUndoSnapshot(null);
+    setPresetError(null);
+    setNotice(snap.prevNotice ? { kind: 'status', text: snap.prevNotice } : null);
+    const prevParams = encodeMixedDuel(snap.prevInput, { omitB: snap.prevBPending });
+    const prevRaw = prevParams.toString();
+    if (snap.prevSteadyOrigin && canonicalMixedSidesSig(snap.prevInput) === snap.prevSteadyOrigin.boundSideSig) {
+      steadyBridge?.restoreOrigin(snap.prevSteadyOrigin, prevRaw);
+    }
+    lastSelfWrittenRawRef.current = prevRaw;
+    if (!snap.prevWasSubmitted) {
+      setPendingUserEditRaw(prevRaw);
+      setAutoEligible(false);
+      setComputeSig(null);
+      setHasRun(snap.prevHadRun);
+      setParams(prevParams, { replace: true });
+    } else {
+      commitInstantParams(prevParams);
+    }
   };
   const rememberEdit = (side?: 'a' | 'b') => {
     const active = document.activeElement as HTMLElement | null;
@@ -124,6 +201,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   const update = (next: MixedDuelInput, opts?: { preserveSeed?: boolean; editSide?: 'a' | 'b' }) => {
     cancelPendingNotice();
     rememberEdit(opts?.editSide);
+    clearPresetState();
     setNotice(null);
     let sanitizedNext: MixedDuelInput = opts?.preserveSeed ? next : { ...next, seed: undefined };
     if (sanitizedNext.friendlyFire === false && core && ctx) {
@@ -144,8 +222,16 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     setParams(nextParams, { replace: true });
     return nextRaw;
   };
-  const updateSeed = (nextSeed: number | undefined) => { if (canCompute) commitInstantParams(encodeMixedDuel({ ...input, seed: nextSeed })); };
-  const applyInstantToggle = (nextInput: MixedDuelInput) => (shouldRun ? commitInstantParams(encodeMixedDuel(nextInput, { omitB: bPending })) : update(nextInput, { preserveSeed: true }));
+  const updateSeed = (nextSeed: number | undefined) => {
+    if (!canCompute) return;
+    clearPresetState();
+    commitInstantParams(encodeMixedDuel({ ...input, seed: nextSeed }));
+  };
+  const applyInstantToggle = (nextInput: MixedDuelInput) => {
+    clearPresetState();
+    if (shouldRun) commitInstantParams(encodeMixedDuel(nextInput, { omitB: bPending }));
+    else update(nextInput, { preserveSeed: true });
+  };
   const updateFriendlyFire = (nextOn: boolean) => applyInstantToggle(nextOn ? { ...input, friendlyFire: undefined } : { ...input, friendlyFire: false });
   const focusField = (id: string) => {
     const el = document.getElementById(id);
@@ -246,7 +332,12 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         modeBar={
           <DuelModeBar
             active="mix"
-            onSelect={(nextMode, trigger, viaKeyboard) => { if (nextMode !== 'mix') requestExit(nextMode, trigger, viaKeyboard); }}
+            onSelect={(nextMode, trigger, viaKeyboard) => {
+            if (nextMode !== 'mix') {
+              clearPresetState();
+              requestExit(nextMode, trigger, viaKeyboard);
+            }
+          }}
           />
         }
       />
@@ -255,6 +346,15 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       <MixedRules
         hasBuildings={Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0)}
         hasKite={Boolean((input.a.kite === true && view?.a && mixedSideCanKite(view.a)) || (input.b.kite === true && view?.b && mixedSideCanKite(view.b)))}
+      />
+      <MixedPresetsBar
+        open={presetsOpen}
+        onToggleOpen={setPresetsOpen}
+        onLoadPreset={handleLoadPreset}
+        undoSnapshot={undoSnapshot}
+        receiptError={presetError}
+        onUndo={handleUndoPreset}
+        steadyButtonSlot={steadyBridge?.button}
       />
       <MixedBanners
         bPending={bPending} legacy={legacy} dataMismatch={dataMismatch} dataVersion={DATA_VERSION} input={input}
@@ -304,7 +404,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
           fallbackKind={resolveMixedEnvFallbackKind(canCompute, runState.eligibilityFallback, runState.workerError, aEntityTotal, bEntityTotal)}
           capLimit={runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE}
           onChangeElevation={(nextEl) => applyInstantToggle(patchMixedEnvInput(input, { elevation: nextEl }))}
-          onChangeTerrainFormation={(nextTf) => applyInstantToggle(patchMixedEnvInput(input, { terrainFormation: nextTf }))}
+          onChangeTerrain={(nextTf) => applyInstantToggle(patchMixedEnvInput(input, { terrain: nextTf }))}
+          onChangeStaggered={(nextSf) => applyInstantToggle(patchMixedEnvInput(input, { staggered: nextSf }))}
         />
       )}
       {canCompute && mixedHasModeledSplash && view?.a && view.b && (
@@ -325,6 +426,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       <MixedResultSection
         bPending={bPending} shouldRun={shouldRun} legacy={legacy} stale={stale} matchedBundle={matchedBundle}
         fallbackError={fallbackError} resolvedBundle={resolvedBundle} runState={runState} batch={batch}
+        radar={radar as unknown as DuelRadarController<unknown>} onRequestRadarScan={onRequestRadarScan} autoPlayNonce={autoPlayNonce}
         input={input} raw={raw} nonSeedRaw={nonSeedRaw} seed={seed} isReadyDeterministic={isReadyDeterministic}
         formatUnitLabel={formatUnitLabel} bindResultEl={bindResultEl} resultHeading={resultHeading}
         lastEditRef={lastEditRef} pendingDetFocusRef={pendingDetFocusRef} focusField={focusField}

@@ -27,7 +27,7 @@ const runOneCase = (aSpec: [number, string, number, TechChoice], bSpec: [number,
   const A = resolveSide(...aSpec);
   const B = resolveSide(...bSpec);
   const envView = buildDuelBattleEnvView({
-    env: { elevation: el, terrainFormation: 'open' }, isOneVOne: true,
+    env: { elevation: el, terrain: 'open', staggered: 'none' }, isOneVOne: true,
     sideA: { civ: A.civ, age: A.age, techs: selectedTechsOf(A) },
     sideB: { civ: B.civ, age: B.age, techs: selectedTechsOf(B) },
   });

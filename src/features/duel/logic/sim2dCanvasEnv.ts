@@ -102,7 +102,7 @@ export function drawEnvTerrainLayer(
   }
 
   // 窄口隘口 ±2.0 格对称壁面与外侧不可通行 45 度斜纹
-  if (envView.effectiveTf === 'chokepoint') {
+  if (envView.effectiveTerrain === 'chokepoint') {
     const hw = SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_HALF_WIDTH;
     const topWallY = Math.max(0, Math.min(height, toY(-hw)));
     const botWallY = Math.max(0, Math.min(height, toY(hw)));
@@ -187,7 +187,7 @@ export function drawEnvTopBadges(
     }
   }
 
-  if (envView.effectiveTf === 'chokepoint') {
+  if (envView.effectiveTerrain === 'chokepoint') {
     const chokeText = compact ? '窄口 4.0 格' : '窄口隘口 · 通道宽 4.0 格';
     ctx.save();
     ctx.font = font;

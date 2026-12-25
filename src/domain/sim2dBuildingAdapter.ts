@@ -53,6 +53,12 @@ export interface Sim2dBuildingCompilePreview {
   readonly baseProjectiles: number;
   readonly extraProjectiles: number;
   readonly totalProjectiles: number;
+  readonly maxProjectiles: number;
+  readonly nextAt: number | null;
+  readonly maxAtCapacity: number | null;
+  readonly singleUnitId: number | null;
+  readonly garrisonPower: number | null;
+  readonly projectileDataUnknown: boolean;
   readonly primaryShots: number;
   readonly secondaryShots: number;
   readonly minRange: number;
@@ -325,6 +331,12 @@ export function compileSim2dBuildingSlot(
     baseProjectiles: S.rng <= 0 ? 0 : explanation.baseProjectiles,
     extraProjectiles: S.rng <= 0 ? 0 : (explanation.extraProjectiles ?? 0),
     totalProjectiles: totalShots,
+    maxProjectiles: S.rng <= 0 ? 0 : explanation.maxProjectiles,
+    nextAt: explanation.nextAt ?? null,
+    maxAtCapacity: explanation.maxAtCapacity ?? null,
+    singleUnitId: explanation.singleUnitId ?? null,
+    garrisonPower: explanation.garrisonPower ?? null,
+    projectileDataUnknown: S.rng > 0 && (explanation.totalProjectiles === null || explanation.extraProjectiles === null),
     primaryShots,
     secondaryShots,
     minRange: S.minr,

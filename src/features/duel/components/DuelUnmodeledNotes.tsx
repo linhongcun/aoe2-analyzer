@@ -1,4 +1,4 @@
-/** 单位 PK 动态诚实机制提示卡（2D 实算特色机制绿卡 + 回落/未建模黄卡）。 */
+/** 单位 PK 动态诚实机制提示卡（回落/未建模黄卡、每击命中与瓦兰吉说明；issue 2586 已将 modeledCard 迁出至 DuelMechLedger）。 */
 import type { ReactNode } from 'react';
 import { civByEn } from '../../../data';
 import { collectDuelUnmodeled, partitionDuelSpecialMechanisms, type DuelUnmodeledInput, type UnmodeledMechanism } from '../../../domain/duelUnmodeled';
@@ -7,7 +7,6 @@ import type { Unit } from '../../../domain/types';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText, SplitNumText } from '../../../shared/ui/widgets';
-import { buildModeledMechanismView, collectUniqueHeroLimitNotices, resolveRowSpecialTelemetry } from '../logic/duelModeledCopy';
 import type { DuelEngineKind, Sim2dFallbackNotice } from '../logic/sim2dAdapter';
 import { prepareVgDisplay, VgNotes, type VgSide } from './VgNotes';
 import '../duel-result.css';
@@ -53,7 +52,7 @@ function renderCoexistingMechanism(m: UnmodeledMechanism, key: string, mixed: bo
 }
 
 export function DuelUnmodeledNotes({
-  entries, vgSides, group = false, usesContact, mixed = false, engineKind, activeSim2dMechs, specialTelemetry, simSummary, fallbackLimit = SIM2D_MAX_PER_SIDE, fallbackReason,
+  entries, vgSides, group = false, usesContact, mixed = false, engineKind, activeSim2dMechs, fallbackLimit = SIM2D_MAX_PER_SIDE, fallbackReason,
 }: {
   entries: readonly DuelUnmodeledNoteEntry[]; vgSides: readonly VgSide[]; group?: boolean; usesContact?: boolean; mixed?: boolean;
   engineKind?: DuelEngineKind; activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId>; specialTelemetry?: Sim2dSpecialTelemetry;
@@ -61,7 +60,7 @@ export function DuelUnmodeledNotes({
 }) {
   const allItems = collectDuelUnmodeled(entries, { omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true });
   const engineMode = engineKind === 'sim2d' ? 'sim2d' : engineKind === 'analytic-fallback' ? 'analytic' : 'static';
-  const { modeled, unmodeled: items, hasRecoverable } = partitionDuelSpecialMechanisms(allItems, { engineMode, activeSim2dMechs });
+  const { unmodeled: items, hasRecoverable } = partitionDuelSpecialMechanisms(allItems, { engineMode, activeSim2dMechs });
 
   const assumeHitKeys = new Set(entries.filter((e) => e.assumeHit).map((e) => `${e.side}:${e.unit.id}`));
   const coveredKeys = new Set(items.map((item) => `${item.side}:${item.unit.id}`));
@@ -75,70 +74,7 @@ export function DuelUnmodeledNotes({
 
   const effectiveContact = usesContact ?? group;
   const vg = prepareVgDisplay(vgSides, { group, usesContact: effectiveContact });
-  if (!modeled.length && !items.length && !standaloneAssumeHit.length && !vg.hasContent) return null;
-
-  const modeledViews = modeled.map((item) => ({
-    item,
-    views: item.mechanisms.map((m) => buildModeledMechanismView(item, m, entries, resolveRowSpecialTelemetry(specialTelemetry?.[item.side], item.rowIndex), { simSummary, group, mixed })),
-  }));
-  const hasAnyInactive = modeledViews.some(({ views }) => views.some((v) => !v.active));
-  const heroNotices = modeled.length > 0 ? collectUniqueHeroLimitNotices(entries) : [];
-
-  const modeledCard = modeled.length > 0 && (
-    <aside className="pk-modeled ds-subcard" data-t="pk-modeled-card" role="region" aria-label="本场已计入特色机制">
-      <div className="pk-unm-head ds-row">
-        <Icon name="sparkles" className="ic pk-mod-ic" />
-        <div className="pk-unm-head-copy ds-flex-1">
-          <div className="pk-mod-title-row ds-row-wrap">
-            <h3 className="pk-unm-title">本场已计入特色机制</h3>
-            <span className="pk-mod-badge ds-pill">2D 引擎实算</span>
-          </div>
-          <p className="pk-unm-sub ds-muted-sm">
-            {hasAnyInactive
-              ? '以下特色战斗机制均已接入 2D 逐单位仿真（不再列为未建模警告）；未满足触发条件或本场触发 0 次的项已标注原因：'
-              : '以下特色战斗机制已在 2D 逐单位仿真中按固定数据实算生效，不再列为未建模警告：'}
-          </p>
-        </div>
-      </div>
-      <div className="pk-unm-list ds-stack-md">
-        {modeledViews.map(({ item, views }) => (
-          <div key={`${item.side}-${item.rowIndex ?? 's'}-${item.unit.id}`} className="pk-unm-item">
-            <MechItemRow
-              side={item.side}
-              badge={item.badge}
-              civ={item.civ}
-              unit={item.unit}
-              pills={views.map((v, i) => (
-                <span
-                  key={`${v.mech.kind}-${v.mech.techId ?? 'base'}-${i}`}
-                  className={`pk-mod-pill ds-pill${v.active ? '' : ' is-inactive'}`}
-                  data-t="pk-modeled-item"
-                  data-side={item.side}
-                  data-unit={item.unit.id}
-                  data-mech={v.mech.sim2dMechId}
-                  data-state={v.active ? 'active' : 'inactive'}
-                >
-                  <Icon name={v.active ? 'check' : 'ban'} className="ic" />
-                  {v.pillLabel}
-                </span>
-              ))}
-            />
-            {views.map((v, i) => (
-              <p key={`${v.mech.kind}-${v.mech.techId ?? 'base'}-${i}`} className="pk-unm-desc ds-text2-xs">
-                {views.length > 1 && <strong>{v.baseLabel}：</strong>}
-                <MechanismNoteText text={v.detail} mixedTech={mixed && v.mech.techId !== undefined} />
-              </p>
-            ))}
-          </div>
-        ))}
-      </div>
-      {heroNotices.map((notice) => (
-        <p key={notice.key} className="pk-hero-limit-note ds-text2-xs" data-t="pk-hero-limit-note">
-          <Icon name="info" className="ic" /><span><NumWrappedText text={notice.text} /></span>
-        </p>
-      ))}
-    </aside>
-  );
+  if (!items.length && !standaloneAssumeHit.length && !vg.hasContent) return null;
 
   const assumeHitCallout = standaloneAssumeHit.length > 0 && (
     <aside className="pk-callout is-info ds-subcard" data-t="pk-assume-hit" role="region" aria-label="按每击命中估算说明">
@@ -156,7 +92,6 @@ export function DuelUnmodeledNotes({
   if (!items.length) {
     return (
       <>
-        {modeledCard}
         {assumeHitCallout}
         {vg.hasContent && (
           <aside className="pk-unmodeled ds-subcard" role="region" aria-label="本场未计入机制与专项说明">
@@ -182,7 +117,6 @@ export function DuelUnmodeledNotes({
 
   return (
     <>
-      {modeledCard}
       {assumeHitCallout}
       <aside className="pk-unmodeled is-warn ds-subcard" data-t="pk-unmodeled" role="region" aria-label="本场未计入机制与专项说明">
         <div className="pk-unm-head ds-row">

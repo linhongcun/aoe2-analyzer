@@ -1,0 +1,156 @@
+/**
+ * issue 2586：混编页共用 .mix-quick-load-bar（位于 MixedRules 之后、fieldset.mix-editor-fieldset 之前）。
+ * 内含可选 issue 2584 稳态入口按钮 + 本单 7 组「高光战术预设」列表与单步「恢复原配置」回执。
+ */
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Icon } from '../../../shared/ui/Icon';
+import { MIXED_HIGHLIGHT_PRESETS, type MixedHighlightPreset, type MixedPresetUndoSnapshot } from '../logic/mixedPresets';
+import '../mixed-presets.css';
+
+export interface MixedPresetsBarProps {
+  readonly open: boolean;
+  readonly onToggleOpen: (next: boolean) => void;
+  readonly onLoadPreset: (preset: MixedHighlightPreset) => void;
+  readonly undoSnapshot: MixedPresetUndoSnapshot | null;
+  readonly receiptError: string | null;
+  readonly onUndo: () => void;
+  readonly steadyButtonSlot?: ReactNode;
+}
+
+export function MixedPresetsBar({
+  open,
+  onToggleOpen,
+  onLoadPreset,
+  undoSnapshot,
+  receiptError,
+  onUndo,
+  steadyButtonSlot,
+}: MixedPresetsBarProps) {
+  const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
+  const receiptRef = useRef<HTMLDivElement | null>(null);
+  const hadUndoRef = useRef(false);
+
+  useEffect(() => {
+    if (undoSnapshot && !hadUndoRef.current) {
+      receiptRef.current?.focus();
+    } else if (!undoSnapshot && hadUndoRef.current) {
+      toggleBtnRef.current?.focus();
+    }
+    hadUndoRef.current = Boolean(undoSnapshot);
+  }, [undoSnapshot]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        onToggleOpen(false);
+        toggleBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onToggleOpen]);
+
+  return (
+    <div
+      className="mix-quick-load-bar"
+      data-t="mix-quick-load-bar"
+      data-testid="mix-quick-load-bar"
+      role="region"
+      aria-label="快捷载入"
+    >
+      <div className="mix-quick-load-actions">
+        {steadyButtonSlot}
+        <button
+          ref={toggleBtnRef}
+          type="button"
+          className={`mix-quick-load-btn${open ? ' is-active' : ''}`}
+          data-t="mix-presets-toggle"
+          aria-expanded={open}
+          aria-controls="mix-presets-panel"
+          onClick={() => onToggleOpen(!open)}
+        >
+          <Icon name="sparkles" className="ic" />
+          <span>高光战术预设</span>
+        </button>
+      </div>
+
+      {open && (
+        <div id="mix-presets-panel" className="mix-presets-panel" data-t="mix-presets-panel">
+          <div className="mix-presets-head">
+            <p className="mix-presets-notice" id="mix-presets-overwrite-note">
+              载入将替换当前双方配置与环境，并自动推演。可恢复上一次配置。双方均为帝王时代满战斗科技，未列建筑即纯野战，未标散阵即标准阵。
+            </p>
+            <button
+              type="button"
+              className="mix-quick-load-btn"
+              data-t="mix-presets-close"
+              onClick={() => {
+                onToggleOpen(false);
+                toggleBtnRef.current?.focus();
+              }}
+            >
+              收起预设
+            </button>
+          </div>
+          <div className="mix-presets-list">
+            {MIXED_HIGHLIGHT_PRESETS.map((preset) => (
+              <div key={preset.id} className="mix-preset-item" data-t={`mix-preset-item-${preset.id}`}>
+                <div className="mix-preset-copy">
+                  <div className="mix-preset-title-row">
+                    <span className="mix-preset-name">{preset.name}</span>
+                    <span className="mix-preset-tag">{preset.conditionTag}</span>
+                  </div>
+                  <p className="mix-preset-summary">{preset.summary}</p>
+                  <p className="mix-preset-meta">
+                    <span className="num nw">{preset.fieldCountLabel}</span>
+                    {preset.note ? ` · ${preset.note}` : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="mix-quick-load-btn"
+                  data-t={`mix-preset-load-${preset.id}`}
+                  aria-label={`载入${preset.name}`}
+                  aria-describedby="mix-presets-overwrite-note"
+                  onClick={() => onLoadPreset(preset)}
+                >
+                  载入
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {receiptError && (
+        <div className="mix-preset-receipt is-error" role="status" aria-live="polite" data-t="mix-preset-error">
+          <span>{receiptError}</span>
+        </div>
+      )}
+
+      {undoSnapshot && (
+        <div
+          ref={receiptRef}
+          tabIndex={-1}
+          className="mix-preset-receipt"
+          role="status"
+          aria-live="polite"
+          data-t="mix-preset-receipt"
+        >
+          <span>已载入{undoSnapshot.presetName} · {undoSnapshot.fieldSummary}。已开始推演。</span>
+          <button
+            type="button"
+            className="mix-quick-load-btn"
+            data-t="mix-preset-undo"
+            onClick={onUndo}
+          >
+            <Icon name="rotate-ccw" className="ic" />
+            <span>恢复原配置</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

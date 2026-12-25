@@ -256,7 +256,7 @@ describe('issue 2152: stochastic roll accounting and deterministic batch short-c
 describe('issue 2152: share-note four seed states stay within 62 characters', () => {
   it('covers the four-state matrix without formation copy and pins all five exact templates', () => {
     const env = buildDuelBattleEnvView({
-      env: { elevation: 'a', terrainFormation: 'staggered' },
+      env: { elevation: 'a', terrain: 'open', staggered: 'ab' },
       isOneVOne: false,
       sideA: { civ: 'Franks', age: 4 },
       sideB: { civ: 'Japanese', age: 4 },

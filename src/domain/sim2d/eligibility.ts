@@ -224,7 +224,11 @@ function checkBuildingSlot(side: Sim2dSide, slot: Sim2dBuildingSlotInput): Sim2d
 }
 
 /** 唯一 2D 准入与自动降级判定入口；返回 null 表示通过校验 */
-export function checkSim2dEligibility(input: Pick<Sim2dInput, 'a' | 'b' | 'buildings'> & { options?: Pick<NonNullable<Sim2dInput['options']>, 'formation' | 'terrain'> }): Sim2dFallback | null {
+export function checkSim2dEligibility(
+  input: Pick<Sim2dInput, 'a' | 'b' | 'buildings'> & {
+    options?: Pick<NonNullable<Sim2dInput['options']>, 'formation' | 'formationA' | 'formationB' | 'terrain'>;
+  },
+): Sim2dFallback | null {
   const hasBlds = hasBuildingsInput(input.buildings);
   for (const [side, rows, blds] of [
     ['a', input.a, input.buildings?.a ?? []],
@@ -298,7 +302,9 @@ export function checkSim2dEligibility(input: Pick<Sim2dInput, 'a' | 'b' | 'build
         input.b,
         0,
         {
-          formation: input.options?.formation === 'staggered' ? 'staggered' : 'standard',
+          ...(input.options?.formation ? { formation: input.options.formation } : {}),
+          ...(input.options?.formationA ? { formationA: input.options.formationA } : {}),
+          ...(input.options?.formationB ? { formationB: input.options.formationB } : {}),
           terrain: input.options?.terrain === 'chokepoint' ? 'chokepoint' : 'open',
         },
         input.buildings,

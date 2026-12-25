@@ -5,6 +5,7 @@ import { fighterUsesAssumeHit } from '../../../domain/duel';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
+import type { DuelRadarController } from '../hooks/useDuelRadar';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import { formatMixedDismountTag, formatShareMixedAlive } from '../logic/dismountFormat';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
@@ -12,6 +13,7 @@ import { standingOpeningDelta } from '../logic/duelKiteView';
 import { duelOutcomeTitle } from '../logic/duelOutcomeCopy';
 import { buildShareNote, shareDurationLabel } from '../logic/duelResultHelpers';
 import { selectedTechsOf } from '../logic/duelSide';
+import type { LedgerGarrisonEntry } from '../logic/duelMechLedgerView';
 import { formatGameSeconds } from '../logic/duelTime';
 import { buildMixedFriendlyFireResultView, mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
 import type { MixedSideView } from '../logic/mixedDuel';
@@ -26,7 +28,9 @@ import { getSim2dFrameMetrics } from '../logic/sim2dViewModel';
 import { BattleEnvResultBanner } from './BattleEnvResultBanner';
 import { MixedContact, Sim2dMixedSummary } from './ContactSummary';
 import { DuelFinalLosses } from './DuelFinalLosses';
+import { DuelMechLedger } from './DuelMechLedger';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
+import { DuelRadarPanel } from './DuelRadarPanel';
 import { DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { GroupTimeline } from './DuelTimeline';
@@ -49,10 +53,13 @@ export interface MixedResultProps {
   friendlyFireOnAllies?: boolean;
   onRestoreFriendlyFire?: () => void;
   showPendingOverlay?: boolean;
+  autoPlayNonce?: number;
   onRetrySeed?: () => void;
   onResetSeed?: () => void;
   onRetrySim2d?: () => void;
   batch?: UseSim2dBatchController;
+  radar?: DuelRadarController<unknown>;
+  onRequestRadarScan?: () => void;
   formatUnitLabel: (unit: Unit) => string;
   resultElRef?: Ref<HTMLElement>;
   headingRef: RefObject<HTMLHeadingElement>;
@@ -89,7 +96,8 @@ export function MixedResult(props: MixedResultProps) {
 
 function MixedResultContent({
   outcome, input, a, b, envView, friendlyFireOnAllies = true, onRestoreFriendlyFire,
-  showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch, formatUnitLabel, resultElRef, headingRef, onEdit, onShare,
+  showPendingOverlay, autoPlayNonce, onRetrySeed, onResetSeed, onRetrySim2d, batch, radar, onRequestRadarScan,
+  formatUnitLabel, resultElRef, headingRef, onEdit, onShare,
 }: MixedResultProps) {
   const sim = outcome.sim2d;
   const fb = outcome.mixedFallback && outcome.mixedFallback.status !== 'error' ? outcome.mixedFallback : null;
@@ -147,6 +155,27 @@ function MixedResultContent({
   const shareNote = buildShareNote(outcome.engineKind, outcome.isCustomSeed, outcome.seed, friendlyFireOnAllies, hasModeledSplash, envView, outcome.fallbackNotice?.reason, buildingTag, sim ? sim.summary.stochasticRolls > 0 : undefined);
   const aDisTotal = aArmyData.total.dismountedAlive ?? 0, bDisTotal = bArmyData.total.dismountedAlive ?? 0;
   const winnerTotal = winner === 'a' ? aArmyData.total : winner === 'b' ? bArmyData.total : null;
+  const bldgSideCount: 0 | 1 | 2 = (input.a.buildings?.length ?? 0) > 0 && (input.b.buildings?.length ?? 0) > 0 ? 2 : (input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0 ? 1 : 0;
+
+  const garrisonEntries = useMemo<LedgerGarrisonEntry[]>(() => {
+    const out: LedgerGarrisonEntry[] = [];
+    for (const [side, sv] of sidePairs) {
+      const bSums = sim?.summary[side].garrison ?? [];
+      for (const bld of sv.buildings ?? []) {
+        for (const gr of bld.garrisonRows) {
+          if (gr.isRelic || !gr.resolved || gr.count <= 0) continue;
+          const u = gr.resolved.u;
+          const mechs: { mechId: import('../../../domain/sim2d/types').Sim2dSpecialMechId; label: string }[] = [];
+          if (u.auraTasks?.some((t) => t.mode === 'aura')) mechs.push({ mechId: 'unit-aura', label: '友军光环' });
+          if (u.id === 1949 || u.id === 1951) mechs.push({ mechId: 'kill-scaling', label: '击杀属性成长' });
+          if (mechs.length === 0) continue;
+          const bg = bSums.find((x) => x.uid === u.id);
+          out.push({ side, name: u.zh, unit: u, count: gr.count, ejected: bg?.ejected ?? 0, mechs });
+        }
+      }
+    }
+    return out;
+  }, [sidePairs, sim]);
 
   return (
     <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">
@@ -170,12 +199,33 @@ function MixedResultContent({
         ) : undefined}
       />
 
+      <DuelReplaySlot
+        outcome={outcome} unitById={unitById} envView={envView} friendlyFireOnAllies={friendlyFireOnAllies}
+        hasModeledSplash={hasModeledSplash} hasConfiguredBuildings={hasConfiguredBuildings} showPendingOverlay={showPendingOverlay}
+        autoPlayNonce={autoPlayNonce} onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} onRetrySim2d={onRetrySim2d} batch={batch} onSeekReady={onSeekReady}
+        onEditConfig={() => onEdit(capEditSide)}
+        editLabel={outcome.fallbackNotice?.kind === 'over-unit-cap' ? (hasConfiguredBuildings ? '修改建筑与驻军' : '修改混编配置') : undefined}
+        mixed mixedEntityCounts={{ a: a.entityCounts, b: b.entityCounts }}
+      />
+      {radar && onRequestRadarScan && (
+        <DuelRadarPanel
+          mode="mix"
+          engineKind={outcome.engineKind}
+          summary={sim?.summary}
+          bldgSideCount={bldgSideCount}
+          radar={radar}
+          onRequestScan={onRequestRadarScan}
+        />
+      )}
+      <DuelMechLedger
+        mixed group entries={unmodeledEntries} garrisonEntries={garrisonEntries} engineKind={outcome.engineKind}
+        activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={sim?.summary.specialTelemetry} simSummary={sim?.summary}
+      />
       {status === 'disengaged' ? (
         <DisengagedNotice aName={aInfo.name} aRng={aInfo.rng} bName={bInfo.name} bRng={bInfo.rng} disengagedAt={sim ? (sim.kiteSummary.disengagedAt ?? duration) : (fb?.contact.kite?.disengagedAt ?? duration)} />
       ) : (
         <p role="status">{status === 'timeout' || status === 'limit' ? '下方显示停止时的存活数量。' : status === 'draw' ? '本次交锋双方同时全灭。' : '结果对应当前配置。'}</p>
       )}
-
       <MixedMechNotes a={a} b={b} aTotal={aArmyData.total.initial} bTotal={bArmyData.total.initial} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
       <DuelUnmodeledNotes
         mixed group entries={unmodeledEntries} vgSides={vgSides} engineKind={outcome.engineKind}
@@ -185,14 +235,6 @@ function MixedResultContent({
       <FriendlyFireResultBox
         engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash}
         result={sim ? buildMixedFriendlyFireResultView(sim.summary, a, b) : null} onRestore={onRestoreFriendlyFire}
-      />
-      <DuelReplaySlot
-        outcome={outcome} unitById={unitById} envView={envView} friendlyFireOnAllies={friendlyFireOnAllies}
-        hasModeledSplash={hasModeledSplash} hasConfiguredBuildings={hasConfiguredBuildings} showPendingOverlay={showPendingOverlay}
-        onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} onRetrySim2d={onRetrySim2d} batch={batch} onSeekReady={onSeekReady}
-        onEditConfig={() => onEdit(capEditSide)}
-        editLabel={outcome.fallbackNotice?.kind === 'over-unit-cap' ? (hasConfiguredBuildings ? '修改建筑与驻军' : '修改混编配置') : undefined}
-        mixed mixedEntityCounts={{ a: a.entityCounts, b: b.entityCounts }}
       />
       {sim ? (
         <Sim2dMixedSummary summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening} a={toSimLines(a)} b={toSimLines(b)} />

@@ -521,7 +521,7 @@
         "expectedSpecialMechs": [],
         "expectedStochastic": true
       },
-      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=492.Britons.4.c&b=588.Celts.4.c&m=n&na=30&nb=3&tf=s",
+      "referenceUrl": "https://linhongcun.github.io/aoe2-analyzer/#/duel?a=492.Britons.4.c&b=588.Celts.4.c&m=n&na=30&nb=3&sf=ab",
       "clientProtocol": {
         "gameBuild": 188329,
         "formation": "staggered",

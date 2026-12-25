@@ -17,23 +17,25 @@ import { NumWrappedText } from '../../../shared/ui/widgets';
 import { mixedRowCivElevationNotes } from '../logic/duelEnvView';
 import { selectedTechsOf } from '../logic/duelSide';
 import { formatMixedIdentitySubtitle, type MixedRowView, type MixedSideView } from '../logic/mixedDuel';
-import type { MixedRowRoleTag } from '../logic/mixedFormationView';
+import type { MixedAuraFrontlineHint, MixedRowRoleTag } from '../logic/mixedFormationView';
 import { DuelFormToggle } from './DuelFormToggle';
 import { NumericStepper } from './DuelSharedParts';
 import { formatMixedRowTeamEffects } from './MixedTeamSection';
 import { MixedRowTechReceiptGroup, type MixedTechReceiptContext } from './MixedTechReceipt';
+import '../duel-env-stagger.css';
 
 export function MixedRowCard({
   side, index, rowCount, row, state, sideView, input, core, ctx, age, receiptCtx, units, formatUnitLabel,
   percentage, qtySourceText, qtyIssueText, hasSideErrors, hasUnitError, hasQtyError, unitErrorNode, qtyErrorNode,
-  rowRoleTag, onMove, onDelete, onChangeRow,
+  rowRoleTag, auraHint, onMove, onMoveTo, onDelete, onChangeRow,
 }: {
   side: 'a' | 'b'; index: number; rowCount: number; row: MixedSideInput['rows'][number];
   state: MixedRowView | undefined; sideView?: MixedSideView; input: MixedSideInput; core: Core; ctx?: SimContext;
   age: number; receiptCtx?: MixedTechReceiptContext; units: { u: Unit }[]; formatUnitLabel: (unit: Unit) => string;
   percentage: string; qtySourceText?: string; qtyIssueText?: string | null;
   hasSideErrors: boolean; hasUnitError: boolean; hasQtyError: boolean; unitErrorNode: ReactNode; qtyErrorNode: ReactNode;
-  rowRoleTag?: MixedRowRoleTag | null; onMove: (delta: number) => void; onDelete: () => void;
+  rowRoleTag?: MixedRowRoleTag | null; auraHint?: MixedAuraFrontlineHint | null;
+  onMove: (delta: number) => void; onMoveTo?: (target: number, unitName: string) => void; onDelete: () => void;
   onChangeRow: (value: Partial<MixedSideInput['rows'][number]>) => void;
 }) {
   const prefix = `mix-${side}`;
@@ -133,6 +135,22 @@ export function MixedRowCard({
       {unitErrorNode}
       {qtyIssueText && <p className="mix-field-error" data-t={`${prefix}-qty-convert-${index}`}>{qtyIssueText}</p>}
       {qtyErrorNode}
+      {auraHint && onMoveTo && (
+        <div className="mix-aura-hint" role="note" data-t={`${prefix}-aura-hint-${index}`}>
+          <div className="mix-aura-hint-copy">
+            <span className="mix-aura-hint-title">{auraHint.title}</span>
+            <span className="mix-aura-hint-body">{auraHint.body}</span>
+          </div>
+          <button
+            type="button"
+            className="mix-aura-hint-btn"
+            data-t={`${prefix}-aura-move-${index}`}
+            onClick={() => onMoveTo(auraHint.targetRowIndex, auraHint.unitName)}
+          >
+            {auraHint.actionLabel}
+          </button>
+        </div>
+      )}
       <details className="mix-row-stats">
         <summary>生效属性与未计入效果</summary>
         {r ? (

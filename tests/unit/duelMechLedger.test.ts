@@ -1,0 +1,188 @@
+/**
+ * issue 2586：二期机制贡献账本单测（蓄力精确残血公式、闪避盾吸收伤、副弹丸、
+ * 46 标量五类分账、纯驻军峰值侧级明细行、缺行无数据阻断、图皮 0 驻军箭毒与 4 份新 CSS duelCssOnly）。
+ */
+import { readFileSync } from 'node:fs';
+import { resolve as resolvePath } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { CORE } from '../../src/data/core';
+import { runSim2d, SIM2D_DEFAULT_SEED } from '../../src/domain/sim2d';
+import {
+  buildDuelMechLedgerModel,
+  LEDGER_CUMULATIVE_KEYS,
+  LEDGER_INSTANT_KEYS,
+  LEDGER_NULLABLE_TIME_KEYS,
+  LEDGER_PEAK_KEYS,
+  LEDGER_UNIQUE_KEYS,
+  NON_FIELD_CUMULATIVE_LABEL,
+  resolveStrictRowTelemetry,
+} from '../../src/features/duel/logic/duelMechLedgerView';
+import { isUnavail, resolve, selectedTechsOf } from '../../src/features/duel/logic/duelSide';
+import { buildMixedSimSetup } from '../../src/features/duel/logic/mixedBuildingsSanitize';
+import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { buildMixedBattleEnvView } from '../../src/features/duel/logic/duelEnvView';
+import { buildSim2dSpecialBundle } from '../../src/features/duel/logic/sim2dSpecialAdapter';
+// @ts-expect-error 纯 JS 样式校验脚本
+import { duelCssOnly } from '../../scripts/ci-scope.mjs';
+import { ctx } from './helpers';
+
+describe('issue 2586: chargeBonusDamage, shieldBlockedDamage, secondaryHits/Damage', () => {
+  it('computes exact Urumi chargeBonusDamage (primary + blast) and matches across recordReplay on/off', () => {
+    const urumi = resolve(ctx, CORE.unitById, { uid: 1737, civ: 'Dravidians', age: 4, ageSet: true, techs: 'f' }, 1737);
+    const pal = resolve(ctx, CORE.unitById, { uid: 569, civ: 'Franks', age: 4, ageSet: true, techs: 'f' }, 569);
+    if (isUnavail(urumi) || isUnavail(pal)) throw new Error('expected valid');
+    const b = buildSim2dSpecialBundle(ctx, [{ resolved: urumi, count: 20 }], [{ resolved: pal, count: 15 }]);
+    const rTrue = runSim2d({ a: b.a, b: b.b, options: { seed: SIM2D_DEFAULT_SEED, recordReplay: true, enabledHookIds: b.enabledHookIds } });
+    const rFalse = runSim2d({ a: b.a, b: b.b, options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false, enabledHookIds: b.enabledHookIds } });
+    expect(rTrue.status === 'ok' && rFalse.status === 'ok').toBe(true);
+    if (rTrue.status === 'ok' && rFalse.status === 'ok') {
+      const bonusTrue = rTrue.summary.specialTelemetry!.a.chargeBonusDamage;
+      const bonusFalse = rFalse.summary.specialTelemetry!.a.chargeBonusDamage;
+      expect(bonusTrue).toBe(bonusFalse);
+      expect(bonusTrue).toBe(324 + 885);
+    }
+  });
+
+  it('tracks Shrivamsha shieldBlockedDamage and Chu Ko Nu secondaryHits/secondaryDamage', () => {
+    const shriv = resolve(ctx, CORE.unitById, { uid: 1753, civ: 'Gurjaras', age: 4, ageSet: true, techs: 'f' }, 1753);
+    const arb = resolve(ctx, CORE.unitById, { uid: 492, civ: 'Britons', age: 4, ageSet: true, techs: 'f' }, 492);
+    if (isUnavail(shriv) || isUnavail(arb)) throw new Error('expected valid');
+    const b1 = buildSim2dSpecialBundle(ctx, [{ resolved: shriv, count: 10 }], [{ resolved: arb, count: 20 }]);
+    const r1 = runSim2d({ a: b1.a, b: b1.b, options: { seed: SIM2D_DEFAULT_SEED, enabledHookIds: b1.enabledHookIds } });
+    expect(r1.status).toBe('ok');
+    if (r1.status === 'ok') {
+      expect(r1.summary.specialTelemetry!.a.shieldBlocks).toBeGreaterThan(0);
+      expect(r1.summary.specialTelemetry!.a.shieldBlockedDamage).toBeGreaterThan(0);
+    }
+
+    const ckn = resolve(ctx, CORE.unitById, { uid: 559, civ: 'Chinese', age: 4, ageSet: true, techs: 'f' }, 559);
+    const pal = resolve(ctx, CORE.unitById, { uid: 569, civ: 'Franks', age: 4, ageSet: true, techs: 'f' }, 569);
+    if (isUnavail(ckn) || isUnavail(pal)) throw new Error('expected valid');
+    const b2 = buildSim2dSpecialBundle(ctx, [{ resolved: ckn, count: 15 }], [{ resolved: pal, count: 10 }]);
+    const r2 = runSim2d({ a: b2.a, b: b2.b, options: { seed: SIM2D_DEFAULT_SEED, enabledHookIds: b2.enabledHookIds } });
+    expect(r2.status).toBe('ok');
+    if (r2.status === 'ok') {
+      expect(r2.summary.specialTelemetry!.a.secondaryHits).toBeGreaterThan(0);
+      expect(r2.summary.specialTelemetry!.a.secondaryDamage).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('issue 2586: 46 scalar classification, strict missing-row guard, garrison & Curare', () => {
+  it('classifies exactly 46 side telemetry scalars into 5 categories with zero overlap', () => {
+    expect(LEDGER_CUMULATIVE_KEYS).toHaveLength(31);
+    expect(LEDGER_PEAK_KEYS).toHaveLength(11);
+    expect(LEDGER_UNIQUE_KEYS).toHaveLength(1);
+    expect(LEDGER_INSTANT_KEYS).toHaveLength(2);
+    expect(LEDGER_NULLABLE_TIME_KEYS).toHaveLength(1);
+    const all = [
+      ...LEDGER_CUMULATIVE_KEYS,
+      ...LEDGER_PEAK_KEYS,
+      ...LEDGER_UNIQUE_KEYS,
+      ...LEDGER_INSTANT_KEYS,
+      ...LEDGER_NULLABLE_TIME_KEYS,
+    ];
+    expect(new Set(all).size).toBe(46);
+  });
+
+  it('Wei 0-field garrison renders side-level aura/kill rows without delta label or 0s auraLostAt', () => {
+    const input = {
+      rule: 'frontline-v3',
+      data: 'test',
+      a: {
+        civ: 'Wei',
+        age: '4',
+        techs: [],
+        rows: [],
+        buildings: [{ bid: '82', pos: 'front' as const, garrison: [{ uid: '1954', qty: '1', entry: 'enter' as const }, { uid: '1951', qty: '5', entry: 'enter' as const }] }],
+      },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '30' }] },
+    };
+    const vA = resolveMixedSide(ctx, CORE, input.a, 'a');
+    const vB = resolveMixedSide(ctx, CORE, input.b, 'b');
+    const envView = buildMixedBattleEnvView(input, { a: vA, b: vB });
+    const setup = buildMixedSimSetup({ ctx, input, aView: vA, bView: vB, seed: SIM2D_DEFAULT_SEED, isCustomSeed: false, friendlyFireOnAllies: true, envView });
+    const out = runSim2d(setup!.input);
+    expect(out.status).toBe('ok');
+    if (out.status === 'ok') {
+      const caocao = CORE.unitById[1954]!;
+      const model = buildDuelMechLedgerModel({
+        entries: [],
+        garrisonEntries: [{ side: 'a', name: caocao.zh, unit: caocao, count: 1, ejected: 1, mechs: [{ mechId: 'unit-aura', label: '友军光环' }] }],
+        mixed: true,
+        group: true,
+        engineKind: 'sim2d',
+        specialTelemetry: out.summary.specialTelemetry,
+        simSummary: out.summary,
+      });
+      const garRow = model.tableRows.find((r) => r.kind === 'garrison-side');
+      expect(garRow).toBeDefined();
+      expect(garRow?.unitTitle).toBe(caocao.zh);
+      expect(garRow?.contribution).toContain('最高覆盖 5 名');
+      if (out.summary.specialTelemetry?.a.auraLostAt == null) {
+        expect(garRow?.contribution).not.toContain('0 秒');
+      }
+      expect(garRow?.unitTitle).not.toBe(NON_FIELD_CUMULATIVE_LABEL);
+    }
+  });
+
+  it('Tupi 0-garrison Watch Tower with Curare emits poisonTriggers into non-field cumulative delta row', () => {
+    const input = {
+      rule: 'frontline-v3',
+      data: 'test',
+      a: { civ: 'Tupi', age: '4', techs: ['1393'], rows: [], buildings: [{ bid: '79', pos: 'front' as const }] },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] },
+    };
+    const vA = resolveMixedSide(ctx, CORE, input.a, 'a');
+    const vB = resolveMixedSide(ctx, CORE, input.b, 'b');
+    const envView = buildMixedBattleEnvView(input, { a: vA, b: vB });
+    const setup = buildMixedSimSetup({ ctx, input, aView: vA, bView: vB, seed: SIM2D_DEFAULT_SEED, isCustomSeed: false, friendlyFireOnAllies: true, envView });
+    const out = runSim2d(setup!.input);
+    expect(out.status).toBe('ok');
+    if (out.status === 'ok') {
+      expect(out.summary.specialTelemetry?.a.poisonTriggers).toBeGreaterThan(0);
+      const model = buildDuelMechLedgerModel({
+        entries: [],
+        mixed: true,
+        group: true,
+        engineKind: 'sim2d',
+        specialTelemetry: out.summary.specialTelemetry,
+        simSummary: out.summary,
+      });
+      const deltaPoison = model.tableRows.find((r) => r.kind === 'non-field-delta' && r.key === 'a-delta-poisonTriggers');
+      expect(deltaPoison?.unitTitle).toBe(NON_FIELD_CUMULATIVE_LABEL);
+    }
+  });
+
+  it('blocks non-field cumulative delta when any field row telemetry is missing', () => {
+    const caocao = resolve(ctx, CORE.unitById, { uid: 1954, civ: 'Wei', age: 4, ageSet: true, techs: 'f' }, 1954);
+    if (isUnavail(caocao)) throw new Error('expected valid');
+    expect(resolveStrictRowTelemetry({ rows: [] } as never, 0)).toBeUndefined();
+    const model = buildDuelMechLedgerModel({
+      entries: [{ side: 'a', badge: 'A1', unit: caocao.u, civ: caocao.civ, age: caocao.age, selectedTechs: selectedTechsOf(caocao), rowIndex: 0, count: 1 }],
+      mixed: true,
+      group: true,
+      engineKind: 'sim2d',
+      activeSim2dMechs: new Set(['unit-aura']),
+      specialTelemetry: {
+        a: { auraPeakCovered: 5, rows: [] } as never,
+        b: { rows: [] } as never,
+      },
+    });
+    expect(model.tableRows.some((r) => r.status === 'no-data' && r.contribution === '无数据')).toBe(true);
+    expect(model.tableRows.some((r) => r.kind === 'non-field-delta')).toBe(false);
+  });
+
+  it('verifies all 4 new CSS files pass duelCssOnly and stay under 600 lines', () => {
+    for (const file of [
+      'src/features/duel/duel-radar.css',
+      'src/features/duel/duel-mech-ledger.css',
+      'src/features/duel/mixed-presets.css',
+      'src/features/duel/duel-env-stagger.css',
+    ]) {
+      const css = readFileSync(resolvePath(process.cwd(), file), 'utf8');
+      expect(css.split('\n').length, file).toBeLessThanOrEqual(600);
+      expect(duelCssOnly(null, css), `duelCssOnly failed for ${file}`).toBe(true);
+    }
+  });
+});

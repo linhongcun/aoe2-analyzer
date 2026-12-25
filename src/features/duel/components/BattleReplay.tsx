@@ -19,8 +19,10 @@ function buildReplayFooterNote(vm: Sim2dReplayViewModel, friendlyFireOnAllies: b
   const envParts: string[] = [];
   if (vm.envView?.highSide === 'a') envParts.push('A 方占高地');
   else if (vm.envView?.highSide === 'b') envParts.push('B 方占高地');
-  if (vm.envView?.effectiveTf === 'staggered') envParts.push('散阵');
-  else if (vm.envView?.effectiveTf === 'chokepoint') envParts.push('窄口');
+  if (vm.envView?.effectiveTerrain === 'chokepoint') envParts.push('窄口');
+  if (vm.envView?.effectiveStaggered === 'ab') envParts.push('双侧散阵');
+  else if (vm.envView?.effectiveStaggered === 'a') envParts.push('A 散阵，B 标准阵');
+  else if (vm.envView?.effectiveStaggered === 'b') envParts.push('A 标准阵，B 散阵');
   const clauses = [envParts.length ? envParts.join('、') : '开阔平地'];
   if (vm.summary.a.kite.enabled || vm.summary.b.kite.enabled) clauses.push('已开启边走边射');
   if (hasModeledSplash && !friendlyFireOnAllies) clauses.push('已关闭远程溅射友伤');
@@ -43,6 +45,7 @@ interface StageProps {
   readonly hasModeledSplash?: boolean;
   readonly budgetMode?: 'r' | 'w' | 't';
   readonly showPendingOverlay?: boolean;
+  readonly autoPlayNonce?: number;
   readonly onRetrySeed?: () => void;
   readonly onResetSeed?: () => void;
   readonly batch?: UseSim2dBatchController;
@@ -51,7 +54,7 @@ interface StageProps {
 
 export type BattleReplayProps =
   | (StageProps & { readonly fallback?: never; readonly hasConfiguredBuildings?: never; readonly onRetry?: never })
-  | ({ readonly fallback: Sim2dFallbackNotice; readonly vm?: never; readonly activeSig?: never; readonly unitById?: never; readonly seed?: never; readonly isCustomSeed?: never; readonly friendlyFireOnAllies?: never; readonly hasModeledSplash?: never; readonly budgetMode?: never; readonly showPendingOverlay?: never; readonly onRetrySeed?: never; readonly onResetSeed?: never; readonly batch?: never; readonly onSeekReady?: never } & Omit<BattleReplayFallbackProps, 'fb'>);
+  | ({ readonly fallback: Sim2dFallbackNotice; readonly vm?: never; readonly activeSig?: never; readonly unitById?: never; readonly seed?: never; readonly isCustomSeed?: never; readonly friendlyFireOnAllies?: never; readonly hasModeledSplash?: never; readonly budgetMode?: never; readonly showPendingOverlay?: never; readonly autoPlayNonce?: never; readonly onRetrySeed?: never; readonly onResetSeed?: never; readonly batch?: never; readonly onSeekReady?: never } & Omit<BattleReplayFallbackProps, 'fb'>);
 
 export function BattleReplay(props: BattleReplayProps) {
   if (props.fallback) {
@@ -62,7 +65,7 @@ export function BattleReplay(props: BattleReplayProps) {
 }
 
 function BattleReplay2DStage({
-  vm, activeSig, unitById, seed, isCustomSeed, friendlyFireOnAllies = true, hasModeledSplash = false, budgetMode = 'r', showPendingOverlay = false, onRetrySeed, onResetSeed, batch, onSeekReady,
+  vm, activeSig, unitById, seed, isCustomSeed, friendlyFireOnAllies = true, hasModeledSplash = false, budgetMode = 'r', showPendingOverlay = false, autoPlayNonce = 0, onRetrySeed, onResetSeed, batch, onSeekReady,
 }: StageProps) {
   const [playback, setPlayback] = useState({ sig: activeSig, time: 0, playing: false });
   const [speed, setSpeed] = useState(1);
@@ -70,7 +73,17 @@ function BattleReplay2DStage({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const sectionRef = useRef<HTMLElement | null>(null);
   const activeSigRef = useRef(activeSig);
+  const lastAutoPlayRef = useRef(autoPlayNonce);
   const reviewSessionRef = useRef<BattleReplayReviewSession | null>(null);
+
+  useEffect(() => {
+    if (autoPlayNonce > 0 && autoPlayNonce !== lastAutoPlayRef.current) {
+      lastAutoPlayRef.current = autoPlayNonce;
+      queueMicrotask(() => {
+        setPlayback({ sig: activeSig, time: 0, playing: true });
+      });
+    }
+  }, [autoPlayNonce, activeSig]);
 
   const activePlayback = playback.sig === activeSig ? playback : { sig: activeSig, time: 0, playing: false };
   const duration = vm.summary.duration;
@@ -136,7 +149,7 @@ function BattleReplay2DStage({
     >
       <div className="br-head ds-row-wrap-between">
         <div className="br-head-left ds-row-wrap">
-          <h3 className="duel-replay-title">2D 战场回放</h3>
+          <h3 className="duel-replay-title" tabIndex={-1}>2D 战场回放</h3>
           <span className={`ds-pill br-phase is-${metrics.phase.tone}`} data-t="replay-phase"><Icon name={metrics.phase.icon} />{metrics.phase.label}</span>
         </div>
         <div className="br-meta ds-row-wrap">

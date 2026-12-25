@@ -31,7 +31,7 @@ export function createDodgeShieldHook(
       }
       unit.special.shieldCharges = Math.floor(unit.special.charge + EPS);
     },
-    onProjectileIntercept(ctx, proj, target) {
+    onProjectileIntercept(ctx, proj, target, info) {
       if (proj.attackerSide === target.side || proj.tier === 'ranged-splash') return;
       const cfg = unitSpecialConfig(lookup, target)?.dodgeShield;
       if (!cfg || cfg.maxCharges <= 0) return;
@@ -50,9 +50,14 @@ export function createDodgeShieldHook(
         angle: Math.atan2(-proj.dirY, -proj.dirX),
         duration: 0.25,
       });
+      const blockedDmg = Math.max(0, info?.estimatedDamage ?? 0);
       telemetry[target.side].shieldBlocks += 1;
+      telemetry[target.side].shieldBlockedDamage += blockedDmg;
       const tRow = target.rowIndex >= 0 ? telemetry[target.side].rows[target.rowIndex] : undefined;
-      if (tRow) tRow.shieldBlocks += 1;
+      if (tRow) {
+        tRow.shieldBlocks += 1;
+        tRow.shieldBlockedDamage += blockedDmg;
+      }
       if (prevInt >= 1 && nextInt === 0 && !firstBreak[target.side]) {
         firstBreak[target.side] = true;
         ctx.recordEvent?.({

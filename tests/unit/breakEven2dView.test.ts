@@ -35,7 +35,8 @@ const sigBase = {
   aRelics: 0,
   bRelics: 0,
   elevation: 'flat' as const,
-  effectiveTf: 'open' as const,
+  effectiveTerrain: 'open' as const,
+  effectiveStaggered: 'none' as const,
   effectiveFf: true,
   seed: 188329,
 };
@@ -71,7 +72,8 @@ describe('breakEven2dView 签名与冻结快照', () => {
     const base = buildBreakEvenSig(sigBase);
     expect(buildBreakEvenSig(sigBase)).toBe(base);
     expect(buildBreakEvenSig({ ...sigBase, elevation: 'b' })).not.toBe(base);
-    expect(buildBreakEvenSig({ ...sigBase, effectiveTf: 'chokepoint' })).not.toBe(base);
+    expect(buildBreakEvenSig({ ...sigBase, effectiveTerrain: 'chokepoint' })).not.toBe(base);
+    expect(buildBreakEvenSig({ ...sigBase, effectiveStaggered: 'a' })).not.toBe(base);
     expect(buildBreakEvenSig({ ...sigBase, effectiveFf: false })).not.toBe(base);
     expect(buildBreakEvenSig({ ...sigBase, seed: 188330 })).not.toBe(base);
     expect(buildBreakEvenSig({ ...sigBase, kite: { a: true, b: false } })).not.toBe(base);
@@ -86,7 +88,7 @@ describe('breakEven2dView 签名与冻结快照', () => {
       sideB: side('Arbalester', 'Britons'),
       mode: 'n',
       nb: 30,
-      battle: { env: { elevation: 'flat', terrainFormation: 'open' }, friendlyFireOnAllies: true, seed: 188329 },
+      battle: { env: { elevation: 'flat', terrain: 'open', staggered: 'none' }, friendlyFireOnAllies: true, seed: 188329 },
     });
     expect(snap.conditions).toContain('特色机制 · 充能躲箭盾');
     expect(snap.activeMechNames).toEqual(['充能躲箭盾']);
@@ -101,9 +103,10 @@ describe('breakEven2dView 签名与冻结快照', () => {
       sideB: b,
       mode: '1',
       nb: 1,
-      battle: { env: { elevation: 'b', terrainFormation: 'chokepoint' }, friendlyFireOnAllies: false, seed: 42 },
+      battle: { env: { elevation: 'b', terrain: 'chokepoint', staggered: 'ab' }, friendlyFireOnAllies: false, seed: 42 },
     });
-    expect(snap.envView.effectiveTf).toBe('open');
+    expect(snap.envView.effectiveTerrain).toBe('open');
+    expect(snap.envView.effectiveStaggered).toBe('none');
     expect(snap.effectiveFf).toBe(true);
     expect(snap.conditions).toContain('B 占高地');
     expect(snap.conditions).toContain('开阔');

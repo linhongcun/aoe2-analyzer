@@ -237,6 +237,7 @@ export interface Sim2dRowSpecialConfig {
 
 export interface Sim2dRowSpecialTelemetry {
   chargeHits: number;
+  chargeBonusDamage: number;
   dismountCount: number;
   dismountDamage: number;
   regenHealed: number;
@@ -247,6 +248,7 @@ export interface Sim2dRowSpecialTelemetry {
   secondaryHits: number;
   secondaryDamage: number;
   shieldBlocks: number;
+  shieldBlockedDamage: number;
   hussiteMitigated: number;
   auraPeakCovered: number;
   auraHealed: number;
@@ -284,6 +286,7 @@ export interface Sim2dRowSpecialTelemetry {
 
 export interface Sim2dSideSpecialTelemetry {
   chargeHits: number;
+  chargeBonusDamage: number;
   dismountCount: number;
   dismountDamage: number;
   regenHealed: number;
@@ -294,6 +297,7 @@ export interface Sim2dSideSpecialTelemetry {
   secondaryHits: number;
   secondaryDamage: number;
   shieldBlocks: number;
+  shieldBlockedDamage: number;
   hussiteMitigated: number;
   auraPeakCovered: number;
   auraCoveredNow: number;

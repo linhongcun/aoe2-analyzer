@@ -20,6 +20,7 @@ import { DamageBreakdown } from './DamageBreakdown';
 import { DuelAnalysisLinks } from './DuelAnalysisLinks';
 import { OneFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
+import { DuelMechLedger } from './DuelMechLedger';
 import { StaticOneWayTable } from './DuelOneWayTable';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
 import { DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
@@ -202,6 +203,15 @@ export function OneVOne({
       ) : (
         <OneFallbackOutcomeHeader r={r!} A={A} B={B} model={outcome.engineKind === 'analytic-fallback' ? '快速解析' : '静态对照'} tone={summary.winner} headingRef={headingRef} onBackToConfig={onBackToConfig} />
       )}
+      <DuelReplaySlot
+        outcome={outcome} unitById={unitById} envView={envView} showPendingOverlay={showPendingOverlay}
+        onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} onRetrySim2d={onRetrySim2d} batch={batch}
+        onSeekReady={onSeekReady} onEditConfig={onBackToConfig} editLabel={aNoAttack || bNoAttack ? `更换 ${aNoAttack ? 'A' : 'B'} 方单位` : undefined}
+      />
+      <DuelMechLedger
+        entries={unmodeledEntries(A, B)} engineKind={outcome.engineKind}
+        activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={s?.specialTelemetry} simSummary={s}
+      />
       <DuelMechNotes a={A} b={B} />
       {!s && (aNoAttack || bNoAttack) && (
         <aside className="pk-callout is-info ds-subcard" data-t="pk-no-attack" role="region" aria-label="无普通攻击说明">
@@ -220,11 +230,6 @@ export function OneVOne({
           <KiteSummaryCard kite={sim!.kiteSummary} status={s.status} headingLevel={3} />
         </section>
       )}
-      <DuelReplaySlot
-        outcome={outcome} unitById={unitById} envView={envView} showPendingOverlay={showPendingOverlay}
-        onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} onRetrySim2d={onRetrySim2d} batch={batch}
-        onSeekReady={onSeekReady} onEditConfig={onBackToConfig} editLabel={aNoAttack || bNoAttack ? `更换 ${aNoAttack ? 'A' : 'B'} 方单位` : undefined}
-      />
       <DuelResultLower
         analysis={
           <>

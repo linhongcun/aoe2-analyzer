@@ -3,6 +3,7 @@ import { useMemo, type Ref, type RefObject } from 'react';
 import type { DuelCapPatch } from '../../../domain/duelCapCompare';
 import type { Mode } from '../../../domain/duelState';
 import type { SimContext } from '../../../domain/simulator';
+import type { DuelRadarController } from '../hooks/useDuelRadar';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import { formatShareGroupAlive } from '../logic/dismountFormat';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
@@ -21,7 +22,9 @@ import { DamageBreakdown } from './DamageBreakdown';
 import { DuelAnalysisLinks } from './DuelAnalysisLinks';
 import { GroupFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
+import { DuelMechLedger } from './DuelMechLedger';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
+import { DuelRadarPanel } from './DuelRadarPanel';
 import { DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { GroupTimeline } from './DuelTimeline';
@@ -43,14 +46,14 @@ const fallbackEditLabelOf = (mode: Mode, na: number, nb: number, capLimit: numbe
 
 export function Group({
   ctx, A, B, na, nb, mode, bud, budgetMode = 'r', vils = 0, mins = 0, outcome, envView,
-  friendlyFireOnAllies = true, onRestoreFriendlyFire, showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch,
-  resultElRef, headingRef, onBackToConfig, onApplyCapPatch,
+  friendlyFireOnAllies = true, onRestoreFriendlyFire, showPendingOverlay, autoPlayNonce, onRetrySeed, onResetSeed, onRetrySim2d, batch,
+  radar, onRequestRadarScan, resultElRef, headingRef, onBackToConfig, onApplyCapPatch,
 }: {
   ctx: SimContext; A: Resolved; B: Resolved; na: number; nb: number; mode: Mode; bud: number; budgetMode?: 'r' | 'w' | 't';
   vils?: number; mins?: number; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView; friendlyFireOnAllies?: boolean;
-  onRestoreFriendlyFire?: () => void; showPendingOverlay?: boolean; onRetrySeed?: () => void; onResetSeed?: () => void;
-  onRetrySim2d?: () => void; batch?: UseSim2dBatchController; resultElRef?: Ref<HTMLDivElement>;
-  headingRef?: RefObject<HTMLHeadingElement>; onBackToConfig?: () => void; onApplyCapPatch?: (patch: DuelCapPatch) => void;
+  onRestoreFriendlyFire?: () => void; showPendingOverlay?: boolean; autoPlayNonce?: number; onRetrySeed?: () => void; onResetSeed?: () => void;
+  onRetrySim2d?: () => void; batch?: UseSim2dBatchController; radar?: DuelRadarController<unknown>; onRequestRadarScan?: () => void;
+  resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>; onBackToConfig?: () => void; onApplyCapPatch?: (patch: DuelCapPatch) => void;
 }) {
   const sim = outcome.sim2d, g = outcome.groupFallback;
   const unitById = useMemo(() => ({ [A.u.id]: A.u, [B.u.id]: B.u }), [A.u, B.u]);
@@ -104,6 +107,27 @@ export function Group({
       ) : (
         <GroupFallbackOutcomeHeader g={fbGroup!} A={A} B={B} na={na} nb={nb} model={outcome.engineKind === 'analytic-fallback' ? '快速解析' : '静态对照'} tone={summary.winner} headingRef={headingRef} onBackToConfig={onBackToConfig} />
       )}
+      <DuelReplaySlot
+        outcome={outcome} unitById={unitById} envView={envView} friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash}
+        budgetMode={budgetMode} showPendingOverlay={showPendingOverlay} autoPlayNonce={autoPlayNonce} onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} onRetrySim2d={onRetrySim2d}
+        batch={batch} onSeekReady={onSeekReady} onEditConfig={onBackToConfig}
+        editLabel={outcome.fallbackNotice?.kind === 'over-unit-cap' ? fallbackEditLabelOf(mode, na, nb, outcome.fallbackNotice.limit ?? 120) : undefined}
+        capCompare={outcome.capCompare} onApplyCapPatch={onApplyCapPatch}
+      />
+      {radar && onRequestRadarScan && (
+        <DuelRadarPanel
+          mode={mode}
+          engineKind={outcome.engineKind}
+          summary={s}
+          bldgSideCount={0}
+          radar={radar}
+          onRequestScan={onRequestRadarScan}
+        />
+      )}
+      <DuelMechLedger
+        group entries={unmodeledEntries(A, B, na, nb)} engineKind={outcome.engineKind}
+        activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={s?.specialTelemetry} simSummary={s}
+      />
       <DuelMechNotes a={A} b={B} group na={na} nb={nb} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
       {isDisengaged && (s || fbGroup?.contact.kite) && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={disengagedAt} />}
       <DuelUnmodeledNotes
@@ -113,13 +137,6 @@ export function Group({
         simSummary={s} fallbackLimit={outcome.fallbackNotice?.limit} fallbackReason={outcome.fallbackNotice?.reason}
       />
       {s && <FriendlyFireResultBox engineKind="sim2d" friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} result={buildSingleFriendlyFireResultView(s, A, B)} onRestore={onRestoreFriendlyFire} />}
-      <DuelReplaySlot
-        outcome={outcome} unitById={unitById} envView={envView} friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash}
-        budgetMode={budgetMode} showPendingOverlay={showPendingOverlay} onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} onRetrySim2d={onRetrySim2d}
-        batch={batch} onSeekReady={onSeekReady} onEditConfig={onBackToConfig}
-        editLabel={outcome.fallbackNotice?.kind === 'over-unit-cap' ? fallbackEditLabelOf(mode, na, nb, outcome.fallbackNotice.limit ?? 120) : undefined}
-        capCompare={outcome.capCompare} onApplyCapPatch={onApplyCapPatch}
-      />
       {sim ? (
         <Sim2dGroupSummary
           summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening}

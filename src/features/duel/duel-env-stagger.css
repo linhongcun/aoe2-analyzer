@@ -1,0 +1,116 @@
+/* issue 2586：分侧散阵勾选、光环置后提醒与建筑 4 态增弹提示样式（duelCssOnly：#duel 前缀、禁 +/~、禁裸 @keyframes、零硬编码色值）。 */
+#duel .duel-env-stagger-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+#duel .duel-env-stagger-opt {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-control-border);
+  background: var(--color-control);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+}
+
+#duel .duel-env-stagger-opt.is-checked {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+#duel .duel-env-stagger-opt input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+#duel .mix-aura-hint {
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--color-warn);
+  background: var(--color-warn-soft);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  color: var(--color-text);
+}
+
+#duel .mix-aura-hint-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 200px;
+}
+
+#duel .mix-aura-hint-title {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+#duel .mix-aura-hint-body {
+  color: var(--color-text-2);
+  line-height: 1.45;
+}
+
+#duel .mix-aura-hint-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-warn);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#duel .mix-aura-hint-btn:hover {
+  background: var(--color-surface-2);
+}
+
+#duel .mix-aura-hint-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+#duel .mix-bldg-volley-hint {
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--color-control-border);
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  line-height: 1.5;
+}
+
+#duel .mix-bldg-volley-hint.is-warn {
+  border-left-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+}
+
+#duel .mix-bldg-volley-hint.is-ok {
+  border-left-color: var(--color-good);
+  background: var(--color-good-soft);
+  color: var(--color-text);
+}
+
+#duel .mix-bldg-volley-hint-line {
+  margin: 0;
+}

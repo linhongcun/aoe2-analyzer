@@ -3,6 +3,7 @@ import type { MutableRefObject, RefObject } from 'react';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { MixedFightResult } from '../../../domain/mixedFight';
 import type { Unit } from '../../../domain/types';
+import type { DuelRadarController } from '../hooks/useDuelRadar';
 import type { UseSim2dBatchController, UseSim2dRunState } from '../hooks/useSim2dEngine';
 import type { MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import { nextRandomSeed, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
@@ -20,6 +21,9 @@ export function MixedResultSection({
   resolvedBundle,
   runState,
   batch,
+  radar,
+  onRequestRadarScan,
+  autoPlayNonce,
   input,
   raw,
   nonSeedRaw,
@@ -44,6 +48,9 @@ export function MixedResultSection({
   resolvedBundle: MixedBundle;
   runState: UseSim2dRunState<MixedSimMeta>;
   batch: UseSim2dBatchController;
+  radar?: DuelRadarController<unknown>;
+  onRequestRadarScan?: () => void;
+  autoPlayNonce?: number;
   input: MixedDuelInput;
   raw: string;
   nonSeedRaw: string;
@@ -91,6 +98,7 @@ export function MixedResultSection({
           friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies}
           onRestoreFriendlyFire={() => updateFriendlyFire(true)}
           showPendingOverlay={runState.showPendingOverlay}
+          autoPlayNonce={autoPlayNonce}
           onRetrySeed={() => {
             if (!isReadyDeterministic) updateSeed(nextRandomSeed(seed));
           }}
@@ -100,6 +108,8 @@ export function MixedResultSection({
           }}
           onRetrySim2d={runState.retry}
           batch={batch}
+          radar={radar}
+          onRequestRadarScan={onRequestRadarScan}
           formatUnitLabel={formatUnitLabel}
           resultElRef={bindResultEl}
           headingRef={resultHeading}

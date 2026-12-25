@@ -202,13 +202,13 @@ describe('Duel URL 数值参数、草稿与环境/种子/友伤编解码', () =>
     expect([canonDuelFriendlyFire(q('m=n&ff=0'), false, true).toString(), canonDuelFriendlyFire(q('m=n&ff=0'), false, false).toString()]).toEqual(['m=n&ff=0', 'm=n']);
 
     expect([decodeDuelEnv(q('')), decodeDuelEnv(q('el=a&tf=s')), decodeDuelEnv(q('el=b&tf=c')), decodeDuelEnv(q('el=a&el=b'))]).toEqual([
-      { elevation: 'flat', terrainFormation: 'open' }, { elevation: 'a', terrainFormation: 'staggered' },
-      { elevation: 'b', terrainFormation: 'chokepoint' }, { elevation: 'flat', terrainFormation: 'open' },
+      { elevation: 'flat', terrain: 'open', staggered: 'none' }, { elevation: 'a', terrain: 'open', staggered: 'ab' },
+      { elevation: 'b', terrain: 'chokepoint', staggered: 'none' }, { elevation: 'flat', terrain: 'open', staggered: 'none' },
     ]);
     expect([
-      canonDuelEnv(q('m=n'), { elevation: 'a', terrainFormation: 'staggered' }, true).toString(),
-      canonDuelEnv(q('m=1&el=a&tf=c'), { elevation: 'a', terrainFormation: 'chokepoint' }, false).toString(),
-    ]).toEqual(['m=n&el=a&tf=s', 'm=1&el=a']);
+      canonDuelEnv(q('m=n'), { elevation: 'a', terrain: 'open', staggered: 'ab' }, true).toString(),
+      canonDuelEnv(q('m=1&el=a&tf=c'), { elevation: 'a', terrain: 'chokepoint', staggered: 'none' }, false).toString(),
+    ]).toEqual(['m=n&el=a&sf=ab', 'm=1&el=a']);
   });
 });
 

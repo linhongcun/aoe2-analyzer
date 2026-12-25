@@ -20,7 +20,7 @@ export interface DuelCapPatch { readonly na?: number; readonly nb?: number; read
 export interface DuelCapFitInput {
   readonly mode: DuelCapMode; readonly a: DuelCapSideInput; readonly b: DuelCapSideInput;
   readonly bud: number; readonly vils: number; readonly mins: number;
-  readonly formation?: Sim2dFormation; readonly terrain?: Sim2dTerrain;
+  readonly formation?: Sim2dFormation; readonly formationA?: Sim2dFormation; readonly formationB?: Sim2dFormation; readonly terrain?: Sim2dTerrain;
 }
 export type DuelCapUnavailableReason = 'zero-side' | 'not-2d-eligible';
 
@@ -122,7 +122,12 @@ export function fitDuelCapGear(input: DuelCapFitInput, cap = SIM2D_MAX_PER_SIDE)
   if (refA > cap || refB > cap) return unavail('not-2d-eligible');
   const eligibility = checkSim2dEligibility({
     a: [{ uid: 1, count: refA, fighter: input.a.fighter }], b: [{ uid: 1, count: refB, fighter: input.b.fighter }],
-    options: { ...(input.formation ? { formation: input.formation } : {}), ...(input.terrain ? { terrain: input.terrain } : {}) },
+    options: {
+      ...(input.formation ? { formation: input.formation } : {}),
+      ...(input.formationA ? { formationA: input.formationA } : {}),
+      ...(input.formationB ? { formationB: input.formationB } : {}),
+      ...(input.terrain ? { terrain: input.terrain } : {}),
+    },
   });
   if (eligibility) return unavail('not-2d-eligible');
 

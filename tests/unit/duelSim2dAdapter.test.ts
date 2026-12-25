@@ -54,9 +54,9 @@ describe('sim2d home bundle isolation & canvas palette tokens', () => {
       expect(lightBlock, `light ${cssVar}`).toContain(`${cssVar}:`);
       expect(darkBlock, `dark ${cssVar}`).toContain(`${cssVar}:`);
     }
-    const worstEnv = buildDuelBattleEnvView({ env: { elevation: 'a', terrainFormation: 'chokepoint' }, isOneVOne: false, sideA: { civ: 'Georgians', age: 4 }, sideB: { civ: 'Tatars', age: 4 } });
+    const worstEnv = buildDuelBattleEnvView({ env: { elevation: 'a', terrain: 'chokepoint', staggered: 'none' }, isOneVOne: false, sideA: { civ: 'Georgians', age: 4 }, sideB: { civ: 'Tatars', age: 4 } });
     expect(buildDuelEnvShareNote('sim2d', true, 999999, false, true, worstEnv).length).toBeLessThanOrEqual(62);
-    const tatarEnv = buildDuelBattleEnvView({ env: { elevation: 'b', terrainFormation: 'staggered' }, isOneVOne: false, sideA: { civ: 'Britons', age: 4 }, sideB: { civ: 'Tatars', age: 4 } });
+    const tatarEnv = buildDuelBattleEnvView({ env: { elevation: 'b', terrain: 'open', staggered: 'ab' }, isOneVOne: false, sideA: { civ: 'Britons', age: 4 }, sideB: { civ: 'Tatars', age: 4 } });
     expect(buildDuelEnvShareNote('sim2d', true, 123456, true, true, tatarEnv).length).toBeLessThanOrEqual(62);
     for (const deterministic of [false, true] as const) {
       for (const custom of [false, true] as const) {
@@ -196,7 +196,7 @@ describe('sim2dAdapter, perUnitCost parity, ballistics/guidance & 13-field kite 
   });
 
   it('validates building share note <= 62 chars, rowIndex < 0 frame metrics parity, blind zone & batch forwarding', () => {
-    const maxEnv = buildDuelBattleEnvView({ env: { elevation: 'a', terrainFormation: 'staggered' }, isOneVOne: false, sideA: { civ: 'Franks', age: 4 }, sideB: { civ: 'Japanese', age: 4 } });
+    const maxEnv = buildDuelBattleEnvView({ env: { elevation: 'a', terrain: 'open', staggered: 'ab' }, isOneVOne: false, sideA: { civ: 'Franks', age: 4 }, sideB: { civ: 'Japanese', age: 4 } });
     const worstNote = buildDuelEnvShareNote('sim2d', true, 2147483647, true, true, maxEnv, undefined, 'A3建筑60驻·B3建筑60驻', false);
     expect([worstNote, worstNote.length]).toEqual(['2D A高地×1.25/×0.75·散阵·A3建60驻·B3建60驻·种子#2147483647无影响·友伤开。无维修/回血', 62]);
     for (const [mode, reason, bTag] of [

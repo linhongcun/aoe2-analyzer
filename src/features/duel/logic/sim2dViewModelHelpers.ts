@@ -262,6 +262,7 @@ const SIDE_PILL_SPECS: readonly [number, string, Sim2dSideSpecialPill['tone'], (
   [4, 'charge-attack', 'warn', (v) => `蓄力重击已触发 ${v} 次`],
   [5, 'regen', 'good', (v) => `累计回血 +${v}`],
   [6, 'kill-scaling', 'link', (v) => `击杀成长最高 +${v} 攻`],
+  [7, 'secondary-projectile', 'warn', (v) => `副弹丸累计 ${v} 伤`],
 ];
 
 export function buildSideSpecialPills(vm: Sim2dReplayViewModel, frameIndex: number, side: Sim2dSide, sideAlive: number): Sim2dSideSpecialPill[] {

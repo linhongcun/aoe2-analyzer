@@ -2,7 +2,7 @@
  * issue 2015：确定性 2D 逐单位物理战斗主引擎（runSim2d / runSim2dBatch）。
  * 五阶段 Jacobi 同步循环 + 离手在途弹道尾流收敛 + 末帧严格 === 同源不变量。
  */
-import { clampChokeY, createElevationContext, SIM2D_BATTLE_ENV_PHYSICS } from './battleEnv';
+import { clampChokeY, createElevationContext, resolveSideFormations, SIM2D_BATTLE_ENV_PHYSICS } from './battleEnv';
 import { createBuildingRuntimeState, entityStatsOf, handleBuildingCollapse } from './buildingCombat';
 import { buildSideSummaryWithBuildings } from './buildingSummary';
 import {
@@ -74,7 +74,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
   const snapshotFps = opts?.snapshotFps ?? SIM2D_SNAPSHOT_FPS;
   const friendlyFireOnAllies = opts?.friendlyFireOnAllies !== false;
   const elevationCtx = createElevationContext(opts);
-  const formationMode = opts?.formation === 'staggered' ? 'staggered' : 'standard';
+  const sideForms = resolveSideFormations(opts);
   const terrainMode = opts?.terrain === 'chokepoint' ? 'chokepoint' : 'open';
   const chokeHalfWidth = terrainMode === 'chokepoint' ? SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_HALF_WIDTH : undefined;
   const resolvedSpecial = resolveSpecialMechHooks(input);
@@ -86,7 +86,13 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     }
   }
 
-  const { units, metas, formationRowMap } = buildFormations(input.a, input.b, seed, { formation: formationMode, terrain: terrainMode }, input.buildings);
+  const { units, metas, formationRowMap } = buildFormations(
+    input.a,
+    input.b,
+    seed,
+    { formationA: sideForms.a, formationB: sideForms.b, terrain: terrainMode },
+    input.buildings,
+  );
   const buildingState = createBuildingRuntimeState(input.buildings);
   const unitsA: Sim2dRuntimeUnit[] = [];
   const unitsB: Sim2dRuntimeUnit[] = [];

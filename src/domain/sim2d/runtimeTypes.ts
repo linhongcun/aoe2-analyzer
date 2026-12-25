@@ -4,7 +4,18 @@
  */
 import type { Unit } from '../types';
 import type { Fighter } from '../duelFighter';
-import type { Sim2dEffectKindCode, Sim2dEntityKind, Sim2dEvent, Sim2dProjectileKindCode, Sim2dSide, Sim2dUnitStateCode } from './types';
+import type {
+  Sim2dBatchInput,
+  Sim2dBatchOutcome,
+  Sim2dEffectKindCode,
+  Sim2dEntityKind,
+  Sim2dEvent,
+  Sim2dInput,
+  Sim2dOutcome,
+  Sim2dProjectileKindCode,
+  Sim2dSide,
+  Sim2dUnitStateCode,
+} from './types';
 
 export interface Sim2dDotInstance {
   readonly attackerId: number;
@@ -213,6 +224,7 @@ export interface Sim2dEffectEmit {
 export interface Sim2dPreAttackPatch {
   readonly flatBonusDamage?: number;
   readonly meleeAttackBonus?: number;
+  readonly chargeBonusAtk?: number;
   readonly konaBonusAtk?: number;
   readonly hamaskBonusAtk?: number;
   readonly chargeBlast?: { readonly radius: number; readonly damage: number };
@@ -224,6 +236,10 @@ export type Sim2dInterceptDecision = { readonly action: 'block' } | { readonly a
 
 export interface Sim2dMeleeInterceptContext {
   readonly isSplash: boolean;
+  readonly estimatedDamage: number;
+}
+
+export interface Sim2dProjectileInterceptContext {
   readonly estimatedDamage: number;
 }
 
@@ -248,6 +264,7 @@ export interface Sim2dHitInfo {
   readonly appliesSlowOnHit?: { readonly speedMult: number; readonly duration: number };
   readonly konaBonusDamage?: number;
   readonly hamaskBonusDamage?: number;
+  readonly chargeBonusDamage?: number;
   readonly mitigatedDamage?: number;
   /** issue 2580：弹道命中曾触发拦截减伤（即使最小伤 1 保底导致 mitigatedDamage === 0），供 FIFO 来源队列精确出队 */
   readonly wasMitigated?: boolean;
@@ -281,7 +298,12 @@ export interface Sim2dHook {
   ): Sim2dInterceptDecision | void;
   onPreAttack?(ctx: Sim2dHookContext, attacker: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit): Sim2dPreAttackPatch | void;
   onProjectileSpawn?(ctx: Sim2dHookContext, attacker: Sim2dRuntimeUnit, primary: Sim2dRuntimeProjectile): void;
-  onProjectileIntercept?(ctx: Sim2dHookContext, proj: Sim2dRuntimeProjectile, target: Sim2dRuntimeUnit): Sim2dInterceptDecision | void;
+  onProjectileIntercept?(
+    ctx: Sim2dHookContext,
+    proj: Sim2dRuntimeProjectile,
+    target: Sim2dRuntimeUnit,
+    info?: Sim2dProjectileInterceptContext,
+  ): Sim2dInterceptDecision | void;
   onHit?(ctx: Sim2dHookContext, attacker: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit, hit: Sim2dHitInfo): void;
   onDamaged?(ctx: Sim2dHookContext, victim: Sim2dRuntimeUnit, attacker: Sim2dRuntimeUnit | null, damage: number): void;
   onDeath?(ctx: Sim2dHookContext, victim: Sim2dRuntimeUnit, killer: Sim2dRuntimeUnit | null): void;
@@ -292,4 +314,55 @@ export interface Sim2dHook {
 /** 仅限进程内执行（单测或 worker.ts 内部解析 enabledHookIds 后传入），绝不经 postMessage 序列化 */
 export interface Sim2dRuntimeOptions {
   readonly hooks?: readonly Sim2dHook[];
+}
+
+export const SIM2D_DEFAULT_READY_TIMEOUT_MS = 30_000;
+export type Sim2dRunPhase = 'preparing' | 'running';
+
+/** 100% 满足 structuredClone，严禁携带函数 */
+export type Sim2dWorkerRequest =
+  | { readonly type: 'run'; readonly runId: number; readonly input: Sim2dInput }
+  | { readonly type: 'batch'; readonly runId: number; readonly input: Sim2dBatchInput }
+  | { readonly type: 'cancel'; readonly runId: number };
+
+export type Sim2dWorkerResponse =
+  | { readonly type: 'ready' }
+  | { readonly type: 'progress'; readonly runId: number; readonly completed: number; readonly total: number }
+  | { readonly type: 'result'; readonly runId: number; readonly outcome: Sim2dOutcome }
+  | { readonly type: 'batch-result'; readonly runId: number; readonly outcome: Sim2dBatchOutcome }
+  | { readonly type: 'cancelled'; readonly runId: number }
+  | { readonly type: 'error'; readonly runId: number; readonly message: string };
+
+export type Sim2dClientResult<T> =
+  | { readonly status: 'ok'; readonly runId: number; readonly data: T }
+  | { readonly status: 'cancelled'; readonly runId: number }
+  | { readonly status: 'error'; readonly runId: number; readonly message: string; readonly errorKind?: 'timeout' | 'runtime' };
+
+export interface Sim2dWorkerLike {
+  postMessage(message: unknown, transfer?: Transferable[]): void;
+  terminate(): void;
+  addEventListener(type: 'message' | 'error', listener: (ev: { data?: unknown; message?: string }) => void): void;
+  removeEventListener(type: 'message' | 'error', listener: (ev: { data?: unknown; message?: string }) => void): void;
+}
+
+export interface Sim2dClientOptions {
+  readonly workerFactory?: () => Sim2dWorkerLike;
+  readonly runTimeoutMs?: number;
+  readonly batchTimeoutMs?: number;
+  readonly readyTimeoutMs?: number;
+  readonly waitForReady?: boolean;
+  readonly allowSyncFallback?: boolean;
+}
+
+export interface Sim2dClientHandle<T> {
+  readonly runId: number;
+  readonly promise: Promise<Sim2dClientResult<T>>;
+  cancel(): void;
+}
+
+export interface Sim2dClient {
+  run(input: Sim2dInput, onPhase?: (phase: Sim2dRunPhase) => void): Sim2dClientHandle<Sim2dOutcome>;
+  runBatch(input: Sim2dBatchInput, onProgress?: (completed: number, total: number) => void): Sim2dClientHandle<Sim2dBatchOutcome>;
+  cancelActive(): void;
+  dispose(): void;
 }

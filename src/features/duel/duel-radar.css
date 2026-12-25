@@ -1,0 +1,378 @@
+/* issue 2586：一键地形 / 建筑摆位敏感度雷达样式（duelCssOnly：#duel 前缀、禁 +/~、禁裸 @keyframes、零硬编码色值）。 */
+#duel .duel-radar {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+#duel .duel-radar-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+#duel .duel-radar-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+#duel .duel-radar-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+#duel .duel-radar-desc {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--color-text-2);
+  line-height: 1.5;
+}
+
+#duel .duel-radar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+#duel .duel-radar-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-control-border);
+  background: var(--color-control);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+}
+
+#duel .duel-radar-btn:hover:not(:disabled) {
+  background: var(--color-surface-2);
+}
+
+#duel .duel-radar-btn.is-primary {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+#duel .duel-radar-btn.is-primary:hover:not(:disabled) {
+  background: var(--color-accent-ring);
+}
+
+#duel .duel-radar-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+#duel .duel-radar-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+}
+
+#duel .duel-radar-notice {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--color-control-border);
+  background: var(--color-surface-2);
+  font-size: var(--fs-sm);
+  color: var(--color-text-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+#duel .duel-radar-notice.is-warn {
+  border-left-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+}
+
+#duel .duel-radar-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  font-size: var(--fs-sm);
+  color: var(--color-text-2);
+}
+
+#duel .duel-radar-table {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-border);
+}
+
+#duel .duel-radar-thead {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.5fr) minmax(76px, 0.7fr) minmax(112px, 1fr) minmax(112px, 1fr) minmax(140px, 1.25fr) 76px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--color-text-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+#duel .duel-radar-group-label {
+  padding: var(--sp-2) var(--sp-3) var(--sp-1);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--color-text-2);
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+#duel .duel-radar-row-wrap {
+  border-bottom: 1px solid var(--color-border);
+}
+
+#duel .duel-radar-row-wrap.is-current {
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+#duel .duel-radar-row-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  display: grid;
+  grid-template-columns: minmax(150px, 1.5fr) minmax(76px, 0.7fr) minmax(112px, 1fr) minmax(112px, 1fr) minmax(140px, 1.25fr) 76px;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+  font-size: var(--fs-sm);
+}
+
+#duel .duel-radar-row-btn:hover:not(:disabled) {
+  background: var(--color-surface-2);
+}
+
+#duel .duel-radar-row-btn:disabled {
+  cursor: default;
+}
+
+#duel .duel-radar-row-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+#duel .duel-radar-row-static {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  display: grid;
+  grid-template-columns: minmax(150px, 1.5fr) minmax(76px, 0.7fr) minmax(112px, 1fr) minmax(112px, 1fr) minmax(140px, 1.25fr) 76px;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--color-text-2);
+}
+
+#duel .duel-radar-cell-scen {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#duel .duel-radar-scen-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+#duel .duel-radar-scen-sub {
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+
+#duel .duel-radar-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  border: 1px solid var(--color-control-border);
+  color: var(--color-text-2);
+  background: var(--color-surface);
+  white-space: nowrap;
+}
+
+#duel .duel-radar-badge.is-warn {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+}
+
+#duel .duel-radar-badge.is-current {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+#duel .duel-radar-win-a {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+#duel .duel-radar-win-b {
+  color: var(--color-link);
+  font-weight: 700;
+}
+
+#duel .duel-radar-delta-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+#duel .duel-radar-bar {
+  position: relative;
+  width: 100%;
+  max-width: 96px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-control);
+  overflow: hidden;
+}
+
+#duel .duel-radar-bar-axis {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-control-border);
+}
+
+#duel .duel-radar-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-pill);
+}
+
+#duel .duel-radar-bar-fill.is-pos {
+  left: 50%;
+  background: var(--color-accent);
+}
+
+#duel .duel-radar-bar-fill.is-neg {
+  right: 50%;
+  background: var(--color-link);
+}
+
+#duel .duel-radar-play-cell {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+}
+
+#duel .duel-radar-defer-note {
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+}
+
+#duel .duel-radar-foot {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-text-2);
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  #duel .duel-radar-thead {
+    display: none;
+  }
+
+  #duel .duel-radar-row-btn {
+    grid-template-columns: 1fr auto;
+    row-gap: var(--sp-1);
+    column-gap: var(--sp-2);
+  }
+
+  #duel .duel-radar-row-static {
+    grid-template-columns: 1fr auto;
+    row-gap: var(--sp-1);
+    column-gap: var(--sp-2);
+  }
+
+  #duel .duel-radar-cell-scen {
+    grid-column: 1 / 2;
+  }
+
+  #duel .duel-radar-cell-win {
+    grid-column: 2 / 3;
+    text-align: right;
+  }
+
+  #duel .duel-radar-cell-a {
+    grid-column: 1 / 2;
+    font-size: var(--fs-xs);
+    color: var(--color-text-2);
+  }
+
+  #duel .duel-radar-cell-b {
+    grid-column: 2 / 3;
+    font-size: var(--fs-xs);
+    color: var(--color-text-2);
+    text-align: right;
+  }
+
+  #duel .duel-radar-delta-cell {
+    grid-column: 1 / 2;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  #duel .duel-radar-play-cell {
+    grid-column: 2 / 3;
+  }
+}

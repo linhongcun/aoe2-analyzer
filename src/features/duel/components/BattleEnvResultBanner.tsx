@@ -18,7 +18,7 @@ export function BattleEnvResultBanner({
   readonly fallbackKind?: Sim2dFallbackNotice['kind'];
 }) {
   if (!envView) return null;
-  const { highSide, lowSide, highCivZh, highMult, lowMult, highAtkBonus, lowDefMod, hasHighAtkPassive, hasHighDefPassive, effectiveTf } = envView;
+  const { highSide, lowSide, highCivZh, highMult, lowMult, highAtkBonus, lowDefMod, hasHighAtkPassive, hasHighDefPassive, effectiveTerrain, effectiveStaggered, hasAnyStaggered } = envView;
   const H = highSide ? highSide.toUpperCase() : '';
   const L = lowSide ? lowSide.toUpperCase() : '';
   const focusEnvEditor = () => {
@@ -108,17 +108,17 @@ export function BattleEnvResultBanner({
               </span>
             </>
           )}
-          {effectiveTf === 'staggered' && (
-            <span className="env-res-pill is-accent" data-t="duel-env-res-tf-pill">
-              <span>
-                散阵 <span className="num nw">2.0×</span> 错排
-              </span>
-            </span>
-          )}
-          {effectiveTf === 'chokepoint' && (
+          {effectiveTerrain === 'chokepoint' && (
             <span className="env-res-pill is-accent" data-t="duel-env-res-tf-pill">
               <span>
                 窄口 <span className="num nw">4.0 格</span>通道
+              </span>
+            </span>
+          )}
+          {hasAnyStaggered && (
+            <span className="env-res-pill is-accent" data-t="duel-env-res-sf-pill">
+              <span>
+                {effectiveStaggered === 'ab' ? '双方散阵' : effectiveStaggered === 'a' ? 'A 散阵' : 'B 散阵'} <span className="num nw">2.0×</span> 错排
               </span>
             </span>
           )}
@@ -133,13 +133,13 @@ export function BattleEnvResultBanner({
             伤害；不模拟战中上下坡移位）。
           </p>
         )}
-        {effectiveTf === 'staggered' && (
+        {hasAnyStaggered && (
           <p>
-            双方开局按 <span className="num nw">2.0 倍</span>间距与奇偶排交错布阵，显著分散远程溅射与直线穿透覆盖；本局 2D 回放、10
+            {effectiveStaggered === 'ab' ? '双方' : effectiveStaggered === 'a' ? 'A 方' : 'B 方'}开局按 <span className="num nw">2.0 倍</span>间距与奇偶排交错布阵，显著分散远程溅射与直线穿透覆盖；本局 2D 回放、10
             局均值参照与分享图均已同步生效。
           </p>
         )}
-        {effectiveTf === 'chokepoint' && (
+        {effectiveTerrain === 'chokepoint' && (
           <p>
             全员受 <span className="num nw">±2.0 格</span>（净宽 <span className="num nw">4.0 格</span>）对称通道边界约束，限制侧翼绕后包抄；本局 2D 回放、10
             局均值参照与分享图均已同步生效。

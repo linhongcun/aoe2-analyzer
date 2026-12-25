@@ -45,7 +45,8 @@ export interface MixedDuelInput {
   seed?: number;
   friendlyFire?: false;
   elevation?: 'a' | 'b';
-  terrainFormation?: 'staggered' | 'chokepoint';
+  terrain?: 'chokepoint';
+  staggered?: 'a' | 'b' | 'ab';
 }
 
 function isPlacement(v: unknown): v is MixedBuildingPlacement {
@@ -161,10 +162,10 @@ export interface EncodeMixedDuelOptions {
 
 export function decodeMixedDuel(params: URLSearchParams): MixedDuelDecodeResult {
   const sharedErrors: string[] = [], sideErrors = { a: [] as string[], b: [] as string[] };
-  const known = new Set(['m', 'rule', 'data', 'ma', 'mb', 'seed', 'ff', 'el', 'tf']);
+  const known = new Set(['m', 'rule', 'data', 'ma', 'mb', 'seed', 'ff', 'el', 'tf', 'sf']);
   for (const key of new Set(params.keys())) {
     if (!known.has(key)) sharedErrors.push(`未知混编参数：${key}`);
-    if (key !== 'seed' && key !== 'ff' && key !== 'el' && key !== 'tf' && params.getAll(key).length !== 1) (key === 'ma' ? sideErrors.a : key === 'mb' ? sideErrors.b : sharedErrors).push(`重复混编参数：${key}`);
+    if (key !== 'seed' && key !== 'ff' && key !== 'el' && key !== 'tf' && key !== 'sf' && params.getAll(key).length !== 1) (key === 'ma' ? sideErrors.a : key === 'mb' ? sideErrors.b : sharedErrors).push(`重复混编参数：${key}`);
   }
   if (params.get('m') !== 'mix') sharedErrors.push('混编模式标识无效');
   const rule = params.get('rule') ?? '';
@@ -205,7 +206,10 @@ export function decodeMixedDuel(params: URLSearchParams): MixedDuelDecodeResult 
   const rawEl = params.getAll('el').length === 1 ? params.get('el') : null;
   const elevation: 'a' | 'b' | undefined = rawEl === 'a' || rawEl === 'b' ? rawEl : undefined;
   const rawTf = params.getAll('tf').length === 1 ? params.get('tf') : null;
-  const terrainFormation: 'staggered' | 'chokepoint' | undefined = rawTf === 's' ? 'staggered' : rawTf === 'c' ? 'chokepoint' : undefined;
+  const rawSf = params.getAll('sf').length === 1 ? params.get('sf') : null;
+  const validSf: 'a' | 'b' | 'ab' | undefined = rawSf === 'a' || rawSf === 'b' || rawSf === 'ab' ? rawSf : undefined;
+  const terrain: 'chokepoint' | undefined = rawTf === 'c' ? 'chokepoint' : undefined;
+  const staggered: 'a' | 'b' | 'ab' | undefined = validSf ?? (rawTf === 's' ? 'ab' : undefined);
   const aSide = side('a');
   const canBePendingB =
     rule === MIXED_RULE &&
@@ -225,7 +229,8 @@ export function decodeMixedDuel(params: URLSearchParams): MixedDuelDecodeResult 
     ...(seed !== undefined ? { seed } : {}),
     ...(friendlyFireOff ? { friendlyFire: false as const } : {}),
     ...(elevation ? { elevation } : {}),
-    ...(terrainFormation ? { terrainFormation } : {}),
+    ...(terrain ? { terrain } : {}),
+    ...(staggered ? { staggered } : {}),
   };
   const errors = [...sharedErrors, ...sideErrors.a, ...sideErrors.b];
   return { input, errors, sharedErrors, sideErrors, legacy: isLegacyMixedRule(rule) && !errors.length, bPending };
@@ -273,7 +278,9 @@ export const mixedRawEnvDirty = (params: URLSearchParams): boolean => {
   const els = params.getAll('el');
   if (els.length > 1 || (els.length === 1 && els[0] !== 'a' && els[0] !== 'b')) return true;
   const tfs = params.getAll('tf');
-  if (tfs.length > 1 || (tfs.length === 1 && tfs[0] !== 's' && tfs[0] !== 'c')) return true;
+  if (tfs.length > 1 || (tfs.length === 1 && tfs[0] !== 'c')) return true;
+  const sfs = params.getAll('sf');
+  if (sfs.length > 1 || (sfs.length === 1 && sfs[0] !== 'a' && sfs[0] !== 'b' && sfs[0] !== 'ab')) return true;
   return false;
 };
 
@@ -315,10 +322,11 @@ export const encodeMixedDuel = (input: MixedDuelInput, options?: EncodeMixedDuel
   if (input.elevation === 'a' || input.elevation === 'b') {
     out.set('el', input.elevation);
   }
-  if (input.terrainFormation === 'staggered') {
-    out.set('tf', 's');
-  } else if (input.terrainFormation === 'chokepoint') {
+  if (input.terrain === 'chokepoint') {
     out.set('tf', 'c');
+  }
+  if (input.staggered === 'a' || input.staggered === 'b' || input.staggered === 'ab') {
+    out.set('sf', input.staggered);
   }
   return out;
 };

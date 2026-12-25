@@ -278,8 +278,8 @@ export function buildExitSingleDuelParams(core: Core, input: MixedDuelInput, vie
   if (mode !== '1' && input.friendlyFire === false && [view?.a?.rows[0]?.resolved, view?.b?.rows[0]?.resolved].some((r) => Boolean(r?.rangedSplash && isStandardRangedBlastLevel(r.u.blastAttackLevel)))) next.set('ff', '0');
   if (input.elevation === 'a' || input.elevation === 'b') next.set('el', input.elevation);
   if (mode !== '1') {
-    if (input.terrainFormation === 'staggered') next.set('tf', 's');
-    else if (input.terrainFormation === 'chokepoint') next.set('tf', 'c');
+    if (input.terrain === 'chokepoint') next.set('tf', 'c');
+    if (input.staggered === 'a' || input.staggered === 'b' || input.staggered === 'ab') next.set('sf', input.staggered);
   }
   return next;
 }

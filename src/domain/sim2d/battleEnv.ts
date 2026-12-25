@@ -100,3 +100,15 @@ export function clampChokeY(y: number, rColl: number, chokeHalfWidth: number): n
   if (!Number.isFinite(y)) return 0;
   return Math.max(-maxY, Math.min(maxY, y));
 }
+
+/** issue 2586：解析 A/B 分侧阵型；formationA / formationB 显式优先，formation 兜底。 */
+export function resolveSideFormations(opts?: {
+  readonly formation?: Sim2dFormation;
+  readonly formationA?: Sim2dFormation;
+  readonly formationB?: Sim2dFormation;
+}): { readonly a: Sim2dFormation; readonly b: Sim2dFormation } {
+  const base: Sim2dFormation = opts?.formation === 'staggered' ? 'staggered' : 'standard';
+  const a: Sim2dFormation = opts?.formationA === 'staggered' ? 'staggered' : opts?.formationA === 'standard' ? 'standard' : base;
+  const b: Sim2dFormation = opts?.formationB === 'staggered' ? 'staggered' : opts?.formationB === 'standard' ? 'standard' : base;
+  return { a, b };
+}

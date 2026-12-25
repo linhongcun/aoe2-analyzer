@@ -11,6 +11,7 @@ import {
   MAX_GARRISON_ROWS_PER_BUILDING, RELIC_GARRISON_ID, type MixedResolvedBuildingSlot,
 } from '../logic/mixedBuildings';
 import { BuildingOptionPicker, BuildingThumb } from './BuildingOptionPicker';
+import '../duel-env-stagger.css';
 
 const PLACEMENT_ORDER: readonly MixedBuildingPlacement[] = ['front', 'middle', 'rear'];
 const TOWER_IDS = new Set([79, 234, 235]);
@@ -92,7 +93,78 @@ export function MixedBuildingSlotCard({
   const takenUids = new Set(slotView.garrisonRows.map((r) => r.canonicalId));
   const addableCand = slotView.candidates.find((c) => !takenUids.has(c.id));
   const canAddGar = slotView.available && remainingSlots > 0 && rawGar.length < MAX_GARRISON_ROWS_PER_BUILDING && Boolean(addableCand);
+function buildVolleyHintView(params: {
+  readonly slotView: MixedResolvedBuildingSlot;
+  readonly isCannon: boolean;
+  readonly isChurch: boolean;
+  readonly projUnit: string;
+  readonly usedSlots: number;
+  readonly overCap: boolean;
+  readonly relicCount: number;
+}): { readonly tone: 'warn' | 'ok' | 'neutral'; readonly lines: readonly string[] } | null {
+  const { slotView, isCannon, isChurch, projUnit, usedSlots, overCap, relicCount } = params;
+  const p = slotView.preview;
+  if (!p || usedSlots <= 0 || overCap || p.range <= 0) return null;
+
+  const lines: string[] = [];
+  let tone: 'warn' | 'ok' | 'neutral';
+  const combatRows = slotView.garrisonRows.filter((r) => !r.isRelic && r.count > 0);
+  const combatCount = combatRows.reduce((s, r) => s + r.count, 0);
+
+  // 强化教堂圣物单列（不称伏兵、不占战斗实体）
+  if (isChurch && relicCount > 0) {
+    lines.push(`每存 1 圣物 +1 箭（上限 5 箭，倒塌不弹出）。当前存放 ${relicCount} 圣物。`);
+  }
+
+  if (combatCount <= 0) {
+    return lines.length > 0 ? { tone: 'ok', lines } : null;
+  }
+
+  const maxProj = p.maxProjectiles;
+  const baseProj = p.baseProjectiles;
+  const extraProj = p.extraProjectiles;
+  const totalProj = p.totalProjectiles;
+  const shotWord = isCannon ? '发' : '箭';
+
+  if (p.projectileDataUnknown) {
+    tone = 'warn';
+    lines.push('驻军增弹数据暂未知，请以建筑说明或调整驻军核对。');
+    return { tone, lines };
+  }
+
+  // 互斥 4 态：锁定先于已达上限
+  if (maxProj <= baseProj) {
+    tone = 'warn';
+    lines.push(`齐射上限为 ${maxProj}，驻军不增弹，倒塌后满血出战作伏兵。`);
+  } else if (totalProj >= maxProj) {
+    tone = 'ok';
+    lines.push(`已达齐射上限，每轮 ${totalProj} ${shotWord}。倒塌后作伏兵。`);
+  } else if (extraProj === 0) {
+    tone = 'warn';
+    const power = p.garrisonPower ?? 0;
+    const singleRow = combatRows.length === 1 && p.singleUnitId !== null ? combatRows[0] : undefined;
+    if (power <= 0 && !combatRows.some((r) => r.candidate?.addsProjectile)) {
+      lines.push(`不贡献火力，+0 ${projUnit}，倒塌后作伏兵。`);
+    } else if (singleRow && p.nextAt !== null && p.nextAt > combatCount) {
+      lines.push(`未达增弹阈值，当前 +0，${singleRow.candidate?.zh ?? '该兵种'}需达 ${p.nextAt} 人起增弹。倒塌后作伏兵。`);
+    } else if (p.maxAtCapacity !== null && p.maxAtCapacity <= totalProj) {
+      lines.push(`未达增弹阈值，当前 +0。按当前兵种，驻满也不会再增弹。倒塌后作伏兵。`);
+    } else {
+      lines.push(`未达增弹阈值，当前 +0 ${projUnit}。倒塌后作伏兵。`);
+    }
+  } else {
+    tone = 'ok';
+    const singleRow = combatRows.length === 1 && p.singleUnitId !== null ? combatRows[0] : undefined;
+    const nextCapHint =
+      singleRow && p.nextAt === null && usedSlots < p.capacity
+        ? `换成 ${p.capacity} 名${singleRow.candidate?.zh ?? '该兵种'}仍为每轮 ${totalProj} ${shotWord}。`
+        : '';
+    lines.push(`已增弹，每轮 +${extraProj} ${projUnit}。${nextCapHint}倒塌后作伏兵。`);
+  }
+  return { tone, lines };
+}
   const featurePills = buildFeaturePills(slotView, civ, new Set(selectedTechIds.map(Number)));
+  const volleyHint = buildVolleyHintView({ slotView, isCannon, isChurch, projUnit, usedSlots, overCap, relicCount });
   const pickerOptions: UnitOptionItem[] = slotView.candidates.map((c) => ({
     value: String(c.id), unitId: c.isRelic ? undefined : c.id, zh: c.zh, en: c.en, pic: c.pic,
     fallbackIcon: c.fallbackIcon, siteBadge: c.siteBadge, optionMeta: c.optionMeta, py: c.py, pyi: c.pyi,
@@ -209,6 +281,17 @@ export function MixedBuildingSlotCard({
                   </span>
                 </div>
               </div>
+              {volleyHint && (
+                <div
+                  className={`mix-bldg-volley-hint${volleyHint.tone === 'warn' ? ' is-warn' : volleyHint.tone === 'ok' ? ' is-ok' : ''}`}
+                  data-t={`mix-${side}-bldg-volley-hint-${index}`}
+                  role="note"
+                >
+                  {volleyHint.lines.map((line, li) => (
+                    <p key={li} className="mix-bldg-volley-hint-line">{line}</p>
+                  ))}
+                </div>
+              )}
 
               {rawGar.length > 0 && (
                 <div className="mix-bldg-gar-list">

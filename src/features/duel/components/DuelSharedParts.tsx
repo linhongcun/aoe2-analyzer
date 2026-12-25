@@ -97,7 +97,7 @@ export function DuelKeyTimePills({ firstFireAt, meleeContactAt, extra }: { first
 /** 统一回放舞台 / 缺失占位 / 超限与异常回落槽（单兵 1v1、群战、混编三方共用）。 */
 export function DuelReplaySlot({
   outcome, unitById, envView, friendlyFireOnAllies, hasModeledSplash, hasConfiguredBuildings, budgetMode,
-  showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch, onSeekReady, onEditConfig, editLabel,
+  showPendingOverlay, autoPlayNonce, onRetrySeed, onResetSeed, onRetrySim2d, batch, onSeekReady, onEditConfig, editLabel,
   capCompare, onApplyCapPatch, mixed, mixedEntityCounts,
 }: {
   outcome: DuelResolvedOutcome;
@@ -108,6 +108,7 @@ export function DuelReplaySlot({
   hasConfiguredBuildings?: boolean;
   budgetMode?: 'r' | 'w' | 't';
   showPendingOverlay?: boolean;
+  autoPlayNonce?: number;
   onRetrySeed?: () => void;
   onResetSeed?: () => void;
   onRetrySim2d?: () => void;
@@ -125,7 +126,7 @@ export function DuelReplaySlot({
       <BattleReplay
         vm={outcome.sim2d.viewModel} activeSig={outcome.configSig} unitById={unitById} seed={outcome.seed} isCustomSeed={outcome.isCustomSeed}
         friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} budgetMode={budgetMode}
-        showPendingOverlay={showPendingOverlay} onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} batch={batch} onSeekReady={onSeekReady}
+        showPendingOverlay={showPendingOverlay} autoPlayNonce={autoPlayNonce} onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} batch={batch} onSeekReady={onSeekReady}
       />
     ) : (
       <DuelReplayMissing onRetry={onRetrySim2d} />
