@@ -22,6 +22,7 @@ import {
   mechanismFarmRate,
   mechanismRowAllowed,
   mechanismTeamRowAllowed,
+  resolveBuilderMultiplier,
   rowApplication,
 } from '../buildSimMechanisms';
 import { computeMultiRingFarmRates } from '../buildSimFarmRings';
@@ -73,9 +74,11 @@ function discountedBuildingCost(eco: EcoData, m: ReturnType<typeof baseMods>, sc
   }
   const add = m.costAdd['unit:' + id];
   const mul = m.costMul['unit:' + id];
-  const buildingWood = m.buildingWoodCost[eco.buildings[id]?.class ?? -1];
-  const mayanWall = m.mayanWallCost[eco.buildings[id]?.class ?? -1];
-  const multiply = Boolean(mul || buildingWood !== undefined || mayanWall !== undefined);
+  const bldgClass = eco.buildings[id]?.class ?? -1;
+  const buildingWood = m.buildingWoodCost[bldgClass];
+  const buildingStone = bldgClass >= 0 ? m.costMul['class:' + bldgClass]?.stone : undefined;
+  const mayanWall = m.mayanWallCost[bldgClass];
+  const multiply = Boolean(mul || buildingWood !== undefined || buildingStone !== undefined || mayanWall !== undefined);
   for (const r of RES_LIST) {
     let factor: number | undefined;
     if (multiply) {
@@ -83,7 +86,7 @@ function discountedBuildingCost(eco: EcoData, m: ReturnType<typeof baseMods>, sc
         const rawMul = (mul?.all ?? 1) * (mul?.[r] ?? 1);
         factor = Math.round(rawMul * buildingWood * 1e6) / 1e6;
       } else {
-        factor = (mul?.all ?? 1) * (mul?.[r] ?? 1) * (mayanWall ?? 1);
+        factor = (mul?.all ?? 1) * (mul?.[r] ?? 1) * (r === 'stone' ? (buildingStone ?? 1) : 1) * (mayanWall ?? 1);
       }
     }
     const extra = add?.[r];
@@ -142,7 +145,7 @@ export function buildCivCampPhysicsSnapshot(
   }
 
   const speed = eco.villager.speed * m.speed;
-  const builderMultiplier = mech.builderMultiplier?.(scope) ?? 1;
+  const builderMultiplier = resolveBuilderMultiplier(scope, rows, maxAge);
   const makeTask = (task: ExpandableCampTask): CampTaskPhysicsParams => {
     const base = eco.villager.tasks[task]!;
     const mayanMul = m.mayanProductivity[task] ?? 1;

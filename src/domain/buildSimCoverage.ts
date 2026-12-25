@@ -248,6 +248,7 @@ export function classifyCivEffect(
       const cls = Number(t.slice(6));
       if (scope.sicilianRows && row.tech === 770 && SICILIAN_FORT_CLASSES.has(cls) && sicilianGroupOk(scope, 770)) return { kind: 'handled' };
       if (row.tech === 595 && e.attr === 'woodCost' && e.op === 'mul') return { kind: 'handled' };
+      if (row.tech === 519 && e.attr === 'stoneCost' && e.op === 'mul') return { kind: 'handled' };
       if (MALIAN_BUILDING_CLASSES.has(cls) && e.attr === 'woodCost' && [...scope.buildingClass.values()].includes(cls))
         return { kind: 'unhandled', reason: '尚未核实的建筑类别木费效果，未计入' };
       if (![...scope.units].some((u) => scope.unitClass.get(u) === cls)) return { kind: 'irrelevant', reason: '开局不涉及的单位/建筑/类别' };

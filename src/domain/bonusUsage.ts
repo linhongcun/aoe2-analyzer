@@ -89,7 +89,7 @@ const TREE_SIM: Record<string, { en: string; on: boolean | null; note: string }>
   'Malay-1': { en: 'Infantry armor upgrades free', on: false, note: '未计入：步兵护甲升级是战斗科技，不影响开局时间与库存' },
   'Slavs-1': { en: 'Arson, Gambesons free', on: false, note: '未计入：纵火、软甲是战斗科技，当前开局不研究，也不影响时间与库存' },
   'Poles-3': { en: 'Bloodlines and Scout Cavalry-line upgrades cost -50% food', on: false, note: '未计入：当前开局方案不研究血统或斥候骑兵系升级' },
-  'Spanish-0': { en: 'Builders work +30% faster', on: false, note: '未计入：开局模拟暂未套用建筑工施工提速，新造建筑工期仍按通用速度计算' },
+  'Spanish-0': { en: 'Builders work +30% faster', on: true, note: '已计入' },
   'Spanish-2': { en: 'Blacksmith upgrades cost no gold', on: false, note: '未计入：铁匠铺科技免黄金，现有开局方案不研究需花费黄金的铁匠铺科技' },
   'Teutons-4': { en: 'Murder Holes, Herbal Medicine free', on: false, note: '未计入：近射孔 / 草药不影响开局方案的资源与时间' },
   'Turks-2': { en: 'Chemistry free; Gunpowder technologies costs -50%', on: false, note: '未计入：化学与火药科技费用，现有开局方案不涉及' },

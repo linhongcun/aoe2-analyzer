@@ -186,17 +186,60 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const stage1SimParams = hasActiveHarassment ? { ...goal.simParams, harassmentEvents: undefined } : goal.simParams;
   const stage1SimCache = new Map<string, ReturnType<typeof simulateBuild>>();
   const stage1PrefixCache = createStage1PrefixCache();
-  const runAttempt = (
-    seedOffset: PlannerRunOptions['initialSeedOffset'],
-    returnOnlyIfFeasible: boolean,
-    beforeFinalReplay?: (stage1Eval: ReturnType<typeof evaluatePlan> | null) => CustomBuildPlanResult | null,
-  ): CustomBuildPlanResult | null => {
-    const { params, conflict } = initialParams(goal, steady, eco, farm.baseCapacity, baseBudget.totalNetFood);
-    if (conflict) return makeConflictResult(params, conflict);
+  const targetBIds = new Set((goal.milestoneBuildings.length ? goal.milestoneBuildings : goal.requiredBuildings).map((x) => x.buildingId));
+  const stage1CompletionSec = (timeline: ReturnType<typeof simulateBuild> | null): number => {
+    if (!timeline) return Number.POSITIVE_INFINITY;
+    let skippedFirst = false;
+    const evs = (timeline.customTrace?.buildingEvents ?? []).filter((e) => {
+      if (!targetBIds.has(e.building)) return false;
+      if (goal.opening.townCenterCount === 0 && e.building === 109 && !skippedFirst) {
+        skippedFirst = true;
+        return false;
+      }
+      return true;
+    });
+    if (evs.length > 0) return Math.max(...evs.map((e) => e.doneAt));
+    return timeline.ageUps.find((x) => x.age === targetAgeKey(goal.targetAge))?.reachAt ?? Number.POSITIVE_INFINITY;
+  };
+
+  interface Stage1Candidate {
+    readonly conflictResult?: CustomBuildPlanResult;
+    readonly best: PlanAttemptSummary | null;
+    readonly bestPlan: ReturnType<typeof generateCandidatePlan> | null;
+    readonly bestParams: PlanParams | null;
+    readonly bestSupport: { supported: boolean; reasons: string[] } | null;
+    readonly bestTimeline: ReturnType<typeof simulateBuild> | null;
+    readonly finalEval: ReturnType<typeof evaluatePlan> | null;
+    readonly iterations: number;
+    readonly iterationTrace: IterationTraceRow[];
+    readonly completionSec: number;
+    readonly tcIdleTotal: number;
+    readonly feudalClickVils: number;
+  }
+
+  const runStage1 = (seedOffset: PlannerRunOptions['initialSeedOffset'], probeClick?: number): Stage1Candidate => {
+    const seedGoal = probeClick !== undefined ? { ...goal, overrides: { ...goal.overrides, feudalClickVils: probeClick } } : goal;
+    const { params, conflict } = initialParams(seedGoal, steady, eco, farm.baseCapacity, baseBudget.totalNetFood);
+    if (conflict) {
+      return {
+        conflictResult: makeConflictResult(params, conflict),
+        best: null,
+        bestPlan: null,
+        bestParams: null,
+        bestSupport: null,
+        bestTimeline: null,
+        finalEval: null,
+        iterations: 0,
+        iterationTrace: [],
+        completionSec: Number.POSITIVE_INFINITY,
+        tcIdleTotal: Number.POSITIVE_INFINITY,
+        feudalClickVils: params.feudalClickVils,
+      };
+    }
 
     if (goal.overrides.stoneStartVil === undefined) params.stoneStartVil += seedOffset?.stoneStartVilDelay ?? 0;
     if (goal.overrides.goldStartVil === undefined) params.goldStartVil += seedOffset?.goldStartVilDelay ?? 0;
-    if (goal.overrides.feudalClickVils === undefined && seedOffset?.feudalClickVilsDelta) {
+    if (probeClick === undefined && goal.overrides.feudalClickVils === undefined && seedOffset?.feudalClickVilsDelta) {
       const darkLock = ovSplits?.dark ?? {};
       const feudalLock = ovSplits?.feudal ?? {};
       const landingLock = goal.targetAge === 4 ? (ovSplits?.imperial ?? {}) : goal.targetAge === 3 ? (ovSplits?.castle ?? {}) : feudalLock;
@@ -249,7 +292,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
             cache: stage1PrefixCache,
             bpKey,
             stepKeys,
-            captureAllowed: iteration >= 2 || Boolean(seedOffset),
+            captureAllowed: iteration >= 2 || Boolean(seedOffset) || probeClick !== undefined,
           };
           timeline = simulateBuild(plan.order, simCiv, eco, upgrades, stage1SimParams, custom);
           stage1SimCache.set(cacheKey, timeline);
@@ -310,12 +353,24 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
       if (!applyFeedback(goal, steady, params, evaluation.blockers, timeline, eco, stalled)) break;
     }
 
-    if (beforeFinalReplay) {
-      const earlyResult = beforeFinalReplay(finalEval);
-      if (earlyResult) return earlyResult;
-    }
-    if (returnOnlyIfFeasible && !(finalEval?.feasible) && !goal.mapContext?.mineCaps) return null;
+    return {
+      best,
+      bestPlan,
+      bestParams,
+      bestSupport,
+      bestTimeline,
+      finalEval,
+      iterations,
+      iterationTrace,
+      completionSec: stage1CompletionSec(bestTimeline),
+      tcIdleTotal: bestTimeline?.tcIdleTotal ?? Number.POSITIVE_INFINITY,
+      feudalClickVils: bestParams?.feudalClickVils ?? params.feudalClickVils,
+    };
+  };
 
+  const finalizeCandidate = (cand: Stage1Candidate): CustomBuildPlanResult => {
+    if (cand.conflictResult) return cand.conflictResult;
+    const { best, bestPlan, bestParams, bestSupport, bestTimeline, finalEval, iterations, iterationTrace } = cand;
     // 仅终态跑 1 次含近 2 格 / 远 7 格误差带的完整重放（两段式 horizonSec 仅在此阶段注入，严禁进入阶段 1 搜索循环）
     const chosenPlan = bestPlan!;
     const chosenParams = bestParams!;
@@ -374,7 +429,6 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
       hasHorizon && baselineFeasible ? true : (finalTimeline?.customTrace?.slotVerifications ?? []).every((x) => x.continuous && x.maxGapSec <= 2 + 1e-9);
 
     const foodBudget = finalTimeline ? mergeFoodBudget(naturalFoodBudget(eco, goal, farm), finalTimeline, chosenPlan.transitionFarmsPlanned) : null;
-    const targetBIds = new Set((goal.milestoneBuildings.length ? goal.milestoneBuildings : goal.requiredBuildings).map((x) => x.buildingId));
     let skippedFirstTc = false;
     const targetEvents = (finalTimeline?.customTrace?.buildingEvents ?? []).filter((e) => {
       if (!targetBIds.has(e.building)) return false;
@@ -467,21 +521,51 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
     return result;
   };
 
-  const mainAttempt = runAttempt(options.initialSeedOffset, false, (stage1Eval) => {
-    if (
-      !(stage1Eval?.feasible) &&
-      !options.initialSeedOffset &&
-      goal.targetAge === 3 &&
-      goal.overrides.feudalClickVils === undefined &&
-      !hasAnyPhaseSplitLock &&
-      maxIterations >= 12
-    ) {
-      for (const delta of [1, 3]) {
-        const retry = runAttempt({ feudalClickVilsDelta: delta }, true);
-        if (retry?.status === 'feasible') return retry;
-      }
+  const mainCand = runStage1(options.initialSeedOffset);
+  if (mainCand.conflictResult) return mainCand.conflictResult;
+
+  // 分支 A（主尝试不可行补救）：保留玩家可能锁定的 feudalAddedVils，仅试探未锁定的 feudalClickVils（issue 2581）
+  const canRescueInfeasible =
+    !options.initialSeedOffset &&
+    goal.targetAge === 3 &&
+    goal.overrides.feudalClickVils === undefined &&
+    !hasAnyPhaseSplitLock &&
+    maxIterations >= 12;
+  const isBuyStoneCastleScenario =
+    goal.market.strategy === 'buy-stone-castle' ||
+    (goal.market.orders.some((o) => o.resource === 'Stone' && o.direction === 'buy') &&
+      goal.requiredBuildings.some((b) => b.buildingId === 82 || b.buildingId === 1251));
+  const mainFeasible = Boolean(mainCand.finalEval?.feasible);
+  const shouldRescue = !mainFeasible && canRescueInfeasible;
+  // 分支 B（已可行买石拍堡过冗优化）：排除补民锁与封建军事过渡，保障常规开局零额外探测
+  const shouldOptimizeBloated =
+    mainFeasible &&
+    canRescueInfeasible &&
+    goal.overrides.feudalAddedVils === undefined &&
+    !goal.feudalTransition &&
+    isBuyStoneCastleScenario &&
+    (mainCand.bestParams?.feudalAddedVils ?? 0) >= 6;
+
+  let winner = mainCand;
+  if (shouldRescue || shouldOptimizeBloated) {
+    const baseClick = mainCand.iterationTrace[0]?.feudalClickVils ?? mainCand.bestParams?.feudalClickVils ?? 25;
+    const candidates: Stage1Candidate[] = mainFeasible ? [mainCand] : [];
+    const tried = new Set<number>([baseClick]);
+    for (const delta of [1, 2, 3, 4]) {
+      const candClick = Math.min(34, baseClick + delta);
+      if (tried.has(candClick)) continue;
+      tried.add(candClick);
+      const cand = runStage1(undefined, candClick);
+      if (!cand.conflictResult && cand.finalEval?.feasible) candidates.push(cand);
     }
-    return null;
-  })!;
-  return mainAttempt;
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => {
+        if (Math.abs(a.completionSec - b.completionSec) > 1e-9) return a.completionSec - b.completionSec;
+        if (Math.abs(a.tcIdleTotal - b.tcIdleTotal) > 1e-9) return a.tcIdleTotal - b.tcIdleTotal;
+        return a.feudalClickVils - b.feudalClickVils;
+      });
+      winner = candidates[0]!;
+    }
+  }
+  return finalizeCandidate(winner);
 }

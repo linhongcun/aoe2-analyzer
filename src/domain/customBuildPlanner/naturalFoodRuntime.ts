@@ -88,7 +88,7 @@ export function createNaturalFoodRuntime(natural: NaturalFoodConfig, farm: Custo
     for (const [id, add] of Object.entries(farm.techAdds)) {
       if (completedTechs.has(Number(id))) capacity += add * farm.upgradeMultiplier;
     }
-    return Number.isFinite(capacity) ? capacity : farm.baseCapacity;
+    return Number.isFinite(capacity) ? Math.round(capacity * 1e6) / 1e6 : farm.baseCapacity;
   };
 
   const boarUnlocked = (born: number) => (born >= 8 ? Math.min(boarPool.count, 1 + Math.floor((born - 8) / 3)) : 0);

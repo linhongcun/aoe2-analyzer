@@ -188,7 +188,7 @@ describe('bonusUsage 非团队加成全站对账（#317 / #1497）', () => {
     }
     expect([byId('Burgundians-3').src, byId('Burgundians-3').dat.some((e) => e.rulesUnowned)]).toEqual(['dat', false]);
     expect(bonusUsage(byId('Berbers-0')).map((l) => [l.tool, l.on])).toEqual([['sim', true], ['gather', true]]);
-    expect(bonusUsage(byId('Spanish-0')).map((l) => [l.tool, l.on])).toEqual([['sim', false], ['construction', true]]);
+    expect(bonusUsage(byId('Spanish-0')).map((l) => [l.tool, l.on])).toEqual([['sim', true], ['construction', true]]);
     for (const id of ['Persians-1', 'Japanese-3', 'Berbers-2', 'Bohemians-3', 'Khitans-2', 'Aztecs-2']) {
       expect(bonusUsage(byId(id)).map((l) => [l.tool, l.on]), id).toEqual([['sim', true]]);
     }
@@ -318,7 +318,7 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
     'Vikings-0': { en: 'Wheelbarrow, Hand Cart free', pick: free('Wheel Barrow', 'Hand Cart') },
   };
 
-  it('23 条科技树汇总加成零「未逐条核对」、与去效果重跑一致（9 已计入 / 14 未计入）', () => {
+  it('23 条科技树汇总加成零「未逐条核对」、与去效果重跑一致（10 已计入 / 13 未计入）', () => {
     const GENERIC = '本条属于科技树汇总效果，未逐条核对是否计入';
     expect(NON_TEAM.filter((b) => bonusUsage(b).some((l) => l.on === null && l.note.includes(GENERIC)))).toEqual([]);
     expect([byId('Burgundians-2').src, bonusUsage(byId('Burgundians-2'))]).toEqual(['text', []]);
@@ -338,6 +338,6 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
       if (l.on) onCount++;
       else offCount++;
     }
-    expect([onCount, offCount]).toEqual([9, 14]);
+    expect([onCount, offCount]).toEqual([10, 13]);
   }, 120_000);
 });

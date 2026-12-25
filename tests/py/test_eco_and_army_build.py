@@ -122,6 +122,50 @@ class EcoAndArmyBuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             eco_build.validate_civ_supply(json.loads(_export_eco(d934)[0])['civSupply'])
 
+    def test_eco_building_pop_exact_and_fail_closed(self):
+        bp = self.checked_eco['buildingPop']
+        self.assertEqual(bp['base'], {'70': 5, '109': 5, '1734': 5, '2556': 5})
+        self.assertEqual(bp['civAdd'], {'Incas': {'tech': 495, 'effectId': 550, 'buildings': {'70': 5, '2556': 5}}})
+
+        # 反例 1：篡改 Tech 495 归属文明
+        m_civ = copy.deepcopy(self.data)
+        m_civ['Techs'][495]['Civ'] = 1
+        with self.assertRaises(ValueError):
+            _export_eco(m_civ)
+
+        # 反例 2：向 Effect 550 注入重复的对房屋 70 attr 21 命令
+        m_dup = copy.deepcopy(self.data)
+        e550 = m_dup['Techs'][495]['EffectID']
+        m_dup['Effects'][e550]['EffectCommands'].append({'Type': 4, 'A': 70, 'B': -1, 'C': 21, 'D': 5.0})
+        with self.assertRaises(ValueError):
+            _export_eco(m_dup)
+
+        # 反例 3：篡改 Tech 495 房屋增量 D 为非法非正整数
+        m_bad_d = copy.deepcopy(self.data)
+        e550 = m_bad_d['Techs'][495]['EffectID']
+        for cmd in m_bad_d['Effects'][e550]['EffectCommands']:
+            if cmd.get('Type') == 4 and cmd.get('A') == 70 and cmd.get('C') == 21:
+                cmd['D'] = 0.0
+        with self.assertRaises(ValueError):
+            _export_eco(m_bad_d)
+
+        # 反例 4：向其他文明自动科技注入未登记的对 70/2556 attr 21 命令
+        m_unknown = copy.deepcopy(self.data)
+        m_unknown['Effects'].append({'Name': 'UnknownPop', 'EffectCommands': [{'Type': 4, 'A': 2556, 'B': -1, 'C': 21, 'D': 5.0}]})
+        m_unknown['Techs'].append({
+            'Name': 'FakeCivPop',
+            'EffectID': len(m_unknown['Effects']) - 1,
+            'Civ': 1,
+            'RequiredTechs': [-1] * 6,
+            'RequiredTechCount': 0,
+            'ResearchLocation': -1,
+            'ResearchAt': [],
+            'ResearchTime': 0,
+            'Cost': [],
+        })
+        with self.assertRaises(ValueError):
+            _export_eco(m_unknown)
+
     def test_army_research_build_team_disables_enables_and_dead_tech_stripping(self):
         units = json.loads((ROOT / 'data/game/units.json').read_text(encoding='utf-8'))
         du = [{'Class': 0, 'Projectiles': [-1, -1], 'ChargeProjectile': -1, 'ChargeEvent': 0, 'RechargeRate': 0, 'Transform': -1} for _ in range(max(u['id'] for u in units) + 1)]

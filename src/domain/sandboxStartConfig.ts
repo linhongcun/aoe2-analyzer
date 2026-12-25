@@ -6,7 +6,7 @@ import type { EcoData, EffectRow, Res, Stock } from './buildSim';
 import { hasUniqueMayanTree } from './buildSimCivRules';
 import { simScope, techAtomicOk } from './buildSimCoverage';
 import { applyEffects, baseMods, RES_START, type Mods } from './buildSimEffects';
-import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, rowApplication } from './buildSimMechanisms';
+import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, resolveBuilderMultiplier, rowApplication } from './buildSimMechanisms';
 import { computeDeduplicatedPostTcGrant, partitionAge1RowsForZeroTc } from './buildSimOpening';
 import { constructionTownCenterBuildTime } from './buildTimeFacts';
 import { alignAggregatedFactor, civDiscountFactors } from './costPolicy';
@@ -47,13 +47,14 @@ function calcDarkBuildingCost(eco: EcoData, civ: string, m: Mods, buildingId: nu
   const add = m.costAdd['unit:' + buildingId], mul = m.costMul['unit:' + buildingId];
   const cls = eco.buildings[buildingId]?.class ?? -1;
   const buildingWood = m.buildingWoodCost[cls], mayanWall = m.mayanWallCost[cls];
-  const multiply = Boolean(mul || buildingWood !== undefined || mayanWall !== undefined);
+  const buildingStone = cls >= 0 ? m.costMul['class:' + cls]?.stone : undefined;
+  const multiply = Boolean(mul || buildingWood !== undefined || buildingStone !== undefined || mayanWall !== undefined);
   for (const r of RES_LIST) {
     let factor: number | undefined;
     if (multiply) {
       factor = r === 'wood' && buildingWood !== undefined
         ? Math.round((mul?.all ?? 1) * (mul?.[r] ?? 1) * buildingWood * 1e6) / 1e6
-        : (mul?.all ?? 1) * (mul?.[r] ?? 1) * (mayanWall ?? 1);
+        : (mul?.all ?? 1) * (mul?.[r] ?? 1) * (r === 'stone' ? (buildingStone ?? 1) : 1) * (mayanWall ?? 1);
     }
     const decision = civDiscountFactors(buildingId, civ, 1)?.[RES_NAME[r]];
     if (decision && factor !== undefined && !(decision.factor === 1 && decision.accumulated === 1)) factor = alignAggregatedFactor(factor, decision);
@@ -74,7 +75,7 @@ function deriveCivDarkState(civ: string, tcCount: 0 | 1, eco: EcoData) {
     }
   };
   let deferredOnFirstTc: DeferredFirstTcEffects = { bonusVillagers: [], resourceGrant: zeroStock(), bonusBuildings: [], deferredTechIds: [] };
-  const zeroPartition = partitionAge1RowsForZeroTc(rows, mechanism.builderMultiplier?.(scope) ?? 1);
+  const zeroPartition = partitionAge1RowsForZeroTc(rows, resolveBuilderMultiplier(scope, rows, 1));
   const activeRows = tcCount === 0 ? zeroPartition.immediateRows : rows;
   applyRowList(m, activeRows);
 

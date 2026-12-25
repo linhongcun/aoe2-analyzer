@@ -4,6 +4,9 @@ import { estimateSteadyEffectiveCamps } from '../buildSimCampPayback';
 import { EXPANDABLE_CAMP_TASKS, computeTaskTotalRatePerMin, type ExpandableCampTask } from '../buildSimCampSlots';
 import { calculateProduction, productionTechs, type ProductionConfig } from '../production';
 import { applyEffects, baseMods } from '../buildSimEffects';
+import { hasUniqueMayanTree } from '../buildSimCivRules';
+import { resolveCivBuildingPop } from '../buildSimMechanisms';
+import { ECO } from '../../data/eco';
 import type { EcoData, Res, Stock } from '../buildSim';
 import type { CustomBuildPlannerContext, FoodBudgetReport, NaturalFoodSourceReport, NormalizedCustomBuildGoal, SteadyStateSummary } from './types';
 import { buildCivCampPhysicsSnapshot, evalFarmTaskSteady, type CivCampPhysicsSnapshot } from './planCampExpansion';
@@ -41,20 +44,32 @@ export function freeEcoTechIds(eco: EcoData, civ: string, targetAge: number, tea
   return ids;
 }
 
+const q6 = (v: number): number => Math.round(v * 1e6) / 1e6;
+
+function mayanFarmDurabilityMultiplier(eco: EcoData, civ: string): number {
+  if (civ !== 'Mayans' || !hasUniqueMayanTree(eco)) return 1;
+  const treeRow = (eco.civEco.Mayans ?? []).find((r) => r.source === 'tree');
+  const fx = treeRow?.effects.find((e) => e.kind === 'res' && e.res === 190 && e.op === 'mul');
+  return fx && typeof fx.v === 'number' && Number.isFinite(fx.v) && fx.v > 0 ? fx.v : 1;
+}
+
 export function farmCapacityModel(ctx: CustomBuildPlannerContext, goal: NormalizedCustomBuildGoal) {
+  const eco = (ctx.eco ?? ECO) as EcoData;
   const evalCtx = { core: ctx.core, trees: ctx.trees };
   const ev = goal.civ === 'Generic' ? evaluateFarmFood(evalCtx, '', 1) : evaluateFarmFood(evalCtx, goal.civ, 1);
-  const base = ev.value ?? ev.evidence.baseResource36 ?? 175;
-  const upgradeMultiplier = ev.modifiers.chineseTeamMultiplier ?? ev.modifiers.sicilianUpgradeMultiplier ?? 1;
+  const mayanMul = mayanFarmDurabilityMultiplier(eco, goal.civ);
+  const base = q6((ev.evidence.baseResource36 ?? 175) * (ev.modifiers.chineseTeamMultiplier ?? 1) * mayanMul);
+  const upgradeMultiplier = q6((ev.modifiers.chineseTeamMultiplier ?? ev.modifiers.sicilianUpgradeMultiplier ?? 1) * mayanMul);
+  const pendingReason = goal.civ === 'Mayans' && mayanMul !== 1 ? null : ev.pendingReason;
   return {
     baseCapacity: base,
     techAdds: { ...ev.evidence.techResource36Adds },
     upgradeMultiplier,
-    pendingReason: ev.pendingReason,
+    pendingReason,
     capacityFor(completed: ReadonlySet<number> | number[]) {
       const set = Array.isArray(completed) ? new Set(completed) : completed;
       let cap = base;
-      for (const [id, add] of Object.entries(ev.evidence.techResource36Adds)) if (set.has(Number(id))) cap += add * upgradeMultiplier;
+      for (const [id, add] of Object.entries(ev.evidence.techResource36Adds)) if (set.has(Number(id))) cap = q6(cap + add * upgradeMultiplier);
       return Number.isFinite(cap) ? cap : base;
     },
   };
@@ -234,7 +249,10 @@ export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: Normali
   for (const line of lines) addStock(training, line.spendPerMin);
   const house = zero();
   const farm = zero();
-  if (goal.maintenance.includeHouses && goal.civ !== 'Huns') house.wood = (lines.reduce((s, x) => s + x.perMinute, 0) / 5) * houseWood;
+  if (goal.maintenance.includeHouses && goal.civ !== 'Huns') {
+    const housePop = Math.max(1, resolveCivBuildingPop(eco, goal.civ, 70));
+    house.wood = (lines.reduce((s, x) => s + x.perMinute, 0) / housePop) * houseWood;
+  }
   const model = farmCapacityModel(ctx, goal);
   const farmCap = model.capacityFor(allTechs);
   if (goal.maintenance.includeFarmReseed && training.food > 0) farm.wood = (training.food / Math.max(1, farmCap)) * farmWood;
