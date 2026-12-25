@@ -45,7 +45,7 @@ async function expectRingPixels(page: Page, target: ReturnType<Page['locator']>,
       const scan = (x0: number, y0: number, x1: number, y1: number) => { let n = 0; for (let y = Math.floor(y0); y < Math.ceil(y1); y++) for (let x = Math.floor(x0); x < Math.ceil(x1); x++) if (is(x, y)) n++; return n; };
       const ix = Math.max(6, Math.round(g.width * 0.25)), iy = Math.max(8, Math.round(g.height * 0.25)), hx = [Math.ceil(g.left + ix), Math.floor(g.right - ix)], vy = [Math.ceil(g.top + iy), Math.floor(g.bottom - iy)];
       const counts = { top: scan(hx[0]!, g.top - 6, hx[1]!, g.top + 1), bottom: scan(hx[0]!, g.bottom - 1, hx[1]!, g.bottom + 6), left: scan(g.left - 6, vy[0]!, g.left + 1, vy[1]!), right: scan(g.right - 1, vy[0]!, g.right + 6, vy[1]!), corners: [[g.left - 6, g.top - 6], [g.right - 6, g.top - 6], [g.left - 6, g.bottom - 6], [g.right - 6, g.bottom - 6]].map(([x, y]) => scan(x!, y!, x! + 12, y! + 12)) };
-      const bx0 = Math.ceil(g.left + 5), bx1 = Math.ceil(g.right - 5), by = Math.floor(g.bottom + g.oo);
+      const bx0 = Math.ceil(g.left + 5), bx1 = Math.ceil(g.right - 5), by = Math.round(g.bottom + g.oo);
       return { counts, bottomRows: [0, 1].map((n) => scan(bx0, by + n, bx1, by + n + 1)), hw: hx[1]! - hx[0]!, vw: vy[1]! - vy[0]! };
     }, { png: png.toString('base64'), g });
     expect([g.visible, g.ow, g.oo, g.style], '焦点应为可见 2px/2px 实线').toEqual([true, 2, 2, 'solid']); expect(g.top - g.oo - g.ow, '焦点顶边不被吸顶章节栏遮住').toBeGreaterThanOrEqual(g.navBottom - 0.5); expect([g.left - g.oo - g.ow >= g.kitLeft - 0.5, g.right + g.oo + g.ow <= g.kitRight + 0.5], '焦点不被容器横向裁切').toEqual([true, true]);
@@ -161,7 +161,7 @@ async function checkKitCase(page: Page, civ: 'Franks' | 'Armenians', width: 390 
   if (civ === 'Armenians') {
     expect([m.unitGaps.length > 0 && m.unitGaps.every((n) => Math.abs(n - 6) <= 0.5), m.longText.includes('步兵 (除长矛兵系以外) 生命值 +30；牧师战士治疗速度 +100%。')], '单位行距与长说明完整').toEqual([true, true]);
     expect(m.rb, '区域建筑标题存在').toBeTruthy(); expect(m.rb!.top).toBeGreaterThanOrEqual(m.barBottom - 0.5); expect(m.rb!.bottom).toBeLessThanOrEqual(844);
-    if (width === 390) { expect(Math.abs(m.rb!.top - 739.36)).toBeLessThanOrEqual(0.5); expect(Math.abs(m.rb!.bottom - 769.61)).toBeLessThanOrEqual(0.5); }
+    if (width === 390) { expect(Math.abs(m.rb!.top - 737.06)).toBeLessThanOrEqual(0.5); expect(Math.abs(m.rb!.bottom - 767.31)).toBeLessThanOrEqual(0.5); }
   }
   await expectNoHorizontalOverflow(page, `${civ} ${width} ${theme} ${entry} 横向溢出`);
   await expectNoWrappedNums(page, '#kit', `${civ} ${width} ${theme} ${entry} 数字折行`);

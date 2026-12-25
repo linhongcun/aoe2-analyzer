@@ -1,13 +1,14 @@
 /* 科技详情：单页概览、效果摘要头图、研究条件与关系样式（限域 #tech，依赖先载入 tech-affects.css）。 */
 #tech.td { width: 100%; margin-inline: 0; padding: 0 0 48px; font-family: var(--font-sans); font-size: 15px; line-height: 1.55; color: var(--color-text); }
-#tech h1 { margin: 0; color: var(--color-text); font-family: var(--font-sans); font-size: 44px; font-weight: 750; letter-spacing: -0.025em; line-height: 1.14; }
-#tech h2 { margin: 0; color: var(--color-text); font-family: var(--font-sans); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; }
+#tech h1 { margin: 0; color: var(--color-text); font-family: var(--font-sans); }
+#tech .td-full-state h1 { font-size: var(--fs-h2); font-weight: 700; line-height: 1.25; }
+#tech h2 { margin: 0; color: var(--color-text); font-family: var(--font-sans); font-size: var(--detail-h2-fs); font-weight: 700; letter-spacing: 0; line-height: 1.3; }
 #tech h2:focus { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
-#tech h3 { margin: 0 0 8px; color: var(--color-text); font-size: 16px; font-weight: 700; line-height: 1.35; }
-#tech h4 { margin: 0; color: var(--color-text); font-size: 15px; font-weight: 700; }
+#tech h3 { margin: 0 0 8px; color: var(--color-text); font-size: var(--fs-detail-sub); font-weight: 700; line-height: 1.35; }
+#tech h4 { margin: 0; color: var(--color-text); font-size: var(--fs-detail-micro); font-weight: 700; line-height: 1.4; }
 #tech :is(.td-kicker, .note, small) { font-size: 13px; }
 #tech :is(.td-kicker, .td-aka) { margin: 4px 0 0; color: var(--color-muted); font-size: 13px; }
-#tech .td-en { margin: 4px 0 0; color: var(--color-text-2); font-size: 15px; font-weight: 500; }
+#tech .td-en { margin: 4px 0 0; color: var(--color-text-2); font-size: var(--detail-en-fs); font-weight: 500; line-height: 1.4; }
 
 #tech .td-tags { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-3); }
 #tech .td-tag,
@@ -118,7 +119,6 @@
 @media (min-width: 961px) and (max-width: 1100px) {
   #tech .ds-grid.has-aside { grid-template-columns: minmax(0, 1fr) 304px; column-gap: 16px; }
   #tech .dh-hero .td-icon { width: 72px; height: 72px; }
-  #tech h1 { font-size: 38px; }
 }
 @media (max-width: 720px), (min-width: 961px) and (max-width: 1199px) {
   #tech .td-hero-lead-text { --td-hero-lead-max-lines: 4; }
@@ -130,7 +130,6 @@
   #tech .dh-hero-content > .dh-hero-body { grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-4) var(--space-5); padding: var(--space-5); border-radius: var(--radius-lg); }
   #tech .dh-hero.no-media > .dh-hero-body { grid-template-columns: minmax(0, 1fr); }
   #tech .dh-hero .td-icon { width: 72px; height: 72px; }
-  #tech h1 { font-size: 38px; }
   #tech .dh-hero-content > .dh-hero-body > .dh-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
 @media (max-height: 740px) {
@@ -148,8 +147,7 @@
   #tech .dh-hero-content > .dh-hero-body > .dh-actions { grid-column: 1 / -1; }
   #tech .td-hero-stats { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; }
   #tech .dh-hero .td-icon { width: 64px; height: 64px; }
-  #tech h1 { font-size: 32px; }
-  #tech h2 { font-size: 19px; }
+  #tech .td-en { margin: 0; }
   #tech #tech-research { padding: 16px; }
   #tech .td-rel-grid { grid-template-columns: minmax(0, 1fr); }
 }

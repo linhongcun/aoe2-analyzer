@@ -193,5 +193,19 @@ describe('DashboardSectionShell 四原语', () => {
     for (const cls of ['.up-sheet-bar', '.agep-sheet-bar', '.up-grip', '.agep-grip', '.up-sheet-close', '.agep-sheet-close']) {
       expect(pickerCss).toContain(cls);
     }
+    // issue 2568：共享详情标题令牌、死类与残留英文眉题清理及 lang="en" 守卫
+    const tokensCss = readFileSync('src/shared/styles/tokens.css', 'utf8');
+    for (const tok of ['--fs-detail-h2: 20px', '--fs-detail-h2-sm: 18px', '--fs-detail-sentence: 28px', '--fs-detail-sentence-sm: 22px', '--fs-detail-sub: 16px', '--fs-detail-micro: 14px']) {
+      expect(tokensCss).toContain(tok);
+    }
+    const detailShellCss = readFileSync('src/shared/ui/detail-shell.css', 'utf8');
+    expect(detailShellCss).not.toContain('.dh-kicker');
+    expect(detailShellCss).toContain('--detail-h1-fs: var(--fs-page-h1-sm)');
+    expect(readFileSync('src/shared/styles/primitives.css', 'utf8')).toContain('.ds-kicker');
+    expect(readFileSync('src/features/units/components/UnitPeersSection.tsx', 'utf8')).not.toMatch(/upeers-kicker|PEER COMPARISON/);
+    expect(readFileSync('src/features/units/components/unit-peer-radar.css', 'utf8')).not.toContain('.upeers-kicker');
+    expect(readFileSync('src/features/civs/components/CivDetail.tsx', 'utf8')).toContain('<span lang="en">{c.en}</span>');
+    expect(readFileSync('src/features/units/components/UnitHeroSummary.tsx', 'utf8')).toContain('className="ud-en" lang="en"');
+    expect(readFileSync('src/features/buildings/components/BuildingHeroSummary.tsx', 'utf8')).toContain('className="bd-en" lang="en"');
   });
 });

@@ -26,7 +26,7 @@ export function MapElevationContrastCard({ model, role, seed, calibration }: Map
   return (
     <article className="map-wb-card map-elev-card ds-card ds-stack-md" data-testid="map-elevation-contrast-card">
       <div className="map-wb-card-head ds-row-wrap-between">
-        <h5 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="trending-up" className="ic map-wb-head-ic" />基地坡地与相对高差实测</h5>
+        <h3 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="trending-up" className="ic map-wb-head-ic" />基地坡地与相对高差实测</h3>
         <span className="map-wb-pill map-wb-pill-neutral nw">{tierLabels.tierCode[seed]} 档 · 高程实测</span>
       </div>
       <MapKvGrid

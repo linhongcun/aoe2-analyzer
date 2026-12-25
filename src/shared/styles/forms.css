@@ -1,8 +1,9 @@
 /* 工具页共享表单底座：统一可编辑、悬停/展开、禁用/只读、无效与键盘焦点五态。
  * 优先级链：禁用/只读 -> 无效 -> 展开/按下/悬停 -> 常态；焦点环独立叠加，不盖过无效红框。
+ * 复合框外壳单独声明低优先级常态规则，避免与任何 ID 排除选择器共用 :is() 导致优先级传染。
  * 仅作用于工具页根作用域，排除目录筛选、单位 PK、阵容推荐、数据看板、沙盘图文卡与环境胶囊。 */
 
-/* —— 1. 常规可编辑控件（原生 select、文本/数字 input、弹层选择器触发器与复合框外壳） —— */
+/* —— 1a. 常规可编辑控件（原生 select、文本/数字 input、弹层选择器触发器） —— */
 :is(
   .healing-page,
   .siege-page,
@@ -16,14 +17,10 @@
   .train-compare-page
 ) :is(
   select,
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget),
+  input:where(:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget)),
   textarea,
   .cp-trigger,
-  .army-unit-button,
-  .sbg-input-wrap,
-  .eco-stepper,
-  .con-stepper,
-  .qty-stepper
+  .army-unit-button
 ),
 #simwork .simw-config :is(
   .cp-trigger,
@@ -41,11 +38,24 @@
   .sbx-arena-num-input,
   .sde-time-input,
   .sde-qty-input,
-  .cbo-start-stepper,
   .cbo-result textarea,
   .sde-manual-copy textarea,
   .sbx-share-manual
 ) {
+  box-sizing: border-box;
+  min-height: 44px;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+}
+
+/* —— 1b. 复合框外壳低优先级常态规则（严禁与 ID 选择器共用 :is()） —— */
+:is(.eco-payoff, .construction-page) :is(.eco-stepper, .con-stepper),
+:is(.production-page, .train-total-page) .qty-stepper,
+.siege-page .sbg-input-wrap,
+#builds.pane .cbo-start-stepper {
   box-sizing: border-box;
   min-height: 44px;
   border: 1px solid var(--color-control-border);
@@ -119,7 +129,7 @@
   .train-compare-page
 ) :is(
   select,
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget),
+  input:where(:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget)),
   textarea,
   .cp-trigger,
   .army-unit-button
@@ -158,7 +168,7 @@
   .train-compare-page
 ) :is(
   select,
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget),
+  input:where(:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget)),
   textarea,
   .cp-trigger,
   .army-unit-button
@@ -224,7 +234,7 @@
   .train-compare-page
 ) :is(
   select,
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget),
+  input:where(:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget)),
   textarea,
   .cp-trigger,
   .army-unit-button
@@ -312,7 +322,7 @@
   .train-compare-page
 ) :is(
   select,
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget),
+  input:where(:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not(.cp-q):not(.eco-stepper-input):not(.con-stepper-input):not(.qty-stepper-input):not(#sbg-budget)),
   textarea,
   .cp-trigger,
   .army-unit-button

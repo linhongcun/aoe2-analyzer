@@ -157,3 +157,53 @@ export async function expectInvalidFieldStyle(page: Page, selector: string, labe
   expect(st.border, `${label} invalid border`).toBe(palette.bad);
   expect(st.color, `${label} invalid text`).toBe(palette.text);
 }
+
+export async function expectCompoundShellStates(
+  page: Page,
+  inputSelector: string,
+  shellSelector: string,
+  recoverValue: string,
+  label: string,
+): Promise<void> {
+  const palette = await readThemePalette(page);
+  const input = page.locator(inputSelector);
+  const shell = page.locator(shellSelector);
+  await shell.scrollIntoViewIfNeeded();
+  await shell.hover();
+  expect(await shell.evaluate((el) => getComputedStyle(el).borderTopColor), `${label} valid hover border`).toBe(palette.accent);
+  await page.mouse.move(0, 0);
+  await input.fill('-1');
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  for (const state of ['focused', 'blurred', 'hovered'] as const) {
+    if (state === 'blurred') await input.blur();
+    if (state === 'hovered') await shell.hover();
+    const st = await shell.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { bg: cs.backgroundColor, border: cs.borderTopColor };
+    });
+    expect(st.bg, `${label} invalid ${state} bg`).toBe(palette.badSoft);
+    expect(st.border, `${label} invalid ${state} border`).toBe(palette.bad);
+  }
+  await page.mouse.move(0, 0);
+  await input.fill(recoverValue);
+  await expect(input).not.toHaveAttribute('aria-invalid');
+  await input.blur();
+  const ok = await shell.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { bg: cs.backgroundColor, border: cs.borderTopColor };
+  });
+  expect(ok.bg, `${label} recovered bg`).toBe(palette.surface);
+  expect(ok.border, `${label} recovered border`).toBe(palette.controlBorder);
+}
+
+export async function expectDisabledShellStyle(page: Page, shellSelector: string, label: string): Promise<void> {
+  const palette = await readThemePalette(page);
+  const st = await page.locator(shellSelector).evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const inp = el.querySelector('input');
+    return { bg: cs.backgroundColor, border: cs.borderTopColor, color: inp ? getComputedStyle(inp).color : cs.color };
+  });
+  expect(st.bg, `${label} locked shell bg`).toBe(palette.surface2);
+  expect(st.border, `${label} locked shell border`).toBe(palette.border);
+  expect(st.color, `${label} locked shell text`).toBe(palette.muted);
+}

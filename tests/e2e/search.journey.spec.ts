@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import type { Route } from '@playwright/test';
-import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, hashParams, nextFrames, openRoute, test, type Page } from './helpers/journey';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, hashParams, nextFrames, openRoute, test, type Page } from './helpers/journey';
 
 const monkName = (JSON.parse(readFileSync(new URL('../../data/game/units.json', import.meta.url), 'utf8')) as { id: number; zh: string }[]).find(
   (u) => u.id === 125,
@@ -526,4 +526,75 @@ test('home tool card previews keep fold geometry, #2227 order, single-line metri
   } finally {
     await fbCtx.close();
   }
+});
+
+test('detail headings scale, lang=en, semantic levels, removed kickers & long names (issue 2568)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const styleOf = (sel: string) =>
+    page.evaluate((s) => {
+      const el = document.querySelector<HTMLElement>(s);
+      if (!el) return null;
+      const cs = getComputedStyle(el);
+      return { fs: parseFloat(cs.fontSize), fw: parseInt(cs.fontWeight, 10), lh: +(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize)).toFixed(2), lang: el.getAttribute('lang') };
+    }, sel);
+  const checkHeadingsSeq = (scope: string) =>
+    page.evaluate((sel) => {
+      const hs = [...document.querySelectorAll<HTMLElement>(`${sel} h1, ${sel} h2, ${sel} h3, ${sel} h4, ${sel} h5, ${sel} h6`)].filter((e) => !e.closest('.detail-share-card'));
+      const jumps: string[] = [];
+      let prev = 0;
+      for (const h of hs) {
+        const lv = Number(h.tagName[1]);
+        if (prev && lv > prev + 1) jumps.push(`h${prev}->h${lv}:${h.textContent?.trim().slice(0, 14)}`);
+        prev = lv;
+      }
+      return jumps;
+    }, scope);
+  const entities = [
+    { path: '/civ/Franks', h1: '.civ-identity h1', en: '.civ-identity h1 span', h2s: ['#civ-bonus-title', '#civ-kit-title', '#civ-tt-title', '#civ-profile-title', '.civ-patches .et-title'], share: '#civ-share-title', first: '#bonuses .brow' },
+    { path: '/unit/569', h1: '#unit.ud .dh-hero h1', en: '#unit.ud .ud-en', h2s: ['#unit-core-title', '#unit-reverse-title', '#unit-peers-heading', '#unit-civ-rank .ucr-head h2', '#unit-sim h2', '#unit-history .et-title'], share: '#unit-share-title', first: '#unit-core .ud-core-modes' },
+    { path: '/building/82', h1: '#building.bd .dh-hero h1', en: '#building.bd .bd-en', h2s: ['#building-core h2', '#building-workspace > h2', '#building-catalog-section > h2', '#building-civ-rank .ucr-head h2', '#building-history .et-title'], share: '#building-share-title', first: '#building-core .bd-profile-seg' },
+    { path: '/tech/22', h1: '#tech.td .dh-hero h1', en: '#tech.td .td-en', h2s: ['#tech-research h2', '#tech-conditions .ds-card-title', '#tech-links h2', '#tech-civs h2', '#tech-history h2'], share: '#tech-share-title', first: '#tech-research' },
+    { path: '/maps?map=arabia', h1: 'h1.map-detail-h1', en: '.map-detail-en', h2s: ['#map-wb-base-stats-head', '#map-wb-zones-head', '#map-opening-head', '.map-rail-title'], share: null, first: '[data-testid="map-topology-svg"]' },
+    { path: '/maps?map=shoals', h1: 'h1.map-detail-h1', en: '.map-detail-en', h2s: ['.map-overview-copy h2', '.map-basic-sources h2'], share: null, first: '.map-overview-copy' },
+  ] as const;
+  for (const vp of [{ width: 1280, height: 900, t: 'light' }, { width: 721, height: 900, t: 'dark' }, { width: 720, height: 900, t: 'dark' }, { width: 390, height: 844, t: 'light' }, { width: 360, height: 800, t: 'dark' }] as const) {
+    const mob = vp.width <= 720;
+    for (const e of entities) {
+      await openRoute(page, e.path, e.h1, { viewport: { width: vp.width, height: vp.height }, theme: vp.t });
+      await expect(page.locator(e.h1)).toBeVisible();
+      const h1s = await styleOf(e.h1);
+      expect(h1s, `${e.path}@${vp.width}`).toMatchObject({ fs: mob ? 30 : 40, fw: 800, lh: 1.15 });
+      const ens = await styleOf(e.en);
+      expect(ens, `${e.path} en@${vp.width}`).toMatchObject({ fs: mob ? 14 : 16, fw: 500, lang: 'en' });
+      for (const s of e.h2s) expect(await styleOf(s), `${e.path} ${s}@${vp.width}`).toMatchObject({ fs: mob ? 18 : 20, fw: 700, lh: 1.3 });
+      if (e.share) expect(await styleOf(e.share), `${e.path} share@${vp.width}`).toMatchObject({ fs: 18, fw: 700, lh: 1.3 });
+      if (e.path === '/unit/569') {
+        await expect(page.locator('.upeers-kicker, .dh-kicker')).toHaveCount(0);
+        await expect(page.locator('#unit-peers')).not.toContainText('PEER COMPARISON');
+      }
+      if (e.path === '/building/82') {
+        expect(await checkHeadingsSeq('#building-catalog-section')).toEqual([]);
+        await expect(page.locator('#building-prod h3, #building-tech h3')).toHaveCount(2);
+      }
+      if (e.path === '/maps?map=arabia') expect(await checkHeadingsSeq('#map-details')).toEqual([]);
+      if (vp.width === 360) expect(await page.locator(e.first).first().evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(800);
+      await expectNoHorizontalOverflow(page, `${e.path}@${vp.width}`);
+    }
+    await openRoute(page, '/civ/Persians/bonus/1', '#bonus h1', { viewport: { width: vp.width, height: vp.height }, theme: vp.t });
+    expect(await styleOf('#bonus .bon-hero h1'), `bonus@${vp.width}`).toMatchObject({ fs: mob ? 22 : 28, fw: 700, lh: 1.36 });
+    expect(await styleOf('#bonus .bon-hero-en'), `bonus en@${vp.width}`).toMatchObject({ fs: mob ? 14 : 16, fw: 500, lang: 'en' });
+    expect(await styleOf('#bonus .bonusbody h4.bonus-coverage-title'), `cov@${vp.width}`).toMatchObject({ fs: 18, fw: 700 });
+    expect(await styleOf('#bonus .bon-aside .sideblk h4'), `aside@${vp.width}`).toMatchObject({ fs: 18, fw: 700 });
+    await expect(page.locator('.bon-hero .dh-kicker')).toHaveCount(0);
+    await expectNoWrappedNums(page, '#bonus .bon-hero', `bonus-persians@${vp.width}`);
+    await expectNoHorizontalOverflow(page, `bonus@${vp.width}`);
+  }
+  await expect(page.locator('.ds-kicker')).toHaveCount(0);
+  for (const p of ['/unit/2701', '/unit/878?civ=Slavs', '/civ/Ethiopians', '/building/49', '/unit/2584', '/unit/1753', '/unit/1253', '/tech/756', '/civ/Franks/bonus/3']) {
+    await openRoute(page, p, 'h1', { viewport: { width: 360, height: 800 }, theme: 'light' });
+    await expectNoHorizontalOverflow(page, `${p}@360`);
+    await expectNoWrappedNums(page, 'h1', `${p} h1@360`);
+  }
+  await openRoute(page, '/dashboard', '.ds-kicker', { viewport: { width: 1280, height: 900 } });
+  expect(await page.locator('.ds-kicker').count()).toBeGreaterThan(0);
 });

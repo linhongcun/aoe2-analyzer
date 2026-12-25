@@ -140,10 +140,10 @@ export function BuildingCatalog({
 
   const scope: CatalogScope = !civ ? 'union' : showAll ? 'all' : 'civ';
   if (!lines.length) {
-    return <section className="bd-section ds-card" id={id} aria-label={title} data-scope={scope}><h2>{title}</h2><p className="note">{empty}</p></section>;
+    return <section className="bd-section ds-card" id={id} aria-label={title} data-scope={scope}><h3>{title}</h3><p className="note">{empty}</p></section>;
   }
   if (!civ && requestedCivZh && lines.every((line) => !line.inScope)) {
-    return <section className="bd-section ds-card" id={id} aria-label={title} data-scope="union"><h2>{title}</h2><p className="note">{requestedCivZh}没有这座建筑，生产条目不适用。</p></section>;
+    return <section className="bd-section ds-card" id={id} aria-label={title} data-scope="union"><h3>{title}</h3><p className="note">{requestedCivZh}没有这座建筑，生产条目不适用。</p></section>;
   }
 
   const view = applyCatalogView(lines, scope);
@@ -161,7 +161,7 @@ export function BuildingCatalog({
   return (
     <section className="bd-section ds-card" id={id} aria-label={title} data-scope={view.scope}>
       <div className="bd-section-head ds-wrap">
-        <h2>{title}</h2>
+        <h3>{title}</h3>
         <p className="bd-count ds-text2-sm" data-t="catalog-count" data-available={view.available ?? undefined} data-total={view.total} data-shown={shownCount}>
           {civZh ? <>{civZh}可用 <span className="num nw">{view.available} 项</span>{' · '}全文明共 <span className="num nw">{view.total} 项</span></> : <>全文明共 <span className="num nw">{view.total} 项</span></>}
           {hasQuery && <>{' · '}匹配 <span className="num nw">{shownCount} 项</span></>}
@@ -203,13 +203,13 @@ export function BuildingCatalog({
         <div key={group.group} data-t="catalog-group" data-group={group.group}>
           {group.collapsible ? (
             <div className="bd-group-head ds-row-wrap-between">
-              <h3>{GROUP_LABEL[group.group]}（<span className="num nw">{group.rows.length}</span>）</h3>
+              <h4>{GROUP_LABEL[group.group]}（<span className="num nw">{group.rows.length}</span>）</h4>
               <button type="button" className="bd-btn bd-group-toggle" data-t="catalog-unique-toggle" aria-expanded={uniqueOpen} onClick={() => setPanel({ civ, all: false, uniqueOpen: !uniqueOpen })}>
                 {uniqueOpen ? <><span>收起</span><Icon name="chevron-up" /></> : <><span>展开 <span className="num">{group.rows.length}</span> 项</span><Icon name="chevron-down" /></>}
               </button>
             </div>
           ) : (
-            <h3>{GROUP_LABEL[group.group]}（<span className="num nw">{group.rows.length}</span>）</h3>
+            <h4>{GROUP_LABEL[group.group]}（<span className="num nw">{group.rows.length}</span>）</h4>
           )}
           {group.collapsed ? (
             <p className="bd-kicker bd-group-hint">

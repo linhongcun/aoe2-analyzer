@@ -2,7 +2,7 @@
 .civ-read .civ-kit { container: civ-kit / inline-size; }
 .civ-read .civ-kit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); }
 .civ-read .civ-kit-title-main { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); min-width: 0; }
-.civ-read .civ-kit-title-main > h2 { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 24px; line-height: 1.28; }
+.civ-read .civ-kit-title-main > h2 { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 .civ-read .civ-kit-title-main > h2 .ic { width: 20px; height: 20px; flex: none; color: var(--color-accent); }
 .civ-read .civ-kit-title-main > .note { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); }
 .civ-read .civ-kit-tree-link {
@@ -32,7 +32,7 @@
 .civ-read .civ-kit-group { min-width: 0; margin-bottom: 24px; }
 .civ-read .civ-kit-group:last-child { margin-bottom: 0; }
 .civ-read .civ-group-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px var(--space-2); margin: 0 0 var(--space-2); padding: 5px 8px; border-radius: var(--radius-sm); font-size: var(--fs-xs); }
-.civ-read .civ-group-title b { font-size: 15px; font-weight: 750; }
+.civ-read .civ-group-title b { font-size: var(--fs-body); font-weight: 700; line-height: 1.35; }
 .civ-read .civ-group-title.is-unique { background: var(--color-tree-unit-uq-bg); color: var(--color-tree-unit-uq); }
 .civ-read .civ-group-title.is-unique b { color: var(--color-tree-unit-uq); }
 .civ-read .civ-group-title.is-shared { background: var(--color-tree-unit-rg-bg); color: var(--color-tree-unit-rg); }
@@ -158,7 +158,6 @@
   .civ-read .civ-kit-cols.is-unique-only > [data-testid='civ-unique-buildings'] { grid-column: 1 / -1; }
 }
 @container civ-kit (max-width: 560px) {
-  .civ-read .civ-kit-title-main > h2 { font-size: 20px; }
   .civ-read .civ-kit-title-main > .note { flex-basis: 100%; }
 }
 @container civ-kit (max-width: 305px) {

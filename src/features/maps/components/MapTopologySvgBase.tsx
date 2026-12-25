@@ -160,7 +160,7 @@ export function TopoCardShell({
   return (
     <section className="map-wb-card map-topo-card ds-card ds-stack-md" aria-labelledby={headId}>
       <div className="map-wb-card-head ds-row-wrap-between">
-        <h4 id={headId} className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="compass" className="ic map-wb-head-ic" />{title}</h4>
+        <h3 id={headId} className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="compass" className="ic map-wb-head-ic" />{title}</h3>
         <span className="map-wb-pill map-wb-pill-link nw">{pill}</span>
       </div>
       <div className="map-topo-frame">

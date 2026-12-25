@@ -96,7 +96,7 @@ export function MapBaseStatsSection({
       {showGoldExposure && activeGold && (
         <article className="map-wb-card map-gold-exp-card ds-card ds-stack-md" data-testid="map-gold-exposure-card">
           <div className="map-wb-card-head ds-row-wrap-between">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="compass" className="ic map-wb-head-ic" />主金方位三分档{activeEnc ? '与外溢实测' : '实测'}</h5>
+            <h3 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="compass" className="ic map-wb-head-ic" />主金方位三分档{activeEnc ? '与外溢实测' : '实测'}</h3>
             <span className="map-wb-pill map-wb-pill-neutral nw"><span className="num nw">{formatMapInt(goldDenom)}</span> 出生位</span>
           </div>
           <MapRatioBar
@@ -134,7 +134,7 @@ export function MapBaseStatsSection({
       {siteRows.length > 0 && (
         <article className="map-wb-card map-base-sites-card ds-card ds-stack-md" data-testid="map-base-site-distances-card">
           <div className="map-wb-card-head ds-row-wrap-between">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="map" className="ic map-wb-head-ic" />基地核心资源采集距（距 TC 边缘）</h5>
+            <h3 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="map" className="ic map-wb-head-ic" />基地核心资源采集距（距 TC 边缘）</h3>
             <span className="map-wb-pill map-wb-pill-link nw">{tierLabels.tierCode[seed]} 档 · 1 位小数</span>
           </div>
           <ul className="map-site-list ds-list-reset">
@@ -185,7 +185,7 @@ export function MapBaseStatsSection({
   return (
     <section className="map-wb-section map-base-stats-section" aria-labelledby="map-wb-base-stats-head" data-testid="map-base-stats-section">
       <div className="map-wb-section-head ds-row-wrap-between">
-        <h4 id="map-wb-base-stats-head" className="map-wb-section-title ds-row"><span className="ds-diamond" aria-hidden="true" />{sectionTitle}</h4>
+        <h2 id="map-wb-base-stats-head" className="map-wb-section-title ds-row"><span className="ds-diamond" aria-hidden="true" />{sectionTitle}</h2>
         <span className="map-wb-pill map-wb-pill-neutral nw">{roleZh} · {tierLabels.tierCode[seed]} 档</span>
       </div>
       {specificSlotPosition === 'before' ? <>{featureSlotNode}{topGridNode}</> : <>{topGridNode}{featureSlotNode}</>}

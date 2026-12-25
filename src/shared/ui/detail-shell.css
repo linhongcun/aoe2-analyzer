@@ -65,15 +65,6 @@
 /* Issue 1779：让 CopyPageLink 回退框就近锚定按钮下方，抬高层叠后不被吸顶章节栏遮挡。 */
 .dh-hero .dh-actions .detail-copy { position: relative; }
 .dh-hero .detail-copy-fallback { top: calc(100% + 8px); right: 0; left: auto; width: min(300px, 70vw); }
-.dh-kicker {
-  margin: 0 0 var(--space-1);
-  color: var(--color-accent);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  line-height: 1.4;
-  text-transform: uppercase;
-}
 
 /* 单位、建筑与科技头图统一框装图标（桌面 84x84 内净 82x82，窄屏 60x60 内净 58x58） */
 :is(.ud, .bd, .td) .dh-hero :is(.ud-icon, .bd-icon, .td-icon) {
@@ -217,6 +208,31 @@ main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover::before { b
   .ds-aside-sticky { position: sticky; top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 57px) + 12px); }
 }
 
+/* —— 2.5 五类实体详情页共享标题字阶（唯一 720px 字阶断点；避开弹层、证据视图、目录、错误页与分享轻卡） —— */
+:is(.civ-read, #unit.ud, #building.bd, #tech.td) {
+  --detail-h1-fs: var(--fs-page-h1);
+  --detail-h2-fs: var(--fs-detail-h2);
+  --detail-en-fs: var(--fs-detail-sub);
+}
+:is(.civ-read, #unit.ud, #building.bd, #tech.td) .dh-hero h1 {
+  font-family: var(--font-sans);
+  font-size: var(--detail-h1-fs);
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+:is(.civ-read, #unit.ud, #building.bd, #tech.td) :is(.ds-main, .ds-main-rest, .ds-full) > section:not(.detail-share-card) > h2,
+:is(.civ-read, #unit.ud, #building.bd, #tech.td) :is(.ds-main, .ds-main-rest, .ds-full) > section:not(.detail-share-card) :is(.civ-section-head, .civ-kit-title-main, .civ-tt-title, .td-section-head, .ud-reverse-heading, .upeers-heading-main, .ucr-head, .et-head) > h2,
+:is(.civ-read, #unit.ud, #building.bd, #tech.td) :is(.ud-core, #building-core, .ud-sim-entry) h2,
+:is(.civ-read, #unit.ud, #building.bd, #tech.td) .ds-aside .ds-card-title {
+  font-family: var(--font-sans);
+  font-size: var(--detail-h2-fs);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
 /* —— 3. 共享右栏卡片与 CTA 原语（复用 primitives.css 的 .ds-card 基底，仅覆盖详情页内边距与阴影） —— */
 .ds-card { min-width: 0; padding: var(--space-5); box-shadow: var(--shadow-1); }
 .ds-card-title {
@@ -265,6 +281,11 @@ main .dh-hero .crumbs-row > a.fbbtn[href]:hover { background: var(--color-surfac
   :root[data-theme='dark'] .bon-hero .dh-hero-art { opacity: 0.54; }
 }
 @media (max-width: 720px) {
+  :is(.civ-read, #unit.ud, #building.bd, #tech.td) {
+    --detail-h1-fs: var(--fs-page-h1-sm);
+    --detail-h2-fs: var(--fs-detail-h2-sm);
+    --detail-en-fs: var(--fs-detail-micro);
+  }
   .ds-card { padding: var(--space-4); }
   .bon-hero .dh-hero-art { width: min(46%, 440px); object-fit: contain; object-position: right center; opacity: 0.65; }
 }

@@ -23,10 +23,6 @@ export function UnitPeersSection({
     <section className="ud-section upeers-section" id="unit-peers" aria-labelledby="unit-peers-heading" data-t="peers-section">
       <div className="upeers-heading-row">
         <div className="upeers-heading-main">
-          <p className="ds-kicker upeers-kicker ds-row">
-            <span className="ds-diamond" aria-hidden="true" />
-            PEER COMPARISON
-          </p>
           <h2 id="unit-peers-heading">同类实战对照</h2>
           <p className="upeers-subtitle ds-muted-sm">{data.archetypeZh} · 基础属性 · 未计文明和科技</p>
         </div>

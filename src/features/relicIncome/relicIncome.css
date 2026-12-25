@@ -22,7 +22,8 @@
 .relic-field > label { display: block; }
 .relic-team-note { margin: calc(var(--space-1) * -1) 0 0; color: var(--color-accent); font-size: var(--fs-sm); font-weight: 500; }
 
-.relic-settings :is(input:not([type='checkbox']):where(:not(.cp-q)), select),
+.relic-settings input:not([type='checkbox']):where(:not(.cp-q)),
+.relic-settings select,
 .relic-manual textarea { width: 100%; max-width: 100%; padding: var(--space-2) var(--space-3); }
 .relic-settings select { padding-right: 36px; }
 

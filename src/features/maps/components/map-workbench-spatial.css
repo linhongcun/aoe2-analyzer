@@ -89,7 +89,7 @@
 .map-multi-kpi-val { font-size: var(--fs-h3); font-weight: 700; line-height: 1.25; }
 .map-multi-kpi-meta { line-height: 1.4; }
 .map-spatial-intro, .map-spatial1v1-intro, .map-spatial1v1-note { margin: 0; font-size: var(--fs-xs); line-height: 1.5; }
-.map-spatial1v1-group-title { margin: 0; font-size: var(--fs-sm); font-weight: 700; }
+.map-spatial1v1-group-title { margin: 0; font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; }
 .map-spatial1v1-item { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); font-size: var(--fs-xs); }
 .map-spatial1v1-item-head { gap: 6px 10px; font-weight: 600; }
 .map-spatial1v1-label { gap: 3px; min-width: 0; }
@@ -139,7 +139,7 @@
 .map-arabia-kpi-grid, .map-arabia-detail-grid, .map-arabia-openness-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: start; }
 .map-arabia-openness-split { gap: 8px; }
 .map-arabia-detail-card { padding: var(--space-3); gap: var(--space-2); min-width: 0; }
-.map-arabia-detail-title { margin: 0; font-size: var(--fs-sm); font-weight: 700; }
+.map-arabia-detail-title { margin: 0; font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; }
 .map-arabia-single-metric { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
 .map-arabia-big-num { font-size: var(--fs-h3); font-weight: 700; line-height: 1.25; }
 .map-arabia-subdetails { padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }

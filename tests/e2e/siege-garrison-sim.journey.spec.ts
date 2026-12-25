@@ -19,7 +19,7 @@ import {
   type Page,
 } from './helpers/journey';
 import { assertAllStatIconConsumersAndCostBaseline, assertSimConfigCardAlignment } from './helpers/simLayoutAndIcons';
-import { expectEditableFormFields, expectInvalidFieldStyle, expectStepBadges } from './helpers/toolForms';
+import { expectCompoundShellStates, expectEditableFormFields, expectInvalidFieldStyle, expectStepBadges } from './helpers/toolForms';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -579,6 +579,7 @@ test('tool form surfaces, step badges & healing 26->25 conditional alert across 
   await openRoute(page, '/siege', '#siege-unit', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectStepBadges(page, ['1', '2'], 'siege steps');
   await expectEditableFormFields(page, '.siege-page :is(#siege-unit, #siege-civ, #siege-building, #siege-defender-civ, .siege-step-input, .sbg-input-wrap)', 'siege fields');
+  await expectCompoundShellStates(page, '#sbg-budget', '.sbg-input-wrap:has(#sbg-budget)', '500', 'siege budget shell');
 
   await openRoute(page, '/simulator', '#simunit', { viewport: { width: 1280, height: 900 }, theme: 'dark' });
   await expectStepBadges(page, ['1', '2'], 'simulator steps');
@@ -587,6 +588,9 @@ test('tool form surfaces, step badges & healing 26->25 conditional alert across 
   await openRoute(page, '/relic-income', '#relic-civ', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectStepBadges(page, ['1', '2', '3'], 'relic steps');
   await expectEditableFormFields(page, '.relic-settings :is(#relic-civ, #relic-count, #relic-minutes, #relic-target, #relic-atheism)', 'relic fields');
+  expect(await page.locator('#relic-atheism').evaluate((el) => getComputedStyle(el).paddingRight)).toBe('36px');
+  await openRoute(page, '/duel', '#duel .duel-pickers .cp-trigger', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  expect(await page.locator('#duel .duel-pickers .cp-trigger').evaluateAll((els) => els.slice(0, 4).map((el) => getComputedStyle(el).fontSize))).toEqual(['15px', '15px', '15px', '15px']);
 
   await openRoute(page, '/market', '#market-civ-a', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectStepBadges(page, [], 'market has no step badges');

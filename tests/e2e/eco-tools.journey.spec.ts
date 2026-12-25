@@ -12,7 +12,7 @@ import {
   pickAge,
   test,
 } from './helpers/journey';
-import { expectDisabledFieldStyle, expectEditableFormFields, expectStepBadges } from './helpers/toolForms';
+import { expectCompoundShellStates, expectDisabledFieldStyle, expectDisabledShellStyle, expectEditableFormFields, expectStepBadges } from './helpers/toolForms';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -64,9 +64,13 @@ test('/eco-payoff: payback calculation, share roundtrip, 0-villager boundary & v
   await foodDec.click();
   await expect(foodInput).toHaveValue('0');
   await expect(foodDec).toBeDisabled();
+  await expectCompoundShellStates(page, '#eco-worker-Food', '.eco-stepper:has(#eco-worker-Food)', '0', 'eco food shell');
   await openRoute(page, '/eco-payoff?target=no&age=2&age=3', '.eco-errors', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expectDisabledFieldStyle(page, '#eco-civ', 'eco locked civ');
   await expectDisabledFieldStyle(page, '#eco-target', 'eco locked target');
+  for (const res of ['Food', 'Wood', 'Gold', 'Stone']) {
+    await expectDisabledShellStyle(page, `.eco-stepper:has(#eco-worker-${res})`, `eco locked ${res}`);
+  }
   await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]');
   await expectResponsiveClean(page, { scope: 'main .pane', widths: [360, 1280], themes: ['light', 'dark'], label: 'eco-payoff' });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -116,6 +120,7 @@ test('/construction: multi-builder speed, idle-gather loss, Sicilians/Cumans TC 
 
   await expectStepBadges(page, ['1', '2', '3'], 'construction steps');
   await expectEditableFormFields(page, '.construction-page :is(#construction-civ, #construction-age, #construction-building, #construction-task)', 'construction fields');
+  await expectCompoundShellStates(page, '#construction-builders', '.con-stepper:has(#construction-builders)', '4', 'construction builders shell');
   await expectResponsiveClean(page, { scope: 'main .pane', widths: [360, 1280], themes: ['light', 'dark'], label: 'construction' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: 'main .pane', tags: AXE_TAGS, label: 'construction axe' });
