@@ -60,7 +60,7 @@ export function BattleReplaySides({
             <div className="br-bar" aria-hidden="true"><div className={`br-bar-fill is-${key}`} style={{ width: `${pct}%` }} /></div>
 
             <dl className="br-live-grid">
-              <div className="br-live-cell ds-surface">
+              <div className="br-live-cell">
                 <dt>实时存活</dt>
                 <dd className="br-live-val num nw" data-t={`replay-live-alive-${key}`}>{data.alive}</dd>
                 <dd className="br-live-sub num nw">共 {data.initial}</dd>
@@ -74,13 +74,13 @@ export function BattleReplaySides({
                 )}
                 {hasDis && <dd className="br-live-sub is-good num nw" data-t={`replay-live-dismount-${key}`}>{liveDisLabel}</dd>}
               </div>
-              <div className="br-live-cell ds-surface">
+              <div className="br-live-cell">
                 <dt>剩余总血量</dt>
                 <dd className="br-live-val num nw" data-t={`replay-live-hp-${key}`}>{formatHp(data.hp)}</dd>
                 <dd className="br-live-sub num nw">共 {formatHp(vm.kind === 'one' ? oneMaxHp : data.maxHp)}</dd>
                 {vm.kind === 'one' && hasDis && <dd className="br-live-sub is-good num nw">下马满血</dd>}
               </div>
-              <div className="br-live-cell ds-surface">
+              <div className="br-live-cell">
                 <dt>{isWeighted ? '已损加权资源' : '已损资源'}</dt>
                 <dd className="br-live-val num nw" data-t={`replay-live-lost-${key}`}>{isWeighted ? formatWeighted(data.lostWeighted) : formatHp(data.lostTotal)}</dd>
                 {data.dead > 0 ? (
@@ -153,7 +153,7 @@ export function BattleReplaySides({
                   const rowHasDis = Boolean(rs?.hasDismount && (rs?.dismountedAlive ?? 0) > 0 && !rowCleared);
                   const u = unitById[rm.uid];
                   return (
-                    <div key={`${key}-${rm.uid}`} className={`ds-surface ds-stack-md br-mix-row${rowCleared ? ' is-cleared' : ''}`}>
+                    <div key={`${key}-${rm.uid}`} className={`ds-stack-md br-mix-row${rowCleared ? ' is-cleared' : ''}`}>
                       <div className="br-mix-row-top ds-row-between">
                         <span className="br-mix-row-name ds-row-sm"><span className="br-row-idx num nw">{idx + 1}</span>{u && <UnitIcon u={u} />}<span>{rm.name}</span></span>
                         <span className="br-mix-row-meta">

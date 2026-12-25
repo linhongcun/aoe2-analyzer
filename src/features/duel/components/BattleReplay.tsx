@@ -131,7 +131,7 @@ function BattleReplay2DStage({
 
   return (
     <section
-      ref={sectionRef} tabIndex={-1} className={`battle-replay ds-card${vm.kind === 'one' ? ' is-one' : ''}${detailsOpen ? ' is-details-open' : ''}`}
+      ref={sectionRef} tabIndex={-1} className={`battle-replay${vm.kind === 'one' ? ' is-one' : ''}${detailsOpen ? ' is-details-open' : ''}`}
       aria-label="2D 战场回放" data-t="battle-replay"
     >
       <div className="br-head ds-row-wrap-between">

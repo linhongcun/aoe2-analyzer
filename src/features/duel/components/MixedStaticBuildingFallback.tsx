@@ -132,12 +132,15 @@ export function MixedStaticBuildingFallback(
         {isOverCap && overSide && fb && <p className="note">请将 {overSide.toUpperCase()} 方实体总数调至 <span className="num nw">{fb.limit}</span> 以内后重新计算。</p>}
         {isWorkerError && <p className="note">{isTimeout ? '后台 2D 推演超过保护时限，本次未生成可用结果。' : '后台 2D 推演异常中断，本次未生成可用结果。'}</p>}
       </div>
-      <MixedInputSnapshot {...props} />
-      <div className="bar mix-result-actions">
-        {isWorkerError && onRetrySim2d && <button type="button" className="pri" data-t="replay-worker-retry" onClick={onRetrySim2d}><Icon name="refresh-cw" />重新尝试 2D 推演</button>}
-        <button type="button" onClick={onEdit}><Icon name="arrow-left" />修改配置</button>
-        <button type="button" className={isWorkerError && onRetrySim2d ? undefined : 'pri'} onClick={onShare}><Icon name="copy" />复制当前配置链接</button>
-      </div>
+      <section className="duel-result-context" aria-label="本局条件与分享">
+        <h3 className="duel-context-title">本局条件与分享</h3>
+        <div className="bar mix-result-actions">
+          {isWorkerError && onRetrySim2d && <button type="button" className="pri" data-t="replay-worker-retry" onClick={onRetrySim2d}><Icon name="refresh-cw" />重新尝试 2D 推演</button>}
+          <button type="button" onClick={onEdit}><Icon name="arrow-left" />修改配置</button>
+          <button type="button" className={isWorkerError && onRetrySim2d ? undefined : 'pri'} onClick={onShare}><Icon name="copy" />复制当前配置链接</button>
+        </div>
+        <MixedInputSnapshot {...props} />
+      </section>
     </section>
   );
 }

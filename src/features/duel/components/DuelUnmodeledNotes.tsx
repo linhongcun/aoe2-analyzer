@@ -102,7 +102,7 @@ export function DuelUnmodeledNotes({
       </div>
       <div className="pk-unm-list ds-stack-md">
         {modeledViews.map(({ item, views }) => (
-          <div key={`${item.side}-${item.rowIndex ?? 's'}-${item.unit.id}`} className="pk-unm-item ds-surface">
+          <div key={`${item.side}-${item.rowIndex ?? 's'}-${item.unit.id}`} className="pk-unm-item">
             <MechItemRow
               side={item.side}
               badge={item.badge}
@@ -196,7 +196,7 @@ export function DuelUnmodeledNotes({
           {items.map((item) => {
             const hasAssumeHit = assumeHitKeys.has(`${item.side}:${item.unit.id}`);
             return (
-              <div key={`${item.side}-${item.rowIndex ?? 's'}-${item.unit.id}`} className="pk-unm-item ds-surface" data-t="pk-unmodeled-item" data-side={item.side} data-unit={item.unit.id}>
+              <div key={`${item.side}-${item.rowIndex ?? 's'}-${item.unit.id}`} className="pk-unm-item" data-t="pk-unmodeled-item" data-side={item.side} data-unit={item.unit.id}>
                 <MechItemRow
                   side={item.side}
                   badge={item.badge}

@@ -45,7 +45,7 @@ export function BattleReplayFallback({
   const capBad = capCompare?.status === 'unavailable' ? capCompare : null;
 
   return (
-    <section className="battle-replay br-fallback ds-card" aria-label="2D 战场回放" data-t="battle-replay">
+    <section className="battle-replay br-fallback" aria-label="2D 战场回放" data-t="battle-replay">
       <div className="br-head ds-row-wrap-between">
         <div className="br-head-left ds-row-wrap">
           <h3 className="duel-replay-title">2D 战场回放</h3>
@@ -55,7 +55,7 @@ export function BattleReplayFallback({
           </span>
         </div>
       </div>
-      <div className={`br-fallback-box${isWorkerError ? ' is-worker-error' : ''} ds-subcard ds-text2-sm`} {...(isOverCap ? {} : { role: 'status' })} data-t="replay-fallback" data-fallback-kind={fb.kind}>
+      <div className={`br-fallback-box${isWorkerError ? ' is-worker-error' : ''} ds-text2-sm`} {...(isOverCap ? {} : { role: 'status' })} data-t="replay-fallback" data-fallback-kind={fb.kind}>
         {isOverCap ? (
           <>
             <strong role="status">

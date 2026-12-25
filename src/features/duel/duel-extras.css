@@ -50,10 +50,9 @@
   margin: 8px 0 0; padding-top: 7px; border-top: 1px solid var(--color-line); font-size: var(--fs-xs); line-height: 1.45; color: var(--color-text-2);
 }
 #duel .env-res-banner {
-  margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--color-border); border-left: 3px solid var(--color-accent);
-  border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); min-width: 0;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-text); min-width: 0;
 }
-#duel .env-res-banner.is-passive { border-left-color: var(--color-good); }
+#duel .env-res-banner.is-passive .env-res-title .ic { color: var(--color-good); }
 #duel .env-res-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 #duel .env-res-body p { margin: 4px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-text-2); }
 #duel .env-res-body p:first-child { margin-top: 0; }
@@ -135,6 +134,8 @@
 #duel .duel-kite-hint { margin: var(--space-2) 0 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--color-muted); }
 #duel .kite-one-summary { margin: var(--space-3) 0; }
 #duel .kite-one-summary h3 { margin: 0 0 var(--space-2); font-size: 16px; color: var(--color-text); }
+#duel .kite-summary-card h3 { margin: 0 0 var(--space-2); color: var(--color-text); font-size: 18px; font-weight: 800; line-height: 1.35; }
+#duel .kite-summary-card h4 { margin: 0 0 var(--space-2); color: var(--color-text); font-size: 15px; font-weight: 800; line-height: 1.35; }
 #duel .kite-pill { gap: 5px; padding: 3px 9px; line-height: 1.35; margin-bottom: 6px; max-width: 100%; }
 #duel .kite-pill .ic { width: 13px; height: 13px; flex: none; }
 #duel .kite-pill.is-good { background: var(--color-good-soft); color: var(--color-good); }
@@ -210,12 +211,104 @@
 #duel .duel-chart path.ln-a-mounted { stroke: var(--color-accent-graphic); stroke-width: 2.2; stroke-dasharray: 6 4; }
 #duel .duel-chart path.ln-b { stroke-dasharray: 6 4; }
 #duel .duel-chart path.ln-b-mounted { stroke: var(--color-link); stroke-width: 2.2; stroke-dasharray: 2 3; }
+/* —— 本局掉血时间线（自 duel-result.css 成组迁入，保持原有交互与触控） —— */
+#duel .duel-hit-timeline { display: grid; margin-top: var(--space-3); color: var(--color-text); }
+#duel .duel-hit-legend-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--space-3);
+  min-height: 32px;
+}
+#duel .duel-hit-legend { margin: 0; color: var(--color-text); font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; }
+#duel .duel-hit-selected { color: var(--color-text); font-size: var(--fs-sm); font-weight: 800; line-height: 1.4; white-space: nowrap; }
+#duel .duel-hit-row { padding-top: 6px; border-top: 1px solid var(--color-border); }
+#duel .duel-hit-row-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--space-2); min-height: 24px; }
+#duel .duel-hit-label { color: var(--color-text); font-size: 14px; font-weight: 800; line-height: 1.4; white-space: nowrap; }
+#duel .duel-hit-row-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px var(--space-2); color: var(--color-text); font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; }
+#duel .duel-hit-shape-label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#duel .duel-hit-shape { width: 12px; height: 12px; border-radius: var(--radius-pill); box-sizing: border-box; }
+#duel .duel-hit-shape.is-solid.is-a { background: var(--color-accent); }
+#duel .duel-hit-shape.is-solid.is-b { background: var(--color-link); }
+#duel .duel-hit-shape.is-hollow.is-a { border: 2px solid var(--color-accent); background: var(--color-surface); }
+#duel .duel-hit-shape.is-hollow.is-b { border: 2px solid var(--color-link); background: var(--color-surface); }
+#duel .duel-hit-row-body { position: relative; min-height: 88px; padding: 88px 0 12px; box-sizing: border-box; }
+#duel .duel-hit-row:last-of-type .duel-hit-row-body { padding-bottom: 0; }
+#duel .duel-hit-track { position: absolute; inset: 0 0 auto; height: 88px; }
+#duel .duel-hit-track::before, #duel .duel-hit-track::after {
+  content: ''; position: absolute; left: 24px; right: 24px; height: 1px; background: var(--color-border);
+}
+#duel .duel-hit-track::before { top: 28px; }
+#duel .duel-hit-track::after { top: 72px; }
+#duel .duel-hit-hollow {
+  position: absolute; top: 72px; z-index: 1; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid; border-radius: var(--radius-pill);
+  background: var(--color-surface); box-sizing: border-box; pointer-events: none;
+}
+#duel .duel-hit-hollow.is-a { border-color: var(--color-accent); }
+#duel .duel-hit-hollow.is-b { border-color: var(--color-link); }
+#duel .duel-hit-hollow.is-dense { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-width: 1px; }
+#duel .duel-hit-range-line { position: absolute; top: 25px; height: 6px; border-radius: 3px; }
+#duel .duel-hit-range-line.is-a { background: var(--color-accent); }
+#duel .duel-hit-range-line.is-b { background: var(--color-link); }
+#duel .duel-hit-point {
+  position: absolute; top: 6px; z-index: 2; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0;
+  border-radius: var(--radius-sm); background: transparent; cursor: pointer; transform: translateX(-50%);
+}
+#duel .duel-hit-point:hover { background: var(--color-surface-2); }
+#duel .duel-hit-point:focus-visible, #duel .duel-hit-range:focus-visible, #duel .duel-hit-list-item:focus-visible {
+  outline: 2px solid var(--color-focus); outline-offset: -2px;
+}
+#duel .duel-hit-point:disabled, #duel .duel-hit-range:disabled, #duel .duel-hit-list-item:disabled { cursor: default; }
+#duel .duel-hit-dot {
+  position: absolute; left: 50%; top: 16px; width: 12px; height: 12px; margin-left: -6px; border-radius: var(--radius-pill); pointer-events: none;
+}
+#duel .duel-hit-point.is-a .duel-hit-dot { background: var(--color-accent); }
+#duel .duel-hit-point.is-b .duel-hit-dot { background: var(--color-link); }
+#duel .duel-hit-time {
+  position: absolute; left: 0; right: 0; top: 29px; font-size: var(--fs-xs); font-weight: 800; line-height: 13px; text-align: center; pointer-events: none;
+}
+#duel .duel-hit-point.is-a .duel-hit-time { color: var(--color-accent); }
+#duel .duel-hit-point.is-b .duel-hit-time { color: var(--color-link); }
+#duel .duel-hit-range {
+  position: relative; display: flex; flex-wrap: wrap; width: 100%; min-height: 44px; margin-top: 8px; padding: 4px var(--space-3); align-items: center;
+  justify-content: center; gap: 4px var(--space-3); border: 1px solid; border-radius: var(--radius-sm); background: var(--color-surface);
+  box-sizing: border-box; font-size: var(--fs-sm); font-weight: 800; line-height: 1.35; text-align: center; cursor: pointer;
+}
+#duel .duel-hit-range.is-a { border-color: var(--color-accent); color: var(--color-accent); }
+#duel .duel-hit-range.is-b { border-color: var(--color-link); color: var(--color-link); }
+#duel .duel-hit-range:hover { background: var(--color-surface-2); }
+#duel .duel-hit-timeline .duel-hit-axis { color: var(--color-text); margin-left: 0; padding: 4px 12px 0; box-sizing: border-box; }
+#duel .duel-hit-list-details { margin-top: 6px; }
+#duel .duel-hit-list-details summary { min-height: 44px; line-height: 44px; color: var(--color-text); font-size: var(--fs-sm); font-weight: 750; cursor: pointer; }
+#duel .duel-hit-list-details summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; border-radius: var(--radius-sm); }
+#duel .duel-hit-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+#duel .duel-hit-list li { min-width: 0; }
+#duel .duel-hit-list-item {
+  display: flex; flex-wrap: wrap; width: 100%; min-width: 44px; min-height: 44px; padding: 4px 8px; align-items: center; gap: 8px;
+  border: 1px solid; border-radius: var(--radius-sm); background: var(--color-surface); box-sizing: border-box; font-size: var(--fs-sm); font-weight: 800;
+  line-height: 1.35; text-align: left; cursor: pointer; scroll-margin-top: 76px;
+}
+#duel .duel-hit-list-item > :first-child { min-width: 66px; }
+#duel .duel-hit-list-item.is-a { border-color: var(--color-accent); color: var(--color-accent); }
+#duel .duel-hit-list-item.is-b { border-color: var(--color-link); color: var(--color-link); }
+#duel .duel-hit-list-item:hover { background: var(--color-surface-2); }
+#duel .duel-hit-one.is-compact .duel-hit-label, #duel .duel-hit-one.is-compact .duel-hit-row-legend { font-size: var(--fs-sm); }
+#duel .duel-hit-one.is-compact .duel-hit-row-head { gap: 4px; }
+#duel .duel-hit-one.is-compact .duel-hit-list { grid-template-columns: minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) {
+  #duel .duel-hit-point { transition: none; }
+}
 /* —— 结果后折叠分析卡（升级前后对比 / 伤害拆解 / 各时代对比） —— */
-#duel.pane .upgrade-comparison, #duel.pane .damage-breakdown, #duel.pane .age-comparison {
+#duel.pane .upgrade-comparison, #duel.pane .age-comparison {
   margin: var(--space-3) 0 0; padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
   background: var(--color-surface); box-shadow: var(--shadow-1); color: var(--color-text); min-width: 0;
 }
+#duel.pane .damage-breakdown {
+  margin: var(--space-3) 0 0; padding: 0; border: 0; border-top: 1px solid var(--color-line); border-radius: 0;
+  background: transparent; box-shadow: none; color: var(--color-text); min-width: 0;
+}
+#duel .damage-breakdown > p.note { max-width: 68ch; }
+#duel .damage-breakdown-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-6); }
+#duel .damage-breakdown-grid > section { min-width: 0; padding: var(--space-3) 0 0; border-top: 1px solid var(--color-line); }
 #duel.pane .upgrade-comparison { font-size: 14px; }
+#duel.pane .damage-breakdown > summary { margin-inline: 0; padding-inline: 0; }
 #duel.pane .upgrade-comparison > .upgrade-summary, #duel.pane .damage-breakdown > summary, #duel.pane .age-comparison > summary {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 62px; margin: 0 calc(0px - var(--space-4));
   padding: 0 var(--space-4); color: var(--color-text); font-size: var(--fs-h3); font-weight: 800; line-height: 1.35; list-style: none; cursor: pointer;
@@ -264,6 +357,7 @@
 #duel .upgrade-comparison .note { font-size: 12px; }
 /* —— 响应式与动效偏好 —— */
 @media (max-width: 960px) {
+  #duel .damage-breakdown-grid { grid-template-columns: minmax(0, 1fr); }
   #duel .env-bar-main, #duel .env-bar-groups { flex-direction: column; align-items: stretch; }
   #duel .env-bar-head { justify-content: space-between; }
   #duel .env-group-divider { display: none; }

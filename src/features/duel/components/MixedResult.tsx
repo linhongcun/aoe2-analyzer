@@ -219,18 +219,27 @@ function MixedResultContent({
         context={
           <>
             <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={outcome.fallbackNotice?.kind} />
-            <ShareImage
-              title={`${sideRoleLabel(input.a)} 对 ${sideRoleLabel(input.b)}：${title}`} mode={outcome.engineKind}
-              stats={[
-                [shareDurationLabel(status, outcome.engineKind), `${formatGameSeconds(duration)} 游戏秒`],
-                ['A 存活', sim?.summary.a.buildings?.length ? formatShareSideWithBuildings(sim.summary.a) : formatShareMixedAlive(aArmyData.total.alive, aArmyData.total.initial, aDisTotal)],
-                ['B 存活', sim?.summary.b.buildings?.length ? formatShareSideWithBuildings(sim.summary.b) : formatShareMixedAlive(bArmyData.total.alive, bArmyData.total.initial, bDisTotal)],
-              ]}
-              note={shareNote}
-            />
-            <div className="bar mix-result-actions">
-              <button type="button" onClick={() => onEdit()}><Icon name="arrow-left" />修改配置</button>
-              <button type="button" className="pri" onClick={onShare}><Icon name="copy" />复制结果分享链接</button>
+            <div className="duel-context-actions-grid">
+              <div className="duel-context-group">
+                <h4 className="duel-context-subhead">图片与页面链接</h4>
+                <ShareImage
+                  title={`${sideRoleLabel(input.a)} 对 ${sideRoleLabel(input.b)}：${title}`} mode={outcome.engineKind}
+                  stats={[
+                    [shareDurationLabel(status, outcome.engineKind), `${formatGameSeconds(duration)} 游戏秒`],
+                    ['A 存活', sim?.summary.a.buildings?.length ? formatShareSideWithBuildings(sim.summary.a) : formatShareMixedAlive(aArmyData.total.alive, aArmyData.total.initial, aDisTotal)],
+                    ['B 存活', sim?.summary.b.buildings?.length ? formatShareSideWithBuildings(sim.summary.b) : formatShareMixedAlive(bArmyData.total.alive, bArmyData.total.initial, bDisTotal)],
+                  ]}
+                  note={shareNote}
+                />
+              </div>
+              <div className="duel-context-group">
+                <h4 className="duel-context-subhead">本次对局</h4>
+                <div className="bar mix-result-actions">
+                  <button type="button" onClick={() => onEdit()}><Icon name="arrow-left" />修改配置</button>
+                  <button type="button" className="pri" onClick={onShare}><Icon name="copy" />复制结果分享链接</button>
+                </div>
+                <p className="note duel-context-note">结果分享链接按本次提交的配置重新计算，不保存历史战果。</p>
+              </div>
             </div>
             <MixedInputSnapshot outcome={outcome} input={input} a={a} b={b} envView={envView} hasModeledSplash={hasModeledSplash} friendlyFireOnAllies={friendlyFireOnAllies} formatUnitLabel={formatUnitLabel} />
           </>

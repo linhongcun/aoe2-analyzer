@@ -165,7 +165,6 @@
 | 工具页输入框与步骤序号           | [#2569](https://github.com/linhongcun/aoe2-analyzer/issues/2569) |
 | 工具页页尾                       | [#2574](https://github.com/linhongcun/aoe2-analyzer/issues/2574) |
 | 地图详情卡片                     | [#2575](https://github.com/linhongcun/aoe2-analyzer/issues/2575) |
-| 单位 PK 结果区层级               | [#2576](https://github.com/linhongcun/aoe2-analyzer/issues/2576) |
 
 ## 10. 新页面 / 新功能接入 8 步核对清单
 

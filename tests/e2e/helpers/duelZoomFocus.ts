@@ -95,8 +95,9 @@ export async function verifyZoomFocusControlledCases(page: Page) {
   expect(restored.outerTop).toBeGreaterThanOrEqual(restored.safeTop - 0.5);
   expect(restored.outerBottom).toBeLessThanOrEqual(restored.safeBottom + 0.5);
   expect(restored).toMatchObject({ time: '2.4 秒', selected: '已选 2.4 秒', play: '播放', detailsOpen: false, scrollX: 0 });
-  expect(restoredCalls.length).toBe(1);
-  expect(restoredCalls[0]!.behavior).toBe('instant');
+  // 压平布局后恢复 100% 时若已落入安全区内则 0 次滚动，否则须单次 instant 拉回安全区内。
+  expect(restoredCalls.length).toBeLessThanOrEqual(1);
+  if (restoredCalls.length === 1) expect(restoredCalls[0]!.behavior).toBe('instant');
 
   // 2. 快速连续变化 125% → 150% → 200% 只合并校正一次
   await page.locator('[data-t="duel-hit-point-ab-a-1"]').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -335,8 +336,8 @@ export async function verifyZoomFocusCancelsAndIsolation(page: Page) {
   expect(p1aRestored.testId).toBe('duel-hit-point-ab-a-1');
   expect(p1aRestored.outerTop).toBeGreaterThanOrEqual(p1aRestored.safeTop - 0.5);
   expect(p1aRestored.outerBottom).toBeLessThanOrEqual(p1aRestored.safeBottom + 0.5);
-  expect(p1aCalls).toHaveLength(1);
-  expect(p1aCalls[0]!.behavior).toBe('instant');
+  expect(p1aCalls.length).toBeLessThanOrEqual(1);
+  if (p1aCalls.length === 1) expect(p1aCalls[0]!.behavior).toBe('instant');
 
   // 6. P1 路径 B：纯高度连续变化（底边半截出屏 -> 增高变可见不滚动 -> 再降低须校正一次入屏）
   await page.setViewportSize({ width: 1280, height: 850 });

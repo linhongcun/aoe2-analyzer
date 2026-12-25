@@ -97,7 +97,8 @@ test('weighted budget, friendly fire toggle & Konnik dismount summary', async ({
   const replay = page.locator('[data-t="battle-replay"]');
   await replay.locator('[data-t="replay-marker-end"]').click();
   await expect(replay.locator('[data-t="replay-live-dismount-a"]')).toBeVisible();
-  await expect(page.locator('[data-t="contact-dismount-a"]')).toBeVisible();
+  await expect(page.locator('[data-t="duel-final-losses"] [data-t="contact-dismount-a"]')).toBeVisible();
+  await expect(page.locator('[data-t="duel-damage-analysis"] table.duel-tab')).toHaveCount(0);
 });
 
 test('special mechanics: formation aura, melee shield, reflection, status dot & charge', async ({ page }) => {
@@ -205,5 +206,138 @@ test('duel drawer SimPanel: dynamic preset state, isolated A/B status IDs, compa
     await expectNoHorizontalOverflow(page, `duel-drawer@${width}`);
     await expectAxeClean(page, { include: '#duel-a .simp-presets', tags: AXE_WCAG21, label: `duel-a presets axe @${width}` });
     await expectAxeClean(page, { include: '#duel-b .simp-presets', tags: AXE_WCAG21, label: `duel-b presets axe @${width}` });
+  }
+});
+
+test('issue 2576: flattened card depth, single-column footer, 2D dedup vs fallback & button icon gaps', async ({ page }) => {
+  const measureLayout = async () =>
+    page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>('#duel-res, section.mix-result');
+      if (!root) throw new Error('missing duel result root');
+      const parseRgba = (s: string) => {
+        const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+        return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])] : [0, 0, 0, 0];
+      };
+      const isTransparent = (s: string) => parseRgba(s)[3]! < 0.05;
+      const sameColor = (a: string, b: string) => {
+        const ca = parseRgba(a), cb = parseRgba(b);
+        return Math.abs(ca[0]! - cb[0]!) <= 1 && Math.abs(ca[1]! - cb[1]!) <= 1 && Math.abs(ca[2]! - cb[2]!) <= 1 && Math.abs(ca[3]! - cb[3]!) <= 0.05;
+      };
+      const hasFourSideBorder = (cs: CSSStyleDeclaration) =>
+        [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].every((w) => parseFloat(w) >= 0.75) &&
+        [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].every((c) => !isTransparent(c)) &&
+        [cs.borderTopStyle, cs.borderRightStyle, cs.borderBottomStyle, cs.borderLeftStyle].every((st) => st !== 'none' && st !== 'hidden');
+      const isBox = (el: HTMLElement, parentBg: string) => {
+        const tag = el.tagName.toLowerCase();
+        if (['svg', 'path', 'canvas', 'img', 'input', 'i'].includes(tag)) return false;
+        if (el.classList.contains('br-bar-fill') || el.classList.contains('duel-final-track') || el.classList.contains('br-bar') || el.classList.contains('duel-winner')) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width < 12 || r.height < 12) return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        const hasBg = !isTransparent(cs.backgroundColor) && !sameColor(cs.backgroundColor, parentBg);
+        const hasShadow = cs.boxShadow !== 'none' && !cs.boxShadow.includes('inset');
+        return hasBg || hasFourSideBorder(cs) || hasShadow;
+      };
+      const effectiveBg = (el: HTMLElement, fallback: string) => {
+        const bg = getComputedStyle(el).backgroundColor;
+        return isTransparent(bg) ? fallback : bg;
+      };
+      let maxAll = 0, maxAnalysis = 0, maxContext = 0;
+      let deepestAll = '', deepestStatic = '';
+      const walk = (el: HTMLElement, depth: number, parentBg: string, zone: 'all' | 'analysis' | 'context') => {
+        if (el.hidden) return;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return;
+        const nextZone = el.classList.contains('duel-result-analysis') ? 'analysis' : el.classList.contains('duel-result-context') ? 'context' : zone;
+        const counted = el === root ? true : isBox(el, parentBg);
+        const d = el === root ? 1 : depth + (counted ? 1 : 0);
+        const nextBg = counted ? effectiveBg(el, parentBg) : parentBg;
+        if (d > maxAll) { maxAll = d; deepestAll = `${el.tagName}.${el.className}`; }
+        if (nextZone === 'analysis' && d > maxAnalysis) { maxAnalysis = d; deepestStatic = `analysis:${el.tagName}.${el.className}`; }
+        if (nextZone === 'context' && d > maxContext) { maxContext = d; deepestStatic = `context:${el.tagName}.${el.className}`; }
+        for (const ch of el.children) if (ch instanceof HTMLElement) walk(ch, d, nextBg, nextZone);
+      };
+      walk(root, 0, getComputedStyle(document.body).backgroundColor, 'all');
+      const analysisEl = root.querySelector<HTMLElement>('.duel-result-analysis');
+      const contextEl = root.querySelector<HTMLElement>('.duel-result-context');
+      const lowerGap = analysisEl && contextEl ? contextEl.getBoundingClientRect().top - analysisEl.getBoundingClientRect().bottom : 0;
+      const rootW = root.getBoundingClientRect().width;
+      const analysisW = analysisEl?.getBoundingClientRect().width ?? rootW;
+      const contextW = contextEl?.getBoundingClientRect().width ?? rootW;
+      return { maxAll, maxAnalysis, maxContext, deepestAll, deepestStatic, lowerGap, rootW, analysisW, contextW };
+    });
+
+  const mixedUrl = buildMixedDuelHash(
+    { civ: 'Franks', age: '4', techs: ['39', '67', '81', '68', '82', '75', '80'], rows: [{ uid: '569', qty: '10' }, { uid: '531', qty: '1' }] },
+    { civ: 'Japanese', age: '4', techs: ['602', '215', '67', '74', '68', '76', '75', '77'], rows: [{ uid: '359', qty: '10' }] },
+  );
+  const routes = [
+    { name: '1v1', url: '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1', wait: '[data-t="duel-damage-analysis"]' },
+    { name: 'bud3000', url: '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=r&bud=3000', wait: '[data-t="duel-final-losses"]' },
+    { name: '10v10', url: '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=10&nb=10', wait: '[data-t="duel-final-losses"]' },
+    { name: 'mixed', url: mixedUrl, wait: '[data-testid="mixed-result"]' },
+    { name: 'cap121', url: '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=121&nb=10', wait: '[data-t="cap-compare"]' },
+  ];
+
+  for (const r of routes) {
+    for (const [width, height, theme] of [
+      [1440, 900, 'light'],
+      [1280, 900, 'dark'],
+      [390, 844, 'light'],
+      [360, 800, 'dark'],
+    ] as const) {
+      await openRoute(page, r.url, r.wait, { viewport: { width, height }, theme });
+      const m = await measureLayout();
+      expect(m.maxAll, `${r.name}@${width} ${theme} maxAll=${m.deepestAll}`).toBeLessThanOrEqual(3);
+      expect(m.maxAnalysis, `${r.name}@${width} ${theme} analysis=${m.deepestStatic}`).toBeLessThanOrEqual(2);
+      expect(m.maxContext, `${r.name}@${width} ${theme} context=${m.deepestStatic}`).toBeLessThanOrEqual(2);
+      if (width >= 1280) {
+        expect(m.lowerGap, `${r.name}@${width} context below analysis`).toBeGreaterThanOrEqual(-1);
+        expect(m.analysisW, `${r.name}@${width} full width analysis`).toBeGreaterThan(m.rootW * 0.85);
+        expect(m.contextW, `${r.name}@${width} full width context`).toBeGreaterThan(m.rootW * 0.85);
+      }
+      await expectNoHorizontalOverflow(page, `${r.name}@${width} ${theme}`);
+    }
+  }
+
+  // Opposite dedup assertions: 2D group removes duplicate table/KPIs and moves BudgetSummary to DuelFinalLosses
+  await openRoute(page, '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=r&bud=3000', '[data-t="duel-final-losses"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="duel-damage-analysis"] table.duel-tab')).toHaveCount(0);
+  await expect(page.locator('[data-t="duel-contact-boundary"] .contact-kpi')).toHaveCount(0);
+  await expect(page.locator('[data-t="duel-final-losses"] [data-t="pk-budget-summary"]')).toHaveCount(1);
+  // 3 analysis links have >= 6px icon-text gap and >= 44px height
+  const singleBtns = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLButtonElement>('[data-t="duel-analysis-links"] .br-link-btn')].map((b) => ({
+      gap: parseFloat(getComputedStyle(b).columnGap) || parseFloat(getComputedStyle(b).gap) || 0,
+      h: b.getBoundingClientRect().height,
+    })),
+  );
+  expect(singleBtns).toHaveLength(3);
+  for (const b of singleBtns) {
+    expect(b.gap).toBeGreaterThanOrEqual(6);
+    expect(b.h).toBeGreaterThanOrEqual(44);
+  }
+
+  // Analytic fallback keeps both-side counts table and has no DuelFinalLosses
+  await openRoute(page, '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=121&nb=10', '[data-t="cap-compare"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="duel-damage-analysis"] table.duel-tab')).toHaveCount(1);
+  await expect(page.locator('[data-t="duel-damage-analysis"] table.duel-tab')).toContainText('A 121');
+  await expect(page.locator('[data-t="duel-final-losses"]')).toHaveCount(0);
+
+  // Mixed duel preserves 2D deploy blocks and action buttons have >= 6px icon-text gap and >= 44px height
+  await openRoute(page, mixedUrl, '[data-testid="mixed-result"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="mix-deploy-a"]')).toBeVisible();
+  await expect(page.locator('[data-t="mix-deploy-b"]')).toBeVisible();
+  const mixBtns = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLButtonElement>('#duel.pane .mix-result-actions button')].map((b) => ({
+      gap: parseFloat(getComputedStyle(b).columnGap) || parseFloat(getComputedStyle(b).gap) || 0,
+      h: b.getBoundingClientRect().height,
+    })),
+  );
+  expect(mixBtns).toHaveLength(2);
+  for (const b of mixBtns) {
+    expect(b.gap).toBeGreaterThanOrEqual(6);
+    expect(b.h).toBeGreaterThanOrEqual(44);
   }
 });
