@@ -89,6 +89,7 @@ export interface Sim2dRuntimeUnit {
   readonly buildingIndex?: number;
   readonly garrisonGroupIndex?: number;
   readonly canFire?: boolean;
+  readonly chokepointDeferred?: boolean;
   readonly isDynamicSpawn: boolean;
   readonly spawnKind?: 'dismount' | 'extra' | 'garrison';
   maxHp: number;
@@ -146,7 +147,6 @@ export interface Sim2dRuntimeProjectile {
   readonly ignoreOrganicArmor?: boolean;
   readonly appliesSlowOnHit?: { readonly speedMult: number; readonly duration: number };
   readonly rangedChargeRole?: 'primary' | 'secondary' | 'opener';
-  readonly inheritsAttackerMelee?: boolean;
   readonly passThroughRatioOverride?: number;
   x: number;
   y: number;
@@ -162,6 +162,9 @@ export interface Sim2dDynamicSpawnRequest {
   readonly formationRowIndex?: number;
   readonly slotInRow?: number;
   readonly spawnKind?: 'dismount' | 'extra' | 'garrison';
+  readonly entityKind?: Sim2dEntityKind;
+  readonly buildingIndex?: number;
+  readonly garrisonGroupIndex?: number;
   readonly uid: number;
   readonly fighter: Fighter;
   readonly x: number;
@@ -194,7 +197,6 @@ export interface Sim2dDynamicProjectileRequest {
   readonly ignoreOrganicArmor?: boolean;
   readonly appliesSlowOnHit?: { readonly speedMult: number; readonly duration: number };
   readonly rangedChargeRole?: 'primary' | 'secondary' | 'opener';
-  readonly inheritsAttackerMelee?: boolean;
   readonly passThroughRatioOverride?: number;
   readonly kind?: Sim2dProjectileKindCode;
 }
@@ -247,6 +249,8 @@ export interface Sim2dHitInfo {
   readonly konaBonusDamage?: number;
   readonly hamaskBonusDamage?: number;
   readonly mitigatedDamage?: number;
+  /** issue 2580：弹道命中曾触发拦截减伤（即使最小伤 1 保底导致 mitigatedDamage === 0），供 FIFO 来源队列精确出队 */
+  readonly wasMitigated?: boolean;
 }
 
 export interface Sim2dHookContext {

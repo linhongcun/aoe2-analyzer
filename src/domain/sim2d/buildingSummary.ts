@@ -63,17 +63,24 @@ export function buildSideSummaryWithBuildings(
   const garAliveCount = new Int32Array(gStats.length);
   const garAliveHp = new Float64Array(gStats.length);
   const garAliveMaxHp = new Float64Array(gStats.length);
+  const garDismountedAlive = new Int32Array(gStats.length);
+  const garDismountedTotal = new Int32Array(gStats.length);
 
   for (let i = 0; i < units.length; i++) {
     const u = units[i]!;
     if (u.side !== side) continue;
     if (u.entityKind === 'building' && u.buildingIndex !== undefined) {
       bldUnitByIdx.set(u.buildingIndex, u);
-    } else if (u.entityKind === 'garrison' && u.garrisonGroupIndex !== undefined && u.alive) {
+    } else if (u.entityKind === 'garrison' && u.garrisonGroupIndex !== undefined) {
       const gi = u.garrisonGroupIndex;
-      garAliveCount[gi]! += 1;
-      garAliveHp[gi]! += u.hp;
-      garAliveMaxHp[gi]! += u.maxHp;
+      const isDis = u.spawnKind === 'dismount';
+      if (isDis) garDismountedTotal[gi]! += 1;
+      if (u.alive) {
+        garAliveCount[gi]! += 1;
+        garAliveHp[gi]! += u.hp;
+        garAliveMaxHp[gi]! += u.maxHp;
+        if (isDis) garDismountedAlive[gi]! += 1;
+      }
     }
   }
 
@@ -99,7 +106,11 @@ export function buildSideSummaryWithBuildings(
   let garDmgTotal = 0;
   let garFfDmgTotal = 0;
   let garFfKillsTotal = 0;
+  let garHasDismountAny = false;
+  let garDisAliveTotal = 0;
+  let garDisTotalSum = 0;
   const garLostCostAcc = { Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 };
+  const garMountedLostCostAcc = { Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 };
 
   for (let bIdx = 0; bIdx < slots.length; bIdx++) {
     const slot = slots[bIdx]!;
@@ -133,6 +144,7 @@ export function buildSideSummaryWithBuildings(
       garrisonInitial,
       garrisonEjected,
       relicCount: slot.relicCount ?? 0,
+      ...(bu?.chokepointDeferred ? { chokepointDeferred: true } : {}),
     });
 
     if (alive) {
@@ -163,6 +175,12 @@ export function buildSideSummaryWithBuildings(
       const gAliveMaxHp = shelteredAlive * g.fighter.hp + (alive ? 0 : garAliveMaxHp[flatIdx]!);
       const gLostCost = makeCost(g.fighter.cost, lost);
 
+      const gDisAlive = alive ? 0 : garDismountedAlive[flatIdx]!;
+      const gDisTotal = alive ? 0 : garDismountedTotal[flatIdx]!;
+      const gHasDismount = Boolean(g.special?.dismount) || gDisTotal > 0;
+      const gMountedLostCount = gHasDismount ? Math.min(g.count, lost + gDisAlive) : lost;
+      const gMountedLostCost = makeCost(g.fighter.cost, gMountedLostCount);
+
       garrison.push({
         buildingIndex: bIdx,
         bid: slot.bid,
@@ -183,8 +201,12 @@ export function buildSideSummaryWithBuildings(
         shotsFired: gs.shotsFired,
         shotsHit: gs.shotsHit,
         strayHits: gs.strayHits,
+        ...(gHasDismount ? { hasDismount: true, dismountedAlive: gDisAlive, dismountedTotal: gDisTotal } : {}),
       });
 
+      if (gHasDismount) garHasDismountAny = true;
+      garDisAliveTotal += gDisAlive;
+      garDisTotalSum += gDisTotal;
       garInitTotal += g.count;
       garAliveTotal += gAlive;
       garLostTotal += lost;
@@ -195,6 +217,7 @@ export function buildSideSummaryWithBuildings(
       garFfDmgTotal += gs.friendlyFireDamage;
       garFfKillsTotal += gs.friendlyFireKills;
       addCostBreakdown(garLostCostAcc, gLostCost);
+      addCostBreakdown(garMountedLostCostAcc, gMountedLostCost);
     }
   }
 
@@ -204,7 +227,7 @@ export function buildSideSummaryWithBuildings(
 
   const totalMountedLostCost = { ...base.total.mountedLostCost };
   addCostBreakdown(totalMountedLostCost, bldLostCostAcc);
-  addCostBreakdown(totalMountedLostCost, garLostCostAcc);
+  addCostBreakdown(totalMountedLostCost, garMountedLostCostAcc);
 
   return {
     rows: base.rows,
@@ -212,16 +235,16 @@ export function buildSideSummaryWithBuildings(
     garrison,
     total: {
       initial: base.total.initial + slots.length + garInitTotal,
-      spawned: base.total.spawned,
+      spawned: base.total.spawned + garDisTotalSum,
       lost: base.total.lost + bldDestroyedCount + garLostTotal,
       alive: base.total.alive + bldAliveCount + garAliveTotal,
       hp: base.total.hp + bldHp + garHpTotal,
       maxHpTotal: base.total.maxHpTotal + bldMaxHp + garMaxHpTotal,
       lostCost: totalLostCost,
       damageDealt: base.total.damageDealt + bldDmg + garDmgTotal,
-      hasDismount: base.total.hasDismount,
-      dismountedAlive: base.total.dismountedAlive,
-      dismountedTotal: base.total.dismountedTotal,
+      hasDismount: base.total.hasDismount || garHasDismountAny,
+      dismountedAlive: base.total.dismountedAlive + garDisAliveTotal,
+      dismountedTotal: base.total.dismountedTotal + garDisTotalSum,
       mountedLostCost: totalMountedLostCost,
       aliveMaxHpTotal: base.total.aliveMaxHpTotal + bldAliveMaxHp + garAliveMaxHpTotal,
       friendlyFireDamage: base.total.friendlyFireDamage + bldFfDmg + garFfDmgTotal,

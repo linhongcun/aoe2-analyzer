@@ -3,7 +3,7 @@
  * 严格保持零建筑快速路径零回归及 A↔B 严格镜像对称 (x_B = -x_A, y_B = +y_A)。
  */
 import { clampChokeY, SIM2D_BATTLE_ENV_PHYSICS } from './battleEnv';
-import { effectiveCollisionRadius, effectiveOutlineRadius } from './eligibility';
+import { computeCombatRadius, effectiveCollisionRadius, effectiveOutlineRadius } from './eligibility';
 import { costSum, createRuntimeUnit, orderFieldRowsForFormation, type FormationEnvOptions, type IndexedFormationRow } from './formation';
 import { unitInitialSeed } from './rng';
 import { combatEdgeDistance, edgeDistance, isAboveMinRange } from './targeting';
@@ -20,6 +20,29 @@ import {
 
 const EPS = 1e-9;
 export const BLDG_GAP = 1.2;
+export const CHOKEPOINT_MELEE_PASS_PAD = 0.02;
+
+/**
+ * issue 2580：窄口通道几何判据。
+ * 建筑居中单列于 y = 0 且战斗半径为 buildingOutRadius；
+ * 若任一同侧可移动近战行无法从建筑单侧净余宽 (H - rOut) 无重叠通过，则返回 true。
+ */
+export function isChokepointMeleeBlockingBuilding(
+  buildingOutRadius: number,
+  meleeRows: readonly Pick<Sim2dRowInput, 'count' | 'fighter'>[],
+  chokeHalfWidth: number = SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_HALF_WIDTH,
+): boolean {
+  const clearPerSide = chokeHalfWidth - buildingOutRadius;
+  for (let i = 0; i < meleeRows.length; i++) {
+    const row = meleeRows[i]!;
+    if (row.count <= 0 || row.fighter.ranged || (row.fighter.contact?.speed ?? 0) <= EPS) continue;
+    const rColl = effectiveCollisionRadius(row.fighter);
+    const rOut = effectiveOutlineRadius(row.fighter);
+    const rComb = computeCombatRadius(rColl, rOut);
+    if (clearPerSide < rColl + rComb + CHOKEPOINT_MELEE_PASS_PAD) return true;
+  }
+  return false;
+}
 
 export function hasBuildingsInput(buildings?: Sim2dBuildingsBySide): boolean {
   return Boolean(buildings?.a?.length || buildings?.b?.length);
@@ -45,6 +68,7 @@ interface IndexedBuilding {
   readonly buildingIndex: number;
   readonly rColl: number;
   readonly rOut: number;
+  readonly chokepointDeferred?: boolean;
 }
 
 interface PlacedBuilding {
@@ -202,6 +226,7 @@ export function createBuildingRuntimeUnit(
   x: number,
   y: number,
   battleSeed: number,
+  chokepointDeferred?: boolean,
 ): Sim2dRuntimeUnit {
   const facing = side === 'a' ? 0 : Math.PI;
   const rColl = effectiveCollisionRadius(slot.fighter);
@@ -223,6 +248,7 @@ export function createBuildingRuntimeUnit(
     entityKind: 'building',
     buildingIndex,
     canFire: buildingSlotCanFire(slot),
+    ...(chokepointDeferred ? { chokepointDeferred: true } : {}),
     collisionRadius: rColl,
     outlineRadius: rOut,
     combatRadiusOverride: rOut,
@@ -255,6 +281,7 @@ export function toBuildingUnitMeta(u: Sim2dRuntimeUnit, slot: Sim2dBuildingSlotI
     initialGarrisonCount: buildingCombatGarrisonCount(slot),
     initialRelicCount: slot.relicCount ?? 0,
     sourceBuildingIndex: buildingIndex,
+    ...(u.chokepointDeferred ? { chokepointDeferred: true } : {}),
   };
 }
 
@@ -289,13 +316,37 @@ export function layoutSideBuildingsAndField(
     cursorX += padBefore;
     const { placed, depth } = layoutBuildingCluster(items, cursorX, chokeHalfWidth);
     for (const p of placed) {
-      units.push(createBuildingRuntimeUnit(nextId++, side, p.item.buildingIndex, p.item.slot, -sideSign * p.depth, p.y, battleSeed));
+      units.push(
+        createBuildingRuntimeUnit(nextId++, side, p.item.buildingIndex, p.item.slot, -sideSign * p.depth, p.y, battleSeed, p.item.chokepointDeferred),
+      );
     }
     cursorX += depth + BLDG_GAP;
   };
 
+  let frontPassable = groups.front;
+  let middleItems = groups.middle;
+  if (chokeHalfWidth !== undefined && meleeRows.length > 0 && groups.front.length > 0) {
+    const rawMeleeRows = meleeRows.map((x) => x.row);
+    const hasMobileMelee = rawMeleeRows.some((r) => r.count > 0 && !r.fighter.ranged && (r.fighter.contact?.speed ?? 0) > EPS);
+    if (hasMobileMelee) {
+      const passable: IndexedBuilding[] = [];
+      const deferred: IndexedBuilding[] = [];
+      for (const it of groups.front) {
+        if (isChokepointMeleeBlockingBuilding(it.rOut, rawMeleeRows, chokeHalfWidth)) {
+          deferred.push({ ...it, chokepointDeferred: true });
+        } else {
+          passable.push(it);
+        }
+      }
+      if (deferred.length > 0) {
+        frontPassable = passable;
+        middleItems = [...deferred, ...groups.middle];
+      }
+    }
+  }
+
   let trailingRowGap = 0;
-  placeCluster(groups.front, 0);
+  placeCluster(frontPassable, 0);
 
   if (meleeRows.length) {
     const res = layoutFieldSubset(side, meleeRows, cursorX, battleSeed, nextId, env);
@@ -305,8 +356,8 @@ export function layoutSideBuildingsAndField(
     trailingRowGap = res.rowGap;
   }
 
-  if (groups.middle.length) {
-    placeCluster(groups.middle, meleeRows.length ? Math.max(0, BLDG_GAP - trailingRowGap) : 0);
+  if (middleItems.length) {
+    placeCluster(middleItems, meleeRows.length ? Math.max(0, BLDG_GAP - trailingRowGap) : 0);
     trailingRowGap = 0;
   }
 

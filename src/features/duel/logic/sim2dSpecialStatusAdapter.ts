@@ -157,6 +157,11 @@ function deriveRangedChargeConfig(resolved: Resolved, selectedTechs: readonly Te
   };
 }
 
+/** issue 2580：供胡斯派战车双层门控与 deriveRangedChargeConfig 同源判断科技授予的先手充能远程威胁 */
+export function hasActiveRangedCharge(resolved: Resolved, selectedTechs: readonly Tech[]): boolean {
+  return deriveRangedChargeConfig(resolved, selectedTechs) !== undefined;
+}
+
 export interface DerivedStatusAndCharge {
   readonly onHitDot?: Sim2dRowOnHitDotConfig;
   readonly onHitSlow?: Sim2dRowOnHitSlowConfig;

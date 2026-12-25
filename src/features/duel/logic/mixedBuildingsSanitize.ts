@@ -35,7 +35,7 @@ import {
 } from './mixedBuildings';
 import type { MixedSideView, MixedTechOption } from './mixedDuel';
 import { formatSim2dFallback, formatSim2dWorkerErrorFallback, type DuelResolvedOutcome } from './sim2dAdapter';
-import { buildSim2dSpecialBundle } from './sim2dSpecialAdapter';
+import { buildSim2dSpecialBundle, type Sim2dSpecialBuildingSlotContext } from './sim2dSpecialAdapter';
 
 const posInt = (raw: string): number | null => (/^[1-9]\d*$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : null);
 
@@ -238,10 +238,23 @@ export interface MixedSimMeta {
   readonly envView: DuelBattleEnvView;
   readonly aRows: readonly Sim2dRowInput[];
   readonly bRows: readonly Sim2dRowInput[];
+  readonly buildings?: Sim2dBuildingsBySide;
   readonly activeMechs: ReadonlySet<Sim2dSpecialMechId>;
 }
 
-/** 构造混编 2D 仿真输入与元数据快照（含野战特色机制与防御建筑槽）。 */
+function buildSideBuildingCtx(v: MixedSideView): Sim2dSpecialBuildingSlotContext[] {
+  return (v.buildings ?? [])
+    .filter((b): b is typeof b & { slot: Sim2dBuildingSlotInput } => Boolean(b.slot))
+    .map((b) => ({
+      slot: b.slot,
+      // issue 2580：先过滤圣物/deposit 行，确保与 compileSim2dBuildingSlot 产出的 slot.garrison 严格一一配对
+      garrison: b.garrisonRows
+        .filter((g) => !g.isRelic && g.entry !== 'deposit' && g.valid && g.count > 0)
+        .map((g) => g.resolved),
+    }));
+}
+
+/** 构造混编 2D 仿真输入与元数据快照（含野战与防御建筑驻军特色机制）。 */
 export function buildMixedSimSetup(params: {
   ctx: SimContext;
   input: MixedDuelInput;
@@ -254,14 +267,21 @@ export function buildMixedSimSetup(params: {
   envView: DuelBattleEnvView;
 }): { meta: MixedSimMeta; input: Sim2dInput } {
   const { ctx, input, aView, bView, kite, seed, isCustomSeed, friendlyFireOnAllies, envView } = params;
+  const aBldgCtx = buildSideBuildingCtx(aView);
+  const bBldgCtx = buildSideBuildingCtx(bView);
+  const hasBldgCtx = aBldgCtx.length > 0 || bBldgCtx.length > 0;
   const bundle = buildSim2dSpecialBundle(
     ctx,
     aView.rows.map((r, i) => ({ resolved: r.resolved!, count: +input.a.rows[i]!.qty })),
     bView.rows.map((r, i) => ({ resolved: r.resolved!, count: +input.b.rows[i]!.qty })),
+    hasBldgCtx ? { ...(aBldgCtx.length ? { a: aBldgCtx } : {}), ...(bBldgCtx.length ? { b: bBldgCtx } : {}) } : undefined,
   );
-  const buildings = buildMixedSimBuildings(aView, bView);
+  const buildings = bundle.buildings ?? buildMixedSimBuildings(aView, bView);
   return {
-    meta: { input, aView, bView, kite, seed, isCustomSeed, friendlyFireOnAllies, envView, aRows: bundle.a, bRows: bundle.b, activeMechs: bundle.activeMechs },
+    meta: {
+      input, aView, bView, kite, seed, isCustomSeed, friendlyFireOnAllies, envView,
+      aRows: bundle.a, bRows: bundle.b, ...(buildings ? { buildings } : {}), activeMechs: bundle.activeMechs,
+    },
     input: {
       a: bundle.a,
       b: bundle.b,

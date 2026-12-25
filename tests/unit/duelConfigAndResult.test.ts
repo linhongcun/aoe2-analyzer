@@ -319,7 +319,7 @@ describe('单位 PK 四模式记忆、导航/互换与混编投入读数', () =>
     const summaryCases: readonly [MixedSideInput, boolean, Record<string, unknown>][] = [
       [{ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] }, false, { kind: 'pure-field', countValue: '10 名', investmentValue: '1350' }],
       [{ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }, { uid: '6', qty: '10' }] }, false, { extraRowsLabel: '另 1 行', countValue: '20 名', investmentValue: '1950' }],
-      [{ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }], buildings: [{ bid: '82', pos: 'front', garrison: [{ uid: '4', qty: '5', entry: 'enter' }] }] }, false, { kind: 'field-buildings', compItems: ['10 野战', '1 建筑', '5 驻军'], countValue: '16 个', investmentValue: '2350' }],
+      [{ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }], buildings: [{ bid: '82', pos: 'front', garrison: [{ uid: '4', qty: '5', entry: 'enter' }] }] }, false, { kind: 'field-buildings', compItems: ['10 野战', '1 建筑', '5 驻军'], countValue: '16 个', investmentValue: '2187.50' }],
       [{ civ: 'Franks', age: '4', techs: [], rows: [], buildings: [{ bid: '109', pos: 'front' }] }, false, { kind: 'pure-building', investmentValue: '375' }],
       [{ civ: 'Armenians', age: '4', techs: [], rows: [], buildings: [{ bid: '1806', pos: 'front', garrison: [{ uid: '285', qty: '1', entry: 'deposit' }] }] }, false, { kind: 'pure-building', compItems: ['1 圣物'], investmentValue: '200' }],
       [{ civ: 'Franks', age: '4', techs: [], rows: [] }, false, { kind: 'empty', showWarning: true }],
