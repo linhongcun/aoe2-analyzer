@@ -44,14 +44,17 @@
 .cp-trigger .ico, .cp-opt .ico { width: 24px; height: 24px; }
 .cp-trigger :is(.ico, .uico) { flex-shrink: 0; }
 .cp-trigger small, .cp-opt small { color: var(--color-muted); font-size: var(--fs-xs); }
-.cp-noico {
-  display: inline-block;
-  width: 24px;
-  height: 24px;
-  border: 1px dashed var(--color-border);
-  border-radius: 50%;
-  flex-shrink: 0;
+:where(.civpick:not(.unitpick, .uop-pick) > .cp-trigger) > .cp-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
 }
+:where(.civpick:not(.unitpick, .uop-pick) > .cp-trigger) > :last-child {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.ec-tool-field .civpick { display: block; width: 100%; min-width: 0; }
+.ec-tool-field .cp-trigger { display: flex; width: 100%; min-width: 0; }
 .cp-mask { position: fixed; inset: 0; z-index: 60; }
 .cp-panel {
   position: absolute;
@@ -230,7 +233,7 @@
 .cp-dlc-wrap { display: inline-flex; align-items: center; flex-shrink: 0; }
 .cp-dlc { width: 18px; height: 18px; }
 .cp-opt { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 5px; cursor: pointer; }
-.cp-opt.none { grid-column: 1 / -1; }
+.cp-opt.none { grid-column: 1 / -1; min-height: 44px; }
 .cp-opt .cp-name { display: flex; flex-direction: column; line-height: 1.15; flex: 1; min-width: 0; }
 .up-panel .up-opt, .uop-panel .uop-opt, .agep-panel .cp-opt.agep-opt {
   display: flex;
@@ -375,7 +378,7 @@
   white-space: nowrap;
   text-align: left;
 }
-:where(.construction-page, .eco-payoff, .healing-page, .market-page, .army-cost-page, .production-page, .train-total-page, .relic-income, .siege-field, #bonuses .bon-jump-wrap) .cp-trigger > :is(.ico, .uico, .cp-noico, .uop-noico, .ic) {
+:where(.construction-page, .eco-payoff, .healing-page, .market-page, .army-cost-page, .production-page, .train-total-page, .relic-income, .siege-field, #bonuses .bon-jump-wrap) .cp-trigger > :is(.ico, .uico, .uop-noico, .ic) {
   flex-shrink: 0;
 }
 @media (max-width: 900px) {

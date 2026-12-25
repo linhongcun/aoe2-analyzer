@@ -163,7 +163,12 @@
 .formation-state-copy { max-width: 480px; }
 .formation-state-copy h2 { margin: 0; color: var(--color-text); font-size: var(--fs-h2); font-weight: 700; line-height: 1.25; }
 .formation-state-lead { margin: 0; color: var(--color-muted); font-size: var(--fs-body); line-height: 1.6; }
-.formation-empty-picker .cp-trigger { min-height: 44px; padding: 6px 18px; border-radius: var(--radius-pill); background: var(--color-control); font-weight: 650; }
+.formation-empty-picker .cp-trigger { justify-content: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-5); border: 1px solid var(--color-accent); border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--fs-body); font-weight: 650; }
+.formation-empty-picker .cp-trigger .cp-name { flex: 0 1 auto; text-align: center; }
+.formation-empty-picker .cp-trigger > .ic:last-child { width: 16px; height: 16px; margin-left: 0; flex-shrink: 0; color: var(--color-on-accent); }
+.formation-empty-picker .cp-trigger:not(:disabled):hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); color: var(--color-on-accent); }
+.formation-empty-picker .cp-trigger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+@media (prefers-reduced-motion: reduce) { .formation-empty-picker .cp-trigger { transition: none; } }
 .formation-state-actions { justify-content: center; }
 .formation-recovery-list { width: min(520px, 100%); }
 .formation-recovery-btn {

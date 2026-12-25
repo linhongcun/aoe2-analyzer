@@ -290,3 +290,18 @@ test('sandbox target age cards keep card radius, soft fill & inset bottom accent
   expect(card.shadow).not.toBe('none');
   expect(card.dotContent).not.toBe('none');
 });
+
+test('sandbox civ picker removes placeholder circle and keeps stable width across civ toggle', async ({ page }) => {
+  for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+    await openRoute(page, '/sandbox', '#bociv', { viewport: vp, theme: 'light', waitFonts: true });
+    await expect(page.locator('#bociv .cp-noico')).toHaveCount(0);
+    const wEmpty = (await page.locator('#bociv').boundingBox())!.width;
+    await pickCiv(page, '#bociv', 'Franks');
+    const wFranks = (await page.locator('#bociv').boundingBox())!.width;
+    expect(Math.abs(wFranks - wEmpty), `bociv width jump @${vp.width}: ${wEmpty} -> ${wFranks}`).toBeLessThanOrEqual(0.5);
+    await expectNoHorizontalOverflow(page, `sandbox bociv Franks @${vp.width}`);
+    await page.getByRole('button', { name: '清除当前文明，恢复通用预览' }).click();
+    const wBack = (await page.locator('#bociv').boundingBox())!.width;
+    expect(Math.abs(wBack - wEmpty), `bociv width restore @${vp.width}: ${wEmpty} -> ${wBack}`).toBeLessThanOrEqual(0.5);
+  }
+});

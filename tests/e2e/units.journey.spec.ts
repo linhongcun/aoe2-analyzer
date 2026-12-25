@@ -25,7 +25,7 @@ interface UnitFilterGeometry {
   civPick: UnitFilterRect & { minWidth: string };
   civ: UnitFilterRect; role: UnitFilterRect; toggle: UnitFilterRect;
   nameText: string; nameLines: number; nameClientWidth: number; nameScrollWidth: number;
-  smallVisible: boolean; iconWidth: number; iconHeight: number;
+  smallVisible: boolean; iconWidth: number; iconHeight: number; hasNoIco: boolean;
 }
 async function readUnitFilterGeometry(page: Page): Promise<UnitFilterGeometry> {
   return page.evaluate(() => {
@@ -41,15 +41,14 @@ async function readUnitFilterGeometry(page: Page): Promise<UnitFilterGeometry> {
     };
     const primary = must('#units .unit-filters-primary'), civPick = must('#units .unit-filters-primary > .civpick');
     const civ = must('#uciv'), role = must('#urole'), toggle = must('#units .cat-filter-toggle'), name = must('#uciv .cp-name');
-    const iconRect = document.querySelector<HTMLElement>('#uciv :is(.ico, .cp-noico)')?.getBoundingClientRect();
-    const small = name.querySelector('small');
+    const iconRect = document.querySelector<HTMLElement>('#uciv .ico')?.getBoundingClientRect(), small = name.querySelector('small');
     return {
       primary: { ...rect(primary), display: getComputedStyle(primary).display },
       civPick: { ...rect(civPick), minWidth: getComputedStyle(civPick).minWidth },
       civ: rect(civ), role: rect(role), toggle: rect(toggle),
       nameText: name.innerText.trim(), nameLines: lineCount(name), nameClientWidth: name.clientWidth, nameScrollWidth: name.scrollWidth,
       smallVisible: Boolean(small && getComputedStyle(small).display !== 'none' && small.getBoundingClientRect().width > 0),
-      iconWidth: iconRect?.width ?? 0, iconHeight: iconRect?.height ?? 0,
+      iconWidth: iconRect?.width ?? 0, iconHeight: iconRect?.height ?? 0, hasNoIco: Boolean(document.querySelector('#uciv .cp-noico')),
     };
   });
 }
@@ -58,7 +57,7 @@ function expectClose(actual: number, expected: number, label: string, tolerance 
   expect(Math.abs(actual - expected), `${label}: ${actual} ≠ ${expected}`).toBeLessThanOrEqual(tolerance);
 }
 
-function expectMobileUnitFilterGeometry(geometry: UnitFilterGeometry, width: 360 | 390): void {
+function expectMobileUnitFilterGeometry(geometry: UnitFilterGeometry, width: 360 | 390, expectIcon: boolean): void {
   const expectedPrimaryWidth = width === 360 ? 302 : 332;
   expectClose(geometry.primary.width, expectedPrimaryWidth, `${width}px 主筛选区宽`);
   expectClose(geometry.civPick.width, geometry.primary.width, `${width}px 文明选择器占满首行`);
@@ -75,8 +74,9 @@ function expectMobileUnitFilterGeometry(geometry: UnitFilterGeometry, width: 360
   expectClose(geometry.role.y - (geometry.civPick.y + geometry.civPick.height), 8, `${width}px 两行间距`);
   expectClose(geometry.toggle.x - (geometry.role.x + geometry.role.width), 8, `${width}px 兵种与筛选间距`);
   expectClose(geometry.toggle.x + geometry.toggle.width, geometry.primary.x + geometry.primary.width, `${width}px 筛选右边`);
-  expectClose(geometry.iconWidth, 24, `${width}px 文明图标宽`, 0.5);
-  expectClose(geometry.iconHeight, 24, `${width}px 文明图标高`, 0.5);
+  expect(geometry.hasNoIco, `${width}px 文明框禁止渲染空占位圆`).toBe(false);
+  expectClose(geometry.iconWidth, expectIcon ? 24 : 0, `${width}px 文明图标宽`, 0.5);
+  expectClose(geometry.iconHeight, expectIcon ? 24 : 0, `${width}px 文明图标高`, 0.5);
   expect(geometry.nameClientWidth, `${width}px 文明名可测量`).toBeGreaterThan(40);
   expect(geometry.nameLines, `${width}px 文明名行数`).toBe(1);
   expect(geometry.nameScrollWidth, `${width}px 文明名不得截断`).toBeLessThanOrEqual(geometry.nameClientWidth + 1);
@@ -126,7 +126,7 @@ test('units catalog mobile filters keep civilization names single-line in two ro
   await expect(page.locator('#ucnt')).toHaveText('共 163 个系列');
 
   let geometry = await readUnitFilterGeometry(page);
-  expectMobileUnitFilterGeometry(geometry, 360);
+  expectMobileUnitFilterGeometry(geometry, 360, false);
   expect(geometry.nameText).toBe('全部文明');
   await expectTouchTargets(page, '#units .unit-filters-primary', '单位目录窄屏主筛选热区');
   await expectNoHorizontalOverflow(page, '单位目录 360 默认无横向溢出');
@@ -135,14 +135,14 @@ test('units catalog mobile filters keep civilization names single-line in two ro
   await expect(page.locator('.unit-civ-note')).toContainText('文明可用性按当前版本科技树');
   await expect(page.locator('#ucnt')).toHaveText('49 / 163 个系列');
   geometry = await readUnitFilterGeometry(page);
-  expectMobileUnitFilterGeometry(geometry, 360);
+  expectMobileUnitFilterGeometry(geometry, 360, true);
   expect(geometry.nameText).toBe('法兰克');
 
   await pickCiv(page, '#uciv', 'Ethiopians');
   await page.locator('#urole').selectOption('siege');
   await expect(page.locator('#ucnt')).toHaveText('11 / 163 个系列');
   geometry = await readUnitFilterGeometry(page);
-  expectMobileUnitFilterGeometry(geometry, 360);
+  expectMobileUnitFilterGeometry(geometry, 360, true);
   expect(geometry.nameText).toBe('埃塞俄比亚');
 
   const filterToggle = page.locator('#units .cat-filter-toggle');
@@ -152,16 +152,16 @@ test('units catalog mobile filters keep civilization names single-line in two ro
   await panel.getByRole('radio', { name: '城堡', exact: true }).click();
   await expect(filterToggle).toHaveText('筛选（1）');
   await expect(page.locator('#ucnt')).toHaveText('4 / 163 个系列');
-  expectMobileUnitFilterGeometry(await readUnitFilterGeometry(page), 360);
+  expectMobileUnitFilterGeometry(await readUnitFilterGeometry(page), 360, true);
 
   await panel.locator('#udlc').selectOption('0');
   await expect(filterToggle).toHaveText('筛选（2）');
-  expectMobileUnitFilterGeometry(await readUnitFilterGeometry(page), 360);
+  expectMobileUnitFilterGeometry(await readUnitFilterGeometry(page), 360, true);
 
   await panel.locator('.unit-chips button[data-v="Unit"]').click();
   await expect(filterToggle).toHaveText('筛选（3）');
   geometry = await readUnitFilterGeometry(page);
-  expectMobileUnitFilterGeometry(geometry, 360);
+  expectMobileUnitFilterGeometry(geometry, 360, true);
   expect(geometry.nameText).toBe('埃塞俄比亚');
   await expectNoHorizontalOverflow(page, '单位目录 360 三项二级筛选无横向溢出');
 
@@ -169,14 +169,14 @@ test('units catalog mobile filters keep civilization names single-line in two ro
   await expect(page.locator('.unit-civ-note')).toHaveCount(0);
   expect(hashParams(page).get('civ')).toBeNull();
   geometry = await readUnitFilterGeometry(page);
-  expectMobileUnitFilterGeometry(geometry, 360);
+  expectMobileUnitFilterGeometry(geometry, 360, false);
   expect(geometry.nameText).toBe('全部文明');
 
   await openRoute(page, '/units?civ=Franks&role=siege&age=3', '#ugrid .unit-row');
   await expect(page).toHaveURL(/#\/units\?civ=Franks&role=siege&age=3$/);
   await expect(page.locator('#ucnt')).toHaveText('4 / 163 个系列');
   geometry = await readUnitFilterGeometry(page);
-  expectMobileUnitFilterGeometry(geometry, 360);
+  expectMobileUnitFilterGeometry(geometry, 360, true);
   expect(geometry.nameText).toBe('法兰克');
 
   await openRoute(page, '/units?civ=Ethiopians&role=siege&age=3&type=Unit&dlc=0', '#ugrid .unit-row');
@@ -188,7 +188,7 @@ test('units catalog mobile filters keep civilization names single-line in two ro
       await page.setViewportSize({ width, height: width === 360 ? 800 : 844 });
       await nextFrames(page, 2);
       geometry = await readUnitFilterGeometry(page);
-      expectMobileUnitFilterGeometry(geometry, width);
+      expectMobileUnitFilterGeometry(geometry, width, true);
       expect(geometry.nameText).toBe('埃塞俄比亚');
       await expectNoHorizontalOverflow(page, `单位目录 ${theme}@${width} 无横向溢出`);
     }

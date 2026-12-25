@@ -5,11 +5,10 @@
   flex-shrink: 0;
   pointer-events: none;
 }
-.agep-ico.is-trigger, .cp-noico.agep-noico { width: 20px; height: 20px; }
-.agep-ico.is-option, .cp-noico.agep-noico.is-option { width: 22px; height: 22px; }
+.agep-ico.is-trigger { width: 20px; height: 20px; }
+.agep-ico.is-option { width: 22px; height: 22px; }
 .agep-ico.is-inline { width: 18px; height: 18px; }
 .agep-ico.is-compact { width: 16px; height: 16px; }
-.cp-noico.agep-noico { flex-shrink: 0; }
 .agep-warn-ico {
   width: 20px;
   height: 20px;
@@ -71,9 +70,6 @@
 .agep-dis-meta + .agep-check { margin-left: 4px; }
 .agep-panel .cp-opt.agep-opt.act .agep-check, .agep-panel .cp-opt.agep-opt:not(.dis):hover .agep-check {
   color: var(--color-on-accent);
-}
-.agep-panel .cp-opt.agep-opt.act .agep-noico, .agep-panel .cp-opt.agep-opt:not(.dis):hover .agep-noico {
-  border-color: var(--color-on-accent);
 }
 .agep-panel .cp-opt.agep-opt.dis .agep-ico { filter: grayscale(1); opacity: 0.55; }
 .agep-panel .cp-opt.agep-opt.dis:hover { background: transparent; color: var(--color-muted); }

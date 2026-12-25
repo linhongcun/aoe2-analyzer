@@ -71,7 +71,7 @@ export function ReverseCounterDetails({
 
         <div className="ud-reverse-controls ds-grid-2-sm">
           <div>
-            <label>敌方文明</label>
+            <label htmlFor="reverse-counter-civ">敌方文明</label>
             <CivPicker id="reverse-counter-civ" label="筛选敌方文明" value={filter.civ} allowed={civNames} none="不限" onChange={(civ) => onFilterChange({ ...filter, civ })} />
           </div>
           <div>
