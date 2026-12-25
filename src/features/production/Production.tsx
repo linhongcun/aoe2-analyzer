@@ -18,7 +18,7 @@ import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
 import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { CalcDock, type CalcDockAction } from '../../shared/ui/CalcDock';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
-import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
+import { ToolPageHeader, type ToolRelatedLayout, type ToolRelatedLink } from '../../shared/ui/ToolPageHeader';
 import { hashShareUrl, ManualShareLink, ToolGrid } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { Loading } from '../../shared/ui/widgets';
@@ -297,10 +297,21 @@ function ProductionBody({
     ctx, config, locationSearch: location.search, gtrSyncedOnly, droppedRowCount, encodeSearch: encodeRepairSearch, stepHistory, update, applyUpdate,
   });
 
-  const related = [
-    { to: '/market', label: '市场买卖预算' },
-    ...civAgeRelatedItems('/eco-payoff', '经济科技收益：固定村民对比研究投入与增量', config.civ, config.age, errors.length === 0),
-    { to: '/relic-income', label: '另查固定圣物收益' },
+  const ecoHandoff = civAgeRelatedItems('/eco-payoff', '经济科技收益', config.civ, config.age, errors.length === 0);
+  const ecoHandoffLink = ecoHandoff[0];
+  const ecoHandoffNote = ecoHandoff[1];
+  const hasEcoHandoff = Boolean(ecoHandoffLink?.to && ecoHandoffNote);
+  const relatedLayout: ToolRelatedLayout = hasEcoHandoff ? 'default' : 'compact-3';
+  const related: ToolRelatedLink[] = [
+    ...(ecoHandoffLink?.to
+      ? [
+          hasEcoHandoff
+            ? { to: ecoHandoffLink.to, label: '经济科技收益', note: ecoHandoffNote!.label }
+            : { to: ecoHandoffLink.to, label: '经济科技收益', suffix: '（默认条件）' },
+        ]
+      : []),
+    { to: '/market', label: '市场买卖预算', suffix: '（默认条件）' },
+    { to: '/relic-income', label: '圣物收益', suffix: '（默认条件）' },
   ];
   const handleReturnEdit = () => stepHistory.focusReturnEdit(fieldErrorTargets);
   const applyTechs = (techs: number[], stripSupply = false) =>
@@ -397,7 +408,7 @@ function ProductionBody({
           onResetAll={() => actions.applyGlobalUpdate({ ...DEFAULT_PRODUCTION }, { reset: true })}
         />
       </ToolGrid>
-      <ProductionFooter config={config} result={result} related={related} />
+      <ProductionFooter config={config} result={result} related={related} relatedLayout={relatedLayout} />
     </section>
   );
 }

@@ -302,7 +302,19 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
           </section>
         </div>
       </ToolGrid>
-      <ToolFooter related={{ links: [{ to: '/market', label: '市场买卖预算' }, ...(civName ? [{ to: `/civ/${config.civ}`, label: `${civName}详情` }] : [{ label: '当前文明无效，不能打开文明详情。' }])] }}>
+      <ToolFooter
+        related={{
+          label: '相关工具',
+          layout: 'compact-3',
+          links: [
+            { to: '/market', label: '市场买卖预算', suffix: '（默认条件）' },
+            { to: '/relic-income', label: '圣物收益', suffix: '（默认条件）' },
+            ...(civName
+              ? [{ to: `/civ/${config.civ}`, label: `${civName}详情` }]
+              : [{ label: '当前文明无效，不能打开文明详情。', spanFull: true }]),
+          ],
+        }}
+      >
         {TRAIN_TOTAL_FOOTER.map((text) => {
           const cut = text.indexOf('。') + 1;
           return <p key={text.slice(0, cut)}><strong>{text.slice(0, cut)}</strong>{text.slice(cut)}</p>;

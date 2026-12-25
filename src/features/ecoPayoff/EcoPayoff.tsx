@@ -165,7 +165,16 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
   const analysis = analyzePayoffWindow(result, config.minutes);
   const idleResourceCount = partitionPayoffResources(result.resources).idle.length;
   if (idleRatesOpen && errors.length === 0 && idleResourceCount === 0) setIdleRatesOpen(false);
-  const relatedLinks = civAgeRelatedItems('/production', '持续生产工具', config.civ, config.age, !locked);
+  const ecoHandoff = civAgeRelatedItems('/production', '持续生产工具', config.civ, config.age, !locked);
+  const ecoHandoffLink = ecoHandoff[0];
+  const ecoHandoffNote = ecoHandoff[1];
+  const relatedLinks = ecoHandoffLink?.to
+    ? [
+        ecoHandoffNote
+          ? { to: ecoHandoffLink.to, label: '持续生产工具', note: ecoHandoffNote.label }
+          : { to: ecoHandoffLink.to, label: '持续生产工具', suffix: '（默认条件）' },
+      ]
+    : [];
 
   const applyEdit = (next: EcoPayoffConfig, origin: FocusOrigin) => {
     setLastEdited(origin);
@@ -369,7 +378,7 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
         />
       }
       footer={{
-        related: { links: relatedLinks },
+        related: { label: '相关工具', layout: 'inline-single', links: relatedLinks },
         notes: (
           <p>
             评估伐木、采金、采石通用科技及适用的文明采集独特科技的一次升级；不计算人口增长、资源耗尽、农田补种、城镇中心停产或军事风险。所有时长均为游戏时间。

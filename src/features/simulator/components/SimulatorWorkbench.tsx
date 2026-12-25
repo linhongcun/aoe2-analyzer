@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { parsePath, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { Core } from '../../../data';
+import { civByEn } from '../../../data';
 import { TEAM_BONUSES, unitRelicBonus } from '../../../domain/effects';
 import { collapse } from '../../../domain/family';
 import { sharePageUrl } from '../../../domain/sharePage';
@@ -37,6 +38,7 @@ import { SimConfigCard } from './SimConfigCard';
 import { SimLiveCard } from './SimLiveCard';
 import { SimLiveSummaryBar } from './SimLiveSummaryBar';
 import { SimResultColumn } from './SimResultColumn';
+import { SimRelatedToolsCard } from './SimResultExtras';
 import { SimTechColumn } from './SimTechColumn';
 import { SimUncalculableCard } from './SimUncalculableCard';
 import { buildSimStepDiff, type SimComparableSnapshot, type SimStepAction } from './simWorkbenchDiff';
@@ -502,10 +504,11 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
             state={state} presetState={presetState} base={readyView.base} cur={readyView.cur} dps={readyView.dps}
             cmpStats={readyView.cmpStats} cmpDps={readyView.cmpDps} cmpRelic={readyView.cmpRelic}
             effectiveCost={readyView.effectiveCost} researchSummary={readyView.researchSummary} selectedReceipt={readyView.selectedReceipt}
-            civNotes={readyView.civNotes} teamBonuses={readyView.teamBonuses} stepDiff={stepDiff} duelExport={readyView.duelExport}
+            civNotes={readyView.civNotes} teamBonuses={readyView.teamBonuses} stepDiff={stepDiff}
             highlightTargetId={highlightTargetId} resultHeadingRef={resultHeadingRef}
             onJumpTarget={handleJumpTarget} onReturnToSelection={handleReturnToSelection} onBeforeDetailLink={handleBeforeDetailLink}
           />
+          <SimRelatedToolsCard civ={state.civ} civZh={civByEn(state.civ)?.zh ?? state.civ} duelExport={readyView.duelExport} />
         </>
       ) : state.mode !== 'ready' ? (
         <>

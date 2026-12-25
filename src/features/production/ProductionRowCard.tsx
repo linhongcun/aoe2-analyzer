@@ -4,6 +4,7 @@ import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { UnitPicker } from '../../shared/ui/UnitPicker';
 import { ToolFooter } from '../../shared/ui/ToolShell';
+import type { ToolRelatedLayout, ToolRelatedLink } from '../../shared/ui/ToolPageHeader';
 import {
   BUILDING_LIMIT,
   mapucheSettlementFooterSummary,
@@ -250,14 +251,16 @@ export function ProductionFooter({
   config,
   result,
   related,
+  relatedLayout,
 }: {
   config: ProductionConfig;
   result: ProductionResult;
-  related: { to?: string; label: string }[];
+  related: ToolRelatedLink[];
+  relatedLayout?: ToolRelatedLayout;
 }) {
   const settlementSummary = config.civ === 'Mapuche' ? mapucheSettlementFooterSummary() : null;
   return (
-    <ToolFooter related={{ links: related }}>
+    <ToolFooter related={{ label: '相关工具', links: related, layout: relatedLayout }}>
       <details className="production-methodology ds-disclosure">
         <summary>
           <span>计算口径与未计入项</span>

@@ -23,10 +23,10 @@ export interface DashboardViewDef extends DashboardViewMeta {
 const nw = (text: string) => createElement('span', { className: 'num nw' }, text);
 const scope = (...parts: readonly ReactNode[]) => createElement(Fragment, null, ...parts);
 const combatRelatedLinks: readonly ToolRelatedLink[] = Object.freeze([
-  { to: '/duel', label: '继续验证：单位 PK（1v1 / 群战 / 等资源）' },
+  { to: '/duel', label: '继续验证：单位 PK（1v1 / 群战 / 等资源）', suffix: '（默认条件）', spanFull: true },
   { to: '/bonuses', label: '文明加成总表' },
-  { to: '/civs', label: '56 国文明百科' },
-  { to: '/formations', label: '阵容推荐（需另选文明）' },
+  { to: '/civs', label: '56 国文明百科', content: scope(nw('56 国'), '文明百科') },
+  { to: '/formations', label: '阵容推荐', suffix: '（需另选文明）', spanFull: true },
 ]);
 
 export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([

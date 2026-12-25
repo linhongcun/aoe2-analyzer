@@ -21,10 +21,9 @@ import { fmtStat, SIM_ROWS } from '../../../shared/utils/simFormat';
 import '../../../shared/ui/sim/sim-form.css';
 import { SimResearchBlock } from './SimCostAtoms';
 import { SimKpiHero } from './SimLiveCard';
-import { SimMethodologyCard, SimRelatedToolsCard, SimSelectedReceiptCard } from './SimResultExtras';
+import { SimMethodologyCard, SimSelectedReceiptCard } from './SimResultExtras';
 import type { SimStepDiffView } from './simWorkbenchDiff';
 import type { SimSelectedReceiptRow } from './simWorkbenchTechView';
-import type { SimDuelExport } from './simWorkbenchUrlAudit';
 
 export interface SimResultColumnProps {
   state: SimReadyState;
@@ -41,7 +40,6 @@ export interface SimResultColumnProps {
   civNotes: readonly string[];
   teamBonuses: readonly SimTeamBonusItem[];
   stepDiff: SimStepDiffView | null;
-  duelExport: SimDuelExport;
   highlightTargetId: string | null;
   resultHeadingRef: RefObject<HTMLHeadingElement>;
   onJumpTarget: (targetId: string) => void;
@@ -96,7 +94,6 @@ export function SimResultColumn({
   civNotes,
   teamBonuses,
   stepDiff,
-  duelExport,
   highlightTargetId,
   resultHeadingRef,
   onJumpTarget,
@@ -389,7 +386,6 @@ export function SimResultColumn({
       </section>
 
       <SimMethodologyCard />
-      <SimRelatedToolsCard civ={state.civ} civZh={civZh} duelExport={duelExport} />
     </section>
   );
 }
