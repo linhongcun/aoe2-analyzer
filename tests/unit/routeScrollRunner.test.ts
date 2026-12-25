@@ -249,6 +249,36 @@ describe('routeScrollRunner 与入口轻量检测', () => {
     observerRef.cb?.();
     vi.advanceTimersByTime(16);
     expect(staleRecorded).toBe(0);
+
+    // 早期取消程序滚动后，只要仍属当前条目且尚无记录，正文就绪仍触发一次只读采样且零 scrollTo
+    currentMain = loadingMain;
+    let cancelledEarly = false;
+    let earlyCancelSampled = 0;
+    const earlyRecords: Array<{ entryId: string; scrollY: number }> = [];
+    recordLandedOrDefer({
+      getMain: () => currentMain,
+      isValid: () => !cancelledEarly || true,
+      recordOnceIfMissing: () => {
+        if (!earlyRecords.some((r) => r.entryId === 'e-castle')) {
+          earlyRecords.push({ entryId: 'e-castle', scrollY: win.scrollY });
+          earlyCancelSampled += 1;
+        }
+      },
+      registerCleanup: (fn) => {
+        registeredCleanup = fn;
+      },
+      clearCleanup: () => {
+        registeredCleanup = null;
+      },
+    });
+    cancelledEarly = true;
+    win.scrollY = 0;
+    currentMain = readyMain;
+    observerRef.cb?.();
+    vi.advanceTimersByTime(16);
+    expect(earlyCancelSampled).toBe(1);
+    expect(earlyRecords).toEqual([{ entryId: 'e-castle', scrollY: 0 }]);
+    expect(scrollTo).not.toHaveBeenCalled();
     if (origObserver) vi.stubGlobal('MutationObserver', origObserver);
   });
 });

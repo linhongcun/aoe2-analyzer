@@ -123,6 +123,29 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
     cleanupShellSession(session);
   }, []);
 
+  const sampleLanded = useCallback(
+    (seq: number) => {
+      const active = activeCaptureRef.current;
+      recordLandedOrDefer({
+        getMain: () => mainElRef.current,
+        isValid: () =>
+          currentFrameRef.current?.seq === seq &&
+          !currentFrameRef.current.isRedirect &&
+          Boolean(active.entryId && active.pageKey) &&
+          !claimedOwnerBySeqRef.current.has(seq) &&
+          readWindowHashRoute() === active.fullUrl,
+        recordOnceIfMissing: () => {
+          if (!store.getRecords().some((rec) => rec.entryId === active.entryId && rec.pageKey === active.pageKey)) {
+            store.record(active.entryId, active.pageKey, window.scrollY, true);
+          }
+        },
+        registerCleanup: (cleanup) => { deferredLandedRef.current = { seq, cleanup }; },
+        clearCleanup: () => clearDeferredLanded(seq),
+      });
+    },
+    [clearDeferredLanded, store],
+  );
+
   const isTransitionCancelled = useCallback((seq?: number): boolean => {
     const targetSeq = seq ?? currentFrameRef.current?.seq;
     return targetSeq !== undefined && cancelledSeqsRef.current.includes(targetSeq);
@@ -134,22 +157,27 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
       cancelledSeqsRef.current.push(seq);
       if (cancelledSeqsRef.current.length > MAX_CANCELLED_SEQS) cancelledSeqsRef.current.shift();
       disarmCancelWatch(seq);
-      clearDeferredLanded(seq);
       if (activeShellSessionRef.current?.seq === seq) abortShellSession();
       clearOwnerGraceTimer();
-      if (currentFrameRef.current?.seq === seq) activeCaptureRef.current.capturing = true;
+      if (currentFrameRef.current?.seq === seq) {
+        activeCaptureRef.current.capturing = true;
+        // 仅解耦 reset-top 的只读首次落点采样：程序滚动已终止，但占位期早取消仍须在正文就绪后补记一次实际落点
+        if (currentFrameRef.current.decision.kind === 'reset-top') {
+          if (deferredLandedRef.current?.seq !== seq) sampleLanded(seq);
+        } else {
+          clearDeferredLanded(seq);
+        }
+      } else {
+        clearDeferredLanded(seq);
+      }
       const listeners = cancelListenersRef.current.get(seq);
       if (!listeners) return;
       cancelListenersRef.current.delete(seq);
       for (const listener of [...listeners]) {
-        try {
-          listener();
-        } catch {
-          // 隔离单订阅者异常，保证其余订阅者全部收到取消通知
-        }
+        try { listener(); } catch { /* 隔离单订阅者异常 */ }
       }
     },
-    [abortShellSession, clearDeferredLanded, clearOwnerGraceTimer, disarmCancelWatch],
+    [abortShellSession, clearDeferredLanded, clearOwnerGraceTimer, disarmCancelWatch, sampleLanded],
   );
 
   const armTransitionCancelWatch = useCallback(
@@ -201,33 +229,13 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
       onCompleted: (recordLanded = false) => {
         completedSeqRef.current.add(seq);
         disarmCancelWatch(seq);
-        if (!recordLanded) return;
-        const active = activeCaptureRef.current;
-        recordLandedOrDefer({
-          getMain: () => mainElRef.current,
-          isValid: () =>
-            currentFrameRef.current?.seq === seq &&
-            !currentFrameRef.current.isRedirect &&
-            Boolean(active.entryId && active.pageKey) &&
-            !isTransitionCancelled(seq) &&
-            !claimedOwnerBySeqRef.current.has(seq) &&
-            readWindowHashRoute() === active.fullUrl,
-          recordOnceIfMissing: () => {
-            if (!store.getRecords().some((rec) => rec.entryId === active.entryId && rec.pageKey === active.pageKey)) {
-              store.record(active.entryId, active.pageKey, window.scrollY, true);
-            }
-          },
-          registerCleanup: (cleanup) => {
-            deferredLandedRef.current = { seq, cleanup };
-          },
-          clearCleanup: () => clearDeferredLanded(seq),
-        });
+        if (recordLanded) sampleLanded(seq);
       },
       onUnlockCapture: () => {
         activeCaptureRef.current.capturing = true;
       },
     }),
-    [clearDeferredLanded, disarmCancelWatch, isTransitionCancelled, store],
+    [disarmCancelWatch, isTransitionCancelled, sampleLanded],
   );
 
   const runResetTopSession = useCallback(
@@ -451,7 +459,7 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
     ) {
       armTransitionCancelWatch(frame.seq);
     }
-  }, [abortShellSession, activeFrame, armTransitionCancelWatch, clearOwnerGraceTimer, disarmCancelWatch, locationSignature, store]);
+  }, [abortShellSession, activeFrame, armTransitionCancelWatch, clearDeferredLanded, clearOwnerGraceTimer, disarmCancelWatch, locationSignature, store]);
 
   useEffect(() => {
     const frame = activeFrame;
@@ -551,14 +559,10 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
       clearOwnerGraceTimer();
       disarmCancelWatch();
       if (prevRestoration) {
-        try {
-          window.history.scrollRestoration = prevRestoration;
-        } catch {
-          // 忽略恢复异常
-        }
+        try { window.history.scrollRestoration = prevRestoration; } catch { /* 忽略恢复异常 */ }
       }
     };
-  }, [abortShellSession, clearOwnerGraceTimer, disarmCancelWatch, store]);
+  }, [abortShellSession, clearDeferredLanded, clearOwnerGraceTimer, disarmCancelWatch, store]);
 
   const contextValue = useMemo<RouteScrollContextValue>(
     () => ({
@@ -567,25 +571,11 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
       navigationIntent: activeFrame.intent,
       isTrueHistoryPop: activeFrame.isTrueHistoryPop,
       suppressAnchorOnHistoryPop: activeFrame.suppressAnchorOnHistoryPop,
-      isTransitionCancelled,
-      subscribeTransitionCancel,
-      reserveOwner,
-      claimOwner,
-      releaseReservation,
-      completeOwnerScroll,
+      isTransitionCancelled, subscribeTransitionCancel, reserveOwner, claimOwner, releaseReservation, completeOwnerScroll,
     }),
     [
-      activeFrame.entryId,
-      activeFrame.intent,
-      activeFrame.isTrueHistoryPop,
-      activeFrame.seq,
-      activeFrame.suppressAnchorOnHistoryPop,
-      claimOwner,
-      completeOwnerScroll,
-      isTransitionCancelled,
-      releaseReservation,
-      reserveOwner,
-      subscribeTransitionCancel,
+      activeFrame.entryId, activeFrame.intent, activeFrame.isTrueHistoryPop, activeFrame.seq, activeFrame.suppressAnchorOnHistoryPop,
+      claimOwner, completeOwnerScroll, isTransitionCancelled, releaseReservation, reserveOwner, subscribeTransitionCancel,
     ],
   );
 
