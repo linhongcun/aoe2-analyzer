@@ -56,15 +56,14 @@ main .map-guide.is-list .cat-banner--clean .crumbs-row > a.fbbtn[href]:hover::be
 /* 覆盖分段、精选开关与人数筛选 */
 .map-filter-row-secondary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
 .map-coverage-layout { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.map-coverage-seg { display: flex; flex: 1 1 100%; align-items: stretch; gap: var(--space-1); height: 44px; min-width: 0; padding: var(--space-1); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-control); }
+.map-coverage-seg { display: flex; flex: 1 1 100%; align-items: stretch; gap: var(--space-1); min-height: 44px; min-width: 0; padding: var(--space-1); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); }
 .map-coverage-card {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
-  min-width: 0; min-height: 36px; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-pill);
+  min-width: 0; min-height: 44px; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-pill);
   background: transparent; color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer;
 }
 .map-coverage-seg .map-coverage-card { flex: 1 1 auto; }
-.map-coverage-seg .map-coverage-card::after { content: ''; position: absolute; inset: -5px -4px; border-radius: var(--radius-pill); }
-.map-coverage-card:hover { background: var(--color-surface); color: var(--color-text); }
+.map-coverage-card:hover { background: var(--color-surface-2); color: var(--color-text); }
 .map-coverage-card.is-active, .map-coverage-card.is-active:hover { border-color: var(--color-selected); background: var(--color-selected); color: var(--color-on-selected); font-weight: 700; }
 .map-coverage-count { font-size: var(--fs-sm); font-weight: 800; line-height: 1; }
 .map-featured-toggle { flex: 1 1 100%; justify-content: flex-start; min-height: 44px; padding: 0 var(--space-3); border-color: var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }

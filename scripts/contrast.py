@@ -193,6 +193,7 @@ def checks_for_theme(scope: dict[str, str]) -> list[tuple[str, str, tuple[int, i
     add(rows, scope, 'on-bad', ['bad'], TEXT, '错误反白')
     add(rows, scope, 'on-warn', ['warn'], TEXT, '提醒反白')
     add(rows, scope, 'on-selected', ['selected'], TEXT, '中性选中反白')
+    add(rows, scope, 'selected', ['bg', 'surface'], UI, '选中胶囊填充')
     add(rows, scope, 'on-route-current', ['route-current'], TEXT, '当前路线反白')
     add(rows, scope, 'accent', ['surface-2'], UI, '评分条/时间轴图形')
     add(rows, scope, 'muted', ['surface'], UI, '问号图标描边')
@@ -267,8 +268,8 @@ def checks_for_theme(scope: dict[str, str]) -> list[tuple[str, str, tuple[int, i
     add(rows, scope, 'bento-gold-text', ['bento-gold', 'bento-gold-hover'], TEXT, 'Bento 暖金卡主标题')
     add(rows, scope, 'bento-gold-sub', ['bento-gold', 'bento-gold-hover'], TEXT, 'Bento 暖金卡说明')
 
-    if len(rows) != 151:
-        raise AssertionError(f'contrast matrix drifted: expected 151 checks per theme, got {len(rows)}')
+    if len(rows) != 153:
+        raise AssertionError(f'contrast matrix drifted: expected 153 checks per theme, got {len(rows)}')
     return rows
 
 
@@ -278,6 +279,8 @@ def run(tokens_path: Path, out=sys.stdout) -> int:
     total = 0
     for name, scope in themes.items():
         rows = checks_for_theme(scope)
+        if name == 'dark':
+            add(rows, scope, 'text-2', ['selected'], UI, '深色次级卡选中实边对填充')
         total += len(rows)
         for fg, bg, fc, bc, need, note in rows:
             ratio = contrast_rgb(fc, bc)

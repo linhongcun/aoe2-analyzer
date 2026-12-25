@@ -210,5 +210,11 @@
   #buildings .b-chips .b-chip { min-width: 44px; padding: 0 2px; font-size: 12px; }
   #buildings .b-filters-primary .cat-filter-toggle { flex: 0 0 auto; padding: 0 8px; font-size: 12px; }
   #buildings :is(.b-age-filter, .b-produces-filter, .b-dlc) { flex-direction: column; align-items: stretch; }
+  #buildings .b-secondary[data-open='true'] { display: flex; flex-direction: column; gap: var(--space-2); }
   #buildings #bdlc { width: 100%; }
+}
+@media (max-width: 480px) {
+  #buildings .b-filters-primary { flex-wrap: wrap; gap: var(--space-2); }
+  #buildings .b-type { flex: 1 1 100%; }
+  #buildings .b-filters-primary .cat-filter-toggle { flex: 1 1 100%; width: 100%; justify-content: center; }
 }
