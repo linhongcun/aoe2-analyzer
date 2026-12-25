@@ -13,6 +13,7 @@ import {
 } from './kitePolicy';
 import { computeRangedBuildingDetour } from './rangedBuildingDetour';
 import type { SpatialGrid } from './spatialGrid';
+import { unitSpecialConfig, type Sim2dSpecialLookup } from './specialMechs/unitSpecial';
 import {
   combatEdgeDistance,
   compareMirrorTie,
@@ -23,7 +24,7 @@ import {
   selectMeleeTarget,
   selectRangedTarget,
 } from './targeting';
-import { SIM2D_PHYSICS, SIM2D_UNIT_STATE, type Sim2dRowSpecialConfig, type Sim2dRuntimeUnit, type Sim2dSide } from './types';
+import { SIM2D_PHYSICS, SIM2D_UNIT_STATE, type Sim2dRuntimeUnit, type Sim2dSide } from './types';
 
 export { combatEdgeDistance, compareMirrorTie, edgeDistance, isAboveMinRange };
 
@@ -99,10 +100,7 @@ export interface Phase1Context {
   hasMeleeB: boolean;
   maxCombatR: number;
   chokeHalfWidth?: number;
-  rowSpecials?: {
-    readonly a: readonly (Sim2dRowSpecialConfig | undefined)[];
-    readonly b: readonly (Sim2dRowSpecialConfig | undefined)[];
-  };
+  specialLookup?: Sim2dSpecialLookup;
   time: number;
   dt: number;
   estimateRangedDamage: (u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit) => number;
@@ -175,7 +173,7 @@ export function runPhase1Steering(ctx: Phase1Context): void {
       if (wt && wt.alive) {
         let reachOk: boolean;
         if (u.windupIsRangedCharge) {
-          const rcCfg = (u.side === 'a' ? ctx.rowSpecials?.a : ctx.rowSpecials?.b)?.[u.rowIndex]?.rangedCharge;
+          const rcCfg = ctx.specialLookup ? unitSpecialConfig(ctx.specialLookup, u)?.rangedCharge : undefined;
           reachOk = Boolean(rcCfg && u.special.rangedCharge >= 1 - 1e-6 && isMeleeOpenerWindowOk(u, wt, rcCfg, SIM2D_PHYSICS.WINDUP_LENIENCY));
         } else {
           const wd = u.fighter.ranged ? edgeDistance(u, wt) : combatEdgeDistance(u, wt);
@@ -216,7 +214,7 @@ export function runPhase1Steering(ctx: Phase1Context): void {
     }
 
     if (!u.fighter.ranged) {
-      const rcCfg = (u.side === 'a' ? ctx.rowSpecials?.a : ctx.rowSpecials?.b)?.[u.rowIndex]?.rangedCharge;
+      const rcCfg = ctx.specialLookup ? unitSpecialConfig(ctx.specialLookup, u)?.rangedCharge : undefined;
       if (isMeleeOpenerReady(u, rcCfg)) {
         const openerTarget = findMeleeOpenerTarget(u, u.side === 'a' ? aliveB : aliveA, rcCfg!);
         if (openerTarget) {

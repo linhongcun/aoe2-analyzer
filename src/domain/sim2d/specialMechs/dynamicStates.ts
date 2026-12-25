@@ -6,25 +6,24 @@ import {
   type Sim2dHook,
   type Sim2dHookContext,
   type Sim2dInput,
-  type Sim2dRowSpecialConfig,
   type Sim2dRuntimeUnit,
   type Sim2dSide,
   type Sim2dSpecialTelemetry,
 } from '../types';
+import { createSpecialLookup, unitSpecialConfig, type Sim2dSpecialLookup } from './unitSpecial';
 
 const EPS = 1e-6;
 
-function rowSpecial(input: Sim2dInput, u: Sim2dRuntimeUnit): Sim2dRowSpecialConfig | undefined {
-  const rows = u.side === 'a' ? input.a : input.b;
-  return rows[u.rowIndex]?.special;
-}
-
-export function createDamagedBonusHook(input: Sim2dInput, telemetry: Sim2dSpecialTelemetry): Sim2dHook {
+export function createDamagedBonusHook(
+  input: Sim2dInput,
+  telemetry: Sim2dSpecialTelemetry,
+  lookup: Sim2dSpecialLookup = createSpecialLookup(input),
+): Sim2dHook {
   return {
     id: 'damaged-bonus',
     onPreAttack(_ctx, attacker, target) {
-      if (attacker.isDynamicSpawn || attacker.fighter.ranged) return;
-      const cfg = rowSpecial(input, attacker)?.damagedBonus;
+      if (attacker.fighter.ranged) return;
+      const cfg = unitSpecialConfig(lookup, attacker)?.damagedBonus;
       if (!cfg) return;
       const missingRatio =
         cfg.mode === 'target-missing'
@@ -34,7 +33,7 @@ export function createDamagedBonusHook(input: Sim2dInput, telemetry: Sim2dSpecia
       if (!(bonus > 0)) return;
 
       const sideTel = telemetry[attacker.side];
-      const rowTel = sideTel.rows[attacker.rowIndex];
+      const rowTel = attacker.rowIndex >= 0 ? sideTel.rows[attacker.rowIndex] : undefined;
       if (cfg.mode === 'target-missing') {
         if (bonus > sideTel.damagedBonusMaxAtk) sideTel.damagedBonusMaxAtk = bonus;
         if (rowTel && bonus > rowTel.damagedBonusMaxAtk) rowTel.damagedBonusMaxAtk = bonus;
@@ -45,9 +44,9 @@ export function createDamagedBonusHook(input: Sim2dInput, telemetry: Sim2dSpecia
       return { meleeAttackBonus: bonus, hamaskBonusAtk: bonus };
     },
     onHit(_ctx, attacker, target, hit) {
-      if (attacker.isDynamicSpawn || hit.isDot || hit.isReflection || target.side === attacker.side) return;
+      if (hit.isDot || hit.isReflection || target.side === attacker.side) return;
       const sideTel = telemetry[attacker.side];
-      const rowTel = sideTel.rows[attacker.rowIndex];
+      const rowTel = attacker.rowIndex >= 0 ? sideTel.rows[attacker.rowIndex] : undefined;
       if (hit.konaBonusDamage && hit.konaBonusDamage > 0) {
         sideTel.damagedBonusDamage += hit.konaBonusDamage;
         if (rowTel) rowTel.damagedBonusDamage += hit.konaBonusDamage;
@@ -60,16 +59,20 @@ export function createDamagedBonusHook(input: Sim2dInput, telemetry: Sim2dSpecia
   };
 }
 
-export function createLowHpTransformHook(input: Sim2dInput, telemetry: Sim2dSpecialTelemetry): Sim2dHook {
+export function createLowHpTransformHook(
+  input: Sim2dInput,
+  telemetry: Sim2dSpecialTelemetry,
+  lookup: Sim2dSpecialLookup = createSpecialLookup(input),
+): Sim2dHook {
   const transformedIds = new Set<number>();
   const firstTriggered = { a: false, b: false };
 
   const syncUnit = (ctx: Sim2dHookContext, unit: Sim2dRuntimeUnit) => {
-    if (!unit.alive || unit.isDynamicSpawn) return;
-    const cfg = rowSpecial(input, unit)?.lowHpTransform;
+    if (!unit.alive) return;
+    const cfg = unitSpecialConfig(lookup, unit)?.lowHpTransform;
     if (!cfg) return;
     const sideTel = telemetry[unit.side];
-    const rowTel = sideTel.rows[unit.rowIndex];
+    const rowTel = unit.rowIndex >= 0 ? sideTel.rows[unit.rowIndex] : undefined;
 
     if (!unit.special.lowHpTransformed && unit.hp > EPS && unit.hp < cfg.threshold - EPS) {
       unit.special.lowHpTransformed = true;
@@ -144,15 +147,18 @@ interface ActiveHealZone {
   readonly expiresAt: number;
 }
 
-export function createDeathHealHook(input: Sim2dInput, telemetry: Sim2dSpecialTelemetry): Sim2dHook {
+export function createDeathHealHook(
+  input: Sim2dInput,
+  telemetry: Sim2dSpecialTelemetry,
+  lookup: Sim2dSpecialLookup = createSpecialLookup(input),
+): Sim2dHook {
   const zones: ActiveHealZone[] = [];
   const firstTriggered = { a: false, b: false };
 
   return {
     id: 'death-heal',
     onDeath(ctx, victim) {
-      if (victim.isDynamicSpawn) return;
-      const cfg = rowSpecial(input, victim)?.deathHeal;
+      const cfg = unitSpecialConfig(lookup, victim)?.deathHeal;
       if (!cfg) return;
       // 1v1 或最后一名格查阵亡当刻已无其他存活友方格查，既不产有效回血也不误报死事件节点
       const hasOtherAlly = ctx.units.some(
@@ -173,7 +179,7 @@ export function createDeathHealHook(input: Sim2dInput, telemetry: Sim2dSpecialTe
         expiresAt: Number((ctx.time + ctx.dt + cfg.duration).toFixed(6)),
       });
       const sideTel = telemetry[victim.side];
-      const rowTel = sideTel.rows[victim.rowIndex];
+      const rowTel = victim.rowIndex >= 0 ? sideTel.rows[victim.rowIndex] : undefined;
       sideTel.deathHealZones += 1;
       if (rowTel) rowTel.deathHealZones += 1;
 
@@ -227,7 +233,7 @@ export function createDeathHealHook(input: Sim2dInput, telemetry: Sim2dSpecialTe
         if (actual > 0) {
           u.hp += actual;
           telemetry[u.side].deathHealHealed += actual;
-          const zRow = telemetry[matched.side].rows[matched.rowIndex];
+          const zRow = matched.rowIndex >= 0 ? telemetry[matched.side].rows[matched.rowIndex] : undefined;
           if (zRow) zRow.deathHealHealed += actual;
           ctx.notifyUnitHealed?.(u);
         }

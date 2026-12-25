@@ -28,7 +28,7 @@ export function effectiveUnitRof(u: Sim2dRuntimeUnit): number {
 }
 
 export function isMeleeOpenerReady(u: Sim2dRuntimeUnit, cfg: Sim2dRowRangedChargeConfig | undefined): boolean {
-  return !u.isDynamicSpawn && !u.fighter.ranged && cfg?.mode === 'melee-opener' && u.special.rangedCharge >= 1 - 1e-6;
+  return !u.fighter.ranged && cfg?.mode === 'melee-opener' && u.special.rangedCharge >= 1 - 1e-6;
 }
 
 export function isMeleeOpenerWindowOk(
@@ -100,7 +100,7 @@ export interface RangedChargeFireHost {
   readonly recordEvent: (ev: { kind: 'first_ranged_charge'; t: number; side: Sim2dSide; rowIndex: number; uid: number; x: number; y: number }) => void;
   readonly requestForceCapture: () => void;
   readonly onRangedRelease: (side: Sim2dSide, u: Sim2dRuntimeUnit) => void;
-  readonly incShotsFired: (side: Sim2dSide, rowIndex: number) => void;
+  readonly incShotsFired: (attackerId: number, side: Sim2dSide, rowIndex: number) => void;
   readonly specialTelemetry?: Sim2dSpecialTelemetry;
   readonly firstRangedCharge: { a: boolean; b: boolean };
   readonly recordStochasticRoll?: () => void;
@@ -153,7 +153,6 @@ function spawnChargeProj(
     startBackOffset: number;
     rangedChargeRole?: 'primary' | 'secondary' | 'opener';
     attackOverride?: Readonly<Record<string, number>>;
-    inheritsAttackerMelee?: boolean;
     ignoreOrganicArmor?: boolean;
     passThroughRatioOverride?: number;
     appliesSlowOnHit?: { readonly speedMult: number; readonly duration: number };
@@ -162,7 +161,7 @@ function spawnChargeProj(
     damageMultiplier?: number;
   },
 ): void {
-  host.incShotsFired(u.side, u.rowIndex);
+  host.incShotsFired(u.id, u.side, u.rowIndex);
   const [s0, roll] = nextRand(u.rngState);
   u.rngState = s0;
   if (opts.acc < 1 - EPS) host.recordStochasticRoll?.();
@@ -230,7 +229,6 @@ function spawnChargeProj(
     ...(opts.ignoreOrganicArmor ? { ignoreOrganicArmor: true } : {}),
     ...(opts.appliesSlowOnHit ? { appliesSlowOnHit: opts.appliesSlowOnHit } : {}),
     ...(opts.rangedChargeRole ? { rangedChargeRole: opts.rangedChargeRole } : {}),
-    ...(opts.inheritsAttackerMelee ? { inheritsAttackerMelee: true } : {}),
     ...(opts.passThroughRatioOverride !== undefined ? { passThroughRatioOverride: opts.passThroughRatioOverride } : {}),
     x: sx,
     y: sy,
@@ -268,7 +266,6 @@ export function releaseMeleeOpenerChargeShot(
       startBackOffset: k * 0.14,
       rangedChargeRole: 'opener',
       ...(cfg.attacks ? { attackOverride: cfg.attacks } : {}),
-      ...(cfg.inheritsUnitAttack ? { inheritsAttackerMelee: true } : {}),
       ...(cfg.ignoreOrganicArmor ? { ignoreOrganicArmor: true } : {}),
     });
   }
@@ -281,7 +278,7 @@ export function tryReleaseRangedBurstShot(
   cfg: Sim2dRowRangedChargeConfig | undefined,
   patch: Sim2dPreAttackPatch | undefined,
 ): boolean {
-  if (!cfg || cfg.mode !== 'ranged-burst' || u.isDynamicSpawn) return false;
+  if (!cfg || cfg.mode !== 'ranged-burst') return false;
   if (cfg.maxCharge > 0 && u.special.rangedCharge < 1 - 1e-6) return false;
   if (!matchesRangedChargeTarget(target, cfg.targetMask)) return false;
 

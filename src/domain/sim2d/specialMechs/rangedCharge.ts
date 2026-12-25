@@ -1,22 +1,21 @@
 /**
  * issue 2046：陆战充能远程爆发钩子（回充生命周期、爆发伤害遥测与掷石绳充能减速施加/过期）。
  */
-import type { Sim2dHook, Sim2dInput, Sim2dRowSpecialConfig, Sim2dRuntimeUnit, Sim2dSpecialTelemetry } from '../types';
+import type { Sim2dHook, Sim2dInput, Sim2dSpecialTelemetry } from '../types';
 import { isOrganicLandTarget } from './targetClassifier';
+import { createSpecialLookup, unitSpecialConfig, type Sim2dSpecialLookup } from './unitSpecial';
 
 const EPS = 1e-6;
 
-function rowSpecial(input: Sim2dInput, u: Sim2dRuntimeUnit): Sim2dRowSpecialConfig | undefined {
-  const rows = u.side === 'a' ? input.a : input.b;
-  return rows[u.rowIndex]?.special;
-}
-
-export function createRangedChargeHook(input: Sim2dInput, telemetry: Sim2dSpecialTelemetry): Sim2dHook {
+export function createRangedChargeHook(
+  input: Sim2dInput,
+  telemetry: Sim2dSpecialTelemetry,
+  lookup: Sim2dSpecialLookup = createSpecialLookup(input),
+): Sim2dHook {
   return {
     id: 'ranged-charge',
     onSpawn(_ctx, unit) {
-      if (unit.isDynamicSpawn) return;
-      const cfg = rowSpecial(input, unit)?.rangedCharge;
+      const cfg = unitSpecialConfig(lookup, unit)?.rangedCharge;
       if (!cfg) return;
       unit.special.rangedChargeMax = cfg.maxCharge;
       unit.special.rangedCharge = cfg.maxCharge;
@@ -32,20 +31,20 @@ export function createRangedChargeHook(input: Sim2dInput, telemetry: Sim2dSpecia
       }
     },
     onTick(_ctx, unit, dt) {
-      if (!unit.alive || unit.isDynamicSpawn || dt <= 0) return;
-      const cfg = rowSpecial(input, unit)?.rangedCharge;
+      if (!unit.alive || dt <= 0) return;
+      const cfg = unitSpecialConfig(lookup, unit)?.rangedCharge;
       if (!cfg || cfg.maxCharge <= 0 || cfg.rechargeRate <= 0) return;
       if (unit.special.rangedCharge < cfg.maxCharge) {
         unit.special.rangedCharge = Math.min(cfg.maxCharge, unit.special.rangedCharge + cfg.rechargeRate * dt);
       }
     },
     onHit(ctx, attacker, target, hit) {
-      if (attacker.isDynamicSpawn || hit.isDot || hit.isReflection || target.side === attacker.side) return;
-      const cfg = rowSpecial(input, attacker)?.rangedCharge;
+      if (hit.isDot || hit.isReflection || target.side === attacker.side) return;
+      const cfg = unitSpecialConfig(lookup, attacker)?.rangedCharge;
       if (!cfg) return;
 
       const sideTel = telemetry[attacker.side];
-      const rowTel = sideTel.rows[attacker.rowIndex];
+      const rowTel = attacker.rowIndex >= 0 ? sideTel.rows[attacker.rowIndex] : undefined;
 
       if (
         hit.rangedChargeRole === 'opener' ||

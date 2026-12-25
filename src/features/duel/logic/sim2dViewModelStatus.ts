@@ -103,7 +103,7 @@ const AURA_LABELS: Readonly<Record<string, string>> = {
   sunjian: '孙坚移速光环',
 };
 
-export function auraShortLabelOf(rows: readonly Sim2dRowInput[]): string | null {
+export function auraShortLabelOf(rows: readonly Pick<Sim2dRowInput, 'special'>[]): string | null {
   for (const r of rows) {
     const label = r.special?.unitAura?.kind ? AURA_LABELS[r.special.unitAura.kind] : undefined;
     if (label) return label;
@@ -111,10 +111,10 @@ export function auraShortLabelOf(rows: readonly Sim2dRowInput[]): string | null 
   return null;
 }
 
-export const formationKindOf = (rows: readonly Sim2dRowInput[]): 'monaspa' | 'coiled-serpent' | 'shield-wall' | null =>
+export const formationKindOf = (rows: readonly Pick<Sim2dRowInput, 'special'>[]): 'monaspa' | 'coiled-serpent' | 'shield-wall' | null =>
   rows.find((r) => r.special?.formationAura?.kind)?.special?.formationAura?.kind ?? null;
 
-export function collectActiveLegendMechs(allRowsIn: readonly Sim2dRowInput[], spTel: Sim2dSpecialTelemetry | undefined): Sim2dSpecialMechId[] {
+export function collectActiveLegendMechs(allRowsIn: readonly Pick<Sim2dRowInput, 'special'>[], spTel: Sim2dSpecialTelemetry | undefined): Sim2dSpecialMechId[] {
   const mechSet = new Set<Sim2dSpecialMechId>();
   const simpleFlags: readonly [keyof NonNullable<Sim2dRowInput['special']>, Sim2dSpecialMechId][] = [
     ['charge', 'charge-attack'], ['dismount', 'dismount'], ['regen', 'regen'], ['armorStrip', 'armor-strip'],

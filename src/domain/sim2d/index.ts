@@ -120,6 +120,7 @@ export {
   type UnitSpecialState,
 } from './types';
 
+export { CHOKEPOINT_MELEE_PASS_PAD, isChokepointMeleeBlockingBuilding } from './buildingPlacement';
 export { checkSim2dEligibility } from './eligibility';
 export { runSim2d, runSim2dBatch } from './engine';
 export { NON_MILITARY_UIDS, resolveSpecialMechHooks } from './specialMechs';

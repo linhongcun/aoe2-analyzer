@@ -35,6 +35,8 @@ export interface Sim2dSideBuildingFrameDelta {
   lostWeighted: number;
   mountedLostTotal: number;
   mountedLostWeighted: number;
+  dismountedAlive: number;
+  dismountedTotal: number;
   engaged: number;
   moving: number;
   buildingsAlive: number;
@@ -65,10 +67,21 @@ export function buildShelteredMaxHpBySide(summary: Sim2dSummary): Sim2dSheltered
 
 const emptySideDelta = (summary: Sim2dSummary, side: Sim2dSide): Sim2dSideBuildingFrameDelta => ({
   alive: 0, hp: 0, aliveMaxHp: 0, lostTotal: 0, lostWeighted: 0, mountedLostTotal: 0, mountedLostWeighted: 0,
+  dismountedAlive: 0, dismountedTotal: 0,
   engaged: 0, moving: 0, buildingsAlive: 0, buildingsInitial: summary[side].buildings?.length ?? 0,
   garrisonInitial: (summary[side].garrison ?? []).reduce((s, g) => s + g.initial, 0),
   garrisonSheltered: 0, garrisonEjected: 0, garrisonEjectedAlive: 0, buildings: [],
 });
+
+interface GarGroupFrameState {
+  mountedDead: number;
+  dismountedAlive: number;
+  cost: Sim2dReplay['units'][number]['cost'];
+  costTotal: number;
+}
+
+const garrisonGroupKey = (u: Sim2dReplay['units'][number]): string =>
+  `${u.side}:${u.sourceGarrisonGroupIndex ?? `${u.sourceBuildingIndex ?? -1}:${u.uid}`}`;
 
 const addDeadCost = (acc: Sim2dSideBuildingFrameDelta, cost: Sim2dReplay['units'][number]['cost'], costTotal: number) => {
   const w = weightedCost(cost);
@@ -89,6 +102,7 @@ export function extractBuildingFrameDeltas(
   const lastFrame = Math.max(0, replay.frameCount - 1);
   const unitBase = frameIndex * replay.unitCount;
   const ejectedHpBySide = { a: 0, b: 0 };
+  const garGroups: Record<Sim2dSide, Map<string, GarGroupFrameState>> = { a: new Map(), b: new Map() };
 
   for (let i = 0; i < replay.unitCount; i++) {
     const u = replay.units[i]!;
@@ -124,7 +138,27 @@ export function extractBuildingFrameDeltas(
       continue;
     }
 
-    if (state !== SIM2D_UNIT_STATE.Unborn) acc.garrisonEjected += 1;
+    const isDismount = u.spawnKind === 'dismount';
+    const gKey = garrisonGroupKey(u);
+    let gs = garGroups[u.side].get(gKey);
+    if (!gs) {
+      gs = { mountedDead: 0, dismountedAlive: 0, cost: isDismount ? {} : u.cost, costTotal: isDismount ? 0 : u.costTotal };
+      garGroups[u.side].set(gKey, gs);
+    } else if (!isDismount && gs.costTotal === 0 && u.costTotal > 0) {
+      gs.cost = u.cost;
+      gs.costTotal = u.costTotal;
+    }
+
+    if (isDismount) {
+      if (state !== SIM2D_UNIT_STATE.Unborn) acc.dismountedTotal += 1;
+      if (isAlive) {
+        gs.dismountedAlive += 1;
+        acc.dismountedAlive += 1;
+      }
+    } else if (state !== SIM2D_UNIT_STATE.Unborn) {
+      acc.garrisonEjected += 1;
+    }
+
     if (isAlive) {
       acc.alive += 1;
       acc.garrisonEjectedAlive += 1;
@@ -134,8 +168,22 @@ export function extractBuildingFrameDeltas(
       acc.aliveMaxHp += u.maxHp;
       if (state === SIM2D_UNIT_STATE.Windup || state === SIM2D_UNIT_STATE.Attacking) acc.engaged += 1;
       else if (state === SIM2D_UNIT_STATE.Moving || state === SIM2D_UNIT_STATE.Kiting) acc.moving += 1;
-    } else if (state === SIM2D_UNIT_STATE.Dead) {
-      addDeadCost(acc, u.cost, u.costTotal);
+    } else if (!isDismount && state === SIM2D_UNIT_STATE.Dead) {
+      gs.mountedDead += 1;
+    }
+  }
+
+  // issue 2580：驻军下马存活时不提前扣费，仅计入失马参照成本
+  for (const side of ['a', 'b'] as const) {
+    const acc = out[side];
+    for (const gs of garGroups[side].values()) {
+      if (gs.mountedDead <= 0) continue;
+      const trueDead = Math.max(0, gs.mountedDead - gs.dismountedAlive);
+      const w = weightedCost(gs.cost);
+      acc.lostTotal += trueDead * gs.costTotal;
+      acc.lostWeighted += trueDead * w;
+      acc.mountedLostTotal += gs.mountedDead * gs.costTotal;
+      acc.mountedLostWeighted += gs.mountedDead * w;
     }
   }
 
@@ -210,13 +258,35 @@ export function findFirstKillFrame(replay: Sim2dReplay, fieldInitialTotal: numbe
     }
   }
   for (const ev of events) if (ev.kind === 'building_destroyed') consider(advanceToBuildingDeadFrame(replay, ev, alignFrame(times, ev.t)));
-  const garrisonIndices: number[] = [];
-  for (let i = 0; i < unitCount; i++) if (units[i]!.entityKind === 'garrison') garrisonIndices.push(i);
-  if (garrisonIndices.length > 0) {
+  const garrisonGroups = new Map<string, { primary: number[]; dismount: number[] }>();
+  for (let i = 0; i < unitCount; i++) {
+    const u = units[i]!;
+    if (u.entityKind !== 'garrison') continue;
+    const key = garrisonGroupKey(u);
+    let grp = garrisonGroups.get(key);
+    if (!grp) { grp = { primary: [], dismount: [] }; garrisonGroups.set(key, grp); }
+    if (u.spawnKind === 'dismount') grp.dismount.push(i);
+    else grp.primary.push(i);
+  }
+  if (garrisonGroups.size > 0) {
     const searchLimit = best ?? lastFrame;
     for (let f = 1; f < searchLimit; f++) {
       const base = f * unitCount;
-      if (garrisonIndices.some((idx) => unitFrames[(base + idx) * SIM2D_UNIT_FRAME_STRIDE + 4] === SIM2D_UNIT_STATE.Dead)) {
+      let killed = false;
+      for (const grp of garrisonGroups.values()) {
+        let mountedDead = 0;
+        for (const idx of grp.primary) {
+          if (unitFrames[(base + idx) * SIM2D_UNIT_FRAME_STRIDE + 4] === SIM2D_UNIT_STATE.Dead) mountedDead++;
+        }
+        if (mountedDead <= 0) continue;
+        let disAlive = 0;
+        for (const idx of grp.dismount) {
+          const st = unitFrames[(base + idx) * SIM2D_UNIT_FRAME_STRIDE + 4];
+          if (st !== SIM2D_UNIT_STATE.Dead && st !== SIM2D_UNIT_STATE.Unborn) disAlive++;
+        }
+        if (mountedDead > disAlive) { killed = true; break; }
+      }
+      if (killed) {
         consider(f);
         break;
       }

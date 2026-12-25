@@ -30,6 +30,7 @@ import {
 import { commitPendingReflections } from './combatReflections';
 import { nextRand } from './rng';
 import type { SpatialGrid } from './spatialGrid';
+import { unitSpecialConfig, type Sim2dSpecialLookup } from './specialMechs/unitSpecial';
 import { combatEdgeDistance, edgeDistance, isAboveMinRange } from './targeting';
 import type { RowCombatStats } from './summary';
 import {
@@ -43,7 +44,6 @@ import {
   type Sim2dHookContext,
   type Sim2dPreAttackPatch,
   type Sim2dReflectionDamageRequest,
-  type Sim2dRowSpecialConfig,
   type Sim2dRuntimeProjectile,
   type Sim2dRuntimeUnit,
   type Sim2dSide,
@@ -74,6 +74,7 @@ export interface PendingDamage {
   konaBonusDamage?: number;
   hamaskBonusDamage?: number;
   mitigatedDamage?: number;
+  wasMitigated?: boolean;
 }
 
 export interface CombatContext {
@@ -82,10 +83,7 @@ export interface CombatContext {
   pending: PendingDamage[];
   pendingReflections?: Sim2dReflectionDamageRequest[];
   pendingDots?: Sim2dDotDamageRequest[];
-  rowSpecials?: {
-    readonly a: readonly (Sim2dRowSpecialConfig | undefined)[];
-    readonly b: readonly (Sim2dRowSpecialConfig | undefined)[];
-  };
+  specialLookup?: Sim2dSpecialLookup;
   specialTelemetry?: Sim2dSpecialTelemetry;
   firstRangedCharge?: { a: boolean; b: boolean };
   grid: SpatialGrid;
@@ -118,7 +116,10 @@ function buildRangedChargeHost(ctx: CombatContext): RangedChargeFireHost {
     projectiles: ctx.projectiles, time: ctx.time, dt: ctx.dt, nextProjId: ctx.nextProjId,
     emitEffect: ctx.emitEffect, recordEvent: (ev) => ctx.hookCtx.recordEvent?.(ev),
     requestForceCapture: () => ctx.hookCtx.requestForceCapture?.(), onRangedRelease: ctx.onRangedRelease,
-    incShotsFired: (side, rowIndex) => { const rs = side === 'a' ? ctx.statsA[rowIndex] : ctx.statsB[rowIndex]; if (rs) rs.shotsFired++; },
+    incShotsFired: (attackerId, side, rowIndex) => {
+      const rs = entityStatsOf(ctx, attackerId, side, rowIndex);
+      if (rs) rs.shotsFired++;
+    },
     specialTelemetry: ctx.specialTelemetry, firstRangedCharge: ctx.firstRangedCharge ?? { a: false, b: false },
     recordStochasticRoll: ctx.recordStochasticRoll,
   };
@@ -190,38 +191,39 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
         });
       }
     }
-  }
 
-  const trample = activeMeleeTrample(u.fighter);
-  if (trample) {
-    ctx.grid.queryRadius(target.x, target.y, trample.radius + ctx.maxCombatR + 0.1, ctx.neighbors);
-    for (let i = 0; i < ctx.neighbors.length; i++) {
-      const k = ctx.units[ctx.neighbors[i]!]!;
-      if (!k.alive || k.side === u.side || k.id === target.id) continue;
-      if (Math.hypot(k.x - target.x, k.y - target.y) - k.combatRadius > trample.radius + 1e-6) continue;
-      const secEle = ctx.elevation ? ctx.elevation.mult(u.side, k.side) : 1;
-      const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : computeCachedHitDamage(u.fighter, k, u, undefined, secEle, ctx.baseDamageCache) * trample.damage;
-      if (secDmg > 0 && !runMeleeInterceptHooks(ctx.hooks, ctx.hookCtx, u, k, { isSplash: true, estimatedDamage: secDmg })) {
-        ctx.pending.push({
-          attackerId: u.id,
-          attackerSide: u.side,
-          attackerRowIndex: u.rowIndex,
-          victimId: k.id,
-          damage: secDmg,
-          isStray: false,
-          isSplash: true,
-          isPassThrough: false,
-          isMelee: true,
-        });
+    // issue 2580：近战盾格挡主击时阻断本次挥击伴生践踏及特效
+    const trample = activeMeleeTrample(u.fighter);
+    if (trample) {
+      ctx.grid.queryRadius(target.x, target.y, trample.radius + ctx.maxCombatR + 0.1, ctx.neighbors);
+      for (let i = 0; i < ctx.neighbors.length; i++) {
+        const k = ctx.units[ctx.neighbors[i]!]!;
+        if (!k.alive || k.side === u.side || k.id === target.id) continue;
+        if (Math.hypot(k.x - target.x, k.y - target.y) - k.combatRadius > trample.radius + 1e-6) continue;
+        const secEle = ctx.elevation ? ctx.elevation.mult(u.side, k.side) : 1;
+        const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : computeCachedHitDamage(u.fighter, k, u, undefined, secEle, ctx.baseDamageCache) * trample.damage;
+        if (secDmg > 0 && !runMeleeInterceptHooks(ctx.hooks, ctx.hookCtx, u, k, { isSplash: true, estimatedDamage: secDmg })) {
+          ctx.pending.push({
+            attackerId: u.id,
+            attackerSide: u.side,
+            attackerRowIndex: u.rowIndex,
+            victimId: k.id,
+            damage: secDmg,
+            isStray: false,
+            isSplash: true,
+            isPassThrough: false,
+            isMelee: true,
+          });
+        }
       }
+      ctx.emitEffect({ kind: SIM2D_EFFECT_KIND.Trample, x: target.x, y: target.y, radius: trample.radius, duration: 0.25 });
     }
-    ctx.emitEffect({ kind: SIM2D_EFFECT_KIND.Trample, x: target.x, y: target.y, radius: trample.radius, duration: 0.25 });
   }
 }
 
 function releaseRangedAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim2dRuntimeUnit): void {
   const patch = runPreAttackHooks(ctx.hooks, ctx.hookCtx, u, target);
-  const rcCfg = u.rowIndex >= 0 ? (u.side === 'a' ? ctx.rowSpecials?.a : ctx.rowSpecials?.b)?.[u.rowIndex]?.rangedCharge : undefined;
+  const rcCfg = ctx.specialLookup ? unitSpecialConfig(ctx.specialLookup, u)?.rangedCharge : undefined;
   if (tryReleaseRangedBurstShot(buildRangedChargeHost(ctx), u, target, rcCfg, patch)) return;
   const tier: Sim2dRuntimeProjectile['tier'] = activeRangedSplash(u.fighter) ? 'ranged-splash' : activePassThrough(u.fighter) ? 'pass-through' : 'single';
   const [aimX, aimY] = solveInterceptForSpeed(u, target, u.projectileSpeed, u.hasGuidance);
@@ -314,7 +316,7 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
     if (allowNewStarts && u.windupEndAt === null && time >= u.nextAttackStartAt - EPS && u.targetId >= 0 && u.targetId < units.length) {
       const target = units[u.targetId]!;
       if (target.alive && u.state !== SIM2D_UNIT_STATE.Kiting && u.state !== SIM2D_UNIT_STATE.Moving) {
-        const rcCfg = u.rowIndex >= 0 ? (u.side === 'a' ? ctx.rowSpecials?.a : ctx.rowSpecials?.b)?.[u.rowIndex]?.rangedCharge : undefined;
+        const rcCfg = ctx.specialLookup ? unitSpecialConfig(ctx.specialLookup, u)?.rangedCharge : undefined;
         const canOpener = isMeleeOpenerReady(u, rcCfg) && isMeleeOpenerWindowOk(u, target, rcCfg!, 1e-6);
         const isRangedOrBld = u.entityKind === 'building' || u.fighter.ranged;
         const d = isRangedOrBld ? edgeDistance(u, target) : combatEdgeDistance(u, target);
@@ -346,7 +348,7 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
         continue;
       }
       if (wasRangedCharge) {
-        const rcCfg = (u.side === 'a' ? ctx.rowSpecials?.a : ctx.rowSpecials?.b)?.[u.rowIndex]?.rangedCharge;
+        const rcCfg = ctx.specialLookup ? unitSpecialConfig(ctx.specialLookup, u)?.rangedCharge : undefined;
         if (rcCfg && u.special.rangedCharge >= 1 - 1e-6 && isMeleeOpenerWindowOk(u, target, rcCfg, SIM2D_PHYSICS.WINDUP_LENIENCY)) {
           u.lastWindupStartAt = windupStart;
           u.nextAttackStartAt = windupStart + effectiveUnitRof(u);
@@ -421,6 +423,7 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
         ...(clampedKona > 0 ? { konaBonusDamage: clampedKona } : {}),
         ...(clampedHamask > 0 ? { hamaskBonusDamage: clampedHamask } : {}),
         ...(d.mitigatedDamage && d.mitigatedDamage > 0 ? { mitigatedDamage: d.mitigatedDamage } : {}),
+        ...(d.wasMitigated ? { wasMitigated: true } : {}),
       };
       for (let h = 0; h < hooks.length; h++) {
         if (attacker) hooks[h]!.onHit?.(hookCtx, attacker, victim, info);
@@ -473,10 +476,15 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     const unitsBefore = units.length;
     for (let h = 0; h < hooks.length; h++) hooks[h]!.onDeath?.(hookCtx, victim, killer);
     let dismountedThisDeath = false;
-    if (!victim.isDynamicSpawn && units.length > unitsBefore) {
+    if (victim.spawnKind !== 'dismount' && units.length > unitsBefore) {
       for (let uIdx = unitsBefore; uIdx < units.length; uIdx++) {
         const spawned = units[uIdx]!;
-        if (spawned.spawnKind === 'dismount' && spawned.side === victim.side && spawned.rowIndex === victim.rowIndex) {
+        if (
+          spawned.spawnKind === 'dismount' &&
+          spawned.side === victim.side &&
+          spawned.rowIndex === victim.rowIndex &&
+          spawned.garrisonGroupIndex === victim.garrisonGroupIndex
+        ) {
           dismountedThisDeath = true;
           break;
         }

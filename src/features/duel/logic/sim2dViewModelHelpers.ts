@@ -288,7 +288,25 @@ export function buildSideSpecialPills(vm: Sim2dReplayViewModel, frameIndex: numb
     const val = r(idx);
     if (val >= 1) pills.push({ key, label: fmt(val), tone });
     if (idx === 2 && hasHussite) {
-      pills.push(r(3) > 0 ? { key: 'hussite-cover', label: '后排减伤 50% · 生效中', tone: 'link' } : { key: 'hussite-cover', label: '战车阵亡 · 掩护失效', tone: 'neutral' });
+      if (r(3) > 0) {
+        pills.push({ key: 'hussite-cover', label: '后排减伤 50% · 生效中', tone: 'link' });
+      } else {
+        // issue 2580：区分战车真实阵亡与待命态（未弹出或友军全在庇护内），待命态隐藏失效胶囊
+        const { units, unitCount, unitFrames } = vm.replay;
+        const base = frameIndex * unitCount;
+        let wagonsAlive = 0;
+        let wagonsDead = 0;
+        for (let i = 0; i < unitCount; i++) {
+          const u = units[i]!;
+          if (u.side !== side || !u.hasHussiteCover) continue;
+          const st = unitFrames[(base + i) * SIM2D_UNIT_FRAME_STRIDE + 4];
+          if (st === SIM2D_UNIT_STATE.Dead) wagonsDead++;
+          else if (st !== SIM2D_UNIT_STATE.Unborn) wagonsAlive++;
+        }
+        if (wagonsAlive === 0 && wagonsDead > 0) {
+          pills.push({ key: 'hussite-cover', label: '战车阵亡 · 掩护失效', tone: 'neutral' });
+        }
+      }
     }
   }
   appendStatusSpecialPills(sf, sOff, pills);

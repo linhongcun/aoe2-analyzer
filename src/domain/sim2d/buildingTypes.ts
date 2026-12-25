@@ -4,7 +4,7 @@
  */
 import type { Building, Unit } from '../types';
 import type { Fighter } from '../duelFighter';
-import type { Sim2dRowOnHitDotConfig } from './specialTypes';
+import type { Sim2dRowOnHitDotConfig, Sim2dRowSpecialConfig } from './specialTypes';
 import type { Sim2dCostBreakdown, Sim2dProjectileKindCode } from './types';
 
 export const SIM2D_MAX_BUILDINGS_PER_SIDE = 3;
@@ -34,6 +34,14 @@ export interface Sim2dGarrisonGroupInput {
   readonly fighter: Fighter;
   readonly pic?: Unit['pic'];
   readonly datClass?: number;
+  /**
+   * issue 2580 冻结契约：本组驻军在建筑倒塌满血弹出后生效的纯数据特色机制配置。
+   * 1. 100% structuredClone 可克隆（复用 Sim2dRowSpecialConfig，零函数/零 Resolved）；
+   * 2. 建筑未倒塌庇护期间不触发任何野战特色机制；
+   * 3. 弹出为 entityKind === 'garrison' && spawnKind === 'garrison' 后完整启用全部 20 项机制；
+   * 4. 由其派生的下马步兵（spawnKind === 'dismount'）严禁继承本配置（恒查得 undefined）。
+   */
+  readonly special?: Sim2dRowSpecialConfig;
 }
 
 /** 单座防御建筑参战槽位（100% structuredClone） */
@@ -83,6 +91,8 @@ export interface Sim2dBuildingSummary {
   readonly garrisonInitial: number;
   readonly garrisonEjected: number;
   readonly relicCount: number;
+  /** issue 2580：窄口遇同侧可移动近战行导致阵前大建筑顺延至近战后部署时置 true（原 placement 保持 'front'） */
+  readonly chokepointDeferred?: boolean;
 }
 
 export interface Sim2dGarrisonSummary {
@@ -105,6 +115,10 @@ export interface Sim2dGarrisonSummary {
   readonly shotsFired: number;
   readonly shotsHit: number;
   readonly strayHits: number;
+  /** issue 2580：仅在该驻军组含下马机制或实际产生下马派生物时写入 */
+  readonly hasDismount?: boolean;
+  readonly dismountedAlive?: number;
+  readonly dismountedTotal?: number;
 }
 
 export interface Sim2dBatchBuildingSampleFields {

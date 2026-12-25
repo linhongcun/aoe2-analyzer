@@ -176,7 +176,7 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
   const sim2dBundle = useMemo<{ meta: MixedSimMeta; outcome: DuelResolvedOutcome } | null>(() => {
     if (!shouldRun || !activeSnap || runState.eligibilityFallback || runState.workerError) return null;
     const { meta, outcome: res } = activeSnap;
-    const vm = res.replay ? buildSim2dReplayViewModel({ kind: 'mixed', summary: res.summary, replay: res.replay, aRows: meta.aRows, bRows: meta.bRows, aCivZh: civByEn(meta.input.a.civ)?.zh ?? meta.input.a.civ, bCivZh: civByEn(meta.input.b.civ)?.zh ?? meta.input.b.civ, envView: meta.envView }) : undefined;
+    const vm = res.replay ? buildSim2dReplayViewModel({ kind: 'mixed', summary: res.summary, replay: res.replay, aRows: meta.aRows, bRows: meta.bRows, aCivZh: civByEn(meta.input.a.civ)?.zh ?? meta.input.a.civ, bCivZh: civByEn(meta.input.b.civ)?.zh ?? meta.input.b.civ, ...(meta.buildings ? { buildings: meta.buildings } : {}), envView: meta.envView }) : undefined;
     return {
       meta,
       outcome: {
