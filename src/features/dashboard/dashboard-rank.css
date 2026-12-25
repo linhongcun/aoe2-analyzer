@@ -211,6 +211,10 @@
       row-gap: 0;
       column-gap: var(--space-2);
     }
+  }
+
+  /* issue 2572：依据表与主行解耦，容器宽 >= 450px（视口 >= 540px）才恢复宽松内边距与单行状态标签。 */
+  @container age-rank (min-width: 450px) {
     #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-panel { padding: var(--space-3); }
     #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-table :is(th, td) { padding-inline: var(--space-2); }
     #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-table .dash-status-badge {
