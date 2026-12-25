@@ -11,7 +11,10 @@ export function StatRows({ rows, B, S, C }: { rows: StatRow[]; B: StatSet; S: St
   const showIgnoreArmor = hasIgnoreArmor(B.ca) || hasIgnoreArmor(S.ca) || (C !== null && hasIgnoreArmor(C.ca));
   const ignoreArmorRow = showIgnoreArmor ? (
     <tr key="ignore-armor" data-t="sim-ignore-armor">
-      <td>无视护甲</td>
+      <td>
+        <StatIcon k="ignore-armor" t="无视护甲" />
+        无视护甲
+      </td>
       <td className="nw">{hasIgnoreArmor(B.ca) ? '是' : '否'}</td>
       <td className="nw">
         <b>{hasIgnoreArmor(S.ca) ? '是' : '否'}</b>
@@ -27,7 +30,7 @@ export function StatRows({ rows, B, S, C }: { rows: StatRow[]; B: StatSet; S: St
   const bdrRow = showBdr ? (
     <tr key="bdr" data-t="sim-bdr">
       <td>
-        <StatIcon k="" t="额外伤害减免" />
+        <StatIcon k="bdr" t="额外伤害减免" />
         额外伤害减免
       </td>
       <td className="num nw">
@@ -58,7 +61,7 @@ export function StatRows({ rows, B, S, C }: { rows: StatRow[]; B: StatSet; S: St
   const regenRow = showRegen ? (
     <tr key="regen" data-t="sim-regen" title="每游戏分钟生命回复量">
       <td>
-        <StatIcon k="" t="每游戏分钟生命回复量" />
+        <StatIcon k="regen" t="每游戏分钟生命回复量" />
         生命回复
       </td>
       <td className="num nw">

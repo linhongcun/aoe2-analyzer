@@ -5,6 +5,7 @@ import type { Building, Civ, Cost, Tech, Unit } from '../../domain/types';
 import type { FamilyEntry } from '../../domain/family';
 import { DLCS } from '../../domain/dlc';
 import { AGE_ZH, RES_ZH } from '../../domain/ratings';
+import { Icon, type IconName } from './Icon';
 
 export const img = (p: string) => `${import.meta.env.BASE_URL}img/${p}`;
 
@@ -46,12 +47,31 @@ export const TechLink = ({ t }: { t: Tech }) => (
   </Link>
 );
 
-/** 属性图标；k 为空时输出占位（多页共享，不加全局 loading="lazy"） */
-export const StatIcon = ({ k, t }: { k: string; t?: string }) =>
-  k ? (
+const STAT_IMG_ALIASES: Record<string, string> = {
+  gar: 'garrison',
+  regenPerMin: 'regen',
+};
+
+const STAT_LINE_ICONS: Record<string, IconName> = {
+  los: 'eye',
+  acc: 'crosshair',
+  dps: 'swords',
+  bdr: 'shield-half',
+  minr: 'move-horizontal',
+  barm: 'castle',
+  'ignore-armor': 'sword',
+};
+
+/** 属性图标；支持游戏美术图标与 Lucide 线性图标双源渲染，k 为空时返回 null 不留占位。 */
+export const StatIcon = ({ k, t }: { k: string; t?: string }) => {
+  if (!k) return null;
+  const lineIcon = STAT_LINE_ICONS[k];
+  if (lineIcon) return <Icon name={lineIcon} className="si si-line" />;
+  const file = STAT_IMG_ALIASES[k] ?? k;
+  return (
     <img
       className="si"
-      src={img(`stats/${k}.webp`)}
+      src={img(`stats/${file}.webp`)}
       alt={t ?? k}
       title={t === '' ? undefined : (t ?? k)}
       width={40}
@@ -59,9 +79,8 @@ export const StatIcon = ({ k, t }: { k: string; t?: string }) =>
       loading="eager"
       decoding="sync"
     />
-  ) : (
-    <span className="si" />
   );
+};
 
 export const RK: Record<string, string> = { Food: 'food', Wood: 'wood', Gold: 'gold', Stone: 'stone' };
 export function CostView({ c }: { c: Cost }) {

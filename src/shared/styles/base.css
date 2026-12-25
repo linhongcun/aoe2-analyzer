@@ -405,6 +405,11 @@ h2 .dlcb { font-size: 13px; }
   margin-right: 4px;
 }
 img.si { object-fit: contain; }
+.si.si-line {
+  box-sizing: border-box;
+  padding: 2px;
+  color: var(--color-text-2);
+}
 .res { white-space: nowrap; margin-right: 6px; }
 .stat .si {
   width: 24px;
@@ -412,6 +417,7 @@ img.si { object-fit: contain; }
   vertical-align: -6px;
   margin-right: 8px;
 }
+.stat .si.si-line { padding: 3px; }
 .simg { margin: 8px 0; }
 .simg h4 {
   margin: 6px 0;
