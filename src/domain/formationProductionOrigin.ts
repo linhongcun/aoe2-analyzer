@@ -1,6 +1,28 @@
 /** `#/production` legacy 支路的阵容来源快照（fm=）白名单编解码；零 CORE / civ-formations / production 依赖。 */
 import { civByEn } from '../data';
 import { buildFormationsSearch } from './formationRoute';
+import { appendOriginSupplySnapshotParams } from './formationProductionSupplyDiff';
+import {
+  LEDGER_RESOURCE_ORDER,
+  SUPPLY_FEITORIA_MAX,
+  SUPPLY_LIVESTOCK_MAX,
+  SUPPLY_RELIC_MAX,
+  SUPPLY_TUNTIAN_MAX,
+} from './productionSupplyTypes';
+import type { GatherRes } from './realCost';
+
+export interface FormationOriginSupplySnapshot {
+  readonly relics?: string;
+  readonly ath?: true;
+  readonly feit?: string;
+  readonly fc?: readonly GatherRes[];
+  readonly msheep?: string;
+  readonly mcow?: string;
+  readonly tuntian?: true;
+  readonly tunt?: string;
+  readonly vin?: true;
+  readonly pm?: true;
+}
 
 export interface FormationBackfillReceipt {
   readonly v: 1;
@@ -14,6 +36,7 @@ export interface FormationBackfillReceipt {
   readonly removedUnits: readonly string[];
   readonly missingPaidUnlocks: readonly string[];
   readonly carriedSupplies?: readonly string[];
+  readonly hasSupplyChanges?: boolean;
 }
 
 export interface FormationProductionQueueRow { readonly unit: number; readonly building: number; readonly count: number }
@@ -36,6 +59,9 @@ export interface FormationProductionOriginV1 {
   readonly prevStech?: readonly number[] | 'default';
   readonly prevMaha?: boolean;
   readonly prevManualN?: number;
+  readonly prevReseed?: boolean;
+  readonly prevSupply?: FormationOriginSupplySnapshot;
+  readonly sentSupply?: FormationOriginSupplySnapshot;
   readonly unlockIds?: readonly number[];
   readonly ctechIds?: readonly number[];
   readonly sentRows: readonly FormationProductionQueueRow[];
@@ -61,16 +87,53 @@ const ALLOWED_KEYS = new Set([
   'v', 'civ', 'route', 'pick', 'age', 'unitIds', 'heroIds',
   'prevMode', 'prevPace', 'prevSplit', 'prevQueue', 'prevSites',
   'prevWalk', 'prevFarm', 'prevStech', 'prevMaha', 'prevManualN',
+  'prevReseed', 'prevSupply', 'sentSupply',
   'unlockIds', 'ctechIds', 'sentRows', 'sentTechs', 'sentWalk', 'sentFarm', 'sentMaha',
 ]);
+const ALLOWED_SUPPLY_KEYS = new Set(['relics', 'ath', 'feit', 'fc', 'msheep', 'mcow', 'tuntian', 'tunt', 'vin', 'pm']);
 const ROUTE_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const PICK_RE = /^[1-9]\d*(?:\.[1-9]\d*)*$/;
+const POSITIVE_CANONICAL_INT_RE = /^[1-9]\d*$/;
 const BUILDING_LIMIT = 100;
 
 const isPosInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
 const isUniquePosIntArr = (v: unknown, maxLen: number): v is number[] =>
   Array.isArray(v) && v.length <= maxLen && v.every(isPosInt) && new Set(v).size === v.length;
 const isFiniteDist = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 10;
+
+function isCanonicalBoundedStr(v: unknown, max: number): v is string {
+  if (typeof v !== 'string' || !POSITIVE_CANONICAL_INT_RE.test(v)) return false;
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n >= 1 && n <= max;
+}
+
+function isSupplySnapshot(v: unknown): v is FormationOriginSupplySnapshot {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const obj = v as Record<string, unknown>;
+  const keys = Object.keys(obj);
+  if (keys.length === 0) return false;
+  for (const key of keys) if (!ALLOWED_SUPPLY_KEYS.has(key)) return false;
+  if (obj.relics !== undefined && !isCanonicalBoundedStr(obj.relics, SUPPLY_RELIC_MAX)) return false;
+  if (obj.ath !== undefined && obj.ath !== true) return false;
+  if (obj.feit !== undefined && !isCanonicalBoundedStr(obj.feit, SUPPLY_FEITORIA_MAX)) return false;
+  if (obj.fc !== undefined) {
+    if (!Array.isArray(obj.fc) || obj.fc.length === 0) return false;
+    const seen = new Set<string>();
+    for (const r of obj.fc) {
+      if (typeof r !== 'string' || !(LEDGER_RESOURCE_ORDER as readonly string[]).includes(r) || seen.has(r)) return false;
+      seen.add(r);
+    }
+  }
+  if (obj.msheep !== undefined && !isCanonicalBoundedStr(obj.msheep, SUPPLY_LIVESTOCK_MAX)) return false;
+  if (obj.mcow !== undefined && !isCanonicalBoundedStr(obj.mcow, SUPPLY_LIVESTOCK_MAX)) return false;
+  if (obj.tuntian !== undefined && obj.tuntian !== true) return false;
+  if (obj.tunt !== undefined) {
+    if (obj.tuntian !== true || !isCanonicalBoundedStr(obj.tunt, SUPPLY_TUNTIAN_MAX)) return false;
+  }
+  if (obj.vin !== undefined && obj.vin !== true) return false;
+  if (obj.pm !== undefined && obj.pm !== true) return false;
+  return true;
+}
 
 /** 扫描原始键名；任一坏编码或保留键命中即 fail-closed，交由既有非 legacy 解码原样处理。 */
 export function inspectRawQueryForLegacyFm(search: string): LegacyFmInspection {
@@ -177,6 +240,9 @@ export function decodeFormationProductionOrigin(search: string): FormationProduc
   if (obj.prevManualN !== undefined && (!Number.isSafeInteger(obj.prevManualN) || (obj.prevManualN as number) < 1 || (obj.prevManualN as number) > 200)) {
     return { kind: 'invalid', reason: 'prevManualN' };
   }
+  if (obj.prevReseed !== undefined && typeof obj.prevReseed !== 'boolean') return { kind: 'invalid', reason: 'prevReseed' };
+  if (obj.prevSupply !== undefined && !isSupplySnapshot(obj.prevSupply)) return { kind: 'invalid', reason: 'prevSupply' };
+  if (obj.sentSupply !== undefined && !isSupplySnapshot(obj.sentSupply)) return { kind: 'invalid', reason: 'sentSupply' };
   if (obj.unlockIds !== undefined && !isUniquePosIntArr(obj.unlockIds, 10)) return { kind: 'invalid', reason: 'unlockIds' };
   if (obj.ctechIds !== undefined && !isUniquePosIntArr(obj.ctechIds, 16)) return { kind: 'invalid', reason: 'ctechIds' };
   if (!isQueueRows(obj.sentRows) || !isUniquePosIntArr(obj.sentTechs, 40) || !isFiniteDist(obj.sentWalk) || !isFiniteDist(obj.sentFarm) || typeof obj.sentMaha !== 'boolean') {
@@ -217,5 +283,7 @@ export function buildFormationProductionReturnOriginalHref(origin: FormationProd
   if (origin.prevFarm !== undefined && origin.prevFarm !== 1) query.set('sf', String(origin.prevFarm));
   if (origin.prevStech !== undefined && origin.prevStech !== 'default') query.set('stech', origin.prevStech.length ? origin.prevStech.join('.') : 'none');
   if (origin.civ === 'Bengalis' && origin.prevMaha === false) query.set('maha', '0');
+  if (origin.prevReseed === true) query.set('reseed', '1');
+  appendOriginSupplySnapshotParams(query, origin.prevSupply);
   return `/formations?${query.toString()}`;
 }

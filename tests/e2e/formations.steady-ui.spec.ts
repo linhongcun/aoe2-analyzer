@@ -1,4 +1,4 @@
-import { expect, expectNoHorizontalOverflow, test } from './fixtures';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, openHash as openHashOn, test, watchPageErrors } from './fixtures';
 
 const DESKTOP = { width: 1280, height: 900 } as const;
 
@@ -260,4 +260,301 @@ test('formations empty and invalid civ pickers use primary pill CTA without plac
   const iconBox = await topBtn.locator('.ico').boundingBox();
   expect(Math.round(iconBox?.width ?? 0)).toBe(24);
   expect(Math.round(iconBox?.height ?? 0)).toBe(24);
+});
+
+test('issue 2584: 三档阶梯预警换阵、补种闭环与明细直跳、圣物懒加载与失败隔离', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+  const relicHits: string[] = [];
+  page.on('request', (req) => { if (req.url().includes('/assets/relicIncome-')) relicHits.push(req.url()); });
+
+  // 1. 勃艮第游侠火枪炮（已确认化学）：冷开 0 relicIncome 请求，可见三档与提醒黄预警
+  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-paladin-handcannon-bbc&unlock=47', {
+    ready: '[data-testid="fm-steady-pressure-warning"]', viewport: DESKTOP, theme: 'light',
+  });
+  expect(relicHits).toHaveLength(0);
+  await expect(page.getByTestId('fm-steady-pace-4-5')).toContainText('90 军');
+  await expect(page.getByTestId('fm-steady-pace-3')).toContainText('64 军');
+  await expect(page.getByTestId('fm-steady-pace-2')).toContainText('51 军');
+  await expect(page.getByTestId('fm-steady-pressure-warning')).toContainText('激战补兵压力');
+  await expect(page.getByTestId('fm-steady-switch-alt')).toBeVisible();
+  await expectNoHorizontalOverflow(page, 'Burgundians 1280 light');
+  await expectAxeClean(page, 'Burgundians 1280 light', { include: '[data-testid="fm-steady-workspace"]' });
+
+  // 2. 移动端 360 深色 & 390 浅色
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page, 'Burgundians 390 light');
+  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-paladin-handcannon-bbc&unlock=47', {
+    ready: '[data-testid="fm-steady-pressure-warning"]', viewport: { width: 360, height: 800 }, theme: 'dark',
+  });
+  await expectNoHorizontalOverflow(page, 'Burgundians 360 dark');
+  await expectAxeClean(page, 'Burgundians 360 dark', { include: '[data-testid="fm-steady-workspace"]' });
+
+  // 3. 一键换阵 -> 保留 PUSH 历史
+  await page.getByTestId('fm-steady-switch-alt').click();
+  await expect(page).toHaveURL(/route=burgundians-halberdier-skirmisher|route=burgundians-.*trash/);
+  await page.goBack();
+  await expect(page).toHaveURL(/route=burgundians-paladin-handcannon-bbc/);
+
+  // 4. 补种闭环切换与明细直跳
+  await page.getByTestId('fm-steady-reseed-toggle').click();
+  await expect(page).toHaveURL(/reseed=1/);
+  await expect(page.getByTestId('fm-steady-reseed-details-link')).toBeVisible();
+  await page.getByTestId('fm-steady-reseed-details-link').click();
+  await expect(page.locator('#fm-details-steady')).toBeVisible();
+
+  // 5. 契丹禁用补种
+  await openHash('/formations?civ=Khitans&age=4', { ready: '[data-testid="fm-steady-reseed-toggle"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-steady-reseed-toggle')).toBeDisabled();
+});
+
+test.describe('issue 2584: 圣物收益加载失败隔离', () => {
+  test.use({ allowConsoleErrors: true });
+  test('relics>0 暂停读数并保留重试与改用 0 件圣物恢复入口', async ({ page, openHash }) => {
+    await page.route('**/assets/relicIncome-*.js', (r) => r.abort());
+    await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&relics=2', {
+      ready: '[data-testid="fm-steady-relic-error"]', viewport: DESKTOP, theme: 'light',
+    });
+    await expect(page.getByTestId('fm-steady-relic-error')).toBeVisible();
+    await expect(page.getByTestId('fm-steady-pace-control')).toHaveCount(0);
+    await page.getByRole('button', { name: '改用 0 件圣物' }).click();
+    await expect(page.getByTestId('fm-steady-pace-control')).toBeVisible();
+  });
+});
+
+test('issue 2584: 换文明迁移不缺队列且保留通用假设、非法供给草稿不锁死、回填后连续键入 10 不截断', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+
+  // 1. 勃艮第按建筑座数切换法兰克 -> 不报缺队列错误，URL 回退节奏模式
+  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-paladin-handcannon-bbc&unlock=47', {
+    ready: '[data-testid="fm-steady-mode-bldg"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-steady-mode-bldg').click();
+  await expect(page).toHaveURL(/sm=bldg/);
+  await page.locator('.fm-top-civ-pair .cp-trigger').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
+  await expect(page).toHaveURL(/civ=Franks/);
+  await expect(page).not.toHaveURL(/sm=bldg/);
+  await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('缺少生产建筑队列');
+
+  // 2. 手动 n=70 下换文明保留通用供给参数，剥离文明专属 vin
+  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-halberdier-handcannon-bbc&n=70&reseed=1&relics=5&ath=1&vin=1', {
+    ready: '[data-testid="fm-steady-workspace"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.locator('.fm-top-civ-pair .cp-trigger').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
+  await expect(page).toHaveURL(/civ=Franks/);
+  await expect(page).toHaveURL(/[?&]n=70(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]reseed=1(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]relics=5(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]ath=1(?:&|$)/);
+  await expect(page).not.toHaveURL(/[?&]vin=/);
+
+  // 3. 葡萄牙大商站非法草稿（11 与空值）不锁死输入框，折叠重开与换文明均解除禁用
+  await openHash('/formations?civ=Portuguese&age=4&route=portuguese-arbalest-halberdier-bbc&unlock=47', {
+    ready: '[data-testid="fm-steady-supply-toggle"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  const feitInput = page.getByTestId('fm-steady-feit-input');
+  await expect(feitInput).toBeVisible();
+  await feitInput.fill('11');
+  await expect(feitInput).toBeEnabled();
+  await expect(page.locator('#fm-steady-feit-input-err')).toBeVisible();
+  await expect(page.getByTestId('fm-steady-pace-4-5')).toBeDisabled();
+  await feitInput.fill('');
+  await expect(feitInput).toBeEnabled();
+  await expect(page.locator('#fm-steady-feit-input-err')).toBeVisible();
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  await expect(feitInput).toBeEnabled();
+  await expect(page.locator('#fm-steady-feit-input-err')).toHaveCount(0);
+  await expect(page.getByTestId('fm-steady-pace-4-5')).toBeEnabled();
+
+  await feitInput.fill('11');
+  await expect(page.getByTestId('fm-steady-pace-4-5')).toBeDisabled();
+  await page.locator('.fm-top-civ-pair .cp-trigger').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
+  await expect(page).toHaveURL(/civ=Franks/);
+  await expect(page.getByTestId('fm-steady-pace-4-5')).toBeEnabled();
+
+  // 4. 葡萄牙 2 座大商站从生产带回 5 圣物后逐键输入 10，不截断、不折叠、不丢焦
+  await openHash('/formations?civ=Portuguese&age=4&route=portuguese-arbalest-halberdier-bbc&unlock=47&feit=2', {
+    ready: '[data-testid="fm-action-production"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-action-production').click();
+  await expect(page).toHaveURL(/#\/production\?.*fm=/);
+  const prodSupplyToggle = page.locator('#production-supply-toggle');
+  if ((await prodSupplyToggle.getAttribute('aria-expanded')) !== 'true') await prodSupplyToggle.click();
+  await page.locator('#production-supply-relics').fill('5');
+  await page.locator('#production-supply-relics').press('Enter');
+  await page.getByTestId('production-apply-backfill').click();
+  await expect(page).toHaveURL(/#\/formations\?.*relics=5/);
+  const backFeit = page.getByTestId('fm-steady-feit-input');
+  await expect(backFeit).toBeVisible();
+  await backFeit.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('10');
+  await expect(backFeit).toBeFocused();
+  await expect(backFeit).toHaveValue('10');
+  await expect(page).toHaveURL(/[?&]feit=10(?:&|$)/);
+});
+
+test('issue 2584: 同文明换搭配/分支/候选回退节奏模式且非法供给草稿禁用精调转出', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+
+  // 1. 法兰克按建筑座数点「换搭配」切重装骑马弩+轻骑 -> 不报缺队列，回退节奏模式
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', {
+    ready: '[data-testid="fm-steady-mode-bldg"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-steady-mode-bldg').click();
+  await expect(page).toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await page.getByTestId('fm-alt-trigger').click();
+  await page.getByTestId('fm-alt-option-franks-heavy-mounted-crossbow-light-cav').click();
+  await expect(page).toHaveURL(/route=franks-heavy-mounted-crossbow-light-cav/);
+  await expect(page).not.toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('缺少生产建筑队列');
+
+  // 2. 印加同路线按建筑座数切分支 pick=881.185.331 -> 不报缺队列，回退节奏模式
+  await openHash('/formations?civ=Incas&age=4&route=incas-kamayuk-ranged-trebuchet', {
+    ready: '[data-testid="fm-steady-mode-bldg"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-steady-mode-bldg').click();
+  await expect(page).toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await page.getByTestId('fm-alt-trigger').click();
+  await page.getByTestId('fm-alt-option-incas-kamayuk-ranged-trebuchet-881.185.331').click();
+  await expect(page).toHaveURL(/pick=881\.185\.331/);
+  await expect(page).not.toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('缺少生产建筑队列');
+
+  // 3. 印加按建筑座数进入候选路线 -> 不报缺队列，回退节奏模式
+  await page.getByTestId('fm-steady-mode-bldg').click();
+  await expect(page).toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await page.getByTestId('fm-open-candidate-incas-champi-candidate').click();
+  await expect(page).toHaveURL(/route=incas-champi-candidate/);
+  await expect(page).not.toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('缺少生产建筑队列');
+
+  // 4. 非法供给草稿同步禁用「去持续生产精调」与页脚转出，纠错后恢复可用（葡萄牙/魏/瞿折罗）
+  const draftCases = [
+    {
+      label: 'Portuguese feit',
+      url: '/formations?civ=Portuguese&age=4&route=portuguese-arbalest-halberdier-bbc&unlock=47&feit=2',
+      inputTestId: 'fm-steady-feit-input',
+      badValues: ['11', ''],
+      goodValue: '3',
+    },
+    {
+      label: 'Wei tuntian',
+      url: '/formations?civ=Wei&age=4&route=wei-heavy-cavalry-elite-skirmisher&tuntian=1&tunt=40',
+      inputTestId: 'fm-steady-tunt-input',
+      badValues: ['201'],
+      goodValue: '40',
+    },
+    {
+      label: 'Gurjaras msheep',
+      url: '/formations?civ=Gurjaras&age=4&route=gurjaras-hussar-elephant-archer&msheep=3',
+      inputTestId: 'fm-steady-msheep-input',
+      badValues: ['31'],
+      goodValue: '3',
+    },
+  ] as const;
+
+  for (const c of draftCases) {
+    await openHash(c.url, { ready: '[data-testid="fm-steady-supply-toggle"]', viewport: { width: 390, height: 844 }, theme: 'light' });
+    await page.getByTestId('fm-steady-supply-toggle').click();
+    const input = page.getByTestId(c.inputTestId);
+    const fineTune = page.getByTestId('fm-steady-supply-production');
+    const footerProd = page.getByTestId('fm-action-production');
+    await expect(fineTune, `${c.label} initial link`).toHaveAttribute('href', /#\/production\?/);
+    for (const bad of c.badValues) {
+      await input.fill(bad);
+      await expect(input, `${c.label} editable`).toBeEnabled();
+      await expect(fineTune, `${c.label} fine-tune disabled for ${bad}`).toBeDisabled();
+      await expect(footerProd, `${c.label} footer disabled for ${bad}`).toBeDisabled();
+    }
+    await input.fill(c.goodValue);
+    await expect(fineTune, `${c.label} restored link`).toHaveAttribute('href', /#\/production\?/);
+    await expect(footerProd, `${c.label} footer restored`).toBeEnabled();
+  }
+});
+
+test('issue 2584: 空白阵容页与文明详情入口首次逐键输入 20/31 不折面板不截断并核对生产参数', async ({ page, browser, openHash }) => {
+  test.setTimeout(120_000);
+
+  // 1. 空白 #/formations 选择瞿折罗 -> 展开供给 -> 逐键输入 20 完整落盘且精调转出 20
+  await openHash('/formations', { ready: '[data-testid="formations-empty"]', viewport: DESKTOP, theme: 'light' });
+  await page.locator('.formation-empty-picker .cp-trigger').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Gurjaras"]').click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Gurjaras$/);
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  const sheepInput = page.getByTestId('fm-steady-msheep-input');
+  await sheepInput.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('20', { delay: 60 });
+  await expect(sheepInput).toBeFocused();
+  await expect(sheepInput).toHaveValue('20');
+  await expect(page).toHaveURL(/age=4/);
+  await expect(page).toHaveURL(/route=gurjaras-hussar-elephant-archer/);
+  await expect(page).toHaveURL(/[?&]msheep=20(?:&|$)/);
+  await page.getByTestId('fm-steady-supply-production').click();
+  await expect(page).toHaveURL(/#\/production\?.*msheep=20/);
+  const prodHash = await page.evaluate(() => window.location.hash);
+  const fmRaw = new URLSearchParams(prodHash.split('?')[1] ?? '').get('fm');
+  expect(JSON.parse(fmRaw ?? '{}').prevSupply?.msheep).toBe('20');
+  const baseOrigin = new URL(page.url()).origin + '/';
+
+  // 2. 390 浅色独立冷开空白入口逐键输入越界 31 -> 不收起、不失焦、报越界错、双入口禁用；再逐键改 20 恢复
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: baseOrigin });
+  try {
+    const p2 = await ctx2.newPage();
+    const checkErrors = watchPageErrors(p2);
+    await openHashOn(p2, '/formations', { ready: '[data-testid="formations-empty"]', theme: 'light' });
+    await p2.locator('.formation-empty-picker .cp-trigger').click();
+    await p2.locator('.cp-panel .cp-opt[data-civ="Gurjaras"]').click();
+    await p2.getByTestId('fm-steady-supply-toggle').click();
+    const sheep2 = p2.getByTestId('fm-steady-msheep-input');
+    await sheep2.click();
+    await p2.keyboard.press('ControlOrMeta+a');
+    await p2.keyboard.type('31', { delay: 60 });
+    await expect(sheep2).toBeFocused();
+    await expect(sheep2).toHaveValue('31');
+    await expect(p2.locator('#fm-steady-msheep-input-err')).toBeVisible();
+    await expect(p2.getByTestId('fm-steady-supply-production')).toBeDisabled();
+    await expect(p2.getByTestId('fm-action-production')).toBeDisabled();
+    await p2.keyboard.press('ControlOrMeta+a');
+    await p2.keyboard.type('20', { delay: 60 });
+    await expect(sheep2).toBeFocused();
+    await expect(sheep2).toHaveValue('20');
+    await expect(p2.locator('#fm-steady-msheep-input-err')).toHaveCount(0);
+    await expect(p2.getByTestId('fm-steady-supply-production')).toHaveAttribute('href', /#\/production\?/);
+    await expect(p2.getByTestId('fm-action-production')).toBeEnabled();
+    await expect(p2).toHaveURL(/[?&]msheep=20(?:&|$)/);
+    checkErrors();
+  } finally {
+    await ctx2.close();
+  }
+
+  // 3. 独立冷开文明详情 #/civ/Gurjaras 点击「阵容推荐」进入 -> 逐键输入 20 完整落盘
+  const ctx3 = await browser.newContext({ viewport: DESKTOP, baseURL: baseOrigin });
+  try {
+    const p3 = await ctx3.newPage();
+    const checkErrors = watchPageErrors(p3);
+    await openHashOn(p3, '/civ/Gurjaras', { ready: 'main a[href="#/formations?civ=Gurjaras"]', theme: 'light' });
+    await p3.locator('main a[href="#/formations?civ=Gurjaras"]').first().click();
+    await expect(p3).toHaveURL(/#\/formations\?civ=Gurjaras$/);
+    await p3.getByTestId('fm-steady-supply-toggle').click();
+    const sheep3 = p3.getByTestId('fm-steady-msheep-input');
+    await sheep3.click();
+    await p3.keyboard.press('ControlOrMeta+a');
+    await p3.keyboard.type('20', { delay: 60 });
+    await expect(sheep3).toBeFocused();
+    await expect(sheep3).toHaveValue('20');
+    await expect(p3).toHaveURL(/[?&]msheep=20(?:&|$)/);
+    checkErrors();
+  } finally {
+    await ctx3.close();
+  }
 });

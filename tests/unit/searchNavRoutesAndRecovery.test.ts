@@ -29,6 +29,7 @@ import { ECO } from '../../src/data/eco';
 import { loadTrees } from '../../src/data';
 import { findTimelineSeriesSampleAt, type EcoData } from '../../src/domain/buildSim';
 import { planCustomBuild } from '../../src/domain/customBuildPlanner';
+import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
 import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
 import { calculateProduction } from '../../src/domain/production';
 import { runSim2d, SIM2D_DEFAULT_SEED } from '../../src/domain/sim2d/index';
@@ -346,7 +347,7 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
       ctx: { core: CORE, trees },
       civ: f.civ,
       refillUnitIds: unitIds,
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: defaultFormationSteadyValues(false),
     });
     expect(steady.ok).toBe(true);
     if (!steady.ok) throw new Error('formation steady failed');

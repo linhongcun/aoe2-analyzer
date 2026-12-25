@@ -357,7 +357,8 @@ test('帝王 200 人口稳态三态切换、孟加拉大乘、主动回填往返
   await expect(page.getByTestId('fm-steady-count-569')).toHaveValue('5');
 
   // 2. 孟加拉大乘开/关与返回原案
-  await openHash('/formations?civ=Bengalis&age=4&route=bengalis-halberdier-trash-zero-gold', { ready: '[data-testid="fm-steady-maha"]', viewport: DESKTOP, theme: 'light' });
+  await openHash('/formations?civ=Bengalis&age=4&route=bengalis-halberdier-trash-zero-gold', { ready: '[data-testid="fm-steady-supply-toggle"]', viewport: DESKTOP, theme: 'light' });
+  await page.getByTestId('fm-steady-supply-toggle').click();
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('78.3 人口');
   await page.getByTestId('fm-steady-maha').uncheck();
   await expect(page).toHaveURL(/maha=0/);

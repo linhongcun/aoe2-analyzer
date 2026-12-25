@@ -14,9 +14,10 @@ interface FormationSteadyConclusionProps {
   readonly steady: FormationImperialSteadySuccess;
   readonly steadyValues: FormationSteadyQueryValues;
   readonly variant: 'desktop' | 'mobile';
+  readonly onOpenSteadyDetails?: () => void;
 }
 
-export function FormationSteadyConclusion({ steady, steadyValues, variant }: FormationSteadyConclusionProps) {
+export function FormationSteadyConclusion({ steady, steadyValues, variant, onOpenSteadyDetails }: FormationSteadyConclusionProps) {
   const modeBadge = formatSteadyModeBadge(steadyValues);
   const armyBudgetMilli = steady.heroPopMilli + steady.remainingPopMilli;
   const usedMilli = steady.heroPopMilli + steady.armyPopUsedMilli;
@@ -51,9 +52,15 @@ export function FormationSteadyConclusion({ steady, steadyValues, variant }: For
       </div>
 
       {isBlocked ? (
-        <p className="fm-sc-alert" role="alert">
-          满产需 <span className="num nw" data-testid="fm-steady-villagers">{fmtInt(steady.villagers)} 名</span>村民，稳态余军不足。
-        </p>
+        steady.status === 'unreachable' && steady.facilityPopMilli >= 200_000 ? (
+          <p className="fm-sc-warn" role="status" data-testid="fm-steady-facility-full">
+            大商站已占满 200 人口上限，没有剩余人口。请减少座数。
+          </p>
+        ) : (
+          <p className="fm-sc-alert" role="alert">
+            满产需 <span className="num nw" data-testid="fm-steady-villagers">{fmtInt(steady.villagers)} 名</span>村民，稳态余军不足。
+          </p>
+        )
       ) : steady.status === 'hero-only' ? (
         <p className="fm-sc-empty-hero">仅有固定英雄，无需持续补兵。</p>
       ) : (
@@ -66,6 +73,16 @@ export function FormationSteadyConclusion({ steady, steadyValues, variant }: For
                 <span className="fm-sc-sub nw">（占 <span className="num">{fmtPopMilli(steady.villagerPopMilli)}</span> 人口）</span>
               )}
             </span>
+            {steady.facilityPopMilli > 0 && (
+              <>
+                <span className="fm-sc-sep" aria-hidden="true">·</span>
+                <span className="fm-sc-stat" data-testid="fm-steady-facility-pop">
+                  <span className="nw">设施 </span>
+                  <strong className="num nw">{fmtPopMilli(steady.facilityPopMilli)}</strong>
+                  <span className="nw"> 人口</span>
+                </span>
+              </>
+            )}
             <span className="fm-sc-sep" aria-hidden="true">·</span>
             <span className="fm-sc-stat" data-testid="fm-steady-remaining">
               <span className="nw">余军 </span>
@@ -104,7 +121,14 @@ export function FormationSteadyConclusion({ steady, steadyValues, variant }: For
           {reseedNotice && (
             <div className="fm-sc-reseed" data-testid="fm-steady-reseed">
               <p className="fm-sc-reseed-primary">{reseedNotice.primary}</p>
-              {reseedNotice.detail && <p className="fm-sc-reseed-detail">{reseedNotice.detail}</p>}
+              {reseedNotice.detail && (
+                <p className="fm-sc-reseed-detail">
+                  {reseedNotice.detail}
+                  {steady.farmReseedClosed && steady.farmReseed.kind === 'ok' && onOpenSteadyDetails && (
+                    <button type="button" className="fm-inline-btn fm-sc-detail-link" onClick={onOpenSteadyDetails}>查看明细</button>
+                  )}
+                </p>
+              )}
             </div>
           )}
         </>
