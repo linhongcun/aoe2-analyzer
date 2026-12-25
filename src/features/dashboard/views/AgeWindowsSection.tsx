@@ -95,6 +95,24 @@ export default function AgeWindowsSection({
     expandFocus({ resolveContainer: () => document.querySelector<HTMLElement>(`[data-dash-board="${kind}"]`), expanded: false, viaKeyboard, focusMode: 'title' });
     setWindowExpanded(kind, true);
   };
+  const toggleEvidence = (kind: WindowKind, en: string) => {
+    // issue 2572：481–720px 下补偿依据开合引发的浏览器自动滚动位移。
+    const active = document.activeElement;
+    const rowEl = active instanceof HTMLButtonElement && active.classList.contains('dash-evidence-toggle') ? active.closest<HTMLElement>('#dash-age-windows [data-dash-board] li[data-en]') : null;
+    const trigger =
+      rowEl && rowEl.dataset.en === en && rowEl.closest<HTMLElement>('[data-dash-board]')?.dataset.dashBoard === kind && window.matchMedia('(min-width: 481px) and (max-width: 720px)').matches
+        ? (active as HTMLButtonElement)
+        : null;
+    const beforeTop = trigger ? trigger.getBoundingClientRect().top : 0;
+    setEvidenceOpen((cur) => ({ ...cur, [`${kind}:${en}`]: !cur[`${kind}:${en}`] }));
+    if (trigger) {
+      window.requestAnimationFrame(() => {
+        if (!trigger.isConnected || document.activeElement !== trigger) return;
+        const delta = trigger.getBoundingClientRect().top - beforeTop;
+        if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+      });
+    }
+  };
 
   const failuresFor = (keys: readonly SliceKey[]) => collectLandSliceFailures(keys.map((key) => ({ key, state: states[key] })));
   const windowsFailure = failuresFor(SLICE_KEYS)[0] ?? null;
@@ -208,7 +226,7 @@ export default function AgeWindowsSection({
                 renderEvidence={(row) => <LandWindowEvidence en={row.en} states={states} />}
                 evidenceKeys={new Set(Object.entries(evidenceOpen).filter(([k, open]) => open && k.startsWith(`${card.kind}:`)).map(([k]) => k.slice(card.kind.length + 1)))}
                 evidenceKey={(row) => row.en}
-                onEvidenceToggle={(row) => setEvidenceOpen((cur) => ({ ...cur, [`${card.kind}:${row.en}`]: !cur[`${card.kind}:${row.en}`] }))}
+                onEvidenceToggle={(row) => toggleEvidence(card.kind, row.en)}
               />
             );
           })}

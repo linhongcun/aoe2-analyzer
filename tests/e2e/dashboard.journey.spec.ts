@@ -456,3 +456,143 @@ test('时代窗口三卡：360/390 默认与全榜箭头同行且热区达标、
   expect(desk.sameTop).toBe(true);
   expect(desk.diffY).toBeLessThanOrEqual(4);
 });
+
+test('issue 2572 三榜桌面与中屏对齐、轨道公式、长名与双栏、481/720 防跳动及相邻零误伤', async ({ page }) => {
+  const auditAgeWindows = (label: string, expBoard?: string) =>
+    page.evaluate(
+      async ({ lbl, eb }) => {
+        await document.fonts.ready;
+        const problems: string[] = [];
+        const spread = (xs: number[]) => (xs.length ? Math.max(...xs) - Math.min(...xs) : 0);
+        const textLines = (el: Element) => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          const rects = [...r.getClientRects()].filter((x) => x.width > 0 && x.height > 0);
+          return { n: new Set(rects.map((x) => Math.round(x.top))).size, right: rects.length ? Math.max(...rects.map((x) => x.right)) : el.getBoundingClientRect().right };
+        };
+        for (const card of document.querySelectorAll<HTMLElement>('#dash-age-windows [data-dash-board]')) {
+          const board = card.dataset.dashBoard ?? '';
+          if (eb && board !== eb) continue;
+          const cols = new Map<number, HTMLElement[]>();
+          for (const li of card.querySelectorAll<HTMLElement>('ol.dash-mini-ranking > li')) {
+            const k = Math.round(li.getBoundingClientRect().left / 20);
+            cols.set(k, [...(cols.get(k) ?? []), li]);
+          }
+          for (const [ck, items] of cols) {
+            const icoL: number[] = [], nameL: number[] = [], anchorX: number[] = [], scoreR: number[] = [], btnL: number[] = [];
+            const fills = new Map<string, { l: number; r: number; w: number; z: number }>();
+            for (const li of items) {
+              const en = li.dataset.en ?? '', w = li.getBoundingClientRect().width;
+              const expTr = w < 320 ? w - 188 : w < 384 ? w - 212 : w - 288;
+              const main = li.querySelector<HTMLElement>('.dash-mini-main')!;
+              const rank = main.querySelector<HTMLElement>('.dash-rank-badge')!.getBoundingClientRect();
+              const link = main.querySelector<HTMLElement>('.dash-civ-link')!, span = link.querySelector<HTMLElement>('span')!;
+              const ico = link.querySelector<HTMLElement>('.ico')!.getBoundingClientRect(), lr = link.getBoundingClientRect();
+              const metrics = main.querySelector<HTMLElement>('.dash-mini-metrics')!;
+              const track = metrics.querySelector<HTMLElement>('.dash-score-track, .dash-delta-track')!, tr = track.getBoundingClientRect();
+              const zero = track.querySelector<HTMLElement>('.win-bar-zero'), fill = track.querySelector<HTMLElement>('.dash-bar-fill');
+              const scoreEl = metrics.querySelector<HTMLElement>(':scope > span > .num')!;
+              const br = main.querySelector<HTMLButtonElement>('.dash-evidence-toggle')!.getBoundingClientRect();
+              const nm = textLines(span), sc = textLines(scoreEl), st = scoreEl.textContent ?? '';
+              if (Math.abs(tr.width - expTr) > 1.5) problems.push(`${lbl}:${board}:${en}:tr ${tr.width.toFixed(1)}!=${expTr.toFixed(1)}`);
+              if (nm.n !== 1 || sc.n !== 1) problems.push(`${lbl}:${board}:${en}:wrap ${nm.n}/${sc.n}`);
+              if (span.getBoundingClientRect().right > metrics.getBoundingClientRect().left + 0.5 || rank.right > lr.left + 0.5 || metrics.getBoundingClientRect().right > br.left + 0.5) problems.push(`${lbl}:${board}:${en}:overlap`);
+              if (br.width < 44 || br.height < 44 || parseFloat(getComputedStyle(span).fontSize) < 12 || parseFloat(getComputedStyle(scoreEl).fontSize) < 12) problems.push(`${lbl}:${board}:${en}:size`);
+              if ((board === 'feudal' && /[+−]/.test(st)) || (board === 'castlePeak' && !st.startsWith('−')) || (board === 'lateBloom' && !st.startsWith('+'))) problems.push(`${lbl}:${board}:${en}:sign:${st}`);
+              const zc = zero ? zero.getBoundingClientRect().left + zero.getBoundingClientRect().width / 2 : tr.left;
+              icoL.push(ico.left); nameL.push(span.getBoundingClientRect().left); anchorX.push(zc); scoreR.push(sc.right); btnL.push(br.left);
+              if (fill) { const fr = fill.getBoundingClientRect(); fills.set(en, { l: fr.left - tr.left, r: fr.right - tr.left, w: fr.width, z: zc - tr.left }); }
+            }
+            for (const [k, arr] of [['ico', icoL], ['name', nameL], ['anchor', anchorX], ['scoreR', scoreR], ['btn', btnL]] as const) {
+              if (spread(arr) > 1) problems.push(`${lbl}:${board}:c${ck}:${k} ${spread(arr).toFixed(2)}`);
+            }
+            if (!eb && board === 'feudal' && fills.has('Cumans') && fills.has('Sicilians') && fills.has('Armenians')) {
+              if (!(fills.get('Cumans')!.w > fills.get('Sicilians')!.w && fills.get('Sicilians')!.w > fills.get('Armenians')!.w)) problems.push(`${lbl}:feudal-order`);
+            }
+            if (!eb && board === 'castlePeak' && fills.has('Armenians') && fills.has('Khitans')) {
+              const ar = fills.get('Armenians')!, kh = fills.get('Khitans')!;
+              if (ar.r > ar.z + 0.5 || kh.r > kh.z + 0.5 || ar.w < kh.w - 0.5) problems.push(`${lbl}:castle-dir`);
+            }
+            if (!eb && board === 'lateBloom' && fills.has('Burgundians') && fills.has('Saracens') && fills.has('Spanish') && fills.has('Turks')) {
+              const bu = fills.get('Burgundians')!, sa = fills.get('Saracens')!, sp = fills.get('Spanish')!, tu = fills.get('Turks')!;
+              if (bu.l < bu.z - 0.5 || bu.w < sa.w - 0.5 || spread([sa.r, sp.r, tu.r]) > 1) problems.push(`${lbl}:late-dir`);
+            }
+          }
+        }
+        return problems;
+      },
+      { lbl: label, eb: expBoard },
+    );
+
+  // 六宽 × 浅深主题默认态对齐与轨道公式
+  for (const theme of ['light', 'dark'] as const) {
+    for (const width of [1440, 1280, 1101, 900, 720, 481] as const) {
+      await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width, height: 900 }, theme });
+      await nextFrames(page, 2);
+      expect(await auditAgeWindows(`${theme}@${width}`), `default ${theme}@${width}`).toEqual([]);
+      await expectNoHorizontalOverflow(page, `default ${theme}@${width}`);
+    }
+  }
+
+  // 1101 & 1280 全榜展开（56 / 22 / 33）、吸顶、切榜回焦、长名/并列、依据开合不拉高邻栏、按钮边缘命中
+  for (const width of [1101, 1280] as const) {
+    await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width, height: 900 }, theme: 'light' });
+    const feudal = page.locator('#dash-age-windows [data-dash-board="feudal"]');
+    await feudal.locator('.dash-expand-btn').click();
+    await nextFrames(page, 2);
+    await expect(feudal.locator('ol.dash-mini-ranking > li')).toHaveCount(56);
+    expect(await auditAgeWindows(`exp-feudal@${width}`, 'feudal')).toEqual([]);
+    await expect(feudal.locator('li[data-en="Ethiopians"] .dash-civ-link')).toContainText('埃塞俄比亚');
+    await expect(feudal.locator('li[data-en="Lithuanians"] .dash-tied-badge')).toHaveText('并列');
+    await expect(feudal.locator('li[data-en="Aztecs"]')).toBeVisible();
+    const topDiff = await feudal.evaluate((el) => { const [a, b] = el.querySelectorAll<HTMLElement>('ol.dash-mini-ranking > li'); return Math.abs(a!.getBoundingClientRect().top - b!.getBoundingClientRect().top); });
+    expect(topDiff).toBeLessThanOrEqual(1);
+    const firstBtn = feudal.locator('li').first().locator('.dash-evidence-toggle');
+    const neighborBefore = await feudal.locator('li').nth(1).boundingBox();
+    const firstBox = await firstBtn.boundingBox();
+    await page.mouse.click(firstBox!.x + 1, firstBox!.y + firstBox!.height / 2);
+    await expect(feudal.locator('.dash-row-evidence')).toHaveCount(1);
+    expect(Math.abs(((await feudal.locator('li').nth(1).boundingBox())?.height ?? 0) - (neighborBefore?.height ?? 0))).toBeLessThanOrEqual(1);
+    await firstBtn.press('Enter');
+    await expect(feudal.locator('.dash-row-evidence')).toHaveCount(0);
+    await expect(firstBtn).toBeFocused();
+    await feudal.locator('[data-dash-rank-bar]').getByRole('button', { name: '切换到城堡达峰后回落' }).press('Enter');
+    const castle = page.locator('#dash-age-windows [data-dash-board="castlePeak"]');
+    await expect(castle.locator('[data-dash-rank-title]')).toBeFocused();
+    await expect(castle.locator('ol.dash-mini-ranking > li')).toHaveCount(22);
+    expect(await auditAgeWindows(`exp-castle@${width}`, 'castlePeak')).toEqual([]);
+    await castle.locator('[data-dash-rank-bar]').getByRole('button', { name: '切换到升帝王增幅' }).press('Enter');
+    const late = page.locator('#dash-age-windows [data-dash-board="lateBloom"]');
+    await expect(late.locator('[data-dash-rank-title]')).toBeFocused();
+    await expect(late.locator('ol.dash-mini-ranking > li')).toHaveCount(33);
+    expect(await auditAgeWindows(`exp-late@${width}`, 'lateBloom')).toEqual([]);
+    await late.locator('[data-dash-rank-bar]').getByRole('button', { name: '收起升帝王增幅' }).press('Enter');
+    await expect(late.locator('[data-dash-collapsed-title]')).toBeFocused();
+  }
+
+  // 481 & 720 萨拉森键盘展开防跳动（提示条可见）
+  for (const width of [481, 720] as const) {
+    await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width, height: 900 }, theme: width === 481 ? 'light' : 'dark' });
+    const btn = page.locator('#dash-age-windows [data-dash-board="lateBloom"] li[data-en="Saracens"] .dash-evidence-toggle');
+    await btn.scrollIntoViewIfNeeded();
+    await btn.focus();
+    const beforeTop = await btn.evaluate((el) => el.getBoundingClientRect().top);
+    await btn.press('Enter');
+    await nextFrames(page, 3);
+    await expect(page.locator('#dash-age-windows [data-evidence-for="Saracens"]')).toBeVisible();
+    await expect(btn).toBeFocused();
+    expect(Math.abs((await btn.evaluate((el) => el.getBoundingClientRect().top)) - beforeTop), `open jump@${width}`).toBeLessThanOrEqual(1);
+    await btn.press('Enter');
+    await nextFrames(page, 3);
+    await expect(btn).toBeFocused();
+    expect(Math.abs((await btn.evaluate((el) => el.getBoundingClientRect().top)) - beforeTop), `close jump@${width}`).toBeLessThanOrEqual(1);
+  }
+
+  // 隔离核验：#dash-polarization 与 <=480 手机未命中 age-rank 容器且无横溢
+  await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  expect(await page.locator('#dash-polarization ol.dash-mini-ranking > li').first().evaluate((el) => getComputedStyle(el).containerName)).toBe('none');
+  await expectNoHorizontalOverflow(page, 'polarization/eco-cliff@1280');
+  await page.setViewportSize({ width: 480, height: 900 });
+  await nextFrames(page, 2);
+  expect(await page.locator('#dash-age-windows ol.dash-mini-ranking > li').first().evaluate((el) => getComputedStyle(el).containerName)).toBe('none');
+});

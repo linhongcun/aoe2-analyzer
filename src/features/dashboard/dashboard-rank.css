@@ -75,6 +75,155 @@
   #dashboard .dash-rank-conditions { gap: 1px 8px; font-size: var(--fs-xs); line-height: 16px; }
   #dashboard .dash-rank-close { min-width: 60px; padding: 4px 12px; font-size: var(--fs-xs); }
 }
+@media (min-width: 481px) {
+  /* issue 2572：仅作用于陆战各时代强弱走势（有金）三榜，按单行内容宽切换三段排布。 */
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li {
+    container: age-rank / inline-size;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  #dashboard #dash-age-windows .dash-subcard[data-rank-expanded='true'] ol.dash-mini-ranking > li:first-child {
+    border-top: 1px solid transparent;
+    padding-top: var(--space-2);
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-main {
+    display: grid;
+    grid-template-columns: 40px 92px minmax(0, 1fr) 44px;
+    align-items: center;
+    column-gap: var(--space-1);
+    row-gap: 0;
+    min-width: 0;
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-rank-badge {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0;
+    width: 40px;
+    min-width: 40px;
+    color: var(--color-text);
+    line-height: 20px;
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-rank-badge > .num { line-height: 20px; }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-tied-badge {
+    justify-content: center;
+    width: 40px;
+    min-height: 20px;
+    padding-inline: 0;
+    line-height: 20px;
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-civ-link {
+    justify-self: start;
+    gap: var(--space-1);
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-civ-link .ico { width: 20px; height: 20px; }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-civ-link span { white-space: nowrap; }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-metrics { display: block; min-width: 0; }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-metrics :is(.dash-score-visual, .dash-delta-visual) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    justify-items: end;
+    row-gap: var(--space-1);
+    column-gap: 0;
+    width: 100%;
+    min-width: 0;
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-metrics :is(.dash-score-track, .dash-delta-track) {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    height: 6px;
+    border-radius: var(--radius-pill);
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-metrics .dash-score-track > .dash-bar-fill {
+    background: var(--color-accent-graphic);
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-metrics .win-bar-zero {
+    background: var(--color-muted);
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-metrics :is(.dash-score-visual, .dash-delta-visual) > .num {
+    justify-self: end;
+    color: var(--color-text-2);
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    line-height: 20px;
+    text-align: right;
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-metrics .dash-delta-visual.win-delta-good > .num {
+    color: var(--color-good);
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-metrics .dash-delta-visual.win-delta-bad > .num {
+    color: var(--color-bad);
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-metrics .dash-delta-visual.win-delta-flat > .num {
+    color: var(--color-muted);
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-toggle {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: 0;
+    padding: 0;
+    justify-content: center;
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-toggle .ic { width: 16px; height: 16px; flex: 0 0 auto; }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li :is(.dash-civ-link, .dash-evidence-toggle):focus-visible { outline-offset: 1px; }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-panel { padding: var(--space-2) var(--space-1); }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-table :is(th, td) { padding-inline: var(--space-1); }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-table th { white-space: nowrap; }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-table .dash-status-badge {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0 2px;
+    margin: 0;
+    padding: 2px var(--space-1);
+    border-radius: var(--radius-sm);
+    line-height: 1.3;
+    white-space: normal;
+  }
+  #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-table .dash-status-badge > span { white-space: nowrap; }
+
+  @container age-rank (min-width: 320px) {
+    #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-main {
+      grid-template-columns: 40px 104px minmax(0, 1fr) 44px;
+      column-gap: var(--space-2);
+    }
+    #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-civ-link { gap: var(--space-2); font-size: 14px; }
+    #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-civ-link .ico { width: 24px; height: 24px; }
+    #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li :is(.dash-civ-link, .dash-evidence-toggle):focus-visible { outline-offset: 2px; }
+  }
+
+  @container age-rank (min-width: 384px) {
+    #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-main {
+      grid-template-columns: 40px 112px minmax(0, 1fr) 44px;
+      column-gap: var(--space-2);
+    }
+    #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-civ-link .ico { width: 32px; height: 32px; }
+    #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-mini-metrics :is(.dash-score-visual, .dash-delta-visual) {
+      grid-template-columns: minmax(0, 1fr) 60px;
+      row-gap: 0;
+      column-gap: var(--space-2);
+    }
+    #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-panel { padding: var(--space-3); }
+    #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-table :is(th, td) { padding-inline: var(--space-2); }
+    #dashboard #dash-age-windows .dash-subcard ol.dash-mini-ranking > li .dash-evidence-table .dash-status-badge {
+      flex-wrap: nowrap;
+      gap: 0;
+      margin: var(--space-1) var(--space-1) 0 0;
+      padding: 0 var(--space-2);
+      border-radius: var(--radius-pill);
+      line-height: inherit;
+      white-space: nowrap;
+    }
+  }
+}
 @media (max-width: 480px) {
   #dashboard .econ-pop-row .econ-civ-inline { flex-wrap: wrap; row-gap: 2px; }
   #dashboard .econ-pop-row .econ-civ-inline strong { flex: 1 1 calc(100% - 26px); }
