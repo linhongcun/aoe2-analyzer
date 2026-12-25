@@ -18,7 +18,7 @@ import {
   stripCivSpecificSteadyValues,
 } from '../../src/domain/formationSteadyRoute';
 import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
-import { sanitizeSteadyValuesForLineupSwitch } from '../../src/features/formations/logic/formationQueryParams';
+import { resolveFormationSupplyScopeKey, sanitizeSteadyValuesForLineupSwitch } from '../../src/features/formations/logic/formationQueryParams';
 import { civs } from '../../src/data';
 import { FORMATION_CATALOG } from './helpers/formations';
 
@@ -316,5 +316,16 @@ describe('issue 2584: steady route codec, supply builder & pressure warnings', (
     // 未变更搭配：原样保留 bldg/sites/stech/requiresQueue
     const unchanged = sanitizeSteadyValuesForLineupSwitch(base, { civChanged: false, lineupChanged: false });
     expect(unchanged).toBe(base);
+  });
+
+  it('resolveFormationSupplyScopeKey: 缺省 URL 补全前后保持不变，真实换文明/时代/路线才变更', () => {
+    expect(resolveFormationSupplyScopeKey('Gurjaras', 4, null)).toBe('');
+    expect(resolveFormationSupplyScopeKey('', 4, 'gurjaras-hussar-elephant-archer')).toBe('');
+    const initial = resolveFormationSupplyScopeKey('Gurjaras', 4, 'gurjaras-hussar-elephant-archer');
+    expect(initial).toBe('Gurjaras|4|gurjaras-hussar-elephant-archer');
+    expect(resolveFormationSupplyScopeKey('Gurjaras', 4, 'gurjaras-hussar-elephant-archer')).toBe(initial);
+    expect(resolveFormationSupplyScopeKey('Franks', 4, 'franks-paladin-skirmisher')).not.toBe(initial);
+    expect(resolveFormationSupplyScopeKey('Gurjaras', 3, 'gurjaras-hussar-elephant-archer')).not.toBe(initial);
+    expect(resolveFormationSupplyScopeKey('Gurjaras', 4, 'gurjaras-camel-chakram')).not.toBe(initial);
   });
 });

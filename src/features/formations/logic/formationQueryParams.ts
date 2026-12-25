@@ -269,6 +269,11 @@ export function buildDisplayedFormationShareParams(input: {
   });
 }
 
+/** issue 2584: 以实际解析出的文明/时代/路线生成供给面板作用域键，避免缺省 URL 补全触发卸载。 */
+export function resolveFormationSupplyScopeKey(civEn: string, age: 2 | 3 | 4, routeId: string | null | undefined): string {
+  return civEn && routeId ? `${civEn}|${age}|${routeId}` : '';
+}
+
 /** issue 2584: 切换文明/路线/分支/候选未重建队列时统一回退 bldg->pace，清不适用地点与科技覆写。 */
 export function sanitizeSteadyValuesForLineupSwitch(
   values: FormationSteadyQueryValues,

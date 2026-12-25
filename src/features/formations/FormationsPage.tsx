@@ -64,28 +64,31 @@ export default function FormationsPage() {
   );
 
   const rawBackfillForRelic = (location.state as { formationBackfillReceipt?: FormationBackfillReceipt } | null)?.formationBackfillReceipt ?? null;
-  const parsedForScope = useMemo(() => new URLSearchParams(location.search), [location.search]);
-  const supplyScopeKey = `${parsedForScope.get('civ') ?? ''}|${parsedForScope.get('age') ?? ''}|${parsedForScope.get('route') ?? ''}`;
-  const receiptAutoOpenKey = rawBackfillForRelic?.hasSupplyChanges ? `${supplyScopeKey}|${rawBackfillForRelic.receiptId ?? 'rs'}` : '';
   const [supplyPanelOpenByScope, setSupplyPanelOpenByScope] = useState<Record<string, boolean>>({});
   const [seenAutoOpenKey, setSeenAutoOpenKey] = useState('');
-  if (receiptAutoOpenKey && receiptAutoOpenKey !== seenAutoOpenKey) {
-    setSeenAutoOpenKey(receiptAutoOpenKey);
-    setSupplyPanelOpenByScope((prev) => ({ ...prev, [supplyScopeKey]: true }));
-  }
-  const supplyPanelOpen = Boolean(supplyPanelOpenByScope[supplyScopeKey]);
-  const [supplyDraftErrState, setSupplyDraftErrState] = useState<{ scope: string; hasError: boolean }>({ scope: '', hasError: false });
-  const hasSupplyDraftError = supplyDraftErrState.scope === supplyScopeKey && supplyDraftErrState.hasError;
-  const setHasSupplyDraftError = useCallback(
-    (hasError: boolean) => setSupplyDraftErrState((prev) => (prev.scope === supplyScopeKey && prev.hasError === hasError ? prev : { scope: supplyScopeKey, hasError })),
-    [supplyScopeKey],
+  const isSupplyOpenForScope = useCallback(
+    (scope: string) => Boolean(scope && (supplyPanelOpenByScope[scope] || rawBackfillForRelic?.hasSupplyChanges)),
+    [rawBackfillForRelic?.hasSupplyChanges, supplyPanelOpenByScope],
   );
-  const proj = useFormationsProjection(location.search, supplyPanelOpen);
+  const proj = useFormationsProjection(location.search, isSupplyOpenForScope);
   const {
     queryState, ageInvalid, queryAge, activeCivEn, activeCiv, formationsData, catalog, allRoutes,
     explicitRouteId, routeInvalid, effectiveAge, formalRoutes, activeRoute, canonicalPick,
     activeBundle, displayedBundle, projectionPending, projectionError, anyResourceError, handleRetry, clearRetryingCiv, steadyQuery,
+    supplyScopeKey,
   } = proj;
+  const receiptAutoOpenKey = supplyScopeKey && rawBackfillForRelic?.hasSupplyChanges ? `${supplyScopeKey}|${rawBackfillForRelic.receiptId ?? 'rs'}` : '';
+  if (receiptAutoOpenKey && receiptAutoOpenKey !== seenAutoOpenKey) {
+    setSeenAutoOpenKey(receiptAutoOpenKey);
+    setSupplyPanelOpenByScope((prev) => (prev[supplyScopeKey] ? prev : { ...prev, [supplyScopeKey]: true }));
+  }
+  const supplyPanelOpen = Boolean(supplyScopeKey && supplyPanelOpenByScope[supplyScopeKey]);
+  const [supplyDraftErrState, setSupplyDraftErrState] = useState<{ scope: string; hasError: boolean }>({ scope: '', hasError: false });
+  const hasSupplyDraftError = Boolean(supplyScopeKey && supplyDraftErrState.scope === supplyScopeKey && supplyDraftErrState.hasError);
+  const setHasSupplyDraftError = useCallback(
+    (hasError: boolean) => setSupplyDraftErrState((prev) => (prev.scope === supplyScopeKey && prev.hasError === hasError ? prev : { scope: supplyScopeKey, hasError })),
+    [supplyScopeKey],
+  );
 
   useEffect(() => {
     if (queryState.needsCanonicalize && queryState.canonicalSearch !== undefined) {

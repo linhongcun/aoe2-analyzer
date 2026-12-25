@@ -1,4 +1,4 @@
-import { expect, expectAxeClean, expectNoHorizontalOverflow, test } from './fixtures';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, openHash as openHashOn, test, watchPageErrors } from './fixtures';
 
 const DESKTOP = { width: 1280, height: 900 } as const;
 
@@ -478,5 +478,83 @@ test('issue 2584: 同文明换搭配/分支/候选回退节奏模式且非法供
     await input.fill(c.goodValue);
     await expect(fineTune, `${c.label} restored link`).toHaveAttribute('href', /#\/production\?/);
     await expect(footerProd, `${c.label} footer restored`).toBeEnabled();
+  }
+});
+
+test('issue 2584: 空白阵容页与文明详情入口首次逐键输入 20/31 不折面板不截断并核对生产参数', async ({ page, browser, openHash }) => {
+  test.setTimeout(120_000);
+
+  // 1. 空白 #/formations 选择瞿折罗 -> 展开供给 -> 逐键输入 20 完整落盘且精调转出 20
+  await openHash('/formations', { ready: '[data-testid="formations-empty"]', viewport: DESKTOP, theme: 'light' });
+  await page.locator('.formation-empty-picker .cp-trigger').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Gurjaras"]').click();
+  await expect(page).toHaveURL(/#\/formations\?civ=Gurjaras$/);
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  const sheepInput = page.getByTestId('fm-steady-msheep-input');
+  await sheepInput.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('20', { delay: 60 });
+  await expect(sheepInput).toBeFocused();
+  await expect(sheepInput).toHaveValue('20');
+  await expect(page).toHaveURL(/age=4/);
+  await expect(page).toHaveURL(/route=gurjaras-hussar-elephant-archer/);
+  await expect(page).toHaveURL(/[?&]msheep=20(?:&|$)/);
+  await page.getByTestId('fm-steady-supply-production').click();
+  await expect(page).toHaveURL(/#\/production\?.*msheep=20/);
+  const prodHash = await page.evaluate(() => window.location.hash);
+  const fmRaw = new URLSearchParams(prodHash.split('?')[1] ?? '').get('fm');
+  expect(JSON.parse(fmRaw ?? '{}').prevSupply?.msheep).toBe('20');
+  const baseOrigin = new URL(page.url()).origin + '/';
+
+  // 2. 390 浅色独立冷开空白入口逐键输入越界 31 -> 不收起、不失焦、报越界错、双入口禁用；再逐键改 20 恢复
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: baseOrigin });
+  try {
+    const p2 = await ctx2.newPage();
+    const checkErrors = watchPageErrors(p2);
+    await openHashOn(p2, '/formations', { ready: '[data-testid="formations-empty"]', theme: 'light' });
+    await p2.locator('.formation-empty-picker .cp-trigger').click();
+    await p2.locator('.cp-panel .cp-opt[data-civ="Gurjaras"]').click();
+    await p2.getByTestId('fm-steady-supply-toggle').click();
+    const sheep2 = p2.getByTestId('fm-steady-msheep-input');
+    await sheep2.click();
+    await p2.keyboard.press('ControlOrMeta+a');
+    await p2.keyboard.type('31', { delay: 60 });
+    await expect(sheep2).toBeFocused();
+    await expect(sheep2).toHaveValue('31');
+    await expect(p2.locator('#fm-steady-msheep-input-err')).toBeVisible();
+    await expect(p2.getByTestId('fm-steady-supply-production')).toBeDisabled();
+    await expect(p2.getByTestId('fm-action-production')).toBeDisabled();
+    await p2.keyboard.press('ControlOrMeta+a');
+    await p2.keyboard.type('20', { delay: 60 });
+    await expect(sheep2).toBeFocused();
+    await expect(sheep2).toHaveValue('20');
+    await expect(p2.locator('#fm-steady-msheep-input-err')).toHaveCount(0);
+    await expect(p2.getByTestId('fm-steady-supply-production')).toHaveAttribute('href', /#\/production\?/);
+    await expect(p2.getByTestId('fm-action-production')).toBeEnabled();
+    await expect(p2).toHaveURL(/[?&]msheep=20(?:&|$)/);
+    checkErrors();
+  } finally {
+    await ctx2.close();
+  }
+
+  // 3. 独立冷开文明详情 #/civ/Gurjaras 点击「阵容推荐」进入 -> 逐键输入 20 完整落盘
+  const ctx3 = await browser.newContext({ viewport: DESKTOP, baseURL: baseOrigin });
+  try {
+    const p3 = await ctx3.newPage();
+    const checkErrors = watchPageErrors(p3);
+    await openHashOn(p3, '/civ/Gurjaras', { ready: 'main a[href="#/formations?civ=Gurjaras"]', theme: 'light' });
+    await p3.locator('main a[href="#/formations?civ=Gurjaras"]').first().click();
+    await expect(p3).toHaveURL(/#\/formations\?civ=Gurjaras$/);
+    await p3.getByTestId('fm-steady-supply-toggle').click();
+    const sheep3 = p3.getByTestId('fm-steady-msheep-input');
+    await sheep3.click();
+    await p3.keyboard.press('ControlOrMeta+a');
+    await p3.keyboard.type('20', { delay: 60 });
+    await expect(sheep3).toBeFocused();
+    await expect(sheep3).toHaveValue('20');
+    await expect(p3).toHaveURL(/[?&]msheep=20(?:&|$)/);
+    checkErrors();
+  } finally {
+    await ctx3.close();
   }
 });
