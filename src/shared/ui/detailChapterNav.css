@@ -1,68 +1,244 @@
-/* issue 1639：四类百科详情页共享单行横向粘性下划线章节导航栏（全语义令牌，零硬编码色值）。 */
+/* issue 2567：五类详情页共享吸顶无底色章节导航栏（不透明 --color-bg 画布、44px --color-selected 实心胶囊、38px 轨道渐隐与 ≤900px 两列菜单）。 */
 nav.detail-chapters {
   position: sticky;
   top: var(--detail-nav-top, var(--nav-h));
-  z-index: 4;
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  align-items: stretch;
-  gap: 0 12px;
+  z-index: 6;
+  display: block;
   width: 100%;
   margin: 0;
-  padding: 0 max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
+  padding: 6px max(var(--ds-gutter, var(--page-gutter, 40px)), calc((100% - var(--ds-content-max, var(--content-max, 1200px))) / 2));
   border: 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-line);
   border-radius: 0;
-  background: var(--color-surface);
+  background: var(--color-bg);
+  box-shadow: none;
+  overflow: visible;
+}
+nav.detail-chapters:has(.cp-panel),
+nav.detail-chapters.is-menu-open { z-index: 60; }
+
+nav.detail-chapters .dc-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+}
+nav.detail-chapters .dc-menu-wrap {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+nav.detail-chapters .dc-mobile-wrap { display: none; min-width: 0; }
+nav.detail-chapters .dc-track {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  margin: -4px;
+  padding: 4px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
-nav.detail-chapters::-webkit-scrollbar { display: none; }
-nav.detail-chapters :is(a, button) {
+nav.detail-chapters .dc-track::-webkit-scrollbar { display: none; }
+nav.detail-chapters .dc-track.has-right-fade:not(.has-left-fade) {
+  -webkit-mask-image: linear-gradient(90deg, var(--color-text) 0%, var(--color-text) calc(100% - 38px), transparent 100%);
+  mask-image: linear-gradient(90deg, var(--color-text) 0%, var(--color-text) calc(100% - 38px), transparent 100%);
+}
+nav.detail-chapters .dc-track.has-left-fade:not(.has-right-fade) {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) 100%);
+}
+nav.detail-chapters .dc-track.has-left-fade.has-right-fade {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) calc(100% - 38px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) calc(100% - 38px), transparent 100%);
+}
+
+nav.detail-chapters .dc-track > :is(a, button),
+nav.detail-chapters .dc-mobile-toggle {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   min-width: 44px;
   min-height: 44px;
   margin: 0;
-  padding: 0 2px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-bottom: 2.5px solid transparent;
-  border-radius: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text-2);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
   line-height: 1.4;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
-nav.detail-chapters :is(a, button):hover { background: transparent; color: var(--color-text); }
-nav.detail-chapters :is(a, button)[aria-current='location'] {
-  border-bottom-color: var(--color-accent-graphic);
+nav.detail-chapters .dc-mobile-toggle .ic { flex: 0 0 auto; width: 16px; height: 16px; }
+nav.detail-chapters .dc-mobile-toggle > span { min-width: 0; }
+nav.detail-chapters .dc-track > :is(a, button)[aria-current='location'],
+nav.detail-chapters .dc-mobile-toggle[aria-current='location'] {
+  border: 0;
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+  font-weight: 750;
+}
+nav.detail-chapters .dc-mobile-toggle[aria-expanded='true'] {
+  border: 1px solid var(--color-control-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+@media (hover: hover) {
+  nav.detail-chapters .dc-track > :is(a, button):not(:disabled):not([aria-current='location']):hover,
+  nav.detail-chapters .dc-mobile-toggle:not([aria-current='location']):hover {
+    background: var(--color-control);
+    color: var(--color-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  nav.detail-chapters .dc-track > :is(a, button)[aria-current='location']:hover,
+  nav.detail-chapters .dc-mobile-toggle[aria-current='location']:hover {
+    background: var(--color-selected);
+    color: var(--color-on-selected);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+nav.detail-chapters .dc-track > :is(a, button):not(:disabled):not([aria-current='location']):active,
+nav.detail-chapters .dc-mobile-toggle:not([aria-current='location']):active {
+  background: var(--color-control);
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 2px var(--color-text-2);
+}
+nav.detail-chapters .dc-track > :is(a, button):disabled {
   background: transparent;
-  color: var(--color-accent);
+  color: var(--color-muted);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+nav.detail-chapters .dc-track > :is(a, button):focus-visible,
+nav.detail-chapters .dc-mobile-toggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-pill);
+}
+nav.detail-chapters .dc-track > :is(a, button)[aria-current='location']:focus-visible,
+nav.detail-chapters .dc-mobile-toggle[aria-current='location']:focus-visible {
+  outline: 2px solid var(--color-on-selected);
+  outline-offset: -4px;
+  border-radius: var(--radius-pill);
+}
+
+/* 右侧唯一文明选择器外部排布（不触及选择器内部结构） */
+nav.detail-chapters .dc-civ {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+nav.detail-chapters .dc-civ-label {
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+nav.detail-chapters .dc-civ .civpick { min-width: 0; max-width: 100%; }
+nav.detail-chapters .dc-civ .cp-trigger {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 3px 10px 3px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
-nav.detail-chapters :is(a, button):focus-visible {
+nav.detail-chapters .dc-civ .cp-trigger:hover {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-2);
+}
+nav.detail-chapters .dc-civ .cp-trigger[aria-invalid='true'] { border-color: var(--color-warn); }
+nav.detail-chapters .dc-civ :is(.cp-x, .cp-desktop-close, .cp-sheet-close) {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-2);
+}
+nav.detail-chapters .dc-civ :is(.cp-x, .cp-desktop-close, .cp-sheet-close):hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+nav.detail-chapters .dc-civ :is(.cp-filter-toggle, .cp-empty-action) {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+nav.detail-chapters .dc-civ .cp-panel :is(button, a, input):focus-visible {
   outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-  border-radius: 4px;
+  outline-offset: 2px;
 }
-nav.detail-chapters.has-right-fade:not(.has-left-fade) {
-  -webkit-mask-image: linear-gradient(90deg, var(--color-text) 0%, var(--color-text) calc(100% - 38px), transparent 100%);
-  mask-image: linear-gradient(90deg, var(--color-text) 0%, var(--color-text) calc(100% - 38px), transparent 100%);
+
+@media (min-width: 901px) {
+  nav.detail-chapters .dc-civ .cp-panel { left: auto; right: 0; }
 }
-nav.detail-chapters.has-left-fade:not(.has-right-fade) {
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) 100%);
-}
-nav.detail-chapters.has-left-fade.has-right-fade {
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) calc(100% - 38px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, var(--color-text) 38px, var(--color-text) calc(100% - 38px), transparent 100%);
+
+@media (max-width: 900px) {
+  nav.detail-chapters.dc-has-civ .dc-inner { gap: var(--space-2); }
+  nav.detail-chapters.dc-has-civ .dc-mobile-wrap { display: flex; flex: 1 1 auto; min-width: 0; }
+  nav.detail-chapters.dc-has-civ .dc-mobile-toggle { flex: 0 1 auto; max-width: 100%; }
+  nav.detail-chapters.dc-has-civ .dc-track { display: none; }
+  nav.detail-chapters.dc-has-civ .dc-track.is-open {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 11px);
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    max-height: calc(100dvh - var(--detail-nav-top, var(--nav-h)) - var(--detail-chapter-bar-h, 57px) - 16px);
+    margin: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg);
+    box-shadow: var(--shadow-3);
+    overflow-y: auto;
+    overflow-x: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  nav.detail-chapters.dc-has-civ .dc-track.is-open > :is(a, button) {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    border: 1px solid var(--color-line);
+  }
+  nav.detail-chapters.dc-has-civ .dc-track.is-open > :is(a, button)[aria-current='location'] {
+    border-color: transparent;
+  }
+  nav.detail-chapters .dc-civ { flex: 0 1 auto; max-width: 48%; }
+  nav.detail-chapters .dc-civ-label { display: none; }
 }

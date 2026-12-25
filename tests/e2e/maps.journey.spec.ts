@@ -16,7 +16,7 @@ import {
   test,
   type Page,
 } from './helpers/journey';
-import { assertChapterJump, assertOpeningReadingLayout } from './mapsOpeningJourney';
+import { assertChapterJump, assertMapChapterSpyAndProvenance, assertOpeningReadingLayout } from './mapsOpeningJourney';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -389,6 +389,7 @@ test('Modeled opening dedup, chapter keyboard focus & responsive reading order',
       expect(await page.locator('#map-wb-provenance-details').evaluate((el: HTMLDetailsElement) => el.open), `${label} provenance opens`).toBe(true);
       await page.keyboard.press('Enter');
       expect(await page.locator('#map-wb-provenance-details').evaluate((el: HTMLDetailsElement) => el.open), `${label} provenance closes`).toBe(false);
+      await assertMapChapterSpyAndProvenance(page, { opening: vp.opening, provenance: vp.width <= 720 ? '口径' : '数据口径' }, label);
       await expectNoHorizontalOverflow(page, `${label} opening overflow`);
       await expectNoWrappedNums(page, '#map-details', `${label} opening wrapped nums`);
     }

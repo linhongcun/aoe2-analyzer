@@ -5,6 +5,11 @@ import {
   openBuildingCivFrom,
   settleBuildingCivGuide,
 } from '../../src/features/buildings/buildingCivGuide';
+import {
+  measureChapterFade,
+  observeDetailChapterSpy,
+  scrollChapterItemIntoView,
+} from '../../src/shared/utils/entityPreviewShared';
 
 interface FakeElement {
   id: string;
@@ -230,5 +235,158 @@ describe('buildingCivGuide（issue 2058）', () => {
     settleBuildingCivGuide('cancel');
     flushFrames(2);
     expect(scrollToSpy).toHaveBeenCalledWith({ top: 640, left: 0, behavior: 'auto' });
+  });
+});
+
+describe('observeDetailChapterSpy / measureChapterFade / scrollChapterItemIntoView', () => {
+  it('measureChapterFade 在 2px 容差内不显示渐隐，溢出时按左右滚动位置切换', () => {
+    expect(measureChapterFade({ scrollWidth: 302, clientWidth: 300, scrollLeft: 0 } as HTMLElement)).toEqual({ left: false, right: false });
+    expect(measureChapterFade({ scrollWidth: 420, clientWidth: 300, scrollLeft: 0 } as HTMLElement)).toEqual({ left: false, right: true });
+    expect(measureChapterFade({ scrollWidth: 420, clientWidth: 300, scrollLeft: 50 } as HTMLElement)).toEqual({ left: true, right: true });
+    expect(measureChapterFade({ scrollWidth: 420, clientWidth: 300, scrollLeft: 120 } as HTMLElement)).toEqual({ left: true, right: false });
+  });
+
+  it('scrollChapterItemIntoView 首末项贴边、中间项预留 42px 渐隐与焦环安全区', () => {
+    const scrollTo = vi.fn();
+    const makeTrack = (scrollLeft: number) =>
+      ({ scrollWidth: 600, clientWidth: 300, scrollLeft, scrollTo, getBoundingClientRect: () => ({ left: 0, width: 300 }) }) as unknown as HTMLElement;
+    const makeBtn = (left: number, width: number) =>
+      ({ offsetLeft: left, offsetWidth: width, getBoundingClientRect: () => ({ left, width }) }) as unknown as HTMLElement;
+
+    scrollChapterItemIntoView(makeTrack(90), makeBtn(0, 60), true, false);
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, behavior: 'auto' });
+
+    scrollChapterItemIntoView(makeTrack(0), makeBtn(520, 80), false, true);
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 300, behavior: 'auto' });
+
+    scrollChapterItemIntoView(makeTrack(0), makeBtn(240, 60), false, false);
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 42, behavior: 'auto' });
+  });
+
+  it('共享 scroll-spy 支持折叠末节触底保护、锁定防闪、手动收起回退与滚轮打断', () => {
+    let scrollY = 0;
+    let docHeight = 2000;
+    let rafId = 1;
+    const rafs = new Map<number, FrameRequestCallback>();
+    const listeners = new Map<string, Set<EventListener>>();
+    const cssVars = new Map<string, string>();
+    const sections = new Map<string, { top: number; rect: { top: number; bottom: number; height: number } }>([
+      ['sec-topology', { top: 300, rect: { top: 300, bottom: 700, height: 400 } }],
+      ['sec-resources', { top: 700, rect: { top: 700, bottom: 1100, height: 400 } }],
+      ['sec-opening', { top: 1100, rect: { top: 1100, bottom: 1700, height: 600 } }],
+      ['sec-provenance', { top: 1700, rect: { top: 1700, bottom: 1750, height: 50 } }],
+    ]);
+    const flush = (times = 1) => {
+      for (let i = 0; i < times; i++) {
+        const list = [...rafs.entries()];
+        rafs.clear();
+        for (const [, cb] of list) cb(0);
+      }
+    };
+    const add = (t: string, fn: EventListener) => { if (!listeners.has(t)) listeners.set(t, new Set()); listeners.get(t)!.add(fn); };
+    const rem = (t: string, fn: EventListener) => { listeners.get(t)?.delete(fn); };
+
+    vi.stubGlobal('window', {
+      innerHeight: 800,
+      get scrollY() { return scrollY; },
+      requestAnimationFrame: (cb: FrameRequestCallback) => { const id = rafId++; rafs.set(id, cb); return id; },
+      cancelAnimationFrame: (id: number) => { rafs.delete(id); },
+      setTimeout: vi.fn(() => 99),
+      clearTimeout: vi.fn(),
+      addEventListener: add,
+      removeEventListener: rem,
+    });
+    const root = {
+      style: {
+        getPropertyValue: (k: string) => cssVars.get(k) ?? '',
+        setProperty: (k: string, v: string) => { cssVars.set(k, v); },
+      },
+    };
+    vi.stubGlobal('document', {
+      documentElement: { get scrollHeight() { return docHeight; } },
+      querySelector: (sel: string) => (sel === 'header.topbar' ? { getBoundingClientRect: () => ({ height: 64 }) } : null),
+      getElementById: (id: string) => {
+        const s = sections.get(id);
+        return s ? { getBoundingClientRect: () => s.rect } : null;
+      },
+    });
+
+    const nav = {
+      parentElement: root,
+      closest: () => root,
+      getBoundingClientRect: () => ({ top: 64, bottom: 121, height: 57 }),
+    } as unknown as HTMLElement;
+
+    const excluded = new Set<string>(['sec-provenance']);
+    let preferred: string | null = null;
+    let active: string | null = null;
+    const spy = observeDetailChapterSpy({
+      nav,
+      itemIds: ['sec-topology', 'sec-resources', 'sec-opening', 'sec-provenance'],
+      firstId: 'sec-topology',
+      fallbackBarHeight: 57,
+      fallbackBottom: 121,
+      heightCssVar: '--civ-chapter-bar-height',
+      getExcludedIds: () => excluded,
+      getPreferredId: () => preferred,
+      clearPreferredId: () => { preferred = null; },
+      onActiveId: (id) => { active = id; },
+    });
+    flush(1);
+    expect(cssVars.get('--detail-nav-top')).toBe('64px');
+    expect(cssVars.get('--detail-chapter-bar-h')).toBe('57px');
+    expect(cssVars.get('--civ-chapter-bar-height')).toBe('57px');
+    expect(active).toBe('sec-topology');
+
+    // 折叠态触底不抢占为 sec-provenance，保持 sec-opening
+    scrollY = 1200;
+    spy.schedule();
+    flush(1);
+    expect(active).toBe('sec-opening');
+
+    // 展开态触底即切换为 sec-provenance；再次折叠立即回退 sec-opening
+    excluded.delete('sec-provenance');
+    spy.schedule();
+    flush(1);
+    expect(active).toBe('sec-provenance');
+    excluded.add('sec-provenance');
+    spy.schedule();
+    flush(1);
+    expect(active).toBe('sec-opening');
+
+    // 点选折叠的 sec-provenance 时先锁住目标（不因尚未提交 open 而立刻解锁）
+    spy.lockTarget('sec-provenance');
+    expect(active).toBe('sec-provenance');
+    spy.schedule();
+    flush(1);
+    expect(active).toBe('sec-provenance');
+
+    // React 提交展开后再收起 -> 立即解除锁并回退 sec-opening
+    excluded.delete('sec-provenance');
+    spy.schedule();
+    flush(1);
+    expect(active).toBe('sec-provenance');
+    excluded.add('sec-provenance');
+    spy.schedule();
+    flush(1);
+    expect(active).toBe('sec-opening');
+
+    // 平滑滚动锁定期间经过中间节不闪烁；wheel 打断立刻按真实位置重算
+    scrollY = 200;
+    docHeight = 2000;
+    sections.set('sec-topology', { top: 0, rect: { top: -80, bottom: 320, height: 400 } });
+    sections.set('sec-resources', { top: 400, rect: { top: 100, bottom: 500, height: 400 } });
+    sections.set('sec-opening', { top: 800, rect: { top: 500, bottom: 1100, height: 600 } });
+    spy.lockTarget('sec-opening');
+    expect(active).toBe('sec-opening');
+    spy.schedule();
+    flush(1);
+    expect(active).toBe('sec-opening');
+    for (const fn of listeners.get('wheel') ?? []) fn(new Event('wheel'));
+    flush(1);
+    expect(active).toBe('sec-resources');
+
+    spy.disconnect();
+    vi.unstubAllGlobals();
   });
 });

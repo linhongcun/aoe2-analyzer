@@ -4,7 +4,7 @@
 .civ-background-credit a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--color-link); }
 
 .civ-read {
-  --civ-chapter-bar-height: 45px;
+  --civ-chapter-bar-height: 57px;
   --civ-ink-2: var(--color-text-2);
   --civ-ink-3: var(--color-muted);
   --civ-line: var(--color-border);
@@ -22,7 +22,7 @@
 .civ-read .note, .civ-read .detail-copy-fallback { color: var(--color-muted); font-size: 13px; }
 .civ-read nav.crumbs, .civ-read nav.crumbs a { color: var(--color-muted); }
 .civ-identity, #bonuses, #kit, #techtree, #patches {
-  scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--civ-chapter-bar-height, 45px) + 12px);
+  scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--civ-chapter-bar-height, 57px) + 12px);
 }
 .civ-read :where(h1, h2)[tabindex='-1']:focus:not(:focus-visible), .civ-techtree:focus:not(:focus-visible) { outline: none; }
 .civ-read :where(h1, h2)[tabindex='-1']:focus-visible, .civ-techtree:focus-visible > .civ-tt-title h2 {
@@ -65,7 +65,7 @@
 .civ-read .civ-section-head > h2 .ic, .civ-read .ds-main > section > h2 .ic { width: 20px; height: 20px; flex: none; color: var(--color-accent); }
 
 /* 顶栏面包屑与页头控制条 */
-.civ-read header.civ-identity { overflow: visible; margin-bottom: 0; background: transparent; }
+.civ-read header.civ-identity { overflow: visible; margin-bottom: 0; padding-bottom: var(--space-4); background: transparent; }
 .civ-read .civ-identity:has(.cp-panel) { z-index: 10; }
 .civ-read .civ-identity .dh-hero-bg { display: none; }
 .civ-read .civ-identity .dh-hero-top {
@@ -188,13 +188,6 @@
 }
 .civ-read .civ-identity .civ-techtree-cta:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); color: var(--color-on-accent); }
 .civ-read .civ-identity .civ-techtree-cta .ic { width: 17px; height: 17px; flex: none; }
-
-/* 章节条 */
-.civ-read nav.civ-chapters { align-items: center; gap: 0 var(--space-2); min-height: 45px; border-bottom-color: var(--color-line); background: var(--color-bg); }
-.civ-read nav.civ-chapters :is(a, button) { position: relative; min-height: 32px; margin: 6px 0; padding: 0 12px; border: 0; border-radius: var(--radius-pill); color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 600; }
-.civ-read nav.civ-chapters :is(a, button)::before { content: ''; position: absolute; inset: -6px 0; }
-.civ-read nav.civ-chapters :is(a, button):hover { background: var(--color-surface-2); color: var(--color-text); }
-.civ-read nav.civ-chapters :is(a, button)[aria-current='location'] { background: var(--color-accent); color: var(--color-on-accent); font-weight: 750; }
 
 /* 文明加成网格、团队横幅与内联说明 */
 .civ-read .civ-bonus-catalog-link {

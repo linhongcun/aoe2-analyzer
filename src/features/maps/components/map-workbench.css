@@ -155,7 +155,7 @@ button.map-cal-badge:hover { filter: brightness(0.97); }
 .map-stat-bar-block { gap: 8px; }
 
 /* 两层折叠溯源区与录像清单分页 */
-.map-wb-provenance { margin-top: var(--space-6); padding-top: var(--space-2); border-top: 1px solid var(--color-line); scroll-margin-top: calc(var(--nav-h) + 66px); }
+.map-wb-provenance { margin-top: var(--space-6); padding-top: var(--space-2); border-top: 1px solid var(--color-line); scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 57px) + 12px); }
 .map-wb-provenance > summary, .map-manifest-summary { display: list-item; list-style-position: inside; min-height: 44px; padding: 10px 0; line-height: 1.5; font-weight: 600; font-size: var(--fs-sm); cursor: pointer; }
 .map-wb-table-wrap { overflow-x: auto; max-width: 100%; margin-top: var(--space-2); }
 .map-wb-prov-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
