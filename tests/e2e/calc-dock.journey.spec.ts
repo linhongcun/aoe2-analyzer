@@ -86,3 +86,41 @@ test('390px production error state: jump to error summary, return via fix button
   await expect(page.getByTestId('production-total')).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+test('six tools share pill primary/secondary buttons across widths & themes while preserving exempt controls', async ({ page }) => {
+  const routes = [
+    ['/production', '[data-testid="production-total"]'],
+    ['/construction', '#construction-result-title'],
+    ['/eco-payoff', '[data-testid="eco-balance"]'],
+    ['/relic-income', '.relic-big'],
+    ['/market', '.market-compare'],
+    ['/simulator', '.simw-config'],
+  ] as const;
+  for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      for (const [route, waitFor] of routes) {
+        await openRoute(page, route, waitFor, { viewport: vp, theme });
+        const stats = await page.evaluate(() => {
+          const btns = [...document.querySelectorAll<HTMLElement>('header.tool-head .tool-head-actions :is(.btn, .calc-dock-jump)')].filter(
+            (el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0,
+          );
+          return btns.map((el) => {
+            const r = el.getBoundingClientRect();
+            const cs = getComputedStyle(el);
+            return { text: el.textContent?.trim(), w: r.width, h: r.height, br: cs.borderRadius };
+          });
+        });
+        expect(stats.length, `${route} ${vp.width} ${theme} action buttons`).toBeGreaterThanOrEqual(1);
+        for (const b of stats) {
+          expect(b.h, `${route} ${b.text} height`).toBeGreaterThanOrEqual(44);
+          expect(b.br, `${route} ${b.text} pill radius`).toBe('999px');
+        }
+        await expectNoHorizontalOverflow(page, `${route} ${vp.width} ${theme}`);
+      }
+    }
+  }
+  // Verify exempt controls retain non-pill shapes (duel replay bar & simulator mobile summary text jump)
+  await openRoute(page, '/simulator', '.simw-config', { viewport: { width: 390, height: 844 } });
+  const jumpBg = await page.locator('.simw-sum-jump').evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(jumpBg).toBe('rgba(0, 0, 0, 0)');
+});

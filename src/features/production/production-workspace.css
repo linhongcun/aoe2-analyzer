@@ -1,7 +1,7 @@
 /* 持续生产与阵容补给主工作区样式（已拍平覆写层、合并基础/资源/示例与补给微调，纯消费 tokens.css）。 */
 
 /* —— 共用页头与模式胶囊 —— */
-header.tool-head.prod-head .tool-head-actions :is(.btn, .calc-dock-jump, .tool-more-trigger) { height: 44px; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill); font-size: var(--fs-sm); }
+header.tool-head.prod-head .tool-head-actions :is(.btn, .calc-dock-jump, .tool-more-trigger) { height: 44px; min-height: 44px; padding: 0 var(--space-4); font-size: var(--fs-sm); }
 header.tool-head.prod-head .tool-head-subnav nav.team-sections {
   display: flex; flex-wrap: nowrap; width: fit-content; max-width: 100%; gap: var(--space-1); margin: 0; padding: var(--space-1);
   border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1);
@@ -28,7 +28,7 @@ header.tool-head.prod-head .tool-head-subnav nav.team-sections .prod-mode-item.i
 .production-actions { justify-content: flex-start; }
 .production-page h2 { font-size: var(--fs-h3); font-weight: 700; margin: 0; }
 .production-page h3 { font-size: var(--fs-body); margin: 0; }
-.production-page .btn { min-height: 44px; border-radius: var(--radius-md); }
+.production-page .btn { min-height: 44px; border-radius: var(--radius-pill); }
 .production-conditions { display: grid; align-content: start; gap: var(--space-6); min-width: 0; }
 .production-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1); }
 .production-page label, .production-field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; font-size: var(--fs-sm); }

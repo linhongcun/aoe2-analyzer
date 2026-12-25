@@ -235,7 +235,6 @@ export default function BuildingDetail() {
               onOpenUnlockPanel={ctrl.openUnlockPanel}
               onGuideSelect={ctrl.handleGuideSelect}
             />
-            <BuildingDetailShareCard b={b} civZh={civ ? (civByEn(civ)?.zh ?? civ) : null} age={condition.age} profile={condition.profile} selectedTechCount={condition.selectedTechIds.length} surface={surface} portrait={portrait} />
           </>
         }
         asideLabel="造价与工具"
@@ -313,6 +312,7 @@ export default function BuildingDetail() {
                 <EntityTimeline id="building-history" className="bd-history" headingLevel={2} state={timeline} />
               </>
             )}
+            <BuildingDetailShareCard b={b} civZh={civ ? (civByEn(civ)?.zh ?? civ) : null} age={condition.age} profile={condition.profile} selectedTechCount={condition.selectedTechIds.length} surface={surface} portrait={portrait} />
           </>
         }
       />

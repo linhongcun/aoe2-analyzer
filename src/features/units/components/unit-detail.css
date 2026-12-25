@@ -17,7 +17,7 @@
 .ud .eseg a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 64px; padding: 0 12px; color: var(--color-text-2); background: transparent; border-radius: var(--radius-md); font-size: 13px; }
 .ud .eseg a.on { background: var(--color-surface); color: var(--color-accent); box-shadow: var(--shadow-1); font-weight: 700; }
 .ud .cp-trigger { min-height: 44px; background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); border-radius: var(--radius-md); }
-.ud .detail-copy-button { border-radius: var(--radius-md); }
+.ud .detail-copy-button { border-radius: var(--radius-pill); }
 
 /* 驻军、攻城入口与基础属性格 */
 .ud-garrison-list { margin: var(--space-3) 0 0; }

@@ -148,7 +148,7 @@ button.map-cal-badge:hover { filter: brightness(0.97); }
 .map-manifest-body { padding-top: var(--space-2); border-top: 1px solid var(--color-line); min-width: 0; }
 .map-manifest-status, .map-manifest-empty { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-xs); }
 .map-manifest-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--color-bad); background: var(--color-bad-soft); color: var(--color-bad); font-size: var(--fs-xs); }
-.map-manifest-retry-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--color-bad); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
+.map-manifest-retry-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--color-bad); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
 .map-manifest-meta { gap: 6px 10px; }
 .map-manifest-meta .note { margin: 0; font-size: var(--fs-xs); }
 .map-manifest-date, .map-manifest-band { display: block; margin-top: 2px; color: var(--color-muted); font-size: var(--fs-xs); }

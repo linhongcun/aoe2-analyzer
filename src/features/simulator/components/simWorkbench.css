@@ -36,7 +36,7 @@
 #simwork .civpick .cp-trigger > .ic:last-child { margin-left: auto; flex: none; }
 #simwork .unitpick .cp-trigger .cp-name small { display: none; }
 
-#simwork .simw-detail-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-link); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; white-space: nowrap; }
+#simwork .simw-detail-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-link); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; white-space: nowrap; }
 #simwork .simw-detail-btn:hover { border-color: var(--color-accent-border); background: var(--color-surface-2); }
 #simwork .simw-seg { display: inline-flex; align-items: stretch; padding: 2px; gap: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-control); }
 #simwork .simw-seg button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.2; white-space: nowrap; cursor: pointer; }
@@ -77,7 +77,7 @@
 #simwork .simw-error-card h2 { margin: 0; font-size: var(--fs-h3); color: var(--color-text); }
 #simwork .simw-error-card p { margin: 0; color: var(--color-text-2); line-height: var(--lh-body); }
 #simwork .simw-error-actions { gap: var(--space-3); }
-#simwork .simw-primary-btn { min-width: 44px; min-height: 44px; padding: var(--space-2) var(--space-4); border: 1px solid var(--color-accent); border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
+#simwork .simw-primary-btn { min-width: 44px; min-height: 44px; padding: var(--space-2) var(--space-4); border: 1px solid var(--color-accent); border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
 #simwork .simw-primary-btn:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
 #simwork .simw-secondary-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: var(--color-link); font-size: var(--fs-body); font-weight: 500; text-decoration: none; }
 #simwork .simw-secondary-link:hover { text-decoration: underline; }

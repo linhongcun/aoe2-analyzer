@@ -152,19 +152,22 @@ export default function DuelShareImage({ title, stats, icon, note, mode = 'sim2d
 
   return (
     <section className="share-image" aria-label="分享此页">
-      <div className="share-actions ds-wrap">
+      <div className="share-actions">
         <button
           type="button"
+          className="btn btn-primary"
           disabled={busy}
+          aria-busy={busy ? 'true' : undefined}
           onClick={() => {
             void make();
           }}
         >
-          <Icon name="copy" />
-          {busy ? '正在生成图片…' : error ? '重新生成图片' : modeCopy.button}
+          <Icon name="image" />
+          <span>{busy ? '正在生成图片…' : error ? '重新生成图片' : modeCopy.button}</span>
         </button>
         <button
           type="button"
+          className="btn btn-secondary"
           onClick={() => {
             const request = ++copyReqRef.current;
             const current = () => copyReqRef.current === request;
@@ -184,31 +187,44 @@ export default function DuelShareImage({ title, stats, icon, note, mode = 'sim2d
               });
           }}
         >
-          {activeCopyReceipt?.kind === 'success' ? '链接已复制' : '复制页面链接'}
+          <Icon name="link" />
+          <span>{activeCopyReceipt?.kind === 'success' ? '链接已复制' : '复制页面链接'}</span>
         </button>
       </div>
       <p className="note share-image-note">{modeCopy.note}</p>
-      {error && <p role="alert">{error}</p>}
-      {(activeCopyReceipt?.kind === 'failure' || activeCopyReceipt?.kind === 'unavailable') && (
-        <p role="alert" data-t="share-copy-failure">
-          {activeCopyReceipt.kind === 'unavailable' ? '浏览器无法自动复制，请使用下方链接' : '复制失败，请使用下方链接'}
-        </p>
+      {(error || activeCopyReceipt?.kind === 'failure' || activeCopyReceipt?.kind === 'unavailable') && (
+        <div className="share-alerts">
+          {error && <p role="alert">{error}</p>}
+          {(activeCopyReceipt?.kind === 'failure' || activeCopyReceipt?.kind === 'unavailable') && (
+            <p role="alert" data-t="share-copy-failure">
+              {activeCopyReceipt.kind === 'unavailable' ? '浏览器无法自动复制，请使用下方链接' : '复制失败，请使用下方链接'}
+            </p>
+          )}
+        </div>
       )}
       {preview && (
         <div className="share-preview">
           <img src={preview} width="1200" height="630" alt={`${title}分享图`} />
-          <a href={preview} download="aoe2-share.png">
-            下载 PNG
-          </a>
-          <button type="button" onClick={() => setGenerated(undefined)}>
-            收起图片
-          </button>
-          <p>
-            <a href={url}>打开此分享链接</a>
-          </p>
+          <div className="share-preview-actions">
+            <div className="share-preview-main-actions">
+              <a className="share-download-link" href={preview} download="aoe2-share.png">
+                下载 PNG
+              </a>
+              <button type="button" className="btn btn-secondary" onClick={() => setGenerated(undefined)}>
+                收起图片
+              </button>
+            </div>
+            <a className="share-open-link" href={url}>
+              打开此分享链接
+            </a>
+          </div>
         </div>
       )}
-      {(error || (activeCopyReceipt && activeCopyReceipt.kind !== 'success')) && <a href={url}>{url}</a>}
+      {(error || (activeCopyReceipt && activeCopyReceipt.kind !== 'success')) && (
+        <a className="share-fallback-link" href={url}>
+          {url}
+        </a>
+      )}
     </section>
   );
 }

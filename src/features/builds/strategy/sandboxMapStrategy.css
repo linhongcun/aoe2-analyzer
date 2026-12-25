@@ -160,7 +160,7 @@
 #builds.pane .sbx-ms-phys-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px; border-radius: var(--radius-sm); color: var(--color-link); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
 #builds.pane .sbx-ms-phys-link:hover { text-decoration: underline; }
 #builds.pane .sbx-ms-phys-link .ic { width: 15px; height: 15px; }
-#builds.pane .sbx-ms-btn, #builds.pane .sbx-ms-ghost-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-decoration: none; cursor: pointer; max-width: 100%; }
+#builds.pane .sbx-ms-btn, #builds.pane .sbx-ms-ghost-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-decoration: none; cursor: pointer; max-width: 100%; }
 #builds.pane .sbx-ms-btn:hover:not(:disabled), #builds.pane .sbx-ms-ghost-btn:hover:not(:disabled) { border-color: var(--color-accent-border); }
 #builds.pane .sbx-ms-btn.is-primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
 #builds.pane .sbx-ms-btn.is-primary:hover:not(:disabled) { background: var(--color-accent-hover); }

@@ -351,7 +351,7 @@
 .civ-techtree .tother { margin: 10px 0 0; max-width: none; }
 .civ-tt-diff h3 { margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
 .civ-tt-skel { height: 468px; margin: 0; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg); flex-direction: column; justify-content: center; color: var(--color-muted); font-size: 13px; }
-.civ-tt-retry { min-height: 44px; padding: 0 16px; border-radius: var(--radius-sm); color: var(--color-text); cursor: pointer; }
+.civ-tt-retry { min-height: 44px; padding: 0 16px; border-radius: var(--radius-pill); color: var(--color-text); cursor: pointer; }
 .civ-read .civ-techtree a.tbld { color: var(--color-text); text-decoration: none; }
 .civ-read .civ-techtree a.tbld:hover .tbld-name { text-decoration: underline; }
 
@@ -379,60 +379,6 @@
 .civ-profile-tools a.civ-tool-link.is-featured .civ-tool-name { color: var(--color-on-accent); font-weight: 750; }
 .civ-profile-tools a.civ-tool-link.is-featured :is(.civ-tool-desc, .civ-profile-chevron) { color: var(--color-on-accent); }
 .civ-patches .et-title { margin: 0; font-size: 22px; line-height: 1.3; }
-.civ-read .civ-share-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-6);
-  min-width: 0;
-  padding: var(--space-5) var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-1);
-}
-.civ-read .civ-share-card:has(.share-preview, [role='alert']) { align-items: flex-start; }
-.civ-read .civ-share-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: 44px; }
-.civ-read .civ-share-crest { display: block; flex: 0 0 auto; width: 36px; height: 36px; object-fit: contain; }
-.civ-read .civ-share-head h2 { margin: 0; font-size: var(--fs-h3); font-weight: 700; line-height: 1.3; }
-.civ-read .civ-share-card .share-image { flex: 1 1 auto; min-width: 0; }
-.civ-read .civ-share-card .share-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.civ-read .civ-share-card .share-actions > button {
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-control);
-  color: var(--color-text);
-  font-family: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: 1.25;
-  cursor: pointer;
-}
-.civ-read .civ-share-card .share-actions > button:first-child { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
-.civ-read .civ-share-card .share-actions > button:first-child:hover:not(:disabled) { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
-.civ-read .civ-share-card .share-actions > button:not(:first-child):hover:not(:disabled) { border-color: var(--color-accent-border); }
-.civ-read .civ-share-card .share-actions > button:disabled { opacity: 0.72; cursor: wait; }
-.civ-read .civ-share-card :is(.share-actions > button, .share-image a, .share-preview button):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.civ-read .civ-share-card .share-image > [role='alert'] { margin: var(--space-2) 0 0; color: var(--color-bad); font-size: var(--fs-sm); line-height: 1.45; }
-.civ-read .civ-share-card .share-image > a { margin-top: var(--space-1); color: var(--color-link); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.civ-read .civ-share-card .share-preview { max-width: 720px; margin: var(--space-4) 0 0; }
-.civ-read .civ-share-card .share-preview a { color: var(--color-link); font-size: var(--fs-sm); }
-.civ-read .civ-share-card .share-preview button {
-  margin-left: var(--space-3);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-control);
-  color: var(--color-text);
-  font-family: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-.civ-read .civ-share-card .share-preview p { margin: var(--space-2) 0 0; }
 
 /* 响应式断点 */
 @media (max-width: 1199px) { .civ-read .ds-shell { --ds-gutter: var(--space-8); } }
@@ -452,8 +398,6 @@
   .civ-read .civ-identity:has(.cp-panel) { z-index: 60; }
   .civ-read .civ-identity .civ-crest { width: 60px; height: 60px; }
   .civ-read .civ-identity h1 { font-size: 36px; }
-  .civ-read .civ-share-card { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: var(--space-4); }
-  .civ-read .civ-share-head { min-height: 0; }
 }
 @media (min-width: 721px) and (max-width: 900px) {
   .civ-profile-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
@@ -462,8 +406,6 @@
   .civ-read { padding-bottom: 24px; }
   .civ-read .ds-shell { --ds-gutter: 20px; }
   .civ-read .ds-main > section, .civ-techtree, .civ-patches { padding: var(--space-5) var(--space-4); }
-  .civ-read .civ-share-card .share-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-  .civ-read .civ-share-card .share-actions > button { padding-inline: var(--space-2); font-size: 14px; }
   .civ-read .civ-identity .dh-hero-top { align-items: flex-start; gap: var(--space-4) var(--space-3); padding-top: var(--space-4); }
   .civ-read .civ-identity .dh-hero-top .crumbs-row, .civ-read .civ-top-controls { flex: 1 1 100%; min-width: 0; width: 100%; margin-left: 0; justify-items: stretch; }
   .civ-read .civ-top-actions { flex-wrap: nowrap; justify-content: stretch; gap: 6px; width: 100%; }
@@ -517,7 +459,4 @@
 @media (max-width: 374px) {
   .civ-read .ds-shell { --ds-gutter: 16px; }
   .civ-read .civ-identity .dh-hero-body { padding: var(--space-4); }
-}
-@media (max-width: 359px) {
-  .civ-read .civ-share-card .share-actions { grid-template-columns: minmax(0, 1fr); }
 }

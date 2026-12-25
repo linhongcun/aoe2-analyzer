@@ -134,8 +134,6 @@ export default function TechDetail() {
             totalCivCount={civs.length}
             originTreeCiv={originTreeCiv}
             selectedCiv={ctrl.selectedCiv}
-            cleanShareSearch={ctrl.cleanShareSearch}
-            hasQueryError={ctrl.parsed.hasAnyError}
           />
         }
         chapterNav={<DetailChapterNav items={chapterItems} className="td-jump" routeKey={String(tech.id)} />}

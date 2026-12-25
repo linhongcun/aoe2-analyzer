@@ -429,3 +429,31 @@ test('tech detail special forms: wheelbarrow, bloodlines, guard tower, double-bi
   await page.goBack();
   await expect(page.locator('[data-t="affects-count"]')).toContainText('马来 · 命中 10 / 14 组');
 });
+
+test('tech detail removes hero text copy, unifies footer share card & cleans invalid query params', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openRoute(page, '/tech/22', '[data-t="tech-share-card"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expect(page.locator('#tech .dh-hero').getByRole('button', { name: /复制/ })).toHaveCount(0);
+  const card = page.locator('[data-t="tech-share-card"]');
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('#tech-share-title')).toHaveText('分享织布机资料');
+  await expect(card.locator('#tech-share-desc')).toHaveCount(0);
+  const beforeSource = await page.evaluate(() => {
+    const share = document.querySelector('[data-t="tech-share-card"]');
+    const src = document.querySelector('.detail-source');
+    return Boolean(share && src && (share.compareDocumentPosition(src) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  expect(beforeSource).toBe(true);
+
+  await openRoute(page, '/tech/22?age=9&civ=Franks', '[data-t="tech-share-card"]', { viewport: { width: 390, height: 844 }, theme: 'dark' });
+  await expect(card.locator('#tech-share-desc')).toHaveText('链接已排除无效条件。');
+  const copyBtn = card.getByRole('button', { name: '复制页面链接' });
+  await expect(copyBtn).toHaveAttribute('aria-describedby', 'tech-share-desc');
+  await expect(copyBtn).toHaveCSS('border-radius', '999px');
+  await copyBtn.click();
+  await expect(card.getByRole('button', { name: '链接已复制' })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('civ=Franks');
+  expect(copied).not.toContain('age=9');
+  await expectNoHorizontalOverflow(page, 'tech invalid query 390 dark');
+});

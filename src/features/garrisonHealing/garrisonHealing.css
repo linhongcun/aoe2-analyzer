@@ -31,6 +31,7 @@
   color: var(--color-text); font-size: var(--fs-sm); font-weight: 500; cursor: pointer;
 }
 .healing-page button:where(:not(.cp-trigger, .cp-x, .agep-radio)):disabled { opacity: 0.55; cursor: not-allowed; }
+.healing-page button.healing-action-btn { border-radius: var(--radius-pill); }
 .healing-page button.healing-action-btn.is-primary:not(:disabled) { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
 .healing-page button.healing-action-btn.is-primary:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 .healing-page .ulink { display: inline-flex; align-items: center; min-height: 44px; }

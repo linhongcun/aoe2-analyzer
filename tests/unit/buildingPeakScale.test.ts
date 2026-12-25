@@ -21,6 +21,13 @@ import { healingLink, resolveBuildingHealingHandoff } from '../../src/domain/gar
 import BuildingDetail from '../../src/features/buildings/components/BuildingDetail';
 import { BuildingPeakHoldersModal } from '../../src/features/buildings/components/BuildingPeakHoldersModal';
 import { BuildingPeakPortrait, resolvePeakCellDisplay, resolvePortraitCoverageDisplay } from '../../src/features/buildings/components/BuildingPeakPortrait';
+import { BuildingDetailShareCard } from '../../src/features/buildings/components/BuildingDetailShareCard';
+import { civByEn } from '../../src/data';
+import CivDetailShareCard from '../../src/features/civs/components/CivDetailShareCard';
+import DuelShareImage from '../../src/features/duel/components/DuelShareImage';
+import { TechDetailShareCard } from '../../src/features/techs/components/TechDetailShareCard';
+import { TechHeroCard } from '../../src/features/techs/components/TechHeroCard';
+import { UnitDetailShareCard } from '../../src/features/units/components/UnitDetailShareCard';
 import ShareImage from '../../src/shared/ui/ShareImage';
 import { buildStaticImportGraph, CORE_CATALOG, reachableFrom, TREES } from './helpers/coreContext';
 
@@ -324,5 +331,91 @@ describe('建筑详情七轴文明峰值引擎全量守恒与标杆', () => {
     expect([missingCurrent.currentText, missingCurrent.deltaValue, missingCurrent.deltaText]).toEqual(['数据待核', null, null]);
     const lowerCurrent = makePortrait(undefined, { current: { ...franksFull, hp: 4200 } }).cells.find((c) => c.key === 'hp')!;
     expect([lowerCurrent.deltaValue, lowerCurrent.deltaText]).toEqual([-600, '−600']);
+  });
+
+  it('统一分享卡语义、按钮主次类与科技页头去重契约', () => {
+    const shareHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/building/82'] },
+        createElement(ShareImage, { title: '城堡', stats: [['生命值', '4800']], note: '基础属性', embedded: true, describedBy: 'b-desc' }),
+      ),
+    );
+    expect(shareHtml).toContain('class="share-image"');
+    expect(shareHtml.startsWith('<div class="share-image">')).toBe(true);
+    expect(shareHtml).toContain('class="btn btn-primary"');
+    expect(shareHtml).toContain('class="btn btn-secondary"');
+    expect(shareHtml).toContain('aria-describedby="b-desc"');
+
+    const duelHtml = renderToStaticMarkup(
+      createElement(MemoryRouter, { initialEntries: ['/duel'] }, createElement(DuelShareImage, { title: '游侠 vs 戟兵', stats: [['胜者', '游侠']], note: '战报', mode: 'sim2d' })),
+    );
+    expect(duelHtml).toContain('class="btn btn-primary"');
+    expect(duelHtml).toContain('class="btn btn-secondary"');
+    expect(duelHtml).toContain('图片记录本局终局');
+
+    const castle = getB(82);
+    const castleBase = buildingBase(castle);
+    const castlePortrait = buildBuildingPeakPortraitView({ building: castle, baseStats: castleBase, currentStats: castleBase, singleOwnerZh: null, peakModel: null, treesPending: false, treesError: false });
+    const bShareHtml = renderToStaticMarkup(
+      createElement(MemoryRouter, { initialEntries: ['/building/82'] }, createElement(BuildingDetailShareCard, { b: castle, civZh: null, age: 3, profile: 'base', selectedTechCount: 0, surface: 'overview', portrait: castlePortrait })),
+    );
+    expect(bShareHtml).toContain('role="region"');
+    expect(bShareHtml).toContain('aria-labelledby="building-share-title"');
+    expect(bShareHtml).toContain('分享城堡资料');
+    expect(bShareHtml).toContain('复制页面链接');
+    expect(bShareHtml).toContain('不保存临时搜索词');
+    expect(bShareHtml).toContain('aria-describedby="building-share-desc"');
+
+    const paladin = CORE.unitById[569]!;
+    const uShareHtml = renderToStaticMarkup(
+      createElement(MemoryRouter, { initialEntries: ['/unit/569'] }, createElement(UnitDetailShareCard, { u: paladin, civZh: null, mode: 'base', activeAge: 4, selectedTechCount: 0, archetypeZh: null, portraitView: null })),
+    );
+    expect(uShareHtml).toContain('aria-labelledby="unit-share-title"');
+    expect(uShareHtml).toContain('分享游侠资料');
+    expect(uShareHtml).toContain('复制页面链接');
+    expect(uShareHtml).toContain('详情链接不保存 PK 对手。分享对局请前往单位 PK。');
+    expect(uShareHtml).toContain('aria-describedby="unit-share-desc"');
+
+    const loom = CORE.techById[22]!;
+    const tHeroHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/tech/22'] },
+        createElement(TechHeroCard, { tech: loom, building: CORE.buildingById[loom.b], aliases: [], entries: [], validCivCount: 55, totalCivCount: 56, originTreeCiv: undefined, selectedCiv: '' }),
+      ),
+    );
+    expect(tHeroHtml).not.toContain('复制链接');
+    expect(tHeroHtml).toContain('目录费用与基础时长');
+
+    const tShareClean = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/tech/22'] },
+        createElement(TechDetailShareCard, { tech: loom, entries: [], validCivCount: 55, totalCivCount: 56, hasQueryError: false, cleanShareSearch: '', simResult: null }),
+      ),
+    );
+    expect(tShareClean).toContain('分享织布机资料');
+    expect(tShareClean).toContain('data-share-mode="catalog"');
+    expect(tShareClean).not.toContain('链接已排除无效条件。');
+
+    const tShareErr = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/tech/22?age=9&civ=Franks'] },
+        createElement(TechDetailShareCard, { tech: loom, entries: [], validCivCount: 55, totalCivCount: 56, hasQueryError: true, cleanShareSearch: '?civ=Franks', simResult: null }),
+      ),
+    );
+    expect(tShareErr).toContain('链接已排除无效条件。');
+    expect(tShareErr).toContain('aria-describedby="tech-share-desc"');
+
+    const franks = civByEn('Franks')!;
+    const cShareHtml = renderToStaticMarkup(
+      createElement(MemoryRouter, { initialEntries: ['/civ/Franks'] }, createElement(CivDetailShareCard, { civ: franks })),
+    );
+    expect(cShareHtml).toContain('data-testid="civ-share-card"');
+    expect(cShareHtml).toContain('role="region"');
+    expect(cShareHtml).toContain('aria-labelledby="civ-share-title"');
+    expect(cShareHtml).toContain('分享法兰克资料');
   });
 });

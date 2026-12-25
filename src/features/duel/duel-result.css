@@ -573,7 +573,7 @@
 #duel .pk-unavail-t { display: flex; align-items: flex-start; gap: var(--space-1); margin: 0; font-size: var(--fs-sm); color: var(--color-text); line-height: 20px; }
 #duel .pk-unavail-t span { min-width: 0; flex: 1; }
 #duel .pk-unavail-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
-#duel.pane .pk-act { min-height: 44px; padding-block: 0; border-radius: var(--radius-md); white-space: nowrap; font-size: var(--fs-sm); line-height: 1.4; }
+#duel.pane .pk-act { min-height: 44px; padding-block: 0; border-radius: var(--radius-pill); white-space: nowrap; font-size: var(--fs-sm); line-height: 1.4; }
 #duel .pk-act.pri { background: var(--color-selected); color: var(--color-on-selected); }
 #duel .duel-side[data-unavailable] .duel-side-title, #duel .duel-side[data-unavailable] .duel-head h3, #duel .duel-side[data-unavailable] .duel-head .note,
 #duel .duel-side[data-unavailable] .duel-head .duel-age {

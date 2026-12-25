@@ -84,7 +84,7 @@ header.tool-head .tool-head-actions .tool-more-trigger {
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-pill);
 }
 header.tool-head + .calc-shell-banners:empty { display: none; }
 header.tool-head + .calc-shell-banners:not(:has(> :not(.sr-only))) { display: contents; }

@@ -3,6 +3,7 @@ import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import type { Unit } from '../../../domain/types';
 import type { UnitCoreMode } from '../../../domain/unitCorePreview';
 import type { PeerPortraitViewModel } from '../../../domain/unitPeerRadarView';
+import { img } from '../../../shared/ui/art';
 import ShareImage from '../../../shared/ui/ShareImage';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 
@@ -63,10 +64,13 @@ export function UnitDetailShareCard({
   const footerNote = `数据版本 DE ${DATA_SOURCES.patch.build} · 单位资料对照 · 不代表胜负`;
 
   return (
-    <section className="ud-section ud-share-card" id="unit-share" aria-label="分享资料" data-t="unit-share-card">
-      <div className="ud-share-head">
-        <h2>分享资料</h2>
-        <p className="ud-kicker">详情链接不保存 PK 对手。分享对局请前往单位 PK。</p>
+    <div className="ds-card detail-share-card ud-share-card" id="unit-share" role="region" aria-labelledby="unit-share-title" data-t="unit-share-card">
+      <div className="detail-share-head">
+        <img className="detail-share-icon" src={img(`units/${u.pic}.webp`)} alt="" width={36} height={36} />
+        <div className="detail-share-copy">
+          <h2 id="unit-share-title">分享{u.zh}资料</h2>
+          <p id="unit-share-desc" className="detail-share-note">详情链接不保存 PK 对手。分享对局请前往单位 PK。</p>
+        </div>
       </div>
       <ShareImage
         title={title}
@@ -74,8 +78,10 @@ export function UnitDetailShareCard({
         icon={`img/units/${u.pic}.webp`}
         note={note}
         footerNote={footerNote}
-        copyLabel="复制链接"
+        copyLabel="复制页面链接"
+        describedBy="unit-share-desc"
+        embedded
       />
-    </section>
+    </div>
   );
 }

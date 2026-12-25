@@ -377,11 +377,11 @@ export default function UnitDetail() {
               showEngine={showEngine} contextCiv={activeCivEn} invalidCombatProjection={invalidCombatProjection}
               simulatorRoute={simulatorRoute} simNavigationAdapter={simNavigationAdapter} openSim={openSim} closeSim={closeSim}
             />
+            <EntityTimeline id="unit-history" className="ud-history" headingLevel={2} state={timeline} />
             <UnitDetailShareCard
               u={u} civZh={coreState.lockedCiv?.zh ?? null} mode={coreState.effectiveMode} activeAge={coreState.activeAge}
               selectedTechCount={coreState.selectedCount} archetypeZh={peerComparison?.archetypeZh ?? null} portraitView={coreState.portraitView}
             />
-            <EntityTimeline id="unit-history" className="ud-history" headingLevel={2} state={timeline} />
           </>
         }
       />
