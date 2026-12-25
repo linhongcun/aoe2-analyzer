@@ -3,6 +3,7 @@ import type { BuildingProfileMode } from '../../../domain/buildingConditionState
 import type { BuildingPeakPortraitViewModel } from '../../../domain/buildingPeakPortraitView';
 import { AGE_ZH } from '../../../domain/ratings';
 import type { Building } from '../../../domain/types';
+import { img } from '../../../shared/ui/art';
 import ShareImage from '../../../shared/ui/ShareImage';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 
@@ -55,10 +56,24 @@ export function BuildingDetailShareCard({ b, civZh, age, profile, selectedTechCo
   const footerNote = `数据版本 DE ${DATA_SOURCES.patch.build} · 建筑资料对照 · 模拟结果仅作参考`;
 
   return (
-    <section className="ds-card bd-share-card" id="building-share" aria-label="分享此页" data-t="building-share-card">
-      <h2 className="ds-card-title">分享此页</h2>
-      <p className="bd-kicker">复现当前建筑、文明、时代、档位与工作区条件，不保存临时搜索词。</p>
-      <ShareImage title={title} stats={stats} icon={`img/buildings/${b.pic}.webp`} note={conditionNote} footerNote={footerNote} copyLabel="复制页面链接" />
-    </section>
+    <div className="ds-card detail-share-card bd-share-card" id="building-share" role="region" aria-labelledby="building-share-title" data-t="building-share-card">
+      <div className="detail-share-head">
+        <img className="detail-share-icon" src={img(`buildings/${b.pic}.webp`)} alt="" width={36} height={36} />
+        <div className="detail-share-copy">
+          <h2 id="building-share-title">分享{b.zh}资料</h2>
+          <p id="building-share-desc" className="detail-share-note">复现当前建筑、文明、时代、档位与工作区条件，不保存临时搜索词。</p>
+        </div>
+      </div>
+      <ShareImage
+        title={title}
+        stats={stats}
+        icon={`img/buildings/${b.pic}.webp`}
+        note={conditionNote}
+        footerNote={footerNote}
+        copyLabel="复制页面链接"
+        describedBy="building-share-desc"
+        embedded
+      />
+    </div>
   );
 }

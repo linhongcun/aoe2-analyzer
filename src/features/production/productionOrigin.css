@@ -10,7 +10,7 @@
 .prod-origin-copy [role='alert'] { color: var(--color-bad); font-weight: 650; }
 .prod-origin-diff { display: grid; gap: 2px; }
 .prod-origin-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); flex: none; max-width: 430px; }
-.prod-origin-primary, .prod-origin-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm); font-weight: 750; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.prod-origin-primary, .prod-origin-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm); font-weight: 750; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .prod-origin-primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
 .prod-origin-primary:hover:not(:disabled) { background: var(--color-accent-hover); color: var(--color-on-accent); }
 .prod-origin-secondary:hover:not(:disabled) { border-color: var(--color-accent-border); color: var(--color-accent); }

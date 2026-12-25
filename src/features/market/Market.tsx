@@ -340,7 +340,7 @@ export default function Market() {
               <h2 id="market-bad-link-title">方案链接无效或版本不支持</h2>
               <p>两案均已暂停编辑和计算。重置后将恢复两份默认方案。</p>
             </div>
-            <button type="button" className="btn" onClick={resetAll}>恢复两份默认方案</button>
+            <button type="button" className="btn btn-secondary" onClick={resetAll}>恢复两份默认方案</button>
           </section>
         ) : undefined
       }

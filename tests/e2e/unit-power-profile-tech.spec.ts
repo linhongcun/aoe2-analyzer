@@ -395,3 +395,26 @@ test('sample modal clears open state across unit history back and forward', asyn
   await expect(modal).toHaveCount(0);
   expect(await page.evaluate(() => document.activeElement?.textContent ?? '')).not.toContain('关闭说明');
 });
+
+test('unit share card follows history, keeps unit note & restores focus after preview collapse', async ({ page }) => {
+  await openRoute(page, '/unit/569', '[data-t="unit-share-card"]', { viewport: { width: 360, height: 800 }, theme: 'light' });
+  const card = page.locator('[data-t="unit-share-card"]');
+  await expect(page.locator('.ds-full > #unit-history + [data-t="unit-share-card"]')).toHaveCount(1);
+  await expect(card.locator('#unit-share-title')).toHaveText('分享游侠资料');
+  await expect(card.locator('#unit-share-desc')).toHaveText('详情链接不保存 PK 对手。分享对局请前往单位 PK。');
+  const genBtn = card.getByRole('button', { name: '生成分享图' });
+  const copyBtn = card.getByRole('button', { name: '复制页面链接' });
+  await expect(genBtn).toHaveAttribute('aria-describedby', 'unit-share-desc');
+  await expect(copyBtn).toHaveAttribute('aria-describedby', 'unit-share-desc');
+  await expect(genBtn).toHaveCSS('border-radius', '999px');
+  await expect(copyBtn).toHaveCSS('border-radius', '999px');
+  await genBtn.scrollIntoViewIfNeeded();
+  await genBtn.focus();
+  await page.keyboard.press('Enter');
+  await expect(card.locator('.share-preview img')).toBeVisible({ timeout: 10_000 });
+  await expect(genBtn).toBeFocused();
+  await card.getByRole('button', { name: '收起图片' }).click();
+  await expect(card.locator('.share-preview')).toHaveCount(0);
+  await expect(genBtn).toBeFocused();
+  await expectNoHorizontalOverflow(page, 'unit share 360 light');
+});

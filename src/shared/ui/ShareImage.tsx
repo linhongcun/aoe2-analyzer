@@ -27,9 +27,23 @@ export interface ShareImageProps {
   copyLabel?: string;
   /** 可选查询串覆写（例如详情页遇到非法 URL 参数时传入已清洗的静态查询串），未传时维持当前路由 search。 */
   searchOverride?: string;
+  /** 可选外部辅助说明元素 ID，关联到生成与复制两个主操作按钮。 */
+  describedBy?: string;
+  /** 嵌入具名分享卡时使用普通容器，避免在 region 内重复嵌套 landmark。 */
+  embedded?: boolean;
 }
 /** 与页面使用相同的文字/计算结果；只绘图，不重新推导战斗结论。 */
-export default function ShareImage({ title, stats, icon, note, footerNote, copyLabel = '复制页面链接', searchOverride }: ShareImageProps) {
+export default function ShareImage({
+  title,
+  stats,
+  icon,
+  note,
+  footerNote,
+  copyLabel = '复制页面链接',
+  searchOverride,
+  describedBy,
+  embedded = false,
+}: ShareImageProps) {
   const { pathname, search, key: locationKey } = useLocation();
   const [generated, setGenerated] = useState<{ signature: string; baseSignature: string; data: string }>();
   const [error, setError] = useState('');
@@ -38,6 +52,9 @@ export default function ShareImage({ title, stats, icon, note, footerNote, copyL
   const theme = useDocumentTheme();
   const reqIdRef = useRef(0);
   const copyReqRef = useRef(0);
+  const genBtnRef = useRef<HTMLButtonElement>(null);
+  const prevBusyRef = useRef(false);
+  const restoreFocusRef = useRef(false);
   const baseUri = typeof document === 'undefined' ? 'https://example.invalid/' : document.baseURI;
   const effectiveSearch = searchOverride !== undefined ? searchOverride : search;
   const url = sharePageUrl(pathname, effectiveSearch, baseUri);
@@ -58,10 +75,36 @@ export default function ShareImage({ title, stats, icon, note, footerNote, copyL
     if (baseSigRef.current === baseSignature) return;
     baseSigRef.current = baseSignature;
     reqIdRef.current++;
+    restoreFocusRef.current = false;
     setBusy(false);
     setError('');
     setGenerated(undefined);
   }, [baseSignature]);
+  useEffect(() => {
+    if (!restoreFocusRef.current) return undefined;
+    const cancel = () => {
+      restoreFocusRef.current = false;
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target !== genBtnRef.current) restoreFocusRef.current = false;
+    };
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('focusin', onFocusIn, true);
+    return () => {
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('focusin', onFocusIn, true);
+    };
+  }, [busy]);
+  useEffect(() => {
+    if (prevBusyRef.current && !busy && restoreFocusRef.current) {
+      restoreFocusRef.current = false;
+      const active = document.activeElement;
+      if (!active || active === document.body || active === document.documentElement) {
+        genBtnRef.current?.focus({ preventScroll: true });
+      }
+    }
+    prevBusyRef.current = busy;
+  }, [busy]);
   useEffect(
     () => () => {
       reqIdRef.current++;
@@ -70,8 +113,9 @@ export default function ShareImage({ title, stats, icon, note, footerNote, copyL
     [],
   );
   const preview = generated?.signature === signature ? generated.data : undefined;
-  const make = async () => {
+  const make = async (restoreFocus = false) => {
     const req = ++reqIdRef.current;
+    if (restoreFocus) restoreFocusRef.current = true;
     setBusy(true);
     setError('');
     try {
@@ -131,27 +175,38 @@ export default function ShareImage({ title, stats, icon, note, footerNote, copyL
   };
   useEffect(() => {
     if (busy || error || !generated || generated.signature === signature || generated.baseSignature !== baseSignature) return undefined;
-    const redraw = window.setTimeout(() => void make(), 0);
+    const redraw = window.setTimeout(() => void make(false), 0);
     return () => window.clearTimeout(redraw);
     // make 读取最新签名与主题；只需由签名变化触发，避免把生成函数本身变成重复依赖。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, generated, busy, error, baseSignature]);
 
+  const hasCopyAlert = activeCopyReceipt?.kind === 'failure' || activeCopyReceipt?.kind === 'unavailable';
+  const showFallbackUrl = Boolean(error) || hasCopyAlert;
+  const Wrapper = embedded ? 'div' : 'section';
+  const wrapperProps = embedded ? { className: 'share-image' } : { className: 'share-image', 'aria-label': '分享此页' };
+
   return (
-    <section className="share-image" aria-label="分享此页">
-      <div className="share-actions ds-wrap">
+    <Wrapper {...wrapperProps}>
+      <div className="share-actions">
         <button
+          ref={genBtnRef}
           type="button"
+          className="btn btn-primary"
           disabled={busy}
+          aria-busy={busy ? 'true' : undefined}
+          aria-describedby={describedBy}
           onClick={() => {
-            void make();
+            void make(true);
           }}
         >
-          <Icon name="copy" />
-          {busy ? '生成中…' : '生成分享图'}
+          <Icon name="image" />
+          <span>{busy ? '生成中…' : '生成分享图'}</span>
         </button>
         <button
           type="button"
+          className="btn btn-secondary"
+          aria-describedby={describedBy}
           onClick={() => {
             const request = ++copyReqRef.current;
             const current = () => copyReqRef.current === request;
@@ -171,28 +226,50 @@ export default function ShareImage({ title, stats, icon, note, footerNote, copyL
               });
           }}
         >
-          {activeCopyReceipt?.kind === 'success' ? '链接已复制' : copyLabel}
+          <Icon name="link" />
+          <span>{activeCopyReceipt?.kind === 'success' ? '链接已复制' : copyLabel}</span>
         </button>
       </div>
-      {error && <p role="alert">{error}</p>}
-      {(activeCopyReceipt?.kind === 'failure' || activeCopyReceipt?.kind === 'unavailable') && (
-        <p role="alert" data-t="share-copy-failure">
-          {activeCopyReceipt.kind === 'unavailable' ? '浏览器无法自动复制，请使用下方链接' : '复制失败，请使用下方链接'}
-        </p>
+      {(error || hasCopyAlert) && (
+        <div className="share-alerts">
+          {error && <p role="alert">{error}</p>}
+          {hasCopyAlert && (
+            <p role="alert" data-t="share-copy-failure">
+              {activeCopyReceipt.kind === 'unavailable' ? '浏览器无法自动复制，请使用下方链接' : '复制失败，请使用下方链接'}
+            </p>
+          )}
+        </div>
       )}
       {preview && (
         <div className="share-preview">
           <img src={preview} width="1200" height="630" alt={`${title}分享图`} />
-          <a href={preview} download="aoe2-share.png">
-            下载 PNG
-          </a>
-          <button onClick={() => setGenerated(undefined)}>收起图片</button>
-          <p>
-            <a href={url}>打开此分享链接</a>
-          </p>
+          <div className="share-preview-actions">
+            <div className="share-preview-main-actions">
+              <a className="share-download-link" href={preview} download="aoe2-share.png">
+                下载 PNG
+              </a>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setGenerated(undefined);
+                  genBtnRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                收起图片
+              </button>
+            </div>
+            <a className="share-open-link" href={url}>
+              打开此分享链接
+            </a>
+          </div>
         </div>
       )}
-      {(error || (activeCopyReceipt && activeCopyReceipt.kind !== 'success')) && <a href={url}>{url}</a>}
-    </section>
+      {showFallbackUrl && (
+        <a className="share-fallback-link" href={url}>
+          {url}
+        </a>
+      )}
+    </Wrapper>
   );
 }

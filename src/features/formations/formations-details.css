@@ -9,7 +9,7 @@
 .fm-details-toggle[aria-expanded='true'] { border-color: var(--color-border); background: var(--color-surface-2); color: var(--color-text); }
 .fm-details-toggle .ic { width: 16px; height: 16px; }
 .fm-details-toggle[aria-expanded='true'] .fm-details-chevron { transform: rotate(180deg); }
-.fm-tool-btn { padding: 0 var(--space-4); background: var(--color-surface-2); color: var(--color-text); }
+.fm-tool-btn { padding: 0 var(--space-4); border-radius: var(--radius-pill); background: var(--color-surface-2); color: var(--color-text); }
 .fm-tool-btn:hover:not(:disabled) { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); }
 .fm-tool-btn:disabled { opacity: 0.46; cursor: not-allowed; }
 .fm-tool-btn .ic { width: 15px; height: 15px; }

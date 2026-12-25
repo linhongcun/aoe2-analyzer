@@ -7,6 +7,7 @@
   color: var(--color-text); font-size: var(--fs-sm); font-weight: 500; cursor: pointer;
 }
 .siege-page button:where(:not(.cp-trigger, .cp-x, .agep-radio)):disabled { opacity: 0.55; cursor: not-allowed; }
+.siege-page button.siege-action-btn { border-radius: var(--radius-pill); }
 .siege-page button.siege-action-btn.is-primary:not(:disabled) { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
 .siege-page button.siege-action-btn.is-primary:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 .siege-note { color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.5; }

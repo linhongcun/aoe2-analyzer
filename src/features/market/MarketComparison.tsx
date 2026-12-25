@@ -93,7 +93,7 @@ export function MarketComparison({
               {invalid ? (
                 <div data-market-critical={index}>
                   <p className="market-invalid">待修正，本案暂停计算。</p>
-                  <button type="button" className="btn" onClick={() => onFixPlan(index as 0 | 1)}>
+                  <button type="button" className="btn btn-secondary" onClick={() => onFixPlan(index as 0 | 1)}>
                     修正方案 {letter}
                   </button>
                 </div>

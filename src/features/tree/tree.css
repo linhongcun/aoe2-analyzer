@@ -116,7 +116,7 @@
 /* 不可用项汇总 */
 .tsum-toggle, .tsum button {
   min-height: 44px; min-width: 44px; padding: 8px 14px;
-  border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill);
   background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 13px; cursor: pointer;
 }
 .tsum-toggle[aria-expanded='true'] { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }

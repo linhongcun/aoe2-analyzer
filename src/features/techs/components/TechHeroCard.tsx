@@ -3,7 +3,6 @@ import type { TechEffectEntry } from '../../../domain/techDetailView';
 import { techTypeMark } from '../../../domain/techDetailView';
 import type { Building, Civ, Tech } from '../../../domain/types';
 import { AgeImg, BuildingIcon, CostView, TechIcon, TechReleaseBadge } from '../../../shared/ui/art';
-import { CopyPageLink } from '../../../shared/ui/DetailBlocks';
 import { DetailHero } from '../../../shared/ui/DetailHero';
 import { Icon } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
@@ -21,8 +20,6 @@ export interface TechHeroCardProps {
   readonly totalCivCount: number;
   readonly originTreeCiv: Civ | undefined;
   readonly selectedCiv: string;
-  readonly cleanShareSearch: string;
-  readonly hasQueryError: boolean;
 }
 
 function hasAnyPositiveCost(cost: Tech['cost']): boolean {
@@ -38,8 +35,6 @@ export function TechHeroCard({
   totalCivCount,
   originTreeCiv,
   selectedCiv,
-  cleanShareSearch,
-  hasQueryError,
 }: TechHeroCardProps) {
   const mark = techTypeMark(tech.type);
   const ageLabel = techAgeTagLabel(tech);
@@ -126,21 +121,7 @@ export function TechHeroCard({
           </div>
           <div className="td-hero-panel-foot">
             <span className="td-kicker">目录费用与基础时长</span>
-            <CopyPageLink
-              syncLabelWithVisibleText
-              label="复制链接"
-              copiedLabel="已复制链接"
-              fallbackMessage="无法自动复制，请选中链接手动复制。"
-              fallbackInputLabel="详情链接"
-              searchOverride={cleanShareSearch}
-              resetKey={`tech:${tech.id}:${cleanShareSearch}`}
-            />
           </div>
-          {hasQueryError && (
-            <p className="td-kicker td-share-clean-note" role="status">
-              链接已排除无效条件。
-            </p>
-          )}
         </div>
       }
     />

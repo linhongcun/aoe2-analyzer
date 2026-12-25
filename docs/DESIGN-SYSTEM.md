@@ -81,7 +81,7 @@
   - **文明单选统一约定**：凡从文明名单单选一个文明的控件，必须复用 `src/shared/ui/CivPicker.tsx`，禁止新增文明 `<select>`；宿主布局必须采用 `<label htmlFor={id}>` 兄弟结构，严禁使用 `<label>` 包裹 `<CivPicker>`（避免弹层内非交互区点击被转发给触发器导致误关闭）；位于页面右侧列的实例须在 `@media (min-width: 901px)` 为 `.cp-panel` 设置 `left: auto; right: 0;` 防右溢；特殊空值走 `none`、无效旧值走 `emptyText` + `invalid`、瞬态跳转走 `value=""` + `restoreFocusOnSelect={false}`。
   - **时代单选统一约定**：凡从游戏时代（黑暗/封建/城堡/帝王及可选全量首项）单选一个时代的控件，必须复用 `src/shared/ui/AgePicker.tsx`，禁止新增原生时代 `<select>` 或手写平铺时代按钮组；表单配置与紧凑筛选用 `variant="popover"`（采用 `<label htmlFor={id}>` 兄弟结构，严禁 `<label>` 包裹组件，紧凑横排传 `widthMode="auto"`）；原有一键切换（目录图标栏、工作台、对比、攻城、数据看板）用 `variant="inline"`（`inlineStyle="chips" | "segmented" | "grid"`，统一 `radiogroup`/`radio`/`radioKeyboard`）；空选项（「全部」「全部时代」「不限」「全时代最高」）与无效旧值（「无效时代：…」）严禁借用具体时代图标；单代只读说明维持静态文本，不渲染单选项控件。
 - 分享/图形：`ShareImage`、`Radar`。Canvas 必须读取计算后的 CSS 令牌并随主题重绘，不得硬编码颜色。
-- 新增视觉原语：`.ds-section-head`、`.ds-kicker`、`.ds-diamond`、`.btn-primary`、`.btn-secondary`。共享基础原语与统一全局 `:focus-visible` / `.num` / `.nw` / `.sr-only` / 卡片面板（`.ds-panel` / `.ds-card` / `.ds-subcard` / `.ds-surface`）/ 布局（`.ds-row*` / `.ds-wrap*` / `.ds-stack*` / `.ds-grid*`）/ 软状态色（`.ds-pill` / `.ds-tone-*`）集中定义于 `src/shared/styles/primitives.css`，四类选择器（`CivPicker` / `UnitPicker` / `UnitOptionPicker` / `AgePicker`）共享 `src/shared/styles/picker-base.css`；Props、ARIA、`data-*` 测试钩子和键盘顺序没有产品授权不得改变。
+- 新增视觉原语：`.ds-section-head`、`.ds-kicker`、`.ds-diamond`、`.btn-primary`、`.btn-secondary`。共享基础原语与统一全局 `:focus-visible` / `.num` / `.nw` / `.sr-only` / 卡片面板（`.ds-panel` / `.ds-card` / `.ds-subcard` / `.ds-surface`）/ 布局（`.ds-row*` / `.ds-wrap*` / `.ds-stack*` / `.ds-grid*`）/ 软状态色（`.ds-pill` / `.ds-tone-*`）集中定义于 `src/shared/styles/primitives.css`；`.btn-primary` / `.btn-secondary` 的胶囊圆角、44px 最小触控与五态集中定义于 `src/shared/styles/base.css`；四类详情页通栏分享卡与独立分享按钮集中定义于 `src/shared/styles/share.css`；四类选择器（`CivPicker` / `UnitPicker` / `UnitOptionPicker` / `AgePicker`）共享 `src/shared/styles/picker-base.css`；Props、ARIA、`data-*` 测试钩子和键盘顺序没有产品授权不得改变。
 - 计算与经济工具页沿用紧凑页头、双层配置卡、结论卡的结构；字段报错走条件 `aria-describedby`，页级汇总保持唯一 `role="alert"`。
 - 时间轴色带用 `--color-timeline-*` 与 `--color-on-resource-light/dark`；移动端（`≤720px`）保持 `--lab: 64px`、行高 `28px`、条高 `22px`、字号 `12px`。
 
@@ -103,7 +103,8 @@
 
 - 主按钮 `.btn-primary`：一个区域最多一个，用于最想让玩家做的事。
 - 次按钮 `.btn-secondary`：重置、返回等辅助操作。
-- 独立按钮用胶囊形；步进器、播放条等组合控件里的按钮跟随外层圆角。
+- 独立主/次按钮统一采用胶囊形（`--radius-pill`）、最小高宽 44px 与五态（默认/悬停/按下/聚焦/禁用）；窄屏固定底栏「看结果」出现时动态将「复制方案链接」降为次强调，但两枚按钮圆角保持胶囊。
+- 以下 6 类非独立按钮豁免胶囊轮廓（仍保留焦点与热区）：① 播放条/时间轴传输控件（PK `.br-controls`、沙盘 `.sbx-mini-player` / `.sbx-clock-go`）；② 步进器（`±`）；③ 分段切换/单选组/页签与选择项；④ 输入框、表格行内紧凑操作与快捷档位（如「试算」、订单/沙盘上下移）；⑤ 纯图标按钮（关闭、清空、互换、文明页头图标快捷复制）；⑥ 无底无边纯文字跳转（如 `.simw-sum-jump`、`.ud-live-sum-jump`、页尾相关链接）。
 - 删除等破坏性操作才用红色。图标与文字之间留 `--space-1` 以上间距。
 
 ### 输入框与选择器
@@ -130,8 +131,10 @@
 | 页面     | 从上到下                                                                 | 参考页         |
 | -------- | ------------------------------------------------------------------------ | -------------- |
 | 百科目录 | 面包屑 → 页名与一句说明 → 白色筛选卡 → 结果数与视图切换 → 列表，右侧速览 | `#/units`      |
-| 百科详情 | 面包屑 → 身份卡 → 吸顶章节导航 → 正文与右侧工具栏 → 更新日志 → 来源      | `#/unit/569`   |
+| 百科详情 | 面包屑 → 身份卡 → 吸顶章节导航 → 正文与右侧工具栏 → 更新日志 → 通栏分享卡 → 来源 / 页脚 | `#/unit/569`   |
 | 工具     | 面包屑 → 页名、说明与复制 / 重置 → 左侧配置、右侧结果 → 说明 → 相关工具  | `#/eco-payoff` |
+
+- 文明、单位、建筑、科技四类详情页统一在正文通栏末尾放白色轻卡 `.detail-share-card`（`分享{对象名}资料` + 一主一次胶囊按钮「生成分享图」「复制页面链接」，保留各自诚实上下文说明）；建筑在 `sim` / `garrison` 工作区形态下同样置于对应工作区后。文明保留页头 44×44 纯图标快捷复制；科技移除页头重复文字复制按钮，无效参数清理提示迁入分享卡。地图详情维持页顶唯一胶囊「复制地图资料」。
 
 - 工具页手机端先放配置，用底部操作条「看结果」跳转；攻城和驻军回血先放结果，是既定例外。
 - 多步配置的序号统一写 `1 / 2 / 3`，用 `.ds-step-badge`。
@@ -163,7 +166,6 @@
 | 工具页页尾                       | [#2574](https://github.com/linhongcun/aoe2-analyzer/issues/2574) |
 | 地图详情卡片                     | [#2575](https://github.com/linhongcun/aoe2-analyzer/issues/2575) |
 | 单位 PK 结果区层级               | [#2576](https://github.com/linhongcun/aoe2-analyzer/issues/2576) |
-| 主按钮圆角与分享区               | [#2577](https://github.com/linhongcun/aoe2-analyzer/issues/2577) |
 
 ## 10. 新页面 / 新功能接入 8 步核对清单
 

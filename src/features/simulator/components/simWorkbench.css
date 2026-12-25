@@ -114,7 +114,7 @@
 #simwork .simw-error-card h2 { margin: 0; font-size: var(--fs-h3); color: var(--color-text); }
 #simwork .simw-error-card p { margin: 0; color: var(--color-text-2); line-height: var(--lh-body); }
 #simwork .simw-error-actions { gap: var(--space-3); }
-#simwork .simw-primary-btn { min-width: 44px; min-height: 44px; padding: var(--space-2) var(--space-4); border: 1px solid var(--color-accent); border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
+#simwork .simw-primary-btn { min-width: 44px; min-height: 44px; padding: var(--space-2) var(--space-4); border: 1px solid var(--color-accent); border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
 #simwork .simw-primary-btn:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
 #simwork .simw-secondary-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: var(--color-link); font-size: var(--fs-body); font-weight: 500; text-decoration: none; }
 #simwork .simw-secondary-link:hover { text-decoration: underline; }

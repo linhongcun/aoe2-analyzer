@@ -79,7 +79,7 @@
   min-width: 44px;
   padding: 0 12px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text-2);
   font-size: 13px;
@@ -155,7 +155,7 @@
 .bd-tools-guide-desc { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.45; }
 .bd-tools-guide-list { display: flex; flex-direction: column; gap: var(--space-2); }
 .bd-cost-col .bd-btn:is(.bd-btn-ready, .bd-btn-guide) { width: 100%; justify-content: space-between; min-height: 44px; padding: var(--space-2) var(--space-3); color: var(--color-text); font-weight: 600; }
-.bd-cost-col .bd-btn.bd-btn-guide { border: 1px dashed var(--color-accent-border); background: var(--color-surface); text-align: left; cursor: pointer; transition: border-color 0.15s ease; }
+.bd-cost-col .bd-btn.bd-btn-guide { border: 1px dashed var(--color-accent-border); border-radius: var(--radius-pill); background: var(--color-surface); text-align: left; cursor: pointer; transition: border-color 0.15s ease; }
 .bd-cost-col .bd-btn.bd-btn-guide:hover { border-style: solid; border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent-soft) 100%, var(--color-surface)); color: var(--color-text); }
 .bd-tool-main { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .bd-guide-cue { display: inline-flex; align-items: center; gap: var(--space-1); flex: 0 0 auto; color: var(--color-accent); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
@@ -297,7 +297,7 @@
 #building.bd .bd-cost-col .bd-tools-ready:last-child,
 #building.bd .bd-cost-col > :last-child { margin-bottom: 0; }
 
-/* 响应式断点（完整保留 901-959 单列、721-959 侧栏双列、>=960 双栏与手机排版） */
+/* 响应式断点（完整保留 901-959 单列、>=960 双栏与手机排版） */
 @media (min-width: 901px) {
   #building.bd nav.bd-jump .bd-jump-civ .cp-panel { left: auto; right: 0; }
 }
@@ -305,9 +305,6 @@
   #building.bd .ds-grid.has-aside { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: none; column-gap: 0; }
   #building.bd .ds-grid.has-aside > :is(.ds-main, .ds-aside, .ds-main-rest) { grid-area: auto; }
   #building.bd .ds-aside-sticky { position: static; top: auto; }
-}
-@media (min-width: 721px) and (max-width: 959px) {
-  #building.bd .ds-aside-sticky { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 }
 @media (min-width: 960px) {
   #building.bd .ds-grid.has-aside { grid-template-columns: minmax(0, 1fr) 320px; column-gap: 20px; }

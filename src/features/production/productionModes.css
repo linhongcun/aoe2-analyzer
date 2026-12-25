@@ -14,7 +14,8 @@
 .army-fields, .army-editor-columns { gap: var(--space-4); }
 .army-cost-page label, .army-field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .army-cost-page input:not([type='checkbox']), .army-cost-page select { width: 100%; min-width: 0; min-height: 44px; border-radius: var(--radius-sm); }
-.army-cost-page .btn { min-width: 44px; min-height: 44px; border-radius: var(--radius-md); }
+.army-cost-page .btn { min-width: 44px; min-height: 44px; border-radius: var(--radius-pill); }
+.army-unit-row > .army-section-heading > .btn { border-radius: var(--radius-md); }
 .army-section-heading, .army-actions { gap: var(--space-3); }
 .army-section-heading :is(h2, h3) { margin: 0; }
 .army-boundary { align-items: start; padding: var(--space-4); border-radius: 8px; line-height: 1.6; }
@@ -127,7 +128,7 @@ header.tool-head + .army-boundary { margin-top: 0; }
 .train-total-tech.is-invalid { background: var(--color-warn-soft); border-radius: var(--radius-sm); padding: var(--space-2); }
 .train-total-tech small, .train-total-page .note { color: var(--color-text-2); }
 .train-total-tech small { display: block; }
-.train-total-entry, .train-total-page .btn { min-height: 44px; border-radius: var(--radius-md); }
+.train-total-entry, .train-total-page .btn { min-height: 44px; border-radius: var(--radius-pill); }
 .train-total-entry { display: inline-flex; align-items: center; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); text-decoration: none; }
 .train-total-manual { margin-bottom: var(--space-4); }
 

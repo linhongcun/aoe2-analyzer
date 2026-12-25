@@ -175,7 +175,7 @@
 .map-bf-right-slot-stack { gap: var(--space-4); min-width: 0; }
 .map-bf-rms-placeholder { margin-top: 0; border-left: 4px solid var(--color-accent); gap: var(--space-3); }
 .map-bf-rms-desc { margin: 0; font-size: var(--fs-sm); line-height: 1.6; }
-.map-bf-switch-4v4-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--color-accent-border); border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.map-bf-switch-4v4-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--color-accent-border); border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .map-bf-switch-4v4-btn:hover { background: var(--color-accent-hover); }
 .map-bf-rms-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .map-bf-rms-item { gap: 4px; min-width: 0; padding: 10px 12px; }

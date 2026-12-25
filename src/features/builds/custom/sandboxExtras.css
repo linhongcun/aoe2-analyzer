@@ -127,7 +127,7 @@
 #builds.pane .sbx-receipt-item-note { margin: 0; color: var(--color-text-2); min-width: 0; overflow-wrap: break-word; }
 
 /* —— 沙盘送入单位 PK 导出弹层与双栏卡（z-index 50/51 严低于 CivPicker 60/61） —— */
-#builds.pane .sde-launch-slot, #builds.pane .sde-launch-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 6px 14px; border: 1px solid var(--color-accent); border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; text-align: center; }
+#builds.pane .sde-launch-slot, #builds.pane .sde-launch-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 6px 14px; border: 1px solid var(--color-accent); border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; text-align: center; }
 #builds.pane .sde-launch-slot:hover:not(:disabled), #builds.pane .sde-launch-action:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 #builds.pane .sde-launch-slot:disabled, #builds.pane .sde-launch-action:disabled { opacity: 0.55; cursor: not-allowed; }
 #builds.pane .sde-launch-slot .ic, #builds.pane .sde-launch-action .ic { width: 16px; height: 16px; flex: none; }
@@ -175,7 +175,7 @@
 #builds.pane .sde-block-summary { margin: 0; flex: 1 1 220px; align-items: flex-start; font-size: var(--fs-xs); font-weight: 700; color: var(--color-bad); line-height: 1.45; }
 #builds.pane .sde-block-summary .ic, #builds.pane .sde-generic-prompt .ic { width: 15px; height: 15px; margin-top: 2px; flex: none; }
 #builds.pane .sde-foot-actions { margin-left: auto; }
-#builds.pane .sde-cta, #builds.pane .sde-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 8px 16px; border-radius: var(--radius-md); font: inherit; font-size: var(--fs-sm); font-weight: 700; text-decoration: none; cursor: pointer; }
+#builds.pane .sde-cta, #builds.pane .sde-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 8px 16px; border-radius: var(--radius-pill); font: inherit; font-size: var(--fs-sm); font-weight: 700; text-decoration: none; cursor: pointer; }
 #builds.pane .sde-cta.is-ready { border: 1px solid var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
 #builds.pane .sde-cta.is-ready:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); text-decoration: none; }
 #builds.pane .sde-cta.is-blocked { border: 1px solid var(--color-border); background: var(--color-control); color: var(--color-muted); cursor: not-allowed; }
@@ -204,7 +204,7 @@
 #builds.pane .sde-generic-prompt.is-ok { color: var(--color-good); }
 #builds.pane .sde-side-scout-skip, #builds.pane .sde-empty-desc { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-text-2); }
 #builds.pane .sde-empty-desc { color: var(--color-text); }
-#builds.pane .sde-jump-btn { justify-self: start; display: inline-flex; min-height: 44px; padding: 6px 12px; border: 1px solid var(--color-accent); border-radius: var(--radius-md); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+#builds.pane .sde-jump-btn { justify-self: start; display: inline-flex; min-height: 44px; padding: 6px 12px; border: 1px solid var(--color-accent); border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
 #builds.pane .sde-cand-box, #builds.pane .sde-cap-box { padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); }
 #builds.pane .sde-cand-head, #builds.pane .sde-cap-title { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text); }
 #builds.pane .sde-cap-title { justify-content: flex-start; color: var(--color-warn); }

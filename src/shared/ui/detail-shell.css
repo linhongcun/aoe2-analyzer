@@ -234,7 +234,7 @@ main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover::before { b
   gap: 6px;
   min-height: 44px;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   font-size: var(--fs-sm);
   font-weight: 600;
   line-height: 1.25;

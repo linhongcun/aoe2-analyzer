@@ -136,7 +136,7 @@
 .fm-duel-scale { grid-column: 1 / -1; padding: 0 var(--fm-gutter) var(--space-4); background: var(--color-surface); }
 .fm-duel-scale-warning { margin: 0 0 var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-bad); border-radius: var(--radius-md); background: var(--color-bad-soft); color: var(--color-bad); font-size: var(--fs-sm); font-weight: 650; }
 .fm-duel-scale-actions { gap: var(--space-2); }
-.fm-duel-scale-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.fm-duel-scale-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .fm-duel-scale-btn:hover:not(:disabled), .fm-duel-scale-btn[aria-expanded='true'] { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); }
 .fm-duel-scale-btn .ic { width: 15px; height: 15px; }
 .fm-duel-scale-preview { margin-top: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface-2); }

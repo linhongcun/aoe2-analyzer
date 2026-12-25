@@ -48,7 +48,7 @@
 }
 #duel.pane .duel-load-error span { flex: 1 1 220px; }
 #duel.pane .duel-load-error button {
-  min-width: 44px; min-height: 44px; border-color: var(--color-bad); border-radius: var(--radius-md); background: var(--color-surface);
+  min-width: 44px; min-height: 44px; border-color: var(--color-bad); border-radius: var(--radius-pill); background: var(--color-surface);
   color: var(--color-bad); font-weight: 700;
 }
 #duel .duel-autoswitch-notice {

@@ -6,7 +6,7 @@
 .fm-help-toggle, .formation-copy-btn, .fm-civ-detail-link, .fm-alt-trigger, .fm-candidate-link, .formation-retry, .formation-secondary-link, .fm-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-width: 44px; min-height: 44px; padding: 0 var(--space-4);
-  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill);
   background: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm); font-weight: 650;
   text-decoration: none; white-space: nowrap; cursor: pointer;
 }
@@ -138,7 +138,7 @@
 .fm-restore-auto-btn {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   min-width: 44px; min-height: 44px; padding: 0 var(--space-3);
-  border: 1px solid var(--color-warn); border-radius: var(--radius-sm);
+  border: 1px solid var(--color-warn); border-radius: var(--radius-pill);
   background: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm); font-weight: 700;
   white-space: nowrap; cursor: pointer;
 }
@@ -168,7 +168,7 @@
 .formation-recovery-list { width: min(520px, 100%); }
 .formation-recovery-btn {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 44px;
-  padding: var(--space-2) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-pill);
   background: var(--color-surface-2); color: var(--color-text); font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer;
 }
 .formation-recovery-btn:hover { border-color: var(--color-accent-border); background: var(--color-accent-soft); }
