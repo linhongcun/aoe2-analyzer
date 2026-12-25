@@ -96,6 +96,8 @@ const CIV_NOTES: ReadonlyMap<string, CivNotes> = new Map([
 ]);
 
 export const CIV_NOTES_KEYS = Object.freeze([...CIV_NOTES.keys()]);
+export const SAXONS_UNMODELED_NOTE_ZH = '撒克逊人建成资源点的赠资 +35 食、+10 石 未计入沙盘。';
+export const WU_UNMODELED_NOTE_ZH = '吴建成军事建筑或码头的赠资 +55 食 未计入沙盘。';
 
 /** 页面「按某文明计」下方的附注：已计入但有未核实部分、或明确不计入的加成。 */
 export function civSimNotes(eco: EcoData, civ: string, boId?: string): string[] {

@@ -56,6 +56,7 @@ export interface DashboardQuery {
   readonly search: string;
   readonly needsReplace: boolean;
   readonly invalidNotice: boolean;
+  readonly invalidKeys?: readonly string[];
   readonly fallbackTab?: string;
   readonly anchorId?: string;
 }
@@ -69,7 +70,7 @@ export const DASHBOARD_VIEW_PARAMS: Readonly<Record<DashboardViewKey, readonly s
   nogold: ['age', 'sort'],
   ceilings: ['ra', 'rc', 'rl', 'da', 'dc', 'dl', 'metric', 'civ'],
   early: ['age', 'kind'],
-  economy: ['age', 'cost', 'tech', 'order', 'knight', 'xbow', 'pike', 'scout', 'res'],
+  economy: ['age', 'cost', 'tech', 'order', 'knight', 'xbow', 'pike', 'scout', 'res', 'farms', 'hc'],
   combat: ['age', 'effect', 'armor', 'use', 'q', 'water', 'limited'],
 });
 
@@ -78,7 +79,7 @@ const DEFAULTS: Readonly<Record<DashboardViewKey, Readonly<Record<string, string
   nogold: { age: '4', sort: 'drop' },
   ceilings: { ra: '4', rc: 'all', rl: '0', da: '4', dc: 'land', dl: '0', metric: 'all' },
   early: { age: 'all', kind: 'all' },
-  economy: { age: 'all', cost: 'total', tech: '202', order: 'fast', knight: 'speed', xbow: 'speed', pike: 'speed', scout: 'speed', res: 'Wood' },
+  economy: { age: 'all', cost: 'total', tech: '202', order: 'fast', knight: 'speed', xbow: 'speed', pike: 'speed', scout: 'speed', res: 'Wood', farms: '36', hc: '0' },
   combat: { age: '0', effect: 'all', armor: 'melee', use: 'all', water: '0', limited: '0' },
 };
 
@@ -88,6 +89,7 @@ const UNIT_METRICS = new Set(['hp', 'atk', 'rof', 'dps', 'ma', 'pa', 'rng', 'spd
 const BUILDING_METRICS = new Set(['food', 'hp', 'atk', 'rof', 'rng', 'ma', 'pa', 'barm', 'gar', 'totalCost', 'stone', 'gold', 'bt']);
 const ALL_METRICS = new Set([...UNIT_METRICS, ...BUILDING_METRICS]);
 const PAYOFF_TECHS = new Set(['202', '203', '221', '55', '182', '278', '279']);
+const ECON_FARM_SCALES = new Set(['12', '24', '36', '48']);
 
 const validMetric = (metric: string, category: string): boolean =>
   metric === 'all' ||
@@ -118,6 +120,8 @@ function validDashboardParam(tab: DashboardViewKey, key: string, value: string, 
       if (key === 'tech') return PAYOFF_TECHS.has(value);
       if (key === 'order') return value === 'fast' || value === 'slow';
       if (key === 'knight' || key === 'xbow' || key === 'pike' || key === 'scout') return value === 'speed' || value === 'villagers';
+      if (key === 'farms') return ECON_FARM_SCALES.has(value);
+      if (key === 'hc') return value === '0' || value === '1';
       return key === 'res' && ['Wood', 'Food', 'Gold', 'Stone'].includes(value);
     case 'combat':
       if (key === 'age') return value === '0' || AGES234.has(value);
@@ -214,6 +218,7 @@ export function resolveDashboardQuery(input: string | URLSearchParams, registere
     search,
     needsReplace: original !== search || rawHash.length > 0,
     invalidNotice: tabKeyInvalid || normalized.invalidKeys.length > 0,
+    ...(normalized.invalidKeys.length > 0 ? { invalidKeys: normalized.invalidKeys } : {}),
     ...(invalidTab ? { fallbackTab: invalidTab } : {}),
     ...(anchorId ? { anchorId } : {}),
   };

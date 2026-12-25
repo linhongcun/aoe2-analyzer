@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import type { FarmScale } from '../../../domain/dashboardEconomyPhysical';
 import { CONSTRUCTION_BENCHMARKS } from '../../../domain/dashboardEconomyTypes';
 import type { GatherRes } from '../../../domain/realCost';
 import { validRelicIncomeData, type RelicIncomeData } from '../../../domain/relicIncome';
@@ -10,6 +11,7 @@ import { readDashboardFocusSection } from '../components/DashboardPrimitives';
 import type { DashboardViewProps } from '../dashboardRegistry';
 import EconomyConstructionSection from './economy/EconomyConstructionSection';
 import EconomyPayoffSection from './economy/EconomyPayoffSection';
+import EconomyPhysicalSection from './economy/EconomyPhysicalSection';
 import EconomyPopHybridSection from './economy/EconomyPopHybridSection';
 import EconomyProductionSection from './economy/EconomyProductionSection';
 import EconomyRelicSection from './economy/EconomyRelicSection';
@@ -25,7 +27,20 @@ const ECON_ANCHORS = [
   { id: 'dash-econ-construction', index: '04', label: '建城与血量' },
   { id: 'dash-econ-relic', index: '05', label: '产金与圣物' },
   { id: 'dash-econ-pop-hybrid', index: '06', label: '人口与混合图' },
+  { id: 'dash-econ-physical', index: '07', label: '多圈农田与林线' },
 ] as const;
+
+function jumpToEconomyAnchor(id: string): void {
+  const section = document.getElementById(id);
+  if (!section) return;
+  const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  const heading = document.getElementById(`${id}-title`) ?? section.querySelector<HTMLElement>('h2, h3');
+  if (heading) {
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: true });
+  }
+}
 
 function useLazySlice<T>(loader: () => Promise<T>) {
   const [state, setState] = useState<{ data: T | null; pending: boolean; error: boolean }>({ data: null, pending: true, error: false });
@@ -70,6 +85,9 @@ export default function EconomyView({ search, onViewParamsChange }: DashboardVie
   } as const;
   const resParam = params.get('res');
   const popResource: GatherRes = resParam === 'Food' || resParam === 'Gold' || resParam === 'Stone' ? resParam : 'Wood';
+  const farmsRaw = params.get('farms');
+  const farmScale: FarmScale = farmsRaw === '12' || farmsRaw === '24' || farmsRaw === '48' ? (Number(farmsRaw) as FarmScale) : 36;
+  const withHandcart = params.get('hc') === '1';
 
   const coreTrees = useCoreTrees();
   const core = coreTrees.core.data;
@@ -109,7 +127,9 @@ export default function EconomyView({ search, onViewParamsChange }: DashboardVie
 
   return (
     <div className="econ-view">
-      <AnchorJumpNav items={ECON_ANCHORS} ariaLabel="经济与爆兵板块快跳" />
+      <div className="econ-anchor-nav-wrap">
+        <AnchorJumpNav items={ECON_ANCHORS} ariaLabel="经济与爆兵板块快跳" onJump={jumpToEconomyAnchor} />
+      </div>
       <EconomyUnitsSection
         ctx={ctx}
         age={discountAge}
@@ -137,6 +157,17 @@ export default function EconomyView({ search, onViewParamsChange }: DashboardVie
       />
       <EconomyRelicSection ctx={ctx} data={relic.data} pending={relic.pending} error={relic.error} onRetry={relic.retry} />
       <EconomyPopHybridSection ctx={ctx} resource={popResource} onResourceChange={(resource) => onViewParamsChange({ res: resource === 'Wood' ? undefined : resource })} />
+      <EconomyPhysicalSection
+        ctx={ctx}
+        farmCount={farmScale}
+        withHandcart={withHandcart}
+        onFilterChange={({ farmCount: nextFarms, withHandcart: nextHc }) =>
+          onViewParamsChange({
+            ...(nextFarms !== undefined ? { farms: nextFarms === 36 ? undefined : String(nextFarms) } : {}),
+            ...(nextHc !== undefined ? { hc: nextHc ? '1' : undefined } : {}),
+          })
+        }
+      />
     </div>
   );
 }

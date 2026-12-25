@@ -6,7 +6,18 @@ import { extractMapSiteDistances, mapNominalMineCaps } from '../../src/domain/bu
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { simulateBuild, type BuildTimeline, type EcoData, type MacroLedgerSample, type Stock } from '../../src/domain/buildSim';
 import { createMacroLedgerRecorder, effectiveTcWoodCost } from '../../src/domain/buildSimMacro';
+import { summarizeEndFarmRings } from '../../src/domain/buildSimFarmRings';
+import { SAXONS_UNMODELED_NOTE_ZH, WU_UNMODELED_NOTE_ZH } from '../../src/domain/buildSimNotes';
+import {
+  extractWoodlineCounterfactualActions,
+  formatCampZoneNameZh,
+  runWoodlineCounterfactual,
+  summarizeWoodlineChipText,
+} from '../../src/domain/sandboxCounterfactual';
 import { planCustomBuild, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
+import { decodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
+import { reconcileDraftForCivAge, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
+import { goalFromDraft } from '../../src/features/builds/custom/plannerAdapter';
 import { projectMapToNaturalFoodConfig } from '../../src/domain/mapModel';
 import {
   extractSandboxSnapshotAt, NON_COMBAT_ECO_UNIT_IDS, symmetricRound,
@@ -233,5 +244,91 @@ describe('sandboxSnapshot & buildSnapshotDataLookup invariants', () => {
     expect(extractSandboxSnapshotAt(maaTl, Number.NaN, { lookup: LOOKUP })).toMatchObject({ clamped: true, atSec: timelineEndSec(maaTl) });
     expect(extractSandboxSnapshotAt(maaTl, -30, { lookup: LOOKUP })).toMatchObject({ clamped: true, atSec: 0 });
     expect(extractSandboxSnapshotAt(maaTl, 99999, { lookup: LOOKUP })).toMatchObject({ clamped: true, atSec: timelineEndSec(maaTl) });
+  });
+});
+
+describe('issue 2587 module A: farm rings, woodline zones, counterfactual & unmodeled notes', () => {
+  const solveQuery = (query: string) => {
+    const qs = query.startsWith('?') ? query.slice(1) : query;
+    const decoded = decodeCustomBuildQuery(new URLSearchParams(qs), rulesForCustomBuild(PLANNER_CTX));
+    const reconciled = reconcileDraftForCivAge(PLANNER_CTX, decoded.draft);
+    return planCustomBuild(PLANNER_CTX, goalFromDraft(reconciled.draft));
+  };
+
+  it('summarizeEndFarmRings excludes reseeding empty plots, idle bound plots, and natural-food workers', () => {
+    // 补种空田反例：46 块田中有 2 块补种/耗尽，在岗仅 44 人
+    const reseed = summarizeEndFarmRings({
+      anchors: 4,
+      eligibleFarmerIds: Array.from({ length: 46 }, (_, i) => i + 1),
+      farmPlots: Array.from({ length: 46 }, (_, i) => ({
+        active: i < 44,
+        remainingFood: i < 44 ? 200 : 0,
+        ownerWorkerId: i + 1,
+      })),
+      directDeposit: true,
+    });
+    expect(reseed).toMatchObject({ anchors: 4, activeFarmers: 44, ringCounts: [32, 12, 0], directDeposit: true });
+
+    // 空闲有粮田反例：田块绑定的农民已借工或受扰不在 eligibleFarmerIds
+    const borrowed = summarizeEndFarmRings({
+      anchors: 2,
+      eligibleFarmerIds: [1, 2],
+      farmPlots: [
+        { active: true, remainingFood: 100, ownerWorkerId: 1 },
+        { active: true, remainingFood: 100, ownerWorkerId: 2 },
+        { active: true, remainingFood: 100, ownerWorkerId: 99 },
+      ],
+      directDeposit: false,
+    });
+    expect(borrowed.activeFarmers).toBe(2);
+    expect(borrowed.ringCounts).toEqual([2, 0, 0]);
+
+    // 无主可工作田受未绑定合格农夫约束
+    const unassigned = summarizeEndFarmRings({
+      anchors: 1,
+      eligibleFarmerIds: [1, 2, 3],
+      farmPlots: [
+        { active: true, remainingFood: 100, ownerWorkerId: 1 },
+        { active: true, remainingFood: 100, ownerWorkerId: null },
+      ],
+      directDeposit: false,
+    });
+    expect(unassigned.activeFarmers).toBe(2);
+  });
+
+  it('Khmer arena 25m 3-TC records 44 active farmers [32, 12, 0] and counterfactual wood gain', () => {
+    const res = solveQuery('?v=1&civ=Khmer&map=arena&bld=109:2&tech=202,203&loom=0&prod=83:109:3&deer=3&hz=25');
+    expect(res.status).toBe('feasible');
+    expect(res.timeline?.macroTrace?.farmRingSummary).toMatchObject({ anchors: 4, activeFarmers: 44, ringCounts: [32, 12, 0], directDeposit: true });
+    expect(res.timeline?.macroTrace?.woodlineRefreshes).toBe(2);
+    const cf = runWoodlineCounterfactual({ ctx: PLANNER_CTX, result: res, timeline: res.timeline! });
+    expect(cf.status).toBe('computed');
+    expect(Math.round(cf.woodDelta ?? 0)).toBe(450);
+    expect(Math.round(cf.netEcoSurplusDelta ?? 0)).toBe(240);
+    expect(summarizeWoodlineChipText(res.timeline?.macroTrace?.woodlineEndZones)).toBe('林线最远退 1 格');
+  });
+
+  it('Armenians 30m distinguishes gold and wood zone 3 names and excludes gold from woodlineEndZones', () => {
+    const res = solveQuery('?v=1&civ=Armenians&map=arabia&bld=109:1&tech=202,203,55&prod=83:109:2,4:87:4&hz=30');
+    expect(res.status).toBe('feasible');
+    const actions = extractWoodlineCounterfactualActions(res.timeline!.observationTrace!);
+    const gold3 = actions.find((a) => a.kind === 'auto_camp' && a.campTask === 'gold' && a.zoneIndex === 2);
+    const wood3 = actions.find((a) => a.kind === 'auto_camp' && a.campTask === 'wood' && a.zoneIndex === 2);
+    expect(gold3?.zoneNameZh).toBe('金区 3');
+    expect(wood3?.zoneNameZh).toBe('林区 3');
+    expect(formatCampZoneNameZh(null, 'wood')).toBe('新增林区');
+    for (const z of res.timeline!.macroTrace!.woodlineEndZones ?? []) {
+      expect(z.buildingId).toBe(1808);
+    }
+    const endCampIds = new Set((res.timeline!.macroTrace!.woodlineEndZones ?? []).map((z) => z.campId));
+    expect(endCampIds.size).toBe(res.timeline!.macroTrace!.woodlineEndZones!.length);
+  });
+
+  it('discloses Saxons and Wu unmodeled notes while preserving simSupport=true', () => {
+    for (const [civ, expectedNote] of [['Saxons', SAXONS_UNMODELED_NOTE_ZH], ['Wu', WU_UNMODELED_NOTE_ZH]] as const) {
+      const res = solveQuery(`?v=1&civ=${civ}&map=arabia&bld=109:1&prod=83:109:2`);
+      expect(res.civSupport?.supported).toBe(true);
+      expect(res.feasibilityNotes).toContain(expectedNote);
+    }
   });
 });

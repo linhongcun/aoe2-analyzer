@@ -6,7 +6,7 @@ import type { Task } from './buildOrder';
 import type { Stock } from './buildSim';
 import { OPENING_SHEEP_SEARCH_TILES, TASK_ZONE, transferDistanceTiles, zoneDistanceTiles, type SiteDistances } from './buildSimPhysics';
 import {
-  clampGoldWalkToDropWorkers, depositWorkerBag, isHarassmentProtectedWorker, isShelteringPhase, setWorkerPhase,
+  clampGoldWalkToDropWorkers, depositWorkerBag, isHarassmentLockedPhase, isHarassmentProtectedWorker, isShelteringPhase, setWorkerPhase,
   stepHarassmentWorkerTick, sumPoolCarriedByRes, tickRedirectedWalkToDrop, TRANSFER_PHASE_PRIORITY,
   transferRelocateGoldWorker, walkOrGather, walkWorkerFromGoldToNewTask as walkGoldWorkerToNewTask,
   type HarassmentWorkerTickContext,
@@ -445,6 +445,14 @@ export function createWorkerPool(
     get workers(): WorkerAgent[] { sched.flushAll(); return workers; },
     /** 只读观测底层工人数组（不触发 sched.flushAll，专供 timelineSeries 分桶统计，严禁调用方写改）。 */
     peekWorkers: (): readonly WorkerAgent[] => workers,
+    activeFarmWorkerIds: (): number[] => {
+      const out: number[] = [];
+      for (let i = 0; i < workers.length; i++) {
+        const w = workers[i]!;
+        if (w.taskIdx === FARM_IDX && !w.borrowed && !isHarassmentLockedPhase(w.phase)) out.push(w.id);
+      }
+      return out;
+    },
     ships,
     invalidateCache: () => { cacheDirty = true; slotDirtyMask |= ALL_CAMP_SLOT_MASK; },
     markCampSlotsDirty,

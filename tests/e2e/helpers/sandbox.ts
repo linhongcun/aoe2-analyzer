@@ -32,8 +32,8 @@ export async function openHorizonSnap(page: Page, expectedHeading?: string): Pro
   await ensureSandboxSummaryOpen(page);
   const toggle = page.getByTestId('sbx-horizon-snap-toggle');
   await expect(toggle).toBeVisible();
-  if (!(await page.getByTestId('cbo-horizon-auto-camps').isVisible())) {
+  if (!(await page.getByTestId('cbo-horizon-eco-sub').isVisible())) {
     await toggle.click();
   }
-  await expect(page.getByTestId('cbo-horizon-auto-camps')).toBeVisible();
+  await expect(page.getByTestId('cbo-horizon-eco-sub')).toBeVisible();
 }

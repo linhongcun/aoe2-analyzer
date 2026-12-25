@@ -7,7 +7,7 @@ import type { GoalValidationError, StartOverrideField } from '../../../domain/cu
 import { resolveSandboxMapCapability, shouldAutoStripWaterGoals } from '../../../domain/sandboxMapCapability';
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import type { SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
-import { toggleHarassmentPreset } from '../harassmentPresets';
+import { activeHarassmentPresetIds, toggleHarassmentPreset } from '../harassmentPresets';
 import type { TimelineChartPrefs } from '../TimelineChart';
 import '../sandboxPrimitives.css';
 import './customBuilds.css';
@@ -17,6 +17,7 @@ import './sandboxPlanBase.css';
 import './sandboxAnimationBar.css';
 import './sandboxTimelineView.css';
 import './sandboxExtras.css';
+import './sandboxInsights.css';
 import '../strategy/sandboxMapStrategy.css';
 import { createCustomBuildCatalog } from './customBuildCatalog';
 import { CustomBuildForm } from './CustomBuildForm';
@@ -148,6 +149,21 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
     if (!draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate'))
       planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { autosolve: true });
   };
+  const handleApplyGoldRelocateStrategy = (strategy: 'build_camp' | 'walk_tc') => {
+    const targetPreset = strategy === 'walk_tc' ? 'gold-relocate-tc-1200' : 'gold-relocate-camp-1200';
+    planner.updateDraft(
+      (d) => {
+        if (activeHarassmentPresetIds(d.harassmentEvents).includes(targetPreset)) return d;
+        return { ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, targetPreset) };
+      },
+      { autosolve: true },
+    );
+    requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus({ preventScroll: true }));
+  };
+  const handleApplyArenaBuyStone = () => {
+    planner.updateDraft((d) => ({ ...d, market: { strategy: 'buy-stone-castle', buyStoneLots: 2 } }), { autosolve: true });
+    requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus({ preventScroll: true }));
+  };
 
   const hasMapRequestError = planner.mapRequestError !== null;
   const hasOpeningDecodeError = planner.openingDecodeError !== null;
@@ -206,6 +222,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
           updateOverrides={planner.updateOverrides} resetOverrides={planner.resetOverrides} setStep={planner.setStep} onEdit={editGoal}
           summaryTotalVillagers={totalVillagers} summaryTargetAge={draft.targetAge} onOpenSummary={() => setSummaryOpen(true)}
           onAddGoldRelocate={handleAddGoldRelocate} onRevealHarassment={handleRevealHarassment}
+          onApplyGoldRelocateStrategy={handleApplyGoldRelocateStrategy} onApplyArenaBuyStone={handleApplyArenaBuyStone}
           restoredReading={savedReading} onSaveReading={setSavedReading} chartPrefs={chartPrefs} onChartPrefsChange={setChartPrefs}
         />
       ) : (

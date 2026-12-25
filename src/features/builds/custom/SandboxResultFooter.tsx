@@ -1,17 +1,24 @@
 /** 沙盘方案阅读视图底部：状态横幅、延展终点折叠快照卡（严守黑森林无 PK 按钮）与移动端单底栏。 */
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Core } from '../../../data';
 import type { MapPhysicalModel } from '../../../domain/mapModel';
 import { evaluateBuildMineDepletion } from '../../../domain/buildMineDepletion';
 import type { BuildTimeline } from '../../../domain/buildSim';
-import { isKhmerCiv, isMuleCartCiv, isSettlementCiv } from '../../../domain/buildSimFarmRings';
-import { isSettlementBuilding } from '../../../domain/buildSimWoodline';
+import { isKhmerCiv } from '../../../domain/buildSimFarmRings';
 import type { CustomBuildPlanResult, StartOverrideField } from '../../../domain/customBuildPlanner';
+import {
+  formatCampZoneNameZh,
+  formatWholeClockMmSs,
+  runWoodlineCounterfactual,
+  summarizeWoodlineChipText,
+  type WoodlineCounterfactualResult,
+} from '../../../domain/sandboxCounterfactual';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
 import { netEcoSurplusOf, symmetricRound, total4Stock, type SandboxTimeSnapshot } from '../../../domain/sandboxSnapshot';
 import { Icon } from '../../../shared/ui/Icon';
 import { hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';
 import { ZeroTcNoLegalActionCard } from './OpeningLedgerSection';
+import type { PlannerContext } from './plannerAdapter';
 import { localizeBlockerText } from './sandboxBlockerCopy';
 import { SandboxDuelLaunchButton } from './SandboxDuelLaunchButton';
 import { RES4, RES_SHORT, SandboxStaleBanner } from './sandboxUiParts';
@@ -156,29 +163,49 @@ export function SandboxResultBanners(props: {
   );
 }
 
+function buildHorizonActionParts(timeline: BuildTimeline): { readonly text: string; readonly hasData: boolean } {
+  const mt = timeline.macroTrace;
+  if (!mt) return { text: '营地动作未知', hasData: false };
+  const autoCamps = isNonNeg(mt.autoCampsBuilt) ? Math.floor(mt.autoCampsBuilt) : null;
+  const refreshes = isNonNeg(mt.woodlineRefreshes) ? Math.floor(mt.woodlineRefreshes) : null;
+  const muleRelocs = isNonNeg(mt.muleRelocations) ? Math.floor(mt.muleRelocations) : null;
+  if (autoCamps === null && refreshes === null && muleRelocs === null) return { text: '营地动作未知', hasData: false };
+  const parts: string[] = [];
+  if ((autoCamps ?? 0) > 0) parts.push(`增营 ${autoCamps}`);
+  if ((refreshes ?? 0) > 0) parts.push(`刷新 ${refreshes}`);
+  if ((muleRelocs ?? 0) > 0) parts.push(`骡车前移 ${muleRelocs}`);
+  return { text: parts.length > 0 ? parts.join(' / ') : '无自动营地动作', hasData: true };
+}
+
+function buildHorizonFarmChipText(timeline: BuildTimeline): string {
+  const fs = timeline.macroTrace?.farmRingSummary;
+  if (!fs) return '在岗农田未知';
+  if (fs.activeFarmers <= 0) return '当前无在岗农田';
+  return `在岗农田 1圈 ${fs.ringCounts[0]} / 2圈 ${fs.ringCounts[1]} / 3圈 ${fs.ringCounts[2]}`;
+}
+
+function fmtSignedInt(val: number): string {
+  const rounded = symmetricRound(val);
+  if (rounded === 0) return '0';
+  return rounded > 0 ? `+${rounded.toLocaleString('en-US')}` : `−${Math.abs(rounded).toLocaleString('en-US')}`;
+}
+
 function buildHorizonPhase2Counts(timeline: BuildTimeline) {
   const mt = timeline.macroTrace;
-  if (!mt) return [];
-  const civ = timeline.civ;
-  const isMule = isMuleCartCiv(civ) || (isNonNeg(mt.muleRelocations) && Math.floor(mt.muleRelocations) > 0) || Boolean(timeline.observationTrace?.muleRelocations?.length);
-  const useSettlement = mt.woodlineRefreshBuildingId != null ? isSettlementBuilding(mt.woodlineRefreshBuildingId) : isSettlementCiv(civ);
-  const specs: readonly { readonly show: boolean; readonly key: string; readonly testId: string; readonly label: string; readonly val: unknown; readonly unit: string }[] = [
-    { show: !isMule, key: 'wood-refresh', testId: 'cbo-horizon-wood-refreshes', label: useSettlement ? '刷新聚落' : '刷新伐木场', val: mt.woodlineRefreshes, unit: '次' },
-    { show: isMule, key: 'mule-reloc', testId: 'cbo-horizon-mule-relocations', label: '骡车前移', val: mt.muleRelocations, unit: '次' },
-    { show: !isKhmerCiv(civ), key: 'farm-anchor', testId: 'cbo-horizon-farm-anchors', label: '补农田交存点', val: mt.autoFarmAnchorsBuilt, unit: '座' },
-  ];
-  return specs.flatMap((s) => {
-    if (!s.show) return [];
-    if (!isNonNeg(s.val)) return [{ key: s.key, testId: s.testId, text: `${s.label} 缺记录` }];
-    const n = Math.floor(s.val);
-    return n > 0 ? [{ key: s.key, testId: s.testId, text: `${s.label} ${n} ${s.unit}` }] : [];
-  });
+  if (!mt || isKhmerCiv(timeline.civ)) return [];
+  if (!isNonNeg(mt.autoFarmAnchorsBuilt)) return [{ key: 'farm-anchor', testId: 'cbo-horizon-farm-anchors', text: '补农田交存点 缺记录' }];
+  const n = Math.floor(mt.autoFarmAnchorsBuilt);
+  return n > 0 ? [{ key: 'farm-anchor', testId: 'cbo-horizon-farm-anchors', text: `补农田交存点 ${n} 座` }] : [];
 }
 
 export function SandboxHorizonSnapCard({
   horizonEndSnap,
   timeline,
   core,
+  result,
+  ctx,
+  resultGeneration,
+  configKey,
   isBfTrial,
   blocked,
   shareDescribed,
@@ -188,16 +215,75 @@ export function SandboxHorizonSnapCard({
   readonly horizonEndSnap: SandboxTimeSnapshot;
   readonly timeline: BuildTimeline;
   readonly core: Core;
+  readonly result?: CustomBuildPlanResult;
+  readonly ctx?: PlannerContext;
+  readonly resultGeneration?: number;
+  readonly configKey?: string;
   readonly isBfTrial: boolean;
   readonly blocked: boolean;
   readonly shareDescribed: string | undefined;
   readonly renderSnapshotActions?: (ctx: { atSec: number; snapshot: SandboxTimeSnapshot }) => ReactNode;
   readonly onOpenDuelEndpoint: (el: HTMLElement | null) => void;
 }) {
+  const cacheKey = `${resultGeneration ?? 0}|${configKey ?? ''}`;
+  const reqIdRef = useRef(0);
+  const rafRef = useRef<number | null>(null);
+  const headingRef = useRef<HTMLElement | null>(null);
+  const [cfOpen, setCfOpen] = useState(false);
+  const [cfState, setCfState] = useState<{
+    readonly key: string;
+    readonly status: 'idle' | 'loading' | 'done' | 'error';
+    readonly data: WoodlineCounterfactualResult | null;
+  }>({ key: cacheKey, status: 'idle', data: null });
+
+  const activeCf = !blocked && cfState.key === cacheKey ? cfState : { key: cacheKey, status: 'idle' as const, data: null };
+
+  useEffect(() => {
+    return () => {
+      reqIdRef.current += 1;
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, [cacheKey, blocked]);
+
   if (!timeline.macroTrace) return null;
   const phase2Counts = buildHorizonPhase2Counts(timeline);
   const tasks = horizonEndSnap.villagers.byTask;
-  const autoCamps = isNonNeg(timeline.macroTrace.autoCampsBuilt) ? Math.floor(timeline.macroTrace.autoCampsBuilt) : '缺记录';
+  const woodChip = summarizeWoodlineChipText(timeline.macroTrace.woodlineEndZones);
+  const actionChip = buildHorizonActionParts(timeline);
+  const farmChip = buildHorizonFarmChipText(timeline);
+
+  const runAttribution = (focusOnDone = false) => {
+    if (blocked || !result || !ctx || activeCf.status === 'loading') return;
+    const myReq = ++reqIdRef.current;
+    const myKey = cacheKey;
+    setCfState({ key: myKey, status: 'loading', data: null });
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        if (reqIdRef.current !== myReq) return;
+        try {
+          const out = runWoodlineCounterfactual({ ctx, result, timeline });
+          if (reqIdRef.current !== myReq) return;
+          setCfState({ key: myKey, status: 'done', data: out });
+          if (focusOnDone) headingRef.current?.focus({ preventScroll: true });
+        } catch {
+          if (reqIdRef.current !== myReq) return;
+          setCfState({ key: myKey, status: 'error', data: null });
+        }
+      });
+    });
+  };
+
+  const handleToggleDetails = (nextOpen: boolean) => {
+    setCfOpen(nextOpen);
+    if (nextOpen && !blocked && activeCf.status === 'idle') runAttribution(false);
+  };
+
+  const cfData = activeCf.data;
+  const mt = timeline.macroTrace;
+  const endZones = cfData?.endZones ?? mt.woodlineEndZones ?? [];
+
   return (
     <section className="cbo-horizon-snap ds-card ds-grid" aria-labelledby="cbo-horizon-snap-title" data-testid="cbo-horizon-snap">
       <div className="cbo-horizon-snap-head ds-row-wrap">
@@ -245,9 +331,8 @@ export function SandboxHorizonSnapCard({
             <dd className="cbo-horizon-snap-sub cbo-horizon-snap-eco-sub" data-testid="cbo-horizon-eco-sub">
               <span className="cbo-horizon-snap-group">经济投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentEco))}</span></span>
               <span className="cbo-horizon-snap-group cbo-horizon-snap-counts">
-                <span className="num nw">新田 {timeline.macroTrace.autoFarmsBuilt}</span>
-                <span className="num nw">补房 {timeline.macroTrace.autoHousesBuilt}</span>
-                <span className="num nw" data-testid="cbo-horizon-auto-camps">自动增营 {autoCamps}</span>
+                <span className="num nw">新田 {mt.autoFarmsBuilt}</span>
+                <span className="num nw">补房 {mt.autoHousesBuilt}</span>
               </span>
               {phase2Counts.length > 0 && (
                 <span className="cbo-horizon-snap-group cbo-horizon-snap-counts" data-testid="cbo-horizon-phase2-counts">
@@ -268,6 +353,116 @@ export function SandboxHorizonSnapCard({
             <dd className="cbo-horizon-snap-sub">军事投入 <span className="num nw">{fmtInt(total4Stock(horizonEndSnap.economy.spentMilitary))}</span></dd>
           </div>
         </dl>
+      </details>
+
+      <div className="sbx-bill-chips" data-testid="sbx-bill-chips">
+        <span className="sbx-bill-chip num nw" data-testid="sbx-bill-woodline">
+          <Icon name="tree-deciduous" />
+          <span>{woodChip}</span>
+        </span>
+        <span className="sbx-bill-chip num nw" data-testid="sbx-bill-actions">
+          <Icon name="hammer" />
+          <span>{actionChip.text}</span>
+        </span>
+        <span className="sbx-bill-chip num nw" data-testid="sbx-bill-farms">
+          <Icon name="wheat" />
+          <span>{farmChip}</span>
+        </span>
+      </div>
+
+      <details
+        className="ds-disclosure sbx-bill-details"
+        open={cfOpen}
+        aria-busy={activeCf.status === 'loading'}
+        onToggle={(e) => handleToggleDetails(e.currentTarget.open)}
+      >
+        <summary ref={headingRef} tabIndex={-1} data-testid="sbx-bill-toggle">
+          <span>查看林线收益与动作时刻</span>
+          <Icon name="chevron-down" className="ic sbx-fold-chevron" />
+        </summary>
+        <div className="sbx-bill-body" data-testid="sbx-bill-body">
+          {blocked && <p className="sbx-bill-note">配置已更改，请重新生成方案。</p>}
+          {!blocked && activeCf.status === 'loading' && (
+            <p className="sbx-bill-note" role="status" aria-live="polite">正在核算林线收益…</p>
+          )}
+          {!blocked && activeCf.status === 'error' && (
+            <div className="sbx-compare-actions">
+              <p id="sbx-bill-err" className="sbx-inline-status is-warn" role="status" aria-live="polite">核算失败。请重试。</p>
+              <button type="button" className="sbx-compare-btn" aria-describedby="sbx-bill-err" onClick={() => runAttribution(true)}>重试</button>
+            </div>
+          )}
+          {!blocked && activeCf.status === 'done' && cfData && (
+            <>
+              {cfData.status === 'missing_observation' && (
+                <p className="sbx-bill-note" role="status" aria-live="polite">缺少观测记录，暂无法核算。请重新生成方案。</p>
+              )}
+              {cfData.status === 'endpoint_mismatch' && (
+                <p className="sbx-bill-note" role="status" aria-live="polite">核算失败。请重试。</p>
+              )}
+              {cfData.status === 'computed' && cfData.woodDelta !== null && cfData.netEcoSurplusDelta !== null && (
+                <>
+                  <p className="sbx-bill-note" role="status" aria-live="polite">
+                    关闭自动刷新和骡车前移作对照，估算至 <span className="num nw">{formatWholeClockMmSs(cfData.horizonSec)}</span>。
+                  </p>
+                  <div className="sbx-bill-metrics">
+                    <div className="sbx-bill-metric">
+                      <span className="sbx-bill-metric-label">累计采木差（估算）</span>
+                      <span className={`sbx-bill-metric-val num nw${cfData.woodDelta > 0 ? ' is-good' : ''}`}>
+                        {fmtSignedInt(cfData.woodDelta)} 木
+                      </span>
+                      <span className="sbx-bill-metric-sub">已计停工影响</span>
+                    </div>
+                    <div className="sbx-bill-metric">
+                      <span className="sbx-bill-metric-label">扣投入净差</span>
+                      <span className={`sbx-bill-metric-val num nw${cfData.netEcoSurplusDelta > 0 ? ' is-good' : cfData.netEcoSurplusDelta < 0 ? ' is-warn' : ''}`}>
+                        {fmtSignedInt(cfData.netEcoSurplusDelta)} 资
+                      </span>
+                      <span className="sbx-bill-metric-sub">已扣经济投入</span>
+                    </div>
+                  </div>
+                </>
+              )}
+              {cfData.status === 'no_refresh_or_relocate' && (
+                <p className="sbx-bill-note" role="status" aria-live="polite">
+                  本局未触发自动刷新或骡车前移（可能未退格、余时不足回本或木材未达保留线）。
+                </p>
+              )}
+              {(endZones.length > 0 || cfData.actions.length > 0) && (
+                <div className="sbx-bill-subgrid">
+                  {endZones.length > 0 && (
+                    <div className="sbx-bill-list-box">
+                      <h5>终点各林区</h5>
+                      <ul className="sbx-bill-list" data-testid="sbx-bill-zones">
+                        {endZones.map((z) => (
+                          <li key={`zone-${z.zoneIndex}-${z.campId}`}>
+                            <span>{formatCampZoneNameZh(z.zoneIndex, 'wood')}</span>
+                            <span className="num nw">{Math.round(z.extraTiles * 10) / 10} 格</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {cfData.actions.length > 0 && (
+                    <div className="sbx-bill-list-box">
+                      <h5>动作开始时刻</h5>
+                      <ul className="sbx-bill-list" data-testid="sbx-bill-action-list">
+                        {cfData.actions.map((a) => (
+                          <li key={a.key}>
+                            <span><span className="num nw">{a.clockMmSs}</span> {a.kindLabelZh}</span>
+                            <span className="nw">{a.zoneNameZh}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+              {cfData.status === 'computed' && (
+                <p className="sbx-bill-note">按全局采集与投入估算，包含后续铺田和人手变化。</p>
+              )}
+            </>
+          )}
+        </div>
       </details>
     </section>
   );

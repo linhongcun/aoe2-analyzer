@@ -4,6 +4,8 @@
  */
 import type { Task } from './buildOrder';
 import type { EcoData, MacroHorizonTrace, MacroLedgerSample, Res, Stock } from './buildSim';
+import type { FarmRingEndSummary } from './buildSimFarmRings';
+import type { WoodlineEndZoneSnapshot } from './buildSimWoodline';
 import { applyEffects, baseMods } from './buildSimEffects';
 import { applyAggregatedResource } from './unitCost';
 
@@ -317,7 +319,10 @@ export function createMacroLedgerRecorder(opts: { horizonSec: number; startVilla
     dirty = false;
   };
 
-  const finish = (): MacroHorizonTrace => ({
+  const finish = (endSnapshots?: {
+    readonly woodlineEndZones?: readonly WoodlineEndZoneSnapshot[];
+    readonly farmRingSummary?: FarmRingEndSummary;
+  }): MacroHorizonTrace => ({
     horizonSec: r1(opts.horizonSec),
     firstExtraTcStartAt,
     samples,
@@ -332,6 +337,8 @@ export function createMacroLedgerRecorder(opts: { horizonSec: number; startVilla
     autoFarmAnchorsBuilt,
     concurrentAutoHouseEvents,
     farmReseedWoodSpent: r1(farmReseedWoodSpent),
+    ...(endSnapshots?.woodlineEndZones !== undefined ? { woodlineEndZones: endSnapshots.woodlineEndZones } : {}),
+    ...(endSnapshots?.farmRingSummary !== undefined ? { farmRingSummary: endSnapshots.farmRingSummary } : {}),
   });
 
   return {
