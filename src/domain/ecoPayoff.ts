@@ -5,7 +5,7 @@ import { DAT } from './datEffects';
 import { freeProductionTechs, productionTechAge, type ProductionContext } from './production';
 import { isCivTechEnabled, litTreeIds } from './availabilityAge';
 import { formatMarketPercent, TRADE_FEE_RES } from './marketFeeFacts';
-import { gatherModel, hasGatherAttrEffect, type GatherRes } from './realCost';
+import { gatherModel, gatherUnsupportedSources, hasGatherAttrEffect, type GatherRes } from './realCost';
 import { civStatus } from './simulator';
 import type { Cost, Tech } from './types';
 
@@ -29,6 +29,8 @@ export interface EcoPayoffConfig {
   workers: Record<GatherRes, string>;
   distance: string;
   minutes: string;
+  /** 可选农田单程步距（格）；缺省或非有限/非正数按 0（紧邻磨坊）处理，保持现网页面文案与 URL 协议不变。 */
+  farmTiles?: number;
 }
 export const DEFAULT_PAYOFF: EcoPayoffConfig = {
   civ: 'Franks',
@@ -41,6 +43,40 @@ export const DEFAULT_PAYOFF: EcoPayoffConfig = {
 };
 const op = (n: number, kind: string | undefined, v: number) => (kind === 'set' ? v : kind === 'mul' ? n * v : n + v);
 const unique = (x: string[]) => [...new Set(x)];
+
+const NON_BLOCKING_GATHER_KEYS: ReadonlySet<string> = new Set(['res:69', 'res:267']);
+const RESOURCE_BOUND_GATHER_KEYS: ReadonlyMap<string, GatherRes> = new Map([
+  ['civ:pasture', 'Food'],
+  ['task:farm:workRate', 'Food'],
+  ['res:237', 'Food'],
+  ['res:238', 'Food'],
+  ['res:239', 'Food'],
+  ['res:299', 'Food'],
+  ['task:wood:workRate', 'Wood'],
+  ['res:502', 'Wood'],
+  ['task:gold:workRate', 'Gold'],
+  ['res:276', 'Gold'],
+  ['task:stone:workRate', 'Stone'],
+  ['res:241', 'Stone'],
+]);
+const CARRY_OR_SPEED_GATHER_KEYS: ReadonlySet<string> = new Set(['class:4:carry', 'class:4:speed']);
+const WOOD_PAYOFF_TARGETS: ReadonlySet<number> = new Set([202, 203, 221]);
+
+/** issue 2583：按参与计算的资源集合与农田步距过滤未建模采集告警；未知键一律 fail-closed 拦截。 */
+export function isEcoPayoffGatherWarningRelevant(key: string, activeResources: ReadonlySet<GatherRes>, farmTiles: number): boolean {
+  if (NON_BLOCKING_GATHER_KEYS.has(key)) return false;
+  const bound = RESOURCE_BOUND_GATHER_KEYS.get(key);
+  if (bound !== undefined) return activeResources.has(bound);
+  if (CARRY_OR_SPEED_GATHER_KEYS.has(key)) {
+    return (
+      activeResources.has('Wood') ||
+      activeResources.has('Gold') ||
+      activeResources.has('Stone') ||
+      (farmTiles > 0 && activeResources.has('Food'))
+    );
+  }
+  return true;
+}
 
 type CivEcoTechRecord = NonNullable<typeof eco.civEcoTechs>[string];
 
@@ -301,20 +337,34 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
   const isKnown = known.has(target.id);
   const afterKnown = new Set([...known, target.id]);
   const availableTechIds = litTreeIds(ctx.trees, config.civ, 't');
+  const farmTiles = typeof config.farmTiles === 'number' && Number.isFinite(config.farmTiles) && config.farmTiles > 0 ? config.farmTiles : 0;
   // Issue 1477：仅收益页显式开启文明采集独科，不改动 gatherModel() 默认口径（false）。
-  const before = gatherModel(config.age, config.civ, { techIds: known, availableTechIds, walkTiles: distance, includeCivEcoTechs: true });
-  const after = gatherModel(config.age, config.civ, { techIds: afterKnown, availableTechIds, walkTiles: distance, includeCivEcoTechs: true });
+  const before = gatherModel(config.age, config.civ, { techIds: known, availableTechIds, walkTiles: distance, farmTiles, includeCivEcoTechs: true });
+  const after = gatherModel(config.age, config.civ, { techIds: afterKnown, availableTechIds, walkTiles: distance, farmTiles, includeCivEcoTechs: true });
   const research = payoffResearch(config, target);
-  warnings.push(...research.warnings, ...[...before.unsupported, ...after.unsupported].map((x) => `${x.label}：采集机制未完整计入。`));
-  const special: Record<string, string> = {
-    Muisca: '穆伊斯卡自身团队天然黄金机制尚未完整核实。',
-    Wei: '魏研究经济科技赠送村民未计入；本模型固定村民人数。',
-    Spanish: '西班牙研究科技获得黄金的奖励未计入。',
-  };
-  if (special[config.civ]) warnings.push(special[config.civ]!);
-  if (config.civ === 'Vietnamese' && config.age === 4) warnings.push('越南纸币及其与伐木科技的额外产金联动未计入。');
   const time = isKnown ? 0 : research.time;
   const cost = isKnown ? {} : research.cost;
+  const activeResources = new Set<GatherRes>();
+  for (const r of PAYOFF_RESOURCES) {
+    if (+config.workers[r] > 0 || (cost[r] ?? 0) > 0) activeResources.add(r);
+  }
+  const gatherSources = [
+    ...gatherUnsupportedSources(config.age, config.civ, { techIds: known, availableTechIds }),
+    ...gatherUnsupportedSources(config.age, config.civ, { techIds: afterKnown, availableTechIds }),
+  ];
+  warnings.push(
+    ...research.warnings,
+    ...gatherSources.filter((x) => isEcoPayoffGatherWarningRelevant(x.key, activeResources, farmTiles)).map((x) => `${x.label}：采集机制未完整计入。`),
+  );
+  const isZeroResearch = time === 0 && PAYOFF_RESOURCES.every((r) => (cost[r] ?? 0) === 0);
+  if (config.civ === 'Muisca' && activeResources.has('Gold')) warnings.push('穆伊斯卡自身团队天然黄金机制尚未完整核实。');
+  if (!isKnown && !free.has(target.id) && !isZeroResearch) {
+    if (config.civ === 'Wei') warnings.push('魏研究经济科技赠送村民未计入；本模型固定村民人数。');
+    if (config.civ === 'Spanish') warnings.push('西班牙研究科技获得黄金的奖励未计入。');
+  }
+  if (config.civ === 'Vietnamese' && config.age === 4 && (activeResources.has('Wood') || WOOD_PAYOFF_TARGETS.has(target.id))) {
+    warnings.push('越南纸币及其与伐木科技的额外产金联动未计入。');
+  }
   const resources = PAYOFF_RESOURCES.map((key) => {
     const beforeRate = before.rate[TASK[key]],
       afterRate = after.rate[TASK[key]],

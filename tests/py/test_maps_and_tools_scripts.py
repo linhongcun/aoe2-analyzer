@@ -77,6 +77,29 @@ class MapsAndToolsScriptsTests(unittest.TestCase):
         ids = [r['id'] for r in catalog]
         self.assertEqual((len(ids), set(ids)), (len(set(ids)), set(pins['mapPreviews']['assets'])))
         self.assertEqual({r['id'] for r in catalog if r['name'] != zh_snap[f'rm_{r["id"]}']['mapName']}, {'shoals', 'wade'})
+        self.assertIn('带城们的围墙环绕', zh_snap['rm_fortress']['description'])
+        self.assertEqual({r['id'] for r in catalog if r['description'] != zh_snap[f'rm_{r["id"]}']['description']}, {'fortress'})
+        fortress_item = next(r for r in catalog if r['id'] == 'fortress')
+        self.assertIn('带城门的围墙环绕', fortress_item['description'])
+        self.assertFalse(any('城们' in r['description'] for r in catalog))
+
+        # 构建期简介纠错表 fail-closed 校验（未知 ID、空规则、非法规则项、0 次 / 多次命中）
+        fs_src, fs_pre, fs_zh, fs_en = _map_fixture(('fortress',))
+        fs_zh['rm_fortress']['description'] = '堡垒：带城们的围墙环绕。'
+        fixed = build_maps(fs_src, fs_pre, fs_zh, fs_en, {}, description_corrections={'fortress': (('带城们的围墙环绕', '带城门的围墙环绕'),)})
+        self.assertEqual(fixed[0]['description'], '堡垒：带城门的围墙环绕。')
+        with self.assertRaisesRegex(ValueError, '未知地图 ID'):
+            build_maps(fs_src, fs_pre, fs_zh, fs_en, {}, description_corrections={'typo': (('城们', '城门'),)})
+        with self.assertRaisesRegex(ValueError, '不能为空'):
+            build_maps(fs_src, fs_pre, fs_zh, fs_en, {}, description_corrections={'fortress': ()})
+        for bad_rule in (('', '城门'), ('城们', ''), ('城们', '城们'), ('城们',)):
+            with self.assertRaisesRegex(ValueError, '规则无效'):
+                build_maps(fs_src, fs_pre, fs_zh, fs_en, {}, description_corrections={'fortress': (bad_rule,)})
+        with self.assertRaisesRegex(ValueError, '命中 0 次'):
+            build_maps(fs_src, fs_pre, fs_zh, fs_en, {}, description_corrections={'fortress': (('不存在的错字', '正确'),)})
+        fs_zh['rm_fortress']['description'] = '城们与城们。'
+        with self.assertRaisesRegex(ValueError, '命中 2 次'):
+            build_maps(fs_src, fs_pre, fs_zh, fs_en, {}, description_corrections={'fortress': (('城们', '城门'),)})
         atacama = json.loads((ROOT / 'data/game/mapPreviews.json').read_text(encoding='utf-8'))['atacama']
         self.assertEqual((atacama['width'], atacama['height']), (423, 420))
 
