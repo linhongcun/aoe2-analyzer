@@ -402,3 +402,86 @@ test('semantic colors: army-supply neutral spend/diff and train-total estimate w
   await expect(page.getByTestId('production-step-diff')).toContainText('(−150)');
   await checkNeutral('dark@1280 army-supply -1');
 });
+
+test('issue 2584: 勃艮第稳态与供给双向无损往返、恢复默认清科技防复活与回执关闭焦点', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openRoute(page, '/formations?civ=Burgundians&age=4&route=burgundians-halberdier-handcannon-bbc&unlock=47&pace=2&reseed=1', '[data-testid="fm-action-production"]', { viewport: { width: 1280, height: 900 } });
+  await page.getByTestId('fm-action-production').click();
+  await expect(page).toHaveURL(/#\/production\?.*fm=/);
+  await expect(page.getByTestId('production-origin-banner')).toBeVisible();
+
+  // 展开供给并设置 5 件圣物（含前导零 05）与葡萄园
+  await page.locator('#production-supply-toggle').click();
+  await page.getByLabel('启用多元供给与文明采集修正').check();
+  const relicInput = page.locator('#production-supply-relics');
+  await relicInput.fill('05');
+  await relicInput.press('Enter');
+  await expect(page.getByTestId('production-origin-diff')).toContainText('圣物从 0 件调到 5 件');
+
+  // 不改队列应用带回 -> 保留 pace=2、reseed=1、relics=5，不写 queue
+  await page.getByTestId('production-apply-backfill').click();
+  await expect(page).toHaveURL(/#\/formations\?.*pace=2/);
+  await expect(page).toHaveURL(/reseed=1/);
+  await expect(page).toHaveURL(/relics=5/);
+  await expect(page).not.toHaveURL(/queue=/);
+  await expect(page.getByTestId('fm-steady-relics-extra')).toContainText('5 件（来自持续生产）');
+  await expectNoHorizontalOverflow(page, 'roundtrip 1280');
+
+  // 关闭回执 -> 焦点回到 #fm-steady-heading；面板保持展开且移除来源后缀，手动收起后芯片显示 圣物 5 件
+  await page.getByTestId('fm-dismiss-backfill-summary').click();
+  await expect(page.locator('#fm-steady-heading')).toBeFocused();
+  await expect(page.getByTestId('fm-steady-relics-extra')).toHaveText('5 件');
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  await expect(page.getByTestId('fm-steady-supply-toggle')).toContainText('圣物 5 件');
+});
+
+test('issue 2584: 恢复供给默认值清除勃艮第葡萄园/越南纸币/魏屯田科技且回程不复活', async ({ page }) => {
+  test.setTimeout(120_000);
+  const cases = [
+    {
+      label: 'Burgundians vineyards 754',
+      from: '/formations?civ=Burgundians&age=4&route=burgundians-halberdier-handcannon-bbc&unlock=47&vin=1',
+      techId: '754',
+      forbiddenParams: [/[?&]vin=1(?:&|$)/],
+    },
+    {
+      label: 'Vietnamese paperMoney 629',
+      from: '/formations?civ=Vietnamese&age=4&route=vietnamese-halberdier-rattan&pm=1',
+      techId: '629',
+      forbiddenParams: [/[?&]pm=1(?:&|$)/],
+    },
+    {
+      label: 'Wei tuntian 1061',
+      from: '/formations?civ=Wei&age=4&route=wei-heavy-cavalry-elite-skirmisher&tuntian=1&tunt=40',
+      techId: '1061',
+      forbiddenParams: [/[?&]tuntian=1(?:&|$)/, /[?&]tunt=/],
+    },
+  ] as const;
+
+  for (const c of cases) {
+    await openRoute(page, c.from, '[data-testid="fm-action-production"]', { viewport: { width: 1280, height: 900 } });
+    await page.getByTestId('fm-action-production').click();
+    await expect(page, c.label).toHaveURL(/#\/production\?.*fm=/);
+    await expect(page.getByTestId('production-origin-banner'), c.label).toBeVisible();
+
+    const supplyToggle = page.locator('#production-supply-toggle');
+    if ((await supplyToggle.getAttribute('aria-expanded')) !== 'true') await supplyToggle.click();
+    const relicInput = page.locator('#production-supply-relics');
+    await relicInput.fill('21');
+    await relicInput.press('Enter');
+    const resetBtn = page.locator('.production-errors').getByRole('button', { name: '恢复供给默认值' });
+    await expect(resetBtn, c.label).toBeVisible();
+    await resetBtn.click();
+
+    const prodHash = await page.evaluate(() => window.location.hash);
+    const prodParams = new URLSearchParams(prodHash.split('?')[1] ?? '');
+    const techs = (prodParams.get('techs') ?? '').split(',').filter(Boolean);
+    expect(techs, `${c.label} techs`).not.toContain(c.techId);
+    for (const re of c.forbiddenParams) expect(prodHash, `${c.label} prod hash`).not.toMatch(re);
+
+    await page.getByTestId('production-apply-backfill').click();
+    await expect(page, c.label).toHaveURL(/#\/formations\?/);
+    const backHash = await page.evaluate(() => window.location.hash);
+    for (const re of c.forbiddenParams) expect(backHash, `${c.label} back hash`).not.toMatch(re);
+  }
+});

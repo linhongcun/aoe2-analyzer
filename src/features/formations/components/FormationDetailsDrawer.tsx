@@ -151,13 +151,18 @@ export function FormationDetailsDrawer({
       <section id={bodyId} className="fm-details-body" hidden={!detailsOpen} data-testid="fm-details-body" aria-label="配兵依据与费用明细">
         <div className="fm-details-col ds-stack-lg ds-min-0">
           {steadyDetail && (
-            <div className="fm-details-block" data-testid="fm-details-steady">
+            <div id="fm-details-steady" tabIndex={-1} className="fm-details-block" data-testid="fm-details-steady">
               <h3>稳态补兵 · <span className="num nw">{fmtPopMilli(steadyArmyBudgetMilli)} 人口</span></h3>
               {steadyDetail.actualRebuildMinutes !== null && (
                 <p className="fm-details-steady-lead">
                   {steadyDetail.hasPausedRows ? '在产路补齐 ' : '整队补齐 '}
                   <span className="num nw">{fmtVal(steadyDetail.actualRebuildMinutes)} 分</span>
-                  {steadyDetail.hasPausedRows ? '（不含暂停兵种）' : ''} · 不含农田补种
+                  {steadyDetail.hasPausedRows ? '（不含暂停兵种）' : ''}
+                  {steadyDetail.farmReseedClosed
+                    ? steadyDetail.farmReseed.kind === 'ok'
+                      ? ` · 已计入农田补种闭环（含补种伐木工 ${fmtInt(steadyDetail.reseedVillagersApplied)} 名）`
+                      : ' · 农田补种闭环已开启（补种为 0）'
+                    : ' · 不含农田补种'}
                 </p>
               )}
               <div className="fm-breakdown-list ds-stack-sm">
@@ -190,10 +195,19 @@ export function FormationDetailsDrawer({
                 </div>
                 {steadyDetail.farmReseed.kind === 'ok' && (
                   <div className="fm-summary-row is-stacked" data-testid="fm-details-steady-reseed">
-                    <span>补种另计</span>
+                    <span>{steadyDetail.farmReseedClosed ? '补种伐木工（已计入总人数）' : '补种另计'}</span>
                     <span>
-                      需约 <span className="num nw">{fmtVal(steadyDetail.farmReseed.villagersExact)} 名伐木工</span>，取整为 <span className="num nw">{fmtInt(steadyDetail.farmReseed.villagers)} 名</span>。
-                      仅估补种木耗，不含播种耗时与住房建造。{steadyDetail.farmReseed.polishNote ? '未计入大庄园即时收获。' : ''}
+                      {steadyDetail.farmReseedClosed ? (
+                        <>
+                          直产 <span className="num nw">{fmtInt(steadyDetail.baseVillagers)} 名</span> + 补种 <span className="num nw">{fmtInt(steadyDetail.reseedVillagersApplied)} 名</span> = 总计 <span className="num nw">{fmtInt(steadyDetail.villagers)} 名</span>。
+                          仅估补种木耗，不含播种耗时与住房建造。{steadyDetail.farmReseed.polishNote ? '未计入大庄园即时收获。' : ''}
+                        </>
+                      ) : (
+                        <>
+                          需约 <span className="num nw">{fmtVal(steadyDetail.farmReseed.villagersExact)} 名伐木工</span>，取整为 <span className="num nw">{fmtInt(steadyDetail.farmReseed.villagers)} 名</span>。
+                          仅估补种木耗，不含播种耗时与住房建造。{steadyDetail.farmReseed.polishNote ? '未计入大庄园即时收获。' : ''}
+                        </>
+                      )}
                     </span>
                   </div>
                 )}

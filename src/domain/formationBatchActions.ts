@@ -10,8 +10,11 @@ import {
 import { computeFormationShareTenths, FORMATION_BATCH_MAX_TOTAL, FORMATION_DUEL_SIM2D_ENTITY_CAP, FORMATION_PRODUCTION_BUILDING_MAX, FORMATION_PRODUCTION_ROW_LIMIT, type FormationAllocatedPopRow, type FormationPopAllocationResult } from './formationBatchAlloc';
 import type { FormationQueueQuery, FormationQueueRowSpec } from './formationBatchRoute';
 import { encodeFormationProductionOrigin, type FormationProductionOriginV1 } from './formationProductionOrigin';
+import { buildFormationSteadySupply, snapshotFromSteadyValues } from './formationProductionSupplyDiff';
+import { analyzeImperialSteady, type ImperialSteadyAnalysis } from './formationSteadyAnalysis';
 import { defaultFormationSteadyValues, type FormationSteadyQuery } from './formationSteadyRoute';
 import { solveFormationImperialSteady, type FormationImperialSteadyResult } from './formationImperialSteady';
+import type { ProductionCalculateOptions } from './productionSupplyTypes';
 import { buildBatchTrainTotalAction } from './formationBatchTrainTotal';
 import { scaleFormationDuelRows, type FormationDuelScaledRow } from './formationDuelScale';
 import { buildFormalLineupOptions, evaluateImperialGoldTiers, type FormalLineupOption, type ImperialGoldTiersProjection } from './formationGoldTiers';
@@ -49,6 +52,7 @@ export interface BatchProductionAction {
   readonly techIds: readonly number[]; readonly techNames: readonly string[]; readonly rowSites: readonly ProductionRowSiteInfo[];
   readonly buildingZhById: Readonly<Record<number, string>>; readonly blockedReason: string | null; readonly needsUnlock: boolean;
   readonly steady: FormationImperialSteadyResult | null;
+  readonly steadyAnalysis: ImperialSteadyAnalysis | null;
 }
 export interface FormationBatchProjection {
   readonly displayTitle: string; readonly activePick: string; readonly evaluation: FormationBatchEvaluation;
@@ -187,6 +191,9 @@ export function buildBatchProductionAction(
     readonly activePick?: string;
     readonly batchRoleOverrides?: EvaluateFormationBatchInput['batchRoleOverrides'];
     readonly steadyResult?: FormationImperialSteadyResult | null;
+    readonly steadyAnalysis?: ImperialSteadyAnalysis | null;
+    readonly productionOptions?: ProductionCalculateOptions;
+    readonly relicBlocked?: boolean;
   } = {},
 ): BatchProductionAction {
   const queueQuery = options.queueQuery ?? { kind: 'default' as const };
@@ -207,6 +214,7 @@ export function buildBatchProductionAction(
   let activeQueue: readonly FormationQueueRowSpec[] = defaultQueue;
   let steady: FormationImperialSteadyResult | null = null;
 
+  const steadyAnalysis = options.steadyAnalysis ?? null;
   const finishBlocked = (
     blockedReason: string,
     needsUnlock = false,
@@ -214,7 +222,7 @@ export function buildBatchProductionAction(
   ): BatchProductionAction => ({
     href: undefined, canOpenModal: false, queueError, isCustomQueue: overrides.isCustomQueue ?? false,
     activeQueue: overrides.activeQueue ?? defaultQueue, defaultQueue,
-    techIds, techNames, rowSites, buildingZhById, blockedReason, needsUnlock, steady: overrides.steady ?? steady,
+    techIds, techNames, rowSites, buildingZhById, blockedReason, needsUnlock, steady: overrides.steady ?? steady, steadyAnalysis,
   });
 
   if (batch.linkError) return finishBlocked('请先重设损坏的链接参数后再测算持续生产。');
@@ -256,6 +264,7 @@ export function buildBatchProductionAction(
       blockedReason: `需先确认${batch.missingUnlocks.map((u) => u.zh).join('、')}，才能核费并带入其他工具。`,
       needsUnlock: true,
       steady: null,
+      steadyAnalysis: null,
     };
   }
   if (batch.pricingStatus === 'unavailable') return finishBlocked(batch.unavailableReason ?? '当前组合存在不可训练的兵种，暂不能测算持续生产。');
@@ -278,7 +287,7 @@ export function buildBatchProductionAction(
   if (batch.inPlaceError) {
     return {
       href: undefined, canOpenModal: false, queueError, isCustomQueue, activeQueue, defaultQueue,
-      techIds, techNames, rowSites, buildingZhById, blockedReason: batch.inPlaceError.message, needsUnlock: false, steady: null,
+      techIds, techNames, rowSites, buildingZhById, blockedReason: batch.inPlaceError.message, needsUnlock: false, steady: null, steadyAnalysis: null,
     };
   }
 
@@ -288,6 +297,8 @@ export function buildBatchProductionAction(
     const steadyValues = options.steadyQuery?.kind === 'valid'
       ? options.steadyQuery.values
       : defaultFormationSteadyValues(queueQuery.kind !== 'default');
+    const blockedByRelic = Boolean(options.relicBlocked || (steadyValues.relics > 0 && !options.productionOptions?.relicData));
+    if (blockedByRelic) return finishBlocked('正在等待圣物收益数据。', false, { steady: null });
     const manualRows = steadyValues.mode === 'bldg' && queueQuery.kind === 'explicit' && !queueError ? queueQuery.rows : undefined;
     steady = options.steadyResult ?? solveFormationImperialSteady({
       ctx: catalog,
@@ -298,6 +309,9 @@ export function buildBatchProductionAction(
       activeCostTechIds: batch.activeCostTechIds,
       roleOverrides: options.batchRoleOverrides,
       steady: steadyValues,
+      closeFarmReseed: steadyValues.closeFarmReseed,
+      supply: buildFormationSteadySupply(batch.civ, steadyValues),
+      ...(options.productionOptions ? { productionOptions: options.productionOptions } : {}),
       ...(manualRows ? { manualQueueRows: manualRows } : {}),
     });
     if (!steady.ok) return finishBlocked(steady.reason, false, { steady });
@@ -320,30 +334,24 @@ export function buildBatchProductionAction(
     const encoded = encodeProduction(config);
     if (!imperial || !steady?.ok || !options.routeId) return `/production?${encoded}`;
     const values = options.steadyQuery?.kind === 'valid' ? options.steadyQuery.values : defaultFormationSteadyValues(queueQuery.kind !== 'default');
+    const supplySnap = snapshotFromSteadyValues(batch.civ, values);
     const origin: FormationProductionOriginV1 = {
-      v: 1,
-      civ: batch.civ,
-      route: options.routeId,
-      ...(options.activePick ? { pick: options.activePick } : {}),
-      age: 4,
-      unitIds: refillUnitIds,
-      ...(heroUnitIds.length ? { heroIds: heroUnitIds } : {}),
+      v: 1, civ: batch.civ, route: options.routeId, ...(options.activePick ? { pick: options.activePick } : {}),
+      age: 4, unitIds: refillUnitIds, ...(heroUnitIds.length ? { heroIds: heroUnitIds } : {}),
       prevMode: values.mode,
       ...(values.mode === 'pace' ? { prevPace: values.paceMinutes === 4.5 ? '4.5' as const : values.paceMinutes === 2 ? '2' as const : '3' as const } : {}),
       ...(values.mode === 'split' ? { prevSplit: values.splitVillagerPop } : {}),
       ...(values.mode === 'bldg' ? { prevQueue: activeQueue } : {}),
       ...(values.mode !== 'bldg' && values.sites.length ? { prevSites: values.sites } : {}),
-      prevWalk: values.walk,
-      prevFarm: values.farm,
+      prevWalk: values.walk, prevFarm: values.farm,
       prevStech: values.stech === undefined ? 'default' : values.stech === 'none' ? [] : values.stech,
       ...(batch.civ === 'Bengalis' ? { prevMaha: values.mahayana ?? true } : {}),
       ...(options.manualTotal !== undefined ? { prevManualN: options.manualTotal } : {}),
+      prevReseed: Boolean(values.closeFarmReseed),
+      ...(supplySnap ? { prevSupply: supplySnap, sentSupply: supplySnap } : {}),
       ...(batch.activePaidUnlockIds.length ? { unlockIds: batch.activePaidUnlockIds } : {}),
       ...(batch.activeCostTechIds.length ? { ctechIds: batch.activeCostTechIds } : {}),
-      sentRows: activeQueue,
-      sentTechs: techIds,
-      sentWalk: values.walk,
-      sentFarm: values.farm,
+      sentRows: activeQueue, sentTechs: techIds, sentWalk: values.walk, sentFarm: values.farm,
       sentMaha: batch.civ === 'Bengalis' && Boolean(config.supply?.mahayana),
     };
     return `/production?${encoded}&fm=${encodeFormationProductionOrigin(origin)}`;
@@ -351,7 +359,7 @@ export function buildBatchProductionAction(
 
   return {
     href: buildHref(), canOpenModal: !imperial, queueError,
-    isCustomQueue, activeQueue, defaultQueue, techIds, techNames, rowSites, buildingZhById, blockedReason: null, needsUnlock: false, steady,
+    isCustomQueue, activeQueue, defaultQueue, techIds, techNames, rowSites, buildingZhById, blockedReason: null, needsUnlock: false, steady, steadyAnalysis,
   };
 }
 
@@ -440,13 +448,15 @@ function mergeImperialSteadyAllocation(
 
 /** 统一装配同兵量计费、黄金档位、换搭配与三处测算工具投影。 */
 export function projectFormationBatch({
-  civ, route, effectiveUnitIds, activePick, catalog, batchQuery, queueQuery, steadyQuery, ageRoutes = [], goldTierGaps,
+  civ, route, effectiveUnitIds, activePick, catalog, batchQuery, queueQuery, steadyQuery, ageRoutes = [], goldTierGaps, productionOptions, relicBlocked = false,
 }: {
   readonly civ: string; readonly route: CivFormationRoute; readonly effectiveUnitIds: readonly number[];
   readonly activePick: string; readonly catalog: FormationCatalog;
   readonly batchQuery?: EvaluateFormationBatchInput['batchQuery']; readonly queueQuery?: FormationQueueQuery;
   readonly steadyQuery?: FormationSteadyQuery;
   readonly ageRoutes?: readonly CivFormationRoute[]; readonly goldTierGaps?: CivFormationContent['goldTierGaps'];
+  readonly productionOptions?: ProductionCalculateOptions;
+  readonly relicBlocked?: boolean;
 }): FormationBatchProjection {
   const effectiveBatchQuery = route.age === 4 && steadyQuery?.kind === 'invalid' && batchQuery?.kind !== 'invalid'
     ? { kind: 'invalid' as const, reason: steadyQuery.reason }
@@ -455,22 +465,32 @@ export function projectFormationBatch({
   const manualTotal = batchQuery?.kind === 'valid' && batchQuery.values.hasExplicitTotal ? batchQuery.values.total : undefined;
 
   let steadyResult: FormationImperialSteadyResult | null = null;
-  if (route.age === 4 && steadyQuery?.kind === 'valid' && !evaluation.linkError) {
+  let steadyAnalysis: ImperialSteadyAnalysis | null = null;
+  const isRelicBlocked = route.age === 4 && steadyQuery?.kind === 'valid' && (relicBlocked || (steadyQuery.values.relics > 0 && !productionOptions?.relicData));
+  if (route.age === 4 && steadyQuery?.kind === 'valid' && !evaluation.linkError && !isRelicBlocked) {
     const heroUnitIds = effectiveUnitIds.filter((uid) => catalog.core.unitById[uid]?.trainLimit !== undefined);
     const refillUnitIds = effectiveUnitIds.filter((uid) => catalog.core.unitById[uid]?.trainLimit === undefined);
     steadyResult = solveFormationImperialSteady({
-      ctx: catalog,
-      civ,
-      refillUnitIds,
-      heroUnitIds,
+      ctx: catalog, civ, refillUnitIds, heroUnitIds,
       activePaidUnlockIds: evaluation.activePaidUnlockIds,
       activeCostTechIds: evaluation.activeCostTechIds,
       roleOverrides: route.batchRoleOverrides,
       steady: steadyQuery.values,
+      closeFarmReseed: steadyQuery.values.closeFarmReseed,
+      supply: buildFormationSteadySupply(civ, steadyQuery.values),
+      ...(productionOptions ? { productionOptions } : {}),
       ...(steadyQuery.values.mode === 'bldg' && queueQuery?.kind === 'explicit' ? { manualQueueRows: queueQuery.rows } : {}),
     });
     if (manualTotal === undefined && steadyResult.ok && (steadyResult.status === 'ok' || steadyResult.status === 'hero-only') && steadyResult.heroPopMilli + steadyResult.remainingPopMilli > 0) {
       evaluation = mergeImperialSteadyAllocation(evaluation, steadyResult);
+    }
+    if (steadyQuery.values.mode === 'pace' && evaluation.pricingStatus !== 'unlock-required' && evaluation.pricingStatus !== 'unavailable') {
+      steadyAnalysis = analyzeImperialSteady({
+        catalog, civ, routeId: route.id, activePick, refillUnitIds, heroUnitIds,
+        activePaidUnlockIds: evaluation.activePaidUnlockIds, activeCostTechIds: evaluation.activeCostTechIds,
+        roleOverrides: route.batchRoleOverrides, steadyValues: steadyQuery.values, currentSteadyResult: steadyResult,
+        ageRoutes, ...(productionOptions ? { productionOptions } : {}),
+      });
     }
   }
 
@@ -479,25 +499,17 @@ export function projectFormationBatch({
     routes: ageRoutes, age: route.age, tierId: route.age === 4 ? (goldTiers?.activeTierId ?? null) : null, activeRouteId: route.id, activePick, catalog,
   });
   const displayTitle = route.units.choices?.length ? effectiveUnitIds.map((uid) => catalog.core.unitById[uid]?.zh ?? `单位 ${uid}`).join('＋') : route.title;
-  const steadyBlockedReason =
-    route.age === 4 && manualTotal === undefined && steadyResult?.ok && (steadyResult.status === 'unreachable' || steadyResult.status === 'insufficient-army')
-      ? (steadyResult.status === 'unreachable' ? '当前建筑满产所需村民已达人口上限，无法留出军队。' : '余军不足以编齐各路，请减少建筑座数。')
+  const steadyBlockedReason = isRelicBlocked
+    ? '正在等待圣物收益数据。'
+    : route.age === 4 && manualTotal === undefined && steadyResult?.ok && (steadyResult.status === 'unreachable' || steadyResult.status === 'insufficient-army')
+      ? (steadyResult.status === 'unreachable'
+          ? (steadyResult.facilityPopMilli >= 200_000 ? '大商站已占满 200 人口上限，没有剩余人口。请减少座数。' : '当前建筑满产所需村民已达人口上限，无法留出军队。')
+          : '余军不足以编齐各路，请减少建筑座数。')
       : null;
-  if (steadyBlockedReason) {
+  if (steadyBlockedReason && !isRelicBlocked) {
     evaluation = {
-      ...evaluation,
-      total: 0,
-      rows: null,
-      totals: null,
-      unweightedSum: 0,
-      goldSharePct: null,
-      totalQty: 0,
-      totalPopUsed: 0,
-      totalPopUsedMilli: 0,
-      unspentPop: 0,
-      unspentPopMilli: 0,
-      totalDeliveredQty: 0,
-      totalSurplusQty: 0,
+      ...evaluation, total: 0, rows: null, totals: null, unweightedSum: 0, goldSharePct: null,
+      totalQty: 0, totalPopUsed: 0, totalPopUsedMilli: 0, unspentPop: 0, unspentPopMilli: 0, totalDeliveredQty: 0, totalSurplusQty: 0,
     };
   }
   return {
@@ -505,13 +517,10 @@ export function projectFormationBatch({
     trainTotal: buildBatchTrainTotalAction(evaluation, steadyBlockedReason),
     duel: buildBatchDuelAction(evaluation, catalog, steadyBlockedReason, manualTotal !== undefined),
     production: buildBatchProductionAction(evaluation, catalog, {
-      ...(queueQuery ? { queueQuery } : {}),
-      ...(steadyQuery ? { steadyQuery } : {}),
-      ...(manualTotal !== undefined ? { manualTotal } : {}),
-      routeId: route.id,
-      activePick,
-      batchRoleOverrides: route.batchRoleOverrides,
-      steadyResult,
+      ...(queueQuery ? { queueQuery } : {}), ...(steadyQuery ? { steadyQuery } : {}),
+      ...(manualTotal !== undefined ? { manualTotal } : {}), routeId: route.id, activePick,
+      batchRoleOverrides: route.batchRoleOverrides, steadyResult, steadyAnalysis,
+      ...(productionOptions ? { productionOptions } : {}), relicBlocked: isRelicBlocked,
     }),
   };
 }

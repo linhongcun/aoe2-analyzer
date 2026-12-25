@@ -216,7 +216,15 @@ export async function projectFormationReadiness(
 
 export async function projectFormationBundle(
   civ: string, route: CivFormationRoute, catalog: FormationCatalog,
-  options: { readonly pick?: string | readonly number[] | null; readonly groupIndex?: number; readonly batchQuery?: import('./formationBatchRoute').FormationBatchQuery; readonly queueQuery?: import('./formationBatchRoute').FormationQueueQuery; readonly steadyQuery?: import('./formationSteadyRoute').FormationSteadyQuery } = {},
+  options: {
+    readonly pick?: string | readonly number[] | null;
+    readonly groupIndex?: number;
+    readonly batchQuery?: import('./formationBatchRoute').FormationBatchQuery;
+    readonly queueQuery?: import('./formationBatchRoute').FormationQueueQuery;
+    readonly steadyQuery?: import('./formationSteadyRoute').FormationSteadyQuery;
+    readonly productionOptions?: import('./productionSupplyTypes').ProductionCalculateOptions;
+    readonly relicBlocked?: boolean;
+  } = {},
 ): Promise<{ readonly view: FormationRouteView; readonly batch: import('./formationBatchActions').FormationBatchProjection } | null> {
   const pick = resolvePickOption(route, options.pick);
   if (!pick.ok) return null;
@@ -227,6 +235,7 @@ export async function projectFormationBundle(
     civ, route, effectiveUnitIds: unique([...route.units.core, ...(group ?? route.units.choices?.[0] ?? [])]),
     activePick: selectedGroupIndex > 0 && group ? group.join('.') : '', catalog, batchQuery: options.batchQuery, queueQuery: options.queueQuery, steadyQuery: options.steadyQuery,
     ageRoutes: formationRoutesForAge(civ, route.age), goldTierGaps: formationGoldTierGapsFor(civ),
+    productionOptions: options.productionOptions, relicBlocked: options.relicBlocked,
   });
   const activeCostTechIds = batch.evaluation.linkError
     ? []

@@ -239,12 +239,16 @@ function ProductionBody({
   const rowLines = useMemo(() => matchProductionLines(config, result, rowStates), [config, result, rowStates]);
   const hasInvalidProductionInput = rowStates.some((row) => row.countInvalid);
   const formationBackfill = useMemo(
-    () => evaluateProductionBackfill({ ctx, originState, currentConfig: config, currentResult: result, linkErrors, hasInvalidDraft: hasInvalidProductionInput }),
+    () => evaluateProductionBackfill({ ctx, originState, currentConfig: config, currentResult: result, linkErrors, hasInvalidDraft: hasInvalidProductionInput, carryExtendedSupply: true }),
     [ctx, originState, config, result, linkErrors, hasInvalidProductionInput],
   );
-  const formationApplyHref = originState.kind === 'verified' && formationBackfill.canApply ? buildApplyBackfillHref(ctx, originState.verified, formationBackfill) : undefined;
+  const formationApplyHref = originState.kind === 'verified' && formationBackfill.canApply
+    ? buildApplyBackfillHref(ctx, originState.verified, formationBackfill, { carryExtendedSupply: true })
+    : undefined;
   const formationApplyReceipt = useMemo(
-    () => (originState.kind === 'verified' && formationBackfill.canApply ? buildFormationBackfillReceipt(ctx, originState.verified, formationBackfill) : undefined),
+    () => (originState.kind === 'verified' && formationBackfill.canApply
+      ? buildFormationBackfillReceipt(ctx, originState.verified, formationBackfill, { carryExtendedSupply: true })
+      : undefined),
     [ctx, originState, formationBackfill],
   );
   const formationReturnHref = originState.kind === 'verified' ? buildReturnOriginalHref(originState.verified) : undefined;

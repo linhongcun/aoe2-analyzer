@@ -309,3 +309,144 @@
 @media (prefers-reduced-motion: no-preference) {
   #duel .mix-techs-chevron { transition: transform 0.15s ease; }
 }
+
+/* —— 200 人口双侧稳态快捷载入条、瞬态横幅与轻弹窗（issue 2584 / issue 2586 协同） —— */
+#duel .mix-quick-load-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3);
+}
+#duel .mix-quick-load-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--space-4);
+  border: 1px solid var(--color-accent-border); border-radius: var(--radius-pill);
+  background: var(--color-surface); color: var(--color-accent); font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+}
+#duel .mix-quick-load-btn:hover:not(:disabled) { background: var(--color-accent-soft); }
+#duel .mix-quick-load-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+#duel .mix-quick-load-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#duel .mix-quick-load-btn .ic { width: 16px; height: 16px; flex: none; }
+
+#duel .mix-steady-origin-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3);
+  max-width: 100%; min-width: 0; margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-accent-border); border-radius: var(--radius-md);
+  background: var(--color-accent-soft); color: var(--color-text);
+}
+#duel .mix-steady-origin-banner:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#duel .mix-steady-origin-copy { display: grid; gap: 3px; flex: 1 1 240px; min-width: 0; max-width: 100%; font-size: var(--fs-sm); line-height: 1.45; }
+#duel .mix-steady-origin-copy p { margin: 0; min-width: 0; }
+#duel .mix-steady-origin-title { color: var(--color-text); }
+#duel .mix-steady-origin-detail { color: var(--color-text-2); overflow-wrap: anywhere; }
+#duel .mix-steady-origin-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); color: var(--color-text-2); font-size: var(--fs-xs); }
+#duel .mix-steady-origin-meta { color: var(--color-muted); font-size: var(--fs-xs); }
+#duel .mix-steady-toggle-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--color-accent-border); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-accent); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+#duel .mix-steady-toggle-btn:hover { background: var(--color-surface-2); }
+#duel .mix-steady-toggle-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+#duel .mix-steady-backdrop {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: var(--space-4);
+  background: var(--color-scrim);
+}
+#duel .mix-steady-dialog {
+  display: flex; flex-direction: column; width: min(760px, 100%); max-height: calc(100dvh - 32px);
+  border: 1px solid var(--color-border); border-radius: var(--radius-xl);
+  background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-3);
+}
+#duel .mix-steady-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding: var(--space-4) var(--space-6) var(--space-3); border-bottom: 1px solid var(--color-line);
+}
+#duel .mix-steady-head h2 { margin: 0; font-size: var(--fs-h3); font-weight: 800; color: var(--color-text); }
+#duel .mix-steady-head h2:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#duel .mix-steady-close {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--color-text-2); cursor: pointer;
+}
+#duel .mix-steady-close:hover { background: var(--color-surface-2); color: var(--color-text); }
+#duel .mix-steady-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#duel .mix-steady-body {
+  display: grid; gap: var(--space-4); flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  padding: var(--space-4) var(--space-6);
+}
+#duel .mix-steady-sides-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+#duel .mix-steady-side {
+  display: grid; gap: var(--space-2); align-content: start; min-width: 0; padding: var(--space-3);
+  border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2);
+}
+#duel .mix-steady-side.is-a { border-top: 3px solid var(--color-accent-graphic); }
+#duel .mix-steady-side.is-b { border-top: 3px solid var(--color-link); }
+#duel .mix-steady-field { display: grid; gap: 4px; min-width: 0; }
+#duel .mix-steady-field label { color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 700; }
+#duel .mix-steady-field select, #duel .mix-steady-field .civpick, #duel .mix-steady-field .cp-trigger { width: 100%; min-width: 0; }
+#duel .mix-steady-field select {
+  min-height: 44px; padding: 0 var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm);
+}
+#duel .mix-steady-field select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#duel .mix-steady-side-note { margin: 0; color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.45; }
+#duel .mix-steady-controls { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
+#duel .mix-steady-pace-block { display: grid; gap: 4px; min-width: 0; }
+#duel .mix-steady-lbl { color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 700; }
+#duel .mix-steady-pace-group { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--radius-pill); background: var(--color-control); }
+#duel .mix-steady-pace-group button {
+  min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-pill);
+  background: transparent; color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 650; white-space: nowrap; cursor: pointer;
+}
+#duel .mix-steady-pace-group button[aria-pressed='true'] { background: var(--color-selected); color: var(--color-on-selected); }
+#duel .mix-steady-pace-group button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#duel .mix-steady-reseed-check {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; color: var(--color-text-2); font-size: var(--fs-sm); cursor: pointer;
+}
+#duel .mix-steady-reseed-check input { width: 20px; height: 20px; accent-color: var(--color-accent); }
+#duel .mix-steady-state { margin: 0; color: var(--color-muted); font-size: var(--fs-sm); }
+#duel .mix-steady-err {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0;
+  padding: var(--space-3); border: 1px solid var(--color-warn); border-radius: var(--radius-md);
+  background: var(--color-warn-soft); color: var(--color-text); font-size: var(--fs-sm);
+}
+#duel .mix-steady-err p { margin: 0; }
+#duel .mix-steady-err button {
+  min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+}
+#duel .mix-steady-preview {
+  display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-accent-border); border-radius: var(--radius-md); background: var(--color-accent-soft);
+}
+#duel .mix-steady-preview p { margin: 0; font-size: var(--fs-sm); line-height: 1.5; }
+#duel .mix-steady-preview-stats { display: grid; gap: 4px; color: var(--color-text); }
+#duel .mix-steady-preview-stats p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-3); }
+#duel .mix-steady-ratio-row { justify-content: flex-start; color: var(--color-text-2); font-size: var(--fs-xs); }
+#duel .mix-steady-note { color: var(--color-text-2); font-size: var(--fs-xs); }
+#duel .mix-steady-arrow { width: 12px; height: 12px; vertical-align: -1px; margin-inline: 2px; flex: none; }
+#duel .mix-steady-foot {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2);
+  padding: var(--space-3) var(--space-6) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-line); background: var(--color-surface);
+}
+#duel .mix-steady-foot button {
+  min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+  background: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+}
+#duel .mix-steady-foot button:disabled { opacity: 0.48; cursor: not-allowed; }
+#duel .mix-steady-foot button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (min-width: 901px) {
+  #duel .mix-steady-side.is-b .cp-panel { left: auto; right: 0; }
+}
+@media (max-width: 720px) {
+  #duel .mix-steady-backdrop { align-items: flex-end; padding: 8px; }
+  #duel .mix-steady-dialog { width: 100%; max-height: calc(100dvh - 16px); border-radius: var(--radius-lg); }
+  #duel .mix-steady-head { padding: 12px 16px; }
+  #duel .mix-steady-body { padding: 12px 16px; gap: var(--space-3); }
+  #duel .mix-steady-sides-grid { grid-template-columns: minmax(0, 1fr); }
+  #duel .mix-steady-pace-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  #duel .mix-steady-pace-group button { padding: 0 var(--space-1); font-size: var(--fs-xs); }
+  #duel .mix-steady-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  #duel .mix-steady-foot button { flex: 1 1 0; }
+  #duel .mix-steady-toggle-btn { width: 100%; }
+}
+@media (max-width: 480px) {
+  #duel .mix-quick-load-btn { width: 100%; }
+}

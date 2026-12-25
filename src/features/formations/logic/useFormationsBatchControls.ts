@@ -3,6 +3,7 @@ import type { FormationBatchEvaluation } from '../../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP, FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
 import { parseQueueParam } from '../../../domain/formationBatchRoute';
 import { buildFormationsSearch, buildProductionTargetHref, formatQueueParam, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
+import type { GatherRes } from '../../../domain/realCost';
 import { defaultFormationSteadyValues, type FormationSteadyMode, type FormationSteadyQuery, type FormationSteadyQueryValues, type FormationSteadySiteSpec, type FormationSteadyTechOverride } from '../../../domain/formationSteadyRoute';
 import { batchToSearchParams, fmtPopMilli, queueToSearchParams, steadyToSearchParams } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
@@ -64,6 +65,17 @@ export interface FormationSteadyControlPatch {
   readonly farm?: number;
   readonly stech?: FormationSteadyTechOverride | 'default';
   readonly mahayana?: boolean;
+  readonly closeFarmReseed?: boolean;
+  readonly relics?: number;
+  readonly atheism?: boolean;
+  readonly feitoria?: number;
+  readonly churchAura?: readonly GatherRes[];
+  readonly millSheep?: number;
+  readonly millCows?: number;
+  readonly tuntian?: boolean;
+  readonly tuntianSoldiers?: number;
+  readonly vineyards?: boolean;
+  readonly paperMoney?: boolean;
   readonly queueRows?: readonly FormationQueueRowSpec[];
 }
 
@@ -308,7 +320,8 @@ export function useFormationsBatchControls({
       const nextParams = { ...buildUpstreamParams(), ...currentBatchParams(evaluation, { unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId) }), ...currentSteadyParams(), ...currentQueueParams() };
       announceBatchText(buildFormationsSearch(nextParams), has ? `已取消假设研究${zh}` : `已假设研究${zh}`);
       onAnnounce();
-      navigateRouteParams(nextParams);
+      // issue 2584: 确认解锁科技不撤销刚从持续生产带回的回执
+      navigateRouteParams(nextParams, true, 'preserve');
     },
     [announceBatchText, buildUpstreamParams, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onAnnounce],
   );
@@ -376,15 +389,28 @@ export function useFormationsBatchControls({
       farm: patch.farm ?? cur.farm,
       ...(patch.stech === 'default' ? {} : patch.stech !== undefined ? { stech: patch.stech } : cur.stech !== undefined ? { stech: cur.stech } : {}),
       ...(patch.mahayana !== undefined ? { mahayana: patch.mahayana } : cur.mahayana !== undefined ? { mahayana: cur.mahayana } : {}),
+      closeFarmReseed: patch.closeFarmReseed ?? cur.closeFarmReseed,
+      relics: patch.relics ?? cur.relics,
+      atheism: patch.atheism ?? cur.atheism,
+      feitoria: patch.feitoria ?? cur.feitoria,
+      churchAura: patch.churchAura ?? cur.churchAura,
+      millSheep: patch.millSheep ?? cur.millSheep,
+      millCows: patch.millCows ?? cur.millCows,
+      tuntian: patch.tuntian ?? cur.tuntian,
+      tuntianSoldiers: patch.tuntianSoldiers ?? cur.tuntianSoldiers,
+      vineyards: patch.vineyards ?? cur.vineyards,
+      paperMoney: patch.paperMoney ?? cur.paperMoney,
       requiresQueue: nextMode === 'bldg',
     };
+    const isModeOrPaceSwitch = patch.mode !== undefined || patch.paceMinutes !== undefined;
+    const keepExplicitManual = !isModeOrPaceSwitch && evaluation?.hasExplicitTotal === true;
     const queueRows = nextMode === 'bldg' ? (patch.queueRows ?? steadyEffectiveQueue) : undefined;
     const nextParams: FormationsSearchParams = {
       ...buildUpstreamParams(),
       ...batchToSearchParams({
-        total: FORMATION_AGE_DEFAULT_POP[4],
+        total: keepExplicitManual ? evaluation!.total : FORMATION_AGE_DEFAULT_POP[4],
         age: 4,
-        explicitTotal: false,
+        explicitTotal: keepExplicitManual,
         unlockTechIds: evaluation?.activePaidUnlockIds ?? [],
         costTechIds: evaluation?.activeCostTechIds ?? [],
       }),
@@ -399,7 +425,7 @@ export function useFormationsBatchControls({
     steadyFeedback.clearFocus();
     steadyFeedback.scheduleAnnounce(buildFormationsSearch(nextParams));
     onAnnounce();
-    setTotalDraftState(null);
+    if (!keepExplicitManual) setTotalDraftState(null);
     clearSteadyDrafts();
     setLiftNoticeState(null);
     navigateRouteParams(nextParams);

@@ -62,11 +62,21 @@ export function ProductionOriginBanner({
             {evaluation && !evaluation.canApply && <p role="alert" data-testid="production-origin-blocked">{blockText(evaluation.blockKind)}</p>}
             {evaluation?.canApply && (
               <div className="prod-origin-diff" data-testid="production-origin-diff">
+                {evaluation.queueChanged && verified && verified.origin.prevMode !== 'bldg' && (
+                  <p>已修改建筑队列，带回后将切为按建筑座数。</p>
+                )}
+                {applyReceipt && applyReceipt.changes.length > 0 && (
+                  <ul className="prod-origin-changes">
+                    {applyReceipt.changes.map((line) => <li key={line}>{line}</li>)}
+                  </ul>
+                )}
                 {evaluation.removedUnits.length > 0 && <p>已暂停：{names(evaluation.removedUnits)}</p>}
                 {evaluation.extraUnits.length > 0 && <p>额外兵种不带回：{names(evaluation.extraUnits)}</p>}
-                {evaluation.ignoredExternalSupplies.length > 0 && <p>外部供给不带回：{evaluation.ignoredExternalSupplies.join('、')}</p>}
+                {evaluation.ignoredExternalSupplies.length > 0 && (
+                  <p>{evaluation.ignoredExternalSupplies.join('、')}仅在持续生产生效。</p>
+                )}
                 {evaluation.missingPaidUnlocks.length > 0 && <p>未勾选的解锁科技将保持未研究：{evaluation.missingPaidUnlocks.map((id) => ctx.core.techById[id]?.zh ?? `科技 ${id}`).join('、')}</p>}
-                {!evaluation.removedUnits.length && !evaluation.extraUnits.length && !evaluation.ignoredExternalSupplies.length && !evaluation.missingPaidUnlocks.length && <p>当前调整可回填到原帝王阵容。</p>}
+                {!(applyReceipt && applyReceipt.changes.length > 0) && !evaluation.removedUnits.length && !evaluation.extraUnits.length && !evaluation.ignoredExternalSupplies.length && !evaluation.missingPaidUnlocks.length && <p>当前调整可回填到原帝王阵容。</p>}
               </div>
             )}
           </>

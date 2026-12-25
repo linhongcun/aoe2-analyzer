@@ -4,24 +4,20 @@ import { buildFormationsSearch } from './formationRoute';
 import type { FormationBackfillReceipt, FormationProductionOriginV1, FormationProductionQueueRow } from './formationProductionOrigin';
 import { buildFormationProductionReturnOriginalHref } from './formationProductionOrigin';
 import {
-  BUILDING_LIMIT,
-  calculateProduction,
-  effectiveProductionTechs,
-  freeProductionTechs,
-  productionBuildings,
-  productionTechs,
-  type ProductionConfig,
-  type ProductionContext,
-  type ProductionResult,
+  canonicalSupplyIntStr, checkOriginSupplyCivOwnership, diffFormationSupplySnapshots, FOOD_TASK_ZH,
+  snapshotFromCarriedSupply, STEADY_MODE_LABEL,
+} from './formationProductionSupplyDiff';
+import {
+  BUILDING_LIMIT, calculateProduction, effectiveProductionTechs, freeProductionTechs,
+  productionBuildings, productionTechs, type ProductionConfig, type ProductionContext, type ProductionResult,
 } from './production';
 import { isCivSupplyTech, readCivSupplyData } from './productionCivSupply';
 import { appendCivSupplyParams } from './productionCivSupplyCodec';
 import { validateProductionSupply } from './productionSupply';
 import {
-  DEFAULT_PRODUCTION_SUPPLY,
-  LEDGER_RESOURCE_ORDER,
-  type ProductionCivSupplyConfig,
-  type ProductionSupplyConfig,
+  DEFAULT_PRODUCTION_SUPPLY, LEDGER_RESOURCE_ORDER,
+  SUPPLY_FEITORIA_MAX, SUPPLY_LIVESTOCK_MAX, SUPPLY_RELIC_MAX, SUPPLY_TUNTIAN_MAX,
+  type ProductionCivSupplyConfig, type ProductionSupplyConfig,
 } from './productionSupplyTypes';
 import { applicableTrainingTechs } from './duelTrainingCost';
 import { makeSimContext } from './simulator';
@@ -111,6 +107,8 @@ export function verifyFormationProductionOrigin(
   for (const techId of origin.sentTechs) if (!availableProdIds.has(techId)) return { ok: false, reason: `invalid-sentTech:${techId}` };
   if (Array.isArray(origin.prevStech) && origin.prevStech.some((techId) => !availableProdIds.has(techId))) return { ok: false, reason: 'invalid-prevStech' };
   if (origin.civ !== 'Bengalis' && (origin.sentMaha || origin.prevMaha !== undefined)) return { ok: false, reason: 'maha-non-bengalis' };
+  const supplyErr = checkOriginSupplyCivOwnership(origin.civ, origin.prevSupply, 'prevSupply') ?? checkOriginSupplyCivOwnership(origin.civ, origin.sentSupply, 'sentSupply');
+  if (supplyErr) return { ok: false, reason: supplyErr };
 
   const departUnlockCfg: ProductionConfig = { civ: origin.civ, age: 4, walk: 3, farm: 1, techs: [...requiredPaidUnlockIds], rows: [] };
   const allowedByUnit = new Map<number, readonly number[]>();
@@ -217,36 +215,33 @@ export function extractCarriedFormationSupply(
   const nextCs: ProductionCivSupplyConfig = {};
 
   if (csData) {
-    if (civ === csData.feitoria.civ && csIn?.feitoria && csIn.feitoria !== '0') {
-      nextCs.feitoria = csIn.feitoria;
-    }
+    const feit = canonicalSupplyIntStr(csIn?.feitoria, SUPPLY_FEITORIA_MAX);
+    if (civ === csData.feitoria.civ && feit && feit !== '0') nextCs.feitoria = feit;
     if (civ === csData.fortifiedChurch.civ && csIn?.churchAura?.length) {
       const aura = LEDGER_RESOURCE_ORDER.filter((r) => csIn.churchAura!.includes(r));
       if (aura.length) nextCs.churchAura = aura;
     }
     if (civ === csData.gurjaraMill.civ) {
-      if (csIn?.millSheep && csIn.millSheep !== '0') nextCs.millSheep = csIn.millSheep;
-      if (csIn?.millCows && csIn.millCows !== '0') nextCs.millCows = csIn.millCows;
+      const msheep = canonicalSupplyIntStr(csIn?.millSheep, SUPPLY_LIVESTOCK_MAX);
+      const mcow = canonicalSupplyIntStr(csIn?.millCows, SUPPLY_LIVESTOCK_MAX);
+      if (msheep && msheep !== '0') nextCs.millSheep = msheep;
+      if (mcow && mcow !== '0') nextCs.millCows = mcow;
     }
     if (civ === csData.tuntian.civ && (Boolean(csIn?.tuntian) || effectiveTechs.has(csData.tuntian.tech))) {
       nextCs.tuntian = true;
-      if (csIn?.tuntianSoldiers && csIn.tuntianSoldiers !== '0') {
-        nextCs.tuntianSoldiers = csIn.tuntianSoldiers;
-      }
+      const tunt = canonicalSupplyIntStr(csIn?.tuntianSoldiers, SUPPLY_TUNTIAN_MAX);
+      if (tunt && tunt !== '0') nextCs.tuntianSoldiers = tunt;
     }
-    if (civ === csData.vineyards.civ && (Boolean(csIn?.vineyards) || effectiveTechs.has(csData.vineyards.tech))) {
-      nextCs.vineyards = true;
-    }
-    if (civ === csData.paperMoney.civ && (Boolean(csIn?.paperMoney) || effectiveTechs.has(csData.paperMoney.tech))) {
-      nextCs.paperMoney = true;
-    }
+    if (civ === csData.vineyards.civ && (Boolean(csIn?.vineyards) || effectiveTechs.has(csData.vineyards.tech))) nextCs.vineyards = true;
+    if (civ === csData.paperMoney.civ && (Boolean(csIn?.paperMoney) || effectiveTechs.has(csData.paperMoney.tech))) nextCs.paperMoney = true;
   }
 
   const remainingIgnored: string[] = [];
-  if (supply.ships !== '0') remainingIgnored.push(`捕鱼船（${supply.ships} 艘）`);
-  if (supply.foodTask !== 'farm') remainingIgnored.push(`非农田食物采集（${supply.foodTask}）`);
+  const ships = canonicalSupplyIntStr(supply.ships, 100) ?? supply.ships;
+  if (ships !== '0') remainingIgnored.push(`捕鱼船（${ships} 艘）`);
+  if (supply.foodTask !== 'farm') remainingIgnored.push(`非农田食物采集（${FOOD_TASK_ZH[supply.foodTask]}）`);
 
-  const relics = supply.relics !== '0' ? supply.relics : '0';
+  const relics = canonicalSupplyIntStr(supply.relics, SUPPLY_RELIC_MAX) ?? '0';
   const atheism = supply.atheism === true;
   const mahayana = civ === 'Bengalis' && supply.mahayana === true;
   const hasCs = Object.keys(nextCs).length > 0;
@@ -300,6 +295,8 @@ export interface ProductionBackfillAppliedResult {
   readonly walk: number;
   readonly farm: number;
   readonly mahayana: boolean | undefined;
+  readonly queueChanged: boolean;
+  readonly targetMode: 'pace' | 'split' | 'bldg';
   /** 仅当 carryExtendedSupply === true、currentConfig.supply?.enabled === true 且存在有效可带回供给时非 undefined；默认 false 或供给关闭时恒为 undefined。 */
   readonly carriedSupply?: ProductionSupplyConfig;
 }
@@ -427,6 +424,14 @@ export function evaluateProductionBackfill({
     carryExtendedSupply === true
       ? extractCarriedFormationSupply(currentConfig, currentConfig.civ, normalizedTechSet)
       : null;
+  const queueChanged =
+    queue.length !== origin.sentRows.length ||
+    queue.some((row, i) => {
+      const sent = origin.sentRows[i]!;
+      return row.unit !== sent.unit || row.building !== sent.building || row.count !== sent.count;
+    });
+  const targetMode: 'pace' | 'split' | 'bldg' =
+    carryExtendedSupply === true && !queueChanged ? origin.prevMode : 'bldg';
 
   return {
     canApply: true,
@@ -444,6 +449,8 @@ export function evaluateProductionBackfill({
     walk: currentConfig.walk,
     farm: currentConfig.farm,
     mahayana: currentConfig.civ === 'Bengalis' ? Boolean(currentConfig.supply?.enabled && currentConfig.supply.mahayana) : undefined,
+    queueChanged,
+    targetMode,
     ...(extractedSupply?.carriedSupply ? { carriedSupply: extractedSupply.carriedSupply } : {}),
   };
 }
@@ -460,17 +467,23 @@ export function buildApplyBackfillHref(
   options?: ProductionBackfillSupplyOptions,
 ): string {
   const origin = verified.origin;
+  const keepNonBldgMode = options?.carryExtendedSupply === true && !applied.queueChanged && origin.prevMode !== 'bldg';
   const base = buildFormationsSearch({
     civ: origin.civ,
     age: 4,
     route: origin.route,
     ...(origin.pick ? { pick: origin.pick } : {}),
+    ...(options?.carryExtendedSupply === true && origin.prevManualN !== undefined ? { n: origin.prevManualN } : {}),
     ...(applied.nextUnlocks.length ? { unlock: applied.nextUnlocks.join('.') } : {}),
     ...(applied.nextCtechs.length ? { ctech: applied.nextCtechs.join('.') } : {}),
-    queue: applied.queue.map((row) => `${row.unit}:${row.building}:${row.count}`).join(','),
+    ...(keepNonBldgMode ? {} : { queue: applied.queue.map((row) => `${row.unit}:${row.building}:${row.count}`).join(',') }),
   });
   const query = new URLSearchParams(base.replace(/^\?/, ''));
-  query.set('sm', 'bldg');
+  if (keepNonBldgMode) {
+    if (origin.prevMode === 'split') { query.set('sm', 'split'); query.set('sv', String(origin.prevSplit)); }
+    else if (origin.prevPace && origin.prevPace !== '3') query.set('pace', origin.prevPace);
+    if (origin.prevSites?.length) query.set('sites', origin.prevSites.map((row) => `${row.unit}:${row.building}`).join(','));
+  } else query.set('sm', 'bldg');
   if (applied.walk !== 3) query.set('sw', String(applied.walk));
   if (applied.farm !== 1) query.set('sf', String(applied.farm));
 
@@ -485,8 +498,9 @@ export function buildApplyBackfillHref(
   if (applied.nextStech === 'none') query.set('stech', 'none');
   else if (!sameIdSet(applied.nextStech, defaults)) query.set('stech', applied.nextStech.join('.'));
   if (origin.civ === 'Bengalis' && applied.mahayana === false) query.set('maha', '0');
-  if (options?.carryExtendedSupply === true && applied.carriedSupply) {
-    appendCarriedFormationSupplyParams(query, applied.carriedSupply);
+  if (options?.carryExtendedSupply === true) {
+    if (origin.prevReseed === true) query.set('reseed', '1');
+    if (applied.carriedSupply) appendCarriedFormationSupplyParams(query, applied.carriedSupply);
   }
   return `/formations?${query.toString()}`;
 }
@@ -537,21 +551,28 @@ export function buildFormationBackfillReceipt(
 
   const carriedSupplies =
     options?.carryExtendedSupply === true ? summarizeCarriedFormationSupply(applied.carriedSupply) : undefined;
-  if (carriedSupplies && carriedSupplies.length > 0) {
-    changes.push(`当前外部供给：${carriedSupplies.join('、')}`);
+  let hasSupplyChanges = false;
+  if (options?.carryExtendedSupply === true) {
+    const hasPrevSnapshot = origin.prevReseed !== undefined || origin.sentSupply !== undefined;
+    if (hasPrevSnapshot) {
+      const supplyDiff = diffFormationSupplySnapshots(origin.sentSupply, snapshotFromCarriedSupply(applied.carriedSupply));
+      hasSupplyChanges = supplyDiff.length > 0;
+      changes.push(...supplyDiff);
+    } else if (carriedSupplies && carriedSupplies.length > 0) {
+      hasSupplyChanges = true;
+      changes.push(`当前外部供给：${carriedSupplies.join('、')}`);
+    }
+    if (applied.targetMode !== origin.prevMode) {
+      changes.push(`计算模式从 ${STEADY_MODE_LABEL[origin.prevMode]} 调到 ${STEADY_MODE_LABEL[applied.targetMode]}`);
+    }
   }
 
   return {
-    v: 1,
-    civ: origin.civ,
-    route: origin.route,
-    ...(origin.pick ? { pick: origin.pick } : {}),
-    changes,
-    ignoredExternalSupplies: applied.ignoredExternalSupplies,
-    extraUnits: applied.extraUnits.map(unitName),
-    removedUnits: applied.removedUnits.map(unitName),
+    v: 1, civ: origin.civ, route: origin.route, ...(origin.pick ? { pick: origin.pick } : {}),
+    changes, ignoredExternalSupplies: applied.ignoredExternalSupplies,
+    extraUnits: applied.extraUnits.map(unitName), removedUnits: applied.removedUnits.map(unitName),
     missingPaidUnlocks: applied.missingPaidUnlocks.map(techName),
-    ...(carriedSupplies !== undefined ? { carriedSupplies } : {}),
+    ...(carriedSupplies !== undefined ? { carriedSupplies, hasSupplyChanges } : {}),
   };
 }
 

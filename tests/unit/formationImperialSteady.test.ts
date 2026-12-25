@@ -7,7 +7,7 @@ import { projectFormationBatch } from '../../src/domain/formationBatchActions';
 import { coScaleFormationDuelPair, scaleFormationDuelRows } from '../../src/domain/formationDuelScale';
 import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
 import { parseFormationsQuery } from '../../src/domain/formationRoute';
-import { parseFormationSteadyParams } from '../../src/domain/formationSteadyRoute';
+import { defaultFormationSteadyValues, parseFormationSteadyParams } from '../../src/domain/formationSteadyRoute';
 import { decodeProduction, encodeProduction } from '../../src/domain/production';
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../src/domain/productionSupplyTypes';
 import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
@@ -45,7 +45,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
             const paceResults = ([4.5, 3, 2] as const).map((paceMinutes) => solveFormationImperialSteady({
               ctx: FORMATION_CATALOG, civ: entry.civ, refillUnitIds: refillIds, heroUnitIds: heroIds,
               activePaidUnlockIds: unlockIds, roleOverrides: route.batchRoleOverrides, closeFarmReseed,
-              steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+              steady: { ...defaultFormationSteadyValues(false), mode: 'pace', paceMinutes },
             }));
             for (const res of paceResults) {
               expect(res.ok && res.status === 'ok', `${entry.civ}/${route.id}/${closeFarmReseed}`).toBe(true);
@@ -89,13 +89,13 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
                 const off = solveFormationImperialSteady({
                   ctx: FORMATION_CATALOG, civ: entry.civ, refillUnitIds: refillIds, heroUnitIds: heroIds,
                   activePaidUnlockIds: unlockIds, roleOverrides: route.batchRoleOverrides, closeFarmReseed,
-                  steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, mahayana: false, requiresQueue: false },
+                  steady: { ...defaultFormationSteadyValues(false), mode: 'pace', paceMinutes, mahayana: false },
                 });
                 const on = solveFormationImperialSteady({
                   ctx: FORMATION_CATALOG, civ: entry.civ, refillUnitIds: refillIds, heroUnitIds: heroIds,
                   activePaidUnlockIds: unlockIds, activeCostTechIds: entry.civ === 'Georgians' ? [924] : [],
                   roleOverrides: route.batchRoleOverrides, closeFarmReseed,
-                  steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, mahayana: entry.civ === 'Bengalis', requiresQueue: false },
+                  steady: { ...defaultFormationSteadyValues(false), mode: 'pace', paceMinutes, mahayana: entry.civ === 'Bengalis' },
                 });
                 expect(off.ok && on.ok && off.status === 'ok' && on.status === 'ok', `${entry.civ}/${route.id}/${paceMinutes}`).toBe(true);
                 if (off.ok && on.ok) expect(totalQ(on), `${entry.civ}/${route.id}/${paceMinutes}`).toBeGreaterThanOrEqual(totalQ(off));
@@ -114,7 +114,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
   it('代表数值、纯攻城封顶、Pattern B 英雄隔离、大乘与 924 隔离', () => {
     const fr = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6],
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: defaultFormationSteadyValues(false),
     });
     expect(fr.ok && fr.status === 'ok').toBe(true);
     if (fr.ok) {
@@ -124,7 +124,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
 
     const frSiege = ([4.5, 3, 2] as const).map((paceMinutes) => solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [331, 542],
-      steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: { ...defaultFormationSteadyValues(false), mode: 'pace', paceMinutes },
     }));
     for (const r of frSiege) {
       expect(r.ok && r.status === 'ok').toBe(true);
@@ -133,11 +133,11 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
 
     const benOn = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, mahayana: true, requiresQueue: false },
+      steady: { ...defaultFormationSteadyValues(false), mahayana: true },
     });
     const benOff = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, mahayana: false, requiresQueue: false },
+      steady: { ...defaultFormationSteadyValues(false), mahayana: false },
     });
     expect(benOn.ok && benOff.ok).toBe(true);
     if (benOn.ok && benOff.ok) {
@@ -147,7 +147,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
 
     const geo = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [441, 474], activeCostTechIds: [924],
-      steady: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true },
+      steady: { ...defaultFormationSteadyValues(true), mode: 'bldg', paceMinutes: 3 },
       manualQueueRows: [{ unit: 441, building: 101, count: 5 }, { unit: 474, building: 87, count: 5 }],
     });
     expect(geo.ok && geo.status === 'ok').toBe(true);
@@ -157,14 +157,14 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
 
     const weiMixed = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Wei', heroUnitIds: [1954], refillUnitIds: [359],
-      steady: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true },
+      steady: { ...defaultFormationSteadyValues(true), mode: 'bldg', paceMinutes: 3 },
       manualQueueRows: [{ unit: 359, building: 12, count: 5 }],
     });
     expect(weiMixed.ok && weiMixed.status === 'ok' && weiMixed.heroPopMilli === 1000).toBe(true);
 
     const weiPure = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Wei', heroUnitIds: [1954], refillUnitIds: [],
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: defaultFormationSteadyValues(false),
     });
     expect(weiPure.ok && weiPure.status === 'hero-only' && weiPure.villagers === 0 && weiPure.heroPopMilli === 1000).toBe(true);
   });
@@ -220,7 +220,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       activePick: '',
       catalog: FORMATION_CATALOG,
       queueQuery: { kind: 'explicit', rows: [{ unit: 569, building: 101, count: 100 }, { unit: 6, building: 87, count: 100 }] },
-      steadyQuery: { kind: 'valid', values: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true } },
+      steadyQuery: { kind: 'valid', values: { ...defaultFormationSteadyValues(true), mode: 'bldg', paceMinutes: 3 } },
     });
     expect(frBlocked.production.steady?.ok && frBlocked.production.steady.status === 'unreachable').toBe(true);
     expect([frBlocked.evaluation.total, frBlocked.evaluation.rows, frBlocked.evaluation.totals]).toEqual([0, null, null]);
@@ -236,7 +236,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       catalog: FORMATION_CATALOG,
       batchQuery: { kind: 'valid', values: { total: 70, hasExplicitTotal: true, unlockTechIds: [], costTechIds: [] } },
       queueQuery: { kind: 'explicit', rows: [{ unit: 569, building: 101, count: 100 }, { unit: 6, building: 87, count: 100 }] },
-      steadyQuery: { kind: 'valid', values: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true } },
+      steadyQuery: { kind: 'valid', values: { ...defaultFormationSteadyValues(true), mode: 'bldg', paceMinutes: 3 } },
     });
     expect(frManual.evaluation.total).toBe(70);
     expect(frManual.evaluation.rows?.length).toBe(2);
@@ -250,7 +250,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       activePick: '',
       catalog: FORMATION_CATALOG,
       queueQuery: { kind: 'explicit', rows: [{ unit: 359, building: 12, count: 13 }, { unit: 24, building: 87, count: 14 }] },
-      steadyQuery: { kind: 'valid', values: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true } },
+      steadyQuery: { kind: 'valid', values: { ...defaultFormationSteadyValues(true), mode: 'bldg', paceMinutes: 3 } },
     });
     expect(perBlocked.production.steady?.ok && perBlocked.production.steady.status === 'insufficient-army').toBe(true);
     expect([perBlocked.evaluation.total, perBlocked.evaluation.rows, perBlocked.evaluation.totals]).toEqual([0, null, null]);
@@ -266,7 +266,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       activePick: '',
       catalog: FORMATION_CATALOG,
       batchQuery: { kind: 'valid', values: { total: 150, hasExplicitTotal: true, unlockTechIds: [], costTechIds: [] } },
-      steadyQuery: { kind: 'valid', values: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false } },
+      steadyQuery: { kind: 'valid', values: defaultFormationSteadyValues(false) },
     });
     expect(tupiManual.duel.duelOverCapNotice).toContain('手动本批');
   });
@@ -293,11 +293,11 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       '0 pp', '0 pp', '−0.4 pp', '+1.3 pp',
     ]);
     expect([
-      formatSteadyModeBadge({ mode: 'pace', paceMinutes: 4.5, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false }),
-      formatSteadyModeBadge({ mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false }),
-      formatSteadyModeBadge({ mode: 'pace', paceMinutes: 2, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false }),
-      formatSteadyModeBadge({ mode: 'split', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false }),
-      formatSteadyModeBadge({ mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true }),
+      formatSteadyModeBadge({ ...defaultFormationSteadyValues(false), mode: 'pace', paceMinutes: 4.5 }),
+      formatSteadyModeBadge(defaultFormationSteadyValues(false)),
+      formatSteadyModeBadge({ ...defaultFormationSteadyValues(false), mode: 'pace', paceMinutes: 2 }),
+      formatSteadyModeBadge({ ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3 }),
+      formatSteadyModeBadge({ ...defaultFormationSteadyValues(true), mode: 'bldg', paceMinutes: 3 }),
     ]).toEqual(['稳健 · 4 分 30 秒目标', '常规 · 3 分目标', '激战 · 2 分目标', '按农军人口', '按建筑座数']);
 
     // Franks equal 96 -> simple; Tupi 111 / 167 -> showQty; Bengalis 65.9 / 65 / 0.9 -> showUsed & showUnspent
@@ -316,7 +316,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
 
     const fr = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6],
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: defaultFormationSteadyValues(false),
     });
     expect(fr.ok).toBe(true);
     if (fr.ok) {
@@ -331,7 +331,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     const benUnits = [...benRoute.units.core, ...(benRoute.units.choices?.[0] ?? [])];
     const ben = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: benUnits,
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, mahayana: true, requiresQueue: false },
+      steady: { ...defaultFormationSteadyValues(false), mahayana: true },
     });
     expect(ben.ok).toBe(true);
     if (ben.ok) {
@@ -340,14 +340,14 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     }
     const khi = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Khitans', refillUnitIds: [569, 6],
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: defaultFormationSteadyValues(false),
     });
     if (khi.ok) {
       expect(formatSteadyReseedNotice(khi)?.detail).toBe('牧场取代农田，暂不估算农田补种木耗。');
     }
     const pol = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Poles', refillUnitIds: [569, 6],
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: defaultFormationSteadyValues(false),
     });
     if (pol.ok && pol.farmReseed.kind === 'ok') {
       expect(formatSteadyReseedNotice(pol)?.detail).toContain('未计入大庄园即时收获。');
@@ -359,11 +359,11 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     for (const [paceMinutes, expectedBase, expectedReduced] of [[4.5, 109, 136], [3, 87, 108], [2, 63, 78]] as const) {
       const geoBase = solveFormationImperialSteady({
         ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [1805],
-        steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+        steady: { ...defaultFormationSteadyValues(false), mode: 'pace', paceMinutes },
       });
       const geoRed = solveFormationImperialSteady({
         ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [1805], activeCostTechIds: [924],
-        steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+        steady: { ...defaultFormationSteadyValues(false), mode: 'pace', paceMinutes },
       });
       expect(geoBase.ok && geoRed.ok).toBe(true);
       if (geoBase.ok && geoRed.ok) {
@@ -389,7 +389,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
         const res = solveFormationImperialSteady({
           ctx: FORMATION_CATALOG, civ: 'Portuguese', refillUnitIds: [359, 6], closeFarmReseed,
           supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: tc.ships, civSpecific: { feitoria: tc.feit } },
-          steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: tc.sv, sites: [], walk: 3, farm: 1, requiresQueue: false },
+          steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: tc.sv },
         });
         expect(res.ok, `pt ${tc.feit}/${tc.ships}/${tc.sv}/${closeFarmReseed}`).toBe(true);
         if (!res.ok) continue;
@@ -412,7 +412,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       const on = solveFormationImperialSteady({
         ctx: FORMATION_CATALOG, civ: tc.civ, refillUnitIds: tc.units,
         supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, civSpecific: tc.cs },
-        steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+        steady: defaultFormationSteadyValues(false),
       });
       expect(on.ok, `${tc.civ} on`).toBe(true);
       if (on.ok) {
@@ -425,7 +425,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       const off = solveFormationImperialSteady({
         ctx: FORMATION_CATALOG, civ: tc.civ, refillUnitIds: tc.units,
         supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: false },
-        steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+        steady: defaultFormationSteadyValues(false),
       });
       expect(off.ok && !off.productionConfig.techs.includes(tc.tech)).toBe(true);
     }
@@ -438,7 +438,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
         ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6],
         supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, relics },
         productionOptions: { relicData },
-        steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+        steady: defaultFormationSteadyValues(false),
       });
       return r.ok ? r.villagers : -1;
     });
@@ -446,7 +446,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     const noRelicData = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6],
       supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, relics: '3' },
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: defaultFormationSteadyValues(false),
     });
     expect(noRelicData.ok && noRelicData.villagers === relicVils[0]).toBe(true);
 
@@ -491,12 +491,12 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     const geoOff = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [359, 441],
       supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: '38' },
-      steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: 160, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: 160 },
     });
     const geoOn = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [359, 441], activeCostTechIds: [924],
       supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: '38' },
-      steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: 160, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: 160 },
     });
     assertConserved(geoOff, 'geoOff'); assertConserved(geoOn, 'geoOn');
     expect(geoOff.ok && [geoOff.queueRows.map((q) => q.count), qtyOf(geoOff)]).toEqual([[10, 15], 10]);
@@ -510,12 +510,12 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       const bOff = solveFormationImperialSteady({
         ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
         supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships, mahayana: false },
-        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk, farm, mahayana: false, requiresQueue: false },
+        steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: sv, walk, farm, mahayana: false },
       });
       const bOn = solveFormationImperialSteady({
         ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
         supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships, mahayana: true },
-        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk, farm, mahayana: true, requiresQueue: false },
+        steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: sv, walk, farm, mahayana: true },
       });
       assertConserved(bOff, `benOff-${ships}`); assertConserved(bOn, `benOn-${ships}`);
       expect(bOff.ok && [bOff.queueRows.map((q) => q.count), qtyOf(bOff)]).toEqual([baseCounts, baseQty]);
@@ -528,12 +528,12 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       const gOff = solveFormationImperialSteady({
         ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [359, 441],
         supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: String(ships) },
-        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk: 3, farm: 1, requiresQueue: false },
+        steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: sv },
       });
       const gOn = solveFormationImperialSteady({
         ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [359, 441], activeCostTechIds: [924],
         supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: String(ships) },
-        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk: 3, farm: 1, requiresQueue: false },
+        steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: sv },
       });
       if (gOff.ok && gOn.ok && gOff.status === 'ok' && gOn.status === 'ok') {
         expect(qtyOf(gOn), `geo ships=${ships} sv=${sv}`).toBeGreaterThanOrEqual(qtyOf(gOff));
@@ -542,12 +542,12 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       const mOff = solveFormationImperialSteady({
         ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
         supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: String(ships), mahayana: false },
-        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk: 10, farm: 0, mahayana: false, requiresQueue: false },
+        steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: sv, walk: 10, farm: 0, mahayana: false },
       });
       const mOn = solveFormationImperialSteady({
         ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
         supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: String(ships), mahayana: true },
-        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk: 10, farm: 0, mahayana: true, requiresQueue: false },
+        steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: sv, walk: 10, farm: 0, mahayana: true },
       });
       if (mOff.ok && mOn.ok && mOff.status === 'ok' && mOn.status === 'ok') {
         expect(qtyOf(mOn), `ben ships=${ships} sv=${sv}`).toBeGreaterThanOrEqual(qtyOf(mOff));
@@ -558,11 +558,11 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     // 4. P2-2: 闭环行级 villagersPerArmyPop 计入补种伐木工
     const frOpen = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6], closeFarmReseed: false,
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: defaultFormationSteadyValues(false),
     });
     const frClosed = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6], closeFarmReseed: true,
-      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      steady: defaultFormationSteadyValues(false),
     });
     expect(frOpen.ok && frClosed.ok && frClosed.farmReseedClosed && frClosed.farmReseed.kind === 'ok').toBe(true);
     if (frOpen.ok && frClosed.ok && frClosed.farmReseed.kind === 'ok') {
