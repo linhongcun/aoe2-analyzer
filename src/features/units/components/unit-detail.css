@@ -341,7 +341,7 @@
 #unit.ud :is(.ds-main-rest, .ds-full) > section { margin: 0; }
 #unit.ud :is(.ds-main-rest > section > h2, .ds-full > section > h2, .ud-core h2, .ds-aside .ds-card-title, .ud-history .et-title) { font-size: 21px; line-height: 1.3; }
 #unit.ud #unit-sim { display: flex; flex-direction: column; margin: 0; }
-#unit.ud :is(.ud-sim-entry .ud-btn, .ud-aside-ctas .ds-cta-primary, .ud-aside-ctas .ds-cta-secondary, #unit-core .ud-core-modes, #unit-core .ud-core-modes button, #unit-core .ud-core-open-sim, .ds-aside .ud-btn) { border-radius: var(--radius-pill); }
+#unit.ud :is(.ud-sim-entry .ud-btn, .ud-aside-ctas .ds-cta-primary, .ud-aside-ctas .ds-cta-secondary, #unit-core .ud-core-modes, #unit-core .ud-core-modes button, #unit-core .ud-core-open-sim, .ds-aside .ud-btn, .ud-civ-guide-btn) { border-radius: var(--radius-pill); }
 
 /* 响应式断点 */
 @media (min-width: 901px) and (max-width: 959px) {

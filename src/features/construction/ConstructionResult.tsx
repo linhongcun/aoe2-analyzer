@@ -114,7 +114,7 @@ export function ConstructionResult({
                 {isTcAgeConflict && <button type="button" className="btn btn-primary ds-touch-y" onClick={onFocusAge}>改选时代</button>}
                 {hasMissingShapeTech && <button type="button" className="btn btn-primary ds-touch-y" onClick={onFocusShapeTech}>查看所需科技</button>}
                 {firstFieldErrorId && <button type="button" className="btn btn-primary ds-touch-y" onClick={() => onFocusField(firstFieldErrorId)}>修正输入</button>}
-                <button type="button" className="btn ds-touch-y" onClick={onReset}>重置为默认方案</button>
+                <button type="button" className="btn btn-secondary ds-touch-y" onClick={onReset}>重置为默认方案</button>
               </>
             )}
           </div>
@@ -298,7 +298,7 @@ export function ConstructionResult({
           })}
         </div>
         <div className="con-rows-foot">
-          <button type="button" className="btn construction-return-btn ds-touch-y" data-testid="construction-return-builders" onClick={onReturnToBuilders}>
+          <button type="button" className="btn btn-secondary construction-return-btn ds-touch-y" data-testid="construction-return-builders" onClick={onReturnToBuilders}>
             <Icon name="arrow-up" />
             返回施工人数
           </button>

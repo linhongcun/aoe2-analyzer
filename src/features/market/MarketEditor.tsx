@@ -196,7 +196,7 @@ export function MarketEditor({
         </div>
         <button
           type="button"
-          className="btn"
+          className="btn btn-secondary"
           onClick={() => {
             onFieldEdit(`market-base-${key}-food`);
             updatePlan({ ...plan, base: structuredClone(defaultMarketConfig().plans[0]!.base) });
@@ -302,7 +302,7 @@ export function MarketEditor({
         <div role="alert" className="market-error" data-testid={`market-errors-${index}`}>
           <strong>本案暂停计算</strong>
           <p>保留当前输入，修正后自动恢复；另一案不受影响。</p>
-          <button type="button" className="btn" onClick={onFirstError}>去首个错误</button>
+          <button type="button" className="btn btn-secondary" onClick={onFirstError}>去首个错误</button>
           <ul>
             {errors.map((message) => (
               <li key={message} data-target={marketErrorTargetId(message, index, plan)}>{marketUiError(message)}</li>

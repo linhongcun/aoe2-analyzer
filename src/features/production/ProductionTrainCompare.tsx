@@ -231,10 +231,10 @@ export function ProductionTrainCompare({ context, config }: { context: Productio
               选择文明（已选 <span className="num nw">{result.civs.length} 个</span>）
             </summary>
             <div className="train-compare-actions">
-              <button className="btn" type="button" disabled={invalidDraft} onClick={() => update({ civs: available })}>
+              <button className="btn btn-secondary" type="button" disabled={invalidDraft} onClick={() => update({ civs: available })}>
                 选择当前可用文明
               </button>
-              <button className="btn" type="button" disabled={invalidDraft} onClick={() => update({ civs: [] })}>
+              <button className="btn btn-secondary" type="button" disabled={invalidDraft} onClick={() => update({ civs: [] })}>
                 清空文明
               </button>
             </div>

@@ -45,13 +45,13 @@ export function ProductionCompareError({ errors }: { errors: string[] }) {
           <textarea aria-label="原始对照参数" value={raw} onChange={(event) => setRaw(event.target.value)} rows={4} />
         </label>
         <div className="train-compare-actions">
-          <button className="btn" type="submit">
+          <button className="btn btn-primary" type="submit">
             应用参数
           </button>
-          <button className="btn" type="button" onClick={() => navigate(TRAIN_COMPARE_ENTRY)}>
+          <button className="btn btn-secondary" type="button" onClick={() => navigate(TRAIN_COMPARE_ENTRY)}>
             重置对照
           </button>
-          <button className="btn" type="button" disabled>
+          <button className="btn btn-secondary" type="button" disabled>
             复制对照链接
           </button>
         </div>

@@ -52,11 +52,11 @@ export function EcoPayoffTechsCard({
         <div className="eco-techs-body">
           <p className="note">前置科技需手动勾选。独轮推车与手推车只作已有条件，不计其费用和城镇中心占用。</p>
           <div className="eco-techs-toolbar ds-wrap">
-            <button type="button" className="btn ds-touch-y" disabled={config.known.length === 0} onClick={onClearManual}>
+            <button type="button" className="btn btn-secondary ds-touch-y" disabled={config.known.length === 0} onClick={onClearManual}>
               清空手动选择
             </button>
             {hasInvalidKnown && (
-              <button type="button" id="eco-clear-invalid-known" className="btn ds-touch-y" onClick={onClearInvalid}>
+              <button type="button" id="eco-clear-invalid-known" className="btn btn-secondary ds-touch-y" onClick={onClearInvalid}>
                 清除不可用的已有科技
               </button>
             )}

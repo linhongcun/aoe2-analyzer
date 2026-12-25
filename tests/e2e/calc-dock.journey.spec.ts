@@ -13,6 +13,7 @@ import {
   type CalcDockSelectors,
 } from './calcDock';
 import { expect, expectAxeClean, expectNoHorizontalOverflow, openRoute, test } from './helpers/journey';
+import { armyCostHash } from './helpers/production';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -172,4 +173,83 @@ test('building share card position, pill buttons, tablet single-column cost widt
     await openRoute(page, `/building/82?tab=${tab}&civ=Franks`, '[data-t="building-share-card"]', { viewport: { width: 390, height: 844 } });
     await expect(page.locator('.ds-full [data-t="building-share-card"]')).toHaveCount(1);
   }
+});
+
+test('body, expanded & no-civ secondary actions use pill radius, icon deletes stay 12px & reduced motion disables active shift', async ({ page }) => {
+  // 1. /construction body return button
+  await openRoute(page, '/construction', '[data-testid="construction-return-builders"]', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  await expect(page.getByTestId('construction-return-builders')).toHaveCSS('border-radius', '999px');
+
+  // 2. /eco-payoff body return & expanded clear buttons (disabled & enabled)
+  await openRoute(page, '/eco-payoff', '[data-testid="eco-return-btn"]', { viewport: { width: 390, height: 844 }, theme: 'dark' });
+  await expect(page.getByTestId('eco-return-btn')).toHaveCSS('border-radius', '999px');
+  await page.locator('#eco-techs-summary').click();
+  const clearManual = page.getByRole('button', { name: '清空手动选择' });
+  await expect(clearManual).toBeDisabled();
+  await expect(clearManual).toHaveCSS('border-radius', '999px');
+  const firstTech = page.locator('.eco-tech-group input[type="checkbox"]:not(:disabled)').first();
+  if (await firstTech.count()) {
+    await firstTech.check();
+    await expect(clearManual).toBeEnabled();
+    await expect(clearManual).toHaveCSS('border-radius', '999px');
+  }
+
+  // 3. /market expanded initial prices reset pill, order row inline button keeps 12px
+  await openRoute(page, '/market', '.market-base summary', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.locator('.market-base summary').first().click();
+  await expect(page.getByRole('button', { name: '恢复本案初始行情' }).first()).toHaveCSS('border-radius', '999px');
+  const orderRowBtn = page.locator('.market-order-actions .btn').first();
+  if (await orderRowBtn.count()) {
+    await expect(orderRowBtn).toHaveCSS('border-radius', '12px');
+  }
+
+  // 4. /building/82 no-civ cost card guide buttons all pill
+  await openRoute(page, '/building/82', '.bd-cost-col', { viewport: { width: 1280, height: 900 }, theme: 'dark' });
+  for (const label of ['比较多人施工', '算驻军回血', '算攻城拆这座']) {
+    const btn = page.locator('.bd-cost-col').getByRole('button', { name: label }).or(page.locator('.bd-cost-col').getByRole('link', { name: label }));
+    if (await btn.count()) {
+      await expect(btn.first()).toHaveCSS('border-radius', '999px');
+    }
+  }
+
+  // 5. /unit/569 no-civ guide buttons pill
+  await openRoute(page, '/unit/569', '.ud-civ-guide-btn', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  const guideCount = await page.locator('.ud-civ-guide-btn').count();
+  expect(guideCount).toBeGreaterThanOrEqual(1);
+  for (let i = 0; i < guideCount; i++) {
+    await expect(page.locator('.ud-civ-guide-btn').nth(i)).toHaveCSS('border-radius', '999px');
+  }
+
+  // 6. /production cross-civ train compare expanded civ selection actions pill
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=10', '.train-compare-selection summary', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.locator('.train-compare-selection summary').click();
+  await expect(page.getByRole('button', { name: '选择当前可用文明' })).toHaveCSS('border-radius', '999px');
+  await expect(page.getByRole('button', { name: '清空文明' })).toHaveCSS('border-radius', '999px');
+
+  // 7. Pure-icon delete buttons keep 12px exemption and >=44x44 target
+  await openRoute(page, '/sandbox', '#cbo-add-production', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.locator('#cbo-add-production').click();
+  const sbxDel = page.locator('.cbo-prod-row .cbo-icon-btn').first();
+  await expect(sbxDel).toHaveCSS('border-radius', '12px');
+  const sbxBox = await sbxDel.boundingBox();
+  expect(sbxBox && sbxBox.width >= 44 && sbxBox.height >= 44).toBe(true);
+
+  await openRoute(page, armyCostHash({ civ: 'Goths', rows: [{ unit: 761, qty: '1' }] }), '[data-testid="army-cost-page"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const armyDel = page.getByRole('button', { name: '删除兵种 1' });
+  await expect(armyDel).toHaveCSS('border-radius', '12px');
+  const armyBox = await armyDel.boundingBox();
+  expect(armyBox && armyBox.width >= 44 && armyBox.height >= 44).toBe(true);
+
+  // 8. Reduced motion keeps primary button free of :active vertical shift
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openRoute(page, '/civ/Franks', '.civ-share-card .btn-primary', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  const priBtn = page.locator('.civ-share-card .btn-primary');
+  await priBtn.scrollIntoViewIfNeeded();
+  const priBox = await priBtn.boundingBox();
+  expect(priBox).not.toBeNull();
+  await page.mouse.move(priBox!.x + priBox!.width / 2, priBox!.y + priBox!.height / 2);
+  await page.mouse.down();
+  const activeState = await priBtn.evaluate((el) => ({ active: el.matches(':active'), transform: getComputedStyle(el).transform }));
+  await page.mouse.up();
+  expect(activeState).toEqual({ active: true, transform: 'none' });
 });

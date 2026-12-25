@@ -155,7 +155,7 @@
 .bd-tools-guide-desc { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.45; }
 .bd-tools-guide-list { display: flex; flex-direction: column; gap: var(--space-2); }
 .bd-cost-col .bd-btn:is(.bd-btn-ready, .bd-btn-guide) { width: 100%; justify-content: space-between; min-height: 44px; padding: var(--space-2) var(--space-3); color: var(--color-text); font-weight: 600; }
-.bd-cost-col .bd-btn.bd-btn-guide { border: 1px dashed var(--color-accent-border); border-radius: var(--radius-md); background: var(--color-surface); text-align: left; cursor: pointer; transition: border-color 0.15s ease; }
+.bd-cost-col .bd-btn.bd-btn-guide { border: 1px dashed var(--color-accent-border); border-radius: var(--radius-pill); background: var(--color-surface); text-align: left; cursor: pointer; transition: border-color 0.15s ease; }
 .bd-cost-col .bd-btn.bd-btn-guide:hover { border-style: solid; border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent-soft) 100%, var(--color-surface)); color: var(--color-text); }
 .bd-tool-main { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .bd-guide-cue { display: inline-flex; align-items: center; gap: var(--space-1); flex: 0 0 auto; color: var(--color-accent); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }

@@ -46,7 +46,7 @@
 #builds.pane .cbo-prod-metrics strong { color: var(--color-text); font-size: var(--fs-sm); }
 #builds.pane .cbo-prod-row select { min-height: 44px; max-width: min(100%, 280px); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-control); color: var(--color-text); padding: 4px 8px; }
 #builds.pane .cbo-prod-picker { flex: 1 1 220px; min-width: 0; max-width: 100%; }
-#builds.pane .cbo-prod-picker .uop-trigger, #builds.pane .cbo-icon-btn, #builds.pane .cbo-fill button, #builds.pane .cbo-banner button { border-radius: var(--radius-pill); }
+#builds.pane .cbo-prod-picker .uop-trigger, #builds.pane .cbo-fill button, #builds.pane .cbo-banner button { border-radius: var(--radius-pill); }
 #builds.pane .cbo-tc-switch { width: fit-content; border: 1px solid var(--color-border); }
 #builds.pane .cbo-tc-note, #builds.pane .cbo-quick-reason, #builds.pane .cbo-building-note { margin: 0; line-height: 1.5; }
 #builds.pane .cbo-quick-add { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
@@ -85,7 +85,8 @@
 #builds.pane .cbo-pill.is-warn { background: var(--color-warn-soft); color: var(--color-warn); }
 #builds.pane .cbo-pill.is-link { background: var(--color-link-soft); color: var(--color-link); }
 #builds.pane .cbo-status.is-bad { background: var(--color-bad-soft); color: var(--color-bad); }
-#builds.pane .cbo-icon-btn, #builds.pane .cbo-add, #builds.pane .cbo-fill button, #builds.pane .cbo-actions button, #builds.pane .cbo-mobile-actions button, #builds.pane .cbo-reset, #builds.pane .cbo-generate, #builds.pane .cbo-edit { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-control); color: var(--color-text); padding: 6px 10px; cursor: pointer; }
+#builds.pane .cbo-add, #builds.pane .cbo-fill button, #builds.pane .cbo-actions button, #builds.pane .cbo-mobile-actions button, #builds.pane .cbo-reset, #builds.pane .cbo-generate, #builds.pane .cbo-edit { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-control); color: var(--color-text); padding: 6px 10px; cursor: pointer; }
+#builds.pane .cbo-icon-btn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-control); color: var(--color-text); padding: 6px 10px; cursor: pointer; }
 #builds.pane .cbo-add { padding: 6px 14px; border-style: dashed; border-color: var(--color-accent-border); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 700; }
 #builds.pane .cbo-add:hover:not(:disabled) { border-style: solid; background: var(--color-surface); }
 #builds.pane .cbo-generate { width: 100%; background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 700; }

@@ -30,7 +30,7 @@ export function MarketPlanResult({ plan, result, name, onBackToEdit }: { plan: M
         <div className="market-paused">
           <h3>本案暂停计算</h3>
           <p>请先修正方案 {name} 的输入；另一案不受影响。</p>
-          <button type="button" className="btn" onClick={onBackToEdit}>
+          <button type="button" className="btn btn-secondary" onClick={onBackToEdit}>
             修正方案 {name}
           </button>
         </div>
@@ -118,9 +118,9 @@ export function MarketPlanResult({ plan, result, name, onBackToEdit }: { plan: M
                 </table>
                 {pageCount > 1 && (
                   <nav className="market-pagination" aria-label="交易明细分页">
-                    <button className="btn" type="button" disabled={page === 0} onClick={() => changePage(page - 1)}>上一页</button>
+                    <button className="btn btn-secondary" type="button" disabled={page === 0} onClick={() => changePage(page - 1)}>上一页</button>
                     <span className="num nw">{page + 1} / {pageCount} 页</span>
-                    <button className="btn" type="button" disabled={page >= pageCount - 1} onClick={() => changePage(page + 1)}>下一页</button>
+                    <button className="btn btn-secondary" type="button" disabled={page >= pageCount - 1} onClick={() => changePage(page + 1)}>下一页</button>
                   </nav>
                 )}
               </>

@@ -104,7 +104,7 @@ export function EcoPayoffResult({
             ) : (
               <>
                 {targetUnavailable && !hasNoTargets && (
-                  <button type="button" className="btn ds-touch-y" onClick={() => onFocusField('eco-target')}>改选科技</button>
+                  <button type="button" className="btn btn-secondary ds-touch-y" onClick={() => onFocusField('eco-target')}>改选科技</button>
                 )}
                 {missingPrereqs.map((tech) => (
                   <button key={tech.id} type="button" className="btn btn-primary ds-touch-y" onClick={() => onFocusPrereq(tech.id)}>
@@ -113,13 +113,13 @@ export function EcoPayoffResult({
                 ))}
                 {hasInvalidKnown && (
                   <>
-                    <button type="button" className="btn ds-touch-y" onClick={onViewInvalidKnown}>查看失效科技</button>
-                    <button type="button" className="btn ds-touch-y" onClick={onClearInvalidKnown}>清除不可用的已有科技</button>
+                    <button type="button" className="btn btn-secondary ds-touch-y" onClick={onViewInvalidKnown}>查看失效科技</button>
+                    <button type="button" className="btn btn-secondary ds-touch-y" onClick={onClearInvalidKnown}>清除不可用的已有科技</button>
                   </>
                 )}
-                {hasNoTargets && <button type="button" className="btn ds-touch-y" onClick={onFocusAge}>改选时代</button>}
+                {hasNoTargets && <button type="button" className="btn btn-secondary ds-touch-y" onClick={onFocusAge}>改选时代</button>}
                 {firstFieldErrorId && (
-                  <button type="button" className="btn ds-touch-y" onClick={() => onFocusField(firstFieldErrorId)}>修正输入</button>
+                  <button type="button" className="btn btn-secondary ds-touch-y" onClick={() => onFocusField(firstFieldErrorId)}>修正输入</button>
                 )}
               </>
             )}
@@ -259,7 +259,7 @@ export function EcoPayoffResult({
             </div>
 
             <div className="eco-card-foot">
-              <button type="button" className="btn eco-return-btn ds-touch-y" data-testid="eco-return-btn" onClick={onReturnToInput}>
+              <button type="button" className="btn btn-secondary eco-return-btn ds-touch-y" data-testid="eco-return-btn" onClick={onReturnToInput}>
                 <Icon name="arrow-up" />
                 {returnLabel}
               </button>
