@@ -30,8 +30,9 @@
 3. 翡翠青分双轨：轨 A `--color-accent` 可用于文字、关键数字、激活态和主按钮填充；轨 B `--color-accent-border` / `--color-accent-graphic` 只用于装饰描边、菱形、进度和图标，不写小字正文。
 4. `--c-*` 是兼容层，新代码必须直接消费 `--color-*`。既有键名会继续保留，未迁移页面不得因换值失去语义。
 5. 状态软底使用 `bad-soft/good-soft/warn-soft/link-soft` 与对应状态文字；半透明 `accent-soft` 应按父底色理解，不再手工混色。
-6. 红色（`bad`）只用于错误、减弱、负数和删除；绿色（`good`）只用于增强、正数和通过；黄色（`warn`）只用于提醒。正常花费、方位、分类等中性信息用中性色或同一色系的深浅。文明目录的定位标签沿用 [#2086](https://github.com/linhongcun/aoe2-analyzer/issues/2086) 定下的配色，是唯一例外。
+6. 红色（`bad`）只用于错误、减弱、负数和删除；绿色（`good`）只用于增强、正数和通过；黄色（`warn`）只用于提醒。无好坏指向的规模增减用中性色、显式符号和前后值表示。正常花费、方位、分类等中性信息用中性色或同一色系的深浅。文明目录的定位标签沿用 [#2086](https://github.com/linhongcun/aoe2-analyzer/issues/2086) 定下的配色，是唯一例外。
 7. 颜色不能是唯一的区分方式，旁边要有文字、图标或形状。
+8. 客观物理分布占比（非好坏语义）使用 `--color-distribution-1` / `-2` / `-3` 三阶同系图形色（浅色由深到浅、深色由亮到暗），并配套实底、135° 斜纹、圆点三种纹理与段间 2px `surface` 实色分隔；两分类取第 1、3 阶，三分类取第 1、2、3 阶，单段量表未填部分用 `control` 槽底。分布色不作小字正文、不在段上压字；`0.0%` 零值不占条宽，但在条外图例按原序保留 `0.0%` 与 `x/N`。
 
 ## 3. 字体、字号与图标
 
@@ -162,7 +163,6 @@
 | 选择器未选状态                   | [#2570](https://github.com/linhongcun/aoe2-analyzer/issues/2570) |
 | 科技模拟器对象卡错位             | [#2571](https://github.com/linhongcun/aoe2-analyzer/issues/2571) |
 | 数据看板榜单对齐                 | [#2572](https://github.com/linhongcun/aoe2-analyzer/issues/2572) |
-| 红色用于正常数据                 | [#2573](https://github.com/linhongcun/aoe2-analyzer/issues/2573) |
 | 工具页页尾                       | [#2574](https://github.com/linhongcun/aoe2-analyzer/issues/2574) |
 | 地图详情卡片                     | [#2575](https://github.com/linhongcun/aoe2-analyzer/issues/2575) |
 | 单位 PK 结果区层级               | [#2576](https://github.com/linhongcun/aoe2-analyzer/issues/2576) |
@@ -181,5 +181,6 @@
 ## 11. 维护
 
 - 新页面与改版不另造色板、字体、焦点样式或平行组件；需要扩展时，先改令牌或共享原语并补检查，再更新本文。
+- 新增可视化分布等图形令牌时，必须在 `tokens.css` 双主题同步登记，在 `scripts/contrast.py` 补齐其对槽底与分隔面的 ≥3:1 UI 对比矩阵，并更新 `tests/py/test_maps_and_tools_scripts.py` 组数与缺阶/近槽色失败断言。
 - 全站文字不小于 12px，没有豁免项。
 - `public/favicon.svg` 未随 issue 1776 改色；调整品牌图标需单独授权，并同步快照测试。

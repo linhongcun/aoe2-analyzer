@@ -107,7 +107,7 @@ class MapsAndToolsScriptsTests(unittest.TestCase):
         tokens_text = (ROOT / 'src/shared/styles/tokens.css').read_text(encoding='utf-8')
         themes = contrast.parse_blocks(tokens_text)
         self.assertEqual((themes['light']['bg'], themes['dark']['bg']), ('#f6f5f1', '#0b1120'))
-        self.assertEqual((len(contrast.checks_for_theme(themes['light'])), len(contrast.checks_for_theme(themes['dark']))), (153, 153))
+        self.assertEqual((len(contrast.checks_for_theme(themes['light'])), len(contrast.checks_for_theme(themes['dark']))), (162, 162))
         # nested @media 不污染顶层 & 缺 dark 块报错 & 循环 var 报错 & alpha 合成
         parsed = contrast.parse_blocks(":root { --color-bg: #f7f7f2; --c-gold: var(--color-bg); }\n:root[data-theme='dark'] { --color-bg: #101713; }\n@media (max-width: 900px) { :root { --color-bg: #000001; } }")
         self.assertEqual((parsed['light']['bg'], contrast.resolve_var(parsed['light']['c-gold'], parsed['light'])), ('#f7f7f2', '#f7f7f2'))
@@ -122,7 +122,7 @@ class MapsAndToolsScriptsTests(unittest.TestCase):
         # CLI 与不达标/缺 token 退出非零
         res = subprocess.run([sys.executable, str(CONTRAST_SCRIPT)], cwd=str(ROOT), text=True, capture_output=True)
         self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
-        self.assertIn('全部 307 组达标', res.stdout)
+        self.assertIn('全部 325 组达标', res.stdout)
         with tempfile.TemporaryDirectory() as d:
             bad_p = Path(d) / 'bad.css'
             bad_p.write_text(tokens_text.replace('--color-text: #0f172a;', '--color-text: #f6f5f1;', 1), encoding='utf-8')
@@ -140,6 +140,17 @@ class MapsAndToolsScriptsTests(unittest.TestCase):
             low_res = subprocess.run([sys.executable, str(CONTRAST_SCRIPT), '--tokens', str(low_p)], text=True, capture_output=True)
             self.assertNotEqual(low_res.returncode, 0)
             self.assertIn('control-border', low_res.stdout)
+            # 缺失或贴近槽底的 --color-distribution-3 必须非零退出
+            miss_dist = Path(d) / 'missing-dist.css'
+            miss_dist.write_text(tokens_text.replace('  --color-distribution-3: #647d9b;\n', '').replace('  --color-distribution-3: #698eb8;\n', ''), encoding='utf-8')
+            miss_dist_res = subprocess.run([sys.executable, str(CONTRAST_SCRIPT), '--tokens', str(miss_dist)], text=True, capture_output=True)
+            self.assertNotEqual(miss_dist_res.returncode, 0)
+            self.assertIn('distribution-3', miss_dist_res.stderr)
+            low_dist = Path(d) / 'low-dist.css'
+            low_dist.write_text(tokens_text.replace('--color-distribution-3: #647d9b;', '--color-distribution-3: #dbe2ea;', 1), encoding='utf-8')
+            low_dist_res = subprocess.run([sys.executable, str(CONTRAST_SCRIPT), '--tokens', str(low_dist)], text=True, capture_output=True)
+            self.assertNotEqual(low_dist_res.returncode, 0)
+            self.assertIn('distribution-3', low_dist_res.stdout)
 
 
 if __name__ == '__main__':

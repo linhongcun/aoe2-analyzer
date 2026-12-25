@@ -74,7 +74,7 @@ export function ProductionCivSupplySection({
             {feitoriaBld ? <BuildingIcon b={feitoriaBld} /> : <Icon name="building-2" />}
             <span>葡萄牙专属 · 大商站供给</span>
           </h3>
-          <span className={`supply-badge num nw${invalid ? ' is-warn' : count > 0 ? ' is-active' : ''}`} data-testid="supply-civ-badge">
+          <span className={`supply-badge num nw${invalid ? ' is-error' : count > 0 ? ' is-active' : ''}`} data-testid="supply-civ-badge">
             {invalid ? '待修正座数' : `每座 ${rates.population} 人口 · 四资源外供`}
           </span>
         </div>

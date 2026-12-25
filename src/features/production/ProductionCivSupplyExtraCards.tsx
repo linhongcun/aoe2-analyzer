@@ -119,7 +119,7 @@ export function GurjaraMillCard({
           {millBld ? <BuildingIcon b={millBld} /> : <Icon name="info" />}
           <span>瞿折罗专属 · 磨坊驻扎牲畜</span>
         </h3>
-        <span className={`supply-badge num nw${anyInvalid ? ' is-warn' : mill.totalCount > 0 ? ' is-active' : ''}`} data-testid="supply-civ-badge">
+        <span className={`supply-badge num nw${anyInvalid ? ' is-error' : mill.totalCount > 0 ? ' is-active' : ''}`} data-testid="supply-civ-badge">
           {anyInvalid ? '待修正数量' : mill.totalCount > 0 ? `外供 +${num(mill.foodPerMin)} 食/分` : '未驻扎 · +0 食/分'}
         </span>
       </div>
@@ -183,7 +183,7 @@ export function WeiTuntianCard({ ctx, config, supply, selected, fieldErrors, mod
           <span>魏专属 · 屯田（常规陆军产食）</span>
         </h3>
         <span
-          className={`supply-badge num nw${soldiersInvalid ? ' is-warn' : checked && soldiersCount > 0 ? ' is-active' : ''}`}
+          className={`supply-badge num nw${soldiersInvalid ? ' is-error' : checked && soldiersCount > 0 ? ' is-active' : ''}`}
           data-testid="supply-civ-badge"
         >
           {!checked ? '未研究' : soldiersInvalid ? '待修正存量' : soldiersCount > 0 ? `外供 +${num(soldiersCount * perSoldier)} 食/分` : '存量 0 · +0 食/分'}

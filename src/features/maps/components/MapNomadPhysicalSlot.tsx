@@ -40,9 +40,9 @@ export function MapNomadPhysicalSlot({ model, seed, calibration }: MapSpecificPh
           legendTestId="map-nomad-coast-legend"
           ariaLabel={`贴海 ${formatMapPercent(cb.coastalLe8.ratio)}、近海 ${formatMapPercent(cb.nearCoast8To15.ratio)}、内陆 ${formatMapPercent(cb.inlandGt15.ratio)}`}
           items={[
-            { key: 'c', segClass: 'map-nomad-seg-coast', dotClass: 'map-nomad-dot-coast', label: <>贴海（<span className="num nw">≤8 格</span>）</>, ratio: cb.coastalLe8.ratio, count: cb.coastalLe8.count, total: cb.coastalLe8.total },
-            { key: 'n', segClass: 'is-accent', label: <>近海（<span className="num nw">8–15 格</span>）</>, ratio: cb.nearCoast8To15.ratio, count: cb.nearCoast8To15.count, total: cb.nearCoast8To15.total },
-            { key: 'i', segClass: 'is-good', label: <>内陆（<span className="num nw">&gt;15 格</span>）</>, ratio: cb.inlandGt15.ratio, count: cb.inlandGt15.count, total: cb.inlandGt15.total },
+            { key: 'c', label: <>贴海（<span className="num nw">≤8 格</span>）</>, ratio: cb.coastalLe8.ratio, count: cb.coastalLe8.count, total: cb.coastalLe8.total },
+            { key: 'n', label: <>近海（<span className="num nw">8–15 格</span>）</>, ratio: cb.nearCoast8To15.ratio, count: cb.nearCoast8To15.count, total: cb.nearCoast8To15.total },
+            { key: 'i', label: <>内陆（<span className="num nw">&gt;15 格</span>）</>, ratio: cb.inlandGt15.ratio, count: cb.inlandGt15.count, total: cb.inlandGt15.total },
           ]}
         />
         <p className="note map-stat-axis-note">TC 至最近海岸线 {tierLabels.spanPrefix} <span className="num nw">{formatMapTiles1(np.tcToCoastlineTiles.p10)}–{formatMapTiles1(np.tcToCoastlineTiles.p90)} 格</span></p>
