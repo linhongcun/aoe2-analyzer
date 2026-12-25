@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import { civs } from '../data';
 import { catalogCivByRouteEn } from '../domain/civRoute';
@@ -15,6 +15,7 @@ import { Loading } from '../shared/ui/widgets';
 import { DATA_SOURCES, REPO, versionLabel } from '../shared/utils/dataInfo';
 import { resolveDesktopFocusSelector } from '../domain/portalNavigation';
 import { lockBodyScroll } from '../shared/utils/bodyScrollLock';
+import { RouteScrollMainRegisterContext } from '../shared/utils/routeScrollOwner';
 import { usePortalNavigationCoordinator } from './navigation/usePortalNavigationCoordinator';
 import { useCommandPaletteLoader } from './search/useCommandPaletteLoader';
 import { NavItem } from './nav/NavItem';
@@ -76,6 +77,11 @@ export function Layout({ children }: { children: ReactNode }) {
   const nav = useRef<HTMLElement>(null);
   const burger = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
+  const registerMainElement = useContext(RouteScrollMainRegisterContext);
+  useLayoutEffect(() => {
+    registerMainElement(main.current);
+    return () => registerMainElement(null);
+  }, [registerMainElement]);
   const pathnameRef = useRef(pathname);
   const drawerCloseMode = useRef<DrawerCloseMode>('cancel');
   const [menuAt, setMenuAt] = useState<string | null>(null);

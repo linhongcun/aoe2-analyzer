@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
+import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 
 export interface BonusSnapshot {
   sourceKey: string;
@@ -63,6 +64,8 @@ export function useCivBonusReturn(civ: string) {
     : undefined;
   const frozen = arrivalOwner && sameRoute(arrivalOwner.route, current) ? arrivalOwner.snapshot : undefined;
   const ownsRestore = Boolean(matching ?? frozen);
+  useClaimRouteScroll(ownsRestore, 'civ-bonus-return');
+  const { transitionSeq, completeOwnerScroll } = useRouteScrollContext();
 
   useLayoutEffect(() => {
     const route: RouteId = { civ, key: loc.key, pathname: loc.pathname, search: loc.search, hash: loc.hash };
@@ -78,9 +81,10 @@ export function useCivBonusReturn(civ: string) {
       const trigger = Array.from(document.querySelectorAll<HTMLElement>('[data-bonus-action]')).find((el) => el.dataset.bonusAction === matching.bonusId);
       (trigger ?? document.getElementById('civ-bonus-title') ?? document.querySelector<HTMLElement>('#bonuses h2'))?.focus({ preventScroll: true });
       consumed.add(matching);
+      completeOwnerScroll('civ-bonus-return', transitionSeq);
     });
     return () => cancelAnimationFrame(frame);
-  }, [civ, loc.hash, loc.key, loc.pathname, loc.search, matching]);
+  }, [civ, completeOwnerScroll, loc.hash, loc.key, loc.pathname, loc.search, matching, transitionSeq]);
 
   useEffect(() => {
     const mount = ++hookMount;

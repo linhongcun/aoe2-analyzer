@@ -9,6 +9,7 @@ import { DLCS } from '../../../domain/dlc';
 import { resolveLegacyCivFormationRedirect } from '../../../domain/formationRoute';
 import { civKitTechInsights } from '../../../domain/insights';
 import { AGE_ZH } from '../../../domain/ratings';
+import { hasPendingTreeSummaryFocus } from '../../../domain/routeScroll';
 import type { Civ } from '../../../domain/types';
 import { DlcImg, img, TechIcon } from '../../../shared/ui/art';
 import { CivPicker } from '../../../shared/ui/CivPicker';
@@ -21,7 +22,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import NotFound from '../../../shared/ui/NotFound';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
-import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
+import { useClaimRouteScroll, useSuppressAnchorOnHistoryPop } from '../../../shared/utils/routeScrollOwner';
 import { session } from '../../../shared/utils/sticky';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { civDisplayText } from '../displayNames';
@@ -98,9 +99,21 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
   const location = useLocation(), navigate = useNavigate(), navigationType = useNavigationType();
   const timeline = useEntityTimeline('civs', c.en);
   const resources = useCoreTrees(), core = resources.core.data;
-  const previous = usePreviousHistoryEntry(), bonusReturn = useCivBonusReturn(c.en), toolReturn = useCivToolReturn(c.en);
+  const suppressAnchorOnHistoryPop = useSuppressAnchorOnHistoryPop();
+  const bonusReturn = useCivBonusReturn(c.en), toolReturn = useCivToolReturn(c.en);
   const catalogReturn = useCivCatalogReturn(c.en, c.zh);
-  const restoreOwner = catalogReturn.ownsRestore ? 'catalog' : bonusReturn.ownsRestore ? 'bonus' : toolReturn.ownsRestore ? 'tool' : null;
+  const historyUsr = typeof window !== 'undefined' ? (window.history.state as { usr?: unknown } | null)?.usr : undefined;
+  const hasTreeSummaryFocus = hasPendingTreeSummaryFocus(location.state, c.en) || hasPendingTreeSummaryFocus(historyUsr, c.en);
+  useClaimRouteScroll(hasTreeSummaryFocus, 'tree-summary-return');
+  const restoreOwner = catalogReturn.ownsRestore
+    ? 'catalog'
+    : bonusReturn.ownsRestore
+      ? 'bonus'
+      : toolReturn.ownsRestore
+        ? 'tool'
+        : hasTreeSummaryFocus
+          ? 'tree-summary'
+          : null;
   const params = new URLSearchParams(location.search);
   const listReturn = readBrowseReturn(params, core, resources.core.pending);
   const browseOrigin = readLiveCivOrigin(location.state);
@@ -127,8 +140,8 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
     }
     if (location.hash === '#history') return navigate({ pathname: location.pathname, search: location.search, hash: '#patches' }, { replace: true, state: browseState });
     const id = location.hash.replace(/^#/, '') || (tab === 'history' ? 'patches' : '');
-    if (!id) { if (navigationType !== 'POP') scrollTo(0, 0); return; }
-    if (navigationType === 'POP' && previous) return;
+    if (!id) return;
+    if (suppressAnchorOnHistoryPop) return;
     const focus = navigationType === 'PUSH' && (location.state as { civChapterFocus?: unknown } | null)?.civChapterFocus === id && chapterFocusConsumed.current !== location.key;
     if (focus) chapterFocusConsumed.current = location.key;
 
@@ -164,7 +177,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
       }
     });
     return () => { cancelAnimationFrame(frame); stopSettle(); };
-  }, [browseState, c, location.hash, location.key, location.pathname, location.search, location.state, navigate, navigationType, previous, restoreOwner, tab]);
+  }, [browseState, c, location.hash, location.key, location.pathname, location.search, location.state, navigate, navigationType, restoreOwner, suppressAnchorOnHistoryPop, tab]);
 
   const uniqueUnits = core ? civUniqueUnitItems(c.en, core.units, core.fam) : [];
   const uniqueTechs = core ? civUniqueTechs(c.en, core.techs) : [];

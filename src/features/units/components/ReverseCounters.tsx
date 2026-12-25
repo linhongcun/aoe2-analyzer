@@ -5,7 +5,15 @@ import { buildReverseCounterCatalogMeta, hasValidCombatPairs, reverseCounterUnit
 import type { Trees, Unit } from '../../../domain/types';
 import { summarizePositiveBonuses, summarizeReverseThreats } from '../../../domain/unitCounterSummary';
 import { Icon } from '../../../shared/ui/Icon';
-import { sessionWarrantsDetailsOpen, useReverseCounterSession, writeReverseCounterSession, type ReverseCounterLocation, type ReverseCounterSession } from '../reverseCounterSession';
+import { useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
+import {
+  sessionWarrantsDetailsOpen,
+  useReverseCounterSession,
+  writeReverseCounterScroll,
+  writeReverseCounterSession,
+  type ReverseCounterLocation,
+  type ReverseCounterSession,
+} from '../reverseCounterSession';
 import { COUNTER_BONUS_HEADING_ID } from './CounterCombatBasis';
 import { pkButtonId } from './CounterGroup';
 import { CounterSummaryCards } from './CounterSummaryCards';
@@ -42,8 +50,16 @@ export function ReverseCounters({
 }: Props) {
   const detailOnly = !core.unitById[target.id];
   const navigationType = useNavigationType();
+  const {
+    transitionSeq,
+    currentEntryId,
+    isTrueHistoryPop,
+    isTransitionCancelled,
+    subscribeTransitionCancel,
+    completeOwnerScroll,
+  } = useRouteScrollContext();
   const explicitSectionNavigation = (location.hash === '#unit-notes' || location.hash === '#unit-reverse-counters') && navigationType !== 'POP';
-  const currentSession = useReverseCounterSession(target.id, targetCiv, location);
+  const currentSession = useReverseCounterSession(target.id, targetCiv, location, currentEntryId, isTrueHistoryPop);
   const { identity: currentSessionIdentity, record: stored, markRestored } = currentSession;
   const { state: restoreNoteState, setState: setRestoreNoteState, note: restoreNote, sessionIdentityRef: currentSessionIdentityRef } =
     restoreNoteHelpers.useRestoreNoteState(currentSessionIdentity);
@@ -117,7 +133,17 @@ export function ReverseCounters({
   }
 
   const saveSession = useCallback(
-    (anchor?: string, fallbackAnchor?: string, top?: number, focus?: string | null) => {
+    (persistScrollAnchor: boolean, anchor?: string, fallbackAnchor?: string, top?: number, focus?: string | null) => {
+      // 可复用 UI 筛选/展开态按 URL 写入，绝不写入或覆盖条目专属阅读坐标
+      writeReverseCounterSession(currentSession.key, {
+        version: 1,
+        location: { pathname: location.pathname, search: location.search, hash: location.hash },
+        filters: effectiveDetailsOpen ? filter : { civ: '', age: null },
+        collapsed, expandedRows, openPk: effectiveDetailsOpen ? openPk : null,
+        anchor: null, fallbackAnchor: null, offset: 0, focus: null,
+        detailsExpanded: effectiveDetailsOpen,
+      });
+      if (!persistScrollAnchor) return;
       const root = document.getElementById('unit-reverse-counters');
       const visible = effectiveDetailsOpen
         ? [...document.querySelectorAll<HTMLElement>('[data-reverse-row]')].find((row) => {
@@ -130,23 +156,22 @@ export function ReverseCounters({
       const anchorEl = effectiveDetailsOpen ? (anchor && document.getElementById(anchor)) || visible || (rootVisible ? root : null) : null;
       const fallbackEl = effectiveDetailsOpen ? (fallbackAnchor && document.getElementById(fallbackAnchor)) || anchorEl?.closest('[data-reverse-group]') || null : null;
       const active = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
-      writeReverseCounterSession(currentSession.key, {
+      writeReverseCounterScroll(currentEntryId, {
         version: 1,
+        targetId: target.id,
         location: { pathname: location.pathname, search: location.search, hash: location.hash },
-        filters: effectiveDetailsOpen ? filter : { civ: '', age: null },
-        collapsed, expandedRows, openPk: effectiveDetailsOpen ? openPk : null,
-        anchor: anchorEl?.id || null, fallbackAnchor: anchorEl ? fallbackEl?.id || root?.id || null : null,
+        anchor: anchorEl?.id || null,
+        fallbackAnchor: anchorEl ? fallbackEl?.id || root?.id || null : null,
         offset: top ?? anchorEl?.getBoundingClientRect().top ?? 0,
         focus: effectiveDetailsOpen ? (focus === undefined ? (anchorEl ? active || null : null) : focus) : null,
-        detailsExpanded: effectiveDetailsOpen,
       });
     },
-    [currentSession.key, location, filter, collapsed, expandedRows, openPk, effectiveDetailsOpen],
+    [currentEntryId, currentSession.key, location, target.id, filter, collapsed, expandedRows, openPk, effectiveDetailsOpen],
   );
   const waitingRestore = currentSession.restorePending && hasRestorableSession;
 
   useEffect(() => {
-    const save = () => { if (!waitingRestore) saveSession(); };
+    const save = () => { if (!waitingRestore) saveSession(true); };
     window.addEventListener('pagehide', save);
     return () => window.removeEventListener('pagehide', save);
   }, [saveSession, waitingRestore]);
@@ -155,9 +180,10 @@ export function ReverseCounters({
     currentSession: { ...currentSession, record: restorable }, skipReaderLocationRestore: explicitSectionNavigation,
     sessionIdentityRef: currentSessionIdentityRef, sessionStateReady, treesPending, corePending, coreError,
     hasBasePkRow: !!basePkRow, state: restoreNoteState, setNoteState: setRestoreNoteState, setOriginButton, pkButtonId: resolvePkButtonId,
+    transitionSeq, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll,
   });
 
-  useEffect(() => { if (sessionStateReady && !waitingRestore) saveSession(); }, [sessionStateReady, waitingRestore, saveSession]);
+  useEffect(() => { if (sessionStateReady && !waitingRestore) saveSession(false); }, [sessionStateReady, waitingRestore, saveSession]);
 
   useEffect(() => {
     if (!detailsFocusJump || !effectiveDetailsOpen) return;
@@ -205,7 +231,7 @@ export function ReverseCounters({
     const row = link.closest<HTMLElement>('[data-reverse-row]');
     const group = link.closest<HTMLElement>('[data-reverse-group]');
     const focus = link.id || (document.activeElement instanceof HTMLElement ? document.activeElement.id || null : null);
-    saveSession(row?.id ?? group?.id, group?.id, row?.getBoundingClientRect().top, focus);
+    saveSession(true, row?.id ?? group?.id, group?.id, row?.getBoundingClientRect().top, focus);
   };
 
   return (

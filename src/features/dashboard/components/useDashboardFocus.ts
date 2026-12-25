@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 
 const visible = (el: HTMLElement) => el.getClientRects().length > 0 && el.getBoundingClientRect().height > 0;
 const topbarBottom = () => document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
@@ -147,7 +148,7 @@ export function dashboardReturnKeyForAnchor(anchor: HTMLAnchorElement): string {
 const primaryClick = (e: MouseEvent<HTMLElement>) => !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 export function useDashboardReturnCapture() {
-  const location = useLocation();
+  const { currentEntryId, reserveOwner } = useRouteScrollContext();
   return useCallback(
     (event: MouseEvent<HTMLElement>) => {
       if (!primaryClick(event) || !(event.target instanceof Element)) return;
@@ -155,13 +156,19 @@ export function useDashboardReturnCapture() {
       if (!anchor || anchor.target === '_blank') return;
       const href = routeFromHref(anchor.getAttribute('href') ?? '');
       if (!href || href === '/dashboard' || href.startsWith('/dashboard?')) return;
-      returnSnapshots.set(location.key, { key: dashboardReturnKeyForAnchor(anchor), sectionId: sectionIdOf(anchor), href, scrollY: window.scrollY });
+      returnSnapshots.set(currentEntryId, { key: dashboardReturnKeyForAnchor(anchor), sectionId: sectionIdOf(anchor), href, scrollY: window.scrollY });
+      reserveOwner({
+        ownerId: 'dashboard-return',
+        mode: 'return-pop',
+        sourceEntryId: currentEntryId,
+        sourcePageKey: 'tool:dashboard',
+      });
       if (returnSnapshots.size > 60) {
         const first = returnSnapshots.keys().next().value;
         if (first) returnSnapshots.delete(first);
       }
     },
-    [location.key],
+    [currentEntryId, reserveOwner],
   );
 }
 
@@ -187,13 +194,19 @@ function bindUserCancel(cancel: () => void): () => void {
 
 export function useDashboardReturnRestore(activeViewKey: string): string | null {
   const location = useLocation();
-  const navType = useNavigationType();
+  const { transitionSeq, currentEntryId, isTrueHistoryPop, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll } = useRouteScrollContext();
   const [notice, setNotice] = useState<{ key: string; message: string } | null>(null);
+  const hasPendingSnap = isTrueHistoryPop && location.pathname === '/dashboard' && returnSnapshots.has(currentEntryId);
+  useClaimRouteScroll(hasPendingSnap, 'dashboard-return');
 
   useLayoutEffect(() => {
-    if (navType !== 'POP' || location.pathname !== '/dashboard') return;
-    const snap = returnSnapshots.get(location.key);
+    if (!isTrueHistoryPop || location.pathname !== '/dashboard') return;
+    const snap = returnSnapshots.get(currentEntryId);
     if (!snap) return;
+    if (isTransitionCancelled(transitionSeq)) {
+      completeOwnerScroll('dashboard-return', transitionSeq);
+      return;
+    }
     let stopped = false;
     let timer = 0;
     let frame = 0;
@@ -204,10 +217,13 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
       if (timer) window.clearTimeout(timer);
       if (frame) window.cancelAnimationFrame(frame);
       unbind();
+      unsubscribeCancel();
+      completeOwnerScroll('dashboard-return', transitionSeq);
     };
     const unbind = bindUserCancel(finish);
+    const unsubscribeCancel = subscribeTransitionCancel(transitionSeq, finish);
     const attempt = () => {
-      if (stopped) return;
+      if (stopped || isTransitionCancelled(transitionSeq)) { finish(); return; }
       const target = findReturnTarget(snap);
       if (target) {
         window.scrollTo(0, snap.scrollY);
@@ -216,7 +232,7 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
         if (Math.abs(window.scrollY - snap.scrollY) <= 1) return finish();
         const end = Date.now() + 500;
         const settle = () => {
-          if (stopped || !target.isConnected || document.activeElement !== target || Date.now() >= end) return finish();
+          if (stopped || isTransitionCancelled(transitionSeq) || !target.isConnected || document.activeElement !== target || Date.now() >= end) return finish();
           window.scrollTo(0, snap.scrollY);
           ensureDashboardElementUnobscured(target);
           if (Math.abs(window.scrollY - snap.scrollY) <= 1) return finish();
@@ -231,7 +247,7 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
         const fallback = document.getElementById(snap.sectionId)?.querySelector<HTMLElement>('h1, h2, h3, [tabindex="-1"]') ?? document.getElementById(`dash-tab-${activeViewKey}`);
         if (fallback) {
           focusHeadingTarget(fallback);
-          setNotice({ key: location.key, message: '原条目已不在当前结果中，已回到本区标题。' });
+          setNotice({ key: currentEntryId, message: '原条目已不在当前结果中，已回到本区标题。' });
         }
         return;
       }
@@ -239,9 +255,9 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
     };
     frame = window.requestAnimationFrame(attempt);
     return finish;
-  }, [activeViewKey, location.key, location.pathname, navType]);
+  }, [activeViewKey, completeOwnerScroll, currentEntryId, isTransitionCancelled, isTrueHistoryPop, location.pathname, subscribeTransitionCancel, transitionSeq]);
 
-  return notice?.key === location.key ? notice.message : null;
+  return notice?.key === currentEntryId ? notice.message : null;
 }
 
 export function captureDashboardCivNavigation(event: MouseEvent<HTMLAnchorElement>, _key: string, _dest: string): void {

@@ -22,6 +22,7 @@ import ChampiReferences from '../../../shared/ui/ChampiReferences';
 import { CivArtCredit } from '../../../shared/ui/CivArtCredit';
 import { Loading } from '../../../shared/ui/widgets';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
+import { useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import '../duel-headings.css';
 import { createDuelCapPatchApplier } from '../logic/duelCap';
@@ -56,6 +57,17 @@ import { UpgradeComparison } from './UpgradeComparison';
 import { useDuelNumericState } from './useDuelNumericState';
 
 const SOURCE_LABELS = { manual: '手填', link: '链接', default: '默认' } as const;
+const DUEL_MODEL_OPEN_BY_ENTRY = new Map<string, boolean>();
+const MAX_DUEL_MODEL_MEMORY = 64;
+
+function rememberDuelModelOpen(entryId: string, open: boolean): void {
+  DUEL_MODEL_OPEN_BY_ENTRY.delete(entryId);
+  DUEL_MODEL_OPEN_BY_ENTRY.set(entryId, open);
+  if (DUEL_MODEL_OPEN_BY_ENTRY.size > MAX_DUEL_MODEL_MEMORY) {
+    const oldest = DUEL_MODEL_OPEN_BY_ENTRY.keys().next().value;
+    if (oldest !== undefined) DUEL_MODEL_OPEN_BY_ENTRY.delete(oldest);
+  }
+}
 
 export default function Duel() {
   const resources = useCoreTrees();
@@ -182,6 +194,7 @@ function DuelCalculator({
     } else setSp(new URLSearchParams(canonStr), { replace: true, state: nextState });
   }, [canonStr, canonSearch, incoming, setSp, navigate, location.pathname, location.hash, invalidLink, unitReplaced, visibleParamsAdjusted, mixedQtyNotice]);
 
+  const { currentEntryId, suppressAnchorOnHistoryPop } = useRouteScrollContext();
   useEffect(() => {
     if (location.hash !== '#duel-model') {
       anchorHandledRef.current = null;
@@ -194,12 +207,26 @@ function DuelCalculator({
       return;
     }
     if (!modelReady) return;
-    if (anchorHandledRef.current?.key === location.key && anchorHandledRef.current.hash === location.hash) return;
     const details = document.getElementById('duel-model');
     if (!(details instanceof HTMLDetailsElement)) return;
+    const onMemoryToggle = () => {
+      rememberDuelModelOpen(currentEntryId, details.open);
+    };
+    details.addEventListener('toggle', onMemoryToggle);
+    if (suppressAnchorOnHistoryPop) {
+      const remembered = DUEL_MODEL_OPEN_BY_ENTRY.get(currentEntryId);
+      if (remembered !== undefined) details.open = remembered;
+      anchorHandledRef.current = { key: location.key, hash: location.hash };
+      return () => details.removeEventListener('toggle', onMemoryToggle);
+    }
+    if (anchorHandledRef.current?.key === location.key && anchorHandledRef.current.hash === location.hash) {
+      return () => details.removeEventListener('toggle', onMemoryToggle);
+    }
 
     anchorHandledRef.current = { key: location.key, hash: location.hash };
-    details.open = true;
+    const remembered = DUEL_MODEL_OPEN_BY_ENTRY.get(currentEntryId);
+    details.open = remembered ?? true;
+    rememberDuelModelOpen(currentEntryId, details.open);
     const summary = details.querySelector('summary');
     summary?.focus({ preventScroll: true });
 
@@ -237,6 +264,7 @@ function DuelCalculator({
       window.removeEventListener('pointerdown', cancel);
       window.removeEventListener('scrollend', onScrollEnd);
       details.removeEventListener('toggle', onToggle);
+      details.removeEventListener('toggle', onMemoryToggle);
     };
     const maybeCorrect = () => {
       if (!active || corrected || scrolling || !details.open) return;
@@ -285,7 +313,7 @@ function DuelCalculator({
     }, reduced ? 160 : 600);
 
     return cancel;
-  }, [location.hash, location.key, modelReady]);
+  }, [location.hash, location.key, modelReady, currentEntryId, suppressAnchorOnHistoryPop]);
 
   useLayoutEffect(() => {
     const target = pendingModeFocusRef.current;

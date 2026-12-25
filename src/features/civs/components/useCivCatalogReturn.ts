@@ -2,6 +2,7 @@ import { useLayoutEffect, type MouseEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLastRouteTransition, type NavigationEntry, type RouteTransition } from '../../../shared/utils/navigationEntry';
 import { markReturnHistoryEntry, readReturnHistoryEntry } from '../../../shared/utils/returnHistoryEntry';
+import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import { committedDestination, isUnmodifiedPrimaryClick } from './useCivBonusReturn';
 
 export interface CivCatalogSnapshot {
@@ -228,6 +229,8 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
   const current = { civ, key: loc.key === 'default' && source ? source.key : loc.key, pathname: loc.pathname, search: loc.search, hash: loc.hash };
   const snapshot = transition?.navType === 'POP' && transition.from ? snapshots.get(transition.from.key) : undefined;
   const matching = snapshot && matchesCivCatalogReturn(snapshot, current, transition?.from, source) ? snapshot : undefined;
+  useClaimRouteScroll(Boolean(matching), 'civ-catalog-return');
+  const { transitionSeq, completeOwnerScroll, isTransitionCancelled } = useRouteScrollContext();
 
   useLayoutEffect(() => {
     if (!matching || !transition || consumed.has(transition)) return;
@@ -262,6 +265,7 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
       stopped = true;
       cancelAnimationFrame(frame);
       removeListeners();
+      completeOwnerScroll('civ-catalog-return', transitionSeq);
     }
     function cancel() {
       finish();
@@ -446,9 +450,14 @@ export function useCivCatalogReturn(civ: string, civZh: string) {
     window.addEventListener('focusin', onFocusIn, { capture: true, passive: true });
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('pagehide', cancel, { capture: true, passive: true });
+    // 全局设 scrollRestoration='manual' 后，在 POP 首帧同步回填历史滚位，不依赖上一页已归零
+    if (!isTransitionCancelled(transitionSeq) && scrollY > 0 && Math.abs(window.scrollY - scrollY) > 1) {
+      performScrollTo(scrollY);
+      historyRestorePending = false;
+    }
     frame = requestAnimationFrame(measure);
     return finish;
-  }, [matching, transition]);
+  }, [completeOwnerScroll, isTransitionCancelled, matching, transition, transitionSeq]);
 
   function captureClick(event: MouseEvent<HTMLAnchorElement>) {
     const link = event.currentTarget;

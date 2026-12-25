@@ -5,6 +5,7 @@ import { civStatus } from '../../../domain/civStatus';
 import { buildTechCostChangeView, buildTechPopulationChangeView } from '../../../domain/techDetailCost';
 import { applyTechCivFilter, listedGroupCount, techEffectEntries } from '../../../domain/techDetailView';
 import { useAnchorActivation, useSettledAnchorScroll } from '../../../shared/ui/useSettledAnchorScroll';
+import { useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import { useLazyResource } from '../../../shared/utils/useCoreTrees';
 import {
   availableTechTabs,
@@ -33,6 +34,17 @@ export function useTechDetailController(idParam: string) {
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
+  const {
+    transitionSeq,
+    currentEntryId,
+    isTrueHistoryPop,
+    isTransitionCancelled,
+    subscribeTransitionCancel,
+    reserveOwner,
+    claimOwner,
+    releaseReservation,
+    completeOwnerScroll,
+  } = useRouteScrollContext();
 
   const coreRes = useLazyResource(coreCache, loadCore, true);
   const core = coreRes.data;
@@ -159,34 +171,77 @@ export function useTechDetailController(idParam: string) {
   );
 
   useEffect(() => {
-    if (!tech || navigationType !== 'POP') return;
-    const anchor = consumeTechDetailReturn(location.key, tech.id);
-    if (!anchor) return;
+    if (!tech || !isTrueHistoryPop) return;
+    if (isTransitionCancelled(transitionSeq)) {
+      consumeTechDetailReturn(currentEntryId, tech.id);
+      completeOwnerScroll('tech-affects-return', transitionSeq);
+      return;
+    }
+    const anchor = consumeTechDetailReturn(currentEntryId, tech.id);
+    if (!anchor) {
+      releaseReservation('tech-affects-return');
+      return;
+    }
+    claimOwner('tech-affects-return', transitionSeq);
+    let cancelled = false;
     let innerFrame = 0;
-    const frame = window.requestAnimationFrame(() => {
-      setReturnExpandState({ key: location.key, all: anchor.expandedAll, lineKey: anchor.expandedLineKey ?? null });
-      innerFrame = window.requestAnimationFrame(() => {
+    let frame = 0;
+    const unsubscribe = subscribeTransitionCancel(transitionSeq, () => {
+      cancelled = true;
+      if (frame) window.cancelAnimationFrame(frame);
+      if (innerFrame) window.cancelAnimationFrame(innerFrame);
+      frame = 0;
+      innerFrame = 0;
+      completeOwnerScroll('tech-affects-return', transitionSeq);
+    });
+    frame = window.requestAnimationFrame(() => {
+      frame = 0;
+      if (cancelled || isTransitionCancelled(transitionSeq)) return;
+      setReturnExpandState({ key: currentEntryId, all: anchor.expandedAll, lineKey: anchor.expandedLineKey ?? null });
+      let attempts = 0;
+      const locateAndFocus = () => {
+        innerFrame = 0;
+        if (cancelled || isTransitionCancelled(transitionSeq)) return;
         const trigger = document.querySelector<HTMLElement>(anchor.triggerSelector);
         if (trigger?.isConnected) {
           const desiredTop = Math.max(140, Math.min(window.innerHeight - 80, anchor.topOffset));
           const delta = trigger.getBoundingClientRect().top - desiredTop;
           if (Math.abs(delta) > 2) window.scrollTo({ top: Math.max(0, window.scrollY + delta), behavior: 'auto' });
           trigger.focus({ preventScroll: true });
-        } else {
-          const heading = document.querySelector<HTMLElement>('#affects h2');
-          heading?.scrollIntoView({ block: 'start' });
-          heading?.focus({ preventScroll: true });
-          setExcludedNotice('原对象已不在名单中，已返回作用对象。');
+          completeOwnerScroll('tech-affects-return', transitionSeq);
+          return;
         }
-      });
+        if ((anchor.expandedAll || anchor.expandedLineKey) && attempts < 4) {
+          attempts += 1;
+          innerFrame = window.requestAnimationFrame(locateAndFocus);
+          return;
+        }
+        const heading = document.querySelector<HTMLElement>('#affects h2');
+        heading?.scrollIntoView({ block: 'start' });
+        heading?.focus({ preventScroll: true });
+        setExcludedNotice('原对象已不在名单中，已返回作用对象。');
+        completeOwnerScroll('tech-affects-return', transitionSeq);
+      };
+      innerFrame = window.requestAnimationFrame(locateAndFocus);
     });
-    return () => { window.cancelAnimationFrame(frame); if (innerFrame) window.cancelAnimationFrame(innerFrame); };
-  }, [tech, navigationType, location.key, setExcludedNotice]);
+    return () => {
+      cancelled = true;
+      if (frame) window.cancelAnimationFrame(frame);
+      if (innerFrame) window.cancelAnimationFrame(innerFrame);
+      unsubscribe();
+    };
+  }, [tech, isTrueHistoryPop, currentEntryId, transitionSeq, isTransitionCancelled, subscribeTransitionCancel, claimOwner, releaseReservation, completeOwnerScroll, setExcludedNotice]);
 
   const handleCaptureLeave = useCallback(
     (opts: { rowKey: string; triggerSelector: string; expandedAll: boolean; expandedLineKey?: string; event: MouseEvent<HTMLAnchorElement> }) => {
       if (!tech) return;
-      captureTechDetailReturn(location.key, {
+      reserveOwner({
+        ownerId: 'tech-affects-return',
+        mode: 'return-pop',
+        sourceEntryId: currentEntryId,
+        sourcePageKey: `detail:tech:${tech.id}`,
+      });
+      captureTechDetailReturn(currentEntryId, {
         techId: tech.id,
         rowKey: opts.rowKey,
         triggerSelector: opts.triggerSelector,
@@ -196,19 +251,27 @@ export function useTechDetailController(idParam: string) {
         scrollY: window.scrollY,
       });
     },
-    [tech, location.key],
+    [tech, currentEntryId, reserveOwner],
   );
 
   const activeTabSectionId = parsed.tab ? TECH_TAB_TO_SECTION_ID[parsed.tab] : null;
-  const { activation, activate } = useAnchorActivation({ entityId: tech?.id, enabled: Boolean(tech && activeTabSectionId), locationKey: location.key });
-  useSettledAnchorScroll({ targetId: activeTabSectionId, key: activation?.key ?? '', enabled: Boolean(activation && activeTabSectionId), resourcesReady: Boolean(core && (!selectedCiv || trees)) });
+  const { activation, activate } = useAnchorActivation({
+    entityId: tech?.id,
+    targetId: activeTabSectionId,
+    enabled: Boolean(tech && activeTabSectionId),
+  });
+  useSettledAnchorScroll({
+    targetId: activeTabSectionId,
+    key: activation?.key ?? '',
+    enabled: Boolean(activation && activeTabSectionId),
+    resourcesReady: Boolean(core && (!selectedCiv || trees)),
+  });
 
   const prevTechIdRef = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!tech || prevTechIdRef.current === tech.id) return;
     prevTechIdRef.current = tech.id;
-    if (!activeTabSectionId && navigationType !== 'POP') window.scrollTo(0, 0);
-  }, [tech, activeTabSectionId, navigationType]);
+  }, [tech, navigationType]);
 
   const jumpToChapter = useCallback(
     (tabSlug: TechTabSlug) => {
@@ -244,7 +307,7 @@ export function useTechDetailController(idParam: string) {
   }, [rawEntries.length, jumpToChapter, qualification?.status, priceSchedule?.kind, selectedTarget, scrollToElement]);
 
   return {
-    location, coreRes, core, tech, treesRes, trees, researchRes, researchMod, simRes, simMod, shouldLoadSim,
+    location, currentEntryId, coreRes, core, tech, treesRes, trees, researchRes, researchMod, simRes, simMod, shouldLoadSim,
     rawEntries, civFilteredEntries, costChanges, popChanges, ageTech, hasNotes, parsed, selectedCiv, selectedAge,
     selectedTarget, activeRuleId, qualification, conflictCivs, relations, allGroupCount, scopeGroupCount,
     simResult, priceSchedule, excludedNotice, returnExpandState,

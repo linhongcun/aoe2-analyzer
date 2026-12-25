@@ -222,8 +222,8 @@ export default function TechDetail() {
                 simError={ctrl.shouldLoadSim && ctrl.simRes.error && !ctrl.simMod}
                 simResult={ctrl.simResult}
                 excludedNotice={ctrl.excludedNotice}
-                forceExpandedAll={ctrl.returnExpandState.key === ctrl.location.key && ctrl.returnExpandState.all}
-                forceExpandedLineKey={ctrl.returnExpandState.key === ctrl.location.key ? ctrl.returnExpandState.lineKey : null}
+                forceExpandedAll={ctrl.returnExpandState.key === ctrl.currentEntryId && ctrl.returnExpandState.all}
+                forceExpandedLineKey={ctrl.returnExpandState.key === ctrl.currentEntryId ? ctrl.returnExpandState.lineKey : null}
                 onGroupChange={ctrl.handleGroupChange}
                 onQuerySubmit={ctrl.handleQuerySubmit}
                 onClearFilters={ctrl.handleClearFilters}

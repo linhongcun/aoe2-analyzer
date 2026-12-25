@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { usePreviousHistoryEntry } from '../../../shared/utils/navigationEntry';
+import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import { isUnmodifiedPrimaryClick, type HistoryState } from './useCivBonusReturn';
 
 export interface CivToolSnapshot {
@@ -59,6 +60,8 @@ export function useCivToolReturn(civ: string) {
     : undefined;
   const frozen = arrivalOwner && sameRoute(arrivalOwner.route, current) ? arrivalOwner.snapshot : undefined;
   const ownsRestore = Boolean(matching ?? frozen);
+  useClaimRouteScroll(ownsRestore, 'civ-tool-return');
+  const { transitionSeq, completeOwnerScroll } = useRouteScrollContext();
 
   useLayoutEffect(() => {
     const route: RouteId = { civ, key: loc.key, pathname: loc.pathname, search: loc.search, hash: loc.hash };
@@ -71,10 +74,12 @@ export function useCivToolReturn(civ: string) {
 
     let cancelled = false, timer = 0, ro: ResizeObserver | undefined;
     const stop = () => {
+      if (cancelled) return;
       cancelled = true;
       ro?.disconnect(); ro = undefined;
       if (timer) window.clearTimeout(timer); timer = 0;
       for (const evt of INTERRUPT_EVENTS) window.removeEventListener(evt, stop);
+      completeOwnerScroll('civ-tool-return', transitionSeq);
     };
     const apply = (initial: boolean) => {
       if (cancelled) return;
@@ -111,7 +116,7 @@ export function useCivToolReturn(civ: string) {
       timer = window.setTimeout(stop, 1200);
     });
     return () => { cancelAnimationFrame(frame); stop(); };
-  }, [civ, loc.hash, loc.key, loc.pathname, loc.search, matching]);
+  }, [civ, completeOwnerScroll, loc.hash, loc.key, loc.pathname, loc.search, matching, transitionSeq]);
 
   useEffect(() => {
     const mount = ++hookMount;

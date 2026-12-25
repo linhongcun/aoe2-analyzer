@@ -23,8 +23,9 @@ import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
 import { InsightSlot } from '../../../shared/ui/InsightSlot';
 import NotFound from '../../../shared/ui/NotFound';
 import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
+import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import { unitDisplayAge } from '../displayAge';
-import { readReverseCounterSession, reverseCounterSessionKey, sessionWarrantsDetailsOpen } from '../reverseCounterSession';
+import { readReverseCounterScroll, reverseCounterSessionKey } from '../reverseCounterSession';
 import { unitSiegeHref } from '../siegeEntry';
 import { focusUnitElementAfterRender, openUnitCivFrom, settleUnitCivGuide } from '../unitCivGuide';
 import {
@@ -136,8 +137,11 @@ export default function UnitDetail() {
   const showCivRank = supportsUnitCivRank(u, !!alternate, invalidCombatProjection);
   const showPeers = Boolean(peerComparison);
   const timeline = useEntityTimeline('units', u ? String(u.id) : undefined);
-  const savedReverseSession = readReverseCounterSession(reverseCounterSessionKey(rt?.id ?? null, context?.en ?? '', loc), loc);
-  const hasSavedReverseReaderLocation = sessionWarrantsDetailsOpen(savedReverseSession) && !!(savedReverseSession?.anchor || savedReverseSession?.fallbackAnchor);
+  const { currentEntryId, isTrueHistoryPop } = useRouteScrollContext();
+  const savedReverseScroll = isTrueHistoryPop ? readReverseCounterScroll(currentEntryId, rt?.id ?? null, loc) : null;
+  const hasSavedReverseReaderLocation = Boolean(savedReverseScroll?.anchor || savedReverseScroll?.fallbackAnchor);
+  const explicitReverseSection = (loc.hash === '#unit-notes' || loc.hash === '#unit-reverse-counters') && !isTrueHistoryPop;
+  useClaimRouteScroll(hasSavedReverseReaderLocation && !explicitReverseSection, 'unit-reverse-counters');
 
   const openHistory = () => {
     const next = new URLSearchParams(loc.search);

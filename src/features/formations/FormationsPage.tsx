@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useLastRouteTransition } from '../../shared/utils/navigationEntry';
+import { useRouteScrollContext } from '../../shared/utils/routeScrollOwner';
 import type { CivFormationRoute, FormalLineupOption, ImperialGoldTierId } from '../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP } from '../../domain/formationBatchAlloc';
 import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
@@ -53,7 +54,9 @@ export default function FormationsPage() {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const lastTransition = useLastRouteTransition();
+  const { transitionSeq, isTransitionCancelled, subscribeTransitionCancel, claimOwner, completeOwnerScroll } = useRouteScrollContext();
   const rootRef = useRef<HTMLElement>(null);
+  const [initialLocationKey] = useState(() => location.key);
   const [enteredFromProductionReturn] = useState(() =>
     Boolean(
       lastTransition?.navType === 'PUSH' &&
@@ -110,52 +113,127 @@ export default function FormationsPage() {
 
   const stateFocusRouteId = (location.state as { focusFormationRoute?: unknown } | null)?.focusFormationRoute;
   const rawBackfillReceipt = (location.state as { formationBackfillReceipt?: FormationBackfillReceipt } | null)?.formationBackfillReceipt ?? null;
-  const lastScrollTopKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (navigationType !== 'PUSH' || entityReturn.ownsRestore || shouldSkipAgeScrollTop(location.search) || (typeof stateFocusRouteId === 'string' && stateFocusRouteId) || rawBackfillReceipt) return;
-    if (lastScrollTopKeyRef.current === location.key) return;
-    lastScrollTopKeyRef.current = location.key;
-    window.scrollTo(0, 0);
-  }, [entityReturn.ownsRestore, location.key, location.search, navigationType, rawBackfillReceipt, shouldSkipAgeScrollTop, stateFocusRouteId]);
-
   const consumedFocusKeyRef = useRef<string | null>(null);
+  const consumedProdReturnKeyRef = useRef<string | null>(null);
+  const focusedReceiptTokenRef = useRef<string | null>(null);
+  const [dismissedReceiptToken, setDismissedReceiptToken] = useState<string | null>(null);
+  const receiptToken = useMemo(() => {
+    if (!rawBackfillReceipt) return null;
+    if (rawBackfillReceipt.receiptId) return rawBackfillReceipt.receiptId;
+    return [
+      rawBackfillReceipt.civ,
+      rawBackfillReceipt.route,
+      rawBackfillReceipt.pick ?? '',
+      rawBackfillReceipt.changes.join(';'),
+      rawBackfillReceipt.ignoredExternalSupplies.join(';'),
+      rawBackfillReceipt.removedUnits.join(';'),
+      rawBackfillReceipt.extraUnits.join(';'),
+      rawBackfillReceipt.missingPaidUnlocks.join(';'),
+    ].join('|');
+  }, [rawBackfillReceipt]);
+  const activeBackfillReceipt = useMemo(() => {
+    if (!rawBackfillReceipt || !receiptToken || dismissedReceiptToken === receiptToken) return null;
+    if (!activeCivEn || !activeRoute || activeRoute.age !== 4) return null;
+    if (rawBackfillReceipt.civ !== activeCivEn || rawBackfillReceipt.route !== activeRoute.id) return null;
+    if ((rawBackfillReceipt.pick ?? '') !== canonicalPick) return null;
+    return rawBackfillReceipt;
+  }, [activeCivEn, activeRoute, canonicalPick, dismissedReceiptToken, rawBackfillReceipt, receiptToken]);
+  useLayoutEffect(() => {
+    if (navigationType === 'POP' || entityReturn.ownsRestore) return;
+    const hasEligibleFocus = typeof stateFocusRouteId === 'string' && stateFocusRouteId && consumedFocusKeyRef.current !== location.key;
+    const hasEligibleReceipt = Boolean(activeBackfillReceipt && receiptToken && focusedReceiptTokenRef.current !== receiptToken);
+    const hasEligibleProdReturn = Boolean(
+      enteredFromProductionReturn &&
+        location.key === initialLocationKey &&
+        !rawBackfillReceipt &&
+        !(typeof stateFocusRouteId === 'string' && stateFocusRouteId) &&
+        !shouldSkipAgeScrollTop(location.search) &&
+        consumedProdReturnKeyRef.current !== location.key,
+    );
+    if (hasEligibleFocus || hasEligibleReceipt || hasEligibleProdReturn) claimOwner('formations-focus', transitionSeq);
+  }, [activeBackfillReceipt, claimOwner, enteredFromProductionReturn, entityReturn.ownsRestore, initialLocationKey, location.key, location.search, navigationType, rawBackfillReceipt, receiptToken, shouldSkipAgeScrollTop, stateFocusRouteId, transitionSeq]);
+
   useEffect(() => {
     if (typeof stateFocusRouteId !== 'string' || !stateFocusRouteId || !effectiveDisplayedBundle || effectiveDisplayedBundle.view.route.id !== stateFocusRouteId) return;
     if (navigationType === 'POP' || entityReturn.ownsRestore || consumedFocusKeyRef.current === location.key) return;
-    const frame = requestAnimationFrame(() => {
+    if (isTransitionCancelled(transitionSeq)) {
+      consumedFocusKeyRef.current = location.key;
+      completeOwnerScroll('formations-focus', transitionSeq);
+      return;
+    }
+    let cancelled = false;
+    let frame = 0;
+    const unsubscribe = subscribeTransitionCancel(transitionSeq, () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      consumedFocusKeyRef.current = location.key;
+      completeOwnerScroll('formations-focus', transitionSeq);
+    });
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (cancelled || isTransitionCancelled(transitionSeq)) return;
       consumedFocusKeyRef.current = location.key;
       const heading = document.getElementById(formationAnchor(stateFocusRouteId));
-      if (!heading || !rootRef.current?.contains(heading)) return;
-      heading.focus({ preventScroll: true });
-      const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-      const rect = heading.getBoundingClientRect();
-      if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) window.scrollBy(0, rect.top - (topbarBottom + 16));
+      if (heading && rootRef.current?.contains(heading)) {
+        heading.focus({ preventScroll: true });
+        const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+        const rect = heading.getBoundingClientRect();
+        if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) window.scrollBy(0, rect.top - (topbarBottom + 16));
+      }
+      completeOwnerScroll('formations-focus', transitionSeq);
     });
-    return () => cancelAnimationFrame(frame);
-  }, [effectiveDisplayedBundle, entityReturn.ownsRestore, location.key, navigationType, stateFocusRouteId]);
+    return () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      unsubscribe();
+    };
+  }, [completeOwnerScroll, effectiveDisplayedBundle, entityReturn.ownsRestore, isTransitionCancelled, location.key, navigationType, stateFocusRouteId, subscribeTransitionCancel, transitionSeq]);
 
-  const consumedProdReturnKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!enteredFromProductionReturn || !effectiveDisplayedBundle) return;
+    if (!enteredFromProductionReturn || location.key !== initialLocationKey || !effectiveDisplayedBundle) return;
     if (navigationType === 'POP' || entityReturn.ownsRestore || rawBackfillReceipt || (typeof stateFocusRouteId === 'string' && stateFocusRouteId) || shouldSkipAgeScrollTop(location.search)) return;
     if (consumedProdReturnKeyRef.current === location.key) return;
-    const frame = requestAnimationFrame(() => {
+    if (isTransitionCancelled(transitionSeq)) {
+      consumedProdReturnKeyRef.current = location.key;
+      completeOwnerScroll('formations-focus', transitionSeq);
+      return;
+    }
+    let cancelled = false;
+    let frame = 0;
+    const unsubscribe = subscribeTransitionCancel(transitionSeq, () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      consumedProdReturnKeyRef.current = location.key;
+      completeOwnerScroll('formations-focus', transitionSeq);
+    });
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (cancelled || isTransitionCancelled(transitionSeq)) return;
       consumedProdReturnKeyRef.current = location.key;
       const active = document.activeElement;
-      if (active && active !== document.body && active !== document.documentElement) return;
-      const target =
-        rootRef.current?.querySelector<HTMLElement>('#fm-steady-conclusion') ??
-        document.getElementById(formationAnchor(effectiveDisplayedBundle.view.route.id));
-      if (!target || !rootRef.current?.contains(target)) return;
-      target.focus({ preventScroll: true });
-      const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-      const rect = target.getBoundingClientRect();
-      if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
-        window.scrollBy(0, rect.top - (topbarBottom + 16));
+      if (!active || active === document.body || active === document.documentElement) {
+        const target =
+          rootRef.current?.querySelector<HTMLElement>('#fm-steady-conclusion') ??
+          document.getElementById(formationAnchor(effectiveDisplayedBundle.view.route.id));
+        if (target && rootRef.current?.contains(target)) {
+          target.focus({ preventScroll: true });
+          const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+          const rect = target.getBoundingClientRect();
+          if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
+            window.scrollBy(0, rect.top - (topbarBottom + 16));
+          }
+        }
       }
+      completeOwnerScroll('formations-focus', transitionSeq);
     });
-    return () => cancelAnimationFrame(frame);
-  }, [effectiveDisplayedBundle, enteredFromProductionReturn, entityReturn.ownsRestore, location.key, location.search, navigationType, rawBackfillReceipt, shouldSkipAgeScrollTop, stateFocusRouteId]);
+    return () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      unsubscribe();
+    };
+  }, [completeOwnerScroll, effectiveDisplayedBundle, enteredFromProductionReturn, entityReturn.ownsRestore, initialLocationKey, isTransitionCancelled, location.key, location.search, navigationType, rawBackfillReceipt, shouldSkipAgeScrollTop, stateFocusRouteId, subscribeTransitionCancel, transitionSeq]);
 
   const navigateRouteParams = useCallback(
     (params: FormationsSearchParams, replace = true, state: unknown = location.state) => navigate(`/formations${buildFormationsSearch(params)}`, { replace, state }),
@@ -313,29 +391,6 @@ export default function FormationsPage() {
   const loadingRouteHint = useMemo(() => (explicitRouteId === undefined ? undefined : (allRoutes?.find((r) => r.id === explicitRouteId)?.title ?? explicitRouteId)), [explicitRouteId, allRoutes]);
   const invalidPickGroupNames = useMemo(() => (activeRoute?.units.choices ?? []).map((g) => g.map((id) => catalog?.core.unitById[id]?.zh ?? `单位 ${id}`).join('＋')), [activeRoute, catalog]);
 
-  const [dismissedReceiptToken, setDismissedReceiptToken] = useState<string | null>(null);
-  const receiptToken = useMemo(() => {
-    if (!rawBackfillReceipt) return null;
-    if (rawBackfillReceipt.receiptId) return rawBackfillReceipt.receiptId;
-    return [
-      rawBackfillReceipt.civ,
-      rawBackfillReceipt.route,
-      rawBackfillReceipt.pick ?? '',
-      rawBackfillReceipt.changes.join(';'),
-      rawBackfillReceipt.ignoredExternalSupplies.join(';'),
-      rawBackfillReceipt.removedUnits.join(';'),
-      rawBackfillReceipt.extraUnits.join(';'),
-      rawBackfillReceipt.missingPaidUnlocks.join(';'),
-    ].join('|');
-  }, [rawBackfillReceipt]);
-  const activeBackfillReceipt = useMemo(() => {
-    if (!rawBackfillReceipt || !receiptToken || dismissedReceiptToken === receiptToken) return null;
-    if (!activeCivEn || !activeRoute || activeRoute.age !== 4) return null;
-    if (rawBackfillReceipt.civ !== activeCivEn || rawBackfillReceipt.route !== activeRoute.id) return null;
-    if ((rawBackfillReceipt.pick ?? '') !== canonicalPick) return null;
-    return rawBackfillReceipt;
-  }, [activeCivEn, activeRoute, canonicalPick, dismissedReceiptToken, rawBackfillReceipt, receiptToken]);
-  const focusedReceiptTokenRef = useRef<string | null>(null);
   useEffect(() => {
     if (!activeBackfillReceipt || !receiptToken || !activeBundle) return;
     if (focusedReceiptTokenRef.current === receiptToken) return;
@@ -345,19 +400,41 @@ export default function FormationsPage() {
       }
       return;
     }
-    const frame = requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>('[data-testid="fm-backfill-summary"]');
-      if (!el) return;
+    if (isTransitionCancelled(transitionSeq)) {
       focusedReceiptTokenRef.current = receiptToken;
-      el.focus({ preventScroll: true });
-      const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-      const rect = el.getBoundingClientRect();
-      if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
-        window.scrollBy(0, rect.top - (topbarBottom + 16));
-      }
+      completeOwnerScroll('formations-focus', transitionSeq);
+      return;
+    }
+    let cancelled = false;
+    let frame = 0;
+    const unsubscribe = subscribeTransitionCancel(transitionSeq, () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      focusedReceiptTokenRef.current = receiptToken;
+      completeOwnerScroll('formations-focus', transitionSeq);
     });
-    return () => cancelAnimationFrame(frame);
-  }, [activeBackfillReceipt, activeBundle, entityReturn.ownsRestore, navigationType, receiptToken]);
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (cancelled || isTransitionCancelled(transitionSeq)) return;
+      const el = document.querySelector<HTMLElement>('[data-testid="fm-backfill-summary"]');
+      if (el) {
+        focusedReceiptTokenRef.current = receiptToken;
+        el.focus({ preventScroll: true });
+        const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+        const rect = el.getBoundingClientRect();
+        if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
+          window.scrollBy(0, rect.top - (topbarBottom + 16));
+        }
+      }
+      completeOwnerScroll('formations-focus', transitionSeq);
+    });
+    return () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      unsubscribe();
+    };
+  }, [activeBackfillReceipt, activeBundle, completeOwnerScroll, entityReturn.ownsRestore, isTransitionCancelled, navigationType, receiptToken, subscribeTransitionCancel, transitionSeq]);
 
   const handleDismissBackfillReceipt = useCallback(() => {
     if (receiptToken) setDismissedReceiptToken(receiptToken);

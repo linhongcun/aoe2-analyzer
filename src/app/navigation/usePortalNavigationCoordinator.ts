@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import {
   canContinueInternalReplace,
@@ -10,8 +10,10 @@ import {
   type SearchReturnRecord,
   type SearchTrigger,
 } from '../../domain/portalNavigation';
+import { hasExplicitScrollTarget, routePageIdentity } from '../../domain/routeScroll';
 import type { GlobalSearchOpenOptions } from '../../shared/search/globalSearch';
 import { lockBodyScroll } from '../../shared/utils/bodyScrollLock';
+import { useRouteScrollContext } from '../../shared/utils/routeScrollOwner';
 import {
   addUserInterventionListeners,
   describeFallbackSection,
@@ -64,6 +66,7 @@ function shouldTrackDetailToolLink(currentPath: string, rawHref: string): boolea
 interface ActiveRestoreSession {
   active: boolean;
   readonly record: StoredSearchReturnRecord;
+  readonly transitionSeq: number;
   currentKey: string | null;
   readonly sourceIdx: number | null;
   readonly sourceFullUrl: string;
@@ -72,6 +75,7 @@ interface ActiveRestoreSession {
   resizeObserver: ResizeObserver | null;
   mutationObserver: MutationObserver | null;
   removeUserListeners: (() => void) | null;
+  unsubscribeCancel: (() => void) | null;
 }
 
 /** 全局搜索、前向落焦与浏览器后退滚位恢复协调器。 */
@@ -79,6 +83,16 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
+  const routeScroll = useRouteScrollContext();
+  const {
+    transitionSeq,
+    currentEntryId,
+    isTransitionCancelled,
+    subscribeTransitionCancel,
+    reserveOwner,
+    claimOwner,
+    completeOwnerScroll,
+  } = routeScroll;
   const [cmdk, setCmdk] = useState(false);
   const [cmdkSeq, setCmdkSeq] = useState(0);
   const [pendingQuery, setPendingQuery] = useState('');
@@ -110,6 +124,7 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
     session.resizeObserver?.disconnect();
     session.mutationObserver?.disconnect();
     session.removeUserListeners?.();
+    session.unsubscribeCancel?.();
   }, []);
 
   const abortRestore = useCallback(
@@ -118,9 +133,10 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       if (!session) return;
       activeRestoreRef.current = null;
       cleanupRestoreSession(session);
+      completeOwnerScroll('portal-return', session.transitionSeq);
       if (consume) removeRecord(session.record.token);
     },
-    [cleanupRestoreSession, removeRecord],
+    [cleanupRestoreSession, completeOwnerScroll, removeRecord],
   );
 
   const finishRestore = useCallback(
@@ -129,10 +145,16 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       activeRestoreRef.current = null;
       cleanupRestoreSession(session);
       const { record } = session;
+      if (isTransitionCancelled(session.transitionSeq)) {
+        completeOwnerScroll('portal-return', session.transitionSeq);
+        removeRecord(record.token);
+        return;
+      }
       const main = mainRef.current;
       const terminalErrorTarget = terminalRestoreErrorTarget(record);
       if (terminalErrorTarget) {
         revealTerminalRestoreError(terminalErrorTarget);
+        completeOwnerScroll('portal-return', session.transitionSeq);
         removeRecord(record.token);
         return;
       }
@@ -146,17 +168,24 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       window.scrollTo(0, targetY);
       const target = resolveReturnFocusElement(record.trigger, record.directEl, main, true, record.fallback);
       focusRestoredReturnTarget(target, main);
+      completeOwnerScroll('portal-return', session.transitionSeq);
       removeRecord(record.token);
     },
-    [cleanupRestoreSession, mainRef, removeRecord],
+    [cleanupRestoreSession, completeOwnerScroll, isTransitionCancelled, mainRef, removeRecord],
   );
 
   const startRestore = useCallback(
-    (record: StoredSearchReturnRecord) => {
+    (record: StoredSearchReturnRecord, armedSeq: number) => {
       abortRestore(false);
+      if (isTransitionCancelled(armedSeq)) {
+        completeOwnerScroll('portal-return', armedSeq);
+        removeRecord(record.token);
+        return;
+      }
       const session: ActiveRestoreSession = {
         active: true,
         record,
+        transitionSeq: armedSeq,
         currentKey: location.key,
         sourceIdx: record.sourceIdx,
         sourceFullUrl: record.sourceFullUrl,
@@ -165,9 +194,11 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
         resizeObserver: null,
         mutationObserver: null,
         removeUserListeners: null,
+        unsubscribeCancel: null,
       };
       activeRestoreRef.current = session;
       session.removeUserListeners = addUserInterventionListeners(() => abortRestore());
+      session.unsubscribeCancel = subscribeTransitionCancel(armedSeq, () => abortRestore());
       session.timeoutId = setTimeout(() => finishRestore(session), RESTORE_TIMEOUT_MS);
 
       const beginStableMeasurement = () => {
@@ -223,7 +254,7 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       }
       pollReady();
     },
-    [abortRestore, finishRestore, location.key, mainRef],
+    [abortRestore, completeOwnerScroll, finishRestore, isTransitionCancelled, location.key, mainRef, removeRecord, subscribeTransitionCancel],
   );
 
   const returnFocusAfterCancel = useCallback(() => {
@@ -289,6 +320,18 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
     (targetFullUrl: string) => {
       forwardCleanupRef.current?.();
       forwardCleanupRef.current = null;
+      const targetHash = targetFullUrl.includes('#') ? (targetFullUrl.split('#')[1] ?? '') : '';
+      let fragment: string | null = null;
+      if (targetHash) {
+        try {
+          fragment = decodeURIComponent(targetHash);
+        } catch {
+          fragment = targetHash;
+        }
+      }
+      if (!fragment && hasExplicitScrollTarget(targetFullUrl)) {
+        return;
+      }
       let stopped = false;
       let rafId: number | null = null;
       const cancel = () => {
@@ -310,15 +353,6 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
         });
       };
       const removeUserListeners = addUserInterventionListeners(cancel);
-      const targetHash = targetFullUrl.includes('#') ? (targetFullUrl.split('#')[1] ?? '') : '';
-      let fragment: string | null = null;
-      if (targetHash) {
-        try {
-          fragment = decodeURIComponent(targetHash);
-        } catch {
-          fragment = targetHash;
-        }
-      }
       let focusedAt: number | null = null;
       let focusedTarget: HTMLElement | null = null;
       const targetPathname = targetFullUrl.split(/[?#]/u)[0] ?? '';
@@ -415,11 +449,17 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
       }
       const record = captureRecord(openTriggerRef.current);
       recordsRef.current = [record, ...recordsRef.current].slice(0, 8);
+      reserveOwner({
+        ownerId: 'portal-return',
+        mode: 'return-pop',
+        sourceEntryId: currentEntryId,
+        sourcePageKey: routePageIdentity(location.pathname, location.search).pageKey,
+      });
       pendingForwardRef.current = { targetFullUrl: normalizeFullRoute(href) };
       closeSearch('navigate');
       navigate(href);
     },
-    [captureRecord, closeSearch, location, navigate],
+    [captureRecord, closeSearch, currentEntryId, location, navigate, reserveOwner],
   );
 
   useEffect(() => {
@@ -459,12 +499,18 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
         fallback: describeFallbackSection(link),
       };
       recordsRef.current = [record, ...recordsRef.current.filter((item) => item.sourceIdx !== record.sourceIdx)].slice(0, 12);
+      reserveOwner({
+        ownerId: 'portal-return',
+        mode: 'return-pop',
+        sourceEntryId: currentEntryId,
+        sourcePageKey: routePageIdentity(location.pathname, location.search).pageKey,
+      });
     };
     document.addEventListener('click', onDocumentClick, { capture: true });
     return () => document.removeEventListener('click', onDocumentClick, { capture: true });
-  }, [captureRecord, location, mainRef]);
+  }, [captureRecord, currentEntryId, location, mainRef, reserveOwner]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const frame: PortalRouteFrame = {
       key: location.key,
       idx: historyIdx(),
@@ -481,10 +527,13 @@ export function usePortalNavigationCoordinator({ mainRef }: { mainRef: RefObject
     }
     if (!activeRestoreRef.current && navigationType === 'POP') {
       const hit = matchSearchReturnRecord(recordsRef.current, frame, previousFrameRef.current);
-      if (hit) startRestore(hit);
+      if (hit) {
+        claimOwner('portal-return', transitionSeq);
+        startRestore(hit, transitionSeq);
+      }
     }
     previousFrameRef.current = frame;
-  }, [location, navigationType, abortRestore, startRestore]);
+  }, [location, navigationType, abortRestore, claimOwner, startRestore, transitionSeq]);
 
   useEffect(
     () => () => {

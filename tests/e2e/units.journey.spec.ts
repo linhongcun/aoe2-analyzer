@@ -10,6 +10,7 @@ import {
   expectResponsiveClean, expectTouchTargets, hashParams, nextFrames, openCounterDetails, openRoute,
   pickAge, pickCiv, test, withIsolatedPage, type Locator, type Page,
 } from './helpers/journey';
+import { checkReverseCounterEntryIsolation } from './helpers/routeScroll';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const mangudai = units.find((u) => u.id === 11)!;
@@ -594,3 +595,6 @@ test('age counter table stays compact across five units, keeps Franks full-tech 
     await firstTech.click(); await expect(page).toHaveURL(new RegExp(href!.replace(/^#/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
 });
+
+test('route scroll: reverse counter entry-scoped scroll does not leak to fresh PUSH of same /unit/:id URL', ({ page }) =>
+  checkReverseCounterEntryIsolation(page, openCounterDetails));
