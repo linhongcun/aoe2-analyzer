@@ -272,7 +272,7 @@ export function DuelRadarPanel<TMeta>({
                               }}
                               type="button"
                               className="duel-radar-btn"
-                              disabled={row.status === 'retrying'}
+                              disabled={isRunning || row.status === 'retrying' || Boolean(radar.retryingRowId)}
                               data-t={`duel-radar-retry-${row.spec.id}`}
                               onClick={() => {
                                 lastRetriedRef.current = row.spec.id;

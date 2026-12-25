@@ -11,7 +11,7 @@ import { buildMixedBattleEnvView } from '../../src/features/duel/logic/duelEnvVi
 import { buildMixedSimSetup } from '../../src/features/duel/logic/mixedBuildingsSanitize';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { buildMixedPresetInput, MIXED_HIGHLIGHT_PRESETS } from '../../src/features/duel/logic/mixedPresets';
-import { canonicalMixedSidesSig } from '../../src/features/duel/logic/mixedQuickLoadBridge';
+import { canonicalMixedSidesSig, matchesMixedSteadyOrigin } from '../../src/features/duel/logic/mixedQuickLoadBridge';
 import { ctx } from './helpers';
 
 function runPresetSim(input: ReturnType<typeof buildMixedPresetInput> extends infer R ? (R extends { ok: true; input: infer I } ? I : never) : never) {
@@ -93,12 +93,21 @@ describe('issue 2586: 7 curated mixed highlight presets & product option A verif
     expect(Math.abs(iChoke - iFlat)).toBeLessThan(15);
   });
 
-  it('canonicalMixedSidesSig ignores env changes while catching any unit/civ/tech/building change', () => {
+  it('canonicalMixedSidesSig ignores env changes while catching any unit/civ/tech/building change, and matchesMixedSteadyOrigin supports {a,b} encodeMixedDuel contract', () => {
     const built = buildMixedPresetInput(ctx, CORE, 'test', MIXED_HIGHLIGHT_PRESETS[0]!);
     expect(built.ok).toBe(true);
     if (!built.ok) return;
     const sigBase = canonicalMixedSidesSig(built.input);
+    expect(sigBase).toContain('ma=');
+    expect(sigBase).toContain('mb=');
     expect(canonicalMixedSidesSig({ ...built.input, elevation: undefined, terrain: 'chokepoint', seed: 42 })).toBe(sigBase);
     expect(canonicalMixedSidesSig({ ...built.input, a: { ...built.input.a, rows: [{ uid: '1805', qty: '35' }] } })).not.toBe(sigBase);
+    const origin = {
+      boundSideSig: sigBase,
+      sides: { a: built.input.a, b: built.input.b },
+      label: '稳态来源',
+    };
+    expect(matchesMixedSteadyOrigin(origin, { ...built.input, elevation: undefined, terrain: 'chokepoint' })).toBe(true);
+    expect(matchesMixedSteadyOrigin(origin, { ...built.input, a: { ...built.input.a, rows: [{ uid: '1805', qty: '35' }] } })).toBe(false);
   });
 });

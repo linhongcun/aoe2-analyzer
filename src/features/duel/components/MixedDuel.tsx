@@ -224,10 +224,13 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
     });
   };
 
+  const prevRawRef = useRef(raw);
+  const pendingRadarCommitRawRef = useRef<string | null>(null);
   const radar = useDuelRadar<MixedSimMeta>({
     onCommitRow: (bundle: RadarCommittedBundle<MixedSimMeta>, { focusMode }) => {
       const nextParams = new URLSearchParams(bundle.urlSearch);
       const nextRaw = nextParams.toString();
+      pendingRadarCommitRawRef.current = nextRaw;
       setPreloadedSnap(bundle.snapshot);
       setLastRadarRawCommit(nextRaw);
       lastSelfWrittenRawRef.current = nextRaw;
@@ -243,16 +246,14 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
     },
   });
 
-  const prevRawRef = useRef(raw);
-  const lastRadarRawCommitRef = useRef<string | null>(null);
-  useLayoutEffect(() => { lastRadarRawCommitRef.current = lastRadarRawCommit; }, [lastRadarRawCommit]);
   useEffect(() => {
     if (prevRawRef.current === raw) return;
     prevRawRef.current = raw;
-    if (lastRadarRawCommitRef.current === raw) {
-      lastRadarRawCommitRef.current = null;
+    if (pendingRadarCommitRawRef.current === raw) {
+      pendingRadarCommitRawRef.current = null;
       return;
     }
+    pendingRadarCommitRawRef.current = null;
     queueMicrotask(() => setPreloadedSnap(null));
     radar.invalidate('edit');
   }, [raw, radar]);

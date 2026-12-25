@@ -1,6 +1,7 @@
 /** 混编对战结果区。 */
 import { useMemo, type Ref, type RefObject } from 'react';
 import { civByEn } from '../../../data';
+import { collectDuelUnmodeled, partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeled';
 import { fighterUsesAssumeHit } from '../../../domain/duel';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { Unit } from '../../../domain/types';
@@ -14,6 +15,7 @@ import { duelOutcomeTitle } from '../logic/duelOutcomeCopy';
 import { buildShareNote, shareDurationLabel } from '../logic/duelResultHelpers';
 import { selectedTechsOf } from '../logic/duelSide';
 import type { LedgerGarrisonEntry } from '../logic/duelMechLedgerView';
+import { modeledBasePillLabel } from '../logic/duelModeledCopy';
 import { formatGameSeconds } from '../logic/duelTime';
 import { buildMixedFriendlyFireResultView, mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
 import type { MixedSideView } from '../logic/mixedDuel';
@@ -159,15 +161,23 @@ function MixedResultContent({
 
   const garrisonEntries = useMemo<LedgerGarrisonEntry[]>(() => {
     const out: LedgerGarrisonEntry[] = [];
+    const engineMode = outcome.engineKind === 'sim2d' ? 'sim2d' : outcome.engineKind === 'analytic-fallback' ? 'analytic' : 'static';
     for (const [side, sv] of sidePairs) {
       const bSums = sim?.summary[side].garrison ?? [];
       for (const bld of sv.buildings ?? []) {
         for (const gr of bld.garrisonRows) {
           if (gr.isRelic || !gr.resolved || gr.count <= 0) continue;
           const u = gr.resolved.u;
-          const mechs: { mechId: import('../../../domain/sim2d/types').Sim2dSpecialMechId; label: string }[] = [];
-          if (u.auraTasks?.some((t) => t.mode === 'aura')) mechs.push({ mechId: 'unit-aura', label: '友军光环' });
-          if (u.id === 1949 || u.id === 1951) mechs.push({ mechId: 'kill-scaling', label: '击杀属性成长' });
+          const garItems = collectDuelUnmodeled(
+            [{ side, badge: side.toUpperCase(), unit: u, civ: gr.resolved.civ, age: gr.resolved.age, selectedTechs: selectedTechsOf(gr.resolved), count: gr.count }],
+            { omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true },
+          );
+          const { modeled } = partitionDuelSpecialMechanisms(garItems, { engineMode, activeSim2dMechs: sim?.activeSim2dMechs });
+          const mechs = modeled.flatMap((entry) =>
+            entry.mechanisms.flatMap((m) =>
+              m.sim2dMechId ? [{ mechId: m.sim2dMechId, label: modeledBasePillLabel(m, u), ...(m.techId !== undefined ? { techId: m.techId } : {}) }] : [],
+            ),
+          );
           if (mechs.length === 0) continue;
           const bg = bSums.find((x) => x.uid === u.id);
           out.push({ side, name: u.zh, unit: u, count: gr.count, ejected: bg?.ejected ?? 0, mechs });
@@ -175,7 +185,7 @@ function MixedResultContent({
       }
     }
     return out;
-  }, [sidePairs, sim]);
+  }, [sidePairs, sim, outcome.engineKind]);
 
   return (
     <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">

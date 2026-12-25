@@ -1,5 +1,5 @@
 /** 混编对战交互与结果视图：动作、编辑器、提交条、结果与退出确认。 */
-import { useLayoutEffect, useMemo, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
 import type { SetURLSearchParams } from 'react-router-dom';
 import { formatMixedUnitReplacedNote } from '../../../domain/duelBudget';
 import { emptyMixedDuel, encodeMixedDuel, mixedDataVersion, type MixedDuelInput } from '../../../domain/mixedDuelParams';
@@ -24,7 +24,7 @@ import type { MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import { resolveMixedSide, type MixedFieldError, type MixedSideView } from '../logic/mixedDuel';
 import { mixedObjectChangeHint, type MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
 import { buildMixedPresetInput, type MixedHighlightPreset, type MixedPresetUndoSnapshot } from '../logic/mixedPresets';
-import { canonicalMixedSidesSig, type MixedSteadyBridgeAdapter } from '../logic/mixedQuickLoadBridge';
+import { matchesMixedSteadyOrigin, type MixedSteadyBridgeAdapter } from '../logic/mixedQuickLoadBridge';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MIXED_ENGINE_MODEL_LABEL, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { BattleEnvBar } from './BattleEnvBar';
@@ -119,6 +119,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     });
   };
 
+  const [presetFocusSignal, setPresetFocusSignal] = useState<{ readonly kind: 'receipt' | 'toggle'; readonly nonce: number } | null>(null);
   const clearPresetState = () => {
     setUndoSnapshot(null);
     setPresetError(null);
@@ -165,6 +166,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     setPresetError(null);
     setPresetsOpen(false);
     setUndoSnapshot(snap);
+    setPresetFocusSignal((s) => ({ kind: 'receipt', nonce: (s?.nonce ?? 0) + 1 }));
     commitInstantParams(encodeMixedDuel(built.input));
   };
   const handleUndoPreset = () => {
@@ -177,9 +179,10 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     setNotice(snap.prevNotice ? { kind: 'status', text: snap.prevNotice } : null);
     const prevParams = encodeMixedDuel(snap.prevInput, { omitB: snap.prevBPending });
     const prevRaw = prevParams.toString();
-    if (snap.prevSteadyOrigin && canonicalMixedSidesSig(snap.prevInput) === snap.prevSteadyOrigin.boundSideSig) {
+    if (snap.prevSteadyOrigin && matchesMixedSteadyOrigin(snap.prevSteadyOrigin, snap.prevInput, { omitB: snap.prevBPending })) {
       steadyBridge?.restoreOrigin(snap.prevSteadyOrigin, prevRaw);
     }
+    setPresetFocusSignal((s) => ({ kind: 'toggle', nonce: (s?.nonce ?? 0) + 1 }));
     lastSelfWrittenRawRef.current = prevRaw;
     if (!snap.prevWasSubmitted) {
       setPendingUserEditRaw(prevRaw);
@@ -354,6 +357,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         undoSnapshot={undoSnapshot}
         receiptError={presetError}
         onUndo={handleUndoPreset}
+        focusSignal={presetFocusSignal}
         steadyButtonSlot={steadyBridge?.button}
       />
       <MixedBanners

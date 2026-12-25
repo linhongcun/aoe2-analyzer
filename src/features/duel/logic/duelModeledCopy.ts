@@ -135,6 +135,20 @@ function buildExistingMechanismDetail(m: UnmodeledMechanism, unit: Unit, tel?: M
   return m.detail;
 }
 
+function existingMechanismActive(m: UnmodeledMechanism, tel?: ModeledTelemetrySource): boolean {
+  if (!tel) return false;
+  const id = m.sim2dMechId;
+  if (id === 'charge-attack') return Math.round(tel.chargeHits) > 0;
+  if (id === 'dismount') return Math.round(tel.dismountCount) > 0;
+  if (id === 'regen') return tel.regenHealed > 1e-6;
+  if (id === 'armor-strip') return Math.round(tel.maxArmorStrippedBySelf) > 0;
+  if (id === 'kill-scaling') return Math.round(tel.totalKillStacksGained) > 0 || Math.round(tel.maxKillStacks) > 0;
+  if (id === 'secondary-projectile') return Math.round(tel.secondaryHits) > 0;
+  if (id === 'dodge-shield') return Math.round(tel.shieldBlocks) > 0;
+  if (id === 'hussite-cover') return tel.hussiteMitigated > 1e-6;
+  return false;
+}
+
 export function buildModeledMechanismView(
   item: DuelUnmodeledEntry, m: UnmodeledMechanism, allEntries: readonly DuelUnmodeledInput[], tel?: ModeledTelemetrySource,
   opts?: { simSummary?: Sim2dSummary; group?: boolean; mixed?: boolean },
@@ -162,8 +176,10 @@ export function buildModeledMechanismView(
         : '受非投射物近战攻击时反弹 25% 护甲结算后伤害（无视护甲）；本场对手无非投射物近战攻击（远程与近战投射物不触发），本行触发 0 次（反伤 0 点）。',
     };
   }
-  return buildStatusChargeMechanismView({ item, m, baseLabel, allEntries, tel, simSummary: opts?.simSummary, group: opts?.group, mixed: opts?.mixed })
-    ?? { mech: m, baseLabel, pillLabel: baseLabel, active: true, detail: buildExistingMechanismDetail(m, item.unit, tel) };
+  const statusView = buildStatusChargeMechanismView({ item, m, baseLabel, allEntries, tel, simSummary: opts?.simSummary, group: opts?.group, mixed: opts?.mixed });
+  if (statusView) return statusView;
+  const active = existingMechanismActive(m, tel);
+  return { mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active, detail: buildExistingMechanismDetail(m, item.unit, tel) };
 }
 
 export function collectUniqueHeroLimitNotices(entries: readonly DuelUnmodeledInput[]): UniqueHeroLimitNotice[] {

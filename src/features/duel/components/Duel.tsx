@@ -511,7 +511,11 @@ function DuelCalculator({
           env={env}
           onChangeElevation={(nextEl: DuelElevation) => set(nextEl === 'flat' ? {} : { el: nextEl }, nextEl === 'flat' ? ['el'] : [])}
           onChangeTerrain={(nextTf: DuelTerrain) => set(nextTf === 'chokepoint' ? { tf: 'c' } : {}, nextTf === 'open' ? ['tf'] : [])}
-          onChangeStaggered={(nextSf: DuelStaggered) => set(nextSf === 'none' ? {} : { sf: nextSf }, nextSf === 'none' ? ['sf', 'tf'] : env.terrain === 'chokepoint' ? [] : ['tf'])}
+          onChangeStaggered={(nextSf: DuelStaggered) => {
+            const drop = nextSf === 'none' ? ['sf'] : [];
+            if (sp.get('tf') === 's') drop.push('tf');
+            set(nextSf === 'none' ? {} : { sf: nextSf }, drop);
+          }}
           onApplyRadarEnv={(nextEnv: DuelEnvState) => {
             const patch: Record<string, string> = {};
             const drop: string[] = [];

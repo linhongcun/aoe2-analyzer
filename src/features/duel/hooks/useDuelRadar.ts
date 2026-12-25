@@ -67,6 +67,7 @@ export interface DuelRadarController<TMeta> {
   readonly totalCount: number;
   readonly notice: string | null;
   readonly switchingRowId: string | null;
+  readonly retryingRowId: string | null;
   readonly switchError: { readonly row: RadarRowResult; readonly message: string } | null;
   readonly hasTable: boolean;
   readonly startScan: (baseline: RadarBaseline<TMeta>) => void;
@@ -104,6 +105,9 @@ export function useDuelRadar<TMeta>(opts: UseDuelRadarOptions<TMeta>): DuelRadar
   const baselineRef = useRef<RadarBaseline<TMeta> | null>(null);
   const lastCommittedRef = useRef<RadarCommittedBundle<TMeta> | null>(null);
   const phaseRef = useRef<RadarPhase>('idle');
+  const scanActiveRef = useRef(false);
+  const retryInFlightRef = useRef(false);
+  const retryQueueRef = useRef<RadarRowResult[]>([]);
 
   const [phase, setPhaseState] = useState<RadarPhase>('idle');
   const [rows, setRows] = useState<RadarRowResult[]>([]);
@@ -114,6 +118,7 @@ export function useDuelRadar<TMeta>(opts: UseDuelRadarOptions<TMeta>): DuelRadar
   const [totalCount, setTotalCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [switchingRowId, setSwitchingRowId] = useState<string | null>(null);
+  const [retryingRowId, setRetryingRowId] = useState<string | null>(null);
   const [switchError, setSwitchError] = useState<{ readonly row: RadarRowResult; readonly message: string } | null>(null);
 
   const setPhase = useCallback((next: RadarPhase) => {
@@ -165,10 +170,61 @@ export function useDuelRadar<TMeta>(opts: UseDuelRadarOptions<TMeta>): DuelRadar
     [],
   );
 
+  const drainRetryQueue = useCallback(
+    async (req: number) => {
+      if (retryInFlightRef.current || scanActiveRef.current) return;
+      const baseline = baselineRef.current;
+      if (!baseline) {
+        retryQueueRef.current = [];
+        return;
+      }
+      retryInFlightRef.current = true;
+      try {
+        while (scanSeqRef.current === req && retryQueueRef.current.length > 0) {
+          const nextRow = retryQueueRef.current.shift()!;
+          const specId = nextRow.spec.id;
+          setRetryingRowId(specId);
+          setRows((prev) => prev.map((r) => (r.spec.id === specId ? { ...r, status: 'retrying', failureKind: undefined } : r)));
+          let client: Sim2dClient;
+          try {
+            client = ensureScanClient();
+          } catch {
+            if (scanSeqRef.current === req) {
+              setRows((prev) => prev.map((r) => (r.spec.id === specId ? failedRow(nextRow.spec, 'error') : r)));
+            }
+            continue;
+          }
+          const res = await runSingleEval(client, baseline, nextRow.spec);
+          if (scanSeqRef.current !== req) return;
+          if (res === 'cancelled') {
+            setRows((prev) =>
+              prev.map((r) =>
+                r.spec.id === specId
+                  ? failedRow(nextRow.spec, nextRow.failureKind ?? 'error')
+                  : r,
+              ),
+            );
+            continue;
+          }
+          setRows((prev) => prev.map((r) => (r.spec.id === specId ? res : r)));
+        }
+      } finally {
+        if (scanSeqRef.current === req) {
+          retryInFlightRef.current = false;
+          setRetryingRowId(null);
+        }
+      }
+    },
+    [ensureScanClient, runSingleEval],
+  );
+
   const startScan = useCallback(
     (baseline: RadarBaseline<TMeta>) => {
       const req = ++scanSeqRef.current;
       ++switchSeqRef.current;
+      retryQueueRef.current = [];
+      retryInFlightRef.current = false;
+      setRetryingRowId(null);
       scanClientRef.current?.cancelActive();
       switchClientRef.current?.cancelActive();
       setSwitchingRowId(null);
@@ -179,6 +235,7 @@ export function useDuelRadar<TMeta>(opts: UseDuelRadarOptions<TMeta>): DuelRadar
       try {
         client = ensureScanClient();
       } catch {
+        scanActiveRef.current = false;
         setPhase('start-failed');
         setNotice(RADAR_COPY.startFailed);
         return;
@@ -206,6 +263,7 @@ export function useDuelRadar<TMeta>(opts: UseDuelRadarOptions<TMeta>): DuelRadar
         }
       }
 
+      scanActiveRef.current = true;
       setBaselineRowId(plan.baselineRowId);
       setCurrentRowId(plan.baselineRowId);
       setRows(initialRows);
@@ -231,19 +289,29 @@ export function useDuelRadar<TMeta>(opts: UseDuelRadarOptions<TMeta>): DuelRadar
           setRows((prev) => prev.map((r) => (r.spec.id === spec.id ? result : r)));
         }
         if (scanSeqRef.current !== req) return;
+        scanActiveRef.current = false;
         setCurrentLabel('');
         setPhase('done');
+        await drainRetryQueue(req);
       })().catch(() => {
         if (scanSeqRef.current !== req) return;
+        scanActiveRef.current = false;
+        retryQueueRef.current = [];
+        retryInFlightRef.current = false;
+        setRetryingRowId(null);
         setPhase('start-failed');
         setNotice(RADAR_COPY.startFailed);
       });
     },
-    [ensureScanClient, runSingleEval, setPhase],
+    [drainRetryQueue, ensureScanClient, runSingleEval, setPhase],
   );
 
   const cancelScan = useCallback(() => {
     scanSeqRef.current++;
+    scanActiveRef.current = false;
+    retryInFlightRef.current = false;
+    retryQueueRef.current = [];
+    setRetryingRowId(null);
     scanClientRef.current?.cancelActive();
     setRows([]);
     setBaselineRowId(null);
@@ -258,22 +326,16 @@ export function useDuelRadar<TMeta>(opts: UseDuelRadarOptions<TMeta>): DuelRadar
   const retryRow = useCallback(
     (row: RadarRowResult) => {
       const baseline = baselineRef.current;
-      if (!baseline) return;
+      if (!baseline || row.status !== 'failed') return;
       const req = scanSeqRef.current;
-      setRows((prev) => prev.map((r) => (r.spec.id === row.spec.id ? { ...r, status: 'retrying', failureKind: undefined } : r)));
-      let client: Sim2dClient;
-      try {
-        client = ensureScanClient();
-      } catch {
-        setRows((prev) => prev.map((r) => (r.spec.id === row.spec.id ? failedRow(row.spec, 'error') : r)));
-        return;
-      }
-      void runSingleEval(client, baseline, row.spec).then((res) => {
-        if (scanSeqRef.current !== req || res === 'cancelled') return;
-        setRows((prev) => prev.map((r) => (r.spec.id === row.spec.id ? res : r)));
-      });
+      const specId = row.spec.id;
+      if (retryQueueRef.current.some((r) => r.spec.id === specId) || retryingRowId === specId) return;
+      setRows((prev) => prev.map((r) => (r.spec.id === specId ? { ...r, status: 'retrying', failureKind: undefined } : r)));
+      retryQueueRef.current.push(row);
+      if (scanActiveRef.current || retryInFlightRef.current) return;
+      void drainRetryQueue(req);
     },
-    [ensureScanClient, runSingleEval],
+    [drainRetryQueue, retryingRowId],
   );
 
   const switchToRow = useCallback(
@@ -378,6 +440,10 @@ export function useDuelRadar<TMeta>(opts: UseDuelRadarOptions<TMeta>): DuelRadar
       const hadTable = rows.length > 0;
       scanSeqRef.current++;
       switchSeqRef.current++;
+      scanActiveRef.current = false;
+      retryInFlightRef.current = false;
+      retryQueueRef.current = [];
+      setRetryingRowId(null);
       scanClientRef.current?.cancelActive();
       switchClientRef.current?.cancelActive();
       baselineRef.current = null;
@@ -410,6 +476,7 @@ export function useDuelRadar<TMeta>(opts: UseDuelRadarOptions<TMeta>): DuelRadar
     totalCount,
     notice,
     switchingRowId,
+    retryingRowId,
     switchError,
     hasTable: rows.length > 0,
     startScan,

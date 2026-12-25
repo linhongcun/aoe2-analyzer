@@ -14,6 +14,7 @@ export interface MixedPresetsBarProps {
   readonly undoSnapshot: MixedPresetUndoSnapshot | null;
   readonly receiptError: string | null;
   readonly onUndo: () => void;
+  readonly focusSignal?: { readonly kind: 'receipt' | 'toggle'; readonly nonce: number } | null;
   readonly steadyButtonSlot?: ReactNode;
 }
 
@@ -24,20 +25,22 @@ export function MixedPresetsBar({
   undoSnapshot,
   receiptError,
   onUndo,
+  focusSignal,
   steadyButtonSlot,
 }: MixedPresetsBarProps) {
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
   const receiptRef = useRef<HTMLDivElement | null>(null);
-  const hadUndoRef = useRef(false);
+  const lastFocusNonceRef = useRef(0);
 
   useEffect(() => {
-    if (undoSnapshot && !hadUndoRef.current) {
+    if (!focusSignal || focusSignal.nonce === lastFocusNonceRef.current) return;
+    lastFocusNonceRef.current = focusSignal.nonce;
+    if (focusSignal.kind === 'receipt' && undoSnapshot) {
       receiptRef.current?.focus();
-    } else if (!undoSnapshot && hadUndoRef.current) {
+    } else if (focusSignal.kind === 'toggle') {
       toggleBtnRef.current?.focus();
     }
-    hadUndoRef.current = Boolean(undoSnapshot);
-  }, [undoSnapshot]);
+  }, [focusSignal, undoSnapshot]);
 
   useEffect(() => {
     if (!open) return;

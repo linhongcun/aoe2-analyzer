@@ -3,6 +3,7 @@
  * 承载 [data-t="pk-modeled-card"]、[data-t="pk-modeled-item"] 与 [data-t="pk-hero-limit-note"]，
  * 默认按侧显示紧凑摘要芯片，展开 .ds-disclosure 展示四列分侧明细表。
  */
+import { useState } from 'react';
 import type { DuelUnmodeledInput } from '../../../domain/duelUnmodeled';
 import type { Sim2dSpecialMechId, Sim2dSpecialTelemetry, Sim2dSummary } from '../../../domain/sim2d/types';
 import { UnitIcon } from '../../../shared/ui/art';
@@ -24,6 +25,7 @@ export interface DuelMechLedgerProps {
 }
 
 export function DuelMechLedger(props: DuelMechLedgerProps) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const model = buildDuelMechLedgerModel(props);
   if (!model.hasContent) return null;
 
@@ -95,9 +97,19 @@ export function DuelMechLedger(props: DuelMechLedgerProps) {
         </div>
       )}
 
-      <details className="ds-disclosure" data-t="duel-ledger-disclosure">
-        <summary>查看分侧明细</summary>
-        <div className="duel-ledger-table-wrap">
+      <details
+        className="ds-disclosure"
+        data-t="duel-ledger-disclosure"
+        open={detailsOpen}
+        onToggle={(e) => setDetailsOpen(e.currentTarget.open)}
+      >
+        <summary>{detailsOpen ? '收起明细' : '查看分侧明细'}</summary>
+        <div
+          className="duel-ledger-table-wrap"
+          role="region"
+          aria-label="分侧机制明细表"
+          tabIndex={0}
+        >
           <table className="duel-ledger-table" data-t="duel-ledger-table">
             <thead>
               <tr>
@@ -128,7 +140,7 @@ export function DuelMechLedger(props: DuelMechLedgerProps) {
                   </td>
                   <td>
                     <span
-                      className={`duel-ledger-status${row.status === 'triggered' ? ' is-triggered' : row.status === 'no-data' || row.status === 'fallback-no-data' ? ' is-no-data' : ' is-idle'}`}
+                      className={`duel-ledger-status${row.status === 'triggered' ? ' is-triggered' : row.status === 'triggered-zero' ? ' is-zero' : row.status === 'no-data' || row.status === 'fallback-no-data' ? ' is-no-data' : ' is-idle'}`}
                     >
                       {row.statusLabel}
                     </span>

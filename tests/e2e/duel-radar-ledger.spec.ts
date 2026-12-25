@@ -36,13 +36,24 @@ test.describe('issue 2586: 三路径首屏零插入与 390x844 同屏', () => {
   for (const c of cases) {
     test(`390x844 胜负头与回放之间零插入且播放控件同屏可见：${c.name}`, async ({ page }) => {
       await openRoute(page, c.url, '[data-t="battle-replay"]', { viewport: { width: 390, height: 844 } });
-      // 点「看结果」不补滚
-      const stickyJump = page.locator('[data-t="duel-sticky-jump"]');
-      if (await stickyJump.isVisible()) {
-        await stickyJump.click();
-      } else {
-        await page.locator('[data-t="battle-replay"]').scrollIntoViewIfNeeded();
-      }
+      // 真实点击底部「看结果」（.duel-sticky-jump），严禁手动补滚，仅等待原生平滑滚动落稳
+      const stickyJump = page.locator('.duel-sticky-jump');
+      await expect(stickyJump).toBeVisible();
+      await stickyJump.click();
+      await expect
+        .poll(
+          async () => {
+            const y1 = await page.evaluate(() => window.scrollY);
+            await page.waitForTimeout(120);
+            const y2 = await page.evaluate(() => window.scrollY);
+            return y1 === y2 && (await page.evaluate(() => {
+              const h = document.querySelector('[data-t="duel-outcome-head"]');
+              return h ? h.getBoundingClientRect().top : 9999;
+            })) < 180;
+          },
+          { timeout: 5_000 },
+        )
+        .toBe(true);
       // 校验 DuelOutcomeHeader 的紧邻兄弟元素就是 BattleReplay（零块级插入）
       const nextIsReplay = await page.evaluate(() => {
         const header = document.querySelector('[data-t="duel-outcome-head"]');
@@ -60,10 +71,8 @@ test.describe('issue 2586: 三路径首屏零插入与 390x844 同屏', () => {
       });
       expect(ledgerBelow).toBe(true);
 
-      // 校验全部播放控件底边 < 844px（视口首屏）
+      // 不额外 scrollIntoView，直接测视口内全部 5 个播放控件底边 <= 844px
       const controlBottom = await page.evaluate(() => {
-        const head = document.querySelector('[data-t="duel-outcome-head"]');
-        head?.scrollIntoView({ block: 'start' });
         const btns = Array.from(document.querySelectorAll('[data-t="battle-replay"] .br-controls button'));
         return btns.length ? Math.max(...btns.map((b) => b.getBoundingClientRect().bottom)) : 0;
       });
@@ -77,6 +86,9 @@ test.describe('issue 2586: 三路径首屏零插入与 390x844 同屏', () => {
 test('雷达扫描反转、点播切换、返回基准与主动改参清空（含零 computeMs）', async ({ page }) => {
   await openRoute(page, '/duel?m=w&a=1805.Georgians.4.f&b=207.Hindustanis.4.f&bud=4000', '[data-t="duel-radar-scan"]', {
     viewport: { width: 1280, height: 900 },
+  });
+  await page.evaluate(() => {
+    (window as { __armRadarFault?: boolean }).__armRadarFault = true;
   });
   await page.locator('[data-t="duel-radar-scan"]').click();
   await expect(page.locator('[data-t="duel-radar-table"]')).toBeVisible({ timeout: 20_000 });
@@ -156,23 +168,185 @@ test('混编顶栏 Tab 直达规则、7 组高光预设载入/撤销、光环移
   await expect.poll(() => hashParams(page).get('seed')).toBe('7777');
   await expect(page.locator('[data-t="mix-a-aura-hint-0"]')).toHaveCount(0);
 
-  // 展开高光预设 -> 7 组 -> 载入预设 2（罗马 36 重型弩炮 vs 法兰克 28 游侠）-> 回执与撤销
+  // 展开高光预设 -> 7 组 -> 载入预设 2（罗马 36 重型弩炮 vs 法兰克 28 游侠）-> 回执获焦 -> 首次编辑不抢焦点 -> 连载第二份 -> 撤销回焦
   await page.locator('[data-t="mix-presets-toggle"]').click();
   await expect(page.locator('[data-t="mix-presets-panel"] [data-t^="mix-preset-item-"]')).toHaveCount(7);
   await page.locator('[data-t="mix-preset-load-choke-scorpion"]').click();
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toContainText('已载入窄口穿透');
+  await expect(page.locator('[data-t="mix-preset-receipt"]')).toBeFocused();
   await expect(page.locator('[data-t="battle-replay"]')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-t="mix-preset-undo"]')).toBeVisible();
 
-  // 撤销恢复原配置
+  // R1 P1-6: 载入后首次编辑数量 36 -> 3 -> 暂停 -> 4，焦点必须留在输入框且值为 34
+  const qtyInput = page.locator('#mix-a-qty-0');
+  await qtyInput.click();
+  await qtyInput.press('ControlOrMeta+a');
+  await page.keyboard.type('3');
+  await page.waitForTimeout(300);
+  await expect(qtyInput).toBeFocused();
+  await page.keyboard.type('4');
+  await expect(qtyInput).toHaveValue('34');
+  await expect(page.locator('[data-t="mix-preset-receipt"]')).toHaveCount(0);
+
+  // 连续载入两份预设 -> 第二份回执获焦 -> 撤销后回到快捷入口
+  await page.locator('[data-t="mix-presets-toggle"]').click();
+  await page.locator('[data-t="mix-preset-load-choke-scorpion"]').click();
+  await expect(page.locator('[data-t="mix-preset-receipt"]')).toBeFocused();
+  await page.locator('[data-t="mix-presets-toggle"]').click();
+  await page.locator('[data-t="mix-preset-load-high-ground-monaspa"]').click();
+  await expect(page.locator('[data-t="mix-preset-receipt"]')).toContainText('已载入高地反杀');
+  await expect(page.locator('[data-t="mix-preset-receipt"]')).toBeFocused();
   await page.locator('[data-t="mix-preset-undo"]').click();
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toHaveCount(0);
-  await expect.poll(() => hashParams(page).get('seed')).toBe('7777');
+  await expect(page.locator('[data-t="mix-presets-toggle"]')).toBeFocused();
 
   // 360 宽浅深双主题零溢出
   await page.setViewportSize({ width: 360, height: 800 });
   await expectNoHorizontalOverflow(page, '360 light');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await expectNoHorizontalOverflow(page, '360 dark');
+  await expectAxeClean(page, AXE_WCAG21);
+});
+
+test('R1 P1-1: 混编雷达点播窄口反转行后保留整张表、当前行与返回基准入口', async ({ page }) => {
+  const url = buildMixedDuelHash(
+    { civ: 'Romans', age: '4', techs: [], rows: [{ uid: '542', qty: '36' }] },
+    { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '28' }] },
+  );
+  await openRoute(page, url, '[data-t="duel-radar-scan"]', { viewport: { width: 1280, height: 900 } });
+  await page.locator('[data-t="duel-radar-scan"]').click();
+  await expect(page.locator('[data-t="duel-radar-row-std-choke"]')).toContainText('反转', { timeout: 20_000 });
+  await page.locator('[data-t="duel-radar-row-std-choke"] button').click();
+  await expect.poll(() => hashParams(page).get('tf')).toBe('c');
+  await expect(page.locator('[data-t="duel-radar-table"]')).toBeVisible();
+  await expect(page.locator('[data-t="duel-radar-row-std-choke"]')).toHaveAttribute('data-current', '1');
+  await expect(page.locator('[data-t="duel-radar-restore"]')).toBeVisible();
+  await expect(page.locator('[data-t="duel-radar-notice"]')).toHaveCount(0);
+});
+
+test('R1 P1-3: 群战窄口下依次切 A/B 散阵并取消最后一侧时保留 tf=c', async ({ page }) => {
+  await openRoute(page, '/duel?m=n&a=542.Romans.4.f&b=569.Franks.4.f&na=36&nb=28&tf=c', '[data-t="duel-env-sf-a"]', {
+    viewport: { width: 1280, height: 900 },
+  });
+  await page.locator('[data-t="duel-env-sf-a"]').check();
+  await expect.poll(() => hashParams(page).get('sf')).toBe('a');
+  await page.locator('[data-t="duel-env-sf-b"]').check();
+  await expect.poll(() => hashParams(page).get('sf')).toBe('ab');
+  await page.locator('[data-t="duel-env-sf-a"]').uncheck();
+  await expect.poll(() => hashParams(page).get('sf')).toBe('b');
+  await page.locator('[data-t="duel-env-sf-b"]').uncheck();
+  await expect.poll(() => hashParams(page).get('sf')).toBeNull();
+  await expect.poll(() => hashParams(page).get('tf')).toBe('c');
+});
+
+test('R1 P1-2: 雷达扫描期间失败行重试按钮禁用，扫描结束后双失败行依次重试均恢复完成', async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    let failedCount = 0;
+    let delayedOnce = false;
+    class RadarRetryWorker extends EventTarget {
+      private native: Worker;
+      private pendingTimer: number | null = null;
+      constructor(url: string | URL, opts?: WorkerOptions) {
+        super();
+        this.native = new NativeWorker(url, opts);
+        this.native.addEventListener('message', (e) => this.dispatchEvent(new MessageEvent('message', { data: e.data })));
+        this.native.addEventListener('error', (e) => this.dispatchEvent(new ErrorEvent('error', { message: e.message })));
+      }
+      postMessage(msg: unknown, transfer?: Transferable[]) {
+        const req = msg as { type?: string; runId?: number } | null;
+        const armed = Boolean((window as { __armRadarFault?: boolean }).__armRadarFault);
+        if (armed && req?.type === 'run' && failedCount < 2) {
+          failedCount++;
+          const runId = req.runId ?? 0;
+          this.pendingTimer = window.setTimeout(() => {
+            this.pendingTimer = null;
+            this.dispatchEvent(new MessageEvent('message', { data: { type: 'error', runId, message: '注入失败' } }));
+          }, 40);
+          return;
+        }
+        if (armed && req?.type === 'run' && !delayedOnce) {
+          delayedOnce = true;
+          this.pendingTimer = window.setTimeout(() => {
+            this.pendingTimer = null;
+            if (transfer) this.native.postMessage(msg, transfer);
+            else this.native.postMessage(msg);
+          }, 600);
+          return;
+        }
+        if (transfer) this.native.postMessage(msg, transfer);
+        else this.native.postMessage(msg);
+      }
+      terminate() {
+        if (this.pendingTimer !== null) window.clearTimeout(this.pendingTimer);
+        this.pendingTimer = null;
+        this.native.terminate();
+      }
+    }
+    Object.defineProperty(window, 'Worker', { value: RadarRetryWorker, configurable: true, writable: true });
+  });
+
+  await openRoute(page, '/duel?m=w&a=1805.Georgians.4.f&b=207.Hindustanis.4.f&bud=4000', '[data-t="duel-radar-scan"]', {
+    viewport: { width: 1280, height: 900 },
+  });
+  await page.evaluate(() => {
+    (window as { __armRadarFault?: boolean }).__armRadarFault = true;
+  });
+  await page.locator('[data-t="duel-radar-scan"]').click();
+  // 首个失败行出现时扫描仍在进行，其重试按钮必须 disabled
+  const firstRetry = page.locator('[data-t="duel-radar-retry-std-el-a"]');
+  await expect(firstRetry).toBeVisible({ timeout: 20_000 });
+  await expect(firstRetry).toBeDisabled();
+  // 等整轮扫描完成（progress 消失，两个失败行均可重试）
+  await expect(page.locator('[data-t="duel-radar-progress"]')).toHaveCount(0, { timeout: 25_000 });
+  await expect(firstRetry).toBeEnabled();
+  await firstRetry.click();
+  await expect(page.locator('[data-t="duel-radar-row-std-el-a"]')).toHaveAttribute('data-current', '0', { timeout: 20_000 });
+  const secondRetry = page.locator('[data-t="duel-radar-retry-std-el-b"]');
+  await expect(secondRetry).toBeEnabled({ timeout: 20_000 });
+  await secondRetry.click();
+  await expect(page.locator('[data-t="duel-radar-row-std-el-b"]')).toHaveAttribute('data-current', '0', { timeout: 20_000 });
+});
+
+test('R1 P1-4/P1-5 & P2-1: 乌鲁米未触发、纯驻军诸葛弩账本与预设 5 账本 360 浅深双主题 Axe 通过', async ({ page }) => {
+  // 1 精锐乌鲁米 vs 25 劲弩手 -> 未触发
+  await openRoute(page, '/duel?m=n&a=1737.Dravidians.4.f&b=492.Britons.4.f&na=1&nb=25', '[data-t="duel-ledger-disclosure"]', {
+    viewport: { width: 1280, height: 900 },
+  });
+  await page.locator('[data-t="duel-ledger-disclosure"] > summary').click();
+  await expect(page.locator('[data-t="duel-ledger-disclosure"] > summary')).toHaveText('收起明细');
+  await expect(page.locator('[data-t="duel-ledger-table"]')).toContainText('已启用 · 本局未触发');
+
+  // 中国零野战 + 城堡驻 5 精锐诸葛弩 -> 账本渲染
+  const chinaUrl = buildMixedDuelHash(
+    { civ: 'Chinese', age: '4', techs: [], rows: [], buildings: [{ bid: '82', pos: 'front', garrison: [{ uid: '559', qty: '5', entry: 'enter' }] }] },
+    { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '1' }] },
+  );
+  await openRoute(page, chinaUrl, '[data-t="pk-modeled-card"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="pk-modeled-card"]')).toBeVisible();
+
+  // 预设 5（流血与反伤）360 浅深双主题展开账本，状态列完整可见且 Axe 全绿
+  await openRoute(page, '/duel?m=mix', '[data-t="mix-presets-toggle"]', { viewport: { width: 360, height: 800 } });
+  await page.locator('[data-t="mix-presets-toggle"]').click();
+  await page.locator('[data-t="mix-preset-load-bleed-reflect"]').click();
+  await expect(page.locator('[data-t="duel-ledger-disclosure"]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-t="duel-ledger-disclosure"] > summary').click();
+  await expect(page.locator('[data-t="duel-ledger-disclosure"] > summary')).toHaveText('收起明细');
+  await expectNoHorizontalOverflow(page, 'preset 5 ledger 360 light');
+  const statusClipped = await page.evaluate(() => {
+    const wrap = document.querySelector('.duel-ledger-table-wrap');
+    if (!wrap) return true;
+    const wr = wrap.getBoundingClientRect().right + 1;
+    return Array.from(wrap.querySelectorAll('.duel-ledger-status')).some((el) => el.getBoundingClientRect().right > wr);
+  });
+  expect(statusClipped).toBe(false);
+  await expectAxeClean(page, AXE_WCAG21);
+
+  await page.evaluate(() => {
+    localStorage.setItem('aoe2-theme', 'dark');
+    document.documentElement.dataset.theme = 'dark';
+  });
+  await page.waitForTimeout(350);
+  await expectNoHorizontalOverflow(page, 'preset 5 ledger 360 dark');
   await expectAxeClean(page, AXE_WCAG21);
 });

@@ -119,11 +119,150 @@ describe('issue 2586: 46 scalar classification, strict missing-row guard, garris
       expect(garRow).toBeDefined();
       expect(garRow?.unitTitle).toBe(caocao.zh);
       expect(garRow?.contribution).toContain('最高覆盖 5 名');
+      if (out.summary.specialTelemetry?.a.auraSourceState === 2) {
+        expect(garRow?.contribution).toContain('光环源已全灭');
+      }
       if (out.summary.specialTelemetry?.a.auraLostAt == null) {
         expect(garRow?.contribution).not.toContain('0 秒');
+        expect(garRow?.contribution).not.toContain('秒撤销');
       }
       expect(garRow?.unitTitle).not.toBe(NON_FIELD_CUMULATIVE_LABEL);
     }
+  });
+
+  it('R1 P1-4: 1 Elite Urumi vs 25 Arbalester reports idle (not triggered), zero-output reports triggered-zero, and Obuch 20v15 adds B receiving peak', () => {
+    const urumi = resolve(ctx, CORE.unitById, { uid: 1737, civ: 'Dravidians', age: 4, ageSet: true, techs: 'f' }, 1737);
+    const arb = resolve(ctx, CORE.unitById, { uid: 492, civ: 'Britons', age: 4, ageSet: true, techs: 'f' }, 492);
+    if (isUnavail(urumi) || isUnavail(arb)) throw new Error('expected valid');
+    const ub = buildSim2dSpecialBundle(ctx, [{ resolved: urumi, count: 1 }], [{ resolved: arb, count: 25 }]);
+    const urumiOut = runSim2d({
+      a: ub.a,
+      b: ub.b,
+      options: { recordReplay: false, seed: SIM2D_DEFAULT_SEED, enabledHookIds: ub.enabledHookIds },
+    });
+    expect(urumiOut.status).toBe('ok');
+    if (urumiOut.status === 'ok') {
+      expect(urumiOut.summary.specialTelemetry?.a.chargeHits).toBe(0);
+      const model = buildDuelMechLedgerModel({
+        entries: [
+          { side: 'a', badge: 'A', unit: urumi.u, civ: urumi.civ, age: urumi.age, selectedTechs: selectedTechsOf(urumi), rowIndex: 0, count: 1 },
+          { side: 'b', badge: 'B', unit: arb.u, civ: arb.civ, age: arb.age, selectedTechs: selectedTechsOf(arb), rowIndex: 0, count: 25 },
+        ],
+        group: true,
+        engineKind: 'sim2d',
+        activeSim2dMechs: new Set(['charge-attack']),
+        specialTelemetry: urumiOut.summary.specialTelemetry,
+        simSummary: urumiOut.summary,
+      });
+      const row = model.tableRows.find((r) => r.side === 'a' && r.mechId === 'charge-attack');
+      expect(row?.status).toBe('idle');
+      expect(row?.statusLabel).toBe('已启用 · 本局未触发');
+    }
+
+    // 触发但零输出
+    const zeroRow = {
+      ...Object.fromEntries(LEDGER_CUMULATIVE_KEYS.map((k) => [k, 0])),
+      ...Object.fromEntries(LEDGER_PEAK_KEYS.map((k) => [k, 0])),
+      slowUniqueTargets: 0,
+      auraLostAt: null,
+      chargeHits: 2,
+      chargeBonusDamage: 0,
+    } as never;
+    const zeroModel = buildDuelMechLedgerModel({
+      entries: [{ side: 'a', badge: 'A', unit: urumi.u, civ: urumi.civ, age: urumi.age, selectedTechs: selectedTechsOf(urumi), rowIndex: 0, count: 1 }],
+      group: true,
+      engineKind: 'sim2d',
+      activeSim2dMechs: new Set(['charge-attack']),
+      specialTelemetry: { a: { ...(zeroRow as object), auraCoveredNow: 0, auraSourceState: 0, rows: [zeroRow] }, b: { ...(zeroRow as object), chargeHits: 0, auraCoveredNow: 0, auraSourceState: 0, rows: [] } } as never,
+    });
+    expect(zeroModel.tableRows.find((r) => r.mechId === 'charge-attack')?.status).toBe('triggered-zero');
+    expect(zeroModel.tableRows.find((r) => r.mechId === 'charge-attack')?.statusLabel).toBe('已触发 · 零输出');
+
+    // 精锐奥布奇 20 vs 游侠 15 -> B 承受削甲峰值 -7
+    const obuch = resolve(ctx, CORE.unitById, { uid: 1703, civ: 'Poles', age: 4, ageSet: true, techs: 'f' }, 1703);
+    const pal = resolve(ctx, CORE.unitById, { uid: 569, civ: 'Franks', age: 4, ageSet: true, techs: 'f' }, 569);
+    if (isUnavail(obuch) || isUnavail(pal)) throw new Error('expected valid');
+    const obb = buildSim2dSpecialBundle(ctx, [{ resolved: obuch, count: 20 }], [{ resolved: pal, count: 15 }]);
+    const obOut = runSim2d({
+      a: obb.a,
+      b: obb.b,
+      options: { recordReplay: false, seed: SIM2D_DEFAULT_SEED, enabledHookIds: obb.enabledHookIds },
+    });
+    expect(obOut.status).toBe('ok');
+    if (obOut.status === 'ok') {
+      const obModel = buildDuelMechLedgerModel({
+        entries: [
+          { side: 'a', badge: 'A', unit: obuch.u, civ: obuch.civ, age: obuch.age, selectedTechs: selectedTechsOf(obuch), rowIndex: 0, count: 20 },
+          { side: 'b', badge: 'B', unit: pal.u, civ: pal.civ, age: pal.age, selectedTechs: selectedTechsOf(pal), rowIndex: 0, count: 15 },
+        ],
+        group: true,
+        engineKind: 'sim2d',
+        activeSim2dMechs: new Set(['armor-strip']),
+        specialTelemetry: obOut.summary.specialTelemetry,
+        simSummary: obOut.summary,
+      });
+      expect(obModel.tableRows.find((r) => r.side === 'a' && r.mechId === 'armor-strip')?.contribution).toContain('削甲峰值 -7');
+      expect(obModel.tableRows.find((r) => r.side === 'b' && r.mechId === 'armor-strip')?.contribution).toContain('承受削甲峰值 -7');
+    }
+  });
+
+  it('R1 P1-5: unpopped garrison never inherits field kill-scaling, and non-field delta sums all rows', () => {
+    const tiger = resolve(ctx, CORE.unitById, { uid: 1951, civ: 'Wei', age: 4, ageSet: true, techs: 'f' }, 1951);
+    const pal = resolve(ctx, CORE.unitById, { uid: 569, civ: 'Franks', age: 4, ageSet: true, techs: 'f' }, 569);
+    if (isUnavail(tiger) || isUnavail(pal)) throw new Error('expected valid');
+    const input = {
+      rule: 'frontline-v3',
+      data: 'test',
+      a: { civ: 'Wei', age: '4', techs: ['1062'], rows: [{ uid: '1951', qty: '20' }], buildings: [{ bid: '82', pos: 'front' as const, garrison: [{ uid: '1951', qty: '5', entry: 'enter' as const }] }] },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '5' }] },
+    };
+    const vA = resolveMixedSide(ctx, CORE, input.a, 'a');
+    const vB = resolveMixedSide(ctx, CORE, input.b, 'b');
+    const envView = buildMixedBattleEnvView(input, { a: vA, b: vB });
+    const setup = buildMixedSimSetup({ ctx, input, aView: vA, bView: vB, seed: SIM2D_DEFAULT_SEED, isCustomSeed: false, friendlyFireOnAllies: true, envView });
+    const out = runSim2d(setup!.input);
+    expect(out.status).toBe('ok');
+    if (out.status === 'ok') {
+      const model = buildDuelMechLedgerModel({
+        entries: [
+          { side: 'a', badge: 'A1', unit: tiger.u, civ: 'Wei', age: 4, selectedTechs: selectedTechsOf(tiger), rowIndex: 0, count: 20 },
+          { side: 'b', badge: 'B1', unit: pal.u, civ: 'Franks', age: 4, selectedTechs: selectedTechsOf(pal), rowIndex: 0, count: 5 },
+        ],
+        garrisonEntries: [{ side: 'a', name: tiger.u.zh, unit: tiger.u, count: 5, ejected: 0, mechs: [{ mechId: 'kill-scaling', label: '击杀属性成长' }] }],
+        mixed: true,
+        group: true,
+        engineKind: 'sim2d',
+        activeSim2dMechs: new Set(['kill-scaling']),
+        specialTelemetry: out.summary.specialTelemetry,
+        simSummary: out.summary,
+      });
+      const garRow = model.tableRows.find((r) => r.kind === 'garrison-side' && r.mechId === 'kill-scaling');
+      expect(garRow?.status).toBe('idle');
+      expect(garRow?.contribution).toContain('未弹出');
+      expect(garRow?.contribution).not.toContain('累计');
+    }
+
+    // 确认非野战差额累加全部野战行（即便仅登记第 0 行也不把第 1 行伤害误计为非野战）
+    const baseZero = {
+      ...Object.fromEntries(LEDGER_CUMULATIVE_KEYS.map((k) => [k, 0])),
+      ...Object.fromEntries(LEDGER_PEAK_KEYS.map((k) => [k, 0])),
+      slowUniqueTargets: 0,
+      auraLostAt: null,
+    };
+    const r0 = { ...baseZero };
+    const r1 = { ...baseZero, secondaryHits: 12, secondaryDamage: 24 };
+    const sumModel = buildDuelMechLedgerModel({
+      entries: [{ side: 'a', badge: 'A1', unit: tiger.u, civ: 'Wei', age: 4, selectedTechs: selectedTechsOf(tiger), rowIndex: 0, count: 1 }],
+      mixed: true,
+      group: true,
+      engineKind: 'sim2d',
+      activeSim2dMechs: new Set(['kill-scaling']),
+      specialTelemetry: {
+        a: { ...baseZero, secondaryHits: 12, secondaryDamage: 24, auraCoveredNow: 0, auraSourceState: 0, rows: [r0, r1] },
+        b: { ...baseZero, auraCoveredNow: 0, auraSourceState: 0, rows: [] },
+      } as never,
+    });
+    expect(sumModel.tableRows.some((r) => r.kind === 'non-field-delta')).toBe(false);
   });
 
   it('Tupi 0-garrison Watch Tower with Curare emits poisonTriggers into non-field cumulative delta row', () => {
