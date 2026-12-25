@@ -95,11 +95,16 @@ function DirectionLine({ label, dir, isDefense, ranged }: { label: string; dir: 
   );
 }
 
-export function SimTechAuditRow({ row, myRanged, oppRanged }: { row: AuditTechRow; myRanged: boolean; oppRanged: boolean }) {
+export function SimTechAuditRow({
+  row, myRanged, oppRanged, nInvalid = false,
+}: {
+  row: AuditTechRow; myRanged: boolean; oppRanged: boolean; nInvalid?: boolean;
+}) {
   const { tech, classification: cls, cost, attack, defense, exchangeGain, roiPer100, budget, links } = row;
   const tone = `is-${cls.bucket}`;
   const isPair = budget.myTrainCount > 1;
-  const hasRofStats = cls.hasRofOrAcc && attack.applicable && attack.timeBefore !== null && attack.timeAfter !== null && attack.dpsBefore !== null && attack.dpsAfter !== null;
+  const inScope = cls.isTargetRelevant;
+  const hasRofStats = inScope && cls.hasRofOrAcc && attack.applicable && attack.timeBefore !== null && attack.timeAfter !== null && attack.dpsBefore !== null && attack.dpsAfter !== null;
 
   return (
     <article className={`sta-row ${tone}`} data-tech-id={tech.id} data-bucket={cls.bucket}>
@@ -111,7 +116,7 @@ export function SimTechAuditRow({ row, myRanged, oppRanged }: { row: AuditTechRo
         <span className={`sta-badge ${tone}`}>{cls.subLabel}</span>
         {cls.extraMechanismBadge && <span className="sta-note">{cls.extraMechanismBadge}</span>}
         {cls.note && <p className="sta-note">{cls.note}</p>}
-        {cls.bucket === 'upgrade' && (
+        {inScope && cls.bucket === 'upgrade' && (
           <p className="sta-note">
             交换比变化 <span className="num nw">{cls.onlyExpectedGain ? '0%' : fmtPct(exchangeGain)}</span>
             {roiPer100 !== null && !cls.onlyExpectedGain && (
@@ -124,23 +129,31 @@ export function SimTechAuditRow({ row, myRanged, oppRanged }: { row: AuditTechRo
       </div>
 
       <div className="sta-col">
-        <DirectionLine label="击杀" dir={attack} isDefense={false} ranged={myRanged} />
-        <DirectionLine label="承伤" dir={defense} isDefense ranged={oppRanged} />
-        {hasRofStats && (
-          <div className="sta-metric-line">
-            <span>
-              击杀用时 <span className="num nw">{fmtNum(attack.timeBefore!)}s<Icon name="arrow-right" className="ic sta-arrow" /><strong>{fmtNum(attack.timeAfter!)}s</strong></span>
-            </span>
-            <span>
-              DPS <span className="num nw">{fmtNum(attack.dpsBefore!)}<Icon name="arrow-right" className="ic sta-arrow" /><strong>{fmtNum(attack.dpsAfter!)}</strong></span>
-            </span>
-          </div>
+        {!inScope ? (
+          <span className="sta-note">不适用于当前单位。</span>
+        ) : (
+          <>
+            <DirectionLine label="击杀" dir={attack} isDefense={false} ranged={myRanged} />
+            <DirectionLine label="承伤" dir={defense} isDefense ranged={oppRanged} />
+            {hasRofStats && (
+              <div className="sta-metric-line">
+                <span>
+                  击杀用时 <span className="num nw">{fmtNum(attack.timeBefore!)}s<Icon name="arrow-right" className="ic sta-arrow" /><strong>{fmtNum(attack.timeAfter!)}s</strong></span>
+                </span>
+                <span>
+                  DPS <span className="num nw">{fmtNum(attack.dpsBefore!)}<Icon name="arrow-right" className="ic sta-arrow" /><strong>{fmtNum(attack.dpsAfter!)}</strong></span>
+                </span>
+              </div>
+            )}
+          </>
         )}
       </div>
 
       <div className="sta-col">
         <CostSummary cost={cost} />
-        {budget.zeroCostBlocked === 'self' ? (
+        {!inScope ? null : nInvalid ? (
+          <span className="sta-note">请输入有效兵力后再折算预算。</span>
+        ) : budget.zeroCostBlocked === 'self' ? (
           <span className="sta-note">当前单位训练费为 0，无法按研费折算兵数。</span>
         ) : budget.zeroCostBlocked === 'opp' ? (
           <span className="sta-note">对手训练费为 0，无法计算同预算对手人数。</span>
@@ -170,11 +183,15 @@ export function SimTechAuditRow({ row, myRanged, oppRanged }: { row: AuditTechRo
       </div>
 
       <div className="sta-col sta-actions">
-        {!links.pkApplicable ? (
+        {!inScope ? (
+          <span className="sta-note">不计入当前单位，不生成 PK 链接。</span>
+        ) : !links.pkApplicable ? (
           <span className="sta-note">当前项不生成战斗 PK 链接。</span>
         ) : (
           <>
-            {links.twoDTechHref ? (
+            {nInvalid ? (
+              <span className="sta-note">请输入有效兵力后再生成同预算 2D。</span>
+            ) : links.twoDTechHref ? (
               <div className="sta-actions-2d">
                 <Link className="sta-btn is-primary" to={links.twoDTechHref}>
                   点此科技打 2D
@@ -198,7 +215,7 @@ export function SimTechAuditRow({ row, myRanged, oppRanged }: { row: AuditTechRo
                 1v1 升级对比
               </Link>
             ) : links.oneVOneDisabledReason ? (
-              <span className="sta-note" title={links.oneVOneDisabledReason}>1v1 升级对比不支持这项科技。</span>
+              <span className="sta-note">1v1 升级对比不可用：{links.oneVOneDisabledReason}</span>
             ) : null}
           </>
         )}

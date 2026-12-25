@@ -47,6 +47,7 @@ import { SimUncalculableCard } from './SimUncalculableCard';
 import { buildSimStepDiff, type SimComparableSnapshot, type SimStepAction } from './simWorkbenchDiff';
 import { buildSelectedTechReceipt, buildSimTechGroups } from './simWorkbenchTechView';
 import { buildSimulatorDuelHref, explainUrlAdjustments, formatActiveTransitionNotice } from './simWorkbenchUrlAudit';
+import { useSimAuditScroll } from './useSimAuditScroll';
 import { useSimReturnFocus } from './useSimReturnFocus';
 import './simWorkbench.css';
 import './simWorkbenchResults.css';
@@ -125,7 +126,6 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
   const resultHeadingRef = useRef<HTMLHeadingElement>(null);
   const auditHeadingRef = useRef<HTMLHeadingElement>(null);
   const manualLinkInputRef = useRef<HTMLInputElement>(null);
-  const auditFocusedKeyRef = useRef<string | null>(null);
 
   const [memoryRev, setMemoryRev] = useState(0);
   const [noticeState, setNoticeState] = useState<NoticeBinding | null>(null);
@@ -189,17 +189,13 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     navigate({ pathname: '/simulator', search: canonicalSearch }, { replace: true, state: location.state });
   }, [state, catalog, canonicalSearch, location.search, location.state, navigate, auditOpponent.status]);
 
-  useEffect(() => {
-    if (navigationType === 'POP' || state.mode !== 'ready') return;
-    const shouldFocus = Boolean(locState?.focusAudit || (auditOpponent.status === 'ready' && auditFocusedKeyRef.current === null));
-    if (!shouldFocus || auditFocusedKeyRef.current === location.key) return;
-    const el = auditHeadingRef.current;
-    if (!el) return;
-    auditFocusedKeyRef.current = location.key;
-    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-    el.focus({ preventScroll: true });
-  }, [navigationType, state.mode, locState?.focusAudit, auditOpponent.status, location.key]);
+  const { markAuditHandled } = useSimAuditScroll({
+    ready: state.mode === 'ready',
+    hasOppParam: parsedQuery.oppRaw !== null,
+    focusAudit: Boolean(locState?.focusAudit),
+    navigationType,
+    headingRef: auditHeadingRef,
+  });
 
   const pendingUrlNotice = pendingUrlNotices.get(location.search) ?? null;
   const visibleNotice = (noticeState && noticeState.search === location.search ? noticeState.text : null) ?? pendingUrlNotice;
@@ -406,14 +402,14 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
   const handleSelectOpp = (oppParam: string) => {
     if (state.mode !== 'ready') return;
     const nextSearch = encodeReadyStateQuery(state, oppParam);
-    auditFocusedKeyRef.current = location.key;
+    markAuditHandled();
     if (nextSearch !== location.search) navigate({ pathname: '/simulator', search: nextSearch }, { replace: true });
   };
 
   const handleClearOpp = () => {
     if (state.mode !== 'ready') return;
     const nextSearch = encodeReadyStateQuery(state, undefined);
-    auditFocusedKeyRef.current = location.key;
+    markAuditHandled();
     if (nextSearch !== location.search) navigate({ pathname: '/simulator', search: nextSearch }, { replace: true });
   };
 
@@ -549,8 +545,8 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
             onJumpTarget={handleJumpTarget} onReturnToSelection={handleReturnToSelection} onBeforeDetailLink={handleBeforeDetailLink}
             auditSlot={
               <SimTechAuditSection
-                ctx={ctx} state={state} unitList={unitList} unitById={core.unitById} techById={core.techById} buildingById={core.buildingById}
-                opponent={auditOpponent} activeOppParam={activeOppForEncode ?? null}
+                ctx={ctx} state={state} unitList={unitList} unitById={core.unitById} techById={core.techById} fam={core.fam} buildingById={core.buildingById}
+                opponent={auditOpponent} activeOppParam={parsedQuery.oppRaw ?? activeOppForEncode ?? null}
                 entryNotice={locState?.auditEntryNotice ?? null} headingRef={auditHeadingRef}
                 onSelectOpp={handleSelectOpp} onClearOpp={handleClearOpp}
               />

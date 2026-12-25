@@ -215,10 +215,11 @@ describe('R2 P1-1 & R3 P2-2 target scope positive/negative matrix & invariants',
     expect(mapu.links.twoDTechHref).toContain('na=20&nb=20');
     expect(mapu.links.twoDExtraHref).toContain('na=26&nb=20');
 
-    // Armenians 1103: whiteboard puts 910 in prereqRows requiring 909; with 909 already selected, 910 emits 909-910 2D link
+    // Armenians 1103: whiteboard puts 910 in prereqRows requiring 909; real workbench path keeps 909 in sel (no manual mutation)
     const armFireWhite = audit('?u=1103&civ=Armenians&age=4&techs=', '569.Franks.4.f');
     expect(armFireWhite.prereqRows.find((p) => p.tech.id === 910)?.missingPrereqs.map((t) => t.id)).toEqual([909]);
-    const armState909 = { ...ready('?u=1103&civ=Armenians&age=4&techs='), sel: new Set([909]) };
+    const armState909 = ready('?u=1103&civ=Armenians&age=4&techs=909');
+    expect(armState909.sel.has(909)).toBe(true);
     const armFire = rowOf(
       runSimTechAudit({ ctx, unitById: CORE.unitById, techById: CORE.techById, buildingById: CORE.buildingById, state: armState909, opponent: opp('569.Franks.4.f'), requestedN: 20 }),
       910,
@@ -228,6 +229,42 @@ describe('R2 P1-1 & R3 P2-2 target scope positive/negative matrix & invariants',
     expect(armFire.links.twoDExtraHref).toContain('a=1103.Armenians.4.909&');
     expect(armFire.links.twoDTechHref).toContain('na=20&nb=22');
     expect(armFire.links.twoDExtraHref).toContain('na=24&nb=22');
+
+    // R1 P1-1: Conscription 315 matches Krepost (1251) and Donjon (1665)
+    for (const [search, oppSpec] of [
+      ['?u=1660&civ=Sicilians&age=4&techs=', '1660.Sicilians.4.315'],
+      ['?u=1254&civ=Bulgarians&age=4&techs=', '1254.Bulgarians.4.315'],
+    ] as const) {
+      const r315 = rowOf(audit(search, '569.Franks.4.f'), 315);
+      expect(r315.classification.bucket, search).toBe('other');
+      expect(r315.classification.isTargetRelevant, search).toBe(true);
+      expect(r315.classification.dims, search).toContain('trainSpeed');
+      expect(resolveAuditOpponent(ctx, CORE.unitById, CORE.techById, oppSpec)).toMatchObject({ status: 'ready' });
+    }
+
+    // R1 P2-1: Aztecs monk 125 + 441 Herbal Medicine keeps garrison heal mechanism note
+    const aztecMonkHpCross = rowOf(audit('?u=125&civ=Aztecs&age=3&techs=', '38.Franks.3.c'), 441);
+    const aztecMonkNonCross = rowOf(audit('?u=125&civ=Aztecs&age=4&techs=', '569.Franks.4.f'), 441);
+    expect(aztecMonkNonCross.classification.specialMechanisms).toContain('驻扎回血加速');
+    expect(aztecMonkNonCross.classification.isNeutralOneWay).toBe(false);
+    expect(aztecMonkHpCross.classification.specialMechanisms).toContain('驻扎回血加速');
+    expect(aztecMonkHpCross.classification.isNeutralOneWay).toBe(false);
+
+    // R1 P2-2: 1260.Cumans.4. resolves as static zero-cost opponent with PK links disabled
+    const zeroOpp = opp('1260.Cumans.4.');
+    expect(zeroOpp.isZeroCost).toBe(true);
+    const vsZero = audit('?u=359&civ=Britons&age=4&techs=67,68,74,76,215', '1260.Cumans.4.');
+    const r75Zero = rowOf(vsZero, 75);
+    expect(r75Zero.budget.zeroCostBlocked).toBe('opp');
+    expect(r75Zero.links.twoDTechHref).toBeNull();
+    expect(r75Zero.links.oneVOneHref).toBeNull();
+    expect(r75Zero.links.oneVOneDisabledReason).toBeTruthy();
+
+    // R1 P2-5: Poles 38.Poles.4.f blast furnace exposes opponent Szlachta Privileges reason
+    const polesBlast = rowOf(audit('?u=359&civ=Britons&age=4&techs=67,68,74,76,215', '38.Poles.4.f'), 75);
+    expect(polesBlast.links.oneVOneHref).toBeNull();
+    expect(polesBlast.links.oneVOneDisabledReason).toContain('对手配置');
+    expect(polesBlast.links.oneVOneDisabledReason).toContain('贵族特权');
 
     // R3 P2-2: 125 + 492 stops before 2D eligibility (pkApplicable=false), while 775 + 492 enters eligibility and is rejected by 2D while 1v1 succeeds
     const monk492 = rowOf(audit('?u=125&civ=Spanish&age=3&techs=', '38.Franks.3.c'), 492);

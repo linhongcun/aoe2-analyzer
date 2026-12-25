@@ -103,7 +103,7 @@ export function resolveAuditOpponent(
   if (!parsed.ok || !civByEn(parsed.spec.civ)) return { status: 'error', code: 'invalid-format', raw: rawOpp };
   const { spec, needsCanonicalSort } = parsed;
   const resolved = resolveUnitOrFormFromMap(unitById, spec.uid);
-  if (!resolved || !resolved.owner.civs.length || hasInvalidUnitCombatData(resolved.unit) || isDuelExcludedUnit(resolved.unit.id) || isDuelExcludedUnit(resolved.owner.id)) {
+  if (!resolved || !resolved.owner.civs.length || hasInvalidUnitCombatData(resolved.unit)) {
     return { status: 'error', code: 'invalid-format', raw: rawOpp };
   }
   const { owner, unit } = resolved;
@@ -254,15 +254,19 @@ function buildAuditLinks(input: {
   }
 
   let oneVOneHref: string | null = null, oneVOneDisabledReason: string | null = null;
-  const upBefore = upgradePlan(ctx, unitById, { uid: myUnit.id, civ: state.civ, age: state.age, techs: [...beforeIds], ...(relicCount > 0 ? { relics: relicCount } : {}) });
-  const upAfter = upgradePlan(ctx, unitById, { uid: myUnit.id, civ: state.civ, age: state.age, techs: [...afterIds], ...(relicCount > 0 ? { relics: relicCount } : {}) });
-  const upOpp = upgradePlan(ctx, unitById, { uid: oppUnit.id, civ: opp.spec.civ, age: opp.spec.age, techs: [...opp.selectedTechIds] });
-  if (upBefore.ok && upAfter.ok && upOpp.ok) {
-    const p = new URLSearchParams({ a: fmtSide(afterSpec), b: fmtSide(oppSpec), m: '1', base: fmtSide(beforeSpec), fixed: fmtSide(oppSpec), basev: '188329' });
-    if (relicCount > 0) { p.set('ra', String(relicCount)); p.set('baser', String(relicCount)); }
-    oneVOneHref = `/duel?${p.toString()}`;
+  if (isDuelExcludedUnit(myUnit.id) || isDuelExcludedUnit(state.resolved.owner.id) || isDuelExcludedUnit(oppUnit.id) || isDuelExcludedUnit(opp.resolved.owner.id)) {
+    oneVOneDisabledReason = '该免费召唤单位在单位 PK 中不支持直接导出。';
   } else {
-    oneVOneDisabledReason = !upAfter.ok ? `我方升级后：${upAfter.reason}` : !upBefore.ok ? `我方基准：${upBefore.reason}` : !upOpp.ok ? `对手配置：${upOpp.reason}` : '1v1 升级对比不支持这项科技。';
+    const upBefore = upgradePlan(ctx, unitById, { uid: myUnit.id, civ: state.civ, age: state.age, techs: [...beforeIds], ...(relicCount > 0 ? { relics: relicCount } : {}) });
+    const upAfter = upgradePlan(ctx, unitById, { uid: myUnit.id, civ: state.civ, age: state.age, techs: [...afterIds], ...(relicCount > 0 ? { relics: relicCount } : {}) });
+    const upOpp = upgradePlan(ctx, unitById, { uid: oppUnit.id, civ: opp.spec.civ, age: opp.spec.age, techs: [...opp.selectedTechIds] });
+    if (upBefore.ok && upAfter.ok && upOpp.ok) {
+      const p = new URLSearchParams({ a: fmtSide(afterSpec), b: fmtSide(oppSpec), m: '1', base: fmtSide(beforeSpec), fixed: fmtSide(oppSpec), basev: '188329' });
+      if (relicCount > 0) { p.set('ra', String(relicCount)); p.set('baser', String(relicCount)); }
+      oneVOneHref = `/duel?${p.toString()}`;
+    } else {
+      oneVOneDisabledReason = !upAfter.ok ? `我方升级后：${upAfter.reason}` : !upBefore.ok ? `我方基准：${upBefore.reason}` : !upOpp.ok ? `对手配置：${upOpp.reason}` : '1v1 升级对比不支持这项科技。';
+    }
   }
   return { pkApplicable: true, twoDTechHref, twoDExtraHref, twoDFallbackMessage, oneVOneHref, oneVOneDisabledReason };
 }

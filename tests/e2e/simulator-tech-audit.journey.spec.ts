@@ -37,14 +37,24 @@ test('simulator tech audit: presets switch, N=118 clamp, prereq fold, custom pic
   await expect(audit.locator('[data-tech-id="75"]')).toContainText('少打 1 击');
   await expect(audit.locator('[data-tech-id="77"]')).toHaveAttribute('data-bucket', 'trap');
 
-  // 4. Switch back to Franks & test N=118 clamping + invalid N error recovery
+  // 4. Switch back to Franks & test N=118 clamping + invalid N pauses budget and both 2D links
   await audit.locator('[data-preset-id="imp-franks-paladin"]').click();
   const nInput = audit.locator('#sta-base-n');
-  await nInput.fill('abc');
+  await nInput.fill('118');
+  await nInput.press('Enter');
+  await expect(audit.locator('[data-tech-id="75"]')).toContainText('实际上场多 2 名，余 380');
+  await expect(audit.locator('[data-tech-id="75"]')).toContainText('对手 56 名');
+  await nInput.fill('1.5');
   await nInput.press('Enter');
   await expect(audit.locator('#sta-n-error')).toContainText('请输入 1 至 120 的整数。');
+  await expect(audit.locator('[data-tech-id="75"]')).not.toContainText('预算 7580');
+  await expect(audit.locator('[data-tech-id="75"]').getByRole('link', { name: '点此科技打 2D' })).toHaveCount(0);
+  await expect(audit.locator('[data-tech-id="75"]').getByRole('link', { name: /省钱多出/ })).toHaveCount(0);
+  await expect(audit.locator('[data-tech-id="75"]').getByRole('link', { name: '1v1 升级对比' })).toBeVisible();
+  await expect(audit.locator('[data-tech-id="75"]')).toContainText('每击');
   await audit.getByRole('button', { name: '恢复 20 名' }).click();
   await expect(nInput).toHaveValue('20');
+  await expect(audit.locator('[data-tech-id="75"]').getByRole('link', { name: '点此科技打 2D' })).toBeVisible();
   await nInput.fill('118');
   await nInput.press('Enter');
   await expect(audit.locator('[data-tech-id="75"]')).toContainText('实际上场多 2 名，余 380');
@@ -128,4 +138,98 @@ test('simulator tech audit: Turks prereq fold, invalid opp pause/recover, cmp co
     await page.setViewportSize({ width: 1280, height: 900 });
     await expectAxeClean(page, { include: '#sim-tech-audit', tags: AXE_TAGS, label: `sim-audit axe ${theme}` });
   }
+});
+
+test('simulator tech audit R1 regressions: conscription, 909->910, explicit techs, elite/subform & direct scroll', async ({ page }) => {
+  const assertHeadingInView = async (label: string) => {
+    await nextFrames(page, 4);
+    await page.waitForTimeout(250);
+    const info = await page.evaluate(() => {
+      const h = document.getElementById('sim-tech-audit-heading');
+      const header = document.querySelector('header.topbar');
+      if (!h) return null;
+      const r = h.getBoundingClientRect();
+      const hb = header ? header.getBoundingClientRect().bottom : 0;
+      return { top: r.top, bottom: r.bottom, vh: window.innerHeight, hb, scrollY: window.scrollY };
+    });
+    expect(info, label).not.toBeNull();
+    expect(info!.scrollY, `${label} scrollY`).toBeGreaterThan(200);
+    expect(info!.top, `${label} below sticky header`).toBeGreaterThanOrEqual(info!.hb - 1);
+    expect(info!.bottom, `${label} inside viewport`).toBeLessThanOrEqual(info!.vh);
+  };
+
+  // P1-1: Sicilians 1660 Conscription 315 in other bucket + out-of-scope row omits combat lines
+  await openRoute(page, '/simulator?u=1660&civ=Sicilians&age=4&techs=&opp=1660.Sicilians.4.315', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  const audit = page.locator('#sim-tech-audit');
+  await expect(audit.locator('[data-tech-id="315"]')).toHaveAttribute('data-bucket', 'other');
+  await assertHeadingInView('direct share link 1280');
+
+  // P1-2: Armenians 1103 retains 909 and enables 910 dual 2D links (20 vs 22, 24 vs 22)
+  await openRoute(page, '/simulator?u=1103&civ=Armenians&age=4&techs=909&opp=569.Franks.4.f', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await expect(page).toHaveURL(/techs=909/);
+  const row910 = audit.locator('[data-tech-id="910"]');
+  await expect(row910).toHaveAttribute('data-bucket', 'special');
+  expect(await row910.getByRole('link', { name: '点此科技打 2D' }).getAttribute('href')).toContain('909-910');
+  expect(await row910.getByRole('link', { name: '点此科技打 2D' }).getAttribute('href')).toContain('na=20&nb=22');
+  expect(await row910.getByRole('link', { name: /省钱多出/ }).getAttribute('href')).toContain('a=1103.Armenians.4.909&');
+  expect(await row910.getByRole('link', { name: /省钱多出/ }).getAttribute('href')).toContain('na=24&nb=22');
+
+  // P1-3: Custom opponent preserves explicit techs across age/civ/unit/age-too-low edits
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=38.Franks.3.67-68', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await audit.getByRole('button', { name: '自选' }).click();
+  await expect(audit.locator('[data-t="sta-explicit-techs"]')).toContainText('锻造、铸铁');
+  await audit.locator('#sta-opp-age').click();
+  await page.locator('.sim-audit-portal .agep-opt', { hasText: '帝王' }).click();
+  await expect(page).toHaveURL(/opp=38\.Franks\.4\.67-68/);
+  await expect(audit.locator('[data-t="sta-summary"]')).toContainText('攻击 12');
+
+  await audit.locator('#sta-opp-civ').click();
+  await audit.locator('.sta-civ-wrap .cp-opt', { hasText: '不列颠' }).click();
+  await expect(page).toHaveURL(/opp=38\.Britons\.4\.67-68/);
+  await expect(audit.locator('[data-t="sta-explicit-techs"]')).toContainText('锻造、铸铁');
+
+  await audit.locator('#sta-opp-unit').click();
+  await page.locator('.sim-audit-portal').getByPlaceholder('搜索单位（中文、英文、拼音或别名）').fill('步弓手');
+  await page.locator('.sim-audit-portal .up-opt', { hasText: '步弓手' }).first().click();
+  await expect(page).toHaveURL(/opp=4\.Britons\.4\.67-68/);
+  await expect(audit.locator('[data-t="sta-opp-error"]')).toContainText('对手科技与单位、文明或时代不符');
+  await expect(audit.locator('[data-t="sta-explicit-techs"]')).toContainText('锻造、铸铁');
+  await audit.getByRole('button', { name: '改用当前时代满科' }).click();
+  await expect(page).toHaveURL(/opp=4\.Britons\.4\.c/);
+
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=38.Franks.1.67-68', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await audit.getByRole('button', { name: '改为城堡时代' }).click();
+  await expect(page).toHaveURL(/opp=38\.Franks\.3\.67-68/);
+
+  // P1-4: Custom opponent can switch to Elite Longbowman 530 and Ratha melee 1738
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=&opp=8.Britons.4.f', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await audit.getByRole('button', { name: '自选' }).click();
+  await audit.getByRole('radiogroup', { name: '对手普通或精锐' }).getByRole('radio', { name: '精锐' }).click();
+  await expect(page).toHaveURL(/opp=530\.Britons\.4\.f/);
+  await expect(audit.locator('[data-t="sta-summary"]')).toContainText('精锐长弓兵');
+
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=&opp=1759.Bengalis.4.f', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await audit.getByRole('button', { name: '自选' }).click();
+  await audit.getByRole('radiogroup', { name: '对手单位形态' }).getByRole('radio', { name: '近战模式' }).click();
+  await expect(page).toHaveURL(/opp=1738\.Bengalis\.4\.f/);
+  await expect(audit.locator('[data-t="sta-summary"]')).toContainText('按原单位造价折算');
+
+  // P2-3 & P2-4 & P2-5 visible checks
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=38.Poles.4.f', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await expect(audit.locator('[data-tech-id="75"]')).toContainText('贵族特权');
+  await expect(audit.locator('[data-tech-id="3"]')).not.toContainText('每击');
+  await expect(audit.locator('[data-tech-id="3"]')).not.toContainText('等值');
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=&opp=2579.Tupi.3.c', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await expect(audit.locator('[data-t="sta-summary"]')).toContainText('按对训练，每对 85 资源');
+
+  // P1-6: Dashboard combat card & top CTA scroll to audit heading unobscured at 1280 & 390
+  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  await page.locator('[data-breakpoint-id]').first().getByRole('link', { name: '科技体检' }).click();
+  await expect(page.locator('#sim-tech-audit')).toBeVisible();
+  await assertHeadingInView('dashboard card 1280');
+
+  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 390, height: 844 } });
+  await page.getByRole('link', { name: '去科技模拟器体检任意对位' }).click();
+  await expect(page.locator('#sim-tech-audit')).toBeVisible();
+  await assertHeadingInView('dashboard top CTA 390');
 });

@@ -35,13 +35,26 @@ export async function summarizeCombatBreakpointLinks(bp: Locator) {
 }
 
 export async function verifyCombatBreakpointAuditRoundTrip(page: Page, bp: Locator) {
-  // Top CTA opens #/simulator focused on audit section
+  // Top CTA opens #/simulator focused on audit section inside viewport
   const cta = bp.getByRole('link', { name: '去科技模拟器体检任意对位' });
   await cta.click();
   await expect(page).toHaveURL(/#\/simulator$/);
   await expect(page.locator('#sim-tech-audit')).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(250);
+  const pos = await page.evaluate(() => {
+    const h = document.getElementById('sim-tech-audit-heading');
+    const header = document.querySelector('header.topbar');
+    if (!h) return null;
+    const r = h.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, vh: window.innerHeight, hb: header ? header.getBoundingClientRect().bottom : 0, scrollY: window.scrollY };
+  });
+  expect(pos).not.toBeNull();
+  expect(pos!.scrollY).toBeGreaterThan(200);
+  expect(pos!.top).toBeGreaterThanOrEqual(pos!.hb - 1);
+  expect(pos!.bottom).toBeLessThanOrEqual(pos!.vh);
   await page.goBack();
   await expect(bp).toBeVisible({ timeout: 15_000 });
+  await expect(cta).toBeFocused();
 
   // Imperial filter shows 6/17 including the 3 new 0-HTK trap cards
   await bp.getByRole('radio', { name: '帝王', exact: true }).click();

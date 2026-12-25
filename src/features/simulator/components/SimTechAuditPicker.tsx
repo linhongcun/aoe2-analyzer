@@ -1,17 +1,28 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { civByEn } from '../../../data';
 import { trainingUnitAge } from '../../../domain/availabilityAge';
-import type { FamilyEntry } from '../../../domain/family';
+import { baseUnit, isElite, type Families, type FamilyEntry } from '../../../domain/family';
 import { AGE_ZH } from '../../../domain/ratings';
 import { AUDIT_PRESETS, formatAuditOppSpec, type ResolvedAuditOpponent } from '../../../domain/simTechAudit';
-import type { AuditOppSpec } from '../../../domain/simWorkbenchCodec';
+import { resolveFormSwitchTarget, resolveTierSwitchTarget } from '../../../domain/simWorkbench';
+import { parseAuditOppToken, type AuditOppSpec } from '../../../domain/simWorkbenchCodec';
 import type { Tech, Unit } from '../../../domain/types';
+import { FORM_KIND_META, resolveUnitOrFormFromMap } from '../../../domain/unitForm';
 import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
+import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { UnitPicker } from '../../../shared/ui/UnitPicker';
 
 type PickerTab = 'era' | 'all' | 'custom';
+type DraftTier = 'empty' | 'c' | 'f' | 'explicit';
+interface AuditPickerDraft {
+  uid?: number;
+  civ?: string;
+  age?: AgeNum;
+  tier: DraftTier;
+  explicitTechs?: readonly number[];
+}
 const HEADER_SAFE_TOP = 64;
 
 export interface SimTechAuditPickerProps {
@@ -19,34 +30,43 @@ export interface SimTechAuditPickerProps {
   unitList: readonly FamilyEntry[];
   unitById: Record<number, Unit>;
   techById: Record<number, Tech>;
+  fam: Families;
   opponent: ResolvedAuditOpponent;
   activeOppParam: string | null;
   onSelectOpp: (oppParam: string, notice?: string) => void;
   focusSelectRef?: React.RefObject<HTMLButtonElement>;
 }
 
+function draftFromOpponent(opponent: ResolvedAuditOpponent, rawParam: string | null): AuditPickerDraft {
+  if (opponent.status === 'ready') {
+    if (Array.isArray(opponent.spec.techs)) {
+      return opponent.selectedTechIds.length > 0
+        ? { uid: opponent.resolved.unit.id, civ: opponent.spec.civ, age: opponent.spec.age as AgeNum, tier: 'explicit', explicitTechs: [...opponent.selectedTechIds] }
+        : { uid: opponent.resolved.unit.id, civ: opponent.spec.civ, age: opponent.spec.age as AgeNum, tier: 'empty' };
+    }
+    return { uid: opponent.resolved.unit.id, civ: opponent.spec.civ, age: opponent.spec.age as AgeNum, tier: opponent.spec.techs === 'f' ? 'f' : 'c' };
+  }
+  const parsed = rawParam ? parseAuditOppToken(rawParam) : null;
+  if (parsed?.ok) {
+    const { spec } = parsed;
+    if (Array.isArray(spec.techs) && spec.techs.length > 0) {
+      return { uid: spec.uid, civ: spec.civ, age: spec.age as AgeNum, tier: 'explicit', explicitTechs: [...spec.techs] };
+    }
+    return { uid: spec.uid, civ: spec.civ, age: spec.age as AgeNum, tier: spec.techs === 'f' ? 'f' : spec.techs === 'c' ? 'c' : 'empty' };
+  }
+  return { tier: 'c' };
+}
+
 export function SimTechAuditPicker({
-  myAge, unitList, unitById, techById, opponent, activeOppParam, onSelectOpp, focusSelectRef,
+  myAge, unitList, unitById, techById, fam, opponent, activeOppParam, onSelectOpp, focusSelectRef,
 }: SimTechAuditPickerProps) {
-  const defaultTab: PickerTab = 'era';
-  const [tab, setTab] = useState<PickerTab>(defaultTab);
+  const [tab, setTab] = useState<PickerTab>('era');
   const [customNotice, setCustomNotice] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ uid?: number; civ?: string; age?: AgeNum; tier: 'empty' | 'c' | 'f' }>(() =>
-    opponent.status === 'ready'
-      ? { uid: opponent.resolved.unit.id, civ: opponent.spec.civ, age: opponent.spec.age as AgeNum, tier: opponent.spec.techs === 'f' ? 'f' : opponent.spec.techs === 'c' ? 'c' : 'empty' }
-      : { tier: 'c' },
-  );
+  const [draft, setDraft] = useState<AuditPickerDraft>(() => draftFromOpponent(opponent, activeOppParam));
   const [prevOppKey, setPrevOppKey] = useState(activeOppParam);
   if (prevOppKey !== activeOppParam) {
     setPrevOppKey(activeOppParam);
-    if (opponent.status === 'ready') {
-      setDraft({
-        uid: opponent.resolved.unit.id,
-        civ: opponent.spec.civ,
-        age: opponent.spec.age as AgeNum,
-        tier: opponent.spec.techs === 'f' ? 'f' : opponent.spec.techs === 'c' ? 'c' : 'empty',
-      });
-    }
+    if (activeOppParam) setDraft(draftFromOpponent(opponent, activeOppParam));
   }
 
   const civWrapRef = useRef<HTMLDivElement>(null);
@@ -79,78 +99,101 @@ export function SimTechAuditPicker({
     };
   }, [tab]);
 
-  useEffect(() => {
-    if (opponent.status === 'ready' && !customNotice) return;
-  }, [opponent.status, customNotice]);
-
   const eraPresets = useMemo(() => {
     const matched = AUDIT_PRESETS.filter((p) => p.age === myAge);
     return matched.length ? matched : AUDIT_PRESETS;
   }, [myAge]);
   const visiblePresets = tab === 'all' ? AUDIT_PRESETS : eraPresets;
 
-  const draftOwner = useMemo(() => {
-    if (!draft.uid) return undefined;
-    const direct = unitById[draft.uid];
-    if (direct) return direct;
-    return unitList.find((e) => e.u.form?.id === draft.uid)?.u;
-  }, [draft.uid, unitById, unitList]);
-  const draftUnit = draftOwner && draft.uid && draftOwner.form?.id === draft.uid ? { ...draftOwner, ...draftOwner.form } : draftOwner;
+  const draftResolved = useMemo(() => (draft.uid ? resolveUnitOrFormFromMap(unitById, draft.uid) : null), [draft.uid, unitById]);
+  const draftOwner = draftResolved?.owner;
+  const isSubform = Boolean(draftResolved?.isSubform);
+  const baseOwner = draftOwner ? baseUnit(draftOwner, fam) : undefined;
+  const hasElite = Boolean(baseOwner && fam.eliteOf[baseOwner.id]);
+  const eliteActive = Boolean(draftOwner && isElite(draftOwner, fam));
+  const form = draftOwner?.form;
+  const formMeta = form ? FORM_KIND_META[form.kind] : null;
   const allowedCivs = draftOwner?.civs ?? [];
   const validCiv = draft.civ && allowedCivs.includes(draft.civ) ? draft.civ : '';
   const minAge = draftOwner && validCiv ? trainingUnitAge(validCiv, draftOwner.id, draftOwner.age) : (draftOwner?.age ?? 1);
   const ageValues = useMemo<AgeNum[]>(() => ([1, 2, 3, 4] as const).filter((a) => a >= minAge), [minAge]);
   const ageOptions = useMemo(() => buildAgeOptions(ageValues), [ageValues]);
-  const isCustomExplicit = opponent.status === 'ready' && Array.isArray(opponent.spec.techs) && opponent.spec.techs.length > 0;
+  const activeExplicitIds = draft.tier === 'explicit' && draft.explicitTechs?.length
+    ? draft.explicitTechs
+    : opponent.status === 'ready' && Array.isArray(opponent.spec.techs) && opponent.selectedTechIds.length > 0
+      ? opponent.selectedTechIds
+      : null;
 
-  const emitCustom = (next: { uid?: number; civ?: string; age?: AgeNum; tier: 'empty' | 'c' | 'f' }, notice?: string) => {
+  const emitCustom = (next: AuditPickerDraft, notice?: string) => {
     setDraft(next);
     setCustomNotice(notice ?? null);
     if (!next.uid || !next.civ || !next.age) return;
-    const owner = unitById[next.uid] ?? unitList.find((e) => e.u.form?.id === next.uid)?.u;
-    if (!owner || !owner.civs.includes(next.civ)) return;
-    const min = trainingUnitAge(next.civ, owner.id, owner.age);
+    const target = resolveUnitOrFormFromMap(unitById, next.uid);
+    if (!target || !target.owner.civs.includes(next.civ)) return;
+    const min = trainingUnitAge(next.civ, target.owner.id, target.owner.age);
     if (next.age < min) return;
-    const techs: AuditOppSpec['techs'] = next.tier === 'empty' ? [] : next.tier;
+    const techs: AuditOppSpec['techs'] = next.tier === 'explicit' && next.explicitTechs?.length
+      ? [...next.explicitTechs]
+      : next.tier === 'empty' || next.tier === 'explicit'
+        ? []
+        : next.tier;
     onSelectOpp(formatAuditOppSpec({ uid: next.uid, civ: next.civ, age: next.age, techs }), notice);
   };
 
-  const handleUnitChange = (u: Unit) => {
-    const nextCiv = draft.civ && u.civs.includes(draft.civ) ? draft.civ : u.civs[0];
-    const min = nextCiv ? trainingUnitAge(nextCiv, u.id, u.age) : u.age;
+  const applyTargetUnitId = (targetId: number) => {
+    const target = resolveUnitOrFormFromMap(unitById, targetId);
+    if (!target) return;
+    const owner = target.owner;
+    const nextCiv = draft.civ && owner.civs.includes(draft.civ) ? draft.civ : owner.civs[0];
+    const min = nextCiv ? trainingUnitAge(nextCiv, owner.id, owner.age) : owner.age;
     const rawAge = draft.age && draft.age >= min ? draft.age : (min as AgeNum);
-    const nextTier = draft.tier === 'f' && rawAge < 4 ? 'c' : draft.tier;
-    const notice = draft.civ && !u.civs.includes(draft.civ)
-      ? `原对手文明无法训练${u.zh}，已切换为${civByEn(nextCiv ?? '')?.zh ?? nextCiv ?? ''}。`
-      : draft.tier === 'f' && rawAge < 4
+    const keepExplicit = draft.tier === 'explicit' && Boolean(draft.explicitTechs?.length);
+    const nextTier: DraftTier = keepExplicit ? 'explicit' : draft.tier === 'f' && rawAge < 4 ? 'c' : draft.tier;
+    const notice = draft.civ && !owner.civs.includes(draft.civ)
+      ? `原对手文明无法训练${target.unit.zh}，已切换为${civByEn(nextCiv ?? '')?.zh ?? nextCiv ?? ''}。`
+      : !keepExplicit && draft.tier === 'f' && rawAge < 4
         ? '已改用当前时代满科。'
         : undefined;
-    emitCustom({ uid: u.id, civ: nextCiv, age: rawAge, tier: nextTier }, notice);
+    emitCustom({ uid: target.unit.id, civ: nextCiv, age: rawAge, tier: nextTier, explicitTechs: keepExplicit ? draft.explicitTechs : undefined }, notice);
+  };
+
+  const handleTierSwitch = (targetTier: 'base' | 'elite') => {
+    if (!draftResolved) return;
+    const targetId = resolveTierSwitchTarget(draftResolved, fam, targetTier);
+    if (targetId !== null) applyTargetUnitId(targetId);
+  };
+
+  const handleFormSwitch = (targetForm: 'main' | 'sub') => {
+    if (!draftResolved) return;
+    const targetId = resolveFormSwitchTarget(draftResolved, targetForm);
+    if (targetId !== null) applyTargetUnitId(targetId);
   };
 
   const handleCivChange = (en: string) => {
     if (!en || !draftOwner) { setDraft((d) => ({ ...d, civ: en })); return; }
     const min = trainingUnitAge(en, draftOwner.id, draftOwner.age);
     const nextAge = draft.age && draft.age >= min ? draft.age : (min as AgeNum);
-    const nextTier = draft.tier === 'f' && nextAge < 4 ? 'c' : draft.tier;
-    emitCustom({ uid: draft.uid, civ: en, age: nextAge, tier: nextTier }, draft.tier === 'f' && nextAge < 4 ? '已改用当前时代满科。' : undefined);
+    const keepExplicit = draft.tier === 'explicit' && Boolean(draft.explicitTechs?.length);
+    const nextTier: DraftTier = keepExplicit ? 'explicit' : draft.tier === 'f' && nextAge < 4 ? 'c' : draft.tier;
+    emitCustom({ ...draft, civ: en, age: nextAge, tier: nextTier }, !keepExplicit && draft.tier === 'f' && nextAge < 4 ? '已改用当前时代满科。' : undefined);
   };
 
   const handleAgeChange = (val: string) => {
     const nextAge = Number(val) as AgeNum;
-    if (draft.tier === 'f' && nextAge < 4) {
-      emitCustom({ ...draft, age: nextAge, tier: 'c' }, '已改用当前时代满科。');
+    const keepExplicit = draft.tier === 'explicit' && Boolean(draft.explicitTechs?.length);
+    if (!keepExplicit && draft.tier === 'f' && nextAge < 4) {
+      emitCustom({ ...draft, age: nextAge, tier: 'c', explicitTechs: undefined }, '已改用当前时代满科。');
       return;
     }
     emitCustom({ ...draft, age: nextAge });
   };
 
-  const handleTierChange = (tier: 'empty' | 'c' | 'f') => {
+  const handleTechPresetChange = (tier: 'empty' | 'c' | 'f') => {
     if (tier === 'f' && draft.age !== 4) {
-      emitCustom({ ...draft, age: 4, tier: 'f' }, '已切换至帝王时代。');
+      emitCustom({ ...draft, age: 4, tier: 'f', explicitTechs: undefined }, '已切换至帝王时代。');
       return;
     }
-    emitCustom({ ...draft, tier });
+    emitCustom({ ...draft, tier, explicitTechs: undefined });
   };
 
   const isCustomIncomplete = !draft.uid || !validCiv || !draft.age;
@@ -159,13 +202,7 @@ export function SimTechAuditPicker({
     <div className="sta-picker" data-t="sta-picker">
       <div className="sta-picker-bar">
         <div className="sta-seg" role="group" aria-label="对手选择方式">
-          <button
-            ref={focusSelectRef}
-            type="button"
-            className="sta-btn"
-            aria-pressed={tab === 'era'}
-            onClick={() => setTab('era')}
-          >
+          <button ref={focusSelectRef} type="button" className="sta-btn" aria-pressed={tab === 'era'} onClick={() => setTab('era')}>
             本时代
           </button>
           <button type="button" className="sta-btn" aria-pressed={tab === 'all'} onClick={() => setTab('all')}>
@@ -205,27 +242,16 @@ export function SimTechAuditPicker({
             <div className="sta-field">
               <label className="sta-label" htmlFor="sta-opp-unit">对手单位</label>
               <UnitPicker
-                id="sta-opp-unit"
-                label="对手单位"
-                value={draftUnit as Unit | undefined}
-                list={unitList}
-                onChange={handleUnitChange}
-                allowUnavailable={false}
-                portalClassName="sim-audit-portal"
+                id="sta-opp-unit" label="对手单位" value={draftOwner} list={unitList}
+                onChange={(u) => applyTargetUnitId(u.id)} allowUnavailable={false} portalClassName="sim-audit-portal"
               />
             </div>
             <div className="sta-field">
               <label className="sta-label" htmlFor="sta-opp-civ">对手文明</label>
               <div ref={civWrapRef} className={`sta-civ-wrap${civFlipUp ? ' is-flip-up' : ''}`}>
                 <CivPicker
-                  id="sta-opp-civ"
-                  label="对手文明"
-                  value={validCiv}
-                  allowed={draftOwner ? allowedCivs : undefined}
-                  onChange={handleCivChange}
-                  disabled={!draftOwner}
-                  fixedPopover={false}
-                  emptyText={draftOwner ? '请选择文明' : '先选单位'}
+                  id="sta-opp-civ" label="对手文明" value={validCiv} allowed={draftOwner ? allowedCivs : undefined}
+                  onChange={handleCivChange} disabled={!draftOwner} fixedPopover={false} emptyText={draftOwner ? '请选择文明' : '先选单位'}
                 />
               </div>
             </div>
@@ -235,32 +261,50 @@ export function SimTechAuditPicker({
                 <div id="sta-opp-age" className="sta-static-age" role="status">{AGE_ZH[ageValues[0]]}</div>
               ) : (
                 <AgePicker
-                  id="sta-opp-age"
-                  variant="popover"
-                  label="对手时代"
+                  id="sta-opp-age" variant="popover" label="对手时代"
                   value={draft.age && ageValues.includes(draft.age) ? String(draft.age) : ''}
-                  options={ageOptions}
-                  onChange={handleAgeChange}
-                  disabled={!draftOwner || !validCiv}
-                  portalClassName="sim-audit-portal"
+                  options={ageOptions} onChange={handleAgeChange} disabled={!draftOwner || !validCiv} portalClassName="sim-audit-portal"
                 />
               )}
             </div>
           </div>
 
+          {(hasElite || (form && formMeta)) && (
+            <div className="sta-variant-row">
+              {hasElite && (
+                <div className="sta-variant-group">
+                  <span className="sta-label">档位</span>
+                  <div className="sta-seg" role="radiogroup" aria-label="对手普通或精锐" onKeyDown={radioKeyboard}>
+                    <button type="button" role="radio" className="sta-btn" aria-checked={!eliteActive} tabIndex={!eliteActive ? 0 : -1} onClick={() => handleTierSwitch('base')}>普通</button>
+                    <button type="button" role="radio" className="sta-btn" aria-checked={eliteActive} tabIndex={eliteActive ? 0 : -1} onClick={() => handleTierSwitch('elite')}>精锐</button>
+                  </div>
+                </div>
+              )}
+              {form && formMeta && (
+                <div className="sta-variant-group">
+                  <span className="sta-label">形态</span>
+                  <div className="sta-seg" role="radiogroup" aria-label="对手单位形态" onKeyDown={radioKeyboard}>
+                    <button type="button" role="radio" className="sta-btn" aria-checked={!isSubform} tabIndex={!isSubform ? 0 : -1} onClick={() => handleFormSwitch('main')}>{formMeta.mainLabel}</button>
+                    <button type="button" role="radio" className="sta-btn" aria-checked={isSubform} tabIndex={isSubform ? 0 : -1} onClick={() => handleFormSwitch('sub')}>{formMeta.subLabel}</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="sta-tier-row">
             <span className="sta-label">对手科技</span>
             <div className="sta-seg" role="group" aria-label="对手科技">
-              <button type="button" className="sta-btn" aria-pressed={draft.tier === 'empty' && !isCustomExplicit} onClick={() => handleTierChange('empty')}>未点科技</button>
-              <button type="button" className="sta-btn" aria-pressed={draft.tier === 'c' && !isCustomExplicit} onClick={() => handleTierChange('c')}>当前时代满科</button>
-              <button type="button" className="sta-btn" aria-pressed={draft.tier === 'f' && !isCustomExplicit} onClick={() => handleTierChange('f')}>帝王满科</button>
+              <button type="button" className="sta-btn" aria-pressed={draft.tier === 'empty' && !activeExplicitIds} onClick={() => handleTechPresetChange('empty')}>未点科技</button>
+              <button type="button" className="sta-btn" aria-pressed={draft.tier === 'c' && !activeExplicitIds} onClick={() => handleTechPresetChange('c')}>当前时代满科</button>
+              <button type="button" className="sta-btn" aria-pressed={draft.tier === 'f' && !activeExplicitIds} onClick={() => handleTechPresetChange('f')}>帝王满科</button>
             </div>
           </div>
 
-          {isCustomExplicit && opponent.status === 'ready' && (
-            <p className="sta-custom-techs">
-              来自链接的自选科技 · <span className="num nw">{opponent.selectedTechIds.length} 项</span>：
-              {opponent.selectedTechIds.map((id) => techById[id]?.zh ?? String(id)).join('、')}
+          {activeExplicitIds && (
+            <p className="sta-custom-techs" data-t="sta-explicit-techs">
+              已保留自选科技 · <span className="num nw">{activeExplicitIds.length} 项</span>：
+              {activeExplicitIds.map((id) => techById[id]?.zh ?? String(id)).join('、')}
             </p>
           )}
           {isCustomIncomplete && <p className="sta-note">请选齐对手单位、文明和时代。</p>}

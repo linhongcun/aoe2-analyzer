@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { civByEn } from '../../../data';
-import type { FamilyEntry } from '../../../domain/family';
+import type { Families, FamilyEntry } from '../../../domain/family';
 import { AGE_ZH } from '../../../domain/ratings';
-import { runSimTechAudit, type AuditBucket, type ResolvedAuditOpponent } from '../../../domain/simTechAudit';
+import { formatAuditOppSpec, runSimTechAudit, type AuditBucket, type ResolvedAuditOpponent } from '../../../domain/simTechAudit';
 import type { SimContext } from '../../../domain/simulator';
 import type { SimReadyState } from '../../../domain/simWorkbench';
+import { parseAuditOppToken } from '../../../domain/simWorkbenchCodec';
 import type { Tech, Unit } from '../../../domain/types';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -25,6 +26,7 @@ export interface SimTechAuditSectionProps {
   unitList: readonly FamilyEntry[];
   unitById: Record<number, Unit>;
   techById: Record<number, Tech>;
+  fam: Families;
   buildingById?: Readonly<Record<number, { zh: string }>>;
   opponent: ResolvedAuditOpponent;
   activeOppParam: string | null;
@@ -35,7 +37,7 @@ export interface SimTechAuditSectionProps {
 }
 
 export function SimTechAuditSection({
-  ctx, state, unitList, unitById, techById, buildingById, opponent, activeOppParam, entryNotice, headingRef, onSelectOpp, onClearOpp,
+  ctx, state, unitList, unitById, techById, fam, buildingById, opponent, activeOppParam, entryNotice, headingRef, onSelectOpp, onClearOpp,
 }: SimTechAuditSectionProps) {
   const [nText, setNText] = useState('20');
   const [nValue, setNValue] = useState(20);
@@ -147,6 +149,7 @@ export function SimTechAuditSection({
         unitList={unitList}
         unitById={unitById}
         techById={techById}
+        fam={fam}
         opponent={opponent}
         activeOppParam={activeOppParam}
         onSelectOpp={handleSelectOpp}
@@ -167,7 +170,20 @@ export function SimTechAuditSection({
               <button
                 type="button"
                 className="sta-btn is-primary"
-                onClick={() => handleSelectOpp(`${opponent.unit!.id}.${opponent.civ!}.${opponent.earliestAge!}.`)}
+                onClick={() => {
+                  const parsed = activeOppParam ? parseAuditOppToken(activeOppParam) : null;
+                  const keptTechs = parsed?.ok
+                    ? Array.isArray(parsed.spec.techs)
+                      ? parsed.spec.techs
+                      : parsed.spec.techs === 'f' && opponent.earliestAge! < 4
+                        ? 'c'
+                        : parsed.spec.techs
+                    : [];
+                  handleSelectOpp(
+                    formatAuditOppSpec({ uid: opponent.unit!.id, civ: opponent.civ!, age: opponent.earliestAge! as 1 | 2 | 3 | 4, techs: keptTechs }),
+                    Array.isArray(keptTechs) && keptTechs.length > 0 ? '已切换时代并保留原自选科技。' : undefined,
+                  );
+                }}
               >
                 改为{AGE_ZH[opponent.earliestAge]}
               </button>
@@ -229,6 +245,12 @@ export function SimTechAuditSection({
                 <span>远防 <strong className="num nw">{opponent.stats.pa}</strong></span>
                 <span>单价 <strong className="num nw">{opponent.unitTotalCost}</strong>{opponent.isCostEstimate ? '（估算）' : ''}</span>
               </div>
+              {opponent.resolved.isSubform && (
+                <p className="sta-note">按原单位造价折算（原单位：{opponent.resolved.owner.zh}）。</p>
+              )}
+              {opponent.trainCount > 1 && (
+                <p className="sta-note">按对训练，每对 <span className="num nw">{opponent.unitTotalCost} 资源</span>。</p>
+              )}
             </div>
           </div>
 
@@ -273,7 +295,7 @@ export function SimTechAuditSection({
             </div>
           )}
           {nNotice && <p className="sta-note" role="status">{nNotice}</p>}
-          {pairAdjusted && (
+          {pairAdjusted && !nError && (
             <p className="sta-note" role="status">按整对训练，已调整为 <span className="num nw">{audit.effectiveN} 名</span>。</p>
           )}
 
@@ -324,7 +346,9 @@ export function SimTechAuditSection({
                       </div>
                       <div className="sta-rows">
                         {rows.map((row) => (
-                          <SimTechAuditRow key={row.tech.id} row={row} myRanged={audit.myStats.rng > 1} oppRanged={opponent.stats.rng > 1} />
+                          <SimTechAuditRow
+                            key={row.tech.id} row={row} myRanged={audit.myStats.rng > 1} oppRanged={opponent.stats.rng > 1} nInvalid={Boolean(nError)}
+                          />
                         ))}
                       </div>
                     </section>

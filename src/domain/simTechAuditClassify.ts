@@ -20,7 +20,8 @@ export const BUILDING_ONLY_BONUS_CLASSES: ReadonlySet<string> = new Set(['城堡
 
 const DEFAULT_BUILDING_NAMES: Readonly<Record<number, string>> = Object.freeze({
   12: '兵营', 45: '船坞', 49: '攻城武器厂', 68: '磨坊', 70: '伐木场', 79: '瞭望箭塔', 82: '城堡', 84: '市场',
-  87: '靶场', 101: '马厩', 103: '铁匠铺', 104: '修道院', 109: '城镇中心', 199: '大学', 209: '学院', 584: '采矿营地', 1806: '强化教堂', 2556: '聚落',
+  87: '靶场', 101: '马厩', 103: '铁匠铺', 104: '修道院', 109: '城镇中心', 199: '大学', 209: '学院', 584: '采矿营地',
+  1251: '营垒', 1665: '城楼', 1806: '强化教堂', 2556: '聚落',
 });
 
 const CONVERSION_SPEED_RES = new Set([176, 177, 180, 181, 182]);
@@ -144,7 +145,9 @@ function matchUnitProductionBuildings(
   } else if (sites === null) {
     unitSites.push({ id: owner.b, label: buildingName(owner.b, buildingById) });
   }
-  const techBuildingIds = [...new Set(eco.filter((e) => e.a === 13 && e.unit != null && DEFAULT_BUILDING_NAMES[e.unit] !== undefined).flatMap((e) => e.t ?? []))];
+  const isBuildingTarget = (id: number) =>
+    buildingById ? Object.hasOwn(buildingById, id) || Object.hasOwn(DEFAULT_BUILDING_NAMES, id) : Object.hasOwn(DEFAULT_BUILDING_NAMES, id);
+  const techBuildingIds = [...new Set(eco.filter((e) => e.a === 13 && e.unit != null && isBuildingTarget(e.unit)).flatMap((e) => e.t ?? []))];
   const techBldSet = new Set(techBuildingIds);
   const matched = unitSites.filter((s) => techBldSet.has(s.id));
   const unitBldSet = new Set(unitSites.map((s) => s.id));
@@ -211,6 +214,8 @@ export function inspectAuditTechSignals(input: {
     else if (e.a === 108) hasUnitGarrisonHeal = true;
     else hasOtherUnitEco = true;
   }
+  // 草药等建筑级驻扎回血加成（a=108）目标为建筑而非僧侣单位 ID，对僧侣仍须保留驻扎回血机制说明
+  if (!hasUnitGarrisonHeal && isMonkUnit(myUnit) && eco.some((e) => e.a === 108)) hasUnitGarrisonHeal = true;
 
   const prodMatch = matchUnitProductionBuildings(myOwner, myCiv, eco, techById, buildingById);
   const hasMatchingProdSpeed = prodMatch.matchedIds.length > 0;
