@@ -329,6 +329,92 @@ export async function runBonusFilterAndReturnAudit(browser: Browser): Promise<vo
       await page.setViewportSize({ width: 720, height: 800 });
       await nextFrames(page, 2);
       await expect(toggle).toBeFocused();
+
+      // issue 2566：跨 720 <-> 721 跳转控件保留焦点、弹层状态与输入草稿
+      const jump = page.locator('#bon-jump');
+      await jump.focus();
+      await page.setViewportSize({ width: 721, height: 800 });
+      await nextFrames(page, 2);
+      await expect(jump).toBeFocused();
+      await page.setViewportSize({ width: 720, height: 800 });
+      await nextFrames(page, 2);
+      await expect(jump).toBeFocused();
+      await jump.click();
+      const jumpInput = page.locator('.cp-panel input.cp-q');
+      await expect(jumpInput).toBeVisible();
+      await jumpInput.fill('Aztecs');
+      await page.setViewportSize({ width: 721, height: 800 });
+      await nextFrames(page, 2);
+      await expect(jumpInput).toBeVisible();
+      await expect(jumpInput).toHaveValue('Aztecs');
+      await page.setViewportSize({ width: 720, height: 800 });
+      await nextFrames(page, 2);
+      await expect(jumpInput).toBeVisible();
+      await expect(jumpInput).toHaveValue('Aztecs');
+      await page.keyboard.press('Escape');
+      await expect(jump).toBeFocused();
+
+      // issue 2566：窄屏深滚后搜索，连续 Tab / Shift+Tab / Esc 回焦至第二行控件不被吸顶搜索行遮挡
+      const assertFocusedClearOfSticky = async (targetPage: Page, label: string, expectedIdOrSel: string) => {
+        const res = await targetPage.evaluate((sel) => {
+          const el = document.activeElement as HTMLElement | null;
+          if (!el || !el.matches(sel)) return { ok: false, reason: `active mismatch: ${el?.id || el?.className}` };
+          const r = el.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const hit = document.elementFromPoint(cx, cy);
+          const sticky = document.querySelector<HTMLElement>('.bon-filter-main');
+          const sr = sticky?.getBoundingClientRect();
+          const focusFrameTop = r.top - 4;
+          const occluded = Boolean(sr && getComputedStyle(sticky!).position === 'sticky' && focusFrameTop < sr.bottom - 0.5 && r.bottom > sr.top + 0.5);
+          const hitInside = Boolean(hit && (hit === el || el.contains(hit)));
+          return {
+            ok: !occluded && hitInside && r.top >= 0 && r.bottom <= window.innerHeight,
+            reason: JSON.stringify({ top: Math.round(r.top), bottom: Math.round(r.bottom), stickyBottom: sr ? Math.round(sr.bottom) : null, hit: hit?.tagName + '.' + (hit?.className ?? ''), hitInside, occluded }),
+          };
+        }, expectedIdOrSel);
+        expect(res.ok, `${label}: ${res.reason}`).toBe(true);
+      };
+
+      const deepCases = [
+        { width: 390, height: 844, theme: 'light' as const, term: '食物', rows: 23 },
+        { width: 360, height: 800, theme: 'dark' as const, term: '木材', rows: null },
+        { width: 390, height: 420, theme: 'light' as const, term: '法兰克', rows: 5 },
+      ];
+      for (const dc of deepCases) {
+        await withIsolatedPage(
+          browser,
+          async (dp) => {
+            await openRoute(dp, '/bonuses', '#blist li', { viewport: { width: dc.width, height: dc.height }, theme: dc.theme });
+            await dp.evaluate(() => window.scrollTo({ top: 2500, behavior: 'auto' }));
+            await nextFrames(dp, 2);
+            const bq = dp.locator('#bq');
+            await bq.click();
+            await bq.fill(dc.term);
+            await expect.poll(() => dp.locator('#blist .bg-row').count()).toBeLessThan(281);
+            if (dc.rows !== null) await expect(dp.locator('#blist .bg-row')).toHaveCount(dc.rows);
+            await dp.keyboard.press('Tab');
+            await nextFrames(dp, 2);
+            await expect(dp.locator('#bon-jump')).toBeFocused();
+            await assertFocusedClearOfSticky(dp, `${dc.width}x${dc.height} ${dc.theme} Tab->jump`, '#bon-jump');
+            await dp.keyboard.press('Tab');
+            await nextFrames(dp, 2);
+            await expect(dp.locator('#bonuses .cat-filter-toggle')).toBeFocused();
+            await assertFocusedClearOfSticky(dp, `${dc.width}x${dc.height} ${dc.theme} Tab->toggle`, '#bonuses .cat-filter-toggle');
+            await dp.keyboard.press('Enter');
+            await expect(dp.locator('#bonuses .cat-filter-toggle')).toHaveAttribute('aria-expanded', 'true');
+            await dp.keyboard.press('Escape');
+            await nextFrames(dp, 2);
+            await expect(dp.locator('#bonuses .cat-filter-toggle')).toBeFocused();
+            await assertFocusedClearOfSticky(dp, `${dc.width}x${dc.height} ${dc.theme} Esc->toggle`, '#bonuses .cat-filter-toggle');
+            await dp.keyboard.press('Shift+Tab');
+            await nextFrames(dp, 2);
+            await expect(dp.locator('#bon-jump')).toBeFocused();
+            await assertFocusedClearOfSticky(dp, `${dc.width}x${dc.height} ${dc.theme} Shift+Tab->jump`, '#bon-jump');
+          },
+          { width: dc.width, height: dc.height },
+        );
+      }
     },
     { width: 390, height: 844 },
   );

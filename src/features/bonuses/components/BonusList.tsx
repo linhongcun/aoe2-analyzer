@@ -1,5 +1,5 @@
 /** 文明加成：按文明分组，搜索、类别和计入档筛选，窄屏只吸顶搜索行。 */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { civByEn, civs } from '../../../data';
 import { allCivBonuses, BONUS_CATS, type CivBonusEnt } from '../../../domain/civBonus';
@@ -11,6 +11,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { CatalogFilterToggle, CatalogResultCount, CatalogShell, useCatalogFilterFold } from '../../../shared/ui/CatalogShell';
 import { SearchInput } from '../../../shared/ui/widgets';
 import { useSticky } from '../../../shared/utils/sticky';
+import { correctBonusScrollForElements } from './bonusReturnGeometry';
 import { BonusRowText } from './bonusRowText';
 import {
   bonusTargetInRows,
@@ -350,6 +351,13 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     requestReset();
     document.getElementById('bq')?.focus({ preventScroll: true });
   };
+  const handleFilterControlFocus = useCallback((event: ReactFocusEvent<HTMLElement>) => {
+    if (!window.matchMedia(BONUS_NARROW_QUERY).matches) return;
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || target.closest('.cp-panel')) return;
+    const root = rootRef.current;
+    if (root) correctBonusScrollForElements(root, [{ element: target, focusFrame: true }]);
+  }, []);
   const handleRowClick =
     (target: { kind: 'bonus' | 'civ'; civ: string; idx: string; destinationPath: string }) =>
     (event: ReactMouseEvent<HTMLAnchorElement>) => {
@@ -412,49 +420,33 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
             }}
             placeholder="搜文明或加成（中英）"
           />
-          {!narrow && (
-            <div className="bon-jump-wrap">
-              <CivPicker
-                id="bon-jump"
-                label="跳到文明"
-                value=""
-                allowed={groups.map((group) => group.en)}
-                scope={{ kind: 'bonuses' }}
-                disabled={groups.length === 0}
-                emptyText="跳到文明…"
-                compactTrigger
-                restoreFocusOnSelect={false}
-                onChange={jumpTo}
-              />
-            </div>
+        </div>
+        <div className={filtersOpen ? 'bon-filter-jump is-open' : 'bon-filter-jump'} onFocus={handleFilterControlFocus}>
+          <div className="bon-jump-wrap">
+            <CivPicker
+              id="bon-jump"
+              label="跳到文明"
+              value=""
+              allowed={groups.map((group) => group.en)}
+              scope={{ kind: 'bonuses' }}
+              disabled={groups.length === 0}
+              emptyText="跳到文明…"
+              compactTrigger
+              restoreFocusOnSelect={false}
+              onChange={jumpTo}
+            />
+          </div>
+          {narrow && (
+            <CatalogFilterToggle
+              ref={toggleRef}
+              count={activeFilterCount}
+              open={filtersOpen}
+              controls="bon-filter-panel"
+              onClick={() => setFiltersOpen((open) => !open)}
+            />
           )}
         </div>
-        <div className="bon-filter-sub">
-          {narrow && (
-            <div className="bon-filter-secondary ds-row">
-              <div className="bon-jump-wrap">
-                <CivPicker
-                  id="bon-jump"
-                  label="跳到文明"
-                  value=""
-                  allowed={groups.map((group) => group.en)}
-                  scope={{ kind: 'bonuses' }}
-                  disabled={groups.length === 0}
-                  emptyText="跳到文明…"
-                  compactTrigger
-                  restoreFocusOnSelect={false}
-                  onChange={jumpTo}
-                />
-              </div>
-              <CatalogFilterToggle
-                ref={toggleRef}
-                count={activeFilterCount}
-                open={filtersOpen}
-                controls="bon-filter-panel"
-                onClick={() => setFiltersOpen((open) => !open)}
-              />
-            </div>
-          )}
+        <div className={filtersOpen ? 'bon-filter-sub is-open' : 'bon-filter-sub'} onFocus={handleFilterControlFocus}>
           <div id="bon-filter-panel" ref={panelRef} className="bon-filter-segs" data-open={filtersOpen ? 'true' : 'false'}>
             <div className="bon-seg-scroll ds-row">
               <Segment
