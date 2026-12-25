@@ -249,6 +249,7 @@ function buildRowMetas(
   probeResult: ProductionResult,
   income: Record<GatherRes, number>,
   roleOverrides: Readonly<Record<string, FormationBatchRole>> | undefined,
+  reseedVillagersPerFoodPerMin = 0,
 ): SteadyRowMeta[] | { readonly error: string } {
   const popProbe = allocateFormationPop(4, 200, constraints, { roleOverrides });
   if (!popProbe.ok) return { error: popProbe.message };
@@ -269,6 +270,9 @@ function buildRowMetas(
         continue;
       }
       villagersPerArmyPop += probeLine.spend[res] / perMin / inc / popPerUnit;
+    }
+    if (reseedVillagersPerFoodPerMin > 0 && probeLine.spend.Food > 0) {
+      villagersPerArmyPop += (probeLine.spend.Food / perMin / popPerUnit) * reseedVillagersPerFoodPerMin;
     }
     const costPerBatch: Record<GatherRes, number> = {
       Food: probeLine.cost.Food ?? 0,
@@ -445,7 +449,10 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
     foodPerFarm: canModelReseed ? farmEval.value! : 0,
   };
 
-  const metasRes = buildRowMetas(refillIds, constraints, probeResult, income, input.roleOverrides);
+  const reseedVilPerFood = closeFarmReseed && canModelReseed && foodTask === 'farm'
+    ? farmWoodCost / (farmEval.value! * income.Wood)
+    : 0;
+  const metasRes = buildRowMetas(refillIds, constraints, probeResult, income, input.roleOverrides, reseedVilPerFood);
   if ('error' in metasRes) return { ok: false, status: 'invalid', reason: metasRes.error, productionErrors: [] };
   const metas = metasRes;
   const minExactMilli = computeFormationMinPop(constraints, input.roleOverrides).minPopExactMilli;
@@ -460,12 +467,13 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
     const baseHeroPopMilli = heroPopMilliOf(baseCostTechs);
     const basePopPoolMilli = Math.max(0, FORMATION_STEADY_POP_CAP_MILLI - baseHeroPopMilli - facilityPopMilli - fishingShipPopMilli);
     const baseConstraints = makeConstraints(baseCostTechs);
-    const baseMetasRes = buildRowMetas(refillIds, baseConstraints, probeResult, income, input.roleOverrides);
+    const baseMetasRes = buildRowMetas(refillIds, baseConstraints, probeResult, income, input.roleOverrides, reseedVilPerFood);
     if (!('error' in baseMetasRes)) {
       const baseMinExactMilli = computeFormationMinPop(baseConstraints, input.roleOverrides).minPopExactMilli;
       const basePlan = solveContinuousAndLand({
         summary, metas: baseMetasRes, constraints: baseConstraints, roleOverrides: input.roleOverrides,
         steady, pvMilli: POP_SPACE_SCALE, popPoolMilli: basePopPoolMilli, minExactMilli: baseMinExactMilli,
+        isBaseline: true,
       });
       if (basePlan.bestTotalQty !== null) {
         baselineGuard = { totalQty: basePlan.bestTotalQty, counts: basePlan.selectedCounts };

@@ -361,6 +361,42 @@ function pickBestCandidate(list: readonly CandidateEval[]): CandidateEval {
   return best;
 }
 
+function trimCountsFast(
+  summary: SteadyProbeSummary,
+  initialCounts: readonly number[],
+  theoreticalCounts: readonly (number | null)[],
+  pvMilli: number,
+  popPoolMilli: number,
+  minExactMilli: number,
+  constraints: readonly FormationPopRowConstraint[],
+  roleOverrides: Readonly<Record<string, FormationBatchRole>> | undefined,
+): { readonly counts: number[]; readonly totalQty: number | null } {
+  const counts = [...initialCounts];
+  for (let guard = 0; guard < 1200; guard += 1) {
+    const vil = evalVillagersFromSpend(summary, spendForCounts(summary, counts));
+    if (vil.totalVillagers * pvMilli + minExactMilli <= popPoolMilli) break;
+    let picked = -1;
+    let bestOverflow = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < counts.length; i += 1) {
+      if (counts[i]! <= 1) continue;
+      const overflow = counts[i]! - (theoreticalCounts[i] ?? counts[i]!);
+      if (overflow > bestOverflow) {
+        bestOverflow = overflow;
+        picked = i;
+      }
+    }
+    if (picked < 0) break;
+    counts[picked] = counts[picked]! - 1;
+  }
+  const vil = evalVillagersFromSpend(summary, spendForCounts(summary, counts));
+  const villagerPopMilli = vil.totalVillagers * pvMilli;
+  if (villagerPopMilli >= popPoolMilli) return { counts, totalQty: null };
+  const remainingPopMilli = popPoolMilli - villagerPopMilli;
+  if (remainingPopMilli < minExactMilli) return { counts, totalQty: null };
+  const alloc = allocateFormationPop(4, remainingPopMilli / 1000, constraints, { roleOverrides });
+  return { counts, totalQty: alloc.ok ? alloc.totalQty : null };
+}
+
 export function solveContinuousAndLand(params: {
   readonly summary: SteadyProbeSummary;
   readonly metas: readonly SteadyRowMeta[];
@@ -371,8 +407,9 @@ export function solveContinuousAndLand(params: {
   readonly popPoolMilli: number;
   readonly minExactMilli: number;
   readonly baselineGuard?: { readonly totalQty: number; readonly counts: readonly number[] } | null;
+  readonly isBaseline?: boolean;
 }): SteadySolvePlan & { readonly bestTotalQty: number | null } {
-  const { summary, metas, constraints, roleOverrides, steady, pvMilli, popPoolMilli, minExactMilli, baselineGuard } = params;
+  const { summary, metas, constraints, roleOverrides, steady, pvMilli, popPoolMilli, minExactMilli, baselineGuard, isBaseline } = params;
   const pv = pvMilli / 1000;
   const continuousRows: ContinuousRow[] = metas.map((m) => ({ unitId: m.unitId, role: m.role, popPerUnit: m.popPerUnit, maxPop: m.maxPop }));
   const continuousAt = (armyPop: number) => continuousDistribution(continuousRows, armyPop);
@@ -483,6 +520,35 @@ export function solveContinuousAndLand(params: {
     if (evaluated) feasible.push(evaluated);
   }
   if (!feasible.length) {
+    if (isBaseline) {
+      const fastTrim = trimCountsFast(summary, lower, theoreticalCounts, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides);
+      return {
+        theoreticalRebuildMinutes,
+        theoreticalDistribution,
+        theoreticalCounts,
+        selectedCounts: fastTrim.counts,
+        needsTrim: true,
+        bestTotalQty: fastTrim.totalQty,
+      };
+    }
+    if (baselineGuard) {
+      const fastTrim = trimCountsFast(summary, lower, theoreticalCounts, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides);
+      if (fastTrim.totalQty === null || fastTrim.totalQty < baselineGuard.totalQty) {
+        const baseCandidate = evaluateDiscreteCandidate(
+          summary, [...baselineGuard.counts], theoreticalRebuildMinutes, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides,
+        );
+        if (baseCandidate && baseCandidate.totalQty >= baselineGuard.totalQty) {
+          return {
+            theoreticalRebuildMinutes,
+            theoreticalDistribution,
+            theoreticalCounts,
+            selectedCounts: [...baselineGuard.counts],
+            needsTrim: false,
+            bestTotalQty: baseCandidate.totalQty,
+          };
+        }
+      }
+    }
     return {
       theoreticalRebuildMinutes,
       theoreticalDistribution,

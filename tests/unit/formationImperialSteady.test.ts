@@ -26,6 +26,8 @@ import { FORMATION_CATALOG } from './helpers/formations';
 
 describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 双档缩编', () => {
   it('全库 56 国 288 套帝王搭配在三节奏与农军比下守恒且满足单调性（开环与闭环）', () => {
+    const sumB = (r: { readonly queueRows: readonly { readonly count: number }[] }) => r.queueRows.reduce((s, q) => s + q.count, 0);
+    const totalQ = (r: { readonly allocation: { readonly ok: boolean; readonly totalQty?: number } | null }) => (r.allocation?.ok ? r.allocation.totalQty ?? 0 : -1);
     let checked = 0;
     let over25Count = 0;
     const deadzones: string[] = [];
@@ -39,62 +41,64 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
           const refillIds = allUnits.filter((uid) => FORMATION_CATALOG.core.unitById[uid]?.trainLimit === undefined);
           const baseEval = evaluateFormationBatch({ civ: entry.civ, age: 4, effectiveOurUnits: allUnits, catalog: FORMATION_CATALOG, batchRoleOverrides: route.batchRoleOverrides });
           const unlockIds = baseEval.requiredUnlocks.map((u) => u.techId);
-          const paceResults = ([4.5, 3, 2] as const).map((paceMinutes) => solveFormationImperialSteady({
-            ctx: FORMATION_CATALOG,
-            civ: entry.civ,
-            refillUnitIds: refillIds,
-            heroUnitIds: heroIds,
-            activePaidUnlockIds: unlockIds,
-            roleOverrides: route.batchRoleOverrides,
-            steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
-          }));
-          for (const res of paceResults) {
-            expect(res.ok, `${entry.civ}/${route.id}`).toBe(true);
-            if (!res.ok) continue;
-            if (res.status === 'ok') {
-              expect(res.villagerPopMilli + res.facilityPopMilli + res.fishingShipPopMilli + res.heroPopMilli + res.armyPopUsedMilli + res.unspentPopMilli).toBe(200_000);
-            }
-            expect(res.remainingPopMilli).toBeGreaterThanOrEqual(0);
-            expect(res.baseVillagers + res.reseedVillagersApplied).toBe(res.villagers);
-            expect(res.farmReseedClosed).toBe(false);
-            if (res.actualRebuildMinutes !== null) {
-              expect(Number.isFinite(res.actualRebuildMinutes)).toBe(true);
-              if (res.theoreticalRebuildMinutes !== null && res.rows.every((r) => r.maxQty === null)) {
-                if (Math.abs(res.actualRebuildMinutes / res.theoreticalRebuildMinutes - 1) > 0.25) over25Count += 1;
-              }
-            }
-            if (entry.civ === 'Khitans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) expect(res.farmReseed.kind).toBe('unmodeled-khitans');
-            if (entry.civ === 'Mayans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) expect(res.farmReseed.kind).toBe('unmodeled-pending');
-            if (entry.civ === 'Poles' && res.farmReseed.kind === 'ok') expect(res.farmReseed.polishNote).toBe(true);
-            if (entry.civ === 'Teutons' && res.farmReseed.kind === 'ok') expect(res.farmReseed.farmWoodCost).toBe(36);
-          }
-          const [r45, r3, r2] = paceResults;
-          if (r45?.ok && r3?.ok && r2?.ok) {
-            const uncapped = r3.rows.every((r) => r.maxQty === null);
-            if (uncapped && r45.status === 'ok' && r3.status === 'ok' && r2.status === 'ok') {
-              const k45 = r45.queueRows.map((q) => q.count).join(',');
-              const k3 = r3.queueRows.map((q) => q.count).join(',');
-              const k2 = r2.queueRows.map((q) => q.count).join(',');
-              if (k45 === k3 || k3 === k2) deadzones.push(`${entry.civ}/${route.id}`);
-              expect(r2.villagerPopMilli, `${entry.civ}/${route.id} mono`).toBeGreaterThanOrEqual(r3.villagerPopMilli);
-              expect(r3.villagerPopMilli, `${entry.civ}/${route.id} mono`).toBeGreaterThanOrEqual(r45.villagerPopMilli);
-            }
-            // 闭环补种 3.0m 守恒校验
-            const closed = solveFormationImperialSteady({
+          for (const closeFarmReseed of [false, true]) {
+            const paceResults = ([4.5, 3, 2] as const).map((paceMinutes) => solveFormationImperialSteady({
               ctx: FORMATION_CATALOG, civ: entry.civ, refillUnitIds: refillIds, heroUnitIds: heroIds,
-              activePaidUnlockIds: unlockIds, roleOverrides: route.batchRoleOverrides, closeFarmReseed: true,
-              steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
-            });
-            expect(closed.ok, `${entry.civ}/${route.id} closed`).toBe(true);
-            if (closed.ok && closed.status === 'ok') {
-              expect(closed.villagerPopMilli + closed.facilityPopMilli + closed.fishingShipPopMilli + closed.heroPopMilli + closed.armyPopUsedMilli + closed.unspentPopMilli).toBe(200_000);
-              expect(closed.baseVillagers).toBe(closed.productionResult.total);
-              if (closed.farmReseed.kind === 'ok') {
-                expect(closed.farmReseedClosed).toBe(true);
-                expect(closed.reseedVillagersApplied).toBe(closed.farmReseed.villagers);
-              } else if (closed.farmReseed.kind !== 'zero-food') {
-                expect(closed.farmReseedClosed).toBe(false);
-                expect(closed.reseedVillagersApplied).toBe(0);
+              activePaidUnlockIds: unlockIds, roleOverrides: route.batchRoleOverrides, closeFarmReseed,
+              steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+            }));
+            for (const res of paceResults) {
+              expect(res.ok && res.status === 'ok', `${entry.civ}/${route.id}/${closeFarmReseed}`).toBe(true);
+              if (!res.ok) continue;
+              expect(res.villagerPopMilli + res.facilityPopMilli + res.fishingShipPopMilli + res.heroPopMilli + res.armyPopUsedMilli + res.unspentPopMilli).toBe(200_000);
+              expect(res.baseVillagers).toBe(res.productionResult.total);
+              expect(res.baseVillagers + res.reseedVillagersApplied).toBe(res.villagers);
+              if (!closeFarmReseed) {
+                expect(res.farmReseedClosed).toBe(false);
+                if (res.actualRebuildMinutes !== null && res.theoreticalRebuildMinutes !== null && res.rows.every((r) => r.maxQty === null)) {
+                  if (Math.abs(res.actualRebuildMinutes / res.theoreticalRebuildMinutes - 1) > 0.25) over25Count += 1;
+                }
+              } else if (res.farmReseed.kind === 'ok') {
+                expect(res.farmReseedClosed).toBe(true);
+                expect(res.reseedVillagersApplied).toBe(res.farmReseed.villagers);
+              } else if (res.farmReseed.kind !== 'zero-food') {
+                expect([res.farmReseedClosed, res.reseedVillagersApplied]).toEqual([false, 0]);
+              }
+              if (entry.civ === 'Khitans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) expect(res.farmReseed.kind).toBe('unmodeled-khitans');
+              if (entry.civ === 'Mayans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) expect(res.farmReseed.kind).toBe('unmodeled-pending');
+              if (entry.civ === 'Poles' && res.farmReseed.kind === 'ok') expect(res.farmReseed.polishNote).toBe(true);
+              if (entry.civ === 'Teutons' && res.farmReseed.kind === 'ok') expect(res.farmReseed.farmWoodCost).toBe(36);
+            }
+            const [r45, r3, r2] = paceResults;
+            if (r45?.ok && r3?.ok && r2?.ok && r3.rows.every((r) => r.maxQty === null)) {
+              if (!closeFarmReseed) {
+                const k45 = r45.queueRows.map((q) => q.count).join(',');
+                const k3 = r3.queueRows.map((q) => q.count).join(',');
+                const k2 = r2.queueRows.map((q) => q.count).join(',');
+                if (k45 === k3 || k3 === k2) deadzones.push(`${entry.civ}/${route.id}`);
+              }
+              expect(r2.villagerPopMilli).toBeGreaterThanOrEqual(r3.villagerPopMilli);
+              expect(r3.villagerPopMilli).toBeGreaterThanOrEqual(r45.villagerPopMilli);
+              expect(sumB(r2)).toBeGreaterThanOrEqual(sumB(r3));
+              expect(sumB(r3)).toBeGreaterThanOrEqual(sumB(r45));
+              expect(r2.actualRebuildMinutes!).toBeLessThanOrEqual(r3.actualRebuildMinutes! + 1e-9);
+              expect(r3.actualRebuildMinutes!).toBeLessThanOrEqual(r45.actualRebuildMinutes! + 1e-9);
+            }
+            if (entry.civ === 'Georgians' || entry.civ === 'Bengalis') {
+              for (const paceMinutes of [4.5, 3, 2] as const) {
+                const off = solveFormationImperialSteady({
+                  ctx: FORMATION_CATALOG, civ: entry.civ, refillUnitIds: refillIds, heroUnitIds: heroIds,
+                  activePaidUnlockIds: unlockIds, roleOverrides: route.batchRoleOverrides, closeFarmReseed,
+                  steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, mahayana: false, requiresQueue: false },
+                });
+                const on = solveFormationImperialSteady({
+                  ctx: FORMATION_CATALOG, civ: entry.civ, refillUnitIds: refillIds, heroUnitIds: heroIds,
+                  activePaidUnlockIds: unlockIds, activeCostTechIds: entry.civ === 'Georgians' ? [924] : [],
+                  roleOverrides: route.batchRoleOverrides, closeFarmReseed,
+                  steady: { mode: 'pace', paceMinutes, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, mahayana: entry.civ === 'Bengalis', requiresQueue: false },
+                });
+                expect(off.ok && on.ok && off.status === 'ok' && on.status === 'ok', `${entry.civ}/${route.id}/${paceMinutes}`).toBe(true);
+                if (off.ok && on.ok) expect(totalQ(on), `${entry.civ}/${route.id}/${paceMinutes}`).toBeGreaterThanOrEqual(totalQ(off));
               }
             }
           }
@@ -474,5 +478,101 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     expect(coScaleFormationDuelPair([], fixedB, 120).ok).toBe(false);
     expect(coScaleFormationDuelPair(fixedA, fixedB, 0).ok).toBe(false);
     expect(coScaleFormationDuelPair([{ unitId: 1, qty: 1, trainLimit: 2 }], fixedB, 120).ok).toBe(false);
+  });
+
+  it('R1 P1 split 溢出减座基线单调护栏与 P2-2 闭环行级 villagersPerArmyPop 一致性', () => {
+    const qtyOf = (r: ReturnType<typeof solveFormationImperialSteady>) => (r.ok && r.allocation?.ok ? r.allocation.totalQty : -1);
+    const assertConserved = (r: ReturnType<typeof solveFormationImperialSteady>, tag: string) => {
+      expect(r.ok && r.status === 'ok', tag).toBe(true);
+      if (r.ok) expect(r.villagerPopMilli + r.facilityPopMilli + r.fishingShipPopMilli + r.heroPopMilli + r.armyPopUsedMilli + r.unspentPopMilli, tag).toBe(200_000);
+    };
+
+    // 1. 格鲁吉亚 38 船 sv=160：基线减座 [10,15](10兵) -> 开启 924 命中合格常规候选 [9,16](11兵)
+    const geoOff = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [359, 441],
+      supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: '38' },
+      steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: 160, sites: [], walk: 3, farm: 1, requiresQueue: false },
+    });
+    const geoOn = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [359, 441], activeCostTechIds: [924],
+      supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: '38' },
+      steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: 160, sites: [], walk: 3, farm: 1, requiresQueue: false },
+    });
+    assertConserved(geoOff, 'geoOff'); assertConserved(geoOn, 'geoOn');
+    expect(geoOff.ok && [geoOff.queueRows.map((q) => q.count), qtyOf(geoOff)]).toEqual([[10, 15], 10]);
+    expect(geoOn.ok && [geoOn.queueRows.map((q) => q.count), qtyOf(geoOn)]).toEqual([[9, 16], 11]);
+
+    // 2. 孟加拉 50 船（双边减座 -> 回退基线 [10,11] 得 23 兵）与 100 船（基线减座 [9,10] 得 6 兵 -> 开启命中合格候选 [10,10] 得 10 兵）
+    for (const [ships, sv, walk, farm, baseCounts, baseQty, onCounts, onQty] of [
+      ['50', 149, 10, 0, [10, 11], 9, [10, 11], 23],
+      ['100', 99, 10, 0, [9, 10], 6, [10, 10], 10],
+    ] as const) {
+      const bOff = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
+        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships, mahayana: false },
+        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk, farm, mahayana: false, requiresQueue: false },
+      });
+      const bOn = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
+        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships, mahayana: true },
+        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk, farm, mahayana: true, requiresQueue: false },
+      });
+      assertConserved(bOff, `benOff-${ships}`); assertConserved(bOn, `benOn-${ships}`);
+      expect(bOff.ok && [bOff.queueRows.map((q) => q.count), qtyOf(bOff)]).toEqual([baseCounts, baseQty]);
+      expect(bOn.ok && [bOn.queueRows.map((q) => q.count), qtyOf(bOn)]).toEqual([onCounts, onQty]);
+    }
+
+    // 3. 高渔船占用抽检（20..100 步长 10，目标农人口 = 200 - ships - 2）验证零反转与精确守恒
+    for (let ships = 20; ships <= 100; ships += 10) {
+      const sv = Math.min(180, Math.max(20, 200 - ships - 2));
+      const gOff = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [359, 441],
+        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: String(ships) },
+        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      });
+      const gOn = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: 'Georgians', refillUnitIds: [359, 441], activeCostTechIds: [924],
+        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: String(ships) },
+        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk: 3, farm: 1, requiresQueue: false },
+      });
+      if (gOff.ok && gOn.ok && gOff.status === 'ok' && gOn.status === 'ok') {
+        expect(qtyOf(gOn), `geo ships=${ships} sv=${sv}`).toBeGreaterThanOrEqual(qtyOf(gOff));
+        assertConserved(gOn, `geo-conserved-${ships}`);
+      }
+      const mOff = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
+        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: String(ships), mahayana: false },
+        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk: 10, farm: 0, mahayana: false, requiresQueue: false },
+      });
+      const mOn = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
+        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships: String(ships), mahayana: true },
+        steady: { mode: 'split', paceMinutes: 3, splitVillagerPop: sv, sites: [], walk: 10, farm: 0, mahayana: true, requiresQueue: false },
+      });
+      if (mOff.ok && mOn.ok && mOff.status === 'ok' && mOn.status === 'ok') {
+        expect(qtyOf(mOn), `ben ships=${ships} sv=${sv}`).toBeGreaterThanOrEqual(qtyOf(mOff));
+        assertConserved(mOn, `ben-conserved-${ships}`);
+      }
+    }
+
+    // 4. P2-2: 闭环行级 villagersPerArmyPop 计入补种伐木工
+    const frOpen = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6], closeFarmReseed: false,
+      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+    });
+    const frClosed = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG, civ: 'Franks', refillUnitIds: [569, 6], closeFarmReseed: true,
+      steady: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false },
+    });
+    expect(frOpen.ok && frClosed.ok && frClosed.farmReseedClosed && frClosed.farmReseed.kind === 'ok').toBe(true);
+    if (frOpen.ok && frClosed.ok && frClosed.farmReseed.kind === 'ok') {
+      const openPal = frOpen.rows[0]!.villagersPerArmyPop;
+      const closedPal = frClosed.rows[0]!.villagersPerArmyPop;
+      const woodIncome = frClosed.productionResult.resources.find((r) => r.key === 'Wood')!.income;
+      const expectedDelta = (60 * frClosed.farmReseed.farmWoodCost) / (frClosed.farmReseed.foodPerFarm * woodIncome);
+      expect(closedPal).toBeGreaterThan(openPal);
+      expect(Math.abs(closedPal - openPal - expectedDelta)).toBeLessThan(1e-9);
+      expect(closedPal).toBeCloseTo(5.113827, 5);
+    }
   });
 });
