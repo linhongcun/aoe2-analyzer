@@ -34,11 +34,12 @@ export interface UnitPickerProps {
   unavailableText?: string;
   rawValue?: number | string;
   formatLabel?: (unit: Unit) => string;
+  portalClassName?: string;
 }
 
 export function UnitPicker({
   id, value, list, onChange, label, civ, allowUnavailable = true, unavailableGroupTitle,
-  disabled, describedBy, invalid, unavailableText, rawValue, formatLabel,
+  disabled, describedBy, invalid, unavailableText, rawValue, formatLabel, portalClassName,
 }: UnitPickerProps) {
   const validCiv = resolveValidCiv(civ);
   const [open, setOpen] = useState(false);
@@ -170,7 +171,7 @@ export function UnitPicker({
         isOpen={isOpen}
         label={label}
         panelRef={panel}
-        panelClassName="cp-panel up-panel"
+        panelClassName={portalClassName ? `cp-panel up-panel ${portalClassName}` : 'cp-panel up-panel'}
         maskClassName="cp-mask up-mask"
         placement={popover.placement}
         style={popover.style}

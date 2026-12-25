@@ -232,6 +232,16 @@ export function detectExplicitScrollTarget(
     return { kind: 'rank-tech', value: params.get('rankTech') ?? '' };
   }
 
+  if (navigationType !== 'POP' && norm === '/simulator') {
+    const record = state && typeof state === 'object' && !Array.isArray(state) ? (state as Record<string, unknown>) : null;
+    if (record?.focusAudit === true) {
+      return { kind: 'state-focus', value: 'sim-tech-audit' };
+    }
+    if (params.has('opp')) {
+      return { kind: 'state-focus', value: 'sim-tech-audit' };
+    }
+  }
+
   if (navigationType !== 'POP' && state && typeof state === 'object' && !Array.isArray(state)) {
     const record = state as Record<string, unknown>;
     if (norm === '/formations') {

@@ -127,6 +127,11 @@ describe('科技模拟器独立工作台领域状态机与路由', () => {
     expect(parseSimWorkbenchQuery('?u=38&civ=Franks&age=4&techs=67%2C68&relics=2')).toMatchObject({ techIds: [67, 68], dirty: true });
     expect(encodeReadyStateQuery(mustReady('?u=38&civ=franks&age=4&techs=67%2C68&relics=2&cmp=Franks'))).toBe('?u=38&civ=Franks&age=4&techs=67,68');
     expect(parseSimWorkbenchQuery('?u=38&u=4&age=9&techs=67,abc,67').dirty).toBe(true);
+    expect(parseSimWorkbenchQuery('?u=38&civ=Franks&age=4&techs=&opp=569.Franks.4.f')).toMatchObject({ oppRaw: '569.Franks.4.f', oppDuplicate: false, dirty: false });
+    expect(parseSimWorkbenchQuery('?u=38&civ=Franks&age=4&techs=&opp=38.Franks.3.')).toMatchObject({ oppRaw: '38.Franks.3.', oppDuplicate: false, dirty: false });
+    expect(parseSimWorkbenchQuery('?u=38&civ=Franks&age=4&techs=&opp=38.Franks.3.&opp=4.Britons.2.c')).toMatchObject({ oppDuplicate: true, dirty: true });
+    expect(parseSimWorkbenchQuery('?u=38&civ=Franks&age=4&techs=&opp=38.Franks.3.68-67-67').dirty).toBe(true);
+    expect(encodeReadyStateQuery(mustReady('?u=38&civ=Franks&age=4&techs=67'), '569.Franks.4.f')).toBe('?u=38&civ=Franks&age=4&techs=67&opp=569.Franks.4.f');
 
     const toArcher = transitionToUnit(mustReady('?u=38&civ=Franks&age=4&techs=67'), 4, catalog, ctx)!;
     expect(toArcher).toMatchObject({ notice: '已取消 1 项不适用的科技：锻造。', next: { mode: 'ready', civ: 'Franks', age: 4 } });

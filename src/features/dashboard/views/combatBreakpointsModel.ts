@@ -219,6 +219,35 @@ function buildCopyForCard(card: BreakpointCard): {
   const bdrPct = formatBdrPercent(card.after.bdr.rate);
 
   switch (card.id) {
+    case 'halberdier-plate-mail-franks-paladin': {
+      return {
+        titleSegments: [seg('长戟兵只补步兵钢甲')],
+        controlNoteSegments: [
+          seg('法兰克游侠每刀少打 '), seg('1 点', true), seg('，击杀长戟兵仍需 '), seg('4 刀', true),
+          seg('。省 '), seg('450 资源', true), seg('，等值 '), seg('7 名长戟兵', true), seg('，余 '), seg('30', true), seg('。'),
+        ],
+      };
+    }
+    case 'halberdier-blast-furnace-franks-paladin': {
+      return {
+        titleSegments: [seg('长戟兵只补鼓风炉')],
+        controlNoteSegments: [
+          seg('仅限 '), seg('192 血', true), seg('的法兰克游侠。改打通用游侠（西班牙，'), seg('180 血', true),
+          seg('），可从 '), seg('6 戳', true), seg('减至 '), seg('5 戳', true),
+          seg('。省 '), seg('500 资源', true), seg('，等值 '), seg('8 名长戟兵', true), seg('，余 '), seg('20', true), seg('。'),
+        ],
+      };
+    }
+    case 'hand-cannoneer-ring-armor-champion': {
+      return {
+        titleSegments: [seg('火枪手只补射手锁甲')],
+        controlNoteSegments: [
+          seg('土耳其火枪手有 '), seg('50 血', true), seg('。换西班牙火枪手（'), seg('40 血', true),
+          seg('），升级前后都需 '), seg('3 刀', true), seg('，免金后只付 '), seg('250 食', true),
+          seg('。省 '), seg('500 资源', true), seg('，等值 '), seg('5 名火枪手', true), seg('，余 '), seg('25', true), seg('。'),
+        ],
+      };
+    }
     case 'knight-forge': {
       const techZh = addedAtk[0]?.zh ?? '';
       return {
