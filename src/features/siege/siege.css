@@ -11,7 +11,6 @@
 .siege-page button.siege-action-btn.is-primary:not(:disabled) { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
 .siege-page button.siege-action-btn.is-primary:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 .siege-note { color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.5; }
-.siege-field .cp-trigger { background-color: var(--color-surface); font-size: var(--fs-sm); }
 
 /* 主双栏网格：>=1024px 约 1.32:1 且右栏至少 390px，<=1023px 单栏结论在前 */
 .siege-tool-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
@@ -21,22 +20,20 @@
 .siege-inputs, .siege-output, .siege-output-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .siege-panel { border-radius: var(--radius-card); padding: var(--space-6); margin: 0; min-width: 0; }
 .siege-panel-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
-.siege-step-num { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 24px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--fs-xs); font-weight: 700; }
 .siege-panel h2 { font-size: var(--fs-h3); font-weight: 700; color: var(--color-text); margin: 0; }
 
 .siege-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-3); }
 .siege-field { display: block; margin: 0 0 var(--space-4); min-width: 0; }
 .siege-field-grid .siege-field, .siege-field:last-child { margin-bottom: 0; }
 .siege-field > label:not(.siege-check), .siege-field legend { display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text-2); margin-bottom: 6px; }
-.siege-page select, .siege-share input { width: 100%; min-width: 44px; min-height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background-color: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm); padding: 0 var(--space-3); }
+.siege-page select, .siege-share input { width: 100%; min-width: 44px; padding: 0 var(--space-3); }
 .siege-page select { padding-right: 36px; }
 
 /* 数量三格独立热区 */
 .siege-quantity { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .siege-stepper { display: flex; align-items: stretch; gap: 4px; flex: 1 1 162px; min-width: 0; }
 .siege-page button.siege-step-btn { width: 48px; min-width: 48px; height: 46px; min-height: 46px; flex: 0 0 48px; padding: 0; border-radius: var(--radius-sm); }
-.siege-step-input { min-width: 58px; width: 70px; flex: 1 1 58px; height: 46px; min-height: 46px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); text-align: center; font-size: 16px; font-weight: 700; padding: 0 6px; }
-.siege-stepper.is-invalid .siege-step-input { border-color: var(--color-bad); background: var(--color-bad-soft); }
+.siege-step-input { min-width: 58px; width: 70px; flex: 1 1 58px; height: 46px; min-height: 46px; text-align: center; font-weight: 600; padding: 0 6px; }
 .siege-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: 0 0 auto; }
 .siege-chips button { border-radius: var(--radius-sm); height: 46px; min-height: 46px; }
 .siege-chips button[aria-pressed='true'] { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-accent); font-weight: 700; }

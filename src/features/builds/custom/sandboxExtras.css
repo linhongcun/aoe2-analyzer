@@ -14,9 +14,8 @@
 #builds.pane .cbo-ft-grid { grid-template-columns: minmax(0, 1.4fr) auto auto; align-items: end; margin-top: var(--space-2); }
 #builds.pane .cbo-ft-field { display: grid; gap: var(--space-1); min-width: 0; }
 #builds.pane .cbo-ft-unit-row { min-width: 0; }
-#builds.pane .cbo-ft-unit-row select { flex: 1; width: 100%; min-width: 0; min-height: 44px; padding: 0 var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm); }
+#builds.pane .cbo-ft-unit-row select { flex: 1; width: 100%; min-width: 0; padding: 0 36px 0 var(--space-2); }
 #builds.pane .cbo-ft-picker { display: block; flex: 1; width: 100%; min-width: 0; }
-#builds.pane .cbo-ft-picker .uop-trigger { border-radius: var(--radius-md); background: var(--color-surface); }
 #builds.pane .cbo-ft-hint { grid-column: 1 / -1; margin: 0; }
 
 #builds.pane .cbo-mkt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-1); }
@@ -71,11 +70,11 @@
 #builds.pane .sbx-horizon-stepper { display: inline-flex; }
 #builds.pane .sbx-horizon-step-btn { min-width: 44px; min-height: 44px; background: var(--color-control); color: var(--color-text); cursor: pointer; }
 #builds.pane .sbx-horizon-step-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-#builds.pane .sbx-horizon-input { width: 72px; min-height: 44px; padding: 6px 10px; color: var(--color-text); font: inherit; font-size: var(--fs-sm); font-weight: 700; text-align: center; }
-#builds.pane .sbx-horizon-input.is-invalid { border-color: var(--color-bad); background: var(--color-bad-soft); }
+#builds.pane .sbx-horizon-input { width: 72px; padding: 6px 10px; font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: center; }
 #builds.pane .sbx-horizon-unit { font-size: var(--fs-sm); color: var(--color-text-2); }
 #builds.pane .sbx-horizon-range, #builds.pane .sbx-horizon-hint { margin: 0; font-size: var(--fs-xs); line-height: 1.5; }
-#builds.pane .sbx-horizon-err { margin: 0; color: var(--color-bad); line-height: 1.45; }
+#builds.pane .sbx-horizon-err { align-items: flex-start; margin: 0; color: var(--color-bad); line-height: 1.45; }
+#builds.pane .sbx-horizon-err > .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--color-bad); }
 #builds.pane .cbo-civ-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-link-soft); color: var(--color-link); font-size: var(--fs-xs); font-weight: 600; }
 #builds.pane .cbo-feudal-tc-note { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--color-surface-2); line-height: 1.5; }
 #builds.pane .cbo-horizon-snap { border: 1px solid var(--color-accent-border); }
@@ -151,9 +150,8 @@
 #builds.pane .sde-toolbar { padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-surface-2); }
 #builds.pane .sde-time-lbl { display: inline-flex; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text); }
 #builds.pane .sde-time-lbl .ic { width: 15px; height: 15px; color: var(--color-accent); }
-#builds.pane .sde-time-input, #builds.pane .sde-qty-input { width: 96px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--fs-sm); font-weight: 700; text-align: center; }
+#builds.pane .sde-time-input, #builds.pane .sde-qty-input { width: 96px; padding: 6px 10px; font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: center; }
 #builds.pane .sde-qty-input { width: 72px; padding: 6px 8px; }
-#builds.pane .sde-time-input.is-invalid, #builds.pane .sde-qty-input.is-invalid { border-color: var(--color-bad); background: var(--color-bad-soft); }
 #builds.pane .sde-key-nodes, #builds.pane .sde-radio-seg, #builds.pane .sde-opp-presets, #builds.pane .sde-tech-pills { gap: 6px; }
 #builds.pane .sde-node-pill { gap: 4px; min-height: 44px; min-width: 44px; padding: 6px 10px; border-radius: var(--radius-pill); color: var(--color-text); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
 #builds.pane .sde-node-pill.is-on { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
@@ -170,7 +168,7 @@
 #builds.pane .sde-boundary-note { margin: 0; align-items: flex-start; padding: var(--space-2) var(--space-3); line-height: 1.5; }
 #builds.pane .sde-boundary-note .ic { width: 15px; height: 15px; margin-top: 2px; color: var(--color-link); flex: none; }
 #builds.pane .sde-share-status { color: var(--color-good); }
-#builds.pane .sde-manual-copy textarea { width: 100%; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-control); color: var(--color-text); font-family: var(--font-mono); font-size: var(--fs-xs); }
+#builds.pane .sde-manual-copy textarea { width: 100%; padding: var(--space-2); font-size: var(--fs-xs); }
 #builds.pane .sde-foot { position: relative; z-index: 2; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-line); background: var(--color-surface); border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
 #builds.pane .sde-block-summary { margin: 0; flex: 1 1 220px; align-items: flex-start; font-size: var(--fs-xs); font-weight: 700; color: var(--color-bad); line-height: 1.45; }
 #builds.pane .sde-block-summary .ic, #builds.pane .sde-generic-prompt .ic { width: 15px; height: 15px; margin-top: 2px; flex: none; }

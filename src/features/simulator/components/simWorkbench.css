@@ -4,7 +4,7 @@
 
 #simwork .simw-manual-share { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); display: flex; flex-direction: column; gap: var(--space-2); }
 #simwork .simw-manual-share label { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
-#simwork .share-link-manual input { width: 100%; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text); font-family: var(--font-mono); font-size: var(--fs-sm); }
+#simwork .share-link-manual input { width: 100%; padding: var(--space-2) var(--space-3); }
 #simwork .simw-loading-card { padding: var(--space-5); border-radius: var(--simw-card-radius); color: var(--color-text-2); font-size: var(--fs-body); }
 
 #simwork .simw-body { display: grid; grid-template-columns: minmax(0, 1.31fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -14,7 +14,6 @@
 #simwork .simw-step-head { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); }
 #simwork .simw-step2-head { justify-content: space-between; flex-wrap: wrap; }
 #simwork .simw-step-title-wrap { display: inline-flex; align-items: center; gap: var(--space-2); }
-#simwork .simw-step-num { width: 24px; height: 24px; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--fs-xs); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 #simwork .simw-step-title { margin: 0; color: var(--color-text); font-size: var(--fs-h3); font-weight: 700; line-height: 1.3; }
 #simwork .simw-step-tip { color: var(--color-muted); font-size: var(--fs-xs); line-height: 1.3; }
 
@@ -34,27 +33,7 @@
 #simwork .simw-config .civpick.agep-pick.is-auto .cp-trigger.agep-trigger {
   display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2);
   width: 100%; min-width: 0; height: 44px; min-height: 44px; box-sizing: border-box;
-  padding: 0 var(--space-2); border: 1px solid var(--color-control-border); border-radius: var(--radius-sm);
-  background: var(--color-control); color: var(--color-text);
-  font-size: var(--fs-sm); font-weight: 500; line-height: 1.35; opacity: 1; text-align: left;
-}
-#simwork .simw-config .cp-trigger:not(:disabled):not([aria-invalid='true']):hover,
-#simwork .simw-config .cp-trigger:not(:disabled):not([aria-invalid='true'])[aria-expanded='true'],
-#simwork .simw-config .civpick.agep-pick.is-auto .cp-trigger.agep-trigger:not(:disabled):not([aria-invalid='true']):hover,
-#simwork .simw-config .civpick.agep-pick.is-auto .cp-trigger.agep-trigger:not(:disabled):not([aria-invalid='true'])[aria-expanded='true'] {
-  border-color: var(--color-accent);
-}
-#simwork .simw-config .cp-trigger:focus-visible,
-#simwork .simw-config .civpick.agep-pick.is-auto .cp-trigger.agep-trigger:focus-visible {
-  outline: 2px solid var(--color-focus); outline-offset: 2px; box-shadow: none;
-}
-#simwork .simw-config .cp-trigger:disabled,
-#simwork .simw-config .civpick.agep-pick.is-auto .cp-trigger.agep-trigger:disabled {
-  background: var(--color-surface-2); color: var(--color-muted); opacity: 1; cursor: not-allowed;
-}
-#simwork .simw-config .cp-trigger[aria-invalid='true'],
-#simwork .simw-config .civpick.agep-pick.is-auto .cp-trigger.agep-trigger[aria-invalid='true'] {
-  border-color: var(--color-bad); background: var(--color-bad-soft);
+  padding: 0 var(--space-2); font-weight: 500; line-height: 1.35; text-align: left;
 }
 #simwork .simw-config .cp-trigger :is(.cp-name, .agep-trigger-text) {
   flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

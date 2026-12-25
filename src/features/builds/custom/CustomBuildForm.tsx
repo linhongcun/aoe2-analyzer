@@ -146,7 +146,7 @@ export function CustomBuildForm({
     <div id="cbo-form-top" className="cbo-form ds-grid" aria-label="自定义目标配置">
       <section className="cbo-card cbo-config-section cbo-initial-section" aria-labelledby="cbo-initial-title">
         <div className="cbo-card-head ds-row-wrap">
-          <span className="cbo-step-no" aria-hidden="true">1</span>
+          <span className="ds-step-badge" aria-hidden="true">1</span>
           <div className="cbo-section-title">
             <h3 id="cbo-initial-title">初始情况</h3>
             <p>开局时已有的单位、建筑和库存</p>
@@ -177,7 +177,7 @@ export function CustomBuildForm({
 
       <section className="cbo-card cbo-config-section cbo-goal-section" aria-labelledby="cbo-goal-title">
         <div className="cbo-card-head ds-row-wrap">
-          <span className="cbo-step-no" aria-hidden="true">2</span>
+          <span className="ds-step-badge" aria-hidden="true">2</span>
           <div className="cbo-section-title">
             <h3 id="cbo-goal-title">目标情况</h3>
             <p>选择目标时代、持续生产的单位和需要的建筑</p>
