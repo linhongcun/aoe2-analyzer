@@ -69,6 +69,7 @@ function formatDpsDelta(dps: UnitPortraitDpsView): { text: string; tone: 'up' | 
 type SpecialRow = {
   id: string;
   dataT: string;
+  icon: string;
   label: string;
   baseVal: string | null;
   deltaText: string;
@@ -129,7 +130,7 @@ export function SimResultColumn({
   const accExtras: SpecialRow[] = [
     ...(showIgnoreArmor
       ? [{
-          id: 'sim-row-ignore-armor', dataT: 'sim-ignore-armor', label: '无视护甲', numeric: false,
+          id: 'sim-row-ignore-armor', dataT: 'sim-ignore-armor', icon: 'ignore-armor', label: '无视护甲', numeric: false,
           baseVal: hasIgnoreArmor(base.ca) ? '是' : '否',
           deltaText: hasIgnoreArmor(cur.ca) !== hasIgnoreArmor(base.ca) ? (hasIgnoreArmor(cur.ca) ? '新增' : '移除') : '—',
           curVal: hasIgnoreArmor(cur.ca) ? '是' : '否',
@@ -138,7 +139,7 @@ export function SimResultColumn({
       : []),
     ...(showBdr
       ? [{
-          id: 'sim-row-bdr', dataT: 'sim-bdr', label: '额外伤害减免',
+          id: 'sim-row-bdr', dataT: 'sim-bdr', icon: 'bdr', label: '额外伤害减免',
           baseVal: formatBdrSigned(bBdr),
           deltaText: Math.abs(bdrDelta) > 1e-9 ? (bdrDelta > 0 ? `${MINUS}${formatBdrPercent(bdrDelta)}` : `+${formatBdrPercent(-bdrDelta)}`) : '—',
           deltaClass: Math.abs(bdrDelta) > 1e-9 ? (bdrDelta > 0 ? 'up' : 'dn') : 'simw-flat',
@@ -148,7 +149,7 @@ export function SimResultColumn({
       : []),
     ...(showRegen
       ? [{
-          id: 'sim-row-regen', dataT: 'sim-regen', label: '生命回复',
+          id: 'sim-row-regen', dataT: 'sim-regen', icon: 'regen', label: '生命回复',
           baseVal: `${fmtRegenNum(bRegen)} HP/分`,
           deltaText: Math.abs(regenDelta) > 1e-9 ? `${regenDelta > 0 ? '+' : MINUS}${fmtRegenNum(Math.abs(regenDelta))}` : '—',
           deltaClass: Math.abs(regenDelta) > 1e-9 ? (regenDelta > 0 ? 'up' : 'dn') : 'simw-flat',
@@ -158,7 +159,7 @@ export function SimResultColumn({
       : []),
   ];
   const dpsRow: SpecialRow = {
-    id: 'sim-row-dps', dataT: 'sim-row-dps', label: '裸 DPS', rowClass: 'simw-dps-row',
+    id: 'sim-row-dps', dataT: 'sim-row-dps', icon: 'dps', label: '裸 DPS', rowClass: 'simw-dps-row',
     baseVal: dps.applicable ? dps.baseText : '不适用',
     deltaText: dpsDelta.text,
     deltaClass: dpsDelta.tone === 'up' ? 'up' : dpsDelta.tone === 'dn' ? 'dn' : 'simw-flat',
@@ -170,7 +171,10 @@ export function SimResultColumn({
     const cls = [r.rowClass, highlightTargetId === r.id ? 'is-flash-target' : ''].filter(Boolean).join(' ') || undefined;
     return (
       <tr key={r.id} id={r.id} tabIndex={-1} data-t={r.dataT} className={cls}>
-        <td>{r.label}</td>
+        <td>
+          <StatIcon k={r.icon} t={r.label} />
+          {r.label}
+        </td>
         <td className={cell}>{r.baseVal}</td>
         <td className={r.deltaClass ? `${cell} ${r.deltaClass}` : cell}>{r.deltaText}</td>
         <td className={cell}><b>{r.curVal}</b></td>

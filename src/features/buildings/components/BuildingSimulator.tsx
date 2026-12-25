@@ -86,10 +86,10 @@ export default function BuildingSimulator({ b, focusUnlock, onClearFocusUnlock, 
   };
 
   const rows: StatRow[] = [
-    ['hp', '生命值', 'hp'], ['ma', '近战护甲', 'marm'], ['pa', '穿刺护甲', 'parm'], ['barm', '建筑护甲', ''],
-    ...((buildingHasAttack(b) ? [['atk', '攻击力', 'patk'], ['rng', '射程', 'range'], ['minr', '最小射程', ''], ['rof', '攻击间隔', 'rof']] : []) as StatRow[]),
-    ['los', '视野', ''],
-    ...((b.gar ? [['gar', '驻扎容量', '']] : []) as StatRow[]),
+    ['hp', '生命值', 'hp'], ['ma', '近战护甲', 'marm'], ['pa', '穿刺护甲', 'parm'], ['barm', '建筑护甲', 'barm'],
+    ...((buildingHasAttack(b) ? [['atk', '攻击力', 'patk'], ['rng', '射程', 'range'], ['minr', '最小射程', 'minr'], ['rof', '攻击间隔', 'rof']] : []) as StatRow[]),
+    ['los', '视野', 'los'],
+    ...((b.gar ? [['gar', '驻扎容量', 'gar']] : []) as StatRow[]),
     ['bt', '建造时间', 'time'],
   ];
 

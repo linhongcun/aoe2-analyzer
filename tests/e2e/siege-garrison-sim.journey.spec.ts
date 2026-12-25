@@ -18,6 +18,7 @@ import {
   withIsolatedPage,
   type Page,
 } from './helpers/journey';
+import { assertAllStatIconConsumersAndCostBaseline, assertSimConfigCardAlignment } from './helpers/simLayoutAndIcons';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -535,4 +536,12 @@ test('/siege dark theme AgePicker pills add text-2 border on budget subcard', as
   expect(info.era).toMatchObject({ bg: info.selectedBg, color: info.onSelected, border: info.text2 });
   expect(info.era.radius).toBeGreaterThanOrEqual(99);
   expect(info.atk).toEqual({ bg: info.selectedBg, color: info.onSelected, shadow: 'none' });
+});
+
+test('/simulator config card alignment, 901px popover bounds, conditional row & keyboard table scroll', async ({ page }) => {
+  await assertSimConfigCardAlignment(page);
+});
+
+test('all five StatIcon consumers, Jurchens Castle real regen & OrderedCost inline baseline', async ({ page }) => {
+  await assertAllStatIconConsumersAndCostBaseline(page);
 });

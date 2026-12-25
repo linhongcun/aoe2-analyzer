@@ -83,14 +83,14 @@ export function SimConfigCard({
         {stepHead}
         <div className="simw-config-row1">
           <div className="simw-field simw-field-unit">
-            <span className="simw-label simw-label-sr-mobile">单位</span>
-            <div className="simw-unit-wrap">
-              <UnitPicker
-                id="simunit" label="单位" list={unitList} value={isNotFound ? undefined : state.resolved.owner}
-                invalid unavailableText={isNotFound ? '未知单位' : undefined} rawValue={isNotFound ? state.rawUnit : state.resolved.unit.id}
-                onChange={(u) => onSelectUnit(u.id)}
-              />
-            </div>
+            <label className="simw-label simw-label-sr-mobile" htmlFor="simunit">
+              单位
+            </label>
+            <UnitPicker
+              id="simunit" label="单位" list={unitList} value={isNotFound ? undefined : state.resolved.owner}
+              invalid unavailableText={isNotFound ? '未知单位' : undefined} rawValue={isNotFound ? state.rawUnit : state.resolved.unit.id}
+              onChange={(u) => onSelectUnit(u.id)}
+            />
           </div>
         </div>
       </section>
@@ -124,35 +124,20 @@ export function SimConfigCard({
 
       <div className="simw-config-row1">
         <div className="simw-field simw-field-unit">
-          <span className="simw-label simw-label-sr-mobile">单位</span>
-          <div className="simw-unit-wrap">
-            <UnitPicker id="simunit" label="单位" list={unitList} value={owner} civ={state.civ} onChange={(u) => onSelectUnit(u.id)} />
-            <Link className="simw-detail-btn" to={detailHref} aria-label={`查看${activeUnit.zh}详情`} onClick={(e) => onBeforeDetailLink?.(e.currentTarget)}>
-              <Icon name="book-open" />
-              <span>详情</span>
-            </Link>
-          </div>
+          <label className="simw-label simw-label-sr-mobile" htmlFor="simunit">
+            单位
+          </label>
+          <UnitPicker id="simunit" label="单位" list={unitList} value={owner} civ={state.civ} onChange={(u) => onSelectUnit(u.id)} />
+          <Link className="simw-detail-btn" to={detailHref} aria-label={`查看${activeUnit.zh}详情`} onClick={(e) => onBeforeDetailLink?.(e.currentTarget)}>
+            <Icon name="book-open" />
+            <span>详情</span>
+          </Link>
         </div>
 
-        {(hasElite || formMeta) && (
-          <div className="simw-toggles-row">
-            {hasElite && (
-              <SimRadioSeg
-                className="simw-field-tier" label="档位" ariaLabel="普通或精锐" secondActive={eliteActive}
-                firstLabel="普通" secondLabel="精锐" onFirst={() => onSwitchTier('base')} onSecond={() => onSwitchTier('elite')}
-              />
-            )}
-            {formMeta && (
-              <SimRadioSeg
-                className="simw-field-form" label="形态" ariaLabel="单位形态" secondActive={resolved.isSubform}
-                firstLabel={formMeta.mainLabel} secondLabel={formMeta.subLabel} onFirst={() => onSwitchForm('main')} onSecond={() => onSwitchForm('sub')}
-              />
-            )}
-          </div>
-        )}
-
         <div className="simw-field simw-field-civ">
-          <span className="simw-label simw-label-sr-mobile">文明</span>
+          <label className="simw-label simw-label-sr-mobile" htmlFor="simciv">
+            文明
+          </label>
           <CivPicker
             id="simciv"
             label="文明"
@@ -162,6 +147,7 @@ export function SimConfigCard({
             scope={{ kind: 'unit', name: owner.zh }}
             invalid={isUntrainable}
             compactTrigger
+            fixedPopover
             onChange={onSelectCiv}
           />
         </div>
@@ -182,6 +168,23 @@ export function SimConfigCard({
           />
         </div>
       </div>
+
+      {(hasElite || formMeta) && (
+        <div className="simw-toggles-row">
+          {hasElite && (
+            <SimRadioSeg
+              className="simw-field-tier" label="档位" ariaLabel="普通或精锐" secondActive={eliteActive}
+              firstLabel="普通" secondLabel="精锐" onFirst={() => onSwitchTier('base')} onSecond={() => onSwitchTier('elite')}
+            />
+          )}
+          {formMeta && (
+            <SimRadioSeg
+              className="simw-field-form" label="形态" ariaLabel="单位形态" secondActive={resolved.isSubform}
+              firstLabel={formMeta.mainLabel} secondLabel={formMeta.subLabel} onFirst={() => onSwitchForm('main')} onSecond={() => onSwitchForm('sub')}
+            />
+          )}
+        </div>
+      )}
 
       <div className="simw-preset-row">
         <span className="simw-label simw-label-sr-mobile simw-preset-label">一键预设</span>
@@ -225,7 +228,13 @@ export function SimConfigCard({
 
       <div className="simw-cmp-row">
         <div className="simw-field-cmp">
-          <span className="simw-label simw-label-keep">对照</span>
+          {state.mode === 'ready' && !hasCmpCandidates ? (
+            <span className="simw-label simw-label-keep">对照</span>
+          ) : (
+            <label className="simw-label simw-label-keep" htmlFor="simcmp">
+              对照
+            </label>
+          )}
           {state.mode === 'ready' && !hasCmpCandidates ? (
             <span className="simw-cmp-empty" data-t="simw-cmp-empty">
               没有其他文明可训练此单位
@@ -241,6 +250,7 @@ export function SimConfigCard({
               none="不对比"
               suffix="满科技"
               compactTrigger
+              fixedPopover
               disabled={isUntrainable}
               onChange={onSelectCmp}
             />

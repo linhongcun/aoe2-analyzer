@@ -11,8 +11,8 @@ import { NumWrappedText } from './widgets';
 
 const STAT_ZH: Record<string, [string, string]> = {
   hp: ['生命值', 'hp'], atk: ['攻击', 'atk'], ma: ['近战护甲', 'marm'], pa: ['穿刺护甲', 'parm'],
-  rng: ['射程', 'range'], spd: ['移动速度', 'speed'], los: ['视野', ''], rof: ['攻击间隔', 'rof'],
-  gar: ['驻扎容量', ''], bt: ['建造/生产时间', 'time'], minr: ['最小射程', ''],
+  rng: ['射程', 'range'], spd: ['移动速度', 'speed'], los: ['视野', 'los'], rof: ['攻击间隔', 'rof'],
+  gar: ['驻扎容量', 'gar'], bt: ['建造/生产时间', 'time'], minr: ['最小射程', 'minr'],
 };
 
 const ageTxt = (a: number[]) => a.map((x) => AGE_ZH[x]!.slice(0, 2)).join('/');

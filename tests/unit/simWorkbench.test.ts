@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { collapse } from '../../src/domain/family';
@@ -43,10 +44,14 @@ import type { Unit } from '../../src/domain/types';
 import { buildUnitPortraitDps } from '../../src/domain/unitPortrait';
 import { SimResearchBlock } from '../../src/features/simulator/components/SimCostAtoms';
 import { SimLiveSummaryBar } from '../../src/features/simulator/components/SimLiveSummaryBar';
+import { SimResultColumn } from '../../src/features/simulator/components/SimResultColumn';
 import { buildSimStepDiff, type SimComparableSnapshot } from '../../src/features/simulator/components/simWorkbenchDiff';
 import { buildSelectedTechReceipt, buildSimTechGroups } from '../../src/features/simulator/components/simWorkbenchTechView';
 import { buildSimulatorDuelHref, explainUrlAdjustments, formatActiveTransitionNotice } from '../../src/features/simulator/components/simWorkbenchUrlAudit';
+import { StatIcon } from '../../src/shared/ui/art';
 import { RelicCountSelector } from '../../src/shared/ui/RelicCountSelector';
+import { StatRows, type StatRow } from '../../src/shared/ui/sim/SimPanelStats';
+import { SIM_ROWS } from '../../src/shared/utils/simFormat';
 import { SIM_CTX as ctx } from './helpers/coreContext';
 
 const catalog: SimCatalogInput = { units: CORE.units, unitById: CORE.unitById, techById: CORE.techById, fam: CORE.fam };
@@ -436,5 +441,75 @@ describe('科技模拟器并排工作台视图、差额模型、账单与 PK 导
         targets: buildSimPresetTargets(farmCond.simAvail, 'Chinese', farmCond.minAge),
       }),
     ).toMatchObject({ activePreset: null, kind: 'no-techs', poolCount: 0, label: '无可选科技' });
+  });
+
+  it('StatIcon 双源渲染、空键返回 null 与隔离单位回复展示试样', () => {
+    expect(renderToStaticMarkup(createElement(StatIcon, { k: '', t: '空' }))).toBe('');
+    expect(renderToStaticMarkup(createElement(StatIcon, { k: 'gar', t: '驻扎容量' }))).toContain('stats/garrison.webp');
+    expect(renderToStaticMarkup(createElement(StatIcon, { k: 'regenPerMin', t: '生命回复' }))).toContain('stats/regen.webp');
+    expect(renderToStaticMarkup(createElement(StatIcon, { k: 'regen', t: '生命回复' }))).toContain('stats/regen.webp');
+    for (const key of ['los', 'acc', 'dps', 'bdr', 'minr', 'barm', 'ignore-armor']) {
+      const html = renderToStaticMarkup(createElement(StatIcon, { k: key, t: key }));
+      expect(html, key).toMatch(/<svg[^>]*class="[^"]*si si-line[^"]*"[^>]*aria-hidden="true"/);
+      expect(html, key).toMatch(/<(?:path|circle|line|rect|polygon|polyline)\b/);
+      expect(html, key).not.toContain('.webp');
+    }
+    for (const [stat, , ic] of SIM_ROWS) {
+      if (ic !== null) expect(ic.length, `SIM_ROWS[${stat}]`).toBeGreaterThan(0);
+    }
+
+    // 隔离组件试样：使用现有 15 HP/分回复数值校验共享 StatRows 与独立 SimResultColumn（不改默认单位数据或计算）。
+    const ready = mustReady('?u=38&civ=Franks&age=4&techs=');
+    const base = baseStats(ready.resolved.unit);
+    const cur = { ...base, bdr: 0.25, regenPerMin: 15, ca: (base.ca ?? 0) | 1 };
+    const panelRows: StatRow[] = SIM_ROWS.map(([k, n, ic]) => [k, n, ic === null ? 'atk' : ic]);
+    const panelHtml = renderToStaticMarkup(createElement('table', null, createElement('tbody', null, createElement(StatRows, { rows: panelRows, B: base, S: cur, C: null }))));
+    expect(panelHtml).not.toMatch(/<span class="si"\s*(?:\/|>)/);
+    expect(panelHtml).toContain('stats/regen.webp');
+    expect(panelHtml).toContain('15 HP/分');
+    expect(panelHtml).toMatch(/data-t="sim-ignore-armor"[^>]*><td><svg[^>]*si si-line/);
+    expect(panelHtml).toMatch(/data-t="sim-bdr"[^>]*><td><svg[^>]*si si-line/);
+
+    const dps = buildUnitPortraitDps(ready.resolved.unit, base, cur, undefined, false);
+    const summary = summarizeSimResearch(ready.avail, ready.sel, ready.civ, ready.age);
+    const resultHtml = renderToStaticMarkup(
+      createElement(
+        StaticRouter,
+        { location: '/simulator' },
+        createElement(SimResultColumn, {
+          state: ready,
+          presetState: resolveActiveSimPreset({
+            age: ready.age,
+            minAge: ready.minAge,
+            sel: ready.sel,
+            selectablePool: new Set(ready.avail.filter((r) => Boolean(r.ef)).map((r) => r.t.id)),
+            targets: buildSimPresetTargets(ready.avail, ready.civ, ready.minAge),
+          }),
+          base,
+          cur,
+          dps,
+          cmpStats: null,
+          cmpDps: null,
+          cmpRelic: null,
+          effectiveCost: buildSimEffectiveCost(ready.resolved.unit, 'unit', ready.civ, ready.age, ready.sel, ready.costTechs, cur.bt),
+          researchSummary: summary,
+          selectedReceipt: [],
+          civNotes: [],
+          teamBonuses: [],
+          stepDiff: null,
+          duelExport: { supported: true, href: '/duel' },
+          highlightTargetId: null,
+          resultHeadingRef: { current: null },
+          onJumpTarget: () => {},
+          onReturnToSelection: () => {},
+        }),
+      ),
+    );
+    expect(resultHtml).not.toMatch(/<span class="si"\s*(?:\/|>)/);
+    expect(resultHtml).toContain('stats/regen.webp');
+    expect(resultHtml).toContain('15 HP/分');
+    for (const id of ['sim-row-los', 'sim-row-acc', 'sim-row-ignore-armor', 'sim-row-bdr', 'sim-row-dps']) {
+      expect(resultHtml, id).toMatch(new RegExp(`id="${id}"[^>]*><td><svg[^>]*si si-line`));
+    }
   });
 });
