@@ -13,6 +13,7 @@ import {
 import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { useResultJump } from '../../shared/hooks/useResultJump';
 import { CalculatorPageShell } from '../../shared/ui/CalculatorPageShell';
+import { Icon } from '../../shared/ui/Icon';
 import { focusCalculatorControl, ManualShareLink } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { RelicEditor } from './RelicEditor';
@@ -144,67 +145,85 @@ export default function RelicIncome() {
         />
       }
       afterGrid={
-        !locked && relic.data ? (
-          <>
-            {config.civ === 'Lithuanians' && (
-              <section className="relic-card" data-testid="relic-lithuanian">
-                <h2>立陶宛圣物效果说明</h2>
-                <p>适用于{relic.data.lithuanians.units.map((u) => u.zh).join('、')}。不适用于翼骑兵。</p>
-                <p>
-                  存放 {relic.data.lithuanians.thresholds.map((t) => t.count).join('、')} 件逐级生效，每级攻击{' '}
-                  <span className="num nw">+{relic.data.lithuanians.attackIncrement}</span>，封顶{' '}
-                  <span className="num nw">+{relic.data.lithuanians.cap * relic.data.lithuanians.attackIncrement}</span>。
-                </p>
-                {!errors.length && result?.lithuanian && (
-                  <p data-testid="relic-lithuanian-bonus">
-                    当前数量对应的加成说明：+{result.lithuanian.bonus}（最高 +{result.lithuanian.cap}）。
-                  </p>
-                )}
-                <p className="relic-note">只说明固定版本效果，不计算改变后的单位攻击面板、战斗或取出圣物后的过程；不修改单位 PK 及科技模拟器。</p>
-              </section>
+        !locked && relic.data && config.civ === 'Lithuanians' ? (
+          <section className="relic-card" data-testid="relic-lithuanian">
+            <h2>立陶宛圣物效果说明</h2>
+            <p>适用于{relic.data.lithuanians.units.map((u) => u.zh).join('、')}。不适用于翼骑兵。</p>
+            <p>
+              存放 {relic.data.lithuanians.thresholds.map((t) => t.count).join('、')} 件逐级生效，每级攻击{' '}
+              <span className="num nw">+{relic.data.lithuanians.attackIncrement}</span>，封顶{' '}
+              <span className="num nw">+{relic.data.lithuanians.cap * relic.data.lithuanians.attackIncrement}</span>。
+            </p>
+            {!errors.length && result?.lithuanian && (
+              <p data-testid="relic-lithuanian-bonus">
+                当前数量对应的加成说明：+{result.lithuanian.bonus}（最高 +{result.lithuanian.cap}）。
+              </p>
             )}
-            <details className="relic-card relic-details">
-              <summary>支持范围与资料来源</summary>
-              <p>
-                按 {relic.data.meta.patch} 固定数据估算。支持全部{Object.keys(relic.data.civs).length}个本站常规文明；阿兹特克团队黄金倍率{' '}
-                {relic.data.modifiers.aztecs.displayValue}，勃艮第团队每件食物 {relic.data.modifiers.burgundians.displayValue}／游戏分钟，本方大干道黄金倍率{' '}
-                {relic.data.modifiers.grandTrunkRoad.displayValue}，单一对手无神论黄金及食物倍率 {relic.data.modifiers.atheism.displayValue}。
-              </p>
-              <p>每件圣物的收入来自游戏数据里各文明的圣物产出参数和相关效果，按已存放的圣物数量判断立陶宛等门槛。修道院本身不产出这项收入，修道院工作速度加成不会放大圣物收益。</p>
-              <p>亚美尼亚免费圣物如已存放，计入输入数量，不再自动加一件。修道院与强化教堂采用相同收入参数；其他普通团队加成不会凭文案套用成圣物收益。</p>
-              <p>仅算固定数量、固定生效状态和固定期间；不模拟抢夺、携带路程、途中增减、研究完成时刻、战役触发或自制场景奖励。状态未知、期间变化或历史旧链多个无神论来源均未核实，暂停黄金、食物及金耗覆盖。</p>
-              <p className="relic-note">
-                原立陶宛效果还含{relic.data.lithuanians.extraRawTargets.map((u) => u.zh).join('、')}，普通立陶宛科技树不可用，未列入上述普通适用单位。
-              </p>
-              <p className="relic-provenance">
-                数据所用游戏 .dat 的固定版本与校验信息见<Link to="/about-data">关于数据</Link>。核对日：{relic.data.meta.semanticsChecked}。
-              </p>
-              <div className="relic-links ds-wrap">
-                <a
-                  className="relic-link"
-                  href={`https://github.com/${relic.data.meta.datSource.repo}/blob/${relic.data.meta.datSource.commit}/${relic.data.meta.datSource.path}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  所用游戏数据
-                </a>
-                <a className="relic-link" href={relic.data.meta.fieldSemantics.resources} target="_blank" rel="noreferrer">资源与时间单位说明</a>
-                <a className="relic-link" href={relic.data.meta.fieldSemantics.effectTypes} target="_blank" rel="noreferrer">效果类型说明</a>
-              </div>
-            </details>
-            <section className="relic-card relic-next" aria-labelledby="relic-next-title">
-              <h2 id="relic-next-title">去算分民</h2>
-              <p>条件不会带入。到持续生产核对文明、时代和产线，再启用多元供给，核对圣物件数与科技。</p>
-              <p>生产仅接受 <span className="num nw">0–20 件</span>。无神论须确认是否生效，大干道还受时代限制。</p>
-              <nav className="relic-links ds-wrap" aria-label="相关工具">
-                <Link className="relic-link" to="/production">持续生产工具</Link>
-                <Link className="relic-link" to="/building/104?tab=garrison">修道院驻军容量</Link>
-                <Link className="relic-link" to="/building/1806?tab=garrison">强化教堂驻军容量</Link>
-                <Link className="relic-link" to="/market">市场买卖</Link>
-              </nav>
-            </section>
-          </>
+            <p className="relic-note">只说明固定版本效果，不计算改变后的单位攻击面板、战斗或取出圣物后的过程；不修改单位 PK 及科技模拟器。</p>
+          </section>
         ) : undefined
+      }
+      footer={
+        !locked && relic.data
+          ? {
+              related: {
+                label: '相关工具',
+                links: [
+                  { to: '/production', label: '持续生产工具' },
+                  { to: '/building/104?tab=garrison', label: '修道院驻军容量' },
+                  { to: '/building/1806?tab=garrison', label: '强化教堂驻军容量' },
+                  { to: '/market', label: '市场买卖' },
+                ],
+              },
+              notes: (
+                <>
+                  <details className="ds-disclosure">
+                    <summary>
+                      <span>支持范围与资料来源</span>
+                      <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+                    </summary>
+                    <p>
+                      按 {relic.data.meta.patch} 固定数据估算。支持全部{Object.keys(relic.data.civs).length}个本站常规文明；阿兹特克团队黄金倍率{' '}
+                      {relic.data.modifiers.aztecs.displayValue}，勃艮第团队每件食物 {relic.data.modifiers.burgundians.displayValue}／游戏分钟，本方大干道黄金倍率{' '}
+                      {relic.data.modifiers.grandTrunkRoad.displayValue}，单一对手无神论黄金及食物倍率 {relic.data.modifiers.atheism.displayValue}。
+                    </p>
+                    <p>每件圣物的收入来自游戏数据里各文明的圣物产出参数和相关效果，按已存放的圣物数量判断立陶宛等门槛。修道院本身不产出这项收入，修道院工作速度加成不会放大圣物收益。</p>
+                    <p>亚美尼亚免费圣物如已存放，计入输入数量，不再自动加一件。修道院与强化教堂采用相同收入参数；其他普通团队加成不会凭文案套用成圣物收益。</p>
+                    <p>仅算固定数量、固定生效状态和固定期间；不模拟抢夺、携带路程、途中增减、研究完成时刻、战役触发或自制场景奖励。状态未知、期间变化或历史旧链多个无神论来源均未核实，暂停黄金、食物及金耗覆盖。</p>
+                    <p className="relic-note">
+                      原立陶宛效果还含{relic.data.lithuanians.extraRawTargets.map((u) => u.zh).join('、')}，普通立陶宛科技树不可用，未列入上述普通适用单位。
+                    </p>
+                    <p className="relic-provenance">
+                      数据所用游戏 .dat 的固定版本与校验信息见<Link to="/about-data">关于数据</Link>。核对日：{relic.data.meta.semanticsChecked}。
+                    </p>
+                    <div className="tool-foot-ext-links">
+                      <a
+                        className="tool-foot-ext-link"
+                        href={`https://github.com/${relic.data.meta.datSource.repo}/blob/${relic.data.meta.datSource.commit}/${relic.data.meta.datSource.path}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <span>所用游戏数据</span>
+                        <Icon name="external-link" />
+                      </a>
+                      <a className="tool-foot-ext-link" href={relic.data.meta.fieldSemantics.resources} target="_blank" rel="noreferrer">
+                        <span>资源与时间单位说明</span>
+                        <Icon name="external-link" />
+                      </a>
+                      <a className="tool-foot-ext-link" href={relic.data.meta.fieldSemantics.effectTypes} target="_blank" rel="noreferrer">
+                        <span>效果类型说明</span>
+                        <Icon name="external-link" />
+                      </a>
+                    </div>
+                  </details>
+                  <p>条件不会带入。到持续生产核对文明、时代和产线，再启用多元供给，核对圣物件数与科技。</p>
+                  <p>
+                    生产仅接受 <span className="num nw">0–20 件</span>。无神论须确认是否生效，大干道还受时代限制。
+                  </p>
+                </>
+              ),
+            }
+          : undefined
       }
     />
   );

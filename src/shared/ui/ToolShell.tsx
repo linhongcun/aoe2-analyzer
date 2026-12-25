@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
-import { ToolRelated, type ToolRelatedLink } from './ToolPageHeader';
+import { ToolRelated, type ToolRelatedLayout, type ToolRelatedLink } from './ToolPageHeader';
 import './toolShell.css';
 
 const DEFAULT_NUM_UNIT_RE = /(\d+(?:\.\d+)?(?:[–-]\d+(?:\.\d+)?)?(?:\s*(?:分钟|游戏秒|格|字|笔|生命|HP))?)/g;
@@ -147,13 +147,34 @@ export function ToolGrid({ children, className }: { children: ReactNode; classNa
 }
 
 /** 双栏和通栏结果之后的口径说明与相关工具。 */
-export function ToolFooter({ children, related }: { children?: ReactNode; related?: { label?: string; links: ToolRelatedLink[] } }) {
+export function ToolFooter({
+  children,
+  related,
+  layout,
+  className,
+  dataT,
+}: {
+  children?: ReactNode;
+  related?: { label?: string; links: ToolRelatedLink[]; layout?: ToolRelatedLayout; hideLabelFromSR?: boolean };
+  layout?: 'default' | 'split-single';
+  className?: string;
+  dataT?: string;
+}) {
   const links = related?.links ?? [];
-  if (children == null && links.length === 0) return null;
+  const hasNotes = children != null && children !== false;
+  if (!hasNotes && links.length === 0) return null;
+  const cls = ['tool-foot', layout === 'split-single' ? 'is-split-single' : '', className].filter(Boolean).join(' ');
   return (
-    <div className="tool-foot">
-      {children != null && children !== false && <div className="tool-foot-notes ds-muted-sm">{children}</div>}
-      {links.length > 0 && <ToolRelated label={related?.label} links={links} />}
+    <div className={cls} data-t={dataT}>
+      {hasNotes && <div className="tool-foot-notes ds-muted-sm">{children}</div>}
+      {links.length > 0 && (
+        <ToolRelated
+          label={related?.label}
+          links={links}
+          layout={related?.layout}
+          hideLabelFromSR={related?.hideLabelFromSR}
+        />
+      )}
     </div>
   );
 }

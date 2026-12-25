@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { TOWN_CENTER_ID, townCenterBuildTimes } from '../../domain/buildTimeFacts';
 import {
@@ -25,7 +24,6 @@ import {
 } from './constructionFormat';
 
 const NUM_UNIT_RE = /([+\-\u2212]?\d+(?:\.\d+)?(?:\s*(?:秒|村民秒|格|人))?)/g;
-const OPENAGE_BUILD_SPEED_URL = 'https://github.com/SFTtech/openage/blob/master/doc/reverse_engineering/game_mechanics/build_speed.md';
 const DIFF_ICON = { better: 'arrow-down', worse: 'arrow-up', even: 'minus' } as const;
 
 export interface ConstructionResultProps {
@@ -44,20 +42,6 @@ export interface ConstructionResultProps {
   onFocusShapeTech: () => void;
   onFocusField: (id: string) => void;
   onReturnToBuilders: () => void;
-}
-
-function ConSourceLinks({ buildingId, showBack }: { buildingId: number; showBack: boolean }) {
-  return (
-    <div className="con-source-links ds-row-wrap ds-muted-sm">
-      <a href={OPENAGE_BUILD_SPEED_URL} target="_blank" rel="noreferrer">公开多人施工规则</a>
-      {showBack && (
-        <>
-          <span aria-hidden="true">·</span>
-          <Link to={`/building/${buildingId}`}>返回建筑详情</Link>
-        </>
-      )}
-    </div>
-  );
 }
 
 export function ConstructionResult({
@@ -119,7 +103,6 @@ export function ConstructionResult({
             )}
           </div>
         </section>
-        <ConSourceLinks buildingId={config.buildingId} showBack={Boolean(building)} />
       </div>
     );
   }
@@ -304,8 +287,6 @@ export function ConstructionResult({
           </button>
         </div>
       </section>
-
-      <ConSourceLinks buildingId={config.buildingId} showBack />
     </div>
   );
 }

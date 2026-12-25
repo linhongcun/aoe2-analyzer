@@ -436,11 +436,11 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
       }
       footer={{
         related: {
-          label: '相关入口',
+          label: '相关工具',
           links: [
             { to: `/unit/${u.id}`, label: `查看${u.zh}详情` },
             { to: `/building/${b.id}`, label: `查看${b.zh}详情` },
-            { to: '/garrison-healing', label: '驻军回血（默认条件）' },
+            { to: '/garrison-healing', label: '驻军回血', suffix: '（默认条件）', spanFull: true },
           ],
         },
         notes: (

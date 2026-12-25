@@ -337,7 +337,7 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
     ...(currentBuilding ? [{ to: `/building/${currentBuilding.id}?tab=garrison`, label: '查看驻军预览' }] : []),
     ...(currentBuilding ? [{ to: `/building/${currentBuilding.id}`, label: `查看${currentBuilding.zh}详情` }] : []),
     ...(currentUnit ? [{ to: `/unit/${currentUnit.id}`, label: `查看${currentUnit.zh}详情` }] : []),
-    { to: '/siege', label: '攻城拆建筑（默认条件）' },
+    { to: '/siege', label: '攻城拆建筑', suffix: '（默认条件）' },
   ];
 
   return (
@@ -379,7 +379,7 @@ function HealingBody({ ctx }: { ctx: HealingContext }) {
         )
       }
       footer={{
-        related: { label: '相关入口', links: relatedLinks },
+        related: { label: '相关工具', links: relatedLinks },
         notes: (
           <details className="healing-model-details ds-disclosure" data-testid="healing-model-details">
             <summary>

@@ -206,10 +206,6 @@ section.production-page[data-testid='production-page'] .production-summary [data
 .production-empty-box strong { display: block; margin-bottom: var(--space-1); }
 .production-summary-foot-note { margin: var(--space-3) 0 0; }
 
-section.production-page[data-testid='production-page'] > .tool-foot { margin-top: var(--space-8); padding: var(--space-5) var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-1); }
-section.production-page[data-testid='production-page'] > .tool-foot .tool-related-link { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-pill); background: var(--color-surface-2); }
-section.production-page[data-testid='production-page'] > .tool-foot .tool-related-label { align-self: center; }
-
 /* —— 资源卡网格与无开销单人速率折叠区（持续生产与阵容补给共享） —— */
 [data-testid='production-page'] #production-summary .production-paused-note { margin: 0 0 var(--space-3); color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.5; }
 .production-resources-block { container-type: inline-size; display: grid; gap: var(--space-3); min-width: 0; }
@@ -305,7 +301,6 @@ section.production-page[data-testid='production-page'] > .tool-foot .tool-relate
   .army-supply .production-line-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .production-summary-return { display: none; }
   section.production-page[data-testid='production-page'] .production-summary [data-testid='production-total'] { font-size: 38px; }
-  section.production-page[data-testid='production-page'] > .tool-foot { margin-top: var(--space-6); padding: var(--space-4); border-radius: var(--radius-lg); }
   .production-step-diff-row { grid-template-columns: minmax(42px, auto) minmax(0, 1fr) minmax(0, 1fr); }
   :is(.production-resource-head, .supply-resource-head) > strong { font-size: 18px; }
 }

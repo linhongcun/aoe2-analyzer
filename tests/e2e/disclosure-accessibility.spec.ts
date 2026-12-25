@@ -116,7 +116,7 @@ async function assertDisclosureHealthy(
   }
 }
 
-test('工具页脚 4 处、默认展开 2 处与三目录速览：双主题与 1280/390/360 断言', async ({ page, openHash }) => {
+test('工具页脚 5 处、默认展开 2 处与三目录速览：双主题与 1280/390/360 断言', async ({ page, openHash }) => {
   test.setTimeout(120_000);
   const enableSupplyLedger = async () => {
     const toggle = page.locator('#production-supply-toggle');
@@ -133,12 +133,14 @@ test('工具页脚 4 处、默认展开 2 处与三目录速览：双主题与 1
     selector: string;
     initialOpen: boolean;
     textCheck: RegExp;
+    isToolFooter?: boolean;
     setup?: () => Promise<void>;
   }[] = [
-    { path: '/siege', ready: '[data-testid="siege-page"]', selector: 'details.siege-model-details', initialOpen: false, textCheck: /村民维修/ },
-    { path: '/garrison-healing', ready: '[data-testid="garrison-healing-page"]', selector: 'details.healing-model-details', initialOpen: false, textCheck: /僧侣主动治疗/ },
-    { path: '/production', ready: '[data-testid="production-page"]', selector: 'details.production-methodology', initialOpen: false, textCheck: /农田补种/ },
-    { path: '/market', ready: '.market-page', selector: 'details.market-method', initialOpen: false, textCheck: /四舍五入/ },
+    { path: '/siege', ready: '[data-testid="siege-page"]', selector: 'details.siege-model-details', initialOpen: false, textCheck: /村民维修/, isToolFooter: true },
+    { path: '/garrison-healing', ready: '[data-testid="garrison-healing-page"]', selector: 'details.healing-model-details', initialOpen: false, textCheck: /僧侣主动治疗/, isToolFooter: true },
+    { path: '/production', ready: '[data-testid="production-page"]', selector: 'details.production-methodology', initialOpen: false, textCheck: /农田补种/, isToolFooter: true },
+    { path: '/market', ready: '.market-page', selector: 'details.market-method', initialOpen: false, textCheck: /四舍五入/, isToolFooter: true },
+    { path: '/relic-income', ready: '[data-testid="relic-income-page"] .tool-foot', selector: '.tool-foot-notes > details.ds-disclosure', initialOpen: false, textCheck: /修道院工作速度/, isToolFooter: true },
     { path: '/production', ready: '[data-testid="production-page"]', setup: enableSupplyLedger, selector: 'details.supply-ledger-details', initialOpen: true, textCheck: /供给总人口/ },
     { path: '/building/82', ready: '#building h1', selector: 'details.bd-repair-source-details', initialOpen: false, textCheck: /外部参考/ },
     { path: '/building/109', ready: '#building h1', selector: 'details.bd-repair-source-details', initialOpen: false, textCheck: /团队加成/ },
@@ -158,16 +160,63 @@ test('工具页脚 4 处、默认展开 2 处与三目录速览：双主题与 1
           checkContrast: true,
           checkKeyboard: width === 1280 || (width === 360 && theme === 'light'),
         });
+        if (c.isToolFooter) {
+          const metrics = await details.evaluate((el) => {
+            const foot = el.closest('.tool-foot-notes') ?? el.parentElement!;
+            const sum = el.querySelector(':scope > summary')!;
+            const chev = sum.querySelector('.ds-disclosure-chevron')!;
+            const fr = foot.getBoundingClientRect();
+            const sr = sum.getBoundingClientRect();
+            const cr = chev.getBoundingClientRect();
+            return {
+              rightGap: Math.abs(fr.right - cr.right),
+              widthGap: Math.abs(fr.width - sr.width),
+            };
+          });
+          expect(metrics.rightGap, `${c.path} ${width} ${theme} chevron flush right`).toBeLessThanOrEqual(2);
+          expect(metrics.widthGap, `${c.path} ${width} ${theme} summary full width`).toBeLessThanOrEqual(2);
+        }
         if (!c.initialOpen && width === 1280 && theme === 'light') {
           const urlBefore = page.url();
-          await details.locator('> summary').click();
+          const summary = details.locator('> summary');
+          if (c.isToolFooter) {
+            await summary.scrollIntoViewIfNeeded();
+            const sb = (await summary.boundingBox())!;
+            await page.mouse.click(sb.x + sb.width / 2, sb.y + sb.height / 2);
+            await expect(details, `${c.path} mid-row click opens`).toHaveAttribute('open', '');
+            const pWidth = await details.locator('p').first().evaluate((p) => p.getBoundingClientRect().width);
+            const sWidth = sb.width;
+            expect(pWidth, `${c.path} expanded prose stays constrained near 80ch`).toBeLessThan(sWidth - 100);
+          } else {
+            await summary.click();
+          }
           await expect(details).toContainText(c.textCheck);
           expect(page.url()).toBe(urlBefore);
-          await details.locator('> summary').click();
+          await summary.click();
+          await expect(details).not.toHaveAttribute('open');
         }
       }
     }
   }
+});
+
+test('工具页脚折叠开合保留当前输入与计算结果', async ({ page, openHash }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openHash('/relic-income', { ready: '[data-testid="relic-income-page"] .tool-foot', waitFonts: true });
+  await page.locator('#relic-count').fill('5');
+  const rateBefore = await page.getByTestId('relic-rate-Gold').textContent();
+  const urlBefore = page.url();
+  const details = page.locator('.tool-foot-notes > details.ds-disclosure').first();
+  const summary = details.locator('> summary');
+  await summary.scrollIntoViewIfNeeded();
+  const sb = (await summary.boundingBox())!;
+  await page.mouse.click(sb.x + sb.width / 2, sb.y + sb.height / 2);
+  await expect(details).toHaveAttribute('open', '');
+  await page.mouse.click(sb.x + sb.width / 2, sb.y + sb.height / 2);
+  await expect(details).not.toHaveAttribute('open');
+  expect(page.url()).toBe(urlBefore);
+  await expect(page.locator('#relic-count')).toHaveValue('5');
+  expect(await page.getByTestId('relic-rate-Gold').textContent()).toBe(rateBefore);
 });
 
 test('三目录速览（单位 / 建筑 / 科技）可用文明折叠计数同行不折行且可就地展开', async ({ page, openHash }) => {

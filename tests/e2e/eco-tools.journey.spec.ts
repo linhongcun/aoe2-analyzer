@@ -126,3 +126,79 @@ test('/construction: multi-builder speed, idle-gather loss, Sicilians/Cumans TC 
   await expectAxeClean(page, { include: 'main .pane', tags: AXE_TAGS, label: 'construction axe' });
   await expectNoHorizontalOverflow(page);
 });
+
+test('工具页页尾统一：9 页单一相关工具地标、模拟器双场景与手机排数/命中核验', async ({ page }) => {
+  test.setTimeout(120_000);
+  const oldLabels = ['相关入口', '相关经济工具', '去算分民'];
+  const routes: readonly { path: string; ready: string; maxRows360: number }[] = [
+    { path: '/siege', ready: '[data-testid="siege-page"] .tool-foot', maxRows360: 2 },
+    { path: '/garrison-healing', ready: '[data-testid="garrison-healing-page"] .tool-foot', maxRows360: 2 },
+    { path: '/production', ready: '[data-testid="production-page"] .tool-foot', maxRows360: 2 },
+    { path: '/production?mode=train-total', ready: '[data-testid="train-total-page"] .tool-foot', maxRows360: 1 },
+    { path: '/market', ready: '.market-page .tool-foot', maxRows360: 1 },
+    { path: '/dashboard', ready: '#dashboard .tool-foot', maxRows360: 3 },
+    { path: '/dashboard?tab=combat', ready: '#dashboard .tool-foot', maxRows360: 3 },
+    { path: '/eco-payoff', ready: '[data-testid="eco-payoff-page"] .tool-foot', maxRows360: 1 },
+    { path: '/relic-income', ready: '[data-testid="relic-income-page"] .tool-foot', maxRows360: 2 },
+    { path: '/simulator?u=38&civ=Franks&age=3&techs=39,67,81,82&cmp=Mongols', ready: '[data-t="simw-related-tools"]', maxRows360: 3 },
+    { path: '/simulator?u=1260&civ=Cumans&age=4', ready: '[data-t="simw-related-tools"]', maxRows360: 3 },
+    { path: '/construction', ready: '[data-testid="construction-page"] .tool-foot', maxRows360: 1 },
+  ];
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const r of routes) {
+    await openRoute(page, r.path, r.ready);
+    await expectNoHorizontalOverflow(page, `${r.path} 360`);
+    const foot = page.locator('.tool-foot').first();
+    await expect(foot).toBeVisible();
+    const bg = await foot.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(bg, `${r.path} transparent footer bg`).toMatch(/rgba\(0,\s*0,\s*0,\s*0\)|transparent/);
+    const nav = foot.locator('nav.tool-related[aria-label="相关工具"]');
+    await expect(nav, `${r.path} single 相关工具 nav`).toHaveCount(1);
+    const footText = (await foot.textContent()) ?? '';
+    for (const old of oldLabels) expect(footText, `${r.path} removes ${old}`).not.toContain(old);
+    const rowCount = await nav.locator('a.tool-related-link').evaluateAll((els) => {
+      const tops = els.map((e) => Math.round(e.getBoundingClientRect().top / 6));
+      return new Set(tops).size;
+    });
+    expect(rowCount, `${r.path} 360 link rows <= ${r.maxRows360}`).toBeLessThanOrEqual(r.maxRows360);
+    const lastLink = nav.locator('a.tool-related-link').last();
+    await lastLink.scrollIntoViewIfNeeded();
+    const hitOk = await lastLink.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const topEl = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return Boolean(topEl && (el === topEl || el.contains(topEl)));
+    });
+    expect(hitOk, `${r.path} last footer link unobstructed`).toBe(true);
+  }
+
+  // 模拟器法兰克骑士：页尾位于 #sim-full-result 之后，仅 1 处带方案 PK
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openRoute(page, '/simulator?u=38&civ=Franks&age=3&techs=39,67,81,82&cmp=Mongols', '[data-t="simw-related-tools"]');
+  const isSiblingAfterResult = await page.evaluate(() => {
+    const res = document.getElementById('sim-full-result');
+    const foot = document.querySelector('[data-t="simw-related-tools"]');
+    return Boolean(res && foot && !res.contains(foot) && (res.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  expect(isSiblingAfterResult, 'simulator footer sits after #sim-full-result').toBe(true);
+  const simFoot = page.locator('[data-t="simw-related-tools"]');
+  await expect(simFoot.locator('[data-t="simw-goto-duel"]')).toHaveAttribute('href', /a=38\.Franks\.3\.39-67-81-82&m=1/);
+  await expect(simFoot.locator('a', { hasText: '单位 PK' })).toHaveCount(1);
+  await expect(simFoot).not.toContainText('单位详情只带单位形态和文明');
+  await expect(simFoot.locator('.simw-group-nav')).toHaveCount(0);
+
+  // 模拟器库曼精锐钦察：issue 2246 退路
+  await openRoute(page, '/simulator?u=1260&civ=Cumans&age=4', '[data-t="simw-related-tools"]');
+  await expect(page.locator('[data-t="simw-duel-unsupported"]')).toContainText('单位 PK 无法完整接收当前方案，请重新选择。');
+  await expect(page.locator('[data-t="simw-goto-duel"]')).toHaveCount(0);
+  await expect(page.locator('[data-t="simw-related-tools"] a', { hasText: '单位 PK（默认条件）' })).toHaveAttribute('href', /#\/duel$/);
+
+  // 训练总价无效文明 & 多人施工无效建筑
+  await openRoute(page, '/production?mode=train-total&civ=NoSuchCiv&age=3', '[data-testid="train-total-page"] .tool-foot');
+  await expect(page.locator('.tool-foot')).toContainText('当前文明无效，不能打开文明详情。');
+  await openRoute(page, '/construction?cv=1&civ=Britons&age=2&techs=&builders=2&baseline=1&tc=1&task=&walk=3&farm=0&building=99999', '[data-testid="construction-page"] .tool-foot');
+  await expect(page.locator('.tool-foot nav.tool-related')).toHaveCount(0);
+  const conSrc = page.locator('.tool-foot a', { hasText: '公开多人施工规则' });
+  await expect(conSrc).toHaveAttribute('target', '_blank');
+  await expect(conSrc).toHaveAttribute('aria-label', '公开多人施工规则（算法依据，外链）');
+});

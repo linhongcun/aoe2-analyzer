@@ -31,6 +31,7 @@ import { ConstructionTechsCard } from './ConstructionTechsCard';
 import './construction.css';
 
 const QUICK_BUILDERS = [1, 2, 4, 6, 8] as const;
+const OPENAGE_BUILD_SPEED_URL = 'https://github.com/SFTtech/openage/blob/master/doc/reverse_engineering/game_mechanics/build_speed.md';
 const TC_NOTE_BUILDINGS = new Set([TOWN_CENTER_ID, 82, 79, 234, 235, 236, 1665]);
 const CON_HEADER = {
   flush: true,
@@ -452,6 +453,30 @@ function ConstructionBody({
           onReturnToBuilders={() => focusCalculatorControl('construction-builders')}
         />
       }
+      footer={{
+        layout: 'split-single',
+        related: currentBuilding
+          ? {
+              label: '相关工具',
+              links: [{ to: `/building/${currentBuilding.id}`, label: `查看${currentBuilding.zh}详情` }],
+            }
+          : undefined,
+        notes: (
+          <div className="tool-foot-source-block">
+            <span className="tool-foot-source-label" aria-hidden="true">算法依据（外链）</span>
+            <a
+              className="tool-foot-ext-link"
+              href={OPENAGE_BUILD_SPEED_URL}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="公开多人施工规则（算法依据，外链）"
+            >
+              <span>公开多人施工规则</span>
+              <Icon name="external-link" />
+            </a>
+          </div>
+        ),
+      }}
     />
   );
 }

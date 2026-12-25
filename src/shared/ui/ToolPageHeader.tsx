@@ -13,26 +13,102 @@ export type ToolHeadAction = {
   popup?: 'dialog';
 };
 
-export type ToolRelatedLink = { to: string; label: string } | { label: string };
+export type ToolRelatedLayout = 'default' | 'compact-3' | 'inline-single' | 'pairs-2';
+
+export type ToolRelatedLink =
+  | {
+      to: string;
+      label: string;
+      /** 可选富文本节点（如包裹 .num.nw），不传时直接渲染 label。 */
+      content?: ReactNode;
+      /** 括号条件后缀，属于同一点击热区与可访问名称。 */
+      suffix?: string;
+      /** 带方案主跳转强调（如「带方案去单位 PK」）。 */
+      primary?: boolean;
+      /** 仅关联当前链接的独立长提示（通过 aria-describedby 关联）。 */
+      note?: string;
+      /** 外部已有说明元素的 id（如模拟器页尾说明）。 */
+      describedBy?: string;
+      /** 窄屏两列网格下占满整行。 */
+      spanFull?: boolean;
+      /** 语义/测试钩子（写入 data-t）。 */
+      testHook?: string;
+      /** 读屏覆盖名称。 */
+      ariaLabel?: string;
+    }
+  | {
+      label: string;
+      content?: ReactNode;
+      tone?: 'warn';
+      spanFull?: boolean;
+      testHook?: string;
+    };
+
+function renderRelatedLinkNode(link: Extract<ToolRelatedLink, { to: string }>, describedBy?: string) {
+  const cls = ['tool-related-link', link.primary ? 'is-primary' : '', link.spanFull ? 'is-span-full' : ''].filter(Boolean).join(' ');
+  return (
+    <Link
+      key={link.to + link.label}
+      className={cls}
+      to={link.to}
+      aria-label={link.ariaLabel}
+      aria-describedby={describedBy}
+      data-t={link.testHook}
+    >
+      <span className="tool-related-link-text">
+        <span>{link.content ?? link.label}</span>
+        {link.suffix && <span className="tool-related-suffix">{link.suffix}</span>}
+      </span>
+      <Icon name="chevron-right" />
+    </Link>
+  );
+}
 
 /** 相关工具一行。页头或页脚都可以放，热区沿用 44px。没有地址的项只显示为说明文字。 */
-export function ToolRelated({ label, links, flush = false }: { label?: string; links: ToolRelatedLink[]; flush?: boolean }) {
+export function ToolRelated({
+  label,
+  links,
+  flush = false,
+  layout = 'default',
+  hideLabelFromSR = false,
+}: {
+  label?: string;
+  links: ToolRelatedLink[];
+  flush?: boolean;
+  layout?: ToolRelatedLayout;
+  hideLabelFromSR?: boolean;
+}) {
+  const baseId = useId();
   if (!links.length) return null;
+  const title = label ?? '相关工具';
+  const navCls = ['tool-related', flush ? 'tool-related-flush' : '', layout !== 'default' ? `is-${layout}` : ''].filter(Boolean).join(' ');
   return (
-    <nav className={flush ? 'tool-related tool-related-flush' : 'tool-related'} aria-label={label ?? '相关工具'}>
-      <span className="tool-related-label ds-muted-sm">{label ?? '相关工具'}</span>
-      {links.map((link) =>
-        'to' in link ? (
-          <Link key={link.to + link.label} className="tool-related-link" to={link.to}>
-            {link.label}
-            <Icon name="chevron-right" />
-          </Link>
-        ) : (
-          <span key={link.label} className="tool-related-text ds-muted-sm">
-            {link.label}
-          </span>
-        ),
-      )}
+    <nav className={navCls} aria-label={title}>
+      <span className="tool-related-label ds-muted-sm" aria-hidden={hideLabelFromSR || undefined}>
+        {title}
+      </span>
+      {links.map((link, index) => {
+        if (!('to' in link)) {
+          const textCls = ['tool-related-text ds-muted-sm', link.tone === 'warn' ? 'is-warn' : '', link.spanFull ? 'is-span-full' : ''].filter(Boolean).join(' ');
+          return (
+            <span key={link.label} className={textCls} data-t={link.testHook}>
+              {link.content ?? link.label}
+            </span>
+          );
+        }
+        if (link.note) {
+          const noteId = `${baseId}-note-${index}`;
+          return (
+            <div key={link.to + link.label} className="tool-related-pair">
+              {renderRelatedLinkNode(link, link.describedBy ?? noteId)}
+              <span id={noteId} className="tool-related-note ds-muted-sm">
+                {link.note}
+              </span>
+            </div>
+          );
+        }
+        return renderRelatedLinkNode(link, link.describedBy);
+      })}
     </nav>
   );
 }

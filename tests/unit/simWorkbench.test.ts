@@ -497,7 +497,6 @@ describe('科技模拟器并排工作台视图、差额模型、账单与 PK 导
           civNotes: [],
           teamBonuses: [],
           stepDiff: null,
-          duelExport: { supported: true, href: '/duel' },
           highlightTargetId: null,
           resultHeadingRef: { current: null },
           onJumpTarget: () => {},

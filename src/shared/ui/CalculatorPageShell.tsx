@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import { CalcDock } from './CalcDock';
 import { Icon } from './Icon';
-import { ToolPageHeader, type ToolHeadAction, type ToolRelatedLink } from './ToolPageHeader';
+import { ToolPageHeader, type ToolHeadAction, type ToolRelatedLayout, type ToolRelatedLink } from './ToolPageHeader';
 import { ManualShareLink, ToolFooter, ToolGrid } from './ToolShell';
 import './calculator-shell.css';
 
@@ -63,7 +63,10 @@ export interface CalculatorPageShellProps {
   readonly afterGrid?: ReactNode;
   readonly footer?: {
     readonly notes?: ReactNode;
-    readonly related?: { label?: string; links: ToolRelatedLink[] };
+    readonly layout?: 'default' | 'split-single';
+    readonly className?: string;
+    readonly dataT?: string;
+    readonly related?: { label?: string; links: ToolRelatedLink[]; layout?: ToolRelatedLayout; hideLabelFromSR?: boolean };
   };
 }
 
@@ -172,7 +175,11 @@ export function CalculatorPageShell({
       {banners && <div className="calc-shell-banners">{banners}</div>}
       {hasBodyOverride ? bodyOverride : <ToolGrid className={gridClassName}>{gridChildren ?? <>{form}{result}</>}</ToolGrid>}
       {afterGrid}
-      {footer && <ToolFooter related={footer.related}>{footer.notes}</ToolFooter>}
+      {footer && (
+        <ToolFooter related={footer.related} layout={footer.layout} className={footer.className} dataT={footer.dataT}>
+          {footer.notes}
+        </ToolFooter>
+      )}
     </section>
   );
 }
