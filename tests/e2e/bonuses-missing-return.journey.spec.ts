@@ -62,8 +62,8 @@ test('bonus missing return forward and reverse first keys only receive minimal a
   const keyCases = [
     { width: 390, height: 844, term: '法兰克', key: 'Tab', target: 'link', theme: 'light' },
     { width: 390, height: 844, term: 'qqqzzzx', key: 'Tab', target: 'clear', theme: 'dark' },
-    { width: 390, height: 844, term: 'qqqzzzx', key: 'Shift+Tab', target: 'level-all', theme: 'light' },
-    { width: 360, height: 844, term: 'qqqzzzx', key: 'Shift+Tab', target: 'level-all', theme: 'light' },
+    { width: 390, height: 844, term: 'qqqzzzx', key: 'Shift+Tab', target: 'filter-toggle', theme: 'light' },
+    { width: 360, height: 844, term: 'qqqzzzx', key: 'Shift+Tab', target: 'filter-toggle', theme: 'light' },
     { width: 640, height: 360, term: 'qqqzzzx', key: 'Tab', target: 'clear', theme: 'light' },
     { width: 721, height: 844, term: '法兰克', key: 'Shift+Tab', target: 'level-all', theme: 'light' },
   ] as const;
@@ -77,6 +77,10 @@ test('bonus missing return forward and reverse first keys only receive minimal a
         await nextFrames(page, 3);
         if (item.target === 'link') await expect(page.locator('#blist .bg-head a').first()).toBeFocused();
         if (item.target === 'clear') await expect(page.locator('#blist.bon-empty button')).toBeFocused();
+        if (item.target === 'filter-toggle') {
+          await expect(page.locator('#bonuses .cat-filter-toggle')).toBeFocused();
+          await expect(page.locator('#bonuses .cat-filter-toggle')).toHaveAttribute('aria-expanded', 'false');
+        }
         if (item.target === 'level-all') {
           await expect(page.getByRole('radiogroup', { name: '计入' }).getByRole('radio', { name: '全部', exact: true })).toBeFocused();
         }
@@ -105,6 +109,8 @@ test('bonus missing zero-result clear key restores empty query, both filters, fu
       await expect(page.locator('#bq')).toHaveValue('');
       await expect(page.locator('#bq')).toBeFocused();
       await expect(page.locator('[data-bon-return="true"]')).toHaveCount(0);
+      await page.locator('#bonuses .cat-filter-toggle').click();
+      await expect(page.locator('#bonuses .cat-filter-toggle')).toHaveAttribute('aria-expanded', 'true');
       await expect(page.getByRole('radiogroup', { name: '类别' }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute('aria-checked', 'true');
       await expect(page.getByRole('radiogroup', { name: '计入' }).getByRole('radio', { name: '全部', exact: true })).toHaveAttribute('aria-checked', 'true');
     },
@@ -231,7 +237,7 @@ test('bonus missing return falls back to search selection and stops when both fo
       const g = await readBonusMissingGeometry(page);
       expect(g.selection).toEqual([3, 3, 'forward']);
       expect(g.activeClass).toContain('bon-return-focus');
-      expect(g.activeOutlineWidth).toBe('2px');
+      expect(g.activeOutlineWidth).toBe('3px');
       expect(g.activeOutlineStyle).toBe('solid');
       await expectActiveFocusFrameClear(page);
     },

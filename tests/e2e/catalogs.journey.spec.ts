@@ -269,7 +269,7 @@ const CATALOG_SPOTS: readonly CatalogSpot[] = [
   { key: 'buildings', route: '/buildings', input: '#bq', sample: '兵营', surface: 'surface-2' },
   { key: 'civs', route: '/civs', input: '#q', sample: '法兰克', surface: 'surface-2' },
   { key: 'maps', route: '/maps', input: '#map-search-input', sample: '阿拉伯', surface: 'surface-2' },
-  { key: 'bonuses', route: '/bonuses', input: '#bq', sample: '法兰克', surface: 'control', trigger: '#bon-jump', popTarget: 'bonuses-civ-picker' },
+  { key: 'bonuses', route: '/bonuses', input: '#bq', sample: '法兰克', surface: 'surface-2', trigger: '#bon-jump', popTarget: 'bonuses-civ-picker' },
 ];
 
 test('catalog and civilization picker placeholders meet AA in the 240-point state matrix', async ({ page }, testInfo) => {
