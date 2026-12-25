@@ -4,7 +4,7 @@ import type { DuelCapPatch } from '../../../domain/duelCapCompare';
 import type { Mode } from '../../../domain/duelState';
 import type { SimContext } from '../../../domain/simulator';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
-import { formatMountedShort, formatShareGroupAlive } from '../logic/dismountFormat';
+import { formatShareGroupAlive } from '../logic/dismountFormat';
 import type { DuelBattleEnvView } from '../logic/duelEnvView';
 import { standingOpeningDelta } from '../logic/duelKiteView';
 import { duelOutcomeTitle } from '../logic/duelOutcomeCopy';
@@ -15,7 +15,7 @@ import { formatGameSeconds } from '../logic/duelTime';
 import { buildSingleFriendlyFireResultView, singleDuelHasModeledSplash } from '../logic/friendlyFireView';
 import { buildSim2dGroupTimelineMounted, computeSim2dEngagedSeconds, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { BattleEnvResultBanner } from './BattleEnvResultBanner';
-import { GroupContact, Sim2dGroupSummary } from './ContactSummary';
+import { GroupContact, Sim2dGroupMechanicsRow, Sim2dGroupSummary } from './ContactSummary';
 import { CounterSummary } from './CounterSummary';
 import { DamageBreakdown } from './DamageBreakdown';
 import { DuelAnalysisLinks } from './DuelAnalysisLinks';
@@ -79,7 +79,6 @@ export function Group({
   const isDisengaged = s ? s.status === 'disengaged' : fbGroup?.status === 'disengaged';
   const disengagedAt = s ? (sim!.kiteSummary.disengagedAt ?? s.duration) : (fbGroup?.contact.kite?.disengagedAt ?? fbGroup?.duration ?? 0);
   const aAlive = s ? s.a.total.alive : fbGroup!.aAlive, bAlive = s ? s.b.total.alive : fbGroup!.bAlive;
-  const hasAnyDis = Boolean(s && (s.a.total.dismountedAlive > 0 || s.b.total.dismountedAlive > 0));
   const winnerTotals = s && (s.winner === 'a' || s.winner === 'b') ? s[s.winner].total : null;
   const shareMode = s ? 'sim2d' : outcome.engineKind === 'analytic-fallback' ? 'analytic-fallback' : 'static-fallback';
   const shareStats: [string, string | number][] = s
@@ -123,7 +122,7 @@ export function Group({
       />
       {sim ? (
         <Sim2dGroupSummary
-          summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening} friendlyFireOnAllies={friendlyFireOnAllies}
+          summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening}
           a={{ fighter: A.F, count: na, trample: A.trample, rangedSplash: A.rangedSplash, passThrough: A.passThrough }}
           b={{ fighter: B.F, count: nb, trample: B.trample, rangedSplash: B.rangedSplash, passThrough: B.passThrough }}
         />
@@ -140,33 +139,42 @@ export function Group({
             <section className="duel-result-card" data-t="duel-damage-analysis" aria-label="伤害原因">
               <h3>伤害原因</h3>
               <CounterSummary a={A.F} b={B.F} />
-              <table className={`stat duel-tab${hasAnyDis ? ' duel-tab-dismount' : ''}`}>
-                <tbody>
-                  <tr>
-                    <td>数量</td>
-                    {([['A', na, aAlive, s?.a.total.dismountedAlive ?? 0], ['B', nb, bAlive, s?.b.total.dismountedAlive ?? 0]] as const).map(([label, init, alive, dis]) => (
-                      <td key={label} className={s ? 'duel-tab-val' : 'num nw'}>
-                        {s ? (
-                          <><span className="num nw">{label} {init}，剩 {alive}</span>{dis > 0 && <> <span className="duel-tab-sub is-good num nw">（{formatMountedShort(alive, dis)}）</span></>}</>
-                        ) : `${label} ${init}，剩 ${alive}`}
-                      </td>
-                    ))}
-                  </tr>
-                </tbody>
-              </table>
+              {s ? (
+                <Sim2dGroupMechanicsRow
+                  summary={s} friendlyFireOnAllies={friendlyFireOnAllies}
+                  a={{ fighter: A.F, count: na, trample: A.trample, rangedSplash: A.rangedSplash, passThrough: A.passThrough }}
+                  b={{ fighter: B.F, count: nb, trample: B.trample, rangedSplash: B.rangedSplash, passThrough: B.passThrough }}
+                />
+              ) : (
+                <table className="stat duel-tab">
+                  <tbody>
+                    <tr>
+                      <td>数量</td>
+                      {([['A', na, aAlive], ['B', nb, bAlive]] as const).map(([label, init, alive]) => (
+                        <td key={label} className="num nw">{label} {init}，剩 {alive}</td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              )}
               <TradeRow A={A} B={B} na={na} nb={nb} aAlive={aAlive} bAlive={bAlive} budgetMode={budgetMode} dismount={s ? { a: s.a.total, b: s.b.total } : undefined} />
+              {!s && <BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} budgetMode={budgetMode} vils={vils} mins={mins} />}
               {s ? <GroupTimeline sim2d={sim2dTimeline} na={na} nb={nb} /> : <GroupTimeline result={fbGroup!} na={na} nb={nb} />}
               <DamageBreakdown ctx={ctx} a={A} b={B} />
               <DuelAnalysisLinks />
             </section>
-            {s && <DuelFinalLosses summary={s} vm={sim!.viewModel} onSeekTime={seekTime} budgetMode={budgetMode} />}
+            {s && (
+              <DuelFinalLosses
+                summary={s} vm={sim!.viewModel} onSeekTime={seekTime} budgetMode={budgetMode}
+                budgetNode={<BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} budgetMode={budgetMode} vils={vils} mins={mins} />}
+              />
+            )}
           </>
         }
         context={
           <>
             <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={s ? undefined : outcome.fallbackNotice?.kind} />
             <ShareImage title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${summary.headline}`} mode={shareMode} stats={shareStats} note={shareNote} />
-            <BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} budgetMode={budgetMode} vils={vils} mins={mins} />
           </>
         }
       />

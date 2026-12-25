@@ -126,9 +126,9 @@
 #duel .br-dot.is-bldg-proj { border-radius: 0; height: 2px; width: 14px; border-top: 2px dashed var(--color-link); background: transparent; }
 #duel .br-dot.is-bldg-range { border-radius: 999px; border: 1.5px dashed var(--color-warn); background: var(--color-warn-soft); }
 #duel .br-dot.is-bldg-eject { border-radius: 999px; border: 1.5px dashed var(--color-good); background: var(--color-good-soft); }
-#duel .br-bldg-rows { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-2); }
-#duel .br-bldg-row { padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); }
-#duel .br-bldg-row.is-collapsed { background: var(--color-surface-2); border-style: dashed; }
+#duel .br-bldg-rows { display: flex; flex-direction: column; gap: 0; margin-bottom: var(--space-2); }
+#duel .br-bldg-row { padding: var(--space-2) 0; border: 0; border-top: 1px solid var(--color-line); border-radius: 0; background: transparent; }
+#duel .br-bldg-row.is-collapsed { opacity: 0.72; }
 #duel .br-bldg-row.is-collapsed .uico, #duel .br-bldg-row.is-collapsed .uop-noico, #duel .br-bldg-row.is-collapsed .br-bar { opacity: 0.65; }
 #duel .br-fallback-bldg-warn {
   margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-warn); border-radius: var(--radius-sm);
@@ -137,7 +137,7 @@
 /* —— 三段式零双算战损账本 —— */
 #duel .mix-ledger-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2);
-  padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface-2);
+  padding: var(--space-2) 0; border: 0; border-bottom: 1px solid var(--color-line); border-radius: 0; background: transparent;
   font-size: var(--fs-xs); color: var(--color-text-2);
 }
 #duel .mix-ledger-badge {
@@ -158,6 +158,7 @@
 @media (max-width: 640px) {
   #duel .mix-bldg-del-text { display: none; }
   #duel .mix-bldg-preview-grid { grid-template-columns: minmax(0, 1fr); }
+  #duel .mix-results-table.is-ledger td:last-child { grid-column: 1 / -1; }
   #duel .mix-results-table.is-ledger .mix-group-row { display: block; margin-top: var(--space-2); border: 0; background: transparent; padding: 0; }
-  #duel .mix-results-table.is-ledger .mix-group-row th { display: block; width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--color-border); }
+  #duel .mix-results-table.is-ledger .mix-group-row th { display: block; width: 100%; white-space: normal; overflow-wrap: anywhere; border-radius: 0; border: 0; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-line); }
 }

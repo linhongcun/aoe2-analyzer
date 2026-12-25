@@ -61,6 +61,7 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
         <span className="num nw">0%</span> 的特殊远程攻击按每击命中主目标估算。攻击方「无视护甲」时，目标的近战、穿刺护甲不扣；目标「抵抗无视护甲」时照扣。目标带「额外伤害减免」时，近战、穿刺之外的每类伤害按减免比例折减后再合计。同型满额多弹丸单位按单发合计并执行最低{' '}
         <span className="num nw">1</span> 伤害保底后，再乘以每轮发数计为每击伤害。常规近战圆形践踏的副目标伤害在群战与混编交战中按副目标各自护甲（比例践踏）或无视护甲固定真伤结算，不叠加到主目标的单次主伤中。单发主弹的远程溅射与直线穿透副伤同样只在群战与混编交战中结算：副目标各按自身护甲计算，直线穿透再乘副伤倍率，都不叠加到主目标的单次主伤中。
       </p>
+      <div className="damage-breakdown-grid">
       {([['A', a, b], ['B', b, a]] as const).map(([side, attacker, defender]) => {
         const d = damageBreakdown(attacker.F, defender.F);
         const trace = damageSources(ctx, attacker.u, attacker.civ, attacker.age, attacker.sel, new Set(), attacker.relics ?? 0);
@@ -178,6 +179,7 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
           </section>
         );
       })}
+      </div>
     </details>
   );
 }

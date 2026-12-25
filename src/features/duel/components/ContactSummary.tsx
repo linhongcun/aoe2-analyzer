@@ -15,7 +15,6 @@ import {
   type PassThroughInfo, type RangedSplashInfo,
 } from '../../../domain/rangedAoe';
 import type { Sim2dSummary } from '../../../domain/sim2d/types';
-import { formatMountedLong } from '../logic/dismountFormat';
 import { hasAnyKiteEnabled } from '../logic/duelKiteView';
 import { buildSim2dDeployItems } from '../logic/mixedFormationView';
 import type { Sim2dOpeningSummary } from '../logic/sim2dAdapter';
@@ -112,43 +111,31 @@ const ContactShell = ({
   </section>
 );
 
-export function Sim2dGroupSummary({
-  summary, kiteSummary, opening, friendlyFireOnAllies = true, a, b,
+export function Sim2dGroupMechanicsRow({
+  summary, friendlyFireOnAllies = true, a, b,
 }: {
-  summary: Sim2dSummary; kiteSummary: KiteSummary; opening: Sim2dOpeningSummary | null;
-  friendlyFireOnAllies?: boolean; a: Sim2dSummaryLine; b: Sim2dSummaryLine;
+  summary: Sim2dSummary; friendlyFireOnAllies?: boolean; a: Sim2dSummaryLine; b: Sim2dSummaryLine;
 }) {
-  const hasKite = hasAnyKiteEnabled(kiteSummary);
-  const ranged = a.fighter.ranged || b.fighter.ranged;
+  const sides = ([['A', 'a', a, b], ['B', 'b', b, a]] as const).filter(([, , line]) =>
+    line.fighter.ranged || line.trample || line.rangedSplash || line.passThrough,
+  );
+  if (!sides.length) return null;
   return (
-    <ContactShell title="2D 仿真摘要" dataT="duel-contact-boundary">
-      {hasKite && <KiteSummaryCard kite={kiteSummary} status={summary.status} headingLevel={4} />}
-      {(ranged || summary.keyTimes.firstFireAt !== null || summary.keyTimes.meleeContactAt !== null) && (
-        <Card title="接敌与远程先手"><Sim2dOpeningBlock summary={summary} opening={opening} /></Card>
-      )}
-      {([['A', 'a', a, b], ['B', 'b', b, a]] as const).map(([label, side, line, foe]) => {
+    <div className="contact-mech-strip" data-t="duel-mech-strip">
+      {sides.map(([label, side, line, foe]) => {
         const rowSum = summary[side].rows[0];
-        const totalSum = summary[side].total;
         const single = foe.count <= 1;
         return (
-          <Card key={side} title={`${label} · ${line.fighter.name}`}>
-            <div className="contact-kpis">
-              <div className="contact-kpi">
-                <span className="contact-kpi-label">终局存活</span>
-                <span className="contact-kpi-val num nw">{totalSum.alive} / {totalSum.initial} 人</span>
-                {totalSum.dismountedAlive > 0 && <span className="contact-kpi-sub is-good num nw" data-t={`contact-dismount-${side}`}>{formatMountedLong(totalSum.alive, totalSum.dismountedAlive)}</span>}
-              </div>
-              <div className="contact-kpi is-peak">
-                <span className="contact-kpi-label">{totalSum.friendlyFireDamage > 0 ? '对敌累计输出' : '累计输出'}</span>
-                <span className="contact-kpi-val num nw">{formatHp(totalSum.damageDealt)}</span>
-              </div>
-            </div>
-            {line.fighter.ranged && rowSum && (
-              <p className="contact-rhythm">
-                <Reach fighter={line.fighter} count={line.count} /> · 射出 <span className="num nw">{rowSum.shotsFired} 发</span>，命中 <span className="num nw">{rowSum.shotsHit} 发</span>
-                {rowSum.strayHits > 0 && <>（含流弹 <span className="num nw">{rowSum.strayHits} 发</span>）</>}
-              </p>
-            )}
+          <div key={side} className="contact-mech-side">
+            <p className="contact-rhythm">
+              <strong>{label} · {line.fighter.name}</strong>
+              {line.fighter.ranged && rowSum && (
+                <>
+                  {' · '}<Reach fighter={line.fighter} count={line.count} /> · 射出 <span className="num nw">{rowSum.shotsFired} 发</span>，命中 <span className="num nw">{rowSum.shotsHit} 发</span>
+                  {rowSum.strayHits > 0 && <>（含流弹 <span className="num nw">{rowSum.strayHits} 发</span>）</>}
+                </>
+              )}
+            </p>
             {!line.fighter.ranged && line.trample && (
               <GroupAoeBox dataT={`contact-trample-${side}`} heading={`近战践踏（${line.trample.sourceShortLabel}）`} singleTarget={single}>
                 半径 <span className="num nw">{formatTrampleRadius(line.trample.radius)} 格</span> · <AoeDetail fixed={line.trample.isFixedTrueDamage} damage={line.trample.damage} fmtFixed={formatTrampleFixed} fmtPct={formatTramplePercent} />
@@ -164,10 +151,33 @@ export function Sim2dGroupSummary({
                 副伤 <span className="num nw">{formatRangedAoePercent(line.passThrough.ratio)}%</span>（{line.passThrough.ratioOriginShort}）
               </GroupAoeBox>
             )}
-          </Card>
+          </div>
         );
       })}
-    </ContactShell>
+    </div>
+  );
+}
+
+export function Sim2dGroupSummary({
+  summary, kiteSummary, opening, a, b,
+}: {
+  summary: Sim2dSummary; kiteSummary: KiteSummary; opening: Sim2dOpeningSummary | null;
+  a: Sim2dSummaryLine; b: Sim2dSummaryLine;
+}) {
+  const hasKite = hasAnyKiteEnabled(kiteSummary);
+  const ranged = a.fighter.ranged || b.fighter.ranged;
+  const showOpening = ranged || summary.keyTimes.firstFireAt !== null || summary.keyTimes.meleeContactAt !== null;
+  if (!hasKite && !showOpening) return null;
+  return (
+    <section className="contact-summary contact-summary-flat" data-t="duel-contact-boundary" aria-label={showOpening ? '接敌与远程先手' : '拉扯与后撤摘要'}>
+      {hasKite && <KiteSummaryCard kite={kiteSummary} status={summary.status} headingLevel={3} />}
+      {showOpening && (
+        <div className="contact-flat-block">
+          <h3>接敌与远程先手</h3>
+          <Sim2dOpeningBlock summary={summary} opening={opening} />
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -207,15 +217,21 @@ export function Sim2dMixedSummary({
     );
   };
   return (
-    <ContactShell title="2D 混编仿真摘要" dataT="duel-contact-boundary">
-      {hasKite && <KiteSummaryCard kite={kiteSummary} mixed status={summary.status} headingLevel={4} />}
-      <Card title="接敌与远程先手"><Sim2dOpeningBlock summary={summary} opening={opening} /></Card>
-      <Card title="2D 初始布阵（从前到后）">
-        {deploySide('a', a, summary.a.buildings)}
-        {deploySide('b', b, summary.b.buildings)}
+    <section className="contact-summary contact-summary-flat" data-t="duel-contact-boundary" aria-label="接敌与初始布阵">
+      {hasKite && <KiteSummaryCard kite={kiteSummary} mixed status={summary.status} headingLevel={3} />}
+      <div className="contact-flat-block">
+        <h3>接敌与远程先手</h3>
+        <Sim2dOpeningBlock summary={summary} opening={opening} />
+      </div>
+      <div className="contact-flat-block">
+        <h3>2D 初始布阵（从前到后）</h3>
+        <div className="mix-deploy-grid">
+          {deploySide('a', a, summary.a.buildings)}
+          {deploySide('b', b, summary.b.buildings)}
+        </div>
         <p className="contact-order-note">近战在远程前，同类按行序布阵。行号便于核对战损，不决定受击顺序。</p>
-      </Card>
-    </ContactShell>
+      </div>
+    </section>
   );
 }
 

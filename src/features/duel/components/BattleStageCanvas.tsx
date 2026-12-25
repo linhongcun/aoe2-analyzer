@@ -108,7 +108,7 @@ export function BattleStageCanvas({ vm, metrics, showBuildingRanges = true, show
 
   return (
     <div
-      className="br-stage-wrap ds-surface-2"
+      className="br-stage-wrap"
       data-blind-zone={metrics.blindSide ?? undefined}
       data-blind-zone-min-range={metrics.blindMinRange !== null ? formatHp(metrics.blindMinRange) : undefined}
       data-retreat-cap-a={aCap?.hit ? 'true' : aCap ? 'projected' : undefined}

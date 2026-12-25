@@ -281,7 +281,7 @@ test('dense hit list replay review stays open & short-screen compact layout', as
       expect(await short.evaluate(() => (window as Window & { __reviewScrollBehaviors?: string[] }).__reviewScrollBehaviors)).toEqual(['auto']);
       expect(state.timeText).toBe('5 秒');
       expect(state.activeTestId).toBe('battle-replay');
-      expect(state.playBottom).toBeGreaterThanOrEqual(628);
+      expect(state.playBottom).toBeGreaterThanOrEqual(620);
       expect(state.playBottom).toBeLessThanOrEqual(632);
       expect(state.stickyCount).toBe(0);
 
@@ -295,7 +295,7 @@ test('dense hit list replay review stays open & short-screen compact layout', as
       await expectReplayAligned(short, 68);
       state = await replayViewState(short);
       expect(await short.evaluate(() => (window as Window & { __reviewScrollBehaviors?: string[] }).__reviewScrollBehaviors)).toEqual(['auto']);
-      expect(state.playBottom).toBeGreaterThanOrEqual(640);
+      expect(state.playBottom).toBeGreaterThanOrEqual(636);
       expect(state.playBottom).toBeLessThanOrEqual(state.viewportHeight - 8);
     },
     { width: 360, height: 640 },

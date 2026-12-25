@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
 import { formatHp } from '../../../domain/hpFormat';
 import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_STATE, type Sim2dSummary } from '../../../domain/sim2d/types';
 import { formatWeighted, weightedCost } from '../../../domain/weightedCost';
+import { formatMountedLong } from '../logic/dismountFormat';
 import { formatGameSeconds } from '../logic/duelTime';
 import { costBreakdownParts, formatCostBreakdown, getSim2dFrameLossBreakdown } from '../logic/sim2dFrameCost';
 import type { Sim2dReplayViewModel } from '../logic/sim2dViewModel';
@@ -32,9 +34,9 @@ const sideRows = (side: Sim2dSummary['a']): LossRow[] => [
 const weightedLoss = (c: LossRow['cost']) => formatWeighted(weightedCost({ Food: c.Food, Wood: c.Wood, Gold: c.Gold, Stone: c.Stone }));
 
 export function DuelFinalLosses({
-  summary, vm, onSeekTime, budgetMode = 'r',
+  summary, vm, onSeekTime, budgetMode = 'r', budgetNode,
 }: {
-  readonly summary: Sim2dSummary; readonly vm?: Sim2dReplayViewModel; readonly onSeekTime?: (t: number) => void; readonly budgetMode?: 'r' | 'w' | 't';
+  readonly summary: Sim2dSummary; readonly vm?: Sim2dReplayViewModel; readonly onSeekTime?: (t: number) => void; readonly budgetMode?: 'r' | 'w' | 't'; readonly budgetNode?: ReactNode;
 }) {
   const sides = [{ key: 'a' as const, label: 'A', data: summary.a }, { key: 'b' as const, label: 'B', data: summary.b }];
   const hasGarrison = sides.some(({ data }) => (data.garrison ?? []).some((g) => g.initial > 0));
@@ -95,6 +97,7 @@ export function DuelFinalLosses({
     <section className="duel-result-card duel-final-losses" data-t="duel-final-losses" aria-labelledby="duel-final-losses-title">
       <h3 id="duel-final-losses-title">终局战损</h3>
       <p className="duel-result-note" data-t="duel-loss-rule">损失只计阵亡或损毁。{hasGarrison ? '驻军弹出时不计损失。' : '存活单位掉血不计损失。'}</p>
+      {budgetNode}
       <div className="duel-loss-grid">
         {sides.map(({ key, label, data }) => (
           <article key={key} className={`duel-loss-side is-${key}`} data-t={`duel-loss-side-${key}`}>
@@ -103,7 +106,12 @@ export function DuelFinalLosses({
               终局生命 <span className="num nw">{formatHp(data.total.hp)}</span> · 已损 <span className="num nw" data-t={`duel-final-lost-${key}`}>{formatCostBreakdown(data.total.lostCost)}</span>
               {budgetMode === 'w' && <> · 加权 <span className="num nw">{weightedLoss(data.total.lostCost)}</span></>}
             </p>
-            <p className="duel-loss-detail">总输出 <span className="num nw">{formatHp(data.total.damageDealt)}</span>{data.total.dismountedAlive > 0 ? ` · ${data.total.dismountedAlive} 下马存活未计损失` : ''}</p>
+            <p className="duel-loss-detail">
+              总输出 <span className="num nw">{formatHp(data.total.damageDealt)}</span>
+              {data.total.dismountedAlive > 0 && (
+                <> · <span className="num nw" data-t={`contact-dismount-${key}`}>{formatMountedLong(data.total.alive, data.total.dismountedAlive)}</span>（下马存活未计损失）</>
+              )}
+            </p>
           </article>
         ))}
       </div>

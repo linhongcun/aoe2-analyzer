@@ -222,7 +222,11 @@
 }
 #duel .mix-calculate p { margin: var(--space-1) 0 0; }
 #duel.pane .mix-calculate strong { color: var(--color-text); font-size: var(--fs-body); }
-#duel.pane .mix-calculate button, #duel.pane .mix-result-actions button { border-radius: var(--radius-pill); font-weight: 750; }
+#duel.pane .mix-calculate button, #duel.pane .mix-result-actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 var(--space-4);
+  border-radius: var(--radius-pill); font-weight: 750;
+}
+#duel.pane .mix-result-actions button .ic { width: 16px; height: 16px; flex: none; }
 #duel.pane .mix-calculate button.pri, #duel.pane .mixed-duel button.pri, #duel.pane .mix-result-actions button.pri, #duel .mix-dialog button.pri {
   border-color: var(--color-selected); background: var(--color-selected); color: var(--color-on-selected);
 }
@@ -234,7 +238,7 @@
 #duel #mix-result-title { scroll-margin-top: calc(64px + var(--space-4)); }
 #duel .mix-mech-notes { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-3); }
 #duel .mix-mech-notes > .note { margin: 0; }
-#duel .mix-army-result { margin-bottom: var(--space-6); }
+#duel .mix-army-result { margin-bottom: 0; padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
 #duel .mix-results-table { width: 100%; font-size: var(--fs-sm); }
 #duel .mix-results-table th, #duel .mix-results-table td { padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--color-line); text-align: right; }
 #duel .mix-results-table th:first-child { text-align: left; }
@@ -245,7 +249,7 @@
 #duel .mix-results-table span.mix-cell-sub { display: block; margin-top: 2px; font-size: var(--fs-xs); font-weight: 500; }
 #duel .mix-results-table span.mix-cell-sub.is-good { color: var(--color-good); }
 #duel .mix-results-table span.mix-cell-sub.is-warn { color: var(--color-warn); }
-#duel .mix-result-actions { margin-bottom: var(--space-4); }
+#duel .mix-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--space-4); }
 #duel .mix-input-snapshot { border-top: 1px solid var(--color-border); padding-top: var(--space-3); font-size: var(--fs-sm); }
 #duel .mix-pin { overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--fs-xs); }
 #duel .mix-footer { margin-top: var(--space-5); }

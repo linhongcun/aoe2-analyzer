@@ -98,7 +98,7 @@ export function KiteSummaryCard({ kite, mixed = false, headingLevel = 4, status 
   if (!aOn && !bOn) return null;
   const Heading = headingLevel === 3 ? 'h3' : 'h4';
   const wrap = (title: string, pill: ReactNode, body: ReactNode) => (
-    <div className="contact-card kite-summary-card" data-t="duel-kite-card"><Heading>{title}</Heading>{pill}{body}</div>
+    <div className="kite-summary-card" data-t="duel-kite-card"><Heading>{title}</Heading>{pill}{body}</div>
   );
 
   if (aOn && bOn) {

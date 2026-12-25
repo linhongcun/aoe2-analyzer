@@ -41,7 +41,7 @@ export function BattleEnvResultBanner({
           : '换用支持 2D 的单位后生效。';
     return (
       <section
-        className="ds-subcard env-res-banner"
+        className="env-res-banner"
         role="region"
         aria-label="本场战场环境说明"
         data-t="duel-env-result-banner"
@@ -76,7 +76,7 @@ export function BattleEnvResultBanner({
 
   return (
     <section
-      className={`ds-subcard env-res-banner${envView.hasAnyCivPassive ? ' is-passive' : ''}`}
+      className={`env-res-banner${envView.hasAnyCivPassive ? ' is-passive' : ''}`}
       role="region"
       aria-label="本场战场环境说明"
       data-t="duel-env-result-banner"
@@ -135,13 +135,13 @@ export function BattleEnvResultBanner({
         )}
         {effectiveTf === 'staggered' && (
           <p>
-            双方开局按 <span className="num nw">2.0 倍</span>间距与奇偶排交错布阵，显著分散远程溅射与直线穿透覆盖；下方 2D 回放、10
+            双方开局按 <span className="num nw">2.0 倍</span>间距与奇偶排交错布阵，显著分散远程溅射与直线穿透覆盖；本局 2D 回放、10
             局均值参照与分享图均已同步生效。
           </p>
         )}
         {effectiveTf === 'chokepoint' && (
           <p>
-            全员受 <span className="num nw">±2.0 格</span>（净宽 <span className="num nw">4.0 格</span>）对称通道边界约束，限制侧翼绕后包抄；下方 2D 回放、10
+            全员受 <span className="num nw">±2.0 格</span>（净宽 <span className="num nw">4.0 格</span>）对称通道边界约束，限制侧翼绕后包抄；本局 2D 回放、10
             局均值参照与分享图均已同步生效。
           </p>
         )}
