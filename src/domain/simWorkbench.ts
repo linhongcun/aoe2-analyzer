@@ -4,6 +4,7 @@ import { EARLY_UNIT_AGES, militaryTechAge } from './availabilityAge';
 import { catalogCivByRouteEn } from './civRoute';
 import { resolveFallbackUnit } from './civUnitFallback';
 import { unitRelicBonus, type CivRelicBonus } from './effects';
+import { applicableUnmodeledTechIds } from './duelUnmodeled';
 import { baseUnit, type Families } from './family';
 import { prereqChain, toggleTech } from './prereq';
 import { AGE_ZH } from './ratings';
@@ -78,7 +79,15 @@ export function pruneTechsForTarget(ctx: SimContext, unit: Unit, civ: string, ag
   const costTechs = unit.formOrigin ? [] : applicableSimCostTechs(ctx, unit, civ);
   const costTechIds = new Set(costTechs.map((item) => item.tech.id));
   const avail = mergeSimCostTechs(simTechs(ctx, unit, civ), costTechs);
-  const selectableAll = new Set(avail.filter((x) => x.ef || costTechIds.has(x.t.id)).map((x) => x.t.id));
+  const unmodeledIds = applicableUnmodeledTechIds(avail, unit.id, unit.combatAbility ?? 0, unit.chargeType ?? 0, unit.cls);
+  const prereqOfOtherIds = new Set<number>();
+  for (const item of avail) {
+    for (const pre of prereqChain(item.t, techById)) prereqOfOtherIds.add(pre.id);
+  }
+  // 允许作为其他可用科技前置的适用未建模科技（如虹吸管之于燃烧弹）真实可选与 URL 往返，不改变数值预设集合
+  const selectableAll = new Set(
+    avail.filter((x) => x.ef || costTechIds.has(x.t.id) || (unmodeledIds.has(x.t.id) && prereqOfOtherIds.has(x.t.id))).map((x) => x.t.id),
+  );
   const okTechIds = new Set(avail.filter((x) => selectableAll.has(x.t.id) && militaryTechAge(civ, x.t.id, x.t.age) <= age).map((x) => x.t.id));
   const prevList = [...new Set(prevSel)];
   const kept = new Set<number>(prevList.filter((id) => okTechIds.has(id)));
@@ -109,10 +118,10 @@ export function formatSimAdjustNotice(adj: SimAdjustments, techById: Record<numb
   return parts.length ? `${parts.join('；')}。` : null;
 }
 
-export const encodeReadyStateQuery = (state: SimReadyState): string =>
+export const encodeReadyStateQuery = (state: SimReadyState, opp?: string): string =>
   encodeSimWorkbenchQuery({
     unitId: state.resolved.unit.id, civ: state.civ, age: state.age, techIds: state.sel,
-    cmp: state.cmp, relics: state.relics, hasRelicBonus: Boolean(state.relicBonus),
+    cmp: state.cmp, relics: state.relics, hasRelicBonus: Boolean(state.relicBonus), opp,
   });
 
 function buildReadyState(

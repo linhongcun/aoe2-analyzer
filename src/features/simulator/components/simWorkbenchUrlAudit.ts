@@ -2,8 +2,9 @@ import { civByEn, civs } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
 import { catalogCivByRouteEn } from '../../../domain/civRoute';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
+import { resolveDuelSelection } from '../../../domain/duelSideContract';
 import { fmtSide } from '../../../domain/duelState';
-import { applicableTrainingTechs, selectTrainingIds } from '../../../domain/duelTrainingCost';
+import { applicableTrainingTechs } from '../../../domain/duelTrainingCost';
 import { AGE_ZH } from '../../../domain/ratings';
 import { simTechs, type SimContext } from '../../../domain/simulator';
 import {
@@ -147,17 +148,7 @@ export function buildSimulatorDuelHref(state: SimReadyState, ctx: SimContext): S
   const sortedTechs = [...state.sel].sort((a, b) => a - b);
   const duelAvail = simTechs(ctx, unit, state.civ);
   const duelCosts = unit.formOrigin ? [] : applicableTrainingTechs(ctx, unit, state.civ, state.age);
-  const resolvedIds = selectTrainingIds(
-    sortedTechs,
-    duelAvail,
-    state.age,
-    duelCosts,
-    state.civ,
-    unit.id,
-    unit.chargeType ?? 0,
-    unit.combatAbility ?? 0,
-    unit.cls,
-  );
+  const resolvedIds = resolveDuelSelection(sortedTechs, duelAvail, state.age, duelCosts, state.civ, unit);
   for (const id of sortedTechs) {
     if (!resolvedIds.has(id)) return { supported: false };
   }

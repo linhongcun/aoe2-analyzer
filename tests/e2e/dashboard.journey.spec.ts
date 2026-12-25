@@ -3,6 +3,7 @@
  * ceilings & dominance filters, economy 6 sections & calculator handoffs, combat breakpoints &
  * Saxons/team bonuses, nogold/early tabs, plain-language jargon check & WCAG AA hygiene.
  */
+import { summarizeCombatBreakpointLinks, verifyCombatBreakpointAuditRoundTrip } from './helpers/dashboardCombatAudit';
 import {
   applyTheme,
   expect,
@@ -104,11 +105,11 @@ test('ceilings, economy handoffs, combat breakpoints, plain-language audit & WCA
 test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 721/720 breakpoints, a11y order & focus', async ({ page }) => {
   await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   const bp = page.locator('#dash-combat-breakpoints');
-  await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(14);
-  await expect(bp.locator('.combat-breakpoint-card[data-metric-layout="shared"]')).toHaveCount(9);
+  await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(17);
+  await expect(bp.locator('.combat-breakpoint-card[data-metric-layout="shared"]')).toHaveCount(12);
   await expect(bp.locator('.combat-breakpoint-card[data-metric-layout="split"]')).toHaveCount(5);
 
-  // Core card 1: Persians team bonus knight vs 35 HP Britons crossbow (shared 2 rows, evidence link kept)
+  // Core card 1: Persians team bonus knight vs 35 HP Britons crossbow (shared 2 rows, inline evidence link kept)
   const persians = bp.locator('[data-breakpoint-id="persian-team-knight-crossbow"]');
   await expect(persians).toHaveAttribute('data-metric-layout', 'shared');
   await expect(persians).toContainText('城堡 · 攻击 骑士 · 波斯 对 防守 弩手 · 不列颠');
@@ -122,7 +123,7 @@ test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 7
   await expect(persians).toContainText('12 点');
   await expect(persians).toContainText('防守 35 血');
   await expect(persians).toContainText('期望出手对应单位 PK 的「击杀所需次数」。这是模型估算，单局实际出手可能不同。');
-  await expect(persians.locator('.combat-bp-actions a')).toHaveCount(6);
+  await expect(persians.locator('.combat-bp-actions a')).toHaveCount(5);
   await expect(persians.getByRole('link', { name: '加成证据' })).toHaveAttribute('href', '#/civ/Persians/bonus/team');
 
   // Core card 2: Huns forging vs same 35 HP Britons crossbow (shared 2 rows, damage up hits unchanged)
@@ -263,59 +264,27 @@ test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 7
 });
 
 test('combat breakpoints deep links, 75 entry params, duel expectedHits & browser back restore', async ({ page }) => {
-  // Deep links: Castle x crossed = 5/14, Castle x unchanged = 4/14, clear -> 9/14 -> 14/14
+  // Deep links: Castle x crossed = 5/17, Castle x unchanged = 4/17, clear -> 9/17 -> 17/17
   await openRoute(page, '/dashboard?tab=combat&age=3&effect=crossed', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   const bp = page.locator('#dash-combat-breakpoints');
-  await expect(bp.locator('.combat-count')).toContainText('5 / 14');
+  await expect(bp.locator('.combat-count')).toContainText('5 / 17');
   await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(5);
 
   await openRoute(page, '/dashboard?tab=combat&age=3&effect=unchanged', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
-  await expect(bp.locator('.combat-count')).toContainText('4 / 14');
+  await expect(bp.locator('.combat-count')).toContainText('4 / 17');
   await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(4);
 
-  await bp.getByRole('button', { name: '全部 14', exact: true }).click();
-  await expect(bp.locator('.combat-count')).toContainText('9 / 14');
+  await bp.getByRole('button', { name: '全部 17', exact: true }).click();
+  await expect(bp.locator('.combat-count')).toContainText('9 / 17');
   await bp.getByRole('radio', { name: '全部', exact: true }).click();
-  await expect(bp.locator('.combat-count')).toContainText('14 / 14');
+  await expect(bp.locator('.combat-count')).toContainText('17 / 17');
+  await verifyCombatBreakpointAuditRoundTrip(page, bp);
 
-  // Verify all 75 links across 14 cards (28 PK + 14 5v5 + 14 budget + 14 sim + 5 evidence)
-  const linkSummary = await bp.locator('.combat-breakpoint-card').evaluateAll((cards) => {
-    let beforePk = 0, afterPk = 0, fiveV5 = 0, budget = 0, sim = 0, evidence = 0;
-    const evidenceHrefs: string[] = [];
-    for (const card of cards) {
-      const links = Array.from(card.querySelectorAll<HTMLAnchorElement>('.combat-bp-actions a')).map((a) => ({
-        text: (a.textContent ?? '').replace(/\s+/g, ' ').trim(),
-        href: a.getAttribute('href') ?? '',
-      }));
-      for (const l of links) {
-        if (l.text === '变化前 PK' && l.href.startsWith('#/duel?') && l.href.includes('m=1')) beforePk++;
-        else if (l.text === '变化后 PK' && l.href.startsWith('#/duel?') && l.href.includes('m=1')) afterPk++;
-        else if (l.text === '5v5' && l.href.includes('m=n') && l.href.includes('na=5') && l.href.includes('nb=5')) fiveV5++;
-        else if (l.text === '资源 1000' && l.href.includes('m=r') && l.href.includes('bud=1000')) budget++;
-        else if (l.text === '属性模拟器' && l.href.includes('/unit/') && l.href.includes('tab=sim')) sim++;
-        else if (l.text === '加成证据' && l.href.startsWith('#/civ/')) {
-          evidence++;
-          evidenceHrefs.push(l.href);
-        }
-      }
-    }
-    return { beforePk, afterPk, fiveV5, budget, sim, evidence, total: beforePk + afterPk + fiveV5 + budget + sim + evidence, evidenceHrefs };
-  });
+  // Verify all 90 links across 17 cards (34 PK + 17 5v5 + 17 budget + 17 audit + 5 inline evidence)
+  const linkSummary = await summarizeCombatBreakpointLinks(bp);
   expect(linkSummary).toEqual({
-    beforePk: 14,
-    afterPk: 14,
-    fiveV5: 14,
-    budget: 14,
-    sim: 14,
-    evidence: 5,
-    total: 75,
-    evidenceHrefs: [
-      '#/civ/Persians/bonus/team',
-      '#/civ/Sicilians/bonus/2',
-      '#/civ/Sicilians/bonus/2',
-      '#/civ/Varangians/bonus/team',
-      '#/civ/Khitans/bonus/team',
-    ],
+    beforePk: 17, afterPk: 17, fiveV5: 17, budget: 17, audit: 17, evidence: 5, total: 90,
+    evidenceHrefs: ['#/civ/Persians/bonus/team', '#/civ/Sicilians/bonus/2', '#/civ/Sicilians/bonus/2', '#/civ/Varangians/bonus/team', '#/civ/Khitans/bonus/team'],
   });
 
   // Parthian Tactics before/after PK match expectedHits 17 / 28 & Back restores focus
@@ -339,7 +308,7 @@ test('combat breakpoints deep links, 75 entry params, duel expectedHits & browse
     { label: '变化后 PK', ready: 'table.duel-tab', hits: '3 击' },
     { label: '5v5', ready: '#duel', urlRe: /m=n&na=5&nb=5/ },
     { label: '资源 1000', ready: '#duel', urlRe: /m=r&bud=1000/ },
-    { label: '属性模拟器', ready: 'main', urlRe: /#\/unit\/38\/Persians\/3\?tab=sim/ },
+    { label: '科技体检', ready: '#sim-tech-audit', urlRe: /#\/simulator\?u=38&civ=Persians&age=3&techs=&opp=24\.Britons\.3\./ },
     { label: '加成证据', ready: 'main', urlRe: /#\/civ\/Persians\/bonus\/team/ },
   ]) {
     const link = persians.getByRole('link', { name: check.label });
@@ -350,7 +319,7 @@ test('combat breakpoints deep links, 75 entry params, duel expectedHits & browse
     if (check.hits) await expect(page.locator('table.duel-tab tbody tr', { hasText: '击杀所需次数' }).locator('td').nth(1)).toHaveText(check.hits);
     if (check.urlRe) await expect(page).toHaveURL(check.urlRe);
     await page.goBack();
-    await expect(bp.locator('.combat-count')).toContainText('5 / 14', { timeout: 15_000 });
+    await expect(bp.locator('.combat-count')).toContainText('5 / 17', { timeout: 15_000 });
     await expect(persians.getByRole('link', { name: check.label })).toBeFocused();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(Math.max(0, scrollBefore - 120));
   }

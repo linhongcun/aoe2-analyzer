@@ -16,6 +16,7 @@ export type RouteScrollOwnerId =
   | 'formations-age-viewport'
   | 'formations-focus'
   | 'sim-return'
+  | 'sim-audit-focus'
   | 'unit-form-switch'
   | 'unit-reverse-counters'
   | 'unit-rank-tech'
