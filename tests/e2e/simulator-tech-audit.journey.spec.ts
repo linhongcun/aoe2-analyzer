@@ -141,21 +141,47 @@ test('simulator tech audit: Turks prereq fold, invalid opp pause/recover, cmp co
 });
 
 test('simulator tech audit R1 regressions: conscription, 909->910, explicit techs, elite/subform & direct scroll', async ({ page }) => {
-  const assertHeadingInView = async (label: string) => {
+  const assertHeadingInView = async (label: string, expectClearBtn = false) => {
     await nextFrames(page, 4);
     await page.waitForTimeout(250);
-    const info = await page.evaluate(() => {
+    const info = await page.evaluate((checkClear) => {
       const h = document.getElementById('sim-tech-audit-heading');
       const header = document.querySelector('header.topbar');
+      const resultBar = document.querySelector('#simwork .simw-result-bar');
       if (!h) return null;
       const r = h.getBoundingClientRect();
       const hb = header ? header.getBoundingClientRect().bottom : 0;
-      return { top: r.top, bottom: r.bottom, vh: window.innerHeight, hb, scrollY: window.scrollY };
-    });
+      const rbCs = resultBar ? getComputedStyle(resultBar) : null;
+      const rbBottom = resultBar && rbCs && (rbCs.position === 'sticky' || rbCs.position === 'fixed')
+        ? resultBar.getBoundingClientRect().bottom
+        : 0;
+      const safeTop = Math.max(hb, rbBottom);
+      const cx = r.left + Math.min(r.width / 2, 24);
+      const cy = r.top + r.height / 2;
+      const hitEl = document.elementFromPoint(cx, cy);
+      const headingHit = Boolean(hitEl && (hitEl === h || h.contains(hitEl)));
+      let clearHit = true;
+      let clearTop = safeTop;
+      if (checkClear) {
+        const clearBtn = [...document.querySelectorAll<HTMLButtonElement>('#sim-tech-audit .sta-head button')].find((b) => b.textContent?.includes('清除对手'));
+        if (!clearBtn) return { missingClear: true } as const;
+        const cr = clearBtn.getBoundingClientRect();
+        clearTop = cr.top;
+        const chit = document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2);
+        clearHit = Boolean(chit && (chit === clearBtn || clearBtn.contains(chit)));
+      }
+      return { top: r.top, bottom: r.bottom, vh: window.innerHeight, safeTop, scrollY: window.scrollY, headingHit, clearHit, clearTop };
+    }, expectClearBtn);
     expect(info, label).not.toBeNull();
+    if (info && 'missingClear' in info) throw new Error(`${label}: missing clear button`);
     expect(info!.scrollY, `${label} scrollY`).toBeGreaterThan(200);
-    expect(info!.top, `${label} below sticky header`).toBeGreaterThanOrEqual(info!.hb - 1);
+    expect(info!.top, `${label} below sticky bars`).toBeGreaterThanOrEqual(info!.safeTop - 1);
     expect(info!.bottom, `${label} inside viewport`).toBeLessThanOrEqual(info!.vh);
+    expect(info!.headingHit, `${label} heading center hit`).toBe(true);
+    if (expectClearBtn) {
+      expect(info!.clearTop, `${label} clear btn below sticky bars`).toBeGreaterThanOrEqual(info!.safeTop - 1);
+      expect(info!.clearHit, `${label} clear btn center hit`).toBe(true);
+    }
   };
 
   // P1-1: Sicilians 1660 Conscription 315 in other bucket + out-of-scope row omits combat lines
@@ -222,14 +248,62 @@ test('simulator tech audit R1 regressions: conscription, 909->910, explicit tech
   await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=&opp=2579.Tupi.3.c', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
   await expect(audit.locator('[data-t="sta-summary"]')).toContainText('按对训练，每对 85 资源');
 
-  // P1-6: Dashboard combat card & top CTA scroll to audit heading unobscured at 1280 & 390
+  // R2 P1-2: Clearing opponent (valid or invalid) resets draft so re-picking never revives stale explicit techs
+  // Also verifies R2 P2: toggling own tech while opponent is invalid preserves pending opp in URL
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=38.Franks.3.67-68', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await audit.getByRole('button', { name: '自选' }).click();
+  await expect(audit.locator('[data-t="sta-explicit-techs"]')).toContainText('锻造、铸铁');
+  await audit.getByRole('button', { name: '清除对手' }).click();
+  await expect(page).not.toHaveURL(/opp=/);
+  await audit.getByRole('button', { name: '自选' }).click();
+  await expect(audit.locator('[data-t="sta-explicit-techs"]')).toHaveCount(0);
+  await audit.locator('#sta-opp-unit').click();
+  await page.locator('.sim-audit-portal').getByPlaceholder('搜索单位（中文、英文、拼音或别名）').fill('游侠');
+  await page.locator('.sim-audit-portal .up-opt').first().click();
+  await audit.locator('#sta-opp-civ').click();
+  await audit.locator('.sta-civ-wrap .cp-opt', { hasText: '法兰克' }).click();
+  await expect(page).toHaveURL(/opp=(?:569|38)\.Franks\.4\.c/);
+  const eliteBtn = audit.getByRole('radiogroup', { name: '对手普通或精锐' }).getByRole('radio', { name: '精锐' });
+  if (await eliteBtn.isVisible() && (await eliteBtn.getAttribute('aria-checked')) !== 'true') {
+    await eliteBtn.click();
+  }
+  await expect(page).toHaveURL(/opp=569\.Franks\.4\.c/);
+  await expect(page).not.toHaveURL(/67-68/);
+  await expect(audit.locator('[data-t="sta-summary"]')).toContainText('攻击 18');
+  await expect(audit.locator('[data-tech-id="75"]')).toHaveAttribute('data-bucket', 'trap');
+
+  // Invalid opponent stays in URL when toggling own tech, then clears cleanly on 清除无效对手
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=4.Franks.3.67-68', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await expect(audit.locator('[data-t="sta-opp-error"]')).toBeVisible();
+  await page.locator('#sim-tech-75').check();
+  await expect(page).toHaveURL(/techs=67,68,74,75,76,215/);
+  await expect(page).toHaveURL(/opp=4\.Franks\.3\.67-68/);
+  await expect(audit.locator('[data-t="sta-opp-error"]')).toBeVisible();
+  await audit.getByRole('button', { name: '清除无效对手' }).click();
+  await expect(page).not.toHaveURL(/opp=/);
+  await audit.getByRole('button', { name: '自选' }).click();
+  await expect(audit.locator('[data-t="sta-explicit-techs"]')).toHaveCount(0);
+
+  // R2 P1-1: Narrow-screen share & dashboard jumps clear sticky .simw-result-bar; real click on 清除对手 works
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Franks.4.f', '#sim-tech-audit', { viewport: { width: 360, height: 800 } });
+  await assertHeadingInView('direct share link 360', true);
+  await audit.locator('.sta-head').getByRole('button', { name: '清除对手' }).click();
+  await expect(page).not.toHaveURL(/opp=/);
+
   await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   await page.locator('[data-breakpoint-id]').first().getByRole('link', { name: '科技体检' }).click();
   await expect(page.locator('#sim-tech-audit')).toBeVisible();
-  await assertHeadingInView('dashboard card 1280');
+  await assertHeadingInView('dashboard card 1280', true);
+
+  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 390, height: 844 } });
+  await page.locator('[data-breakpoint-id]').first().getByRole('link', { name: '科技体检' }).click();
+  await expect(page.locator('#sim-tech-audit')).toBeVisible();
+  await assertHeadingInView('dashboard card 390', true);
+  await audit.locator('.sta-head').getByRole('button', { name: '清除对手' }).click();
+  await expect(page).not.toHaveURL(/opp=/);
 
   await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 390, height: 844 } });
   await page.getByRole('link', { name: '去科技模拟器体检任意对位' }).click();
   await expect(page.locator('#sim-tech-audit')).toBeVisible();
-  await assertHeadingInView('dashboard top CTA 390');
+  await assertHeadingInView('dashboard top CTA 390', false);
 });

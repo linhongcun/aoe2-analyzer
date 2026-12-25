@@ -66,7 +66,12 @@ export function SimTechAuditPicker({
   const [prevOppKey, setPrevOppKey] = useState(activeOppParam);
   if (prevOppKey !== activeOppParam) {
     setPrevOppKey(activeOppParam);
-    if (activeOppParam) setDraft(draftFromOpponent(opponent, activeOppParam));
+    if (activeOppParam) {
+      setDraft(draftFromOpponent(opponent, activeOppParam));
+    } else {
+      setDraft({ tier: 'c' });
+      setCustomNotice(null);
+    }
   }
 
   const civWrapRef = useRef<HTMLDivElement>(null);

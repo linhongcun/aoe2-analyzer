@@ -155,7 +155,12 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     [ctx, core.unitById, core.techById, parsedQuery.oppRaw, parsedQuery.oppDuplicate],
   );
   const locState = (location.state as { focusAudit?: boolean; auditEntryNotice?: string } | null) ?? null;
-  const activeOppForEncode = auditOpponent.status === 'ready' ? auditOpponent.canonicalOpp : undefined;
+  const activeOppForEncode =
+    auditOpponent.status === 'ready'
+      ? auditOpponent.canonicalOpp
+      : auditOpponent.status === 'error' && !parsedQuery.oppDuplicate
+        ? (parsedQuery.oppRaw ?? undefined)
+        : undefined;
   const canonicalSearch = state.mode === 'ready' ? encodeReadyStateQuery(state, activeOppForEncode) : null;
   const share = useShareLink({ stateKey: canonicalSearch ?? location.search });
 

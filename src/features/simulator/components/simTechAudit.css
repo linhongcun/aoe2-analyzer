@@ -332,6 +332,12 @@
   #sim-tech-audit .sta-actions-2d { flex-direction: column; }
   #sim-tech-audit .sta-actions-2d .sta-btn { width: 100%; flex: none; }
 }
+@media (max-width: 900px) {
+  #sim-tech-audit .sta-heading,
+  #sim-tech-audit .sta-head .sta-btn {
+    scroll-margin-top: calc(var(--nav-h) + 84px);
+  }
+}
 @media (max-width: 600px) {
   #sim-tech-audit { padding: var(--space-3); }
 }

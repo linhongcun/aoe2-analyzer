@@ -5,16 +5,18 @@ import { useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 const OWNER_ID = 'sim-audit-focus';
 
 function measureAuditTopSafe(): number {
-  let topSafe = 0;
   const topbar = document.querySelector<HTMLElement>('header.topbar');
-  if (topbar) {
-    const r = topbar.getBoundingClientRect();
-    if (r.height > 0 && r.bottom > 0) topSafe = Math.max(topSafe, r.bottom);
-  }
-  const stickySummary = document.querySelector<HTMLElement>('#simwork [data-t="simw-sticky-summary"]');
-  if (stickySummary && getComputedStyle(stickySummary).display !== 'none') {
-    const r = stickySummary.getBoundingClientRect();
-    if (r.height > 0 && r.bottom > 0) topSafe = Math.max(topSafe, r.bottom);
+  const headerBottom = topbar ? Math.max(0, topbar.getBoundingClientRect().bottom) : 0;
+  let topSafe = headerBottom;
+  const resultBar = document.querySelector<HTMLElement>('#simwork .simw-result-bar');
+  if (resultBar) {
+    const cs = getComputedStyle(resultBar);
+    if (cs.display !== 'none' && (cs.position === 'sticky' || cs.position === 'fixed')) {
+      const r = resultBar.getBoundingClientRect();
+      const pinnedTop = Number.parseFloat(cs.top);
+      const effectiveTop = Number.isFinite(pinnedTop) ? Math.max(headerBottom, pinnedTop) : headerBottom;
+      if (r.height > 0) topSafe = Math.max(topSafe, effectiveTop + r.height);
+    }
   }
   return topSafe + 12;
 }
@@ -90,8 +92,9 @@ export function useSimAuditScroll({
       if (cancelled || isTransitionCancelled(transitionSeq)) return;
       const target = headingRef.current;
       if (!target) return;
+      const head = target.closest<HTMLElement>('.sta-head') ?? target;
       const topSafe = measureAuditTopSafe();
-      const rect = target.getBoundingClientRect();
+      const rect = head.getBoundingClientRect();
       const delta = rect.top - topSafe;
       if (Math.abs(delta) > 1) {
         window.scrollBy({ top: delta, behavior: 'auto' });
