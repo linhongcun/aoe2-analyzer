@@ -113,6 +113,7 @@ export interface BuildSimObservationRecorder {
     },
   ): void;
   updateConstructionBuilders(construction: object, builders: number): void;
+  updateBuildingCampZone(construction: object, zoneIndex: number | null, campTask?: CampAssignmentTask | null): void;
   completeBuildingConstruction(construction: object, doneAt: number): void;
   noteCampRetired(campId: number, retiredAt: number): void;
   startMuleRelocation(input: {
@@ -275,6 +276,12 @@ export function createBuildSimObservationRecorder(preSpendStock: Readonly<Stock>
     updateConstructionBuilders(construction, builders) {
       const rec = buildingByConstruction.get(construction);
       if (rec && builders > 0) rec.builders = Math.max(1, Math.round(builders));
+    },
+    updateBuildingCampZone(construction, zoneIndex, campTask) {
+      const rec = buildingByConstruction.get(construction);
+      if (!rec) return;
+      if (zoneIndex !== null) rec.zoneIndex = zoneIndex;
+      if (campTask !== undefined) rec.campTask = campTask;
     },
     completeBuildingConstruction(construction, doneAt) {
       const rec = buildingByConstruction.get(construction);

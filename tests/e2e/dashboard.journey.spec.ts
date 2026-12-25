@@ -74,7 +74,7 @@ test('ceilings, economy handoffs, combat breakpoints, plain-language audit & WCA
 
   // Economy 6 sections & calculator links
   await openRoute(page, '/dashboard?tab=economy', '#dash-econ-resources');
-  await expect(page.locator('.econ-anchor-nav button')).toHaveCount(6);
+  await expect(page.locator('.econ-anchor-nav button')).toHaveCount(7);
   await page.locator('#dash-econ-resources').getByRole('radio', { name: '封建', exact: true }).click();
   await expect(page.locator('#dash-econ-resources')).toContainText('高丽掷矛手');
   await expect(page.locator('#dash-econ-payoff').getByRole('link', { name: '回本验算' }).first()).toHaveAttribute('href', /eco-payoff\?/);

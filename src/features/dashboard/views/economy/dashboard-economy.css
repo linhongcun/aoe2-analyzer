@@ -1,6 +1,14 @@
 /* 经济与爆兵专题视图样式（全部消费共享设计令牌与 primitives 原语）。 */
 .econ-view { display: grid; gap: 28px; }
-.econ-anchor-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.econ-anchor-nav-wrap { container-type: inline-size; }
+.econ-anchor-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+@container (max-width: 1007px) {
+  .econ-anchor-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 559px) {
+  .econ-anchor-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .econ-anchor-nav button:last-child { grid-column: 1 / -1; }
+}
 .econ-anchor-nav button {
   min-height: 48px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text);
   font-size: var(--fs-sm); display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -150,7 +158,6 @@
   .econ-three-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
-  .econ-anchor-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .econ-a2-grid, .econ-boundary-grid, .econ-building-grid, .econ-relic-grid { grid-template-columns: 1fr; }
   .econ-subhead, .econ-payoff-controls { display: grid; align-items: start; }
   .econ-controls { justify-content: start; }
@@ -166,7 +173,6 @@
 }
 @media (max-width: 480px) {
   .econ-view { gap: 22px; }
-  .econ-anchor-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .econ-anchor-nav button { min-height: 44px; font-size: var(--fs-xs); }
   .econ-card { padding: 13px; }
   .econ-rank-row { grid-template-columns: 1fr; gap: 6px; }
@@ -175,4 +181,77 @@
   .econ-lithuania-grid, .econ-hybrid-fish-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .econ-relic-row { grid-template-columns: 1fr; }
   .econ-passive-row, .econ-three-group { padding: 10px; }
+}
+
+/* —— 07 多圈农田与林线实效榜（issue 2587） —— */
+.econ-phys-bridge { margin: 0; color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.65; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); }
+.econ-phys-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px 16px; }
+.econ-phys-controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+.econ-phys-control-group { display: grid; gap: 4px; }
+.econ-phys-control-label { font-size: var(--fs-xs); color: var(--color-muted); font-weight: 600; }
+.econ-phys-seg { display: inline-flex; flex-wrap: nowrap; }
+.econ-phys-seg button { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: var(--fs-xs); }
+.econ-phys-seg button:focus-visible, .econ-phys-link:focus-visible, .econ-phys-retry:focus-visible, .econ-phys-disclosure > summary:focus-visible, .econ-anchor-nav button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.ds-disclosure.econ-phys-disclosure > summary { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 650; color: var(--color-link); cursor: pointer; }
+.econ-phys-formula { padding: 8px 12px; border-radius: var(--radius-sm); background: var(--color-surface-2); border: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.65; display: grid; gap: 4px; }
+.econ-phys-formula p { margin: 0; }
+.econ-phys-list-wrap { container-type: inline-size; }
+.econ-phys-cols-head { display: grid; grid-template-columns: 44px 124px minmax(48px, 1fr) 88px minmax(260px, 1.4fr) 96px; gap: 8px 12px; padding: 0 10px 6px; font-size: var(--fs-xs); color: var(--color-muted); font-weight: 650; border-bottom: 1px solid var(--color-border); }
+.econ-phys-cols-head .is-right { text-align: right; }
+.econ-phys-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.econ-phys-row { display: grid; grid-template-columns: 44px 124px minmax(48px, 1fr) 88px minmax(260px, 1.4fr) 96px; gap: 6px 12px; align-items: center; padding: 9px 10px; min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.econ-phys-rank { display: grid; gap: 2px; justify-items: start; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-2); }
+.econ-phys-tag { display: inline-flex; padding: 1px 6px; border-radius: var(--radius-pill); background: var(--color-tag); color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 650; white-space: nowrap; }
+.econ-phys-tag.is-warn { background: var(--color-warn-soft); color: var(--color-warn); }
+.econ-phys-civ { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-sm); font-weight: 650; }
+.econ-phys-civ .ico { width: 20px; height: 20px; flex: 0 0 auto; }
+.econ-phys-bar { height: 8px; border-radius: var(--radius-pill); background: var(--color-line); overflow: hidden; }
+.econ-phys-bar > span { display: block; height: 100%; background: var(--color-accent); border-radius: var(--radius-pill); }
+.econ-phys-main { display: grid; justify-items: end; text-align: right; gap: 1px; }
+.econ-phys-main strong { font-size: var(--fs-sm); color: var(--color-text); }
+.econ-phys-main strong.is-warn { color: var(--color-warn); }
+.econ-phys-unit { font-size: var(--fs-xs); color: var(--color-muted); white-space: nowrap; }
+.econ-phys-details { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; min-width: 0; }
+.econ-phys-cell { display: grid; gap: 1px; font-size: var(--fs-xs); color: var(--color-text); min-width: 0; }
+.econ-phys-cell em { font-style: normal; color: var(--color-muted); font-size: var(--fs-xs); }
+.econ-phys-cell small { color: var(--color-text-2); font-size: var(--fs-xs); }
+.econ-phys-verdict { font-weight: 700; }
+.econ-phys-verdict.is-good { color: var(--color-good); }
+.econ-phys-verdict.is-warn { color: var(--color-warn); }
+.econ-phys-action { display: flex; justify-content: flex-end; }
+.econ-phys-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; font-size: var(--fs-xs); font-weight: 650; color: var(--color-link); text-decoration: none; white-space: nowrap; }
+.econ-phys-link .ic { width: 14px; height: 14px; flex: 0 0 auto; }
+.econ-phys-link:hover { text-decoration: underline; }
+.econ-phys-note { grid-column: 1 / -1; margin: 0; font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.5; border-top: 1px dashed var(--color-line); padding-top: 5px; }
+.econ-phys-excluded { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 12px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); font-size: var(--fs-xs); color: var(--color-text-2); }
+.econ-phys-excluded-head { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text); }
+.econ-phys-excluded-head .ico { width: 20px; height: 20px; flex: 0 0 auto; }
+.econ-phys-excluded p { margin: 0; flex: 1 1 220px; line-height: 1.55; }
+.econ-phys-state { margin: 0; padding: 14px; border-radius: var(--radius-sm); background: var(--color-surface-2); font-size: var(--fs-xs); color: var(--color-text-2); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.econ-phys-state p { margin: 0; }
+.econ-phys-retry { min-height: 44px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-xs); font-weight: 650; cursor: pointer; }
+@container (max-width: 939px) {
+  .econ-phys-cols-head { display: none; }
+  .econ-phys-row { grid-template-columns: 44px minmax(110px, auto) minmax(48px, 1fr) 88px auto; }
+  .econ-phys-details { grid-column: 1 / -1; }
+}
+@container (max-width: 479px) {
+  .econ-phys-row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "rank civ main"
+      "bar bar bar"
+      "details details details"
+      "action action action"
+      "note note note";
+    gap: 6px 8px;
+  }
+  .econ-phys-rank { grid-area: rank; }
+  .econ-phys-civ { grid-area: civ; }
+  .econ-phys-main { grid-area: main; white-space: nowrap; }
+  .econ-phys-bar { grid-area: bar; }
+  .econ-phys-details { grid-area: details; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+  .econ-phys-action { grid-area: action; justify-content: flex-start; }
+  .econ-phys-note { grid-area: note; }
+  .econ-phys-link { padding-left: 0; }
 }
