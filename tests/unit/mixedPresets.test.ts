@@ -93,21 +93,45 @@ describe('issue 2586: 7 curated mixed highlight presets & product option A verif
     expect(Math.abs(iChoke - iFlat)).toBeLessThan(15);
   });
 
-  it('canonicalMixedSidesSig ignores env changes while catching any unit/civ/tech/building change, and matchesMixedSteadyOrigin supports {a,b} encodeMixedDuel contract', () => {
-    const built = buildMixedPresetInput(ctx, CORE, 'test', MIXED_HIGHLIGHT_PRESETS[0]!);
+  it('R2 P2: canonicalMixedSidesSig & matchesMixedSteadyOrigin align strictly to PR 2606 full encodeMixedDuel contract', () => {
+    const built = buildMixedPresetInput(ctx, CORE, 'test-ver', MIXED_HIGHLIGHT_PRESETS[0]!);
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    const sigBase = canonicalMixedSidesSig(built.input);
+    const sigBase = canonicalMixedSidesSig(built.input, 'test-ver');
+    expect(sigBase).toContain('rule=');
+    expect(sigBase).toContain('data=test-ver');
     expect(sigBase).toContain('ma=');
     expect(sigBase).toContain('mb=');
-    expect(canonicalMixedSidesSig({ ...built.input, elevation: undefined, terrain: 'chokepoint', seed: 42 })).toBe(sigBase);
-    expect(canonicalMixedSidesSig({ ...built.input, a: { ...built.input.a, rows: [{ uid: '1805', qty: '35' }] } })).not.toBe(sigBase);
-    const origin = {
+    const envChanged = { ...built.input, elevation: undefined, terrain: 'chokepoint' as const, seed: 42 };
+    expect(canonicalMixedSidesSig(envChanged, 'test-ver')).toBe(sigBase);
+    expect(canonicalMixedSidesSig({ a: built.input.a, b: built.input.b }, 'other-ver')).not.toBe(sigBase);
+    const origin: import('../../src/features/duel/logic/mixedQuickLoadBridge').MixedSteadyOriginSession = {
+      sessionId: 1,
+      mode: 'co-scaled-2d',
       boundSideSig: sigBase,
-      sides: { a: built.input.a, b: built.input.b },
-      label: '稳态来源',
+      paceMinutes: 4.5,
+      closeFarmReseed: true,
+      aCivZh: '格鲁吉亚',
+      bCivZh: '印度斯坦',
+      aTitle: '精锐莫纳斯帕',
+      bTitle: '帝王骆驼兵',
+      aTechCount: 10,
+      bTechCount: 10,
+      aTrebExcluded: false,
+      bTrebExcluded: false,
+      scaled: false,
+      scaleFactor: 1,
+      aOrigTotal: 36,
+      bOrigTotal: 33,
+      aScaledTotal: 36,
+      bScaledTotal: 33,
+      origRatio: '36:33',
+      scaledRatio: '36:33',
+      coScaledSides: { a: built.input.a, b: built.input.b },
+      unscaledSides: { a: built.input.a, b: built.input.b },
     };
-    expect(matchesMixedSteadyOrigin(origin, { ...built.input, elevation: undefined, terrain: 'chokepoint' })).toBe(true);
-    expect(matchesMixedSteadyOrigin(origin, { ...built.input, a: { ...built.input.a, rows: [{ uid: '1805', qty: '35' }] } })).toBe(false);
+    expect(matchesMixedSteadyOrigin(origin, envChanged, 'test-ver')).toBe(true);
+    expect(matchesMixedSteadyOrigin(origin, { a: { ...built.input.a, rows: [{ uid: '1805', qty: '35' }] }, b: built.input.b }, 'test-ver')).toBe(false);
+    expect(matchesMixedSteadyOrigin(origin, built.input, 'other-ver')).toBe(false);
   });
 });

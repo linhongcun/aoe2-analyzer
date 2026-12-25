@@ -30,51 +30,18 @@ const fmtSec = (v: number) => String(Number(v.toFixed(1)));
 export const NON_FIELD_CUMULATIVE_LABEL = '非野战来源合计（防御建筑 + 弹出驻军）';
 
 export const LEDGER_CUMULATIVE_KEYS = [
-  'chargeHits',
-  'chargeBonusDamage',
-  'dismountCount',
-  'dismountDamage',
-  'regenHealed',
-  'totalKillStacksGained',
-  'secondaryHits',
-  'secondaryDamage',
-  'shieldBlocks',
-  'shieldBlockedDamage',
-  'hussiteMitigated',
-  'auraHealed',
-  'meleeShieldBlocks',
-  'meleeShieldBlockedDamage',
-  'meleeReflectionHits',
-  'meleeReflectionDamage',
-  'bleedTriggers',
-  'bleedDamage',
-  'poisonTriggers',
-  'poisonDamage',
-  'slowTriggers',
-  'atkSpeedTriggers',
-  'damagedBonusDamage',
-  'hamaskBonusDamage',
-  'deathHealZones',
-  'deathHealHealed',
-  'lowHpTransformUnits',
-  'lowHpRevertCount',
-  'rangedChargeShots',
-  'rangedChargeDamage',
-  'rangedChargeSlows',
+  'chargeHits', 'chargeBonusDamage', 'dismountCount', 'dismountDamage', 'regenHealed', 'totalKillStacksGained',
+  'secondaryHits', 'secondaryDamage', 'shieldBlocks', 'shieldBlockedDamage', 'hussiteMitigated', 'auraHealed',
+  'meleeShieldBlocks', 'meleeShieldBlockedDamage', 'meleeReflectionHits', 'meleeReflectionDamage',
+  'bleedTriggers', 'bleedDamage', 'poisonTriggers', 'poisonDamage', 'slowTriggers', 'atkSpeedTriggers',
+  'damagedBonusDamage', 'hamaskBonusDamage', 'deathHealZones', 'deathHealHealed',
+  'lowHpTransformUnits', 'lowHpRevertCount', 'rangedChargeShots', 'rangedChargeDamage', 'rangedChargeSlows',
 ] as const satisfies readonly (keyof Sim2dRowSpecialTelemetry)[];
 
 export const LEDGER_PEAK_KEYS = [
-  'maxArmorStrippedBySelf',
-  'maxArmorStrippedReceived',
-  'maxKillStacks',
-  'auraPeakCovered',
-  'formationPeakValue',
-  'formationPeakHpBonus',
-  'formationPeakAllies',
-  'atkSpeedPeakStacks',
-  'atkSpeedMinRof',
-  'damagedBonusMaxAtk',
-  'hamaskBonusMaxAtk',
+  'maxArmorStrippedBySelf', 'maxArmorStrippedReceived', 'maxKillStacks', 'auraPeakCovered',
+  'formationPeakValue', 'formationPeakHpBonus', 'formationPeakAllies',
+  'atkSpeedPeakStacks', 'atkSpeedMinRof', 'damagedBonusMaxAtk', 'hamaskBonusMaxAtk',
 ] as const satisfies readonly (keyof Sim2dRowSpecialTelemetry)[];
 
 export const LEDGER_UNIQUE_KEYS = ['slowUniqueTargets'] as const satisfies readonly (keyof Sim2dRowSpecialTelemetry)[];
@@ -127,6 +94,8 @@ export interface LedgerGarrisonEntry {
   readonly unit?: Unit;
   readonly count: number;
   readonly ejected: number;
+  readonly buildingIndex?: number;
+  readonly placementLabel?: string;
   readonly mechs?: readonly { readonly mechId: Sim2dSpecialMechId; readonly label: string; readonly techId?: number }[];
 }
 
@@ -336,61 +305,69 @@ function buildGarrisonSideRows(
 
   // 未弹出驻军（ejected === 0）绝不借用野战遥测；同机制野战与弹出驻军共存时标注全侧粒度
   const handledMechs = new Set<Sim2dSpecialMechId>();
-  const pushSideMech = (unitName: string, unit: Unit | undefined, mechId: Sim2dSpecialMechId, mechLabel: string, contribution: string, status: LedgerRowStatus, ejected: number, sharedWithField = false) => {
-    const note = ejected <= 0 ? '驻军 · 庇护休眠（未弹出）' : sharedWithField ? '驻军 · 全侧粒度（含野战与弹出驻军）' : '驻军 · 侧级实算（已弹出）';
-    rows.push({ key: `${side}-gar-${mechId}-${unitName}`, side, sideBadge, kind: 'garrison-side', ...(unit ? { unit } : {}), unitTitle: unitName, mechLabel, rowNote: note, contribution, status, statusLabel: statusLabelOf(status), mechId });
-    if (status === 'triggered' || status === 'triggered-zero') {
-      chips.push({ key: `${side}-gar-chip-${mechId}-${unitName}`, side, label: `${mechLabel}：${contribution}`, tone: mechId === 'unit-aura' ? 'good' : 'link', mechId, active: true });
+  const emittedSideMechs = new Set<Sim2dSpecialMechId>();
+  const pushSideMech = (gKey: string, unitName: string, unit: Unit | undefined, mechId: Sim2dSpecialMechId, mechLabel: string, contribution: string, status: LedgerRowStatus, ejected: number, prefix: string, sharedWithField = false, duplicateOfFirst = false) => {
+    const note = ejected <= 0 ? `${prefix} · 庇护休眠（未弹出）` : duplicateOfFirst ? `${prefix} · 已弹出（全侧合计见首行，不可拆）` : sharedWithField ? `${prefix} · 全侧粒度（含野战与弹出驻军）` : `${prefix} · 侧级实算（已弹出）`;
+    const key = `${side}-gar-${gKey}-${mechId}-${unitName}`;
+    rows.push({ key, side, sideBadge, kind: 'garrison-side', ...(unit ? { unit } : {}), unitTitle: unitName, mechLabel, rowNote: note, contribution, status, statusLabel: statusLabelOf(status), mechId });
+    if ((status === 'triggered' || status === 'triggered-zero') && !duplicateOfFirst) {
+      chips.push({ key: `${key}-chip`, side, label: `${mechLabel}：${contribution}`, tone: mechId === 'unit-aura' ? 'good' : 'link', mechId, active: true });
     }
     handledMechs.add(mechId);
   };
 
-  for (const g of sideGarrisons) {
-    const gSum = bldGarrisons.find((bg) => bg.name === g.name);
+  for (let gIdx = 0; gIdx < sideGarrisons.length; gIdx++) {
+    const g = sideGarrisons[gIdx]!;
+    const gSum = g.buildingIndex !== undefined
+      ? bldGarrisons.find((bg) => bg.buildingIndex === g.buildingIndex && (g.unit ? bg.uid === g.unit.id : bg.name === g.name))
+      : bldGarrisons.find((bg) => (g.unit ? bg.uid === g.unit.id : bg.name === g.name));
     const ejected = gSum?.ejected ?? g.ejected;
+    const gKey = g.buildingIndex !== undefined ? `b${g.buildingIndex}-${gIdx}` : `i${gIdx}`;
+    const prefix = g.placementLabel ? `驻军（${g.placementLabel}）` : '驻军';
     for (const m of g.mechs ?? []) {
       const shared = hasFieldRows && fieldMechsOnSide.has(m.mechId);
       if (ejected <= 0) {
-        pushSideMech(g.name, g.unit, m.mechId, m.label, '未弹出（庇护休眠）', 'idle', 0, false);
+        pushSideMech(gKey, g.name, g.unit, m.mechId, m.label, '未弹出（庇护休眠）', 'idle', 0, prefix, false);
         continue;
       }
+      if (emittedSideMechs.has(m.mechId)) {
+        const active = mechActiveFromTel(m.mechId, sideTel, m.techId);
+        const zeroOut = active && isTriggeredZeroOutput(m.mechId, sideTel, m.techId);
+        pushSideMech(gKey, g.name, g.unit, m.mechId, m.label, '见上方同机制全侧合计', active ? (zeroOut ? 'triggered-zero' : 'triggered') : 'idle', ejected, prefix, shared, true);
+        continue;
+      }
+      emittedSideMechs.add(m.mechId);
       if (m.mechId === 'unit-aura') {
-        const peak = Math.round(sideTel.auraPeakCovered);
-        const active = peak > 0;
+        const peak = Math.round(sideTel.auraPeakCovered), active = peak > 0;
         const lost = sideTel.auraLostAt != null ? ` · ${fmtSec(sideTel.auraLostAt)} 秒撤销` : '';
         const dead = sideTel.auraSourceState === 2 ? ' · 光环源已全灭' : '';
         const healed = sideTel.auraHealed > EPS ? ` · 回复 ${fmtNum(sideTel.auraHealed)} 点` : '';
-        const contrib = `${active ? `最高覆盖 ${peak} 名${healed}` : '覆盖 0 名'}${lost}${dead}`;
-        pushSideMech(g.name, g.unit, 'unit-aura', m.label, contrib, active ? 'triggered' : 'idle', ejected, shared);
+        pushSideMech(gKey, g.name, g.unit, 'unit-aura', m.label, `${active ? `最高覆盖 ${peak} 名${healed}` : '覆盖 0 名'}${lost}${dead}`, active ? 'triggered' : 'idle', ejected, prefix, shared);
       } else if (m.mechId === 'kill-scaling') {
-        const peak = Math.round(sideTel.maxKillStacks), total = Math.round(sideTel.totalKillStacksGained);
-        const active = total > 0 || peak > 0;
-        const contrib = shared ? `全侧峰值 +${peak} 层（不可拆）` : `峰值 +${peak} 层 · 累计 ${total} 层`;
-        pushSideMech(g.name, g.unit, 'kill-scaling', m.label, contrib, active ? 'triggered' : 'idle', ejected, shared);
+        const peak = Math.round(sideTel.maxKillStacks), total = Math.round(sideTel.totalKillStacksGained), active = total > 0 || peak > 0;
+        pushSideMech(gKey, g.name, g.unit, 'kill-scaling', m.label, shared ? `全侧峰值 +${peak} 层（不可拆）` : `峰值 +${peak} 层 · 累计 ${total} 层`, active ? 'triggered' : 'idle', ejected, prefix, shared);
       } else if (m.mechId === 'formation-aura') {
         const active = sideTel.formationPeakValue > EPS;
-        pushSideMech(g.name, g.unit, 'formation-aura', m.label, active ? `全侧峰值 +${fmtNum(sideTel.formationPeakValue)}` : '0', active ? 'triggered' : 'idle', ejected, shared);
+        pushSideMech(gKey, g.name, g.unit, 'formation-aura', m.label, active ? `全侧峰值 +${fmtNum(sideTel.formationPeakValue)}` : '0', active ? 'triggered' : 'idle', ejected, prefix, shared);
       } else {
         const active = mechActiveFromTel(m.mechId, sideTel, m.techId);
         const zeroOut = active && isTriggeredZeroOutput(m.mechId, sideTel, m.techId);
         const baseContrib = g.unit ? summarizeContribution(m.mechId, g.unit, sideTel, active, undefined, m.techId, sideTel.auraSourceState) : '驻军侧级实算';
-        const contrib = shared ? `全侧 ${baseContrib}（不可拆）` : baseContrib;
-        pushSideMech(g.name, g.unit, m.mechId, m.label, contrib, active ? (zeroOut ? 'triggered-zero' : 'triggered') : 'idle', ejected, shared);
+        pushSideMech(gKey, g.name, g.unit, m.mechId, m.label, shared ? `全侧 ${baseContrib}（不可拆）` : baseContrib, active ? (zeroOut ? 'triggered-zero' : 'triggered') : 'idle', ejected, prefix, shared);
       }
     }
   }
 
-  // 零野战行且驻军明细未覆盖侧级峰值时兜底显示侧级非零光环/成长状态
   if (!hasFieldRows) {
     const totEj = bldGarrisons.reduce((s, x) => s + x.ejected, 0);
     if (!handledMechs.has('unit-aura') && (sideTel.auraPeakCovered > 0 || sideTel.auraSourceState === 2)) {
       const lost = sideTel.auraLostAt != null ? ` · ${fmtSec(sideTel.auraLostAt)} 秒撤销` : '';
       const dead = sideTel.auraSourceState === 2 ? ' · 光环源已全灭' : '';
       const active = sideTel.auraPeakCovered > 0;
-      pushSideMech(sideGarrisonLabel, undefined, 'unit-aura', '友军光环', `${active ? `最高覆盖 ${Math.round(sideTel.auraPeakCovered)} 名` : '覆盖 0 名'}${lost}${dead}`, active ? 'triggered' : 'idle', totEj);
+      pushSideMech('fb', sideGarrisonLabel, undefined, 'unit-aura', '友军光环', `${active ? `最高覆盖 ${Math.round(sideTel.auraPeakCovered)} 名` : '覆盖 0 名'}${lost}${dead}`, active ? 'triggered' : 'idle', totEj, '驻军');
     }
     if (!handledMechs.has('kill-scaling') && (sideTel.maxKillStacks > 0 || sideTel.totalKillStacksGained > 0)) {
-      pushSideMech(sideGarrisonLabel, undefined, 'kill-scaling', '击杀成长', `峰值 +${Math.round(sideTel.maxKillStacks)} 层 · 累计 ${Math.round(sideTel.totalKillStacksGained)} 层`, 'triggered', totEj);
+      pushSideMech('fb', sideGarrisonLabel, undefined, 'kill-scaling', '击杀成长', `峰值 +${Math.round(sideTel.maxKillStacks)} 层 · 累计 ${Math.round(sideTel.totalKillStacksGained)} 层`, 'triggered', totEj, '驻军');
     }
   }
   return { rows, chips };

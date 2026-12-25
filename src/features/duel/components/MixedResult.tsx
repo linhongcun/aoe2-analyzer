@@ -164,7 +164,10 @@ function MixedResultContent({
     const engineMode = outcome.engineKind === 'sim2d' ? 'sim2d' : outcome.engineKind === 'analytic-fallback' ? 'analytic' : 'static';
     for (const [side, sv] of sidePairs) {
       const bSums = sim?.summary[side].garrison ?? [];
+      let simBIdx = 0;
       for (const bld of sv.buildings ?? []) {
+        const buildingIndex = bld.slot ? simBIdx++ : bld.index;
+        const posLabel = bld.input.pos === 'front' ? '阵前' : bld.input.pos === 'rear' ? '阵后' : '居中';
         for (const gr of bld.garrisonRows) {
           if (gr.isRelic || !gr.resolved || gr.count <= 0) continue;
           const u = gr.resolved.u;
@@ -179,8 +182,17 @@ function MixedResultContent({
             ),
           );
           if (mechs.length === 0) continue;
-          const bg = bSums.find((x) => x.uid === u.id);
-          out.push({ side, name: u.zh, unit: u, count: gr.count, ejected: bg?.ejected ?? 0, mechs });
+          const bg = bSums.find((x) => x.buildingIndex === buildingIndex && x.uid === u.id);
+          out.push({
+            side,
+            name: u.zh,
+            unit: u,
+            count: gr.count,
+            ejected: bg?.ejected ?? 0,
+            buildingIndex,
+            placementLabel: `${posLabel}${bld.building?.zh ?? '建筑'}`,
+            mechs,
+          });
         }
       }
     }

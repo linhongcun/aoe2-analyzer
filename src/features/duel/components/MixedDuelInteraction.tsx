@@ -179,7 +179,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     setNotice(snap.prevNotice ? { kind: 'status', text: snap.prevNotice } : null);
     const prevParams = encodeMixedDuel(snap.prevInput, { omitB: snap.prevBPending });
     const prevRaw = prevParams.toString();
-    if (snap.prevSteadyOrigin && matchesMixedSteadyOrigin(snap.prevSteadyOrigin, snap.prevInput, { omitB: snap.prevBPending })) {
+    if (snap.prevSteadyOrigin && matchesMixedSteadyOrigin(snap.prevSteadyOrigin, snap.prevInput, DATA_VERSION)) {
       steadyBridge?.restoreOrigin(snap.prevSteadyOrigin, prevRaw);
     }
     setPresetFocusSignal((s) => ({ kind: 'toggle', nonce: (s?.nonce ?? 0) + 1 }));

@@ -1,17 +1,34 @@
 /**
  * issue 2586：混编页顶部共用快捷载入条与 issue 2584 稳态来源会话的最小只读桥接接口。
- * 统一使用含 a/b 的双方输入与 encodeMixedDuel 规范签名，双向兼容零冲突。
+ * 严格对齐 PR 2606（mixedSteadyLoad / MixedDuelInteraction）的来源会话类型与 encodeMixedDuel 完整签名。
  */
 import { encodeMixedDuel, type MixedDuelInput, type MixedSideInput } from '../../../domain/mixedDuelParams';
 import { MIXED_RULE } from '../../../domain/mixedFight';
 
 export interface MixedSteadyOriginSession {
+  readonly sessionId: number;
+  readonly mode: 'co-scaled-2d' | 'unscaled-analytic' | 'unscaled-2d';
   readonly boundSideSig: string;
-  readonly sides: { readonly a: MixedSideInput; readonly b: MixedSideInput };
-  readonly coScaledSides?: readonly ('a' | 'b')[];
-  readonly unscaledSides?: readonly ('a' | 'b')[];
-  readonly label?: string;
-  readonly detail?: string;
+  readonly paceMinutes: 4.5 | 3 | 2;
+  readonly closeFarmReseed: boolean;
+  readonly aCivZh: string;
+  readonly bCivZh: string;
+  readonly aTitle: string;
+  readonly bTitle: string;
+  readonly aTechCount: number;
+  readonly bTechCount: number;
+  readonly aTrebExcluded: boolean;
+  readonly bTrebExcluded: boolean;
+  readonly scaled: boolean;
+  readonly scaleFactor: number;
+  readonly aOrigTotal: number;
+  readonly bOrigTotal: number;
+  readonly aScaledTotal: number;
+  readonly bScaledTotal: number;
+  readonly origRatio: string;
+  readonly scaledRatio: string;
+  readonly coScaledSides: { readonly a: MixedSideInput; readonly b: MixedSideInput };
+  readonly unscaledSides: { readonly a: MixedSideInput; readonly b: MixedSideInput };
 }
 
 export interface MixedSteadyBridgeAdapter {
@@ -21,54 +38,15 @@ export interface MixedSteadyBridgeAdapter {
   readonly button?: React.ReactNode;
 }
 
-function normalizeMixedSideForSig(s: MixedSideInput): MixedSideInput {
-  const buildings = s.buildings?.length
-    ? s.buildings.map((b) => ({
-        bid: b.bid,
-        pos: b.pos,
-        ...(b.garrison?.length ? { garrison: b.garrison.map((g) => ({ uid: g.uid, qty: g.qty, ...(g.entry ? { entry: g.entry } : {}) })) } : {}),
-      }))
-    : undefined;
-  return {
-    civ: s.civ,
-    age: s.age,
-    techs: [...s.techs].sort(),
-    rows: s.rows.map((r) => ({ uid: r.uid, qty: r.qty })),
-    ...(buildings ? { buildings } : {}),
-    ...(s.kite === true ? { kite: true } : {}),
-    ...(s.relics ? { relics: s.relics } : {}),
-  };
-}
-
-/** 规范化双侧兵力/文明/时代/科技/建筑/驻军签名（不含 env/seed/ff），基于 encodeMixedDuel 生成。 */
-export function canonicalMixedSidesSig(
-  input: MixedDuelInput | Pick<MixedDuelInput, 'a' | 'b'>,
-  opts?: { readonly omitB?: boolean },
-): string {
-  const full = input as Partial<MixedDuelInput>;
-  const encoded = encodeMixedDuel(
-    {
-      rule: full.rule ?? MIXED_RULE,
-      data: full.data ?? '',
-      a: normalizeMixedSideForSig(input.a),
-      b: normalizeMixedSideForSig(input.b),
-    },
-    opts,
-  );
-  encoded.delete('rule');
-  encoded.delete('data');
-  return encoded.toString();
+/** 严格对齐 PR 2606 mixedSteadyLoad.ts：保留 rule 与 data 的完整 encodeMixedDuel 规范签名。 */
+export function canonicalMixedSidesSig(input: Pick<MixedDuelInput, 'a' | 'b'>, dataVersion: string): string {
+  return encodeMixedDuel({ rule: MIXED_RULE, data: dataVersion, a: input.a, b: input.b }).toString();
 }
 
 export function matchesMixedSteadyOrigin(
   origin: MixedSteadyOriginSession,
-  input: MixedDuelInput,
-  opts?: { readonly omitB?: boolean },
+  input: Pick<MixedDuelInput, 'a' | 'b'>,
+  dataVersion: string,
 ): boolean {
-  const curSig = canonicalMixedSidesSig(input, opts);
-  if (origin.boundSideSig === curSig) return true;
-  if (origin.sides) {
-    return canonicalMixedSidesSig(origin.sides, opts) === curSig;
-  }
-  return false;
+  return origin.boundSideSig === canonicalMixedSidesSig(input, dataVersion);
 }

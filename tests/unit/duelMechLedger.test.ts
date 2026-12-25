@@ -21,6 +21,7 @@ import { isUnavail, resolve, selectedTechsOf } from '../../src/features/duel/log
 import { buildMixedSimSetup } from '../../src/features/duel/logic/mixedBuildingsSanitize';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { buildMixedBattleEnvView } from '../../src/features/duel/logic/duelEnvView';
+import { buildMixedPresetInput } from '../../src/features/duel/logic/mixedPresets';
 import { buildSim2dSpecialBundle } from '../../src/features/duel/logic/sim2dSpecialAdapter';
 // @ts-expect-error 纯 JS 样式校验脚本
 import { duelCssOnly } from '../../scripts/ci-scope.mjs';
@@ -310,6 +311,142 @@ describe('issue 2586: 46 scalar classification, strict missing-row guard, garris
     });
     expect(model.tableRows.some((r) => r.status === 'no-data' && r.contribution === '无数据')).toBe(true);
     expect(model.tableRows.some((r) => r.kind === 'non-field-delta')).toBe(false);
+  });
+
+  it('R2 P1: dual castles with same unit distinguish ejected vs sheltered in both input orders and emit side-level total once', () => {
+    const ckn = resolve(ctx, CORE.unitById, { uid: 559, civ: 'Chinese', age: 4, ageSet: true, techs: 'f' }, 559);
+    if (isUnavail(ckn)) throw new Error('expected valid');
+    for (const order of [['front', 'rear'] as const, ['rear', 'front'] as const]) {
+      const built = buildMixedPresetInput(ctx, CORE, 'test', {
+        id: 'dual-castle-r2',
+        name: 'dual-castle',
+        conditionTag: '平地',
+        summary: 'dual-castle',
+        fieldCountLabel: '',
+        a: {
+          civ: 'Chinese',
+          rows: [],
+          buildings: [
+            { bid: '82', pos: order[0], garrison: [{ uid: '559', qty: '5', entry: 'enter' as const }] },
+            { bid: '82', pos: order[1], garrison: [{ uid: '559', qty: '5', entry: 'enter' as const }] },
+          ],
+        },
+        b: { civ: 'Franks', rows: [{ uid: '569', qty: '40' }] },
+      });
+      expect(built.ok).toBe(true);
+      if (!built.ok) continue;
+      const input = built.input;
+      const vA = resolveMixedSide(ctx, CORE, input.a, 'a');
+      const vB = resolveMixedSide(ctx, CORE, input.b, 'b');
+      const envView = buildMixedBattleEnvView(input, { a: vA, b: vB });
+      const setup = buildMixedSimSetup({ ctx, input, aView: vA, bView: vB, seed: SIM2D_DEFAULT_SEED, isCustomSeed: false, friendlyFireOnAllies: true, envView });
+      const out = runSim2d(setup!.input);
+      expect(out.status).toBe('ok');
+      if (out.status !== 'ok') continue;
+      const gSums = out.summary.a.garrison ?? [];
+      expect(gSums).toHaveLength(2);
+      const garrisonEntries = [0, 1].map((bIdx) => {
+        const bg = gSums.find((x) => x.buildingIndex === bIdx && x.uid === 559);
+        const pos = order[bIdx] === 'front' ? '阵前' : '阵后';
+        return {
+          side: 'a' as const,
+          name: ckn.u.zh,
+          unit: ckn.u,
+          count: 5,
+          ejected: bg?.ejected ?? 0,
+          buildingIndex: bIdx,
+          placementLabel: `${pos}城堡`,
+          mechs: [{ mechId: 'secondary-projectile' as const, label: '独立副弹丸' }],
+        };
+      });
+      const model = buildDuelMechLedgerModel({
+        entries: [],
+        garrisonEntries,
+        mixed: true,
+        group: true,
+        engineKind: 'sim2d',
+        activeSim2dMechs: new Set(['secondary-projectile']),
+        specialTelemetry: out.summary.specialTelemetry,
+        simSummary: out.summary,
+      });
+      const garRows = model.tableRows.filter((r) => r.kind === 'garrison-side' && r.mechId === 'secondary-projectile');
+      expect(garRows, order.join(',')).toHaveLength(2);
+      expect(garRows.filter((r) => r.rowNote.includes('已弹出')), order.join(',')).toHaveLength(1);
+      expect(garRows.filter((r) => r.rowNote.includes('未弹出')), order.join(',')).toHaveLength(1);
+      expect(new Set(garRows.map((r) => r.key)).size).toBe(2);
+    }
+
+    // 合成两座城堡均已弹出同兵种：全侧合计仅首行展示一次
+    const baseZero = {
+      ...Object.fromEntries(LEDGER_CUMULATIVE_KEYS.map((k) => [k, 0])),
+      ...Object.fromEntries(LEDGER_PEAK_KEYS.map((k) => [k, 0])),
+      slowUniqueTargets: 0,
+      auraLostAt: null,
+    };
+    const bothPop = buildDuelMechLedgerModel({
+      entries: [],
+      garrisonEntries: [0, 1].map((bIdx) => ({
+        side: 'a' as const, name: ckn.u.zh, unit: ckn.u, count: 5, ejected: 5, buildingIndex: bIdx, placementLabel: bIdx === 0 ? '阵前城堡' : '阵后城堡',
+        mechs: [{ mechId: 'secondary-projectile' as const, label: '独立副弹丸' }],
+      })),
+      mixed: true, group: true, engineKind: 'sim2d', activeSim2dMechs: new Set(['secondary-projectile']),
+      specialTelemetry: { a: { ...baseZero, secondaryHits: 56, secondaryDamage: 56, auraCoveredNow: 0, auraSourceState: 0, rows: [] }, b: { ...baseZero, auraCoveredNow: 0, auraSourceState: 0, rows: [] } } as never,
+    });
+    const popRows = bothPop.tableRows.filter((r) => r.kind === 'garrison-side');
+    expect(popRows[0]?.contribution).toContain('56');
+    expect(popRows[1]?.contribution).toContain('见上方同机制全侧合计');
+  });
+
+  it('R2 P1: Muisca 2 Guecha vs 50 Arbalester reports triggered (not idle) on sub-0.5 heal, and covers 0-zone idle and zero-output branches', () => {
+    const guecha = resolve(ctx, CORE.unitById, { uid: 2564, civ: 'Muisca', age: 4, ageSet: true, techs: 'f' }, 2564);
+    const arb = resolve(ctx, CORE.unitById, { uid: 492, civ: 'Britons', age: 4, ageSet: true, techs: 'f' }, 492);
+    if (isUnavail(guecha) || isUnavail(arb)) throw new Error('expected valid');
+    const gb = buildSim2dSpecialBundle(ctx, [{ resolved: guecha, count: 2 }], [{ resolved: arb, count: 50 }]);
+    const out = runSim2d({ a: gb.a, b: gb.b, options: { recordReplay: false, seed: SIM2D_DEFAULT_SEED, enabledHookIds: gb.enabledHookIds } });
+    expect(out.status).toBe('ok');
+    if (out.status === 'ok') {
+      const telA = out.summary.specialTelemetry!.a;
+      expect(telA.deathHealZones).toBe(1);
+      expect(telA.deathHealHealed).toBeGreaterThan(0);
+      expect(telA.deathHealHealed).toBeLessThan(0.5);
+      const model = buildDuelMechLedgerModel({
+        entries: [
+          { side: 'a', badge: 'A', unit: guecha.u, civ: guecha.civ, age: guecha.age, selectedTechs: selectedTechsOf(guecha), rowIndex: 0, count: 2 },
+          { side: 'b', badge: 'B', unit: arb.u, civ: arb.civ, age: arb.age, selectedTechs: selectedTechsOf(arb), rowIndex: 0, count: 50 },
+        ],
+        group: true,
+        engineKind: 'sim2d',
+        activeSim2dMechs: new Set(['death-heal']),
+        specialTelemetry: out.summary.specialTelemetry,
+        simSummary: out.summary,
+      });
+      const row = model.tableRows.find((r) => r.side === 'a' && r.mechId === 'death-heal');
+      expect(row?.status).toBe('triggered');
+      expect(row?.statusLabel).toBe('已触发');
+      expect(row?.contribution).toContain('0.3 点');
+      expect(row?.detail).toContain('0.3 点');
+      expect(row?.detail).not.toContain('回复 0 点');
+    }
+
+    const baseZero = {
+      ...Object.fromEntries(LEDGER_CUMULATIVE_KEYS.map((k) => [k, 0])),
+      ...Object.fromEntries(LEDGER_PEAK_KEYS.map((k) => [k, 0])),
+      slowUniqueTargets: 0,
+      auraLostAt: null,
+    };
+    const mkModel = (zones: number, healed: number) =>
+      buildDuelMechLedgerModel({
+        entries: [{ side: 'a', badge: 'A', unit: guecha.u, civ: guecha.civ, age: guecha.age, selectedTechs: selectedTechsOf(guecha), rowIndex: 0, count: 2 }],
+        group: true, engineKind: 'sim2d', activeSim2dMechs: new Set(['death-heal']),
+        specialTelemetry: {
+          a: { ...baseZero, deathHealZones: zones, deathHealHealed: healed, auraCoveredNow: 0, auraSourceState: 0, rows: [{ ...baseZero, deathHealZones: zones, deathHealHealed: healed }] },
+          b: { ...baseZero, auraCoveredNow: 0, auraSourceState: 0, rows: [] },
+        } as never,
+      }).tableRows.find((r) => r.mechId === 'death-heal');
+
+    expect(mkModel(0, 0)?.status).toBe('idle');
+    expect(mkModel(1, 0)?.status).toBe('triggered-zero');
+    expect(mkModel(1, 0)?.statusLabel).toBe('已触发 · 零输出');
   });
 
   it('verifies all 4 new CSS files pass duelCssOnly and stay under 600 lines', () => {
