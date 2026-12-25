@@ -144,10 +144,10 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
     age: 4,
     goldTier: 'balanced',
     routeId: 'franks-paladin-skirmisher',
-    totalCount: 96,
+    totalCount: 88,
     units: [
-      { icon: { kind: 'unit', entityId: 569, pic: 2, fallback: '游' }, name: '游侠', count: 48 },
-      { icon: { kind: 'unit', entityId: 6, pic: 21, fallback: '矛' }, name: '精锐掷矛手', count: 48 },
+      { icon: { kind: 'unit', entityId: 569, pic: 2, fallback: '游' }, name: '游侠', count: 44 },
+      { icon: { kind: 'unit', entityId: 6, pic: 21, fallback: '矛' }, name: '精锐掷矛手', count: 44 },
     ],
   },
   production: {

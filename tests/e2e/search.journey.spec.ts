@@ -493,11 +493,11 @@ test('home tool card previews keep fold geometry, #2227 order, single-line metri
   await openRoute(page, '/', '#home [data-preview="formations"]', { viewport: { width: 1100, height: 900 } });
   const fmPreview1100 = page.locator('#home [data-preview="formations"]');
   await expect(fmPreview1100).toContainText('法兰克 · 帝王稳态');
-  await expect(fmPreview1100).toContainText('×48');
-  expect((await fmPreview1100.textContent())?.match(/×48/g)?.length).toBe(2);
+  await expect(fmPreview1100).toContainText('×44');
+  expect((await fmPreview1100.textContent())?.match(/×44/g)?.length).toBe(2);
   await page.setViewportSize({ width: 1099, height: 900 });
   await expect(fmPreview1100.locator('.home-pv-cond')).toHaveCount(0);
-  await expect(fmPreview1100).toContainText('×48');
+  await expect(fmPreview1100).toContainText('×44');
 
   await openRoute(page, '/sandbox', '#builds', { viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#builds')).toContainText('生成开局方案');
@@ -505,8 +505,8 @@ test('home tool card previews keep fold geometry, #2227 order, single-line metri
   await expect(page.locator('main')).toContainText('先选一个文明');
   await page.locator('#formations-civ-picker').click();
   await page.getByRole('option', { name: /法兰克/ }).click();
-  await expect(page.getByTestId('fm-roster-qty-569')).toContainText('48 只');
-  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('48 只');
+  await expect(page.getByTestId('fm-roster-qty-569')).toContainText('44 只');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('44 只');
   await openRoute(page, '/production', 'main', { viewport: { width: 1280, height: 900 } });
   await expect(page.locator('main')).toContainText('持续生产');
 
