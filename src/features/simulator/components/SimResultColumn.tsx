@@ -1,4 +1,5 @@
-import { Fragment, type RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
+import { Fragment } from 'react';
 import { civByEn } from '../../../data';
 import { clampBonusDamageResistance, formatBdrPercent, formatBdrSigned, hasIgnoreArmor } from '../../../domain/damageCore';
 import { mainAttackType } from '../../../domain/duel';
@@ -45,6 +46,7 @@ export interface SimResultColumnProps {
   onJumpTarget: (targetId: string) => void;
   onReturnToSelection: () => void;
   onBeforeDetailLink?: (el: HTMLElement | null) => void;
+  auditSlot?: ReactNode;
 }
 
 const MINUS = '\u2212';
@@ -99,6 +101,7 @@ export function SimResultColumn({
   onJumpTarget,
   onReturnToSelection,
   onBeforeDetailLink,
+  auditSlot,
 }: SimResultColumnProps) {
   const unit = state.resolved.unit;
   const origin = unit.formOrigin;
@@ -365,6 +368,8 @@ export function SimResultColumn({
           </p>
         )}
       </section>
+
+      {auditSlot}
 
       <SimSelectedReceiptCard selectedReceipt={selectedReceipt} onBeforeDetailLink={onBeforeDetailLink} />
 

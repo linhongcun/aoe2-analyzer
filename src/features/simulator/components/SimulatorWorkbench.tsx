@@ -13,6 +13,7 @@ import {
   applyWorkbenchPreset,
   clearLastSimMemory,
   encodeReadyStateQuery,
+  parseSimWorkbenchQuery,
   readLastSimMemory,
   resolveFormSwitchTarget,
   resolveSimWorkbenchState,
@@ -27,6 +28,7 @@ import {
   type SimReadyState,
   type StorageLike,
 } from '../../../domain/simWorkbench';
+import { resolveAuditOpponent } from '../../../domain/simTechAudit';
 import type { Trees } from '../../../domain/types';
 import { buildUnitPortraitDps } from '../../../domain/unitPortrait';
 import { CalcDock } from '../../../shared/ui/CalcDock';
@@ -39,6 +41,7 @@ import { SimLiveCard } from './SimLiveCard';
 import { SimLiveSummaryBar } from './SimLiveSummaryBar';
 import { SimResultColumn } from './SimResultColumn';
 import { SimRelatedToolsCard } from './SimResultExtras';
+import { SimTechAuditSection } from './SimTechAuditSection';
 import { SimTechColumn } from './SimTechColumn';
 import { SimUncalculableCard } from './SimUncalculableCard';
 import { buildSimStepDiff, type SimComparableSnapshot, type SimStepAction } from './simWorkbenchDiff';
@@ -120,7 +123,9 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const resultHeadingRef = useRef<HTMLHeadingElement>(null);
+  const auditHeadingRef = useRef<HTMLHeadingElement>(null);
   const manualLinkInputRef = useRef<HTMLInputElement>(null);
+  const auditFocusedKeyRef = useRef<string | null>(null);
 
   const [memoryRev, setMemoryRev] = useState(0);
   const [noticeState, setNoticeState] = useState<NoticeBinding | null>(null);
@@ -144,7 +149,14 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
   }, [memoryRev]);
 
   const state = useMemo(() => resolveSimWorkbenchState(location.search, memory, catalog, ctx), [location.search, memory, catalog, ctx]);
-  const canonicalSearch = state.mode === 'ready' ? encodeReadyStateQuery(state) : null;
+  const parsedQuery = useMemo(() => parseSimWorkbenchQuery(location.search), [location.search]);
+  const auditOpponent = useMemo(
+    () => resolveAuditOpponent(ctx, core.unitById, core.techById, parsedQuery.oppRaw, { duplicate: parsedQuery.oppDuplicate }),
+    [ctx, core.unitById, core.techById, parsedQuery.oppRaw, parsedQuery.oppDuplicate],
+  );
+  const locState = (location.state as { focusAudit?: boolean; auditEntryNotice?: string } | null) ?? null;
+  const activeOppForEncode = auditOpponent.status === 'ready' ? auditOpponent.canonicalOpp : undefined;
+  const canonicalSearch = state.mode === 'ready' ? encodeReadyStateQuery(state, activeOppForEncode) : null;
   const share = useShareLink({ stateKey: canonicalSearch ?? location.search });
 
   useEffect(() => {
@@ -165,6 +177,8 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
 
   useEffect(() => {
     if (state.mode !== 'ready' || !state.explicitUrl || !canonicalSearch || canonicalSearch === location.search) return;
+    // 非法 opp 参数暂停自动 replace，避免静默丢弃用户输入。
+    if (auditOpponent.status === 'error') return;
     const rawHash = window.location.hash;
     const parsed = parsePath(rawHash.startsWith('#') ? rawHash.slice(1) : rawHash);
     const livePath = parsed.pathname ? (parsed.pathname.startsWith('/') ? parsed.pathname : `/${parsed.pathname}`) : '';
@@ -172,8 +186,20 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
 
     const urlNotice = explainUrlAdjustments(location.search, state, catalog);
     if (urlNotice) pendingUrlNotices.set(canonicalSearch, urlNotice);
-    navigate({ pathname: '/simulator', search: canonicalSearch }, { replace: true });
-  }, [state, catalog, canonicalSearch, location.search, navigate]);
+    navigate({ pathname: '/simulator', search: canonicalSearch }, { replace: true, state: location.state });
+  }, [state, catalog, canonicalSearch, location.search, location.state, navigate, auditOpponent.status]);
+
+  useEffect(() => {
+    if (navigationType === 'POP' || state.mode !== 'ready') return;
+    const shouldFocus = Boolean(locState?.focusAudit || (auditOpponent.status === 'ready' && auditFocusedKeyRef.current === null));
+    if (!shouldFocus || auditFocusedKeyRef.current === location.key) return;
+    const el = auditHeadingRef.current;
+    if (!el) return;
+    auditFocusedKeyRef.current = location.key;
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    el.focus({ preventScroll: true });
+  }, [navigationType, state.mode, locState?.focusAudit, auditOpponent.status, location.key]);
 
   const pendingUrlNotice = pendingUrlNotices.get(location.search) ?? null;
   const visibleNotice = (noticeState && noticeState.search === location.search ? noticeState.text : null) ?? pendingUrlNotice;
@@ -265,7 +291,7 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
       prevPresetLabel?: string | null;
     },
   ) => {
-    const nextSearch = encodeReadyStateQuery(next);
+    const nextSearch = encodeReadyStateQuery(next, activeOppForEncode);
     pendingUrlNotices.delete(location.search);
     pendingUrlNotices.delete(nextSearch);
     if (options.persistMemory) {
@@ -375,6 +401,20 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
       noticeMode: 'keep',
       comparable: { action: { kind: 'preset', scope }, prevSnapshot: readyView.snapshot, prevPresetLabel: presetState.label },
     });
+  };
+
+  const handleSelectOpp = (oppParam: string) => {
+    if (state.mode !== 'ready') return;
+    const nextSearch = encodeReadyStateQuery(state, oppParam);
+    auditFocusedKeyRef.current = location.key;
+    if (nextSearch !== location.search) navigate({ pathname: '/simulator', search: nextSearch }, { replace: true });
+  };
+
+  const handleClearOpp = () => {
+    if (state.mode !== 'ready') return;
+    const nextSearch = encodeReadyStateQuery(state, undefined);
+    auditFocusedKeyRef.current = location.key;
+    if (nextSearch !== location.search) navigate({ pathname: '/simulator', search: nextSearch }, { replace: true });
   };
 
   const handleSelectCmp = (nextCmp: string) => {
@@ -507,6 +547,14 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
             civNotes={readyView.civNotes} teamBonuses={readyView.teamBonuses} stepDiff={stepDiff}
             highlightTargetId={highlightTargetId} resultHeadingRef={resultHeadingRef}
             onJumpTarget={handleJumpTarget} onReturnToSelection={handleReturnToSelection} onBeforeDetailLink={handleBeforeDetailLink}
+            auditSlot={
+              <SimTechAuditSection
+                ctx={ctx} state={state} unitList={unitList} unitById={core.unitById} techById={core.techById} buildingById={core.buildingById}
+                opponent={auditOpponent} activeOppParam={activeOppForEncode ?? null}
+                entryNotice={locState?.auditEntryNotice ?? null} headingRef={auditHeadingRef}
+                onSelectOpp={handleSelectOpp} onClearOpp={handleClearOpp}
+              />
+            }
           />
           <SimRelatedToolsCard civ={state.civ} civZh={civByEn(state.civ)?.zh ?? state.civ} duelExport={readyView.duelExport} />
         </>

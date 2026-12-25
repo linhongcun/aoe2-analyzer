@@ -11,7 +11,7 @@ import {
 } from '../../domain/civPickerModel';
 import { CivIcon, DlcImg } from './art';
 import { Icon } from './Icon';
-import { PickerSearchHead, handlePickerKeyDown, usePickerDismiss } from './PickerShell';
+import { PickerSearchHead, handlePickerKeyDown, usePickerDismiss, useScrollActiveOption } from './PickerShell';
 import { useFixedPopover } from './useFixedPopover';
 import { Ban, SearchX } from 'lucide-react';
 
@@ -123,13 +123,9 @@ export function CivPicker({
     onCloseRef.current?.(reason);
   }, []);
 
-  const focusInput = useCallback(() => input.current?.focus(), []);
+  const focusInput = useCallback(() => input.current?.focus({ preventScroll: true }), []);
   usePickerDismiss(open, panel, btn, close, { maskRef: mask, onFocusOpen: focusInput, preventEscDefault: false });
-  useEffect(() => {
-    if (open && model.opts.length) {
-      panel.current?.querySelector(`[data-idx="${safeAct}"]`)?.scrollIntoView({ block: 'nearest' });
-    }
-  }, [safeAct, open, model.opts.length]);
+  useScrollActiveOption(open, listRef, safeAct, model.opts.length);
 
   const resetListScroll = () => {
     setAct(0);
@@ -164,7 +160,7 @@ export function CivPicker({
       setQ('');
     }
     resetListScroll();
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
   };
 
   const closeOffscreen = useCallback(() => close(false, 'outside'), [close]);

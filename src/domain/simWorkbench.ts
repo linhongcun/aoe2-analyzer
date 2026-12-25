@@ -109,10 +109,10 @@ export function formatSimAdjustNotice(adj: SimAdjustments, techById: Record<numb
   return parts.length ? `${parts.join('；')}。` : null;
 }
 
-export const encodeReadyStateQuery = (state: SimReadyState): string =>
+export const encodeReadyStateQuery = (state: SimReadyState, opp?: string): string =>
   encodeSimWorkbenchQuery({
     unitId: state.resolved.unit.id, civ: state.civ, age: state.age, techIds: state.sel,
-    cmp: state.cmp, relics: state.relics, hasRelicBonus: Boolean(state.relicBonus),
+    cmp: state.cmp, relics: state.relics, hasRelicBonus: Boolean(state.relicBonus), opp,
   });
 
 function buildReadyState(

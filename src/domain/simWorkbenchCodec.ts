@@ -3,14 +3,41 @@ import { isPlainRecord, parsePosInt } from '../shared/utils/queryCodec';
 
 export const SIM_LAST_STORAGE_KEY = 'aoe2-sim-last-v1';
 export const SIM_LAST_STORAGE_VERSION = 1;
-const RECOGNIZED_QUERY_KEYS = new Set(['u', 'civ', 'age', 'techs', 'cmp', 'relics']);
+const RECOGNIZED_QUERY_KEYS = new Set(['u', 'civ', 'age', 'techs', 'cmp', 'relics', 'opp']);
 
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void; }
 export interface SimLastMemory { v: 1; unitId: number; civ: string; }
+export interface AuditOppSpec { readonly uid: number; readonly civ: string; readonly age: 1 | 2 | 3 | 4; readonly techs: 'c' | 'f' | readonly number[]; }
+export type ParsedAuditOppToken =
+  | { readonly ok: true; readonly spec: AuditOppSpec; readonly needsCanonicalSort: boolean }
+  | { readonly ok: false; readonly raw: string };
 export interface ParsedSimWorkbenchQuery {
   hasExplicitParams: boolean; hasUnitParam: boolean; rawUnit: string | null; unitId: number | null;
   hasCivParam: boolean; rawCiv: string | null; age: number | null; techIds: number[];
-  cmp: string | null; relicsRaw: string | null; dirty: boolean;
+  cmp: string | null; relicsRaw: string | null; oppRaw: string | null; oppDuplicate: boolean; dirty: boolean;
+}
+
+/** 严格 4 段 opp 参数解析：uid.civ.age.techs（拒绝 3/5 段、乱码、越界与非安全整数）。 */
+export function parseAuditOppToken(raw: string): ParsedAuditOppToken {
+  const parts = raw.split('.');
+  if (parts.length !== 4) return { ok: false, raw };
+  const [uidStr, civStr, ageStr, techsStr] = parts as [string, string, string, string];
+  if (!/^[1-9]\d*$/.test(uidStr) || !/^[A-Za-z]+$/.test(civStr) || !/^[1-4]$/.test(ageStr)) return { ok: false, raw };
+  const uid = Number(uidStr);
+  if (!Number.isSafeInteger(uid)) return { ok: false, raw };
+  const age = Number(ageStr) as 1 | 2 | 3 | 4;
+  if (techsStr === 'c' || techsStr === 'f') {
+    return { ok: true, spec: { uid, civ: civStr, age, techs: techsStr }, needsCanonicalSort: false };
+  }
+  if (techsStr === '') {
+    return { ok: true, spec: { uid, civ: civStr, age, techs: [] }, needsCanonicalSort: false };
+  }
+  if (!/^[1-9]\d*(?:-[1-9]\d*)*$/.test(techsStr)) return { ok: false, raw };
+  const rawIds = techsStr.split('-').map(Number);
+  if (!rawIds.every(Number.isSafeInteger)) return { ok: false, raw };
+  const sortedUnique = [...new Set(rawIds)].sort((a, b) => a - b);
+  const needsCanonicalSort = sortedUnique.length !== rawIds.length || sortedUnique.some((id, i) => id !== rawIds[i]);
+  return { ok: true, spec: { uid, civ: civStr, age, techs: sortedUnique }, needsCanonicalSort };
 }
 
 export function parseSimWorkbenchQuery(search: string): ParsedSimWorkbenchQuery {
@@ -57,17 +84,26 @@ export function parseSimWorkbenchQuery(search: string): ParsedSimWorkbenchQuery 
   const cmp = params.has('cmp') ? params.get('cmp') : null;
   if (cmp === '') dirty = true;
   const relicsRaw = params.has('relics') ? params.get('relics') : null;
-  return { hasExplicitParams, hasUnitParam, rawUnit, unitId, hasCivParam, rawCiv, age, techIds, cmp, relicsRaw, dirty };
+  const oppValues = params.getAll('opp');
+  const oppDuplicate = oppValues.length > 1;
+  const oppRaw = oppValues.length > 0 ? oppValues[0]! : null;
+  if (oppDuplicate) dirty = true;
+  else if (oppRaw !== null) {
+    const parsedOpp = parseAuditOppToken(oppRaw);
+    if (!parsedOpp.ok || parsedOpp.needsCanonicalSort) dirty = true;
+  }
+  return { hasExplicitParams, hasUnitParam, rawUnit, unitId, hasCivParam, rawCiv, age, techIds, cmp, relicsRaw, oppRaw, oppDuplicate, dirty };
 }
 
 export function encodeSimWorkbenchQuery(input: {
-  unitId: number; civ: string; age: number; techIds: Iterable<number>; cmp?: string; relics?: number; hasRelicBonus?: boolean;
+  unitId: number; civ: string; age: number; techIds: Iterable<number>; cmp?: string; relics?: number; hasRelicBonus?: boolean; opp?: string;
 }): string {
   const sortedTechs = [...new Set(input.techIds)].filter((id) => Number.isSafeInteger(id) && id > 0).sort((a, b) => a - b);
   const parts = [`u=${input.unitId}`, `civ=${encodeURIComponent(input.civ)}`, `age=${input.age}`, `techs=${sortedTechs.join(',')}`];
   if (input.cmp) parts.push(`cmp=${encodeURIComponent(input.cmp)}`);
   const relics = input.relics && input.relics > 0 && input.hasRelicBonus !== false ? Math.floor(input.relics) : 0;
   if (relics > 0) parts.push(`relics=${relics}`);
+  if (input.opp) parts.push(`opp=${input.opp}`);
   return `?${parts.join('&')}`;
 }
 
