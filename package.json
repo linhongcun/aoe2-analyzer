@@ -2,7 +2,7 @@
   "name": "aoe2-analyzer",
   "private": true,
   "license": "MIT",
-  "version": "0.270.47",
+  "version": "0.270.48",
   "type": "module",
   "scripts": {
     "dev": "vite",
