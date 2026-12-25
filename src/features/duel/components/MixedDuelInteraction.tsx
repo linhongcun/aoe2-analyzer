@@ -86,6 +86,7 @@ interface MixedDuelInteractionProps {
   resultHeading: RefObject<HTMLHeadingElement>; configError: RefObject<HTMLElement>;
   pendingResultFocusRef: MutableRefObject<{ signature: string; scroll: boolean } | null>; upgradeFocusRef: MutableRefObject<string | null>;
   lastSelfWrittenRawRef: MutableRefObject<string | null>;
+  allowedSteadyRawRef: MutableRefObject<string | null>;
   hasRun: boolean;
   clearPreloadedSnap: () => void;
   bindResultEl: (el: HTMLElement | null) => void;
@@ -101,7 +102,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     hasVisibleResult, stickyState, retryResources, replacedPositions, showBuildingsCleanedBanner, notice, shareFallback, exitMode, techObjectHints,
     pendingModeFocusRef, setComputeSig, setAutoEligible, setHasRun, setPendingUserEditRaw, setPendingSeedRaw, setPendingUpgradeRaw,
     setFocusTick, setCalcEl, setNotice, setShareFallback, setExitMode, setTechObjectHints, shareRequestRef, originFocusRef, pendingKeyboardExitRef, shareFallbackRef,
-    lastEditRef, resultHeading, configError, pendingResultFocusRef, upgradeFocusRef, lastSelfWrittenRawRef, hasRun, clearPreloadedSnap, bindResultEl,
+    lastEditRef, resultHeading, configError, pendingResultFocusRef, upgradeFocusRef, lastSelfWrittenRawRef, allowedSteadyRawRef, hasRun, clearPreloadedSnap, bindResultEl,
   } = props;
 
   const nonSeedRaw = useMemo(() => encodeMixedDuel({ ...input, seed: undefined }, { omitB: bPending }).toString(), [input, bPending]);
@@ -113,7 +114,6 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   const noticeRafRef = useRef<number | null>(null);
   const steadyTriggerRef = useRef<HTMLButtonElement>(null);
   const steadyOriginBannerRef = useRef<HTMLElement>(null);
-  const allowedSteadyRawRef = useRef<string | null>(null);
   const steadySessionSeqRef = useRef(0);
   const [steadyModalOpen, setSteadyModalOpen] = useState(false);
   const [steadyOrigin, setSteadyOrigin] = useState<MixedSteadyOriginSession | null>(null);

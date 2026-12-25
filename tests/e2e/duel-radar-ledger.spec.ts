@@ -391,6 +391,7 @@ test('issue 2584 与 2586 实连：单快捷条顺序/互斥/Tab 与稳态到高
   await page.getByTestId('mix-steady-load-trigger').click();
   await expect(page.getByTestId('mix-steady-modal')).toBeVisible();
   await expect(page.getByTestId('mix-steady-route-a')).toBeEnabled();
+  await expect(page.locator('#mix-steady-modal-title')).toBeFocused();
   await expect(page.locator('[data-t="mix-presets-panel"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('mix-steady-modal')).toHaveCount(0);
@@ -423,11 +424,23 @@ test('issue 2584 与 2586 实连：单快捷条顺序/互斥/Tab 与稳态到高
   await expect(page.locator('[data-t="duel-radar-table"]')).toBeVisible();
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toBeVisible();
 
-  // 4) 恢复原配置 -> 稳态横幅与「改用原规模」入口完整恢复并可切回 156 vs 113
+  // 4) 恢复原配置 -> 稳态横幅与「改用原规模」入口完整恢复 -> 再点播 A 占高地并回基准仍保留来源 -> 切回 156 vs 113
   await page.locator('[data-t="mix-preset-undo"]').click();
   await expect(page.locator('[data-t="duel-radar-table"]')).toHaveCount(0);
   await expect(page.getByTestId('mix-steady-origin-banner')).toBeVisible();
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('120');
+  await expect(page.locator('[data-t="duel-radar-scan"]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-t="duel-radar-scan"]').click();
+  await expect(page.locator('[data-t="duel-radar-row-std-el-a"]')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-t="duel-radar-progress"]')).toHaveCount(0, { timeout: 25_000 });
+  await page.locator('[data-t="duel-radar-row-std-el-a"] button').click();
+  await expect.poll(() => hashParams(page).get('el')).toBe('a');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toBeVisible();
+  await expect(page.getByTestId('mix-steady-toggle-scale')).toBeVisible();
+  await page.locator('[data-t="duel-radar-restore"]').click();
+  await expect.poll(() => hashParams(page).get('el')).toBeNull();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toBeVisible();
+  await expect(page.getByTestId('mix-steady-toggle-scale')).toBeVisible();
   await page.getByTestId('mix-steady-toggle-scale').click();
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('已切至原规模快速解析');
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('156');
@@ -435,5 +448,52 @@ test('issue 2584 与 2586 实连：单快捷条顺序/互斥/Tab 与稳态到高
 
   // 5) 互换双方 -> 清除来源且不复活
   await page.locator('#mix-swap').click();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toHaveCount(0);
+});
+
+test('R4 P1: 稳态缩编 120 vs 87 直接扫描点播 A 高地与回基准均保留来源与切回 156 vs 113 入口', async ({ page }) => {
+  test.setTimeout(120_000);
+  const url = buildMixedDuelHash(
+    { civ: 'Franks', age: '4', techs: ['67'], rows: [{ uid: '569', qty: '10' }] },
+    { civ: 'Britons', age: '4', techs: ['199'], rows: [{ uid: '359', qty: '10' }] },
+  );
+  await openRoute(page, url, '[data-testid="mix-steady-load-trigger"]', { viewport: { width: 1280, height: 900 } });
+  await page.getByTestId('mix-steady-load-trigger').click();
+  await expect(page.getByTestId('mix-steady-modal')).toBeVisible();
+  await expect(page.getByTestId('mix-steady-route-a')).toBeEnabled();
+  await page.locator('#mix-steady-civ-a').click();
+  await page.locator('.cp-panel .cp-q').fill('图皮');
+  await page.locator('.cp-panel .cp-opt[data-civ="Tupi"]').click();
+  await page.getByTestId('mix-steady-route-a').selectOption({ value: 'tupi-blackwood-halberdier' });
+  await page.getByTestId('mix-steady-route-b').selectOption({ value: 'britons-imperial-arbalester-halberdier' });
+  await page.getByTestId('mix-steady-confirm').click();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('120');
+
+  await expect(page.locator('[data-t="duel-radar-scan"]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-t="duel-radar-scan"]').click();
+  await expect(page.locator('[data-t="duel-radar-progress"]')).toHaveCount(0, { timeout: 25_000 });
+  await page.locator('[data-t="duel-radar-row-std-el-a"] button').click();
+  await expect.poll(() => hashParams(page).get('el')).toBe('a');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toBeVisible();
+  await expect(page.getByTestId('mix-steady-toggle-scale')).toBeVisible();
+  await expect(page.locator('[data-t="duel-radar-table"]')).toBeVisible();
+
+  await page.locator('[data-t="duel-radar-restore"]').click();
+  await expect.poll(() => hashParams(page).get('el')).toBeNull();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toBeVisible();
+  await expect(page.getByTestId('mix-steady-toggle-scale')).toBeVisible();
+
+  await page.getByTestId('mix-steady-toggle-scale').click();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('已切至原规模快速解析');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('156');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('113');
+
+  // 分享链接不带来源/撤销/预设 ID，手改数量清除来源且不复活
+  expect(await page.evaluate(() => window.location.hash)).not.toMatch(/(steady|origin|undo|preset)=/i);
+  const qty0 = page.locator('#mix-a-qty-0');
+  const origVal = await qty0.inputValue();
+  await qty0.fill('1');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toHaveCount(0);
+  await qty0.fill(origVal);
   await expect(page.getByTestId('mix-steady-origin-banner')).toHaveCount(0);
 });

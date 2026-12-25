@@ -225,11 +225,16 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
   };
 
   const prevRawRef = useRef(raw);
+  const allowedSteadyRawRef = useRef<string | null>(null);
   const pendingRadarCommitRawRef = useRef<string | null>(null);
   const radar = useDuelRadar<MixedSimMeta>({
     onCommitRow: (bundle: RadarCommittedBundle<MixedSimMeta>, { focusMode }) => {
       const nextParams = new URLSearchParams(bundle.urlSearch);
       const nextRaw = nextParams.toString();
+      // 仅当当前局保有合法稳态来源时同步更新目标 raw；双方变化仍由子层 sigMismatch 清除
+      if (allowedSteadyRawRef.current !== null && allowedSteadyRawRef.current === prevRawRef.current) {
+        allowedSteadyRawRef.current = nextRaw;
+      }
       pendingRadarCommitRawRef.current = nextRaw;
       setPreloadedSnap(bundle.snapshot);
       setLastRadarRawCommit(nextRaw);
@@ -383,7 +388,7 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
       setCalcEl={setCalcEl} setNotice={setNotice} setShareFallback={setShareFallback} setExitMode={setExitMode} setTechObjectHints={setTechObjectHints}
       shareRequestRef={shareRequestRef} originFocusRef={originFocusRef} pendingKeyboardExitRef={pendingKeyboardExitRef} shareFallbackRef={shareFallbackRef}
       lastEditRef={lastEditRef} resultHeading={resultHeading} configError={configError} pendingResultFocusRef={pendingResultFocusRef}
-      upgradeFocusRef={upgradeFocusRef} lastSelfWrittenRawRef={lastSelfWrittenRawRef} hasRun={hasRun} clearPreloadedSnap={() => setPreloadedSnap(null)} bindResultEl={bindResultEl}
+      upgradeFocusRef={upgradeFocusRef} lastSelfWrittenRawRef={lastSelfWrittenRawRef} allowedSteadyRawRef={allowedSteadyRawRef} hasRun={hasRun} clearPreloadedSnap={() => setPreloadedSnap(null)} bindResultEl={bindResultEl}
     />
   );
 }
