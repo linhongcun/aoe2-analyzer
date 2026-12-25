@@ -260,25 +260,31 @@ export async function verifyCatalogClearScenario(
 
 export async function verifyUnitClearBoundary(
   page: Page,
-  y: 107 | 111 | 112,
+  offset: -4 | 0 | 1,
   opts: { theme: Theme; reducedMotion: 'reduce' | 'no-preference'; activation: ClearActivation },
 ): Promise<void> {
   const spec = CLEAR_SCROLL_SPECS[1]!;
-  const label = `单位栏内临界 y=${y}:${opts.theme}:${opts.reducedMotion}:${opts.activation}`;
   await page.emulateMedia({ reducedMotion: opts.reducedMotion });
   await openRoute(page, spec.inlineRoute, spec.inlineReady, { viewport: { width: 360, height: 800 }, theme: opts.theme, waitFonts: true });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await nextFrames(page, 1);
+  const initial = await readClearInputGeometry(page, spec.search);
+  const flushY = Math.floor(initial.ringGap);
+  const y = flushY + offset;
+  const label = `单位栏内临界 y=${y}(offset=${offset}):${opts.theme}:${opts.reducedMotion}:${opts.activation}`;
   await page.evaluate((scrollY) => window.scrollTo(0, scrollY), y);
   await nextFrames(page, 2);
   const before = await readClearInputGeometry(page, spec.search);
   expect(before.scrollY, `${label} 初始滚位`).toBe(y);
-  expect(before.ringGap, `${label} 临界前提`).toBeCloseTo(111 - y, 1);
+  expect(before.ringGap, `${label} 临界前提`).toBeCloseTo(initial.ringGap - y, 1);
   const button = await expectUsableSoleClearButton(page, label);
   await activateClearButton(page, button, opts.activation);
   await nextFrames(page, 1);
   const first = await readClearInputGeometry(page, spec.search);
   expect(first.active, `${label} 首帧已回焦`).toBe(true);
-  if (y === 112) {
-    expect(first.scrollY, `${label} 仅环被挡 1px 时首帧即时校正到 103`).toBe(103);
+  if (offset === 1) {
+    const expected = Math.max(0, y - Math.ceil(8 - before.ringGap));
+    expect(first.scrollY, `${label} 仅环被挡时首帧即时校正到 ${expected}`).toBe(expected);
     expect(first.ringGap, `${label} 校正后预留 8px`).toBeGreaterThanOrEqual(7.95);
     expect(first.ringGap, `${label} 校正不得过量`).toBeLessThan(9.05);
   } else {

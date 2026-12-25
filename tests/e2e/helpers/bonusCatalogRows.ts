@@ -1,7 +1,7 @@
 import type { Browser } from '@playwright/test';
 import { expect, nextFrames, expectNoHorizontalOverflow, openRoute, pickCiv, withIsolatedPage, type Page } from './journey';
 
-async function countCompleteVisibleBonusRows(page: Page): Promise<{ count: number; armenians: number; aztecs: number }> {
+async function countCompleteVisibleBonusRows(page: Page): Promise<{ count: number; armenians: number; aztecs: number; firstTop: number }> {
   await page.evaluate(() => document.fonts.ready);
   await nextFrames(page, 2);
   return page.evaluate(() => {
@@ -12,9 +12,11 @@ async function countCompleteVisibleBonusRows(page: Page): Promise<{ count: numbe
     let count = 0;
     let armenians = 0;
     let aztecs = 0;
+    let firstTop = Number.POSITIVE_INFINITY;
     for (const a of root.querySelectorAll<HTMLAnchorElement>('.bg-row > a')) {
       const r = a.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
+      if (r.top < firstTop) firstTop = r.top;
       if (r.top >= safeTop - 0.5 && r.bottom <= window.innerHeight + 0.5) {
         count += 1;
         const key = a.dataset.bonusKey ?? '';
@@ -22,7 +24,7 @@ async function countCompleteVisibleBonusRows(page: Page): Promise<{ count: numbe
         if (key.startsWith('Aztecs:')) aztecs += 1;
       }
     }
-    return { count, armenians, aztecs };
+    return { count, armenians, aztecs, firstTop };
   });
 }
 
@@ -100,9 +102,9 @@ function auditBonusRows(page: Page) {
 
 export async function runBonusEffectFirstDensityAudit(browser: Browser): Promise<void> {
   const densityCases = [
-    { width: 1280, height: 900, min: 11, arm: 6, azt: 5 },
-    { width: 390, height: 844, min: 3, arm: 0, azt: 0 },
-    { width: 360, height: 800, min: 2, arm: 0, azt: 0 },
+    { width: 1280, height: 900, min: 14, arm: 6, azt: 5 },
+    { width: 390, height: 844, min: 4, arm: 0, azt: 0 },
+    { width: 360, height: 800, min: 3, arm: 0, azt: 0 },
   ] as const;
 
   for (const theme of ['light', 'dark'] as const) {
@@ -115,9 +117,48 @@ export async function runBonusEffectFirstDensityAudit(browser: Browser): Promise
           const got = await countCompleteVisibleBonusRows(page);
           const label = `${c.width}x${c.height} ${theme}`;
           expect(got.count, label).toBeGreaterThanOrEqual(c.min);
+          if (c.width <= 720) expect(got.firstTop, `${label} firstTop`).toBeLessThanOrEqual(520);
           if (c.arm > 0) expect(got.armenians, `${label} Armenians`).toBe(c.arm);
           if (c.azt > 0) expect(got.aztecs, `${label} Aztecs`).toBe(c.azt);
           await expectNoHorizontalOverflow(page);
+
+          const filterAudit = await page.evaluate((narrow) => {
+            const btns = [...document.querySelectorAll<HTMLButtonElement>('#bonuses .bon-seg button')];
+            const badSeg = btns
+              .filter((b) => {
+                const r = b.getBoundingClientRect();
+                return r.width > 0 && (r.height < 43.5 || r.width < 43.5);
+              })
+              .map((b) => b.textContent?.trim() ?? '');
+            const hasIcon = Boolean(document.querySelector('#bonuses .cat-icon'));
+            const titleX = Math.round(document.querySelector('#bonuses h1')!.getBoundingClientRect().left);
+            const resultInsideCard = Boolean(document.querySelector('#bonuses .bon-filter .bon-result-row'));
+            const input = document.getElementById('bq') as HTMLInputElement;
+            const inputRect = input.getBoundingClientRect();
+            const sep = document.querySelector<HTMLElement>('#bonuses .bon-seg-sep');
+            const sepVisible = Boolean(sep && getComputedStyle(sep).display !== 'none' && sep.getBoundingClientRect().width >= 1);
+            const toggle = document.querySelector<HTMLButtonElement>('#bonuses .cat-filter-toggle');
+            return {
+              badSeg,
+              hasIcon,
+              titleX,
+              resultInsideCard,
+              inputWidth: inputRect.width,
+              sepVisible,
+              toggleVisible: Boolean(toggle && getComputedStyle(toggle).display !== 'none'),
+              narrow,
+            };
+          }, c.width <= 720);
+          expect(filterAudit.hasIcon, `${label} no cat-icon`).toBe(false);
+          expect(filterAudit.titleX, `${label} h1 left`).toBe(c.width >= 1280 ? 40 : 16);
+          expect(filterAudit.resultInsideCard, `${label} result outside card`).toBe(false);
+          if (c.width <= 720) {
+            expect(filterAudit.toggleVisible, `${label} toggle visible`).toBe(true);
+            expect(filterAudit.inputWidth, `${label} wide search`).toBeGreaterThanOrEqual(280);
+          } else {
+            expect(filterAudit.badSeg, `${label} desktop seg 44px`).toEqual([]);
+            expect(filterAudit.sepVisible, `${label} desktop vertical sep`).toBe(true);
+          }
 
           const audit = await auditBonusRows(page);
           expect(audit.badTouch, `${label} touch`).toEqual([]);
@@ -247,6 +288,47 @@ export async function runBonusFilterAndReturnAudit(browser: Browser): Promise<vo
       const stickyBottom = await page.evaluate(() => document.querySelector('.bon-filter-main')!.getBoundingClientRect().bottom);
       expect(crossBox!.y).toBeGreaterThanOrEqual(stickyBottom - 1);
       expect(crossBox!.y + crossBox!.height).toBeLessThanOrEqual(800);
+
+      // issue 2566：窄屏折叠摘要、44px 面板热区、重置保留搜索词与 720 <-> 721 焦点交接
+      await page.locator('#bq').fill('Aztecs');
+      await expect(page.locator('#bcnt')).toContainText('5 / 281');
+      const toggle = page.locator('#bonuses .cat-filter-toggle');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const panelBadSeg = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLButtonElement>('#bonuses .bon-seg button')]
+          .filter((b) => {
+            const r = b.getBoundingClientRect();
+            return r.height < 43.5 || r.width < 43.5;
+          })
+          .map((b) => b.textContent?.trim() ?? ''),
+      );
+      expect(panelBadSeg, '360 expanded seg 44px').toEqual([]);
+      await page.getByRole('radiogroup', { name: '类别' }).getByRole('radio', { name: '团队', exact: true }).click();
+      await page.getByRole('radiogroup', { name: '计入' }).getByRole('radio', { name: /有计入/ }).click();
+      await expect(page.locator('#bcnt')).toContainText('1 / 281');
+      await page.keyboard.press('Escape');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(toggle).toBeFocused();
+      await expect(toggle).toContainText('筛选（2）');
+      await expect(page.getByTestId('bon-active-summary')).toContainText('团队 · 有计入');
+      await page.getByRole('button', { name: '重置条件' }).click();
+      await expect(page.locator('#bq')).toHaveValue('Aztecs');
+      await expect(page.locator('#bcnt')).toContainText('5 / 281');
+      await expect(toggle).toBeFocused();
+      await expect(page.getByTestId('bon-active-summary')).toHaveCount(0);
+
+      // 放宽 720 -> 721：焦点从即将隐藏的筛选钮转交当前类别已选项；缩窄 721 -> 720 收起态回筛选钮
+      await page.setViewportSize({ width: 720, height: 800 });
+      await nextFrames(page, 2);
+      await toggle.focus();
+      await page.setViewportSize({ width: 721, height: 800 });
+      await nextFrames(page, 2);
+      const catAll = page.getByRole('radiogroup', { name: '类别' }).getByRole('radio', { name: '全部', exact: true });
+      await expect(catAll).toBeFocused();
+      await page.setViewportSize({ width: 720, height: 800 });
+      await nextFrames(page, 2);
+      await expect(toggle).toBeFocused();
     },
     { width: 390, height: 844 },
   );

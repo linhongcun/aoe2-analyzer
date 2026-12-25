@@ -50,8 +50,8 @@ test('360 unit inline clear boundary keeps 4px/exact positions and corrects 1px 
       let index = 0;
       for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         for (const theme of ['light', 'dark'] as const) {
-          for (const y of [107, 111, 112] as const) {
-            await verifyUnitClearBoundary(page, y, {
+          for (const offset of [-4, 0, 1] as const) {
+            await verifyUnitClearBoundary(page, offset, {
               theme,
               reducedMotion,
               activation: ACTIVATIONS[index % ACTIVATIONS.length]!,

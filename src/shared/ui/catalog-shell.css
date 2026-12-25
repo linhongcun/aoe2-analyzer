@@ -62,17 +62,6 @@ main .cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href]:hover::befo
 .cat-banner:not(.cat-banner--clean) .cat-banner-top :is(nav.crumbs a, a.fbbtn[href]):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 0; }
 
 .cat-banner-main { align-items: flex-start; gap: var(--space-6); min-width: 0; }
-.cat-icon {
-  flex: 0 0 auto;
-  width: 50px;
-  height: 50px;
-  border: 1px solid var(--color-accent-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  color: var(--color-accent);
-  box-shadow: var(--shadow-1);
-}
-.cat-icon .ic { width: 24px; height: 24px; }
 .cat-banner .lhead.cat-title-copy { display: block; flex: 1 1 auto; gap: 0; min-width: 0; margin: 0; }
 .cat-title-line { align-items: baseline; gap: 2px var(--space-3); min-width: 0; }
 .cat-banner .lhead h1 {
@@ -339,7 +328,7 @@ main .cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href]:hover::befo
   .cat-result-count.has-scope .cat-result-scope { padding-left: 0; border-left: 0; white-space: normal; }
 }
 
-/* 窄屏（<=720px）：图标与标题并排顶对齐，全宽 44px 互链条在下方，离屏快捷轻条吸顶 */
+/* 窄屏（<=720px）：标题与英文名顶对齐，全宽 44px 互链条在下方，离屏快捷轻条吸顶 */
 @media (max-width: 720px) {
   .cat-filter-card { padding: var(--space-3); }
   .cat-filter-toggle { display: inline-flex; }
@@ -353,8 +342,6 @@ main .cat-banner:not(.cat-banner--clean) .crumbs-row > a.fbbtn[href]:hover::befo
   .cat-help-list > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .cat-banner-content { padding: 0 0 var(--space-4); }
   .cat-banner-main { flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }
-  .cat-icon { width: 40px; height: 40px; border-radius: var(--radius-md); }
-  .cat-icon .ic { width: 20px; height: 20px; }
   .cat-banner .lhead.cat-title-copy { flex: 1 1 0%; }
   .cat-banner .lhead h1 { font-size: 30px; }
   .cat-en { font-size: 14px; }

@@ -61,11 +61,6 @@ export function CatalogShell({
             <Breadcrumbs />
           </div>
           <div className="cat-banner-main ds-row">
-            {!clean && (
-              <span className="cat-icon ds-center">
-                <Icon name={currentSection.icon} />
-              </span>
-            )}
             <div className="lhead cat-title-copy">
               <div className="cat-title-line ds-wrap">
                 <h1>{title}</h1>

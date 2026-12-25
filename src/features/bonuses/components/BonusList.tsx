@@ -8,7 +8,7 @@ import type { CatalogResultState } from '../../../domain/catalogResultCount';
 import { CivIcon } from '../../../shared/ui/art';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
-import { CatalogResultCount, CatalogShell } from '../../../shared/ui/CatalogShell';
+import { CatalogFilterToggle, CatalogResultCount, CatalogShell, useCatalogFilterFold } from '../../../shared/ui/CatalogShell';
 import { SearchInput } from '../../../shared/ui/widgets';
 import { useSticky } from '../../../shared/utils/sticky';
 import { BonusRowText } from './bonusRowText';
@@ -61,6 +61,18 @@ function useBonusStick(root: RefObject<HTMLElement | null>, filter: RefObject<HT
       if (next) observer.observe(next);
       observedBar = next;
     };
+    const syncStuck = () => {
+      const searchEl = search.current;
+      if (!searchEl) return;
+      if (!media.matches) {
+        searchEl.removeAttribute('data-stuck');
+        return;
+      }
+      const topbarBottom = header?.getBoundingClientRect().bottom ?? 0;
+      const stuck = searchEl.getBoundingClientRect().top <= topbarBottom + 0.5 && window.scrollY > 0;
+      if (stuck) searchEl.setAttribute('data-stuck', 'true');
+      else searchEl.removeAttribute('data-stuck');
+    };
     const apply = () => {
       setNarrow(media.matches);
       if (!host) return;
@@ -68,14 +80,17 @@ function useBonusStick(root: RefObject<HTMLElement | null>, filter: RefObject<HT
       const bar = media.matches ? search.current : filter.current;
       host.style.setProperty('--bon-stick', `${header?.getBoundingClientRect().height ?? 0}px`);
       host.style.setProperty('--bon-filter-h', `${bar?.getBoundingClientRect().height ?? 0}px`);
+      syncStuck();
     };
     apply();
     media.addEventListener('change', apply);
     window.addEventListener('resize', apply);
+    window.addEventListener('scroll', syncStuck, { passive: true });
     return () => {
       observer.disconnect();
       media.removeEventListener('change', apply);
       window.removeEventListener('resize', apply);
+      window.removeEventListener('scroll', syncStuck);
     };
   }, [root, filter, search]);
   return narrow;
@@ -86,14 +101,14 @@ function Segment({
   value,
   options,
   className,
-  note,
+  describedBy,
   onChange,
 }: {
   label: string;
   value: string;
   options: { value: string; label: ReactNode }[];
   className?: string;
-  note?: string;
+  describedBy?: string;
   onChange: (value: string) => void;
 }) {
   const onKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -117,7 +132,7 @@ function Segment({
   return (
     <div className={className ? `bon-line ds-row ${className}` : 'bon-line ds-row'}>
       <span className="bon-k ds-muted-sm" aria-hidden="true">{label}</span>
-      <div className="bon-seg ds-row" role="radiogroup" aria-label={label} onKeyDown={onKey}>
+      <div className="bon-seg ds-row" role="radiogroup" aria-label={label} aria-describedby={describedBy} onKeyDown={onKey}>
         {options.map((option) => {
           const on = value === option.value;
           return (
@@ -127,7 +142,6 @@ function Segment({
           );
         })}
       </div>
-      {note && <span className="bon-lv-note">{note}</span>}
     </div>
   );
 }
@@ -140,6 +154,12 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
   const rootRef = useRef<HTMLElement>(null);
   const filterRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const resetCondsRef = useRef<HTMLButtonElement>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const onToolbarKeyDown = useCatalogFilterFold({ open: filtersOpen, close: closeFilters, toggleRef, panelRef });
   const [dismissedInvalidKey, setDismissedInvalidKey] = useState<string | null>(null);
   const [draftQ, setDraftQ] = useState(q);
   const [draftQBase, setDraftQBase] = useState(q);
@@ -222,6 +242,31 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
     if (incomingToken !== null && appliedIncomingToken === incomingToken) cancelPendingDebounce();
   }, [incomingToken, appliedIncomingToken, cancelPendingDebounce]);
   const narrow = useBonusStick(rootRef, filterRef, searchRef);
+  // 窄屏放宽到桌面（issue 2566）：若焦点在即将隐藏的筛选钮或重置按钮上，转交当前类别已选项。
+  const wasNarrowRef = useRef(narrow);
+  const mobileFocusRef = useRef<'toggle' | 'reset' | null>(null);
+  useEffect(() => {
+    const track = (event: FocusEvent) => {
+      const target = event.target as Node | null;
+      if (target && toggleRef.current?.contains(target)) mobileFocusRef.current = 'toggle';
+      else if (target && resetCondsRef.current?.contains(target)) mobileFocusRef.current = 'reset';
+      else mobileFocusRef.current = null;
+    };
+    document.addEventListener('focusin', track);
+    return () => document.removeEventListener('focusin', track);
+  }, []);
+  useLayoutEffect(() => {
+    const wasNarrow = wasNarrowRef.current;
+    wasNarrowRef.current = narrow;
+    if (wasNarrow && !narrow && mobileFocusRef.current) {
+      const active = document.activeElement;
+      const lost = !active || active === document.body || active === toggleRef.current || active === resetCondsRef.current;
+      if (lost) {
+        mobileFocusRef.current = null;
+        panelRef.current?.querySelector<HTMLButtonElement>('.bon-line-cat [role="radio"][aria-checked="true"]')?.focus({ preventScroll: true });
+      }
+    }
+  }, [narrow]);
   const requestReset = () => {
     pendingResetRef.current = true;
     setResetTick((tick) => tick + 1);
@@ -282,6 +327,18 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
   };
   const handleCatChange = (next: string) => chipChange(setCat, next);
   const handleLvChange = (next: string) => chipChange(setLv, next);
+  const resetConditions = () => {
+    setDismissedInvalidKey(location.key);
+    bonusReturn.clearReturnNotice();
+    flushPendingQ();
+    setCat('');
+    setLv('');
+    requestReset();
+    toggleRef.current?.focus({ preventScroll: true });
+  };
+  const activeFilterCount = (cat ? 1 : 0) + (lv ? 1 : 0);
+  const activeSummary = [cat, lv === 'on' ? '有计入' : lv === 'none' ? '仅文本' : ''].filter(Boolean).join(' · ');
+  const lvNoteText = '「有计入」包括已计入和部分计入。';
   const clear = () => {
     setDismissedInvalidKey(location.key);
     bonusReturn.clearReturnNotice();
@@ -332,10 +389,11 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
           <span>{invalidText}</span>
         </p>
       )}
-      <div className="bon-filter" ref={filterRef} {...(narrow ? {} : searchRole)}>
+      <div className="bon-filter" ref={filterRef} onKeyDown={onToolbarKeyDown} {...(narrow ? {} : searchRole)}>
         <div className="bon-filter-main ds-row" ref={searchRef} {...(narrow ? searchRole : {})}>
           <SearchInput
             id="bq"
+            label="搜文明或加成（中英）"
             value={draftQ}
             onChange={handleDraftChange}
             onCompositionStart={() => {
@@ -354,48 +412,94 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
             }}
             placeholder="搜文明或加成（中英）"
           />
-          <div className="bon-jump-wrap">
-            <CivPicker
-              id="bon-jump"
-              label="跳到文明"
-              value=""
-              allowed={groups.map((group) => group.en)}
-              scope={{ kind: 'bonuses' }}
-              disabled={groups.length === 0}
-              emptyText="跳到文明…"
-              compactTrigger
-              restoreFocusOnSelect={false}
-              onChange={jumpTo}
-            />
+          {!narrow && (
+            <div className="bon-jump-wrap">
+              <CivPicker
+                id="bon-jump"
+                label="跳到文明"
+                value=""
+                allowed={groups.map((group) => group.en)}
+                scope={{ kind: 'bonuses' }}
+                disabled={groups.length === 0}
+                emptyText="跳到文明…"
+                compactTrigger
+                restoreFocusOnSelect={false}
+                onChange={jumpTo}
+              />
+            </div>
+          )}
+        </div>
+        <div className="bon-filter-sub">
+          {narrow && (
+            <div className="bon-filter-secondary ds-row">
+              <div className="bon-jump-wrap">
+                <CivPicker
+                  id="bon-jump"
+                  label="跳到文明"
+                  value=""
+                  allowed={groups.map((group) => group.en)}
+                  scope={{ kind: 'bonuses' }}
+                  disabled={groups.length === 0}
+                  emptyText="跳到文明…"
+                  compactTrigger
+                  restoreFocusOnSelect={false}
+                  onChange={jumpTo}
+                />
+              </div>
+              <CatalogFilterToggle
+                ref={toggleRef}
+                count={activeFilterCount}
+                open={filtersOpen}
+                controls="bon-filter-panel"
+                onClick={() => setFiltersOpen((open) => !open)}
+              />
+            </div>
+          )}
+          <div id="bon-filter-panel" ref={panelRef} className="bon-filter-segs" data-open={filtersOpen ? 'true' : 'false'}>
+            <div className="bon-seg-scroll ds-row">
+              <Segment
+                label="类别"
+                className="bon-line-cat"
+                value={cat}
+                onChange={handleCatChange}
+                options={['', ...BONUS_CATS, '团队'].map((value) => ({ value, label: value || '全部' }))}
+              />
+              <span className="bon-seg-sep" aria-hidden="true" />
+              <Segment
+                label="计入"
+                className="bon-line-lv"
+                value={lv}
+                describedBy={narrow ? 'bon-lv-note-mobile' : 'bon-lv-note-desktop'}
+                onChange={handleLvChange}
+                options={[
+                  { value: '', label: '全部' },
+                  { value: 'on', label: <>有计入 <span className="num nw">{nOn}</span></> },
+                  { value: 'none', label: <>仅文本 <span className="num nw">{nText}</span></> },
+                ]}
+              />
+            </div>
+            {narrow && <p className="bon-lv-note" id="bon-lv-note-mobile">{lvNoteText}</p>}
           </div>
         </div>
-        <div className="bon-filter-segs ds-row">
-          <div className="bon-seg-scroll ds-row">
-            <Segment
-              label="类别"
-              className="bon-line-cat"
-              value={cat}
-              onChange={handleCatChange}
-              options={['', ...BONUS_CATS, '团队'].map((value) => ({ value, label: value || '全部' }))}
-            />
-            <Segment
-              label="计入"
-              className="bon-line-lv"
-              value={lv}
-              onChange={handleLvChange}
-              note="「有计入」包括已计入和部分计入。"
-              options={[
-                { value: '', label: '全部' },
-                { value: 'on', label: <>有计入 <span className="num nw">{nOn}</span></> },
-                { value: 'none', label: <>仅文本 <span className="num nw">{nText}</span></> },
-              ]}
-            />
+      </div>
+      <div className="bon-result-row">
+        <div className="bon-result-left">
+          {narrow && !filtersOpen && activeSummary && (
+            <div className="bon-active-summary" data-testid="bon-active-summary">
+              <span className="bon-active-chips">{activeSummary}</span>
+              {groups.length > 0 && (
+                <button ref={resetCondsRef} type="button" className="bon-reset-conds" onClick={resetConditions}>
+                  重置条件
+                </button>
+              )}
+            </div>
+          )}
+          <div className="bon-result-count">
+            <CatalogResultCount id="bcnt" tabIndex={-1} state={resultState} />
+            <span className="bon-result-scope">1v1 口径</span>
           </div>
         </div>
-        <div className="bon-result-row">
-          <CatalogResultCount id="bcnt" tabIndex={-1} state={resultState} />
-          <span className="bon-result-scope">1v1 口径</span>
-        </div>
+        {!narrow && <span className="bon-lv-note bon-lv-note-desktop" id="bon-lv-note-desktop">{lvNoteText}</span>}
       </div>
       {missingText && (
         <p className="bon-notice" role="status" aria-live="polite" data-testid="bon-notice" data-bon-return="true">
