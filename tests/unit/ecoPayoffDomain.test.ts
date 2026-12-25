@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ecoRaw from '../../data/game/eco.json';
 import pins from '../../data/sources/data_sources.json';
+import { civs } from '../../src/data';
 import { ECO, ECO_PATCH_BUILD } from '../../src/data/eco';
 import { civAgeRelatedItems } from '../../src/domain/civAgeHandoff';
 import {
@@ -8,12 +9,14 @@ import {
   decodeEcoPayoff,
   DEFAULT_PAYOFF,
   encodeEcoPayoff,
+  isEcoPayoffGatherWarningRelevant,
   PAYOFF_TARGETS,
   payoffAvailable,
   payoffResearch,
   type EcoPayoffConfig,
   type PayoffResource,
 } from '../../src/domain/ecoPayoff';
+import { calculateProduction, DEFAULT_PRODUCTION } from '../../src/domain/production';
 import { fmtClock, gatherModel } from '../../src/domain/realCost';
 import {
   analyzePayoffWindow,
@@ -84,7 +87,7 @@ describe('经济科技收益引擎、亚美尼亚骡车加成与 eco 类型化�
     const ptFactor = eco.civEco.Portuguese!.flatMap((r) => r.effects).find((e) => e.kind === 'res' && e.res === 86)!.v!;
     expect(run({ civ: 'Portuguese' }).time).toBeCloseTo(t202 * ptFactor, 10);
 
-    for (const civ of ['Aztecs', 'Danes', 'Muisca', 'Wei', 'Spanish', 'Khitans']) {
+    for (const civ of ['Aztecs', 'Danes', 'Wei', 'Spanish', 'Khitans']) {
       expect(run({ civ })).toMatchObject({ errors: [], complete: false, balance: null });
     }
     expect(run({ civ: 'Danes', age: 4, workers: { Food: '10', Wood: '10', Gold: '0', Stone: '0' } }).warnings).toEqual(['食物采集加成：采集机制未完整计入。']);
@@ -189,5 +192,126 @@ describe('经济科技收益引擎、亚美尼亚骡车加成与 eco 类型化�
     expect([pSyn.visible.map((r) => r.key), pSyn.idle.map((r) => r.key), hasPositiveResourceGain(syn[2]!), hasPositiveResourceGain(syn[3]!), hasSingleRateChange(syn[1]!), hasSingleRateChange(syn[2]!)]).toEqual([
       ['Gold', 'Stone', 'Food'], ['Wood'], false, true, false, true,
     ]);
+  });
+
+  it('规则 A 按活跃资源过滤告警、未知键 fail-closed 与可选 farmTiles 透传 (issue 2583)', () => {
+    const allCivs = ctx.trees ? Object.keys(eco.civEco).length : 0;
+    expect(allCivs).toBeGreaterThan(0);
+
+    // 1) 56 文明封建 10 伐木农双刃斧精确分桶：1 免费 + 46 可算 + 9 部分计入 + 0 不可研究
+    const freeCivs: string[] = [];
+    const finiteCivs: string[] = [];
+    const incompleteCivs: string[] = [];
+    const unavailableCivs: string[] = [];
+    const allCivEn = civs.map((c) => c.en);
+    expect(allCivEn).toHaveLength(56);
+    for (const civ of allCivEn) {
+      const r = run({ civ, age: 2, target: 202, workers: workersOf('Wood', '10') });
+      if (r.state === 'free') freeCivs.push(civ);
+      else if (r.state === 'invalid') unavailableCivs.push(civ);
+      else if (r.complete && r.balance !== null && Number.isFinite(r.balance)) finiteCivs.push(civ);
+      else incompleteCivs.push(civ);
+    }
+    expect(freeCivs.sort()).toEqual(['Burmese']);
+    expect(finiteCivs).toHaveLength(46);
+    expect(finiteCivs).toEqual(expect.arrayContaining(['Malians', 'Muisca', 'Portuguese', 'Sicilians']));
+    expect(incompleteCivs.sort()).toEqual(['Aztecs', 'Danes', 'Khitans', 'Khmer', 'Mayans', 'Poles', 'Shu', 'Spanish', 'Wei']);
+    expect(unavailableCivs).toEqual([]);
+
+    // 2) Malians / Muisca 黄金相关性、Poles / Mayans 无关告警剥离、Spanish / Wei 已研究零告警、Portuguese / Sicilians 放行、Varangians / Jurchens / Saxons 零告警
+    for (const civ of ['Malians', 'Muisca'] as const) {
+      expect(run({ civ, age: 2, target: 202, workers: workersOf('Wood', '10') })).toMatchObject({ complete: true, balance: expect.closeTo(264.39, 2) });
+      expect(run({ civ, age: 2, target: 278, workers: workersOf('Stone', '10') })).toMatchObject({ complete: true, balance: expect.closeTo(412.0, 2) });
+      const rGoldTarget = run({ civ, age: 2, target: 55, workers: workersOf('Gold', '10') });
+      expect([rGoldTarget.complete, rGoldTarget.balance, rGoldTarget.warnings.length > 0]).toEqual([false, null, true]);
+      const rGoldWorker = run({ civ, age: 2, target: 202, workers: { Food: '0', Wood: '10', Gold: '1', Stone: '0' } });
+      expect([rGoldWorker.complete, rGoldWorker.balance, rGoldWorker.warnings.length > 0]).toEqual([false, null, true]);
+    }
+    expect(run({ civ: 'Poles', age: 2, target: 202, workers: workersOf('Wood', '10') }).warnings).toEqual(['波兰庄园农田加成：采集机制未完整计入。']);
+    expect(run({ civ: 'Poles', age: 2, target: 278, workers: workersOf('Stone', '10') }).warnings).toEqual([
+      '波兰庄园农田加成：采集机制未完整计入。',
+      '波兰采石换金：采集机制未完整计入。',
+    ]);
+    expect(run({ civ: 'Mayans', age: 2, target: 202, workers: workersOf('Wood', '10') }).warnings).toEqual([
+      '农田采集 −19%：采集机制未完整计入。',
+      '伐木 −13%：采集机制未完整计入。',
+    ]);
+    for (const civ of ['Spanish', 'Wei'] as const) {
+      expect(run({ civ, age: 2, target: 202, known: [202] })).toMatchObject({ state: 'already', complete: true, warnings: [] });
+    }
+    for (const civ of ['Portuguese', 'Sicilians'] as const) {
+      for (const target of PAYOFF_TARGETS) {
+        const t = ctx.core.techById[target]!;
+        const known: number[] = [];
+        for (let pre = t.pre; pre; pre = ctx.core.techById[pre]!.pre) known.unshift(pre);
+        const r = run({ civ, age: t.age, target, known, workers: workersOf(target === 55 || target === 182 ? 'Gold' : target === 278 || target === 279 ? 'Stone' : 'Wood', '10') });
+        if (r.state === 'ready') expect(r.complete, `${civ}:${target}`).toBe(true);
+      }
+    }
+    for (const civ of ['Varangians', 'Jurchens', 'Saxons'] as const) {
+      const r = run({ civ, age: 2, target: 202, workers: workersOf('Wood', '10') });
+      expect([r.errors, r.warnings, r.complete, Number.isFinite(r.balance)]).toEqual([[], [], true, true]);
+    }
+
+    // 3) 越南帝王零木农非伐木科技放行；按 DE 188329 科技树 182 如实返回 invalid；纸币联动保留
+    for (const [target, known, res, expectedBal] of [
+      [55, [], 'Gold', 182.01],
+      [278, [], 'Stone', 179.84],
+      [279, [278], 'Stone', 336.23],
+    ] as const) {
+      const r = run({ civ: 'Vietnamese', age: 4, target, known: [...known], workers: workersOf(res, '10') });
+      expect([r.complete, r.warnings], `vn:${target}`).toEqual([true, []]);
+      expect(r.balance).toBeCloseTo(expectedBal, 2);
+    }
+    expect(run({ civ: 'Vietnamese', age: 4, target: 182, known: [55], workers: workersOf('Gold', '10') }).state).toBe('invalid');
+    expect(run({ civ: 'Vietnamese', age: 4, target: 221, known: [202, 203], workers: workersOf('Wood', '0') }).warnings).toContain(
+      '越南纸币及其与伐木科技的额外产金联动未计入。',
+    );
+    expect(run({ civ: 'Vietnamese', age: 4, target: 55, workers: { Food: '0', Wood: '1', Gold: '10', Stone: '0' } }).warnings).toContain(
+      '越南纸币及其与伐木科技的额外产金联动未计入。',
+    );
+
+    // 4) 未知采集键 fail-closed 与 class:4:speed 农田步距联动
+    for (const unknownKey of ['res:999', 'civ:future', 'task:stone:carry', 'class:4:workRate', 'toString', '__proto__']) {
+      expect(isEcoPayoffGatherWarningRelevant(unknownKey, new Set(['Wood']), 0), unknownKey).toBe(true);
+    }
+    expect(isEcoPayoffGatherWarningRelevant('class:4:speed', new Set(['Food']), 0)).toBe(false);
+    expect(isEcoPayoffGatherWarningRelevant('class:4:speed', new Set(['Food']), 1)).toBe(true);
+    const frRows = eco.civEco.Franks ?? (eco.civEco.Franks = []);
+    frRows.push({ age: 2, source: 'bonus', tech: 999998, name: 'probe-carry', requires: [], effects: [{ kind: 'attr', target: 'task:stone', attr: 'carry', op: 'mul', v: 1.1 }] } as unknown as (typeof frRows)[number]);
+    try {
+      const probed = run({ civ: 'Franks', age: 2, target: 202, workers: workersOf('Wood', '10') });
+      expect([probed.complete, probed.balance]).toEqual([false, null]);
+    } finally {
+      frRows.pop();
+    }
+
+    // 5) 可选 farmTiles 透传：默认/非法归一化为 0；farmTiles: 1 与 calculateProduction 逐项一致；Aztecs class:4:carry 联动
+    for (const ft of [undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const r = run({ civ: 'Britons', age: 2, target: 202, workers: workersOf('Wood', '10'), farmTiles: ft });
+      expect(r.resources[0]!.beforeRate * 60).toBeCloseTo(31.8, 2);
+      expect(r.balance).toBeCloseTo(264.39, 2);
+    }
+    const rFt1 = run({ civ: 'Britons', age: 2, target: 202, workers: workersOf('Wood', '10'), farmTiles: 1 });
+    expect(rFt1.resources[0]!.beforeRate * 60).toBeCloseTo(28.08, 2);
+    expect(rFt1.balance).toBeCloseTo(281.27, 2);
+    expect(fmtClock(rFt1.balance!)).toBe('4:41');
+    for (const [known, expRate, expBal, expClock] of [
+      [[], 28.08, 281.27, '4:41'],
+      [[213], 29.04, 251.27, '4:11'],
+      [[213, 249], 30.07, 223.21, '3:43'],
+    ] as const) {
+      const r = run({ civ: 'Britons', age: 3, target: 202, known: [...known], workers: { Food: '10', Wood: '10', Gold: '0', Stone: '0' }, farmTiles: 1 });
+      const prod = calculateProduction(ctx, { ...DEFAULT_PRODUCTION, civ: 'Britons', age: 3, techs: [...known], farm: 1, rows: [] });
+      const prodFood = prod.resources.find((x) => x.key === 'Food')!.income;
+      expect(r.resources[0]!.beforeRate * 60).toBeCloseTo(prodFood, 8);
+      expect(r.resources[0]!.beforeRate * 60).toBeCloseTo(expRate, 2);
+      expect(r.balance).toBeCloseTo(expBal, 2);
+      expect(fmtClock(r.balance!)).toBe(expClock);
+    }
+    const az0 = run({ civ: 'Aztecs', age: 2, target: 202, known: [202], workers: workersOf('Food', '10'), farmTiles: 0 });
+    const az1 = run({ civ: 'Aztecs', age: 2, target: 202, known: [202], workers: workersOf('Food', '10'), farmTiles: 1 });
+    expect([az0.warnings, az0.complete]).toEqual([[], true]);
+    expect([az1.warnings, az1.complete]).toEqual([['村民携带量：采集机制未完整计入。'], false]);
   });
 });
