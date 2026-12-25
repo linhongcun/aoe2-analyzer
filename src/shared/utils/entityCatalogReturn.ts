@@ -2,10 +2,19 @@
  * 百科目录共享回程快照与状态匹配（单位、建筑、科技、文明、地图）。
  * 仅写入 location.state 与 sessionStorage，绝不写入 URL 参数。
  */
-export const ENTITY_CATALOG_RETURN_KEY = 'aoe2.entityCatalogReturn.v1';
+import {
+  BREADCRUMB_CATALOG_BY_PATH,
+  ENTITY_CATALOG_RETURN_KEY,
+  getEntityCatalogReturnRaw,
+  hasLiveEntityCatalogReturnState,
+  setEntityCatalogReturnMemoryRaw,
+  type EntityCatalogReturnKind,
+} from './entityCatalogReturnCheck';
+
+export { ENTITY_CATALOG_RETURN_KEY, hasLiveEntityCatalogReturnState };
 export const ENTITY_CATALOG_RETURN_LIMIT = 16;
 
-export type EntityCatalogKind = 'units' | 'buildings' | 'techs' | 'civs' | 'maps';
+export type EntityCatalogKind = EntityCatalogReturnKind;
 
 export interface EntityCatalogReturnSnapshot {
   version: 1;
@@ -109,18 +118,8 @@ export function parseEntityReturnSnapshots(raw: string | null): EntityCatalogRet
   }
 }
 
-let memoryRaw: string | null = null;
-
-function storageGet(): string | null {
-  try {
-    return window.sessionStorage.getItem(ENTITY_CATALOG_RETURN_KEY);
-  } catch {
-    return memoryRaw;
-  }
-}
-
 function storageSet(value: string): void {
-  memoryRaw = value;
+  setEntityCatalogReturnMemoryRaw(value);
   try {
     window.sessionStorage.setItem(ENTITY_CATALOG_RETURN_KEY, value);
   } catch {
@@ -129,8 +128,7 @@ function storageSet(value: string): void {
 }
 
 export function readEntityReturnSnapshots(): EntityCatalogReturnSnapshot[] {
-  if (typeof window === 'undefined') return parseEntityReturnSnapshots(memoryRaw);
-  return parseEntityReturnSnapshots(storageGet());
+  return parseEntityReturnSnapshots(getEntityCatalogReturnRaw());
 }
 
 function writeEntityReturnSnapshots(items: readonly EntityCatalogReturnSnapshot[]): void {
@@ -195,23 +193,6 @@ export function readEntityReturnState(raw: unknown): EntityCatalogReturnState | 
 
 export function makeEntityReturnState(input: EntityCatalogReturnState): { entityCatalogReturn: EntityCatalogReturnState } {
   return { entityCatalogReturn: input };
-}
-
-const BREADCRUMB_CATALOG_BY_PATH: Readonly<Record<string, EntityCatalogKind>> = {
-  '/units': 'units',
-  '/buildings': 'buildings',
-  '/techs': 'techs',
-  '/civs': 'civs',
-  '/maps': 'maps',
-};
-
-export function hasLiveEntityCatalogReturnState(rawState: unknown, pathname: string, search = ''): boolean {
-  const catalog: EntityCatalogKind | null = BREADCRUMB_CATALOG_BY_PATH[pathname] ?? null;
-  if (!catalog) return false;
-  if (pathname === '/maps' && new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).has('map')) return false;
-  const state = readEntityReturnState(rawState);
-  if (!state || state.catalog !== catalog) return false;
-  return Boolean(findEntityReturnById(readEntityReturnSnapshots(), state.originId, catalog));
 }
 
 export function readLiveEntityBreadcrumbReturn(

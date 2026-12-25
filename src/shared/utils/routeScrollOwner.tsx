@@ -18,6 +18,7 @@ export type RouteScrollOwnerId =
   | 'sim-return'
   | 'unit-form-switch'
   | 'unit-reverse-counters'
+  | 'unit-rank-tech'
   | 'tech-affects-return'
   | 'bonus-dialog-recovery';
 

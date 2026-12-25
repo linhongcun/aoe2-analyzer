@@ -10,7 +10,7 @@ import {
   type RouteScrollDecision,
   type RouteScrollNavigationIntent,
 } from '../../domain/routeScroll';
-import { hasLiveEntityCatalogReturnState } from '../../shared/utils/entityCatalogReturn';
+import { hasLiveEntityCatalogReturnState } from '../../shared/utils/entityCatalogReturnCheck';
 import type {
   RouteScrollContextValue,
   RouteScrollOwnerId,
@@ -183,18 +183,33 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
       isCancelled: () => isTransitionCancelled(seq),
       isClaimed: () => claimedOwnerBySeqRef.current.has(seq),
       isActiveSession: (session: ShellSessionState) => activeShellSessionRef.current === session,
+      onSessionCreated: (session: ShellSessionState) => {
+        activeShellSessionRef.current = session;
+      },
       clearActiveSession: (session: ShellSessionState) => {
         if (activeShellSessionRef.current === session) activeShellSessionRef.current = null;
       },
-      onCompleted: () => {
+      onCompleted: (recordLanded = false) => {
         completedSeqRef.current.add(seq);
         disarmCancelWatch(seq);
+        if (!recordLanded) return;
+        const active = activeCaptureRef.current;
+        if (
+          currentFrameRef.current?.seq === seq &&
+          !currentFrameRef.current.isRedirect &&
+          active.entryId &&
+          active.pageKey &&
+          readWindowHashRoute() === active.fullUrl &&
+          !isMainShowingLoading(mainElRef.current)
+        ) {
+          store.record(active.entryId, active.pageKey, window.scrollY, true);
+        }
       },
       onUnlockCapture: () => {
         activeCaptureRef.current.capturing = true;
       },
     }),
-    [disarmCancelWatch, isTransitionCancelled],
+    [disarmCancelWatch, isTransitionCancelled, store],
   );
 
   const runResetTopSession = useCallback(
@@ -205,7 +220,7 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
       }
       armTransitionCancelWatch(seq);
       abortShellSession();
-      activeShellSessionRef.current = startResetTopSession(makeRunnerHooks(seq));
+      startResetTopSession(makeRunnerHooks(seq));
     },
     [abortShellSession, armTransitionCancelWatch, isTransitionCancelled, makeRunnerHooks],
   );
@@ -218,7 +233,7 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
       }
       armTransitionCancelWatch(seq);
       abortShellSession();
-      activeShellSessionRef.current = startRestoreHistorySession(savedY, makeRunnerHooks(seq));
+      startRestoreHistorySession(savedY, makeRunnerHooks(seq));
     },
     [abortShellSession, armTransitionCancelWatch, isTransitionCancelled, makeRunnerHooks],
   );
@@ -441,6 +456,11 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
     }
     if (decision.kind === 'reset-top') {
       runResetTopSession(frame.seq);
+      return;
+    }
+    if (decision.kind === 'yield-explicit' || decision.kind === 'yield-owner') {
+      // 保留本次转换的用户介入取消监听，供异步二次校正阶段（如 rankTech 待 trees）检查取消态
+      activeCaptureRef.current.capturing = true;
       return;
     }
     disarmCancelWatch(frame.seq);

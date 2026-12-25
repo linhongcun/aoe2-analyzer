@@ -198,7 +198,8 @@ export function useTechDetailController(idParam: string) {
       frame = 0;
       if (cancelled || isTransitionCancelled(transitionSeq)) return;
       setReturnExpandState({ key: currentEntryId, all: anchor.expandedAll, lineKey: anchor.expandedLineKey ?? null });
-      innerFrame = window.requestAnimationFrame(() => {
+      let attempts = 0;
+      const locateAndFocus = () => {
         innerFrame = 0;
         if (cancelled || isTransitionCancelled(transitionSeq)) return;
         const trigger = document.querySelector<HTMLElement>(anchor.triggerSelector);
@@ -207,14 +208,21 @@ export function useTechDetailController(idParam: string) {
           const delta = trigger.getBoundingClientRect().top - desiredTop;
           if (Math.abs(delta) > 2) window.scrollTo({ top: Math.max(0, window.scrollY + delta), behavior: 'auto' });
           trigger.focus({ preventScroll: true });
-        } else {
-          const heading = document.querySelector<HTMLElement>('#affects h2');
-          heading?.scrollIntoView({ block: 'start' });
-          heading?.focus({ preventScroll: true });
-          setExcludedNotice('原对象已不在名单中，已返回作用对象。');
+          completeOwnerScroll('tech-affects-return', transitionSeq);
+          return;
         }
+        if ((anchor.expandedAll || anchor.expandedLineKey) && attempts < 4) {
+          attempts += 1;
+          innerFrame = window.requestAnimationFrame(locateAndFocus);
+          return;
+        }
+        const heading = document.querySelector<HTMLElement>('#affects h2');
+        heading?.scrollIntoView({ block: 'start' });
+        heading?.focus({ preventScroll: true });
+        setExcludedNotice('原对象已不在名单中，已返回作用对象。');
         completeOwnerScroll('tech-affects-return', transitionSeq);
-      });
+      };
+      innerFrame = window.requestAnimationFrame(locateAndFocus);
     });
     return () => {
       cancelled = true;
@@ -299,7 +307,7 @@ export function useTechDetailController(idParam: string) {
   }, [rawEntries.length, jumpToChapter, qualification?.status, priceSchedule?.kind, selectedTarget, scrollToElement]);
 
   return {
-    location, coreRes, core, tech, treesRes, trees, researchRes, researchMod, simRes, simMod, shouldLoadSim,
+    location, currentEntryId, coreRes, core, tech, treesRes, trees, researchRes, researchMod, simRes, simMod, shouldLoadSim,
     rawEntries, civFilteredEntries, costChanges, popChanges, ageTech, hasNotes, parsed, selectedCiv, selectedAge,
     selectedTarget, activeRuleId, qualification, conflictCivs, relations, allGroupCount, scopeGroupCount,
     simResult, priceSchedule, excludedNotice, returnExpandState,

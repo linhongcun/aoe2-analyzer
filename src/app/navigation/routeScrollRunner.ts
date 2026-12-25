@@ -15,17 +15,18 @@ export interface ScrollRunnerHooks {
   readonly isCancelled: () => boolean;
   readonly isClaimed: () => boolean;
   readonly isActiveSession: (session: ShellSessionState) => boolean;
+  readonly onSessionCreated: (session: ShellSessionState) => void;
   readonly clearActiveSession: (session: ShellSessionState) => void;
-  readonly onCompleted: () => void;
+  readonly onCompleted: (recordLanded?: boolean) => void;
   readonly onUnlockCapture: () => void;
 }
 
 /** 执行可取消的回顶会话；非加载态且已在顶时零开销快路径直返 null。 */
 export function startResetTopSession(hooks: ScrollRunnerHooks): ShellSessionState | null {
-  const { seq, main, getMain, isCancelled, isClaimed, isActiveSession, clearActiveSession, onCompleted, onUnlockCapture } = hooks;
+  const { seq, main, getMain, isCancelled, isClaimed, isActiveSession, onSessionCreated, clearActiveSession, onCompleted, onUnlockCapture } = hooks;
   const loading = isMainShowingLoading(main);
   if (!loading && window.scrollY <= 0) {
-    onCompleted();
+    onCompleted(true);
     onUnlockCapture();
     return null;
   }
@@ -46,7 +47,7 @@ export function startResetTopSession(hooks: ScrollRunnerHooks): ShellSessionStat
     cleanupShellSession(session);
     if (!isCancelled() && !isClaimed()) {
       window.scrollTo({ top: 0, behavior: 'instant' });
-      onCompleted();
+      onCompleted(true);
     }
     onUnlockCapture();
   };
@@ -55,7 +56,7 @@ export function startResetTopSession(hooks: ScrollRunnerHooks): ShellSessionStat
     // 同步立即回顶，确保调用方只需持有已结束语义
     if (!isCancelled() && !isClaimed()) {
       window.scrollTo({ top: 0, behavior: 'instant' });
-      onCompleted();
+      onCompleted(true);
     }
     onUnlockCapture();
     return null;
@@ -71,6 +72,8 @@ export function startResetTopSession(hooks: ScrollRunnerHooks): ShellSessionStat
     if (!isMainShowingLoading(getMain())) finishReset();
   };
 
+  // 先注册活动会话，再挂载观察器与定时器
+  onSessionCreated(session);
   if (typeof MutationObserver === 'function' && main) {
     session.mutationObserver = new MutationObserver(() => {
       if (session.rafId !== null) cancelAnimationFrame(session.rafId);
@@ -87,7 +90,7 @@ export function startResetTopSession(hooks: ScrollRunnerHooks): ShellSessionStat
 
 /** 执行可取消的历史滚位恢复会话（覆盖 savedY <= 1 与 savedY > 1）。 */
 export function startRestoreHistorySession(savedY: number, hooks: ScrollRunnerHooks): ShellSessionState {
-  const { seq, main, getMain, isCancelled, isClaimed, isActiveSession, clearActiveSession, onCompleted, onUnlockCapture } = hooks;
+  const { seq, main, getMain, isCancelled, isClaimed, isActiveSession, onSessionCreated, clearActiveSession, onCompleted, onUnlockCapture } = hooks;
   const session: ShellSessionState = {
     active: true,
     seq,
@@ -175,6 +178,8 @@ export function startRestoreHistorySession(savedY: number, hooks: ScrollRunnerHo
     session.rafId = requestAnimationFrame(waitForContent);
   };
 
+  // 先注册活动会话，避免已就绪内容在同步完成时因身份未登记被吞掉而退回 3.5s 超时
+  onSessionCreated(session);
   if (typeof MutationObserver === 'function' && main) {
     session.mutationObserver = new MutationObserver(() => {
       if (!session.active) return;

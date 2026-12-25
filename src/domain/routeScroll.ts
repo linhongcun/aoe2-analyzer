@@ -3,7 +3,7 @@ import { clamp } from './shared/formatNumbers';
 import { normalizeFullRoute } from './portalNavigation';
 import { parseUnitPath } from './simRoute';
 import { readTreeSummaryMemory } from './treeSummaryNavigation';
-import { hasUnitRankTechParam } from './unitCivRankFilter';
+import { hasUnitRankTechParam } from './unitRankQueryParam';
 
 export type InitialDocumentNavKind = 'navigate' | 'reload' | 'back_forward';
 

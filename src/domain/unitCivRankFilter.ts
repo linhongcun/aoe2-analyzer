@@ -2,6 +2,12 @@
 import { parsePosInt } from '../shared/utils/queryCodec';
 import { filterCivRankRows, type CivRankFilterResult } from './civRankShared';
 import type { Tech } from './types';
+import { hasUnitRankTechParam, isUnitRankQueryKey, splitRawUnitRankSearch } from './unitRankQueryParam';
+
+const splitRawSearch = splitRawUnitRankSearch;
+const isQueryKey = isUnitRankQueryKey;
+
+export { hasUnitRankTechParam };
 
 export interface UnitCivRankFilterTech { id: number; zh: string; age: number; pic: Tech['pic']; buildingZh: string; availableCount: number; totalCount: number; }
 export interface UnitRankUrlNotice { kind: 'partial' | 'all'; ignoredTokens: string[]; }
@@ -79,13 +85,6 @@ export function classifyUnitRankEmptyState<Row extends { civ: string; civZh: str
   return { kind: 'tech-plus-search-other', query: trimmed, baseMessage: (allAgeCheck.emptyMessage ?? filteredResult.emptyMessage).replace(/。$/, '') };
 }
 
-const splitRawSearch = (search: string): string[] => { const raw = search.startsWith('?') ? search.slice(1) : search; return raw ? raw.split('&') : []; };
-function isQueryKey(segment: string, key: 'rankTech' | 'rankAge'): boolean {
-  const eq = segment.indexOf('='), rawKey = eq === -1 ? segment : segment.slice(0, eq);
-  if (rawKey === key) return true;
-  try { return decodeURIComponent(rawKey.replace(/\+/g, ' ')) === key; } catch { return false; }
-}
-
 function sanitizeDisplayToken(raw: string): string {
   let decoded: string;
   try { decoded = decodeURIComponent(raw); } catch { decoded = raw; }
@@ -93,11 +92,9 @@ function sanitizeDisplayToken(raw: string): string {
   return !trimmed ? '非法项' : trimmed.length > MAX_TOKEN_LEN ? `${trimmed.slice(0, MAX_TOKEN_LEN)}…` : trimmed;
 }
 
-export const hasUnitRankTechParam = (search: string): boolean => splitRawSearch(search).some((seg) => isQueryKey(seg, 'rankTech'));
-
 export function readUnitRankQuery(search: string, availableAges: readonly number[]): UnitRankQueryParsed {
-  const segments = splitRawSearch(search);
-  const techSegs = segments.filter((s) => isQueryKey(s, 'rankTech')), ageSegs = segments.filter((s) => isQueryKey(s, 'rankAge'));
+  const segments = splitRawUnitRankSearch(search);
+  const techSegs = segments.filter((s) => isUnitRankQueryKey(s, 'rankTech')), ageSegs = segments.filter((s) => isUnitRankQueryKey(s, 'rankAge'));
 
   let rankAge: number | null = null, rankAgeInvalid = false, invalidAgeDisplay: string | null = null;
   if (ageSegs.length > 1) { rankAgeInvalid = true; invalidAgeDisplay = '重复 rankAge'; }

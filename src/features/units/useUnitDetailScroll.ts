@@ -67,6 +67,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     transitionSeq,
     suppressAnchorOnHistoryPop,
     isTransitionCancelled,
+    subscribeTransitionCancel,
     reserveOwner,
     claimOwner,
     completeOwnerScroll,
@@ -79,7 +80,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
   const prevRouteRef = useRef<{ unitId: number | undefined; workspace: boolean; tab: string | null; hash: string } | null>(null);
   const lastAnchorRef = useRef<string | null>(null);
   const lastNonHistoryKeyRef = useRef<string | null>(null);
-  const pendingTreesAlignRef = useRef<{ unitId: number; locationKey: string; targetId: 'unit-civ-rank' } | null>(null);
+  const pendingTreesAlignRef = useRef<{ unitId: number; locationKey: string; transitionSeq: number; targetId: 'unit-civ-rank' } | null>(null);
   const pendingFormAnchorRef = useRef<PendingUnitFormAnchor | null>(null);
   const handledFormAnchorRef = useRef<{ unitId: number; locationKey: string } | null>(null);
   const lastScrollEffectKeyRef = useRef(locationKey);
@@ -196,8 +197,17 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
         document.getElementById(hashTargetId)?.scrollIntoView({ block: 'start' });
       }
     } else if (showCivRank && hasRankTechParam) {
+      if (isTransitionCancelled(transitionSeq)) {
+        pendingTreesAlignRef.current = null;
+        completeOwnerScroll('unit-rank-tech', transitionSeq);
+        return;
+      }
       document.getElementById('unit-civ-rank')?.scrollIntoView({ block: 'start' });
-      if (!treesReady && unitId !== undefined) pendingTreesAlignRef.current = { unitId, locationKey, targetId: 'unit-civ-rank' };
+      if (!treesReady && unitId !== undefined) {
+        pendingTreesAlignRef.current = { unitId, locationKey, transitionSeq, targetId: 'unit-civ-rank' };
+      } else {
+        completeOwnerScroll('unit-rank-tech', transitionSeq);
+      }
     } else if (hashTargetId) {
       const anchorKey = `${locationKey}:${hash}`;
       if (lastAnchorRef.current !== anchorKey) {
@@ -211,14 +221,33 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
   useEffect(() => {
     const pending = pendingTreesAlignRef.current;
     if (!pending) return;
+    if (isTransitionCancelled(pending.transitionSeq)) {
+      pendingTreesAlignRef.current = null;
+      completeOwnerScroll('unit-rank-tech', pending.transitionSeq);
+      return;
+    }
     const eligible =
       pending.unitId === unitId && pending.locationKey === locationKey && showCivRank && hasRankTechParam &&
       !hasSavedReverseReaderLocation && !workspace && tab !== 'rel' && tab !== 'history' && !(unitId === MONK_ID && hash === `#${CONVERSION_ANCHOR}`);
-    if (!eligible) { pendingTreesAlignRef.current = null; return; }
-    if (!treesReady) return;
+    if (!eligible) {
+      pendingTreesAlignRef.current = null;
+      completeOwnerScroll('unit-rank-tech', pending.transitionSeq);
+      return;
+    }
+    if (!treesReady) {
+      return subscribeTransitionCancel(pending.transitionSeq, () => {
+        if (pendingTreesAlignRef.current?.transitionSeq === pending.transitionSeq) {
+          pendingTreesAlignRef.current = null;
+        }
+        completeOwnerScroll('unit-rank-tech', pending.transitionSeq);
+      });
+    }
     pendingTreesAlignRef.current = null;
-    document.getElementById(pending.targetId)?.scrollIntoView({ block: 'start' });
-  }, [treesReady, unitId, locationKey, showCivRank, hasRankTechParam, hasSavedReverseReaderLocation, workspace, tab, hash]);
+    if (!isTransitionCancelled(pending.transitionSeq)) {
+      document.getElementById(pending.targetId)?.scrollIntoView({ block: 'start' });
+    }
+    completeOwnerScroll('unit-rank-tech', pending.transitionSeq);
+  }, [treesReady, unitId, locationKey, showCivRank, hasRankTechParam, hasSavedReverseReaderLocation, workspace, tab, hash, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll]);
 
   useEffect(() => {
     if (pendingInPlaceSearchRef.current !== null) pendingInPlaceSearchRef.current = null;
