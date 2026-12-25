@@ -99,6 +99,8 @@
 
 表单、抽屉与列表里的方形多选沿用 `.ds-check`（文明目录现有抽屉 `.civ-option input[type=checkbox]` 保持现状），独立布尔开关保留拨动开关形态。选中项在浅色和深色下都要按相邻承载底色保证一眼可辨（深色次级卡片 `surface-2` 上实心选中胶囊补 `--color-text-2` 实边），不能只多一道底边线。读屏状态（`aria-pressed`、`aria-checked`、`aria-current`）与外观同步。
 
+- **吸顶章节导航**：五类详情页（文明、单位、建筑、科技及 4 张建模地图）统一在 `src/shared/ui/detailChapterNav.css` 与 `DetailChapterNav` / `DetailChapterCivBar` 上采用不透明 `--color-bg` 画布 + 底部 `1px solid var(--color-line)` 分隔线（吸顶总高 `57px`，上距 `16px` / 下距 `20px`），当前项为 `44px` 高 `--color-selected` / `--color-on-selected` 实心胶囊、字重 `750`（未选 `600`）并同步唯一 `aria-current="location"`。严禁将整栏或选中胶囊底面放在 `--color-surface`（深色 3.11:1）、`--color-surface-2`（深色 2.77:1，不达标）、`--color-control`（深色 2.42:1）或半透明底槽上；轨道仅在横向溢出超过 `2px` 时于有内容一侧施加 `38px` `mask-image` 渐隐（绝不施加在整栏、底线、选择器或菜单上）。未选项 `:focus-visible` 用 `2px solid var(--color-focus)` 外环（`outline-offset: 2px`），当前项用 `2px solid var(--color-on-selected)` 内环（`outline-offset: -4px`）；轨道为外焦环留 `4px` 净空。
+
 ### 按钮
 
 - 主按钮 `.btn-primary`：一个区域最多一个，用于最想让玩家做的事。
@@ -135,6 +137,7 @@
 | 工具     | 面包屑 → 页名、说明与复制 / 重置 → 左侧配置、右侧结果 → 说明 → 相关工具  | `#/eco-payoff` |
 
 - 文明、单位、建筑、科技四类详情页统一在正文通栏末尾放白色轻卡 `.detail-share-card`（`分享{对象名}资料` + 一主一次胶囊按钮「生成分享图」「复制页面链接」，保留各自诚实上下文说明）；建筑在 `sim` / `garrison` 工作区形态下同样置于对应工作区后。文明保留页头 44×44 纯图标快捷复制；科技移除页头重复文字复制按钮，无效参数清理提示迁入分享卡。地图详情维持页顶唯一胶囊「复制地图资料」。
+- 吸顶章节导航窄屏分两类模式：带右侧常驻 `CivPicker` 的页面（单位、建筑）在 `≤900px` 统一采用「左侧 `章节 · 当前节` 触发按钮展开 2 列菜单 + 右侧隐藏外部「文明」字样的直达选择器」单行吸顶（`57px`），收起时触发器独占 `aria-current="location"`、展开时同帧移至面板当前项，支持 Esc 回焦、失焦/外点关闭及与右侧选择器互斥；不带 `CivPicker` 的页面（文明、科技、4 张建模地图）各宽度保持单行横排，溢出时启用 `38px` 边缘渐隐并自动水平滚入当前项（建模地图 `≤720px` 使用「地形/资源/开局/口径」短标签一屏直达）。
 
 - 工具页手机端先放配置，用底部操作条「看结果」跳转；攻城和驻军回血先放结果，是既定例外。
 - 多步配置的序号统一写 `1 / 2 / 3`，用 `.ds-step-badge`。
@@ -158,7 +161,6 @@
 | 差异                             | Issue                                                            |
 | -------------------------------- | ---------------------------------------------------------------- |
 | 文明加成目录筛选区、目录页头图标 | [#2566](https://github.com/linhongcun/aoe2-analyzer/issues/2566) |
-| 详情页章节导航                   | [#2567](https://github.com/linhongcun/aoe2-analyzer/issues/2567) |
 | 详情页页名与区块标题字号         | [#2568](https://github.com/linhongcun/aoe2-analyzer/issues/2568) |
 | 工具页输入框与步骤序号           | [#2569](https://github.com/linhongcun/aoe2-analyzer/issues/2569) |
 | 选择器未选状态                   | [#2570](https://github.com/linhongcun/aoe2-analyzer/issues/2570) |

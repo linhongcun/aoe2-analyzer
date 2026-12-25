@@ -29,15 +29,13 @@
 .map-detail-nomad-note { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); }
 
 /* 章节吸顶条与主辅两栏 */
-.map-chapter-nav { position: sticky; top: var(--nav-h); z-index: 16; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; padding: 4px 5px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); box-shadow: var(--shadow-1); }
-.map-chapter-btn { flex: 1 1 0; max-width: 172px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius-pill); background: transparent; color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
-.map-chapter-btn:hover { background: var(--color-surface-2); color: var(--color-text); }
+nav.detail-chapters.map-chapter-nav { padding-inline: 0; margin-top: calc(var(--space-4) - 12px); margin-bottom: calc(var(--space-5) - 12px); }
 .map-chapter-short { display: none; }
 
 .map-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; }
 .map-detail-main, .map-detail-rail { display: grid; gap: 16px; min-width: 0; }
 .map-detail-article.has-workbench :is(.map-detail-main, .map-detail-rail) { gap: 10px; }
-.map-wb-anchor-block, .map-wb-anchor-sub, .map-wb-provenance, #sec-resources, #sec-opening, .map-opening-section { scroll-margin-top: calc(var(--nav-h) + 66px); min-width: 0; }
+.map-wb-anchor-block, .map-wb-anchor-sub, .map-wb-provenance, #sec-resources, #sec-opening, .map-opening-section { scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 57px) + 12px); min-width: 0; }
 .map-wb-body-flow { min-width: 0; }
 
 /* 双口径共享轴区间条 */

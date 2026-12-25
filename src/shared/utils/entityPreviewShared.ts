@@ -153,61 +153,335 @@ export function buildCatalogStatusAndBox(opts: {
   return { resultState, stateBox, showActiveBarReset: !filteredEmpty };
 }
 
+export interface DetailChapterFadeState {
+  readonly left: boolean;
+  readonly right: boolean;
+}
+
+export interface DetailChapterSpyController {
+  readonly schedule: () => void;
+  readonly lockTarget: (id: string, resolveTargetEl?: () => HTMLElement | null) => void;
+  readonly clearLock: () => void;
+  readonly syncFade: () => void;
+  readonly disconnect: () => void;
+}
+
 const CHAPTER_SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+const CHAPTER_BOUNDARY_TOLERANCE_PX = 0.5;
+const CHAPTER_TIE_TOLERANCE_PX = 1;
+const CHAPTER_OVERFLOW_TOLERANCE_PX = 2;
+const CHAPTER_FADE_SAFE_PAD_PX = 42;
+const CHAPTER_LOCK_TIMEOUT_MS = 1800;
+
 const setCssVar = (el: HTMLElement | null, name: string, value: string) => {
   if (el?.style && el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
 };
 
+export function measureChapterFade(track: HTMLElement | null | undefined): DetailChapterFadeState {
+  if (!track || track.scrollWidth <= track.clientWidth + CHAPTER_OVERFLOW_TOLERANCE_PX) return { left: false, right: false };
+  return {
+    left: track.scrollLeft > CHAPTER_OVERFLOW_TOLERANCE_PX,
+    right: track.scrollLeft + track.clientWidth < track.scrollWidth - CHAPTER_OVERFLOW_TOLERANCE_PX,
+  };
+}
+
+export function applyChapterFadeClasses(track: HTMLElement | null | undefined, fade: DetailChapterFadeState): void {
+  track?.classList?.toggle('has-left-fade', fade.left);
+  track?.classList?.toggle('has-right-fade', fade.right);
+}
+
+export function scrollChapterItemIntoView(
+  track: HTMLElement | null | undefined,
+  itemEl: HTMLElement | null | undefined,
+  isFirst: boolean,
+  isLast: boolean,
+): void {
+  if (!track || !itemEl || track.scrollWidth <= track.clientWidth + CHAPTER_OVERFLOW_TOLERANCE_PX) return;
+  const maxLeft = Math.max(0, track.scrollWidth - track.clientWidth);
+  const trackRect = typeof track.getBoundingClientRect === 'function' ? track.getBoundingClientRect() : null;
+  const elRect = typeof itemEl.getBoundingClientRect === 'function' ? itemEl.getBoundingClientRect() : null;
+  const itemWidth = elRect && elRect.width > 0 ? elRect.width : itemEl.offsetWidth;
+  const itemLeft = trackRect && elRect && trackRect.width > 0 ? elRect.left - trackRect.left + track.scrollLeft : itemEl.offsetLeft;
+  const itemRight = itemLeft + itemWidth;
+  const safePad = Math.min(CHAPTER_FADE_SAFE_PAD_PX, Math.max(0, (track.clientWidth - itemWidth) / 2));
+  const padLeft = isFirst ? 0 : safePad;
+  const padRight = isLast ? 0 : safePad;
+  let targetLeft: number | null = null;
+  if (isFirst) targetLeft = 0;
+  else if (isLast) targetLeft = maxLeft;
+  else if (itemLeft < track.scrollLeft + padLeft) targetLeft = Math.max(0, itemLeft - padLeft);
+  else if (itemRight > track.scrollLeft + track.clientWidth - padRight) targetLeft = Math.min(maxLeft, itemRight + padRight - track.clientWidth);
+  if (targetLeft !== null && Math.abs(targetLeft - track.scrollLeft) > 0.5) {
+    if (typeof track.scrollTo === 'function') track.scrollTo({ left: targetLeft, behavior: 'auto' });
+    else track.scrollLeft = targetLeft;
+  }
+}
+
 export function observeDetailChapterSpy(opts: {
-  nav: HTMLElement; itemIds: readonly string[]; firstId: string | null; fallbackBarHeight: number; fallbackBottom: number;
-  extraObserve?: HTMLElement | null; onSyncExtra?: () => void;
-  getPreferredId: () => string | null; clearPreferredId: () => void; onActiveId: (id: string | null) => void;
-}): { schedule: () => void; disconnect: () => void } {
-  const { nav, itemIds, firstId, fallbackBarHeight, fallbackBottom, extraObserve, onSyncExtra, getPreferredId, clearPreferredId, onActiveId } = opts;
-  const shell = nav.closest<HTMLElement>('.ds-shell') ?? nav.parentElement;
+  nav: HTMLElement;
+  track?: HTMLElement | null;
+  itemIds: readonly string[];
+  firstId: string | null;
+  fallbackBarHeight: number;
+  fallbackBottom: number;
+  heightCssVar?: string;
+  clearBelowId?: string;
+  rootEl?: HTMLElement | null;
+  hash?: string;
+  extraObserve?: HTMLElement | readonly (HTMLElement | null | undefined)[] | null;
+  observeSelectors?: readonly string[];
+  onSyncExtra?: () => void;
+  getExcludedIds?: () => ReadonlySet<string>;
+  getPreferredId: () => string | null;
+  clearPreferredId: () => void;
+  onFade?: (fade: DetailChapterFadeState) => void;
+  onActiveId: (id: string | null) => void;
+}): DetailChapterSpyController {
+  const {
+    nav, track = null, itemIds, firstId, fallbackBarHeight, fallbackBottom, heightCssVar, clearBelowId, rootEl,
+    hash = '', extraObserve, observeSelectors, onSyncExtra, getExcludedIds, getPreferredId, clearPreferredId, onFade, onActiveId,
+  } = opts;
+  const root = rootEl ?? nav.closest<HTMLElement>('.ds-shell') ?? nav.parentElement;
   const queryTopbar = () => (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector<HTMLElement>('header.topbar') : null);
   const getById = (id: string) => (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById(id) : null);
+
+  let frame = 0;
+  let lockFrame = 0;
+  let lockTimer = 0;
+  let lockedId: string | null = null;
+  let lockedTargetResolver: (() => HTMLElement | null) | null = null;
+  let lockStartScrollY = 0;
+  let lockLastScrollY = 0;
+  let lockStableFrames = 0;
+  let lockFrames = 0;
+  let lockMoved = false;
+  let lockSawIncluded = false;
+  let disposed = false;
+  const observedEls = new Set<Element>();
+
+  const stopLockLoop = () => {
+    if (lockFrame && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(lockFrame);
+    lockFrame = 0;
+    if (lockTimer) window.clearTimeout(lockTimer);
+    lockTimer = 0;
+  };
+
+  const clearLock = () => {
+    if (lockedId === null && !lockFrame && !lockTimer) return;
+    lockedId = null;
+    lockedTargetResolver = null;
+    lockStableFrames = 0;
+    lockFrames = 0;
+    lockMoved = false;
+    lockSawIncluded = false;
+    stopLockLoop();
+  };
+
   const syncLayoutVars = () => {
     const topbarHeight = queryTopbar()?.getBoundingClientRect().height ?? 0;
-    if (topbarHeight > 0) setCssVar(shell, '--detail-nav-top', `${topbarHeight}px`);
-    setCssVar(shell, '--detail-chapter-bar-h', `${nav.getBoundingClientRect().height || fallbackBarHeight}px`);
+    if (topbarHeight > 0) setCssVar(root, '--detail-nav-top', `${topbarHeight}px`);
+    const barHeightValue = `${nav.getBoundingClientRect().height || fallbackBarHeight}px`;
+    setCssVar(root, '--detail-chapter-bar-h', barHeightValue);
+    if (heightCssVar) setCssVar(root, heightCssVar, barHeightValue);
   };
-  let frame = 0;
+
+  const syncFade = () => {
+    if (!track) return;
+    const next = measureChapterFade(track);
+    applyChapterFadeClasses(track, next);
+    onFade?.(next);
+  };
+
+  const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => schedule());
+  const ensureObserved = (el: Element | null | undefined) => {
+    if (!el || !observer || observedEls.has(el)) return;
+    observedEls.add(el);
+    observer.observe(el);
+  };
+
+  const syncObserved = () => {
+    if (!observer) return;
+    ensureObserved(queryTopbar());
+    ensureObserved(root);
+    ensureObserved(nav);
+    ensureObserved(track);
+    const extras = Array.isArray(extraObserve) ? extraObserve : extraObserve ? [extraObserve] : [];
+    for (const el of extras) ensureObserved(el);
+    for (const id of itemIds) ensureObserved(getById(id));
+    if (clearBelowId) ensureObserved(getById(clearBelowId));
+    if (observeSelectors && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      for (const sel of observeSelectors) ensureObserved(document.querySelector(sel));
+    }
+  };
+
   const readLayoutAndActive = () => {
-    frame = 0; syncLayoutVars(); onSyncExtra?.();
+    frame = 0;
+    if (disposed) return;
+    syncLayoutVars();
+    syncFade();
+    onSyncExtra?.();
+    syncObserved();
+
+    if (lockedId !== null) {
+      const excluded = getExcludedIds?.();
+      if (excluded?.has(lockedId)) {
+        if (lockSawIncluded) {
+          clearLock();
+        } else {
+          onActiveId(lockedId);
+          return;
+        }
+      } else {
+        lockSawIncluded = true;
+        onActiveId(lockedId);
+        return;
+      }
+    }
+
     const boundary = (nav.getBoundingClientRect().bottom || fallbackBottom) + 12;
-    const mountedIds = itemIds.filter((id) => getById(id) !== null);
+    if (clearBelowId) {
+      const clearEl = getById(clearBelowId);
+      if (clearEl && clearEl.getBoundingClientRect().top <= boundary + CHAPTER_BOUNDARY_TOLERANCE_PX) {
+        onActiveId(null);
+        return;
+      }
+    }
+
+    const excluded = getExcludedIds?.();
+    const mountedIds = itemIds.filter((id) => !excluded?.has(id) && getById(id) !== null);
     if (!mountedIds.length) { onActiveId(firstId); return; }
+
     const docHeight = typeof document !== 'undefined' ? (document.documentElement?.scrollHeight ?? 0) : 0;
-    const winHeight = window.innerHeight ?? 0, winScrollY = window.scrollY ?? 0;
+    const winHeight = window.innerHeight ?? 0;
+    const winScrollY = window.scrollY ?? 0;
     let current = mountedIds[0] ?? firstId;
-    if (docHeight > 0 && winHeight + winScrollY >= docHeight - 2 && winScrollY > 0) current = mountedIds[mountedIds.length - 1] ?? current;
-    else {
+    if (docHeight > 0 && winHeight + winScrollY >= docHeight - 2 && winScrollY > 0) {
+      current = mountedIds[mountedIds.length - 1] ?? current;
+    } else {
       let nearest = -Infinity;
       const preferred = getPreferredId();
       for (const id of mountedIds) {
         const el = getById(id);
         if (!el) continue;
         const top = el.getBoundingClientRect().top;
-        if (top <= boundary + 0.5 && (top > nearest + 1 || (Math.abs(top - nearest) <= 1 && preferred === id))) { current = id; nearest = top; }
+        const tied = Math.abs(top - nearest) <= CHAPTER_TIE_TOLERANCE_PX;
+        const isPreferred = (hash !== '' && hash === `#${id}`) || preferred === id;
+        if (top <= boundary + CHAPTER_BOUNDARY_TOLERANCE_PX && (top > nearest + CHAPTER_TIE_TOLERANCE_PX || (tied && isPreferred))) {
+          current = id;
+          nearest = top;
+        }
       }
     }
     onActiveId(current);
   };
-  const schedule = () => { if (typeof window.requestAnimationFrame === 'function' && !frame) frame = window.requestAnimationFrame(readLayoutAndActive); };
-  const onKeyScroll = (e: KeyboardEvent) => { if (CHAPTER_SCROLL_KEYS.has(e.key)) clearPreferredId(); };
-  syncLayoutVars(); onSyncExtra?.(); schedule();
-  window.addEventListener('scroll', schedule, { passive: true }); window.addEventListener('resize', schedule);
-  window.addEventListener('wheel', clearPreferredId, { passive: true }); window.addEventListener('touchmove', clearPreferredId, { passive: true }); window.addEventListener('keydown', onKeyScroll);
-  const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule);
-  for (const el of [queryTopbar(), shell, nav, extraObserve ?? null]) if (el) observer?.observe(el);
-  for (const id of itemIds) { const el = getById(id); if (el) observer?.observe(el); }
+
+  const schedule = () => {
+    if (disposed || typeof window.requestAnimationFrame !== 'function' || frame) return;
+    frame = window.requestAnimationFrame(readLayoutAndActive);
+  };
+
+  const tickLock = () => {
+    lockFrame = 0;
+    if (disposed || lockedId === null) return;
+    const curY = window.scrollY ?? 0;
+    const docHeight = typeof document !== 'undefined' ? (document.documentElement?.scrollHeight ?? 0) : 0;
+    const winHeight = window.innerHeight ?? 0;
+    const atLimit = curY <= 1 || (docHeight > 0 && winHeight + curY >= docHeight - 2);
+    const targetEl = lockedTargetResolver?.() ?? getById(lockedId);
+    const navBottom = nav.getBoundingClientRect().bottom || fallbackBottom;
+    const atTarget = targetEl ? Math.abs(targetEl.getBoundingClientRect().top - (navBottom + 12)) <= 2 : false;
+    lockFrames += 1;
+    if (Math.abs(curY - lockLastScrollY) >= 0.5) {
+      lockMoved = true;
+      lockStableFrames = 0;
+    } else {
+      lockStableFrames += 1;
+    }
+    lockLastScrollY = curY;
+    const atDestinationLimit = atLimit && (lockMoved || Math.abs(curY - lockStartScrollY) >= 0.5);
+    const neverMovedSettled = !lockMoved && lockFrames >= 15;
+    if (((lockMoved || atTarget || atDestinationLimit) && lockStableFrames >= 2) || neverMovedSettled) {
+      clearLock();
+      schedule();
+      return;
+    }
+    if (typeof window.requestAnimationFrame === 'function') lockFrame = window.requestAnimationFrame(tickLock);
+  };
+
+  const lockTarget = (id: string, resolveTargetEl?: () => HTMLElement | null) => {
+    if (disposed) return;
+    clearLock();
+    lockedId = id;
+    lockedTargetResolver = resolveTargetEl ?? null;
+    lockStartScrollY = window.scrollY ?? 0;
+    lockLastScrollY = lockStartScrollY;
+    lockStableFrames = 0;
+    lockFrames = 0;
+    lockMoved = false;
+    lockSawIncluded = !getExcludedIds?.().has(id);
+    onActiveId(id);
+    if (typeof window.setTimeout === 'function') {
+      lockTimer = window.setTimeout(() => {
+        if (disposed) return;
+        clearLock();
+        schedule();
+      }, CHAPTER_LOCK_TIMEOUT_MS);
+    }
+    if (typeof window.requestAnimationFrame === 'function') lockFrame = window.requestAnimationFrame(tickLock);
+  };
+
+  const handleUserInterrupt = () => {
+    clearPreferredId();
+    if (lockedId !== null) {
+      clearLock();
+      schedule();
+    }
+  };
+  const onKeyScroll = (e: KeyboardEvent) => {
+    if (CHAPTER_SCROLL_KEYS.has(e.key)) handleUserInterrupt();
+  };
+  const onTrackFocusIn = (e: FocusEvent) => {
+    if (!track || !(e.target instanceof HTMLElement)) return;
+    const btn = e.target.closest<HTMLElement>('a, button');
+    if (!btn || !track.contains(btn)) return;
+    const buttons = [...track.querySelectorAll<HTMLElement>('a, button')];
+    const idx = buttons.indexOf(btn);
+    if (idx < 0) return;
+    scrollChapterItemIntoView(track, btn, idx === 0, idx === buttons.length - 1);
+    syncFade();
+  };
+
+  syncLayoutVars();
+  syncFade();
+  onSyncExtra?.();
+  syncObserved();
+  schedule();
+
+  track?.addEventListener('scroll', syncFade, { passive: true });
+  track?.addEventListener('focusin', onTrackFocusIn);
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  window.addEventListener('wheel', handleUserInterrupt, { passive: true });
+  window.addEventListener('touchmove', handleUserInterrupt, { passive: true });
+  window.addEventListener('keydown', onKeyScroll);
+
   return {
     schedule,
+    lockTarget,
+    clearLock,
+    syncFade,
     disconnect: () => {
-      window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule);
-      window.removeEventListener('wheel', clearPreferredId); window.removeEventListener('touchmove', clearPreferredId); window.removeEventListener('keydown', onKeyScroll);
+      disposed = true;
+      clearLock();
+      track?.removeEventListener('scroll', syncFade);
+      track?.removeEventListener('focusin', onTrackFocusIn);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('wheel', handleUserInterrupt);
+      window.removeEventListener('touchmove', handleUserInterrupt);
+      window.removeEventListener('keydown', onKeyScroll);
       observer?.disconnect();
+      observedEls.clear();
       if (frame && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(frame);
     },
   };

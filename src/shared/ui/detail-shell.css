@@ -191,7 +191,7 @@ main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover::before { b
 .ds-shell > :is(.ds-context-bar, .ds-grid, .ds-full, .detail-source) {
   margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2));
 }
-.ds-shell [id] { scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px); }
+.ds-shell [id] { scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 57px) + 12px); }
 .ds-shell > nav.detail-chapters { margin-bottom: 0; }
 .ds-shell > nav.detail-chapters + .ds-grid { margin-top: var(--space-5); }
 .ds-shell > nav.detail-chapters + .ds-context-bar { margin-block: var(--space-3); }
@@ -214,7 +214,7 @@ main .dh-hero-content .dh-hero-top .crumbs-row > a.fbbtn[href]:hover::before { b
   .ds-grid.has-aside > .ds-main-rest { grid-area: main-rest; }
   .ds-grid.has-aside > .ds-aside { grid-area: aside; align-self: stretch; }
   .ds-grid.is-tech-order > .ds-aside { order: 0; }
-  .ds-aside-sticky { position: sticky; top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 45px) + 12px); }
+  .ds-aside-sticky { position: sticky; top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 57px) + 12px); }
 }
 
 /* —— 3. 共享右栏卡片与 CTA 原语（复用 primitives.css 的 .ds-card 基底，仅覆盖详情页内边距与阴影） —— */

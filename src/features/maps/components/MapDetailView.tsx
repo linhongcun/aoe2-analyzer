@@ -6,6 +6,7 @@ import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../../data/ma
 import { resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { hasMapHerdChoice } from '../../../domain/mapHerdPresets';
 import { getDefaultMatchSizeForMap, isMapMatchSize, MAP_RANKED_SIZE_SPECS } from '../../../domain/mapSpatial';
+import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { Icon } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { useMediaQuery } from '../../../shared/ui/ToolShell';
@@ -122,11 +123,16 @@ export function MapDetailView({ target }: MapDetailViewProps) {
 
   const jumpToChapter = useCallback((chapterId: (typeof CHAPTERS)[number]['id']) => {
     if (chapterId === 'sec-provenance') setProvState({ scopeKey: provenanceScopeKey, open: true });
-    window.requestAnimationFrame(() => {
+    const scrollAndFocus = (triesLeft: number) => {
       const section = document.getElementById(chapterId);
       if (!section) return;
+      const detailsEl = chapterId === 'sec-provenance' ? (provenanceRef.current ?? section.querySelector<HTMLDetailsElement>('#map-wb-provenance-details')) : null;
+      if (chapterId === 'sec-provenance' && detailsEl && !detailsEl.open && triesLeft > 0) {
+        window.requestAnimationFrame(() => scrollAndFocus(triesLeft - 1));
+        return;
+      }
       const behavior = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-      const el = chapterId === 'sec-provenance' ? (provenanceRef.current ?? section.querySelector<HTMLElement>('#map-wb-provenance-details')) : section;
+      const el = detailsEl ?? section;
       const focusSelector =
         chapterId === 'sec-resources' ? '#map-wb-zones-head'
           : chapterId === 'sec-opening' ? '#map-opening-head'
@@ -134,8 +140,34 @@ export function MapDetailView({ target }: MapDetailViewProps) {
               : 'h3, h4, summary';
       el?.scrollIntoView({ behavior, block: 'start' });
       el?.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
-    });
+    };
+    window.requestAnimationFrame(() => scrollAndFocus(2));
   }, [provenanceScopeKey]);
+
+  const mapChapterItems = useMemo<readonly DetailChapterItem[]>(
+    () =>
+      CHAPTERS.map((ch) => ({
+        kind: 'button' as const,
+        id: ch.id,
+        label: ch.label,
+        labelContent: (
+          <>
+            <span className="map-chapter-full">{ch.label}</span>
+            <span className="map-chapter-short">{ch.short}</span>
+          </>
+        ),
+        onClick: () => jumpToChapter(ch.id),
+      })),
+    [jumpToChapter],
+  );
+  const excludedChapterIds = useMemo(() => (provenanceOpen ? undefined : ['sec-provenance']), [provenanceOpen]);
+  const resolveMapLockTarget = useCallback(
+    (id: string) =>
+      id === 'sec-provenance'
+        ? (provenanceRef.current ?? document.getElementById('map-wb-provenance-details'))
+        : document.getElementById(id),
+    [],
+  );
 
   if (target.kind === 'error' || !selected) {
     const errorMsg = target.kind === 'error' && target.reason === 'missing' ? '链接缺少地图名称。' : target.kind === 'error' && target.reason === 'conflict' ? '链接指定了多张地图。' : '未找到这张地图。';
@@ -204,14 +236,17 @@ export function MapDetailView({ target }: MapDetailViewProps) {
 
         {physicalModel && calibration ? (
           <>
-            <nav className="map-chapter-nav" aria-label="地图详情章节">
-              {CHAPTERS.map((ch) => (
-                <button key={ch.id} type="button" className="map-chapter-btn" onClick={() => jumpToChapter(ch.id)}>
-                  <span className="map-chapter-full">{ch.label}</span>
-                  <span className="map-chapter-short">{ch.short}</span>
-                </button>
-              ))}
-            </nav>
+            <DetailChapterNav
+              items={mapChapterItems}
+              className="map-chapter-nav"
+              ariaLabel="地图详情章节"
+              routeKey={provenanceScopeKey}
+              excludeIds={excludedChapterIds}
+              lockOnClick
+              lockTargetEl={resolveMapLockTarget}
+              observeSelectors={['.map-wb', '#map-wb-provenance-details']}
+              itemClassName="map-chapter-btn"
+            />
             <div className="map-detail-grid">
               <div className="map-detail-main">
                 <Suspense fallback={<p className="note map-wb-fallback" role="status">正在读取地图资料…</p>}>

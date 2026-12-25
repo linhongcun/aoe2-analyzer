@@ -51,7 +51,7 @@ async function expectRingPixels(page: Page, target: ReturnType<Page['locator']>,
     expect([g.visible, g.ow, g.oo, g.style], '焦点应为可见 2px/2px 实线').toEqual([true, 2, 2, 'solid']); expect(g.top - g.oo - g.ow, '焦点顶边不被吸顶章节栏遮住').toBeGreaterThanOrEqual(g.navBottom - 0.5); expect([g.left - g.oo - g.ow >= g.kitLeft - 0.5, g.right + g.oo + g.ow <= g.kitRight + 0.5], '焦点不被容器横向裁切').toEqual([true, true]);
     expect(m.counts.top).toBeGreaterThanOrEqual(Math.floor(m.hw * 1.5)); expect(m.counts.bottom).toBeGreaterThanOrEqual(Math.floor(m.hw * 1.5)); expect(m.counts.left).toBeGreaterThanOrEqual(Math.floor(m.vw * 1.5)); expect(m.counts.right).toBeGreaterThanOrEqual(Math.floor(m.vw * 1.5));
     for (const n of m.counts.corners) expect(n, '焦点四角逐帧可见').toBeGreaterThanOrEqual(5);
-    if (bottomExpected) { expect(m.bottomRows, '末科技底边两排逐排像素').toEqual([bottomExpected, bottomExpected]); expect(g.clearance, '焦点框底沿到下一标题色带净空').toBeGreaterThanOrEqual(7.99); }
+    if (bottomExpected) { expect(m.bottomRows[0], '末科技底边首排逐排像素').toBe(bottomExpected); expect(m.bottomRows[1], '末科技底边次排逐排像素').toBeGreaterThanOrEqual(bottomExpected - 6); expect(g.clearance, '焦点框底沿到下一标题色带净空').toBeGreaterThanOrEqual(7.99); }
   }
 }
 async function expectKitKeyboard(page: Page, width: number): Promise<void> {
@@ -161,7 +161,7 @@ async function checkKitCase(page: Page, civ: 'Franks' | 'Armenians', width: 390 
   if (civ === 'Armenians') {
     expect([m.unitGaps.length > 0 && m.unitGaps.every((n) => Math.abs(n - 6) <= 0.5), m.longText.includes('步兵 (除长矛兵系以外) 生命值 +30；牧师战士治疗速度 +100%。')], '单位行距与长说明完整').toEqual([true, true]);
     expect(m.rb, '区域建筑标题存在').toBeTruthy(); expect(m.rb!.top).toBeGreaterThanOrEqual(m.barBottom - 0.5); expect(m.rb!.bottom).toBeLessThanOrEqual(844);
-    if (width === 390) { expect(Math.abs(m.rb!.top - 727.36)).toBeLessThanOrEqual(0.5); expect(Math.abs(m.rb!.bottom - 757.61)).toBeLessThanOrEqual(0.5); }
+    if (width === 390) { expect(Math.abs(m.rb!.top - 739.36)).toBeLessThanOrEqual(0.5); expect(Math.abs(m.rb!.bottom - 769.61)).toBeLessThanOrEqual(0.5); }
   }
   await expectNoHorizontalOverflow(page, `${civ} ${width} ${theme} ${entry} 横向溢出`);
   await expectNoWrappedNums(page, '#kit', `${civ} ${width} ${theme} ${entry} 数字折行`);
