@@ -76,6 +76,7 @@ h4.map-wb-card-title { font-size: var(--fs-detail-micro); line-height: 1.4; }
 /* 实测统计卡：比例条、矿点外溢、资源采集距、石墙矩阵与坡地 KV */
 .map-base-top-grid, .map-feature-slot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .map-feature-slot { margin-top: var(--space-4); }
+.map-feature-slot + .map-base-top-grid { margin-top: var(--space-4); }
 .map-ratio-wrap { container: map-ratio / inline-size; display: grid; gap: 8px; min-width: 0; }
 .map-ratio-bar { display: flex; width: 100%; height: 12px; gap: 2px; overflow: hidden; border: 0; border-radius: 3px; background: var(--color-surface); }
 .map-ratio-bar.is-single { gap: 0; background: var(--color-control); }

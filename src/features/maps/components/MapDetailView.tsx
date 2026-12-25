@@ -11,6 +11,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { useMediaQuery } from '../../../shared/ui/ToolShell';
 import { findEntityReturnById, makeEntityReturnState, readEntityReturnSnapshots, readEntityReturnState } from '../../../shared/utils/entityCatalogReturn';
+import { useLastRouteTransition } from '../../../shared/utils/navigationEntry';
 import { canonicalizeMapSearchParams, serializeMapAnalysisParams, type MapDetailTarget } from '../mapAnalysisParams';
 import { MAP_GROUP_LABELS, stripMapNamePrefix, type MapGroupKey } from '../mapCatalogParams';
 import { MapDetailRail, MapSourceLinksBlock } from './MapDetailRail';
@@ -99,13 +100,16 @@ export function MapDetailView({ target }: MapDetailViewProps) {
     if (canonical.needsClean && target.kind !== 'error') setParams(new URLSearchParams(canonical.canonicalSearch), { replace: true, state: location.state });
   }, [canonical.needsClean, canonical.canonicalSearch, location.state, setParams, target.kind]);
 
+  const lastTransition = useLastRouteTransition();
+  const hasInDocOrigin = Boolean(lastTransition?.from);
   const lastFocusedMapKeyRef = useRef<string | null>(null);
   const focusKey = target.kind === 'error' ? `error:${target.reason}` : (selected?.id ?? '');
   useBrowserLayoutEffect(() => {
     if (lastFocusedMapKeyRef.current === focusKey) return;
     lastFocusedMapKeyRef.current = focusKey;
+    if (!hasInDocOrigin) return;
     titleRef.current?.focus({ preventScroll: true });
-  }, [focusKey]);
+  }, [focusKey, hasInDocOrigin]);
 
   const handleUpdateParams = useCallback((nextParams: URLSearchParams) => {
     setCleanedNotice(null);
@@ -134,10 +138,10 @@ export function MapDetailView({ target }: MapDetailViewProps) {
       const behavior = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
       const el = detailsEl ?? section;
       const focusSelector =
-        chapterId === 'sec-resources' ? '#map-wb-zones-head'
-          : chapterId === 'sec-opening' ? '#map-opening-head'
-            : chapterId === 'sec-provenance' ? 'summary'
-              : 'h3, h2, summary';
+        chapterId === 'sec-topology' ? '#map-wb-topology-head'
+          : chapterId === 'sec-resources' ? '#map-wb-zones-head'
+            : chapterId === 'sec-opening' ? '#map-opening-head'
+              : 'summary';
       el?.scrollIntoView({ behavior, block: 'start' });
       el?.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
     };
@@ -175,7 +179,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
       <section className="pane map-guide is-detail" data-testid="map-detail-error-page">
         <Breadcrumbs current="无法打开地图资料" />
         <div className="map-detail-error-box" role="alert" data-testid="map-detail-error">
-          <h1 ref={titleRef} tabIndex={-1}>无法打开地图资料</h1>
+          <h1 ref={titleRef} tabIndex={-1} className="map-detail-h1">无法打开地图资料</h1>
           <p>{errorMsg}</p>
           <button type="button" className="map-back-btn" onClick={handleReturnToCatalog}><Icon name="arrow-left" className="ic" /><span>返回目录</span></button>
         </div>

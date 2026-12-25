@@ -290,11 +290,12 @@ describe('阿拉伯与竞技场工作台：开放数据契约、2D 开放拓扑 
     const ar4 = getMapPhysicalModel('arabia', '4v4')!;
     const cal4 = resolveMapCalibrationSummary(ar4);
     const deskHtml = renderToStaticMarkup(createElement(MapArabiaOpennessSlot, { model: ar4, role: 'pocket', seed: 'typical', calibration: cal4 }));
-    expect([deskHtml.includes('data-testid="map-arabia-openness-details-inline"'), deskHtml.includes('背向地图中心轴复核（朝地图外缘为背）'), /高差[^<]*格/.test(deskHtml)]).toEqual([true, true, false]);
+    expect([deskHtml.includes('data-testid="map-arabia-openness-details-inline"'), deskHtml.includes('背向地图中心轴复核（朝地图外缘为背）'), /高差[^<]*格/.test(deskHtml), deskHtml.includes('map-arabia-detail-card ds-subcard'), deskHtml.includes('map-stat-kv-box ds-surface'), (deskHtml.match(/map-arabia-detail-card ds-card/g) ?? []).length]).toEqual([true, true, false, false, false, 4]);
     const prevWin = (globalThis as { window?: unknown }).window;
     (globalThis as { window?: unknown }).window = { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) };
     try {
-      expect(renderToStaticMarkup(createElement(MapArabiaOpennessSlot, { model: ar4, role: 'pocket', seed: 'typical', calibration: cal4 }))).toContain('data-testid="map-arabia-openness-details"');
+      const mobHtml = renderToStaticMarkup(createElement(MapArabiaOpennessSlot, { model: ar4, role: 'pocket', seed: 'typical', calibration: cal4 }));
+      expect([mobHtml.includes('data-testid="map-arabia-openness-details"'), mobHtml.includes('ds-card ds-disclosure'), mobHtml.includes('ds-disclosure-title'), mobHtml.includes('ds-disclosure-chevron'), mobHtml.includes('<span class="nw">TC/中场高差</span>'), mobHtml.includes('<span class="nw">1/2 近林缘</span>')]).toEqual([true, true, true, true, true, true]);
     } finally {
       if (prevWin === undefined) delete (globalThis as { window?: unknown }).window;
       else (globalThis as { window?: unknown }).window = prevWin;

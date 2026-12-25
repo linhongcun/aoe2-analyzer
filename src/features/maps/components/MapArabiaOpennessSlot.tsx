@@ -36,13 +36,12 @@ export function MapArabiaOpennessSlot({ model, role, seed, calibration }: MapSpe
   const detailCardsNode = (
     <div className="map-arabia-detail-grid" data-testid={isDesktop ? 'map-arabia-openness-details-inline' : 'map-arabia-openness-details-grid'}>
       {activeElev && elev && (
-        <article className="map-wb-card map-arabia-detail-card ds-subcard ds-stack-md" data-testid="map-arabia-detail-elev">
+        <article className="map-wb-card map-arabia-detail-card ds-card ds-stack-md" data-testid="map-arabia-detail-elev">
           <div className="map-wb-card-head ds-row-wrap-between">
             <h4 className="map-arabia-detail-title">TC 与中场相对高差</h4>
             <span className="map-wb-pill map-wb-pill-neutral nw">高程级差 · 单位级</span>
           </div>
           <MapKvGrid
-            boxClass="ds-surface"
             items={[
               { key: 'tc', label: 'TC 距 15 格最高点高差', value: `${formatMapTiles1(pickQuantile(activeElev.tcLocalMaxDeficitTiles, seed))} 级`, sub: <>{tierLabels.spanPrefix} <span className="num nw">{formatMapTiles1(activeElev.tcLocalMaxDeficitTiles.p10)}–{formatMapTiles1(activeElev.tcLocalMaxDeficitTiles.p90)} 级</span></> },
               { key: 'mid', label: '全图中场最大高差', value: `${formatMapTiles1(pickQuantile(elev.midfieldMaxElevationRange, seed))} 级`, sub: <>{tierLabels.spanPrefix} <span className="num nw">{formatMapTiles1(elev.midfieldMaxElevationRange.p10)}–{formatMapTiles1(elev.midfieldMaxElevationRange.p90)} 级</span></> },
@@ -51,13 +50,12 @@ export function MapArabiaOpennessSlot({ model, role, seed, calibration }: MapSpe
         </article>
       )}
       {activeOpen && (
-        <article className="map-wb-card map-arabia-detail-card ds-subcard ds-stack-md" data-testid="map-arabia-detail-wood">
+        <article className="map-wb-card map-arabia-detail-card ds-card ds-stack-md" data-testid="map-arabia-detail-wood">
           <div className="map-wb-card-head ds-row-wrap-between">
             <h4 className="map-arabia-detail-title">第 1 / 2 近有效林缘与背向林带</h4>
             <span className="map-wb-pill map-wb-pill-good nw">背向林带 <span className="num nw">{formatMapPercent(activeOpen.backWoodlinePresenceRatio.ratio)}</span></span>
           </div>
           <MapKvGrid
-            boxClass="ds-surface"
             items={[
               { key: 'w1', label: '第 1 近有效林缘', value: `${formatMapTiles1(pickQuantile(activeOpen.firstWoodlineTiles, seed))} 格`, sub: <>{tierLabels.spanPrefix} <span className="num nw">{formatMapTiles1(activeOpen.firstWoodlineTiles.p10)}–{formatMapTiles1(activeOpen.firstWoodlineTiles.p90)} 格</span></> },
               { key: 'w2', label: '第 2 近有效林缘', value: `${formatMapTiles1(pickQuantile(activeOpen.secondWoodlineTiles, seed))} 格`, sub: <>{tierLabels.spanPrefix} <span className="num nw">{formatMapTiles1(activeOpen.secondWoodlineTiles.p10)}–{formatMapTiles1(activeOpen.secondWoodlineTiles.p90)} 格</span></> },
@@ -69,7 +67,7 @@ export function MapArabiaOpennessSlot({ model, role, seed, calibration }: MapSpe
         </article>
       )}
       {activeOpen && (
-        <article className="map-wb-card map-arabia-detail-card ds-subcard ds-stack-md" data-testid="map-arabia-detail-cliff">
+        <article className="map-wb-card map-arabia-detail-card ds-card ds-stack-md" data-testid="map-arabia-detail-cliff">
           <div className="map-wb-card-head ds-row-wrap-between">
             <h4 className="map-arabia-detail-title">基地周边悬崖出现率</h4>
             <span className="map-wb-pill map-wb-pill-neutral nw">距 TC 25 格内</span>
@@ -83,7 +81,7 @@ export function MapArabiaOpennessSlot({ model, role, seed, calibration }: MapSpe
         </article>
       )}
       {mainStone && (
-        <article className="map-wb-card map-arabia-detail-card ds-subcard ds-stack-md" data-testid="map-arabia-detail-stone">
+        <article className="map-wb-card map-arabia-detail-card ds-card ds-stack-md" data-testid="map-arabia-detail-stone">
           <div className="map-wb-card-head ds-row-wrap-between">
             <h4 className="map-arabia-detail-title">主石前 / 侧 / 背方位占比</h4>
             <span className="map-wb-pill map-wb-pill-neutral nw">全图 <span className="num nw">{formatMapInt(mainStone.totalSpawns)}</span> 位</span>
@@ -188,8 +186,13 @@ export function MapArabiaOpennessSlot({ model, role, seed, calibration }: MapSpe
         )}
       </div>
       {isDesktop ? detailCardsNode : (
-        <details className="map-arabia-subdetails ds-surface" data-testid="map-arabia-openness-details" open={subOpen} onToggle={(e) => setSubState({ scopeKey, open: e.currentTarget.open })}>
-          <summary>展开查看开放地形细分实测（TC/中场高差 · 1/2 近林缘 · 悬崖率 · 主石方位）</summary>
+        <details className="map-arabia-subdetails ds-card ds-disclosure" data-testid="map-arabia-openness-details" open={subOpen} onToggle={(e) => setSubState({ scopeKey, open: e.currentTarget.open })}>
+          <summary>
+            <span className="ds-disclosure-title">
+              展开查看开放地形细分实测（<span className="nw">TC/中场高差</span> · <span className="nw">1/2 近林缘</span> · <span className="nw">悬崖率</span> · <span className="nw">主石方位</span>）
+            </span>
+            <Icon name="chevron-down" className="ic ds-disclosure-chevron" />
+          </summary>
           <div className="map-arabia-subdetails-body">{detailCardsNode}</div>
         </details>
       )}

@@ -6,7 +6,7 @@
 .map-back-btn { display: inline-flex; align-items: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .map-back-btn:hover { border-color: var(--color-accent-border); color: var(--color-accent); }
 .map-detail-error-box { display: grid; justify-items: start; gap: 12px; margin-top: 12px; padding: 24px; border: 1px solid var(--color-bad); border-radius: var(--radius-card); background: var(--color-bad-soft); }
-.map-detail-error-box h1 { margin: 0; font-size: var(--fs-h2); }
+.map-detail-error-box h1 { margin: 0; font-size: var(--fs-h2); font-weight: 700; letter-spacing: -0.02em; line-height: var(--lh-tight); }
 .map-detail-error-box p { margin: 0; color: var(--color-text-2); }
 
 /* 概要头图卡 */
@@ -23,7 +23,8 @@
 .map-detail-article.has-workbench .map-detail-hero-copy { gap: 5px; }
 .map-detail-title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-3); }
 .map-detail-h1 { margin: 0; font-family: var(--font-sans); font-size: var(--fs-page-h1); font-weight: 800; letter-spacing: 0; line-height: 1.15; text-wrap: balance; }
-.map-detail-h1:focus:not(:focus-visible), .map-interval-titles h3:focus:not(:focus-visible), .map-wb-size-heading:focus:not(:focus-visible), #sec-resources h2:focus:not(:focus-visible), #sec-opening h2:focus:not(:focus-visible) { outline: none; }
+.map-guide.is-detail :is(.map-detail-h1, #map-wb-topology-head, #map-wb-zones-head, #map-opening-head, .map-wb-size-heading, .map-interval-titles [tabindex='-1']):focus:not(:focus-visible) { outline: none; }
+.map-guide.is-detail :is(.map-detail-h1, #map-wb-topology-head, #map-wb-zones-head, #map-opening-head, .map-wb-size-heading, .map-interval-titles [tabindex='-1']):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: 2px; box-shadow: none; }
 .map-detail-en { color: var(--color-text-2); font-size: var(--fs-detail-sub); font-weight: 500; line-height: 1.4; }
 .map-detail-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .map-detail-nomad-note { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); }
