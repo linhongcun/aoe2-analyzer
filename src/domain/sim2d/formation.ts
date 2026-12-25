@@ -3,7 +3,7 @@
  */
 import type { Cost, Unit } from '../types';
 import type { Fighter } from '../duelFighter';
-import { clampChokeY, SIM2D_BATTLE_ENV_PHYSICS, type Sim2dFormation, type Sim2dTerrain } from './battleEnv';
+import { clampChokeY, resolveSideFormations, SIM2D_BATTLE_ENV_PHYSICS, type Sim2dFormation, type Sim2dTerrain } from './battleEnv';
 import {
   computeBuildingInitialGap,
   hasBuildingsInput,
@@ -240,7 +240,14 @@ export interface FormationResult {
 
 export interface FormationEnvOptions {
   readonly formation?: Sim2dFormation;
+  readonly formationA?: Sim2dFormation;
+  readonly formationB?: Sim2dFormation;
   readonly terrain?: Sim2dTerrain;
+}
+
+function sideEnvOf(env: FormationEnvOptions | undefined, side: Sim2dSide): FormationEnvOptions {
+  const forms = resolveSideFormations(env);
+  return { formation: side === 'a' ? forms.a : forms.b, ...(env?.terrain ? { terrain: env.terrain } : {}) };
 }
 
 function layoutFieldSubset(
@@ -273,14 +280,18 @@ function layoutFieldSubset(
       const maxCols = Math.max(1, Math.floor((2 * maxY + 1e-9) / pitch) + 1);
       cols = Math.min(naturalCols, maxCols);
     }
-    const ranks = Math.ceil(row.count / cols);
+    const isChokeStaggered = chokeHalfWidth !== undefined && isStaggered;
+    const evenCols = cols;
+    const oddCols = isChokeStaggered ? Math.max(1, cols - 1) : cols;
 
     let slot = 0;
-    for (let rank = 0; rank < ranks; rank++) {
-      const inRank = Math.min(cols, row.count - slot);
+    let rank = 0;
+    while (slot < row.count) {
+      const rankCap = rank % 2 === 0 ? evenCols : oddCols;
+      const inRank = Math.min(rankCap, row.count - slot);
       const depth = cursorX + rOut + rank * pitch;
       const x = -sideSign * depth;
-      const staggerY = isStaggered && rank % 2 === 1 ? 0.5 * pitch : 0;
+      const staggerY = isStaggered && !isChokeStaggered && rank % 2 === 1 ? 0.5 * pitch : 0;
       for (let col = 0; col < inRank; col++) {
         const rawY = (col - (inRank - 1) / 2) * pitch + staggerY;
         const y = chokeHalfWidth !== undefined ? clampChokeY(rawY, rColl, chokeHalfWidth) : rawY;
@@ -304,8 +315,9 @@ function layoutFieldSubset(
         );
         slot++;
       }
+      rank++;
     }
-    cursorX += rOut + (ranks - 1) * pitch + rOut + rowGap;
+    cursorX += rOut + Math.max(0, rank - 1) * pitch + rOut + rowGap;
   }
   return { units: out, cursorX, nextId, rowGap };
 }
@@ -330,11 +342,13 @@ export function buildFormations(
   buildings?: Sim2dBuildingsBySide,
 ): FormationResult {
   const formationRowMap = { a: orderFieldRowsForFormation(a).rowMap, b: orderFieldRowsForFormation(b).rowMap };
+  const envA = sideEnvOf(env, 'a');
+  const envB = sideEnvOf(env, 'b');
   if (!hasBuildingsInput(buildings)) {
     const initialGap = computeInitialGap(a, b);
     const halfGap = initialGap / 2;
-    const unitsA = layoutSide('a', a, halfGap, battleSeed, 0, env);
-    const unitsB = layoutSide('b', b, halfGap, battleSeed, unitsA.length, env);
+    const unitsA = layoutSide('a', a, halfGap, battleSeed, 0, envA);
+    const unitsB = layoutSide('b', b, halfGap, battleSeed, unitsA.length, envB);
     const units = [...unitsA, ...unitsB];
     const metas = units.map((u) => toUnitMeta(u, (u.side === 'a' ? a : b)[u.rowIndex]?.special));
     return { units, metas, initialGap, formationRowMap };
@@ -343,8 +357,8 @@ export function buildFormations(
   const halfGap = initialGap / 2;
   const bldsA = buildings?.a ?? [];
   const bldsB = buildings?.b ?? [];
-  const unitsA = layoutSideBuildingsAndField('a', a, bldsA, halfGap, battleSeed, 0, layoutFieldSubset, env);
-  const unitsB = layoutSideBuildingsAndField('b', b, bldsB, halfGap, battleSeed, unitsA.length, layoutFieldSubset, env);
+  const unitsA = layoutSideBuildingsAndField('a', a, bldsA, halfGap, battleSeed, 0, layoutFieldSubset, envA);
+  const unitsB = layoutSideBuildingsAndField('b', b, bldsB, halfGap, battleSeed, unitsA.length, layoutFieldSubset, envB);
   const units = [...unitsA, ...unitsB];
   const metas = units.map((u) => {
     if (u.entityKind === 'building' && u.buildingIndex !== undefined) {

@@ -115,7 +115,8 @@ export function BattleStageCanvas({ vm, metrics, showBuildingRanges = true, show
       data-retreat-cap-b={bCap?.hit ? 'true' : bCap ? 'projected' : undefined}
       data-retreat-cap-hit={anyCapHit ? 'true' : undefined}
       data-env-elevation={env?.elevation ?? 'flat'}
-      data-env-tf={env?.effectiveTf ?? 'open'}
+      data-env-tf={env?.effectiveTerrain ?? 'open'}
+      data-env-sf={env?.effectiveStaggered ?? 'none'}
     >
       <div className="br-canvas-host" ref={hostRef} style={{ height: size.height }}>
         <canvas
@@ -162,16 +163,16 @@ export function BattleStageCanvas({ vm, metrics, showBuildingRanges = true, show
             {env.highSide.toUpperCase()} 占高地坡区
           </span>
         )}
-        {env?.effectiveTf === 'chokepoint' && (
+        {env?.effectiveTerrain === 'chokepoint' && (
           <span className="br-legend-item ds-inline-sm" data-t="replay-legend-chokepoint">
             <i className="br-dot is-env-choke" aria-hidden="true" />
             窄口 4.0 格壁面
           </span>
         )}
-        {env?.effectiveTf === 'staggered' && (
+        {env?.hasAnyStaggered && (
           <span className="br-legend-item ds-inline-sm" data-t="replay-legend-staggered">
             <i className="br-dot is-env-stagger" aria-hidden="true" />
-            散阵 2.0× 错排
+            {env.effectiveStaggered === 'ab' ? '双侧散阵 2.0× 错排' : env.effectiveStaggered === 'a' ? 'A 散阵 2.0× 错排' : 'B 散阵 2.0× 错排'}
           </span>
         )}
         {vm.hasBuildings && (

@@ -113,26 +113,44 @@ export function canonDuelFriendlyFire(base: URLSearchParams, friendlyFireOnAllie
 }
 
 export type DuelElevation = 'flat' | 'a' | 'b';
-export type DuelTerrainFormation = 'open' | 'staggered' | 'chokepoint';
+export type DuelTerrain = 'open' | 'chokepoint';
+export type DuelStaggered = 'none' | 'a' | 'b' | 'ab';
 export interface DuelEnvState {
   readonly elevation: DuelElevation;
-  readonly terrainFormation: DuelTerrainFormation;
+  readonly terrain: DuelTerrain;
+  readonly staggered: DuelStaggered;
 }
 
-/** issue 2047：解码战场环境（el=a|b，tf=s|c），缺失/重复/非法/显式默认均静默回落平地开阔。 */
+/** issue 2047 / issue 2586：解码战场环境（el=a|b，tf=c，sf=a|b|ab；旧 tf=s 在无有效单值 sf 时兜底映射为 open + sf=ab）。 */
 export function decodeDuelEnv(q: ParamReader): DuelEnvState {
   const rawEl = q.getAll && q.getAll('el').length > 1 ? null : q.get('el');
   const elevation: DuelElevation = rawEl === 'a' || rawEl === 'b' ? rawEl : 'flat';
   const rawTf = q.getAll && q.getAll('tf').length > 1 ? null : q.get('tf');
-  const terrainFormation: DuelTerrainFormation = rawTf === 's' ? 'staggered' : rawTf === 'c' ? 'chokepoint' : 'open';
-  return { elevation, terrainFormation };
+  const rawSf = q.getAll && q.getAll('sf').length > 1 ? null : q.get('sf');
+  const validSf: DuelStaggered | null = rawSf === 'a' || rawSf === 'b' || rawSf === 'ab' ? rawSf : null;
+  if (validSf !== null) {
+    return {
+      elevation,
+      terrain: rawTf === 'c' ? 'chokepoint' : 'open',
+      staggered: validSf,
+    };
+  }
+  if (rawTf === 's') {
+    return { elevation, terrain: 'open', staggered: 'ab' };
+  }
+  return {
+    elevation,
+    terrain: rawTf === 'c' ? 'chokepoint' : 'open',
+    staggered: 'none',
+  };
 }
 
-/** issue 2047：规范化战场环境 URL 参数；默认态省略，1v1（allowTerrainFormation=false）静默剥离 tf。 */
+/** issue 2047 / issue 2586：规范化战场环境 URL 参数；默认态省略，1v1（allowTerrainFormation=false）静默剥离 tf 与 sf。 */
 export function canonDuelEnv(base: URLSearchParams, env: DuelEnvState, allowTerrainFormation = true): URLSearchParams {
   const canon = new URLSearchParams(base);
   setOrDelete(canon, 'el', env.elevation === 'a' || env.elevation === 'b' ? env.elevation : null);
-  const tfCode = allowTerrainFormation ? (env.terrainFormation === 'staggered' ? 's' : env.terrainFormation === 'chokepoint' ? 'c' : null) : null;
-  setOrDelete(canon, 'tf', tfCode);
+  setOrDelete(canon, 'tf', allowTerrainFormation && env.terrain === 'chokepoint' ? 'c' : null);
+  const sfCode = allowTerrainFormation && (env.staggered === 'a' || env.staggered === 'b' || env.staggered === 'ab') ? env.staggered : null;
+  setOrDelete(canon, 'sf', sfCode);
   return canon;
 }

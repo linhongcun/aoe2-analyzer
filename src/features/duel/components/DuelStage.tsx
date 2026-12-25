@@ -5,12 +5,14 @@ import type { KiteOptions } from '../../../domain/contactKite';
 import { groupFight, oneVOneFight } from '../../../domain/duel';
 import { formatDuelBudgetErrorText, type DuelBudgetPart } from '../../../domain/duelBudget';
 import { buildDuelCapComparison, type DuelCapComparison, type DuelCapPatch } from '../../../domain/duelCapCompare';
-import type { DuelElevation, DuelEnvState, DuelTerrainFormation } from '../../../domain/duelParams';
+import type { DuelElevation, DuelEnvState, DuelStaggered, DuelTerrain } from '../../../domain/duelParams';
+import { extractRadarSideMetrics, type RadarTargetConfig } from '../../../domain/duelRadar';
 import { fmtSide, type Mode } from '../../../domain/duelState';
 import { SIM2D_MAX_PER_SIDE, type Sim2dInput, type Sim2dRowInput, type Sim2dSpecialMechId } from '../../../domain/sim2d/types';
 import type { SimContext } from '../../../domain/simulator';
 import { Icon } from '../../../shared/ui/Icon';
-import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
+import { useDuelRadar, type DuelRadarController, type RadarBaseline, type RadarCommittedBundle } from '../hooks/useDuelRadar';
+import { useSim2dBatch, useSim2dRun, type Sim2dCommittedSnapshot } from '../hooks/useSim2dEngine';
 import { buildDuelCapSideInput } from '../logic/duelCap';
 import { buildDuelBattleEnvView, buildSim2dEnvOptions, type DuelBattleEnvView } from '../logic/duelEnvView';
 import type { DuelNumericError } from '../logic/duelNumericDraft';
@@ -44,14 +46,15 @@ const prefersReducedMotion = () =>
 
 export function DuelStage({
   ctx, A, B, mode, cntA, cntB, bud, vils = 10, mins = 10, economyKey = '', kite, seed, isCustomSeed,
-  friendlyFireOnAllies = true, onChangeFriendlyFire, env = { elevation: 'flat', terrainFormation: 'open' },
-  onChangeElevation, onChangeTerrainFormation, onChangeSeed, onResetSeed, budgetErrorParts, inputErrors = [], onApplyCapPatch,
+  friendlyFireOnAllies = true, onChangeFriendlyFire, env = { elevation: 'flat', terrain: 'open', staggered: 'none' },
+  onChangeElevation, onChangeTerrain, onChangeStaggered, onApplyRadarEnv, onChangeSeed, onResetSeed, budgetErrorParts, inputErrors = [], onApplyCapPatch,
   onResultKindChange, children,
 }: {
   ctx: SimContext; A: SideState; B: SideState; mode: Mode; cntA: number | null; cntB: number | null;
   bud: number; vils?: number; mins?: number; economyKey?: string; kite?: KiteOptions; seed: number; isCustomSeed: boolean;
   friendlyFireOnAllies?: boolean; onChangeFriendlyFire?: (enabled: boolean) => void; env?: DuelEnvState;
-  onChangeElevation?: (next: DuelElevation) => void; onChangeTerrainFormation?: (next: DuelTerrainFormation) => void;
+  onChangeElevation?: (next: DuelElevation) => void; onChangeTerrain?: (next: DuelTerrain) => void; onChangeStaggered?: (next: DuelStaggered) => void;
+  onApplyRadarEnv?: (nextEnv: DuelEnvState) => void;
   onChangeSeed: (nextSeed: number) => void; onResetSeed: () => void;
   budgetErrorParts?: readonly DuelBudgetPart[] | null; inputErrors?: readonly DuelNumericError[];
   onApplyCapPatch?: (patch: DuelCapPatch) => void; onResultKindChange?: (kind: DuelModelResultKind) => void; children: ReactNode;
@@ -59,6 +62,9 @@ export function DuelStage({
   const [resEl, setResEl] = useState<HTMLDivElement | null>(null);
   const resHeadingRef = useRef<HTMLHeadingElement>(null);
   const pendingDetFocusRef = useRef<string | null>(null);
+  const [preloadedSnap, setPreloadedSnap] = useState<Sim2dCommittedSnapshot<SingleSimMeta> | null>(null);
+  const lastRadarEnvCommitRef = useRef<string | null>(null);
+  const [autoPlayNonce, setAutoPlayNonce] = useState(0);
   const hasInputErrors = inputErrors.length > 0;
   const bothAvail = !isUnavail(A) && !isUnavail(B);
   const canSim = !hasInputErrors && bothAvail && !budgetErrorParts;
@@ -76,9 +82,15 @@ export function DuelStage({
     [env, mode, A, B],
   );
 
-  const buildNonSeedSig = (sigNa: number, sigNb: number, sigEconomyKey: string) =>
+  const buildNonSeedSig = (sigNa: number, sigNb: number, sigEconomyKey: string, sigEnv: DuelEnvState = envView) =>
     [mode, fmtSide(A.spec), fmtSide(B.spec), sigNa, sigNb, sigEconomyKey, Number(Boolean(kite?.a)), Number(Boolean(kite?.b)),
-      !isUnavail(A) ? A.relics : 0, !isUnavail(B) ? B.relics : 0, Number(effectiveFf), envView.elevation, envView.effectiveTf].join('|');
+      !isUnavail(A) ? A.relics : 0, !isUnavail(B) ? B.relics : 0, Number(effectiveFf), sigEnv.elevation,
+      mode === '1' ? 'open' : sigEnv.terrain, mode === '1' ? 'none' : sigEnv.staggered].join('|');
+  const envKey = `${envView.elevation}|${envView.effectiveTerrain}|${envView.effectiveStaggered}`;
+  const baseNoEnvKey = bothAvail
+    ? [mode, fmtSide(A.spec), fmtSide(B.spec), na, nb, economyKey, Number(Boolean(kite?.a)), Number(Boolean(kite?.b)),
+        !isUnavail(A) ? A.relics : 0, !isUnavail(B) ? B.relics : 0, Number(effectiveFf), seed].join('|')
+    : 'unavail';
   const nonSeedSig = bothAvail ? buildNonSeedSig(na, nb, economyKey) : 'unavail';
   const batchBaseSig = bothAvail ? `${nonSeedSig}|${seed}` : 'unavail';
   const configSig = `${batchBaseSig}|seed=${seed}`;
@@ -104,8 +116,130 @@ export function DuelStage({
     };
   }, [canSim, ctx, mode, A, B, na, nb, bud, vils, mins, kite, seed, isCustomSeed, effectiveFf, envView]);
 
-  const runState = useSim2dRun<SingleSimMeta>({ enabled: Boolean(simSetup), configSig, modeKey: mode === '1' ? '1' : 'group', meta: simSetup?.meta ?? null, simInput: simSetup?.input ?? null });
+  const runState = useSim2dRun<SingleSimMeta>({
+    enabled: Boolean(simSetup),
+    configSig,
+    modeKey: mode === '1' ? '1' : 'group',
+    meta: simSetup?.meta ?? null,
+    simInput: simSetup?.input ?? null,
+    preloadedSnap,
+  });
   const batch = useSim2dBatch(batchBaseSig, simSetup?.input ?? null, Boolean(simSetup) && !runState.eligibilityFallback);
+
+  const focusRadarTarget = (rowId: string, focusMode: 'replay' | 'baseline') => {
+    requestAnimationFrame(() => {
+      if (focusMode === 'baseline') {
+        const el = document.querySelector<HTMLElement>(`[data-t="duel-radar-row-${rowId}"] button`);
+        el?.focus();
+      } else {
+        const el = document.querySelector<HTMLElement>('[data-t="battle-replay"] .duel-replay-title');
+        if (el) {
+          el.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+          el.focus({ preventScroll: true });
+        }
+      }
+    });
+  };
+
+  const radar = useDuelRadar<SingleSimMeta>({
+    onCommitRow: (bundle: RadarCommittedBundle<SingleSimMeta>, { focusMode }) => {
+      setPreloadedSnap(bundle.snapshot);
+      lastRadarEnvCommitRef.current = `${bundle.targetConfig.env.elevation}|${bundle.targetConfig.env.terrain}|${bundle.targetConfig.env.staggered}`;
+      onApplyRadarEnv?.(bundle.targetConfig.env);
+      setAutoPlayNonce((n) => n + 1);
+      focusRadarTarget(bundle.rowId, focusMode);
+    },
+    onSameConfigReplay: (rowId, { focusMode }) => {
+      setAutoPlayNonce((n) => n + 1);
+      focusRadarTarget(rowId, focusMode);
+    },
+  });
+
+  const prevRadarKeyRef = useRef({ base: baseNoEnvKey, envKey });
+  useEffect(() => {
+    const prev = prevRadarKeyRef.current;
+    prevRadarKeyRef.current = { base: baseNoEnvKey, envKey };
+    if (prev.base !== baseNoEnvKey) {
+      queueMicrotask(() => setPreloadedSnap(null));
+      lastRadarEnvCommitRef.current = null;
+      radar.invalidate('edit');
+      return;
+    }
+    if (prev.envKey !== envKey) {
+      if (lastRadarEnvCommitRef.current === envKey) {
+        lastRadarEnvCommitRef.current = null;
+        return;
+      }
+      queueMicrotask(() => setPreloadedSnap(null));
+      radar.invalidate('edit');
+    }
+  }, [baseNoEnvKey, envKey, radar]);
+
+  const handleRequestRadarScan = () => {
+    if (!simSetup || !runState.fresh || runState.eligibilityFallback || runState.workerError || mode === '1' || isUnavail(A) || isUnavail(B)) return;
+    const baseOutcome = runState.fresh.outcome;
+    if (baseOutcome.summary.status !== 'win' && baseOutcome.summary.status !== 'draw') return;
+    const baseEnv: DuelEnvState = { elevation: envView.elevation, terrain: envView.effectiveTerrain, staggered: envView.effectiveStaggered };
+    const frozenTarget: RadarTargetConfig = { env: baseEnv, bldgPosA: [], bldgPosB: [] };
+    const frozenA = A, frozenB = B, frozenNa = na, frozenNb = nb, frozenMode = mode, frozenBud = bud, frozenVils = vils, frozenMins = mins;
+    const frozenKite = kite, frozenSeed = seed, frozenCustom = isCustomSeed, frozenFf = effectiveFf, frozenCtx = ctx, frozenEcon = economyKey;
+    const bundleRows = buildSim2dSpecialBundle(frozenCtx, [{ resolved: frozenA, count: frozenNa }], [{ resolved: frozenB, count: frozenNb }]);
+    const sideAM = extractRadarSideMetrics(baseOutcome.summary.a);
+    const sideBM = extractRadarSideMetrics(baseOutcome.summary.b);
+    const baseIndexPp = sideAM.hpPct !== null && sideBM.hpPct !== null ? sideAM.hpPct - sideBM.hpPct : null;
+    const baseWinner = baseOutcome.summary.winner ?? (baseOutcome.summary.status === 'draw' ? 'draw' : undefined);
+
+    const buildEnvViewFor = (target: RadarTargetConfig) =>
+      buildDuelBattleEnvView({
+        env: target.env,
+        isOneVOne: false,
+        sideA: { civ: frozenA.civ, age: frozenA.age, techs: selectedTechsOf(frozenA) },
+        sideB: { civ: frozenB.civ, age: frozenB.age, techs: selectedTechsOf(frozenB) },
+      });
+
+    const baseline: RadarBaseline<SingleSimMeta> = {
+      key: configSig,
+      isMixed: false,
+      targetConfig: frozenTarget,
+      baselineRowId: 'std-flat',
+      baseSummary: baseOutcome.summary,
+      baseWinner,
+      baseIndexPp,
+      originUrlSearch: '',
+      originSnapshot: runState.fresh,
+      buildScenarioInput: (target, recordReplay) => {
+        const scenEnvView = buildEnvViewFor(target);
+        return {
+          a: bundleRows.a,
+          b: bundleRows.b,
+          options: {
+            seed: frozenSeed,
+            recordReplay,
+            friendlyFireOnAllies: frozenFf,
+            ...(frozenKite ? { kite: frozenKite } : {}),
+            ...(bundleRows.enabledHookIds.length ? { enabledHookIds: bundleRows.enabledHookIds } : {}),
+            ...buildSim2dEnvOptions(scenEnvView),
+          },
+        };
+      },
+      buildScenarioUrl: () => '',
+      buildScenarioSigAndMeta: (target) => {
+        const scenEnvView = buildEnvViewFor(target);
+        const scenSig = `${[frozenMode, fmtSide(frozenA.spec), fmtSide(frozenB.spec), frozenNa, frozenNb, frozenEcon, Number(Boolean(frozenKite?.a)), Number(Boolean(frozenKite?.b)), frozenA.relics, frozenB.relics, Number(frozenFf), scenEnvView.elevation, scenEnvView.effectiveTerrain, scenEnvView.effectiveStaggered].join('|')}|${frozenSeed}|seed=${frozenSeed}`;
+        return {
+          sig: scenSig,
+          modeKey: 'group',
+          meta: {
+            mode: frozenMode, A: frozenA, B: frozenB, na: frozenNa, nb: frozenNb,
+            bud: frozenMode === 'r' || frozenMode === 'w' ? frozenBud : 0, vils: frozenMode === 't' ? frozenVils : 0, mins: frozenMode === 't' ? frozenMins : 0,
+            kite: frozenKite, seed: frozenSeed, isCustomSeed: frozenCustom, friendlyFireOnAllies: frozenFf,
+            envView: scenEnvView, aRows: bundleRows.a, bRows: bundleRows.b, activeMechs: bundleRows.activeMechs,
+          },
+        };
+      },
+    };
+    radar.startScan(baseline);
+  };
 
   const sim2dBundle = useMemo<{ meta: SingleSimMeta; outcome: DuelResolvedOutcome } | null>(() => {
     const snap = runState.fresh;
@@ -158,8 +292,10 @@ export function DuelStage({
       if (capA && capB) {
         capCompare = buildDuelCapComparison({
           mode: meta.mode, a: capA, b: capB, bud: meta.bud, vils: meta.vils, mins: meta.mins,
-          formation: meta.envView.effectiveTf === 'staggered' ? 'staggered' : 'standard',
-          terrain: meta.envView.effectiveTf === 'chokepoint' ? 'chokepoint' : 'open',
+          formation: meta.envView.effectiveStaggered === 'ab' ? 'staggered' : 'standard',
+          formationA: meta.envView.effectiveStaggered === 'a' || meta.envView.effectiveStaggered === 'ab' ? 'staggered' : 'standard',
+          formationB: meta.envView.effectiveStaggered === 'b' || meta.envView.effectiveStaggered === 'ab' ? 'staggered' : 'standard',
+          terrain: meta.envView.effectiveTerrain === 'chokepoint' ? 'chokepoint' : 'open',
           current: groupFallback, ...(meta.kite ? { kite: meta.kite } : {}),
         });
       }
@@ -219,8 +355,16 @@ export function DuelStage({
     <>
       <DuelStickyResult summary={stickySummary} targetEl={resEl} headingRef={resHeadingRef} />
       {children}
-      {bothAvail && onChangeElevation && onChangeTerrainFormation && (
-        <BattleEnvBar envView={envView} isOneVOne={mode === '1'} fallbackKind={canSim ? envFallbackKind : null} capLimit={runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE} onChangeElevation={onChangeElevation} onChangeTerrainFormation={onChangeTerrainFormation} />
+      {bothAvail && onChangeElevation && onChangeTerrain && onChangeStaggered && (
+        <BattleEnvBar
+          envView={envView}
+          isOneVOne={mode === '1'}
+          fallbackKind={canSim ? envFallbackKind : null}
+          capLimit={runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE}
+          onChangeElevation={onChangeElevation}
+          onChangeTerrain={onChangeTerrain}
+          onChangeStaggered={onChangeStaggered}
+        />
       )}
       {mode !== '1' && canSim && hasModeledSplash && onChangeFriendlyFire && !isUnavail(A) && !isUnavail(B) && (
         <FriendlyFireToggle enabled={effectiveFf} splashUnitNames={collectModeledSplashNames([A, B])} hasJurchenReduction={hasJurchenFriendlyFireReduction([A, B])} isOverCap={runState.eligibilityFallback?.reason === 'over-unit-cap'} capLimit={runState.eligibilityFallback?.limit} onChange={onChangeFriendlyFire} />
@@ -251,8 +395,9 @@ export function DuelStage({
           mode={resolvedBundle.meta.mode} bud={resolvedBundle.meta.bud} budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : resolvedBundle.meta.mode === 't' ? 't' : 'r'}
           vils={resolvedBundle.meta.vils} mins={resolvedBundle.meta.mins} outcome={resolvedBundle.outcome} envView={resolvedBundle.meta.envView}
           friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies} onRestoreFriendlyFire={onChangeFriendlyFire ? () => onChangeFriendlyFire(true) : undefined}
-          showPendingOverlay={runState.showPendingOverlay} onRetrySeed={handleRetrySeed} onResetSeed={handleResetSeed}
-          onRetrySim2d={runState.retry} batch={batch} resultElRef={setResEl} headingRef={resHeadingRef}
+          showPendingOverlay={runState.showPendingOverlay} autoPlayNonce={autoPlayNonce} onRetrySeed={handleRetrySeed} onResetSeed={handleResetSeed}
+          onRetrySim2d={runState.retry} batch={batch} radar={radar as unknown as DuelRadarController<unknown>} onRequestRadarScan={handleRequestRadarScan}
+          resultElRef={setResEl} headingRef={resHeadingRef}
           onBackToConfig={focusConfigControls} onApplyCapPatch={onApplyCapPatch ? applyCapPatchFromResult : undefined}
         />
       )}

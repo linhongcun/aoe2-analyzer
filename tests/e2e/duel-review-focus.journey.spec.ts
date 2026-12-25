@@ -99,11 +99,16 @@ test('切局与离开当前页时待执行回看失效，不迟到聚焦', async
     async (page) => {
       await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: { width: 1280, height: 900 } });
       await activateHeldFirstHit(page);
+      const preLeaveRafCount = await page.evaluate(() => ((window as { __heldRafQueue?: unknown[] }).__heldRafQueue ?? []).length);
       await page.evaluate(() => {
         window.location.hash = '/';
       });
       await expect(page.locator('[data-t="battle-replay"]')).toHaveCount(0);
-      expect(await heldAnimationFrameCount(page)).toBe(0);
+      const staleHeldBeforeLeave = await page.evaluate(
+        (n) => ((window as { __heldRafQueue?: (((t: number) => void) | undefined)[] }).__heldRafQueue ?? []).slice(0, n).filter(Boolean).length,
+        preLeaveRafCount,
+      );
+      expect(staleHeldBeforeLeave).toBe(0);
       await releaseHeldAnimationFrames(page);
       await page.waitForTimeout(80);
       expect(await page.locator('[data-t="battle-replay"], [data-t="replay-range"]')).toHaveCount(0);

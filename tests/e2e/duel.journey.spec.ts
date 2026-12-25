@@ -350,7 +350,7 @@ test('over-120 cap compare, step-down into 2D & budget cap boundary', async ({ p
     viewport: { width: 1280, height: 900 },
   });
   await expect(page.locator('[data-t="replay-fallback"]')).toContainText('B 方 121 人，超过每侧 120 个实体的上限');
-  await expect(page.locator('[data-t="replay-fallback-env"]')).toContainText('B 占高地 · 窄口隘口');
+  await expect(page.locator('[data-t="replay-fallback-env"]')).toContainText('B 占高地 · 窄口 4.0 格');
   await expect(page.locator('[data-t="cap-data"]')).toContainText('85 vs 120');
   await expect(page.locator('[data-t="cap-data"]')).toContainText('85 vs 121');
   await expectUnobscured44Targets(page.locator('[data-t="cap-run"],[data-t="replay-fallback-edit"]'), 'cap fallback actions');

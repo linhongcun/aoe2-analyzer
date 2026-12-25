@@ -33,6 +33,7 @@ export interface UseSim2dRunInput<TMeta> {
   readonly modeKey: string;
   readonly meta: TMeta | null;
   readonly simInput: Sim2dInput | null;
+  readonly preloadedSnap?: Sim2dCommittedSnapshot<TMeta> | null;
 }
 
 export interface UseSim2dRunState<TMeta> {
@@ -52,8 +53,8 @@ export interface UseSim2dRunState<TMeta> {
   readonly retry: () => void;
 }
 
-/** 单局 2D 推演 Hook：同步预检短路、单调 runId 防竞态、120ms 防抖遮罩、同模式配套快照承接。 */
-export function useSim2dRun<TMeta>({ enabled, configSig, modeKey, meta, simInput }: UseSim2dRunInput<TMeta>): UseSim2dRunState<TMeta> {
+/** 单局 2D 推演 Hook：同步预检短路、单调 runId 防竞态、120ms 防抖遮罩、同模式配套快照承接与雷达预载槽复用。 */
+export function useSim2dRun<TMeta>({ enabled, configSig, modeKey, meta, simInput, preloadedSnap = null }: UseSim2dRunInput<TMeta>): UseSim2dRunState<TMeta> {
   const clientRef = useRef<Sim2dClient | null>(null);
   const runSeqRef = useRef(0);
 
@@ -84,6 +85,17 @@ export function useSim2dRun<TMeta>({ enabled, configSig, modeKey, meta, simInput
     if (!enabled || !simInput || !meta || eligibilityFallback) {
       runSeqRef.current++;
       clientRef.current?.cancelActive();
+      return;
+    }
+
+    if (preloadedSnap && preloadedSnap.sig === configSig && preloadedSnap.modeKey === modeKey) {
+      runSeqRef.current++;
+      clientRef.current?.cancelActive();
+      queueMicrotask(() => {
+        setErrorState(null);
+        setPendingSig((prev) => (prev === configSig ? null : prev));
+        setLastSnapshot(preloadedSnap);
+      });
       return;
     }
 
@@ -120,9 +132,12 @@ export function useSim2dRun<TMeta>({ enabled, configSig, modeKey, meta, simInput
       clearTimeout(timer);
       handle.cancel();
     };
-  }, [enabled, configSig, modeKey, meta, simInput, eligibilityFallback, retryNonce]);
+  }, [enabled, configSig, modeKey, meta, simInput, eligibilityFallback, retryNonce, preloadedSnap]);
 
-  const fresh = enabled && !eligibilityFallback && lastSnapshot?.sig === configSig ? lastSnapshot : null;
+  const preloadedMatch = enabled && !eligibilityFallback && preloadedSnap?.sig === configSig && preloadedSnap.modeKey === modeKey
+    ? preloadedSnap
+    : null;
+  const fresh = enabled && !eligibilityFallback ? (preloadedMatch ?? (lastSnapshot?.sig === configSig ? lastSnapshot : null)) : null;
   const carryover =
     enabled && !eligibilityFallback && !fresh && lastSnapshot && lastSnapshot.modeKey === modeKey ? lastSnapshot : null;
   const activeError = enabled && !eligibilityFallback && !fresh && errorState?.sig === configSig ? errorState : null;
@@ -210,6 +225,8 @@ export function useSim2dBatch(batchBaseSig: string, simInput: Sim2dInput | null,
               ...(simInput.options.elevation && simInput.options.elevation !== 'flat' ? { elevation: simInput.options.elevation } : {}),
               ...(simInput.options.elevationModifiers ? { elevationModifiers: simInput.options.elevationModifiers } : {}),
               ...(simInput.options.formation && simInput.options.formation !== 'standard' ? { formation: simInput.options.formation } : {}),
+              ...(simInput.options.formationA && simInput.options.formationA !== 'standard' ? { formationA: simInput.options.formationA } : {}),
+              ...(simInput.options.formationB && simInput.options.formationB !== 'standard' ? { formationB: simInput.options.formationB } : {}),
               ...(simInput.options.terrain && simInput.options.terrain !== 'open' ? { terrain: simInput.options.terrain } : {}),
             },
           }

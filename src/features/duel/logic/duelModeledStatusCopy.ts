@@ -137,11 +137,12 @@ export function buildStatusChargeMechanismView(c: StatusCopyContext): ModeledMec
 
   if (id === 'death-heal') {
     const zones = Math.max(0, Math.round(tel?.deathHealZones ?? 0));
-    const healed = Math.max(0, Math.round(tel?.deathHealHealed ?? 0));
-    const active = zones > 0 && healed > 0;
+    const rawHealed = tel?.deathHealHealed ?? 0;
+    const healedText = Number.isInteger(rawHealed) ? String(rawHealed) : String(Number(rawHealed.toFixed(1)));
+    const active = zones > 0;
     let detail: string;
     if (active) {
-      detail = `同伴阵亡时为 6 格内其他存活格查战士回复生命（每秒约 1.67 点，持续 3 秒，单名阵亡回 5 点，多源不叠加速率）；本行本场触发 ${zones} 次回血圈，累计回复 ${healed} 点生命。`;
+      detail = `同伴阵亡时为 6 格内其他存活格查战士回复生命（每秒约 1.67 点，持续 3 秒，单名阵亡回 5 点，多源不叠加速率）；本行本场触发 ${zones} 次回血圈，累计回复 ${rawHealed > 1e-6 ? healedText : '0'} 点生命。`;
     } else {
       const targetIds = new Set(unit.deathHealDetail?.targetUnits ?? [2562, 2564]);
       const friendlyGuechaCount = allEntries

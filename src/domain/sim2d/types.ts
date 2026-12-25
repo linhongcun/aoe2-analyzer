@@ -133,6 +133,8 @@ export interface Sim2dOptions {
   readonly elevation?: Sim2dElevation; // issue 2047：高地坡度（默认 'flat'）
   readonly elevationModifiers?: Sim2dElevationModifiersBySide; // issue 2047：双方文明高地修饰（缺省全 0）
   readonly formation?: Sim2dFormation; // issue 2047：初始阵型间距模式（默认 'standard' / 'staggered'）
+  readonly formationA?: Sim2dFormation; // issue 2586：A 侧独立阵型（显式优先于 formation）
+  readonly formationB?: Sim2dFormation; // issue 2586：B 侧独立阵型（显式优先于 formation）
   readonly terrain?: Sim2dTerrain; // issue 2047：战场地形通道约束（默认 'open' / 'chokepoint'）
 }
 
@@ -429,66 +431,31 @@ export {
   type Sim2dFormation,
   type Sim2dTerrain,
 } from './battleEnv';
-export type {
-  Sim2dDotDamageRequest,
-  Sim2dDotInstance,
-  Sim2dDynamicProjectileRequest,
-  Sim2dDynamicSpawnRequest,
-  Sim2dEffectEmit,
-  Sim2dHitInfo,
-  Sim2dHook,
-  Sim2dHookContext,
-  Sim2dInterceptDecision,
-  Sim2dMeleeInterceptContext,
-  Sim2dPreAttackPatch,
-  Sim2dReflectionDamageRequest,
-  Sim2dRuntimeOptions,
-  Sim2dRuntimeProjectile,
-  Sim2dRuntimeUnit,
-  UnitSpecialState,
+export {
+  SIM2D_DEFAULT_READY_TIMEOUT_MS,
+  type Sim2dClient,
+  type Sim2dClientHandle,
+  type Sim2dClientOptions,
+  type Sim2dClientResult,
+  type Sim2dDotDamageRequest,
+  type Sim2dDotInstance,
+  type Sim2dDynamicProjectileRequest,
+  type Sim2dDynamicSpawnRequest,
+  type Sim2dEffectEmit,
+  type Sim2dHitInfo,
+  type Sim2dHook,
+  type Sim2dHookContext,
+  type Sim2dInterceptDecision,
+  type Sim2dMeleeInterceptContext,
+  type Sim2dPreAttackPatch,
+  type Sim2dProjectileInterceptContext,
+  type Sim2dReflectionDamageRequest,
+  type Sim2dRunPhase,
+  type Sim2dRuntimeOptions,
+  type Sim2dRuntimeProjectile,
+  type Sim2dRuntimeUnit,
+  type Sim2dWorkerLike,
+  type Sim2dWorkerRequest,
+  type Sim2dWorkerResponse,
+  type UnitSpecialState,
 } from './runtimeTypes';
-
-/** 100% 满足 structuredClone，严禁携带函数 */
-export type Sim2dWorkerRequest =
-  | { readonly type: 'run'; readonly runId: number; readonly input: Sim2dInput }
-  | { readonly type: 'batch'; readonly runId: number; readonly input: Sim2dBatchInput }
-  | { readonly type: 'cancel'; readonly runId: number };
-
-export type Sim2dWorkerResponse =
-  | { readonly type: 'progress'; readonly runId: number; readonly completed: number; readonly total: number }
-  | { readonly type: 'result'; readonly runId: number; readonly outcome: Sim2dOutcome }
-  | { readonly type: 'batch-result'; readonly runId: number; readonly outcome: Sim2dBatchOutcome }
-  | { readonly type: 'cancelled'; readonly runId: number }
-  | { readonly type: 'error'; readonly runId: number; readonly message: string };
-
-export type Sim2dClientResult<T> =
-  | { readonly status: 'ok'; readonly runId: number; readonly data: T }
-  | { readonly status: 'cancelled'; readonly runId: number }
-  | { readonly status: 'error'; readonly runId: number; readonly message: string; readonly errorKind?: 'timeout' | 'runtime' };
-
-export interface Sim2dWorkerLike {
-  postMessage(message: unknown, transfer?: Transferable[]): void;
-  terminate(): void;
-  addEventListener(type: 'message' | 'error', listener: (ev: { data?: unknown; message?: string }) => void): void;
-  removeEventListener(type: 'message' | 'error', listener: (ev: { data?: unknown; message?: string }) => void): void;
-}
-
-export interface Sim2dClientOptions {
-  readonly workerFactory?: () => Sim2dWorkerLike;
-  readonly runTimeoutMs?: number;
-  readonly batchTimeoutMs?: number;
-  readonly allowSyncFallback?: boolean;
-}
-
-export interface Sim2dClientHandle<T> {
-  readonly runId: number;
-  readonly promise: Promise<Sim2dClientResult<T>>;
-  cancel(): void;
-}
-
-export interface Sim2dClient {
-  run(input: Sim2dInput): Sim2dClientHandle<Sim2dOutcome>;
-  runBatch(input: Sim2dBatchInput, onProgress?: (completed: number, total: number) => void): Sim2dClientHandle<Sim2dBatchOutcome>;
-  cancelActive(): void;
-  dispose(): void;
-}

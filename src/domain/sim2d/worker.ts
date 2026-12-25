@@ -135,4 +135,5 @@ if (typeof scope?.addEventListener === 'function') {
       });
     }
   });
+  scope.postMessage({ type: 'ready' });
 }

@@ -210,7 +210,11 @@ function compileSingleScenario(ctx: ValidationContext, scenario: Sim2dValidation
   const resA = resolve(ctx.simCtx, ctx.core.unitById, specA, specA.uid, cfg.a.relics ?? 0);
   const resB = resolve(ctx.simCtx, ctx.core.unitById, specB, specB.uid, cfg.b.relics ?? 0);
   if (isUnavail(resA) || isUnavail(resB)) throw new Error(`${scenario.id} 文明或单位组合不可用`);
-  const env = { elevation: cfg.elevation, terrainFormation: cfg.terrainFormation } as const;
+  const env = {
+    elevation: cfg.elevation,
+    terrain: cfg.terrainFormation === 'chokepoint' ? 'chokepoint' : 'open',
+    staggered: cfg.terrainFormation === 'staggered' ? 'ab' : 'none',
+  } as const;
   let q = new URLSearchParams({ a: fmtSide(specA), b: fmtSide(specB), m: mode });
   q = canonDuelParams(q, { mode, na: cfg.a.rows[0]!.qty, nb: cfg.b.rows[0]!.qty, bud: 3000, vils: 10, mins: 10 });
   q = canonDuelEnv(canonDuelFriendlyFire(canonDuelSeed(canonDuelRelics(canonDuelKite(q, cfg.kite), { a: cfg.a.relics ?? 0, b: cfg.b.relics ?? 0 }), SIM2D_DEFAULT_SEED), cfg.friendlyFireOnAllies), env, mode !== '1');

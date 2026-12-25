@@ -1,13 +1,15 @@
-/** 混编对战主页面：接入 2D Web Worker 引擎、快照承接、单侧待选与冷载占位。 */
+/** 混编对战主页面：接入 2D Web Worker 引擎、快照承接、父层敏感度雷达、高光预设与单侧待选。 */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { isDuelExcludedUnit, sanitizeMixedDuelUnits } from '../../../domain/duelBudget';
 import { DUEL_DEFAULT_SEED } from '../../../domain/duelParams';
+import { extractRadarSideMetrics, type RadarTargetConfig } from '../../../domain/duelRadar';
 import {
   decodeMixedDuel, emptyMixedDuelDecode, encodeMixedDuel, isPureMixedDuelEntry, mixedDataVersion,
   mixedRawBuildingsDirty, mixedRawEnvDirty, mixedRawFriendlyFireDirty, mixedRawRelicsDirty, mixedRawSeedDirty, mixedRawTeamDirty,
+  type MixedDuelInput,
 } from '../../../domain/mixedDuelParams';
 import { MIXED_RULE_LABEL } from '../../../domain/mixedFight';
 import { SIM2D_MAX_PER_SIDE, type Sim2dInput } from '../../../domain/sim2d/types';
@@ -16,9 +18,10 @@ import type { Unit } from '../../../domain/types';
 import { unitOptionLabel } from '../../../domain/unitOptionLabel';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
+import { useDuelRadar, type RadarBaseline, type RadarCommittedBundle } from '../hooks/useDuelRadar';
 import { useMixedAutoSanitize } from '../hooks/useMixedAutoSanitize';
 import type { MixedExitMode } from '../hooks/useMixedDuelExit';
-import { useSim2dBatch, useSim2dRun } from '../hooks/useSim2dEngine';
+import { useSim2dBatch, useSim2dRun, type Sim2dCommittedSnapshot } from '../hooks/useSim2dEngine';
 import { buildMixedBattleEnvView } from '../logic/duelEnvView';
 import { mixedSideInvestment } from '../logic/duelInvestment';
 import { buildDefaultMixedDuelParams, mixedSideCanKite } from '../logic/duelKiteView';
@@ -28,6 +31,7 @@ import { mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
 import { buildMixedFallbackOutcome, buildMixedSimSetup, type MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import { resolveMixedSide } from '../logic/mixedDuel';
 import { aggregateMixedTechFieldErrors, analyzeMixedTechIssues } from '../logic/mixedInvalidTechs';
+import type { MixedPresetUndoSnapshot } from '../logic/mixedPresets';
 import { mixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { buildSim2dKiteSummary, deriveSim2dOpeningSummary, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
@@ -41,6 +45,31 @@ import '../mixed-formation.css';
 
 const DATA_VERSION = mixedDataVersion(DATA_SOURCES);
 const EMPTY_MIXED_DECODE = emptyMixedDuelDecode(DATA_VERSION);
+
+function applyRadarTargetToMixedInput(base: MixedDuelInput, target: RadarTargetConfig): MixedDuelInput {
+  const next: MixedDuelInput = {
+    ...base,
+    a: {
+      ...base.a,
+      ...(base.a.buildings?.length
+        ? { buildings: base.a.buildings.map((b, i) => ({ ...b, pos: target.bldgPosA[i] ?? b.pos })) }
+        : {}),
+    },
+    b: {
+      ...base.b,
+      ...(base.b.buildings?.length
+        ? { buildings: base.b.buildings.map((b, i) => ({ ...b, pos: target.bldgPosB[i] ?? b.pos })) }
+        : {}),
+    },
+  };
+  if (target.env.elevation === 'a' || target.env.elevation === 'b') next.elevation = target.env.elevation;
+  else delete next.elevation;
+  if (target.env.terrain === 'chokepoint') next.terrain = 'chokepoint';
+  else delete next.terrain;
+  if (target.env.staggered === 'a' || target.env.staggered === 'b' || target.env.staggered === 'ab') next.staggered = target.env.staggered;
+  else delete next.staggered;
+  return next;
+}
 
 export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { resources: CoreTreesResources; pendingModeFocusRef?: MutableRefObject<TopMode | null>; modeMemory: DuelModeMemory }) {
   const [params, setParams] = useSearchParams();
@@ -66,6 +95,8 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
   const loadError = resources.core.error || resources.trees.error;
   const ctx = useMemo(() => (core && trees ? makeSimContext(core.techs, trees) : null), [core, trees]);
   const lastSelfWrittenRawRef = useRef<string | null>(null);
+  const [preloadedSnap, setPreloadedSnap] = useState<Sim2dCommittedSnapshot<MixedSimMeta> | null>(null);
+  const [lastRadarRawCommit, setLastRadarRawCommit] = useState<string | null>(null);
 
   useEffect(() => {
     if (!pureEntry || !core || !ctx || loadError) return;
@@ -117,6 +148,10 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
   const [pendingSeedRaw, setPendingSeedRaw] = useState<string | null>(null);
   const [pendingUpgradeRaw, setPendingUpgradeRaw] = useState<string | null>(null);
   const [focusTick, setFocusTick] = useState(0);
+  const [autoPlayNonce, setAutoPlayNonce] = useState(0);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [presetError, setPresetError] = useState<string | null>(null);
+  const [undoSnapshot, setUndoSnapshot] = useState<MixedPresetUndoSnapshot | null>(null);
   const [resultEl, setResultEl] = useState<HTMLElement | null>(null);
   const [calcEl, setCalcEl] = useState<HTMLDivElement | null>(null);
   const [notice, setNotice] = useState<MixedNotice | null>(null);
@@ -134,15 +169,17 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
     const rawChanged = scope.raw !== raw;
     const upgradeMatched = rawChanged && pendingUpgradeRaw !== null && pendingUpgradeRaw === raw;
     const seedMatched = rawChanged && pendingSeedRaw !== null && pendingSeedRaw === raw;
+    const radarMatched = rawChanged && lastRadarRawCommit !== null && lastRadarRawCommit === raw;
     if (rawChanged && pendingUpgradeRaw !== null) setPendingUpgradeRaw(null);
     if (rawChanged && pendingSeedRaw !== null) setPendingSeedRaw(null);
+    if (rawChanged && lastRadarRawCommit !== null) setLastRadarRawCommit(null);
     setScope({ raw, core, trees, loadError });
-    if (!seedMatched && computeSig !== raw) setComputeSig(null);
+    if (!seedMatched && !radarMatched && computeSig !== raw) setComputeSig(null);
     setExitMode(null);
     setShareFallback('');
     setNotice(upgradeMatched ? { kind: 'status', text: `已按「${MIXED_RULE_LABEL}」重新计算。` } : null);
     if (loadError) setAutoEligible(false);
-    else if (rawChanged && !seedMatched) {
+    else if (rawChanged && !seedMatched && !radarMatched) {
       setPendingUserEditRaw(null);
       if (pendingUserEditRaw !== raw) { setAutoEligible(true); setHasRun(false); }
     }
@@ -169,10 +206,115 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
     () => (!shouldRun || !ctx || !view?.a?.army || !view.b?.army ? null : buildMixedSimSetup({ ctx, input, aView: view.a, bView: view.b, kite, seed, isCustomSeed, friendlyFireOnAllies: effectiveFf, envView })),
     [shouldRun, ctx, view, input, kite, seed, isCustomSeed, effectiveFf, envView],
   );
-  const runState = useSim2dRun<MixedSimMeta>({ enabled: Boolean(simSetup), configSig: raw, modeKey: 'mix', meta: simSetup?.meta ?? null, simInput: simSetup?.input ?? null });
+  const runState = useSim2dRun<MixedSimMeta>({ enabled: Boolean(simSetup), configSig: raw, modeKey: 'mix', meta: simSetup?.meta ?? null, simInput: simSetup?.input ?? null, preloadedSnap });
   const batch = useSim2dBatch(batchBaseSig, simSetup?.input ?? null, Boolean(simSetup) && !runState.eligibilityFallback);
-  const activeSnap = runState.fresh && runState.fresh.sig === raw ? runState.fresh : null;
 
+  const focusRadarTarget = (rowId: string, focusMode: 'replay' | 'baseline') => {
+    requestAnimationFrame(() => {
+      if (focusMode === 'baseline') {
+        document.querySelector<HTMLElement>(`[data-t="duel-radar-row-${rowId}"] button`)?.focus();
+      } else {
+        const el = document.querySelector<HTMLElement>('[data-t="battle-replay"] .duel-replay-title');
+        if (el) {
+          const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          el.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+          el.focus({ preventScroll: true });
+        }
+      }
+    });
+  };
+
+  const prevRawRef = useRef(raw);
+  const allowedSteadyRawRef = useRef<string | null>(null);
+  const pendingRadarCommitRawRef = useRef<string | null>(null);
+  const radar = useDuelRadar<MixedSimMeta>({
+    onCommitRow: (bundle: RadarCommittedBundle<MixedSimMeta>, { focusMode }) => {
+      const nextParams = new URLSearchParams(bundle.urlSearch);
+      const nextRaw = nextParams.toString();
+      // 仅当当前局保有合法稳态来源时同步更新目标 raw；双方变化仍由子层 sigMismatch 清除
+      if (allowedSteadyRawRef.current !== null && allowedSteadyRawRef.current === prevRawRef.current) {
+        allowedSteadyRawRef.current = nextRaw;
+      }
+      pendingRadarCommitRawRef.current = nextRaw;
+      setPreloadedSnap(bundle.snapshot);
+      setLastRadarRawCommit(nextRaw);
+      lastSelfWrittenRawRef.current = nextRaw;
+      setHasRun(true);
+      setComputeSig(nextRaw);
+      setParams(nextParams, { replace: true });
+      setAutoPlayNonce((n) => n + 1);
+      focusRadarTarget(bundle.rowId, focusMode);
+    },
+    onSameConfigReplay: (rowId, { focusMode }) => {
+      setAutoPlayNonce((n) => n + 1);
+      focusRadarTarget(rowId, focusMode);
+    },
+  });
+
+  useEffect(() => {
+    if (prevRawRef.current === raw) return;
+    prevRawRef.current = raw;
+    if (pendingRadarCommitRawRef.current === raw) {
+      pendingRadarCommitRawRef.current = null;
+      return;
+    }
+    pendingRadarCommitRawRef.current = null;
+    queueMicrotask(() => setPreloadedSnap(null));
+    radar.invalidate('edit');
+  }, [raw, radar]);
+
+  const handleRequestRadarScan = useCallback(() => {
+    if (!core || !ctx || !simSetup || !runState.fresh || runState.eligibilityFallback || runState.workerError) return;
+    const baseOutcome = runState.fresh.outcome;
+    if (baseOutcome.summary.status !== 'win' && baseOutcome.summary.status !== 'draw') return;
+    const frozenInput = input;
+    const frozenTarget: RadarTargetConfig = {
+      env: { elevation: envView.elevation, terrain: envView.effectiveTerrain, staggered: envView.effectiveStaggered },
+      bldgPosA: (frozenInput.a.buildings ?? []).map((b) => b.pos),
+      bldgPosB: (frozenInput.b.buildings ?? []).map((b) => b.pos),
+    };
+    const frozenSeed = seed, frozenCustom = isCustomSeed, frozenFf = effectiveFf, frozenKite = kite;
+    const sideAM = extractRadarSideMetrics(baseOutcome.summary.a);
+    const sideBM = extractRadarSideMetrics(baseOutcome.summary.b);
+    const baseIndexPp = sideAM.hpPct !== null && sideBM.hpPct !== null ? sideAM.hpPct - sideBM.hpPct : null;
+    const baseWinner = baseOutcome.summary.winner ?? (baseOutcome.summary.status === 'draw' ? 'draw' : undefined);
+
+    const buildForTarget = (target: RadarTargetConfig) => {
+      const scenInput = applyRadarTargetToMixedInput(frozenInput, target);
+      const aV = resolveMixedSide(ctx, core, scenInput.a, 'a');
+      const bV = resolveMixedSide(ctx, core, scenInput.b, 'b');
+      if (!aV.army || !bV.army) return null;
+      const scenEnvView = buildMixedBattleEnvView(scenInput, { a: aV, b: bV });
+      const setup = buildMixedSimSetup({ ctx, input: scenInput, aView: aV, bView: bV, kite: frozenKite, seed: frozenSeed, isCustomSeed: frozenCustom, friendlyFireOnAllies: frozenFf, envView: scenEnvView });
+      return { scenInput, setup };
+    };
+
+    const baseline: RadarBaseline<MixedSimMeta> = {
+      key: raw,
+      isMixed: true,
+      targetConfig: frozenTarget,
+      baselineRowId: 'std-flat',
+      baseSummary: baseOutcome.summary,
+      baseWinner,
+      baseIndexPp,
+      originUrlSearch: raw,
+      originSnapshot: runState.fresh,
+      buildScenarioInput: (target, recordReplay) => {
+        const built = buildForTarget(target);
+        if (!built?.setup) return null;
+        return { ...built.setup.input, options: { ...built.setup.input.options, recordReplay } };
+      },
+      buildScenarioUrl: (target) => encodeMixedDuel(applyRadarTargetToMixedInput(frozenInput, target)).toString(),
+      buildScenarioSigAndMeta: (target) => {
+        const built = buildForTarget(target);
+        if (!built?.setup) return null;
+        return { sig: encodeMixedDuel(built.scenInput).toString(), modeKey: 'mix', meta: built.setup.meta };
+      },
+    };
+    radar.startScan(baseline);
+  }, [core, ctx, simSetup, runState.fresh, runState.eligibilityFallback, runState.workerError, input, envView, seed, isCustomSeed, effectiveFf, kite, raw, radar]);
+
+  const activeSnap = runState.fresh && runState.fresh.sig === raw ? runState.fresh : null;
   const sim2dBundle = useMemo<{ meta: MixedSimMeta; outcome: DuelResolvedOutcome } | null>(() => {
     if (!shouldRun || !activeSnap || runState.eligibilityFallback || runState.workerError) return null;
     const { meta, outcome: res } = activeSnap;
@@ -235,7 +377,10 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
       training={training} unitEntries={unitEntries} formatUnitLabel={formatUnitLabel} investments={investments} ready={ready} legacy={legacy} dataMismatch={dataMismatch}
       loadError={loadError} protocolErrors={protocolErrors} fields={fields} canCompute={canCompute} shouldRun={shouldRun} stale={stale}
       mixedHasModeledSplash={mixedHasModeledSplash} effectiveFf={effectiveFf} envView={envView} aEntityTotal={aEntityTotal} bEntityTotal={bEntityTotal}
-      predictedOverCap={predictedOverCap} receiptPhase={receiptPhase} runState={runState} batch={batch} matchedBundle={matchedBundle} fallbackError={fallbackError}
+      predictedOverCap={predictedOverCap} receiptPhase={receiptPhase} runState={runState} batch={batch} radar={radar} onRequestRadarScan={handleRequestRadarScan}
+      autoPlayNonce={autoPlayNonce} presetsOpen={presetsOpen} setPresetsOpen={setPresetsOpen} presetError={presetError} setPresetError={setPresetError}
+      undoSnapshot={undoSnapshot} setUndoSnapshot={setUndoSnapshot}
+      matchedBundle={matchedBundle} fallbackError={fallbackError}
       resolvedBundle={resolvedBundle} hasVisibleResult={hasVisibleResult} stickyState={stickyState} retryResources={resources.retry} replacedPositions={replacedPositions}
       showBuildingsCleanedBanner={showBuildingsCleanedBanner} notice={notice} shareFallback={shareFallback} exitMode={exitMode} techObjectHints={techObjectHints}
       pendingModeFocusRef={pendingModeFocusRef} setComputeSig={setComputeSig} setAutoEligible={setAutoEligible} setHasRun={setHasRun}
@@ -243,7 +388,7 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
       setCalcEl={setCalcEl} setNotice={setNotice} setShareFallback={setShareFallback} setExitMode={setExitMode} setTechObjectHints={setTechObjectHints}
       shareRequestRef={shareRequestRef} originFocusRef={originFocusRef} pendingKeyboardExitRef={pendingKeyboardExitRef} shareFallbackRef={shareFallbackRef}
       lastEditRef={lastEditRef} resultHeading={resultHeading} configError={configError} pendingResultFocusRef={pendingResultFocusRef}
-      upgradeFocusRef={upgradeFocusRef} lastSelfWrittenRawRef={lastSelfWrittenRawRef} bindResultEl={bindResultEl}
+      upgradeFocusRef={upgradeFocusRef} lastSelfWrittenRawRef={lastSelfWrittenRawRef} allowedSteadyRawRef={allowedSteadyRawRef} hasRun={hasRun} clearPreloadedSnap={() => setPreloadedSnap(null)} bindResultEl={bindResultEl}
     />
   );
 }

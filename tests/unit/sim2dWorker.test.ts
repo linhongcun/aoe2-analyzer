@@ -119,22 +119,24 @@ describe('sim2d AC-5: wire serialization (P1-3), 8-buffer transferables (R2 P2-1
     const inp = sampleInput();
     const realOut = runSim2d(inp);
 
-    // 1) Superseding run auto-cancels old runId and ignores stale result
+    // 1) Superseding dispatched run terminates busy worker immediately, cancels old runId, rebuilds fresh worker & ignores stale result
     const h1 = client.run(inp);
     const h2 = client.run(inp);
     expect(h2.runId).toBe(h1.runId + 1);
     expect(await h1.promise).toEqual({ status: 'cancelled', runId: h1.runId });
+    expect(workers[0]!.terminated).toBe(true);
+    expect(workers).toHaveLength(2);
     workers[0]!.emitMessage({ type: 'result', runId: h1.runId, outcome: realOut }); // stale -> ignored
-    workers[0]!.emitMessage({ type: 'result', runId: h2.runId, outcome: realOut });
+    workers[1]!.emitMessage({ type: 'result', runId: h2.runId, outcome: realOut });
     const r2 = await h2.promise;
     expect(r2.status).toBe('ok');
 
     // 2) Batch progress + completion
     const ticks: Array<[number, number]> = [];
     const hb = client.runBatch({ a: inp.a, b: inp.b, runs: 2 }, (c, t) => ticks.push([c, t]));
-    workers[0]!.emitMessage({ type: 'progress', runId: hb.runId, completed: 1, total: 2 });
-    workers[0]!.emitMessage({ type: 'progress', runId: hb.runId, completed: 2, total: 2 });
-    workers[0]!.emitMessage({
+    workers[1]!.emitMessage({ type: 'progress', runId: hb.runId, completed: 1, total: 2 });
+    workers[1]!.emitMessage({ type: 'progress', runId: hb.runId, completed: 2, total: 2 });
+    workers[1]!.emitMessage({
       type: 'batch-result',
       runId: hb.runId,
       outcome: { status: 'fallback', reason: 'over-unit-cap', message: 'test' },
@@ -152,30 +154,129 @@ describe('sim2d AC-5: wire serialization (P1-3), 8-buffer transferables (R2 P2-1
     const r3 = await h3.promise;
     expect(r3.status).toBe('error');
     if (r3.status === 'error') expect(r3.errorKind).toBe('timeout');
-    expect(workers[0]!.terminated).toBe(true);
+    expect(workers[1]!.terminated).toBe(true);
 
     const h4 = client.run(inp);
-    expect(workers).toHaveLength(2);
-    workers[1]!.emitError('boom');
+    expect(workers).toHaveLength(3);
+    workers[2]!.emitError('boom');
     const r4 = await h4.promise;
     expect(r4.status).toBe('error');
     if (r4.status === 'error') expect(r4.errorKind).toBe('runtime');
-    expect(workers[1]!.terminated).toBe(true);
+    expect(workers[2]!.terminated).toBe(true);
 
     // 4) Worker error message also resets worker with errorKind='runtime' and next call recovers
     const h5 = client.run(inp);
-    expect(workers).toHaveLength(3);
-    workers[2]!.emitMessage({ type: 'error', runId: h5.runId, message: 'worker runtime fail' });
+    expect(workers).toHaveLength(4);
+    workers[3]!.emitMessage({ type: 'error', runId: h5.runId, message: 'worker runtime fail' });
     const r5 = await h5.promise;
     expect(r5.status).toBe('error');
     if (r5.status === 'error') expect(r5.errorKind).toBe('runtime');
-    expect(workers[2]!.terminated).toBe(true);
+    expect(workers[3]!.terminated).toBe(true);
 
     const h6 = client.run(inp);
-    expect(workers).toHaveLength(4);
-    workers[3]!.emitMessage({ type: 'result', runId: h6.runId, outcome: realOut });
+    expect(workers).toHaveLength(5);
+    workers[4]!.emitMessage({ type: 'result', runId: h6.runId, outcome: realOut });
     expect((await h6.promise).status).toBe('ok');
 
+    client.dispose();
+  });
+
+  it('waits for ready handshake before arming run timeout, terminates busy worker on cancel/overwrite, and isolates stale instances', async () => {
+    vi.useFakeTimers();
+    try {
+      const workers: MockWorker[] = [];
+      const phases: string[] = [];
+      const client = createSim2dClient({
+        workerFactory: () => {
+          const w = new MockWorker();
+          workers.push(w);
+          return w;
+        },
+        waitForReady: true,
+        readyTimeoutMs: 500,
+        runTimeoutMs: 100,
+      });
+      const inp = sampleInput();
+      const realOut = runSim2d(inp);
+
+      // 1) Slow cold start (300ms > 100ms runTimeoutMs) must NOT trigger run timeout
+      const h1 = client.run(inp, (p) => phases.push(p));
+      expect(phases).toEqual(['preparing']);
+      expect(workers[0]!.sent).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(workers[0]!.terminated).toBe(false);
+
+      // Now ready arrives -> transitions to running and dispatches
+      workers[0]!.emitMessage({ type: 'ready' });
+      expect(phases).toEqual(['preparing', 'running']);
+      expect(workers[0]!.sent).toHaveLength(1);
+
+      // 2) Superseding a dispatched job terminates busy worker immediately so next job gets a fresh worker
+      const h2 = client.run(inp);
+      expect(await h1.promise).toEqual({ status: 'cancelled', runId: h1.runId });
+      expect(workers[0]!.terminated).toBe(true);
+      expect(workers).toHaveLength(2);
+
+      // Stale worker packets must be completely ignored
+      workers[0]!.emitMessage({ type: 'ready' });
+      workers[0]!.emitError('stale boom');
+      workers[0]!.emitMessage({ type: 'result', runId: h2.runId, outcome: realOut });
+      expect(workers[1]!.terminated).toBe(false);
+      expect(workers[1]!.sent).toHaveLength(0);
+
+      workers[1]!.emitMessage({ type: 'ready' });
+      workers[1]!.emitMessage({ type: 'result', runId: h2.runId, outcome: realOut });
+      expect((await h2.promise).status).toBe('ok');
+
+      // 3) Ready timeout destroys stuck worker and reports timeout
+      client.dispose();
+      const w3List: MockWorker[] = [];
+      const client2 = createSim2dClient({
+        workerFactory: () => {
+          const w = new MockWorker();
+          w3List.push(w);
+          return w;
+        },
+        waitForReady: true,
+        readyTimeoutMs: 50,
+        runTimeoutMs: 100,
+      });
+      const h3 = client2.run(inp);
+      await vi.advanceTimersByTimeAsync(60);
+      const r3 = await h3.promise;
+      expect(r3.status).toBe('error');
+      if (r3.status === 'error') expect(r3.errorKind).toBe('timeout');
+      expect(w3List[0]!.terminated).toBe(true);
+      client2.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels preparing job without terminating warming worker and dispatches next job once ready', async () => {
+    const workers: MockWorker[] = [];
+    const client = createSim2dClient({
+      workerFactory: () => {
+        const w = new MockWorker();
+        workers.push(w);
+        return w;
+      },
+      waitForReady: true,
+      readyTimeoutMs: 1000,
+      runTimeoutMs: 1000,
+    });
+    const inp = sampleInput();
+    const realOut = runSim2d(inp);
+    const h1 = client.run(inp);
+    h1.cancel();
+    expect(await h1.promise).toEqual({ status: 'cancelled', runId: h1.runId });
+    expect(workers[0]!.terminated).toBe(false);
+    const h2 = client.run(inp);
+    workers[0]!.emitMessage({ type: 'ready' });
+    expect(workers[0]!.sent).toHaveLength(1);
+    expect(workers[0]!.sent[0]?.type).toBe('run');
+    workers[0]!.emitMessage({ type: 'result', runId: h2.runId, outcome: realOut });
+    expect((await h2.promise).status).toBe('ok');
     client.dispose();
   });
 

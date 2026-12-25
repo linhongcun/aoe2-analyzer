@@ -72,8 +72,15 @@ export function createChargeAttackHook(
       }
       return {
         meleeAttackBonus: attacker.special.maxCharge,
+        chargeBonusAtk: attacker.special.maxCharge,
         ...(cfg.type === 3 && cfg.blastRadius && cfg.blastDamage ? { chargeBlast: { radius: cfg.blastRadius, damage: cfg.blastDamage } } : {}),
       };
+    },
+    onHit(_ctx, attacker, target, hit) {
+      if (!hit.chargeBonusDamage || !(hit.chargeBonusDamage > 0) || target.side === attacker.side) return;
+      telemetry[attacker.side].chargeBonusDamage += hit.chargeBonusDamage;
+      const aRow = attacker.rowIndex >= 0 ? telemetry[attacker.side].rows[attacker.rowIndex] : undefined;
+      if (aRow) aRow.chargeBonusDamage += hit.chargeBonusDamage;
     },
   };
 }

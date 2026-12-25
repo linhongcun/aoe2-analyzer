@@ -260,10 +260,11 @@ export function getMixedBuildingGarrisonCandidates(
     filtered.push({ c, defaultEntry: c.canEnter ? 'enter' : 'created', isRelic: false, unit });
   }
 
-  // 批量用 count='0' 探针一次算出每个候选在当前科技下的精确单人驻军火力贡献（尊重开垛口等科技）
+  // 批量用 count='0' 探针一次算出每个候选在当前科技下的精确单人驻军火力贡献与上限约束（尊重开垛口及 17 国炮塔 maxProjectiles===1 锁定）
   const garAvail = new Set(getGarrisonTechs(gctx, b, { civ, age, techs: [], rows: [] }).map((t) => t.id));
   const validGarTechs = selectedTechIds.filter((id) => garAvail.has(id));
   const powerByKey = new Map<string, number | null>();
+  let bldgCanAddProjectile = false;
   for (let i = 0; i < filtered.length; i += GENERAL_GARRISON_LIMIT) {
     const chunk = filtered.slice(i, i + GENERAL_GARRISON_LIMIT);
     const res = calculateGeneralGarrison(gctx, b, {
@@ -272,6 +273,7 @@ export function getMixedBuildingGarrisonCandidates(
       techs: validGarTechs,
       rows: chunk.map((item) => ({ unitId: item.c.id, entry: item.defaultEntry, count: '0' })),
     });
+    if (res.maxProjectiles > res.baseProjectiles) bldgCanAddProjectile = true;
     for (const r of res.rows) powerByKey.set(`${r.unitId}:${r.entry}`, r.powerEach);
   }
 
@@ -292,13 +294,13 @@ export function getMixedBuildingGarrisonCandidates(
       };
     }
     const power = powerByKey.get(`${c.id}:${defaultEntry}`);
-    const addsProjectile = typeof power === 'number' && power > 0;
-    const siteBadge = addsProjectile ? (isCannon ? '加炮弹' : '加箭') : '伏兵';
+    const addsProjectile = bldgCanAddProjectile && typeof power === 'number' && power > 0;
+    const siteBadge = addsProjectile ? (isCannon ? '加炮弹' : '加箭') : '伏兵（不增弹）';
     const optionMeta = addsProjectile
       ? isCannon
         ? '可增副炮弹 · 爆塔满血弹出'
         : '可增副箭 · 爆塔满血弹出'
-      : '掩体驻守 · 爆塔满血弹出';
+      : '伏兵（不增弹） · 爆塔满血弹出';
     return {
       id: c.id,
       zh: unit?.zh ?? c.zh,

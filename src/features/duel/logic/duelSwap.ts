@@ -37,12 +37,23 @@ export function swapSingleDuelParams(sp: URLSearchParams, a: SideState, b: SideS
   if (env.elevation === 'a') next.set('el', 'b');
   else if (env.elevation === 'b') next.set('el', 'a');
   else next.delete('el');
+  if (env.terrain === 'chokepoint') next.set('tf', 'c');
+  else next.delete('tf');
+  if (env.staggered === 'a') next.set('sf', 'b');
+  else if (env.staggered === 'b') next.set('sf', 'a');
+  else if (env.staggered === 'ab') next.set('sf', 'ab');
+  else next.delete('sf');
   return next;
 }
 
-/** issue 1279 / issue 2047：混编对战一键互换 A / B 双方（文明、时代、科技、兵种行与高地方位）。 */
+/** issue 1279 / issue 2047 / issue 2586：混编对战一键互换 A / B 双方（文明、时代、科技、兵种行、高地方位与单侧散阵）。 */
 export function swapMixedDuelInput(input: MixedDuelInput): MixedDuelInput {
-  if (input.elevation === 'a') return { ...input, a: input.b, b: input.a, elevation: 'b' };
-  if (input.elevation === 'b') return { ...input, a: input.b, b: input.a, elevation: 'a' };
-  return { ...input, a: input.b, b: input.a };
+  const nextEl = input.elevation === 'a' ? 'b' : input.elevation === 'b' ? 'a' : undefined;
+  const nextSf = input.staggered === 'a' ? 'b' : input.staggered === 'b' ? 'a' : input.staggered === 'ab' ? 'ab' : undefined;
+  const out: MixedDuelInput = { ...input, a: input.b, b: input.a };
+  if (nextEl) out.elevation = nextEl;
+  else delete out.elevation;
+  if (nextSf) out.staggered = nextSf;
+  else delete out.staggered;
+  return out;
 }

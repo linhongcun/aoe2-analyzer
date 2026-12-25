@@ -106,7 +106,8 @@ function buildExistingMechanismDetail(m: UnmodeledMechanism, unit: Unit, tel?: M
     const isCom = m.techId === 884;
     const bonus = isCom ? 5 : (unit.maxCharge ?? 0);
     const dur = isCom ? 20 : (unit.rechargeDuration ?? (unit.maxCharge && unit.rechargeRate ? unit.maxCharge / unit.rechargeRate : 0));
-    return `按 ${fmtSec(dur)} 秒周期蓄满 +${fmtInt(bonus)} 额外近战爆发；本场累计触发蓄力重击 ${fmtInt(tel?.chargeHits ?? 0)} 次。`;
+    const bonusDmg = fmtInt(tel?.chargeBonusDamage ?? 0);
+    return `按 ${fmtSec(dur)} 秒周期蓄满 +${fmtInt(bonus)} 额外近战爆发；本场累计触发蓄力重击 ${fmtInt(tel?.chargeHits ?? 0)} 次（实际额外伤害 ${bonusDmg} 点）。`;
   }
   if (id === 'dismount') return `骑乘阵亡后原地生成下马步兵续战并继承本方步兵科技；本场实算下马 ${fmtInt(tel?.dismountCount ?? 0)} 次，下马阶段续战输出 ${fmtInt(tel?.dismountDamage ?? 0)} 点伤害。`;
   if (id === 'regen') return `作战全程按周期持续恢复生命（不超过生命上限）；本场累计回复 ${fmtInt(tel?.regenHealed ?? 0)} 点生命。`;
@@ -119,17 +120,33 @@ function buildExistingMechanismDetail(m: UnmodeledMechanism, unit: Unit, tel?: M
   }
   if (id === 'secondary-projectile') {
     const extra = Math.max(1, (unit.totalProjectiles ?? 1) - 1 + (m.techId || !unit.hasSecondaryProjectile ? (unit.totalProjectiles && unit.totalProjectiles > 1 ? 0 : 1) : 0));
+    const hits = fmtInt(tel?.secondaryHits ?? 0);
     const dmg = fmtInt(tel?.secondaryDamage ?? 0);
     return unit.id === 1001 || unit.id === 1003
-      ? `每轮主弹外额外散射 ${extra} 枚全伤弹丸并在 2D 空间独立判定命中；本场散射副弹丸累计造成 ${dmg} 点伤害。`
-      : `每轮主弹后额外发射 ${extra} 枚独立副弹丸并在 2D 空间独立判定命中与护甲；本场副弹丸累计造成 ${dmg} 点伤害。`;
+      ? `每轮主弹外额外散射 ${extra} 枚全伤弹丸并在 2D 空间独立判定命中；本场散射副弹丸命中 ${hits} 发，累计造成 ${dmg} 点伤害。`
+      : `每轮主弹后额外发射 ${extra} 枚独立副弹丸并在 2D 空间独立判定命中与护甲；本场副弹丸命中 ${hits} 发，累计造成 ${dmg} 点伤害。`;
   }
   if (id === 'dodge-shield') {
     const dur = unit.rechargeDuration ?? (unit.maxCharge && unit.rechargeRate ? unit.maxCharge / unit.rechargeRate : 0);
-    return `满盾 ${fmtInt(unit.maxCharge ?? 0)} 层直接吸收远程弹道并按 ${fmtSec(dur)} 秒回充；本场累计拦截 ${fmtInt(tel?.shieldBlocks ?? 0)} 支远程弹道。`;
+    const blockedDmg = fmtInt(tel?.shieldBlockedDamage ?? 0);
+    return `满盾 ${fmtInt(unit.maxCharge ?? 0)} 层直接吸收远程弹道并按 ${fmtSec(dur)} 秒回充；本场累计拦截 ${fmtInt(tel?.shieldBlocks ?? 0)} 支远程弹道（吸收约 ${blockedDmg} 点伤害）。`;
   }
   if (id === 'hussite-cover') return `敌方远程弹道穿过战车几何投影时，为身后友军减免 50% 伤害；本场累计为后排减免 ${fmtInt(tel?.hussiteMitigated ?? 0)} 点远程伤害。`;
   return m.detail;
+}
+
+function existingMechanismActive(m: UnmodeledMechanism, tel?: ModeledTelemetrySource): boolean {
+  if (!tel) return false;
+  const id = m.sim2dMechId;
+  if (id === 'charge-attack') return Math.round(tel.chargeHits) > 0;
+  if (id === 'dismount') return Math.round(tel.dismountCount) > 0;
+  if (id === 'regen') return tel.regenHealed > 1e-6;
+  if (id === 'armor-strip') return Math.round(tel.maxArmorStrippedBySelf) > 0;
+  if (id === 'kill-scaling') return Math.round(tel.totalKillStacksGained) > 0 || Math.round(tel.maxKillStacks) > 0;
+  if (id === 'secondary-projectile') return Math.round(tel.secondaryHits) > 0;
+  if (id === 'dodge-shield') return Math.round(tel.shieldBlocks) > 0;
+  if (id === 'hussite-cover') return tel.hussiteMitigated > 1e-6;
+  return false;
 }
 
 export function buildModeledMechanismView(
@@ -159,8 +176,10 @@ export function buildModeledMechanismView(
         : '受非投射物近战攻击时反弹 25% 护甲结算后伤害（无视护甲）；本场对手无非投射物近战攻击（远程与近战投射物不触发），本行触发 0 次（反伤 0 点）。',
     };
   }
-  return buildStatusChargeMechanismView({ item, m, baseLabel, allEntries, tel, simSummary: opts?.simSummary, group: opts?.group, mixed: opts?.mixed })
-    ?? { mech: m, baseLabel, pillLabel: baseLabel, active: true, detail: buildExistingMechanismDetail(m, item.unit, tel) };
+  const statusView = buildStatusChargeMechanismView({ item, m, baseLabel, allEntries, tel, simSummary: opts?.simSummary, group: opts?.group, mixed: opts?.mixed });
+  if (statusView) return statusView;
+  const active = existingMechanismActive(m, tel);
+  return { mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active, detail: buildExistingMechanismDetail(m, item.unit, tel) };
 }
 
 export function collectUniqueHeroLimitNotices(entries: readonly DuelUnmodeledInput[]): UniqueHeroLimitNotice[] {

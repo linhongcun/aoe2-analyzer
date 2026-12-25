@@ -383,21 +383,22 @@ describe('mixedFight contact physics & duel swap / recovery (#1054 / #1279)', ()
     const nonSplashExitView = { a: resolveMixedSide(ctx, CORE, sampleMix().a, 'a'), b: resolveMixedSide(ctx, CORE, sampleMix().b, 'b') };
     expect(buildExitSingleDuelParams(CORE, { ...sampleMix(), friendlyFire: false }, nonSplashExitView, 'n').has('ff')).toBe(false);
 
-    // issue 2047: mixed el/tf codec, dirty cleanup, swap flips el=a<->b without writing undefined, cross-mode enter/exit
-    const envMix: MixedDuelInput = { ...sampleMix(), elevation: 'a', terrainFormation: 'chokepoint' };
+    // issue 2047 / issue 2586: mixed el/tf/sf codec, dirty cleanup, swap flips el=a<->b and sf=a<->b without writing undefined, cross-mode enter/exit
+    const envMix: MixedDuelInput = { ...sampleMix(), elevation: 'a', terrain: 'chokepoint' };
     const envQ = encodeMixedDuel(envMix);
-    expect([envQ.get('el'), envQ.get('tf')]).toEqual(['a', 'c']);
-    expect(decodeMixedDuel(envQ)).toMatchObject({ errors: [], input: { elevation: 'a', terrainFormation: 'chokepoint' } });
+    expect([envQ.get('el'), envQ.get('tf'), envQ.get('sf')]).toEqual(['a', 'c', null]);
+    expect(decodeMixedDuel(envQ)).toMatchObject({ errors: [], input: { elevation: 'a', terrain: 'chokepoint' } });
     expect(mixedRawEnvDirty(envQ)).toBe(false);
     expect(encodeMixedDuel(sampleMix()).has('el')).toBe(false);
     expect(encodeMixedDuel(sampleMix()).has('tf')).toBe(false);
+    expect(encodeMixedDuel(sampleMix()).has('sf')).toBe(false);
 
     const dirtyEnvQ = encodeMixedDuel(sampleMix());
     dirtyEnvQ.set('el', 'foo');
     dirtyEnvQ.set('tf', 'open');
     expect(decodeMixedDuel(dirtyEnvQ).errors).toEqual([]);
     expect(decodeMixedDuel(dirtyEnvQ).input.elevation).toBeUndefined();
-    expect(decodeMixedDuel(dirtyEnvQ).input.terrainFormation).toBeUndefined();
+    expect(decodeMixedDuel(dirtyEnvQ).input.terrain).toBeUndefined();
     expect(mixedRawEnvDirty(dirtyEnvQ)).toBe(true);
     const dupEnvQ = encodeMixedDuel(envMix);
     dupEnvQ.append('el', 'b');
@@ -405,10 +406,11 @@ describe('mixedFight contact physics & duel swap / recovery (#1054 / #1279)', ()
     expect(decodeMixedDuel(dupEnvQ).input.elevation).toBeUndefined();
     expect(mixedRawEnvDirty(dupEnvQ)).toBe(true);
 
-    const swappedEnvMix = swapMixedDuelInput(envMix);
+    const swappedEnvMix = swapMixedDuelInput({ ...envMix, staggered: 'a' });
     expect(swappedEnvMix.elevation).toBe('b');
-    expect(swappedEnvMix.terrainFormation).toBe('chokepoint');
-    expect(swapMixedDuelInput(swappedEnvMix)).toEqual(envMix);
+    expect(swappedEnvMix.terrain).toBe('chokepoint');
+    expect(swappedEnvMix.staggered).toBe('b');
+    expect(swapMixedDuelInput(swappedEnvMix)).toEqual({ ...envMix, staggered: 'a' });
     expect('elevation' in swapMixedDuelInput(sampleMix())).toBe(false);
 
     const swappedSingleEnv = swapSingleDuelParams(
@@ -417,18 +419,20 @@ describe('mixedFight contact physics & duel swap / recovery (#1054 / #1279)', ()
       b,
       decodeDuelParams(new URLSearchParams('m=n&na=20&nb=10')),
     );
-    expect([swappedSingleEnv.get('el'), swappedSingleEnv.get('tf')]).toEqual(['b', 's']);
+    expect([swappedSingleEnv.get('el'), swappedSingleEnv.get('tf'), swappedSingleEnv.get('sf')]).toEqual(['b', null, 'ab']);
 
     const enteredMixEnv = buildEnterMixedParams(a, b, 'n', { na: 10, nb: 10, cntA: 10, cntB: 10 }, { a: false, b: false }, undefined, false, {
       elevation: 'a',
-      terrainFormation: 'staggered',
+      terrain: 'open',
+      staggered: 'ab',
     });
-    expect([enteredMixEnv.get('el'), enteredMixEnv.get('tf')]).toEqual(['a', 's']);
+    expect([enteredMixEnv.get('el'), enteredMixEnv.get('tf'), enteredMixEnv.get('sf')]).toEqual(['a', null, 'ab']);
     const enteredMix1v1 = buildEnterMixedParams(a, b, '1', { na: 10, nb: 10, cntA: 1, cntB: 1 }, { a: false, b: false }, undefined, false, {
       elevation: 'b',
-      terrainFormation: 'chokepoint',
+      terrain: 'chokepoint',
+      staggered: 'a',
     });
-    expect([enteredMix1v1.get('el'), enteredMix1v1.get('tf')]).toEqual(['b', null]);
+    expect([enteredMix1v1.get('el'), enteredMix1v1.get('tf'), enteredMix1v1.get('sf')]).toEqual(['b', null, null]);
     expect([buildExitSingleDuelParams(CORE, envMix, nonSplashExitView, 'n').get('el'), buildExitSingleDuelParams(CORE, envMix, nonSplashExitView, 'n').get('tf')]).toEqual(['a', 'c']);
     expect([buildExitSingleDuelParams(CORE, envMix, nonSplashExitView, '1').get('el'), buildExitSingleDuelParams(CORE, envMix, nonSplashExitView, '1').get('tf')]).toEqual(['a', null]);
   });

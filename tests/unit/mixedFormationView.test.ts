@@ -224,7 +224,7 @@ describe('mixed formation view helpers', () => {
     const trees = await loadTrees();
     const ctx = makeSimContext(CORE.techs, trees);
     const dataVersion = mixedDataVersion(DATA_SOURCES);
-    const envView = buildDuelBattleEnvView({ env: { elevation: 'flat', terrainFormation: 'open' }, isOneVOne: false });
+    const envView = buildDuelBattleEnvView({ env: { elevation: 'flat', terrain: 'open', staggered: 'none' }, isOneVOne: false });
     const catalog = { core: CORE, trees };
     const entries: Array<{ civ: string; routeId: string; rows: Array<{ unitId: number; qty: number; trainCount?: number; trainLimit?: number }>; techs: string[]; pace: 4.5 | 3 | 2 }> = [];
     for (const c of civFormationContent) {

@@ -270,17 +270,17 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
       for (let h = 0; h < hits.length; h++) {
         const k = hits[h]!.unit;
         if (p.hitUnitIds.has(k.id)) continue;
-        const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k);
+        const isFirst = p.hitCount === 0;
+        const mult = p.isAccurate && isFirst ? 1 : ratio;
+        const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
+        const rawDmg = resolveProjScaledDamage(p, k, attacker, mult, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
+        const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k, { estimatedDamage: rawDmg });
         if (ic.blocked) {
           p.active = false;
           break;
         }
         p.hitUnitIds.add(k.id);
-        const isFirst = p.hitCount === 0;
         p.hitCount++;
-        const mult = p.isAccurate && isFirst ? 1 : ratio;
-        const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
-        const rawDmg = resolveProjScaledDamage(p, k, attacker, mult, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
         const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
         const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
         if (isFirst && rs) {
@@ -333,11 +333,11 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
       if (primary && primary.alive) {
         const seg = pointToSegment(primary.x, primary.y, prevX, prevY, nextX, nextY);
         if (seg.dist <= primary.outlineRadius + SIM2D_PHYSICS.PROJ_HIT_RADIUS) {
-          const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, primary);
+          const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, primary.side);
+          const rawDmg = resolveProjScaledDamage(p, primary, attacker, 1, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
+          const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, primary, { estimatedDamage: rawDmg });
           p.active = false;
           if (!ic.blocked) {
-            const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, primary.side);
-            const rawDmg = resolveProjScaledDamage(p, primary, attacker, 1, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
             const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
             const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
             if (rs) rs.shotsHit++;
@@ -368,11 +368,11 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
         const strayHits = sweepEnemiesOnSegment(ctx, p, wx, wy, p.landX, p.landY, p.primaryTargetId);
         if (strayHits.length > 0) {
           const k = strayHits[0]!.unit;
-          const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k);
+          const strayFactor = p.fullStrayDamage ? 1 : 0.5;
+          const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
+          const rawDmg = resolveProjScaledDamage(p, k, attacker, strayFactor, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
+          const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k, { estimatedDamage: rawDmg });
           if (!ic.blocked) {
-            const strayFactor = p.fullStrayDamage ? 1 : 0.5;
-            const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
-            const rawDmg = resolveProjScaledDamage(p, k, attacker, strayFactor, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
             const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
             const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
             if (rs) {
@@ -406,12 +406,12 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
       const hits = sweepEnemiesOnSegment(ctx, p, prevX, prevY, nextX, nextY, excludeId);
       if (hits.length > 0) {
         const k = hits[0]!.unit;
-        const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k);
+        const strayFactor = p.fullStrayDamage ? 1 : 0.5;
+        const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
+        const rawDmg = resolveProjScaledDamage(p, k, attacker, strayFactor, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
+        const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k, { estimatedDamage: rawDmg });
         p.active = false;
         if (!ic.blocked) {
-          const strayFactor = p.fullStrayDamage ? 1 : 0.5;
-          const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
-          const rawDmg = resolveProjScaledDamage(p, k, attacker, strayFactor, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
           const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
           const mitigatedDamage = ic.mult < 1 ? Math.max(0, rawDmg - dmg) : 0;
           if (rs) {

@@ -23,7 +23,7 @@ import {
   isPresetSelectableMixedTech, mixedSideRelicMatchedUnits, resolveActiveMixedPreset,
   resolveMixedSide, stripIneligibleMixedRelics, type MixedSideView, type MixedTechOption,
 } from '../logic/mixedDuel';
-import { buildMixedRowMoveFeedback, computeMixedRowRoleTags, isMixedAnalyticFallback, sideHasFieldRowIssue } from '../logic/mixedFormationView';
+import { buildMixedRowMoveFeedback, computeMixedRowRoleTags, detectMixedAuraFrontlineHint, isMixedAnalyticFallback, sideHasFieldRowIssue } from '../logic/mixedFormationView';
 import type { MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MixedBuildingsSection } from './MixedBuildingsSection';
@@ -139,8 +139,16 @@ export function MixedSideEditor({
     onChange({ ...input, rows: next }, feedback.announcement, { preserveSeed: feedback.preserveSeed });
     focus(`${prefix}-${delta < 0 ? (target > 0 ? 'up' : 'down') : target < next.length - 1 ? 'down' : 'up'}-${target}`);
   };
-  const ownTeam = computeMixedOwnTeam(input.civ, view.rows);
+  const moveTo = (index: number, target: number, auraUnitName: string) => {
+    const next = [...input.rows];
+    const [item] = next.splice(index, 1);
+    if (!item) return;
+    next.splice(target, 0, item);
+    onChange({ ...input, rows: next }, `${auraUnitName}已移至近战末行，请重新计算。`, { preserveSeed: true });
+    focus(`${prefix}-up-${target}`);
+  };
 
+  const ownTeam = computeMixedOwnTeam(input.civ, view.rows);
   return (
     <section className={`mix-side side-${side} civ-art-host`} aria-labelledby={`${prefix}-title`}>
       <CivArtLayer civ={resolveSideArtCiv([civByEn(input.civ)?.en])} side={side} variant="head-band" mirror={side === 'b'} />
@@ -190,7 +198,9 @@ export function MixedSideEditor({
             qtyIssueText={i === 0 && firstQtyMeta ? mixedQtyIssueText(side.toUpperCase() as 'A' | 'B', firstQtyMeta.issue ?? null, row.qty) : null}
             hasSideErrors={!!view.errors.length} hasUnitError={!!errors(`unit-${i}`).length} hasQtyError={!!errors(`qty-${i}`).length}
             unitErrorNode={fieldErrors(`unit-${i}`)} qtyErrorNode={fieldErrors(`qty-${i}`)} rowRoleTag={rowRoleTags[i] ?? null}
+            auraHint={detectMixedAuraFrontlineHint(view, side, i, isAnalyticFallback)}
             onMove={(delta) => move(i, delta)}
+            onMoveTo={(target, unitName) => moveTo(i, target, unitName)}
             onDelete={() => {
               emitChange({ ...input, rows: input.rows.filter((_, n) => n !== i) }, `${label}已删除第 ${i + 1} 行`);
               focus(input.rows.length > 1 ? `${prefix}-unit-${Math.min(i, input.rows.length - 2)}` : `${prefix}-add`);

@@ -58,6 +58,7 @@ const MECH_FACTORIES: Readonly<Record<Sim2dSpecialMechId, MechFactory>> = {
 function createEmptyRowTelemetry(): Sim2dRowSpecialTelemetry {
   return {
     chargeHits: 0,
+    chargeBonusDamage: 0,
     dismountCount: 0,
     dismountDamage: 0,
     regenHealed: 0,
@@ -68,6 +69,7 @@ function createEmptyRowTelemetry(): Sim2dRowSpecialTelemetry {
     secondaryHits: 0,
     secondaryDamage: 0,
     shieldBlocks: 0,
+    shieldBlockedDamage: 0,
     hussiteMitigated: 0,
     auraPeakCovered: 0,
     auraHealed: 0,
@@ -105,6 +107,7 @@ function createEmptyRowTelemetry(): Sim2dRowSpecialTelemetry {
 function createEmptySideTelemetry(rowCount: number): Sim2dSideSpecialTelemetry {
   return {
     chargeHits: 0,
+    chargeBonusDamage: 0,
     dismountCount: 0,
     dismountDamage: 0,
     regenHealed: 0,
@@ -115,6 +118,7 @@ function createEmptySideTelemetry(rowCount: number): Sim2dSideSpecialTelemetry {
     secondaryHits: 0,
     secondaryDamage: 0,
     shieldBlocks: 0,
+    shieldBlockedDamage: 0,
     hussiteMitigated: 0,
     auraPeakCovered: 0,
     auraCoveredNow: 0,

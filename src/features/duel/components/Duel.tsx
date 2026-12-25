@@ -8,7 +8,7 @@ import { buildDuelBudgetErrorParts, isDuelExcludedUnit, resolveSideBudgetCount }
 import {
   canonDuelEnv, canonDuelFriendlyFire, canonDuelKite, canonDuelParams, canonDuelRelics, canonDuelSeed,
   decodeDuelEnv, decodeDuelFriendlyFire, decodeDuelKite, decodeDuelParams, decodeDuelRelics, decodeDuelSeed,
-  DUEL_DEFAULT_SEED, parseDuelNumericInput, type DuelElevation, type DuelTerrainFormation,
+  DUEL_DEFAULT_SEED, parseDuelNumericInput, type DuelElevation, type DuelEnvState, type DuelStaggered, type DuelTerrain,
 } from '../../../domain/duelParams';
 import { fmtSide, parseSide, type SideSpec } from '../../../domain/duelState';
 import { unitRelicBonus } from '../../../domain/effects';
@@ -456,7 +456,7 @@ function DuelCalculator({
                   return;
                 }
                 const targetMode = nextMode === 'r' ? modeMemory.equalMode : nextMode;
-                set({ m: targetMode }, targetMode === '1' ? ['be', 'tf'] : ['be'], targetMode !== mode);
+                set({ m: targetMode }, targetMode === '1' ? ['be', 'tf', 'sf'] : ['be'], targetMode !== mode);
               }}
             />
           }
@@ -510,7 +510,20 @@ function DuelCalculator({
           onChangeFriendlyFire={(nextOn) => set(nextOn ? {} : { ff: '0' }, nextOn ? ['ff'] : [])}
           env={env}
           onChangeElevation={(nextEl: DuelElevation) => set(nextEl === 'flat' ? {} : { el: nextEl }, nextEl === 'flat' ? ['el'] : [])}
-          onChangeTerrainFormation={(nextTf: DuelTerrainFormation) => set(nextTf === 'staggered' ? { tf: 's' } : nextTf === 'chokepoint' ? { tf: 'c' } : {}, nextTf === 'open' ? ['tf'] : [])}
+          onChangeTerrain={(nextTf: DuelTerrain) => set(nextTf === 'chokepoint' ? { tf: 'c' } : {}, nextTf === 'open' ? ['tf'] : [])}
+          onChangeStaggered={(nextSf: DuelStaggered) => {
+            const drop = nextSf === 'none' ? ['sf'] : [];
+            if (sp.get('tf') === 's') drop.push('tf');
+            set(nextSf === 'none' ? {} : { sf: nextSf }, drop);
+          }}
+          onApplyRadarEnv={(nextEnv: DuelEnvState) => {
+            const patch: Record<string, string> = {};
+            const drop: string[] = [];
+            if (nextEnv.elevation === 'flat') drop.push('el'); else patch.el = nextEnv.elevation;
+            if (nextEnv.terrain === 'chokepoint') patch.tf = 'c'; else drop.push('tf');
+            if (nextEnv.staggered === 'none') drop.push('sf'); else patch.sf = nextEnv.staggered;
+            set(patch, drop);
+          }}
           onChangeSeed={(nextSeed) => set({ seed: String(nextSeed) })}
           onResetSeed={() => set({}, ['seed'])}
           budgetErrorParts={hasNumericErrors ? null : budgetErrorParts}

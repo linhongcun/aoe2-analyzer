@@ -73,6 +73,9 @@ export interface PendingDamage {
   appliesSlowOnHit?: { readonly speedMult: number; readonly duration: number };
   konaBonusDamage?: number;
   hamaskBonusDamage?: number;
+  chargeBaseWithout?: number;
+  isChargePrimary?: boolean;
+  isChargeBlast?: boolean;
   mitigatedDamage?: number;
   wasMitigated?: boolean;
 }
@@ -151,6 +154,12 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
       const baseWithout = computeSingleHitDamage(u.fighter, target, u, noHamPatch, eleMult) * projs;
       hamaskBonusDamage = Math.max(0, primaryDmg - baseWithout);
     }
+    let chargeBaseWithout: number | undefined;
+    const isChargePrimary = Boolean(patch?.chargeBonusAtk);
+    if (isChargePrimary && patch?.chargeBonusAtk) {
+      const noChargePatch: Sim2dPreAttackPatch = { ...patch, meleeAttackBonus: (patch.meleeAttackBonus ?? 0) - patch.chargeBonusAtk };
+      chargeBaseWithout = computeSingleHitDamage(u.fighter, target, u, noChargePatch, eleMult) * projs;
+    }
     if (rs) {
       rs.shotsFired += projs;
       rs.shotsHit += projs;
@@ -167,6 +176,7 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
       isMelee: true,
       ...(konaBonusDamage > 0 ? { konaBonusDamage } : {}),
       ...(hamaskBonusDamage > 0 ? { hamaskBonusDamage } : {}),
+      ...(isChargePrimary ? { isChargePrimary: true, chargeBaseWithout } : {}),
     });
 
     if (patch?.chargeBlast && patch.chargeBlast.radius > 0 && patch.chargeBlast.damage > 0) {
@@ -188,6 +198,7 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
           isSplash: true,
           isPassThrough: false,
           isMelee: true,
+          isChargeBlast: true,
         });
       }
     }
@@ -395,7 +406,8 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     const victim = units[d.victimId]!;
     if (!victim.alive || !(d.damage > 0)) continue;
     const attacker = d.attackerId >= 0 && d.attackerId < units.length ? units[d.attackerId]! : null;
-    const applied = Math.max(0, Math.min(victim.hp, d.damage));
+    const hpBefore = victim.hp;
+    const applied = Math.max(0, Math.min(hpBefore, d.damage));
     victim.hp -= d.damage;
     ctx.onDamageOccurred();
     const rs = entityStatsOf(ctx, d.attackerId, d.attackerSide, d.attackerRowIndex);
@@ -410,6 +422,11 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     if (hooks.length) {
       const clampedKona = d.konaBonusDamage ? Math.min(applied, d.konaBonusDamage) : 0;
       const clampedHamask = d.hamaskBonusDamage ? Math.min(applied, d.hamaskBonusDamage) : 0;
+      const actualChargeBonus = d.isChargePrimary
+        ? Math.max(0, Math.min(hpBefore, d.damage) - Math.min(hpBefore, d.chargeBaseWithout ?? 0))
+        : d.isChargeBlast
+          ? applied
+          : 0;
       const info: Sim2dHitInfo = {
         damage: d.damage,
         appliedDamage: applied,
@@ -422,6 +439,7 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
         ...(d.appliesSlowOnHit ? { appliesSlowOnHit: d.appliesSlowOnHit } : {}),
         ...(clampedKona > 0 ? { konaBonusDamage: clampedKona } : {}),
         ...(clampedHamask > 0 ? { hamaskBonusDamage: clampedHamask } : {}),
+        ...(actualChargeBonus > 0 ? { chargeBonusDamage: actualChargeBonus } : {}),
         ...(d.mitigatedDamage && d.mitigatedDamage > 0 ? { mitigatedDamage: d.mitigatedDamage } : {}),
         ...(d.wasMitigated ? { wasMitigated: true } : {}),
       };

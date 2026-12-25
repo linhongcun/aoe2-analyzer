@@ -10,6 +10,7 @@ import {
   type Sim2dHookContext,
   type Sim2dMeleeInterceptContext,
   type Sim2dPreAttackPatch,
+  type Sim2dProjectileInterceptContext,
   type Sim2dProjectileKindCode,
   type Sim2dRuntimeProjectile,
   type Sim2dRuntimeUnit,
@@ -136,6 +137,7 @@ export function runPreAttackHooks(
   if (!hooks.length) return undefined;
   let flat = 0;
   let meleeBonus = 0;
+  let chargeBonusAtk = 0;
   let konaBonusAtk = 0;
   let hamaskBonusAtk = 0;
   let chargeBlast: Sim2dPreAttackPatch['chargeBlast'];
@@ -148,6 +150,7 @@ export function runPreAttackHooks(
     touched = true;
     if (p.flatBonusDamage) flat += p.flatBonusDamage;
     if (p.meleeAttackBonus) meleeBonus += p.meleeAttackBonus;
+    if (p.chargeBonusAtk) chargeBonusAtk += p.chargeBonusAtk;
     if (p.konaBonusAtk) konaBonusAtk += p.konaBonusAtk;
     if (p.hamaskBonusAtk) hamaskBonusAtk += p.hamaskBonusAtk;
     if (p.chargeBlast && !chargeBlast) chargeBlast = p.chargeBlast;
@@ -158,6 +161,7 @@ export function runPreAttackHooks(
     ? {
         flatBonusDamage: flat,
         ...(meleeBonus ? { meleeAttackBonus: meleeBonus } : {}),
+        ...(chargeBonusAtk ? { chargeBonusAtk } : {}),
         ...(konaBonusAtk ? { konaBonusAtk } : {}),
         ...(hamaskBonusAtk ? { hamaskBonusAtk } : {}),
         ...(chargeBlast ? { chargeBlast } : {}),
@@ -172,11 +176,12 @@ export function runInterceptHooks(
   hookCtx: Sim2dHookContext,
   proj: Sim2dRuntimeProjectile,
   target: Sim2dRuntimeUnit,
+  info?: Sim2dProjectileInterceptContext,
 ): { blocked: boolean; mult: number } {
   if (!hooks.length) return { blocked: false, mult: 1 };
   let mult = 1;
   for (let i = 0; i < hooks.length; i++) {
-    const res = hooks[i]!.onProjectileIntercept?.(hookCtx, proj, target);
+    const res = hooks[i]!.onProjectileIntercept?.(hookCtx, proj, target, info);
     if (!res) continue;
     if (res.action === 'block') return { blocked: true, mult: 0 };
     if (res.action === 'mitigate') mult *= Math.max(0, res.multiplier);

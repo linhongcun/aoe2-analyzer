@@ -7,7 +7,7 @@ import {
 } from '../../../domain/breakEven2d';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { groupFight, type GroupOutcome } from '../../../domain/duel';
-import type { DuelElevation, DuelEnvState, DuelTerrainFormation } from '../../../domain/duelParams';
+import type { DuelElevation, DuelEnvState, DuelStaggered, DuelTerrain } from '../../../domain/duelParams';
 import { fmtSide, type SideSpec } from '../../../domain/duelState';
 import { collectDuelUnmodeled, partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeled';
 import { AGE_ZH } from '../../../domain/ratings';
@@ -33,8 +33,8 @@ export interface BreakEvenSnapshot {
 
 export const buildBreakEvenSig = (p: {
   readonly mode: '1' | 'n'; readonly aSpec: SideSpec; readonly bSpec: SideSpec; readonly nb: number; readonly kite?: KiteOptions;
-  readonly aRelics: number; readonly bRelics: number; readonly elevation: DuelElevation; readonly effectiveTf: DuelTerrainFormation; readonly effectiveFf: boolean; readonly seed: number;
-}): string => [p.mode, fmtSide(p.aSpec), fmtSide(p.bSpec), p.nb, Number(Boolean(p.kite?.a)), Number(Boolean(p.kite?.b)), p.aRelics, p.bRelics, p.elevation, p.effectiveTf, Number(p.effectiveFf), p.seed].join('|');
+  readonly aRelics: number; readonly bRelics: number; readonly elevation: DuelElevation; readonly effectiveTerrain: DuelTerrain; readonly effectiveStaggered: DuelStaggered; readonly effectiveFf: boolean; readonly seed: number;
+}): string => [p.mode, fmtSide(p.aSpec), fmtSide(p.bSpec), p.nb, Number(Boolean(p.kite?.a)), Number(Boolean(p.kite?.b)), p.aRelics, p.bRelics, p.elevation, p.effectiveTerrain, p.effectiveStaggered, Number(p.effectiveFf), p.seed].join('|');
 
 const sideSnapshot = (side: Resolved, kite: boolean): BreakEvenSideSnapshot => ({
   unit: side.u, civZh: civByEn(side.civ)?.zh ?? side.civ, unitZh: side.u.zh, ageZh: AGE_ZH[side.age] ?? '',
@@ -47,7 +47,7 @@ export function buildBreakEvenSnapshot(params: { readonly ctx: SimContext; reado
   const envView = buildDuelBattleEnvView({ env, isOneVOne: mode === '1', sideA: { civ: sideA.civ, age: sideA.age, techs: selectedTechsOf(sideA) }, sideB: { civ: sideB.civ, age: sideB.age, techs: selectedTechsOf(sideB) } });
   const hasModeledSplash = singleDuelHasModeledSplash(sideA, sideB);
   const effectiveFf = mode === '1' || !hasModeledSplash ? true : friendlyFireOnAllies;
-  const sig = buildBreakEvenSig({ mode, aSpec: sideA.spec, bSpec: sideB.spec, nb, kite, aRelics: sideA.relics, bRelics: sideB.relics, elevation: envView.elevation, effectiveTf: envView.effectiveTf, effectiveFf, seed });
+  const sig = buildBreakEvenSig({ mode, aSpec: sideA.spec, bSpec: sideB.spec, nb, kite, aRelics: sideA.relics, bRelics: sideB.relics, elevation: envView.elevation, effectiveTerrain: envView.effectiveTerrain, effectiveStaggered: envView.effectiveStaggered, effectiveFf, seed });
   const buildInput = (n: number): Sim2dInput => {
     const bundle = buildSim2dSpecialBundle(ctx, [{ resolved: sideA, count: n }], [{ resolved: sideB, count: nb }]);
     return {
@@ -60,7 +60,8 @@ export function buildBreakEvenSnapshot(params: { readonly ctx: SimContext; reado
   const mechNames = [...new Set(modeled.flatMap((entry) => entry.mechanisms.map((m) => modeledBasePillLabel(m, entry.unit))))];
   const conditions = [
     envView.elevation === 'a' ? 'A 占高地' : envView.elevation === 'b' ? 'B 占高地' : '平地',
-    envView.effectiveTf === 'staggered' ? '散阵' : envView.effectiveTf === 'chokepoint' ? '窄口' : '开阔',
+    envView.effectiveTerrain === 'chokepoint' ? '窄口' : '开阔',
+    ...(envView.hasAnyStaggered ? [envView.effectiveStaggered === 'ab' ? '双侧散阵' : envView.effectiveStaggered === 'a' ? 'A 散阵，B 标准阵' : 'A 标准阵，B 散阵'] : []),
     mode === '1' || !hasModeledSplash ? '友伤不适用' : effectiveFf ? '友伤开启' : '友伤关闭',
     kite?.a && kite?.b ? '双方拉扯' : kite?.a ? 'A 拉扯' : kite?.b ? 'B 拉扯' : '双方不拉扯',
     `种子 #${seed}`,

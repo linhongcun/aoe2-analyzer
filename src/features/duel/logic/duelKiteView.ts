@@ -52,8 +52,9 @@ export function buildEnterMixedParams(
   const eq = mode === 'r' || mode === 'w' || mode === 't';
   const keepFfOff = Boolean(friendlyFireOff && mode !== '1' && singleDuelHasModeledSplash(a, b));
   const elevation = env && (env.elevation === 'a' || env.elevation === 'b') ? env.elevation : undefined;
-  const terrainFormation =
-    env && mode !== '1' && (env.terrainFormation === 'staggered' || env.terrainFormation === 'chokepoint') ? env.terrainFormation : undefined;
+  const terrain = env && mode !== '1' && env.terrain === 'chokepoint' ? 'chokepoint' : undefined;
+  const staggered =
+    env && mode !== '1' && (env.staggered === 'a' || env.staggered === 'b' || env.staggered === 'ab') ? env.staggered : undefined;
   return encodeMixedDuel({
     rule: MIXED_RULE,
     data: mixedDataVersion(DATA_SOURCES),
@@ -62,7 +63,8 @@ export function buildEnterMixedParams(
     ...(seed !== undefined ? { seed } : {}),
     ...(keepFfOff ? { friendlyFire: false as const } : {}),
     ...(elevation ? { elevation } : {}),
-    ...(terrainFormation ? { terrainFormation } : {}),
+    ...(terrain ? { terrain } : {}),
+    ...(staggered ? { staggered } : {}),
   });
 }
 
