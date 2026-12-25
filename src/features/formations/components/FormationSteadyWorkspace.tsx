@@ -147,6 +147,7 @@ export function FormationSteadyWorkspace({
           steady={null}
           open={supplyPanelOpen}
           disabled={false}
+          toolsDisabled
           relic={relic}
           relicBlocked
           hasBackfillRelicSource={hasBackfillRelicSource}
@@ -312,6 +313,7 @@ export function FormationSteadyWorkspace({
         steady={steady}
         open={supplyPanelOpen}
         disabled={inputsDisabled}
+        toolsDisabled={disabled}
         relic={relic}
         relicBlocked={false}
         hasBackfillRelicSource={hasBackfillRelicSource}

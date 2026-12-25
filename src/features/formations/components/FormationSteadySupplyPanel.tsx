@@ -152,6 +152,7 @@ export function FormationSteadySupplyPanel({
   steady,
   open,
   disabled,
+  toolsDisabled = disabled,
   relic,
   relicBlocked,
   hasBackfillRelicSource,
@@ -169,6 +170,7 @@ export function FormationSteadySupplyPanel({
   readonly steady: FormationImperialSteadySuccess | null;
   readonly open: boolean;
   readonly disabled: boolean;
+  readonly toolsDisabled?: boolean;
   readonly relic: RelicIncomeLoadState;
   readonly relicBlocked: boolean;
   readonly hasBackfillRelicSource: boolean;
@@ -497,7 +499,7 @@ export function FormationSteadySupplyPanel({
             </div>
 
             <div className="fm-supply-footer">
-              {effectiveHref && !disabled && !relicBlocked ? (
+              {effectiveHref && !toolsDisabled && !relicBlocked ? (
                 <Link
                   className="fm-inline-btn"
                   data-testid="fm-steady-supply-production"

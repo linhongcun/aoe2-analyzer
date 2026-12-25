@@ -18,6 +18,7 @@ import {
   stripCivSpecificSteadyValues,
 } from '../../src/domain/formationSteadyRoute';
 import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
+import { sanitizeSteadyValuesForLineupSwitch } from '../../src/features/formations/logic/formationQueryParams';
 import { civs } from '../../src/data';
 import { FORMATION_CATALOG } from './helpers/formations';
 
@@ -276,4 +277,44 @@ describe('issue 2584: steady route codec, supply builder & pressure warnings', (
     expect(italiansTriggered).toBe(false);
     expect(bgPaladinRec).toContain('长戟兵');
   }, 60_000);
+
+  it('sanitizeSteadyValuesForLineupSwitch: 同文明切搭配/分支/候选与跨文明切换统一回退 bldg 并清 sites/stech', () => {
+    const base = {
+      ...defaultFormationSteadyValues(true),
+      mode: 'bldg' as const,
+      sites: [{ unit: 359, building: 12 }],
+      stech: [315],
+      requiresQueue: true,
+      closeFarmReseed: true,
+      relics: 3,
+      atheism: true,
+      vineyards: true,
+    };
+
+    // 同文明切路线/分支/候选：回退节奏模式、清 sites/stech/requiresQueue，保留通用与本文明供给
+    const sameCiv = sanitizeSteadyValuesForLineupSwitch(base, { civChanged: false, lineupChanged: true });
+    expect(sameCiv.mode).toBe('pace');
+    expect(sameCiv.sites).toEqual([]);
+    expect(sameCiv.stech).toBeUndefined();
+    expect(sameCiv.requiresQueue).toBe(false);
+    expect(sameCiv.closeFarmReseed).toBe(true);
+    expect(sameCiv.relics).toBe(3);
+    expect(sameCiv.atheism).toBe(true);
+    expect(sameCiv.vineyards).toBe(true);
+
+    // 跨文明切换：额外剥离原文明专属供给 vineyards
+    const crossCiv = sanitizeSteadyValuesForLineupSwitch(base, { civChanged: true, nextCiv: 'Franks', lineupChanged: true });
+    expect(crossCiv.mode).toBe('pace');
+    expect(crossCiv.sites).toEqual([]);
+    expect(crossCiv.stech).toBeUndefined();
+    expect(crossCiv.requiresQueue).toBe(false);
+    expect(crossCiv.vineyards).toBe(false);
+    expect(crossCiv.closeFarmReseed).toBe(true);
+    expect(crossCiv.relics).toBe(3);
+    expect(crossCiv.atheism).toBe(true);
+
+    // 未变更搭配：原样保留 bldg/sites/stech/requiresQueue
+    const unchanged = sanitizeSteadyValuesForLineupSwitch(base, { civChanged: false, lineupChanged: false });
+    expect(unchanged).toBe(base);
+  });
 });

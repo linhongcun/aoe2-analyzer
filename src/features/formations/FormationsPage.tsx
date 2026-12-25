@@ -7,14 +7,13 @@ import { FORMATION_AGE_DEFAULT_POP } from '../../domain/formationBatchAlloc';
 import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
 import type { SameCivSteadyAlternative } from '../../domain/formationSteadyAnalysis';
 import { buildFormationsSearch, formationAnchor, type FormationsSearchParams } from '../../domain/formationRoute';
-import { stripCivSpecificSteadyValues } from '../../domain/formationSteadyRoute';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { FormationCopyLink } from './components/FormationCopyLink';
 import { FormationsResultContent } from './components/FormationsResultContent';
 import { InvalidBatchLinkBanner } from './components/FormationStateCards';
 import { FormationTopControls } from './components/FormationTopControls';
-import { batchToSearchParams, buildDisplayedFormationShareParams, steadyToSearchParams } from './logic/formationQueryParams';
+import { batchToSearchParams, buildDisplayedFormationShareParams, sanitizeSteadyValuesForLineupSwitch, steadyToSearchParams } from './logic/formationQueryParams';
 import { findFirstImperialTierTarget, formationMinPopForUnits, minTotalForRouteLineup } from './logic/formationsLoader';
 import { useFormationAgeViewport } from './logic/useFormationAgeViewport';
 import { useFormationGoldSlider } from './logic/useFormationGoldSlider';
@@ -289,12 +288,17 @@ export default function FormationsPage() {
       const explicitImperialManual = targetAge === 4 && !ageChanged && ev?.age === 4 && ev.hasExplicitTotal;
       const keepImperialAuto = targetAge === 4 && !ageChanged && !explicitImperialManual && opts.withTotal !== false && Boolean(opts.civ);
       const civChanged = Boolean(opts.civ && opts.civ !== activeCivEn);
+      const nextRouteId = opts.routeId ?? '';
+      const nextPick = opts.pick ?? '';
+      const routeChanged = Boolean(nextRouteId && nextRouteId !== (activeRoute?.id ?? ''));
+      const pickChanged = opts.pick !== undefined && nextPick !== canonicalPick;
+      const lineupChanged = civChanged || routeChanged || pickChanged;
       const keepSteadyParams: Partial<FormationsSearchParams> =
-        targetAge === 4 && !ageChanged && ev?.age === 4 && !ev.linkError && steadyQuery.kind === 'valid' && (keepImperialAuto || civChanged)
-          ? (() => {
-              const s = civChanged && opts.civ ? stripCivSpecificSteadyValues(steadyQuery.values, opts.civ) : steadyQuery.values;
-              return steadyToSearchParams({ kind: 'valid', values: civChanged ? { ...s, mode: s.mode === 'bldg' ? 'pace' : s.mode, sites: [], stech: undefined, requiresQueue: false } : s });
-            })()
+        targetAge === 4 && !ageChanged && ev?.age === 4 && !ev.linkError && steadyQuery.kind === 'valid' && (keepImperialAuto || lineupChanged)
+          ? steadyToSearchParams({
+              kind: 'valid',
+              values: sanitizeSteadyValuesForLineupSwitch(steadyQuery.values, { civChanged, nextCiv: opts.civ, lineupChanged }),
+            })
           : {};
       const applyTotal = opts.withTotal !== false && Boolean(opts.civ) && !ageChanged && !keepImperialAuto;
       const lifted = applyTotal && baseTotal < opts.minTotal;
@@ -319,7 +323,7 @@ export default function FormationsPage() {
       navigate(`/formations${nextSearch}`, { replace: opts.replace ?? true, state: opts.state ?? location.state });
       return nextSearch;
     },
-    [activeCivEn, batchControls, clearAnnouncements, currentValidTotal, effectiveAge, effectiveDisplayedBundle, location.state, navigate, steadyQuery],
+    [activeCivEn, activeRoute?.id, batchControls, canonicalPick, clearAnnouncements, currentValidTotal, effectiveAge, effectiveDisplayedBundle, location.state, navigate, steadyQuery],
   );
 
   const goldSlider = useFormationGoldSlider({
@@ -567,7 +571,12 @@ export default function FormationsPage() {
             age: activeRoute.age,
             ...(idx > 0 ? { pick: ids.join('.') } : {}),
             ...(activeRoute.age === 4 && effectiveDisplayedBundle?.batch.evaluation.hasExplicitTotal !== true
-              ? (steadyQuery.kind === 'valid' ? steadyToSearchParams({ kind: 'valid', values: { ...steadyQuery.values, mode: steadyQuery.values.mode === 'bldg' ? 'pace' : steadyQuery.values.mode, sites: [], requiresQueue: false } }) : {})
+              ? (steadyQuery.kind === 'valid'
+                  ? steadyToSearchParams({
+                      kind: 'valid',
+                      values: sanitizeSteadyValuesForLineupSwitch(steadyQuery.values, { civChanged: false, lineupChanged: true }),
+                    })
+                  : {})
               : batchToSearchParams({ total: currentValidTotal(), age: activeRoute.age })),
           }, true);
         }}

@@ -8,7 +8,13 @@ import {
   type FormationQueueRowSpec,
   type FormationsSearchParams,
 } from '../../../domain/formationRoute';
-import { formatChurchAuraParam, formatFormationSteadySites, type FormationSteadyQuery, type FormationSteadyQueryValues } from '../../../domain/formationSteadyRoute';
+import {
+  formatChurchAuraParam,
+  formatFormationSteadySites,
+  stripCivSpecificSteadyValues,
+  type FormationSteadyQuery,
+  type FormationSteadyQueryValues,
+} from '../../../domain/formationSteadyRoute';
 import type { ProjectedFormationBundle } from './formationsLoader';
 
 export function fmtVal(value: number): string {
@@ -261,6 +267,22 @@ export function buildDisplayedFormationShareParams(input: {
     queueInvalid: Boolean(displayedBundle.batch.production.queueError),
     ...(steadyQuery ? { steadyQuery } : {}),
   });
+}
+
+/** issue 2584: 切换文明/路线/分支/候选未重建队列时统一回退 bldg->pace，清不适用地点与科技覆写。 */
+export function sanitizeSteadyValuesForLineupSwitch(
+  values: FormationSteadyQueryValues,
+  opts: { readonly civChanged: boolean; readonly nextCiv?: string; readonly lineupChanged: boolean },
+): FormationSteadyQueryValues {
+  const base = opts.civChanged && opts.nextCiv ? stripCivSpecificSteadyValues(values, opts.nextCiv) : values;
+  if (!opts.lineupChanged) return base;
+  return {
+    ...base,
+    mode: base.mode === 'bldg' ? 'pace' : base.mode,
+    sites: [],
+    stech: undefined,
+    requiresQueue: false,
+  };
 }
 
 export function buildFormationShareParams(input: {

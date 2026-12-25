@@ -398,3 +398,85 @@ test('issue 2584: 换文明迁移不缺队列且保留通用假设、非法供�
   await expect(backFeit).toHaveValue('10');
   await expect(page).toHaveURL(/[?&]feit=10(?:&|$)/);
 });
+
+test('issue 2584: 同文明换搭配/分支/候选回退节奏模式且非法供给草稿禁用精调转出', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+
+  // 1. 法兰克按建筑座数点「换搭配」切重装骑马弩+轻骑 -> 不报缺队列，回退节奏模式
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', {
+    ready: '[data-testid="fm-steady-mode-bldg"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-steady-mode-bldg').click();
+  await expect(page).toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await page.getByTestId('fm-alt-trigger').click();
+  await page.getByTestId('fm-alt-option-franks-heavy-mounted-crossbow-light-cav').click();
+  await expect(page).toHaveURL(/route=franks-heavy-mounted-crossbow-light-cav/);
+  await expect(page).not.toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('缺少生产建筑队列');
+
+  // 2. 印加同路线按建筑座数切分支 pick=881.185.331 -> 不报缺队列，回退节奏模式
+  await openHash('/formations?civ=Incas&age=4&route=incas-kamayuk-ranged-trebuchet', {
+    ready: '[data-testid="fm-steady-mode-bldg"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-steady-mode-bldg').click();
+  await expect(page).toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await page.getByTestId('fm-alt-trigger').click();
+  await page.getByTestId('fm-alt-option-incas-kamayuk-ranged-trebuchet-881.185.331').click();
+  await expect(page).toHaveURL(/pick=881\.185\.331/);
+  await expect(page).not.toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('缺少生产建筑队列');
+
+  // 3. 印加按建筑座数进入候选路线 -> 不报缺队列，回退节奏模式
+  await page.getByTestId('fm-steady-mode-bldg').click();
+  await expect(page).toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await page.getByTestId('fm-open-candidate-incas-champi-candidate').click();
+  await expect(page).toHaveURL(/route=incas-champi-candidate/);
+  await expect(page).not.toHaveURL(/[?&]sm=bldg(?:&|$)/);
+  await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('缺少生产建筑队列');
+
+  // 4. 非法供给草稿同步禁用「去持续生产精调」与页脚转出，纠错后恢复可用（葡萄牙/魏/瞿折罗）
+  const draftCases = [
+    {
+      label: 'Portuguese feit',
+      url: '/formations?civ=Portuguese&age=4&route=portuguese-arbalest-halberdier-bbc&unlock=47&feit=2',
+      inputTestId: 'fm-steady-feit-input',
+      badValues: ['11', ''],
+      goodValue: '3',
+    },
+    {
+      label: 'Wei tuntian',
+      url: '/formations?civ=Wei&age=4&route=wei-heavy-cavalry-elite-skirmisher&tuntian=1&tunt=40',
+      inputTestId: 'fm-steady-tunt-input',
+      badValues: ['201'],
+      goodValue: '40',
+    },
+    {
+      label: 'Gurjaras msheep',
+      url: '/formations?civ=Gurjaras&age=4&route=gurjaras-hussar-elephant-archer&msheep=3',
+      inputTestId: 'fm-steady-msheep-input',
+      badValues: ['31'],
+      goodValue: '3',
+    },
+  ] as const;
+
+  for (const c of draftCases) {
+    await openHash(c.url, { ready: '[data-testid="fm-steady-supply-toggle"]', viewport: { width: 390, height: 844 }, theme: 'light' });
+    await page.getByTestId('fm-steady-supply-toggle').click();
+    const input = page.getByTestId(c.inputTestId);
+    const fineTune = page.getByTestId('fm-steady-supply-production');
+    const footerProd = page.getByTestId('fm-action-production');
+    await expect(fineTune, `${c.label} initial link`).toHaveAttribute('href', /#\/production\?/);
+    for (const bad of c.badValues) {
+      await input.fill(bad);
+      await expect(input, `${c.label} editable`).toBeEnabled();
+      await expect(fineTune, `${c.label} fine-tune disabled for ${bad}`).toBeDisabled();
+      await expect(footerProd, `${c.label} footer disabled for ${bad}`).toBeDisabled();
+    }
+    await input.fill(c.goodValue);
+    await expect(fineTune, `${c.label} restored link`).toHaveAttribute('href', /#\/production\?/);
+    await expect(footerProd, `${c.label} footer restored`).toBeEnabled();
+  }
+});
