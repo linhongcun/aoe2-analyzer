@@ -1,4 +1,4 @@
-import { expect, expectNoHorizontalOverflow, test } from './fixtures';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, test } from './fixtures';
 
 const DESKTOP = { width: 1280, height: 900 } as const;
 
@@ -260,4 +260,63 @@ test('formations empty and invalid civ pickers use primary pill CTA without plac
   const iconBox = await topBtn.locator('.ico').boundingBox();
   expect(Math.round(iconBox?.width ?? 0)).toBe(24);
   expect(Math.round(iconBox?.height ?? 0)).toBe(24);
+});
+
+test('issue 2584: 三档阶梯预警换阵、补种闭环与明细直跳、圣物懒加载与失败隔离', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+  const relicHits: string[] = [];
+  page.on('request', (req) => { if (req.url().includes('/assets/relicIncome-')) relicHits.push(req.url()); });
+
+  // 1. 勃艮第游侠火枪炮（已确认化学）：冷开 0 relicIncome 请求，可见三档与提醒黄预警
+  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-paladin-handcannon-bbc&unlock=47', {
+    ready: '[data-testid="fm-steady-pressure-warning"]', viewport: DESKTOP, theme: 'light',
+  });
+  expect(relicHits).toHaveLength(0);
+  await expect(page.getByTestId('fm-steady-pace-4-5')).toContainText('90 军');
+  await expect(page.getByTestId('fm-steady-pace-3')).toContainText('64 军');
+  await expect(page.getByTestId('fm-steady-pace-2')).toContainText('51 军');
+  await expect(page.getByTestId('fm-steady-pressure-warning')).toContainText('激战补兵压力');
+  await expect(page.getByTestId('fm-steady-switch-alt')).toBeVisible();
+  await expectNoHorizontalOverflow(page, 'Burgundians 1280 light');
+  await expectAxeClean(page, 'Burgundians 1280 light', { include: '[data-testid="fm-steady-workspace"]' });
+
+  // 2. 移动端 360 深色 & 390 浅色
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page, 'Burgundians 390 light');
+  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-paladin-handcannon-bbc&unlock=47', {
+    ready: '[data-testid="fm-steady-pressure-warning"]', viewport: { width: 360, height: 800 }, theme: 'dark',
+  });
+  await expectNoHorizontalOverflow(page, 'Burgundians 360 dark');
+  await expectAxeClean(page, 'Burgundians 360 dark', { include: '[data-testid="fm-steady-workspace"]' });
+
+  // 3. 一键换阵 -> 保留 PUSH 历史
+  await page.getByTestId('fm-steady-switch-alt').click();
+  await expect(page).toHaveURL(/route=burgundians-halberdier-skirmisher|route=burgundians-.*trash/);
+  await page.goBack();
+  await expect(page).toHaveURL(/route=burgundians-paladin-handcannon-bbc/);
+
+  // 4. 补种闭环切换与明细直跳
+  await page.getByTestId('fm-steady-reseed-toggle').click();
+  await expect(page).toHaveURL(/reseed=1/);
+  await expect(page.getByTestId('fm-steady-reseed-details-link')).toBeVisible();
+  await page.getByTestId('fm-steady-reseed-details-link').click();
+  await expect(page.locator('#fm-details-steady')).toBeVisible();
+
+  // 5. 契丹禁用补种
+  await openHash('/formations?civ=Khitans&age=4', { ready: '[data-testid="fm-steady-reseed-toggle"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.getByTestId('fm-steady-reseed-toggle')).toBeDisabled();
+});
+
+test.describe('issue 2584: 圣物收益加载失败隔离', () => {
+  test.use({ allowConsoleErrors: true });
+  test('relics>0 暂停读数并保留重试与改用 0 件圣物恢复入口', async ({ page, openHash }) => {
+    await page.route('**/assets/relicIncome-*.js', (r) => r.abort());
+    await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&relics=2', {
+      ready: '[data-testid="fm-steady-relic-error"]', viewport: DESKTOP, theme: 'light',
+    });
+    await expect(page.getByTestId('fm-steady-relic-error')).toBeVisible();
+    await expect(page.getByTestId('fm-steady-pace-control')).toHaveCount(0);
+    await page.getByRole('button', { name: '改用 0 件圣物' }).click();
+    await expect(page.getByTestId('fm-steady-pace-control')).toBeVisible();
+  });
 });

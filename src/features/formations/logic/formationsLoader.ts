@@ -10,6 +10,7 @@ import type {
 import { computeFormationMinPop, type FormationPopRowConstraint } from '../../../domain/formationBatchAlloc';
 import type { FormationBatchQuery, FormationQueueQuery } from '../../../domain/formationRoute';
 import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
+import type { ProductionCalculateOptions } from '../../../domain/productionSupplyTypes';
 import { unitTrainCount } from '../../../domain/trainBatch';
 import { unitBasePopSpace } from '../../../domain/unitPopulation';
 import type { Trees } from '../../../domain/types';
@@ -61,8 +62,8 @@ const civCacheFor = createCatalogCache<ProjectedFormationBundle>();
 const lastRouteCacheFor = createCatalogCache<ProjectedFormationBundle>();
 const lastAgeCacheFor = createCatalogCache<ProjectedFormationBundle>();
 
-export const formationProjectionKey = (civ: string, age: number, routeId: string, pickKey: string, batchKey = '', queueKey = '', steadyKey = ''): string =>
-  `${civ}|${age}|${routeId}|${pickKey}|${batchKey}|${queueKey}|${steadyKey}`;
+export const formationProjectionKey = (civ: string, age: number, routeId: string, pickKey: string, batchKey = '', queueKey = '', steadyKey = '', relicKey = 'relic:none'): string =>
+  `${civ}|${age}|${routeId}|${pickKey}|${batchKey}|${queueKey}|${steadyKey}|${relicKey}`;
 
 export function getCachedProjectedBundle(
   civ: string,
@@ -73,8 +74,9 @@ export function getCachedProjectedBundle(
   batchKey = '',
   queueKey = '',
   steadyKey = '',
+  relicKey = 'relic:none',
 ): ProjectedFormationBundle | undefined {
-  return civCacheFor(catalog).get(formationProjectionKey(civ, age, routeId, pickKey, batchKey, queueKey, steadyKey));
+  return civCacheFor(catalog).get(formationProjectionKey(civ, age, routeId, pickKey, batchKey, queueKey, steadyKey, relicKey));
 }
 
 export function recordLastRouteBundle(civ: string, age: number, routeId: string, bundle: ProjectedFormationBundle, catalog: FormationCatalog): void {
@@ -113,14 +115,31 @@ export async function projectFormationBundleCached(
   route: CivFormationRoute,
   pickKey: string,
   rawPick: string | null,
-  options: { readonly batchKey?: string; readonly queueKey?: string; readonly steadyKey?: string; readonly batchQuery?: FormationBatchQuery; readonly queueQuery?: FormationQueueQuery; readonly steadyQuery?: FormationSteadyQuery },
+  options: {
+    readonly batchKey?: string;
+    readonly queueKey?: string;
+    readonly steadyKey?: string;
+    readonly relicKey?: string;
+    readonly batchQuery?: FormationBatchQuery;
+    readonly queueQuery?: FormationQueueQuery;
+    readonly steadyQuery?: FormationSteadyQuery;
+    readonly productionOptions?: ProductionCalculateOptions;
+    readonly relicBlocked?: boolean;
+  },
   catalog: FormationCatalog,
 ): Promise<ProjectedFormationBundle> {
   const cache = civCacheFor(catalog);
-  const key = formationProjectionKey(civ, route.age, route.id, pickKey, options.batchKey ?? '', options.queueKey ?? '', options.steadyKey ?? '');
+  const key = formationProjectionKey(civ, route.age, route.id, pickKey, options.batchKey ?? '', options.queueKey ?? '', options.steadyKey ?? '', options.relicKey ?? 'relic:none');
   const cached = cache.get(key);
   if (cached) return cached;
-  const bundle = await mod.projectFormationBundle(civ, route, catalog, { pick: rawPick, batchQuery: options.batchQuery, queueQuery: options.queueQuery, steadyQuery: options.steadyQuery });
+  const bundle = await mod.projectFormationBundle(civ, route, catalog, {
+    pick: rawPick,
+    batchQuery: options.batchQuery,
+    queueQuery: options.queueQuery,
+    steadyQuery: options.steadyQuery,
+    productionOptions: options.productionOptions,
+    relicBlocked: options.relicBlocked,
+  });
   if (!bundle) throw new Error('formation pick rejected');
   cache.set(key, bundle);
   return bundle;

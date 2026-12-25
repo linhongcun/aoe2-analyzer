@@ -3,17 +3,16 @@ import type { FormationBatchProjection, FormationCatalog } from '../../../domain
 import type { FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
 import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
 import type { FormationQueueRowSpec } from '../../../domain/formationRoute';
+import type { ImperialSteadyAnalysis, SameCivSteadyAlternative } from '../../../domain/formationSteadyAnalysis';
 import type { FormationSteadyQuery, FormationSteadyQueryValues } from '../../../domain/formationSteadyRoute';
+import type { RelicIncomeLoadState } from '../../../shared/hooks/useRelicIncomeData';
 import { TechIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { fmtDurationSec, fmtInt, fmtOneDec, fmtPopMilli, formatSteadyModeBadge, formatSteadyPaceShort } from '../logic/formationQueryParams';
 import type { FormationSteadyControlPatch } from '../logic/useFormationsBatchControls';
+import { FormationSteadyLadder } from './FormationSteadyLadder';
+import { FormationSteadySupplyPanel } from './FormationSteadySupplyPanel';
 
-const PACE_OPTIONS = [
-  { value: 4.5 as const, label: '稳健 4 分 30 秒' },
-  { value: 3 as const, label: '常规 3 分' },
-  { value: 2 as const, label: '激战 2 分' },
-];
 const SPLIT_QUICK = [100, 120, 130] as const;
 const DISTANCES = [0, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 const RES_LABELS = { Food: '食', Wood: '木', Gold: '金', Stone: '石' } as const;
@@ -39,6 +38,15 @@ export function FormationSteadyWorkspace({
   splitInvalid,
   draftError,
   backfillReceipt = null,
+  relic,
+  relicBlocked = false,
+  supplyPanelOpen = false,
+  hasBackfillRelicSource = false,
+  onToggleSupplyPanel,
+  onSupplyDraftErrorChange,
+  onOpenSteadyDetails,
+  onNavigateTool,
+  onSwitchAlternative,
   onSplitDraftChange,
   onCountDraftChange,
   onClearDrafts,
@@ -47,7 +55,7 @@ export function FormationSteadyWorkspace({
   onResetDefaultImperial,
   onDismissBackfillReceipt,
 }: {
-  readonly batch: FormationBatchProjection;
+  readonly batch: FormationBatchProjection | null;
   readonly catalog: FormationCatalog;
   readonly steadyQuery: FormationSteadyQuery;
   readonly manualTotal?: number;
@@ -60,6 +68,15 @@ export function FormationSteadyWorkspace({
   readonly splitInvalid: boolean;
   readonly draftError: string | null;
   readonly backfillReceipt?: FormationBackfillReceipt | null;
+  readonly relic: RelicIncomeLoadState;
+  readonly relicBlocked?: boolean;
+  readonly supplyPanelOpen?: boolean;
+  readonly hasBackfillRelicSource?: boolean;
+  readonly onToggleSupplyPanel: () => void;
+  readonly onSupplyDraftErrorChange: (hasError: boolean) => void;
+  readonly onOpenSteadyDetails: () => void;
+  readonly onNavigateTool: (href: string, domId: string) => void;
+  readonly onSwitchAlternative: (alt: SameCivSteadyAlternative) => void;
   readonly onSplitDraftChange: (scope: string, value: string | null) => void;
   readonly onCountDraftChange: (scope: string, drafts: Record<number, string> | null) => void;
   readonly onClearDrafts: () => void;
@@ -68,14 +85,17 @@ export function FormationSteadyWorkspace({
   readonly onResetDefaultImperial: () => void;
   readonly onDismissBackfillReceipt: () => void;
 }) {
-  const steady = batch.production.steady;
-  if (batch.evaluation.age !== 4 || steadyQuery.kind !== 'valid' || !steady?.ok) return null;
+  if (steadyQuery.kind !== 'valid') return null;
+  const steady = batch?.production.steady?.ok ? batch.production.steady : null;
+  if (!relicBlocked && (!batch || batch.evaluation.age !== 4 || !steady)) return null;
+  const civ = batch?.evaluation.civ ?? '';
   const values = steadyQuery.values;
-  const result = steady.productionResult;
-  const armyBudgetMilli = steady.heroPopMilli + steady.remainingPopMilli;
-  const selectedStech = currentStechIds(steady, values);
-  const candidateStech = steady.productionTechResolution.overrideCandidateIds;
-  const queueRows = effectiveQueueRows ?? batch.production.activeQueue;
+  const result = steady?.productionResult ?? null;
+  const armyBudgetMilli = steady ? steady.heroPopMilli + steady.remainingPopMilli : 0;
+  const selectedStech = steady ? currentStechIds(steady, values) : [];
+  const candidateStech = steady?.productionTechResolution.overrideCandidateIds ?? [];
+  const queueRows = effectiveQueueRows ?? batch?.production.activeQueue ?? [];
+  const steadyAnalysis: ImperialSteadyAnalysis | null = batch?.production.steadyAnalysis ?? null;
   const hasNonDefaultAssumptions =
     values.mode !== 'pace' ||
     values.paceMinutes !== 3 ||
@@ -83,7 +103,10 @@ export function FormationSteadyWorkspace({
     values.farm !== 1 ||
     values.stech !== undefined ||
     values.sites.length > 0 ||
-    (batch.evaluation.civ === 'Bengalis' && values.mahayana === false);
+    values.closeFarmReseed ||
+    values.relics > 0 ||
+    values.atheism ||
+    (civ === 'Bengalis' && values.mahayana === false);
   const update = (patch: FormationSteadyControlPatch) => { if (!disabled) onUpdateSteady(patch); };
 
   const setSite = (unitId: number, building: number, defaultBuilding: number) => {
@@ -92,10 +115,51 @@ export function FormationSteadyWorkspace({
   };
   const onDistance = (key: 'walk' | 'farm') => (event: ChangeEvent<HTMLSelectElement>) => update({ [key]: Number(event.target.value) });
   const toggleStech = (techId: number) => {
+    if (!steady) return;
     const next = selectedStech.includes(techId) ? selectedStech.filter((id) => id !== techId) : [...selectedStech, techId].sort((a, b) => a - b);
     if (sameIds(next, steady.productionTechResolution.defaultStechIds)) update({ stech: 'default' });
     else update({ stech: next.length ? next : 'none' });
   };
+
+  if (relicBlocked) {
+    return (
+      <section className="fm-steady-section ds-stack-md" aria-label="补兵安排" data-testid="fm-steady-workspace">
+        <div className="fm-steady-head ds-row-wrap-between">
+          <h2 id="fm-steady-heading" tabIndex={-1}>补兵安排</h2>
+          <span className="fm-steady-mode-badge nw">{formatSteadyModeBadge(values)}</span>
+        </div>
+        {relic.error ? (
+          <div className="fm-steady-warn-box" role="alert" data-testid="fm-steady-relic-error">
+            <p><strong>圣物收益加载失败</strong> · 暂不计算余军和变阵。</p>
+            <div className="fm-steady-warn-actions">
+              <button type="button" className="fm-btn fm-btn-primary" onClick={relic.retry}>重试</button>
+              <button type="button" className="fm-btn" onClick={() => onUpdateSteady({ relics: 0 })}>改用 0 件圣物</button>
+            </div>
+          </div>
+        ) : (
+          <p className="fm-steady-note" aria-busy="true" data-testid="fm-steady-relic-loading">正在加载圣物收益…</p>
+        )}
+        <FormationSteadySupplyPanel
+          civ={civ}
+          values={values}
+          batch={batch}
+          catalog={catalog}
+          steady={null}
+          open={supplyPanelOpen}
+          disabled={false}
+          relic={relic}
+          relicBlocked
+          hasBackfillRelicSource={hasBackfillRelicSource}
+          onToggleOpen={onToggleSupplyPanel}
+          onUpdateSteady={onUpdateSteady}
+          onSupplyDraftErrorChange={onSupplyDraftErrorChange}
+          onOpenSteadyDetails={onOpenSteadyDetails}
+          onNavigateTool={onNavigateTool}
+        />
+      </section>
+    );
+  }
+  if (!batch || !steady || !result) return null;
 
   const manualRowByUnit = new Map((batch.evaluation.rows ?? []).map((r) => [r.unitId, r]));
   const splitTargetArmyPop = Math.max(0, 200 - values.splitVillagerPop);
@@ -106,7 +170,7 @@ export function FormationSteadyWorkspace({
   return (
     <section className="fm-steady-section ds-stack-md" aria-label="补兵安排" data-testid="fm-steady-workspace">
       <div className="fm-steady-head ds-row-wrap-between">
-        <h2>补兵安排</h2>
+        <h2 id="fm-steady-heading" tabIndex={-1}>补兵安排</h2>
         <span className="fm-steady-mode-badge nw">{formatSteadyModeBadge(values)}</span>
       </div>
 
@@ -132,14 +196,14 @@ export function FormationSteadyWorkspace({
             <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-reset-default-imperial" disabled={inputsDisabled} onClick={onResetDefaultImperial}>
               <Icon name="rotate-ccw" /><span>恢复默认帝王假设</span>
             </button>
-            <button type="button" className="fm-btn" data-testid="fm-dismiss-backfill-summary" onClick={onDismissBackfillReceipt}>收起提示</button>
+            <button type="button" className="fm-btn" aria-label="关闭调整回执" data-testid="fm-dismiss-backfill-summary" onClick={onDismissBackfillReceipt}>收起提示</button>
           </div>
         </section>
       )}
 
       {!backfillReceipt && hasNonDefaultAssumptions && (
         <p className="fm-steady-manual-note" role="status" data-testid="fm-steady-nondefault-note">
-          已调整生产假设（{values.mode === 'bldg' ? '按建筑座数' : values.mode === 'split' ? '按农军人口' : formatSteadyPaceShort(values.paceMinutes)}{values.stech !== undefined ? ' · 已覆盖科技' : ''}{values.walk !== 3 || values.farm !== 1 ? ' · 已改距离' : ''}）。
+          已调整生产假设（{values.mode === 'bldg' ? '按建筑座数' : values.mode === 'split' ? '按农军人口' : formatSteadyPaceShort(values.paceMinutes)}{values.stech !== undefined ? ' · 已覆盖科技' : ''}{values.walk !== 3 || values.farm !== 1 ? ' · 已改距离' : ''}{values.closeFarmReseed ? ' · 已开补种闭环' : ''}）。
           <button type="button" className="fm-inline-btn" data-testid="fm-reset-default-imperial" disabled={inputsDisabled} onClick={onResetDefaultImperial}>
             恢复默认帝王假设
           </button>
@@ -156,7 +220,11 @@ export function FormationSteadyWorkspace({
       )}
 
       {steady.status === 'unreachable' && (
-        <p className="fm-steady-alert" role="alert" data-testid="fm-steady-unreachable">当前建筑满产所需村民已达人口上限，无法留出军队。请减少建筑座数。</p>
+        steady.facilityPopMilli >= 200_000 ? (
+          <p className="fm-steady-warn-box" role="status" data-testid="fm-steady-unreachable">大商站已占满 200 人口上限，没有剩余人口。请减少座数。</p>
+        ) : (
+          <p className="fm-steady-alert" role="alert" data-testid="fm-steady-unreachable">当前建筑满产所需村民已达人口上限，无法留出军队。请减少建筑座数。</p>
+        )
       )}
       {steady.status === 'insufficient-army' && (
         <p className="fm-steady-alert" role="alert" data-testid="fm-steady-insufficient">余军不足以编齐各路，请减少建筑座数。</p>
@@ -178,13 +246,6 @@ export function FormationSteadyWorkspace({
             <button key={mode} type="button" data-testid={`fm-steady-mode-${mode}`} aria-pressed={values.mode === mode} disabled={disabled} onClick={() => update({ mode })}>{label}</button>
           ))}
         </div>
-        {values.mode === 'pace' && (
-          <div className="fm-segmented" role="group" aria-label="战损节奏" data-testid="fm-steady-pace-control">
-            {PACE_OPTIONS.map((opt) => (
-              <button key={String(opt.value)} type="button" id={opt.value === 3 ? 'fm-steady-pace-3' : undefined} data-testid={`fm-steady-pace-${String(opt.value).replace('.', '-')}`} aria-pressed={values.paceMinutes === opt.value} disabled={disabled} onClick={() => update({ mode: 'pace', paceMinutes: opt.value })}>{opt.label}</button>
-            ))}
-          </div>
-        )}
         {values.mode === 'split' && (
           <div className="fm-steady-split-control" data-testid="fm-steady-split-control">
             <label>
@@ -213,6 +274,16 @@ export function FormationSteadyWorkspace({
         )}
       </div>
 
+      <FormationSteadyLadder
+        mode={values.mode}
+        paceMinutes={values.paceMinutes}
+        analysis={steadyAnalysis}
+        disabled={disabled}
+        onSelectPace={(pace) => update({ mode: 'pace', paceMinutes: pace })}
+        onBackToPace={() => update({ mode: 'pace', paceMinutes: values.paceMinutes })}
+        onSwitchAlternative={onSwitchAlternative}
+      />
+
       {values.mode === 'split' && (
         <div className="fm-steady-note fm-steady-split-compare" data-testid="fm-steady-split-compare">
           <p>
@@ -232,6 +303,24 @@ export function FormationSteadyWorkspace({
           )}
         </p>
       )}
+
+      <FormationSteadySupplyPanel
+        civ={civ}
+        values={values}
+        batch={batch}
+        catalog={catalog}
+        steady={steady}
+        open={supplyPanelOpen}
+        disabled={disabled}
+        relic={relic}
+        relicBlocked={false}
+        hasBackfillRelicSource={hasBackfillRelicSource}
+        onToggleOpen={onToggleSupplyPanel}
+        onUpdateSteady={onUpdateSteady}
+        onSupplyDraftErrorChange={onSupplyDraftErrorChange}
+        onOpenSteadyDetails={onOpenSteadyDetails}
+        onNavigateTool={onNavigateTool}
+      />
 
       <div className="fm-steady-rows" data-testid="fm-steady-rows">
         {steady.rows.map((row, rowIndex) => {
@@ -339,12 +428,6 @@ export function FormationSteadyWorkspace({
             {DISTANCES.map((d) => <option key={d} value={d}>{d} 格</option>)}
           </select>
         </label>
-        {batch.evaluation.civ === 'Bengalis' && (
-          <label className="fm-steady-check">
-            <input type="checkbox" data-testid="fm-steady-maha" checked={values.mahayana !== false} disabled={disabled} onChange={(e) => update({ mahayana: e.target.checked })} />
-            <span>大乘佛教（村民占 0.9 人口）</span>
-          </label>
-        )}
       </div>
 
       <div className="fm-steady-resources" data-testid="fm-steady-resources">

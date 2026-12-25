@@ -16,6 +16,7 @@ import {
 } from '../../src/domain/formationBatchAlloc';
 import { validateProductionQueueDraft } from '../../src/domain/formationProductionQueue';
 import { buildFormationsSearch, buildProductionTargetHref, parseFormationsQuery } from '../../src/domain/formationRoute';
+import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction, encodeProduction } from '../../src/domain/production';
 import { makeSimContext } from '../../src/domain/simulator';
@@ -440,7 +441,7 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     expect(gDual100Drawer).toContain('3,720 金');
     expect(gDual100Drawer).toContain('fm-breakdown-summary');
 
-    const steadyPace3 = { kind: 'valid' as const, values: { mode: 'pace' as const, paceMinutes: 3 as const, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, mahayana: true, requiresQueue: false } };
+    const steadyPace3 = { kind: 'valid' as const, values: { ...defaultFormationSteadyValues(false), mahayana: true } };
     const benEleRoute = civFormationContent.find((c) => c.civ === 'Bengalis')!.routes.find((r) => r.id === 'bengalis-elephant-elephant-archer')!;
     const benEle = (await projectFormationBundle('Bengalis', benEleRoute, FORMATION_CATALOG, { steadyQuery: steadyPace3 }))!;
     expect(renderDrawer('Bengalis', benEle)).toContain('单价与配比 · 自动 65.9 人口');

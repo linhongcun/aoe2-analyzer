@@ -424,3 +424,75 @@ test('冷启动双向加载顺序下模型锚点自动展开、聚焦、顶栏�
     }
   }
 });
+
+test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离、共缩编切换与破坏性清除', async ({ page }) => {
+  test.setTimeout(120_000);
+  const civFormHits: string[] = [];
+  const relicHits: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().includes('/assets/civFormations-')) civFormHits.push(req.url());
+    if (req.url().includes('/assets/relicIncome-')) relicHits.push(req.url());
+  });
+
+  const url = buildMixedDuelHash(
+    { civ: 'Franks', age: '4', techs: ['67'], rows: [{ uid: '569', qty: '10' }] },
+    { civ: 'Britons', age: '4', techs: ['199'], rows: [{ uid: '359', qty: '10' }] },
+  );
+  await openRoute(page, url, '[data-testid="mix-steady-load-trigger"]', { viewport: { width: 1280, height: 900 } });
+  expect(civFormHits).toHaveLength(0);
+  expect(relicHits).toHaveLength(0);
+
+  // issue 2586 协同位置红线：#duel-mode-mix 首次 Tab 到 .mix-rules > details > summary，二次 Tab 到稳态载入按钮
+  const rulesSummary = page.locator('.mix-rules > details > summary');
+  await page.locator('#duel-mode-mix').focus();
+  await page.keyboard.press('Tab');
+  await expect(rulesSummary).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('mix-steady-load-trigger')).toBeFocused();
+
+  // 打开弹窗：仅加载 civFormations，零加载 relicIncome
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('mix-steady-modal')).toBeVisible();
+  await expect(page.getByTestId('mix-steady-route-a')).toBeEnabled();
+  expect(relicHits).toHaveLength(0);
+
+  // 选图皮 vs 不列颠（3.0 分）：156 vs 113 -> 120 vs 87
+  await page.locator('#mix-steady-civ-a').click();
+  await page.locator('.cp-panel .cp-q').fill('图皮');
+  await page.keyboard.press('Escape'); // 双层 Esc：先关 CivPicker，不关外层弹窗
+  await expect(page.locator('.cp-panel')).toHaveCount(0);
+  await expect(page.getByTestId('mix-steady-modal')).toBeVisible();
+  await page.locator('#mix-steady-civ-a').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Tupi"]').click();
+  await page.getByTestId('mix-steady-route-a').selectOption({ value: 'tupi-blackwood-halberdier' });
+  await page.getByTestId('mix-steady-route-b').selectOption({ value: 'britons-imperial-arbalester-halberdier' });
+  await expect(page.getByTestId('mix-steady-preview')).toContainText('156');
+  await expect(page.getByTestId('mix-steady-preview')).toContainText('120');
+  await expect(page.getByTestId('mix-steady-preview')).toContainText('87');
+  await expectNoHorizontalOverflow(page, 'steady modal 1280');
+  await expectAxeClean(page, 'steady modal 1280', { include: '[data-testid="mix-steady-modal"]', tags: AXE_WCAG21 });
+
+  // 确认载入 -> 横幅出现并支持双向切换
+  await page.getByTestId('mix-steady-confirm').click();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toBeVisible();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('156');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('120');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('113');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('87');
+  await page.getByTestId('mix-steady-toggle-scale').click();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('已切至原规模快速解析');
+  await expect(page.getByTestId('mix-steady-toggle-scale')).toBeFocused();
+  await page.getByTestId('mix-steady-toggle-scale').click();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('等比共缩编');
+
+  // 破坏性清除：80 -> 79 -> 80 不复活旧横幅
+  const qty0 = page.locator('#mix-a-qty-0');
+  await qty0.fill('79');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toHaveCount(0);
+  await qty0.fill('80');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toHaveCount(0);
+
+  // 移动端 360 溢出与无障碍
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expectNoHorizontalOverflow(page, 'mixed steady 360');
+});

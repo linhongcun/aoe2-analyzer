@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { civByEn, civs } from '../../../data';
 import { parseFormationsQuery, type FormationBatchQuery, type FormationQueueQuery } from '../../../domain/formationRoute';
+import { useRelicIncomeData } from '../../../shared/hooks/useRelicIncomeData';
 import { useCoreTrees, useLazyResource } from '../../../shared/utils/useCoreTrees';
 import { serializeBatchKey, serializeQueueKey } from './formationQueryParams';
-import { serializeFormationSteadyKey, type FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
+import { defaultFormationSteadyValues, serializeFormationSteadyKey, type FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
+import type { ProductionCalculateOptions } from '../../../domain/productionSupplyTypes';
 import {
   civFormationsCache, clearCachedProjectedRoutes, formationProjectionKey, getCachedProjectedBundle,
   getLastCachedAgeBundle, getLastCachedRouteBundle, loadCivFormations, projectFormationBundleCached,
@@ -13,12 +15,12 @@ import type { FormationAge } from './useFormationsOrigin';
 
 const DEFAULT_BATCH_QUERY: FormationBatchQuery = { kind: 'valid', values: { hasExplicitTotal: false } };
 const DEFAULT_QUEUE_QUERY: FormationQueueQuery = { kind: 'default' };
-const DEFAULT_STEADY_QUERY: FormationSteadyQuery = { kind: 'valid', values: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false } };
+const DEFAULT_STEADY_QUERY: FormationSteadyQuery = { kind: 'valid', values: defaultFormationSteadyValues(false) };
 const INITIAL_PROJECTION: { readonly key: string; readonly bundle: ProjectedFormationBundle | null; readonly error: boolean } = { key: '', bundle: null, error: false };
 const validQueryAge = (age: { kind: string; age?: number }): FormationAge | undefined =>
   age.kind === 'explicit' && (age.age === 2 || age.age === 3 || age.age === 4) ? age.age : undefined;
 
-export function useFormationsProjection(search: string) {
+export function useFormationsProjection(search: string, supplyPanelOpen = false) {
   const queryState = useMemo(() => parseFormationsQuery(search, civs), [search]);
   const ageInvalid = queryState.age.kind === 'invalid';
   const queryAge = validQueryAge(queryState.age);
@@ -69,14 +71,22 @@ export function useFormationsProjection(search: string) {
   const batchQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.batch : DEFAULT_BATCH_QUERY), [queryState]);
   const queueQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.queue : DEFAULT_QUEUE_QUERY), [queryState]);
   const steadyQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.steady : DEFAULT_STEADY_QUERY), [queryState]);
+  const needsRelicData = Boolean(shouldLoad && effectiveAge === 4 && steadyQuery.kind === 'valid' && steadyQuery.values.relics > 0);
+  const relic = useRelicIncomeData(Boolean(shouldLoad && effectiveAge === 4 && (supplyPanelOpen || needsRelicData)));
+  const relicBlocked = Boolean(needsRelicData && !relic.data);
+  const relicKey = !needsRelicData ? 'relic:none' : relic.data ? 'relic:ready' : relic.error ? 'relic:error' : 'relic:loading';
+  const productionOptions = useMemo<ProductionCalculateOptions | undefined>(
+    () => (relic.data ? { relicData: relic.data } : relic.error ? { relicLoadError: true } : undefined),
+    [relic.data, relic.error],
+  );
   const batchKey = serializeBatchKey(batchQuery);
   const queueKey = serializeQueueKey(queueQuery);
   const steadyKey = serializeFormationSteadyKey(steadyQuery);
-  const projectionKey = activeRoute && !pickInvalid ? formationProjectionKey(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, batchKey, queueKey, steadyKey) : '';
+  const projectionKey = activeRoute && !pickInvalid ? formationProjectionKey(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, batchKey, queueKey, steadyKey, relicKey) : '';
 
   const cachedBundle = useMemo(
-    () => (projectionKey && catalog && activeRoute ? (getCachedProjectedBundle(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, catalog, batchKey, queueKey, steadyKey) ?? null) : null),
-    [activeCivEn, activeRoute, batchKey, canonicalPick, catalog, projectionKey, queueKey, steadyKey],
+    () => (projectionKey && catalog && activeRoute ? (getCachedProjectedBundle(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, catalog, batchKey, queueKey, steadyKey, relicKey) ?? null) : null),
+    [activeCivEn, activeRoute, batchKey, canonicalPick, catalog, projectionKey, queueKey, relicKey, steadyKey],
   );
 
   const [projection, setProjection] = useState(INITIAL_PROJECTION);
@@ -88,27 +98,31 @@ export function useFormationsProjection(search: string) {
     if (!shouldLoad || !activeCivEn || !formationsData || !catalog || !activeRoute || pickInvalid || !projectionKey || cachedBundle) return;
     let live = true;
     const seq = ++projectionSeqRef.current;
-    projectFormationBundleCached(formationsData, activeCivEn, activeRoute, canonicalPick, rawPickForProjection, { batchKey, queueKey, steadyKey, batchQuery, queueQuery, steadyQuery }, catalog).then(
+    projectFormationBundleCached(
+      formationsData, activeCivEn, activeRoute, canonicalPick, rawPickForProjection,
+      { batchKey, queueKey, steadyKey, relicKey, batchQuery, queueQuery, steadyQuery, productionOptions, relicBlocked },
+      catalog,
+    ).then(
       (bundle) => { if (live && projectionSeqRef.current === seq) { setProjection({ key: projectionKey, bundle, error: false }); setRetryingCiv(null); } },
       () => { if (live && projectionSeqRef.current === seq) { setProjection({ key: projectionKey, bundle: null, error: true }); setRetryingCiv(null); } },
     );
     return () => { live = false; };
-  }, [activeCivEn, activeRoute, batchKey, batchQuery, cachedBundle, canonicalPick, catalog, formationsData, pickInvalid, projectionAttempt, projectionKey, queueKey, queueQuery, rawPickForProjection, shouldLoad, steadyKey, steadyQuery]);
+  }, [activeCivEn, activeRoute, batchKey, batchQuery, cachedBundle, canonicalPick, catalog, formationsData, pickInvalid, productionOptions, projectionAttempt, projectionKey, queueKey, queueQuery, rawPickForProjection, relicBlocked, relicKey, shouldLoad, steadyKey, steadyQuery]);
 
   const activeBundle = cachedBundle ?? (projection.key === projectionKey ? projection.bundle : null);
   useEffect(() => {
-    if (activeBundle && activeCivEn && activeRoute && catalog) recordLastRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, activeBundle, catalog);
-  }, [activeBundle, activeCivEn, activeRoute, catalog]);
+    if (activeBundle && !relicBlocked && activeCivEn && activeRoute && catalog) recordLastRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, activeBundle, catalog);
+  }, [activeBundle, activeCivEn, activeRoute, catalog, relicBlocked]);
 
   const fallbackBundle = (prefix: string, cached: ProjectedFormationBundle | undefined) =>
-    !activeBundle && prefix ? (cached ?? (projection.bundle && projection.key.startsWith(prefix) ? projection.bundle : null)) : null;
+    !activeBundle && !relicBlocked && prefix ? (cached ?? (projection.bundle && projection.key.startsWith(prefix) ? projection.bundle : null)) : null;
   const pendingSameRouteBundle = activeCivEn && activeRoute
     ? fallbackBundle(`${activeCivEn}|${activeRoute.age}|${activeRoute.id}|`, catalog ? getLastCachedRouteBundle(activeCivEn, activeRoute.age, activeRoute.id, catalog) : undefined)
     : null;
   const pendingSameAgeBundle = activeCivEn && activeRoute
     ? fallbackBundle(`${activeCivEn}|${activeRoute.age}|`, catalog ? getLastCachedAgeBundle(activeCivEn, activeRoute.age, catalog) : undefined)
     : null;
-  const displayedBundle = activeBundle ?? pendingSameRouteBundle ?? pendingSameAgeBundle;
+  const displayedBundle = relicBlocked ? activeBundle : (activeBundle ?? pendingSameRouteBundle ?? pendingSameAgeBundle);
   const projectionPending = Boolean(!activeBundle && (pendingSameRouteBundle || pendingSameAgeBundle));
   const projectionError = Boolean(projectionKey && projection.key === projectionKey && projection.error);
   const anyResourcePending = corePending || treesPending || formationsPending;
@@ -131,5 +145,6 @@ export function useFormationsProjection(search: string) {
     catalog, allRoutes, explicitRouteId, routeInvalid, effectiveAge, ageRoutes, formalRoutes, candidateRoutes, activeRoute,
     candidateOnly, pickInvalid, canonicalPick, batchQuery, queueQuery, steadyQuery, batchKey, queueKey, steadyKey, activeBundle, displayedBundle,
     projectionPending, projectionError, anyResourcePending, anyResourceError, isRetrying, handleRetry, clearRetryingCiv,
+    relic, relicKey, relicBlocked, needsRelicData, productionOptions,
   };
 }

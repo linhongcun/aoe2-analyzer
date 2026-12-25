@@ -402,3 +402,35 @@ test('semantic colors: army-supply neutral spend/diff and train-total estimate w
   await expect(page.getByTestId('production-step-diff')).toContainText('(−150)');
   await checkNeutral('dark@1280 army-supply -1');
 });
+
+test('issue 2584: 勃艮第稳态与供给双向无损往返、恢复默认清科技防复活与回执关闭焦点', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openRoute(page, '/formations?civ=Burgundians&age=4&route=burgundians-halberdier-handcannon-bbc&unlock=47&pace=2&reseed=1', '[data-testid="fm-action-production"]', { viewport: { width: 1280, height: 900 } });
+  await page.getByTestId('fm-action-production').click();
+  await expect(page).toHaveURL(/#\/production\?.*fm=/);
+  await expect(page.getByTestId('production-origin-banner')).toBeVisible();
+
+  // 展开供给并设置 5 件圣物（含前导零 05）与葡萄园
+  await page.locator('#production-supply-toggle').click();
+  await page.getByLabel('启用多元供给与文明采集修正').check();
+  const relicInput = page.locator('#production-supply-relics');
+  await relicInput.fill('05');
+  await relicInput.press('Enter');
+  await expect(page.getByTestId('production-origin-diff')).toContainText('圣物从 0 件调到 5 件');
+
+  // 不改队列应用带回 -> 保留 pace=2、reseed=1、relics=5，不写 queue
+  await page.getByTestId('production-apply-backfill').click();
+  await expect(page).toHaveURL(/#\/formations\?.*pace=2/);
+  await expect(page).toHaveURL(/reseed=1/);
+  await expect(page).toHaveURL(/relics=5/);
+  await expect(page).not.toHaveURL(/queue=/);
+  await expect(page.getByTestId('fm-steady-relics-extra')).toContainText('5 件（来自持续生产）');
+  await expectNoHorizontalOverflow(page, 'roundtrip 1280');
+
+  // 关闭回执 -> 焦点回到 #fm-steady-heading；收起摘要芯片显示 圣物 5 件，展开不再附来源后缀
+  await page.getByTestId('fm-dismiss-backfill-summary').click();
+  await expect(page.locator('#fm-steady-heading')).toBeFocused();
+  await expect(page.getByTestId('fm-steady-supply-toggle')).toContainText('圣物 5 件');
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  await expect(page.getByTestId('fm-steady-relics-extra')).toHaveText('5 件');
+});

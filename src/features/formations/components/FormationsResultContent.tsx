@@ -1,5 +1,6 @@
 import type { FormalLineupOption } from '../../../domain/civFormations';
 import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
+import type { SameCivSteadyAlternative } from '../../../domain/formationSteadyAnalysis';
 import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
 import type { useFormationGoldSlider } from '../logic/useFormationGoldSlider';
 import type { useFormationsBatchControls } from '../logic/useFormationsBatchControls';
@@ -33,6 +34,13 @@ interface FormationsResultContentProps {
   readonly backfillReceipt?: FormationBackfillReceipt | null;
   readonly onResetDefaultImperial: () => void;
   readonly onDismissBackfillReceipt: () => void;
+  readonly supplyPanelOpen: boolean;
+  readonly hasSupplyDraftError: boolean;
+  readonly hasBackfillRelicSource: boolean;
+  readonly onToggleSupplyPanel: () => void;
+  readonly onSupplyDraftErrorChange: (hasError: boolean) => void;
+  readonly onSwitchAlternative: (alt: SameCivSteadyAlternative) => void;
+  readonly onOpenSteadyDetails: () => void;
   readonly goldSlider: ReturnType<typeof useFormationGoldSlider>;
   readonly onPickCiv: (civEn: string) => void;
   readonly onAgeRetry: () => void;
@@ -90,7 +98,7 @@ export function FormationsResultContent(props: FormationsResultContentProps) {
     </p>
   ) : null;
 
-  if (!displayedBundle && !canUseAgeShell) {
+  if (!displayedBundle && !canUseAgeShell && !proj.relicBlocked) {
     return (
       <section className="formations-result-card ds-stack-md" data-testid="formations-result">
         {mismatchBanner}
@@ -128,6 +136,15 @@ export function FormationsResultContent(props: FormationsResultContentProps) {
         backfillReceipt={props.backfillReceipt}
         onResetDefaultImperial={props.onResetDefaultImperial}
         onDismissBackfillReceipt={props.onDismissBackfillReceipt}
+        relic={proj.relic}
+        relicBlocked={proj.relicBlocked}
+        supplyPanelOpen={props.supplyPanelOpen}
+        hasSupplyDraftError={props.hasSupplyDraftError}
+        hasBackfillRelicSource={props.hasBackfillRelicSource}
+        onToggleSupplyPanel={props.onToggleSupplyPanel}
+        onSupplyDraftErrorChange={props.onSupplyDraftErrorChange}
+        onSwitchAlternative={props.onSwitchAlternative}
+        onOpenSteadyDetails={props.onOpenSteadyDetails}
         goldSlider={props.goldSlider}
         onDetailsOpenChange={props.onDetailsOpenChange}
         onSelectLineupOption={props.onSelectLineupOption}

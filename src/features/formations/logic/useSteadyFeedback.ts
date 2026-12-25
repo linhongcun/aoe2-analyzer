@@ -77,11 +77,6 @@ export function useSteadyFeedback(options: {
     const modeLabel = formatSteadyModeBadge({
       mode: steady.mode,
       paceMinutes,
-      splitVillagerPop: 100,
-      sites: [],
-      walk: 3,
-      farm: 1,
-      requiresQueue: steady.mode === 'bldg',
     });
     const autoLabel = ev.hasExplicitTotal ? `手动 ${fmtPopValue(ev.total)} 人口` : '自动';
     const armyPop = fmtPopMilli(steady.heroPopMilli + steady.remainingPopMilli);

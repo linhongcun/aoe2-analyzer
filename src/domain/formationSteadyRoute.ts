@@ -1,8 +1,20 @@
 /** 帝王 200 人口稳态 URL 参数轻编解码（零 CORE / eco / production 依赖，可被页面入口安全静态导入）。 */
 import { FORMATION_PRODUCTION_ROW_LIMIT } from './formationBatchAlloc';
 import type { FormationQueueRowSpec } from './formationBatchRoute';
+import {
+  LEDGER_RESOURCE_ORDER,
+  SUPPLY_FEITORIA_MAX,
+  SUPPLY_LIVESTOCK_MAX,
+  SUPPLY_RELIC_MAX,
+  SUPPLY_TUNTIAN_MAX,
+} from './productionSupplyTypes';
+import type { GatherRes } from './realCost';
 
-export const FORMATION_STEADY_QUERY_KEYS = ['sm', 'pace', 'sv', 'sites', 'sw', 'sf', 'stech', 'maha'] as const;
+export const FORMATION_STEADY_QUERY_KEYS = [
+  'sm', 'pace', 'sv', 'sites', 'sw', 'sf', 'stech', 'maha',
+  'reseed',
+  'relics', 'ath', 'feit', 'fc', 'msheep', 'mcow', 'tunt', 'vin', 'pm', 'tuntian',
+] as const;
 export const FORMATION_STEADY_POP_CAP_MILLI = 200_000;
 export const FORMATION_STEADY_DEFAULT_WALK = 3;
 export const FORMATION_STEADY_DEFAULT_FARM = 1;
@@ -24,6 +36,28 @@ export interface FormationSteadyQueryValues {
   readonly stech?: FormationSteadyTechOverride;
   /** undefined 表示按文明默认（孟加拉帝王开，大乘；其他文明无关）。 */
   readonly mahayana?: boolean;
+  /** 是否计入农田补种木耗闭环（issue 2584，默认关）。 */
+  readonly closeFarmReseed: boolean;
+  /** 圣物数量（0..20，默认 0）。 */
+  readonly relics: number;
+  /** 无神论（默认关）。 */
+  readonly atheism: boolean;
+  /** 葡萄牙大商站座数（0..10，默认 0）。 */
+  readonly feitoria: number;
+  /** 格鲁吉亚强化教堂光环覆盖资源（按 LEDGER_RESOURCE_ORDER 归一）。 */
+  readonly churchAura: readonly GatherRes[];
+  /** 瞿折罗磨坊绵羊数量（0..30，默认 0）。 */
+  readonly millSheep: number;
+  /** 瞿折罗磨坊牛数量（0..30，默认 0）。 */
+  readonly millCows: number;
+  /** 魏屯田开关（默认关）。 */
+  readonly tuntian: boolean;
+  /** 魏屯田合资格陆军存量（0..200，默认 0）。 */
+  readonly tuntianSoldiers: number;
+  /** 勃艮第葡萄园开关（默认关）。 */
+  readonly vineyards: boolean;
+  /** 越南纸币开关（默认关）。 */
+  readonly paperMoney: boolean;
   /** queue 本身仍由一期 queue 编解码负责，这里只记录 sm=bldg 是否需要它。 */
   readonly requiresQueue: boolean;
 }
@@ -40,11 +74,29 @@ export interface FormationSteadySearchParams {
   readonly sf?: number | string;
   readonly stech?: string;
   readonly maha?: string;
+  readonly reseed?: string;
+  readonly relics?: number | string;
+  readonly ath?: string;
+  readonly feit?: number | string;
+  readonly fc?: string;
+  readonly msheep?: number | string;
+  readonly mcow?: number | string;
+  readonly tunt?: number | string;
+  readonly vin?: string;
+  readonly pm?: string;
+  readonly tuntian?: string;
 }
 
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
+const NON_NEG_CANONICAL_INT_RE = /^(?:0|[1-9]\d*)$/;
 const DISTANCE_RE = /^\d+(?:\.\d+)?$/;
 const TECH_LIST_RE = /^[1-9]\d*(?:\.[1-9]\d*)*$/;
+const FC_TOKEN_TO_RES: Readonly<Record<string, GatherRes>> = {
+  food: 'Food',
+  wood: 'Wood',
+  gold: 'Gold',
+  stone: 'Stone',
+};
 
 const invalid = (reason: string): FormationSteadyQuery => ({ kind: 'invalid', reason });
 
@@ -56,6 +108,30 @@ function parseDistance(raw: string): number | null {
   if (!DISTANCE_RE.test(raw)) return null;
   const n = Number(raw);
   return Number.isFinite(n) && n >= 0 && n <= 10 ? n : null;
+}
+
+function parseBoundedInt(raw: string, max: number): number | null {
+  if (!NON_NEG_CANONICAL_INT_RE.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= 0 && n <= max ? n : null;
+}
+
+function parseChurchAura(raw: string): readonly GatherRes[] | null {
+  if (!raw) return null;
+  const mapped: GatherRes[] = [];
+  for (const token of raw.split(',')) {
+    const res = FC_TOKEN_TO_RES[token];
+    if (!res || mapped.includes(res)) return null;
+    mapped.push(res);
+  }
+  return LEDGER_RESOURCE_ORDER.filter((r) => mapped.includes(r));
+}
+
+function parseFlagOne(params: URLSearchParams, key: string, label: string): { ok: true; value: boolean } | { ok: false; reason: string } {
+  if (!params.has(key)) return { ok: true, value: false };
+  const raw = params.get(key);
+  if (raw !== '1') return { ok: false, reason: `链接中的${label}参数无效。` };
+  return { ok: true, value: true };
 }
 
 function parsePace(raw: string): FormationSteadyPace | null {
@@ -97,8 +173,50 @@ export function defaultFormationSteadyValues(queuePresent: boolean): FormationSt
     sites: [],
     walk: FORMATION_STEADY_DEFAULT_WALK,
     farm: FORMATION_STEADY_DEFAULT_FARM,
+    closeFarmReseed: false,
+    relics: 0,
+    atheism: false,
+    feitoria: 0,
+    churchAura: [],
+    millSheep: 0,
+    millCows: 0,
+    tuntian: false,
+    tuntianSoldiers: 0,
+    vineyards: false,
+    paperMoney: false,
     requiresQueue: queuePresent,
   };
+}
+
+/** 切换文明时剥离异文明专属稳态供给，保留通用节奏、距离、补种闭环、圣物与无神论。 */
+export function stripCivSpecificSteadyValues(
+  values: FormationSteadyQueryValues,
+  nextCiv: string,
+): FormationSteadyQueryValues {
+  return {
+    ...values,
+    mahayana: nextCiv === 'Bengalis' ? values.mahayana : undefined,
+    feitoria: nextCiv === 'Portuguese' ? values.feitoria : 0,
+    churchAura: nextCiv === 'Georgians' ? values.churchAura : [],
+    millSheep: nextCiv === 'Gurjaras' ? values.millSheep : 0,
+    millCows: nextCiv === 'Gurjaras' ? values.millCows : 0,
+    tuntian: nextCiv === 'Wei' ? values.tuntian : false,
+    tuntianSoldiers: nextCiv === 'Wei' ? values.tuntianSoldiers : 0,
+    vineyards: nextCiv === 'Burgundians' ? values.vineyards : false,
+    paperMoney: nextCiv === 'Vietnamese' ? values.paperMoney : false,
+  };
+}
+
+export function hasNonDefaultSteadySupply(civ: string, values: FormationSteadyQueryValues): boolean {
+  if (values.relics > 0 || values.atheism) return true;
+  if (civ === 'Bengalis' && values.mahayana === false) return true;
+  if (civ === 'Portuguese' && values.feitoria > 0) return true;
+  if (civ === 'Georgians' && values.churchAura.length > 0) return true;
+  if (civ === 'Gurjaras' && (values.millSheep > 0 || values.millCows > 0)) return true;
+  if (civ === 'Wei' && (values.tuntian || values.tuntianSoldiers > 0)) return true;
+  if (civ === 'Burgundians' && values.vineyards) return true;
+  if (civ === 'Vietnamese' && values.paperMoney) return true;
+  return false;
 }
 
 /** 解析帝王稳态键。age !== 4 的清理由导航层负责；本函数仍严格识别坏值，避免坏键被静默洗白。 */
@@ -155,6 +273,54 @@ export function parseFormationSteadyParams(params: URLSearchParams): FormationSt
     mahayana = raw === '1';
   }
 
+  const reseedFlag = parseFlagOne(params, 'reseed', '农田补种闭环');
+  if (!reseedFlag.ok) return invalid(reseedFlag.reason);
+  const athFlag = parseFlagOne(params, 'ath', '无神论');
+  if (!athFlag.ok) return invalid(athFlag.reason);
+  const tuntianFlag = parseFlagOne(params, 'tuntian', '屯田');
+  if (!tuntianFlag.ok) return invalid(tuntianFlag.reason);
+  const vinFlag = parseFlagOne(params, 'vin', '葡萄园');
+  if (!vinFlag.ok) return invalid(vinFlag.reason);
+  const pmFlag = parseFlagOne(params, 'pm', '纸币');
+  if (!pmFlag.ok) return invalid(pmFlag.reason);
+
+  let relics = 0;
+  if (params.has('relics')) {
+    const parsed = parseBoundedInt(params.get('relics')!, SUPPLY_RELIC_MAX);
+    if (parsed === null) return invalid('链接中的圣物数量无效。');
+    relics = parsed;
+  }
+  let feitoria = 0;
+  if (params.has('feit')) {
+    const parsed = parseBoundedInt(params.get('feit')!, SUPPLY_FEITORIA_MAX);
+    if (parsed === null) return invalid('链接中的大商站座数无效。');
+    feitoria = parsed;
+  }
+  let churchAura: readonly GatherRes[] = [];
+  if (params.has('fc')) {
+    const parsed = parseChurchAura(params.get('fc')!);
+    if (parsed === null) return invalid('链接中的强化教堂光环参数无效。');
+    churchAura = parsed;
+  }
+  let millSheep = 0;
+  if (params.has('msheep')) {
+    const parsed = parseBoundedInt(params.get('msheep')!, SUPPLY_LIVESTOCK_MAX);
+    if (parsed === null) return invalid('链接中的磨坊绵羊数量无效。');
+    millSheep = parsed;
+  }
+  let millCows = 0;
+  if (params.has('mcow')) {
+    const parsed = parseBoundedInt(params.get('mcow')!, SUPPLY_LIVESTOCK_MAX);
+    if (parsed === null) return invalid('链接中的磨坊牛数量无效。');
+    millCows = parsed;
+  }
+  let tuntianSoldiers = 0;
+  if (params.has('tunt')) {
+    const parsed = parseBoundedInt(params.get('tunt')!, SUPPLY_TUNTIAN_MAX);
+    if (parsed === null) return invalid('链接中的屯田陆军存量无效。');
+    tuntianSoldiers = parsed;
+  }
+
   const effectiveMode: FormationSteadyMode = mode ?? (queuePresent ? 'bldg' : 'pace');
   if (effectiveMode !== 'pace' && params.has('pace')) return invalid('战损节奏仅在按战损节奏模式下有效。');
   if (effectiveMode !== 'split' && params.has('sv')) return invalid('目标农人口仅在按农军人口模式下有效。');
@@ -172,9 +338,26 @@ export function parseFormationSteadyParams(params: URLSearchParams): FormationSt
       farm,
       ...(stech !== undefined ? { stech } : {}),
       ...(mahayana !== undefined ? { mahayana } : {}),
+      closeFarmReseed: reseedFlag.value,
+      relics,
+      atheism: athFlag.value,
+      feitoria,
+      churchAura,
+      millSheep,
+      millCows,
+      tuntian: tuntianFlag.value,
+      tuntianSoldiers,
+      vineyards: vinFlag.value,
+      paperMoney: pmFlag.value,
       requiresQueue: effectiveMode === 'bldg',
     },
   };
+}
+
+export function formatChurchAuraParam(aura: readonly GatherRes[]): string {
+  return [...new Set(aura.filter((r) => (LEDGER_RESOURCE_ORDER as readonly string[]).includes(r)).map((r) => r.toLowerCase()))]
+    .sort()
+    .join(',');
 }
 
 export function appendFormationSteadySearchParams(query: URLSearchParams, params: FormationSteadySearchParams): void {
@@ -186,6 +369,17 @@ export function appendFormationSteadySearchParams(query: URLSearchParams, params
   if (params.sf !== undefined) query.set('sf', String(params.sf));
   if (params.stech !== undefined) query.set('stech', params.stech);
   if (params.maha !== undefined) query.set('maha', params.maha);
+  if (params.reseed !== undefined) query.set('reseed', params.reseed);
+  if (params.relics !== undefined) query.set('relics', String(params.relics));
+  if (params.ath !== undefined) query.set('ath', params.ath);
+  if (params.feit !== undefined) query.set('feit', String(params.feit));
+  if (params.fc !== undefined) query.set('fc', params.fc);
+  if (params.msheep !== undefined) query.set('msheep', String(params.msheep));
+  if (params.mcow !== undefined) query.set('mcow', String(params.mcow));
+  if (params.tunt !== undefined) query.set('tunt', String(params.tunt));
+  if (params.vin !== undefined) query.set('vin', params.vin);
+  if (params.pm !== undefined) query.set('pm', params.pm);
+  if (params.tuntian !== undefined) query.set('tuntian', params.tuntian);
 }
 
 export function formatFormationSteadySites(rows: readonly FormationSteadySiteSpec[]): string {
@@ -205,6 +399,17 @@ export function serializeFormationSteadyKey(query: FormationSteadyQuery): string
     String(v.farm),
     stech,
     v.mahayana === undefined ? 'default' : v.mahayana ? '1' : '0',
+    v.closeFarmReseed ? '1' : '0',
+    String(v.relics),
+    v.atheism ? '1' : '0',
+    String(v.feitoria),
+    formatChurchAuraParam(v.churchAura),
+    String(v.millSheep),
+    String(v.millCows),
+    v.tuntian ? '1' : '0',
+    String(v.tuntianSoldiers),
+    v.vineyards ? '1' : '0',
+    v.paperMoney ? '1' : '0',
   ].join('|');
 }
 

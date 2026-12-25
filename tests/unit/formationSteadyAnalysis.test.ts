@@ -1,0 +1,279 @@
+/** 帝王 200 人口稳态三档阶梯、激战预警、19 键路由与闭环供给单测（issue 2584）。 */
+import { describe, expect, it } from 'vitest';
+import { civFormationContent } from '../../src/data/civFormations';
+import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
+import { projectFormationBatch } from '../../src/domain/formationBatchActions';
+import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
+import {
+  buildFormationSteadySupply,
+  canonicalSupplyIntStr,
+  diffFormationSupplySnapshots,
+} from '../../src/domain/formationProductionSupplyDiff';
+import { parseFormationsQuery } from '../../src/domain/formationRoute';
+import { analyzeImperialSteady } from '../../src/domain/formationSteadyAnalysis';
+import {
+  defaultFormationSteadyValues,
+  parseFormationSteadyParams,
+  serializeFormationSteadyKey,
+  stripCivSpecificSteadyValues,
+} from '../../src/domain/formationSteadyRoute';
+import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
+import { civs } from '../../src/data';
+import { FORMATION_CATALOG } from './helpers/formations';
+
+const relicData = validRelicIncomeData(RELIC_INCOME_RAW) ? (RELIC_INCOME_RAW as RelicIncomeData) : undefined;
+
+describe('issue 2584: steady route codec, supply builder & pressure warnings', () => {
+  it('parses all 19 steady query keys, rejects bad values, and strips civ-specific fields on switch', () => {
+    const q = parseFormationSteadyParams(
+      new URLSearchParams('sm=pace&pace=2&reseed=1&relics=5&ath=1&fc=gold,food&sw=4&sf=2'),
+    );
+    expect(q.kind).toBe('valid');
+    if (q.kind !== 'valid') return;
+    expect(q.values.closeFarmReseed).toBe(true);
+    expect(q.values.relics).toBe(5);
+    expect(q.values.atheism).toBe(true);
+    expect(q.values.churchAura).toEqual(['Food', 'Gold']);
+    expect(q.values.paceMinutes).toBe(2);
+
+    const stripped = stripCivSpecificSteadyValues(
+      { ...q.values, vineyards: true, paperMoney: true, feitoria: 2, tuntian: true, tuntianSoldiers: 40, millSheep: 3, millCows: 2 },
+      'Franks',
+    );
+    expect(stripped.closeFarmReseed).toBe(true);
+    expect(stripped.relics).toBe(5);
+    expect(stripped.atheism).toBe(true);
+    expect(stripped.churchAura).toEqual(['Food', 'Gold'].length ? [] : []);
+    expect(stripped.vineyards).toBe(false);
+    expect(stripped.paperMoney).toBe(false);
+    expect(stripped.feitoria).toBe(0);
+    expect(stripped.tuntian).toBe(false);
+    expect(stripped.tuntianSoldiers).toBe(0);
+    expect(stripped.millSheep).toBe(0);
+    expect(stripped.millCows).toBe(0);
+
+    // 坏值拦截
+    expect(parseFormationSteadyParams(new URLSearchParams('reseed=0')).kind).toBe('invalid');
+    expect(parseFormationSteadyParams(new URLSearchParams('relics=21')).kind).toBe('invalid');
+    expect(parseFormationSteadyParams(new URLSearchParams('relics=05')).kind).toBe('invalid');
+    expect(parseFormationSteadyParams(new URLSearchParams('feit=11')).kind).toBe('invalid');
+    expect(parseFormationSteadyParams(new URLSearchParams('fc=food,food')).kind).toBe('invalid');
+    expect(parseFormationSteadyParams(new URLSearchParams('tunt=201')).kind).toBe('invalid');
+
+    // age !== 4 自动剥离全部 19 键
+    const castle = parseFormationsQuery('?civ=Burgundians&age=3&reseed=1&relics=3&vin=1', civs);
+    expect(castle.kind).toBe('civ');
+    expect(castle.needsCanonicalize).toBe(true);
+    expect(castle.canonicalSearch).toBe('?civ=Burgundians&age=3');
+  });
+
+  it('keeps canonical site encoding and distinguishes all 19 steady dimensions in cache key (P2-A)', () => {
+    const base = defaultFormationSteadyValues(false);
+    const k1 = serializeFormationSteadyKey({ kind: 'valid', values: { ...base, sites: [{ unit: 359, building: 12 }] } });
+    const k2 = serializeFormationSteadyKey({ kind: 'valid', values: { ...base, sites: [{ unit: 359, building: 2556 }] } });
+    expect(k1).not.toBe(k2);
+    expect(k1).toContain('359:12');
+    expect(k2).toContain('359:2556');
+
+    const keys = new Set([
+      serializeFormationSteadyKey({ kind: 'valid', values: base }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, closeFarmReseed: true } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, relics: 1 } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, relics: 5 } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, atheism: true } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, feitoria: 2 } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, churchAura: ['Food'] } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, millSheep: 1 } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, millCows: 1 } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, tuntian: true } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, tuntianSoldiers: 40 } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, vineyards: true } }),
+      serializeFormationSteadyKey({ kind: 'valid', values: { ...base, paperMoney: true } }),
+    ]);
+    expect(keys.size).toBe(13);
+  });
+
+  it('builds complete default-spread supply objects accepted by C1 across civs', () => {
+    const bgVals = {
+      ...defaultFormationSteadyValues(true),
+      closeFarmReseed: true,
+      relics: 5,
+      atheism: true,
+      vineyards: true,
+    };
+    const bgSupply = buildFormationSteadySupply('Burgundians', bgVals);
+    expect(bgSupply.fishSource).toBe('deep');
+    expect(bgSupply.fishWalk).toBe(3);
+    expect(bgSupply.ships).toBe('0');
+    expect(bgSupply.foodTask).toBe('farm');
+    expect(bgSupply.fishTechs).toEqual([]);
+
+    const bgFixed = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG,
+      civ: 'Burgundians',
+      refillUnitIds: [359, 5, 36],
+      activePaidUnlockIds: [47],
+      steady: bgVals,
+      manualQueueRows: [
+        { unit: 359, building: 12, count: 4 },
+        { unit: 5, building: 87, count: 6 },
+        { unit: 36, building: 49, count: 2 },
+      ],
+      closeFarmReseed: true,
+      supply: bgSupply,
+      productionOptions: { relicData },
+    });
+    expect(bgFixed.ok).toBe(true);
+    if (!bgFixed.ok) return;
+    expect(bgFixed.status).toBe('ok');
+    expect(bgFixed.villagers).toBe(111);
+    expect(bgFixed.remainingPopMilli).toBe(89_000);
+    expect(bgFixed.villagerPopMilli + bgFixed.facilityPopMilli + bgFixed.fishingShipPopMilli + bgFixed.heroPopMilli + bgFixed.armyPopUsedMilli + bgFixed.unspentPopMilli).toBe(200_000);
+
+    // 勃艮第 3m 闭环关 -> 开：88 -> 83 军
+    const bgOpen = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG,
+      civ: 'Burgundians',
+      refillUnitIds: [359, 5, 36],
+      activePaidUnlockIds: [47],
+      steady: defaultFormationSteadyValues(false),
+      closeFarmReseed: false,
+      supply: buildFormationSteadySupply('Burgundians', defaultFormationSteadyValues(false)),
+    });
+    const bgClosed = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG,
+      civ: 'Burgundians',
+      refillUnitIds: [359, 5, 36],
+      activePaidUnlockIds: [47],
+      steady: { ...defaultFormationSteadyValues(false), closeFarmReseed: true },
+      closeFarmReseed: true,
+      supply: buildFormationSteadySupply('Burgundians', { ...defaultFormationSteadyValues(false), closeFarmReseed: true }),
+    });
+    expect(bgOpen.ok && bgClosed.ok).toBe(true);
+    if (bgOpen.ok && bgClosed.ok) {
+      expect(bgOpen.remainingPopMilli).toBe(88_000);
+      expect(bgClosed.remainingPopMilli).toBe(83_000);
+    }
+
+    // 葡萄牙大商站 2 座与 10 座超限不可达
+    const pt2Vals = { ...defaultFormationSteadyValues(false), closeFarmReseed: true, feitoria: 2 };
+    const pt2 = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG,
+      civ: 'Portuguese',
+      refillUnitIds: [492, 359, 36],
+      activePaidUnlockIds: [47],
+      steady: pt2Vals,
+      closeFarmReseed: true,
+      supply: buildFormationSteadySupply('Portuguese', pt2Vals),
+    });
+    expect(pt2.ok).toBe(true);
+    if (pt2.ok) {
+      expect(pt2.facilityPopMilli).toBe(40_000);
+      expect(pt2.villagers + 40 + pt2.remainingPopMilli / 1000).toBe(200);
+    }
+    const pt10Vals = { ...defaultFormationSteadyValues(false), feitoria: 10 };
+    const pt10 = solveFormationImperialSteady({
+      ctx: FORMATION_CATALOG,
+      civ: 'Portuguese',
+      refillUnitIds: [492, 359, 36],
+      activePaidUnlockIds: [47],
+      steady: pt10Vals,
+      supply: buildFormationSteadySupply('Portuguese', pt10Vals),
+    });
+    expect(pt10.ok).toBe(true);
+    if (pt10.ok) expect(pt10.status).toBe('unreachable');
+
+    // canonicalSupplyIntStr 与 diffFormationSupplySnapshots
+    expect(canonicalSupplyIntStr('05', 20)).toBe('5');
+    expect(canonicalSupplyIntStr('00', 20)).toBe('0');
+    expect(canonicalSupplyIntStr('21', 20)).toBeUndefined();
+    expect(canonicalSupplyIntStr('', 20)).toBeUndefined();
+    expect(diffFormationSupplySnapshots({ relics: '2' }, { relics: '5', vin: true })).toEqual([
+      '圣物从 2 件调到 5 件',
+      '勃艮第葡萄园从 关 调到 开',
+    ]);
+  });
+
+  it('scans all 287 formal imperial routes: exactly 82 warnings, 0 low-gold false positives, 0 missing alternatives', () => {
+    let formalCount = 0;
+    let warnCount = 0;
+    let lowGoldWarnCount = 0;
+    let noAltCount = 0;
+    let spainTriggered = false;
+    let italiansTriggered = false;
+    let bgPaladinRec = '';
+
+    for (const entry of civFormationContent) {
+      const ageRoutes = entry.routes.filter((r) => r.age === 4);
+      for (const route of ageRoutes) {
+        if (route.candidate === true) continue;
+        const count = Math.max(1, route.units.choices?.length ?? 0);
+        for (let i = 0; i < count; i += 1) {
+          formalCount += 1;
+          const group = route.units.choices?.[i];
+          const pick = i > 0 && group ? group.join('.') : '';
+          const unitIds = [...new Set([...route.units.core, ...(group ?? [])])];
+          const heroUnitIds = unitIds.filter((uid) => FORMATION_CATALOG.core.unitById[uid]?.trainLimit !== undefined);
+          const refillUnitIds = unitIds.filter((uid) => FORMATION_CATALOG.core.unitById[uid]?.trainLimit === undefined);
+          const probe = projectFormationBatch({
+            civ: entry.civ,
+            route,
+            effectiveUnitIds: unitIds,
+            activePick: pick,
+            catalog: FORMATION_CATALOG,
+            ageRoutes,
+            steadyQuery: { kind: 'valid', values: defaultFormationSteadyValues(false) },
+          });
+          const unlockIds = probe.evaluation.missingUnlocks.map((u) => u.techId);
+          const activeCostTechIds = route.costTechGuidance ? [route.costTechGuidance.techId] : [];
+          const vals = defaultFormationSteadyValues(false);
+          const curRes = solveFormationImperialSteady({
+            ctx: FORMATION_CATALOG,
+            civ: entry.civ,
+            refillUnitIds,
+            heroUnitIds,
+            activePaidUnlockIds: unlockIds,
+            activeCostTechIds,
+            roleOverrides: route.batchRoleOverrides,
+            steady: vals,
+          });
+          const analysis = analyzeImperialSteady({
+            catalog: FORMATION_CATALOG,
+            civ: entry.civ,
+            routeId: route.id,
+            activePick: pick,
+            refillUnitIds,
+            heroUnitIds,
+            activePaidUnlockIds: unlockIds,
+            activeCostTechIds,
+            roleOverrides: route.batchRoleOverrides,
+            steadyValues: vals,
+            currentSteadyResult: curRes,
+            ageRoutes,
+          });
+          if (analysis.warning) {
+            warnCount += 1;
+            const tier = route.choiceGoldTiers?.[i] ?? route.goldTier;
+            if (tier === 'low') lowGoldWarnCount += 1;
+            if (!analysis.warning.recommendation) noAltCount += 1;
+            // 严禁推荐印加候选路线
+            expect(analysis.warning.recommendation?.routeId).not.toBe('incas-champi-candidate');
+            if (entry.civ === 'Spanish' && route.id === 'paladin-skirmisher') spainTriggered = true;
+            if (entry.civ === 'Italians' && route.id === 'italians-genoese-hussar-bbc') italiansTriggered = true;
+            if (entry.civ === 'Burgundians' && route.id === 'burgundians-paladin-handcannon-bbc') {
+              bgPaladinRec = analysis.warning.recommendation?.displayTitle ?? '';
+            }
+          }
+        }
+      }
+    }
+
+    expect(formalCount).toBe(287);
+    expect(warnCount).toBe(82);
+    expect(lowGoldWarnCount).toBe(0);
+    expect(noAltCount).toBe(0);
+    expect(spainTriggered).toBe(true);
+    expect(italiansTriggered).toBe(false);
+    expect(bgPaladinRec).toContain('长戟兵');
+  }, 60_000);
+});

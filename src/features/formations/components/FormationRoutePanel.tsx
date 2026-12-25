@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CivFormationRoute, FormalLineupOption, FormationCatalog } from '../../../domain/civFormations';
 import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
+import type { SameCivSteadyAlternative } from '../../../domain/formationSteadyAnalysis';
 import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
+import type { RelicIncomeLoadState } from '../../../shared/hooks/useRelicIncomeData';
 import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import { describeBatchFormationActions } from '../logic/formationActions';
 import type { ProjectedFormationBundle } from '../logic/formationsLoader';
@@ -33,6 +35,15 @@ interface FormationRoutePanelProps {
   readonly backfillReceipt?: FormationBackfillReceipt | null;
   readonly onResetDefaultImperial: () => void;
   readonly onDismissBackfillReceipt: () => void;
+  readonly relic: RelicIncomeLoadState;
+  readonly relicBlocked: boolean;
+  readonly supplyPanelOpen: boolean;
+  readonly hasSupplyDraftError: boolean;
+  readonly hasBackfillRelicSource: boolean;
+  readonly onToggleSupplyPanel: () => void;
+  readonly onSupplyDraftErrorChange: (hasError: boolean) => void;
+  readonly onSwitchAlternative: (alt: SameCivSteadyAlternative) => void;
+  readonly onOpenSteadyDetails: () => void;
   readonly goldSlider: ReturnType<typeof useFormationGoldSlider>;
   readonly onDetailsOpenChange: (open: boolean) => void;
   readonly onSelectLineupOption: (option: FormalLineupOption) => void;
@@ -44,7 +55,9 @@ interface FormationRoutePanelProps {
 
 export function FormationRoutePanel({
   civ, civZh, route, bundle, candidateRoutes, catalog, stateContent, preserveMinHeight,
-  projectionPending, detailsOpen, batchControls, steadyQuery, backfillReceipt = null, onResetDefaultImperial, onDismissBackfillReceipt, goldSlider,
+  projectionPending, detailsOpen, batchControls, steadyQuery, backfillReceipt = null, onResetDefaultImperial, onDismissBackfillReceipt,
+  relic, relicBlocked, supplyPanelOpen, hasSupplyDraftError, hasBackfillRelicSource, onToggleSupplyPanel, onSupplyDraftErrorChange, onSwitchAlternative, onOpenSteadyDetails,
+  goldSlider,
   onDetailsOpenChange, onSelectLineupOption, onOpenCandidate, onBackToFormal, onNavigateTool, onEntityClick,
 }: FormationRoutePanelProps) {
   const altTriggerRef = useRef<HTMLButtonElement>(null);
@@ -58,8 +71,8 @@ export function FormationRoutePanel({
   const isPreviewing = goldSlider.isDragging || Boolean(goldSlider.previewBundle);
   const hasGlobalLinkError = Boolean(visibleBundle?.batch.evaluation.linkError);
   const hasInPlaceError = Boolean(visibleBundle?.batch.evaluation.inPlaceError);
-  const controlsDisabled = Boolean(projectionPending || batchControls.hasLocalDraftError);
-  const toolsDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError || hasInPlaceError);
+  const controlsDisabled = Boolean(projectionPending || batchControls.hasLocalDraftError || hasSupplyDraftError);
+  const toolsDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError || hasInPlaceError || relicBlocked);
   const steadyResult =
     visibleBundle?.batch.evaluation.age === 4 && visibleBundle.batch.production.steady?.ok
       ? visibleBundle.batch.production.steady
@@ -73,9 +86,9 @@ export function FormationRoutePanel({
   const priceNotice = steadyBlocked
     ? { testId: 'fm-steady-cost-blocked-note', text: '稳态余军不足，减少建筑座数后再核费。' }
     : null;
-  const showConclusion = Boolean(isImperial && steadyResult && steadyQuery.kind === 'valid' && !hasGlobalLinkError && !hasInPlaceError);
+  const showConclusion = Boolean(isImperial && !relicBlocked && steadyResult && steadyQuery.kind === 'valid' && !hasGlobalLinkError && !hasInPlaceError);
   const conclusionNode = showConclusion && steadyResult && steadyQuery.kind === 'valid' ? (
-    <FormationSteadyConclusion steady={steadyResult} steadyValues={steadyQuery.values} variant={isMobile ? 'mobile' : 'desktop'} />
+    <FormationSteadyConclusion steady={steadyResult} steadyValues={steadyQuery.values} variant={isMobile ? 'mobile' : 'desktop'} onOpenSteadyDetails={onOpenSteadyDetails} />
   ) : null;
 
   return (
@@ -139,6 +152,15 @@ export function FormationRoutePanel({
             splitInvalid={batchControls.steadySplitInvalid}
             draftError={batchControls.steadyDraftError}
             backfillReceipt={backfillReceipt}
+            relic={relic}
+            relicBlocked={relicBlocked}
+            supplyPanelOpen={supplyPanelOpen}
+            hasBackfillRelicSource={hasBackfillRelicSource}
+            onToggleSupplyPanel={onToggleSupplyPanel}
+            onSupplyDraftErrorChange={onSupplyDraftErrorChange}
+            onOpenSteadyDetails={onOpenSteadyDetails}
+            onNavigateTool={onNavigateTool}
+            onSwitchAlternative={onSwitchAlternative}
             onSplitDraftChange={batchControls.setSteadySplitDraft}
             onCountDraftChange={batchControls.setSteadyCountDraft}
             onClearDrafts={batchControls.clearSteadyDrafts}

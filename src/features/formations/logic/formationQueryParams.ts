@@ -8,7 +8,7 @@ import {
   type FormationQueueRowSpec,
   type FormationsSearchParams,
 } from '../../../domain/formationRoute';
-import { formatFormationSteadySites, type FormationSteadyQuery, type FormationSteadyQueryValues } from '../../../domain/formationSteadyRoute';
+import { formatChurchAuraParam, formatFormationSteadySites, type FormationSteadyQuery, type FormationSteadyQueryValues } from '../../../domain/formationSteadyRoute';
 import type { ProjectedFormationBundle } from './formationsLoader';
 
 export function fmtVal(value: number): string {
@@ -66,7 +66,7 @@ export function formatSteadyPaceShort(paceMinutes: 4.5 | 3 | 2): string {
   return '常规 3 分';
 }
 
-export function formatSteadyModeBadge(values: FormationSteadyQueryValues): string {
+export function formatSteadyModeBadge(values: Pick<FormationSteadyQueryValues, 'mode' | 'paceMinutes'>): string {
   if (values.mode === 'split') return '按农军人口';
   if (values.mode === 'bldg') return '按建筑座数';
   if (values.paceMinutes === 4.5) return '稳健 · 4 分 30 秒目标';
@@ -114,6 +114,17 @@ export function formatBuildingSummary(rows: readonly FormationImperialSteadyRow[
 
 export function formatSteadyReseedNotice(steady: FormationImperialSteadySuccess): { primary: string; detail: string | null } | null {
   const reseed = steady.farmReseed;
+  if (steady.farmReseedClosed) {
+    if (reseed.kind === 'zero-food') {
+      return { primary: '已计入农田补种木耗闭环。', detail: '无需农田供粮，补种为 0。' };
+    }
+    if (reseed.kind === 'ok') {
+      return {
+        primary: '已计入农田补种木耗闭环。',
+        detail: `其中含补种伐木工 ${fmtInt(steady.reseedVillagersApplied)} 名，已计入总人数。${reseed.polishNote ? '未计入大庄园即时收获。' : ''}`,
+      };
+    }
+  }
   if (reseed.kind === 'zero-food') return null;
   const primary = '与持续生产一致，不含农田补种。';
   if (reseed.kind === 'unmodeled-khitans') return { primary, detail: '牧场取代农田，暂不估算农田补种木耗。' };
@@ -190,6 +201,7 @@ export function queueToSearchParams(
 export function steadyToSearchParams(query: FormationSteadyQuery): Partial<FormationsSearchParams> {
   if (query.kind !== 'valid') return {};
   const v = query.values;
+  const fc = formatChurchAuraParam(v.churchAura);
   return {
     ...(v.mode !== 'pace' ? { sm: v.mode } : {}),
     ...(v.mode === 'pace' && v.paceMinutes !== 3 ? { pace: String(v.paceMinutes) } : {}),
@@ -199,6 +211,17 @@ export function steadyToSearchParams(query: FormationSteadyQuery): Partial<Forma
     ...(v.farm !== 1 ? { sf: v.farm } : {}),
     ...(v.stech !== undefined ? { stech: v.stech === 'none' ? 'none' : v.stech.join('.') } : {}),
     ...(v.mahayana === false ? { maha: '0' } : {}),
+    ...(v.closeFarmReseed ? { reseed: '1' } : {}),
+    ...(v.relics > 0 ? { relics: v.relics } : {}),
+    ...(v.atheism ? { ath: '1' } : {}),
+    ...(v.feitoria > 0 ? { feit: v.feitoria } : {}),
+    ...(fc ? { fc } : {}),
+    ...(v.millSheep > 0 ? { msheep: v.millSheep } : {}),
+    ...(v.millCows > 0 ? { mcow: v.millCows } : {}),
+    ...(v.tuntian ? { tuntian: '1' } : {}),
+    ...(v.tuntianSoldiers > 0 ? { tunt: v.tuntianSoldiers } : {}),
+    ...(v.vineyards ? { vin: '1' } : {}),
+    ...(v.paperMoney ? { pm: '1' } : {}),
   };
 }
 
