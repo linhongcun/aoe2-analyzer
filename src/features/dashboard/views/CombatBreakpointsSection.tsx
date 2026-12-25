@@ -162,8 +162,12 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
     { to: card.duel1v1Href, label: '变化后 PK', primary: true, key: 'after-1v1' },
     { to: card.duel5v5Href, label: '5v5', numericLabel: true, key: '5v5' },
     { to: card.duelBudgetHref, label: '资源 1000', key: 'budget' },
-    { to: card.simHref, label: '属性模拟器', key: 'sim' },
-    ...(card.bonusDetailHref ? [{ to: card.bonusDetailHref, label: '加成证据', key: 'bonus' }] : []),
+    {
+      to: card.simAuditHref,
+      label: '科技体检',
+      key: 'audit',
+      state: { focusAudit: true, ...(card.simAuditNotice ? { auditEntryNotice: card.simAuditNotice } : {}) },
+    },
   ];
 
   return (
@@ -214,6 +218,14 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
       <p className="combat-bp-pk-note">{BREAKPOINT_PK_NOTE}</p>
       <p className="combat-bp-control-note">
         <RenderSegments segments={vm.controlNoteSegments} />
+        {card.bonusDetailHref && (
+          <>
+            {' '}
+            <Link className="combat-bp-evidence-link" to={card.bonusDetailHref}>
+              加成证据
+            </Link>
+          </>
+        )}
       </p>
 
       <div className="combat-bp-basis">
@@ -232,7 +244,7 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
 
       <div className="combat-actions combat-bp-actions" aria-label={vm.actionsAriaLabel}>
         {links.map((l) => (
-          <Link key={l.key} className={l.primary ? 'combat-action primary' : 'combat-action'} to={l.to}>
+          <Link key={l.key} className={l.primary ? 'combat-action primary' : 'combat-action'} to={l.to} state={l.state}>
             {l.key === 'budget' || l.numericLabel ? <span className="num nw">{l.label}</span> : l.label}
           </Link>
         ))}
@@ -278,12 +290,17 @@ export function CombatBreakpointsSection({
           只改一项科技、团队加成或防守条件，对比「全命中少打几下」与「算上命中率平均要打几次」。<strong>单挑次数不能直接推演成群胜负。</strong>
         </>
       }
+      controls={
+        <Link className="btn btn-secondary combat-bp-cta" to="/simulator" state={{ focusAudit: true }}>
+          去科技模拟器体检任意对位
+        </Link>
+      }
     >
       <div className="combat-redline" role="note" data-testid="combat-breakpoints">
         <Icon name="triangle-alert" />
         <p>单挑次数只看一对一打死对手要几下；实战里移速、射程、拉扯、数量与造价都会改变结果，建议点卡片下方 5v5 或 1000 资源 PK 复测。</p>
       </div>
-      <div className="combat-filter-panel" aria-label="断点筛选">
+      <div className="combat-filter-panel" role="group" aria-label="断点筛选">
         <DashboardAgeSegmented
           label="时代"
           value={String(era)}

@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { civFormationContent } from '../../src/data/civFormations';
+import { CORE } from '../../src/data/core';
+import { TREBUCHET_UNIT_ID } from '../../src/domain/gameIds';
+import { coScaleFormationDuelPair } from '../../src/domain/formationDuelScale';
+import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
+import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
+import { freeProductionTechs } from '../../src/domain/production';
+import { evaluateTrainTotal } from '../../src/domain/trainTotal';
+import { makeSimContext } from '../../src/domain/simulator';
+import { loadTrees } from '../../src/data';
+import { runSim2d } from '../../src/domain/sim2d/engine';
+import { checkSim2dEligibility } from '../../src/domain/sim2d/eligibility';
+import { buildMixedSimSetup } from '../../src/features/duel/logic/mixedBuildingsSanitize';
+import { buildDuelBattleEnvView } from '../../src/features/duel/logic/duelEnvView';
+import { loadMixedSteadyEngine, listFormalImperialOptions, computeMixedSteadyPairPreview } from '../../src/features/duel/logic/mixedSteadyLoad';
+import { isPresetSelectableMixedTech, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { militaryTechAge } from '../../src/domain/availabilityAge';
+import { MIXED_RULE } from '../../src/domain/mixedFight';
+import { mixedDataVersion } from '../../src/domain/mixedDuelParams';
+import { DATA_SOURCES } from '../../src/data/sources';
 import type { Sim2dBuildingSummary } from '../../src/domain/sim2d/types';
 import { mixedSideHasMeleeFront } from '../../src/features/duel/logic/duelKiteView';
 import type { Resolved } from '../../src/features/duel/logic/duelSide';
@@ -159,5 +179,112 @@ describe('mixed formation view helpers', () => {
     expect(css).toContain('height: 44px');
     expect(css).toContain('inset: -1px');
     expect(css).toContain('#duel .mix-deploy-list');
+    const mixedCss = readFileSync('src/features/duel/mixed-duel.css', 'utf8');
+    expect(duelCssOnly(null, mixedCss)).toBe(true);
   });
+
+  it('loads Tupi vs Britons co-scaled (120 vs 87) and Persians vs Wu unscaled (106 vs 66, 17 vs 8 techs)', async () => {
+    const trees = await loadTrees();
+    const engine = await loadMixedSteadyEngine();
+    const ctx = makeSimContext(CORE.techs, trees);
+    const tupiOpts = listFormalImperialOptions('Tupi', CORE, engine.civFormations);
+    const britOpts = listFormalImperialOptions('Britons', CORE, engine.civFormations);
+    const tupiOpt = tupiOpts.find((o) => o.routeId === 'tupi-blackwood-halberdier')!;
+    const britOpt = britOpts.find((o) => o.routeId === 'britons-imperial-arbalester-halberdier')!;
+    const tb = computeMixedSteadyPairPreview({
+      engine, ctx, core: CORE, trees,
+      aCiv: 'Tupi', aCivZh: '图皮', aOption: tupiOpt,
+      bCiv: 'Britons', bCivZh: '不列颠', bOption: britOpt,
+      paceMinutes: 3, closeFarmReseed: false,
+    });
+    expect(tb.ok).toBe(true);
+    if (!tb.ok) return;
+    expect(tb.scaled).toBe(true);
+    expect([tb.aOrigTotal, tb.bOrigTotal]).toEqual([156, 113]);
+    expect([tb.aScaledTotal, tb.bScaledTotal]).toEqual([120, 87]);
+    expect(Number(tb.origRatio)).toBeCloseTo(1.3805, 3);
+    expect(Number(tb.scaledRatio)).toBeCloseTo(1.3793, 3);
+
+    const perOpt = listFormalImperialOptions('Persians', CORE, engine.civFormations).find((o) => o.routeId === 'persians-halberdier-crossbow-zero-gold')!;
+    const wuOpt = listFormalImperialOptions('Wu', CORE, engine.civFormations).find((o) => o.routeId === 'wu-jian-heiguang-frontline' && o.pick === '1946')!;
+    const pw = computeMixedSteadyPairPreview({
+      engine, ctx, core: CORE, trees,
+      aCiv: 'Persians', aCivZh: '波斯', aOption: perOpt,
+      bCiv: 'Wu', bCivZh: '吴', bOption: wuOpt,
+      paceMinutes: 2, closeFarmReseed: false,
+    });
+    expect(pw.ok).toBe(true);
+    if (!pw.ok) return;
+    expect(pw.scaled).toBe(false);
+    expect([pw.aOrigTotal, pw.bOrigTotal]).toEqual([106, 66]);
+    expect([pw.a.techCount, pw.b.techCount]).toEqual([17, 8]);
+  });
+
+  it('runs 2D steady simulation across all 287 formal imperial routes x 3 paces (861 matches) with 0 runtime errors', async () => {
+    const trees = await loadTrees();
+    const ctx = makeSimContext(CORE.techs, trees);
+    const dataVersion = mixedDataVersion(DATA_SOURCES);
+    const envView = buildDuelBattleEnvView({ env: { elevation: 'flat', terrain: 'open', staggered: 'none' }, isOneVOne: false });
+    const catalog = { core: CORE, trees };
+    const entries: Array<{ civ: string; routeId: string; rows: Array<{ unitId: number; qty: number; trainCount?: number; trainLimit?: number }>; techs: string[]; pace: 4.5 | 3 | 2 }> = [];
+    for (const c of civFormationContent) {
+      for (const route of c.routes) {
+        if (route.age !== 4 || route.candidate === true) continue;
+        const count = Math.max(1, route.units.choices?.length ?? 0);
+        for (let i = 0; i < count; i += 1) {
+          const group = route.units.choices?.[i];
+          const unitIds = [...new Set([...route.units.core, ...(group ?? [])])];
+          const heroIds = unitIds.filter((id) => CORE.unitById[id]?.trainLimit !== undefined);
+          const refillIds = unitIds.filter((id) => CORE.unitById[id]?.trainLimit === undefined);
+          const freeSet = freeProductionTechs(catalog, { civ: c.civ, age: 4 });
+          const unlockProbe = evaluateTrainTotal(catalog, { civ: c.civ, age: 4, ageRaw: null, techs: [], rows: refillIds.map((unit) => ({ unit, qty: '1' })) });
+          const unlockIds = [...new Set(unlockProbe.lines.flatMap((line) => (line.status === 'unavail' && line.needUnlockId !== null && !freeSet.has(line.needUnlockId) ? [line.needUnlockId] : [])))].sort((a, b) => a - b);
+          for (const pace of [4.5, 3, 2] as const) {
+            const res = solveFormationImperialSteady({
+              ctx: catalog, civ: c.civ, refillUnitIds: refillIds, heroUnitIds: heroIds,
+              activePaidUnlockIds: unlockIds,
+              activeCostTechIds: route.costTechGuidance ? [route.costTechGuidance.techId] : [],
+              roleOverrides: route.batchRoleOverrides,
+              steady: { ...defaultFormationSteadyValues(false), paceMinutes: pace },
+            });
+            expect(res.ok).toBe(true);
+            if (!res.ok || !res.allocation?.ok) continue;
+            const fieldRows = res.allocation.rows
+              .filter((r) => r.unitId !== TREBUCHET_UNIT_ID && r.qty > 0)
+              .map((r) => ({ unitId: r.unitId, qty: r.qty, ...(CORE.unitById[r.unitId]?.trainCount ? { trainCount: CORE.unitById[r.unitId]!.trainCount } : {}) }));
+            expect(fieldRows.length).toBeGreaterThan(0);
+            const total = fieldRows.reduce((s, r) => s + r.qty, 0);
+            expect(total).toBeLessThanOrEqual(200);
+            const probe = resolveMixedSide(ctx, CORE, { civ: c.civ, age: '4', techs: [], rows: fieldRows.map((r) => ({ uid: String(r.unitId), qty: String(r.qty) })) }, 'a');
+            const techs = probe.techs.filter((t) => isPresetSelectableMixedTech(t) && militaryTechAge(c.civ, t.t.id, t.t.age) <= 4).map((t) => String(t.t.id));
+            entries.push({ civ: c.civ, routeId: route.id, rows: fieldRows, techs, pace });
+          }
+        }
+      }
+    }
+    expect(entries).toHaveLength(287 * 3);
+    let matches = 0;
+    for (let i = 0; i < entries.length; i += 1) {
+      const a = entries[i]!;
+      const b = entries[(i + 1) % entries.length]!;
+      const co = coScaleFormationDuelPair(a.rows, b.rows, 120);
+      expect(co.ok).toBe(true);
+      if (!co.ok) continue;
+      const aInput = { civ: a.civ, age: '4', techs: a.techs, rows: co.a.rows.map((r) => ({ uid: String(r.unitId), qty: String(r.scaledQty) })) };
+      const bInput = { civ: b.civ, age: '4', techs: b.techs, rows: co.b.rows.map((r) => ({ uid: String(r.unitId), qty: String(r.scaledQty) })) };
+      const sideA = resolveMixedSide(ctx, CORE, aInput, 'a');
+      const sideB = resolveMixedSide(ctx, CORE, bInput, 'b');
+      expect(sideA.errors).toEqual([]);
+      expect(sideB.errors).toEqual([]);
+      const setup = buildMixedSimSetup({
+        ctx, input: { rule: MIXED_RULE, data: dataVersion, a: aInput, b: bInput },
+        aView: sideA, bView: sideB, seed: 1, isCustomSeed: true, friendlyFireOnAllies: true, envView,
+      });
+      expect(checkSim2dEligibility(setup.input)).toBeNull();
+      const out = runSim2d(setup.input);
+      expect(out.status).toBe('ok');
+      matches += 1;
+    }
+    expect(matches).toBe(861);
+  }, 240_000);
 });

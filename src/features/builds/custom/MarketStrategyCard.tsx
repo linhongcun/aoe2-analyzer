@@ -25,6 +25,8 @@ export function MarketStrategyCard({
   hasCastleGoal,
   market,
   onChange,
+  showArenaCastleHint = false,
+  onPickBuyStone2,
 }: {
   civ: string;
   targetAge: 2 | 3 | 4;
@@ -32,6 +34,8 @@ export function MarketStrategyCard({
   hasCastleGoal: boolean;
   market: CustomMarketGoal;
   onChange: (next: CustomMarketGoal) => void;
+  showArenaCastleHint?: boolean;
+  onPickBuyStone2?: () => void;
 }) {
   const canBuyStone = hasCastleGoal;
   const canSellStone = targetAge >= 3 && !hasCastleGoal;
@@ -101,6 +105,20 @@ export function MarketStrategyCard({
           );
         })}
       </div>
+
+      {showArenaCastleHint && activeStrategy === 'none' && (
+        <div className="sbx-mkt-arena-hint" data-testid="sbx-mkt-arena-hint">
+          <span>竞技场拍堡，可按当前文明比较纯挖石与买石 <span className="num nw">2 手</span>的落堡时间。</span>
+          <button
+            type="button"
+            className="sbx-compare-btn"
+            data-testid="sbx-mkt-pick-buy2"
+            onClick={() => (onPickBuyStone2 ? onPickBuyStone2() : onChange({ strategy: 'buy-stone-castle', buyStoneLots: 2 }))}
+          >
+            切至买石 <span className="num nw">2 手</span>
+          </button>
+        </div>
+      )}
 
       {activeStrategy !== 'none' && (
         <div className="cbo-mkt-status ds-row" role="status">

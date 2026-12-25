@@ -72,6 +72,8 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     onOpenSummary,
     onAddGoldRelocate,
     onRevealHarassment,
+    onApplyGoldRelocateStrategy,
+    onApplyArenaBuyStone,
     restoredReading,
     onSaveReading,
     chartPrefs,
@@ -341,11 +343,13 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
               draft={draft} result={result} baseline={baseline} recommendations={recommendations} timeline={timeline}
               core={core} ctx={ctx} horizonEndSnap={horizonEndSnap} mapModel={mapModel} blackForestChoke={blackForestChoke}
               mineReport={mineReport} depletedSteps={depletedSteps} civZh={civ?.zh ?? '通用文明'} goalCiv={goal.civ}
-              startScouts={startScouts} isBfTrial={isBfTrial} blocked={blocked} isDirty={isDirty} suppressAlert={suppressAlert}
+              startScouts={startScouts} isBfTrial={isBfTrial} blocked={blocked} isDirty={isDirty}
+              resultGeneration={resultGeneration} configKey={configKey} suppressAlert={suppressAlert}
               shareDescribed={shareDescribed} renderSnapshotActions={renderSnapshotActions}
               onOpenDuelEndpoint={(el) => openDuelAt(el, horizonEndSnap?.atSec ?? effectiveEndSec, 'endpoint')}
               updateOverrides={updateOverrides} resetOverrides={resetOverrides}
-              onAddGoldRelocate={onAddGoldRelocate} onRevealHarassment={onRevealHarassment}
+              onAddGoldRelocate={onAddGoldRelocate} onRevealHarassment={onRevealHarassment} onEdit={handleEditClick}
+              onApplyGoldRelocateStrategy={onApplyGoldRelocateStrategy} onApplyArenaBuyStone={onApplyArenaBuyStone}
             />
           </>
         )}

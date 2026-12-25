@@ -35,6 +35,8 @@ import {
   evaluateAutoFarmAnchor,
   resolveFarmAnchorBuildingForCiv,
   selectBestPhase2AutoAction,
+  summarizeEndFarmRings,
+  type FarmRingEndSummary,
   type FarmRingIndex,
   type Phase2AutoActionCandidate,
 } from './buildSimFarmRings';
@@ -48,7 +50,9 @@ import {
   pickMostDegradedFixedWoodZone,
   type BuildSimPhase2PolicyOptions,
   type CampAssignmentTask,
+  type WoodlineEndZoneSnapshot,
 } from './buildSimWoodline';
+import { SAXONS_UNMODELED_NOTE_ZH, WU_UNMODELED_NOTE_ZH } from './buildSimNotes';
 import { hasUniqueMayanTree } from './buildSimCivRules';
 import { simScope, simSupport, techAtomicOk } from './buildSimCoverage';
 import { applyEffects, applyMod, baseMods, RES_HUNT_FOOD, RES_START } from './buildSimEffects';
@@ -164,6 +168,7 @@ export {
 
 export type { OpeningLedgerSummary, SimCashflowEvent, SimCashflowEventKind } from './buildSimLedgerTypes';
 export type { BuildSimObservationTrace, SimBuildingLifecycleRecord, SimStepActionRecord, SimUnitLifecycleRecord } from './buildSimObservationTypes';
+export type { FarmRingEndSummary, WoodlineEndZoneSnapshot };
 
 const VARANGIAN_INCOME = SPECIAL_INCOME.find((rule) => rule.flag === 'varangianGold');
 const GATHER_LABEL_BY_RES: Readonly<Record<Res, string>> = { food: '食物交存', wood: '木材交存', gold: '黄金交存', stone: '石料交存' };
@@ -373,6 +378,8 @@ export interface MacroHorizonTrace {
   readonly autoFarmAnchorsBuilt?: number;
   readonly concurrentAutoHouseEvents: number;
   readonly farmReseedWoodSpent: number;
+  readonly woodlineEndZones?: readonly WoodlineEndZoneSnapshot[];
+  readonly farmRingSummary?: FarmRingEndSummary;
 }
 export interface BonusVillagerEvent {
   at: number;
@@ -426,6 +433,8 @@ export const ASSUMPTIONS = [
   '每座城镇中心、磨坊、大庄园或食物聚落可就近接收首圈 8 块田，二圈 12 块田单程多走 3 格，其余归三圈，多走 6 格。新交存点完工后从下一趟起重新分配。伐木、采矿或已退出分流的聚落都不扩首圈，骡车也不扩首圈。',
   '先留足补房和续田用木。预计在剩余时间内能收回造价和停采损失时，才会增营、刷新或前移。延展期间也可为外圈农田补建交存点。',
   '高棉农田直接入库，外圈也不用回仓。仍计田内走动、工作率降低 5% 和每块田 0.40 食/秒的供给上限。高棉不会为外圈农田自动补磨坊。波兰大庄园能扩首圈，农田即时收获未计入。契丹牧场按通用农田近似。',
+  SAXONS_UNMODELED_NOTE_ZH,
+  WU_UNMODELED_NOTE_ZH,
   '未模拟多矿簇二维坐标。',
   '资源边界与微操：经典模板默认资源点不耗尽（自定义规划器另计有限自然食物池与腐损），城镇中心下泛称肉类按牧羊速率计；不计建筑摆位与逐帧拉扯等微操耗时。',
   '建造时间：n 个村民同建一座建筑用时 = 建造时间 × 3 ÷ (n + 2)；没有指定建造者时借 1 名村民建造，建完回原任务。',
@@ -2453,7 +2462,8 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           if (returned) pool.releaseLocked(c, returned, t, villagerSpeed());
           built.set(c.building, (built.get(c.building) ?? 0) + 1);
           if (allowedCampTasksForBuilding(c.building).length > 0 || c.autoCampKind === 'auto_farm_anchor') {
-            campTracker.completeCampConstructionPhase2(c, r1(t));
+            const completedCamp = campTracker.completeCampConstructionPhase2(c, r1(t));
+            if (completedCamp) obsRecorder?.updateBuildingCampZone(c, completedCamp.zoneIndex, completedCamp.task);
             if (c.replacesCampId !== undefined) {
               obsRecorder?.noteCampRetired(c.replacesCampId, t);
               macroLedger?.noteWoodlineRefreshCompleted(c.building);
@@ -3348,7 +3358,15 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const harassmentReport = harassmentRt?.finish(r1(t), stock);
   if (ledger && requestedLedgerAt !== undefined && ledgerAtRequestedSec === undefined) ledgerAtRequestedSec = ledger.snapshot(r1(t), stock, pool.sumCarriedByRes());
   const combatTrace: CombatTimelineTrace = { startVillagers: startVils, startTcCount, startScouts, armyBatches: combatArmyBatches, unitUpgrades: combatUnitUpgrades, techDoneAt: combatTechDoneAt };
-  const macroTrace = macroLedger?.finish();
+  const macroTrace = macroLedger?.finish({
+    woodlineEndZones: campTracker.woodlineEndZoneSnapshots(),
+    farmRingSummary: summarizeEndFarmRings({
+      anchors: campTracker.countEligibleFarmAnchors(built),
+      eligibleFarmerIds: pool.activeFarmWorkerIds(),
+      farmPlots: customRuntime ? customRuntime.farmState().plots : null,
+      directDeposit: m.farmNoWalk,
+    }),
+  });
   const openingLedger = cashflow?.buildSummary();
   const cashflowEvents = cashflow?.events();
   const observationTrace = obsRecorder && cashflowEvents ? obsRecorder.finish(cashflowEvents, true) : undefined;

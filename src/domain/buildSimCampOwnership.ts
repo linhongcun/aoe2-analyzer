@@ -15,9 +15,11 @@ import {
 import { countEligibleFarmAnchorsFromEntities } from './buildSimFarmRings';
 import {
   WOODLINE_DEGRADATION_CONFIG,
+  buildWoodlineEndZoneSnapshots,
   canBuildingServeCampAssignment,
   computeWoodlineExtraTiles,
   type CampAssignmentTask,
+  type WoodlineEndZoneSnapshot,
   type WoodlineZoneState,
 } from './buildSimWoodline';
 
@@ -76,6 +78,8 @@ export interface CampOwnershipSnapshot {
   readonly nextCampId: number;
   readonly secondaryGoldIsolated: boolean;
   readonly unboundActiveCount: number;
+  readonly woodZonePeakExtra: readonly (readonly [number, number])[];
+  readonly woodZoneWasReset: readonly number[];
 }
 
 export interface CampOwnershipTracker {
@@ -105,6 +109,7 @@ export interface CampOwnershipTracker {
   resetWoodlineForMuleRelocate(campId: number): boolean;
   countEligibleFarmAnchors(built: ReadonlyMap<number, number>): number;
   woodlineZoneStates(relocating?: ReadonlyMap<number, { readonly startedAt: number; readonly until: number }>): readonly WoodlineZoneState[];
+  woodlineEndZoneSnapshots(): readonly WoodlineEndZoneSnapshot[];
   verifyCapacityInvariant(built: ReadonlyMap<number, number>): boolean;
   snapshot(constructions: readonly object[]): CampOwnershipSnapshot;
   restore(s: CampOwnershipSnapshot, constructions: readonly object[]): void;
@@ -145,6 +150,11 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
   const entities: MutableCampEntity[] = [];
   const byConstruction = new WeakMap<object, MutableCampEntity>();
   const nextZoneIndexByTask: Record<CampResourceTask, number> = { wood: 0, gold: 0, stone: 0, berries: 0 };
+  const woodZonePeakExtra = new Map<number, number>();
+  const woodZoneWasReset = new Set<number>();
+  const noteWoodPeak = (z: number | null, tiles: number) => {
+    if (z !== null && tiles > (woodZonePeakExtra.get(z) ?? 0)) woodZonePeakExtra.set(z, tiles);
+  };
   let nextCampId = 1;
   let secondaryGoldIsolated = false;
   let unboundActiveCount = 0;
@@ -330,6 +340,8 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
     const oldRec = findById(rec.replacesCampId);
     if (!oldRec || oldRec.status !== 'active' || oldRec.task !== 'wood') return null;
     const inheritedZone = oldRec.zoneIndex ?? nextZoneIndexByTask.wood++;
+    noteWoodPeak(inheritedZone, oldRec.extraZoneTiles);
+    woodZoneWasReset.add(inheritedZone);
     retireCampForWoodlineRefresh(oldRec.campId, doneAt);
     rec.status = 'active';
     rec.doneAt = doneAt;
@@ -385,6 +397,8 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
       nextCampId,
       secondaryGoldIsolated,
       unboundActiveCount,
+      woodZonePeakExtra: [...woodZonePeakExtra.entries()],
+      woodZoneWasReset: [...woodZoneWasReset],
     };
   };
   const restore = (s: ReturnType<typeof snapshot>, constructions: readonly object[]) => {
@@ -404,6 +418,8 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
     nextCampId = s.nextCampId;
     secondaryGoldIsolated = s.secondaryGoldIsolated;
     unboundActiveCount = s.unboundActiveCount;
+    woodZonePeakExtra.clear(); s.woodZonePeakExtra.forEach(([z, p]) => woodZonePeakExtra.set(z, p));
+    woodZoneWasReset.clear(); s.woodZoneWasReset.forEach((z) => woodZoneWasReset.add(z));
   };
   return {
     snapshot,
@@ -501,6 +517,7 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
       if (!rec || rec.status !== 'active' || rec.task !== 'wood') return false;
       rec.grossWoodExtracted += grossWoodDelta;
       const nextExtra = computeWoodlineExtraTiles(rec.grossWoodExtracted);
+      noteWoodPeak(rec.zoneIndex, nextExtra);
       if (Math.abs(nextExtra - rec.extraZoneTiles) > EPS) {
         rec.extraZoneTiles = nextExtra;
         return true;
@@ -514,6 +531,7 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
       rec.extraZoneTiles = Number.isFinite(extraWoodlineTiles)
         ? Math.min(WOODLINE_DEGRADATION_CONFIG.maxExtraTiles, Math.max(0, extraWoodlineTiles))
         : 0;
+      noteWoodPeak(rec.zoneIndex, rec.extraZoneTiles);
     },
 
     retireCampForWoodlineRefresh,
@@ -522,6 +540,8 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
     resetWoodlineForMuleRelocate(campId) {
       const rec = findById(campId);
       if (!rec || rec.buildingId !== 1808 || rec.task !== 'wood' || rec.status !== 'active') return false;
+      noteWoodPeak(rec.zoneIndex, rec.extraZoneTiles);
+      if (rec.zoneIndex !== null) woodZoneWasReset.add(rec.zoneIndex);
       rec.grossWoodExtracted = 0;
       rec.extraZoneTiles = 0;
       return true;
@@ -533,30 +553,17 @@ export function createCampOwnershipTracker(): CampOwnershipTracker {
 
     woodlineZoneStates(relocating) {
       const inFlight = new Set<number>();
-      for (let i = 0; i < entities.length; i++) {
-        const e = entities[i]!;
-        if (e.status === 'building' && e.replacesCampId !== null) inFlight.add(e.replacesCampId);
-      }
+      for (const e of entities) if (e.status === 'building' && e.replacesCampId !== null) inFlight.add(e.replacesCampId);
       const out: WoodlineZoneState[] = [];
-      for (let i = 0; i < entities.length; i++) {
-        const e = entities[i]!;
+      for (const e of entities) {
         if (e.status !== 'active' || e.task !== 'wood' || e.zoneIndex === null) continue;
         const rel = relocating?.get(e.campId);
-        out.push({
-          campId: e.campId,
-          zoneIndex: e.zoneIndex,
-          buildingId: e.buildingId,
-          grossWoodExtracted: e.grossWoodExtracted,
-          extraWoodlineTiles: e.extraZoneTiles,
-          refreshInFlight: inFlight.has(e.campId),
-          relocatingUntil: rel ? rel.until : null,
-          relocateStartedAt: rel ? rel.startedAt : null,
-        });
+        out.push({ campId: e.campId, zoneIndex: e.zoneIndex, buildingId: e.buildingId, grossWoodExtracted: e.grossWoodExtracted, extraWoodlineTiles: e.extraZoneTiles, refreshInFlight: inFlight.has(e.campId), relocatingUntil: rel ? rel.until : null, relocateStartedAt: rel ? rel.startedAt : null });
       }
-      out.sort((a, b) => a.zoneIndex - b.zoneIndex || a.campId - b.campId);
-      return out;
+      return out.sort((a, b) => a.zoneIndex - b.zoneIndex || a.campId - b.campId);
     },
 
+    woodlineEndZoneSnapshots: () => buildWoodlineEndZoneSnapshots(entities, woodZonePeakExtra, woodZoneWasReset),
     verifyCapacityInvariant(built) {
       const assignedByBuilding = new Map<number, number>();
       for (let i = 0; i < entities.length; i++) {

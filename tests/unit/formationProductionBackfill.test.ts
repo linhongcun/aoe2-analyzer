@@ -1,3 +1,5 @@
+import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
+import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { civs, loadCore, loadTrees } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
@@ -20,6 +22,7 @@ import {
   stripProductionFmFromLegacySearch,
   type FormationProductionOriginV1,
 } from '../../src/domain/formationProductionOrigin';
+import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
 import { resolveDefaultImperialProductionTechs } from '../../src/domain/formationProductionTechs';
 import { parseFormationsQuery } from '../../src/domain/formationRoute';
 import {
@@ -34,6 +37,7 @@ import { productionMode } from '../../src/domain/productionMode';
 import { encodeProductionPreservingUnfixed, SUPPLY_PARAM_KEYS } from '../../src/domain/productionSupplyCodec';
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../src/domain/productionSupplyTypes';
 
+const relicData = validRelicIncomeData(RELIC_INCOME_RAW) ? (RELIC_INCOME_RAW as RelicIncomeData) : undefined;
 const plan = (override: Partial<ProductionConfig>): ProductionConfig => ({
   ...DEFAULT_PRODUCTION,
   rows: DEFAULT_PRODUCTION.rows.map((r) => ({ ...r })),
@@ -241,7 +245,7 @@ describe('fm= 来源核验、逐键解析错误留存与主动回填联动', () 
               activePick: group.length && group !== route.units.choices?.[0] ? group.join('.') : '',
               catalog: coreCatalog as never,
               queueQuery: { kind: 'explicit', rows },
-              steadyQuery: { kind: 'valid', values: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true } },
+              steadyQuery: { kind: 'valid', values: defaultFormationSteadyValues(true) },
             });
             expect(lockedProj.production.needsUnlock, `${entry.civ}/${route.id} locked`).toBe(true);
             expect(lockedProj.production.queueError, `${entry.civ}/${route.id} queueError`).toBeNull();
@@ -256,7 +260,7 @@ describe('fm= 来源核验、逐键解析错误留存与主动回填联动', () 
               catalog: coreCatalog as never,
               batchQuery: { kind: 'valid', values: { total: 70, hasExplicitTotal: false, unlockTechIds: unlockIds, costTechIds: [] } },
               queueQuery: { kind: 'explicit', rows: lockedProj.production.activeQueue },
-              steadyQuery: { kind: 'valid', values: { mode: 'bldg', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: true } },
+              steadyQuery: { kind: 'valid', values: defaultFormationSteadyValues(true) },
             });
             expect(unlockedProj.production.queueError, `${entry.civ}/${route.id} restored queueError`).toBeNull();
             expect(unlockedProj.production.activeQueue, `${entry.civ}/${route.id} restored queue`).toEqual(rows);
@@ -438,11 +442,73 @@ describe('fm= 来源核验、逐键解析错误留存与主动回填联动', () 
     expect(ptExt.carriedSupply?.civSpecific).toEqual({ feitoria: '2' });
     expect(ptExt.carriedSupply?.ships).toBe('0');
     expect(ptExt.carriedSupply?.foodTask).toBe('farm');
-    expect(ptExt.remainingIgnored).toEqual(['捕鱼船（2 艘）', '非农田食物采集（berries）']);
+    expect(ptExt.remainingIgnored).toEqual(['捕鱼船（2 艘）', '非农田食物采集（浆果丛）']);
     expect(ptExt.summaryLabels).toEqual(['圣物（3 件）', '无神论', '大商站（2 座）']);
+    expect(collectIgnoredExternalSupplies(ptCfg, new Set(), { carryExtendedSupply: true })).toEqual(ptExt.remainingIgnored);
     // 缺省 carryExtendedSupply 仍保留所有外供于 ignored
     const legacyIgnored = collectIgnoredExternalSupplies(ptCfg, new Set());
     expect(legacyIgnored).toContain('圣物（3 件）');
     expect(legacyIgnored).toContain('大商站');
+  });
+
+  it('issue 2584: prevReseed/prevSupply/sentSupply whitelist, mode preservation, leading zeros & civ-supply reset', () => {
+    const bgOrigin: FormationProductionOriginV1 = {
+      v: 1, civ: 'Burgundians', route: 'burgundians-halberdier-handcannon-bbc', age: 4, unitIds: [359, 5, 36],
+      prevMode: 'pace', prevPace: '2', prevWalk: 3, prevFarm: 1, prevStech: 'default', prevReseed: true,
+      prevSupply: { relics: '2' }, sentSupply: { relics: '2' }, unlockIds: [47],
+      sentRows: [{ unit: 359, building: 12, count: 4 }, { unit: 5, building: 87, count: 7 }, { unit: 36, building: 49, count: 3 }],
+      sentTechs: [47], sentWalk: 3, sentFarm: 1, sentMaha: false,
+    };
+    const dec = decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin(bgOrigin)}`);
+    expect(dec.kind).toBe('parsed');
+    if (dec.kind !== 'parsed') return;
+    const ver = verifyFormationProductionOrigin(ctx, dec.origin, catalogIndex);
+    expect(ver.ok).toBe(true);
+    if (!ver.ok) return;
+    const retUrl = new URL(buildReturnOriginalHref(ver.verified), 'https://example.com');
+    expect(retUrl.searchParams.get('reseed')).toBe('1');
+    expect(retUrl.searchParams.get('relics')).toBe('2');
+    expect(retUrl.searchParams.get('pace')).toBe('2');
+
+    // 仅改供给（含前导零 05）：保留原模式 pace=2 与 reseed=1，不写 queue
+    const cfgLeadZero = plan({
+      civ: 'Burgundians', age: 4, techs: [47],
+      rows: [{ unit: 359, building: 12, count: '4' }, { unit: 5, building: 87, count: '7' }, { unit: 36, building: 49, count: '3' }],
+      supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, relics: '05', civSpecific: { vineyards: true } },
+    });
+    const rLeadZero = calculateProduction(ctx, cfgLeadZero, { relicData });
+    const evKeep = evaluateProductionBackfill({ ctx, originState: { kind: 'verified', rawFm: dec.rawFm, verified: ver.verified }, currentConfig: cfgLeadZero, currentResult: rLeadZero, linkErrors: [], hasInvalidDraft: false, carryExtendedSupply: true });
+    expect(evKeep.canApply).toBe(true);
+    if (!evKeep.canApply) return;
+    expect(evKeep.queueChanged).toBe(false);
+    expect(evKeep.targetMode).toBe('pace');
+    const keepHref = new URL(buildApplyBackfillHref(ctx, ver.verified, evKeep, { carryExtendedSupply: true }), 'https://example.com');
+    expect(keepHref.searchParams.get('queue')).toBeNull();
+    expect(keepHref.searchParams.get('pace')).toBe('2');
+    expect(keepHref.searchParams.get('reseed')).toBe('1');
+    expect(keepHref.searchParams.get('relics')).toBe('5');
+    expect(keepHref.searchParams.get('vin')).toBe('1');
+    const keepRec = buildFormationBackfillReceipt(ctx, ver.verified, evKeep, { carryExtendedSupply: true });
+    expect(keepRec.changes).toContain('圣物从 2 件调到 5 件');
+    expect(keepRec.changes).toContain('勃艮第葡萄园从 关 调到 开');
+
+    // 改队列：切为 sm=bldg 并记录模式变化
+    const cfgQueue = { ...cfgLeadZero, rows: [{ unit: 359, building: 12, count: '5' }, { unit: 5, building: 87, count: '7' }, { unit: 36, building: 49, count: '3' }] };
+    const evQueue = evaluateProductionBackfill({ ctx, originState: { kind: 'verified', rawFm: dec.rawFm, verified: ver.verified }, currentConfig: cfgQueue, currentResult: calculateProduction(ctx, cfgQueue, { relicData }), linkErrors: [], hasInvalidDraft: false, carryExtendedSupply: true });
+    expect(evQueue.canApply && evQueue.queueChanged && evQueue.targetMode === 'bldg').toBe(true);
+    if (evQueue.canApply) {
+      expect(buildFormationBackfillReceipt(ctx, ver.verified, evQueue, { carryExtendedSupply: true }).changes).toContain('计算模式从 按战损节奏 调到 按建筑座数');
+    }
+
+    // 异文明专属快照字段拦截 + tunt 无 tuntian 拦截
+    const badSupply = { ...bgOrigin, prevSupply: { feit: '1' } };
+    const badDec = decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin(badSupply)}`);
+    expect(badDec.kind).toBe('parsed');
+    if (badDec.kind === 'parsed') expect(verifyFormationProductionOrigin(ctx, badDec.origin, catalogIndex).ok).toBe(false);
+    const badTunt = { ...bgOrigin, prevSupply: { tunt: '10' } };
+    expect(decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin(badTunt)}`).kind).toBe('invalid');
+    // 越界前导零不归零
+    const badRelicCfg = { ...cfgLeadZero, supply: { ...cfgLeadZero.supply!, relics: '21' } };
+    expect(evaluateProductionBackfill({ ctx, originState: { kind: 'verified', rawFm: dec.rawFm, verified: ver.verified }, currentConfig: badRelicCfg, currentResult: calculateProduction(ctx, badRelicCfg, { relicData }), linkErrors: [], hasInvalidDraft: false, carryExtendedSupply: true }).canApply).toBe(false);
   });
 });

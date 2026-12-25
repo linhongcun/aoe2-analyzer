@@ -128,6 +128,12 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
   const [noticeState, setNoticeState] = useState<{ key: string | null; dismissed: string | null }>({ key: null, dismissed: null });
   const locState = typeof location.state === 'object' && location.state !== null ? (location.state as Record<string, unknown>) : null;
   const invalidEvent = resolved.invalidNotice || locState?.dashboardInvalidNotice === true;
+  const rawInvalidKeys = resolved.invalidKeys ?? (Array.isArray(locState?.dashboardInvalidKeys) ? (locState.dashboardInvalidKeys as string[]) : []);
+  const econPhysOnlyInvalid =
+    !resolved.fallbackTab &&
+    activeView.key === 'economy' &&
+    rawInvalidKeys.length > 0 &&
+    rawInvalidKeys.every((k) => k === 'farms' || k === 'hc');
   if (invalidEvent && noticeState.key !== location.key) setNoticeState({ key: location.key, dismissed: null });
   const clearInvalidNotice = () => setNoticeState((cur) => ({ ...cur, dismissed: cur.key }));
   const showInvalidNotice = invalidEvent && noticeState.key === location.key && noticeState.dismissed !== location.key;
@@ -173,9 +179,18 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
     const curState = typeof location.state === 'object' && location.state !== null ? (location.state as Record<string, unknown>) : {};
     navigate(
       { pathname: '/dashboard', search: resolved.search, hash: '' },
-      { replace: true, state: resolved.invalidNotice ? { ...curState, dashboardInvalidNotice: true } : undefined },
+      {
+        replace: true,
+        state: resolved.invalidNotice
+          ? {
+              ...curState,
+              dashboardInvalidNotice: true,
+              ...(resolved.invalidKeys?.length ? { dashboardInvalidKeys: [...resolved.invalidKeys] } : {}),
+            }
+          : undefined,
+      },
     );
-  }, [location, navigate, resolved.invalidNotice, resolved.needsReplace, resolved.search]);
+  }, [location, navigate, resolved.invalidKeys, resolved.invalidNotice, resolved.needsReplace, resolved.search]);
 
   useEffect(() => {
     if (prevTabRef.current === activeView.key) return;
@@ -274,7 +289,11 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
       {showInvalidNotice && (
         <div className="dash-fallback-banner" role="status" aria-live="polite">
           <Icon name="info" />
-          <p>链接里有无效或冲突的条件，已忽略。当前查看「{DASHBOARD_RESERVED_LABELS[activeView.key]}」。</p>
+          <p>
+            {econPhysOnlyInvalid
+              ? '链接中的农田规模或手推车条件无效，已恢复该项默认值。'
+              : `链接里有无效或冲突的条件，已忽略。当前查看「${DASHBOARD_RESERVED_LABELS[activeView.key]}」。`}
+          </p>
           <button type="button" aria-label="关闭提示" onClick={() => { clearInvalidNotice(); tabRefs.current[activeView.key]?.focus(); }}>
             <Icon name="x" />
           </button>

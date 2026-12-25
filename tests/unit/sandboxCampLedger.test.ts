@@ -16,6 +16,18 @@ import { georgianAssumption, georgianContext } from '../../src/domain/georgianEc
 import { buildSpendPurposeGroupKey, computeRollingResourceLedger } from '../../src/domain/sandboxRollingLedger';
 import { buildSpendSummaryEntries } from '../../src/features/builds/sandboxSpendSummary';
 import { resolveAutoCampPayment } from '../../src/features/builds/custom/sandboxCashflowLabel';
+import { decodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
+import { reconcileDraftForCivAge, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
+import { goalFromDraft } from '../../src/features/builds/custom/plannerAdapter';
+import type { GoldRelocateReceipt } from '../../src/domain/buildHarassmentTypes';
+import {
+  classifyGoldRelocateCompareEntry,
+  evaluateArenaBuyStoneOutcome,
+  extractTargetCastleDoneAt,
+  isArenaCastleBuyStoneEligible,
+  runArenaBuyStoneCompare,
+  runHarassmentGoldCompare,
+} from '../../src/domain/sandboxCounterfactual';
 
 const eco = ECO as unknown as EcoData;
 let ctx: CustomBuildPlannerContext;
@@ -281,5 +293,162 @@ describe('#2387 账本隔离、复合 groupKey、双资源骡车与未完工边�
       expect(fdp.depositsBeforePayment).toEqual({ food: 1, wood: 0, gold: 0, stone: 0 });
       expect(fdp.afterStock).toEqual({ food: 152, wood: 175, gold: 0, stone: 0 });
     }
+  });
+});
+
+describe('issue 2587 module B & C: harassment compare & arena castle buy-stone', () => {
+  const solveQuery = (query: string) => {
+    const qs = query.startsWith('?') ? query.slice(1) : query;
+    const decoded = decodeCustomBuildQuery(new URLSearchParams(qs), rulesForCustomBuild(ctx));
+    const reconciled = reconcileDraftForCivAge(ctx, decoded.draft);
+    return planCustomBuild(ctx, goalFromDraft(reconciled.draft));
+  };
+
+  it('classifies gold_relocate 7 states and short-circuits both unbuilt_no_miners & unbuilt_insufficient_resources', () => {
+    const makeGr = (patch: Partial<GoldRelocateReceipt>): GoldRelocateReceipt => ({
+      type: 'gold_relocate', inputIndex: 0, atSec: 720, campStrategy: 'build_camp', targetSite: 'secondary',
+      relocatedMiners: 4, delayedToFirstArrival: false,
+      distances: { targetSite: 'secondary', secondaryGoldToTcTiles: 10, secondarySourceTier: 'generic_default', secondarySourceLabelZh: '默认', relocateWalkTiles: 6, relocateSourceTier: 'orthogonal_formula', relocateSourceLabelZh: '正交', isOutsideWallThirdGold: false },
+      relocateSecPerWorker: 6, carriedPreservedGold: 0, campBuildingId: 584, campBuildingNameZh: '采矿场',
+      campCost: { food: 0, wood: 100, gold: 0, stone: 0 }, campPaid: false, campPaidAt: null, campCompletedAt: null,
+      campBuildersCount: 1, campBuildDurationSec: 35, campWaitResourceSec: 0, campPopAdded: 0,
+      campStatus: 'completed', unbuiltReasonZh: null, outsideThirdGoldMinedGross: 0, outsideThirdGoldMinedNet: 0,
+      ...patch,
+    });
+    expect(classifyGoldRelocateCompareEntry(makeGr({ campStatus: 'unbuilt_insufficient_resources', campWaitResourceSec: 200 }))).toBe('short_circuit_unbuilt');
+    expect(classifyGoldRelocateCompareEntry(makeGr({ campStatus: 'unbuilt_no_miners' }))).toBe('no_relocation');
+    expect(classifyGoldRelocateCompareEntry(makeGr({ campStatus: 'after_sim_end' }))).toBe('no_relocation');
+    expect(classifyGoldRelocateCompareEntry(makeGr({ campStatus: 'completed_after_wait', campWaitResourceSec: 30 }))).toBe('primary_build_vs_tc');
+    expect(classifyGoldRelocateCompareEntry(makeGr({ campStatus: 'completed_after_wait', campWaitResourceSec: 29.9 }))).toBe('secondary_build_vs_tc');
+    expect(classifyGoldRelocateCompareEntry(makeGr({ campStrategy: 'walk_tc', campStatus: 'walk_tc' }))).toBe('secondary_tc_vs_build');
+
+    const britArena = solveQuery('?v=1&civ=Britons&map=arena&loom=0&deer=3&ev=gr:720:t');
+    const britGr = britArena.timeline!.harassmentReport!.receipts.find((r): r is GoldRelocateReceipt => r.type === 'gold_relocate')!;
+    const britCmp = runHarassmentGoldCompare({ ctx, result: britArena, timeline: britArena.timeline!, receipt: britGr });
+    expect(britCmp).toMatchObject({ status: 'identical_unbuilt', identicalReason: 'no_miners', canApply: false });
+
+    const genArena = solveQuery('?v=1&map=arena&loom=0&deer=3&ev=gr:720:t');
+    const genGr = genArena.timeline!.harassmentReport!.receipts.find((r): r is GoldRelocateReceipt => r.type === 'gold_relocate')!;
+    const genCmp = runHarassmentGoldCompare({ ctx, result: genArena, timeline: genArena.timeline!, receipt: genGr });
+    expect(genCmp).toMatchObject({ status: 'identical_unbuilt', identicalReason: 'insufficient_resources', canApply: false });
+  });
+
+  it('replays Britons and Generic 12:00 build_camp vs walk_tc preserving 10:30 raid', () => {
+    const brit = solveQuery('?v=1&civ=Britons&map=arabia&bld=109:1&prod=83:109:2&ev=rs:630:w:4:30,gr:720:c&hz=20');
+    const britGr = brit.timeline!.harassmentReport!.receipts.find((r): r is GoldRelocateReceipt => r.type === 'gold_relocate')!;
+    expect(britGr.campWaitResourceSec).toBeCloseTo(121.8, 1);
+    const cmp = runHarassmentGoldCompare({ ctx, result: brit, timeline: brit.timeline!, receipt: britGr });
+    expect(cmp.status).toBe('ok');
+    expect(cmp.hasMacroLedger).toBe(true);
+    expect(cmp.canApply).toBe(true);
+    expect(cmp.alternative!.timeSec! - cmp.current.timeSec!).toBeCloseTo(-31.5, 1);
+    expect(cmp.alternative!.villagers! - cmp.current.villagers!).toBe(2);
+    expect(Math.round(cmp.alternative!.netEcoSurplus! - cmp.current.netEcoSurplus!)).toBe(-11);
+    expect(cmp.preservedOtherLabelZh).toContain('10:30');
+
+    const gen = solveQuery('?v=1&map=arabia&bld=109:1&prod=83:109:2&ev=rs:630:w:4:30,gr:720:c&hz=20');
+    const genGr = gen.timeline!.harassmentReport!.receipts.find((r): r is GoldRelocateReceipt => r.type === 'gold_relocate')!;
+    const genCmp = runHarassmentGoldCompare({ ctx, result: gen, timeline: gen.timeline!, receipt: genGr });
+    expect(genCmp.status).toBe('ok');
+    expect(Math.abs(genCmp.alternative!.timeSec! - genCmp.current.timeSec!)).toBeLessThanOrEqual(0.1);
+    expect(Math.round(genCmp.alternative!.netEcoSurplus! - genCmp.current.netEcoSurplus!)).toBe(129);
+  });
+
+  it('uses real timelineSeries end villagers (not last step trigger) for non-horizon Bengalis & Generic compare', () => {
+    const ben = solveQuery('?v=1&civ=Bengalis&map=arabia&bld=109:1&prod=83:109:2&ev=rs:630:w:4:30,gr:720:c');
+    const benGr = ben.timeline!.harassmentReport!.receipts.find((r): r is GoldRelocateReceipt => r.type === 'gold_relocate')!;
+    const benCmp = runHarassmentGoldCompare({ ctx, result: ben, timeline: ben.timeline!, receipt: benGr });
+    expect(benCmp.status).toBe('ok');
+    expect(benCmp.hasMacroLedger).toBe(false);
+    expect([benCmp.current.villagers, benCmp.alternative!.villagers]).toEqual([47, 46]);
+    expect(ben.timeline!.timelineSeries!.endSec).toBeCloseTo(1242.1, 1);
+    expect(benCmp.current.timeLabelZh).toBe('到达城堡时代');
+    expect(benCmp.current.timeSec).toBeCloseTo(1065.2, 1);
+
+    const genNoHz = solveQuery('?v=1&map=arabia&bld=109:1&prod=83:109:2&ev=rs:630:w:4:30,gr:720:c');
+    const genNoHzGr = genNoHz.timeline!.harassmentReport!.receipts.find((r): r is GoldRelocateReceipt => r.type === 'gold_relocate')!;
+    const genNoHzCmp = runHarassmentGoldCompare({ ctx, result: genNoHz, timeline: genNoHz.timeline!, receipt: genNoHzGr });
+    expect(genNoHzCmp.status).toBe('ok');
+    expect(genNoHzCmp.hasMacroLedger).toBe(false);
+    expect([genNoHzCmp.current.villagers, genNoHzCmp.alternative!.villagers]).toEqual([42, 42]);
+    expect([Math.round(genNoHzCmp.current.stockTotal!), Math.round(genNoHzCmp.alternative!.stockTotal!)]).toEqual([1298, 1427]);
+  });
+
+  const assertArenaCivs = (cases: readonly [string, string, number, number][]) => {
+    for (const [civ, expectedVerdict, expectedDelta, expectedGold] of cases) {
+      const base = solveQuery(`?v=1&civ=${civ}&map=arena&bld=82:1&loom=0&deer=3`);
+      const cmp = runArenaBuyStoneCompare({ ctx, result: base, timeline: base.timeline! });
+      expect(cmp.verdict, civ).toBe(expectedVerdict);
+      expect(cmp.deltaSec, civ).toBeCloseTo(expectedDelta, 1);
+      expect(cmp.goldSpent, civ).toBe(expectedGold);
+      expect(cmp.stoneGained, civ).toBe(200);
+      expect(cmp.executedLots, civ).toBe(2);
+    }
+  };
+
+  it('arena buy-stone eligibility, buy2_faster civs & Saracens 276G', () => {
+    expect(isArenaCastleBuyStoneEligible({ mapId: 'arena', buildings: [{ buildingId: 82, count: 1 }], marketStrategy: 'none' })).toBe(true);
+    expect(isArenaCastleBuyStoneEligible({ mapId: 'arabia', buildings: [{ buildingId: 82, count: 1 }], marketStrategy: 'none' })).toBe(false);
+    expect(isArenaCastleBuyStoneEligible({ mapId: 'arena', buildings: [{ buildingId: 1251, count: 1 }], marketStrategy: 'none' })).toBe(false);
+    expect(isArenaCastleBuyStoneEligible({ mapId: 'arena', buildings: [{ buildingId: 82, count: 1 }], marketStrategy: 'buy-stone-castle' })).toBe(false);
+    assertArenaCivs([
+      ['Franks', 'buy2_faster', -201.5, 341],
+      ['Saracens', 'buy2_faster', -172.6, 276],
+      ['Incas', 'buy2_faster', -102.9, 341],
+    ]);
+  });
+
+  it('arena buy-stone near_tie civs (Italians, Shu)', () => {
+    assertArenaCivs([
+      ['Italians', 'near_tie', -0.6, 341],
+      ['Shu', 'near_tie', 2.0, 341],
+    ]);
+  });
+
+  it('arena buy-stone mine_faster civs (Sicilians, Spanish, Generic)', () => {
+    assertArenaCivs([
+      ['Sicilians', 'mine_faster', 47.6, 341],
+      ['Spanish', 'mine_faster', 8.2, 341],
+      ['Generic', 'mine_faster', 47.6, 341],
+    ]);
+  });
+
+  it('arena buy-stone 1/2 gold shortfall, missing_market, multi-castle N-th & 3.0/3.1s tie boundary', () => {
+    const shortBase = solveQuery('?v=1&map=arena&bld=82:1&loom=0&deer=3&ev=gr:720:t&ov=gd:25');
+    const shortCmp = runArenaBuyStoneCompare({ ctx, result: shortBase, timeline: shortBase.timeline! });
+    expect(shortCmp).toMatchObject({ verdict: 'insufficient_lots', executedLots: 1, goldSpent: 169, stoneGained: 100, isGoldShortfall: true, canApplyBuy2: false });
+
+    const mm = evaluateArenaBuyStoneOutcome({
+      noneTimeline: shortBase.timeline,
+      targetCastleCount: 1,
+      buy2Result: {
+        status: 'feasible',
+        timeline: {
+          ...shortBase.timeline!,
+          marketTrades: [],
+          marketFailures: [{
+            step: 1, at: 500, reason: 'missing_market', resource: 'Stone', direction: 'buy',
+            plannedLots: 2, executedLots: 0, failedLot: 1, shortfallResource: null,
+            needed: 0, available: 0, shortfall: 0, fee: 0.3, basePriceUnchanged: 130,
+            stockAfter: { food: 0, wood: 0, gold: 0, stone: 0 }, reasonZh: '尚未建成市场，无法买石。',
+          }],
+        },
+      },
+    });
+    expect(mm).toMatchObject({ verdict: 'insufficient_lots', isGoldShortfall: false, failureReasonZh: '尚未建成市场，无法买石。', canApplyBuy2: false });
+
+    const fakeTl = (doneAtList: number[]) => ({
+      ...shortBase.timeline!,
+      marketTrades: [
+        { step: 1, at: 500, lot: 1, plannedLots: 2, resource: 'Stone' as const, direction: 'buy' as const, fee: 0.3, baseBefore: 130, goldDelta: -169, resourceDelta: 100, stockBefore: { food: 0, wood: 0, gold: 0, stone: 0 }, stockAfter: { food: 0, wood: 0, gold: 0, stone: 0 }, nextQuote: { base: 132, buy: 172, sell: 92 } },
+        { step: 1, at: 500, lot: 2, plannedLots: 2, resource: 'Stone' as const, direction: 'buy' as const, fee: 0.3, baseBefore: 132, goldDelta: -172, resourceDelta: 100, stockBefore: { food: 0, wood: 0, gold: 0, stone: 0 }, stockAfter: { food: 0, wood: 0, gold: 0, stone: 0 }, nextQuote: { base: 134, buy: 174, sell: 94 } },
+      ],
+      marketFailures: [],
+      customTrace: { ...shortBase.timeline!.customTrace!, buildingEvents: doneAtList.map((d) => ({ building: 82, count: 1, startedAt: d - 100, doneAt: d, builders: 4, villagerSeconds: 400, returned: {} })) },
+    });
+    expect(extractTargetCastleDoneAt(fakeTl([1000, 1200]), 2)).toBe(1200);
+    expect(extractTargetCastleDoneAt(fakeTl([1000]), 2)).toBeNull();
+    expect(evaluateArenaBuyStoneOutcome({ noneTimeline: fakeTl([1000]), buy2Result: { status: 'feasible', timeline: fakeTl([1003.0]) }, targetCastleCount: 1 }).verdict).toBe('near_tie');
+    expect(evaluateArenaBuyStoneOutcome({ noneTimeline: fakeTl([1000]), buy2Result: { status: 'feasible', timeline: fakeTl([1003.1]) }, targetCastleCount: 1 }).verdict).toBe('mine_faster');
   });
 });

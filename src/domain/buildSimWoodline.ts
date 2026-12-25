@@ -395,6 +395,39 @@ export function evaluateMuleRelocate(input: MuleRelocateEvalInput): MuleRelocate
   };
 }
 
+export interface WoodlineEndZoneSnapshot {
+  readonly zoneIndex: number;
+  readonly campId: number;
+  readonly buildingId: number;
+  readonly extraTiles: number;
+  readonly peakExtraTiles: number;
+  readonly wasReset: boolean;
+}
+
+export interface WoodlineEndZoneSnapshot {
+  readonly zoneIndex: number;
+  readonly campId: number;
+  readonly buildingId: number;
+  readonly extraTiles: number;
+  readonly peakExtraTiles: number;
+  readonly wasReset: boolean;
+}
+
+export function buildWoodlineEndZoneSnapshots(
+  entities: readonly { readonly status: string; readonly task: CampAssignmentTask | null; readonly zoneIndex: number | null; readonly campId: number; readonly buildingId: number; readonly extraZoneTiles: number }[],
+  peakExtra: ReadonlyMap<number, number>,
+  wasReset: ReadonlySet<number>,
+): WoodlineEndZoneSnapshot[] {
+  const out: WoodlineEndZoneSnapshot[] = [];
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i]!;
+    if (e.status !== 'active' || e.task !== 'wood' || e.zoneIndex === null) continue;
+    const z = e.zoneIndex;
+    out.push({ zoneIndex: z, campId: e.campId, buildingId: e.buildingId, extraTiles: e.extraZoneTiles, peakExtraTiles: Math.max(peakExtra.get(z) ?? 0, e.extraZoneTiles), wasReset: wasReset.has(z) });
+  }
+  return out.sort((a, b) => a.zoneIndex - b.zoneIndex || a.campId - b.campId);
+}
+
 export interface MuleRelocationLifecycleRecord {
   readonly id: number;
   readonly campId: number;

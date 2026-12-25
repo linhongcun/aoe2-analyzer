@@ -39,6 +39,7 @@ export interface AgePickerProps {
   compact?: boolean;
   testId?: string;
   className?: string;
+  portalClassName?: string;
 }
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -134,7 +135,7 @@ function AgePickerInline({ label, labelledBy, value, options, onChange, disabled
 }
 
 function AgePickerPopover({
-  id, label, value, options, onChange, disabled = false, invalid = false, invalidText, describedBy, widthMode = 'full', testId, className,
+  id, label, value, options, onChange, disabled = false, invalid = false, invalidText, describedBy, widthMode = 'full', testId, className, portalClassName,
 }: AgePickerProps) {
   const [open, setOpen] = useState(false);
   const [act, setAct] = useState(-1);
@@ -230,7 +231,7 @@ function AgePickerPopover({
         isOpen={isOpen}
         label={label}
         panelRef={panelRef}
-        panelClassName="cp-panel agep-panel"
+        panelClassName={cx('cp-panel agep-panel', portalClassName)}
         maskClassName="cp-mask agep-mask"
         showMask={popover.mobile}
         placement={popover.placement}

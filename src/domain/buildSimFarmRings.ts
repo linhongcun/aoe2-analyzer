@@ -16,6 +16,60 @@ import {
 
 export type FarmRingIndex = 0 | 1 | 2;
 
+export interface FarmRingEndSummary {
+  readonly anchors: number;
+  readonly activeFarmers: number;
+  readonly ringCounts: readonly [number, number, number];
+  readonly directDeposit: boolean;
+}
+
+export interface FarmPlotEndLike {
+  readonly active: boolean;
+  readonly remainingFood: number;
+  readonly ownerWorkerId: number | null;
+}
+
+/** 终点实际在岗农田匹配：可工作有粮田与合格未借工未受扰农夫真实配对（issue 2587）。 */
+export function summarizeEndFarmRings(input: {
+  readonly anchors: number;
+  readonly eligibleFarmerIds: readonly number[];
+  readonly farmPlots: readonly FarmPlotEndLike[] | null;
+  readonly directDeposit: boolean;
+}): FarmRingEndSummary {
+  const { anchors, eligibleFarmerIds, farmPlots, directDeposit } = input;
+  let activeFarmers: number;
+  if (farmPlots === null) {
+    activeFarmers = eligibleFarmerIds.length;
+  } else {
+    const eligibleSet = new Set(eligibleFarmerIds);
+    let boundCount = 0;
+    let unassignedWorkable = 0;
+    for (let i = 0; i < farmPlots.length; i++) {
+      const p = farmPlots[i]!;
+      if (!p.active || !(p.remainingFood > 1e-9)) continue;
+      if (p.ownerWorkerId !== null) {
+        if (eligibleSet.has(p.ownerWorkerId)) boundCount++;
+      } else {
+        unassignedWorkable++;
+      }
+    }
+    const unmatchedEligible = Math.max(0, eligibleFarmerIds.length - boundCount);
+    activeFarmers = boundCount + Math.min(unassignedWorkable, unmatchedEligible);
+  }
+  let ringCounts: readonly [number, number, number];
+  if (activeFarmers <= 0) {
+    ringCounts = [0, 0, 0];
+  } else if (!Number.isFinite(anchors) || anchors <= 0) {
+    ringCounts = [0, 0, activeFarmers];
+  } else {
+    const a = Math.floor(anchors);
+    const r1 = Math.min(activeFarmers, FARM_RING_CONFIG.ring1PerAnchor * a);
+    const r2 = Math.min(activeFarmers - r1, FARM_RING_CONFIG.ring2PerAnchor * a);
+    ringCounts = [r1, r2, activeFarmers - r1 - r2];
+  }
+  return { anchors: Math.max(0, Math.floor(Number.isFinite(anchors) ? anchors : 0)), activeFarmers, ringCounts, directDeposit };
+}
+
 export const FARM_RING_CONFIG = {
   ring1PerAnchor: 8,
   ring2PerAnchor: 12,

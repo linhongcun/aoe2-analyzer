@@ -9,6 +9,7 @@ import {
   projectFormationRoute, projectFormationRoutes, resolveFormationPick,
   type CivFormationRoute,
 } from '../../src/domain/civFormations';
+import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
 import {
   buildFormationsSearch, buildFormationsShareUrl, formationAnchor,
   isFormationAnchorHash, parseFormationAnchorId, parseFormationsQuery, resolveLegacyCivFormationRedirect,
@@ -25,7 +26,7 @@ const AGE_DEF = { kind: 'default' } as const;
 const PICK_DEF = { kind: 'default' } as const;
 const BATCH_DEF = { kind: 'valid', values: { hasExplicitTotal: false } } as const;
 const QUEUE_DEF = { kind: 'default' } as const;
-const STEADY_DEF = { kind: 'valid', values: { mode: 'pace', paceMinutes: 3, splitVillagerPop: 100, sites: [], walk: 3, farm: 1, requiresQueue: false } } as const;
+const STEADY_DEF = { kind: 'valid', values: defaultFormationSteadyValues(false) } as const;
 
 describe('Formation route URL protocol & legacy redirects', () => {
   it('parses formation anchors safely including malformed percent-encoding', () => {
@@ -233,14 +234,17 @@ describe('Single dynamic chunk & zero heavy static dependency guards', () => {
       parseImports(file).filter((e: { typeOnly: boolean; to: string | null }) => !e.typeOnly && e.to === 'src/domain/civFormations.ts').map((e: { from: string }) => e.from),
     );
     expect(runtimeConsumers).toEqual([
+      'src/features/duel/logic/mixedSteadyLoad.ts',
       'src/features/formations/logic/formationsLoader.ts',
       'src/features/production/useProductionFormationOrigin.ts',
     ]);
-    expect(
-      (parseImports(join(ROOT, 'src/features/production/useProductionFormationOrigin.ts')) as { to?: string; dynamic?: boolean }[])
-        .filter((e) => e.to === 'src/domain/civFormations.ts')
-        .every((e) => e.dynamic === true),
-    ).toBe(true);
+    for (const dynConsumer of ['src/features/duel/logic/mixedSteadyLoad.ts', 'src/features/production/useProductionFormationOrigin.ts']) {
+      expect(
+        (parseImports(join(ROOT, dynConsumer)) as { typeOnly?: boolean; to?: string; dynamic?: boolean }[])
+          .filter((e) => !e.typeOnly && e.to === 'src/domain/civFormations.ts')
+          .every((e) => e.dynamic === true),
+      ).toBe(true);
+    }
     for (const forbidden of ['src/domain/civFormations.ts', 'src/data/civFormations.ts', 'data/content/civ-formations.json']) {
       expect(reachableFrom('src/features/production/Production.tsx', buildStaticImportGraph(false)).has(forbidden), `Production.tsx 静态图不得直达 ${forbidden}`).toBe(false);
     }

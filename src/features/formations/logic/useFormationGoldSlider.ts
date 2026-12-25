@@ -5,7 +5,8 @@ import type {
 import { FORMATION_AGE_DEFAULT_POP } from '../../../domain/formationBatchAlloc';
 import { buildFormationsSearch, type FormationsSearchParams } from '../../../domain/formationRoute';
 import { batchToSearchParams, fmtVal, serializeBatchKey, steadyToSearchParams } from './formationQueryParams';
-import { defaultFormationSteadyValues, serializeFormationSteadyKey, type FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
+import { serializeFormationSteadyKey, type FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
+import type { ProductionCalculateOptions } from '../../../domain/productionSupplyTypes';
 import { formationMinPopForUnits, getCachedProjectedBundle, projectFormationBundleCached, type CivFormationsModule, type ProjectedFormationBundle } from './formationsLoader';
 import { useScopedAnnouncement } from './useScopedAnnouncement';
 
@@ -25,6 +26,9 @@ interface UseFormationGoldSliderOptions {
   readonly goldTiers: ImperialGoldTiersProjection | null; readonly allRoutes: readonly CivFormationRoute[] | null;
   readonly formationsData: CivFormationsModule | null; readonly catalog: FormationCatalog | null;
   readonly steadyQuery: FormationSteadyQuery;
+  readonly relicKey?: string;
+  readonly productionOptions?: ProductionCalculateOptions;
+  readonly relicBlocked?: boolean;
   readonly announcementSuppressed: boolean;
   readonly onAnnounce: () => void;
   readonly onCommitNavigation: (params: FormationsSearchParams) => void;
@@ -49,7 +53,8 @@ function releaseCapture(el: HTMLElement, pointerId: number): void {
 
 export function useFormationGoldSlider({
   civEn, search, disabled, activeBundle, projectionPending, projectionError, goldTiers, allRoutes,
-  formationsData, catalog, steadyQuery, announcementSuppressed, onAnnounce, onCommitNavigation, onMinTotalLift, onClearMinTotalLift,
+  formationsData, catalog, steadyQuery, relicKey = 'relic:none', productionOptions, relicBlocked = false,
+  announcementSuppressed, onAnnounce, onCommitNavigation, onMinTotalLift, onClearMinTotalLift,
 }: UseFormationGoldSliderOptions) {
   const availableSlots: readonly AvailableSlot[] = useMemo(() => goldTiers?.availableSlots ?? [], [goldTiers]);
   const activeTierId = goldTiers?.activeTierId ?? null;
@@ -60,11 +65,11 @@ export function useFormationGoldSlider({
     return {
       kind: 'valid',
       values: {
-        ...defaultFormationSteadyValues(false),
-        walk: v.walk,
-        farm: v.farm,
-        ...(v.stech !== undefined ? { stech: v.stech } : {}),
-        ...(v.mahayana !== undefined ? { mahayana: v.mahayana } : {}),
+        ...v,
+        mode: 'pace',
+        paceMinutes: 3,
+        sites: [],
+        requiresQueue: false,
       },
     };
   }, [steadyQuery]);
@@ -92,6 +97,7 @@ export function useFormationGoldSlider({
   [availableSlots]);
 
   const startPreviewForTier = useCallback((tierId: ImperialGoldTierId, pointerId: number, startTotal: number) => {
+    if (relicBlocked) return;
     const slot = slotForTier(tierId);
     const targetRoute = slot && allRoutes ? allRoutes.find((r) => r.id === slot.targetRouteId) : null;
     if (!slot || !formationsData || !catalog || !targetRoute) return;
@@ -103,17 +109,21 @@ export function useFormationGoldSlider({
       ? { kind: 'valid' as const, values: { total: previewTotal, hasExplicitTotal: true as const } }
       : { kind: 'valid' as const, values: { hasExplicitTotal: false as const } };
     const batchKey = serializeBatchKey(batchQuery);
-    const cached = getCachedProjectedBundle(civEn, 4, targetRoute.id, slot.targetPick, catalog, batchKey, 'default', transitionSteadyKey);
+    const cached = getCachedProjectedBundle(civEn, 4, targetRoute.id, slot.targetPick, catalog, batchKey, 'default', transitionSteadyKey, relicKey);
     const seq = ++previewSeqRef.current;
     if (cached) { setPreviewState({ tierId, expectedSearch: null, bundle: cached }); return; }
-    void projectFormationBundleCached(formationsData, civEn, targetRoute, slot.targetPick, slot.targetPick || null, { batchKey, queueKey: 'default', steadyKey: transitionSteadyKey, batchQuery, queueQuery: { kind: 'default' }, steadyQuery: transitionSteadyQuery }, catalog).then(
+    void projectFormationBundleCached(
+      formationsData, civEn, targetRoute, slot.targetPick, slot.targetPick || null,
+      { batchKey, queueKey: 'default', steadyKey: transitionSteadyKey, relicKey, batchQuery, queueQuery: { kind: 'default' }, steadyQuery: transitionSteadyQuery, productionOptions, relicBlocked },
+      catalog,
+    ).then(
       (bundle) => { if (dragRef.current?.pointerId === pointerId && previewSeqRef.current === seq) setPreviewState({ tierId, expectedSearch: null, bundle }); },
       () => {},
     );
-  }, [activeBundle, allRoutes, catalog, civEn, formationsData, slotForTier, transitionSteadyKey, transitionSteadyQuery]);
+  }, [activeBundle, allRoutes, catalog, civEn, formationsData, productionOptions, relicBlocked, relicKey, slotForTier, transitionSteadyKey, transitionSteadyQuery]);
 
   const commitTier = useCallback((tierId: ImperialGoldTierId, fromTotal: number, focusSliderAfterCandidate = false) => {
-    if (disabled) return;
+    if (disabled || relicBlocked) return;
     const slot = slotForTier(tierId);
     if (!slot) return;
     if (activeTierId === tierId && !goldTiers?.isCandidateView) { setPreviewState(null); return; }
@@ -136,7 +146,7 @@ export function useFormationGoldSlider({
     onAnnounce();
     onCommitNavigation(nextParams);
     if (focusSliderAfterCandidate) requestAnimationFrame(() => sliderRef.current?.focus({ preventScroll: true }));
-  }, [activeBundle, activeTierId, allRoutes, announceTier, catalog, civEn, disabled, goldTiers?.isCandidateView, onAnnounce, onClearMinTotalLift, onCommitNavigation, onMinTotalLift, slotForTier, transitionSteadyParams]);
+  }, [activeBundle, activeTierId, allRoutes, announceTier, catalog, civEn, disabled, goldTiers?.isCandidateView, onAnnounce, onClearMinTotalLift, onCommitNavigation, onMinTotalLift, relicBlocked, slotForTier, transitionSteadyParams]);
 
   const cancelDrag = useCallback(() => {
     const snap = dragRef.current;

@@ -181,7 +181,7 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
   }, 30000);
 });
 
-describe('dashboard combat: 14 breakpoints, 25 high counters, mechanisms & 54 team bonuses (#1797)', () => {
+describe('dashboard combat: 17 breakpoints, 25 high counters, mechanisms & 54 team bonuses (#1797)', () => {
   it('locks DE 188329 combat dashboard regression baselines & positive counter duel hrefs', () => {
     const simCtx = makeSimContext(core.techs, trees);
     const data = computeDashboardCombatData({
@@ -194,7 +194,7 @@ describe('dashboard combat: 14 breakpoints, 25 high counters, mechanisms & 54 te
       resolveBonusLevel: bonusLevel,
     });
 
-    expect(data.breakpoints).toHaveLength(14);
+    expect(data.breakpoints).toHaveLength(17);
     expect(
       data.breakpoints.map((c) => [
         c.id,
@@ -204,6 +204,9 @@ describe('dashboard combat: 14 breakpoints, 25 high counters, mechanisms & 54 te
         Number(formatCombatNumber(c.after.damagePerHit)),
       ]),
     ).toEqual([
+      ['halberdier-plate-mail-franks-paladin', 4, 4, 16, 15],
+      ['halberdier-blast-furnace-franks-paladin', 6, 6, 35, 37],
+      ['hand-cannoneer-ring-armor-champion', 4, 4, 15, 14],
       ['knight-forge', 13, 12, 8, 9],
       ['knight-crossbow-no-cross', 4, 4, 10, 11],
       ['persian-team-knight-crossbow', 4, 3, 10, 12],
@@ -264,18 +267,27 @@ describe('dashboard combat: 14 breakpoints, 25 high counters, mechanisms & 54 te
     const cards = data.breakpoints;
     const vms = cards.map((card) => ({ card, vm: buildBreakpointCardViewModel(card) }));
 
-    // 9 shared (1,2,3,7,8,9,11,13,14) vs 5 split (4,5,6,10,12)
-    expect(vms.flatMap(({ vm }, idx) => (vm.shared ? [idx + 1] : []))).toEqual([1, 2, 3, 7, 8, 9, 11, 13, 14]);
-    expect(vms.flatMap(({ vm }, idx) => (!vm.shared ? [idx + 1] : []))).toEqual([4, 5, 6, 10, 12]);
+    // 12 shared (1,2,3,4,5,6,10,11,12,14,16,17) vs 5 split (7,8,9,13,15)
+    expect(vms.flatMap(({ vm }, idx) => (vm.shared ? [idx + 1] : []))).toEqual([1, 2, 3, 4, 5, 6, 10, 11, 12, 14, 16, 17]);
+    expect(vms.flatMap(({ vm }, idx) => (!vm.shared ? [idx + 1] : []))).toEqual([7, 8, 9, 13, 15]);
 
-    // 7 fewer hits, 1 unchanged, 6 defense
+    // 7 fewer hits, 4 unchanged, 6 defense
     expect(vms.filter(({ vm }) => vm.conclusionKey === 'crossed')).toHaveLength(7);
-    expect(vms.filter(({ vm }) => vm.conclusionKey === 'unchanged')).toHaveLength(1);
+    expect(vms.filter(({ vm }) => vm.conclusionKey === 'unchanged')).toHaveLength(4);
     expect(vms.filter(({ vm }) => vm.conclusionKey === 'raised')).toHaveLength(6);
 
-    // Filter counts: Castle x crossed = 5/14, Castle x unchanged = 4/14
+    // Filter counts: Castle x crossed = 5/17, Castle x unchanged = 4/17, Imperial = 6/17
     expect(cards.filter((c) => c.era === 3 && isBreakpointCrossed(c))).toHaveLength(5);
     expect(cards.filter((c) => c.era === 3 && !isBreakpointCrossed(c))).toHaveLength(4);
+    expect(cards.filter((c) => c.era === 4)).toHaveLength(6);
+
+    // 10 single-tech + 2 relic + 5 compare simAuditHref contracts
+    expect(cards.filter((c) => Boolean(c.simAuditNotice))).toHaveLength(7);
+    expect(cards.find((c) => c.id === 'halberdier-plate-mail-franks-paladin')?.simAuditHref).toBe(
+      '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Franks.4.f',
+    );
+    expect(cards.find((c) => c.id === 'lithuanians-relic-knight')?.simAuditHref).toContain('relics=2&opp=38.Persians.3.');
+    expect(cards.find((c) => c.id === 'ethiopians-royal-heirs-leitis')?.simAuditHref).toContain('relics=2&opp=330.Ethiopians.4.f');
 
     // 5 bonus evidence cards only
     expect(cards.filter((c) => Boolean(c.bonusDetailHref)).map((c) => c.id)).toEqual([

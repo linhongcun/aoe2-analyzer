@@ -350,3 +350,90 @@ test('R1 P1-4/P1-5 & P2-1: 乌鲁米未触发、纯驻军诸葛弩账本与预�
   await expectNoHorizontalOverflow(page, 'preset 5 ledger 360 dark');
   await expectAxeClean(page, AXE_WCAG21);
 });
+
+test('issue 2584 与 2586 实连：单快捷条顺序/互斥/Tab 与稳态到高光到雷达点播到恢复原配置到切回原规模全链路', async ({ page }) => {
+  test.setTimeout(120_000);
+  const url = buildMixedDuelHash(
+    { civ: 'Franks', age: '4', techs: ['67'], rows: [{ uid: '569', qty: '10' }] },
+    { civ: 'Britons', age: '4', techs: ['199'], rows: [{ uid: '359', qty: '10' }] },
+  );
+  await openRoute(page, url, '[data-testid="mix-quick-load-bar"]', { viewport: { width: 1280, height: 900 } });
+
+  // 唯一共享 .mix-quick-load-bar 位于 MixedRules 下、fieldset.mix-editor-fieldset 上，顺序为 稳态 -> 高光
+  await expect(page.locator('.mix-quick-load-bar')).toHaveCount(1);
+  const barMeta = await page.evaluate(() => {
+    const rules = document.querySelector('.mix-rules');
+    const bar = document.querySelector('.mix-quick-load-bar');
+    const fs = document.querySelector('fieldset.mix-editor-fieldset');
+    const btns = Array.from(bar?.querySelectorAll('.mix-quick-load-actions > button') ?? []);
+    return {
+      afterRules: Boolean(rules && bar && (rules.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      beforeFieldset: Boolean(bar && fs && (bar.compareDocumentPosition(fs) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      order: btns.map((b) => b.getAttribute('data-testid') || b.getAttribute('data-t')),
+    };
+  });
+  expect(barMeta.afterRules).toBe(true);
+  expect(barMeta.beforeFieldset).toBe(true);
+  expect(barMeta.order).toEqual(['mix-steady-load-trigger', 'mix-presets-toggle']);
+
+  // Tab 顺序：#duel-mode-mix -> .mix-rules > details > summary -> 稳态按钮 -> 高光按钮
+  await page.locator('#duel-mode-mix').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.mix-rules > details > summary')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('mix-steady-load-trigger')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('[data-t="mix-presets-toggle"]')).toBeFocused();
+
+  // 双入口互斥与 Esc 回焦
+  await page.locator('[data-t="mix-presets-toggle"]').click();
+  await expect(page.locator('[data-t="mix-presets-panel"]')).toBeVisible();
+  await page.getByTestId('mix-steady-load-trigger').click();
+  await expect(page.getByTestId('mix-steady-modal')).toBeVisible();
+  await expect(page.getByTestId('mix-steady-route-a')).toBeEnabled();
+  await expect(page.locator('[data-t="mix-presets-panel"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mix-steady-modal')).toHaveCount(0);
+  await expect(page.getByTestId('mix-steady-load-trigger')).toBeFocused();
+
+  // 1) 稳态缩编载入图皮 vs 不列颠（156 vs 113 -> 120 vs 87）
+  await page.getByTestId('mix-steady-load-trigger').click();
+  await page.locator('#mix-steady-civ-a').click();
+  await page.locator('.cp-panel .cp-q').fill('图皮');
+  await page.locator('.cp-panel .cp-opt[data-civ="Tupi"]').click();
+  await page.getByTestId('mix-steady-route-a').selectOption({ value: 'tupi-blackwood-halberdier' });
+  await page.getByTestId('mix-steady-route-b').selectOption({ value: 'britons-imperial-arbalester-halberdier' });
+  await page.getByTestId('mix-steady-confirm').click();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('120');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('87');
+
+  // 2) 载入高光预设（窄口穿透）-> 稳态横幅隐去、分享 URL 不带来源/撤销/预设 ID
+  await page.locator('[data-t="mix-presets-toggle"]').click();
+  await page.locator('[data-t="mix-preset-load-choke-scorpion"]').click();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toHaveCount(0);
+  await expect(page.locator('[data-t="mix-preset-receipt"]')).toContainText('已载入窄口穿透');
+  const qs = await page.evaluate(() => window.location.hash);
+  expect(qs).not.toMatch(/(steady|origin|undo|preset)=/i);
+
+  // 3) 雷达扫描并点播反转/平地行 -> 保留表与回执
+  await expect(page.locator('[data-t="duel-radar-scan"]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-t="duel-radar-scan"]').click();
+  await expect(page.locator('[data-t="duel-radar-row-std-flat"]')).toContainText('反转', { timeout: 20_000 });
+  await page.locator('[data-t="duel-radar-row-std-flat"] button').click();
+  await expect(page.locator('[data-t="duel-radar-table"]')).toBeVisible();
+  await expect(page.locator('[data-t="mix-preset-receipt"]')).toBeVisible();
+
+  // 4) 恢复原配置 -> 稳态横幅与「改用原规模」入口完整恢复并可切回 156 vs 113
+  await page.locator('[data-t="mix-preset-undo"]').click();
+  await expect(page.locator('[data-t="duel-radar-table"]')).toHaveCount(0);
+  await expect(page.getByTestId('mix-steady-origin-banner')).toBeVisible();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('120');
+  await page.getByTestId('mix-steady-toggle-scale').click();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('已切至原规模快速解析');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('156');
+  await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('113');
+
+  // 5) 互换双方 -> 清除来源且不复活
+  await page.locator('#mix-swap').click();
+  await expect(page.getByTestId('mix-steady-origin-banner')).toHaveCount(0);
+});

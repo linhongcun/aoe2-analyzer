@@ -40,6 +40,8 @@ export interface CustomBuildResultProps {
   readonly onOpenSummary?: () => void;
   readonly onAddGoldRelocate?: () => void;
   readonly onRevealHarassment?: () => void;
+  readonly onApplyGoldRelocateStrategy?: (strategy: 'build_camp' | 'walk_tc') => void;
+  readonly onApplyArenaBuyStone?: () => void;
   readonly restoredReading?: SandboxReadingSnapshot | null;
   readonly onSaveReading?: (snap: SandboxReadingSnapshot) => void;
   readonly chartPrefs?: TimelineChartPrefs;
