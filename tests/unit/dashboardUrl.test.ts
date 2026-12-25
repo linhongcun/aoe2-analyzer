@@ -99,4 +99,28 @@ describe('dashboardUrl whitelist and canonical serialization', () => {
     expect(updateDashboardViewSearch(view, '?tab=nogold&age=3&sort=noneAvg', { sort: 'drop' })).toBe('?tab=nogold&age=3');
     expect(updateDashboardViewSearch(view, '?tab=nogold&age=3', { age: undefined, sort: 'noneMilPeak' })).toBe('?tab=nogold&sort=noneMilPeak');
   });
+
+  it('supports economy physical farms and hc params, omits defaults, rejects invalid or duplicate keys, and routes anchor', () => {
+    expect(dashboardAnchorView('#dash-econ-physical')).toBe('economy');
+    expect(normalizeDashboardParams('economy', '?farms=36&hc=0').params).toEqual({});
+    expect(normalizeDashboardParams('economy', '?farms=24&hc=1').params).toEqual({ farms: '24', hc: '1' });
+
+    const invalidFarms = resolveDashboardQuery('?tab=economy&farms=99&hc=1', VIEWS);
+    expect(invalidFarms.search).toBe('?tab=economy&hc=1');
+    expect(invalidFarms.invalidNotice).toBe(true);
+    expect(invalidFarms.invalidKeys).toEqual(['farms']);
+
+    const dupHc = resolveDashboardQuery('?tab=economy&farms=12&hc=0&hc=1', VIEWS);
+    expect(dupHc.search).toBe('?tab=economy&farms=12');
+    expect(dupHc.invalidNotice).toBe(true);
+    expect(dupHc.invalidKeys).toEqual(['hc']);
+
+    const wrongTab = resolveDashboardQuery('?tab=combat&farms=24&hc=1', VIEWS);
+    expect(wrongTab.search).toBe('?tab=combat');
+    expect(wrongTab.invalidNotice).toBe(true);
+    expect(wrongTab.invalidKeys).toEqual(['farms', 'hc']);
+
+    const econView = VIEWS.find((item) => item.key === 'economy')!;
+    expect(updateDashboardViewSearch(econView, '?tab=economy&farms=24&hc=1', { farms: '36' })).toBe('?tab=economy&hc=1');
+  });
 });

@@ -3,6 +3,7 @@ import { civByEn } from '../../data';
 import { ECO } from '../../data/eco';
 import { getMapPhysicalModel } from '../../data/mapModels';
 import { buildingAge, litTreeIds } from '../availabilityAge';
+import { SAXONS_UNMODELED_NOTE_ZH, WU_UNMODELED_NOTE_ZH } from '../buildSimNotes';
 import { FISHING_SHIP_UNIT_ID, isSandboxEconomyMapModel, mapNominalMineCaps, parseDistanceTier, WATER_BUILDING_IDS } from '../buildMapEnv';
 import { validateBlackForestTrialGoal } from '../blackForestTrial';
 import { DEFAULT_MAP_HERD_PRESET_ID, isMapHerdPresetId, resolveLivestockUnitFood, resolveMapHerdPreset } from '../mapHerdPresets';
@@ -373,6 +374,8 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
     eco,
   });
   if (goal.civ === 'Khitans') notes.push('契丹使用牧场而非普通农田，当前规划器按通用农田近似处理。');
+  if (goal.civ === 'Saxons') notes.push(SAXONS_UNMODELED_NOTE_ZH);
+  if (goal.civ === 'Wu') notes.push(WU_UNMODELED_NOTE_ZH);
   if (goal.civ === 'Cumans' && targetAge === 2 && (required.get(109) ?? 0) > 0) notes.push('库曼封建额外城镇中心按 270 秒基础工期施工。');
 
   return {

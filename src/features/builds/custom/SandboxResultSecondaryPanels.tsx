@@ -14,7 +14,9 @@ import { BlackForestTrialPanel } from './BlackForestTrialPanel';
 import type { CustomBuildDraft } from './customBuildCodec';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
 import type { BaselineRecommendations, PlannerContext } from './plannerAdapter';
+import { SAXONS_UNMODELED_NOTE_ZH, WU_UNMODELED_NOTE_ZH } from '../../../domain/buildSimNotes';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
+import { SandboxArenaCastleCompare } from './SandboxArenaCastleCompare';
 import { SandboxHorizonSnapCard } from './SandboxResultFooter';
 
 const LazySandboxMapStrategySlot = lazy(() => import('../strategy/SandboxMapStrategySlot'));
@@ -45,6 +47,8 @@ export interface SandboxResultSecondaryPanelsProps {
   readonly isBfTrial: boolean;
   readonly blocked: boolean;
   readonly isDirty: boolean;
+  readonly resultGeneration?: number;
+  readonly configKey?: string;
   readonly suppressAlert: boolean;
   readonly shareDescribed: string | undefined;
   readonly renderSnapshotActions?: (ctx: { atSec: number; snapshot: SandboxTimeSnapshot }) => ReactNode;
@@ -53,7 +57,16 @@ export interface SandboxResultSecondaryPanelsProps {
   readonly resetOverrides: () => void;
   readonly onAddGoldRelocate?: () => void;
   readonly onRevealHarassment?: () => void;
+  readonly onEdit?: () => void;
+  readonly onApplyGoldRelocateStrategy?: (strategy: 'build_camp' | 'walk_tc') => void;
+  readonly onApplyArenaBuyStone?: () => void;
 }
+
+const PINNED_UNMODELED_NOTES: ReadonlySet<string> = new Set([
+  '契丹使用牧场而非普通农田，当前规划器按通用农田近似处理。',
+  SAXONS_UNMODELED_NOTE_ZH,
+  WU_UNMODELED_NOTE_ZH,
+]);
 
 export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanelsProps) {
   const {
@@ -74,6 +87,8 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
     isBfTrial,
     blocked,
     isDirty,
+    resultGeneration = 0,
+    configKey = '',
     suppressAlert,
     shareDescribed,
     renderSnapshotActions,
@@ -82,8 +97,14 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
     resetOverrides,
     onAddGoldRelocate,
     onRevealHarassment,
+    onEdit,
+    onApplyGoldRelocateStrategy,
+    onApplyArenaBuyStone,
   } = props;
   const isFullPlanMap = isSandboxFullPlanMapModel(mapModel);
+  const pinnedNotes = result.feasibilityNotes.filter((x) => PINNED_UNMODELED_NOTES.has(x));
+  const extraNotes = result.feasibilityNotes.filter((x) => !PINNED_UNMODELED_NOTES.has(x)).slice(0, 3);
+  const visibleNotes = [...new Set([...pinnedNotes, ...extraNotes])];
 
   return (
     <>
@@ -92,6 +113,10 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
           horizonEndSnap={horizonEndSnap}
           timeline={timeline}
           core={core}
+          result={result}
+          ctx={ctx}
+          resultGeneration={resultGeneration}
+          configKey={configKey}
           isBfTrial={isBfTrial}
           blocked={blocked}
           shareDescribed={shareDescribed}
@@ -105,9 +130,20 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
       )}
       {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
       <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
-      {result.feasibilityNotes.length > 0 && (
-        <ol className="cbo-turning ds-grid-sm">
-          {result.feasibilityNotes.slice(0, 3).map((x) => (
+      <SandboxArenaCastleCompare
+        draft={draft}
+        result={result}
+        timeline={timeline}
+        ctx={ctx}
+        resultGeneration={resultGeneration}
+        configKey={configKey}
+        blocked={blocked}
+        onApplyBuyStone={onApplyArenaBuyStone}
+        onReturnConfig={onEdit}
+      />
+      {visibleNotes.length > 0 && (
+        <ol className="cbo-turning ds-grid-sm" data-testid="cbo-feasibility-notes">
+          {visibleNotes.map((x) => (
             <li key={x}>{x}</li>
           ))}
         </ol>
@@ -122,7 +158,18 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
         resetOverrides={resetOverrides}
       />
       {timeline.harassmentReport && (
-        <HarassmentReceiptStrip report={timeline.harassmentReport} replayedLockedBaseline={Boolean(result.replayedLockedBaseline)} />
+        <HarassmentReceiptStrip
+          report={timeline.harassmentReport}
+          replayedLockedBaseline={Boolean(result.replayedLockedBaseline)}
+          ctx={ctx}
+          result={result}
+          timeline={timeline}
+          resultGeneration={resultGeneration}
+          configKey={configKey}
+          blocked={blocked}
+          onApplyGoldRelocateStrategy={onApplyGoldRelocateStrategy}
+          onReturnConfig={onRevealHarassment}
+        />
       )}
       {isFullPlanMap && mapModel && (
         <Suspense fallback={<div className="sbx-ms-skeleton" role="status" aria-label="正在加载地图策略摘要" />}>

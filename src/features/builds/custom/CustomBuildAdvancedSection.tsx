@@ -9,6 +9,7 @@ import { getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import type { SiteDistances } from '../../../domain/buildSimPhysics';
 import { getMapHerdPresets, hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { resolveSandboxMapCapability } from '../../../domain/sandboxMapCapability';
+import { isArenaCastleBuyStoneEligible } from '../../../domain/sandboxCounterfactual';
 import { TechIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
@@ -112,6 +113,11 @@ export function CustomBuildAdvancedSection({
   const hasCastleGoal =
     draft.buildings.some((x) => x.buildingId === 82 || x.buildingId === 1251) ||
     draft.militaryProduction.some((x) => x.buildingId === 82 || x.buildingId === 1251);
+  const showArenaCastleHint = isArenaCastleBuyStoneEligible({
+    mapId: draft.mapId,
+    buildings: draft.buildings,
+    marketStrategy: draft.market.strategy,
+  });
   const mapModel = getSandboxEconomyMapModel(draft.mapId);
   const mapCapability = resolveSandboxMapCapability(draft.mapId, draft.mapId ? '1v1' : null);
   const herdPresets = getMapHerdPresets(mapModel);
@@ -217,7 +223,16 @@ export function CustomBuildAdvancedSection({
           </div>
 
           <div className="cbo-adv-sec">
-            <MarketStrategyCard civ={draft.civ} targetAge={draft.targetAge} ecoTechs={draft.ecoTechs} hasCastleGoal={hasCastleGoal} market={draft.market} onChange={(market) => updateDraft((d) => ({ ...d, market }))} />
+            <MarketStrategyCard
+              civ={draft.civ}
+              targetAge={draft.targetAge}
+              ecoTechs={draft.ecoTechs}
+              hasCastleGoal={hasCastleGoal}
+              market={draft.market}
+              showArenaCastleHint={showArenaCastleHint}
+              onChange={(market) => updateDraft((d) => ({ ...d, market }))}
+              onPickBuyStone2={() => updateDraft((d) => ({ ...d, market: { strategy: 'buy-stone-castle', buyStoneLots: 2 } }))}
+            />
           </div>
 
           <div className="cbo-adv-sec ds-grid-sm" ref={harassAnchorRef}>
