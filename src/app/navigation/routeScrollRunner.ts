@@ -4,9 +4,100 @@ import { hasPendingLoadIndicator, isMainShowingLoading } from './portalDom';
 import { cleanupShellSession, type ShellSessionState } from './routeScrollStorage';
 
 const RESET_TOP_LOAD_TIMEOUT_MS = 1500;
+const DEFERRED_LANDED_SAMPLE_TIMEOUT_MS = 10_000;
 const RESTORE_QUIET_MS = 180;
 const RESTORE_SHORT_PAGE_QUIET_MS = 450;
 const RESTORE_TIMEOUT_MS = 3500;
+
+export interface DeferredLandedSampleOptions {
+  readonly getMain: () => HTMLElement | null;
+  readonly isValid: () => boolean;
+  readonly onLanded: () => void;
+}
+
+/** 分包慢于 1500ms 回顶写入上限时，仅挂载只读一次性落点采样观察器（零 scrollTo、到期或就绪即销毁）。 */
+export function startDeferredLandedSampleObserver(opts: DeferredLandedSampleOptions): () => void {
+  let done = false;
+  let rafId: number | null = null;
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  let observer: MutationObserver | null = null;
+
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+    observer?.disconnect();
+    observer = null;
+  };
+
+  const check = () => {
+    if (done) return;
+    if (!opts.isValid()) {
+      cleanup();
+      return;
+    }
+    if (!isMainShowingLoading(opts.getMain())) {
+      cleanup();
+      opts.onLanded();
+    }
+  };
+
+  const main = opts.getMain();
+  if (!opts.isValid()) return cleanup;
+  if (!isMainShowingLoading(main)) {
+    cleanup();
+    opts.onLanded();
+    return cleanup;
+  }
+
+  if (typeof MutationObserver === 'function' && main) {
+    observer = new MutationObserver(() => {
+      if (done) return;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        check();
+      });
+    });
+    observer.observe(main, { childList: true, subtree: true });
+  }
+  timeoutId = setTimeout(cleanup, DEFERRED_LANDED_SAMPLE_TIMEOUT_MS);
+  return cleanup;
+}
+
+/** 立即记录有效落点，或若仍在加载则挂载一次性只读落点采样观察器（不覆盖已有记录）。 */
+export function recordLandedOrDefer(opts: {
+  readonly getMain: () => HTMLElement | null;
+  readonly isValid: () => boolean;
+  readonly recordOnceIfMissing: () => void;
+  readonly registerCleanup: (cleanup: () => void) => void;
+  readonly clearCleanup: () => void;
+}): void {
+  if (!opts.isValid()) return;
+  if (!isMainShowingLoading(opts.getMain())) {
+    opts.recordOnceIfMissing();
+    return;
+  }
+  opts.clearCleanup();
+  const cleanup = startDeferredLandedSampleObserver({
+    getMain: opts.getMain,
+    isValid: opts.isValid,
+    onLanded: () => {
+      opts.clearCleanup();
+      if (opts.isValid() && !isMainShowingLoading(opts.getMain())) {
+        opts.recordOnceIfMissing();
+      }
+    },
+  });
+  opts.registerCleanup(cleanup);
+}
 
 export interface ScrollRunnerHooks {
   readonly seq: number;
@@ -41,12 +132,16 @@ export function startResetTopSession(hooks: ScrollRunnerHooks): ShellSessionStat
     mutationObserver: null,
   };
 
-  const finishReset = () => {
+  const finishReset = (fromTimeout: boolean) => {
     if (!session.active || !isActiveSession(session)) return;
     clearActiveSession(session);
     cleanupShellSession(session);
     if (!isCancelled() && !isClaimed()) {
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      const stillLoading = isMainShowingLoading(getMain());
+      // 1500ms 超时且仍在加载时停止一切迟到回顶写入，仅交由只读落点采样在就绪后补记
+      if (!fromTimeout || !stillLoading) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
       onCompleted(true);
     }
     onUnlockCapture();
@@ -69,7 +164,7 @@ export function startResetTopSession(hooks: ScrollRunnerHooks): ShellSessionStat
       onUnlockCapture();
       return;
     }
-    if (!isMainShowingLoading(getMain())) finishReset();
+    if (!isMainShowingLoading(getMain())) finishReset(false);
   };
 
   // 先注册活动会话，再挂载观察器与定时器
@@ -84,7 +179,7 @@ export function startResetTopSession(hooks: ScrollRunnerHooks): ShellSessionStat
     });
     session.mutationObserver.observe(main, { childList: true, subtree: true });
   }
-  session.timeoutId = setTimeout(finishReset, RESET_TOP_LOAD_TIMEOUT_MS);
+  session.timeoutId = setTimeout(() => finishReset(true), RESET_TOP_LOAD_TIMEOUT_MS);
   return session;
 }
 

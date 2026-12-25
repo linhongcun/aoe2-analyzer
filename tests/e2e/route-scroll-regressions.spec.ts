@@ -193,3 +193,120 @@ test('P1-4: cold #/unit/569?rankTech=211 respects user wheel cancellation while 
     }
   }
 });
+
+test('P1-5: slow BuildingDetail chunk (>1500ms) records landed 0 only after ready and prevents late reset on user wheel', async ({ context }) => {
+  test.setTimeout(90_000);
+  // 场景 A：延迟 1900ms 且不滚动 -> loading 期不写城堡，就绪后补记 0，后退再前进稳落 0 且 h1 可见
+  const pageA = await context.newPage();
+  await pageA.setViewportSize({ width: 390, height: 844 });
+  try {
+    await openRoute(pageA, '/unit/569', '#unit h1', { viewport: { width: 390, height: 844 }, theme: 'light' });
+    const castleLink = pageA.locator('#unit a[href="#/building/82"]').first();
+    await castleLink.scrollIntoViewIfNeeded();
+    await nextFrames(pageA, 3);
+    const paladinY = await pageA.evaluate(() => window.scrollY);
+    expect(paladinY).toBeGreaterThan(500);
+
+    let releaseBuilding!: () => void;
+    let markIntercepted!: () => void;
+    const holdBuilding = new Promise<void>((resolve) => (releaseBuilding = resolve));
+    const intercepted = new Promise<void>((resolve) => (markIntercepted = resolve));
+    await pageA.route(/\/assets\/BuildingDetail-[^/]+\.js(?:\?.*)?$/, async (route) => {
+      markIntercepted();
+      await holdBuilding;
+      await route.continue();
+    });
+
+    await castleLink.click();
+    await intercepted;
+    await pageA.waitForTimeout(1900);
+    // 超过 1500ms 回顶上限但分包尚未放行：不得写入城堡记录
+    const recordsWhileLoading = await pageA.evaluate(() => {
+      const raw = sessionStorage.getItem('aoe2.routeScroll.v1');
+      return raw ? (JSON.parse(raw) as Array<{ pageKey: string; scrollY: number }>) : [];
+    });
+    expect(recordsWhileLoading.some((r) => r.pageKey === 'detail:building:82')).toBe(false);
+
+    releaseBuilding();
+    await expect(pageA.locator('#building h1')).toContainText('城堡');
+    await pageA.waitForTimeout(400);
+    expect(await pageA.evaluate(() => window.scrollY)).toBe(0);
+    await expect.poll(async () => pageA.evaluate(() => {
+      const raw = sessionStorage.getItem('aoe2.routeScroll.v1');
+      const list = raw ? (JSON.parse(raw) as Array<{ pageKey: string; scrollY: number }>) : [];
+      return list.find((r) => r.pageKey === 'detail:building:82')?.scrollY ?? null;
+    })).toBe(0);
+
+    await pageA.goBack();
+    await expect(pageA.locator('#unit h1')).toContainText('游侠');
+    await expect.poll(async () => Math.abs((await pageA.evaluate(() => window.scrollY)) - paladinY)).toBeLessThanOrEqual(24);
+
+    await pageA.goForward();
+    await expect(pageA.locator('#building h1')).toContainText('城堡');
+    await pageA.waitForTimeout(450);
+    expect(await pageA.evaluate(() => window.scrollY)).toBe(0);
+    await expect(pageA.locator('#building h1')).toBeInViewport();
+    await pageA.waitForTimeout(1000);
+    expect(await pageA.evaluate(() => window.scrollY)).toBe(0);
+  } finally {
+    await pageA.close();
+  }
+
+  // 场景 B：延迟 1900ms 期间用户滚轮介入 -> 放行后不发生任何迟到回顶或抢滚
+  const pageB = await context.newPage();
+  await pageB.setViewportSize({ width: 390, height: 844 });
+  try {
+    await openRoute(pageB, '/unit/569', '#unit h1', { viewport: { width: 390, height: 844 }, theme: 'light' });
+    const castleLink = pageB.locator('#unit a[href="#/building/82"]').first();
+    await castleLink.scrollIntoViewIfNeeded();
+    await nextFrames(pageB, 3);
+
+    let releaseBuilding!: () => void;
+    let markIntercepted!: () => void;
+    const holdBuilding = new Promise<void>((resolve) => (releaseBuilding = resolve));
+    const intercepted = new Promise<void>((resolve) => (markIntercepted = resolve));
+    await pageB.route(/\/assets\/BuildingDetail-[^/]+\.js(?:\?.*)?$/, async (route) => {
+      markIntercepted();
+      await holdBuilding;
+      await route.continue();
+    });
+    await pageB.evaluate(() => {
+      const counts = { scrollTo: 0, scrollBy: 0, scrollIntoView: 0 };
+      (window as unknown as { __slowCounts?: typeof counts }).__slowCounts = counts;
+      const origTo = window.scrollTo.bind(window);
+      const origBy = window.scrollBy.bind(window);
+      const origSiv = Element.prototype.scrollIntoView;
+      window.scrollTo = ((...args: Parameters<typeof window.scrollTo>) => {
+        counts.scrollTo += 1;
+        return (origTo as (...a: unknown[]) => void)(...args);
+      }) as typeof window.scrollTo;
+      window.scrollBy = ((...args: Parameters<typeof window.scrollBy>) => {
+        counts.scrollBy += 1;
+        return (origBy as (...a: unknown[]) => void)(...args);
+      }) as typeof window.scrollBy;
+      Element.prototype.scrollIntoView = function (...args: Parameters<typeof origSiv>) {
+        counts.scrollIntoView += 1;
+        return origSiv.apply(this, args);
+      };
+    });
+
+    await castleLink.click();
+    await intercepted;
+    await pageB.mouse.move(195, 420);
+    await pageB.mouse.wheel(0, 120);
+    await pageB.waitForTimeout(1900);
+    await pageB.evaluate(() => {
+      const c = (window as unknown as { __slowCounts: { scrollTo: number; scrollBy: number; scrollIntoView: number } }).__slowCounts;
+      c.scrollTo = 0;
+      c.scrollBy = 0;
+      c.scrollIntoView = 0;
+    });
+    releaseBuilding();
+    await expect(pageB.locator('#building h1')).toContainText('城堡');
+    await pageB.waitForTimeout(600);
+    const counts = await pageB.evaluate(() => (window as unknown as { __slowCounts: { scrollTo: number; scrollBy: number; scrollIntoView: number } }).__slowCounts);
+    expect(counts, '慢载且用户介入后放行不得产生迟到回顶或抢滚').toEqual({ scrollTo: 0, scrollBy: 0, scrollIntoView: 0 });
+  } finally {
+    await pageB.close();
+  }
+});

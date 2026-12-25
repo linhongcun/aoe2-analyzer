@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { startResetTopSession, startRestoreHistorySession } from '../../src/app/navigation/routeScrollRunner';
+import { recordLandedOrDefer, startResetTopSession, startRestoreHistorySession } from '../../src/app/navigation/routeScrollRunner';
 import type { ShellSessionState } from '../../src/app/navigation/routeScrollStorage';
 import { hasUnitRankTechParam } from '../../src/domain/unitRankQueryParam';
 import { hasLiveEntityCatalogReturnState, setEntityCatalogReturnMemoryRaw } from '../../src/shared/utils/entityCatalogReturnCheck';
@@ -149,5 +149,106 @@ describe('routeScrollRunner 与入口轻量检测', () => {
     expect(hasLiveEntityCatalogReturnState({ entityCatalogReturn: { originId: 'o-done', catalog: 'units' } }, '/units')).toBe(false);
     expect(hasLiveEntityCatalogReturnState({ entityCatalogReturn: { originId: 'o-live', catalog: 'techs' } }, '/units')).toBe(false);
     expect(hasLiveEntityCatalogReturnState({ entityCatalogReturn: { originId: 'o-live', catalog: 'units' } }, '/maps', '?map=arena')).toBe(false);
+  });
+
+  it('startResetTopSession 1500ms 超时仍在加载时不执行迟到 scrollTo，且 recordLandedOrDefer 仅在就绪后补记一次', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('HTMLElement', StubElement);
+    vi.stubGlobal('getComputedStyle', () => ({ visibility: 'visible' }));
+    const scrollTo = vi.fn(({ top }: { top?: number }) => {
+      win.scrollY = top ?? 0;
+    });
+    const win = { scrollY: 0, innerHeight: 900, scrollTo };
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', { documentElement: { scrollHeight: 2000 }, body: {} });
+    const loadingMain = new StubElement() as unknown as HTMLElement;
+    const readyMain = makeReadyMain();
+    let currentMain: HTMLElement = loadingMain;
+    let active: ShellSessionState | null = null;
+    const completed: boolean[] = [];
+
+    startResetTopSession({
+      seq: 7,
+      main: loadingMain,
+      getMain: () => currentMain,
+      isCancelled: () => false,
+      isClaimed: () => false,
+      isActiveSession: (s) => active === s,
+      onSessionCreated: (s) => {
+        active = s;
+      },
+      clearActiveSession: (s) => {
+        if (active === s) active = null;
+      },
+      onCompleted: (flag) => completed.push(Boolean(flag)),
+      onUnlockCapture: () => {},
+    });
+
+    vi.advanceTimersByTime(1500);
+    expect(completed).toEqual([true]);
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    let recorded = 0;
+    let registeredCleanup: (() => void) | null = null;
+    const origObserver = globalThis.MutationObserver;
+    const observerRef: { cb: (() => void) | null } = { cb: null };
+    class StubObserver {
+      constructor(cb: () => void) {
+        observerRef.cb = cb;
+      }
+      observe() {}
+      disconnect() {
+        observerRef.cb = null;
+      }
+    }
+    vi.stubGlobal('MutationObserver', StubObserver);
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 0) as unknown as number);
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
+
+    recordLandedOrDefer({
+      getMain: () => currentMain,
+      isValid: () => true,
+      recordOnceIfMissing: () => {
+        recorded += 1;
+      },
+      registerCleanup: (fn) => {
+        registeredCleanup = fn;
+      },
+      clearCleanup: () => {
+        registeredCleanup = null;
+      },
+    });
+    expect(recorded).toBe(0);
+    expect(registeredCleanup).not.toBeNull();
+
+    currentMain = readyMain;
+    observerRef.cb?.();
+    vi.advanceTimersByTime(16);
+    expect(recorded).toBe(1);
+    expect(registeredCleanup).toBeNull();
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    // 若 10s 未就绪则自动清理
+    currentMain = loadingMain;
+    let staleRecorded = 0;
+    recordLandedOrDefer({
+      getMain: () => currentMain,
+      isValid: () => true,
+      recordOnceIfMissing: () => {
+        staleRecorded += 1;
+      },
+      registerCleanup: (fn) => {
+        registeredCleanup = fn;
+      },
+      clearCleanup: () => {
+        registeredCleanup = null;
+      },
+    });
+    vi.advanceTimersByTime(10_000);
+    currentMain = readyMain;
+    observerRef.cb?.();
+    vi.advanceTimersByTime(16);
+    expect(staleRecorded).toBe(0);
+    if (origObserver) vi.stubGlobal('MutationObserver', origObserver);
   });
 });

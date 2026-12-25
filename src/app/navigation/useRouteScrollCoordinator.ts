@@ -17,7 +17,7 @@ import type {
   RouteScrollReservation,
 } from '../../shared/utils/routeScrollOwner';
 import { addUserInterventionListeners, isMainShowingLoading } from './portalDom';
-import { startResetTopSession, startRestoreHistorySession } from './routeScrollRunner';
+import { recordLandedOrDefer, startResetTopSession, startRestoreHistorySession } from './routeScrollRunner';
 import {
   cleanupShellSession,
   createRouteScrollStore,
@@ -82,6 +82,7 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
   const claimedOwnerBySeqRef = useRef(new Map<number, RouteScrollOwnerId>());
   const completedSeqRef = useRef<Set<number>>(new Set());
   const activeShellSessionRef = useRef<ShellSessionState | null>(null);
+  const deferredLandedRef = useRef<{ seq: number; cleanup: () => void } | null>(null);
   const ownerGraceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeCaptureRef = useRef<{ fullUrl: string; entryId: string; pageKey: string; capturing: boolean; scrollRafId: number | null }>({
     fullUrl: '',
@@ -109,6 +110,13 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
     }
   }, []);
 
+  const clearDeferredLanded = useCallback((seq?: number) => {
+    const active = deferredLandedRef.current;
+    if (!active || (seq !== undefined && active.seq !== seq)) return;
+    deferredLandedRef.current = null;
+    active.cleanup();
+  }, []);
+
   const abortShellSession = useCallback(() => {
     const session = activeShellSessionRef.current;
     activeShellSessionRef.current = null;
@@ -126,6 +134,7 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
       cancelledSeqsRef.current.push(seq);
       if (cancelledSeqsRef.current.length > MAX_CANCELLED_SEQS) cancelledSeqsRef.current.shift();
       disarmCancelWatch(seq);
+      clearDeferredLanded(seq);
       if (activeShellSessionRef.current?.seq === seq) abortShellSession();
       clearOwnerGraceTimer();
       if (currentFrameRef.current?.seq === seq) activeCaptureRef.current.capturing = true;
@@ -140,7 +149,7 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
         }
       }
     },
-    [abortShellSession, clearOwnerGraceTimer, disarmCancelWatch],
+    [abortShellSession, clearDeferredLanded, clearOwnerGraceTimer, disarmCancelWatch],
   );
 
   const armTransitionCancelWatch = useCallback(
@@ -194,22 +203,31 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
         disarmCancelWatch(seq);
         if (!recordLanded) return;
         const active = activeCaptureRef.current;
-        if (
-          currentFrameRef.current?.seq === seq &&
-          !currentFrameRef.current.isRedirect &&
-          active.entryId &&
-          active.pageKey &&
-          readWindowHashRoute() === active.fullUrl &&
-          !isMainShowingLoading(mainElRef.current)
-        ) {
-          store.record(active.entryId, active.pageKey, window.scrollY, true);
-        }
+        recordLandedOrDefer({
+          getMain: () => mainElRef.current,
+          isValid: () =>
+            currentFrameRef.current?.seq === seq &&
+            !currentFrameRef.current.isRedirect &&
+            Boolean(active.entryId && active.pageKey) &&
+            !isTransitionCancelled(seq) &&
+            !claimedOwnerBySeqRef.current.has(seq) &&
+            readWindowHashRoute() === active.fullUrl,
+          recordOnceIfMissing: () => {
+            if (!store.getRecords().some((rec) => rec.entryId === active.entryId && rec.pageKey === active.pageKey)) {
+              store.record(active.entryId, active.pageKey, window.scrollY, true);
+            }
+          },
+          registerCleanup: (cleanup) => {
+            deferredLandedRef.current = { seq, cleanup };
+          },
+          clearCleanup: () => clearDeferredLanded(seq),
+        });
       },
       onUnlockCapture: () => {
         activeCaptureRef.current.capturing = true;
       },
     }),
-    [disarmCancelWatch, isTransitionCancelled, store],
+    [clearDeferredLanded, disarmCancelWatch, isTransitionCancelled, store],
   );
 
   const runResetTopSession = useCallback(
@@ -247,11 +265,12 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
       claimedOwnerBySeqRef.current.set(targetSeq, ownerId);
       store.removeReservation(ownerId);
       clearOwnerGraceTimer();
+      clearDeferredLanded(targetSeq);
       abortShellSession();
       // 仅停止壳层写滚位；只读取消守卫保持激活直至 completeOwnerScroll 或取消/切换
       armTransitionCancelWatch(targetSeq);
     },
-    [abortShellSession, armTransitionCancelWatch, clearOwnerGraceTimer, store],
+    [abortShellSession, armTransitionCancelWatch, clearDeferredLanded, clearOwnerGraceTimer, store],
   );
 
   const releaseReservation = useCallback(
@@ -413,6 +432,7 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
     const prevSeq = currentFrameRef.current?.seq;
     if (prevSeq !== undefined && prevSeq !== frame.seq) {
       abortShellSession();
+      clearDeferredLanded(prevSeq);
       clearOwnerGraceTimer();
       disarmCancelWatch(prevSeq);
       cancelListenersRef.current.delete(prevSeq);
@@ -527,6 +547,7 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
       }
       store.flush();
       abortShellSession();
+      clearDeferredLanded();
       clearOwnerGraceTimer();
       disarmCancelWatch();
       if (prevRestoration) {
