@@ -2,7 +2,7 @@
 import { litTreeIds, militaryTechAge } from '../availabilityAge';
 import { productionBuildings } from '../production';
 import { requiredTrainingUnlockTech } from '../trainingUnlocks';
-import type { EcoData } from '../buildSim';
+import { resolveCivBuildingQuote, type EcoData } from '../buildSim';
 import type {
   CustomBuildGoal,
   CustomBuildPlannerContext,
@@ -39,10 +39,10 @@ export function checkGunpowderUnlock(
   return { requiresChemistry: true, chemistryAllowed: lit && chemAge <= targetAge };
 }
 
-function stoneCostOf(eco: EcoData, civ: string, id: number): number {
+function stoneCostOf(eco: EcoData, civ: string, id: number, age: 1 | 2 | 3 | 4): number {
   const base = eco.buildings[id]?.cost.Stone ?? 0;
   if (!base) return 0;
-  return civ === 'Franks' && id === 82 ? Math.round(base * 0.85) : base;
+  return civ === 'Generic' ? base : resolveCivBuildingQuote(civ, eco, id, age).cost.stone;
 }
 
 export function validateMarketGoal(
@@ -71,7 +71,7 @@ export function validateMarketGoal(
       errors.push(err('invalid_market', 'market.strategy', '用金买石拍堡仅在落地目标包含城堡或营垒时可用。'));
       return empty;
     }
-    const totalStone = required.reduce((s, x) => s + stoneCostOf(eco, civ, x.buildingId) * x.count, 0);
+    const totalStone = required.reduce((s, x) => s + stoneCostOf(eco, civ, x.buildingId, targetAge) * x.count, 0);
     const deficit = Math.max(0, totalStone - 200);
     const autoLots = Math.max(1, Math.min(3, deficit >= 200 ? 2 : 1));
     const lots = raw.buyStoneLots ?? autoLots;

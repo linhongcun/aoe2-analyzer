@@ -1,6 +1,6 @@
 /** 候选开局生成器的辅助纯函数：资源分配、步骤写入器、重型建筑返工计划与仿真选项构建。 */
 import type { Action, Step, Task } from '../buildOrder';
-import type { EcoData, Res } from '../buildSim';
+import { resolveCivBuildingQuote, type EcoData, type Res } from '../buildSim';
 import {
   allowedCampTasksForBuilding,
   canBuildingServeCampTask,
@@ -72,15 +72,14 @@ function normalizeCampTaskArg(kind: CampResourceTask | 'mill' | 'lumber' | 'mini
   return kind;
 }
 
-function buildingStoneCost(eco: EcoData, civ: string, id: number): number {
+function buildingStoneCost(eco: EcoData, civ: string, id: number, age: 1 | 2 | 3 | 4): number {
   const base = eco.buildings[id]?.cost.Stone ?? 0;
   if (!base) return 0;
-  if (civ === 'Franks' && id === 82) return Math.round(base * 0.85);
-  return base;
+  return civ === 'Generic' ? base : resolveCivBuildingQuote(civ, eco, id, age).cost.stone;
 }
 
 export function totalBuildingStoneNeed(goal: NormalizedCustomBuildGoal, eco: EcoData): number {
-  return goal.requiredBuildings.reduce((s, x) => s + buildingStoneCost(eco, goal.civ, x.buildingId) * x.count, 0);
+  return goal.requiredBuildings.reduce((s, x) => s + buildingStoneCost(eco, goal.civ, x.buildingId, goal.targetAge) * x.count, 0);
 }
 
 export function postTargetBuildVils(goal: NormalizedCustomBuildGoal, heavyBuilders: number, eco: EcoData): number {

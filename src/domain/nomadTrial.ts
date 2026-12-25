@@ -9,7 +9,7 @@ import type { EcoData, EffectRow, Stock } from './buildSim';
 import { hasUniqueMayanTree } from './buildSimCivRules';
 import { simScope, techAtomicOk } from './buildSimCoverage';
 import { applyEffects, applyMod, baseMods, type Mods } from './buildSimEffects';
-import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, rowApplication } from './buildSimMechanisms';
+import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, resolveBuilderMultiplier, rowApplication } from './buildSimMechanisms';
 import { createCashflowRecorder, partitionAge1RowsForZeroTc } from './buildSimOpening';
 import { TC_BY_AGE } from './gameIds';
 import type { DistanceTier, MapPhysicalModel } from './mapModelTypes';
@@ -45,7 +45,6 @@ export function formatNomadClockSec(sec: number): string {
 function derivePostTcDarkMods(civ: string, eco: EcoData) {
   const scope = simScope(eco, [], civ);
   const mechanism = civMechanism(civ);
-  const firstTcBuilderMult = mechanism.builderMultiplier?.(scope) ?? 1;
   const uniqueMayanTree = hasUniqueMayanTree(eco);
   const uniqueMayanTeam = (eco.civEco.Mayans ?? []).filter((row) => row.source === 'team').length === 1;
   const rows: EffectRow[] = (eco.civEco[civ] ?? []).filter(
@@ -56,6 +55,7 @@ function derivePostTcDarkMods(civ: string, eco: EcoData) {
       mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) &&
       techAtomicOk(r, scope),
   );
+  const firstTcBuilderMult = resolveBuilderMultiplier(scope, rows, 1);
   const part = partitionAge1RowsForZeroTc(rows, firstTcBuilderMult);
   const m: Mods = baseMods();
   const applyList = (list: readonly EffectRow[]) => {
@@ -333,12 +333,13 @@ export function runNomadFirstVillagerTrial(input: {
     labelZh: '到齐，首城开工',
   });
   const afterTcDropStock = cloneStock(stock);
+  const effectiveSingleTcBuildSec = Math.round((opening.firstTcBaseBuildTimeSec / postTc.firstTcBuilderMult) * 10) / 10;
   milestones.push({
     kind: 'tc_foundation',
     atSec: tDrop,
     engineTick: engineTickOf(tDrop),
     labelZh: '到齐，首城开工',
-    detailZh: `3 人同建（单人 ${opening.firstTcBaseBuildTimeSec} 秒、3 人 ${tcBuildDurationSec.toFixed(1)} 秒），一次扣除 ${formatStockDeltaZh(tcCost, '-')}`,
+    detailZh: `3 人同建（单人 ${effectiveSingleTcBuildSec} 秒、3 人 ${tcBuildDurationSec.toFixed(1)} 秒），一次扣除 ${formatStockDeltaZh(tcCost, '-')}`,
     cashflowSeq: cashflow.events().at(-1)?.seq ?? null,
     afterStock: cloneStock(stock),
     popUsed,

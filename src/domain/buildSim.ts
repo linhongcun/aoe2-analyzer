@@ -68,6 +68,8 @@ import {
   mechanismGatherMarkerAllowed,
   mechanismRowAllowed,
   mechanismTeamRowAllowed,
+  resolveBuilderMultiplier,
+  resolveCivBuildingPop,
   rowApplication,
 } from './buildSimMechanisms';
 import {
@@ -238,6 +240,10 @@ export interface EcoData {
         readonly cow?: { readonly unit: number; readonly food: number };
       };
     };
+  };
+  buildingPop?: {
+    readonly base: Record<string, number>;
+    readonly civAdd: Record<string, { readonly tech: number; readonly effectId: number; readonly buildings: Record<string, number> }>;
   };
 }
 export type AgeReqNode = { n: number; of: AgeReqNode[] } | { b: number[]; zh: string } | { civ: string[] };
@@ -583,9 +589,11 @@ function calcResourceCost(
   const cls = !legacy && kind === 'unit' && eco.units[id]?.class !== undefined ? m.costMul['class:' + eco.units[id]!.class] : undefined;
   const mul = m.costMul['unit:' + id];
   const civFactors = kind === 'unit' && !legacy ? civDiscountFactors(id, civ, age) : undefined;
-  const buildingWood = kind === 'building' ? m.buildingWoodCost[eco.buildings[id]?.class ?? -1] : undefined;
-  const mayanWall = kind === 'building' ? m.mayanWallCost[eco.buildings[id]?.class ?? -1] : undefined;
-  const multiply = kind !== 'up' && Boolean(mul || cls || buildingWood !== undefined || mayanWall !== undefined);
+  const bldgClass = kind === 'building' ? (eco.buildings[id]?.class ?? -1) : -1;
+  const buildingWood = kind === 'building' ? m.buildingWoodCost[bldgClass] : undefined;
+  const buildingStone = !legacy && bldgClass >= 0 ? m.costMul['class:' + bldgClass]?.stone : undefined;
+  const mayanWall = kind === 'building' ? m.mayanWallCost[bldgClass] : undefined;
+  const multiply = kind !== 'up' && Boolean(mul || cls || buildingWood !== undefined || buildingStone !== undefined || mayanWall !== undefined);
   for (let ri = 0; ri < 4; ri++) {
     const r = RES_LIST[ri]!;
     let factor: number | undefined;
@@ -594,7 +602,8 @@ function calcResourceCost(
         const raw = (mul?.all ?? 1) * (mul?.[r] ?? 1) * (cls?.all ?? 1) * (cls?.[r] ?? 1);
         factor = Math.round(raw * buildingWood * 1e6) / 1e6;
       } else {
-        factor = (mul?.all ?? 1) * (mul?.[r] ?? 1) * (cls?.all ?? 1) * (cls?.[r] ?? 1) * (mayanWall ?? 1);
+        const stoneMul = r === 'stone' ? (buildingStone ?? 1) : 1;
+        factor = (mul?.all ?? 1) * (mul?.[r] ?? 1) * (cls?.all ?? 1) * (cls?.[r] ?? 1) * stoneMul * (mayanWall ?? 1);
       }
     }
     const decision = civFactors?.[RES_NAME[r]!];
@@ -632,13 +641,13 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (combatTechDoneAt[id] === undefined) combatTechDoneAt[id] = r1(at);
   };
   const marketState = createSimMarketState();
-  const builderMultiplier = mechanism.builderMultiplier?.(scope) ?? 1;
   const { weiRewards: weiFamily, bengaliRewards: bengaliFamily, armenians, georgians } = scope;
   m.farmNoWalk = !!mechanism.farmNoWalk?.(scope);
   const rows = cachedPrep ? cachedPrep.rows : filterTimelineRows(eco, civ, scope, P.team);
+  const builderMultiplier = resolveBuilderMultiplier(scope, rows, 4);
   const opening = custom?.opening;
   const isZeroTcStart = opening?.townCenterCount === 0;
-  const zeroTcPartition = cachedPrep ? cachedPrep.zeroTcPartition : isZeroTcStart ? partitionAge1RowsForZeroTc(rows, builderMultiplier) : null;
+  const zeroTcPartition = cachedPrep ? cachedPrep.zeroTcPartition : isZeroTcStart ? partitionAge1RowsForZeroTc(rows, resolveBuilderMultiplier(scope, rows, 1)) : null;
   let deferredFirstTcApplied = !isZeroTcStart;
 
   let age = 1,
@@ -1252,7 +1261,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       getCampCost: (id) => costOf('building', id),
       getCampBuildTime: (id) => buildingTime(id, eco.buildings[id]?.buildTime ?? 35),
       getBuilderMultiplier: () => builderMultiplier,
-      getSettlementPopBonus: () => mechanism.buildingPopulation?.(scope, 2556) ?? 0,
+      getSettlementPopBonus: () => resolveCivBuildingPop(eco, civ, 2556, scope),
       afford,
       pay: (cost, buildingId, builderCount) => {
         const bid = buildingId ?? 584;
@@ -1979,7 +1988,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         const horizonHouseMargin = Math.max(autoHouseMargin, Math.ceil(effectivePopPerMin * ((houseBt || 25) / 60)) + 1);
         const pendingVils = (tcState?.kind === 'vil' ? 1 : 0) + extraPendingVillagers();
         while (activeAutoHouses < maxConcurrentHouses) {
-          const pendingHousePop = activeAutoHouses * 5;
+          const pendingHousePop = activeAutoHouses * Math.max(1, resolveCivBuildingPop(eco, civ, HOUSE_ID, scope));
           if (popCap + pendingHousePop >= 200 || popCap + pendingHousePop - (popUsed() + pendingVils) > horizonHouseMargin) break;
           const wasConcurrent = activeAutoHouses >= 1;
           if (!payAutoHouse()) break;
@@ -2459,15 +2468,17 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           if (ALL_DROP_OFF_BUILDING_IDS.has(c.building) || c.building === TC) pool.invalidateCache();
           if (c.building === 50 && customRuntime) pool.markScheduleDirty();
           if (!c.auto) buildingsDone.push({ building: c.building, at: r1(t) });
-          if (c.building === HOUSE_ID) popCap = Math.min(200, popCap + 5);
           if (c.building === TC) {
             const wasZeroTc = tcBuiltCount === 0;
             tcBuiltCount++;
             popCap = Math.min(200, popCap + tcPopulation);
             if (wasZeroTc && !deferredFirstTcApplied) applyDeferredFirstTc(t);
+            const extraTcPop = customRuntime?.extraPopulation(c.building) ?? 0;
+            if (extraTcPop) popCap = Math.min(200, popCap + extraTcPop);
+          } else {
+            const builtPop = resolveCivBuildingPop(eco, civ, c.building, scope) + (customRuntime?.extraPopulation(c.building) ?? 0);
+            if (builtPop) popCap = Math.min(200, popCap + builtPop);
           }
-          const extraPopulation = (mechanism.buildingPopulation?.(scope, c.building) ?? 0) + (customRuntime?.extraPopulation(c.building) ?? 0);
-          if (extraPopulation) popCap = Math.min(200, popCap + extraPopulation);
           if (firstPopReadyAt === null && needOpeningPopReady && popCap >= openingPopReadyTarget) {
             firstPopReadyAt = r1(t);
           }
@@ -3637,8 +3648,8 @@ export function resolveCivBuildingQuote(civ: string, eco: EcoData, buildingId: n
     buildingId,
     cost,
     buildTime,
-    builderMultiplier: mechanism.builderMultiplier?.(scope) ?? 1,
-    popBonus: buildingId === 2556 ? mechanism.buildingPopulation?.(scope, 2556) || 5 : (mechanism.buildingPopulation?.(scope, buildingId) ?? 0),
+    builderMultiplier: resolveBuilderMultiplier(scope, rows, age),
+    popBonus: resolveCivBuildingPop(eco, civ, buildingId, scope),
   };
 }
 

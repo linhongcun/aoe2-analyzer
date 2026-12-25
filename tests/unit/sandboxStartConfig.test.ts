@@ -84,7 +84,7 @@ describe('sandboxStartConfig: 56 文明 × 5 预设与首城延迟全量核验',
     expect([
       incas.pays.map((p) => p.delta.stone), bulg.pays.map((p) => p.delta.stone), mali.pays.map((p) => p.delta.wood),
       sicilians.completions[1]! - sicilians.pays[1]!.atSec < 70, romans.completions[0]! > 84 && romans.completions[0]! < 88,
-    ]).toEqual([[-100, -100], [-100, -50], [-275, -234], true, true]);
+    ]).toEqual([[-100, -85], [-100, -50], [-275, -234], true, true]);
     expect(spanish.completions[0]).toBeCloseTo(90, 0);
     expect(sicilians.completions[0]).toBeCloseTo(90, 0);
 

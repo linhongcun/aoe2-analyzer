@@ -5,6 +5,7 @@
 import type { Action, Task } from '../buildOrder';
 import type { EcoData } from '../buildSim';
 import { canBuildingServeCampTask, isCampResourceTask } from '../buildSimCampSlots';
+import { resolveCivBuildingPop } from '../buildSimMechanisms';
 import { evaluateZeroTcOpening, type ZeroTcFeasibilityCheck } from '../sandboxStartConfig';
 import type { Trees } from '../types';
 import type { BuilderPlan, NormalizedCustomBuildGoal } from './types';
@@ -33,6 +34,7 @@ export function emitOpeningSteps(input: {
   const opening = goal.opening;
   const startVils = opening.villagers;
   const isChinese = goal.civ === 'Chinese';
+  const housePop = Math.max(1, resolveCivBuildingPop(eco, goal.civ, 70));
   const herdWord = goal.mapFood.herd === 'cow' ? '牛' : '羊';
   const loomAtOpening =
     opening.townCenterCount === 1 && !noHouses && (goal.civ === 'Chinese' || goal.civ === 'Mayans') && goal.techs.loom === 'dark';
@@ -177,7 +179,7 @@ export function emitOpeningSteps(input: {
 
   // 2) 超人口开局（如 10 民 + 3 侦察 = 13/5）
   if (opening.overPop) {
-    const housesNeeded = Math.max(1, Math.ceil((opening.popUsed - opening.popCap + 2) / 5));
+    const housesNeeded = Math.max(1, Math.ceil((opening.popUsed - opening.popCap + 2) / housePop));
     const houseCostWood = housesNeeded * 25;
     if (goal.simParams.autoHouses && !noHouses) {
       if (opening.stock.wood >= houseCostWood) {
@@ -250,7 +252,7 @@ export function emitOpeningSteps(input: {
 
   // 5) 标准兼容快路径（100% 保持既有动作序列，仅动态修复中国关织布机文案）
   const openingBuilders = noHouses || isChinese ? 0 : 1;
-  const openingHouses = noHouses ? 0 : isChinese ? 1 : 2;
+  const openingHouses = noHouses ? 0 : isChinese || housePop >= 10 ? 1 : 2;
   const openingActs: Action[] = [];
   if (isChinese) {
     openingActs.push({ type: 'gather', task: 'hunt', count: startVils }, { type: 'build', building: 70, count: 1 });

@@ -323,3 +323,51 @@ export function mechanismRowAllowed(row: EffectRow, scope: Scope, uniqueMayanTre
 export const mechanismTeamRowAllowed = (row: EffectRow, scope: Scope, unique: boolean): boolean =>
   civMechanism(scope.civ).teamRowAllowed?.(row, scope, unique) ?? true;
 export const mechanismGatherMarkerAllowed = (row: EffectRow, scope: Scope): boolean => !('slavicTree' in row || 'slavicTech' in row) || !!scope.slavs;
+
+/**
+ * 统一解析文明建造速度倍率（单一真源，issue 2581）：
+ * 1) 优先显式机制钩子（如罗马 romanBuilderMultiplier = 1.05，绝不叠加 m.rate.villager）；
+ * 2) 否则累乘已过安全门控的 task:build workRate 乘法效果（如西班牙 tree row ×1.3）。
+ * 严禁读取 villager / class:4 速率，防止罗马 1.05×1.05=1.1025 或玛雅 0.87 误伤。
+ */
+export function resolveBuilderMultiplier(scope: Scope, rows: readonly EffectRow[], maxAge = 4): number {
+  const fromMech = civMechanism(scope.civ).builderMultiplier?.(scope);
+  if (fromMech !== undefined) return fromMech;
+  let mul = 1;
+  for (const r of rows) {
+    if (r.age > maxAge) continue;
+    for (const e of r.effects) {
+      if (
+        e.kind === 'attr' &&
+        e.target === 'task:build' &&
+        e.attr === 'workRate' &&
+        e.op === 'mul' &&
+        typeof e.v === 'number' &&
+        Number.isFinite(e.v) &&
+        e.v > 0
+      ) {
+        mul *= e.v;
+      }
+    }
+  }
+  return mul;
+}
+
+/**
+ * 统一解析单个建筑完工提供的人口上限增量（单一真源，issue 2581，数值溯源固定 DE 188329 .dat 派生的 eco.buildingPop）。
+ * 严防马普切聚落 2556 与机制钩子叠加为 +10。
+ */
+export function resolveCivBuildingPop(eco: EcoData, civ: string, buildingId: number, scope?: Scope): number {
+  const bp = eco.buildingPop;
+  const civAdd = bp?.civAdd?.[civ]?.buildings?.[String(buildingId)] ?? 0;
+  if (buildingId === 70) return (bp?.base?.['70'] ?? 5) + civAdd;
+  if (buildingId === 2556) {
+    if (civ === 'Mapuche' && scope) return civMechanism(civ).buildingPopulation?.(scope, 2556) ?? 0;
+    return (bp?.base?.['2556'] ?? 5) + civAdd;
+  }
+  if (buildingId === 109) {
+    if (scope) return civMechanism(civ).townCenterPopulation?.(scope) ?? (bp?.base?.['109'] ?? 5);
+    return bp?.base?.['109'] ?? 5;
+  }
+  return scope ? (civMechanism(civ).buildingPopulation?.(scope, buildingId) ?? 0) : 0;
+}

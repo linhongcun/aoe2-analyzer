@@ -427,12 +427,13 @@
       "required": ["farm", "fishTrap"],
       "additionalProperties": false
     },
-    "civSupply": {"$ref": "#/$defs/civSupply"}
+    "civSupply": {"$ref": "#/$defs/civSupply"},
+    "buildingPop": {"$ref": "#/$defs/buildingPop"}
   },
   "required": [
     "meta", "units", "buildings", "techs", "villager", "animals", "fishingShip", "ecoTechs",
     "civEcoTechs", "ecoTechDisabledCivs", "civEco", "ageReq", "resourceBaseline",
-    "resourceStorageEvidence", "civSupply"
+    "resourceStorageEvidence", "civSupply", "buildingPop"
   ],
   "additionalProperties": false,
   "$defs": {
@@ -1539,6 +1540,49 @@
         "feitoria", "vineyards", "paperMoney", "fortifiedChurch", "gurjaraMill", "tuntian",
         "khitanPasture"
       ],
+      "additionalProperties": false
+    },
+    "buildingPop": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "object",
+          "properties": {
+            "70": {"type": "integer", "minimum": 1},
+            "109": {"type": "integer", "minimum": 1},
+            "1734": {"type": "integer", "minimum": 1},
+            "2556": {"type": "integer", "minimum": 1}
+          },
+          "required": ["70", "109", "1734", "2556"],
+          "additionalProperties": false
+        },
+        "civAdd": {
+          "type": "object",
+          "properties": {
+            "Incas": {
+              "type": "object",
+              "properties": {
+                "tech": {"const": 495},
+                "effectId": {"type": "integer", "minimum": 0},
+                "buildings": {
+                  "type": "object",
+                  "properties": {
+                    "70": {"type": "integer", "minimum": 1},
+                    "2556": {"type": "integer", "minimum": 1}
+                  },
+                  "required": ["70", "2556"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["tech", "effectId", "buildings"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["Incas"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["base", "civAdd"],
       "additionalProperties": false
     }
   }

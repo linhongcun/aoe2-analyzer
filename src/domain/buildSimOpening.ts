@@ -12,30 +12,6 @@ const EPS = 1e-9;
 const cloneStock = (s: Readonly<Stock>): Stock => ({ food: s.food, wood: s.wood, gold: s.gold, stone: s.stone });
 const zeroStock = (): Stock => ({ food: 0, wood: 0, gold: 0, stone: 0 });
 
-/** 全部城镇中心单位形态目标（含主形态、施工体及各时代变体，用于规则 I 石料成对逆乘子识别） */
-export const TC_FORM_TARGETS: ReadonlySet<string> = new Set([
-  'unit:109',
-  'unit:618',
-  'unit:619',
-  'unit:620',
-  'unit:621',
-  'unit:71',
-  'unit:614',
-  'unit:615',
-  'unit:616',
-  'unit:617',
-  'unit:141',
-  'unit:481',
-  'unit:482',
-  'unit:483',
-  'unit:484',
-  'unit:142',
-  'unit:611',
-  'unit:612',
-  'unit:613',
-  'unit:597',
-]);
-
 /** 城镇中心施工体目标（用于规则 II 建造工期成对逆乘子识别） */
 export const TC_CONSTRUCTION_TARGETS: ReadonlySet<string> = new Set(['unit:621', 'unit:617', 'unit:484', 'unit:597']);
 
@@ -48,7 +24,7 @@ export interface ZeroTcAge1Partition {
 
 /**
  * 将 age === 1 的文明效果行按 tech 307（拥有首座城镇中心）传递闭包切分为立即生效行与延迟至首城完工行，
- * 并以数据驱动方式同步延迟未消费建筑类别/建造速抵消的成对逆乘子（如印加 519/158 与西班牙 tree/159）。
+ * 并以数据驱动方式同步延迟未消费建造速抵消的成对逆乘子（如西班牙 tree/159）；印加石料类别乘数已直接生效（issue 2581）。
  */
 export function partitionAge1RowsForZeroTc(rows: readonly EffectRow[], builderMultiplier: number): ZeroTcAge1Partition {
   const age1Rows = rows.filter((r) => r.age === 1);
@@ -100,22 +76,14 @@ export function partitionAge1RowsForZeroTc(rows: readonly EffectRow[], builderMu
   const immediateRows: EffectRow[] = [];
 
   for (const r of rawImmediate) {
-    const hasClass3StoneMul = r.effects.some(
-      (e) => e.kind === 'attr' && e.target === 'class:3' && e.attr === 'stoneCost' && e.op === 'mul',
-    );
     let strippedAny = false;
     const kept: EffectRow['effects'][number][] = [];
 
     for (const e of r.effects) {
       let deferEffect = false;
       if (e.kind === 'attr' && e.op === 'mul' && e.target && e.attr && typeof e.v === 'number') {
-        // 规则 I：未消费建筑类别石料倍率配对（如印加 519 与 158）
-        if (hasClass3StoneMul && e.attr === 'stoneCost' && TC_FORM_TARGETS.has(e.target) && hasInverseInDeferred(e.target, 'stoneCost', e.v)) {
-          deferEffect = true;
-        }
         // 规则 II：未接入建造速倍率配对（如西班牙 tree 与 159）
         if (
-          !deferEffect &&
           Math.abs(builderMultiplier - 1) < 1e-6 &&
           e.attr === 'trainTime' &&
           TC_CONSTRUCTION_TARGETS.has(e.target) &&

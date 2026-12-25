@@ -520,6 +520,57 @@ def build_civ_supply(d, civ_en, dat_civ, age_of):
     }
 
 
+def build_building_pop(d, dat_civ):
+    """从固定 .dat 确定性提取基础建筑人口上限与文明自动人口增量（issue 2581，仅写入顶层 buildingPop）。"""
+    u_units = d['Civs'][1]['Units']
+    techs = d['Techs']
+    base_ids = (70, 109, 1734, 2556)
+    base = {}
+    for bid in base_ids:
+        if bid >= len(u_units):
+            raise ValueError('缺少建筑单位 %d 的 PopSpace 数据' % bid)
+        base[str(bid)] = _require_pos_int(u_units[bid].get('PopSpace'), 'Units[%d].PopSpace' % bid)
+
+    inca_id = dat_civ.get('Incas')
+    if inca_id is None:
+        raise ValueError('未找到印加文明 ID')
+    t495 = techs[495]
+    reqs = [x for x in t495.get('RequiredTechs', []) if x >= 0]
+    if t495['Civ'] != inca_id or t495['ResearchLocation'] > 0 or t495['EffectID'] < 0 or reqs:
+        raise ValueError('Tech 495 印加房屋/聚落人口科技归属或前置校验失败：%r' % (t495,))
+    e_id = t495['EffectID']
+    e_cmds = eff(d, e_id)
+    inca_buildings = {}
+    for bid in (70, 2556):
+        cmd = _unique_cmd(
+            e_cmds,
+            lambda c, target=bid: c['Type'] == 4 and c['A'] == target and c['B'] == -1 and c['C'] == 21,
+            '印加人口加成(Tech 495 -> %d)' % bid,
+        )
+        inca_buildings[str(bid)] = _require_pos_int(cmd.get('D'), 'Tech 495 building %d D' % bid)
+
+    tracked = {70, 2556}
+    for tid, t in enumerate(techs):
+        if t['Civ'] <= 0 or t['ResearchLocation'] > 0 or t['EffectID'] < 0 or '+ BL' in t['Name']:
+            continue
+        if tid == 495 and t['Civ'] == inca_id:
+            continue
+        for c in eff(d, t['EffectID']):
+            if c.get('Type') in (0, 4, 5) and c.get('C') == 21 and c.get('A') in tracked:
+                raise ValueError('检测到未登记的自动建筑人口科技 Tech %d (Civ %d, cmd=%r)' % (tid, t['Civ'], c))
+
+    return {
+        'base': base,
+        'civAdd': {
+            'Incas': {
+                'tech': 495,
+                'effectId': e_id,
+                'buildings': inca_buildings,
+            }
+        },
+    }
+
+
 def validate_civ_supply(block):
     """CLI 与单测入口的严格 fail-closed 校验，绝不在 eco_build.main() 内部调用以兼容 #197 合成篡改测试。"""
     expected_keys = {'feitoria', 'vineyards', 'paperMoney', 'fortifiedChurch', 'gurjaraMill', 'tuntian', 'khitanPasture'}
@@ -854,6 +905,7 @@ def main():
         pre = [r for r in T[i]['RequiredTechs'] if r >= 0 and r not in (101, 102, 103, 104)]
         out['ageReq'][str(a)] = {'tech': i, 'req': req(pre[0]) if pre else None}
     out['civSupply'] = build_civ_supply(d, civ_en, dat_civ, age_of)
+    out['buildingPop'] = build_building_pop(d, dat_civ)
     # 键序排序：与 units.json 的排序解耦，输出确定
     (ROOT / 'data/game/eco.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':'), sort_keys=True))
 
