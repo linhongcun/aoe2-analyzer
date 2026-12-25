@@ -129,6 +129,12 @@
   --fs-h1: 36px;
   --fs-page-h1: 40px;
   --fs-page-h1-sm: 30px;
+  --fs-detail-h2: 20px;
+  --fs-detail-h2-sm: 18px;
+  --fs-detail-sentence: 28px;
+  --fs-detail-sentence-sm: 22px;
+  --fs-detail-sub: 16px;
+  --fs-detail-micro: 14px;
   --fs-h2: 26px;
   --fs-h3: 18px;
   --fs-body: 15px;

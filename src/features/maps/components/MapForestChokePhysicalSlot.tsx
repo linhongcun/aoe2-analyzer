@@ -72,7 +72,7 @@ export function MapForestChokePhysicalSlot({ model, role, seed, calibration }: M
     <>
       <article className="map-wb-card map-bf-choke-card ds-card ds-stack-md" data-testid="map-bf-choke-stats-card">
         <div className="map-wb-card-head ds-row-wrap-between">
-          <h5 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="tree-deciduous" className="ic map-wb-head-ic" />林道隘口与多通道结构实测</h5>
+          <h3 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name="tree-deciduous" className="ic map-wb-head-ic" />林道隘口与多通道结构实测</h3>
           <span className="map-wb-pill map-wb-pill-neutral nw">4 邻接最小节点割</span>
         </div>
         <div className="map-stat-bar-block ds-stack-md">
@@ -118,7 +118,7 @@ export function MapForestChokePhysicalSlot({ model, role, seed, calibration }: M
       <div className="map-bf-right-slot-stack ds-stack-md">
         <article className="map-wb-card map-bf-conn-card ds-card ds-stack-md" data-testid="map-bf-connectivity-card">
           <div className="map-wb-card-head ds-row-wrap-between">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name={isTeam ? 'users' : 'scale'} className="ic map-wb-head-ic" />{isTeam ? '团战边内自然连通与隘口对照' : '1v1 林道绕行倍率与中场圣物步距'}</h5>
+            <h3 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name={isTeam ? 'users' : 'scale'} className="ic map-wb-head-ic" />{isTeam ? '团战边内自然连通与隘口对照' : '1v1 林道绕行倍率与中场圣物步距'}</h3>
             <span className="map-wb-pill map-wb-pill-neutral nw">{tierLabels.tierCode[seed]} 档实测</span>
           </div>
           {isTeam ? (

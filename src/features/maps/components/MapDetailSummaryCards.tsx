@@ -109,10 +109,10 @@ export function MapBaseOpeningGrid({ model, role, route, seed, herd, calibration
   return (
     <section id="sec-opening" className="map-wb-section map-opening-section" aria-labelledby="map-opening-head" data-testid="map-opening-section">
       <div className="map-wb-section-head ds-row-wrap-between">
-        <h4 id="map-opening-head" className="map-wb-section-title ds-row" tabIndex={-1}>
+        <h2 id="map-opening-head" className="map-wb-section-title ds-row" tabIndex={-1}>
           <span className="ds-diamond" aria-hidden="true" />
           开局条件
-        </h4>
+        </h2>
         <span className="note map-opening-head-note">每家基础开局 · 按地图脚本，未计文明特例。</span>
       </div>
       <dl className="map-opening-grid">

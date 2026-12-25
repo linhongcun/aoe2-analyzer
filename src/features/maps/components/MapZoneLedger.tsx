@@ -144,10 +144,10 @@ export function MapZoneLedger({ model, zoneSummary, calibration, herdChoice }: M
   return (
     <section id="sec-resources" className="map-wb-section map-wb-anchor-block" aria-labelledby="map-wb-zones-head" data-testid="map-zone-ledger">
       <div className="map-wb-section-head ds-row-wrap-between">
-        <h4 id="map-wb-zones-head" className="map-wb-section-title ds-row" tabIndex={-1}>
+        <h2 id="map-wb-zones-head" className="map-wb-section-title ds-row" tabIndex={-1}>
           <span className="ds-diamond" aria-hidden="true" />
           {isOpen ? '三分区开放资源账本' : isForestChoke ? '黑森林三分区资源账本' : '三分区资源账本'}
-        </h4>
+        </h2>
         {isForestChoke ? (
           <span className="map-wb-pill map-wb-pill-link nw" data-testid="map-bf-water-pill"><Icon name="info" className="ic map-wb-pill-ic" />内陆概率小池塘（岸鱼）· 非海战水域</span>
         ) : !model.topology.hasWater ? (
@@ -159,7 +159,7 @@ export function MapZoneLedger({ model, zoneSummary, calibration, herdChoice }: M
         {cards.map((card) => (
           <div key={card.key} className="map-wb-card map-zone-card ds-card ds-stack-md">
             <div className="map-wb-card-head ds-row-wrap-between">
-              <h5 className="map-wb-card-title ds-row-sm ds-title-sm">{card.title}</h5>
+              <h3 className="map-wb-card-title ds-row-sm ds-title-sm">{card.title}</h3>
               <span className={`map-wb-pill ${card.pillClass} nw`}>{card.pill}</span>
             </div>
             <MapZoneDl rows={card.rows} />

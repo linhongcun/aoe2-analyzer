@@ -63,13 +63,13 @@ export function MapNomadZoneLedger({ model, seed }: MapNomadZoneLedgerProps) {
   return (
     <section id="sec-resources" className="map-wb-section map-wb-anchor-block" aria-labelledby="map-wb-zones-head" data-testid="map-nomad-zone-ledger">
       <div className="map-wb-section-head ds-row-wrap-between">
-        <h4 id="map-wb-zones-head" className="map-wb-section-title ds-row" tabIndex={-1}><span className="ds-diamond" aria-hidden="true" />全岛海陆离散资源账本</h4>
+        <h2 id="map-wb-zones-head" className="map-wb-section-title ds-row" tabIndex={-1}><span className="ds-diamond" aria-hidden="true" />全岛海陆离散资源账本</h2>
         <span className="map-wb-pill map-wb-pill-link nw">环海陆岛 · 外环海域可建船坞捕鱼</span>
       </div>
       <div className="map-zone-grid ds-grid" data-testid="map-nomad-zone-grid">
         {cards.map((c) => (
           <article key={c.key} className="map-wb-card ds-card ds-stack-md">
-            <h5 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name={c.icon} className="ic map-wb-head-ic" />{c.title}</h5>
+            <h3 className="map-wb-card-title ds-row-sm ds-title-sm"><Icon name={c.icon} className="ic map-wb-head-ic" />{c.title}</h3>
             <MapZoneDl rows={c.rows} />
           </article>
         ))}
