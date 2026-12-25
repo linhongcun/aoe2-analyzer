@@ -20,23 +20,23 @@ export function SandboxEnvStep({
           <div className="sbx-env-civ-picker">
             <CivPicker id="bociv" label="文明" none="通用文明" value={activeCiv?.en ?? ''} onChange={onSelectCiv} />
           </div>
-          {activeCiv && (
-            <div className="sbx-env-actions">
-              <Link className="sbx-env-action" to={`/civ/${encodeURIComponent(activeCiv.en)}`} aria-label={`查看${activeCiv.zh}详情`}>
-                详情
-                <Icon name="arrow-right" />
-              </Link>
-              <button
-                type="button"
-                className="sbx-env-action is-ghost is-icon"
-                aria-label="清除当前文明，恢复通用预览"
-                onClick={() => onSelectCiv('')}
-              >
-                <Icon name="x" />
-              </button>
-            </div>
-          )}
         </div>
+        {activeCiv && (
+          <div className="sbx-env-actions">
+            <Link className="sbx-env-action" to={`/civ/${encodeURIComponent(activeCiv.en)}`} aria-label={`查看${activeCiv.zh}详情`}>
+              详情
+              <Icon name="arrow-right" />
+            </Link>
+            <button
+              type="button"
+              className="sbx-env-action is-ghost is-icon"
+              aria-label="清除当前文明，恢复通用预览"
+              onClick={() => onSelectCiv('')}
+            >
+              <Icon name="x" />
+            </button>
+          </div>
+        )}
       </div>
 
       {activeCiv && (

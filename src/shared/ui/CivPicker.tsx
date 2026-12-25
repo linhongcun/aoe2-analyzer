@@ -51,7 +51,6 @@ export interface CivPickerProps {
   disabledTitleFor?: (en: string) => string | undefined;
   emptyText?: string;
   selectedPrefix?: string;
-  hideEmptyIcon?: boolean;
   compactTrigger?: boolean;
   disabled?: boolean;
   invalid?: boolean;
@@ -69,7 +68,7 @@ export interface CivPickerProps {
 
 export function CivPicker({
   id, value, onChange, allowed, none, label, suffix, isEnabled, disabledGroup, disabledNote,
-  disabledNoteFor, disabledTitleFor, emptyText, selectedPrefix, hideEmptyIcon, compactTrigger,
+  disabledNoteFor, disabledTitleFor, emptyText, selectedPrefix, compactTrigger,
   disabled, invalid, restoreFocusOnSelect = true, onClose, scope, allowUnavailable, excludeCiv, fixedPopover = false,
 }: CivPickerProps) {
   const [open, setOpen] = useState(false);
@@ -294,7 +293,7 @@ export function CivPicker({
                     onMouseMove={() => setAct(i)}
                     onClick={() => pick(r.en)}
                   >
-                    {r.c ? <CivIcon c={r.c} /> : <span className="cp-noico" />}
+                    {r.c ? <CivIcon c={r.c} /> : null}
                     <span className="cp-name">
                       {r.c ? (
                         r.available ? (
@@ -392,7 +391,7 @@ export function CivPicker({
         }}
       >
         {cur && selectedPrefix ? <span className="cp-lab">{selectedPrefix}</span> : null}
-        {cur ? <CivIcon c={cur} /> : hideEmptyIcon ? null : <span className="cp-noico" />}
+        {cur ? <CivIcon c={cur} /> : null}
         <span className="cp-name">
           {cur ? cur.zh : (emptyText ?? none)}
           {cur && !compactTrigger && <small> {cur.en}</small>}

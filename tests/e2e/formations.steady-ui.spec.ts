@@ -227,3 +227,37 @@ test('R1 回归：逐键输入 88/114 不失焦不丢键、建筑/节奏播报�
   await expect(page.getByTestId('fm-duel-scale-preview')).toHaveCount(0);
   await expect(scale120).toBeFocused();
 });
+
+test('formations empty and invalid civ pickers use primary pill CTA without placeholder circle', async ({ page, openHash }) => {
+  for (const route of ['/formations', '/formations?civ=UnknownCiv'] as const) {
+    const ready = route.includes('UnknownCiv') ? '[data-testid="formations-invalid-civ"]' : '[data-testid="formations-empty"]';
+    for (const vp of [{ width: 1280, height: 900 }, { width: 360, height: 800 }] as const) {
+      await openHash(route, { ready, viewport: vp, theme: 'light' });
+      const trigger = page.locator('.formation-empty-picker .cp-trigger');
+      await expect(trigger.locator('.cp-noico')).toHaveCount(0);
+      const box = await trigger.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const style = await trigger.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { radius: s.borderRadius, bg: s.backgroundColor, color: s.color, justify: s.justifyContent };
+      });
+      expect(style.radius).toBe('999px');
+      expect(style.justify).toBe('center');
+      const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim());
+      expect(accent.length).toBeGreaterThan(0);
+      await trigger.evaluate((el) => el.focus());
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.cp-panel .cp-q')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+    }
+  }
+  await openHash('/formations', { ready: '[data-testid="formations-empty"]', viewport: DESKTOP, theme: 'dark' });
+  await page.locator('.formation-empty-picker .cp-trigger').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
+  await expect(page.getByTestId('fm-top-controls')).toBeVisible();
+  const topBtn = page.locator('.fm-top-civ-pair .cp-trigger');
+  const iconBox = await topBtn.locator('.ico').boundingBox();
+  expect(Math.round(iconBox?.width ?? 0)).toBe(24);
+  expect(Math.round(iconBox?.height ?? 0)).toBe(24);
+});

@@ -245,7 +245,7 @@
 #tech .td-cond-field { display: flex; flex-direction: column; gap: 6px; }
 #tech .td-cond-label { color: var(--color-muted); font-size: 13px; font-weight: 600; }
 #tech .td-cond-field .civpick { width: 100%; }
-#tech .td-cond-field .cp-trigger { width: 100%; min-height: 44px; justify-content: space-between; background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
+#tech .td-cond-field .cp-trigger { width: 100%; min-height: 44px; padding-inline: var(--space-3); justify-content: space-between; background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
 @media (min-width: 961px) {
   #tech-conditions #affciv ~ .cp-panel { left: auto; right: 0; }
 }

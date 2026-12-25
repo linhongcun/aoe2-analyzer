@@ -364,7 +364,6 @@ export default function CivTechTree({
               label="差异对照"
               value={activeCompare?.en ?? ''}
               emptyText="差异对照"
-              hideEmptyIcon
               selectedPrefix={activeCompare ? '对照' : undefined}
               disabled={!showTree}
               onChange={(en) => setCompare(!en || en === civ.en ? '' : en)}

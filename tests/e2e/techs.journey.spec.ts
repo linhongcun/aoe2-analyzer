@@ -489,3 +489,57 @@ test('route scroll: loom round-trips, ?tab=affects priority over POP/REPLACE, re
   test.setTimeout(120_000);
   await checkTechsRouteScroll(page, context);
 });
+
+test('loom & catalog pickers remove empty circles, align left edges, keep icons & keyboard restore', async ({ page }) => {
+  for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+    await openRoute(page, '/tech/22', '#affciv', { viewport: vp, theme: 'light', waitFonts: true });
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      await nextFrames(page, 2);
+      const metrics = await page.evaluate(() => {
+        const textLeft = (sel: string) => {
+          const el = document.querySelector<HTMLElement>(sel);
+          if (!el) throw new Error(`missing ${sel}`);
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          return r.getClientRects()[0]?.left ?? 0;
+        };
+        return {
+          noIco: document.querySelectorAll('#affciv .cp-noico, #tech-age-picker .cp-noico').length,
+          civLeft: textLeft('#affciv .cp-name'),
+          ageLeft: textLeft('#tech-age-picker .agep-trigger-text'),
+          civWidth: document.querySelector('#affciv')!.getBoundingClientRect().width,
+          ageWidth: document.querySelector('#tech-age-picker')!.getBoundingClientRect().width,
+        };
+      });
+      expect(metrics.noIco, `loom ${theme}@${vp.width} no .cp-noico`).toBe(0);
+      expect(Math.abs(metrics.civLeft - metrics.ageLeft), `loom ${theme}@${vp.width} first-char align`).toBeLessThanOrEqual(2);
+      expect(Math.abs(metrics.civWidth - metrics.ageWidth), `loom ${theme}@${vp.width} equal width`).toBeLessThanOrEqual(1);
+      await expectNoHorizontalOverflow(page, `loom ${theme}@${vp.width}`);
+    }
+  }
+
+  await openRoute(page, '/tech/22', '#affciv', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.locator('#affciv').click();
+  await expect(page.locator('.cp-panel .cp-opt.none .cp-noico')).toHaveCount(0);
+  const noneBox = await page.locator('.cp-panel .cp-opt.none').boundingBox();
+  expect(noneBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.locator('.cp-panel .cp-q').fill('zzzzzz');
+  await expect(page.locator('[data-t="cp-empty"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#affciv')).toBeFocused();
+  await expect(page.locator('#affciv')).toHaveAttribute('data-value', '');
+
+  await page.locator('#tech-age-picker').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.agep-panel [data-option-value=""] .cp-noico')).toHaveCount(0);
+  const optIcon = await page.locator('.agep-panel [data-option-value="3"] .agep-ico').boundingBox();
+  expect(Math.round(optIcon?.width ?? 0)).toBe(22);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#tech-age-picker')).toHaveAttribute('data-value', '3');
+  const trigIcon = await page.locator('#tech-age-picker .agep-ico').boundingBox();
+  expect(Math.round(trigIcon?.width ?? 0)).toBe(20);
+});

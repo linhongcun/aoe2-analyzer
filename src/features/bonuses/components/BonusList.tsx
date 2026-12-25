@@ -363,7 +363,6 @@ export default function BonusList({ invalidNotice }: { invalidNotice?: string } 
               scope={{ kind: 'bonuses' }}
               disabled={groups.length === 0}
               emptyText="跳到文明…"
-              hideEmptyIcon
               compactTrigger
               restoreFocusOnSelect={false}
               onChange={jumpTo}

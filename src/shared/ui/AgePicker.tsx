@@ -222,9 +222,7 @@ function AgePickerPopover({
           <span className="agep-warn-ico ds-center" aria-hidden="true"><Icon name="triangle-alert" /></span>
         ) : selectedOpt?.age !== undefined ? (
           <AgeGlyph age={selectedOpt.age} size="trigger" />
-        ) : (
-          <span className="cp-noico agep-noico" aria-hidden="true" />
-        )}
+        ) : null}
         <span className="agep-trigger-text">{currentDisplay}</span>
         <Icon name="chevron-down" className="ic agep-chevron" />
       </button>
@@ -263,7 +261,7 @@ function AgePickerPopover({
                 onMouseMove={() => !opt.disabled && act !== idx && setAct(idx)}
                 onClick={() => pick(opt)}
               >
-                {opt.age !== undefined ? <AgeGlyph age={opt.age} size="option" /> : <span className="cp-noico agep-noico is-option" aria-hidden="true" />}
+                {opt.age !== undefined ? <AgeGlyph age={opt.age} size="option" /> : null}
                 <span className="agep-opt-label">{opt.label}</span>
                 {opt.disabled && (
                   <span className="agep-dis-meta ds-inline-sm ds-muted-xs">

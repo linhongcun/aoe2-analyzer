@@ -56,6 +56,8 @@ import { switchSideCiv, switchSideCivWithFallback } from '../../src/features/due
 import { jumpScrollLeft } from '../../src/features/tree/logic/layout';
 import { computeTreeAxisCorrection, matchesTreeNodeReturn, type TreeNodeReturnSnapshot } from '../../src/features/tree/logic/treeReturn';
 import { BonusBodyContent } from '../../src/shared/ui/BonusBody';
+import { AgePicker, buildAgeOptions } from '../../src/shared/ui/AgePicker';
+import { CivPicker } from '../../src/shared/ui/CivPicker';
 import { resolveCatalogSelection, transitionCatalogViewport } from '../../src/shared/utils/catalogSelection';
 import { SIM_CTX as ctx, TREES as trees } from './helpers/coreContext';
 
@@ -392,6 +394,50 @@ describe('目录预览选中、文明浏览排序/回程、科技树双轴定位
         8,
       ),
     ).toBe(0);
+  });
+
+  it('CivPicker 与 AgePicker(popover) 未选态不渲染空占位圆圈，已选态渲染真实图标', () => {
+    const emptyCivHtml = renderToStaticMarkup(
+      createElement(CivPicker, { id: 'test-civ', label: '文明', none: '全部文明', value: '', onChange: () => {} }),
+    );
+    expect(emptyCivHtml).not.toContain('cp-noico');
+    expect(emptyCivHtml).toContain('全部文明');
+    expect(emptyCivHtml).not.toContain('class="ico"');
+
+    const selectedCivHtml = renderToStaticMarkup(
+      createElement(CivPicker, { id: 'test-civ', label: '文明', none: '全部文明', value: 'Franks', onChange: () => {} }),
+    );
+    expect(selectedCivHtml).not.toContain('cp-noico');
+    expect(selectedCivHtml).toContain('法兰克');
+    expect(selectedCivHtml).toContain('class="ico"');
+
+    const emptyAgeHtml = renderToStaticMarkup(
+      createElement(AgePicker, {
+        variant: 'popover',
+        id: 'test-age',
+        label: '时代',
+        value: '',
+        options: [{ value: '', label: '不指定' }, ...buildAgeOptions()],
+        onChange: () => {},
+      }),
+    );
+    expect(emptyAgeHtml).not.toContain('cp-noico');
+    expect(emptyAgeHtml).not.toContain('agep-noico');
+    expect(emptyAgeHtml).not.toContain('agep-ico');
+    expect(emptyAgeHtml).toContain('不指定');
+
+    const selectedAgeHtml = renderToStaticMarkup(
+      createElement(AgePicker, {
+        variant: 'popover',
+        id: 'test-age',
+        label: '时代',
+        value: '3',
+        options: [{ value: '', label: '不指定' }, ...buildAgeOptions()],
+        onChange: () => {},
+      }),
+    );
+    expect(selectedAgeHtml).not.toContain('cp-noico');
+    expect(selectedAgeHtml).toContain('agep-ico is-trigger');
   });
 
 });
