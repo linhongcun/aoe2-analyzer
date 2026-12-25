@@ -11,6 +11,7 @@ import { resolveCivBuildingQuote, simulateBuild, type EcoData, type UpgradeData 
 import { simScope } from '../../src/domain/buildSimCoverage';
 import { resolveCivBuildingPop } from '../../src/domain/buildSimMechanisms';
 import type { BuildOrder } from '../../src/domain/buildOrder';
+import * as evaluatePlanMod from '../../src/domain/customBuildPlanner/evaluatePlan';
 import {
   computeSteadyState,
   farmCapacityModel,
@@ -368,6 +369,8 @@ describe('沙盘物理经济底座校准（issue 2581）', () => {
 
   it('T6：竞技场买石拍堡最优性、单/双/阶段锁保护、常规开局零探测与单次终态重放', () => {
     const spy = vi.spyOn(buildSimMod, 'simulateBuild');
+    const initSpy = vi.spyOn(evaluatePlanMod, 'initialParams');
+    const countFullReplays = () => spy.mock.calls.filter((c) => c[5] && 'skipErrorBand' in c[5] && c[5].skipErrorBand === false).length;
     try {
       const expected: Record<string, number> = {
         Generic: 1099.1,
@@ -379,40 +382,42 @@ describe('沙盘物理经济底座校准（issue 2581）', () => {
       };
       for (const [civ, expSec] of Object.entries(expected)) {
         spy.mockClear();
+        initSpy.mockClear();
         const res = solveCustomBuildPlan(ctx, makeArenaCastleGoal(civ));
         expect(res.status, civ).toBe('feasible');
         const castleDone = res.trace!.buildingEvents.find((e) => e.building === 82)!.doneAt;
         expect(Math.abs(castleDone - expSec), `${civ} doneAt=${castleDone}`).toBeLessThanOrEqual(0.2);
         expect(castleDone, `${civ} <= Generic`).toBeLessThanOrEqual(1099.1 + 0.2);
-        const fullReplays = spy.mock.calls.filter((call) => call[5] && 'skipErrorBand' in call[5] && call[5].skipErrorBand === false).length;
-        expect(fullReplays, `${civ} single final replay`).toBe(1);
+        expect(initSpy.mock.calls.length, `${civ} candidate init count`).toBeGreaterThanOrEqual(1);
+        expect(countFullReplays(), `${civ} single final replay`).toBe(1);
       }
 
       // 单锁补民补救（P1-1）：Franks ov=fev:3 回到 28+3 / 1090.3s
       spy.mockClear();
+      initSpy.mockClear();
       const fevLock = solveCustomBuildPlan(ctx, makeArenaCastleGoal('Franks', { feudalAddedVils: 3 }));
       expect(fevLock.status).toBe('feasible');
       expect(fevLock.milestones?.feudalClick?.pop.villagers).toBe(28);
       expect(fevLock.trace!.buildingEvents.find((e) => e.building === 82)!.doneAt).toBeCloseTo(1090.3, 1);
-      expect(spy.mock.calls.filter((c) => c[5] && 'skipErrorBand' in c[5] && c[5].skipErrorBand === false).length).toBe(1);
+      expect(initSpy.mock.calls.every((c) => c[0].overrides.feudalAddedVils === 3)).toBe(true);
+      expect(countFullReplays()).toBe(1);
 
-      // 双锁保护：Franks ov=fv:28,fev:3 仅跑主候选
+      // 双锁保护：Franks ov=fv:28,fev:3 仅初始化 1 个候选并重放 1 次
       spy.mockClear();
+      initSpy.mockClear();
       const dualLock = solveCustomBuildPlan(ctx, makeArenaCastleGoal('Franks', { feudalClickVils: 28, feudalAddedVils: 3 }));
       expect(dualLock.status).toBe('feasible');
       expect(dualLock.trace!.buildingEvents.find((e) => e.building === 82)!.doneAt).toBeCloseTo(1090.3, 1);
-      const dualClicks = new Set(
-        spy.mock.calls.filter((c) => c[5] && 'skipErrorBand' in c[5] && c[5].skipErrorBand === true).map((c) => c[0].steps.find((s) => s.phase === 'feudal-click')?.vils),
-      );
-      expect(dualClicks.size).toBe(1);
+      expect(initSpy.mock.calls.length).toBe(1);
+      expect(countFullReplays()).toBe(1);
 
-      // 阶段分配锁保护：带 overrides.phaseSplits 不触发额外候选探测
+      // 阶段分配锁保护：带 overrides.phaseSplits 仅初始化 1 个候选，终态严格重放 1 次
       spy.mockClear();
+      initSpy.mockClear();
       const phaseLock = solveCustomBuildPlan(ctx, makeArenaCastleGoal('Franks', { phaseSplits: { dark: { food: 12 } } }));
-      const phaseStage1 = spy.mock.calls.filter((c) => c[5] && 'skipErrorBand' in c[5] && c[5].skipErrorBand === true);
       expect(phaseLock.status === 'feasible' || phaseLock.status === 'infeasible').toBe(true);
-      expect(new Set(phaseStage1.map((c) => c[0].steps.find((s) => s.phase === 'feudal-click')?.vils)).size).toBeLessThanOrEqual(1);
-      expect(spy.mock.calls.filter((c) => c[5] && 'skipErrorBand' in c[5] && c[5].skipErrorBand === false).length).toBeLessThanOrEqual(1);
+      expect(initSpy.mock.calls.length).toBe(1);
+      expect(countFullReplays()).toBe(1);
 
       // 常规开局零额外探测（P2-1）：阿拉伯 25m 3-TC 与法兰克双厩骑士
       const regularCases: readonly [string, CustomBuildGoal][] = [
@@ -430,14 +435,14 @@ describe('沙盘物理经济底座校准（issue 2581）', () => {
       ];
       for (const [label, g] of regularCases) {
         spy.mockClear();
+        initSpy.mockClear();
         const r = solveCustomBuildPlan(ctx, g);
         expect(r.status, label).toBe('feasible');
-        const s1 = spy.mock.calls.filter((c) => c[5] && 'skipErrorBand' in c[5] && c[5].skipErrorBand === true);
-        const startSeeds = new Set(s1.map((c) => c[0].steps.find((s) => s.phase === 'feudal-click')?.vils));
-        expect(startSeeds.size, `${label} candidate clicks`).toBe(1);
-        expect(spy.mock.calls.filter((c) => c[5] && 'skipErrorBand' in c[5] && c[5].skipErrorBand === false).length, `${label} final replay`).toBe(1);
+        expect(initSpy.mock.calls.length, `${label} candidate init count`).toBe(1);
+        expect(countFullReplays(), `${label} final replay`).toBe(1);
       }
     } finally {
+      initSpy.mockRestore();
       spy.mockRestore();
     }
   }, 30_000);
