@@ -112,7 +112,7 @@ export function buildDuelBattleEnvView(params: {
   const lowInfo = lowSide === 'a' ? modInfoA : lowSide === 'b' ? modInfoB : null;
 
   const highAtkBonus = highInfo?.highAttackBonus ?? 0;
-  const lowDefMod = lowInfo?.lowDefenseMod ?? 0;
+  const lowDefMod = highInfo?.lowDefenseMod ?? 0;
   const highMult = highSide ? Math.max(0, ELEVATION_BASE_HIGH + highAtkBonus + (lowInfo?.highDefenseMod ?? 0)) : 1;
   const lowMult = highSide ? Math.max(0, ELEVATION_BASE_LOW + (lowInfo?.lowAttackBonus ?? 0) + lowDefMod) : 1;
   const kAB = elevation === 'a' ? highMult : elevation === 'b' ? lowMult : 1;
