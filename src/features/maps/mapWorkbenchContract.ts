@@ -21,6 +21,8 @@ export interface MapPhysicalWorkbenchProps {
   readonly mapId: string;
   readonly model: MapPhysicalModel;
   readonly availableSizes?: readonly MapMatchSize[];
+  /** 页面层当前正在请求的档位；切档在途时可能不同于 model.matchSize，用于点回原档撤销请求（issue 2624）。 */
+  readonly requestedSize?: MapMatchSize;
   readonly params: URLSearchParams;
   readonly onUpdateParams: (next: URLSearchParams) => void;
   /** 页面清洗旧链后保留的物理降级提示；缺省时回退当前地址解析提示。 */

@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { projectFormationBatch } from '../../src/domain/formationBatchActions';
+import { CORE_CATALOG } from './helpers/coreContext';
+import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
 import { civFormationContent } from '../../src/data/civFormations';
 import { quoteFormationBatchLineup } from '../../src/domain/formationBatch';
 import { resolveFormationBatchRole } from '../../src/domain/formationBatchAlloc';
@@ -303,5 +306,21 @@ describe('帝王黄金档位投影、报价、回退与分批标定', () => {
     const tupi = await projectBundle('Tupi', 'tupi-champi-slinger');
     expect(tupi.batch.evaluation.totals?.Gold).toBeGreaterThan(0);
     expect(tupi.batch.goldTiers?.activeTierId).toBe('balanced');
+  });
+
+  it('issue 2621: 印加候选推导近似常规档（JSON 零改动）与哥特 201 稳态金差透传', async () => {
+    const incasRoute = findRouteOrThrow('Incas', 'incas-champi-candidate');
+    expect(incasRoute.goldTier).toBeUndefined();
+    const incasBundle = await projectBundle('Incas', 'incas-champi-candidate');
+    expect([incasBundle.batch.goldTiers?.isCandidateView, incasBundle.batch.goldTiers?.activeTierId, incasBundle.batch.goldTiers?.candidateInferredTierId]).toEqual([true, null, 'balanced']);
+
+    const gZero = findRouteOrThrow('Goths', 'goths-halberdier-skirmisher-zero-gold');
+    const gProj = projectFormationBatch({
+      civ: 'Goths', route: gZero, effectiveUnitIds: [359, 6], activePick: '', catalog: CORE_CATALOG,
+      queueQuery: { kind: 'explicit', rows: [{ unit: 359, building: 12, count: 0 }, { unit: 6, building: 87, count: 1 }] },
+      steadyQuery: { kind: 'valid', values: { ...defaultFormationSteadyValues(true), mode: 'bldg' } },
+    });
+    expect(gProj.evaluation.total).toBe(201);
+    expect(gProj.goldTiers?.slots.every((s) => s.status !== 'available' || s.quote.allocation.ok)).toBe(true);
   });
 });

@@ -108,6 +108,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const bundleRef = useRef(bundle);
   const setSpRef = useRef(setSp);
   const spRef = useRef(sp);
+  const navigationTypeRef = useRef(navigationType);
+  const civUrlSyncGenRef = useRef(0);
   const locationStateRef = useRef(location.state);
   const didInitialSolve = useRef(false);
   const didCleanInitialHerd = useRef(false);
@@ -122,8 +124,9 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   useEffect(() => { setSpRef.current = setSp; }, [setSp]);
   useLayoutEffect(() => {
     spRef.current = sp;
+    navigationTypeRef.current = navigationType;
     locationStateRef.current = location.state;
-  }, [sp, location.state]);
+  }, [sp, navigationType, location.state]);
 
   const clearMapRequestError = useCallback(() => { mapRequestErrorRef.current = null; setMapRequestError(null); }, []);
   const clearOpeningDecodeError = useCallback(() => { openingDecodeErrorRef.current = null; setOpeningDecodeError(null); }, []);
@@ -290,6 +293,26 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     [commitDraft, solve],
   );
 
+  // 模型先于下一帧到达时同步消费尚未落入 draftRef 的纯文明 REPLACE，防同帧竞态丢失文明（issue 2624）。
+  const syncPendingCivFromUrl = useCallback((): CustomBuildDraft => {
+    const curUrl = spRef.current.toString();
+    if (curUrl === lastUrl.current || navigationTypeRef.current !== 'REPLACE' || (initial.hasPlanKeys && !didInitialSolve.current)) {
+      return draftRef.current;
+    }
+    if (!onlyCivDiffers(lastUrl.current, curUrl)) return draftRef.current;
+    if (pendingUrlWrites.current.some((item) => item.query === curUrl && item.navigationType === 'REPLACE')) return draftRef.current;
+    civUrlSyncGenRef.current += 1;
+    lastUrl.current = curUrl;
+    didCleanInitialHerd.current = true;
+    const nextCiv = civByEn(spRef.current.get('civ') ?? '')?.en ?? 'Generic';
+    if (nextCiv === draftRef.current.civ) return draftRef.current;
+    const reconciled = reconcileDraftForCivAge(ctx, { ...copyDraft(draftRef.current), civ: nextCiv });
+    draftRef.current = reconciled.draft;
+    setDraft(reconciled.draft);
+    if (reconciled.notices.length) setStatusMessage(reconciled.notices.join(' '));
+    return reconciled.draft;
+  }, [ctx, initial.hasPlanKeys]);
+
   const dispatchMapAwareIntent = useCallback(
     (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: UpdateDraftOptions = {}) => {
       const prevDraft = draftRef.current;
@@ -315,8 +338,9 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       void loadMapModel(requiredModelId, '1v1')
         .then(() => {
           if (!isCurrent()) return;
-          const latestPrevHerd = draftRef.current.herd;
-          const merged = reconcileDraftForCivAge(ctx, mutate(copyDraft(draftRef.current)));
+          const latestDraft = syncPendingCivFromUrl();
+          const latestPrevHerd = latestDraft.herd;
+          const merged = reconcileDraftForCivAge(ctx, mutate(copyDraft(latestDraft)));
           if (requiredForDraft(merged.draft) !== requiredModelId) {
             pendingMapSwitchRef.current = null;
             setIsMapSwitching(false);
@@ -341,7 +365,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
           );
         });
     },
-    [ctx, invalidatePendingMapSwitch, commitMergedDraft],
+    [ctx, invalidatePendingMapSwitch, commitMergedDraft, syncPendingCivFromUrl],
   );
 
   const retrySolve = useCallback(() => {
@@ -406,9 +430,10 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     const preservePendingForCiv = isCivOnlyReplace && pendingMapSwitchRef.current !== null;
     const seq = preservePendingForCiv ? mapSwitchSeqRef.current : invalidatePendingMapSwitch();
     const token = solveToken.current;
+    const civSyncGen = civUrlSyncGenRef.current;
     const isCurrent = () => isMountedRef.current && mapSwitchSeqRef.current === seq;
     const frame = requestAnimationFrame(() => {
-      if (token !== solveToken.current || !isCurrent()) return;
+      if (token !== solveToken.current || !isCurrent() || civSyncGen !== civUrlSyncGenRef.current) return;
       lastUrl.current = current;
       didCleanInitialHerd.current = true;
       if (isCivOnlyReplace) {

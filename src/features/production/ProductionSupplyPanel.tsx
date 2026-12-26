@@ -33,6 +33,7 @@ export function ProductionSupplyPanel({
   syncedTechs,
   extraSection,
   relicRetryHandlers,
+  fromFormationOrigin = false,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -45,6 +46,7 @@ export function ProductionSupplyPanel({
   syncedTechs?: ReadonlySet<number>;
   extraSection?: ReactNode;
   relicRetryHandlers: RelicRetryHandlers;
+  fromFormationOrigin?: boolean;
 }) {
   const supply = config.supply ?? { ...DEFAULT_PRODUCTION_SUPPLY };
   const enabled = supply.enabled === true;
@@ -109,6 +111,7 @@ export function ProductionSupplyPanel({
             syncedTechs={syncedTechs}
             readiness={readiness}
             relicRetryHandlers={relicRetryHandlers}
+            fromFormationOrigin={fromFormationOrigin}
           />
           {extraSection ?? null}
         </div>

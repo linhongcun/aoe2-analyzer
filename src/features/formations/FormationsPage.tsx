@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useLastRouteTransition } from '../../shared/utils/navigationEntry';
 import { useRouteScrollContext } from '../../shared/utils/routeScrollOwner';
@@ -6,7 +6,7 @@ import type { FormalLineupOption, ImperialGoldTierId } from '../../domain/civFor
 import { FORMATION_AGE_DEFAULT_POP } from '../../domain/formationBatchAlloc';
 import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
 import type { SameCivSteadyAlternative } from '../../domain/formationSteadyAnalysis';
-import { buildFormationsSearch, formationAnchor, type FormationsSearchParams } from '../../domain/formationRoute';
+import { buildFormationsSearch, type FormationsSearchParams } from '../../domain/formationRoute';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { FormationCopyLink } from './components/FormationCopyLink';
@@ -15,12 +15,14 @@ import { FormationsResultContent } from './components/FormationsResultContent';
 import { InvalidBatchLinkBanner } from './components/FormationStateCards';
 import { FormationTopControls } from './components/FormationTopControls';
 import {
-  batchToSearchParams, buildDisplayedFormationShareParams, resolveTierSwitch,
+  batchToSearchParams, buildDisplayedFormationShareParams, queueToSearchParams, resolveTierSwitch,
   sanitizeSteadyValuesForLineupSwitch, steadyToSearchParams, stripBackfillReceiptState, stripFocusRouteState,
 } from './logic/formationQueryParams';
 import { findFirstImperialTierTarget, formationMinPopForUnits, minTotalForRouteLineup } from './logic/formationsLoader';
 import { useFormationAgeViewport } from './logic/useFormationAgeViewport';
 import { useFormationGoldSlider } from './logic/useFormationGoldSlider';
+import { useFormationImperialTrial } from './logic/useFormationImperialTrial';
+import { useFormationsBackfillFocus } from './logic/useFormationsBackfillFocus';
 import { useFormationsBatchControls } from './logic/useFormationsBatchControls';
 import { useFormationsOrigin, type FormationAge } from './logic/useFormationsOrigin';
 import { useFormationsProjection } from './logic/useFormationsProjection';
@@ -60,8 +62,8 @@ export default function FormationsPage() {
   const {
     queryState, isDefaultExample, ageInvalid, queryAge, activeCivEn, activeCiv, formationsData, catalog, allRoutes,
     explicitRouteId, routeInvalid, effectiveAge, formalRoutes, activeRoute, canonicalPick,
-    activeBundle, displayedBundle, projectionPending, projectionError, anyResourceError, handleRetry, clearRetryingCiv, steadyQuery,
-    supplyScopeKey,
+    activeBundle, displayedBundle, projectionPending, projectionError, anyResourceError, handleRetry, clearRetryingCiv,
+    steadyQuery, trialPopQuery, supplyScopeKey,
   } = proj;
   const receiptAutoOpenKey = supplyScopeKey && rawBackfillForRelic?.hasSupplyChanges ? `${supplyScopeKey}|${rawBackfillForRelic.receiptId ?? 'rs'}` : '';
   if (receiptAutoOpenKey && receiptAutoOpenKey !== seenAutoOpenKey) {
@@ -117,9 +119,6 @@ export default function FormationsPage() {
   const stateFocusRouteId = (location.state as { focusFormationRoute?: unknown } | null)?.focusFormationRoute;
   const stateFocusUnlockTechId = (location.state as { focusUnlockTechId?: unknown } | null)?.focusUnlockTechId;
   const rawBackfillReceipt = (location.state as { formationBackfillReceipt?: FormationBackfillReceipt } | null)?.formationBackfillReceipt ?? null;
-  const consumedFocusKeyRef = useRef<string | null>(null);
-  const consumedProdReturnKeyRef = useRef<string | null>(null);
-  const focusedReceiptTokenRef = useRef<string | null>(null);
   const [dismissedReceiptToken, setDismissedReceiptToken] = useState<string | null>(null);
   const receiptToken = useMemo(() => {
     if (!rawBackfillReceipt) return null;
@@ -138,106 +137,14 @@ export default function FormationsPage() {
     if ((rawBackfillReceipt.pick ?? '') !== canonicalPick) return null;
     return rawBackfillReceipt;
   }, [activeCivEn, activeRoute, canonicalPick, dismissedReceiptToken, rawBackfillReceipt, receiptToken]);
-  useLayoutEffect(() => {
-    if (navigationType === 'POP' || entityReturn.ownsRestore) return;
-    const hasEligibleFocus = typeof stateFocusRouteId === 'string' && stateFocusRouteId && consumedFocusKeyRef.current !== location.key;
-    const hasEligibleReceipt = Boolean(activeBackfillReceipt && receiptToken && focusedReceiptTokenRef.current !== receiptToken);
-    const hasEligibleProdReturn = Boolean(
-      enteredFromProductionReturn &&
-        location.key === initialLocationKey &&
-        !rawBackfillReceipt &&
-        !(typeof stateFocusRouteId === 'string' && stateFocusRouteId) &&
-        !shouldSkipAgeScrollTop(location.search) &&
-        consumedProdReturnKeyRef.current !== location.key,
-    );
-    if (hasEligibleFocus || hasEligibleReceipt || hasEligibleProdReturn) claimOwner('formations-focus', transitionSeq);
-  }, [activeBackfillReceipt, claimOwner, enteredFromProductionReturn, entityReturn.ownsRestore, initialLocationKey, location.key, location.search, navigationType, rawBackfillReceipt, receiptToken, shouldSkipAgeScrollTop, stateFocusRouteId, transitionSeq]);
 
-  useEffect(() => {
-    if (typeof stateFocusRouteId !== 'string' || !stateFocusRouteId || !effectiveDisplayedBundle || effectiveDisplayedBundle.view.route.id !== stateFocusRouteId) return;
-    if (navigationType === 'POP' || entityReturn.ownsRestore || consumedFocusKeyRef.current === location.key) return;
-    if (isTransitionCancelled(transitionSeq)) {
-      consumedFocusKeyRef.current = location.key;
-      completeOwnerScroll('formations-focus', transitionSeq);
-      return;
-    }
-    let cancelled = false;
-    let frame = 0;
-    const unsubscribe = subscribeTransitionCancel(transitionSeq, () => {
-      cancelled = true;
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
-      consumedFocusKeyRef.current = location.key;
-      completeOwnerScroll('formations-focus', transitionSeq);
-    });
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (cancelled || isTransitionCancelled(transitionSeq)) return;
-      consumedFocusKeyRef.current = location.key;
-      const unlockTarget =
-        typeof stateFocusUnlockTechId === 'number' && Number.isSafeInteger(stateFocusUnlockTechId) && stateFocusUnlockTechId > 0
-          ? document.querySelector<HTMLElement>(`[data-testid="fm-assume-unlock-${stateFocusUnlockTechId}"]`)
-          : null;
-      const target = unlockTarget ?? document.getElementById(formationAnchor(stateFocusRouteId));
-      if (target && rootRef.current?.contains(target)) {
-        target.focus({ preventScroll: true });
-        const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-        const rect = target.getBoundingClientRect();
-        if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) window.scrollBy(0, rect.top - (topbarBottom + 16));
-      }
-      completeOwnerScroll('formations-focus', transitionSeq);
-    });
-    return () => {
-      cancelled = true;
-      if (frame) cancelAnimationFrame(frame);
-      unsubscribe();
-    };
-  }, [completeOwnerScroll, effectiveDisplayedBundle, entityReturn.ownsRestore, isTransitionCancelled, location.key, navigationType, stateFocusRouteId, stateFocusUnlockTechId, subscribeTransitionCancel, transitionSeq]);
-
-  useEffect(() => {
-    if (!enteredFromProductionReturn || location.key !== initialLocationKey || !effectiveDisplayedBundle) return;
-    if (navigationType === 'POP' || entityReturn.ownsRestore || rawBackfillReceipt || (typeof stateFocusRouteId === 'string' && stateFocusRouteId) || shouldSkipAgeScrollTop(location.search)) return;
-    if (consumedProdReturnKeyRef.current === location.key) return;
-    if (isTransitionCancelled(transitionSeq)) {
-      consumedProdReturnKeyRef.current = location.key;
-      completeOwnerScroll('formations-focus', transitionSeq);
-      return;
-    }
-    let cancelled = false;
-    let frame = 0;
-    const unsubscribe = subscribeTransitionCancel(transitionSeq, () => {
-      cancelled = true;
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
-      consumedProdReturnKeyRef.current = location.key;
-      completeOwnerScroll('formations-focus', transitionSeq);
-    });
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (cancelled || isTransitionCancelled(transitionSeq)) return;
-      consumedProdReturnKeyRef.current = location.key;
-      const active = document.activeElement;
-      if (!active || active === document.body || active === document.documentElement) {
-        const target =
-          rootRef.current?.querySelector<HTMLElement>('#fm-steady-conclusion') ??
-          document.getElementById(formationAnchor(effectiveDisplayedBundle.view.route.id));
-        if (target && rootRef.current?.contains(target)) {
-          target.focus({ preventScroll: true });
-          const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-          const rect = target.getBoundingClientRect();
-          if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
-            window.scrollBy(0, rect.top - (topbarBottom + 16));
-          }
-        }
-      }
-      completeOwnerScroll('formations-focus', transitionSeq);
-    });
-    return () => {
-      cancelled = true;
-      if (frame) cancelAnimationFrame(frame);
-      unsubscribe();
-    };
-  }, [completeOwnerScroll, effectiveDisplayedBundle, enteredFromProductionReturn, entityReturn.ownsRestore, initialLocationKey, isTransitionCancelled, location.key, location.search, navigationType, rawBackfillReceipt, shouldSkipAgeScrollTop, stateFocusRouteId, subscribeTransitionCancel, transitionSeq]);
+  useFormationsBackfillFocus({
+    rootRef, locationKey: location.key, locationSearch: location.search, initialLocationKey, navigationType,
+    enteredFromProductionReturn, ownsEntityRestore: entityReturn.ownsRestore, shouldSkipAgeScrollTop,
+    transitionSeq, isTransitionCancelled, subscribeTransitionCancel, claimOwner, completeOwnerScroll,
+    stateFocusRouteId, stateFocusUnlockTechId, rawBackfillReceipt, activeBackfillReceipt, receiptToken,
+    activeBundle, effectiveDisplayedBundle,
+  });
 
   const navigateRouteParams = useCallback(
     (params: FormationsSearchParams, replace = true, state?: unknown) =>
@@ -252,46 +159,86 @@ export default function FormationsPage() {
     return { civ: activeCivEn, age: activeRoute.age, route: activeRoute.id, ...(canonicalPick ? { pick: canonicalPick } : {}) };
   }, [activeCivEn, activeRoute, canonicalPick]);
 
+  const steadyMaxSplit = useMemo(() => {
+    const s = effectiveDisplayedBundle?.batch.production.steady;
+    if (s?.ok) return Math.max(20, Math.floor(s.popCapMilli / 1000) - 20);
+    if (activeCivEn && formationsData) return formationsData.resolveImperialSteadyMaxSplit(activeCivEn);
+    return 180;
+  }, [activeCivEn, effectiveDisplayedBundle, formationsData]);
+
   const [announcementOwner, setAnnouncementOwner] = useState<'gold' | 'batch' | null>(null);
   const announceBatch = useCallback(() => setAnnouncementOwner('batch'), []);
   const announceGold = useCallback(() => setAnnouncementOwner('gold'), []);
   const clearAnnouncements = useCallback(() => setAnnouncementOwner(null), []);
   const batchControls = useFormationsBatchControls({
-    search: location.search, locationKey: location.key, steadyQuery, activeBundle, displayedBundle: effectiveDisplayedBundle, projectionPending: effectiveProjectionPending,
+    search: location.search, locationKey: location.key, steadyQuery, trialPopQuery, steadyMaxSplit,
+    activeBundle, displayedBundle: effectiveDisplayedBundle, projectionPending: effectiveProjectionPending,
     announcementSuppressed: announcementOwner !== 'batch', onAnnounce: announceBatch, onClearAnnouncement: clearAnnouncements,
     currentBaseParams, navigateRouteParams, navigateWithReturnSnapshot: entityReturn.navigateWithReturnSnapshot,
   });
 
+  const currentSteadyAndQueueParams = useCallback((): Partial<FormationsSearchParams> => {
+    const ev = effectiveDisplayedBundle?.batch.evaluation;
+    const prod = effectiveDisplayedBundle?.batch.production;
+    const steadyPart = ev?.age === 4 && steadyQuery.kind === 'valid' ? steadyToSearchParams(steadyQuery) : {};
+    if (!prod || prod.queueError) return steadyPart;
+    const force = ev?.age === 4 && steadyQuery.kind === 'valid' && steadyQuery.values.mode === 'bldg';
+    const queuePart = force || prod.isCustomQueue ? queueToSearchParams(prod.activeQueue, prod.defaultQueue, { force }) : {};
+    return { ...steadyPart, ...queuePart };
+  }, [effectiveDisplayedBundle, steadyQuery]);
+
+  const imperialTrial = useFormationImperialTrial({
+    search: location.search,
+    isImperial: effectiveAge === 4,
+    isDefaultExample,
+    activeCivEn,
+    activeRouteId: activeRoute?.id,
+    canonicalPick,
+    trialPopQuery,
+    evaluation: effectiveDisplayedBundle?.batch.evaluation ?? null,
+    currentUpstreamParams: () => {
+      const rawBase = currentBaseParams();
+      const cur = new URLSearchParams(location.search);
+      return !cur.has('age') && cur.has('route') ? { ...rawBase, age: undefined } : rawBase;
+    },
+    currentSteadyAndQueueParams,
+    navigateRouteParams,
+    disabled: projectionPending,
+  });
+
+  const activeTrialTotal = trialPopQuery?.kind === 'valid' ? trialPopQuery.total : undefined;
   const currentValidTotal = useCallback(() => {
     const ev = effectiveDisplayedBundle?.batch.evaluation;
+    if (effectiveAge === 4) return activeTrialTotal ?? FORMATION_AGE_DEFAULT_POP[4];
     return !ev || ev.linkError || ev.inPlaceError ? FORMATION_AGE_DEFAULT_POP[ev?.age ?? effectiveAge] : ev.total;
-  }, [effectiveAge, effectiveDisplayedBundle]);
+  }, [activeTrialTotal, effectiveAge, effectiveDisplayedBundle]);
 
   const commitSwitchWithTotal = useCallback(
     (opts: { civ?: string; age?: FormationAge; routeId?: string; pick?: string; minTotal: number; fromTotal?: number; replace?: boolean; state?: unknown; withTotal?: boolean }) => {
       clearAnnouncements();
-      const baseTotal = opts.fromTotal ?? currentValidTotal();
       const targetAge = opts.age ?? effectiveAge;
       const ageChanged = Boolean(opts.civ && opts.age !== undefined && opts.civ === activeCivEn && opts.age !== effectiveAge);
       const ev = effectiveDisplayedBundle?.batch.evaluation;
-      const explicitImperialManual = targetAge === 4 && !ageChanged && ev?.age === 4 && ev.hasExplicitTotal;
-      const keepImperialAuto = targetAge === 4 && !ageChanged && !explicitImperialManual && opts.withTotal !== false && Boolean(opts.civ);
       const civChanged = Boolean(opts.civ && opts.civ !== activeCivEn);
       const nextRouteId = opts.routeId ?? '';
       const nextPick = opts.pick ?? '';
       const routeChanged = Boolean(nextRouteId && nextRouteId !== (activeRoute?.id ?? ''));
       const pickChanged = opts.pick !== undefined && nextPick !== canonicalPick;
       const lineupChanged = civChanged || routeChanged || pickChanged;
+      const nextMaxSplit = opts.civ && formationsData ? formationsData.resolveImperialSteadyMaxSplit(opts.civ) : 180;
       const keepSteadyParams: Partial<FormationsSearchParams> =
-        targetAge === 4 && !ageChanged && ev?.age === 4 && !ev.linkError && steadyQuery.kind === 'valid' && (keepImperialAuto || lineupChanged)
+        targetAge === 4 && !ageChanged && ev?.age === 4 && !ev.linkError && steadyQuery.kind === 'valid'
           ? steadyToSearchParams({
               kind: 'valid',
-              values: sanitizeSteadyValuesForLineupSwitch(steadyQuery.values, { civChanged, nextCiv: opts.civ, lineupChanged }),
+              values: sanitizeSteadyValuesForLineupSwitch(steadyQuery.values, { civChanged, nextCiv: opts.civ, lineupChanged, nextMaxSplit }),
             })
           : {};
-      const applyTotal = opts.withTotal !== false && Boolean(opts.civ) && !ageChanged && !keepImperialAuto;
+      const keepImperialTrial = targetAge === 4 && !ageChanged && activeTrialTotal !== undefined && opts.withTotal !== false && Boolean(opts.civ);
+      const baseTotal = targetAge === 4 ? (opts.fromTotal ?? activeTrialTotal ?? FORMATION_AGE_DEFAULT_POP[4]) : (opts.fromTotal ?? currentValidTotal());
+      const applyNonImperialTotal = targetAge !== 4 && opts.withTotal !== false && Boolean(opts.civ) && !ageChanged;
+      const applyTotal = keepImperialTrial || applyNonImperialTotal;
       const lifted = applyTotal && baseTotal < opts.minTotal;
-      const nextTotal = lifted ? Math.max(FORMATION_AGE_DEFAULT_POP[targetAge], opts.minTotal) : baseTotal;
+      const nextTotal = lifted ? opts.minTotal : baseTotal;
       const nextSearch = buildFormationsSearch({
         ...(opts.civ ? { civ: opts.civ } : {}),
         ...(opts.age !== undefined ? { age: opts.age } : {}),
@@ -300,29 +247,30 @@ export default function FormationsPage() {
         ...(applyTotal ? batchToSearchParams({ total: nextTotal, age: targetAge, ...(targetAge === 4 ? { explicitTotal: true } : {}) }) : {}),
         ...keepSteadyParams,
       });
-      if (ageChanged && baseTotal !== FORMATION_AGE_DEFAULT_POP[effectiveAge]) {
+      if (ageChanged && (targetAge === 4 ? activeTrialTotal !== undefined : baseTotal !== FORMATION_AGE_DEFAULT_POP[effectiveAge])) {
         batchControls.recordBudgetNotice(
           nextSearch,
           targetAge === 4
             ? '已切换到帝王时代，编队与费用自动跟随稳态余军。'
             : `已切换到${AGE_FULL_ZH[targetAge]}，军队人口已重设为 ${FORMATION_AGE_DEFAULT_POP[targetAge]} 人口。`,
         );
-      } else if (lifted) batchControls.recordMinTotalLift(nextSearch, opts.minTotal, nextTotal);
+      } else if (lifted) batchControls.recordMinTotalLift(nextSearch, opts.minTotal, nextTotal, keepImperialTrial ? baseTotal : undefined);
       else batchControls.clearMinTotalLift();
+      imperialTrial.clearDraft();
       navigate(`/formations${nextSearch}`, { replace: opts.replace ?? true, state: opts.state ?? location.state });
       return nextSearch;
     },
-    [activeCivEn, activeRoute?.id, batchControls, canonicalPick, clearAnnouncements, currentValidTotal, effectiveAge, effectiveDisplayedBundle, location.state, navigate, steadyQuery],
+    [activeCivEn, activeRoute?.id, activeTrialTotal, batchControls, canonicalPick, clearAnnouncements, currentValidTotal, effectiveAge, effectiveDisplayedBundle, formationsData, imperialTrial, location.state, navigate, steadyQuery],
   );
 
   const goldSlider = useFormationGoldSlider({
     civEn: activeCivEn, search: location.search,
     disabled: Boolean(effectiveProjectionPending || batchControls.hasLocalDraftError || hasSupplyDraftError || proj.relicBlocked || projectionError || anyResourceError),
     activeBundle, projectionPending: effectiveProjectionPending, projectionError: Boolean(projectionError || anyResourceError),
-    goldTiers: effectiveDisplayedBundle?.batch.goldTiers ?? null, allRoutes, formationsData, catalog, steadyQuery,
+    goldTiers: effectiveDisplayedBundle?.batch.goldTiers ?? null, allRoutes, formationsData, catalog, steadyQuery, trialPopQuery,
     relicKey: proj.relicKey, productionOptions: proj.productionOptions, relicBlocked: proj.relicBlocked,
     announcementSuppressed: announcementOwner !== 'gold', onAnnounce: announceGold,
-    onCommitNavigation: (params) => { batchControls.clearTotalDraft(); navigateRouteParams(params, true); },
+    onCommitNavigation: (params) => { batchControls.clearTotalDraft(); imperialTrial.clearDraft(); navigateRouteParams(params, true); },
     onMinTotalLift: batchControls.recordMinTotalLift, onClearMinTotalLift: batchControls.clearMinTotalLift,
   });
 
@@ -400,42 +348,6 @@ export default function FormationsPage() {
   const loadingRouteHint = useMemo(() => (explicitRouteId === undefined ? undefined : (allRoutes?.find((r) => r.id === explicitRouteId)?.title ?? explicitRouteId)), [explicitRouteId, allRoutes]);
   const invalidPickGroupNames = useMemo(() => (activeRoute?.units.choices ?? []).map((g) => g.map((id) => catalog?.core.unitById[id]?.zh ?? `单位 ${id}`).join('＋')), [activeRoute, catalog]);
 
-  useEffect(() => {
-    if (!activeBackfillReceipt || !receiptToken || !activeBundle || focusedReceiptTokenRef.current === receiptToken) return;
-    if (navigationType === 'POP' || entityReturn.ownsRestore) {
-      if (document.querySelector('[data-testid="fm-backfill-summary"]')) focusedReceiptTokenRef.current = receiptToken;
-      return;
-    }
-    if (isTransitionCancelled(transitionSeq)) {
-      focusedReceiptTokenRef.current = receiptToken;
-      completeOwnerScroll('formations-focus', transitionSeq);
-      return;
-    }
-    let cancelled = false;
-    let frame = 0;
-    const unsubscribe = subscribeTransitionCancel(transitionSeq, () => {
-      cancelled = true;
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
-      focusedReceiptTokenRef.current = receiptToken;
-      completeOwnerScroll('formations-focus', transitionSeq);
-    });
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (cancelled || isTransitionCancelled(transitionSeq)) return;
-      const el = document.querySelector<HTMLElement>('[data-testid="fm-backfill-summary"]');
-      if (el) {
-        focusedReceiptTokenRef.current = receiptToken;
-        el.focus({ preventScroll: true });
-        const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-        const rect = el.getBoundingClientRect();
-        if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) window.scrollBy(0, rect.top - (topbarBottom + 16));
-      }
-      completeOwnerScroll('formations-focus', transitionSeq);
-    });
-    return () => { cancelled = true; if (frame) cancelAnimationFrame(frame); unsubscribe(); };
-  }, [activeBackfillReceipt, activeBundle, completeOwnerScroll, entityReturn.ownsRestore, isTransitionCancelled, navigationType, receiptToken, subscribeTransitionCancel, transitionSeq]);
-
   const handleDismissBackfillReceipt = useCallback(() => {
     if (receiptToken) setDismissedReceiptToken(receiptToken);
     navigate({ pathname: '/formations', search: location.search }, { replace: true, state: stripBackfillReceiptState(location.state) });
@@ -459,19 +371,14 @@ export default function FormationsPage() {
   const handleSwitchAlternative = useCallback((alt: SameCivSteadyAlternative) => {
     if (!activeCivEn || steadyQuery.kind !== 'valid') return;
     batchControls.clearTotalDraft();
+    imperialTrial.clearDraft();
     if (receiptToken) setDismissedReceiptToken(receiptToken);
     const curUnlocks = effectiveDisplayedBundle?.batch.evaluation.activePaidUnlockIds ?? [];
     const keptUnlocks = curUnlocks.filter((id) => alt.requiredPaidUnlockIds.includes(id));
     const v = steadyQuery.values;
     const nextSteadyParams = steadyToSearchParams({
       kind: 'valid',
-      values: {
-        ...v,
-        mode: 'pace',
-        sites: [],
-        ...(alt.preservedStech !== undefined ? { stech: alt.preservedStech } : {}),
-        requiresQueue: false,
-      },
+      values: { ...v, mode: 'pace', sites: [], ...(alt.preservedStech !== undefined ? { stech: alt.preservedStech } : {}), requiresQueue: false },
     });
     if (alt.preservedStech === undefined) delete (nextSteadyParams as { stech?: string }).stech;
     const nextParams: FormationsSearchParams = {
@@ -485,7 +392,7 @@ export default function FormationsPage() {
       focusFormationRoute: alt.routeId,
       ...(alt.missingUnlockIds.length > 0 ? { focusUnlockTechId: alt.missingUnlockIds[0] } : {}),
     });
-  }, [activeCivEn, batchControls, effectiveDisplayedBundle, navigateRouteParams, receiptToken, steadyQuery]);
+  }, [activeCivEn, batchControls, effectiveDisplayedBundle, imperialTrial, navigateRouteParams, receiptToken, steadyQuery]);
 
   const handleResetDefaultImperial = useCallback(() => {
     if (receiptToken) setDismissedReceiptToken(receiptToken);
@@ -495,7 +402,7 @@ export default function FormationsPage() {
   const batchEval = effectiveDisplayedBundle?.batch.evaluation;
   const hasConflict = Boolean(batchEval?.linkError || batchEval?.inPlaceError || effectiveDisplayedBundle?.batch.production.queueError);
   const isSliderPreviewing = goldSlider.isDragging || Boolean(goldSlider.previewBundle);
-  const shareParams = useMemo(() => buildDisplayedFormationShareParams({ activeCiv, activeRoute, canonicalPick, displayedBundle: effectiveDisplayedBundle, steadyQuery }), [activeCiv, activeRoute, canonicalPick, effectiveDisplayedBundle, steadyQuery]);
+  const shareParams = useMemo(() => buildDisplayedFormationShareParams({ activeCiv, activeRoute, canonicalPick, displayedBundle: effectiveDisplayedBundle, steadyQuery, trialPopQuery }), [activeCiv, activeRoute, canonicalPick, effectiveDisplayedBundle, steadyQuery, trialPopQuery]);
   const copyDisabled = Boolean(!activeCiv || !activeRoute || !effectiveDisplayedBundle || hasConflict || batchControls.hasLocalDraftError || hasSupplyDraftError || proj.relicBlocked || effectiveProjectionPending || isSliderPreviewing);
   const copyDisabledHint = isSliderPreviewing ? '松手确认档位后再复制链接' : effectiveProjectionPending ? '正在核对兵种和训练费，完成后再复制链接' : !activeCiv || !activeRoute || !effectiveDisplayedBundle ? '请先选择有效路线' : '当前存在冲突或越界参数，请先更正后再复制链接';
 
@@ -516,7 +423,7 @@ export default function FormationsPage() {
 
       {helpOpen && (
         <section id="fm-help-panel" className="fm-help-panel ds-panel" data-testid="fm-help-panel" aria-label="使用说明">
-          <p>选择我方文明和时代。帝王时代可拖动黄金滑杆切换整套阵容。调整人口预算后，查看实编数量、占用人口和训练总费。</p>
+          <p>选择我方文明和时代。帝王时代可拖动黄金滑杆切换整套阵容，默认按稳态余军统一配兵与核费；如需测算战损补兵，可展开「按指定人数单批试算」。</p>
         </section>
       )}
 
@@ -529,13 +436,7 @@ export default function FormationsPage() {
       )}
 
       {isDefaultExample && activeCiv && catalog && effectiveDisplayedBundle && !effectiveDisplayedBundle.batch.evaluation.linkError && !effectiveDisplayedBundle.batch.evaluation.inPlaceError && !effectiveProjectionPending && (
-        <FormationDefaultBanner
-          civZh={activeCiv.zh}
-          age={effectiveAge}
-          evaluation={effectiveDisplayedBundle.batch.evaluation}
-          catalog={catalog}
-          steadyQuery={steadyQuery}
-        />
+        <FormationDefaultBanner civZh={activeCiv.zh} age={effectiveAge} evaluation={effectiveDisplayedBundle.batch.evaluation} catalog={catalog} steadyQuery={steadyQuery} />
       )}
 
       {effectiveDisplayedBundle?.batch.evaluation.linkError && (
@@ -550,7 +451,7 @@ export default function FormationsPage() {
       <FormationsResultContent
         proj={resultProj} detailsOpen={detailsOpen} invalidPickGroupNames={invalidPickGroupNames} loadingRouteHint={loadingRouteHint}
         ageTransitionActive={Boolean(pendingAgeTransition)} agePanelMinHeight={pendingAgeTransition?.panelHeight}
-        batchControls={batchControls} steadyQuery={steadyQuery} backfillReceipt={activeBackfillReceipt}
+        batchControls={batchControls} imperialTrial={imperialTrial} steadyQuery={steadyQuery} backfillReceipt={activeBackfillReceipt}
         onResetDefaultImperial={handleResetDefaultImperial} onDismissBackfillReceipt={handleDismissBackfillReceipt}
         supplyPanelOpen={supplyPanelOpen} hasSupplyDraftError={hasSupplyDraftError}
         hasBackfillRelicSource={Boolean(activeBackfillReceipt && (activeBackfillReceipt.hasSupplyChanges || (activeBackfillReceipt.carriedSupplies?.length ?? 0) > 0))}
@@ -564,20 +465,10 @@ export default function FormationsPage() {
         onSelectGroup={(idx, ids) => {
           if (!activeCivEn || !activeRoute) return;
           batchControls.clearTotalDraft();
-          navigateRouteParams({
-            civ: activeCivEn,
-            route: activeRoute.id,
-            age: activeRoute.age,
-            ...(idx > 0 ? { pick: ids.join('.') } : {}),
-            ...(activeRoute.age === 4 && effectiveDisplayedBundle?.batch.evaluation.hasExplicitTotal !== true
-              ? (steadyQuery.kind === 'valid'
-                  ? steadyToSearchParams({
-                      kind: 'valid',
-                      values: sanitizeSteadyValuesForLineupSwitch(steadyQuery.values, { civChanged: false, lineupChanged: true }),
-                    })
-                  : {})
-              : batchToSearchParams({ total: currentValidTotal(), age: activeRoute.age })),
-          }, true);
+          const targetRoute = allRoutes?.find((r) => r.id === activeRoute.id);
+          const groupUnits = targetRoute ? [...new Set([...targetRoute.units.core, ...ids])] : [];
+          const nextMin = targetRoute && catalog ? formationMinPopForUnits(catalog, groupUnits, targetRoute.batchRoleOverrides) : 1;
+          commitSwitchWithTotal({ civ: activeCivEn, age: activeRoute.age, routeId: activeRoute.id, pick: idx > 0 ? ids.join('.') : '', minTotal: nextMin, replace: true });
         }}
         onSelectLineupOption={handleSelectLineupOption}
         onOpenCandidate={handleOpenCandidate}

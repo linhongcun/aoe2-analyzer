@@ -134,4 +134,105 @@ test.describe('构建产物与入口包体预算', () => {
     await page.waitForTimeout(1500);
     expect(modelReqs).toEqual([]);
   });
+
+  test('地图详情切档快照持久化、失败态文案与点回原档撤销在途请求（issue 2624）', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text: string) => {
+            (window as unknown as { __copiedMapUrl?: string }).__copiedMapUrl = text;
+          },
+        },
+      });
+    });
+    const readCopied = async () => {
+      await page.locator('[data-testid="map-copy-detail-link"] button').click();
+      return page.evaluate(() => (window as unknown as { __copiedMapUrl?: string }).__copiedMapUrl ?? '');
+    };
+    const sizeBtn = (sz: string) => page.getByRole('group', { name: '对局规模' }).getByRole('button', { name: new RegExp(`^${sz}`) });
+
+    let release3v3: (() => void) | null = null;
+    let abort3v3 = true;
+    await page.route(/\/mapModel-arena-3v3-.*\.js(\?|$)/, async (route) => {
+      await new Promise<void>((res) => { release3v3 = res; });
+      if (abort3v3) await route.abort();
+      else await route.continue();
+    });
+
+    // 路径 1：1v1 -> 2v2 完成 -> 回缓存 1v1 -> 挂起并中止 3v3 -> 重试一次恢复
+    await page.goto('./#/maps?map=arena', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('map-physical-workbench')).toBeVisible();
+    await sizeBtn('2v2').click();
+    await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', /src_size=2v2/);
+    await sizeBtn('1v1').click();
+    await expect(sizeBtn('1v1')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('map-sandbox-link')).not.toHaveAttribute('href', /src_size=2v2/);
+
+    await sizeBtn('3v3').click();
+    await expect.poll(() => Boolean(release3v3)).toBe(true);
+    await expect(sizeBtn('1v1')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('map-sandbox-link')).not.toHaveAttribute('href', /src_size=2v2/);
+    expect(await readCopied()).not.toContain('size=2v2');
+
+    abort3v3 = true;
+    release3v3!();
+    release3v3 = null;
+    await expect(page.getByTestId('map-manifest-error')).toBeVisible();
+    await expect(page.getByTestId('map-manifest-error')).toContainText('地图资料加载失败，请重试。');
+    await expect(page.getByTestId('map-manifest-error')).not.toContainText('正在读取地图资料');
+    await expect(page.getByTestId('map-physical-workbench')).toHaveCount(0);
+    await expect(page.getByTestId('map-sandbox-link')).toHaveCount(0);
+    expect(await readCopied()).not.toContain('size=2v2');
+    expect(await readCopied()).toContain('size=3v3');
+
+    abort3v3 = false;
+    await page.getByTestId('map-manifest-retry').click();
+    await expect.poll(() => Boolean(release3v3)).toBe(true);
+    release3v3!();
+    await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', /src_size=3v3/);
+
+    // 路径 2 与路径 3：新上下文测偏远等待态保留 tier=max/seed=max，以及慢 2v2 点回 1v1 撤销在途请求
+    const ctx2 = await page.context().browser()!.newContext({ viewport: { width: 1280, height: 900 } });
+    const p2 = await ctx2.newPage();
+    await p2.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text: string) => {
+            (window as unknown as { __copiedMapUrl?: string }).__copiedMapUrl = text;
+          },
+        },
+      });
+    });
+    let release2v2: (() => void) | null = null;
+    await p2.route(/\/mapModel-arena-2v2-.*\.js(\?|$)/, async (route) => {
+      await new Promise<void>((res) => { release2v2 = res; });
+      await route.continue();
+    });
+    await p2.goto('./#/maps?map=arena', { waitUntil: 'networkidle' });
+    const p2SizeBtn = (sz: string) => p2.getByRole('group', { name: '对局规模' }).getByRole('button', { name: new RegExp(`^${sz}`) });
+    await p2.getByRole('group', { name: '距离档位' }).getByRole('button', { name: /偏远/ }).click();
+    await expect(p2.getByTestId('map-sandbox-link')).toHaveAttribute('href', /tier=max/);
+    const maxDistText = (await p2.locator('#sec-distance').textContent()) ?? '';
+    expect(maxDistText).toContain('50.1');
+
+    await p2SizeBtn('2v2').click();
+    await expect.poll(() => Boolean(release2v2)).toBe(true);
+    await expect(p2.locator('#sec-distance')).toContainText('50.1');
+    await expect(p2.getByTestId('map-sandbox-link')).toHaveAttribute('href', /tier=max/);
+    await p2.locator('[data-testid="map-copy-detail-link"] button').click();
+    expect(await p2.evaluate(() => (window as unknown as { __copiedMapUrl?: string }).__copiedMapUrl ?? '')).toContain('seed=max');
+
+    // 点回 1v1 撤销在途 2v2，随后放行 2v2 不得覆盖 1v1
+    await p2SizeBtn('1v1').click();
+    await expect(p2).toHaveURL(/#\/maps\?map=arena&seed=max$/);
+    release2v2!();
+    await p2.waitForTimeout(300);
+    await expect(p2SizeBtn('1v1')).toHaveAttribute('aria-pressed', 'true');
+    await expect(p2.getByTestId('map-sandbox-link')).not.toHaveAttribute('href', /src_size=2v2/);
+    await expect(p2).toHaveURL(/#\/maps\?map=arena&seed=max$/);
+    await ctx2.close();
+  });
 });

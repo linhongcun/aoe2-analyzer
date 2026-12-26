@@ -66,13 +66,15 @@ function ToolLinkButton({ id, testId, icon, label, href, disabled, blockedReason
 interface FormationDetailsDrawerProps {
   readonly civ: string; readonly view: FormationRouteView; readonly batch: FormationBatchProjection; readonly catalog: FormationCatalog;
   readonly actions: BatchFormationActionsDescription; readonly detailsOpen: boolean; readonly toolsDisabled: boolean;
+  readonly productionDisabled?: boolean;
+  readonly mainResultUsable?: boolean;
   readonly steadyBlockedText?: string | null;
   readonly onDetailsOpenChange: (open: boolean) => void; readonly onOpenProductionModal: () => void;
   readonly onNavigateTool: (href: string, domId: string) => void; readonly onEntityClick: RememberEntityFn;
 }
 
 export function FormationDetailsDrawer({
-  civ, view, batch, catalog, actions, detailsOpen, toolsDisabled, steadyBlockedText = null, onDetailsOpenChange, onOpenProductionModal, onNavigateTool, onEntityClick,
+  civ, view, batch, catalog, actions, detailsOpen, toolsDisabled, productionDisabled = toolsDisabled, mainResultUsable = true, steadyBlockedText = null, onDetailsOpenChange, onOpenProductionModal, onNavigateTool, onEntityClick,
 }: FormationDetailsDrawerProps) {
   const { route, readiness, guidance } = view;
   const { evaluation, goldTiers, displayTitle } = batch;
@@ -120,16 +122,16 @@ export function FormationDetailsDrawer({
     .filter((group) => group.items.length > 0);
 
   const otherGoldSlots = goldTiers && !goldTiers.isCandidateView ? goldTiers.availableSlots.filter((s) => !s.active) : [];
-  const breakdownRows = evaluation.rows ?? [];
+  const breakdownRows = mainResultUsable ? (evaluation.rows ?? []) : [];
   const techTreeHref = `/civ/${encodeURIComponent(civ)}#techtree`;
-  const steadyDetail = evaluation.age === 4 && batch.production.steady?.ok && batch.production.steady.status === 'ok' ? batch.production.steady : null;
+  const steadyDetail = mainResultUsable && evaluation.age === 4 && batch.production.steady?.ok && batch.production.steady.status === 'ok' ? batch.production.steady : null;
   const steadyArmyBudgetMilli = steadyDetail ? steadyDetail.heroPopMilli + steadyDetail.remainingPopMilli : 0;
   const resLabels = { Food: '食', Wood: '木', Gold: '金', Stone: '石' } as const;
   const breakdownTitle = evaluation.age === 4
-    ? `单价与配比 · ${evaluation.hasExplicitTotal ? '手动' : '自动'} ${fmtPopValue(evaluation.total)} 人口`
+    ? `单价与配比 · 稳态 ${fmtPopValue(evaluation.total)} 人口`
     : '单价与配比';
 
-  const duelReady = !toolsDisabled && Boolean(actions.duelHref) && batch.duel.aFieldRows.length > 0;
+  const duelReady = mainResultUsable && !toolsDisabled && Boolean(actions.duelHref) && batch.duel.aFieldRows.length > 0;
   const duelSource = evaluation.hasExplicitTotal ? '手动' : evaluation.age === 4 ? '稳态' : '推荐';
   const duelFastFallback = batch.duel.aFieldTotal > 120 && batch.duel.aFieldTotal <= 200;
   const duelMetaParts = duelReady
@@ -174,7 +176,7 @@ export function FormationDetailsDrawer({
               <span id="fm-duel-blocked-reason" className="sr-only">{actions.duelBlockedReason}</span>
             )}
             {route.age === 4 ? (
-              <ToolLinkButton id="fm-production-confirm" testId="fm-action-production" icon="factory" label="持续生产" href={actions.productionHref} disabled={toolsDisabled} blockedReason={actions.productionBlockedReason} onNavigate={onNavigateTool} />
+              <ToolLinkButton id="fm-production-confirm" testId="fm-action-production" icon="factory" label="持续生产" href={actions.productionHref} disabled={productionDisabled} blockedReason={actions.productionBlockedReason} onNavigate={onNavigateTool} />
             ) : (
               <button
                 type="button" id="fm-production-confirm" className="fm-tool-btn" data-testid="fm-action-production"
@@ -231,7 +233,7 @@ export function FormationDetailsDrawer({
                   <span>每分钟消耗与分工</span>
                   <span className="fm-details-res-list">
                     {steadyDetail.productionResult.resources.map((res) => (
-                      <span key={res.key} className="num nw">{resLabels[res.key]} {fmtVal(res.spend)} / 分 · {fmtInt(res.rounded)} 农</span>
+                      <span key={res.key} className="num nw">{resLabels[res.key]} {fmtVal(res.spend)} / 分 · {fmtInt(res.rounded)} 人</span>
                     ))}
                   </span>
                 </div>
@@ -243,11 +245,13 @@ export function FormationDetailsDrawer({
                         <>
                           直产 <span className="num nw">{fmtInt(steadyDetail.baseVillagers)} 名</span> + 补种 <span className="num nw">{fmtInt(steadyDetail.reseedVillagersApplied)} 名</span> = 总计 <span className="num nw">{fmtInt(steadyDetail.villagers)} 名</span>。
                           仅估补种木耗，不含播种耗时与住房建造。{steadyDetail.farmReseed.polishNote ? '未计入大庄园即时收获。' : ''}
+                          {steadyDetail.farmReseed.mayanDatNote ? <>按 .dat 资源持续 ×1.15（<span className="num nw">{fmtVal(steadyDetail.farmReseed.foodPerFarm)} 粮/田</span>）折算，客户端末次交粮取整未实测。</> : null}
                         </>
                       ) : (
                         <>
                           需约 <span className="num nw">{fmtVal(steadyDetail.farmReseed.villagersExact)} 名伐木工</span>，取整为 <span className="num nw">{fmtInt(steadyDetail.farmReseed.villagers)} 名</span>。
                           仅估补种木耗，不含播种耗时与住房建造。{steadyDetail.farmReseed.polishNote ? '未计入大庄园即时收获。' : ''}
+                          {steadyDetail.farmReseed.mayanDatNote ? <>按 .dat 资源持续 ×1.15（<span className="num nw">{fmtVal(steadyDetail.farmReseed.foodPerFarm)} 粮/田</span>）折算，客户端末次交粮取整未实测。</> : null}
                         </>
                       )}
                     </span>
@@ -345,7 +349,7 @@ export function FormationDetailsDrawer({
             );
           })()}
 
-          {!steadyBlockedText && otherGoldSlots.length > 0 && (
+          {mainResultUsable && !steadyBlockedText && otherGoldSlots.length > 0 && (
             <div className="fm-details-block" data-testid="fm-gold-delta-list">
               <h3>其他档位用金差额</h3>
               <div className="fm-delta-rows ds-stack-sm">

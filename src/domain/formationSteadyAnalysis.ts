@@ -13,7 +13,6 @@ import {
 } from './formationImperialSteady';
 import { buildFormationSteadySupply } from './formationProductionSupplyDiff';
 import {
-  FORMATION_STEADY_POP_CAP_MILLI,
   type FormationSteadyPace,
   type FormationSteadyQueryValues,
   type FormationSteadyTechOverride,
@@ -113,8 +112,8 @@ function toTierItem(
       armyPopMilli: null,
       actualRebuildMinutes: null,
       barPct: 0,
-      unavailableReason: result.facilityPopMilli >= FORMATION_STEADY_POP_CAP_MILLI
-        ? '大商站已占满 200 人口上限，没有剩余人口。'
+      unavailableReason: result.facilityPopMilli >= result.popCapMilli
+        ? `大商站已占满 ${Math.floor(result.popCapMilli / 1000)} 人口上限，没有剩余人口。`
         : '不可达',
     };
   }
@@ -131,7 +130,7 @@ function toTierItem(
     };
   }
   const armyPopMilli = result.heroPopMilli + result.remainingPopMilli;
-  const barPct = Math.max(0, Math.min(100, (armyPopMilli / FORMATION_STEADY_POP_CAP_MILLI) * 100));
+  const barPct = result.popCapMilli > 0 ? Math.max(0, Math.min(100, (armyPopMilli / result.popCapMilli) * 100)) : 0;
   return {
     paceMinutes,
     label,

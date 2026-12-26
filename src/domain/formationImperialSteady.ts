@@ -1,7 +1,4 @@
-/** 帝王 200 人口稳态农军分配求解器；复用持续生产真实引擎，严格毫人口定点守恒。 */
-import { ECO } from '../data/eco';
-import { DAT } from './datEffects';
-import { evaluateFarmFood, FARM_BUILDING_ID } from './foodAmountFacts';
+/** 帝王稳态农军分配求解器（issue 2621 支持动态人口上限与玛雅农田补种）；复用持续生产真实引擎，严格毫人口定点守恒。 */
 import {
   allocateFormationPop,
   computeFormationMinPop,
@@ -12,6 +9,18 @@ import {
 } from './formationBatchAlloc';
 import type { FormationQueueRowSpec } from './formationBatchRoute';
 import {
+  estimateImperialFarmReseed,
+  imperialFarmWoodCost,
+  isKhitanPastureUnclosed,
+  resolveImperialFarmFood,
+  resolveImperialFarmReseedAvailability,
+  resolveImperialSteadyMaxSplit,
+  resolveImperialSteadyPopCapMilli,
+  type FormationFarmReseedEstimate,
+  type ImperialFarmFoodResolution,
+  type ImperialFarmReseedAvailability,
+} from './formationImperialSteadyRules';
+import {
   findUnitPopReducingTechIds,
   RES_KEYS,
   solveContinuousAndLand,
@@ -21,7 +30,7 @@ import {
   type SteadyRowMeta,
 } from './formationImperialSteadySearch';
 import { resolveDefaultImperialProductionTechs, type ImperialProductionTechResolution } from './formationProductionTechs';
-import { FORMATION_STEADY_POP_CAP_MILLI, type FormationSteadyQueryValues } from './formationSteadyRoute';
+import type { FormationSteadyQueryValues } from './formationSteadyRoute';
 import { VILLAGER_UNIT_ID } from './gameIds';
 import {
   BUILDING_LIMIT,
@@ -44,13 +53,18 @@ import type { GatherRes } from './realCost';
 import { unitTrainCount } from './trainBatch';
 import { POP_SPACE_SCALE, resolveEffectiveUnitPopSpaceMilli } from './unitPopulation';
 
+export {
+  estimateImperialFarmReseed,
+  resolveImperialFarmFood,
+  resolveImperialFarmReseedAvailability,
+  resolveImperialSteadyMaxSplit,
+  resolveImperialSteadyPopCapMilli,
+  type FormationFarmReseedEstimate,
+  type ImperialFarmFoodResolution,
+  type ImperialFarmReseedAvailability,
+};
+
 export type FormationImperialSteadyStatus = 'ok' | 'hero-only' | 'unreachable' | 'insufficient-army' | 'invalid';
-export type FormationFarmReseedEstimate =
-  | { readonly kind: 'ok'; readonly foodPerFarm: number; readonly farmWoodCost: number; readonly woodPerMin: number; readonly villagersExact: number; readonly villagers: number; readonly referenceVillagerPopMilli: number; readonly referenceArmyPopMilli: number; readonly polishNote: boolean }
-  | { readonly kind: 'zero-food' }
-  | { readonly kind: 'unmodeled-khitans' }
-  | { readonly kind: 'unmodeled-pending' }
-  | { readonly kind: 'unavailable' };
 
 export interface FormationImperialSteadyRow {
   readonly unitId: number;
@@ -156,27 +170,6 @@ export interface SolveFormationImperialSteadyInput {
 
 const EPS = 1e-9;
 
-function imperialFarmWoodCost(ctx: ProductionContext, civ: string): number {
-  let cost = ctx.core.buildingById[FARM_BUILDING_ID]?.cost.Wood ?? 60;
-  for (const entry of DAT.civs[civ]?.bonus ?? []) {
-    if (entry.age > 4) continue;
-    for (const effect of entry.eco) {
-      if (effect.a !== 100 && effect.a !== 104) continue;
-      if (!(effect.t?.includes(FARM_BUILDING_ID) || effect.unit === FARM_BUILDING_ID)) continue;
-      if (!Number.isFinite(effect.v)) continue;
-      if (effect.op === 'mul' && effect.v > 0) cost *= effect.v;
-      else if (effect.op === 'add') cost += effect.v;
-      else if (effect.op === 'set' && effect.v >= 0) cost = effect.v;
-    }
-  }
-  return Math.round(cost * 1e6) / 1e6;
-}
-
-function isKhitanPastureUnclosed(civ: string): boolean {
-  const pasture = ECO.civSupply?.khitanPasture;
-  return Boolean(pasture && pasture.civ === civ && pasture.steadyRateClosed === false);
-}
-
 function extractSupplyPopMilli(result: ProductionResult): { facilityPopMilli: number; fishingShipPopMilli: number } {
   if (!result.supply) return { facilityPopMilli: 0, fishingShipPopMilli: 0 };
   const facilityPopMilli = Math.round(result.supply.population.facilities.reduce((sum, item) => sum + item.population, 0) * 1000);
@@ -203,46 +196,6 @@ function buildSupplyForSolve(
   return normalized.config.supply;
 }
 
-export function estimateImperialFarmReseed({
-  ctx, civ, productionResult, villagers, pvMilli, popPoolMilli, foodTask = 'farm',
-}: {
-  readonly ctx: ProductionContext;
-  readonly civ: string;
-  readonly productionResult: ProductionResult;
-  readonly villagers: number;
-  readonly pvMilli: number;
-  readonly popPoolMilli: number;
-  readonly foodTask?: ProductionSupplyConfig['foodTask'];
-}): FormationFarmReseedEstimate {
-  const food = productionResult.resources.find((row) => row.key === 'Food');
-  const wood = productionResult.resources.find((row) => row.key === 'Wood');
-  const farmFoodPerMin = productionResult.supply
-    ? (foodTask === 'farm' ? (productionResult.supply.resources.find((row) => row.key === 'Food')?.netGap ?? 0) : 0)
-    : (food?.spend ?? 0);
-  if (!(farmFoodPerMin > 0)) return { kind: 'zero-food' };
-  if (isKhitanPastureUnclosed(civ)) return { kind: 'unmodeled-khitans' };
-  const farm = evaluateFarmFood(ctx, civ, 4);
-  if (farm.status === 'pending' || farm.value === null || !(farm.value > 0)) return { kind: 'unmodeled-pending' };
-  const woodIncome = wood?.income ?? 0;
-  if (!(woodIncome > 0) || !Number.isFinite(woodIncome)) return { kind: 'unavailable' };
-  const farmWoodCost = imperialFarmWoodCost(ctx, civ);
-  const woodPerMin = (farmFoodPerMin * farmWoodCost) / farm.value;
-  const villagersExact = woodPerMin / woodIncome;
-  const reseedVillagers = Math.max(0, Math.ceil(villagersExact - EPS));
-  const referenceVillagerPopMilli = (villagers + reseedVillagers) * pvMilli;
-  return {
-    kind: 'ok',
-    foodPerFarm: farm.value,
-    farmWoodCost,
-    woodPerMin,
-    villagersExact,
-    villagers: reseedVillagers,
-    referenceVillagerPopMilli,
-    referenceArmyPopMilli: Math.max(0, popPoolMilli - referenceVillagerPopMilli),
-    polishNote: civ === 'Poles',
-  };
-}
-
 function buildRowMetas(
   refillIds: readonly number[],
   constraints: readonly FormationPopRowConstraint[],
@@ -250,8 +203,9 @@ function buildRowMetas(
   income: Record<GatherRes, number>,
   roleOverrides: Readonly<Record<string, FormationBatchRole>> | undefined,
   reseedVillagersPerFoodPerMin = 0,
+  maxPop?: number,
 ): SteadyRowMeta[] | { readonly error: string } {
-  const popProbe = allocateFormationPop(4, 200, constraints, { roleOverrides });
+  const popProbe = allocateFormationPop(4, 200, constraints, { roleOverrides, ...(maxPop !== undefined ? { maxPop } : {}) });
   if (!popProbe.ok) return { error: popProbe.message };
   const metas: SteadyRowMeta[] = [];
   for (let index = 0; index < refillIds.length; index += 1) {
@@ -299,6 +253,8 @@ function buildRowMetas(
 /** 求解帝王稳态。调用方负责先过滤英雄；本函数仍按 Pattern B 校验并独占处理纯英雄边界。 */
 export function solveFormationImperialSteady(input: SolveFormationImperialSteadyInput): FormationImperialSteadyResult {
   const { ctx, civ, steady } = input;
+  const popCapMilli = resolveImperialSteadyPopCapMilli(civ);
+  const maxPop = popCapMilli / 1000;
   const closeFarmReseed = input.closeFarmReseed === true;
   const activePaidUnlockIds = uniqueSortedIds(input.activePaidUnlockIds ?? []);
   const activeCostTechIds = uniqueSortedIds(input.activeCostTechIds ?? []);
@@ -325,9 +281,9 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
       return { ok: false, status: 'invalid', reason: '当前外部供给参数无效。', productionErrors: emptyResult.errors };
     }
     const { facilityPopMilli, fishingShipPopMilli } = extractSupplyPopMilli(emptyResult);
-    const popPoolMilli = Math.max(0, FORMATION_STEADY_POP_CAP_MILLI - heroPopMilli - facilityPopMilli - fishingShipPopMilli);
+    const popPoolMilli = Math.max(0, popCapMilli - heroPopMilli - facilityPopMilli - fishingShipPopMilli);
     return {
-      ok: true, status: 'hero-only', mode: steady.mode, popCapMilli: FORMATION_STEADY_POP_CAP_MILLI,
+      ok: true, status: 'hero-only', mode: steady.mode, popCapMilli,
       heroPopMilli, facilityPopMilli, fishingShipPopMilli, popPoolMilli,
       villagers: 0, baseVillagers: 0, reseedVillagersApplied: 0, farmReseedClosed: false,
       villagerPopMilli: 0, remainingPopMilli: 0, armyPopUsedMilli: 0, unspentPopMilli: 0,
@@ -419,12 +375,12 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
     for (const r of probeResult.resources) income[r.key] = r.income;
   }
   const { facilityPopMilli, fishingShipPopMilli } = extractSupplyPopMilli(probeResult);
-  const popPoolMilli = Math.max(0, FORMATION_STEADY_POP_CAP_MILLI - heroPopMilli - facilityPopMilli - fishingShipPopMilli);
-  const farmEval = evaluateFarmFood(ctx, civ, 4);
+  const popPoolMilli = Math.max(0, popCapMilli - heroPopMilli - facilityPopMilli - fishingShipPopMilli);
+  const farmEval = resolveImperialFarmFood(ctx, civ);
   const farmWoodCost = imperialFarmWoodCost(ctx, civ);
   const canModelReseed =
     !isKhitanPastureUnclosed(civ) &&
-    farmEval.status === 'known' && farmEval.value !== null && farmEval.value > 0 &&
+    farmEval.status === 'known' && farmEval.value > 0 &&
     income.Wood > 0 && Number.isFinite(income.Wood);
   const foodTask = effectiveSupply?.enabled === true ? effectiveSupply.foodTask : 'farm';
   const summary: SteadyProbeSummary = {
@@ -446,13 +402,13 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
     closeFarmReseed,
     canModelReseed,
     farmWoodCost,
-    foodPerFarm: canModelReseed ? farmEval.value! : 0,
+    foodPerFarm: canModelReseed && farmEval.status === 'known' ? farmEval.value : 0,
   };
 
-  const reseedVilPerFood = closeFarmReseed && canModelReseed && foodTask === 'farm'
-    ? farmWoodCost / (farmEval.value! * income.Wood)
+  const reseedVilPerFood = closeFarmReseed && canModelReseed && foodTask === 'farm' && farmEval.status === 'known'
+    ? farmWoodCost / (farmEval.value * income.Wood)
     : 0;
-  const metasRes = buildRowMetas(refillIds, constraints, probeResult, income, input.roleOverrides, reseedVilPerFood);
+  const metasRes = buildRowMetas(refillIds, constraints, probeResult, income, input.roleOverrides, reseedVilPerFood, maxPop);
   if ('error' in metasRes) return { ok: false, status: 'invalid', reason: metasRes.error, productionErrors: [] };
   const metas = metasRes;
   const minExactMilli = computeFormationMinPop(constraints, input.roleOverrides).minPopExactMilli;
@@ -465,15 +421,15 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
   if (steady.mode !== 'bldg' && (unitPopReducingTechIds.length > 0 || hasVillagerPopReduction)) {
     const baseCostTechs = activeCostTechIds.filter((id) => !unitPopReducingTechIds.includes(id));
     const baseHeroPopMilli = heroPopMilliOf(baseCostTechs);
-    const basePopPoolMilli = Math.max(0, FORMATION_STEADY_POP_CAP_MILLI - baseHeroPopMilli - facilityPopMilli - fishingShipPopMilli);
+    const basePopPoolMilli = Math.max(0, popCapMilli - baseHeroPopMilli - facilityPopMilli - fishingShipPopMilli);
     const baseConstraints = makeConstraints(baseCostTechs);
-    const baseMetasRes = buildRowMetas(refillIds, baseConstraints, probeResult, income, input.roleOverrides, reseedVilPerFood);
+    const baseMetasRes = buildRowMetas(refillIds, baseConstraints, probeResult, income, input.roleOverrides, reseedVilPerFood, maxPop);
     if (!('error' in baseMetasRes)) {
       const baseMinExactMilli = computeFormationMinPop(baseConstraints, input.roleOverrides).minPopExactMilli;
       const basePlan = solveContinuousAndLand({
         summary, metas: baseMetasRes, constraints: baseConstraints, roleOverrides: input.roleOverrides,
         steady, pvMilli: POP_SPACE_SCALE, popPoolMilli: basePopPoolMilli, minExactMilli: baseMinExactMilli,
-        isBaseline: true,
+        isBaseline: true, maxPop,
       });
       if (basePlan.bestTotalQty !== null) {
         baselineGuard = { totalQty: basePlan.bestTotalQty, counts: basePlan.selectedCounts };
@@ -483,7 +439,7 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
 
   const plan = solveContinuousAndLand({
     summary, metas, constraints, roleOverrides: input.roleOverrides,
-    steady, pvMilli, popPoolMilli, minExactMilli, baselineGuard,
+    steady, pvMilli, popPoolMilli, minExactMilli, baselineGuard, maxPop,
   });
 
   const makeConfig = (rows: readonly FormationQueueRowSpec[]): ProductionConfig => ({
@@ -546,7 +502,7 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
   if (villagerPopMilli >= popPoolMilli) status = 'unreachable';
   else if (remainingPopMilli < minExactMilli) status = 'insufficient-army';
   else {
-    allocation = allocateFormationPop(4, remainingPopMilli / 1000, constraints, { roleOverrides: input.roleOverrides });
+    allocation = allocateFormationPop(4, remainingPopMilli / 1000, constraints, { roleOverrides: input.roleOverrides, maxPop });
     if (!allocation.ok) status = 'insufficient-army';
   }
 
@@ -581,7 +537,7 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
   });
 
   return {
-    ok: true, status, mode: steady.mode, popCapMilli: FORMATION_STEADY_POP_CAP_MILLI,
+    ok: true, status, mode: steady.mode, popCapMilli,
     heroPopMilli, facilityPopMilli, fishingShipPopMilli, popPoolMilli,
     villagers, baseVillagers, reseedVillagersApplied, farmReseedClosed, villagerPopMilli,
     remainingPopMilli,

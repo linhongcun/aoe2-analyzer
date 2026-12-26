@@ -12,13 +12,11 @@ interface PendingFocusRequest {
   readonly mode?: FormationSteadyMode;
 }
 
-const TRANSIENT_FOCUS_IDS = new Set(['fm-restore-auto', 'fm-pop-auto']);
-const TRANSIENT_FOCUS_TEST_IDS = new Set(['fm-apply-steady-army', 'fm-reset-default-imperial']);
+const TRANSIENT_FOCUS_TEST_IDS = new Set(['fm-reset-default-imperial']);
 
 function isRecoverableFocus(el: Element | null): boolean {
   if (!el || el === document.body || el === document.documentElement) return true;
   if (el instanceof HTMLElement && el.hasAttribute('disabled')) return true;
-  if (TRANSIENT_FOCUS_IDS.has(el.id)) return true;
   const tid = el.getAttribute('data-testid');
   return Boolean(tid && TRANSIENT_FOCUS_TEST_IDS.has(tid));
 }
@@ -88,7 +86,6 @@ export function useSteadyFeedback(options: {
     let cancelled = false;
     const req = pendingFocus;
     const resolveTarget = (): HTMLElement | null => {
-      if (req.target === 'auto') return document.getElementById('fm-pop-auto');
       if (req.target === 'pace-3') return document.getElementById('fm-steady-pace-3');
       return document.querySelector<HTMLElement>(`[data-testid="fm-steady-mode-${req.mode ?? 'pace'}"]`);
     };

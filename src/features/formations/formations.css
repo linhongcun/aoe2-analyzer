@@ -77,7 +77,7 @@
 .formation-age-restore-note { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-accent-border); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text); font-size: var(--fs-sm); }
 .fm-main-card {
   display: grid; grid-template-columns: minmax(0, 1.48fr) minmax(348px, 1fr);
-  grid-template-areas: 'roster gold' 'roster cost' 'steady steady' 'links links' 'more more'; grid-template-rows: auto 1fr auto auto;
+  grid-template-areas: 'roster gold' 'roster cost' 'trial trial' 'steady steady' 'links links' 'more more'; grid-template-rows: auto 1fr auto auto auto;
   border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-1); overflow: hidden;
 }
 .fm-main-card.is-non-imperial { grid-template-areas: 'roster cost' 'links links' 'more more'; grid-template-rows: 1fr auto auto; }
@@ -175,7 +175,7 @@
 .fm-research-cost-note ul { margin: 4px 0 0; padding: 0; }
 .fm-research-cost-note p { margin: 4px 0 0; }
 
-.fm-prices { justify-content: space-between; gap: var(--space-3); }
+.fm-prices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .fm-price-item { display: grid; gap: 4px; min-width: 72px; }
 .fm-price-label { display: inline-flex; align-items: center; gap: 5px; color: var(--color-muted); font-size: var(--fs-sm); }
 .fm-price-item strong { color: var(--color-text); font-size: clamp(22px, 2.2vw, 28px); font-weight: 750; line-height: 1.25; letter-spacing: -0.03em; }
@@ -219,7 +219,8 @@
   .fm-top-civ-pair { justify-content: space-between; }
   .fm-age-radiogroup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   .fm-age-step { padding: 0 var(--space-2); }
-  .fm-main-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'gold' 'conclusion' 'cost' 'roster' 'steady' 'links' 'more'; grid-template-rows: auto; border-radius: 22px; }
+  .fm-main-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'gold' 'conclusion' 'cost' 'trial' 'roster' 'steady' 'links' 'more'; grid-template-rows: auto; border-radius: 22px; }
+  .fm-prices { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
   .fm-main-card.is-non-imperial { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'cost' 'roster' 'links' 'more'; grid-template-rows: auto; border-radius: 22px; }
   .fm-roster-section { border-right: 0; border-top: 1px solid var(--color-line); padding: var(--space-5) var(--fm-gutter); gap: var(--space-3); }
   .fm-cost-section { padding: 10px var(--fm-gutter); border-top: 1px solid var(--color-line); gap: var(--space-2); }

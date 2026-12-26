@@ -305,3 +305,61 @@ test('sandbox civ picker removes placeholder circle and keeps stable width acros
     expect(Math.abs(wBack - wEmpty), `bociv width restore @${vp.width}: ${wEmpty} -> ${wBack}`).toBeLessThanOrEqual(0.5);
   }
 });
+
+test('sandbox pending map switch preserves Franks across same-frame rAF ordering (issue 2624)', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const runCase = async (order: 'model-before-raf' | 'raf-before-model') => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    try {
+      await page.clock.install();
+      let releaseArabia: (() => void) | null = null;
+      await page.route(/\/mapModel-arabia-1v1-.*\.js(\?|$)/, async (route) => {
+        const fetched = await route.fetch();
+        await new Promise<void>((res) => { releaseArabia = res; });
+        await route.fulfill({ response: fetched });
+      });
+      await page.goto('./#/sandbox', { waitUntil: 'domcontentloaded' });
+      await page.locator('#bociv').waitFor();
+
+      // 触发阿拉伯慢请求
+      await page.getByRole('button', { name: /阿拉伯/ }).first().click();
+      await expect.poll(() => Boolean(releaseArabia)).toBe(true);
+
+      // 打开文明选择器，时钟暂停下一帧后选法兰克
+      await page.locator('#bociv').click();
+      const panel = page.locator('.cp-panel');
+      await expect(panel).toBeVisible();
+      await panel.locator('.cp-q').fill('Franks');
+      const option = panel.locator('[role="option"][data-civ="Franks"]');
+      await expect(option).toBeVisible();
+      await page.clock.pauseAt(Date.now() + 1000);
+
+      await option.click();
+      await expect(page).toHaveURL(/#\/sandbox\?civ=Franks$/);
+      await expect(page.locator('#bociv')).toHaveAttribute('data-value', 'Franks');
+
+      if (order === 'model-before-raf') {
+        releaseArabia!();
+        await new Promise((res) => setTimeout(res, 100));
+        await page.clock.runFor(200);
+      } else {
+        await page.clock.runFor(100);
+        releaseArabia!();
+        await new Promise((res) => setTimeout(res, 100));
+        await page.clock.runFor(200);
+      }
+
+      await expect(page).toHaveURL(/civ=Franks/);
+      await expect(page).toHaveURL(/map=arabia/);
+      await expect(page.locator('#bociv')).toHaveAttribute('data-value', 'Franks');
+    } finally {
+      await context.close();
+    }
+  };
+
+  for (let i = 0; i < 3; i += 1) {
+    await runCase('model-before-raf');
+  }
+  await runCase('raf-before-model');
+});

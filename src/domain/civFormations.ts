@@ -15,6 +15,8 @@ export type {
   FormationBatchInPlaceError, FormationBatchPricingStatus, FormationCostTotals, FreeGoldTechHint, QuotedBatchUnitLine, SingleLineupQuote,
 } from './formationBatch';
 export type { BatchDuelAction, BatchDuelScaleAction, BatchProductionAction, BatchTrainTotalAction, FormationBatchProjection, ProductionRowSiteInfo } from './formationBatchActions';
+export type { FormationManualTrialProjection, FormationManualTrialStatus } from './formationManualTrial';
+export { resolveImperialFarmFood, resolveImperialFarmReseedAvailability, resolveImperialSteadyMaxSplit, resolveImperialSteadyPopCapMilli } from './formationImperialSteadyRules';
 export type { FormalLineupOption, ImperialGoldTierId, ImperialGoldTierSlot, ImperialGoldTiersProjection } from './formationGoldTiers';
 export type { FormationGuidance, FormationGuidanceView, FormationReadiness, FormationReadinessContinuation, FormationReadinessPrereq, FormationReadinessQueue, FormationReadinessView } from './formationEconomics';
 
@@ -222,6 +224,7 @@ export async function projectFormationBundle(
     readonly batchQuery?: import('./formationBatchRoute').FormationBatchQuery;
     readonly queueQuery?: import('./formationBatchRoute').FormationQueueQuery;
     readonly steadyQuery?: import('./formationSteadyRoute').FormationSteadyQuery;
+    readonly trialPopQuery?: import('./formationBatchRoute').FormationTrialPopQuery;
     readonly productionOptions?: import('./productionSupplyTypes').ProductionCalculateOptions;
     readonly relicBlocked?: boolean;
   } = {},
@@ -233,7 +236,9 @@ export async function projectFormationBundle(
   const { projectFormationBatch } = await import('./formationBatchActions');
   const batch = projectFormationBatch({
     civ, route, effectiveUnitIds: unique([...route.units.core, ...(group ?? route.units.choices?.[0] ?? [])]),
-    activePick: selectedGroupIndex > 0 && group ? group.join('.') : '', catalog, batchQuery: options.batchQuery, queueQuery: options.queueQuery, steadyQuery: options.steadyQuery,
+    activePick: selectedGroupIndex > 0 && group ? group.join('.') : '', catalog,
+    batchQuery: options.batchQuery, queueQuery: options.queueQuery, steadyQuery: options.steadyQuery,
+    trialPopQuery: options.trialPopQuery,
     ageRoutes: formationRoutesForAge(civ, route.age), goldTierGaps: formationGoldTierGapsFor(civ),
     productionOptions: options.productionOptions, relicBlocked: options.relicBlocked,
   });

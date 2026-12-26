@@ -15,11 +15,11 @@ import {
   buildSingleBASnapshot,
   computeMixedSingleBPreview,
   computeMixedSteadyPairPreview,
-  isReseedApplicableForCiv,
   listFormalAgeOptions,
   listFormalImperialOptions,
   loadMixedSteadyEngine,
   matchInitialRouteOption,
+  resolveDynamicReseedAvailability,
   type MixedSingleBPreviewResult,
   type MixedSingleBScaleMode,
   type MixedSteadyAge,
@@ -153,8 +153,10 @@ export function MixedSteadyLoadModal({
   const bOption = useMemo(() => bOptions.find((o) => o.key === bKey) ?? null, [bKey, bOptions]);
   const aCivZh = civByEn(aCiv)?.zh ?? aCiv;
   const bCivZh = civByEn(bCiv)?.zh ?? bCiv;
-  const aReseed = isReseedApplicableForCiv(aCiv);
-  const bReseed = isReseedApplicableForCiv(bCiv);
+  const aPopCap = engine ? Math.floor(engine.steady.resolveImperialSteadyPopCapMilli(aCiv) / 1000) : 200;
+  const bPopCap = engine ? Math.floor(engine.steady.resolveImperialSteadyPopCapMilli(bCiv) / 1000) : 200;
+  const aReseed = useMemo(() => resolveDynamicReseedAvailability(engine, core, trees, aCiv), [aCiv, core, engine, trees]);
+  const bReseed = useMemo(() => resolveDynamicReseedAvailability(engine, core, trees, bCiv), [bCiv, core, engine, trees]);
   const bothReseedDisabled = !aReseed.applicable && !bReseed.applicable;
 
   const rawChanged = currentRaw !== openedRaw;
@@ -171,7 +173,8 @@ export function MixedSteadyLoadModal({
   );
   const sbOption = useMemo(() => sbOptions.find((o) => o.key === sbKey) ?? null, [sbKey, sbOptions]);
   const sbCivZh = civByEn(sbCiv)?.zh ?? sbCiv;
-  const sbReseedInfo = isReseedApplicableForCiv(sbCiv);
+  const sbPopCap = engine && sbCiv && sbAge === 4 ? Math.floor(engine.steady.resolveImperialSteadyPopCapMilli(sbCiv) / 1000) : 200;
+  const sbReseedInfo = useMemo(() => resolveDynamicReseedAvailability(engine, core, trees, sbCiv), [core, engine, sbCiv, trees]);
 
   const preview: MixedSteadyPreviewResult | null = useMemo(() => {
     if (!open || mode !== 'pair' || !engine || !aOption || !bOption) return null;
@@ -247,6 +250,7 @@ export function MixedSteadyLoadModal({
     const key = isA ? aKey : bKey;
     const options = isA ? aOptions : bOptions;
     const reseedInfo = isA ? aReseed : bReseed;
+    const popCap = isA ? aPopCap : bPopCap;
     const civInputId = `mix-steady-civ-${side}`;
     const routeInputId = `mix-steady-route-${side}`;
 
@@ -285,6 +289,9 @@ export function MixedSteadyLoadModal({
             ))}
           </select>
         </div>
+        {popCap > 200 && (
+          <p className="mix-steady-side-note"><span className="num nw">{popCap} 人口上限</span></p>
+        )}
         {!reseedInfo.applicable && (
           <p className="mix-steady-side-note">{isA ? 'A 方' : 'B 方'}暂不估算补种木耗。{reseedInfo.reason}</p>
         )}
@@ -313,7 +320,7 @@ export function MixedSteadyLoadModal({
       >
         <div className="mix-steady-head">
           <h2 id="mix-steady-modal-title" ref={titleRef} tabIndex={-1}>
-            {mode === 'single-b' ? '只配 B 方对手' : '200 人口稳态对决'}
+            {mode === 'single-b' ? '只配 B 方对手' : '帝王稳态对决'}
           </h2>
           <button type="button" className="mix-steady-close" aria-label="关闭弹窗" onClick={closeAndRestore}>
             <Icon name="x" />
@@ -329,7 +336,7 @@ export function MixedSteadyLoadModal({
             aria-selected={mode === 'pair'}
             onClick={() => onChangeMode('pair')}
           >
-            双侧 200 人口稳态
+            双侧帝王稳态（替换双方）
           </button>
           <button
             type="button"
@@ -360,6 +367,7 @@ export function MixedSteadyLoadModal({
               aSnapshot={aSnapshot}
               staleRawError={staleRawError}
               bCiv={sbCiv}
+              bPopCap={sbPopCap}
               bAge={sbAge}
               bKey={sbKey}
               bOptions={sbOptions}

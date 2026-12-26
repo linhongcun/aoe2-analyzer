@@ -196,7 +196,7 @@ export function MapQuickPreview({
                 ) : modelRes.error ? (
                   <div className="map-manifest-error" role="alert" data-testid="map-manifest-error">
                     <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
-                    <span>正在读取地图资料…</span>
+                    <span>地图资料加载失败，请重试。</span>
                     <button type="button" className="map-manifest-retry-btn nw" data-testid="map-manifest-retry" onClick={modelRes.retry}>
                       <Icon name="refresh-cw" className="ic map-wb-inline-ic" />
                       <span>重新加载</span>

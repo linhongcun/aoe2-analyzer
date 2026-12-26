@@ -433,7 +433,7 @@ describe('沙盘异步地图切换门控与游牧 POP/失败重试契约（issue
       });
       expect(planner.draft.mapId).toBeNull();
 
-      // 2. 慢阿拉伯等待期经 URL REPLACE 仅改文明为 Franks（复刻 BuildOrderList.selectCiv 真实路径）-> 到达后合并保留 civ=Franks 与 mapId=arabia
+      // 2a. 慢阿拉伯等待期经 URL REPLACE 仅改文明为 Franks：先推进 rAF 再到达模型
       act(() => {
         planner.updateDraft((d) => ({ ...d, mapId: 'arabia' }), { syncUrl: true });
       });
@@ -446,6 +446,34 @@ describe('沙盘异步地图切换门控与游牧 POP/失败重试契约（issue
         await Promise.resolve();
       });
       expect([planner.draft.civ, planner.draft.mapId]).toEqual(['Franks', 'arabia']);
+
+      // 2b. 同帧竞态反向时序：模型先于 rAF 到达，再推进 rAF（复刻 Playwright Clock 暂停帧反例）
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, civ: 'Generic', mapId: null }), { syncUrl: true });
+      });
+      act(() => {
+        navFn('/sandbox', { replace: true });
+      });
+      flushRaf();
+      mapModelsLoader.resetMapModelsLoaderForTest();
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, mapId: 'arabia' }), { syncUrl: true });
+      });
+      expect(planner.isMapSwitching).toBe(true);
+      act(() => {
+        navFn('/sandbox?civ=Franks', { replace: true });
+      });
+      // 不调用 flushRaf，先放行真实模型响应，再推进被延后的 rAF
+      await act(async () => {
+        resolveArabia(getMapPhysicalModel('arabia', '1v1')!);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect([planner.draft.civ, planner.draft.mapId]).toEqual(['Franks', 'arabia']);
+      flushRaf();
+      expect([planner.draft.civ, planner.draft.mapId]).toEqual(['Franks', 'arabia']);
+      expect(planner.shareQuery).toContain('civ=Franks');
+      expect(planner.shareQuery).toContain('map=arabia');
 
       // 3. 无历史选游牧断网 -> 复用既有失败文案 -> 恢复后点一次原 retrySolve 仅提交一次且不自动求解
       act(() => {

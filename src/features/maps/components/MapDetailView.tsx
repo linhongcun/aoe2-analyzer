@@ -73,17 +73,33 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const activeSize = parsedMapParams?.state.size ?? defaultSize;
   const targetParamsState = parsedMapParams?.state ?? null;
 
-  // 原子 committedView：同图切档期间锁定旧 (model, paramsSnapshot) 防混档，跨图切换未命中时立即回显读取态（issue 2624）。
-  type CommittedView = { readonly mapId: string; readonly size: MapMatchSize; readonly model: MapPhysicalModel; readonly paramsSnapshot: MapAnalysisState | null };
+  // 原子 committedView：同图切档期间锁定旧 (model, paramsSnapshot) 防混档，缓存命中与同档改参同步持久化最新快照（issue 2624）。
+  type CommittedView = {
+    readonly snapshotKey: string;
+    readonly mapId: string;
+    readonly size: MapMatchSize;
+    readonly model: MapPhysicalModel;
+    readonly paramsSnapshot: MapAnalysisState | null;
+  };
   const syncModelHit = selected && isModeledMap ? getLoadedMapModel(selected.id, activeSize) : undefined;
+  const activeModelKey = selected && isModeledMap ? `${selected.id}:${activeSize}` : null;
+  const paramsSig = targetParamsState ? `${targetParamsState.size}|${targetParamsState.role}|${targetParamsState.route ?? ''}|${targetParamsState.seed}|${targetParamsState.herd}` : '';
+  const snapshotKey = selected && isModeledMap ? `${selected.id}:${activeSize}:${paramsSig}` : '';
   const [committedView, setCommittedView] = useState<CommittedView | null>(() =>
-    selected && isModeledMap && syncModelHit ? { mapId: selected.id, size: activeSize, model: syncModelHit, paramsSnapshot: targetParamsState } : null,
+    selected && isModeledMap && syncModelHit
+      ? { snapshotKey, mapId: selected.id, size: activeSize, model: syncModelHit, paramsSnapshot: targetParamsState }
+      : null,
   );
   const [failedEntry, setFailedEntry] = useState<{ readonly key: string; readonly retrySeq: number } | null>(null);
   const [retrySeq, setRetrySeq] = useState(0);
   const modelReqSeqRef = useRef(0);
-  const activeModelKey = selected && isModeledMap ? `${selected.id}:${activeSize}` : null;
-  const paramsSig = targetParamsState ? `${targetParamsState.size}|${targetParamsState.role}|${targetParamsState.route ?? ''}|${targetParamsState.seed}|${targetParamsState.herd}` : '';
+
+  if (selected && isModeledMap && syncModelHit && committedView?.snapshotKey !== snapshotKey) {
+    setCommittedView({ snapshotKey, mapId: selected.id, size: activeSize, model: syncModelHit, paramsSnapshot: targetParamsState });
+  }
+  if (failedEntry && failedEntry.key !== activeModelKey) {
+    setFailedEntry(null);
+  }
 
   useEffect(() => {
     const seq = ++modelReqSeqRef.current;
@@ -96,7 +112,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
       .then((loadedModel) => {
         if (!live || modelReqSeqRef.current !== seq) return;
         setFailedEntry(null);
-        setCommittedView({ mapId: selected.id, size: activeSize, model: loadedModel, paramsSnapshot: targetParamsState });
+        setCommittedView({ snapshotKey, mapId: selected.id, size: activeSize, model: loadedModel, paramsSnapshot: targetParamsState });
       })
       .catch((err: unknown) => {
         if (!live || modelReqSeqRef.current !== seq) return;
@@ -113,7 +129,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const effectiveCommitted: CommittedView | null = !selected || !isModeledMap
     ? null
     : syncModelHit
-      ? { mapId: selected.id, size: activeSize, model: syncModelHit, paramsSnapshot: targetParamsState }
+      ? { snapshotKey, mapId: selected.id, size: activeSize, model: syncModelHit, paramsSnapshot: targetParamsState }
       : committedView?.mapId === selected.id
         ? committedView
         : null;
@@ -251,7 +267,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
 
   const groupLabel = MAP_GROUP_LABELS[selected.group as MapGroupKey] ?? MAP_GROUP_LABELS.other;
   const shortDesc = stripMapNamePrefix(selected.description, selected.name);
-  const shareSearch = effectiveParamsState
+  const shareSearch = !modelLoadFailed && effectiveParamsState
     ? serializeMapAnalysisParams(selected.id, effectiveParamsState, { defaultSize, enclosedKind: selectedEnclosedKind, isOpenMap: isOpenSelectedMap, hasHerdChoice }).toString()
     : canonical.canonicalSearch;
   // 切档在途时将已提交快照序列化给工作台，切档失败时统一隐藏过期工作台/沙盘入口避免混档（issue 2624）。
@@ -320,7 +336,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
                 {modelLoadFailed ? (
                   <div className="map-manifest-error" role="alert" data-testid="map-manifest-error">
                     <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
-                    <span>正在读取地图资料…</span>
+                    <span>地图资料加载失败，请重试。</span>
                     <button type="button" className="map-manifest-retry-btn nw" data-testid="map-manifest-retry" onClick={retryModelLoad}>
                       <Icon name="refresh-cw" className="ic map-wb-inline-ic" />
                       <span>重新加载</span>
@@ -329,7 +345,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
                 ) : physicalModel ? (
                   <Suspense fallback={<p className="note map-wb-fallback" role="status">正在读取地图资料…</p>}>
                     <LazyMapPhysicalWorkbench
-                      key={selected.id} mapId={selected.id} model={physicalModel} availableSizes={availableSizes}
+                      key={selected.id} mapId={selected.id} model={physicalModel} availableSizes={availableSizes} requestedSize={activeSize}
                       params={effectiveParams} onUpdateParams={handleUpdateParams} statusNotice={activeStatusNotice}
                       provenanceOpen={provenanceOpen} onProvenanceOpenChange={(open) => setProvState({ scopeKey: provenanceScopeKey, open })}
                       provenanceDetailsRef={provenanceRef} mobileAfterSpatial={isCompactDetail ? sandboxNode : undefined}

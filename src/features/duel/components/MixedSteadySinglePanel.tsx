@@ -23,6 +23,7 @@ export interface MixedSteadySinglePanelProps {
   readonly aSnapshot: MixedSingleBASnapshot;
   readonly staleRawError: string | null;
   readonly bCiv: string;
+  readonly bPopCap?: number;
   readonly bAge: MixedSteadyAge;
   readonly bKey: string;
   readonly bOptions: readonly MixedSteadyRouteOption[];
@@ -45,6 +46,7 @@ export function MixedSteadySinglePanel({
   aSnapshot,
   staleRawError,
   bCiv,
+  bPopCap = 200,
   bAge,
   bKey,
   bOptions,
@@ -161,6 +163,9 @@ export function MixedSteadySinglePanel({
           </select>
         </div>
 
+        {bCiv && bPopCap > 200 && showSteadyControls && (
+          <p className="mix-steady-side-note"><span className="num nw">{bPopCap} 人口上限</span></p>
+        )}
         {bCiv && !reseedApplicable && showSteadyControls && (
           <p className="mix-steady-side-note">B 方暂不估算补种木耗。{reseedReason}</p>
         )}

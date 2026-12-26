@@ -3,6 +3,8 @@ import type { ImperialGoldTierId, ImperialGoldTiersProjection } from '../../../d
 import { img } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 
+const IMPERIAL_GOLD_TIER_SHORT_LABEL: Record<ImperialGoldTierId, string> = { low: '缺金', balanced: '常规', high: '充裕' };
+
 interface FormationGoldSliderProps {
   readonly goldTiers: ImperialGoldTiersProjection;
   readonly disabled: boolean;
@@ -90,7 +92,14 @@ export function FormationGoldSlider({
         </div>
       </div>
 
-      {isCandidateView && <p className="fm-gold-candidate-note" data-testid="fm-gold-candidate-note">当前查看候选路线，滑动或点选任一档位可切回正式阵容</p>}
+      {isCandidateView && (
+        <p className="fm-gold-candidate-note" data-testid="fm-gold-candidate-note">
+          {goldTiers.candidateInferredTierId
+            ? `候选路线 · 用金近似${IMPERIAL_GOLD_TIER_SHORT_LABEL[goldTiers.candidateInferredTierId]}档（独立于正式三档）`
+            : '候选路线（独立于正式三档）'}
+          <span>点选任一档位切回正式阵容。</span>
+        </p>
+      )}
       {missingSlots.length > 0 && (
         <div id="fm-gold-gap-note" className="fm-gold-gap-note ds-stack-xs" data-testid="fm-gold-gap-note">
           {missingSlots.map((gap) => (

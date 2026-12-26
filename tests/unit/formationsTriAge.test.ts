@@ -7,6 +7,10 @@ import { ARMY_RESEARCH } from '../../src/data/armyResearch';
 import { civFormationContent, civFormationPlaybooks } from '../../src/data/civFormations';
 import { CORE } from '../../src/data/core';
 import { evaluateArmyCost, researchKey, type ArmyCostResult } from '../../src/domain/armyCost';
+import { allocateFormationPop } from '../../src/domain/formationBatchAlloc';
+import { parseTrialPopParam } from '../../src/domain/formationBatchRoute';
+import { projectFormationBatch } from '../../src/domain/formationBatchActions';
+import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
 import { availableUnitAge, militaryTechAge, treeNodeEarliestAge } from '../../src/domain/availabilityAge';
 import {
   findFormationRoute,
@@ -432,5 +436,56 @@ describe('三时代代表路径、续升明示与分包查询契约', () => {
     expect(resolveFormationPick(arm, '')).toMatchObject({ ok: false, reason: 'blank' });
     expect(resolveFormationPick(findRouteOrThrow('Britons', 'britons-archer-progression'), [4])).toEqual({ ok: false, reason: 'no-choices' });
     expect(civEntryOrThrow('Turks').routes.every((r) => !routeAllUnits(r).includes(358))).toBe(true);
+  });
+
+  it('issue 2621: trialPopQuery 边界、主/整队时间分离阻断泄漏与 allocateFormationPop maxPop=210', () => {
+    expect(parseTrialPopParam(new URLSearchParams(''))).toEqual({ kind: 'absent' });
+    expect(parseTrialPopParam(new URLSearchParams('n=30'))).toEqual({ kind: 'valid', total: 30 });
+    expect(parseTrialPopParam(new URLSearchParams('n='))).toMatchObject({ kind: 'invalid', reason: 'blank' });
+    expect(parseTrialPopParam(new URLSearchParams('n=30&n=40'))).toMatchObject({ kind: 'invalid', reason: 'duplicate' });
+    expect(parseTrialPopParam(new URLSearchParams('n=abc'))).toMatchObject({ kind: 'invalid', reason: 'invalid-format' });
+    expect(parseTrialPopParam(new URLSearchParams('n=201'))).toMatchObject({ kind: 'invalid', reason: 'out-of-range' });
+
+    const frRoute = findRouteOrThrow('Franks', 'franks-paladin-skirmisher');
+    const frRelicBlocked = projectFormationBatch({
+      civ: 'Franks', route: frRoute, effectiveUnitIds: [569, 6], activePick: '', catalog: FORMATION_CATALOG,
+      steadyQuery: { kind: 'valid', values: { ...defaultFormationSteadyValues(false), relics: 2 } },
+      trialPopQuery: { kind: 'valid', total: 30 },
+      relicBlocked: true,
+    });
+    expect([frRelicBlocked.mainResultUsable, frRelicBlocked.wholeArmyRebuildTimeUsable, frRelicBlocked.evaluation.total, frRelicBlocked.evaluation.rows, frRelicBlocked.evaluation.totals]).toEqual([false, false, 0, null, null]);
+    expect(frRelicBlocked.manualTrial?.status).toBe('ready');
+    expect(frRelicBlocked.manualTrial?.duel?.aTechIds.length).toBe(13);
+
+    const gRoute = findRouteOrThrow('Goths', 'goths-huskarl-halberdier');
+    const gLocked = projectFormationBatch({
+      civ: 'Goths', route: gRoute, effectiveUnitIds: [761, 359], activePick: '', catalog: FORMATION_CATALOG,
+      steadyQuery: { kind: 'valid', values: defaultFormationSteadyValues(false) },
+      trialPopQuery: { kind: 'valid', total: 30 },
+    });
+    expect([gLocked.mainResultUsable, gLocked.evaluation.rows, gLocked.manualTrial?.status]).toEqual([false, null, 'unlock-required']);
+
+    const gZeroGold = findRouteOrThrow('Goths', 'goths-halberdier-skirmisher-zero-gold');
+    const gPaused = projectFormationBatch({
+      civ: 'Goths', route: gZeroGold, effectiveUnitIds: [359, 6], activePick: '', catalog: FORMATION_CATALOG,
+      queueQuery: { kind: 'explicit', rows: [{ unit: 359, building: 12, count: 0 }, { unit: 6, building: 87, count: 1 }] },
+      steadyQuery: { kind: 'valid', values: { ...defaultFormationSteadyValues(true), mode: 'bldg' } },
+      trialPopQuery: { kind: 'valid', total: 30 },
+    });
+    expect([gPaused.mainResultUsable, gPaused.wholeArmyRebuildTimeUsable, gPaused.evaluation.total]).toEqual([true, false, 201]);
+
+    const tupiRoute = findRouteOrThrow('Tupi', 'tupi-blackwood-halberdier');
+    const tupiProj = projectFormationBatch({
+      civ: 'Tupi', route: tupiRoute, effectiveUnitIds: [2581, 359], activePick: '', catalog: FORMATION_CATALOG,
+      steadyQuery: { kind: 'valid', values: defaultFormationSteadyValues(false) },
+      trialPopQuery: { kind: 'valid', total: 150 },
+    });
+    expect([tupiProj.duel.aFieldTotal, tupiProj.manualTrial?.duel?.aFieldTotal]).toEqual([156, 225]);
+
+    const rows = [{ unitId: 359, unitZh: '长戟兵' }, { unitId: 6, unitZh: '精锐掷矛手' }];
+    expect(allocateFormationPop(4, 201, rows).ok).toBe(false);
+    expect(allocateFormationPop(4, 201, rows, { maxPop: 210 }).ok).toBe(true);
+    expect(allocateFormationPop(4, 210, rows, { maxPop: 210 }).ok).toBe(true);
+    expect(allocateFormationPop(4, 211, rows, { maxPop: 210 }).ok).toBe(false);
   });
 });

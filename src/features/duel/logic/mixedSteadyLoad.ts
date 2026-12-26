@@ -46,6 +46,7 @@ export interface MixedSteadyRouteOption {
 export interface MixedSteadySideMeta {
   readonly civ: string;
   readonly civZh: string;
+  readonly popCap: number;
   readonly option: MixedSteadyRouteOption;
   readonly techIds: readonly string[];
   readonly techCount: number;
@@ -104,6 +105,7 @@ export type MixedSingleBPreviewResult =
       readonly ok: true;
       readonly bCiv: string;
       readonly bCivZh: string;
+      readonly bPopCap: number;
       readonly bAge: MixedSteadyAge;
       readonly bOption: MixedSteadyRouteOption;
       readonly scaleMode: MixedSingleBScaleMode;
@@ -225,10 +227,27 @@ export function canonicalMixedSidesSig(input: Pick<MixedDuelInput, 'a' | 'b'>, d
   return encodeMixedDuel({ rule: MIXED_RULE, data: dataVersion, a: input.a, b: input.b }).toString();
 }
 
+/**
+ * 静态兜底仅作动态引擎未就绪前预设展示；引擎就绪后由 resolveDynamicReseedAvailability
+ * 调真实域函数 resolveImperialFarmReseedAvailability 决定（issue 2621）。
+ */
 export function isReseedApplicableForCiv(civ: string): { applicable: boolean; reason: string | null } {
   if (civ === 'Khitans') return { applicable: false, reason: '牧场取代农田，暂不估算农田补种木耗。' };
-  if (civ === 'Mayans') return { applicable: false, reason: '持久农田实收待核，暂不估算补种木耗。' };
   return { applicable: true, reason: null };
+}
+
+export function resolveDynamicReseedAvailability(
+  engine: MixedSteadyEngine | null,
+  core: Core,
+  trees: Trees,
+  civ: string,
+): { applicable: boolean; reason: string | null; mayanDatNote: boolean } {
+  if (!civ) return { applicable: false, reason: null, mayanDatNote: false };
+  if (!engine) {
+    const fallback = isReseedApplicableForCiv(civ);
+    return { ...fallback, mayanDatNote: false };
+  }
+  return engine.steady.resolveImperialFarmReseedAvailability({ core, trees }, civ);
 }
 
 export function buildSteadyOriginSession(
@@ -366,11 +385,12 @@ function solveSideForDuel(
   if (fieldRows.length === 0) return { ok: false, side, message: `${sideLabel}没有可参战的野战兵，请更换搭配。` };
   const techRes = fullEraCombatTechIds(ctx, core, civ, 4, fieldRows.map((r) => ({ uid: String(r.unitId), qty: String(r.qty) })));
   if (!techRes.ok) return { ok: false, side, message: `${sideLabel}${techRes.message}` };
-  const reseedInfo = isReseedApplicableForCiv(civ);
+  const reseedInfo = engine.steady.resolveImperialFarmReseedAvailability(catalog, civ);
+  const popCap = Math.floor(res.popCapMilli / 1000);
   return {
     ok: true,
     meta: {
-      civ, civZh, option, techIds: techRes.techIds, techCount: techRes.techIds.length, trebExcluded,
+      civ, civZh, popCap, option, techIds: techRes.techIds, techCount: techRes.techIds.length, trebExcluded,
       reseedApplicable: reseedInfo.applicable, reseedUnmodeledReason: reseedInfo.reason, origRows: fieldRows,
     },
   };
@@ -504,8 +524,9 @@ export function computeMixedSingleBPreview({
     fallbackNotice = `${bTotal > SIM2D_MAX_PER_SIDE ? `B 方 ${bTotal} 名，超过 120 名` : `A 方总实体 ${aSnapshot.aEntityTotal} 个，超过 120 上限`}。双方按原规模快速解析，不缩编。`;
   }
 
+  const bPopCap = bAge === 4 ? Math.floor(engine.steady.resolveImperialSteadyPopCapMilli(bCiv) / 1000) : 200;
   return {
-    ok: true, bCiv, bCivZh, bAge, bOption, scaleMode: effectiveMode, paceMinutes, closeFarmReseed,
+    ok: true, bCiv, bCivZh, bPopCap, bAge, bOption, scaleMode: effectiveMode, paceMinutes, closeFarmReseed,
     budgetPop, budgetNotice, bSide, bUnitRows, bTotal, techCount: techIds.length, trebExcluded,
     reseedApplicable, reseedUnmodeledReason, overHardCap, staticFallbackBlocked, fallbackTier, fallbackNotice,
   };

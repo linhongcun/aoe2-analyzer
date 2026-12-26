@@ -21,6 +21,7 @@ import {
   listFormalAgeOptions,
   listFormalImperialOptions,
   loadMixedSteadyEngine,
+  resolveDynamicReseedAvailability,
 } from '../../src/features/duel/logic/mixedSteadyLoad';
 import { isPresetSelectableMixedTech, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { militaryTechAge } from '../../src/domain/availabilityAge';
@@ -379,5 +380,30 @@ describe('mixed formation view helpers', () => {
     expect(previewCount).toBe(688);
     expect(trebPreviewCount).toBeGreaterThan(0);
     expect(byzFeudalNames).toEqual(['掷矛手', '长矛兵']);
+  });
+
+  it('issue 2621: 混编动态补种判定、哥特 210 + 玛雅双侧稳态与单侧 B 哥特 210', async () => {
+    const trees = await loadTrees();
+    const engine = await loadMixedSteadyEngine();
+    const ctx = makeSimContext(CORE.techs, trees);
+    expect(resolveDynamicReseedAvailability(engine, CORE, trees, 'Mayans')).toMatchObject({ applicable: true, mayanDatNote: true });
+    expect(resolveDynamicReseedAvailability(engine, CORE, trees, 'Khitans')).toMatchObject({ applicable: false });
+
+    const gOpt = listFormalImperialOptions('Goths', CORE, engine.civFormations).find((o) => o.routeId === 'goths-huskarl-halberdier')!;
+    const mOpt = listFormalImperialOptions('Mayans', CORE, engine.civFormations).find((o) => o.routeId === 'mayans-plumed-archer-halberdier')!;
+    const pairOpen = computeMixedSteadyPairPreview({
+      engine, ctx, core: CORE, trees,
+      aCiv: 'Goths', aCivZh: '哥特', aOption: gOpt,
+      bCiv: 'Mayans', bCivZh: '玛雅', bOption: mOpt,
+      paceMinutes: 3, closeFarmReseed: false,
+    });
+    const pairClosed = computeMixedSteadyPairPreview({
+      engine, ctx, core: CORE, trees,
+      aCiv: 'Goths', aCivZh: '哥特', aOption: gOpt,
+      bCiv: 'Mayans', bCivZh: '玛雅', bOption: mOpt,
+      paceMinutes: 3, closeFarmReseed: true,
+    });
+    expect(pairOpen.ok && [pairOpen.a.popCap, pairOpen.aOrigTotal, pairOpen.bOrigTotal]).toEqual([210, 118, 104]);
+    expect(pairClosed.ok && [pairClosed.a.popCap, pairClosed.aOrigTotal, pairClosed.bOrigTotal]).toEqual([210, 112, 102]);
   });
 });

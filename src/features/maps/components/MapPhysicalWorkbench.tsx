@@ -37,7 +37,7 @@ import './map-workbench-spatial.css';
 const renderArenaSpecificSlot = (props: MapSpecificPhysicalSlotProps) => <MapArenaPhysicalSlot {...props} />;
 
 export default function MapPhysicalWorkbench({
-  mapId, model, availableSizes, params, onUpdateParams, statusNotice,
+  mapId, model, availableSizes, requestedSize, params, onUpdateParams, statusNotice,
   provenanceOpen: controlledProvOpen, onProvenanceOpenChange, provenanceDetailsRef: externalProvRef, mobileAfterSpatial,
 }: MapPhysicalWorkbenchProps) {
   const effectiveAvailableSizes = useMemo(() => availableSizes ?? getIndexedMapAvailableSizes(mapId), [availableSizes, mapId]);
@@ -98,7 +98,14 @@ export default function MapPhysicalWorkbench({
       patchState: (patch) => commitState({ ...activeState, ...patch }),
       switchSize: (nextSize: MapMatchSize) => {
         if (!effectiveAvailableSizes.includes(nextSize)) return;
-        if (nextSize === activeState.size) { setSwitchNoticeState(null); return; }
+        const hasPendingSize = requestedSize !== undefined && requestedSize !== activeState.size;
+        if (nextSize === activeState.size) {
+          setSwitchNoticeState(null);
+          // 慢请求在途时点回当前已显示档位，必须回写原档 URL 以撤销在途请求（issue 2624）。
+          if (hasPendingSize) commitState(activeState, '');
+          return;
+        }
+        if (hasPendingSize && nextSize === requestedSize) return;
         const transition = computeSwitchSizeTransition({ mapId, current: activeState, nextSize, isOpenMap: capabilities.isOpenMap, isScatteredNomad: capabilities.isScatteredNomad });
         commitState(transition.nextState, transition.notice);
       },
@@ -115,7 +122,7 @@ export default function MapPhysicalWorkbench({
         commitState({ ...activeState, route: canonicalId });
       },
     }),
-    [activeState, effectiveAvailableSizes, mapId, model, routeFamily, capabilities.isOpenMap, capabilities.isScatteredNomad, commitState],
+    [activeState, effectiveAvailableSizes, requestedSize, mapId, model, routeFamily, capabilities.isOpenMap, capabilities.isScatteredNomad, commitState],
   );
 
   const topoLayout = useMemo(() => (capabilities.viewMode === 'closed_1v1' ? computeTopologyLayout({ model, seed: activeState.seed }) : null), [capabilities.viewMode, model, activeState.seed]);
