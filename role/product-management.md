@@ -10,16 +10,16 @@
 帝国时代 II 决定版（AoE2 DE）的中文资料站和计算工具（线上：<https://linhongcun.github.io/aoe2-analyzer/>，Hash 路由 `#/…`），服务玩家三件事：
 
 1. **查资料并分清价格口径**：文明、单位、科技、建筑、科技树与加成；目录价是基础值。
-2. **为一局做准备**：记录模式、地图与文明并跳到对应工具；对局助手是通用参考，开局流程是声明假设下的时间线。
-3. **用有限模型算清具体问题**：持续生产、训练总价、科技模拟、单位 PK、驻军预览、多人施工与驻军回血。
+2. **为一局做准备**：按文明、地图与目标推演路线，常用备战入口见 `#/sandbox`（沙盘）、`#/formations`（阵容推荐）、`#/strategy`（战略）与 `#/dashboards/*`（数据看板）；全部页面与分组以登记表为准。
+3. **用有限模型算清具体问题**：提供持续生产、训练总价、科技模拟、单位 PK 等有限模型工具（其余工具以登记表为准，不在本文硬编码 `secondary` 轨道全名单）。
 
 **明确不做的事**：
 
-- 不是官方客户端：不连大厅、不估本局胜率（见 [StartGame.tsx](../src/features/home/components/StartGame.tsx)）、不解析录像（复盘为本机草稿）。
-- 不把近似模型写成实战或胜率保证，不接实时官方天梯，不把 1–10 主观评分写成胜率。
+- 不是官方客户端：不连大厅、不估本局胜率、不解析录像。
+- 不把近似模型写成实战或胜率保证，不接实时官方天梯，不把 `#/dashboards/civ-model` 的 0–10 数据派生模型指数写成实战胜率。
 - 不编造游戏数值：先追溯固定 `.dat` 与生成链，冲突时记录版本、来源和差异再核实；未支持效果显式说明，缺来源标「未核实」。
 
-页面唯一登记表在 [pageRegistry.ts](../src/shared/nav/pageRegistry.ts)（首页与工具菜单共用分组：新手入门、对局计划、经济计算、资料）；新增或改名可见页面先改登记表，不另建平行名单。
+页面唯一登记表在 [pageRegistry.ts](../src/shared/nav/pageRegistry.ts)（`SECTION_GROUPS` 当前分为 **战斗模拟** `combat`、**经济与建造** `economy`、**数据看板** `dashboard` 与 **资料百科** `reference` 4 组，`about-data` 经 `PLACEMENT_ALLOWLIST` 从顶栏版本徽章与页脚进入）；新增或改名可见页面先改登记表，不另建平行名单。
 
 ## 2. 按玩家任务看边界
 
@@ -29,33 +29,35 @@
 | ------------ | ---------------------------------------------- | ---------------------------------------- | ------------------------------------ |
 | 目录基础价   | 数据里的造价，未计文明折扣和科技               | 单位、科技、建筑目录；模拟器选单位列表   | 该文明的折后训练价，或满科技价       |
 | 有效训练价   | 已选且本站已支持的费用效果之后，训练一名要多少 | 持续生产、训练总价、单位 PK 的每名训练价 | 已经含研究费，或「转型还要再花多少」 |
-| 累计研究费用 | 勾选的这些科技，研究本身要多少、多久           | 单位页的科技模拟器工作区                 | 每名兵的训练价                       |
+| 累计研究费用 | 勾选的这些科技，研究本身要多少、多久           | 科技模拟器（`#/simulator`）与阵容新增费用 | 每名兵的训练价                       |
 
-- 单位详情目录区有条件展示「折后训练价」（见 [unitDetailView.ts](../src/domain/unitDetailView.ts) `discountView`），与工作区研究费用分开；[SimulatorHub.tsx](../src/features/simulator/components/SimulatorHub.tsx) 与 [UnitDetail.tsx](../src/features/units/components/UnitDetail.tsx) 须维持各自口径声明。
+- 单位详情目录区有条件展示「折后训练价」（见 [unitDetailView.ts](../src/domain/unitDetailView.ts) `discountView`），与工作区研究费用分开；[SimulatorWorkbench.tsx](../src/features/simulator/components/SimulatorWorkbench.tsx) 与 [UnitDetail.tsx](../src/features/units/components/UnitDetail.tsx) 须维持各自口径声明。
 - 研究费、升级费、建筑与住房均不摊入训练价（见 [trainTotalCopy.ts](../src/features/production/trainTotalCopy.ts)、[trainingCostView.ts](../src/features/duel/logic/trainingCostView.ts)）。有效训练价叠加在 [unitCost.ts](../src/domain/unitCost.ts)，未完整计入时须标「估算」。
 - 目录展示用时代投影（[displayAge.ts](../src/features/units/displayAge.ts)）严禁传入生产、费用、战斗或开局计算。
 
-### 生产页的三种任务
+### 生产页的模式与任务
 
-三模式共用 `#/production`（[ProductionModeNav.tsx](../src/features/production/ProductionModeNav.tsx)），默认时代分别看 [production.ts](../src/domain/production.ts) 与 [trainTotal.ts](../src/domain/trainTotal.ts)：
+`#/production` 顶栏提供 **4 个主模式**（持续生产、训练总价、跨文明训练对照、阵容新增费用 `mode=army-cost`；见 [ProductionModeNav.tsx](../src/features/production/ProductionModeNav.tsx)），另含从「阵容新增费用」带原账进入的联动子视图 **阵容补给**（`mode=army-supply`，复用「持续生产」顶栏槽位，按建筑座数算稳态每分钟资源与村民）。默认时代分别看 [production.ts](../src/domain/production.ts) 与 [trainTotal.ts](../src/domain/trainTotal.ts)：
 
-| 模式           | 玩家任务                                       | 数量含义 | 输出边界                                                               |
-| -------------- | ---------------------------------------------- | -------- | ---------------------------------------------------------------------- |
-| 持续生产       | 已有若干生产建筑，估每分钟开销与村民           | 建筑数   | 每分钟资源与村民；不含研究、补田、住房、建造                           |
-| 训练总价       | 同文明同时代买多批兵，算食木金石总计           | 单位个数 | 有效单价 × 数量求和；不含研究费，不自动算两方案差额                    |
+| 模式 | 玩家任务 | 数量含义 | 输出边界 |
+| --- | --- | --- | --- |
+| 持续生产 | 已有若干生产建筑，估每分钟开销与村民 | 建筑数 | 每分钟资源与村民；不含研究、补田、住房、建造 |
+| 训练总价 | 同文明同时代买多批兵，算食木金石总计 | 单位个数 | 有效单价 × 数量求和；不含研究费，不自动算两方案差额 |
 | 跨文明训练对照 | 同形态、一座马厩比多文明间隔与单价（固定入口） | 目标个数 | 单间隔、单价、N 个总耗时；无 N 个总费用，规则看 `trainCompareCodec.ts` |
+| 阵容新增费用（`mode=army-cost`） | 规划多兵种新增训练与研究费用 | 兵种个数 | 区分新增训练费与研究费，可带原账进入阵容补给 |
+| 阵容补给（联动子视图，`mode=army-supply`） | 由阵容新增费用带原账复用「持续生产」槽位 | 建筑座数 | 稳态每分钟资源与村民；「阵容新增费用」项切为回原账 |
 
 切模式时不得把建筑数与训练数互换；跨文明对照回到固定入口。
 
-### 模拟、PK、对局准备与天梯
+### 模拟、PK、沙盘推演与数据看板
 
-- **科技模拟器与 PK**：模拟器列表只挑单位，属性变化与累计研究费在单位详情工作区；单位 PK 忽略走位、地形与部分特殊效果，对局助手不自动带入双方；对局助手坚持通用参考，不加自动优势建议（[#888](https://github.com/linhongcun/aoe2-analyzer/issues/888) 已关闭）。
-- **开一局与开局流程**：开一局仅传递手动选择不做自动推荐；开局流程到达时间按通用参数现算，未计入文明保留文明名并按通用计算。
-- **主观评分与天梯快照**：文明对比雷达是维护者 1–10 主观整数（[civ_ratings.json](../data/sources/civ_ratings.json)，[Compare.tsx](../src/features/compare/components/Compare.tsx) 常显「评分性质」，[#889](https://github.com/linhongcun/aoe2-analyzer/issues/889) 已关闭）。
+- **科技模拟器与 PK**：`#/simulator`（[SimulatorWorkbench.tsx](../src/features/simulator/components/SimulatorWorkbench.tsx)）为独立工作台，在 URL 中维护上下文；`#/duel` 单位 PK 忽略走位、地形与部分特殊效果。
+- **沙盘与战略**：`#/sandbox`（旧 `#/builds` 透传查询参数重定向）按声明假设推演开局流程与经济曲线，未计入文明保留文明名并按通用参数计算；`#/strategy` 承担战略推演入口。具体标签与子视图以源码登记为准。
+- **数据看板与模型指数**：`#/dashboards/*` 提供客观实算与资料看板，以及 1v1 无贸易模型参考 `#/dashboards/civ-model`（0–10 数据派生模型指数，不代表实战胜率；旧 `#/compare` 已重定向回首页，旧 `#/dashboard`、`#/insights` 等重定向至新看板路径）。
 
 ### 跨页上下文语义
 
-- 文明页兵种行链到不带文明的 `/unit/:id`（百科语义），同页「用这个文明继续」及科技树格子（[CivTechTree.tsx](../src/features/tree/components/CivTechTree.tsx)）、已筛文明的模拟器（[hubList.ts](../src/features/simulator/hubList.ts)）才带文明；[CivDetail.tsx](../src/features/civs/components/CivDetail.tsx) 未挂载 `CivRegionalUnits`；旧 `#/tree/:civ` 重定向到文明页科技树章节（[routes.tsx](../src/app/routes.tsx)）。
+- 文明页独特/区域单位行（[CivKitUnits.tsx](../src/features/civs/components/CivKitUnits.tsx)）、建筑行（[CivKitBuildings.tsx](../src/features/civs/components/CivKitBuildings.tsx)）、右栏「准备一局」（[CivProfileCard.tsx](../src/features/civs/components/CivProfileCard.tsx)）与科技树格子/缺项摘要（[CivTechTree.tsx](../src/features/tree/components/CivTechTree.tsx)）均带入 `?civ=`；[CivDetail.tsx](../src/features/civs/components/CivDetail.tsx) 已挂载 `KitRegionalUnits`，独特科技行链不带文明的 `/tech/:id`；[SimulatorWorkbench.tsx](../src/features/simulator/components/SimulatorWorkbench.tsx) 在 `#/simulator` URL 中维护上下文；旧 `#/tree/:civ` 重定向到文明页科技树章节（[routes.tsx](../src/app/routes.tsx)）。
 
 ## 3. 需求怎么决定
 
@@ -101,7 +103,7 @@
 ### 数据来源、`.dat` 语义与消费端全量核查
 
 - **机制清单以 `.dat` 效果链路为准，遇 `res: 33` 三方交叉锁定**：绝不凭游戏说明或记忆写作用名单，直接核查固定 `.dat`、`data/game/*.json` 与派生脚本（如 `projectile_scope.py`），并在验收中锁定正反例；遇 `res: 33`（`EffectFunction`）须交叉核对固定 `techs.json` 说明与 `trees.json` 本国目标，同时保留 `res: 33` 维持估算边界。反例：[#1403](https://github.com/linhongcun/aoe2-analyzer/issues/1403) 箭毒仅作用于步弓 5 单位与 5 座有攻建筑（不含 `6/7/185/598`）；[#1407](https://github.com/linhongcun/aoe2-analyzer/issues/1407) 城楼 `atk===0` 但 `atks.length===5`；[#1408](https://github.com/linhongcun/aoe2-analyzer/issues/1408) 爆破筏基础生命为 `40`；[#1464](https://github.com/linhongcun/aoe2-analyzer/issues/1464) 仅看 `Type 15` 漏算布图马普对科那 `2566/2568` 的 `-15%` 折价。
-- **改共享数据前双向核查字段级消费端（防漏改也防空验收）**：裁定源数据错译是否不可见前，按字段名全仓检索组件、对比页、拼音索引与元数据（[#1264](https://github.com/linhongcun/aoe2-analyzer/issues/1264) `civ.it` 仍在 [Compare.tsx](../src/features/compare/components/Compare.tsx) 渲染）；写纯数据页面验收前，核实目标组件确实读该字段而非只读同文件其他键，并核查条目从「仅文本」变可计算后对预设与 [mixedTrainingTransfer.ts](../src/features/duel/logic/mixedTrainingTransfer.ts) 的连锁影响（[#1293](https://github.com/linhongcun/aoe2-analyzer/issues/1293) / [PR #1318](https://github.com/linhongcun/aoe2-analyzer/pull/1318) `TechDetail` 不读 `eco`）。
+- **改共享数据前双向核查字段级消费端（防漏改也防空验收）**：裁定源数据错译是否不可见前，按字段名全仓检索组件、对比页、拼音索引与元数据（[#1264](https://github.com/linhongcun/aoe2-analyzer/issues/1264) `civ.it` 仍在原 `Compare.tsx` 渲染）；写纯数据页面验收前，核实目标组件确实读该字段而非只读同文件其他键，并核查条目从「仅文本」变可计算后对预设与 [mixedTrainingTransfer.ts](../src/features/duel/logic/mixedTrainingTransfer.ts) 的连锁影响（[#1293](https://github.com/linhongcun/aoe2-analyzer/issues/1293) / [PR #1318](https://github.com/linhongcun/aoe2-analyzer/pull/1318) `TechDetail` 不读 `eco`）。
 - **区分「原始派生非空」与「站内已解码」，先找不该显示的反例**：判定「是否已编码」锚定站内真实解码类目，排除不透明 `res: 33` 与未消费杂项（[#1448](https://github.com/linhongcun/aoe2-analyzer/issues/1448)、[#1446](https://github.com/linhongcun/aoe2-analyzer/issues/1446)）；向玩家展开单文明类别目标前先按文明可用性过滤；新字段验收必配正反例，区分零值、显式 `false` 与未知，能进目录不等于能进计算（[#1220](https://github.com/linhongcun/aoe2-analyzer/issues/1220) 骆驼容量、[#1225](https://github.com/linhongcun/aoe2-analyzer/issues/1225) 重复研究）。
 - **扩 `.dat` 导出白名单或改 `effects.ts`/`BONUS_SRC` 前核三类反向回归**：扩导出前全量扫描是否与既有规则叠加越界（[#1474](https://github.com/linhongcun/aoe2-analyzer/issues/1474) `947` 叠 `322` 得 `minr=-1`）、是否污染无 `civs` 过滤展示页（`techDetailView.ts`）、是否给通用科技带上新 `eco` 属性误拦 `mixedTrainingTransfer` 或刷屏未建模胶囊（[#1482](https://github.com/linhongcun/aoe2-analyzer/issues/1482)）；改 `effects.ts`/`BONUS_SRC` 时守住 `CivDetail` 弹层冷加载隔离（禁静态引入 `CORE`）、同步核验 `SCENARIO_CIVS` 七国 `positionScenarioReview.json` 签名，并对 `sim:null` 实跑 `simulateBuild`/`calculateConstruction` 反事实而非静态推断（[#1497](https://github.com/linhongcun/aoe2-analyzer/issues/1497)）。
 - **扩 `.dat` 复合属性导出前核 `Type`/位掩码语义与「空规则反例」占位测试**：复用按属性号提取的函数前，须全库扫清所有命中科技的 `Type` 与数值/位语义，并查 `Type=3` 弹丸替换链而非凭名称推断；同时反查把该科技当「空 `rules/eco` 未核实反例」占位的测试与全局分桶断言（`techDetailCost1448`、`mixedTrainingTransfer1334`），在 PRD 锁定替代反例与新分桶数。反例：[#1509](https://github.com/linhongcun/aoe2-analyzer/issues/1509) 直接复用不检 `D` 值的 `guided_projectile_ids(..., attrs=(19,))` 会把仅置 `C=19` bit 1（`+2`）穿透位的 `902` 烟火之术与 `1379` 突袭误收为移动目标追踪；`537 Projectile BTW (Fire)` 实为拜占庭 `464` 希腊之火 `Type=3` 升级而非化学 `47`；`573` 移出空规则后须同步更新 `mixedTrainingTransfer1334` 反例与 199 项四桶计数。
@@ -133,7 +135,7 @@
 接手先核对 `origin/main` 与线上页脚三列，快速走一遍第 1 节三类任务与核心工具入口，再进入评审。改动玩家可见能力时顺手核查登记表名与 `searchAliases`、浏览器标题、站内入口及 README 路由描述（不为此无关扩范围）。关于数据入口（页眉「数据版本」与页脚）维持现状，不重开 [#272](https://github.com/linhongcun/aoe2-analyzer/issues/272)。
 
 - 先让已有任务找得到、接得上、口径与声明一致，再谈新功能。
-- 三种钱、三种生产任务、天梯快照与主观评分绝不混用。
+- 三种钱、生产页各模式任务、数据模型指数与实战胜率绝不混用。
 - 链接是否带文明/时代/科技由该链接的任务决定；能选但无结果先修路径与空态，再怀疑公式。
 - 未支持效果明说，不编造数值，不把研究费悄悄摊进训练费。
 - 上线只看页脚构建 SHA；验收写明实测视口与未验证项；已关闭事项无新问题不重开。

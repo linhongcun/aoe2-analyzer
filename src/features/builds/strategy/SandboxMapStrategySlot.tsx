@@ -1,7 +1,7 @@
 /**
  * 沙盘地图策略 Tier 1 懒加载宿主（issue 1989）。
  * 严守三层隔离：折叠态仅深层导入 mapAnalysisTravel/mapModel/buildHarassment，零 trees.json、
- * 零 mapAnalysis barrel、零 relicIncome 与零竞技场/阿拉伯重分包；展开态通过 useLazyResource 门控
+ * 零 relicIncome 与零竞技场/阿拉伯重分包；展开态通过 useLazyResource 门控
  * trees 就绪后按 enclosedKind 二选一挂载 Tier 2 懒包面板。
  */
 import { lazy, Suspense, useId, useMemo, useState } from 'react';

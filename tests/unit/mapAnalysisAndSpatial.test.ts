@@ -18,26 +18,24 @@ import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { decodeConstruction } from '../../src/domain/construction';
 import {
   ARENA_BREACH_CANDIDATE_UNIT_IDS,
-  buildSafeConstructionLink,
-  buildSafeRelicLink,
-  buildSafeSiegeLink,
   calculateBreachLedger,
-  calculateForwardDropLedger,
-  calculateRelicControlLedger,
-  calculateScoutWallReachTime,
-  calculateTravelTime,
-  createMapAnalysisContext,
-  dedupeDefenderCaveats,
   detectDefenderWallCaveats,
   evaluateBreachOptions,
   evaluateRangeCoverage,
-  MAP_GAME_SPEED_STANDARD,
+} from '../../src/domain/mapAnalysisCombat';
+import {
+  buildSafeConstructionLink,
+  buildSafeRelicLink,
+  buildSafeSiegeLink,
+  dedupeDefenderCaveats,
   selectDisplayBreachRows,
   type BreachDisplayRow,
   type BreachRowKind,
   type DedupedDefenderCaveat,
-  type MapAnalysisContext,
-} from '../../src/domain/mapAnalysis';
+} from '../../src/domain/mapAnalysisDisplay';
+import { calculateForwardDropLedger, calculateRelicControlLedger } from '../../src/domain/mapAnalysisEco';
+import { calculateScoutWallReachTime, calculateTravelTime, createMapAnalysisContext, MAP_GAME_SPEED_STANDARD } from '../../src/domain/mapAnalysisTravel';
+import type { MapAnalysisContext } from '../../src/domain/mapAnalysisTypes';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import { knownDistanceFromTiles, type UnknownDistanceMetric } from '../../src/domain/mapModel';
 import {
@@ -147,7 +145,7 @@ describe('Map analysis combat & economy ledgers (#1866)', () => {
     const invalidRelic = calculateRelicControlLedger(ctx, { relicData: {} as RelicIncomeData, civ: 'Franks', relicCount: 3, holdMinutes: 10, distances: { outboundToRelic: dist(20) } });
     expect(invalidRelic.status).toBe('invalid');
 
-    // Display helpers & safe downstream links exported from domain/mapAnalysis barrel
+    // Display helpers & safe downstream links from domain/mapAnalysisDisplay
     const byzWall = evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderCiv: 'Byzantines', defenderAge: 3, targetBuildingId: 117, travelDistance: dist(24) });
     const byzGate = evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderCiv: 'Byzantines', defenderAge: 3, targetBuildingId: 487, travelDistance: dist(24) });
     const dedupSingle: readonly DedupedDefenderCaveat[] = dedupeDefenderCaveats(byzWall, core.buildingById);
