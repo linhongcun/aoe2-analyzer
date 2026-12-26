@@ -7,21 +7,22 @@ import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
 import { availableUnitAge, EARLY_MILITARY_TECH_AGES, EARLY_UNIT_AGES, militaryTechAge } from '../../src/domain/availabilityAge';
 import { bonusUsage } from '../../src/domain/bonusUsage';
-import { resolveCivBuildingQuote, simulateBuild, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
+import { simulateBuild, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
 import { buildingDiscountView } from '../../src/domain/buildingDetailView';
 import { allCivBonuses } from '../../src/domain/civBonus';
+import { EXTRA_USAGE } from '../../src/domain/bonusUsageCatalog';
 import { DAT, resolveCivElevationModifiers } from '../../src/domain/datEffects';
 import { calculateEcoPayoff, DEFAULT_PAYOFF } from '../../src/domain/ecoPayoff';
 import { estimateImperialFarmReseed, resolveImperialSteadyMaxSplit, solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
 import type { FormationSteadyQueryValues } from '../../src/domain/formationSteadyRoute';
 import { calculateGeneralGarrison, getFreeGarrisonTechs } from '../../src/domain/garrison/calculate';
+import { planCustomBuild, type CustomBuildPlannerContext } from '../../src/domain/customBuildPlanner';
 import { calculateGarrisonHealing, DEFAULT_HEALING_CONFIG } from '../../src/domain/garrisonHealing';
 import { calculateMarket, defaultMarketPlan } from '../../src/domain/market';
 import { polishContext, polishStoneGold } from '../../src/domain/polishEconomy';
 import { calculateProduction, productionBuildings, type ProductionContext } from '../../src/domain/production';
 import { churchAuraMultiplier, feitoriaRatesPerMin, gurjaraMillFoodRate } from '../../src/domain/productionCivSupply';
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../src/domain/productionSupplyTypes';
-import { gatherModel } from '../../src/domain/realCost';
 import { runSim2d, SIM2D_DEFAULT_SEED, type Sim2dElevationModifiers } from '../../src/domain/sim2d';
 import { compileSim2dBuildingSlot } from '../../src/domain/sim2dBuildingAdapter';
 import { buildSim2dSpecialBundle } from '../../src/features/duel/logic/sim2dSpecialAdapter';
@@ -58,9 +59,12 @@ const STEADY_SPLIT: FormationSteadyQueryValues = {
 
 let core: Core;
 let prodCtx: ProductionContext;
+let plannerCtx: CustomBuildPlannerContext;
 beforeAll(async () => {
   core = CORE;
-  prodCtx = { core, trees: await loadTrees() };
+  const trees = await loadTrees();
+  prodCtx = { core, trees };
+  plannerCtx = { core, trees, eco: E };
 });
 
 describe('issue 2623 新增工具类别真实引擎双向反事实对账', () => {
@@ -111,7 +115,7 @@ describe('issue 2623 新增工具类别真实引擎双向反事实对账', () =>
     }
     expect(hasTool('Chinese-team', 'formations', true)).toBe(true);
 
-    // Sicilians-1：剔除 tech 772 的 res 69（2.25），先验双方 ok 再比单田粮 1018.75/550、木耗与补种伐木工 4/7
+    // Sicilians-1：中和 tech 772 的 res 69（2.25），先验双方 ok 再比单田粮 1018.75/550、木耗与补种伐木工 4/8（split 100 村民；pace 模式为 4/7）
     const sicPr = calculateProduction(prodCtx, { civ: 'Sicilians', age: 4, techs: [], walk: 4, farm: 1, rows: [{ unit: 83, building: 109, count: '1' }] });
     expect(sicPr.errors).toEqual([]);
     const sicBonus = DAT.civs.Sicilians!.bonus!;
@@ -278,12 +282,89 @@ describe('issue 2623 新增工具类别真实引擎双向反事实对账', () =>
     const sarM = calculateMarket({ ...defaultMarketPlan(), civ: 'Saracens' });
     const briM = calculateMarket({ ...defaultMarketPlan(), civ: 'Britons' });
     expect([sarM.errors, briM.errors, sarM.fee, briM.fee, hasTool('Saracens-0', 'market', true)]).toEqual([[], [], 0.05, 0.3, true]);
-
-    expect(resolveCivBuildingQuote('Franks', E, 82, 3).cost.stone).toBeLessThan(resolveCivBuildingQuote('Generic', E, 82, 3).cost.stone);
-    expect(gatherModel(4, 'Koreans').rate.stone).toBeGreaterThan(gatherModel(4, 'Generic').rate.stone);
-    expect(E.buildings[109]!.buildTime).toBeGreaterThan(0);
-    for (const id of ['Franks-3', 'Poles-2', 'Byzantines-3', 'Cumans-0', 'Koreans-0', 'Turks-2']) {
-      expect(hasTool(id, 'sandboxFree', true), id).toBe(true);
-    }
   });
+
+  it('sandboxFree：全部 6 条正行直接调用 planCustomBuild，先验 feasible 且未回退 Generic 再对比同文明去效果差值', () => {
+    const expectedSandboxFree = Object.entries(EXTRA_USAGE)
+      .filter(([, rows]) => rows.some((r) => r.tool === 'sandboxFree' && r.on))
+      .map(([id]) => id)
+      .sort();
+    expect(expectedSandboxFree).toEqual(['Byzantines-3', 'Cumans-0', 'Franks-3', 'Koreans-0', 'Poles-2', 'Turks-2']);
+    for (const id of expectedSandboxFree) expect(hasTool(id, 'sandboxFree', true), id).toBe(true);
+
+    const planWithEco = (civ: string, goal: Parameters<typeof planCustomBuild>[1], ecoData: EcoData = E) => {
+      const res = planCustomBuild({ ...plannerCtx, eco: ecoData }, goal);
+      expect([res.status, res.civSupport?.simulatedEcoCiv], civ).toEqual(['feasible', civ]);
+      return res;
+    };
+    const withoutTreeFx = (civ: string, pred: (e: { tech?: number; kind?: string; techName?: string; target?: string }) => boolean): EcoData => ({
+      ...E,
+      civEco: {
+        ...E.civEco,
+        [civ]: E.civEco[civ]!.map((r) =>
+          (r as { source?: string }).source === 'tree'
+            ? ({ ...r, effects: (r.effects as { tech?: number; kind?: string; techName?: string; target?: string }[]).filter((e) => !pred(e)) } as typeof r)
+            : r,
+        ),
+      },
+    });
+    const withoutTech = (civ: string, techId: number): EcoData => ({
+      ...E,
+      civEco: { ...E.civEco, [civ]: E.civEco[civ]!.filter((r) => (r as { tech?: number }).tech !== techId) },
+    });
+
+    // Byzantines-3：帝王扣费 670 粮 536 金 vs 同文明去 tech 103 折价 1000 粮 800 金
+    const byzGoal = { civ: 'Byzantines', targetAge: 4 as const, steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }], techs: { loom: 'dark' as const, ecoTechs: [202, 221, 15, 12] } };
+    const byzOn = planWithEco('Byzantines', byzGoal);
+    const byzOff = planWithEco('Byzantines', byzGoal, withoutTreeFx('Byzantines', (e) => e.tech === 103));
+    const impEv = (r: typeof byzOn) => r.timeline!.cashflowEvents!.find((ev) => ev.kind === 'age_up_start' && ev.entityId === 103)!;
+    expect([Math.round(-impEv(byzOn).delta.food), Math.round(-impEv(byzOn).delta.gold)]).toEqual([670, 536]);
+    expect([Math.round(-impEv(byzOff).delta.food), Math.round(-impEv(byzOff).delta.gold)]).toEqual([1000, 800]);
+
+    // Turks-2：直帝免费化学 vs 同文明去 freeTech Chemistry
+    const turkGoal = {
+      civ: 'Turks', targetAge: 4 as const, milestoneBuildings: [{ buildingId: 87, count: 1 }, { buildingId: 49, count: 1 }],
+      steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 5, buildingId: 87, count: 1 }, { unitId: 36, buildingId: 49, count: 1 }],
+      techs: { loom: 'dark' as const, ecoTechs: [202, 203] },
+    };
+    const turkOn = planWithEco('Turks', turkGoal);
+    const turkOff = planWithEco('Turks', turkGoal, withoutTreeFx('Turks', (e) => e.kind === 'freeTech' && e.techName === 'Chemistry'));
+    expect([turkOn.milestones?.fastImperial?.chemistryFree, turkOn.milestones?.fastImperial?.chemistryReadyAt === turkOn.milestones?.imperialReach?.at]).toEqual([true, true]);
+    expect(turkOff.milestones?.fastImperial?.chemistryFree).toBe(false);
+
+    // Cumans-0：封建额外城镇中心（270s 基工期、4 建造者约 135s）；Britons 同目标不可行
+    const cumanGoal = { schemaVersion: 1 as const, civ: 'Cumans', targetAge: 2 as const, milestoneBuildings: [{ buildingId: 109, count: 1 }], steadyProduction: [{ unitId: 83, buildingId: 109, count: 2 }] };
+    const cumanOn = planWithEco('Cumans', cumanGoal);
+    const tcEv = cumanOn.trace!.buildingEvents.find((e) => e.building === 109)!;
+    expect([tcEv.builders, tcEv.doneAt - tcEv.startedAt >= 134 && tcEv.doneAt - tcEv.startedAt <= 136]).toEqual([4, true]);
+    expect(planCustomBuild(plannerCtx, { ...cumanGoal, civ: 'Britons' }).status).not.toBe('feasible');
+
+    // Franks-3：城堡折后石料 552.5 vs 同文明去 tech 325 折价 650
+    const frGoal = { schemaVersion: 1 as const, civ: 'Franks', targetAge: 3 as const, milestoneBuildings: [{ buildingId: 82, count: 1 }], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 38, buildingId: 101, count: 1 }] };
+    const frOn = planWithEco('Franks', frGoal);
+    const frOff = planWithEco('Franks', frGoal, withoutTech('Franks', 325));
+    const castleStone = (r: typeof frOn) => Math.abs(r.timeline!.cashflowEvents!.find((ev) => ev.kind === 'build_foundation' && ev.entityId === 82)!.delta.stone);
+    expect([castleStone(frOn), castleStone(frOff)]).toEqual([552.5, 650]);
+
+    // Poles-2：planCustomBuild 未回退 Generic 且按真实生成计划重放采石副产黄金 > 0；移除 tech 805 触发 fail-closed 且副产归零
+    const poGoal = {
+      schemaVersion: 1 as const, civ: 'Poles', targetAge: 3 as const,
+      milestoneBuildings: [{ buildingId: 82, count: 1 }],
+      steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 38, buildingId: 101, count: 1 }],
+    };
+    const poOn = planWithEco('Poles', poGoal);
+    const poOff = planCustomBuild({ ...plannerCtx, eco: withoutTech('Poles', 805) }, poGoal);
+    expect([poOn.status, poOff.status, poOff.civSupport?.degradedToGenericEco, poOff.civSupport?.simulatedEcoCiv]).toEqual(['feasible', 'feasible', true, 'Generic']);
+    const mineOn = simulateBuild(poOn.order!, 'Poles', E, UPS, {}, { ...poOn.simOptions, mineCaps: { gold: 8800, stone: 1750 } });
+    const mineOff = simulateBuild(poOn.order!, 'Poles', withoutTech('Poles', 805), UPS, {}, { ...poOn.simOptions, mineCaps: { gold: 8800, stone: 1750 } });
+    expect(mineOn.mineralExtraction!.nonMineNotes.polishStoneGoldTotal).toBeGreaterThan(0);
+    expect(mineOff.mineralExtraction!.nonMineNotes.polishStoneGoldTotal).toBe(0);
+
+    // Koreans-0：planCustomBuild 未回退 Generic；同计划去 task:stone 倍率后终局石料严格更低
+    const koGoal = { schemaVersion: 1 as const, civ: 'Koreans', targetAge: 3 as const, milestoneBuildings: [{ buildingId: 82, count: 1 }], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 38, buildingId: 101, count: 1 }] };
+    const koOn = planWithEco('Koreans', koGoal);
+    const koOff = planWithEco('Koreans', koGoal, withoutTreeFx('Koreans', (e) => e.target === 'task:stone'));
+    const koReplayOff = simulateBuild(koOn.order!, 'Koreans', withoutTreeFx('Koreans', (e) => e.target === 'task:stone'), UPS, {}, koOn.simOptions);
+    expect([koOff.status, koOn.timeline!.steps.at(-1)!.stock.stone > koReplayOff.steps.at(-1)!.stock.stone]).toEqual(['feasible', true]);
+  }, 30_000);
 });
