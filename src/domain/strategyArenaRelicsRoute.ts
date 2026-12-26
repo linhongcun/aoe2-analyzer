@@ -2,9 +2,11 @@
  * 竞技场圣物专题零 relicIncome 依赖的路由状态、圣物池与无损编解码（issue 2644）。
  * 供 StrategyPage 壳层静态导入，确保拍堡专题零静态依赖 relicIncome。
  */
-import { civByEn } from '../data';
+import { civByEn, type Core } from '../data';
+import { availableUnitAge, hasLitTreeNode, militaryTechAge, treeNodeEarliestAge } from './availabilityAge';
 import type { DistanceTier, MapMatchSize, MapPhysicalModel } from './mapModelTypes';
-import type { StrategyInvalidField } from './strategyRoute';
+import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
+import type { Trees } from './types';
 
 export type RelicMetricMode = 'straight' | 'walk';
 export type RelicDistSlot = 'nearest' | 'median' | 'farthest';
@@ -84,13 +86,95 @@ const parseEscort = (raw: string): RelicEscortSpec | null => {
   return unitId !== null && qty !== null ? { unitId, qty } : null;
 };
 
+export interface RelicQueryContext {
+  readonly core?: Core;
+  readonly trees?: Trees;
+  readonly age?: StrategyAge;
+}
+
+export function isRelicTechUsable(core: Core, trees: Trees, civ: string, techId: number, age: StrategyAge): boolean {
+  const t = core.techById[techId];
+  if (!t || !t.civs.includes(civ) || !hasLitTreeNode(trees, civ, 't', techId)) return false;
+  return militaryTechAge(civ, techId, t.age) <= age;
+}
+
+export function isRelicUnitUsable(core: Core, trees: Trees, civ: string, unitId: number, age: StrategyAge): boolean {
+  const u = core.unitById[unitId];
+  if (!u || !u.civs.includes(civ) || !hasLitTreeNode(trees, civ, 'u', unitId)) return false;
+  return availableUnitAge(civ, unitId, u.age, treeNodeEarliestAge(trees, civ, 'u', unitId)) <= age;
+}
+
+/** 原子切换文明或时代时清理失效的载体、科技、护送、大干道、无神论与镜像赠送（issue 2644）。 */
+export function sanitizeArenaRelicsForCivOrAge(
+  prev: ArenaRelicsState,
+  prevCiv: string,
+  prevOpp: string,
+  nextCiv: string,
+  nextOpp: string,
+  nextAge: StrategyAge,
+  core: Core,
+  trees: Trees,
+): { readonly state: ArenaRelicsState; readonly removedLabels: readonly string[] } {
+  const removed: string[] = [];
+  const civChanged = prevCiv !== nextCiv;
+  const oppChanged = prevOpp !== nextOpp;
+  const cua = civChanged ? defaultCarrierForCiv(nextCiv) : availableCarriersForCiv(nextCiv).includes(prev.cua) ? prev.cua : defaultCarrierForCiv(nextCiv);
+  const cub = oppChanged ? defaultCarrierForCiv(nextOpp) : availableCarriersForCiv(nextOpp).includes(prev.cub) ? prev.cub : defaultCarrierForCiv(nextOpp);
+  if (!civChanged && cua !== prev.cua) removed.push('己方载体');
+  if (!oppChanged && cub !== prev.cub) removed.push('对手载体');
+
+  const keepTechs = (ids: readonly number[], ownerCiv: string, label: string, reset: boolean): number[] => {
+    if (reset) {
+      if (ids.length) removed.push(label);
+      return [];
+    }
+    const kept = ids.filter((id) => isRelicTechUsable(core, trees, ownerCiv, id, nextAge));
+    if (kept.length !== ids.length) removed.push(label);
+    return kept;
+  };
+  const ta = keepTechs(prev.ta, nextCiv, '己方科技', civChanged || cua !== prev.cua);
+  const tb = keepTechs(prev.tb, nextOpp, '对手科技', oppChanged || cub !== prev.cub);
+
+  const keepEscort = (esc: RelicEscortSpec | null, ownerCiv: string, label: string, reset: boolean): RelicEscortSpec | null => {
+    if (!esc) return null;
+    if (reset || !isRelicUnitUsable(core, trees, ownerCiv, esc.unitId, nextAge)) {
+      removed.push(label);
+      return null;
+    }
+    return esc;
+  };
+  const ea = keepEscort(prev.ea, nextCiv, '己方护送', civChanged);
+  const eb = keepEscort(prev.eb, nextOpp, '对手护送', oppChanged);
+
+  const gtra = nextCiv === 'Hindustanis' && nextAge >= 3 ? prev.gtra : false;
+  const gtrb = nextOpp === 'Hindustanis' && nextAge >= 3 ? prev.gtrb : false;
+  if (prev.gtra && !gtra) removed.push('己方大干道');
+  if (prev.gtrb && !gtrb) removed.push('对手大干道');
+
+  const atha: RelicAtheismOption = nextOpp === 'Huns' && nextAge >= 4 ? prev.atha : 'none';
+  const athb: RelicAtheismOption = nextCiv === 'Huns' && nextAge >= 4 ? prev.athb : 'none';
+  if (prev.atha !== 'none' && atha === 'none') removed.push('己方所受无神论');
+  if (prev.athb !== 'none' && athb === 'none') removed.push('对手所受无神论');
+
+  const gift: RelicGiftOwner | null = nextCiv === 'Armenians' && nextOpp === 'Armenians' ? prev.gift : null;
+  if (prev.gift !== null && gift === null) removed.push('赠送圣物归属');
+
+  return {
+    state: { ...prev, cua, cub, ta, tb, ea, eb, gtra, gtrb, atha, athb, gift },
+    removedLabels: removed,
+  };
+}
+
 export function parseArenaRelicsQuery(
-  sp: URLSearchParams, size: MapMatchSize, model: MapPhysicalModel | null, civ: string, opp: string,
+  sp: URLSearchParams, size: MapMatchSize, model: MapPhysicalModel | null, civ: string, opp: string, ctx?: RelicQueryContext,
 ): { state: ArenaRelicsState; invalidFields: StrategyInvalidField[]; droppedNotices: string[] } {
   const def = createDefaultArenaRelicsState(size, model, civ, opp);
   const pool = basePoolForSize(size, model);
   const invalid: StrategyInvalidField[] = [];
   const dropped: string[] = [];
+  const age = ctx?.age;
+  const core = ctx?.core;
+  const trees = ctx?.trees;
   const readOne = (k: string, label: string): string | null => {
     const vals = sp.getAll(k);
     if (vals.length === 0) return null;
@@ -152,29 +236,50 @@ export function parseArenaRelicsQuery(
   };
   const cua = parseCarrier('cua', '己方载体', civ, def.cua);
   const cub = parseCarrier('cub', '对手载体', opp, def.cub);
-  const parseTech = (k: 'ta' | 'tb', label: string): number[] => {
+  const parseTech = (k: 'ta' | 'tb', label: string, ownerCiv: string): number[] => {
     const v = readOne(k, label);
     if (v === null) return [];
     const parsed = parseCsvIds(v);
     if (parsed === null) { invalid.push({ param: k, label, reason: `科技列表格式无效：${v}。` }); return []; }
+    if (core && trees && age !== undefined) {
+      const bad = parsed.filter((id) => !isRelicTechUsable(core, trees, ownerCiv, id, age));
+      if (bad.length > 0) {
+        invalid.push({ param: k, label, reason: `${civByEn(ownerCiv)?.zh ?? ownerCiv}在当前时代无法研究科技：${bad.join('、')}。` });
+        return parsed.filter((id) => isRelicTechUsable(core, trees, ownerCiv, id, age));
+      }
+      const idSet = new Set(parsed);
+      const missingPre = parsed.filter((id) => {
+        const pre = core.techById[id]?.pre;
+        return pre !== null && pre !== undefined && core.techById[pre]?.age !== undefined && core.techById[pre]!.age >= 2 && isRelicTechUsable(core, trees, ownerCiv, pre, age) && !idSet.has(pre);
+      });
+      if (missingPre.length > 0) {
+        invalid.push({ param: k, label, reason: `科技缺少前置研究：${missingPre.map((id) => core.techById[id]?.zh ?? id).join('、')}。` });
+      }
+    }
     return parsed;
   };
-  const ta = parseTech('ta', '己方科技');
-  const tb = parseTech('tb', '对手科技');
-  const parseEsc = (k: 'ea' | 'eb', label: string): RelicEscortSpec | null => {
+  const ta = parseTech('ta', '己方科技', civ);
+  const tb = parseTech('tb', '对手科技', opp);
+  const parseEsc = (k: 'ea' | 'eb', label: string, ownerCiv: string, fieldId: string): RelicEscortSpec | null => {
     const v = readOne(k, label);
     if (v === null) return null;
     const parsed = parseEscort(v);
-    if (!parsed) { invalid.push({ param: k, label, reason: `护送参数格式无效：${v}。` }); return null; }
+    if (!parsed) { invalid.push({ param: k, fieldId, label, reason: `护送参数格式无效：${v}。` }); return null; }
+    if (core && trees && age !== undefined && !isRelicUnitUsable(core, trees, ownerCiv, parsed.unitId, age)) {
+      invalid.push({ param: k, fieldId, label, reason: `${civByEn(ownerCiv)?.zh ?? ownerCiv}在当前时代无法训练护送单位 ${parsed.unitId}。` });
+      return null;
+    }
     return parsed;
   };
-  const ea = parseEsc('ea', '己方护送');
-  const eb = parseEsc('eb', '对手护送');
+  const ea = parseEsc('ea', '己方护送', civ, 'relic-escort-self');
+  const eb = parseEsc('eb', '对手护送', opp, 'relic-escort-opp');
   let gift: RelicGiftOwner | null = null;
   const rawGift = readOne('gift', '赠送圣物归属');
   if (rawGift !== null) {
-    if (rawGift === 'self' || rawGift === 'opp') gift = rawGift;
-    else invalid.push({ param: 'gift', label: '赠送圣物归属', reason: '赠送归属须为 self 或 opp。' });
+    if (rawGift === 'self' || rawGift === 'opp') {
+      if (civ === 'Armenians' && opp === 'Armenians') gift = rawGift;
+      else invalid.push({ param: 'gift', label: '赠送圣物归属', reason: '仅亚美尼亚镜像对局需要指定赠送归属。' });
+    } else invalid.push({ param: 'gift', label: '赠送圣物归属', reason: '赠送归属须为 self 或 opp。' });
   }
   const hasGtr = sp.has('gtr');
   if (hasGtr && (sp.has('gtra') || sp.has('gtrb'))) invalid.push({ param: 'gtr', label: '大干道', reason: 'gtr 与 gtra/gtrb 不可同时传入。' });
@@ -195,6 +300,8 @@ export function parseArenaRelicsQuery(
   }
   if (gtra && civ !== 'Hindustanis') invalid.push({ param: 'gtra', label: '己方大干道', reason: '仅印度斯坦可使用大干道。' });
   if (gtrb && opp !== 'Hindustanis') invalid.push({ param: 'gtrb', label: '对手大干道', reason: '仅印度斯坦可使用大干道。' });
+  if (gtra && age !== undefined && age < 3) invalid.push({ param: 'gtra', label: '己方大干道', reason: '大干道须到城堡时代方可研究。' });
+  if (gtrb && age !== undefined && age < 3) invalid.push({ param: 'gtrb', label: '对手大干道', reason: '大干道须到城堡时代方可研究。' });
   const hasAth = sp.has('ath');
   if (hasAth && (sp.has('atha') || sp.has('athb'))) invalid.push({ param: 'ath', label: '无神论', reason: 'ath 与 atha/athb 不可同时传入。' });
   const parseAth = (k: string, label: string): RelicAtheismOption => {
@@ -211,6 +318,10 @@ export function parseArenaRelicsQuery(
     if (opp === 'Huns' && civ !== 'Huns') atha = v;
     else if (v !== 'none') invalid.push({ param: 'ath', label: '无神论', reason: '镜像或非匈奴对局请显式使用 atha/athb。' });
   }
+  if (atha !== 'none' && opp !== 'Huns') invalid.push({ param: 'atha', label: '己方所受无神论', reason: '仅对手为匈奴时可施加无神论。' });
+  if (athb !== 'none' && civ !== 'Huns') invalid.push({ param: 'athb', label: '对手所受无神论', reason: '仅己方为匈奴时可施加无神论。' });
+  if (atha !== 'none' && age !== undefined && age < 4) invalid.push({ param: 'atha', label: '己方所受无神论', reason: '无神论属帝王时代科技，城堡时代不可生效。' });
+  if (athb !== 'none' && age !== undefined && age < 4) invalid.push({ param: 'athb', label: '对手所受无神论', reason: '无神论属帝王时代科技，城堡时代不可生效。' });
   return { state: { metric, dist, tier, own, minutes, ca, cb, cua, cub, ta, tb, ea, eb, gift, gtra, gtrb, atha, athb }, invalidFields: invalid, droppedNotices: dropped };
 }
 

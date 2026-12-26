@@ -117,7 +117,8 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
     // 2. Strategy shell & castle-drop panel must not statically import relicIncome / mapModels / MixedDuel
     const castleDrop = walkStaticClosure([
       'src/features/strategy/StrategyPage.tsx',
-      'src/features/strategy/components/StrategyCastleDropPanel.tsx',
+      'src/features/strategy/components/StrategyWorkbenchShell.tsx',
+      'src/features/strategy/adapters/arenaCastleDropAdapter.tsx',
       'src/domain/strategyArenaCastleDrop.ts',
     ]);
     for (const forbidden of [
@@ -133,7 +134,7 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
 
     // 3. Relic panel must not statically import mapModels / MixedDuel / features/relicIncome
     const relicPanel = walkStaticClosure([
-      'src/features/strategy/components/StrategyRelicPanel.tsx',
+      'src/features/strategy/adapters/arenaRelicsAdapter.tsx',
       'src/domain/strategyArenaRelics.ts',
     ]);
     for (const forbidden of ['src/data/mapModels.ts', 'data/game/mapModels.json']) {

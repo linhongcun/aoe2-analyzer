@@ -6,6 +6,7 @@ import type { DistanceMetric, DistanceTier, MapMatchSize, MapPhysicalModel } fro
 import { gatherModel } from './realCost';
 import { calculateRelicIncome, type RelicCarrierKey, type RelicIncomeData } from './relicIncome';
 import { runSim2d } from './sim2d';
+import { quoteSimTechPrice } from './simResearchCost';
 import { makeSimContext, simTechs, simulate, type SimContext } from './simulator';
 import {
   basePoolForSize,
@@ -90,6 +91,12 @@ export interface CarrierInvestmentBreakdown {
   readonly escortCost: Record<'Food' | 'Wood' | 'Gold' | 'Stone', number>;
   readonly total: Record<'Food' | 'Wood' | 'Gold' | 'Stone', number>;
 }
+export interface BurgundianSideBonus {
+  readonly foodPerMin: number;
+  readonly totalFood: number;
+  readonly farmRatePerMin: number;
+  readonly farmersEq: number;
+}
 export interface RelicSideComputation {
   readonly civ: string; readonly wallRelics: number; readonly giftRelics: number; readonly totalRelics: number;
   readonly carrierUnitId: RelicCarrierUnitId; readonly carrierCount: 1 | 2;
@@ -102,7 +109,15 @@ export interface RelicSideComputation {
   readonly timeline: readonly BatchTimelineRow[];
   readonly endToEndAtSelectedGold: { readonly one: number; readonly two: number; readonly delta: number } | null;
   readonly lithuanianBonus: { readonly bonus: number; readonly cap: number } | null;
+  readonly burgundianBonus: BurgundianSideBonus | null;
   readonly paused: boolean;
+}
+export interface PaybackComparisonRow {
+  readonly key: 'self-1' | 'self-2' | 'opp';
+  readonly label: string;
+  readonly investment: CarrierInvestmentBreakdown;
+  readonly steadyPaybackMin: number | null;
+  readonly endToEndPaybackMin: number | null;
 }
 
 /** 分批交存精确分段累计产金（G(t)）。 */
@@ -173,8 +188,8 @@ function computeSide(
   for (const tid of new Set(selectedTechIds)) {
     const t = core.techById[tid];
     if (t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', tid)) {
-      const c = civ === 'Spanish' && [81, 82, 80].includes(tid) ? { ...t.cost, Gold: 0 } : t.cost;
-      addCost(tCost, c, 1);
+      const q = quoteSimTechPrice(t, civ, age);
+      if (q.cost !== null) addCost(tCost, q.cost, 1);
     }
   }
   if (escort) {
@@ -211,13 +226,23 @@ function computeSide(
     endToEndAtSelectedGold = { one: g1Sel, two: g2Sel, delta: g2Sel - g1Sel };
   }
   const lithuanianBonus = civ === 'Lithuanians' && income.lithuanian ? { bonus: income.lithuanian.bonus, cap: income.lithuanian.cap } : null;
+  let burgundianBonus: BurgundianSideBonus | null = null;
+  if (civ === 'Burgundians' && !paused && foodPerMin !== null && foodPerMin > 0) {
+    const farmRatePerMin = gatherModel(4, 'Burgundians', { techIds: maxEcoTechsForGather(core, trees, 'Burgundians', 'farm'), farmTiles: DEFAULT_FARM_TILES }).rate.farm * 60;
+    burgundianBonus = {
+      foodPerMin,
+      totalFood: foodPerMin * minutes,
+      farmRatePerMin,
+      farmersEq: farmRatePerMin > 0 ? foodPerMin / farmRatePerMin : 0,
+    };
+  }
   return {
     civ, wallRelics, giftRelics, totalRelics, carrierUnitId, carrierCount,
     emptySpeed: spd.emptySpeed, carryingSpeed: spd.carryingSpeed, buildingId: spd.buildingId,
     goldPerMin, foodPerMin, perRelicGoldPerMin, perRelicFoodPerMin,
     roundTripSec, outboundSec, returnSec,
     investment: { buildingId: spd.buildingId, buildingCost: bCost, carrierCost: cCost, techCost: tCost, escortCost: eCost, total },
-    steadyPaybackMin, endToEndPaybackMin, timeline, endToEndAtSelectedGold, lithuanianBonus, paused,
+    steadyPaybackMin, endToEndPaybackMin, timeline, endToEndAtSelectedGold, lithuanianBonus, burgundianBonus, paused,
   };
 }
 
@@ -226,6 +251,7 @@ export interface ArenaRelicsLedger {
   readonly isArmenianMirror: boolean; readonly mirrorGiftPending: boolean;
   readonly distanceTiles: number | null; readonly distanceBasis: RelicMetricMode;
   readonly self: RelicSideComputation; readonly opp: RelicSideComputation;
+  readonly paybackComparison: readonly PaybackComparisonRow[];
   readonly netGoldPerMin: number | null; readonly netGoldAtSelected: number | null;
   readonly milestoneRows: readonly { readonly minutes: number; readonly selfGold: number | null; readonly oppGold: number | null; readonly netGold: number | null; readonly isSelected: boolean }[];
   readonly insideGoldSharePct: number | null; readonly mineBlocksEq: number | null;
@@ -250,7 +276,14 @@ export function computeArenaRelicsLedger(
   const { tiles, basis } = readRelicDistanceTiles(model, state.metric, state.dist, state.tier);
 
   const self = computeSide('self', civ, clampedOwn, selfGift, state.cua, state.ca, state.ta, state.ea, state.gtra, state.atha, age, state.minutes, tiles, core, trees, relicData);
+  const selfOne = state.ca === 1 ? self : computeSide('self', civ, clampedOwn, selfGift, state.cua, 1, state.ta, state.ea, state.gtra, state.atha, age, state.minutes, tiles, core, trees, relicData);
+  const selfTwo = state.ca === 2 ? self : computeSide('self', civ, clampedOwn, selfGift, state.cua, 2, state.ta, state.ea, state.gtra, state.atha, age, state.minutes, tiles, core, trees, relicData);
   const oppSide = computeSide('opp', opp, oppOwn, oppGift, state.cub, state.cb, state.tb, state.eb, state.gtrb, state.athb, age, state.minutes, tiles, core, trees, relicData);
+  const paybackComparison: PaybackComparisonRow[] = [
+    { key: 'self-1', label: '己方 1 人', investment: selfOne.investment, steadyPaybackMin: mirrorGiftPending ? null : selfOne.steadyPaybackMin, endToEndPaybackMin: mirrorGiftPending ? null : selfOne.endToEndPaybackMin },
+    { key: 'self-2', label: '己方 2 人', investment: selfTwo.investment, steadyPaybackMin: mirrorGiftPending ? null : selfTwo.steadyPaybackMin, endToEndPaybackMin: mirrorGiftPending ? null : selfTwo.endToEndPaybackMin },
+    { key: 'opp', label: `对手 ${state.cb} 人`, investment: oppSide.investment, steadyPaybackMin: mirrorGiftPending ? null : oppSide.steadyPaybackMin, endToEndPaybackMin: mirrorGiftPending ? null : oppSide.endToEndPaybackMin },
+  ];
   const paused = mirrorGiftPending || self.paused || oppSide.paused || self.goldPerMin === null || oppSide.goldPerMin === null;
   const netGoldPerMin = paused ? null : self.goldPerMin! - oppSide.goldPerMin!;
   const netGoldAtSelected = netGoldPerMin === null ? null : netGoldPerMin * state.minutes;
@@ -269,13 +302,9 @@ export function computeArenaRelicsLedger(
   const insideGoldSharePct = netGoldAtSelected !== null ? (Math.abs(netGoldAtSelected) / WALL_INSIDE_GOLD_BASELINE) * 100 : null;
   const mineBlocksEq = netGoldAtSelected !== null ? Math.abs(netGoldAtSelected) / STANDARD_GOLD_MINE_AMOUNT : null;
 
-  let burgundianFarmRatePerMin: number | null = null;
-  let burgundianFarmersEq: number | null = null;
-  const bgSide = civ === 'Burgundians' ? self : opp === 'Burgundians' ? oppSide : null;
-  if (bgSide && !paused && bgSide.foodPerMin !== null && bgSide.foodPerMin > 0) {
-    burgundianFarmRatePerMin = gatherModel(4, 'Burgundians', { techIds: maxEcoTechsForGather(core, trees, 'Burgundians', 'farm'), farmTiles: DEFAULT_FARM_TILES }).rate.farm * 60;
-    burgundianFarmersEq = burgundianFarmRatePerMin > 0 ? bgSide.foodPerMin / burgundianFarmRatePerMin : null;
-  }
+  const bgBonus = paused ? null : (self.burgundianBonus ?? oppSide.burgundianBonus ?? null);
+  const burgundianFarmRatePerMin = bgBonus?.farmRatePerMin ?? null;
+  const burgundianFarmersEq = bgBonus?.farmersEq ?? null;
 
   let unitCostEq: ArenaRelicsLedger['unitCostEq'] = null;
   if (netGoldAtSelected !== null) {
@@ -291,7 +320,7 @@ export function computeArenaRelicsLedger(
   }
   return {
     basePool, extraGiftCount, totalPool: basePool + extraGiftCount, isArmenianMirror, mirrorGiftPending,
-    distanceTiles: tiles, distanceBasis: basis, self, opp: oppSide,
+    distanceTiles: tiles, distanceBasis: basis, self, opp: oppSide, paybackComparison,
     netGoldPerMin, netGoldAtSelected, milestoneRows, insideGoldSharePct, mineBlocksEq,
     goldMinerRatePerMin, goldMinersEq, burgundianFarmRatePerMin, burgundianFarmersEq, unitCostEq,
   };
@@ -331,6 +360,17 @@ export function computeWarriorPriestBenchmarks(core: Core, trees: Trees): readon
       duelRemainingHp: null, sim2dRemainingHp: sim2dHp, groupRemainingHp: groupHp,
     },
   ];
+}
+
+export const RELIC_ESCORT_UNIT_OPTIONS = [448, 546, 441, 38, 753, 93, 358, 4] as const;
+
+export function availableEscortUnitsForCiv(core: Core, trees: Trees, civ: string, age: StrategyAge): readonly { id: number; zh: string }[] {
+  return RELIC_ESCORT_UNIT_OPTIONS.flatMap((id) => {
+    const u = core.unitById[id];
+    if (!u || !u.civs.includes(civ) || !hasLitTreeNode(trees, civ, 'u', id)) return [];
+    if (availableUnitAge(civ, id, u.age, treeNodeEarliestAge(trees, civ, 'u', id)) > age) return [];
+    return [{ id, zh: u.zh }];
+  });
 }
 
 export function availableRelicTechsForSide(core: Core, trees: Trees, civ: string, age: StrategyAge, carrierId: RelicCarrierUnitId): readonly { id: number; zh: string }[] {

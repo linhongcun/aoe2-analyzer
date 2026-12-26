@@ -196,19 +196,41 @@ export function StrategyCivMatrix({
                             依据
                           </button>
                         </div>
-                        {evOpen && (
-                          <dl className="st-evidence-dl">
-                            <div><dt>适用条件</dt><dd>{item.condition}</dd></div>
-                            <div><dt>数据依据</dt><dd>{item.evidenceRef.sourceLabel}（DE 188329）</dd></div>
-                            <div>
-                              <dt>是否计入</dt>
-                              <dd>
-                                {PARTICIPATES_LABEL[item.participates]}
-                                {item.uncalculatedReason ? ` · ${item.uncalculatedReason}` : ''}
-                              </dd>
-                            </div>
-                          </dl>
-                        )}
+                        {evOpen && (() => {
+                          const rowHit = rows56.find((r) => r.civEn === item.civ);
+                          const evDetail = rowHit?.evidenceItems.find((e) => e.id === cardKey);
+                          return (
+                            <dl className="st-evidence-dl">
+                              {evDetail ? (
+                                <>
+                                  <div><dt>对象</dt><dd>{evDetail.subject}</dd></div>
+                                  <div><dt>适用条件</dt><dd>{evDetail.condition}</dd></div>
+                                  <div><dt>实际数值</dt><dd>{evDetail.dataBasis}</dd></div>
+                                  <div><dt>数据来源</dt><dd>{evDetail.sourceLabel}（{evDetail.version}）</dd></div>
+                                  <div>
+                                    <dt>是否计入</dt>
+                                    <dd>
+                                      {PARTICIPATES_LABEL[evDetail.participates]}
+                                      {evDetail.uncalculatedReason ? ` · ${evDetail.uncalculatedReason}` : ''}
+                                    </dd>
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div><dt>适用条件</dt><dd>{item.condition}</dd></div>
+                                  <div><dt>数据依据</dt><dd>{item.evidenceRef.sourceLabel}（DE 188329）</dd></div>
+                                  <div>
+                                    <dt>是否计入</dt>
+                                    <dd>
+                                      {PARTICIPATES_LABEL[item.participates]}
+                                      {item.uncalculatedReason ? ` · ${item.uncalculatedReason}` : ''}
+                                    </dd>
+                                  </div>
+                                </>
+                              )}
+                            </dl>
+                          );
+                        })()}
                       </article>
                     );
                   })}

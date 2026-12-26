@@ -1,27 +1,14 @@
 /**
- * 战略模块一级工作台壳（issue 2644）。
- * 双路异步加载（mapModelsLoader + useRelicIncomeData）按 (map, topic, size) 与 topicGen 严防慢响应覆盖。
+ * 战略模块一级工作台控制器（issue 2644 P1-1 / P1-2 / P1-6）。
+ * 按 (map, topic) 懒加载并分发冻结的 StrategyTopicAdapter，统一承接 URL 编解码、原子更新、
+ * 双路异步防覆盖守卫、分专题局部状态记忆与 fail-closed 拦截。
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useCore, useTrees } from '../../data/hooks';
 import { MAP_STRATEGIES, getTopicContent } from '../../data/mapStrategies';
 import { getLoadedMapModel, loadMapModel } from '../../data/mapModelsLoader';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
-import {
-  createDefaultArenaCastleDropState,
-  encodeArenaCastleDropQuery,
-  parseArenaCastleDropQuery,
-  type ArenaCastleDropState,
-} from '../../domain/strategyArenaCastleDrop';
-import {
-  basePoolForSize,
-  createDefaultArenaRelicsState,
-  defaultOwnCount,
-  encodeArenaRelicsQuery,
-  parseArenaRelicsQuery,
-  type ArenaRelicsState,
-} from '../../domain/strategyArenaRelicsRoute';
 import {
   buildStrategyHref,
   parseStrategyBaseParams,
@@ -32,18 +19,79 @@ import {
   type StrategyTopicSlug,
 } from '../../domain/strategyRoute';
 import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
-import { CalcDock } from '../../shared/ui/CalcDock';
-import { Icon } from '../../shared/ui/Icon';
-import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { handleDynamicImportError } from '../../shared/utils/chunkRecoveryBrowser';
+import { StrategyWorkbenchShell } from './components/StrategyWorkbenchShell';
+import {
+  DEFAULT_STRATEGY_ADAPTER_LOADERS,
+  setStrategyAdapterRuntimeCtx,
+  strategyAdapterKey,
+  type StrategyAdapterLoader,
+} from './strategyAdapterRegistry';
+import type {
+  StrategyLoadFailureBanner,
+  StrategyLoadStatus,
+  StrategyPhysicalCardItem,
+  StrategyTopicAdapter,
+  StrategyTopicDataDeps,
+  StrategyTopicRenderModel,
+  StrategyTopicSharedContext,
+} from './strategyWorkbenchContract';
 import './strategy.css';
 
-const LazyRelicPanel = lazy(() => import('./components/StrategyRelicPanel'));
-const LazyCastleDropPanel = lazy(() => import('./components/StrategyCastleDropPanel'));
+export interface StrategyPageProps {
+  readonly adapterLoaders?: Readonly<Record<string, StrategyAdapterLoader>>;
+  readonly adapterOverrides?: Readonly<Record<string, StrategyTopicAdapter<unknown>>>;
+}
 
-const SIZES: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
+const EMPTY_PHYSICAL_CARDS: readonly [
+  StrategyPhysicalCardItem,
+  StrategyPhysicalCardItem,
+  StrategyPhysicalCardItem,
+  StrategyPhysicalCardItem,
+] = [
+  { id: 'pending-1', label: '加载中', valueText: '—', rangeOrCountText: '' },
+  { id: 'pending-2', label: '加载中', valueText: '—', rangeOrCountText: '' },
+  { id: 'pending-3', label: '加载中', valueText: '—', rangeOrCountText: '' },
+  { id: 'pending-4', label: '加载中', valueText: '—', rangeOrCountText: '' },
+];
 
-export default function StrategyPage() {
+const PENDING_RENDER_MODEL: StrategyTopicRenderModel = {
+  physicalCards: EMPTY_PHYSICAL_CARDS,
+  sampleMetaLine: '正在加载战略专题…',
+  sampleLimitsLines: [],
+  pairSummary: [],
+  matrixRows56: [],
+  methodologyNotes: [],
+  toolLinks: [],
+  firstErrorFieldId: null,
+  statusAnnouncement: '',
+  copyDisabled: true,
+};
+
+interface SavedTopicEntry {
+  readonly size: MapMatchSize;
+  readonly extra: Readonly<Record<string, string | undefined>>;
+}
+
+interface AdapterSlotProps {
+  readonly adapter: StrategyTopicAdapter<unknown>;
+  readonly shared: StrategyTopicSharedContext;
+  readonly state: unknown;
+  readonly deps: StrategyTopicDataDeps;
+  readonly invalidFields: readonly StrategyInvalidField[];
+  readonly onChangeShared: (patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp' | 'age'>>) => void;
+  readonly onChangeState: (next: unknown) => void;
+  readonly onRetryModel: () => void;
+  readonly onRetryRelic: () => void;
+  readonly onResetTopic: () => void;
+}
+const AdapterControlsSlot = ({ adapter, ...rest }: AdapterSlotProps) => adapter.renderControls(rest);
+const AdapterResultsSlot = ({ adapter, ...rest }: AdapterSlotProps) => adapter.renderResults(rest);
+
+export default function StrategyPage({
+  adapterLoaders = DEFAULT_STRATEGY_ADAPTER_LOADERS,
+  adapterOverrides,
+}: StrategyPageProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const core = useCore();
   const trees = useTrees();
@@ -53,12 +101,58 @@ export default function StrategyPage() {
   const activeTopic: StrategyTopicSlug = baseParsed.state.topic;
   const activeSize: MapMatchSize = baseParsed.state.size;
 
-  const mapContent = useMemo(() => MAP_STRATEGIES.maps.find((m) => m.mapId === activeMap) ?? MAP_STRATEGIES.maps[0]!, [activeMap]);
-  const topicContent = useMemo(() => getTopicContent(activeMap, activeTopic) ?? mapContent.topics[0], [activeMap, activeTopic, mapContent]);
+  const mapContent = useMemo(
+    () => MAP_STRATEGIES.maps.find((m) => m.mapId === activeMap) ?? MAP_STRATEGIES.maps[0]!,
+    [activeMap],
+  );
+  const topicContent = useMemo(
+    () => getTopicContent(activeMap, activeTopic) ?? mapContent.topics[0],
+    [activeMap, activeTopic, mapContent],
+  );
 
-  const civ = baseParsed.state.civ ?? topicContent.defaultCiv;
-  const opp = baseParsed.state.opp ?? topicContent.defaultOpp;
-  const age: StrategyAge = baseParsed.state.age && topicContent.supportedAges.includes(baseParsed.state.age) ? baseParsed.state.age : topicContent.defaultAge;
+  // 动态按 (map, topic) 加载对应适配器
+  const aKey = strategyAdapterKey(activeMap, activeTopic);
+  const overrideAdapter = adapterOverrides?.[aKey] ?? null;
+  const [loadedAdapters, setLoadedAdapters] = useState<Readonly<Record<string, StrategyTopicAdapter<unknown>>>>({});
+  const adapter = overrideAdapter ?? loadedAdapters[aKey] ?? null;
+
+  useEffect(() => {
+    if (overrideAdapter || loadedAdapters[aKey]) return;
+    const loader = adapterLoaders[aKey];
+    if (!loader) return;
+    let alive = true;
+    void loader()
+      .then((mod) => {
+        if (!alive) return;
+        setLoadedAdapters((prev) => (prev[aKey] ? prev : { ...prev, [aKey]: mod }));
+      })
+      .catch(() => {
+        /* dynamic chunk retry handled by user reload or chunk recovery */
+      });
+    return () => { alive = false; };
+  }, [aKey, adapterLoaders, overrideAdapter, loadedAdapters]);
+
+  const supportedAges = adapter?.supportedAges ?? topicContent.supportedAges;
+  const defaultAge = adapter?.defaultAge ?? topicContent.defaultAge;
+  const defaultCiv = adapter?.defaultCiv ?? topicContent.defaultCiv;
+  const defaultOpp = adapter?.defaultOpp ?? topicContent.defaultOpp;
+
+  const civ = baseParsed.state.civ ?? defaultCiv;
+  const opp = baseParsed.state.opp ?? defaultOpp;
+  const rawAge = baseParsed.state.age;
+  const ageInvalid = rawAge !== null && !supportedAges.includes(rawAge);
+  const age: StrategyAge = rawAge !== null && supportedAges.includes(rawAge) ? rawAge : defaultAge;
+
+  const shared: StrategyTopicSharedContext = useMemo(() => ({
+    map: activeMap,
+    topic: activeTopic,
+    size: activeSize,
+    civ,
+    opp,
+    age,
+    civExplicit: baseParsed.state.civ !== null,
+    oppExplicit: baseParsed.state.opp !== null,
+  }), [activeMap, activeTopic, activeSize, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp]);
 
   // 双路异步加载与 (map, topic, size) + topicGen 慢响应防覆盖守卫
   const modelKey = `${activeMap}:${activeSize}`;
@@ -72,6 +166,7 @@ export default function StrategyPage() {
   const reqSeqRef = useRef(0);
   const topicGenRef = useRef(0);
   const activeTupleRef = useRef({ map: activeMap, topic: activeTopic, size: activeSize });
+  const savedExtraByTopicRef = useRef<Map<string, SavedTopicEntry>>(new Map());
 
   useEffect(() => {
     activeTupleRef.current = { map: activeMap, topic: activeTopic, size: activeSize };
@@ -98,31 +193,49 @@ export default function StrategyPage() {
 
   const model = modelState.key === modelKey ? modelState.model : syncHit ?? null;
   const modelError = modelState.key === modelKey && modelState.error && !model;
+  const modelStatus: StrategyLoadStatus = modelError ? 'error' : model ? 'ready' : 'loading';
   const busyMessage = !model && !modelError ? `正在读取竞技场 ${activeSize} 数据…` : null;
 
-  // 圣物数据仅在 relics 专题触发，失败不影响拍堡专题
-  const relicLoad = useRelicIncomeData(activeTopic === 'relics');
-  const relicStatus = relicLoad.error ? 'error' : relicLoad.loading ? 'loading' : relicLoad.data ? 'ready' : 'idle';
+  const needsRelic = adapter ? adapter.requiresRelicData : activeTopic === 'relics';
+  const relicLoad = useRelicIncomeData(needsRelic);
+  const relicStatus: StrategyLoadStatus = relicLoad.error ? 'error' : relicLoad.loading ? 'loading' : relicLoad.data ? 'ready' : 'idle';
 
-  // 专题级状态解析（二级白名单校验）
-  const relicParsed = useMemo(() => {
-    if (!core || !trees || activeTopic !== 'relics') return null;
-    return parseArenaRelicsQuery(searchParams, activeSize, model, civ, opp);
-  }, [activeTopic, searchParams, activeSize, model, civ, opp, core, trees]);
+  const deps: StrategyTopicDataDeps | null = useMemo(() => {
+    if (!core || !trees) return null;
+    return { core, trees, model, modelStatus, relicData: relicLoad.data, relicStatus };
+  }, [core, trees, model, modelStatus, relicLoad.data, relicStatus]);
 
-  const castleParsed = useMemo(() => {
-    if (!core || !trees || activeTopic !== 'castle-drop') return null;
-    return parseArenaCastleDropQuery(searchParams, core, trees, civ, age);
-  }, [activeTopic, searchParams, core, trees, civ, age]);
+  // 注入当前渲染帧的运行时依赖，严守冻结的 StrategyTopicAdapter 签名
+  const parsed = useMemo(() => {
+    if (!adapter || !core || !trees) return null;
+    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
+    return adapter.parseQuery(searchParams, activeSize, model, shared);
+  }, [adapter, core, trees, searchParams, activeSize, model, shared]);
 
   const invalidFields: readonly StrategyInvalidField[] = useMemo(() => {
-    const topicInvalid = activeTopic === 'relics' ? (relicParsed?.invalidFields ?? []) : (castleParsed?.invalidFields ?? []);
-    return [...baseParsed.invalidFields, ...topicInvalid];
-  }, [baseParsed.invalidFields, activeTopic, relicParsed, castleParsed]);
+    const list: StrategyInvalidField[] = [...baseParsed.invalidFields];
+    if (ageInvalid && !list.some((f) => f.param === 'age')) {
+      list.push({
+        param: 'age',
+        fieldId: 'strategy-age',
+        label: '时代',
+        reason: `当前专题仅支持${supportedAges.map((a) => (a === 3 ? '城堡时代' : a === 4 ? '帝王时代' : `时代 ${a}`)).join('、')}。`,
+      });
+    }
+    if (parsed?.invalidFields.length) list.push(...parsed.invalidFields);
+    return list;
+  }, [baseParsed.invalidFields, ageInvalid, supportedAges, parsed]);
 
   const [statusNote, setStatusNote] = useState('');
-  const [manualCopyUrl, setManualCopyUrl] = useState<string | null>(null);
-  const manualCopyInputRef = useRef<HTMLInputElement>(null);
+  const [manualCopyUrl, setManualCopyUrl] = useState('');
+
+  // 记忆当前专题有效局部条件，切题再切回不丢状态（P1-6）
+  useEffect(() => {
+    if (!adapter || !parsed || !core || !trees || invalidFields.length > 0) return;
+    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
+    const enc = adapter.encodeQuery(parsed.state, activeSize, model, shared);
+    savedExtraByTopicRef.current.set(aKey, { size: activeSize, extra: enc });
+  }, [adapter, parsed, core, trees, invalidFields.length, shared, activeSize, model, aKey]);
 
   const commitUrl = useCallback((
     nextMap: StrategyMapId,
@@ -139,209 +252,212 @@ export default function StrategyPage() {
     setSearchParams(new URLSearchParams(qs), { replace: mode === 'replace' });
   }, [setSearchParams]);
 
-  const handleSelectTopic = (nextTopic: StrategyTopicSlug) => {
-    if (nextTopic === activeTopic) return;
+  const saveCurrentTopicExtra = useCallback(() => {
+    if (!adapter || !parsed || !core || !trees || invalidFields.length > 0) return;
+    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
+    const enc = adapter.encodeQuery(parsed.state, activeSize, model, shared);
+    savedExtraByTopicRef.current.set(aKey, { size: activeSize, extra: enc });
+  }, [adapter, parsed, core, trees, invalidFields.length, shared, activeSize, model, aKey]);
+
+  const handleSelectMap = useCallback((nextMap: StrategyMapId) => {
+    if (nextMap === activeMap) return;
+    saveCurrentTopicExtra();
     topicGenRef.current += 1;
-    setManualCopyUrl(null);
+    setManualCopyUrl('');
+    setStatusNote('');
+    const reg = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === nextMap) ?? STRATEGY_MAP_REGISTRY[0]!;
+    commitUrl(reg.mapId, reg.defaultTopic, reg.defaultSize, undefined, undefined, defaultAge, {}, 'push');
+  }, [activeMap, saveCurrentTopicExtra, commitUrl, defaultAge]);
+
+  const handleSelectTopic = useCallback((nextTopic: StrategyTopicSlug) => {
+    if (nextTopic === activeTopic) return;
+    saveCurrentTopicExtra();
+    topicGenRef.current += 1;
+    setManualCopyUrl('');
     setStatusNote('');
     const nextContent = getTopicContent(activeMap, nextTopic);
     const keepCiv = baseParsed.state.civ ?? undefined;
     const keepOpp = baseParsed.state.opp ?? undefined;
     const keepAge = nextContent && nextContent.supportedAges.includes(age) ? age : (nextContent?.defaultAge ?? 3);
-    commitUrl(activeMap, nextTopic, activeSize, keepCiv, keepOpp, keepAge, {}, 'push');
-  };
+    const saved = savedExtraByTopicRef.current.get(strategyAdapterKey(activeMap, nextTopic));
+    const restoreExtra = saved && saved.size === activeSize ? saved.extra : {};
+    commitUrl(activeMap, nextTopic, activeSize, keepCiv, keepOpp, keepAge, restoreExtra, 'push');
+  }, [activeTopic, activeMap, activeSize, age, baseParsed.state.civ, baseParsed.state.opp, saveCurrentTopicExtra, commitUrl]);
 
-  const handleSelectSize = (nextSize: MapMatchSize) => {
-    if (nextSize === activeSize) return;
-    setManualCopyUrl(null);
-    setStatusNote(`已按 ${nextSize} 更新样本和墙外分配。`);
-    if (activeTopic === 'relics' && relicParsed) {
-      const nextPool = basePoolForSize(nextSize, getLoadedMapModel(activeMap, nextSize) ?? null);
-      const nextRelic: ArenaRelicsState = {
-        ...relicParsed.state,
-        metric: nextSize === '1v1' ? relicParsed.state.metric : 'walk',
-        own: defaultOwnCount(nextSize, nextPool),
-      };
-      commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, encodeArenaRelicsQuery(nextRelic, nextSize, null, civ, opp), 'replace');
-    } else if (activeTopic === 'castle-drop' && castleParsed && core && trees) {
-      commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, encodeArenaCastleDropQuery(castleParsed.state, core, trees, civ, age), 'replace');
-    }
-  };
+  const handleSelectSize = useCallback((nextSize: MapMatchSize) => {
+    if (nextSize === activeSize || !adapter || !parsed || !core || !trees) return;
+    setManualCopyUrl('');
+    setStatusNote(`已按 ${nextSize} 更新样本和默认条件。`);
+    const nextModel = getLoadedMapModel(activeMap, nextSize) ?? null;
+    const nextState = adapter.onSizeChange(parsed.state, nextSize, nextModel, { ...shared, size: nextSize });
+    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
+    const nextExtra = adapter.encodeQuery(nextState, nextSize, nextModel, { ...shared, size: nextSize });
+    savedExtraByTopicRef.current.set(aKey, { size: nextSize, extra: nextExtra });
+    commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace');
+  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, age, baseParsed.state.civ, baseParsed.state.opp, aKey, commitUrl]);
 
-  const handleResetTopic = () => {
-    setManualCopyUrl(null);
+  const handleResetTopic = useCallback(() => {
+    savedExtraByTopicRef.current.delete(aKey);
+    setManualCopyUrl('');
     setStatusNote('已恢复默认条件。');
-    commitUrl(activeMap, activeTopic, activeSize, undefined, undefined, topicContent.defaultAge, {}, 'replace');
-  };
+    commitUrl(activeMap, activeTopic, activeSize, undefined, undefined, defaultAge, {}, 'replace');
+  }, [aKey, activeMap, activeTopic, activeSize, defaultAge, commitUrl]);
 
-  const handleCopyShareUrl = async () => {
-    if (invalidFields.length > 0) return;
+  // 原子共享字段变更（P1-1）：文明/时代与联动清理合并为单次 URL 提交
+  const handleChangeShared = useCallback((patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp' | 'age'>>) => {
+    if (!adapter || !parsed || !deps || !core || !trees) return;
+    const nextCiv = patch.civ ?? civ;
+    const nextOpp = patch.opp ?? opp;
+    const nextAge = patch.age ?? age;
+    const nextShared: StrategyTopicSharedContext = {
+      ...shared,
+      civ: nextCiv,
+      opp: nextOpp,
+      age: nextAge,
+      civExplicit: patch.civ !== undefined ? true : shared.civExplicit,
+      oppExplicit: patch.opp !== undefined ? true : shared.oppExplicit,
+    };
+    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
+    const { state: nextState, removedLabels } = adapter.onCivOrAgeChange(parsed.state, nextShared, deps);
+    const nextExtra = adapter.encodeQuery(nextState, activeSize, model, nextShared);
+    savedExtraByTopicRef.current.set(aKey, { size: activeSize, extra: nextExtra });
+    if (removedLabels.length) setStatusNote(`已同步清理不适用条件：${removedLabels.join('、')}。`);
+    else setStatusNote('');
+    commitUrl(activeMap, activeTopic, activeSize, nextCiv, nextOpp, nextAge, nextExtra, 'replace');
+  }, [adapter, parsed, deps, core, trees, shared, civ, opp, age, activeSize, model, aKey, activeMap, activeTopic, commitUrl]);
+
+  const handleChangeState = useCallback((nextState: unknown) => {
+    if (!adapter || !core || !trees) return;
+    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
+    const nextExtra = adapter.encodeQuery(nextState, activeSize, model, shared);
+    savedExtraByTopicRef.current.set(aKey, { size: activeSize, extra: nextExtra });
+    commitUrl(activeMap, activeTopic, activeSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace');
+  }, [adapter, core, trees, shared, activeSize, model, aKey, activeMap, activeTopic, baseParsed.state.civ, baseParsed.state.opp, age, commitUrl]);
+
+  const handleAssignCivFromMatrix = useCallback((role: 'self' | 'opp', civEn: string) => {
+    handleChangeShared(role === 'self' ? { civ: civEn } : { opp: civEn });
+  }, [handleChangeShared]);
+
+  const handleCopyShareUrl = useCallback(async (): Promise<boolean> => {
+    if (invalidFields.length > 0) return false;
     const url = window.location.href;
     try {
       await navigator.clipboard.writeText(url);
-      setManualCopyUrl(null);
+      setManualCopyUrl('');
       setStatusNote('方案链接已复制。');
+      return true;
     } catch {
       setManualCopyUrl(url);
       setStatusNote('未能复制，请手动复制链接。');
-      window.requestAnimationFrame(() => manualCopyInputRef.current?.select());
+      return false;
     }
-  };
+  }, [invalidFields.length]);
 
-  const handleBackToWorkbench = () => {
-    document.getElementById('strategy-civ-self')?.focus({ preventScroll: false });
-  };
+  const rawRenderModel = useMemo(() => {
+    if (!adapter || !parsed || !deps || !core || !trees) return PENDING_RENDER_MODEL;
+    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
+    return adapter.compute(parsed.state, shared, deps);
+  }, [adapter, parsed, deps, core, trees, shared]);
 
-  const focusMatrix = () => {
-    const el = document.getElementById('st-matrix-heading');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    el?.focus({ preventScroll: true });
-  };
+  // P1-2 fail-closed：非法条件时停用出站链接与分享复制
+  const renderModel: StrategyTopicRenderModel = useMemo(() => {
+    if (invalidFields.length === 0) return rawRenderModel;
+    return {
+      ...rawRenderModel,
+      copyDisabled: true,
+      firstErrorFieldId: invalidFields.find((f) => f.fieldId)?.fieldId ?? null,
+      toolLinks: rawRenderModel.toolLinks.map((link) => ({
+        ...link,
+        href: null,
+        disabledReason: '请先修正或重置无效条件。',
+      })),
+    };
+  }, [rawRenderModel, invalidFields]);
 
-  const focusResults = () => {
-    const firstErr = invalidFields.find((f) => f.fieldId)?.fieldId;
-    if (firstErr) {
-      const target = document.getElementById(firstErr);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      target?.focus({ preventScroll: true });
-      return;
-    }
-    const el = document.getElementById('strategy-results');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    el?.focus({ preventScroll: true });
-  };
+  const failureBanner: StrategyLoadFailureBanner | null = modelError
+    ? {
+        scope: 'model',
+        message: '竞技场的地图数据加载失败。已保留当前条件，请重试。',
+        onRetry: () => setModelRetrySeq((n) => n + 1),
+        onResetDefault: handleResetTopic,
+      }
+    : needsRelic && relicStatus === 'error'
+      ? {
+          scope: 'relic',
+          message: '圣物数据加载失败。请重试。',
+          onRetry: relicLoad.retry,
+        }
+      : null;
 
-  const reg = STRATEGY_MAP_REGISTRY[0]!;
+  const handleRetryModel = useCallback(() => setModelRetrySeq((n) => n + 1), []);
+
+  const notices = useMemo(() => {
+    const out: string[] = [];
+    if (statusNote) out.push(statusNote);
+    if (parsed?.droppedNotices.length) out.push(...parsed.droppedNotices);
+    return out;
+  }, [statusNote, parsed]);
+
+  const mapOptions = useMemo(() => STRATEGY_MAP_REGISTRY.map((r) => ({ mapId: r.mapId, title: r.title })), []);
+  const topicOptions = useMemo(() => mapContent.topics.map((t) => ({ slug: t.slug, shortTitle: t.shortTitle })), [mapContent.topics]);
 
   return (
-    <section id="strategy-page" className="pane st-page">
-      <ToolPageHeader
-        title="战略"
-        crumb="战略"
-        description="按图推演资源与攻防。依据 DE 188329，持续扩充。"
-        dock={
-          <CalcDock
-            actions={[
-              { label: '复制方案', icon: 'copy', disabled: invalidFields.length > 0, onClick: () => void handleCopyShareUrl() },
-              { label: '重置', icon: 'rotate-ccw', onClick: handleResetTopic },
-              { label: '文明机制', icon: 'users', onClick: focusMatrix },
-              { label: invalidFields.length > 0 ? '修正条件' : '看结果', icon: invalidFields.length > 0 ? 'triangle-alert' : 'arrow-down', primary: true, onClick: focusResults },
-            ]}
+    <StrategyWorkbenchShell
+      shared={shared}
+      renderModel={renderModel}
+      invalidFields={invalidFields}
+      notices={notices}
+      busyMessage={busyMessage}
+      failureBanner={failureBanner}
+      controlsSlot={
+        adapter && parsed && deps ? (
+          <AdapterControlsSlot
+            adapter={adapter}
+            shared={shared}
+            state={parsed.state}
+            deps={deps}
+            invalidFields={invalidFields}
+            onChangeShared={handleChangeShared}
+            onChangeState={handleChangeState}
+            onRetryModel={handleRetryModel}
+            onRetryRelic={relicLoad.retry}
+            onResetTopic={handleResetTopic}
           />
-        }
-      />
-
-      {manualCopyUrl && (
-        <div className="st-banner st-banner-warn" role="status">
-          <span>未能复制，请手动复制链接。</span>
-          <input ref={manualCopyInputRef} type="text" readOnly value={manualCopyUrl} className="st-manual-copy" aria-label="方案链接" />
-        </div>
-      )}
-
-      {invalidFields.length > 0 && (
-        <div className="st-banner st-banner-bad" role="alert">
-          <Icon name="triangle-alert" className="ic" />
-          <span>部分条件无效：{invalidFields.map((f) => f.label).join('、')}。请检查条件或恢复默认。</span>
-          <button type="button" className="st-btn st-btn-secondary" onClick={handleResetTopic}>恢复默认条件</button>
-        </div>
-      )}
-
-      {modelError && (
-        <div className="st-banner st-banner-bad" role="alert">
-          <Icon name="triangle-alert" className="ic" />
-          <span>竞技场的地图数据加载失败。已保留当前条件，请重试。</span>
-          <button type="button" className="st-btn st-btn-secondary" onClick={() => setModelRetrySeq((n) => n + 1)}>重试</button>
-          <button type="button" className="st-btn st-btn-ghost" onClick={handleResetTopic}>恢复默认条件</button>
-        </div>
-      )}
-
-      {statusNote && (
-        <p className="st-live-status" role="status" aria-live="polite">{statusNote}</p>
-      )}
-
-      <section className="st-card st-top-strip" aria-label="地图与专题选择">
-        <div className="st-map-id">
-          <Icon name="map" className="ic" />
-          <strong>{reg.title}</strong>
-        </div>
-
-        <div className="st-seg-row" role="group" aria-label="选择专题">
-          {mapContent.topics.map((t) => (
-            <button key={t.slug} type="button" className="st-chip st-topic-tab" aria-pressed={activeTopic === t.slug} onClick={() => handleSelectTopic(t.slug)}>
-              {t.shortTitle}
-            </button>
-          ))}
-        </div>
-
-        <div className="st-seg-row" role="group" aria-label="选择对局规模">
-          {SIZES.map((sz) => (
-            <button key={sz} type="button" className="st-chip" aria-pressed={activeSize === sz} onClick={() => handleSelectSize(sz)}>
-              <span className="num nw">{sz}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {core && trees ? (
-        <Suspense fallback={<p className="st-muted" role="status">正在加载战略专题…</p>}>
-          {activeTopic === 'relics' ? (
-            <LazyRelicPanel
-              content={topicContent}
-              core={core}
-              trees={trees}
-              model={model}
-              relicData={relicLoad.data}
-              relicStatus={relicStatus}
-              size={activeSize}
-              civ={civ}
-              opp={opp}
-              age={age}
-              state={relicParsed?.state ?? createDefaultArenaRelicsState(activeSize, model, civ, opp)}
-              invalidFields={invalidFields}
-              busyMessage={busyMessage}
-              onChangeShared={(patch) => {
-                const nCiv = patch.civ ?? civ;
-                const nOpp = patch.opp ?? opp;
-                const nAge = patch.age ?? age;
-                const nextExtra = relicParsed ? encodeArenaRelicsQuery(relicParsed.state, activeSize, model, nCiv, nOpp) : {};
-                commitUrl(activeMap, activeTopic, activeSize, nCiv, nOpp, nAge, nextExtra, 'replace');
-              }}
-              onChangeState={(next: ArenaRelicsState) => {
-                commitUrl(activeMap, activeTopic, activeSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, encodeArenaRelicsQuery(next, activeSize, model, civ, opp), 'replace');
-              }}
-              onRetryRelic={relicLoad.retry}
-              onBackToWorkbench={handleBackToWorkbench}
-            />
-          ) : (
-            <LazyCastleDropPanel
-              content={topicContent}
-              core={core}
-              trees={trees}
-              model={model}
-              size={activeSize}
-              civ={civ}
-              opp={opp}
-              age={age}
-              state={castleParsed?.state ?? createDefaultArenaCastleDropState(core, trees, civ, age)}
-              invalidFields={invalidFields}
-              busyMessage={busyMessage}
-              onChangeShared={(patch) => {
-                const nCiv = patch.civ ?? civ;
-                const nOpp = patch.opp ?? opp;
-                const nAge = patch.age ?? age;
-                const nextExtra = castleParsed ? encodeArenaCastleDropQuery(castleParsed.state, core, trees, nCiv, nAge) : {};
-                commitUrl(activeMap, activeTopic, activeSize, nCiv, nOpp, nAge, nextExtra, 'replace');
-              }}
-              onChangeState={(next: ArenaCastleDropState) => {
-                commitUrl(activeMap, activeTopic, activeSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, encodeArenaCastleDropQuery(next, core, trees, civ, age), 'replace');
-              }}
-              onBackToWorkbench={handleBackToWorkbench}
-            />
-          )}
-        </Suspense>
-      ) : (
-        <p className="st-muted" role="status">正在读取游戏数据…</p>
-      )}
-    </section>
+        ) : (
+          <p className="st-muted" role="status">正在读取游戏数据…</p>
+        )
+      }
+      resultsSlot={
+        adapter && parsed && deps ? (
+          <AdapterResultsSlot
+            adapter={adapter}
+            shared={shared}
+            state={parsed.state}
+            deps={deps}
+            invalidFields={invalidFields}
+            onChangeShared={handleChangeShared}
+            onChangeState={handleChangeState}
+            onRetryModel={handleRetryModel}
+            onRetryRelic={relicLoad.retry}
+            onResetTopic={handleResetTopic}
+          />
+        ) : (
+          <p className="st-muted" role="status">正在加载战略专题…</p>
+        )
+      }
+      onSelectMap={handleSelectMap}
+      onSelectTopic={handleSelectTopic}
+      onSelectSize={handleSelectSize}
+      onAssignCivFromMatrix={handleAssignCivFromMatrix}
+      onCopyShareUrl={handleCopyShareUrl}
+      shareUrlForManualCopy={manualCopyUrl}
+      onResetTopic={handleResetTopic}
+      mapTitle={mapContent.title}
+      mapOptions={mapOptions}
+      topicOptions={topicOptions}
+      columns={topicContent.columns}
+      highlights={topicContent.highlights}
+      boundaries={topicContent.boundaries}
+    />
   );
 }

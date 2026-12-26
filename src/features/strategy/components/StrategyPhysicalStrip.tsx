@@ -15,6 +15,21 @@ export interface StrategyPhysicalStripProps {
   readonly busyMessage: string | null;
 }
 
+function renderRangeOrCount(text: string) {
+  const idx = text.indexOf('：');
+  if (idx > 0 && text.startsWith('P10–P90')) {
+    const label = text.slice(0, idx + 1);
+    const val = text.slice(idx + 1).trim();
+    return (
+      <>
+        <span>{label}</span>
+        <span className="num nw">{val}</span>
+      </>
+    );
+  }
+  return <span className="num">{text}</span>;
+}
+
 export function StrategyPhysicalStrip({ cards, sampleMetaLine, sampleLimitsLines, busyMessage }: StrategyPhysicalStripProps) {
   const [open, setOpen] = useState(false);
 
@@ -28,7 +43,7 @@ export function StrategyPhysicalStrip({ cards, sampleMetaLine, sampleLimitsLines
               {card.metricTag && <span className="st-phys-tag">{card.metricTag}</span>}
             </div>
             <div className="st-phys-val num nw">{card.missingReason ? '样本不足' : card.valueText}</div>
-            <div className="st-phys-sub num nw">{card.missingReason ?? card.rangeOrCountText}</div>
+            <div className="st-phys-sub">{card.missingReason ?? renderRangeOrCount(card.rangeOrCountText)}</div>
           </div>
         ))}
       </div>

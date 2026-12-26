@@ -93,18 +93,30 @@ describe('strategyRoute & topic query lossless codecs (issue 2644)', () => {
     expect(mirror.invalidFields.some((f) => f.param === 'gtr')).toBe(true);
 
     const explicit = parseArenaRelicsQuery(
-      new URLSearchParams('civ=Hindustanis&opp=Hindustanis&gtra=1&gtrb=0&atha=one&athb=unknown'),
+      new URLSearchParams('civ=Hindustanis&opp=Hindustanis&gtra=1&gtrb=0'),
       '1v1',
       null,
       'Hindustanis',
       'Hindustanis',
     );
     expect(explicit.invalidFields).toEqual([]);
-    expect(explicit.state).toMatchObject({ gtra: true, gtrb: false, atha: 'one', athb: 'unknown' });
+    expect(explicit.state).toMatchObject({ gtra: true, gtrb: false });
 
     const enc = encodeArenaRelicsQuery(explicit.state, '1v1', null, 'Hindustanis', 'Hindustanis');
-    expect(enc).toMatchObject({ gtra: '1', atha: 'one', athb: 'unknown' });
+    expect(enc).toMatchObject({ gtra: '1' });
     expect(enc.gtrb).toBeUndefined();
+
+    const hunsMirror = parseArenaRelicsQuery(
+      new URLSearchParams('civ=Huns&opp=Huns&age=4&atha=one&athb=unknown'),
+      '1v1',
+      null,
+      'Huns',
+      'Huns',
+      { age: 4 },
+    );
+    expect(hunsMirror.invalidFields).toEqual([]);
+    expect(hunsMirror.state).toMatchObject({ atha: 'one', athb: 'unknown' });
+    expect(encodeArenaRelicsQuery(hunsMirror.state, '1v1', null, 'Huns', 'Huns')).toMatchObject({ atha: 'one', athb: 'unknown' });
   });
 
   it('builds all 7 tool deep-links without /relic-income or #/maps/arena', () => {

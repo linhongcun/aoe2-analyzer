@@ -3,6 +3,7 @@ import { civs, type Core } from '../data';
 import { availableUnitAge, buildingAge, hasLitTreeNode, militaryTechAge, treeNodeEarliestAge } from './availabilityAge';
 import { calculateConstruction } from './construction';
 import type { RelicIncomeData } from './relicIncome';
+import { quoteSimTechPrice } from './simResearchCost';
 import type { StrategyAge } from './strategyRoute';
 import type { Trees, Unit } from './types';
 import { unitCost } from './unitCost';
@@ -142,9 +143,20 @@ export function buildArenaCastleDropMatrix56(
         ? '攻城象 · 可训练（可复算破墙/拆门）'
         : '攻城锤 · 不可训练';
     const redTech = core.techById[316];
-    const colC = hasRedemption
-      ? `救赎 · 可研究（${redTech?.cost.Gold ?? 475} 金）`
-      : '救赎 · 不可研究';
+    let colC = '救赎 · 不可研究';
+    if (hasRedemption && redTech) {
+      const q = quoteSimTechPrice(redTech, c.en, age);
+      const gold = q.cost?.Gold;
+      if (gold !== undefined) {
+        const goldText = Number.isInteger(gold) ? String(gold) : gold.toFixed(1);
+        const baseGold = redTech.cost.Gold ?? 475;
+        colC = q.discounted && gold !== baseGold
+          ? `救赎 · 可研究（${goldText} 金，原价 ${baseGold} 金）`
+          : `救赎 · 可研究（${goldText} 金）`;
+      } else {
+        colC = '救赎 · 可研究（费用待核实）';
+      }
+    }
     return {
       civEn: c.en,
       civZh: c.zh,

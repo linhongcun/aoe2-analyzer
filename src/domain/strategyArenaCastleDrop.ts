@@ -1,7 +1,7 @@
 /** 竞技场专题二「隔墙前置拍堡与破墙攻防账」纯领域引擎（issue 2644，零 relicIncome / mapModel 静态边）。 */
 import type { Core } from '../data';
 import { availableUnitAge, hasLitTreeNode, militaryTechAge, treeNodeEarliestAge } from './availabilityAge';
-import type { ConstructionTask } from './construction';
+import { constructionTechs, type ConstructionTask } from './construction';
 import { calculateBreachLedger, evaluateRangeCoverage } from './mapAnalysisCombat';
 import type { BreachLedgerResult, ForwardDropLedgerResult, RangeCoverageResult } from './mapAnalysisTypes';
 import { dedupeDefenderCaveats, type DedupedDefenderCaveat } from './mapDefenderCaveats';
@@ -67,6 +67,65 @@ const parseTechCsv = (raw: string): number[] | null => {
   return [...new Set(out)].sort((a, b) => a - b);
 };
 
+export function availableCastleDropTechsForCiv(
+  core: Core, trees: Trees, civ: string, age: StrategyAge, task: CastleDropTaskParam = 'wood',
+): readonly { id: number; zh: string }[] {
+  const cCtx = { core, trees };
+  const probe = constructionTechs(cCtx, {
+    buildingId: 82, civ, age, techs: [], builders: '8', baseline: '1', hasTownCenter: true,
+    task: taskParamToConstructionTask(task === 'none' ? 'wood' : task), walk: '3', farm: '0',
+  });
+  const ids = new Set<number>(probe.map((t) => t.id));
+  for (const id of [54, 213, 249]) {
+    const t = core.techById[id];
+    if (t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', id) && militaryTechAge(civ, id, t.age) <= age) {
+      ids.add(id);
+    }
+  }
+  return [...ids].sort((a, b) => a - b).flatMap((id) => {
+    const t = core.techById[id];
+    return t ? [{ id, zh: t.zh }] : [];
+  });
+}
+
+function isSiegeUnitTrainable(core: Core, trees: Trees, civ: string, unitId: number, age: StrategyAge): boolean {
+  const u = core.unitById[unitId];
+  if (!u || !u.civs.includes(civ) || !hasLitTreeNode(trees, civ, 'u', unitId)) return false;
+  return availableUnitAge(civ, unitId, u.age, treeNodeEarliestAge(trees, civ, 'u', unitId)) <= age;
+}
+
+/** 原子切换文明或时代时清理拍堡失效科技与攻城单位（issue 2644）。 */
+export function sanitizeArenaCastleDropForCivOrAge(
+  prev: ArenaCastleDropState,
+  prevCiv: string,
+  nextCiv: string,
+  nextAge: StrategyAge,
+  core: Core,
+  trees: Trees,
+): { readonly state: ArenaCastleDropState; readonly removedLabels: readonly string[] } {
+  const removed: string[] = [];
+  const validRange = new Set(availableRangeTechsForCiv(core, trees, nextCiv, nextAge).map((t) => t.id));
+  const rt = prev.rt.filter((id) => validRange.has(id));
+  if (!(prevCiv !== nextCiv && prev.rt.length === 0) && rt.length !== prev.rt.length) {
+    removed.push('射程科技');
+  }
+  const finalRt = prevCiv !== nextCiv && prev.rt.length > 0 && rt.length === 0
+    ? defaultRangeTechsForCiv(core, trees, nextCiv, nextAge)
+    : rt;
+  const validCt = new Set(availableCastleDropTechsForCiv(core, trees, nextCiv, nextAge, prev.task).map((t) => t.id));
+  const ct = prev.ct.filter((id) => validCt.has(id));
+  if (ct.length !== prev.ct.length) removed.push('采集与移速科技');
+  let su = prev.su;
+  if (!isSiegeUnitTrainable(core, trees, nextCiv, su, nextAge)) {
+    const first = availableSiegeUnitsForCiv(core, trees, nextCiv, nextAge)[0];
+    if (first) {
+      su = first.id;
+      removed.push('攻城单位');
+    }
+  }
+  return { state: { ...prev, rt: finalRt, ct, su }, removedLabels: removed };
+}
+
 export function parseArenaCastleDropQuery(
   sp: URLSearchParams, core: Core, trees: Trees, civ: string, age: StrategyAge,
 ): { state: ArenaCastleDropState; invalidFields: StrategyInvalidField[]; droppedNotices: string[] } {
@@ -131,11 +190,21 @@ export function parseArenaCastleDropQuery(
     else invalid.push({ param: 'sb', fieldId: 'cd-setback', label: '墙外退距', reason: '格数不能小于 0。' });
   }
   let ct: number[] = [];
-  const rawCt = readOne('ct', '采集与施工科技');
+  const rawCt = readOne('ct', '采集与移速科技');
   if (rawCt !== null) {
     const parsed = parseTechCsv(rawCt);
-    if (parsed !== null) ct = parsed;
-    else invalid.push({ param: 'ct', label: '采集与施工科技', reason: `无效科技列表 ${rawCt}。` });
+    if (parsed === null) invalid.push({ param: 'ct', label: '采集与移速科技', reason: `无效科技列表 ${rawCt}。` });
+    else {
+      const allowedCt = new Set([
+        ...availableCastleDropTechsForCiv(core, trees, civ, age, 'wood').map((t) => t.id),
+        ...availableCastleDropTechsForCiv(core, trees, civ, age, 'farm').map((t) => t.id),
+        ...availableCastleDropTechsForCiv(core, trees, civ, age, 'gold').map((t) => t.id),
+        ...availableCastleDropTechsForCiv(core, trees, civ, age, 'stone').map((t) => t.id),
+      ]);
+      const badCt = parsed.filter((id) => !allowedCt.has(id));
+      if (badCt.length > 0) invalid.push({ param: 'ct', label: '采集与移速科技', reason: `当前文明或时代不可用科技：${badCt.join('、')}。` });
+      ct = parsed.filter((id) => allowedCt.has(id));
+    }
   }
   let gp: MapEnemyGoldPosition = def.gp;
   const rawGp = readOne('gp', '敌方主金位置');
@@ -148,15 +217,28 @@ export function parseArenaCastleDropQuery(
   const rawRt = readOne('rt', '射程科技');
   if (rawRt !== null) {
     const parsed = parseTechCsv(rawRt);
-    if (parsed !== null) rt = parsed;
-    else invalid.push({ param: 'rt', label: '射程科技', reason: `无效射程科技 ${rawRt}。` });
+    if (parsed === null) invalid.push({ param: 'rt', label: '射程科技', reason: `无效射程科技 ${rawRt}。` });
+    else {
+      const allowedRt = new Set(availableRangeTechsForCiv(core, trees, civ, age).map((t) => t.id));
+      const badRt = parsed.filter((id) => !allowedRt.has(id));
+      if (badRt.length > 0) invalid.push({ param: 'rt', label: '射程科技', reason: `当前文明或时代不可用射程科技：${badRt.join('、')}。` });
+      else if (parsed.includes(200) && !parsed.includes(199)) {
+        invalid.push({ param: 'rt', label: '射程科技', reason: '锥子箭须先研究前置科技箭羽。' });
+      }
+      rt = parsed.filter((id) => allowedRt.has(id));
+    }
   }
   let su = def.su;
   const rawSu = readOne('su', '攻城单位');
   if (rawSu !== null) {
     const id = parseIntInRange(rawSu, 1, 100_000);
-    if (id !== null && core.unitById[id]) su = id;
-    else invalid.push({ param: 'su', fieldId: 'cd-siege-unit', label: '攻城单位', reason: `无效攻城单位 ${rawSu}。` });
+    if (id !== null && core.unitById[id]) {
+      if (!isSiegeUnitTrainable(core, trees, civ, id, age)) {
+        invalid.push({ param: 'su', fieldId: 'cd-siege-unit', label: '攻城单位', reason: `当前文明或时代无法训练 ${core.unitById[id]!.zh}。` });
+      } else {
+        su = id;
+      }
+    } else invalid.push({ param: 'su', fieldId: 'cd-siege-unit', label: '攻城单位', reason: `无效攻城单位 ${rawSu}。` });
   }
   let sn = def.sn;
   const rawSn = readOne('sn', '攻城数量');

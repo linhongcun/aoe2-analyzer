@@ -35,7 +35,7 @@
 .st-phys-label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--color-muted); }
 .st-phys-tag { padding: 1px 6px; border-radius: var(--radius-pill); background: var(--color-tag); color: var(--color-text-2); font-size: 12px; }
 .st-phys-val { font-family: var(--font-num); font-size: 20px; font-weight: 800; color: var(--color-text); }
-.st-phys-sub { font-size: 12px; color: var(--color-text-2); }
+.st-phys-sub { display: flex; flex-wrap: wrap; column-gap: 4px; row-gap: 2px; font-size: 12px; color: var(--color-text-2); min-width: 0; overflow-wrap: anywhere; }
 .st-physical-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--color-line); }
 .st-meta-text { font-size: 13px; color: var(--color-text-2); }
 .st-limits-panel ul { margin: 8px 0 0; padding-left: 18px; color: var(--color-text-2); font-size: 13px; line-height: 1.55; }
@@ -65,7 +65,8 @@
 .st-eq-cell { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border); }
 .st-eq-cell strong { font-family: var(--font-num); font-size: 16px; font-weight: 800; color: var(--color-text); }
 
-.st-table-wrap { overflow-x: auto; margin-top: 10px; }
+.st-table-wrap { overflow-x: auto; margin-top: 10px; border-radius: 8px; }
+.st-table-wrap:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .st-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .st-table caption { text-align: left; font-size: 12px; font-weight: 700; color: var(--color-muted); margin-bottom: 6px; }
 .st-table th, .st-table td { padding: 8px 10px; border-bottom: 1px solid var(--color-line); text-align: left; color: var(--color-text); }
@@ -154,6 +155,13 @@
   .st-eq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-eq-grid > :last-child { grid-column: 1 / -1; }
   .st-kpi-val { font-size: 26px; }
+}
+@media (max-width: 520px) {
+  .st-physical-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .st-phys-cell { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'label val' 'sub sub'; align-items: baseline; column-gap: 10px; row-gap: 3px; padding: 10px 12px; }
+  .st-phys-label { grid-area: label; }
+  .st-phys-val { grid-area: val; font-size: 18px; text-align: right; }
+  .st-phys-sub { grid-area: sub; }
 }
 @media (max-width: 379px) {
   .st-page { padding-inline: 12px; }
