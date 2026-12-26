@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { civByEn } from '../../data';
 import type { EcoPayoffConfig, EcoPayoffResult as EcoPayoffResultData } from '../../domain/ecoPayoff';
 import { AGE_ZH, RES_ZH } from '../../domain/ratings';
+import { formatClock } from '../../domain/formatTime';
 import { fmtClock } from '../../domain/realCost';
 import type { Tech } from '../../domain/types';
 import { AgeImg, CivIcon, RK, StatIcon, TechIcon } from '../../shared/ui/art';
@@ -132,7 +133,7 @@ export function EcoPayoffResult({
                 {hasInvalidKnown && (
                   <>
                     <button type="button" className="btn btn-secondary ds-touch-y" onClick={onViewInvalidKnown}>查看失效科技</button>
-                    <button type="button" className="btn btn-secondary ds-touch-y" onClick={onClearInvalidKnown}>清除不可用的已有科技</button>
+                    <button type="button" id="eco-clear-invalid-known-error" className="btn btn-secondary ds-touch-y" onClick={onClearInvalidKnown}>清除不可用的已有科技</button>
                   </>
                 )}
                 {hasNoTargets && <button type="button" className="btn btn-secondary ds-touch-y" onClick={onFocusAge}>改选时代</button>}
@@ -192,7 +193,39 @@ export function EcoPayoffResult({
                   </div>
                 </div>
 
-                {isEstimated && <EcoPrecisionNotice omissions={result.omissions} />}
+                {(() => {
+                  const hasInlineFarmLifespan = Boolean(result.farmReseed && !result.farmReseed.zeroFarmers);
+                  const farmLifespan = hasInlineFarmLifespan
+                    ? formatClock(result.farmReseed!.singleFarmLifespanSec, { hours: true, rounding: 'nearest' })
+                    : null;
+                  const extraOmissions = hasInlineFarmLifespan
+                    ? result.omissions.filter((o) => o.key !== 'approx:farm-reseed')
+                    : result.omissions;
+                  const inlineOnlyFarmApprox = hasInlineFarmLifespan && isEstimated && extraOmissions.length === 0;
+                  return (
+                    <>
+                      {hasInlineFarmLifespan && farmLifespan && (
+                        <div className={inlineOnlyFarmApprox ? 'eco-precision-box' : 'eco-callout eco-callout-info'} data-testid="eco-farm-lifespan">
+                          {inlineOnlyFarmApprox && (
+                            <div className="eco-precision-head">
+                              <span className="ds-pill ds-tone-warn eco-est-badge" data-testid="eco-precision-badge">
+                                <Icon name="triangle-alert" />
+                                <span>估算</span>
+                              </span>
+                              <span className="ds-muted-xs">稳态补种近似</span>
+                            </div>
+                          )}
+                          <p className="eco-special-note">
+                            净折合与平衡时间按新田稳态估算，回本可能偏早。旧田不增储量，单块满田约{' '}
+                            <strong className="num nw">{farmLifespan}</strong> 耗尽，换新田后才开始省木。若先研后铺，首批新田到{' '}
+                            <strong className="num nw">{farmLifespan}</strong> 时可省一次补种木耗。
+                          </p>
+                        </div>
+                      )}
+                      {isEstimated && extraOmissions.length > 0 && <EcoPrecisionNotice omissions={extraOmissions} />}
+                    </>
+                  );
+                })()}
 
                 <div className="eco-kpi-pair ds-grid-2">
                   {[

@@ -52,21 +52,20 @@ export function parseDistanceInput(raw: string): number | null {
 }
 
 /**
- * issue 2614：将非负有限数字文本标准化为纯十进制串（支持科学计数法，无有效位数截断）。
- * R2 P2-2：避免 1.2345678901234e-1 + 0.5 走 toPrecision(12) 被二次截断。
+ * issue 2614：将非负有限数字文本标准化为纯十进制串（支持 -0 与完整 IEEE-754 科学计数法，无有效位数截断）。
+ * 与 parseDistanceInput 共用同一数值范围语义，避免 -0 或 1e-101 通过校验但步进不动。
  */
 function normalizeNonNegativeDecimal(raw: string): string | null {
+  const parsed = parseDistanceInput(raw);
+  if (parsed === null) return null;
+  if (parsed === 0) return '0';
   const s = raw.trim();
   const m = /^\+?(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(s) ?? /^\+?()\.(\d+)(?:[eE]([+-]?\d+))?$/.exec(s);
   if (!m) return null;
   const intPart = m[1] || '0';
   const fracPart = m[2] || '';
   const exp = m[3] ? Number(m[3]) : 0;
-  if (!Number.isSafeInteger(exp) || Math.abs(exp) > 100) {
-    const n = Number(s);
-    if (!Number.isFinite(n) || n === 0) return '0';
-    return null;
-  }
+  if (!Number.isSafeInteger(exp) || Math.abs(exp) > 324) return '0';
   const digits = intPart + fracPart;
   const point = intPart.length + exp;
   if (point <= 0) return `0.${'0'.repeat(-point)}${digits}`;

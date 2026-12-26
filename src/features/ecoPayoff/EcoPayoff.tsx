@@ -220,17 +220,22 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
       ]
     : [];
 
+  const syncUrlIfValid = (nextConfig: EcoPayoffConfig, nextFarmRaw = farmDraft) => {
+    if (locked) return;
+    const nextFarm = parseDistanceInput(nextFarmRaw);
+    if (nextFarm === null) return;
+    update({ ...nextConfig, farmTiles: nextFarm });
+  };
   const applyEdit = (next: EcoPayoffConfig, origin: FocusOrigin) => {
     setLastEdited(origin);
     setDraft(next);
-    update(next);
+    syncUrlIfValid(next);
   };
   const handleDistanceChange = (nextRaw: string) => {
     setLastEdited({ id: 'eco-distance' });
     const next = { ...activeConfig, distance: nextRaw };
     setDraft(next);
-    const parsed = parseDistanceInput(nextRaw);
-    if (parsed !== null) update({ ...next, distance: nextRaw.trim() });
+    syncUrlIfValid({ ...next, distance: nextRaw.trim() });
   };
   const handleFarmChange = (nextRaw: string) => {
     setLastEdited({ id: 'eco-farm' });
@@ -239,7 +244,7 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
     if (parsed !== null) {
       const next = { ...activeConfig, farmTiles: parsed };
       setDraft(next);
-      update(next);
+      syncUrlIfValid(next, nextRaw);
     }
   };
   const handleReset = () => {
@@ -264,10 +269,13 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
     const nextKnown = [...new Set([...activeConfig.known, ...techIds])];
     const nextDraft = { ...activeConfig, known: nextKnown };
     const nextCheck = calculateEcoPayoff(ctx, { ...effectiveConfig, known: nextKnown });
+    const nextHasInvalidKnown = nextKnown.some((id) => !available.some((t) => t.id === id));
     applyEdit(nextDraft, { id: 'eco-techs-summary' });
     requestAnimationFrame(() => {
       if (nextCheck.errors.length === 0) focusCalculatorControl('eco-result-title');
       else if (firstFieldErrorId) focusCalculatorControl(firstFieldErrorId);
+      else if (nextHasInvalidKnown) focusCalculatorControl('eco-clear-invalid-known-error');
+      else focusCalculatorControl('eco-result-title');
     });
   };
 

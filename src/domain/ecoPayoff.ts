@@ -551,5 +551,3 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
     farmReseed,
   };
 }
-
-

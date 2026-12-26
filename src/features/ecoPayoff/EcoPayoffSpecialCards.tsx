@@ -1,5 +1,4 @@
 import type { PayoffBlockingReason, PayoffFarmReseed, PayoffOmission, PayoffTcOccupancy } from '../../domain/ecoPayoff';
-import { formatClock } from '../../domain/formatTime';
 import { Icon } from '../../shared/ui/Icon';
 import { renderNumText } from '../../shared/ui/ToolShell';
 import { fmtCompact, fmtFixed2 } from './ecoPayoffFormat';
@@ -93,9 +92,8 @@ export function EcoTcOccupancyCard({ tc }: { tc: PayoffTcOccupancy }) {
   );
 }
 
-/** issue 2614：马轭 / 重犁 / 轮作 即时采集与稳态补种省木并排拆项卡。 */
+/** issue 2614：马轭 / 重犁 / 轮作 即时采集与稳态补种省木并排拆项卡（旧田寿命已上移至主读数紧下方）。 */
 export function EcoFarmReseedCard({ farm }: { farm: PayoffFarmReseed }) {
-  const lifespan = formatClock(farm.singleFarmLifespanSec, { hours: true, rounding: 'nearest' });
   return (
     <section className="eco-card eco-special-card ds-card-lg" data-testid="eco-farm-reseed">
       <div className="eco-section-bar">
@@ -125,15 +123,9 @@ export function EcoFarmReseedCard({ farm }: { farm: PayoffFarmReseed }) {
           </span>
         </div>
       </div>
-      {farm.zeroFarmers ? (
+      {farm.zeroFarmers && (
         <p className="eco-callout eco-callout-neutral" data-testid="eco-farm-zero-farmers">
           没有农夫。请在食物栏填写农夫人数，才能估算补种省木。
-        </p>
-      ) : (
-        <p className="eco-callout eco-callout-info" data-testid="eco-farm-lifespan">
-          净折合与平衡时间按新田稳态估算，回本可能偏早。旧田不增储量，单块满田约{' '}
-          <strong className="num nw">{lifespan}</strong> 耗尽，换新田后才开始省木。若先研后铺，首批新田到{' '}
-          <strong className="num nw">{lifespan}</strong> 时可省一次补种木耗。
         </p>
       )}
     </section>

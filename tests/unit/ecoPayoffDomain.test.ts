@@ -113,15 +113,30 @@ describe('经济科技收益引擎、三态精度模型与农田步距契约 (is
     }
     expect(formatEcoParseError('链接参数 farm 重复，请重置后重新配置。')).toBe('链接参数「农田单程距离」重复。');
     expect(payoffResearch({ civ: 'Franks', age: 2 }, ctx.core.techById[202]!).cost).toEqual(eco.techs['202']!.cost);
-    // R1-P2-1 & R2 P2-2：BigInt 非吸附精确十进制步进（含科学计数法）
+    // R1-P2-1 / R2 P2-2 / R1 rework P2-1：BigInt 非吸附精确十进制步进（含 -0 与极小科学计数法）
     expect([
       stepDistance('1.25', 0.5),
       stepDistance('1.2345678', 0.5),
       stepDistance('0.1', 0.5),
       stepDistance('1.2345678901234e-1', 0.5),
+      stepDistance('-0', 0.5),
+      stepDistance('-0.0', 0.5),
+      stepDistance('1e-101', 0.5),
+      stepDistance('1e-101', -0.5),
       stepDistance('9.75', 0.5),
       stepDistance('0.25', -0.5),
-    ]).toEqual(['1.75', '1.7345678', '0.6', '0.62345678901234', '10', '0']);
+    ]).toEqual([
+      '1.75',
+      '1.7345678',
+      '0.6',
+      '0.62345678901234',
+      '0.5',
+      '0.5',
+      `0.5${'0'.repeat(99)}1`,
+      '0',
+      '10',
+      '0',
+    ]);
   });
 
   it('全 56 国 × 7 营地科技（farm=1）五桶锁死、高棉条件方向闭环与 6 类阻断红线', () => {
