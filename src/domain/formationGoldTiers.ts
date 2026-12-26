@@ -29,6 +29,8 @@ export type ImperialGoldTierSlot =
 
 export interface ImperialGoldTiersProjection {
   readonly activeTierId: ImperialGoldTierId | null; readonly isCandidateView: boolean;
+  /** 候选路线按锚点排除规则推导的近似常规/缺金/充裕档（issue 2621）；正式路线恒为 null。 */
+  readonly candidateInferredTierId: ImperialGoldTierId | null;
   readonly currentHasExactQuote: boolean; readonly currentPriceInexactNote: string | null;
   readonly slots: readonly [ImperialGoldTierSlot, ImperialGoldTierSlot, ImperialGoldTierSlot];
   readonly availableSlots: readonly Extract<ImperialGoldTierSlot, { readonly status: 'available' }>[];
@@ -110,15 +112,18 @@ function resolveActiveImperialTier(route: CivFormationRoute, activePick: string)
 }
 
 /** 帝王三档升序映射与同人数金差投影；封建/城堡返回 null。 */
-export function evaluateImperialGoldTiers({ civ, route, activePick, evaluation, catalog, imperialRoutes, goldTierGaps }: {
+export function evaluateImperialGoldTiers({ civ, route, activePick, evaluation, catalog, imperialRoutes, goldTierGaps, steadyPopCap }: {
   readonly civ: string; readonly route: CivFormationRoute; readonly activePick: string;
   readonly evaluation: FormationBatchEvaluation; readonly catalog: FormationCatalog;
   readonly imperialRoutes: readonly CivFormationRoute[]; readonly goldTierGaps?: CivFormationContent['goldTierGaps'];
+  /** 仅稳态同预算比较传入实际文明人口上限（如哥特 210）；默认保持 200（issue 2621）。 */
+  readonly steadyPopCap?: number;
 }): ImperialGoldTiersProjection | null {
   if (route.age !== 4) return null;
   const routeById = new Map(imperialRoutes.map((i) => [i.id, i]));
   const isCandidateView = route.candidate === true;
   const activeTierId = isCandidateView ? null : resolveActiveImperialTier(route, activePick);
+  const candidateInferredTierId = isCandidateView ? resolveImperialRouteGoldTier(route, catalog.core.unitById, activePick) : null;
   const currentHasExactQuote = exactQuote(evaluation) && !evaluation.linkError && !evaluation.inPlaceError;
   const currentPriceInexactNote = !evaluation.linkError && !evaluation.inPlaceError && evaluation.pricingStatus !== 'exact' ? '当前方案暂不能精确核费，不显示金差。' : null;
 
@@ -138,6 +143,7 @@ export function evaluateImperialGoldTiers({ civ, route, activePick, evaluation, 
     const fallbackTotal = currentN < targetMinTotal ? effectiveTargetN : null;
     const quote = active ? evaluation : quoteFormationBatchLineup({
       civ, age: 4, unitIds: target.unitIds, total: effectiveTargetN, catalog, batchRoleOverrides: targetRoute?.batchRoleOverrides,
+      ...(steadyPopCap !== undefined ? { maxPop: steadyPopCap } : {}),
     });
     const goldDelta = !active && fallbackTotal === null && currentHasExactQuote && exactQuote(quote) && evaluation.totals && quote.totals
       ? round3(quote.totals.Gold - evaluation.totals.Gold) : null;
@@ -145,7 +151,7 @@ export function evaluateImperialGoldTiers({ civ, route, activePick, evaluation, 
   }) as [ImperialGoldTierSlot, ImperialGoldTierSlot, ImperialGoldTierSlot];
 
   return {
-    activeTierId, isCandidateView, currentHasExactQuote, currentPriceInexactNote, slots,
+    activeTierId, isCandidateView, candidateInferredTierId, currentHasExactQuote, currentPriceInexactNote, slots,
     availableSlots: slots.filter((s): s is Extract<ImperialGoldTierSlot, { readonly status: 'available' }> => s.status === 'available'),
     missingSlots: slots.filter((s): s is Extract<ImperialGoldTierSlot, { readonly status: 'natural-gap' | 'not-curated' }> => s.status !== 'available'),
   };

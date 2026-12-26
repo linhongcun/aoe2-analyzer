@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP, FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
-import { parseQueueParam } from '../../../domain/formationBatchRoute';
+import { parseQueueParam, type FormationTrialPopQuery } from '../../../domain/formationBatchRoute';
 import { buildFormationsSearch, buildProductionTargetHref, formatQueueParam, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
 import type { GatherRes } from '../../../domain/realCost';
 import { defaultFormationSteadyValues, type FormationSteadyMode, type FormationSteadyQuery, type FormationSteadyQueryValues, type FormationSteadySiteSpec, type FormationSteadyTechOverride } from '../../../domain/formationSteadyRoute';
@@ -36,6 +36,8 @@ interface UseFormationsBatchControlsOptions {
   readonly onAnnounce: () => void;
   readonly onClearAnnouncement: () => void;
   readonly steadyQuery: FormationSteadyQuery;
+  readonly trialPopQuery?: FormationTrialPopQuery;
+  readonly steadyMaxSplit?: number;
   readonly currentBaseParams: () => FormationsSearchParams;
   readonly navigateRouteParams: (params: FormationsSearchParams, replace?: boolean, state?: unknown) => void;
   readonly navigateWithReturnSnapshot: (to: string, opts: NavigateReturnOptions) => void;
@@ -86,6 +88,8 @@ export function useFormationsBatchControls({
   search,
   locationKey,
   steadyQuery,
+  trialPopQuery,
+  steadyMaxSplit = 180,
   activeBundle,
   displayedBundle,
   projectionPending,
@@ -96,6 +100,7 @@ export function useFormationsBatchControls({
   navigateRouteParams,
   navigateWithReturnSnapshot,
 }: UseFormationsBatchControlsOptions) {
+  const activeTrialTotal = trialPopQuery?.kind === 'valid' ? trialPopQuery.total : undefined;
   const { activePayload: activeBatchText, announce: announceBatchText, clear: clearBatchAnnouncement } = useScopedAnnouncement<string>(search);
   const steadyFeedback = useSteadyFeedback({
     search,
@@ -167,8 +172,12 @@ export function useFormationsBatchControls({
   const recordBudgetNotice = useCallback((nextSearch: string, text: string) => {
     setLiftNoticeState({ search: nextSearch, text });
   }, []);
-  const recordMinTotalLift = useCallback((nextSearch: string, minTotal: number, nextN: number) => {
-    recordBudgetNotice(nextSearch, `新搭配至少需要 ${minTotal} 人口，已按 ${nextN} 人口显示。`);
+  const recordMinTotalLift = useCallback((nextSearch: string, minTotal: number, nextN: number, fromTotal?: number) => {
+    const text =
+      fromTotal !== undefined
+        ? `新搭配至少需要 ${minTotal} 人口，已将试算从 ${fromTotal} 调至 ${nextN} 人口。`
+        : `新搭配至少需要 ${minTotal} 人口，已按 ${nextN} 人口显示。`;
+    recordBudgetNotice(nextSearch, text);
   }, [recordBudgetNotice]);
   const clearMinTotalLift = useCallback(() => setLiftNoticeState(null), []);
   const [steadySplitDraftState, setSteadySplitDraftState] = useState<{ scope: string; value: string } | null>(null);
@@ -214,7 +223,7 @@ export function useFormationsBatchControls({
   const steadySplitInvalid = Boolean(
     evaluation?.age === 4 &&
     steadyValuesForScope?.mode === 'split' &&
-    (!/^\d+$/.test(steadySplitDraft.trim()) || Number(steadySplitDraft.trim()) < 20 || Number(steadySplitDraft.trim()) > 180),
+    (!/^\d+$/.test(steadySplitDraft.trim()) || Number(steadySplitDraft.trim()) < 20 || Number(steadySplitDraft.trim()) > steadyMaxSplit),
   );
   const steadyDraftRows = steadyEffectiveQueue.map((row) => {
     const raw = steadyCountDrafts[row.unit];
@@ -226,7 +235,7 @@ export function useFormationsBatchControls({
   const steadyCountInvalid = evaluation?.age === 4 && steadyDraftRows.some((item) => !item.valid);
   const steadyAllPausedDraft = evaluation?.age === 4 && steadyDraftRows.length > 0 && steadyDraftRows.every((item) => item.valid && item.value === 0);
   const steadyDraftError = steadySplitInvalid
-    ? '请输入 20 至 180 的整数农人口。草稿未生效，当前显示与下方测算仍为上次有效结果。'
+    ? `请输入 20 至 ${steadyMaxSplit} 的整数村民人口。`
     : steadyAllPausedDraft
       ? '请至少保留一路大于 0 座建筑。草稿未生效，当前显示与下方测算仍为上次有效结果。'
       : steadyCountInvalid
@@ -317,25 +326,31 @@ export function useFormationsBatchControls({
     (techId: number, zh: string) => {
       if (!evaluation || evaluation.linkError) return;
       const has = evaluation.activePaidUnlockIds.includes(techId);
-      const nextParams = { ...buildUpstreamParams(), ...currentBatchParams(evaluation, { unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId) }), ...currentSteadyParams(), ...currentQueueParams() };
+      const batchPart = evaluation.age === 4
+        ? batchToSearchParams({ total: activeTrialTotal ?? FORMATION_AGE_DEFAULT_POP[4], age: 4, explicitTotal: activeTrialTotal !== undefined, unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId), costTechIds: evaluation.activeCostTechIds })
+        : currentBatchParams(evaluation, { unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId) });
+      const nextParams = { ...buildUpstreamParams(), ...batchPart, ...currentSteadyParams(), ...currentQueueParams() };
       announceBatchText(buildFormationsSearch(nextParams), has ? `已取消假设研究${zh}` : `已假设研究${zh}`);
       onAnnounce();
       // issue 2584: 确认解锁科技不撤销刚从持续生产带回的回执
       navigateRouteParams(nextParams, true, 'preserve');
     },
-    [announceBatchText, buildUpstreamParams, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onAnnounce],
+    [activeTrialTotal, announceBatchText, buildUpstreamParams, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onAnnounce],
   );
 
   const handleToggleCostTech = useCallback(
     (techId: number, zh: string) => {
       if (!evaluation || evaluation.linkError) return;
       const has = evaluation.activeCostTechIds.includes(techId);
-      const nextParams = { ...buildUpstreamParams(), ...currentBatchParams(evaluation, { costTechIds: toggleId(evaluation.activeCostTechIds, techId) }), ...currentSteadyParams(), ...currentQueueParams() };
+      const batchPart = evaluation.age === 4
+        ? batchToSearchParams({ total: activeTrialTotal ?? FORMATION_AGE_DEFAULT_POP[4], age: 4, explicitTotal: activeTrialTotal !== undefined, unlockTechIds: evaluation.activePaidUnlockIds, costTechIds: toggleId(evaluation.activeCostTechIds, techId) })
+        : currentBatchParams(evaluation, { costTechIds: toggleId(evaluation.activeCostTechIds, techId) });
+      const nextParams = { ...buildUpstreamParams(), ...batchPart, ...currentSteadyParams(), ...currentQueueParams() };
       announceBatchText(buildFormationsSearch(nextParams), has ? `已取消${zh}` : `已计入${zh}`);
       onAnnounce();
       navigateRouteParams(nextParams);
     },
-    [announceBatchText, buildUpstreamParams, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onAnnounce],
+    [activeTrialTotal, announceBatchText, buildUpstreamParams, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onAnnounce],
   );
 
   const handleResetBadBatchLink = useCallback(() => {
@@ -402,13 +417,15 @@ export function useFormationsBatchControls({
       paperMoney: patch.paperMoney ?? cur.paperMoney,
       requiresQueue: nextMode === 'bldg',
     };
-    const isModeOrPaceSwitch = patch.mode !== undefined || patch.paceMinutes !== undefined;
-    const keepExplicitManual = !isModeOrPaceSwitch && evaluation?.hasExplicitTotal === true;
+    const isModeOrPaceSwitch =
+      (patch.mode !== undefined && patch.mode !== cur.mode) ||
+      (patch.paceMinutes !== undefined && patch.paceMinutes !== cur.paceMinutes);
+    const keepExplicitManual = !isModeOrPaceSwitch && activeTrialTotal !== undefined;
     const queueRows = nextMode === 'bldg' ? (patch.queueRows ?? steadyEffectiveQueue) : undefined;
     const nextParams: FormationsSearchParams = {
       ...buildUpstreamParams(),
       ...batchToSearchParams({
-        total: keepExplicitManual ? evaluation!.total : FORMATION_AGE_DEFAULT_POP[4],
+        total: keepExplicitManual ? activeTrialTotal! : FORMATION_AGE_DEFAULT_POP[4],
         age: 4,
         explicitTotal: keepExplicitManual,
         unlockTechIds: evaluation?.activePaidUnlockIds ?? [],
@@ -429,7 +446,7 @@ export function useFormationsBatchControls({
     clearSteadyDrafts();
     setLiftNoticeState(null);
     navigateRouteParams(nextParams);
-  }, [buildUpstreamParams, clearBatchAnnouncement, clearSteadyDrafts, currentSteadyValues, displayedBundle, evaluation, locationKey, navigateRouteParams, onAnnounce, search, steadyEffectiveQueue, steadyEntityKey, steadyFeedback, steadyNavigationParams]);
+  }, [activeTrialTotal, buildUpstreamParams, clearBatchAnnouncement, clearSteadyDrafts, currentSteadyValues, displayedBundle, evaluation, locationKey, navigateRouteParams, onAnnounce, search, steadyEffectiveQueue, steadyEntityKey, steadyFeedback, steadyNavigationParams]);
 
   const handleResetDefaultImperial = useCallback((stripReceiptState?: unknown) => {
     if (!evaluation || evaluation.age !== 4) return;

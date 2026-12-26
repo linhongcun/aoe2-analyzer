@@ -5,7 +5,11 @@ import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { evaluateFormationBatch } from '../../src/domain/formationBatch';
 import { projectFormationBatch } from '../../src/domain/formationBatchActions';
 import { coScaleFormationDuelPair, scaleFormationDuelRows } from '../../src/domain/formationDuelScale';
-import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
+import {
+  resolveImperialSteadyMaxSplit,
+  resolveImperialSteadyPopCapMilli,
+  solveFormationImperialSteady,
+} from '../../src/domain/formationImperialSteady';
 import { parseFormationsQuery } from '../../src/domain/formationRoute';
 import { defaultFormationSteadyValues, parseFormationSteadyParams } from '../../src/domain/formationSteadyRoute';
 import { decodeProduction, encodeProduction } from '../../src/domain/production';
@@ -50,7 +54,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
             for (const res of paceResults) {
               expect(res.ok && res.status === 'ok', `${entry.civ}/${route.id}/${closeFarmReseed}`).toBe(true);
               if (!res.ok) continue;
-              expect(res.villagerPopMilli + res.facilityPopMilli + res.fishingShipPopMilli + res.heroPopMilli + res.armyPopUsedMilli + res.unspentPopMilli).toBe(200_000);
+              expect(res.villagerPopMilli + res.facilityPopMilli + res.fishingShipPopMilli + res.heroPopMilli + res.armyPopUsedMilli + res.unspentPopMilli).toBe(res.popCapMilli);
               expect(res.baseVillagers).toBe(res.productionResult.total);
               expect(res.baseVillagers + res.reseedVillagersApplied).toBe(res.villagers);
               if (!closeFarmReseed) {
@@ -65,7 +69,9 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
                 expect([res.farmReseedClosed, res.reseedVillagersApplied]).toEqual([false, 0]);
               }
               if (entry.civ === 'Khitans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) expect(res.farmReseed.kind).toBe('unmodeled-khitans');
-              if (entry.civ === 'Mayans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) expect(res.farmReseed.kind).toBe('unmodeled-pending');
+              if (entry.civ === 'Mayans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) {
+                expect(res.farmReseed.kind === 'ok' && res.farmReseed.foodPerFarm === 632.5 && res.farmReseed.mayanDatNote).toBe(true);
+              }
               if (entry.civ === 'Poles' && res.farmReseed.kind === 'ok') expect(res.farmReseed.polishNote).toBe(true);
               if (entry.civ === 'Teutons' && res.farmReseed.kind === 'ok') expect(res.farmReseed.farmWoodCost).toBe(36);
             }
@@ -108,7 +114,8 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     }
     expect(checked).toBe(288);
     expect(over25Count).toBeLessThanOrEqual(5);
-    expect(deadzones.length).toBeLessThanOrEqual(2);
+    // issue 2621: 第 3 处为哥特无政府兵营离散自然死区（[1,2] vs [2,2]）。
+    expect(deadzones.length).toBeLessThanOrEqual(3);
   }, 60_000);
 
   it('代表数值、纯攻城封顶、Pattern B 英雄隔离、大乘与 924 隔离', () => {
@@ -234,13 +241,14 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       effectiveUnitIds: [569, 6],
       activePick: '',
       catalog: FORMATION_CATALOG,
-      batchQuery: { kind: 'valid', values: { total: 70, hasExplicitTotal: true, unlockTechIds: [], costTechIds: [] } },
+      trialPopQuery: { kind: 'valid', total: 70 },
       queueQuery: { kind: 'explicit', rows: [{ unit: 569, building: 101, count: 100 }, { unit: 6, building: 87, count: 100 }] },
       steadyQuery: { kind: 'valid', values: { ...defaultFormationSteadyValues(true), mode: 'bldg', paceMinutes: 3 } },
     });
-    expect(frManual.evaluation.total).toBe(70);
-    expect(frManual.evaluation.rows?.length).toBe(2);
-    expect(frManual.trainTotal.href).toBeTruthy();
+    expect([frManual.evaluation.total, frManual.mainResultUsable]).toEqual([0, false]);
+    expect(frManual.manualTrial?.status).toBe('ready');
+    expect(frManual.manualTrial?.evaluation?.total).toBe(70);
+    expect(frManual.manualTrial?.trainTotal?.href).toBeTruthy();
 
     const perRoute = civFormationContent.find((c) => c.civ === 'Persians')!.routes.find((r) => r.id === 'persians-halberdier-crossbow-zero-gold')!;
     const perBlocked = projectFormationBatch({
@@ -265,33 +273,17 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       effectiveUnitIds: [2579, 359],
       activePick: '',
       catalog: FORMATION_CATALOG,
-      batchQuery: { kind: 'valid', values: { total: 150, hasExplicitTotal: true, unlockTechIds: [], costTechIds: [] } },
+      trialPopQuery: { kind: 'valid', total: 150 },
       steadyQuery: { kind: 'valid', values: defaultFormationSteadyValues(false) },
     });
-    expect(tupiManual.duel.duelOverCapNotice).toContain('手动本批');
+    expect(tupiManual.manualTrial?.duel?.duelOverCapNotice).toContain('手动本批');
   });
 
   it('纯展示格式函数与差异去重边界（亚分钟、进位、整分、整数、非整人口、去负零与补种边界）', () => {
-    expect([
-      fmtDurationSec(null),
-      fmtDurationSec(undefined),
-      fmtDurationSec(0.5),
-      fmtDurationSec(59.6 / 60),
-      fmtDurationSec(2),
-      fmtDurationSec(3.308),
-      fmtDurationSec(4.5),
-      fmtDurationSec(5.1),
-    ]).toEqual(['', '', '30 秒', '1 分', '2 分', '3 分 18 秒', '4 分 30 秒', '5 分 6 秒']);
-
-    expect([fmtInt(1256.487), fmtInt(-0.1), fmtOneDec(14.896), fmtOneDec(-0.02), fmtOneDec(67.0)]).toEqual([
-      '1,256', '0', '14.9', '0', '67',
-    ]);
-    expect([fmtPopMilli(96_000), fmtPopMilli(78_300), fmtPopMilli(108_000), fmtPopMilli(-0)]).toEqual([
-      '96', '78.3', '108', '0',
-    ]);
-    expect([fmtSignedPp(-0.02), fmtSignedPp(0), fmtSignedPp(-0.4), fmtSignedPp(1.25)]).toEqual([
-      '0 pp', '0 pp', '−0.4 pp', '+1.3 pp',
-    ]);
+    expect([fmtDurationSec(null), fmtDurationSec(undefined), fmtDurationSec(0.5), fmtDurationSec(59.6 / 60), fmtDurationSec(2), fmtDurationSec(3.308), fmtDurationSec(4.5), fmtDurationSec(5.1)]).toEqual(['', '', '30 秒', '1 分', '2 分', '3 分 18 秒', '4 分 30 秒', '5 分 6 秒']);
+    expect([fmtInt(1256.487), fmtInt(-0.1), fmtOneDec(14.896), fmtOneDec(-0.02), fmtOneDec(67.0)]).toEqual(['1,256', '0', '14.9', '0', '67']);
+    expect([fmtPopMilli(96_000), fmtPopMilli(78_300), fmtPopMilli(108_000), fmtPopMilli(-0)]).toEqual(['96', '78.3', '108', '0']);
+    expect([fmtSignedPp(-0.02), fmtSignedPp(0), fmtSignedPp(-0.4), fmtSignedPp(1.25)]).toEqual(['0 pp', '0 pp', '−0.4 pp', '+1.3 pp']);
     expect([
       formatSteadyModeBadge({ ...defaultFormationSteadyValues(false), mode: 'pace', paceMinutes: 4.5 }),
       formatSteadyModeBadge(defaultFormationSteadyValues(false)),
@@ -573,6 +565,28 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       expect(closedPal).toBeGreaterThan(openPal);
       expect(Math.abs(closedPal - openPal - expectedDelta)).toBeLessThan(1e-9);
       expect(closedPal).toBeCloseTo(5.113827, 5);
+    }
+  });
+
+  it('issue 2621: 哥特 210 人口（18 组+sv=190）与玛雅 ×1.15 农田补种（632.5 粮/田）', () => {
+    const resList = [
+      ['Goths', [761, 359], [16], 190, 210_000, 196, 14_000] as const,
+    ];
+    for (const [civ, units, unlocks, sv, cap, vil, rem] of resList) {
+      expect([resolveImperialSteadyPopCapMilli(civ), resolveImperialSteadyMaxSplit(civ)]).toEqual([cap, sv]);
+      const r = solveFormationImperialSteady({ ctx: FORMATION_CATALOG, civ, refillUnitIds: units, activePaidUnlockIds: unlocks, steady: { ...defaultFormationSteadyValues(false), mode: 'split', splitVillagerPop: sv } });
+      expect(r.ok && [r.popCapMilli, r.villagers, r.remainingPopMilli]).toEqual([cap, vil, rem]);
+    }
+    const gDef = solveFormationImperialSteady({ ctx: FORMATION_CATALOG, civ: 'Goths', refillUnitIds: [761, 359], activePaidUnlockIds: [16], steady: defaultFormationSteadyValues(false) });
+    expect(gDef.ok && [gDef.villagers, gDef.remainingPopMilli, gDef.queueRows.map((q) => q.count)]).toEqual([92, 118_000, [2, 2]]);
+    for (const [units, paceMinutes, vil, reseedVil] of [
+      [[492, 752], 4.5, 77, 1], [[492, 752], 3, 95, 2], [[492, 752], 2, 111, 2],
+      [[763, 359], 4.5, 76, 2], [[763, 359], 3, 98, 2], [[763, 359], 2, 113, 3],
+      [[359, 6], 4.5, 70, 4], [[359, 6], 3, 84, 4], [[359, 6], 2, 106, 5],
+    ] as const) {
+      const r = solveFormationImperialSteady({ ctx: FORMATION_CATALOG, civ: 'Mayans', refillUnitIds: units, closeFarmReseed: true, steady: { ...defaultFormationSteadyValues(false), paceMinutes } });
+      expect(r.ok && r.status === 'ok' && r.farmReseed.kind === 'ok' && r.farmReseed.foodPerFarm === 632.5 && r.farmReseed.mayanDatNote, `${units}-${paceMinutes}`).toBe(true);
+      if (r.ok) expect([r.villagers, r.reseedVillagersApplied, r.villagerPopMilli + r.armyPopUsedMilli + r.unspentPopMilli]).toEqual([vil, reseedVil, 200_000]);
     }
   });
 });

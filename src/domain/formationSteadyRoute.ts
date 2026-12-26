@@ -220,7 +220,14 @@ export function hasNonDefaultSteadySupply(civ: string, values: FormationSteadyQu
 }
 
 /** 解析帝王稳态键。age !== 4 的清理由导航层负责；本函数仍严格识别坏值，避免坏键被静默洗白。 */
-export function parseFormationSteadyParams(params: URLSearchParams): FormationSteadyQuery {
+export function parseFormationSteadyParams(
+  params: URLSearchParams,
+  options: { readonly maxSplit?: number } = {},
+): FormationSteadyQuery {
+  const maxSplit =
+    options.maxSplit !== undefined && Number.isSafeInteger(options.maxSplit) && options.maxSplit >= 20
+      ? options.maxSplit
+      : 180;
   for (const key of FORMATION_STEADY_QUERY_KEYS) if (duplicateKey(params, key)) return invalid(`链接参数 ${key} 重复。`);
 
   const hasSm = params.has('sm');
@@ -239,7 +246,7 @@ export function parseFormationSteadyParams(params: URLSearchParams): FormationSt
   if (params.has('sv')) {
     const raw = params.get('sv')!;
     const n = POSITIVE_INT_RE.test(raw) ? Number(raw) : NaN;
-    if (!Number.isSafeInteger(n) || n < 20 || n > 180) return invalid('链接中的目标农人口无效。');
+    if (!Number.isSafeInteger(n) || n < 20 || n > maxSplit) return invalid('链接中的目标村民人口无效。');
     splitVillagerPop = n;
   }
   let sites: readonly FormationSteadySiteSpec[] = [];
@@ -323,7 +330,7 @@ export function parseFormationSteadyParams(params: URLSearchParams): FormationSt
 
   const effectiveMode: FormationSteadyMode = mode ?? (queuePresent ? 'bldg' : 'pace');
   if (effectiveMode !== 'pace' && params.has('pace')) return invalid('战损节奏仅在按战损节奏模式下有效。');
-  if (effectiveMode !== 'split' && params.has('sv')) return invalid('目标农人口仅在按农军人口模式下有效。');
+  if (effectiveMode !== 'split' && params.has('sv')) return invalid('目标村民人口仅在按农军人口模式下有效。');
   if (effectiveMode !== 'bldg' && queuePresent) return invalid('生产建筑队列仅在按建筑座数模式下有效。');
   if (effectiveMode === 'bldg' && !queuePresent) return invalid('按建筑座数模式缺少生产建筑队列。');
 

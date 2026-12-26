@@ -1,9 +1,15 @@
 /** 帝王 200 人口稳态三档阶梯、激战预警、19 键路由与闭环供给单测（issue 2584）。 */
 import { describe, expect, it } from 'vitest';
 import { civFormationContent } from '../../src/data/civFormations';
+import { ECO } from '../../src/data/eco';
 import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { projectFormationBatch } from '../../src/domain/formationBatchActions';
-import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
+import {
+  resolveImperialFarmReseedAvailability,
+  resolveImperialSteadyMaxSplit,
+  resolveImperialSteadyPopCapMilli,
+  solveFormationImperialSteady,
+} from '../../src/domain/formationImperialSteady';
 import {
   buildFormationSteadySupply,
   canonicalSupplyIntStr,
@@ -327,5 +333,57 @@ describe('issue 2584: steady route codec, supply builder & pressure warnings', (
     expect(resolveFormationSupplyScopeKey('Franks', 4, 'franks-paladin-skirmisher')).not.toBe(initial);
     expect(resolveFormationSupplyScopeKey('Gurjaras', 3, 'gurjaras-hussar-elephant-archer')).not.toBe(initial);
     expect(resolveFormationSupplyScopeKey('Gurjaras', 4, 'gurjaras-camel-chakram')).not.toBe(initial);
+  });
+
+  it('issue 2621: 全 56 国人口上限与 sv 上界、玛雅异常 res 190 故障注入与哥特钳制', () => {
+    const bonusCivs = civs.filter((c) => resolveImperialSteadyPopCapMilli(c.en) !== 200_000).map((c) => c.en);
+    expect(bonusCivs).toEqual(['Goths']);
+    expect([resolveImperialSteadyPopCapMilli('Goths'), resolveImperialSteadyMaxSplit('Goths')]).toEqual([210_000, 190]);
+    for (const c of civs) {
+      const maxSplit = resolveImperialSteadyMaxSplit(c.en);
+      expect(parseFormationSteadyParams(new URLSearchParams('sm=split&sv=19'), { maxSplit }).kind).toBe('invalid');
+      expect(parseFormationSteadyParams(new URLSearchParams('sm=split&sv=20'), { maxSplit }).kind).toBe('valid');
+      expect(parseFormationSteadyParams(new URLSearchParams('sm=split&sv=180'), { maxSplit }).kind).toBe('valid');
+      expect(parseFormationSteadyParams(new URLSearchParams('sm=split&sv=181'), { maxSplit }).kind).toBe(c.en === 'Goths' ? 'valid' : 'invalid');
+      expect(parseFormationSteadyParams(new URLSearchParams('sm=split&sv=190'), { maxSplit }).kind).toBe(c.en === 'Goths' ? 'valid' : 'invalid');
+      expect(parseFormationSteadyParams(new URLSearchParams('sm=split&sv=191'), { maxSplit }).kind).toBe('invalid');
+    }
+
+    const clamped = sanitizeSteadyValuesForLineupSwitch(
+      { ...defaultFormationSteadyValues(false), mode: 'split', splitVillagerPop: 190 },
+      { civChanged: true, nextCiv: 'Franks', lineupChanged: true, nextMaxSplit: 180 },
+    );
+    expect(clamped.splitVillagerPop).toBe(180);
+
+    expect(resolveImperialFarmReseedAvailability(FORMATION_CATALOG, 'Mayans')).toEqual({ applicable: true, reason: null, mayanDatNote: true });
+    expect(resolveImperialFarmReseedAvailability(FORMATION_CATALOG, 'Khitans')).toEqual({ applicable: false, reason: '牧场取代农田，暂不估算农田补种木耗。', mayanDatNote: false });
+    const origMayans = ECO.civEco.Mayans;
+    try {
+      const badZero = origMayans!.map((e) => ({ ...e, effects: e.effects.map((fx) => (fx.kind === 'res' && fx.res === 190 ? { ...fx, v: 0 } : fx)) }));
+      ECO.civEco.Mayans = badZero;
+      expect(resolveImperialFarmReseedAvailability(FORMATION_CATALOG, 'Mayans')).toEqual({ applicable: false, reason: '持久农田实收待核，暂不估算补种木耗。', mayanDatNote: false });
+      const dup = origMayans!.map((e) => {
+        const hit = e.effects.find((fx) => fx.kind === 'res' && fx.res === 190);
+        return hit ? { ...e, effects: [...e.effects, hit] } : e;
+      });
+      ECO.civEco.Mayans = dup;
+      expect(resolveImperialFarmReseedAvailability(FORMATION_CATALOG, 'Mayans').applicable).toBe(false);
+    } finally {
+      ECO.civEco.Mayans = origMayans!;
+    }
+
+    const gRoute = civFormationContent.find((e) => e.civ === 'Goths')!.routes.find((r) => r.id === 'goths-huskarl-halberdier')!;
+    const gCur = solveFormationImperialSteady({ ctx: FORMATION_CATALOG, civ: 'Goths', refillUnitIds: [761, 359], activePaidUnlockIds: [16], steady: defaultFormationSteadyValues(false) });
+    expect(gCur.ok && gCur.popCapMilli === 210_000).toBe(true);
+    if (gCur.ok) {
+      const gAnalysis = analyzeImperialSteady({
+        catalog: FORMATION_CATALOG, civ: 'Goths', routeId: gRoute.id, activePick: '',
+        refillUnitIds: [761, 359], heroUnitIds: [], activePaidUnlockIds: [16], activeCostTechIds: [],
+        steadyValues: defaultFormationSteadyValues(false), currentSteadyResult: gCur,
+        ageRoutes: civFormationContent.find((e) => e.civ === 'Goths')!.routes.filter((r) => r.age === 4),
+      });
+      expect(gAnalysis.warning).toBeNull();
+      expect(gAnalysis.ladder[1].barPct).toBeCloseTo((118 / 210) * 100, 4);
+    }
   });
 });

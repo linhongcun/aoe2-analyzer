@@ -223,7 +223,8 @@ export function decodeFormationProductionOrigin(search: string): FormationProduc
     if (obj.prevSplit !== undefined || obj.prevQueue !== undefined) return { kind: 'invalid', reason: 'pace-forbids-split-queue' };
     if (obj.prevSites !== undefined && !isSiteRows(obj.prevSites)) return { kind: 'invalid', reason: 'prevSites' };
   } else if (obj.prevMode === 'split') {
-    if (typeof obj.prevSplit !== 'number' || !Number.isSafeInteger(obj.prevSplit) || obj.prevSplit < 20 || obj.prevSplit > 180) {
+    // 第一层仅做语法上界（200）；文明动态上限由第二层 verifyFormationProductionOrigin 校验（issue 2621）。
+    if (typeof obj.prevSplit !== 'number' || !Number.isSafeInteger(obj.prevSplit) || obj.prevSplit < 20 || obj.prevSplit > 200) {
       return { kind: 'invalid', reason: 'split-requires-prevSplit' };
     }
     if (obj.prevPace !== undefined || obj.prevQueue !== undefined) return { kind: 'invalid', reason: 'split-forbids-pace-queue' };

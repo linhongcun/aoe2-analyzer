@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { civByEn, civs } from '../../../data';
+import {
+  parseBatchTechOnlyParams,
+  parseTrialPopParam,
+  serializeTrialPopKey,
+  type FormationTrialPopQuery,
+} from '../../../domain/formationBatchRoute';
 import { DEFAULT_FORMATIONS_CIV, parseFormationsQuery, type FormationBatchQuery, type FormationQueueQuery } from '../../../domain/formationRoute';
 import { useRelicIncomeData } from '../../../shared/hooks/useRelicIncomeData';
 import { useCoreTrees, useLazyResource } from '../../../shared/utils/useCoreTrees';
@@ -21,17 +27,22 @@ const validQueryAge = (age: { kind: string; age?: number }): FormationAge | unde
   age.kind === 'explicit' && (age.age === 2 || age.age === 3 || age.age === 4) ? age.age : undefined;
 
 export function useFormationsProjection(search: string, supplyPanelOpen: boolean | ((scopeKey: string) => boolean) = false) {
-  const queryState = useMemo(() => parseFormationsQuery(search, civs), [search]);
-  const isDefaultExample = queryState.kind === 'empty';
-  const ageInvalid = queryState.age.kind === 'invalid';
-  const queryAge = validQueryAge(queryState.age);
-  const activeCivEn = queryState.kind === 'civ' ? queryState.civ : isDefaultExample ? DEFAULT_FORMATIONS_CIV : '';
+  const rawQueryState = useMemo(() => parseFormationsQuery(search, civs), [search]);
+  const isDefaultExample = rawQueryState.kind === 'empty';
+  const ageInvalid = rawQueryState.age.kind === 'invalid';
+  const queryAge = validQueryAge(rawQueryState.age);
+  const activeCivEn = rawQueryState.kind === 'civ' ? rawQueryState.civ : isDefaultExample ? DEFAULT_FORMATIONS_CIV : '';
   const activeCiv = activeCivEn ? civByEn(activeCivEn) : undefined;
-  const needsCanonicalize = Boolean(queryState.needsCanonicalize);
+  const needsCanonicalize = Boolean(rawQueryState.needsCanonicalize);
   const shouldLoad = Boolean(activeCivEn && activeCiv && !needsCanonicalize && !ageInvalid);
 
   const { core: coreRes, trees: treesRes, retry: retryCoreTrees } = useCoreTrees(shouldLoad);
   const { data: formationsData, pending: formationsPending, error: formationsError, retry: retryFormationsMod } = useLazyResource(civFormationsCache, loadCivFormations, shouldLoad);
+  const maxSplitResolver = formationsData?.resolveImperialSteadyMaxSplit ?? civFormationsCache?.resolveImperialSteadyMaxSplit;
+  const queryState = useMemo(
+    () => (maxSplitResolver ? parseFormationsQuery(search, civs, { resolveMaxSplit: maxSplitResolver }) : rawQueryState),
+    [search, maxSplitResolver, rawQueryState],
+  );
   const { error: coreError, pending: corePending, retry: retryCore } = coreRes;
   const { error: treesError, pending: treesPending, retry: retryTrees } = treesRes;
 
@@ -69,7 +80,15 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
   const canonicalPick = selectedGroupIndex > 0 ? (activeRoute?.units.choices?.[selectedGroupIndex] ?? []).join('.') : '';
   const rawPickForProjection = pickQuery.kind === 'explicit' ? pickQuery.raw : null;
 
-  const batchQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.batch : DEFAULT_BATCH_QUERY), [queryState]);
+  const searchParams = useMemo(() => new URLSearchParams(search), [search]);
+  const trialPopQuery = useMemo<FormationTrialPopQuery | undefined>(
+    () => (effectiveAge === 4 ? parseTrialPopParam(searchParams) : undefined),
+    [effectiveAge, searchParams],
+  );
+  const batchQuery = useMemo<FormationBatchQuery>(() => {
+    if (effectiveAge === 4) return parseBatchTechOnlyParams(searchParams);
+    return queryState.kind === 'civ' ? queryState.batch : DEFAULT_BATCH_QUERY;
+  }, [effectiveAge, queryState, searchParams]);
   const queueQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.queue : DEFAULT_QUEUE_QUERY), [queryState]);
   const steadyQuery = useMemo(
     () => (queryState.kind === 'civ' ? queryState.steady : queryState.kind === 'empty' && queryState.steady ? queryState.steady : DEFAULT_STEADY_QUERY),
@@ -85,7 +104,7 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
     () => (relic.data ? { relicData: relic.data } : relic.error ? { relicLoadError: true } : undefined),
     [relic.data, relic.error],
   );
-  const batchKey = serializeBatchKey(batchQuery);
+  const batchKey = effectiveAge === 4 ? `${serializeBatchKey(batchQuery)}|${serializeTrialPopKey(trialPopQuery)}` : serializeBatchKey(batchQuery);
   const queueKey = serializeQueueKey(queueQuery);
   const steadyKey = serializeFormationSteadyKey(steadyQuery);
   const projectionKey = activeRoute && !pickInvalid ? formationProjectionKey(activeCivEn, activeRoute.age, activeRoute.id, canonicalPick, batchKey, queueKey, steadyKey, relicKey) : '';
@@ -106,14 +125,14 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
     const seq = ++projectionSeqRef.current;
     projectFormationBundleCached(
       formationsData, activeCivEn, activeRoute, canonicalPick, rawPickForProjection,
-      { batchKey, queueKey, steadyKey, relicKey, batchQuery, queueQuery, steadyQuery, productionOptions, relicBlocked },
+      { batchKey, queueKey, steadyKey, relicKey, batchQuery, queueQuery, steadyQuery, trialPopQuery, productionOptions, relicBlocked },
       catalog,
     ).then(
       (bundle) => { if (live && projectionSeqRef.current === seq) { setProjection({ key: projectionKey, bundle, error: false }); setRetryingCiv(null); } },
       () => { if (live && projectionSeqRef.current === seq) { setProjection({ key: projectionKey, bundle: null, error: true }); setRetryingCiv(null); } },
     );
     return () => { live = false; };
-  }, [activeCivEn, activeRoute, batchKey, batchQuery, cachedBundle, canonicalPick, catalog, formationsData, pickInvalid, productionOptions, projectionAttempt, projectionKey, queueKey, queueQuery, rawPickForProjection, relicBlocked, relicKey, shouldLoad, steadyKey, steadyQuery]);
+  }, [activeCivEn, activeRoute, batchKey, batchQuery, cachedBundle, canonicalPick, catalog, formationsData, pickInvalid, productionOptions, projectionAttempt, projectionKey, queueKey, queueQuery, rawPickForProjection, relicBlocked, relicKey, shouldLoad, steadyKey, steadyQuery, trialPopQuery]);
 
   const activeBundle = cachedBundle ?? (projection.key === projectionKey ? projection.bundle : null);
   useEffect(() => {
@@ -149,7 +168,7 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
   return {
     queryState, isDefaultExample, ageInvalid, queryAge, activeCivEn, activeCiv, needsCanonicalize, formationsData, formationsPending, formationsError,
     catalog, allRoutes, explicitRouteId, routeInvalid, effectiveAge, ageRoutes, formalRoutes, candidateRoutes, activeRoute,
-    candidateOnly, pickInvalid, canonicalPick, batchQuery, queueQuery, steadyQuery, batchKey, queueKey, steadyKey, activeBundle, displayedBundle,
+    candidateOnly, pickInvalid, canonicalPick, batchQuery, queueQuery, steadyQuery, trialPopQuery, batchKey, queueKey, steadyKey, activeBundle, displayedBundle,
     projectionPending, projectionError, anyResourcePending, anyResourceError, isRetrying, handleRetry, clearRetryingCiv,
     relic, relicKey, relicBlocked, needsRelicData, productionOptions, supplyScopeKey,
   };

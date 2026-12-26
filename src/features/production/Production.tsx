@@ -396,6 +396,7 @@ function ProductionBody({
           <ProductionSupplyPanel
             ctx={ctx} config={config} ledger={ledgerVisible} relic={relic} expanded={supplyExpanded}
             onExpandedChange={setSupplyExpanded} onSupply={actions.updateSupply} mode="legacy" relicRetryHandlers={relicRetryHandlers}
+            fromFormationOrigin={originState.kind === 'verified'}
             extraSection={
               <ProductionCivSupplySection
                 ctx={ctx} config={config} selected={selected} ledger={ledgerVisible} netLedgerUnknown={Boolean(relicSurfaceState)}

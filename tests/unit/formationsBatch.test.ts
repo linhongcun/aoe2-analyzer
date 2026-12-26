@@ -391,7 +391,7 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     const frLowCost = renderCost(frLow.batch.evaluation, describeBatchFormationActions(frLow.batch));
     expect(frLowCost).toContain('data-testid="fm-low-count-price-note">人口预算不足，请在上方调整或恢复人口预算后再核对。</p>');
     expect(frLowCost).not.toContain('fm-total-prices');
-    expect(frLowCost).toMatch(/data-testid="fm-pop-preset-30"[^>]*disabled/);
+    expect(frLowCost).not.toContain('fm-pop-preset-30');
     const frLowDrawer = renderDrawer('Franks', frLow);
     expect(frLowDrawer).not.toContain('fm-unit-price-breakdown');
     expect(frLowDrawer).not.toContain('单价与配比');
@@ -399,9 +399,9 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
 
     const frBadLink = await projectBundle('Franks', 'franks-paladin-skirmisher', { batchQuery: { kind: 'invalid', reason: 'test' } });
     const frBadCost = renderCost(frBadLink.batch.evaluation, describeBatchFormationActions(frBadLink.batch));
-    expect(frBadCost).toMatch(/data-testid="fm-pop-preset-30"[^>]*disabled/);
-    expect(frBadCost).toMatch(/data-testid="fm-pop-preset-70"[^>]*disabled/);
-    expect(frBadCost).toMatch(/data-testid="fm-pop-preset-100"[^>]*disabled/);
+    expect(frBadCost).not.toContain('fm-pop-preset-30');
+    expect(frBadCost).not.toContain('fm-pop-preset-70');
+    expect(frBadCost).not.toContain('fm-pop-preset-100');
 
     const spBoth = await projectBundle('Spanish', 'handcannon-halberdier', { batchQuery: makeBatchQuery({ total: 1, hasExplicitTotal: true }) });
     expect(renderCost(spBoth.batch.evaluation, describeBatchFormationActions(spBoth.batch))).toContain('需先确认化学，才能核费并带入其他工具。');
@@ -445,13 +445,13 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     const steadyPace3 = { kind: 'valid' as const, values: { ...defaultFormationSteadyValues(false), mahayana: true } };
     const benEleRoute = civFormationContent.find((c) => c.civ === 'Bengalis')!.routes.find((r) => r.id === 'bengalis-elephant-elephant-archer')!;
     const benEle = (await projectFormationBundle('Bengalis', benEleRoute, FORMATION_CATALOG, { steadyQuery: steadyPace3 }))!;
-    expect(renderDrawer('Bengalis', benEle)).toContain('单价与配比 · 自动 65.9 人口');
-    expect(renderDrawer('Bengalis', benEle)).not.toContain('单价与配比 · 自动 66 人口');
+    expect(renderDrawer('Bengalis', benEle)).toContain('单价与配比 · 稳态 65.9 人口');
+    expect(renderDrawer('Bengalis', benEle)).not.toContain('单价与配比 · 稳态 66 人口');
 
     const benTrashRoute = civFormationContent.find((c) => c.civ === 'Bengalis')!.routes.find((r) => r.id === 'bengalis-halberdier-trash-zero-gold')!;
     const benTrash = (await projectFormationBundle('Bengalis', benTrashRoute, FORMATION_CATALOG, { steadyQuery: steadyPace3 }))!;
-    expect(renderDrawer('Bengalis', benTrash)).toContain('单价与配比 · 自动 121.7 人口');
-    expect(renderDrawer('Bengalis', benTrash)).not.toContain('单价与配比 · 自动 122 人口');
+    expect(renderDrawer('Bengalis', benTrash)).toContain('单价与配比 · 稳态 121.7 人口');
+    expect(renderDrawer('Bengalis', benTrash)).not.toContain('单价与配比 · 稳态 122 人口');
 
     expect(
       billRosterFromQuotedLines(

@@ -297,13 +297,14 @@ function failure(
   minInfo: FormationMinPopInfo,
   message: string,
   suggestedPop?: number,
+  maxPop = FORMATION_BATCH_MAX_TOTAL,
 ): FormationPopAllocationFailure {
   return {
     ok: false,
     code,
     minPop: minInfo.minPop,
     minPopExact: minInfo.minPopExact,
-    maxPop: FORMATION_BATCH_MAX_TOTAL,
+    maxPop,
     raisedBySiegeCap: minInfo.raisedBySiegeCap,
     siegeRowCount: minInfo.siegeRowCount,
     message,
@@ -319,12 +320,18 @@ export function allocateFormationPop(
     readonly unitNameById?: Readonly<Record<number, string>>;
     readonly roleOverrides?: Readonly<Record<string, FormationBatchRole>>;
     readonly requireIntegerBudget?: boolean;
+    /** 仅帝王稳态求解传入文明实际人口上限（如哥特 210）；默认保持 200（issue 2621）。 */
+    readonly maxPop?: number;
   } = {},
 ): FormationPopAllocationResult {
+  const maxPop =
+    options.maxPop !== undefined && Number.isSafeInteger(options.maxPop) && options.maxPop >= FORMATION_BATCH_MAX_TOTAL
+      ? options.maxPop
+      : FORMATION_BATCH_MAX_TOTAL;
   const namedRows = rows.map((row) => ({ ...row, unitZh: row.unitZh ?? options.unitNameById?.[row.unitId] }));
   const parsed = parsePopRows(age, namedRows, options.roleOverrides);
   if (!parsed.ok) {
-    return failure('invalid-rows', computeFormationMinPop([], options.roleOverrides), parsed.message);
+    return failure('invalid-rows', computeFormationMinPop([], options.roleOverrides), parsed.message, undefined, maxPop);
   }
   const parsedRows = parsed.rows;
   const minComputation = computeMinPopFromParsed(parsedRows);
@@ -344,17 +351,18 @@ export function allocateFormationPop(
     return failure(
       'invalid-budget-format',
       minInfo,
-      `军队人口须为 ${minInfo.minPop}–${FORMATION_BATCH_MAX_TOTAL} 的正整数。`,
+      `军队人口须为 ${minInfo.minPop}–${maxPop} 的正整数。`,
       Math.max(minInfo.minPop, FORMATION_AGE_DEFAULT_POP[age]),
+      maxPop,
     );
   }
-  if (budgetMilli > FORMATION_BATCH_MAX_TOTAL * POP_SCALE) {
-    return failure('above-max', minInfo, `军队人口须为 ${minInfo.minPop}–${FORMATION_BATCH_MAX_TOTAL} 的正整数。`, FORMATION_BATCH_MAX_TOTAL);
+  if (budgetMilli > maxPop * POP_SCALE) {
+    return failure('above-max', minInfo, `军队人口须为 ${minInfo.minPop}–${maxPop} 的正整数。`, maxPop, maxPop);
   }
   const budgetBig = BigInt(budgetMilli);
   const feasible = budgetBig >= minComputation.sumMinMilli && (!minComputation.hasUncappedField || minComputation.siegeMinMilli * 20n <= budgetBig * 7n);
   if (!feasible) {
-    return failure('below-min', minInfo, `当前搭配至少需 ${minInfo.minPopExact} 人口（表单整数下限 ${minInfo.minPop}）。`, minInfo.minPop);
+    return failure('below-min', minInfo, `当前搭配至少需 ${minInfo.minPopExact} 人口（表单整数下限 ${minInfo.minPop}）。`, minInfo.minPop, maxPop);
   }
 
   const heroRows = parsedRows.filter((r) => r.isHero);
@@ -482,7 +490,7 @@ export function allocateFormationPop(
     popBudgetMilli: budgetMilli,
     minPop: minInfo.minPop,
     minPopExact: minInfo.minPopExact,
-    maxPop: FORMATION_BATCH_MAX_TOTAL,
+    maxPop,
     totalPopUsed: fromMilli(totalPopUsedMilli),
     totalPopUsedMilli,
     unspentPop: fromMilli(unspentPopMilli),

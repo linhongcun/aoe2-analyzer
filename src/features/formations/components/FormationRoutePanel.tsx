@@ -8,10 +8,12 @@ import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import { describeBatchFormationActions } from '../logic/formationActions';
 import type { ProjectedFormationBundle } from '../logic/formationsLoader';
 import type { useFormationGoldSlider } from '../logic/useFormationGoldSlider';
+import type { useFormationImperialTrial } from '../logic/useFormationImperialTrial';
 import type { useFormationsBatchControls } from '../logic/useFormationsBatchControls';
 import { FormationCostPanel } from './FormationCostPanel';
 import { FormationDetailsDrawer } from './FormationDetailsDrawer';
 import { FormationGoldSlider } from './FormationGoldSlider';
+import { FormationImperialTrialPanel } from './FormationImperialTrialPanel';
 import { FormationLineupCard, type RememberEntityFn } from './FormationLineupCard';
 import { FormationLineupModal } from './FormationLineupModal';
 import { FormationProductionModal } from './FormationProductionModal';
@@ -31,6 +33,7 @@ interface FormationRoutePanelProps {
   readonly projectionPending: boolean;
   readonly detailsOpen: boolean;
   readonly batchControls: ReturnType<typeof useFormationsBatchControls>;
+  readonly imperialTrial: ReturnType<typeof useFormationImperialTrial>;
   readonly steadyQuery: FormationSteadyQuery;
   readonly backfillReceipt?: FormationBackfillReceipt | null;
   readonly onResetDefaultImperial: () => void;
@@ -55,7 +58,7 @@ interface FormationRoutePanelProps {
 
 export function FormationRoutePanel({
   civ, civZh, route, bundle, candidateRoutes, catalog, stateContent, preserveMinHeight,
-  projectionPending, detailsOpen, batchControls, steadyQuery, backfillReceipt = null, onResetDefaultImperial, onDismissBackfillReceipt,
+  projectionPending, detailsOpen, batchControls, imperialTrial, steadyQuery, backfillReceipt = null, onResetDefaultImperial, onDismissBackfillReceipt,
   relic, relicBlocked, supplyPanelOpen, hasSupplyDraftError, hasBackfillRelicSource, onToggleSupplyPanel, onSupplyDraftErrorChange, onSwitchAlternative, onOpenSteadyDetails,
   goldSlider,
   onDetailsOpenChange, onSelectLineupOption, onOpenCandidate, onBackToFormal, onNavigateTool, onEntityClick,
@@ -71,18 +74,21 @@ export function FormationRoutePanel({
   const isPreviewing = goldSlider.isDragging || Boolean(goldSlider.previewBundle);
   const hasGlobalLinkError = Boolean(visibleBundle?.batch.evaluation.linkError);
   const hasInPlaceError = Boolean(visibleBundle?.batch.evaluation.inPlaceError);
+  const mainResultUsable = visibleBundle?.batch.mainResultUsable ?? false;
   const controlsDisabled = Boolean(projectionPending || batchControls.hasLocalDraftError || hasSupplyDraftError);
-  const toolsDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError || hasInPlaceError || relicBlocked);
+  const baseToolsDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError || hasInPlaceError || relicBlocked);
+  const toolsDisabled = Boolean(baseToolsDisabled || (isImperial && !mainResultUsable));
+  const trialDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError);
   const steadyResult =
     visibleBundle?.batch.evaluation.age === 4 && visibleBundle.batch.production.steady?.ok
       ? visibleBundle.batch.production.steady
       : null;
   const steadyBlocked = Boolean(
     visibleBundle?.batch.evaluation.age === 4 &&
-    !visibleBundle.batch.evaluation.hasExplicitTotal &&
     steadyResult &&
     (steadyResult.status === 'unreachable' || steadyResult.status === 'insufficient-army'),
   );
+  const wholeArmyBudgetMilli = steadyResult ? steadyResult.heroPopMilli + steadyResult.remainingPopMilli : 0;
   const priceNotice = steadyBlocked
     ? { testId: 'fm-steady-cost-blocked-note', text: '稳态余军不足，减少建筑座数后再核费。' }
     : null;
@@ -142,8 +148,7 @@ export function FormationRoutePanel({
             batch={visibleBundle.batch}
             catalog={catalog}
             steadyQuery={steadyQuery}
-            manualTotal={visibleBundle.batch.evaluation.age === 4 && visibleBundle.batch.evaluation.hasExplicitTotal ? visibleBundle.batch.evaluation.total : undefined}
-            disabled={toolsDisabled}
+            disabled={baseToolsDisabled}
             inputsDisabled={Boolean(isPreviewing || hasGlobalLinkError || hasInPlaceError || batchControls.hasTotalDraftError)}
             splitDraft={batchControls.steadySplitDraft}
             countDrafts={batchControls.steadyCountDrafts}
@@ -165,7 +170,6 @@ export function FormationRoutePanel({
             onCountDraftChange={batchControls.setSteadyCountDraft}
             onClearDrafts={batchControls.clearSteadyDrafts}
             onUpdateSteady={batchControls.handleUpdateSteady}
-            onApplySteadyArmy={() => batchControls.handleApplySteadyArmy('mode')}
             onResetDefaultImperial={onResetDefaultImperial}
             onDismissBackfillReceipt={onDismissBackfillReceipt}
           />
@@ -173,17 +177,14 @@ export function FormationRoutePanel({
             evaluation={visibleBundle.batch.evaluation}
             actions={actions}
             steadyBlockedText={priceNotice?.text ?? null}
+            mainResultUsable={mainResultUsable}
             steady={steadyResult}
             steadyQuery={steadyQuery}
             isMobile={isMobile}
             totalDraft={
               isPreviewing
                 ? String(visibleBundle.batch.evaluation.total)
-                : batchControls.hasActiveTotalDraft
-                  ? batchControls.totalDraft
-                  : visibleBundle.batch.evaluation.age === 4 && !visibleBundle.batch.evaluation.hasExplicitTotal
-                    ? ''
-                    : batchControls.totalDraft
+                : batchControls.totalDraft
             }
             totalDraftError={isPreviewing ? null : batchControls.totalDraftError}
             minTotalLiftNotice={isPreviewing ? null : batchControls.minTotalLiftNotice}
@@ -196,16 +197,29 @@ export function FormationRoutePanel({
             onStepTotal={batchControls.handleStepTotal}
             onRestoreValidTotal={batchControls.handleRestoreValidTotal}
             onResetTotalTo={batchControls.handleResetTotalTo}
-            onApplyAuto={() => batchControls.handleApplySteadyArmy('auto')}
             onToggleUnlockTech={batchControls.handleToggleUnlockTech}
             onToggleCostTech={batchControls.handleToggleCostTech}
           />
+          {isImperial && (
+            <FormationImperialTrialPanel
+              batch={visibleBundle.batch}
+              catalog={catalog}
+              trial={imperialTrial}
+              wholeArmyBudgetMilli={wholeArmyBudgetMilli}
+              wholeArmyRebuildMinutes={steadyResult?.actualRebuildMinutes ?? null}
+              liftNotice={isPreviewing ? null : batchControls.minTotalLiftNotice}
+              disabled={trialDisabled}
+              onNavigateTool={onNavigateTool}
+            />
+          )}
           <FormationDuelScalePreview
-            batch={visibleBundle.batch}
+            scope="main"
+            duel={visibleBundle.batch.duel}
+            evaluation={visibleBundle.batch.evaluation}
             catalog={catalog}
             resetKey={`${visibleBundle.view.route.id}|${visibleBundle.batch.activePick}|${visibleBundle.batch.evaluation.total}|${visibleBundle.batch.evaluation.totalQty}`}
             disabled={toolsDisabled}
-            isManualBatch={visibleBundle.batch.evaluation.hasExplicitTotal}
+            isManualBatch={false}
             onNavigateTool={onNavigateTool}
           />
           <FormationDetailsDrawer
@@ -216,6 +230,8 @@ export function FormationRoutePanel({
             actions={actions}
             detailsOpen={detailsOpen}
             toolsDisabled={toolsDisabled}
+            productionDisabled={baseToolsDisabled}
+            mainResultUsable={mainResultUsable}
             steadyBlockedText={priceNotice?.text ?? null}
             onDetailsOpenChange={onDetailsOpenChange}
             onOpenProductionModal={() => batchControls.setProductionModalOpen(true)}

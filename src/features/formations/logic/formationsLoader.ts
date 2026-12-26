@@ -8,6 +8,7 @@ import type {
   ImperialGoldTierId,
 } from '../../../domain/civFormations';
 import { computeFormationMinPop, type FormationPopRowConstraint } from '../../../domain/formationBatchAlloc';
+import type { FormationTrialPopQuery } from '../../../domain/formationBatchRoute';
 import type { FormationBatchQuery, FormationQueueQuery } from '../../../domain/formationRoute';
 import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
 import type { ProductionCalculateOptions } from '../../../domain/productionSupplyTypes';
@@ -123,6 +124,7 @@ export async function projectFormationBundleCached(
     readonly batchQuery?: FormationBatchQuery;
     readonly queueQuery?: FormationQueueQuery;
     readonly steadyQuery?: FormationSteadyQuery;
+    readonly trialPopQuery?: FormationTrialPopQuery;
     readonly productionOptions?: ProductionCalculateOptions;
     readonly relicBlocked?: boolean;
   },
@@ -137,6 +139,7 @@ export async function projectFormationBundleCached(
     batchQuery: options.batchQuery,
     queueQuery: options.queueQuery,
     steadyQuery: options.steadyQuery,
+    trialPopQuery: options.trialPopQuery,
     productionOptions: options.productionOptions,
     relicBlocked: options.relicBlocked,
   });

@@ -10,7 +10,6 @@ import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
 import { renderNumText } from '../../shared/ui/ToolShell';
 import { partitionProductionResources } from './productionResourceGroups';
 import { FOOD_TASK_LABELS } from './productionSupplyCopy';
-import { QtyStepper } from './QtyStepper';
 
 export { formatProductionNumber };
 
@@ -102,49 +101,6 @@ export function ProductionFieldError({ id, className = 'production-field-error d
       <Icon name="triangle-alert" />
       <span>{children}</span>
     </p>
-  );
-}
-
-export function SupplyStepperField({
-  id,
-  label,
-  value,
-  max,
-  inputLabel,
-  unitName,
-  invalid,
-  errorText,
-  describedBy,
-  onChange,
-}: {
-  id: string;
-  label: ReactNode;
-  value: string;
-  max: number;
-  inputLabel: string;
-  unitName: string;
-  invalid: boolean;
-  errorText: string;
-  describedBy?: string;
-  onChange: (next: string) => void;
-}) {
-  const errId = `${id}-error`;
-  return (
-    <div className="production-field">
-      <label htmlFor={id}>{label}</label>
-      <QtyStepper
-        id={id}
-        value={value}
-        bounds={{ min: 0, max }}
-        inputLabel={inputLabel}
-        decrementLabel={`${unitName}减 1`}
-        incrementLabel={`${unitName}加 1`}
-        invalid={invalid}
-        describedBy={invalid ? errId : describedBy}
-        onChange={onChange}
-      />
-      {invalid && <ProductionFieldError id={errId} className="production-field-error supply-field-error ds-row">{errorText}</ProductionFieldError>}
-    </div>
   );
 }
 

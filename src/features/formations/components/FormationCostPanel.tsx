@@ -12,9 +12,6 @@ import {
   fmtPopMilli,
   fmtPopValue,
   fmtVal,
-  formatBuildingSummary,
-  formatSteadyModeBadge,
-  isImperialBudgetSameAsSteady,
 } from '../logic/formationQueryParams';
 import type { LocalDraftError } from '../logic/useFormationsBatchControls';
 
@@ -57,6 +54,7 @@ interface FormationCostPanelProps {
   readonly inputDisabled?: boolean;
   readonly presetsDisabled?: boolean;
   readonly steadyBlockedText?: string | null;
+  readonly mainResultUsable?: boolean;
   readonly steady?: FormationImperialSteadySuccess | null;
   readonly steadyQuery?: FormationSteadyQuery;
   readonly isMobile?: boolean;
@@ -66,7 +64,6 @@ interface FormationCostPanelProps {
   readonly onStepTotal: (delta: number) => void;
   readonly onRestoreValidTotal: () => void;
   readonly onResetTotalTo: (target: number) => void;
-  readonly onApplyAuto?: () => void;
   readonly onToggleUnlockTech: (techId: number, zh: string) => void;
   readonly onToggleCostTech: (techId: number, zh: string) => void;
 }
@@ -81,16 +78,15 @@ export function FormationCostPanel({
   inputDisabled,
   presetsDisabled = false,
   steadyBlockedText = null,
+  mainResultUsable = true,
   steady = null,
   steadyQuery,
-  isMobile = false,
   resetFocusRequest = null,
   onConsumeResetFocus,
   onTotalInputChange,
   onStepTotal,
   onRestoreValidTotal,
   onResetTotalTo,
-  onApplyAuto,
   onToggleUnlockTech,
   onToggleCostTech,
 }: FormationCostPanelProps) {
@@ -128,14 +124,9 @@ export function FormationCostPanel({
   const effectiveInputDisabled = inputDisabled ?? disabled;
   const effectivePresetsDisabled = Boolean(disabled || presetsDisabled || evaluation.linkError || evaluation.inPlaceError);
   const isImperial = evaluation.age === 4;
-  const isImperialAuto = isImperial && !evaluation.hasExplicitTotal;
   const hasValidSteady = Boolean(isImperial && steady?.ok && steadyQuery?.kind === 'valid' && !evaluation.linkError && !evaluation.inPlaceError);
   const steadyOk = Boolean(hasValidSteady && steady?.status === 'ok');
-  const steadyIsBlocked = Boolean(hasValidSteady && (steady?.status === 'unreachable' || steady?.status === 'insufficient-army'));
   const armyBudgetMilli = steady ? steady.heroPopMilli + steady.remainingPopMilli : 0;
-  const sameAsSteady = Boolean(steadyOk && steady && evaluation.hasExplicitTotal && isImperialBudgetSameAsSteady(evaluation.total, steady));
-  const showStatusBar = Boolean(hasValidSteady && steady && steadyQuery?.kind === 'valid' && (evaluation.hasExplicitTotal || steadyOk));
-  const showRestoreAutoBtn = Boolean(showStatusBar && evaluation.hasExplicitTotal && steadyOk && onApplyAuto);
   const evalRows = evaluation.rows ?? [];
   const evalHasHero = evaluation.allocation.ok && evaluation.allocation.rows.some((r) => r.lockedByTrainLimit);
   const evalAllCapped = evaluation.allocation.ok && evaluation.allocation.rows.length > 0 && evaluation.allocation.rows.every((r) => r.hitCap || r.lockedByTrainLimit);
@@ -147,11 +138,7 @@ export function FormationCostPanel({
     hasHero: evalHasHero,
     allCapped: evalAllCapped,
   });
-  const desktopContextNote =
-    !isMobile && steady && steadyQuery?.kind === 'valid'
-      ? [formatSteadyModeBadge(steadyQuery.values), formatBuildingSummary(steady.rows)].filter(Boolean).join(' · ')
-      : '';
-  const inputDescribedBy = [errMessage ? 'fm-total-error' : null, showStatusBar ? 'fm-cost-status' : null].filter(Boolean).join(' ') || undefined;
+  const inputDescribedBy = errMessage ? 'fm-total-error' : undefined;
 
   const freeGoldHintByTech = new Map(evaluation.freeGoldTechHints.map((h) => [h.techId, h.text]));
   const switches = [
@@ -208,6 +195,8 @@ export function FormationCostPanel({
         ? { testId: 'fm-estimate-note', text: `估算 · ${evaluation.costTechOptions.filter((o) => o.selected && (!o.supported || o.partial)).map((o) => o.zh).join('、') || '所选科技'}的部分费用效果尚未核实，暂不显示精确总额。` }
         : evaluation.pricingStatus === 'unavailable'
           ? { testId: 'fm-unavailable-price-note', text: evaluation.unavailableReason ?? '当前搭配暂时无法核费。' }
+          : isImperial && !mainResultUsable
+            ? { testId: 'fm-unavailable-price-note', text: '正在等待稳态数据或当前条件暂不可计算。' }
           : isPureLowCount
             ? { testId: 'fm-low-count-price-note', text: '人口预算不足，请在上方调整或恢复人口预算后再核对。' }
             : !evaluation.totals
@@ -216,147 +205,92 @@ export function FormationCostPanel({
 
   return (
     <section className="fm-cost-section ds-stack-md" aria-label="兵量与训练费用" data-testid="fm-cost-panel">
-      {showStatusBar && steady && steadyQuery?.kind === 'valid' && (
-        <div
-          id="fm-cost-status"
-          className={`fm-cost-status${evaluation.hasExplicitTotal ? ' is-manual' : ' is-auto'}`}
-          data-testid="fm-cost-status"
-          data-mode={evaluation.hasExplicitTotal ? (steadyIsBlocked ? 'manual-blocked' : sameAsSteady ? 'manual-same' : 'manual') : 'auto'}
-        >
-          <div className="fm-cost-status-body">
-            <div className="fm-cost-status-head">
-              <strong>
-                {!evaluation.hasExplicitTotal
-                  ? '自动同步稳态 · 编队与费用'
-                  : steadyIsBlocked || !sameAsSteady
-                    ? <>手动 <span className="num nw">{fmtInt(evaluation.total)} 人口</span> · 仅试算编队与费用</>
-                    : <>手动固定 <span className="num nw">{fmtInt(evaluation.total)} 人口</span> · 编队与费用</>}
-              </strong>
-              {!evaluation.hasExplicitTotal && (
-                <span className="fm-cost-status-pop num nw">
-                  {evalDiff.isSimple ? `共 ${fmtPopValue(evaluation.total)} 人口` : `余军 ${fmtPopMilli(armyBudgetMilli)} 人口`}
-                </span>
+      {/* 帝王模式移除旧双轨步进与冲突横幅，仅保留常驻区块 6–12（issue 2621）。 */}
+      {!isImperial && (
+        <>
+          <div className="fm-total-row ds-row-between">
+            <label htmlFor="fm-total-input" className="fm-section-label">军队人口</label>
+            <div className="fm-total-stepper ds-surface-2">
+              <button type="button" className="fm-step-btn" data-testid="fm-total-minus" aria-label="减少 1 人口" disabled={disabled || evaluation.total <= evaluation.minTotal} onClick={() => onStepTotal(-1)}>
+                <Icon name="minus" />
+              </button>
+              <div className="fm-total-input-box">
+                <input
+                  ref={inputRef}
+                  id="fm-total-input"
+                  type="text"
+                  inputMode="numeric"
+                  className="fm-total-input num"
+                  data-testid="fm-total-input"
+                  maxLength={3}
+                  autoComplete="off"
+                  aria-label="军队人口预算，单位为人口"
+                  aria-invalid={errMessage ? true : undefined}
+                  aria-describedby={inputDescribedBy}
+                  disabled={effectiveInputDisabled}
+                  value={totalDraft}
+                  onChange={(e) => {
+                    pendingFocusRef.current = null;
+                    onTotalInputChange(e.target.value);
+                  }}
+                  onKeyDown={handleKeyDown}
+                />
+                <span className="fm-total-unit nw" aria-hidden="true">人口</span>
+              </div>
+              <button type="button" className="fm-step-btn" data-testid="fm-total-plus" aria-label="增加 1 人口" disabled={disabled || evaluation.total >= evaluation.maxTotal} onClick={() => onStepTotal(1)}>
+                <Icon name="plus" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="fm-pop-presets"
+            role="group"
+            data-testid="fm-pop-presets"
+            aria-label="军队人口快捷档"
+          >
+            {FORMATION_AGE_POP_PRESETS[evaluation.age].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className="fm-pop-preset"
+                data-testid={`fm-pop-preset-${preset}`}
+                aria-pressed={evaluation.hasExplicitTotal && evaluation.total === preset}
+                disabled={effectivePresetsDisabled}
+                onClick={() => { if (!effectivePresetsDisabled) onResetTotalTo(preset); }}
+              >
+                <span className="num nw">{preset} 人口</span>
+                {preset === FORMATION_AGE_DEFAULT_POP[evaluation.age] && <span className="fm-pop-preset-default">默认</span>}
+              </button>
+            ))}
+          </div>
+
+          {errMessage && (
+            <div id="fm-total-error" className="fm-total-error ds-stack-sm" role="alert" data-testid="fm-total-error">
+              <p>{errMessage}</p>
+              {restoreTotal !== undefined && (
+                <button
+                  type="button"
+                  className="fm-fix-total-btn"
+                  data-testid="fm-fix-total"
+                  onClick={handleFixTotalClick}
+                >
+                  恢复 <span className="num nw">{restoreTotal} 人口</span>
+                </button>
               )}
             </div>
-            {evaluation.hasExplicitTotal ? (
-              <p className="fm-cost-status-sub">
-                {steadyIsBlocked
-                  ? '稳态余军不足，请减少建筑座数。'
-                  : sameAsSteady
-                    ? '与稳态相同，切节奏恢复自动。'
-                    : <>稳态仍为 <span className="num nw">{fmtPopMilli(armyBudgetMilli)} 人口</span>，切节奏恢复自动。</>}
-              </p>
-            ) : (
-              desktopContextNote && <p className="fm-cost-status-sub">{desktopContextNote}</p>
-            )}
-          </div>
-          {showRestoreAutoBtn && (
-            <button
-              type="button"
-              id="fm-restore-auto"
-              className="fm-restore-auto-btn"
-              data-testid="fm-restore-auto"
-              disabled={effectivePresetsDisabled}
-              onClick={() => { if (!effectivePresetsDisabled) onApplyAuto?.(); }}
-            >
-              恢复自动
-            </button>
           )}
-        </div>
+
+          {minTotalLiftNotice && !errMessage && <p className="fm-lift-notice" role="status" data-testid="fm-lift-notice">{minTotalLiftNotice}</p>}
+        </>
       )}
-
-      <div className="fm-total-row ds-row-between">
-        <label htmlFor="fm-total-input" className="fm-section-label">{isImperial ? '核费人口' : '军队人口'}</label>
-        <div className="fm-total-stepper ds-surface-2">
-          <button type="button" className="fm-step-btn" data-testid="fm-total-minus" aria-label="减少 1 人口" disabled={disabled || evaluation.total <= evaluation.minTotal} onClick={() => onStepTotal(-1)}>
-            <Icon name="minus" />
-          </button>
-          <div className="fm-total-input-box">
-            <input
-              ref={inputRef}
-              id="fm-total-input"
-              type="text"
-              inputMode="numeric"
-              className="fm-total-input num"
-              data-testid="fm-total-input"
-              maxLength={3}
-              autoComplete="off"
-              placeholder={isImperialAuto ? '自动' : undefined}
-              aria-label={isImperial ? '核费人口预算，单位为人口' : '军队人口预算，单位为人口'}
-              aria-invalid={errMessage ? true : undefined}
-              aria-describedby={inputDescribedBy}
-              disabled={effectiveInputDisabled}
-              value={totalDraft}
-              onChange={(e) => {
-                pendingFocusRef.current = null;
-                onTotalInputChange(e.target.value);
-              }}
-              onKeyDown={handleKeyDown}
-            />
-            <span className="fm-total-unit nw" aria-hidden="true">人口</span>
-          </div>
-          <button type="button" className="fm-step-btn" data-testid="fm-total-plus" aria-label="增加 1 人口" disabled={disabled || evaluation.total >= evaluation.maxTotal} onClick={() => onStepTotal(1)}>
-            <Icon name="plus" />
-          </button>
-        </div>
-      </div>
-
-      <div
-        className={`fm-pop-presets${isImperial ? ' is-imperial' : ''}`}
-        role="group"
-        data-testid="fm-pop-presets"
-        aria-label={isImperial ? '核费人口快捷档' : '军队人口快捷档'}
-        aria-describedby={showStatusBar ? 'fm-cost-status' : undefined}
-      >
-        {isImperial && (
-          <button
-            type="button"
-            id="fm-pop-auto"
-            className="fm-pop-preset is-auto-btn"
-            data-testid="fm-pop-auto"
-            aria-pressed={isImperialAuto}
-            disabled={effectivePresetsDisabled || Boolean(steady && !steadyOk)}
-            onClick={() => { if (!effectivePresetsDisabled && (!steady || steadyOk)) onApplyAuto?.(); }}
-          >
-            <span className="nw">自动（默认）</span>
-          </button>
-        )}
-        {FORMATION_AGE_POP_PRESETS[evaluation.age].map((preset) => (
-          <button
-            key={preset}
-            type="button"
-            className="fm-pop-preset"
-            data-testid={`fm-pop-preset-${preset}`}
-            aria-pressed={evaluation.hasExplicitTotal && evaluation.total === preset}
-            disabled={effectivePresetsDisabled}
-            onClick={() => { if (!effectivePresetsDisabled) onResetTotalTo(preset); }}
-          >
-            <span className="num nw">{preset} 人口</span>
-            {!isImperial && preset === FORMATION_AGE_DEFAULT_POP[evaluation.age] && <span className="fm-pop-preset-default">默认</span>}
-          </button>
-        ))}
-      </div>
-
-      {errMessage && (
-        <div id="fm-total-error" className="fm-total-error ds-stack-sm" role="alert" data-testid="fm-total-error">
-          <p>{errMessage}</p>
-          {restoreTotal !== undefined && (
-            <button
-              type="button"
-              className="fm-fix-total-btn"
-              data-testid="fm-fix-total"
-              onClick={handleFixTotalClick}
-            >
-              恢复 <span className="num nw">{restoreTotal} 人口</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {minTotalLiftNotice && !errMessage && <p className="fm-lift-notice" role="status" data-testid="fm-lift-notice">{minTotalLiftNotice}</p>}
 
       <div className="fm-bill-head">
-        <h2>训练总费</h2>
+        <h2>
+          {isImperial && mainResultUsable && steadyOk
+            ? <>训练总费 · 整队 <span className="num nw">{fmtPopMilli(armyBudgetMilli)} 人口</span></>
+            : '训练总费'}
+        </h2>
         <span className="nw">不含研究与建筑</span>
       </div>
 
@@ -403,7 +337,7 @@ export function FormationCostPanel({
         <div className="fm-prices ds-wrap" data-testid="fm-total-prices">
           {RESOURCE_ITEMS.map(({ key, label, optional }) => {
             const val = evaluation.totals![key];
-            if (optional && val <= 0) return null;
+            if (optional && !isImperial && val <= 0) return null;
             return (
               <div key={key} className={`fm-price-item${val === 0 ? ' is-zero' : ''}`}>
                 <span className="fm-price-label">
@@ -417,7 +351,7 @@ export function FormationCostPanel({
         </div>
       )}
 
-      {!steadyBlockedText && evalRows.length > 0 && !(isImperialAuto && steadyOk) && (() => {
+      {!steadyBlockedText && evalRows.length > 0 && !(isImperial && steadyOk) && (() => {
         if (evalDiff.isSimple) {
           return (
             <p className="fm-info-box ds-inset ds-text2-xs" data-testid="fm-population-summary">

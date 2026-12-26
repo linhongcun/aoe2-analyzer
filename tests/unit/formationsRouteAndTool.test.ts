@@ -18,6 +18,9 @@ import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction } from '../../src/domain/production';
 import { matchesCivToolReturn } from '../../src/features/civs/components/useCivToolReturn';
 import { describeBatchFormationActions } from '../../src/features/formations/logic/formationActions';
+import { serializeTrialPopKey } from '../../src/domain/formationBatchRoute';
+import * as civFormationsMod from '../../src/domain/civFormations';
+import { projectFormationBundleCached } from '../../src/features/formations/logic/formationsLoader';
 import { feedbackUrl } from '../../src/shared/utils/feedback';
 import { buildStaticImportGraph, CORE_CATALOG, reachableFrom } from './helpers/coreContext';
 import { legacyFormationRoutes } from './legacyFormations';
@@ -362,5 +365,38 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
     expect((await projectFormationRoute('Saxons', saxonsRoute, CORE_CATALOG, { pick: '492' }))?.readiness.continuation).toEqual({
       priorLabels: ['弩手'], remainingCost: { Food: 450, Gold: 350 },
     });
+  });
+
+  it('issue 2621: shared/ui/supply 静态闭包零重依赖、loader trialPopQuery 透传与裸 ?n=30 锁', async () => {
+    const graph = buildStaticImportGraph(false);
+    const supplyReach = reachableFrom('src/shared/ui/supply/index.ts', graph);
+    for (const forbidden of [
+      'src/data/core.ts', 'src/data/eco.ts', 'data/game/eco.json', 'src/domain/production.ts',
+      'src/domain/civFormations.ts', 'src/data/relicIncome.ts', 'src/domain/relicIncome.ts',
+    ]) {
+      expect(supplyReach.has(forbidden), `shared/ui/supply 不得静态引入 ${forbidden}`).toBe(false);
+    }
+
+    expect(parseFormationsQuery('?n=30', civs)).toMatchObject({ kind: 'invalid-civ', reason: 'missing-with-batch' });
+
+    const frRoute = findFormationRoute('Franks', 'franks-paladin-skirmisher')!;
+    const steadyQuery = { kind: 'valid' as const, values: defaultFormationSteadyValues(false) };
+    const batchQuery = { kind: 'valid' as const, values: { hasExplicitTotal: false as const } };
+    const queueQuery = { kind: 'default' as const };
+    const req = async (trialPopQuery: Parameters<typeof serializeTrialPopKey>[0]) =>
+      projectFormationBundleCached(
+        civFormationsMod, 'Franks', frRoute, '', null,
+        { batchKey: `v:auto|${serializeTrialPopKey(trialPopQuery)}`, queueKey: 'default', steadyKey: 'pace', relicKey: 'relic:none', batchQuery, queueQuery, steadyQuery, trialPopQuery },
+        CORE_CATALOG,
+      );
+    const b30 = await req({ kind: 'valid', total: 30 });
+    const bAbc = await req({ kind: 'invalid', raw: 'abc', reason: 'invalid-format' });
+    const b201 = await req({ kind: 'invalid', raw: '201', reason: 'out-of-range' });
+    const bAbs = await req({ kind: 'absent' });
+    const b70 = await req({ kind: 'valid', total: 70 });
+    const b30Again = await req({ kind: 'valid', total: 30 });
+    expect(b30Again).toBe(b30);
+    expect([b30.batch.evaluation.total, b30.batch.manualTrial?.status, b30.batch.manualTrial?.evaluation?.total]).toEqual([88, 'ready', 30]);
+    expect([bAbc.batch.manualTrial?.status, b201.batch.manualTrial?.status, bAbs.batch.manualTrial, b70.batch.manualTrial?.evaluation?.total]).toEqual(['invalid-pop', 'invalid-pop', null, 70]);
   });
 });
