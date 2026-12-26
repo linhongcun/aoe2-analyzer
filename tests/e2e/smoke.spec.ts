@@ -33,7 +33,7 @@ const ROUTES: [string, string][] = [
   ['#buildings', '#bgrid .card'],
   ['#/building/82', '#building h1'],
   ['#building/1251', '#building h1'],
-  ['#builds', '#builds .cbo-layout'],
+  ['#builds', '#builds [data-testid="sbx-reading-tabs"]'],
   ['#list', '#grid .card'],
   ['#civ/Armenians', '#detail h1'],
   ['#/civ/Franks', '#detail h1'],
@@ -137,7 +137,7 @@ test('nav: every entry opens its real page, none opens a planned placeholder', a
     ['#/formations', '[data-testid="formations-page"]'],
     ['#/simulator', '#simwork .simtab'],
     ['#/duel', '#duel-res .duel-win'],
-    ['#/sandbox', '#builds .cbo-layout'],
+    ['#/sandbox', '#builds [data-testid="sbx-reading-tabs"]'],
     ['#/production', '[data-testid="production-page"]'],
   ];
   await page.goto('./');
@@ -504,7 +504,7 @@ test('footer data version links to about-data page with pins and patch notes', a
 
 test('sandbox defaults to free planner without preset catalog and degrades legacy bo links', async ({ page }) => {
   await page.goto('./#/builds');
-  await expect(page.locator('#builds .cbo-layout')).toBeVisible();
+  await expect(page.locator('#builds [data-testid="sbx-reading-tabs"]')).toBeVisible();
   await expect(page.locator('[data-t="build-order"]')).toHaveCount(0);
   await expect(page.getByRole('tablist', { name: '沙盘推演模式' })).toHaveCount(0);
   await page.goto('./#/builds?bo=scouts-18');

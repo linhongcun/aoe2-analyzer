@@ -7,6 +7,7 @@ import type { SandboxReadingSnapshot } from '../../../domain/sandboxTimelineCont
 import type { TimelineChartPrefs } from '../TimelineChart';
 import type { CustomBuildDraft } from './customBuildCodec';
 import type { BaselineRecommendations, PlannerContext } from './plannerAdapter';
+import type { ConfigRevealSection } from './SandboxCounterfactualTab';
 
 export interface CustomBuildResultProps {
   readonly draft: CustomBuildDraft;
@@ -15,6 +16,7 @@ export interface CustomBuildResultProps {
   readonly baseline: CustomBuildPlanResult;
   readonly recommendations: BaselineRecommendations;
   readonly trialKind?: 'bf_1v1' | null;
+  readonly isDefaultPreview?: boolean;
   readonly blackForestChoke?: BlackForestChokeStatus | null;
   readonly shareQuery: string;
   readonly core: Core;
@@ -25,6 +27,7 @@ export interface CustomBuildResultProps {
   readonly suppressAlert?: boolean;
   readonly isDirty?: boolean;
   readonly isSolving?: boolean;
+  readonly isMapSwitching?: boolean;
   readonly solverError?: boolean;
   readonly previewOk?: boolean;
   readonly onGenerate?: () => void;
@@ -35,6 +38,7 @@ export interface CustomBuildResultProps {
   readonly resetOverrides: () => void;
   readonly setStep: (step: number | null) => void;
   readonly onEdit: () => void;
+  readonly onRevealConfigSection?: (section: ConfigRevealSection) => void;
   readonly summaryTotalVillagers?: number | null;
   readonly summaryTargetAge?: 2 | 3 | 4;
   readonly onOpenSummary?: () => void;

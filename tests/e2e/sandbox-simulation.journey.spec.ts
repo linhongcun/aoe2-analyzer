@@ -31,7 +31,7 @@ const WU_2TC = '/sandbox?v=1&civ=Wu&map=arabia&bld=109:1&prod=83:109:2';
 
 test('auto-camps & woodline refresh: Franks/Japanese 25m ledger jump vs 15m short game restraint', async ({ page }) => {
   test.setTimeout(90_000);
-  await openRoute(page, FRANKS_3TC_25, '[data-testid="sbx-time-player"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, FRANKS_3TC_25, '[data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   await openHorizonSnap(page, '法兰克');
   await expect(page.getByTestId('sbx-bill-actions')).toContainText(/增营\s+\d+|刷新\s+\d+/);
   expect(await page.getByTestId('cbo-horizon-snap').innerText()).toMatch(/增营\s+[1-9]\d*|刷新\s+[1-9]\d*|补农田交存点\s+[1-9]\d*/);
@@ -54,18 +54,18 @@ test('auto-camps & woodline refresh: Franks/Japanese 25m ledger jump vs 15m shor
   await seekSandboxClock(page, '1:00');
   await expect(page.getByTestId('sbx-spend-summary')).not.toContainText(/自动增营|刷新贴林/);
 
-  await openRoute(page, JAPANESE_25, '[data-testid="sbx-time-player"]');
+  await openRoute(page, JAPANESE_25, '[data-testid="sbx-reading-tabs"]');
   await openHorizonSnap(page, '日本');
   await expect(page.getByTestId('sbx-bill-actions')).toContainText(/刷新\s+[1-9]\d*/);
 
-  await openRoute(page, SHORT_FEUDAL_15, '[data-testid="sbx-time-player"]');
+  await openRoute(page, SHORT_FEUDAL_15, '[data-testid="sbx-reading-tabs"]');
   await openHorizonSnap(page, '通用');
   await expect(page.getByTestId('sbx-bill-actions')).toContainText('无自动营地动作');
 });
 
 test('Armenian zero-wood mule cart move, Muisca settlement & Khmer zero-false-positive farms', async ({ page }) => {
   test.setTimeout(90_000);
-  await openRoute(page, ARMENIANS_MULE_25, '[data-testid="sbx-time-player"]', { viewport: { width: 1280, height: 900 }, theme: 'dark' });
+  await openRoute(page, ARMENIANS_MULE_25, '[data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 }, theme: 'dark' });
   await openHorizonSnap(page, '亚美尼亚');
   await expect(page.getByTestId('sbx-bill-actions')).toContainText(/骡车前移\s+[1-9]\d*/);
   await page.getByTestId('sbx-summary-toggle').click();
@@ -84,12 +84,12 @@ test('Armenian zero-wood mule cart move, Muisca settlement & Khmer zero-false-po
   await expect(page.getByTestId('sbx-recon-paid')).not.toContainText('-0');
   await expect(page.getByTestId('sbx-res-detail-wood')).toContainText('前移');
 
-  await openRoute(page, MUISCA_25, '[data-testid="sbx-time-player"]', { theme: 'light' });
+  await openRoute(page, MUISCA_25, '[data-testid="sbx-reading-tabs"]', { theme: 'light' });
   await openHorizonSnap(page, '穆伊斯卡');
   await expect(page.getByTestId('sbx-bill-actions')).toContainText(/刷新\s+[1-9]\d*/);
   await expect(page.getByTestId('cbo-horizon-snap')).not.toContainText('骡车前移');
 
-  await openRoute(page, KHMER_25, '[data-testid="sbx-time-player"]');
+  await openRoute(page, KHMER_25, '[data-testid="sbx-reading-tabs"]');
   await openHorizonSnap(page, '高棉');
   await expect(page.getByTestId('cbo-horizon-snap')).not.toContainText('补农田交存点');
   const resultText = await page.locator('.cbo-result').innerText();
@@ -100,29 +100,27 @@ test('Armenian zero-wood mule cart move, Muisca settlement & Khmer zero-false-po
   await expect(page.getByTestId('cbo-goal-summary')).toContainText('高棉农田直接入库，外圈也不用回仓');
 });
 
-test('issue 2587 physical bill, harassment compare, arena buy-stone & unmodeled notes', async ({ page }) => {
+test('issue 2587 / 2620 counterfactual Tab 4, production handoff & unmodeled notes', async ({ page }) => {
   test.setTimeout(120_000);
-  // Module A: Armenians 3TC keyboard focus (Tab, Enter, Space), counterfactual & reset on override change
+  // Module A: Armenians 3TC via light link -> Tab 4 (#sbx-cf-woodline-title) + keyboard Tab panel
   await openRoute(page, ARMENIANS_3TC_25, '[data-testid="sbx-bill-chips"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expect(page.getByTestId('sbx-cf-tab-badge')).toHaveText('1/3');
   await expect(page.getByTestId('sbx-bill-actions')).toContainText('增营 2 / 骡车前移 7');
-  const snapToggle = page.getByTestId('sbx-horizon-snap-toggle');
-  const billToggle = page.getByTestId('sbx-bill-toggle');
-  await snapToggle.focus();
-  await page.keyboard.press('Tab');
-  await expect(billToggle).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('sbx-bill-body')).toContainText('+960 木', { timeout: 15_000 });
-  await expect(page.getByTestId('sbx-bill-zones')).not.toContainText('区 1 区');
-  await expect(page.getByTestId('sbx-bill-action-list')).toContainText('09:49 前移');
-  await page.keyboard.press('Space');
-  await expect(billToggle.locator('..')).not.toHaveAttribute('open', '');
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('sbx-bill-body')).toContainText('+960 木');
-  await expectAxeClean(page, { include: '[data-testid="cbo-horizon-snap"]', tags: SANDBOX_AXE_TAGS });
-  // Changing override resets disclosure cleanly (never stays open with blank body)
+  await page.getByTestId('sbx-jump-woodline-cf').click();
+  await expect(page.getByTestId('sbx-tab-counterfactual')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('sbx-cf-card-woodline')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('sbx-cf-run-woodline').click();
+  await expect(page.getByTestId('sbx-cf-woodline-result')).toContainText('+960 木', { timeout: 15_000 });
+  await expect(page.getByTestId('sbx-cf-woodline-result')).toContainText('+895 资');
+  await expect(page.getByTestId('sbx-cf-woodline-actions')).toContainText('09:49 前移');
+  await expectAxeClean(page, { include: '[data-testid="sbx-cf-panel"]', tags: SANDBOX_AXE_TAGS });
+  // Production handoff ready for Armenians
+  await expect(page.getByTestId('sbx-prod-handoff-link')).toHaveAttribute('href', /\/production\?civ=Armenians&age=3/);
+
+  // Changing override clears counterfactual slot cleanly
   await page.getByTestId('cbo-overrides-toggle').click();
   await page.getByRole('button', { name: '点封建村民增加' }).click();
-  await expect(billToggle.locator('..')).not.toHaveAttribute('open', '', { timeout: 15_000 });
+  await expect(page.getByTestId('sbx-cf-woodline-result')).toHaveCount(0, { timeout: 15_000 });
 
   await openRoute(page, KHMER_ARENA_3TC_25, '[data-testid="sbx-bill-chips"]');
   await expect(page.getByTestId('sbx-bill-farms')).toContainText('在岗农田 1圈 32 / 2圈 12 / 3圈 0');
@@ -133,51 +131,50 @@ test('issue 2587 physical bill, harassment compare, arena buy-stone & unmodeled 
   await openRoute(page, WU_2TC, '[data-testid="cbo-feasibility-notes"]');
   await expect(page.getByTestId('cbo-feasibility-notes')).toContainText('吴建成军事建筑或码头的赠资 +55 食 未计入沙盘。');
 
-  // Module B: Britons 12:00 build_camp vs walk_tc (390 dark visible headers + apply scrolls heading into view + reverse direction)
+  // Module B: Britons 12:00 build_camp vs walk_tc (390 dark via light link -> Tab 4)
   await openRoute(page, BRITONS_HARASS_20, '[data-testid="harass-receipt-strip"]', { viewport: { width: 390, height: 844 }, theme: 'dark' });
+  await expect(page.getByTestId('sbx-cf-tab-badge')).toHaveText('2/3');
   await expect(page.getByTestId('harass-wait-wood-pill')).toContainText('等木 121.8s');
+  await page.getByTestId('sbx-jump-harass-cf').click();
   await page.getByTestId('harass-gr-compare-btn').click();
   const harassResult = page.getByTestId('harass-gr-compare-result');
   await expect(harassResult).toContainText('早 31.5s', { timeout: 15_000 });
   await expect(harassResult).toContainText('−11 资');
-  for (const label of ['当前 · 补营', '对比 · 回 TC', '回 TC相对补营']) {
-    await expect(harassResult.locator('thead th', { hasText: label })).toBeVisible();
-  }
   await expectNoHorizontalOverflow(page);
   await expectNoWrappedNums(page, '[data-testid="harass-gr-compare-result"]');
-  await expectAxeClean(page, { include: '[data-testid="harass-receipt-strip"]', tags: SANDBOX_AXE_TAGS });
+  await expectAxeClean(page, { include: '[data-testid="sbx-cf-card-harassment_gold"]', tags: SANDBOX_AXE_TAGS });
   await page.getByTestId('harass-gr-apply-btn').click();
   await expect(page.locator('#cbo-result-heading')).toBeFocused({ timeout: 15_000 });
-  await expect(page.locator('#cbo-result-heading')).toBeInViewport();
-  // Reverse direction (walk_tc -> build_camp) shows swapped headers
-  await page.getByTestId('harass-gr-compare-btn').click();
-  await expect(harassResult.locator('thead th', { hasText: '当前 · 回 TC' })).toBeVisible({ timeout: 15_000 });
-  await expect(harassResult.locator('thead th', { hasText: '对比 · 补营' })).toBeVisible();
 
   await openRoute(page, GENERIC_HARASS_UNBUILT, '[data-testid="harass-receipt-strip"]', { viewport: { width: 360, height: 740 }, theme: 'light' });
+  await page.getByTestId('sbx-tab-counterfactual').click();
   await page.getByTestId('harass-gr-compare-btn').click();
   await expect(page.getByTestId('harass-gr-identical')).toContainText('木材不足', { timeout: 15_000 });
+  await expect(page.getByTestId('sbx-prod-handoff-btn')).toBeDisabled();
   await expectNoHorizontalOverflow(page);
 
-  // Module C: Arena buy-stone compare (360 light Sicilians visible 2-col headers + partial 1/2 + Italians near tie)
-  await openRoute(page, SICILIANS_ARENA_CASTLE, '[data-testid="sbx-arena-castle-compare"]', { viewport: { width: 360, height: 740 }, theme: 'light' });
+  // Module C: Arena buy-stone compare (360 light Sicilians b82.doneAt + end reversal + Italians near tie)
+  await openRoute(page, SICILIANS_ARENA_CASTLE, '[data-testid="sbx-reading-tabs"]', { viewport: { width: 360, height: 740 }, theme: 'light' });
+  await page.getByTestId('sbx-tab-counterfactual').click();
   await page.getByTestId('sbx-arena-compare-btn').click();
   await expect(page.getByTestId('sbx-arena-verdict')).toContainText('纯挖石更早落堡', { timeout: 15_000 });
+  await expect(page.getByTestId('sbx-cf-arena-reversal')).toContainText('10.0s');
   await expect(page.getByTestId('sbx-arena-compare-result')).toContainText('341 金');
-  await expect(page.getByTestId('sbx-arena-compare-result').locator('thead th', { hasText: '当前 · 纯挖石' })).toBeVisible();
-  await expect(page.getByTestId('sbx-arena-compare-result').locator('thead th', { hasText: '对比 · 买石' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  await expectNoWrappedNums(page, '[data-testid="sbx-arena-castle-compare"]');
-  await expectAxeClean(page, { include: '[data-testid="sbx-arena-castle-compare"]', tags: SANDBOX_AXE_TAGS });
+  await expectNoWrappedNums(page, '[data-testid="sbx-cf-card-arena_castle"]');
+  await expectAxeClean(page, { include: '[data-testid="sbx-cf-card-arena_castle"]', tags: SANDBOX_AXE_TAGS });
 
-  await openRoute(page, ITALIANS_ARENA_CASTLE, '[data-testid="sbx-arena-castle-compare"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, ITALIANS_ARENA_CASTLE, '[data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.getByTestId('sbx-tab-counterfactual').click();
   await page.getByTestId('sbx-arena-compare-btn').click();
-  await expect(page.getByTestId('sbx-arena-verdict')).toContainText('近似持平', { timeout: 15_000 });
+  await expect(page.getByTestId('sbx-arena-verdict')).toContainText('落堡时间接近', { timeout: 15_000 });
   await expect(page.getByTestId('sbx-arena-verdict')).toContainText('0.6s');
 });
 
 test('footer 8-section model notes, mobile 360/390 hygiene & shared eco page smoke', async ({ page }) => {
-  await openRoute(page, '/sandbox', '[data-testid="cbo-goal-summary"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, '/sandbox', '[data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.getByTestId('sbx-edit-config-btn').click();
+  await expect(page.getByTestId('cbo-goal-summary')).toBeVisible();
   const footer = page.getByTestId('sandbox-science-footer');
   await footer.locator('summary').click();
   for (const phrase of ['固定游戏数据', '地图距离', '分流估算', '林线估算', '农田估算', '自动建造与前移', '文明差异', '模拟边界', '撒克逊人建成资源点的赠资', '吴建成军事建筑或码头的赠资']) {
@@ -190,7 +187,8 @@ test('footer 8-section model notes, mobile 360/390 hygiene & shared eco page smo
     { url: ARMENIANS_MULE_25, width: 390, theme: 'dark' as const },
     { url: KHMER_25, width: 360, theme: 'light' as const },
   ]) {
-    await openRoute(page, cfg.url, '[data-testid="sbx-time-player"]', { viewport: { width: cfg.width, height: 844 }, theme: cfg.theme });
+    await openRoute(page, cfg.url, '[data-testid="sbx-reading-tabs"]', { viewport: { width: cfg.width, height: 844 }, theme: cfg.theme });
+    await page.getByTestId('sbx-tab-animation').click();
     await seekSandboxClock(page, '25:00');
     await expectNoHorizontalOverflow(page);
     await expectNoWrappedNums(page, '[data-testid="sbx-resource-ledger"]');

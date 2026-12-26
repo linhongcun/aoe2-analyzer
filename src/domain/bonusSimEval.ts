@@ -5,6 +5,7 @@ import { civs } from '../data';
 import { ECO as eco } from '../data/eco';
 import { ARMENIAN_RESEARCH_IDS, ARMENIAN_RESEARCH_NOTE, armenianContext } from './armenianEconomy';
 import { BENGALI_SPAWN_NOTE } from './bengaliEconomy';
+import { EXTRA_ECO_TECHS } from './bonusUsageCatalog';
 import { classifyCivEffect, simScope, simSupport as currentSimSupport, techAtomicOk } from './buildSimCoverage';
 import { CIV_MECHANISM_KEYS } from './buildSimMechanismMeta';
 import { CHINESE_OPENING_NOTE, chineseContext } from './chineseEconomy';
@@ -117,6 +118,12 @@ const SPECIAL_SIM_LINES: Readonly<Record<string, (b: CivBonusEnt) => BonusSimLin
     const on = currentSimSupport(eco, b.civ, buildOrders).supported && !!armenianContext(eco).research?.length;
     return { on, note: on ? ARMENIAN_RESEARCH_NOTE : UNSUPPORTED_SIM_NOTE };
   },
+  // issue 2623：印加房屋(70)与聚落(2556)各 +5 人口上限计入开局模拟
+  'Incas-0': (b) => {
+    const bld = eco.buildingPop?.civAdd?.Incas?.buildings;
+    const on = bld?.['70'] === 5 && bld?.['2556'] === 5 && currentSimSupport(eco, b.civ, buildOrders).supported;
+    return { on, note: on ? '房屋与聚落人口上限 +5 计入开局模拟' : UNSUPPORTED_SIM_NOTE };
+  },
 };
 
 export function evalBonusSimSlice(): BonusSimSlice {
@@ -133,7 +140,8 @@ export function evalBonusSimSlice(): BonusSimSlice {
     if (b.id === 'Armenians-1') return { techs: [...ARMENIAN_RESEARCH_IDS], treeOnly: false };
     const dat = b.dat.map((d) => d.tech).filter((t) => t > 0);
     const g = gatherLines(b);
-    const techs = [...new Set([...dat, ...g.flatMap((l) => l.techs)])];
+    const extra = EXTRA_ECO_TECHS[b.id] ?? [];
+    const techs = [...new Set([...dat, ...g.flatMap((l) => l.techs), ...extra])];
     const hasTreeEcoOrBt = b.dat.some((d) => d.tech < 0 && (d.eco.length > 0 || d.rules.some((r) => r.fx.some((f) => f.s === 'bt'))));
     return { techs, treeOnly: techs.length === 0 && (hasTreeEcoOrBt || g.length > 0) };
   };

@@ -194,7 +194,7 @@ describe('沙盘同刻阅读模型与五定位里程碑', () => {
       try {
         expect(first.reading.rate).toBe(12);
         expect(first.reading.playback).toBe('paused');
-        expect(first.reading.activeTab).toBe('animation');
+        expect(first.reading.activeTab).toBe('chart');
         expect(first.reading.selectedStepIndex).toBeNull();
       } finally {
         first.unmount();
@@ -244,9 +244,17 @@ describe('沙盘同刻阅读模型与五定位里程碑', () => {
         second.update({ ...baseInput, resultGeneration: 2, restoredSnapshot: null });
         expect(second.reading.rate).toBe(12);
         expect(second.reading.playback).toBe('paused');
-        expect(second.reading.activeTab).toBe('animation');
+        expect(second.reading.activeTab).toBe('chart');
         expect(second.reading.selectedStepIndex).toBeNull();
         expect(second.reading.filter).toBe('all');
+        act(() => second.reading.setActiveTab('counterfactual'));
+        expect(second.reading.activeTab).toBe('counterfactual');
+        const outOfRange = renderReadingHarness({ ...baseInput, urlStep: 999 });
+        try {
+          expect(outOfRange.reading.outOfRangeNotice).toBe('展开步号无效，已忽略。');
+        } finally {
+          outOfRange.unmount();
+        }
       } finally {
         second.unmount();
         Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument });

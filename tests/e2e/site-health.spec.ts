@@ -24,7 +24,7 @@ const ACTIVE_ROUTES: readonly RouteCheck[] = [
   { path: '/techs', ready: '#tgrid .tech-row', h1: /科技/ },
   { path: '/maps', ready: '.map-guide', h1: /地图/ },
   { path: '/bonuses', ready: '#blist li', h1: /文明加成/ },
-  { path: '/sandbox', ready: '#builds .cbo-layout', h1: /沙盘/, axe: true },
+  { path: '/sandbox', ready: '#builds [data-testid="sbx-reading-tabs"]', h1: /沙盘/, axe: true },
   { path: '/dashboard', ready: '#dashboard', h1: /数据看板/ },
   { path: '/simulator', ready: '#simwork .simtab', h1: /科技模拟器/, axe: true },
   { path: '/duel', ready: '#duel-res .duel-win', h1: /单位 PK/, axe: true },

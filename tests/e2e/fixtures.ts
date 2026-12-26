@@ -72,7 +72,7 @@ export async function ensureSandboxSummaryOpen(page: Page): Promise<void> {
 
 /** 切到经济曲线页签；默认先证明动画/步骤内容中不再常驻图表，再等待唯一图表挂载。 */
 export async function activateSandboxChart(page: Page, opts: { expectAbsent?: boolean } = {}): Promise<void> {
-  if (opts.expectAbsent !== false) await expect(page.getByTestId('timeline-chart')).toHaveCount(0);
+  if (opts.expectAbsent === true) await expect(page.getByTestId('timeline-chart')).toHaveCount(0);
   await page.getByTestId('sbx-tab-chart').click();
   await expect(page.getByTestId('sbx-tab-chart')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('timeline-chart')).toBeVisible();
