@@ -97,6 +97,7 @@ export function StrategyArabiaFeudalControls({
             value={minersDraft.text}
             aria-invalid={hasErr('miners') || minersDraft.invalid || undefined}
             onChange={(e) => minersDraft.onChange(e.target.value)}
+            onBlur={minersDraft.onBlur}
           />
           <button type="button" className="st-step-btn" aria-label="增加受扰矿工" disabled={state.miners >= 200} onClick={() => { minersDraft.clear(); onChangeState({ ...state, miners: Math.min(200, state.miners + 1) }); }}>
             <Icon name="plus" className="ic" />
@@ -132,6 +133,7 @@ export function StrategyArabiaFeudalControls({
             value={hideDraft.text}
             aria-invalid={hasErr('hide') || hideDraft.invalid || undefined}
             onChange={(e) => hideDraft.onChange(e.target.value)}
+            onBlur={hideDraft.onBlur}
           />
           <span className="st-muted-xs">秒（与转矿方案并列对照，绝不相加）</span>
         </div>

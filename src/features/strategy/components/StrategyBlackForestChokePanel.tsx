@@ -120,6 +120,7 @@ export function StrategyBlackForestChokeControls({
             placeholder="读取中"
             aria-invalid={hasErr('w') || hasErr('wsrc') || widthDraft.invalid || undefined}
             onChange={(e) => widthDraft.onChange(e.target.value)}
+            onBlur={widthDraft.onBlur}
           />
           <span className="st-muted-xs">手动修改后切规模仍保留自定义值</span>
         </div>
@@ -156,6 +157,7 @@ export function StrategyBlackForestChokeControls({
             value={buildersDraft.text}
             aria-invalid={hasErr('b') || buildersDraft.invalid || undefined}
             onChange={(e) => buildersDraft.onChange(e.target.value)}
+            onBlur={buildersDraft.onBlur}
           />
           <button type="button" className="st-step-btn" aria-label="增加施工村民" disabled={state.builders >= 200} onClick={() => { buildersDraft.clear(); onChangeState({ ...state, builders: Math.min(200, state.builders + 1) }); }}>
             <Icon name="plus" className="ic" />

@@ -7,6 +7,7 @@ import {
   buildArabiaFeudalMatrix56,
   computeArabiaFeudal,
   createDefaultArabiaFeudalState,
+  defaultArabiaRaiderForCiv,
   encodeArabiaFeudalQuery,
   parseArabiaFeudalQuery,
   sanitizeArabiaFeudalForCiv,
@@ -136,7 +137,10 @@ export const arabiaFeudalAdapter: StrategyTopicAdapter<ArabiaFeudalState> = {
     const rt = getStrategyAdapterRuntimeCtx();
     return parseArabiaFeudalQuery(sp, rt.core, rt.trees, shared.civ);
   },
-  encodeQuery: (state) => encodeArabiaFeudalQuery(state),
+  encodeQuery: (state, _size, _model, shared) => {
+    const rt = getStrategyAdapterRuntimeCtx();
+    return encodeArabiaFeudalQuery(state, defaultArabiaRaiderForCiv(rt.core, rt.trees, shared.civ));
+  },
   onSizeChange: (prev) => prev,
   onCivOrAgeChange(prev, nextShared, deps) {
     return sanitizeArabiaFeudalForCiv(prev, nextShared.civ, deps.core, deps.trees);

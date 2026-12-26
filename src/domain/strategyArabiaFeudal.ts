@@ -66,6 +66,13 @@ export function availableArabiaRaiders(core: Core, trees: Trees, civ: string): r
     .filter(Boolean);
 }
 
+/** issue 2645 R2 P2-1: 省略 raider 时为无斥候文明（如 6 美洲文明）自动选用首个合法封建快攻兵种。 */
+export function defaultArabiaRaiderForCiv(core: Core | null, trees: Trees | null, civ: string): number {
+  if (!core || !trees) return 448;
+  if (unitUsableInAge(core, trees, civ, 448, 2)) return 448;
+  return availableArabiaRaiders(core, trees, civ)[0]?.id ?? 448;
+}
+
 export function parseArabiaFeudalQuery(
   sp: URLSearchParams,
   core: Core | null,
@@ -73,7 +80,8 @@ export function parseArabiaFeudalQuery(
   civ: string,
 ): { readonly state: ArabiaFeudalState; readonly invalidFields: readonly StrategyInvalidField[]; readonly droppedNotices: readonly string[] } {
   const invalid: StrategyInvalidField[] = [];
-  const raiderId = parseStrictIntParam(sp, 'raider', '快攻兵种', 1, 9999, 448, invalid, 'st-feudal-raider');
+  const defaultRaider = defaultArabiaRaiderForCiv(core, trees, civ);
+  const raiderId = parseStrictIntParam(sp, 'raider', '快攻兵种', 1, 9999, defaultRaider, invalid, 'st-feudal-raider');
   const miners = parseStrictIntParam(sp, 'miners', '受扰矿工', 1, 200, 4, invalid, 'st-feudal-miners');
   const hideSeconds = parseStrictIntParam(sp, 'hide', '躲避秒数', 0, 3600, 30, invalid, 'st-feudal-hide');
 
@@ -100,9 +108,12 @@ export function parseArabiaFeudalQuery(
   return { state: { raiderId, miners, action, hideSeconds }, invalidFields: invalid, droppedNotices: [] };
 }
 
-export function encodeArabiaFeudalQuery(state: ArabiaFeudalState): Readonly<Record<string, string | undefined>> {
+export function encodeArabiaFeudalQuery(
+  state: ArabiaFeudalState,
+  defaultRaiderId = 448,
+): Readonly<Record<string, string | undefined>> {
   return {
-    raider: state.raiderId !== 448 ? String(state.raiderId) : undefined,
+    raider: state.raiderId !== defaultRaiderId ? String(state.raiderId) : undefined,
     miners: state.miners !== 4 ? String(state.miners) : undefined,
     act: state.action !== 'relocate' ? state.action : undefined,
     hide: state.hideSeconds !== 30 ? String(state.hideSeconds) : undefined,

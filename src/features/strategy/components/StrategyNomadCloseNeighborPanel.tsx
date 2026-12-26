@@ -119,6 +119,7 @@ export function StrategyNomadCloseControls({
           value={gapDraft.text}
           aria-invalid={hasErr('gap') || gapDraft.invalid || undefined}
           onChange={(e) => gapDraft.onChange(e.target.value)}
+          onBlur={gapDraft.onBlur}
         />
       </div>
 
@@ -139,6 +140,7 @@ export function StrategyNomadCloseControls({
             placeholder="读取中"
             aria-invalid={hasErr('d1') || hasErr('d1src') || d1Draft.invalid || undefined}
             onChange={(e) => d1Draft.onChange(e.target.value)}
+            onBlur={d1Draft.onBlur}
           />
         </div>
         <div className="st-field">
@@ -157,6 +159,7 @@ export function StrategyNomadCloseControls({
             placeholder="读取中"
             aria-invalid={hasErr('d2') || hasErr('d2src') || d2Draft.invalid || undefined}
             onChange={(e) => d2Draft.onChange(e.target.value)}
+            onBlur={d2Draft.onBlur}
           />
         </div>
       </div>
@@ -197,6 +200,7 @@ export function StrategyNomadCloseControls({
             value={buildersDraft.text}
             aria-invalid={hasErr('b') || buildersDraft.invalid || undefined}
             onChange={(e) => buildersDraft.onChange(e.target.value)}
+            onBlur={buildersDraft.onBlur}
           />
           <button type="button" className="st-step-btn" aria-label="增加施工村民" disabled={state.builders >= 200} onClick={() => { buildersDraft.clear(); onChangeState({ ...state, builders: Math.min(200, state.builders + 1) }); }}>
             <Icon name="plus" className="ic" />

@@ -667,7 +667,7 @@
               "column": "B",
               "summary": "黄金交存量提升百分之十，零科技每人每分采金高于通用标准。",
               "condition": "全时代对金矿交存自动生效，同样停采或转矿时长下少采黄金更多。",
-              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "马里黄金交存量加成", "minAge": 2 },
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "马里黄金交存量加成", "minAge": 1 },
               "participates": "calculated"
             },
             {

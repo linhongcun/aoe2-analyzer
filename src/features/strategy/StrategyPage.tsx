@@ -229,20 +229,42 @@ export default function StrategyPage({
     return adapter.parseQuery(searchParams, activeSize, model, shared);
   }, [adapter, core, trees, searchParams, activeSize, model, shared]);
 
-  const [draftErrors, setDraftErrors] = useState<Readonly<Record<string, StrategyInvalidField>>>({});
+  const scopeKey = `${activeMap}:${activeTopic}:${activeSize}`;
+  const scopeKeyRef = useRef(scopeKey);
+  useEffect(() => { scopeKeyRef.current = scopeKey; }, [scopeKey]);
+  const [draftErrorsByScope, setDraftErrorsByScope] = useState<Readonly<Record<string, Readonly<Record<string, StrategyInvalidField>>>>>({});
   const [resetSeq, setResetSeq] = useState(0);
-  const reportDraftError = useCallback((key: string, field: StrategyInvalidField | null) => {
-    setDraftErrors((prev) => {
+  const reportDraftError = useCallback((key: string, field: StrategyInvalidField | null, targetScope?: string) => {
+    const sk = targetScope ?? scopeKeyRef.current;
+    setDraftErrorsByScope((prev) => {
+      const bucket = prev[sk];
       if (field === null) {
-        if (!(key in prev)) return prev;
-        const next = { ...prev };
-        delete next[key];
-        return next;
+        if (!bucket || !(key in bucket)) return prev;
+        const nextBucket = { ...bucket };
+        delete nextBucket[key];
+        if (Object.keys(nextBucket).length === 0) {
+          const next = { ...prev };
+          delete next[sk];
+          return next;
+        }
+        return { ...prev, [sk]: nextBucket };
       }
-      return { ...prev, [key]: field };
+      return { ...prev, [sk]: { ...(bucket ?? {}), [key]: field } };
     });
   }, []);
-  const draftCtxValue = useMemo(() => ({ resetSeq, reportDraftError }), [resetSeq, reportDraftError]);
+  const clearScopeDraftErrors = useCallback((sk?: string) => {
+    if (!sk) {
+      setDraftErrorsByScope({});
+      return;
+    }
+    setDraftErrorsByScope((prev) => {
+      if (!(sk in prev)) return prev;
+      const next = { ...prev };
+      delete next[sk];
+      return next;
+    });
+  }, []);
+  const draftCtxValue = useMemo(() => ({ scopeKey, resetSeq, reportDraftError }), [scopeKey, resetSeq, reportDraftError]);
 
   const invalidFields: readonly StrategyInvalidField[] = useMemo(() => {
     const list: StrategyInvalidField[] = [...baseParsed.invalidFields];
@@ -256,9 +278,12 @@ export default function StrategyPage({
       });
     }
     if (parsed?.invalidFields.length) list.push(...parsed.invalidFields);
-    for (const f of Object.values(draftErrors)) list.push(f);
+    const activeBucket = draftErrorsByScope[scopeKey];
+    if (activeBucket) {
+      for (const f of Object.values(activeBucket)) list.push(f);
+    }
     return list;
-  }, [baseParsed.invalidFields, ageInvalid, supportedAges, parsed, draftErrors]);
+  }, [baseParsed.invalidFields, ageInvalid, supportedAges, parsed, draftErrorsByScope, scopeKey]);
 
   const [statusNote, setStatusNote] = useState('');
   const [manualCopyState, setManualCopyState] = useState<{ url: string; qs: string } | null>(null);
@@ -301,20 +326,20 @@ export default function StrategyPage({
     saveCurrentTopicExtra();
     topicGenRef.current += 1;
     setManualCopyState(null);
-    setDraftErrors({});
+    clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
     setStatusNote('');
     const reg = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === nextMap) ?? STRATEGY_MAP_REGISTRY[0]!;
     const targetDefaultAge = getTopicContent(reg.mapId, reg.defaultTopic)?.defaultAge ?? 3;
     commitUrl(reg.mapId, reg.defaultTopic, reg.defaultSize, undefined, undefined, targetDefaultAge, {}, 'push');
-  }, [activeMap, saveCurrentTopicExtra, commitUrl]);
+  }, [activeMap, saveCurrentTopicExtra, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   const handleSelectTopic = useCallback((nextTopic: StrategyTopicSlug) => {
     if (nextTopic === activeTopic) return;
     saveCurrentTopicExtra();
     topicGenRef.current += 1;
     setManualCopyState(null);
-    setDraftErrors({});
+    clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
     setStatusNote('');
     const nextContent = getTopicContent(activeMap, nextTopic);
@@ -356,12 +381,12 @@ export default function StrategyPage({
       }
     }
     commitUrl(activeMap, nextTopic, activeSize, keepCiv, keepOpp, keepAge, restoreExtra, 'push');
-  }, [activeTopic, activeMap, activeSize, age, baseParsed.state.civ, baseParsed.state.opp, adapterOverrides, loadedAdapters, deps, core, trees, model, saveCurrentTopicExtra, commitUrl]);
+  }, [activeTopic, activeMap, activeSize, age, baseParsed.state.civ, baseParsed.state.opp, adapterOverrides, loadedAdapters, deps, core, trees, model, saveCurrentTopicExtra, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   const handleSelectSize = useCallback((nextSize: MapMatchSize) => {
     if (nextSize === activeSize || !adapter || !parsed || !core || !trees) return;
     setManualCopyState(null);
-    setDraftErrors({});
+    clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
     setStatusNote(`已按 ${nextSize} 更新样本和默认条件。`);
     const nextModel = getLoadedMapModel(activeMap, nextSize) ?? null;
@@ -370,16 +395,16 @@ export default function StrategyPage({
     const nextExtra = adapter.encodeQuery(nextState, nextSize, nextModel, { ...shared, size: nextSize });
     savedExtraByTopicRef.current.set(aKey, { size: nextSize, civ, opp, age, extra: nextExtra });
     commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace');
-  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp, aKey, commitUrl]);
+  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp, aKey, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   const handleResetTopic = useCallback(() => {
     savedExtraByTopicRef.current.delete(aKey);
     setManualCopyState(null);
-    setDraftErrors({});
+    clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
     setStatusNote('已恢复默认条件。');
     commitUrl(activeMap, activeTopic, activeSize, undefined, undefined, defaultAge, {}, 'replace');
-  }, [aKey, activeMap, activeTopic, activeSize, defaultAge, commitUrl]);
+  }, [aKey, activeMap, activeTopic, activeSize, defaultAge, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   // 原子共享字段变更（P1-1）：文明/时代与联动清理合并为单次 URL 提交
   const handleChangeShared = useCallback((patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp' | 'age'>>) => {

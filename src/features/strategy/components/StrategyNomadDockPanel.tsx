@@ -92,6 +92,7 @@ export function StrategyNomadDockControls({
             value={boatsDraft.text}
             aria-invalid={hasErr('boats') || boatsDraft.invalid || undefined}
             onChange={(e) => boatsDraft.onChange(e.target.value)}
+            onBlur={boatsDraft.onBlur}
           />
           <button
             type="button" className="st-step-btn" aria-label="增加渔船" disabled={state.boats >= 12}
@@ -137,6 +138,7 @@ export function StrategyNomadDockControls({
             aria-label="自定义深海鱼水路距离"
             aria-invalid={hasErr('fdist') || hasErr('fsrc') || distDraft.invalid || undefined}
             onChange={(e) => distDraft.onChange(e.target.value)}
+            onBlur={distDraft.onBlur}
           />
           <span className="st-muted-xs">格（自定义后切规模保留数值）</span>
         </div>
@@ -153,6 +155,7 @@ export function StrategyNomadDockControls({
             value={minDraft.text}
             aria-invalid={hasErr('min') || minDraft.invalid || undefined}
             onChange={(e) => minDraft.onChange(e.target.value)}
+            onBlur={minDraft.onBlur}
           />
           <span className="st-muted-xs">分钟（自船坞完工起算）</span>
         </div>

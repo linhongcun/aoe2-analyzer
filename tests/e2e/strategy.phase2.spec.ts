@@ -220,3 +220,142 @@ test('R1 P1-3, P2-1, P2-3 & P2-4: invalid raiders, hill-control age change, team
   expect(page.url()).not.toContain('u=74');
   await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
 });
+
+test('R2 P1-1: key-by-key two-decimal typing keeps leading zero after dot until blur', async ({ page }) => {
+  // Nomad fish dist 3.05 -> 16.45 min, blur normalizes & reload preserves; also 0.01
+  await openRoute(page, '/strategy?map=nomad&topic=dock-boom', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const fdist = page.locator('#st-dock-fdist');
+  await fdist.selectText();
+  await fdist.pressSequentially('3.05', { delay: 140 });
+  await expect(fdist).toHaveValue('3.05');
+  expect(page.url()).toContain('fdist=3.05');
+  expect(page.url()).toContain('fsrc=custom');
+  await expect(page.locator('#strategy-results')).toContainText('16.45 分钟回本');
+  await fdist.blur();
+  await expect(fdist).toHaveValue('3.05');
+  await page.reload();
+  await expect(page.locator('#strategy-results')).toContainText('16.45 分钟回本');
+
+  const fdist2 = page.locator('#st-dock-fdist');
+  await fdist2.selectText();
+  await fdist2.pressSequentially('0.01', { delay: 140 });
+  await expect(fdist2).toHaveValue('0.01');
+  expect(page.url()).toContain('fdist=0.01');
+
+  // Close-neighbor gap 18.05, self drop 15.05 (delta ~ -14.03s), opp drop 9.03
+  await openRoute(page, '/strategy?map=nomad&topic=close-neighbor', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const gap = page.locator('#st-close-gap');
+  await gap.selectText();
+  await gap.pressSequentially('18.05', { delay: 140 });
+  await expect(gap).toHaveValue('18.05');
+  expect(page.url()).toContain('gap=18.05');
+
+  const d1 = page.locator('#st-close-d1');
+  await d1.selectText();
+  await d1.pressSequentially('15.05', { delay: 140 });
+  await expect(d1).toHaveValue('15.05');
+  expect(page.url()).toContain('d1=15.05');
+  await expect(page.locator('#strategy-results')).toContainText('-14.03 秒');
+
+  const d2 = page.locator('#st-close-d2');
+  await d2.selectText();
+  await d2.pressSequentially('9.03', { delay: 140 });
+  await expect(d2).toHaveValue('9.03');
+  expect(page.url()).toContain('d2=9.03');
+});
+
+test('R2 P1-2: Back and Ctrl+K clear cross-scope draft errors while same-scope edits preserve sibling errors', async ({ page }) => {
+  // 1) Nomad 7 boats -> close-neighbor -> clear gap -> Back -> 15.67 min & copy enabled
+  await openRoute(page, '/strategy?map=nomad&topic=dock-boom&boats=7', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('15.67 分钟回本');
+  await page.getByRole('button', { name: '近邻拍堡' }).click();
+  await expect(page.locator('#st-close-gap')).toBeVisible();
+  await page.locator('#st-close-gap').selectText();
+  await page.locator('#st-close-gap').press('Backspace');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#strategy-results')).toContainText('15.67 分钟回本');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeEnabled();
+
+  // 2) Nomad 7 boats -> Black Forest -> clear width -> Back -> healthy
+  await page.getByRole('button', { name: '黑森林战略' }).click();
+  await expect(page.locator('#st-choke-w')).toBeVisible();
+  await page.locator('#st-choke-w').selectText();
+  await page.locator('#st-choke-w').press('Backspace');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#strategy-results')).toContainText('15.67 分钟回本');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+
+  // 3) Clear Nomad fish dist -> Ctrl+K search 高地控坡 + Enter -> Arabia hill-control 16.25 / 0
+  await page.locator('#st-dock-fdist').selectText();
+  await page.locator('#st-dock-fdist').press('Backspace');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  const searchInput = page.locator('[role="dialog"] input[type="search"], [role="dialog"] input').first();
+  await expect(searchInput).toBeVisible();
+  await searchInput.fill('高地控坡');
+  await expect(page.locator('[role="dialog"]')).toContainText('高地控坡');
+  await searchInput.press('Enter');
+  await expect(page.locator('#strategy-results')).toContainText('16.25');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+
+  // 4) Same-scope edit of field A must NOT wipe sibling field B bad draft
+  await openRoute(page, '/strategy?map=nomad&topic=dock-boom', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.locator('#st-dock-boats').selectText();
+  await page.locator('#st-dock-boats').press('Backspace');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('渔船');
+  await page.locator('#st-dock-min').selectText();
+  await page.locator('#st-dock-min').pressSequentially('15', { delay: 80 });
+  await expect(page.locator('#st-dock-boats')).toHaveValue('');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('渔船');
+});
+
+test('R2 P1-3, P2-1 & P2-2: same-value replacement sets custom, Mayans default raider & Malians minAge 1', async ({ page }) => {
+  // P1-3a: Black Forest 4v4 unedited -> 1v1 follows sample (5); retyping 8 -> custom survives 1v1 (8)
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '1v1' }).click();
+  await expect(page.locator('#st-choke-w')).toHaveValue('5');
+  await page.getByRole('button', { name: '4v4' }).click();
+  await expect(page.locator('#st-choke-w')).toHaveValue('8');
+  await page.locator('#st-choke-w').selectText();
+  await page.locator('#st-choke-w').pressSequentially('8', { delay: 100 });
+  expect(page.url()).toContain('w=8');
+  expect(page.url()).toContain('wsrc=custom');
+  await page.getByRole('button', { name: '1v1' }).click();
+  await expect(page.locator('#st-choke-w')).toHaveValue('8');
+  await expect(page.locator('#strategy-results')).toContainText('40 石 / 48.0 秒');
+
+  // P1-3b: Nomad 2v2 unedited -> 1v1 follows sample (3.71); retyping 3 -> custom survives 1v1 (3, 16.42)
+  await openRoute(page, '/strategy?map=nomad&topic=dock-boom&size=2v2', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '1v1' }).click();
+  await expect(page.locator('#st-dock-fdist')).toHaveValue('3.71');
+  await page.getByRole('button', { name: '2v2' }).click();
+  await expect(page.locator('#st-dock-fdist')).toHaveValue('3');
+  await page.locator('#st-dock-fdist').selectText();
+  await page.locator('#st-dock-fdist').pressSequentially('3', { delay: 100 });
+  expect(page.url()).toContain('fdist=3');
+  expect(page.url()).toContain('fsrc=custom');
+  await page.getByRole('button', { name: '1v1' }).click();
+  await expect(page.locator('#st-dock-fdist')).toHaveValue('3');
+  await expect(page.locator('#strategy-results')).toContainText('16.42 分钟回本');
+
+  // P2-1: Mayans omitting raider uses legal archer (no alert, copy enabled); explicit raider=448 blocks
+  await openRoute(page, '/strategy?map=arabia&topic=feudal-pressure&civ=Mayans', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('#strategy-results')).not.toContainText('待加载');
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeEnabled();
+
+  await openRoute(page, '/strategy?map=arabia&topic=feudal-pressure&civ=Mayans&raider=448', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('快攻兵种');
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
+
+  // P2-2: Malians evidence shows 黑暗时代起 (not 封建时代起)
+  await openRoute(page, '/strategy?map=arabia&topic=feudal-pressure&civ=Malians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '查看马里依据' }).first().click();
+  const maliDl = page.locator('.st-evidence-dl').first();
+  await expect(maliDl).toBeVisible();
+  await expect(maliDl).toContainText('适用时代：黑暗时代起');
+  await expect(maliDl).not.toContainText('适用时代：封建时代起');
+});

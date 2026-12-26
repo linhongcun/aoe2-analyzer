@@ -218,6 +218,7 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
     expect(maliHl.summary).not.toContain('免费');
     expect(maliHl.condition).not.toContain('免费');
     expect(maliHl.participates).toBe('calculated');
+    expect((maliHl.evidenceRef as { minAge?: number }).minAge).toBe(1);
 
     const korHl = rawStrategies.maps.find((m) => m.mapId === 'black-forest')!.topics.find((t) => t.slug === 'chokepoint')!.highlights.find((h) => h.civ === 'Koreans')!;
     expect(korHl.summary).toContain('神机箭');

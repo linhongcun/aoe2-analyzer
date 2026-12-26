@@ -10,11 +10,15 @@ import {
   parseArabiaHillQuery,
 } from '../../src/domain/strategyArabiaHill';
 import {
+  availableArabiaRaiders,
   buildArabiaFeudalMatrix56,
   computeArabiaFeudal,
   createDefaultArabiaFeudalState,
+  defaultArabiaRaiderForCiv,
+  encodeArabiaFeudalQuery,
   parseArabiaFeudalQuery,
 } from '../../src/domain/strategyArabiaFeudal';
+import { civs } from '../../src/data';
 import { trees } from './helpers';
 
 const arabiaModel = (size: '1v1' | '2v2' | '3v3' | '4v4') =>
@@ -94,5 +98,28 @@ describe('Arabia hill-control & feudal-pressure domain engines (issue 2645)', ()
     // R1 P1-4: Malians zero-tech gold/min reflects +10% dropoff (19.52 vs generic 17.74)
     expect(matrix.find((r) => r.civEn === 'Malians')?.goldPerMin).toBeCloseTo(19.5175, 3);
     expect(matrix.find((r) => r.civEn === 'Britons')?.goldPerMin).toBeCloseTo(17.7432, 3);
+  });
+
+  it('R2 P2-1: all 56 civs default to a legal raider when raider param is omitted, while explicit raider=448 fails for scoutless civs', () => {
+    expect(civs).toHaveLength(56);
+    const scoutless: string[] = [];
+    for (const c of civs) {
+      const parsed = parseArabiaFeudalQuery(new URLSearchParams(''), CORE, trees, c.en);
+      expect(parsed.invalidFields, `${c.en} omitted raider`).toEqual([]);
+      const legalIds = availableArabiaRaiders(CORE, trees, c.en).map((u) => u.id);
+      expect(legalIds, `${c.en} default raider legal`).toContain(parsed.state.raiderId);
+      const comp = computeArabiaFeudal(parsed.state, '1v1', c.en, 'Britons', arabiaModel('1v1'), CORE, trees);
+      expect(comp.raiderUsable, `${c.en} raiderUsable`).toBe(true);
+      const defId = defaultArabiaRaiderForCiv(CORE, trees, c.en);
+      expect(encodeArabiaFeudalQuery(parsed.state, defId).raider, `${c.en} omits default`).toBeUndefined();
+      if (!legalIds.includes(448)) {
+        scoutless.push(c.en);
+        const explicitScout = parseArabiaFeudalQuery(new URLSearchParams('raider=448'), CORE, trees, c.en);
+        expect(explicitScout.invalidFields.some((f) => f.param === 'raider'), `${c.en} explicit 448`).toBe(true);
+      }
+    }
+    expect(scoutless).toContain('Mayans');
+    expect(scoutless).toHaveLength(6);
+    expect(parseArabiaFeudalQuery(new URLSearchParams(''), CORE, trees, 'Mayans').state.raiderId).toBe(4);
   });
 });
