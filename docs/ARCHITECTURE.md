@@ -2,11 +2,11 @@
 
 ## 产品边界
 
-本站是 AoE2 DE 的简体中文资料与计算工具，提供游戏资料查询、对局计划、经济计算、战术工具和赛后复盘。它是静态客户端应用：不读取游戏客户端的实时局势，不提供账号或服务端存档，也不把计算结果表述为最佳策略或胜负保证。数据与工具只覆盖当前明确建模的范围。
+本站是 AoE2 DE 的简体中文资料与计算工具，提供游戏资料查询、战斗模拟、经济与沙盘推演、战略分析及数据看板（含 1v1 无贸易模型参考）。它是静态客户端应用：不读取游戏客户端的实时局势，不提供账号或服务端存档，也不把计算结果表述为最佳策略或胜负保证。数据与工具只覆盖当前明确建模的范围。
 
 ## 产品结构
 
-首页与导航的四个任务组由 [SECTION_GROUPS](../src/shared/nav/pageRegistry.ts) 定义：**开局与对局**、**战斗与属性**、**生产与经济**和**资料**。开局与对局组支持开局、搭配、团队协作和复盘；战斗与属性组比较单位、科技与攻城；生产与经济组比较资源、供给与投入收益；资料组提供文明、单位、科技和建筑目录及版本说明。
+首页与导航的四个任务组由 [SECTION_GROUPS](../src/shared/nav/pageRegistry.ts) 定义：**战斗模拟**（`combat`）、**经济与建造**（`economy`，含「沙盘与产能」「建造与金流」子组）、**数据看板**（`dashboard`，`#/dashboards/*` 客观实算看板与 1 项 1v1 无贸易模型参考）和**资料百科**（`reference`）。版本说明页（`about-data`）经 `PLACEMENT_ALLOWLIST` 从顶栏版本徽章与页脚进入，不计入上述任务组。具体页面名单与轨道归属以 [pageRegistry.ts](../src/shared/nav/pageRegistry.ts) 为唯一登记表。
 
 主要代码边界：应用与路由在 [src/app](../src/app/)；各页面在 [src/features](../src/features/)；共享组件与样式在 [src/shared](../src/shared/)；纯领域规则在 [src/domain](../src/domain/)；运行时数据适配器在 [src/data](../src/data/)，跟踪的数据载荷集中在 [data](DATA-LAYOUT.md)（只放 JSON；Markdown 只放 `docs/`，代码不读它的正文）；生成流程在 [scripts](../scripts/)。
 
@@ -66,7 +66,7 @@ flowchart LR
 
 专题数据经类型化入口读取（#1031）：`src/data/garrisonHosts.ts` 的 `GARRISON_HOST_IDS: readonly number[]`、`mapCatalog.ts` 的 `MAP_CATALOG`（保留 JSON 推导类型），以及 `relicIncome.ts` 的 `RELIC_INCOME_RAW: unknown`（调用方继续用 `validRelicIncomeData` 校验）。原按需读地图与圣物的消费方动态 import TS 入口，保留加载失败与重试行为。
 
-地图的战术查询经条目协调器串行写。同文档原生 hash 导航的 `history.state === null` 不是冷启的 `idx: 0`，需要记录实际 PUSH 身份，不能按默认 key 推测历史。工具的原图、原卡回程由地图战术层负责。
+同文档 `HashRouter` 导航条目身份与跨工具返回标记（如 `formationReturn`）由 [src/shared/utils/navigationEntry.tsx](../src/shared/utils/navigationEntry.tsx)（`NavigationEntryProvider`）跟踪；全站路由滚位恢复、前向落焦与防污染取消机制由 [src/app/navigation/](../src/app/navigation/)（`RouteScrollProvider`、`useRouteScrollCoordinator`、`usePortalNavigationCoordinator`）统一协调。
 
 检查器 `ui-data-json` 禁止 `src/features/`、`src/shared/`、`src/app/` 直接 import `src/data/**/*.json` 或现位于 `data/game/**/*.json` 的载荷，静态、动态与 type import 同样计入。功能目录自带 JSON，以及迁出的 `data/content/`、`data/reference/` 内容不受该规则限制；domain 对非核心专题 JSON 的读取也不因此扩大限制。
 
