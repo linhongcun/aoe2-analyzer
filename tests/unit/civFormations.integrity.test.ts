@@ -9,6 +9,7 @@ import { civFormationContent, civFormationPlaybooks } from '../../src/data/civFo
 import { CORE } from '../../src/data/core';
 import { litTreeIds } from '../../src/domain/availabilityAge';
 import { formationLineup, type CivFormationRoute } from '../../src/domain/civFormations';
+import { FUN_FORMATION_CIVS } from '../../src/domain/civFormationLegacyRedirect';
 import type { Trees } from '../../src/domain/types';
 
 const trees = treesJson as unknown as Trees;
@@ -138,7 +139,7 @@ describe('Civ formations data integrity & schema invariants (all 56 civs)', () =
     ]);
 
     for (const entry of civFormationContent) {
-      const formalImperial = entry.routes.filter((r) => r.age === 4 && r.candidate !== true);
+      const formalImperial = entry.routes.filter((r) => r.age === 4 && r.candidate !== true && r.style !== 'fun');
       expect(formalImperial.length, `${entry.civ} has formal imperial route`).toBeGreaterThan(0);
       expect(
         entry.routes.some((r) => r.age === 2 && r.candidate !== true),
@@ -219,5 +220,66 @@ describe('Civ formations data integrity & schema invariants (all 56 civs)', () =
     for (const ok of ['先花300食300金研究', '研究费高达8815，成型慢', '每名50 木、0 金']) {
       expect(checkMutate('Franks', 'franks-paladin-skirmisher', (r) => { r.weakness = ok; r.choiceWeaknesses![0] = ok; }).some((p) => p.message.includes('bare-entity-id')), ok).toBe(false);
     }
+  });
+
+  it('issue 2635: enforces 10 fun routes, exact FUN_FORMATION_CIVS match, strict Ajv negatives & semantic garrison checks', () => {
+    const funEntries = civFormationContent.flatMap((e) => e.routes.filter((r) => r.style === 'fun').map((r) => [e.civ, r] as const));
+    expect(funEntries).toHaveLength(10);
+    expect(new Set(funEntries.map(([c]) => c))).toEqual(new Set(FUN_FORMATION_CIVS));
+
+    const baseInput = {
+      formations: structuredClone(formations),
+      civs,
+      units: CORE.units,
+      buildings: CORE.buildings,
+      techs: CORE.techs,
+      trees,
+      playbooks: civFormationPlaybooks,
+      armyResearch: ARMY_RESEARCH,
+    };
+    expect(validateDocument('data/content/civ-formations.json', baseInput.formations).valid).toBe(true);
+    expect(formationSkeletonProblems(baseInput)).toEqual([]);
+
+    const schemaMut = (civEn: string, routeId: string, mutate: (r: Record<string, unknown>) => void) => {
+      const cloned = structuredClone(formations) as unknown as Array<{ civ: string; routes: Array<Record<string, unknown>> }>;
+      const target = cloned.find((e) => e.civ === civEn)!.routes.find((r) => r.id === routeId)!;
+      mutate(target);
+      return validateDocument('data/content/civ-formations.json', cloned);
+    };
+    expect(schemaMut('Koreans', 'koreans-fun-fire-lancer-keep', (r) => { r.age = 3; }).valid).toBe(false);
+    expect(schemaMut('Koreans', 'koreans-fun-fire-lancer-keep', (r) => { r.goldTier = 'balanced'; }).valid).toBe(false);
+    expect(schemaMut('Koreans', 'koreans-fun-fire-lancer-keep', (r) => { r.candidate = true; }).valid).toBe(false);
+    expect(schemaMut('Koreans', 'koreans-fun-fire-lancer-keep', (r) => { delete r.funCategory; }).valid).toBe(false);
+    expect(schemaMut('Bohemians', 'bohemians-fun-hussite-fortress', (r) => { r.duelBuildings = []; }).valid).toBe(false);
+    expect(schemaMut('Koreans', 'koreans-fun-fire-lancer-keep', (r) => {
+      (r.duelBuildings as Array<Record<string, unknown>>)[0]!.pos = 'mid';
+    }).valid).toBe(false);
+    expect(schemaMut('Koreans', 'koreans-fun-fire-lancer-keep', (r) => {
+      ((r.duelBuildings as Array<Record<string, unknown>>)[0]!.garrison as Array<Record<string, unknown>>)[0]!.entry = 'enter';
+    }).valid).toBe(false);
+    expect(schemaMut('Franks', 'franks-paladin-skirmisher', (r) => { r.sameTopicRouteId = 'franks-feudal-scouts'; }).valid).toBe(false);
+
+    const semMut = (civEn: string, routeId: string, mutate: (r: Record<string, unknown>) => void) => {
+      const cloned = structuredClone(formations) as unknown as Array<{ civ: string; routes: Array<Record<string, unknown>> }>;
+      const target = cloned.find((e) => e.civ === civEn)!.routes.find((r) => r.id === routeId)!;
+      mutate(target);
+      return formationSkeletonProblems({ ...baseInput, formations: cloned });
+    };
+    // 普通驻军 83 误填 deposit 必须由语义校验拦下
+    expect(semMut('Malians', 'malians-fun-tigui-tc-push', (r) => {
+      ((r.duelBuildings as Array<Record<string, unknown>>)[0]!.garrison as Array<Record<string, unknown>>)[0]!.entry = 'deposit';
+    }).some((p) => p.message.includes('fun-garrison-invalid'))).toBe(true);
+    // 圣物 285 缺 deposit 必须被拦下
+    expect(semMut('Georgians', 'georgians-fun-church-svan-monaspa', (r) => {
+      delete ((r.duelBuildings as Array<Record<string, unknown>>)[0]!.garrison as Array<Record<string, unknown>>)[0]!.entry;
+    }).some((p) => p.message.includes('fun-garrison-invalid'))).toBe(true);
+    // 圣物 285 放在非强化教堂必须被拦下
+    expect(semMut('Koreans', 'koreans-fun-fire-lancer-keep', (r) => {
+      ((r.duelBuildings as Array<Record<string, unknown>>)[0]!.garrison as Array<Record<string, unknown>>)[0] = { uid: 285, qty: 1, entry: 'deposit' };
+    }).some((p) => p.message.includes('fun-garrison-invalid'))).toBe(true);
+    // 保加利亚驻军 1255 非规范主 ID 必须被拦下
+    expect(semMut('Bulgarians', 'bulgarians-fun-krepost-konnik', (r) => {
+      ((r.duelBuildings as Array<Record<string, unknown>>)[0]!.garrison as Array<Record<string, unknown>>)[0]!.uid = 1255;
+    }).some((p) => p.message.includes('fun-garrison-invalid'))).toBe(true);
   });
 });

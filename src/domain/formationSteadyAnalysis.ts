@@ -277,7 +277,7 @@ export function analyzeImperialSteady({
   let order = 0;
 
   for (const route of ageRoutes) {
-    if (route.age !== 4 || route.candidate === true) continue;
+    if (route.style === 'fun' || route.age !== 4 || route.candidate === true) continue;
     const count = Math.max(1, route.units.choices?.length ?? 0);
     for (let choiceIndex = 0; choiceIndex < count; choiceIndex += 1) {
       const currentOrder = order;

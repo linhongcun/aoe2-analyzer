@@ -420,3 +420,79 @@ test('低兵量直达无空节、键盘一步恢复回焦、复合解锁双顺�
   await expect(page.getByTestId('fm-production-modal')).toBeVisible();
   await page.keyboard.press('Escape');
 });
+
+test('issue 2635: 趣味玩法版双轨、合集筛选与 POP 焦点恢复、未收录兜底、缩放/越界、一键带建筑进 PK 与预设撤销', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const formationsReqUrls: string[] = [];
+  page.on('request', (req) => { if (/\/assets\/(?:civFormations|core|trees)-/i.test(req.url())) formationsReqUrls.push(req.url()); });
+
+  // 非法 mode 零加载恢复
+  await page.goto('/#/formations?mode=invalid');
+  await expect(page.getByTestId('formations-invalid-mode')).toBeVisible();
+  expect(formationsReqUrls).toHaveLength(0);
+
+  // 合集 4 线索筛选与 POP 焦点恢复
+  await page.getByTestId('fm-recover-fun').click();
+  await expect(page.getByTestId('fm-fun-collection-view')).toBeVisible();
+  await expect(page.locator('[data-testid^="fm-fun-card-"]')).toHaveCount(10);
+  await page.getByTestId('fm-fun-filter-tower-push').click();
+  await expect(page.locator('[data-testid^="fm-fun-card-"]')).toHaveCount(4);
+  const krCard = page.getByTestId('fm-fun-card-koreans-fun-fire-lancer-keep');
+  await krCard.click();
+  await expect(page.getByTestId('fm-fun-detail-view')).toBeVisible();
+  await expect(page.getByTestId('fm-fun-entity-readout')).toContainText('37 / 120');
+  await page.goBack();
+  await expect(page.getByTestId('fm-fun-collection-view')).toBeVisible();
+  await expect(krCard).toBeFocused();
+
+  // 未收录文明保留来路 + 内联合集
+  await page.goto('/#/formations?civ=Franks&mode=fun');
+  await expect(page.getByTestId('fm-fun-uncollected-empty')).toContainText('法兰克暂未收录趣味玩法');
+  await expect(page.getByTestId('fm-fun-go-standard')).toBeVisible();
+  await expect(page.locator('[data-testid^="fm-fun-card-"]')).toHaveCount(10);
+
+  // 格鲁吉亚圣物不计实体上限 + 波希米亚纯野战化学说明 + 保加利亚城堡同题互链
+  await page.goto('/#/formations?civ=Georgians&mode=fun&route=georgians-fun-church-svan-monaspa');
+  await expect(page.getByTestId('fm-fun-entity-readout')).toContainText('27 / 120');
+  await page.goto('/#/formations?civ=Bohemians&mode=fun&route=bohemians-fun-hussite-fortress');
+  await expect(page.getByTestId('fm-fun-no-buildings')).toBeVisible();
+  await expect(page.getByTestId('fm-fun-chem-note')).toBeVisible();
+  await page.goto('/#/formations?civ=Bulgarians&mode=fun&route=bulgarians-fun-krepost-konnik');
+  await expect(page.getByTestId('fm-fun-same-topic-link')).toHaveAttribute('href', /age=3.*bulgarians-krepost-konnik/);
+
+  // 高丽 108=120 / 109=121 超限警示与缩编预览 / 201 越界草稿阻断 / 一键带建筑进 PK & bPending 预设覆盖撤销
+  await page.goto('/#/formations?civ=Koreans&mode=fun&route=koreans-fun-fire-lancer-keep');
+  const countInput = page.getByTestId('fm-fun-count-input');
+  await countInput.fill('108');
+  await expect(page.getByTestId('fm-fun-entity-readout')).toContainText('120 / 120');
+  await countInput.fill('109');
+  await expect(page.getByTestId('fm-fun-over-cap-warn')).toContainText('快速解析不模拟建筑');
+  await page.getByTestId('fm-fun-scale-preview-btn').click();
+  await expect(page.getByTestId('fm-fun-scale-preview-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fm-fun-scale-preview-btn')).toBeFocused();
+  await countInput.fill('201');
+  await expect(page.getByTestId('fm-fun-count-error')).toBeVisible();
+  await expect(page.getByTestId('fm-fun-duel-analytic-link')).toHaveCount(0);
+  await page.getByTestId('fm-fun-reset-count').click();
+  await expect(page.getByTestId('fm-fun-duel-link')).toBeVisible();
+
+  // 一键带建筑进 PK 零清理横幅 + 预设 bPending 覆盖提醒与撤销还原
+  await page.getByTestId('fm-fun-duel-link').click();
+  await expect(page).toHaveURL(/#\/duel\?.*m=mix/);
+  await expect(page.locator('[data-t="duel-buildings-cleaned"]')).toHaveCount(0);
+  await page.locator('[data-t="mix-presets-toggle"]').click();
+  await expect(page.locator('[data-t="mix-presets-bpending-warn"]')).toContainText('将覆盖刚带入的 A 方阵地');
+  await page.locator('[data-t="mix-preset-load-malians-tigui-tc-push"]').click();
+  await expect(page.locator('[data-t="mix-preset-receipt"]')).toContainText('蛮王前线城镇中心');
+  await page.locator('[data-t="mix-preset-undo"]').click();
+  await expect(page).toHaveURL(/Koreans/);
+
+  // 360 宽浅深双主题零溢出
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/#/formations?mode=fun');
+  await expect(page.getByTestId('fm-fun-collection-view')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

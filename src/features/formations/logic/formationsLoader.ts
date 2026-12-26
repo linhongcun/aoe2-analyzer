@@ -17,6 +17,26 @@ import { unitBasePopSpace } from '../../../domain/unitPopulation';
 import type { Trees } from '../../../domain/types';
 
 export type CivFormationsModule = typeof import('../../../domain/civFormations');
+export type FormationFunDuelModule = typeof import('../../../domain/formationFunDuel');
+
+export let funDuelModuleCache: FormationFunDuelModule | null = null;
+let funDuelModulePromise: Promise<FormationFunDuelModule> | null = null;
+
+/** 仅在进入趣味阵地详情时按需加载 formationFunDuel（零污染常规冷开包，issue 2635）。 */
+export function loadFormationFunDuel(): Promise<FormationFunDuelModule> {
+  if (funDuelModuleCache) return Promise.resolve(funDuelModuleCache);
+  funDuelModulePromise ??= import('../../../domain/formationFunDuel').then(
+    (mod) => {
+      funDuelModuleCache = mod;
+      return mod;
+    },
+    (error: unknown) => {
+      funDuelModulePromise = null;
+      throw error;
+    },
+  );
+  return funDuelModulePromise;
+}
 
 export interface ProjectedFormationBundle {
   readonly view: FormationRouteView;
@@ -182,7 +202,7 @@ export function findFirstImperialTierTarget(
 ): { readonly routeId: string; readonly pick: string; readonly minTotal: number } | null {
   if (!routes) return null;
   for (const route of routes) {
-    if (route.age !== 4 || route.candidate === true) continue;
+    if (route.style === 'fun' || route.age !== 4 || route.candidate === true) continue;
     const count = Math.max(1, route.units.choices?.length ?? 0);
     for (let i = 0; i < count; i += 1) {
       if ((route.choiceGoldTiers?.[i] ?? route.goldTier) !== tierId) continue;

@@ -4,7 +4,7 @@ import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, ha
 import { ensureBatchUnlocked, expectSingleSideMixDuelHref, openLineupModalAndSelect, queryFromHref, readConfirmedProductionHref, selectGoldTier } from './helpers/formationUi';
 
 interface CivFormationRouteData {
-  readonly id: string; readonly age: 2 | 3 | 4; readonly candidate?: true; readonly techs?: readonly number[];
+  readonly id: string; readonly age: 2 | 3 | 4; readonly candidate?: true; readonly style?: 'fun'; readonly techs?: readonly number[];
   readonly units: { readonly core: readonly number[]; readonly choices?: readonly (readonly number[])[] }; readonly weakness: string;
 }
 interface CivFormationEntryData { readonly civ: string; readonly routes: readonly CivFormationRouteData[]; }
@@ -28,7 +28,7 @@ for (const shard of SHARDS) {
     await openHash('/formations', { ready: '[data-testid="formations-page"]', viewport: DESKTOP, theme: 'light' });
 
     for (const civ of shard.civs) {
-      const routes = ROUTE_MAP.get(civ.en) ?? [];
+      const routes = (ROUTE_MAP.get(civ.en) ?? []).filter((r) => r.style !== 'fun');
       expect(routes.length, `${civ.en} routes`).toBeGreaterThan(0);
       const firstImperial = routes.find((r) => r.age === 4 && r.candidate !== true)!;
       for (const legacy of [`./#/civ/${civ.en}#formations`, `./#/civ/${civ.en}?tab=formations`]) {

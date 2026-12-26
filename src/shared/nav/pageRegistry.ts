@@ -239,6 +239,7 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     desc: '',
     match: /^\/formations\/?$/,
     aliases: ['civ-formations', 'formation', 'comp', 'comps'],
+    searchAliases: ['趣味玩法', '趣味阵容'],
     component: 'Formations',
     metaTitle: '阵容推荐', metaDescription: '按文明查看配兵建议、核心短板和测算入口。',
   },

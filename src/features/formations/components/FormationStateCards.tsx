@@ -100,6 +100,17 @@ export const InvalidAgeState = ({ onSelectAge }: { onSelectAge: (age: 2 | 3 | 4)
   </StateCardShell>
 );
 
+export const InvalidModeState = () => (
+  <StateCardShell variant="alert" role="alert" testId="formations-invalid-mode" title="无法识别阵容版本" lead="请选择常规阵容，或前往趣味玩法合集。">
+    <div className="formation-state-actions ds-wrap">
+      <Link className="formation-retry" to="/formations" data-testid="fm-recover-standard">查看常规阵容</Link>
+      <Link className="formation-secondary-link" to="/formations?mode=fun" data-testid="fm-recover-fun">
+        <Icon name="sparkles" /><span>查看趣味玩法合集</span>
+      </Link>
+    </div>
+  </StateCardShell>
+);
+
 export const LoadingFormationState = ({ civZh, ageLabel, routeHint, retrying }: { civZh: string; ageLabel: string; routeHint?: string; retrying: boolean }) => (
   <StateCardShell variant="loading" role="status" testId="formations-loading" lead={`正在加载阵容… ${civZh} · ${ageLabel}${routeHint ? ` · ${routeHint}` : ''}`}>
     {retrying && <div className="formation-state-actions ds-wrap"><button type="button" className="formation-retry" disabled>正在重试…</button></div>}

@@ -170,9 +170,9 @@ test('混编顶栏 Tab 直达规则、7 组高光预设载入/撤销、光环移
   await expect.poll(() => hashParams(page).get('seed')).toBe('7777');
   await expect(page.locator('[data-t="mix-a-aura-hint-0"]')).toHaveCount(0);
 
-  // 展开高光预设 -> 7 组 -> 载入预设 2（罗马 36 重型弩炮 vs 法兰克 28 游侠）-> 回执获焦 -> 首次编辑不抢焦点 -> 连载第二份 -> 撤销回焦
+  // 展开高光预设 -> 12 组 -> 载入预设 2（罗马 36 重型弩炮 vs 法兰克 28 游侠）-> 回执获焦 -> 首次编辑不抢焦点 -> 连载第二份 -> 撤销回焦
   await page.locator('[data-t="mix-presets-toggle"]').click();
-  await expect(page.locator('[data-t="mix-presets-panel"] [data-t^="mix-preset-item-"]')).toHaveCount(7);
+  await expect(page.locator('[data-t="mix-presets-panel"] [data-t^="mix-preset-item-"]')).toHaveCount(12);
   await page.locator('[data-t="mix-preset-load-choke-scorpion"]').click();
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toContainText('已载入窄口穿透');
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toBeFocused();
@@ -361,6 +361,7 @@ test('issue 2584 与 2586 实连：单快捷条顺序/互斥/Tab 与稳态到高
     { civ: 'Britons', age: '4', techs: ['199'], rows: [{ uid: '359', qty: '10' }] },
   );
   await openRoute(page, url, '[data-testid="mix-quick-load-bar"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('fieldset.mix-editor-fieldset')).toBeAttached();
 
   // 唯一共享 .mix-quick-load-bar 位于 MixedRules 下、fieldset.mix-editor-fieldset 上，顺序为 稳态 -> 高光
   await expect(page.locator('.mix-quick-load-bar')).toHaveCount(1);
