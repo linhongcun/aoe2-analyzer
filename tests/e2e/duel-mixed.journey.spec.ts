@@ -451,9 +451,11 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('mix-steady-load-trigger')).toBeFocused();
 
-  // 打开弹窗：仅加载 civFormations，零加载 relicIncome
+  // 打开弹窗：仅加载 civFormations，零加载 relicIncome；验证 2621 标题与页签文案
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('mix-steady-modal')).toBeVisible();
+  await expect(page.locator('#mix-steady-modal-title')).toHaveText('帝王稳态对决');
+  await expect(page.getByTestId('mix-steady-tab-pair')).toHaveText('双侧帝王稳态（替换双方）');
   await expect(page.getByTestId('mix-steady-route-a')).toBeEnabled();
   expect(relicHits).toHaveLength(0);
 

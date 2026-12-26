@@ -3,6 +3,7 @@ import type { FormationBackfillReceipt } from '../../../domain/formationProducti
 import type { SameCivSteadyAlternative } from '../../../domain/formationSteadyAnalysis';
 import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute';
 import type { useFormationGoldSlider } from '../logic/useFormationGoldSlider';
+import type { useFormationImperialTrial } from '../logic/useFormationImperialTrial';
 import type { useFormationsBatchControls } from '../logic/useFormationsBatchControls';
 import type { FormationAge } from '../logic/useFormationsOrigin';
 import type { useFormationsProjection } from '../logic/useFormationsProjection';
@@ -29,6 +30,7 @@ interface FormationsResultContentProps {
   readonly ageTransitionActive: boolean;
   readonly agePanelMinHeight?: number;
   readonly batchControls: ReturnType<typeof useFormationsBatchControls>;
+  readonly imperialTrial: ReturnType<typeof useFormationImperialTrial>;
   readonly steadyQuery: FormationSteadyQuery;
   readonly backfillReceipt?: FormationBackfillReceipt | null;
   readonly onResetDefaultImperial: () => void;
@@ -130,6 +132,7 @@ export function FormationsResultContent(props: FormationsResultContentProps) {
         projectionPending={projectionPending}
         detailsOpen={props.detailsOpen}
         batchControls={props.batchControls}
+        imperialTrial={props.imperialTrial}
         steadyQuery={props.steadyQuery}
         backfillReceipt={props.backfillReceipt}
         onResetDefaultImperial={props.onResetDefaultImperial}

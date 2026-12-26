@@ -37,6 +37,7 @@ export function FormationSteadyConclusion({ steady, steadyValues, variant, onOpe
   const duration = fmtDurationSec(steady.actualRebuildMinutes);
   const reseedNotice = steady.status === 'ok' ? formatSteadyReseedNotice(steady) : null;
   const isBlocked = steady.status === 'unreachable' || steady.status === 'insufficient-army';
+  const popCap = Math.floor(steady.popCapMilli / 1000);
 
   return (
     <section
@@ -47,14 +48,19 @@ export function FormationSteadyConclusion({ steady, steadyValues, variant, onOpe
       data-testid="fm-steady-conclusion"
     >
       <div className="fm-sc-head">
-        <span className="fm-sc-title">帝王稳态 · <span className="num nw">200 人口</span></span>
+        <span className="fm-sc-title">
+          帝王稳态 · <span className="num nw">{popCap} 人口</span>
+          {popCap > 200 && (
+            <span className="fm-sc-popcap-bonus nw" data-testid="fm-sc-popcap-bonus">含哥特帝王 +{popCap - 200} 人口上限</span>
+          )}
+        </span>
         <span className="fm-sc-badge nw">{modeBadge}</span>
       </div>
 
       {isBlocked ? (
-        steady.status === 'unreachable' && steady.facilityPopMilli >= 200_000 ? (
+        steady.status === 'unreachable' && steady.facilityPopMilli >= steady.popCapMilli ? (
           <p className="fm-sc-warn" role="status" data-testid="fm-steady-facility-full">
-            大商站已占满 200 人口上限，没有剩余人口。请减少座数。
+            大商站已占满 {popCap} 人口上限，没有剩余人口。请减少座数。
           </p>
         ) : (
           <p className="fm-sc-alert" role="alert">

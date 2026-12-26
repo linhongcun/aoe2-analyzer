@@ -11,6 +11,7 @@ import type { RelicIncomeLoadState } from '../../shared/hooks/useRelicIncomeData
 import { TechIcon, UnitIcon } from '../../shared/ui/art';
 import { Icon } from '../../shared/ui/Icon';
 import { ProductionWarningText } from '../../shared/ui/ProductionWarningText';
+import { SupplyOriginOnlyBadge, SupplyRelicControl } from '../../shared/ui/supply';
 import { RelicRetryButton, type RelicRetryHandlers } from './ProductionRelicStatus';
 import { SupplyStepperField } from './ProductionResources';
 import {
@@ -20,7 +21,7 @@ import {
 } from './productionSupplyCopy';
 
 export function ProductionSupplySections({
-  ctx, config, supply, ledger, onSupply, relic, mode, syncedTechs = new Set<number>(), readiness, relicRetryHandlers,
+  ctx, config, supply, ledger, onSupply, relic, mode, syncedTechs = new Set<number>(), readiness, relicRetryHandlers, fromFormationOrigin = false,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -32,6 +33,7 @@ export function ProductionSupplySections({
   syncedTechs?: ReadonlySet<number>;
   readiness: RelicReadiness;
   relicRetryHandlers: RelicRetryHandlers;
+  fromFormationOrigin?: boolean;
 }) {
   const validation = validateProductionSupply(ctx, config, supply);
   const patch = (part: Partial<ProductionSupplyConfig>, keys: readonly SupplyParamKey[]) =>
@@ -73,40 +75,57 @@ export function ProductionSupplySections({
 
   return (
     <>
-      <section className="supply-section ds-grid" aria-labelledby="supply-relic-title">
-        <div className="supply-section-head ds-row-wrap-between">
-          <h3 id="supply-relic-title"><Icon name="church" />圣物供给</h3>
-          <span className={`supply-badge num nw${relicInvalid || relic.error ? ' is-error' : relic.data && supply.atheism ? ' is-warn' : ''}`}>
-            {relicBadgeText(config, supply, relic.data, relic.error, relicSurfaceState, relicInvalid)}
-          </span>
-        </div>
-        <div className="supply-grid-2 ds-grid-2">
-          <SupplyStepperField
-            id="production-supply-relics" label={<>圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）</>}
-            value={supply.relics} max={SUPPLY_RELIC_MAX} inputLabel="圣物数量" unitName="圣物数量" invalid={relicInvalid}
-            errorText={SUPPLY_COUNT_ERRORS.relics} describedBy={relicSurfaceState ? 'production-supply-relic-status' : undefined}
-            onChange={(relics) => patch({ relics }, ['relics'])}
-          />
-          <label className="production-field">
-            敌方匈奴无神论
-            <select aria-label="敌方匈奴无神论" value={supply.atheism ? 'one' : 'none'} onChange={(event) => patch({ atheism: event.target.value === 'one' }, ['ath'])}>
-              <option value="none">未生效（默认）</option>
-              <option value="one">敌方匈奴已研究（圣物产出 ×0.5）</option>
-            </select>
-          </label>
-        </div>
-        {relic.error && !relicInvalid && (parseSupplyCount(supply.relics) ?? 0) === 0 && (
-          <div className="supply-load-error ds-grid" data-testid="supply-relic-zero-error">
-            <p>{SUPPLY_RELIC_ZERO_ERROR_NOTE}</p>
-            <RelicRetryButton relic={relic} origin="panel" handlers={relicRetryHandlers} className="btn supply-relic-retry is-panel" />
+      <SupplyRelicControl
+        variant="full"
+        relics={parseSupplyCount(supply.relics) ?? 0}
+        atheism={supply.atheism}
+        onChangeRelics={(next) => patch({ relics: String(next) }, ['relics'])}
+        onChangeAtheism={(atheism) => patch({ atheism }, ['ath'])}
+        headerSlot={
+          <div className="supply-section-head ds-row-wrap-between">
+            <h3 id="supply-relic-title"><Icon name="church" />圣物供给</h3>
+            <span className={`supply-badge num nw${relicInvalid || relic.error ? ' is-error' : relic.data && supply.atheism ? ' is-warn' : ''}`}>
+              {relicBadgeText(config, supply, relic.data, relic.error, relicSurfaceState, relicInvalid)}
+            </span>
           </div>
-        )}
-        {relicHints.map((hint) => <p className="note" key={hint}>{hint}</p>)}
-      </section>
+        }
+        controlsSlot={
+          <div className="supply-grid-2 ds-grid-2">
+            <SupplyStepperField
+              id="production-supply-relics" label={<>圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）</>}
+              value={supply.relics} max={SUPPLY_RELIC_MAX} inputLabel="圣物数量" unitName="圣物数量" invalid={relicInvalid}
+              errorText={SUPPLY_COUNT_ERRORS.relics} describedBy={relicSurfaceState ? 'production-supply-relic-status' : undefined}
+              onChange={(relics) => patch({ relics }, ['relics'])}
+            />
+            <label className="production-field">
+              敌方匈奴无神论
+              <select aria-label="敌方匈奴无神论" value={supply.atheism ? 'one' : 'none'} onChange={(event) => patch({ atheism: event.target.value === 'one' }, ['ath'])}>
+                <option value="none">未生效（默认）</option>
+                <option value="one">敌方匈奴已研究（圣物产出 ×0.5）</option>
+              </select>
+            </label>
+          </div>
+        }
+        footerSlot={
+          <>
+            {relic.error && !relicInvalid && (parseSupplyCount(supply.relics) ?? 0) === 0 && (
+              <div className="supply-load-error ds-grid" data-testid="supply-relic-zero-error">
+                <p>{SUPPLY_RELIC_ZERO_ERROR_NOTE}</p>
+                <RelicRetryButton relic={relic} origin="panel" handlers={relicRetryHandlers} className="btn supply-relic-retry is-panel" />
+              </div>
+            )}
+            {relicHints.map((hint) => <p className="note" key={hint}>{hint}</p>)}
+          </>
+        }
+      />
 
       <section className="supply-section ds-grid" aria-labelledby="supply-fish-title">
         <div className="supply-section-head ds-row-wrap-between">
-          <h3 id="supply-fish-title">{fishShipUnit ? <UnitIcon u={fishShipUnit} /> : <Icon name="filter" />}捕鱼船供给</h3>
+          <h3 id="supply-fish-title">
+            {fishShipUnit ? <UnitIcon u={fishShipUnit} /> : <Icon name="filter" />}
+            捕鱼船供给
+            {fromFormationOrigin && <SupplyOriginOnlyBadge testId="supply-origin-only-fish" />}
+          </h3>
           <span className={`supply-badge num nw${shipsInvalid ? ' is-error' : ''}`} data-testid="supply-fish-badge">
             {fishingBadgeText(shipsInvalid, shipRates.foodPerShipPerMin, shipRates.goldPerShipPerMin)}
           </span>
@@ -150,12 +169,17 @@ export function ProductionSupplySections({
           <h3 id="supply-food-title">{villagerUnit ? <UnitIcon u={villagerUnit} /> : <Icon name="info" />}村民食物来源与采集修正</h3>
         </div>
         <div className={`ds-grid-2 supply-grid-2${hasExtraFoodControl ? '' : ' is-single'}`}>
-          <label className="production-field">
-            村民食物采集方式
-            <select aria-label="村民食物采集方式" value={supply.foodTask} onChange={(event) => patch({ foodTask: event.target.value as FoodGatherTask }, ['ftask'])}>
+          <div className="production-field">
+            <label htmlFor="production-supply-food-task">村民食物采集方式</label>
+            <select id="production-supply-food-task" aria-label="村民食物采集方式" value={supply.foodTask} onChange={(event) => patch({ foodTask: event.target.value as FoodGatherTask }, ['ftask'])}>
               {(Object.keys(FOOD_TASK_LABELS) as FoodGatherTask[]).map((task) => <option key={task} value={task}>{foodTaskOptionText(config, task, hasExtraFoodControl)}</option>)}
             </select>
-          </label>
+            {fromFormationOrigin && (
+              <span className="sc-origin-only-note" data-testid="supply-origin-only-food">
+                非农田食物采集：<SupplyOriginOnlyBadge />
+              </span>
+            )}
+          </div>
           {config.civ === 'Bengalis' && config.age >= 4 && (
             <label className="production-checkbox supply-mahayana">
               <input type="checkbox" checked={supply.mahayana} onChange={(event) => patch({ mahayana: event.target.checked }, ['maha'])} />

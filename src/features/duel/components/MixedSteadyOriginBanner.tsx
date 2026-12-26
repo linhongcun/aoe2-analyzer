@@ -16,7 +16,7 @@ export function MixedSteadyOriginBanner({ bannerRef, origin, onToggleScale }: Mi
       className="mix-steady-origin-banner"
       tabIndex={-1}
       role="region"
-      aria-label="200 人口稳态对决来源"
+      aria-label="帝王稳态对决来源"
       data-testid="mix-steady-origin-banner"
     >
       <div className="mix-steady-origin-copy">

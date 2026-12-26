@@ -511,4 +511,47 @@ describe('fm= 来源核验、逐键解析错误留存与主动回填联动', () 
     const badRelicCfg = { ...cfgLeadZero, supply: { ...cfgLeadZero.supply!, relics: '21' } };
     expect(evaluateProductionBackfill({ ctx, originState: { kind: 'verified', rawFm: dec.rawFm, verified: ver.verified }, currentConfig: badRelicCfg, currentResult: calculateProduction(ctx, badRelicCfg, { relicData }), linkErrors: [], hasInvalidDraft: false, carryExtendedSupply: true }).canApply).toBe(false);
   });
+
+  it('issue 2621: 哥特 prevSplit=190 放行、法兰克 prevSplit=181 拒绝与 prevManualN=30 双路还原', () => {
+    const gothOrigin: FormationProductionOriginV1 = {
+      v: 1, civ: 'Goths', route: 'goths-huskarl-halberdier', age: 4, unitIds: [761, 359],
+      prevMode: 'split', prevSplit: 190, prevWalk: 3, prevFarm: 1, prevStech: 'default',
+      unlockIds: [16], sentRows: [{ unit: 761, building: 12, count: 4 }, { unit: 359, building: 12, count: 5 }],
+      sentTechs: [16], sentWalk: 3, sentFarm: 1, sentMaha: false,
+    };
+    const gDec = decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin(gothOrigin)}`);
+    expect(gDec.kind).toBe('parsed');
+    if (gDec.kind === 'parsed') expect(verifyFormationProductionOrigin(ctx, gDec.origin, catalogIndex).ok).toBe(true);
+
+    const frBadSplit: FormationProductionOriginV1 = {
+      v: 1, civ: 'Franks', route: 'franks-paladin-skirmisher', age: 4, unitIds: [569, 6],
+      prevMode: 'split', prevSplit: 181, prevWalk: 3, prevFarm: 1, prevStech: 'default',
+      sentRows: [{ unit: 569, building: 101, count: 4 }, { unit: 6, building: 87, count: 5 }],
+      sentTechs: [], sentWalk: 3, sentFarm: 1, sentMaha: false,
+    };
+    const fDec = decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin(frBadSplit)}`);
+    expect(fDec.kind).toBe('parsed');
+    if (fDec.kind === 'parsed') expect(verifyFormationProductionOrigin(ctx, fDec.origin, catalogIndex).ok).toBe(false);
+
+    const frManualOrigin: FormationProductionOriginV1 = {
+      v: 1, civ: 'Franks', route: 'franks-paladin-skirmisher', age: 4, unitIds: [569, 6],
+      prevMode: 'pace', prevPace: '3', prevManualN: 30, prevWalk: 3, prevFarm: 1, prevStech: 'default',
+      sentRows: [{ unit: 569, building: 101, count: 4 }, { unit: 6, building: 87, count: 5 }],
+      sentTechs: [], sentWalk: 3, sentFarm: 1, sentMaha: false,
+    };
+    const mDec = decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin(frManualOrigin)}`);
+    expect(mDec.kind).toBe('parsed');
+    if (mDec.kind !== 'parsed') return;
+    const mVer = verifyFormationProductionOrigin(ctx, mDec.origin, catalogIndex);
+    expect(mVer.ok).toBe(true);
+    if (!mVer.ok) return;
+    expect(new URL(buildReturnOriginalHref(mVer.verified), 'https://example.com').searchParams.get('n')).toBe('30');
+    const cfg = plan({ civ: 'Franks', age: 4, techs: [], rows: [{ unit: 569, building: 101, count: '4' }, { unit: 6, building: 87, count: '5' }], supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, relics: '1', ships: '1' } });
+    const ev = evaluateProductionBackfill({ ctx, originState: { kind: 'verified', rawFm: mDec.rawFm, verified: mVer.verified }, currentConfig: cfg, currentResult: calculateProduction(ctx, cfg, { relicData }), linkErrors: [], hasInvalidDraft: false, carryExtendedSupply: true });
+    expect(ev.canApply).toBe(true);
+    if (ev.canApply) {
+      expect(new URL(buildApplyBackfillHref(ctx, mVer.verified, ev, { carryExtendedSupply: true }), 'https://example.com').searchParams.get('n')).toBe('30');
+      expect(ev.ignoredExternalSupplies).toEqual(['捕鱼船（1 艘）']);
+    }
+  });
 });

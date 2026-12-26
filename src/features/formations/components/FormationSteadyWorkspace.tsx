@@ -28,7 +28,6 @@ export function FormationSteadyWorkspace({
   batch,
   catalog,
   steadyQuery,
-  manualTotal,
   disabled,
   inputsDisabled = false,
   splitDraft,
@@ -51,14 +50,12 @@ export function FormationSteadyWorkspace({
   onCountDraftChange,
   onClearDrafts,
   onUpdateSteady,
-  onApplySteadyArmy,
   onResetDefaultImperial,
   onDismissBackfillReceipt,
 }: {
   readonly batch: FormationBatchProjection | null;
   readonly catalog: FormationCatalog;
   readonly steadyQuery: FormationSteadyQuery;
-  readonly manualTotal?: number;
   readonly disabled: boolean;
   readonly inputsDisabled?: boolean;
   readonly splitDraft: string;
@@ -81,7 +78,6 @@ export function FormationSteadyWorkspace({
   readonly onCountDraftChange: (scope: string, drafts: Record<number, string> | null) => void;
   readonly onClearDrafts: () => void;
   readonly onUpdateSteady: (patch: FormationSteadyControlPatch) => void;
-  readonly onApplySteadyArmy: () => void;
   readonly onResetDefaultImperial: () => void;
   readonly onDismissBackfillReceipt: () => void;
 }) {
@@ -162,8 +158,9 @@ export function FormationSteadyWorkspace({
   }
   if (!batch || !steady || !result) return null;
 
-  const manualRowByUnit = new Map((batch.evaluation.rows ?? []).map((r) => [r.unitId, r]));
-  const splitTargetArmyPop = Math.max(0, 200 - values.splitVillagerPop);
+  const popCap = Math.floor(steady.popCapMilli / 1000);
+  const maxSplit = Math.max(20, popCap - 20);
+  const splitTargetArmyPop = Math.max(0, popCap - values.splitVillagerPop);
   const splitDiffers =
     steady.villagerPopMilli !== values.splitVillagerPop * 1000 ||
     armyBudgetMilli !== splitTargetArmyPop * 1000;
@@ -186,7 +183,7 @@ export function FormationSteadyWorkspace({
             ) : <p>队列与科技均与出发时一致。</p>}
             {backfillReceipt.removedUnits.length > 0 && <p>已暂停：{backfillReceipt.removedUnits.join('、')}</p>}
             {backfillReceipt.extraUnits.length > 0 && <p>已忽略非本阵容兵种：{backfillReceipt.extraUnits.join('、')}</p>}
-            {backfillReceipt.ignoredExternalSupplies.length > 0 && <p>仅在持续生产生效（未计入 200 人口稳态）：{backfillReceipt.ignoredExternalSupplies.join('、')}</p>}
+            {backfillReceipt.ignoredExternalSupplies.length > 0 && <p>仅在持续生产生效（未计入 <span className="num nw">{popCap} 人口</span>稳态）：{backfillReceipt.ignoredExternalSupplies.join('、')}</p>}
             {(() => {
               const currentMissing = new Set(batch.evaluation.missingUnlocks.map((u) => u.zh));
               const stillMissing = backfillReceipt.missingPaidUnlocks.filter((name) => currentMissing.has(name));
@@ -197,7 +194,7 @@ export function FormationSteadyWorkspace({
             <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-reset-default-imperial" disabled={inputsDisabled} onClick={onResetDefaultImperial}>
               <Icon name="rotate-ccw" /><span>恢复默认帝王假设</span>
             </button>
-            <button type="button" className="fm-btn" aria-label="关闭调整回执" data-testid="fm-dismiss-backfill-summary" onClick={onDismissBackfillReceipt}>收起提示</button>
+            <button type="button" className="fm-btn" data-testid="fm-dismiss-backfill-summary" onClick={onDismissBackfillReceipt}>收起提示</button>
           </div>
         </section>
       )}
@@ -211,18 +208,9 @@ export function FormationSteadyWorkspace({
         </p>
       )}
 
-      {manualTotal !== undefined && (
-        <p className="fm-steady-manual-note is-manual" role="status" data-testid="fm-steady-manual-note">
-          手动核费 <span className="num nw">{fmtInt(manualTotal)} 人口</span>，产能按稳态计算。
-          <button type="button" className="fm-inline-btn" data-testid="fm-apply-steady-army" disabled={disabled || steady.status !== 'ok'} onClick={onApplySteadyArmy}>
-            应用稳态余军（<span className="num nw">{fmtPopMilli(armyBudgetMilli)} 人口</span>）
-          </button>
-        </p>
-      )}
-
       {steady.status === 'unreachable' && (
-        steady.facilityPopMilli >= 200_000 ? (
-          <p className="fm-steady-warn-box" role="status" data-testid="fm-steady-unreachable">大商站已占满 200 人口上限，没有剩余人口。请减少座数。</p>
+        steady.facilityPopMilli >= steady.popCapMilli ? (
+          <p className="fm-steady-warn-box" role="status" data-testid="fm-steady-unreachable">大商站已占满 {popCap} 人口上限，没有剩余人口。请减少座数。</p>
         ) : (
           <p className="fm-steady-alert" role="alert" data-testid="fm-steady-unreachable">当前建筑满产所需村民已达人口上限，无法留出军队。请减少建筑座数。</p>
         )
@@ -250,19 +238,19 @@ export function FormationSteadyWorkspace({
         {values.mode === 'split' && (
           <div className="fm-steady-split-control" data-testid="fm-steady-split-control">
             <label>
-              目标农人口
+              目标村民人口
               <input type="text" inputMode="numeric" maxLength={3} data-testid="fm-steady-split-input" aria-invalid={splitInvalid || undefined} value={splitDraft} disabled={inputsDisabled} onChange={(e) => {
                 const raw = e.target.value;
                 onSplitDraftChange(scopeKey, raw);
                 const trimmed = raw.trim();
                 const n = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
-                if (Number.isSafeInteger(n) && n >= 20 && n <= 180) {
+                if (Number.isSafeInteger(n) && n >= 20 && n <= maxSplit) {
                   onSplitDraftChange(scopeKey, null);
                   onUpdateSteady({ mode: 'split', splitVillagerPop: n });
                 }
               }} />
             </label>
-            <div className="fm-segmented fm-steady-quick" role="group" aria-label="农人口快捷档">
+            <div className="fm-segmented fm-steady-quick" role="group" aria-label="村民人口快捷档">
               {SPLIT_QUICK.map((n) => <button key={n} type="button" data-testid={`fm-steady-split-${n}`} aria-pressed={values.splitVillagerPop === n} disabled={inputsDisabled} onClick={() => { onClearDrafts(); onUpdateSteady({ mode: 'split', splitVillagerPop: n }); }}><span className="num nw">{n}</span></button>)}
             </div>
             {splitInvalid && draftError && (
@@ -288,9 +276,9 @@ export function FormationSteadyWorkspace({
       {values.mode === 'split' && (
         <div className="fm-steady-note fm-steady-split-compare" data-testid="fm-steady-split-compare">
           <p>
-            已选目标　<span className="num nw">{fmtInt(values.splitVillagerPop)} 农</span> / <span className="num nw">{fmtInt(splitTargetArmyPop)} 军</span>
+            已选目标　<span className="num nw">{fmtInt(values.splitVillagerPop)} 村民</span> / <span className="num nw">{fmtInt(splitTargetArmyPop)} 军</span>
             <span className="fm-steady-compare-sep" aria-hidden="true">·</span>
-            实际人口　<span className="num nw">{fmtPopMilli(steady.villagerPopMilli)} 农</span> / <span className="num nw">{fmtPopMilli(armyBudgetMilli)} 军</span>
+            实际人口　<span className="num nw">{fmtPopMilli(steady.villagerPopMilli)} 村民</span> / <span className="num nw">{fmtPopMilli(armyBudgetMilli)} 军</span>
           </p>
           {splitDiffers && <p className="fm-steady-compare-reason">建筑按整座安排，实际分配与目标有差异。</p>}
         </div>
@@ -298,9 +286,9 @@ export function FormationSteadyWorkspace({
 
       {values.mode === 'bldg' && steady.status === 'ok' && (
         <p className="fm-steady-note fm-steady-bldg-echo" data-testid="fm-steady-bldg-echo">
-          实际人口　<span className="num nw">{fmtPopMilli(steady.villagerPopMilli)} 农</span> / <span className="num nw">{fmtPopMilli(armyBudgetMilli)} 军</span>
+          实际人口　<span className="num nw">{fmtPopMilli(steady.villagerPopMilli)} 村民</span> / <span className="num nw">{fmtPopMilli(armyBudgetMilli)} 军</span>
           {steady.actualRebuildMinutes !== null && (
-            <> · 约 <span className="num nw">{fmtDurationSec(steady.actualRebuildMinutes)}</span>{steady.hasPausedRows ? '补齐在产兵种' : '补齐整队'}</>
+            <> · 约 <span className="num nw">{fmtDurationSec(steady.actualRebuildMinutes)}</span>{steady.hasPausedRows ? '补齐在产兵种（不含暂停兵种）' : '补齐整队'}</>
           )}
         </p>
       )}
@@ -353,24 +341,11 @@ export function FormationSteadyWorkspace({
             onUpdateSteady({ mode: 'bldg', queueRows: nextRows });
           };
           const hideAllocation = steady.status === 'unreachable' || steady.status === 'insufficient-army';
-          const manualRow = manualRowByUnit.get(row.unitId);
-          const showSteadyQtyDiff =
-            !hideAllocation &&
-            manualTotal !== undefined &&
-            row.allocation !== null &&
-            (manualRow === undefined || manualRow.qty !== row.allocation.qty);
           const rowDuration = fmtDurationSec(row.rebuildMinutes);
           const rowMetaParts: string[] = [];
           if (hideAllocation) {
             rowMetaParts.push(row.paused ? '暂停补兵' : '余军不足');
           } else {
-            if (showSteadyQtyDiff && row.allocation) {
-              rowMetaParts.push(
-                row.popPerUnitMilli !== 1000
-                  ? `稳态 ${fmtInt(row.allocation.qty)} 只 / ${fmtPopMilli(row.allocation.popUsedMilli)} 人口`
-                  : `稳态 ${fmtInt(row.allocation.qty)} 只`,
-              );
-            }
             if (row.paused) rowMetaParts.push('暂停补兵');
             else if (rowDuration) rowMetaParts.push(`${rowDuration}补齐`);
             if (row.isBottleneck) rowMetaParts.push('瓶颈');
@@ -434,7 +409,7 @@ export function FormationSteadyWorkspace({
 
       <div className="fm-steady-resources" data-testid="fm-steady-resources">
         {result.resources.map((res) => (
-          <div key={res.key}><span>{RES_LABELS[res.key]}需求</span><strong className="num nw">{fmtInt(res.spend)} / 分 · {res.rounded} 农</strong></div>
+          <div key={res.key}><span>{RES_LABELS[res.key]}需求</span><strong className="num nw">{fmtInt(res.spend)} / 分 · {res.rounded} 人</strong></div>
         ))}
       </div>
 

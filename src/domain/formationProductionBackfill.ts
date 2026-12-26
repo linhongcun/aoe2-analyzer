@@ -24,6 +24,7 @@ import { makeSimContext } from './simulator';
 import { TRAINING_UNLOCK_TECH_ID_SET } from './trainingUnlocks';
 import { applicablePopSpaceTechs } from './unitPopulation';
 import type { FormationSteadyTechOverride } from './formationSteadyRoute';
+import { resolveImperialSteadyMaxSplit } from './formationImperialSteadyRules';
 import { resolveDefaultImperialProductionTechs } from './formationProductionTechs';
 
 export interface VerifiedFormationProductionOrigin {
@@ -107,6 +108,9 @@ export function verifyFormationProductionOrigin(
   for (const techId of origin.sentTechs) if (!availableProdIds.has(techId)) return { ok: false, reason: `invalid-sentTech:${techId}` };
   if (Array.isArray(origin.prevStech) && origin.prevStech.some((techId) => !availableProdIds.has(techId))) return { ok: false, reason: 'invalid-prevStech' };
   if (origin.civ !== 'Bengalis' && (origin.sentMaha || origin.prevMaha !== undefined)) return { ok: false, reason: 'maha-non-bengalis' };
+  if (origin.prevMode === 'split' && (origin.prevSplit === undefined || origin.prevSplit > resolveImperialSteadyMaxSplit(origin.civ))) {
+    return { ok: false, reason: 'prevSplit-exceeds-civ-cap' };
+  }
   const supplyErr = checkOriginSupplyCivOwnership(origin.civ, origin.prevSupply, 'prevSupply') ?? checkOriginSupplyCivOwnership(origin.civ, origin.sentSupply, 'sentSupply');
   if (supplyErr) return { ok: false, reason: supplyErr };
 

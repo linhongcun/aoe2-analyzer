@@ -498,3 +498,41 @@ test('eco-payoff and production handoff preserves non-preset walk/farm decimals 
   const toEco = page.locator('.tool-foot a', { hasText: '经济科技收益' });
   await expect(toEco).toHaveAttribute('href', /distance=1\.5.*farm=1\.5|farm=1\.5.*distance=1\.5/);
 });
+
+test('issue 2621: 冷开零 relicIncome 请求、fm= 来源仅标捕鱼船与非农田食物及往返保活 n=30', async ({ page }) => {
+  test.setTimeout(90_000);
+  const relicHits: string[] = [];
+  page.on('request', (req) => { if (req.url().includes('/assets/relicIncome-')) relicHits.push(req.url()); });
+
+  // 1. 冷开 #/production：0 次 relicIncome 请求，无来源不显示徽标
+  await openRoute(page, '/production', '[data-testid="production-page"]', { viewport: { width: 1280, height: 900 } });
+  expect(relicHits).toHaveLength(0);
+  await page.locator('#production-supply-toggle').click();
+  await expect(page.getByTestId('supply-origin-only-fish')).toHaveCount(0);
+  await expect(page.getByTestId('supply-origin-only-food')).toHaveCount(0);
+
+  // 2. 由带 n=30 的帝王阵容进入 #/production：捕鱼船与非农田食物显式标注不带回
+  await openRoute(page, '/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&n=30', '[data-testid="fm-action-production"]', { viewport: { width: 1280, height: 900 } });
+  await page.getByTestId('fm-action-production').click();
+  await expect(page).toHaveURL(/#\/production\?.*fm=/);
+  const toggle = page.locator('#production-supply-toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(page.getByTestId('supply-origin-only-fish')).toContainText('仅持续生产生效（不带回阵容推荐）');
+  await expect(page.getByTestId('supply-origin-only-food')).toContainText('仅持续生产生效（不带回阵容推荐）');
+
+  // 3. 设 1 圣物 + 1 捕鱼船 -> 应用带回保留 n=30、带回 relics=1 且回执提示捕鱼船未计入
+  await page.getByLabel('启用多元供给与文明采集修正').check();
+  const relicInput = page.locator('#production-supply-relics');
+  await relicInput.fill('1');
+  await relicInput.press('Enter');
+  const shipInput = page.locator('#production-supply-ships');
+  await shipInput.fill('1');
+  await shipInput.press('Enter');
+  await page.getByTestId('production-apply-backfill').click();
+  await expect(page).toHaveURL(/#\/formations\?.*n=30/);
+  await expect(page).toHaveURL(/[?&]relics=1(?:&|$)/);
+  await expect(page.getByTestId('fm-backfill-summary')).toContainText('捕鱼船（1 艘）');
+  await expect(page.getByTestId('fm-dismiss-backfill-summary')).toHaveAccessibleName('收起提示');
+  await page.getByTestId('fm-dismiss-backfill-summary').click();
+  await expect(page.locator('#fm-steady-heading')).toBeFocused();
+});

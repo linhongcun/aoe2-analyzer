@@ -9,7 +9,7 @@ function describeDefaultScope(age: 2 | 3 | 4, steadyQuery: FormationSteadyQuery)
   if (steadyQuery.kind !== 'valid') return '200 人口稳态';
   const v = steadyQuery.values;
   let modeText: string;
-  if (v.mode === 'split') modeText = `农军 ${fmtInt(v.splitVillagerPop)} 农`;
+  if (v.mode === 'split') modeText = `农军 ${fmtInt(v.splitVillagerPop)} 村民`;
   else if (v.mode === 'bldg') modeText = '按建筑座数';
   else if (v.paceMinutes === 4.5) modeText = '稳健 4.5 分';
   else if (v.paceMinutes === 2) modeText = '激战 2.0 分';

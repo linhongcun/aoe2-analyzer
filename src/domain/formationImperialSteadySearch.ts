@@ -314,13 +314,14 @@ function evaluateDiscreteCandidate(
   minExactMilli: number,
   constraints: readonly FormationPopRowConstraint[],
   roleOverrides: Readonly<Record<string, FormationBatchRole>> | undefined,
+  maxPop?: number,
 ): CandidateEval | null {
   const vil = evalVillagersFromSpend(summary, spendForCounts(summary, counts));
   const villagerPopMilli = vil.totalVillagers * pvMilli;
   if (villagerPopMilli >= popPoolMilli) return null;
   const remainingPopMilli = popPoolMilli - villagerPopMilli;
   if (remainingPopMilli < minExactMilli) return null;
-  const alloc = allocateFormationPop(4, remainingPopMilli / 1000, constraints, { roleOverrides });
+  const alloc = allocateFormationPop(4, remainingPopMilli / 1000, constraints, { roleOverrides, ...(maxPop !== undefined ? { maxPop } : {}) });
   if (!alloc.ok) return null;
   let actualRebuild = 0;
   for (let i = 0; i < counts.length; i += 1) {
@@ -370,6 +371,7 @@ function trimCountsFast(
   minExactMilli: number,
   constraints: readonly FormationPopRowConstraint[],
   roleOverrides: Readonly<Record<string, FormationBatchRole>> | undefined,
+  maxPop?: number,
 ): { readonly counts: number[]; readonly totalQty: number | null } {
   const counts = [...initialCounts];
   for (let guard = 0; guard < 1200; guard += 1) {
@@ -393,7 +395,7 @@ function trimCountsFast(
   if (villagerPopMilli >= popPoolMilli) return { counts, totalQty: null };
   const remainingPopMilli = popPoolMilli - villagerPopMilli;
   if (remainingPopMilli < minExactMilli) return { counts, totalQty: null };
-  const alloc = allocateFormationPop(4, remainingPopMilli / 1000, constraints, { roleOverrides });
+  const alloc = allocateFormationPop(4, remainingPopMilli / 1000, constraints, { roleOverrides, ...(maxPop !== undefined ? { maxPop } : {}) });
   return { counts, totalQty: alloc.ok ? alloc.totalQty : null };
 }
 
@@ -408,8 +410,9 @@ export function solveContinuousAndLand(params: {
   readonly minExactMilli: number;
   readonly baselineGuard?: { readonly totalQty: number; readonly counts: readonly number[] } | null;
   readonly isBaseline?: boolean;
+  readonly maxPop?: number;
 }): SteadySolvePlan & { readonly bestTotalQty: number | null } {
-  const { summary, metas, constraints, roleOverrides, steady, pvMilli, popPoolMilli, minExactMilli, baselineGuard, isBaseline } = params;
+  const { summary, metas, constraints, roleOverrides, steady, pvMilli, popPoolMilli, minExactMilli, baselineGuard, isBaseline, maxPop } = params;
   const pv = pvMilli / 1000;
   const continuousRows: ContinuousRow[] = metas.map((m) => ({ unitId: m.unitId, role: m.role, popPerUnit: m.popPerUnit, maxPop: m.maxPop }));
   const continuousAt = (armyPop: number) => continuousDistribution(continuousRows, armyPop);
@@ -515,13 +518,13 @@ export function solveContinuousAndLand(params: {
   const feasible: CandidateEval[] = [];
   for (const counts of vectors) {
     const evaluated = evaluateDiscreteCandidate(
-      summary, counts, theoreticalRebuildMinutes, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides,
+      summary, counts, theoreticalRebuildMinutes, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides, maxPop,
     );
     if (evaluated) feasible.push(evaluated);
   }
   if (!feasible.length) {
     if (isBaseline) {
-      const fastTrim = trimCountsFast(summary, lower, theoreticalCounts, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides);
+      const fastTrim = trimCountsFast(summary, lower, theoreticalCounts, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides, maxPop);
       return {
         theoreticalRebuildMinutes,
         theoreticalDistribution,
@@ -532,10 +535,10 @@ export function solveContinuousAndLand(params: {
       };
     }
     if (baselineGuard) {
-      const fastTrim = trimCountsFast(summary, lower, theoreticalCounts, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides);
+      const fastTrim = trimCountsFast(summary, lower, theoreticalCounts, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides, maxPop);
       if (fastTrim.totalQty === null || fastTrim.totalQty < baselineGuard.totalQty) {
         const baseCandidate = evaluateDiscreteCandidate(
-          summary, [...baselineGuard.counts], theoreticalRebuildMinutes, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides,
+          summary, [...baselineGuard.counts], theoreticalRebuildMinutes, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides, maxPop,
         );
         if (baseCandidate && baseCandidate.totalQty >= baselineGuard.totalQty) {
           return {
@@ -565,7 +568,7 @@ export function solveContinuousAndLand(params: {
     if (ge.length > 0) winner = pickBestCandidate(ge);
     else {
       const baseCandidate = evaluateDiscreteCandidate(
-        summary, [...baselineGuard.counts], theoreticalRebuildMinutes, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides,
+        summary, [...baselineGuard.counts], theoreticalRebuildMinutes, pvMilli, popPoolMilli, minExactMilli, constraints, roleOverrides, maxPop,
       );
       winner = baseCandidate && baseCandidate.totalQty >= baselineGuard.totalQty ? baseCandidate : pickBestCandidate(feasible);
     }

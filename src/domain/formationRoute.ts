@@ -96,7 +96,11 @@ function parseNonBlankSingle(values: readonly string[]): { readonly kind: 'defau
   return values[0]!.trim() === '' ? { kind: 'invalid', reason: 'blank' } : { kind: 'explicit', value: values[0]! };
 }
 
-export function parseFormationsQuery(search: string, civCatalog: readonly { en: string }[]): FormationsQueryState {
+export function parseFormationsQuery(
+  search: string,
+  civCatalog: readonly { en: string }[],
+  options: { readonly resolveMaxSplit?: (civ: string) => number } = {},
+): FormationsQueryState {
   const { params, search: cleanedSearch, stripped } = stripRetiredFormationQueryKeys(search);
   const retiredCanon = stripped ? { needsCanonicalize: true, canonicalSearch: cleanedSearch } : {};
   const rawCivs = params.getAll('civ'), rawRoutes = params.getAll('route'), rawAges = params.getAll('age'), rawPicks = params.getAll('pick');
@@ -152,6 +156,10 @@ export function parseFormationsQuery(search: string, civCatalog: readonly { en: 
   return {
     kind: 'civ', civ: matched.en, needsCanonicalize: stripped || rawCiv !== matched.en || strippedCrossAgeSteady,
     canonicalSearch: canonicalBody ? `?${canonicalBody}` : '', route, age, pick,
-    batch: parseBatchParams(steadyParams), queue: parseQueueParam(steadyParams), steady: parseFormationSteadyParams(steadyParams),
+    batch: parseBatchParams(steadyParams),
+    queue: parseQueueParam(steadyParams),
+    steady: parseFormationSteadyParams(steadyParams, {
+      ...(options.resolveMaxSplit ? { maxSplit: options.resolveMaxSplit(matched.en) } : {}),
+    }),
   };
 }

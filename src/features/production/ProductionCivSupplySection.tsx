@@ -1,5 +1,6 @@
 import { Icon } from '../../shared/ui/Icon';
 import { BuildingIcon, RK, StatIcon, TechIcon } from '../../shared/ui/art';
+import { SupplyFeitoriaControl } from '../../shared/ui/supply';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import type { ProductionConfig, ProductionContext } from '../../domain/production';
 import { feitoriaRatesPerMin, isCivSupplyTechActive, paperMoneyTierState, readCivSupplyData } from '../../domain/productionCivSupply';
@@ -68,55 +69,66 @@ export function ProductionCivSupplySection({
     const invalid = Boolean(validation.fieldErrors.feitoria);
     const count = parseSupplyCount(raw) ?? 0;
     return (
-      <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
-        <div className="supply-section-head ds-row-wrap-between">
-          <h3 id="supply-civ-title">
-            {feitoriaBld ? <BuildingIcon b={feitoriaBld} /> : <Icon name="building-2" />}
-            <span>葡萄牙专属 · 大商站供给</span>
-          </h3>
-          <span className={`supply-badge num nw${invalid ? ' is-error' : count > 0 ? ' is-active' : ''}`} data-testid="supply-civ-badge">
-            {invalid ? '待修正座数' : `每座 ${rates.population} 人口 · 四资源外供`}
-          </span>
-        </div>
-        <div className="supply-grid-2 ds-grid-2">
-          <SupplyStepperField
-            id="production-supply-feitoria"
-            label={<>大商站座数（<span className="num nw">0–{SUPPLY_FEITORIA_MAX}</span>）</>}
-            value={raw}
-            max={SUPPLY_FEITORIA_MAX}
-            inputLabel="大商站座数"
-            unitName="大商站座数"
-            invalid={invalid}
-            errorText={SUPPLY_COUNT_ERRORS.feitoria}
-            onChange={(feitoria) => patchCiv({ feitoria })}
-          />
-          <div className="supply-civ-note-box ds-subcard">
-            <strong>单座人口与条件</strong>
-            <p className="note">
-              仅帝王时代可用；每座占 <span className="num nw">{rates.population} 人口</span>，独立计入供给总人口，不并入所需村民数。
-            </p>
+      <SupplyFeitoriaControl
+        variant="full"
+        value={count}
+        onChange={(next) => patchCiv({ feitoria: String(next) })}
+        headerSlot={
+          <div className="supply-section-head ds-row-wrap-between">
+            <h3 id="supply-civ-title">
+              {feitoriaBld ? <BuildingIcon b={feitoriaBld} /> : <Icon name="building-2" />}
+              <span>葡萄牙专属 · 大商站供给</span>
+            </h3>
+            <span className={`supply-badge num nw${invalid ? ' is-error' : count > 0 ? ' is-active' : ''}`} data-testid="supply-civ-badge">
+              {invalid ? '待修正座数' : `每座 ${rates.population} 人口 · 四资源外供`}
+            </span>
           </div>
-        </div>
-        <div className="feitoria-rates-grid ds-grid-2">
-          {LEDGER_RESOURCE_ORDER.map((res) => (
-            <div key={res} className="supply-fact-card ds-subcard">
-              <span className="supply-fact-label ds-inline-sm ds-muted-xs">
-                <StatIcon k={RK[res] ?? ''} t="" />
-                {RES_ZH[res]}
-              </span>
-              <strong className="num nw">+{num(rates[res])} / 分</strong>
+        }
+        fullBodySlot={
+          <>
+            <div className="supply-grid-2 ds-grid-2">
+              <SupplyStepperField
+                id="production-supply-feitoria"
+                label={<>大商站座数（<span className="num nw">0–{SUPPLY_FEITORIA_MAX}</span>）</>}
+                value={raw}
+                max={SUPPLY_FEITORIA_MAX}
+                inputLabel="大商站座数"
+                unitName="大商站座数"
+                invalid={invalid}
+                errorText={SUPPLY_COUNT_ERRORS.feitoria}
+                onChange={(feitoria) => patchCiv({ feitoria })}
+              />
+              <div className="supply-civ-note-box ds-subcard">
+                <strong>单座人口与条件</strong>
+                <p className="note">
+                  仅帝王时代可用；每座占 <span className="num nw">{rates.population} 人口</span>，独立计入供给总人口，不并入所需村民数。
+                </p>
+              </div>
             </div>
-          ))}
-        </div>
-        {!invalid && count > 0 && (
-          <p className="supply-civ-banner is-good" data-testid="supply-feitoria-summary">
-            当前 <span className="num nw">{count} 座</span>大商站合计外供：
-            <span className="num nw">+{num(rates.Food * count)} 食/分</span> · <span className="num nw">+{num(rates.Wood * count)} 木/分</span> ·{' '}
-            <span className="num nw">+{num(rates.Gold * count)} 金/分</span> · <span className="num nw">+{num(rates.Stone * count)} 石/分</span>，占用{' '}
-            <span className="num nw">{count * rates.population} 人口</span>。
-          </p>
-        )}
-      </section>
+            <div className="feitoria-rates-grid ds-grid-2">
+              {LEDGER_RESOURCE_ORDER.map((res) => (
+                <div key={res} className="supply-fact-card ds-subcard">
+                  <span className="supply-fact-label ds-inline-sm ds-muted-xs">
+                    <StatIcon k={RK[res] ?? ''} t="" />
+                    {RES_ZH[res]}
+                  </span>
+                  <strong className="num nw">+{num(rates[res])} / 分</strong>
+                </div>
+              ))}
+            </div>
+          </>
+        }
+        footerSlot={
+          !invalid && count > 0 ? (
+            <p className="supply-civ-banner is-good" data-testid="supply-feitoria-summary">
+              当前 <span className="num nw">{count} 座</span>大商站合计外供：
+              <span className="num nw">+{num(rates.Food * count)} 食/分</span> · <span className="num nw">+{num(rates.Wood * count)} 木/分</span> ·{' '}
+              <span className="num nw">+{num(rates.Gold * count)} 金/分</span> · <span className="num nw">+{num(rates.Stone * count)} 石/分</span>，占用{' '}
+              <span className="num nw">{count * rates.population} 人口</span>。
+            </p>
+          ) : null
+        }
+      />
     );
   }
 

@@ -1,6 +1,7 @@
 import type { CivFormationRoute, FormationBatchEvaluation, FormationCatalog, ImperialGoldTierId } from '../../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP } from '../../../domain/formationBatchAlloc';
 import type { FormationImperialSteadyRow, FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
+import type { FormationTrialPopQuery } from '../../../domain/formationBatchRoute';
 import {
   formatQueueParam,
   type FormationBatchQuery,
@@ -125,9 +126,12 @@ export function formatSteadyReseedNotice(steady: FormationImperialSteadySuccess)
       return { primary: '已计入农田补种木耗闭环。', detail: '无需农田供粮，补种为 0。' };
     }
     if (reseed.kind === 'ok') {
+      const mayanNote = reseed.mayanDatNote
+        ? `按 .dat 资源持续 ×1.15（${fmtVal(reseed.foodPerFarm)} 粮/田）折算，客户端末次交粮取整未实测。`
+        : '';
       return {
         primary: '已计入农田补种木耗闭环。',
-        detail: `其中含补种伐木工 ${fmtInt(steady.reseedVillagersApplied)} 名，已计入总人数。${reseed.polishNote ? '未计入大庄园即时收获。' : ''}`,
+        detail: `其中含补种伐木工 ${fmtInt(steady.reseedVillagersApplied)} 名，已计入总人数。${reseed.polishNote ? '未计入大庄园即时收获。' : ''}${mayanNote}`,
       };
     }
   }
@@ -138,15 +142,18 @@ export function formatSteadyReseedNotice(steady: FormationImperialSteadySuccess)
   if (reseed.kind === 'unavailable') return { primary, detail: '暂无法估算补种木耗。' };
   const extraPopMilli = Math.max(0, reseed.referenceVillagerPopMilli - steady.villagerPopMilli);
   const armyBudgetMilli = steady.heroPopMilli + steady.remainingPopMilli;
+  const mayanNote = reseed.mayanDatNote
+    ? `按 .dat 资源持续 ×1.15（${fmtVal(reseed.foodPerFarm)} 粮/田）折算，客户端末次交粮取整未实测。`
+    : '';
   if (extraPopMilli > armyBudgetMilli) {
     return {
       primary,
-      detail: `补种另需约 ${fmtInt(reseed.villagers)} 名伐木工，当前余军不足以预留。`,
+      detail: `补种另需约 ${fmtInt(reseed.villagers)} 名伐木工，当前余军不足以预留。${mayanNote}`,
     };
   }
   return {
     primary,
-    detail: `补种另需约 ${fmtInt(reseed.villagers)} 名伐木工，预留后余军少 ${fmtPopMilli(extraPopMilli)} 人口。${reseed.polishNote ? '未计入大庄园即时收获。' : ''}`,
+    detail: `补种另需约 ${fmtInt(reseed.villagers)} 名伐木工，预留后余军少 ${fmtPopMilli(extraPopMilli)} 人口。${reseed.polishNote ? '未计入大庄园即时收获。' : ''}${mayanNote}`,
   };
 }
 
@@ -251,8 +258,9 @@ export function buildDisplayedFormationShareParams(input: {
   readonly canonicalPick: string;
   readonly displayedBundle: ProjectedFormationBundle | null;
   readonly steadyQuery?: FormationSteadyQuery;
+  readonly trialPopQuery?: FormationTrialPopQuery;
 }): FormationsSearchParams {
-  const { activeCiv, activeRoute, canonicalPick, displayedBundle, steadyQuery } = input;
+  const { activeCiv, activeRoute, canonicalPick, displayedBundle, steadyQuery, trialPopQuery } = input;
   if (!activeCiv || !activeRoute || !displayedBundle) return {};
   const prod = displayedBundle.batch.production;
   const activeQueue = prod.steady?.ok && prod.steady.mode === 'bldg' ? prod.activeQueue : prod.isCustomQueue ? prod.activeQueue : undefined;
@@ -266,6 +274,7 @@ export function buildDisplayedFormationShareParams(input: {
     defaultQueue: displayedBundle.batch.production.defaultQueue,
     queueInvalid: Boolean(displayedBundle.batch.production.queueError),
     ...(steadyQuery ? { steadyQuery } : {}),
+    ...(trialPopQuery ? { trialPopQuery } : {}),
   });
 }
 
@@ -274,15 +283,18 @@ export function resolveFormationSupplyScopeKey(civEn: string, age: 2 | 3 | 4, ro
   return civEn && routeId ? `${civEn}|${age}|${routeId}` : '';
 }
 
-/** issue 2584: 切换文明/路线/分支/候选未重建队列时统一回退 bldg->pace，清不适用地点与科技覆写。 */
+/** issue 2584 / issue 2621: 切换文明/路线/分支/候选未重建队列时统一回退 bldg->pace，并按目标文明上限钳制 sv。 */
 export function sanitizeSteadyValuesForLineupSwitch(
   values: FormationSteadyQueryValues,
-  opts: { readonly civChanged: boolean; readonly nextCiv?: string; readonly lineupChanged: boolean },
+  opts: { readonly civChanged: boolean; readonly nextCiv?: string; readonly lineupChanged: boolean; readonly nextMaxSplit?: number },
 ): FormationSteadyQueryValues {
   const base = opts.civChanged && opts.nextCiv ? stripCivSpecificSteadyValues(values, opts.nextCiv) : values;
-  if (!opts.lineupChanged) return base;
+  const maxSplit = opts.nextMaxSplit ?? 180;
+  const clampedSplit = base.mode === 'split' && base.splitVillagerPop > maxSplit ? maxSplit : base.splitVillagerPop;
+  if (!opts.lineupChanged) return clampedSplit === base.splitVillagerPop ? base : { ...base, splitVillagerPop: clampedSplit };
   return {
     ...base,
+    splitVillagerPop: clampedSplit,
     mode: base.mode === 'bldg' ? 'pace' : base.mode,
     sites: [],
     stech: undefined,
@@ -300,13 +312,26 @@ export function buildFormationShareParams(input: {
   readonly defaultQueue?: readonly FormationQueueRowSpec[];
   readonly queueInvalid?: boolean;
   readonly steadyQuery?: FormationSteadyQuery;
+  readonly trialPopQuery?: FormationTrialPopQuery;
 }): FormationsSearchParams {
+  const isImperial = input.age === 4 || input.evaluation?.age === 4;
+  const trialN = isImperial && input.trialPopQuery?.kind === 'valid' ? input.trialPopQuery.total : undefined;
+  const batchParams =
+    input.evaluation && !input.evaluation.linkError
+      ? isImperial
+        ? {
+            ...(trialN !== undefined ? { n: trialN } : {}),
+            ...(input.evaluation.activePaidUnlockIds.length ? { unlock: [...input.evaluation.activePaidUnlockIds].sort((a, b) => a - b).join('.') } : {}),
+            ...(input.evaluation.activeCostTechIds.length ? { ctech: [...input.evaluation.activeCostTechIds].sort((a, b) => a - b).join('.') } : {}),
+          }
+        : evaluationToBatchSearchParams(input.evaluation, { fullShare: true })
+      : {};
   return {
     civ: input.civEn,
     age: input.age,
     route: input.routeId,
     ...(input.canonicalPick ? { pick: input.canonicalPick } : {}),
-    ...(input.evaluation && !input.evaluation.linkError ? evaluationToBatchSearchParams(input.evaluation, { fullShare: true }) : {}),
+    ...batchParams,
     ...(!input.queueInvalid && input.activeQueue?.length ? queueToSearchParams(input.activeQueue, input.defaultQueue, { force: input.steadyQuery?.kind === 'valid' && input.steadyQuery.values.mode === 'bldg' }) : {}),
     ...(input.steadyQuery && input.evaluation?.age === 4 ? steadyToSearchParams(input.steadyQuery) : {}),
   };

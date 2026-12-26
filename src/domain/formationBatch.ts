@@ -58,6 +58,8 @@ export interface QuoteFormationBatchLineupInput {
   readonly batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>;
   /** 帝王自动稳态余军允许毫人口级小数预算；手动 URL n 仍必须为正整数。 */
   readonly allowFractionalBudget?: boolean;
+  /** 仅帝王稳态同预算金差比较透传文明人口上限（如哥特 210）；默认保持 200（issue 2621）。 */
+  readonly maxPop?: number;
 }
 export interface FormationBatchEvaluation extends SingleLineupQuote {
   readonly civ: string; readonly age: 2 | 3 | 4; readonly maxTotal: number; readonly hasExplicitTotal: boolean;
@@ -188,7 +190,7 @@ function popSpaceContext(catalog: FormationCatalog, age: 2 | 3 | 4): UnitPopSpac
 
 /** 单一阵容唯一纯报价原语；allocation 失败时 rows/totals 严格为 null，绝不退化为伪 0 金。 */
 export function quoteFormationBatchLineup({
-  civ, age, unitIds, total, catalog, activePaidUnlockIds = [], activeCostTechIds = [], minQtyByUnit, batchRoleOverrides, allowFractionalBudget = false,
+  civ, age, unitIds, total, catalog, activePaidUnlockIds = [], activeCostTechIds = [], minQtyByUnit, batchRoleOverrides, allowFractionalBudget = false, maxPop,
 }: QuoteFormationBatchLineupInput): SingleLineupQuote {
   const unitNameById: Record<number, string> = {};
   for (const uid of unitIds) unitNameById[uid] = catalog.core.unitById[uid]?.zh ?? `单位 ${uid}`;
@@ -260,7 +262,10 @@ export function quoteFormationBatchLineup({
       ...(role !== undefined ? { role } : {}),
     };
   });
-  const allocation = allocateFormationPop(age, total, constraints, { unitNameById, roleOverrides: batchRoleOverrides, requireIntegerBudget: !allowFractionalBudget });
+  const allocation = allocateFormationPop(age, total, constraints, {
+    unitNameById, roleOverrides: batchRoleOverrides, requireIntegerBudget: !allowFractionalBudget,
+    ...(maxPop !== undefined ? { maxPop } : {}),
+  });
   const billed = allocation.ok ? billRosterFromQuotedLines(quotedLines, allocation.rows, allocation.totalPopUsedMilli) : null;
   const researchCostItems = collectResearchCostItems(costTechOptions, catalog);
   return {

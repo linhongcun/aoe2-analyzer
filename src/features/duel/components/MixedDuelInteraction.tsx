@@ -425,7 +425,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
             onClick={() => openSteadyModal('pair', 'steady')}
           >
             <Icon name="scale" />
-            <span>从 200 人口稳态载入双侧对决</span>
+            <span>从帝王稳态载入双侧对决</span>
           </button>
         }
       />

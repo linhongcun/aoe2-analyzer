@@ -14,6 +14,15 @@ export interface FormationQueueRowSpec { readonly unit: number; readonly buildin
 export interface FormationBatchQueryValues {
   readonly total?: number; readonly hasExplicitTotal: boolean; readonly unlockTechIds?: readonly number[]; readonly costTechIds?: readonly number[];
 }
+/** 帝王次级单批试算人口参数（issue 2621）；与主区科技参数彻底隔离。 */
+export type FormationTrialPopQuery =
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'valid'; readonly total: number }
+  | {
+      readonly kind: 'invalid';
+      readonly raw: string;
+      readonly reason: 'blank' | 'duplicate' | 'invalid-format' | 'out-of-range';
+    };
 export type FormationBatchQuery = { readonly kind: 'valid'; readonly values: FormationBatchQueryValues } | { readonly kind: 'invalid'; readonly reason: string };
 export type FormationQueueQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly rows: readonly FormationQueueRowSpec[] } | { readonly kind: 'invalid'; readonly reason: string };
 export interface FormationBatchSearchParams { readonly n?: number | string; readonly unlock?: string; readonly ctech?: string; readonly queue?: string; }
@@ -52,6 +61,55 @@ export function parseBatchParams(params: URLSearchParams): FormationBatchQuery {
     costTechIds = ids;
   }
   return { kind: 'valid', values: { ...(total !== undefined ? { total } : {}), hasExplicitTotal, ...(unlockTechIds ? { unlockTechIds } : {}), ...(costTechIds ? { costTechIds } : {}) } };
+}
+
+/** 解析帝王单批试算人口 n（严格 1..200；空值、重复、非正整数、越界均显式保留供展开报错）。 */
+export function parseTrialPopParam(params: URLSearchParams): FormationTrialPopQuery {
+  const all = params.getAll('n');
+  if (all.length === 0) return { kind: 'absent' };
+  if (all.length > 1) return { kind: 'invalid', raw: all.join(','), reason: 'duplicate' };
+  const raw = all[0]!;
+  if (raw.trim() === '') return { kind: 'invalid', raw, reason: 'blank' };
+  if (!POSITIVE_INT_RE.test(raw)) return { kind: 'invalid', raw, reason: 'invalid-format' };
+  const num = Number(raw);
+  if (!Number.isSafeInteger(num) || num < 1 || num > FORMATION_BATCH_MAX_TOTAL) {
+    return { kind: 'invalid', raw, reason: 'out-of-range' };
+  }
+  return { kind: 'valid', total: num };
+}
+
+/** 帝王主区只校验 unlock 与 ctech（忽略 n，固定 hasExplicitTotal: false）。 */
+export function parseBatchTechOnlyParams(params: URLSearchParams): FormationBatchQuery {
+  for (const key of ['unlock', 'ctech'] as const) {
+    if (params.getAll(key).length > 1) return { kind: 'invalid', reason: `链接参数 ${key} 重复。` };
+  }
+  let unlockTechIds: number[] | undefined;
+  if (params.has('unlock')) {
+    const ids = parseDotIds(params.get('unlock')!);
+    if (!ids) return { kind: 'invalid', reason: '链接中的训练解锁参数格式无效。' };
+    unlockTechIds = ids;
+  }
+  let costTechIds: number[] | undefined;
+  if (params.has('ctech')) {
+    const ids = parseDotIds(params.get('ctech')!);
+    if (!ids) return { kind: 'invalid', reason: '链接中的费用科技参数格式无效。' };
+    costTechIds = ids;
+  }
+  return {
+    kind: 'valid',
+    values: {
+      hasExplicitTotal: false,
+      ...(unlockTechIds ? { unlockTechIds } : {}),
+      ...(costTechIds ? { costTechIds } : {}),
+    },
+  };
+}
+
+/** 试算缓存键序列化：严格区分 absent、valid 与不同 invalid 输入，防止 abc 与 201 撞键。 */
+export function serializeTrialPopKey(query: FormationTrialPopQuery | undefined): string {
+  if (!query || query.kind === 'absent') return 'trial:absent';
+  if (query.kind === 'valid') return `trial:valid:${query.total}`;
+  return `trial:invalid:${query.reason}:${encodeURIComponent(query.raw)}`;
 }
 
 export function parseQueueParam(params: URLSearchParams): FormationQueueQuery {
