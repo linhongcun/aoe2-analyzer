@@ -72,27 +72,54 @@ function findRowFocusable(rowEl: Element | null): HTMLElement | null {
   return rowEl.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]');
 }
 
-function computeSideDesktopStyle(
+function computeDesktopModalLayout(
   rect: DOMRect,
   vw: number,
   vh: number,
+  clientH: number,
+  footTop: number,
   preset: FixedPopoverOptions,
-): CSSProperties | null {
+  preferSideDesktop: boolean,
+): { placement: 'bottom' | 'top'; style: CSSProperties } {
   const minW = preset.minWidth ?? 264;
   const maxW = preset.maxWidth ?? 350;
-  const maxHLimit = preset.maxHeight ?? 380;
-  const panelW = Math.min(maxW, Math.max(minW, rect.width));
-  const left = rect.right + SIDE_GAP;
-  if (vw - left - EDGE_GAP < panelW) return null;
-  const maxH = Math.min(maxHLimit, Math.max(120, vh - HEADER_SAFE_TOP - EDGE_GAP));
-  const top = Math.max(HEADER_SAFE_TOP, Math.min(rect.top, vh - EDGE_GAP - Math.min(240, maxH)));
+  const maxHLimit = preset.maxHeight ?? 420;
+  const triggerGap = 6;
+  const safeBottom = Math.min(footTop, vh) - 6;
+
+  if (preferSideDesktop) {
+    const sideW = Math.min(maxW, Math.max(minW, rect.width));
+    const sideLeft = rect.right + SIDE_GAP;
+    if (vw - sideLeft - EDGE_GAP >= sideW) {
+      const sideMaxH = Math.min(maxHLimit, Math.max(0, safeBottom - HEADER_SAFE_TOP));
+      const sideTop = Math.max(HEADER_SAFE_TOP, Math.min(rect.top, safeBottom - Math.min(240, sideMaxH)));
+      return {
+        placement: 'bottom',
+        style: { position: 'fixed', left: sideLeft, top: sideTop, bottom: 'auto', width: sideW, maxHeight: Math.min(maxHLimit, Math.max(0, safeBottom - sideTop)) },
+      };
+    }
+  }
+
+  const availW = Math.max(160, vw - EDGE_GAP * 2);
+  const width = preset.matchTriggerWidth
+    ? Math.min(availW, Math.max(minW, Math.min(maxW, rect.width)))
+    : Math.min(maxW, Math.max(minW, availW));
+  const left = Math.max(EDGE_GAP, Math.min(rect.left, vw - EDGE_GAP - width));
+  const topBelow = Math.max(HEADER_SAFE_TOP, rect.bottom + triggerGap);
+  const rawBelow = Math.max(0, safeBottom - topBelow);
+  const endAbove = Math.min(rect.top - triggerGap, safeBottom);
+  const availAbove = Math.max(0, endAbove - HEADER_SAFE_TOP);
+
+  if (rawBelow < Math.min(320, maxHLimit) && availAbove > rawBelow) {
+    const bottom = Math.max(0, Math.ceil(clientH - endAbove));
+    return {
+      placement: 'top',
+      style: { position: 'fixed', left, bottom, top: 'auto', width, maxHeight: Math.min(maxHLimit, availAbove) },
+    };
+  }
   return {
-    position: 'fixed',
-    left,
-    top,
-    bottom: 'auto',
-    width: panelW,
-    maxHeight: Math.min(maxHLimit, Math.max(0, vh - top - EDGE_GAP)),
+    placement: 'bottom',
+    style: { position: 'fixed', left, top: topBelow, bottom: 'auto', width, maxHeight: Math.min(maxHLimit, rawBelow) },
   };
 }
 
@@ -124,7 +151,7 @@ export function EntityOptionPicker({
   const [act, setAct] = useState(0);
   const [viewportWidth, setViewportWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1280));
   const [sheetMetrics, setSheetMetrics] = useState<{ style: CSSProperties; tight: boolean } | null>(null);
-  const [sideStyle, setSideStyle] = useState<CSSProperties | null>(null);
+  const [desktopLayout, setDesktopLayout] = useState<{ placement: 'bottom' | 'top'; style: CSSProperties } | null>(null);
 
   useResetOnDisable(disabled, open, () => {
     setOpen(false);
@@ -190,29 +217,11 @@ export function EntityOptionPicker({
     }
   }, [isOpen, dialogId, searchable, resolvedSearchLabel]);
 
-  // 桌面侧开计算（FormationProductionModal 等右侧有空间时侧开，强制清旧 bottom）
+  // 桌面与移动模态内统一按底栏上沿（.fm-modal-actions / .mix-steady-foot）避让并监听视口与尺寸变化
   useIsomorphicLayoutEffect(() => {
-    if (!isOpen || isMobileSheet || !preferSideDesktop) {
-      setSideStyle(null);
-      return;
-    }
-    const sync = () => {
-      if (!btnRef.current) return;
-      setSideStyle(computeSideDesktopStyle(btnRef.current.getBoundingClientRect(), window.innerWidth, window.innerHeight, presetOpts));
-    };
-    sync();
-    window.addEventListener('resize', sync);
-    window.addEventListener('scroll', sync, true);
-    return () => {
-      window.removeEventListener('resize', sync);
-      window.removeEventListener('scroll', sync, true);
-    };
-  }, [isOpen, isMobileSheet, preferSideDesktop, presetOpts]);
-
-  // 模态内移动抽屉动态底栏避让：以布局视口 clientHeight 与 visualViewport 交集换算 bottom/room
-  useIsomorphicLayoutEffect(() => {
-    if (!isOpen || !isMobileSheet || !inModal) {
+    if (!isOpen || (!inModal && (isMobileSheet || !preferSideDesktop))) {
       setSheetMetrics(null);
+      setDesktopLayout(null);
       return;
     }
     const resolveFooter = (): HTMLElement | null => {
@@ -224,7 +233,18 @@ export function EntityOptionPicker({
     };
     const sync = () => {
       const footerEl = resolveFooter();
-      if (!footerEl) {
+      if (!isMobileSheet) {
+        setSheetMetrics(null);
+        if (!btnRef.current) return;
+        const rect = btnRef.current.getBoundingClientRect();
+        const footTop = footerEl ? footerEl.getBoundingClientRect().top : window.innerHeight - EDGE_GAP;
+        setDesktopLayout(
+          computeDesktopModalLayout(rect, window.innerWidth, window.innerHeight, document.documentElement.clientHeight, footTop, presetOpts, preferSideDesktop),
+        );
+        return;
+      }
+      setDesktopLayout(null);
+      if (!inModal || !footerEl) {
         setSheetMetrics(null);
         return;
       }
@@ -238,21 +258,20 @@ export function EntityOptionPicker({
       setSheetMetrics({
         tight: room < 160,
         style: {
-          position: 'fixed',
-          left: 0,
-          right: 0,
-          top: 'auto',
-          bottom: bottomOffset,
-          maxHeight: maxH,
-          height: 'auto',
-          ...(bottomOffset > 0 ? { paddingBottom: 0 } : {}),
+          position: 'fixed', left: 0, right: 0, top: 'auto', bottom: bottomOffset,
+          maxHeight: maxH, height: 'auto', ...(bottomOffset > 0 ? { paddingBottom: 0 } : {}),
         },
       });
+    };
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && panelRef.current?.contains(event.target)) return;
+      sync();
     };
     sync();
     const vv = window.visualViewport;
     window.addEventListener('resize', sync);
     window.addEventListener('orientationchange', sync);
+    window.addEventListener('scroll', onScroll, true);
     vv?.addEventListener('resize', sync);
     vv?.addEventListener('scroll', sync);
     const footerEl = resolveFooter();
@@ -261,11 +280,12 @@ export function EntityOptionPicker({
     return () => {
       window.removeEventListener('resize', sync);
       window.removeEventListener('orientationchange', sync);
+      window.removeEventListener('scroll', onScroll, true);
       vv?.removeEventListener('resize', sync);
       vv?.removeEventListener('scroll', sync);
       ro?.disconnect();
     };
-  }, [isOpen, isMobileSheet, inModal, modalFooterRef, modalFooterSelector]);
+  }, [isOpen, isMobileSheet, inModal, preferSideDesktop, presetOpts, modalFooterRef, modalFooterSelector]);
 
   const focusInitial = useCallback(() => {
     if (searchable && inputRef.current) inputRef.current.focus();
@@ -359,8 +379,8 @@ export function EntityOptionPicker({
 
   const panelStyle: CSSProperties | undefined = isMobileSheet
     ? (inModal ? sheetMetrics?.style : undefined)
-    : (preferSideDesktop && sideStyle ? sideStyle : popover.style);
-  const panelPlacement = isMobileSheet ? 'sheet' : popover.placement;
+    : (desktopLayout?.style ?? popover.style);
+  const panelPlacement = isMobileSheet ? 'sheet' : (desktopLayout?.placement ?? popover.placement);
   const isTight = Boolean(isMobileSheet && inModal && sheetMetrics?.tight);
   const isGrid2 = popoverPreset === 'tech-grid';
   const activeId = activeIdx >= 0 ? `${listId}-${activeIdx}` : undefined;

@@ -140,21 +140,26 @@ test('125% visualViewport zoom on Muisca modal avoids footer & lets last option 
   test.skip(browserName !== 'chromium', 'CDP Emulation.setPageScaleFactor is Chromium-only');
   const cdp = await page.context().newCDPSession(page);
   for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 800 }]) {
-    await page.setViewportSize(vp);
-    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.25 });
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
     await openRoute(page, '/formations?civ=Muisca&route=muisca-temple-guard-slinger', '#fm-production-confirm', { viewport: vp });
     await page.locator('#fm-production-confirm').click();
     await page.getByTestId('fm-prod-site-2586').click();
     const sheet = page.locator('.cp-panel.eop-panel');
     await expect(sheet).toBeVisible();
-    const g = await page.evaluate(() => {
-      const p = document.querySelector('.cp-panel.eop-panel')!.getBoundingClientRect();
-      const f = document.querySelector('.fm-modal-actions')!.getBoundingClientRect();
-      const vv = window.visualViewport;
-      const limit = Math.min(f.top, (vv?.offsetTop ?? 0) + (vv?.height ?? window.innerHeight));
-      return { pBottom: p.bottom, limit };
-    });
-    expect(g.pBottom, `125% ${vp.width}x${vp.height}`).toBeLessThanOrEqual(g.limit - 5);
+    // 开层后再设 CDP 125% 缩放并等待 visualViewport.scale 与底距重排稳定
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.25 });
+    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale ?? 1)).toBeCloseTo(1.25, 2);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const p = document.querySelector('.cp-panel.eop-panel')!.getBoundingClientRect();
+          const f = document.querySelector('.fm-modal-actions')!.getBoundingClientRect();
+          const vv = window.visualViewport;
+          const limit = Math.min(f.top, (vv?.offsetTop ?? 0) + (vv?.height ?? window.innerHeight));
+          return p.bottom <= limit - 5;
+        }),
+      )
+      .toBe(true);
     const lastOpt = sheet.locator('[role="option"][data-option-value="104"]');
     await lastOpt.scrollIntoViewIfNeeded();
     await lastOpt.click();
@@ -162,6 +167,91 @@ test('125% visualViewport zoom on Muisca modal avoids footer & lets last option 
     await page.keyboard.press('Escape');
   }
   await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+});
+
+test('P1-1 & P1-2: desktop single-column list, badge hit-test, and modal footer avoidance (901/1280/1440)', async ({ page }) => {
+  const assertListClean = async (label: string) => {
+    const info = await page.evaluate(() => {
+      const list = document.querySelector('.cp-panel.eop-panel .eop-list') as HTMLElement;
+      const badges = [...list.querySelectorAll('.eop-badge')];
+      const overflows = badges.filter((b) => {
+        const opt = b.closest('[role="option"]')!.getBoundingClientRect();
+        return b.getBoundingClientRect().right > opt.right + 1;
+      }).length;
+      return { sw: list.scrollWidth, cw: list.clientWidth, overflows };
+    });
+    expect(info.sw, `${label} scrollWidth <= clientWidth`).toBeLessThanOrEqual(info.cw);
+    expect(info.overflows, `${label} badges stay inside option`).toBe(0);
+  };
+  const assertFooterClear = async (label: string, triggerTestId: string, expectedValue: string) => {
+    const m = await page.evaluate(() => {
+      const p = document.querySelector('.cp-panel.eop-panel')!.getBoundingClientRect();
+      const f = document.querySelector('.mix-steady-foot')!.getBoundingClientRect();
+      const checkBtn = (sel: string) => {
+        const r = document.querySelector(sel)!.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, isMask: Boolean(hit?.classList.contains('eop-mask')) };
+      };
+      return { pBottom: p.bottom, fTop: f.top, confirm: checkBtn('[data-testid="mix-steady-confirm"]'), cancel: checkBtn('[data-testid="mix-steady-cancel"]') };
+    });
+    expect(m.pBottom, `${label} bottom <= footTop - 5`).toBeLessThanOrEqual(m.fTop - 5);
+    expect(m.confirm.isMask, `${label} confirm center hits mask`).toBe(true);
+    expect(m.cancel.isMask, `${label} cancel center hits mask`).toBe(true);
+    await page.mouse.click(m.confirm.x, m.confirm.y);
+    await expect(page.locator('.cp-panel.eop-panel')).toHaveCount(0);
+    await expect(page.getByTestId('mix-steady-modal')).toBeVisible();
+    await expect(page.getByTestId(triggerTestId)).toHaveAttribute('data-value', expectedValue);
+  };
+
+  for (const width of [901, 1280, 1440]) {
+    await openRoute(page, '/duel?m=mix', '[data-testid="mix-steady-load-trigger"]', { viewport: { width, height: 900 } });
+    await page.getByTestId('mix-steady-load-trigger').click();
+    await expect(page.getByTestId('mix-steady-modal')).toBeVisible();
+    // 双侧 A 选日本，点击首项徽标右端仍命中首项 japanese-samurai-light-cavalry
+    await page.locator('#mix-steady-civ-a').click();
+    await page.locator('.cp-panel .cp-q').fill('日本');
+    await page.locator('.cp-panel .cp-opt[data-civ="Japanese"]').click();
+    await page.getByTestId('mix-steady-route-a').click();
+    await assertListClean(`${width} pair-A`);
+    const firstBadgeBox = await page.locator('.cp-panel.eop-panel [role="option"]').first().locator('.eop-badge').boundingBox();
+    expect(firstBadgeBox).not.toBeNull();
+    await page.mouse.click(firstBadgeBox!.x + firstBadgeBox!.width - 4, firstBadgeBox!.y + firstBadgeBox!.height / 2);
+    await expect(page.locator('.cp-panel.eop-panel')).toHaveCount(0);
+    await expect(page.getByTestId('mix-steady-route-a')).toHaveAttribute('data-value', 'japanese-samurai-light-cavalry');
+    await page.getByTestId('mix-steady-route-a').click();
+    await assertFooterClear(`${width} pair-A`, 'mix-steady-route-a', 'japanese-samurai-light-cavalry');
+
+    // 双侧 B 选日本：未选齐态避让 + 选中首项后（确认已启用）再开避让
+    await page.locator('#mix-steady-civ-b').click();
+    await page.locator('.cp-panel .cp-q').fill('日本');
+    await page.locator('.cp-panel .cp-opt[data-civ="Japanese"]').click();
+    await page.getByTestId('mix-steady-route-b').click();
+    await assertListClean(`${width} pair-B incomplete`);
+    await assertFooterClear(`${width} pair-B incomplete`, 'mix-steady-route-b', '');
+    await pickEntityOption(page, '[data-testid="mix-steady-route-b"]', 'japanese-samurai-light-cavalry');
+    await expect(page.getByTestId('mix-steady-confirm')).toBeEnabled();
+    await page.getByTestId('mix-steady-route-b').click();
+    await assertFooterClear(`${width} pair-B complete`, 'mix-steady-route-b', 'japanese-samurai-light-cavalry');
+
+    // 单侧 B 选日本同样避让且无横向溢出
+    await page.getByTestId('mix-steady-tab-single').click();
+    await page.locator('#mix-single-b-civ').click();
+    await page.locator('.cp-panel .cp-q').fill('日本');
+    await page.locator('.cp-panel .cp-opt[data-civ="Japanese"]').click();
+    const curSb = (await page.getByTestId('mix-single-b-route').getAttribute('data-value')) ?? '';
+    await page.getByTestId('mix-single-b-route').click();
+    await assertListClean(`${width} single-B`);
+    await assertFooterClear(`${width} single-B`, 'mix-single-b-route', curSb);
+  }
+
+  // 360px 经济科技严格单列（组内选项纵向堆叠）
+  await openRoute(page, '/eco-payoff', '#eco-target', { viewport: { width: 360, height: 800 } });
+  await page.locator('#eco-target').click();
+  const ecoStacked = await page.evaluate(() => {
+    const opts = [...document.querySelectorAll('.cp-panel.eop-panel .eop-group')][0]!.querySelectorAll('[role="option"]');
+    return opts[1]!.getBoundingClientRect().top >= opts[0]!.getBoundingClientRect().bottom - 1;
+  });
+  expect(ecoStacked, '360 eco-payoff group is single column').toBe(true);
 });
 
 test('mixed duel pair & single B route icons, trebuchet badge, mobile footer avoidance & broken image retry', async ({ page }) => {
