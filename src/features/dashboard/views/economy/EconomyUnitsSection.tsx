@@ -41,7 +41,7 @@ export default function EconomySectionA({
   return (
     <EconomySection
       id="dash-econ-resources"
-      kicker="A · RESOURCE COST"
+      kicker="RESOURCE COST"
       title="无粮兵、免金科技与造价折扣"
       desc="汇总不花食物的兵种、能让金兵变免金的科技，以及省钱最多的单位折扣；折扣按精确折后价排序，展示价与游戏内取整一致。"
     >

@@ -19,8 +19,8 @@ export async function summarizeCombatBreakpointLinks(bp: Locator) {
         href: a.getAttribute('href') ?? '',
       }));
       for (const l of links) {
-        if (l.text === '变化前 PK' && l.href.startsWith('#/duel?') && l.href.includes('m=1')) beforePk++;
-        else if (l.text === '变化后 PK' && l.href.startsWith('#/duel?') && l.href.includes('m=1')) afterPk++;
+        if (l.text === '变化前单位单挑 PK' && l.href.startsWith('#/duel?') && l.href.includes('m=1')) beforePk++;
+        else if (l.text === '变化后单位单挑 PK' && l.href.startsWith('#/duel?') && l.href.includes('m=1')) afterPk++;
         else if (l.text === '5v5' && l.href.includes('m=n') && l.href.includes('na=5') && l.href.includes('nb=5')) fiveV5++;
         else if (l.text === '资源 1000' && l.href.includes('m=r') && l.href.includes('bud=1000')) budget++;
         else if (l.text === '科技体检' && l.href.startsWith('#/simulator?') && l.href.includes('opp=')) audit++;

@@ -25,7 +25,15 @@ const ACTIVE_ROUTES: readonly RouteCheck[] = [
   { path: '/maps', ready: '.map-guide', h1: /地图/ },
   { path: '/bonuses', ready: '#blist li', h1: /文明加成/ },
   { path: '/sandbox', ready: '#builds .cbo-layout', h1: /沙盘/, axe: true },
-  { path: '/dashboard', ready: '#dashboard', h1: /数据看板/ },
+  { path: '/dashboards/ceilings', ready: '#dashboard', h1: /满科之最/ },
+  { path: '/dashboards/early-unlocks', ready: '#dashboard', h1: /提前解锁/ },
+  { path: '/dashboards/team-bonuses', ready: '#dashboard', h1: /全文明团队加成/ },
+  { path: '/dashboards/breakpoints', ready: '#dashboard', h1: /关键升级断点/ },
+  { path: '/dashboards/mechanisms', ready: '#dashboard', h1: /高倍克制与特殊机制/ },
+  { path: '/dashboards/gathering', ready: '#dashboard', h1: /采集与农田实效/ },
+  { path: '/dashboards/gold-and-cost', ready: '#dashboard', h1: /造价折扣与多元金流/ },
+  { path: '/dashboards/eco-benchmarks', ready: '#dashboard', h1: /科技回本与爆兵基建/ },
+  { path: '/dashboards/civ-model', ready: '#dashboard', h1: /时代与缺金模型/ },
   { path: '/simulator', ready: '#simwork .simtab', h1: /科技模拟器/, axe: true },
   { path: '/duel', ready: '#duel-res .duel-win', h1: /单位 PK/, axe: true },
   { path: '/formations', ready: '[data-testid="formations-page"]', h1: /阵容推荐/, axe: true },
@@ -183,6 +191,7 @@ test('活跃别名与保留兼容重定向路由单次 replace 落地且不污�
     ['/compare?a=Franks&b=Britons', '#/', '#home'],
     ['/compare?theater=naval#compare-eval', '#/', '#home'],
     ['/builds?bo=scouts-18&civ=Franks', '#/sandbox?civ=Franks', '[data-testid="bo-legacy-notice"]'],
+    ['/dashboard?tab=economy&farms=24&hc=1', '#/dashboards/gathering?farms=24&hc=1', '#dash-econ-physical'],
     ['/civ/Armenians#formations', '#/formations?civ=Armenians', '[data-testid="formations-result"]'],
   ];
 
@@ -223,7 +232,8 @@ test('404 未知路由、拼写建议、退役页零残留与恢复入口', asyn
     await openHash(retiredTypo, { ready: '.not-found-page' });
     const hrefs = await page.locator('.not-found-suggestions a').evaluateAll((els) => els.map((e) => e.getAttribute('href') ?? ''));
     for (const href of hrefs) {
-      expect(href).not.toMatch(/\/(compare|matchup|team-bonuses|team-fit|trade-income|match-review|team-plan|start)(\/|$|\?)/);
+      const route = href.includes('#') ? href.slice(href.indexOf('#') + 1) : href;
+      expect(route).not.toMatch(/^\/(compare|matchup|team-bonuses|team-fit|trade-income|match-review|team-plan|start)(\/|$|\?)/);
     }
   }
 

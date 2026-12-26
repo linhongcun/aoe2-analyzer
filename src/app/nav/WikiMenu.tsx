@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { extractSameDocHashRoute } from '../../domain/portalNavigation';
 import { WIKI_MENU_KEYS, WIKI_MENU_SECTIONS, sectionOf } from '../../shared/nav/sections';
 import { moveRovingFocus } from '../../shared/ui/focusTrap';
 import { Icon } from '../../shared/ui/Icon';
@@ -84,11 +85,11 @@ export function WikiMenu({
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
           if (!anchor) return;
+          const targetPath = extractSameDocHashRoute(anchor.getAttribute('href'), window.location.href);
+          if (!targetPath) return;
           event.preventDefault();
-          const rawHref = anchor.getAttribute('href') ?? '';
-          const targetPath = rawHref.startsWith('#/') ? rawHref.slice(1) : rawHref;
           setOpenAt(null);
-          if (targetPath && targetPath !== path) onNavigateForward?.(targetPath);
+          if (targetPath !== path) onNavigateForward?.(targetPath);
           else trigger.current?.focus();
         }}
       >

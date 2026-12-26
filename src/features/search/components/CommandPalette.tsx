@@ -21,6 +21,7 @@ import {
   type SearchGroupKey,
   type SearchItem,
 } from '../../../domain/search';
+import { PAGE_SEARCH_EXTRAS } from '../../../domain/searchSubTasks';
 import { SEARCH_QUICK_SECTIONS, sectionOf } from '../../../shared/nav/sections';
 import { usePaletteShell } from '../../../shared/search/CommandPaletteShell';
 import { img } from '../../../shared/ui/art';
@@ -385,7 +386,7 @@ export default function CommandPalette({ query, onNavigateSelect }: CommandPalet
                   <span className="cmdk-t">
                     <b>{s.label}</b> <small>{s.en}</small>
                     <br />
-                    <small className="note">{s.searchSub ?? s.desc}</small>
+                    <small className="note">{PAGE_SEARCH_EXTRAS[s.key]?.sub ?? s.searchSub ?? s.desc}</small>
                   </span>
                   <span className="tag">{s.lane === 'wiki' ? '百科' : '工具'}</span>
                   {i === safeSel && <Icon name="enter" />}

@@ -4,7 +4,7 @@ import type { EcoCliffSpan } from '../../../domain/dashboardWindows';
 import { buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { AnchorJumpNav, SliceStateGuard } from '../../../shared/ui/DashboardSectionShell';
 import { DashboardAgeSegmented, DashboardSegmented } from '../components/DashboardPrimitives';
-import type { DashboardViewProps } from '../dashboardRegistry';
+import type { DashboardViewProps } from '../boardMeta';
 import LandWindowsContent from './LandWindowsContent';
 
 const LazyNavalWindowsSection = lazy(() => import('./NavalWindowsSection'));

@@ -233,7 +233,7 @@ async function expectSharedFooterGeometry(page: Page, theme: 'light' | 'dark', w
 test('desktop dual-dropdown navigation covers all home modules with full keyboard support', async ({ page }) => {
   await openRoute(page, '/', '#home [data-testid="home-catalog"]', { viewport: { width: 1280, height: 900 } });
   const home = page.locator('#home');
-  await expect(home.locator('.home-group-title')).toHaveText(['战斗模拟', '经济与建造', '资料与数据']);
+  await expect(home.locator('.home-group-title')).toHaveText(['战斗模拟', '经济与建造', '数据看板', '资料百科']);
 
   // Wiki menu: 6 links + Esc returns focus
   const wikiTrigger = page.getByRole('button', { name: '百科', exact: true });
@@ -251,8 +251,8 @@ test('desktop dual-dropdown navigation covers all home modules with full keyboar
   await toolsTrigger.focus();
   await page.keyboard.press('Enter');
   await expect(toolsPanel).toBeVisible();
-  await expect(toolsPanel.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '资料与数据']);
-  await expect(toolsPanel.getByRole('link')).toHaveCount(9);
+  await expect(toolsPanel.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '数据看板']);
+  await expect(toolsPanel.getByRole('link')).toHaveCount(17);
 
   // Union of topbar nav links covers every active home route
   const homeHrefs = await home
@@ -283,9 +283,10 @@ test('360px mobile drawer, active group expansion, theme toggle & compare retire
   await expect(nav.locator('.drawer-quick a')).toHaveCount(6);
 
   const groups = page.locator('#tools-menu > details');
-  await expect(groups).toHaveCount(2);
+  await expect(groups).toHaveCount(3);
   await expect(groups.nth(0)).toHaveJSProperty('open', true);
   await expect(groups.nth(1)).toHaveJSProperty('open', false);
+  await expect(groups.nth(2)).toHaveJSProperty('open', false);
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(menuBtn).toBeFocused();

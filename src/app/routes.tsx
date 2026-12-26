@@ -32,6 +32,7 @@ function RegisteredRoute({ page }: { page: RegisteredPage }) {
   if (page.redirectTo) return <Navigate to={page.redirectKeepSearch ? { pathname: page.redirectTo, search: location.search } : page.redirectTo} replace />;
   const Page = page.Component;
   if (!Page) return null;
+  if (page.kind === 'redirect') return <Page />;
   return (
     <>
       <Page />

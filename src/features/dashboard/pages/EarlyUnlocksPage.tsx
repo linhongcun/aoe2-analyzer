@@ -1,19 +1,21 @@
+/** Standalone early unlocks dashboard page (issue 2643). */
 import { useEffect, useMemo, useState } from 'react';
 import type { EarlyKind, EarlyUnlockItem } from '../../../domain/dashboardCeilings';
 import { SliceStateGuard } from '../../../shared/ui/DashboardSectionShell';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
+import type { DashboardViewProps } from '../boardMeta';
+import { DashboardBoardShell } from '../components/DashboardBoardShell';
 import { DashboardSliceError } from '../components/DashboardPrimitives';
-import type { DashboardViewProps } from '../dashboardRegistry';
-import CeilingsEarlySection from './CeilingsEarlySection';
-import './ceilings.css';
+import CeilingsEarlySection from '../views/CeilingsEarlySection';
+import '../views/ceilings.css';
 
 type EarlyModules = {
   poolModule: typeof import('../../../domain/dashboardCeilingsPool');
   earlyModule: typeof import('../../../domain/dashboardCeilingsEarly');
 };
 
-export default function EarlyView({ search, onViewParamsChange }: DashboardViewProps) {
+function EarlyUnlocksBody({ search, onViewParamsChange }: DashboardViewProps) {
   const params = new URLSearchParams(search);
   const ageParam = params.get('age');
   const kindParam = params.get('kind');
@@ -60,4 +62,8 @@ export default function EarlyView({ search, onViewParamsChange }: DashboardViewP
       />
     </div>
   );
+}
+
+export default function EarlyUnlocksPage() {
+  return <DashboardBoardShell slug="early-unlocks">{(props) => <EarlyUnlocksBody {...props} />}</DashboardBoardShell>;
 }

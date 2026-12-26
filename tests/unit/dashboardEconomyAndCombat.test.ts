@@ -256,12 +256,14 @@ describe('dashboard combat: 17 breakpoints, 25 high counters, mechanisms & 54 te
       ['Sicilians', 0.4, 197],
       ['Bengalis', 0.25, 10],
     ]);
-    expect([data.teamBonuses.totalKept, data.teamBonuses.excluded.map((r) => r.civEn).sort()]).toEqual([54, ['Bengalis', 'Spanish']]);
-    expect(data.teamBonuses.countsByCategory).toEqual({ speed: 12, unlock: 3, combat: 12, eco: 16, vision: 11 });
+    expect([data.teamBonuses.totalCivs, data.teamBonuses.tradeOnlyCivs.map((r) => r.civEn).sort()]).toEqual([56, ['Bengalis', 'Spanish']]);
+    expect(data.teamBonuses.countsByCategory).toEqual({ trade: 3, unlock: 3, speed: 11, eco: 16, combat: 12, vision: 11 });
+    expect(data.teamBonuses.countsByScope).toEqual({ all: 56, solo: 54, 'team-trade': 3, 'shared-unit': 3 });
     expect([
       filterTeamBonusHighlights(data.teamBonuses.rows, { waterOnly: true }).length,
       filterTeamBonusHighlights(data.teamBonuses.rows, { ageOnly: true }).length,
-    ]).toEqual([5, 3]);
+      data.teamBonuses.compoundVisionCount,
+    ]).toEqual([5, 3, 2]);
   });
 
   it('locks breakpoint card grouping (9 shared / 5 split), 7/1/6 conclusions, 28 duel params & synthetic boundaries', () => {

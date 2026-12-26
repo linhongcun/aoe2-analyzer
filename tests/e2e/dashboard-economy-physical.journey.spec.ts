@@ -9,13 +9,11 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 test('economy section 07: sub-tab switch, legacy URLs, 8/5 slice, Khitans excluded, anchor focus & sandbox POP', async ({ page }) => {
   test.setTimeout(90_000);
-  await openRoute(page, '/dashboard?tab=economy', '#dash-econ-resources', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, '/dashboards/gathering', '#dash-econ-physical', { viewport: { width: 1280, height: 900 }, theme: 'light' });
 
-  // 7 sub-tabs replace legacy anchor nav; switch to 07
   const subTabs = page.getByTestId('dash-sub-tabs').locator('[role="tab"]');
-  await expect(subTabs).toHaveCount(7);
-  await subTabs.nth(6).click();
-  await expect(page).toHaveURL(/tab=economy&sub=physical$/);
+  await expect(subTabs).toHaveCount(2);
+  await expect(page).toHaveURL(/\/dashboards\/gathering$/);
   await expect(page.locator('#dash-econ-physical')).toBeVisible();
 
   // Tightened desktop 8-row default slice; Khmer #1, Khitans excluded
@@ -27,9 +25,7 @@ test('economy section 07: sub-tab switch, legacy URLs, 8/5 slice, Khitans exclud
   // Switch to handcart enabled + 12 farms -> URL keeps sub=physical, sets farms=12&hc=1
   await farmBoard.getByRole('radio', { name: '12 块' }).click();
   await farmBoard.getByRole('radio', { name: '已升' }).click();
-  await expect(page).toHaveURL(/sub=physical/);
-  await expect(page).toHaveURL(/farms=12/);
-  await expect(page).toHaveURL(/hc=1/);
+  await expect(page).toHaveURL(/\/dashboards\/gathering\?farms=12&hc=1$/);
   await expect(farmBoard.locator('.econ-phys-row').first()).toContainText('斯拉夫');
 
   // Keyboard expand shows all 55 + Khitans excluded row at bottom; collapse returns focus
@@ -46,7 +42,7 @@ test('economy section 07: sub-tab switch, legacy URLs, 8/5 slice, Khitans exclud
   await khmerLink.click();
   await expect(page).toHaveURL(/#\/sandbox\?v=1&civ=Khmer/);
   await page.goBack();
-  await expect(page).toHaveURL(/tab=economy&sub=physical&farms=12&hc=1$/);
+  await expect(page).toHaveURL(/\/dashboards\/gathering\?farms=12&hc=1$/);
   await expect(farmBoard.locator('.econ-phys-row')).toHaveCount(55);
   await expect(page.getByTestId('econ-phys-farm-row-Khmer').locator('a.econ-phys-link')).toBeFocused();
 
@@ -64,26 +60,21 @@ test('economy section 07: sub-tab switch, legacy URLs, 8/5 slice, Khitans exclud
   await expect(page.getByTestId('econ-phys-wood-row-Vikings')).toContainText('收益微弱');
 
   // Consecutive anchor jumps inside 07 re-target heading focus
-  await openRoute(page, '/dashboard?tab=economy&sub=physical#dash-econ-farm', '#dash-econ-farm');
+  await openRoute(page, '/dashboards/gathering#dash-econ-farm', '#dash-econ-farm');
   await expect(page.locator('#dash-econ-farm-title')).toBeFocused();
-  await page.evaluate(() => { window.location.hash = '/dashboard?tab=economy&sub=physical#dash-econ-woodline'; });
+  await page.evaluate(() => { window.location.hash = '/dashboards/gathering#dash-econ-woodline'; });
   await expect(page.locator('#dash-econ-woodline-title')).toBeFocused();
 
-  // 06 section #/production link remains intact on sub=pop-hybrid
-  await subTabs.nth(5).click();
+  await subTabs.nth(1).click();
   await expect(page.locator('#dash-econ-pop-hybrid a[href*="production"]').first()).toBeVisible();
 
-  // Legacy valid link without sub silently redirects to sub=physical without error banner
   await openRoute(page, '/dashboard?tab=economy&farms=24&hc=1', '#dash-econ-physical');
-  await expect(page).toHaveURL(/tab=economy&sub=physical&farms=24&hc=1$/);
+  await expect(page).toHaveURL(/\/dashboards\/gathering\?farms=24&hc=1$/);
   await expect(page.locator('.dash-fallback-banner')).toHaveCount(0);
 
-  // Invalid farms param shows targeted recovery notice and preserves hc=1
   await openRoute(page, '/dashboard?tab=economy&farms=99&hc=1', '#dash-econ-physical');
   await expect(page.locator('.dash-fallback-banner')).toContainText('链接中的农田规模或手推车条件无效，已恢复该项默认值。');
-  await expect(page).toHaveURL(/sub=physical/);
-  await expect(page).toHaveURL(/hc=1/);
-  await expect(page).not.toHaveURL(/farms=99/);
+  await expect(page).toHaveURL(/\/dashboards\/gathering\?hc=1$/);
 });
 
 test('economy section 07 responsive hygiene & Axe at 1280/390/360 light and dark', async ({ page }) => {
@@ -97,7 +88,7 @@ test('economy section 07 responsive hygiene & Axe at 1280/390/360 light and dark
     { width: 360, height: 740, theme: 'dark' as const },
   ];
   for (const cfg of cases) {
-    await openRoute(page, '/dashboard?tab=economy&sub=physical&hc=1', '#dash-econ-physical', { viewport: { width: cfg.width, height: cfg.height }, theme: cfg.theme });
+    await openRoute(page, '/dashboards/gathering?hc=1', '#dash-econ-physical', { viewport: { width: cfg.width, height: cfg.height }, theme: cfg.theme });
     await page.locator('#dash-econ-physical').scrollIntoViewIfNeeded();
     await expectNoHorizontalOverflow(page);
     await expectNoWrappedNums(page, '#dash-econ-physical');

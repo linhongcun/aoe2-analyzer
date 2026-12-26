@@ -33,14 +33,14 @@ const DAT_SHA = 'd0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337
 const unitByEn = (en: string) => CORE.units.find((u) => u.en === en)!;
 
 describe('静态页双宽表格基准守卫', () => {
-  it('846 页与双宽 1,692 键双向一致，且删键/增页/换键/重复/非法值/哈希泄露均报错', () => {
+  it('854 页与双宽 1,708 键双向一致，且删键/增页/换键/重复/非法值/哈希泄露均报错', () => {
     expect(() => assertStaticPageInventory(PAGES, { expectedCount: EXPECTED_STATIC_PAGE_COUNT, requiredRoutes: REQUIRED_STATIC_ROUTES })).not.toThrow();
     const report = assertTableGoldenCoverage(PAGES, STATIC_TABLE_WIDTHS, GOLDEN, { minWithTables: 20 });
     expect([report.expectedKeyCount, report.actualKeyCount, report.missingKeys, report.extraKeys, report.invalidValueKeys, report.duplicateRoutes, GOLDEN['360 /formations'], GOLDEN['1280 /formations']]).toEqual([
-      1692, 1692, [], [], [], [], [], [],
+      1708, 1708, [], [], [], [], [], [],
     ]);
     const plan = staticSweepPlan(PAGES, 8, false);
-    expect(plan.filter((p) => p.routes.includes('/formations')).map((p) => [p.width, p.group + 1])).toEqual([[360, 6], [1280, 6]]);
+    expect(plan.filter((p) => p.routes.includes('/formations')).map((p) => [p.width, p.group + 1])).toEqual([[360, 5], [1280, 5]]);
     expect(plan.filter((p) => p.routes.includes('/market')).map((p) => [p.width, p.group + 1, p.families])).toEqual([[360, 1, ['table']], [1280, 1, ['table', 'hash']]]);
     expect(plan.filter((p) => p.routes.includes('/relic-income')).map((p) => [p.width, p.group + 1, p.families])).toEqual([[360, 4, ['table']], [1280, 4, ['table', 'hash']]]);
 
@@ -52,7 +52,7 @@ describe('静态页双宽表格基准守卫', () => {
       expect(inspectTableGoldenCoverage(PAGES, STATIC_TABLE_WIDTHS, swapped)).toMatchObject({ missingKeys: [removed], extraKeys: [`${removed}-typo`] });
     }
     expect(() => assertTableGoldenCoverage([...PAGES, '/unregistered'], STATIC_TABLE_WIDTHS, GOLDEN)).toThrow(/360 \/unregistered/);
-    expect(() => assertStaticPageInventory([...PAGES, '/unregistered'], { expectedCount: EXPECTED_STATIC_PAGE_COUNT, requiredRoutes: REQUIRED_STATIC_ROUTES })).toThrow(/期望 846 页，实际 847 页/);
+    expect(() => assertStaticPageInventory([...PAGES, '/unregistered'], { expectedCount: EXPECTED_STATIC_PAGE_COUNT, requiredRoutes: REQUIRED_STATIC_ROUTES })).toThrow(/期望 854 页，实际 855 页/);
     expect(() => assertTableGoldenCoverage(PAGES, STATIC_TABLE_WIDTHS, { ...GOLDEN, '360 /unused': [] })).toThrow(/多余表格基准键.*360 \/unused/);
     expect(() => assertTableGoldenCoverage(PAGES, STATIC_TABLE_WIDTHS, { ...GOLDEN, '360 /formations': undefined })).toThrow(/必须为显式数组/);
 

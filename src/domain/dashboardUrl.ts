@@ -1,24 +1,16 @@
-/** Pure URL protocol for the extensible 1v1 dashboard shell (issue 2622: sub-tabs & legacy links). */
+/** Pure URL protocol for the 9 atomic dashboards (issue 2643). */
 import { civByEn } from '../data';
+import type { DashboardSlug } from '../shared/nav/pageRegistry';
 import type { EvalTheater } from './civEvaluationTypes';
 import { asSearchParams } from './shared/queryCodec';
 
-export const DASHBOARD_VIEW_KEYS = ['windows', 'nogold', 'ceilings', 'early', 'economy', 'combat'] as const;
-export type DashboardViewKey = (typeof DASHBOARD_VIEW_KEYS)[number];
-export const DEFAULT_DASHBOARD_VIEW: DashboardViewKey = 'windows';
+export type { DashboardSlug };
 
-export const DASHBOARD_RESERVED_LABELS: Readonly<Record<DashboardViewKey, string>> = Object.freeze({
-  windows: '各时代强势',
-  nogold: '后期缺金榜',
-  ceilings: '满科之最',
-  early: '提前解锁',
-  economy: '经济与爆兵',
-  combat: '实战冷知识',
-});
+export const DASHBOARD_PATH_PREFIX = '/dashboards/';
+export const DASHBOARD_LEGACY_PATHS = Object.freeze(['/dashboard', '/insights', '/highlights', '/strategy-dashboard'] as const);
 
 export interface DashboardSubTabDef {
   readonly key: string;
-  readonly index: string;
   readonly label: string;
   readonly title: string;
   readonly params: readonly string[];
@@ -26,114 +18,67 @@ export interface DashboardSubTabDef {
   readonly anchors: readonly string[];
 }
 
-export const DASHBOARD_SUBTABS: Readonly<Partial<Record<DashboardViewKey, readonly DashboardSubTabDef[]>>> = Object.freeze({
-  economy: [
-    { key: 'resources', index: '01', label: '01 省钱与免金', title: '省钱与免金', params: ['age', 'cost'], anchors: ['dash-econ-resources', 'dash-econ-a2'] },
-    { key: 'payoff', index: '02', label: '02 科技回本', title: '科技回本', params: ['tech', 'order'], reservedParams: ['farm'], anchors: ['dash-econ-payoff'] },
-    { key: 'production', index: '03', label: '03 双建筑爆兵', title: '双建筑爆兵', params: ['knight', 'xbow', 'pike', 'scout'], anchors: ['dash-econ-production'] },
-    { key: 'construction', index: '04', label: '04 建城与血量', title: '建城与血量', params: [], anchors: ['dash-econ-construction'] },
-    { key: 'relic', index: '05', label: '05 产金与圣物', title: '产金与圣物', params: [], anchors: ['dash-econ-relic', 'dash-econ-passive-gold', 'dash-econ-three-relics'] },
-    { key: 'pop-hybrid', index: '06', label: '06 人口与混合图', title: '人口与混合图', params: ['res'], anchors: ['dash-econ-pop-hybrid'] },
-    { key: 'physical', index: '07', label: '07 农田与林线', title: '农田与林线', params: ['farms', 'hc'], anchors: ['dash-econ-physical', 'dash-econ-farm', 'dash-econ-woodline'] },
-  ],
-  combat: [
-    { key: 'breakpoints', index: '01', label: '01 升级少打几下', title: '升级少打几下', params: ['age', 'effect'], anchors: ['dash-combat-breakpoints'] },
-    { key: 'mechanisms', index: '02', label: '02 克制与特殊机制', title: '克制与特殊机制', params: ['armor'], anchors: ['dash-combat-mechanisms', 'dash-combat-counters', 'dash-combat-negative-armor', 'dash-combat-special'] },
-    { key: 'team-bonuses', index: '03', label: '03 1v1 团队加成', title: '1v1 团队加成', params: ['use', 'q', 'water', 'limited'], anchors: ['dash-combat-team-bonuses'] },
-  ],
+export const BOARD_SUBTABS: Readonly<Partial<Record<DashboardSlug, readonly DashboardSubTabDef[]>>> = Object.freeze({
   ceilings: [
-    { key: 'range', index: '01', label: '01 谁射程最远', title: '谁射程最远', params: ['ra', 'rc', 'rl'], anchors: ['thresholds-range'] },
-    { key: 'dominance', index: '02', label: '02 单项第一', title: '单项第一', params: ['da', 'dc', 'dl', 'metric', 'civ'], anchors: ['thresholds-dominance'] },
+    { key: 'range', label: '谁射程最远', title: '谁射程最远', params: ['ra', 'rc', 'rl'], anchors: ['thresholds-range'] },
+    { key: 'dominance', label: '单项第一', title: '单项第一', params: ['da', 'dc', 'dl', 'metric', 'civ'], anchors: ['thresholds-dominance'] },
+  ],
+  gathering: [
+    { key: 'physical', label: '农田与林线', title: '农田与林线', params: ['farms', 'hc'], anchors: ['dash-econ-physical', 'dash-econ-farm', 'dash-econ-woodline'] },
+    { key: 'pop-hybrid', label: '人口与混合图', title: '人口与混合图', params: ['res'], anchors: ['dash-econ-pop-hybrid'] },
+  ],
+  'gold-and-cost': [
+    { key: 'relic', label: '圣物与多元金流', title: '圣物与多元金流', params: [], anchors: ['dash-econ-relic', 'dash-econ-passive-gold', 'dash-econ-three-relics', 'dash-econ-trade'] },
+    { key: 'resources', label: '省钱与免金', title: '省钱与免金', params: ['age', 'cost'], anchors: ['dash-econ-resources', 'dash-econ-a2'] },
+  ],
+  'eco-benchmarks': [
+    { key: 'payoff', label: '科技回本', title: '科技回本', params: ['tech', 'order'], reservedParams: ['farm'], anchors: ['dash-econ-payoff'] },
+    { key: 'production', label: '双建筑爆兵', title: '双建筑爆兵', params: ['knight', 'xbow', 'pike', 'scout'], anchors: ['dash-econ-production'] },
+    { key: 'construction', label: '建城与血量', title: '建城与血量', params: [], anchors: ['dash-econ-construction'] },
+  ],
+  'civ-model': [
+    { key: 'windows', label: '各时代强势', title: '各时代强势', params: ['theater', 'age', 'span', 'scope'], anchors: ['dash-age-windows', 'dash-naval', 'dash-windows-eco-cliff', 'dash-polarization'] },
+    { key: 'nogold', label: '后期缺金榜', title: '后期缺金榜', params: ['age', 'sort'], anchors: ['dash-scissors', 'dash-nogold-eco'] },
   ],
 });
 
-export function defaultDashboardSubTab(tab: DashboardViewKey): string | undefined {
-  return DASHBOARD_SUBTABS[tab]?.[0]?.key;
-}
-
-export function isDashboardSubTab(tab: DashboardViewKey, sub: string): boolean {
-  return Boolean(DASHBOARD_SUBTABS[tab]?.some((item) => item.key === sub));
-}
-
-export const DASHBOARD_LEGACY_ANCHOR_REDIRECTS: Readonly<Record<string, { readonly target: DashboardViewKey; readonly sourceTab: DashboardViewKey }>> =
-  Object.freeze({
-    '#dash-scissors': { target: 'nogold', sourceTab: 'windows' },
-    '#thresholds-early': { target: 'early', sourceTab: 'ceilings' },
-  });
-
-const ANCHOR_MAP: Readonly<Record<string, { readonly tab: DashboardViewKey; readonly sub?: string }>> = (() => {
-  const map: Record<string, { readonly tab: DashboardViewKey; readonly sub?: string }> = {
-    'dash-age-windows': { tab: 'windows' },
-    'dash-naval': { tab: 'windows' },
-    'dash-windows-eco-cliff': { tab: 'windows' },
-    'dash-polarization': { tab: 'windows' },
-    'dash-scissors': { tab: 'nogold' },
-    'dash-nogold-eco': { tab: 'nogold' },
-    'thresholds-early': { tab: 'early' },
-  };
-  for (const [tab, defs] of Object.entries(DASHBOARD_SUBTABS) as [DashboardViewKey, readonly DashboardSubTabDef[]][]) {
-    for (const def of defs) {
-      for (const anchor of def.anchors) map[anchor] = { tab, sub: def.key };
-    }
-  }
-  return Object.freeze(map);
-})();
-
-export function dashboardAnchorTarget(hash: string): { readonly tab: DashboardViewKey; readonly sub?: string; readonly anchorId: string } | null {
-  const id = hash.trim().replace(/^#/, '').toLowerCase();
-  if (!id) return null;
-  const exact = ANCHOR_MAP[id];
-  if (exact) return { tab: exact.tab, ...(exact.sub ? { sub: exact.sub } : {}), anchorId: id };
-  if (id.startsWith('dash-econ-')) return { tab: 'economy', anchorId: id };
-  if (id.startsWith('dash-combat-')) return { tab: 'combat', anchorId: id };
-  return null;
-}
-
-/** Maps pre-tab dashboard anchor links to the view that now owns that section. */
-export function dashboardAnchorView(hash: string): DashboardViewKey | null {
-  return dashboardAnchorTarget(hash)?.tab ?? null;
-}
-
-export interface DashboardViewMeta {
-  readonly key: DashboardViewKey;
-  readonly label: string;
-  readonly shortDesc: string;
-  readonly ownedParams: readonly string[];
-}
-export interface DashboardQuery {
-  readonly tab: DashboardViewKey;
-  readonly sub?: string;
-  readonly theater: EvalTheater;
-  readonly search: string;
-  readonly needsReplace: boolean;
-  readonly invalidNotice: boolean;
-  readonly invalidKeys?: readonly string[];
-  readonly fallbackTab?: string;
-  readonly anchorId?: string;
-}
-export interface NormalizedDashboardParams {
-  readonly params: Readonly<Record<string, string>>;
-  readonly invalidKeys: readonly string[];
-}
-
-export const DASHBOARD_VIEW_PARAMS: Readonly<Record<DashboardViewKey, readonly string[]>> = Object.freeze({
-  windows: ['theater', 'age', 'span', 'scope'],
-  nogold: ['age', 'sort'],
+export const BOARD_PARAMS: Readonly<Record<DashboardSlug, readonly string[]>> = Object.freeze({
   ceilings: ['ra', 'rc', 'rl', 'da', 'dc', 'dl', 'metric', 'civ'],
-  early: ['age', 'kind'],
-  economy: ['age', 'cost', 'tech', 'order', 'knight', 'xbow', 'pike', 'scout', 'res', 'farms', 'hc'],
-  combat: ['age', 'effect', 'armor', 'use', 'q', 'water', 'limited'],
+  'early-unlocks': ['age', 'kind'],
+  'team-bonuses': ['use', 'scope', 'q', 'water', 'limited'],
+  breakpoints: ['age', 'effect'],
+  mechanisms: ['armor'],
+  gathering: ['farms', 'hc', 'res'],
+  'gold-and-cost': ['age', 'cost'],
+  'eco-benchmarks': ['tech', 'order', 'knight', 'xbow', 'pike', 'scout'],
+  'civ-model': ['theater', 'age', 'span', 'scope', 'sort'],
 });
 
-const DEFAULTS: Readonly<Record<DashboardViewKey, Readonly<Record<string, string>>>> = {
-  windows: { age: '4', span: '34', scope: 'full' },
-  nogold: { age: '4', sort: 'drop' },
-  ceilings: { ra: '4', rc: 'all', rl: '0', da: '4', dc: 'land', dl: '0', metric: 'all' },
-  early: { age: 'all', kind: 'all' },
-  economy: { age: 'all', cost: 'total', tech: '202', order: 'fast', knight: 'speed', xbow: 'speed', pike: 'speed', scout: 'speed', res: 'Wood', farms: '36', hc: '0' },
-  combat: { age: '0', effect: 'all', armor: 'melee', use: 'all', water: '0', limited: '0' },
-};
+export const BOARD_ANCHORS: Readonly<Record<DashboardSlug, readonly string[]>> = Object.freeze({
+  ceilings: ['thresholds-range', 'thresholds-dominance'],
+  'early-unlocks': ['thresholds-early'],
+  'team-bonuses': ['dash-combat-team-bonuses'],
+  breakpoints: ['dash-combat-breakpoints'],
+  mechanisms: ['dash-combat-mechanisms', 'dash-combat-counters', 'dash-combat-negative-armor', 'dash-combat-special'],
+  gathering: ['dash-econ-physical', 'dash-econ-farm', 'dash-econ-woodline', 'dash-econ-pop-hybrid'],
+  'gold-and-cost': ['dash-econ-relic', 'dash-econ-passive-gold', 'dash-econ-three-relics', 'dash-econ-trade', 'dash-econ-resources', 'dash-econ-a2'],
+  'eco-benchmarks': ['dash-econ-payoff', 'dash-econ-production', 'dash-econ-construction'],
+  'civ-model': ['dash-age-windows', 'dash-naval', 'dash-windows-eco-cliff', 'dash-polarization', 'dash-scissors', 'dash-nogold-eco'],
+});
 
+const DEFAULTS: Readonly<Record<DashboardSlug, Readonly<Record<string, string>>>> = Object.freeze({
+  ceilings: { ra: '4', rc: 'all', rl: '0', da: '4', dc: 'land', dl: '0', metric: 'all' },
+  'early-unlocks': { age: 'all', kind: 'all' },
+  'team-bonuses': { use: 'all', scope: 'all', water: '0', limited: '0' },
+  breakpoints: { age: '0', effect: 'all' },
+  mechanisms: { armor: 'melee' },
+  gathering: { farms: '36', hc: '0', res: 'Wood' },
+  'gold-and-cost': { age: 'all', cost: 'total' },
+  'eco-benchmarks': { tech: '202', order: 'fast', knight: 'speed', xbow: 'speed', pike: 'speed', scout: 'speed' },
+  'civ-model': { age: '4', span: '34', scope: 'full', sort: 'drop' },
+});
+
+const LAND_ONLY_ANCHORS = new Set(['dash-age-windows', 'dash-windows-eco-cliff', 'dash-polarization']);
 const AGES234 = new Set(['2', '3', '4']);
 const CEILING_CATS = new Set(['all', 'land', 'naval', 'building']);
 const UNIT_METRICS = new Set(['hp', 'atk', 'rof', 'dps', 'ma', 'pa', 'rng', 'spd', 'totalCost', 'gold', 'bt']);
@@ -141,56 +86,118 @@ const BUILDING_METRICS = new Set(['food', 'hp', 'atk', 'rof', 'rng', 'ma', 'pa',
 const ALL_METRICS = new Set([...UNIT_METRICS, ...BUILDING_METRICS]);
 const PAYOFF_TECHS = new Set(['202', '203', '221', '55', '182', '278', '279']);
 const ECON_FARM_SCALES = new Set(['12', '24', '36', '48']);
+const TEAM_USES = new Set(['all', 'trade', 'speed', 'unlock', 'combat', 'eco', 'vision']);
+const TEAM_SCOPES = new Set(['all', 'solo', 'team-trade', 'shared-unit']);
 
 const validMetric = (metric: string, category: string): boolean =>
   metric === 'all' ||
   (category === 'land' || category === 'naval' ? UNIT_METRICS.has(metric) : category === 'building' ? BUILDING_METRICS.has(metric) : ALL_METRICS.has(metric));
 
-function validDashboardParam(tab: DashboardViewKey, key: string, value: string, values: Readonly<Record<string, string | undefined>>): boolean {
+function normalizePath(raw: string): string {
+  const s = raw.startsWith('/') ? raw : `/${raw}`;
+  return (s.length > 1 ? s.replace(/\/+$/u, '') : s) || '/';
+}
+
+const SLUG_SET = new Set<string>(Object.keys(BOARD_PARAMS));
+
+export function dashboardSlugFromPath(pathname: string): DashboardSlug | null {
+  const norm = normalizePath(pathname);
+  if (!norm.startsWith(DASHBOARD_PATH_PREFIX)) return null;
+  const slug = norm.slice(DASHBOARD_PATH_PREFIX.length);
+  return SLUG_SET.has(slug) ? (slug as DashboardSlug) : null;
+}
+
+export function isDashboardPathname(pathname: string): boolean {
+  return dashboardSlugFromPath(pathname) !== null;
+}
+
+export function dashboardPageKey(pathname: string): string {
+  const slug = dashboardSlugFromPath(pathname);
+  return slug ? `tool:dashboards/${slug}` : `tool:${normalizePath(pathname)}`;
+}
+
+export function dashboardPath(slug: DashboardSlug): string {
+  return `${DASHBOARD_PATH_PREFIX}${slug}`;
+}
+
+export function defaultBoardSubTab(slug: DashboardSlug): string | undefined {
+  return BOARD_SUBTABS[slug]?.[0]?.key;
+}
+
+export function isBoardSubTab(slug: DashboardSlug, sub: string): boolean {
+  return Boolean(BOARD_SUBTABS[slug]?.some((item) => item.key === sub));
+}
+
+const ANCHOR_INDEX: Readonly<Record<string, { readonly slug: DashboardSlug; readonly sub?: string }>> = (() => {
+  const map: Record<string, { readonly slug: DashboardSlug; readonly sub?: string }> = {};
+  for (const [slug, anchors] of Object.entries(BOARD_ANCHORS) as [DashboardSlug, readonly string[]][]) {
+    const subs = BOARD_SUBTABS[slug];
+    for (const anchor of anchors) {
+      const sub = subs?.find((item) => item.anchors.includes(anchor))?.key;
+      map[anchor] = sub ? { slug, sub } : { slug };
+    }
+  }
+  return Object.freeze(map);
+})();
+
+export function boardAnchorTarget(hash: string): { readonly slug: DashboardSlug; readonly sub?: string; readonly anchorId: string } | null {
+  const id = hash.trim().replace(/^#/, '').toLowerCase();
+  if (!id) return null;
+  const exact = ANCHOR_INDEX[id];
+  return exact ? { ...exact, anchorId: id } : null;
+}
+
+export function validBoardParam(
+  slug: DashboardSlug,
+  key: string,
+  value: string,
+  values: Readonly<Record<string, string | undefined>>,
+  sub?: string,
+): boolean {
   if (value === '') return false;
-  switch (tab) {
-    case 'windows':
-      if (key === 'theater') return value === 'naval';
-      if (key === 'age') return values.theater === 'naval' && AGES234.has(value);
-      if (key === 'span') return values.theater !== 'naval' && (value === '34' || value === '24');
-      return key === 'scope' && values.theater !== 'naval' && (value === 'full' || value === 'all');
-    case 'nogold':
-      return key === 'age' ? AGES234.has(value) : key === 'sort' && (value === 'drop' || value === 'noneAvg' || value === 'noneMilPeak');
+  switch (slug) {
     case 'ceilings':
       if (key === 'ra' || key === 'da') return AGES234.has(value);
       if (key === 'rc' || key === 'dc') return CEILING_CATS.has(value);
       if (key === 'rl' || key === 'dl') return value === '1';
       return key === 'metric' ? validMetric(value, values.dc ?? 'land') : key === 'civ' && Boolean(civByEn(value));
-    case 'early':
-      return key === 'age'
-        ? value === 'all' || value === '1' || value === '2' || value === '3'
-        : key === 'kind' && ['all', 'building', 'unit', 'tech'].includes(value);
-    case 'economy':
-      if (key === 'age') return value === 'all' || AGES234.has(value);
-      if (key === 'cost') return value === 'total' || value === 'single';
-      if (key === 'tech') return PAYOFF_TECHS.has(value);
-      if (key === 'order') return value === 'fast' || value === 'slow';
-      if (key === 'knight' || key === 'xbow' || key === 'pike' || key === 'scout') return value === 'speed' || value === 'villagers';
+    case 'early-unlocks':
+      return key === 'age' ? ['all', '1', '2', '3'].includes(value) : key === 'kind' && ['all', 'building', 'unit', 'tech'].includes(value);
+    case 'team-bonuses':
+      if (key === 'use') return TEAM_USES.has(value);
+      if (key === 'scope') return TEAM_SCOPES.has(value);
+      if (key === 'water' || key === 'limited') return value === '1';
+      return key === 'q' && value.length <= 80;
+    case 'breakpoints':
+      return key === 'age' ? value === '0' || AGES234.has(value) : key === 'effect' && ['all', 'crossed', 'unchanged'].includes(value);
+    case 'mechanisms':
+      return key === 'armor' && (value === 'melee' || value === 'all');
+    case 'gathering':
       if (key === 'farms') return ECON_FARM_SCALES.has(value);
       if (key === 'hc') return value === '0' || value === '1';
       return key === 'res' && ['Wood', 'Food', 'Gold', 'Stone'].includes(value);
-    case 'combat':
-      if (key === 'age') return value === '0' || AGES234.has(value);
-      if (key === 'effect') return ['all', 'crossed', 'unchanged'].includes(value);
-      if (key === 'armor') return value === 'melee' || value === 'all';
-      if (key === 'use') return ['all', 'speed', 'unlock', 'combat', 'eco', 'vision'].includes(value);
-      return key === 'water' || key === 'limited' ? value === '1' : key === 'q' && value.length <= 80;
+    case 'gold-and-cost':
+      return key === 'age' ? value === 'all' || AGES234.has(value) : key === 'cost' && (value === 'total' || value === 'single');
+    case 'eco-benchmarks':
+      if (key === 'tech') return PAYOFF_TECHS.has(value);
+      if (key === 'order') return value === 'fast' || value === 'slow';
+      return ['knight', 'xbow', 'pike', 'scout'].includes(key) && (value === 'speed' || value === 'villagers');
+    case 'civ-model':
+      if (sub === 'nogold') return key === 'age' ? AGES234.has(value) : key === 'sort' && ['drop', 'noneAvg', 'noneMilPeak'].includes(value);
+      if (key === 'theater') return value === 'naval';
+      if (key === 'age') return values.theater === 'naval' && AGES234.has(value);
+      if (key === 'span') return values.theater !== 'naval' && (value === '34' || value === '24');
+      return key === 'scope' && values.theater !== 'naval' && (value === 'full' || value === 'all');
   }
 }
 
-function allowedKeysFor(tab: DashboardViewKey, sub?: string): readonly string[] {
-  if (!sub) return DASHBOARD_VIEW_PARAMS[tab];
-  const def = DASHBOARD_SUBTABS[tab]?.find((item) => item.key === sub);
-  return def ? def.params : DASHBOARD_VIEW_PARAMS[tab];
+function allowedKeys(slug: DashboardSlug, sub?: string): readonly string[] {
+  if (!sub) return BOARD_PARAMS[slug];
+  return BOARD_SUBTABS[slug]?.find((item) => item.key === sub)?.params ?? BOARD_PARAMS[slug];
 }
 
-function inferSubFromParams(tab: DashboardViewKey, params: URLSearchParams): string | undefined {
-  const defs = DASHBOARD_SUBTABS[tab];
+export function inferBoardSub(slug: DashboardSlug, params: URLSearchParams): string | undefined {
+  const defs = BOARD_SUBTABS[slug];
   if (!defs) return undefined;
   const rawKeys = new Set<string>();
   for (const key of params.keys()) {
@@ -203,22 +210,25 @@ function inferSubFromParams(tab: DashboardViewKey, params: URLSearchParams): str
   return defs[0]?.key;
 }
 
-/** Validate and canonically normalize one view's (or sub-tab's) user-owned query parameters. Defaults are omitted. */
-export function normalizeDashboardParams(
-  tab: DashboardViewKey,
+export interface NormalizedBoardParams {
+  readonly params: Readonly<Record<string, string>>;
+  readonly invalidKeys: readonly string[];
+}
+
+export function normalizeBoardParams(
+  slug: DashboardSlug,
   input: string | URLSearchParams | Record<string, string | undefined>,
   sub?: string,
-): NormalizedDashboardParams {
+): NormalizedBoardParams {
   const grouped = new Map<string, string[]>();
   if (typeof input === 'string' || input instanceof URLSearchParams) {
     for (const [k, v] of asSearchParams(input).entries()) {
-      if (k !== 'tab' && k !== 'sub') (grouped.get(k) ?? (grouped.set(k, []), grouped.get(k)!)).push(v);
+      if (k !== 'sub') (grouped.get(k) ?? (grouped.set(k, []), grouped.get(k)!)).push(v);
     }
   } else {
     for (const [k, v] of Object.entries(input)) if (v !== undefined) grouped.set(k, [v]);
   }
-
-  const keys = allowedKeysFor(tab, sub);
+  const keys = allowedKeys(slug, sub);
   const owned = new Set(keys);
   const invalid = new Set<string>();
   const rawValues: Record<string, string | undefined> = {};
@@ -235,11 +245,10 @@ export function normalizeDashboardParams(
     if (value === undefined || invalid.has(key)) continue;
     const ctxValues: Record<string, string | undefined> = { ...rawValues, ...validValues };
     for (const rejected of invalid) delete ctxValues[rejected];
-    if (validDashboardParam(tab, key, value, ctxValues)) validValues[key] = value;
+    if (validBoardParam(slug, key, value, ctxValues, sub)) validValues[key] = value;
     else invalid.add(key);
   }
-
-  const defaults = DEFAULTS[tab];
+  const defaults = DEFAULTS[slug];
   const params: Record<string, string> = {};
   for (const key of keys) {
     const value = validValues[key];
@@ -248,12 +257,11 @@ export function normalizeDashboardParams(
   return { params, invalidKeys: [...invalid].sort() };
 }
 
-function serialize(view: DashboardViewKey, params: Readonly<Record<string, string>>, sub?: string): string {
+export function serializeBoardSearch(slug: DashboardSlug, params: Readonly<Record<string, string>>, sub?: string): string {
   const canonical = new URLSearchParams();
-  if (view !== DEFAULT_DASHBOARD_VIEW) canonical.set('tab', view);
-  const defaultSub = defaultDashboardSubTab(view);
+  const defaultSub = defaultBoardSubTab(slug);
   if (sub && defaultSub && sub !== defaultSub) canonical.set('sub', sub);
-  for (const key of allowedKeysFor(view, sub)) {
+  for (const key of allowedKeys(slug, sub)) {
     const value = params[key];
     if (value !== undefined && value !== '') canonical.set(key, value);
   }
@@ -261,117 +269,96 @@ function serialize(view: DashboardViewKey, params: Readonly<Record<string, strin
   return s ? `?${s}` : '';
 }
 
-export function resolveDashboardQuery(input: string | URLSearchParams, registeredViews: readonly DashboardViewMeta[], hash = ''): DashboardQuery {
+export interface BoardQuery {
+  readonly slug: DashboardSlug;
+  readonly sub?: string;
+  readonly theater: EvalTheater;
+  readonly search: string;
+  readonly needsReplace: boolean;
+  readonly invalidNotice: boolean;
+  readonly invalidKeys?: readonly string[];
+  readonly anchorId?: string;
+}
+
+export function resolveBoardQuery(slug: DashboardSlug, input: string | URLSearchParams, hash = ''): BoardQuery {
   const params = asSearchParams(input);
   const rawInput = typeof input === 'string' ? input : input.toString();
   const original = !rawInput ? '' : rawInput.startsWith('?') ? rawInput : `?${rawInput}`;
   const rawHash = hash.trim();
-  const normalizedHash = rawHash.toLowerCase();
-  const isRegistered = (key: string) => registeredViews.some((v) => v.key === key);
-
-  const tabValues = params.getAll('tab');
-  const viewValues = params.getAll('view');
-  const hasTab = tabValues.length > 0;
-  let usedLegacyView = false;
-  let viewKeyInvalid = false;
-
-  const tabKeyInvalid = tabValues.length > 1 || tabValues.some((v) => v.length === 0 || !isRegistered(v));
-  const invalidTab = tabKeyInvalid ? (tabValues.find((v) => v.length > 0 && !isRegistered(v)) ?? tabValues[0] ?? '') : '';
-  let requestedTab: DashboardViewKey = tabKeyInvalid || !hasTab ? DEFAULT_DASHBOARD_VIEW : (tabValues[0] as DashboardViewKey);
-
+  const anchorInfo = rawHash ? boardAnchorTarget(rawHash) : null;
+  const subDefs = BOARD_SUBTABS[slug];
+  const subValues = params.getAll('sub');
   const cleanParams = new URLSearchParams(params);
-  if (!hasTab && viewValues.length > 0) {
-    if (viewValues.length === 1 && viewValues[0] && isRegistered(viewValues[0])) {
-      requestedTab = viewValues[0] as DashboardViewKey;
-      usedLegacyView = true;
-      cleanParams.delete('view');
-    } else {
-      viewKeyInvalid = true;
-      cleanParams.delete('view');
-    }
-  }
-
-  const anchorInfo = normalizedHash ? dashboardAnchorTarget(normalizedHash) : null;
-  if (!tabKeyInvalid && !viewKeyInvalid && !usedLegacyView && anchorInfo && isRegistered(anchorInfo.tab)) {
-    const legacy = DASHBOARD_LEGACY_ANCHOR_REDIRECTS[normalizedHash];
-    if (legacy ? !hasTab || requestedTab === legacy.sourceTab || requestedTab === legacy.target : !hasTab || requestedTab === anchorInfo.tab) {
-      requestedTab = anchorInfo.tab;
-    }
-  }
-
-  const activeView = registeredViews.find((v) => v.key === requestedTab) ?? registeredViews.find((v) => v.key === DEFAULT_DASHBOARD_VIEW);
-  if (!activeView) throw new Error('1v1 数据看板缺少默认 windows 视图注册。');
-
-  const subDefs = DASHBOARD_SUBTABS[activeView.key];
-  const subValues = cleanParams.getAll('sub');
   let resolvedSub: string | undefined;
   let subInvalid = false;
 
   if (subDefs) {
     const defaultSub = subDefs[0]!.key;
     if (subValues.length > 0) {
-      if (subValues.length === 1 && subValues[0] && isDashboardSubTab(activeView.key, subValues[0])) {
+      if (subValues.length === 1 && subValues[0] && isBoardSubTab(slug, subValues[0])) {
         resolvedSub = subValues[0];
       } else {
         resolvedSub = defaultSub;
         subInvalid = true;
       }
-    } else if (anchorInfo && anchorInfo.tab === activeView.key && anchorInfo.sub) {
+    } else if (anchorInfo && anchorInfo.slug === slug && anchorInfo.sub) {
       resolvedSub = anchorInfo.sub;
     } else {
-      resolvedSub = inferSubFromParams(activeView.key, cleanParams) ?? defaultSub;
+      resolvedSub = inferBoardSub(slug, cleanParams) ?? defaultSub;
     }
   } else if (subValues.length > 0) {
     subInvalid = true;
   }
 
-  const normalized = normalizeDashboardParams(activeView.key, cleanParams, resolvedSub);
-  const invalidKeys = subInvalid ? [...new Set([...normalized.invalidKeys, 'sub'])].sort() : normalized.invalidKeys;
-  const search = serialize(activeView.key, normalized.params, resolvedSub);
+  // Bare #dash-naval on civ-model windows ensures NavalWindowsSection mounts.
+  if (slug === 'civ-model' && resolvedSub === 'windows' && anchorInfo?.anchorId === 'dash-naval' && !cleanParams.has('theater')) {
+    cleanParams.set('theater', 'naval');
+  }
+
+  const normalized = normalizeBoardParams(slug, cleanParams, resolvedSub);
+  const navalConflict =
+    slug === 'civ-model' &&
+    resolvedSub === 'windows' &&
+    normalized.params.theater === 'naval' &&
+    Boolean(anchorInfo && LAND_ONLY_ANCHORS.has(anchorInfo.anchorId));
   const anchorMatches = Boolean(
     anchorInfo &&
-    anchorInfo.tab === activeView.key &&
+    !navalConflict &&
+    anchorInfo.slug === slug &&
     (!anchorInfo.sub || anchorInfo.sub === resolvedSub),
   );
+  const hasInvalidAnchor = Boolean(rawHash && !anchorMatches);
+  const invalidKeys = subInvalid ? [...new Set([...normalized.invalidKeys, 'sub'])].sort() : normalized.invalidKeys;
+  const search = serializeBoardSearch(slug, normalized.params, resolvedSub);
+  const nextHash = anchorInfo && anchorMatches ? `#${anchorInfo.anchorId}` : '';
 
   return {
-    tab: activeView.key,
+    slug,
     ...(resolvedSub ? { sub: resolvedSub } : {}),
     theater: normalized.params.theater === 'naval' ? 'naval' : 'land',
     search,
-    needsReplace: original !== search || rawHash.length > 0,
-    invalidNotice: tabKeyInvalid || viewKeyInvalid || subInvalid || normalized.invalidKeys.length > 0,
+    needsReplace: original !== search || rawHash !== nextHash,
+    invalidNotice: subInvalid || normalized.invalidKeys.length > 0 || navalConflict || hasInvalidAnchor,
     ...(invalidKeys.length > 0 ? { invalidKeys } : {}),
-    ...(invalidTab ? { fallbackTab: invalidTab } : {}),
     ...(anchorInfo && anchorMatches ? { anchorId: anchorInfo.anchorId } : {}),
   };
 }
 
-export function dashboardTabSearch(tab: DashboardViewKey, sub?: string): string {
-  const params = new URLSearchParams();
-  if (tab !== DEFAULT_DASHBOARD_VIEW) params.set('tab', tab);
-  const defaultSub = defaultDashboardSubTab(tab);
-  if (sub && defaultSub && sub !== defaultSub) params.set('sub', sub);
-  const s = params.toString();
-  return s ? `?${s}` : '';
-}
-
-export function updateDashboardViewSearch(
-  view: DashboardViewMeta,
+export function updateBoardSearch(
+  slug: DashboardSlug,
   currentSearch: string | URLSearchParams,
   updates: Record<string, string | undefined>,
   explicitSub?: string,
 ): string {
-  const subDefs = DASHBOARD_SUBTABS[view.key];
+  const subDefs = BOARD_SUBTABS[slug];
   let sub = explicitSub;
   if (subDefs && !sub) {
     const params = asSearchParams(currentSearch);
     const rawSub = params.get('sub');
-    if (rawSub && isDashboardSubTab(view.key, rawSub)) sub = rawSub;
-    else sub = inferSubFromParams(view.key, params) ?? subDefs[0]!.key;
+    sub = rawSub && isBoardSubTab(slug, rawSub) ? rawSub : (inferBoardSub(slug, params) ?? subDefs[0]!.key);
   }
-  const current = normalizeDashboardParams(view.key, currentSearch, sub).params;
-  return serialize(view.key, normalizeDashboardParams(view.key, { ...current, ...updates }, sub).params, sub);
+  const current = normalizeBoardParams(slug, currentSearch, sub).params;
+  return serializeBoardSearch(slug, normalizeBoardParams(slug, { ...current, ...updates }, sub).params, sub);
 }
 
 function parseHashPath(browserHash: string): { pathname: string; search: string; hash: string } | null {
@@ -396,12 +383,16 @@ function parseHashPath(browserHash: string): { pathname: string; search: string;
   }
 }
 
-export function dashboardLocationIsCurrent(snapshot: { pathname?: string | null; search?: string | null; hash?: string | null }, browserHash: string): boolean {
+export function dashboardLocationIsCurrent(
+  snapshot: { pathname?: string | null; search?: string | null; hash?: string | null },
+  browserHash: string,
+): boolean {
   const current = parseHashPath(browserHash);
+  const snapPath = (snapshot.pathname ?? '/').replace(/\/+$/, '') || '/';
   return Boolean(
     current &&
-    current.pathname === '/dashboard' &&
-    current.pathname === ((snapshot.pathname ?? '/').replace(/\/+$/, '') || '/') &&
+    isDashboardPathname(current.pathname) &&
+    current.pathname === snapPath &&
     current.search === (snapshot.search ?? '') &&
     current.hash === (snapshot.hash ?? ''),
   );

@@ -28,10 +28,10 @@ it('每类详情具备原始元数据和带含义的三项分享数字', () => {
 });
 
 describe('shareUrl 零 JSON 派生与 13 条 URL 边界对账（issue 2624）', () => {
-  it('847 个标准键（含 5 个 u.form 变体）派生结果与 page-metadata.json 零差异，civ-share-meta 同步', async () => {
+  it('855 个标准键（含 5 个 u.form 变体）派生结果与 page-metadata.json 零差异，civ-share-meta 同步', async () => {
     const core = await loadCore();
     const keys = Object.keys(PAGE_META);
-    expect(keys.length).toBe(847);
+    expect(keys.length).toBe(855);
     for (const key of keys) {
       const expected = PAGE_META[key]!;
       const actual = resolvePageMetaSync(key, core, 188329);

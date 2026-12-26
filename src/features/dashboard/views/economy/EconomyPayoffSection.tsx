@@ -43,7 +43,7 @@ export default function EconomySectionB({
   return (
     <EconomySection
       id="dash-econ-payoff"
-      kicker="B · ECO PAYBACK"
+      kicker="ECO PAYBACK"
       title="经济科技回本排行"
       desc={<>统一按科技解锁时代、<Num>10 名</Num>村民采集对应资源、木金石单程 <Num>3 格</Num>、农田单程 <Num>1 格</Num>、观察 <Num>10 分钟</Num>测算；全部 <Num>56 国</Num>按五类状态分开列清。</>}
     >
