@@ -44,7 +44,6 @@ import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic
 import { swapSingleDuelParams } from '../../src/features/duel/logic/duelSwap';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { DUEL_COST_MODEL, trainingLines } from '../../src/features/duel/logic/trainingCostView';
-import { advanceUnitSimReturnState, createUnitSimReturnState, readUnitSimReturnSource } from '../../src/features/units/unitSimReturnProvenance';
 import { ctx, techs, unit } from './helpers';
 
 const byId = CORE.unitById;
@@ -164,12 +163,6 @@ describe('ownTeamBonus (#1481) & Lithuanians Relics (#1383)', () => {
     expect(sameSearchIgnoringRelics('?a=1', '?a=1&relics=3')).toBe(true);
     expect(stripQueryRelics('?a=1&relics=2')).toBe('?a=1');
     expect(replaceUnitCiv('/unit/569/Lithuanians/4', '?tab=sim&relics=2', 'Franks')).toEqual({ pathname: '/unit/569/Franks/4', search: '?tab=sim' });
-
-    const st0 = createUnitSimReturnState({ pathname: '/unit/1236', search: '', hash: '' }, { pathname: '/unit/1236', search: '?tab=sim', hash: '' }, 1236, byId[1236]!.civs);
-    const dstR = { pathname: '/unit/1236', search: '?tab=sim&relics=2', hash: '' };
-    expect(advanceUnitSimReturnState(st0, { pathname: '/unit/1236', search: '?tab=sim', hash: '' }, dstR, 1236, byId[1236]!.civs, 'Lithuanians')).toBeUndefined();
-    const st1 = advanceUnitSimReturnState(st0, { pathname: '/unit/1236', search: '?tab=sim', hash: '' }, dstR, 1236, byId[1236]!.civs, 'Lithuanians', 4);
-    expect(readUnitSimReturnSource(st1, dstR, 1236, byId[1236]!.civs)).toEqual({ pathname: '/unit/1236', search: '', hash: '' });
 
     const sp = new URLSearchParams('a=569.Lithuanians.4.f.&b=569.Franks.4.f.&m=1&ra=3&rb=2');
     expect(decodeDuelRelics(sp)).toEqual({ a: 3, b: 2 });

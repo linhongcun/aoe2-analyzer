@@ -1,5 +1,6 @@
 /** 单兵 1v1 与群战结果区。 */
 import { useMemo, type Ref, type RefObject } from 'react';
+import type { KiteOptions } from '../../../domain/contactKite';
 import type { DuelCapPatch } from '../../../domain/duelCapCompare';
 import type { Mode } from '../../../domain/duelState';
 import type { SimContext } from '../../../domain/simulator';
@@ -20,6 +21,7 @@ import { GroupContact, Sim2dGroupMechanicsRow, Sim2dGroupSummary } from './Conta
 import { CounterSummary } from './CounterSummary';
 import { DamageBreakdown } from './DamageBreakdown';
 import { DuelAnalysisLinks } from './DuelAnalysisLinks';
+import { DuelAuditHandoffGroup } from './DuelAuditHandoffGroup';
 import { GroupFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
 import { DuelMechLedger } from './DuelMechLedger';
@@ -45,12 +47,12 @@ const fallbackEditLabelOf = (mode: Mode, na: number, nb: number, capLimit: numbe
     : mode === 'r' ? '修改资源预算' : mode === 'w' ? '修改加权预算' : mode === 't' ? '修改村民或时间' : '修改当前配置';
 
 export function Group({
-  ctx, A, B, na, nb, mode, bud, budgetMode = 'r', vils = 0, mins = 0, outcome, envView,
+  ctx, A, B, na, nb, mode, bud, budgetMode = 'r', vils = 0, mins = 0, outcome, envView, kite,
   friendlyFireOnAllies = true, onRestoreFriendlyFire, showPendingOverlay, autoPlayNonce, onRetrySeed, onResetSeed, onRetrySim2d, batch,
   radar, onRequestRadarScan, resultElRef, headingRef, onBackToConfig, onApplyCapPatch,
 }: {
   ctx: SimContext; A: Resolved; B: Resolved; na: number; nb: number; mode: Mode; bud: number; budgetMode?: 'r' | 'w' | 't';
-  vils?: number; mins?: number; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView; friendlyFireOnAllies?: boolean;
+  vils?: number; mins?: number; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView; kite?: KiteOptions; friendlyFireOnAllies?: boolean;
   onRestoreFriendlyFire?: () => void; showPendingOverlay?: boolean; autoPlayNonce?: number; onRetrySeed?: () => void; onResetSeed?: () => void;
   onRetrySim2d?: () => void; batch?: UseSim2dBatchController; radar?: DuelRadarController<unknown>; onRequestRadarScan?: () => void;
   resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>; onBackToConfig?: () => void; onApplyCapPatch?: (patch: DuelCapPatch) => void;
@@ -191,6 +193,21 @@ export function Group({
         context={
           <>
             <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={s ? undefined : outcome.fallbackNotice?.kind} />
+            <DuelAuditHandoffGroup
+              ctx={ctx}
+              configSig={outcome.configSig}
+              aOptions={[{ key: 'a-0', label: A.u.zh, side: { uid: A.u.id, civ: A.civ, age: A.age, techIds: [...A.sel], relics: A.relics } }]}
+              bOptions={[{ key: 'b-0', label: B.u.zh, side: { uid: B.u.id, civ: B.civ, age: B.age, techIds: [...B.sel], relics: B.relics } }]}
+              env={{
+                mode,
+                elevation: envView?.elevation ?? 'flat',
+                effectiveTerrain: envView?.effectiveTerrain ?? 'open',
+                effectiveStaggered: envView?.effectiveStaggered ?? 'none',
+                kiteA: Boolean(kite?.a),
+                kiteB: Boolean(kite?.b),
+                friendlyFireOff: hasModeledSplash && !friendlyFireOnAllies,
+              }}
+            />
             <ShareImage title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${summary.headline}`} mode={shareMode} stats={shareStats} note={shareNote} />
           </>
         }

@@ -313,9 +313,19 @@ test('responsive themes, axe cleanliness and downstream tool handoff stay intact
   expect(duelHref).toBeTruthy();
 
   await page.locator('[data-t="unit-core-open-sim"]').click();
-  await expect(page).toHaveURL(/#\/unit\/569\/Franks\/4\/67,81\?tab=sim/);
+  await expect(page).toHaveURL(/#\/simulator\?u=569&civ=Franks&age=4&techs=67,81$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/unit\/569\/Franks\/4\/67,81$/);
+
+  // P1-2 + R2 P2: unchecking the last custom tech exports explicit empty techs & keeps reset enabled
+  await openRoute(page, '/unit/569/Franks/4/67', '[data-core-tech="67"]', { viewport: { width: 1280, height: 900 } });
+  await page.locator('[data-core-tech="67"]').click();
+  await expect(page).toHaveURL(/#\/unit\/569\/Franks\/4\/$/);
+  await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Franks\.4\.&m=1/);
+  await expect(page.locator('[data-t="unit-aside-sim"]')).toHaveAttribute('href', /techs=(?:&|$)/);
+  await expect(page.locator('[data-t="unit-core-reset"]')).toBeEnabled();
+  await page.locator('[data-t="unit-core-reset"]').click();
+  await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Franks\.4\.f&m=1/);
 
   await openRoute(page, '/simulator', '#simwork .simtab', { viewport: { width: 1280, height: 900 } });
   await expect(page).toHaveURL(/#\/simulator$/);

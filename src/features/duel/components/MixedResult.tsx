@@ -1,11 +1,14 @@
 /** 混编对战结果区。 */
 import { useMemo, type Ref, type RefObject } from 'react';
 import { civByEn } from '../../../data';
+import { useCore } from '../../../data/hooks';
 import { collectDuelUnmodeled, partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeled';
 import { fighterUsesAssumeHit } from '../../../domain/duel';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
+import { makeSimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
+import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import type { DuelRadarController } from '../hooks/useDuelRadar';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
 import { formatMixedDismountTag, formatShareMixedAlive } from '../logic/dismountFormat';
@@ -29,6 +32,7 @@ import {
 import { getSim2dFrameMetrics } from '../logic/sim2dViewModel';
 import { BattleEnvResultBanner } from './BattleEnvResultBanner';
 import { MixedContact, Sim2dMixedSummary } from './ContactSummary';
+import { DuelAuditHandoffGroup, type DuelAuditPickOption } from './DuelAuditHandoffGroup';
 import { DuelFinalLosses } from './DuelFinalLosses';
 import { DuelMechLedger } from './DuelMechLedger';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
@@ -151,6 +155,22 @@ function MixedResultContent({
   const title = duelOutcomeTitle(status, winner, winner === 'a' || winner === 'b' ? (civByEn(input[winner].civ)?.zh ?? input[winner].civ) : '', true);
   const capEditSide = outcome.fallbackNotice?.kind === 'over-unit-cap' ? (outcome.fallbackNotice.nb - outcome.fallbackNotice.limit > outcome.fallbackNotice.na - outcome.fallbackNotice.limit ? 'b' : 'a') : undefined;
   const aInfo = pickRangedInfo(a.army!, aArmyData, a), bInfo = pickRangedInfo(b.army!, bArmyData, b);
+  const core = useCore();
+  const { trees: treesRes } = useCoreTrees();
+  const trees = treesRes.data;
+  const auditCtx = useMemo(() => (core && trees ? makeSimContext(core.techs, trees) : null), [core, trees]);
+  const aAuditOptions = useMemo<DuelAuditPickOption[]>(() => {
+    const wholeSideTechIds = input.a.techs.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+    return a.rows.flatMap((row, i) =>
+      row.resolved ? [{ key: `a-${i}-${row.resolved.u.id}`, label: row.resolved.u.zh, side: { uid: row.resolved.u.id, civ: row.resolved.civ, age: row.resolved.age, techIds: wholeSideTechIds, relics: row.resolved.relics } }] : [],
+    );
+  }, [a.rows, input.a.techs]);
+  const bAuditOptions = useMemo<DuelAuditPickOption[]>(() => {
+    const wholeSideTechIds = input.b.techs.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+    return b.rows.flatMap((row, i) =>
+      row.resolved ? [{ key: `b-${i}-${row.resolved.u.id}`, label: row.resolved.u.zh, side: { uid: row.resolved.u.id, civ: row.resolved.civ, age: row.resolved.age, techIds: wholeSideTechIds, relics: row.resolved.relics } }] : [],
+    );
+  }, [b.rows, input.b.techs]);
   const hasModeledSplash = mixedDuelHasModeledSplash(a, b);
   const hasConfiguredBuildings = Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0);
   const buildingTag = sim ? formatShareBuildingTag(sim.summary.a, sim.summary.b) : hasConfiguredBuildings ? '含阵地' : undefined;
@@ -305,6 +325,25 @@ function MixedResultContent({
                 <p className="note duel-context-note">结果分享链接按本次提交的配置重新计算，不保存历史战果。</p>
               </div>
             </div>
+            {auditCtx && aAuditOptions.length > 0 && bAuditOptions.length > 0 && (
+              <DuelAuditHandoffGroup
+                ctx={auditCtx}
+                configSig={outcome.configSig}
+                aOptions={aAuditOptions}
+                bOptions={bAuditOptions}
+                env={{
+                  mode: 'mix',
+                  isMixed: true,
+                  hasBuildings: hasConfiguredBuildings,
+                  elevation: envView?.elevation ?? 'flat',
+                  effectiveTerrain: envView?.effectiveTerrain ?? 'open',
+                  effectiveStaggered: envView?.effectiveStaggered ?? 'none',
+                  kiteA: Boolean(input.a.kite),
+                  kiteB: Boolean(input.b.kite),
+                  friendlyFireOff: hasModeledSplash && !friendlyFireOnAllies,
+                }}
+              />
+            )}
             <MixedInputSnapshot outcome={outcome} input={input} a={a} b={b} envView={envView} hasModeledSplash={hasModeledSplash} friendlyFireOnAllies={friendlyFireOnAllies} formatUnitLabel={formatUnitLabel} />
           </>
         }

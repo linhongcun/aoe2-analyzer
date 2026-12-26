@@ -1,7 +1,6 @@
 import { evaluateBonusDamageReduction, hitCount, type BonusDamageReductionEvaluation, type DamageRow } from './damageCore';
 import { damageByClass, damagePerHit, expectedHit, fighterFrom, oneWay } from './duel';
 import { fmtSide, type SideSpec } from './duelState';
-import { unitPath } from './simRoute';
 import { allNumeric, presetUpTo, simTechs, simulate, type SimContext } from './simulator';
 import { encodeSimWorkbenchQuery } from './simWorkbenchCodec';
 import type { Tech, Unit } from './types';
@@ -194,7 +193,14 @@ export function buildDuelHref(a: SideSpec, b: SideSpec, mode: '1' | 'n' | 'r', r
 }
 
 export const buildUnitSimHref = (spec: SideSpec, techIds: Iterable<number>, relics = 0): string =>
-  `${unitPath(spec.uid, spec.civ, spec.age, techIds).replace(/\/$/, '')}?tab=sim${relics > 0 ? `&relics=${relics}` : ''}`;
+  `/simulator${encodeSimWorkbenchQuery({
+    unitId: spec.uid,
+    civ: spec.civ,
+    age: spec.age,
+    techIds,
+    relics,
+    hasRelicBonus: relics > 0,
+  })}`;
 
 const SIM_AUDIT_COMPARE_NOTICE = '已按卡片带入双方配置，可继续比较未点科技。';
 

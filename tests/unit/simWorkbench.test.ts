@@ -28,6 +28,7 @@ import {
   readLastSimMemory,
   resolveFormSwitchTarget,
   resolveSimWorkbenchState,
+  resolveSimulatorLandingTab,
   resolveTierSwitchTarget,
   SIM_LAST_STORAGE_KEY,
   SIM_RESET_NOTICE,
@@ -299,7 +300,22 @@ describe('科技模拟器并排工作台视图、差额模型、账单与 PK 导
       ['?u=1738&civ=Bengalis&age=3&techs=67,68', { supported: true, href: '/duel?a=1738.Bengalis.3.67-68&m=1' }],
       ['?u=1260&civ=Cumans&age=4&techs=', { supported: false }],
     ];
-    for (const [q, expected] of duelExports) expect(buildSimulatorDuelHref(mustReady(q), ctx)).toEqual(expected);
+    for (const [q, expected] of duelExports) expect(buildSimulatorDuelHref(mustReady(q), ctx)).toMatchObject(expected);
+    // tab 编解码、4 级落点矩阵、?tab=audit 不抹记忆、P1-3 错误 oppValues 全链路保键、pair/opp-degraded 三态
+    expect(parseSimWorkbenchQuery('?tab=audit')).toMatchObject({ hasExplicitParams: false, explicitTab: 'audit', hasTabParam: true, tabDirty: false });
+    expect(mustReady('?tab=audit', { v: 1, unitId: 4, civ: 'Britons' })).toMatchObject({ resolved: { unit: { id: 4 } }, civ: 'Britons', explicitUrl: false });
+    expect(resolveSimulatorLandingTab(parseSimWorkbenchQuery('?opp=569.Franks.4.f&tab=stats'), { focusAudit: true })).toMatchObject({ tab: 'stats', source: 'explicit-tab', canonicalTab: 'stats', consumedFocusAudit: true });
+    expect(resolveSimulatorLandingTab(parseSimWorkbenchQuery(''), { focusAudit: true })).toMatchObject({ tab: 'audit', source: 'focus-audit', canonicalTab: 'audit', consumedFocusAudit: true });
+    expect(resolveSimulatorLandingTab(parseSimWorkbenchQuery('?opp=569.Franks.4.f'), null)).toMatchObject({ tab: 'audit', source: 'opp-param', canonicalTab: undefined });
+    const parsedEmptyOpp = parseSimWorkbenchQuery('?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=&tab=stats');
+    expect(parsedEmptyOpp.oppValues).toEqual(['']);
+    expect(encodeReadyStateQuery(mustReady('?u=359&civ=Britons&age=4&techs=67,68,74,75,76,215&opp=&tab=stats'), undefined, 'stats', parsedEmptyOpp.oppValues)).toBe('?u=359&civ=Britons&age=4&techs=67,68,74,75,76,215&opp=&tab=stats');
+    const parsedDupOpp = parseSimWorkbenchQuery('?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Franks.4.f&opp=38.Franks.3.c&tab=stats');
+    expect(parsedDupOpp.oppValues).toEqual(['569.Franks.4.f', '38.Franks.3.c']);
+    expect(encodeReadyStateQuery(mustReady('?u=359&civ=Britons&age=4&techs=67,68,74,75,76,215&opp=569.Franks.4.f&opp=38.Franks.3.c&tab=stats'), undefined, 'stats', parsedDupOpp.oppValues)).toBe('?u=359&civ=Britons&age=4&techs=67,68,74,75,76,215&opp=569.Franks.4.f&opp=38.Franks.3.c&tab=stats');
+    const halbReady = mustReady('?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Franks.4.f');
+    expect(buildSimulatorDuelHref(halbReady, ctx, CORE.unitById, CORE.techById, { status: 'ready', spec: { uid: 569, civ: 'Franks', age: 4, techs: 'f' }, selectedTechIds: [39, 67, 68, 75, 80, 81, 82], resolved: { unit: CORE.unitById[569]!, owner: CORE.unitById[569]!, isSubform: false } } as never)).toMatchObject({ supported: true, mode: 'pair', href: expect.stringContaining('b=569.Franks.4.39-67-68-75-80-81-82') });
+    expect(buildSimulatorDuelHref(halbReady, ctx, CORE.unitById, CORE.techById, { status: 'ready', spec: { uid: 1260, civ: 'Cumans', age: 4, techs: [] }, selectedTechIds: [], resolved: { unit: CORE.unitById[1260]!, owner: CORE.unitById[1260]!, isSubform: false } } as never)).toMatchObject({ supported: true, mode: 'opp-degraded', reason: expect.stringContaining('免费召唤单位') });
 
     const unit = CORE.unitById[38]!;
     const base = baseStats(unit);

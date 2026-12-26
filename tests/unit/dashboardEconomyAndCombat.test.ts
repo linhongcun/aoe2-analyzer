@@ -7,7 +7,7 @@ import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { bonusLevel } from '../../src/domain/bonusUsage';
 import { calculateConstruction, decodeConstruction } from '../../src/domain/construction';
 import { computeDashboardCombatData } from '../../src/domain/dashboardCombat';
-import { evaluateCombatSide, formatCombatNumber, type BreakpointCard, type BreakpointOutcome } from '../../src/domain/dashboardCombatBreakpoints';
+import { buildUnitSimHref, evaluateCombatSide, formatCombatNumber, type BreakpointCard, type BreakpointOutcome } from '../../src/domain/dashboardCombatBreakpoints';
 import { filterTeamBonusHighlights } from '../../src/domain/dashboardCombatTeamBonuses';
 import { buildBuildingSimHref, computeBuildingDurability, computeBuildingStoneDiscounts } from '../../src/domain/dashboardEconomyBuildings';
 import { computeConstructionBenchmark, computeSicilianDonjon } from '../../src/domain/dashboardEconomyConstruction';
@@ -144,6 +144,7 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
     expect(dur.find((r) => r.civ === 'Persians' && r.buildingId === 109)?.hpDisplay).toBe('4800');
     expect(dur.find((r) => r.civ === 'Byzantines' && r.buildingId === 82)?.hpDisplay).toBe('6239.76');
     expect(buildBuildingSimHref(109, 'Incas', 3, [])).toBe('/building/109?tab=sim&civ=Incas&age=3&techs=');
+    expect(buildUnitSimHref({ uid: 569, civ: 'Franks', age: 4, techs: [67] }, [67], 0)).toBe('/simulator?u=569&civ=Franks&age=4&techs=67');
 
     const rel = computeRelicLeverage(relicData);
     expect([rel.rows.length, rel.baselineCount]).toEqual([56, 54]);

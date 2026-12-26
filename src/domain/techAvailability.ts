@@ -37,7 +37,7 @@ export const TECH_AVAILABILITY: Record<TechAvailabilityId, TechAvailabilityQuest
     asks: '科技树格子点亮，且效果表里有能作用到该单位的规则，含独特科技和纯文本项。不问生产时代，也不调用 techAvailable。',
     definedIn: 'src/domain/simulator.ts',
     exportName: 'simTechs',
-    consumer: 'src/shared/hooks/useSimState.ts',
+    consumer: 'src/features/simulator/components/SimulatorWorkbench.tsx',
   },
 };
 

@@ -26,7 +26,6 @@ describe('首次主动选文明资格与延迟待恢复校验', () => {
     hasPeerTable: true,
     isSingleCiv: false,
     invalidCombatProjection: false,
-    workspace: false,
     effectiveCiv: null,
     cannotTrain: false,
     hasUnknownCivInput: false,
@@ -42,7 +41,6 @@ describe('首次主动选文明资格与延迟待恢复校验', () => {
     expect(isBareFirstPickEligible({ ...bareInput, hasPeerTable: false })).toBe(false);
     expect(isBareFirstPickEligible({ ...bareInput, isSingleCiv: true })).toBe(false);
     expect(isBareFirstPickEligible({ ...bareInput, invalidCombatProjection: true })).toBe(false);
-    expect(isBareFirstPickEligible({ ...bareInput, workspace: true })).toBe(false);
     expect(isBareFirstPickEligible({ ...bareInput, effectiveCiv: 'Franks' })).toBe(false);
     expect(isBareFirstPickEligible({ ...bareInput, cannotTrain: true })).toBe(false);
     expect(isBareFirstPickEligible({ ...bareInput, hasUnknownCivInput: true })).toBe(false);

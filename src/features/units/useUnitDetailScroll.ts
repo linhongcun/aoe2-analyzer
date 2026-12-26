@@ -15,7 +15,6 @@ interface UnitDetailLocation { key: string; search: string; hash: string; }
 
 interface UnitDetailScrollOptions {
   unitId: number | undefined;
-  workspace: boolean;
   hasSavedReverseReaderLocation: boolean;
   showCivRank: boolean;
   showPeers: boolean;
@@ -58,9 +57,9 @@ function applyUnitFormAnchor(pending: PendingUnitFormAnchor): boolean {
   return true;
 }
 
-/** 单位详情页滚屏定位 Hook（隔离 setCiv/UnitGarrison/useSimState 滚屏劫持，精准拦截就地科技筛选与冷开 rankTech 对齐）。 */
+/** 单位详情页滚屏定位 Hook（隔离 setCiv/UnitGarrison 滚屏劫持，精准拦截就地科技筛选与冷开 rankTech 对齐）。 */
 export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScrollOptions) {
-  const { unitId, workspace, hasSavedReverseReaderLocation, showCivRank, showPeers, treesReady } = opts;
+  const { unitId, hasSavedReverseReaderLocation, showCivRank, showPeers, treesReady } = opts;
   const { key: locationKey, search, hash } = loc;
   const navigationType = useNavigationType();
   const {
@@ -77,7 +76,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
   const explicitSectionNavigation = (hash === `#${UNIT_NOTES_ANCHOR}` || hash === `#${UNIT_COUNTER_ANCHOR}`) && navigationType !== 'POP';
 
   const pendingInPlaceSearchRef = useRef<string | null>(null);
-  const prevRouteRef = useRef<{ unitId: number | undefined; workspace: boolean; tab: string | null; hash: string } | null>(null);
+  const prevRouteRef = useRef<{ unitId: number | undefined; tab: string | null; hash: string } | null>(null);
   const lastAnchorRef = useRef<string | null>(null);
   const lastNonHistoryKeyRef = useRef<string | null>(null);
   const pendingTreesAlignRef = useRef<{ unitId: number; locationKey: string; transitionSeq: number; targetId: 'unit-civ-rank' } | null>(null);
@@ -120,7 +119,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     }
   });
 
-  const historyEnabled = tab === 'history' && !workspace && !hasSavedReverseReaderLocation && !suppressAnchorOnHistoryPop;
+  const historyEnabled = tab === 'history' && !hasSavedReverseReaderLocation && !suppressAnchorOnHistoryPop;
   const { activation: historyActivation, activate: activateHistory, clear: clearHistoryActivation } = useAnchorActivation({
     entityId: unitId,
     targetId: 'unit-history',
@@ -144,8 +143,8 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     const locationChanged = lastScrollEffectKeyRef.current !== locationKey;
     lastScrollEffectKeyRef.current = locationKey;
     const prev = prevRouteRef.current;
-    const sameRouteContext = prev !== null && prev.unitId === unitId && prev.workspace === workspace && prev.tab === tab && prev.hash === hash;
-    prevRouteRef.current = { unitId, workspace, tab, hash };
+    const sameRouteContext = prev !== null && prev.unitId === unitId && prev.tab === tab && prev.hash === hash;
+    prevRouteRef.current = { unitId, tab, hash };
     if (prev !== null && prev.unitId !== unitId) {
       lastAnchorRef.current = null;
       lastNonHistoryKeyRef.current = null;
@@ -156,7 +155,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     if (expectedSearch !== null) {
       pendingInPlaceSearchRef.current = null;
       if (sameRouteContext && search === expectedSearch) {
-        lastNonHistoryKeyRef.current = tab === 'history' ? null : `${unitId ?? ''}:${workspace}:${tab ?? ''}:${hash}:${showCivRank && hasRankTechParam ? 'rank' : ''}`;
+        lastNonHistoryKeyRef.current = tab === 'history' ? null : `${unitId ?? ''}:${tab ?? ''}:${hash}:${showCivRank && hasRankTechParam ? 'rank' : ''}`;
         return;
       }
     }
@@ -165,7 +164,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     if (suppressAnchorOnHistoryPop) { pendingTreesAlignRef.current = null; return; }
 
     const mountedPop = locationChanged && prev !== null && navigationType === 'POP';
-    const nonHistoryKey = `${unitId ?? ''}:${workspace}:${tab ?? ''}:${hash}:${showCivRank && hasRankTechParam ? 'rank' : ''}`;
+    const nonHistoryKey = `${unitId ?? ''}:${tab ?? ''}:${hash}:${showCivRank && hasRankTechParam ? 'rank' : ''}`;
     if (tab !== 'history' && !mountedPop && lastNonHistoryKeyRef.current === nonHistoryKey) return;
     lastNonHistoryKeyRef.current = tab === 'history' ? null : nonHistoryKey;
 
@@ -184,8 +183,6 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     pendingTreesAlignRef.current = null;
     if (handledFormAnchor) {
       return;
-    } else if (workspace) {
-      document.getElementById('unit-sim')?.scrollIntoView({ block: 'start' });
     } else if (tab === 'rel') {
       document.getElementById('unit-related')?.scrollIntoView({ block: 'start' });
     } else if (tab === 'history') {
@@ -216,7 +213,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unitId, workspace, tab, hash, hasSavedReverseReaderLocation, showCivRank, showPeers, hasRankTechParam, navigationType, suppressAnchorOnHistoryPop]);
+  }, [unitId, tab, hash, hasSavedReverseReaderLocation, showCivRank, showPeers, hasRankTechParam, navigationType, suppressAnchorOnHistoryPop]);
 
   useEffect(() => {
     const pending = pendingTreesAlignRef.current;
@@ -228,7 +225,7 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
     }
     const eligible =
       pending.unitId === unitId && pending.locationKey === locationKey && showCivRank && hasRankTechParam &&
-      !hasSavedReverseReaderLocation && !workspace && tab !== 'rel' && tab !== 'history' && !(unitId === MONK_ID && hash === `#${CONVERSION_ANCHOR}`);
+      !hasSavedReverseReaderLocation && tab !== 'rel' && tab !== 'history' && !(unitId === MONK_ID && hash === `#${CONVERSION_ANCHOR}`);
     if (!eligible) {
       pendingTreesAlignRef.current = null;
       completeOwnerScroll('unit-rank-tech', pending.transitionSeq);
@@ -247,11 +244,11 @@ export function useUnitDetailScroll(loc: UnitDetailLocation, opts: UnitDetailScr
       document.getElementById(pending.targetId)?.scrollIntoView({ block: 'start' });
     }
     completeOwnerScroll('unit-rank-tech', pending.transitionSeq);
-  }, [treesReady, unitId, locationKey, showCivRank, hasRankTechParam, hasSavedReverseReaderLocation, workspace, tab, hash, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll]);
+  }, [treesReady, unitId, locationKey, showCivRank, hasRankTechParam, hasSavedReverseReaderLocation, tab, hash, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll]);
 
   useEffect(() => {
     if (pendingInPlaceSearchRef.current !== null) pendingInPlaceSearchRef.current = null;
-  }, [search, unitId, workspace, tab, hash]);
+  }, [search, unitId, tab, hash]);
 
   return { markRankQuerySync, activateHistory, captureFormSwitch };
 }

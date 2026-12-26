@@ -1,9 +1,11 @@
-/** Issue 1912：科技模拟器工作台 URL 查询参数编解码与 localStorage 记忆安全读写（CORE-free）。 */
+/** Issue 1912 / issue 2619：科技模拟器工作台 URL 查询参数编解码与 localStorage 记忆安全读写（CORE-free）。 */
 import { isPlainRecord, parsePosInt } from '../shared/utils/queryCodec';
 
 export const SIM_LAST_STORAGE_KEY = 'aoe2-sim-last-v1';
 export const SIM_LAST_STORAGE_VERSION = 1;
-const RECOGNIZED_QUERY_KEYS = new Set(['u', 'civ', 'age', 'techs', 'cmp', 'relics', 'opp']);
+export type SimWorkbenchTab = 'stats' | 'audit';
+const CONFIG_QUERY_KEYS = new Set(['u', 'civ', 'age', 'techs', 'cmp', 'relics', 'opp']);
+const RECOGNIZED_QUERY_KEYS = new Set([...CONFIG_QUERY_KEYS, 'tab']);
 
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void; }
 export interface SimLastMemory { v: 1; unitId: number; civ: string; }
@@ -14,7 +16,17 @@ export type ParsedAuditOppToken =
 export interface ParsedSimWorkbenchQuery {
   hasExplicitParams: boolean; hasUnitParam: boolean; rawUnit: string | null; unitId: number | null;
   hasCivParam: boolean; rawCiv: string | null; age: number | null; techIds: number[];
-  cmp: string | null; relicsRaw: string | null; oppRaw: string | null; oppDuplicate: boolean; dirty: boolean;
+  cmp: string | null; relicsRaw: string | null;
+  oppRaw: string | null; oppValues: readonly string[]; hasOppParam: boolean; oppDuplicate: boolean;
+  explicitTab: SimWorkbenchTab | null; hasTabParam: boolean; tabDirty: boolean; dirty: boolean;
+}
+
+export interface SimLandingTabResolution {
+  readonly tab: SimWorkbenchTab;
+  readonly source: 'explicit-tab' | 'focus-audit' | 'opp-param' | 'default';
+  readonly canonicalTab: SimWorkbenchTab | undefined;
+  readonly targetsAuditFocus: boolean;
+  readonly consumedFocusAudit: boolean;
 }
 
 /** 严格 4 段 opp 参数解析：uid.civ.age.techs（拒绝 3/5 段、乱码、越界与非安全整数）。 */
@@ -49,7 +61,8 @@ export function parseSimWorkbenchQuery(search: string): ParsedSimWorkbenchQuery 
   for (const [key] of params.entries()) {
     const count = (keyCounts.get(key) ?? 0) + 1;
     keyCounts.set(key, count);
-    if (RECOGNIZED_QUERY_KEYS.has(key)) { hasExplicitParams = true; if (count > 1) dirty = true; }
+    if (CONFIG_QUERY_KEYS.has(key)) hasExplicitParams = true;
+    if (RECOGNIZED_QUERY_KEYS.has(key)) { if (count > 1) dirty = true; }
     else dirty = true;
   }
 
@@ -85,25 +98,80 @@ export function parseSimWorkbenchQuery(search: string): ParsedSimWorkbenchQuery 
   if (cmp === '') dirty = true;
   const relicsRaw = params.has('relics') ? params.get('relics') : null;
   const oppValues = params.getAll('opp');
+  const hasOppParam = oppValues.length > 0;
   const oppDuplicate = oppValues.length > 1;
-  const oppRaw = oppValues.length > 0 ? oppValues[0]! : null;
+  const oppRaw = hasOppParam ? oppValues[0]! : null;
   if (oppDuplicate) dirty = true;
   else if (oppRaw !== null) {
     const parsedOpp = parseAuditOppToken(oppRaw);
     if (!parsedOpp.ok || parsedOpp.needsCanonicalSort) dirty = true;
   }
-  return { hasExplicitParams, hasUnitParam, rawUnit, unitId, hasCivParam, rawCiv, age, techIds, cmp, relicsRaw, oppRaw, oppDuplicate, dirty };
+
+  const tabValues = params.getAll('tab');
+  const hasTabParam = tabValues.length > 0;
+  let explicitTab: SimWorkbenchTab | null = null;
+  let tabDirty = false;
+  if (hasTabParam) {
+    if (tabValues.length === 1 && (tabValues[0] === 'stats' || tabValues[0] === 'audit')) {
+      explicitTab = tabValues[0];
+    } else {
+      tabDirty = true;
+      dirty = true;
+    }
+  }
+
+  return {
+    hasExplicitParams, hasUnitParam, rawUnit, unitId, hasCivParam, rawCiv, age, techIds, cmp, relicsRaw,
+    oppRaw, oppValues, hasOppParam, oppDuplicate, explicitTab, hasTabParam, tabDirty, dirty,
+  };
+}
+
+/** 4 级落点优先级纯函数：explicit tab -> focusAudit -> opp param -> default stats。 */
+export function resolveSimulatorLandingTab(
+  parsed: Pick<ParsedSimWorkbenchQuery, 'explicitTab' | 'hasOppParam'>,
+  state: unknown,
+): SimLandingTabResolution {
+  const rec = isPlainRecord(state) ? state : null;
+  const focusAudit = rec?.focusAudit === true;
+  const hasOpp = parsed.hasOppParam;
+
+  if (parsed.explicitTab !== null) {
+    const keepStats = parsed.explicitTab === 'stats' && hasOpp;
+    return {
+      tab: parsed.explicitTab,
+      source: 'explicit-tab',
+      canonicalTab: parsed.explicitTab === 'audit' ? 'audit' : keepStats ? 'stats' : undefined,
+      targetsAuditFocus: parsed.explicitTab === 'audit',
+      consumedFocusAudit: focusAudit,
+    };
+  }
+  if (focusAudit) {
+    return { tab: 'audit', source: 'focus-audit', canonicalTab: 'audit', targetsAuditFocus: true, consumedFocusAudit: true };
+  }
+  if (hasOpp) {
+    return { tab: 'audit', source: 'opp-param', canonicalTab: undefined, targetsAuditFocus: true, consumedFocusAudit: false };
+  }
+  return { tab: 'stats', source: 'default', canonicalTab: undefined, targetsAuditFocus: false, consumedFocusAudit: false };
 }
 
 export function encodeSimWorkbenchQuery(input: {
-  unitId: number; civ: string; age: number; techIds: Iterable<number>; cmp?: string; relics?: number; hasRelicBonus?: boolean; opp?: string;
+  unitId: number; civ: string; age: number; techIds: Iterable<number>; cmp?: string; relics?: number;
+  hasRelicBonus?: boolean; opp?: string; oppValues?: readonly string[]; tab?: SimWorkbenchTab;
 }): string {
   const sortedTechs = [...new Set(input.techIds)].filter((id) => Number.isSafeInteger(id) && id > 0).sort((a, b) => a - b);
   const parts = [`u=${input.unitId}`, `civ=${encodeURIComponent(input.civ)}`, `age=${input.age}`, `techs=${sortedTechs.join(',')}`];
   if (input.cmp) parts.push(`cmp=${encodeURIComponent(input.cmp)}`);
   const relics = input.relics && input.relics > 0 && input.hasRelicBonus !== false ? Math.floor(input.relics) : 0;
   if (relics > 0) parts.push(`relics=${relics}`);
-  if (input.opp) parts.push(`opp=${input.opp}`);
+  const hasOppValues = input.oppValues !== undefined && input.oppValues.length > 0;
+  if (hasOppValues) {
+    for (const v of input.oppValues!) parts.push(new URLSearchParams([['opp', v]]).toString());
+  } else if (input.opp !== undefined && input.opp !== '') {
+    parts.push(`opp=${input.opp}`);
+  }
+  const hasAnyOpp = input.oppValues !== undefined ? input.oppValues.length > 0 : input.opp !== undefined && input.opp !== '';
+  if (input.tab === 'audit') parts.push('tab=audit');
+  else if (input.tab === 'stats' && hasAnyOpp) parts.push('tab=stats');
   return `?${parts.join('&')}`;
 }
 

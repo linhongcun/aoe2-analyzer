@@ -1,13 +1,20 @@
+import { useMemo } from 'react';
+import type { ProductionContext } from '../../domain/production';
+import { buildTrainTotalDuelHandoff, mixedDataVersion } from '../../domain/productionToDuel';
+import { makeSimContext } from '../../domain/simulator';
 import type { evaluateTrainTotal, TrainTotalConfig, TrainTotalTechChoice } from '../../domain/trainTotal';
 import { RES_ZH } from '../../domain/ratings';
 import type { Tech } from '../../domain/types';
 import { CostView, RK, StatIcon, TechIcon, UnitIcon } from '../../shared/ui/art';
+import { DATA_SOURCES } from '../../shared/utils/dataInfo';
+import { ProductionDuelHandoffBar } from './ProductionDuelHandoffBar';
 import { pendingTrainQuantity, TRAIN_TOTAL_EMPTY_SCOPE, TRAIN_TOTAL_PENDING, type TrainTotalSummary } from './trainTotalCopy';
 
 const RESOURCES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
 const amount = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 
 export function TrainTotalResult({
+  context,
   decodedWarnings,
   result,
   summary,
@@ -15,6 +22,7 @@ export function TrainTotalResult({
   config,
   write,
 }: {
+  context: ProductionContext;
   decodedWarnings: string[];
   result: ReturnType<typeof evaluateTrainTotal>;
   summary: TrainTotalSummary;
@@ -23,6 +31,21 @@ export function TrainTotalResult({
   write: (next: TrainTotalConfig) => void;
 }) {
   const blocked = result.blocked.length > 0;
+  const duelHandoff = useMemo(() => {
+    const simCtx = makeSimContext(context.core.techs, context.trees);
+    return buildTrainTotalDuelHandoff({
+      ctx: simCtx,
+      units: context.core.units,
+      unitById: context.core.unitById,
+      techById: context.core.techById,
+      civ: config.civ,
+      age: config.age,
+      selectedTechIds: config.techs,
+      invalidTechIds: result.invalidTechIds,
+      lines: result.lines,
+      dataVersion: mixedDataVersion(DATA_SOURCES),
+    });
+  }, [context, config.civ, config.age, config.techs, result.invalidTechIds, result.lines]);
   return (
     <section className="train-total-summary" aria-labelledby="train-total-result-title" data-testid="train-total-result">
       <div className="train-total-summary-top ds-row-wrap-between">
@@ -140,6 +163,9 @@ export function TrainTotalResult({
             ];
           })}
         </ul>
+      )}
+      {!blocked && config.rows.length > 0 && (
+        <ProductionDuelHandoffBar handoff={duelHandoff} testId="train-total-duel-handoff" />
       )}
     </section>
   );

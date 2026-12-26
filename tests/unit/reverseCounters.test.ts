@@ -171,7 +171,7 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
       'bonuses',
     ]);
     expect([SEARCH_QUICK_KEYS.length, QUICK_TOOL_KEYS.length, LAZY_COMPONENTS.length]).toEqual([6, 3, 24]);
-    expect(buildCivRankSimHref(5, { civ: 'Hindustanis', simTechIds: [211, 212, 219, 507] }, 4)).toBe('/unit/5/Hindustanis/4/211,212,219,507?tab=sim');
+    expect(buildCivRankSimHref(5, { civ: 'Hindustanis', simTechIds: [211, 212, 219, 507] }, 4)).toBe('/simulator?u=5&civ=Hindustanis&age=4&techs=211,212,219,507');
     expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/availabilityAgeDomain.test.ts');
     const pageMeta = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;

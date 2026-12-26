@@ -180,7 +180,11 @@ describe('routeScroll 纯领域决策与条目标识', () => {
     expect(detectExplicitScrollTarget('/dashboard', '?tab=windows', '')).toBeNull();
     expect(detectExplicitScrollTarget('/civ/Franks', '?tab=ov', '')).toEqual({ kind: 'tab', value: 'ov' });
     expect(detectExplicitScrollTarget('/civ/Franks', '?tab=data', '')).toEqual({ kind: 'tab', value: 'data' });
-    expect(detectExplicitScrollTarget('/unit/569', '?tab=sim', '')).toEqual({ kind: 'tab', value: 'sim' });
+    expect(detectExplicitScrollTarget('/unit/569', '?tab=sim', '')).toBeNull();
+    expect(detectExplicitScrollTarget('/simulator', '?tab=audit', '', null, 'PUSH')).toEqual({ kind: 'state-focus', value: 'sim-tech-audit' });
+    expect(detectExplicitScrollTarget('/simulator', '', '', { focusAudit: true }, 'PUSH')).toEqual({ kind: 'state-focus', value: 'sim-tech-audit' });
+    expect(detectExplicitScrollTarget('/simulator', '?opp=569.Franks.4.f&tab=stats', '', null, 'PUSH')).toBeNull();
+    expect(detectExplicitScrollTarget('/simulator', '?opp=569.Franks.4.f', '', null, 'PUSH')).toEqual({ kind: 'state-focus', value: 'sim-tech-audit' });
     expect(detectExplicitScrollTarget('/unit/569', '?rankTech=211', '')).toEqual({ kind: 'rank-tech', value: '211' });
     expect(detectExplicitScrollTarget('/unit/569', '?rankTech=', '')).toEqual({ kind: 'rank-tech', value: '' });
     expect(detectExplicitScrollTarget('/tree/Japanese', '', '')).toEqual({ kind: 'redirect-tree-civ', value: 'Japanese' });

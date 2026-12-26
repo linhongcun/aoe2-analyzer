@@ -3,15 +3,13 @@
  * 纯函数，不依赖 React。
  */
 import { costSum, countForBudget } from './duel';
-import { CUMAN_MERCENARY_KIPCHAK_ID, ELITE_KIPCHAK_ID } from './gameIds';
+import { CUMAN_MERCENARY_KIPCHAK_ID, ELITE_KIPCHAK_ID, isDuelExcludedUnit } from './gameIds';
 import type { MixedDuelInput } from './mixedDuelParams';
 import { countForTime, fmtClock } from './realCost';
 import type { Cost } from './types';
 import { formatWeighted, weightedBudgetSide } from './weightedCost';
 
-export function isDuelExcludedUnit(uid: number): boolean {
-  return uid === CUMAN_MERCENARY_KIPCHAK_ID;
-}
+export { isDuelExcludedUnit };
 
 export function replaceDuelUnitId(uid: number): number {
   return uid === CUMAN_MERCENARY_KIPCHAK_ID ? ELITE_KIPCHAK_ID : uid;

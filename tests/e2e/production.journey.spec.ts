@@ -498,3 +498,34 @@ test('eco-payoff and production handoff preserves non-preset walk/farm decimals 
   const toEco = page.locator('.tool-foot a', { hasText: '经济科技收益' });
   await expect(toEco).toHaveAttribute('href', /distance=1\.5.*farm=1\.5|farm=1\.5.*distance=1\.5/);
 });
+
+test('production train-total and army-cost handoff to mixed duel bPending while excluded modes omit bar (issue 2619)', async ({ page }) => {
+  // train-total 10 Paladin + 6 Halberdier -> mixed duel bPending=true
+  await openRoute(page, '/production?mode=train-total&civ=Franks&age=4&units=569%3A10%2C359%3A6', '[data-testid="train-total-duel-handoff"]', { viewport: { width: 1280, height: 900 } });
+  const ttBar = page.locator('[data-testid="train-total-duel-handoff"]');
+  await expect(ttBar).toContainText('游侠 × 10');
+  await expect(ttBar).toContainText('长戟兵 × 6');
+  const ttCta = page.locator('[data-t="train-total-duel-handoff-cta"]');
+  await expect(ttCta).toHaveAttribute('href', /#\/duel\?m=mix/);
+  await ttCta.click();
+  await expect(page).toHaveURL(/#\/duel\?m=mix/);
+  await expect(page).not.toHaveURL(/[?&]mb=/);
+
+  // army-cost 1800 + 47 planned -> retains chemistry (47) and explains research fee boundary
+  await openRoute(
+    page,
+    '/production?mode=army-cost&acv=1&acdata=188329&civ=Armenians&age=4&acunits=%5B%7B%22unit%22%3A1800%2C%22qty%22%3A%2210%22%7D%5D&acdone=%5B%5D&actargets=%5B%22t%3A47%22%5D',
+    '[data-testid="army-cost-duel-handoff"]',
+    { viewport: { width: 1280, height: 900 } },
+  );
+  const acBar = page.locator('[data-testid="army-cost-duel-handoff"]');
+  await expect(acBar).toContainText('化学');
+  await expect(acBar).toContainText('一次性研究与升级费不折算为兵力');
+  await expect(page.locator('[data-t="army-cost-duel-handoff-cta"]')).toHaveAttribute('href', /%2247%22/);
+
+  // Excluded modes: sustained default & train-compare omit handoff bar
+  await openRoute(page, '/production', '[data-testid="production-page"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-testid="train-total-duel-handoff"], [data-testid="army-cost-duel-handoff"]')).toHaveCount(0);
+  await openRoute(page, '/production?mode=train-compare&v=1&unit=38&age=3&n=10', '[data-testid="train-compare-page"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-testid="train-total-duel-handoff"], [data-testid="army-cost-duel-handoff"]')).toHaveCount(0);
+});

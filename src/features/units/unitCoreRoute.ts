@@ -6,9 +6,14 @@ import { parseUnitPath, unitPath, type SimContext } from '../../domain/simulator
 import type { Tech, Unit } from '../../domain/types';
 import { resolveUnitCoreFullTechIds, unitCoreNaturalAge, type UnitCoreMode } from '../../domain/unitCorePreview';
 import { buildUnitTargetTransition, sanitizeTechSelectionWithPrereqs } from '../../domain/unitCoreTransition';
-import { closeUnitSimLocation, replaceUnitCiv, stripUnitRouteToBase } from '../../domain/unitDetailView';
+import { replaceUnitCiv, stripUnitRouteToBase } from '../../domain/unitDetailView';
 import { asSearchParams } from '../../shared/utils/queryCodec';
-import type { UnitSimLocation } from './unitSimReturnProvenance';
+
+export interface UnitSimLocation {
+  readonly pathname: string;
+  readonly search: string;
+  readonly hash: string;
+}
 
 export interface CivSwitchNotice {
   readonly unitId: number;
@@ -21,7 +26,6 @@ export interface FirstPickEligibilityInput {
   readonly hasPeerTable: boolean;
   readonly isSingleCiv: boolean;
   readonly invalidCombatProjection: boolean;
-  readonly workspace: boolean;
   readonly effectiveCiv: string | null;
   readonly cannotTrain: boolean;
   readonly hasUnknownCivInput: boolean;
@@ -44,7 +48,6 @@ export function isBareFirstPickEligible(input: FirstPickEligibilityInput): boole
     !input.hasPeerTable ||
     input.isSingleCiv ||
     input.invalidCombatProjection ||
-    input.workspace ||
     input.effectiveCiv !== null ||
     input.cannotTrain ||
     input.hasUnknownCivInput ||
@@ -121,7 +124,7 @@ export function buildCivSwitchTarget(
     const params = strippedParams(loc.search);
     if (currentMode === 'full-tech') {
       const nextFullIds = resolveUnitCoreFullTechIds(simCtx, u, owner, nextCiv);
-      if (nextFullIds.length === 0 && params.get('tab') !== 'sim') params.set('preset', 'full');
+      if (nextFullIds.length === 0) params.set('preset', 'full');
       const q = params.toString();
       return { pathname: unitPath(u.id, nextCiv, 4, nextFullIds), search: q ? `?${q}` : '', notice: null };
     }
@@ -143,9 +146,6 @@ export function buildCivSwitchTarget(
   return { ...replaceUnitCiv(loc.pathname, loc.search, nextCiv), notice: null };
 }
 
-export const buildCloseSimTarget = (current: UnitSimLocation, source: UnitSimLocation | null): UnitSimLocation =>
-  source && current.pathname === source.pathname ? source : closeUnitSimLocation(current);
-
 export function buildCoreSyncTarget(
   loc: Pick<UnitSimLocation, 'pathname' | 'search'>,
   unitId: number,
@@ -155,29 +155,9 @@ export function buildCoreSyncTarget(
   preset?: 'full',
 ): { pathname: string; search: string } {
   const params = strippedParams(loc.search);
-  if (preset === 'full' && params.get('tab') !== 'sim') params.set('preset', 'full');
+  if (preset === 'full') params.set('preset', 'full');
   const q = params.toString();
   return { pathname: unitPath(unitId, civ, age, [...new Set(techIds)].sort((a, b) => a - b)), search: q ? `?${q}` : '' };
-}
-
-export function buildOpenSimPresetTarget(
-  loc: Pick<UnitSimLocation, 'pathname' | 'search'>,
-  unitId: number,
-  civ: string,
-  age: number,
-  techIds: readonly number[],
-): { same: boolean; pathname: string; search: string } {
-  const sorted = [...new Set(techIds)].sort((a, b) => a - b);
-  const params = strippedParams(loc.search);
-  params.set('tab', 'sim');
-  const search = `?${params.toString()}`;
-  const pathname = unitPath(unitId, civ, age, sorted);
-  const cur = parseUnitPath(loc.pathname);
-  return {
-    same: cur?.id === unitId && cur.civ === civ && cur.age === age && loc.search === search && cur.ids.join(',') === sorted.join(','),
-    pathname,
-    search,
-  };
 }
 
 export const buildCoreBaseTarget = (loc: Pick<UnitSimLocation, 'pathname' | 'search'>, civ: string | null, isSingleCiv: boolean) =>

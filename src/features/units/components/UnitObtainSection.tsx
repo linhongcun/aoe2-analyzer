@@ -15,11 +15,11 @@ import { UpgradeLine } from './UpgradeLine';
 
 export function UnitObtainSection({
   u, core, trees, context, training, trainingBuilding, showPrior, showEliteResearch, elite,
-  line, notes, treeWaiting, workspace, treesError, treesPending, retryTrees, targetLinkFor, onTransitionNotice,
+  line, notes, treeWaiting, treesError, treesPending, retryTrees, targetLinkFor, onTransitionNotice,
 }: {
   u: Unit; core: Core; trees: Trees | null; context: Civ | undefined; training: ReturnType<typeof trainingSites> | null;
   trainingBuilding: ReactNode; showPrior: boolean; showEliteResearch: boolean; elite: Unit | undefined;
-  line: Unit[]; notes: UpgradeNote[]; treeWaiting: ReactNode; workspace: boolean;
+  line: Unit[]; notes: UpgradeNote[]; treeWaiting: ReactNode;
   treesError: boolean; treesPending: boolean; retryTrees: () => void;
   targetLinkFor: (targetId: number) => TargetLinkSpec; onTransitionNotice?: (targetId: number, notice: string | null) => void;
 }) {
@@ -66,7 +66,7 @@ export function UnitObtainSection({
           </p>
         ))}
       </section>
-      {!workspace && <UnitGarrison core={core} trees={trees} unitId={u.id} civ={context?.en ?? ''} error={treesError} pending={treesPending} retry={retryTrees} />}
+      <UnitGarrison core={core} trees={trees} unitId={u.id} civ={context?.en ?? ''} error={treesError} pending={treesPending} retry={retryTrees} />
     </>
   );
 }

@@ -209,7 +209,7 @@ describe('#869 Four-way tech availability boundary audit & fail-closed guards', 
       'src/features/tree/logic/layout.ts',
       'tests/unit/availabilityAgeDomain.test.ts',
       'src/features/production/Production.tsx',
-      'src/shared/hooks/useSimState.ts',
+      'src/features/simulator/components/SimulatorWorkbench.tsx',
     ]);
     for (const phrase of ['不能拦一切任意新代码', '全科技', '不比较四套', '新建文件', '字面量']) expect(AVAILABILITY_CHECK_LIMITS).toContain(phrase);
 

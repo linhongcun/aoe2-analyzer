@@ -18,6 +18,7 @@ import { buildPeerRadarReference, type PeerRadarReferenceModel } from '../../dom
 import { buildPeerPortraitViewModel, type PeerPortraitViewModel } from '../../domain/unitPeerRadarView';
 import { buildSelectableTechGroups, buildUnitPortraitDps, type UnitCoreSelectableGroup, type UnitPortraitDpsView } from '../../domain/unitPortrait';
 import {
+  buildCoreSyncTarget,
   computeTechToggleOutcome,
   decideUnitCoreModeSelect,
   isBareFirstPickEligible,
@@ -31,11 +32,53 @@ const EMPTY_TECHS: Tech[] = [];
 const EMPTY_TECH_MAP: Record<number, Tech> = {};
 const EMPTY_IDS: readonly number[] = [];
 
+interface ExplicitEmptyCustomEntry {
+  readonly unitId: number;
+  readonly civ: string;
+  readonly age: number;
+  readonly pathname: string;
+  readonly search: string;
+}
+
+const MAX_EXPLICIT_EMPTY_ENTRIES = 32;
+const EXPLICIT_EMPTY_CUSTOM_BY_LOC = new Map<string, ExplicitEmptyCustomEntry>();
+
+function saveExplicitEmptyEntry(locKey: string, entry: ExplicitEmptyCustomEntry): void {
+  if (!locKey) return;
+  EXPLICIT_EMPTY_CUSTOM_BY_LOC.delete(locKey);
+  EXPLICIT_EMPTY_CUSTOM_BY_LOC.set(locKey, entry);
+  if (EXPLICIT_EMPTY_CUSTOM_BY_LOC.size > MAX_EXPLICIT_EMPTY_ENTRIES) {
+    const oldest = EXPLICIT_EMPTY_CUSTOM_BY_LOC.keys().next().value;
+    if (oldest !== undefined) EXPLICIT_EMPTY_CUSTOM_BY_LOC.delete(oldest);
+  }
+}
+
+function clearExplicitEmptyForUnit(unitId: number, locKey?: string): void {
+  if (locKey) EXPLICIT_EMPTY_CUSTOM_BY_LOC.delete(locKey);
+  for (const [k, v] of EXPLICIT_EMPTY_CUSTOM_BY_LOC.entries()) {
+    if (v.unitId === unitId) EXPLICIT_EMPTY_CUSTOM_BY_LOC.delete(k);
+  }
+}
+
+function matchesExplicitEmpty(
+  entry: ExplicitEmptyCustomEntry | null | undefined,
+  current: ExplicitEmptyCustomEntry,
+): boolean {
+  return Boolean(
+    entry &&
+    entry.unitId === current.unitId &&
+    entry.civ === current.civ &&
+    entry.age === current.age &&
+    entry.pathname === current.pathname &&
+    entry.search === current.search,
+  );
+}
+
 export interface UseUnitCoreStateInput {
   readonly pathname: string;
   readonly search: string;
   readonly locKey?: string;
-  readonly workspace: boolean;
+  readonly skipCanonicalReplace?: boolean;
   readonly u: Unit | undefined;
   readonly owner: Unit | undefined;
   readonly alternate: UnitForm | null;
@@ -69,6 +112,7 @@ export interface UnitCoreStateResult {
   readonly effectiveMode: UnitCoreMode;
   readonly activeAge: number;
   readonly activeSelIds: readonly number[];
+  readonly isExplicitEmptyCustom: boolean;
   readonly preview: UnitCorePreviewResult | null;
   readonly baseStatSet: StatSet | null;
   readonly summaryDps: UnitPortraitDpsView | null;
@@ -113,7 +157,7 @@ export function useUnitCoreState({
   pathname,
   search,
   locKey = '',
-  workspace,
+  skipCanonicalReplace = false,
   u,
   owner,
   alternate,
@@ -132,6 +176,8 @@ export function useUnitCoreState({
   const [guidedUnitId, setGuidedUnitId] = useState<number | null>(null);
   const [localStatus, setLocalStatus] = useState<{ unitId: number; civ: string; text: string } | null>(null);
   const [visit, setVisit] = useState<{ unitId: number; disarmed: boolean; pending: PendingFirstPick | null } | null>(null);
+  const [emptyCustomRev, setEmptyCustomRev] = useState(0);
+  const [pendingCustomEmpty, setPendingCustomEmpty] = useState<ExplicitEmptyCustomEntry | null>(null);
   const committedPendingRef = useRef<string | null>(null);
 
   const unitId = u?.id ?? -1;
@@ -164,7 +210,6 @@ export function useUnitCoreState({
     hasPeerTable: Boolean(peerComparison),
     isSingleCiv,
     invalidCombatProjection,
-    workspace,
     effectiveCiv: routeState.effectiveCiv,
     cannotTrain: routeState.cannotTrain,
     hasUnknownCivInput: routeState.hasUnknownCivInput,
@@ -223,12 +268,12 @@ export function useUnitCoreState({
     return { avail, costTechs, selectableTechs, selectableIdSet: new Set(selectableTechs.map((t) => t.id)) };
   }, [simCtx, u, effectiveCiv]);
 
-  // 单写互斥守卫与实时哈希一致守卫：?tab=sim 展开时由 useSimState 独占规范化，且不覆写已切走的路由
+  // 单写互斥守卫与实时哈希一致守卫：?tab=sim 重定向待执行时跳过规范化，且不覆写已切走的路由
   const removedNamesKey = routeState.removedTechNames.join('、');
   const canonicalPath = routeState.canonicalTarget?.pathname ?? '';
   const canonicalSearch = routeState.canonicalTarget?.search ?? '';
   useEffect(() => {
-    if (workspace) return;
+    if (skipCanonicalReplace) return;
     if (!routeState.needsCanonicalReplace || !canonicalPath) return;
     if (typeof window !== 'undefined') {
       const live = unitHashLocation(window.location.hash);
@@ -240,7 +285,7 @@ export function useUnitCoreState({
         : null;
     replaceCanonicalRoute({ pathname: canonicalPath, search: canonicalSearch }, removedNotice);
   }, [
-    workspace,
+    skipCanonicalReplace,
     routeState.needsCanonicalReplace,
     routeState.effectiveCiv,
     canonicalPath,
@@ -255,6 +300,23 @@ export function useUnitCoreState({
   const effectiveMode: UnitCoreMode = invalidCombatProjection ? 'base' : routeState.mode;
   const activeAge = invalidCombatProjection ? natAge : routeState.activeAge;
   const activeSelIds = invalidCombatProjection ? EMPTY_IDS : routeState.activeSelIds;
+
+  useEffect(() => {
+    if (!pendingCustomEmpty || !effectiveCiv) return;
+    if (matchesExplicitEmpty(pendingCustomEmpty, { unitId, civ: effectiveCiv, age: activeAge, pathname, search })) {
+      saveExplicitEmptyEntry(locKey, pendingCustomEmpty);
+    }
+  }, [pendingCustomEmpty, locKey, unitId, effectiveCiv, activeAge, pathname, search]);
+
+  const isExplicitEmptyCustom = useMemo(() => {
+    void emptyCustomRev;
+    if (!effectiveCiv || effectiveMode !== 'civ-bonus' || activeSelIds.length !== 0) return false;
+    const current: ExplicitEmptyCustomEntry = { unitId, civ: effectiveCiv, age: activeAge, pathname, search };
+    return (
+      matchesExplicitEmpty(EXPLICIT_EMPTY_CUSTOM_BY_LOC.get(locKey), current) ||
+      matchesExplicitEmpty(pendingCustomEmpty, current)
+    );
+  }, [emptyCustomRev, pendingCustomEmpty, effectiveCiv, effectiveMode, activeSelIds.length, unitId, activeAge, pathname, search, locKey]);
 
   const previewReady = Boolean(u && owner && effectiveCiv && simCtx) && treesReady && !cannotTrain && !invalidCombatProjection;
   const preview = useMemo<UnitCorePreviewResult | null>(() => {
@@ -362,6 +424,11 @@ export function useUnitCoreState({
     setLocalStatus({ unitId: u.id, civ: effectiveCiv, text });
   };
 
+  const clearExplicitEmpty = () => {
+    setPendingCustomEmpty(null);
+    if (unitId >= 0) clearExplicitEmptyForUnit(unitId, locKey);
+    setEmptyCustomRev((n) => n + 1);
+  };
   const selectMode = (target: Exclude<UnitCoreMode, 'custom'>) => {
     if (!u || !owner) return;
     const action = decideUnitCoreModeSelect({
@@ -375,6 +442,7 @@ export function useUnitCoreState({
       treesReady: treesReady && Boolean(simCtx),
     });
     if (action.kind === 'noop') return;
+    clearExplicitEmpty();
     clearNotices();
     if (action.kind === 'base') {
       disarmFirstPick();
@@ -406,6 +474,7 @@ export function useUnitCoreState({
 
   const handleAgeChange = (targetAge: number) => {
     if (!u || !owner || !effectiveCiv || cannotTrain || invalidCombatProjection || !treesReady) return;
+    clearExplicitEmpty();
     disarmFirstPick();
     const clamped = Math.max(natAge, Math.min(4, Math.floor(targetAge)));
     const sourceIds = effectiveMode === 'base' ? [] : activeSelIds;
@@ -420,12 +489,20 @@ export function useUnitCoreState({
     const currentSel = new Set<number>(effectiveMode === 'base' ? [] : activeSelIds);
     const outcome = computeTechToggleOutcome(effectiveCiv, techId, currentSel, activeAge, pool.selectableTechs, safeTechById);
     if (!outcome) return;
+    if (outcome.sortedNext.length === 0) {
+      const target = buildCoreSyncTarget({ pathname, search }, u.id, effectiveCiv, outcome.nextAge, []);
+      setPendingCustomEmpty({ unitId: u.id, civ: effectiveCiv, age: outcome.nextAge, pathname: target.pathname, search: target.search });
+      setEmptyCustomRev((n) => n + 1);
+    } else {
+      clearExplicitEmpty();
+    }
     syncCoreRoute(effectiveCiv, outcome.nextAge, outcome.sortedNext);
     announce(outcome.message);
   };
 
   const handleReset = () => {
     if (!u || !owner || !effectiveCiv || cannotTrain || invalidCombatProjection || !treesReady) return;
+    clearExplicitEmpty();
     disarmFirstPick();
     syncCoreRoute(effectiveCiv, natAge, []);
     announce('已重置到最早可用时代，未选科技。');
@@ -433,12 +510,17 @@ export function useUnitCoreState({
 
   const guided = guidedUnitId === unitId && !effectiveCiv && !cannotTrain && !invalidCombatProjection;
   const needTrees = (effectiveMode !== 'base' || hasEncodedRoute || Boolean(peerComparison)) && !cannotTrain && !invalidCombatProjection;
+  // R2 P2：显式自选空集下即使 activeAge === natAge 也允许重置恢复正常 civ-bonus
   const canReset = Boolean(
     effectiveCiv &&
     !cannotTrain &&
     !invalidCombatProjection &&
     treesReady &&
-    (effectiveMode === 'custom' || effectiveMode === 'full-tech' || (effectiveMode === 'civ-bonus' && activeAge !== natAge) || Boolean(activeCivNotice)),
+    (effectiveMode === 'custom' ||
+      effectiveMode === 'full-tech' ||
+      isExplicitEmptyCustom ||
+      (effectiveMode === 'civ-bonus' && activeAge !== natAge) ||
+      Boolean(activeCivNotice)),
   );
   const showLiveSummary = Boolean(effectiveCiv && !cannotTrain && !invalidCombatProjection);
 
@@ -456,6 +538,7 @@ export function useUnitCoreState({
     effectiveMode,
     activeAge,
     activeSelIds,
+    isExplicitEmptyCustom,
     preview,
     baseStatSet,
     summaryDps,
