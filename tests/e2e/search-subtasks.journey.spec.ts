@@ -1,9 +1,14 @@
 /**
  * 全局搜索 22 条直达索引、排序消歧、黑森林 1v1 沙盘落点与双宽键盘交互（issue 2622）。
  */
-import { expect, expectAxeClean, expectNoHorizontalOverflow, openRoute, test } from './helpers/journey';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, nextFrames, openRoute, test, type Page } from './helpers/journey';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+async function settleTransitions(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+  await nextFrames(page, 2);
+}
 
 test('global search direct entries: nogold, farm/woodline, about-data, army-supply, black-forest 1v1 & nomad', async ({ page }) => {
   await openRoute(page, '/dashboard?tab=economy&sub=physical', '#dash-econ-physical', { viewport: { width: 1280, height: 900 }, theme: 'light' });
@@ -74,6 +79,32 @@ test('dashboard copy link & reopen share URL, dual-group mobile overflow & Axe a
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain('tab=economy&sub=physical&farms=24&hc=1');
 
+  // Reopen canonical copied link & legacy no-sub link in fresh pages at 390x844 and 360x800; selected conditions must be in viewport (issue 2622)
+  const parsedCopied = new URL(copied);
+  const sharePath = parsedCopied.hash.startsWith('#/')
+    ? parsedCopied.hash.slice(1)
+    : `/dashboard${parsedCopied.search}`;
+  for (const route of [sharePath, '/dashboard?tab=economy&farms=24&hc=1'] as const) {
+    for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+      const freshCtx = await page.context().browser()!.newContext({ viewport: vp });
+      const fresh = await freshCtx.newPage();
+      try {
+        await openRoute(fresh, route, '#dash-econ-physical', { viewport: vp, theme: 'light' });
+        await expect(fresh).toHaveURL(/tab=economy&sub=physical&farms=24&hc=1$/);
+        const btn24 = fresh.getByRole('radio', { name: '24 块' });
+        const btnHc = fresh.getByRole('radio', { name: '已升' });
+        await expect(btn24).toHaveAttribute('aria-checked', 'true');
+        await expect(btnHc).toHaveAttribute('aria-checked', 'true');
+        await expect.poll(async () => {
+          const [b24, bhc] = await Promise.all([btn24.boundingBox(), btnHc.boundingBox()]);
+          return Boolean(b24 && bhc && b24.y >= 0 && b24.y + b24.height <= vp.height && bhc.y >= 0 && bhc.y + bhc.height <= vp.height);
+        }, `${route}@${vp.width}x${vp.height} conditions visible above fold`).toBe(true);
+      } finally {
+        await freshCtx.close();
+      }
+    }
+  }
+
   await openRoute(page, '/dashboard?view=combat', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   await expect(page).toHaveURL(/#\/dashboard\?tab=combat$/);
   await expect(page.locator('.dash-fallback-banner')).toHaveCount(0);
@@ -83,6 +114,7 @@ test('dashboard copy link & reopen share URL, dual-group mobile overflow & Axe a
       await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: vp, theme });
       await expectNoHorizontalOverflow(page, `dash-grouped ${theme}@${vp.width}`);
       if ((vp.width === 1280 && theme === 'light') || (vp.width === 390 && theme === 'dark') || (vp.width === 360 && theme === 'light')) {
+        await settleTransitions(page);
         await expectAxeClean(page, { include: '#dashboard', tags: AXE_TAGS, label: `dash-grouped axe ${theme}@${vp.width}` });
       }
     }

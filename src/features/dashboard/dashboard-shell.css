@@ -142,6 +142,7 @@
 .dash-sub-tab-title { white-space: nowrap; }
 #dash-econ-farm, #dash-econ-woodline, #dash-econ-a2, #dash-econ-passive-gold, #dash-econ-three-relics,
 #dash-combat-counters, #dash-combat-negative-armor, #dash-combat-special { scroll-margin-top: calc(var(--nav-h) + 16px); }
+#dash-econ-farm-title, #dash-econ-woodline-title { display: inline-block; max-width: 100%; margin-bottom: 12px; }
 #dash-econ-farm-title:focus-visible, #dash-econ-woodline-title:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 8px; border-radius: var(--radius-sm); }
 
 /* Desktop 1:2 split: 6 equal primary columns + divider */

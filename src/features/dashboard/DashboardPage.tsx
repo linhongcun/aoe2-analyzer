@@ -246,25 +246,49 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
     }
   }, [navType, activeView.key, activeSub]);
 
-  // Bring the sub-tab bar below the sticky topbar when directly opening a non-default sub-tab below the fold.
+  // Bring the sub-tab bar below the sticky topbar when directly opening a non-default sub-tab whose heading or conditions sit below the fold (issue 2622).
   useEffect(() => {
     const defaultSub = defaultDashboardSubTab(activeView.key);
     if (!defaultSub || !activeSub || activeSub === defaultSub) return;
     if (resolved.anchorId || pendingAnchorRef.current || hasFocusSection || navType === 'POP') return;
-    const alignToken = `${activeView.key}|${activeSub}|${location.key}`;
+    const alignToken = `${activeView.key}|${activeSub}|${resolved.search}`;
     if (subAlignKeyRef.current === alignToken) return;
-    subAlignKeyRef.current = alignToken;
-    const frame = window.requestAnimationFrame(() => {
+    let cancelled = false;
+    let timer = 0;
+    let frame = 0;
+    const startedAt = Date.now();
+    const attempt = () => {
+      if (cancelled || pendingAnchorRef.current) return;
       const bar = document.querySelector<HTMLElement>('[data-testid="dash-sub-tabs"]');
-      if (!bar) return;
-      const safeTop = topbarBottom() + 12;
-      const rect = bar.getBoundingClientRect();
-      if (rect.top > window.innerHeight - 160 || rect.top < safeTop - 4) {
-        window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - safeTop), behavior: 'auto' });
+      const panel = document.querySelector<HTMLElement>('.dash-sub-panel');
+      const loading = Boolean(panel?.querySelector('.dash-skeleton[aria-busy="true"]'));
+      if (!bar || !panel || loading) {
+        if (Date.now() - startedAt < 5000) timer = window.setTimeout(attempt, 80);
+        return;
       }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [activeView.key, activeSub, hasFocusSection, location.key, navType, resolved.anchorId]);
+      subAlignKeyRef.current = alignToken;
+      const safeTop = topbarBottom() + 12;
+      const barRect = bar.getBoundingClientRect();
+      const foldBottom = window.innerHeight - 12;
+      const heading = panel.querySelector<HTMLElement>('h2, h3');
+      const headingBelowFold = Boolean(heading && heading.getBoundingClientRect().bottom > foldBottom);
+      const controls = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          '.econ-phys-controls, .econ-payoff-controls, .econ-controls, .dash-filter-row, .dash-segmented, .ceil-controls, .combat-controls, [role="radiogroup"]',
+        ),
+      ).filter(elementVisible);
+      const controlsBelowFold = controls.some((el) => el.getBoundingClientRect().bottom > foldBottom);
+      if (barRect.top < safeTop - 4 || barRect.top > window.innerHeight - 160 || headingBelowFold || controlsBelowFold) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + barRect.top - safeTop), behavior: 'auto' });
+      }
+    };
+    frame = window.requestAnimationFrame(attempt);
+    return () => {
+      cancelled = true;
+      if (frame) window.cancelAnimationFrame(frame);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [activeView.key, activeSub, hasFocusSection, navType, resolved.anchorId, resolved.search]);
 
   useEffect(() => {
     if (!share.manualLink) return;

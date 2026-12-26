@@ -1,10 +1,18 @@
 /**
  * 阵容补给空账本温和引导与损坏链接兜底恢复（issue 2622）。
  */
-import { expect, expectAxeClean, expectNoHorizontalOverflow, openRoute, test } from './helpers/journey';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, nextFrames, openRoute, test, type Page } from './helpers/journey';
 import { armyCostHash } from './helpers/production';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+async function settleThemeTransitions(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const wait = () => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+    await wait();
+  });
+  await nextFrames(page, 2);
+}
 
 test('army-supply empty state guidance, invalid fallback without source, and valid ledger round-trip', async ({ page }) => {
   // 1. Empty state: calm card (no role="alert"), three navigation actions
@@ -16,20 +24,25 @@ test('army-supply empty state guidance, invalid fallback without source, and val
   await expect(emptyCard.getByRole('link', { name: '去阵容新增费用建账' })).toHaveAttribute('href', '#/production?mode=army-cost');
   await expect(emptyCard.getByRole('link', { name: '去持续生产直接配建筑' })).toHaveAttribute('href', '#/production');
   await expect(emptyCard.getByRole('link', { name: '去阵容推荐选文明方案' })).toHaveAttribute('href', '#/formations');
+  await settleThemeTransitions(page);
   await expectAxeClean(page, { include: '[data-testid="army-supply-page"]', tags: AXE_TAGS, label: 'army-supply empty axe@1280' });
 
   // Click primary action navigates to army-cost
   await emptyCard.getByRole('link', { name: '去阵容新增费用建账' }).click();
   await expect(page.getByTestId('army-cost-page')).toBeVisible();
 
-  // 2. Responsive empty card at 390 & 360 light/dark
+  // 2. Responsive empty card at 390 & 360 light/dark; wait for theme transitions before Axe (issue 2622)
   for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
     for (const theme of ['light', 'dark'] as const) {
       await openRoute(page, '/production?mode=army-supply', '[data-testid="army-supply-empty"]', { viewport: vp, theme });
+      await settleThemeTransitions(page);
       await expectNoHorizontalOverflow(page, `army-supply empty ${theme}@${vp.width}`);
     }
   }
-  await expectAxeClean(page, { include: '[data-testid="army-supply-page"]', tags: AXE_TAGS, label: 'army-supply empty axe@360' });
+  await expectAxeClean(page, { include: '[data-testid="army-supply-page"]', tags: AXE_TAGS, label: 'army-supply empty dark axe@360' });
+  await openRoute(page, '/production?mode=army-supply', '[data-testid="army-supply-empty"]', { viewport: { width: 360, height: 800 }, theme: 'light' });
+  await settleThemeTransitions(page);
+  await expectAxeClean(page, { include: '[data-testid="army-supply-page"]', tags: AXE_TAGS, label: 'army-supply empty light axe@360' });
 
   // 3. Invalid link without verified source keeps role="alert" and provides create fallback link
   await openRoute(page, '/production?mode=army-supply&asv=1', '[role="alert"]', { viewport: { width: 360, height: 800 }, theme: 'light' });
