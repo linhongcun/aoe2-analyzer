@@ -93,7 +93,8 @@ export function evaluateBuildingPreviewTools(input: BuildingPreviewToolsInput): 
 
   const { effectiveCiv, civLocked, civZh, civBadge } = resolvePreviewCiv(b.civs, { pickedCiv });
   const minAge = effectiveCiv && trees ? constructionBuildingAge(b, effectiveCiv, trees) : b.age;
-  const effectiveAge = parsePreviewAge(pickedAge) ?? b.age;
+  const parsedPickedAge = parsePreviewAge(pickedAge);
+  const effectiveAge = parsedPickedAge ?? b.age;
 
   const supportsHealing = hasGarrisonHealing(b.id);
   const guidanceNote = !effectiveCiv
@@ -169,11 +170,26 @@ export function evaluateBuildingPreviewTools(input: BuildingPreviewToolsInput): 
     : `/building/${b.id}?tab=sim`;
 
   const siegeSupported = siegeBuildingEntryVerified(b, core.unitById[SIEGE_DEFAULT_UNIT_ID]);
+  const siegeAgeLabel = AGE_ZH[effectiveAge] ?? `第 ${effectiveAge} 时代`;
   const siege: BuildingSiegeToolState = !siegeSupported
     ? { supported: false, href: null, summary: '' }
     : effectiveCiv && effectiveAge >= minAge
-      ? { supported: true, href: `/siege?bldg=${b.id}&dciv=${encodeURIComponent(effectiveCiv)}&bage=${effectiveAge}`, summary: `守方：${civZh} · ${AGE_ZH[effectiveAge] ?? effectiveAge}` }
-      : { supported: true, href: `/siege?bldg=${b.id}`, summary: '默认攻城锤基准（可不选文明）' };
+      ? {
+          supported: true,
+          href: `/siege?bldg=${b.id}&dciv=${encodeURIComponent(effectiveCiv)}&bage=${effectiveAge}`,
+          summary: `守方为${civZh} · ${siegeAgeLabel} · 未选防御科技`,
+        }
+      : parsedPickedAge !== null
+        ? {
+            supported: true,
+            href: `/siege?bldg=${b.id}&bage=${effectiveAge}`,
+            summary: `守方为通用 · ${siegeAgeLabel} · 未选防御科技`,
+          }
+        : {
+            supported: true,
+            href: `/siege?bldg=${b.id}`,
+            summary: `守方为通用 · ${siegeAgeLabel} · 未选防御科技`,
+          };
 
   let healing: BuildingHealingToolState = {
     supported: supportsHealing,

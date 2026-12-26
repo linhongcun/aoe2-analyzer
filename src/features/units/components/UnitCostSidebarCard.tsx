@@ -8,6 +8,7 @@ import { computeUnitSustainedPreview } from '../../../domain/unitSustainedPrevie
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { unitGarrisonSummary } from '../garrisonSummary';
+import type { UnitSiegeEntry } from '../siegeEntry';
 import { focusUnitElementAfterRender, openUnitCivFrom } from '../unitCivGuide';
 import { CatalogCostColumn } from './unitDetailParts';
 import { FormAccess } from './UnitForms';
@@ -20,12 +21,12 @@ interface UnitCostSidebarCardProps {
   readonly context: Civ | undefined; readonly canTrain: boolean; readonly core: Core;
   readonly trees: Trees | null; readonly treesPending: boolean; readonly workspace: boolean;
   readonly simTabHref: string; readonly openSim: () => void; readonly setCiv: (en: string) => void;
-  readonly siegeHref: string | null;
+  readonly siegeEntry: UnitSiegeEntry | null;
 }
 
 export function UnitCostSidebarCard({
   u, owner, alternate, isE, formHref, discount, displayAge, routeAge, buildingLabel,
-  context, canTrain, core, trees, treesPending, workspace, simTabHref, openSim, setCiv, siegeHref,
+  context, canTrain, core, trees, treesPending, workspace, simTabHref, openSim, setCiv, siegeEntry,
 }: UnitCostSidebarCardProps) {
   const sustainedPreview = computeUnitSustainedPreview({ u, core, trees, treesPending, context, canTrain, isAlternateForm: Boolean(alternate), routeAge });
   const garrisonCiv = !alternate && context && canTrain ? context.en : '';
@@ -104,9 +105,10 @@ export function UnitCostSidebarCard({
             ) : garrisonSummary?.kind === 'hosts' ? <p className="ud-kicker" data-t="unit-aside-garrison-empty">当前文明没有适用建筑</p> : null}
           </>
         )}
-        {u.id !== 1942 && Boolean(siegeHref) && (
+        {u.id !== 1942 && siegeEntry && (
           <nav className="ud-tools" aria-label="本页相关工具">
-            <Link className="ud-btn ds-cta-secondary" to={siegeHref!} data-testid="unit-siege-entry"><Icon name="hammer" /> 算拆建筑</Link>
+            <Link className="ud-btn ds-cta-secondary" to={siegeEntry.href} data-testid="unit-siege-entry"><Icon name="hammer" /> 算拆建筑</Link>
+            <p className="ud-kicker ud-tool-note" data-testid="unit-siege-note">{siegeEntry.note}</p>
           </nav>
         )}
       </div>

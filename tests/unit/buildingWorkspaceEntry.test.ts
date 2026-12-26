@@ -57,8 +57,9 @@ describe('建筑详情唯一工作区入口、三态文案与零工具分组收�
         }
         if (b.id === 199) {
           expect(html, route).toContain('data-t="construction-unsupported"');
-          expect(html, route).not.toContain('bd-tools-wrap');
-          expect(html, route).not.toContain('用工具继续研究');
+          expect(html, route).not.toContain('building-construction-entry');
+          expect(html, route).not.toContain('building-healing-entry');
+          expect(html, route).toContain('building-siege-entry');
         }
       }
     }
@@ -126,6 +127,8 @@ describe('建筑详情唯一工作区入口、三态文案与零工具分组收�
             researchSummary: null,
             constructionPlan,
             showSiege: Boolean(opts.showSiege),
+            siegeHref: opts.showSiege ? `/siege?bldg=${b.id}&dciv=Franks&bage=3` : undefined,
+            siegeNote: opts.showSiege ? '守方为法兰克 · 城堡时代 · 未选防御科技' : undefined,
             healingState: { supported: Boolean(opts.healingSupported), status: 'loading', href: null, summary: null, retry: () => {} },
             showCivRank: false,
             treesPending: Boolean(opts.treesPending),
@@ -153,6 +156,8 @@ describe('建筑详情唯一工作区入口、三态文案与零工具分组收�
       expect(castleHtml).toContain('bd-tools-wrap');
       expect(castleHtml).toContain('用工具继续研究');
       expect(castleHtml).toContain('building-siege-entry');
+      expect(castleHtml).toContain('dciv=Franks&amp;bage=3');
+      expect(castleHtml).toContain('守方为法兰克 · 城堡时代 · 未选防御科技');
     }
 
     const noticeOnlyHtml = renderSidebar(blacksmith, { treesPending: true, unlockNotice: true });

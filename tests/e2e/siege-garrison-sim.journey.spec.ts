@@ -13,7 +13,6 @@ import {
   openRoute,
   pickAge,
   pickCiv,
-  pickUnitOption,
   test,
   withIsolatedPage,
   type Page,
@@ -59,7 +58,9 @@ test('/siege: Ram/Castle baseline, age separation, Houfnice/Citadels, Stone Wall
 
   // Imperial-only unit -> Castle unit resets aage; Danes tech trimming
   await openRoute(page, '/siege?unit=36&n=1&bldg=82', '[data-testid="siege-attacker-age-lock"]');
-  await pickUnitOption(page, '#siege-unit', '1744');
+  await page.locator('#siege-unit').click();
+  const unitDialog = page.getByRole('dialog', { name: '攻城单位', exact: true });
+  await unitDialog.getByRole('combobox').fill('装甲战象'); await unitDialog.locator('[role="option"][data-unit="1744"]').click();
   expect(hashParams(page).get('aage')).toBeNull();
 
   // Houfnice + Persians Citadels & Stone Wall tech pruning

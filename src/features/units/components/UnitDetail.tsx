@@ -27,7 +27,7 @@ import { useEntityTimeline } from '../../../shared/ui/useEntityTimeline';
 import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import { unitDisplayAge } from '../displayAge';
 import { readReverseCounterScroll, reverseCounterSessionKey } from '../reverseCounterSession';
-import { unitSiegeHref } from '../siegeEntry';
+import { buildUnitSiegeEntry, type UnitSiegeEntry } from '../siegeEntry';
 import { focusUnitElementAfterRender, openUnitCivFrom, settleUnitCivGuide } from '../unitCivGuide';
 import {
   buildCivSwitchTarget,
@@ -200,7 +200,12 @@ export default function UnitDetail() {
       : [];
   const baseBuildingLabel = training?.kind === 'unavailable' ? '当前文明不可训练' : site ? (building?.zh ?? '资料待核') : (building?.zh ?? cleanBuildingName(u.bz));
   const trainingBuildingLabel = extraBuildings.length ? [baseBuildingLabel, ...extraBuildings].join('、') : baseBuildingLabel;
-  const siegeHref = unitSiegeHref(u, core.buildingById[82]);
+  const siegeEntry: UnitSiegeEntry | null = buildUnitSiegeEntry(u, core.buildingById[82], {
+    context,
+    canTrain,
+    routeAge: effectiveAgeForCost ?? undefined,
+    displayAge,
+  });
   const showEngine = workspace && (!context || canTrain) && !invalidCombatProjection;
   const simulatorRoute = routeWithQueryCiv(rt, activeCivEn, u.civs);
 
@@ -300,7 +305,7 @@ export default function UnitDetail() {
             onChangeCiv={setCiv} onCloseCiv={settleUnitCivGuide}
           />
         }
-        contextBar={!workspace && u.id === 1942 && siegeHref ? <TractionSiegeEntry civ={context?.en ?? ''} overview testId="unit-siege-overview-entry" /> : undefined}
+        contextBar={!workspace && u.id === 1942 && siegeEntry ? <TractionSiegeEntry civ={context?.en ?? ''} overview testId="unit-siege-overview-entry" /> : undefined}
         main={
           <>
             <section className="ud-core" id="unit-core" aria-label={alternate ? '实时战力画像与获取方式' : '实时战力画像'}>
@@ -337,7 +342,7 @@ export default function UnitDetail() {
               u={u} owner={owner} alternate={alternate} isE={isE} formHref={formHref} discount={discount}
               displayAge={displayAge} routeAge={effectiveAgeForCost ?? undefined} buildingLabel={trainingBuildingLabel}
               context={context} canTrain={canTrain} core={core} trees={trees} treesPending={resources.treesPending}
-              workspace={workspace} simTabHref={asideSimTabHref} openSim={openAsideSim} setCiv={setCiv} siegeHref={siegeHref}
+              workspace={workspace} simTabHref={asideSimTabHref} openSim={openAsideSim} setCiv={setCiv} siegeEntry={siegeEntry}
             />
           </>
         }

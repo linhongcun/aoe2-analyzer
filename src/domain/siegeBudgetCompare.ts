@@ -1,11 +1,10 @@
 /** 同预算拆建筑横向对照与纯 .dat 等价折叠纯领域模块（目录全参注入；由 Siege.tsx 动态加载以维持 CORE_ISOLATED）。 */
 import { civs } from '../data';
-import { SIEGE_EVIDENCE } from '../data/siege';
 import { civStatus } from './civStatus';
 import { DAT, toEffects } from './datEffects';
 import { civZhOf, RESOURCE_KEYS, round2 } from './shared/formatNumbers';
 import {
-  calculateSiege, isEvidenceSiegeUnit, SIEGE_IRRELEVANT_ATTACK_CLASSES, SIEGE_MANGONEL_IDS,
+  calculateSiege, SIEGE_IRRELEVANT_ATTACK_CLASSES, SIEGE_MANGONEL_IDS,
   SIEGE_MANGONEL_REASON, SIEGE_MAX_COUNT, siegeAttackerTechs, siegeUnitCounter, type SiegeTargetAge,
 } from './siege';
 import {
@@ -54,13 +53,9 @@ function computeTechCost(techIds: readonly number[], techById: Record<number, Te
   return total;
 }
 
-/** 提取攻城单位在某文明与攻方时代下的有效攻方战斗被动签名（共享过滤建筑无关加成类，保留 rof/atk/建筑加成与火药证据修正）。 */
+/** 提取攻城单位在某文明与攻方时代下的有效攻方战斗被动签名（共享过滤建筑无关加成类，保留 rof/atk/建筑加成）。 */
 export function attackerPassiveCombatSignature(u: Unit, civ: string, attackerAge: SiegeTargetAge): string {
   if (!civ) return '[]';
-  if (isEvidenceSiegeUnit(u.id)) {
-    const mod = Object.hasOwn(SIEGE_EVIDENCE.civModifiers, civ) ? SIEGE_EVIDENCE.civModifiers[civ] : undefined;
-    return mod ? JSON.stringify({ attackMul: mod.attackMul, reloadMul: mod.reloadMul }) : '[]';
-  }
   const sig: [string, string, string, number][] = [];
   for (const entry of DAT.civs[civ]?.bonus ?? []) {
     if (entry.age > attackerAge || entry.req.length) continue;
@@ -169,7 +164,7 @@ export function computeSiegeBudgetCompare(input: SiegeBudgetCompareInput): Siege
     if (castleFreeOnly && requiresCastle) continue;
 
     const rowBase: SiegeBudgetRowBase = {
-      key, unitId: u.id, unitZh: u.zh, counter: siegeUnitCounter(u.id), attackerAge, repCiv, civs: sortedCivs, isGenericGroup,
+      key, unitId: u.id, unitZh: u.zh, counter: siegeUnitCounter(u), attackerAge, repCiv, civs: sortedCivs, isGenericGroup,
       schemeLabel, techIds: group.techIds, techNames, unitCost: group.effectiveCost, unitTotal, rawCount, count,
       cappedByMaxCount: rawCount > SIEGE_MAX_COUNT, spent, remain, requiresCastle,
       upgradeCost: computeUpgradeCost(u, unitById), techCost: computeTechCost(group.techIds, techById),

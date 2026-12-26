@@ -1,32 +1,32 @@
-/** 攻城拆建筑「1 攻城部队」输入面板（单位、独立三格数量控件、攻方文明、独立攻方时代与攻方攻城科技）。 */
-import { unitTierOf, type Families } from '../../domain/family';
+/** 攻城拆建筑「1 攻城部队」输入面板（UnitPicker 240 可选单位、独立数量控件、攻方文明、动态时代与攻方科技）。 */
+import type { FamilyEntry } from '../../domain/family';
 import { canStepQuantity, stepQuantity } from '../../domain/qtyStepper';
 import {
-  defaultSiegeAttackerAge,
+  isSiegeCalculableUnit,
   isSiegeCostOnlyTech,
+  minSiegeAttackerAge,
+  siegeEarlyUnlockNote,
   SIEGE_MAX_COUNT,
-  SIEGE_UNIT_IDS,
   toggleSiegeTech,
   type DecodedSiegeConfig,
   type SiegeTargetAge,
+  type SiegeUnitCounter,
 } from '../../domain/siege';
 import type { Tech, Unit } from '../../domain/types';
-import { cleanBuildingName } from '../../domain/unitOrder';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
-import { UnitOptionPicker, type UnitOptionItem } from '../../shared/ui/UnitOptionPicker';
+import { UnitPicker } from '../../shared/ui/UnitPicker';
 import { siegeAttackerAgeNote, siegeCostTechNote, siegeTechsEmptyNote } from './siegeDisplay';
 
 const SIEGE_COUNT_BOUNDS = { min: 1, max: SIEGE_MAX_COUNT } as const;
 
 interface SiegeAttackerPanelProps {
   unit: Unit;
-  unitById: Record<number, Unit>;
+  selectableUnits: readonly FamilyEntry[];
   techById: Record<number, Tech>;
-  fam: Families;
   config: DecodedSiegeConfig;
-  counter: '头' | '台';
+  counter: SiegeUnitCounter;
   countInputValue: string;
   isCountInvalid: boolean;
   civNote: string;
@@ -45,9 +45,8 @@ interface SiegeAttackerPanelProps {
 
 export function SiegeAttackerPanel({
   unit,
-  unitById,
+  selectableUnits,
   techById,
-  fam,
   config,
   counter,
   countInputValue,
@@ -68,26 +67,17 @@ export function SiegeAttackerPanel({
   const canDecrement = canStepQuantity(countInputValue, -1, SIEGE_COUNT_BOUNDS);
   const canIncrement = canStepQuantity(countInputValue, 1, SIEGE_COUNT_BOUNDS);
   const allTechsSelected = attackerTechs.length > 0 && config.techs.length === attackerTechs.length;
-  const minAttackerAge = defaultSiegeAttackerAge(unit);
-  const attackerAgeNote = siegeAttackerAgeNote(unit, config.aage);
-  const costTechNote = siegeCostTechNote(unit, attackerTechs);
-  const siegeOptions: UnitOptionItem[] = SIEGE_UNIT_IDS.flatMap((id) => {
-    const item = unitById[id];
-    if (!item) return [];
-    const site = cleanBuildingName(item.bz);
-    return [
-      {
-        value: String(id),
-        unitId: id,
-        zh: item.zh,
-        en: item.en,
-        pic: item.pic,
-        tier: unitTierOf(id, fam),
-        triggerMeta: site || undefined,
-        optionMeta: site ? `${item.en} · ${site}` : item.en,
-      },
-    ];
-  });
+  const minAttackerAge = minSiegeAttackerAge(unit, config.civ);
+  const ageOptionsList: SiegeTargetAge[] = [];
+  for (let age = minAttackerAge; age <= 4; age = (age + 1) as SiegeTargetAge) {
+    ageOptionsList.push(age);
+    if (age === 4) break;
+  }
+  const attackerAgeNote = siegeAttackerAgeNote(unit, config.aage, config.civ);
+  const earlyUnlockNote = siegeEarlyUnlockNote(unit, config.civ);
+  const costTechNote = siegeCostTechNote(unit, attackerTechs, config.civ, config.aage);
+  const ageColsClass =
+    ageOptionsList.length === 4 ? 'is-cols-4' : ageOptionsList.length === 3 ? 'is-cols-3' : 'is-cols-2';
 
   const touch = (id: string, fn?: () => void) => {
     onFieldTouch?.(id);
@@ -102,10 +92,20 @@ export function SiegeAttackerPanel({
       <div className="siege-field-grid">
         <div className="siege-field">
           <label htmlFor="siege-unit">攻城单位</label>
-          <UnitOptionPicker
-            id="siege-unit" label="攻城单位" value={String(config.unit)} options={siegeOptions} searchable={false}
-            onChange={(v) => touch('siege-unit', () => onUnitChange(Number(v)))}
+          <UnitPicker
+            id="siege-unit"
+            label="攻城单位"
+            value={unit}
+            list={selectableUnits}
+            civ={config.civ}
+            allowUnavailable
+            optionBadge={(item) => (isSiegeCalculableUnit(item) ? null : '暂不计算')}
+            portalClassName="siege-unit-picker-panel"
+            onChange={(nextUnit) => touch('siege-unit', () => onUnitChange(nextUnit.id))}
           />
+          <p className="siege-note siege-unit-hint">
+            <span className="num nw">240</span> 个可选，<span className="num nw">29</span> 个暂不计算。
+          </p>
         </div>
         <div className="siege-field">
           <label htmlFor="siege-civ">攻方文明</label>
@@ -153,20 +153,23 @@ export function SiegeAttackerPanel({
         <legend>攻方时代</legend>
         {minAttackerAge < 4 ? (
           <AgePicker
-            variant="inline" inlineStyle="grid" className="siege-age-grid is-cols-2" label="攻方时代"
-            value={String(config.aage)} options={buildAgeOptions([3, 4], { short: true })}
-            onChange={(v) => touch('siege-attacker-age', () => onAttackerAgeChange(Number(v) as 3 | 4))}
+            variant="inline" inlineStyle="grid" className={`siege-age-grid ${ageColsClass}`} label="攻方时代"
+            value={String(config.aage)} options={buildAgeOptions(ageOptionsList, { short: true })}
+            onChange={(v) => touch('siege-attacker-age', () => onAttackerAgeChange(Number(v) as SiegeTargetAge))}
           />
         ) : (
           <div>
             <span className="siege-age-lock ds-surface-2 ds-row-sm" data-testid="siege-attacker-age-lock"><Icon name="crown" /><span>仅限帝王时代</span></span>
           </div>
         )}
+        {earlyUnlockNote && (
+          <p className="siege-note siege-age-early" data-testid="siege-attacker-early-note">{earlyUnlockNote}</p>
+        )}
         <p className="siege-note siege-age-note" data-testid="siege-attacker-age-note">{attackerAgeNote}</p>
       </fieldset>
 
       <fieldset className="siege-field siege-techs" data-testid="siege-attacker-techs">
-        <legend>攻方攻城科技</legend>
+        <legend>攻方科技</legend>
         {attackerTechs.length > 0 ? (
           <>
             <div className="siege-techs-bar ds-row-wrap">
@@ -177,7 +180,7 @@ export function SiegeAttackerPanel({
             <div className="siege-toggles">
               {attackerTechs.map((t) => {
                 const checked = config.techs.includes(t.id);
-                const costOnly = isSiegeCostOnlyTech(unit, t);
+                const costOnly = isSiegeCostOnlyTech(unit, t, config.civ, config.aage);
                 return (
                   <label className={checked ? 'siege-check siege-check-active ds-surface ds-row' : 'siege-check ds-surface ds-row'} key={t.id}>
                     <input

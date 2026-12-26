@@ -9,8 +9,8 @@ import {
 import type { BreachLedgerInput, BreachLedgerResult, DefenderWallCaveat, MapAnalysisContext, RangeCoverageInput, RangeCoverageResult } from './mapAnalysisTypes';
 import type { TileRange } from './mapModelTypes';
 import {
-  calculateSiege, normalizeSiegeTechs, SIEGE_MANGONEL_IDS, SIEGE_MANGONEL_REASON, SIEGE_MAX_COUNT,
-  SIEGE_UNIT_IDS, siegeArmorTechs, siegeAttackerTechs, type SiegeConfig,
+  calculateSiege, isSiegeCalculableUnit, normalizeSiegeTechs, SIEGE_MANGONEL_IDS, SIEGE_MANGONEL_REASON, SIEGE_MAX_COUNT,
+  siegeArmorTechs, siegeAttackerTechs, type SiegeConfig,
 } from './siege';
 import { applyEffects, simTechs, type SimContext } from './simulator';
 import type { Building, Effect, Tech } from './types';
@@ -156,21 +156,21 @@ export function calculateBreachLedger(ctx: MapAnalysisContext, input: BreachLedg
   if (SIEGE_MANGONEL_IDS.includes(unit.id)) {
     return { ...shared, breachStatus: 'unsupported', droppedTechIds: rawAttackerTechs.filter((id) => !speedTechPool.has(id)), siegeResult: { verified: false, reason: SIEGE_MANGONEL_REASON }, reason: SIEGE_MANGONEL_REASON };
   }
-  if (!SIEGE_UNIT_IDS.includes(unit.id)) {
+  if (!isSiegeCalculableUnit(unit)) {
     return { ...shared, breachStatus: 'unsupported', droppedTechIds: rawAttackerTechs.filter((id) => !speedTechPool.has(id)), reason: `${unit.zh}未纳入既有攻城计算引擎核实范围，暂不推算破口耗时。` };
   }
 
   const siegeTechCtx = { techs: ctx.core.techs, trees: ctx.trees };
-  const availSiegeTechs = siegeAttackerTechs(unit, engineCiv, siegeTechCtx).filter((t) => militaryTechAge(engineCiv, t.id, t.age) <= input.attackerAge);
+  const availSiegeTechs = siegeAttackerTechs(unit, engineCiv, siegeTechCtx, input.attackerAge);
   const appliedSiegeTechIds = normalizeSiegeTechs(rawAttackerTechs, availSiegeTechs, ctx.core.techById);
   const used = new Set([...appliedSpeedTechIds, ...appliedSiegeTechIds]);
   const droppedTechIds = rawAttackerTechs.filter((id) => !used.has(id));
   const allowedArmorIds = new Set(siegeArmorTechs(target).map((t) => t.id));
   const filteredArmor = uniqueSortedIds(input.defenderArmorTechIds).filter((id) => allowedArmorIds.has(id));
-  const siegeResult = calculateSiege(unit, target, count, engineCiv, filteredArmor, appliedSiegeTechIds, siegeTechCtx, input.defenderAge);
+  const siegeResult = calculateSiege(unit, target, count, engineCiv, filteredArmor, appliedSiegeTechIds, siegeTechCtx, input.defenderAge, input.attackerAge);
   if (!siegeResult.verified) return { ...shared, breachStatus: 'unsupported', appliedSiegeTechIds, droppedTechIds, siegeResult, reason: siegeResult.reason };
 
-  const siegeConfig: SiegeConfig = { unit: unit.id, n: count, bldg: target.id, civ: engineCiv, armor: filteredArmor, techs: appliedSiegeTechIds, bage: input.defenderAge };
+  const siegeConfig: SiegeConfig = { unit: unit.id, n: count, bldg: target.id, civ: engineCiv, armor: filteredArmor, techs: appliedSiegeTechIds, aage: input.attackerAge, bage: input.defenderAge };
   const totalSeconds = travel.status === 'known' && travel.gameSeconds ? addRangeScalar(travel.gameSeconds, siegeResult.gameSeconds) : null;
   return {
     ...shared, breachStatus: 'supported', siegeToolSupported: true, targetHp: siegeResult.targetHp,

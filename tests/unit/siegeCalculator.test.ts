@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import garrisonGeneral from '../../data/game/garrison_general.json';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
-import { SIEGE_EVIDENCE, type SiegeCombatEvidence } from '../../src/data/siege';
 import { buildingCanAttack } from '../../src/domain/buildingSim';
 import { calculateGarrisonHealing, DEFAULT_HEALING_CONFIG, type HealingComparison } from '../../src/domain/garrisonHealing';
 import { canStepQuantity, stepQuantity } from '../../src/domain/qtyStepper';
@@ -17,7 +16,6 @@ import {
   siegeUnitEntryVerified,
   type SiegeResult,
 } from '../../src/domain/siege';
-import { siegeEvidenceDamage, verifiedSiegeInputs } from '../../src/domain/siegeEvidence';
 import {
   describeHealingIncomingSource,
   formatHealingSeconds,
@@ -27,6 +25,7 @@ import {
 } from '../../src/features/garrisonHealing/healingDisplay';
 import {
   describeSiegeIncomingSource,
+  formatSiegeSeconds,
   resolveSiegeInterval,
   siegeBarPercent,
   siegeSharePolicy,
@@ -38,8 +37,6 @@ import { CORE_CATALOG, TREES as trees } from './helpers/coreContext';
 const cannon = CORE.unitById[36]!;
 const ram = CORE.unitById[1258]!;
 const castle = CORE.buildingById[82]!;
-const attacker = SIEGE_EVIDENCE.attackers['36']!;
-const defender = SIEGE_EVIDENCE.buildings['82']!;
 const siegeCatalog = { ...CORE, trees };
 
 const CANNON_CIVS = [
@@ -57,14 +54,14 @@ const ARMOR_BUILDINGS = [82, 235, 109, 79, 234, 236] as const;
 const WALL_GATE_BUILDINGS = [117, 155, 487] as const;
 const LEGAL_ARMOR_COMBOS: readonly (readonly number[])[] = [[], [50], [51], [50, 51]];
 
-describe('攻城拆建筑引擎：手推炮 1,107 组合、冲车/巨投、防伪证据与数量校验', () => {
-  it('手推炮基础/勃艮第/西班牙精确算例与 26 文明 × 9 建筑 × 护甲/攻城技师 1,107 组合守恒', () => {
+describe('攻城拆建筑引擎：手推炮 1,107 组合 + 全 38 建筑、冲车/巨投、浮点尾差与数量校验', () => {
+  it('手推炮基础/勃艮第/西班牙精确算例与 26 文明 × 9 建筑 × 护甲/攻城技师 1,107 组合守恒（issue 2613 含 techCtx 与缺 ctx 反例）', () => {
     for (const [id, n, damage, hits, gameSeconds, targetHp] of [
       [82, 1, 224, 22, 136.5, 4800], [82, 2, 224, 11, 65, 4800], [82, 40, 224, 1, 0, 4800],
       [235, 1, 277, 9, 52, 2250], [235, 2, 277, 5, 26, 2250], [235, 40, 277, 1, 0, 2250],
     ] as const) {
       for (const civ of ['', 'Turks', 'Ethiopians', 'Portuguese']) {
-        expect(calculateSiege(cannon, CORE.buildingById[id]!, n, civ)).toEqual({
+        expect(calculateSiege(cannon, CORE.buildingById[id]!, n, civ, [], [], siegeCatalog)).toMatchObject({
           verified: true, damage, hits, gameSeconds, realSeconds: gameSeconds / 1.7, targetHp,
         });
       }
@@ -78,27 +75,36 @@ describe('攻城拆建筑引擎：手推炮 1,107 组合、冲车/巨投、防�
     ];
     for (const civ of NEUTRAL_CIVS) {
       for (const [bid, armor, damage, hits, gameSeconds, realText] of neutralCases) {
-        const res = calculateSiege(cannon, CORE.buildingById[bid]!, 4, civ, armor);
+        const res = calculateSiege(cannon, CORE.buildingById[bid]!, 4, civ, armor, [], siegeCatalog);
         expect(res).toMatchObject({ verified: true, damage, hits, gameSeconds });
         if (res.verified) expect(res.realSeconds.toFixed(1)).toBe(realText);
       }
     }
-    expect(calculateSiege(cannon, castle, 4, 'Ethiopians', [51, 50])).toEqual(calculateSiege(cannon, castle, 4, 'Ethiopians', [50, 51]));
+    expect(calculateSiege(cannon, castle, 4, 'Ethiopians', [51, 50], [], siegeCatalog)).toEqual(calculateSiege(cannon, castle, 4, 'Ethiopians', [50, 51], [], siegeCatalog));
 
     for (const [bid, armor, damage, hits, gameSeconds, realText] of [
       [82, [], 284, 5, 26, '15.3'], [82, [50, 51], 276, 6, 32.5, '19.1'], [235, [], 347, 2, 6.5, '3.8'],
       [235, [50, 51], 339, 3, 13, '7.6'], [109, [50, 51], 289, 3, 13, '7.6'], [117, [], 326, 2, 6.5, '3.8'], [155, [], 314, 3, 13, '7.6'],
     ] as const) {
-      const res = calculateSiege(cannon, CORE.buildingById[bid]!, 4, 'Burgundians', armor);
+      const res = calculateSiege(cannon, CORE.buildingById[bid]!, 4, 'Burgundians', armor, [], siegeCatalog);
       expect(res).toMatchObject({ verified: true, damage, hits, gameSeconds });
       if (res.verified) expect(res.realSeconds.toFixed(1)).toBe(realText);
     }
-    const spa = calculateSiege(cannon, castle, 4, 'Spanish');
-    expect(spa.verified && [spa.damage, spa.hits, spa.gameSeconds, spa.realSeconds.toFixed(1)]).toEqual([224, 6, 27.625, '16.3']);
-    const spaArm = calculateSiege(cannon, castle, 4, 'Spanish', [50, 51]);
+
+    // 西班牙 36 浮点容差与稳定舍入（issue 2613）
+    const spa = calculateSiege(cannon, castle, 4, 'Spanish', [], [], siegeCatalog);
+    expect(spa.verified).toBe(true);
+    if (spa.verified) {
+      expect([spa.damage, spa.hits, spa.realSeconds.toFixed(1)]).toEqual([224, 6, '16.3']);
+      expect(spa.gameSeconds).toBeCloseTo(27.625, 10);
+      expect(formatSiegeSeconds(spa.gameSeconds)).toBe('27.63');
+    }
+    expect(formatSiegeSeconds(60.77499999999999)).toBe('60.78');
+    expect(formatSiegeSeconds(60.775000000000006)).toBe('60.78');
+    const spaArm = calculateSiege(cannon, castle, 4, 'Spanish', [50, 51], [], siegeCatalog);
     expect(spaArm.verified && [spaArm.damage, spaArm.hits, spaArm.realSeconds.toFixed(1)]).toEqual([216, 7, '19.5']);
 
-    // 1,107 覆盖矩阵 + 非覆盖 fail-closed
+    // 1,107 覆盖矩阵 + 38 座建筑全解锁 + 非覆盖科技 fail-closed
     expect([...cannon.civs].sort()).toEqual([...CANNON_CIVS]);
     let verifiedCount = 0;
     for (const civ of ['', ...CANNON_CIVS]) {
@@ -106,62 +112,43 @@ describe('攻城拆建筑引擎：手推炮 1,107 组合、冲车/巨投、防�
       for (const techs of combos) {
         for (const bid of ARMOR_BUILDINGS) {
           for (const armor of LEGAL_ARMOR_COMBOS) {
-            expect(calculateSiege(cannon, CORE.buildingById[bid]!, 4, civ, armor, techs).verified).toBe(true);
+            expect(calculateSiege(cannon, CORE.buildingById[bid]!, 4, civ, armor, techs, siegeCatalog).verified).toBe(true);
             verifiedCount++;
           }
         }
         for (const bid of WALL_GATE_BUILDINGS) {
-          expect(calculateSiege(cannon, CORE.buildingById[bid]!, 4, civ, [], techs).verified).toBe(true);
+          expect(calculateSiege(cannon, CORE.buildingById[bid]!, 4, civ, [], techs, siegeCatalog).verified).toBe(true);
           verifiedCount++;
-          for (const badArmor of [[50], [51], [50, 51]]) expect(calculateSiege(cannon, CORE.buildingById[bid]!, 4, civ, badArmor, techs).verified).toBe(false);
+          for (const badArmor of [[50], [51], [50, 51]]) expect(calculateSiege(cannon, CORE.buildingById[bid]!, 4, civ, badArmor, techs, siegeCatalog).verified).toBe(false);
         }
       }
-      expect(SIEGE_COMPARE_IDS.map((id) => calculateSiege(cannon, CORE.buildingById[id]!, 4, civ).verified)).toEqual([true, true, true, true, true]);
+      expect(SIEGE_COMPARE_IDS.map((id) => calculateSiege(cannon, CORE.buildingById[id]!, 4, civ, [], [], siegeCatalog).verified)).toEqual([true, true, true, true, true]);
     }
     expect(verifiedCount).toBe(1107);
 
     for (const badCiv of [...civs.map((c) => c.en).filter((e) => !cannon.civs.includes(e)), 'Unknown', 'toString', 'constructor']) {
-      expect(calculateSiege(cannon, castle, 4, badCiv).verified, badCiv).toBe(false);
+      expect(calculateSiege(cannon, castle, 4, badCiv, [], [], siegeCatalog).verified, badCiv).toBe(false);
     }
-    const coveredSet = new Set<number>([...ARMOR_BUILDINGS, ...WALL_GATE_BUILDINGS]);
-    for (const b of CORE.buildings) if (!coveredSet.has(b.id)) expect(calculateSiege(cannon, b, 4, 'Ethiopians').verified).toBe(false);
-    expect(calculateSiege(cannon, castle, 4, 'Ethiopians', [], [377])).toMatchObject({ verified: true, damage: 264, hits: 5, gameSeconds: 26, targetHp: 4800 });
-    for (const noSe of CANNON_NO_SE_CIVS) expect(calculateSiege(cannon, castle, 4, noSe, [], [377]).verified).toBe(false);
-    for (const badArmor of [[50, 50], [999]]) expect(calculateSiege(cannon, castle, 4, 'Turks', badArmor).verified).toBe(false);
-    for (const badTechs of [[377, 377], [47], [999]]) expect(calculateSiege(cannon, castle, 4, 'Ethiopians', [], badTechs).verified).toBe(false);
+    // issue 2613：手推炮已覆盖全 38 座建筑；缺 techCtx 带攻方科技 377 须 fail-closed
+    for (const b of CORE.buildings) expect(calculateSiege(cannon, b, 4, 'Ethiopians', [], [], siegeCatalog).verified, String(b.id)).toBe(true);
+    expect(calculateSiege(cannon, castle, 4, 'Ethiopians', [], [377]).verified).toBe(false);
+    expect(calculateSiege(cannon, castle, 4, 'Ethiopians', [], [377], siegeCatalog)).toMatchObject({ verified: true, damage: 264, hits: 5, gameSeconds: 26, targetHp: 4800 });
+    for (const noSe of CANNON_NO_SE_CIVS) expect(calculateSiege(cannon, castle, 4, noSe, [], [377], siegeCatalog).verified).toBe(false);
+    for (const badArmor of [[50, 50], [999]]) expect(calculateSiege(cannon, castle, 4, 'Turks', badArmor, [], siegeCatalog).verified).toBe(false);
+    for (const badTechs of [[377, 377], [47], [999]]) expect(calculateSiege(cannon, castle, 4, 'Ethiopians', [], badTechs, siegeCatalog).verified).toBe(false);
   });
 
-  it('防伪证据边界、冲车/巨投/投石车规则、URL 编解码与数量步进恢复', () => {
-    expect([
-      siegeEvidenceDamage(attacker, defender),
-      siegeEvidenceDamage(attacker, { ...defender, armors: [...defender.armors, [13, 0]] }),
-      siegeEvidenceDamage({ ...attacker, attacks: [[13, 10010]] }, defender),
-      siegeEvidenceDamage(attacker, { ...defender, armorsComplete: false }),
-      siegeEvidenceDamage({ ...attacker, attacksComplete: false }, defender),
-      siegeEvidenceDamage(attacker, { ...defender, armors: [] }),
-      siegeEvidenceDamage(attacker, { ...defender, modifiersVerified: false }),
-      siegeEvidenceDamage(attacker, { ...defender, baseArmor: undefined } as unknown as SiegeCombatEvidence),
-    ]).toEqual([224, 264, 10, undefined, undefined, undefined, undefined, undefined]);
+  it('冲车/巨投/投石车规则、URL 编解码与数量步进恢复', () => {
     for (const bad of [NaN, Infinity, -Infinity]) {
       expect([
-        siegeEvidenceDamage(attacker, { ...defender, baseArmor: bad }),
         calculateSiege({ ...cannon, rof: bad }, castle, 2, 'Turks').verified,
         calculateSiege(cannon, { ...castle, hp: bad }, 2, 'Turks').verified,
-      ]).toEqual([undefined, false, false]);
+      ]).toEqual([false, false]);
     }
-    expect([
-      verifiedSiegeInputs(cannon, castle, 'Turks', [], [], 4, { ...SIEGE_EVIDENCE, coverage: [] }),
-      verifiedSiegeInputs(cannon, castle, 'Turks', [], [], 4, { ...SIEGE_EVIDENCE, schemaVersion: 99 }),
-      verifiedSiegeInputs(cannon, castle, 'Turks', [], [], 0),
-      verifiedSiegeInputs(cannon, castle, 'Ethiopians', [50], [], 4, { ...SIEGE_EVIDENCE, armorTechs: { ...SIEGE_EVIDENCE.armorTechs, '50': { ...SIEGE_EVIDENCE.armorTechs['50']!, verified: false } } }),
-      verifiedSiegeInputs(cannon, castle, 'Ethiopians', [], [377], 4, { ...SIEGE_EVIDENCE, attackerTechs: { ...SIEGE_EVIDENCE.attackerTechs, '377': { ...SIEGE_EVIDENCE.attackerTechs['377']!, verified: false } } }),
-      verifiedSiegeInputs(cannon, CORE.buildingById[117]!, 'Ethiopians', [], [], 4, { ...SIEGE_EVIDENCE, ageAutoBuildings: undefined as unknown as typeof SIEGE_EVIDENCE.ageAutoBuildings }),
-    ]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
-
     expect([siegeUnitEntryVerified(cannon, castle), siegeUnitEntryVerified(CORE.unitById[280]!, castle), siegeUnitEntryVerified(CORE.unitById[550]!, castle)]).toEqual([true, false, false]);
     expect(calculateSiege(CORE.unitById[331]!, castle, 2, 'Turks')).toMatchObject({ verified: true, hits: 6, gameSeconds: 50, damage: 431 });
     for (const [bid, cnt, hits, sec, dmg, hp] of [[109, 1, 16, 75, 150, 2400], [82, 1, 34, 165, 142, 4800], [82, 4, 9, 40, 142, 4800], [79, 1, 7, 30, 151, 1020]] as const) {
-      expect(calculateSiege(ram, CORE.buildingById[bid]!, cnt)).toEqual({ verified: true, damage: dmg, hits, gameSeconds: sec, realSeconds: sec / 1.7, targetHp: hp });
+      expect(calculateSiege(ram, CORE.buildingById[bid]!, cnt)).toMatchObject({ verified: true, damage: dmg, hits, gameSeconds: sec, realSeconds: sec / 1.7, targetHp: hp });
     }
     for (const id of [280, 550, 588]) expect(calculateSiege(CORE.unitById[id]!, castle, 1).verified).toBe(false);
     expect([
@@ -203,13 +190,25 @@ describe('攻城与驻军治疗展示规则与 38×56 驻军反击提示矩阵',
       describeSiegeIncomingSource('', decodeSiege('', siegeCatalog), '台'),
       describeSiegeIncomingSource('?bldg=82', decodeSiege('?bldg=82', siegeCatalog), '台'),
       describeSiegeIncomingSource('?n=999999&budget=199', decodeSiege('?n=999999&budget=199', siegeCatalog), '台'),
+      describeSiegeIncomingSource('?n=%205%20', decodeSiege('?n=%205%20', siegeCatalog), '台'),
     ]).toEqual([
       { text: '默认条件 · 双方均未选科技', adjusted: false },
       { text: '只带入目标建筑，其余用默认值', adjusted: false },
       { text: '旧链接已调整 · 数量采用 40 台，预算采用 1600 资', adjusted: true },
+      { text: '旧链接已调整 · 数量采用 4 台', adjusted: true },
     ]);
 
-    const ok: SiegeResult = { verified: true, damage: 142, hits: 9, gameSeconds: 40, realSeconds: 23.5, targetHp: 4800 };
+    const ok: SiegeResult = {
+      verified: true,
+      damage: 142,
+      hits: 9,
+      gameSeconds: 40,
+      realSeconds: 23.5,
+      targetHp: 4800,
+      damageBreakdown: [],
+      minimumDamageFloor: false,
+      ownTeamBonusNotes: [],
+    };
     expect([
       siegeSharePolicy({ isCountInvalid: false, isBudgetInvalid: false, result: ok, ready: true }).mode,
       siegeSharePolicy({ isCountInvalid: true, isBudgetInvalid: false, result: ok, ready: true }).mode,

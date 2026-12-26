@@ -9,7 +9,8 @@ import { buildingSurface, productionEntries, rowMembership, unitRowAvailability 
 import { buildBuildingPeakPortraitView } from '../../../domain/buildingPeakPortraitView';
 import { getCachedBuildingImperialPeak } from '../../../domain/buildingPeakScale';
 import { buildingBase } from '../../../domain/buildingSim';
-import { SIEGE_DEFAULT_UNIT_ID, siegeBuildingEntryVerified } from '../../../domain/siege';
+import { AGE_ZH } from '../../../domain/ratings';
+import { siegeArmorTechs, SIEGE_DEFAULT_UNIT_ID, siegeBuildingEntryVerified } from '../../../domain/siege';
 import type { Tech, Unit } from '../../../domain/types';
 import { CivAvailability } from '../../../shared/ui/CivAvailability';
 import { DetailSource } from '../../../shared/ui/DetailBlocks';
@@ -105,6 +106,22 @@ export default function BuildingDetail() {
     treesPending,
     treesError,
   });
+  const showSiege = siegeBuildingEntryVerified(b, core.unitById[SIEGE_DEFAULT_UNIT_ID]);
+  const siegeArmorIds = showSiege
+    ? (() => {
+        const siegeTechCtx = trees ? { techs: core.techs, trees } : { techs: core.techs };
+        const allowed = new Set(siegeArmorTechs(b, civ ?? '', siegeTechCtx).map((t) => t.id));
+        return [...new Set(condition.selectedTechIds.filter((id) => allowed.has(id)))].sort((a, z) => a - z);
+      })()
+    : [];
+  const siegeParams = new URLSearchParams({ bldg: String(b.id) });
+  if (civ) siegeParams.set('dciv', civ);
+  siegeParams.set('bage', String(condition.age));
+  if (siegeArmorIds.length) siegeParams.set('armor', siegeArmorIds.join(','));
+  const siegeHref = `/siege?${siegeParams.toString()}`;
+  const siegeArmorNames = siegeArmorIds.map((id) => core.techById[id]?.zh).filter((name): name is string => Boolean(name));
+  const siegeNote = `守方为${civ ? (civByEn(civ)?.zh ?? civ) : '通用'} · ${AGE_ZH[condition.age] ?? `第 ${condition.age} 时代`} · ${siegeArmorNames.length ? siegeArmorNames.join('、') : '未选防御科技'}`;
+
   const constructionPlan = resolveBuildingConstructionPlan({ core, trees, treesPending, treesError, building: b, civ, age: condition.age, selectedTechIds: condition.selectedTechIds });
   const researchSummary = civ && trees ? summarizeBuildingResearch({ core, simAvail: condition.simAvail, selectedTechIds: condition.selectedTechIds, shapeUnlockSelectedIds: condition.shapeUnlockSelectedIds, civ, age: condition.age }) : null;
 
@@ -218,7 +235,9 @@ export default function BuildingDetail() {
               effectiveCost={condition.effectiveCost}
               researchSummary={researchSummary}
               constructionPlan={constructionPlan}
-              showSiege={siegeBuildingEntryVerified(b, core.unitById[SIEGE_DEFAULT_UNIT_ID])}
+              showSiege={showSiege}
+              siegeHref={siegeHref}
+              siegeNote={siegeNote}
               healingState={healingState}
               showCivRank={showCivRank}
               treesPending={treesPending}

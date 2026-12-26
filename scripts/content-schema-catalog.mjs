@@ -14,7 +14,6 @@ export const SCHEMA_CATALOG = {
       ['buildings', 'buildings'],
       ['trees', 'trees'],
       ['effects', 'effects'],
-      ['siege', 'siege'],
       ['eco', 'eco'],
       ['army_research', 'army-research'],
       ['army_cost_usage', 'army-cost-usage'],

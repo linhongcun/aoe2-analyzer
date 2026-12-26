@@ -34,12 +34,13 @@ export interface UnitPickerProps {
   unavailableText?: string;
   rawValue?: number | string;
   formatLabel?: (unit: Unit) => string;
+  optionBadge?: (unit: Unit) => string | null;
   portalClassName?: string;
 }
 
 export function UnitPicker({
   id, value, list, onChange, label, civ, allowUnavailable = true, unavailableGroupTitle,
-  disabled, describedBy, invalid, unavailableText, rawValue, formatLabel, portalClassName,
+  disabled, describedBy, invalid, unavailableText, rawValue, formatLabel, optionBadge, portalClassName,
 }: UnitPickerProps) {
   const validCiv = resolveValidCiv(civ);
   const [open, setOpen] = useState(false);
@@ -256,6 +257,7 @@ export function UnitPicker({
                     {entry.elite && <EliteBadge />}
                     {validCiv && available && entry.u.type === 'UniqueUnit' && <span className="up-badge up-badge-uq">独特单位</span>}
                     {matchKind === 'py' && <span className="up-badge up-badge-py">拼音命中</span>}
+                    {optionBadge?.(entry.u) && <span className="up-badge up-badge-unavail">{optionBadge(entry.u)}</span>}
                     {!available && civZh && <span className="up-badge up-badge-unavail">{`${civZh}不可用`}</span>}
                   </span>
                   <small className="up-sub">{`${entry.u.en} · ${site}${ageText ? ` · ${ageText}` : ''}`}</small>

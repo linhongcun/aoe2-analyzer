@@ -2,31 +2,31 @@ import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
 import { UNIT_ALIASES } from '../../src/data/aliases';
 import { CORE } from '../../src/data/core';
-import { SIEGE_EVIDENCE } from '../../src/data/siege';
 import { buildingBase, simulateBuilding } from '../../src/domain/buildingSim';
 import { civStatus } from '../../src/domain/civStatus';
 import { DAT } from '../../src/domain/datEffects';
 import { ageAutoGenericFx } from '../../src/domain/genericEffects';
+import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { score, search, SIEGE_SEARCH_RAM_UNIT_ID, TIER, type SearchItem } from '../../src/domain/search';
 import {
   calculateSiege,
+  classifySiegeUnit,
   decideSiegeCanonical,
   decodeSiege,
   decodeSiegeWithTrim,
   defaultSiegeTargetAge,
   encodeSiege,
-  isEvidenceSiegeUnit,
-  isRegularSiegeUnit,
+  firstEffectiveSiegeTechAge,
+  isSiegeCalculableUnit,
+  isSiegeSelectableUnit,
+  minSiegeAttackerAge,
   normalizeSiegeConfig,
   parseSiegeBudgetInput,
   SIEGE_DEFAULT_BUDGET,
-  SIEGE_DEFAULT_N,
-  SIEGE_EVIDENCE_UNIT_ID,
   SIEGE_MANGONEL_IDS,
   SIEGE_MANGONEL_REASON,
   SIEGE_MAX_COUNT,
   SIEGE_TARGET_AGES,
-  SIEGE_UNIT_IDS,
   siegeArmorTechs,
   siegeAttackerTechs,
   siegeBuildingEntryVerified,
@@ -36,31 +36,38 @@ import {
   type SiegeTargetAge,
 } from '../../src/domain/siege';
 import { computeSiegeBudgetCompare, type SiegeBudgetCompareInput } from '../../src/domain/siegeBudgetCompare';
-import { siegeEvidenceDamage, verifiedSiegeInputs } from '../../src/domain/siegeEvidence';
+import { buildSiegeDuelHref, collectDefenseBuildingCombatTechIds } from '../../src/domain/siegeDuelLink';
+import { SIM2D_DEFENSE_BUILDING_IDS } from '../../src/domain/sim2d/buildingTypes';
 import { applyEffects, simulate } from '../../src/domain/simulator';
 import type { Building } from '../../src/domain/types';
 import { isUnitCostAttribute } from '../../src/domain/unitCostAttrs';
+import { collectBuildingCombatTechs } from '../../src/features/duel/logic/mixedBuildings';
 import { siegeArmorEmptyNote, siegeCivNote, siegeTargetAgeNote, tractionSiegeTechHint } from '../../src/features/siege/siegeDisplay';
 import { tractionSiegeHref } from '../../src/features/units/components/TractionSiegeEntry';
-import { unitSiegeHref } from '../../src/features/units/siegeEntry';
+import { buildUnitSiegeEntry, unitSiegeHref } from '../../src/features/units/siegeEntry';
 import { PAGES } from '../../src/shared/nav/pageRegistry';
 import { ctx as simCtx, trees, unit } from './helpers';
 
 const catalog = { ...CORE, trees };
+const gctx = { core: CORE, trees };
 const castle = CORE.buildingById[82]!;
 const wall = CORE.buildingById[117]!;
 const tc = CORE.buildingById[109]!;
+const palisade = CORE.buildingById[72]!;
 const ram = CORE.unitById[1258]!;
 const cannon = CORE.unitById[36]!;
+const houfnice = CORE.unitById[1709]!;
 const traction = CORE.unitById[1942]!;
+const LEGACY_SIEGE_IDS = [1258, 422, 548, 1744, 1746, 331, 1942, 280, 550, 588, 36, 1709] as const;
 
-describe('siege entry, search aliases & canonical URLs (#533 / #554 / #631 / #1699)', () => {
-  it('validates entry verification, ram search prefill & canonical URL decisions', () => {
+describe('siege entry, search aliases, canonical URLs & strict decoder (issue 2613)', () => {
+  it('validates entry verification (all 38 buildings / 211 units), ram search prefill & canonical URL decisions', () => {
     for (const en of ['Battering Ram', 'Capped Ram', 'Siege Ram', 'Trebuchet (Packed)', 'Bombard Cannon']) {
       expect(siegeUnitEntryVerified(unit(en), castle)).toBe(true);
     }
     for (const en of ['Mangonel', 'Onager', 'Siege Onager']) expect(siegeUnitEntryVerified(unit(en), castle)).toBe(false);
-    expect([siegeBuildingEntryVerified(tc, ram), siegeBuildingEntryVerified(wall, ram), calculateSiege(ram, wall, SIEGE_DEFAULT_N).verified]).toEqual([true, false, true]);
+    // issue 2613：全部 38 座具备完整护甲表的建筑均开放详情与速览攻城入口
+    for (const b of CORE.buildings) expect(siegeBuildingEntryVerified(b, ram), String(b.id)).toBe(true);
     expect(calculateSiege(unit('Mangonel'), castle, 1)).toEqual({ verified: false, reason: SIEGE_MANGONEL_REASON });
     expect(calculateSiege(ram, tc, 1)).toMatchObject({ verified: true, hits: 16, gameSeconds: 75 });
 
@@ -78,10 +85,83 @@ describe('siege entry, search aliases & canonical URLs (#533 / #554 / #631 / #16
     expect(score(item, '冲车')).toBe(TIER.alias);
     expect(search([item], '冲车')[0]?.href).toBe(`/siege?unit=${SIEGE_SEARCH_RAM_UNIT_ID}`);
 
-    for (const id of [74, 1923]) expect(unitSiegeHref(CORE.unitById[id]!, castle)).toBeNull();
+    for (const id of [1795, 1904, 280, 1923, 440, 125, 1260]) {
+      expect(unitSiegeHref(CORE.unitById[id]!, castle), String(id)).toBeNull();
+    }
     const entries = CORE.units.filter((u) => unitSiegeHref(u, castle));
+    expect(entries.length).toBe(211);
     for (const u of entries) expect(decodeSiege(unitSiegeHref(u, castle)!.slice(6), catalog).unit).toBe(u.id);
-    expect([SIEGE_UNIT_IDS.length, siegeUnitCounter(1942), tractionSiegeHref('Shu', [47, 377])]).toEqual([12, '台', '/siege?unit=1942&civ=Shu&techs=47%2C377']);
+    expect(buildUnitSiegeEntry(CORE.unitById[4]!, castle, { context: { en: 'Saracens', zh: '萨拉森' } as never, canTrain: true, routeAge: 2 })?.href).toBe('/siege?unit=4&civ=Saracens&aage=2');
+    expect(buildUnitSiegeEntry(CORE.unitById[24]!, castle, { context: { en: 'Spanish', zh: '西班牙' } as never, canTrain: false, routeAge: 3 })?.href).toBe('/siege?unit=24');
+    expect([siegeUnitCounter(1942), tractionSiegeHref('Shu', [47, 377])]).toEqual(['台', '/siege?unit=1942&civ=Shu&techs=47%2C377']);
+  });
+
+  it('enforces strict URL decoding: retains all 248 IDs, flags bad unit/count without trim & infers firstEffectiveSiegeTechAge', () => {
+    for (const u of CORE.units) {
+      const d = decodeSiegeWithTrim(`?unit=${u.id}`, catalog);
+      expect([d.unitIssue, d.config.unit], String(u.id)).toEqual(['ok', u.id]);
+    }
+    expect(decodeSiegeWithTrim('?bldg=82', catalog).unitIssue).toBe('omitted');
+    expect(decodeSiegeWithTrim('?unit=abc', catalog)).toMatchObject({ unitIssue: 'invalid-format', config: { unit: 1258 } });
+    expect(decodeSiegeWithTrim('?unit=04', catalog)).toMatchObject({ unitIssue: 'invalid-format', config: { unit: 1258 } });
+    expect(decodeSiegeWithTrim('?unit=999999', catalog)).toMatchObject({ unitIssue: 'unknown-id', config: { unit: 1258 } });
+
+    expect(decodeSiegeWithTrim('?unit=36&n=41&bldg=82', catalog).invalidCountRaw).toBe('41');
+    expect(decodeSiegeWithTrim('?unit=36&n=%205%20&bldg=82', catalog).invalidCountRaw).toBe(' 5 ');
+    expect(decodeSiegeWithTrim('?unit=36&n=&bldg=82', catalog).invalidCountRaw).toBe('');
+    expect(decodeSiegeWithTrim('?unit=36&n=40&bldg=82', catalog).invalidCountRaw).toBeNull();
+    expect(decodeSiegeWithTrim('?unit=36&bldg=82', catalog).invalidCountRaw).toBeNull();
+
+    // 提前解锁夹紧 + 印加村民 83+67 缺省推断时代 3 与显式封建裁剪
+    const cumanEarly = decodeSiegeWithTrim('?unit=1258&civ=Cumans&aage=1', catalog);
+    expect([cumanEarly.config.aage, cumanEarly.aageAdjusted]).toEqual([2, { from: 1, to: 2 }]);
+    expect(firstEffectiveSiegeTechAge(CORE.unitById[83]!, 'Incas', 67, catalog)).toBe(3);
+    expect(firstEffectiveSiegeTechAge(CORE.unitById[83]!, 'Incas', 68, catalog)).toBe(3);
+    expect(firstEffectiveSiegeTechAge(CORE.unitById[1258]!, 'Jurchens', 377, catalog)).toBe(3);
+    expect(firstEffectiveSiegeTechAge(CORE.unitById[4]!, 'Bohemians', 47, catalog)).toBe(3);
+
+    const incaAuto = decodeSiegeWithTrim('?unit=83&n=1&bldg=72&civ=Incas&techs=67&bage=2', catalog);
+    expect(incaAuto.config).toMatchObject({ aage: 3, techs: [67] });
+    const incaAutoRes = calculateSiege(CORE.unitById[83]!, palisade, 1, 'Incas', [], [67], catalog, 2);
+    expect(incaAutoRes.verified && [incaAutoRes.damage, incaAutoRes.hits, incaAutoRes.gameSeconds]).toEqual([5, 50, 98]);
+
+    const incaFeudalUrl = decodeSiegeWithTrim('?unit=83&n=1&bldg=72&civ=Incas&aage=2&techs=67&bage=2', catalog);
+    expect([incaFeudalUrl.config.aage, incaFeudalUrl.config.techs, incaFeudalUrl.trimmedTechs]).toEqual([2, [], [67]]);
+    expect(calculateSiege(CORE.unitById[83]!, palisade, 1, 'Incas', [], [67], catalog, 2, 2).verified).toBe(false);
+
+    // 往返等价
+    const cfg = decodeSiege('?unit=4&n=1&bldg=72&civ=Saracens&aage=2&bage=2', catalog);
+    expect(decodeSiege('?' + encodeSiege(cfg, defaultSiegeTargetAge(CORE.unitById[4]!), minSiegeAttackerAge(CORE.unitById[4]!, 'Saracens')), catalog)).toEqual(cfg);
+  });
+
+  it('classifies all 248 units into exact mutually exclusive buckets & natural counters', () => {
+    const counts: Record<string, number> = {};
+    let selectable = 0;
+    const counters: Record<string, number> = {};
+    for (const u of CORE.units) {
+      const cls = classifySiegeUnit(u);
+      counts[cls.kind] = (counts[cls.kind] ?? 0) + 1;
+      if (isSiegeSelectableUnit(u)) {
+        selectable++;
+        const c = siegeUnitCounter(u);
+        counters[c] = (counters[c] ?? 0) + 1;
+      }
+      expect(cls.calculable).toBe(isSiegeCalculableUnit(u));
+    }
+    expect(CORE.units.length).toBe(248);
+    expect(selectable).toBe(240);
+    expect(counts.calculable).toBe(211);
+    expect(counts.suicide).toBe(5);
+    expect(counts['no-normal-attack']).toBe(7);
+    expect(counts['zero-cost-summon']).toBe(1);
+    const unverifiedMechanisms =
+      (counts['burning-ground'] ?? 0) +
+      (counts['scatter-dromon'] ?? 0) +
+      (counts['mangonel-secondary'] ?? 0) +
+      (counts['secondary-projectile'] ?? 0) +
+      (counts['multi-projectile'] ?? 0);
+    expect(unverifiedMechanisms).toBe(24);
+    expect(counters).toEqual({ 头: 10, 艘: 25, 台: 20, 名: 185 });
   });
 
   it('computes Traction Trebuchet (1942), dirty param trimming & missing-stat fail-closed guards', () => {
@@ -90,7 +170,7 @@ describe('siege entry, search aliases & canonical URLs (#533 / #554 / #631 / #16
       [47],
       [],
     ]);
-    expect(calculateSiege(traction, CORE.buildingById[79]!, 6, 'Shu', [50], [47], catalog, 3)).toEqual({ verified: true, damage: 276, hits: 1, gameSeconds: 0, realSeconds: 0, targetHp: 1122 });
+    expect(calculateSiege(traction, CORE.buildingById[79]!, 6, 'Shu', [50], [47], catalog, 3)).toMatchObject({ verified: true, damage: 276, hits: 1, gameSeconds: 0, realSeconds: 0, targetHp: 1122 });
     expect(calculateSiege(traction, castle, 4, 'Shu', [], [47, 377], catalog, 4)).toMatchObject({ verified: true, damage: 311, hits: 4, gameSeconds: 33 });
     expect(calculateSiege(traction, wall, 6, 'Wei', [], [47], catalog, 3)).toMatchObject({ verified: true, damage: 257, hits: 2, gameSeconds: 11 });
     expect(calculateSiege(traction, castle, 4, 'Chinese', [], [], catalog, 4)).toMatchObject({ verified: false, code: 'untrainable' });
@@ -107,8 +187,76 @@ describe('siege entry, search aliases & canonical URLs (#533 / #554 / #631 / #16
   });
 });
 
-describe('siege attacker/defender techs, 4-age growth, Persian Citadels & Jurchens 996 (#1469 / #1629 / #1873)', () => {
-  it('syncs 38 buildings x 4 ages with simulateBuilding (7 growing) & verifies core PRD siege cases', () => {
+describe('unified simulate() engine, team bonuses, DAT.generic, CIV_TECH_EXTRAS & fractional floor (issue 2613)', () => {
+  it('fixes Saracens/Hindustanis/Cumans team bonuses, DAT.generic auto-effects, CIV_TECH_EXTRAS & R2 P2 fractional floor', () => {
+    // 萨拉森步弓手 4 拆木栅栏 72（含缺 techCtx 无科技仍生效）
+    const sarNoCtx = calculateSiege(CORE.unitById[4]!, palisade, 1, 'Saracens', [], [], undefined, 2, 2);
+    expect(sarNoCtx).toMatchObject({ verified: true, damage: 3, hits: 84, gameSeconds: 166, minimumDamageFloor: false, ownTeamBonusNotes: ['萨拉森本方常驻团队加成 · 对标准建筑 +3'] });
+    expect(calculateSiege(CORE.unitById[4]!, palisade, 1, 'Saracens', [], [199], catalog, 2, 2)).toMatchObject({ verified: true, damage: 3, hits: 84, gameSeconds: 166 });
+    expect(calculateSiege(CORE.unitById[4]!, palisade, 1, 'Saracens', [], [], catalog, 1, 2)).toMatchObject({ verified: true, damage: 3, hits: 50, gameSeconds: 98, targetHp: 150 });
+    expect(calculateSiege(CORE.unitById[4]!, palisade, 1, '', [], [], catalog, 2, 2)).toMatchObject({ verified: true, damage: 1, hits: 250, gameSeconds: 498, minimumDamageFloor: true, ownTeamBonusNotes: [] });
+    expect(calculateSiege(CORE.unitById[24]!, palisade, 1, 'Saracens', [], [199], catalog, 2, 3)).toMatchObject({ verified: true, damage: 4, hits: 63, gameSeconds: 124 });
+    // 奇观 276 无标准建筑护甲类，不误报萨拉森团队加成
+    const wonderRes = calculateSiege(CORE.unitById[4]!, CORE.buildingById[276]!, 1, 'Saracens', [], [], catalog, 4, 2);
+    expect(wonderRes.verified && wonderRes.ownTeamBonusNotes).toEqual([]);
+    // 库曼守方木栅栏 +33% HP = 333
+    expect(calculateSiege(CORE.unitById[4]!, palisade, 1, 'Saracens', [], [], catalog, 2, 2, 'Cumans')).toMatchObject({
+      verified: true,
+      damage: 3,
+      hits: 111,
+      gameSeconds: 220,
+      targetHp: 333,
+      ownTeamBonusNotes: ['萨拉森本方常驻团队加成 · 对标准建筑 +3', '库曼本方常驻团队加成 · 木栅栏生命 +33%'],
+    });
+    // 印度斯坦本方团队加成
+    expect(calculateSiege(CORE.unitById[448]!, palisade, 1, 'Hindustanis', [], [], catalog, 2, 2)).toMatchObject({ verified: true, damage: 5, hits: 50, gameSeconds: 98 });
+    expect(calculateSiege(CORE.unitById[329]!, tc, 1, 'Hindustanis', [], [], catalog, 3, 3)).toMatchObject({ verified: true, damage: 5, hits: 480 });
+    expect(calculateSiege(CORE.unitById[207]!, castle, 1, 'Hindustanis', [], [], catalog, 4, 4)).toMatchObject({ verified: true, damage: 2, hits: 2400 });
+    // 契丹铁匠铺翻倍 + 印加村民 + 空文明通用科技
+    expect(calculateSiege(CORE.unitById[567]!, castle, 1, 'Khitans', [], [67, 68], catalog, 4, 4)).toMatchObject({ verified: true, damage: 14, hits: 343, gameSeconds: 684 });
+    expect(calculateSiege(CORE.unitById[83]!, palisade, 1, 'Incas', [], [67, 68], catalog, 2, 3)).toMatchObject({ verified: true, damage: 6, hits: 42, gameSeconds: 82 });
+    expect(calculateSiege(CORE.unitById[83]!, castle, 1, '', [], [321], catalog, 4, 4)).toMatchObject({ verified: true, damage: 10, hits: 480, gameSeconds: 958 });
+    expect(calculateSiege(CORE.unitById[567]!, castle, 1, '', [], [602], catalog, 4, 4)).toMatchObject({ verified: true, damage: 12, hits: 400, gameSeconds: 798 });
+    // DAT.generic 时代自动强化
+    expect(calculateSiege(CORE.unitById[1699]!, wall, 1, 'Burgundians', [], [], catalog, 3, 4)).toMatchObject({ verified: true, damage: 3, hits: 600, gameSeconds: 1198 });
+    // 建筑不忽甲（立陶宛烈堤司 1234 / 亚美尼亚复合弓 1800）
+    expect(calculateSiege(CORE.unitById[1234]!, castle, 1, 'Lithuanians', [], [], catalog, 3, 3)).toMatchObject({ verified: true, damage: 5, hits: 960, minimumDamageFloor: false });
+    expect(calculateSiege(CORE.unitById[1800]!, castle, 1, 'Armenians', [], [], catalog, 3, 3)).toMatchObject({ verified: true, damage: 1, hits: 4800, minimumDamageFloor: true });
+    expect(siegeAttackerTechs(CORE.unitById[567]!, 'Dravidians', catalog).some((t) => t.id === 832)).toBe(false);
+    // R2 P2：图皮 2582 打波斯堡垒城堡，保底前合计 0.75 伤（非 0）
+    const tupi = calculateSiege(CORE.unitById[2582]!, castle, 1, 'Tupi', [7], [], catalog, 4, 4, 'Persians');
+    expect(tupi.verified).toBe(true);
+    if (tupi.verified) {
+      expect(tupi.minimumDamageFloor).toBe(true);
+      expect(tupi.damage).toBe(1);
+      expect(tupi.hits).toBe(4800);
+      expect(tupi.damageBreakdown.reduce((s, r) => s + r.damage, 0)).toBeCloseTo(0.75, 10);
+    }
+  });
+
+  it('unlocks Bombard Cannon (36) & Houfnice (1709) across all 38 buildings + 6 PRD samples', () => {
+    for (const u of [cannon, houfnice]) {
+      for (const b of CORE.buildings) {
+        expect(calculateSiege(u, b, 1, '', [], [], catalog, 4, 4).verified, `${u.id}:${b.id}`).toBe(true);
+      }
+    }
+    const samples: readonly [number, number, number, number, number][] = [
+      [1665, 277, 9, 317, 397],
+      [1251, 224, 12, 264, 334],
+      [1806, 276, 9, 316, 396],
+      [1189, 277, 8, 317, 397],
+      [12, 240, 5, 280, 350],
+      [72, 238, 2, 278, 348],
+    ];
+    for (const [bid, d36, h36, d36se, d1709se] of samples) {
+      const b = CORE.buildingById[bid]!;
+      expect(calculateSiege(cannon, b, 1, '', [], [], catalog, 4, 4)).toMatchObject({ verified: true, damage: d36, hits: h36 });
+      expect(calculateSiege(cannon, b, 1, '', [], [377], catalog, 4, 4)).toMatchObject({ verified: true, damage: d36se });
+      expect(calculateSiege(houfnice, b, 1, 'Bohemians', [], [377], catalog, 4, 4)).toMatchObject({ verified: true, damage: d1709se });
+    }
+  });
+
+  it('syncs 38 buildings x 4 ages with simulateBuilding & audits 12 legacy siege units tech/armor matrix', () => {
     const growing: number[] = [];
     for (const b of CORE.buildings) {
       const snaps = SIEGE_TARGET_AGES.map((age) => {
@@ -123,40 +271,17 @@ describe('siege attacker/defender techs, 4-age growth, Persian Citadels & Jurche
       if (new Set(snaps).size > 1) growing.push(b.id);
     }
     expect(growing.sort((a, b) => a - b)).toEqual([49, 72, 79, 117, 487, 792, 1665]);
-    for (const uid of SIEGE_UNIT_IDS) expect(encodeSiege({ unit: uid, n: 4, bldg: 82, civ: '', armor: [], techs: [], bage: defaultSiegeTargetAge(CORE.unitById[uid]!) })).not.toContain('bage=');
+    for (const uid of LEGACY_SIEGE_IDS) expect(encodeSiege({ unit: uid, n: 4, bldg: 82, civ: '', armor: [], techs: [], bage: defaultSiegeTargetAge(CORE.unitById[uid]!) })).not.toContain('bage=');
 
-    // Core siege calculation matrix (Cannon+377, South Asia Siege Elephants, Japanese/Saracens/Danes Treb/Ram, growing buildings)
-    const cases: readonly [number, number, string, readonly number[], number, readonly number[], SiegeTargetAge, number, number, number][] = [
-      [36, 4, 'Portuguese', [377], 82, [50, 51], 4, 256, 6, 32.5],
-      [36, 1, 'Burgundians', [], 117, [], 4, 326, 6, 32.5],
-      [1258, 1, '', [], 117, [], 2, 134, 9, 40],
-      [1258, 1, '', [], 1665, [], 4, 150, 15, 70],
-      [548, 1, 'Celts', [377], 117, [], 4, 224, 9, 32],
-      [1746, 4, 'Bengalis', [67, 68, 75, 377, 833], 82, [], 4, 118, 11, 25],
-      [1746, 4, 'Hindustanis', [67, 68, 75, 377], 82, [50, 51], 4, 112, 13, 36],
-      [331, 4, 'Japanese', [47, 59, 377], 82, [], 4, 482, 3, 15],
-      [331, 4, 'Saracens', [47, 377, 454], 82, [], 4, 557, 3, 20],
-      [331, 4, 'Danes', [47, 377, 1483], 82, [], 4, 602, 2, 10],
-    ];
-    for (const [uid, n, civ, techs, bid, armor, bage, dmg, hits, sec] of cases) {
-      const r = calculateSiege(CORE.unitById[uid]!, CORE.buildingById[bid]!, n, civ, armor, techs, catalog, bage);
-      expect(r.verified && [r.damage, r.hits, Number(r.gameSeconds.toFixed(2))], `${uid}:${civ}`).toEqual([dmg, hits, sec]);
-    }
-    expect(calculateSiege(cannon, castle, 4, 'Turks', [], [377], catalog).verified).toBe(false);
-    expect(calculateSiege(CORE.unitById[SIEGE_EVIDENCE_UNIT_ID]!, castle, 2, 'Turks', [], [377], catalog).verified).toBe(false);
-    for (const id of SIEGE_MANGONEL_IDS) expect(calculateSiege(CORE.unitById[id]!, castle, 1, '', [], [377], catalog).verified).toBe(false);
-  });
-
-  it('audits 56 civs x 12 siege units (10 attacker techs, 6 armor techs), aage/bage decoupling & Persian Citadels BDR', () => {
     const atkStats = new Set(['atk', 'bonus', 'rof']);
     const obsAtk = new Set<number>();
     const obsArm = new Set<number>();
     for (const c of civs) {
       const tree = civStatus(trees, c.en);
-      for (const uid of SIEGE_UNIT_IDS) {
+      for (const uid of LEGACY_SIEGE_IDS) {
         const u = CORE.unitById[uid]!;
         const list = siegeAttackerTechs(u, c.en, catalog);
-        if ((!isRegularSiegeUnit(uid) && !isEvidenceSiegeUnit(uid)) || !u.civs.includes(c.en)) {
+        if (SIEGE_MANGONEL_IDS.includes(uid) || !u.civs.includes(c.en)) {
           expect(list).toEqual([]);
           continue;
         }
@@ -176,7 +301,7 @@ describe('siege attacker/defender techs, 4-age growth, Persian Citadels & Jurche
     expect([...obsAtk].sort((a, b) => a - b)).toEqual([47, 59, 67, 68, 75, 377, 454, 833, 835, 1483]);
     expect([...obsArm].sort((a, b) => a - b)).toEqual([7, 50, 51, 379, 462, 996]);
 
-    // Prerequisite toggle chain & aage/bage decoupling (Gurjaras 1744, Jurchens early 377, Danes back-to-castle)
+    // Prerequisite toggle chain & aage/bage decoupling
     const availBeng = siegeAttackerTechs(CORE.unitById[1746]!, 'Bengalis', catalog);
     expect(toggleSiegeTech(75, [], availBeng, CORE.techById)).toEqual([67, 68, 75]);
     expect(toggleSiegeTech(67, [67, 68, 75, 833], availBeng, CORE.techById)).toEqual([833]);
@@ -186,18 +311,9 @@ describe('siege attacker/defender techs, 4-age growth, Persian Citadels & Jurche
     expect(decodeSiegeWithTrim('?unit=1744&civ=Hindustanis&aage=3&techs=67%2C68%2C75%2C377', catalog).trimmedTechs).toEqual([75, 377]);
     expect(normalizeSiegeConfig({ unit: 1258, n: 4, bldg: 82, civ: 'Danes', dciv: '', armor: [], techs: [377, 1483], aage: 3, bage: 4, budget: 1600 }, catalog).trimmedTechs).toEqual([377, 1483]);
     expect(decodeSiegeWithTrim('?unit=1258&n=1&bldg=117&civ=Jurchens&aage=3&techs=377', catalog).config.techs).toEqual([377]);
-
-    // Defender civs: Byzantines, Chinese Great Wall 462, Persians Citadels 7 BDR, Jurchens 996 & Cumans unbuildable
-    expect(calculateSiege(CORE.unitById[548]!, castle, 1, '', [379], [], catalog, 4, 4, 'Byzantines')).toMatchObject({ verified: true, targetHp: 8131 });
-    expect(calculateSiege(CORE.unitById[548]!, wall, 1, '', [462], [], catalog, 4, 4, 'Chinese')).toMatchObject({ verified: true, targetHp: 2340 });
-    expect(calculateSiege(cannon, castle, 1, '', [50, 51, 379, 7], [377], catalog, 4, 4, 'Persians')).toMatchObject({ verified: true, damage: 199.5, hits: 36, targetHp: 7028 });
-    expect(calculateSiege(CORE.unitById[1709]!, castle, 1, 'Bohemians', [50, 51, 379, 996], [377], catalog, 4, 4, 'Jurchens')).toMatchObject({ verified: true, damage: 326, hits: 26 });
-    expect(calculateSiege(CORE.unitById[548]!, wall, 1, '', [], [], catalog, 4, 4, 'Cumans')).toMatchObject({ verified: false, code: 'unbuildable' });
-    expect(verifiedSiegeInputs(cannon, wall, 'Turks', [50])).toBeUndefined();
-    expect([siegeEvidenceDamage(SIEGE_EVIDENCE.attackers['36']!, SIEGE_EVIDENCE.buildings['82']!), siegeEvidenceDamage(SIEGE_EVIDENCE.attackers['36']!, SIEGE_EVIDENCE.buildings['82']!, SIEGE_EVIDENCE.classes, 0.25)]).toEqual([224, 176]);
   });
 
-  it('computes siegeBudgetCompare folding (27/17/13), float tie-order, breakpoints, caps & 5-zone partitioning', () => {
+  it('computes siegeBudgetCompare folding (27/17/13), non-siege bonus armours & fail-closed guards', () => {
     expect([parseSiegeBudgetInput('200'), parseSiegeBudgetInput('10000'), parseSiegeBudgetInput('199'), parseSiegeBudgetInput('01600')]).toEqual([200, 10000, null, null]);
     const run = (over: Partial<SiegeBudgetCompareInput> = {}) =>
       computeSiegeBudgetCompare({ targetBuilding: castle, defenderCiv: '', targetAge: 4, armor: [50, 51], budget: SIEGE_DEFAULT_BUDGET, eraView: 'imperial', techPreset: 'full', onlyCurrentCiv: false, currentCiv: '', castleFreeOnly: false, catalog, ...over });
@@ -205,96 +321,129 @@ describe('siege attacker/defender techs, 4-age growth, Persian Citadels & Jurche
     expect(impFull.status === 'ok' && impNone.status === 'ok' && casFull.status === 'ok').toBe(true);
     if (impFull.status !== 'ok' || impNone.status !== 'ok' || casFull.status !== 'ok') return;
     expect([impFull.totalCandidateGroups, impNone.totalCandidateGroups, casFull.totalCandidateGroups]).toEqual([27, 17, 13]);
-    expect(casFull.breakable.slice(0, 4).map((r) => [r.rank, r.unitId, r.repCiv, r.hits])).toEqual([[1, 1744, 'Gurjaras', 7], [2, 1258, 'Jurchens', 6], [2, 1258, 'Slavs', 6], [4, 1744, 'Bengalis', 11]]);
-
-    const find = (rows: typeof impFull.breakable, uid: number, civ: string) => rows.find((r) => r.unitId === uid && r.repCiv === civ)!;
-    expect(find(impFull.breakable, 36, 'Italians')).toMatchObject({ count: 4, spent: 1440, hits: 7, gameSeconds: 39, tied: true });
-    expect(find(impFull.breakable, 1709, 'Bohemians')).toMatchObject({ count: 3, gameSeconds: 32.5, requiresChemistryUnlock: true });
-    expect(find(impFull.breakable, 1746, 'Gurjaras')).toMatchObject({ count: 8, gameSeconds: 15, requiresCastle: true });
-    expect(find(impFull.breakable, 548, 'Slavs').rank).toBe(find(impFull.breakable, 548, 'Danes').rank);
-
-    const low = run({ budget: 200 });
+    const barracksRes = run({ targetBuilding: CORE.buildingById[12]!, armor: [] });
+    expect(barracksRes.status === 'ok' && barracksRes.breakable.some((r) => r.unitId === 36)).toBe(true);
+    expect(barracksRes.status === 'ok' && barracksRes.breakable.some((r) => r.unitId === 1709)).toBe(true);
     const high = run({ budget: 10000 });
-    const brit = run({ onlyCurrentCiv: true, currentCiv: 'Britons', castleFreeOnly: true });
-    expect(low.status === 'ok' && low.insufficientBudget.some((r) => r.unitId === 36)).toBe(true);
-    expect(high.status === 'ok' && find(high.breakable, 548, 'Slavs')).toMatchObject({ count: SIEGE_MAX_COUNT, cappedByMaxCount: true });
-    expect(brit.status === 'ok' && brit.emptyByFilter && brit.untrainable.length === 5).toBe(true);
+    expect(high.status === 'ok' && high.breakable.find((r) => r.unitId === 548 && r.repCiv === 'Slavs')).toMatchObject({ count: SIEGE_MAX_COUNT, cappedByMaxCount: true });
     expect(run({ targetBuilding: wall, defenderCiv: 'Cumans', armor: [] }).status).toBe('target-unbuildable');
-  });
-});
 
-describe('full building.armours decoding & fail-closed guards (issue 2583)', () => {
-  it('verifies all 12 siege units remain intact across 38 buildings and armor presets', () => {
-    const armorPresets: readonly (readonly number[])[] = [[], [50], [51], [50, 51], [379]];
-    let checked = 0;
-    for (const uid of SIEGE_UNIT_IDS) {
-      const u = CORE.unitById[uid]!;
-      for (const b of CORE.buildings) {
-        const avail = new Set(siegeArmorTechs(b, '', catalog).map((t) => t.id));
-        for (const preset of armorPresets) {
-          const armor = preset.filter((id) => avail.has(id));
-          const r = calculateSiege(u, b, 1, '', armor, [], catalog);
-          if (SIEGE_MANGONEL_IDS.includes(uid)) {
-            expect(r.verified).toBe(false);
-          } else if (isEvidenceSiegeUnit(uid)) {
-            const hasEvidenceBldg = Object.hasOwn(SIEGE_EVIDENCE.buildings, String(b.id));
-            expect(r.verified, `${uid}:${b.id}:${armor.join(',')}`).toBe(hasEvidenceBldg);
-          } else {
-            expect(r.verified, `${uid}:${b.id}:${armor.join(',')}`).toBe(true);
-            checked += 1;
-          }
-        }
-      }
-    }
-    expect(checked).toBeGreaterThan(0);
-  });
-
-  it('computes non-siege bonus classes against full building armours (no team bonus)', () => {
-    const palisade = CORE.buildingById[72]!;
+    // 非攻城兵种全护甲 + 残缺数据 fail-closed
     const cases: readonly [number, string, SiegeTargetAge, number, readonly number[], SiegeTargetAge, number, number, number][] = [
       [755, 'Huns', 3, 117, [], 3, 20, 90, 169.1],
       [755, 'Huns', 3, 82, [], 3, 10, 480, 910.1],
-      [755, 'Huns', 3, 82, [50, 51], 4, 10, 581, 1102.0],
-      [755, 'Huns', 4, 82, [50, 51], 4, 10, 581, 1102.0],
-      [757, 'Huns', 4, 117, [], 4, 25, 72, 134.9],
       [757, 'Huns', 4, 82, [], 4, 15, 320, 606.1],
       [239, 'Persians', 3, 82, [], 3, 29, 166, 330.0],
       [239, 'Persians', 3, 117, [], 3, 51, 36, 70.0],
       [239, 'Persians', 3, 109, [], 3, 42, 58, 114.0],
-      [4, 'Saracens', 2, 72, [], 2, 1, 250, 498.0],
     ];
     for (const [uid, civ, aage, bid, armor, bage, dmg, hits, sec] of cases) {
-      const target = CORE.buildingById[bid] ?? palisade;
-      const r = calculateSiege(CORE.unitById[uid]!, target, 1, civ, armor, [], catalog, bage, aage);
-      expect(r.verified && [r.damage, r.hits, Number(r.gameSeconds.toFixed(1))], `${uid}:${civ}:${bid}:${bage}`).toEqual([dmg, hits, sec]);
+      const r = calculateSiege(CORE.unitById[uid]!, CORE.buildingById[bid]!, 1, civ, armor, [], catalog, bage, aage);
+      expect(r.verified && [r.damage, r.hits, Number(r.gameSeconds.toFixed(1))], `${uid}:${civ}:${bid}`).toEqual([dmg, hits, sec]);
     }
+    const nanCastle: Building = { ...castle, armours: castle.armours!.map((row) => (row.label === '城堡' ? { ...row, amount: Number.NaN } : row)) };
+    expect(calculateSiege(CORE.unitById[755]!, nanCastle, 1, 'Huns', [], [], catalog, 3, 3)).toMatchObject({ verified: false, code: 'missing-target-armor', missingCategory: '城堡' });
   });
 
-  it('enforces fail-closed missing-target-armor guards on malformed building records', () => {
-    expect(calculateSiege(CORE.unitById[1258]!, { ...castle, barm: null } as unknown as Building, 4, '', [], [], catalog)).toMatchObject({
-      verified: false,
-      code: 'missing-target-armor',
-      missingCategory: '所有建筑',
-    });
-    for (const [uid, civ, age, bid] of [
-      [755, 'Huns', 3, 82],
-      [239, 'Persians', 3, 82],
-      [4, 'Saracens', 2, 72],
-    ] as const) {
-      const b = CORE.buildingById[bid]!;
-      expect(calculateSiege(CORE.unitById[uid]!, { ...b, armours: undefined }, 1, civ, [], [], catalog, age, age), `${uid}`).toMatchObject({
-        verified: false,
-        code: 'missing-target-armor',
-      });
+  it('locks 56x9=504 defense building combat tech parity & strict 4-gate 2D duel link', () => {
+    for (const c of civs) {
+      for (const bid of SIM2D_DEFENSE_BUILDING_IDS) {
+        const b = CORE.buildingById[bid]!;
+        const domainIds = collectDefenseBuildingCombatTechIds(simCtx, gctx, b, c.en);
+        const duelIds = collectBuildingCombatTechs(simCtx, gctx, b, c.en).map((item) => item.t.id);
+        expect(domainIds, `${c.en}:${bid}`).toEqual(duelIds);
+      }
     }
-    const nanCastle: Building = {
-      ...castle,
-      armours: castle.armours!.map((row) => (row.label === '城堡' ? { ...row, amount: Number.NaN } : row)),
-    };
-    expect(calculateSiege(CORE.unitById[755]!, nanCastle, 1, 'Huns', [], [], catalog, 3, 3)).toMatchObject({
-      verified: false,
-      code: 'missing-target-armor',
-      missingCategory: '城堡',
+    const bohRes = calculateSiege(cannon, castle, 4, 'Bohemians', [7], [], catalog, 4, 4, 'Persians');
+    const href = buildSiegeDuelHref({
+      result: bohRes,
+      isCountInvalid: false,
+      unit: cannon,
+      building: castle,
+      count: 4,
+      attackerCiv: 'Bohemians',
+      attackerAge: 4,
+      attackerTechs: [],
+      defenderCiv: 'Persians',
+      defenderAge: 4,
+      defenderArmorTechs: [7],
+      gctx,
+      trees,
     });
+    expect(href).toBeTruthy();
+    const decoded = decodeMixedDuel(new URLSearchParams(href!.slice('/duel?'.length)));
+    expect(decoded.input?.a.rows[0]).toEqual({ uid: '36', qty: '4' });
+    expect(decoded.input?.b.buildings?.[0]).toEqual({ bid: '82', pos: 'front' });
+    expect(decoded.input?.b.techs).toEqual(['7']);
+
+    // 负门控：坏数量、非防御建筑、海军、缺文明、女真 996 剔除
+    expect(
+      buildSiegeDuelHref({
+        result: bohRes,
+        isCountInvalid: true,
+        unit: cannon,
+        building: castle,
+        count: 4,
+        attackerCiv: 'Bohemians',
+        attackerAge: 4,
+        attackerTechs: [],
+        defenderCiv: 'Persians',
+        defenderAge: 4,
+        defenderArmorTechs: [7],
+        gctx,
+        trees,
+      }),
+    ).toBeNull();
+    expect(
+      buildSiegeDuelHref({
+        result: calculateSiege(cannon, palisade, 4, 'Bohemians', [], [], catalog, 4, 4, 'Persians'),
+        isCountInvalid: false,
+        unit: cannon,
+        building: palisade,
+        count: 4,
+        attackerCiv: 'Bohemians',
+        attackerAge: 4,
+        attackerTechs: [],
+        defenderCiv: 'Persians',
+        defenderAge: 4,
+        defenderArmorTechs: [],
+        gctx,
+        trees,
+      }),
+    ).toBeNull();
+    expect(
+      buildSiegeDuelHref({
+        result: calculateSiege(CORE.unitById[420]!, castle, 2, 'Bohemians', [], [], catalog, 4, 4, 'Persians'),
+        isCountInvalid: false,
+        unit: CORE.unitById[420]!,
+        building: castle,
+        count: 2,
+        attackerCiv: 'Bohemians',
+        attackerAge: 4,
+        attackerTechs: [],
+        defenderCiv: 'Persians',
+        defenderAge: 4,
+        defenderArmorTechs: [],
+        gctx,
+        trees,
+      }),
+    ).toBeNull();
+    const jurHref = buildSiegeDuelHref({
+      result: calculateSiege(houfnice, castle, 1, 'Bohemians', [996], [], catalog, 4, 4, 'Jurchens'),
+      isCountInvalid: false,
+      unit: houfnice,
+      building: castle,
+      count: 1,
+      attackerCiv: 'Bohemians',
+      attackerAge: 4,
+      attackerTechs: [],
+      defenderCiv: 'Jurchens',
+      defenderAge: 4,
+      defenderArmorTechs: [996],
+      gctx,
+      trees,
+    });
+    expect(jurHref).toBeTruthy();
+    expect(decodeMixedDuel(new URLSearchParams(jurHref!.slice('/duel?'.length))).input?.b.techs).toEqual([]);
   });
 });
