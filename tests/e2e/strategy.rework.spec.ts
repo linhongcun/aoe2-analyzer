@@ -195,19 +195,23 @@ test('R2 P1-1..3 & P2-1..3: cross-topic sanitize, unified Grand Trunk Road, Hand
   await page.getByRole('button', { name: '4:1' }).click();
   await expect(page).toHaveURL(/own=4/);
   await expect(page.getByLabel('方案链接')).toHaveCount(0);
+});
 
-  // R2 P2-1: Adapter load failure shows error banner with working retry button
-  let failOnce = true;
-  await page.route(/arenaCastleDropAdapter-.*\.js(\?|$)/, async (route) => {
-    if (failOnce) {
-      failOnce = false;
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
+test.describe('R2 P2-1 adapter retry', () => {
+  test.use({ allowConsoleErrors: true });
+  test('R2 P2-1: adapter load failure shows error banner with working retry button', async ({ page }) => {
+    let block = true;
+    await page.route(/arenaCastleDropAdapter-.*\.js(\?|$)/, async (route) => {
+      if (block) {
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    });
+    await openRoute(page, '/strategy?map=arena&topic=castle-drop', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('加载失败');
+    block = false;
+    await page.getByRole('button', { name: '重试' }).click();
+    await expect(page.locator('#strategy-results')).toContainText('拍堡时间账');
   });
-  await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
-  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('加载失败');
-  await page.getByRole('button', { name: '重试' }).click();
-  await expect(page.locator('#strategy-results')).toContainText('拍堡时间账');
 });
