@@ -112,6 +112,7 @@ export type MixedSingleBPreviewResult =
       readonly budgetPop: number | null;
       readonly budgetNotice: string | null;
       readonly bSide: MixedSideInput;
+      readonly bUnitRows: readonly { readonly uid: number; readonly unitZh: string; readonly qty: number }[];
       readonly bTotal: number;
       readonly techCount: number;
       readonly trebExcluded: boolean;
@@ -479,6 +480,7 @@ export function computeMixedSingleBPreview({
   }
 
   const bTotal = fieldRows.reduce((s, r) => s + r.qty, 0);
+  const bUnitRows = fieldRows.map((r) => ({ uid: r.unitId, unitZh: core.unitById[r.unitId]?.zh ?? `单位 ${r.unitId}`, qty: r.qty }));
   const bSide: MixedSideInput = { civ: bCiv, age: String(bAge), techs: techIds, rows: fieldRows.map((r) => ({ uid: String(r.unitId), qty: String(r.qty) })) };
   const overHardCap = bTotal > 200;
   const overSim2d = aSnapshot.aEntityTotal > SIM2D_MAX_PER_SIDE || bTotal > SIM2D_MAX_PER_SIDE;
@@ -504,7 +506,7 @@ export function computeMixedSingleBPreview({
 
   return {
     ok: true, bCiv, bCivZh, bAge, bOption, scaleMode: effectiveMode, paceMinutes, closeFarmReseed,
-    budgetPop, budgetNotice, bSide, bTotal, techCount: techIds.length, trebExcluded,
+    budgetPop, budgetNotice, bSide, bUnitRows, bTotal, techCount: techIds.length, trebExcluded,
     reseedApplicable, reseedUnmodeledReason, overHardCap, staticFallbackBlocked, fallbackTier, fallbackNotice,
   };
 }

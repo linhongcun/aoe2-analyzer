@@ -348,5 +348,36 @@ describe('mixed formation view helpers', () => {
     const pureBldgFeudal = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: pureBldgA, bCiv: 'Franks', bCivZh: '法兰克', bAge: 2, bOption: frFeudal, scaleMode: 'match-pop', paceMinutes: 3, closeFarmReseed: false });
     expect(pureBldgFeudal).toMatchObject({ ok: true, budgetPop: 10 });
     if (pureBldgFeudal.ok) expect(pureBldgFeudal.budgetNotice).toContain('默认 10 人口');
+
+    // issue 2615 R1 P1-2: 全量 56 国 688 次正式搭配预览按 uid 查真实兵种中文名（含无分隔符标题与剔除巨投路线）
+    const pop30A = makeSnap({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '30' }] });
+    let previewCount = 0;
+    let trebPreviewCount = 0;
+    let byzFeudalNames: string[] = [];
+    for (const c of civFormationContent) {
+      for (const age of [2, 3, 4] as const) {
+        const opts = listFormalAgeOptions(c.civ, age, CORE, engine.civFormations);
+        const modes = age === 4 ? (['steady', 'match-pop'] as const) : (['match-pop'] as const);
+        for (const opt of opts) {
+          for (const scaleMode of modes) {
+            const res = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: pop30A, bCiv: c.civ, bCivZh: c.civ, bAge: age, bOption: opt, scaleMode, paceMinutes: 3, closeFarmReseed: false });
+            expect(res.ok, `${c.civ}/${opt.key}/${scaleMode}`).toBe(true);
+            if (!res.ok) continue;
+            previewCount += 1;
+            expect(res.bUnitRows.map((r) => [String(r.uid), String(r.qty)])).toEqual(res.bSide.rows.map((r) => [r.uid, r.qty]));
+            for (const row of res.bUnitRows) {
+              expect(row.unitZh, `${c.civ}/${opt.key}/${scaleMode} uid=${row.uid}`).toBe(CORE.unitById[row.uid]?.zh);
+              expect(row.unitZh).not.toMatch(/^单位 \d+$/);
+              expect(row.uid).not.toBe(331);
+            }
+            if (res.trebExcluded) trebPreviewCount += 1;
+            if (c.civ === 'Byzantines' && age === 2) byzFeudalNames = res.bUnitRows.map((r) => r.unitZh);
+          }
+        }
+      }
+    }
+    expect(previewCount).toBe(688);
+    expect(trebPreviewCount).toBeGreaterThan(0);
+    expect(byzFeudalNames).toEqual(['掷矛手', '长矛兵']);
   });
 });

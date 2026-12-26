@@ -69,12 +69,25 @@ export function useMixedSteadyModal({
   const steadyOriginBannerRef = useRef<HTMLElement>(null);
   const steadySessionSeqRef = useRef(0);
   const [modalState, setModalState] = useState<MixedSteadyModalState | null>(null);
+  // issue 2615: 版本失配或不可用时立刻清空旧会话，避免确认版本后旧弹窗自动重开
+  if (!canQuickLoad && modalState !== null) {
+    setModalState(null);
+  }
   const activeModalState = canQuickLoad ? modalState : null;
 
   const openModal = (mode: MixedSteadyModalMode, source: MixedSteadyTriggerSource) => {
     if (!canQuickLoad) return;
     setPresetsOpen(false);
     setModalState({ mode, source, openedRaw: raw });
+  };
+
+  const setModalMode = (mode: MixedSteadyModalMode) => {
+    if (!canQuickLoad) return;
+    setModalState((cur) => (cur ? { ...cur, mode } : cur));
+  };
+
+  const resetModal = () => {
+    setModalState(null);
   };
 
   const closeModal = () => {
@@ -114,7 +127,7 @@ export function useMixedSteadyModal({
   };
 
   const handleConfirmSingleB = (preview: Extract<MixedSingleBPreviewResult, { ok: true }>): boolean => {
-    if (!canQuickLoad || !core || !ctx || !viewA) return false;
+    if (!canQuickLoad || !core || !ctx || !viewA || viewA.errors.length > 0 || !viewA.army) return false;
     if (!modalState || modalState.mode !== 'single-b' || raw !== modalState.openedRaw) return false;
     if (preview.overHardCap || preview.staticFallbackBlocked) return false;
     const nextBView = resolveMixedSide(ctx, core, preview.bSide as MixedSideInput, 'b');
@@ -161,6 +174,8 @@ export function useMixedSteadyModal({
     bCardTriggerRef,
     steadyOriginBannerRef,
     openModal,
+    setModalMode,
+    resetModal,
     closeModal,
     handleConfirmSteady,
     handleConfirmSingleB,

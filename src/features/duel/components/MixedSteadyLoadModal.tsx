@@ -38,7 +38,8 @@ const PACE_OPTIONS: ReadonlyArray<{ readonly value: FormationSteadyPace; readonl
 
 export interface MixedSteadyLoadModalProps {
   readonly open: boolean;
-  readonly initialMode?: MixedSteadyModalMode;
+  readonly mode: MixedSteadyModalMode;
+  readonly onChangeMode: (mode: MixedSteadyModalMode) => void;
   readonly openedRaw: string;
   readonly currentRaw: string;
   readonly core: Core;
@@ -55,7 +56,8 @@ export interface MixedSteadyLoadModalProps {
 
 export function MixedSteadyLoadModal({
   open,
-  initialMode = 'pair',
+  mode,
+  onChangeMode,
   openedRaw,
   currentRaw,
   core,
@@ -68,7 +70,6 @@ export function MixedSteadyLoadModal({
   onConfirmPair,
   onConfirmSingleB,
 }: MixedSteadyLoadModalProps) {
-  const [mode, setMode] = useState<MixedSteadyModalMode>(initialMode);
   const [engine, setEngine] = useState<MixedSteadyEngine | null>(null);
   const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   // 双侧模式独立草稿
@@ -181,7 +182,7 @@ export function MixedSteadyLoadModal({
   }, [aCiv, aCivZh, aOption, bCiv, bCivZh, bOption, bothReseedDisabled, closeFarmReseed, core, ctx, engine, mode, open, paceMinutes, trees]);
 
   const singleBPreview: MixedSingleBPreviewResult | null = useMemo(() => {
-    if (!open || mode !== 'single-b' || rawChanged || !engine || !sbCiv || !sbOption) return null;
+    if (!open || mode !== 'single-b' || !aSnapshot.valid || rawChanged || !engine || !sbCiv || !sbOption) return null;
     return computeMixedSingleBPreview({
       engine, ctx, core, trees, aSnapshot, bCiv: sbCiv, bCivZh: sbCivZh, bAge: sbAge, bOption: sbOption,
       scaleMode: sbScaleMode, paceMinutes: sbPace, closeFarmReseed: sbReseedInfo.applicable ? sbReseed : false,
@@ -195,7 +196,7 @@ export function MixedSteadyLoadModal({
   const handleConfirm = () => {
     if (submitting || loadStatus !== 'ready') return;
     if (mode === 'single-b') {
-      if (rawChanged || !singleBPreview?.ok || singleBPreview.overHardCap || singleBPreview.staticFallbackBlocked) return;
+      if (!aSnapshot.valid || rawChanged || !singleBPreview?.ok || singleBPreview.overHardCap || singleBPreview.staticFallbackBlocked) return;
       setSubmitting(true);
       if (!onConfirmSingleB(singleBPreview)) setSubmitting(false);
       return;
@@ -210,7 +211,7 @@ export function MixedSteadyLoadModal({
     submitting ||
     (mode === 'pair'
       ? !preview?.ok
-      : rawChanged || !singleBPreview?.ok || singleBPreview.overHardCap || singleBPreview.staticFallbackBlocked);
+      : !aSnapshot.valid || rawChanged || !singleBPreview?.ok || singleBPreview.overHardCap || singleBPreview.staticFallbackBlocked);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') {
@@ -326,7 +327,7 @@ export function MixedSteadyLoadModal({
             id="mix-steady-tab-pair"
             data-testid="mix-steady-tab-pair"
             aria-selected={mode === 'pair'}
-            onClick={() => setMode('pair')}
+            onClick={() => onChangeMode('pair')}
           >
             双侧 200 人口稳态
           </button>
@@ -336,7 +337,7 @@ export function MixedSteadyLoadModal({
             id="mix-steady-tab-single"
             data-testid="mix-steady-tab-single"
             aria-selected={mode === 'single-b'}
-            onClick={() => setMode('single-b')}
+            onClick={() => onChangeMode('single-b')}
           >
             只配 B 方对手
           </button>

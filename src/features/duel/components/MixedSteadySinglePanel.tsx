@@ -63,6 +63,8 @@ export function MixedSteadySinglePanel({
 }: MixedSteadySinglePanelProps) {
   const showSteadyControls = bAge === 4 && scaleMode === 'steady';
   const aPopText = `${fmtTrim(aSnapshot.fieldPopMilli / 1000, 1)} 人口`;
+  const aInvalid = !aSnapshot.valid;
+  const controlsDisabled = loadStatus !== 'ready' || aInvalid;
 
   return (
     <div className="mix-single-panel" data-testid="mix-steady-single-panel">
@@ -92,6 +94,12 @@ export function MixedSteadySinglePanel({
         )}
       </div>
 
+      {aInvalid && (
+        <p className="mix-steady-err" role="alert" data-testid="mix-single-a-invalid">
+          A 方配置无效，请先修正 A 方后再只配 B 方对手。
+        </p>
+      )}
+
       {staleRawError && (
         <p className="mix-steady-err" role="alert" data-testid="mix-steady-stale-error">
           {staleRawError}
@@ -106,6 +114,7 @@ export function MixedSteadySinglePanel({
             value={bCiv}
             label="B 方文明"
             emptyText="选择文明"
+            disabled={aInvalid}
             onChange={(nextEn) => {
               if (nextEn) onChangeBCiv(nextEn);
             }}
@@ -121,6 +130,7 @@ export function MixedSteadySinglePanel({
             label="B 方时代"
             testId="mix-single-b-age"
             value={String(bAge)}
+            disabled={aInvalid}
             options={buildAgeOptions([2, 3, 4], { short: true })}
             onChange={(val) => {
               const n = Number(val);
@@ -135,7 +145,7 @@ export function MixedSteadySinglePanel({
             id="mix-single-b-route"
             data-testid="mix-single-b-route"
             value={bKey}
-            disabled={loadStatus !== 'ready' || !bCiv || bOptions.length === 0}
+            disabled={controlsDisabled || !bCiv || bOptions.length === 0}
             onChange={(e) => onChangeBKey(e.target.value)}
           >
             <option value="">
@@ -220,11 +230,11 @@ export function MixedSteadySinglePanel({
         </div>
       )}
 
-      {!staleRawError && preview && !preview.ok && (
+      {!aInvalid && !staleRawError && preview && !preview.ok && (
         <p className="mix-steady-err" role="alert" data-testid="mix-single-b-error">{preview.message}</p>
       )}
 
-      {!staleRawError && preview?.ok && (
+      {!aInvalid && !staleRawError && preview?.ok && (
         <div
           className={`mix-steady-preview${preview.overHardCap || preview.staticFallbackBlocked ? ' is-blocked' : ''}`}
           data-testid="mix-single-b-preview"
@@ -237,16 +247,10 @@ export function MixedSteadySinglePanel({
             </strong>
             <span className="num nw">共 {preview.bTotal} 名</span>
           </p>
-          <p className="mix-single-b-units">
-            {preview.bSide.rows.map((r) => (
+          <p className="mix-single-b-units" data-testid="mix-single-b-units">
+            {preview.bUnitRows.map((r) => (
               <span key={r.uid} className="mix-single-a-unit">
-                {preview.bOption.label && preview.bSide.rows.length === 1
-                  ? preview.bOption.label
-                  : (preview.bOption.route.units.core.includes(Number(r.uid)) || preview.bOption.unitIds.includes(Number(r.uid))
-                    ? (preview.bOption.label.split('＋')[preview.bOption.unitIds.indexOf(Number(r.uid))] ?? `单位 ${r.uid}`)
-                    : `单位 ${r.uid}`)}
-                {' '}
-                <span className="num nw">×{r.qty}</span>
+                {r.unitZh} <span className="num nw">×{r.qty}</span>
               </span>
             ))}
           </p>

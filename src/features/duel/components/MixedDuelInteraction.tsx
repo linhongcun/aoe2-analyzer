@@ -166,7 +166,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   };
   const {
     modalState: steadyModalState, steadyTriggerRef, bBannerTriggerRef, bCardTriggerRef, steadyOriginBannerRef,
-    openModal: openSteadyModal, closeModal: closeSteadyModal, handleConfirmSteady, handleConfirmSingleB, handleToggleSteadyScale,
+    openModal: openSteadyModal, setModalMode: setSteadyModalMode, resetModal: resetSteadyModal,
+    closeModal: closeSteadyModal, handleConfirmSteady, handleConfirmSingleB, handleToggleSteadyScale,
   } = useMixedSteadyModal({
     raw, input, core, ctx, viewA: view?.a, dataVersion: DATA_VERSION, canQuickLoad,
     steadyOrigin, setSteadyOrigin, allowedSteadyRawRef, pendingResultFocusRef,
@@ -227,6 +228,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   };
   const handleConfirmDataVersion = () => {
     if (!ready || loadError || protocolErrors.length > 0 || legacy || !dataMismatch) return;
+    resetSteadyModal();
     clearSteadyOrigin();
     cancelPendingNotice();
     clearPresetState();
@@ -481,7 +483,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
                   type="button"
                   className="mix-quick-load-btn mix-b-pending-card-btn"
                   data-testid="mix-b-pending-card-trigger"
-                  aria-label="从推荐阵容选 B 方对手（保留当前 A 方）"
+                  aria-label="选推荐对手：从推荐阵容选 B 方对手（保留当前 A 方）"
                   onClick={() => openSteadyModal('single-b', 'b-card')}
                 >
                   <Icon name="scale" className="ic" />
@@ -537,7 +539,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       {core && ctx && steadyModalState && (
         <MixedSteadyLoadModal
           open
-          initialMode={steadyModalState.mode}
+          mode={steadyModalState.mode}
+          onChangeMode={setSteadyModalMode}
           openedRaw={steadyModalState.openedRaw}
           currentRaw={raw}
           core={core}
