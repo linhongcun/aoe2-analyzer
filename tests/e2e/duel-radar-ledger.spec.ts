@@ -3,6 +3,7 @@
  * 光环置后提醒与混编 7 组高光战术预设端到端回归。
  */
 import { AXE_WCAG21, buildMixedDuelHash, ensureDuelSideExpanded } from './helpers/duel';
+import { pickEntityOption } from './helpers/entityPicker';
 import {
   expect,
   expectAxeClean,
@@ -407,8 +408,8 @@ test('issue 2584 与 2586 实连：单快捷条顺序/互斥/Tab 与稳态到高
   await page.locator('#mix-steady-civ-a').click();
   await page.locator('.cp-panel .cp-q').fill('图皮');
   await page.locator('.cp-panel .cp-opt[data-civ="Tupi"]').click();
-  await page.getByTestId('mix-steady-route-a').selectOption({ value: 'tupi-blackwood-halberdier' });
-  await page.getByTestId('mix-steady-route-b').selectOption({ value: 'britons-imperial-arbalester-halberdier' });
+  await pickEntityOption(page, '[data-testid="mix-steady-route-a"]', 'tupi-blackwood-halberdier');
+  await pickEntityOption(page, '[data-testid="mix-steady-route-b"]', 'britons-imperial-arbalester-halberdier');
   await page.getByTestId('mix-steady-confirm').click();
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('120');
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('87');
@@ -469,8 +470,8 @@ test('R4 P1: 稳态缩编 120 vs 87 直接扫描点播 A 高地与回基准均�
   await page.locator('#mix-steady-civ-a').click();
   await page.locator('.cp-panel .cp-q').fill('图皮');
   await page.locator('.cp-panel .cp-opt[data-civ="Tupi"]').click();
-  await page.getByTestId('mix-steady-route-a').selectOption({ value: 'tupi-blackwood-halberdier' });
-  await page.getByTestId('mix-steady-route-b').selectOption({ value: 'britons-imperial-arbalester-halberdier' });
+  await pickEntityOption(page, '[data-testid="mix-steady-route-a"]', 'tupi-blackwood-halberdier');
+  await pickEntityOption(page, '[data-testid="mix-steady-route-b"]', 'britons-imperial-arbalester-halberdier');
   await page.getByTestId('mix-steady-confirm').click();
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('120');
 

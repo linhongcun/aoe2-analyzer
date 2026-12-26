@@ -9,7 +9,6 @@ import {
   encodeEcoPayoff,
   isPayoffCivTechId,
   PAYOFF_RESOURCES,
-  PAYOFF_TARGET_GROUPS,
   PAYOFF_TARGETS,
   payoffAvailable,
   payoffCivTargets,
@@ -21,6 +20,7 @@ import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CalculatorPageShell } from '../../shared/ui/CalculatorPageShell';
 import { CivPicker } from '../../shared/ui/CivPicker';
+import { EntityOptionPicker } from '../../shared/ui/EntityOptionPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { NumberStepper } from '../../shared/ui/NumberStepper';
 import { focusCalculatorControl, hashShareUrl, makeFieldHint, renderNumText, useMediaQuery } from '../../shared/ui/ToolShell';
@@ -36,6 +36,7 @@ import {
 } from './ecoPayoffFormat';
 import { EcoPayoffResult } from './EcoPayoffResult';
 import { EcoPayoffTechsCard } from './EcoPayoffTechsCard';
+import { buildEcoTargetOptions } from './ecoPayoffTargetOptions';
 import './eco-payoff.css';
 import './eco-payoff-result.css';
 
@@ -282,6 +283,16 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
   const targetErrorMsg = locked ? undefined : result.errors.find((e) => e.includes('当前文明或时代不可用') && !e.startsWith('已有科技'));
   const targetError = makeFieldHint('eco-error-target', targetErrorMsg, { className: 'eco-field-error ds-row-sm', withIcon: true });
   const showCivGroup = civTargets.length > 0 || Boolean(unavailableCivTech);
+  const { options: targetOptions, fallback: targetFallback } = buildEcoTargetOptions({
+    techById: ctx.core.techById,
+    available,
+    civTargets,
+    result,
+    targetId: activeConfig.target,
+    isUnknownTarget,
+    unavailableCivTech,
+    showCivGroup,
+  });
 
   return (
     <CalculatorPageShell
@@ -336,39 +347,29 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
                     onChange={(v) => applyEdit({ ...activeConfig, age: Number(v) }, { id: 'eco-age' })}
                   />
                 </div>
-                <label className="eco-full">
-                  当前待研究目标（现在研究）
-                  <select id="eco-target" aria-label="待研究科技" {...targetError.props} value={activeConfig.target} onChange={(e) => applyEdit({ ...activeConfig, target: +e.target.value }, { id: 'eco-target' })}>
-                    {isUnknownTarget && <option value={activeConfig.target}>无效科技：{activeConfig.target}</option>}
-                    {PAYOFF_TARGET_GROUPS.map((group) => (
-                      <optgroup key={group.key} label={group.label}>
-                        {group.ids.map((id) => {
-                          const has = available.some((t) => t.id === id);
-                          const isFree = result.free.has(id);
-                          const isKnown = has && !isFree && result.known.has(id);
-                          const suffix = !has ? '（当前不可用）' : isFree ? '（自动免费）' : isKnown ? '（已研究）' : '';
-                          return (
-                            <option key={id} value={id} disabled={!has}>
-                              {ctx.core.techById[id]?.zh}{suffix}
-                            </option>
-                          );
-                        })}
-                      </optgroup>
-                    ))}
-                    {showCivGroup && (
-                      <optgroup label="文明独特">
-                        {civTargets.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.zh}（{t.bz.replace(/\n/g, '')}独特科技{result.free.has(t.id) ? '，自动免费' : result.known.has(t.id) ? '，已研究' : ''}）
-                          </option>
-                        ))}
-                        {unavailableCivTech && <option value={activeConfig.target} disabled>{unavailableCivTech.zh}（当前不可用）</option>}
-                      </optgroup>
-                    )}
-                  </select>
+                <div className="eco-field eco-full">
+                  <label htmlFor="eco-target">当前待研究目标（现在研究）</label>
+                  <EntityOptionPicker
+                    id="eco-target"
+                    label="待研究科技"
+                    dialogTitle="选择待研究科技"
+                    searchable
+                    searchPlaceholder="搜索科技、英文或拼音"
+                    searchAriaLabel="搜索科技"
+                    emptySearchText="没有匹配的科技"
+                    emptyOptionsText="当前没有可选科技"
+                    popoverPreset="tech-grid"
+                    value={String(activeConfig.target)}
+                    options={targetOptions}
+                    fallback={targetFallback}
+                    disabled={locked}
+                    invalid={Boolean(targetError.props['aria-invalid'])}
+                    describedBy={targetError.props['aria-describedby']}
+                    onChange={(v) => applyEdit({ ...activeConfig, target: +v }, { id: 'eco-target' })}
+                  />
                   {targetError.hint}
                   {!hasAnySelectableTarget && <span className="eco-field-note">当前没有可选科技，请改选文明或时代。</span>}
-                </label>
+                </div>
                 <div className="eco-field">
                   <EcoDistanceField
                     id="eco-distance"

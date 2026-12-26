@@ -35,9 +35,12 @@
 }
 #techs .tech-field { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-2); min-width: 0; }
 #techs .tech-field .agep-pick { width: auto; min-width: 136px; }
+#techs .tech-field .eop-pick { width: auto; min-width: 158px; }
 #techs .tech-field > :is(label, span) { flex: 0 0 auto; color: var(--color-text-2); font-size: 13px; font-weight: 700; white-space: nowrap; }
 #techs :is(#tb, #tdlc) { min-width: 150px; min-height: 44px; padding: 0 36px 0 var(--space-3); border-radius: var(--radius-md); background-color: var(--color-surface); }
-#techs :is(#tb, #tdlc).is-on { border-color: var(--color-accent-border); background-color: var(--color-accent-soft); font-weight: 700; }
+#techs #tb.cp-trigger { padding: 6px var(--space-3); border-color: var(--color-control-border); border-radius: var(--radius-sm); }
+#techs :is(#tb, #tdlc).is-on,
+#techs #tb.cp-trigger.is-on { border-color: var(--color-accent-border); background-color: var(--color-accent-soft); font-weight: 700; }
 
 /* 紧凑视图 */
 #techs #tgrid[data-view='compact'] { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -207,6 +210,7 @@
   #techs .tech-chips button { min-width: 44px; padding: 0 2px; font-size: 12px; }
   #techs .tech-filters-primary .cat-filter-toggle { flex: 0 0 auto; padding: 0 8px; font-size: 12px; }
   #techs .tech-field { flex-direction: column; align-items: stretch; }
+  #techs .tech-field .eop-pick { width: 100%; }
   #techs :is(#tb, #tdlc) { width: 100%; }
 }
 @media (max-width: 480px) {

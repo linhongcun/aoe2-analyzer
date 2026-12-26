@@ -1,4 +1,5 @@
 /** 游戏美术图标（文明/单位/科技/属性/DLC），本地 public/img */
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { entityCivLink } from '../../domain/civRoute';
 import type { Building, Civ, Cost, Tech, Unit } from '../../domain/types';
@@ -223,4 +224,61 @@ export const BuildingLink = ({ b }: { b: Building }) => (
     <BuildingIcon b={b} />
     {b.zh}
   </Link>
+);
+
+export interface EntityThumbProps {
+  readonly pic?: number | string | null;
+  readonly size?: 'sm' | 'md';
+  readonly invalid?: boolean;
+  readonly dimmed?: boolean;
+  readonly className?: string;
+}
+
+/** 通用建筑/科技缩略图（issue 2625）：支持缺图占位与 A->B->A 换键重试，忽略迟到错误。 */
+function EntityArtThumb({
+  folder,
+  fallbackIcon,
+  pic,
+  size = 'sm',
+  invalid = false,
+  dimmed = false,
+  className,
+}: EntityThumbProps & { readonly folder: 'buildings' | 'techs'; readonly fallbackIcon: IconName }) {
+  const key = pic !== undefined && pic !== null && String(pic) !== '' ? String(pic) : '';
+  const [prevKey, setPrevKey] = useState(key);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  if (prevKey !== key) {
+    setPrevKey(key);
+    setFailedKey(null);
+  }
+  const cls = `${size === 'md' ? ' uop-av-md' : ''}${invalid ? ' is-invalid' : ''}${dimmed ? ' is-dimmed' : ''}${className ? ` ${className}` : ''}`;
+  if (key && failedKey !== key) {
+    return (
+      <img
+        key={key}
+        data-pic-key={key}
+        className={`uico uop-av${cls}`}
+        src={img(`${folder}/${key}.webp`)}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={(e) => {
+          if (e.currentTarget.dataset.picKey === key) setFailedKey(key);
+        }}
+      />
+    );
+  }
+  return (
+    <span className={`uop-noico${cls}`} aria-hidden="true">
+      <Icon name={fallbackIcon} />
+    </span>
+  );
+}
+
+export const BuildingThumb = (props: EntityThumbProps) => (
+  <EntityArtThumb {...props} folder="buildings" fallbackIcon="castle" />
+);
+
+export const TechThumb = (props: EntityThumbProps) => (
+  <EntityArtThumb {...props} folder="techs" fallbackIcon="flask-conical" />
 );

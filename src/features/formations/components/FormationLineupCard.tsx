@@ -51,11 +51,26 @@ export function FormationLineupCard({
   const headingId = formationAnchor(route.id);
   const rowByUnit = new Map((evaluation.rows ?? []).map((r) => [r.unitId, r]));
   const buildingByUnit = new Map<number, string>();
-  for (const q of readiness.queues) if (!buildingByUnit.has(q.unitId)) buildingByUnit.set(q.unitId, q.buildingZh);
-  for (const s of production.rowSites) {
-    if (!buildingByUnit.has(s.unitId) && s.defaultBuildingId > 0) {
-      const zh = production.buildingZhById[s.defaultBuildingId];
-      if (zh) buildingByUnit.set(s.unitId, zh);
+  const siteByUnit = new Map(production.rowSites.map((s) => [s.unitId, s]));
+  const activeByUnit = new Map(production.activeQueue.map((r) => [r.unit, r]));
+  const queueByUnit = new Map<number, string>();
+  for (const q of readiness.queues) if (!queueByUnit.has(q.unitId)) queueByUnit.set(q.unitId, q.buildingZh);
+  // issue 2625：优先读取已校验 activeQueue，与默认地点偏离时显式标注默认地点
+  for (const uLink of view.activeUnits) {
+    const uid = uLink.id;
+    const site = siteByUnit.get(uid);
+    const active = activeByUnit.get(uid);
+    const activeZh = active && active.building > 0 ? (production.buildingZhById[active.building] ?? catalog.core.buildingById[active.building]?.zh) : undefined;
+    const defaultZh = site && site.defaultBuildingId > 0 ? (production.buildingZhById[site.defaultBuildingId] ?? catalog.core.buildingById[site.defaultBuildingId]?.zh) : undefined;
+    if (active && site && activeZh && defaultZh && active.building !== site.defaultBuildingId) {
+      buildingByUnit.set(uid, `${activeZh}（默认${defaultZh}）`);
+    } else if (activeZh) {
+      buildingByUnit.set(uid, activeZh);
+    } else if (defaultZh) {
+      buildingByUnit.set(uid, defaultZh);
+    } else {
+      const qZh = queueByUnit.get(uid);
+      if (qZh) buildingByUnit.set(uid, qZh);
     }
   }
 

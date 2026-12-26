@@ -30,8 +30,11 @@ test('Saracens archer 3 dmg breakdown, generic floor 1, Tupi 0.75 BDR equation, 
   await expect(page.getByTestId('siege-damage-breakdown')).toContainText('标准建筑');
   await expect(page.getByTestId('siege-damage-breakdown')).not.toContainText('团队加成未计入');
 
-  // 目标建筑仍为原生 <select>（留归 issue 2625）
-  expect(await page.locator('#siege-building').evaluate((el) => el.tagName)).toBe('SELECT');
+  // issue 2625: 目标建筑升级为带图标的 EntityOptionPicker 按钮
+  const bldgBtn = page.locator('#siege-building');
+  expect(await bldgBtn.evaluate((el) => el.tagName)).toBe('BUTTON');
+  await expect(bldgBtn).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(bldgBtn.locator('.uico')).toBeVisible();
 
   // 通用步弓手触发保底 1 伤（0）与图皮 2582 打波斯堡垒城堡（0.75 且减免等式精确为 1 × 0.75 = 0.75）
   await openRoute(page, '/siege?unit=4&n=1&bldg=72&aage=2&bage=2', '[data-testid="siege-shot-damage"]');
