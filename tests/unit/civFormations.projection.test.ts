@@ -61,8 +61,9 @@ describe('Civ formations runtime projection invariants (all 56 civs / 325 routes
     let choicePicksChecked = 0;
 
     for (const entry of civFormationContent) {
-      const views = await projectFormationRoutes(entry.civ, entry.routes, catalog);
-      expect(views, entry.civ).toHaveLength(entry.routes.length);
+      const stdRoutes = entry.routes.filter((r) => r.style !== 'fun');
+      const views = await projectFormationRoutes(entry.civ, stdRoutes, catalog);
+      expect(views, entry.civ).toHaveLength(stdRoutes.length);
       const civDomIds = new Set<string>();
 
       for (const view of views) {
@@ -153,7 +154,7 @@ describe('Civ formations runtime projection invariants (all 56 civs / 325 routes
       }
     }
 
-    expect(single + mixed).toBe(civFormationContent.reduce((sum, entry) => sum + entry.routes.length, 0));
+    expect(single + mixed).toBe(civFormationContent.reduce((sum, entry) => sum + entry.routes.filter((r) => r.style !== 'fun').length, 0));
     expect(single).toBeGreaterThan(0);
     expect(mixed).toBeGreaterThan(0);
     expect(choicePicksChecked).toBeGreaterThan(50);
@@ -161,7 +162,7 @@ describe('Civ formations runtime projection invariants (all 56 civs / 325 routes
 
   it('projects imperial bundle & gold tiers consistently across all 56 civs', async () => {
     for (const entry of civFormationContent) {
-      const firstImperial = entry.routes.find((r) => r.age === 4 && r.candidate !== true)!;
+      const firstImperial = entry.routes.find((r) => r.age === 4 && r.candidate !== true && r.style !== 'fun')!;
       const bundle = await projectFormationBundle(entry.civ, firstImperial, catalog);
       expect(bundle, entry.civ).not.toBeNull();
       expect(bundle!.view.unavailable, entry.civ).toBe(false);

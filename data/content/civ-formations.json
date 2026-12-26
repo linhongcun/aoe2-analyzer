@@ -7,7 +7,10 @@
         "title": "精锐西班牙征服者＋翼骑兵",
         "age": 4,
         "units": {
-          "core": [773, 441]
+          "core": [
+            773,
+            441
+          ]
         },
         "weakness": "城堡能持续补兵、战场能拉扯时再延续征服者。翼骑也耗食物，食金或城堡产能吃紧时容易断兵。",
         "playbook": "imperial-main-force",
@@ -19,7 +22,10 @@
         "title": "游侠＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [569, 6]
+          "core": [
+            569,
+            6
+          ]
         },
         "weakness": "已有骑士线且敌弓多，可用游侠配掷矛。两线争食，游侠补员费金，别正面久战密集长戟或骆驼。",
         "playbook": "imperial-main-force",
@@ -31,7 +37,10 @@
         "title": "火枪手＋长戟兵",
         "age": 4,
         "units": {
-          "core": [5, 359]
+          "core": [
+            5,
+            359
+          ]
         },
         "weakness": "遇纯重骑压线，升长戟护住火枪，火枪需先研化学。推进慢，提防弓手、骑射和范围攻城器。",
         "playbook": "imperial-main-force",
@@ -43,7 +52,10 @@
         "title": "重装骑马弩兵＋翼骑兵",
         "age": 4,
         "units": {
-          "core": [2701, 441]
+          "core": [
+            2701,
+            441
+          ]
         },
         "weakness": "已有骑马弩研究再考虑延续，从零同时升两线花费高、成型慢。怕高远甲重骑贴身和骑射混编压制。",
         "playbook": "imperial-main-force",
@@ -55,7 +67,10 @@
         "title": "游侠＋火枪手",
         "age": 4,
         "units": {
-          "core": [569, 5]
+          "core": [
+            569,
+            5
+          ]
         },
         "weakness": "双金高耗且忌硬冲密集长戟；火枪须先研化学，拆防另补手推炮",
         "playbook": "imperial-main-force",
@@ -68,7 +83,10 @@
         "title": "长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "纯步兵缺机动切攻城器；免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -81,7 +99,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -93,11 +113,65 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",
         "when": "先让骑士接现有厩，城堡能续再转征服者，化学不是其解锁。群弓来补精矛，双金困难就停骑士。"
+      },
+      {
+        "id": "spanish-fun-supremacy-villagers",
+        "title": "霸权村民拆迁海与双大型箭塔",
+        "age": 4,
+        "style": "fun",
+        "funCategory": "mobile-quirk",
+        "units": {
+          "core": [
+            83
+          ]
+        },
+        "funFieldRows": [
+          {
+            "uid": 83,
+            "qty": 60
+          }
+        ],
+        "buildings": [
+          235
+        ],
+        "techs": [
+          440
+        ],
+        "duelBuildings": [
+          {
+            "bid": 235,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 83,
+                "qty": 5
+              }
+            ]
+          },
+          {
+            "bid": 235,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 83,
+                "qty": 5
+              }
+            ]
+          }
+        ],
+        "weakness": "高额食物消耗且缺乏反弓远程手段，遭遇火枪、投石车或长弓阵容易成片倒下。",
+        "when": "研发霸权后村民身板大增，六十名野战村民配合双箭塔各驻五名村民硬刚重骑冲车。",
+        "keepOrStop": "仅作娱乐阵地试玩，切勿把全部经济村民拉去无意义送战。",
+        "next": "可在单位快捷预设中直接试打同构霸权村民拆迁塔阵对重冲游侠。",
+        "civNote": "建筑工速度更快，适合整活前线双塔拍脸。",
+        "reviewIssue": 2635
       }
     ]
   },
@@ -109,10 +183,16 @@
         "title": "精锐莫纳斯帕＋箭塔",
         "age": 4,
         "units": {
-          "core": [1805]
+          "core": [
+            1805
+          ]
         },
-        "buildings": [235],
-        "techs": [923],
+        "buildings": [
+          235
+        ],
+        "techs": [
+          923
+        ],
         "weakness": "箭塔静态且可被绕开，石料与前线安全施工窗口限制推进速度",
         "playbook": "imperial-main-force",
         "reviewIssue": 2112,
@@ -125,12 +205,21 @@
         "units": {
           "core": [],
           "choices": [
-            [1805],
-            [441, 474]
+            [
+              1805
+            ],
+            [
+              441,
+              474
+            ]
           ]
         },
-        "buildings": [1806],
-        "techs": [924],
+        "buildings": [
+          1806
+        ],
+        "techs": [
+          924
+        ],
         "weakness": "骑射缺扳指、锁甲。莫纳斯帕成群或占高地仍忌长戟。平地遇密集枪弓，能安全展开并控火防误伤才补重型投石车，否则转场",
         "playbook": "imperial-main-force",
         "when": "保住已有骑士，城堡能连续出兵、能集结时改莫纳斯帕。缺城堡别预支人口减免，翼骑配重骑射是另一整组，怕枪阵分割。",
@@ -143,11 +232,21 @@
         "units": {
           "core": [],
           "choices": [
-            [441, 588, 474],
-            [1805, 588, 6]
+            [
+              441,
+              588,
+              474
+            ],
+            [
+              1805,
+              588,
+              6
+            ]
           ]
         },
-        "techs": [924],
+        "techs": [
+          924
+        ],
         "weakness": "翼骑兵守前排，重投和重装骑射手耗金。重投会误伤，接战前控火。骑射手缺扳指和射手锁甲，怕掷矛手。",
         "playbook": "imperial-main-force",
         "when": "有高地或强化教堂掩护、能分开前后排再推进。城堡能续兵且更需反弓时，整组换莫纳斯帕和精锐掷矛手，保留重投。",
@@ -168,9 +267,14 @@
         "title": "长戟兵＋阿兹瑙里翼骑兵",
         "age": 4,
         "units": {
-          "core": [359, 441]
+          "core": [
+            359,
+            441
+          ]
         },
-        "techs": [924],
+        "techs": [
+          924
+        ],
         "weakness": "纯近战零远程怕强弓；免金仅指训练 0 金，升级与特科研究费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，长戟必须前置承伤、翼骑包抄补员；遇强弓不可无掩护硬冲。",
@@ -182,7 +286,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -194,12 +300,63 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",
         "when": "复用厩转骑士，守线可补长枪。有稳定城堡和可集结的空间才改莫纳斯帕，分散作战别预支编队收益。",
         "next": "到帝王时代后，骑士线有规模且经济允许再考虑重装骑士，否则转低成本前排护后排。"
+      },
+      {
+        "id": "georgians-fun-church-svan-monaspa",
+        "title": "强化教堂五圣物与斯万塔莫纳斯帕",
+        "age": 4,
+        "style": "fun",
+        "funCategory": "tower-push",
+        "units": {
+          "core": [
+            1805
+          ]
+        },
+        "funFieldRows": [
+          {
+            "uid": 1805,
+            "qty": 25
+          }
+        ],
+        "buildings": [
+          1806,
+          235
+        ],
+        "techs": [
+          923
+        ],
+        "duelBuildings": [
+          {
+            "bid": 1806,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 285,
+                "qty": 5,
+                "entry": "deposit"
+              }
+            ]
+          },
+          {
+            "bid": 235,
+            "pos": "front"
+          }
+        ],
+        "sameTopicRouteId": "monaspa-towers",
+        "weakness": "依赖圣物收集数量与高地地形，若敌方重攻城快拆教堂则火力骤降。",
+        "when": "强化教堂存五件圣物射五箭，搭配斯万箭塔穿透伤害与二十五名莫纳斯帕回血叠攻。",
+        "keepOrStop": "圣物不计士兵数也不占阵地实体上限，与单位快捷预设中的三圣物无塔版构成不同。",
+        "next": "需要常规帝王莫纳斯帕加箭塔的稳态人口配比，可切回同题常规路线。",
+        "civNote": "高海拔减伤与骑兵回血进一步放大阵地容错。",
+        "reviewIssue": 2635
       }
     ]
   },
@@ -211,9 +368,15 @@
         "title": "精锐诸葛弩＋轻骑兵＋巨型投石机",
         "age": 4,
         "units": {
-          "core": [559, 546, 331]
+          "core": [
+            559,
+            546,
+            331
+          ]
         },
-        "buildings": [235],
+        "buildings": [
+          235
+        ],
         "weakness": "遇长戟护弓，留轻骑侧袭，补长戟守线，金足可换冠军。野战精锐火矛兵争木金。巨投少量拆防，PK 不带，生产另占一座城堡。",
         "playbook": "imperial-main-force",
         "reviewIssue": 2093,
@@ -224,9 +387,15 @@
         "title": "前线大型箭塔＋驻扎精锐火矛兵＋轻型骑兵＋巨投",
         "age": 4,
         "units": {
-          "core": [1903, 546, 331]
+          "core": [
+            1903,
+            546,
+            331
+          ]
         },
-        "buildings": [235],
+        "buildings": [
+          235
+        ],
         "weakness": "中国没有手推炮和攻城技师，反制敌方火炮需要轻骑接近，受护卫与接敌条件限制",
         "playbook": "imperial-main-force",
         "reviewIssue": 2093,
@@ -237,16 +406,24 @@
         "title": "靶场满配劲弩",
         "age": 4,
         "units": {
-          "core": [492],
+          "core": [
+            492
+          ],
           "choices": [
-            [546],
-            [359]
+            [
+              546
+            ],
+            [
+              359
+            ]
           ]
         },
         "weakness": "劲弩手单轮对高远甲重骑输出弱于精锐诸葛弩，且缺少手推炮与攻城技师",
         "playbook": "imperial-main-force",
         "when": "保留靶场弩群，重骑能直冲选长戟，开阔需要追击才换轻骑。城堡供给足再转诸葛弩，不能把火箭术当诸葛弩增益。",
-        "priorTechs": [100],
+        "priorTechs": [
+          100
+        ],
         "goldTier": "balanced"
       },
       {
@@ -254,7 +431,11 @@
         "title": "重装骑士＋精锐诸葛弩＋巨型投石机",
         "age": 4,
         "units": {
-          "core": [283, 559, 331]
+          "core": [
+            283,
+            559,
+            331
+          ]
         },
         "weakness": "双金高耗，缺游侠、软甲与攻城技师；火箭术不强化诸葛弩",
         "playbook": "imperial-main-force",
@@ -267,7 +448,10 @@
         "title": "长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "纯步兵缺机动切攻城器；免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -280,7 +464,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -291,7 +477,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -307,9 +495,15 @@
         "title": "火枪手＋翼骑兵＋手推炮",
         "age": 4,
         "units": {
-          "core": [5, 441, 36]
+          "core": [
+            5,
+            441,
+            36
+          ]
         },
-        "techs": [507],
+        "techs": [
+          507
+        ],
         "weakness": "火枪与翼骑同耗食物受经济与金流制约；翼骑前排怕强步兵＋劲弩混编正面绞杀，火枪射速慢须防崩线",
         "playbook": "imperial-main-force",
         "when": "骑压减轻再从骆驼转翼骑掩护火枪，炮按需。遇长戟护弓有城堡可试古拉姆配火枪，换重骑护弓才改帝王骆驼，双金吃紧就停新线。",
@@ -322,8 +516,12 @@
         "units": {
           "core": [],
           "choices": [
-            [207],
-            [1749]
+            [
+              207
+            ],
+            [
+              1749
+            ]
           ]
         },
         "weakness": "帝王骆驼兵从马厩补兵，耗食金，适合在开阔地拦截重骑。怕步兵、僧侣和步弓手。",
@@ -346,10 +544,16 @@
         "title": "精锐古拉姆配火枪手或帝王骆驼兵",
         "age": 4,
         "units": {
-          "core": [1749],
+          "core": [
+            1749
+          ],
           "choices": [
-            [5],
-            [207]
+            [
+              5
+            ],
+            [
+              207
+            ]
           ]
         },
         "weakness": "城堡要能补兵，两路都耗双金。长戟护弓时配火枪，重骑护弓时换帝王骆驼，遇冠军护弓别硬接。",
@@ -362,10 +566,16 @@
         "title": "长枪兵＋翼骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [358],
+          "core": [
+            358
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "缺长戟与步兵钢甲，首选纯近战怕强弓；免金仅指训练 0 金，升级费另计",
@@ -379,7 +589,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -391,7 +603,9 @@
         "title": "城堡骆驼兵反骑",
         "age": 3,
         "units": {
-          "core": [329]
+          "core": [
+            329
+          ]
         },
         "weakness": "怕长戟与强步兵正面消耗，追弓时易被骑射拉开",
         "playbook": "castle-camels",
@@ -407,7 +621,11 @@
         "title": "翼骑兵＋火枪手＋手推炮",
         "age": 4,
         "units": {
-          "core": [441, 5, 36]
+          "core": [
+            441,
+            5,
+            36
+          ]
         },
         "weakness": "游侠配掷矛，金足可换重装骆驼护火枪，每名多60金。纯重骑须重估前排数量。遇长戟护弓，有退路可用已有西帕希骑射",
         "playbook": "imperial-main-force",
@@ -419,7 +637,10 @@
         "title": "西帕希重装骑射手＋翼骑兵",
         "age": 4,
         "units": {
-          "core": [474, 441]
+          "core": [
+            474,
+            441
+          ]
         },
         "weakness": "骑射成型依赖前期靶场、马厩科技与城堡研究西帕希骑兵",
         "playbook": "imperial-main-force",
@@ -433,8 +654,12 @@
         "units": {
           "core": [],
           "choices": [
-            [474],
-            [557]
+            [
+              474
+            ],
+            [
+              557
+            ]
           ]
         },
         "weakness": "只适合延续已有火枪或骑射残编，从零双铺会因科技和黄金投入过高而拖延",
@@ -447,7 +672,11 @@
         "title": "重装骆驼兵＋火枪手＋手推炮",
         "age": 4,
         "units": {
-          "core": [330, 5, 36]
+          "core": [
+            330,
+            5,
+            36
+          ]
         },
         "weakness": "双金高耗；近战接敌须手控手推炮点后排，防自动友伤",
         "playbook": "imperial-main-force",
@@ -460,7 +689,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -471,7 +702,10 @@
         "title": "城堡轻骑骑射游猎",
         "age": 3,
         "units": {
-          "core": [546, 39]
+          "core": [
+            546,
+            39
+          ]
         },
         "weakness": "缺长枪兵硬前排，强敌骑贴身或拉扯空间不足时难守阵",
         "playbook": "castle-ca",
@@ -479,7 +713,10 @@
       }
     ],
     "goldTierGaps": {
-      "low": {"kind": "natural-gap", "reason": "缺长枪兵、长戟兵和精锐掷矛手。断金后仅剩翼骑兵袭扰，难以组成正面免金阵容。"}
+      "low": {
+        "kind": "natural-gap",
+        "reason": "缺长枪兵、长戟兵和精锐掷矛手。断金后仅剩翼骑兵袭扰，难以组成正面免金阵容。"
+      }
     }
   },
   {
@@ -490,12 +727,19 @@
         "title": "精锐甲胄骑兵＋长戟兵＋精锐掷矛手＋攻城器",
         "age": 4,
         "units": {
-          "core": [553, 359, 6]
+          "core": [
+            553,
+            359,
+            6
+          ]
         },
         "weakness": "城堡忙时，先靠兵营的折扣长戟和靶场的折扣精锐掷矛撑线。步兵持续压阵再补甲胄、酌研后勤学，长戟挡不住重骑再补重装骆驼",
         "playbook": "imperial-main-force",
         "when": "先沿用折价枪和精矛，敌步兵压线并有城堡才加甲胄。后勤学另计。重骑能绕枪墙时用重装骆驼拦侧，金紧先缓甲胄。",
-        "priorTechs": [197, 98],
+        "priorTechs": [
+          197,
+          98
+        ],
         "goldTier": "balanced"
       },
       {
@@ -503,10 +747,16 @@
         "title": "折扣长戟兵＋火枪手／满配劲弩手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [5],
-            [492]
+            [
+              5
+            ],
+            [
+              492
+            ]
           ]
         },
         "weakness": "火枪与劲弩均畏惧敌方重型投石车、远程攻城器与高远甲重骑切后排",
@@ -519,7 +769,10 @@
         "title": "折扣长戟兵＋折扣精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "缺切攻城机动，只能极低耗撑线；免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -532,7 +785,10 @@
         "title": "封建掷矛长矛防守",
         "age": 2,
         "units": {
-          "core": [7, 93]
+          "core": [
+            7,
+            93
+          ]
         },
         "weakness": "机动差且输出有限，敌人转近战或避开阵地时难扩大战果",
         "playbook": "feudal-skirm-spear",
@@ -543,11 +799,55 @@
         "title": "城堡掷矛长枪防守",
         "age": 3,
         "units": {
-          "core": [6, 358]
+          "core": [
+            6,
+            358
+          ]
         },
         "weakness": "输出偏低且怕近战主力贴近，难以主动拆掉坚固阵地",
         "playbook": "castle-xbow-pike",
         "when": "按敌弓骑比例只升用得到的线。重骑绕开枪墙时转折价骆驼，步兵成群且城堡有空才添甲胄。"
+      },
+      {
+        "id": "byzantines-fun-greek-fire-bbt",
+        "title": "希腊之火双炮塔与后勤学甲胄骑兵",
+        "age": 4,
+        "style": "fun",
+        "funCategory": "tower-push",
+        "units": {
+          "core": [
+            553
+          ]
+        },
+        "funFieldRows": [
+          {
+            "uid": 553,
+            "qty": 24
+          }
+        ],
+        "buildings": [
+          236
+        ],
+        "techs": [
+          464,
+          61
+        ],
+        "duelBuildings": [
+          {
+            "bid": 236,
+            "pos": "front"
+          },
+          {
+            "bid": 236,
+            "pos": "front"
+          }
+        ],
+        "weakness": "双炮塔耗石耗金且怕远距巨投，甲胄骑兵单价高昂，被远程重弩集火损耗大。",
+        "when": "希腊之火让炮塔获得无友伤溅射，配合后勤学践踏甲胄骑兵收割贴塔重骑与步兵海。",
+        "keepOrStop": "炮塔本身无需驻军即可维持满额炮弹，集中兵力保护炮塔免遭冲车贴脸。",
+        "next": "单位快捷预设已收录希腊之火溅射炮塔战例，可一键重现对重冲游侠。",
+        "civNote": "帝王建筑血量加成让双炮塔阵地格外坚挺。",
+        "reviewIssue": 2635
       }
     ]
   },
@@ -559,17 +859,26 @@
         "title": "精锐飞刀女兵配轻型骑兵或冠军剑士",
         "age": 4,
         "units": {
-          "core": [1015],
+          "core": [
+            1015
+          ],
           "choices": [
-            [546],
-            [567]
+            [
+              546
+            ],
+            [
+              567
+            ]
           ]
         },
         "weakness": "飞刀女兵打步兵，轻骑绕侧，别撞长戟。只有飞刀女兵耗金，补兵靠城堡，两线争食。",
         "playbook": "imperial-main-force",
         "when": "城堡能补飞刀女兵、有路绕后时用轻骑。遇长戟护弓，需要正面挡步兵，已有剑士、步兵升级齐且金足再切充裕换冠军剑士。强化轻骑的死士需另研。",
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "high"],
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ],
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "choiceWeaknesses": [
           "飞刀女兵打步兵，轻骑绕侧，别撞长戟。只有飞刀女兵耗金，补兵靠城堡，两线争食。",
@@ -587,24 +896,37 @@
         "units": {
           "core": [],
           "choices": [
-            [283, 330],
-            [567]
+            [
+              283,
+              330
+            ],
+            [
+              567
+            ]
           ]
         },
         "weakness": "死士马厩线需城堡研究且持续耗金，冠军线腿慢怕机动拉扯",
         "playbook": "imperial-main-force",
         "reviewIssue": 2090,
         "goldTier": "high",
-        "choiceGoldTiers": ["high", "balanced"]
+        "choiceGoldTiers": [
+          "high",
+          "balanced"
+        ]
       },
       {
         "id": "malians-pikeman-light-cavalry-zero-gold",
         "title": "高远甲长枪兵＋死士轻型骑兵",
         "age": 4,
         "units": {
-          "core": [358, 546]
+          "core": [
+            358,
+            546
+          ]
         },
-        "techs": [577],
+        "techs": [
+          577
+        ],
         "weakness": "缺长戟与翼骑，纯近战零远程怕强弓；免金仅指训练 0 金，死士研究费与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，高远甲长枪必须前置，死士轻型骑兵侧袭；严禁轻骑前置或省死士。",
@@ -616,7 +938,9 @@
         "title": "封建武士压制",
         "age": 2,
         "units": {
-          "core": [75]
+          "core": [
+            75
+          ]
         },
         "weakness": "怕步弓拉开距离与斥候牵制，追敌过深会拖慢升城",
         "playbook": "feudal-maa",
@@ -627,12 +951,64 @@
         "title": "城堡长剑士续战",
         "age": 3,
         "units": {
-          "core": [77]
+          "core": [
+            77
+          ]
         },
         "weakness": "怕强弓与骑射拉扯，近身前会持续承受火力",
         "playbook": "castle-longswords",
         "when": "留剑士续长剑，轻骑从侧面赶掷矛。城堡有空再改飞刀女兵，停补一条耗金步兵线。",
-        "priorTechs": [222]
+        "priorTechs": [
+          222
+        ]
+      },
+      {
+        "id": "malians-fun-tigui-tc-push",
+        "title": "蛮王城镇中心前推与死士骆驼飞刀",
+        "age": 4,
+        "style": "fun",
+        "funCategory": "fort-tc-push",
+        "units": {
+          "core": [
+            330,
+            1015
+          ]
+        },
+        "funFieldRows": [
+          {
+            "uid": 330,
+            "qty": 16
+          },
+          {
+            "uid": 1015,
+            "qty": 20
+          }
+        ],
+        "buildings": [
+          109
+        ],
+        "techs": [
+          576,
+          577
+        ],
+        "duelBuildings": [
+          {
+            "bid": 109,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 83,
+                "qty": 10
+              }
+            ]
+          }
+        ],
+        "weakness": "依赖前线石木投入与驻村火力，若对手拉开用巨投或远程拆中心则推进受阻。",
+        "when": "蛮王后城镇中心空驻也能射箭，驻十名村民可拉满箭数，配合死士重装骆驼兵与精锐飞刀女兵压阵前推。",
+        "keepOrStop": "城镇中心站稳前线后保持骆驼护翼与飞刀输出，敌方出长戟海时侧翼拉扯清理。",
+        "next": "遇重炮或巨投阵地战时需补轻型骑兵绕侧拆攻城，勿硬顶远程白吃消耗。",
+        "civNote": "建筑木材折减与蛮王科技让前线城镇中心兼具防御与推线趣味。",
+        "reviewIssue": 2635
       }
     ]
   },
@@ -644,7 +1020,9 @@
         "title": "城堡时代象兵→经济允许时精锐象兵",
         "age": 3,
         "units": {
-          "core": [1132]
+          "core": [
+            1132
+          ]
         },
         "weakness": "象兵仍耗食金且缺血统与后两级骑兵护甲，长戟和僧侣阻断接近时须停推",
         "playbook": "castle-main-force",
@@ -655,7 +1033,10 @@
         "title": "精锐象兵＋劲弩手",
         "age": 4,
         "units": {
-          "core": [1134, 492]
+          "core": [
+            1134,
+            492
+          ]
         },
         "weakness": "有弓群且金足再升精锐象兵和劲弩手。用劲弩清长戟，仍要防僧侣招降",
         "playbook": "imperial-main-force",
@@ -667,13 +1048,17 @@
         "title": "缺金持续补兵：双手剑士",
         "age": 4,
         "units": {
-          "core": [473]
+          "core": [
+            473
+          ]
         },
         "weakness": "强征兵役要先花食金研究，之后双手剑士补兵免金，仍怕强弓和重骑。断金只能护住已有劲弩，新训仍耗金",
         "playbook": "imperial-main-force",
         "reviewIssue": 2344,
         "goldTier": "low",
-        "techs": [625]
+        "techs": [
+          625
+        ]
       },
       {
         "id": "malay-elephant-skirmisher-halb-arb",
@@ -682,8 +1067,14 @@
         "units": {
           "core": [],
           "choices": [
-            [1134, 6],
-            [359, 492]
+            [
+              1134,
+              6
+            ],
+            [
+              359,
+              492
+            ]
           ]
         },
         "weakness": "折价象兵在前，精锐掷矛手防弓。只有象兵耗金，缺血统和后两级骑甲，防长戟围攻和僧侣招降。",
@@ -706,7 +1097,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -722,9 +1115,15 @@
         "title": "精锐萨金特卫兵＋前线城楼＋轻骑兵＋巨投",
         "age": 4,
         "units": {
-          "core": [1661, 546, 331]
+          "core": [
+            1661,
+            546,
+            331
+          ]
         },
-        "buildings": [1665],
+        "buildings": [
+          1665
+        ],
         "weakness": "前推衍生高度依赖石源，卫兵驻楼不增箭仅保基础齐射；怕高射程攻城拆楼与远程拉扯，且出巨投与研征招仍须城堡",
         "playbook": "imperial-main-force",
         "when": "有前线石料才升卫兵、沿城楼续兵。轻骑找侧路，巨投另占城堡。缺石已有骑士与弩且锁子甲就绪，可转原单重装骑士加劲弩，别假设有翼骑。",
@@ -735,9 +1134,14 @@
         "title": "前线城楼＋劲弩手＋轻型骑兵",
         "age": 4,
         "units": {
-          "core": [492, 546]
+          "core": [
+            492,
+            546
+          ]
         },
-        "buildings": [1665],
+        "buildings": [
+          1665
+        ],
         "weakness": "前推耗石，村民久驻误工。轻骑难切长戟护炮和墙后巨投，斥候线止于轻骑。默认野战不含城楼，缺石可看骑士线",
         "playbook": "imperial-main-force",
         "reviewIssue": 2113,
@@ -748,9 +1152,14 @@
         "title": "缺石野战 · 重装骑士＋劲弩手",
         "age": 4,
         "units": {
-          "core": [283, 492]
+          "core": [
+            283,
+            492
+          ]
         },
-        "techs": [757],
+        "techs": [
+          757
+        ],
         "weakness": "已有骑士线、劲弩和充足黄金，且已在城堡研究锁子甲时再考虑。两兵都耗金，仍怕强弓，野战不计城楼火力",
         "playbook": "imperial-main-force",
         "reviewIssue": 2113,
@@ -761,10 +1170,16 @@
         "title": "减伤长戟兵＋轻型骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [546],
-            [6]
+            [
+              546
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "止步轻骑、掷矛缺扳指与射手锁甲；免金仅指训练 0 金，升级费另计",
@@ -778,7 +1193,9 @@
         "title": "封建萨金特前推",
         "age": 2,
         "units": {
-          "core": [1660]
+          "core": [
+            1660
+          ]
         },
         "weakness": "依赖石料与前推城楼，建设受阻时成型明显变慢",
         "playbook": "feudal-special-infantry",
@@ -789,12 +1206,67 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",
         "when": "缺前推空间沿厩出骑士，留步弓升弩压枪。前线能安全续建城楼时才改由卫兵推进，机动不足别追远。",
         "next": "到帝王时代后，骑士线有规模且经济允许再考虑重装骑士，否则转低成本前排护后排。"
+      },
+      {
+        "id": "sicilians-fun-donjon-serjeant",
+        "title": "双城楼驻劲弩与精锐萨金特卫兵",
+        "age": 4,
+        "style": "fun",
+        "funCategory": "fort-tc-push",
+        "units": {
+          "core": [
+            1659
+          ]
+        },
+        "funFieldRows": [
+          {
+            "uid": 1659,
+            "qty": 30
+          }
+        ],
+        "buildings": [
+          1665
+        ],
+        "techs": [
+          756
+        ],
+        "duelBuildings": [
+          {
+            "bid": 1665,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 492,
+                "qty": 5
+              }
+            ]
+          },
+          {
+            "bid": 1665,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 492,
+                "qty": 5
+              }
+            ]
+          }
+        ],
+        "sameTopicRouteId": "sicilians-donjon-arbalester-light-cavalry",
+        "weakness": "城楼耗石高于普通箭塔且萨金特偏慢，怕火炮与远程攻城风筝消耗。",
+        "when": "两座前线城楼各驻五名劲弩手拉满副箭火力，三十名精锐萨金特卫兵顶前线抗伤害。",
+        "keepOrStop": "第一次十字军东征偏战略招兵与抗招降，不计入战斗数值科技，仍可体验城楼联动。",
+        "next": "想要城楼配合劲弩手与轻型骑兵的稳态配比，可点同题常规路线切换。",
+        "civNote": "减免额外伤害加成使城楼萨金特前排更耐打。",
+        "reviewIssue": 2635
       }
     ]
   },
@@ -806,25 +1278,40 @@
         "title": "精锐近卫军＋长戟兵／冠军剑士",
         "age": 4,
         "units": {
-          "core": [761],
+          "core": [
+            761
+          ],
           "choices": [
-            [359],
-            [567]
+            [
+              359
+            ],
+            [
+              567
+            ]
           ]
         },
-        "techs": [16, 457],
+        "techs": [
+          16,
+          457
+        ],
         "weakness": "缺步兵钢甲。城堡可出近卫军，改从兵营出须先在城堡研究无政府。重骑多配长戟，遇强步兵护弓可多花金换冠军。拆防另加手推炮",
         "playbook": "imperial-main-force",
         "when": "从城堡版转兵营版先研无政府，精锐另升。长戟挡骑，敌剑士多、金够才换冠军。两兵若同营会排队，炮不在默认组。",
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "high"]
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "goths-halberdier-skirmisher-zero-gold",
         "title": "折扣长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "缺步兵钢甲，纯步兵缺机动切攻城；免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -837,7 +1324,9 @@
         "title": "封建武士压制",
         "age": 2,
         "units": {
-          "core": [75]
+          "core": [
+            75
+          ]
         },
         "weakness": "怕步弓拉开距离与斥候牵制，追敌过深会拖慢升城",
         "playbook": "feudal-maa",
@@ -848,12 +1337,16 @@
         "title": "城堡长剑士续战",
         "age": 3,
         "units": {
-          "core": [77]
+          "core": [
+            77
+          ]
         },
         "weakness": "怕强弓与骑射拉扯，近身前会持续承受火力",
         "playbook": "castle-longswords",
         "when": "存剑升长剑。弓压且已有城堡先出城堡版近卫军，研无政府后才开兵营版。若对手转剑士别继续盲补近卫。",
-        "priorTechs": [222]
+        "priorTechs": [
+          222
+        ]
       }
     ]
   },
@@ -865,10 +1358,16 @@
         "title": "精锐高丽战车／折扣劲弩手＋长戟兵",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [829],
-            [492]
+            [
+              829
+            ],
+            [
+              492
+            ]
           ]
         },
         "weakness": "战车出手慢，须靠长戟掩护。遇步兵护弓且城堡忙，靶场可补劲弩，省木但成群更费金。推进按需另补攻城器。",
@@ -881,10 +1380,16 @@
         "title": "前线箭塔＋驻扎精锐火矛兵＋攻城器",
         "age": 4,
         "units": {
-          "core": [1903]
+          "core": [
+            1903
+          ]
         },
-        "buildings": [235],
-        "techs": [486],
+        "buildings": [
+          235
+        ],
+        "techs": [
+          486
+        ],
         "weakness": "驻军占人口且箭塔耗石，前线施工被骚扰时投入难以回收",
         "playbook": "imperial-main-force",
         "reviewIssue": 2114,
@@ -895,10 +1400,16 @@
         "title": "精锐火矛兵＋精锐高丽战车／折木劲弩手",
         "age": 4,
         "units": {
-          "core": [1903],
+          "core": [
+            1903
+          ],
           "choices": [
-            [829],
-            [492]
+            [
+              829
+            ],
+            [
+              492
+            ]
           ]
         },
         "weakness": "木金消耗大且怕重投、手推炮拆阵；无城堡可改用劲弩手",
@@ -912,7 +1423,10 @@
         "title": "折木长戟兵＋折木精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "纯步兵缺机动切攻城；免金仅指训练 0 金，升级与特科研究费另计",
         "playbook": "imperial-main-force",
@@ -925,7 +1439,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -936,11 +1452,66 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
         "when": "沿靶场升级弩手，骑压补长枪。城堡有空、能保护慢出手后排再换战车；不够石就留弩。"
+      },
+      {
+        "id": "koreans-fun-fire-lancer-keep",
+        "title": "邑城双箭塔与驻塔精锐火矛兵",
+        "age": 4,
+        "style": "fun",
+        "funCategory": "tower-push",
+        "units": {
+          "core": [
+            1903
+          ]
+        },
+        "funFieldRows": [
+          {
+            "uid": 1903,
+            "qty": 25
+          }
+        ],
+        "buildings": [
+          235
+        ],
+        "techs": [
+          486
+        ],
+        "duelBuildings": [
+          {
+            "bid": 235,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 1903,
+                "qty": 5
+              }
+            ]
+          },
+          {
+            "bid": 235,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 1903,
+                "qty": 5
+              }
+            ]
+          }
+        ],
+        "sameTopicRouteId": "koreans-fire-lancer-garrison",
+        "weakness": "双箭塔需石料支撑，驻塔十名火矛不参与野战拉扯，怕远射巨投或冲车集火。",
+        "when": "邑城将大型箭塔射程拉至十三格，每座驻五名精锐火矛兵兼顾增箭与爆塔弹出清冲车。",
+        "keepOrStop": "敌方重骑贴塔时让塔内火矛齐射配合外围火矛拦截，避免无谓送兵。",
+        "next": "对照常规帝王前线箭塔路线体验一百一十三人规模稳态配比，本卡聚焦驻塔阵地试玩。",
+        "civNote": "远程与步兵木材减半且塔升级免费，非常适合双塔推线。",
+        "reviewIssue": 2635
       }
     ]
   },
@@ -954,8 +1525,12 @@
         "units": {
           "core": [],
           "choices": [
-            [1372],
-            [1910]
+            [
+              1372
+            ],
+            [
+              1910
+            ]
           ]
         },
         "weakness": "开阔地可单用草原枪。先保前排数量，阵地压制再补掷弹兵或重型火箭推车。四种兵都耗金，铁浮屠的近战盾不挡远程攻击。",
@@ -968,10 +1543,17 @@
         "title": "前线大型箭塔＋精锐火矛兵＋翼骑＋攻城器",
         "age": 4,
         "units": {
-          "core": [1903, 441]
+          "core": [
+            1903,
+            441
+          ]
         },
-        "buildings": [235],
-        "techs": [996],
+        "buildings": [
+          235
+        ],
+        "techs": [
+          996
+        ],
         "weakness": "石料紧且城堡挤占塔料，收村驻塔会停工，出塔火矛缺钢甲，翼骑绕切攻城器受护卫与地形限制",
         "playbook": "imperial-main-force",
         "reviewIssue": 2100,
@@ -984,8 +1566,14 @@
         "units": {
           "core": [],
           "choices": [
-            [1910, 1372],
-            [1903, 1372]
+            [
+              1910,
+              1372
+            ],
+            [
+              1903,
+              1372
+            ]
           ]
         },
         "weakness": "双金正面耗金高且铁浮屠占城堡产能；怕纯长戟海，火矛变体怕强弓拉扯",
@@ -999,10 +1587,16 @@
         "title": "长戟兵＋翼骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "首选纯近战怕强弓与纯长戟海；免金仅指训练 0 金，升级费另计",
@@ -1016,13 +1610,21 @@
         "title": "城堡草原枪兵＋提前攻城技师火箭推车／弩炮",
         "age": 3,
         "units": {
-          "core": [1370],
+          "core": [
+            1370
+          ],
           "choices": [
-            [1904],
-            [279]
+            [
+              1904
+            ],
+            [
+              279
+            ]
           ]
         },
-        "techs": [377],
+        "techs": [
+          377
+        ],
         "weakness": "草原枪依赖窄口与巡逻叠兵且无骑士系，严禁开阔地遭长枪包抄或吃重投溅射，双金线须控金流",
         "playbook": "castle-siege-support",
         "when": "收窄接敌面再让草原枪护火箭推车，双金不足缩攻城。弩炮是互斥后排，攻城技师可提前研。步兵多另看掷弹兵，不预设无友伤。"
@@ -1032,7 +1634,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -1051,9 +1655,15 @@
         "units": {
           "core": [],
           "choices": [
-            [2701],
-            [2704],
-            [492]
+            [
+              2701
+            ],
+            [
+              2704
+            ],
+            [
+              492
+            ]
           ]
         },
         "weakness": "撒克逊无手推炮，缺鼓风炉与骑兵钢甲",
@@ -1066,9 +1676,15 @@
         "title": "长戟兵＋中置中型投石车＋劲弩手",
         "age": 4,
         "units": {
-          "core": [359, 550, 492]
+          "core": [
+            359,
+            550,
+            492
+          ]
         },
-        "techs": [1464],
+        "techs": [
+          1464
+        ],
         "weakness": "中投有友伤且本阵缺骑兵追击；遇手推炮或超长弓拉扯须换瓦兰吉卫队",
         "playbook": "imperial-main-force",
         "when": "黄金充足且需零城堡队列推进时启用，长戟前置、中投居中、劲弩后排；须控火防误伤，城堡留给巨投。",
@@ -1082,17 +1698,28 @@
         "units": {
           "core": [],
           "choices": [
-            [359, 492],
-            [2704, 492]
+            [
+              359,
+              492
+            ],
+            [
+              2704,
+              492
+            ]
           ]
         },
-        "techs": [1464],
+        "techs": [
+          1464
+        ],
         "weakness": "长戟兵挡重骑，劲弩手在后排射击，只有劲弩手耗金。步兵要研究盾墙并聚在一起才有额外护甲。",
         "playbook": "imperial-main-force",
         "when": "重骑压线先留长戟。遇长戟护弓或超远程拉扯，金足再切充裕换精锐瓦兰吉卫队。步兵折扣取决于实控的城镇中心和城堡数量。",
         "reviewIssue": 2355,
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "high"],
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ],
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "choiceWeaknesses": [
           "长戟兵挡重骑，劲弩手在后排射击，只有劲弩手耗金。步兵要研究盾墙并聚在一起才有额外护甲。",
@@ -1108,10 +1735,17 @@
         "title": "前线箭塔（后期大型箭塔）＋精锐扈从＋巨投",
         "age": 4,
         "units": {
-          "core": [2706, 331]
+          "core": [
+            2706,
+            331
+          ]
         },
-        "buildings": [235],
-        "techs": [1464],
+        "buildings": [
+          235
+        ],
+        "techs": [
+          1464
+        ],
         "weakness": "前线箭塔投入受石料、安全施工窗口和城堡产能限制",
         "playbook": "imperial-main-force",
         "reviewIssue": 2103,
@@ -1122,9 +1756,14 @@
         "title": "大型箭塔＋劲弩手＋翼骑兵",
         "age": 4,
         "units": {
-          "core": [492, 441]
+          "core": [
+            492,
+            441
+          ]
         },
-        "buildings": [235],
+        "buildings": [
+          235
+        ],
         "weakness": "无手推炮，缺鼓风炉与骑兵钢甲；枪兵封侧路时翼骑难切入，拆防仍须预留城堡队列出巨投",
         "playbook": "imperial-main-force",
         "reviewIssue": 2103,
@@ -1135,9 +1774,14 @@
         "title": "盾墙长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
-        "techs": [1464],
+        "techs": [
+          1464
+        ],
         "weakness": "纯步兵缺机动切攻城；免金仅指训练 0 金，盾墙与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，长戟前置成群触发盾墙、精锐掷矛反弓；有金后回均衡或高金主线。",
@@ -1149,7 +1793,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -1160,11 +1806,66 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
         "when": "既有弓升弩，重骑来补长枪，敌枪多时可用瓦兰吉卫队接。按实控城镇中心和城堡核折价，不预设满折扣。"
+      },
+      {
+        "id": "saxons-fun-retainer-keep",
+        "title": "双箭塔盾墙与精锐扈从部队",
+        "age": 4,
+        "style": "fun",
+        "funCategory": "tower-push",
+        "units": {
+          "core": [
+            2706
+          ]
+        },
+        "funFieldRows": [
+          {
+            "uid": 2706,
+            "qty": 30
+          }
+        ],
+        "buildings": [
+          235
+        ],
+        "techs": [
+          1464
+        ],
+        "duelBuildings": [
+          {
+            "bid": 235,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 2706,
+                "qty": 5
+              }
+            ]
+          },
+          {
+            "bid": 235,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 2706,
+                "qty": 5
+              }
+            ]
+          }
+        ],
+        "sameTopicRouteId": "saxons-retainer-tower",
+        "weakness": "反重骑与重型冲车偏吃力，建议补长戟兵护塔；弹道随机掷骰使单局与均值有波动。",
+        "when": "文明自动让大型箭塔基础箭矢翻倍，搭配盾墙精锐扈从部队在双塔下反制枪弓阵线。",
+        "keepOrStop": "对方拉扯劲弩时靠塔防与盾墙护甲推进，若遇游侠冲车组合及时补反骑。",
+        "next": "本阵地专注盾墙双塔试打，需要巨投攻城配比可切回同题常规路线。",
+        "civNote": "单局与多局均值可能因箭矢未命中掷骰产生自然差异。",
+        "reviewIssue": 2635
       }
     ]
   },
@@ -1176,7 +1877,10 @@
         "title": "游侠＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [569, 6]
+          "core": [
+            569,
+            6
+          ]
         },
         "weakness": "游侠耗金，掷矛射程短，怕骑射拉扯。烈堤司无视护甲，可用长戟兵掩护已有火枪手集火。敌少且能安全操作时才考虑僧侣招降",
         "playbook": "imperial-main-force",
@@ -1188,7 +1892,10 @@
         "title": "长戟兵＋火枪手",
         "age": 4,
         "units": {
-          "core": [359, 5]
+          "core": [
+            359,
+            5
+          ]
         },
         "weakness": "长戟与火枪推进缓慢，怕弓手、骑射手和投石车持续拉扯",
         "playbook": "imperial-main-force",
@@ -1200,7 +1907,10 @@
         "title": "精锐条顿骑士＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [554, 6]
+          "core": [
+            554,
+            6
+          ]
         },
         "weakness": "精锐条顿骑士移动慢且依赖城堡产能，怕被长射程弓手拉扯风筝",
         "playbook": "imperial-main-force",
@@ -1212,13 +1922,21 @@
         "title": "守点补充 · 火枪驻塔＋已有重骑",
         "age": 4,
         "units": {
-          "core": [5],
+          "core": [
+            5
+          ],
           "choices": [
-            [283],
-            [569]
+            [
+              283
+            ],
+            [
+              569
+            ]
           ]
         },
-        "buildings": [235],
+        "buildings": [
+          235
+        ],
         "weakness": "无轻骑且缺畜牧、双金负担重，满科技驻火枪低于弹丸上限；金紧或长戟护炮忌硬起游侠，改留塔外长戟、远程或手推炮",
         "playbook": "imperial-main-force",
         "reviewIssue": 2133,
@@ -1229,7 +1947,10 @@
         "title": "高近甲长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "掷矛缺护腕且无轻骑，纯步兵缺机动切攻城；免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -1242,7 +1963,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -1254,11 +1977,55 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",
         "when": "同厩另造骑士，原斥候留视野。弓群多补精矛，重骑压线用长枪，敌方无视护甲时别指望近甲硬接。"
+      },
+      {
+        "id": "teutons-fun-crenellations-tk",
+        "title": "开垛口城堡与精锐条顿骑士龟壳",
+        "age": 4,
+        "style": "fun",
+        "funCategory": "fort-tc-push",
+        "units": {
+          "core": [
+            554
+          ]
+        },
+        "funFieldRows": [
+          {
+            "uid": 554,
+            "qty": 20
+          }
+        ],
+        "buildings": [
+          82
+        ],
+        "techs": [
+          11
+        ],
+        "duelBuildings": [
+          {
+            "bid": 82,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 554,
+                "qty": 10
+              }
+            ]
+          }
+        ],
+        "weakness": "条顿骑士移速慢、怕风筝火枪与成群巨投，切忌脱离城堡射程追击。",
+        "when": "开垛口让城堡射程达到十三格且步兵驻守可射箭，十名驻堡骑士加二十名野战肉搏推进。",
+        "keepOrStop": "守在城堡火力圈内迎击冲车与重骑，用高护甲打交换比。",
+        "next": "单位快捷预设已收录同构阵前开垛口堡垒战例，可直接对比法兰克游侠。",
+        "civNote": "近射孔免费且城堡驻容与火力极具阵地威慑。",
+        "reviewIssue": 2635
       }
     ]
   },
@@ -1270,17 +2037,26 @@
         "title": "游侠配精锐掷矛手或精锐掷斧兵",
         "age": 4,
         "units": {
-          "core": [569],
+          "core": [
+            569
+          ],
           "choices": [
-            [6],
-            [531]
+            [
+              6
+            ],
+            [
+              531
+            ]
           ]
         },
         "weakness": "只有主攻的游侠耗金。精锐掷矛手用木材和食物，防远程和长戟，但缺护腕与射手锁甲。两线争食，怕大群骆驼。",
         "playbook": "imperial-main-force",
         "when": "骑士成群、有储金再升游侠。敌方以远程为主或用长戟护弓时留精锐掷矛手。遇冠军剑士等强步兵护弓，金足且城堡能续兵才切到充裕档，换掷斧兵。两种搭档二选一。",
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "high"],
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ],
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "choiceWeaknesses": [
           "只有主攻的游侠耗金。精锐掷矛手用木材和食物，防远程和长戟，但缺护腕与射手锁甲。两线争食，怕大群骆驼。",
@@ -1296,20 +2072,28 @@
         "title": "重装骑马弩＋轻骑",
         "age": 4,
         "units": {
-          "core": [2701, 546]
+          "core": [
+            2701,
+            546
+          ]
         },
         "weakness": "骑马弩持续占用木材与黄金，轻骑占用食物",
         "playbook": "imperial-main-force",
         "reviewIssue": 2344,
         "goldTier": "balanced",
-        "techs": [1496]
+        "techs": [
+          1496
+        ]
       },
       {
         "id": "franks-throwing-axeman-light-cav",
         "title": "精锐掷斧＋轻骑",
         "age": 4,
         "units": {
-          "core": [531, 546]
+          "core": [
+            531,
+            546
+          ]
         },
         "weakness": "掷斧与轻骑共同消耗食物，掷斧另需黄金",
         "playbook": "imperial-main-force",
@@ -1321,7 +2105,10 @@
         "title": "长戟兵＋轻型骑兵",
         "age": 4,
         "units": {
-          "core": [359, 546]
+          "core": [
+            359,
+            546
+          ]
         },
         "weakness": "纯近战零远程，怕强弓与强步兵；免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -1334,7 +2121,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -1346,7 +2135,9 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",
@@ -1362,7 +2153,10 @@
         "title": "转场 · 轻骑＋精锐藤弓兵",
         "age": 4,
         "units": {
-          "core": [546, 1131]
+          "core": [
+            546,
+            1131
+          ]
         },
         "weakness": "侧翼封死、退路可能被骑兵截断时，机动优势难发挥",
         "playbook": "imperial-main-force",
@@ -1374,9 +2168,14 @@
         "title": "守线 · 长戟兵＋精锐藤弓兵",
         "age": 4,
         "units": {
-          "core": [359, 1131]
+          "core": [
+            359,
+            1131
+          ]
         },
-        "techs": [629],
+        "techs": [
+          629
+        ],
         "weakness": "骑兵封路时换长戟守线。藤弓等量时训练用金相同，仍需城堡和木金。长戟另需食木、兵营升级和人口。",
         "playbook": "imperial-main-force",
         "reviewIssue": 2352,
@@ -1387,7 +2186,10 @@
         "title": "正面主路 · 象兵＋帝王掷矛手",
         "age": 4,
         "units": {
-          "core": [1132, 1155]
+          "core": [
+            1132,
+            1155
+          ]
         },
         "weakness": "象兵怕成群长戟与僧侣牵制，通道狭窄或支援不足时推进容易停滞",
         "playbook": "imperial-main-force",
@@ -1399,9 +2201,14 @@
         "title": "守点补充 · 火矛驻塔",
         "age": 4,
         "units": {
-          "core": [1903, 546]
+          "core": [
+            1903,
+            546
+          ]
         },
-        "buildings": [235],
+        "buildings": [
+          235
+        ],
         "weakness": "缺建筑学与鼓风炉，塔外近战和清炮能力弱，火矛驻塔只适合守点",
         "playbook": "imperial-main-force",
         "reviewIssue": 2097,
@@ -1412,13 +2219,21 @@
         "title": "精锐象兵＋精锐藤弓兵／劲弩手",
         "age": 4,
         "units": {
-          "core": [1134],
+          "core": [
+            1134
+          ],
           "choices": [
-            [1131],
-            [492]
+            [
+              1131
+            ],
+            [
+              492
+            ]
           ]
         },
-        "techs": [628],
+        "techs": [
+          628
+        ],
         "weakness": "象兵忌密集长戟与僧侣，推进慢；藤弓或劲弩都持续耗木金",
         "playbook": "imperial-main-force",
         "when": "黄金充足且有城堡补藤弓时启用，象兵前排承伤；无城堡或城堡队列紧张时切劲弩手，先清枪阵再推进。",
@@ -1430,9 +2245,14 @@
         "title": "长戟兵＋帝王掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 1155]
+          "core": [
+            359,
+            1155
+          ]
         },
-        "techs": [629],
+        "techs": [
+          629
+        ],
         "weakness": "纯步兵缺机动切攻城；免金仅指训练 0 金，升级与特科研究费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，长戟挡骑、帝王掷矛反弓；免金不覆盖升级和纸币研究。",
@@ -1444,7 +2264,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -1455,7 +2277,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -1471,13 +2295,21 @@
         "title": "精锐烈堤司配精锐掷矛手或长戟兵",
         "age": 4,
         "units": {
-          "core": [1236],
+          "core": [
+            1236
+          ],
           "choices": [
-            [6],
-            [359]
+            [
+              6
+            ],
+            [
+              359
+            ]
           ]
         },
-        "techs": [692],
+        "techs": [
+          692
+        ],
         "weakness": "弓多留掷矛，纯重骑压线换长戟。烈堤司靠城堡补兵。每件驻守圣物只给骑士系和烈堤司加一攻，最多加四。攻城另补。",
         "playbook": "imperial-main-force",
         "when": "有城堡且敌高甲再让烈堤司替骑士。弓多用精矛，重骑能贴换长戟。按实驻圣物计攻击，不预设满加成。",
@@ -1488,7 +2320,10 @@
         "title": "波兰翼骑兵＋火枪手",
         "age": 4,
         "units": {
-          "core": [1707, 5]
+          "core": [
+            1707,
+            5
+          ]
         },
         "weakness": "波兰翼骑兵不享圣物加攻，忌硬冲长戟护弓。两线不占城堡队列，但每补一名火枪手仍需 50 金，断金只能用存量火枪。",
         "playbook": "imperial-main-force",
@@ -1500,7 +2335,10 @@
         "title": "精锐烈堤司＋火枪手",
         "age": 4,
         "units": {
-          "core": [1236, 5]
+          "core": [
+            1236,
+            5
+          ]
         },
         "weakness": "烈堤司受城堡产能约束且忌密集长戟；火枪须先研化学",
         "playbook": "imperial-main-force",
@@ -1513,9 +2351,14 @@
         "title": "塔盾长戟兵＋塔盾精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
-        "techs": [692],
+        "techs": [
+          692
+        ],
         "weakness": "纯步兵缺机动切攻城器；免金仅指训练 0 金，塔盾与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，塔盾长戟挡骑、精锐掷矛反弓；有金后回均衡主路。",
@@ -1527,7 +2370,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -1539,7 +2384,9 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",
@@ -1555,9 +2402,14 @@
         "title": "精锐奥布奇＋波兰翼骑",
         "age": 4,
         "units": {
-          "core": [1703, 1707]
+          "core": [
+            1703,
+            1707
+          ]
         },
-        "techs": [783],
+        "techs": [
+          783
+        ],
         "weakness": "战锤兵与翼骑兵同耗食物且护甲需分线升级，城堡产能不足时成型变慢",
         "playbook": "imperial-main-force",
         "reviewIssue": 2091,
@@ -1568,9 +2420,14 @@
         "title": "劲弩手＋波兰翼骑",
         "age": 4,
         "units": {
-          "core": [492, 1707]
+          "core": [
+            492,
+            1707
+          ]
         },
-        "techs": [783],
+        "techs": [
+          783
+        ],
         "weakness": "劲弩无波兰专属加成且缺射手锁甲，翼骑也缺骑兵钢甲，正面硬拼需谨慎",
         "playbook": "imperial-main-force",
         "when": "保已有弩群、需机动时转翼骑配劲弩。贵族特权不折翼骑；列克提克遗产另研。没弓基础先沿用骑士，别套游侠或长戟。",
@@ -1581,9 +2438,13 @@
         "title": "贵族特权骑士/重装骑士海＋支援",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
-        "techs": [782],
+        "techs": [
+          782
+        ],
         "weakness": "折扣只省骑士黄金，波兰缺游侠长戟与骑兵钢甲，反骑与强弓仍会压制推进",
         "playbook": "castle-knights",
         "when": "同厩改骑士，枪多留弓升弩，防骑补长枪。城堡贵族特权未研按原金价，不能以采石伴金担保不断兵。",
@@ -1594,7 +2455,10 @@
         "title": "精锐奥布奇战锤兵＋劲弩手",
         "age": 4,
         "units": {
-          "core": [1703, 492]
+          "core": [
+            1703,
+            492
+          ]
         },
         "weakness": "剥甲协同正面强，但城堡产能受限；劲弩缺射手锁甲，遇长程拉扯或重投补手推炮",
         "playbook": "imperial-main-force",
@@ -1607,9 +2471,14 @@
         "title": "长枪兵＋列克提克波兰翼骑兵",
         "age": 4,
         "units": {
-          "core": [358, 1707]
+          "core": [
+            358,
+            1707
+          ]
         },
-        "techs": [783],
+        "techs": [
+          783
+        ],
         "weakness": "纯近战零远程怕强弓；免金仅指训练 0 金，升级与特科费另计",
         "playbook": "imperial-main-force",
         "when": "断金残局启用且严格长枪前置承伤；只要有采石伴生金或圣物，优先保 20 金奥布奇＋翼骑。",
@@ -1621,7 +2490,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -1638,9 +2509,13 @@
         "title": "前线营垒＋保加利亚骑兵＋攻城器",
         "age": 3,
         "units": {
-          "core": [1254]
+          "core": [
+            1254
+          ]
         },
-        "buildings": [1251],
+        "buildings": [
+          1251
+        ],
         "weakness": "营垒前移受石料与空间限制，马镫与巨投仍赖城堡；虽凭下马可抗游侠与长戟，仍怕满配冠军剑士海且无手推炮",
         "playbook": "castle-main-force",
         "when": "石、前线空间和营垒齐备才续营垒版骑兵。缺石留免费升阶长剑，枪阵密且有木金再补弩炮。营垒不能代研马镫。"
@@ -1650,18 +2525,29 @@
         "title": "重装骑射手配翼骑兵或重装骑士",
         "age": 4,
         "units": {
-          "core": [474],
+          "core": [
+            474
+          ],
           "choices": [
-            [441],
-            [283]
+            [
+              441
+            ],
+            [
+              283
+            ]
           ]
         },
-        "techs": [685],
+        "techs": [
+          685
+        ],
         "weakness": "翼骑兵护住重装骑射手，只有骑射手耗金。骑射手缺射手锁甲，怕掷矛手和长弓兵，翼骑兵别硬冲长戟。",
         "playbook": "imperial-main-force",
         "reviewIssue": 2104,
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "high"],
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ],
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "when": "用食物补前排，把木材和黄金留给骑射手。马镫需另研。已有骑士线、能负担两线用金时，再切充裕换重装骑士。",
         "choiceWeaknesses": [
@@ -1678,29 +2564,49 @@
         "title": "协议双手剑＋攻城",
         "age": 4,
         "units": {
-          "core": [473],
+          "core": [
+            473
+          ],
           "choices": [
-            [588],
-            [548],
-            [542]
+            [
+              588
+            ],
+            [
+              548
+            ],
+            [
+              542
+            ]
           ]
         },
-        "techs": [686],
+        "techs": [
+          686
+        ],
         "weakness": "步兵腿短、远甲低，怕强弓。重投清密集兵要控火防误伤，难控可换重弩炮。拆防选重冲。协议须在城堡研究，营垒也不能出巨投",
         "playbook": "imperial-main-force",
         "when": "已有剑士和城堡才把协议加进双手剑。敌军密集且能控火选重投，拆防才用重冲，难控火换重弩炮。无城堡先保免费剑士升级。",
         "goldTier": "high",
-        "choiceGoldTiers": ["high", "balanced", "high"]
+        "choiceGoldTiers": [
+          "high",
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "bulgarians-halberdier-trash-zero-gold",
         "title": "长戟兵＋马镫翼骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "缺射手锁甲与双人锯，首选纯近战怕强弓；免金仅指训练 0 金，马镫与升级费另计",
@@ -1714,12 +2620,57 @@
         "title": "封建武士压制",
         "age": 2,
         "units": {
-          "core": [75]
+          "core": [
+            75
+          ]
         },
         "weakness": "怕步弓拉开距离与斥候牵制，追敌过深会拖慢升城",
         "playbook": "feudal-maa",
         "when": "用免费升阶武士前压。遇斥候留矛，群弓来改掷矛，不规划本族缺的弩手。",
         "next": "到城堡时代后，已有步兵链可续升长剑士；远程压力太大时改走骑士或文明特色兵。"
+      },
+      {
+        "id": "bulgarians-fun-krepost-konnik",
+        "title": "前线营垒与马镫精锐保加利亚骑兵",
+        "age": 4,
+        "style": "fun",
+        "funCategory": "fort-tc-push",
+        "units": {
+          "core": [
+            1255
+          ]
+        },
+        "funFieldRows": [
+          {
+            "uid": 1255,
+            "qty": 20
+          }
+        ],
+        "buildings": [
+          1251
+        ],
+        "techs": [
+          685
+        ],
+        "duelBuildings": [
+          {
+            "bid": 1251,
+            "pos": "front",
+            "garrison": [
+              {
+                "uid": 1227,
+                "qty": 10
+              }
+            ]
+          }
+        ],
+        "sameTopicRouteId": "bulgarians-krepost-konnik",
+        "weakness": "营垒射程与血量逊于城堡，面对大规模长戟海加攻城器时难以强拆。",
+        "when": "半价营垒驻十名精锐保加利亚骑兵兼顾齐射与爆楼弹出，马镫大幅提高骑兵挥砍速度。",
+        "keepOrStop": "下马二阶段仍能死战拖时间，但要注意避免营垒被远距离巨投白拆。",
+        "next": "同题常规路线位于城堡时代，切换时会保留城堡时代与原路线定位。",
+        "civNote": "野战与驻军为同一单位主次编号，入战自动规范显示。",
+        "reviewIssue": 2635
       }
     ]
   },
@@ -1731,10 +2682,19 @@
         "title": "城堡＋精锐马扎尔骠骑＋重装骑射手＋巨投",
         "age": 4,
         "units": {
-          "core": [871, 474, 331]
+          "core": [
+            871,
+            474,
+            331
+          ]
         },
-        "buildings": [82],
-        "techs": [514, 515],
+        "buildings": [
+          82
+        ],
+        "techs": [
+          514,
+          515
+        ],
         "weakness": "有退路用骠骑，研究科维尼安军队后才从35食45金改为80食。重骑压线补兵营长戟，巨投占城堡又要机动可先用马厩翼骑",
         "playbook": "imperial-main-force",
         "when": "重骑射保量，有退路让骠骑绕后，重骑贴身改长戟。科维尼安未研仍耗金，反曲弓另研。巨投占城堡时可用马厩翼骑。",
@@ -1745,9 +2705,15 @@
         "title": "游侠＋反曲弓重装骑射手＋巨型投石机",
         "age": 4,
         "units": {
-          "core": [569, 474, 331]
+          "core": [
+            569,
+            474,
+            331
+          ]
         },
-        "techs": [515],
+        "techs": [
+          515
+        ],
         "weakness": "双金高研费，忌长戟海正撞；游侠与骑射持续吃金",
         "playbook": "imperial-main-force",
         "when": "金足推进时游侠承伤、反曲弓重装骑射手输出、巨投拆防；金流下滑或城堡产能不足退回骠骑主路。",
@@ -1761,12 +2727,22 @@
         "units": {
           "core": [],
           "choices": [
-            [871, 6],
-            [359, 871]
+            [
+              871,
+              6
+            ],
+            [
+              359,
+              871
+            ]
           ]
         },
-        "buildings": [82],
-        "techs": [514],
+        "buildings": [
+          82
+        ],
+        "techs": [
+          514
+        ],
         "weakness": "未研科维尼安军队，马扎尔骠骑仍耗金，占城堡队列。掷矛手防弓。研究后训练免金，升级与特科费另计。",
         "playbook": "imperial-main-force",
         "when": "城堡续骠骑，精锐掷矛手应对远程。遇重骑压线换长戟兵在前。未研究科维尼安军队时，每名骠骑要 35 食、45 金。",
@@ -1796,7 +2772,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -1808,7 +2786,9 @@
         "title": "城堡骑射手游射",
         "age": 3,
         "units": {
-          "core": [39]
+          "core": [
+            39
+          ]
         },
         "weakness": "怕掷矛手追射、长枪兵封路和拉扯空间不足",
         "playbook": "castle-ca",
@@ -1824,9 +2804,15 @@
         "title": "火枪手＋长戟兵＋手推炮",
         "age": 4,
         "units": {
-          "core": [5, 359, 36]
+          "core": [
+            5,
+            359,
+            36
+          ]
         },
-        "techs": [784],
+        "techs": [
+          784
+        ],
         "weakness": "火枪、长戟和密集阵地仍怕范围伤害，炮兵要主动处理共同威胁",
         "playbook": "imperial-main-force",
         "when": "敌步兵多先化学接火枪，长戟保护，固定阵地再加炮。强弓能压火枪且存弓多时走原单弓炮组。炮种按实际升级，不重复计化学。",
@@ -1837,13 +2823,22 @@
         "title": "长戟兵＋劲弩手＋手推炮／榴弹炮",
         "age": 4,
         "units": {
-          "core": [359, 492],
+          "core": [
+            359,
+            492
+          ],
           "choices": [
-            [36],
-            [1709]
+            [
+              36
+            ],
+            [
+              1709
+            ]
           ]
         },
-        "techs": [784],
+        "techs": [
+          784
+        ],
         "weakness": "强弓压住火枪且已有弓线时再换劲弩。留出展开空间，少量配炮并控火。预填量不是配比，比较时核对炮种和行序",
         "playbook": "imperial-main-force",
         "reviewIssue": 2116,
@@ -1854,9 +2849,15 @@
         "title": "精锐胡斯派战车＋火枪手＋榴弹炮",
         "age": 4,
         "units": {
-          "core": [1706, 5, 1709]
+          "core": [
+            1706,
+            5,
+            1709
+          ]
         },
-        "techs": [784],
+        "techs": [
+          784
+        ],
         "weakness": "战车受城堡产能约束且推进偏慢；榴弹炮与火枪须先研化学，防多线绕袭",
         "playbook": "imperial-main-force",
         "when": "黄金充裕满编推进时启用，严格战车居前、火枪居中、榴弹炮殿后；资源吃紧或重骑贴脸先转长戟护炮。",
@@ -1868,7 +2869,10 @@
         "title": "长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "纯步兵缺机动切攻城器；免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -1881,7 +2885,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -1892,11 +2898,51 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
         "when": "有弓先升弩保规模，骑压用长枪。确认步兵压线、大学能研究化学后才分靶场给火枪，别把手推炮提前。"
+      },
+      {
+        "id": "bohemians-fun-hussite-fortress",
+        "title": "胡斯派战车火枪榴弹炮移动堡垒",
+        "age": 4,
+        "style": "fun",
+        "funCategory": "mobile-quirk",
+        "units": {
+          "core": [
+            1706,
+            5,
+            1709
+          ]
+        },
+        "funFieldRows": [
+          {
+            "uid": 1706,
+            "qty": 15
+          },
+          {
+            "uid": 5,
+            "qty": 25
+          },
+          {
+            "uid": 1709,
+            "qty": 5
+          }
+        ],
+        "techs": [
+          784
+        ],
+        "sameTopicRouteId": "bohemians-hussite-wagon-handcannon-houfnice",
+        "weakness": "无固定建筑保护，被高机动轻骑切后排或远距火炮点杀战车时损耗极快。",
+        "when": "固定十五战车二十五火枪五榴弹炮体验后排减伤光环与大车阵机动，默认含化学科技。",
+        "keepOrStop": "纯野战编制没有固定防御建筑，单局结果会随火枪与炮弹命中波动。",
+        "next": "同题常规高金路线提供完整人口稳态配比，点击下方互链即可对照切换。",
+        "civNote": "已自动含化学，化学研究费用另计，不重复列为路线独科。",
+        "reviewIssue": 2635
       }
     ]
   },
@@ -1908,10 +2954,16 @@
         "title": "荣冠战争步兵＋精锐鹰勇士",
         "age": 4,
         "units": {
-          "core": [752],
+          "core": [
+            752
+          ],
           "choices": [
-            [567],
-            [726]
+            [
+              567
+            ],
+            [
+              726
+            ]
           ]
         },
         "weakness": "两种搭档都耗金，也怕强弓拉扯。已升剑士线优先用冠军剑士，敌方步兵多且城堡能持续补兵时才考虑转精锐豹勇士。",
@@ -1926,11 +2978,21 @@
         "units": {
           "core": [],
           "choices": [
-            [358, 588, 6],
-            [726, 6]
+            [
+              358,
+              588,
+              6
+            ],
+            [
+              726,
+              6
+            ]
           ]
         },
-        "techs": [460, 24],
+        "techs": [
+          460,
+          24
+        ],
         "weakness": "长枪兵挡骑，精锐掷矛手防弓。只有重投耗金，打密集阵要防误伤前排。队伍缺机动，怕分散拉扯。",
         "playbook": "imperial-main-force",
         "when": "能守阵地时让重投居中，长枪兵接敌前控火。难以展开、敌方步兵多且城堡能续兵，改用精锐豹勇士配精锐掷矛手。",
@@ -1951,9 +3013,15 @@
         "title": "荣冠长枪兵＋掷矛器精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [358, 6]
+          "core": [
+            358,
+            6
+          ]
         },
-        "techs": [460, 24],
+        "techs": [
+          460,
+          24
+        ],
         "weakness": "缺长戟与轻骑机动；免金仅指训练 0 金，升级与特科研究费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，长枪必须前置挡骑、精锐掷矛反弓；有金后回均衡或高金步兵线。",
@@ -1965,7 +3033,10 @@
         "title": "鹰勇士＋精锐掷矛手",
         "age": 3,
         "units": {
-          "core": [753, 6]
+          "core": [
+            753,
+            6
+          ]
         },
         "weakness": "仅适合机动侧袭与可接近攻城器，正面怕成群弓手与重骑拦截",
         "candidate": true,
@@ -1977,7 +3048,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -1988,7 +3061,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -2004,7 +3079,10 @@
         "title": "印加枪兵长＋按弓兵压力加入精锐掷矛手",
         "age": 3,
         "units": {
-          "core": [879, 6]
+          "core": [
+            879,
+            6
+          ]
         },
         "weakness": "枪兵长必须穿过护卫完成接敌，阵型被弓手或枪炮手拉开时输出大减",
         "playbook": "castle-main-force",
@@ -2017,11 +3095,22 @@
         "units": {
           "core": [],
           "choices": [
-            [881, 6, 331],
-            [881, 185, 331]
+            [
+              881,
+              6,
+              331
+            ],
+            [
+              881,
+              185,
+              331
+            ]
           ]
         },
-        "techs": [516, 517],
+        "techs": [
+          516,
+          517
+        ],
         "weakness": "巨投与枪兵长争城堡队列，远程搭档需按敌情切换",
         "playbook": "imperial-main-force",
         "when": "枪兵长在前承伤，按敌弓或步兵压力选精锐掷矛或零金投石手，巨投少量拆防。",
@@ -2033,9 +3122,15 @@
         "title": "精锐印加枪兵长＋劲弩手＋巨型投石机",
         "age": 4,
         "units": {
-          "core": [881, 492, 331]
+          "core": [
+            881,
+            492,
+            331
+          ]
         },
-        "techs": [517],
+        "techs": [
+          517
+        ],
         "weakness": "缺骑兵机动，枪兵长依赖城堡产能，双金续兵压力大",
         "playbook": "imperial-main-force",
         "when": "金足推进时精锐印加枪兵长在前、劲弩输出、巨投拆防；敌强骑机动或城堡不足退回均衡。",
@@ -2047,13 +3142,22 @@
         "title": "折价长戟兵＋精锐掷矛／零金投石手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [6],
-            [185]
+            [
+              6
+            ],
+            [
+              185
+            ]
           ]
         },
-        "techs": [516, 517],
+        "techs": [
+          516,
+          517
+        ],
         "weakness": "无马厩轻骑缺机动切攻城；免金仅指训练 0 金，升级与特科费另计",
         "playbook": "imperial-main-force",
         "when": "默认折价长戟＋安第斯精锐掷矛，反步兵切零金投石手；织物盾与安第斯弹弓另研。",
@@ -2065,7 +3169,9 @@
         "title": "精锐蔷琵战士",
         "age": 4,
         "units": {
-          "core": [2554]
+          "core": [
+            2554
+          ]
         },
         "weakness": "织物盾仍不能保证安全接近，蔷琵怕强弓风筝与重骑拦截",
         "candidate": true,
@@ -2077,7 +3183,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -2093,12 +3201,17 @@
         "title": "折扣劲弩＋鹰勇士",
         "age": 4,
         "units": {
-          "core": [492, 752]
+          "core": [
+            492,
+            752
+          ]
         },
         "weakness": "双金吃紧遇群弓，靶场升精锐掷矛手后每名25食35木，无需城堡。多投一矛须在城堡研究胡尔切掷矛兵，一次花300食300金",
         "playbook": "imperial-main-force",
         "when": "存弓升劲弩，侧路有空再升鹰线。双金紧遇群弓，靶场改出精矛。胡尔切与霍尔坎均需城堡另研，不把加箭或血量白送。",
-        "priorTechs": [100],
+        "priorTechs": [
+          100
+        ],
         "goldTier": "high"
       },
       {
@@ -2106,7 +3219,10 @@
         "title": "羽箭手＋按骑兵压力加入长戟兵",
         "age": 4,
         "units": {
-          "core": [763, 359]
+          "core": [
+            763,
+            359
+          ]
         },
         "weakness": "羽箭手依赖城堡产能，费用折扣与资源持续时间加成不等于无成本持续补兵",
         "playbook": "imperial-main-force",
@@ -2118,9 +3234,14 @@
         "title": "长戟兵＋胡尔切精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
-        "techs": [485],
+        "techs": [
+          485
+        ],
         "weakness": "无骑兵缺机动切攻城，胡尔切须城堡研究；免金仅指训练 0 金，胡尔切与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，长戟前置挡骑，胡尔切副弹丸精锐掷矛拉高断金输出。",
@@ -2132,7 +3253,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -2143,7 +3266,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -2159,7 +3284,10 @@
         "title": "科那＋掷石绳骑兵",
         "age": 3,
         "units": {
-          "core": [2566, 2569]
+          "core": [
+            2566,
+            2569
+          ]
         },
         "weakness": "科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠掷石绳骑拉扯",
         "playbook": "castle-main-force",
@@ -2170,7 +3298,10 @@
         "title": "科那＋投石手",
         "age": 3,
         "units": {
-          "core": [2566, 185]
+          "core": [
+            2566,
+            185
+          ]
         },
         "weakness": "科那缺血统与全部骑甲，开伤员增伤仍忌正面硬拼长矛、重骑与冠军，须靠投石手掩护拉扯",
         "playbook": "castle-main-force",
@@ -2181,31 +3312,51 @@
         "title": "精锐掷石绳骑兵配长戟兵或精锐科那",
         "age": 4,
         "units": {
-          "core": [2571],
+          "core": [
+            2571
+          ],
           "choices": [
-            [359],
-            [2568]
+            [
+              359
+            ],
+            [
+              2568
+            ]
           ]
         },
-        "techs": [1379, 1380],
+        "techs": [
+          1379,
+          1380
+        ],
         "weakness": "长戟守点省金。科那缺骑甲，要留拉扯空间。布图马普另花食金研究，未研别算折扣。步兵压线可补投石手。",
         "playbook": "imperial-main-force",
         "when": "升精锐掷石绳，守点选长戟，保机动且城堡有空再换精锐科那。布图马普占城堡队列，不折长戟，缺骑甲别正撞枪。",
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "high"]
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "mapuche-halberdier-skirmisher-zero-gold",
         "title": "75血长戟兵＋突袭精锐掷矛手／投石手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [6],
-            [185]
+            [
+              6
+            ],
+            [
+              185
+            ]
           ]
         },
-        "techs": [1379],
+        "techs": [
+          1379
+        ],
         "weakness": "无轻骑且掷矛与投石手缺护腕；免金仅指训练 0 金，突袭与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时默认75血长戟前置配突袭精锐掷矛；遇强步兵海切免金投石手。",
@@ -2217,7 +3368,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -2233,7 +3386,10 @@
         "title": "神庙护卫＋投石手",
         "age": 3,
         "units": {
-          "core": [2586, 185]
+          "core": [
+            2586,
+            185
+          ]
         },
         "weakness": "两种单位共用食物，数量成型前怕高攻步兵与机动骑兵切割",
         "playbook": "castle-main-force",
@@ -2244,10 +3400,16 @@
         "title": "劲弩手配精锐神庙护卫或精锐蔷琵战士",
         "age": 4,
         "units": {
-          "core": [492],
+          "core": [
+            492
+          ],
           "choices": [
-            [2587],
-            [2554]
+            [
+              2587
+            ],
+            [
+              2554
+            ]
           ]
         },
         "weakness": "重骑压线优先用神庙护卫挡在劲弩前。蔷琵近远双高甲且省木低操作，遇弓炮轻骑混编可直接顶线，忌正撞重骑。劲弩缺锁甲",
@@ -2260,7 +3422,10 @@
         "title": "劲弩手＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [492, 6]
+          "core": [
+            492,
+            6
+          ]
         },
         "weakness": "缺射手锁甲且射程上限不足，零城堡靶场线正面怕枪弓与重骑",
         "playbook": "imperial-main-force",
@@ -2272,7 +3437,9 @@
         "title": "精锐蔷琵战士",
         "age": 4,
         "units": {
-          "core": [2554]
+          "core": [
+            2554
+          ]
         },
         "weakness": "纯蔷琵怕重骑、冠军海、火枪与重装骑射，遇硬前排须及时换路",
         "playbook": "imperial-main-force",
@@ -2286,8 +3453,14 @@
         "units": {
           "core": [],
           "choices": [
-            [6, 185],
-            [358, 6]
+            [
+              6,
+              185
+            ],
+            [
+              358,
+              6
+            ]
           ]
         },
         "weakness": "无轻骑且止步长枪兵，缺射手锁甲与鼓风炉；免金仅指训练 0 金，瓦拉卡斯与升级费另计",
@@ -2301,7 +3474,9 @@
         "title": "封建蔷琵步兵侧袭",
         "age": 2,
         "units": {
-          "core": [2588]
+          "core": [
+            2588
+          ]
         },
         "weakness": "怕步弓持续拉开与近战缠斗，贴近前不能替代反骑前排",
         "playbook": "feudal-special-infantry",
@@ -2317,9 +3492,14 @@
         "title": "精锐黑檀木步弓手＋长戟兵",
         "age": 4,
         "units": {
-          "core": [2581, 359]
+          "core": [
+            2581,
+            359
+          ]
         },
-        "techs": [1393],
+        "techs": [
+          1393
+        ],
         "weakness": "黑檀木每批40木45金出2名占1人口。玩家曾用纯弓压制，能拉扯就留弓，敌骑贴身补长戟。攻城器暴露且侧路通再用蔷琵",
         "playbook": "imperial-main-force",
         "when": "城堡可续才升黑檀木，按批训练，重骑贴近补长戟。箭毒非训练门槛，敌攻城器露侧可走蔷琵，别用弓群贴投石车。",
@@ -2330,9 +3510,14 @@
         "title": "精锐蔷琵战士＋投石手",
         "age": 4,
         "units": {
-          "core": [2554, 185]
+          "core": [
+            2554,
+            185
+          ]
         },
-        "techs": [1392],
+        "techs": [
+          1392
+        ],
         "weakness": "蔷琵必须先安全接敌才能发挥对攻城器的作用",
         "playbook": "imperial-main-force",
         "reviewIssue": 2130,
@@ -2345,12 +3530,25 @@
         "units": {
           "core": [],
           "choices": [
-            [359, 550, 2581],
-            [359, 550, 492],
-            [2554, 2581]
+            [
+              359,
+              550,
+              2581
+            ],
+            [
+              359,
+              550,
+              492
+            ],
+            [
+              2554,
+              2581
+            ]
           ]
         },
-        "techs": [1393],
+        "techs": [
+          1393
+        ],
         "weakness": "长戟兵挡骑，中投和黑檀木步弓手耗金。中投会误伤，接战前控火。黑檀木步弓手由城堡成对训练。",
         "playbook": "imperial-main-force",
         "when": "有城堡且能展开阵地时用。城堡补兵跟不上就换劲弩手。遇超远程强弓拉扯且城堡能续兵，可换蔷琵战士配黑檀木步弓手。",
@@ -2373,10 +3571,16 @@
         "title": "长戟兵＋投石手／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [185],
-            [6]
+            [
+              185
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "缺骑兵机动切攻城；免金仅指训练 0 金，升级与卡西克费另计",
@@ -2390,7 +3594,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -2401,7 +3607,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -2417,9 +3625,15 @@
         "title": "精锐日本武士＋轻型骑兵＋巨投",
         "age": 4,
         "units": {
-          "core": [560, 546, 331]
+          "core": [
+            560,
+            546,
+            331
+          ]
         },
-        "techs": [59],
+        "techs": [
+          59
+        ],
         "weakness": "缺轮作使后期食物线偏弱，轻骑封顶且精锐武士与巨投争城堡队列",
         "playbook": "imperial-main-force",
         "reviewIssue": 2109,
@@ -2430,9 +3644,15 @@
         "title": "长戟兵＋重装骑射手＋弹射器巨型投石机",
         "age": 4,
         "units": {
-          "core": [359, 474, 331]
+          "core": [
+            359,
+            474,
+            331
+          ]
         },
-        "techs": [59],
+        "techs": [
+          59
+        ],
         "weakness": "纯野战研究费高达8815，成型速度明显慢于武士＋轻骑",
         "playbook": "imperial-main-force",
         "when": "有枪线、已养骑射且有空间才升长戟配重骑射。巨投拆防另占城堡，不挤占日本武士。城堡忙时冠军双选走高金档。",
@@ -2443,10 +3663,17 @@
         "title": "射箭孔大型箭塔＋劲弩手＋轻型骑兵",
         "age": 4,
         "units": {
-          "core": [492, 546]
+          "core": [
+            492,
+            546
+          ]
         },
-        "buildings": [235],
-        "techs": [484],
+        "buildings": [
+          235
+        ],
+        "techs": [
+          484
+        ],
         "weakness": "缺建筑学、加热射击与轮作；轻骑封顶，重骑射不可驻塔，枪兵封侧路时难清攻城器，拆防须另配巨投",
         "playbook": "imperial-main-force",
         "reviewIssue": 2109,
@@ -2457,10 +3684,16 @@
         "title": "冠军剑士＋劲弩手／重装骑射手",
         "age": 4,
         "units": {
-          "core": [567],
+          "core": [
+            567
+          ],
           "choices": [
-            [492],
-            [474]
+            [
+              492
+            ],
+            [
+              474
+            ]
           ]
         },
         "weakness": "两线耗金且怕游侠硬冲；敌重骑压线退回长戟＋重骑射，拆防另配弹射器巨投",
@@ -2474,7 +3707,10 @@
         "title": "长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "纯步兵缺机动切攻城器；免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -2487,7 +3723,9 @@
         "title": "封建武士压制",
         "age": 2,
         "units": {
-          "core": [75]
+          "core": [
+            75
+          ]
         },
         "weakness": "怕步弓拉开距离与斥候牵制，追敌过深会拖慢升城",
         "playbook": "feudal-maa",
@@ -2498,12 +3736,16 @@
         "title": "城堡长剑士续战",
         "age": 3,
         "units": {
-          "core": [77]
+          "core": [
+            77
+          ]
         },
         "weakness": "怕强弓与骑射拉扯，近身前会持续承受火力",
         "playbook": "castle-longswords",
         "when": "存剑先升长剑。弓多且有退路可换骑射，对掷矛无额外远程加成。有城堡且敌特色兵多才改日本武士。",
-        "priorTechs": [222]
+        "priorTechs": [
+          222
+        ]
       }
     ]
   },
@@ -2515,7 +3757,10 @@
         "title": "帝王正面输出",
         "age": 4,
         "units": {
-          "core": [1946, 542]
+          "core": [
+            1946,
+            542
+          ]
         },
         "weakness": "双金升级贵，配曹操须护住他保光环。重骑压线且金紧，可让长戟接替整排骑兵。弩炮仍耗金，更费木和人口，部分换防待验",
         "playbook": "imperial-main-force",
@@ -2527,7 +3772,10 @@
         "title": "帝王有限金拉锯",
         "age": 4,
         "units": {
-          "core": [1946, 6]
+          "core": [
+            1946,
+            6
+          ]
         },
         "weakness": "单金前排持续战损难补，成型前怕强弓与重骑压迫",
         "playbook": "imperial-main-force",
@@ -2539,7 +3787,10 @@
         "title": "帝王断金残局",
         "age": 4,
         "units": {
-          "core": [441, 6]
+          "core": [
+            441,
+            6
+          ]
         },
         "weakness": "免金残局输出有限，只能牵制控图，不能硬接满金主力",
         "playbook": "imperial-main-force",
@@ -2551,7 +3802,10 @@
         "title": "鲜卑过渡",
         "age": 3,
         "units": {
-          "core": [546, 1952]
+          "core": [
+            546,
+            1952
+          ]
         },
         "weakness": "鲜卑充能多箭后期输出上限有限，帝王配曹操光环可大幅减损但严防暴毙，终局仍须转重骑与弩炮",
         "playbook": "castle-ca",
@@ -2563,7 +3817,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -2580,33 +3836,53 @@
         "title": "已有步弓升劲弩，长戟兵或精锐白毦兵护弓",
         "age": 4,
         "units": {
-          "core": [492],
+          "core": [
+            492
+          ],
           "choices": [
-            [359],
-            [1961]
+            [
+              359
+            ],
+            [
+              1961
+            ]
           ]
         },
-        "techs": [1070],
+        "techs": [
+          1070
+        ],
         "weakness": "重骑压线，先用兵营长戟护弓。城堡有空且金够再换白毦。盘蛇阵须在城堡研究，长戟与白毦靠近同类或彼此才加生命。",
         "playbook": "imperial-main-force",
         "reviewIssue": 2344,
         "when": "长戟护弓作均衡主推，金足且重骑压线换精锐白毦；盘蛇阵须先研并保持同类聚拢。",
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "high"]
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "shu-crossbow-arbalester",
         "title": "已有步弓转劲弩（可配警戒箭塔＋轻型骑兵）",
         "age": 4,
         "units": {
-          "core": [492, 546]
+          "core": [
+            492,
+            546
+          ]
         },
-        "buildings": [234],
-        "techs": [1069],
+        "buildings": [
+          234
+        ],
+        "techs": [
+          1069
+        ],
         "weakness": "无步弓不强转。轻骑追击，警戒箭塔守点。缺铸铁、鼓风炉和血统。弩箭匣占城堡研究，不享弓科折扣，在此强化劲弩、不强化塔。",
         "playbook": "imperial-main-force",
         "when": "有弓量才续劲弩，轻骑侧切。重骑直冲时可参考长戟或白毦变体。弩箭匣强化弓线，盘蛇阵要符合编队条件，塔不算默认火力。",
-        "priorTechs": [100],
+        "priorTechs": [
+          100
+        ],
         "goldTier": "balanced",
         "reviewIssue": 2344
       },
@@ -2615,9 +3891,14 @@
         "title": "盘蛇长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
-        "techs": [1070],
+        "techs": [
+          1070
+        ],
         "weakness": "纯步兵缺机动切攻城且无弩炮线；免金仅指训练 0 金，升级与特科费另计",
         "playbook": "imperial-main-force",
         "when": "断金后用盘蛇长戟挡骑、精锐掷矛反弓，保持同类聚拢吃生命加成；有金回劲弩主线。",
@@ -2629,7 +3910,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -2640,7 +3923,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -2658,15 +3943,22 @@
         "units": {
           "core": [],
           "choices": [
-            [492],
-            [6]
+            [
+              492
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "吴缺射手锁甲和扳指，劲弩正面怕满配强弓，精锐掷矛又依赖敌弓成群",
         "playbook": "imperial-main-force",
         "when": "存弓升劲弩打步兵；弓压重可整组改精矛。已有劲弩对纯骑可选原单长戟护弓，敌骑有弓掩护时不能照搬。",
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "low"]
+        "choiceGoldTiers": [
+          "balanced",
+          "low"
+        ]
       },
       {
         "id": "wu-jian-heiguang-frontline",
@@ -2675,8 +3967,12 @@
         "units": {
           "core": [],
           "choices": [
-            [1974],
-            [1946]
+            [
+              1974
+            ],
+            [
+              1946
+            ]
           ]
         },
         "weakness": "重装黑光铠骑兵耗金且怕长戟阵；剑士低血变身扣远甲畏强弓齐射，仅作低成本过渡前排",
@@ -2689,7 +3985,10 @@
         "title": "长戟兵护劲弩手抗纯骑",
         "age": 4,
         "units": {
-          "core": [359, 492]
+          "core": [
+            359,
+            492
+          ]
         },
         "weakness": "已有劲弩遇纯骑，补长戟守线。敌骑有弓手掩护时别照搬，弓手成群再考虑精锐掷矛手。",
         "playbook": "imperial-main-force",
@@ -2701,10 +4000,17 @@
         "title": "长戟兵＋中型投石车＋劲弩手／精锐火焰弓箭手",
         "age": 4,
         "units": {
-          "core": [359, 550],
+          "core": [
+            359,
+            550
+          ],
           "choices": [
-            [492],
-            [1970]
+            [
+              492
+            ],
+            [
+              1970
+            ]
           ]
         },
         "weakness": "双金高耗且缺射手锁甲与扳指，中投须防误伤前排长戟；拆防另配牵引抛石机",
@@ -2718,7 +4024,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -2729,7 +4037,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -2745,7 +4055,9 @@
         "title": "步弓系延续",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "封建无射程优势，成群近战逼近时依赖阵地与拉扯操作",
         "playbook": "feudal-archers",
@@ -2756,7 +4068,10 @@
         "title": "弩手＋长枪兵",
         "age": 3,
         "units": {
-          "core": [24, 358]
+          "core": [
+            24,
+            358
+          ]
         },
         "weakness": "骑兵能绕到弩手身边时再补长枪兵。城堡能持续出兵、战线固定且需要射程时再考虑长弓兵",
         "playbook": "castle-xbow-pike",
@@ -2767,12 +4082,18 @@
         "title": "劲弩手＋长戟兵",
         "age": 4,
         "units": {
-          "core": [492, 359]
+          "core": [
+            492,
+            359
+          ]
         },
         "weakness": "弓群有余、经济够再升劲弩手。骑兵压力大时升长戟兵，拆固定防御可留城堡出巨投",
         "playbook": "imperial-main-force",
         "when": "弩群保住、金够才升劲弩，骑能绕才升长戟。城堡要出长弓就少排巨投；没有固定防御目标就不另开攻城线。",
-        "priorTechs": [100, 197],
+        "priorTechs": [
+          100,
+          197
+        ],
         "goldTier": "balanced"
       },
       {
@@ -2780,7 +4101,10 @@
         "title": "冠军剑士＋劲弩手",
         "age": 4,
         "units": {
-          "core": [567, 492]
+          "core": [
+            567,
+            492
+          ]
         },
         "weakness": "敌重骑压阵须退回长戟＋劲弩，双金续兵压力大",
         "playbook": "imperial-main-force",
@@ -2793,9 +4117,14 @@
         "title": "长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
-        "techs": [3],
+        "techs": [
+          3
+        ],
         "weakness": "纯步兵缺机动切攻城器；免金仅指训练 0 金，升级与特科费另计",
         "playbook": "imperial-main-force",
         "when": "断金后长戟在前挡骑、精锐掷矛反弓；研英皇侍卫后 9 射程，未研 8 射程且缺扳指。",
@@ -2812,13 +4141,19 @@
         "title": "萨瓦尔＋弩手＋手推炮",
         "age": 4,
         "units": {
-          "core": [1813, 24, 36]
+          "core": [
+            1813,
+            24,
+            36
+          ]
         },
         "weakness": "弩手帝王上限低且缺护腕，萨瓦尔与手推炮双金投入使长线黄金紧张",
         "playbook": "imperial-main-force",
         "when": "骑射止于过渡，有骑士积累再升萨瓦尔，接弩和化学炮。波斯步弓手只让弩免金、增加木耗，炮与重骑仍耗金，木线失守不硬转。",
         "goldTier": "balanced",
-        "techs": [488],
+        "techs": [
+          488
+        ],
         "reviewIssue": 2344
       },
       {
@@ -2826,9 +4161,13 @@
         "title": "提前帕提亚骑射手（帝王转萨瓦尔＋免金弩）",
         "age": 3,
         "units": {
-          "core": [39]
+          "core": [
+            39
+          ]
         },
-        "techs": [436],
+        "techs": [
+          436
+        ],
         "weakness": "缺护腕忌拖至帝王死磕骑射，遇成群城堡掷矛须补骑士或轻骑清场，帝王及时转萨瓦尔与免金弩",
         "playbook": "castle-ca",
         "when": "有退路先用骑射，帕提亚战术能早研但会停靶场。掷矛集中且侧路通再用骑士或轻骑，升帝别继续挤占转型金。"
@@ -2838,7 +4177,10 @@
         "title": "萨瓦尔＋火枪手",
         "age": 4,
         "units": {
-          "core": [1813, 5]
+          "core": [
+            1813,
+            5
+          ]
         },
         "weakness": "双金高耗，火枪须先研化学；忌硬冲密集长戟",
         "playbook": "imperial-main-force",
@@ -2851,9 +4193,14 @@
         "title": "长戟兵＋弩手",
         "age": 4,
         "units": {
-          "core": [359, 24]
+          "core": [
+            359,
+            24
+          ]
         },
-        "techs": [488],
+        "techs": [
+          488
+        ],
         "weakness": "未研波斯步弓手，弩手仍耗金。研究后每名改用 50 木、0 金。长戟兵挡骑。升级与特科费另计。",
         "playbook": "imperial-main-force",
         "when": "长戟兵在前，弩手在后。未研究时每名弩手用 25 木、45 金。在城堡研究波斯步弓手后，才能只用木材补弩手。",
@@ -2877,7 +4224,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -2893,34 +4242,52 @@
         "title": "精锐蒙古突骑＋翼骑兵／精锐草原枪兵＋操练攻城器",
         "age": 4,
         "units": {
-          "core": [561],
+          "core": [
+            561
+          ],
           "choices": [
-            [441],
-            [1372]
+            [
+              441
+            ],
+            [
+              1372
+            ]
           ]
         },
         "weakness": "突骑耗金、占城堡队列，缺射手锁甲。能拉扯就保突骑，拆防再补重冲或重投。操练须在城堡研究，默认测算不带攻城器",
         "playbook": "imperial-main-force",
         "when": "已有突骑和退路就留，翼骑掩护，能续双金才换精锐草原枪。缺城堡可沿用重骑射。重冲或重投按需，操练另研。",
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "high"]
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "mongols-hca-zero-castle",
         "title": "重装骑射手＋精锐草原枪兵／翼骑兵",
         "age": 4,
         "units": {
-          "core": [474],
+          "core": [
+            474
+          ],
           "choices": [
-            [1372],
-            [441]
+            [
+              1372
+            ],
+            [
+              441
+            ]
           ]
         },
         "weakness": "精锐草原枪兵护住重装骑射手，双线耗金。前排缺骑兵钢甲，后排缺射手锁甲，别久站对射。",
         "playbook": "imperial-main-force",
         "reviewIssue": 2119,
         "goldTier": "high",
-        "choiceGoldTiers": ["high", "balanced"],
+        "choiceGoldTiers": [
+          "high",
+          "balanced"
+        ],
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "when": "没有城堡也能从马厩和靶场补兵。已有重装骑射手、黄金充足时用草原枪兵护卫。金紧且有食物可回常规换翼骑兵。",
         "choiceWeaknesses": [
@@ -2937,10 +4304,16 @@
         "title": "长枪兵＋高血翼骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [358],
+          "core": [
+            358
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "缺长戟与骑兵钢甲，首选纯近战怕强弓；免金仅指训练 0 金，升级费另计",
@@ -2954,7 +4327,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -2965,7 +4340,9 @@
         "title": "城堡骑射手游射",
         "age": 3,
         "units": {
-          "core": [39]
+          "core": [
+            39
+          ]
         },
         "weakness": "怕掷矛手追射、长枪兵封路和拉扯空间不足",
         "playbook": "castle-ca",
@@ -2981,7 +4358,10 @@
         "title": "游侠＋折价重装骑射手",
         "age": 4,
         "units": {
-          "core": [569, 474]
+          "core": [
+            569,
+            474
+          ]
         },
         "weakness": "双金线路持续黄金消耗高且无草原枪兵",
         "playbook": "imperial-main-force",
@@ -2993,7 +4373,10 @@
         "title": "翼骑兵＋折价重装骑射手",
         "age": 4,
         "units": {
-          "core": [441, 474]
+          "core": [
+            441,
+            474
+          ]
         },
         "weakness": "翼骑正面弱于重骑，骑射仍耗金。拆塔可选重型冲车或巨投。城堡可出答刺罕骑兵，研究掠夺者后马厩也能出，精锐另升",
         "playbook": "imperial-main-force",
@@ -3005,10 +4388,16 @@
         "title": "长戟兵配翼骑兵或精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "长戟兵在前挡骑，翼骑兵绕侧。纯近战怕强弓，长戟兵缺步兵钢甲。训练 0 金，升级费另计。",
@@ -3031,7 +4420,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -3043,7 +4434,9 @@
         "title": "城堡骑射手游射",
         "age": 3,
         "units": {
-          "core": [39]
+          "core": [
+            39
+          ]
         },
         "weakness": "怕掷矛手追射、长枪兵封路和拉扯空间不足",
         "playbook": "castle-ca",
@@ -3059,9 +4452,14 @@
         "title": "精锐怯薛骑兵＋丝护甲重装骑射手＋帖木儿巨投",
         "age": 4,
         "units": {
-          "core": [1230, 474]
+          "core": [
+            1230,
+            474
+          ]
         },
-        "techs": [688],
+        "techs": [
+          688
+        ],
         "weakness": "缺步兵锁甲、步兵钢甲、冠军剑士、双人锯、钻井采石法",
         "playbook": "imperial-main-force",
         "reviewIssue": 2137,
@@ -3072,27 +4470,42 @@
         "title": "草原枪／翼骑配无丝护甲骑射",
         "age": 4,
         "units": {
-          "core": [474],
+          "core": [
+            474
+          ],
           "choices": [
-            [1372],
-            [441]
+            [
+              1372
+            ],
+            [
+              441
+            ]
           ]
         },
         "weakness": "无城堡缺征招，PK 要取消丝护甲。攻城武器厂升重型冲车拆防，建城可造巨型投石机，丝护甲和帖木儿攻城术另研。",
         "playbook": "imperial-main-force",
         "when": "延续骑射升重装，双金能续选草原枪，省金改翼骑。无城堡须去掉预设丝护甲，缺拆防时另升重冲，有城堡再加巨投。",
         "goldTier": "high",
-        "choiceGoldTiers": ["high", "balanced"]
+        "choiceGoldTiers": [
+          "high",
+          "balanced"
+        ]
       },
       {
         "id": "tatars-halberdier-trash-zero-gold",
         "title": "长戟兵＋丝护甲翼骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "缺步兵锁甲与步兵钢甲，首选纯近战怕强弓；免金仅指训练 0 金，丝护甲与升级费另计",
@@ -3106,7 +4519,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -3117,7 +4532,9 @@
         "title": "城堡骑射手游射",
         "age": 3,
         "units": {
-          "core": [39]
+          "core": [
+            39
+          ]
         },
         "weakness": "怕掷矛手追射、长枪兵封路和拉扯空间不足",
         "playbook": "castle-ca",
@@ -3133,13 +4550,21 @@
         "title": "草原枪／翼骑配骆驼投石机",
         "age": 4,
         "units": {
-          "core": [1923],
+          "core": [
+            1923
+          ],
           "choices": [
-            [1372],
-            [441]
+            [
+              1372
+            ],
+            [
+              441
+            ]
           ]
         },
-        "techs": [1007],
+        "techs": [
+          1007
+        ],
         "weakness": "无骑士系、无长戟兵、缺血统与钻井采金法",
         "playbook": "imperial-main-force",
         "reviewIssue": 2095,
@@ -3150,18 +4575,29 @@
         "title": "精锐辽刀兵＋重型火箭推车／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [1922],
+          "core": [
+            1922
+          ],
           "choices": [
-            [1907],
-            [6]
+            [
+              1907
+            ],
+            [
+              6
+            ]
           ]
         },
-        "techs": [1006],
+        "techs": [
+          1006
+        ],
         "weakness": "辽刀兵护住火箭推车，推车打密集阵，防误伤前排。双线耗金，辽刀兵靠城堡补，怕强弓拉扯。",
         "playbook": "imperial-main-force",
         "when": "敌军密集、黄金充足且城堡能续兵再转。前排接敌先控火。弓手多又缺金，回常规换精锐掷矛手。札甲另研。",
         "goldTier": "high",
-        "choiceGoldTiers": ["high", "balanced"],
+        "choiceGoldTiers": [
+          "high",
+          "balanced"
+        ],
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "choiceWeaknesses": [
           "辽刀兵护住火箭推车，推车打密集阵，防误伤前排。双线耗金，辽刀兵靠城堡补，怕强弓拉扯。",
@@ -3177,13 +4613,21 @@
         "title": "双攻札甲长枪兵＋精锐掷矛手／翼骑兵",
         "age": 4,
         "units": {
-          "core": [358],
+          "core": [
+            358
+          ],
           "choices": [
-            [6],
-            [441]
+            [
+              6
+            ],
+            [
+              441
+            ]
           ]
         },
-        "techs": [1006],
+        "techs": [
+          1006
+        ],
         "weakness": "缺长戟兵与血统；免金仅指训练 0 金，札甲与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时默认双倍近战攻配札甲反伤长枪前置加精矛；内战或追击切翼骑，严禁翼骑前置。",
@@ -3195,7 +4639,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -3207,7 +4653,9 @@
         "title": "城堡骑射手游射",
         "age": 3,
         "units": {
-          "core": [39]
+          "core": [
+            39
+          ]
         },
         "weakness": "怕掷矛手追射、长枪兵封路和拉扯空间不足",
         "playbook": "castle-ca",
@@ -3223,9 +4671,14 @@
         "title": "折价翼骑兵＋精锐骆驼射手",
         "age": 4,
         "units": {
-          "core": [441, 1009]
+          "core": [
+            441,
+            1009
+          ]
         },
-        "techs": [579],
+        "techs": [
+          579
+        ],
         "weakness": "柏柏尔无长戟兵、劲弩手、游侠、重型冲车、重型投石车、大型箭塔与炮塔，缺帕提亚战术、软甲、建筑学与双人锯",
         "playbook": "imperial-main-force",
         "reviewIssue": 2111,
@@ -3236,10 +4689,16 @@
         "title": "无城堡时，精锐标枪骑兵配重装骆驼兵或冠军剑士",
         "age": 4,
         "units": {
-          "core": [1012],
+          "core": [
+            1012
+          ],
           "choices": [
-            [330],
-            [567]
+            [
+              330
+            ],
+            [
+              567
+            ]
           ]
         },
         "weakness": "敌骑多用折价骆驼。长戟护弓时可换冠军，仍耗金。断金补翼骑，遇强步兵群可补火枪。无城堡不计骆驼回血和征招。",
@@ -3252,7 +4711,10 @@
         "title": "零城堡断金：折价翼骑兵＋精锐标枪骑兵",
         "age": 4,
         "units": {
-          "core": [441, 1012]
+          "core": [
+            441,
+            1012
+          ]
         },
         "weakness": "怕贴身最小射程死区卡位、重步海与缺硬攻城手段，遇波斯免金弩配翼骑须分兵拉扯；断金指补兵阶段",
         "playbook": "imperial-main-force",
@@ -3266,11 +4728,20 @@
         "units": {
           "core": [],
           "choices": [
-            [330, 1009],
-            [330, 550, 1009]
+            [
+              330,
+              1009
+            ],
+            [
+              330,
+              550,
+              1009
+            ]
           ]
         },
-        "techs": [579],
+        "techs": [
+          579
+        ],
         "weakness": "重装骆驼兵挡骑，骆驼射手对付骑射手。双线耗金，射手靠城堡补兵，防长戟和掷矛手。",
         "playbook": "imperial-main-force",
         "when": "城堡能续兵、金足时用，马格里布骆驼需另研。遇密集步弓阵且还有木金，再加中型投石车。",
@@ -3291,7 +4762,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -3302,7 +4775,9 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",
@@ -3319,7 +4794,11 @@
         "title": "游侠＋火枪手＋手推炮",
         "age": 4,
         "units": {
-          "core": [569, 5, 36]
+          "core": [
+            569,
+            5,
+            36
+          ]
         },
         "weakness": "勃艮第缺血统、扳指、帕提亚、射手锁甲、软甲、攻城技师与重冲/重投/劲弩，手推炮射程12偏短",
         "playbook": "imperial-main-force",
@@ -3331,7 +4810,11 @@
         "title": "长戟兵＋火枪手＋手推炮",
         "age": 4,
         "units": {
-          "core": [359, 5, 36]
+          "core": [
+            359,
+            5,
+            36
+          ]
         },
         "weakness": "长戟怕远射，金紧或抗重骑仍可留。遇斥候步兵混编或长戟护弓且金足可试弗拉芒民兵。火枪手推炮耗金，炮量按需调",
         "playbook": "imperial-main-force",
@@ -3343,7 +4826,10 @@
         "title": "对步骑混编或长戟护弓 · 弗拉芒民兵＋火枪手",
         "age": 4,
         "units": {
-          "core": [1699, 5]
+          "core": [
+            1699,
+            5
+          ]
         },
         "weakness": "遇斥候步兵混编或长戟护弓且金足时用民兵护火枪，每名35食25金兵营直训无需革命。别靠民兵硬接纯弓",
         "playbook": "imperial-main-force",
@@ -3355,10 +4841,16 @@
         "title": "长戟兵＋精锐掷矛手／翼骑兵",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [6],
-            [441]
+            [
+              6
+            ],
+            [
+              441
+            ]
           ]
         },
         "weakness": "翼骑缺血统，掷矛缺扳指与射手锁甲，葡萄园副产金另计；免金仅指训练 0 金，升级费另计",
@@ -3372,7 +4864,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "斥候怕枪线与断食，弗拉芒民兵耗金，不能当作零金反骑替代",
         "playbook": "feudal-scouts",
@@ -3385,7 +4879,9 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",
@@ -3401,7 +4897,10 @@
         "title": "高速翼骑兵＋精锐钦察",
         "age": 4,
         "units": {
-          "core": [441, 1233]
+          "core": [
+            441,
+            1233
+          ]
         },
         "weakness": "开阔地用翼骑转场，退路受限可换长戟守点。钦察受城堡产量限制，缺城堡可用靶场重装骑射过渡，仍缺护腕",
         "playbook": "imperial-main-force",
@@ -3413,7 +4912,10 @@
         "title": "高速游侠＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [569, 6]
+          "core": [
+            569,
+            6
+          ]
         },
         "weakness": "库曼缺护腕且无全部石墙、城门与高级箭塔",
         "playbook": "imperial-main-force",
@@ -3425,7 +4927,10 @@
         "title": "守点 · 长戟兵＋精锐钦察",
         "age": 4,
         "units": {
-          "core": [359, 1233]
+          "core": [
+            359,
+            1233
+          ]
         },
         "weakness": "重骑压线时长戟能就地拦截，但转场慢。钦察仍要城堡和木金，缺石墙和高级箭塔，别让后排失去退路",
         "playbook": "imperial-main-force",
@@ -3439,8 +4944,15 @@
         "units": {
           "core": [],
           "choices": [
-            [569, 1233],
-            [569, 588, 1233]
+            [
+              569,
+              1233
+            ],
+            [
+              569,
+              588,
+              1233
+            ]
           ]
         },
         "weakness": "双金高研费，钦察受城堡产能限制；缺护腕且重投版须控友伤",
@@ -3454,10 +4966,16 @@
         "title": "长戟兵＋大草原翼骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "首选纯近战怕强弓；免金仅指训练 0 金，升级与特科研究费另计",
@@ -3471,7 +4989,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -3482,7 +5002,9 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",
@@ -3498,9 +5020,14 @@
         "title": "翼骑兵＋重型弩炮",
         "age": 4,
         "units": {
-          "core": [441, 542]
+          "core": [
+            441,
+            542
+          ]
         },
-        "techs": [623],
+        "techs": [
+          623
+        ],
         "weakness": "高棉无手推炮、重型投石车、游侠、冠军剑士与骆驼系，缺扳指、步兵钢甲、护卫、软甲、双人锯与行会",
         "playbook": "imperial-main-force",
         "when": "有弩炮积累先升重弩炮，能绕侧用翼骑。被重骑直冲改长戟。双箭弩另研，缺站位时先停补攻城器。",
@@ -3511,9 +5038,14 @@
         "title": "精锐象兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [1134, 6]
+          "core": [
+            1134,
+            6
+          ]
         },
-        "techs": [622],
+        "techs": [
+          622
+        ],
         "weakness": "精锐象兵怕成群长戟，需掷矛手支援。小股作战要防僧侣招降，狭窄地形难展开，别孤军深入",
         "playbook": "imperial-main-force",
         "reviewIssue": 2110,
@@ -3524,9 +5056,14 @@
         "title": "守线 · 长戟兵＋重型弩炮",
         "age": 4,
         "units": {
-          "core": [359, 542]
+          "core": [
+            359,
+            542
+          ]
         },
-        "techs": [623],
+        "techs": [
+          623
+        ],
         "weakness": "有侧路用翼骑绕切，重骑能直冲弩炮时用长戟守线。长戟难挡远程攻城器",
         "playbook": "imperial-main-force",
         "reviewIssue": 2110,
@@ -3537,9 +5074,15 @@
         "title": "精锐象兵＋重型弩炮",
         "age": 4,
         "units": {
-          "core": [1134, 542]
+          "core": [
+            1134,
+            542
+          ]
         },
-        "techs": [622, 623],
+        "techs": [
+          622,
+          623
+        ],
         "weakness": "双金高研费且忌密集长戟硬撞；重投或手推炮可一炮端炮，遇之换火枪",
         "playbook": "imperial-main-force",
         "when": "黄金充裕满编决战时启用，象兵在前践踏承伤、双箭重弩后排穿透；金流不稳或城堡产能不足回均衡主路。",
@@ -3551,10 +5094,16 @@
         "title": "长戟兵＋翼骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "首选纯近战怕强弓且缺护卫步钢；免金仅指训练 0 金，升级费另计",
@@ -3568,7 +5117,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -3580,7 +5131,9 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",
@@ -3597,10 +5150,16 @@
         "title": "精锐马穆鲁克配翼骑兵或精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [556],
+          "core": [
+            556
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "有侧路用翼骑，长戟挡路可换掷矛压弓。无城堡难补马穆鲁克，遇重骑可另试重装骆驼配劲弩。",
@@ -3613,12 +5172,17 @@
         "title": "零城堡满配翼骑兵＋劲弩手",
         "age": 4,
         "units": {
-          "core": [441, 492]
+          "core": [
+            441,
+            492
+          ]
         },
         "weakness": "缺长戟和重型骑士使前排上限偏低，纯零城堡路线正面怕双金强阵",
         "playbook": "imperial-main-force",
         "when": "保留弩群升劲弩，翼骑走侧面，长戟挡路别硬切。既有马穆鲁克可用精矛替翼骑压弓，无城堡且骑多先留骆驼。",
-        "priorTechs": [100],
+        "priorTechs": [
+          100
+        ],
         "goldTier": "balanced"
       },
       {
@@ -3628,8 +5192,15 @@
         "units": {
           "core": [],
           "choices": [
-            [441, 588, 556],
-            [567, 556]
+            [
+              441,
+              588,
+              556
+            ],
+            [
+              567,
+              556
+            ]
           ]
         },
         "weakness": "翼骑兵在前，重投清密集阵，马穆鲁克反骑。后两线耗金，马穆鲁克靠城堡补兵。重投要防误伤翼骑兵。",
@@ -3652,10 +5223,16 @@
         "title": "长枪兵＋翼骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [358],
+          "core": [
+            358
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "缺长戟上限且首选纯近战怕弓；免金仅指训练 0 金，升级与特科研究费另计",
@@ -3669,7 +5246,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -3680,7 +5259,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -3696,9 +5277,14 @@
         "title": "零粮精锐战车（近远双态）＋轻型骑兵",
         "age": 4,
         "units": {
-          "core": [546, 1761]
+          "core": [
+            546,
+            1761
+          ]
         },
-        "techs": [833],
+        "techs": [
+          833
+        ],
         "weakness": "遇常规无折扣精锐掷矛可切近战态反制，遇高折扣或帝王掷矛仍须轻骑清场；无骑士火枪炮冲车，缺扳指帕提亚钢甲",
         "playbook": "imperial-main-force",
         "when": "城堡和木金到位才由弩转战车，轻骑花食物绕掷矛。派须另研，形态切换不靠默认 PK 表达，缺退路别硬接骆驼。",
@@ -3709,9 +5295,15 @@
         "title": "大乘双象：精锐象兵＋精锐骑象射手",
         "age": 4,
         "units": {
-          "core": [1134, 875]
+          "core": [
+            1134,
+            875
+          ]
         },
-        "techs": [833, 834],
+        "techs": [
+          833,
+          834
+        ],
         "weakness": "大乘仅让村民和僧侣少占10%人口，双象不减费。金紧遇枪兵，留前排象兵，靶场改出精锐掷矛手。补象仍耗食金",
         "playbook": "imperial-main-force",
         "reviewIssue": 2138,
@@ -3722,10 +5314,16 @@
         "title": "长戟兵＋精锐掷矛手／轻型骑兵",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [6],
-            [546]
+            [
+              6
+            ],
+            [
+              546
+            ]
           ]
         },
         "weakness": "止步轻骑、长戟缺步兵钢甲且掷矛缺扳指；免金仅指训练 0 金，升级费另计",
@@ -3739,7 +5337,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -3750,7 +5350,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -3766,9 +5368,15 @@
         "title": "精锐象兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [1134, 6]
+          "core": [
+            1134,
+            6
+          ]
         },
-        "techs": [626, 627],
+        "techs": [
+          626,
+          627
+        ],
         "weakness": "掷矛手缺两级射手护甲，正面怕强弓；象兵又受长戟与僧侣制约",
         "playbook": "imperial-main-force",
         "reviewIssue": 2139,
@@ -3779,12 +5387,18 @@
         "title": "冠军剑士＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [567, 6]
+          "core": [
+            567,
+            6
+          ]
         },
         "weakness": "掷矛手缺两级射手护甲，怕强弓和骑射消耗。已有马厩和曼尼普尔马加成时可用翼骑绕侧，路封则借地形和前排掩护，别硬冲",
         "playbook": "imperial-main-force",
         "when": "有长剑基础先升冠军，精矛压弓。强弓能拉开就缩剑士量，有侧路才用轻骑，曼尼普尔马是额外强化。转象兵前看僧侣与枪墙。",
-        "priorTechs": [222, 207],
+        "priorTechs": [
+          222,
+          207
+        ],
         "goldTier": "balanced"
       },
       {
@@ -3794,11 +5408,21 @@
         "units": {
           "core": [],
           "choices": [
-            [1134, 550, 542],
-            [1134, 542]
+            [
+              1134,
+              550,
+              542
+            ],
+            [
+              1134,
+              542
+            ]
           ]
         },
-        "techs": [626, 627],
+        "techs": [
+          626,
+          627
+        ],
         "weakness": "象兵掩护中投和重型弩炮破阵。三线耗金，中投会误伤象兵，防长戟、僧侣和敌方手推炮。",
         "playbook": "imperial-main-force",
         "when": "金足且敌阵密集时用。中投居中，弩炮殿后，前排接敌前控火。要省研究费或难以控火时，撤下中投。",
@@ -3819,9 +5443,14 @@
         "title": "长戟兵＋曼尼普尔翼骑兵",
         "age": 4,
         "units": {
-          "core": [359, 441]
+          "core": [
+            359,
+            441
+          ]
         },
-        "techs": [627],
+        "techs": [
+          627
+        ],
         "weakness": "纯近战零远程怕强弓；免金仅指训练 0 金，独科与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，长戟必须前置承伤，曼尼普尔翼骑绕切远程与攻城器。",
@@ -3833,7 +5462,9 @@
         "title": "封建武士压制",
         "age": 2,
         "units": {
-          "core": [75]
+          "core": [
+            75
+          ]
         },
         "weakness": "怕步弓拉开距离与斥候牵制，追敌过深会拖慢升城",
         "playbook": "feudal-maa",
@@ -3844,12 +5475,16 @@
         "title": "城堡长剑士续战",
         "age": 3,
         "units": {
-          "core": [77]
+          "core": [
+            77
+          ]
         },
         "weakness": "怕强弓与骑射拉扯，近身前会持续承受火力",
         "playbook": "castle-longswords",
         "when": "沿兵营升长剑，少量精矛挡弓。无僧侣和枪阵、食金可续才转象兵，远程压力大别分摊两条近战金线。",
-        "priorTechs": [222]
+        "priorTechs": [
+          222
+        ]
       }
     ]
   },
@@ -3861,9 +5496,14 @@
         "title": "冠军剑士＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [567, 6]
+          "core": [
+            567,
+            6
+          ]
         },
-        "techs": [832],
+        "techs": [
+          832
+        ],
         "weakness": "无骑士系、翼骑、骆驼、精锐象兵与冲车系，缺血统、骑兵钢甲、帕提亚战术、攻城技师、轮作与钻井采金法",
         "playbook": "imperial-main-force",
         "when": "近战需要顶线且食金够才补冠军，精矛护侧。已有骑象射手时保留枪卫，敌精矛多、已有乌兹钢且能贴身才换部分冠军。",
@@ -3874,9 +5514,15 @@
         "title": "长戟兵＋精锐骑象射手",
         "age": 4,
         "units": {
-          "core": [359, 875]
+          "core": [
+            359,
+            875
+          ]
         },
-        "techs": [831, 832],
+        "techs": [
+          831,
+          832
+        ],
         "weakness": "怕精锐掷矛手成群。已升冠军剑士和乌兹钢、能贴近且有余金时，可用冠军换掉部分长戟兵，留些长戟反骑。",
         "playbook": "imperial-main-force",
         "reviewIssue": 2140,
@@ -3889,11 +5535,22 @@
         "units": {
           "core": [],
           "choices": [
-            [359, 588, 875],
-            [567, 588, 875]
+            [
+              359,
+              588,
+              875
+            ],
+            [
+              567,
+              588,
+              875
+            ]
           ]
         },
-        "techs": [831, 832],
+        "techs": [
+          831,
+          832
+        ],
         "weakness": "研费与金耗高，重投有友伤且缺攻城技师；对长射程重投须控火或补手推炮",
         "playbook": "imperial-main-force",
         "when": "黄金充足时长戟或冠军前置、重投居中、骑象射手后排；无象条件可平替冠军重投精矛。",
@@ -3905,9 +5562,14 @@
         "title": "乌兹钢长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
-        "techs": [832],
+        "techs": [
+          832
+        ],
         "weakness": "无可用轻骑缺机动切攻城；免金仅指训练 0 金，乌兹钢与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，乌兹钢长戟挡骑、精锐掷矛反弓；有金后回步兵或骑象主线。",
@@ -3919,7 +5581,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -3930,7 +5594,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -3946,9 +5612,15 @@
         "title": "刹帝利折价翼骑兵＋边防部队精锐骑象射手",
         "age": 4,
         "units": {
-          "core": [441, 875]
+          "core": [
+            441,
+            875
+          ]
         },
-        "techs": [835, 836],
+        "techs": [
+          835,
+          836
+        ],
         "weakness": "无长枪兵与长戟兵，无骑士、冠军、劲弩、象兵、重投与冲车系，缺鼓风炉、射手锁甲、帕提亚、护卫、软甲、攻城技师、双人锯与行会",
         "playbook": "imperial-main-force",
         "when": "敌步兵为主、有食金可用骑象射手，翼骑负责机动。骆驼存量可留守，重骑穿线才考虑候选替换。刹帝利减食、边防加近甲，分开算。",
@@ -3959,9 +5631,15 @@
         "title": "重装骆驼兵＋精锐飞轮刃投掷手",
         "age": 4,
         "units": {
-          "core": [330, 1743]
+          "core": [
+            330,
+            1743
+          ]
         },
-        "techs": [835, 836],
+        "techs": [
+          835,
+          836
+        ],
         "weakness": "飞轮刃射程和射手护甲有限，遇到满配强弓阵需要前排掩护与接近角度",
         "playbook": "imperial-main-force",
         "reviewIssue": 2121,
@@ -3972,9 +5650,15 @@
         "title": "重装骆驼兵替翼骑护卫精锐骑象射手",
         "age": 4,
         "units": {
-          "core": [330, 875]
+          "core": [
+            330,
+            875
+          ]
         },
-        "techs": [835, 836],
+        "techs": [
+          835,
+          836
+        ],
         "weakness": "重骑反复穿线且黄金充足才换双金。刹帝利和边防部队须在城堡分别研究。续产另勾刹帝利，只减食不减金。",
         "playbook": "imperial-main-force",
         "reviewIssue": 2363,
@@ -3985,7 +5669,9 @@
         "title": "封建骆驼斥候反骑",
         "age": 2,
         "units": {
-          "core": [1755]
+          "core": [
+            1755
+          ]
         },
         "weakness": "主要反制斥候与轻骑，遇长矛或步弓集火时交换效率低",
         "playbook": "feudal-camel-scout",
@@ -3996,7 +5682,9 @@
         "title": "城堡骆驼兵反骑",
         "age": 3,
         "units": {
-          "core": [329]
+          "core": [
+            329
+          ]
         },
         "weakness": "怕长戟与强步兵正面消耗，追弓时易被骑射拉开",
         "playbook": "castle-camels",
@@ -4004,7 +5692,10 @@
       }
     ],
     "goldTierGaps": {
-      "low": {"kind": "natural-gap", "reason": "缺长枪兵、长戟兵、鼓风炉和射手锁甲。断金后仅剩折价翼骑兵多线袭扰，难以组成正面免金阵容。"}
+      "low": {
+        "kind": "natural-gap",
+        "reason": "缺长枪兵、长戟兵、鼓风炉和射手锁甲。断金后仅剩折价翼骑兵多线袭扰，难以组成正面免金阵容。"
+      }
     }
   },
   {
@@ -4015,24 +5706,36 @@
         "title": "精锐复合弓箭手＋长戟兵／费雷特斯冠军剑士",
         "age": 4,
         "units": {
-          "core": [1802],
+          "core": [
+            1802
+          ],
           "choices": [
-            [359],
-            [567]
+            [
+              359
+            ],
+            [
+              567
+            ]
           ]
         },
         "weakness": "复合弓射程仅7，怕强弓，难打高抗攻城器。金紧或抗重骑用长戟，金足可换冠军。城堡研究费雷特斯给冠军加血，长戟不受益",
         "playbook": "imperial-main-force",
         "when": "先保普通复合弓，城堡腾队列升精锐。骑压或已升枪选长戟，接步兵且冠军链已成再换冠军，费雷特斯只加后者。怕强弓和攻城器。",
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "high"]
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "armenians-fereters-champion-skirmisher",
         "title": "费雷特斯冠军剑士＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [567, 6]
+          "core": [
+            567,
+            6
+          ]
         },
         "weakness": "冠军配掷矛腿短且怕被高机动作战拉扯，正面强攻高输出混编时容错较低",
         "playbook": "imperial-main-force",
@@ -4044,7 +5747,10 @@
         "title": "长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "无翼骑、缺扳指且纯步兵缺机动切攻城；免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -4057,7 +5763,9 @@
         "title": "封建武士压制",
         "age": 2,
         "units": {
-          "core": [75]
+          "core": [
+            75
+          ]
         },
         "weakness": "怕步弓拉开距离与斥候牵制，追敌过深会拖慢升城",
         "playbook": "feudal-maa",
@@ -4068,12 +5776,16 @@
         "title": "城堡长剑士续战",
         "age": 3,
         "units": {
-          "core": [77]
+          "core": [
+            77
+          ]
         },
         "weakness": "怕强弓与骑射拉扯，近身前会持续承受火力",
         "playbook": "castle-longswords",
         "when": "留已升武士，先补长剑。兵营能让出升级队列、要接步兵才升双手剑再冠军，重骑改枪。城堡落地才转普通复合弓，别预支精锐和费雷特斯。",
-        "priorTechs": [222]
+        "priorTechs": [
+          222
+        ]
       }
     ]
   },
@@ -4085,16 +5797,24 @@
         "title": "长戟兵＋重型投石车／重型弩炮",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [588],
-            [542]
+            [
+              588
+            ],
+            [
+              542
+            ]
           ]
         },
         "weakness": "长戟兵护住重投，只有重投耗金。打密集阵时重投可能误伤长戟兵，接敌前控火，防敌方手推炮。",
         "playbook": "imperial-main-force",
         "when": "已有长枪兵和轻型投石车再升级。若敌军纵深密集且能维持射线，或落点难以避开己方前排，可换重型弩炮。",
-        "priorTechs": [197],
+        "priorTechs": [
+          197
+        ],
         "goldTier": "balanced",
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "choiceWeaknesses": [
@@ -4111,7 +5831,10 @@
         "title": "精锐靛蓝突袭者＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [534, 6]
+          "core": [
+            534,
+            6
+          ]
         },
         "weakness": "极快产速依赖高村民经济，攻城与成群弓手会压迫节奏",
         "playbook": "imperial-main-force",
@@ -4125,11 +5848,21 @@
         "units": {
           "core": [],
           "choices": [
-            [567, 588, 542],
-            [567, 548, 588]
+            [
+              567,
+              588,
+              542
+            ],
+            [
+              567,
+              548,
+              588
+            ]
           ]
         },
-        "techs": [5],
+        "techs": [
+          5
+        ],
         "weakness": "高研费且移速慢，忌敌手推炮点射；重投混近战有友伤须控火",
         "playbook": "imperial-main-force",
         "when": "黄金充足且需步兵攻城强推时启用；密度高用重投配重弩炮，集中拆防改重冲配重投，接触前控火。",
@@ -4141,7 +5874,10 @@
         "title": "长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "缺护腕与扳指，纯步兵缺机动切攻城；免金仅指训练 0 金，升级与特科研究费另计",
         "playbook": "imperial-main-force",
@@ -4154,7 +5890,9 @@
         "title": "封建武士压制",
         "age": 2,
         "units": {
-          "core": [75]
+          "core": [
+            75
+          ]
         },
         "weakness": "怕步弓拉开距离与斥候牵制，追敌过深会拖慢升城",
         "playbook": "feudal-maa",
@@ -4165,7 +5903,10 @@
         "title": "城堡长枪投石控场",
         "age": 3,
         "units": {
-          "core": [358, 280]
+          "core": [
+            358,
+            280
+          ]
         },
         "weakness": "怕分散弓骑与远程攻城器，控火失误会误伤己方前排",
         "playbook": "castle-siege-support",
@@ -4181,13 +5922,21 @@
         "title": "高射速劲弩手＋长戟兵＋扭绞机手推炮",
         "age": 4,
         "units": {
-          "core": [492, 359, 36]
+          "core": [
+            492,
+            359,
+            36
+          ]
         },
-        "techs": [575],
+        "techs": [
+          575
+        ],
         "weakness": "仅长枪升级免费，长戟须付费升级，正面护弓炮。重骑常绕侧可从马厩补重装骆驼追防，城堡研究龙脉后才少受骑乘单位3点伤害",
         "playbook": "imperial-main-force",
         "when": "弩群有量先升劲弩，长枪升长戟须付费，化学后按需配炮。骑常绕后再用重装骆驼，龙脉未研不计减伤。",
-        "priorTechs": [100],
+        "priorTechs": [
+          100
+        ],
         "goldTier": "balanced"
       },
       {
@@ -4195,9 +5944,15 @@
         "title": "窄口与反高远甲切大溅射重投，按需极速弯刀反制敌炮",
         "age": 4,
         "units": {
-          "core": [359, 588, 6]
+          "core": [
+            359,
+            588,
+            6
+          ]
         },
-        "techs": [575],
+        "techs": [
+          575
+        ],
         "weakness": "扭绞机重投链成本高且未成型怕骑兵拉扯；大半径溅射同步放大友伤，严禁混战贴脸盲砸",
         "playbook": "imperial-main-force",
         "reviewIssue": 2141,
@@ -4208,9 +5963,16 @@
         "title": "龙脉重装骆驼＋扭绞机重投＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [330, 588, 6]
+          "core": [
+            330,
+            588,
+            6
+          ]
         },
-        "techs": [574, 575],
+        "techs": [
+          574,
+          575
+        ],
         "weakness": "高研费且重投大溅射会放大友伤；未开重投链可切骆驼＋劲弩＋手推炮",
         "playbook": "imperial-main-force",
         "when": "窄口或高远甲阵地决战启用，严格重装骆驼前排、重投居中、精锐掷矛殿后；混战贴脸须手控避友伤。",
@@ -4222,7 +5984,10 @@
         "title": "长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "仅长枪免费、长戟须付费升级；纯步兵缺机动，免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -4235,7 +6000,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -4246,7 +6013,10 @@
         "title": "城堡弩手长枪联防",
         "age": 3,
         "units": {
-          "core": [24, 358]
+          "core": [
+            24,
+            358
+          ]
         },
         "weakness": "怕精锐掷矛与攻城器压制，机动慢且双生产线争资源",
         "playbook": "castle-xbow-pike",
@@ -4262,7 +6032,10 @@
         "title": "双倍甲长戟兵＋弩炮科技重型弩炮",
         "age": 4,
         "units": {
-          "core": [359, 542]
+          "core": [
+            359,
+            542
+          ]
         },
         "weakness": "罗马无重投和手推炮，重弩怕敌重投与火炮。可转罗马军配百夫长。未建城堡时，已有骑士线且有余金可补重装骑士",
         "playbook": "imperial-main-force",
@@ -4274,7 +6047,10 @@
         "title": "罗马军＋精锐百夫长",
         "age": 4,
         "units": {
-          "core": [1793, 1792]
+          "core": [
+            1793,
+            1792
+          ]
         },
         "weakness": "近战怕枪弓拉扯与分割，百夫长少时难压制。城堡队列忙时先查野战军，未研究就不计训练提速和冲锋",
         "playbook": "imperial-main-force",
@@ -4286,10 +6062,16 @@
         "title": "双倍甲长戟兵＋精锐掷矛手／轻型骑兵",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [6],
-            [546]
+            [
+              6
+            ],
+            [
+              546
+            ]
           ]
         },
         "weakness": "止步轻骑、掷矛缺扳指与护腕；免金仅指训练 0 金，升级费另计",
@@ -4303,7 +6085,9 @@
         "title": "封建武士压制",
         "age": 2,
         "units": {
-          "core": [75]
+          "core": [
+            75
+          ]
         },
         "weakness": "怕步弓拉开距离与斥候牵制，追敌过深会拖慢升城",
         "playbook": "feudal-maa",
@@ -4314,12 +6098,17 @@
         "title": "城堡长剑士弩炮推进",
         "age": 3,
         "units": {
-          "core": [77, 279]
+          "core": [
+            77,
+            279
+          ]
         },
         "weakness": "弩炮怕近战贴近与敌方攻城器，步兵未护住时难输出",
         "playbook": "castle-siege-support",
         "when": "留长剑护折金弩炮，敌重骑改枪，别让弩炮单走。城堡有空、有步兵能协同才加百夫长。",
-        "priorTechs": [222]
+        "priorTechs": [
+          222
+        ]
       }
     ]
   },
@@ -4331,17 +6120,26 @@
         "title": "精锐贵族铁骑＋重型弩炮／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [878],
+          "core": [
+            878
+          ],
           "choices": [
-            [542],
-            [6]
+            [
+              542
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "贵族铁骑掩护重型弩炮打穿密集队列。双线耗金，铁骑靠城堡补兵，怕长戟和骑射手，别追出阵型。",
         "playbook": "imperial-main-force",
         "reviewIssue": 2122,
         "goldTier": "high",
-        "choiceGoldTiers": ["high", "balanced"],
+        "choiceGoldTiers": [
+          "high",
+          "balanced"
+        ],
         "keepOrStop": "保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。",
         "when": "城堡能续兵且有空间保持射线时再铺弩炮。敌方骑射手多或黄金吃紧，回常规换精锐掷矛手，后排随之失去穿透火力。",
         "choiceWeaknesses": [
@@ -4358,9 +6156,15 @@
         "title": "皇家卫队步兵＋满甲翼骑兵＋折价重型投石车",
         "age": 4,
         "units": {
-          "core": [567, 441, 588]
+          "core": [
+            567,
+            441,
+            588
+          ]
         },
-        "techs": [513],
+        "techs": [
+          513
+        ],
         "weakness": "皇家卫队与征招依赖城堡；贴身步兵极易吃满己方重投友伤致自爆，须分线或手动控火",
         "playbook": "imperial-main-force",
         "reviewIssue": 2122,
@@ -4371,9 +6175,14 @@
         "title": "长戟兵＋折价重型弩炮",
         "age": 4,
         "units": {
-          "core": [359, 542]
+          "core": [
+            359,
+            542
+          ]
         },
-        "techs": [513],
+        "techs": [
+          513
+        ],
         "weakness": "已有弩炮时可用长戟拦骑，省下前排黄金但机动性下降。折价弩炮仍耗木金",
         "playbook": "imperial-main-force",
         "when": "已有弩炮先升重弩，骑能直冲改长戟守线。需要机动且城堡可续才换贵族铁骑。弩炮有折扣仍耗木金，怕远程压阵。",
@@ -4384,13 +6193,21 @@
         "title": "皇家卫队长戟兵＋翼骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
-        "techs": [513],
+        "techs": [
+          513
+        ],
         "weakness": "掷矛缺护腕与扳指，皇家卫队须城堡研究；免金仅指训练 0 金，皇家卫队与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时首选皇家卫队践踏长戟配翼骑，长戟必须前置；遇免金弩或强弓压线切精锐掷矛手。",
@@ -4402,7 +6219,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -4414,7 +6233,10 @@
         "title": "城堡骑士弩炮推进",
         "age": 3,
         "units": {
-          "core": [38, 279]
+          "core": [
+            38,
+            279
+          ]
         },
         "weakness": "弩炮怕近战贴近与敌方攻城器，阵型散开时保护困难",
         "playbook": "castle-siege-support",
@@ -4430,7 +6252,11 @@
         "title": "精锐热那亚弩手＋翼骑兵＋折价手推炮",
         "age": 4,
         "units": {
-          "core": [868, 441, 36]
+          "core": [
+            868,
+            441,
+            36
+          ]
         },
         "weakness": "对纯重骑可用热那亚弩手，靠城堡补兵、翼骑掩护才能持续射击。敌骑配弓别硬接，手推炮按需拆防或压制攻城器。",
         "playbook": "imperial-main-force",
@@ -4442,7 +6268,11 @@
         "title": "烟火之术折价火枪手＋翼骑兵＋折价手推炮",
         "age": 4,
         "units": {
-          "core": [5, 441, 36]
+          "core": [
+            5,
+            441,
+            36
+          ]
         },
         "weakness": "强步兵护弓可试火枪。化学解锁，烟火之术须在城堡另研。城堡忙可用靶场补兵，没建城别套用满科技表现。",
         "playbook": "imperial-main-force",
@@ -4456,8 +6286,14 @@
         "units": {
           "core": [],
           "choices": [
-            [567, 5],
-            [283, 868]
+            [
+              567,
+              5
+            ],
+            [
+              283,
+              868
+            ]
           ]
         },
         "weakness": "双金高耗；火枪须先研化学与烟火之术，热那亚弩手受城堡产能限制",
@@ -4471,7 +6307,10 @@
         "title": "长枪兵＋翼骑兵",
         "age": 4,
         "units": {
-          "core": [358, 441]
+          "core": [
+            358,
+            441
+          ]
         },
         "weakness": "缺长戟且纯近战零远程怕强弓；免金仅指训练 0 金，升级与特科研究费另计",
         "playbook": "imperial-main-force",
@@ -4484,7 +6323,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -4495,7 +6336,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -4511,13 +6354,21 @@
         "title": "折价劲弩手＋长戟兵＋火绳枪手推炮",
         "age": 4,
         "units": {
-          "core": [492, 359, 36]
+          "core": [
+            492,
+            359,
+            36
+          ]
         },
-        "techs": [573],
+        "techs": [
+          573
+        ],
         "weakness": "葡萄牙无翼骑兵、游侠、重装骑马弩、重冲、重投、重弩炮、重骑射与骆驼系",
         "playbook": "imperial-main-force",
         "when": "有弩群先升劲弩，长戟护住后排，拆阵加炮。另一路已有重骑火枪，窄口密弓且有城堡余量可用精锐风琴炮替火枪，保留手推炮。",
-        "priorTechs": [100],
+        "priorTechs": [
+          100
+        ],
         "goldTier": "balanced"
       },
       {
@@ -4525,9 +6376,15 @@
         "title": "折价重装骑士＋火绳枪火枪手＋火绳枪手推炮",
         "age": 4,
         "units": {
-          "core": [283, 5, 36]
+          "core": [
+            283,
+            5,
+            36
+          ]
         },
-        "techs": [573],
+        "techs": [
+          573
+        ],
         "weakness": "耗金高。封闭图窄口步弓密集、城堡有余力且能付升级费，可换精锐风琴炮代火枪，多弹齐射无溅射，留炮拆防。默认PK未选火绳枪",
         "playbook": "imperial-main-force",
         "reviewIssue": 2143,
@@ -4538,7 +6395,10 @@
         "title": "长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
         "weakness": "无翼骑且纯步兵缺机动切攻城；免金仅指训练 0 金，升级费另计",
         "playbook": "imperial-main-force",
@@ -4551,7 +6411,9 @@
         "title": "封建步弓压制",
         "age": 2,
         "units": {
-          "core": [4]
+          "core": [
+            4
+          ]
         },
         "weakness": "怕斥候近身与掷矛手反制，木金断供时难以维持弓群",
         "playbook": "feudal-archers",
@@ -4562,7 +6424,9 @@
         "title": "城堡弩手延续",
         "age": 3,
         "units": {
-          "core": [24]
+          "core": [
+            24
+          ]
         },
         "weakness": "怕骑兵贴身和精锐掷矛手，断金或失先手时阵线脆弱",
         "playbook": "castle-xbow",
@@ -4578,7 +6442,10 @@
         "title": "酋长精锐狂战士＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [694, 6]
+          "core": [
+            694,
+            6
+          ]
         },
         "weakness": "维京无长戟兵、火枪手、手推炮、重型投石车、重装骑马弩、翼骑、游侠与骑射",
         "playbook": "imperial-main-force",
@@ -4590,26 +6457,40 @@
         "title": "博格斯维加尔劲弩手＋酋长护卫（长枪兵／冠军剑士）",
         "age": 4,
         "units": {
-          "core": [492],
+          "core": [
+            492
+          ],
           "choices": [
-            [358],
-            [567]
+            [
+              358
+            ],
+            [
+              567
+            ]
           ]
         },
         "weakness": "劲弩缺扳指，长枪不能升长戟。对纯重骑或缺金时用长枪。重骑混弓时，已研酋长且能供双金再考虑冠军。酋长也强化长枪",
         "playbook": "imperial-main-force",
         "when": "有弩群先升劲弩，现成长枪防骑。敌步兵压线且有剑士积累和双金才换冠军，博格斯维加尔与酋长在城堡分开研。",
         "goldTier": "balanced",
-        "choiceGoldTiers": ["balanced", "high"]
+        "choiceGoldTiers": [
+          "balanced",
+          "high"
+        ]
       },
       {
         "id": "vikings-pikeman-skirmisher-zero-gold",
         "title": "酋长高血长枪兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [358, 6]
+          "core": [
+            358,
+            6
+          ]
         },
-        "techs": [463],
+        "techs": [
+          463
+        ],
         "weakness": "缺长戟，纯步兵缺机动切攻城；免金仅指训练 0 金，酋长研究费与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，酋长高血长枪前置挡骑、精锐掷矛反弓；博格斯维加尔不强化掷矛。",
@@ -4621,7 +6502,9 @@
         "title": "封建武士压制",
         "age": 2,
         "units": {
-          "core": [75]
+          "core": [
+            75
+          ]
         },
         "weakness": "怕步弓拉开距离与斥候牵制，追敌过深会拖慢升城",
         "playbook": "feudal-maa",
@@ -4632,7 +6515,10 @@
         "title": "城堡弩手长枪联防",
         "age": 3,
         "units": {
-          "core": [24, 358]
+          "core": [
+            24,
+            358
+          ]
         },
         "weakness": "怕精锐掷矛与攻城器压制，机动慢且双生产线争资源",
         "playbook": "castle-xbow-pike",
@@ -4649,9 +6535,16 @@
         "title": "精锐约姆斯维京＋北方人之怒重型投石车＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [2712, 588, 6]
+          "core": [
+            2712,
+            588,
+            6
+          ]
         },
-        "techs": [1484, 1483],
+        "techs": [
+          1484,
+          1483
+        ],
         "weakness": "无劲弩、火枪、手推炮、重骑与游侠。重型投石车自动交战极易误伤前排约姆斯，须控火或拉距。重骑压线且城堡忙时兵营可暂补长戟",
         "playbook": "imperial-main-force",
         "when": "保留前期轻投，逐级升重投，约姆斯维京要城堡能续，精矛防弓。北方人之怒另研，近战贴住先停火，城堡忙可补长戟。",
@@ -4662,9 +6555,14 @@
         "title": "全科满配重装骑马弩兵＋精锐约姆斯维京",
         "age": 4,
         "units": {
-          "core": [2701, 2712]
+          "core": [
+            2701,
+            2712
+          ]
         },
-        "techs": [1484],
+        "techs": [
+          1484
+        ],
         "weakness": "重装骑马弩怕重骑、强弓和精锐掷矛，靠约姆斯护住前排。重骑压线且城堡忙时，可从兵营临时补长戟拦骑",
         "playbook": "imperial-main-force",
         "reviewIssue": 2144,
@@ -4675,9 +6573,16 @@
         "title": "哈马思克长戟＋北方人之怒重投＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 588, 6]
+          "core": [
+            359,
+            588,
+            6
+          ]
         },
-        "techs": [1484, 1483],
+        "techs": [
+          1484,
+          1483
+        ],
         "weakness": "研费高且重投易误伤前排，须控火；缺手推炮与重骑追击",
         "playbook": "imperial-main-force",
         "when": "常规金流且不依赖城堡时启用，长戟前置、重投必须居中、精锐掷矛反弓；木紧或需省金可切约姆斯平行路。",
@@ -4689,9 +6594,14 @@
         "title": "精锐约姆斯维京＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [2712, 6]
+          "core": [
+            2712,
+            6
+          ]
         },
-        "techs": [1484],
+        "techs": [
+          1484
+        ],
         "weakness": "极低金省木但缺攻城拆防，须另配冲车或重投；城堡产能受限",
         "playbook": "imperial-main-force",
         "when": "木材偏紧或须压低黄金与伐木负担时启用，精锐约姆斯维京前置、精锐掷矛手反弓；不与重投主线混研北方人之怒。",
@@ -4703,9 +6613,14 @@
         "title": "哈马思克长戟兵＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359, 6]
+          "core": [
+            359,
+            6
+          ]
         },
-        "techs": [1484],
+        "techs": [
+          1484
+        ],
         "weakness": "纯步兵缺机动切攻城；免金仅指训练 0 金，哈马思克与升级费另计",
         "playbook": "imperial-main-force",
         "when": "金矿枯竭或须零金撑线时启用，长戟前置挡骑、精锐掷矛反弓；有金后回单金重投主线。",
@@ -4717,7 +6632,9 @@
         "title": "封建武士压制",
         "age": 2,
         "units": {
-          "core": [75]
+          "core": [
+            75
+          ]
         },
         "weakness": "怕步弓拉开距离与斥候牵制，追敌过深会拖慢升城",
         "playbook": "feudal-maa",
@@ -4728,12 +6645,16 @@
         "title": "城堡长剑士续战",
         "age": 3,
         "units": {
-          "core": [77]
+          "core": [
+            77
+          ]
         },
         "weakness": "怕强弓与骑射拉扯，近身前会持续承受火力",
         "playbook": "castle-longswords",
         "when": "已有武士先升长剑，敌方密集且能保护侧翼再补轻投。城堡成形可转约姆斯维京，食金不足停一条近战线。",
-        "priorTechs": [222]
+        "priorTechs": [
+          222
+        ]
       }
     ]
   },
@@ -4745,9 +6666,14 @@
         "title": "精锐首领＋高血翼骑兵（混合图可接养鱼场供金）",
         "age": 4,
         "units": {
-          "core": [2709, 441]
+          "core": [
+            2709,
+            441
+          ]
         },
-        "buildings": [199],
+        "buildings": [
+          199
+        ],
         "weakness": "无冠军劲弩火枪炮重投游侠与钻井采金；混合图靠养鱼场配圣物供金须另计续建伐木工，黄金容错极薄",
         "playbook": "imperial-main-force",
         "reviewIssue": 2125,
@@ -4758,9 +6684,14 @@
         "title": "哥瑟砍精锐瓦兰吉卫队＋精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [2704, 6]
+          "core": [
+            2704,
+            6
+          ]
         },
-        "techs": [1474],
+        "techs": [
+          1474
+        ],
         "weakness": "重骑压线别让掷矛挤掉前排，每补一名卫队耗45金。定期投斧须在城堡研究哥瑟砍，默认混编未选这项科技",
         "playbook": "imperial-main-force",
         "when": "如有瓦兰吉卫队和兵营，升精锐挡骑，精矛压弓勿挤掉前排。哥瑟砍须另研，默认混编不含，纯陆地不预支鱼场或战斗金。",
@@ -4771,9 +6702,15 @@
         "title": "哥瑟砍精锐瓦兰吉卫队＋文德尔传承重装骑士",
         "age": 4,
         "units": {
-          "core": [2704, 283]
+          "core": [
+            2704,
+            283
+          ]
         },
-        "techs": [1473, 1474],
+        "techs": [
+          1473,
+          1474
+        ],
         "weakness": "双金高耗且忌纯长戟海硬冲；卫队必须前置承伤，缺远程后排",
         "playbook": "imperial-main-force",
         "when": "黄金充足且需零木耗推进时启用，精锐瓦兰吉卫队前置吸枪投斧、文德尔重骑跟进；不占城堡产兵队列。",
@@ -4785,10 +6722,16 @@
         "title": "长戟兵＋翼骑兵／精锐掷矛手",
         "age": 4,
         "units": {
-          "core": [359],
+          "core": [
+            359
+          ],
           "choices": [
-            [441],
-            [6]
+            [
+              441
+            ],
+            [
+              6
+            ]
           ]
         },
         "weakness": "首选纯近战怕强弓；免金仅指训练 0 金，升级费另计",
@@ -4802,7 +6745,9 @@
         "title": "封建斥候袭扰",
         "age": 2,
         "units": {
-          "core": [448]
+          "core": [
+            448
+          ]
         },
         "weakness": "怕长矛兵堵路与食物断供，正面持久战能力有限",
         "playbook": "feudal-scouts",
@@ -4814,7 +6759,9 @@
         "title": "城堡骑士压迫",
         "age": 3,
         "units": {
-          "core": [38]
+          "core": [
+            38
+          ]
         },
         "weakness": "怕长枪兵与骆驼拦堵，深入敌阵时怕断后和补给中断",
         "playbook": "castle-knights",

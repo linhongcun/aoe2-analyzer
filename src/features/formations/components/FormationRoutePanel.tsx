@@ -27,6 +27,7 @@ interface FormationRoutePanelProps {
   readonly route: CivFormationRoute;
   readonly bundle?: ProjectedFormationBundle | null;
   readonly candidateRoutes: readonly CivFormationRoute[];
+  readonly funTopicRoute?: CivFormationRoute;
   readonly catalog: FormationCatalog;
   readonly stateContent?: ReactNode;
   readonly preserveMinHeight?: number;
@@ -57,7 +58,7 @@ interface FormationRoutePanelProps {
 }
 
 export function FormationRoutePanel({
-  civ, civZh, route, bundle, candidateRoutes, catalog, stateContent, preserveMinHeight,
+  civ, civZh, route, bundle, candidateRoutes, funTopicRoute, catalog, stateContent, preserveMinHeight,
   projectionPending, detailsOpen, batchControls, imperialTrial, steadyQuery, backfillReceipt = null, onResetDefaultImperial, onDismissBackfillReceipt,
   relic, relicBlocked, supplyPanelOpen, hasSupplyDraftError, hasBackfillRelicSource, onToggleSupplyPanel, onSupplyDraftErrorChange, onSwitchAlternative, onOpenSteadyDetails,
   goldSlider,
@@ -118,6 +119,8 @@ export function FormationRoutePanel({
             altTriggerRef={altTriggerRef}
             disabled={controlsDisabled || isPreviewing}
             steadyConclusion={!isMobile ? conclusionNode : null}
+            funTopicHref={funTopicRoute ? `/formations?civ=${encodeURIComponent(civ)}&mode=fun&route=${encodeURIComponent(funTopicRoute.id)}` : undefined}
+            funTopicTitle={funTopicRoute?.title}
             onOpenAltModal={() => setAltModalOpen(true)}
             onOpenCandidate={onOpenCandidate}
             onBackToFormal={onBackToFormal}

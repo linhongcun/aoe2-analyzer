@@ -166,7 +166,7 @@ export function listFormalAgeOptions(
   const routes = civFormations.formationRoutesForAge(civ, age);
   const options: MixedSteadyRouteOption[] = [];
   for (const route of routes) {
-    if (route.age !== age || route.candidate === true) continue;
+    if (route.style === 'fun' || route.age !== age || route.candidate === true) continue;
     const count = Math.max(1, route.units.choices?.length ?? 0);
     for (let i = 0; i < count; i += 1) {
       const group = route.units.choices?.[i];

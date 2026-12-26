@@ -37,7 +37,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     const deadzones: string[] = [];
     for (const entry of civFormationContent) {
       for (const route of entry.routes) {
-        if (route.age !== 4) continue;
+        if (route.age !== 4 || route.style === 'fun') continue;
         const groups = route.units.choices?.length ? route.units.choices : [[]];
         for (const group of groups) {
           const allUnits = [...new Set([...route.units.core, ...group])];

@@ -13,6 +13,42 @@ import type { Tech, Unit } from './types';
 import { resolveUnitOrForm } from './unitForm';
 import { applicablePopSpaceTechs } from './unitPopulation';
 
+/** 方案 B（issue 2635）：纯数值常量与实体计数下沉至 mixedCombatTechs，绝不改动 duel-core 中的 mixedDuelParams。 */
+export const RELIC_GARRISON_ID = 285;
+export const BOMBARD_TOWER_ID = 236;
+export const FORTIFIED_CHURCH_ID = 1806;
+
+export interface MixedSideEntityCounts {
+  readonly fieldTotal: number;
+  readonly buildingCount: number;
+  readonly combatGarrisonCount: number;
+  readonly relicCount: number;
+  /** 唯一权威 2D 实体上限口径：野战兵 + 建筑座数 + 可战斗驻军（不含圣物）。 */
+  readonly entityTotal: number;
+}
+
+const positiveEntityInt = (raw: string): number => (/^[1-9]\d*$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : 0);
+
+/** 单侧 2D 实体总数唯一真源：野战兵 + 建筑座数 + 可战斗驻军（圣物 285 / deposit 不计入上限）。 */
+export function computeMixedSideEntityTotal(
+  fieldTotal: number,
+  buildings?: readonly { readonly bid?: string; readonly pos?: string; readonly garrison?: readonly { readonly uid: string; readonly qty: string; readonly entry?: string }[] }[],
+): MixedSideEntityCounts {
+  const safeField = Number.isFinite(fieldTotal) && fieldTotal > 0 ? fieldTotal : 0;
+  const buildingCount = buildings?.length ?? 0;
+  let combatGarrisonCount = 0;
+  let relicCount = 0;
+  for (const b of buildings ?? []) {
+    for (const g of b.garrison ?? []) {
+      const qty = positiveEntityInt(g.qty);
+      if (qty <= 0) continue;
+      if (g.entry === 'deposit' || g.uid === String(RELIC_GARRISON_ID)) relicCount += qty;
+      else combatGarrisonCount += qty;
+    }
+  }
+  return { fieldTotal: safeField, buildingCount, combatGarrisonCount, relicCount, entityTotal: safeField + buildingCount + combatGarrisonCount };
+}
+
 export interface MixedTechOption {
   t: Tech;
   numeric: boolean;

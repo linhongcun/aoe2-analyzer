@@ -1,6 +1,7 @@
 /* 文明详情右栏吸顶「准备一局」卡片（带文明实算工具，零 core.ts / RealCost / SimPanel 导入）。 */
 import type { MouseEventHandler, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { hasFunFormations } from '../../../domain/civFormationLegacyRedirect';
 import type { Civ } from '../../../domain/types';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 
@@ -31,6 +32,18 @@ export function CivProfileCard({ civ, notice, onCaptureTool }: CivProfileCardPro
       desc: '默认帝王，可调时代、黄金档位和兵量',
       featured: true,
     },
+    ...(hasFunFormations(civ.en)
+      ? [
+          {
+            testId: 'civ-profile-tool-fun-formations',
+            to: `/formations?civ=${civ.en}&mode=fun`,
+            destinationPath: '/formations',
+            icon: 'sparkles' as const,
+            title: '趣味玩法',
+            desc: `查看${civ.zh}趣味编队，带入单位 PK`,
+          },
+        ]
+      : []),
     {
       testId: 'civ-profile-tool-builds',
       to: `/sandbox?civ=${civ.en}`,

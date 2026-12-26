@@ -1,5 +1,7 @@
 import { catalogCivByRouteEn } from './civRoute';
-export { resolveLegacyCivFormationRedirect, type LegacyFormationRedirect } from './civFormationLegacyRedirect';
+export {
+  FUN_FORMATION_CIVS, hasFunFormations, resolveLegacyCivFormationRedirect, type LegacyFormationRedirect,
+} from './civFormationLegacyRedirect';
 import {
   appendBatchSearchParams, BATCH_QUERY_KEYS, parseBatchParams, parseQueueParam,
   type FormationBatchQuery, type FormationBatchSearchParams, type FormationQueueQuery,
@@ -19,6 +21,18 @@ export const RETIRED_FORMATION_QUERY_KEYS = [
 
 const RETIRED_KEY_SET: ReadonlySet<string> = new Set<string>(RETIRED_FORMATION_QUERY_KEYS);
 
+export const FUN_CATEGORY_VALUES = ['tower-push', 'fort-tc-push', 'mobile-quirk'] as const;
+export type FunCategoryParam = (typeof FUN_CATEGORY_VALUES)[number];
+export type FunCategoryFilter = 'all' | FunCategoryParam;
+export type FormationModeQuery = { readonly kind: 'default' } | { readonly kind: 'fun' } | { readonly kind: 'invalid'; readonly reason: 'blank' | 'duplicate' | 'unknown' };
+
+const FUN_CATEGORY_SET: ReadonlySet<string> = new Set<string>(FUN_CATEGORY_VALUES);
+const FUN_STRIP_STANDARD_KEYS: ReadonlySet<string> = new Set<string>([
+  'age', 'sm', 'pace', 'sv', 'sites', 'sw', 'sf', 'stech', 'maha', 'reseed',
+  'relics', 'ath', 'feit', 'fc', 'msheep', 'mcow', 'tuntian', 'tunt', 'vin', 'pm',
+  'queue', 'pick', 'unlock', 'ctech',
+]);
+
 export type FormationsRouteQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly routeId: string } | { readonly kind: 'invalid'; readonly reason: 'blank' | 'duplicate' };
 export type FormationAgeQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly age: 2 | 3 | 4 } | { readonly kind: 'invalid'; readonly reason: 'blank' | 'duplicate' | 'unknown' };
 export type FormationPickQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly raw: string } | { readonly kind: 'invalid'; readonly reason: 'blank' | 'duplicate' };
@@ -26,19 +40,26 @@ export type FormationPickQuery = { readonly kind: 'default' } | { readonly kind:
 export type FormationsQueryState =
   | { readonly kind: 'empty'; readonly age: FormationAgeQuery; readonly steady?: FormationSteadyQuery; readonly needsCanonicalize?: boolean; readonly canonicalSearch?: string }
   | {
+      readonly kind: 'fun-collection'; readonly funCategory: FunCategoryFilter; readonly funCategoryInvalid: boolean;
+      readonly needsCanonicalize: boolean; readonly canonicalSearch: string;
+    }
+  | {
       readonly kind: 'invalid-civ';
       readonly reason: 'blank' | 'unknown' | 'missing-with-route' | 'missing-with-pick' | 'missing-with-batch' | 'duplicate';
       readonly rawCiv?: string; readonly age: FormationAgeQuery; readonly needsCanonicalize?: boolean; readonly canonicalSearch?: string;
     }
   | { readonly kind: 'invalid-age'; readonly age: Extract<FormationAgeQuery, { readonly kind: 'invalid' }>; readonly needsCanonicalize?: boolean; readonly canonicalSearch?: string }
+  | { readonly kind: 'invalid-mode'; readonly mode: Extract<FormationModeQuery, { readonly kind: 'invalid' }>; readonly needsCanonicalize?: boolean; readonly canonicalSearch?: string }
   | {
       readonly kind: 'civ'; readonly civ: string; readonly needsCanonicalize: boolean; readonly canonicalSearch: string;
+      readonly mode: FormationModeQuery; readonly funCategory: FunCategoryFilter; readonly funCategoryInvalid: boolean;
       readonly route: FormationsRouteQuery; readonly age: FormationAgeQuery; readonly pick: FormationPickQuery;
       readonly batch: FormationBatchQuery; readonly queue: FormationQueueQuery; readonly steady: FormationSteadyQuery;
     };
 
 export interface FormationsSearchParams extends FormationBatchSearchParams, FormationSteadySearchParams {
-  readonly civ?: string; readonly route?: string; readonly age?: number | string; readonly pick?: string;
+  readonly civ?: string; readonly age?: number | string; readonly route?: string; readonly pick?: string;
+  readonly mode?: 'fun'; readonly funCategory?: FunCategoryFilter;
 }
 
 export const formationAnchor = (id: string) => `formation-${id}`;
@@ -53,6 +74,14 @@ export function parseFormationAnchorId(hash: string): string | null {
 export function buildFormationsSearch(params: FormationsSearchParams): string {
   const query = new URLSearchParams();
   if (params.civ !== undefined) query.set('civ', params.civ);
+  if (params.mode === 'fun') {
+    query.set('mode', 'fun');
+    if (params.route !== undefined) query.set('route', params.route);
+    if (params.n !== undefined && String(params.n).trim() !== '') query.set('n', String(params.n));
+    if (params.funCategory && params.funCategory !== 'all') query.set('funCategory', params.funCategory);
+    const encoded = query.toString();
+    return encoded ? `?${encoded}` : '';
+  }
   if (params.age !== undefined) query.set('age', String(params.age));
   if (params.route !== undefined) query.set('route', params.route);
   if (params.pick !== undefined) query.set('pick', params.pick);
@@ -60,6 +89,35 @@ export function buildFormationsSearch(params: FormationsSearchParams): string {
   appendFormationSteadySearchParams(query, params);
   const encoded = query.toString();
   return encoded ? `?${encoded}` : '';
+}
+
+/** 步骤 4：目标为趣味视图时白名单保留 {civ, mode=fun, route, n, funCategory}，一次性剥离常规键。 */
+export function canonicalizeFunSearch(search: string, civ?: string, routeId?: string, funCategory?: FunCategoryFilter): string {
+  const raw = new URLSearchParams(search), out = new URLSearchParams();
+  if (civ) out.set('civ', civ);
+  out.set('mode', 'fun');
+  const nextRoute = routeId ?? (raw.getAll('route').length === 1 && raw.get('route')!.trim() ? raw.get('route')! : undefined);
+  if (nextRoute && civ) out.set('route', nextRoute);
+  const rawN = raw.getAll('n');
+  if (civ && rawN.length === 1 && rawN[0]!.trim() !== '') out.set('n', rawN[0]!);
+  const nextCat = funCategory ?? (raw.getAll('funCategory').length === 1 && FUN_CATEGORY_SET.has(raw.get('funCategory')!) ? raw.get('funCategory') as FunCategoryParam : undefined);
+  if (nextCat && nextCat !== 'all') out.set('funCategory', nextCat);
+  return `?${out.toString()}`;
+}
+
+/** 步骤 4：目标为常规视图时剥离冲突的 mode/funCategory，完整保留常规参数。 */
+export function stripFunQueryKeys(search: string): string {
+  const raw = new URLSearchParams(search), out = new URLSearchParams();
+  for (const [k, v] of raw.entries()) {
+    if (k !== 'mode' && k !== 'funCategory') out.append(k, v);
+  }
+  const encoded = out.toString();
+  return encoded ? `?${encoded}` : '';
+}
+
+export function isStandardKeyLeakedIntoFun(search: string): boolean {
+  const raw = new URLSearchParams(search);
+  return [...raw.keys()].some((k) => FUN_STRIP_STANDARD_KEYS.has(k));
 }
 
 export const buildFormationsShareUrl = (baseUri: string, params: FormationsSearchParams): string =>
@@ -84,14 +142,22 @@ function parseNonBlankSingle(values: readonly string[]): { readonly kind: 'defau
   return values[0]!.trim() === '' ? { kind: 'invalid', reason: 'blank' } : { kind: 'explicit', value: values[0]! };
 }
 
+function parseFunCategory(values: readonly string[]): { readonly funCategory: FunCategoryFilter; readonly funCategoryInvalid: boolean } {
+  if (values.length === 0) return { funCategory: 'all', funCategoryInvalid: false };
+  if (values.length === 1 && FUN_CATEGORY_SET.has(values[0]!)) return { funCategory: values[0] as FunCategoryParam, funCategoryInvalid: false };
+  return { funCategory: 'all', funCategoryInvalid: true };
+}
+
 export function parseFormationsQuery(
   search: string,
   civCatalog: readonly { en: string }[],
   options: { readonly resolveMaxSplit?: (civ: string) => number } = {},
 ): FormationsQueryState {
+  // 步骤 1：仅剥离 17 个退役键，完整保留现行键（含 mode、funCategory、age、pick、steady、queue、unlock、ctech）
   const { params, search: cleanedSearch, stripped } = stripRetiredFormationQueryKeys(search);
   const retiredCanon = stripped ? { needsCanonicalize: true, canonicalSearch: cleanedSearch } : {};
   const rawCivs = params.getAll('civ'), rawRoutes = params.getAll('route'), rawAges = params.getAll('age'), rawPicks = params.getAll('pick');
+  const rawModes = params.getAll('mode'), rawCats = params.getAll('funCategory');
 
   const ageSingle = parseNonBlankSingle(rawAges);
   const age: FormationAgeQuery = ageSingle.kind !== 'explicit' ? ageSingle
@@ -99,6 +165,12 @@ export function parseFormationsQuery(
       ? { kind: 'explicit', age: Number(ageSingle.value) as 2 | 3 | 4 }
       : { kind: 'invalid', reason: 'unknown' };
 
+  const modeSingle = parseNonBlankSingle(rawModes);
+  const mode: FormationModeQuery = modeSingle.kind !== 'explicit' ? modeSingle
+    : modeSingle.value === 'fun' ? { kind: 'fun' } : { kind: 'invalid', reason: 'unknown' };
+  const { funCategory, funCategoryInvalid } = parseFunCategory(rawCats);
+
+  // 步骤 2：硬判非法文明、时代、模式与重复项（零加载阵容包）
   const hasBatchOrQueue = BATCH_QUERY_KEYS.some((k) => params.has(k));
   const steadyKeySet: ReadonlySet<string> = new Set<string>(FORMATION_STEADY_QUERY_KEYS);
   if (rawCivs.length === 0) {
@@ -106,6 +178,11 @@ export function parseFormationsQuery(
     if (rawPicks.length > 0) return { kind: 'invalid-civ', reason: 'missing-with-pick', age, ...retiredCanon };
     if (hasBatchOrQueue) return { kind: 'invalid-civ', reason: 'missing-with-batch', age, ...retiredCanon };
     if (age.kind === 'invalid') return { kind: 'invalid-age', age, ...retiredCanon };
+    if (mode.kind === 'invalid') return { kind: 'invalid-mode', mode, ...retiredCanon };
+    if (mode.kind === 'fun') {
+      const nextSearch = canonicalizeFunSearch(cleanedSearch, undefined, undefined, funCategory);
+      return { kind: 'fun-collection', funCategory, funCategoryInvalid, needsCanonicalize: stripped || nextSearch !== cleanedSearch, canonicalSearch: nextSearch };
+    }
     const hasSteadyKey = FORMATION_STEADY_QUERY_KEYS.some((k) => params.has(k));
     if (!hasSteadyKey) return { kind: 'empty', age, ...retiredCanon };
     if (age.kind === 'explicit' && age.age !== 4) {
@@ -123,13 +200,16 @@ export function parseFormationsQuery(
   if (rawCiv.trim() === '') return { kind: 'invalid-civ', reason: 'blank', rawCiv, age, ...retiredCanon };
   const matched = catalogCivByRouteEn(civCatalog, rawCiv);
   if (!matched) return { kind: 'invalid-civ', reason: 'unknown', rawCiv, age, ...retiredCanon };
+  if (mode.kind === 'invalid') return { kind: 'invalid-mode', mode, ...retiredCanon };
 
   const routeParsed = parseNonBlankSingle(rawRoutes);
   const route: FormationsRouteQuery = routeParsed.kind === 'explicit' ? { kind: 'explicit', routeId: routeParsed.value } : routeParsed;
   const pickParsed = parseNonBlankSingle(rawPicks);
   const pick: FormationPickQuery = pickParsed.kind === 'explicit' ? { kind: 'explicit', raw: pickParsed.value } : pickParsed;
 
-  const explicitNonImperial = age.kind === 'explicit' && age.age !== 4;
+  // 若带 mode=fun 且有显式 route，暂不剥离常规参数，留待步骤 3 查实 route.style 后由步骤 4 单次 REPLACE 裁决。
+  const deferConflictStrip = mode.kind === 'fun' && route.kind === 'explicit';
+  const explicitNonImperial = !deferConflictStrip && age.kind === 'explicit' && age.age !== 4;
   const steadyParams = new URLSearchParams();
   let strippedCrossAgeSteady = false;
   for (const [k, v] of params.entries()) {
@@ -143,7 +223,7 @@ export function parseFormationsQuery(
 
   return {
     kind: 'civ', civ: matched.en, needsCanonicalize: stripped || rawCiv !== matched.en || strippedCrossAgeSteady,
-    canonicalSearch: canonicalBody ? `?${canonicalBody}` : '', route, age, pick,
+    canonicalSearch: canonicalBody ? `?${canonicalBody}` : '', mode, funCategory, funCategoryInvalid, route, age, pick,
     batch: parseBatchParams(steadyParams),
     queue: parseQueueParam(steadyParams),
     steady: parseFormationSteadyParams(steadyParams, {

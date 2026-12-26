@@ -5,10 +5,16 @@ import { parseImports, ROOT, sourceFiles } from '../../scripts/check-layers.mjs'
 import { civs } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
 import {
-  findFormationRoute, formationRoutesForAge, projectFormationBundle,
-  projectFormationRoute, projectFormationRoutes, resolveFormationPick,
+  allFunFormationEntries, findFormationRoute, formationRoutesFor, formationRoutesForAge,
+  projectFormationBundle, projectFormationRoute, projectFormationRoutes, resolveFormationPick,
   type CivFormationRoute,
 } from '../../src/domain/civFormations';
+import {
+  parseFunFieldCountDraft, projectFunFormation, scaleFunFieldRows,
+} from '../../src/domain/formationFunDuel';
+import { encodeMixedDuelPendingB, mixedRawBuildingsDirty } from '../../src/domain/mixedDuelParams';
+import { sanitizeMixedDuelBuildings } from '../../src/features/duel/logic/mixedBuildingsSanitize';
+import { MIXED_RULE } from '../../src/domain/mixedFight';
 import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
 import {
   buildFormationsSearch, buildFormationsShareUrl, formationAnchor,
@@ -74,11 +80,11 @@ describe('Formation route URL protocol & legacy redirects', () => {
     ['?pick=359', { kind: 'invalid-civ', reason: 'missing-with-pick', age: AGE_DEF }],
     ['?civ=Franks&civ=Britons', { kind: 'invalid-civ', reason: 'duplicate', rawCiv: 'Franks', age: AGE_DEF }],
     ['?civ=Franks&civ=Franks', { kind: 'invalid-civ', reason: 'duplicate', rawCiv: 'Franks', age: AGE_DEF }],
-    ['?civ=armenians', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians', route: { kind: 'default' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
-    ['?civ=armenians&route=&age=3&pick=359', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=&age=3&pick=359', route: { kind: 'invalid', reason: 'blank' }, age: { kind: 'explicit', age: 3 }, pick: { kind: 'explicit', raw: '359' }, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
-    ['?civ=armenians&route=a&route=b', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=a&route=b', route: { kind: 'invalid', reason: 'duplicate' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
-    ['?civ=Armenians&route=armenians-composite-bowman-infantry', { kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&route=armenians-composite-bowman-infantry', route: { kind: 'explicit', routeId: 'armenians-composite-bowman-infantry' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
-    ['?civ=Armenians&age=foo&pick=', { kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&age=foo&pick=', route: { kind: 'default' }, age: { kind: 'invalid', reason: 'unknown' }, pick: { kind: 'invalid', reason: 'blank' }, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
+    ['?civ=armenians', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians', mode: { kind: 'default' }, funCategory: 'all', funCategoryInvalid: false, route: { kind: 'default' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
+    ['?civ=armenians&route=&age=3&pick=359', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=&age=3&pick=359', mode: { kind: 'default' }, funCategory: 'all', funCategoryInvalid: false, route: { kind: 'invalid', reason: 'blank' }, age: { kind: 'explicit', age: 3 }, pick: { kind: 'explicit', raw: '359' }, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
+    ['?civ=armenians&route=a&route=b', { kind: 'civ', civ: 'Armenians', needsCanonicalize: true, canonicalSearch: '?civ=Armenians&route=a&route=b', mode: { kind: 'default' }, funCategory: 'all', funCategoryInvalid: false, route: { kind: 'invalid', reason: 'duplicate' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
+    ['?civ=Armenians&route=armenians-composite-bowman-infantry', { kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&route=armenians-composite-bowman-infantry', mode: { kind: 'default' }, funCategory: 'all', funCategoryInvalid: false, route: { kind: 'explicit', routeId: 'armenians-composite-bowman-infantry' }, age: AGE_DEF, pick: PICK_DEF, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
+    ['?civ=Armenians&age=foo&pick=', { kind: 'civ', civ: 'Armenians', needsCanonicalize: false, canonicalSearch: '?civ=Armenians&age=foo&pick=', mode: { kind: 'default' }, funCategory: 'all', funCategoryInvalid: false, route: { kind: 'default' }, age: { kind: 'invalid', reason: 'unknown' }, pick: { kind: 'invalid', reason: 'blank' }, batch: BATCH_DEF, queue: QUEUE_DEF, steady: STEADY_DEF }],
   ])('parses /formations query %j', (search, expected) => {
     expect(parseFormationsQuery(search, civs)).toEqual(expected);
   });
@@ -280,7 +286,7 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
   it('verifies all 325 live routes and exact 11 Trebuchet 331 exceptions with single-side PK links', async () => {
     const trebuchetRoutes: string[] = [];
     for (const entry of civFormationContent) {
-      for (const route of entry.routes) {
+      for (const route of entry.routes.filter((r) => r.style !== 'fun')) {
         let bundle = (await projectFormationBundle(entry.civ, route, CORE_CATALOG))!;
         const requiredUnlockIds = bundle.batch.evaluation.requiredUnlocks.map((u) => u.techId);
         if (requiredUnlockIds.length > 0) {
@@ -398,5 +404,54 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
     expect(b30Again).toBe(b30);
     expect([b30.batch.evaluation.total, b30.batch.manualTrial?.status, b30.batch.manualTrial?.evaluation?.total]).toEqual([88, 'ready', 30]);
     expect([bAbc.batch.manualTrial?.status, b201.batch.manualTrial?.status, bAbs.batch.manualTrial, b70.batch.manualTrial?.evaluation?.total]).toEqual(['invalid-pop', 'invalid-pop', null, 70]);
+  });
+
+  it('issue 2635: dual-track URL conflict order, scale conservation, 201 block & 10/10 fun PK round-trip idempotency', async () => {
+    expect(parseFormationsQuery('?mode=fun', civs)).toMatchObject({ kind: 'fun-collection', funCategory: 'all', funCategoryInvalid: false });
+    expect(parseFormationsQuery('?mode=fun&funCategory=tower-push', civs)).toMatchObject({ kind: 'fun-collection', funCategory: 'tower-push', funCategoryInvalid: false });
+    expect(parseFormationsQuery('?mode=fun&funCategory=bad', civs)).toMatchObject({ kind: 'fun-collection', funCategory: 'all', funCategoryInvalid: true });
+    expect(parseFormationsQuery('?mode=bad', civs)).toMatchObject({ kind: 'invalid-mode' });
+    expect(parseFormationsQuery('?mode=', civs)).toMatchObject({ kind: 'invalid-mode' });
+    expect(parseFormationsQuery('?mode=fun&mode=fun', civs)).toMatchObject({ kind: 'invalid-mode' });
+    // 显式常规路线冲突链接不提前剥离 age=3 与 pick
+    const conflict = parseFormationsQuery('?civ=Bulgarians&mode=fun&route=bulgarians-krepost-konnik&age=3&pick=1255', civs);
+    expect(conflict).toMatchObject({ kind: 'civ', civ: 'Bulgarians', mode: { kind: 'fun' }, age: { kind: 'explicit', age: 3 }, pick: { kind: 'explicit', raw: '1255' } });
+    // formationRoutesFor 默认排除趣味，findFormationRoute 查全量
+    expect((formationRoutesFor('Koreans') ?? []).some((r) => r.style === 'fun')).toBe(false);
+    expect(findFormationRoute('Koreans', 'koreans-fun-fire-lancer-keep')?.style).toBe('fun');
+    expect(await projectFormationBundle('Koreans', findFormationRoute('Koreans', 'koreans-fun-fire-lancer-keep')!, CORE_CATALOG)).toBeNull();
+    // 最大余数缩放保证每行 >= 1 与总数守恒
+    const bohemRows = [{ uid: 1706, qty: 15 }, { uid: 5, qty: 25 }, { uid: 1709, qty: 5 }];
+    for (const target of [3, 4, 17, 45, 120, 200]) {
+      const scaled = scaleFunFieldRows(bohemRows, target);
+      expect(scaled.reduce((s, r) => s + r.qty, 0), `target=${target}`).toBe(target);
+      expect(scaled.every((r) => r.qty >= 1)).toBe(true);
+    }
+    expect(parseFunFieldCountDraft('201', 1)).toMatchObject({ valid: false, overMax: true });
+    expect(parseFunFieldCountDraft('2', 3)).toMatchObject({ valid: false, overMax: false });
+
+    const expectedTechCounts: Record<string, number> = {
+      Malians: 26, Koreans: 18, Saxons: 18, Sicilians: 19, Bulgarians: 18,
+      Georgians: 18, Teutons: 16, Spanish: 15, Bohemians: 5, Byzantines: 15,
+    };
+    const entries = allFunFormationEntries();
+    expect(entries).toHaveLength(10);
+    for (const { civ, route } of entries) {
+      const preview = await projectFunFormation(civ, route, CORE_CATALOG);
+      expect(preview.aTechIds.length, civ).toBe(expectedTechCounts[civ]);
+      expect(preview.overSim2dCap, civ).toBe(false);
+      expect(preview.trainTotalError, civ).toBe(false);
+      const q = new URL(`https://test.local${preview.duelHref}`).searchParams;
+      expect(q.get('rule')).toBe(MIXED_RULE);
+      expect(q.get('data')).toMatch(/^DE-188329-[a-f0-9]{8}$/);
+      const decoded = decodeMixedDuel(q);
+      expect(decoded.errors, civ).toEqual([]);
+      expect(decoded.bPending, civ).toBe(true);
+      expect(mixedRawBuildingsDirty(q), civ).toBe(false);
+      const sanitized = sanitizeMixedDuelBuildings(CORE_CATALOG, decoded.input);
+      expect(sanitized.changed, civ).toBe(false);
+      const reEncoded = encodeMixedDuelPendingB({ rule: sanitized.input.rule, data: sanitized.input.data, a: sanitized.input.a }).toString();
+      expect(reEncoded, civ).toBe(q.toString());
+    }
   });
 });

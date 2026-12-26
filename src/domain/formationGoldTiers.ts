@@ -44,7 +44,7 @@ export function buildFormalLineupOptions({ routes, age, tierId, activeRouteId, a
   if (age === 4 && tierId === null) return [];
   const out: FormalLineupOption[] = [];
   for (const route of routes) {
-    if (route.age !== age || route.candidate === true) continue;
+    if (route.style === 'fun' || route.age !== age || route.candidate === true) continue;
     const count = Math.max(1, route.units.choices?.length ?? 0);
     for (let choiceIndex = 0; choiceIndex < count; choiceIndex += 1) {
       const optionTier = route.age === 4 ? (route.choiceGoldTiers?.[choiceIndex] ?? route.goldTier ?? null) : null;
@@ -88,11 +88,11 @@ const IMPERIAL_GOLD_TIER_ANCHOR_IDS = new Set([331, 36, 1709, 1942, 548, 1923]);
 
 /** 读取帝王路线当前变体的有效金耗档位；正式路线保留显式定档，候选路线按锚点排除规则推导，非帝王返回 null。 */
 export function resolveImperialRouteGoldTier(
-  route: Pick<CivFormationRoute, 'age' | 'candidate' | 'goldTier' | 'choiceGoldTiers' | 'units'>,
+  route: Pick<CivFormationRoute, 'age' | 'candidate' | 'goldTier' | 'choiceGoldTiers' | 'units' | 'style'>,
   unitsById: Readonly<Record<number, Pick<Unit, 'cost'> | undefined>>,
   activePick = '',
 ): ImperialGoldTierId | null {
-  if (route.age !== 4) return null;
+  if (route.style === 'fun' || route.age !== 4) return null;
   const groups = route.units.choices ?? [];
   const choiceIndex = groups.length && activePick ? Math.max(0, groups.findIndex((g) => g.join('.') === activePick)) : 0;
   if (route.candidate !== true) {
@@ -104,7 +104,7 @@ export function resolveImperialRouteGoldTier(
 }
 
 function resolveActiveImperialTier(route: CivFormationRoute, activePick: string): ImperialGoldTierId | null {
-  if (route.age !== 4 || route.candidate === true) return null;
+  if (route.style === 'fun' || route.age !== 4 || route.candidate === true) return null;
   const groups = route.units.choices ?? [];
   if (!groups.length || !activePick) return route.choiceGoldTiers?.[0] ?? route.goldTier ?? null;
   const idx = groups.findIndex((g) => g.join('.') === activePick);
@@ -119,7 +119,7 @@ export function evaluateImperialGoldTiers({ civ, route, activePick, evaluation, 
   /** 仅稳态同预算比较传入实际文明人口上限（如哥特 210）；默认保持 200（issue 2621）。 */
   readonly steadyPopCap?: number;
 }): ImperialGoldTiersProjection | null {
-  if (route.age !== 4) return null;
+  if (route.style === 'fun' || route.age !== 4) return null;
   const routeById = new Map(imperialRoutes.map((i) => [i.id, i]));
   const isCandidateView = route.candidate === true;
   const activeTierId = isCandidateView ? null : resolveActiveImperialTier(route, activePick);

@@ -75,6 +75,19 @@ const MODE_TASKS: SearchItem[] = [
     aliases: ['混编', '混编 PK', '多兵种对拼', 'mixed duel'],
     badge: '子模式',
   },
+  {
+    kind: 'page',
+    id: 'formations-fun',
+    zh: '趣味玩法合集',
+    en: 'Fun Formations',
+    py: 'quweiwanfaheji',
+    pyi: 'qwwfhj',
+    href: '/formations?mode=fun',
+    sub: '阵容推荐 · 浏览首批 10 国趣味阵地并一键带建筑进 PK。',
+    alt: ['趣味阵容'],
+    aliases: ['趣味玩法', '趣味阵容', 'fun formations'],
+    badge: '子模式',
+  },
 ];
 
 export interface SearchIndexResult {
