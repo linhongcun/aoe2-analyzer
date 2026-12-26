@@ -28,6 +28,7 @@ import {
   type StrategyAdapterLoader,
 } from './strategyAdapterRegistry';
 import { StrategyDraftContext } from './strategyDraftContext';
+import { useLazyCivFormations } from './useLazyCivFormations';
 import type {
   StrategyLoadFailureBanner,
   StrategyLoadStatus,
@@ -206,11 +207,15 @@ export default function StrategyPage({
   const model = modelState.key === modelKey ? modelState.model : syncHit ?? null;
   const modelError = modelState.key === modelKey && modelState.error && !model;
   const modelStatus: StrategyLoadStatus = modelError ? 'error' : model ? 'ready' : 'loading';
-  const busyMessage = !model && !modelError ? `正在读取竞技场 ${activeSize} 数据…` : null;
+  const mapShortTitle = mapContent.title.replace(/战略$/u, '');
+  const busyMessage = !model && !modelError ? `正在读取${mapShortTitle} ${activeSize} 数据…` : null;
 
   const needsRelic = adapter ? adapter.requiresRelicData : activeTopic === 'relics';
   const relicLoad = useRelicIncomeData(needsRelic);
   const relicStatus: StrategyLoadStatus = relicLoad.error ? 'error' : relicLoad.loading ? 'loading' : relicLoad.data ? 'ready' : 'idle';
+
+  const needsFormations = aKey === 'arena:relics' || aKey === 'arabia:hill-control' || aKey === 'black-forest:chokepoint' || aKey === 'black-forest:tree-cut';
+  const formationsLoad = useLazyCivFormations(needsFormations, civ, age);
 
   const deps: StrategyTopicDataDeps | null = useMemo(() => {
     if (!core || !trees) return null;
@@ -224,35 +229,61 @@ export default function StrategyPage({
     return adapter.parseQuery(searchParams, activeSize, model, shared);
   }, [adapter, core, trees, searchParams, activeSize, model, shared]);
 
-  const [draftErrors, setDraftErrors] = useState<Readonly<Record<string, StrategyInvalidField>>>({});
+  const scopeKey = `${activeMap}:${activeTopic}:${activeSize}`;
+  const scopeKeyRef = useRef(scopeKey);
+  useEffect(() => { scopeKeyRef.current = scopeKey; }, [scopeKey]);
+  const [draftErrorsByScope, setDraftErrorsByScope] = useState<Readonly<Record<string, Readonly<Record<string, StrategyInvalidField>>>>>({});
   const [resetSeq, setResetSeq] = useState(0);
-  const reportDraftError = useCallback((key: string, field: StrategyInvalidField | null) => {
-    setDraftErrors((prev) => {
+  const reportDraftError = useCallback((key: string, field: StrategyInvalidField | null, targetScope?: string) => {
+    const sk = targetScope ?? scopeKeyRef.current;
+    setDraftErrorsByScope((prev) => {
+      const bucket = prev[sk];
       if (field === null) {
-        if (!(key in prev)) return prev;
-        const next = { ...prev };
-        delete next[key];
-        return next;
+        if (!bucket || !(key in bucket)) return prev;
+        const nextBucket = { ...bucket };
+        delete nextBucket[key];
+        if (Object.keys(nextBucket).length === 0) {
+          const next = { ...prev };
+          delete next[sk];
+          return next;
+        }
+        return { ...prev, [sk]: nextBucket };
       }
-      return { ...prev, [key]: field };
+      return { ...prev, [sk]: { ...(bucket ?? {}), [key]: field } };
     });
   }, []);
-  const draftCtxValue = useMemo(() => ({ resetSeq, reportDraftError }), [resetSeq, reportDraftError]);
+  const clearScopeDraftErrors = useCallback((sk?: string) => {
+    if (!sk) {
+      setDraftErrorsByScope({});
+      return;
+    }
+    setDraftErrorsByScope((prev) => {
+      if (!(sk in prev)) return prev;
+      const next = { ...prev };
+      delete next[sk];
+      return next;
+    });
+  }, []);
+  const draftCtxValue = useMemo(() => ({ scopeKey, resetSeq, reportDraftError }), [scopeKey, resetSeq, reportDraftError]);
 
   const invalidFields: readonly StrategyInvalidField[] = useMemo(() => {
     const list: StrategyInvalidField[] = [...baseParsed.invalidFields];
     if (ageInvalid && !list.some((f) => f.param === 'age')) {
+      const ageLabel = (a: StrategyAge) => (a === 1 ? '黑暗时代' : a === 2 ? '封建时代' : a === 3 ? '城堡时代' : '帝王时代');
       list.push({
         param: 'age',
         fieldId: 'strategy-age',
         label: '时代',
-        reason: `当前专题仅支持${supportedAges.map((a) => (a === 3 ? '城堡时代' : a === 4 ? '帝王时代' : `时代 ${a}`)).join('、')}。`,
+        reason: `当前专题仅支持${supportedAges.map(ageLabel).join('、')}。`,
       });
     }
     if (parsed?.invalidFields.length) list.push(...parsed.invalidFields);
-    for (const f of Object.values(draftErrors)) list.push(f);
+    const activeBucket = draftErrorsByScope[scopeKey];
+    if (activeBucket) {
+      for (const f of Object.values(activeBucket)) list.push(f);
+    }
     return list;
-  }, [baseParsed.invalidFields, ageInvalid, supportedAges, parsed, draftErrors]);
+  }, [baseParsed.invalidFields, ageInvalid, supportedAges, parsed, draftErrorsByScope, scopeKey]);
 
   const [statusNote, setStatusNote] = useState('');
   const [manualCopyState, setManualCopyState] = useState<{ url: string; qs: string } | null>(null);
@@ -295,17 +326,20 @@ export default function StrategyPage({
     saveCurrentTopicExtra();
     topicGenRef.current += 1;
     setManualCopyState(null);
+    clearScopeDraftErrors(scopeKey);
+    setResetSeq((n) => n + 1);
     setStatusNote('');
     const reg = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === nextMap) ?? STRATEGY_MAP_REGISTRY[0]!;
-    commitUrl(reg.mapId, reg.defaultTopic, reg.defaultSize, undefined, undefined, defaultAge, {}, 'push');
-  }, [activeMap, saveCurrentTopicExtra, commitUrl, defaultAge]);
+    const targetDefaultAge = getTopicContent(reg.mapId, reg.defaultTopic)?.defaultAge ?? 3;
+    commitUrl(reg.mapId, reg.defaultTopic, reg.defaultSize, undefined, undefined, targetDefaultAge, {}, 'push');
+  }, [activeMap, saveCurrentTopicExtra, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   const handleSelectTopic = useCallback((nextTopic: StrategyTopicSlug) => {
     if (nextTopic === activeTopic) return;
     saveCurrentTopicExtra();
     topicGenRef.current += 1;
     setManualCopyState(null);
-    setDraftErrors({});
+    clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
     setStatusNote('');
     const nextContent = getTopicContent(activeMap, nextTopic);
@@ -347,12 +381,12 @@ export default function StrategyPage({
       }
     }
     commitUrl(activeMap, nextTopic, activeSize, keepCiv, keepOpp, keepAge, restoreExtra, 'push');
-  }, [activeTopic, activeMap, activeSize, age, baseParsed.state.civ, baseParsed.state.opp, adapterOverrides, loadedAdapters, deps, core, trees, model, saveCurrentTopicExtra, commitUrl]);
+  }, [activeTopic, activeMap, activeSize, age, baseParsed.state.civ, baseParsed.state.opp, adapterOverrides, loadedAdapters, deps, core, trees, model, saveCurrentTopicExtra, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   const handleSelectSize = useCallback((nextSize: MapMatchSize) => {
     if (nextSize === activeSize || !adapter || !parsed || !core || !trees) return;
     setManualCopyState(null);
-    setDraftErrors({});
+    clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
     setStatusNote(`已按 ${nextSize} 更新样本和默认条件。`);
     const nextModel = getLoadedMapModel(activeMap, nextSize) ?? null;
@@ -361,16 +395,16 @@ export default function StrategyPage({
     const nextExtra = adapter.encodeQuery(nextState, nextSize, nextModel, { ...shared, size: nextSize });
     savedExtraByTopicRef.current.set(aKey, { size: nextSize, civ, opp, age, extra: nextExtra });
     commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace');
-  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp, aKey, commitUrl]);
+  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp, aKey, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   const handleResetTopic = useCallback(() => {
     savedExtraByTopicRef.current.delete(aKey);
     setManualCopyState(null);
-    setDraftErrors({});
+    clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
     setStatusNote('已恢复默认条件。');
     commitUrl(activeMap, activeTopic, activeSize, undefined, undefined, defaultAge, {}, 'replace');
-  }, [aKey, activeMap, activeTopic, activeSize, defaultAge, commitUrl]);
+  }, [aKey, activeMap, activeTopic, activeSize, defaultAge, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   // 原子共享字段变更（P1-1）：文明/时代与联动清理合并为单次 URL 提交
   const handleChangeShared = useCallback((patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp' | 'age'>>) => {
@@ -426,9 +460,9 @@ export default function StrategyPage({
 
   const rawRenderModel = useMemo(() => {
     if (!adapter || !parsed || !deps || !core || !trees) return PENDING_RENDER_MODEL;
-    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
+    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared, formationRoutes: formationsLoad.routes });
     return adapter.compute(parsed.state, shared, deps);
-  }, [adapter, parsed, deps, core, trees, shared]);
+  }, [adapter, parsed, deps, core, trees, shared, formationsLoad.routes]);
 
   // P1-2 fail-closed：非法条件时停用出站链接与分享复制
   const renderModel: StrategyTopicRenderModel = useMemo(() => {
@@ -455,7 +489,7 @@ export default function StrategyPage({
     : modelError
       ? {
           scope: 'model',
-          message: '竞技场的地图数据加载失败。已保留当前条件，请重试。',
+          message: `${mapShortTitle}的地图数据加载失败。已保留当前条件，请重试。`,
           onRetry: () => setModelRetrySeq((n) => n + 1),
           onResetDefault: handleResetTopic,
         }
@@ -465,7 +499,13 @@ export default function StrategyPage({
             message: '圣物数据加载失败。请重试。',
             onRetry: relicLoad.retry,
           }
-        : null;
+        : needsFormations && formationsLoad.status === 'error'
+          ? {
+              scope: 'model',
+              message: '阵容路线加载失败，链接已降级为文明与时代入口。可重试加载具体路线。',
+              onRetry: formationsLoad.retry,
+            }
+          : null;
 
   const handleRetryModel = useCallback(() => setModelRetrySeq((n) => n + 1), []);
 
