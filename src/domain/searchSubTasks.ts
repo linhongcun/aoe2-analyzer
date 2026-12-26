@@ -12,6 +12,11 @@ export interface PageSearchExtra {
 export const PAGE_SEARCH_EXTRAS: Readonly<Record<string, PageSearchExtra>> = Object.freeze({
   sandbox: {
     sub: '核心 3 项自由推演开局与经济曲线',
+    aliases: ['开局', 'Build Orders', 'build order', 'build-orders', 'kaiju', 'kjlc', '自由推演', '新手', '快攻'],
+  },
+  strategy: {
+    sub: '按地图推演墙外圣物争夺与隔墙拍堡',
+    aliases: ['战略', '战术', '打法', '地图战略', '圣物争夺', 'strategy'],
   },
   simulator: {
     sub: '勾选科技，查看单位属性变化与累计研究费用。',
@@ -246,5 +251,31 @@ export const SEARCH_SUB_TASKS: readonly SearchItem[] = Object.freeze([
     sub: '配置 1v1 开局',
     aliases: ['游牧', '标准游牧', '游牧开局', '游牧沙盘', 'nomad'],
     badge: '沙盘',
+  },
+
+  // ── 战略模块一期竞技场双专题直达（issue 2644） ──
+  {
+    kind: 'page',
+    id: 'strategy-arena-relics',
+    zh: '战略 · 竞技场墙外 5 圣物争夺',
+    en: '',
+    py: 'zhanlvejingjichangqiangwaishengwuzhengduo',
+    pyi: 'zljjcqwswzd',
+    href: '/strategy?map=arena&topic=relics',
+    sub: '算交存收益、投入与回本',
+    aliases: ['竞技场战略', '墙外圣物', '圣物争夺', '传教士抢圣物', '牧师战士抢圣物'],
+    badge: '战略',
+  },
+  {
+    kind: 'page',
+    id: 'strategy-arena-castle-drop',
+    zh: '战略 · 竞技场隔墙拍堡与破墙攻防',
+    en: '',
+    py: 'zhanlvejingjichanggeqiangpaibaoyupoqianggongfang',
+    pyi: 'zljjcgqpbypqgf',
+    href: '/strategy?map=arena&topic=castle-drop',
+    sub: '算施工、压金与破墙时间',
+    aliases: ['竞技场战略', '隔墙拍堡', '前置拍堡', '破墙攻防'],
+    badge: '战略',
   },
 ]);

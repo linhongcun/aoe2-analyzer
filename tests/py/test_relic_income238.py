@@ -40,7 +40,60 @@ class RelicIncome238Test(unittest.TestCase):
             effects[str(e['id'])] = e
         techs['21'] = {'id': 21, 'civ': d['civs']['Huns']['datCiv'], 'effectId': 464}
         techs['506'] = {'id': 506, 'civ': d['civs']['Hindustanis']['datCiv'], 'effectId': 562}
-        return {'civs': civs, 'effects': effects, 'techs': techs, 'audit': d['audit']}
+        return {'civs': civs, 'effects': effects, 'techs': techs, 'rawCarriers': self._raw_carriers_fixture(d), 'carryingSpeedEffectAudit': d['carryingSpeedEffectAudit'], 'audit': d['audit']}
+
+    def _raw_carriers_fixture(self, d):
+        c = d['carriers']
+        out = {}
+        for key in ('monk', 'missionary', 'warriorPriest'):
+            spec = c[key]
+            emp_id, car_id = spec['emptyId'], spec['carryingId']
+            emp_cost = {str({'Food': 0, 'Wood': 1, 'Stone': 2, 'Gold': 3}[r]): v for r, v in spec['cost'].items() if v > 0}
+            emp_actions = sorted(([104] if spec['canConvert'] else []) + ([105] if spec['canHeal'] else []) + ([7] if spec['canAttackEmpty'] else []) + [132])
+            car_actions = sorted(([105] if spec['canHealCarrying'] else []) + ([7] if spec['canAttackCarrying'] else []) + [136])
+            out[key] = {
+                'empty': {
+                    'id': emp_id, 'hp': spec['hp'], 'speed': spec['emptySpeed'], 'range': spec['range'],
+                    'armours': {'4': spec['meleeArmor'], '3': spec['pierceArmor']}, 'attacks': {'4': spec['attack']},
+                    'cost': emp_cost, 'trainTime': spec['trainTime'], 'trainLocationIds': spec['rawTrainLocationIds'],
+                    'actions': emp_actions, 'pickupTasks': [{'unitId': 285, 'workValue1': float(car_id), 'classId': -1}], 'depositTasks': [],
+                },
+                'carrying': {
+                    'id': car_id, 'hp': spec['hp'], 'speed': spec['carryingSpeed'], 'range': spec['range'],
+                    'armours': {'4': spec['meleeArmor'], '3': spec['pierceArmor']}, 'attacks': {'4': spec['attack']},
+                    'cost': emp_cost, 'trainTime': spec['trainTime'], 'trainLocationIds': [-1],
+                    'actions': car_actions, 'pickupTasks': [], 'depositTasks': [{'unitId': 104, 'workValue1': float(emp_id), 'classId': -1}],
+                },
+            }
+        return out
+
+    def test_carriers_bird_tasks_effective_sites_and_speed_audit(self):
+        c = self.data['carriers']
+        self.assertEqual(set(c), {'monk', 'missionary', 'warriorPriest'})
+        self.assertEqual((c['monk']['emptyId'], c['monk']['carryingId']), (125, 286))
+        self.assertEqual((c['missionary']['emptyId'], c['missionary']['carryingId']), (775, 2557))
+        self.assertEqual((c['warriorPriest']['emptyId'], c['warriorPriest']['carryingId']), (1811, 1831))
+        self.assertAlmostEqual(c['missionary']['emptySpeed'], 1.1, places=5)
+        self.assertAlmostEqual(c['missionary']['carryingSpeed'], 0.9, places=5)
+        self.assertAlmostEqual(c['warriorPriest']['carryingSpeed'], 0.85, places=5)
+        self.assertFalse(c['warriorPriest']['canConvert'])
+        self.assertFalse(c['warriorPriest']['canAttackCarrying'])
+        self.assertFalse(c['warriorPriest']['canHealCarrying'])
+        self.assertEqual(c['warriorPriest']['effectiveTrainingBuildingByCiv'], {'Armenians': 1806})
+        self.assertEqual(c['missionary']['effectiveTrainingBuildingByCiv'], {'Spanish': 104})
+        monk_sites = c['monk']['effectiveTrainingBuildingByCiv']
+        self.assertEqual(monk_sites['Armenians'], 1806)
+        self.assertEqual(monk_sites['Georgians'], 1806)
+        self.assertEqual(sum(1 for v in monk_sites.values() if v == 104), 54)
+        self.assertTrue(any(fx['techId'] == 39 and fx['targetUnitId'] == 2557 for fx in c['missionary']['carryingSpeedEffects']))
+        self.assertTrue(any(fx['techId'] == 215 and fx['targetUnitId'] == 1831 for fx in c['warriorPriest']['carryingSpeedEffects']))
+        self.assertTrue(any(fx['techId'] == 252 and fx['targetClassId'] == 43 for fx in c['warriorPriest']['carryingSpeedEffects']))
+        self.assertTrue(any(fx['effectId'] == 566 and fx['targetClassId'] == 43 for fx in c['monk']['carryingSpeedEffects']))
+        # Negative fixture: missing bird.tasks action 132 must fail even if caller supplies legacy data
+        bad = self.fixture()
+        bad['rawCarriers']['missionary']['empty']['pickupTasks'] = []
+        with self.assertRaises(AssertionError):
+            relic.build(bad)
 
     def test_generated_provenance_and_roundtrip(self):
         self.assertEqual(self.data['meta']['datSha256'], relic.DAT['sha256'])

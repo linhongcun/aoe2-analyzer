@@ -155,7 +155,7 @@ describe('页面登记表单一真源与退役路由清理', () => {
     const homeSrc = readFileSync('src/features/home/components/Home.tsx', 'utf8');
     expect([homeSrc.includes('HOME_GROUPS.map'), homeSrc.includes('HOME_QUICK_SECTIONS.filter'), homeSrc.includes('quickSections.map')]).toEqual([true, true, true]);
     expect(homeSrc).not.toMatch(/\[(?:\s*'[/a-z0-9-]+'\s*,){2,}\s*'[/a-z0-9-]+'\s*\]/);
-    expect(HOME_QUICK_SECTIONS.map((s) => s.key)).toEqual(['formations', 'production']);
+    expect(HOME_QUICK_SECTIONS.map((s) => s.key)).toEqual(['formations', 'strategy', 'production']);
     expect(HOME_GROUPS.find((g) => g.key === 'economy')!.sections.map((s) => s.path)).toEqual(expect.arrayContaining(['/market', '/eco-payoff']));
     expect(WIKI.filter((s) => !s.hideNav).map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps']);
     expect(WIKI_MENU_SECTIONS.map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
@@ -183,7 +183,7 @@ describe('首页门面与 heroStats 纯函数', () => {
       html.match(/class="home-card"/g)?.length,
       html.match(/class="home-bento-card /g)?.length,
       html.match(/class="home-quick-card"/g)?.length,
-    ]).toEqual([4, pages.length, pages.length, 3, 2]);
+    ]).toEqual([4, pages.length, pages.length, 3, 3]);
     for (const group of HOME_GROUPS) {
       for (const frag of [`data-group="${group.key}"`, `aria-labelledby="home-${group.key}"`, `<h3 class="home-group-title" id="home-${group.key}">${group.title}</h3>`]) {
         expect(html).toContain(frag);
@@ -198,7 +198,7 @@ describe('首页门面与 heroStats 纯函数', () => {
       '探索百科', '按类别查资料，也可直接搜索名称。',
       'data-k="sandbox"', '<h2>沙盘</h2>',
       'data-k="duel"', '<h2>单位 PK</h2>',
-      '阵容推荐', '生产与费用', '估算持续生产所需村民和费用。', '开源共建，数值可追溯。',
+      '阵容推荐', '战略', '生产与费用', '估算持续生产所需村民和费用。', '开源共建，数值可追溯。',
       '这是非官方玩家工具。你可以核对游戏数据版本、来源与补丁变化。', '核对数据来源',
       ...['蒙古', '游侠', '双刃斧', '箭塔'].map((term) => `data-search-hot="${term}"`),
       ...['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'].map((key) => `class="home-wiki-tile" data-k="${key}"`),
@@ -228,6 +228,7 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
       sandbox: '/sandbox',
       duel: '/duel',
       formations: '/formations',
+      strategy: '/strategy',
       production: '/production',
     } as const;
     for (const [key, path] of Object.entries(expectedPaths)) {
@@ -240,7 +241,7 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
       expect(inner, `${key} badge`).toContain('>示例<');
       expect(inner, `${key} no nested interactive`).not.toMatch(/<(?:a|button)\b|tabindex=/i);
     }
-    expect(html.match(/data-preview="/g)?.length).toBe(4);
+    expect(html.match(/data-preview="/g)?.length).toBe(5);
     expect(html).toContain('到达城堡 17:51');
     expect(html).toContain('33 村民');
     expect(html).toContain('155/192');

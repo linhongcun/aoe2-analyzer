@@ -1,6 +1,6 @@
 /** 地图完整详情视图：浅色/主题自适应概要、章节跳转、建模物理工作台或仅基础资料、辅栏与同页精准回程。 */
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { MAP_CATALOG as catalog } from '../../../data/mapCatalog';
 import { getIndexedMapAvailableSizes, getMapModelIndex } from '../../../data/mapModelsIndex';
 import { getLoadedMapModel, loadMapModel } from '../../../data/mapModelsLoader';
@@ -17,9 +17,11 @@ import { useLastRouteTransition } from '../../../shared/utils/navigationEntry';
 import { canonicalizeMapSearchParams, serializeMapAnalysisParams, type MapDetailTarget } from '../mapAnalysisParams';
 import type { MapAnalysisState } from '../mapWorkbenchContract';
 import { MAP_GROUP_LABELS, stripMapNamePrefix, type MapGroupKey } from '../mapCatalogParams';
+import { consumeStrategyMapReturnSnapshot, strategyMapSummary } from '../../../domain/strategyRoute';
 import { MapDetailRail, MapSourceLinksBlock } from './MapDetailRail';
 import { MapSandboxCard } from './MapSandboxCard';
 import { MapShareCopyControl } from './MapShareCopyControl';
+import { MapStrategyCard } from './MapStrategyCard';
 
 const loadWorkbenchChunk = () => import('./MapPhysicalWorkbench');
 const LazyMapPhysicalWorkbench = lazy(loadWorkbenchChunk);
@@ -41,6 +43,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const isCompactDetail = useMediaQuery('(max-width: 900px)', false);
 
   const selected = target.kind === 'valid' ? catalog.maps.find((m) => m.id === target.id) : undefined;
@@ -181,13 +184,52 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const lastTransition = useLastRouteTransition();
   const hasInDocOrigin = Boolean(lastTransition?.from);
   const lastFocusedMapKeyRef = useRef<string | null>(null);
+  const pendingStrategyReturnRef = useRef<{ scrollY: number; cancelled: boolean } | null>(null);
   const focusKey = target.kind === 'error' ? `error:${target.reason}` : (selected?.id ?? '');
   useBrowserLayoutEffect(() => {
     if (lastFocusedMapKeyRef.current === focusKey) return;
     lastFocusedMapKeyRef.current = focusKey;
+    if (navigationType === 'POP' && selected) {
+      const snap = consumeStrategyMapReturnSnapshot(location.key, selected.id);
+      if (snap) {
+        pendingStrategyReturnRef.current = { scrollY: snap.scrollY, cancelled: false };
+        return;
+      }
+    }
     if (!hasInDocOrigin) return;
     titleRef.current?.focus({ preventScroll: true });
-  }, [focusKey, hasInDocOrigin]);
+  }, [focusKey, hasInDocOrigin, location.key, navigationType, selected]);
+
+  useEffect(() => {
+    const pending = pendingStrategyReturnRef.current;
+    if (!pending || pending.cancelled || !selected) return;
+    const cancel = () => { pending.cancelled = true; };
+    window.addEventListener('wheel', cancel, { passive: true, once: true });
+    window.addEventListener('touchstart', cancel, { passive: true, once: true });
+    window.addEventListener('keydown', cancel, { once: true });
+    window.addEventListener('pointerdown', cancel, { once: true });
+    let raf = 0;
+    let tries = 0;
+    const tryRestore = () => {
+      if (pending.cancelled) return;
+      const el = document.querySelector<HTMLAnchorElement>('[data-testid="map-strategy-link"]');
+      if (el) {
+        window.scrollTo({ top: pending.scrollY, behavior: 'auto' });
+        el.focus({ preventScroll: true });
+        pendingStrategyReturnRef.current = null;
+        return;
+      }
+      if (++tries < 20) raf = window.requestAnimationFrame(tryRestore);
+    };
+    raf = window.requestAnimationFrame(tryRestore);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('wheel', cancel);
+      window.removeEventListener('touchstart', cancel);
+      window.removeEventListener('keydown', cancel);
+      window.removeEventListener('pointerdown', cancel);
+    };
+  }, [selected, physicalModel, isCompactDetail]);
 
   const handleUpdateParams = useCallback((nextParams: URLSearchParams) => {
     setCleanedNotice(null);
@@ -274,12 +316,16 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const effectiveParams = new URLSearchParams(shareSearch);
   const nominalDim = MAP_RANKED_SIZE_SPECS[effectiveSize].widthTiles;
   const nomadGridDim = physicalModel?.nomadProfile?.actualGridDimensionTiles ?? getMapModelIndex(selected.id, effectiveSize)?.actualGridDimensionTiles ?? null;
+  const hasStrategyCard = Boolean(selected && strategyMapSummary(selected.id));
   const sandboxNode = isModeledMap && !modelLoadFailed && calibration && effectiveParamsState ? (
-    <MapSandboxCard
-      mapId={selected.id} mapName={selected.name} size={effectiveParamsState.size}
-      role={effectiveParamsState.role} route={effectiveParamsState.route} seed={effectiveParamsState.seed}
-      herd={effectiveParamsState.herd} calibrationState={calibration.state} testIdPrefix="map-detail"
-    />
+    <>
+      <MapSandboxCard
+        mapId={selected.id} mapName={selected.name} size={effectiveParamsState.size}
+        role={effectiveParamsState.role} route={effectiveParamsState.route} seed={effectiveParamsState.seed}
+        herd={effectiveParamsState.herd} calibrationState={calibration.state} testIdPrefix="map-detail"
+      />
+      {hasStrategyCard && <MapStrategyCard mapId={selected.id} size={effectiveParamsState.size} originKey={location.key} />}
+    </>
   ) : null;
 
   return (

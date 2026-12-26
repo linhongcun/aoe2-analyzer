@@ -29,6 +29,18 @@ export function formationSkeletonProblems(input: {
   playbooks?: unknown;
   armyResearch?: unknown;
 }): JsonProblem[];
+export function mapStrategiesSkeletonProblems(input: {
+  strategies: unknown;
+  mapCatalog: unknown;
+  mapModels: unknown;
+  civs: unknown;
+  units: unknown;
+  buildings: unknown;
+  techs: unknown;
+  trees: unknown;
+  effects: unknown;
+  relicIncome: unknown;
+}): JsonProblem[];
 export function checkDirectory(root?: string): { files: string[]; problems: JsonProblem[] };
 export function ratchetProblems(problems: readonly JsonProblem[], baseline?: readonly LegacySourceEntry[]): { warnings: JsonProblem[]; errors: JsonProblem[] };
 export function createSchemaCompiler(options?: { schemaFiles?: string[] }): import('ajv').default;

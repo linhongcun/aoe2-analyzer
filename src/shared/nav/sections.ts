@@ -38,9 +38,9 @@ function toSection(page: PageDef): Section {
     group: page.group!,
     path: page.path,
     label: page.label!,
-    en: page.en!,
+    en: page.en ?? '',
     icon: page.icon!,
-    desc: page.desc!,
+    desc: page.desc ?? '',
     match: page.match!,
     status: page.status,
     hideNav: page.hideNav,
@@ -128,7 +128,7 @@ export const WIKI_MENU_KEYS: ReadonlySet<string> = new Set(WIKI_MENU_SECTIONS.ma
 export const WIKI_NAV_KEYS: ReadonlySet<string> = WIKI_MENU_KEYS;
 
 /** 三大核心推演主入口：桌面顶栏一级直达、手机抽屉首行、首页核心任务共用顺序。 */
-export const TOPBAR_DIRECT_KEYS = ['sandbox', 'duel', 'formations'] as const;
+export const TOPBAR_DIRECT_KEYS = ['sandbox', 'duel', 'formations', 'strategy'] as const;
 export const TOPBAR_DIRECT_SECTIONS: readonly Section[] = resolveSections(TOPBAR_DIRECT_KEYS, '顶栏直达入口');
 export const TOPBAR_DIRECT_KEY_SET: ReadonlySet<string> = new Set(TOPBAR_DIRECT_KEYS);
 
@@ -143,7 +143,7 @@ export const TOPBAR_TOOLS_EXCLUDED_KEYS: ReadonlySet<string> = PRIMARY_NAV_KEYS;
 export const SEARCH_QUICK_SECTIONS: readonly Section[] = resolveSections(SEARCH_QUICK_KEYS, '全局搜索快捷入口');
 
 /** 移动抽屉常用工具首区，首行三项核心推演主入口。 */
-export const DRAWER_QUICK_KEYS = ['sandbox', 'duel', 'formations', 'production', 'simulator', 'eco-payoff'] as const;
+export const DRAWER_QUICK_KEYS = ['sandbox', 'duel', 'formations', 'production', 'strategy', 'eco-payoff'] as const;
 export const DRAWER_QUICK_SECTIONS: readonly Section[] = resolveSections(DRAWER_QUICK_KEYS, '抽屉常用工具');
 export const DRAWER_QUICK_KEY_SET: ReadonlySet<string> = new Set(DRAWER_QUICK_KEYS);
 
@@ -152,7 +152,7 @@ export const QUICK_TOOL_SECTIONS: readonly Section[] = DRAWER_QUICK_SECTIONS.fil
 export const QUICK_TOOL_KEYS: readonly string[] = QUICK_TOOL_SECTIONS.map((section) => section.key);
 
 /** 首页快捷行；手机端过滤已置顶三主项，避免重复焦点副本。 */
-export const HOME_QUICK_KEYS = ['formations', 'production'] as const;
+export const HOME_QUICK_KEYS = ['formations', 'strategy', 'production'] as const;
 export const HOME_QUICK_SECTIONS: readonly Section[] = resolveSections(HOME_QUICK_KEYS, '首页快捷入口');
 
 export interface FilteredNavGroup {

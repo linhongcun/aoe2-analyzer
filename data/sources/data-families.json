@@ -260,6 +260,14 @@
       "check": ["python3 scripts/timeline_versions_sync.py --check"],
       "tests": ["tests/py/test_timeline_versions1930.py", "tests/unit/entityTimelinesData.test.ts"],
       "auditStatus": "manual-input"
+    },
+    {
+      "file": "data/content/map-strategies.json",
+      "generator": null,
+      "pin": "manual",
+      "check": [],
+      "tests": ["tests/unit/strategyContentSchema.test.ts"],
+      "auditStatus": "manual-input"
     }
   ]
 }

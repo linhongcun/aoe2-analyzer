@@ -1,6 +1,6 @@
 /** 首页四张工具卡的纯静态可复核样例（零 React、零领域算法、零 JSON 导入）。 */
 
-export type ToolPreviewKey = 'sandbox' | 'duel' | 'formations' | 'production';
+export type ToolPreviewKey = 'sandbox' | 'duel' | 'formations' | 'strategy' | 'production';
 
 export interface PreviewEntityIcon {
   readonly kind: 'unit' | 'building';
@@ -79,10 +79,17 @@ export interface ProductionPreviewSample {
   readonly resources: readonly [PreviewResourceWorker, PreviewResourceWorker, PreviewResourceWorker, PreviewResourceWorker];
 }
 
+export interface StrategyPreviewSample {
+  readonly key: 'strategy';
+  readonly condition: string;
+  readonly topics: readonly [string, string];
+}
+
 export interface ToolPreviewSamples {
   readonly sandbox: SandboxPreviewSample;
   readonly duel: DuelPreviewSample;
   readonly formations: FormationsPreviewSample;
+  readonly strategy: StrategyPreviewSample;
   readonly production: ProductionPreviewSample;
 }
 
@@ -150,6 +157,11 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
       { icon: { kind: 'unit', entityId: 6, pic: 21, fallback: '矛' }, name: '精锐掷矛手', count: 44 },
     ],
   },
+  strategy: {
+    key: 'strategy',
+    condition: '竞技场 · 双专题',
+    topics: ['墙外圣物', '隔墙拍堡'],
+  },
   production: {
     key: 'production',
     condition: '持续生产村民和弩手',
@@ -172,5 +184,5 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
 };
 
 export function isToolPreviewKey(key: string): key is ToolPreviewKey {
-  return key === 'sandbox' || key === 'duel' || key === 'formations' || key === 'production';
+  return key === 'sandbox' || key === 'duel' || key === 'formations' || key === 'strategy' || key === 'production';
 }

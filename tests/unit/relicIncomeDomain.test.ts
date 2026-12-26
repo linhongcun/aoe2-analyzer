@@ -83,6 +83,12 @@ describe('圣物收益引擎、分享编解码与输入/时间对照视图', () 
     expect([maxR.status, Number.isFinite(maxR.resources.Gold.total), validRelicIncomeData({}), calculateRelicIncome(config(), { ...data, baseRates: { ...data.baseRates, Gold: NaN } }).status]).toEqual([
       'valid', true, false, 'invalid',
     ]);
+    // Carriers validation (issue 2644): malformed carriers rejected, legacy snapshot without carriers still accepted
+    const { carriers: _omit, ...legacyData } = data;
+    void _omit;
+    expect(validRelicIncomeData(legacyData)).toBe(true);
+    expect(validRelicIncomeData({ ...data, carriers: { ...data.carriers!, warriorPriest: { ...data.carriers!.warriorPriest, effectiveTrainingBuildingByCiv: {} } } })).toBe(false);
+    expect(data.carriers?.warriorPriest.effectiveTrainingBuildingByCiv).toEqual({ Armenians: 1806 });
   });
 
   it('严格分享链接、历史 a1/a2/a3 静默忽略、视图错误定位与时间对照行', () => {

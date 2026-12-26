@@ -1,0 +1,479 @@
+{
+  "schemaVersion": 1,
+  "maps": [
+    {
+      "mapId": "arena",
+      "title": "竞技场战略",
+      "cardSummary": "算墙外圣物的黄金差，或看隔墙拍堡能否压住主金。",
+      "defaultSize": "1v1",
+      "defaultTopic": "relics",
+      "topics": [
+        {
+          "slug": "relics",
+          "title": "墙外圣物争夺与千金滚雪球",
+          "shortTitle": "墙外圣物争夺",
+          "searchTitle": "战略 · 竞技场墙外 5 圣物争夺",
+          "searchSub": "算交存收益、投入与回本",
+          "defaultCiv": "Spanish",
+          "defaultOpp": "Britons",
+          "supportedAges": [3, 4],
+          "defaultAge": 3,
+          "columns": [
+            {
+              "key": "A",
+              "title": "抢点与生存",
+              "subtitle": "看载体、视野、训练与到场",
+              "representativeCivs": ["Spanish", "Armenians"]
+            },
+            {
+              "key": "B",
+              "title": "收益与圣物池",
+              "subtitle": "六国圣物收益与圣物池修正",
+              "exactCivSet": ["Aztecs", "Burgundians", "Lithuanians", "Hindustanis", "Armenians", "Huns"],
+              "representativeCivs": ["Aztecs", "Burgundians"]
+            },
+            {
+              "key": "C",
+              "title": "控图与反制",
+              "subtitle": "看轻骑、鹰勇士、抗招降与例外",
+              "representativeCivs": ["Turks", "Teutons"]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Spanish",
+              "column": "A",
+              "summary": "传教士空手与携带移速显著快于常规僧侣，铁匠铺护甲升级免金。",
+              "condition": "城堡时代起于修道院训练，受骑兵移速、生命与护甲科技影响。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "西班牙传教士与骑兵护甲链", "unitIds": [775], "techIds": [39, 252, 435, 81, 82, 231, 492], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Armenians",
+              "column": "A",
+              "summary": "牧师战士在强化教堂量产，携圣物不降速但禁攻禁疗，费雷特斯为帝王独科。",
+              "condition": "城堡时代起于强化教堂训练，空手可互疗但不可招降或自动回血。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "亚美尼亚牧师战士与强化教堂", "unitIds": [1811], "buildingIds": [1806], "techIds": [215, 252, 921], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Burmese",
+              "column": "A",
+              "summary": "开局即可见全图圣物位置，修道院科技费用减半，便于规划抢点路线。",
+              "condition": "全时代显示圣物，修道院科技折扣按有效造价计算。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "缅甸开局显圣物与修道院折扣", "unitIds": [125], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "地图视野优势不折算为虚构往返秒数，仅标注信息优势。"
+            },
+            {
+              "civ": "Aztecs",
+              "column": "A",
+              "summary": "每研究一项修道院科技可额外提升僧侣生命值，提高中场强抢生存。",
+              "condition": "城堡时代起随修道院科技数量叠加生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "阿兹特克修道院科技增血", "unitIds": [125], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "经济账本不模拟交战存活率，仅作机制对照。"
+            },
+            {
+              "civ": "Bengalis",
+              "column": "A",
+              "summary": "僧侣自带额外近防与远防，面对轻骑与弓箭骚扰更具韧性。",
+              "condition": "城堡时代起对僧侣系自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "孟加拉僧侣双防加成", "unitIds": [125], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "交战损益需进入单位对战验证，不计入产金表。"
+            },
+            {
+              "civ": "Slavs",
+              "column": "A",
+              "summary": "僧侣移动速度提升，已核实同时作用于空手与携圣物状态。",
+              "condition": "城堡时代起自动生效，可与狂热叠加。",
+              "evidenceRef": { "kind": "effect", "sourceLabel": "斯拉夫僧侣移速效应", "unitIds": [125], "effectIds": [566], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Saxons",
+              "column": "A",
+              "summary": "神职人员招募可提升招降射程并缩短僧侣训练时间。",
+              "condition": "研究独特科技后对本方僧侣生效。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "撒克逊神职人员招募", "techIds": [1491], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "训练与招降节奏未折入黄金差账本，仅列机制依据。"
+            },
+            {
+              "civ": "Lithuanians",
+              "column": "A",
+              "summary": "修道院工作效率更快，缩短僧侣训练与相关科技研究周期。",
+              "condition": "城堡时代起对修道院生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "立陶宛修道院效率加成", "unitIds": [125], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "经济模型默认载体就绪，不把训练效率并入往返秒数。"
+            },
+            {
+              "civ": "Muisca",
+              "column": "A",
+              "summary": "信仰恢复速度更快，提升连续争夺圣物时的招降施法频率。",
+              "condition": "城堡时代起对本方僧侣生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "穆伊斯卡信仰恢复加成", "unitIds": [125], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "招降施法频次未建模，仅列机制参考。"
+            },
+            {
+              "civ": "Portuguese",
+              "column": "A",
+              "summary": "所有单位黄金费用降低，直接减少僧侣与护送部队的黄金投入。",
+              "condition": "全时代对本方训练单位生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "葡萄牙单位金费折扣", "unitIds": [125], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bohemians",
+              "column": "A",
+              "summary": "圣洁与狂热同时强化村民生存与移动速度，兼顾抢点与经济。",
+              "condition": "研究对应修道院科技后生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "波希米亚修道院科技作用于村民", "techIds": [231, 252], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "村民机动未并入圣物账本，仅作配套优势提示。"
+            },
+            {
+              "civ": "Saracens",
+              "column": "A",
+              "summary": "独特科技穆斯林诊所使僧侣可为周围多单位持续治疗。",
+              "condition": "城堡时代研究独特科技后生效。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "萨拉森穆斯林诊所", "techIds": [28], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "群疗续航未计入黄金账本，仅列控图配套参考。"
+            },
+            {
+              "civ": "Byzantines",
+              "column": "A",
+              "summary": "僧侣治疗速度翻倍，提高抢点小规模冲突后的残血恢复。",
+              "condition": "城堡时代起自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "拜占庭僧侣治疗速度加成", "unitIds": [125], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "治疗速度不计入黄金产率，仅列生存参考。"
+            },
+            {
+              "civ": "Khmer",
+              "column": "A",
+              "summary": "升级时代免前置建筑要求，便于加快进入城堡时代准备修道院。",
+              "condition": "全时代对升时代条件生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "高棉免升时代建筑前置", "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "不把直城优势虚构为固定抢点领先秒数。"
+            },
+            {
+              "civ": "Malay",
+              "column": "A",
+              "summary": "升级时代研发速度更快，有助于提前到达城堡时代启动圣物争夺。",
+              "condition": "全时代对升时代研发速度生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "马来升时代速度加成", "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "不把升级速度虚构为固定圣物到场秒数。"
+            },
+            {
+              "civ": "Aztecs",
+              "column": "B",
+              "summary": "团队加成使每件已存放圣物产金显著高于通用基础值。",
+              "condition": "本方全程自动生效，不从对手产金扣除。",
+              "evidenceRef": { "kind": "team-bonus", "sourceLabel": "阿兹特克团队圣物产金加成", "effectIds": [488], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Burgundians",
+              "column": "B",
+              "summary": "团队加成使每件已存放圣物额外产出食物，独立于黄金差核算。",
+              "condition": "本方全程自动生效，按每件每游戏分钟二十食物计入。",
+              "evidenceRef": { "kind": "team-bonus", "sourceLabel": "勃艮第团队圣物产食加成", "effectIds": [783], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Lithuanians",
+              "column": "B",
+              "summary": "每存放一件圣物可提升骑士系与烈堤司攻击力，最多叠加四次。",
+              "condition": "仅作用于适用骑兵单位，不含波兰翼骑兵。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "立陶宛圣物加攻机制", "unitIds": [38, 1234], "effectIds": [736, 737, 738, 739], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Hindustanis",
+              "column": "B",
+              "summary": "研究大干道后本方圣物黄金收益额外提高。",
+              "condition": "城堡时代研究独特科技后全程生效。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "印度斯坦大干道圣物加成", "techIds": [506], "effectIds": [562], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Armenians",
+              "column": "B",
+              "summary": "首座强化教堂免费赠送一件圣物，计入本方且不占墙外圣物池。",
+              "condition": "双方同为亚美尼亚时按本期模型仅额外计一件并需选定归属。",
+              "evidenceRef": { "kind": "building", "sourceLabel": "亚美尼亚强化教堂赠送圣物", "buildingIds": [1806], "effectIds": [952], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Huns",
+              "column": "B",
+              "summary": "帝王时代研究无神论后使敌方与中立圣物黄金和食物产量减半。",
+              "condition": "按施加侧作用；状态未知或变化时暂停相关合计。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "匈奴无神论圣物衰减", "techIds": [21], "effectIds": [464], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Turks",
+              "column": "C",
+              "summary": "斥候骑兵系额外增加远防且轻型骑兵升级免费，擅长低成本拦截僧侣。",
+              "condition": "进入城堡时代自动完成轻型骑兵升级。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "土耳其免费轻骑与远防加成", "unitIds": [546], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "控图拦截损益不折算为黄金差，仅列反制依据。"
+            },
+            {
+              "civ": "Teutons",
+              "column": "C",
+              "summary": "团队加成提供额外抗招降能力，降低中场争夺时被反招的风险。",
+              "condition": "全时代对本方生效。",
+              "evidenceRef": { "kind": "team-bonus", "sourceLabel": "条顿团队抗招降加成", "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "招降概率未纳入经济账本，仅列团队机制对照。"
+            },
+            {
+              "civ": "Mongols",
+              "column": "C",
+              "summary": "城堡时代轻型骑兵生命值更高，适合高速清扫墙外僧侣。",
+              "condition": "城堡时代搭配血统时具较高耐久。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "蒙古轻型骑兵耐久加成", "unitIds": [546], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "请进入单位对战核验具体交战余血。"
+            },
+            {
+              "civ": "Varangians",
+              "column": "C",
+              "summary": "城堡时代轻型骑兵具备额外生命值优势，便于控场与反抢。",
+              "condition": "城堡时代起随文明加成与科技生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "瓦兰吉人轻型骑兵加成", "unitIds": [546], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "请进入单位对战核验具体交战余血。"
+            },
+            {
+              "civ": "Magyars",
+              "column": "C",
+              "summary": "斥候骑兵系食物造价更低，降低中场持续巡逻成本。",
+              "condition": "全时代对斥候系训练生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "马扎尔斥候系折扣", "unitIds": [546], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "仅作控图兵种成本参考。"
+            },
+            {
+              "civ": "Sicilians",
+              "column": "C",
+              "summary": "独特科技第一次十字军东征可提供额外抗招降能力。",
+              "condition": "城堡时代研究独特科技后生效。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "西西里第一次十字军东征", "techIds": [756], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "招降概率未纳入经济账本，仅列反制依据。"
+            },
+            {
+              "civ": "Aztecs",
+              "column": "C",
+              "summary": "鹰勇士对僧侣具有显著额外伤害，可代替轻骑承担反制职能。",
+              "condition": "城堡时代起于兵营训练；无轻骑兵。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "阿兹特克鹰勇士对僧侣加成", "unitIds": [753], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "蔷琵系没有对僧侣的额外伤害，也没有额外抗招降。"
+            },
+            {
+              "civ": "Mayans",
+              "column": "C",
+              "summary": "鹰勇士对僧侣具额外伤害且造价稳定，适合封锁圣物路线。",
+              "condition": "城堡时代起于兵营训练；无轻骑兵。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "玛雅鹰勇士对僧侣加成", "unitIds": [753], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "请进入单位对战核验具体交战余血。"
+            }
+          ],
+          "boundaries": [
+            "第 2、4 件独立分位、相邻圣物步距、双方到第 3 件的距离差和墙内修道院到己门的路程均未建模。",
+            "团战没有单挑的分布样本；商路可补充黄金，本账只算圣物。",
+            "护送只计费用，不推算交战损失；不把牧师战士互疗当作已模拟。"
+          ],
+          "methodologyNotes": [
+            "按侧计算每件基础三十金每游戏分钟，净差等于己方收入减对手收入，切视角变号。",
+            "等效金农与农夫实时调用采集模型，按所选文明满科与指定步距求值，不计人口。",
+            "端到端回本按每次分批交存事件分段累加至黄金投入总额，不以稳态近似替代。"
+          ],
+          "toolLinks": [
+            { "tool": "maps", "label": "地图资料（竞技场）", "note": "地图页不保留单挑路线。进入竞技场后，在「地形与距离」中选择「圣物」。" },
+            { "tool": "sandbox", "label": "沙盘推演" },
+            { "tool": "duel", "label": "单位 PK", "presetKey": "wp-vs-scout" },
+            { "tool": "formations", "label": "阵容推荐" },
+            { "tool": "production", "label": "生产与费用" }
+          ]
+        },
+        {
+          "slug": "castle-drop",
+          "title": "隔墙前置拍堡与破墙攻防账",
+          "shortTitle": "隔墙拍堡破墙",
+          "searchTitle": "战略 · 竞技场隔墙拍堡与破墙攻防",
+          "searchSub": "算施工、压金与破墙时间",
+          "defaultCiv": "Spanish",
+          "defaultOpp": "Teutons",
+          "supportedAges": [3, 4],
+          "defaultAge": 3,
+          "columns": [
+            {
+              "key": "A",
+              "title": "前置执行",
+              "subtitle": "看石料、村民、建造",
+              "representativeCivs": ["Spanish", "Sicilians"]
+            },
+            {
+              "key": "B",
+              "title": "破墙与压制",
+              "subtitle": "看可用单位、城堡射程、对建筑攻击",
+              "representativeCivs": ["Spanish", "Turks"]
+            },
+            {
+              "key": "C",
+              "title": "守墙与救赎",
+              "subtitle": "看防线、维修、招降等条件",
+              "representativeCivs": ["Teutons", "Byzantines"]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Spanish",
+              "column": "A",
+              "summary": "建筑工建造速度提升，显著缩短前置首座城堡的施工耗时。",
+              "condition": "城堡时代起建造前置城堡自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "西班牙建筑工建速加成", "buildingIds": [82], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Sicilians",
+              "column": "A",
+              "summary": "防御工事建造速度更快且开局额外自带石料，前置拍堡启动更快。",
+              "condition": "城堡时代起建造城堡时自动计入施工加速。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "西西里防御工事建速与初始石料", "buildingIds": [82], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Franks",
+              "column": "A",
+              "summary": "城堡石料费用随时代降低，降低前置拍堡的石料消耗占比。",
+              "condition": "城堡时代与帝王时代按不同折扣档自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "法兰克城堡石费折扣", "buildingIds": [82], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Poles",
+              "column": "A",
+              "summary": "采石副产黄金且城堡时代村民可缓步回血，提升前置拍堡续航。",
+              "condition": "经济副产不直接乘入施工工期，仅作资源配套参考。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "波兰采石副产金与村民回血", "buildingIds": [82], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "经济优势不直接乘入工期。"
+            },
+            {
+              "civ": "Turks",
+              "column": "A",
+              "summary": "金矿采集效率更高，有利于前置拍堡后衔接火药或帝王升级。",
+              "condition": "全时代对金矿工生效，不改变施工耗时。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "土耳其采金效率加成", "buildingIds": [82], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "经济优势不直接乘入工期。"
+            },
+            {
+              "civ": "Khmer",
+              "column": "A",
+              "summary": "免除升时代建筑前置要求，便于缩短进入城堡时代的准备节奏。",
+              "condition": "全时代生效，不直接缩短跑图与施工秒数。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "高棉免升时代建筑前置", "buildingIds": [82], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "不把直城优势虚构为固定拍堡领先秒数。"
+            },
+            {
+              "civ": "Spanish",
+              "column": "B",
+              "summary": "拥有箭羽与锥子箭完整射程科技，并可训练攻城锤破开石墙与城门。",
+              "condition": "城堡时代默认纳入箭羽判定主金压制余量。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "西班牙城堡射程与攻城锤", "techIds": [199, 200], "unitIds": [1258], "buildingIds": [82], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Turks",
+              "column": "B",
+              "summary": "帝王时代免费获得化学并解锁火炮推进，城堡时代亦可用攻城锤破口。",
+              "condition": "城堡时代按攻城锤计算，帝王时代自动拥有化学。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "土耳其免费化学与攻城锤", "techIds": [47], "unitIds": [1258], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "帝王火炮推进未并入城堡时代默认破口表。"
+            },
+            {
+              "civ": "Saracens",
+              "column": "B",
+              "summary": "团队加成使步弓与掷矛手对建筑额外造成伤害，辅助压制前置防线。",
+              "condition": "仅作协同压制参考，不替代攻城锤破墙计时。",
+              "evidenceRef": { "kind": "team-bonus", "sourceLabel": "萨拉森步弓对建筑加成", "buildingIds": [82], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "未将步弓集火折入标准攻城破墙秒数。"
+            },
+            {
+              "civ": "Teutons",
+              "column": "C",
+              "summary": "兼具团队抗招降与救赎科技，可稳妥反制前置攻城单位并保住防线。",
+              "condition": "救赎须在城堡时代于修道院研究。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "条顿救赎与团队抗招降", "techIds": [316], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "救赎只说明资格与费用，不猜招降概率。"
+            },
+            {
+              "civ": "Byzantines",
+              "column": "C",
+              "summary": "建筑生命值随时代大幅提高并拥有救赎，显著增加对手破墙难度。",
+              "condition": "建筑血量加成以守方警示单独列示，不自动改写通用破口秒数。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "拜占庭建筑生命与救赎", "buildingIds": [82], "techIds": [316], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "攻城耗时仍按通用墙血估算，避免混算。"
+            },
+            {
+              "civ": "Bohemians",
+              "column": "C",
+              "summary": "拥有救赎并可由修道院科技强化村民，提升应对拍堡时的机动与反制。",
+              "condition": "救赎需城堡时代于修道院研究。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "波希米亚救赎与修道院科技", "techIds": [316, 231, 252], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "招降概率与村民微操未纳入施工或破墙秒数。"
+            },
+            {
+              "civ": "Saracens",
+              "column": "C",
+              "summary": "同时具备救赎与穆斯林诊所群疗科技，守城时兼顾反招与续航。",
+              "condition": "城堡时代于修道院与城堡分别研究。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "萨拉森救赎与穆斯林诊所", "techIds": [316, 28], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "只展示科技资格与费用，不推测守城胜负。"
+            }
+          ],
+          "boundaries": [
+            "不含返程、遇敌、卡位、落点可建性、守方文明墙血加成、维修或二次补墙。",
+            "破墙与拆门单独算攻城单位出发后的时间，不与拍堡工期相加。",
+            "团战缺少前置攻城厂至敌墙的实测距离，只保留纯攻击时间并撤掉行军与总计。"
+          ],
+          "methodologyNotes": [
+            "可通行路径距离用于前置跑图，压金覆盖按主金内距加一次墙厚与墙外退距判定。",
+            "停采资源按跑图与施工两段人秒分别乘所选任务的实时采集速率。",
+            "未核实破墙规则的攻城单位仅展示费用、移速与行军，不输出零秒。"
+          ],
+          "toolLinks": [
+            { "tool": "maps", "label": "地图资料（竞技场）" },
+            { "tool": "construction", "label": "多人施工" },
+            { "tool": "siege", "label": "攻城拆建筑" },
+            { "tool": "sandbox", "label": "沙盘推演" },
+            { "tool": "duel", "label": "单位 PK", "presetKey": "castle-drop-knight" }
+          ]
+        }
+      ]
+    }
+  ]
+}

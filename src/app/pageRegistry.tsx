@@ -27,6 +27,7 @@ const LOADERS: Record<LazyComponentId, LazyExoticComponent<ComponentType>> = {
   BuildOrderList: lazy(() => import('../features/builds/BuildOrderList')),
   Maps: lazy(() => import('../features/maps/Maps')),
   Formations: lazy(() => import('../features/formations/FormationsPage')),
+  Strategy: lazy(() => import('../features/strategy/StrategyPage')),
 };
 
 export interface RegisteredPage extends PageDef {

@@ -151,6 +151,19 @@ function FormationsVisual() {
   );
 }
 
+function StrategyVisual() {
+  const sample = TOOL_PREVIEW_SAMPLES.strategy;
+  return (
+    <div className="home-pv-row home-pv-strategy">
+      {sample.topics.map((topic) => (
+        <span key={topic} className="home-pv-topic">
+          {topic}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function ProductionVisual() {
   const sample = TOOL_PREVIEW_SAMPLES.production;
   return (
@@ -182,6 +195,7 @@ export function ToolCardPreview({ toolKey, compact }: { toolKey: ToolPreviewKey;
         {toolKey === 'sandbox' && <SandboxVisual compact={compact} />}
         {toolKey === 'duel' && <DuelVisual compact={compact} />}
         {toolKey === 'formations' && <FormationsVisual />}
+        {toolKey === 'strategy' && <StrategyVisual />}
         {toolKey === 'production' && <ProductionVisual />}
       </div>
     </div>
