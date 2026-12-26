@@ -10,6 +10,8 @@ import { SIM2D_DEFAULT_SEED, type Sim2dCombatBreakdown, type Sim2dSummary } from
 import { makeSimContext } from '../../src/domain/simulator';
 import { projectSubformUnit } from '../../src/domain/unitForm';
 import { isUnavail, resolve, selectedTechsOf } from '../../src/features/duel/logic/duelSide';
+import { buildMixedSimSetup } from '../../src/features/duel/logic/mixedBuildingsSanitize';
+import { buildMixedBattleEnvView } from '../../src/features/duel/logic/duelEnvView';
 import { buildMixedSummaryViewModel, mixedSideInvestment } from '../../src/features/duel/logic/duelInvestment';
 import { buildDuelMechLedgerModel } from '../../src/features/duel/logic/duelMechLedgerView';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
@@ -274,5 +276,46 @@ describe('issue 2628: sim2d land mechanics, combatBreakdown, ram garrison & symm
     expect(shuSec.contribution).toContain('命中 65 次 · 123.5 点');
     expect(shuSec.detail).toContain('每轮额外发射 2 枚独立副弹丸');
     expect(shuSec.detail).not.toContain('额外发射 1 枚');
+  });
+
+  it('R2 P1: aligns mixedSideInvestment & full-wipe totals across no-tower (2380), empty tower (2540) and tower+5 xbow (2890)', () => {
+    const cases: readonly { label: string; buildings?: { bid: string; pos: 'front'; garrison?: { uid: string; qty: string; entry: 'enter' }[] }[]; expectedTotal: number; expectedEntities: number }[] = [
+      { label: 'no-tower', expectedTotal: 2380, expectedEntities: 28 },
+      { label: 'empty-tower', buildings: [{ bid: '79', pos: 'front' }], expectedTotal: 2540, expectedEntities: 29 },
+      { label: 'tower-5-xbow', buildings: [{ bid: '79', pos: 'front', garrison: [{ uid: '24', qty: '5', entry: 'enter' }] }], expectedTotal: 2890, expectedEntities: 34 },
+    ];
+    for (const c of cases) {
+      const input = {
+        rule: 'frontline-v3',
+        data: 'test',
+        a: {
+          civ: 'Celts',
+          age: '4',
+          techs: [],
+          rows: [{ uid: '548', qty: '4', garrison: { uid: '359', qty: '6' } }],
+          ...(c.buildings ? { buildings: c.buildings } : {}),
+        },
+        b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '38', qty: '50' }] },
+      };
+      const vA = resolveMixedSide(ctx, CORE, input.a, 'a');
+      const vB = resolveMixedSide(ctx, CORE, input.b, 'b');
+      const invA = mixedSideInvestment(vA, input.a);
+      expect(invA.complete, c.label).toBe(true);
+      expect(invA.total.total, c.label).toBe(c.expectedTotal);
+
+      const envView = buildMixedBattleEnvView(input, { a: vA, b: vB });
+      const setup = buildMixedSimSetup({ ctx, input, aView: vA, bView: vB, seed: SIM2D_DEFAULT_SEED, isCustomSeed: false, friendlyFireOnAllies: true, envView });
+      const out = runSim2d(setup!.input);
+      expect(out.status, c.label).toBe('ok');
+      if (out.status === 'ok') {
+        const sA = out.summary.a;
+        const rowInitSum = sA.rows.reduce((s, r) => s + r.initial, 0) + (sA.buildings?.length ?? 0) + (sA.garrison?.reduce((s, g) => s + g.initial, 0) ?? 0);
+        const rowLostCostSum = sA.rows.reduce((s, r) => s + r.lostCost.total, 0) + (sA.buildings?.reduce((s, b) => s + b.lostCost.total, 0) ?? 0) + (sA.garrison?.reduce((s, g) => s + g.lostCost.total, 0) ?? 0);
+        expect(rowInitSum, c.label).toBe(c.expectedEntities);
+        expect(sA.total.initial, c.label).toBe(c.expectedEntities);
+        expect(rowLostCostSum, c.label).toBe(c.expectedTotal);
+        expect(sA.total.lostCost.total, c.label).toBe(c.expectedTotal);
+      }
+    }
   });
 });

@@ -157,8 +157,8 @@ export function MixedRowCard({
         units={units}
         formatUnitLabel={formatUnitLabel}
         entityLine={
-          row.garrison && (sideView?.errors ?? []).some((e) => e.field === `${prefix}-gar-${index}` || e.field === `${prefix}-gar-uid-${index}` || e.field === `${prefix}-gar-qty-${index}`)
-            ? '乘员配置待修正，修正后核算本方实体数。'
+          (sideView?.errors ?? []).some((e) => e.field.startsWith(`${prefix}-qty-`) || e.field.startsWith(`${prefix}-gar-`) || e.field.startsWith(`${prefix}-unit-`) || e.field.startsWith(`${prefix}-bldg-`))
+            ? '配置待修正，修正后核算本方实体数。'
             : sideView?.entityCounts
               ? `野战 ${sideView.entityCounts.fieldTotal} · 驻车 ${sideView.entityCounts.ramGarrisonTotal}${
                   sideView.entityCounts.buildingCount > 0 ? ` · 建筑 ${sideView.entityCounts.buildingCount}` : ''

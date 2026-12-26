@@ -144,7 +144,7 @@ test.describe('duel ram garrison & land mechanics ledger', () => {
 
     // P2-4: clearing garrison qty stops definite entity total; empty ram disables stepper
     await page.locator('#mix-a-gar-qty-0').fill('');
-    await expect(page.locator('[data-testid="mix-a-gar-entities-0"]')).toContainText('乘员配置待修正');
+    await expect(page.locator('[data-testid="mix-a-gar-entities-0"]')).toContainText('配置待修正');
     await expect(page.locator('[data-t="mix-compare-a"]')).toContainText('暂无法核算');
     await page.locator('[data-testid="mix-a-gar-clear-0"]').click();
     await expect(page.locator('#mix-a-gar-qty-0')).toBeDisabled();
@@ -162,5 +162,56 @@ test.describe('duel ram garrison & land mechanics ledger', () => {
     await expect(wp.locator('[data-t="mix-fallback-ram-gar-note"]')).toContainText('庇护');
     await expect(wp.locator('[data-t="mix-fallback-ram-gar-note"]')).toContainText('弹出');
     await workerCtx.close();
+  });
+
+  test('R2 P1/P2: ledger matches 2380/2540/2890 across tower configs and multi-row invalid drafts pause all row totals', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 960 });
+
+    const configs = [
+      { label: 'no-tower', a: { civ: 'Celts', age: '4', techs: [], rows: [{ uid: '548', qty: '4', garrison: { uid: '359', qty: '6' } }] }, total: '2380', init: '28', minRows: 2 },
+      { label: 'empty-tower', a: { civ: 'Celts', age: '4', techs: [], rows: [{ uid: '548', qty: '4', garrison: { uid: '359', qty: '6' } }], buildings: [{ bid: '79', pos: 'front' }] }, total: '2540', init: '29', minRows: 3 },
+      { label: 'tower-5-xbow', a: { civ: 'Celts', age: '4', techs: [], rows: [{ uid: '548', qty: '4', garrison: { uid: '359', qty: '6' } }], buildings: [{ bid: '79', pos: 'front', garrison: [{ uid: '24', qty: '5', entry: 'enter' }] }] }, total: '2890', init: '34', minRows: 4 },
+    ];
+    for (const cfg of configs) {
+      await openRoute(page, mixHash(cfg.a, { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '38', qty: '50' }] }));
+      const bar = page.locator('[data-t="mix-ledger-bar-a"]');
+      await expect(bar, cfg.label).toContainText(`总投入 ${cfg.total}`);
+      await expect(bar, cfg.label).toContainText(`已损资源 ${cfg.total}`);
+      const ledger = page.locator('[data-t="mix-ledger-a"]');
+      await expect(ledger.locator('tbody tr:not(.mix-group-row)'), cfg.label).toHaveCount(cfg.minRows);
+      await expect(ledger.locator('tfoot'), cfg.label).toContainText(cfg.init);
+      await expect(ledger.locator('tfoot'), cfg.label).toContainText(cfg.total);
+      await expect(ledger, cfg.label).toContainText('1440');
+    }
+
+    // R2 P2: double ram rows pause entity totals on ALL rows when either garrison qty or ram qty is cleared
+    const doubleRamUrl = mixHash(
+      {
+        civ: 'Celts',
+        age: '4',
+        techs: [],
+        rows: [
+          { uid: '548', qty: '4', garrison: { uid: '359', qty: '6' } },
+          { uid: '422', qty: '2', garrison: { uid: '359', qty: '3' } },
+        ],
+      },
+      { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '38', qty: '10' }] },
+    );
+    await openRoute(page, doubleRamUrl);
+    await page.locator('#mix-compare-edit-a').click();
+
+    await page.locator('#mix-a-gar-qty-0').fill('');
+    await expect(page.locator('[data-testid="mix-a-gar-entities-0"]')).toContainText('配置待修正');
+    await expect(page.locator('[data-testid="mix-a-gar-entities-1"]')).toContainText('配置待修正');
+    await expect(page.locator('[data-testid="mix-a-gar-entities-1"]')).not.toContainText('A 方实体');
+
+    await page.locator('#mix-a-gar-qty-0').fill('6');
+    await expect(page.locator('[data-testid="mix-a-gar-entities-0"]')).toContainText('A 方实体 36 / 120');
+
+    await page.locator('#mix-a-qty-0').fill('');
+    await expect(page.locator('[data-testid="mix-a-gar-entities-0"]')).toContainText('配置待修正');
+    await expect(page.locator('[data-testid="mix-a-gar-entities-1"]')).toContainText('配置待修正');
+    await expect(page.locator('[data-testid="mix-a-gar-entities-0"]')).not.toContainText('A 方实体');
+    await expect(page.locator('[data-testid="mix-a-gar-entities-1"]')).not.toContainText('A 方实体');
   });
 });
