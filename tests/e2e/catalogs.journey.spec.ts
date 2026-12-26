@@ -375,7 +375,7 @@ test('placeholder contrast covers extended pickers, inline searches, IME, errors
     all.push(await measureOne(page.locator('#building-tech input'), { target: 'building-inline-tech-search', width: 1280, theme, state: 'empty-unfocused' }));
     await openRoute(page, '/tech/435', '.td-aff-search-input', { viewport: { width: 1280, height: 900 }, theme });
     all.push(await measureOne(page.locator('.td-aff-search-input'), { target: 'tech-affects-search', width: 1280, theme, state: 'empty-unfocused' }));
-    await openRoute(page, '/dashboard?tab=combat', '[data-testid="combat-team-bonuses"]', { viewport: { width: 1280, height: 900 }, theme });
+    await openRoute(page, '/dashboard?tab=combat&sub=team-bonuses', '[data-testid="combat-team-bonuses"]', { viewport: { width: 1280, height: 900 }, theme });
     all.push(await measureOne(page.locator('.combat-searchbox input'), { target: 'dashboard-team-bonus-search', width: 1280, theme, state: 'empty-unfocused' }));
     await openRoute(page, '/civs', '#grid .card', { viewport: { width: 1280, height: 900 }, theme });
     await page.getByRole('button', { name: '筛选', exact: true }).click();

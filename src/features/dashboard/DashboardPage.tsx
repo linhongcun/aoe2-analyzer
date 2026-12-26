@@ -1,9 +1,10 @@
-import { Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import {
   DASHBOARD_RESERVED_LABELS,
   dashboardLocationIsCurrent,
   dashboardTabSearch,
+  defaultDashboardSubTab,
   resolveDashboardQuery,
   updateDashboardViewSearch,
   type DashboardViewKey,
@@ -20,7 +21,7 @@ import { useShareLink } from '../../shared/ui/useShareLink';
 import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import { readDashboardFocusSection } from './components/DashboardPrimitives';
 import { ensureDashboardElementUnobscured, useDashboardReturnCapture, useDashboardReturnRestore } from './components/useDashboardFocus';
-import { DASHBOARD_VIEWS, type DashboardViewDef, type DashboardViewParamsOptions } from './dashboardRegistry';
+import { DASHBOARD_VIEWS, type DashboardBasisKind, type DashboardViewDef, type DashboardViewParamsOptions } from './dashboardRegistry';
 import './dashboard-shell.css';
 import './dashboard-rank.css';
 
@@ -39,7 +40,14 @@ const RELATED_LINKS: ToolRelatedLink[] = [
   { to: '/formations', label: '阵容推荐', spanFull: true },
 ];
 
+const BASIS_SUB_LABEL: Readonly<Record<DashboardBasisKind, string>> = {
+  model: '模型评分',
+  reference: '科技树资料',
+  calc: '条件实算',
+};
+
 const elementVisible = (el: Element) => el.getClientRects().length > 0 && el.getBoundingClientRect().height > 0;
+const topbarBottom = () => document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
 
 function focusRescueTarget(hidden: HTMLElement): HTMLElement | null {
   const scope = hidden.closest<HTMLElement>('[data-dash-board]') ?? hidden.closest<HTMLElement>('section[id]');
@@ -117,12 +125,31 @@ function useDashboardShellFocusHelpers() {
   }, []);
 }
 
+function renderScopeBrief(kind: DashboardBasisKind, patch: number) {
+  if (kind === 'model') return <>模型评分 · <span className="nw">不代表实战胜率</span></>;
+  if (kind === 'reference') return <>科技树资料 · <span className="nw">DE <span className="num nw">{patch}</span> 固定统计</span></>;
+  return <>条件实算 · <span className="nw">DE <span className="num nw">{patch}</span> 同条件复算</span></>;
+}
+
+function focusAnchorTarget(target: HTMLElement): void {
+  const safeTop = topbarBottom() + 16;
+  const rect = target.getBoundingClientRect();
+  window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - safeTop), behavior: 'auto' });
+  const heading = document.getElementById(`${target.id}-title`) ?? target.querySelector<HTMLElement>('h2, h3');
+  if (heading) {
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: true });
+  }
+}
+
 export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: readonly DashboardViewDef[] }) {
   useDashboardShellFocusHelpers();
   const location = useLocation();
   const navigate = useNavigate();
+  const navType = useNavigationType();
   const resolved = resolveDashboardQuery(location.search, views, location.hash);
   const activeView = views.find((v) => v.key === resolved.tab) ?? views[0]!;
+  const activeSub = resolved.sub ?? defaultDashboardSubTab(activeView.key);
   const captureReturn = useDashboardReturnCapture();
   const returnNotice = useDashboardReturnRestore(activeView.key);
   const [noticeState, setNoticeState] = useState<{ key: string | null; dismissed: string | null }>({ key: null, dismissed: null });
@@ -132,6 +159,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
   const econPhysOnlyInvalid =
     !resolved.fallbackTab &&
     activeView.key === 'economy' &&
+    resolved.sub === 'physical' &&
     rawInvalidKeys.length > 0 &&
     rawInvalidKeys.every((k) => k === 'farms' || k === 'hc');
   if (invalidEvent && noticeState.key !== location.key) setNoticeState({ key: location.key, dismissed: null });
@@ -139,57 +167,57 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
   const showInvalidNotice = invalidEvent && noticeState.key === location.key && noticeState.dismissed !== location.key;
 
   const tabRefs = useRef<Partial<Record<DashboardViewKey, HTMLButtonElement | null>>>({});
-  const anchorRef = useRef<string | null>(null);
+  const pendingAnchorRef = useRef<{ id: string; key: string } | null>(null);
   const prevTabRef = useRef(activeView.key);
   const manualLinkRef = useRef<HTMLTextAreaElement | null>(null);
   const share = useShareLink({
     stateKey: resolved.search,
-    successMessage: '已复制链接，打开后按设备显示首组。',
+    successMessage: '已复制当前专题和条件。',
     failureMessage: '自动复制失败，请手动复制下方完整链接。',
   });
   const hasFocusSection = Boolean(readDashboardFocusSection(location.state));
+  const subAlignKeyRef = useRef<string | null>(null);
+
+  // Stash anchor before replace clears location.hash so consecutive searches inside one sub-tab re-target (issue 2622).
+  useLayoutEffect(() => {
+    if (resolved.anchorId) pendingAnchorRef.current = { id: resolved.anchorId, key: location.key };
+  }, [resolved.anchorId, location.key]);
 
   useEffect(() => {
-    if (resolved.anchorId) anchorRef.current = resolved.anchorId;
-  }, [resolved.anchorId]);
-
-  useEffect(() => {
-    const anchorId = anchorRef.current;
-    if (!anchorId) return;
+    const pending = pendingAnchorRef.current;
+    if (!pending) return;
     let cancelled = false;
     let timer = 0;
     const startedAt = Date.now();
     const attempt = () => {
-      if (cancelled) return;
-      const target = document.getElementById(anchorId);
+      if (cancelled || pendingAnchorRef.current !== pending) return;
+      const target = document.getElementById(pending.id);
       if (target) {
-        anchorRef.current = null;
-        target.scrollIntoView({ block: 'start' });
+        pendingAnchorRef.current = null;
+        focusAnchorTarget(target);
         return;
       }
       if (Date.now() - startedAt < 5000) timer = window.setTimeout(attempt, 100);
     };
     timer = window.setTimeout(attempt, 80);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [activeView.key, resolved.search]);
+  }, [activeView.key, activeSub, resolved.search, location.key, resolved.anchorId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !dashboardLocationIsCurrent(location, window.location.hash)) return;
     if (!resolved.needsReplace && location.key !== 'default' && location.pathname === '/dashboard') return;
     const curState = typeof location.state === 'object' && location.state !== null ? (location.state as Record<string, unknown>) : {};
-    navigate(
-      { pathname: '/dashboard', search: resolved.search, hash: '' },
-      {
-        replace: true,
-        state: resolved.invalidNotice
-          ? {
-              ...curState,
-              dashboardInvalidNotice: true,
-              ...(resolved.invalidKeys?.length ? { dashboardInvalidKeys: [...resolved.invalidKeys] } : {}),
-            }
-          : undefined,
-      },
-    );
+    const preserveFocusSection = typeof curState.focusSection === 'string' && curState.focusSection.length > 0;
+    const nextState = resolved.invalidNotice
+      ? {
+          ...curState,
+          dashboardInvalidNotice: true,
+          ...(resolved.invalidKeys?.length ? { dashboardInvalidKeys: [...resolved.invalidKeys] } : {}),
+        }
+      : preserveFocusSection
+        ? curState
+        : undefined;
+    navigate({ pathname: '/dashboard', search: resolved.search, hash: '' }, { replace: true, state: nextState });
   }, [location, navigate, resolved.invalidKeys, resolved.invalidNotice, resolved.needsReplace, resolved.search]);
 
   useEffect(() => {
@@ -197,6 +225,46 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
     prevTabRef.current = activeView.key;
     if (!hasFocusSection) tabRefs.current[activeView.key]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [activeView.key, hasFocusSection]);
+
+  // On history POP while focus sits inside either tablist, move focus onto the active tab of that level.
+  useEffect(() => {
+    if (navType !== 'POP') return;
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || active.getAttribute('role') !== 'tab') return;
+    if (active.closest('[data-testid="dash-primary-tabs"]')) {
+      const target = tabRefs.current[activeView.key];
+      if (target && target !== active) {
+        target.focus({ preventScroll: true });
+        ensureDashboardElementUnobscured(target);
+      }
+    } else if (active.closest('[data-testid="dash-sub-tabs"]') && activeSub) {
+      const target = document.getElementById(`dash-sub-tab-${activeView.key}-${activeSub}`);
+      if (target && target !== active) {
+        target.focus({ preventScroll: true });
+        ensureDashboardElementUnobscured(target);
+      }
+    }
+  }, [navType, activeView.key, activeSub]);
+
+  // Bring the sub-tab bar below the sticky topbar when directly opening a non-default sub-tab below the fold.
+  useEffect(() => {
+    const defaultSub = defaultDashboardSubTab(activeView.key);
+    if (!defaultSub || !activeSub || activeSub === defaultSub) return;
+    if (resolved.anchorId || pendingAnchorRef.current || hasFocusSection || navType === 'POP') return;
+    const alignToken = `${activeView.key}|${activeSub}|${location.key}`;
+    if (subAlignKeyRef.current === alignToken) return;
+    subAlignKeyRef.current = alignToken;
+    const frame = window.requestAnimationFrame(() => {
+      const bar = document.querySelector<HTMLElement>('[data-testid="dash-sub-tabs"]');
+      if (!bar) return;
+      const safeTop = topbarBottom() + 12;
+      const rect = bar.getBoundingClientRect();
+      if (rect.top > window.innerHeight - 160 || rect.top < safeTop - 4) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - safeTop), behavior: 'auto' });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeView.key, activeSub, hasFocusSection, location.key, navType, resolved.anchorId]);
 
   useEffect(() => {
     if (!share.manualLink) return;
@@ -207,8 +275,17 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
   const activateView = (key: DashboardViewKey) => {
     if (key === activeView.key) return;
     clearInvalidNotice();
+    pendingAnchorRef.current = null;
     navigate({ pathname: '/dashboard', search: dashboardTabSearch(key) });
   };
+
+  const activateSubTab = (sub: string) => {
+    if (sub === activeSub) return;
+    clearInvalidNotice();
+    pendingAnchorRef.current = null;
+    navigate({ pathname: '/dashboard', search: dashboardTabSearch(activeView.key, sub) });
+  };
+
   const onTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
     const next =
       event.key === 'ArrowRight' ? (index + 1) % views.length
@@ -221,11 +298,16 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
     const target = views[next];
     if (!target) return;
     activateView(target.key);
-    tabRefs.current[target.key]?.focus();
+    const btn = tabRefs.current[target.key];
+    if (btn) {
+      btn.focus({ preventScroll: true });
+      ensureDashboardElementUnobscured(btn);
+    }
   };
+
   const updateViewParams = (params: Record<string, string | undefined>, options?: DashboardViewParamsOptions) => {
     clearInvalidNotice();
-    const search = updateDashboardViewSearch(activeView, resolved.search, params);
+    const search = updateDashboardViewSearch(activeView, resolved.search, params, activeSub);
     if (search === resolved.search) return;
     const state: Record<string, unknown> = { dashboardStateMutation: true };
     if (options?.resetEntryKeys?.length) state.dashboardResetEntryKeys = [...options.resetEntryKeys];
@@ -234,7 +316,34 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
 
   const ActiveComponent = activeView.component;
   const patch = DATA_SOURCES.patch?.build ?? 188329;
-  const modelView = activeView.key === 'windows' || activeView.key === 'nogold';
+  const modelViews = views.filter((v) => v.navGroup === 'model');
+  const objectiveViews = views.filter((v) => v.navGroup !== 'model');
+  const orderedViews = [...modelViews, ...objectiveViews];
+  const renderTabButton = (view: DashboardViewDef) => {
+    const active = view.key === activeView.key;
+    const index = orderedViews.findIndex((v) => v.key === view.key);
+    const isObjective = view.navGroup !== 'model';
+    return (
+      <button
+        key={view.key}
+        ref={(node) => { tabRefs.current[view.key] = node; }}
+        type="button"
+        role="tab"
+        id={`dash-tab-${view.key}`}
+        aria-selected={active}
+        aria-controls={`dash-panel-${view.key}`}
+        aria-describedby={isObjective ? 'dash-group-objective-title' : 'dash-group-model-title dash-group-model-note'}
+        tabIndex={active ? 0 : -1}
+        title={view.shortDesc}
+        className={isObjective ? 'is-objective' : 'is-model'}
+        onClick={() => activateView(view.key)}
+        onKeyDown={(e) => onTabKeyDown(e, index)}
+      >
+        <span className="dash-tab-label">{view.label}</span>
+        {isObjective && <span className="dash-tab-sub">{BASIS_SUB_LABEL[view.basisKind]}</span>}
+      </button>
+    );
+  };
 
   return (
     <section id="dashboard" className="pane dash-page ds-page" aria-labelledby="dashboard-title" onClickCapture={captureReturn}>
@@ -254,9 +363,14 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
             <p className="dash-head-desc tool-page-lead">{activeView.headerDesc}</p>
           </div>
           <div className="dash-head-util ds-row">
-            <button type="button" className="btn btn-secondary dash-copy-btn" onClick={() => void share.copy(() => sharePageUrl('/dashboard', resolved.search, document.baseURI))}>
+            <button
+              type="button"
+              className="btn btn-secondary dash-copy-btn"
+              aria-label={share.copied ? '已复制链接' : '复制当前链接'}
+              onClick={() => void share.copy(() => sharePageUrl('/dashboard', resolved.search, document.baseURI))}
+            >
               <Icon name={share.copied ? 'check' : 'copy'} />
-              {share.copied ? '已复制链接' : '复制当前链接'}
+              <span className="dash-copy-label">{share.copied ? '已复制链接' : '复制当前链接'}</span>
             </button>
             <span {...share.statusProps} className="dash-copy-status">{share.status}</span>
             {share.manualLink && (
@@ -273,7 +387,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
         <summary className="dash-scope-summary ds-row-between">
           <span className="dash-scope-brief ds-row">
             <Icon name="database" />
-            <span>DE <span className="num nw">{patch}</span> · 仅 <span className="num nw">1v1</span> 单排 · {modelView ? '模型评分' : '资料与计算'}</span>
+            <span>{renderScopeBrief(activeView.basisKind, patch)}</span>
           </span>
           <span className="dash-scope-toggle ds-inline-sm">
             <span className="dash-scope-more">口径说明</span>
@@ -282,7 +396,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
           </span>
         </summary>
         <div className="dash-scope-body ds-text2-sm">
-          <p>不含队友加成和团战商路。 <span>{activeView.renderScopeDetail(patch)}</span></p>
+          <p>仅 <span className="num nw">1v1</span> 单排，不含队友加成和团战商路。 <span>{activeView.renderScopeDetail(patch)}</span></p>
         </div>
       </details>
 
@@ -302,27 +416,30 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
       {returnNotice && <p className="dash-return-notice" role="status">{returnNotice}</p>}
 
       {views.length >= 2 && (
-        <div className="dash-tabs ds-grid-2-sm" role="tablist" aria-label="1v1 数据看板专题视图">
-          {views.map((view, idx) => {
-            const active = view.key === activeView.key;
-            return (
-              <button
-                key={view.key}
-                ref={(node) => { tabRefs.current[view.key] = node; }}
-                type="button"
-                role="tab"
-                id={`dash-tab-${view.key}`}
-                aria-selected={active}
-                aria-controls={`dash-panel-${view.key}`}
-                tabIndex={active ? 0 : -1}
-                title={view.shortDesc}
-                onClick={() => activateView(view.key)}
-                onKeyDown={(e) => onTabKeyDown(e, idx)}
-              >
-                {view.label}
-              </button>
-            );
-          })}
+        <div className="dash-tabs-shell">
+          <div className="dash-tabs-group-heads" aria-hidden="true">
+            {modelViews.length > 0 && (
+              <div className="dash-tab-group-head is-model">
+                <span id="dash-group-model-title" className="dash-tab-group-title">模型评分（仅供参考）</span>
+                <span className="dash-tab-group-meta num nw">{modelViews.length} 项</span>
+                <span id="dash-group-model-note" className="dash-tab-group-note">启发式评分，非实战胜率</span>
+              </div>
+            )}
+            {objectiveViews.length > 0 && (
+              <div className="dash-tab-group-head is-objective">
+                <span id="dash-group-objective-title" className="dash-tab-group-title">客观实算与资料</span>
+                <span className="dash-tab-group-meta num nw">{objectiveViews.length} 项</span>
+              </div>
+            )}
+          </div>
+          <div
+            className="dash-tabs dash-tabs-grouped"
+            role="tablist"
+            aria-label="1v1 数据看板专题视图"
+            data-testid="dash-primary-tabs"
+          >
+            {orderedViews.map(renderTabButton)}
+          </div>
         </div>
       )}
 
@@ -332,7 +449,7 @@ export default function DashboardPage({ views = DASHBOARD_VIEWS }: { views?: rea
         {...(views.length >= 2 ? { role: 'tabpanel', id: `dash-panel-${activeView.key}`, 'aria-labelledby': `dash-tab-${activeView.key}` } : {})}
       >
         <Suspense fallback={<SliceStateGuard status="loading" label={activeView.label} />}>
-          <ActiveComponent search={resolved.search} onViewParamsChange={updateViewParams} />
+          <ActiveComponent search={resolved.search} subTab={activeSub} onSubTabChange={activateSubTab} onViewParamsChange={updateViewParams} />
         </Suspense>
       </div>
 

@@ -8,6 +8,7 @@ import { mapCatalogToSearchItems } from '../../src/domain/mapSearchMeta';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../src/domain/productionMode';
 import { TYPE_ZH } from '../../src/domain/ratings';
 import { withSearchPy, type SearchItem } from '../../src/domain/search';
+import { SEARCH_SUB_TASKS } from '../../src/domain/searchSubTasks';
 import { cleanBuildingName } from '../../src/domain/unitOrder';
 import { PAGES } from '../../src/shared/nav/pageRegistry';
 import { ALL } from '../../src/shared/nav/sections';
@@ -159,5 +160,5 @@ export function buildFullSearchIndex(): SearchItem[] {
       badge: '子模式',
     },
   ];
-  return [...items, ...searchEntries, ...modeTasks].map(withSearchPy);
+  return [...items, ...searchEntries, ...modeTasks, ...SEARCH_SUB_TASKS].map(withSearchPy);
 }

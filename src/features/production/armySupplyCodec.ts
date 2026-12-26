@@ -53,7 +53,10 @@ export function armySupplyHref(source: ArmyCostConfig): string | null {
 
 export const encodeArmySupply = (source: ArmyCostConfig, settings: ArmySupplySettings): string => supplyQuery(encodeArmyCost(source), settings);
 
-type SupplyRead = { kind: 'valid'; source: ArmyCostConfig; sourceQuery: string; settings: ArmySupplySettings } | { kind: 'invalid'; reason: string; returnTo?: string };
+type SupplyRead =
+  | { kind: 'valid'; source: ArmyCostConfig; sourceQuery: string; settings: ArmySupplySettings }
+  | { kind: 'empty' }
+  | { kind: 'invalid'; reason: string; returnTo?: string };
 
 function validCivSpecific(value: unknown): ProductionCivSupplyConfig | null {
   if (!isPlainRecord(value) || Object.keys(value).some((k) => !CIV_SPECIFIC_KEYS.has(k))) return null;
@@ -119,6 +122,7 @@ export function decodeArmySupply(search: string): SupplyRead {
   try {
     decodeURIComponent(search);
     const params = new URLSearchParams(search);
+    if (params.size === 1 && params.getAll('mode').length === 1 && params.get('mode') === 'army-supply') return { kind: 'empty' };
     const version = params.get('asv');
     if (params.size !== SUPPLY_KEYS.length || SUPPLY_KEYS.some((k) => params.getAll(k).length !== 1) || params.get('mode') !== 'army-supply' || (version !== SUPPLY_VERSION && version !== '2')) return malformed;
     const rawSource = params.get('asSource')!;

@@ -173,13 +173,9 @@ const ACTIVE_PAGES: readonly PageDef[] = [
   {
     key: 'dashboard', path: '/dashboard', kind: 'page', lane: 'tool', group: 'reference',
     label: '1v1 数据看板', en: '1v1 Dashboard', icon: 'chart-scatter',
-    desc: '按 6 个常用专题速查 1v1 各时代强势、后期缺金、满科第一、提前解锁、经济爆兵与实战冷知识',
+    desc: '对照 2 项模型评分，查阅 4 项客观实算与资料专题。',
     match: /^\/dashboard\/?$/, aliases: ['insights', 'highlights', 'strategy-dashboard'],
-    searchAliases: [
-      '策略数据看板', '策略看板', '数据看板', '时代窗口', '无金残局', '剪刀差', '极化度', '数据洞察', 'insights', 'highlights', 'dashboard',
-      '无粮兵', '无金转化', '经济回本', '爆兵门槛', '前置施工', '圣物收益', '各时代强势', '后期缺金', '后期缺金榜', '满科之最',
-      '提前解锁', '经济与爆兵', '实战冷知识', '没金', '垃圾兵', '封建谁强', '射程最远',
-    ],
+    searchAliases: ['数据看板', '策略看板', '策略数据看板', '看板', '数据洞察', 'dashboard', 'insights', 'highlights'],
     component: 'Dashboard', metaTitle: '1v1 数据看板',
     metaDescription: '面向《帝国时代 II：决定版》1v1 玩家的 6 专题数据看板：速查各时代强势文明、后期缺金垃圾兵、满科射程与单项第一、提前解锁清单、经济爆兵与实战冷知识。所有分值仅供备战对照，不代表实战胜率。',
   },

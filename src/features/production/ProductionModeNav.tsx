@@ -41,7 +41,7 @@ export function resolveArmySupplyReturnTarget(search: string): {
       hasVerifiedSource: true,
     };
   }
-  if (supply.returnTo) {
+  if (supply.kind === 'invalid' && supply.returnTo) {
     return {
       to: supply.returnTo,
       state: { fromArmySupply: true },
